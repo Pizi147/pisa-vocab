@@ -671,3 +671,31 @@ gắn theo `word_id`, không đổi chỗ. Có hoàn tác nếu ghi lỗi.
 
 ### Kiểm thử
 218/218.
+
+---
+
+## 7b. Hai lỗi tự gây (bản v46)
+
+### Chia 2 cột làm tràn chữ — đã trả về 1 cột
+Dòng bộ có 6-7 phần tử: tên · số từ · số câu · nơi giao · 4 nút. Chia đôi màn
+hình còn ~440px mỗi cột → **tên bộ đè lên badge, chữ tràn ra ngoài khung**.
+Giữ 2 khu ("Theo lớp" / "Kho chung") nhưng xếp DỌC, mỗi khu dùng trọn chiều ngang.
+
+⚠️ Bài học: trước khi chia cột, phải đếm xem một dòng cần bao nhiêu chiều ngang.
+Có phép thử chặn `folder-2cot` quay lại.
+
+### Đổi cách sắp xếp học sinh không có tác dụng
+`loadClasses()` đọc `document.getElementById("hs-sort").value` — nhưng ô đó nằm
+**bên trong `#cls-cards`**, tức bên trong khối sắp bị `innerHTML = ...` ghi đè.
+Lúc đọc thì ô đã bị xoá → `?.value` trả `undefined` → luôn rơi về `"tu"`.
+
+Sửa: giữ lựa chọn trong **biến toàn cục** `_kieuSapHS` (+ localStorage), không hỏi
+DOM. Ô select tự đánh dấu `selected` theo biến đó khi vẽ lại.
+
+⚠️ **Nguyên tắc chung:** không đọc trạng thái từ phần tử nằm trong vùng sắp vẽ lại.
+Ba lỗi cùng loại đã gặp trong dự án này (`dt-tiles` bị skeleton xoá, `_homeAct`
+kiểm tra sai trường, và lần này). Có phép thử **chạy thật** 4 kiểu sắp xếp để
+đảm bảo thứ tự đổi đúng, không chỉ kiểm tra sự tồn tại của ô select.
+
+### Kiểm thử
+220/220.
