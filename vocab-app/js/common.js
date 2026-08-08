@@ -1,27 +1,43 @@
 // ============================================================
 // HÀM DÙNG CHUNG — khởi tạo Supabase, hash mật khẩu, phiên đăng nhập
 // ============================================================
-// ⚠️ Thiếu js/config.js là cả trang chết ngay từ dòng này, và trình duyệt chỉ báo
-// một lỗi khó hiểu ở tận nơi khác (vd "requireAdmin is not defined"). Hay gặp nhất:
-// tải mã nguồn từ GitHub về rồi deploy — config.js bị chặn khỏi GitHub để không lộ
-// khoá, nên bản tải về KHÔNG có file này. Báo rõ ràng thay vì để người dùng tự đoán.
+// ⚠️ Thiếu APP_CONFIG là cả trang chết ngay từ dòng dưới, và trình duyệt chỉ
+// báo một lỗi khó hiểu ở tận nơi khác (vd "requireAdmin is not defined").
+// HAI nguyên nhân thường gặp:
+//   1. Mở thẳng file bằng cách bấm đúp (file:///...) → trình duyệt CHẶN tải
+//      js/*.js và css/*.css vì lý do bảo mật. Phải chạy qua http://localhost.
+//   2. Deploy từ bản tải về GitHub → bản đó không có js/config.js (cố ý chặn
+//      để khoá Supabase không bị lộ).
+// Báo rõ ràng thay vì để người dùng tự đoán.
 if (typeof APP_CONFIG === "undefined" || !APP_CONFIG?.SUPABASE_URL) {
+  const laFile = location.protocol === "file:";
   document.addEventListener("DOMContentLoaded", () => {
     document.body.innerHTML = `
-      <div style="max-width:620px;margin:12vh auto;padding:28px;font-family:system-ui,sans-serif;
-                  background:#1a1f2e;color:#e8edf7;border:1px solid #f87171;border-radius:16px;line-height:1.6">
-        <h2 style="margin:0 0 12px;color:#f87171">⚠️ Thiếu file cấu hình</h2>
-        <p>Trang không chạy được vì thiếu <b>js/config.js</b> — file chứa thông tin
-           kết nối Supabase.</p>
-        <p style="margin-top:14px"><b>Nguyên nhân thường gặp:</b> bạn tải mã nguồn từ
-           GitHub về rồi đưa lên Netlify. File này <i>cố ý</i> không có trên GitHub
-           để khoá không bị lộ.</p>
-        <p style="margin-top:14px"><b>Cách sửa:</b> copy <code>js/config.mau.js</code>
-           thành <code>js/config.js</code>, điền khoá Supabase thật vào, rồi deploy lại.
-           Hoặc deploy thẳng từ thư mục gốc trên máy (thư mục đó có sẵn config.js).</p>
+      <div style="max-width:640px;margin:12vh auto;padding:28px;font-family:system-ui,sans-serif;
+                  background:#1a1f2e;color:#e8edf7;border:1px solid #f87171;border-radius:16px;line-height:1.65">
+        <h2 style="margin:0 0 14px;color:#f87171">⚠️ Trang chưa nạp được cấu hình</h2>
+        ${laFile ? `
+          <p><b>Nguyên nhân:</b> bạn đang mở thẳng file trong máy
+             (địa chỉ bắt đầu bằng <code>file:///</code>).
+             Trình duyệt <b>chặn</b> tải file JS/CSS theo kiểu này vì lý do bảo mật —
+             không phải web bị lỗi.</p>
+          <p style="margin-top:14px"><b>Cách chạy thử đúng:</b> bấm đúp file
+             <code>CHAY-THU-TAI-MAY.bat</code> ở thư mục gốc dự án.
+             Nó sẽ mở qua <code>http://localhost:8000</code> và mọi thứ chạy bình thường.</p>
+        ` : `
+          <p><b>Nguyên nhân:</b> thiếu file <code>js/config.js</code> — file chứa
+             thông tin kết nối Supabase.</p>
+          <p style="margin-top:14px">Thường gặp khi deploy từ bản tải về GitHub.
+             File này <i>cố ý</i> không có trên GitHub để khoá không bị lộ.</p>
+          <p style="margin-top:14px"><b>Cách sửa:</b> deploy lại bằng cách kéo-thả
+             thư mục <code>vocab-app</code> <b>trên máy bạn</b> (thư mục đó có sẵn
+             config.js). Xem <code>CACH-DEPLOY-NETLIFY.md</code>.</p>
+        `}
       </div>`;
   });
-  throw new Error("Thiếu js/config.js — xem thông báo trên màn hình");
+  throw new Error(laFile
+    ? "Đang mở bằng file:// — hãy chạy CHAY-THU-TAI-MAY.bat"
+    : "Thiếu js/config.js — xem thông báo trên màn hình");
 }
 const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
 

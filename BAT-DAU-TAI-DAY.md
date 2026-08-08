@@ -38,6 +38,14 @@ Sau khi sửa xong, **tăng số phiên bản cache**:
 `vocab-app/service-worker.js` → dòng `const CACHE = "vocab-shell-vNN"` → tăng NN lên 1.
 Không tăng thì trình duyệt học sinh vẫn dùng bản cũ.
 
+### Xem thử trên trình duyệt
+
+Bấm đúp **`CHAY-THU-TAI-MAY.bat`** → mở qua `http://localhost:8000`.
+
+⚠️ **ĐỪNG bấm đúp thẳng vào `admin.html`.** Địa chỉ `file:///` khiến trình duyệt
+chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
+`requireAdmin is not defined`. Đây không phải lỗi của web.
+
 ---
 
 ## 3. Bản đồ file
@@ -52,12 +60,17 @@ Không tăng thì trình duyệt học sinh vẫn dùng bản cũ.
 | `kiem-thu/kiem-thu.js` | ~2350 | 227 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
+**Tài liệu kèm theo:**
+- `CACH-DEPLOY-NETLIFY.md` — chạy thử tại máy + deploy, kèm bảng đối chiếu triệu chứng lỗi
+- `HUONG-DAN-BACKUP-GITHUB.md` — backup bằng GitHub Desktop
+- `BAN-GIAO-COWORK.md` — nhật ký chi tiết ~750 dòng, tra khi cần
+
 Thư mục `TAM-CAT-GAME/` chứa hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
 Giữ nguyên đó, chỉ động vào khi PG yêu cầu bật lại.
 
 ---
 
-## 4. Tám điều PHẢI biết trước khi sửa code
+## 4. Chín điều PHẢI biết trước khi sửa code
 
 Đây là những chỗ đã gây lỗi thật trong dự án này. Đọc kỹ.
 
@@ -95,7 +108,11 @@ Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đan
 "đã xoá". Nặng nhất là đổi mật khẩu: em thấy "✔ đã đổi" nhưng thực ra không đổi
 → lần sau không đăng nhập được. Đã quét sạch, có phép thử canh.
 
-### 4.8. Các phép thử dùng chung MỘT cửa sổ jsdom
+### 4.8. Trang chỉ chạy qua http://, không chạy bằng file://
+Mọi file JS/CSS đều nạp bằng đường dẫn tương đối. Mở bằng `file:///` là trình duyệt
+chặn hết. `common.js` giờ tự phát hiện và hiện thông báo tiếng Việt chỉ rõ cách sửa.
+
+### 4.9. Các phép thử dùng chung MỘT cửa sổ jsdom
 Kịch bản điều hướng phải gộp vào **một** `check()` tuần tự. Tách nhỏ thì chúng giẫm
 hash của nhau và báo lỗi giả.
 

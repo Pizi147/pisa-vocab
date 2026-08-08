@@ -1,6 +1,27 @@
-# Cách deploy lên Netlify (đọc kỹ phần cảnh báo)
+# Chạy thử tại máy & Deploy lên Netlify
 
-## ⚠️ SAI LẦM HAY GẶP NHẤT
+## ⚠️ LỖI HAY GẶP NHẤT: mở thẳng file trong máy
+
+**Đừng bấm đúp vào `admin.html` hay `hoc-sinh.html` để mở.**
+
+Địa chỉ khi đó bắt đầu bằng `file:///`, và trình duyệt **chặn** tải `js/*.js`
+với `css/*.css` vì lý do bảo mật. Kết quả:
+- Giao diện mất hết màu (chữ đen nền trắng)
+- Báo lỗi kiểu `requireAdmin is not defined`
+
+**Đây không phải web bị lỗi.** Là hạn chế của trình duyệt.
+
+### Cách chạy thử ĐÚNG
+
+Bấm đúp file **`CHAY-THU-TAI-MAY.bat`** ở thư mục gốc dự án.
+Nó tự khởi động máy chủ nội bộ và mở `http://localhost:8000` — mọi thứ chạy bình thường.
+
+> Máy chưa có Python/Node thì file .bat sẽ báo và hướng dẫn cài.
+> Cài Python tại https://www.python.org/downloads/ (nhớ tick **Add to PATH**).
+
+---
+
+## ⚠️ LỖI THỨ HAI: deploy từ bản tải về GitHub
 
 **Đừng tải mã nguồn từ GitHub về rồi kéo lên Netlify.**
 

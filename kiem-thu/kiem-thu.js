@@ -2209,17 +2209,23 @@ HARD.unref && HARD.unref();
     return doc.length ? `${doc.length} class không có CSS → ${doc.slice(0, 5).join(" · ")}` : true;
   });
 
-  check("thiếu js/config.js phải báo RÕ, không để lỗi khó hiểu", () => {
-    // Deploy từ bản tải GitHub (không có config.js) → cả trang chết ở dòng
-    // createClient, trình duyệt chỉ báo "requireAdmin is not defined" ở chỗ khác.
+  check("thiếu cấu hình phải báo RÕ nguyên nhân, không để lỗi khó hiểu", () => {
+    // Hai kịch bản đều làm cả trang chết ở dòng createClient, và trình duyệt
+    // chỉ báo "requireAdmin is not defined" ở tận chỗ khác:
+    //   1. mở thẳng bằng file:// (trình duyệt chặn tải js/css)
+    //   2. deploy từ bản GitHub (không có config.js)
     const cm = fs.readFileSync(path.join(APP, "js/common.js"), "utf8");
     const i = cm.indexOf("supabase.createClient");
     if (i < 0) return "không tìm thấy chỗ khởi tạo Supabase";
     const truoc = cm.slice(0, i);
     if (!/typeof APP_CONFIG === "undefined"/.test(truoc))
       return "không kiểm tra APP_CONFIG trước khi dùng";
-    return /config\.mau\.js/.test(truoc)
-      ? true : "thông báo lỗi không chỉ ra cách sửa (copy config.mau.js)";
+    if (!/location\.protocol === "file:"/.test(truoc))
+      return "không phân biệt được trường hợp mở bằng file:// (hay gặp nhất)";
+    if (!/CHAY-THU-TAI-MAY\.bat/.test(truoc))
+      return "không chỉ cách chạy thử đúng khi đang ở file://";
+    return /CACH-DEPLOY-NETLIFY\.md|config\.mau\.js/.test(truoc)
+      ? true : "không chỉ cách sửa khi deploy thiếu config.js";
   });
 
   // MỘT kịch bản tuần tự cho cả hành trình. Không tách 3 phép thử riêng vì chúng
