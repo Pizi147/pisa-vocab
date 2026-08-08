@@ -811,6 +811,72 @@ HARD.unref && HARD.unref();
     sd.querySelectorAll("#fc-mode-buttons .m-ico").length === 2 &&
     !!sd.querySelector("#fc-mode-buttons .mode-grid.g2"));
 
+  // ---- CỬ CHỈ CHẠM CHO FLASHCARD (học sinh chủ yếu dùng điện thoại) ----
+  // Phím tắt chỉ chạy trên máy tính. Ba phép thử dưới chạy ĐÚNG hàm xử lý thật
+  // bằng cách bắn sự kiện touch giả, chứ không chỉ dò chuỗi trong mã nguồn.
+  S.errs.length = 0;
+  await S.win.eval(`openFlashcard('meaning')`);
+  await wait(400);
+  // Bắn một cú vuốt trên thẻ. jsdom không có TouchEvent thật nên dựng Event
+  // thường rồi gắn thêm touches/changedTouches — hàm xử lý chỉ đọc clientX/Y.
+  const vuot = (dx, dy) => S.win.eval(`(function(){
+    const card = document.getElementById("fc-card");
+    if (!card) return "khong co the";
+    const bat = (ten, danh, x, y) => {
+      const ev = new Event(ten, { bubbles: true, cancelable: true });
+      ev[danh] = [{ clientX: x, clientY: y }];
+      card.dispatchEvent(ev);
+    };
+    bat("touchstart", "touches", 200, 200);
+    bat("touchend", "changedTouches", ${200 + dx}, ${200 + dy});
+    return "ok";
+  })()`);
+
+  check("flashcard: thẻ có touch-action:none để vuốt dọc không bị hiểu là cuộn trang", () =>
+    /\.flashcard\s*\{[^}]*touch-action:\s*none/s.test(S.css) ? true : "thiếu touch-action trong .flashcard");
+
+  check("flashcard: vuốt sang TRÁI chuyển sang thẻ sau", () => {
+    const truoc = S.win.eval("fc.index");
+    vuot(-90, 4);
+    const sau = S.win.eval("fc.index");
+    return sau === truoc + 1 ? true : `${truoc} → ${sau}`;
+  });
+  check("flashcard: vuốt sang PHẢI quay lại thẻ trước", () => {
+    const truoc = S.win.eval("fc.index");
+    vuot(90, -6);
+    const sau = S.win.eval("fc.index");
+    return sau === truoc - 1 ? true : `${truoc} → ${sau}`;
+  });
+  check("flashcard: chạm nhẹ KHÔNG bị tính là vuốt (để onclick lo việc lật)", () => {
+    const truoc = S.win.eval("fc.index");
+    vuot(6, 5);                                  // dịch vài px = chạm
+    return S.win.eval("fc.index") === truoc ? true : "chạm nhẹ lại nhảy thẻ";
+  });
+  check("flashcard: vuốt LÊN chấm 'Dễ nhớ' cho thẻ đang xem", () => {
+    const wid = S.win.eval("fc.order[fc.index]");
+    vuot(3, -80);
+    return S.win.eval(`fc.marks[${JSON.stringify(wid)}]`) === "easy" ? true : "không chấm được";
+  });
+  check("flashcard: cử chỉ chạm không gây lỗi JS", () => S.errs.length ? S.errs[0].slice(0, 160) : true);
+
+  // ---- ƯỚC LƯỢNG THỜI GIAN BÀI ÔN ----
+  check("ước lượng: lấy TRUNG VỊ nên một lần bỏ bài đi ăn cơm không kéo lệch", () => {
+    // 9 khoảng 10s + 1 khoảng 3 tiếng (bị loại vì > 180s) → trung vị phải là 10
+    const r = S.win.eval(`(function(){
+      const t = []; let ms = Date.parse("2026-08-08T08:00:00Z");
+      for (let i = 0; i < 10; i++) { t.push(new Date(ms).toISOString()); ms += 10000; }
+      t.push(new Date(ms + 3*3600*1000).toISOString());
+      return uocLuongGiayMoiCau(t.map(x => ({ answered_at: x })));
+    })()`);
+    return r === 10 ? true : "ra " + r;
+  });
+  check("ước lượng: quá ít dữ liệu thì trả null chứ không đoán bừa", () =>
+    S.win.eval(`uocLuongGiayMoiCau([1,2,3].map((_,i)=>({answered_at:new Date(Date.parse("2026-08-08T08:00:00Z")+i*10000).toISOString()})))`) === null);
+  check("ước lượng: đổi số câu + tốc độ ra chuỗi phút", () =>
+    S.win.eval(`uocLuongPhut(30, 12)`) === "≈ 6 phút" ? true : S.win.eval(`uocLuongPhut(30, 12)`));
+  check("ước lượng: chưa biết tốc độ thì KHÔNG hiện gì (thà im còn hơn nói sai)", () =>
+    S.win.eval(`uocLuongPhut(30, null)`) === "" && S.win.eval(`uocLuongPhut(0, 12)`) === "");
+
   // ---- Điền từ TỰ GÕ phải dùng chung kho câu với trắc nghiệm ----
   check("kho câu: dạng tự gõ lấy câu kind=cloze_mc", () =>
     S.win.eval(`bankKindFor("cloze_type")`) === "cloze_mc");

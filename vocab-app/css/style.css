@@ -346,6 +346,11 @@ html.light .membar span {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: var(--s-6); cursor: pointer; user-select: none;
   margin-bottom: var(--s-4); box-shadow: var(--sh-2);
+  /* Nhường toàn bộ cử chỉ chạm TRÊN THẺ cho JS xử lý (vuốt chuyển thẻ, vuốt lên
+     chấm "Dễ nhớ"). Không có dòng này thì vuốt dọc bị trình duyệt hiểu là cuộn
+     trang và cử chỉ không bao giờ tới nơi. Chỉ chặn trong phạm vi thẻ — thẻ cao
+     300px nên phần còn lại của trang vẫn cuộn bình thường. */
+  touch-action: none;
   transition: transform var(--t-base), box-shadow var(--t-base);
 }
 .flashcard:hover { transform: translateY(-2px); box-shadow: var(--sh-3); }

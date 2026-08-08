@@ -856,6 +856,7 @@ async function loadReviewBundle(student) {
   }
   let correctQDate = {}, todayByWord = {}, fodByWord = {};
   let markSet = new Set();
+  let _giayMoiCau = null;      // tốc độ làm bài của em này, xem uocLuongGiayMoiCau
   if (dueList.length) {
     const t0 = today + "T00:00:00";
     const ids = dueList.map(w => w.id);
@@ -886,10 +887,46 @@ async function loadReviewBundle(student) {
       if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
     });
     markSet = new Set((marks || []).map(m => m.word_id));
+    _giayMoiCau = uocLuongGiayMoiCau(atts);
   }
   const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null,
     _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [] }));
-  return { due, all, correctQDate };
+  return { due, all, correctQDate, giayMoiCau: _giayMoiCau };
+}
+
+// ============================================================
+// EM NÀY THƯỜNG MẤT BAO NHIÊU GIÂY CHO MỘT CÂU
+// ============================================================
+// Dùng để nói trước với em "bài hôm nay ≈ 6 phút". Nhìn thấy "18 từ" không trả
+// lời được câu em thực sự thắc mắc là "làm bây giờ có kịp không", nên dễ để đó.
+//
+// Tính từ chính mảng question_attempts đã tải sẵn ở trên → KHÔNG tốn thêm vòng
+// mạng nào. Lấy TRUNG VỊ chứ không phải trung bình: chỉ cần một lần em mở bài
+// rồi đi ăn cơm là trung bình bị kéo lệch hàng chục phút.
+function uocLuongGiayMoiCau(atts) {
+  const moc = (atts || []).map(a => Date.parse(a.answered_at))
+    .filter(Number.isFinite).sort((a, z) => z - a);      // mới nhất trước
+  const khoang = [];
+  for (let i = 1; i < moc.length; i++) {
+    const giay = (moc[i - 1] - moc[i]) / 1000;
+    // Dưới 2s là bấm liên tiếp/bỏ qua, trên 180s là em đã rời đi rồi quay lại —
+    // cả hai đều không phản ánh tốc độ làm bài thật.
+    if (giay >= 2 && giay <= 180) khoang.push(giay);
+  }
+  if (khoang.length < 8) return null;    // quá ít dữ liệu thì thà đừng đoán
+  khoang.sort((a, z) => a - z);
+  return khoang[Math.floor(khoang.length / 2)];
+}
+
+// Trung bình mỗi TỪ sinh ra hơn 1 câu một chút: từ cần luyện kỹ được 2 câu
+// (xem needsExtraDrill), số còn lại 1 câu.
+const CAU_MOI_TU = 1.2;
+
+// Trả về "" khi chưa đủ dữ liệu — thà không nói gì còn hơn nói một con số sai.
+function uocLuongPhut(soCau, giayMoiCau) {
+  if (!soCau || !giayMoiCau) return "";
+  const phut = Math.round(soCau * giayMoiCau / 60);
+  return phut < 1 ? "≈ dưới 1 phút" : `≈ ${phut} phút`;
 }
 
 // Mặc định MỖI TỪ 1 CÂU (từ cần luyện kỹ thì 2), dạng đa dạng, KHÔNG dùng nối từ.
@@ -1025,6 +1062,7 @@ async function loadDueBuckets(student) {
   todayW = todayW.slice(0, cap);
   return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
            od1, od2, today: todayW, deferred, cap, hasMerged,
+           giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
 }
 async function reviewBucketStatus(studentId) {
