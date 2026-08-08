@@ -208,6 +208,13 @@ một chuỗi lỗi vì việc này.
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
 
+- **Học khi mất mạng + tự đồng bộ** — PG đã duyệt làm, nhưng **tạm dừng** giữa chừng
+  (08/2026), chưa viết dòng code nào. Ý tưởng: giữ bài ôn hôm nay trong máy, cho làm
+  offline, xếp hàng kết quả rồi gửi khi có mạng lại.
+  ⚠️ Chỗ nguy hiểm nhất khi làm tiếp: đồng bộ phải khớp với **partial unique index**
+  chống trùng `is_first_of_day` (mục 7). Làm ẩu là tái hiện đúng lỗi "từ nhảy 2 bậc
+  một ngày" đã sửa trước đây. Hiện `engine3.js` báo lỗi và bắt làm lại khi ghi hỏng
+  (dòng ~774) — đó là hành vi đang có, đừng tưởng là thiếu sót.
 - **Hệ thống game/phần thưởng** — đã viết xong, đang cất trong `TAM-CAT-GAME/`.
   PG bảo "bỏ đi nhưng để sang một bên". Muốn bật lại thì đọc `TAM-CAT-GAME/CACH-BAT-LAI.md`.
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
