@@ -63,10 +63,18 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 **Tài liệu kèm theo:**
 - `CACH-DEPLOY-NETLIFY.md` — chạy thử tại máy + deploy, kèm bảng đối chiếu triệu chứng lỗi
 - `HUONG-DAN-BACKUP-GITHUB.md` — backup bằng GitHub Desktop
+- `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` — giải thích từng tham số ở tab Cài đặt (cho PG đọc)
 - `BAN-GIAO-COWORK.md` — nhật ký chi tiết ~750 dòng, tra khi cần
+- `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
-Thư mục `TAM-CAT-GAME/` chứa hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
-Giữ nguyên đó, chỉ động vào khi PG yêu cầu bật lại.
+**Thư mục phụ:**
+- `TAM-CAT-GAME/` — hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
+  Giữ nguyên, chỉ động vào khi PG yêu cầu bật lại.
+- `TAI-LIEU-CU/` — tài liệu viết cho phiên bản V3 (giờ đã v49).
+  ⚠️ **Nhiều phần không còn đúng** — đừng lấy thông tin từ đây, chỉ tra khi cần
+  hiểu lịch sử. Thông tin đúng nằm ở file bạn đang đọc.
+- 14 file `*.sql` ở thư mục gốc — lịch sử migration đã chạy xong trên Supabase.
+  Giữ để dựng lại CSDL nếu bao giờ cần.
 
 ---
 
