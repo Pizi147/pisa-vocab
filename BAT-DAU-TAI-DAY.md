@@ -28,7 +28,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 node kiem-thu/kiem-thu.js
 ```
 
-**227 phép thử, phải đạt 227/227.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**242 phép thử, phải đạt 242/242.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -57,7 +57,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 227 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 242 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -208,6 +208,13 @@ một chuỗi lỗi vì việc này.
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
 
+- **Học khi mất mạng + tự đồng bộ** — PG đã duyệt làm, nhưng **tạm dừng** giữa chừng
+  (08/2026), chưa viết dòng code nào. Ý tưởng: giữ bài ôn hôm nay trong máy, cho làm
+  offline, xếp hàng kết quả rồi gửi khi có mạng lại.
+  ⚠️ Chỗ nguy hiểm nhất khi làm tiếp: đồng bộ phải khớp với **partial unique index**
+  chống trùng `is_first_of_day` (mục 7). Làm ẩu là tái hiện đúng lỗi "từ nhảy 2 bậc
+  một ngày" đã sửa trước đây. Hiện `engine3.js` báo lỗi và bắt làm lại khi ghi hỏng
+  (dòng ~774) — đó là hành vi đang có, đừng tưởng là thiếu sót.
 - **Hệ thống game/phần thưởng** — đã viết xong, đang cất trong `TAM-CAT-GAME/`.
   PG bảo "bỏ đi nhưng để sang một bên". Muốn bật lại thì đọc `TAM-CAT-GAME/CACH-BAT-LAI.md`.
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
@@ -231,6 +238,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 227/227)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 242/242)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

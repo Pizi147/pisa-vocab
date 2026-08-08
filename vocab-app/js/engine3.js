@@ -856,17 +856,28 @@ async function loadReviewBundle(student) {
   }
   let correctQDate = {}, todayByWord = {}, fodByWord = {};
   let markSet = new Set();
+  let _giayMoiCau = null;      // tốc độ làm bài của em này, xem uocLuongGiayMoiCau
   if (dueList.length) {
     const t0 = today + "T00:00:00";
     const ids = dueList.map(w => w.id);
     const [atts, marks] = await Promise.all([
+      // ⚠️ exercise_kind BẮT BUỘC phải nằm trong select. Thiếu nó thì dòng
+      // normAttemptKind(a.exercise_kind) bên dưới nhận undefined, nên MỌI câu đã
+      // trả lời đúng đều bị xếp chung vào khoá "undefined" thay vì đúng dạng bài.
+      // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
+      // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
+      // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
       fetchAll(() => sb.from("question_attempts")
-        .select("word_id,question_id,result,answered_at,is_first_of_day")
+        .select("word_id,question_id,exercise_kind,result,answered_at,is_first_of_day")
         .eq("student_id", student.id).in("word_id", ids)
         .order("answered_at", { ascending: false }).order("id")),
       fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).in("word_id", ids).order("id"))
     ]);
     (atts || []).forEach(a => {
+      // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
+      // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
+      // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
+      if (a.exercise_kind === "game") return;
       if (a.result === "correct" && a.question_id) {
         const k = normAttemptKind(a.exercise_kind);
         const m = correctQDate[k] = correctQDate[k] || {};
@@ -876,10 +887,46 @@ async function loadReviewBundle(student) {
       if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
     });
     markSet = new Set((marks || []).map(m => m.word_id));
+    _giayMoiCau = uocLuongGiayMoiCau(atts);
   }
   const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null,
     _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [] }));
-  return { due, all, correctQDate };
+  return { due, all, correctQDate, giayMoiCau: _giayMoiCau };
+}
+
+// ============================================================
+// EM NÀY THƯỜNG MẤT BAO NHIÊU GIÂY CHO MỘT CÂU
+// ============================================================
+// Dùng để nói trước với em "bài hôm nay ≈ 6 phút". Nhìn thấy "18 từ" không trả
+// lời được câu em thực sự thắc mắc là "làm bây giờ có kịp không", nên dễ để đó.
+//
+// Tính từ chính mảng question_attempts đã tải sẵn ở trên → KHÔNG tốn thêm vòng
+// mạng nào. Lấy TRUNG VỊ chứ không phải trung bình: chỉ cần một lần em mở bài
+// rồi đi ăn cơm là trung bình bị kéo lệch hàng chục phút.
+function uocLuongGiayMoiCau(atts) {
+  const moc = (atts || []).map(a => Date.parse(a.answered_at))
+    .filter(Number.isFinite).sort((a, z) => z - a);      // mới nhất trước
+  const khoang = [];
+  for (let i = 1; i < moc.length; i++) {
+    const giay = (moc[i - 1] - moc[i]) / 1000;
+    // Dưới 2s là bấm liên tiếp/bỏ qua, trên 180s là em đã rời đi rồi quay lại —
+    // cả hai đều không phản ánh tốc độ làm bài thật.
+    if (giay >= 2 && giay <= 180) khoang.push(giay);
+  }
+  if (khoang.length < 8) return null;    // quá ít dữ liệu thì thà đừng đoán
+  khoang.sort((a, z) => a - z);
+  return khoang[Math.floor(khoang.length / 2)];
+}
+
+// Trung bình mỗi TỪ sinh ra hơn 1 câu một chút: từ cần luyện kỹ được 2 câu
+// (xem needsExtraDrill), số còn lại 1 câu.
+const CAU_MOI_TU = 1.2;
+
+// Trả về "" khi chưa đủ dữ liệu — thà không nói gì còn hơn nói một con số sai.
+function uocLuongPhut(soCau, giayMoiCau) {
+  if (!soCau || !giayMoiCau) return "";
+  const phut = Math.round(soCau * giayMoiCau / 60);
+  return phut < 1 ? "≈ dưới 1 phút" : `≈ ${phut} phút`;
 }
 
 // Mặc định MỖI TỪ 1 CÂU (từ cần luyện kỹ thì 2), dạng đa dạng, KHÔNG dùng nối từ.
@@ -964,17 +1011,23 @@ async function reviewWrongWords(studentId, bucketKey) {
 //  - Bình thường giới hạn 50 từ/ngày; ưu tiên từ quá hạn nhiều nhất + từ ⭐.
 // ============================================================
 async function loadDueBuckets(student) {
-  const cfg = await loadConfig();
-  const b = await loadReviewBundle(student); // {due, all, correctQDate}
-  const today = todayStr();
+  const today = todayStr();          // tính tại máy, không cần mạng
 
-  // Từ nào ĐÃ được xếp vào một mục trong các lượt HÔM NAY thì GIỮ NGUYÊN mục đó.
-  // Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch sang mai
-  // rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong cùng buổi.
-  // Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ trong đúng mục.
-  const sessions = await fetchAll(() => sb.from("study_sessions")
-    .select("mode,question_order,state").eq("student_id", student.id)
-    .eq("kind", "daily_review").eq("session_date", today).order("id"));
+  // Ba việc dưới đây KHÔNG phụ thuộc kết quả của nhau, nên chạy song song.
+  // Trước đây chờ nối đuôi từng cái một, khiến màn hình đầu tiên của học sinh
+  // phải đợi ba vòng mạng cộng dồn; giờ chỉ còn đợi đúng vòng chậm nhất.
+  //
+  // sessions — từ nào ĐÃ được xếp vào một mục trong các lượt HÔM NAY thì GIỮ NGUYÊN
+  // mục đó. Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch
+  // sang mai rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong
+  // cùng buổi. Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ đúng mục.
+  const [cfg, b, sessions] = await Promise.all([
+    loadConfig(),
+    loadReviewBundle(student),       // {due, all, correctQDate}
+    fetchAll(() => sb.from("study_sessions")
+      .select("mode,question_order,state").eq("student_id", student.id)
+      .eq("kind", "daily_review").eq("session_date", today).order("id"))
+  ]);
   const fixed = {};
   (sessions || []).forEach(s => {
     if (s.mode === "quick5") {
@@ -1009,6 +1062,7 @@ async function loadDueBuckets(student) {
   todayW = todayW.slice(0, cap);
   return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
            od1, od2, today: todayW, deferred, cap, hasMerged,
+           giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
 }
 async function reviewBucketStatus(studentId) {
@@ -1041,6 +1095,14 @@ async function reviewBucketStatus(studentId) {
   return { inProg, done, wrong };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
+
+// Nhãn 3 mục ôn tập. Để ở đây (không để trong hoc-sinh.html) vì trang quản trị
+// cũng dựng lại đúng màn hình học sinh — hai bản chữ riêng thì sớm muộn cũng lệch.
+const BUCKET_META = {
+  od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
+  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Làm nốt cho khỏi dồn." },
+  today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
+};
 
 async function startReviewBucket(student, bucketKey, buckets) {
   const status = await reviewBucketStatus(student.id);

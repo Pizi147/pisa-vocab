@@ -346,6 +346,11 @@ html.light .membar span {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: var(--s-6); cursor: pointer; user-select: none;
   margin-bottom: var(--s-4); box-shadow: var(--sh-2);
+  /* Nhường toàn bộ cử chỉ chạm TRÊN THẺ cho JS xử lý (vuốt chuyển thẻ, vuốt lên
+     chấm "Dễ nhớ"). Không có dòng này thì vuốt dọc bị trình duyệt hiểu là cuộn
+     trang và cử chỉ không bao giờ tới nơi. Chỉ chặn trong phạm vi thẻ — thẻ cao
+     300px nên phần còn lại của trang vẫn cuộn bình thường. */
+  touch-action: none;
   transition: transform var(--t-base), box-shadow var(--t-base);
 }
 .flashcard:hover { transform: translateY(-2px); box-shadow: var(--sh-3); }
@@ -1817,3 +1822,26 @@ html.light .cta-main.done { color: #fff; }
 .db-tu { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .db-tu b { font-size: .92rem; }
 .db-tu .muted { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ============ PANEL "XEM NHƯ HỌC SINH THẤY" ============ */
+/* Dựng lại trang chủ của em ngay trong trang quản trị. Cố tình nhìn GIỐNG bên
+   học sinh (nút lớn, 3 mục) chứ không theo kiểu bảng số liệu — PG mở ra là đối
+   chiếu được ngay với ảnh chụp màn hình em gửi. */
+.vnh-nut {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; border-radius: var(--r-md); padding: 16px 18px; text-align: center;
+}
+.vnh-nut.vnh-xong { background: var(--bg2); color: var(--text); border: 1px solid var(--border); }
+.vnh-muc {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  padding: 10px 12px; margin-bottom: 6px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.vnh-muc.vnh-trong { opacity: .5; }
+.vnh-bo { display: flex; flex-direction: column; gap: 5px; }
+.vnh-dong {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  padding: 8px 12px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.vnh-dong .muted { font-size: .8rem; white-space: nowrap; }

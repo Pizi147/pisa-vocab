@@ -6,6 +6,10 @@
   <title>PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f1220">
+  <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
+       và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
+       tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -403,11 +407,8 @@
       if (_ctaKey) startReviewUI(_ctaKey);
       else document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    const BUCKET_META = {
-      od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
-      od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Làm nốt cho khỏi dồn." },
-      today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
-    };
+    // BUCKET_META đã chuyển sang engine3.js: trang quản trị cũng cần đúng bộ nhãn
+    // này để dựng lại màn hình em đang thấy, để hai nơi thì chữ dễ lệch nhau.
     // ============================================================
     // TRANG ÔN TẬP — TỔNG QUAN 3 KHỐI
     // Mỗi mục là MỘT KHỐI LỚN hiện đủ thông tin, không phải tab phải bấm mới thấy.
@@ -532,9 +533,14 @@
       const cont = document.getElementById("due-summary");
       const actions = document.getElementById("due-actions");
       cont.innerHTML = `<p class="muted">Đang tải...</p>`; actions.innerHTML = "";
-      curBuckets = await loadDueBuckets(student);
-      const status = await reviewBucketStatus(student.id);
-      const cfg0 = await loadConfig();   // để tính mức nhớ trung bình của từng tab
+      // Ba việc không phụ thuộc nhau — chờ nối đuôi là em phải đợi cộng dồn.
+      // (loadConfig gần như miễn phí vì đã có bộ nhớ đệm, nhưng để chung cho gọn.)
+      const [bkTmp, status, cfg0] = await Promise.all([
+        loadDueBuckets(student),
+        reviewBucketStatus(student.id),
+        loadConfig()                     // để tính mức nhớ trung bình của từng tab
+      ]);
+      curBuckets = bkTmp;
       const bk = curBuckets;
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
@@ -566,9 +572,15 @@
         _ctaKey = urgent;
         cta.className = "cta-main " + m.cls;
         // Nhãn nút nói TỔNG số từ còn lại, dòng phụ mới nói sẽ bắt đầu từ mục nào
+        // "18 từ" chưa trả lời được câu em thực sự thắc mắc: làm bây giờ có kịp
+        // không? Nên kèm luôn thời gian ước lượng, tính theo tốc độ làm bài của
+        // CHÍNH em đó. Chưa đủ dữ liệu thì chuỗi rỗng và nút giữ nguyên như cũ.
+        const conCau = ip ? ip.question_order.length - ip.current_index : 0;
+        const uoc = ip ? uocLuongPhut(conCau, bk.giayMoiCau)
+                       : uocLuongPhut(tongConLai * CAU_MOI_TU, bk.giayMoiCau);
         cta.innerHTML = `<span class="c-ico">${ip ? "▶" : doneN ? "↺" : "✏️"}</span>
-          <span class="c-txt"><b>${ip ? "Làm tiếp bài đang dở" : `Ôn tập hôm nay — ${tongConLai} từ`}</b>
-            <span>${ip ? `${m.title} · còn ${ip.question_order.length - ip.current_index} câu`
+          <span class="c-txt"><b>${ip ? "Làm tiếp bài đang dở" : `Ôn tập hôm nay — ${tongConLai} từ`}${uoc && !ip ? ` · ${uoc}` : ""}</b>
+            <span>${ip ? `${m.title} · còn ${conCau} câu${uoc ? ` · ${uoc}` : ""}`
                        : `Bắt đầu từ mục "${m.title}"`}</span></span>
           <span class="c-go">›</span>`;
       } else {
@@ -1273,6 +1285,13 @@
           <button class="btn-green" style="${mark === "easy" ? "" : "opacity:.45"}" onclick="fcRate('easy')">😎 Dễ nhớ</button>
         </div>
         <p class="muted" style="text-align:center;font-size:.82rem">Đánh dấu = đã học thẻ này trong phiên (đổi lại được). <a href="#" onclick="helpMemory();return false">Cách này ảnh hưởng thế nào? ⓘ</a></p>`;
+      // Trên điện thoại, liệt kê phím A/D/W/S là thừa vì không có bàn phím —
+      // thay bằng đúng cử chỉ dùng được. (hover: none) là cách dự án vẫn dùng
+      // để nhận ra thiết bị chạm (xem @media cùng điều kiện trong style.css).
+      const mayCham = window.matchMedia && window.matchMedia("(hover: none)").matches;
+      const dongGoiY = mayCham
+        ? `👆 Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật${fc.readonly ? "" : " · <b>vuốt lên</b> = Dễ nhớ"}`
+        : `⌨️ Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe${fc.readonly ? "" : " · <b>1</b> Khó <b>2</b> Bình thường <b>3</b> Dễ"}`;
       document.getElementById("fc-area").innerHTML = `
         <div class="flashcard ${fc._anim ? "flip-anim" : ""} ${fc.flipped ? "back-side" : ""}" id="fc-card">
           ${fc.flipped
@@ -1287,10 +1306,48 @@
           <button class="btn-ghost" onclick="fcFlip()">↺ Lật thẻ <span class="keycap">W/S</span></button>
           <button class="btn-ghost" onclick="fcNav(1)" ${fc.index === n - 1 ? "disabled" : ""}><span class="keycap">D</span> Sau ›</button>
         </div>
-        <div class="muted" style="text-align:center;font-size:.8rem;margin-top:6px">⌨️ Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe${fc.readonly ? "" : " · <b>1</b> Khó <b>2</b> Bình thường <b>3</b> Dễ"}</div>
+        <div class="muted" style="text-align:center;font-size:.8rem;margin-top:6px">${dongGoiY}</div>
         ${ratingRow}
         ${!fc.readonly && fc.index === n - 1 ? `<div style="text-align:center;margin-top:12px"><button class="btn-green" onclick="fcFinish()">✅ Kết thúc lượt flashcard</button></div>` : ""}`;
-      document.getElementById("fc-card").onclick = fcFlip;
+      const card = document.getElementById("fc-card");
+      card.onclick = fcFlip;
+      ganCuChiCham(card);
+    }
+
+    // ---------------- CỬ CHỈ CHẠM CHO FLASHCARD ----------------
+    // Phím tắt chỉ dùng được trên máy tính, trong khi các em gần như chỉ mở bằng
+    // điện thoại — trước đây trên điện thoại phải bấm trúng nút nhỏ mới chuyển thẻ.
+    //
+    // Phải gắn LẠI sau mỗi lần renderFlashcard: hàm đó dựng lại innerHTML nên phần
+    // tử #fc-card cũ (và mọi handler trên nó) bị vứt đi cùng.
+    const VUOT_TOI_THIEU = 45;   // px — dưới ngưỡng này coi là chạm, không phải vuốt
+    function ganCuChiCham(card) {
+      let x0 = 0, y0 = 0, dangTheoDoi = false;
+      card.addEventListener("touchstart", e => {
+        // 2 ngón trở lên là em đang phóng to chữ, không phải vuốt — bỏ qua hẳn
+        dangTheoDoi = e.touches.length === 1;
+        if (!dangTheoDoi) return;
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      }, { passive: true });
+
+      card.addEventListener("touchend", e => {
+        if (!dangTheoDoi) return;
+        dangTheoDoi = false;
+        const dx = e.changedTouches[0].clientX - x0;
+        const dy = e.changedTouches[0].clientY - y0;
+        const ax = Math.abs(dx), ay = Math.abs(dy);
+
+        // Di chuyển ít = chạm để lật. Để nguyên cho onclick lo, đừng chặn sự kiện.
+        if (ax < VUOT_TOI_THIEU && ay < VUOT_TOI_THIEU) return;
+
+        // Đã là vuốt thì chặn cú click trình duyệt tự sinh sau touchend,
+        // nếu không thẻ vừa chuyển xong sẽ bị lật úp ngay lập tức.
+        e.preventDefault();
+
+        if (ax > ay) { fcNav(dx < 0 ? 1 : -1); return; }   // vuốt trái = thẻ sau
+        // Vuốt LÊN = "Dễ nhớ". Chỉ khi đang được phép chấm; chế độ xem lại thì thôi.
+        if (dy < 0 && !fc.readonly) fcRate("easy");
+      });
     }
     function fcFlip() { fc.flipped = !fc.flipped; fc._anim = true; renderFlashcard(); fc._anim = false; }
     function fcNav(d) {
