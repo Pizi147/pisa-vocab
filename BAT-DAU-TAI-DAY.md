@@ -1,0 +1,204 @@
+# PISA Vocab — Đọc file này trước
+
+> **Nếu bạn là AI vừa nhận dự án:** đọc hết file này (khoảng 5 phút) rồi mới
+> đụng vào code. Nó chứa đúng những gì cần biết để không phá vỡ thứ đang chạy tốt.
+> `BAN-GIAO-COWORK.md` là nhật ký chi tiết 700 dòng — chỉ mở khi cần tra một mục cụ thể.
+
+---
+
+## 1. Dự án này là gì
+
+Web học từ vựng tiếng Anh cho học sinh IELTS, dùng **lặp lại ngắt quãng** (SM-2 tuỳ chỉnh).
+Người dùng: **một giáo viên IELTS** (PG) và học sinh của thầy, khoảng 33 em, 4 lớp.
+
+Hai trang chính:
+- **`hoc-sinh.html`** — em vào ôn từ đến hạn, làm 7 dạng bài, xem flashcard, theo dõi tiến độ.
+- **`admin.html`** — thầy quản lý lớp/học sinh, soạn bộ từ, soạn kho câu hỏi, theo dõi tiến độ.
+
+**Không có backend riêng.** Trình duyệt nói thẳng với Supabase (PostgreSQL).
+Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify.
+
+---
+
+## 2. Cách chạy và kiểm tra
+
+```
+node kiem-thu/kiem-thu.js
+```
+
+**220 phép thử, phải đạt 220/220.** Chạy bằng jsdom, nạp cả hai trang HTML với
+Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
+
+> ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
+> Bộ kiểm thử này đã bắt được nhiều lỗi thật, kể cả lỗi chỉ nổ khi người dùng bấm đúng nút.
+
+Sau khi sửa xong, **tăng số phiên bản cache**:
+`vocab-app/service-worker.js` → dòng `const CACHE = "vocab-shell-vNN"` → tăng NN lên 1.
+Không tăng thì trình duyệt học sinh vẫn dùng bản cũ.
+
+---
+
+## 3. Bản đồ file
+
+| File | Dòng | Vai trò |
+|---|---:|---|
+| `vocab-app/admin.html` | 5294 | Toàn bộ trang quản trị (HTML + JS trong cùng file) |
+| `vocab-app/hoc-sinh.html` | 1738 | Toàn bộ trang học sinh |
+| `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
+| `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
+| `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
+| `kiem-thu/kiem-thu.js` | 2177 | 220 phép thử |
+| `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
+
+Thư mục `TAM-CAT-GAME/` chứa hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
+Giữ nguyên đó, chỉ động vào khi PG yêu cầu bật lại.
+
+---
+
+## 4. Bảy điều PHẢI biết trước khi sửa code
+
+Đây là những chỗ đã gây lỗi thật trong dự án này. Đọc kỹ.
+
+### 4.1. Supabase chặn cứng 1000 dòng
+`.limit()` **bị bỏ qua**. Muốn lấy hết phải dùng `fetchAll()` (định nghĩa ở
+`engine3.js` dòng ~40, tự phân trang bằng `.range()`).
+
+### 4.2. Đừng đọc trạng thái từ phần tử sắp bị vẽ lại
+**Đã mắc 3 lần trong dự án này.** Ví dụ: `loadClasses()` đọc `#hs-sort.value`, nhưng ô
+đó nằm trong khối sắp bị `innerHTML = ...` ghi đè → lúc đọc đã bị xoá → luôn ra giá trị
+mặc định. Giữ trạng thái trong **biến**, không hỏi DOM.
+
+### 4.3. Thêm/bớt ô trong lưới thì phải sửa `grid-template-columns`
+`.stu-row` (dòng học sinh) và `.gt-dong` (panel giao từ) dùng CSS Grid với số cột cố định.
+Thêm một `<span>` vào template mà quên sửa CSS → ô cuối rớt xuống dòng dưới.
+Có phép thử canh việc này.
+
+### 4.4. Không đặt `overflow` lên cha của menu thả xuống
+CSS không cho `overflow-x: auto` đi cùng `overflow-y: visible` — trình duyệt ép cả hai
+thành `auto`, menu con bị cắt mất và **không có lỗi JS nào để lần ra**.
+
+### 4.5. Ngưỡng "đã thuộc" có HAI loại — đừng trộn
+- `isMastered()` — chuẩn chặt (bậc 5 + đủ ngày đúng). Dùng cho **thuật toán**.
+- `looksMastered(pct >= 75%)` — ngưỡng mềm. Chỉ dùng để **hiển thị**, khích lệ học sinh.
+
+⚠️ `looksMastered` **không được** lọt vào `applyFirstOfDay` hay bất kỳ chỗ nào tính lịch ôn.
+Có phép thử chặn điều này.
+
+### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
+Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
+`update({ next_review_date: hôm nay })`. Từ mới thì upsert với `ignoreDuplicates: true`.
+
+### 4.7. Các phép thử dùng chung MỘT cửa sổ jsdom
+Kịch bản điều hướng phải gộp vào **một** `check()` tuần tự. Tách nhỏ thì chúng giẫm
+hash của nhau và báo lỗi giả.
+
+---
+
+## 5. Quy ước làm việc mà PG đã chốt
+
+Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng tự đổi:
+
+- **Tiếng Việt** trong mọi giao diện, chú thích code, và khi trả lời.
+- **Chú thích code giải thích VÌ SAO**, không phải làm gì. Đặc biệt ở chỗ từng có lỗi.
+- **Chỉ số hiện TRUNG BÌNH mỗi em**, không phải tổng cộng dồn ("32 từ/em" chứ không
+  phải "347 từ cả lớp"). So sánh giữa lớp 20 em và lớp 5 em bằng tổng là vô nghĩa.
+- **Không thêm câu hướng dẫn thừa** trên giao diện. PG đã yêu cầu xoá bớt một lần.
+- **Không tự đẩy file lên Google Drive.**
+- **Không nhắc lại** chuyện âm thanh của dạng bài nghe→viết (đã xong, PG bảo thôi).
+- Ưu tiên **gọn gàng, ít cú bấm**. PG nhiều lần yêu cầu bỏ những thứ thừa
+  (nút gập/mở khi chỉ xem 1 mục, badge lặp thông tin, v.v.).
+
+---
+
+## 6. Cấu trúc dữ liệu (Supabase)
+
+Các bảng chính:
+
+- **`students`** — học sinh. `class_id`, `level` (4.0/4.5/…), `is_active`, `sort_order`
+- **`classes`** — lớp. `name`, `level`, `sort_order`
+- **`vocab_set_groups`** — thư mục chứa bộ từ. `name`, `sort_order`, **`kind`** ('lop'|'chung'|null)
+- **`vocab_sets`** — bộ từ. `title`, `group_id`, `is_published`, `sort_order`
+- **`vocab_words`** — từ vựng. `term`, `phonetic`, `set_id`
+- **`word_senses`** — **mỗi nghĩa một dòng** (từ đa nghĩa sinh nhiều câu hỏi riêng)
+- **`questions`** — câu hỏi. `content` (jsonb), `word_id`, `sense_id`, `is_active`
+- **`srs_states`** — **trái tim hệ thống.** Mỗi cặp (học sinh, từ) một dòng:
+  `stage` 0-5, `correct_days`, `next_review_date`, `is_retired`, `self_retired`
+- **`question_attempts`** — mọi lượt trả lời. **`is_first_of_day`** quyết định có đổi lịch ôn hay không
+- **`vocab_set_assignments`** — giao bộ cho lớp/học sinh, có `deadline`
+- **`word_synonyms`** — từ đồng nghĩa, gắn theo `sense_id` (không phải theo từ)
+- **`flashcard_marks`** — em đã lật thẻ nào, dùng để cộng điểm khởi đầu cho mức nhớ
+- **`app_config`** / **`admin_settings`** — tham số hệ thống (khoảng ôn, ngưỡng cảnh báo…)
+- **`study_sessions`** — phiên làm bài đang dở, để em thoát giữa chừng vào lại làm tiếp
+- **`student_class_history`** — lịch sử chuyển lớp của học sinh
+
+**File SQL đã chạy:** `DATABASE-setup.sql` → `MIGRATION-1/2/3` → `V3-*` → `V4-*` →
+`CHAY-TAT-CA-V6.sql` → `V7-PHAN-LOAI-FOLDER.sql`.
+Tất cả đều chạy lại được nhiều lần mà không hỏng (dùng `if not exists`).
+
+---
+
+## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
+
+```
+Bậc:      0 → 1 → 2 → 3 → 4 → 5
+Khoảng:       1   3   7   14  30   (ngày)
+```
+
+**Chỉ lượt ĐẦU TIÊN trong ngày mới đổi lịch ôn.** Làm thêm bao nhiêu lần nữa cũng chỉ
+để luyện, không ảnh hưởng bậc. Đây là chỗ từng có lỗi nặng:
+
+> Hai tab cùng mở → cả hai đều ghi `is_first_of_day = true` → từ nhảy 2 bậc một ngày.
+> Đã sửa bằng **partial unique index** trên Supabase + bắt lỗi `23505` trong code.
+> Index dùng múi giờ `Asia/Ho_Chi_Minh`, không phải UTC — dùng UTC thì em nào học
+> trước 7h sáng sẽ bị mất kết quả đầu ngày.
+
+**Ba mức ôn** ở trang học sinh: quá hạn ≥2 ngày (đỏ) · quá hạn 1 ngày (cam) · đến hạn hôm nay.
+Mỗi mức tối đa 3 lượt/ngày (`REVIEW_MAX_ROUNDS`).
+
+---
+
+## 8. Backup lên GitHub
+
+Repo: **github.com/Pizi147/pisa-vocab** (Private). Xem `HUONG-DAN-BACKUP-GITHUB.md`
+để biết chi tiết. Tóm tắt:
+
+1. Mở **GitHub Desktop**
+2. Gõ mô tả ngắn vào ô **Summary** → **Commit to main**
+3. Bấm **Push origin**
+
+⚠️ **Máy PG không có Git dòng lệnh** — mọi thao tác phải qua GitHub Desktop.
+⚠️ **Đừng sửa lịch sử git** (đổi email tác giả, gộp commit) sau khi đã push. Đã gây
+một chuỗi lỗi vì việc này.
+
+---
+
+## 9. Việc còn có thể làm tiếp
+
+Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
+
+- **Hệ thống game/phần thưởng** — đã viết xong, đang cất trong `TAM-CAT-GAME/`.
+  PG bảo "bỏ đi nhưng để sang một bên". Muốn bật lại thì đọc `TAM-CAT-GAME/CACH-BAT-LAI.md`.
+- **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
+  nhưng PG chọn làm 13 ý đầu, ý này để lại.
+- **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
+  chức năng backup riêng của Supabase.
+
+---
+
+## 10. Câu mở đầu gợi ý cho session mới
+
+Dán nguyên đoạn này vào Claude ở phiên mới:
+
+```
+Đây là dự án PISA Vocab đang làm dở — web học từ vựng IELTS,
+đặt tại C:\Users\Admin\Downloads\vocab-app-khoi-phuc
+
+Đọc BAT-DAU-TAI-DAY.md trước, đó là tóm tắt toàn bộ dự án.
+Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
+
+Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
+chứ không phải làm gì.
+
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 220/220)
+và tăng số cache trong vocab-app/service-worker.js.
+```

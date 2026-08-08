@@ -1032,7 +1032,6 @@
       if (old === undefined) return false;
       return typeof n.sig === "number" ? n.sig <= old : n.sig === old;
     }
-    function notiVisibleCount() { return _notis.length; }
     // Tổng số việc thật sự cần xử lý = số học sinh cần chú ý + số bộ từ có vấn đề.
     // Đây là con số mà khối "🎯 Việc cần xử lý" bên dưới đang liệt kê, nên ô chỉ số
     // phải đếm CÙNG NGUỒN thì hai chỗ mới khớp nhau.
@@ -1899,7 +1898,6 @@
     }
     // ---- kéo-thả sắp xếp LỚP & HỌC SINH ----
     let dragCE = null, dragCT = null;
-    function dragStartClass(ev, det) { dragCE = det; dragCT = "class"; det.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
     function dragStartStudent(ev, tr) { dragCE = tr; dragCT = "student"; tr.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
     function dropOnClass(ev, wrap) {
       if (dragCT !== "class" || !dragCE || dragCE === wrap) return;
@@ -2111,7 +2109,6 @@
       document.getElementById("cls-name").value = ""; document.getElementById("cls-desc").value = "";
       closeModal(); toast("Đã thêm lớp " + name); loadClasses();
     }
-    async function updClass(id, fields) { await sb.from("classes").update(fields).eq("id", id); toast("Đã lưu"); }
     async function renameClass(id) {
       const c = classes.find(x => x.id === id);
       const name = await promptBox({ title: "✏️ Đổi tên lớp", label: "Tên lớp", value: c.name });
@@ -2168,14 +2165,6 @@
         hoan: () => { if (s && cu) Object.assign(s, cu); },
         viec: "đã lưu"
       });
-    }
-    async function changeClass(id, newClassId) {
-      const s = students.find(x => x.id === id);
-      await Promise.all([
-        sb.from("students").update({ class_id: newClassId || null }).eq("id", id),
-        sb.from("student_class_history").insert({ student_id: id, old_class_id: s.class_id, new_class_id: newClassId || null })
-      ]);
-      toast("Đã chuyển lớp (đã lưu lịch sử)"); loadClasses();
     }
     async function resetPw(id) {
       const s = students.find(x => x.id === id);
@@ -2250,7 +2239,9 @@
       if (!await confirmBox({ title: "🗑️ Xóa học sinh?", danger: true, okText: "Xóa học sinh",
         message: `Xóa <b>${esc(s.display_name)}</b> khỏi hệ thống.`,
         note: "Toàn bộ tiến độ học của em này sẽ mất vĩnh viễn, không khôi phục được." })) return;
-      await sb.from("students").delete().eq("id", id); loadClasses();
+      const { error: _dS } = await sb.from("students").delete().eq("id", id);
+      if (_dS) return toast("Không xóa được học sinh: " + _dS.message, true);
+      loadClasses();
     }
     async function showClassHistory(id) {
       const { data } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
@@ -2510,7 +2501,6 @@
       });
     }
     // giữ trạng thái mở/đóng của các folder khi vẽ lại
-    function snapshotOpen(sel) { return new Set([...document.querySelectorAll(sel + "[open]")].map(d => d.dataset.classWrap || d.dataset.folderWrap)); }
 
     function dragStartSet(ev, row) { dragEl = row; dragType = "set"; row.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); }
     function dragStartFolder(ev, det) { dragEl = det; dragType = "folder"; det.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
@@ -2604,7 +2594,11 @@
       await sb.from("vocab_sets").update({ is_published: false }).eq("id", setId);
       toast("Đã gán"); await loadSets(); quickAssign(setId);
     }
-    async function qaRemove(asgId, setId) { await sb.from("vocab_set_assignments").delete().eq("id", asgId); await loadSets(); quickAssign(setId); }
+    async function qaRemove(asgId, setId) {
+      const { error } = await sb.from("vocab_set_assignments").delete().eq("id", asgId);
+      if (error) return toast("Không bỏ gán được: " + error.message, true);
+      await loadSets(); quickAssign(setId);
+    }
     function toggleSetSel(id, on) { on ? selectedSets.add(id) : selectedSets.delete(id); updateSetSelCount(); }
     function toggleGroupSel(cb, gid) {
       document.querySelectorAll(`[data-group="${gid}"] .setchk`).forEach(c => { c.checked = cb.checked; toggleSetSel(c.value, cb.checked); });
@@ -2637,7 +2631,8 @@
       if (!await confirmBox({ title: "🗑️ Xóa bộ từ vựng?", danger: true, okText: `Xóa ${selectedSets.size} bộ`,
         message: `Sẽ xóa <b>${selectedSets.size} bộ</b> đang chọn.`,
         note: "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
-      await sb.from("vocab_sets").delete().in("id", [...selectedSets]);
+      { const { error: _e1 } = await sb.from("vocab_sets").delete().in("id", [...selectedSets]);
+        if (_e1) return toast("Không xóa được: " + _e1.message, true); }
       toast(`Đã xóa ${selectedSets.size} bộ`); selectedSets.clear(); loadSets();
     }
     function bulkAssignSets() {
@@ -2693,7 +2688,9 @@
     async function delSet(id) {
       if (!await confirmBox({ title: "🗑️ Xóa bộ từ vựng?", danger: true, okText: "Xóa bộ",
         message: "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
-      await sb.from("vocab_sets").delete().eq("id", id); selectedSets.delete(id); loadSets();
+      const { error: _dB } = await sb.from("vocab_sets").delete().eq("id", id);
+      if (_dB) return toast("Không xóa được bộ từ: " + _dB.message, true);
+      selectedSets.delete(id); loadSets();
     }
 
     // ---- ⧉ NHÂN BẢN BỘ TỪ ----
@@ -2780,7 +2777,9 @@
     async function delGroup(id) {
       if (!await confirmBox({ title: "🗑️ Xóa nhóm?", danger: true, okText: "Xóa nhóm",
         message: "Các bộ từ trong nhóm <b>không bị xóa</b>, chỉ mất phân loại và chuyển về mục Chưa phân loại." })) return;
-      await sb.from("vocab_set_groups").delete().eq("id", id); loadSets();
+      const { error: _dN } = await sb.from("vocab_set_groups").delete().eq("id", id);
+      if (_dN) return toast("Không xóa được nhóm: " + _dN.message, true);
+      loadSets();
     }
 
     // Ý4 + Ý10 + Ý12 cho trang chi tiết bộ: breadcrumb, bộ trước/sau, ô đổi bộ.
@@ -2885,7 +2884,11 @@
       document.getElementById("sd-asg-class").value = ""; document.getElementById("sd-asg-student").value = ""; document.getElementById("sd-asg-deadline").value = "";
       toast("Đã gán"); renderAssignments();
     }
-    async function delAssignment(id) { await sb.from("vocab_set_assignments").delete().eq("id", id); renderAssignments(); }
+    async function delAssignment(id) {
+      const { error } = await sb.from("vocab_set_assignments").delete().eq("id", id);
+      if (error) return toast("Không bỏ gán được: " + error.message, true);
+      renderAssignments();
+    }
     async function warnDuplicateOnAssign(classId, studentId) {
       try {
         const myWords = await fetchAll(() => sb.from("vocab_words").select("term").eq("set_id", curSetId).order("id"));
@@ -3120,14 +3123,17 @@
     async function delWord(id) {
       if (!await confirmBox({ title: "🗑️ Xóa từ này?", danger: true, okText: "Xóa từ",
         message: "Tiến độ học của từ này ở mọi học sinh cũng sẽ mất." })) return;
-      await sb.from("vocab_words").delete().eq("id", id); renderWords();
+      const { error: _dT } = await sb.from("vocab_words").delete().eq("id", id);
+      if (_dT) return toast("Không xóa được từ: " + _dT.message, true);
+      renderWords();
     }
     async function bulkDelete() {
       const ids = [...document.querySelectorAll(".wchk:checked")].map(c => c.value);
       if (!ids.length) return toast("Chưa chọn từ nào (tick vào ô vuông)", true);
       if (!await confirmBox({ title: "🗑️ Xóa từ đã chọn?", danger: true, okText: `Xóa ${ids.length} từ`,
         message: `Sẽ xóa <b>${ids.length} từ</b> cùng tiến độ học liên quan.` })) return;
-      await sb.from("vocab_words").delete().in("id", ids);
+      { const { error: _e2 } = await sb.from("vocab_words").delete().in("id", ids);
+        if (_e2) return toast("Không xóa được: " + _e2.message, true); }
       toast(`Đã xóa ${ids.length} từ`); renderWords();
     }
     function editWord(id) {
@@ -3147,7 +3153,8 @@
       const senses = readSenseRows(document.getElementById("ew-senses"));
       if (!term || !senses.length) return toast("Cần từ + ít nhất 1 nghĩa", true);
       await sb.from("vocab_words").update({ term, phonetic: document.getElementById("ew-phonetic").value.trim() || null }).eq("id", id);
-      await sb.from("word_senses").delete().eq("word_id", id);
+      { const { error: _e3 } = await sb.from("word_senses").delete().eq("word_id", id);
+        if (_e3) return toast("Không xóa được: " + _e3.message, true); }
       // chèn TẤT CẢ nghĩa 1 lượt, rồi TẤT CẢ đồng nghĩa 1 lượt
       const { data: rows } = await sb.from("word_senses").insert(senses.map((s2, i) => ({
         word_id: id, part_of_speech: s2.pos || null, definition: s2.def,
@@ -3466,7 +3473,8 @@
       if (bankNeedSel()) return;
       if (!await confirmBox({ title: "🗑️ Xóa câu đã chọn?", danger: true, okText: `Xóa ${bankSelQ.size} câu`,
         message: `Sẽ xóa <b>${bankSelQ.size} câu</b> khỏi kho.` })) return;
-      await sb.from("questions").delete().in("id", [...bankSelQ]);
+      { const { error: _e4 } = await sb.from("questions").delete().in("id", [...bankSelQ]);
+        if (_e4) return toast("Không xóa được: " + _e4.message, true); }
       toast(`Đã xóa ${bankSelQ.size} câu`); bankRender();
     }
     async function bankBulkActive(on) {
@@ -3479,7 +3487,8 @@
       const q = bankWords.flatMap(w => w.questions || []).find(x => x.id === id);
       if (!await confirmBox({ title: "🗑️ Xóa câu này?", danger: true, okText: "Xóa câu",
         message: q?.content?.sentence ? `<i>“${esc(q.content.sentence)}”</i>` : "Câu này sẽ bị xóa khỏi kho." })) return;
-      await sb.from("questions").delete().eq("id", id);
+      { const { error: _e5 } = await sb.from("questions").delete().eq("id", id);
+        if (_e5) return toast("Không xóa được: " + _e5.message, true); }
       toast("Đã xóa câu"); bankRender();
     }
     async function bankEditQ(id) {
@@ -3679,10 +3688,6 @@
     }
     function pgOf(id) { return pgStat[id] || { learned: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
     // nhãn quá hạn dùng chung cho các dòng lớp / học sinh
-    function odBadges(p) {
-      return (p.od ? `<span class="badge red" title="Lâu nhất ${p.odMax} ngày">🚨 ${p.od} quá hạn</span>` : "") +
-        (p.pending ? `<span class="badge orange">🙋 ${p.pending} từ chờ duyệt</span>` : "");
-    }
     function pgGroups() {
       const list = pgClasses.map(c => ({ ...c, _members: pgStudents.filter(s => s.class_id === c.id) }));
       const orphan = pgStudents.filter(s => !s.class_id);

@@ -181,7 +181,7 @@
     // Hộp thoại dùng chung (giống bên Quản trị) — bấm ra ngoài để đóng
     function modal(html) {
       document.getElementById("modal-root").innerHTML =
-        `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+        `<div class="modal-back" onclick="if(event.target===this)closeModal()">
            <div class="modal">${html}</div></div>`;
     }
     function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
@@ -193,7 +193,11 @@
       if (n1 !== n2) return toast("Hai ô mật khẩu mới chưa khớp", true);
       const { data } = await sb.from("students").select("password_hash").eq("id", student.id).single();
       if (data.password_hash !== await sha256(oldP)) return toast("Mật khẩu hiện tại không đúng", true);
-      await sb.from("students").update({ password_hash: await sha256(n1), password_plain: n1 }).eq("id", student.id);
+      // ⚠️ PHẢI kiểm tra lỗi. Không kiểm thì mất mạng vẫn báo "đã đổi", em đóng
+      // máy rồi lần sau đăng nhập bằng mật khẩu mới → không vào được.
+      const { error: loiMK } = await sb.from("students")
+        .update({ password_hash: await sha256(n1), password_plain: n1 }).eq("id", student.id);
+      if (loiMK) return toast("Không đổi được mật khẩu: " + loiMK.message, true);
       closeModal();
       toast("✔ Đã đổi mật khẩu");
     }
@@ -817,9 +821,14 @@
         : `<div class="empty"><span class="e-ico">🔍</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ"}</div>`;
     }
     async function ensureSrs(wordId, extra = {}) {
+      // Trả về true/false để nơi gọi biết đã ghi được chưa — nuốt lỗi ở đây
+      // nghĩa là tiến độ của em biến mất mà không ai hay.
       let { data: st } = await sb.from("srs_states").select("id").eq("student_id", student.id).eq("word_id", wordId).maybeSingle();
-      if (st) { await sb.from("srs_states").update(extra).eq("id", st.id); return; }
-      await sb.from("srs_states").insert({ student_id: student.id, word_id: wordId, ...extra });
+      const { error } = st
+        ? await sb.from("srs_states").update(extra).eq("id", st.id)
+        : await sb.from("srs_states").insert({ student_id: student.id, word_id: wordId, ...extra });
+      if (error) { console.warn("ensureSrs:", error.message); return false; }
+      return true;
     }
     // Em tự nhận đã thuộc → TIN em, nhưng vẫn âm thầm kiểm chứng.
     // Không tắt từ: đẩy bậc lên và hẹn ôn lại sau vài ngày. Đến hẹn từ sẽ tự
@@ -865,10 +874,13 @@
       let { data: st } = await sb.from("srs_states").select("id,is_priority")
         .eq("student_id", student.id).eq("word_id", wordId).maybeSingle();
       if (!st) {
-        await sb.from("srs_states").insert({ student_id: student.id, word_id: wordId, is_priority: true });
+        const { error } = await sb.from("srs_states")
+          .insert({ student_id: student.id, word_id: wordId, is_priority: true });
+        if (error) return toast("Không lưu được, thử lại nhé", true);
         btn.textContent = "⭐"; toast("Đã ưu tiên từ này"); return;
       }
-      await sb.from("srs_states").update({ is_priority: !st.is_priority }).eq("id", st.id);
+      const { error } = await sb.from("srs_states").update({ is_priority: !st.is_priority }).eq("id", st.id);
+      if (error) return toast("Không lưu được, thử lại nhé", true);
       btn.textContent = st.is_priority ? "☆" : "⭐";
     }
 

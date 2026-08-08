@@ -2111,6 +2111,104 @@ HARD.unref && HARD.unref();
     return /doiLoaiFolder\('\$\{gid\}',null\)/.test(src) ? "vẫn còn nút ↺ trả về tự đoán" : true;
   });
 
+  // ========== ĐỢT 18: rà soát trước bàn giao ==========
+  check("mọi lệnh XÓA đều phải kiểm tra lỗi", () => {
+    // Xóa hụt mà vẫn báo "đã xóa" thì người dùng tưởng xong, dữ liệu vẫn còn.
+    const xau = [];
+    for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
+      for (const m of T.src.matchAll(/sb\.from\("(\w+)"\)\.delete\(/g)) {
+        const doan = T.src.slice(Math.max(0, m.index - 200), m.index + 300);
+        if (/error|_d[A-Z]|ghiNgam|luuNgam/.test(doan)) continue;
+        xau.push(`${ten}: ${m[1]}`);
+      }
+    }
+    return xau.length ? `${xau.length} lệnh xóa nuốt lỗi → ${xau.slice(0, 4).join(" · ")}` : true;
+  });
+  check("đổi mật khẩu học sinh phải báo khi ghi hỏng", () => {
+    // Nếu nuốt lỗi: em thấy "đã đổi", đóng máy, lần sau không đăng nhập được.
+    // lấy cả phần TRƯỚC lệnh update, vì chỗ hứng lỗi nằm ở đầu câu lệnh
+    const i = S.src.indexOf("password_hash: await sha256(n1)");
+    if (i < 0) return "không tìm thấy chỗ đổi mật khẩu";
+    const doan = S.src.slice(Math.max(0, i - 260), i + 320);
+    return /error/.test(doan) ? true : "nuốt lỗi — em sẽ mất tài khoản mà không biết";
+  });
+  check("ensureSrs báo được thành/bại (không nuốt lỗi ghi tiến độ)", () => {
+    const m = S.src.match(/async function ensureSrs[\s\S]*?\n    \}/);
+    if (!m) return "không tìm thấy ensureSrs";
+    return /error/.test(m[0]) ? true : "nuốt lỗi → tiến độ của em biến mất mà không ai hay";
+  });
+  check("không có await nằm trong hàm thiếu async", () => {
+    // Quét bằng cách ĐẾM NGOẶC, không dùng regex: hàm lồng nhau nhiều tầng
+    // (async mũi tên trong hàm thường) làm regex bắt nhầm.
+    const xau = [];
+    for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
+      const src = T.src;
+      for (const m of src.matchAll(/(?<!async )function\s+(\w+)\s*\([^)]*\)\s*\{/g)) {
+        let i = m.index + m[0].length, d = 1;
+        let boQuaToi = -1;          // vị trí kết thúc của hàm con đang bỏ qua
+        let coAwait = false;
+        while (i < src.length && d > 0) {
+          if (i > boQuaToi) {
+            // gặp một hàm con → nhảy qua trọn khối của nó
+            const con = /^(?:async\s+function|function|async\s*(?:\([^)]*\)|[\w$]+)\s*=>|(?:\([^)]*\)|[\w$]+)\s*=>)\s*/.exec(src.slice(i, i + 90));
+            if (con) {
+              const mo = src.indexOf("{", i);
+              if (mo > 0 && mo < i + 140) {
+                let k = mo + 1, dd = 1;
+                while (k < src.length && dd > 0) {
+                  if (src[k] === "{") dd++; else if (src[k] === "}") dd--;
+                  k++;
+                }
+                boQuaToi = k;
+              }
+            }
+            if (i > boQuaToi && src.startsWith("await ", i)) coAwait = true;
+          }
+          if (src[i] === "{") d++; else if (src[i] === "}") d--;
+          i++;
+        }
+        if (coAwait) xau.push(`${ten}: ${m[1]}`);
+      }
+    }
+    return xau.length ? xau.join(" · ") : true;
+  });
+  check("mọi id được getElementById đều tồn tại (hoặc tạo động có kiểm tra)", () => {
+    const xau = [];
+    for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
+      const co = new Set([...T.src.matchAll(/id="([\w-]+)"/g)].map(m => m[1]));
+      for (const m of T.src.matchAll(/getElementById\("([\w-]+)"\)/g)) {
+        if (co.has(m[1])) continue;
+        // id tạo động (element.id = "...") thì hợp lệ
+        if (new RegExp(`\\.id\\s*=\\s*"${m[1]}"`).test(T.src)) continue;
+        // id truyền vào hàm dựng HTML: tile(..., "ov-noti-tile")
+        if (new RegExp(`id \\? \`id="\\$\\{id\\}"\``).test(T.src)
+            && new RegExp(`"${m[1]}"\\s*\\)`).test(T.src)) continue;
+        xau.push(`${ten}: #${m[1]}`);
+      }
+    }
+    return xau.length ? xau.join(" · ") : true;
+  });
+
+  check("class bố cục dùng trong HTML đều có CSS", () => {
+    // Bắt lỗi kiểu .modal-bg (không tồn tại) trong khi CSS định nghĩa .modal-back
+    // → pop-up mất nền mờ mà không có lỗi nào để lần ra.
+    const coCss = new Set([...A.css.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]));
+    // các class chỉ làm móc cho JS, cố ý không có CSS
+    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk", "ac-pick",
+                           "bk-inc", "bk-line", "bk-word", "hidden"]);
+    const xau = [];
+    for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
+      for (const m of T.src.matchAll(/class="([^"$]*)"/g)) {
+        for (const c of m[1].split(/\s+/)) {
+          if (!/^[a-z][\w-]*$/.test(c) || coCss.has(c) || mocJs.has(c)) continue;
+          xau.push(`${ten}: .${c}`);
+        }
+      }
+    }
+    const doc = [...new Set(xau)];
+    return doc.length ? `${doc.length} class không có CSS → ${doc.slice(0, 5).join(" · ")}` : true;
+  });
+
   // MỘT kịch bản tuần tự cho cả hành trình. Không tách 3 phép thử riêng vì chúng
   // dùng chung một cửa sổ jsdom: chạy song song sẽ giẫm hash của nhau.
   check("HÀNH TRÌNH THẬT: Tiến độ → lớp → học sinh → Back → Back", async () => {
