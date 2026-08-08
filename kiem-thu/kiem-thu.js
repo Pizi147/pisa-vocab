@@ -682,6 +682,43 @@ HARD.unref && HARD.unref();
   });
   check("admin: khối hoạt động HS có nút chọn khoảng", () => ad.querySelectorAll("#dt-chart .act-pills button").length === 3);
 
+  // ---- 👁 XEM NHƯ HỌC SINH THẤY ----
+  // Mục đích của chức năng là trả lời "em không thấy bộ từ nào" — nên phép thử
+  // phải chạy đúng hàm thật rồi soi nội dung panel, không chỉ dò chuỗi mã nguồn.
+  check("admin: có nút 'Xem như em thấy' ở trang chi tiết học sinh", () => {
+    const b = [...ad.querySelectorAll("#pg-view-student button")]
+      .find(x => /Xem như em thấy/.test(x.textContent));
+    return b && /xemNhuHocSinh\(/.test(b.getAttribute("onclick") || "")
+      ? true : "thiếu nút hoặc nút không gọi xemNhuHocSinh";
+  });
+  A.errs.length = 0;
+  await A.win.eval(`xemNhuHocSinh()`);
+  await wait(500);
+  check("admin: panel 'xem như em thấy' dựng được, không lỗi JS", () =>
+    A.errs.length ? A.errs[0].slice(0, 160) : true);
+  check("admin: panel hiện đủ 3 mục ôn + khu bộ từ em nhìn thấy", () => {
+    const t = ad.getElementById("panel-than")?.textContent || "";
+    const thieu = ["Quá hạn 2 ngày", "Quá hạn 1 ngày", "Ôn tập hôm nay", "Bộ từ em nhìn thấy"]
+      .filter(x => !t.includes(x));
+    return thieu.length ? "thiếu: " + thieu.join(", ") : true;
+  });
+  check("admin: panel nói rõ LÝ DO em thấy từng bộ (giao riêng/giao lớp/công khai)", () => {
+    const t = ad.getElementById("panel-than")?.textContent || "";
+    // hoặc có ít nhất 1 lý do, hoặc nói rõ em không thấy bộ nào — không được để trống
+    return /giao riêng cho em|giao cho lớp|công khai|không thấy bộ nào/.test(t)
+      ? true : "không nêu lý do nào";
+  });
+  check("admin: panel 'xem như em thấy' CHỈ ĐỌC, không ghi gì vào cơ sở dữ liệu", () => {
+    // Đọc thẳng thân hàm: mọi lệnh ghi đều phải vắng mặt. Panel này chạy dưới
+    // danh nghĩa học sinh nên một lệnh ghi lọt vào là sửa dữ liệu sai người.
+    const m = A.src.match(/async function xemNhuHocSinh[\s\S]*?\n    }\n/);
+    if (!m) return "không đọc được thân hàm xemNhuHocSinh";
+    const ghi = m[0].match(/\.(insert|update|upsert|delete)\s*\(/g);
+    return ghi ? "có lệnh ghi: " + ghi.join(", ") : true;
+  });
+  await A.win.eval(`dongPanel()`);
+  await wait(250);
+
   // báo cáo tuần
   A.errs.length = 0;
   await A.win.eval(`weeklyReport()`);

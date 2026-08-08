@@ -407,11 +407,8 @@
       if (_ctaKey) startReviewUI(_ctaKey);
       else document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    const BUCKET_META = {
-      od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
-      od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Làm nốt cho khỏi dồn." },
-      today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
-    };
+    // BUCKET_META đã chuyển sang engine3.js: trang quản trị cũng cần đúng bộ nhãn
+    // này để dựng lại màn hình em đang thấy, để hai nơi thì chữ dễ lệch nhau.
     // ============================================================
     // TRANG ÔN TẬP — TỔNG QUAN 3 KHỐI
     // Mỗi mục là MỘT KHỐI LỚN hiện đủ thông tin, không phải tab phải bấm mới thấy.

@@ -1096,6 +1096,14 @@ async function reviewBucketStatus(studentId) {
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
+// Nhãn 3 mục ôn tập. Để ở đây (không để trong hoc-sinh.html) vì trang quản trị
+// cũng dựng lại đúng màn hình học sinh — hai bản chữ riêng thì sớm muộn cũng lệch.
+const BUCKET_META = {
+  od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
+  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Làm nốt cho khỏi dồn." },
+  today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
+};
+
 async function startReviewBucket(student, bucketKey, buckets) {
   const status = await reviewBucketStatus(student.id);
   if (status.inProg[bucketKey]) return { session: status.inProg[bucketKey], resumed: true };

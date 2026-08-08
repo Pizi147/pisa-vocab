@@ -194,7 +194,14 @@
         <div class="crumbs" id="pg-crumb-student"></div>
         <!-- Ý4: chấm 20 em thì không phải Back-tìm-bấm 20 lần. -->
         <div class="dieu-huong-ke" id="dt-nav"></div>
-        <div class="page-head"><h1 id="dt-name"></h1><span class="sub" id="dt-sub"></span></div>
+        <div class="page-head"><h1 id="dt-name"></h1><span class="sub" id="dt-sub"></span>
+          <span class="spacer" style="flex:1"></span>
+          <!-- Khi em nhắn "con không thấy bộ từ nào" thì bảng chỉ số không trả lời
+               được. Nút này dựng lại đúng màn hình em đang nhìn, bằng CHÍNH các hàm
+               trang học sinh chạy, nên không có chuyện hai bên nói khác nhau. -->
+          <button class="btn-ghost btn-sm" style="margin:0" onclick="xemNhuHocSinh()"
+                  data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy">👁 Xem như em thấy</button>
+        </div>
         <div class="tiles" id="dt-tiles"></div>
         <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span></div>
         <div class="card"><div id="dt-chart" class="muted">Đang tải...</div></div>
@@ -4055,6 +4062,66 @@
       _dtSets = tatCa;
       cur = { ...(cur || {}), student: s };
       moPanelGiaoTu();
+    }
+
+    // ============================================================
+    // 👁 XEM NHƯ HỌC SINH THẤY — chỉ đọc, không ghi gì
+    // ============================================================
+    // Bảng chỉ số nói "em còn 12 từ đến hạn", nhưng khi em nhắn "con không thấy
+    // bộ từ nào" thì con số đó vô dụng — PG vẫn phải đoán. Panel này gọi ĐÚNG
+    // các hàm mà trang học sinh gọi (loadDueBuckets, getVisibleSets), nên những
+    // gì hiện ở đây chính là những gì em đang nhìn, không phải bản dựng lại gần đúng.
+    //
+    // Tuyệt đối KHÔNG ghi gì: mọi hàm dùng ở đây đều chỉ đọc. Nếu sau này thêm
+    // thao tác vào panel thì phải nhớ nó đang chạy dưới danh nghĩa học sinh.
+    async function xemNhuHocSinh() {
+      if (!cur?.student) return toast("Hãy mở trang một học sinh trước", true);
+      const s = cur.student;
+      moPanel(`👁 Màn hình của ${esc(s.display_name)}`, `<p class="muted">Đang dựng lại...</p>`);
+      const than = () => document.getElementById("panel-than");
+      try {
+        const em = { id: s.id, class_id: s.class_id };
+        const [bk, boThay] = await Promise.all([loadDueBuckets(em), getVisibleSets(em)]);
+        if (!than()) return;                      // PG đã đóng panel trong lúc chờ
+
+        // ---- Nút lớn em đang thấy trên trang chủ ----
+        const conLai = ["od2", "od1", "today"].reduce((n, k) => n + (bk[k] || []).length, 0);
+        const uoc = uocLuongPhut(conLai * CAU_MOI_TU, bk.giayMoiCau);
+        const nutLon = conLai
+          ? `<div class="vnh-nut"><b>✏️ Ôn tập hôm nay — ${conLai} từ${uoc ? ` · ${uoc}` : ""}</b></div>`
+          : `<div class="vnh-nut vnh-xong"><b>🎉 Hôm nay em ôn xong rồi!</b></div>`;
+
+        // ---- Ba mục ôn ----
+        const dongMuc = ["od2", "od1", "today"].map(k => {
+          const n = (bk[k] || []).length, m = BUCKET_META[k];
+          return `<div class="vnh-muc${n ? "" : " vnh-trong"}">
+                    <span>${m.ico} ${m.title}</span>
+                    <b>${n ? n + " từ" : "—"}</b>
+                  </div>`;
+        }).join("");
+
+        // ---- Bộ từ em nhìn thấy, kèm LÝ DO thấy ----
+        const viaChu = { personal: "giao riêng cho em", class: "giao cho lớp", public: "công khai" };
+        const dsBo = boThay.length
+          ? `<div class="vnh-bo">${boThay.map(b => `
+              <div class="vnh-dong">
+                <span>${esc(b.title)}</span>
+                <span class="muted">${viaChu[b._via] || b._via}${
+                  b._deadline ? ` · hạn ${fmtDate(b._deadline)}` : ""}</span>
+              </div>`).join("")}</div>`
+          : `<p class="muted">Em <b>không thấy bộ nào</b>. Ba lý do có thể: chưa bộ nào được
+             giao cho em hoặc lớp em, bộ đã giao nhưng chưa bật "xuất bản", hoặc em chưa được
+             xếp vào lớp nào.</p>`;
+
+        than().innerHTML = `
+          ${nutLon}
+          <div class="section-title" style="margin-top:18px"><h2>Ba mục ôn tập</h2><span class="line"></span></div>
+          ${dongMuc}
+          <div class="section-title"><h2>Bộ từ em nhìn thấy (${boThay.length})</h2><span class="line"></span></div>
+          ${dsBo}`;
+      } catch (e) {
+        if (than()) than().innerHTML = `<p class="muted">Không dựng được màn hình của em: ${esc(e.message)}</p>`;
+      }
     }
 
     async function moPanelGiaoTu() {
