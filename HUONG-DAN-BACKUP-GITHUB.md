@@ -58,20 +58,69 @@ RLS đúng cách. Đưa lên GitHub công khai là mời người lạ tới dò
 
 Chờ vài giây. Xong — mã nguồn đã nằm an toàn trên GitHub.
 
+> **Về cảnh báo "This commit will be misattributed":**
+> Đã xử lý xong, bạn sẽ không thấy nó nữa. Email trong repo giờ là
+> `dovutuanphong@gmail.com`, khớp với tài khoản GitHub bạn đang đăng nhập.
+> (Nếu sau này vẫn hiện, cứ bấm **Update email** — nó vô hại, chỉ ảnh hưởng
+> tới việc GitHub có gắn bản lưu vào hồ sơ của bạn hay không.)
+
 ---
 
-## Từ giờ về sau: mỗi lần muốn lưu bản mới
+# ⭐ MỖI KHI SỬA XONG THÌ LÀM GÌ?
 
-Sau khi tôi (hoặc bạn) sửa gì đó:
+## Câu trả lời ngắn: CÓ, phải bấm tay. Nhưng chỉ mất 15 giây.
 
-1. Mở **GitHub Desktop**
-2. Bên trái hiện danh sách file vừa thay đổi — xem qua cho biết
-3. Ô **Summary** phía dưới bên trái: gõ ngắn gọn bạn vừa làm gì
-   (ví dụ: `Sua panel giao them tu`)
-4. Bấm **Commit to main**
-5. Bấm **Push origin** ở thanh trên
+Không có gì tự động cả. Tôi sửa file trên máy bạn — file đổi ngay, nhưng
+**GitHub không biết** cho tới khi bạn bấm nút.
 
-Năm bước, khoảng 15 giây.
+Hãy hiểu như thế này:
+
+| | Nằm ở đâu | Ai cập nhật |
+|---|---|---|
+| File trên máy | `C:\Users\Admin\Downloads\vocab-app-khoi-phuc` | Tôi sửa trực tiếp — **tự động** |
+| Bản lưu trên GitHub | github.com/…/pisa-vocab | **Bạn phải bấm** |
+
+## Ba bước, làm sau mỗi buổi làm việc
+
+1. **Mở GitHub Desktop**
+   Bên trái hiện danh sách file vừa đổi. Bấm vào một file bất kỳ để xem
+   chính xác dòng nào thêm (xanh), dòng nào xoá (đỏ). Không bắt buộc xem,
+   nhưng nên liếc qua cho biết.
+
+2. **Gõ mô tả** vào ô **Summary** ở góc dưới bên trái
+   Viết ngắn, tiếng Việt không dấu cho chắc:
+   - `Sua panel giao them tu`
+   - `Bo chuong trang hoc sinh`
+   - `Cap nhat giao dien tien do`
+
+   Rồi bấm **Commit to main**.
+
+3. **Bấm Push origin** ở thanh trên cùng
+   ⚠️ Bước này mới thật sự đưa lên GitHub. Bỏ qua nó thì bản lưu vẫn chỉ
+   nằm trên máy bạn — hỏng ổ cứng là mất.
+
+## Khi nào nên làm?
+
+**Nên:** sau mỗi buổi tôi sửa xong một đợt việc, hoặc trước khi deploy lên Netlify.
+
+**Không cần:** mỗi lần sửa một dòng nhỏ. Gom lại một lần cuối buổi là đủ.
+
+**Nguyên tắc:** cứ tự hỏi *"nếu bây giờ máy hỏng, mình tiếc công gì nhất?"*
+Tiếc thì push.
+
+## Làm sao biết mình đã push chưa?
+
+Nhìn nút ở thanh trên cùng của GitHub Desktop:
+
+| Nút hiện | Nghĩa là |
+|---|---|
+| **Push origin** kèm số (vd `Push origin 2`) | Còn 2 bản chưa đẩy lên — **cần bấm** |
+| **Fetch origin** | Đã đồng bộ hết, không còn gì tồn |
+
+## Nếu quên push nhiều ngày?
+
+Không sao. Các bản lưu vẫn xếp hàng chờ trên máy. Mở app, bấm **Push origin**
+một lần là đẩy hết lên cùng lúc.
 
 ---
 
@@ -98,6 +147,33 @@ lịch sử vẫn giữ nguyên nên không sợ mất gì.
 
 ---
 
+## Khi hai bên lệch nhau (`Unable to merge unrelated histories`)
+
+Xảy ra khi lịch sử trên máy và trên GitHub không còn chung gốc — thường vì
+lịch sử bị sửa lại **sau khi** đã publish.
+
+**Cách xử lý:** trong GitHub Desktop bấm **Repository → Open in Command Prompt**,
+rồi dán:
+
+```
+git push --force-with-lease origin main
+```
+
+Lệnh này ghi đè bản trên GitHub bằng bản trên máy.
+
+> Cửa sổ mở từ GitHub Desktop đã có sẵn Git và thông tin đăng nhập, nên không
+> gặp lỗi `'git' is not recognized`.
+
+**Có an toàn không?** An toàn khi bạn chắc bản trên máy là bản đúng và mới nhất
+— trường hợp thường gặp, vì bạn chỉ làm việc trên một máy. `--force-with-lease`
+an toàn hơn `--force`: nó sẽ dừng lại nếu phát hiện ai đó vừa push thứ gì lên
+mà bạn chưa biết.
+
+**Cách tránh:** đừng sửa lịch sử (đổi email tác giả, gộp bản lưu, xoá bản cũ)
+sau khi đã publish. Muốn sửa thì sửa trước lần push đầu tiên.
+
+---
+
 ## Điều nên nhớ
 
 **GitHub lưu mã nguồn, KHÔNG lưu dữ liệu.**
@@ -115,6 +191,8 @@ xuyên thì lúc cần lùi lại càng ít mất công.
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| **`fatal: bad object <dãy chữ số>`** | App đang nhớ thông tin cũ. **Đóng hẳn GitHub Desktop rồi mở lại** là hết. Không mất dữ liệu gì. |
+| **`Unable to merge unrelated histories`** | Lịch sử trên máy và trên GitHub khác nhau (thường do đã sửa lịch sử sau khi publish). Xem mục "Khi hai bên lệch nhau" bên dưới. |
 | `'git' is not recognized` khi gõ cmd | Bình thường — dùng GitHub Desktop thì không cần gõ lệnh nữa |
 | Không thấy nút **Publish repository** | Bạn đang ở repo khác. Bấm ô chọn repo góc trên trái, chọn `vocab-app-khoi-phuc` |
 | **Add local repository** báo "not a git repository" | Chọn nhầm thư mục. Phải trỏ đúng `C:\Users\Admin\Downloads\vocab-app-khoi-phuc` |
