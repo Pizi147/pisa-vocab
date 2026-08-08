@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PISA Vocab</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f1220">
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">📚 PISA <span class="brand-accent">Vocab</span></span>
+    <nav>
+      <a href="#" id="nav-home" class="active">🏠 Trang chủ</a>
+      <a href="#" id="nav-review">🔥 Ôn tập</a>
+      <a href="#" id="nav-progress">📈 Tiến độ của tôi</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="muted" id="whoami"></span>
+
+    <!-- Đã BỎ chuông nhắc việc ở trang học sinh.
+         Lý do: trang chủ của em đã có nút lớn "Ôn tập hôm nay" + vòng tròn mục
+         tiêu + trang Ôn tập 3 khối — chuông chỉ lặp lại đúng thông tin đó,
+         lại còn báo cả bài dở từ nhiều tuần trước và bấm vào không đi đâu cả. -->
+
+    <button class="btn-ghost btn-sm" onclick="openChangePw()">🔑 Đổi mật khẩu</button>
+    <button class="btn-ghost btn-sm" onclick="clearStudentSession();location.href='dang-nhap.html'">Đăng xuất</button>
+  </div>
+
+  <div class="container">
+    <div id="crumb" class="muted" style="margin-bottom:10px"></div>
+    <!-- ============ TRANG CHỦ ============ -->
+    <div id="view-home">
+      <div class="page-head"><h1 id="home-greet">Chào em</h1><span class="sub" id="home-date"></span></div>
+
+      <!-- Mục tiêu hôm nay (đã gộp các chỉ số quan trọng nhất) -->
+      <div class="card goal-card" id="goal-card" style="display:none"></div>
+
+      <!-- Nút to nhất trang: vào thẳng việc cần làm hôm nay -->
+      <button class="cta-main hidden" id="cta-main" onclick="ctaGo()"></button>
+
+      <!-- Chi tiết từng mục đã chuyển hẳn sang tab "Ôn tập" (trang tổng quan 3
+           khối). Ở đây chỉ để một lối vào gọn, khỏi lặp nội dung ở hai nơi rồi
+           số liệu hai bên lại đá nhau. -->
+      <button class="rh-loi-vao hidden" id="due-details" onclick="showReviewHub()">
+        <span class="rlv-ico">🔥</span>
+        <span class="rlv-txt"><b>Chi tiết từng mục ôn tập</b>
+          <span class="muted" id="due-sum-line"></span></span>
+        <span class="rlv-go">›</span>
+      </button>
+      <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
+      <div id="due-summary" class="hidden"></div>
+      <div id="due-actions" class="hidden"></div>
+
+      <div class="section-title"><h2>📚 Bộ từ vựng của em</h2><span class="line"></span></div>
+      <div id="sets-list" class="muted">Đang tải...</div>
+    </div>
+
+    <!-- ============ TIẾN ĐỘ CỦA TÔI ============ -->
+    <div id="view-progress" class="hidden">
+      <div class="page-head"><h1>📈 Tiến độ của tôi</h1>
+        <span class="sub">Nhìn nhanh mình đang ở đâu, từ nào cần chú ý</span></div>
+
+      <div class="tiles" id="pg-tiles"></div>
+
+      <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span>
+        <span class="muted" style="font-size:.82rem">chọn khoảng thời gian muốn xem</span></div>
+      <div class="card"><div id="pg-chart" class="muted">Đang tải...</div></div>
+
+      <div class="section-title"><h2>Từ vựng của em</h2><span class="line"></span>
+        <span class="muted" style="font-size:.82rem" id="pg-count"></span></div>
+
+      <!-- Lọc bằng vài nút bấm thay cho 4 ô chọn: em bấm 1 phát là ra, không phải
+           đọc hiểu "sắp xếp theo % thuộc tăng dần" nữa. Mặc định đã xếp từ yếu lên trước. -->
+      <div class="pg-chips" id="pg-chips" onclick="if(event.target.classList.contains('chip'))pgChip(event.target)">
+        <button class="chip on"    data-f="">Tất cả</button>
+        <button class="chip"       data-f="due">🔥 Cần ôn</button>
+        <button class="chip"       data-f="weak">⚠️ Còn yếu</button>
+        <button class="chip"       data-f="mastered">🏆 Đã thuộc</button>
+        <span class="spacer"></span>
+        <input id="pg-search" class="chip-search" placeholder="🔍 tìm từ..." oninput="renderMyProgress()" onclick="event.stopPropagation()">
+      </div>
+      <div id="pg-body" class="muted">Đang tải...</div>
+    </div>
+
+    <!-- ============ CHI TIẾT BỘ TỪ ============ -->
+    <div id="view-set" class="hidden">
+      <button class="btn-ghost btn-sm" onclick="showHome()">← Trang chủ</button>
+      <h1 id="set-title" style="margin-top:12px"></h1>
+      <p class="muted" id="set-desc"></p>
+      <div style="margin:10px 0 18px">
+        <button class="btn-green" onclick="openFlashcardPicker()">🃏 Flashcard</button>
+        <button onclick="openModePicker()">✏️ Bài tập</button>
+      </div>
+      <input id="set-search" placeholder="🔎 Tìm từ, nghĩa, đồng nghĩa..." style="max-width:380px" oninput="renderSetWords()">
+      <div class="card" id="set-words"></div>
+    </div>
+
+    <!-- ============ CHỌN DẠNG BÀI ============ -->
+    <div id="view-modes" class="hidden">
+      <button class="btn-ghost btn-sm" onclick="openSet(curSetId)">← Quay lại</button>
+      <div class="picker-head">
+        <h1>✏️ Chọn dạng bài tập</h1>
+        <p class="muted" id="rounds-info"></p>
+      </div>
+      <div id="mode-buttons"></div>
+    </div>
+
+    <!-- ============ CHỌN CHẾ ĐỘ FLASHCARD ============ -->
+    <div id="view-fcmodes" class="hidden">
+      <button class="btn-ghost btn-sm" onclick="openSet(curSetId)">← Quay lại</button>
+      <div class="picker-head">
+        <h1>🃏 Chọn chế độ Flashcard</h1>
+        <p class="muted">Tiến độ mỗi chế độ lưu riêng — thoát ra vào lại vẫn đúng chỗ cũ.</p>
+      </div>
+      <div id="fc-mode-buttons"></div>
+    </div>
+
+    <!-- ============ PHIÊN FLASHCARD ============ -->
+    <div id="view-flashcard" class="hidden">
+      <button class="btn-ghost btn-sm" onclick="exitFlashcard()">✕ Thoát (tiến độ được lưu)</button>
+      <p class="muted" id="fc-label" style="margin:10px 0 6px"></p>
+      <div class="progress-line"><div id="fc-bar" style="width:0%"></div></div>
+      <div id="fc-area"></div>
+    </div>
+
+    <!-- ============ DANH SÁCH TỪ CẦN ÔN ============ -->
+    <!-- ============ TRANG ÔN TẬP (tổng quan 3 khối) ============
+         Bấm "Ôn tập" trên menu vào đây, KHÔNG nhảy thẳng vào một mục.
+         Em nhìn thấy đủ cả 3 phần rồi mới chọn làm gì. -->
+    <div id="view-review-hub" class="hidden">
+      <div class="page-head"><h1>🔥 Ôn tập</h1>
+        <span class="sub" id="rh-sub">Đang tải...</span></div>
+      <div id="rh-tong"></div>
+      <div id="rh-khoi" class="rh-luoi"></div>
+      <p class="muted" id="rh-nhac" style="margin-top:var(--s-4)"></p>
+    </div>
+
+    <div id="view-review-list" class="hidden">
+      <button class="btn-ghost btn-sm" onclick="showReviewHub()">← Ôn tập</button>
+      <div class="page-head" style="margin-top:14px"><h1 id="rl-title">📋 Từ cần ôn</h1></div>
+      <div class="card" id="rl-head"></div>
+      <div class="card" id="review-list-body"></div>
+    </div>
+
+    <!-- ============ PHIÊN BÀI TẬP ============ -->
+    <div id="view-session" class="hidden">
+      <button class="btn-ghost btn-sm" onclick="confirmExit()">✕ Thoát (tiến độ được lưu)</button>
+      <p class="muted" id="session-label" style="margin:10px 0 6px"></p>
+      <div class="progress-line"><div id="session-bar" style="width:0%"></div></div>
+      <div id="session-area"></div>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/engine3.js"></script>
+  <script>
+    const student = requireStudent();
+    const WORD_HEAD_S = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Nghĩa</span><span>Mức thuộc</span></div>`;
+    const WORD_HEAD_P = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Kết quả</span><span>Mức thuộc</span></div>`;
+    
+
+    // ---------------- ĐỔI MẬT KHẨU ----------------
+    function openChangePw() {
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
+          <h3>🔑 Đổi mật khẩu</h3>
+          <label>Mật khẩu hiện tại</label><input id="cp-old" type="password">
+          <label>Mật khẩu mới (ít nhất 4 ký tự)</label><input id="cp-new" type="password">
+          <label>Nhập lại mật khẩu mới</label><input id="cp-new2" type="password">
+          <button onclick="doChangePw()">Đổi mật khẩu</button>
+          <button class="btn-ghost" onclick="closeModal()">Hủy</button>
+        </div></div>`;
+    }
+    // Hộp thoại dùng chung (giống bên Quản trị) — bấm ra ngoài để đóng
+    function modal(html) {
+      document.getElementById("modal-root").innerHTML =
+        `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+           <div class="modal">${html}</div></div>`;
+    }
+    function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
+    async function doChangePw() {
+      const oldP = document.getElementById("cp-old").value;
+      const n1 = document.getElementById("cp-new").value, n2 = document.getElementById("cp-new2").value;
+      if (!oldP || !n1) return toast("Nhập đủ các ô nhé", true);
+      if (n1.length < 4) return toast("Mật khẩu mới cần ít nhất 4 ký tự", true);
+      if (n1 !== n2) return toast("Hai ô mật khẩu mới chưa khớp", true);
+      const { data } = await sb.from("students").select("password_hash").eq("id", student.id).single();
+      if (data.password_hash !== await sha256(oldP)) return toast("Mật khẩu hiện tại không đúng", true);
+      await sb.from("students").update({ password_hash: await sha256(n1), password_plain: n1 }).eq("id", student.id);
+      closeModal();
+      toast("✔ Đã đổi mật khẩu");
+    }
+    document.getElementById("whoami").textContent = "👋 " + student.display_name;
+    document.getElementById("nav-home").onclick = e => { e.preventDefault(); showHome(); };
+    let mySets = [], curSetId = null, curBundle = null, curSession = null;
+
+    let curView = "home";
+    function switchView(name) {
+      curView = name;
+      ["home","set","modes","session","fcmodes","flashcard","review-hub","review-list","progress"].forEach(v =>
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== name));
+      document.getElementById("nav-home").classList.toggle("active", ["home","set","modes","session","fcmodes","flashcard"].includes(name));
+      document.getElementById("nav-progress").classList.toggle("active", name === "progress");
+      // "Ôn tập" sáng cho cả trang tổng quan lẫn danh sách từ của một mục
+      document.getElementById("nav-review").classList.toggle("active", name === "review-hub" || name === "review-list");
+      setCrumb(name);
+    }
+    // breadcrumb: luôn cho biết đang ở đâu
+    function setCrumb(name) {
+      const el = document.getElementById("crumb");
+      const setTitle = curSetId ? (mySets.find(s => s.id === curSetId)?.title || "") : "";
+      const home = `<a href="#" onclick="showHome();return false">🏠 Trang chủ</a>`;
+      if (name === "home") { el.innerHTML = ""; return; }
+      if (name === "progress") { el.innerHTML = home + " › Tiến độ của tôi"; return; }
+      if (name === "review-hub") { el.innerHTML = home + " › 🔥 Ôn tập"; return; }
+      if (name === "review-list") {
+        // Đường lui phải qua trang Ôn tập, đúng lối em vừa đi vào.
+        const m = BUCKET_META[curReviewBucket] || BUCKET_META.today;
+        el.innerHTML = home + ` › <a href="#" onclick="showReviewHub();return false">🔥 Ôn tập</a> › `
+          + m.ico + " " + m.title; return;
+      }
+      const setLink = `<a href="#" onclick="openSet('${curSetId}');return false">${esc(setTitle)}</a>`;
+      if (name === "set") { el.innerHTML = home + " › " + esc(setTitle); return; }
+      if (name === "fcmodes") { el.innerHTML = home + " › " + setLink + " › 🃏 Flashcard"; return; }
+      if (name === "modes") { el.innerHTML = home + " › " + setLink + " › ✏️ Bài tập"; return; }
+      if (name === "flashcard") { el.innerHTML = home + " › " + (curSetId ? setLink + " › " : "🔥 Ôn tập › ") + "🃏 Flashcard"; return; }
+      if (name === "session") {
+        el.innerHTML = curSession?.kind === "daily_review"
+          ? home + " › 🔥 Ôn tập hôm nay"
+          : home + " › " + setLink + " › ✏️ Bài tập";
+        return;
+      }
+      el.innerHTML = home;
+    }
+    document.getElementById("nav-progress").onclick = e => { e.preventDefault(); showMyProgress(); };
+    // "Ôn tập" mở TRANG TỔNG QUAN 3 khối, không nhảy thẳng vào một mục.
+    document.getElementById("nav-review").onclick = e => { e.preventDefault(); showReviewHub(); };
+
+    // ---------------- TRANG CHỦ ----------------
+    async function showHome() {
+      switchView("home");
+      mySets = await getVisibleSets(student);
+      // B6: có deadline (gần nhất trước) → được giao không deadline → công khai
+      const grp = { deadline: [], assigned: [], public: [] };
+      mySets.forEach(s => {
+        if (s._deadline) grp.deadline.push(s);
+        else if (s._via !== "public") grp.assigned.push(s);
+        else grp.public.push(s);
+      });
+      // mySets đã được getVisibleSets sắp sẵn theo thứ tự thầy/cô đặt.
+      // Riêng nhóm có hạn thì hạn gần nhất lên trước, hạn bằng nhau mới xét thứ tự đã sắp.
+      grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline) || compareSets(a, b));
+      const today = todayStr(), soon = addDaysStr(3);
+      const [setStats, act] = await Promise.all([
+        getSetStats(student.id, mySets.map(s => s.id)),
+        getStudentActivity(student.id)
+      ]);
+      // lời chào + ô chỉ số nhanh
+      const hr = new Date().getHours();
+      document.getElementById("home-greet").textContent =
+        (hr < 11 ? "Chào buổi sáng, " : hr < 18 ? "Chào buổi chiều, " : "Chào buổi tối, ") + student.display_name;
+      document.getElementById("home-date").textContent = "Hôm nay, " + fmtDate(today);
+      _todayWords = act.todayWords || 0;
+      _todayWordIds = act.todayWordIds || [];
+      _homeAct = act;   // để khối Mục tiêu dùng lại (chuỗi ngày, % đúng...)
+
+      // ---- BỘ ĐANG HỌC DỞ LÊN TRƯỚC ----
+      // Trong mỗi nhóm, ưu tiên: bộ đã đụng vào nhưng CHƯA thuộc hết → bộ chưa
+      // đụng bao giờ → bộ đã thuộc hết (đẩy xuống cuối, không còn việc để làm).
+      // Hạng bằng nhau thì giữ nguyên thứ tự thầy/cô đã sắp (compareSets).
+      const hangHoc = s => {
+        const st = setStats[s.id];
+        if (!st || !st.total) return 1;                       // bộ rỗng: như chưa học
+        const daHoc = st.learned > 0 || st.total > st.unfinished;
+        if (daHoc && st.mastered < st.total) return 0;         // đang học dở → lên đầu
+        if (st.mastered >= st.total) return 2;                 // thuộc hết → xuống cuối
+        return 1;                                              // chưa đụng tới
+      };
+      const xepTheoTienDo = arr => arr.sort((a, b) => hangHoc(a) - hangHoc(b) || compareSets(a, b));
+      xepTheoTienDo(grp.assigned);
+      xepTheoTienDo(grp.public);
+      // nhóm có hạn: HẠN vẫn quan trọng nhất, chỉ dùng tiến độ để phân xử khi cùng hạn
+      grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline)
+        || hangHoc(a) - hangHoc(b) || compareSets(a, b));
+
+      const card = s => {
+        const st = setStats[s.id] || { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 };
+        // doneSet = đã THUỘC hết (mờ thẻ đi vì không còn việc gì);
+        // st.unfinished === 0 chỉ nghĩa là đã HỌC hết → xong bài giao, nhưng vẫn phải ôn tiếp.
+        const doneSet = st.total > 0 && st.mastered >= st.total;
+        // Bộ có hạn ĐÃ QUA mà còn từ chưa học → vẫn phải học, không được coi là xong
+        const dlOver = s._deadline && s._deadline < today;
+        const stillDue = dlOver && st.unfinished > 0;
+        const lateDays = dlOver ? Math.max(1, daysBetweenStr(s._deadline, today)) : 0;
+        const pct = st.total ? Math.round(st.mastered / st.total * 100) : 0;
+        const notStarted = st.total > 0 && st.learned === 0;
+        const sum = { total: st.total, mastered: st.mastered, learning: st.learned - st.mastered,
+                      due: st.due - st.overdue, od: st.overdue, odMax: st.maxOverdue,
+                      pending: 0, alert: 0, deadline: s._deadline || null,
+                      dlOver, dlLate: lateDays, unfinished: st.unfinished };
+        // MỘT nhãn nặng nhất; các trạng thái phụ gom vào dòng chữ nhỏ
+        const mainBadge = notStarted && !dlOver && !st.due
+          ? '<span class="badge blue">✨ Bộ mới — chưa học từ nào</span>'
+          : setSummaryBadge(sum);
+        // Bộ GIAO RIÊNG được làm nổi hơn hẳn: viền nhấn + dải màu bên trái + huy
+        // hiệu 👤. Bộ giao cho lớp nhẹ hơn một bậc. Bộ chung để trung tính.
+        const mine = s._via === "personal";
+        const viaTag = mine ? `<span class="sc-via personal">👤 Giao riêng cho em</span>`
+          : s._via === "class" ? `<span class="sc-via class">👥 Giao cho lớp</span>` : "";
+        // HẠN NỘP luôn hiện ngay cạnh tên bộ, không bị nhãn khác che mất
+        const left = s._deadline ? daysBetweenStr(today, s._deadline) : null;
+        const dlTag = !s._deadline ? ""
+          : dlOver ? `<span class="badge red">🚨 Quá hạn ${lateDays} ngày</span>`
+          : left === 0 ? `<span class="badge orange">⏰ Hạn hôm nay</span>`
+          : left === 1 ? `<span class="badge orange">⏰ Hạn ngày mai</span>`
+          : left <= 3 ? `<span class="badge orange">⏰ Còn ${left} ngày</span>`
+          : `<span class="badge">⏰ ${fmtDate(s._deadline)}</span>`;
+        // Một dòng số liệu duy nhất, ngắn gọn — bỏ hết chữ thừa
+        const soLieu = st.total
+          ? `<b>${st.total - st.unfinished}</b>/${st.total} từ đã học · <b>${st.mastered}</b> đã thuộc`
+          : "chưa có từ nào";
+        const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",
+                     stillDue ? "sc-late" : ""].filter(Boolean).join(" ");
+        return `<div class="card ${cls}">
+          <div class="sc-top">
+            <h3 class="sc-title">${esc(s.title)}</h3>
+            ${viaTag}
+          </div>
+          ${dlTag || mainBadge ? `<div class="sc-tags">${dlTag}${mainBadge}</div>` : ""}
+          <div class="sc-stat">${soLieu}${st.pending ? ` · ${st.pending} chờ duyệt` : ""}</div>
+          ${st.total ? `<div class="sc-bar">${memoryBarHtml(pct)}</div>` : ""}
+          <div class="sc-acts">
+            <button class="btn-sm" onclick="openSet('${s.id}')">${doneSet ? "Xem lại" : notStarted ? "Bắt đầu học" : "Vào học"} →</button>
+            <button class="btn-icon btn-sm" data-tip="Học bằng thẻ lật" onclick="quickFlashcard('${s.id}')">🃏</button>
+            <button class="btn-icon btn-sm" data-tip="Làm bài tập" onclick="quickExercise('${s.id}')">✏️</button>
+          </div></div>`;
+      };
+      let html = "";
+      if (grp.deadline.length) html += `<h3 style="margin:14px 0 10px">📅 Có thời hạn</h3><div class="grid cols2">${grp.deadline.map(card).join("")}</div>`;
+      if (grp.assigned.length) html += `<h3 style="margin:14px 0 10px">📌 Được giao</h3><div class="grid cols2">${grp.assigned.map(card).join("")}</div>`;
+      // Bộ công khai: phân theo folder (nhóm); bộ chưa có nhóm → "Bộ khác"
+      if (grp.public.length) {
+        const folders = {}, folderPos = {};
+        grp.public.forEach(s => {
+          const name = s.vocab_set_groups?.name || "__other";
+          (folders[name] = folders[name] || []).push(s);
+          // vị trí thư mục = số thứ tự thầy/cô đặt cho thư mục đó bên Quản trị
+          if (folderPos[name] === undefined) folderPos[name] = s.vocab_set_groups?.sort_order ?? 1e8;
+        });
+        Object.values(folders).forEach(xepTheoTienDo);   // trong thư mục: bộ đang học lên trước
+        const names = Object.keys(folders).filter(n => n !== "__other")
+          .sort((a, b) => folderPos[a] - folderPos[b] || a.localeCompare(b, "vi", { numeric: true }));
+        if (folders.__other) names.push("__other"); // "Bộ khác" luôn ở cuối
+        html += `<h3 style="margin:18px 0 6px">📚 Bộ chung của trường</h3>`;
+        for (const name of names) {
+          const title = name === "__other" ? "📦 Bộ khác" : "📂 " + esc(name);
+          html += `<details class="card" style="padding:14px 20px">
+            <summary style="cursor:pointer"><b>${title}</b> <span class="badge">${folders[name].length} bộ</span></summary>
+            <div class="grid cols2" style="margin-top:12px">${folders[name].map(card).join("")}</div>
+          </details>`;
+        }
+      }
+      document.getElementById("sets-list").innerHTML = html || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
+
+      // khu Ôn tập — theo mục (hôm nay / quá hạn 1 / quá hạn 2)
+      await renderReviewBuckets();
+    }
+
+    let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
+    let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
+    // ⚡ Ôn nhanh 5 phút — 10 từ yếu nhất
+    async function startQuick() {
+      switchView("session");
+      document.getElementById("session-area").innerHTML = `<p class="muted">Đang chọn 10 từ em yếu nhất...</p>`;
+      try {
+        if (!curBuckets) curBuckets = await loadDueBuckets(student);
+        const res = await startQuickReview(student, curBuckets, 10);
+        if (res.empty) {
+          document.getElementById("session-area").innerHTML = `
+            <div class="card" style="text-align:center;padding:36px">
+              <h2>🎉 Không còn từ nào cần ôn</h2>
+              <button onclick="showHome()">Về trang chủ</button></div>`;
+          return;
+        }
+        curSession = res.session;
+        if (res.resumed) toast("Tiếp tục lượt ôn nhanh đang dở");
+        else toast(`⚡ Ôn nhanh ${res.count} từ yếu nhất — cố lên!`);
+        renderQuestion();
+      } catch (e) { toast("Lỗi: " + e.message, true); showHome(); }
+    }
+    function ctaGo() {
+      if (_ctaKey) startReviewUI(_ctaKey);
+      else document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    const BUCKET_META = {
+      od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
+      od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Làm nốt cho khỏi dồn." },
+      today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
+    };
+    // ============================================================
+    // TRANG ÔN TẬP — TỔNG QUAN 3 KHỐI
+    // Mỗi mục là MỘT KHỐI LỚN hiện đủ thông tin, không phải tab phải bấm mới thấy.
+    // Em nhìn một phát biết cả 3 phần đang thế nào rồi mới quyết định làm gì.
+    // ⚠️ Dùng lại đúng công thức của trang chủ (conLai / tbNho / yeuN) để hai
+    // trang không bao giờ hiện hai con số đá nhau.
+    // ============================================================
+    async function showReviewHub() {
+      switchView("review-hub");
+      document.getElementById("rh-khoi").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("rh-tong").innerHTML = "";
+
+      // ⚠️ _todayWordIds chỉ được gán trong showHome(). Vào THẲNG tab Ôn tập
+      // (hoặc mở bằng link) thì nó còn rỗng → ô "đã đụng hôm nay" luôn ra 0.
+      // Nên tự nạp ở đây nếu chưa có.
+      const [bkTmp, status, cfg0, act] = await Promise.all([
+        loadDueBuckets(student),
+        reviewBucketStatus(student.id),
+        loadConfig(),
+        // ⚠️ Không kiểm tra `_homeAct ?` — nó được khởi tạo sẵn bằng một object
+        // rỗng nên luôn "có", nhánh nạp sẽ không bao giờ chạy. Phải xét đúng
+        // trường mình cần: todayWordIds.
+        _homeAct?.todayWordIds ? Promise.resolve(_homeAct) : getStudentActivity(student.id)
+      ]);
+      curBuckets = bkTmp;
+      _homeAct = act || _homeAct;
+      _todayWords = act?.todayWords ?? _todayWords ?? 0;
+      _todayWordIds = act?.todayWordIds ?? _todayWordIds ?? [];
+      const bk = curBuckets;
+
+      // số từ CÒN LẠI của một mục, tính đúng như trang chủ
+      const conLaiCua = k => {
+        const w = bk[k] || [];
+        if (!w.length) return 0;
+        const ip = status.inProg[k];
+        if (ip) return ip.question_order.length - ip.current_index;
+        const doneN = status.done[k] || 0;
+        if (doneN >= REVIEW_MAX_ROUNDS) return 0;            // hết lượt hôm nay
+        if (doneN > 0) return status.wrong[k]?.size || 0;    // chỉ còn từ sai
+        return w.length;
+      };
+      const thuTu = ["od2", "od1", "today"];
+      const tongConLai = thuTu.reduce((n, k) => n + conLaiCua(k), 0);
+      const tongTu = thuTu.reduce((n, k) => n + (bk[k] || []).length, 0);
+      const daLamHomNay = new Set([...bk.od2, ...bk.od1, ...bk.today]
+        .filter(w => _todayWordIds.includes(w.id)).map(w => w.id)).size;
+
+      // ---- dải tổng ở trên cùng ----
+      document.getElementById("rh-sub").textContent = tongTu
+        ? `Hôm nay có ${tongTu} từ đến hạn — em đã làm ${daLamHomNay} từ`
+        : "Hôm nay không có từ nào đến hạn ôn";
+
+      const gapNhat = thuTu.find(k => conLaiCua(k) > 0);
+      document.getElementById("rh-tong").innerHTML = gapNhat
+        ? `<button class="cta-main ${BUCKET_META[gapNhat].cls}" onclick="startReviewUI('${gapNhat}')">
+             <span class="c-ico">${status.inProg[gapNhat] ? "▶" : "✏️"}</span>
+             <span class="c-txt"><b>${status.inProg[gapNhat] ? "Làm tiếp bài đang dở" : `Ôn tất cả — ${tongConLai} từ`}</b>
+               <span>Bắt đầu từ mục "${BUCKET_META[gapNhat].title}"</span></span>
+             <span class="c-go">›</span></button>`
+        : `<div class="cta-main done"><span class="c-ico">🎉</span>
+             <span class="c-txt"><b>Em ôn xong hết rồi!</b>
+               <span>Về trang chủ học từ mới ở các bộ nhé</span></span></div>`;
+
+      // ---- 3 khối lớn ----
+      document.getElementById("rh-khoi").innerHTML = thuTu.map(k => {
+        const m = BUCKET_META[k], w = bk[k] || [];
+        const ip = status.inProg[k], doneN = status.done[k] || 0;
+        const wrongN = status.wrong[k] ? status.wrong[k].size : 0;
+        const maxed = doneN >= REVIEW_MAX_ROUNDS;
+        const conLai = conLaiCua(k);
+        const daLam = w.filter(x => _todayWordIds.includes(x.id)).length;
+        const tbNho = w.length
+          ? Math.round(w.reduce((a, x) => a + memoryPercentV3(cfg0, x._srs, x._fodResults, !!x._mark), 0) / w.length) : 0;
+        const yeuN = w.filter(x => memoryPercentV3(cfg0, x._srs, x._fodResults, !!x._mark) < 50).length;
+
+        // Mục rỗng vẫn HIỆN, chỉ làm mờ đi — để em thấy đủ 3 phần và biết
+        // phần nào đang sạch, thay vì phần đó biến mất không hiểu vì sao.
+        if (!w.length) return `
+          <section class="rh-box trong">
+            <div class="rh-dau"><span class="rh-ico">${m.ico}</span>
+              <div><h3>${m.title}</h3><p class="muted">Không có từ nào 🎉</p></div></div>
+          </section>`;
+
+        let nutChinh;
+        if (ip) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">▶ Làm tiếp — còn ${conLai} câu</button>`;
+        else if (!doneN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">✏️ Làm bài — ${w.length} từ</button>`;
+        else if (maxed) nutChinh = `<button class="rh-nut" disabled data-tip="Mỗi mục làm tối đa ${REVIEW_MAX_ROUNDS} lượt/ngày">✅ Hết lượt hôm nay</button>`;
+        else if (wrongN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">↺ Làm lại ${wrongN} từ sai</button>`;
+        else nutChinh = `<button class="rh-nut" disabled>✅ Đã đúng hết</button>`;
+
+        const o = (val, lab, sub, cls) =>
+          `<div class="rv-stat ${cls || ""}"><div class="rv-val">${val}</div>
+             <div class="rv-lab">${lab}</div><div class="rv-sub">${sub}</div></div>`;
+
+        return `
+        <section class="rh-box ${m.cls}">
+          <div class="rh-dau">
+            <span class="rh-ico">${m.ico}</span>
+            <div><h3>${m.title}</h3><p class="muted">${m.note}</p></div>
+            ${doneN ? `<span class="badge ${maxed ? "green" : ""}">lượt ${Math.min(doneN + 1, REVIEW_MAX_ROUNDS)}/${REVIEW_MAX_ROUNDS}</span>` : ""}
+          </div>
+          <div class="rv-stats">
+            ${o(conLai, "TỪ CẦN LÀM", conLai === w.length ? "chưa bắt đầu" : `trên tổng ${w.length} từ`, conLai ? "hot" : "ok")}
+            ${o(daLam, "ĐÃ ĐỤNG HÔM NAY", daLam ? "tốt lắm 👍" : "chưa từ nào")}
+            ${o(tbNho + "%", "MỨC THUỘC TB", tbNho >= 70 ? "khá vững" : tbNho >= 40 ? "cần ôn thêm" : "còn non", tbNho >= 70 ? "ok" : tbNho < 40 ? "hot" : "")}
+            ${o(yeuN, "TỪ CÒN YẾU", yeuN ? "dưới 50%" : "không có 🎉", yeuN ? "warn" : "ok")}
+          </div>
+          <div class="rh-acts">
+            ${nutChinh}
+            <button class="btn-ghost rh-nut2" onclick="openReviewFlashcards('${k}')">🃏 Flashcard</button>
+            <button class="btn-ghost rh-nut2" onclick="openReviewList('${k}')">📋 Xem ${w.length} từ</button>
+          </div>
+        </section>`;
+      }).join("");
+
+      document.getElementById("rh-nhac").innerHTML = tongTu
+        ? `💡 Làm <b>mục đỏ trước</b> — từ để càng lâu càng dễ quên hẳn. Với từ mới, xem <b>Flashcard</b> trước rồi hãy làm bài.`
+        : "";
+    }
+
+    async function renderReviewBuckets() {
+      const cont = document.getElementById("due-summary");
+      const actions = document.getElementById("due-actions");
+      cont.innerHTML = `<p class="muted">Đang tải...</p>`; actions.innerHTML = "";
+      curBuckets = await loadDueBuckets(student);
+      const status = await reviewBucketStatus(student.id);
+      const cfg0 = await loadConfig();   // để tính mức nhớ trung bình của từng tab
+      const bk = curBuckets;
+
+      // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
+      const cta = document.getElementById("cta-main");
+      const urgent = ["od2", "od1", "today"].find(k => {
+        const w = bk[k] || [];
+        if (!w.length) return false;
+        if (status.inProg[k]) return true;
+        if ((status.done[k] || 0) >= REVIEW_MAX_ROUNDS) return false;
+        if ((status.done[k] || 0) > 0) return status.wrong[k] && status.wrong[k].size > 0;
+        return true;
+      });
+      // Tổng số từ CÒN LẠI của cả 3 mục — đây là con số DUY NHẤT em cần biết.
+      // Trước đây nút lớn ghi số của riêng mục gấp nhất (vd "1 từ") còn vòng tròn
+      // ghi tổng (vd "65 từ") → hai con số đá nhau ngay trên một màn hình.
+      const tongConLai = ["od2", "od1", "today"].reduce((n, k) => {
+        const w = bk[k] || [];
+        if (!w.length) return n;
+        const ip = status.inProg[k];
+        if (ip) return n + (ip.question_order.length - ip.current_index);
+        const doneN = status.done[k] || 0;
+        if (doneN >= REVIEW_MAX_ROUNDS) return n;          // hết lượt hôm nay
+        if (doneN > 0) return n + (status.wrong[k]?.size || 0);  // chỉ còn từ sai
+        return n + w.length;
+      }, 0);
+
+      if (urgent) {
+        const m = BUCKET_META[urgent], ip = status.inProg[urgent], doneN = status.done[urgent] || 0;
+        _ctaKey = urgent;
+        cta.className = "cta-main " + m.cls;
+        // Nhãn nút nói TỔNG số từ còn lại, dòng phụ mới nói sẽ bắt đầu từ mục nào
+        cta.innerHTML = `<span class="c-ico">${ip ? "▶" : doneN ? "↺" : "✏️"}</span>
+          <span class="c-txt"><b>${ip ? "Làm tiếp bài đang dở" : `Ôn tập hôm nay — ${tongConLai} từ`}</b>
+            <span>${ip ? `${m.title} · còn ${ip.question_order.length - ip.current_index} câu`
+                       : `Bắt đầu từ mục "${m.title}"`}</span></span>
+          <span class="c-go">›</span>`;
+      } else {
+        _ctaKey = null;
+        cta.className = "cta-main done";
+        cta.innerHTML = `<span class="c-ico">🎉</span>
+          <span class="c-txt"><b>Hôm nay em ôn xong rồi!</b><span>Học từ mới ở các bộ bên dưới nhé</span></span>`;
+      }
+
+      // ---- Mục tiêu hôm nay: vòng tròn "đã ôn X/Y từ" ----
+      const needIds = new Set([...bk.od2, ...bk.od1, ...bk.today].map(w => w.id));
+      const need = needIds.size;
+      // CHỈ đếm những từ thuộc phần ôn hôm nay — không tính từ em làm ở bài tập bộ,
+      // nếu không vòng tròn sẽ đầy sai dù em chưa đụng tới phần ôn.
+      const doneW = need
+        ? _todayWordIds.filter(id => needIds.has(id)).length
+        : _todayWords;
+      // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
+      // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
+      const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
+      const gc = document.getElementById("goal-card");
+      if (need || _todayWords) {
+        const pctG = need ? Math.min(100, Math.round(doneW / need * 100)) : 100;
+        const R = 38, C = 2 * Math.PI * R;
+        const finished = need > 0 && doneW >= need;
+        gc.style.display = "";
+        gc.innerHTML = `
+          <div class="goal-ring ${finished ? "done" : ""}">
+            <svg viewBox="0 0 92 92">
+              <circle class="g-bg" cx="46" cy="46" r="${R}"></circle>
+              <circle class="g-fg" cx="46" cy="46" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pctG / 100)}"></circle>
+            </svg>
+            <div class="g-num"><b>${need ? `${doneW}/${need}` : doneW}</b><span>${need ? "từ" : "từ đã ôn"}</span></div>
+          </div>
+          <div class="goal-text">
+            <h3>${finished ? "🎉 Xong mục tiêu hôm nay!" : need ? "🎯 Mục tiêu hôm nay" : "👍 Hôm nay không có từ đến hạn"}</h3>
+            <p class="goal-big">${finished
+              ? "Em đã ôn hết số từ cần ôn. Học thêm từ mới ở các bộ bên dưới nhé!"
+              : need
+                ? `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMucConViec} mục ôn tập</b> nữa là xong hôm nay.`
+                : "Em có thể học từ mới hoặc ôn lại cho chắc."}</p>
+            <div class="goal-chips">
+              <span title="Số ngày học liên tiếp">⚡ <b>${_homeAct.streak}</b> ngày liền</span>
+              <span title="Số câu đã làm hôm nay">✏️ <b>${_homeAct.todayCount}</b> câu</span>
+              <span title="Tỷ lệ trả lời đúng trong 7 ngày qua">🎯 <b>${_homeAct.week.total ? Math.round(_homeAct.week.correct / _homeAct.week.total * 100) + "%" : "—"}</b> đúng</span>
+            </div>
+            ${need ? `<button class="btn-sm btn-ghost" style="margin:10px 0 0" onclick="startQuick()">⚡ Ôn nhanh 5 phút</button>` : ""}
+          </div>`;
+      } else gc.style.display = "none";
+
+      // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
+      // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
+      // hiện số liệu rồi lệch nhau.
+      const coMuc = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
+      const loiVao = document.getElementById("due-details");
+      const nSec = coMuc.length;
+      const tongTuMuc = new Set([...bk.od2, ...bk.od1, ...bk.today].map(w => w.id)).size;
+      if (loiVao) {
+        loiVao.classList.toggle("hidden", !nSec);
+        loiVao.className = "rh-loi-vao" + (nSec ? "" : " hidden")
+          + (bk.od2.length ? " od2" : bk.od1.length ? " od1" : " today");
+      }
+      const dong = document.getElementById("due-sum-line");
+      if (dong) dong.textContent = nSec
+        ? `${nSec} mục · ${tongTuMuc} từ — xem chi tiết từng mục`
+        : "không còn từ nào";
+      if (cont) cont.innerHTML = "";
+      if (actions) actions.innerHTML = "";
+    }
+
+
+    // ---------------- ÔN TẬP (theo mục) ----------------
+    async function startReviewUI(bucketKey) {
+      bucketKey = bucketKey || "today";
+      switchView("session");
+      document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài ôn tập...</p>`;
+      try {
+        if (!curBuckets) curBuckets = await loadDueBuckets(student);
+        const res = await startReviewBucket(student, bucketKey, curBuckets);
+        const box = (icon, title, msg) => {
+          document.getElementById("session-area").innerHTML = `
+            <div class="card" style="text-align:center;padding:36px">
+              <h2>${icon} ${title}</h2>
+              <p class="muted">${msg}</p>
+              <button class="btn-green" onclick="showHome()">Về trang chủ</button>
+              <button class="btn-ghost" onclick="openReviewList('${bucketKey}')">📋 Xem lại danh sách từ</button></div>`;
+        };
+        if (res.empty) return box("🎉", "Mục này không còn từ để ôn", "Em quay lại vào ngày mai nhé.");
+        if (res.allCorrect) return box("✅", "Em đã trả lời đúng hết rồi!",
+          "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé 👏");
+        if (res.maxed) return box("⏳", `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
+          "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
+        curSession = res.session;
+        if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
+        else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
+        renderQuestion();
+      } catch (e) { toast("Lỗi: " + e.message, true); showHome(); }
+    }
+    // Danh sách từ CỦA RIÊNG 1 MỤC (hôm nay / quá hạn 1 / quá hạn 2), kèm tiến độ tối giản
+    let curReviewBucket = "today";
+    async function openReviewList(bucketKey) {
+      curReviewBucket = bucketKey || "today";
+      switchView("review-list");
+      const m = BUCKET_META[curReviewBucket];
+      document.getElementById("rl-title").innerHTML = `${m.ico} Từ cần ôn — ${m.title}`;
+      document.getElementById("rl-head").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("review-list-body").innerHTML = "";
+      if (!curBuckets) curBuckets = await loadDueBuckets(student);
+      const cfg = await loadConfig();
+      const words = curBuckets[curReviewBucket] || [];
+
+      // tóm tắt tiến độ của mục — gọn, 4 con số
+      const done = words.filter(w => (w._todayAttempts || []).some(a => a.is_first_of_day ?? true)).length;
+      const avg = words.length
+        ? Math.round(words.reduce((a, w) => a + memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark), 0) / words.length) : 0;
+      const weak = words.filter(w => memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark) < 50).length;
+      document.getElementById("rl-head").innerHTML = `
+        <div class="kpi-row">
+          <div class="kpi"><div class="k-val">${words.length}</div><div class="k-lab">Từ cần ôn</div><div class="k-sub">trong mục này</div></div>
+          <div class="kpi"><div class="k-val">${done}</div><div class="k-lab">Đã đụng hôm nay</div><div class="k-sub">còn ${words.length - done} từ</div></div>
+          <div class="kpi ${avg >= 70 ? "good" : avg >= 40 ? "ok" : "bad"}"><div class="k-val">${avg}%</div><div class="k-lab">Mức thuộc TB</div><div class="k-sub">của mục này</div></div>
+          <div class="kpi ${weak ? "bad" : "good"}"><div class="k-val">${weak}</div><div class="k-lab">Từ còn yếu</div><div class="k-sub">dưới 50%</div></div>
+        </div>
+        <div class="toolbar" style="margin-top:6px">
+          <button class="btn-green btn-sm" onclick="startReviewUI('${curReviewBucket}')">✏️ Làm bài mục này</button>
+          <button class="btn-ghost btn-sm" onclick="openReviewFlashcards('${curReviewBucket}')">🃏 Flashcard mục này</button>
+          <span class="spacer"></span>
+          <label class="muted" style="display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem">
+            <input type="checkbox" id="rl-weak" onchange="renderReviewList()"> Chỉ hiện từ còn yếu</label>
+        </div>`;
+      renderReviewList();
+    }
+    function renderReviewList() {
+      const words = (curBuckets?.[curReviewBucket]) || [];
+      const cfg = V3_CONFIG || V3_DEFAULTS;
+      const onlyWeak = document.getElementById("rl-weak")?.checked;
+      const list = words
+        .map(w => ({ w, pct: memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark) }))
+        .filter(x => !onlyWeak || x.pct < 50)
+        .sort((a, b) => a.pct - b.pct || a.w.term.localeCompare(b.w.term));
+      const rlBody = list.map(({ w, pct }) => {
+        const senses = w.word_senses.map(se => {
+          const syns = (se.word_synonyms || []).map(sy => `<span class="badge blue">${esc(sy.synonym_text)}</span>`).join(" ");
+          return `<div class="sense-line">
+            ${se.part_of_speech ? `<span class="pos">(${esc(se.part_of_speech)})</span> ` : ""}${esc(se.definition)}
+            ${syns ? `<div style="margin-top:3px">= ${syns}</div>` : ""}
+            ${se.example_sentence ? `<div class="example">Vd: ${esc(se.example_sentence)}</div>` : ""}
+          </div>`;
+        }).join("");
+        const td = w._todayAttempts || [];
+        const tdOk = td.filter(a => a.result === "correct").length;
+        return `<div class="word-row">
+          <div class="w-head">
+            <span class="term">${esc(w.term)}
+              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button></span>
+            ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
+          </div>
+          <div class="w-state">
+            ${overdueBadge(w._srs)}
+            <span class="badge ${(w._srs?.stage || 0) === 5 ? "green" : ""}">${STAGE_VI[w._srs?.stage || 0]}</span>
+          </div>
+          <div class="w-body">${senses}</div>
+          <div class="w-meta">
+            ${memoryBarHtml(pct)}
+            <div class="stat-line" style="text-align:right">${overdueMeta(w._srs)}</div>
+            <div class="stat-line" style="text-align:right">${td.length ? `hôm nay <b>${tdOk}/${td.length}</b> đúng` : "hôm nay chưa làm"}</div>
+          </div>
+        </div>`;
+      }).join("");
+      document.getElementById("review-list-body").innerHTML = rlBody
+        ? WORD_HEAD_S + rlBody
+        : `<div class="empty"><span class="e-ico">✅</span>${onlyWeak ? "Không có từ nào dưới 50% — em đang chắc bài!" : "Mục này không còn từ nào."}</div>`;
+    }
+    // Flashcard CỦA RIÊNG 1 MỤC — chế độ chỉ xem, không đánh giá, không đổi lịch ôn
+    async function openReviewFlashcards(bucketKey) {
+      const key = bucketKey || "today";
+      if (!curBuckets) curBuckets = await loadDueBuckets(student);
+      const words = curBuckets[key] || [];
+      if (!words.length) return toast("Mục này không còn từ nào để xem");
+      const m = BUCKET_META[key];
+      openFlashcardView({
+        words: shuffle(words), mode: "meaning", readonly: true,
+        backTo: () => openReviewList(key),
+        label: `${m.ico} Flashcard — ${m.title} (chỉ xem, kết quả tính bằng bài tập)`
+      });
+    }
+
+    // ---------------- CHI TIẾT BỘ ----------------
+    async function openSet(setId) {
+      curSetId = setId;
+      switchView("set");
+      const s = mySets.find(x => x.id === setId);
+      document.getElementById("set-title").textContent = s ? s.title : "";
+      document.getElementById("set-desc").textContent = s?.description || "";
+      document.getElementById("set-words").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("set-search").value = "";
+      curBundle = await loadSetBundle(student.id, setId);
+      renderSetWords();
+    }
+
+    // Tra cứu đầy đủ: loại từ + nghĩa + đồng nghĩa + ví dụ (thoáng, không chật).
+    // Mức độ nhớ / lịch ôn là thông tin phụ, nằm gọn bên phải.
+    async function renderSetWords() {
+      if (!curBundle) return;
+      const cfg = await loadConfig();
+      const q = (document.getElementById("set-search").value || "").trim().toLowerCase();
+      const words = curBundle.words.filter(w => {
+        if (!q) return true;
+        const hay = [w.term, ...w.word_senses.flatMap(se =>
+          [se.part_of_speech, se.definition, se.example_sentence, ...(se.word_synonyms || []).map(sy => sy.synonym_text)])]
+          .filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+      const swBody = words.map(w => {
+        const st = w._srs;
+        const pct = memoryPercentV3(cfg, st, w._fodResults, !!w._mark);
+        const senses = w.word_senses.map(se => {
+          const syns = (se.word_synonyms || []).map(sy => `<span class="badge blue">${esc(sy.synonym_text)}</span>`).join(" ");
+          return `<div class="sense-line">
+            ${se.part_of_speech ? `<span class="pos">(${esc(se.part_of_speech)})</span> ` : ""}${esc(se.definition)}
+            ${syns ? `<div style="margin-top:3px">= ${syns}</div>` : ""}
+            ${se.example_sentence ? `<div class="example">Vd: ${esc(se.example_sentence)}</div>` : ""}
+          </div>`;
+        }).join("");
+        const retired = st?.is_retired;
+        return `<div class="word-row" style="${retired ? "opacity:.55" : ""}">
+          <div class="w-head">
+            <span class="term">${esc(w.term)}
+              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button>
+              <button class="btn-icon btn-sm" style="margin:0;padding:2px 7px" data-tip="Ưu tiên luyện từ này" onclick="togglePriorityV3('${w.id}', this)">${st?.is_priority ? "⭐" : "☆"}</button></span>
+            ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
+          </div>
+          <div class="w-state">
+            ${retired
+              ? (st?.self_retired ? '<span class="badge orange">🙋 chờ thầy/cô duyệt</span>' : '<span class="badge">🚫 đã bỏ học</span>')
+              : overdueBadge(st) + `<span class="badge ${looksMastered(pct) ? "green" : ""}">${stageLabel(st, !!w._mark, pct)}</span>`}
+          </div>
+          <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>
+          <div class="w-meta">
+            ${memoryBarHtml(pct)}
+            <div class="stat-line" style="text-align:right">${retired ? "" : overdueMeta(st)}</div>
+            <div style="margin-top:6px">${retired
+              ? `<button class="btn-sm btn-ghost" style="margin:0" onclick="restoreWord('${w.id}')">↩ Học lại</button>`
+              : `<button class="btn-sm btn-ghost" style="margin:0;color:var(--green);border-color:var(--green)" onclick="selfRetireWord('${w.id}','${esc(w.term)}')">✓ Đã thuộc chắc</button>`}</div>
+          </div>
+        </div>`;
+      }).join("");
+      document.getElementById("set-words").innerHTML = swBody
+        ? WORD_HEAD_S + swBody
+        : `<div class="empty"><span class="e-ico">🔍</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ"}</div>`;
+    }
+    async function ensureSrs(wordId, extra = {}) {
+      let { data: st } = await sb.from("srs_states").select("id").eq("student_id", student.id).eq("word_id", wordId).maybeSingle();
+      if (st) { await sb.from("srs_states").update(extra).eq("id", st.id); return; }
+      await sb.from("srs_states").insert({ student_id: student.id, word_id: wordId, ...extra });
+    }
+    // Em tự nhận đã thuộc → TIN em, nhưng vẫn âm thầm kiểm chứng.
+    // Không tắt từ: đẩy bậc lên và hẹn ôn lại sau vài ngày. Đến hẹn từ sẽ tự
+    // xuất hiện trong "Ôn hôm nay" như mọi từ khác — em không biết đó là bài
+    // kiểm chứng nên kết quả mới trung thực. Đúng thì lịch tự giãn thưa dần,
+    // sai thì cơ chế sẵn có tự kéo về bậc 1. Xem selfKnownPatch trong engine3.js.
+    async function selfRetireWord(wordId, term) {
+      const st = curBundle?.words.find(w => w.id === wordId)?._srs;
+      await ensureSrs(wordId, selfKnownPatch(st));
+      toast(`👍 Ghi nhận em đã thuộc "${term}" — thỉnh thoảng máy vẫn ôn lại cho chắc nhé`);
+      curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
+    }
+
+    async function restoreWord(wordId) {
+      await ensureSrs(wordId, { is_retired: false, self_retired: false });
+      toast("Đã đưa từ trở lại danh sách học");
+      curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
+    }
+    function helpMemory() {
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
+          <h3>ⓘ Mức độ nhớ, flashcard và ⭐ hoạt động thế nào?</h3>
+          <p><b>Lịch ôn tập</b> (khi nào một từ quay lại để ôn) <b>chỉ dựa vào kết quả BÀI TẬP</b> — trả lời đúng lần đầu trong ngày thì từ đó được đẩy ra xa hơn (1 → 3 → 7 → 14 → 30 ngày); trả lời sai thì mai ôn lại.</p>
+          <p><b>Đánh giá Khó/Bình thường/Dễ trên flashcard KHÔNG làm đổi lịch ôn.</b> Nó chỉ: (1) đánh dấu em đã xem thẻ, (2) cộng nhẹ <b>+5% "mức độ nhớ" một lần duy nhất</b> để thể hiện em đã bắt đầu học, và (3) từ nào em tự đánh "Khó" sẽ được xếp lên trước trong bài tập để luyện nhiều hơn.</p>
+          <p><b>Thanh % "mức độ nhớ"</b> = 60% độ bền (khoảng cách ôn đã đạt, tối đa ở mốc 30 ngày) + 40% độ chính xác khi làm bài. Chỉ đạt 100% (Đã thuộc) khi trả lời đúng qua nhiều ngày tách biệt.</p>
+          <p><b>⭐ Đánh dấu sao</b> = từ em muốn ưu tiên. Từ có sao luôn được xếp <b>lên đầu</b> mỗi lượt bài tập và ôn tập, để em gặp lại thường xuyên hơn — nhưng vẫn theo đúng lịch spaced repetition, không làm loạn hệ thống.</p>
+          <button onclick="closeModal()">Đã hiểu</button>
+        </div></div>`;
+    }
+    // Phát âm bằng giọng đọc sẵn của trình duyệt (Web Speech API — miễn phí, không cần cài gì)
+    function speak(text) {
+      try {
+        if (!("speechSynthesis" in window)) return toast("Trình duyệt của em không hỗ trợ phát âm", true);
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "en-US"; u.rate = 0.9;
+        const v = speechSynthesis.getVoices().find(x => /en(-|_)?(US|GB)/i.test(x.lang));
+        if (v) u.voice = v;
+        speechSynthesis.speak(u);
+      } catch (e) { toast("Không phát âm được: " + e.message, true); }
+    }
+    async function togglePriorityV3(wordId, btn) {
+      let { data: st } = await sb.from("srs_states").select("id,is_priority")
+        .eq("student_id", student.id).eq("word_id", wordId).maybeSingle();
+      if (!st) {
+        await sb.from("srs_states").insert({ student_id: student.id, word_id: wordId, is_priority: true });
+        btn.textContent = "⭐"; toast("Đã ưu tiên từ này"); return;
+      }
+      await sb.from("srs_states").update({ is_priority: !st.is_priority }).eq("id", st.id);
+      btn.textContent = st.is_priority ? "☆" : "⭐";
+    }
+
+    // ---------------- CHỌN DẠNG BÀI (tiến độ riêng từng dạng) ----------------
+    async function openModePicker() {
+      switchView("modes");
+      document.getElementById("mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
+      const cfg = await loadConfig();
+      const statuses = await getModeStatuses(student.id, curSetId);
+      document.getElementById("rounds-info").textContent =
+        "Mỗi dạng có tiến độ riêng — em đổi qua lại thoải mái, lượt đang làm dở luôn được giữ.";
+
+      const card = ([k, m]) => {
+        const ms = statuses[k];
+        let status, locked = false;
+        if (ms.inProgress) {
+          status = `<span class="badge orange">⏸ đang dở — câu ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`;
+        } else if (m.limited) {
+          locked = ms.completedToday >= cfg.max_rounds_per_day;
+          status = locked
+            ? `<span class="badge red">hết lượt hôm nay</span>`
+            : `<span class="badge">lượt ${Math.min(ms.completedToday + 1, cfg.max_rounds_per_day)}/${cfg.max_rounds_per_day} hôm nay</span>`;
+        } else {
+          status = `<span class="badge green">không giới hạn lượt</span>`;
+        }
+        const cancel = ms.inProgress
+          ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
+        return `<button class="mode-card${m.group === "cloze" ? " primary" : ""}${locked ? " locked" : ""}" onclick="startMode('${k}')">
+          <span class="m-ico">${m.icon}</span>
+          <span class="m-name">${esc(m.label)}</span>
+          <span class="m-desc">${esc(m.desc || "")}</span>
+          <span class="m-status">${status}</span>${cancel}</button>`;
+      };
+      const all = Object.entries(MODES_V3);
+      const sec = (title, hint, items) => !items.length ? "" : `
+        <div class="mode-sec">
+          <div class="mode-sec-title"><b>${title}</b><span class="muted">${hint}</span></div>
+          <div class="mode-grid ${items.length >= 3 ? "g3" : "g2"}">${items.map(card).join("")}</div>
+        </div>`;
+      document.getElementById("mode-buttons").innerHTML =
+        sec("✍️ Điền từ vào câu", "dùng câu thật thầy/cô soạn — sát đề thi nhất", all.filter(([, m]) => m.group === "cloze")) +
+        sec("🎯 Các dạng khác", "luyện thêm cho nhớ lâu, không giới hạn lượt", all.filter(([, m]) => m.group !== "cloze"));
+    }
+    async function cancelRound(sessionId, mode) {
+      if (!await confirmBox({ title: "Hủy lượt đang làm dở?", danger: true, okText: "Hủy lượt",
+        message: `Lượt <b>${esc(MODES_V3[mode].label)}</b> sẽ bị bỏ.`,
+        note: "Các câu em ĐÃ trả lời vẫn được ghi nhận, nhưng phần còn lại của lượt sẽ mất." })) return;
+      await cancelSession(sessionId);
+      toast("Đã hủy lượt làm dở");
+      openModePicker();
+    }
+    async function quickExercise(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student); openModePicker(); }
+    async function quickFlashcard(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student); openFlashcardPicker(); }
+
+    // ---------------- TIẾN ĐỘ CỦA TÔI ----------------
+    let pgData = null;
+    async function showMyProgress() {
+      switchView("progress");
+      document.getElementById("pg-body").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("pg-tiles").innerHTML = "";
+      document.getElementById("pg-chart").innerHTML = `<p class="muted">Đang tải...</p>`;
+      pgData = await loadMyProgress(student);
+      renderMyProgress();
+
+      // --- CHỈ 3 Ô: đúng 3 câu hỏi em thực sự quan tâm ---
+      //   "mình thuộc bao nhiêu rồi" · "hôm nay phải làm gì" · "mình có đang đều đặn không"
+      // Các số cũ (từ bỏ quên, từ còn yếu, % đúng 7 ngày) không mất mà gộp vào dòng phụ
+      // của từng ô, hoặc xem được qua nút lọc bên dưới.
+      // CHỈ tính các bộ EM ĐƯỢC GIAO hoặc đã chủ động học (_mine), không tính
+      // toàn bộ kho từ công khai của trường — nếu không mẫu số sẽ là vài nghìn từ.
+      const live = pgData.rows.filter(r => r._mine && !r._srs?.is_retired);
+      const learned = live.filter(r => (r._srs?.stage || 0) > 0).length;
+      // Dùng ngưỡng MỀM 75% để khích lệ (xem looksMastered trong engine3.js)
+      const mastered = live.filter(r => looksMastered(r._pct)).length;
+      const ovAll = overdueSummary(live.map(r => r._srs));
+      const due = ovAll.due + ovAll.od;
+      const weak = live.filter(r => isStudied(r) && r._pct < 50).length;
+      const act = await getStudentActivity(student.id);
+      const tile = (cls, val, lab, sub) =>
+        `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
+      document.getElementById("pg-tiles").innerHTML =
+        tile("accent", `${mastered}/${live.length}`, "🏆 Từ đã thuộc",
+             `${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
+        tile(due ? "orange" : "green", due, "🔥 Cần ôn hôm nay",
+             due ? (ovAll.od ? `trong đó ${ovAll.od} từ bỏ quên` : "vào mục Ôn tập nhé")
+                 : "em đã ôn hết rồi 🎉") +
+        tile(act.streak >= 3 ? "green" : "", act.streak, "⚡ Chuỗi ngày học",
+             act.streak >= 3 ? "giữ nhịp tốt lắm!" : "học mỗi ngày để nối chuỗi");
+
+      // --- lịch sử học (7 / 14 / 30 ngày) ---
+      mountActivity("pg-chart", student.id, { emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!" });
+    }
+
+    // Bộ lọc bằng nút chip — mặc định "Tất cả"
+    let pgFilter = "";
+    function pgChip(el) {
+      pgFilter = el.dataset.f || "";
+      document.querySelectorAll("#pg-chips .chip").forEach(c => c.classList.toggle("on", c === el));
+      renderMyProgress();
+    }
+    // từ được coi là "đã học" khi có lượt làm bài, có đánh dấu flashcard, hoặc đã lên bậc
+    function isStudied(r) { return (r._agg.correct + r._agg.wrong + r._agg.skipped) > 0 || r._fc || (r._srs?.stage || 0) > 0; }
+    function renderMyProgress() {
+      if (!pgData) return;
+      const fStatus = pgFilter;
+      const fSet = "";
+      const kw = (document.getElementById("pg-search").value || "").trim().toLowerCase();
+      const pgSnap = snapOpen(document.getElementById("pg-body"));
+      const today = todayStr();
+      const bySet = {};
+      let shown = 0, totalStudied = 0;
+      pgData.rows.forEach(r => {
+        if (!isStudied(r)) return;               // chỉ hiện từ đã học qua
+        totalStudied++;
+        if (r._srs?.is_retired) return;
+        if (kw && !r.term.toLowerCase().includes(kw)) return;
+        const stage = r._srs?.stage || 0;
+        if (fStatus === "mastered" && stage !== 5) return;
+        if (fStatus === "due" && !(stage > 0 && r._srs.next_review_date <= today)) return;
+        if (fStatus === "weak" && r._pct >= 50) return;
+        shown++;
+        (bySet[r.set_id] = bySet[r.set_id] || []).push(r);
+      });
+      document.getElementById("pg-count").textContent = `hiện ${shown}/${totalStudied} từ đã học`;
+      const setName = {}; pgData.sets.forEach(s => setName[s.id] = s.title);
+      // Luôn xếp từ YẾU NHẤT lên đầu — đó là thứ tự em cần ôn, khỏi phải chọn kiểu sắp xếp
+      Object.values(bySet).forEach(rows =>
+        rows.sort((a, b) => a._pct - b._pct || a.term.localeCompare(b.term)));
+      // thẻ chi tiết 1 bộ
+      const setBlock = (sid, rows) => {
+        const learned = rows.filter(r => (r._srs?.stage || 0) > 0).length;
+        const mastered = rows.filter(r => looksMastered(r._pct)).length;   // ngưỡng mềm 75%
+        const totC = rows.reduce((a, r) => a + r._agg.correct, 0);
+        const totAll = rows.reduce((a, r) => a + r._agg.correct + r._agg.wrong + r._agg.skipped, 0);
+        const ov = overdueSummary(rows.map(r => r._srs));
+        const dueN = ov.due + ov.od;
+        const weakN = rows.filter(r => r._pct < 50).length;
+        // MỘT DÒNG = chấm màu · tên từ · nghĩa ngắn · mức nhớ.
+        // Tên từ nằm BÊN TRÁI (mắt đọc từ trái sang), thanh mức nhớ thu nhỏ về
+        // bên phải. Bấm vào từ mới bung chi tiết + nút nghe và ôn riêng từ đó.
+        const inner = rows.map(r => {
+          const t = r._agg.correct + r._agg.wrong + r._agg.skipped;
+          const p = t ? Math.round(r._agg.correct / t * 100) : null;
+          const od = overdueDays(r._srs);
+          // Một CHẤM MÀU thay cho badge chữ — nhìn lướt là biết ngay tình trạng,
+          // không bị 25 badge đỏ giống hệt nhau làm mất ý nghĩa cảnh báo.
+          const muc = od > 0 ? "bad" : (r._pct < 50 && t) ? "warn"
+                    : looksMastered(r._pct) ? "good" : "";
+          const chuThich = od > 0 ? `Bỏ quên ${od} ngày` : (r._pct < 50 && t) ? "Còn yếu"
+                    : looksMastered(r._pct) ? "Đã thuộc" : "Đang học";
+          const ngan = (r.word_senses?.[0]?.definition || "").trim();
+          // Từ đang đến hạn ôn → bấm là vào thẳng phần Ôn tập, không phải bộ từ
+          const canOn = (r._srs?.stage || 0) > 0 && r._srs.next_review_date <= today;
+          const daTat = !!r._srs?.is_retired;
+          return `<div class="w-row ${muc}" data-key="w:${r.id}">
+            <span class="wl-dot ${muc}" title="${chuThich}"></span>
+            <button class="wl-main" onclick="moTu('${r.set_id}','${esc(r.term)}',${canOn})"
+              title="${canOn ? "Bấm để vào ôn từ này ngay" : "Bấm để mở bộ chứa từ này"}">
+              <span class="wl-term">${esc(r.term)}${r._srs?.is_priority ? " ⭐" : ""}</span>
+              <span class="wl-mean">${esc(ngan)}</span>
+            </button>
+            <span class="wl-tags">
+              ${od > 0 ? `<span class="badge red">🚨 ${od} ngày</span>`
+                : canOn ? `<span class="badge orange">🔥 cần ôn</span>` : ""}
+              ${p !== null ? `<span class="badge">${r._agg.correct}/${t}</span>` : ""}
+            </span>
+            <span class="wl-bar">${memoryBarHtml(r._pct)}</span>
+            <span class="wl-act">
+              <button class="btn-icon btn-sm" data-tip="Nghe phát âm" onclick="speak('${esc(r.term)}')">🔊</button>
+              ${daTat
+                ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')">↩</button>`
+                : `<button class="btn-icon btn-sm ok" data-tip="Em đã thuộc từ này" onclick="danhDauThuoc('${r.id}','${esc(r.term)}')">✓</button>`}
+            </span>
+          </div>`;
+        }).join("");
+        const pctSet = rows.length ? Math.round(rows.reduce((a, r) => a + r._pct, 0) / rows.length) : 0;
+        const meta = pgData.sets.find(x => x.id === sid) || {};
+        const dl = meta._deadline || null;
+        const dlOver = !!(dl && dl < today);
+        const sum = { total: rows.length, mastered, learning: learned - mastered,
+                      due: ov.due, od: ov.od, odMax: ov.max, pending: 0, alert: 0,
+                      deadline: dl, dlOver, dlLate: dlOver ? Math.max(1, daysBetweenStr(dl, today)) : 0,
+                      unfinished: rows.filter(r => !isWordDoneForDeadline(r._srs)).length };
+        // Tiêu đề bộ chỉ giữ 3 thứ: tên · số từ đã thuộc · thanh mức nhớ.
+        // Hạn nộp chỉ hiện khi thật sự có, các con số còn lại đã có ở ô chỉ số phía trên.
+        const dlBadge = dl
+          ? `<span class="badge ${dlOver ? "red" : "orange"}">📅 ${dlOver ? `quá hạn ${sum.dlLate} ngày` : `còn ${daysBetweenStr(today, dl)} ngày`}</span>`
+          : "";
+        // BỘ gập lại, chỉ THƯ MỤC mở sẵn: tiêu đề bộ đã có đủ badge tóm tắt
+        // (bỏ quên / yếu / đã thuộc / thanh %), mở hết ra thì trang quá dài.
+        return `<details class="card" data-key="s:${sid}" style="padding:14px 20px;margin:8px 0;background:var(--bg2)">
+          <summary class="set-sum">
+            <b class="s-name">${esc(setName[sid] || "?")}</b>
+            <span class="s-alert">${dlBadge}${ov.od ? `<span class="badge red">🚨 ${ov.od} bỏ quên</span>` : ""}${weakN ? `<span class="badge orange">⚠️ ${weakN} yếu</span>` : ""}</span>
+            <span class="s-stat">${mastered}/${rows.length} từ đã thuộc</span>
+            <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
+          <div style="margin-top:8px">${inner}</div></details>`;
+      };
+      // gom bộ theo FOLDER (nhóm); bộ không nhóm → "Bộ khác"
+      // pgData.sets đã sắp theo đúng thứ tự thầy/cô đặt → dùng luôn vị trí trong mảng đó làm hạng
+      const setFolder = {}, setRank = {}, folderPos = {};
+      pgData.sets.forEach((s, i) => {
+        const f = s.vocab_set_groups?.name || "__other";
+        setFolder[s.id] = f;
+        setRank[s.id] = i;
+        if (folderPos[f] === undefined) folderPos[f] = s.vocab_set_groups?.sort_order ?? 1e8;
+      });
+      const byFolder = {};
+      Object.entries(bySet).forEach(([sid, rows]) => {
+        const f = setFolder[sid] || "__other";
+        (byFolder[f] = byFolder[f] || []).push([sid, rows]);
+      });
+      Object.values(byFolder).forEach(list =>
+        list.sort((a, b) => (setRank[a[0]] ?? 1e9) - (setRank[b[0]] ?? 1e9)));
+      const fnames = Object.keys(byFolder).filter(n => n !== "__other")
+        .sort((a, b) => (folderPos[a] ?? 1e8) - (folderPos[b] ?? 1e8) || a.localeCompare(b, "vi", { numeric: true }));
+      if (byFolder.__other) fnames.push("__other");
+      const body = fnames.map(fname => {
+        const blocks = byFolder[fname].map(([sid, rows]) => setBlock(sid, rows)).join("");
+        // nếu đang lọc 1 bộ cụ thể thì không cần bọc folder
+        if (fSet) return blocks;
+        const title = fname === "__other" ? "📦 Bộ khác" : "📂 " + esc(fname);
+        const setCount = byFolder[fname].length;
+        // Badge GỌN ở tiêu đề thư mục: gộp số liệu của mọi bộ bên trong, để
+        // nhìn lướt là biết thư mục nào đang có vấn đề mà không phải mở ra.
+        const moiTu = byFolder[fname].flatMap(([, rows]) => rows);
+        const ovF = overdueSummary(moiTu.map(r => r._srs));
+        const yeuF = moiTu.filter(r => r._pct < 50).length;
+        const thuocF = moiTu.filter(r => looksMastered(r._pct)).length;
+        const nhan = [
+          ovF.od ? `<span class="badge red">🚨 ${ovF.od}</span>` : "",
+          yeuF ? `<span class="badge orange">⚠️ ${yeuF}</span>` : "",
+          `<span class="badge ${thuocF === moiTu.length ? "green" : ""}">${thuocF}/${moiTu.length} thuộc</span>`
+        ].join("");
+        return `<details class="card" data-key="f:${esc(fname)}" open>
+          <summary class="folder-sum"><b>${title}</b>
+            <span class="badge">${setCount} bộ</span>
+            <span class="fd-tags">${nhan}</span></summary>
+          <div style="margin-top:10px">${blocks}</div></details>`;
+      }).join("");
+      const pgEl = document.getElementById("pg-body");
+      pgEl.innerHTML = body ||
+        `<div class="card"><div class="empty"><span class="e-ico">🔍</span>
+          ${totalStudied ? "Không có từ nào khớp bộ lọc hiện tại." : "Em chưa học từ nào — vào một bộ từ ở trang chủ để bắt đầu nhé!"}
+          ${totalStudied ? `<div style="margin-top:10px"><button class="btn-sm btn-ghost" onclick="resetMyProgressFilter()">Xóa bộ lọc</button></div>` : ""}
+        </div></div>`;
+      restoreOpen(pgEl, pgSnap);
+    }
+    // Bấm vào một từ ở trang Tiến độ → đi thẳng tới chỗ làm được việc:
+    //   • từ đang đến hạn  → vào luôn phần Ôn tập hôm nay
+    //   • từ chưa đến hạn  → mở bộ chứa nó, lọc sẵn tên từ
+    // Mục đích: xem thấy từ yếu là xử lý ngay, không phải nhớ tên bộ rồi tự tìm.
+    async function moTu(setId, term, canOn) {
+      if (canOn) {
+        toast(`Vào ôn tập — tìm "${term}" trong phần hôm nay nhé`);
+        return startReviewUI("today");
+      }
+      if (!setId) return toast("Không tìm thấy bộ chứa từ này", true);
+      await openSet(setId);
+      const o = document.getElementById("set-search");
+      if (o) { o.value = term; await renderSetWords(); o.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      toast(`Đã mở bộ chứa "${term}"`);
+    }
+    // giữ tên cũ để chỗ nào còn gọi thì vẫn chạy
+    const onLuonTu = (setId, term) => moTu(setId, term, false);
+
+    // Đánh dấu "đã thuộc" NGAY tại trang Tiến độ, không phải vào tận bộ từ.
+    // Dùng chung cơ chế kiểm chứng ngầm với nút trong chi tiết bộ (selfKnownPatch).
+    async function danhDauThuoc(wordId, term) {
+      const r = pgData?.rows.find(x => x.id === wordId);
+      await ensureSrs(wordId, selfKnownPatch(r?._srs));
+      toast(`👍 Ghi nhận em đã thuộc "${term}" — thỉnh thoảng máy vẫn ôn lại cho chắc`);
+      pgData = await loadMyProgress(student);
+      renderMyProgress();
+    }
+    async function restoreWordProgress(wordId) {
+      await ensureSrs(wordId, { is_retired: false, self_retired: false });
+      toast("Đã đưa từ trở lại danh sách học");
+      pgData = await loadMyProgress(student);
+      renderMyProgress();
+    }
+
+    function resetMyProgressFilter() {
+      pgFilter = "";
+      document.querySelectorAll("#pg-chips .chip").forEach(c => c.classList.toggle("on", !c.dataset.f));
+      document.getElementById("pg-search").value = "";
+      renderMyProgress();
+    }
+
+    // ============================================================
+    //  PHẦN THƯỞNG & GAME — ĐÃ TẠM GỠ (05/08/2026)
+    //  Toàn bộ mã nằm trong thư mục TAM-CAT-GAME/ ở gốc dự án.
+    //  Muốn bật lại: đọc TAM-CAT-GAME/CACH-BAT-LAI.md
+    //
+    //  Vẫn giữ 2 biến đếm dưới đây vì phần học BÌNH THƯỜNG có gọi tới
+    //  (hàm trackAnswer được gọi sau mỗi câu trả lời).
+    // ============================================================
+    let _sesAnswered = 0, _sesCombo = 0, _sesBestCombo = 0;
+    function trackAnswer(ok) {
+      _sesAnswered++;
+      if (ok) { _sesCombo++; _sesBestCombo = Math.max(_sesBestCombo, _sesCombo); }
+      else _sesCombo = 0;
+    }
+    function resetSessionCounters() { _sesAnswered = 0; _sesCombo = 0; _sesBestCombo = 0; }
+
+    // ---------------- FLASHCARD ----------------
+    let fc = null; // {session|null, order:[word_id], words:{id:word}, index, marks, flipped, readonly, mode, backTo, label}
+
+    async function openFlashcardPicker() {
+      switchView("fcmodes");
+      document.getElementById("fc-mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
+      const statuses = await getFlashcardStatuses(student.id, curSetId);
+      document.getElementById("fc-mode-buttons").innerHTML = `<div class="mode-grid g2">` +
+        Object.entries(FC_MODES).map(([k, m]) => {
+          const ms = statuses[k];
+          const status = ms.inProgress
+            ? `<span class="badge orange">⏸ đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
+            : `<span class="badge">đã xem ${ms.completedTotal} lượt</span>`;
+          return `<button class="mode-card primary" onclick="openFlashcard('${k}')">
+            <span class="m-ico">${m.icon}</span>
+            <span class="m-name">${esc(m.label)}</span>
+            <span class="m-desc">${esc(m.desc || "")}</span>
+            <span class="m-status">${status}</span></button>`;
+        }).join("") + `</div>`;
+    }
+
+    async function openFlashcard(mode) {
+      const res = await startFlashcardSession(student.id, curSetId, mode);
+      if (res.empty) return toast(mode === "synonym" ? "Bộ này chưa có từ đồng nghĩa" : "Bộ này chưa có dữ liệu cho chế độ này", true);
+      const bundle = await loadSetBundle(student.id, curSetId);
+      const wordsMap = {};
+      bundle.words.forEach(w => wordsMap[w.id] = w);
+      fc = {
+        session: res.session, mode,
+        order: res.session.question_order.map(o => o.word_id).filter(id => wordsMap[id]),
+        words: wordsMap,
+        index: Math.min(res.session.current_index, res.session.question_order.length - 1),
+        marks: (res.session.state && res.session.state.marks) || {},
+        flipped: false, readonly: false,
+        backTo: () => openSet(curSetId),
+        label: "Flashcard: " + FC_MODES[mode].label + " — lượt " + res.session.round_no
+      };
+      if (res.resumed) toast("Tiếp tục đúng vị trí em đang xem dở");
+      switchView("flashcard");
+      renderFlashcard();
+    }
+
+    function openFlashcardView(opts) { // chế độ chỉ xem (ôn tập)
+      const wordsMap = {};
+      opts.words.forEach(w => wordsMap[w.id] = w);
+      fc = { session: null, mode: opts.mode, order: opts.words.map(w => w.id), words: wordsMap,
+             index: 0, marks: {}, flipped: false, readonly: true, backTo: opts.backTo, label: opts.label };
+      switchView("flashcard");
+      renderFlashcard();
+    }
+
+    function fcBack(w) {
+      if (fc.mode === "synonym") {
+        // tách rõ đồng nghĩa theo từng NGHĨA / TỪ LOẠI khác nhau
+        const blocks = w.word_senses
+          .map(se => ({ se, syns: (se.word_synonyms || []).map(sy => sy.synonym_text) }))
+          .filter(b => b.syns.length);
+        if (!blocks.length) return "<p class='muted'>Từ này chưa có đồng nghĩa</p>";
+        if (blocks.length === 1)
+          return `<div class="sense">${blocks[0].syns.map(s => `<span class="badge blue">${esc(s)}</span>`).join(" ")}</div>`;
+        return blocks.map((b, i) => `
+          <div class="sense" style="${i ? "border-top:1px solid var(--border);padding-top:10px;margin-top:10px" : ""}">
+            <div class="muted" style="font-size:.82rem;margin-bottom:4px">
+              <span class="pos">${esc(b.se.part_of_speech || "nghĩa " + (i + 1))}</span> — ${esc(b.se.definition)}</div>
+            ${b.syns.map(s => `<span class="badge blue">${esc(s)}</span>`).join(" ")}
+          </div>`).join("");
+      }
+      return w.word_senses.map((se, i) => `<div class="sense" style="${i ? "border-top:1px solid var(--border);padding-top:8px;margin-top:8px" : ""}">
+        <span class="pos">${esc(se.part_of_speech || "")}</span> ${esc(se.definition)}
+        ${se.example_sentence ? `<div class="muted" style="font-size:.88rem">"${esc(se.example_sentence)}"</div>` : ""}</div>`).join("");
+    }
+
+    function renderFlashcard() {
+      const n = fc.order.length;
+      const w = fc.words[fc.order[fc.index]];
+      const marked = Object.keys(fc.marks).length;
+      document.getElementById("fc-label").textContent =
+        `${fc.label} — thẻ ${fc.index + 1}/${n}${fc.readonly ? "" : ` — đã đánh dấu ${marked}/${n}`}`;
+      document.getElementById("fc-bar").style.width = ((fc.index + 1) / n * 100) + "%";
+      const mark = fc.marks[w.id];
+      const ratingRow = fc.readonly ? "" : `
+        <div class="answer-row" style="margin-top:14px">
+          <button class="btn-red" style="${mark === "hard" ? "" : "opacity:.45"}" onclick="fcRate('hard')">😖 Khó nhớ</button>
+          <button class="btn-orange" style="${mark === "normal" ? "" : "opacity:.45"}" onclick="fcRate('normal')">🙂 Bình thường</button>
+          <button class="btn-green" style="${mark === "easy" ? "" : "opacity:.45"}" onclick="fcRate('easy')">😎 Dễ nhớ</button>
+        </div>
+        <p class="muted" style="text-align:center;font-size:.82rem">Đánh dấu = đã học thẻ này trong phiên (đổi lại được). <a href="#" onclick="helpMemory();return false">Cách này ảnh hưởng thế nào? ⓘ</a></p>`;
+      document.getElementById("fc-area").innerHTML = `
+        <div class="flashcard ${fc._anim ? "flip-anim" : ""} ${fc.flipped ? "back-side" : ""}" id="fc-card">
+          ${fc.flipped
+            ? `<div><div class="term" style="font-size:1.4rem">${esc(w.term)}</div>${fcBack(w)}</div>`
+            : `<div><div class="term">${esc(w.term)}</div>
+               ${w.phonetic ? `<div class="phonetic">${esc(w.phonetic)}</div>` : ""}
+               <p class="muted" style="margin-top:20px">(bấm vào thẻ để lật)</p></div>`}
+        </div>
+        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
+          <button class="btn-ghost" onclick="fcNav(-1)" ${fc.index === 0 ? "disabled" : ""}>‹ Trước <span class="keycap">A</span></button>
+          <button class="btn-ghost" onclick="speak('${esc(w.term)}')" title="Nghe phát âm">🔊 Nghe <span class="keycap">P</span></button>
+          <button class="btn-ghost" onclick="fcFlip()">↺ Lật thẻ <span class="keycap">W/S</span></button>
+          <button class="btn-ghost" onclick="fcNav(1)" ${fc.index === n - 1 ? "disabled" : ""}><span class="keycap">D</span> Sau ›</button>
+        </div>
+        <div class="muted" style="text-align:center;font-size:.8rem;margin-top:6px">⌨️ Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe${fc.readonly ? "" : " · <b>1</b> Khó <b>2</b> Bình thường <b>3</b> Dễ"}</div>
+        ${ratingRow}
+        ${!fc.readonly && fc.index === n - 1 ? `<div style="text-align:center;margin-top:12px"><button class="btn-green" onclick="fcFinish()">✅ Kết thúc lượt flashcard</button></div>` : ""}`;
+      document.getElementById("fc-card").onclick = fcFlip;
+    }
+    function fcFlip() { fc.flipped = !fc.flipped; fc._anim = true; renderFlashcard(); fc._anim = false; }
+    function fcNav(d) {
+      fc.index = Math.max(0, Math.min(fc.order.length - 1, fc.index + d));
+      fc.flipped = false;
+      renderFlashcard();
+      if (fc.session) saveFlashcardState(fc.session, fc.index, fc.marks).catch(() => {});
+    }
+    async function fcRate(rating) {
+      const wid = fc.order[fc.index];
+      fc.marks[wid] = rating;
+      renderFlashcard();
+      try {
+        await Promise.all([
+          upsertFlashcardMark(student.id, wid, rating),
+          fc.session ? saveFlashcardState(fc.session, fc.index, fc.marks) : Promise.resolve()
+        ]);
+      } catch (e) { toast("Lỗi lưu: " + e.message, true); }
+    }
+    async function fcFinish() {
+      if (fc.session) await saveFlashcardState(fc.session, fc.index, fc.marks, true);
+      toast("Đã hoàn thành lượt flashcard 🎉");
+      fc.backTo();
+    }
+    function exitFlashcard() {
+      if (fc?.session) saveFlashcardState(fc.session, fc.index, fc.marks).catch(() => {});
+      toast(fc?.readonly ? "" : "Tiến độ flashcard đã được lưu");
+      (fc?.backTo || showHome)();
+    }
+
+    // ---------------- PHIÊN BÀI TẬP ----------------
+    async function startMode(mode) {
+      // #4: cảnh báo khi đã học >50 từ mới hôm nay (vẫn cho tiếp tục)
+      const newToday = await newWordsToday(student.id);
+      if (newToday >= 50 && !await confirmBox({ title: "👀 Hôm nay học nhiều rồi đó!", okText: "Vẫn học thêm",
+        cancelText: "Để mai học tiếp", message: `Em đã bắt đầu học <b>${newToday} từ mới</b> trong hôm nay.`,
+        note: "Học quá nhiều từ mới một ngày rất dễ quên. Nên dừng lại ôn cho nhớ, mai học tiếp sẽ hiệu quả hơn." })) { openModePicker(); return; }
+      switchView("session");
+      document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài...</p>`;
+      try {
+        const res = await startExerciseSession(student.id, curSetId, mode);
+        if (res.locked) return renderLocked();
+        if (res.empty) return renderEmpty(res);
+        curSession = res.session;
+        if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
+        if (res.outOfQ?.length) toast(`⚠️ ${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
+        renderQuestion();
+      } catch (e) { toast("Lỗi: " + e.message, true); openSet(curSetId); }
+    }
+    function renderLocked() {
+      document.getElementById("session-area").innerHTML = `
+        <div class="card" style="text-align:center;padding:36px">
+          <h2>⏳ Hết lượt hôm nay</h2>
+          <p class="muted">Em đã dùng hết số lượt bài tập của bộ này trong hôm nay. Em có thể:</p>
+          <p>• Nhắn giáo viên để được cấp thêm lượt<br>• Xem lại danh sách từ trong bộ<br>• Quay lại ôn vào ngày mai</p>
+          <button class="btn-ghost" onclick="openSet(curSetId)">Xem danh sách từ</button>
+          <button onclick="showHome()">Về trang chủ</button>
+        </div>`;
+    }
+    function renderEmpty(res) {
+      document.getElementById("session-area").innerHTML = `
+        <div class="card" style="text-align:center;padding:36px">
+          <h2>📭 Không còn bài cho dạng này</h2>
+          <p class="muted">${res.outOfQ?.length
+            ? "Kho câu hỏi mới của các từ trong bộ đã hết (hoặc em đã trả lời đúng hết). Hãy nhắn giáo viên bổ sung câu, hoặc thử dạng Trắc nghiệm nghĩa (luôn có bài)."
+            : "Không có từ nào cần làm ở lượt này (em đã làm đúng hết ở lượt trước 🎉)."}</p>
+          <button class="btn-ghost" onclick="openModePicker()">Chọn dạng khác</button>
+          <button onclick="openSet(curSetId)">Xem danh sách từ</button>
+        </div>`;
+    }
+    function renderQuestion() {
+      const items = curSession.question_order;
+      const i = curSession.current_index;
+      if (i >= items.length) return renderDone();
+      const item = items[i];
+      const isReview = curSession.kind === "daily_review";
+      const REVIEW_LABEL = { today: "🔥 Ôn tập hôm nay", od1: "🟠 Ôn tập quá hạn 1 ngày", od2: "🔴 Ôn tập quá hạn 2 ngày" };
+      const def = isReview ? { label: REVIEW_LABEL[curSession.mode] || "🔥 Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
+      const roundLabel = isReview
+        ? (curSession.round_no > 1 ? `làm lại lượt ${curSession.round_no}/${REVIEW_MAX_ROUNDS} — ` : "")
+        : (def.limited ? `lượt ${curSession.round_no}/3 — ` : `lượt ${curSession.round_no} — `);
+      document.getElementById("session-label").textContent =
+        `${def.label || ""} — ${roundLabel}câu ${i + 1}/${items.length}`;
+      document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
+      if (def.type === "matching") return renderMatchingGroup(item);
+      if (item.kind === "cloze_type") return renderTypingQuestion(item);
+      if (item.kind === "listen_type") return renderListenQuestion(item);
+      let promptHtml;
+      // Từ đa nghĩa đã có loại từ ghi ngay trong ngoặc — vậy là đủ, không cần nhắc thêm.
+      if (item.kind === "cloze_mc") promptHtml = `<p style="font-size:1.12rem">${esc(item.prompt)}</p><p class="muted">Chọn từ đúng cho chỗ trống:</p>`;
+      else if (item.kind === "synonym_pick_mc") promptHtml = `<h2 class="q-term">${esc(item.prompt)}</h2><p class="muted">Chọn từ ĐỒNG NGHĨA với từ trên:</p>`;
+      else promptHtml = `<h2 class="q-term">${esc(item.prompt)}</h2><p class="muted">Chọn nghĩa đúng:</p>`;
+      document.getElementById("session-area").innerHTML = `
+        <div class="card">${promptHtml}</div>
+        <div class="choices">${item.options.map((o, j) => `<button class="choice" data-j="${j}"><span class="keycap">${j + 1}</span> ${esc(o)}</button>`).join("")}</div>
+        <div style="text-align:center;margin-top:14px">
+          <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
+          <div class="muted" style="font-size:.8rem;margin-top:8px">⌨️ Mẹo: bấm phím <b>1 2 3 4</b> để chọn đáp án nhanh</div>
+        </div>`;
+      document.querySelectorAll(".choice").forEach((btn, j) => btn.onclick = () => answer(item, j));
+      document.getElementById("btn-skip").onclick = () => answer(item, -1);
+    }
+
+    // ----- NGHE → VIẾT LẠI (máy đọc, em gõ lại; không lộ mặt chữ) -----
+    let _listenPlays = 0;
+    const LISTEN_MAX_PLAYS = 3;
+    function renderListenQuestion(item) {
+      _listenPlays = 0;
+      document.getElementById("session-area").innerHTML = `
+        <div class="card listen-card">
+          <button class="listen-btn" id="btn-play" title="Bấm để nghe">🔊</button>
+          <p class="muted" id="play-left">Bấm loa để nghe — còn ${LISTEN_MAX_PLAYS} lượt nghe</p>
+          ${item.meaning ? `<p class="listen-hint">Nghĩa: <b>${esc(item.meaning)}</b></p>` : ""}
+        </div>
+        <div class="type-box">
+          <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                 placeholder="Nghe rồi gõ lại từ em nghe được">
+          <button id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
+        </div>
+        <div id="type-hint" class="muted" style="text-align:center;margin-top:10px;font-size:.85rem">
+          <a href="#" id="btn-hint">💡 Gợi ý</a> · từ có <b>${item.hint}</b> chữ cái
+        </div>
+        <div style="text-align:center;margin-top:14px">
+          <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
+          <div class="muted" style="font-size:.8rem;margin-top:8px">🎧 Nên dùng tai nghe · không phân biệt hoa/thường</div>
+        </div>`;
+      const input = document.getElementById("type-input");
+      // free = lần đọc tự động khi câu vừa hiện ra → KHÔNG trừ lượt nghe.
+      // Nhiều trình duyệt (nhất là iPhone) chặn phát tiếng khi chưa có thao tác của
+      // người dùng, nếu trừ lượt thì em mất oan 1 lần mà không nghe được gì.
+      const play = (free) => {
+        if (!free && _listenPlays >= LISTEN_MAX_PLAYS) return;
+        if (!free) _listenPlays++;
+        speak(item.say);
+        const left = LISTEN_MAX_PLAYS - _listenPlays;
+        document.getElementById("play-left").textContent =
+          left ? `Bấm loa để nghe — còn ${left} lượt` : "Đã hết lượt nghe — cố nhớ lại nhé!";
+        if (!left) document.getElementById("btn-play").disabled = true;
+      };
+      document.getElementById("btn-play").onclick = () => play(false);
+      const submit = () => { const v = input.value; if (!v.trim()) { input.focus(); return; } answerTyped(item, v); };
+      document.getElementById("btn-check").onclick = submit;
+      input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
+      document.getElementById("btn-hint").onclick = e => {
+        e.preventDefault();
+        document.getElementById("type-hint").innerHTML =
+          `Bắt đầu bằng <b>${esc(item.first)}</b> · có <b>${item.hint}</b> chữ cái${item.phonetic ? ` · ${esc(item.phonetic)}` : ""}`;
+      };
+      document.getElementById("btn-skip").onclick = () => answerTyped(item, null);
+      setTimeout(() => { play(true); input.focus(); }, 250);   // tự đọc lần đầu, không trừ lượt
+    }
+
+    // ----- Điền từ TỰ GÕ (không có phương án) -----
+    function renderTypingQuestion(item) {
+      document.getElementById("session-area").innerHTML = `
+        <div class="card">
+          <p style="font-size:1.12rem;line-height:1.9">${esc(item.prompt)}</p>
+          <p class="muted">Gõ từ đúng vào chỗ trống:</p>
+        </div>
+        <div class="type-box">
+          <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                 placeholder="Gõ câu trả lời rồi bấm Enter">
+          <button id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
+        </div>
+        <div id="type-hint" class="muted" style="text-align:center;margin-top:10px;font-size:.85rem">
+          <a href="#" id="btn-hint">💡 Gợi ý</a> · từ có <b>${item.hint}</b> chữ cái
+        </div>
+        <div style="text-align:center;margin-top:14px">
+          <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
+          <div class="muted" style="font-size:.8rem;margin-top:8px">Không phân biệt hoa/thường; sai dấu câu vẫn được tính đúng</div>
+        </div>`;
+      const input = document.getElementById("type-input");
+      const submit = () => {
+        const v = input.value;
+        if (!v.trim()) { input.focus(); return; }
+        answerTyped(item, v);
+      };
+      document.getElementById("btn-check").onclick = submit;
+      input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
+      document.getElementById("btn-hint").onclick = e => {
+        e.preventDefault();
+        document.getElementById("type-hint").innerHTML =
+          `Bắt đầu bằng <b>${esc(item.first)}</b> · có <b>${item.hint}</b> chữ cái`;
+      };
+      document.getElementById("btn-skip").onclick = () => answerTyped(item, null);
+      setTimeout(() => input.focus(), 60);
+    }
+    async function answerTyped(item, typed) {
+      if (answering) return;
+      answering = true;
+      const skipped = typed === null;
+      const ok = !skipped && checkTyped(typed, item);
+      const result = skipped ? "skipped" : ok ? "correct" : "wrong";
+      const input = document.getElementById("type-input");
+      if (input) { input.disabled = true; input.classList.add(ok ? "ok" : "bad"); }
+      const btn = document.getElementById("btn-check"); if (btn) btn.disabled = true;
+      try {
+        await submitAnswer(student.id, curSession, item, result);
+      } catch (e) { toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
+      trackAnswer(ok);
+      if (ok) {
+        setTimeout(() => { answering = false; renderQuestion(); }, 650);
+        return;
+      }
+      // SAI hoặc bỏ qua: cho nhìn lại đáp án đúng
+      const area = document.getElementById("session-area");
+      const banner = document.createElement("div");
+      banner.style.cssText = "text-align:center;margin-top:14px";
+      banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${esc(item.answer)}</b></span></p>
+        ${skipped ? "" : `<p class="muted">Em đã gõ: <b>${esc(typed)}</b></p>`}
+        <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
+        <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
+      area.appendChild(banner);
+      let left = 5;
+      const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
+      const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
+      document.getElementById("btn-next").onclick = proceed;
+      window._reviewProceed = proceed;
+    }
+
+    // ----- Nhóm nối từ (nối từ-nghĩa / nối từ-đồng nghĩa) -----
+    function renderMatchingGroup(item) {
+      // Khoá ghép cặp phải theo NGHĨA (sense_id), không theo word_id: từ đa nghĩa có
+      // 2 dòng cùng word_id, nếu lấy word_id làm khoá thì nối lẫn nghĩa vẫn tính đúng.
+      const pk = (p, i) => p.sense_id || `${p.word_id}#${i}`;
+      const left = shuffle(item.group.map((p, i) => ({ id: pk(p, i), text: p.label || p.term })));
+      const right = shuffle(item.group.map((p, i) => ({ id: pk(p, i), text: p.right })));
+      let sel = null, matched = 0;
+      const mistakes = {}; // khoá nghĩa -> có nối sai lần nào không
+      document.getElementById("session-area").innerHTML = `
+        <p class="muted">${item.kind === "matching_synonym" ? "Nối từ với TỪ ĐỒNG NGHĨA đúng:" : "Nối từ với NGHĨA đúng:"}</p>
+        <div class="match-grid">
+          <div id="m-left">${left.map(x => `<div class="match-item" data-id="${x.id}">${esc(x.text)}</div>`).join("")}</div>
+          <div id="m-right">${right.map(x => `<div class="match-item" data-id="${x.id}">${esc(x.text)}</div>`).join("")}</div>
+        </div>`;
+      const itemsEls = document.querySelectorAll(".match-item");
+      itemsEls.forEach(el => el.onclick = () => {
+        const side = el.parentElement.id;
+        if (sel && sel.el === el) { el.classList.remove("selected"); sel = null; return; }
+        if (!sel || sel.side === side) {
+          itemsEls.forEach(x => { if (x.parentElement.id === side) x.classList.remove("selected"); });
+          el.classList.add("selected"); sel = { el, side, id: el.dataset.id }; return;
+        }
+        if (sel.id === el.dataset.id) {
+          sel.el.classList.add("matched"); el.classList.add("matched");
+          sel.el.classList.remove("selected"); matched++; sel = null;
+          if (matched === item.group.length) finishMatching(item, mistakes);
+        } else {
+          mistakes[sel.id] = true; mistakes[el.dataset.id] = true;
+          el.classList.add("shake"); sel.el.classList.add("shake");
+          const a = sel.el; sel = null;
+          setTimeout(() => { el.classList.remove("shake"); a.classList.remove("shake"); a.classList.remove("selected"); }, 500);
+        }
+      });
+    }
+    async function finishMatching(item, mistakes) {
+      // Gộp ngược về TỪ để ghi tiến độ: sai ở bất kỳ nghĩa nào thì từ đó tính là sai.
+      const perWord = {};
+      item.group.forEach((p, i) => {
+        const key = p.sense_id || `${p.word_id}#${i}`;
+        if (mistakes[key]) perWord[p.word_id] = "wrong";
+        else if (perWord[p.word_id] !== "wrong") perWord[p.word_id] = "correct";
+      });
+      try {
+        await submitMatchingGroup(student.id, curSession, item, perWord);
+      } catch (e) { toast("Lỗi lưu: " + e.message, true); return; }
+      setTimeout(renderQuestion, 600);
+    }
+    let answering = false;
+    async function answer(item, j) {
+      if (answering) return;
+      answering = true;
+      const ok = j === item.correct;
+      const result = j === -1 ? "skipped" : ok ? "correct" : "wrong";
+      document.querySelectorAll(".choice").forEach((b, k) => {
+        b.disabled = true;
+        if (k === item.correct) b.classList.add("correct");
+        else if (k === j) b.classList.add("wrong");
+      });
+      try {
+        await submitAnswer(student.id, curSession, item, result);
+      } catch (e) { toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
+      trackAnswer(ok);
+      if (ok) {
+        setTimeout(() => { answering = false; renderQuestion(); }, 700);
+      } else {
+        // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
+        const correctText = esc(item.options[item.correct]);
+        const area = document.getElementById("session-area");
+        const banner = document.createElement("div");
+        banner.style.cssText = "text-align:center;margin-top:14px";
+        banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${correctText}</b></span></p>
+          <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
+          <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
+        area.appendChild(banner);
+        let left = 5;
+        const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
+        const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
+        document.getElementById("btn-next").onclick = proceed;
+        window._reviewProceed = proceed; // để phím Enter/Space dùng
+      }
+    }
+    async function renderDone() {
+      document.getElementById("session-bar").style.width = "100%";
+      const cfg = await loadConfig();
+      if (curSession.kind === "daily_review") return renderReviewDone();
+      const def = MODES_V3[curSession.mode] || {};
+      const r = await sessionResults(student.id, curSession.id);
+      const statuses = await getModeStatuses(student.id, curSetId);
+      const ms = statuses[curSession.mode];
+      let nextBtn = "";
+      if (def.limited) {
+        const canRetry = (r.wrong + r.skipped) > 0 && ms.completedToday < cfg.max_rounds_per_day;
+        nextBtn = canRetry
+          ? `<button class="btn-green" onclick="startMode(curSession.mode)">Làm lượt tiếp (chỉ câu sai/bỏ qua) — lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</button>`
+          : (r.wrong + r.skipped) > 0
+            ? `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn giáo viên cấp thêm lượt.</p>` : "";
+      } else {
+        nextBtn = `<button class="btn-green" onclick="startMode(curSession.mode)">Bắt đầu lượt mới (xáo trộn lại toàn bộ từ)</button>`;
+      }
+      document.getElementById("session-area").innerHTML = `
+        <div class="card" style="text-align:center;padding:36px">
+          <h2>🎉 Xong lượt ${curSession.round_no}${def.limited ? "/" + cfg.max_rounds_per_day : ""}!</h2>
+          <p>✔ Đúng: <b>${r.correct}</b> &nbsp; ✘ Sai: <b>${r.wrong}</b> &nbsp; ⏭ Bỏ qua: <b>${r.skipped}</b></p>
+          ${nextBtn}
+          <br><button class="btn-ghost" onclick="openModePicker()">Chọn dạng khác</button>
+          <button class="btn-ghost" onclick="openSet(curSetId)">Xem danh sách từ</button>
+          ${nextSetBtn()}
+        </div>`;
+      resetSessionCounters();
+    }
+    // gợi ý bộ kế tiếp (chưa thuộc hết) để học liền mạch
+    function nextSetBtn() {
+      const idx = mySets.findIndex(s => s.id === curSetId);
+      const next = mySets.slice(idx + 1).concat(mySets.slice(0, idx)).find(s => s.id !== curSetId);
+      if (!next) return "";
+      return `<button class="btn-green" onclick="openSet('${next.id}')">Học bộ tiếp theo: ${esc(next.title)} →</button>`;
+    }
+    async function renderReviewDone() {
+      const r = await sessionResults(student.id, curSession.id);
+      const bucketKey = curSession.mode || "today";
+      const roundNo = curSession.round_no || 1;
+      curBuckets = null; // buộc tính lại danh sách đến hạn
+      // còn từ nào đang sai không, và còn lượt làm lại không
+      const st = await reviewBucketStatus(student.id);
+      const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
+      const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
+      const retryBtn = (wrongN && roundsLeft > 0)
+        ? `<button class="btn-green" onclick="startReviewUI('${bucketKey}')">↺ Làm lại ${wrongN} từ sai (còn ${roundsLeft} lượt)</button>`
+        : "";
+      const msg = !wrongN
+        ? "Em trả lời đúng hết rồi — quá tốt 👏"
+        : roundsLeft > 0
+          ? `Còn <b>${wrongN} từ</b> em chưa đúng. Làm lại ngay cho nhớ nhé — em còn <b>${roundsLeft} lượt</b> hôm nay.`
+          : `Còn ${wrongN} từ chưa đúng, nhưng em đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay. Các từ này sẽ được nhắc lại vào ngày mai.`;
+      document.getElementById("session-area").innerHTML = `
+        <div class="card" style="text-align:center;padding:36px">
+          <h2>${wrongN ? "📋" : "🎉"} Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}</h2>
+          <p>✔ Đúng: <b>${r.correct}</b> &nbsp; ✘ Sai: <b>${r.wrong}</b> &nbsp; ⏭ Bỏ qua: <b>${r.skipped}</b></p>
+          <p class="muted">${msg}</p>
+          <p class="muted" style="font-size:.82rem">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
+          <div style="margin-top:12px">
+            ${retryBtn}
+            <button class="${retryBtn ? "btn-ghost" : "btn-green"}" onclick="showHome()">Về trang chủ</button>
+            <button class="btn-ghost" onclick="openReviewFlashcards('${bucketKey}')">🃏 Xem flashcard</button>
+          </div>
+        </div>
+        <div id="recap"></div>`;
+      renderRecap(curSession.id);
+      resetSessionCounters();
+    }
+
+    // Xem lại NGAY các từ vừa trả lời sai — đọc lại nghĩa lúc còn nóng hổi
+    async function renderRecap(sessionId) {
+      const el = document.getElementById("recap");
+      if (!el) return;
+      const words = await sessionWrongWords(student.id, sessionId);
+      if (!words.length) return;
+      el.innerHTML = `
+        <div class="section-title"><h2>📖 Đọc lại ${words.length} từ em chưa đúng</h2><span class="line"></span></div>
+        <div class="card">${words.map(w => {
+          const senses = (w.word_senses || []).map(se => {
+            const syns = (se.word_synonyms || []).map(sy => `<span class="badge blue">${esc(sy.synonym_text)}</span>`).join(" ");
+            return `<div class="sense-line">
+              ${se.part_of_speech ? `<span class="pos">(${esc(se.part_of_speech)})</span> ` : ""}${esc(se.definition)}
+              ${syns ? `<div style="margin-top:3px">= ${syns}</div>` : ""}
+              ${se.example_sentence ? `<div class="example">Vd: ${esc(se.example_sentence)}</div>` : ""}</div>`;
+          }).join("");
+          return `<div class="word-row" style="grid-template-columns:minmax(140px,1fr) 1fr">
+            <div class="w-head">
+              <span class="term">${esc(w.term)}
+                <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button></span>
+              ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
+            </div>
+            <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>
+          </div>`;
+        }).join("")}</div>`;
+    }
+    function confirmExit() {
+      toast("Tiến độ đã được lưu — vào lại sẽ tiếp tục đúng câu đang làm");
+      if (curSession?.kind === "daily_review" || !curSetId) showHome();
+      else openSet(curSetId);
+    }
+
+    // ---------------- HƯỚNG DẪN 1 PHÚT (lần đầu) ----------------
+    function maybeShowGuide() {
+      const key = "vocab_guide_seen_" + student.id;
+      if (localStorage.getItem(key)) return;
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-back"><div class="modal">
+          <h3>👋 Chào ${esc(student.display_name)}! Hướng dẫn 1 phút</h3>
+          <p>📚 <b>Mỗi bộ từ vựng</b> có 2 nút chính: <b>🃏 Flashcard</b> (xem để nhớ mặt chữ & nghĩa) và <b>✏️ Bài tập</b> (luyện trắc nghiệm). Với bộ mới, hãy xem <b>Flashcard trước</b>.</p>
+          <p>🔥 <b>Ôn tập hôm nay</b> (nút trên cùng): mỗi ngày hệ thống chọn đúng những từ em sắp quên để ôn lại. Hãy vào <b>đều đặn mỗi ngày</b> — càng ôn đúng lịch, càng nhớ lâu.</p>
+          <p>📈 <b>Tiến độ của tôi</b>: xem mình đã thuộc bao nhiêu từ, từ nào cần cố gắng thêm.</p>
+          <p class="muted">⚠️ Web không gửi thông báo — em tự nhớ vào học nhé. Chúc em học tốt!</p>
+          <button onclick="closeGuide()">Bắt đầu học 🚀</button>
+        </div></div>`;
+      window.closeGuide = () => { localStorage.setItem(key, "1"); closeModal(); };
+    }
+
+    // ---------------- PHÍM TẮT BÀN PHÍM ----------------
+    document.addEventListener("keydown", e => {
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (["input", "textarea", "select"].includes(tag)) return;      // đang gõ ô nhập
+      if (document.getElementById("modal-root").innerHTML) return;      // đang mở hộp thoại
+      const k = e.key.toLowerCase();
+
+      // FLASHCARD: 1/2/3 mức nhớ · A/D/←/→ chuyển thẻ · W/S/↑/↓ lật
+      if (curView === "flashcard" && fc) {
+        if (["arrowleft", "a"].includes(k)) { e.preventDefault(); fcNav(-1); return; }
+        if (["arrowright", "d"].includes(k)) { e.preventDefault(); fcNav(1); return; }
+        if (["arrowup", "arrowdown", "w", "s", " "].includes(k)) { e.preventDefault(); fcFlip(); return; }
+        if (k === "p") { e.preventDefault(); speak(fc.words[fc.order[fc.index]].term); return; }
+        if (!fc.readonly && ["1", "2", "3"].includes(k)) {
+          e.preventDefault();
+          fcRate({ "1": "hard", "2": "normal", "3": "easy" }[k]);
+          return;
+        }
+      }
+      // BÀI TẬP TRẮC NGHIỆM
+      if (curView === "session") {
+        const nextBtn = document.getElementById("btn-next");
+        if (nextBtn && (k === "enter" || k === " ")) { e.preventDefault(); nextBtn.click(); return; }
+        if (!answering) {
+          const btns = [...document.querySelectorAll(".choice")];
+          if (btns.length && /^[1-9]$/.test(k)) {
+            const i = parseInt(k) - 1;
+            if (i < btns.length && !btns[i].disabled) { e.preventDefault(); btns[i].click(); }
+          }
+        }
+      }
+    });
+
+    showHome().then(maybeShowGuide);
+  </script>
+</body>
+</html>

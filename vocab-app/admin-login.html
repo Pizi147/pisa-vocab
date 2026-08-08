@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giáo viên — PISA Vocab</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f1220">
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container narrow">
+    <div class="login-hero">
+      <div class="logo">🧑‍🏫</div>
+      <h1>Trang quản trị</h1>
+      <p class="muted">Dành cho giáo viên</p>
+    </div>
+    <div class="card">
+      <label>Mật khẩu admin</label>
+      <input id="password" type="password" placeholder="••••••••">
+      <button id="loginBtn" style="width:100%">Đăng nhập</button>
+    </div>
+    <p style="text-align:center"><a href="dang-nhap.html" class="muted">← Trang học sinh</a></p>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    if (isAdmin()) location.href = "admin.html";
+    async function doLogin() {
+      const p = document.getElementById("password").value;
+      if (!p) return toast("Nhập mật khẩu nhé", true);
+      const btn = document.getElementById("loginBtn");
+      btn.disabled = true;
+      try {
+        const hash = await sha256(p);
+        const { data, error } = await sb.from("admin_settings").select("password_hash").eq("id", 1).single();
+        if (error) throw error;
+        if (data.password_hash !== hash) return toast("Sai mật khẩu", true);
+        setAdminSession();
+        location.href = "admin.html";
+      } catch (e) { toast("Lỗi: " + e.message, true); }
+      finally { btn.disabled = false; }
+    }
+    document.getElementById("loginBtn").onclick = doLogin;
+    document.getElementById("password").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+  </script>
+</body>
+</html>

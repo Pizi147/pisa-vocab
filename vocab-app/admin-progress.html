@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đang chuyển tới trang Quản trị…</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!--
+    Trang Tiến độ đã được gộp thẳng vào admin.html (tab "📈 Tiến độ").
+    File này chỉ còn nhiệm vụ chuyển hướng các đường dẫn cũ đã lưu/bookmark.
+  -->
+  <div class="container narrow" style="text-align:center;padding-top:80px">
+    <p class="muted">Đang mở trang Quản trị…</p>
+    <p><a href="admin.html#progress">Bấm vào đây nếu không tự chuyển</a></p>
+  </div>
+  <script>
+    var m = (location.hash || "").match(/student=([\w-]+)/);
+    location.replace("admin.html#" + (m ? "progress/student/" + m[1] : "progress"));
+  </script>
+</body>
+</html>

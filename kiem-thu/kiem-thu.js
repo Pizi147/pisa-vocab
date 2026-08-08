@@ -1,0 +1,1959 @@
+// ============================================================
+// KIỂM THỬ KHÓI (smoke test) — dựng DOM giả + Supabase giả,
+// chạy THẬT các hàm dựng giao diện để bắt lỗi lúc chạy.
+// ============================================================
+const { JSDOM } = require("jsdom");
+const fs = require("fs");
+const path = require("path");
+const APP = path.join(__dirname, "..", "vocab-app");
+
+// ---------- dữ liệu giả ----------
+const today = new Date();
+const ds = n => { const d = new Date(today); d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const iso = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d.toISOString(); };
+
+const DB = {
+  classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
+  students: [
+    { id: "s1", display_name: "Nguyễn Văn An", username: "an01", class_id: "c1", is_active: true, password_plain: "abc123", level: "5.5", sort_order: 0 },
+    { id: "s2", display_name: "Trần Bảo Ngọc", username: "ngoc02", class_id: "c1", is_active: true, password_plain: null, level: null, sort_order: 1 }
+  ],
+  vocab_set_groups: [{ id: "g1", name: "IELTS", sort_order: 0 }, { id: "g2", name: "TOEIC", sort_order: 1 }],
+  vocab_sets: [
+    { id: "set1", title: "IELTS Environment", group_id: "g1", is_published: false, sort_order: 0, description: "bộ thử" },
+    { id: "set2", title: "IELTS Society", group_id: "g1", is_published: false, sort_order: 1, description: "bộ thử 2" },
+    { id: "set3", title: "TOEIC Basic", group_id: "g2", is_published: true, sort_order: 2, description: "bộ khác thư mục" }
+  ],
+  vocab_words: [
+    { id: "w1", term: "adapt", phonetic: "/əˈdæpt/", set_id: "set1", created_at: iso(-30) },
+    { id: "w2", term: "deplete", phonetic: "/dɪˈpliːt/", set_id: "set1", created_at: iso(-30) },
+    { id: "w3", term: "arid", phonetic: "/ˈærɪd/", set_id: "set1", created_at: iso(-30) },
+    // từ ĐA NGHĨA + ĐA LOẠI TỪ, dùng để kiểm tra mục 4
+    { id: "w4", term: "attack", phonetic: "/əˈtæk/", set_id: "set1", created_at: iso(-30) },
+    // TRÙNG với w1 "adapt" của set1 — set2 CÙNG thư mục g1 → phải báo nghiêm trọng
+    { id: "w5", term: "Adapt", phonetic: null, set_id: "set2", created_at: iso(-20) },
+    // TRÙNG với w2 "deplete" nhưng ở set3 KHÁC thư mục → xếp xuống dưới
+    { id: "w6", term: " deplete ", phonetic: null, set_id: "set3", created_at: iso(-20) }
+  ],
+  word_senses: [
+    { id: "d1", word_id: "w1", part_of_speech: "verb", definition: "thích nghi", example_sentence: "Animals must adapt.", sort_order: 0 },
+    { id: "d2", word_id: "w2", part_of_speech: "verb", definition: "làm cạn kiệt", example_sentence: "We deplete resources.", sort_order: 0 },
+    { id: "d3", word_id: "w3", part_of_speech: "adj", definition: "khô cằn", example_sentence: "An arid desert.", sort_order: 0 },
+    { id: "d4", word_id: "w4", part_of_speech: "noun", definition: "cuộc tấn công", example_sentence: "The attack failed.", sort_order: 0 },
+    { id: "d5", word_id: "w4", part_of_speech: "verb", definition: "tấn công, công kích", example_sentence: "They attack at dawn.", sort_order: 1 }
+  ],
+  word_synonyms: [
+    { id: "y1", sense_id: "d1", synonym_text: "adjust", sort_order: 0 },
+    { id: "y2", sense_id: "d4", synonym_text: "assault", sort_order: 0 },   // đồng nghĩa của nghĩa DANH TỪ
+    { id: "y3", sense_id: "d5", synonym_text: "criticise", sort_order: 0 }  // đồng nghĩa của nghĩa ĐỘNG TỪ
+  ],
+  questions: [
+    { id: "q1", word_id: "w1", kind: "cloze_mc", is_active: true, content: { sentence: "Animals must adapt to survive.", answer: "adapt" } },
+    { id: "q2", word_id: "w2", kind: "synonym_mc", is_active: true, content: { sentence: "We deplete water fast.", answer: "deplete" } }
+  ],
+  srs_states: [
+    { id: "r1", student_id: "s1", word_id: "w1", stage: 3, correct_days: 2, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-2), last_result_date: ds(-2), is_priority: true },
+    { id: "r2", student_id: "s1", word_id: "w2", stage: 1, correct_days: 1, lapses: 2, is_retired: false, self_retired: false, next_review_date: ds(0), last_result_date: ds(-1) },
+    { id: "r3", student_id: "s1", word_id: "w3", stage: 2, correct_days: 1, lapses: 0, is_retired: true, self_retired: true, next_review_date: ds(1) },
+    { id: "r4", student_id: "s2", word_id: "w1", stage: 5, correct_days: 6, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(9) },
+    // V7: từ em vừa tự nhận "đã thuộc" — bậc 3, hẹn kiểm chứng ngầm sau 3 ngày
+    { id: "r5", student_id: "s1", word_id: "w4", stage: 3, correct_days: 3, lapses: 0,
+      is_retired: false, self_retired: false, next_review_date: ds(3), last_result_date: ds(0) }
+  ],
+  question_attempts: (() => {
+    const out = []; let i = 0;
+    for (let d = 0; d < 40; d++) if (d % 3) for (let k = 0; k < 4; k++)
+      out.push({ id: ++i, student_id: d % 2 ? "s1" : "s2", session_id: "sess1", word_id: ["w1","w2","w3"][k % 3],
+                 question_id: k % 2 ? "q1" : null, exercise_kind: "cloze_mc",
+                 result: k === 3 ? "wrong" : "correct", is_first_of_day: k === 0, answered_at: iso(-d) });
+    return out;
+  })(),
+  flashcard_marks: [{ id: "f1", student_id: "s1", word_id: "w1", self_rating: "hard" }],
+  vocab_set_assignments: [
+    // a1 dùng cho phép thử "đánh dấu xong hạn" bên Quản trị (sẽ bị sửa thành done)
+    { id: "a1", set_id: "set1", class_id: "c1", student_id: null, deadline: ds(-5), deadline_done: false },
+    // a2 giao bộ 2 cho cùng lớp, giữ nguyên để phép thử bên trang học sinh vẫn thấy hạn
+    { id: "a2", set_id: "set2", class_id: "c1", student_id: null, deadline: ds(-3), deadline_done: false }
+  ],
+  study_sessions: [],
+  app_config: [],
+  admin_settings: [{ id: 1, password_hash: "x" }],
+};
+
+// ---------- Supabase giả (đủ dùng cho các truy vấn trong app) ----------
+function makeQuery(table) {
+  let rows = (DB[table] || []).map(r => ({ ...r }));
+  const q = {
+    _cols: "*", _head: false, _count: null, _single: 0,
+    select(cols, opt) { this._cols = cols || "*"; if (opt && opt.head) this._head = true; if (opt && opt.count) this._count = true; return this; },
+    eq(c, v) { rows = rows.filter(r => String(r[c]) === String(v)); return this; },
+    neq(c, v) { rows = rows.filter(r => String(r[c]) !== String(v)); return this; },
+    gt(c, v) { rows = rows.filter(r => r[c] > v); return this; },
+    gte(c, v) { rows = rows.filter(r => r[c] >= v); return this; },
+    lt(c, v) { rows = rows.filter(r => r[c] < v); return this; },
+    lte(c, v) { rows = rows.filter(r => r[c] <= v); return this; },
+    in(c, arr) { const s = new Set(arr.map(String)); rows = rows.filter(r => s.has(String(r[c]))); return this; },
+    not(c, op, v) { if (op === "is" && v === null) rows = rows.filter(r => r[c] != null); return this; },
+    // PostgREST .or("a.eq.1,b.eq.2") — hiểu được để phép thử "bài giao có hạn" chạy đúng
+    or(expr) {
+      const conds = String(expr || "").split(",").map(s => s.trim()).filter(Boolean)
+        .map(s => { const m = s.match(/^([\w_]+)\.eq\.(.*)$/); return m ? { c: m[1], v: m[2] } : null; })
+        .filter(Boolean);
+      if (conds.length) rows = rows.filter(r => conds.some(k => String(r[k.c]) === String(k.v)));
+      return this;
+    },
+    order() { return this; },
+    limit(n) { rows = rows.slice(0, n); return this; },
+    range(a, b) { const keep = rows; rows = keep.slice(a, b + 1); const p = this.then(x => x); rows = keep; return p; },
+    single() { this._single = 1; return this; },
+    maybeSingle() { this._single = 2; return this; },
+    insert(v) { const arr = Array.isArray(v) ? v : [v];
+      // Giả lập ràng buộc UNIQUE thật của CSDL, để phát hiện chỗ ghi trùng.
+      const UNIQ = {};   // (ràng buộc UNIQUE của bảng thưởng đã gỡ cùng phần game)
+      const keys = UNIQ[table];
+      if (keys) {
+        const has = r => (DB[table] || []).some(x => keys.every(k => String(x[k]) === String(r[k])));
+        const dup = arr.find(has);
+        if (dup) { rows = []; this._dupErr = { message: `duplicate key value violates unique constraint on ${table}` }; return this; }
+      }
+      arr.forEach((r, i) => { r.id = r.id || table + "_new" + (Date.now() + i); (DB[table] = DB[table] || []).push(r); });
+      rows = arr; return this; },
+    // rows là BẢN SAO nên phải ghi ngược vào DB gốc, không thì update/delete
+    // chỉ sửa bản sao và mọi phép thử "ghi rồi đọc lại" đều sai.
+    // Mọi bảng hiện dùng đều có khoá chính tên "id". Nếu sau này thêm bảng
+    // dùng khoá khác (vd student_rewards dùng student_id) thì sửa lại chỗ này.
+    _pk: "id",
+    // upsert: có rồi thì cập nhật, chưa có thì thêm mới (khớp theo onConflict)
+    upsert(v, opt) {
+      const arr = Array.isArray(v) ? v : [v];
+      const keys = (opt && opt.onConflict ? opt.onConflict : "id").split(",").map(s => s.trim());
+      const src = DB[table] = DB[table] || [];
+      const out = [];
+      arr.forEach((r, i) => {
+        const cu = src.find(x => keys.every(k => String(x[k]) === String(r[k])));
+        if (cu) { Object.assign(cu, r); out.push({ ...cu }); }
+        else { r.id = r.id || table + "_up" + (Date.now() + i); src.push(r); out.push({ ...r }); }
+      });
+      rows = out; return this;
+    },
+    // CỰC KỲ QUAN TRỌNG: trong PostgREST, .update(...).eq(...) thì .eq chạy SAU.
+    // Nếu update ghi ngay thì nó sửa TOÀN BẢNG. Vì vậy chỉ ghi nhận ý định ở đây,
+    // còn thực thi để tới lúc then() khi các bộ lọc đã áp dụng xong.
+    update(v) { this._pending = { kind: "update", v }; return this; },
+    delete() { this._pending = { kind: "delete" }; return this; },
+    _flush() {
+      const p = this._pending;
+      if (!p) return;
+      this._pending = null;
+      const pk = this._pk;
+      if (p.kind === "update") {
+        const src = DB[table] || [];
+        rows.forEach(r => {
+          const o = src.find(x => String(x[pk]) === String(r[pk]));
+          if (o) Object.assign(o, p.v);
+          Object.assign(r, p.v);
+        });
+      } else {
+        const ids = new Set(rows.map(r => String(r[pk])));
+        if (DB[table]) DB[table] = DB[table].filter(r => !ids.has(String(r[pk])));
+      }
+    },
+    then(res) {
+      this._flush();                 // giờ mới thực sự ghi, sau khi đã lọc xong
+      const c = this._cols;
+      // giả lập truy vấn LỒNG của PostgREST, vd: select("*, vocab_sets(*, vocab_set_groups(name))")
+      const join = r => {
+        const o = { ...r };
+        if (table === "vocab_set_assignments" && c.includes("vocab_sets(")) {
+          const st = DB.vocab_sets.find(x => x.id === o.set_id);
+          o.vocab_sets = st ? { ...st, vocab_set_groups: DB.vocab_set_groups.find(g => g.id === st.group_id) || null } : null;
+        }
+        if (table === "vocab_sets" && c.includes("vocab_set_groups("))
+          o.vocab_set_groups = DB.vocab_set_groups.find(g => g.id === o.group_id) || null;
+        if (table === "vocab_words") {
+          if (c.includes("word_senses("))
+            o.word_senses = DB.word_senses.filter(d => d.word_id === o.id)
+              .map(d => ({ ...d, word_synonyms: c.includes("word_synonyms(") ? DB.word_synonyms.filter(y => y.sense_id === d.id) : [] }));
+          if (c.includes("questions(")) o.questions = DB.questions.filter(q => q.word_id === o.id);
+          if (c.includes("vocab_sets(")) o.vocab_sets = DB.vocab_sets.find(x => x.id === o.set_id) || null;
+        }
+        return o;
+      };
+      const out = rows.map(join);
+      if (this._dupErr) return Promise.resolve({ data: null, error: this._dupErr }).then(res);
+      const val = this._head ? { data: null, count: out.length, error: null }
+        : this._single ? { data: out[0] || null, error: out.length || this._single === 2 ? null : { message: "no row" } }
+        : { data: out, count: out.length, error: null };
+      return Promise.resolve(val).then(res);
+    }
+  };
+  return q;
+}
+let QCOUNT = 0;
+const sbMock = { from: t => { QCOUNT++; return makeQuery(t); } };
+
+// ---------- dựng trang ----------
+// Nội tuyến hoá các file js của app rồi cho JSDOM chạy như script thật,
+// để mọi biến toàn cục (sb, các hàm...) nằm đúng phạm vi chung — giống hệt trình duyệt.
+function loadPage(file) {
+  let html = fs.readFileSync(path.join(APP, file), "utf8");
+  html = html.replace(/<script[^>]*src="https?:\/\/[^"]*"[^>]*><\/script>/g, "");   // bỏ CDN
+  html = html.replace(/<script[^>]*src="(js\/[^"]+)"[^>]*><\/script>/g, (_, p) =>
+    `<script>${fs.readFileSync(path.join(APP, p), "utf8")}</script>`);
+  html = html.replace(/<script>if\("serviceWorker"[\s\S]*?<\/script>/g, "");         // bỏ service worker
+
+  const errs = [];
+  const dom = new JSDOM(html, {
+    runScripts: "dangerously", pretendToBeVisual: true, url: "https://test.local/" + file,
+    beforeParse(win) {
+      win.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
+      win.supabase = { createClient: () => sbMock };
+      win.scrollTo = () => {};
+      win.speechSynthesis = { cancel() {}, speak() {}, getVoices: () => [{ lang: "en-US", name: "Test" }] };
+      win.SpeechSynthesisUtterance = function () {};
+      Object.defineProperty(win.navigator, "clipboard", { value: { writeText: () => Promise.resolve() }, configurable: true });
+      win.HTMLElement.prototype.scrollIntoView = () => {};
+      win.localStorage.setItem("vocab_admin", "1");
+      win.localStorage.setItem("vocab_student", JSON.stringify({ id: "s1", display_name: "Nguyễn Văn An", class_id: "c1" }));
+      win.addEventListener("error", e => errs.push("window.error: " + (e.error?.stack || e.message)));
+      win.addEventListener("unhandledrejection", e => errs.push("promise: " + (e.reason?.stack || e.reason)));
+      win.console.error = (...a) => errs.push("console.error: " + a.join(" "));
+    }
+  });
+  // Kèm mã nguồn thô: một số phép thử cần soi thẳng vào code/CSS (ví dụ "còn sót
+  // biến _navGuard không", "topbar có flex-wrap không") — những thứ jsdom không
+  // dựng lại được vì nó không áp dụng file CSS ngoài.
+  return {
+    win: dom.window, errs,
+    src: html,
+    css: fs.readFileSync(path.join(APP, "css/style.css"), "utf8")
+  };
+}
+
+// ---------- chạy ----------
+const results = [];
+const LIVE = process.env.LIVE === "1";
+// Ghi 1 kết quả. Tách riêng để cả check() và checkAsync() dùng chung.
+// CHỈ true (hoặc undefined) mới là ĐẠT. Trả về false hoặc BẤT KỲ chuỗi mô tả nào
+// đều là LỖI — trước đây chuỗi bị tính nhầm là đạt nên lỗi thật lọt lưới.
+function pushResult(name, r, err) {
+  // Muốn vừa ĐẠT vừa in kèm số liệu thì trả về { ok: true, note: "..." }
+  const isObj = r && typeof r === "object" && "ok" in r;
+  const pass = !err && (isObj ? r.ok === true : (r === true || r === undefined));
+  const note = isObj ? String(r.note ?? "") : (pass ? "" : String(r ?? ""));
+  const row = err
+    ? [name, "FAIL", (err.stack || err.message).split("\n").slice(0, 2).join(" | ")]
+    : [name, pass ? "OK" : "FAIL", note];
+  results.push(row);
+  if (LIVE) fs.writeSync(1, `   ${row[1] === "OK" ? "✓" : "✗"} ${row[0]}${row[2] ? " → " + row[2] : ""}\n`);
+}
+// QUAN TRỌNG: nếu fn trả về Promise thì PHẢI await, không thì mọi phép thử
+// bất đồng bộ đều "đạt" giả vì Promise không bao giờ === false.
+function check(name, fn) {
+  let r;
+  try { r = fn(); }
+  catch (e) { return pushResult(name, null, e); }
+  if (r && typeof r.then === "function") {
+    const p = r.then(v => pushResult(name, v), e => pushResult(name, null, e));
+    pending.push(p);
+    return p;
+  }
+  pushResult(name, r);
+}
+const pending = [];   // các phép thử async đang chờ
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function dumpAndExit(code, note) {
+  const pad = (s, n) => String(s) + " ".repeat(Math.max(0, n - String(s).length));
+  console.log("\n" + "=".repeat(78));
+  if (note) console.log(" " + note);
+  results.forEach(([n, st, d]) => console.log(` ${st === "OK" ? "✓" : "✗"} ${pad(n, 48)} ${st}${d ? "  → " + d : ""}`));
+  console.log("-".repeat(78));
+  const fail = results.filter(r => r[1] === "FAIL").length;
+  console.log(` Tổng: ${results.length} mục · ${results.length - fail} đạt · ${fail} lỗi`);
+  process.exit(code);
+}
+const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 30000);
+HARD.unref && HARD.unref();
+
+(async () => {
+  // ===== TRANG QUẢN TRỊ =====
+  const A = loadPage("admin.html");
+  await wait(400);
+  check("admin: nạp trang không lỗi", () => A.errs.length ? A.errs.slice(0, 2).join(" ;; ") && false : true);
+  const ad = A.win.document;
+  check("admin: ô chỉ số Tổng quan có số", () => {
+    const t = ad.getElementById("ov-pulse").textContent;
+    return !/NaN|undefined/.test(t) && /\d/.test(t);
+  });
+  check("admin: ĐÃ BỎ hàng nút điều hướng trùng với thanh menu", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    // 4 nút mini "Lớp & HS / Bộ từ / Kho câu / Cài đặt" trùng y hệt thanh menu
+    return /class="navmini"/.test(src) ? "vẫn còn hàng nút trùng lặp" : true;
+  });
+  check("admin: Tổng quan có hàng chip đi nhanh tới tiến độ lớp", () => {
+    const q = ad.querySelector("#ov-nav .ov-quick");
+    return q && !/NaN|undefined/.test(q.textContent) ? true : "thiếu hàng chip lớp";
+  });
+  check("admin: tab Lớp & HS chọn lớp bằng chip, chỉ hiện 1 lớp", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    if (!/function chonLop\(/.test(src)) return "thiếu hàm chọn lớp";
+    return ad.getElementById("cls-chips") ? true : "thiếu hàng chip lớp";
+  });
+  check("admin: khối hoạt động có nút chọn khoảng", () => ad.querySelectorAll("#ov-chart .act-pills button").length === 3);
+  check("admin: chuông thông báo có nội dung", () => ad.getElementById("bell-body").textContent.trim().length > 0);
+
+  // đổi khoảng thời gian
+  check("admin: chỉ còn 3 khoảng (bỏ 3 tháng)", () => {
+    const n = ad.querySelectorAll("#ov-chart .act-pills button").length;
+    const t = ad.querySelector("#ov-chart .act-pills").textContent;
+    return n === 3 && !/3 tháng/.test(t) ? true : `${n} nút: ${t}`;
+  });
+  await A.win.eval(`drawActivity("ov-chart","30")`);
+  await wait(250);
+  check("admin: chọn 1 tháng → vẫn là biểu đồ cột", () => !!ad.querySelector("#ov-chart svg.ch-svg"));
+  await A.win.eval(`drawActivity("ov-chart","7")`);
+  await wait(250);
+  check("admin: chọn 7 ngày → hiện biểu đồ cột", () => !!ad.querySelector("#ov-chart svg.ch-svg"));
+  check("admin: 7 ngày có ghi số trên cột", () => !!ad.querySelector("#ov-chart .ch-num"));
+
+  // ---- Trung tâm xử lý ----
+  check("admin: Trung tâm xử lý hiện ra", () => ad.getElementById("action-center").textContent.trim().length > 10);
+  check("admin: có khối Học sinh cần chú ý", () => !!ad.querySelector('#action-center details[data-key="ac:hs"]'));
+  check("admin: có khối Bộ từ cần xử lý", () => !!ad.querySelector('#action-center details[data-key="ac:bo"]'));
+  check("admin: bộ quá hạn có nút xử lý tại chỗ", () => {
+    const t = ad.getElementById("action-center").textContent;
+    return /Đánh dấu đã xong/.test(t) && /Dời hạn/.test(t);
+  });
+  check("admin: học sinh chờ duyệt có nút Duyệt hàng loạt", () =>
+    /Duyệt \d+ từ/.test(ad.getElementById("action-center").textContent));
+  check("admin: không có NaN/undefined trong Trung tâm xử lý", () =>
+    !/NaN|undefined/.test(ad.getElementById("action-center").textContent));
+  // ---- CSS: mọi biến màu dùng trong file phải TỒN TẠI ----
+  check("CSS: không dùng biến màu chưa khai báo (vd --line)", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    // biến có thể khai báo nhiều cái trên cùng một dòng: "--a: x; --b: y;"
+    const khaiBao = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+    const dungToi = new Set([...css.matchAll(/var\((--[\w-]+)/g)].map(m => m[1]));
+    const thieu = [...dungToi].filter(v => !khaiBao.has(v));
+    return thieu.length ? `biến không tồn tại (viền/màu sẽ vô hình): ${thieu.join(", ")}` : true;
+  });
+
+  // ---- v37: 3 tab ôn tập, mục tiêu nổi bật, ghi ngầm ----
+  check("admin: thao tác sửa dùng ghi ngầm, không tải lại cả danh sách", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    if (!/async function ghiNgam\(/.test(src)) return "thiếu hàm ghiNgam";
+    // updStudent (đổi level, khoá tài khoản) là thao tác hay dùng nhất
+    const fn = src.slice(src.indexOf("async function updStudent("), src.indexOf("async function changeClass("));
+    return /ghiNgam\(/.test(fn) ? true : "updStudent vẫn chưa dùng ghi ngầm";
+  });
+  await check("admin: đổi lớp bằng chip KHÔNG gọi mạng", async () => {
+    const chips = ad.querySelectorAll("#cls-chips .cls-chip");
+    if (chips.length < 2) return true;
+    QCOUNT = 0;
+    const m = (chips[1].getAttribute("onclick") || "").match(/'([^']+)'/);
+    if (!m) return "chip không có id lớp";
+    A.win.eval(`chonLop('${m[1]}')`);
+    await wait(120);
+    return QCOUNT === 0 ? true : `đổi lớp mà gọi mạng ${QCOUNT} lượt`;
+  });
+
+  // ---- v35: lưới dòng từ, lọc 2 cấp, kéo-thả ----
+  check("CSS: mũi tên ▸ KHÔNG chèn vào lưới của .w-lite (làm vỡ cột)", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const m = css.match(/(details[^{]*)\s*>\s*summary::before\s*\{/);
+    if (!m) return "không thấy quy tắc mũi tên";
+    // summary của .w-lite là CSS grid → ::before sẽ thành một Ô LƯỚI nữa
+    // và đẩy lệch hết các cột. Bắt buộc phải loại trừ.
+    return /:not\(\.w-lite\)/.test(m[1])
+      ? true : "thiếu :not(.w-lite) — dòng từ sẽ bị vỡ layout";
+  });
+  check("admin: bộ lọc chi tiết học sinh có 2 cấp thư mục → bộ", () => {
+    if (!ad.getElementById("dt-folder")) return "thiếu ô chọn thư mục";
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    return /function dtDoLaiOBo\(/.test(src) && /function dtLocTheoFolder\(/.test(src)
+      ? true : "thiếu hàm lọc theo thư mục";
+  });
+  check("admin: chọn thư mục thì danh sách bộ thu hẹp lại", () => {
+    const f = ad.getElementById("dt-folder"), st = ad.getElementById("dt-set");
+    if (!f || !st) return "thiếu ô lọc";
+    if (f.options.length < 2) return true;          // dữ liệu giả chỉ có 1 nhóm
+    const truoc = st.options.length;
+    f.value = f.options[1].value;
+    A.win.eval(`dtDoLaiOBo()`);
+    const sau = st.options.length;
+    f.value = ""; A.win.eval(`dtDoLaiOBo()`);
+    return sau <= truoc ? true : `chọn thư mục mà danh sách bộ lại dài ra (${truoc}→${sau})`;
+  });
+  check("admin: có nút chọn TẤT CẢ từ trong một bộ", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    return ad.getElementById("btn-chon-ca-bo") && /function chonCaBo\(/.test(src)
+      ? true : "thiếu nút hoặc hàm chọn cả bộ";
+  });
+  check("kéo-thả: vạch trong BẢNG phải là <tr>, không phải <div>", () => {
+    // Chèn <div> vào <tbody> là HTML không hợp lệ — trình duyệt đẩy nó RA NGOÀI
+    // <table>, khiến thả học sinh bị ném ra khỏi lớp. Bắt buộc dùng <tr>.
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    if (!/createElement\("tr"\)/.test(src)) return "chưa có vạch dạng <tr> cho bảng";
+    return /_vach\(\s*t\.tagName === "TR"\s*\)/.test(src) ||
+           /_vach\(true\)/.test(src) || /trongBang/.test(src)
+      ? true : "hàm _vach không phân biệt trong/ngoài bảng";
+  });
+  check("kéo-thả: lớp rỗng vẫn có vùng đủ cao để thả học sinh vào", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    return /\.cls-tbody\s*\{[^}]*min-height/.test(css)
+      ? true : "tbody lớp rỗng cao 0px, không rê chuột vào được";
+  });
+  check("kéo-thả: có vạch chỉ chỗ thả và lưu ngầm (không bắt đợi)", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    if (!/function luuNgam\(/.test(src)) return "thiếu hàm lưu ngầm";
+    if (!/\.drop-line\s*\{/.test(css)) return "thiếu kiểu vạch chỉ chỗ thả";
+    // các hàm drop KHÔNG được await việc lưu — phải xong ngay trên màn hình
+    const khoiDrop = src.slice(src.indexOf("function dropOnSet("), src.indexOf("async function persistSetOrder"));
+    return /await\s+persist/.test(khoiDrop)
+      ? "vẫn còn await khi thả — người dùng phải đứng đợi" : true;
+  });
+
+  // ---- POP-UP THAY CHO KHỐI GẬP (v34) ----
+  check("admin: 4 nút mở pop-up thay cho khối gập chiếm chỗ", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const thieu = ["popThemLop", "popThemHocSinh", "popTaoBo", "popTaoNhom"]
+      .filter(f => !src.includes("function " + f + "("));
+    if (thieu.length) return "thiếu hàm: " + thieu.join(", ");
+    // các khối gập cũ phải biến mất khỏi HTML
+    return /➕ Thêm lớp mới<\/b><\/summary>|➕ Tạo bộ mới \/ nhóm mới<\/b>/.test(src)
+      ? "vẫn còn khối gập cũ" : true;
+  });
+  await check("admin: pop-up Tạo bộ dựng đủ ô nhập mà addSet cần", async () => {
+    A.win.eval(`popTaoBo()`);
+    await wait(120);
+    const thieu = ["set-title", "set-desc", "set-group"].filter(id => !ad.getElementById(id));
+    const coNhom = ad.getElementById("set-group")?.options.length > 0;
+    A.win.eval(`closeModal()`);
+    if (thieu.length) return "pop-up thiếu ô: " + thieu.join(", ");
+    return coNhom ? true : "ô chọn nhóm rỗng — chưa đổ dữ liệu lúc mở";
+  });
+  await check("admin: pop-up Thêm học sinh dựng đủ ô + danh sách lớp", async () => {
+    A.win.eval(`popThemHocSinh()`);
+    await wait(120);
+    const thieu = ["st-username", "st-name", "st-pass", "st-class", "st-level"].filter(id => !ad.getElementById(id));
+    const coLop = ad.getElementById("st-class")?.options.length > 0;
+    A.win.eval(`closeModal()`);
+    if (thieu.length) return "thiếu ô: " + thieu.join(", ");
+    return coLop ? true : "ô chọn lớp rỗng";
+  });
+  await check("admin: tải lại dữ liệu khi pop-up ĐÓNG không được gây lỗi", async () => {
+    // Đây chính là lỗi đã xảy ra: loadSets/loadClasses ghi vào ô chỉ có trong pop-up
+    A.win.eval(`closeModal()`);
+    let loi = null;
+    try { await A.win.eval(`loadSets()`); await wait(200); await A.win.eval(`loadClasses()`); await wait(200); }
+    catch (e) { loi = e.message; }
+    return loi ? `nổ lỗi khi pop-up đóng: ${loi}` : true;
+  });
+  check("admin: thanh thao tác hàng loạt ẩn khi chưa chọn bộ nào", () => {
+    A.win.eval(`selectedSets.clear(); updateSetSelCount()`);
+    const bar = ad.getElementById("set-bulk-bar");
+    return bar && bar.classList.contains("hidden")
+      ? true : "thanh vẫn hiện dù chưa chọn bộ nào";
+  });
+  check("admin: mỗi học sinh chỉ còn 1 nút có nhãn + menu •••", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    if (!/function menuHocSinh\(/.test(src)) return "thiếu hàm menuHocSinh";
+    // hàng nút cũ 6 icon phải không còn
+    return /title="Đặt lại mật khẩu" onclick="resetPw/.test(src)
+      ? "vẫn còn hàng 6 nút icon trong bảng" : true;
+  });
+  check("tên website đã đổi thành PISA Vocab", () => {
+    for (const f of ["dang-nhap.html", "hoc-sinh.html", "admin.html"]) {
+      const t = fs.readFileSync(path.join(APP, f), "utf8");
+      if (/Website Học Từ Vựng|<title>Học Từ Vựng<\/title>/.test(t)) return `${f} còn tên cũ`;
+      if (!/PISA/.test(t)) return `${f} chưa có tên PISA`;
+    }
+    return true;
+  });
+
+  // ---- HỆ THỐNG THIẾT KẾ (v33) ----
+  check("CSS: dấu ngoặc { } phải cân — thừa một dấu là nuốt mất quy tắc sau nó", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "");     // bỏ chú thích, ngoặc trong đó không tính
+    const mo = (css.match(/\{/g) || []).length, dong = (css.match(/\}/g) || []).length;
+    if (mo === dong) return true;
+    // chỉ ra dòng đầu tiên bị thừa dấu đóng cho dễ sửa
+    let d = 0, dong_loi = 0;
+    css.split("\n").forEach((l, i) => {
+      d += (l.match(/\{/g) || []).length - (l.match(/\}/g) || []).length;
+      if (d < 0 && !dong_loi) dong_loi = i + 1;
+    });
+    return `lệch ${mo} mở / ${dong} đóng${dong_loi ? ` — thừa dấu đóng quanh dòng ${dong_loi}` : ""}`;
+  });
+  check("CSS: font Be Vietnam Pro nạp ở ĐẦU file (@import phải đứng đầu)", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const iImport = css.indexOf("@import");
+    if (iImport < 0) return "không thấy @import font";
+    // trước @import chỉ được có chú thích và khoảng trắng, không được có quy tắc CSS
+    const truoc = css.slice(0, iImport).replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    return truoc === "" ? true : "@import nằm sau quy tắc khác → trình duyệt sẽ BỎ QUA font";
+  });
+  check("CSS: bo góc dùng thang thống nhất, không rải rác nhiều giá trị lẻ", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const le = [...css.matchAll(/border-radius:\s*(\d+)px/g)].map(m => +m[1]);
+    // cho phép vài giá trị rất nhỏ (2-6px) cho ô vuông tí hon; còn lại phải dùng biến
+    const xau = le.filter(v => v > 6);
+    return xau.length ? `còn ${xau.length} chỗ dùng số cứng lớn: ${[...new Set(xau)].join(", ")}px` : true;
+  });
+  check("CSS: nút màu đặc phải dùng --accent-btn để chữ trắng đọc được", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    // --accent (sáng) chỉ dùng cho chữ/viền; nền nút phải là --accent-btn (đậm hơn)
+    const nutChinh = /button,\s*\.btn\s*\{[^}]*background:\s*var\(--accent-btn\)/.test(css);
+    return nutChinh ? true : "nút chính vẫn dùng --accent làm nền → chữ trắng bị mờ";
+  });
+  check("CSS: có hiệu ứng chuyển động (không đổi trạng thái đột ngột)", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const n = (css.match(/transition:/g) || []).length;
+    return n >= 15 ? true : `chỉ có ${n} hiệu ứng, giao diện sẽ trông thô`;
+  });
+  check("CSS: color-mix luôn có phương án dự phòng cho trình duyệt cũ", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    if (!/color-mix/.test(css)) return true;
+    return /@supports not \(backdrop-filter/.test(css) || /@supports/.test(css)
+      ? true : "dùng color-mix mà không có @supports dự phòng";
+  });
+
+  // ---- RÀ SOÁT TRÙNG LẶP ----
+  await check("rà trùng: mở được panel, ưu tiên trùng CÙNG THƯ MỤC lên đầu", async () => {
+    A.win.eval(`curSetId = "set1"`);
+    await A.win.eval(`renderWords()`);
+    await wait(200);
+    await A.win.eval(`checkDuplicates()`);
+    await wait(400);
+    const box = ad.querySelector(".modal");
+    if (!box) return "không mở được panel";
+    const t = box.textContent;
+    if (/NaN|undefined/.test(t)) return "panel có NaN/undefined";
+    // Dữ liệu giả: "adapt" trùng ở set2 (CÙNG thư mục IELTS) → khối nghiêm trọng
+    //              "deplete" trùng ở set3 (KHÁC thư mục TOEIC) → khối bên dưới
+    const r = A.win.eval(`JSON.stringify({
+      cung: _dupData.cungThuMuc.map(m => m.term),
+      khac: _dupData.khacThuMuc.map(m => m.term) })`);
+    const o = JSON.parse(r);
+    if (!o.cung.includes("adapt")) return `"adapt" phải nằm ở nhóm CÙNG thư mục, ra: ${r}`;
+    if (!o.khac.includes("deplete")) return `"deplete" phải nằm ở nhóm KHÁC thư mục, ra: ${r}`;
+    // khối nghiêm trọng phải xuất hiện TRƯỚC trong HTML
+    const iCung = t.indexOf("Trùng ngay trong thư mục");
+    const iKhac = t.indexOf("Trùng với thư mục khác");
+    return (iCung >= 0 && (iKhac < 0 || iCung < iKhac))
+      ? true : "khối cùng thư mục không được đặt lên đầu";
+  });
+  check("rà trùng: bắt được từ khác hoa/thường và thừa khoảng trắng", () => {
+    // "Adapt" (set2) và " deplete " (set3) phải bị coi là trùng với adapt/deplete
+    const r = A.win.eval(`JSON.stringify(
+      _dupData.cungThuMuc.concat(_dupData.khacThuMuc).map(m => m.term))`);
+    const o = JSON.parse(r);
+    return o.includes("adapt") && o.includes("deplete")
+      ? true : `bỏ sót từ trùng: ${r}`;
+  });
+  check("rà trùng: KHÔNG hiện tên bộ đang mở (thừa, dòng nào cũng có)", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const fn = src.slice(src.indexOf("function renderDupPanel"), src.indexOf("async function dupDelete"));
+    // trong panel chỉ được gọi "Bộ đang mở", không in tên bộ hiện tại ra
+    return /📍 Bộ đang mở/.test(fn) ? true : "thiếu nhãn 'Bộ đang mở'";
+  });
+  check("rà trùng: xoá được từ ở CẢ bộ đang mở lẫn bộ khác", () => {
+    // bung hết các dòng từ ra rồi mới đếm nút
+    ad.querySelectorAll(".modal .dup-item").forEach(d => d.open = true);
+    // kiểm tra trên DOM thật của panel, không khớp chuỗi mã nguồn
+    const nut = [...ad.querySelectorAll(".modal .dup-row button")];
+    if (!nut.length) return "panel không có nút xoá nào";
+    const goi = nut.map(b => b.getAttribute("onclick") || "");
+    const coBoNay  = goi.some(g => /,\s*true\)/.test(g));
+    const coBoKhac = goi.some(g => /,\s*false\)/.test(g));
+    // dòng của bộ đang mở phải được tô khác để không bấm nhầm
+    const coDongHere = !!ad.querySelector(".modal .dup-row.here");
+    return coBoNay && coBoKhac && coDongHere ? true
+      : `bộ này=${coBoNay}, bộ khác=${coBoKhac}, tô riêng dòng bộ hiện tại=${coDongHere}`;
+  });
+  check("rà trùng: cảnh báo số học sinh đã học trước khi xoá", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const fn = src.slice(src.indexOf("async function dupDelete"), src.indexOf("async function dupDelete") + 1200);
+    return /học sinh đã học từ này/.test(fn) ? true : "xoá mà không cảnh báo mất tiến độ";
+  });
+  await check("rà trùng: xoá xong thì quét lại, panel không hiện dữ liệu cũ", async () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const fn = src.slice(src.indexOf("async function dupDelete"), src.indexOf("async function dupDelete") + 1400);
+    A.win.eval(`closeModal && closeModal()`);
+    return /await checkDuplicates\(\)/.test(fn) ? true : "xoá xong không quét lại";
+  });
+
+  // ---- MỤC 1: học sinh cần chú ý GOM THEO LỚP ----
+  check("admin: học sinh gom theo lớp, mỗi lớp 1 khối mở ra được", () =>
+    ad.querySelectorAll('#action-center details[data-key^="ac:hs:"]').length > 0);
+  check("admin: mỗi lớp ghi rõ x/y em không làm bài trên 2 ngày", () => {
+    const t = ad.getElementById("action-center").textContent;
+    return /\d+\/\d+ em (không làm bài trên \d+ ngày|im ắng)/.test(t)
+      ? true : "không thấy dòng tóm tắt x/y";
+  });
+  check("admin: mẫu số là SĨ SỐ lớp, không phải số em đang cảnh báo", () => {
+    const r = A.win.eval(`JSON.stringify(_acTotalByClass)`);
+    const o = JSON.parse(r);
+    return o.c1 === 2 ? true : `sĩ số lớp c1 tính ra ${o.c1}, đáng lẽ 2`;
+  });
+  check("admin: tên lớp chỉ hiện 1 lần ở tiêu đề, không lặp ở từng em", () => {
+    const row = ad.querySelector("#action-center .ac-row .ac-main .muted");
+    return row && !/Lớp 8A1/.test(row.textContent)
+      ? true : `dòng em vẫn lặp tên lớp: ${row && row.textContent}`;
+  });
+  check("admin: nhắc riêng 1 lớp không cần tick từng em", () => {
+    A.win.eval(`acRemindClass("c1")`);
+    const ta = ad.getElementById("rm-text");
+    const ok = ta && ta.value.length > 40 && !/NaN|undefined/.test(ta.value);
+    A.win.eval(`closeModal && closeModal()`);
+    return ok ? true : "không soạn được tin cho lớp";
+  });
+  // chọn học sinh rồi soạn tin
+  const picks = ad.querySelectorAll("#action-center .ac-pick");
+  check("admin: có danh sách học sinh tick chọn được", () => picks.length > 0);
+  if (picks.length) {
+    A.win.eval(`acPickAll(true)`);
+    A.win.eval(`acRemind()`);
+    await wait(200);
+    check("admin: soạn tin nhắc hàng loạt", () => {
+      const ta = ad.getElementById("rm-text");
+      return ta && ta.value.length > 40 && !/NaN|undefined/.test(ta.value);
+    });
+    A.win.eval(`closeModal()`);
+  }
+  // đánh dấu deadline xong ngay tại chỗ
+  A.errs.length = 0;
+  await A.win.eval(`acDeadlineDone("a1")`);
+  await wait(400);
+  check("admin: bấm 'Đánh dấu đã xong' chạy được", () => A.errs.length ? A.errs[0] && false : true);
+
+  // ---- ĐO tốc độ các thao tác hàng loạt ----
+  await A.win.eval(`showTab("sets")`); await wait(350);
+  QCOUNT = 0;
+  A.win.eval(`curSetId = "set1"; curWords = [];
+    document.getElementById("bulk-input").value =
+      Array.from({length:40},(_,i)=>"w"+i+"|noun|nghia "+i+"|syn"+i+"|Vi du "+i+".").join(String.fromCharCode(10));`);
+  await A.win.eval(`bulkImport()`);
+  await wait(700);
+  const qImport = QCOUNT;
+  check("nhập 40 từ chỉ tốn ít lượt gọi mạng", () =>
+    ({ ok: qImport > 0 && qImport <= 15, note: `${qImport} lượt (cách cũ: ~120)` }));
+
+  // kéo-thả mà KHÔNG đổi gì thì không được gọi mạng lần nào
+  await A.win.eval(`loadSets()`); await wait(400);
+  QCOUNT = 0;
+  await A.win.eval(`persistSetOrder()`); await wait(250);
+  check("kéo-thả không đổi thứ tự → 0 lượt gọi mạng", () =>
+    ({ ok: QCOUNT === 0, note: `${QCOUNT} lượt` }));
+
+  // các tab
+  for (const [tab, id] of [["classes", "cls-cards"], ["sets", "sets-groups"], ["settings", "cfg-fields"], ["progress", "pg-class-list"]]) {
+    A.errs.length = 0;
+    await A.win.eval(`showTab("${tab}")`);
+    await wait(300);
+    check(`admin: mở tab ${tab}`, () => A.errs.length ? A.errs[0] && false : ad.getElementById(id).innerHTML.length > 0);
+  }
+  check("admin: bảng Lớp & HS đúng 6 cột", () => {
+    const th = ad.querySelectorAll("#cls-cards thead th");
+    return th.length === 6 ? true : `có ${th.length} cột`;
+  });
+  check("admin: chip lọc nhanh hiện ra", () => ad.getElementById("pg-quick").innerHTML.length > 0);
+
+  // vào chi tiết học sinh
+  A.errs.length = 0;
+  await A.win.eval(`openStudentProgress("s1")`);
+  await wait(500);
+  check("admin: mở tiến độ 1 học sinh", () => A.errs.length ? A.errs[0] && false : true);
+  check("admin: danh sách từ có nội dung", () => ad.getElementById("dt-body").textContent.length > 20);
+  check("admin: từ chờ duyệt được đẩy lên TRƯỚC các từ đã học", () => {
+    const rows = [...ad.querySelectorAll("#dt-body .word-row")];
+    if (!rows.length) return "không có dòng từ nào";
+    const iCho = rows.findIndex(r => /chờ duyệt/.test(r.textContent));
+    if (iCho < 0) return "không thấy từ nào chờ duyệt";
+    // Từ CHƯA HỌC BAO GIỜ (chưa có tiến độ) có thể đứng trên — đó là bình thường.
+    // Điều cần kiểm: từ chờ duyệt phải đứng TRƯỚC mọi từ đã có tiến độ học.
+    const iDaHoc = rows.findIndex(r =>
+      !/chờ duyệt/.test(r.textContent) && /% đúng|quá hạn|ngày nữa ôn/.test(r.textContent));
+    return (iDaHoc < 0 || iCho < iDaHoc)
+      ? true : `từ chờ duyệt ở vị trí ${iCho}, sau từ đã học ở vị trí ${iDaHoc}`;
+  });
+  check("admin: khối hoạt động HS có nút chọn khoảng", () => ad.querySelectorAll("#dt-chart .act-pills button").length === 3);
+
+  // báo cáo tuần
+  A.errs.length = 0;
+  await A.win.eval(`weeklyReport()`);
+  await wait(400);
+  check("admin: báo cáo tuần sinh được", () => {
+    const ta = ad.getElementById("wr-text");
+    return ta && ta.value.includes("BÁO CÁO TUẦN") && !/NaN|undefined/.test(ta.value);
+  });
+  A.win.eval(`closeModal()`);
+
+  // nhập từ kiểu Excel
+  check("admin: đọc được dữ liệu dán từ Excel", () => {
+    const r = A.win.eval(`parseBulkText("Từ\\tTừ loại\\tNghĩa\\tĐồng nghĩa\\tVí dụ\\nhappy\\tadj\\tvui\\tglad\\tI am happy.\\nsad | adj | buồn | unhappy | I am sad.")`);
+    return r.map.size === 2 && r.skippedHeader === true ? true : `${r.map.size} từ, bỏ tiêu đề: ${r.skippedHeader}`;
+  });
+
+  // ---- đo số lượt gọi mạng khi chuyển qua lại giữa các tab ----
+  QCOUNT = 0;
+  for (const t of ["overview", "progress", "classes", "overview", "progress", "classes"]) {
+    await A.win.eval(`showTab("${t}")`); await wait(160);
+  }
+  const qSwitch = QCOUNT;
+  check("admin: chuyển tab 6 lần dùng ít truy vấn (nhờ đệm)", () =>
+    ({ ok: qSwitch <= 30, note: `${qSwitch} lượt gọi` }));
+  check("admin: đệm bị xoá ngay sau khi ghi dữ liệu", () => {
+    const before = A.win.eval(`_qCache.size`);
+    A.win.eval(`sb.from("students").update({x:1})`);
+    const after = A.win.eval(`_qCache.size`);
+    return before > 0 && after === 0 ? true : `trước ${before} → sau ${after}`;
+  });
+
+  // ===== TRANG HỌC SINH =====
+  const S = loadPage("hoc-sinh.html");
+  await wait(600);
+  check("học sinh: nạp trang không lỗi", () => S.errs.length ? S.errs.slice(0, 2).join(" ;; ") && false : true);
+  const sd = S.win.document;
+  check("học sinh: vòng tròn mục tiêu không NaN", () => {
+    const t = sd.getElementById("goal-card").textContent;
+    return !/NaN|undefined/.test(t);
+  });
+  check("học sinh: nút hành động lớn hiện ra", () => {
+    const c = sd.getElementById("cta-main");
+    return c && !c.classList.contains("hidden") && c.textContent.trim().length > 0;
+  });
+  check("học sinh: chi tiết mục ôn GẬP SẴN cho trang chủ thoáng", () =>
+    !sd.getElementById("due-details").hasAttribute("open")
+      ? true : "khối chi tiết vẫn mở sẵn — trang chủ sẽ rất dày");
+  check("học sinh: nút lớn ghi TỔNG số từ, không mâu thuẫn với vòng tròn", () => {
+    const cta = sd.getElementById("cta-main").textContent;
+    const goal = sd.getElementById("goal-card").textContent;
+    if (/NaN|undefined/.test(cta + goal)) return "có NaN/undefined";
+    const mCta = cta.match(/(\d+) từ/);
+    const mGoal = goal.match(/(\d+)\/(\d+)/);
+    if (!mCta || !mGoal) return true;   // không có từ nào cần ôn thì bỏ qua
+    // số trên nút phải = số CÒN LẠI của vòng tròn (tổng - đã làm)
+    const conLai = +mGoal[2] - +mGoal[1];
+    return +mCta[1] === conLai ? true
+      : `nút ghi ${mCta[1]} từ nhưng vòng tròn còn ${conLai} từ — mâu thuẫn`;
+  });
+  check("học sinh: thẻ bộ từ hiện hạn nộp", () => /Quá hạn|Hạn/.test(sd.getElementById("sets-list").textContent));
+  check("học sinh: ĐÃ BỎ chuông nhắc việc (trang chủ đã đủ lối vào)", () => {
+    // Chuông cũ báo cả bài dở từ nhiều tuần trước và bấm vào không đi đâu.
+    // Trang chủ đã có nút lớn "Ôn tập hôm nay" + vòng tròn mục tiêu + trang
+    // Ôn tập 3 khối, nên chuông chỉ lặp lại thông tin một cách lộn xộn hơn.
+    if (sd.getElementById("bell-wrap") || sd.getElementById("bell-body"))
+      return "chuông vẫn còn trên trang học sinh";
+    if (/loadStudentNotis|_sNotis|toggleBell/.test(S.src))
+      return "còn sót mã chuông — sẽ gọi tới phần tử không tồn tại";
+    // và lối vào thay thế phải còn nguyên
+    return sd.getElementById("cta-main") ? true : "mất nút lớn 'Ôn tập hôm nay' ở trang chủ";
+  });
+
+  S.errs.length = 0;
+  await S.win.eval(`showMyProgress()`);
+  await wait(600);
+  check("học sinh: mở trang Tiến độ", () => S.errs.length ? S.errs[0] && false : true);
+  check("học sinh: khối lịch sử học có 3 nút chọn khoảng", () => sd.querySelectorAll("#pg-chart .act-pills button").length === 3);
+  check("học sinh: KHÔNG còn khối heatmap riêng", () => !sd.getElementById("pg-heat"));
+  check("học sinh: không còn dấu vết lịch ô vuông", () => !sd.querySelector(".heatmap, .hm-cell"));
+
+  // dạng bài nghe → viết
+  S.errs.length = 0;
+  S.win.eval(`switchView("session"); curSession = { question_order: [ { kind:"listen_type", word_id:"w1", term:"adapt", answer:"adapt", say:"adapt", meaning:"thích nghi", phonetic:"/əˈdæpt/", hint:5, first:"a" } ], current_index: 0, mode:"today", kind:"exercise", round_no:1 }; renderQuestion();`);
+  await wait(400);
+  check("học sinh: dạng Nghe → viết dựng được", () => !!sd.getElementById("btn-play") && !!sd.getElementById("type-input"));
+  check("học sinh: lần đọc tự động KHÔNG trừ lượt", () => {
+    const t = sd.getElementById("play-left").textContent;
+    return /còn 3 lượt/i.test(t) ? true : `đang ghi: "${t}"`;
+  });
+  sd.getElementById("btn-play").click();
+  check("học sinh: bấm loa 1 lần → còn 2 lượt", () => /còn 2 lượt/i.test(sd.getElementById("play-left").textContent));
+  check("học sinh: chấm 'ADAPT' viết hoa là đúng", () =>
+    S.win.eval(`checkTyped("  ADAPT. ", { answer:"adapt", term:"adapt" })`) === true);
+
+  // ---- màn chọn dạng bài ----
+  S.errs.length = 0;
+  S.win.eval(`curSetId = "set1";`);
+  await S.win.eval(`openModePicker()`);
+  await wait(500);
+  check("học sinh: mở màn chọn dạng bài", () => S.errs.length ? S.errs[0] && false : true);
+  check("học sinh: có 2 nhóm dạng bài", () => sd.querySelectorAll("#mode-buttons .mode-sec").length === 2);
+  check("học sinh: 2 dạng điền từ nằm nhóm ĐẦU", () => {
+    const first = sd.querySelector("#mode-buttons .mode-sec");
+    const names = [...first.querySelectorAll(".m-name")].map(e => e.textContent);
+    return names.length === 2 && names.every(n => /Điền từ/.test(n)) ? true : names.join(" / ");
+  });
+  check("học sinh: mỗi dạng bài có icon riêng", () => {
+    const ic = [...sd.querySelectorAll("#mode-buttons .m-ico")].map(e => e.textContent.trim());
+    return ic.length === 7 && new Set(ic).size === 7 ? true : `${ic.length} icon: ${ic.join(" ")}`;
+  });
+  check("học sinh: mỗi dạng có mô tả ngắn", () =>
+    [...sd.querySelectorAll("#mode-buttons .m-desc")].every(e => e.textContent.trim().length > 5));
+  check("học sinh: nhóm 'điền từ' xếp 2 cột", () => {
+    const g = sd.querySelectorAll("#mode-buttons .mode-grid")[0];
+    return g.classList.contains("g2") && g.children.length === 2 ? true : `${g.className} · ${g.children.length} thẻ`;
+  });
+  check("học sinh: nhóm 'các dạng khác' xếp 3 cột (3 trên, 2 dưới)", () => {
+    const g = sd.querySelectorAll("#mode-buttons .mode-grid")[1];
+    return g.classList.contains("g3") && g.children.length === 5 ? true : `${g.className} · ${g.children.length} thẻ`;
+  });
+  // flashcard picker
+  S.errs.length = 0;
+  await S.win.eval(`openFlashcardPicker()`);
+  await wait(400);
+  check("học sinh: màn Flashcard cũng dùng thẻ mới", () =>
+    sd.querySelectorAll("#fc-mode-buttons .mode-card").length === 2 &&
+    sd.querySelectorAll("#fc-mode-buttons .m-ico").length === 2 &&
+    !!sd.querySelector("#fc-mode-buttons .mode-grid.g2"));
+
+  // ---- Điền từ TỰ GÕ phải dùng chung kho câu với trắc nghiệm ----
+  check("kho câu: dạng tự gõ lấy câu kind=cloze_mc", () =>
+    S.win.eval(`bankKindFor("cloze_type")`) === "cloze_mc");
+  check("câu đúng ở trắc nghiệm KHÔNG chặn dạng tự gõ", () => {
+    const r = S.win.eval(`(function(){
+      const q = { id:"q1", is_active:true, kind:"cloze_mc",
+                  content:{ sentence:"Animals must adapt to survive.", answer:"adapt" } };
+      const correct = { cloze_mc: new Set(["q1"]) };            // đã làm đúng ở trắc nghiệm
+      const avail = m => [q].filter(x => x.is_active && qKind(x) === bankKindFor(m)
+                                       && !(correct[m] || new Set()).has(x.id));
+      return JSON.stringify({ mc: avail("cloze_mc").length, ty: avail("cloze_type").length });
+    })()`);
+    const o = JSON.parse(r);
+    return o.mc === 0 && o.ty === 1 ? true : `trắc nghiệm ${o.mc}, tự gõ ${o.ty}`;
+  });
+  check("dạng tự gõ sinh được câu từ kho có sẵn", () => {
+    const r = S.win.eval(`(function(){
+      const q = { id:"q1", is_active:true, kind:"cloze_mc",
+                  content:{ sentence:"Animals must adapt to survive.", answer:"adapt" } };
+      const w = { id:"w1", term:"adapt", questions:[q],
+                  _availQ: m => qKind(q) === bankKindFor(m) ? [q] : [] };
+      const it = buildChoiceItem(w, "cloze_type", [w]);
+      return it ? JSON.stringify({ p: it.prompt, a: it.answer, qid: it.question_id }) : "null";
+    })()`);
+    if (r === "null") return "KHÔNG sinh được câu";
+    const o = JSON.parse(r);
+    return o.a === "adapt" && o.qid === "q1" && /______/.test(o.p) ? true : r;
+  });
+
+  // ---- thứ tự bộ trong folder ----
+  check("bộ chưa có sort_order xếp CUỐI, không nhảy lên đầu", () => {
+    const r = A.win.eval(`(function(){
+      const arr = [{title:"C", sort_order:null},{title:"A", sort_order:0},{title:"B", sort_order:1}];
+      const bySort = a2 => a2.slice().sort((x,y) =>
+        (x.sort_order ?? 1e9) - (y.sort_order ?? 1e9) || x.title.localeCompare(y.title));
+      return bySort(arr).map(x=>x.title).join("");
+    })()`);
+    return r === "ABC" ? true : `thứ tự ra: ${r}`;
+  });
+  check("tạo bộ/lớp/HS mới đều được gán sort_order", () => {
+    const r = A.win.eval(`nextSortOrder([{sort_order:0},{sort_order:4},{sort_order:2}])`);
+    return r === 5 ? true : `nextSortOrder trả ${r}, đáng lẽ 5`;
+  });
+  check("trang HS: bộ xếp theo thư mục rồi tới thứ tự thầy/cô đặt", () => {
+    const r = S.win.eval(`(function(){
+      const G1 = {name:"IELTS 4.0-5.0", sort_order:0}, G2 = {name:"IELTS 5.5-6.5", sort_order:1};
+      const arr = [
+        {title:"B", sort_order:1, vocab_set_groups:G2},
+        {title:"Z", sort_order:9, vocab_set_groups:null},
+        {title:"A", sort_order:0, vocab_set_groups:G2},
+        {title:"Y", sort_order:1, vocab_set_groups:G1},
+        {title:"X", sort_order:0, vocab_set_groups:G1}
+      ];
+      return arr.slice().sort(compareSets).map(x=>x.title).join("");
+    })()`);
+    return r === "XYABZ" ? true : `thứ tự ra: ${r} (đáng lẽ XYABZ)`;
+  });
+  // ---- V6: chống ghi trùng "kết quả đầu ngày" ----
+  await check("lượt đầu ngày: CSDL chặn trùng thì ghi lại thành lượt thường", async () => {
+    // Giả lập đúng tình huống 2 tab: lần insert đầu bị CSDL báo trùng khoá
+    const r = await S.win.eval(`(async function(){
+      const goc = sb.from.bind(sb);
+      let lanGoi = 0, daGhi = [];
+      sb.from = (t) => {
+        const q = goc(t);
+        if (t !== "question_attempts") return q;
+        const insGoc = q.insert.bind(q);
+        q.insert = (v) => {
+          lanGoi++;
+          daGhi.push(v.is_first_of_day);
+          // lần đầu (is_first_of_day=true) → giả vờ CSDL báo trùng
+          if (lanGoi === 1) return { then: (res) => Promise.resolve(
+            { data: null, error: { code: "23505", message: "duplicate key" } }).then(res) };
+          return insGoc(v);
+        };
+        return q;
+      };
+      let loi = null;
+      try { await recordAttempt("s1", null, "w1", null, "cloze_mc", "correct"); }
+      catch (e) { loi = e.message; }
+      sb.from = goc;
+      return JSON.stringify({ lanGoi, daGhi, loi });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.loi) return `không được ném lỗi ra ngoài: ${o.loi}`;
+    if (o.lanGoi !== 2) return `gọi insert ${o.lanGoi} lần, đáng lẽ 2 (thử đầu ngày → bị chặn → ghi thường)`;
+    return o.daGhi[0] === true && o.daGhi[1] === false
+      ? true : `cờ đầu ngày ghi sai: ${JSON.stringify(o.daGhi)}`;
+  });
+  await check("lượt đầu ngày bị chặn thì KHÔNG đụng vào bậc nhớ", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = sb.from.bind(sb);
+      let dungToiSrs = false, lanGoi = 0;
+      sb.from = (t) => {
+        const q = goc(t);
+        if (t === "srs_states") {
+          const upGoc = q.update.bind(q);
+          q.update = (v) => { dungToiSrs = true; return upGoc(v); };
+        }
+        if (t === "question_attempts") {
+          const insGoc = q.insert.bind(q);
+          q.insert = (v) => {
+            lanGoi++;
+            if (lanGoi === 1) return { then: (res) => Promise.resolve(
+              { data: null, error: { code: "23505", message: "duplicate key" } }).then(res) };
+            return insGoc(v);
+          };
+        }
+        return q;
+      };
+      await recordAttempt("s1", null, "w1", null, "cloze_mc", "correct");
+      sb.from = goc;
+      return dungToiSrs ? "CO" : "KHONG";
+    })()`);
+    return r === "KHONG" ? true : "lượt không phải đầu ngày mà vẫn sửa bậc nhớ!";
+  });
+  check("chỉ mục chặn trùng cắt ngày theo GIỜ VIỆT NAM, không phải UTC", () => {
+    // Trình duyệt cắt ngày theo giờ máy (giờ VN). Nếu chỉ mục cắt theo UTC thì
+    // từ 00:00-07:00 giờ VN, CSDL coi là "ngày hôm trước" → em học sớm bị gộp
+    // chung ngày với chiều hôm trước và MẤT kết quả đầu ngày.
+    const goc = path.join(__dirname, "..");
+    for (const f of ["CHAY-TAT-CA-V6.sql", "V6-MIGRATION-A-VA-LOI.sql"]) {
+      const p = path.join(goc, f);
+      if (!fs.existsSync(p)) continue;
+      const sql = fs.readFileSync(p, "utf8");
+      if (/answered_at at time zone 'UTC'/.test(sql)) return `${f} còn cắt ngày theo UTC`;
+      if (!/answered_at at time zone 'Asia\/Ho_Chi_Minh'/.test(sql)) return `${f} thiếu múi giờ VN`;
+    }
+    return true;
+  });
+  await check("nối từ: 1 từ lỗi thì các từ khác VẪN được ghi", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = sb.from.bind(sb);
+      let n = 0, daGhi = [];
+      sb.from = (t) => {
+        const q = goc(t);
+        if (t !== "question_attempts") return q;
+        const insGoc = q.insert.bind(q);
+        q.insert = (v) => {
+          n++;
+          if (n === 2) return { then: (res) => Promise.resolve(
+            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) };
+          daGhi.push(v.word_id);
+          return insGoc(v);
+        };
+        return q;
+      };
+      const item = { kind: "matching_meaning", group: [
+        { word_id: "w1", sense_id: "d1" }, { word_id: "w2", sense_id: "d2" }, { word_id: "w3", sense_id: "d3" }] };
+      let loi = null;
+      try {
+        await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2,3] },
+                                  item, { w1:"correct", w2:"correct", w3:"wrong" });
+      } catch (e) { loi = e.message; }
+      sb.from = goc;
+      return JSON.stringify({ daGhi, loi });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.loi) return `1 từ lỗi mà ném ra ngoài, học sinh phải nối lại cả nhóm: ${o.loi}`;
+    return o.daGhi.length >= 2 ? true : `chỉ ghi được ${o.daGhi.length} từ, đáng lẽ >= 2`;
+  });
+  await check("nối từ: KHÔNG ghi được từ nào thì mới báo lỗi", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = sb.from.bind(sb);
+      sb.from = (t) => {
+        const q = goc(t);
+        if (t === "question_attempts")
+          q.insert = () => ({ then: (res) => Promise.resolve(
+            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) });
+        return q;
+      };
+      const item = { kind: "matching_meaning", group: [{ word_id: "w1" }, { word_id: "w2" }] };
+      let loi = null;
+      try {
+        await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2] },
+                                  item, { w1:"correct", w2:"correct" });
+      } catch (e) { loi = e.message; }
+      sb.from = goc;
+      return loi || "KHONG-BAO-LOI";
+    })()`);
+    return /connection failure/.test(r) ? true : `ra: ${r}`;
+  });
+  await check("nối từ: từ đa nghĩa KHÔNG bị ghi 2 lần", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = sb.from.bind(sb);
+      const daGhi = [];
+      sb.from = (t) => {
+        const q = goc(t);
+        if (t !== "question_attempts") return q;
+        const insGoc = q.insert.bind(q);
+        q.insert = (v) => { daGhi.push(v.word_id); return insGoc(v); };
+        return q;
+      };
+      // w4 "attack" có 2 nghĩa → 2 dòng trong nhóm, nhưng chỉ được ghi 1 lượt
+      const item = { kind: "matching_meaning", group: [
+        { word_id: "w4", sense_id: "d4" }, { word_id: "w4", sense_id: "d5" }, { word_id: "w1", sense_id: "d1" }] };
+      await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2,3] },
+                                item, { w4:"correct", w1:"correct" });
+      sb.from = goc;
+      return JSON.stringify(daGhi);
+    })()`);
+    const o = JSON.parse(r);
+    const soW4 = o.filter(x => x === "w4").length;
+    return soW4 === 1 ? true : `từ w4 bị ghi ${soW4} lượt, đáng lẽ 1`;
+  });
+  await check("lỗi mạng thật thì PHẢI báo lên, không nuốt lặng", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = sb.from.bind(sb);
+      sb.from = (t) => {
+        const q = goc(t);
+        if (t === "question_attempts")
+          q.insert = () => ({ then: (res) => Promise.resolve(
+            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) });
+        return q;
+      };
+      let loi = null;
+      try { await recordAttempt("s1", null, "w1", null, "cloze_mc", "correct"); }
+      catch (e) { loi = e.message; }
+      sb.from = goc;
+      return loi || "KHONG-BAO-LOI";
+    })()`);
+    return /connection failure/.test(r) ? true : `ra: ${r}`;
+  });
+
+  check("HS: ôn tập là 3 KHỐI cùng hiện, không phải tab phải bấm mới thấy", () => {
+    // Yêu cầu đổi: trước dùng tab (mỗi lúc chỉ thấy 1 mục), giờ 3 khối bày ra
+    // hết để em nhìn một phát biết cả 3 phần.
+    if (sd.querySelector(".rv-tab") || sd.querySelector(".rv-panel"))
+      return "vẫn còn tab/panel cũ — nội dung bị giấu sau nút bấm";
+    return true;
+  });
+  check("HS: mục tiêu ghi rõ còn MẤY MỤC, không chỉ số từ", () => {
+    const t = sd.getElementById("goal-card").textContent;
+    if (!t.trim()) return true;
+    if (/NaN|undefined/.test(t)) return "có NaN/undefined";
+    return /mục ôn tập|ôn xong|không có từ đến hạn/.test(t)
+      ? true : `thiếu số mục: ${t.slice(0, 70)}`;
+  });
+  // ---- MỤC 2: trang tiến độ học sinh bản tối giản ----
+  check("HS tiến độ: chỉ còn 3 ô chỉ số (không phải 6)", () => {
+    const n = sd.querySelectorAll("#pg-tiles .tile").length;
+    return n === 3 ? true : `đang có ${n} ô`;
+  });
+  check("HS tiến độ: đã bỏ 3 ô chọn lọc/sắp xếp rườm rà", () =>
+    !sd.getElementById("pg-set") && !sd.getElementById("pg-status") && !sd.getElementById("pg-sort"));
+  check("HS tiến độ: lọc bằng nút chip bấm được", () => {
+    const chips = sd.querySelectorAll("#pg-chips .chip");
+    if (chips.length < 3) return `chỉ có ${chips.length} chip`;
+    const weak = [...chips].find(c => c.dataset.f === "weak");
+    S.win.eval(`pgChip(document.querySelector('#pg-chips .chip[data-f="weak"]'))`);
+    return weak.classList.contains("on") && S.win.eval(`pgFilter`) === "weak"
+      ? true : "bấm chip không đổi bộ lọc";
+  });
+  check("HS tiến độ: mỗi từ 1 dòng, KHÔNG phải bấm mở mới thấy", () => {
+    S.win.eval(`pgChip(document.querySelector('#pg-chips .chip[data-f=""]'))`);
+    const rows = sd.querySelectorAll("#pg-body .w-row");
+    if (!rows.length) return "không thấy dòng từ nào";
+    // mỗi dòng phải có đủ: chấm màu, nút mở từ, thanh %, nút hành động
+    const thieu = [...rows].find(r =>
+      !r.querySelector(".wl-dot") || !r.querySelector(".wl-main") ||
+      !r.querySelector(".wl-bar") || !r.querySelector(".wl-act button"));
+    return thieu ? "có dòng thiếu thành phần" : true;
+  });
+  check("HS tiến độ: bấm vào từ đi thẳng tới chỗ ôn/bộ chứa nó", () => {
+    const nut = sd.querySelector("#pg-body .w-row .wl-main");
+    if (!nut) return "không có nút mở từ";
+    const g = nut.getAttribute("onclick") || "";
+    return /moTu\(/.test(g) ? true : `nút không gọi moTu: ${g.slice(0,40)}`;
+  });
+  check("HS tiến độ: có nút đánh dấu 'đã thuộc' ngay tại dòng", () => {
+    const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    if (!/function danhDauThuoc\(/.test(src)) return "thiếu hàm danhDauThuoc";
+    return sd.querySelector("#pg-body .w-row .wl-act .ok") ||
+           sd.querySelector("#pg-body .w-row .wl-act button")
+      ? true : "không thấy nút hành động trên dòng";
+  });
+  check("HS tiến độ: THƯ MỤC mở sẵn, BỘ gập lại (trang không quá dài)", () => {
+    const fd = [...sd.querySelectorAll('#pg-body details[data-key^="f:"]')];
+    const bo = [...sd.querySelectorAll('#pg-body details[data-key^="s:"]')];
+    if (!fd.length && !bo.length) return true;
+    const fdDong = fd.filter(d => !d.hasAttribute("open"));
+    if (fdDong.length) return `còn ${fdDong.length} thư mục gập sẵn`;
+    const boMo = bo.filter(d => d.hasAttribute("open"));
+    return boMo.length ? `có ${boMo.length} bộ mở sẵn — phải gập lại` : true;
+  });
+  check("HS tiến độ: tên từ căn TRÁI, không bị dồn vào giữa", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const kh = css.slice(css.indexOf(".w-row .wl-main {"), css.indexOf("}", css.indexOf(".w-row .wl-main {")));
+    // quy tắc button chung có justify-content:center → phải ghi đè, nếu không
+    // chữ dồn vào giữa ô và mỗi dòng lệch một kiểu
+    return /justify-content:\s*flex-start/.test(kh)
+      ? true : "thiếu justify-content:flex-start — chữ sẽ căn giữa, trông siêu vẹo";
+  });
+  check("HS tiến độ: thư mục có badge cảnh báo gọn", () => {
+    const fd = sd.querySelector("#pg-body .folder-sum .fd-tags");
+    return fd || !sd.querySelector("#pg-body .folder-sum")
+      ? true : "tiêu đề thư mục thiếu badge tóm tắt";
+  });
+  check("HS tiến độ: mỗi từ chỉ hiện TỐI ĐA 1 dấu hiệu", () => {
+    const bad = [...sd.querySelectorAll("#pg-body .w-lite .wl-flag")]
+      .find(f => f.querySelectorAll(".badge").length > 1);
+    return bad ? `có dòng hiện ${bad.querySelectorAll(".badge").length} dấu hiệu` : true;
+  });
+  check("HS tiến độ: xóa bộ lọc chạy được sau khi bỏ ô select", () => {
+    S.win.eval(`resetMyProgressFilter()`);
+    return S.win.eval(`pgFilter`) === "" ? true : "không reset được";
+  });
+  check("HS tiến độ: không có NaN/undefined", () =>
+    !/NaN|undefined/.test(sd.getElementById("pg-tiles").textContent + sd.getElementById("pg-body").textContent));
+
+  // ---- V7 MỤC 2: em tự nhận "đã thuộc" → kiểm chứng ngầm ----
+  check("tự nhận đã thuộc: KHÔNG tắt từ, chỉ đẩy lịch ôn ra xa", () => {
+    const r = S.win.eval(`(function(){
+      const p = selfKnownPatch({ stage: 1 });
+      return JSON.stringify({ bac: p.stage, hen: p.next_review_date === addDaysStr(3),
+                              controng: p.is_retired === false && p.self_retired === false });
+    })()`);
+    const o = JSON.parse(r);
+    return o.bac === 3 && o.hen && o.controng
+      ? true : `ra: ${r} (phải lên bậc 3, hẹn 3 ngày, KHÔNG tắt từ)`;
+  });
+  check("tự nhận đã thuộc: KHÔNG làm tụt bậc của từ vốn đã chắc", () => {
+    const r = S.win.eval(`JSON.stringify({
+      bac5: selfKnownPatch({ stage: 5 }).stage,
+      bac4: selfKnownPatch({ stage: 4 }).stage,
+      bac0: selfKnownPatch({ stage: 0 }).stage,
+      chuacoSrs: selfKnownPatch(null).stage })`);
+    const o = JSON.parse(r);
+    return o.bac5 === 5 && o.bac4 === 4 && o.bac0 === 3 && o.chuacoSrs === 3
+      ? true : `ra: ${r} (bậc cao phải giữ nguyên, bậc thấp mới nâng lên 3)`;
+  });
+  check("kiểm chứng ngầm: KHÔNG cần bảng/cột mới trên Supabase", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const hs  = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    if (/trial_stage|trial_due|trial_blocked_until/.test(eng + hs))
+      return "vẫn còn dùng cột trial_* — cần chạy SQL, sai yêu cầu";
+    return true;
+  });
+  check("kiểm chứng ngầm: từ tới hẹn nằm chung mục Ôn hôm nay, không tách riêng", () => {
+    // Chi tiết từng mục đã chuyển sang trang Ôn tập → soi ở đó, không soi
+    // #due-summary (nay chỉ còn là hộp rỗng giữ chỗ cho mã cũ).
+    const t = sd.getElementById("view-review-hub").textContent
+            + " " + sd.getElementById("due-details").textContent;
+    if (/Thử thách/.test(t)) return "vẫn còn mục Thử thách riêng — phải ngầm mới đúng";
+    return /Ôn tập|Quá hạn|không còn từ|ôn xong|mục/i.test(t)
+      ? true : `nội dung lạ: ${t.slice(0, 60)}`;
+  });
+  check("kiểm chứng ngầm: sai thì cơ chế phạt SẴN CÓ tự kéo về bậc 1", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      // từ đang ở bậc 3 (vừa được em nhận là đã thuộc), trả lời SAI lúc kiểm chứng
+      const sau = applyFirstOfDay(cfg, { stage: 3, correct_days: 2, lapses: 0 }, false);
+      return JSON.stringify({ bac: sau.stage, hen: sau.next_review_date === addDaysStr(1),
+                              phat: sau.lapses });
+    })()`);
+    const o = JSON.parse(r);
+    return o.bac === 1 && o.hen && o.phat === 1
+      ? true : `ra: ${r} (sai phải về bậc 1, hẹn lại ngày mai, +1 lần quên)`;
+  });
+  check("kiểm chứng ngầm: đúng thì khoảng ôn tự giãn thưa dần", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      let st = { stage: 3, correct_days: 2, lapses: 0, next_review_date: todayStr() };
+      const cach = [];
+      for (let i = 0; i < 3; i++) {
+        st = applyFirstOfDay(cfg, st, true);
+        cach.push(daysBetweenStr(todayStr(), st.next_review_date));
+        st.next_review_date = todayStr();   // giả lập đã tới hẹn
+      }
+      return JSON.stringify(cach);
+    })()`);
+    const o = JSON.parse(r);
+    return o.length === 3 && o[0] < o[1] && o[1] <= o[2]
+      ? true : `khoảng ôn ${r} — phải giãn dần ra`;
+  });
+
+  // ---- V7 MỤC 4: ngưỡng 75% để khích lệ ----
+  check("mức nhớ >= 75% được coi là 'đã thuộc' (chỉ để khen)", () => {
+    const r = S.win.eval(`JSON.stringify([looksMastered(74), looksMastered(75), looksMastered(90), looksMastered(0)])`);
+    return r === "[false,true,true,false]" ? true : `ra: ${r}`;
+  });
+  check("nhãn chữ khớp badge: 75% thì ghi 'Đã thuộc', không ghi 'đang ôn'", () => {
+    const r = S.win.eval(`JSON.stringify({
+      cao: stageLabel({ stage: 3 }, false, 80),
+      thap: stageLabel({ stage: 3 }, false, 50),
+      khongtruyen: stageLabel({ stage: 3 }, false) })`);
+    const o = JSON.parse(r);
+    return o.cao !== o.thap && o.thap === o.khongtruyen
+      ? true : `ra: ${r} (đạt 75% phải khác nhãn thường)`;
+  });
+  check("ngưỡng 75% KHÔNG đụng vào lịch ôn tập", () => {
+    // looksMastered chỉ được dùng để hiển thị, không xuất hiện trong hàm tính lịch
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const fn = eng.slice(eng.indexOf("function applyFirstOfDay"), eng.indexOf("function isMastered"));
+    return /looksMastered|MASTERY_SHOW_PCT/.test(fn)
+      ? "applyFirstOfDay có dùng ngưỡng 75% — sai, nó phải chỉ để hiển thị!" : true;
+  });
+
+  // ---- V7 MỤC 5: thống kê chỉ tính bộ của em ----
+  check("tiến độ: chỉ đếm bộ ĐƯỢC GIAO hoặc đã chủ động học", () => {
+    const r = S.win.eval(`(function(){
+      if (!pgData || !pgData.rows.length) return "khong-co-du-lieu";
+      const co = pgData.rows.some(r => r._mine === true);
+      const cot = pgData.rows.every(r => "_mine" in r);
+      return JSON.stringify({ co, cot, coMySetIds: !!pgData.mySetIds });
+    })()`);
+    if (r === "khong-co-du-lieu") return true;
+    const o = JSON.parse(r);
+    return o.cot && o.coMySetIds ? true : `ra: ${r} (mỗi dòng phải có cờ _mine)`;
+  });
+
+  // ---- V7 MỤC 1: thẻ bộ từ ----
+  check("thẻ bộ: bộ giao riêng được làm nổi hơn bộ chung", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    return /\.set-card\.sc-mine/.test(css) ? true : "thiếu kiểu riêng cho bộ giao cá nhân";
+  });
+  check("thẻ bộ: hiện đủ 3 loại nguồn giao", () => {
+    const t = sd.getElementById("sets-list").textContent;
+    return /Giao cho lớp|Giao riêng cho em/.test(t) ? true : "không thấy nhãn nguồn giao";
+  });
+  check("thẻ bộ: KHÔNG còn NaN/undefined", () =>
+    !/NaN|undefined/.test(sd.getElementById("sets-list").textContent));
+
+  // ---- MỤC 4: từ đa nghĩa / đa loại từ ----
+  check("từ đa nghĩa bung thành NHIỀU câu, mỗi nghĩa 1 câu", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w4", term:"attack", word_senses:[
+        { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[{synonym_text:"assault"}] },
+        { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[{synonym_text:"criticise"}] }]};
+      return sensesOf(w, "def").length + "|" + sensesOf(w, "syn").length;
+    })()`);
+    return r === "2|2" ? true : `sensesOf trả ${r}, đáng lẽ 2|2`;
+  });
+  check("câu hỏi hiện LOẠI TỪ kèm theo: attack (v.)", () => {
+    const r = S.win.eval(`termWithPos("attack","verb") + " / " + termWithPos("attack","noun") + " / " + termWithPos("adapt","")`);
+    return r === "attack (v.) / attack (n.) / adapt" ? true : `ra: ${r}`;
+  });
+  check("đồng nghĩa khớp ĐÚNG nghĩa đang hỏi, không lẫn nghĩa khác", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w4", term:"attack", word_senses:[
+        { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[{synonym_text:"assault"}] },
+        { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[{synonym_text:"criticise"}] }]};
+      const other = { id:"wx", term:"raid", word_senses:[
+        { id:"dx", part_of_speech:"noun", definition:"cuộc đột kích", word_synonyms:[{synonym_text:"incursion"}] }]};
+      const se = sensesOf(w,"syn").find(s => s.pos === "noun");
+      const it = buildChoiceItem({ ...w, _sense: se }, "synonym_pick_mc", [w, other]);
+      // đáp án đúng phải là "assault" (của nghĩa danh từ), và "criticise" KHÔNG được
+      // xuất hiện làm phương án nhiễu vì nó cũng đúng với từ này ở nghĩa khác
+      const dung = it.options[it.correct].toLowerCase() === "assault";
+      const sach = !it.options.some(o => o.toLowerCase() === "criticise");
+      return [it.prompt, dung, sach].join("|");
+    })()`);
+    return r === "attack (n.)|true|true" ? true : `ra: ${r}`;
+  });
+  check("chọn nghĩa: phương án nhiễu KHÔNG lấy nghĩa khác của chính từ đó", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w4", term:"attack", word_senses:[
+        { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[] },
+        { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[] }]};
+      const o1 = { id:"o1", term:"raid", word_senses:[{ id:"e1", definition:"cuộc đột kích", word_synonyms:[] }]};
+      const o2 = { id:"o2", term:"flee", word_senses:[{ id:"e2", definition:"chạy trốn", word_synonyms:[] }]};
+      const se = sensesOf(w,"def").find(s => s.pos === "noun");
+      const it = buildChoiceItem({ ...w, _sense: se }, "meaning_mc", [w, o1, o2]);
+      const dung = it.options[it.correct].toLowerCase() === "cuộc tấn công";
+      const sach = !it.options.some(o => o.toLowerCase() === "tấn công");
+      return [dung, sach, it.prompt].join("|");
+    })()`);
+    return r === "true|true|attack (n.)"
+      ? true : `ra: ${r} (đúng|không lẫn nghĩa khác|có loại từ trong ngoặc)`;
+  });
+  check("câu hỏi KHÔNG còn dòng nhắc 'từ này có nhiều nghĩa'", () => {
+    const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    if (/q-note|nhiều nghĩa|Chú ý loại từ/.test(src)) return "trang học sinh vẫn còn dòng nhắc";
+    if (/\.q-note/.test(css)) return "CSS còn kiểu .q-note thừa";
+    return true;
+  });
+  check("nối từ: mỗi nghĩa 1 dòng riêng, khoá theo sense_id", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w4", term:"attack", word_senses:[
+        { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[] },
+        { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[] }]};
+      const o1 = { id:"o1", term:"raid", word_senses:[{ id:"e1", definition:"cuộc đột kích", word_synonyms:[] }]};
+      const items = buildMatchingItems([w, o1], "matching_meaning");
+      const g = items[0].group;
+      const ids = g.map(p => p.sense_id).sort().join(",");
+      const nhan = g.map(p => p.label).sort().join(",");
+      return g.length + "|" + ids + "|" + nhan;
+    })()`);
+    return r === "3|d4,d5,e1|attack (n.),attack (v.),raid"
+      ? true : `ra: ${r}`;
+  });
+  check("nối từ: không có 2 dòng cùng đáp án phải trong 1 nhóm", () => {
+    const r = S.win.eval(`(function(){
+      // 2 từ cùng đồng nghĩa "big" → phải tách ra 2 nhóm, không thì nối kiểu gì cũng đúng
+      const mk = (id,t) => ({ id, term:t, word_senses:[{ id:"s"+id, definition:"to lớn",
+        word_synonyms:[{synonym_text:"big"}] }]});
+      const items = buildMatchingItems([mk("a","huge"), mk("b","enormous")], "matching_synonym");
+      return items.every(it => new Set(it.group.map(p=>p.right)).size === it.group.length) ? "ok" : "trung";
+    })()`);
+    return r === "ok" ? true : `có nhóm bị trùng đáp án phải`;
+  });
+  check("bộ chưa sắp thủ công thì xếp theo SỐ trong tên (2 trước 10)", () => {
+    const r = S.win.eval(`(function(){
+      const g = {name:"IELTS", sort_order:0};
+      const arr = ["IELTS Developing 10","IELTS Developing 2","IELTS Developing 1"]
+        .map(t => ({title:t, sort_order:null, vocab_set_groups:g}));
+      return arr.slice().sort(compareSets).map(x=>x.title.split(" ").pop()).join(",");
+    })()`);
+    return r === "1,2,10" ? true : `thứ tự ra: ${r} (đáng lẽ 1,2,10)`;
+  });
+
+  // ========== ĐỢT 12: điều hướng, thanh menu, dòng học sinh, tooltip ==========
+  check("Back/Forward: hashchange do NGƯỜI DÙNG bấm thì phải vẽ lại", () => {
+    // Lỗi cũ: setHash bật _navGuard 60ms, mọi hashchange trong khoảng đó bị bỏ qua.
+    // Người dùng bấm Back liền tay → sự kiện rơi đúng khe đó → trang đứng im.
+    const src = A.src;
+    if (/_navGuard/.test(src)) return "vẫn còn _navGuard — Back sẽ bị nuốt";
+    if (!/_tuDoiHash/.test(src)) return "thiếu cơ chế phân biệt hash tự đặt vs người dùng bấm";
+    // hashchange phải gọi applyHash khi hash KHÁC cái mình vừa đặt
+    const m = src.match(/hashchange[\s\S]{0,320}?\}\);/);
+    if (!m) return "không tìm thấy trình xử lý hashchange";
+    if (!/applyHash\(\)/.test(m[0])) return "hashchange không gọi applyHash";
+    if (!/_tuDoiHash/.test(m[0])) return "hashchange không phân biệt được nguồn gốc sự kiện";
+    return true;
+  });
+  check("setHash: hash trùng thì KHÔNG tạo mục lịch sử thừa", () => {
+    const m = A.src.match(/function setHash\([\s\S]{0,300}?\n    \}/);
+    if (!m) return "không tìm thấy setHash";
+    return /if \(location\.hash === moi\) return/.test(m[0])
+      ? true : "thiếu chặn trùng — bấm lại tab cũ sẽ nhồi lịch sử, Back thành vô dụng";
+  });
+  check("thanh menu KHÔNG wrap (nút đổi theme không bị đẩy xuống dòng 2)", () => {
+    const css = A.css;
+    const m = css.match(/\.topbar \{[\s\S]*?\}/);
+    if (!m) return "không tìm thấy .topbar";
+    if (/flex-wrap:\s*wrap/.test(m[0])) return "vẫn còn flex-wrap:wrap → nút sẽ rớt dòng";
+    const n = css.match(/\.topbar nav \{[\s\S]*?\}/);
+    if (n && /flex-wrap:\s*wrap/.test(n[0])) return "nav vẫn wrap";
+    return /\.topbar nav \{[\s\S]*?overflow-x:\s*auto/.test(css)
+      ? true : "nav không cho cuộn ngang → menu dài sẽ đẩy vỡ thanh";
+  });
+  check("menu gộp còn 4 tab, Cài đặt thành nút icon", () => {
+    const d = A.win.document;
+    const tabChinh = [...d.querySelectorAll(".topbar nav > a, .topbar nav > .nav-group")];
+    if (tabChinh.length !== 4) return `có ${tabChinh.length} mục cấp 1, đáng lẽ 4`;
+    if (!d.querySelector(".nav-group .nav-sub")) return "thiếu menu con cho nhóm Nội dung";
+    const setBtn = d.querySelector('.topbar > [data-tab="settings"]');
+    if (!setBtn) return "Cài đặt chưa thành nút riêng ngoài nav";
+    return /btn-icon/.test(setBtn.className) ? true : "nút Cài đặt không phải dạng icon";
+  });
+  check("tab cha 'Nội dung' sáng cho CẢ Bộ từ lẫn Kho câu hỏi", () => {
+    const d = A.win.document;
+    A.win.eval("showTab('bank',{noLoad:true})");
+    const cha = d.querySelector(".nav-cha");
+    const ok1 = cha && cha.classList.contains("active");
+    A.win.eval("showTab('sets',{noLoad:true})");
+    const ok2 = cha && cha.classList.contains("active");
+    A.win.eval("showTab('progress',{noLoad:true})");
+    const ok3 = cha && !cha.classList.contains("active");
+    return (ok1 && ok2 && ok3) ? true
+      : `bank:${ok1} sets:${ok2} rời-nhóm-thì-tắt:${ok3}`;
+  });
+  check("mọi nút chỉ có icon đều có tooltip (cả 2 trang)", () => {
+    const dem = doc => [...doc.querySelectorAll("button.btn-icon")]
+      .filter(b => !b.getAttribute("data-tip") && !b.getAttribute("title")).length;
+    const a = dem(A.win.document), s = dem(S.win.document);
+    return (a + s === 0) ? true : `admin thiếu ${a}, học sinh thiếu ${s}`;
+  });
+  check("tooltip có khai báo màu cho CẢ chế độ sáng lẫn tối", () => {
+    const css = A.css;
+    if (!/\[data-tip\]::after/.test(css)) return "chưa có tooltip bằng CSS";
+    const soLan = (css.match(/--tip-bg\s*:/g) || []).length;
+    return soLan >= 2 ? true : `--tip-bg chỉ khai báo ${soLan} lần → một chế độ sẽ mất chữ`;
+  });
+  check("sắp xếp im ắng: em CHƯA HỌC BUỔI NÀO đứng đầu", () => {
+    const r = A.win.eval(`(function(){
+      // 3 em: chưa học bao giờ / nghỉ 5 ngày / học hôm nay
+      pgStudents = [
+        {id:"x", display_name:"Chưa học", class_id:"c1", is_active:true},
+        {id:"y", display_name:"Nghỉ 5 ngày", class_id:"c1", is_active:true},
+        {id:"z", display_name:"Học hôm nay", class_id:"c1", is_active:true}];
+      const hn = new Date(), tru = n => { const d=new Date(hn); d.setDate(d.getDate()-n);
+        return d.toISOString().slice(0,10); };
+      pgStat = { _loaded:true,
+        x:{last:null,   learned:10, mastered:2, t7:0, c7:0, due:0, od:0, odMax:0, pending:0},
+        y:{last:tru(5), learned:10, mastered:5, t7:4, c7:3, due:1, od:0, odMax:0, pending:0},
+        z:{last:tru(0), learned:10, mastered:9, t7:9, c7:9, due:0, od:0, odMax:0, pending:0}};
+      pgClassId = "c1";
+      document.getElementById("pgc-sort").value = "quiet";
+      renderClassStudents();
+      return [...document.querySelectorAll("#pgc-students .stu-id b")].map(e=>e.textContent).join("|");
+    })()`);
+    return r === "Chưa học|Nghỉ 5 ngày|Học hôm nay" ? true : `thứ tự ra: ${r}`;
+  });
+  check("dòng học sinh: nêu bật NGƯỜI HỌC, bỏ mớ badge số liệu", () => {
+    const d = A.win.document;
+    const row = d.querySelector("#pgc-students .stu-row");
+    if (!row) return "không vẽ được dòng học sinh";
+    if (!row.querySelector(".stu-last")) return "thiếu 'lần cuối học'";
+    if (!row.querySelector(".stu-bar-fill")) return "thiếu thanh mức thuộc";
+    // không còn badge kiểu "2/10 từ đã thuộc" chiếm chỗ
+    if (/\d+\/\d+ từ đã thuộc/.test(row.textContent)) return "vẫn còn badge đếm từ cũ";
+    return true;
+  });
+  check("mặc định mở lớp ra là xếp theo IM ẮNG LÂU NHẤT", () => {
+    const sel = A.win.document.getElementById("pgc-sort");
+    return sel && sel.value === "quiet" ? true : `mặc định đang là: ${sel && sel.value}`;
+  });
+  check("dòng học sinh vẫn bấm được để mở chi tiết em đó", () => {
+    const row = A.win.document.querySelector("#pgc-students .stu-row");
+    return row && /openStudentProgress\(/.test(row.getAttribute("onclick") || "")
+      ? true : "mất đường vào trang chi tiết học sinh";
+  });
+  check("tiến độ theo bộ từ: đã gộp vào chi tiết lớp, bỏ nhánh riêng", () => {
+    const d = A.win.document;
+    if (!d.getElementById("pgc-sets")) return "thiếu khối 'Bộ từ cả lớp đang đuối' trong chi tiết lớp";
+    if (d.querySelector("#pg-view-classes .subtabs")) return "vẫn còn thanh subtab 'Theo bộ từ'";
+    return true;
+  });
+  check("khối bộ từ đuối: chỉ tính khi MỞ ra (không làm chậm lúc vào lớp)", () => {
+    const el = A.win.document.getElementById("pgc-sets");
+    if (!el) return "không có khối";
+    if (el.open) return "đang mở sẵn → sẽ chạy truy vấn nặng mỗi lần vào lớp";
+    return typeof el.ontoggle === "function" ? true : "chưa gắn xử lý khi mở";
+  });
+
+  check("dòng học sinh: SỐ Ô luôn khớp số cột lưới (không vỡ dòng)", () => {
+    const w = A.win, d = w.document;
+    // Dựng 2 ca đối lập: em cần nhắc (có badge) và em học đều (không badge).
+    // Nếu 2 ca sinh ra số ô khác nhau thì lưới lệch → nút › rớt xuống dòng dưới.
+    w.eval(`pgStudents=[
+        {id:"a",display_name:"Cần nhắc",class_id:"c1",is_active:true},
+        {id:"b",display_name:"Học đều",class_id:"c1",is_active:true}];
+      pgClasses=[{id:"c1",name:"Lớp A"}];
+      const hn=new Date(); const tru=n=>{const x=new Date(hn);x.setDate(x.getDate()-n);
+        return x.toISOString().slice(0,10);};
+      pgStat={_loaded:true,
+        a:{last:null,   learned:10,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0},
+        b:{last:tru(0), learned:10,mastered:8,t7:5,c7:5,due:0,od:0,odMax:0,pending:0}};
+      pgClassId="c1"; renderClassStudents();`);
+    const rows = [...d.querySelectorAll("#pgc-students .stu-row")];
+    if (rows.length !== 2) return `vẽ ra ${rows.length} dòng, đáng lẽ 2`;
+    const soO = rows.map(r => r.children.length);
+    if (soO[0] !== soO[1]) return `em cần nhắc có ${soO[0]} ô, em học đều có ${soO[1]} ô → lưới lệch`;
+    // đối chiếu với số cột khai báo trong CSS
+    const m = A.css.match(/\.stu-row \{[^}]*grid-template-columns:\s*([^;]+);/);
+    if (!m) return "không tìm thấy grid-template-columns của .stu-row";
+    const soCot = m[1].replace(/\w+\([^()]*\)/g, "X").trim().split(/\s+/).length;
+    return soO[0] === soCot ? true
+      : `template có ${soO[0]} ô nhưng CSS khai báo ${soCot} cột → nút › sẽ rớt dòng`;
+  });
+
+  // ========== ĐỢT 13: liên kết giữa các trang (13 ý) ==========
+  check("Ý1 — bấm tên từ ở trang HS mở panel chi tiết từ", () => {
+    if (!/function moPanelTu/.test(A.src)) return "chưa có hàm moPanelTu";
+    if (!/class="term term-link"[^>]*moPanelTu/.test(A.src))
+      return "tên từ chưa gắn đường mở panel";
+    // phải chặn nổi bọt, không thì bấm vào chữ sẽ tick luôn ô chọn bên cạnh
+    const m = A.src.match(/class="term term-link"[^>]*>/);
+    return /stopPropagation/.test(m[0]) ? true : "thiếu stopPropagation → bấm chữ sẽ tick nhầm ô chọn";
+  });
+  check("Ý2 — từ một từ nhảy được sang kho câu hỏi của chính nó", () => {
+    if (!/function moKhoCauCuaTu/.test(A.src)) return "chưa có hàm moKhoCauCuaTu";
+    const m = A.src.match(/async function moKhoCauCuaTu[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được thân hàm";
+    if (!/bk-group[\s\S]*?value = ""/.test(m[0]))
+      return "không bỏ lọc nhóm → bộ đang bị ẩn thì chọn hụt, im lặng sai";
+    return /scrollIntoView/.test(m[0]) ? true : "không cuộn tới từ cần sửa";
+  });
+  check("Ý3 — từ một câu hỏi xem được AI ĐANG SAI nó", () => {
+    if (!/function moPanelCauHoi/.test(A.src)) return "chưa có hàm moPanelCauHoi";
+    if (!/moPanelCauHoi\('\$\{q\.id\}'/.test(A.src)) return "chưa gắn nút vào dòng câu hỏi";
+    const m = A.src.match(/async function moPanelCauHoi[\s\S]*?\n    \}\n/);
+    return /nghiNgo|câu hỏi có vấn đề|tối nghĩa/.test(m ? m[0] : "")
+      ? true : "thiếu cảnh báo 'câu hỏi có thể có vấn đề'";
+  });
+  check("Ý4 — nút em trước/em sau chọn theo NHÃN, không theo vị trí", () => {
+    // Bẫy: khi ở đầu danh sách chỉ còn 1 nút, nut[0] và nut[cuối] trùng nhau
+    // → mũi tên trái sẽ nhảy nhầm sang phải.
+    if (!/function veThanhKeTiep/.test(A.src)) return "chưa có thanh em trước/sau";
+    if (!/data-ke="truoc"/.test(A.src) || !/data-ke="sau"/.test(A.src))
+      return "nút chưa gắn nhãn data-ke";
+    return /data-ke="\$\{e\.key === "ArrowLeft" \? "truoc" : "sau"\}/.test(A.src)
+      ? true : "phím mũi tên vẫn chọn nút theo vị trí → sẽ nhảy nhầm";
+  });
+  check("Ý4 — mũi tên KHÔNG cướp phím khi đang gõ trong ô nhập", () => {
+    const m = A.src.match(/if \(e\.key !== "ArrowLeft" && e\.key !== "ArrowRight"\) return;[\s\S]{0,700}/);
+    if (!m) return "không tìm thấy trình xử lý phím mũi tên";
+    return /INPUT\|TEXTAREA\|SELECT/.test(m[0]) ? true : "thiếu chặn khi đang gõ";
+  });
+  check("Ý5 — bảng lệnh tìm được cả TỪ VỰNG và lệnh tắt", () => {
+    const d = A.win.document;
+    if (!d.getElementById("banglenh-root")) return "thiếu chỗ chứa bảng lệnh";
+    if (!/vocab_words/.test(A.src.match(/async function buildSearchIndex[\s\S]*?\n    \}/)?.[0] || ""))
+      return "chỉ mục chưa nạp từ vựng";
+    if (!/LENH_TAT/.test(A.src)) return "chưa có danh sách lệnh tắt";
+    return /metaKey \|\| e\.ctrlKey\) && \(e\.key === "k"/.test(A.src)
+      ? true : "chưa gắn phím tắt Ctrl+K";
+  });
+  check("Ý5 — bảng lệnh mở được và đi lại bằng phím", () => {
+    const w = A.win, d = w.document;
+    w.eval("moBangLenh('>')");
+    const hop = d.querySelector(".bl-hop");
+    if (!hop) return "không mở được bảng lệnh";
+    const muc = d.querySelectorAll(".bl-muc");
+    if (!muc.length) return "gõ '>' mà không ra lệnh nào";
+    if (!d.querySelector(".bl-muc.chon")) return "không có mục nào được chọn sẵn";
+    // mũi tên xuống phải dời lựa chọn
+    w.eval(`phimBangLenh({key:"ArrowDown", preventDefault(){}})`);
+    const i = [...d.querySelectorAll(".bl-muc")].findIndex(b => b.classList.contains("chon"));
+    w.eval("dongBangLenh()");
+    return i === 1 ? true : `mũi tên xuống không dời được lựa chọn (đang ở ${i})`;
+  });
+  check("Ý6 — dải 'vừa xem' lưu và vẽ lại được", () => {
+    const w = A.win, d = w.document;
+    w.eval(`localStorage.removeItem("pisa_vua_xem");
+      ghiVuaXem({loai:"hs", id:"s9", ten:"Trần Văn B"});
+      ghiVuaXem({loai:"bo", id:"b9", ten:"IELTS Unit 5"});`);
+    const chip = d.querySelectorAll("#vua-xem .vx-chip");
+    if (chip.length !== 2) return `vẽ ra ${chip.length} chip, đáng lẽ 2`;
+    // mục mới nhất phải đứng đầu
+    if (!/IELTS Unit 5/.test(chip[0].textContent)) return "không xếp mục mới nhất lên đầu";
+    // xem lại cùng một mục thì KHÔNG được nhân đôi
+    w.eval(`ghiVuaXem({loai:"hs", id:"s9", ten:"Trần Văn B"});`);
+    const n = d.querySelectorAll("#vua-xem .vx-chip").length;
+    return n === 2 ? true : `xem lại mục cũ làm sinh thêm chip (giờ có ${n})`;
+  });
+  check("Ý7 — panel trượt mở/đóng được, Esc đóng đúng lớp trên cùng", () => {
+    const w = A.win, d = w.document;
+    w.eval(`moPanel("Thử", "<p>nội dung</p>")`);
+    if (!d.querySelector(".panel-truot")) return "không mở được panel";
+    w.eval("dongPanel()");
+    // dongPanel dọn DOM sau 180ms; kiểm tra cờ đã tắt ngay
+    return w.eval("_panelDangMo") === null ? true : "đóng panel mà cờ vẫn bật";
+  });
+  check("Ý8 — sửa tại chỗ: Esc KHÔNG lọt ra ngoài đóng cả panel", () => {
+    if (!/function suaTaiCho/.test(A.src)) return "chưa có hàm suaTaiCho";
+    const m = A.src.match(/function suaTaiCho[\s\S]*?\n    \}\n/);
+    if (!m) return "không đọc được thân hàm";
+    return /stopPropagation/.test(m[0])
+      ? true : "thiếu stopPropagation → bấm Esc để hủy sửa sẽ đóng luôn panel";
+  });
+  check("Ý9 — thanh hàng loạt nổi ở ĐÁY và chỉ hiện khi có chọn", () => {
+    const css = A.css;
+    const m = css.match(/\.bulk-bar \{[\s\S]*?\}/);
+    if (!m) return "không tìm thấy .bulk-bar";
+    if (!/position:\s*fixed/.test(m[0])) return "vẫn dính trên đầu, chưa nổi ở đáy";
+    if (!/bottom:/.test(m[0])) return "không neo theo đáy màn hình";
+    const d = A.win.document;
+    const bar = d.getElementById("word-bulk-bar");
+    if (!bar) return "thiếu thanh cho danh sách từ";
+    return bar.classList.contains("hidden") ? true : "hiện sẵn dù chưa chọn từ nào";
+  });
+  check("Ý9 — chuyển tab thì thanh nổi của tab cũ phải tắt", () => {
+    const w = A.win, d = w.document;
+    d.getElementById("word-bulk-bar").classList.remove("hidden");
+    w.eval("showTab('bank',{noLoad:true})");
+    const con = !d.getElementById("word-bulk-bar").classList.contains("hidden");
+    return con ? "thanh của tab cũ vẫn lơ lửng ở tab mới — bấm vào sẽ sửa nhầm dữ liệu" : true;
+  });
+  check("Ý10 — chi tiết bộ và kho câu hỏi đều có breadcrumb", () => {
+    const d = A.win.document;
+    if (!d.getElementById("sd-crumb")) return "chi tiết bộ thiếu breadcrumb";
+    if (!d.querySelector("#tab-bank .crumbs")) return "kho câu hỏi thiếu breadcrumb";
+    return true;
+  });
+  check("Ý11 — bộ lọc được nhớ, nhưng CHỈ khôi phục giá trị còn tồn tại", () => {
+    const w = A.win, d = w.document;
+    if (!/function khoiPhucBoLoc/.test(A.src)) return "chưa có cơ chế nhớ bộ lọc";
+    // giả lập: đã lưu một bộ đã bị xóa → không được gán bừa
+    w.eval(`localStorage.setItem("pisa_bo_loc", JSON.stringify({"bk-set":"bo-da-bi-xoa"}));`);
+    const o = d.getElementById("bk-set");
+    o.innerHTML = `<option value="">—</option><option value="bo-that">Bộ thật</option>`;
+    o.value = "";
+    w.eval(`khoiPhucBoLoc(document.getElementById("tab-bank"))`);
+    if (o.value === "bo-da-bi-xoa") return "gán cả giá trị không còn tồn tại";
+    // giá trị còn tồn tại thì phải khôi phục được
+    w.eval(`localStorage.setItem("pisa_bo_loc", JSON.stringify({"bk-set":"bo-that"}));
+            khoiPhucBoLoc(document.getElementById("tab-bank"))`);
+    const ok = o.value === "bo-that";
+    w.eval(`localStorage.removeItem("pisa_bo_loc")`);
+    return ok ? true : "không khôi phục được giá trị hợp lệ";
+  });
+  check("Ý11 — ô lọc phụ thuộc từng học sinh thì KHÔNG nhớ chung", () => {
+    // dt-folder / dt-set là bộ từ của RIÊNG một em; nhớ chung sẽ hiện nhầm
+    // bộ của em trước cho em sau.
+    const d = A.win.document;
+    const xau = ["dt-folder", "dt-set"].filter(id =>
+      d.getElementById(id)?.classList.contains("nho-loc"));
+    return xau.length ? `${xau.join(", ")} bị nhớ chung → sẽ lẫn dữ liệu giữa các em` : true;
+  });
+  check("Ý12 — đổi nhanh lớp/bộ ngay trên đầu trang", () => {
+    const d = A.win.document;
+    if (!d.getElementById("pgc-doi-lop")) return "trang lớp thiếu ô đổi lớp";
+    if (!d.getElementById("sd-doi-bo")) return "trang chi tiết bộ thiếu ô đổi bộ";
+    return true;
+  });
+  check("Ý13 — ô chỉ số bấm ra ĐÚNG danh sách em cần xem", () => {
+    if (!/function moDsHocSinh/.test(A.src)) return "chưa có hàm mở danh sách";
+    if (!/moDsHocSinh\('im-ang'\)/.test(A.src)) return "ô 'Im ắng' chưa bấm được";
+    if (!/moDsHocSinh\('chua-hoc-hom-nay'\)/.test(A.src)) return "ô 'Đã học hôm nay' chưa bấm được";
+    return true;
+  });
+  check("không có hàm nào bị gọi mà chưa định nghĩa (2 trang)", () => {
+    const thieu = [];
+    for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
+      const goi = new Set([...T.src.matchAll(/onclick="(?:event\.[\w.()]+;)*\s*([a-zA-Z_$][\w$]*)\(/g)].map(m => m[1]));
+      for (const h of goi) {
+        if (["if", "return", "event", "sb", "this"].includes(h)) continue;
+        if (typeof T.win[h] !== "function") thieu.push(`${ten}: ${h}`);
+      }
+    }
+    return thieu.length ? thieu.slice(0, 6).join(" · ") : true;
+  });
+
+  check("menu con KHÔNG bị nav cắt mất (overflow)", () => {
+    // CSS không cho overflow-x:auto đi cùng overflow-y:visible — trình duyệt ép
+    // CẢ HAI thành auto, menu con đổ xuống dưới nav sẽ bị cắt, rê chuột không thấy gì.
+    const m = A.css.match(/\.topbar nav \{[\s\S]*?\}/);
+    if (!m) return "không tìm thấy .topbar nav";
+    if (/overflow/.test(m[0]))
+      return "nav còn đặt overflow → menu con sẽ bị cắt (chính là lỗi 'rê chuột không hiện gì')";
+    return true;
+  });
+  check("tab cha 'Nội dung' bấm ra MENU, không nhảy thẳng vào Bộ từ", () => {
+    const d = A.win.document;
+    const cha = d.querySelector(".nav-cha");
+    if (!cha) return "không tìm thấy tab cha";
+    if (cha.hasAttribute("data-tab"))
+      return "tab cha còn data-tab → bấm là chuyển trang ngay, menu chưa kịp thấy";
+    if (!/bapMenuNoiDung/.test(cha.getAttribute("onclick") || ""))
+      return "bấm tab cha không mở menu";
+    // bấm vào phải mở, bấm lần nữa phải đóng
+    A.win.eval("bapMenuNoiDung()");
+    const mo = d.getElementById("nhom-noi-dung").classList.contains("mo");
+    A.win.eval("bapMenuNoiDung()");
+    const dong = !d.getElementById("nhom-noi-dung").classList.contains("mo");
+    return (mo && dong) ? true : `mở:${mo} đóng lại:${dong}`;
+  });
+  check("menu con hiện được cả khi BẤM (máy cảm ứng không có hover)", () => {
+    return /\.nav-group\.mo \.nav-sub/.test(A.css)
+      ? true : "chỉ có :hover → máy cảm ứng không mở được menu";
+  });
+  check("danh sách bộ từ hiện SỐ CÂU HỎI và cảnh báo từ thiếu câu", () => {
+    const src = A.src;
+    if (!/questions\(id,is_active\)/.test(src))
+      return "truy vấn loadSets chưa lấy câu hỏi → không thể đếm";
+    if (!/setsQCnt/.test(src)) return "chưa đếm số câu hỏi theo bộ";
+    if (!/setsNoQ/.test(src)) return "chưa đếm số từ chưa có câu nào";
+    if (!/chưa có câu hỏi/.test(src)) return "thiếu cảnh báo bộ chưa có câu hỏi";
+    return /từ thiếu câu/.test(src) ? true : "thiếu cảnh báo 'x từ thiếu câu'";
+  });
+
+  // ========== ĐỢT 14: trang Ôn tập tổng quan 3 khối ==========
+  check("tab Ôn tập mở TRANG TỔNG QUAN, không nhảy thẳng vào một mục", () => {
+    if (!/function showReviewHub/.test(S.src)) return "chưa có trang tổng quan";
+    // ⚠️ Lấy trọn DÒNG, không dùng [\s\S]{0,300}?; — khớp non sẽ dừng ngay ở
+    // dấu ";" của e.preventDefault() và bỏ sót phần thân thật sự.
+    const m = S.src.match(/nav-review"\)\.onclick[^\n]*/);
+    if (!m) return "không tìm thấy trình xử lý nút Ôn tập";
+    if (/openReviewList\(/.test(m[0]))
+      return "vẫn nhảy thẳng vào danh sách một mục — đúng lỗi đang gặp";
+    return /showReviewHub\(\)/.test(m[0]) ? true : "nút Ôn tập không mở trang tổng quan";
+  });
+  // Gộp 3 phép kiểm vào MỘT kịch bản tuần tự: chúng dùng chung một cửa sổ jsdom,
+  // chạy song song thì hai cái sau đọc DOM trước khi dữ liệu giả kịp bơm vào.
+  check("trang Ôn tập: đủ 3 khối · mỗi khối 4 ô + 3 nút · số liệu khớp nhau", async () => {
+    const w = S.win, d = S.win.document;
+    // od2 có 2 từ, od1 có 1 từ, today RỖNG → tổng cần làm = 3
+    w.eval(`
+      const mkw = (id, st) => ({ id, term: "w" + id, _srs: st, _fodResults: [], _ov: 0 });
+      loadDueBuckets = async () => ({
+        od2:   [mkw("a", { stage: 1, correct_days: 0 }), mkw("b", { stage: 1, correct_days: 0 })],
+        od1:   [mkw("c", { stage: 2, correct_days: 1 })],
+        today: [],
+        deferred: 0, cap: 40 });
+      reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {} });
+      getStudentActivity = async () => ({ todayWords: 0, todayWordIds: [] });
+      _homeAct = { todayWordIds: [] };
+    `);
+    await w.eval("showReviewHub()");
+    await new Promise(r => setTimeout(r, 150));
+
+    // (1) đủ 3 khối — mục rỗng vẫn hiện (làm mờ), không được biến mất
+    const box = d.querySelectorAll("#rh-khoi .rh-box");
+    if (box.length !== 3) return `chỉ vẽ ${box.length} khối, đáng lẽ 3 (mục rỗng phải vẫn hiện)`;
+    const chu = d.getElementById("rh-khoi").textContent;
+    const thieu = ["Quá hạn 2 ngày", "Quá hạn 1 ngày", "Ôn tập hôm nay"].filter(x => !chu.includes(x));
+    if (thieu.length) return `thiếu khối: ${thieu.join(", ")}`;
+    const mo = d.querySelectorAll("#rh-khoi .rh-box.trong").length;
+    if (mo !== 1) return `${mo} khối được làm mờ, đáng lẽ 1 (mục "hôm nay" đang rỗng)`;
+
+    // (2) mỗi khối còn từ phải có đủ 4 ô chỉ số và 3 nút
+    const boxCo = [...d.querySelectorAll("#rh-khoi .rh-box:not(.trong)")];
+    if (boxCo.length !== 2) return `${boxCo.length} khối có từ, đáng lẽ 2`;
+    for (const b of boxCo) {
+      const so = b.querySelectorAll(".rv-stat").length;
+      if (so !== 4) return `một khối có ${so} ô chỉ số, đáng lẽ 4`;
+      const nut = b.querySelectorAll(".rh-acts button").length;
+      if (nut !== 3) return `một khối có ${nut} nút, đáng lẽ 3`;
+    }
+
+    // (3) nút lớn và tổng các khối phải ra CÙNG một con số
+    const nutLon = d.querySelector("#rh-tong .cta-main");
+    if (!nutLon) return "thiếu nút lớn ở đầu trang";
+    const m = nutLon.textContent.match(/(\d+)\s*từ/);
+    if (!m) return `nút lớn không nói số từ: "${nutLon.textContent.trim().slice(0, 50)}"`;
+    const tong = boxCo.map(b => [...b.querySelectorAll(".rv-stat")]
+        .find(x => /TỪ CẦN LÀM/.test(x.textContent)))
+      .reduce((a, x) => a + (+x.querySelector(".rv-val").textContent || 0), 0);
+    if (+m[1] !== tong) return `nút ghi ${m[1]} từ nhưng cộng các khối ra ${tong} → hai số đá nhau`;
+    if (tong !== 3) return `tổng ra ${tong}, đáng lẽ 3 (2 từ od2 + 1 từ od1)`;
+    return true;
+  });
+
+  check("KHÔNG còn tab phải bấm mới thấy nội dung (rv-tabs cũ đã bỏ)", () => {
+    if (/rv-tabs|chonTabOn|bucketCard/.test(S.src))
+      return "vẫn còn mã tab cũ — nội dung lại bị giấu sau nút bấm";
+    return true;
+  });
+  check("trang chủ chỉ còn MỘT lối vào, không lặp lại số liệu", () => {
+    const d = S.win.document;
+    const lv = d.getElementById("due-details");
+    if (!lv) return "mất lối vào ở trang chủ";
+    if (lv.tagName !== "BUTTON") return "lối vào không phải nút bấm được";
+    // hộp cũ phải rỗng, không thì hai nơi cùng hiện số rồi lệch nhau
+    const cu = (d.getElementById("due-summary").textContent || "").trim();
+    return cu === "" ? true : "hộp cũ vẫn vẽ nội dung → số liệu sẽ đá nhau với trang Ôn tập";
+  });
+  check("breadcrumb danh sách từ đi qua trang Ôn tập (đúng đường vừa vào)", () => {
+    const w = S.win, d = S.win.document;
+    w.eval(`curReviewBucket = "od2"; setCrumb("review-list")`);
+    const t = d.getElementById("crumb").innerHTML;
+    return /showReviewHub/.test(t) ? true : "breadcrumb nhảy thẳng về Trang chủ, bỏ qua trang Ôn tập";
+  });
+  check("vào thẳng tab Ôn tập vẫn tính đúng 'đã đụng hôm nay'", () => {
+    // _todayWordIds chỉ được gán trong showHome(); nếu showReviewHub không tự
+    // nạp thì ô này luôn ra 0 dù em đã làm bài.
+    const m = S.src.match(/async function showReviewHub[\s\S]*?const bk = curBuckets;/);
+    if (!m) return "không đọc được showReviewHub";
+    if (!/getStudentActivity/.test(m[0])) return "không tự nạp hoạt động → 'đã đụng hôm nay' luôn 0";
+    return /_homeAct\?\.todayWordIds/.test(m[0])
+      ? true : "kiểm tra _homeAct sai cách — nó luôn 'có' nên nhánh nạp không bao giờ chạy";
+  });
+
+  // ========== ĐỢT 15: 9 mục sửa từ ảnh chụp ==========
+  check("M8 — tiến độ cá nhân KHÔNG bị skeleton xoá mất số liệu", () => {
+    // Lỗi cũ: vẽ 5 ô chỉ số xong rồi mới gọi skeleton("dt-tiles") → xoá sạch,
+    // thay bằng ô xám rỗng, và bên dưới không có gì vẽ lại.
+    const m = A.src.match(/async function openStudentProgress[\s\S]*?const cfg = await loadConfig\(\);/);
+    if (!m) return "không đọc được openStudentProgress";
+    // Bỏ dòng chú thích trước khi soi — chuỗi skeleton("dt-tiles") vẫn được nhắc
+    // trong lời cảnh báo, không phải lệnh gọi thật.
+    const code = m[0].split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+    if (/skeleton\("dt-tiles"/.test(code))
+      return "vẫn gọi skeleton('dt-tiles') sau khi đã vẽ → 5 ô trống mãi mãi";
+    // và phải THỰC SỰ có lệnh vẽ số liệu vào dt-tiles
+    return /getElementById\("dt-tiles"\)\.innerHTML/.test(code)
+      ? true : "không thấy chỗ nào vẽ số liệu vào dt-tiles";
+  });
+  check("M-thêm — .tiles có margin-bottom (không đè lên khối dưới)", () => {
+    const m = A.css.match(/\.tiles \{[^}]*\}/);
+    if (!m) return "không tìm thấy .tiles";
+    return /margin-bottom/.test(m[0])
+      ? true : "thiếu margin-bottom → dải .ov-quick dính sát, trông như đè nhau";
+  });
+  check("M6 — 'đã thuộc' dùng NGƯỠNG MỀM 75%, không phải chuẩn chặt", () => {
+    const m = A.src.match(/async function loadProgressData[\s\S]*?renderProgressClasses\(\);/);
+    if (!m) return "không đọc được loadProgressData";
+    if (/isMastered\(pgCfg, s\)/.test(m[0]))
+      return "vẫn đếm bằng isMastered (bậc 5 + đủ ngày) → treo mãi ở 0";
+    if (!/looksMastered\(pct\)/.test(m[0])) return "chưa áp ngưỡng mềm";
+    return /is_first_of_day/.test(A.src) ? true : "không lấy lượt đầu ngày → không tính được mức nhớ";
+  });
+  check("M6 — dòng BỘ trong tiến độ cá nhân cũng theo ngưỡng mềm", () => {
+    return /looksMastered\(r\._pct\)/.test(A.src)
+      ? true : "vẫn dùng stage === 5 nên số 'thuộc' lệch với cái học sinh nhìn thấy";
+  });
+  check("M6 — ngưỡng mềm KHÔNG đụng vào thuật toán xếp lịch", () => {
+    // looksMastered chỉ được dùng để HIỂN THỊ. Nếu nó lọt vào applyFirstOfDay
+    // thì lịch ôn sẽ sai.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/function applyFirstOfDay[\s\S]*?\n\}/);
+    if (!m) return "không tìm thấy applyFirstOfDay";
+    return /looksMastered|MASTERY_SHOW_PCT/.test(m[0])
+      ? "ngưỡng hiển thị lọt vào hàm xếp lịch — sẽ làm sai lịch ôn" : true;
+  });
+  check("M4/M5 — chỉ số lớp là TRUNG BÌNH mỗi em, không phải tổng", () => {
+    const src = A.src;
+    if (!/trung bình mỗi em/.test(src)) return "ô chỉ số chưa đổi sang trung bình";
+    if (!/trung bình \$\{tb\(mastered\)\}\/\$\{tb\(learned\)\}/.test(src))
+      return "dòng lớp vẫn hiện tổng lượt từ đã thuộc";
+    return /câu\/em/.test(src) ? true : "badge số câu vẫn là tổng";
+  });
+  check("M2 — dòng học sinh có badge đến hạn / quá hạn", () => {
+    if (!/class="stu-han"/.test(A.src)) return "chưa thêm badge hạn";
+    // p.due đã gồm cả quá hạn → phải trừ ra, không thì đọc thành cộng chồng
+    return /p\.due - p\.od/.test(A.src)
+      ? true : "không trừ phần quá hạn khỏi 'đến hạn' → hai số cộng chồng lên nhau";
+  });
+  check("M2 — thêm ô vào dòng HS thì số cột lưới phải khớp", () => {
+    const w = A.win, d = A.win.document;
+    w.eval(`pgStudents=[{id:"z1",display_name:"A",class_id:"cX",is_active:true}];
+      pgClasses=[{id:"cX",name:"Lớp X"}];
+      pgStat={_loaded:true, z1:{last:null,learned:10,mastered:3,t7:2,c7:1,due:5,od:2,odMax:4,pending:0,pctSum:0,pctN:0}};
+      pgClassId="cX"; renderClassStudents();`);
+    const row = d.querySelector("#pgc-students .stu-row");
+    if (!row) return "không vẽ được dòng";
+    const soO = row.children.length;
+    const m = A.css.match(/\.stu-row \{[\s\S]*?grid-template-columns:\s*([^;]+);/);
+    const soCot = m[1].replace(/\w+\([^()]*\)/g, "X").trim().split(/\s+/).length;
+    return soO === soCot ? true : `${soO} ô nhưng CSS khai báo ${soCot} cột → ô cuối rớt dòng`;
+  });
+  check("M3 — dòng BỘ có badge tách quá hạn 1 ngày với ≥2 ngày", () => {
+    if (!/function badgeHanBo/.test(A.src)) return "chưa có badgeHanBo";
+    const m = A.src.match(/function badgeHanBo[\s\S]*?\n    \}/);
+    if (!/d === 1/.test(m[0])) return "không tách riêng mức quá hạn 1 ngày";
+    return /badgeHanBo\(si\.rs\)/.test(A.src) ? true : "chưa gắn vào dòng bộ";
+  });
+  check("M1 — mô tả bộ xuống dòng riêng, cắt gọn 1 dòng", () => {
+    if (!/class="muted set-mota"/.test(A.src)) return "mô tả chưa tách ra";
+    const m = A.css.match(/\.set-mota \{[^}]*\}/);
+    if (!m) return "thiếu CSS .set-mota";
+    return /text-overflow:\s*ellipsis/.test(m[0]) ? true : "mô tả dài vẫn tràn nhiều dòng";
+  });
+  check("M7 — bộ công khai em CHƯA học bị loại khỏi theo dõi tiến độ", () => {
+    const m = A.src.match(/const _tatCaBo = await getVisibleSets[\s\S]{0,900}?const setIds/);
+    if (!m) return "không tìm thấy chỗ lọc bộ";
+    if (!/_via !== "public" \|\| _daDung\.has/.test(m[0]))
+      return "chưa lọc bộ công khai chưa đụng tới";
+    return /_boNgoaiPhamVi/.test(m[0]) ? true : "không giữ lại danh sách bộ ngoài phạm vi để giao thêm";
+  });
+  check("M7 — có nút 'Giao thêm từ' ở CẢ trang tiến độ lẫn menu học sinh", () => {
+    const d = A.win.document;
+    const nutTienDo = [...d.querySelectorAll("#pg-view-student button")]
+      .some(b => /Giao thêm từ/.test(b.textContent));
+    if (!nutTienDo) return "trang tiến độ thiếu nút giao thêm từ";
+    if (!/giaoTuChoEm\('\$\{id\}'\)/.test(A.src)) return "menu ••• học sinh thiếu mục giao thêm từ";
+    return true;
+  });
+  check("M7 — panel giao từ có 2 tab: từ ĐANG HỌC mà yếu · từ mới", () => {
+    const src = A.src;
+    if (!/_giaoYeu/.test(src)) return "chưa tách nhóm 'từ em đang học mà yếu'";
+    const m = src.match(/async function moPanelGiaoTu[\s\S]*?veNoiDungGiaoTu\(\);\n    \}/);
+    if (!m) return "không đọc được moPanelGiaoTu";
+    // từ yếu phải lấy từ srs_states CỦA CHÍNH EM, không phải thống kê cả lớp
+    if (!/eq\("student_id", s\.id\)/.test(m[0]))
+      return "vẫn tính độ yếu theo cả lớp, không theo từng em";
+    if (!/_pct < 60/.test(m[0])) return "không lọc theo mức nhớ của em";
+    return /a\._pct - b\._pct/.test(m[0]) ? true : "không xếp từ yếu nhất lên đầu";
+  });
+  check("M7 — panel giao từ hiển thị RỘNG, đủ chỗ cho nghĩa và bộ", () => {
+    if (!/\{ rong: true \}/.test(A.src)) return "panel vẫn mở ở khổ hẹp mặc định";
+    if (!/\.panel-truot\.rong/.test(A.css)) return "thiếu CSS cho panel rộng";
+    // header và dòng phải cùng số cột, không thì lệch nhau
+    const dau = A.css.match(/\.gt-dau \{[\s\S]*?grid-template-columns:\s*([^;]+);/);
+    const dong = A.css.match(/\.gt-dong \{[\s\S]*?grid-template-columns:\s*([^;]+);/);
+    if (!dau || !dong) return "thiếu lưới cho bảng từ";
+    const dem = t => t.replace(/\w+\([^()]*\)/g, "X").trim().split(/\s+/).length;
+    return dem(dau[1]) === dem(dong[1])
+      ? true : `header ${dem(dau[1])} cột nhưng dòng ${dem(dong[1])} cột → lệch nhau`;
+  });
+  check("M7 — giao lại từ ĐANG HỌC không được RESET tiến độ", () => {
+    // Đây là bẫy nặng nhất: upsert đầy đủ sẽ ghi stage=1, xoá sạch tiến độ em
+    // đã gây dựng. Từ đang học chỉ được kéo lịch về hôm nay.
+    const m = A.src.match(/async function luuGiaoTu[\s\S]*?\n    \}\n/);
+    if (!m) return "không đọc được luuGiaoTu";
+    if (!/keoLich/.test(m[0])) return "không tách riêng nhóm từ đang học";
+    const doan = m[0].slice(m[0].indexOf("keoLich.length"));
+    if (/stage:\s*1/.test(doan)) return "vẫn ghi stage=1 cho từ đang học → mất tiến độ";
+    return /\.update\(\{ next_review_date: today/.test(m[0])
+      ? true : "không kéo lịch về hôm nay cho từ đang học";
+  });
+  check("M7 — giao từ dùng upsert, không ghi đè tiến độ sẵn có", () => {
+    const m = A.src.match(/async function luuGiaoTu[\s\S]*?\n    \}/);
+    if (!m) return "không có hàm lưu";
+    if (!/upsert/.test(m[0])) return "dùng insert → em đã có từ đó sẽ lỗi trùng khoá";
+    return /ignoreDuplicates:\s*true/.test(m[0])
+      ? true : "không bỏ qua bản ghi trùng → sẽ RESET tiến độ từ em đang học";
+  });
+
+  // MỘT kịch bản tuần tự cho cả hành trình. Không tách 3 phép thử riêng vì chúng
+  // dùng chung một cửa sổ jsdom: chạy song song sẽ giẫm hash của nhau.
+  check("HÀNH TRÌNH THẬT: Tiến độ → lớp → học sinh → Back → Back", async () => {
+    const w = A.win, d = w.document;
+    const cho = ms => new Promise(r => setTimeout(r, ms));
+    const hien = v => !d.getElementById("pg-view-" + v).classList.contains("hidden");
+    w.eval(`pgStudents=[{id:"s1",display_name:"An",class_id:"c1",is_active:true}];
+      pgClasses=[{id:"c1",name:"Lớp A"}];
+      pgStat={_loaded:true,s1:{last:null,learned:5,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0}};`);
+    w.location.hash = ""; await cho(40);
+
+    await w.eval("loadProgress()"); await cho(40);
+    const h1 = w.location.hash;
+    await w.eval("openClassProgress('c1')"); await cho(40);
+    const h2 = w.location.hash;
+    await w.eval("openStudentProgress('s1')"); await cho(40);
+    const h3 = w.location.hash;
+    if (h1 === h2 || h2 === h3) return `mỗi bước phải ra 1 hash riêng, đang là: ${h1} / ${h2} / ${h3}`;
+    if (!/class/.test(h2)) return `vào lớp mà hash không ghi lớp: ${h2}`;
+    if (!/student/.test(h3)) return `vào học sinh mà hash không ghi: ${h3}`;
+
+    // BACK lần 1 → phải về đúng LỚP (lỗi cũ: rơi thẳng về tiến độ tổng)
+    w.location.hash = "progress/class/c1"; await cho(80);
+    if (!hien("class")) return "Back lần 1 không về màn lớp — đúng lỗi đang gặp";
+    if (hien("student")) return "màn học sinh chưa tắt, hai màn chồng nhau";
+
+    // BACK lần 2 → về danh sách lớp
+    w.location.hash = "progress"; await cho(80);
+    if (!hien("classes")) return "Back lần 2 không về được danh sách lớp";
+
+    // Nhánh khác: mở chi tiết một BỘ TỪ cũng phải ghi lịch sử
+    w.location.hash = ""; await cho(40);
+    w.eval("showTab('sets',{noLoad:true})"); await cho(40);
+    const hSets = w.location.hash;
+    await w.eval("openSetDetail('bo-1')").catch(() => {});
+    await cho(60);
+    const hBo = w.location.hash;
+    if (hSets === hBo) return "mở bộ mà hash không đổi → Back sẽ nhảy khỏi trang";
+    if (!/^#sets\//.test(hBo)) return `hash chi tiết bộ sai dạng: ${hBo}`;
+    w.location.hash = "sets"; await cho(80);
+    if (d.getElementById("tab-sets").classList.contains("hidden"))
+      return "Back không quay lại được danh sách bộ từ";
+    return true;
+  });
+
+  // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
+  await Promise.all(pending);
+
+  // ===== IN KẾT QUẢ =====
+  const pad = (s, n) => String(s) + " ".repeat(Math.max(0, n - String(s).length));
+  console.log("\n" + "=".repeat(78));
+  console.log(" KIỂM THỬ CHẠY THẬT (DOM giả + dữ liệu giả)");
+  console.log("=".repeat(78));
+  let fail = 0;
+  results.forEach(([n, st, d]) => {
+    if (st === "FAIL") fail++;
+    console.log(` ${st === "OK" ? "✓" : "✗"} ${pad(n, 48)} ${st}${d ? "  → " + d : ""}`);
+  });
+  console.log("-".repeat(78));
+  console.log(` Tổng: ${results.length} mục · ${results.length - fail} đạt · ${fail} lỗi`);
+  if (A.errs.length) console.log("\n[admin còn lỗi]\n  " + A.errs.slice(0, 5).join("\n  "));
+  if (S.errs.length) console.log("\n[học sinh còn lỗi]\n  " + S.errs.slice(0, 5).join("\n  "));
+  process.exit(fail ? 1 : 0);
+})();

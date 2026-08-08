@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập — PISA Vocab</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f1220">
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container narrow">
+    <div class="login-hero">
+      <div class="logo">📚</div>
+      <h1>PISA <span class="brand-accent">VOCAB</span></h1>
+      <p class="muted">Đăng nhập dành cho học sinh</p>
+    </div>
+    <div class="card" id="box-login">
+      <label>Tên đăng nhập</label>
+      <input id="username" autocomplete="username" placeholder="vd: an.nguyen">
+      <label>Mật khẩu</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
+      <button id="loginBtn" style="width:100%">Đăng nhập</button>
+      <p class="muted" style="text-align:center;margin-top:12px">
+        Chưa có tài khoản? <a href="#" onclick="showBox('reg');return false">Đăng ký tại đây</a><br>
+        Quên mật khẩu? Nhắn thầy/cô để được đặt lại.
+      </p>
+    </div>
+
+    <div class="card hidden" id="box-reg">
+      <h3>📝 Đăng ký tài khoản học sinh</h3>
+      <label>Tên đăng nhập (không dấu, không cách — vd: an.nguyen)</label>
+      <input id="reg-username" autocomplete="off">
+      <label>Tên hiển thị (họ tên đầy đủ)</label>
+      <input id="reg-name" placeholder="vd: Nguyễn Văn An">
+      <label>Lớp của em</label>
+      <select id="reg-class"><option value="">— Chưa biết / để thầy cô xếp sau —</option></select>
+      <label>Mật khẩu (ít nhất 4 ký tự)</label>
+      <input id="reg-pass" type="password">
+      <label>Nhập lại mật khẩu</label>
+      <input id="reg-pass2" type="password">
+      <button id="regBtn" style="width:100%">Tạo tài khoản</button>
+      <p class="muted" style="text-align:center;margin-top:10px"><a href="#" onclick="showBox('login');return false">← Quay lại đăng nhập</a></p>
+    </div>
+
+    <p style="text-align:center"><a href="admin-login.html" class="muted">Trang dành cho giáo viên →</a></p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    if (getStudentSession()) location.href = "hoc-sinh.html";
+    async function doLogin() {
+      const u = document.getElementById("username").value.trim();
+      const p = document.getElementById("password").value;
+      if (!u || !p) return toast("Nhập đủ tên đăng nhập và mật khẩu nhé", true);
+      const btn = document.getElementById("loginBtn");
+      btn.disabled = true; btn.textContent = "Đang kiểm tra...";
+      try {
+        const hash = await sha256(p);
+        const { data: st, error } = await sb.from("students").select("*")
+          .eq("username", u).eq("password_hash", hash).maybeSingle();
+        if (error) throw error;
+        if (!st) return toast("Sai tên đăng nhập hoặc mật khẩu", true);
+        if (!st.is_active) return toast("Tài khoản đang bị khóa — hỏi thầy/cô nhé", true);
+        setStudentSession({ id: st.id, username: st.username, display_name: st.display_name, class_id: st.class_id, level: st.level });
+        location.href = "hoc-sinh.html";
+      } catch (e) {
+        toast("Lỗi kết nối: " + e.message, true);
+      } finally {
+        btn.disabled = false; btn.textContent = "Đăng nhập";
+      }
+    }
+    document.getElementById("loginBtn").onclick = doLogin;
+    document.getElementById("password").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+
+    // ---------- Đăng ký ----------
+    function showBox(which) {
+      document.getElementById("box-login").classList.toggle("hidden", which !== "login");
+      document.getElementById("box-reg").classList.toggle("hidden", which !== "reg");
+      if (which === "reg") loadClassOptions();
+    }
+    let classesLoaded = false;
+    async function loadClassOptions() {
+      if (classesLoaded) return;
+      const { data } = await sb.from("classes").select("id,name").order("name");
+      document.getElementById("reg-class").innerHTML =
+        `<option value="">— Chưa biết / để thầy cô xếp sau —</option>` +
+        (data || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+      classesLoaded = true;
+    }
+    async function doRegister() {
+      const username = document.getElementById("reg-username").value.trim().toLowerCase();
+      const display_name = document.getElementById("reg-name").value.trim();
+      const p1 = document.getElementById("reg-pass").value, p2 = document.getElementById("reg-pass2").value;
+      const class_id = document.getElementById("reg-class").value || null;
+      if (!username || !display_name || !p1) return toast("Nhập đủ các ô nhé", true);
+      if (!/^[a-z0-9._-]{3,}$/.test(username)) return toast("Tên đăng nhập chỉ gồm chữ thường, số, dấu . _ - (từ 3 ký tự)", true);
+      if (p1.length < 4) return toast("Mật khẩu cần ít nhất 4 ký tự", true);
+      if (p1 !== p2) return toast("Hai ô mật khẩu chưa khớp", true);
+      const btn = document.getElementById("regBtn");
+      btn.disabled = true; btn.textContent = "Đang tạo...";
+      try {
+        const { data, error } = await sb.from("students").insert({
+          username, display_name, password_hash: await sha256(p1), password_plain: p1, class_id
+        }).select().single();
+        if (error) return toast(error.message.includes("duplicate") ? "Tên đăng nhập này đã có người dùng — chọn tên khác nhé" : error.message, true);
+        setStudentSession({ id: data.id, username: data.username, display_name: data.display_name, class_id: data.class_id, level: data.level });
+        toast("🎉 Tạo tài khoản thành công!");
+        setTimeout(() => location.href = "hoc-sinh.html", 700);
+      } catch (e) { toast("Lỗi: " + e.message, true); }
+      finally { btn.disabled = false; btn.textContent = "Tạo tài khoản"; }
+    }
+    document.getElementById("regBtn").onclick = doRegister;
+    document.getElementById("reg-pass2").addEventListener("keydown", e => { if (e.key === "Enter") doRegister(); });
+  </script>
+</body>
+</html>

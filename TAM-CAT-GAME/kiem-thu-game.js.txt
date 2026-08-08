@@ -1,0 +1,216 @@
+  // ---- MỤC 3: XP · cấp độ · chuỗi ngày · nhiệm vụ · huy hiệu · game ----
+  check("thưởng: cấp độ tăng dần và không bao giờ tụt", () => {
+    const r = S.win.eval(`(function(){
+      let last = 0, ok = true;
+      for (let xp = 0; xp <= 5000; xp += 17) {
+        const l = levelOf(xp).level;
+        if (l < last) ok = false;
+        last = l;
+      }
+      const a = levelOf(0), b = levelOf(39), c = levelOf(40), d = levelOf(120);
+      return [ok, a.level, b.level, c.level, d.level].join("|");
+    })()`);
+    return r === "true|1|1|2|3" ? true : `ra: ${r} (đáng lẽ true|1|1|2|3)`;
+  });
+  check("thưởng: thanh XP không bao giờ vượt 100%", () => {
+    const r = S.win.eval(`(function(){
+      for (let xp = 0; xp <= 3000; xp += 7) {
+        const l = levelOf(xp);
+        if (l.inLevel >= l.needed || l.inLevel < 0) return "lỗi tại xp=" + xp;
+      }
+      return "ok";
+    })()`);
+    return r === "ok" ? true : r;
+  });
+  check("thưởng: hồ sơ học sinh nạp được", () => {
+    return S.win.eval(`rewardsOn()`) === true ? true : "chưa nạp được hồ sơ thưởng";
+  });
+  check("thưởng: thanh cấp độ hiện trên trang chủ", () => {
+    const bar = sd.querySelector("#rw-bar .rw-bar");
+    return bar && !/NaN|undefined/.test(bar.textContent) ? true : "không thấy thanh cấp độ";
+  });
+  check("thưởng: có đủ 3 nhiệm vụ hằng ngày", () =>
+    sd.querySelectorAll("#rw-quests .quest").length === 3);
+  check("thưởng: tủ huy hiệu mở được, khoá/mở rõ ràng", () => {
+    S.win.eval(`showBadges()`);
+    const items = sd.querySelectorAll(".badge-grid .bg-item");
+    const owned = sd.querySelectorAll(".badge-grid .bg-item.on");
+    S.win.eval(`closeModal && closeModal()`);
+    return items.length >= 10 && owned.length >= 1
+      ? true : `có ${items.length} huy hiệu, ${owned.length} đã mở`;
+  });
+  // Các phép thử phần thưởng dùng CHUNG biến _rw nên phải chạy lần lượt,
+  // không được để lời gọi async của phép thử trước ghi đè _rw của phép thử sau.
+  await Promise.all(pending);
+
+  check("chuỗi ngày: học liền ngày thì +1", () => {
+    const r = S.win.eval(`(function(){
+      _rw = { student_id:"s1", xp:0, streak:4, best_streak:4, last_day:"${ds(-1)}", freezes:1, quests:{} };
+      return JSON.stringify({ gap: daysBetweenStr("${ds(-1)}", todayStr()) });
+    })()`);
+    return JSON.parse(r).gap === 1 ? true : `khoảng cách ngày tính sai: ${r}`;
+  });
+  await check("chuỗi ngày: nghỉ 1 hôm thì TIÊU BĂNG để giữ chuỗi", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rwReady = true; _rwOff = false;
+      _rw = { student_id:"s1", xp:0, streak:6, best_streak:6, last_day:"${ds(-2)}", freezes:1, quests:{} };
+      const out = await touchStreak();
+      // đọc _rw NGAY tại đây, trước khi bất kỳ hàm vẽ nào kịp nạp lại hồ sơ
+      return JSON.stringify({ streak: out.streak, freeze: out.usedFreeze,
+                              left: _rw.freezes, xp: _rw.xp, day: _rw.last_day });
+    })()`);
+    const o = JSON.parse(r);
+    return o.streak === 7 && o.freeze === true && o.left === 0
+      ? true : `ra: ${r} (đáng lẽ chuỗi 7, dùng băng, còn 0)`;
+  });
+  await check("chuỗi ngày: hết băng mà nghỉ thì chuỗi về 1", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rwReady = true; _rwOff = false;
+      _rw = { student_id:"s1", xp:0, streak:6, best_streak:6, last_day:"${ds(-2)}", freezes:0, quests:{} };
+      const out = await touchStreak();
+      return JSON.stringify({ streak: out.streak, lost: out.lost });
+    })()`);
+    const o = JSON.parse(r);
+    return o.streak === 1 && o.lost === true ? true : `ra: ${r}`;
+  });
+  await check("chuỗi ngày: nghỉ dài (5 ngày) thì băng KHÔNG cứu được", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rw = { student_id:"s1", xp:0, streak:9, best_streak:9, last_day:"${ds(-5)}", freezes:2, quests:{} };
+      const out = await touchStreak();
+      return JSON.stringify({ streak: out.streak, freeze: out.usedFreeze, left: _rw.freezes });
+    })()`);
+    const o = JSON.parse(r);
+    return o.streak === 1 && o.freeze === false && o.left === 2
+      ? true : `ra: ${r} (đáng lẽ chuỗi 1, không tiêu băng)`;
+  });
+  await check("chuỗi ngày: học 2 lần trong cùng ngày KHÔNG cộng đôi", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rw = { student_id:"s1", xp:0, streak:3, best_streak:3, last_day: todayStr(), freezes:1, quests:{} };
+      const out = await touchStreak();
+      return JSON.stringify({ streak: out.streak, already: out.already });
+    })()`);
+    const o = JSON.parse(r);
+    return o.streak === 3 && o.already === true ? true : `ra: ${r}`;
+  });
+  await check("nhiệm vụ: xong 1 lần thì không nhận thưởng lần 2", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rw = { student_id:"s1", xp:0, streak:1, best_streak:1, last_day:null, freezes:1, quests:{} };
+      const a = await completeQuest("answer15");
+      const xp1 = _rw.xp;
+      const b = await completeQuest("answer15");
+      return JSON.stringify({ lan1: !!a, lan2: !!b, xp1, xp2: _rw.xp });
+    })()`);
+    const o = JSON.parse(r);
+    return o.lan1 && !o.lan2 && o.xp1 === o.xp2 ? true : `ra: ${r}`;
+  });
+  await check("huy hiệu: không trao trùng 1 huy hiệu 2 lần", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rw = { student_id:"s1", xp:0, streak:5, best_streak:5, last_day:null, freezes:1, quests:{} };
+      // dọn sạch cả bộ nhớ lẫn CSDL giả để phép thử độc lập với các phép thử trước
+      _rwBadges = new Set();
+      await sb.from("student_badges").delete().eq("student_id", "s1");
+      const a = await checkBadges({ sessions:1, learned:0, mastered:0, everClean:false, bestCombo:0 });
+      const b = await checkBadges({ sessions:1, learned:0, mastered:0, everClean:false, bestCombo:0 });
+      return JSON.stringify({ lan1: a.map(x=>x.key).sort(), lan2: b.length });
+    })()`);
+    const o = JSON.parse(r);
+    return o.lan1.includes("streak3") && o.lan1.includes("first") && o.lan2 === 0
+      ? true : `ra: ${r} (lần 2 phải là 0)`;
+  });
+  await check("game: kỷ lục chỉ ghi khi PHÁ được kỷ lục cũ", async () => {
+    const r = await S.win.eval(`(async function(){
+      _rw = { student_id:"s1", xp:0, streak:1, best_streak:1, last_day:null, freezes:1, quests:{}, best_sprint:12, best_lives:8 };
+      const thap = await saveGameRecord("sprint", 9);
+      const cao  = await saveGameRecord("sprint", 20);
+      return JSON.stringify({ thap, cao, cuoi: _rw.best_sprint });
+    })()`);
+    const o = JSON.parse(r);
+    return o.thap.isRecord === false && o.thap.best === 12
+        && o.cao.isRecord === true && o.cuoi === 20 ? true : `ra: ${r}`;
+  });
+  check("game: KHÔNG được đụng vào lịch ôn tập (srs_states)", () => {
+    // toàn bộ mã game không được ghi vào srs_states ở bất kỳ đâu
+    const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    const gameBlock = src.slice(src.indexOf("async function startGame"), src.indexOf("// ---------------- FLASHCARD"));
+    return /srs_states|submitAnswer\s*\(/.test(gameBlock)
+      ? "mã game có đụng tới tiến độ/lịch ôn!" : true;
+  });
+  check("game: lượt chơi bị LOẠI khỏi thống kê tiến độ", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const n = (eng.match(/neq\("exercise_kind",\s*"game"\)/g) || []).length;
+    return n >= 2 ? true : `mới loại game ở ${n} chỗ, cần ít nhất 2`;
+  });
+  check("game: có màn chơi riêng, không chen vào màn học", () =>
+    !!sd.getElementById("view-game") && !!sd.getElementById("game-area"));
+  // ---- chơi thử 1 ván THẬT: bấm nút, trả lời, xem màn kết thúc ----
+  await check("game 3 mạng: chơi được, hiện đủ 3 tim và 4 phương án", async () => {
+    await S.win.eval(`startGame("lives")`);
+    await wait(300);
+    const lives = sd.querySelector("#game-area .g-lives");
+    const opts = sd.querySelectorAll("#game-area .choice");
+    if (!lives) return "không thấy thanh mạng";
+    if (opts.length !== 4) return `có ${opts.length} phương án, đáng lẽ 4`;
+    return (lives.textContent.match(/❤️/g) || []).length === 3
+      ? true : `hiện ${lives.textContent}`;
+  });
+  await check("game 3 mạng: trả lời SAI thì mất 1 tim", async () => {
+    const wrongIdx = S.win.eval(`(function(){
+      const it = game.items[game.i];
+      return it.correct === 0 ? 1 : 0;
+    })()`);
+    S.win.eval(`answerGame(${wrongIdx})`);
+    await wait(1100);
+    return S.win.eval(`game ? game.lives : -1`) === 2
+      ? true : `còn ${S.win.eval(`game ? game.lives : -1`)} mạng, đáng lẽ 2`;
+  });
+  await check("game 3 mạng: trả lời ĐÚNG thì cộng điểm và nối chuỗi", async () => {
+    S.win.eval(`answerGame(game.items[game.i].correct)`);
+    await wait(500);
+    const r = S.win.eval(`game ? JSON.stringify({s:game.score, c:game.combo}) : "null"`);
+    if (r === "null") return "ván kết thúc sớm";
+    const o = JSON.parse(r);
+    return o.s === 1 && o.c === 1 ? true : `điểm ${o.s}, chuỗi ${o.c}`;
+  });
+  await check("game: hết mạng thì dừng ván và hiện kỷ lục", async () => {
+    // bắn sai liên tiếp cho hết mạng
+    for (let k = 0; k < 3; k++) {
+      const on = S.win.eval(`!!game`);
+      if (!on) break;
+      const w = S.win.eval(`game.items[game.i].correct === 0 ? 1 : 0`);
+      S.win.eval(`answerGame(${w})`);
+      await wait(1000);
+    }
+    await wait(400);
+    const txt = sd.getElementById("game-area").textContent;
+    return S.win.eval(`game === null`) && /câu đúng/.test(txt) && !/NaN|undefined/.test(txt)
+      ? true : `màn kết thúc: ${txt.slice(0, 80)}`;
+  });
+  await check("game nước rút: có đồng hồ đếm ngược 60 giây", async () => {
+    await S.win.eval(`startGame("sprint")`);
+    await wait(300);
+    const t = sd.getElementById("g-time");
+    const ok = t && Number(t.textContent) > 0 && Number(t.textContent) <= 60;
+    S.win.eval(`endGame()`);
+    await wait(200);
+    return ok ? true : `đồng hồ hiện: ${t && t.textContent}`;
+  });
+  check("game: dừng ván thì KHÔNG còn đồng hồ chạy ngầm", () =>
+    S.win.eval(`game === null`) ? true : "ván chưa được dọn sạch");
+  await check("game: bỏ ngang giữa chừng cũng dọn sạch đồng hồ", async () => {
+    await S.win.eval(`startGame("sprint")`);
+    await wait(300);
+    if (!S.win.eval(`!!game`)) return "không mở được ván";
+    S.win.eval(`switchView("home")`);      // em bấm về trang chủ giữa ván
+    return S.win.eval(`game === null`) ? true : "rời màn mà đồng hồ vẫn chạy";
+  });
+  await check("game: chơi lại KHÔNG tải lại toàn bộ dữ liệu (có đệm)", async () => {
+    S.win.eval(`_gamePool = null; _gamePoolAt = 0;`);
+    await S.win.eval(`startGame("sprint")`); await wait(300);
+    S.win.eval(`endGame()`); await wait(300);
+    QCOUNT = 0;
+    await S.win.eval(`startGame("sprint")`); await wait(300);
+    const n = QCOUNT;
+    S.win.eval(`endGame()`); await wait(200);
+    return n <= 2 ? true : `ván thứ 2 vẫn gọi mạng ${n} lượt`;
+  });
+

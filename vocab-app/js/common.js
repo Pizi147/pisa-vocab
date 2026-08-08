@@ -1,0 +1,245 @@
+// ============================================================
+// HÀM DÙNG CHUNG — khởi tạo Supabase, hash mật khẩu, phiên đăng nhập
+// ============================================================
+const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
+
+// Mọi thao tác GHI đều tự xoá bộ nhớ đệm truy vấn (cachedFetchAll trong engine3),
+// để không bao giờ hiển thị số liệu cũ sau khi vừa sửa dữ liệu.
+// Bọc ở một chỗ duy nhất nên không thể quên chỗ nào.
+(function wrapWrites() {
+  const rawFrom = sb.from.bind(sb);
+  sb.from = table => {
+    const q = rawFrom(table);
+    ["insert", "update", "upsert", "delete"].forEach(m => {
+      const orig = q[m];
+      if (typeof orig !== "function") return;
+      q[m] = (...args) => { if (typeof bustQueryCache === "function") bustQueryCache(); return orig.apply(q, args); };
+    });
+    return q;
+  };
+})();
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- Phiên đăng nhập ----------
+function setStudentSession(student) { localStorage.setItem("vocab_student", JSON.stringify(student)); }
+function getStudentSession() {
+  try { return JSON.parse(localStorage.getItem("vocab_student")); } catch { return null; }
+}
+function clearStudentSession() { localStorage.removeItem("vocab_student"); }
+function requireStudent() {
+  const s = getStudentSession();
+  if (!s) { location.href = "dang-nhap.html"; throw new Error("chưa đăng nhập"); }
+  return s;
+}
+function setAdminSession() { localStorage.setItem("vocab_admin", "1"); }
+function isAdmin() { return localStorage.getItem("vocab_admin") === "1"; }
+function clearAdminSession() { localStorage.removeItem("vocab_admin"); }
+function requireAdmin() {
+  if (!isAdmin()) { location.href = "admin-login.html"; throw new Error("chưa đăng nhập admin"); }
+}
+
+// ---------- Chủ đề sáng / tối ----------
+// Áp dụng NGAY khi file được nạp để tránh chớp màu khi tải trang.
+(function applySavedTheme() {
+  try {
+    if (localStorage.getItem("vocab_theme") === "light") document.documentElement.classList.add("light");
+  } catch {}
+})();
+function toggleTheme() {
+  const light = document.documentElement.classList.toggle("light");
+  try { localStorage.setItem("vocab_theme", light ? "light" : "dark"); } catch {}
+  const b = document.getElementById("theme-btn");
+  if (b) { b.textContent = light ? "🌙" : "☀️"; b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng"; }
+}
+// Tự chèn nút chuyển chủ đề vào thanh trên cùng của mọi trang có .topbar
+function mountThemeButton() {
+  const bar = document.querySelector(".topbar");
+  if (!bar || document.getElementById("theme-btn")) return;
+  const light = document.documentElement.classList.contains("light");
+  const b = document.createElement("button");
+  b.id = "theme-btn"; b.className = "btn-ghost btn-sm";
+  b.style.cssText = "padding:7px 11px;margin:0";
+  b.textContent = light ? "🌙" : "☀️";
+  b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng";
+  b.onclick = toggleTheme;
+  bar.appendChild(b);
+}
+document.addEventListener("DOMContentLoaded", mountThemeButton);
+
+// ---------- Tiện ích ----------
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function addDaysStr(n) {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function fmtDate(s) {
+  if (!s) return "—";
+  const [y, m, d] = s.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+}
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// ============================================================
+// HỘP THOẠI TRONG WEB — thay confirm() / prompt() / alert() của trình duyệt
+// ============================================================
+// Hộp thoại gốc của trình duyệt xấu, không theo màu giao diện và chặn cả trang.
+// Ba hàm dưới trả về Promise nên dùng y hệt: `if (!await confirmBox(...)) return;`
+function _dlgRoot() {
+  let r = document.getElementById("dlg-root");
+  if (!r) { r = document.createElement("div"); r.id = "dlg-root"; document.body.appendChild(r); }
+  return r;
+}
+
+function confirmBox(opts) {
+  const o = typeof opts === "string" ? { message: opts } : (opts || {});
+  return new Promise(resolve => {
+    const root = _dlgRoot();
+    const done = v => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); resolve(v); };
+    const onKey = e => { if (e.key === "Escape") done(false); if (e.key === "Enter") done(true); };
+    root.innerHTML = `
+      <div class="modal-back" data-dlg>
+        <div class="modal dlg">
+          <h3>${o.title || "Xác nhận"}</h3>
+          <div class="dlg-msg">${o.message || ""}</div>
+          ${o.note ? `<p class="muted" style="margin-top:10px">${o.note}</p>` : ""}
+          <div class="dlg-actions">
+            ${o._noCancel ? "" : `<button class="btn-ghost" data-no>${o.cancelText || "Hủy"}</button>`}
+            <button class="${o.danger ? "btn-red" : ""}" data-yes>${o.okText || "Đồng ý"}</button>
+          </div>
+        </div></div>`;
+    root.querySelector("[data-yes]").onclick = () => done(true);
+    root.querySelector("[data-no]")?.addEventListener("click", () => done(false));
+    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(false); };
+    document.addEventListener("keydown", onKey);
+    setTimeout(() => root.querySelector("[data-yes]")?.focus(), 30);
+  });
+}
+
+// Trả về chuỗi đã nhập, hoặc null nếu bấm Hủy
+function promptBox(opts) {
+  const o = typeof opts === "string" ? { title: opts } : (opts || {});
+  return new Promise(resolve => {
+    const root = _dlgRoot();
+    const done = v => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); resolve(v); };
+    const val = () => root.querySelector("#dlg-input").value;
+    const onKey = e => {
+      if (e.key === "Escape") done(null);
+      if (e.key === "Enter" && o.type !== "textarea") { const v = val().trim(); if (v) done(v); }
+    };
+    root.innerHTML = `
+      <div class="modal-back" data-dlg>
+        <div class="modal dlg">
+          <h3>${o.title || "Nhập thông tin"}</h3>
+          ${o.message ? `<div class="dlg-msg">${o.message}</div>` : ""}
+          ${o.label ? `<label>${o.label}</label>` : ""}
+          ${o.type === "textarea"
+            ? `<textarea id="dlg-input" placeholder="${esc(o.placeholder || "")}">${esc(o.value || "")}</textarea>`
+            : `<input id="dlg-input" type="${o.type || "text"}" value="${esc(o.value ?? "")}"
+                 placeholder="${esc(o.placeholder || "")}" ${o.min ? `min="${o.min}"` : ""}>`}
+          ${o.note ? `<p class="muted">${o.note}</p>` : ""}
+          <div class="dlg-actions">
+            <button class="btn-ghost" data-no>Hủy</button>
+            <button data-yes>${o.okText || "Lưu"}</button>
+          </div>
+        </div></div>`;
+    root.querySelector("[data-yes]").onclick = () => { const v = val(); done(o.allowEmpty ? v : (v.trim() ? v.trim() : null)); };
+    root.querySelector("[data-no]").onclick = () => done(null);
+    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(null); };
+    document.addEventListener("keydown", onKey);
+    setTimeout(() => { const i = root.querySelector("#dlg-input"); i?.focus(); i?.select?.(); }, 30);
+  });
+}
+
+// ============================================================
+// GIỮ NGUYÊN TRẠNG THÁI KHI VẼ LẠI DANH SÁCH
+// ============================================================
+// Sau mỗi thao tác (duyệt từ, hẹn ôn, xóa câu...) danh sách được vẽ lại,
+// làm mọi khối <details> đóng sập và trang nhảy về đầu — rất mất thời gian.
+// Cách dùng:
+//     const snap = snapOpen(el);
+//     el.innerHTML = ...;
+//     restoreOpen(el, snap);
+// Mỗi <details> cần có data-key ổn định để nhận ra sau khi vẽ lại.
+function snapOpen(root) {
+  if (!root) return null;
+  return {
+    keys: new Set([...root.querySelectorAll("details[data-key]")].filter(d => d.open).map(d => d.dataset.key)),
+    y: window.scrollY,
+    had: root.querySelector("details[data-key]") !== null
+  };
+}
+function restoreOpen(root, snap) {
+  if (!root || !snap || !snap.had) return;
+  root.querySelectorAll("details[data-key]").forEach(d => {
+    if (snap.keys.has(d.dataset.key)) d.open = true;
+  });
+  // vẽ lại xong mới cuộn về đúng chỗ cũ (bỏ qua nếu đang ở đầu trang)
+  if (snap.y > 4) requestAnimationFrame(() => window.scrollTo({ top: snap.y }));
+}
+
+function toast(msg, isErr) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.className = "show" + (isErr ? " err" : "");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.className = "", 3200);
+}
+
+// ---------- Thanh % mức độ nhớ ----------
+// (Giá trị % do memoryPercentV3() trong engine3.js tính — xem tab Cài đặt để chỉnh trọng số.)
+function memoryBarHtml(pct) {
+  const cls = pct >= 100 ? "done" : pct >= 70 ? "good" : pct >= 40 ? "mid" : "low";
+  return `<div class="membar"><div class="membar-fill ${cls}" style="width:${Math.min(pct,100)}%"></div><span>${pct}%${pct>=100?" ✅":""}</span></div>`;
+}
+
+// ---------- Bộ từ vựng mà 1 học sinh nhìn thấy ----------
+// So sánh 2 bộ từ theo ĐÚNG thứ tự thầy/cô đã sắp bên Quản trị:
+//   nhóm (folder) trước → vị trí bộ trong nhóm → cuối cùng mới theo tên.
+// Bộ/nhóm chưa có số thứ tự thì xếp xuống cuối chứ không nhảy lên đầu.
+function compareSets(a, b) {
+  const gA = a.vocab_set_groups, gB = b.vocab_set_groups;
+  const go = g => g ? (g.sort_order ?? 1e8) : 1e9;          // bộ không có nhóm xếp sau cùng
+  const gn = g => g ? (g.name || "") : "￿";
+  return go(gA) - go(gB)
+    || gn(gA).localeCompare(gn(gB))
+    || (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9)
+    || String(a.title || "").localeCompare(String(b.title || ""), "vi", { numeric: true });
+}
+
+async function getVisibleSets(student) {
+  const [{ data: pub }, { data: asg }] = await Promise.all([
+    sb.from("vocab_sets").select("*, vocab_set_groups(name,sort_order)").eq("is_published", true),
+    sb.from("vocab_set_assignments").select("*, vocab_sets(*, vocab_set_groups(name,sort_order))")
+      .or(`student_id.eq.${student.id}${student.class_id ? ",class_id.eq." + student.class_id : ""}`)
+  ]);
+  const map = new Map();
+  (pub || []).forEach(s => map.set(s.id, { ...s, _via: "public" }));
+  (asg || []).forEach(a => {
+    if (!a.vocab_sets) return;
+    const prev = map.get(a.set_id);
+    const via = a.student_id ? "personal" : "class";
+    const deadline = a.deadline && !a.deadline_done ? a.deadline : null;
+    if (prev) {
+      if (via === "personal" || prev._via === "public") prev._via = prev._via === "public" ? via : prev._via;
+      if (deadline && (!prev._deadline || deadline < prev._deadline)) prev._deadline = deadline;
+    } else {
+      map.set(a.set_id, { ...a.vocab_sets, _via: via, _deadline: deadline });
+    }
+  });
+  // Luôn trả về theo đúng thứ tự thầy/cô đã sắp, không phụ thuộc thứ tự Supabase trả về
+  return [...map.values()].sort(compareSets);
+}

@@ -1,0 +1,1635 @@
+// ============================================================
+// ENGINE V3.1 — SRS + Phiên học + Chọn câu
+// Cập nhật theo 7 yêu cầu điều chỉnh (19/07/2026):
+//  - Chuẩn hóa viết hoa các phương án (không lộ đáp án).
+//  - Phiên/lượt lưu RIÊNG THEO TỪNG DẠNG BÀI (Cơ chế 1).
+//  - Giới hạn 3 lượt/ngày CHỈ cho dạng lấy câu từ kho (điền từ, đồng nghĩa theo câu).
+//  - Dạng tự sinh: không giới hạn lượt; mỗi lượt đủ toàn bộ từ, mỗi từ 1 lần/lượt,
+//    resume giữa chừng, lượt mới xáo trộn lại.
+//  - Lượt làm dở KHÔNG tự hủy (kể cả sang ngày khác) — chỉ hủy khi học sinh
+//    bấm "Hủy lượt" và xác nhận.
+//  - Thêm dạng: nối từ-nghĩa, nối từ-đồng nghĩa, trắc nghiệm từ đồng nghĩa.
+// ============================================================
+
+const V3_DEFAULTS = {
+  srs_intervals: [1, 3, 7, 14, 30],
+  max_rounds_per_day: 3,
+  mastery_min_correct_days: 4,
+  lapse_interval_factor: 0.7,
+  lapse_threshold: 2,
+  reuse_correct_after_days: 7,
+  memory_formula: { stage_weight: 60, accuracy_weight: 40, accuracy_window_reviews: 10, lapse_penalty: 5, lapse_window_days: 30 },
+  low_question_warning: 2,
+  flashcard_first_bonus: 5,  // % cộng 1 lần duy nhất khi HS đánh giá flashcard lần đầu
+  mastery_show_pct: 75       // mức nhớ >= bao nhiêu % thì KHEN "đã thuộc"
+};
+let V3_CONFIG = null;
+
+// ============================================================
+// ⚠️ LẤY HẾT DỮ LIỆU — BẮT BUỘC DÙNG CHO MỌI BẢNG CÓ THỂ > 1000 DÒNG
+// ============================================================
+// Supabase (PostgREST) chặn CỨNG 1000 dòng cho mỗi lần gọi. Viết .limit(50000)
+// KHÔNG vượt qua được giới hạn này — dữ liệu bị cắt ÂM THẦM, không báo lỗi.
+// Hậu quả từng gặp: bảng Lớp & Học sinh báo "chưa học lần nào / 0 câu / chưa có bài"
+// cho học sinh thực tế có làm bài, vì các dòng của em đó rơi ra ngoài 1000 dòng đầu.
+//
+// Cách dùng: truyền vào một HÀM tạo truy vấn mới (query builder chỉ chạy được 1 lần),
+// và NHỚ .order() theo một cột duy nhất để phân trang ổn định:
+//   const rows = await fetchAll(() => sb.from("question_attempts")
+//     .select("student_id,result").gte("answered_at", since).order("id"));
+async function fetchAll(build, pageSize = 1000) {
+  const first = await build().range(0, pageSize - 1);
+  if (first.error) { console.warn("fetchAll:", first.error.message); return []; }
+  const out = first.data || [];
+  if (out.length < pageSize) return out;
+
+  // Còn nữa → lấy các trang sau SONG SONG theo lô, thay vì đợi từng trang một.
+  // Bảng lớn (question_attempts) trước đây phải chờ hàng chục lượt gọi nối tiếp.
+  const BATCH = 4;
+  for (let page = 1; ; page += BATCH) {
+    const reqs = [];
+    for (let k = 0; k < BATCH; k++) {
+      const from = (page + k) * pageSize;
+      reqs.push(build().range(from, from + pageSize - 1));
+    }
+    const res = await Promise.all(reqs);
+    let stop = false;
+    for (const r of res) {
+      if (r.error) { console.warn("fetchAll:", r.error.message); stop = true; break; }
+      const d = r.data || [];
+      out.push(...d);
+      if (d.length < pageSize) stop = true;      // lô này đã chạm đáy
+    }
+    if (stop || out.length >= 300000) break;
+  }
+  return out;
+}
+
+// ============================================================
+// BỘ NHỚ ĐỆM TRUY VẤN — tránh tải lại cùng một thứ khi chuyển tab
+// ============================================================
+// Nhiều màn hình cùng cần srs_states / question_attempts. Trước đây mỗi lần
+// chuyển tab lại tải lại từ đầu nên giao diện chờ lâu. Đệm trong ~25 giây và
+// TỰ XOÁ NGAY khi có bất kỳ thao tác ghi nào (xem hàm bọc sb.from ở common.js).
+const _qCache = new Map();
+const QCACHE_TTL = 25000;
+function cachedFetchAll(key, build, ttl = QCACHE_TTL) {
+  const hit = _qCache.get(key);
+  if (hit && Date.now() - hit.t < ttl) return hit.p;
+  const p = fetchAll(build).catch(e => { _qCache.delete(key); throw e; });
+  _qCache.set(key, { t: Date.now(), p });
+  return p;
+}
+function bustQueryCache() { _qCache.clear(); }
+
+// Chạy nhiều việc mạng SONG SONG nhưng có trần, để không bắn hàng trăm request cùng lúc.
+// Dùng cho các thao tác hàng loạt mà không gộp được thành một lệnh (vd: lưu thứ tự kéo-thả).
+async function runPooled(items, worker, limit = 10) {
+  const out = [];
+  for (let i = 0; i < items.length; i += limit)
+    out.push(...await Promise.all(items.slice(i, i + limit).map(worker)));
+  return out;
+}
+
+async function loadConfig() {
+  if (V3_CONFIG) return V3_CONFIG;
+  const { data } = await sb.from("app_config").select("*");
+  V3_CONFIG = { ...V3_DEFAULTS };
+  (data || []).forEach(r => { V3_CONFIG[r.key] = r.value; });
+  return V3_CONFIG;
+}
+
+const STAGE_VI = ["Mới", "Đang học", "Đang ôn", "Đang ôn", "Đang ôn", "Đã thuộc"];
+
+// Dạng bài "Đồng nghĩa theo câu" (synonym_mc) đã bị bỏ. Câu cũ trong kho được
+// dùng luôn cho dạng Điền từ, nên web chạy đúng NGAY cả khi chưa chạy
+// V4-MIGRATION-1.sql (file SQL chỉ để dọn dữ liệu cho gọn).
+function qKind(q) { return q && q.kind === "synonym_mc" ? "cloze_mc" : q && q.kind; }
+
+// DẠNG BÀI → LOẠI CÂU TRONG KHO.
+// "Điền từ trắc nghiệm" và "Điền từ tự gõ" DÙNG CHUNG một kho câu (kind = cloze_mc):
+// cùng một câu, chỉ khác cách hỏi — một bên cho 4 phương án, một bên bắt tự viết.
+// Nhờ vậy thầy/cô soạn câu MỘT LẦN là dùng được cho cả hai dạng.
+const _EMPTY_SET = new Set();
+function bankKindFor(mode) { return mode === "cloze_type" ? "cloze_mc" : mode; }
+
+// Câu đã trả lời ĐÚNG được tính RIÊNG theo từng dạng: làm đúng ở trắc nghiệm
+// không có nghĩa là viết ra được, nên câu đó vẫn dùng lại được ở dạng tự gõ.
+function normAttemptKind(k) { return k === "synonym_mc" ? "cloze_mc" : k; }
+
+// limited = áp dụng giới hạn 3 lượt/ngày (dạng dùng kho câu)
+// type: choice (trắc nghiệm) | matching (nối)
+// group: "cloze" = điền từ vào câu (xếp lên đầu) · "other" = các dạng còn lại
+const MODES_V3 = {
+  cloze_mc:         { label: "Điền từ vào câu", icon: "🧩", group: "cloze",
+                      desc: "Chọn 1 trong 4 phương án cho chỗ trống",
+                      bank: true,  limited: true,  type: "choice"   },
+  cloze_type:       { label: "Điền từ — tự gõ", icon: "⌨️", group: "cloze",
+                      desc: "Không có gợi ý, em tự viết ra từ",
+                      bank: true,  limited: true,  type: "typing"   },
+  // ĐÃ BỎ (29/07/2026): synonym_mc "Đồng nghĩa theo câu" — xem V4-MIGRATION-1.sql.
+  // perSense: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu, kèm loại từ.
+  listen_type:      { label: "Nghe rồi viết", icon: "🎧", group: "other",
+                      desc: "Máy đọc từ, em viết lại — luyện nghe",
+                      bank: false, limited: false, type: "listen"   },
+  meaning_mc:       { label: "Chọn nghĩa đúng", icon: "💡", group: "other",
+                      desc: "Nhìn từ, chọn nghĩa tiếng Việt",
+                      bank: false, limited: false, type: "choice", perSense: true },
+  synonym_pick_mc:  { label: "Chọn từ đồng nghĩa", icon: "🔀", group: "other",
+                      desc: "Nhìn từ, chọn từ cùng nghĩa",
+                      bank: false, limited: false, type: "choice", perSense: true },
+  matching_meaning: { label: "Nối từ — nghĩa", icon: "🔗", group: "other",
+                      desc: "Kéo ghép cặp từ với nghĩa",
+                      bank: false, limited: false, type: "matching" },
+  matching_synonym: { label: "Nối từ — đồng nghĩa", icon: "🧲", group: "other",
+                      desc: "Kéo ghép cặp từ với từ đồng nghĩa",
+                      bank: false, limited: false, type: "matching" }
+};
+
+// ============================================================
+// SRS: cập nhật bậc từ "kết quả đầu ngày"
+// ============================================================
+function nextIntervalDays(cfg, stage, lapses) {
+  const iv = cfg.srs_intervals[Math.max(0, Math.min(stage, 5) - 1)] || 1;
+  return lapses >= cfg.lapse_threshold ? Math.max(1, Math.round(iv * cfg.lapse_interval_factor)) : iv;
+}
+function applyFirstOfDay(cfg, st, isCorrect) {
+  const today = todayStr();
+  const s = { ...st };
+  if (isCorrect) {
+    if (s.stage === 0) s.stage = 1;
+    else if (today >= s.next_review_date && s.stage < 5) s.stage += 1;
+    s.correct_days = (s.correct_days || 0) + 1;
+    s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, s.lapses));
+  } else {
+    if (s.stage >= 2) s.lapses = (s.lapses || 0) + 1;
+    s.stage = 1;
+    s.next_review_date = addDaysStr(1);
+  }
+  s.last_result_date = today;
+  s.updated_at = new Date().toISOString();
+  return s;
+}
+function isMastered(cfg, st) { return st.stage === 5 && (st.correct_days || 0) >= cfg.mastery_min_correct_days; }
+
+// ============================================================
+// "ĐÃ THUỘC" THEO CẢM NHẬN CỦA HỌC SINH  (ngưỡng khích lệ)
+// ============================================================
+// Bậc 5 + đủ số ngày đúng (isMastered) là tiêu chuẩn CHẶT, phải mất hàng tháng
+// mới đạt — treo mãi ở "0 từ đã thuộc" thì em nản.
+// Vì vậy giao diện dùng ngưỡng MỀM: mức nhớ >= 75% là được khen "Đã thuộc 🏆".
+//
+// ⚠️ Ngưỡng này CHỈ để hiển thị và động viên. Nó KHÔNG:
+//    • rút từ ra khỏi lịch ôn tập,
+//    • đổi bậc hay khoảng cách ôn,
+//    • ảnh hưởng tới việc em tự nhận đã thuộc (xem selfKnownPatch bên dưới).
+// Nghĩa là em vẫn ôn đều như cũ, chỉ là thấy con số đẹp hơn.
+const MASTERY_SHOW_PCT = 75;
+function looksMastered(pct) { return (pct || 0) >= MASTERY_SHOW_PCT; }
+
+// ============================================================
+// HỌC SINH TỰ NHẬN "ĐÃ THUỘC"  (V7 — 06/08/2026)
+// ============================================================
+// Bấm "✓ Đã thuộc chắc" KHÔNG tắt hẳn từ nữa. Thay vào đó ta tin em, nhưng
+// vẫn ÂM THẦM kiểm chứng: đẩy từ lên bậc gần cuối và hẹn ôn lại sau vài ngày.
+//
+// Từ đó biến mất khỏi bài tập thường ngày (vì lịch đã đẩy ra xa), rồi đến hẹn
+// lại lặng lẽ xuất hiện trong "Ôn hôm nay" như mọi từ khác — em không hề biết
+// đó là bài kiểm chứng, nên kết quả mới trung thực.
+//
+// KHÔNG CẦN BẢNG HAY CỘT MỚI: dùng đúng stage + next_review_date sẵn có.
+//   • Trả lời ĐÚNG  → applyFirstOfDay tự nâng bậc, khoảng ôn tự giãn dần
+//                     (bậc 3→4 là 14 ngày, 4→5 là 30 ngày) → thưa dần rồi thôi.
+//   • Trả lời SAI   → applyFirstOfDay tự kéo về bậc 1 và hẹn lại ngay hôm sau.
+// Toàn bộ cơ chế phạt/thưởng đã có sẵn, ta chỉ cần đặt điểm xuất phát.
+//
+// Đặt bậc 3 (không phải 5) để em còn phải qua ÍT NHẤT 2 lần ôn đúng nữa mới
+// đạt bậc 5 — đủ để xác nhận thuộc thật, mà không bắt chờ quá lâu.
+const SELF_KNOWN_STAGE = 3;      // bậc xuất phát khi em tự nhận đã thuộc
+const SELF_KNOWN_DAYS  = 3;      // sau bao nhiêu ngày thì kiểm chứng lần đầu
+
+// Trả về phần dữ liệu cần ghi khi em bấm "đã thuộc chắc".
+// Chỉ nâng bậc nếu em đang ở bậc THẤP HƠN — tránh trường hợp bấm nút lại làm
+// tụt bậc của từ em vốn đã học rất chắc.
+function selfKnownPatch(st) {
+  const bacHienTai = st?.stage || 0;
+  return {
+    stage: Math.max(bacHienTai, SELF_KNOWN_STAGE),
+    next_review_date: addDaysStr(SELF_KNOWN_DAYS),
+    is_retired: false, self_retired: false,   // KHÔNG tắt từ nữa
+    updated_at: new Date().toISOString()
+  };
+}
+
+// ============================================================
+// HOÀN THÀNH BỘ TỪ ĐƯỢC GIAO CÓ HẠN
+// ============================================================
+// Một từ tính là XONG cho mục đích deadline khi học sinh đã ĐƯA ĐƯỢC NÓ VÀO
+// LỊCH ÔN — tức trả lời đúng ít nhất 1 lần ở lượt đầu ngày (stage >= 1).
+// CỐ Ý KHÔNG đòi "đã thuộc" (bậc 5 + đủ số ngày đúng): đạt bậc 5 cần hàng
+// tháng theo lịch spaced repetition, không deadline nào trong lớp đạt nổi.
+// Từ học sinh tự xin bỏ mà giáo viên CHƯA duyệt thì vẫn tính là chưa xong.
+function isWordDoneForDeadline(st) {
+  if (!st) return false;                        // chưa đụng tới bao giờ
+  if (st.is_retired) return !st.self_retired;   // chỉ xong khi giáo viên đã duyệt
+  return (st.stage || 0) >= 1;
+}
+
+// hasFcMark: học sinh đã tự đánh giá từ này trên flashcard (dù chỉ 1 lần)
+// → cộng 1 lần duy nhất một khoản nhỏ (mặc định 5%), không cộng dồn theo số lần đánh giá.
+function memoryPercentV3(cfg, st, firstOfDayResults, hasFcMark) {
+  const bonus = hasFcMark ? (cfg.flashcard_first_bonus ?? 5) : 0;
+  if (!st || st.stage === 0) return bonus;   // mới chỉ xem flashcard → coi như đã bắt đầu học
+  const f = cfg.memory_formula;
+  const recent = (firstOfDayResults || []).slice(0, f.accuracy_window_reviews);
+  const acc = recent.length ? recent.filter(Boolean).length / recent.length : 0;
+  let pct = f.stage_weight * (st.stage / 5) + f.accuracy_weight * acc + bonus;
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
+  if (pct >= 100 && !isMastered(cfg, st)) pct = 99;
+  return pct;
+}
+// ============================================================
+// QUÁ HẠN — dùng chung cho MỌI danh sách (quản trị lẫn học sinh)
+// ============================================================
+// Số ngày quá hạn của 1 từ. null = chưa học / đã tắt / chưa tới hạn.
+function overdueDays(st) {
+  if (!st || !st.stage || st.stage < 1 || st.is_retired) return null;
+  const d = daysBetweenStr(st.next_review_date, todayStr());
+  return d >= 0 ? d : null;   // 0 = đúng hạn hôm nay, >0 = quá hạn
+}
+// Nhãn ngắn hiển thị mức quá hạn — màu tăng dần theo độ trễ.
+function overdueBadge(st, opts = {}) {
+  const d = overdueDays(st);
+  if (d === null) {
+    if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
+    if (st.is_retired) return `<span class="badge">đã tắt</span>`;
+    const left = daysBetweenStr(todayStr(), st.next_review_date);
+    return `<span class="badge">🗓 ${left} ngày nữa ôn</span>`;
+  }
+  if (d === 0) return `<span class="badge orange">🔥 đến hạn hôm nay</span>`;
+  if (d >= 7) return `<span class="badge red">🚨 quá hạn ${d} ngày</span>`;
+  if (d >= 3) return `<span class="badge red">⚠️ quá hạn ${d} ngày</span>`;
+  return `<span class="badge orange">⚠️ quá hạn ${d} ngày</span>`;
+}
+// Bản RẤT GỌN cho cột phải — không lặp lại nhãn đã có ở cột Trạng thái,
+// chỉ cho biết MỐC NGÀY (lẽ ra ôn / sẽ ôn), vì mức độ trễ đã có badge lo.
+function overdueMeta(st) {
+  const d = overdueDays(st);
+  if (!st || !st.stage) return `<span class="muted">—</span>`;
+  if (st.is_retired) return `<span class="muted">không đưa vào bài</span>`;
+  if (d === 0) return `<span class="muted">hạn: hôm nay</span>`;
+  if (d > 0) return `<span class="muted">lẽ ra ôn ${fmtDate(st.next_review_date)}</span>`;
+  return `<span class="muted">ôn tiếp ${fmtDate(st.next_review_date)}</span>`;
+}
+
+// Gom mức quá hạn của nhiều từ → dùng cho tiêu đề bộ / lớp / học sinh
+function overdueSummary(states) {
+  let due = 0, od = 0, max = 0;
+  states.forEach(st => {
+    const d = overdueDays(st);
+    if (d === null) return;
+    if (d === 0) due++; else { od++; if (d > max) max = d; }
+  });
+  return { due, od, max };
+}
+// ============================================================
+// TÓM TẮT 1 BỘ TỪ — gom mọi cảnh báo thành ĐÚNG MỘT nhãn
+// (cái nghiêm trọng nhất) + một dòng số liệu nhỏ. Chi tiết đầy đủ
+// nằm bên trong khi mở bộ ra, không bày hết ra tiêu đề.
+//   i = { total, mastered, learning, due, od, odMax, pending, alert,
+//         deadline, dlOver, dlLate, unfinished }
+// ============================================================
+function setSummaryBadge(i) {
+  if (i.dlOver && i.unfinished)
+    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">🚨 Quá hạn ${i.dlLate} ngày · còn ${i.unfinished} từ chưa học</span>`;
+  if (i.od)
+    return `<span class="badge red" title="Có từ đã tới ngày ôn mà bị bỏ qua">🚨 ${i.od} từ bỏ quên tới ${i.odMax} ngày</span>`;
+  if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
+    const d = daysBetweenStr(todayStr(), i.deadline);
+    return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">⏰ ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
+  }
+  if (i.due)
+    return `<span class="badge orange">🔥 ${i.due} từ đến hạn hôm nay</span>`;
+  if (i.total && i.mastered >= i.total)
+    return `<span class="badge green">✅ Đã thuộc cả bộ</span>`;
+  // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết
+  if (i.total && !i.unfinished)
+    return `<span class="badge green" title="Đã học hết từ trong bộ — hoàn thành bài giao. Việc còn lại chỉ là ôn lại theo lịch.">✅ Đã học xong bộ${i.deadline ? (i.dlOver ? " (nộp muộn)" : " đúng hạn") : ""}</span>`;
+  if (i.deadline)
+    return `<span class="badge">⏰ ${fmtDate(i.deadline)}</span>`;
+  return "";
+}
+// Các việc giáo viên phải tự tay xử lý — gói thành 1 nhãn ngắn, chi tiết ở tooltip
+function setBlockerBadge(i) {
+  const parts = [];
+  if (i.pending) parts.push(`${i.pending} từ chờ duyệt`);
+  if (i.alert) parts.push(`${i.alert} từ thiếu câu`);
+  if (!parts.length) return "";
+  const n = (i.pending || 0) + (i.alert || 0);
+  return `<span class="badge orange" title="${esc(parts.join(" · "))}">❗ ${n} việc cần xử lý</span>`;
+}
+// Dòng số liệu nhỏ, không dùng badge — mắt lướt qua chứ không phải đọc
+function setSummaryStats(i) {
+  const bits = [`<b>${i.mastered}</b>/${i.total} thuộc`];
+  if (i.learning) bits.push(`${i.learning} đang học`);
+  if (i.total - i.mastered - i.learning > 0) bits.push(`${i.total - i.mastered - i.learning} chưa học`);
+  return `<span class="stat-line" style="margin:0">${bits.join(" · ")}</span>`;
+}
+
+// Trạng thái hiển thị: có đánh dấu flashcard nhưng chưa làm bài tập → "Đã xem flashcard"
+// pct (tuỳ chọn): mức nhớ. Truyền vào thì từ đạt ngưỡng khích lệ 75% sẽ được
+// gọi thẳng là "Đã thuộc" cho khớp với badge xanh 🏆 bên cạnh — tránh cảnh
+// badge khen "đã thuộc" mà chữ lại ghi "đang ôn", học sinh không hiểu.
+function stageLabel(st, hasFcMark, pct) {
+  const stage = st?.stage || 0;
+  if (stage === 0) return hasFcMark ? "Đã xem flashcard" : "Mới";
+  if (pct !== undefined && looksMastered(pct)) return STAGE_VI[5];
+  return STAGE_VI[stage];
+}
+
+// ============================================================
+// Chuẩn hóa viết hoa phương án (yêu cầu 1)
+// mode='lower': tất cả thường; mode='cap': tất cả viết hoa chữ đầu
+// ============================================================
+function normalizeOptions(options, capMode) {
+  return options.map(o => {
+    const s = String(o).trim();
+    if (!s) return s;
+    return capMode === "cap" ? s[0].toUpperCase() + s.slice(1) : s[0].toLowerCase() + s.slice(1);
+  });
+}
+
+// ============================================================
+// TẢI DỮ LIỆU 1 BỘ TỪ
+// ============================================================
+async function loadSetBundle(studentId, setId) {
+  const words = await fetchAll(() => sb.from("vocab_words")
+    .select("*, word_senses(*, word_synonyms(*)), questions(*)")
+    .eq("set_id", setId).order("created_at").order("id"));
+  const wordIds = (words || []).map(w => w.id);
+  let srsMap = {}, correctQ = {}, todayByWord = {}, fcMarks = {}, fodByWord = {};
+  if (wordIds.length) {
+    const t0 = todayStr() + "T00:00:00";
+    const [srs, atts, marks] = await Promise.all([
+      fetchAll(() => sb.from("srs_states").select("*").eq("student_id", studentId).in("word_id", wordIds).order("id")),
+      // neq("exercise_kind","game"): lượt chơi game KHÔNG được tính là "đã làm câu này rồi",
+      // nếu không em chơi game xong là hết câu để học nghiêm túc.
+      fetchAll(() => sb.from("question_attempts").select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
+        .eq("student_id", studentId).in("word_id", wordIds).neq("exercise_kind", "game")
+        .order("answered_at", { ascending: false }).order("id")),
+      fetchAll(() => sb.from("flashcard_marks").select("word_id,self_rating").eq("student_id", studentId).in("word_id", wordIds).order("id"))
+    ]);
+    (srs || []).forEach(s => srsMap[s.word_id] = s);
+    (marks || []).forEach(m => fcMarks[m.word_id] = m.self_rating);
+    (atts || []).forEach(a => {
+      if (a.result === "correct" && a.question_id) {
+        const k = normAttemptKind(a.exercise_kind);
+        (correctQ[k] = correctQ[k] || new Set()).add(a.question_id);
+      }
+      if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
+      if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
+    });
+  }
+  return {
+    words: (words || []).map(w => ({
+      ...w,
+      word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order),
+      _srs: srsMap[w.id] || null,
+      _mark: fcMarks[w.id] || null,
+      _todayAttempts: todayByWord[w.id] || [],
+      _fodResults: fodByWord[w.id] || [],
+      // lọc theo LOẠI CÂU TRONG KHO, và loại bỏ câu đã đúng Ở CHÍNH DẠNG ĐANG LÀM
+      _availQ: mode => (w.questions || []).filter(q => q.is_active
+        && qKind(q) === bankKindFor(mode) && !(correctQ[mode] || _EMPTY_SET).has(q.id))
+    })),
+    correctQ
+  };
+}
+const v3SynsOf = w => (w.word_senses || []).flatMap(se => (se.word_synonyms || []).map(sy => sy.synonym_text));
+const v3FirstDef = w => w.word_senses?.[0]?.definition || "";
+
+// ============================================================
+// TỪ ĐA NGHĨA / ĐA LOẠI TỪ
+// Một từ như "attack" vừa là danh từ vừa là động từ, mỗi nghĩa lại có bộ đồng nghĩa
+// riêng. Nếu gộp phẳng thì sẽ hỏi "attack" mà đáp án đồng nghĩa lại thuộc nghĩa khác
+// → học sinh chọn đúng vẫn bị chấm sai. Vì vậy đơn vị ra đề KHÔNG phải là "từ" mà là
+// "NGHĨA của từ" (sense): mỗi nghĩa thành một câu hỏi riêng, mang theo đúng loại từ và
+// đúng bộ đồng nghĩa của chính nghĩa đó.
+// ============================================================
+
+// Viết tắt loại từ cho gọn, hiện ngay cạnh từ đang hỏi: attack (v.)
+const POS_SHORT = {
+  noun: "n.", verb: "v.", adjective: "adj.", adj: "adj.", adverb: "adv.", adv: "adv.",
+  pronoun: "pron.", preposition: "prep.", conjunction: "conj.", interjection: "interj.",
+  phrase: "cụm từ", idiom: "thành ngữ", "phrasal verb": "cụm động từ"
+};
+function posShort(pos) {
+  const p = String(pos || "").trim().toLowerCase();
+  if (!p) return "";
+  return POS_SHORT[p] || p.replace(/[()]/g, "");
+}
+// Nhãn hiển thị: "attack (v.)" — không có loại từ thì chỉ còn "attack"
+function termWithPos(term, pos) {
+  const p = posShort(pos);
+  return p ? `${term} (${p})` : String(term);
+}
+
+// Bung 1 từ thành danh sách nghĩa dùng được cho dạng bài đang hỏi.
+// need = "def" (cần có định nghĩa) | "syn" (cần có ít nhất 1 từ đồng nghĩa)
+function sensesOf(w, need) {
+  return (w.word_senses || []).map(se => ({
+    word_id: w.id,
+    term: w.term,
+    phonetic: w.phonetic || "",
+    sense_id: se.id,
+    pos: se.part_of_speech || "",
+    def: (se.definition || "").trim(),
+    syns: (se.word_synonyms || []).map(s => (s.synonym_text || "").trim()).filter(Boolean)
+  })).filter(s => need === "syn" ? s.syns.length : s.def);
+}
+// Cả bộ từ có bao nhiêu nghĩa dùng được — dùng để trộn phương án nhiễu
+function allSensesOf(words, need) { return (words || []).flatMap(w => sensesOf(w, need)); }
+
+// ============================================================
+// TRẠNG THÁI TỪNG DẠNG BÀI của 1 bộ (cho màn chọn dạng)
+// Trả về map: mode -> { inProgress: session|null, completedToday, completedTotal }
+// ============================================================
+async function getModeStatuses(studentId, setId) {
+  const { data } = await sb.from("study_sessions").select("*")
+    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "exercise")
+    .order("created_at", { ascending: false }).limit(300);
+  const st = {};
+  Object.keys(MODES_V3).forEach(m => st[m] = { inProgress: null, completedToday: 0, completedTotal: 0 });
+  const today = todayStr();
+  (data || []).forEach(s => {
+    const m = st[s.mode];
+    if (!m) return;
+    if (s.status === "in_progress" && !m.inProgress) m.inProgress = s;      // lượt dở KHÔNG tự hủy, kể cả ngày cũ
+    if (s.status === "completed") {
+      m.completedTotal++;
+      if (s.session_date === today) m.completedToday++;
+    }
+  });
+  return st;
+}
+
+async function cancelSession(sessionId) {
+  await sb.from("study_sessions").update({ status: "abandoned", updated_at: new Date().toISOString() }).eq("id", sessionId);
+}
+
+// ============================================================
+// DỰNG CÂU HỎI
+// ============================================================
+function buildChoiceItem(w, mode, allWords) {
+  const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 3);
+
+  // CHỌN NGHĨA ĐÚNG — hỏi theo TỪNG NGHĨA. w._sense do buildSenseItems gắn vào;
+  // nếu không có thì lấy nghĩa đầu (giữ tương thích với chỗ gọi cũ).
+  if (mode === "meaning_mc") {
+    const se = w._sense || sensesOf(w, "def")[0];
+    if (!se) return null;
+    const correct = se.def;
+    // Phương án nhiễu lấy từ NGHĨA của các từ khác — loại luôn các nghĩa khác của
+    // chính từ này, vì chúng cũng "đúng" theo cách hiểu của học sinh.
+    const distractors = shuffle([...new Set(
+      allSensesOf(allWords, "def").filter(x => x.word_id !== w.id && x.def !== correct).map(x => x.def)
+    )]).slice(0, 3);
+    if (!distractors.length) return null;
+    const options = shuffle(normalizeOptions([correct, ...distractors], "cap"));
+    return { word_id: w.id, term: w.term, kind: mode, question_id: null,
+             sense_id: se.sense_id, pos: se.pos,
+             prompt: termWithPos(w.term, se.pos), options,
+             correct: options.indexOf(normalizeOptions([correct], "cap")[0]) };
+  }
+
+  // CHỌN TỪ ĐỒNG NGHĨA — đáp án phải là đồng nghĩa CỦA ĐÚNG NGHĨA đang hỏi.
+  if (mode === "synonym_pick_mc") {
+    const se = w._sense || sensesOf(w, "syn")[0];
+    if (!se || !se.syns.length) return null;
+    const correct = se.syns[Math.floor(Math.random() * se.syns.length)];
+    // Nhiễu không được trùng đồng nghĩa của BẤT KỲ nghĩa nào của từ này,
+    // nếu không sẽ có 2 phương án cùng đúng.
+    const banned = new Set(v3SynsOf(w).map(s => s.toLowerCase()));
+    const others = shuffle([...new Set(
+      allSensesOf(allWords, "syn").filter(x => x.word_id !== w.id)
+        .flatMap(x => x.syns).filter(s => !banned.has(s.toLowerCase()))
+    )]).slice(0, 3);
+    const pool = others.length ? others : otherTerms();
+    const options = shuffle(normalizeOptions([correct, ...pool.slice(0, 3)], "lower"));
+    return { word_id: w.id, term: w.term, kind: mode, question_id: null,
+             sense_id: se.sense_id, pos: se.pos,
+             prompt: termWithPos(w.term, se.pos), options,
+             hintDef: se.def || "",
+             correct: options.indexOf(normalizeOptions([correct], "lower")[0]) };
+  }
+
+  // NGHE → VIẾT LẠI: máy đọc từ, học sinh gõ lại. KHÔNG cần kho câu.
+  // Gợi ý là nghĩa tiếng Việt (để em định hướng nếu nghe không rõ), không lộ mặt chữ.
+  if (mode === "listen_type") {
+    const se = w._sense || sensesOf(w, "def")[0];
+    return { word_id: w.id, term: w.term, kind: mode, question_id: null,
+             sense_id: se?.sense_id || null, pos: se?.pos || "",
+             answer: w.term, say: w.term, meaning: se?.def || "", phonetic: w.phonetic || "",
+             hint: w.term.length, first: w.term[0] };
+  }
+
+  const qs = w._availQ(mode);
+  if (!qs.length) return null;
+  const q = qs[Math.floor(Math.random() * qs.length)];
+  const c = q.content || {};
+
+  if (mode === "cloze_mc") {
+    const sentence = c.sentence || "";
+    const prompt = sentence.replace(c.answer, "______");
+    // đáp án ở đầu câu → mọi phương án viết hoa; ở giữa câu → mọi phương án viết thường
+    const capMode = sentence.trim().indexOf(c.answer) === 0 ? "cap" : "lower";
+    const options = shuffle(normalizeOptions([c.answer, ...otherTerms()], capMode));
+    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, prompt, options,
+             correct: options.indexOf(normalizeOptions([c.answer], capMode)[0]) };
+  }
+
+  // Điền từ TỰ GÕ — dùng CHUNG kho câu với cloze_mc, chỉ khác là không cho phương án.
+  // Kèm gợi ý số chữ cái + chữ cái đầu để em không bí hoàn toàn.
+  if (mode === "cloze_type") {
+    const sentence = c.sentence || "";
+    const ans = String(c.answer || "");
+    if (!ans) return null;
+    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id,
+             prompt: sentence.replace(ans, "______"),
+             answer: ans, hint: ans.length, first: ans[0] };
+  }
+
+  return null;   // dạng khác đã bị bỏ
+}
+
+// So khớp câu trả lời tự gõ: bỏ qua hoa/thường, khoảng trắng thừa và dấu câu.
+// Chấp nhận cả dạng gốc của từ (vd câu cần "adapted", em gõ "adapt" → vẫn tính đúng)
+// vì mục tiêu là nhớ TỪ, không phải bắt bẻ ngữ pháp.
+function normTyped(s) {
+  return String(s || "").toLowerCase().trim()
+    .replace(/[.,!?;:"'’“”()\[\]]/g, "").replace(/\s+/g, " ");
+}
+function checkTyped(input, item) {
+  const a = normTyped(input), b = normTyped(item.answer);
+  if (!a) return false;
+  if (a === b) return true;
+  if (item.term && normTyped(item.term) === a) return true;
+  try { return wordsMatch(a, b) || wordsMatch(a, item.term || ""); } catch { return false; }
+}
+
+function buildMatchingItems(pool, mode) {
+  // Mỗi "câu" là 1 nhóm 4-5 cặp. Đơn vị nối là NGHĨA chứ không phải từ:
+  // "attack (n.)" và "attack (v.)" là 2 dòng riêng với 2 đáp án riêng.
+  const need = mode === "matching_synonym" ? "syn" : "def";
+  let senses = shuffle(allSensesOf(pool, need));
+
+  // Trong CÙNG một nhóm, không để 2 dòng có đáp án phải giống hệt nhau
+  // (vd 2 từ đồng nghĩa với nhau) — nếu không sẽ có nhiều cách nối cùng đúng.
+  const items = [];
+  let group = [], usedRight = new Set(), leftover = [];
+  for (const s of senses) {
+    const right = mode === "matching_synonym"
+      ? s.syns[Math.floor(Math.random() * s.syns.length)]
+      : s.def;
+    const key = normTyped(right);
+    if (usedRight.has(key)) { leftover.push(s); continue; }   // để dành sang nhóm khác
+    usedRight.add(key);
+    group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
+                 term: s.term, label: termWithPos(s.term, s.pos),
+                 right: normalizeOptions([right], "lower")[0] });
+    if (group.length === 5) { items.push({ kind: mode, group }); group = []; usedRight = new Set(); }
+  }
+  if (group.length >= 2) items.push({ kind: mode, group });
+  else if (group.length === 1 && items.length) items[items.length - 1].group.push(...group);
+  return items;
+}
+
+// ============================================================
+// TẠO / TIẾP TỤC PHIÊN — theo TỪNG DẠNG BÀI
+// Trả về {session, resumed} | {locked, used} | {empty, outOfQ}
+// ============================================================
+async function startExerciseSession(studentId, setId, mode) {
+  const cfg = await loadConfig();
+  const def = MODES_V3[mode];
+  const statuses = await getModeStatuses(studentId, setId);
+  const ms = statuses[mode];
+
+  // 1) đang có lượt dở của ĐÚNG dạng này → tiếp tục
+  if (ms.inProgress) return { session: ms.inProgress, resumed: true };
+
+  // 2) dạng giới hạn: kiểm tra 3 lượt/ngày
+  if (def.limited && ms.completedToday >= cfg.max_rounds_per_day)
+    return { locked: true, used: ms.completedToday };
+
+  const bundle = await loadSetBundle(studentId, setId);
+  const active = bundle.words.filter(w => !(w._srs && w._srs.is_retired));
+  const roundNo = def.limited ? ms.completedToday + 1 : ms.completedTotal + 1;
+
+  let pool;
+  if (def.limited && roundNo > 1) {
+    // lượt 2-3: chỉ từ có kết quả gần nhất HÔM NAY (của đúng dạng này) là sai/bỏ qua
+    pool = active.filter(w => {
+      const last = w._todayAttempts.find(a => a.exercise_kind === mode);
+      return last && last.result !== "correct";
+    });
+  } else {
+    pool = active; // lượt đầu / dạng không giới hạn: đủ toàn bộ từ, mỗi từ 1 lần
+  }
+  const rank = w => (w._srs?.is_priority ? 0 : w._mark === "hard" ? 1 : 2);
+  pool = shuffle(pool).sort((a, b) => rank(a) - rank(b));
+
+  let items = [], outOfQ = [];
+  if (def.type === "matching") {
+    items = buildMatchingItems(pool, mode);
+  } else if (def.perSense) {
+    // Dạng hỏi theo NGHĨA: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu,
+    // để em học đủ cả "attack (n.)" lẫn "attack (v.)".
+    const need = mode === "synonym_pick_mc" ? "syn" : "def";
+    for (const w of pool) {
+      const senses = sensesOf(w, need);
+      if (!senses.length) { outOfQ.push(w.term); continue; }
+      let made = 0;
+      for (const se of senses) {
+        const item = buildChoiceItem({ ...w, _sense: se }, mode, active);
+        if (item) { items.push(item); made++; }
+      }
+      if (!made) outOfQ.push(w.term);
+    }
+  } else {
+    for (const w of pool) {
+      const item = buildChoiceItem(w, mode, active);
+      if (item) items.push(item);
+      else if (def.bank) outOfQ.push(w.term);
+    }
+  }
+  if (!items.length) return { empty: true, outOfQ, roundNo };
+
+  const { data: session, error } = await sb.from("study_sessions").insert({
+    student_id: studentId, set_id: setId, kind: "exercise", mode,
+    round_no: roundNo, question_order: items, current_index: 0,
+    state: { outOfQ }, session_date: todayStr()
+  }).select().single();
+  if (error) throw error;
+  return { session, outOfQ };
+}
+
+// ============================================================
+// GHI KẾT QUẢ
+// ============================================================
+// Ghi 1 lượt trả lời.
+//
+// ⚠️ CHỖ NÀY TỪNG CÓ LỖI ĐUA (race): trước đây code ĐẾM số lượt trong ngày rồi
+// mới GHI. Hai tab mở song song đều đếm ra 0 → cùng ghi is_first_of_day = true
+// → từ đó bị nâng/hạ bậc HAI LẦN trong một ngày, lịch ôn sai mà không ai biết.
+//
+// Cách vá: để CSDL phân xử. Chỉ mục uniq_attempt_first_of_day (V6-MIGRATION-A)
+// chỉ cho phép ĐÚNG MỘT dòng is_first_of_day = true mỗi (học sinh, từ, ngày).
+// Ta cứ thử ghi là "đầu ngày"; nếu CSDL báo trùng thì nghĩa là hôm nay đã có
+// lượt đầu rồi → ghi lại thành lượt thường và KHÔNG đụng vào bậc SRS.
+async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result) {
+  const cfg = await loadConfig();
+  const row = {
+    student_id: studentId, word_id: wordId, question_id: questionId,
+    session_id: sessionId, exercise_kind: kind, result
+  };
+
+  let isFirst = true;
+  const { error } = await sb.from("question_attempts").insert({ ...row, is_first_of_day: true });
+  if (error) {
+    // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
+    if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
+      isFirst = false;
+      await sb.from("question_attempts").insert({ ...row, is_first_of_day: false });
+    } else {
+      throw error;   // lỗi thật (mất mạng, sai kiểu dữ liệu...) thì phải báo lên
+    }
+  }
+  if (!isFirst) return;
+
+  // Chỉ lượt ĐẦU NGÀY mới làm đổi bậc nhớ.
+  // Dùng upsert thay cho select-rồi-insert, vì hai lượt song song có thể cùng
+  // thấy "chưa có dòng SRS" và cùng insert → lượt sau lỗi, mất kết quả.
+  let { data: st } = await sb.from("srs_states").select("*")
+    .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
+  if (!st) {
+    const { data } = await sb.from("srs_states")
+      .upsert({ student_id: studentId, word_id: wordId }, { onConflict: "student_id,word_id" })
+      .select().single();
+    st = data;
+    // Nếu vẫn không lấy được (hiếm), đọc lại lần nữa cho chắc
+    if (!st) {
+      const { data: again } = await sb.from("srs_states").select("*")
+        .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
+      st = again;
+    }
+    if (!st) return;
+  }
+  const upd = applyFirstOfDay(cfg, st, result === "correct");
+  await sb.from("srs_states").update({
+    stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
+    lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at
+  }).eq("id", st.id);
+}
+
+async function advanceSession(session) {
+  const nextIndex = session.current_index + 1;
+  const done = nextIndex >= session.question_order.length;
+  await sb.from("study_sessions").update({
+    current_index: nextIndex, status: done ? "completed" : "in_progress",
+    updated_at: new Date().toISOString()
+  }).eq("id", session.id);
+  session.current_index = nextIndex;
+  if (done) session.status = "completed";
+  return { done };
+}
+
+// Câu trắc nghiệm: 1 từ / câu
+async function submitAnswer(studentId, session, item, result) {
+  await recordAttempt(studentId, session.id, item.word_id,
+                      item.question_id || null, item.kind, result);
+  return advanceSession(session);
+}
+
+// Nhóm nối từ: nhiều từ / câu — perWordResults: {word_id: 'correct'|'wrong'}
+// Nối từ ghi kết quả cho NHIỀU từ cùng lúc. Nếu ghi tới từ thứ 3 mà mất mạng
+// thì 2 từ đầu đã lưu rồi — bắt học sinh nối lại cả nhóm sẽ ghi đè lượt cũ.
+// Vì vậy: gom lỗi lại, ghi được từ nào hay từ đó, chỉ báo lỗi nếu KHÔNG ghi
+// được từ nào (lúc đó làm lại mới thực sự an toàn).
+//
+// Lưu ý: một từ đa nghĩa có thể xuất hiện 2 dòng trong nhóm ("attack (n.)" và
+// "attack (v.)"), nhưng perWordResults đã gộp về mỗi word_id một kết quả rồi,
+// nên dùng Set để không ghi lặp cùng một từ.
+async function submitMatchingGroup(studentId, session, item, perWordResults) {
+  const daGhi = new Set();
+  let ok = 0, loiCuoi = null;
+  for (const p of item.group) {
+    if (daGhi.has(p.word_id)) continue;
+    daGhi.add(p.word_id);
+    try {
+      await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
+                          perWordResults[p.word_id] || "wrong");
+      ok++;
+    } catch (e) { loiCuoi = e; }
+  }
+  if (!ok && loiCuoi) throw loiCuoi;      // không ghi được gì → cho làm lại
+  return advanceSession(session);
+}
+
+async function sessionResults(studentId, sessionId) {
+  const data = await fetchAll(() => sb.from("question_attempts").select("result").eq("session_id", sessionId).order("id"));
+  const r = { correct: 0, wrong: 0, skipped: 0 };
+  (data || []).forEach(a => r[a.result]++);
+  return r;
+}
+
+// ============================================================
+// ÔN TẬP HÔM NAY (daily_review) — bài tập gộp mọi từ đến hạn
+// Chọn câu cho mỗi từ theo thứ tự ưu tiên:
+//   1) câu trong kho CHƯA TỪNG đúng (điền từ → đồng nghĩa)
+//   2) tái dùng câu ĐÃ đúng nhưng cách đây >= reuse_correct_after_days ngày
+//   3) fallback: câu tự sinh (trắc nghiệm nghĩa / trắc nghiệm đồng nghĩa)
+// ============================================================
+function daysBetweenStr(a, b) { // số ngày từ a đến b (a,b dạng YYYY-MM-DD)
+  return Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
+}
+async function getDailyStatus(studentId) {
+  const { data } = await sb.from("study_sessions").select("*")
+    .eq("student_id", studentId).eq("kind", "daily_review")
+    .order("created_at", { ascending: false }).limit(100);
+  const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
+  const today = todayStr();
+  (data || []).forEach(s => {
+    if (s.status === "in_progress" && !st.inProgress) st.inProgress = s;
+    if (s.status === "completed" && s.session_date === today) {
+      st.completedToday++;
+      if (!st.lastCompletedToday) st.lastCompletedToday = s;
+    }
+  });
+  if (st.inProgress && st.inProgress.session_date < today) {
+    st.staleFromDate = st.inProgress.session_date;
+    st.staleDays = daysBetweenStr(st.inProgress.session_date, today); // 1 = hôm qua, 2 = ngày kia...
+  }
+  return st;
+}
+
+async function loadReviewBundle(student) {
+  const sets = await getVisibleSets(student);
+  const setIds = sets.map(s => s.id);
+  if (!setIds.length) return { due: [], all: [], correctQDate: {} };
+  const today = todayStr();
+  const [words, srs] = await Promise.all([
+    fetchAll(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*)), questions(*)").in("set_id", setIds).order("id")),
+    // đến hạn hôm nay HOẶC đã có kết quả hôm nay (từ sai lượt 1 bị dời sang mai
+    // nhưng vẫn phải ở lại danh sách để làm lượt 2-3 và xem lại)
+    fetchAll(() => sb.from("srs_states").select("*").eq("student_id", student.id)
+      .eq("is_retired", false).gt("stage", 0)
+      .or(`next_review_date.lte.${today},last_result_date.eq.${today}`).order("id"))
+  ]);
+  const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
+  const all = (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
+  let dueList = all.filter(w => srsMap[w.id]);
+
+  // ---- BỘ ĐƯỢC GIAO ĐÃ QUÁ HẠN ≥ 1 NGÀY ----
+  // Từ nào trong bộ đó mà em CHƯA HỌC XONG thì kéo thẳng vào danh sách ôn hôm
+  // nay, kể cả từ chưa đụng tới bao giờ (chưa có dòng srs_states). Bộ đã quá
+  // hạn nghĩa là lẽ ra phải học xong rồi — không thể để nó nằm im chờ em tự vào.
+  // GIỮ NGUYÊN bậc nhớ đã có, chỉ đưa vào danh sách chứ không phạt.
+  const setQuaHan = new Set(
+    sets.filter(s => s._deadline && daysBetweenStr(s._deadline, today) >= 1).map(s => s.id));
+  if (setQuaHan.size) {
+    const daCo = new Set(dueList.map(w => w.id));
+    const themVao = all.filter(w => {
+      if (daCo.has(w.id) || !setQuaHan.has(w.set_id)) return false;
+      const st = srsMap[w.id];
+      if (st && st.is_retired) return false;             // đã tắt thì thôi
+      return !isWordDoneForDeadline(st);                  // chỉ lấy từ CHƯA học xong
+    });
+    themVao.forEach(w => {
+      // từ chưa từng học chưa có dòng SRS → dựng tạm để hiển thị, ghi thật khi em trả lời
+      if (!srsMap[w.id])
+        srsMap[w.id] = { word_id: w.id, student_id: student.id, stage: 0, correct_days: 0,
+                         lapses: 0, is_retired: false, self_retired: false,
+                         next_review_date: today, last_result_date: null, _tam: true };
+      srsMap[w.id]._quaHanBoGiao = true;
+    });
+    dueList = dueList.concat(themVao);
+  }
+  let correctQDate = {}, todayByWord = {}, fodByWord = {};
+  let markSet = new Set();
+  if (dueList.length) {
+    const t0 = today + "T00:00:00";
+    const ids = dueList.map(w => w.id);
+    const [atts, marks] = await Promise.all([
+      fetchAll(() => sb.from("question_attempts")
+        .select("word_id,question_id,result,answered_at,is_first_of_day")
+        .eq("student_id", student.id).in("word_id", ids)
+        .order("answered_at", { ascending: false }).order("id")),
+      fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).in("word_id", ids).order("id"))
+    ]);
+    (atts || []).forEach(a => {
+      if (a.result === "correct" && a.question_id) {
+        const k = normAttemptKind(a.exercise_kind);
+        const m = correctQDate[k] = correctQDate[k] || {};
+        if (!m[a.question_id]) m[a.question_id] = a.answered_at;
+      }
+      if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
+      if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
+    });
+    markSet = new Set((marks || []).map(m => m.word_id));
+  }
+  const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null,
+    _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [] }));
+  return { due, all, correctQDate };
+}
+
+// Mặc định MỖI TỪ 1 CÂU (từ cần luyện kỹ thì 2), dạng đa dạng, KHÔNG dùng nối từ.
+// Nguồn câu: kho chưa-đúng → tự sinh → tái dùng câu đúng cũ (>= reuse_correct_after_days).
+// Từ này có cần LUYỆN KỸ hơn không?
+//  - học sinh tự bấm ⭐ ưu tiên, HOẶC
+//  - tỷ lệ đúng ở các lượt đầu ngày gần đây kém (< 60%), HOẶC
+//  - đang bị xếp là "hay quên" (số lần quên đạt ngưỡng)
+// Chỉ những từ này mới được 2 câu; còn lại mỗi từ đúng 1 câu cho nhẹ.
+function needsExtraDrill(w, cfg) {
+  if (w._srs?.is_priority) return true;
+  if ((w._srs?.lapses || 0) >= (cfg.lapse_threshold ?? 2)) return true;
+  const fod = w._fodResults || [];
+  if (fod.length >= 3) {
+    const recent = fod.slice(0, 6);
+    return recent.filter(Boolean).length / recent.length < 0.6;
+  }
+  return false;
+}
+
+// Sinh câu ôn cho 1 từ. Mặc định 1 câu/từ; từ cần luyện kỹ thì 2 câu.
+function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
+  const cap = maxItems ?? (needsExtraDrill(w, cfg) ? 2 : 1);
+  const usedQ = new Set(), items = [];
+  const cutoff = new Date(Date.now() - cfg.reuse_correct_after_days * 864e5).toISOString();
+  const bankGen = (k, reuse) => () => {
+    const done = (correctQDate && correctQDate[k]) || {};
+    let qs = (w.questions || []).filter(q => q.is_active && qKind(q) === bankKindFor(k) && !usedQ.has(q.id) &&
+      (reuse ? (done[q.id] && done[q.id] <= cutoff) : !done[q.id]));
+    if (!qs.length) return null;
+    if (reuse) qs = [qs.sort((a, b) => done[a.id].localeCompare(done[b.id]))[0]];
+    const it = buildChoiceItem({ ...w, _availQ: kk => kk === k ? qs : [] }, k, all);
+    if (it) usedQ.add(it.question_id);
+    return it;
+  };
+  // Ôn tập chỉ 1-2 câu/từ nên không bung hết mọi nghĩa như lúc học bộ; thay vào đó
+  // BỐC NGẪU NHIÊN 1 nghĩa (kèm loại từ) để lâu dài em vẫn gặp đủ các nghĩa.
+  const autoGen = k => () => {
+    const need = k === "synonym_pick_mc" ? "syn" : "def";
+    const senses = sensesOf(w, need);
+    if (!senses.length) return null;
+    const se = senses[Math.floor(Math.random() * senses.length)];
+    return buildChoiceItem({ ...w, _sense: se }, k, all);
+  };
+  const gens = [
+    ...shuffle([bankGen("cloze_mc", false), bankGen("cloze_type", false),
+                autoGen("meaning_mc"), autoGen("synonym_pick_mc")]),
+    bankGen("cloze_mc", true)
+  ];
+  for (const distinct of [true, false]) {
+    for (const g of gens) {
+      if (items.length >= cap) return items;
+      const it = g();
+      if (!it) continue;
+      if (items.some(x => x.kind === it.kind && (distinct || !it.question_id))) continue;
+      items.push(it);
+    }
+    if (items.length >= cap) break;
+  }
+  return items;
+}
+
+// Các từ trong mục này mà học sinh trả lời SAI / BỎ QUA ở các lượt hôm nay.
+// Dùng để lượt 2-3 chỉ làm lại đúng những từ đó.
+async function reviewWrongWords(studentId, bucketKey) {
+  const sessions = await fetchAll(() => sb.from("study_sessions").select("id")
+    .eq("student_id", studentId).eq("kind", "daily_review").eq("mode", bucketKey)
+    .eq("session_date", todayStr()).order("id"));
+  const ids = (sessions || []).map(s => s.id);
+  if (!ids.length) return new Set();
+  const atts = await fetchAll(() => sb.from("question_attempts")
+    .select("word_id,result,answered_at").in("session_id", ids)
+    .order("answered_at", { ascending: true }).order("id"));
+  const last = {};
+  (atts || []).forEach(a => last[a.word_id] = a.result);   // giữ kết quả MỚI NHẤT của từng từ
+  return new Set(Object.entries(last).filter(([, r]) => r !== "correct").map(([wid]) => wid));
+}
+
+// ============================================================
+// ÔN TẬP THEO MỤC (buckets) — hôm nay / quá hạn 1 ngày / quá hạn 2 ngày
+//  - >=3 ngày quá hạn: gộp vào "Hôm nay", và nâng giới hạn lên 100 từ.
+//  - Bình thường giới hạn 50 từ/ngày; ưu tiên từ quá hạn nhiều nhất + từ ⭐.
+// ============================================================
+async function loadDueBuckets(student) {
+  const cfg = await loadConfig();
+  const b = await loadReviewBundle(student); // {due, all, correctQDate}
+  const today = todayStr();
+
+  // Từ nào ĐÃ được xếp vào một mục trong các lượt HÔM NAY thì GIỮ NGUYÊN mục đó.
+  // Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch sang mai
+  // rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong cùng buổi.
+  // Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ trong đúng mục.
+  const sessions = await fetchAll(() => sb.from("study_sessions")
+    .select("mode,question_order,state").eq("student_id", student.id)
+    .eq("kind", "daily_review").eq("session_date", today).order("id"));
+  const fixed = {};
+  (sessions || []).forEach(s => {
+    if (s.mode === "quick5") {
+      // ôn nhanh: trả từ về đúng mục gốc đã ghi lúc tạo lượt
+      const from = s.state?.from || {};
+      Object.entries(from).forEach(([wid, bk]) => { if (!fixed[wid]) fixed[wid] = bk; });
+      return;
+    }
+    (s.question_order || []).forEach(it => { if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; });
+  });
+
+  const raw = w => daysBetweenStr(w._srs.next_review_date, today);   // âm = lịch đã đẩy tới tương lai
+  const withOv = b.due.map(w => ({ ...w, _ov: Math.max(0, raw(w)), _raw: raw(w), _fixed: !!fixed[w.id] }));
+  const bucketOf = w => {
+    if (fixed[w.id]) return fixed[w.id];             // đã nằm trong mục nào thì ở yên mục đó
+    // Từ thuộc bộ giao ĐÃ QUÁ HẠN: luôn vào "Ôn hôm nay", kể cả từ chưa học bao
+    // giờ (chưa tới hạn theo lịch SRS). Đây là việc em đang nợ, phải làm ngay.
+    if (w._srs?._quaHanBoGiao) return "today";
+    if (w._raw < 0) return null;                     // chưa tới hạn → chưa vào mục nào
+    return w._ov === 2 ? "od2" : w._ov === 1 ? "od1" : "today";
+  };
+  // từ đã cố định luôn đứng trước để không bị cắt khi vượt giới hạn ngày
+  const rank = (a, z) => (z._fixed - a._fixed) || (z._ov - a._ov)
+    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1));
+
+  const od2 = withOv.filter(w => bucketOf(w) === "od2").sort(rank);
+  const od1 = withOv.filter(w => bucketOf(w) === "od1").sort(rank);
+  let todayW = withOv.filter(w => bucketOf(w) === "today").sort(rank);
+  const hasMerged = todayW.some(w => w._ov >= 3);
+  const cap = hasMerged ? 100 : 50;
+  const deferred = Math.max(0, todayW.length - cap);
+  todayW = todayW.slice(0, cap);
+  return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
+           od1, od2, today: todayW, deferred, cap, hasMerged,
+           totalDue: withOv.length };
+}
+async function reviewBucketStatus(studentId) {
+  const { data } = await sb.from("study_sessions").select("*")
+    .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", todayStr())
+    .order("created_at", { ascending: false }).limit(60);
+  const inProg = {}, done = {}, byMode = {};
+  (data || []).forEach(s => {
+    if (s.status === "in_progress" && !inProg[s.mode]) inProg[s.mode] = s;
+    if (s.status === "completed") done[s.mode] = (done[s.mode] || 0) + 1;
+    (byMode[s.mode] = byMode[s.mode] || []).push(s.id);
+  });
+  // Với mỗi mục đã làm xong ít nhất 1 lượt: đếm các từ hiện đang SAI để mời làm lại
+  const wrong = {};
+  const modes = Object.keys(done).filter(m => !inProg[m]);
+  if (modes.length) {
+    const ids = modes.flatMap(m => byMode[m] || []);
+    const atts = await fetchAll(() => sb.from("question_attempts")
+      .select("session_id,word_id,result,answered_at").in("session_id", ids)
+      .order("answered_at", { ascending: true }).order("id"));
+    const modeOf = {}; modes.forEach(m => (byMode[m] || []).forEach(id => modeOf[id] = m));
+    const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
+    (atts || []).forEach(a => { const m = modeOf[a.session_id]; if (m) last[m + "|" + a.word_id] = a.result; });
+    Object.entries(last).forEach(([k, r]) => {
+      if (r === "correct") return;
+      const [m, wid] = k.split("|");
+      (wrong[m] = wrong[m] || new Set()).add(wid);
+    });
+  }
+  return { inProg, done, wrong };
+}
+const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
+
+async function startReviewBucket(student, bucketKey, buckets) {
+  const status = await reviewBucketStatus(student.id);
+  if (status.inProg[bucketKey]) return { session: status.inProg[bucketKey], resumed: true };
+
+  const doneRounds = status.done[bucketKey] || 0;
+  if (doneRounds >= REVIEW_MAX_ROUNDS) return { maxed: true, rounds: doneRounds };
+
+  let words = buckets[bucketKey === "today" ? "today" : bucketKey];
+  if (!words || !words.length) return { empty: true };
+
+  // Lượt 2-3: CHỈ những từ đã trả lời sai / bỏ qua ở lượt trước
+  const roundNo = doneRounds + 1;
+  if (roundNo > 1) {
+    const wrong = await reviewWrongWords(student.id, bucketKey);
+    // tìm trong cả danh sách đến hạn phòng khi từ đã rời khỏi mục
+    const pool = (buckets.allDue && buckets.allDue.length) ? buckets.allDue : words;
+    words = pool.filter(w => wrong.has(w.id));
+    if (!words.length) return { allCorrect: true, rounds: doneRounds };
+  }
+
+  const cfg = await loadConfig();
+  // Lượt làm lại: mỗi từ đúng 1 câu, không nhân đôi cho từ khó nữa
+  let items = shuffle(words.flatMap(w =>
+    buildReviewItems(w, buckets.all, buckets.correctQDate, cfg, roundNo > 1 ? 1 : undefined)));
+  for (let i = 1; i < items.length; i++) {
+    if (items[i].word_id === items[i - 1].word_id) {
+      const j = items.findIndex((x, k) => k > i && x.word_id !== items[i - 1].word_id);
+      if (j > 0) [items[i], items[j]] = [items[j], items[i]];
+    }
+  }
+  if (!items.length) return { empty: true };
+  const { data: session, error } = await sb.from("study_sessions").insert({
+    student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
+    round_no: roundNo, question_order: items, current_index: 0,
+    state: { bucket: bucketKey, retry: roundNo > 1 }, session_date: todayStr()
+  }).select().single();
+  if (error) throw error;
+  return { session, roundNo, retry: roundNo > 1 };
+}
+// ============================================================
+// ÔN NHANH 5 PHÚT — 10 từ YẾU NHẤT, mỗi từ 1 câu
+// ============================================================
+// Mục đích: hạ rào cản tâm lý. Nhiều em thấy "26 từ" là ngại không vào,
+// nên cho một cửa nhỏ để bắt đầu; làm xong thường sẽ học tiếp.
+async function startQuickReview(student, buckets, n = 10) {
+  const cfg = await loadConfig();
+  const status = await reviewBucketStatus(student.id);
+  if (status.inProg.quick5) return { session: status.inProg.quick5, resumed: true };
+
+  // nhớ mỗi từ vốn thuộc mục nào, để sau khi ôn nhanh nó không nhảy lung tung giữa các mục
+  const from = {};
+  (buckets.od2 || []).forEach(w => from[w.id] = "od2");
+  (buckets.od1 || []).forEach(w => from[w.id] = "od1");
+  (buckets.today || []).forEach(w => from[w.id] = "today");
+  const pool = [...(buckets.od2 || []), ...(buckets.od1 || []), ...(buckets.today || [])];
+  if (!pool.length) return { empty: true };
+  // yếu nhất trước: % thuộc thấp → quá hạn lâu → ưu tiên ⭐
+  const score = w => memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark)
+    - (w._ov || 0) * 3 - (w._srs?.is_priority ? 25 : 0);
+  const picked = [...pool].sort((a, b) => score(a) - score(b)).slice(0, n);
+
+  const items = shuffle(picked.flatMap(w => buildReviewItems(w, buckets.all, buckets.correctQDate, cfg, 1)));
+  if (!items.length) return { empty: true };
+  const { data: session, error } = await sb.from("study_sessions").insert({
+    student_id: student.id, set_id: null, kind: "daily_review", mode: "quick5",
+    round_no: 1, question_order: items, current_index: 0,
+    state: { quick: true, from }, session_date: todayStr()
+  }).select().single();
+  if (error) throw error;
+  return { session, count: picked.length };
+}
+
+// Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
+async function sessionWrongWords(studentId, sessionId) {
+  const atts = await fetchAll(() => sb.from("question_attempts")
+    .select("word_id,result,answered_at").eq("session_id", sessionId).order("id"));
+  const last = {};
+  (atts || []).forEach(a => last[a.word_id] = a.result);
+  const ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
+  if (!ids.length) return [];
+  const words = await fetchAll(() => sb.from("vocab_words")
+    .select("id,term,phonetic, word_senses(*, word_synonyms(*))").in("id", ids).order("term").order("id"));
+  return (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
+}
+
+// số từ MỚI đã bắt đầu học hôm nay (mỗi từ tạo 1 dòng srs_states khi lần đầu làm)
+async function newWordsToday(studentId) {
+  const { count } = await sb.from("srs_states").select("id", { count: "exact", head: true })
+    .eq("student_id", studentId).gte("created_at", todayStr() + "T00:00:00");
+  return count || 0;
+}
+
+// ============================================================
+// FLASHCARD v3 — phiên có lưu vị trí + đánh dấu, đổi được lựa chọn
+// mode: meaning (nghĩa) | synonym (đồng nghĩa) | example (ví dụ)
+// ============================================================
+const FC_MODES = {
+  meaning: { label: "Nghĩa của từ", icon: "📖", desc: "Mặt sau là nghĩa tiếng Việt kèm câu ví dụ" },
+  synonym: { label: "Từ đồng nghĩa", icon: "🔀", desc: "Mặt sau là các từ cùng nghĩa" }
+};
+
+async function getFlashcardStatuses(studentId, setId) {
+  const { data } = await sb.from("study_sessions").select("*")
+    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "flashcard")
+    .order("created_at", { ascending: false }).limit(100);
+  const st = {};
+  Object.keys(FC_MODES).forEach(m => st[m] = { inProgress: null, completedTotal: 0 });
+  (data || []).forEach(s => {
+    const m = st[s.mode];
+    if (!m) return;
+    if (s.status === "in_progress" && !m.inProgress) m.inProgress = s;
+    if (s.status === "completed") m.completedTotal++;
+  });
+  return st;
+}
+
+async function startFlashcardSession(studentId, setId, mode) {
+  const statuses = await getFlashcardStatuses(studentId, setId);
+  if (statuses[mode].inProgress) return { session: statuses[mode].inProgress, resumed: true };
+  const bundle = await loadSetBundle(studentId, setId);
+  let pool = bundle.words.filter(w => !(w._srs && w._srs.is_retired));
+  if (mode === "synonym") pool = pool.filter(w => v3SynsOf(w).length);
+  if (!pool.length) return { empty: true };
+  const order = shuffle(pool).map(w => ({ word_id: w.id }));
+  const { data: session, error } = await sb.from("study_sessions").insert({
+    student_id: studentId, set_id: setId, kind: "flashcard", mode,
+    round_no: statuses[mode].completedTotal + 1, question_order: order,
+    current_index: 0, state: { marks: {} }, session_date: todayStr()
+  }).select().single();
+  if (error) throw error;
+  return { session, words: pool };
+}
+
+// lưu vị trí + đánh dấu của phiên flashcard (đổi lựa chọn được)
+async function saveFlashcardState(session, index, marks, completed) {
+  session.current_index = index;
+  session.state = { ...(session.state || {}), marks };
+  if (completed) session.status = "completed";
+  await sb.from("study_sessions").update({
+    current_index: index, state: session.state,
+    status: completed ? "completed" : session.status === "completed" ? "completed" : "in_progress",
+    updated_at: new Date().toISOString()
+  }).eq("id", session.id);
+}
+
+// ============================================================
+// HOẠT ĐỘNG & STREAK (tính từ question_attempts — nguồn duy nhất)
+// ============================================================
+function localDateStr(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+async function getStudentActivity(studentId, nDays = 91) {
+  const since = new Date(Date.now() - nDays * 864e5).toISOString();
+  const data = await fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
+    .eq("student_id", studentId).gte("answered_at", since)
+    .order("answered_at", { ascending: false }).order("id"));
+  const days = new Set(), byDay = {}, todayWords = new Set();
+  const today = todayStr();
+  const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  let todayCount = 0, t7 = 0, c7 = 0;
+  (data || []).forEach(a => {
+    const d = localDateStr(new Date(a.answered_at));
+    days.add(d);
+    byDay[d] = (byDay[d] || 0) + 1;
+    if (d === today) { todayCount++; if (a.word_id) todayWords.add(a.word_id); }
+    if (a.answered_at >= week) { t7++; if (a.result === "correct") c7++; }
+  });
+  let streak = 0;
+  const cur = new Date();
+  if (!days.has(today)) cur.setDate(cur.getDate() - 1);
+  while (days.has(localDateStr(cur))) { streak++; cur.setDate(cur.getDate() - 1); }
+  // chuỗi dài nhất từng đạt trong khoảng đang xét
+  let best = 0, run = 0;
+  const all = [...days].sort();
+  all.forEach((d, i) => {
+    const prev = i ? new Date(all[i - 1] + "T00:00") : null;
+    const cd = new Date(d + "T00:00");
+    run = (prev && Math.round((cd - prev) / 864e5) === 1) ? run + 1 : 1;
+    if (run > best) best = run;
+  });
+  return { streak, bestStreak: best, todayCount,
+           todayWords: todayWords.size, todayWordIds: [...todayWords],
+           byDay, week: { total: t7, correct: c7 } };
+}
+
+// Thống kê theo bộ (cho trang chủ + tiến độ)
+// {setId: {total, mastered, learned, due, overdue, maxOverdue, pending, unfinished}}
+//  - unfinished = số từ CHƯA HỌC XONG. Từ học sinh tự tắt mà CHƯA được giáo viên
+//    duyệt (self_retired = true) vẫn bị tính là chưa xong — đúng yêu cầu:
+//    bộ giao có hạn mà quá hạn chưa học thì vẫn phải học, trừ khi đã được duyệt.
+async function getSetStats(studentId, setIds) {
+  const stats = {};
+  setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 });
+  if (!setIds.length) return stats;
+  const words = await fetchAll(() => sb.from("vocab_words").select("id,set_id").in("set_id", setIds).order("id"));
+  const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
+  const ids = Object.keys(wordSet);
+  if (!ids.length) return stats;
+  const cfg = await loadConfig();
+  const srs = await fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date")
+    .eq("student_id", studentId).in("word_id", ids).order("id"));
+  const seen = new Set();
+  (srs || []).forEach(s => {
+    const sid = wordSet[s.word_id]; const g = stats[sid];
+    if (!g) return;
+    seen.add(s.word_id);
+    if (!isWordDoneForDeadline(s)) g.unfinished++;   // "chưa học" — KHÔNG phải "chưa thuộc"
+    if (s.is_retired) { if (s.self_retired) g.pending++; return; }
+    if (s.stage > 0) g.learned++;
+    if (isMastered(cfg, s)) g.mastered++;
+    const d = overdueDays(s);
+    if (d === 0) g.due++;
+    else if (d > 0) { g.due++; g.overdue++; if (d > g.maxOverdue) g.maxOverdue = d; }
+  });
+  // từ chưa có dòng srs_states nào = chưa đụng tới → cũng là chưa học xong
+  (words || []).forEach(w => { if (!seen.has(w.id) && stats[w.set_id]) stats[w.set_id].unfinished++; });
+  return stats;
+}
+
+// Dữ liệu trang "Tiến độ của tôi"
+async function loadMyProgress(student) {
+  const sets = await getVisibleSets(student);
+  const setIds = sets.map(s => s.id);
+  if (!setIds.length) return { sets, rows: [] };
+  const [words, srs, atts, marks] = await Promise.all([
+    // Lấy kèm nghĩa ĐẦU TIÊN để trang Tiến độ hiện được nghĩa ngắn cạnh mỗi từ
+    // (không lấy đồng nghĩa/ví dụ cho nhẹ — trang này chỉ cần nhắc nghĩa là đủ).
+    fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
+      .in("set_id", setIds).order("term").order("id")),
+    fetchAll(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
+    // Loại lượt chơi game: trả lời vội khi chạy đua không phản ánh đúng mức nhớ,
+    // tính vào đây sẽ làm tụt oan tỷ lệ đúng và mức thuộc của từ.
+    fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day").eq("student_id", student.id)
+      .neq("exercise_kind", "game").order("answered_at", { ascending: false }).order("id")),
+    fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
+  ]);
+  const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
+  const markSet = new Set((marks || []).map(m => m.word_id));
+  const agg = {};
+  (atts || []).forEach(a => {
+    const g = agg[a.word_id] = agg[a.word_id] || { correct: 0, wrong: 0, skipped: 0, fod: [] };
+    g[a.result]++;
+    if (a.is_first_of_day) g.fod.push(a.result === "correct");
+  });
+  const cfg = await loadConfig();
+  // PHẠM VI CỦA EM: bộ được GIAO (cá nhân/lớp) + bộ công khai em đã CHỦ ĐỘNG học.
+  // Bộ công khai chưa đụng tới KHÔNG được tính vào thống kê — nếu không, ô
+  // "Từ đã thuộc" sẽ lấy mẫu số là toàn bộ từ của cả hệ thống (vd 12/3000),
+  // nhìn như em chưa học gì dù thực tế đã thuộc gần hết bài được giao.
+  const daHoc = new Set();
+  (words || []).forEach(w => {
+    const st = srsMap[w.id];
+    const g = agg[w.id];
+    if ((st && (st.stage || 0) > 0) || (g && (g.correct + g.wrong + g.skipped) > 0) || markSet.has(w.id))
+      daHoc.add(w.set_id);
+  });
+  const trongPhamVi = new Set(
+    sets.filter(s => s._via !== "public" || daHoc.has(s.id)).map(s => s.id));
+
+  const rows = (words || []).map(w => {
+    const st = srsMap[w.id] || null;
+    const g = agg[w.id] || { correct: 0, wrong: 0, skipped: 0, fod: [] };
+    const fc = markSet.has(w.id);
+    return { ...w,
+             word_senses: (w.word_senses || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
+             _srs: st, _agg: g, _fc: fc, _pct: memoryPercentV3(cfg, st, g.fod, fc),
+             _mine: trongPhamVi.has(w.set_id) };
+  });
+  return { sets, rows, mySetIds: trongPhamVi };
+}
+
+// ============================================================
+// NHẬN DIỆN DẠNG TỪ (morphology) — cho Kho câu hỏi
+// wordsMatch(a, b): true nếu a là 1 dạng chia của b (hoặc ngược lại):
+//  - danh từ số nhiều (+s/es/ies/ves, số nhiều bất quy tắc)
+//  - động từ ngôi 3 (+s/es), quá khứ/quá khứ phân từ (+ed có/không quy tắc + bất quy tắc),
+//    V-ing (thì tiếp diễn), so sánh hơn/nhất của tính từ.
+// ============================================================
+const IRREG_V = {
+  arise:["arose","arisen"], awake:["awoke","awoken"], be:["was","were","been","is","are","am"],
+  bear:["bore","borne"], beat:["beat","beaten"], become:["became","become"], begin:["began","begun"],
+  bend:["bent"], bet:["bet"], bind:["bound"], bite:["bit","bitten"], bleed:["bled"], blow:["blew","blown"],
+  break:["broke","broken"], bring:["brought"], build:["built"], burn:["burnt","burned"], buy:["bought"],
+  catch:["caught"], choose:["chose","chosen"], come:["came"], cost:["cost"], cut:["cut"], deal:["dealt"],
+  dig:["dug"], do:["did","done","does"], draw:["drew","drawn"], dream:["dreamt","dreamed"],
+  drink:["drank","drunk"], drive:["drove","driven"], eat:["ate","eaten"], fall:["fell","fallen"],
+  feed:["fed"], feel:["felt"], fight:["fought"], find:["found"], fly:["flew","flown"],
+  forget:["forgot","forgotten"], forgive:["forgave","forgiven"], freeze:["froze","frozen"],
+  get:["got","gotten"], give:["gave","given"], go:["went","gone","goes"], grow:["grew","grown"],
+  hang:["hung"], have:["had","has"], hear:["heard"], hide:["hid","hidden"], hit:["hit"], hold:["held"],
+  hurt:["hurt"], keep:["kept"], know:["knew","known"], lay:["laid"], lead:["led"],
+  learn:["learnt","learned"], leave:["left"], lend:["lent"], let:["let"], lie:["lay","lain"],
+  light:["lit","lighted"], lose:["lost"], make:["made"], mean:["meant"], meet:["met"], pay:["paid"],
+  put:["put"], read:["read"], ride:["rode","ridden"], ring:["rang","rung"], rise:["rose","risen"],
+  run:["ran","run"], say:["said"], see:["saw","seen"], sell:["sold"], send:["sent"], set:["set"],
+  shake:["shook","shaken"], shine:["shone"], shoot:["shot"], show:["showed","shown"], shut:["shut"],
+  sing:["sang","sung"], sink:["sank","sunk"], sit:["sat"], sleep:["slept"], speak:["spoke","spoken"],
+  spend:["spent"], spread:["spread"], stand:["stood"], steal:["stole","stolen"], stick:["stuck"],
+  strike:["struck"], swim:["swam","swum"], swing:["swung"], take:["took","taken"], teach:["taught"],
+  tear:["tore","torn"], tell:["told"], think:["thought"], throw:["threw","thrown"],
+  understand:["understood"], wake:["woke","woken"], wear:["wore","worn"], win:["won"],
+  write:["wrote","written"]
+};
+const IRREG_N = {
+  man:"men", woman:"women", child:"children", foot:"feet", tooth:"teeth", goose:"geese", mouse:"mice",
+  person:"people", life:"lives", leaf:"leaves", knife:"knives", wife:"wives", half:"halves",
+  wolf:"wolves", shelf:"shelves", loaf:"loaves", thief:"thieves", potato:"potatoes", tomato:"tomatoes",
+  hero:"heroes", echo:"echoes", datum:"data", criterion:"criteria", phenomenon:"phenomena",
+  analysis:"analyses", basis:"bases", crisis:"crises", thesis:"theses", fungus:"fungi", cactus:"cacti",
+  nucleus:"nuclei", syllabus:"syllabi", medium:"media", curriculum:"curricula", ox:"oxen"
+};
+const _VOWELS = "aeiou";
+function _isCVC(w) {
+  if (w.length < 3) return false;
+  const a = w[w.length - 3], b = w[w.length - 2], c = w[w.length - 1];
+  if ("wxy".includes(c)) return false;
+  return !_VOWELS.includes(a) && _VOWELS.includes(b) && !_VOWELS.includes(c);
+}
+function inflectForms(word) {
+  const w = String(word).toLowerCase().trim();
+  const set = new Set([w]);
+  const add = x => x && set.add(x);
+  if (IRREG_V[w]) IRREG_V[w].forEach(add);
+  for (const [base, forms] of Object.entries(IRREG_V)) if (forms.includes(w)) { add(base); forms.forEach(add); }
+  if (IRREG_N[w]) add(IRREG_N[w]);
+  for (const [sg, pl] of Object.entries(IRREG_N)) if (pl === w) add(sg);
+  const last = w.slice(-1);
+  // +s / +es (danh từ số nhiều, động từ ngôi 3)
+  if (/(s|x|z|ch|sh)$/.test(w)) add(w + "es"); else add(w + "s");
+  if (/[^aeiou]y$/.test(w)) add(w.slice(0, -1) + "ies");
+  if (/o$/.test(w)) add(w + "es");
+  if (/f$/.test(w)) add(w.slice(0, -1) + "ves");
+  if (/fe$/.test(w)) add(w.slice(0, -2) + "ves");
+  // +ed (quá khứ / quá khứ phân từ có quy tắc)
+  if (w.endsWith("e")) add(w + "d"); else add(w + "ed");
+  if (/[^aeiou]y$/.test(w)) add(w.slice(0, -1) + "ied");
+  if (_isCVC(w)) add(w + last + "ed");
+  // V-ing (thì tiếp diễn)
+  if (w.endsWith("ie")) add(w.slice(0, -2) + "ying");
+  else if (w.endsWith("e") && !w.endsWith("ee") && !w.endsWith("oe") && !w.endsWith("ye")) add(w.slice(0, -1) + "ing");
+  else add(w + "ing");
+  if (_isCVC(w)) add(w + last + "ing");
+  // so sánh hơn/nhất (tính từ)
+  if (w.endsWith("e")) { add(w + "r"); add(w + "st"); }
+  else if (/[^aeiou]y$/.test(w)) { add(w.slice(0, -1) + "ier"); add(w.slice(0, -1) + "iest"); }
+  else { add(w + "er"); add(w + "est"); if (_isCVC(w)) { add(w + last + "er"); add(w + last + "est"); } }
+  return set;
+}
+function lemmaOf(word) {
+  const w = String(word).toLowerCase().trim();
+  for (const [base, forms] of Object.entries(IRREG_V)) if (forms.includes(w)) return base;
+  for (const [sg, pl] of Object.entries(IRREG_N)) if (pl === w) return sg;
+  if (w.length > 4) {
+    if (w.endsWith("ies")) return w.slice(0, -3) + "y";
+    if (w.endsWith("ied")) return w.slice(0, -3) + "y";
+    if (w.endsWith("ves")) return w.slice(0, -3) + "f";
+    if (w.endsWith("ing")) return w.slice(0, -3);
+    if (w.endsWith("est")) return w.slice(0, -3);
+    if (w.endsWith("ed")) return w.slice(0, -2);
+    if (w.endsWith("er")) return w.slice(0, -2);
+    if (w.endsWith("es")) return w.slice(0, -2);
+    if (w.endsWith("s")) return w.slice(0, -1);
+  }
+  return w;
+}
+function wordsMatch(marked, term) {
+  const a = String(marked).toLowerCase().trim(), b = String(term).toLowerCase().trim();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (inflectForms(b).has(a)) return true;   // a là dạng chia của term (phổ biến nhất)
+  if (inflectForms(a).has(b)) return true;   // đối xứng
+  if (lemmaOf(a) === lemmaOf(b)) return true; // cùng gốc sau khi rút gọn
+  return false;
+}
+
+// ============================================================
+// BIỂU ĐỒ SVG đơn giản (không cần thư viện ngoài)
+// ============================================================
+// Chuỗi hoạt động N ngày gần nhất: trả về {days:[YYYY-MM-DD], count:[], acc:[0..1|null]}
+async function activitySeries(studentIds, nDays) {
+  const days = [];
+  for (let i = nDays - 1; i >= 0; i--) days.push(addDaysStr(-i));
+  const since = days[0] + "T00:00:00";
+  const data = await fetchAll(() => {
+    let q = sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since);
+    q = Array.isArray(studentIds) ? q.in("student_id", studentIds) : q.eq("student_id", studentIds);
+    return q.order("id");
+  });
+  const cnt = {}, cor = {};
+  days.forEach(d => { cnt[d] = 0; cor[d] = 0; });
+  (data || []).forEach(a => {
+    const d = localDateStr(new Date(a.answered_at));
+    if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; }
+  });
+  return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]), acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null) };
+}
+// ============================================================
+// KHỐI BIỂU ĐỒ V4 — dễ đọc: KPI có nhãn rõ nghĩa + biểu đồ có trục,
+// lưới, đường % đúng, tô nền cuối tuần, tooltip khi rê chuột.
+// ============================================================
+const VI_DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+function _sum(a) { return a.reduce((x, y) => x + y, 0); }
+function _dow(dateStr) { return new Date(dateStr + "T00:00").getDay(); }
+
+function chartBlock(series, opts = {}) {
+  return chartKpis(series, opts) + chartSvg(series, opts);
+}
+
+// ============================================================
+// KHỐI HOẠT ĐỘNG DÙNG CHUNG — có nút chọn khoảng 7 / 14 / 30 / 90 ngày
+// ============================================================
+// Dùng cho MỌI chỗ hiển thị hoạt động: tổng quan admin, tiến độ lớp,
+// tiến độ học sinh (admin) và trang "Tiến độ của tôi" của học sinh.
+//   mountActivity("dt-chart", studentId)        — một học sinh
+//   mountActivity("pgc-chart", [id1, id2, ...]) — cả lớp
+// Khoảng đang chọn được nhớ trong localStorage nên đổi một lần là áp cho mọi màn.
+const ACT_RANGES = [
+  { key: "7",  days: 7,   label: "7 ngày" },
+  { key: "14", days: 14,  label: "14 ngày" },
+  { key: "30", days: 30,  label: "1 tháng" }
+];
+const ACT_RANGE_STORE = "vocab_act_range";
+const _actState = {};
+
+function actRangeOf(key) { return ACT_RANGES.find(r => r.key === key) || ACT_RANGES[1]; }
+function actSavedKey() {
+  try { const k = localStorage.getItem(ACT_RANGE_STORE); if (ACT_RANGES.some(r => r.key === k)) return k; } catch {}
+  return "14";
+}
+function actPills(elId, key) {
+  return `<div class="act-pills">${ACT_RANGES.map(r =>
+    `<button class="${r.key === key ? "active" : ""}" onclick="drawActivity('${elId}','${r.key}')">${r.label}</button>`
+  ).join("")}</div>`;
+}
+async function mountActivity(elId, ids, opts = {}) {
+  _actState[elId] = { ids, opts };
+  await drawActivity(elId, opts.key || actSavedKey());
+}
+async function drawActivity(elId, key) {
+  const st = _actState[elId];
+  const el = document.getElementById(elId);
+  if (!st || !el) return;
+  try { localStorage.setItem(ACT_RANGE_STORE, key); } catch {}
+  const r = actRangeOf(key);
+  el.innerHTML = actPills(elId, key) + `<div class="muted" style="padding:16px 0">Đang tải…</div>`;
+
+  const ids = Array.isArray(st.ids) ? st.ids : [st.ids];
+  if (!ids.length) {
+    el.innerHTML = actPills(elId, key) + actEmpty("👥", st.opts.emptyNoOne || "Chưa có học sinh nào.");
+    return;
+  }
+  const ser = await activitySeries(st.ids, r.days);
+  if (_actState[elId] !== st) return;                 // đã đổi sang chỗ khác trong lúc chờ
+  if (!ser.count.some(c => c > 0)) {
+    el.innerHTML = actPills(elId, key) +
+      actEmpty("📊", st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);
+    return;
+  }
+  el.innerHTML = actPills(elId, key) + chartBlock(ser, { rangeLabel: r.label });
+}
+function actEmpty(ico, msg) {
+  return `<div class="empty"><span class="e-ico">${ico}</span>${msg}</div>`;
+}
+function chartKpis(series, opts = {}) {
+  const n = series.days.length;
+  const total = _sum(series.count), corr = _sum(series.correct);
+  const activeDays = series.count.filter(c => c > 0).length;
+  const acc = total ? Math.round(corr / total * 100) : 0;
+  const avg = activeDays ? Math.round(total / activeDays) : 0;
+  // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
+  let streak = 0;
+  for (let i = n - 1; i >= 0; i--) { if (series.count[i] > 0) streak++; else if (i === n - 1) continue; else break; }
+  // xu hướng: nửa kỳ sau so với nửa kỳ trước
+  const h = Math.floor(n / 2);
+  const p1 = _sum(series.count.slice(0, h)), p2 = _sum(series.count.slice(h));
+  const noData = p1 === 0 && p2 === 0;
+  const dPct = p1 ? Math.round((p2 - p1) / p1 * 100) : (p2 ? 100 : 0);
+  const trendTxt = noData ? "—" : (dPct >= 0 ? "▲ +" : "▼ ") + dPct + "%";
+  const trendCls = noData ? "" : dPct >= 10 ? " up" : dPct <= -10 ? " down" : "";
+  const accCls = acc >= 80 ? " good" : acc >= 60 ? " ok" : total ? " bad" : "";
+
+  const kpi = (val, lab, sub, cls = "") =>
+    `<div class="kpi${cls}"><div class="k-val">${val}</div><div class="k-lab">${lab}</div><div class="k-sub">${sub}</div></div>`;
+  const kpis = `<div class="kpi-row">
+    ${kpi(total, "Câu đã làm", `trong ${opts.rangeLabel || n + " ngày"} qua`)}
+    ${kpi(acc + "%", "Trả lời đúng", `${corr}/${total} câu`, accCls)}
+    ${kpi(activeDays + "/" + n, "Ngày có học", activeDays ? `nghỉ ${n - activeDays} ngày` : "chưa học ngày nào")}
+    ${kpi(streak, "Chuỗi ngày học", streak >= 3 ? "đang giữ nhịp tốt" : "liên tiếp gần đây")}
+    ${kpi(avg, "Câu / ngày học", "trung bình ngày có học")}
+    ${kpi(trendTxt, "Xu hướng", `nửa sau so với nửa đầu kỳ`, trendCls)}
+  </div>`;
+  return kpis;
+}
+
+// bước chia trục đẹp mắt (1, 2, 5, 10, 20, 50...)
+function _niceStep(max) {
+  const raw = Math.max(1, max) / 4;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const k of [1, 2, 2.5, 5, 10]) if (p * k >= raw) return p * k;
+  return p * 10;
+}
+
+// Biểu đồ cột "số câu/ngày" + đường "% đúng"; có trục, lưới và tooltip.
+function chartSvg(series, opts = {}) {
+  const W = 880, H = 250, padL = 42, padR = 46, padT = 18, padB = 46;
+  const n = series.days.length;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const bw = iw / n;
+  const maxC = Math.max(1, ...series.count);
+  const step = _niceStep(maxC);
+  const yMax = Math.max(step, Math.ceil(maxC / step) * step);
+  const x = i => padL + i * bw;
+  const cx = i => padL + i * bw + bw / 2;
+  const yC = v => padT + (1 - v / yMax) * ih;
+  const yA = p => padT + (1 - p) * ih;
+  const today = todayStr();
+
+  // lưới ngang + nhãn trục trái (số câu) và trục phải (% đúng)
+  let grid = "";
+  for (let v = 0; v <= yMax + 0.001; v += step) {
+    const y = yC(v);
+    grid += `<line class="ch-grid" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"></line>
+      <text class="ch-axis" x="${padL - 7}" y="${y + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  [0, 50, 100].forEach(p => {
+    grid += `<text class="ch-axis acc" x="${W - padR + 7}" y="${yA(p / 100) + 3.5}">${p}%</text>`;
+  });
+
+  // nền cuối tuần + cột hôm nay
+  const bg = series.days.map((d, i) => {
+    const w = _dow(d);
+    if (d === today) return `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${ih}"></rect>`;
+    return (w === 0 || w === 6) ? `<rect class="ch-weekend" x="${x(i)}" y="${padT}" width="${bw}" height="${ih}"></rect>` : "";
+  }).join("");
+
+  // cột số câu — ít ngày thì cột mập và ghi luôn con số lên đầu cột
+  const wide = n <= 10;
+  const barW = wide ? 0.46 : 0.56, barX = (1 - barW) / 2;
+  const bars = series.count.map((c, i) => {
+    if (!c) return "";
+    const y = yC(c), bh = Math.max(2, padT + ih - y);
+    return `<rect class="ch-bar" x="${x(i) + bw * barX}" y="${y}" width="${bw * barW}" height="${bh}" rx="3"></rect>`;
+  }).join("");
+  const barNums = wide ? series.count.map((c, i) => !c ? "" :
+    `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 5}" text-anchor="middle">${c}</text>`).join("") : "";
+
+  // đường % đúng — nối các ngày có dữ liệu, ngắt đoạn khi nghỉ
+  let path = "", open = false;
+  series.acc.forEach((a, i) => {
+    if (a === null) { open = false; return; }
+    path += (open ? " L" : " M") + cx(i).toFixed(1) + "," + yA(a).toFixed(1);
+    open = true;
+  });
+  const line = path ? `<path class="ch-line" d="${path.trim()}"></path>` : "";
+  const dots = series.acc.map((a, i) => a === null ? "" :
+    `<circle class="ch-dot ${a >= 0.8 ? "good" : a >= 0.6 ? "ok" : "bad"}" cx="${cx(i)}" cy="${yA(a)}" r="3.4"></circle>`).join("");
+
+  // nhãn ngày: thưa dần nếu nhiều ngày, luôn hiện ngày cuối
+  const everyN = n > 45 ? 7 : n > 24 ? 3 : n > 12 ? 2 : 1;
+  const labels = series.days.map((d, i) => {
+    if (i % everyN !== 0 && i !== n - 1) return "";
+    const isToday = d === today;
+    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 26}" text-anchor="middle">${+d.slice(8)}/${+d.slice(5, 7)}</text>
+      <text class="ch-dow${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 12}" text-anchor="middle">${isToday ? "hôm nay" : VI_DOW[_dow(d)]}</text>`;
+  }).join("");
+
+  // vùng rê chuột từng ngày (tooltip gốc của trình duyệt — chạy được cả trên mobile khi chạm giữ)
+  const hits = series.days.map((d, i) => {
+    const c = series.count[i], a = series.acc[i];
+    const tip = `${VI_DOW[_dow(d)]} ${fmtDate(d)}\n${c ? `${c} câu · ${series.correct[i]} đúng (${Math.round(a * 100)}%)` : "không học"}`;
+    return `<g class="ch-col"><rect x="${x(i)}" y="${padT}" width="${bw}" height="${ih}" fill="transparent"><title>${esc(tip)}</title></rect></g>`;
+  }).join("");
+
+  // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
+  return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img">
+      ${bg}${grid}${bars}${barNums}${line}${dots}${labels}${hits}
+    </svg></div>
+    <div class="ch-legend">
+      <span><i class="lg-bar"></i> Số câu làm trong ngày <span class="muted">(trục trái)</span></span>
+      <span><i class="lg-line"></i> Tỷ lệ trả lời đúng <span class="muted">(trục phải)</span></span>
+      <span><i class="lg-weekend"></i> Cuối tuần</span>
+    </div>`;
+}
+
+// đánh dấu mức độ nhớ (không tính vào điểm nhớ — chỉ để xếp thứ tự bài tập)
+async function upsertFlashcardMark(studentId, wordId, rating) {
+  const { data } = await sb.from("flashcard_marks").select("id")
+    .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
+  if (data) await sb.from("flashcard_marks").update({ self_rating: rating, marked_at: new Date().toISOString() }).eq("id", data.id);
+  else await sb.from("flashcard_marks").insert({ student_id: studentId, word_id: wordId, self_rating: rating });
+}

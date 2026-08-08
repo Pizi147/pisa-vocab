@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xem trước giao diện mới (v34)</title>
+<!-- Dùng ĐÚNG file CSS thật của website, không phải bản sao -->
+<link rel="stylesheet" href="vocab-app/css/style.css">
+<style>
+  .demo-sec { margin: 40px 0; }
+  .demo-sec > h2 { border-bottom: 2px solid var(--border); padding-bottom: 8px; margin-bottom: 20px; }
+  .demo-note { font-size: .85rem; color: var(--muted); margin: -8px 0 16px; }
+  .swatch { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 10px 12px 0; }
+  .swatch i { width: 64px; height: 44px; border-radius: var(--r-md); border: 1px solid var(--border); display: block; }
+  .swatch span { font-size: .72rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">📚 PISA <span class="brand-accent">Vocab</span> <span class="brand-sub">Xem trước</span></span>
+  <nav>
+    <a href="#" class="active">Trang chủ</a>
+    <a href="#">Bộ từ vựng</a>
+    <a href="#">Tiến độ</a>
+  </nav>
+  <span class="spacer"></span>
+  <button class="btn-ghost btn-sm" onclick="document.documentElement.classList.toggle('light')">🌗 Đổi nền sáng/tối</button>
+</div>
+
+<div class="container">
+
+  <div class="card" style="border-left:4px solid var(--accent)">
+    <h3 style="margin-top:0">👀 Đây là bản xem trước</h3>
+    <p class="muted" style="margin:0">Trang này dùng <b>đúng file CSS thật</b> của website, chỉ thay dữ liệu bằng ví dụ.
+    Bấm nút <b>Đổi nền sáng/tối</b> ở góc trên để xem cả hai chế độ. Nếu ưng thì tôi ship, không ưng thì nói tôi sửa tiếp.</p>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Bảng màu</h2>
+    <p class="demo-note">Nền tối đã bớt tím, trung tính hơn. Nền sáng chuyển sang trắng sạch thay vì xám xanh.</p>
+    <div>
+      <span class="swatch"><i style="background:var(--bg)"></i><span>nền trang</span></span>
+      <span class="swatch"><i style="background:var(--card)"></i><span>thẻ</span></span>
+      <span class="swatch"><i style="background:var(--bg2)"></i><span>ô nhập</span></span>
+      <span class="swatch"><i style="background:var(--accent-btn)"></i><span>nút chính</span></span>
+      <span class="swatch"><i style="background:var(--accent2-btn)"></i><span>nhấn phụ</span></span>
+      <span class="swatch"><i style="background:var(--green)"></i><span>tốt</span></span>
+      <span class="swatch"><i style="background:var(--orange)"></i><span>chú ý</span></span>
+      <span class="swatch"><i style="background:var(--red)"></i><span>gấp</span></span>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Nút bấm</h2>
+    <p class="demo-note">Rê chuột vào để thấy nút nhấc lên nhẹ và đổ bóng đậm hơn.</p>
+    <button>Nút chính</button>
+    <button class="btn-ghost">Nút phụ</button>
+    <button class="btn-green">Xác nhận</button>
+    <button class="btn-orange">Cảnh báo</button>
+    <button class="btn-red">Xoá</button>
+    <button class="btn-sm">Nút nhỏ</button>
+    <button class="btn-icon">🔊</button>
+    <button disabled>Đã tắt</button>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Ô nhập</h2>
+    <p class="demo-note">Bấm vào ô để thấy viền sáng lên kèm quầng nhẹ.</p>
+    <div class="field-row">
+      <div class="field"><label>Tên học sinh</label><input placeholder="Nguyễn Văn An"></div>
+      <div class="field"><label>Lớp</label><select><option>Lớp 8A1</option><option>Lớp 9B2</option></select></div>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Ô chỉ số</h2>
+    <div class="tiles">
+      <div class="tile accent"><div class="t-lab">🏆 Từ đã thuộc</div><div class="t-val">128/240</div><div class="t-sub">86 từ đang học</div></div>
+      <div class="tile orange"><div class="t-lab">🔥 Cần ôn hôm nay</div><div class="t-val">18</div><div class="t-sub">trong đó 4 từ bỏ quên</div></div>
+      <div class="tile green"><div class="t-lab">⚡ Chuỗi ngày học</div><div class="t-val">12</div><div class="t-sub">giữ nhịp tốt lắm!</div></div>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Nút hành động lớn &amp; mục ôn tập</h2>
+    <button class="cta-main">
+      <span class="c-ico">✏️</span>
+      <span class="c-txt"><b>Làm bài ôn tập — 18 từ</b><span>Ôn tập hôm nay</span></span>
+      <span class="c-go">›</span>
+    </button>
+    <div class="bucket od2">
+      <div class="bk-head">
+        <span class="bk-ico">🔴</span>
+        <span class="bk-title"><b>Quá hạn 2 ngày</b><span class="muted">5 từ — Ưu tiên làm trước, để lâu sẽ quên hẳn.</span></span>
+        <span class="badge orange">⏸ đang dở — câu 3/5</span>
+      </div>
+      <div class="progress-line" style="margin:10px 0 12px"><div style="width:60%"></div></div>
+      <div class="bk-actions">
+        <button class="btn-green btn-sm">▶ Tiếp tục</button>
+        <button class="btn-ghost btn-sm">📋 Danh sách 5 từ</button>
+        <button class="btn-ghost btn-sm">🃏 Flashcard</button>
+      </div>
+    </div>
+    <div class="bucket today">
+      <div class="bk-head">
+        <span class="bk-ico">🔥</span>
+        <span class="bk-title"><b>Ôn tập hôm nay</b><span class="muted">13 từ — Phần chính của hôm nay.</span></span>
+      </div>
+      <div class="progress-line" style="margin:10px 0 12px"><div style="width:0%"></div></div>
+      <div class="bk-actions"><button class="btn-green btn-sm">✏️ Làm bài ngay</button></div>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Thẻ bộ từ vựng</h2>
+    <p class="demo-note">Bộ giao riêng có dải màu tím và huy hiệu 👤 để nổi hơn bộ chung.</p>
+    <div class="grid cols2">
+      <div class="card set-card sc-mine">
+        <div class="sc-top"><h3 class="sc-title">IELTS Environment — Unit 5</h3><span class="sc-via personal">👤 Giao riêng cho em</span></div>
+        <div class="sc-tags"><span class="badge orange">⏰ Còn 2 ngày</span><span class="badge">📖 đang học</span></div>
+        <div class="sc-stat"><b>18</b>/30 từ đã học · <b>7</b> đã thuộc</div>
+        <div class="sc-bar"><div class="membar"><i style="width:60%"></i><b>60%</b></div></div>
+        <div class="sc-acts">
+          <button class="btn-sm">Vào học →</button>
+          <button class="btn-icon btn-sm">🃏</button>
+          <button class="btn-icon btn-sm">✏️</button>
+        </div>
+      </div>
+      <div class="card set-card">
+        <div class="sc-top"><h3 class="sc-title">IELTS Society — Unit 2</h3><span class="sc-via class">👥 Giao cho lớp</span></div>
+        <div class="sc-tags"><span class="badge blue">✨ Bộ mới — chưa học từ nào</span></div>
+        <div class="sc-stat"><b>0</b>/25 từ đã học · <b>0</b> đã thuộc</div>
+        <div class="sc-acts">
+          <button class="btn-sm">Bắt đầu học →</button>
+          <button class="btn-icon btn-sm">🃏</button>
+          <button class="btn-icon btn-sm">✏️</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Màn làm bài</h2>
+    <div class="progress-line"><div style="width:40%"></div></div>
+    <div class="card"><h2 class="q-term">attack (n.)</h2><p class="muted">Chọn nghĩa đúng:</p></div>
+    <div class="choices">
+      <button class="choice"><span class="keycap">1</span> Cuộc tấn công</button>
+      <button class="choice"><span class="keycap">2</span> Sự thích nghi</button>
+      <button class="choice"><span class="keycap">3</span> Cuộc đột kích</button>
+      <button class="choice"><span class="keycap">4</span> Sự cạn kiệt</button>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Huy hiệu &amp; bảng</h2>
+    <p>
+      <span class="badge green">🏆 Đã thuộc</span>
+      <span class="badge orange">⚠️ 3 từ còn yếu</span>
+      <span class="badge red">🚨 quá hạn 5 ngày</span>
+      <span class="badge blue">🎯 đang học</span>
+      <span class="badge">chưa làm bài</span>
+    </p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Học sinh</th><th>Lớp</th><th>Đã thuộc</th><th>Trạng thái</th></tr></thead>
+      <tbody>
+        <tr><td>Nguyễn Văn An</td><td>8A1</td><td>128/240</td><td><span class="badge green">học hôm nay</span></td></tr>
+        <tr><td>Trần Bảo Ngọc</td><td>8A1</td><td>96/240</td><td><span class="badge orange">3 ngày chưa học</span></td></tr>
+        <tr><td>Lê Minh Khôi</td><td>9B2</td><td>45/180</td><td><span class="badge red">8 ngày chưa học</span></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Panel rà soát trùng lặp</h2>
+    <div class="dup-wrap">
+      <div class="dup-block nghiem">
+        <div class="dup-head"><b>⚠️ Trùng ngay trong thư mục "IELTS 4.0-5.0"</b><span class="badge red">2 từ</span></div>
+        <p class="muted" style="margin:2px 0 10px;font-size:.84rem">Nghiêm trọng nhất — học sinh sẽ gặp lại cùng một từ trong cùng một mạch bài.</p>
+        <details class="dup-item nghiem" open>
+          <summary><span class="dup-term">adapt</span><span class="badge red">2 bộ khác</span></summary>
+          <div class="dup-body">
+            <div class="dup-row here">
+              <span class="dup-where"><b>📍 Bộ đang mở</b><span class="badge orange">3 HS đã học</span></span>
+              <button class="btn-sm btn-red">🗑️ Xoá khỏi bộ này</button>
+            </div>
+            <div class="dup-row">
+              <span class="dup-where"><span class="badge red">⚠️ cùng thư mục</span><b>IELTS Developing 3</b><span class="muted">📂 IELTS 4.0-5.0</span><span class="badge">chưa ai học</span></span>
+              <button class="btn-sm btn-red">🗑️ Xoá khỏi bộ này</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Flashcard</h2>
+    <div class="flashcard"><div class="term">adapt</div><div class="muted">/əˈdæpt/</div><p class="muted" style="margin-top:14px">Bấm để lật thẻ</p></div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Trang tiến độ — dòng từ kiểu mới</h2>
+    <p class="demo-note">Tên từ bên TRÁI, chấm màu báo tình trạng, % thu gọn bên phải. Bấm vào từ để xem chi tiết và ôn ngay.</p>
+    <div class="card">
+      <details class="w-lite" open>
+        <summary>
+          <span class="wl-dot bad" title="Bỏ quên 6 ngày"></span>
+          <span class="wl-term">declare</span>
+          <span class="wl-mean">tuyên bố, khai báo</span>
+          <span class="wl-pct bad">17%</span>
+        </summary>
+        <div class="wl-detail">
+          <span class="ph">/dɪˈkleə/</span>
+          <button class="btn-icon btn-sm">🔊</button>
+          <span class="badge">Đang học</span>
+          <span class="badge red">5/15 câu đúng</span>
+          <span class="badge red">🚨 bỏ quên 6 ngày</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn-sm">✏️ Ôn từ này</button>
+        </div>
+      </details>
+      <details class="w-lite">
+        <summary><span class="wl-dot warn"></span><span class="wl-term">pressure</span>
+          <span class="wl-mean">áp lực, sức ép</span><span class="wl-pct warn">42%</span></summary>
+      </details>
+      <details class="w-lite">
+        <summary><span class="wl-dot good"></span><span class="wl-term">adapt</span>
+          <span class="wl-mean">thích nghi</span><span class="wl-pct good">88%</span></summary>
+      </details>
+      <details class="w-lite">
+        <summary><span class="wl-dot"></span><span class="wl-term">scarce</span>
+          <span class="wl-mean">khan hiếm</span><span class="wl-pct">61%</span></summary>
+      </details>
+    </div>
+  </div>
+
+  <div class="demo-sec">
+    <h2>Nút mở pop-up &amp; menu •••</h2>
+    <p class="demo-note">Việc hiếm không chiếm chỗ nữa. Bấm thử nút bên dưới.</p>
+    <div class="page-actions">
+      <button onclick="moPopDemo()">➕ Tạo bộ từ mới</button>
+      <button class="btn-ghost" onclick="moPopDemo()">📂 Tạo nhóm mới</button>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Học sinh</th><th>Tiến độ</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>Nguyễn Văn An</td><td>128/240 từ đã thuộc</td>
+          <td style="white-space:nowrap">
+            <button class="btn-sm btn-ghost">📈 Tiến độ</button>
+            <button class="btn-icon btn-sm" onclick="moMenuDemo(event)">•••</button></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+</div>
+<div id="modal-root"></div>
+<script>
+function moPopDemo(){
+  document.getElementById('modal-root').innerHTML =
+    `<div class="modal-back" onclick="if(event.target===this)this.remove()"><div class="modal">
+      <h3>➕ Tạo bộ từ mới</h3>
+      <label>Tên bộ</label><input placeholder="vd: IELTS Environment">
+      <label>Mô tả <span class="muted">(không bắt buộc)</span></label><input>
+      <label>Xếp vào nhóm</label><select><option>IELTS 4.0-5.0</option><option>IELTS 5.5-6.5</option></select>
+      <div class="pop-actions">
+        <button class="btn-ghost" onclick="document.getElementById('modal-root').innerHTML=''">Hủy</button>
+        <button onclick="document.getElementById('modal-root').innerHTML=''">+ Tạo bộ</button>
+      </div></div></div>`;
+}
+function moMenuDemo(ev){
+  ev.stopPropagation();
+  const cu=document.getElementById('demo-menu'); if(cu) cu.remove();
+  const m=document.createElement('div'); m.id='demo-menu'; m.className='ctx-menu';
+  m.innerHTML=`<div class="ctx-head">Nguyễn Văn An</div>
+    <button>📝 Sửa thông tin</button><button>🔑 Đặt lại mật khẩu</button>
+    <button>🔒 Khóa tài khoản</button><button>📜 Lịch sử chuyển lớp</button>
+    <div class="ctx-sep"></div><button class="ctx-danger">🗑️ Xóa học sinh</button>`;
+  document.body.appendChild(m);
+  const r=ev.currentTarget.getBoundingClientRect();
+  m.style.left=Math.min(r.left,innerWidth-m.offsetWidth-8)+'px';
+  m.style.top=(r.bottom+4)+'px';
+  setTimeout(()=>document.addEventListener('click',()=>m.remove(),{once:true}),0);
+}
+</script>
+</body>
+</html>
