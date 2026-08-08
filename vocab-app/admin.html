@@ -257,7 +257,12 @@
     <!-- ===== LỚP & HỌC SINH (gộp) ===== -->
     <div id="tab-classes" class="hidden">
       <div class="page-head"><h1>Lớp &amp; Học sinh</h1>
-        <span class="sub">Kéo tay cầm ⠿ để sắp xếp hoặc chuyển học sinh sang lớp khác</span></div>
+        <span class="spacer" style="flex:1"></span>
+        <!-- Mục 2: sắp xếp lớp ngay tại đây. Trước đây thứ tự này chỉ đổi được
+             bằng cách kéo-thả các thẻ lớp, mà giao diện chip mới thì không kéo
+             được nữa nên không còn đường nào để sắp. -->
+        <button class="btn-ghost btn-sm" style="margin:0" data-tip="Đổi thứ tự các lớp"
+                onclick="moSapXepLop()">⇅ Sắp xếp lớp</button></div>
 
       <!-- Việc HIẾM (thêm lớp, thêm học sinh) không chiếm chỗ vĩnh viễn nữa:
            chuyển thành 2 nút nhỏ, bấm mới mở pop-up. -->
@@ -274,7 +279,7 @@
     <!-- ===== BỘ TỪ VỰNG (danh sách) ===== -->
     <div id="tab-sets" class="hidden">
       <div class="page-head"><h1>Bộ từ vựng</h1>
-        <span class="sub">Tick chọn nhiều bộ để thao tác hàng loạt · kéo ⠿ để sắp xếp</span></div>
+</div>
       <div class="page-actions">
         <button onclick="popTaoBo()">➕ Tạo bộ từ mới</button>
         <button class="btn-ghost" onclick="popTaoNhom()">📂 Tạo nhóm mới</button>
@@ -407,7 +412,7 @@
     <!-- ===== CÀI ĐẶT ===== -->
     <div id="tab-settings" class="hidden">
       <div class="page-head"><h1>Cài đặt</h1>
-        <span class="sub">Tham số áp dụng ngay cho toàn hệ thống sau khi bấm Lưu</span></div>
+</div>
 
       <div class="card">
         <div class="toolbar" style="margin-bottom:6px">
@@ -1689,13 +1694,18 @@
       }).filter(Boolean);
       // giữ lớp đang chọn nếu vẫn còn, không thì lấy lớp đầu tiên
       if (!chipData.some(x => x.id === _lopDangXem)) _lopDangXem = chipData[0]?.id || null;
-      document.getElementById("cls-chips").innerHTML = chipData.map(c => `
-        <button class="cls-chip ${c.id === _lopDangXem ? "active" : ""}" onclick="chonLop('${c.id}')">
+      // CHIP LỚP — gọn: tên · sĩ số · MỘT chấm cảnh báo (không xếp 2 badge cạnh
+      // nhau nữa). Chi tiết nằm trong tooltip, khỏi chiếm chỗ.
+      document.getElementById("cls-chips").innerHTML = chipData.map(c => {
+        const canhBao = c.im7 ? "red" : c.den ? "orange" : "";
+        const tip = [c.im7 ? `${c.im7} em im ắng ≥ 7 ngày` : "",
+                     c.den ? `${c.den} từ đến hạn ôn` : ""].filter(Boolean).join(" · ") || "không tồn việc";
+        return `<button class="cls-chip ${c.id === _lopDangXem ? "active" : ""}" data-tip="${esc(tip)}" onclick="chonLop('${c.id}')">
+          ${canhBao ? `<span class="cc-cham ${canhBao}"></span>` : ""}
           <b>${esc(c.name)}</b>
-          <span class="muted">${c.n} em</span>
-          ${c.im7 ? `<span class="badge red">${c.im7} im ắng</span>` : ""}
-          ${c.den ? `<span class="badge orange">🔥 ${c.den}</span>` : ""}
-        </button>`).join("");
+          <span class="cc-so">${c.n}</span>
+        </button>`;
+      }).join("");
 
       document.getElementById("cls-cards").innerHTML = groups.map(c => {
         const members = students.filter(s => s.class_id === c.id);
@@ -1735,35 +1745,86 @@
         const clsT7 = members.reduce((a, s) => a + (stat[s.id]?.t7 || 0), 0);
         const clsC7 = members.reduce((a, s) => a + (stat[s.id]?.c7 || 0), 0);
         const clsP = clsT7 ? Math.round(clsC7 / clsT7 * 100) : null;
-        const dragCls = c._virtual ? "" : `<span class="draghandle" draggable="true" ondragstart="dragStartClass(event,this.closest('details'))" title="Kéo để sắp xếp lớp">⠿</span>`;
-        // Lớp đang chọn thì mở, còn lại ẩn hẳn (không chỉ gập) cho gọn màn hình
-        const isOpen = true;
         const dangXem = (c.id || "__none") === _lopDangXem;
-        return `<details class="card ${dangXem ? "" : "hidden"}" style="padding:14px 20px" data-class-wrap="${c.id || "__none"}" ${isOpen ? "open" : ""} ondragover="allowDrop(event)" ondrop="dropOnClass(event,this)">
-          <summary style="cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            ${dragCls}<b data-class-name="${c.id || "__none"}">${esc(c.name)}</b>
-            <span class="badge">${members.length} học sinh</span>
+        // KHÔNG dùng <details> nữa: mỗi lúc chỉ xem đúng một lớp (chọn bằng chip
+        // ở trên), nên nút gập/mở chẳng để làm gì — chỉ thêm một cú bấm thừa.
+        // Tiêu đề cũng bỏ luôn phần badge số liệu vì chip đã hiện hết rồi.
+        return `<div class="card ${dangXem ? "" : "hidden"}" style="padding:14px 20px" data-class-wrap="${c.id || "__none"}" ondragover="allowDrop(event)" ondrop="dropOnClass(event,this)">
+          <div class="lop-dau">
+            <b data-class-name="${c.id || "__none"}">${esc(c.name)}</b>
             ${c.level ? `<span class="badge">Level ${esc(c.level)}</span>` : ""}
-            ${clsDue ? `<span class="badge orange">🔥 ${clsDue} từ đến hạn</span>` : ""}
-            ${clsP !== null ? `<span class="badge ${clsP >= 80 ? "green" : clsP >= 60 ? "orange" : "red"}">${clsP}% đúng · ${clsT7} câu/7 ngày</span>`
-                            : `<span class="badge red">cả lớp không làm câu nào 7 ngày</span>`}
-            ${quiet7.length ? `<span class="badge red">${quiet7.length} em im ắng ≥ 7 ngày</span>`
-              : quiet3.length ? `<span class="badge orange">${quiet3.length} em im ắng ≥ 3 ngày</span>` : ""}
-            ${c._virtual ? "" : `<span style="margin-left:auto;display:flex;gap:6px">
-              ${quiet3.length ? `<button class="btn-icon btn-sm" data-tip="Soạn tin nhắc học cho các em im ắng" onclick="event.preventDefault();event.stopPropagation();remindClass('${c.id}')">📣</button>` : ""}
-              <button class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="event.preventDefault();event.stopPropagation();openClassProgress('${c.id}')">📈</button>
-              <button class="btn-icon btn-sm" data-tip="Sửa tên" onclick="event.preventDefault();event.stopPropagation();renameClass('${c.id}')">✏️</button>
-              <button class="btn-icon btn-sm" data-tip="Level lớp" onclick="event.preventDefault();event.stopPropagation();setClassLevel('${c.id}')">🎯</button>
-              <button class="btn-icon btn-sm" data-tip="Xóa lớp" onclick="event.preventDefault();event.stopPropagation();delClass('${c.id}')">🗑️</button></span>`}
-          </summary>
+            ${clsP !== null ? `<span class="badge ${clsP >= 80 ? "green" : clsP >= 60 ? "orange" : "red"}" data-tip="${clsT7} câu cả lớp trong 7 ngày">${clsP}% đúng</span>`
+                            : `<span class="badge red">7 ngày qua chưa ai làm bài</span>`}
+            ${c._virtual ? "" : `<span class="lop-nut">
+              ${quiet3.length ? `<button class="btn-icon btn-sm" data-tip="Soạn tin nhắc học cho ${quiet3.length} em im ắng" onclick="remindClass('${c.id}')">📣</button>` : ""}
+              <button class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">📈</button>
+              <button class="btn-icon btn-sm" data-tip="Sửa tên lớp" onclick="renameClass('${c.id}')">✏️</button>
+              <button class="btn-icon btn-sm" data-tip="Đặt level cho lớp" onclick="setClassLevel('${c.id}')">🎯</button>
+              <button class="btn-icon btn-sm" data-tip="Xóa lớp" onclick="delClass('${c.id}')">🗑️</button></span>`}
+          </div>
           ${setsHtml}
           <div class="tablewrap" style="margin-top:8px"><table>
             <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
-            <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Kéo học sinh vào đây</td></tr>`}</tbody></table></div>
-        </details>`;
+            <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
+        </div>`;
       }).join("");
       _quietOf = quietOf;   // để chức năng "nhắc học" dùng lại
     }
+    // ============================================================
+    // SẮP XẾP LỚP (Mục 2)
+    // Giao diện chip không kéo-thả được, nên thứ tự lớp đổi ở đây: một panel
+    // với nút ▲▼ cho từng lớp. Bấm xong lưu một lần, không ghi từng bước.
+    // ============================================================
+    let _tuLop = [];
+    function moSapXepLop() {
+      _tuLop = classes.slice().sort((a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9)
+                                            || a.name.localeCompare(b.name));
+      moPanel("⇅ Sắp xếp lớp", "");
+      veSapXepLop();
+    }
+    function veSapXepLop() {
+      const than = document.getElementById("panel-than");
+      if (!than) return;
+      than.innerHTML = `
+        <p class="muted" style="margin-top:0;font-size:.86rem">
+          Thứ tự này áp dụng cho dãy chip ở tab Lớp &amp; Học sinh và danh sách ở trang Tiến độ.</p>
+        <div class="sx-ds">
+          ${_tuLop.map((c, i) => `
+            <div class="sx-dong">
+              <span class="sx-stt">${i + 1}</span>
+              <span class="sx-ten"><b>${esc(c.name)}</b></span>
+              <button class="btn-icon btn-sm" data-tip="Lên trên" ${i === 0 ? "disabled" : ""} onclick="doiChoLop(${i}, -1)">▲</button>
+              <button class="btn-icon btn-sm" data-tip="Xuống dưới" ${i === _tuLop.length - 1 ? "disabled" : ""} onclick="doiChoLop(${i}, 1)">▼</button>
+            </div>`).join("") || `<p class="muted">Chưa có lớp nào.</p>`}
+        </div>
+        <div class="panel-muc" style="margin-top:var(--s-4)">
+          <button class="btn-green" style="width:100%" onclick="luuThuTuLop()">✅ Lưu thứ tự</button>
+        </div>`;
+    }
+    function doiChoLop(i, huong) {
+      const j = i + huong;
+      if (j < 0 || j >= _tuLop.length) return;
+      [_tuLop[i], _tuLop[j]] = [_tuLop[j], _tuLop[i]];
+      veSapXepLop();
+    }
+    async function luuThuTuLop() {
+      // Ghi sort_order theo đúng vị trí đang hiện. Cập nhật mảng `classes` trong
+      // bộ nhớ trước để giao diện đổi ngay, rồi mới ghi xuống Supabase.
+      _tuLop.forEach((c, i) => {
+        c.sort_order = i;
+        const goc = classes.find(x => x.id === c.id);
+        if (goc) goc.sort_order = i;
+      });
+      dongPanel();
+      loadClasses();
+      const loi = [];
+      for (const c of _tuLop) {
+        const { error } = await sb.from("classes").update({ sort_order: c.sort_order }).eq("id", c.id);
+        if (error) loi.push(error.message);
+      }
+      toast(loi.length ? "Có lỗi khi lưu: " + loi[0] : "Đã lưu thứ tự lớp", !!loi.length);
+    }
+
     // Đổi lớp đang xem — chỉ ẩn/hiện khối đã dựng sẵn, không gọi mạng lần nào
     function chonLop(id) {
       _lopDangXem = id;
@@ -2150,6 +2211,38 @@
     }
 
     // ============ BỘ TỪ VỰNG (nhóm collapse + chọn nhiều + hàng loạt + kéo-thả) ============
+    // ============================================================
+    // PHÂN LOẠI FOLDER — "theo lớp" hay "kho chung"
+    // ============================================================
+    // Ưu tiên cột `kind` bạn đã chọn tay. Chưa chọn thì TỰ ĐOÁN theo dữ liệu thật:
+    //   • có bộ nào được giao cho lớp/học sinh  → theo lớp
+    //   • mọi bộ đều công khai                  → kho chung
+    //   • không rõ (folder rỗng, hoặc bộ chưa giao mà cũng chưa công khai) → "khác"
+    // Cách này không cần bạn khai báo gì, folder mới tạo cũng tự vào đúng khu.
+    function loaiFolder(g, items) {
+      if (g.kind === "lop" || g.kind === "chung") return g.kind;
+      if (!items || !items.length) return "khac";
+      const coGiao = items.some(s => (setsAsg[s.id] || []).length > 0);
+      if (coGiao) return "lop";
+      return items.every(s => s.is_published) ? "chung" : "khac";
+    }
+    // Đổi loại bằng tay khi máy đoán sai. null = quay lại tự đoán.
+    async function doiLoaiFolder(gid, loai) {
+      const g = groups.find(x => x.id === gid);
+      if (g) g.kind = loai;                       // đổi ngay trên màn hình
+      const { error } = await sb.from("vocab_set_groups").update({ kind: loai }).eq("id", gid);
+      if (error) {
+        // Chưa chạy V7-PHAN-LOAI-FOLDER.sql thì cột `kind` chưa tồn tại
+        toast(/column .*kind/i.test(error.message)
+          ? "Cần chạy file V7-PHAN-LOAI-FOLDER.sql trên Supabase trước"
+          : "Không lưu được: " + error.message, true);
+        if (g) g.kind = null;
+      } else {
+        toast(loai ? `Đã chuyển sang "${loai === "lop" ? "Theo lớp" : "Kho chung"}"` : "Đã trả về tự đoán");
+      }
+      loadSets();
+    }
+
     const selectedSets = new Set();
     let setsAsg = {}, setsCnt = {}, setsQCnt = {}, setsNoQ = {};
     async function loadSets() {
@@ -2192,6 +2285,8 @@
         (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || a.title.localeCompare(b.title));
       const buckets = groups.map(g => ({ g, items: bySort(sets.filter(s => s.group_id === g.id)) }));
       buckets.push({ g: { id: null, name: "📦 Chưa phân loại", _virtual: true }, items: bySort(sets.filter(s => !s.group_id || !groups.some(g => g.id === s.group_id))) });
+      // Phân loại folder: theo lớp hay kho chung (xem loaiFolder)
+      buckets.forEach(b => { b.loai = loaiFolder(b.g, b.items); });
 
       const setRow = s => {
         const targets = setsAsg[s.id] || [];
@@ -2226,12 +2321,21 @@
         </div>`;
       };
       const prevOpenF = new Set([...document.querySelectorAll("#sets-groups details[open]")].map(d => d.dataset.folderWrap));
-      document.getElementById("sets-groups").innerHTML = buckets.filter(b => b.items.length || !b.g._virtual).map(b => {
+      // ---- TÁCH 2 KHU: folder theo lớp ở trên, kho chung ở dưới ----
+      const veFolder = b => {
         const gid = b.g.id || "";
         const openAttr = prevOpenF.has(gid || "__other") ? "open" : "";
+        // Nút đổi loại: chuyển folder sang khu còn lại khi máy đoán sai.
+        // Chấm ⦿ nghĩa là đang do máy tự đoán (chưa chốt tay).
+        const tuDoan = !b.g.kind;
+        const doiSang = b.loai === "lop" ? "chung" : "lop";
         const folderTools = b.g._virtual ? "" :
-          `<a href="#" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')" title="Đổi tên nhóm">✎</a>
-           <a href="#" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')" style="color:var(--red)" title="Xóa nhóm">🗑️</a>`;
+          `<button class="btn-icon btn-sm" data-tip="Chuyển sang ${doiSang === "lop" ? "Theo lớp" : "Kho chung"}${tuDoan ? " (đang tự đoán)" : ""}"
+             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}','${doiSang}')">${doiSang === "lop" ? "🏫" : "📚"}</button>
+           ${tuDoan ? "" : `<button class="btn-icon btn-sm" data-tip="Trả về tự đoán theo dữ liệu"
+             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}',null)">↺</button>`}
+           <button class="btn-icon btn-sm" data-tip="Đổi tên nhóm" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')">✏️</button>
+           <button class="btn-icon btn-sm" data-tip="Xóa nhóm" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')">🗑️</button>`;
         const dragFolder = b.g._virtual ? "" :
           `<span class="draghandle" draggable="true" ondragstart="dragStartFolder(event,this.closest('details'))" title="Kéo để sắp xếp nhóm">⠿</span>`;
         return `<details class="card" style="padding:14px 20px" data-folder-wrap="${gid || "__other"}" ${openAttr}
@@ -2240,14 +2344,29 @@
             ${dragFolder}
             <input type="checkbox" onclick="event.stopPropagation()" onchange="toggleGroupSel(this,'${gid}')" title="Chọn cả nhóm">
             <b>${esc(b.g.name)}</b> <span class="badge">${b.items.length} bộ</span>
-            <span style="margin-left:auto;display:flex;gap:10px">${folderTools}</span>
+            ${tuDoan && !b.g._virtual ? `<span class="tu-doan" data-tip="Loại này do hệ thống tự đoán từ cách các bộ được giao">⦿</span>` : ""}
+            <span style="margin-left:auto;display:flex;gap:6px">${folderTools}</span>
           </summary>
           <div class="folder-body" data-folder="${gid}" style="margin-top:10px;min-height:14px"
             ondragover="allowDropBody(event)" ondrop="dropOnFolderBody(event,this)">
             ${b.items.map(setRow).join("") || "<p class='muted folder-empty' style='padding:6px'>Kéo bộ vào đây, hoặc nhóm này chưa có bộ nào</p>"}
           </div>
         </details>`;
-      }).join("") || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
+      };
+
+      const hienThi = buckets.filter(b => b.items.length || !b.g._virtual);
+      const khu = (nhan, moTa, ds) => ds.length ? `
+        <div class="khu-folder">
+          <div class="khu-dau"><b>${nhan}</b><span class="muted">${moTa}</span>
+            <span class="khu-vach"></span><span class="badge">${ds.length}</span></div>
+          ${ds.map(veFolder).join("")}
+        </div>` : "";
+
+      document.getElementById("sets-groups").innerHTML =
+        khu("🏫 Theo lớp", "giao riêng cho từng lớp / học sinh", hienThi.filter(b => b.loai === "lop")) +
+        khu("📚 Kho chung", "công khai cho toàn trường tự học", hienThi.filter(b => b.loai === "chung")) +
+        khu("📦 Chưa rõ", "chưa giao cho ai và cũng chưa công khai", hienThi.filter(b => b.loai === "khac"))
+        || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
       updateSetSelCount();
     }
 

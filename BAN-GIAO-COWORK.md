@@ -585,3 +585,43 @@ khoá, mà `upsert` thường sẽ **reset tiến độ** từ em đang học d�
 
 ### Kiểm thử
 198/198.
+
+---
+
+## 6z. Gọn tab Lớp + phân loại folder (bản v44)
+
+### Tab Lớp & Học sinh
+- **Bỏ `<details>`**: mỗi lúc chỉ xem đúng một lớp (chọn bằng chip), nút gập/mở
+  chỉ thêm một cú bấm thừa. Thay bằng `<div class="card">` + `.lop-dau`.
+- **Chip gọn**: tên · sĩ số · **một chấm** cảnh báo (đỏ = im ắng, cam = tồn bài).
+  Trước đây xếp 2 badge cạnh nhau nên hàng chip rất dài. Chi tiết vào tooltip.
+- **Tiêu đề lớp** bỏ badge số liệu vì chip đã hiện hết — không lặp hai lần.
+
+### Sắp xếp lớp — thay cho kéo-thả
+Giao diện chip không kéo được, mà tay cầm ⠿ đã gỡ → **mất hẳn** đường đổi thứ tự.
+Thêm `moSapXepLop()`: panel với nút ▲▼, `luuThuTuLop()` ghi `sort_order`.
+Thứ tự này dùng chung cho cả dãy chip lẫn danh sách ở trang Tiến độ.
+
+⚠️ Bài học: gỡ một lối thao tác thì phải kiểm xem có lối nào khác thay thế chưa.
+Có phép thử canh đúng điều này.
+
+### Dọn hướng dẫn thừa
+Bỏ "Kéo tay cầm ⠿…", "kéo ⠿ để sắp xếp", "Tham số áp dụng ngay…".
+Giữ lại 2 câu thật sự nói rõ phạm vi dữ liệu ("Chọn một lớp để xem…",
+"Tính trên toàn bộ học sinh").
+
+### Phân loại folder: theo lớp / kho chung
+`loaiFolder(g, items)` — ưu tiên cột `kind` đã chốt tay, chưa có thì **tự đoán**:
+- có bộ nào được giao cho lớp/HS → `lop`
+- mọi bộ đều `is_published` → `chung`
+- còn lại (folder rỗng, hoặc chưa giao mà cũng chưa công khai) → `khac`
+
+Giao diện tách **3 khu** có tiêu đề. Folder đang tự đoán có dấu `⦿`; bấm nút
+🏫/📚 để chốt tay, nút ↺ trả về tự đoán.
+
+**Cần chạy `V7-PHAN-LOAI-FOLDER.sql`** trên Supabase để có cột `kind`. Chưa chạy
+thì tự đoán vẫn hoạt động bình thường, chỉ là không chốt tay được — và khi bấm
+nút đổi loại sẽ hiện thông báo nhắc chạy file SQL đó (không phải lỗi khó hiểu).
+
+### Kiểm thử
+209/209.

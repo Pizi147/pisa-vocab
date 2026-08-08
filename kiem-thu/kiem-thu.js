@@ -1893,6 +1893,88 @@ HARD.unref && HARD.unref();
       ? true : "không bỏ qua bản ghi trùng → sẽ RESET tiến độ từ em đang học";
   });
 
+  // ========== ĐỢT 16: gọn tab Lớp + phân loại folder ==========
+  check("tab Lớp: bỏ <details> gập/mở (mỗi lúc chỉ xem 1 lớp)", () => {
+    const d = A.win.document;
+    if (d.querySelector("#cls-cards details")) return "vẫn dùng details — thừa một cú bấm";
+    return d.querySelector("#cls-cards [data-class-wrap]") || !d.querySelector("#cls-cards *")
+      ? true : "mất khối lớp";
+  });
+  check("đã dọn các dòng hướng dẫn thừa", () => {
+    const src = A.src;
+    const thua = ["Kéo tay cầm ⠿ để sắp xếp", "kéo ⠿ để sắp xếp",
+                  "Tham số áp dụng ngay cho toàn hệ thống"].filter(t => src.includes(t));
+    return thua.length ? `còn: ${thua.join(" · ")}` : true;
+  });
+  check("bỏ kéo-thả lớp thì PHẢI có đường khác để sắp xếp", () => {
+    // Nếu gỡ tay cầm mà không thay bằng gì thì mất hẳn khả năng đổi thứ tự lớp.
+    if (/dragStartClass\(event/.test(A.src)) return { ok: true, note: "vẫn còn kéo-thả" };
+    if (!/function moSapXepLop/.test(A.src)) return "gỡ kéo-thả nhưng không có cách nào sắp xếp lớp nữa";
+    const m = A.src.match(/async function luuThuTuLop[\s\S]*?\n    \}/);
+    return /from\("classes"\)\.update\(\{ sort_order/.test(m ? m[0] : "")
+      ? true : "không ghi được sort_order xuống Supabase";
+  });
+  check("sắp xếp lớp: nút ▲▼ đổi đúng vị trí", () => {
+    const w = A.win;
+    const r = w.eval(`(function(){
+      _tuLop = [{id:"a",name:"A"},{id:"b",name:"B"},{id:"c",name:"C"}];
+      moPanel("thu",""); doiChoLop(1,-1);           // B lên trên
+      const s1 = _tuLop.map(x=>x.name).join("");
+      doiChoLop(2,1);                                // C xuống (đã ở cuối → không đổi)
+      const s2 = _tuLop.map(x=>x.name).join("");
+      dongPanel();
+      return s1 + "|" + s2;
+    })()`);
+    return r === "BAC|BAC" ? true : `thứ tự ra: ${r} (mong đợi BAC|BAC)`;
+  });
+  check("chip lớp gọn: 1 chấm cảnh báo thay vì xếp 2 badge", () => {
+    const src = A.src;
+    if (!/cc-cham/.test(src)) return "chưa gộp thành chấm cảnh báo";
+    // không còn nhồi cả badge "im ắng" lẫn badge "🔥" cạnh nhau trong chip
+    const m = src.match(/cls-chip[\s\S]{0,600}?\}\)\.join\(""\);/);
+    return m && !/badge red">\$\{c\.im7\}/.test(m[0])
+      ? true : "chip vẫn xếp nhiều badge cạnh nhau";
+  });
+  check("folder: tự đoán được loại theo dữ liệu, không cần khai báo", () => {
+    const w = A.win;
+    const r = w.eval(`(function(){
+      const cu = typeof setsAsg !== "undefined" ? setsAsg : {};
+      setsAsg = { s1: [{class_id:"c1"}] };          // s1 đã giao cho lớp
+      const a = loaiFolder({}, [{id:"s1", is_published:false}]);
+      setsAsg = {};
+      const b = loaiFolder({}, [{id:"s2", is_published:true}]);   // công khai hết
+      const c = loaiFolder({}, [{id:"s3", is_published:false}]);  // chưa giao, chưa công khai
+      const d = loaiFolder({}, []);                                // folder rỗng
+      const e = loaiFolder({kind:"chung"}, [{id:"s4", is_published:false}]); // chốt tay
+      setsAsg = cu;
+      return [a,b,c,d,e].join(",");
+    })()`);
+    return r === "lop,chung,khac,khac,chung" ? true
+      : `đoán ra: ${r} (mong đợi lop,chung,khac,khac,chung)`;
+  });
+  check("folder: chốt tay phải ĐÈ LÊN kết quả tự đoán", () => {
+    const r = A.win.eval(`(function(){
+      const cu = setsAsg; setsAsg = { z1: [{class_id:"c1"}] };
+      // dữ liệu bảo "lop" nhưng người dùng đã chốt "chung" → phải theo người dùng
+      const v = loaiFolder({kind:"chung"}, [{id:"z1", is_published:false}]);
+      setsAsg = cu; return v;
+    })()`);
+    return r === "chung" ? true : `ra "${r}" — chốt tay bị dữ liệu ghi đè`;
+  });
+  check("folder: tách 2 khu 'Theo lớp' và 'Kho chung'", () => {
+    const src = A.src;
+    if (!/khu\("🏫 Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
+    if (!/khu\("📚 Kho chung"/.test(src)) return "thiếu khu Kho chung";
+    return /\.khu-dau/.test(A.css) ? true : "thiếu CSS cho tiêu đề khu";
+  });
+  check("folder: đổi loại tay được, và báo rõ khi chưa chạy SQL", () => {
+    const m = A.src.match(/async function doiLoaiFolder[\s\S]*?\n    \}/);
+    if (!m) return "chưa có hàm đổi loại";
+    // cột `kind` chưa tồn tại thì phải nói rõ cần chạy file SQL nào
+    return /V7-PHAN-LOAI-FOLDER\.sql/.test(m[0])
+      ? true : "không hướng dẫn gì khi cột kind chưa có → người dùng chỉ thấy lỗi khó hiểu";
+  });
+
   // MỘT kịch bản tuần tự cho cả hành trình. Không tách 3 phép thử riêng vì chúng
   // dùng chung một cửa sổ jsdom: chạy song song sẽ giẫm hash của nhau.
   check("HÀNH TRÌNH THẬT: Tiến độ → lớp → học sinh → Back → Back", async () => {
