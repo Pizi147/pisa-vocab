@@ -793,27 +793,26 @@ html.light .set-card.sc-mine {
 .pop-actions button { margin: 0; }
 
 /* Thanh thao tác hàng loạt — chỉ hiện khi đã chọn, dính lại khi cuộn */
-/* Ý9 — THANH THAO TÁC HÀNG LOẠT: nổi ở ĐÁY màn hình, không phải dính trên đầu.
-   Lý do: khi chọn từ, mắt và chuột đang ở giữa/dưới danh sách. Thanh dính trên
-   đầu bắt phải cuộn ngược lên mới bấm được. Ở đáy thì nó luôn nằm ngay tầm tay. */
+/* Ý9 — THANH THAO TÁC HÀNG LOẠT
+   ⚠️ TỪNG neo ở ĐÁY màn hình (position:fixed;bottom) — hỏng: khi danh sách dài
+   hoặc mở nhiều bộ, thanh nằm đè lên nội dung và nhiều lúc bị khuất hẳn.
+   Nay DÍNH TRÊN ĐẦU danh sách (sticky top): luôn nhìn thấy, luôn ngay tầm mắt,
+   và không che mất dòng nào. */
 .bulk-bar {
   display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center;
-  position: fixed; left: 50%; bottom: var(--s-4); transform: translateX(-50%);
-  z-index: 60; width: min(940px, calc(100vw - 2 * var(--s-4)));
-  margin: 0; padding: var(--s-3) var(--s-4);
-  background: color-mix(in srgb, var(--card) 96%, transparent);
+  position: sticky; top: 58px; z-index: 40;
+  margin: 0 0 var(--s-3); padding: 10px var(--s-4);
+  background: color-mix(in srgb, var(--card) 97%, transparent);
   backdrop-filter: saturate(180%) blur(10px);
   -webkit-backdrop-filter: saturate(180%) blur(10px);
-  border: 1px solid var(--accent); border-radius: var(--r-lg);
-  box-shadow: var(--sh-3);
-  animation: bulkIn .18s var(--ease);
+  border: 1px solid var(--accent); border-radius: var(--r-md);
+  box-shadow: var(--sh-2);
+  animation: bulkIn .16s var(--ease);
 }
 @supports not (backdrop-filter: blur(1px)) { .bulk-bar { background: var(--card); } }
-@keyframes bulkIn { from { opacity: 0; transform: translateX(-50%) translateY(10px) } to { opacity: 1; transform: translateX(-50%) } }
-/* chừa chỗ cho thanh nổi, không thì nó che mất mấy dòng cuối danh sách */
-body.co-thanh-hang-loat { padding-bottom: 92px; }
+@keyframes bulkIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 @media (max-width: 720px) {
-  .bulk-bar { width: calc(100vw - var(--s-3) * 2); bottom: var(--s-2); padding: var(--s-2) var(--s-3); }
+  .bulk-bar { top: 52px; padding: var(--s-2) var(--s-3); }
   .bulk-bar .btn-sm { font-size: .8rem; padding: 5px 9px; }
 }
 
@@ -1801,5 +1800,28 @@ html.light .cta-main.done { color: #fff; }
 .khu-dau .muted { font-size: .82rem; }
 .khu-vach { flex: 1; }
 .khu-dau .badge { margin: 0; }
-/* dấu hiệu "loại này do máy tự đoán" */
-.tu-doan { font-size: .7rem; color: var(--muted); opacity: .65; cursor: help; }
+
+/* ============ FOLDER 2 CỘT: theo lớp | kho chung ============ */
+.folder-2cot {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-5);
+  align-items: start;
+}
+.folder-2cot .khu-folder { margin-bottom: 0; min-width: 0; }
+@media (max-width: 900px) { .folder-2cot { grid-template-columns: 1fr; gap: var(--s-4); } }
+
+/* ô chọn cách sắp xếp học sinh trong lớp */
+.hs-sapxep { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-3) 0 0; }
+.hs-sapxep label { font-size: .82rem; }
+.hs-sapxep select { max-width: 210px; margin: 0; }
+
+/* ============ KHU "TỪ ĐÃ DUYỆT CHO BỎ HỌC" ============ */
+.khu-da-bo { border-style: dashed; opacity: .9; }
+.khu-da-bo > summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.db-dong {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: 8px 10px; margin-bottom: 5px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.db-tu { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.db-tu b { font-size: .92rem; }
+.db-tu .muted { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -625,3 +625,49 @@ nút đổi loại sẽ hiện thông báo nhắc chạy file SQL đó (không p
 
 ### Kiểm thử
 209/209.
+
+---
+
+## 7a. Sáu mục sửa (bản v45)
+
+### M4 · Thanh công cụ bị khuất — LỖI THẬT
+`.bulk-bar` từng neo `position: fixed; bottom` ở đáy màn hình. Danh sách dài
+(nhất là khi mở nhiều bộ) thì nó **đè lên nội dung và nhiều lúc khuất hẳn**.
+Nay `position: sticky; top: 58px` — dính ngay trên danh sách, luôn thấy, không
+che dòng nào. Bỏ luôn `body.co-thanh-hang-loat { padding-bottom }` vì không còn cần.
+⚠️ Thanh phải nằm **trước** danh sách trong DOM, không thì sticky vô nghĩa.
+
+### M1 · Phân loại folder theo TÊN LỚP
+Bỏ cách đoán cũ (dò xem bộ được giao cho ai). Quy tắc thực tế đơn giản hơn nhiều:
+**folder theo lớp được đặt tên giống tên lớp**. `loaiFolder(g)` chuẩn hoá tên
+(bỏ dấu chấm/khoảng trắng, về chữ thường) rồi đối chiếu với `classes` — khớp thì
+`lop`, còn lại mặc định `chung`. Không còn trạng thái "chưa rõ".
+Đã bỏ dấu ⦿ và nút ↺ "trả về tự đoán" (thừa).
+
+### M2 · Folder chia 2 cột dọc
+`.folder-2cot` grid `1fr 1fr` — theo lớp bên trái, kho chung bên phải.
+Màn dưới 900px tự xếp chồng.
+
+### M3 · Tiêu đề lớp + sắp xếp học sinh
+Bỏ badge "% đúng" (không cho biết việc cần làm). Thay bằng: **số em im ắng**,
+**số từ quá hạn**, **số từ đến hạn**.
+Thêm ô `#hs-sort`: Thứ tự tự sắp (kéo-thả) · Im ắng lâu nhất · Nợ nhiều từ nhất ·
+Tỷ lệ đúng thấp nhất · Tên A→Z.
+⚠️ Nhánh mặc định phải `return 0` để giữ nguyên thứ tự kéo-thả.
+⚠️ Dùng `students.filter(...).sort(...)` — `filter` trả mảng mới nên không đụng
+mảng gốc. Gọi `students.sort()` thẳng sẽ phá thứ tự ở mọi nơi khác.
+Thêm `stat.od` (từ đã QUÁ hạn, khác `due` vốn gồm cả từ đến hạn hôm nay).
+
+### M5 · Thứ tự bộ trong folder
+Đổi từ `b.prio - a.prio` (xếp theo "độ gấp", nhìn không ra quy luật) sang
+`compareSets` — cùng chuẩn với tab Nội dung.
+
+### M6 · Khu "Từ đã duyệt cho bỏ học"
+Từ đã duyệt bỏ (`is_retired && !self_retired`) **tách khỏi danh sách chính**,
+gom vào khối gập ở cuối trang. `khoiPhucTuDaBo(wordId)`: bỏ cờ retired, đặt lại
+`next_review_date = hôm nay`, `stage >= 1`. Từ tự về đúng bộ cũ vì `srs_states`
+gắn theo `word_id`, không đổi chỗ. Có hoàn tác nếu ghi lỗi.
+(Từ đang CHỜ duyệt vẫn hiện trong danh sách chính — đó là việc cần xử lý.)
+
+### Kiểm thử
+218/218.

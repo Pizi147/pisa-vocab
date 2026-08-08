@@ -234,11 +234,11 @@
             <label style="display:flex;align-items:center;gap:8px;margin:0">
               <input type="checkbox" id="sel-all" onchange="toggleAll(this.checked)"> Chọn tất cả đang hiện</label>
             <button class="btn-sm btn-ghost" id="btn-chon-ca-bo" style="margin:0" onclick="chonCaBo()">📦 Chọn cả bộ</button>
-            <span class="muted" style="font-size:.85rem">Chọn từ rồi thao tác ở thanh dưới đáy</span>
+            
           </div>
         </div>
 
-        <!-- Ý9: thanh thao tác nổi ở đáy, chỉ hiện khi đã chọn từ -->
+        <!-- Thanh thao tác: dính ngay TRÊN danh sách, chỉ hiện khi đã chọn từ -->
         <div class="card bulk-bar hidden" id="word-bulk-bar">
           <b>Đã chọn: <span id="sel-count">0</span> từ</b>
           <span class="spacer" style="flex:1"></span>
@@ -1651,13 +1651,15 @@
 
       const today = todayStr();
       const stat = {};
-      const G = id => stat[id] = stat[id] || { learned: 0, mastered: 0, due: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
+      const G = id => stat[id] = stat[id] || { learned: 0, mastered: 0, due: 0, od: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
       (srs || []).forEach(s => {
         const g = G(s.student_id);
         if (s.is_retired) { g.retired++; return; }
         if (s.stage > 0) g.learned++;
         if (isMastered(cfg, s)) g.mastered++;
         if (s.stage > 0 && s.next_review_date <= today) g.due++;
+        // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
+        if (s.stage > 0 && s.next_review_date < today) g.od++;
       });
       (atts || []).forEach(a => {
         const g = G(a.student_id), d = localDateStr(new Date(a.answered_at));
@@ -1707,8 +1709,32 @@
         </button>`;
       }).join("");
 
+      // M3: cách sắp xếp học sinh trong lớp. Đọc SAU khi ô select đã tồn tại
+      // (lần vẽ đầu chưa có ô → mặc định giữ thứ tự tự sắp).
+      const kieuSapHS = document.getElementById("hs-sort")?.value || "tu";
+      const sapHS = (a, b) => {
+        const ga = stat[a.id] || {}, gb = stat[b.id] || {};
+        const ngay = g => g.last ? Math.round((new Date(today + "T00:00") - new Date(localDateStr(new Date(g.last)) + "T00:00")) / 864e5) : null;
+        switch (kieuSapHS) {
+          case "quiet": {
+            const da = ngay(ga), db = ngay(gb);
+            if (da === null && db === null) return a.display_name.localeCompare(b.display_name);
+            if (da === null) return -1;
+            if (db === null) return 1;
+            return db - da || a.display_name.localeCompare(b.display_name);
+          }
+          case "od":   return (gb.od || 0) - (ga.od || 0) || a.display_name.localeCompare(b.display_name);
+          case "acc": {
+            const p = g => g.t7 ? g.c7 / g.t7 : 2;   // chưa làm bài → xếp cuối
+            return p(ga) - p(gb) || a.display_name.localeCompare(b.display_name);
+          }
+          case "name": return a.display_name.localeCompare(b.display_name);
+          default:     return 0;                      // giữ nguyên thứ tự đã kéo-thả
+        }
+      };
       document.getElementById("cls-cards").innerHTML = groups.map(c => {
-        const members = students.filter(s => s.class_id === c.id);
+        // filter() trả về mảng MỚI nên sort() ở đây không đụng tới `students` gốc
+        const members = students.filter(s => s.class_id === c.id).sort(sapHS);
         if (c._virtual && !members.length) return "";
         const classSets = (asg || []).filter(a => a.class_id === c.id);
         const setsHtml = c._virtual ? "" :
@@ -1742,6 +1768,7 @@
         const quiet3 = act.filter(s => { const d = quietOf(s.id); return d === null || d >= 3; });
         const quiet7 = act.filter(s => { const d = quietOf(s.id); return d === null || d >= 7; });
         const clsDue = members.reduce((a, s) => a + (stat[s.id]?.due || 0), 0);
+        const clsOd = members.reduce((a, s) => a + (stat[s.id]?.od || 0), 0);
         const clsT7 = members.reduce((a, s) => a + (stat[s.id]?.t7 || 0), 0);
         const clsC7 = members.reduce((a, s) => a + (stat[s.id]?.c7 || 0), 0);
         const clsP = clsT7 ? Math.round(clsC7 / clsT7 * 100) : null;
@@ -1753,8 +1780,11 @@
           <div class="lop-dau">
             <b data-class-name="${c.id || "__none"}">${esc(c.name)}</b>
             ${c.level ? `<span class="badge">Level ${esc(c.level)}</span>` : ""}
-            ${clsP !== null ? `<span class="badge ${clsP >= 80 ? "green" : clsP >= 60 ? "orange" : "red"}" data-tip="${clsT7} câu cả lớp trong 7 ngày">${clsP}% đúng</span>`
-                            : `<span class="badge red">7 ngày qua chưa ai làm bài</span>`}
+            <!-- Bỏ "% đúng": nó không cho biết việc cần làm. Thay bằng thứ thật sự
+                 cần biết ngay — mấy em im ắng và cả lớp đang nợ bao nhiêu từ. -->
+            ${quiet3.length ? `<span class="badge ${quiet7.length ? "red" : "orange"}" data-tip="${quiet7.length ? `${quiet7.length} em nghỉ từ 7 ngày` : `${quiet3.length} em nghỉ từ 3 ngày`}">😴 ${quiet3.length} em im ắng</span>` : `<span class="badge green">cả lớp đều đặn</span>`}
+            ${clsOd ? `<span class="badge red" data-tip="Từ đã quá hạn ôn, học sinh bỏ quên">🚨 ${clsOd} từ quá hạn</span>` : ""}
+            ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Từ đến hạn ôn hôm nay">🔥 ${clsDue - clsOd} từ đến hạn</span>` : ""}
             ${c._virtual ? "" : `<span class="lop-nut">
               ${quiet3.length ? `<button class="btn-icon btn-sm" data-tip="Soạn tin nhắc học cho ${quiet3.length} em im ắng" onclick="remindClass('${c.id}')">📣</button>` : ""}
               <button class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">📈</button>
@@ -1763,6 +1793,18 @@
               <button class="btn-icon btn-sm" data-tip="Xóa lớp" onclick="delClass('${c.id}')">🗑️</button></span>`}
           </div>
           ${setsHtml}
+          <!-- M3: chọn cách sắp xếp danh sách học sinh. "Thứ tự tự sắp" giữ
+               nguyên thứ tự bạn kéo-thả; các lựa chọn khác sắp lại tạm thời. -->
+          <div class="hs-sapxep">
+            <label class="muted">Sắp xếp</label>
+            <select class="nho-loc" id="hs-sort" onchange="loadClasses()">
+              <option value="tu">Thứ tự tự sắp (kéo-thả)</option>
+              <option value="quiet">Im ắng lâu nhất</option>
+              <option value="od">Nợ nhiều từ nhất</option>
+              <option value="acc">Tỷ lệ đúng thấp nhất</option>
+              <option value="name">Tên A → Z</option>
+            </select>
+          </div>
           <div class="tablewrap" style="margin-top:8px"><table>
             <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
             <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
@@ -2214,19 +2256,26 @@
     // ============================================================
     // PHÂN LOẠI FOLDER — "theo lớp" hay "kho chung"
     // ============================================================
-    // Ưu tiên cột `kind` bạn đã chọn tay. Chưa chọn thì TỰ ĐOÁN theo dữ liệu thật:
-    //   • có bộ nào được giao cho lớp/học sinh  → theo lớp
-    //   • mọi bộ đều công khai                  → kho chung
-    //   • không rõ (folder rỗng, hoặc bộ chưa giao mà cũng chưa công khai) → "khác"
-    // Cách này không cần bạn khai báo gì, folder mới tạo cũng tự vào đúng khu.
-    function loaiFolder(g, items) {
-      if (g.kind === "lop" || g.kind === "chung") return g.kind;
-      if (!items || !items.length) return "khac";
-      const coGiao = items.some(s => (setsAsg[s.id] || []).length > 0);
-      if (coGiao) return "lop";
-      return items.every(s => s.is_published) ? "chung" : "khac";
+    // Quy tắc thực tế: folder theo lớp được đặt TÊN GIỐNG TÊN LỚP (CP.FT132…).
+    // Nên chỉ cần đối chiếu tên folder với danh sách lớp là ra. Mọi thứ còn lại
+    // mặc định là kho chung — không đoán lắt léo, không có trạng thái "chưa rõ".
+    // Cột `kind` (nếu bạn đã chốt tay) vẫn được ưu tiên hơn.
+    function chuanTen(t) {
+      return String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     }
-    // Đổi loại bằng tay khi máy đoán sai. null = quay lại tự đoán.
+    function loaiFolder(g) {
+      if (g.kind === "lop" || g.kind === "chung") return g.kind;
+      if (g._virtual) return "chung";
+      const ten = chuanTen(g.name);
+      if (!ten) return "chung";
+      // khớp khi tên folder chứa tên lớp hoặc ngược lại (CP.FT132 ↔ "CP.FT132 - AUG")
+      const laLop = (classes || []).some(c => {
+        const tc = chuanTen(c.name);
+        return tc && (ten === tc || ten.includes(tc) || tc.includes(ten));
+      });
+      return laLop ? "lop" : "chung";
+    }
+    // Đổi loại bằng tay khi tên folder không theo quy ước
     async function doiLoaiFolder(gid, loai) {
       const g = groups.find(x => x.id === gid);
       if (g) g.kind = loai;                       // đổi ngay trên màn hình
@@ -2238,7 +2287,7 @@
           : "Không lưu được: " + error.message, true);
         if (g) g.kind = null;
       } else {
-        toast(loai ? `Đã chuyển sang "${loai === "lop" ? "Theo lớp" : "Kho chung"}"` : "Đã trả về tự đoán");
+        toast(`Đã chuyển sang "${loai === "lop" ? "Theo lớp" : "Kho chung"}"`);
       }
       loadSets();
     }
@@ -2286,7 +2335,7 @@
       const buckets = groups.map(g => ({ g, items: bySort(sets.filter(s => s.group_id === g.id)) }));
       buckets.push({ g: { id: null, name: "📦 Chưa phân loại", _virtual: true }, items: bySort(sets.filter(s => !s.group_id || !groups.some(g => g.id === s.group_id))) });
       // Phân loại folder: theo lớp hay kho chung (xem loaiFolder)
-      buckets.forEach(b => { b.loai = loaiFolder(b.g, b.items); });
+      buckets.forEach(b => { b.loai = loaiFolder(b.g); });
 
       const setRow = s => {
         const targets = setsAsg[s.id] || [];
@@ -2325,15 +2374,10 @@
       const veFolder = b => {
         const gid = b.g.id || "";
         const openAttr = prevOpenF.has(gid || "__other") ? "open" : "";
-        // Nút đổi loại: chuyển folder sang khu còn lại khi máy đoán sai.
-        // Chấm ⦿ nghĩa là đang do máy tự đoán (chưa chốt tay).
-        const tuDoan = !b.g.kind;
         const doiSang = b.loai === "lop" ? "chung" : "lop";
         const folderTools = b.g._virtual ? "" :
-          `<button class="btn-icon btn-sm" data-tip="Chuyển sang ${doiSang === "lop" ? "Theo lớp" : "Kho chung"}${tuDoan ? " (đang tự đoán)" : ""}"
+          `<button class="btn-icon btn-sm" data-tip="Chuyển sang ${doiSang === "lop" ? "Theo lớp" : "Kho chung"}"
              onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}','${doiSang}')">${doiSang === "lop" ? "🏫" : "📚"}</button>
-           ${tuDoan ? "" : `<button class="btn-icon btn-sm" data-tip="Trả về tự đoán theo dữ liệu"
-             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}',null)">↺</button>`}
            <button class="btn-icon btn-sm" data-tip="Đổi tên nhóm" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')">✏️</button>
            <button class="btn-icon btn-sm" data-tip="Xóa nhóm" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')">🗑️</button>`;
         const dragFolder = b.g._virtual ? "" :
@@ -2344,7 +2388,6 @@
             ${dragFolder}
             <input type="checkbox" onclick="event.stopPropagation()" onchange="toggleGroupSel(this,'${gid}')" title="Chọn cả nhóm">
             <b>${esc(b.g.name)}</b> <span class="badge">${b.items.length} bộ</span>
-            ${tuDoan && !b.g._virtual ? `<span class="tu-doan" data-tip="Loại này do hệ thống tự đoán từ cách các bộ được giao">⦿</span>` : ""}
             <span style="margin-left:auto;display:flex;gap:6px">${folderTools}</span>
           </summary>
           <div class="folder-body" data-folder="${gid}" style="margin-top:10px;min-height:14px"
@@ -2355,18 +2398,20 @@
       };
 
       const hienThi = buckets.filter(b => b.items.length || !b.g._virtual);
-      const khu = (nhan, moTa, ds) => ds.length ? `
+      // Hai CỘT dọc: theo lớp bên trái, kho chung bên phải. Màn hẹp tự xếp chồng.
+      const cot = (nhan, moTa, ds) => `
         <div class="khu-folder">
           <div class="khu-dau"><b>${nhan}</b><span class="muted">${moTa}</span>
             <span class="khu-vach"></span><span class="badge">${ds.length}</span></div>
-          ${ds.map(veFolder).join("")}
-        </div>` : "";
+          ${ds.map(veFolder).join("") || `<p class="muted" style="padding:10px 2px;font-size:.85rem">Chưa có nhóm nào.</p>`}
+        </div>`;
 
-      document.getElementById("sets-groups").innerHTML =
-        khu("🏫 Theo lớp", "giao riêng cho từng lớp / học sinh", hienThi.filter(b => b.loai === "lop")) +
-        khu("📚 Kho chung", "công khai cho toàn trường tự học", hienThi.filter(b => b.loai === "chung")) +
-        khu("📦 Chưa rõ", "chưa giao cho ai và cũng chưa công khai", hienThi.filter(b => b.loai === "khac"))
-        || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
+      document.getElementById("sets-groups").innerHTML = hienThi.length
+        ? `<div class="folder-2cot">
+             ${cot("🏫 Theo lớp", "giao riêng cho từng lớp", hienThi.filter(b => b.loai === "lop"))}
+             ${cot("📚 Kho chung", "công khai toàn trường", hienThi.filter(b => b.loai === "chung"))}
+           </div>`
+        : "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
       updateSetSelCount();
     }
 
@@ -3342,7 +3387,7 @@
       const toolbar = totalQ ? `
         <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="bkq-all" onchange="bankSelectAll(this.checked)"> Chọn tất cả câu</label>
-          <span class="muted" style="font-size:.85rem">Chọn câu rồi thao tác ở thanh dưới đáy</span>
+          
         </div>
         <div class="card bulk-bar hidden" id="bank-bulk-bar">
           <b>Đã chọn: <span id="bkq-count">0</span> câu</b>
@@ -4444,8 +4489,14 @@
         if (fStatus === "mastered") return stage === 5 && !retired;
         if (fStatus === "retired") return !!retired;
         if (fStatus === "noq") return r._noq || r._lowq;
+        // M6: từ ĐÃ DUYỆT BỎ không trộn lẫn trong danh sách chính nữa — chúng có
+        // khu riêng ở cuối trang. (Từ đang CHỜ duyệt thì vẫn hiện bình thường
+        // vì đó là việc cần xử lý.)
+        if (retired && !r._srs?.self_retired) return false;
         return true;
       });
+      // gom riêng các từ đã duyệt bỏ để dựng khu bên dưới
+      const daBoRows = cur.rows.filter(r => r._srs?.is_retired && !r._srs?.self_retired);
       const cmp = {
         abc: (a, b) => a.term.localeCompare(b.term),
         acc_desc: (a, b) => accOf(b) - accOf(a) || b._agg.correct - a._agg.correct || a.term.localeCompare(b.term),
@@ -4511,12 +4562,34 @@
       const folders = {};
       setInfos.forEach(si => (folders[si.folder] = folders[si.folder] || []).push(si));
       const folderList = Object.entries(folders).map(([name, sis]) => ({
-        name, sis: sis.sort((a, b) => b.prio - a.prio), maxPrio: Math.max(...sis.map(s => s.prio)),
+        // M5: xếp bộ theo ĐÚNG thứ tự thầy/cô đã sắp ở tab Nội dung (compareSets),
+        // không xếp theo "độ gấp" nữa — thứ tự đó nhìn vào không đoán được quy luật.
+        name, sis: sis.sort((a, b) => compareSets(a.meta || {}, b.meta || {})),
+        maxPrio: Math.max(...sis.map(s => s.prio)),
         pending: sis.reduce((a, s) => a + s.pending, 0),
         alert: sis.reduce((a, s) => a + s.alert, 0),
         od: sis.reduce((a, s) => a + s.ov.od, 0)
       // folder có việc CHỜ DUYỆT luôn lên trên cùng
       })).sort((a, b) => (b.pending ? 1 : 0) - (a.pending ? 1 : 0) || b.maxPrio - a.maxPrio || a.name.localeCompare(b.name));
+
+      const khuDaBo = () => {
+        if (!daBoRows.length) return "";
+        const tenBo = id => setMeta[id]?.title || "";
+        return `<details class="card khu-da-bo" data-key="dabo" style="margin-top:var(--s-5)">
+          <summary><b>🚫 Từ đã duyệt cho bỏ học</b>
+            <span class="badge">${daBoRows.length}</span>
+            <span class="muted" style="font-weight:400;font-size:.84rem"> — khôi phục là từ tự về đúng bộ cũ</span>
+          </summary>
+          <div style="margin-top:var(--s-3)">
+            ${daBoRows.map(r => `
+              <div class="db-dong">
+                <span class="db-tu"><b>${esc(r.term)}</b>
+                  <span class="muted">${esc(tenBo(r.set_id))}</span></span>
+                <button class="btn-sm btn-ghost" onclick="khoiPhucTuDaBo('${r.id}')">↩ Cho học lại</button>
+              </div>`).join("")}
+          </div>
+        </details>`;
+      };
 
       body.innerHTML = folderList.map(f => {
         // TIÊU ĐỀ BỘ: 1 nhãn cảnh báo nặng nhất + (nếu có) 1 nhãn việc cần xử lý
@@ -4546,8 +4619,32 @@
             ${f.od ? `<span class="badge red">🚨 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">🔥 ${fDue} đến hạn</span>` : ""}
             <span class="stat-line" style="margin:0">${f.sis.length} bộ · ${f.sis.reduce((a, s) => a + s.rs.length, 0)} từ</span></summary>
           <div style="margin-top:8px">${setsHtml}</div></details>`;
-      }).join("");
+      }).join("") + khuDaBo();
       restoreOpen(body, snap);
+    }
+
+    // M6 — Khôi phục một từ đã duyệt cho bỏ học.
+    // Từ tự về đúng bộ cũ vì `srs_states` vốn gắn với word_id, không đổi chỗ.
+    // Đặt lại hẹn ôn về HÔM NAY để em gặp lại ngay, khỏi phải chờ.
+    async function khoiPhucTuDaBo(wordId) {
+      const r = cur.rows.find(x => x.id === wordId);
+      if (!r?._srs) return;
+      const cu = { is_retired: r._srs.is_retired, next_review_date: r._srs.next_review_date };
+      r._srs.is_retired = false;
+      r._srs.next_review_date = todayStr();
+      if (!r._srs.stage) r._srs.stage = 1;
+      renderDetail();                                   // hiện ngay, ghi ngầm phía sau
+      const { error } = await sb.from("srs_states")
+        .update({ is_retired: false, self_retired: false, next_review_date: todayStr(),
+                  stage: Math.max(1, r._srs.stage || 1) })
+        .eq("id", r._srs.id);
+      if (error) {
+        Object.assign(r._srs, cu);                      // hỏng thì trả lại như cũ
+        renderDetail();
+        return toast("Không khôi phục được: " + error.message, true);
+      }
+      toast(`Đã cho học lại "${r.term}"`);
+      pgStat._loaded = false;
     }
     function resetDetailFilter() {
       document.getElementById("dt-folder").value = "";

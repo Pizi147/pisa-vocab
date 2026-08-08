@@ -1554,14 +1554,16 @@ HARD.unref && HARD.unref();
     return /stopPropagation/.test(m[0])
       ? true : "thiếu stopPropagation → bấm Esc để hủy sửa sẽ đóng luôn panel";
   });
-  check("Ý9 — thanh hàng loạt nổi ở ĐÁY và chỉ hiện khi có chọn", () => {
+  check("Ý9 — thanh hàng loạt DÍNH TRÊN danh sách (không bị khuất)", () => {
+    // Từng neo ở đáy màn hình → danh sách dài thì nó đè lên nội dung và nhiều
+    // lúc khuất hẳn. Nay sticky top: luôn thấy, không che dòng nào.
     const css = A.css;
     const m = css.match(/\.bulk-bar \{[\s\S]*?\}/);
     if (!m) return "không tìm thấy .bulk-bar";
-    if (!/position:\s*fixed/.test(m[0])) return "vẫn dính trên đầu, chưa nổi ở đáy";
-    if (!/bottom:/.test(m[0])) return "không neo theo đáy màn hình";
-    const d = A.win.document;
-    const bar = d.getElementById("word-bulk-bar");
+    if (/position:\s*fixed/.test(m[0])) return "vẫn neo ở đáy màn hình — sẽ bị khuất";
+    if (!/position:\s*sticky/.test(m[0])) return "không dính khi cuộn → cuộn xuống là mất thanh";
+    if (/padding-bottom:\s*92px/.test(css)) return "còn chừa chỗ dưới đáy — thừa";
+    const bar = A.win.document.getElementById("word-bulk-bar");
     if (!bar) return "thiếu thanh cho danh sách từ";
     return bar.classList.contains("hidden") ? true : "hiện sẵn dù chưa chọn từ nào";
   });
@@ -1935,22 +1937,20 @@ HARD.unref && HARD.unref();
     return m && !/badge red">\$\{c\.im7\}/.test(m[0])
       ? true : "chip vẫn xếp nhiều badge cạnh nhau";
   });
-  check("folder: tự đoán được loại theo dữ liệu, không cần khai báo", () => {
-    const w = A.win;
-    const r = w.eval(`(function(){
-      const cu = typeof setsAsg !== "undefined" ? setsAsg : {};
-      setsAsg = { s1: [{class_id:"c1"}] };          // s1 đã giao cho lớp
-      const a = loaiFolder({}, [{id:"s1", is_published:false}]);
-      setsAsg = {};
-      const b = loaiFolder({}, [{id:"s2", is_published:true}]);   // công khai hết
-      const c = loaiFolder({}, [{id:"s3", is_published:false}]);  // chưa giao, chưa công khai
-      const d = loaiFolder({}, []);                                // folder rỗng
-      const e = loaiFolder({kind:"chung"}, [{id:"s4", is_published:false}]); // chốt tay
-      setsAsg = cu;
+  check("folder: nhận ra folder theo lớp qua TÊN trùng tên lớp", () => {
+    const r = A.win.eval(`(function(){
+      const cu = classes;
+      classes = [{id:"c1", name:"CP.FT132"}, {id:"c2", name:"CP.FT130"}];
+      const a = loaiFolder({name:"CP.FT132"});              // trùng khít
+      const b = loaiFolder({name:"CP.FT132 - AUG W2"});     // chứa tên lớp
+      const c = loaiFolder({name:"IELTS 4.0-5.0"});         // không liên quan
+      const d = loaiFolder({name:"cp ft130"});              // khác hoa thường/dấu chấm
+      const e = loaiFolder({name:"IELTS 3.0", kind:"lop"}); // chốt tay đè lên
+      classes = cu;
       return [a,b,c,d,e].join(",");
     })()`);
-    return r === "lop,chung,khac,khac,chung" ? true
-      : `đoán ra: ${r} (mong đợi lop,chung,khac,khac,chung)`;
+    return r === "lop,lop,chung,lop,lop" ? true
+      : `đoán ra: ${r} (mong đợi lop,lop,chung,lop,lop)`;
   });
   check("folder: chốt tay phải ĐÈ LÊN kết quả tự đoán", () => {
     const r = A.win.eval(`(function(){
@@ -1961,18 +1961,88 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "chung" ? true : `ra "${r}" — chốt tay bị dữ liệu ghi đè`;
   });
-  check("folder: tách 2 khu 'Theo lớp' và 'Kho chung'", () => {
+  check("folder: chia 2 CỘT dọc — theo lớp | kho chung", () => {
     const src = A.src;
-    if (!/khu\("🏫 Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
-    if (!/khu\("📚 Kho chung"/.test(src)) return "thiếu khu Kho chung";
-    return /\.khu-dau/.test(A.css) ? true : "thiếu CSS cho tiêu đề khu";
+    if (!/folder-2cot/.test(src)) return "chưa chia cột";
+    if (!/cot\("🏫 Theo lớp"/.test(src)) return "thiếu cột Theo lớp";
+    if (!/cot\("📚 Kho chung"/.test(src)) return "thiếu cột Kho chung";
+    if (/Chưa rõ/.test(src)) return "vẫn còn khu 'Chưa rõ' — đã bỏ";
+    const m = A.css.match(/\.folder-2cot \{[\s\S]*?\}/);
+    return m && /grid-template-columns:\s*1fr 1fr/.test(m[0]) ? true : "CSS chưa chia 2 cột";
   });
-  check("folder: đổi loại tay được, và báo rõ khi chưa chạy SQL", () => {
+  check("folder: đổi loại tay được, báo rõ khi chưa chạy SQL", () => {
     const m = A.src.match(/async function doiLoaiFolder[\s\S]*?\n    \}/);
     if (!m) return "chưa có hàm đổi loại";
-    // cột `kind` chưa tồn tại thì phải nói rõ cần chạy file SQL nào
+    if (/doiLoaiFolder\('\$\{gid\}',null\)/.test(A.src)) return "vẫn còn nút 'trả về tự đoán' — đã bỏ";
     return /V7-PHAN-LOAI-FOLDER\.sql/.test(m[0])
-      ? true : "không hướng dẫn gì khi cột kind chưa có → người dùng chỉ thấy lỗi khó hiểu";
+      ? true : "không hướng dẫn gì khi cột kind chưa có";
+  });
+
+  // ========== ĐỢT 17: thanh công cụ, sắp xếp HS, từ đã bỏ ==========
+  check("M4 — thanh công cụ nằm TRƯỚC danh sách trong DOM", () => {
+    // Nằm sau danh sách thì dù sticky vẫn phải cuộn hết mới thấy.
+    const d = A.win.document;
+    const bar = d.getElementById("word-bulk-bar"), ds = d.getElementById("dt-body");
+    if (!bar || !ds) return "thiếu thanh hoặc danh sách";
+    return (bar.compareDocumentPosition(ds) & A.win.Node.DOCUMENT_POSITION_FOLLOWING)
+      ? true : "thanh nằm sau danh sách → phải cuộn hết mới thấy";
+  });
+  check("M3 — bỏ '% đúng' ở tiêu đề lớp, thay bằng việc cần làm", () => {
+    const m = A.src.match(/class="lop-dau">[\s\S]*?\n          <\/div>/);
+    if (!m) return "không tìm thấy tiêu đề lớp";
+    // Bỏ dòng chú thích trước khi soi — trong đó có nhắc chữ "% đúng".
+    const code = m[0].split("\n").filter(l => !/^\s*(\/\/|<!--|\s*[a-zà-ỹ])/i.test(l) || /\$\{/.test(l)).join("\n");
+    if (/\$\{[^}]*\}% đúng|>\s*\$\{clsP\}% đúng/.test(code)) return "vẫn còn badge '% đúng'";
+    if (!/em im ắng/.test(m[0])) return "thiếu số em im ắng";
+    return /từ quá hạn/.test(m[0]) ? true : "thiếu số từ đang nợ";
+  });
+  check("M3 — có ô chọn cách sắp xếp học sinh", () => {
+    const el = A.win.document.getElementById("hs-sort");
+    if (!el) return "thiếu ô sắp xếp";
+    const v = [...el.options].map(o => o.value);
+    const thieu = ["tu", "quiet", "od", "name"].filter(x => !v.includes(x));
+    return thieu.length ? `thiếu lựa chọn: ${thieu.join(", ")}` : true;
+  });
+  check("M3 — 'Thứ tự tự sắp' phải GIỮ NGUYÊN thứ tự kéo-thả", () => {
+    // Nếu nhánh mặc định lỡ sắp lại thì công kéo-thả của người dùng mất sạch.
+    const m = A.src.match(/const sapHS = \(a, b\) => \{[\s\S]*?\n      \};/);
+    if (!m) return "không tìm thấy hàm sắp xếp";
+    return /default:\s*return 0;/.test(m[0])
+      ? true : "nhánh mặc định không trả 0 → thứ tự tự sắp bị phá";
+  });
+  check("M3 — sắp xếp KHÔNG làm hỏng mảng students gốc", () => {
+    // students.sort() sẽ sửa thẳng mảng gốc, làm loạn thứ tự ở mọi nơi khác.
+    return /students\.filter\([^)]*\)\.sort\(sapHS\)/.test(A.src)
+      ? true : "gọi sort trực tiếp trên students — sẽ hỏng thứ tự gốc";
+  });
+  check("M5 — bộ trong folder xếp theo compareSets (giống tab Nội dung)", () => {
+    const m = A.src.match(/name, sis: sis\.sort\([\s\S]{0,120}/);
+    if (!m) return "không tìm thấy chỗ sắp xếp bộ";
+    if (/b\.prio - a\.prio/.test(m[0])) return "vẫn xếp theo độ gấp — nhìn không ra quy luật";
+    return /compareSets/.test(m[0]) ? true : "không dùng compareSets";
+  });
+  check("M6 — có khu 'Từ đã duyệt cho bỏ học' và nút khôi phục", () => {
+    const src = A.src;
+    if (!/khu-da-bo/.test(src)) return "thiếu khu riêng";
+    if (!/function khoiPhucTuDaBo/.test(src)) return "thiếu hàm khôi phục";
+    // từ đã bỏ không được trộn lẫn trong danh sách chính
+    return /if \(retired && !r\._srs\?\.self_retired\) return false;/.test(src)
+      ? true : "từ đã bỏ vẫn nằm lẫn trong danh sách chính";
+  });
+  check("M6 — khôi phục: bỏ cờ retired VÀ hẹn ôn lại hôm nay", () => {
+    const m = A.src.match(/async function khoiPhucTuDaBo[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được hàm";
+    if (!/is_retired: false/.test(m[0])) return "không bỏ cờ đã tắt → từ vẫn biến mất";
+    if (!/next_review_date: todayStr\(\)/.test(m[0]))
+      return "không đặt lại lịch ôn → từ khôi phục xong vẫn nằm im";
+    // hỏng thì phải trả lại trạng thái cũ, không để màn hình sai lệch với CSDL
+    return /Object\.assign\(r\._srs, cu\)/.test(m[0])
+      ? true : "lỗi mà không hoàn tác → màn hình nói một đằng, dữ liệu một nẻo";
+  });
+  check("M1 — đã bỏ dấu ⦿ và nút trả về tự đoán", () => {
+    const src = A.src;
+    if (/tu-doan/.test(src) || /⦿/.test(src)) return "vẫn còn dấu tự đoán";
+    return /doiLoaiFolder\('\$\{gid\}',null\)/.test(src) ? "vẫn còn nút ↺ trả về tự đoán" : true;
   });
 
   // MỘT kịch bản tuần tự cho cả hành trình. Không tách 3 phép thử riêng vì chúng
