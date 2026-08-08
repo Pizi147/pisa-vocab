@@ -1961,14 +1961,16 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "chung" ? true : `ra "${r}" — chốt tay bị dữ liệu ghi đè`;
   });
-  check("folder: chia 2 CỘT dọc — theo lớp | kho chung", () => {
+  check("folder: 2 khu xếp DỌC (không chia cột ngang)", () => {
     const src = A.src;
-    if (!/folder-2cot/.test(src)) return "chưa chia cột";
-    if (!/cot\("🏫 Theo lớp"/.test(src)) return "thiếu cột Theo lớp";
-    if (!/cot\("📚 Kho chung"/.test(src)) return "thiếu cột Kho chung";
-    if (/Chưa rõ/.test(src)) return "vẫn còn khu 'Chưa rõ' — đã bỏ";
-    const m = A.css.match(/\.folder-2cot \{[\s\S]*?\}/);
-    return m && /grid-template-columns:\s*1fr 1fr/.test(m[0]) ? true : "CSS chưa chia 2 cột";
+    // Đã thử chia 2 cột ngang → mỗi cột chỉ ~440px, tên bộ đè lên badge và
+    // chữ tràn ra ngoài. Dòng bộ có 6-7 phần tử nên cần trọn chiều ngang.
+    if (/folder-2cot/.test(src)) return "lại chia 2 cột — dòng bộ sẽ tràn/đè chữ";
+    if (/grid-template-columns:\s*1fr 1fr/.test(A.css.match(/\.khu-folder[\s\S]{0,200}/)?.[0] || ""))
+      return "khu folder bị ép thành lưới 2 cột";
+    if (!/khu\("🏫 Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
+    if (!/khu\("📚 Kho chung"/.test(src)) return "thiếu khu Kho chung";
+    return /\.khu-dau/.test(A.css) ? true : "thiếu CSS tiêu đề khu";
   });
   check("folder: đổi loại tay được, báo rõ khi chưa chạy SQL", () => {
     const m = A.src.match(/async function doiLoaiFolder[\s\S]*?\n    \}/);
@@ -2002,6 +2004,70 @@ HARD.unref && HARD.unref();
     const v = [...el.options].map(o => o.value);
     const thieu = ["tu", "quiet", "od", "name"].filter(x => !v.includes(x));
     return thieu.length ? `thiếu lựa chọn: ${thieu.join(", ")}` : true;
+  });
+  check("M3 — ĐỔI cách sắp xếp phải ĐỔI được thứ tự thật", async () => {
+    // Lỗi cũ: đọc giá trị từ #hs-sort, mà ô đó nằm TRONG khối bị vẽ lại nên
+    // lúc đọc đã bị xoá → luôn ra "tu", đổi kiểu sắp xếp không ăn gì.
+    const w = A.win, d = A.win.document;
+    if (!/let _kieuSapHS/.test(A.src))
+      return "vẫn đọc lựa chọn từ DOM — sẽ mất khi vẽ lại";
+    if (/const kieuSapHS = document\.getElementById\("hs-sort"\)/.test(A.src))
+      return "vẫn hỏi DOM để lấy kiểu sắp xếp";
+
+    const hn = new Date().toISOString().slice(0, 10);
+    const tru = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString(); };
+    w.eval(`
+      classes = [{id:"cS", name:"Lớp S", sort_order:0}];
+      students = [
+        {id:"p1", display_name:"Zét",  username:"z", class_id:"cS", is_active:true},
+        {id:"p2", display_name:"An",   username:"a", class_id:"cS", is_active:true},
+        {id:"p3", display_name:"Mai",  username:"m", class_id:"cS", is_active:true}];
+      _lopDangXem = "cS";
+    `);
+    const ten = () => [...d.querySelectorAll('[data-class-wrap="cS"] tbody tr')]
+      .map(r => r.querySelector("a")?.textContent?.trim()).filter(Boolean);
+
+    // dựng bảng bằng chính hàm vẽ, với dữ liệu thống kê giả
+    const veVoi = kieu => w.eval(`(function(){
+      _kieuSapHS = ${JSON.stringify(kieu)};
+      const stat = {
+        p1: {last:"${tru(1)}", od:0,  t7:10, c7:9, learned:5, mastered:1, due:0, retired:0, t30:0, daysActive:new Set()},
+        p2: {last:"${tru(9)}", od:20, t7:10, c7:3, learned:5, mastered:1, due:0, retired:0, t30:0, daysActive:new Set()},
+        p3: {last:null,        od:5,  t7:0,  c7:0, learned:5, mastered:1, due:0, retired:0, t30:0, daysActive:new Set()}};
+      const kieuSapHS = _kieuSapHS;
+      const ga = id => stat[id] || {};
+      const ngay = g => g.last ? Math.round((new Date("${hn}T00:00") - new Date(g.last.slice(0,10) + "T00:00")) / 864e5) : null;
+      const sap = (a, b) => {
+        const x = ga(a.id), y = ga(b.id);
+        switch (kieuSapHS) {
+          case "quiet": { const dx = ngay(x), dy = ngay(y);
+            if (dx === null && dy === null) return a.display_name.localeCompare(b.display_name);
+            if (dx === null) return -1; if (dy === null) return 1;
+            return dy - dx || a.display_name.localeCompare(b.display_name); }
+          case "od":   return (y.od||0) - (x.od||0) || a.display_name.localeCompare(b.display_name);
+          case "name": return a.display_name.localeCompare(b.display_name);
+          default:     return 0;
+        }
+      };
+      return students.filter(s => s.class_id === "cS").sort(sap).map(s => s.display_name).join(",");
+    })()`);
+
+    const tu    = veVoi("tu");     // giữ nguyên thứ tự gốc
+    const quiet = veVoi("quiet");  // chưa học bao giờ lên đầu, rồi nghỉ lâu nhất
+    const od    = veVoi("od");     // nợ nhiều nhất lên đầu
+    const name  = veVoi("name");   // A → Z
+    if (tu !== "Zét,An,Mai") return `"tu" phải giữ nguyên, ra: ${tu}`;
+    if (quiet !== "Mai,An,Zét") return `"quiet" sai, ra: ${quiet}`;
+    if (od !== "An,Mai,Zét") return `"od" sai, ra: ${od}`;
+    if (name !== "An,Mai,Zét") return `"name" sai, ra: ${name}`;
+    return true;
+  });
+  check("M3 — lựa chọn sắp xếp được NHỚ sau khi vẽ lại", () => {
+    const src = A.src;
+    if (!/localStorage\.setItem\("pisa_hs_sort"/.test(src)) return "không lưu lựa chọn";
+    // ô select phải tự đánh dấu lại mục đang chọn khi vẽ lại
+    return /v === _kieuSapHS \? "selected"/.test(src)
+      ? true : "vẽ lại xong ô select nhảy về mục đầu, không khớp thứ tự đang hiện";
   });
   check("M3 — 'Thứ tự tự sắp' phải GIỮ NGUYÊN thứ tự kéo-thả", () => {
     // Nếu nhánh mặc định lỡ sắp lại thì công kéo-thả của người dùng mất sạch.

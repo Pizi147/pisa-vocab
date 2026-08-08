@@ -498,6 +498,14 @@
     // Lớp đang xem ở tab Lớp & Học sinh (chỉ hiện 1 lớp mỗi lúc cho gọn)
     let _lopDangXem = null;
 
+    // Cách sắp xếp học sinh đang chọn (nhớ trong bộ nhớ + localStorage)
+    let _kieuSapHS = (() => { try { return localStorage.getItem("pisa_hs_sort") || "tu"; } catch { return "tu"; } })();
+    function doiSapXepHS(v) {
+      _kieuSapHS = v;
+      try { localStorage.setItem("pisa_hs_sort", v); } catch {}
+      loadClasses();
+    }
+
     // ============================================================
     // Ý5 — BẢNG LỆNH (⌘K / Ctrl+K)
     // Một ô duy nhất để tới bất cứ đâu: học sinh, lớp, bộ từ, TỪ VỰNG, và cả
@@ -1709,9 +1717,11 @@
         </button>`;
       }).join("");
 
-      // M3: cách sắp xếp học sinh trong lớp. Đọc SAU khi ô select đã tồn tại
-      // (lần vẽ đầu chưa có ô → mặc định giữ thứ tự tự sắp).
-      const kieuSapHS = document.getElementById("hs-sort")?.value || "tu";
+      // M3: cách sắp xếp học sinh trong lớp.
+      // ⚠️ KHÔNG đọc từ #hs-sort ở đây: ô đó nằm BÊN TRONG khối sắp bị vẽ lại,
+      // nên lúc này nó đã bị xoá → luôn đọc ra "tu" và đổi kiểu sắp không ăn.
+      // Giữ lựa chọn trong biến toàn cục thay vì hỏi DOM.
+      const kieuSapHS = _kieuSapHS;
       const sapHS = (a, b) => {
         const ga = stat[a.id] || {}, gb = stat[b.id] || {};
         const ngay = g => g.last ? Math.round((new Date(today + "T00:00") - new Date(localDateStr(new Date(g.last)) + "T00:00")) / 864e5) : null;
@@ -1797,12 +1807,10 @@
                nguyên thứ tự bạn kéo-thả; các lựa chọn khác sắp lại tạm thời. -->
           <div class="hs-sapxep">
             <label class="muted">Sắp xếp</label>
-            <select class="nho-loc" id="hs-sort" onchange="loadClasses()">
-              <option value="tu">Thứ tự tự sắp (kéo-thả)</option>
-              <option value="quiet">Im ắng lâu nhất</option>
-              <option value="od">Nợ nhiều từ nhất</option>
-              <option value="acc">Tỷ lệ đúng thấp nhất</option>
-              <option value="name">Tên A → Z</option>
+            <select id="hs-sort" onchange="doiSapXepHS(this.value)">
+              ${[["tu","Thứ tự tự sắp (kéo-thả)"],["quiet","Im ắng lâu nhất"],
+                 ["od","Nợ nhiều từ nhất"],["acc","Tỷ lệ đúng thấp nhất"],["name","Tên A → Z"]]
+                .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
           <div class="tablewrap" style="margin-top:8px"><table>
@@ -2398,20 +2406,20 @@
       };
 
       const hienThi = buckets.filter(b => b.items.length || !b.g._virtual);
-      // Hai CỘT dọc: theo lớp bên trái, kho chung bên phải. Màn hẹp tự xếp chồng.
-      const cot = (nhan, moTa, ds) => `
+      // MỘT cột, hai khu xếp dọc.
+      // ⚠️ ĐỪNG chia 2 cột ngang: mỗi dòng bộ có 6-7 phần tử (tên · số từ · số câu ·
+      // nơi giao · 4 nút). Cột hẹp ~440px là tên bộ đè lên badge, chữ tràn ra ngoài.
+      const khu = (nhan, moTa, ds) => ds.length ? `
         <div class="khu-folder">
           <div class="khu-dau"><b>${nhan}</b><span class="muted">${moTa}</span>
             <span class="khu-vach"></span><span class="badge">${ds.length}</span></div>
-          ${ds.map(veFolder).join("") || `<p class="muted" style="padding:10px 2px;font-size:.85rem">Chưa có nhóm nào.</p>`}
-        </div>`;
+          ${ds.map(veFolder).join("")}
+        </div>` : "";
 
-      document.getElementById("sets-groups").innerHTML = hienThi.length
-        ? `<div class="folder-2cot">
-             ${cot("🏫 Theo lớp", "giao riêng cho từng lớp", hienThi.filter(b => b.loai === "lop"))}
-             ${cot("📚 Kho chung", "công khai toàn trường", hienThi.filter(b => b.loai === "chung"))}
-           </div>`
-        : "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
+      document.getElementById("sets-groups").innerHTML =
+        khu("🏫 Theo lớp", "giao riêng cho từng lớp", hienThi.filter(b => b.loai === "lop")) +
+        khu("📚 Kho chung", "công khai toàn trường", hienThi.filter(b => b.loai === "chung"))
+        || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
       updateSetSelCount();
     }
 

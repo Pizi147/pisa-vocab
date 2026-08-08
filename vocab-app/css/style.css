@@ -1801,14 +1801,6 @@ html.light .cta-main.done { color: #fff; }
 .khu-vach { flex: 1; }
 .khu-dau .badge { margin: 0; }
 
-/* ============ FOLDER 2 CỘT: theo lớp | kho chung ============ */
-.folder-2cot {
-  display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-5);
-  align-items: start;
-}
-.folder-2cot .khu-folder { margin-bottom: 0; min-width: 0; }
-@media (max-width: 900px) { .folder-2cot { grid-template-columns: 1fr; gap: var(--s-4); } }
-
 /* ô chọn cách sắp xếp học sinh trong lớp */
 .hs-sapxep { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-3) 0 0; }
 .hs-sapxep label { font-size: .82rem; }
