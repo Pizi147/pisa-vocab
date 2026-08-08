@@ -6,6 +6,10 @@
   <title>Giáo viên — PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f1220">
+  <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
+       và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
+       tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,7 +17,7 @@
   <div class="container narrow">
     <div class="login-hero">
       <div class="logo">🧑‍🏫</div>
-      <h1>Trang Admin</h1>
+      <h1>Trang quản trị</h1>
       <p class="muted">Dành cho giáo viên</p>
     </div>
     <div class="card">
