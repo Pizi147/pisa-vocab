@@ -2209,6 +2209,19 @@ HARD.unref && HARD.unref();
     return doc.length ? `${doc.length} class không có CSS → ${doc.slice(0, 5).join(" · ")}` : true;
   });
 
+  check("thiếu js/config.js phải báo RÕ, không để lỗi khó hiểu", () => {
+    // Deploy từ bản tải GitHub (không có config.js) → cả trang chết ở dòng
+    // createClient, trình duyệt chỉ báo "requireAdmin is not defined" ở chỗ khác.
+    const cm = fs.readFileSync(path.join(APP, "js/common.js"), "utf8");
+    const i = cm.indexOf("supabase.createClient");
+    if (i < 0) return "không tìm thấy chỗ khởi tạo Supabase";
+    const truoc = cm.slice(0, i);
+    if (!/typeof APP_CONFIG === "undefined"/.test(truoc))
+      return "không kiểm tra APP_CONFIG trước khi dùng";
+    return /config\.mau\.js/.test(truoc)
+      ? true : "thông báo lỗi không chỉ ra cách sửa (copy config.mau.js)";
+  });
+
   // MỘT kịch bản tuần tự cho cả hành trình. Không tách 3 phép thử riêng vì chúng
   // dùng chung một cửa sổ jsdom: chạy song song sẽ giẫm hash của nhau.
   check("HÀNH TRÌNH THẬT: Tiến độ → lớp → học sinh → Back → Back", async () => {

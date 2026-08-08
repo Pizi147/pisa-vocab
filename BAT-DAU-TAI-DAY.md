@@ -16,7 +16,9 @@ Hai trang chính:
 - **`admin.html`** — thầy quản lý lớp/học sinh, soạn bộ từ, soạn kho câu hỏi, theo dõi tiến độ.
 
 **Không có backend riêng.** Trình duyệt nói thẳng với Supabase (PostgreSQL).
-Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify.
+Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
+⚠️ **kéo từ MÁY, không phải từ bản tải về GitHub** (bản GitHub không có
+`js/config.js`). Xem `CACH-DEPLOY-NETLIFY.md`.
 
 ---
 
@@ -26,7 +28,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify.
 node kiem-thu/kiem-thu.js
 ```
 
-**226 phép thử, phải đạt 226/226.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**227 phép thử, phải đạt 227/227.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -47,7 +49,7 @@ Không tăng thì trình duyệt học sinh vẫn dùng bản cũ.
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 226 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 227 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 Thư mục `TAM-CAT-GAME/` chứa hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
@@ -204,6 +206,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 226/226)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 227/227)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

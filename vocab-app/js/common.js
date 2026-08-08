@@ -1,6 +1,28 @@
 // ============================================================
 // HÀM DÙNG CHUNG — khởi tạo Supabase, hash mật khẩu, phiên đăng nhập
 // ============================================================
+// ⚠️ Thiếu js/config.js là cả trang chết ngay từ dòng này, và trình duyệt chỉ báo
+// một lỗi khó hiểu ở tận nơi khác (vd "requireAdmin is not defined"). Hay gặp nhất:
+// tải mã nguồn từ GitHub về rồi deploy — config.js bị chặn khỏi GitHub để không lộ
+// khoá, nên bản tải về KHÔNG có file này. Báo rõ ràng thay vì để người dùng tự đoán.
+if (typeof APP_CONFIG === "undefined" || !APP_CONFIG?.SUPABASE_URL) {
+  document.addEventListener("DOMContentLoaded", () => {
+    document.body.innerHTML = `
+      <div style="max-width:620px;margin:12vh auto;padding:28px;font-family:system-ui,sans-serif;
+                  background:#1a1f2e;color:#e8edf7;border:1px solid #f87171;border-radius:16px;line-height:1.6">
+        <h2 style="margin:0 0 12px;color:#f87171">⚠️ Thiếu file cấu hình</h2>
+        <p>Trang không chạy được vì thiếu <b>js/config.js</b> — file chứa thông tin
+           kết nối Supabase.</p>
+        <p style="margin-top:14px"><b>Nguyên nhân thường gặp:</b> bạn tải mã nguồn từ
+           GitHub về rồi đưa lên Netlify. File này <i>cố ý</i> không có trên GitHub
+           để khoá không bị lộ.</p>
+        <p style="margin-top:14px"><b>Cách sửa:</b> copy <code>js/config.mau.js</code>
+           thành <code>js/config.js</code>, điền khoá Supabase thật vào, rồi deploy lại.
+           Hoặc deploy thẳng từ thư mục gốc trên máy (thư mục đó có sẵn config.js).</p>
+      </div>`;
+  });
+  throw new Error("Thiếu js/config.js — xem thông báo trên màn hình");
+}
 const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
 
 // Mọi thao tác GHI đều tự xoá bộ nhớ đệm truy vấn (cachedFetchAll trong engine3),
