@@ -319,7 +319,39 @@ HARD.unref && HARD.unref();
   check("admin: 7 ngày có ghi số trên cột", () => !!ad.querySelector("#ov-chart .ch-num"));
 
   // ---- Trung tâm xử lý ----
+  // Chuông (và Trung tâm xử lý ăn theo nó) CỐ Ý không chạy cùng lúc mở trang nữa —
+  // nó chờ trình duyệt rảnh để không giành kết nối với màn Tổng quan. jsdom không
+  // có requestIdleCallback nên rơi vào nhánh setTimeout; gọi thẳng cho chắc chắn,
+  // thay vì ngồi đợi rồi thỉnh thoảng lại hỏng vặt vì chạy đua thời gian.
+  // true = tính cả mục "hết câu mới" (nhịp hai), đúng như khi PG mở chuông.
+  await A.win.eval(`loadNotifications(true)`);
+  await wait(400);
   check("admin: Trung tâm xử lý hiện ra", () => ad.getElementById("action-center").textContent.trim().length > 10);
+
+  // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
+  check("admin: lúc mở trang KHÔNG gọi thẳng loadNotifications", () => {
+    const m = A.src.match(/applyHash\(\);[\s\S]*?<\/script>/);
+    if (!m) return "không đọc được đoạn khởi động";
+    return /khiRanh\(/.test(m[0]) ? true : "vẫn tải chuông ngay lúc mở trang";
+  });
+  check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
+    const m = A.src.match(/async function loadNotifications[\s\S]*?\n      \]\);/);
+    if (!m) return "không đọc được loadNotifications";
+    return /_kemHetCau[\s\S]{0,80}?cachedFetchAll\("att:correct"/.test(m[0])
+      ? true : 'att:correct không còn được chặn bởi cờ _kemHetCau';
+  });
+  check("admin: bấm mở chuông thì mới tính mục 'hết câu mới'", () => {
+    const m = A.src.match(/function openBell\(\)[\s\S]*?\n    \}/);
+    return m && /loadNotifications\(true\)/.test(m[0]) ? true : "openBell không gọi loadNotifications(true)";
+  });
+  check("admin: dải 30 ngày chỉ tải MỘT lần (trước đây tải hai)", () => {
+    const m = A.src.match(/async function loadNotifications[\s\S]*?\n    \}\n/);
+    if (!m) return "không đọc được loadNotifications";
+    const tho = (m[0].match(/fetchAll\(\(\) => sb\.from\("question_attempts"\)\s*\n?\s*\.select\("student_id,answered_at"\)/g) || []);
+    // cả hai chỗ đều phải đi qua cachedFetchAll (có tiền tố "cached")
+    const khongDem = m[0].match(/(?<!cached)fetchAll\(\(\) => sb\.from\("question_attempts"\)\s*\n?\s*\.select\("student_id,answered_at"\)/g);
+    return khongDem ? `còn ${khongDem.length} chỗ tải 30 ngày không qua bộ đệm` : true;
+  });
   check("admin: có khối Học sinh cần chú ý", () => !!ad.querySelector('#action-center details[data-key="ac:hs"]'));
   check("admin: có khối Bộ từ cần xử lý", () => !!ad.querySelector('#action-center details[data-key="ac:bo"]'));
   check("admin: bộ quá hạn có nút xử lý tại chỗ", () => {
@@ -685,9 +717,9 @@ HARD.unref && HARD.unref();
   // ---- 👁 XEM NHƯ HỌC SINH THẤY ----
   // Mục đích của chức năng là trả lời "em không thấy bộ từ nào" — nên phép thử
   // phải chạy đúng hàm thật rồi soi nội dung panel, không chỉ dò chuỗi mã nguồn.
-  check("admin: có nút 'Xem như em thấy' ở trang chi tiết học sinh", () => {
+  check("admin: có nút 'Xem với tư cách học sinh' ở trang chi tiết HS", () => {
     const b = [...ad.querySelectorAll("#pg-view-student button")]
-      .find(x => /Xem như em thấy/.test(x.textContent));
+      .find(x => /Xem với tư cách học sinh/.test(x.textContent));
     return b && /xemNhuHocSinh\(/.test(b.getAttribute("onclick") || "")
       ? true : "thiếu nút hoặc nút không gọi xemNhuHocSinh";
   });
@@ -913,6 +945,103 @@ HARD.unref && HARD.unref();
     S.win.eval(`uocLuongPhut(30, 12)`) === "≈ 6 phút" ? true : S.win.eval(`uocLuongPhut(30, 12)`));
   check("ước lượng: chưa biết tốc độ thì KHÔNG hiện gì (thà im còn hơn nói sai)", () =>
     S.win.eval(`uocLuongPhut(30, null)`) === "" && S.win.eval(`uocLuongPhut(0, 12)`) === "");
+
+  // ---- KHÔNG HỎI LẠI CÙNG MỘT CÂU HAI LẦN ----
+  // Kiểm tra thẳng TRẠNG THÁI bộ đệm thay vì đếm số truy vấn: hai cửa sổ (admin
+  // và học sinh) dùng chung một Supabase giả, nên mọi cách đếm đều bị hoạt động
+  // nền của cửa sổ kia cộng thêm vào và phép thử sẽ hỏng vặt lúc được lúc không.
+  check("gọi getVisibleSets hai lần chỉ tốn MỘT lượt truy vấn", async () => {
+    // Trang chủ gọi hàm này hai lần (vẽ danh sách bộ + loadReviewBundle). Mỗi lượt
+    // là 2 truy vấn nặng, không đệm thì tốn 4 vòng mạng cho cùng một câu trả lời.
+    const r = await S.win.eval(`(async () => {
+      xoaCacheBoThay();
+      const a = getVisibleSets(student);
+      const p1 = _boThayCache && _boThayCache.p;
+      const b = getVisibleSets(student);          // gọi lần hai khi lần một chưa xong
+      const p2 = _boThayCache && _boThayCache.p;
+      const [ra, rb] = await Promise.all([a, b]);
+      if (p1 !== p2) return "lan hai tao truy van moi thay vi dung lai";
+      if (!Array.isArray(ra) || ra.length !== rb.length) return "hai lan tra ve khac nhau";
+      if (ra === rb) return "tra ve CUNG MOT mang — mot ben sua la ben kia hong theo";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("ghi dữ liệu xong thì bộ đệm danh sách bộ phải bị xoá", async () => {
+    // Giao/thu bộ xong mà vẫn trả bản đệm cũ thì em không thấy bộ vừa được giao.
+    // KHÔNG await giữa chừng: trang còn hoạt động nền, chỉ cần một thao tác ghi
+    // nào đó chen vào là đệm đã bị xoá sẵn và phép thử mất hết ý nghĩa.
+    // getVisibleSets đặt đệm ngay trong phần chạy đồng bộ, trước await đầu tiên.
+    const r = await S.win.eval(`(async () => {
+      xoaCacheBoThay();
+      const p = getVisibleSets(student);
+      if (!_boThayCache) return "goi xong ma khong tao dem";
+      sb.from("vocab_sets").update({ title: "x" });
+      const sauGhi = _boThayCache;
+      await p;                                  // dọn nốt cho khỏi treo promise
+      return sauGhi === null ? "OK" : "ghi xong ma dem van con";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // ---- KHO CÂU HỎI NẠP ĐÚNG LÚC (trang chủ không kéo theo) ----
+  // Đây là chỗ dễ hỏng ngầm: bỏ questions(*) khỏi gói trang chủ mà quên nạp bù
+  // trước khi tạo lượt thì bài vẫn chạy, chỉ là câu thầy/cô soạn không bao giờ
+  // xuất hiện nữa — không có lỗi nào để lần ra.
+  const ENG = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+  check("trang chủ KHÔNG kéo theo kho câu hỏi của mọi từ em nhìn thấy", () => {
+    // Chỉ soi CHUỖI select, không soi cả khối — trong khối có chú thích nhắc tới
+    // "questions(*)" nên soi cả khối là tự báo lỗi giả.
+    const m = ENG.match(/async function loadReviewBundle[\s\S]*?sb\.from\("vocab_words"\)\.select\("([^"]*)"\)/);
+    if (!m) return "không đọc được truy vấn vocab_words trong loadReviewBundle";
+    return /questions\s*\(/.test(m[1]) ? "gói trang chủ vẫn kéo questions(*)" : true;
+  });
+  check("napCauHoiChoTu nạp đúng kho câu của từng từ", async () => {
+    const r = await S.win.eval(`(async function(){
+      const tu = [{ id: "w1" }, { id: "w2" }, { id: "w3" }];
+      await napCauHoiChoTu(tu);
+      return JSON.stringify(tu.map(t => (t.questions || []).map(q => q.id)));
+    })()`);
+    // w1 có q1, w2 có q2, w3 không có câu nào
+    return r === '[["q1"],["q2"],[]]' ? true : "ra " + r;
+  });
+  // Hai phép thử dưới TỰ LẤY từ w1 thẳng từ cơ sở dữ liệu, không đi qua các mục
+  // ôn tập: các phép thử dùng chung một cửa sổ nên trạng thái srs đã bị những
+  // phép thử phía trên sửa đổi, w1 có thể không còn đến hạn nữa (bẫy 4.9).
+  const layW1 = `(await fetchAll(() => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").eq("id", "w1").order("id")))[0]`;
+  check("có kho câu thì bài ôn PHẢI ưu tiên câu trong kho", async () => {
+    const r = await S.win.eval(`(async function(){
+      const cfg = await loadConfig();
+      const w = ${layW1};
+      if (!w) return "khong lay duoc tu w1";
+      await napCauHoiChoTu([w]);
+      if (!(w.questions || []).length) return "napCauHoiChoTu khong gan duoc kho cau";
+      const items = buildReviewItems(w, [w], {}, cfg, 2);
+      return items.some(it => it.question_id === "q1") ? "OK"
+           : "khong lay cau tu kho · " + JSON.stringify(items.map(i => i.kind + ":" + (i.question_id||"tu-sinh")));
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("CHƯA nạp kho câu thì không có câu kho nào — chứng tỏ bước nạp là bắt buộc", async () => {
+    const r = await S.win.eval(`(async function(){
+      const cfg = await loadConfig();
+      const w = ${layW1};
+      const chua = { ...w }; delete chua.questions;      // giả lập quên gọi napCauHoiChoTu
+      const items = buildReviewItems(chua, [chua], {}, cfg, 2);
+      return items.some(it => it.question_id) ? "van co cau kho (phep thu vo nghia)" : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("hai chỗ tạo lượt ôn đều gọi napCauHoiChoTu trước khi dựng câu", () => {
+    const thieu = [];
+    for (const ten of ["startReviewBucket", "startQuickReview"]) {
+      const m = ENG.match(new RegExp("async function " + ten + "[\\s\\S]*?\\n}\\n"));
+      if (!m) { thieu.push(ten + " (không đọc được)"); continue; }
+      if (!/napCauHoiChoTu\(/.test(m[0])) thieu.push(ten);
+    }
+    return thieu.length ? "thiếu gọi napCauHoiChoTu ở: " + thieu.join(", ") : true;
+  });
 
   // ---- Điền từ TỰ GÕ phải dùng chung kho câu với trắc nghiệm ----
   check("kho câu: dạng tự gõ lấy câu kind=cloze_mc", () =>

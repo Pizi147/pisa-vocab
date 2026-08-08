@@ -200,7 +200,7 @@
                được. Nút này dựng lại đúng màn hình em đang nhìn, bằng CHÍNH các hàm
                trang học sinh chạy, nên không có chuyện hai bên nói khác nhau. -->
           <button class="btn-ghost btn-sm" style="margin:0" onclick="xemNhuHocSinh()"
-                  data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy">👁 Xem như em thấy</button>
+                  data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy">👁 Xem với tư cách học sinh</button>
         </div>
         <div class="tiles" id="dt-tiles"></div>
         <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span></div>
@@ -1094,14 +1094,26 @@
         }).join("") : `<p class="muted">Không có em nào — tốt 👍</p>`}`);
     }
 
-    async function loadNotifications() {
+    // Mục "hết câu mới" cần quét TOÀN BỘ lịch sử trả lời đúng của cả 33 em —
+    // question_attempts là bảng lớn nhất hệ thống và câu truy vấn đó không có mốc
+    // thời gian nào để chặn. Chạy nó ngay lúc mở trang thì nó chiếm hết kết nối,
+    // và màn Tổng quan phải xếp hàng chờ theo.
+    // Vì vậy chuông tải hai nhịp: nhịp đầu bỏ qua mục này (mọi việc khác hiện
+    // ngay), nhịp sau mới tính khi trình duyệt rảnh — hoặc ngay khi PG bấm mở
+    // chuông. Cờ dưới đây nhớ là đã sang nhịp hai chưa, để những lần vẽ lại sau
+    // (duyệt từ, dời hạn...) không tụt ngược về nhịp một.
+    let _kemHetCau = false;
+    async function loadNotifications(tinhCaHetCau) {
+      if (tinhCaHetCau) _kemHetCau = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
       const [asg, qs, srsAll, catts, words, sts, cls, sets] = await Promise.all([
         fetchAll(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,is_active").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
-        cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).neq("exercise_kind", "game").order("id")),
+        _kemHetCau
+          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).neq("exercise_kind", "game").order("id"))
+          : Promise.resolve(null),
         cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
@@ -1177,11 +1189,17 @@
           { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ bị bỏ quên"));
 
       // 2) học sinh hết / sắp hết câu (chỉ xét từ đang học)
+      // qByWord và wName còn dùng ở mục 5 phía dưới nên phải nằm NGOÀI khối if,
+      // nếu không mục "từ chưa có câu nào" sẽ chết khi chưa tới nhịp hai.
       const qByWord = {}; (qs || []).forEach(q => { if (q.is_active) (qByWord[q.word_id] = qByWord[q.word_id] || []).push(q.id); });
-      // tách theo DẠNG BÀI: đúng ở trắc nghiệm không tính là đã dùng cho dạng tự gõ
-      const correctSet = new Set((catts || []).map(a => `${a.student_id}|${normAttemptKind(a.exercise_kind)}|${a.question_id}`));
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
       const outByStudent = {};
+      // catts === null nghĩa là đang ở nhịp một, chưa quét lịch sử trả lời.
+      // Bỏ qua hẳn mục này, đừng tính bằng dữ liệu rỗng — sẽ báo nhầm "cả lớp
+      // hết câu" vì không có lượt đúng nào để trừ ra.
+      if (catts) {
+      // tách theo DẠNG BÀI: đúng ở trắc nghiệm không tính là đã dùng cho dạng tự gõ
+      const correctSet = new Set(catts.map(a => `${a.student_id}|${normAttemptKind(a.exercise_kind)}|${a.question_id}`));
       (srs || []).forEach(s => {
         const qids = qByWord[s.word_id];
         if (!qids || !qids.length) return;
@@ -1193,6 +1211,8 @@
         if (remain === 0) b.out.push(s.word_id);
         else if (remain <= cfg.low_question_warning) b.low.push(s.word_id);
       });
+      }   // hết khối chỉ chạy khi đã có catts
+
       const names = ids => ids.slice(0, 4).map(id => esc(wName[id]?.term || "?")).join(", ") + (ids.length > 4 ? "…" : "");
       Object.entries(outByStudent).forEach(([sid, b]) => {
         if (b.out.length) {
@@ -1275,7 +1295,9 @@
       const quietMap = {};
       try {
         const since = addDaysStr(-29) + "T00:00:00";
-        const recent = await fetchAll(() => sb.from("question_attempts")
+        // cachedFetchAll với ĐÚNG khoá "att:30" ở trên — trước đây chỗ này dùng
+        // fetchAll trơn nên cùng một dải 30 ngày bị tải về hai lần mỗi lần mở trang.
+        const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
           .select("student_id,answered_at").gte("answered_at", since).order("id"));
         const lastOf = {};
         (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
@@ -1633,7 +1655,9 @@
       _notis.forEach(n => seen[n.key] = n.sig);
       notiSaveStore(NOTI_SEEN, seen);
       document.getElementById("bell-btn").classList.remove("has-new");
-      loadNotifications();
+      // PG đã mở chuông ra xem → giờ mới đáng bỏ công quét lịch sử trả lời để
+      // tính mục "hết câu mới". Nếu nhịp hai đã chạy rồi thì đây chỉ là vẽ lại.
+      loadNotifications(true);
     }
     function closeBell() { document.getElementById("bell-panel").classList.add("hidden"); }
     document.addEventListener("click", e => {
@@ -5364,7 +5388,17 @@
 
     applyHash();
     veChipVuaXem();
-    loadNotifications();
+
+    // Chuông KHÔNG chạy cùng lúc với màn hình đầu tiên nữa. Trình duyệt chỉ mở
+    // được vài kết nối song song tới máy chủ; trước đây chuông và Tổng quan cùng
+    // xuất phát nên giành nhau, và Tổng quan — thứ PG thật sự đang nhìn — phải
+    // chờ. Giờ đợi lúc rảnh mới tải, rồi mới tới nhịp hai nặng nhất.
+    const khiRanh = window.requestIdleCallback
+      ? window.requestIdleCallback.bind(window)
+      : (f => setTimeout(f, 1500));      // Safari cũ chưa có requestIdleCallback
+    khiRanh(() => {
+      loadNotifications().then(() => khiRanh(() => loadNotifications(true), { timeout: 10000 }));
+    }, { timeout: 3000 });
   </script>
 </body>
 </html>

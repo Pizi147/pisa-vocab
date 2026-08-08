@@ -91,12 +91,20 @@ async function runPooled(items, worker, limit = 10) {
   return out;
 }
 
+// Nhớ cả LỜI HỨA đang chạy dở, không chỉ nhớ kết quả. Nhiều chỗ gọi loadConfig()
+// song song trong cùng một Promise.all; nếu chỉ nhớ kết quả thì cả hai cùng thấy
+// V3_CONFIG còn rỗng và cùng bắn truy vấn — tốn hai vòng mạng cho một câu trả lời.
+let _configDangTai = null;
 async function loadConfig() {
   if (V3_CONFIG) return V3_CONFIG;
-  const { data } = await sb.from("app_config").select("*");
-  V3_CONFIG = { ...V3_DEFAULTS };
-  (data || []).forEach(r => { V3_CONFIG[r.key] = r.value; });
-  return V3_CONFIG;
+  if (_configDangTai) return _configDangTai;
+  _configDangTai = (async () => {
+    const { data } = await sb.from("app_config").select("*");
+    V3_CONFIG = { ...V3_DEFAULTS };
+    (data || []).forEach(r => { V3_CONFIG[r.key] = r.value; });
+    return V3_CONFIG;
+  })().finally(() => { _configDangTai = null; });
+  return _configDangTai;
 }
 
 const STAGE_VI = ["Mới", "Đang học", "Đang ôn", "Đang ôn", "Đang ôn", "Đã thuộc"];
@@ -818,7 +826,13 @@ async function loadReviewBundle(student) {
   if (!setIds.length) return { due: [], all: [], correctQDate: {} };
   const today = todayStr();
   const [words, srs] = await Promise.all([
-    fetchAll(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*)), questions(*)").in("set_id", setIds).order("id")),
+    // ⚠️ KHÔNG kéo theo questions(*) ở đây. Trang chủ chỉ cần từ + nghĩa + đồng
+    // nghĩa để đếm và làm phương án nhiễu; kho câu hỏi chỉ cần khi em BẤM bắt
+    // đầu làm bài. Trước đây gói này kéo cả kho câu của MỌI bộ em nhìn thấy —
+    // với vài trăm từ và mỗi từ vài câu là hàng nghìn dòng jsonb tải mỗi lần mở
+    // trang, dù phần lớn không bao giờ dùng tới. Câu hỏi giờ nạp riêng, đúng lúc,
+    // và chỉ cho những từ vào bài (xem napCauHoiChoTu).
+    fetchAll(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*))").in("set_id", setIds).order("id")),
     // đến hạn hôm nay HOẶC đã có kết quả hôm nay (từ sai lượt 1 bị dời sang mai
     // nhưng vẫn phải ở lại danh sách để làm lượt 2-3 và xem lại)
     fetchAll(() => sb.from("srs_states").select("*").eq("student_id", student.id)
@@ -927,6 +941,27 @@ function uocLuongPhut(soCau, giayMoiCau) {
   if (!soCau || !giayMoiCau) return "";
   const phut = Math.round(soCau * giayMoiCau / 60);
   return phut < 1 ? "≈ dưới 1 phút" : `≈ ${phut} phút`;
+}
+
+// ============================================================
+// NẠP KHO CÂU HỎI ĐÚNG LÚC — chỉ cho những từ sắp đưa vào bài
+// ============================================================
+// loadReviewBundle cố tình KHÔNG kéo questions(*) để trang chủ nhẹ. Đổi lại,
+// ngay trước khi tạo một lượt làm bài phải gọi hàm này, nếu không buildReviewItems
+// nhìn vào w.questions rỗng và mọi câu trong kho đều bị bỏ qua (bài vẫn chạy nhưng
+// chỉ còn câu tự sinh — sai hẳn ý đồ "ưu tiên câu thầy/cô soạn").
+//
+// GHI ĐÈ THẲNG vào object từ (không tạo bản sao) để mọi nơi đang giữ tham chiếu
+// tới từ đó — buckets.today, buckets.all... — đều thấy kho câu ngay.
+async function napCauHoiChoTu(words) {
+  const ids = [...new Set((words || []).map(w => w.id))];
+  if (!ids.length) return words;
+  const qs = await fetchAll(() => sb.from("questions")
+    .select("*").in("word_id", ids).eq("is_active", true).order("id"));
+  const theoTu = {};
+  (qs || []).forEach(q => (theoTu[q.word_id] = theoTu[q.word_id] || []).push(q));
+  words.forEach(w => { w.questions = theoTu[w.id] || []; });
+  return words;
 }
 
 // Mặc định MỖI TỪ 1 CÂU (từ cần luyện kỹ thì 2), dạng đa dạng, KHÔNG dùng nối từ.
@@ -1124,7 +1159,9 @@ async function startReviewBucket(student, bucketKey, buckets) {
     if (!words.length) return { allCorrect: true, rounds: doneRounds };
   }
 
-  const cfg = await loadConfig();
+  // Kho câu chỉ nạp ở ĐÂY, cho đúng những từ vào bài — không phải mọi từ em
+  // nhìn thấy như trước. Chạy song song với loadConfig cho khỏi xếp hàng.
+  const [cfg] = await Promise.all([loadConfig(), napCauHoiChoTu(words)]);
   // Lượt làm lại: mỗi từ đúng 1 câu, không nhân đôi cho từ khó nữa
   let items = shuffle(words.flatMap(w =>
     buildReviewItems(w, buckets.all, buckets.correctQDate, cfg, roundNo > 1 ? 1 : undefined)));
@@ -1165,6 +1202,7 @@ async function startQuickReview(student, buckets, n = 10) {
     - (w._ov || 0) * 3 - (w._srs?.is_priority ? 25 : 0);
   const picked = [...pool].sort((a, b) => score(a) - score(b)).slice(0, n);
 
+  await napCauHoiChoTu(picked);      // chỉ 10 từ, xem chú thích ở napCauHoiChoTu
   const items = shuffle(picked.flatMap(w => buildReviewItems(w, buckets.all, buckets.correctQDate, cfg, 1)));
   if (!items.length) return { empty: true };
   const { data: session, error } = await sb.from("study_sessions").insert({
