@@ -860,13 +860,23 @@ async function loadReviewBundle(student) {
     const t0 = today + "T00:00:00";
     const ids = dueList.map(w => w.id);
     const [atts, marks] = await Promise.all([
+      // ⚠️ exercise_kind BẮT BUỘC phải nằm trong select. Thiếu nó thì dòng
+      // normAttemptKind(a.exercise_kind) bên dưới nhận undefined, nên MỌI câu đã
+      // trả lời đúng đều bị xếp chung vào khoá "undefined" thay vì đúng dạng bài.
+      // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
+      // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
+      // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
       fetchAll(() => sb.from("question_attempts")
-        .select("word_id,question_id,result,answered_at,is_first_of_day")
+        .select("word_id,question_id,exercise_kind,result,answered_at,is_first_of_day")
         .eq("student_id", student.id).in("word_id", ids)
         .order("answered_at", { ascending: false }).order("id")),
       fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).in("word_id", ids).order("id"))
     ]);
     (atts || []).forEach(a => {
+      // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
+      // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
+      // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
+      if (a.exercise_kind === "game") return;
       if (a.result === "correct" && a.question_id) {
         const k = normAttemptKind(a.exercise_kind);
         const m = correctQDate[k] = correctQDate[k] || {};
@@ -964,17 +974,23 @@ async function reviewWrongWords(studentId, bucketKey) {
 //  - Bình thường giới hạn 50 từ/ngày; ưu tiên từ quá hạn nhiều nhất + từ ⭐.
 // ============================================================
 async function loadDueBuckets(student) {
-  const cfg = await loadConfig();
-  const b = await loadReviewBundle(student); // {due, all, correctQDate}
-  const today = todayStr();
+  const today = todayStr();          // tính tại máy, không cần mạng
 
-  // Từ nào ĐÃ được xếp vào một mục trong các lượt HÔM NAY thì GIỮ NGUYÊN mục đó.
-  // Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch sang mai
-  // rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong cùng buổi.
-  // Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ trong đúng mục.
-  const sessions = await fetchAll(() => sb.from("study_sessions")
-    .select("mode,question_order,state").eq("student_id", student.id)
-    .eq("kind", "daily_review").eq("session_date", today).order("id"));
+  // Ba việc dưới đây KHÔNG phụ thuộc kết quả của nhau, nên chạy song song.
+  // Trước đây chờ nối đuôi từng cái một, khiến màn hình đầu tiên của học sinh
+  // phải đợi ba vòng mạng cộng dồn; giờ chỉ còn đợi đúng vòng chậm nhất.
+  //
+  // sessions — từ nào ĐÃ được xếp vào một mục trong các lượt HÔM NAY thì GIỮ NGUYÊN
+  // mục đó. Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch
+  // sang mai rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong
+  // cùng buổi. Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ đúng mục.
+  const [cfg, b, sessions] = await Promise.all([
+    loadConfig(),
+    loadReviewBundle(student),       // {due, all, correctQDate}
+    fetchAll(() => sb.from("study_sessions")
+      .select("mode,question_order,state").eq("student_id", student.id)
+      .eq("kind", "daily_review").eq("session_date", today).order("id"))
+  ]);
   const fixed = {};
   (sessions || []).forEach(s => {
     if (s.mode === "quick5") {

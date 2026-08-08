@@ -39,6 +39,19 @@ if (typeof APP_CONFIG === "undefined" || !APP_CONFIG?.SUPABASE_URL) {
     ? "Đang mở bằng file:// — hãy chạy CHAY-THU-TAI-MAY.bat"
     : "Thiếu js/config.js — xem thông báo trên màn hình");
 }
+// Mở sẵn đường tới Supabase ngay lúc này, đừng đợi truy vấn đầu tiên mới bắt tay.
+// DNS + TLS tới máy chủ Supabase tốn khoảng 200-300ms trên mạng 4G, và truy vấn
+// đầu tiên luôn xảy ra vài chục ms sau đây — làm trước thì phần chờ đó biến mất.
+// Phải chèn bằng JS chứ không viết thẳng vào <head> được, vì địa chỉ nằm trong
+// config.js (file cố ý không đưa lên GitHub) nên HTML không thể biết trước.
+(function preconnectSupabase() {
+  try {
+    const l = document.createElement("link");
+    l.rel = "preconnect"; l.href = new URL(APP_CONFIG.SUPABASE_URL).origin; l.crossOrigin = "";
+    document.head.appendChild(l);
+  } catch {}
+})();
+
 const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
 
 // Mọi thao tác GHI đều tự xoá bộ nhớ đệm truy vấn (cachedFetchAll trong engine3),
