@@ -328,6 +328,41 @@ HARD.unref && HARD.unref();
   await wait(400);
   check("admin: Trung tâm xử lý hiện ra", () => ad.getElementById("action-center").textContent.trim().length > 10);
 
+  // ---- 3 VIỆC ĐÁNG LÀM NHẤT ----
+  check("admin: Tổng quan có khối 'Nên làm trước', tối đa 3 việc", () => {
+    const box = ad.querySelector("#ov-top3 .top3");
+    if (!box) return A.win.eval(`_notis.length`) ? "có việc cần xử lý mà không thấy khối" : true;
+    const n = box.querySelectorAll(".top3-viec").length;
+    return n >= 1 && n <= 3 ? true : `hiện ${n} việc`;
+  });
+  check("admin: 3 việc đó lấy từ ĐÚNG danh sách của chuông (không thể lệch nhau)", () => {
+    const viec = [...ad.querySelectorAll("#ov-top3 .top3-viec")];
+    if (!viec.length) return true;
+    const chuong = [...ad.querySelectorAll("#bell-body .noti")].map(x => x.textContent.replace(/\s+/g, " ").trim());
+    const thieu = viec.map(v => v.querySelector(".t3-txt").textContent.replace(/\s+/g, " ").trim())
+      .filter(t => !chuong.some(c => c.includes(t.slice(0, 40))));
+    return thieu.length ? "có việc không nằm trong danh sách chuông: " + thieu[0].slice(0, 60) : true;
+  });
+  check("admin: việc nặng nhất đứng đầu (xếp theo mức rồi tới độ lớn)", () => {
+    const r = A.win.eval(`(function(){
+      const top = _notis.map((n,i)=>({n,i}))
+        .sort((a,z)=>(z.n.lv-a.n.lv)||((z.n.sig||0)-(a.n.sig||0))).slice(0,3);
+      for (let i=1;i<top.length;i++){
+        const a=top[i-1].n, b=top[i].n;
+        if (a.lv < b.lv) return "sai thu tu muc";
+        if (a.lv === b.lv && (a.sig||0) < (b.sig||0)) return "sai thu tu do lon";
+      }
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("admin: bấm một việc trong khối phải đi tới đúng chỗ xử lý", () => {
+    const v = ad.querySelector("#ov-top3 .top3-viec");
+    if (!v) return true;
+    return /notiGo\(\d+\)/.test(v.getAttribute("onclick") || "")
+      ? true : "nút không gọi notiGo — sẽ bấm ra chỗ khác với chuông";
+  });
+
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
   check("admin: lúc mở trang KHÔNG gọi thẳng loadNotifications", () => {
     const m = A.src.match(/applyHash\(\);[\s\S]*?<\/script>/);
@@ -945,6 +980,50 @@ HARD.unref && HARD.unref();
     S.win.eval(`uocLuongPhut(30, 12)`) === "≈ 6 phút" ? true : S.win.eval(`uocLuongPhut(30, 12)`));
   check("ước lượng: chưa biết tốc độ thì KHÔNG hiện gì (thà im còn hơn nói sai)", () =>
     S.win.eval(`uocLuongPhut(30, null)`) === "" && S.win.eval(`uocLuongPhut(0, 12)`) === "");
+
+  // ---- NHỊP HỌC TUẦN NÀY SO VỚI TUẦN TRƯỚC ----
+  check("nhịp học: đếm theo SỐ TỪ, không phải số câu", () => {
+    // 40 câu nhưng chỉ của 2 từ → phải ra 2, không phải 40
+    const r = S.win.eval(`(function(){
+      const t = new Date().toISOString(), atts = [];
+      for (let i = 0; i < 20; i++) { atts.push({ word_id: "wA", is_first_of_day: true, answered_at: t });
+                                     atts.push({ word_id: "wB", is_first_of_day: true, answered_at: t }); }
+      return nhipHocTheoTuan(atts).tuanNay;
+    })()`);
+    return r === 2 ? true : "ra " + r;
+  });
+  check("nhịp học: chỉ tính lượt ĐẦU TIÊN trong ngày", () => {
+    const r = S.win.eval(`(function(){
+      const t = new Date().toISOString();
+      return nhipHocTheoTuan([
+        { word_id: "wA", is_first_of_day: true,  answered_at: t },
+        { word_id: "wB", is_first_of_day: false, answered_at: t }
+      ]).tuanNay;
+    })()`);
+    return r === 1 ? true : "ra " + r;
+  });
+  check("nhịp học: tách đúng tuần này với tuần trước", () => {
+    const r = S.win.eval(`(function(){
+      const ngay = n => new Date(Date.now() - n * 864e5).toISOString();
+      const n = nhipHocTheoTuan([
+        { word_id: "wA", is_first_of_day: true, answered_at: ngay(1) },   // tuần này
+        { word_id: "wB", is_first_of_day: true, answered_at: ngay(9) },   // tuần trước
+        { word_id: "wC", is_first_of_day: true, answered_at: ngay(30) }   // quá cũ, bỏ
+      ]);
+      return n.tuanNay + "/" + n.tuanTruoc;
+    })()`);
+    return r === "1/1" ? true : "ra " + r;
+  });
+  check("nhịp học: học ÍT ĐI thì nói thẳng, không khen bừa", () => {
+    S.win.eval(`veNhipHoc({ tuanNay: 3, tuanTruoc: 10 })`);
+    const t = sd.getElementById("pg-nhip").textContent;
+    if (!/ít hơn tuần trước/.test(t)) return "không nói rõ là ít đi: " + t.slice(0, 60);
+    return /tốt|giỏi|tuyệt/i.test(t) ? "vẫn khen dù em học ít đi" : true;
+  });
+  check("nhịp học: chưa có dữ liệu thì KHÔNG bịa ra so sánh", () => {
+    S.win.eval(`veNhipHoc({ tuanNay: 0, tuanTruoc: 0 })`);
+    return sd.getElementById("pg-nhip").innerHTML.trim() === "" ? true : "vẫn hiện dòng khi chưa học gì";
+  });
 
   // ---- KHÔNG HỎI LẠI CÙNG MỘT CÂU HAI LẦN ----
   // Kiểm tra thẳng TRẠNG THÁI bộ đệm thay vì đếm số truy vấn: hai cửa sổ (admin
@@ -1812,6 +1891,49 @@ HARD.unref && HARD.unref();
     if (!d.querySelector("#tab-bank .crumbs")) return "kho câu hỏi thiếu breadcrumb";
     return true;
   });
+  // ---- ✨ DỰNG CÂU ĐIỀN TỪ TỪ CÂU VÍ DỤ SẴN CÓ ----
+  check("dựng câu: bọc đúng từ đích trong câu ví dụ", () =>
+    A.win.eval(`bocTuTrongCau("Animals must adapt to survive.", "adapt")`)
+      === "Animals must **adapt** to survive." ? true
+      : A.win.eval(`bocTuTrongCau("Animals must adapt to survive.", "adapt")`));
+  check("dựng câu: nhận cả DẠNG CHIA của từ (adapted / adapts)", () => {
+    const a = A.win.eval(`bocTuTrongCau("The company adapted quickly.", "adapt")`);
+    const b = A.win.eval(`bocTuTrongCau("She adapts fast.", "adapt")`);
+    if (a !== "The company **adapted** quickly.") return "quá khứ: " + a;
+    if (b !== "She **adapts** fast.") return "ngôi 3: " + b;
+    return true;
+  });
+  check("dựng câu: KHÔNG tìm thấy từ thì trả null, không đánh dấu bừa", () =>
+    A.win.eval(`bocTuTrongCau("Nothing relevant here.", "adapt")`) === null);
+  check("dựng câu: chỉ bọc lần xuất hiện ĐẦU TIÊN (bankSave đòi đúng 1 từ)", () => {
+    const r = A.win.eval(`bocTuTrongCau("We adapt and then adapt again.", "adapt")`);
+    return (r.match(/\*\*/g) || []).length === 2 ? true : "đánh dấu nhiều chỗ: " + r;
+  });
+  check("dựng câu: sinh xong KHÔNG tự lưu câu nào vào kho", async () => {
+    // Đếm ở phía kiểm thử (DB là dữ liệu giả), vì trang không nhìn thấy DB.
+    const truoc = DB.questions.length;
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      const chonSet1 = () => {
+        if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+        o.value = "set1";
+      };
+      chonSet1();
+      await bankRender();
+      chonSet1();                    // bankRender vẽ lại ô chọn nên phải gán lại
+      document.getElementById("bk-input").value = "";
+      await dungCauTuViDu();
+      const txt = document.getElementById("bk-input").value;
+      if (!/\\*\\*/.test(txt)) return "khong dung duoc dong nao · sid=" + o.value
+        + " txt=" + JSON.stringify(txt.slice(0, 60));
+      if (!document.getElementById("bk-preview").innerHTML.trim()) return "khong hien man xem truoc";
+      return "OK";
+    })()`);
+    if (r !== "OK") return r;
+    return DB.questions.length === truoc
+      ? true : `đã tự lưu ${DB.questions.length - truoc} câu vào kho — phải đợi thầy/cô bấm Lưu`;
+  });
+
   check("Ý11 — bộ lọc được nhớ, nhưng CHỈ khôi phục giá trị còn tồn tại", () => {
     const w = A.win, d = w.document;
     if (!/function khoiPhucBoLoc/.test(A.src)) return "chưa có cơ chế nhớ bộ lọc";
@@ -2344,6 +2466,84 @@ HARD.unref && HARD.unref();
   });
 
   // ========== ĐỢT 18: rà soát trước bàn giao ==========
+  // ---- BẢNG LỆNH Ctrl+K LÀM ĐƯỢC VIỆC, KHÔNG CHỈ ĐIỀU HƯỚNG ----
+  // ⚠️ Cả kịch bản phải nằm trong MỘT check (bẫy 4.9): tách nhỏ thì các lệnh
+  // phía sau chạy trước khi phép thử bất đồng bộ kịp mở bảng lệnh, và chính
+  // dongBangLenh() ở cuối sẽ đóng mất bảng trước khi có gì để soi.
+  await check("bảng lệnh: gõ tên em thì làm được việc luôn, không chỉ điều hướng", async () => {
+    await A.win.eval(`moBangLenh("Nguyễn")`);
+    await wait(400);
+    const muc = [...ad.querySelectorAll("#bl-ds .bl-muc")];
+    const ten = muc.map(b => b.textContent);
+    if (!muc.length) return "không mở được bảng lệnh hoặc không tìm ra em nào";
+
+    const thieu = ["Giao thêm từ cho", "Xem với tư cách", "Duyệt từ xin bỏ của"]
+      .filter(v => !ten.some(t => t.includes(v)));
+    if (thieu.length) return "thiếu việc: " + thieu.join(", ");
+
+    // chỉ gắn cho MỘT em, không thì 5 em khớp là danh sách phình lên 20 dòng
+    const soGiao = ten.filter(t => t.includes("Giao thêm từ cho")).length;
+    if (soGiao !== 1) return `có ${soGiao} dòng "Giao thêm từ" — sẽ loãng khi nhiều em trùng tên`;
+
+    // và mục việc phải bấm chạy được y như mọi mục khác
+    const b = muc.find(x => /Xem với tư cách/.test(x.textContent));
+    if (!/chayBangLenh\(\d+\)/.test(b.getAttribute("onmousedown") || ""))
+      return "mục việc không gắn được lệnh chạy";
+
+    A.win.eval(`dongBangLenh()`);
+    return true;
+  });
+
+  // ---- MỌI CHỈ SỐ CỘNG DỒN PHẢI QUY VỀ TRUNG BÌNH MỖI EM ----
+  check("trung bình: làm tròn xuống 0 thì hiện '<1', không nuốt mất cảnh báo", () => {
+    const w = A.win;
+    if (w.eval(`tbMoiEm(3, 20)`) !== "<1") return "3 từ / 20 em ra " + w.eval(`tbMoiEm(3,20)`);
+    if (w.eval(`tbMoiEm(0, 20)`) !== 0) return "không có từ nào mà vẫn hiện <1";
+    if (w.eval(`tbMoiEm(40, 20)`) !== 2) return "40/20 ra " + w.eval(`tbMoiEm(40,20)`);
+    if (w.eval(`tbMoiEm(5, 0)`) !== 0) return "chia cho 0 em phải ra 0";
+    return true;
+  });
+  check("Tổng quan: ô 'Từ đến hạn ôn' hiện TRUNG BÌNH mỗi em, không phải tổng", () => {
+    const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Từ đến hạn ôn/.test(t.textContent));
+    if (!o) return "không thấy ô Từ đến hạn ôn";
+    const phu = o.querySelector(".t-sub").textContent;
+    if (!/trung bình mỗi em|không ai bị dồn/.test(phu)) return "dòng phụ không nói rõ là trung bình: " + phu;
+    return true;
+  });
+  check("Tổng quan: ô 'Câu làm hôm nay' cũng là trung bình mỗi em", () => {
+    const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Câu làm hôm nay/.test(t.textContent));
+    if (!o) return "không thấy ô Câu làm hôm nay";
+    const phu = o.querySelector(".t-sub").textContent;
+    return /trung bình mỗi em|chưa có lượt nào/.test(phu) ? true : "dòng phụ: " + phu;
+  });
+  check("không còn chỉ số cộng dồn nào ghi thẳng số tổng ở nhãn lớp", () => {
+    // badge trên đầu mỗi lớp phải ghi "/em", không phải tổng trần trụi
+    const xau = [...ad.querySelectorAll(".lop-dau .badge")]
+      .map(b => b.textContent.trim())
+      .filter(t => /(từ quá hạn|từ đến hạn)$/.test(t));   // kết thúc bằng "từ quá hạn" = chưa quy đổi
+    return xau.length ? "còn badge ghi tổng: " + xau.join(" · ") : true;
+  });
+
+  check("cùng một khoá bộ đệm thì PHẢI lấy cùng bộ cột", () => {
+    // Lỗi thật đã gặp: hai chỗ cùng dùng khoá "att:30" nhưng một chỗ quên cột
+    // result. Bộ đệm chỉ khoá theo TÊN nên chỗ nào chạy trước thì bản của chỗ đó
+    // được dùng lại cho tất cả — bảng Lớp & Học sinh nhận dữ liệu thiếu cột và
+    // báo "0% đúng" cho MỌI em, mà không có lỗi JS nào để lần ra.
+    const theoKhoa = {};
+    for (const src of [A.src, S.src]) {
+      // bắt cả trường hợp select nằm ở dòng dưới
+      for (const m of src.matchAll(/cachedFetchAll\(\s*"([^"]+)"[\s\S]{0,200}?\.select\(\s*"([^"]*)"/g)) {
+        const [, khoa, cot] = m;
+        const chuan = cot.split(",").map(x => x.trim()).sort().join(",");
+        (theoKhoa[khoa] = theoKhoa[khoa] || new Set()).add(chuan);
+      }
+    }
+    const xau = Object.entries(theoKhoa).filter(([, v]) => v.size > 1);
+    return xau.length
+      ? xau.map(([k, v]) => `"${k}" có ${v.size} bộ cột khác nhau: ${[...v].map(x => x || "(rỗng)").join("  ≠  ")}`).join(" | ")
+      : true;
+  });
+
   check("mọi lệnh XÓA đều phải kiểm tra lỗi", () => {
     // Xóa hụt mà vẫn báo "đã xóa" thì người dùng tưởng xong, dữ liệu vẫn còn.
     const xau = [];

@@ -1845,3 +1845,40 @@ html.light .cta-main.done { color: #fff; }
   background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
 }
 .vnh-dong .muted { font-size: .8rem; white-space: nowrap; }
+
+/* ============ 3 VIỆC ĐÁNG LÀM NHẤT (đầu trang Tổng quan) ============ */
+/* Cố ý KHÔNG dùng khung thẻ như các khối khác: đây là chỗ mắt phải dừng lại
+   đầu tiên, nên để viền màu bên trái và nền nhạt cho nổi khỏi phần còn lại. */
+.top3 { margin: 0 0 var(--s-4); display: flex; flex-direction: column; gap: 6px; }
+.top3-dau { font-size: .82rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.top3-viec {
+  display: flex; align-items: center; gap: var(--s-3); width: 100%; margin: 0;
+  padding: 11px 14px; text-align: left; font-weight: 400; font-size: .92rem;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-left: 3px solid var(--muted);
+  border-radius: var(--r-sm); cursor: pointer;
+}
+.top3-viec:hover { background: var(--bg2); }
+.top3-viec.lv2 { border-left-color: var(--red); }
+.top3-viec.lv1 { border-left-color: var(--orange); }
+.t3-ico { font-size: 1.1rem; flex: none; }
+.t3-txt { flex: 1; min-width: 0; }
+.t3-go { flex: none; font-size: .82rem; color: var(--accent); font-weight: 600; }
+@media (max-width: 560px) {
+  .top3-viec { flex-wrap: wrap; }
+  .t3-go { width: 100%; text-align: right; }
+}
+
+/* ============ NHỊP HỌC TUẦN NÀY / TUẦN TRƯỚC (trang Tiến độ của em) ============ */
+/* Một dòng, không phải ô chỉ số: trang đã có 3 ô rồi, thêm nữa là loãng.
+   Màu chỉ để nhận ra xu hướng trong nửa giây, không phải để khen chê. */
+.nhip {
+  padding: 10px 14px; margin: 0 0 var(--s-3);
+  background: var(--bg2); border: 1px solid var(--border);
+  border-left: 3px solid var(--muted); border-radius: var(--r-sm);
+  font-size: .92rem;
+}
+.nhip.len   { border-left-color: var(--green); }
+.nhip.deu   { border-left-color: var(--accent); }
+.nhip.xuong { border-left-color: var(--orange); }
+.nhip.moi   { border-left-color: var(--accent2); }

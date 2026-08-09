@@ -67,6 +67,9 @@
       <div class="page-head"><h1>📈 Tiến độ của tôi</h1>
         <span class="sub">Nhìn nhanh mình đang ở đâu, từ nào cần chú ý</span></div>
 
+      <!-- Nhịp học: trang này vốn chỉ nói em ĐANG Ở ĐÂU. Dòng này nói em đang đi
+           NHANH hay CHẬM LẠI — thứ em còn kịp điều chỉnh trong tuần. -->
+      <div id="pg-nhip"></div>
       <div class="tiles" id="pg-tiles"></div>
 
       <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span>
@@ -980,6 +983,8 @@
       const due = ovAll.due + ovAll.od;
       const weak = live.filter(r => isStudied(r) && r._pct < 50).length;
       const act = await getStudentActivity(student.id);
+      veNhipHoc(pgData.nhip);
+
       const tile = (cls, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("pg-tiles").innerHTML =
@@ -993,6 +998,25 @@
 
       // --- lịch sử học (7 / 14 / 30 ngày) ---
       mountActivity("pg-chart", student.id, { emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!" });
+    }
+
+    // Nhịp học tuần này so với tuần trước. Cố tình chỉ MỘT dòng, không thêm ô
+    // chỉ số nữa: trang đã có 3 ô rồi, thêm nữa là loãng.
+    // Không khen khi em học ít đi — nói thẳng con số rồi gợi ý việc làm được ngay,
+    // vì câu động viên sai chỗ khiến em thôi tin những dòng còn lại.
+    function veNhipHoc(nhip) {
+      const el = document.getElementById("pg-nhip");
+      if (!el) return;
+      const { tuanNay = 0, tuanTruoc = 0 } = nhip || {};
+      // Chưa có tuần trước để so thì đừng bịa ra so sánh.
+      if (!tuanNay && !tuanTruoc) { el.innerHTML = ""; return; }
+      const lech = tuanNay - tuanTruoc;
+      let cls, chu;
+      if (!tuanTruoc)      { cls = "moi";  chu = `Tuần này em học <b>${tuanNay} từ</b> — tuần đầu tiên, cứ giữ nhịp này nhé.`; }
+      else if (lech > 0)   { cls = "len";  chu = `Tuần này em học <b>${tuanNay} từ</b>, nhiều hơn tuần trước <b>${lech} từ</b>. 📈`; }
+      else if (lech === 0) { cls = "deu";  chu = `Tuần này em học <b>${tuanNay} từ</b>, đúng bằng tuần trước — nhịp rất đều.`; }
+      else                 { cls = "xuong"; chu = `Tuần này em học <b>${tuanNay} từ</b>, ít hơn tuần trước <b>${-lech} từ</b>.`; }
+      el.innerHTML = `<div class="nhip ${cls}">${chu}</div>`;
     }
 
     // Bộ lọc bằng nút chip — mặc định "Tất cả"
