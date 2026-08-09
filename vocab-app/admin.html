@@ -645,10 +645,28 @@
       } else {
         const ix = await buildSearchIndex();
         const t = q.toLowerCase();
-        ix.students.filter(s => (s.display_name + " " + s.username).toLowerCase().includes(t))
-          .slice(0, 5).forEach(s => kq.push({
-            icon: "👤", ten: s.display_name, phu: ix.cn(s.class_id) || "học sinh",
-            chay: () => openStudentProgress(s.id) }));
+        const hsKhop = ix.students.filter(s => (s.display_name + " " + s.username).toLowerCase().includes(t));
+        hsKhop.slice(0, 5).forEach(s => kq.push({
+          icon: "👤", ten: s.display_name, phu: ix.cn(s.class_id) || "học sinh",
+          chay: () => openStudentProgress(s.id) }));
+
+        // LÀM VIỆC LUÔN, không chỉ điều hướng. Trước đây bảng lệnh chỉ đưa tới
+        // một chỗ, rồi vẫn phải tìm nút trong trang — gõ tên em xong vẫn còn 3-4
+        // cú bấm nữa. Ba việc dưới là những việc hay làm nhất với một học sinh.
+        //
+        // CHỈ gắn cho em khớp nhất: gắn cho cả 5 em thì danh sách phình lên 20
+        // dòng và không còn tìm được gì nữa.
+        if (hsKhop.length) {
+          const s = hsKhop[0], ten = s.display_name;
+          // Cả ba việc đều cần trang chi tiết của em mở trước (chúng đọc cur.student),
+          // nên phải await openStudentProgress rồi mới gọi.
+          kq.push({ icon: "➕", ten: `Giao thêm từ cho ${ten}`, phu: "việc",
+            chay: async () => { await openStudentProgress(s.id); await moPanelGiaoTu(); } });
+          kq.push({ icon: "👁", ten: `Xem với tư cách ${ten}`, phu: "việc",
+            chay: async () => { await openStudentProgress(s.id); await xemNhuHocSinh(); } });
+          kq.push({ icon: "🙋", ten: `Duyệt từ xin bỏ của ${ten}`, phu: "việc",
+            chay: () => openStudentProgress(s.id, "pending") });
+        }
         ix.classes.filter(c => c.name.toLowerCase().includes(t))
           .slice(0, 3).forEach(c => kq.push({
             icon: "🏫", ten: c.name, phu: "lớp", chay: () => openClassProgress(c.id) }));

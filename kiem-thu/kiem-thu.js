@@ -2466,6 +2466,34 @@ HARD.unref && HARD.unref();
   });
 
   // ========== ĐỢT 18: rà soát trước bàn giao ==========
+  // ---- BẢNG LỆNH Ctrl+K LÀM ĐƯỢC VIỆC, KHÔNG CHỈ ĐIỀU HƯỚNG ----
+  // ⚠️ Cả kịch bản phải nằm trong MỘT check (bẫy 4.9): tách nhỏ thì các lệnh
+  // phía sau chạy trước khi phép thử bất đồng bộ kịp mở bảng lệnh, và chính
+  // dongBangLenh() ở cuối sẽ đóng mất bảng trước khi có gì để soi.
+  await check("bảng lệnh: gõ tên em thì làm được việc luôn, không chỉ điều hướng", async () => {
+    await A.win.eval(`moBangLenh("Nguyễn")`);
+    await wait(400);
+    const muc = [...ad.querySelectorAll("#bl-ds .bl-muc")];
+    const ten = muc.map(b => b.textContent);
+    if (!muc.length) return "không mở được bảng lệnh hoặc không tìm ra em nào";
+
+    const thieu = ["Giao thêm từ cho", "Xem với tư cách", "Duyệt từ xin bỏ của"]
+      .filter(v => !ten.some(t => t.includes(v)));
+    if (thieu.length) return "thiếu việc: " + thieu.join(", ");
+
+    // chỉ gắn cho MỘT em, không thì 5 em khớp là danh sách phình lên 20 dòng
+    const soGiao = ten.filter(t => t.includes("Giao thêm từ cho")).length;
+    if (soGiao !== 1) return `có ${soGiao} dòng "Giao thêm từ" — sẽ loãng khi nhiều em trùng tên`;
+
+    // và mục việc phải bấm chạy được y như mọi mục khác
+    const b = muc.find(x => /Xem với tư cách/.test(x.textContent));
+    if (!/chayBangLenh\(\d+\)/.test(b.getAttribute("onmousedown") || ""))
+      return "mục việc không gắn được lệnh chạy";
+
+    A.win.eval(`dongBangLenh()`);
+    return true;
+  });
+
   // ---- MỌI CHỈ SỐ CỘNG DỒN PHẢI QUY VỀ TRUNG BÌNH MỖI EM ----
   check("trung bình: làm tròn xuống 0 thì hiện '<1', không nuốt mất cảnh báo", () => {
     const w = A.win;
