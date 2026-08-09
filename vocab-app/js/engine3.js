@@ -1362,10 +1362,31 @@ async function getSetStats(studentId, setIds) {
 }
 
 // Dữ liệu trang "Tiến độ của tôi"
+// ============================================================
+// NHỊP HỌC: TUẦN NÀY SO VỚI TUẦN TRƯỚC
+// ============================================================
+// Trang Tiến độ cho em biết đang Ở ĐÂU, nhưng không cho biết đang đi NHANH hay
+// CHẬM LẠI — mà đó mới là thứ em tự điều chỉnh được ngay trong tuần.
+//
+// Đếm theo SỐ TỪ chứ không phải số câu: làm 40 câu của 5 từ không phải là học
+// nhiều. Và chỉ tính lượt ĐẦU TIÊN trong ngày (is_first_of_day) — đúng thước đo
+// mà thuật toán ôn tập dùng, nên con số này khớp với tiến độ thật.
+function nhipHocTheoTuan(atts) {
+  const moc = n => new Date(Date.now() - n * 864e5).toISOString();
+  const moc7 = moc(7), moc14 = moc(14);
+  const nay = new Set(), truoc = new Set();
+  (atts || []).forEach(a => {
+    if (!a.is_first_of_day || !a.answered_at) return;
+    if (a.answered_at >= moc7) nay.add(a.word_id);
+    else if (a.answered_at >= moc14) truoc.add(a.word_id);
+  });
+  return { tuanNay: nay.size, tuanTruoc: truoc.size };
+}
+
 async function loadMyProgress(student) {
   const sets = await getVisibleSets(student);
   const setIds = sets.map(s => s.id);
-  if (!setIds.length) return { sets, rows: [] };
+  if (!setIds.length) return { sets, rows: [], nhip: { tuanNay: 0, tuanTruoc: 0 } };
   const [words, srs, atts, marks] = await Promise.all([
     // Lấy kèm nghĩa ĐẦU TIÊN để trang Tiến độ hiện được nghĩa ngắn cạnh mỗi từ
     // (không lấy đồng nghĩa/ví dụ cho nhẹ — trang này chỉ cần nhắc nghĩa là đủ).
@@ -1374,7 +1395,9 @@ async function loadMyProgress(student) {
     fetchAll(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
     // Loại lượt chơi game: trả lời vội khi chạy đua không phản ánh đúng mức nhớ,
     // tính vào đây sẽ làm tụt oan tỷ lệ đúng và mức thuộc của từ.
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day").eq("student_id", student.id)
+    // answered_at lấy thêm để tính nhịp học tuần này so với tuần trước
+    // (xem nhipHocTheoTuan) — không phải thêm truy vấn mới, chỉ thêm một cột.
+    fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at").eq("student_id", student.id)
       .neq("exercise_kind", "game").order("answered_at", { ascending: false }).order("id")),
     fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
   ]);
@@ -1410,7 +1433,7 @@ async function loadMyProgress(student) {
              _srs: st, _agg: g, _fc: fc, _pct: memoryPercentV3(cfg, st, g.fod, fc),
              _mine: trongPhamVi.has(w.set_id) };
   });
-  return { sets, rows, mySetIds: trongPhamVi };
+  return { sets, rows, mySetIds: trongPhamVi, nhip: nhipHocTheoTuan(atts) };
 }
 
 // ============================================================

@@ -76,6 +76,12 @@
         <button class="btn-ghost btn-sm" onclick="weeklyReport()">📋 Báo cáo tuần</button>
       </div>
 
+      <!-- 3 việc đáng làm nhất. Chuông và Trung tâm xử lý bên dưới liệt kê ĐỦ mọi
+           việc, nhưng với 33 em thì danh sách dài và mọi dòng trông ngang nhau.
+           Khối này chỉ trả lời đúng một câu: hôm nay nên làm gì TRƯỚC.
+           Lấy thẳng từ cùng danh sách đã xếp hạng nên không thể lệch số với chuông. -->
+      <div id="ov-top3"></div>
+
       <!-- Nhịp học hôm nay: những con số cần nhìn trước tiên -->
       <div class="tiles" id="ov-pulse">
         <div class="tile accent"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
@@ -413,6 +419,7 @@
         </div>
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive."></textarea>
+        <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
         <button class="btn-ghost" onclick="bankPreview()">👁 Phân tích & xem trước</button>
         <button onclick="bankSave()">💾 Lưu các câu hợp lệ</button>
         <div id="bk-preview" style="margin-top:10px"></div>
@@ -982,14 +989,18 @@
         `<div class="tile ${cls}" ${id ? `id="${id}"` : ""} ${onclick ? `style="cursor:pointer" onclick="${onclick}"` : ""}>
           <div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("ov-pulse").innerHTML =
-        tile(dueTotal ? "orange" : "green", dueTotal, "🔥 Từ đến hạn ôn",
-             dueTotal ? `của ${dueStudents} học sinh` : "không ai bị dồn bài", "showTab('progress')") +
+        // TRUNG BÌNH MỖI EM (xem tbMoiEm) — tổng vẫn ghi ở dòng phụ để thầy/cô
+        // vẫn nắm được quy mô, nhưng con số to phải là thứ so sánh được.
+        tile(dueTotal ? "orange" : "green", tbMoiEm(dueTotal, active.length), "🔥 Từ đến hạn ôn",
+             dueTotal ? `trung bình mỗi em · ${dueTotal} từ ở ${dueStudents} em` : "không ai bị dồn bài",
+             "showTab('progress')") +
         // Ý13: mỗi ô chỉ số là một LỐI VÀO có sẵn bộ lọc, không bắt tự đi tìm.
         tile(studiedToday ? "green" : "", `${studiedToday}/${active.length}`, "✅ Đã học hôm nay",
              studiedToday ? `${active.length - studiedToday} em chưa vào — bấm để xem` : "chưa em nào vào học",
              "moDsHocSinh('chua-hoc-hom-nay')") +
-        tile("accent", qToday, "📝 Câu làm hôm nay",
-             qToday ? `${Math.round(cToday / qToday * 100)}% đúng` : "chưa có lượt nào") +
+        tile("accent", tbMoiEm(qToday, active.length), "📝 Câu làm hôm nay",
+             qToday ? `trung bình mỗi em · ${Math.round(cToday / qToday * 100)}% đúng · ${qToday} câu cả trường`
+                    : "chưa có lượt nào") +
         tile(quiet ? "red" : "green", quiet, "😴 Im ắng ≥ 3 ngày",
              quiet ? "bấm để xem đúng các em này" : "cả lớp đều đặn 👍",
              "moDsHocSinh('im-ang')") +
@@ -1244,8 +1255,13 @@
       // 3b) HỌC SINH IM ẮNG ≥ 5 NGÀY — gộp thành 1 thông báo cho gọn
       try {
         const since = addDaysStr(-29) + "T00:00:00";
+        // ⚠️ PHẢI lấy CÙNG bộ cột với mọi chỗ khác dùng khoá "att:30".
+        // Bộ đệm chỉ khoá theo TÊN, không theo danh sách cột: chỗ nào chạy trước
+        // thì bản của chỗ đó được dùng lại cho tất cả. Trước đây hai chỗ này quên
+        // cột result, nên khi chuông chạy trước thì bảng Lớp & Học sinh nhận dữ
+        // liệu không có result và báo "0%" đúng cho MỌI em.
         const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
-          .select("student_id,answered_at").gte("answered_at", since).order("id"));
+          .select("student_id,result,answered_at").gte("answered_at", since).order("id"));
         const lastOf = {};
         (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
         const quiet = (sts || []).filter(s => s.is_active !== false).map(s => {
@@ -1297,8 +1313,13 @@
         const since = addDaysStr(-29) + "T00:00:00";
         // cachedFetchAll với ĐÚNG khoá "att:30" ở trên — trước đây chỗ này dùng
         // fetchAll trơn nên cùng một dải 30 ngày bị tải về hai lần mỗi lần mở trang.
+        // ⚠️ PHẢI lấy CÙNG bộ cột với mọi chỗ khác dùng khoá "att:30".
+        // Bộ đệm chỉ khoá theo TÊN, không theo danh sách cột: chỗ nào chạy trước
+        // thì bản của chỗ đó được dùng lại cho tất cả. Trước đây hai chỗ này quên
+        // cột result, nên khi chuông chạy trước thì bảng Lớp & Học sinh nhận dữ
+        // liệu không có result và báo "0%" đúng cho MỌI em.
         const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
-          .select("student_id,answered_at").gte("answered_at", since).order("id"));
+          .select("student_id,result,answered_at").gte("answered_at", since).order("id"));
         const lastOf = {};
         (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
         (sts || []).forEach(s => {
@@ -1586,6 +1607,8 @@
         : `<div class="bp-empty">✅ Không có việc nào cần xử lý.<br>
             <span style="font-size:.82rem">Mục đã ẩn sẽ tự hiện lại nếu tình hình xấu đi.</span></div>`;
 
+      veTop3();
+
       // Đồng bộ ô "Việc cần xử lý" ở Tổng quan — đếm theo _ac (nguồn của khối
       // danh sách bên dưới), KHÔNG theo _notis, để hai chỗ luôn khớp nhau.
       const t = document.getElementById("ov-noti-tile");
@@ -1596,6 +1619,37 @@
         t.querySelector(".t-sub").textContent = n ? "bấm để xem danh sách" : "không có gì tồn";
       }
     }
+    // ============================================================
+    // 3 VIỆC ĐÁNG LÀM NHẤT
+    // ============================================================
+    // Chuông và Trung tâm xử lý đã liệt kê đủ mọi việc, nhưng liệt kê đủ không
+    // giúp PG biết nên bắt đầu từ đâu — 33 em thì dòng nào cũng trông cấp bách.
+    // Khối này chỉ chọn 3 việc nặng nhất và dừng ở đó.
+    //
+    // Vẽ từ CHÍNH mảng _notis mà chuông đang dùng, và dùng lại notiGo() — nên
+    // không có đường nào để hai nơi hiện số khác nhau hay bấm ra hai chỗ khác nhau.
+    function veTop3() {
+      const el = document.getElementById("ov-top3");
+      if (!el) return;
+      // lv = mức nghiêm trọng, sig = độ lớn (bao nhiêu từ / bao nhiêu ngày).
+      // Xếp theo cả hai: cùng mức nghiêm trọng thì việc dính nhiều em hơn lên trước.
+      const top = _notis
+        .map((n, i) => ({ n, i }))
+        .sort((a, z) => (z.n.lv - a.n.lv) || ((z.n.sig || 0) - (a.n.sig || 0)))
+        .slice(0, 3);
+      if (!top.length) { el.innerHTML = ""; return; }
+      el.innerHTML = `
+        <div class="top3">
+          <div class="top3-dau">🎯 Nên làm trước</div>
+          ${top.map(({ n, i }) => `
+            <button class="top3-viec lv${n.lv}" onclick="notiGo(${i})">
+              <span class="t3-ico">${n.ico}</span>
+              <span class="t3-txt">${n.html}</span>
+              <span class="t3-go">${n.goLabel ? esc(n.goLabel) : "Xem"} ›</span>
+            </button>`).join("")}
+        </div>`;
+    }
+
     function notiHtml(n, i) {
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
@@ -1664,6 +1718,22 @@
       if (!document.getElementById("bell-wrap").contains(e.target)) closeBell();
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape") { closeBell(); } });
+
+    // ============================================================
+    // TRUNG BÌNH MỖI EM — dùng cho MỌI chỉ số cộng dồn trong trang quản trị
+    // ============================================================
+    // So lớp 20 em với lớp 5 em bằng TỔNG là vô nghĩa: lớp đông luôn thắng dù
+    // từng em học kém hơn. Mọi con số kiểu "từ đến hạn", "từ quá hạn", "câu đã
+    // làm" đều phải quy về mỗi em rồi mới so được với nhau.
+    //
+    // Trả về "<1" thay vì "0" khi tổng > 0: làm tròn xuống 0 sẽ khiến cả một
+    // badge cảnh báo biến mất dù thực tế vẫn còn từ đang nợ.
+    function tbMoiEm(tong, soEm) {
+      if (!soEm) return 0;
+      const tb = tong / soEm;
+      if (tong > 0 && tb < 0.5) return "<1";
+      return Math.round(tb);
+    }
 
     // ============ LỚP & HỌC SINH (gộp) ============
     async function loadClasses() {
@@ -1827,8 +1897,10 @@
             <!-- Bỏ "% đúng": nó không cho biết việc cần làm. Thay bằng thứ thật sự
                  cần biết ngay — mấy em im ắng và cả lớp đang nợ bao nhiêu từ. -->
             ${quiet3.length ? `<span class="badge ${quiet7.length ? "red" : "orange"}" data-tip="${quiet7.length ? `${quiet7.length} em nghỉ từ 7 ngày` : `${quiet3.length} em nghỉ từ 3 ngày`}">😴 ${quiet3.length} em im ắng</span>` : `<span class="badge green">cả lớp đều đặn</span>`}
-            ${clsOd ? `<span class="badge red" data-tip="Từ đã quá hạn ôn, học sinh bỏ quên">🚨 ${clsOd} từ quá hạn</span>` : ""}
-            ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Từ đến hạn ôn hôm nay">🔥 ${clsDue - clsOd} từ đến hạn</span>` : ""}
+            <!-- TRUNG BÌNH MỖI EM, không phải tổng của lớp: lớp 20 em luôn có
+                 tổng lớn hơn lớp 5 em dù từng em học tốt hơn. Tổng để ở tooltip. -->
+            ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">🚨 ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
+            ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Trung bình mỗi em · cả lớp ${clsDue - clsOd} từ đến hạn hôm nay">🔥 ${tbMoiEm(clsDue - clsOd, act.length)} từ đến hạn/em</span>` : ""}
             ${c._virtual ? "" : `<span class="lop-nut">
               ${quiet3.length ? `<button class="btn-icon btn-sm" data-tip="Soạn tin nhắc học cho ${quiet3.length} em im ắng" onclick="remindClass('${c.id}')">📣</button>` : ""}
               <button class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">📈</button>
@@ -3578,6 +3650,81 @@
       not_found: ["red", "❓ Từ không thuộc bộ — chọn từ ở ô bên"], multi_mark: ["red", "⚠️ Nhiều hơn 1 từ **đánh dấu**"],
       no_mark: ["red", "✖ Thiếu **từ**"]
     };
+    // ============================================================
+    // ✨ DỰNG SẴN CÂU ĐIỀN TỪ TỪ CÂU VÍ DỤ ĐÃ CÓ
+    // ============================================================
+    // Soạn câu là việc tốn thời gian nhất của thầy/cô, và chính nó sinh ra cảnh
+    // báo "học sinh hết câu mới". Nhưng mỗi nghĩa trong word_senses đã có sẵn một
+    // câu ví dụ — chỉ cần khoét chỗ trống đúng chỗ là thành câu điền từ.
+    //
+    // KHÔNG tự lưu bất cứ thứ gì: kết quả đổ vào đúng ô nhập sẵn có, rồi chạy
+    // luôn màn xem trước để thầy/cô bỏ tick, sửa chữ, hay xoá dòng nào không ưng.
+    // Đi qua đúng đường lưu cũ nên không có thêm nhánh ghi dữ liệu nào để lỡ sai.
+
+    // Bọc từ đích trong câu bằng **...**. Trả null khi không tìm thấy — thà bỏ
+    // qua còn hơn đưa thầy/cô một câu đánh dấu sai chỗ rồi phải dò lại từng dòng.
+    // CHỈ bọc lần xuất hiện ĐẦU TIÊN vì bankSave đòi đúng một từ được đánh dấu.
+    function bocTuTrongCau(cau, term) {
+      let thay = null;
+      const ra = cau.replace(/[A-Za-z][A-Za-z'-]*/g, t => {
+        if (thay) return t;
+        // wordsMatch (engine3.js) nhận cả dạng chia: adapted/adapting/adapts…
+        const trung = t.toLowerCase() === term.toLowerCase()
+          || (typeof wordsMatch === "function" && wordsMatch(t, term));
+        if (!trung) return t;
+        thay = t;
+        return "**" + t + "**";
+      });
+      return thay ? ra : null;
+    }
+
+    async function dungCauTuViDu() {
+      const sid = document.getElementById("bk-set").value;
+      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
+
+      // Câu ví dụ chỉ lấy KHI BẤM, không nhét vào bankRender — bảng kho câu mở
+      // rất thường xuyên, còn nút này thỉnh thoảng mới dùng.
+      const ws = await fetchAll(() => sb.from("vocab_words")
+        .select("id,term,word_senses(example_sentence)").eq("set_id", sid).order("term").order("id"));
+
+      const daCo = new Set(bankWords.flatMap(w =>
+        (w.questions || []).map(q => (q.content?.sentence || "").toLowerCase())));
+      const dong = [], khongBoc = [], daDung = new Set();
+      let trungKho = 0;
+
+      (ws || []).forEach(w => {
+        (w.word_senses || []).forEach(se => {
+          const cau = (se.example_sentence || "").trim();
+          if (!cau) return;
+          if (daCo.has(cau.toLowerCase())) { trungKho++; return; }   // kho đã có câu này
+          const boc = bocTuTrongCau(cau, w.term);
+          if (!boc) { khongBoc.push(w.term); return; }
+          const khoa = boc.toLowerCase();
+          if (daDung.has(khoa)) return;            // hai nghĩa dùng chung một câu ví dụ
+          daDung.add(khoa);
+          dong.push(boc);
+        });
+      });
+
+      if (!dong.length) {
+        return toast(trungKho
+          ? `Mọi câu ví dụ của bộ này đã có trong kho rồi (${trungKho} câu)`
+          : "Bộ này chưa có câu ví dụ nào để dựng", true);
+      }
+
+      // Nối vào cuối, không ghi đè: thầy/cô có thể đang gõ dở ở đó.
+      const o = document.getElementById("bk-input");
+      o.value = (o.value.trim() ? o.value.replace(/\s*$/, "") + "\n" : "") + dong.join("\n");
+      bankPreview();
+      o.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      const phu = [
+        trungKho ? `${trungKho} câu đã có sẵn nên bỏ qua` : "",
+        khongBoc.length ? `${khongBoc.length} từ không tìm thấy trong câu ví dụ của chính nó` : ""
+      ].filter(Boolean).join(" · ");
+      toast(`✨ Dựng được ${dong.length} câu — kiểm tra rồi bấm Lưu${phu ? ". " + phu : ""}`);
+    }
+
     function bankPreview() {
       bankParsed = bankAnalyze();
       if (!bankParsed) return;
