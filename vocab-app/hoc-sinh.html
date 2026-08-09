@@ -465,7 +465,8 @@
       document.getElementById("rh-tong").innerHTML = gapNhat
         ? `<button class="cta-main ${BUCKET_META[gapNhat].cls}" onclick="startReviewUI('${gapNhat}')">
              <span class="c-ico">${status.inProg[gapNhat] ? "▶" : "✏️"}</span>
-             <span class="c-txt"><b>${status.inProg[gapNhat] ? "Làm tiếp bài đang dở" : `Ôn tất cả — ${tongConLai} từ`}</b>
+             <span class="c-txt"><b>${status.inProg[gapNhat] ? "Làm tiếp bài đang dở" : `Ôn tất cả — ${tongConLai} từ`}${
+               uocLuongPhut(tongConLai * CAU_MOI_TU, bk.giayMoiCau) ? ` · ${uocLuongPhut(tongConLai * CAU_MOI_TU, bk.giayMoiCau)}` : ""}</b>
                <span>Bắt đầu từ mục "${BUCKET_META[gapNhat].title}"</span></span>
              <span class="c-go">›</span></button>`
         : `<div class="cta-main done"><span class="c-ico">🎉</span>
@@ -492,11 +493,19 @@
               <div><h3>${m.title}</h3><p class="muted">Không có từ nào 🎉</p></div></div>
           </section>`;
 
+        // Thời gian ước lượng ghi ngay trên nút của TỪNG mục, không chỉ ở nút
+        // tổng ngoài trang chủ. Em quyết định làm mục nào ở đây, nên con số phải
+        // nằm đúng chỗ đang cân nhắc. Khi đang làm dở thì conLai đã là số CÂU,
+        // các trường hợp còn lại là số TỪ nên phải nhân CAU_MOI_TU.
+        const phutCua = soCau => {
+          const s = uocLuongPhut(soCau, bk.giayMoiCau);
+          return s ? ` · ${s}` : "";
+        };
         let nutChinh;
-        if (ip) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">▶ Làm tiếp — còn ${conLai} câu</button>`;
-        else if (!doneN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">✏️ Làm bài — ${w.length} từ</button>`;
+        if (ip) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">▶ Làm tiếp — còn ${conLai} câu${phutCua(conLai)}</button>`;
+        else if (!doneN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">✏️ Làm bài — ${w.length} từ${phutCua(w.length * CAU_MOI_TU)}</button>`;
         else if (maxed) nutChinh = `<button class="rh-nut" disabled data-tip="Mỗi mục làm tối đa ${REVIEW_MAX_ROUNDS} lượt/ngày">✅ Hết lượt hôm nay</button>`;
-        else if (wrongN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">↺ Làm lại ${wrongN} từ sai</button>`;
+        else if (wrongN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">↺ Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
         else nutChinh = `<button class="rh-nut" disabled>✅ Đã đúng hết</button>`;
 
         const o = (val, lab, sub, cls) =>

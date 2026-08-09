@@ -64,7 +64,11 @@ const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_AN
     ["insert", "update", "upsert", "delete"].forEach(m => {
       const orig = q[m];
       if (typeof orig !== "function") return;
-      q[m] = (...args) => { if (typeof bustQueryCache === "function") bustQueryCache(); return orig.apply(q, args); };
+      q[m] = (...args) => {
+        if (typeof bustQueryCache === "function") bustQueryCache();
+        xoaCacheBoThay();     // giao/thu bộ xong là danh sách bộ em thấy đổi ngay
+        return orig.apply(q, args);
+      };
     });
     return q;
   };
@@ -271,7 +275,26 @@ function compareSets(a, b) {
     || String(a.title || "").localeCompare(String(b.title || ""), "vi", { numeric: true });
 }
 
+// Mỗi lần mở trang chủ, getVisibleSets bị gọi HAI lần: một lần để vẽ danh sách
+// bộ, một lần nữa từ loadReviewBundle. Mỗi lần là 2 truy vấn nặng (SELECT * kèm
+// join lồng nhau) → 4 vòng mạng cho cùng một câu trả lời.
+// Đệm 25 giây, cùng tuổi thọ với cachedFetchAll bên engine3, và xoá ngay khi có
+// thao tác ghi (hàm bọc sb.from ở trên đã gọi xoaCacheBoThay).
+let _boThayCache = null;
+function xoaCacheBoThay() { _boThayCache = null; }
+
 async function getVisibleSets(student) {
+  const khoa = student.id + "|" + (student.class_id || "");
+  if (!(_boThayCache && _boThayCache.khoa === khoa && Date.now() - _boThayCache.t < 25000)) {
+    const p = _layBoThay(student).catch(e => { _boThayCache = null; throw e; });
+    _boThayCache = { khoa, t: Date.now(), p };
+  }
+  // Trả BẢN SAO: hai nơi cùng dùng kết quả này, nếu một bên lỡ sort/splice tại
+  // chỗ thì bên kia nhận mảng đã bị sửa mà không hiểu vì sao.
+  return (await _boThayCache.p).slice();
+}
+
+async function _layBoThay(student) {
   const [{ data: pub }, { data: asg }] = await Promise.all([
     sb.from("vocab_sets").select("*, vocab_set_groups(name,sort_order)").eq("is_published", true),
     sb.from("vocab_set_assignments").select("*, vocab_sets(*, vocab_set_groups(name,sort_order))")
