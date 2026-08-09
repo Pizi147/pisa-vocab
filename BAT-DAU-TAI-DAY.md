@@ -28,7 +28,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 node kiem-thu/kiem-thu.js
 ```
 
-**273 phép thử, phải đạt 273/273.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**278 phép thử, phải đạt 278/278.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -57,7 +57,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 273 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 278 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -102,7 +102,9 @@ thành `auto`, menu con bị cắt mất và **không có lỗi JS nào để l�
 
 ### 4.5. Ngưỡng "đã thuộc" có HAI loại — đừng trộn
 - `isMastered()` — chuẩn chặt (bậc 5 + đủ ngày đúng). Dùng cho **thuật toán**.
-- `looksMastered(pct >= 75%)` — ngưỡng mềm. Chỉ dùng để **hiển thị**, khích lệ học sinh.
+- `looksMastered(pct >= 75%)` — ngưỡng mềm. Dùng cho **MỌI chỗ hiển thị**, cả trang
+  học sinh lẫn trang quản trị (PG chốt 08/2026: trên 75% coi như đã thuộc).
+  Có phép thử quét cả hai trang để không chỗ nào tụt về chuẩn chặt.
 
 ⚠️ `looksMastered` **không được** lọt vào `applyFirstOfDay` hay bất kỳ chỗ nào tính lịch ôn.
 Có phép thử chặn điều này.
@@ -231,6 +233,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 273/273)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 278/278)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

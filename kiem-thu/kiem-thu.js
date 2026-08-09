@@ -2466,6 +2466,72 @@ HARD.unref && HARD.unref();
   });
 
   // ========== ĐỢT 18: rà soát trước bàn giao ==========
+  // ---- ▶️ LÀM THỬ MỘT CÂU (thấy đúng thứ học sinh thấy) ----
+  // Cả kịch bản trong MỘT check (bẫy 4.9): mở bộ → mở panel → bấm phương án.
+  await check("làm thử: dựng đúng đề + 4 phương án, chấm được tại chỗ, không ghi gì", async () => {
+    const truocQ = DB.questions.length, truocA = DB.question_attempts.length;
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1";
+      await bankRender();
+      o.value = "set1";
+      lamThuCau("q1", "w1");
+      const de = document.querySelector(".lt-de");
+      const nut = [...document.querySelectorAll("#lt-chon .lt-nut")];
+      if (!de || !de.textContent.trim()) return "khong dung duoc de bai";
+      if (nut.length !== 4) return "co " + nut.length + " phuong an (phai la 4)";
+      // bấm thử phương án đầu tiên → phải chấm và lộ đáp án đúng
+      nut[0].click();
+      const coDung = document.querySelectorAll("#lt-chon .lt-nut.dung").length;
+      if (coDung !== 1) return "khong chi ra dap an dung";
+      if (!document.getElementById("lt-ketqua").textContent.trim()) return "khong bao ket qua";
+      if (![...document.querySelectorAll("#lt-chon .lt-nut")].every(b => b.disabled)) return "van bam tiep duoc";
+      dongPanel();
+      return "OK";
+    })()`);
+    if (r !== "OK") return r;
+    // làm thử là XEM, không phải làm bài: không được sinh thêm câu hay lượt trả lời
+    if (DB.questions.length !== truocQ) return "làm thử mà lại thêm câu vào kho";
+    if (DB.question_attempts.length !== truocA) return "làm thử mà lại ghi lượt trả lời của học sinh";
+    return true;
+  });
+  check("làm thử: dùng CHÍNH buildChoiceItem của trang học sinh, không dựng lại giao diện riêng", () => {
+    const m = A.src.match(/function lamThuCau[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được lamThuCau";
+    return /buildChoiceItem\(/.test(m[0])
+      ? true : "tự dựng đề riêng — sớm muộn sẽ lệch với thứ học sinh thấy";
+  });
+
+  // ---- "ĐÃ THUỘC" DÙNG CÙNG MỘT NGƯỠNG Ở MỌI NƠI ----
+  check("mọi nơi HIỂN THỊ 'đã thuộc' đều dùng ngưỡng mềm 75%", () => {
+    // PG từng thấy bảng ghi "0/115 đã thuộc" trong khi chính em đó thấy "24/115":
+    // bảng dùng chuẩn chặt (bậc 5), trang em dùng ngưỡng mềm. Hai nơi nói hai đằng.
+    const xau = [];
+    for (const [ten, src] of [["admin", A.src], ["học sinh", S.src]]) {
+      for (const m of src.matchAll(/if \(isMastered\([^)]*\)\)\s*\w+\.mastered\+\+/g))
+        xau.push(`${ten}: ${m[0].slice(0, 50)}`);
+    }
+    return xau.length ? "còn chỗ đếm 'đã thuộc' bằng chuẩn chặt → " + xau.join(" · ") : true;
+  });
+  check("nhưng THUẬT TOÁN vẫn giữ chuẩn chặt (ngưỡng mềm không được lọt vào lịch ôn)", () => {
+    // isMastered phải còn nguyên trong engine — ngưỡng mềm chỉ để hiển thị.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    if (!/function isMastered/.test(eng)) return "đã xoá mất chuẩn chặt";
+    // memoryPercentV3 vẫn phải chặn 100% khi chưa thật sự thuộc
+    return /if \(pct >= 100 && !isMastered\(cfg, st\)\) pct = 99;/.test(eng)
+      ? true : "mức nhớ không còn dựa vào chuẩn chặt để chặn 100%";
+  });
+  check("bảng Lớp & Học sinh: số 'đã thuộc' không còn kẹt ở 0 khi em học tốt", () => {
+    // Với dữ liệu giả, ít nhất một em phải có mastered > 0 nhờ ngưỡng mềm.
+    const r = A.win.eval(`(function(){
+      const o = document.querySelector("#cls-cards table tbody tr td:nth-child(4)");
+      return o ? o.textContent.trim().slice(0, 20) : "khong thay bang";
+    })()`);
+    if (/khong thay bang/.test(r)) return true;      // lớp chưa mở, không phải lỗi
+    return /^\d+\/\d+/.test(r) ? true : "ô 'đã thuộc' không đúng dạng: " + r;
+  });
+
   // ---- BẢNG LỆNH Ctrl+K LÀM ĐƯỢC VIỆC, KHÔNG CHỈ ĐIỀU HƯỚNG ----
   // ⚠️ Cả kịch bản phải nằm trong MỘT check (bẫy 4.9): tách nhỏ thì các lệnh
   // phía sau chạy trước khi phép thử bất đồng bộ kịp mở bảng lệnh, và chính

@@ -1340,9 +1340,18 @@ async function getSetStats(studentId, setIds) {
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;
-  const cfg = await loadConfig();
-  const srs = await fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date")
-    .eq("student_id", studentId).in("word_id", ids).order("id"));
+  // Lượt đầu ngày lấy SONG SONG với srs (không nối đuôi) — cần để tính mức nhớ
+  // rồi áp ngưỡng mềm 75%. Chỉ giới hạn trong các từ của chính em nên nhẹ.
+  const [cfg, srs, fods] = await Promise.all([
+    loadConfig(),
+    fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date")
+      .eq("student_id", studentId).in("word_id", ids).order("id")),
+    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
+      .eq("student_id", studentId).in("word_id", ids).eq("is_first_of_day", true)
+      .order("answered_at", { ascending: false }).order("id"))
+  ]);
+  const fodTheoTu = {};
+  (fods || []).forEach(a => (fodTheoTu[a.word_id] = fodTheoTu[a.word_id] || []).push(a.result === "correct"));
   const seen = new Set();
   (srs || []).forEach(s => {
     const sid = wordSet[s.word_id]; const g = stats[sid];
@@ -1351,7 +1360,10 @@ async function getSetStats(studentId, setIds) {
     if (!isWordDoneForDeadline(s)) g.unfinished++;   // "chưa học" — KHÔNG phải "chưa thuộc"
     if (s.is_retired) { if (s.self_retired) g.pending++; return; }
     if (s.stage > 0) g.learned++;
-    if (isMastered(cfg, s)) g.mastered++;
+    // Ngưỡng MỀM 75%, giống trang Tiến độ của em và bảng bên quản trị. Chuẩn chặt
+    // (bậc 5 + đủ ngày đúng) mất hơn 55 ngày mới đạt nên thẻ bộ từ treo mãi ở 0.
+    // Chỉ đổi cách HIỂN THỊ — lịch ôn vẫn chạy theo isMastered như cũ.
+    if (looksMastered(memoryPercentV3(cfg, s, fodTheoTu[s.word_id] || [], false))) g.mastered++;
     const d = overdueDays(s);
     if (d === 0) g.due++;
     else if (d > 0) { g.due++; g.overdue++; if (d > g.maxOverdue) g.maxOverdue = d; }

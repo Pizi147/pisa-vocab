@@ -981,7 +981,11 @@
         const p = g(s.student_id);
         if (s.is_retired) return;
         if (s.stage > 0) p.learned++;
-        if (isMastered(cfg, s)) p.mastered++;
+        // ĐÃ BỎ phép đếm "đã thuộc" ở đây: không màn hình nào đọc tới nó (per[]
+        // chỉ được dùng cho các ô due/tToday/last). Muốn đếm theo ngưỡng mềm 75%
+        // thì phải kéo thêm toàn bộ lượt đầu ngày của cả trường — một truy vấn
+        // rất nặng nằm ngay trên đường vẽ màn hình đầu tiên, để lấy con số không
+        // ai nhìn. Chỗ thật sự hiển thị là bảng Lớp & Học sinh và tab Tiến độ.
         if (s.stage > 0 && s.next_review_date <= today) p.due++;
       });
       (atts || []).forEach(a => {
@@ -1761,14 +1765,21 @@
       const week = addDaysStr(-6);
       // fetchAll(): Supabase cắt cứng 1000 dòng/lần gọi — phải phân trang,
       // nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
-      const [cls, sts, asg, sets, srs, atts] = await Promise.all([
+      const [cls, sts, asg, sets, srs, atts, fods] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*").order("id")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
-        cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id"))
+        cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id")),
+        // Lượt ĐẦU NGÀY theo từng từ — cần để tính mức nhớ rồi áp ngưỡng mềm 75%.
+        // ⚠️ Phải giữ ĐÚNG bộ cột như chỗ dùng khoá "fod:all" ở tab Tiến độ, nếu
+        // không chỗ nào chạy trước sẽ đầu độc bộ đệm của chỗ kia (xem phép thử
+        // "cùng một khoá bộ đệm thì PHẢI lấy cùng bộ cột").
+        cachedFetchAll("fod:all", () => sb.from("question_attempts")
+          .select("student_id,word_id,result,answered_at")
+          .eq("is_first_of_day", true).order("answered_at", { ascending: false }).order("id"))
       ]);
       classes = cls || []; students = sts || [];
       // Các ô chọn này nằm trong POP-UP nên có thể chưa tồn tại — pop-up tự đổ
@@ -1782,11 +1793,24 @@
       const today = todayStr();
       const stat = {};
       const G = id => stat[id] = stat[id] || { learned: 0, mastered: 0, due: 0, od: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
+      // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
+      const fodTheoTu = {};
+      (fods || []).forEach(a => {
+        const k = a.student_id + "|" + a.word_id;
+        (fodTheoTu[k] = fodTheoTu[k] || []).push(a.result === "correct");
+      });
       (srs || []).forEach(s => {
         const g = G(s.student_id);
         if (s.is_retired) { g.retired++; return; }
         if (s.stage > 0) g.learned++;
-        if (isMastered(cfg, s)) g.mastered++;
+        // NGƯỠNG MỀM (mức nhớ >= 75%), giống hệt con số em nhìn thấy ở trang của
+        // mình và ở tab Tiến độ. Trước đây chỗ này dùng chuẩn CHẶT (bậc 5 + đủ
+        // ngày đúng, mất hơn 55 ngày mới đạt) nên bảng luôn ghi "0/115 đã thuộc"
+        // trong khi chính em đó thấy "24/115" — hai nơi nói hai đằng.
+        // ⚠️ Đây CHỈ là cách hiển thị. Lịch ôn và thuật toán SM-2 vẫn dùng
+        // isMastered như cũ — từ vẫn tiếp tục được đưa ra ôn bình thường.
+        if (looksMastered(memoryPercentV3(cfg, s, fodTheoTu[s.student_id + "|" + s.word_id] || [], false)))
+          g.mastered++;
         if (s.stage > 0 && s.next_review_date <= today) g.due++;
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
         if (s.stage > 0 && s.next_review_date < today) g.od++;
@@ -3558,6 +3582,7 @@
             <!-- Ý3: đường NGƯỢC — từ một câu hỏi xem ai đang sai nó.
                  Câu bị sai 80% thường là câu tồi, không phải học sinh kém. -->
             <a href="#" onclick="moPanelCauHoi('${q.id}','${w.id}');return false" title="Ai đang sai câu này?">👥</a>
+            <a href="#" onclick="lamThuCau('${q.id}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">▶️</a>
             <a href="#" onclick="bankEditQ('${q.id}');return false" title="Sửa câu này">✏️</a>
             <a href="#" onclick="event.stopPropagation();sb.from('questions').update({is_active:${!q.is_active}}).eq('id','${q.id}').then(bankRender);return false" title="${q.is_active ? "Tạm tắt" : "Bật lại"}">${q.is_active ? "⏸" : "▶"}</a>
             <a href="#" style="color:var(--red)" onclick="delBankQ('${q.id}');return false" title="Xóa câu này">🗑️</a>
@@ -3668,6 +3693,51 @@
       not_found: ["red", "❓ Từ không thuộc bộ — chọn từ ở ô bên"], multi_mark: ["red", "⚠️ Nhiều hơn 1 từ **đánh dấu**"],
       no_mark: ["red", "✖ Thiếu **từ**"]
     };
+    // ============================================================
+    // ▶️ LÀM THỬ MỘT CÂU — thấy đúng thứ học sinh sẽ thấy
+    // ============================================================
+    // Thầy/cô soạn câu rồi lưu, và KHÔNG bao giờ nhìn thấy nó hiện ra thế nào.
+    // Ba phương án nhiễu do hệ thống tự bốc từ các từ khác trong bộ: nếu chúng
+    // quá dễ (khác hẳn loại từ) hoặc tệ hơn là có hai phương án cùng đúng, thì
+    // không có cách nào biết ngoài việc chờ học sinh kêu.
+    //
+    // Việc này quan trọng hơn hẳn từ khi có nút "Dựng câu từ ví dụ sẵn có":
+    // sinh hàng loạt một lúc thì phải soi được nhanh, không đọc từng dòng nổi.
+    //
+    // Dùng CHÍNH buildChoiceItem mà trang học sinh dùng — không dựng lại giao
+    // diện gần giống, vì gần giống là sớm muộn cũng lệch.
+    function lamThuCau(qid, wid) {
+      const w = bankWords.find(x => x.id === wid);
+      const q = w && (w.questions || []).find(x => x.id === qid);
+      if (!q) return toast("Không tìm thấy câu này", true);
+
+      // Bốc phương án nhiễu từ đúng bộ đang mở, y như lúc em làm bài thật.
+      const it = buildChoiceItem({ ...w, _availQ: k => (k === qKind(q) ? [q] : []) }, qKind(q), bankWords);
+      if (!it) return toast("Câu này chưa dựng được đề — thường do bộ có quá ít từ để làm phương án nhiễu", true);
+
+      moPanel("▶️ Làm thử — đúng như học sinh thấy", `
+        <p class="muted">Bấm thử một phương án. Không có gì được ghi lại.</p>
+        <div class="card"><div class="lt-de">${esc(it.prompt || "")}</div>
+          <div class="lt-chon" id="lt-chon">
+            ${(it.options || []).map((o, i) =>
+              `<button class="lt-nut" data-i="${i}" onclick="lamThuChon(${i},${it.correct})">${esc(o)}</button>`).join("")}
+          </div>
+          <p class="muted" id="lt-ketqua" style="margin-top:10px"></p>
+        </div>`);
+    }
+    // Chấm tại chỗ. Hiện luôn đáp án đúng để thầy/cô soi được phương án nhiễu.
+    function lamThuChon(i, dung) {
+      document.querySelectorAll("#lt-chon .lt-nut").forEach(b => {
+        const k = +b.dataset.i;
+        b.classList.toggle("dung", k === dung);
+        b.classList.toggle("sai", k === i && i !== dung);
+        b.disabled = true;
+      });
+      document.getElementById("lt-ketqua").innerHTML = i === dung
+        ? "✔ Đúng — câu này dùng được."
+        : "✘ Sai. Xem lại 3 phương án nhiễu: có phương án nào cũng có thể đúng không?";
+    }
+
     // ============================================================
     // ✨ DỰNG SẴN CÂU ĐIỀN TỪ TỪ CÂU VÍ DỤ ĐÃ CÓ
     // ============================================================
@@ -5304,9 +5374,12 @@
       (srs || []).forEach(s => {
         const p = perWord[s.word_id]; if (!p || s.is_retired) return;
         if (s.stage > 0) p.learners++;
-        if (isMastered(cfg, s)) p.mastered++;
         if (s.stage > 0 && s.next_review_date <= today) p.due++;
-        p.pctSum += memoryPercentV3(cfg, s, fodByPair[s.student_id + "|" + s.word_id] || [], false); p.pctN++;
+        // Dùng LẠI mức nhớ vừa tính ngay dưới đây thay vì gọi hai lần.
+        const pctTu = memoryPercentV3(cfg, s, fodByPair[s.student_id + "|" + s.word_id] || [], false);
+        // Ngưỡng mềm 75%, thống nhất với mọi chỗ khác trong web (xem loadClasses).
+        if (looksMastered(pctTu)) p.mastered++;
+        p.pctSum += pctTu; p.pctN++;
       });
       // gom theo BỘ
       const perSet = (se || []).map(s => {
