@@ -82,6 +82,11 @@ const DB = {
 };
 
 // ---------- Supabase giả (đủ dùng cho các truy vấn trong app) ----------
+// Trần số mã cho một lệnh .in(). Thật ra PostgREST giới hạn theo ĐỘ DÀI URL chứ
+// không theo số phần tử, nhưng vài trăm UUID là đã chạm ngưỡng — lấy 300 làm mốc
+// cảnh báo sớm, đủ để chặn kiểu "nhồi cả nghìn từ vào một truy vấn".
+const MAX_IN = 300;
+
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
   const q = {
@@ -93,7 +98,17 @@ function makeQuery(table) {
     gte(c, v) { rows = rows.filter(r => r[c] >= v); return this; },
     lt(c, v) { rows = rows.filter(r => r[c] < v); return this; },
     lte(c, v) { rows = rows.filter(r => r[c] <= v); return this; },
-    in(c, arr) { const s = new Set(arr.map(String)); rows = rows.filter(r => s.has(String(r[c]))); return this; },
+    // Giả lập GIỚI HẠN ĐỘ DÀI URL của PostgREST — lỗi thật đã gặp 08/2026.
+    // .in() nhét cả danh sách mã vào URL; nhồi hàng nghìn UUID là máy chủ từ chối,
+    // fetchAll bắt lỗi rồi trả MẢNG RỖNG, và màn hình báo "0 từ đã học" mà không
+    // có lỗi nào hiện ra. Ở đây báo lỗi luôn để phép thử bắt được ngay.
+    in(c, arr) {
+      if (Array.isArray(arr) && arr.length > MAX_IN) {
+        this._dupErr = { message: `URI quá dài: .in("${c}", ${arr.length} mã) — lọc hẹp hơn rồi lọc nốt bằng JS` };
+        rows = []; return this;
+      }
+      const s = new Set(arr.map(String)); rows = rows.filter(r => s.has(String(r[c]))); return this;
+    },
     not(c, op, v) { if (op === "is" && v === null) rows = rows.filter(r => r[c] != null); return this; },
     // PostgREST .or("a.eq.1,b.eq.2") — hiểu được để phép thử "bài giao có hạn" chạy đúng
     or(expr) {
@@ -980,6 +995,37 @@ HARD.unref && HARD.unref();
     S.win.eval(`uocLuongPhut(30, 12)`) === "≈ 6 phút" ? true : S.win.eval(`uocLuongPhut(30, 12)`));
   check("ước lượng: chưa biết tốc độ thì KHÔNG hiện gì (thà im còn hơn nói sai)", () =>
     S.win.eval(`uocLuongPhut(30, null)`) === "" && S.win.eval(`uocLuongPhut(0, 12)`) === "");
+
+  // ---- THẺ BỘ TỪ PHẢI ĐỌC ĐÚNG TIẾN ĐỘ (lỗi "0/30 từ đã học") ----
+  check("getSetStats KHÔNG nhồi danh sách từ vào URL", () => {
+    // Lỗi thật: getSetStats lọc .in("word_id", <mọi từ của mọi bộ em thấy>) —
+    // hàng nghìn UUID trong một URL, máy chủ từ chối, fetchAll trả mảng rỗng, và
+    // thẻ bộ ghi "0/30 từ đã học · quá hạn" trong khi trang Tiến độ của chính em
+    // vẫn hiện 81% "Đã thuộc". Lọc theo student_id là đủ hẹp; phần còn lại lọc JS.
+    const src = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = src.match(/async function getSetStats[\s\S]*?\n  \]\);/);
+    if (!m) return "không đọc được getSetStats";
+    // Bỏ dòng chú thích trước khi soi — chính chú thích cảnh báo ở đó có nhắc
+    // tới .in("word_id"), soi cả khối là tự báo lỗi giả.
+    const code = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
+    return /\.in\("word_id"/.test(code)
+      ? "vẫn lọc .in(\"word_id\", ...) — sẽ lại rỗng khi em có nhiều bộ" : true;
+  });
+  check("thẻ bộ từ và danh sách từ phải nói CÙNG một con số", async () => {
+    const r = await S.win.eval(`(async function(){
+      const st = await getSetStats(student.id, ["set1"]);
+      const srs = await fetchAll(() => sb.from("srs_states").select("word_id,stage")
+        .eq("student_id", student.id).order("id"));
+      const words = await fetchAll(() => sb.from("vocab_words").select("id").eq("set_id","set1").order("id"));
+      const cua = new Set(words.map(w => w.id));
+      const daHoc = srs.filter(s => cua.has(s.word_id) && s.stage > 0).length;
+      const theThe = st.set1.total - st.set1.unfinished;
+      // thẻ bộ không được báo 0 trong khi thực tế em đã học
+      if (daHoc > 0 && theThe === 0) return "the bo ghi 0 du em da hoc " + daHoc + " tu";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
 
   // ---- THẺ BỘ TỪ: KHÔNG ĐƯỢC HIỆN HAI NHÃN NÓI CÙNG MỘT VIỆC ----
   check("thẻ bộ từ quá hạn chỉ hiện MỘT nhãn đỏ, không lặp hai lần", () => {
