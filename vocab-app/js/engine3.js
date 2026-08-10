@@ -1340,16 +1340,27 @@ async function getSetStats(studentId, setIds) {
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;
-  // Lượt đầu ngày lấy SONG SONG với srs (không nối đuôi) — cần để tính mức nhớ
-  // rồi áp ngưỡng mềm 75%. Chỉ giới hạn trong các từ của chính em nên nhẹ.
-  const [cfg, srs, fods] = await Promise.all([
+  // ⚠️ TUYỆT ĐỐI KHÔNG lọc thêm .in("word_id", ids) ở hai truy vấn dưới.
+  //
+  // LỖI THẬT ĐÃ GẶP (08/2026): ids ở đây là MỌI từ trong MỌI bộ em nhìn thấy —
+  // với 37 bộ là hàng nghìn mã UUID. PostgREST nhét cả danh sách đó vào URL, vượt
+  // giới hạn độ dài, máy chủ từ chối; fetchAll bắt lỗi rồi trả về MẢNG RỖNG.
+  // Hậu quả: thẻ bộ từ ghi "0/30 từ đã học · 0 đã thuộc · 0%" và "còn 30 từ chưa
+  // học → quá hạn", trong khi trang Tiến độ của chính em vẫn hiện đủ 81%, 68%,
+  // "Đã thuộc" — vì trang đó chỉ lọc theo student_id. Không có lỗi nào hiện ra.
+  //
+  // Lọc theo student_id là ĐỦ HẸP rồi (dữ liệu của riêng em), phần còn lại lọc
+  // bằng wordSet ngay trong JS — vừa đúng, vừa không phụ thuộc độ dài URL.
+  const [cfg, srsAll, fodAll] = await Promise.all([
     loadConfig(),
     fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date")
-      .eq("student_id", studentId).in("word_id", ids).order("id")),
+      .eq("student_id", studentId).order("id")),
     fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
-      .eq("student_id", studentId).in("word_id", ids).eq("is_first_of_day", true)
+      .eq("student_id", studentId).eq("is_first_of_day", true)
       .order("answered_at", { ascending: false }).order("id"))
   ]);
+  const srs = (srsAll || []).filter(s => wordSet[s.word_id]);
+  const fods = (fodAll || []).filter(a => wordSet[a.word_id]);
   const fodTheoTu = {};
   (fods || []).forEach(a => (fodTheoTu[a.word_id] = fodTheoTu[a.word_id] || []).push(a.result === "correct"));
   const seen = new Set();
