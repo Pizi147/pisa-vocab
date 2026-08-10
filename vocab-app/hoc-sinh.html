@@ -314,7 +314,7 @@
         const notStarted = st.total > 0 && st.learned === 0;
         const sum = { total: st.total, mastered: st.mastered, learning: st.learned - st.mastered,
                       due: st.due - st.overdue, od: st.overdue, odMax: st.maxOverdue,
-                      pending: 0, alert: 0, deadline: s._deadline || null,
+                      pending: 0, alert: 0, deadline: s._deadline || null, doneOn: st.doneOn || null,
                       dlOver, dlLate: lateDays, unfinished: st.unfinished };
         // MỘT nhãn nặng nhất; các trạng thái phụ gom vào dòng chữ nhỏ
         const mainBadge = notStarted && !dlOver && !st.due
@@ -327,10 +327,14 @@
           : s._via === "class" ? `<span class="sc-via class">👥 Giao cho lớp</span>` : "";
         // HẠN NỘP luôn hiện ngay cạnh tên bộ, không bị nhãn khác che mất
         const left = s._deadline ? daysBetweenStr(today, s._deadline) : null;
-        // ⚠️ Bỏ nhãn hạn khi nhãn chính ĐÃ nói về quá hạn: setSummaryBadge lúc đó
-        // in "🚨 Quá hạn N ngày · còn M từ chưa học" — chứa trọn nội dung nhãn này,
-        // nên hiện cả hai là hai badge đỏ gần y hệt nhau nằm cạnh nhau.
-        const dlTag = !s._deadline || (dlOver && st.unfinished > 0) ? ""
+        // ⚠️ Nhãn hạn bị bỏ trong HAI trường hợp:
+        //  1. Nhãn chính đã nói về quá hạn rồi ("🚨 Quá hạn N ngày · còn M từ chưa
+        //     học") — hiện cả hai là hai badge đỏ gần y hệt nhau nằm cạnh nhau.
+        //  2. Em đã HỌC XONG bộ. Lúc đó chẳng còn việc gì để làm, mà vẫn quát
+        //     "Quá hạn 1 ngày" ngay cạnh "Đã học xong bộ" thì vừa mâu thuẫn vừa
+        //     làm em tưởng mình đang nợ bài.
+        const xongBo = st.total > 0 && st.unfinished === 0;
+        const dlTag = !s._deadline || xongBo || (dlOver && st.unfinished > 0) ? ""
           : dlOver ? `<span class="badge red">🚨 Quá hạn ${lateDays} ngày</span>`
           : left === 0 ? `<span class="badge orange">⏰ Hạn hôm nay</span>`
           : left === 1 ? `<span class="badge orange">⏰ Hạn ngày mai</span>`
