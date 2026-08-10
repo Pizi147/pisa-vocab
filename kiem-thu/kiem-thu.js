@@ -981,6 +981,17 @@ HARD.unref && HARD.unref();
   check("ước lượng: chưa biết tốc độ thì KHÔNG hiện gì (thà im còn hơn nói sai)", () =>
     S.win.eval(`uocLuongPhut(30, null)`) === "" && S.win.eval(`uocLuongPhut(0, 12)`) === "");
 
+  // ---- THẺ BỘ TỪ: KHÔNG ĐƯỢC HIỆN HAI NHÃN NÓI CÙNG MỘT VIỆC ----
+  check("thẻ bộ từ quá hạn chỉ hiện MỘT nhãn đỏ, không lặp hai lần", () => {
+    const xau = [];
+    sd.querySelectorAll("#sets-list .sc-tags").forEach(t => {
+      const quaHan = [...t.querySelectorAll(".badge")]
+        .filter(b => /Quá hạn/.test(b.textContent));
+      if (quaHan.length > 1) xau.push(quaHan.map(b => b.textContent.trim()).join("  +  "));
+    });
+    return xau.length ? "có thẻ hiện 2 nhãn quá hạn: " + xau[0] : true;
+  });
+
   // ---- NHỊP HỌC TUẦN NÀY SO VỚI TUẦN TRƯỚC ----
   check("nhịp học: đếm theo SỐ TỪ, không phải số câu", () => {
     // 40 câu nhưng chỉ của 2 từ → phải ra 2, không phải 40
