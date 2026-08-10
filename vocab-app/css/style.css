@@ -1895,3 +1895,72 @@ html.light .cta-main.done { color: #fff; }
 .lt-nut:disabled { opacity: 1; cursor: default; }
 .lt-nut.dung { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .lt-nut.sai  { border-color: var(--red);   background: color-mix(in srgb, var(--red) 14%, transparent); }
+
+/* ==========================================================
+   ĐIỆN THOẠI — THANH TRÊN CÙNG
+   ==========================================================
+   Trên máy tính thanh này CỐ Ý không xuống dòng (xem chú thích ở .topbar).
+   Nhưng trên điện thoại, cùng chừng ấy thứ — logo + menu + tên em + 2 nút —
+   không thể nằm vừa một dòng: tên em bị bẻ thành 3 dòng đè lên logo, còn nút
+   "Đăng xuất" bị đẩy hẳn ra ngoài mép phải, bấm không tới.
+   Vì thế ở màn hẹp cho phép xuống dòng, và đẩy menu xuống hẳn dòng riêng.
+
+   ⚠️ Menu ở đây WRAP chứ KHÔNG dùng overflow-x: auto — đặt overflow lên cha
+   của menu thả xuống sẽ cắt mất menu con mà không có lỗi nào để lần ra (bẫy 4.4).
+   ========================================================== */
+@media (max-width: 720px) {
+  .topbar {
+    flex-wrap: wrap; row-gap: 6px;
+    padding: var(--s-2) var(--s-3); gap: var(--s-2);
+  }
+  /* spacer đẩy các nút sang phải — khi đã xuống dòng thì nó chỉ tổ đẩy nút ra ngoài */
+  .topbar .spacer { display: none; }
+  /* Tên em đã hiện ở lời chào ngay dưới ("Chào buổi sáng, …"), không cần lặp
+     trên thanh — chính nó là thứ bị bẻ dòng đè lên logo. */
+  .topbar #whoami { display: none; }
+  .topbar .brand {
+    font-size: .95rem; flex: 1 1 auto; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  /* menu xuống hẳn dòng dưới, chiếm trọn chiều ngang */
+  .topbar nav { order: 10; width: 100%; flex-wrap: wrap; gap: 4px; }
+  .topbar nav a { padding: 6px 10px; font-size: .85rem; }
+  .topbar button { padding: 6px 10px; font-size: .82rem; margin: 0; }
+  /* nút chỉ có biểu tượng thì giữ vuông cho dễ bấm */
+  .topbar .btn-icon { padding: 6px 9px; }
+}
+
+/* Màn RẤT hẹp (iPhone mini, Android nhỏ): rút gọn thêm để không tràn */
+@media (max-width: 400px) {
+  .topbar .brand { font-size: .88rem; }
+  .topbar nav a { padding: 5px 8px; font-size: .8rem; }
+  .topbar button { padding: 5px 8px; font-size: .78rem; }
+}
+
+/* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn
+   ngang của cả trang dù đang trong suốt — kéo ngang được một khoảng trống,
+   trông như trang bị vỡ. Neo vào mép phải và cấm nó vượt quá bề ngang máy. */
+@media (max-width: 720px) {
+  #save-hint {
+    right: var(--s-3); left: auto;
+    max-width: calc(100vw - var(--s-3) * 2);
+  }
+  /* Phải display:none, KHÔNG dùng visibility:hidden — phần tử ẩn kiểu đó vẫn
+     chiếm chỗ trong vùng cuộn, nên trang vẫn kéo ngang được y như cũ.
+     Đổi lại mất hiệu ứng mờ dần khi hiện, chấp nhận được với một toast. */
+  #save-hint:not(.show) { display: none; }
+}
+
+/* Menu thả xuống "Nội dung" trên thanh admin: neo tuyệt đối của nó thò khỏi mép
+   phải máy, khiến cả trang kéo ngang được dù nhìn thì không thấy gì thò ra.
+   Mà trên cảm ứng cũng không có thao tác "rê chuột" để mở menu.
+   → Ở màn hẹp, cho 2 mục con nằm thẳng trong hàng menu và bỏ hẳn nút cha. */
+@media (max-width: 720px) {
+  .topbar .nav-group { display: contents; }
+  .topbar .nav-cha { display: none; }
+  .topbar .nav-sub {
+    position: static; display: flex; flex-wrap: wrap; gap: 4px;
+    opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+    background: none; border: 0; box-shadow: none; padding: 0; min-width: 0;
+  }
+}
