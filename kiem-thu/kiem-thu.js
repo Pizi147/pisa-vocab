@@ -1027,6 +1027,35 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  // ---- HỌC XONG BỘ THÌ ĐỪNG CÒN QUÁT "QUÁ HẠN" ----
+  check("học xong bộ rồi thì KHÔNG còn nhãn quá hạn", () => {
+    const r = S.win.eval(`(function(){
+      // bộ đã học xong hết (unfinished = 0) nhưng hạn đã trôi qua
+      return setSummaryBadge({ total: 30, unfinished: 0, mastered: 16, due: 0, od: 0,
+        deadline: "2026-08-09", dlOver: true, dlLate: 1, doneOn: "2026-08-08" });
+    })()`);
+    if (/Quá hạn/.test(r)) return "vẫn quát quá hạn dù đã học xong: " + r.slice(0, 70);
+    return /Đã học xong bộ/.test(r) ? true : "không nhận ra là đã học xong: " + r.slice(0, 70);
+  });
+  check("học xong TRƯỚC hạn thì phải ghi 'đúng hạn', không phải 'nộp muộn'", () => {
+    // Đúng ca của em Vũ Văn Sáng: học xong 08/08, hạn 09/08, hôm nay 10/08.
+    // Hạn đã trôi qua nhưng em nộp SỚM — ghi "nộp muộn" là nói oan.
+    const r = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, mastered: 16, due: 0, od: 0,
+      deadline: "2026-08-09", dlOver: true, dlLate: 1, doneOn: "2026-08-08" })`);
+    if (/nộp muộn/.test(r)) return "ghi nộp muộn dù em học xong trước hạn";
+    return /đúng hạn/.test(r) ? true : "không ghi 'đúng hạn': " + r.slice(0, 70);
+  });
+  check("học xong SAU hạn thì mới ghi 'nộp muộn'", () => {
+    const r = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, mastered: 5, due: 0, od: 0,
+      deadline: "2026-08-05", dlOver: true, dlLate: 5, doneOn: "2026-08-09" })`);
+    return /nộp muộn/.test(r) ? true : "học xong sau hạn mà không ghi muộn: " + r.slice(0, 70);
+  });
+  check("chưa biết ngày học xong thì KHÔNG phán đúng hạn hay muộn", () => {
+    const r = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, mastered: 5, due: 0, od: 0,
+      deadline: "2026-08-05", dlOver: true, dlLate: 5, doneOn: null })`);
+    return !/nộp muộn|đúng hạn/.test(r) ? true : "đoán bừa khi chưa có dữ liệu: " + r.slice(0, 70);
+  });
+
   // ---- THẺ BỘ TỪ: KHÔNG ĐƯỢC HIỆN HAI NHÃN NÓI CÙNG MỘT VIỆC ----
   check("thẻ bộ từ quá hạn chỉ hiện MỘT nhãn đỏ, không lặp hai lần", () => {
     const xau = [];

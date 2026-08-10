@@ -321,8 +321,14 @@ function setSummaryBadge(i) {
   if (i.total && i.mastered >= i.total)
     return `<span class="badge green">✅ Đã thuộc cả bộ</span>`;
   // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết
-  if (i.total && !i.unfinished)
-    return `<span class="badge green" title="Đã học hết từ trong bộ — hoàn thành bài giao. Việc còn lại chỉ là ôn lại theo lịch.">✅ Đã học xong bộ${i.deadline ? (i.dlOver ? " (nộp muộn)" : " đúng hạn") : ""}</span>`;
+  if (i.total && !i.unfinished) {
+    // "Muộn" phải tính theo NGÀY EM HỌC XONG so với hạn — không phải theo việc
+    // hôm nay hạn đã trôi qua hay chưa. Em học xong trước hạn hai ngày mà web
+    // vẫn ghi "nộp muộn" chỉ vì hôm nay đã quá hạn là nói oan cho em.
+    // Chưa biết ngày học xong (doneOn rỗng) thì KHÔNG phán gì cả.
+    const muon = i.deadline && i.doneOn ? (i.doneOn > i.deadline ? " (nộp muộn)" : " đúng hạn") : "";
+    return `<span class="badge green" title="Đã học hết từ trong bộ — hoàn thành bài giao. Việc còn lại chỉ là ôn lại theo lịch.">✅ Đã học xong bộ${muon}</span>`;
+  }
   if (i.deadline)
     return `<span class="badge">⏰ ${fmtDate(i.deadline)}</span>`;
   return "";
@@ -1334,7 +1340,7 @@ async function getStudentActivity(studentId, nDays = 91) {
 //    bộ giao có hạn mà quá hạn chưa học thì vẫn phải học, trừ khi đã được duyệt.
 async function getSetStats(studentId, setIds) {
   const stats = {};
-  setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 });
+  setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0, doneOn: null });
   if (!setIds.length) return stats;
   const words = await fetchAll(() => sb.from("vocab_words").select("id,set_id").in("set_id", setIds).order("id"));
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
@@ -1362,7 +1368,16 @@ async function getSetStats(studentId, setIds) {
   const srs = (srsAll || []).filter(s => wordSet[s.word_id]);
   const fods = (fodAll || []).filter(a => wordSet[a.word_id]);
   const fodTheoTu = {};
-  (fods || []).forEach(a => (fodTheoTu[a.word_id] = fodTheoTu[a.word_id] || []).push(a.result === "correct"));
+  // NGÀY EM HỌC TỪ NÀY LẦN ĐẦU. fods xếp mới nhất trước, nên phần tử CUỐI của mỗi
+  // từ là lượt đầu ngày sớm nhất = hôm em bắt đầu học từ đó.
+  // Cần để trả lời "em nộp đúng hạn hay muộn", vì trước đây web chỉ nhìn "hạn đã
+  // qua chưa tính tới HÔM NAY" nên em học xong từ hai ngày trước hạn vẫn bị ghi
+  // "nộp muộn" chỉ vì hôm nay hạn đã trôi qua.
+  const ngayHocDau = {};
+  (fods || []).forEach(a => {
+    (fodTheoTu[a.word_id] = fodTheoTu[a.word_id] || []).push(a.result === "correct");
+    ngayHocDau[a.word_id] = String(a.answered_at).slice(0, 10);   // fods giảm dần → ghi đè tới cái sớm nhất
+  });
   const seen = new Set();
   (srs || []).forEach(s => {
     const sid = wordSet[s.word_id]; const g = stats[sid];
@@ -1371,6 +1386,10 @@ async function getSetStats(studentId, setIds) {
     if (!isWordDoneForDeadline(s)) g.unfinished++;   // "chưa học" — KHÔNG phải "chưa thuộc"
     if (s.is_retired) { if (s.self_retired) g.pending++; return; }
     if (s.stage > 0) g.learned++;
+    // Em học xong CẢ BỘ vào ngày em học nốt từ cuối cùng → lấy ngày MUỘN NHẤT
+    // trong các "ngày học đầu" của từng từ.
+    const nd = ngayHocDau[s.word_id];
+    if (s.stage > 0 && nd && (!g.doneOn || nd > g.doneOn)) g.doneOn = nd;
     // Ngưỡng MỀM 75%, giống trang Tiến độ của em và bảng bên quản trị. Chuẩn chặt
     // (bậc 5 + đủ ngày đúng) mất hơn 55 ngày mới đạt nên thẻ bộ từ treo mãi ở 0.
     // Chỉ đổi cách HIỂN THỊ — lịch ôn vẫn chạy theo isMastered như cũ.
