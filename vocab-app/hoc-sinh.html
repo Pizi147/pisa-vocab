@@ -327,7 +327,10 @@
           : s._via === "class" ? `<span class="sc-via class">👥 Giao cho lớp</span>` : "";
         // HẠN NỘP luôn hiện ngay cạnh tên bộ, không bị nhãn khác che mất
         const left = s._deadline ? daysBetweenStr(today, s._deadline) : null;
-        const dlTag = !s._deadline ? ""
+        // ⚠️ Bỏ nhãn hạn khi nhãn chính ĐÃ nói về quá hạn: setSummaryBadge lúc đó
+        // in "🚨 Quá hạn N ngày · còn M từ chưa học" — chứa trọn nội dung nhãn này,
+        // nên hiện cả hai là hai badge đỏ gần y hệt nhau nằm cạnh nhau.
+        const dlTag = !s._deadline || (dlOver && st.unfinished > 0) ? ""
           : dlOver ? `<span class="badge red">🚨 Quá hạn ${lateDays} ngày</span>`
           : left === 0 ? `<span class="badge orange">⏰ Hạn hôm nay</span>`
           : left === 1 ? `<span class="badge orange">⏰ Hạn ngày mai</span>`
