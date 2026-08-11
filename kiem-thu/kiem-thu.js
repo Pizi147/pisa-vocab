@@ -902,20 +902,30 @@ HARD.unref && HARD.unref();
   await wait(500);
   check("học sinh: mở màn chọn dạng bài", () => S.errs.length ? S.errs[0] && false : true);
   check("học sinh: có 2 nhóm dạng bài", () => sd.querySelectorAll("#mode-buttons .mode-sec").length === 2);
-  check("học sinh: 2 dạng điền từ nằm nhóm ĐẦU", () => {
+  check("học sinh: nhóm ĐẦU đúng 4 dạng 'nên làm trước', đúng thứ tự", () => {
+    // PG chốt 08/2026: nhóm trên là các dạng bắt em TỰ VIẾT RA MẶT CHỮ.
     const first = sd.querySelector("#mode-buttons .mode-sec");
-    const names = [...first.querySelectorAll(".m-name")].map(e => e.textContent);
-    return names.length === 2 && names.every(n => /Điền từ/.test(n)) ? true : names.join(" / ");
+    const names = [...first.querySelectorAll(".m-name")].map(e => e.textContent.trim());
+    const can = ["Điền từ vào câu", "Điền từ — tự gõ", "Gõ từ theo nghĩa", "Nghe rồi viết"];
+    return JSON.stringify(names) === JSON.stringify(can) ? true : names.join(" / ");
+  });
+  check("học sinh: hai dạng ĐỒNG NGHĨA phải nằm sát nhau ở nhóm dưới", () => {
+    const secs = sd.querySelectorAll("#mode-buttons .mode-sec");
+    const names = [...secs[1].querySelectorAll(".m-name")].map(e => e.textContent.trim());
+    const i = names.findIndex(n => /Chọn từ đồng nghĩa/.test(n));
+    const j = names.findIndex(n => /Gõ từ theo đồng nghĩa/.test(n));
+    if (i < 0 || j < 0) return "thiếu một dạng đồng nghĩa: " + names.join(" / ");
+    return Math.abs(i - j) === 1 ? true : "hai dạng đồng nghĩa bị tách rời: " + names.join(" / ");
   });
   check("học sinh: mỗi dạng bài có icon riêng", () => {
     const ic = [...sd.querySelectorAll("#mode-buttons .m-ico")].map(e => e.textContent.trim());
-    return ic.length === 7 && new Set(ic).size === 7 ? true : `${ic.length} icon: ${ic.join(" ")}`;
+    return ic.length === 9 && new Set(ic).size === 9 ? true : `${ic.length} icon: ${ic.join(" ")}`;
   });
   check("học sinh: mỗi dạng có mô tả ngắn", () =>
     [...sd.querySelectorAll("#mode-buttons .m-desc")].every(e => e.textContent.trim().length > 5));
-  check("học sinh: nhóm 'điền từ' xếp 2 cột", () => {
+  check("học sinh: nhóm 'nên làm trước' đủ 4 thẻ", () => {
     const g = sd.querySelectorAll("#mode-buttons .mode-grid")[0];
-    return g.classList.contains("g2") && g.children.length === 2 ? true : `${g.className} · ${g.children.length} thẻ`;
+    return g.children.length === 4 ? true : `${g.className} · ${g.children.length} thẻ`;
   });
   check("học sinh: nhóm 'các dạng khác' xếp 3 cột (3 trên, 2 dưới)", () => {
     const g = sd.querySelectorAll("#mode-buttons .mode-grid")[1];
@@ -1025,6 +1035,51 @@ HARD.unref && HARD.unref();
       return "OK";
     })()`);
     return r === "OK" ? true : r;
+  });
+
+  // ---- HAI DẠNG BÀI MỚI: GÕ TỪ THEO NGHĨA / THEO ĐỒNG NGHĨA ----
+  check("gõ từ theo NGHĨA: đề là nghĩa tiếng Việt, đáp án là mặt chữ tiếng Anh", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w1", term:"adapt", phonetic:"/x/",
+        word_senses:[{ id:"d1", word_id:"w1", part_of_speech:"verb", definition:"thích nghi",
+                       sort_order:0, word_synonyms:[{ synonym_text:"adjust" }] }] };
+      const it = buildChoiceItem(w, "meaning_type", [w]);
+      return it ? JSON.stringify({ k: it.kind, p: it.prompt, a: it.answer, h: it.hint, f: it.first }) : "null";
+    })()`);
+    if (r === "null") return "không dựng được đề";
+    const o = JSON.parse(r);
+    if (o.p !== "thích nghi") return "đề không phải nghĩa: " + o.p;
+    if (o.a !== "adapt") return "đáp án sai: " + o.a;
+    return o.h === 5 && o.f === "a" ? true : "gợi ý số chữ/chữ đầu sai";
+  });
+  check("gõ từ theo ĐỒNG NGHĨA: đề là từ cùng nghĩa, đáp án vẫn là từ đích", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w1", term:"adapt",
+        word_senses:[{ id:"d1", word_id:"w1", part_of_speech:"verb", definition:"thích nghi",
+                       sort_order:0, word_synonyms:[{ synonym_text:"adjust" }] }] };
+      const it = buildChoiceItem(w, "synonym_type", [w]);
+      return it ? it.prompt + "|" + it.answer : "null";
+    })()`);
+    return r === "adjust|adapt" ? true : "ra " + r;
+  });
+  check("từ CHƯA CÓ đồng nghĩa thì bỏ qua, không hỏi khống", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"w9", term:"lonely",
+        word_senses:[{ id:"d9", word_id:"w9", part_of_speech:"adj", definition:"cô đơn",
+                       sort_order:0, word_synonyms:[] }] };
+      return buildChoiceItem(w, "synonym_type", [w]) === null ? "OK" : "van dung de trong";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("hai dạng mới KHÔNG cần kho câu hỏi của thầy/cô", () => {
+    const r = S.win.eval(`JSON.stringify([MODES_V3.meaning_type.bank, MODES_V3.synonym_type.bank,
+                                          MODES_V3.meaning_type.type, MODES_V3.synonym_type.type])`);
+    return r === '[false,false,"typing","typing"]' ? true : "ra " + r;
+  });
+  check("mọi dạng GÕ đều đi qua chung một màn hình nhập", () => {
+    // Thêm dạng gõ mới mà quên nối vào đây thì câu hiện ra trắng trơn.
+    return /if \(def\.type === "typing"\) return renderTypingQuestion\(item\);/.test(S.src)
+      ? true : "vẫn chỉ nối riêng cloze_type — dạng gõ mới sẽ không vẽ được đề";
   });
 
   // ---- HỌC XONG BỘ THÌ ĐỪNG CÒN QUÁT "QUÁ HẠN" ----

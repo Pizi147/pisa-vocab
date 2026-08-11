@@ -148,6 +148,45 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       // ---- 4. Không có lỗi JS khi nạp ----
       ghi(`${nhan} — không lỗi JS`, loi.length === 0, loi.slice(0, 2).join(" | "));
 
+      // ---- 5. Các KHỐI BÊN TRONG (chỉ trang học sinh) ----
+      // Supabase giả trả rỗng nên không điều hướng sâu được; thay vào đó dựng
+      // đúng markup của các khối rồi ĐO. Thứ hay vỡ là CSS, không phải dữ liệu.
+      if (trang === "hoc-sinh.html") {
+        const xau = await page.evaluate(() => {
+          const khung = document.querySelector(".container") || document.body;
+          const thu = document.createElement("div");
+          thu.innerHTML = `
+            <div class="hai-nut-lon">
+              <button class="btn-green">🃏 Flashcard</button><button>✏️ Bài tập</button></div>
+            <div class="sc-acts">
+              <button class="btn-sm">Vào học →</button>
+              <button class="btn-sm btn-ghost sc-phu">🃏 Flashcard</button>
+              <button class="btn-sm btn-ghost sc-phu">✏️ Bài tập</button></div>
+            <div class="mode-grid g3">${Array.from({ length: 5 }, (_, i) => `
+              <button class="mode-card"><span class="m-ico">✍️</span>
+                <span class="m-name">Gõ từ theo đồng nghĩa</span>
+                <span class="m-desc">Nhìn từ cùng nghĩa, em tự viết ra từ</span>
+                <span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span></button>`).join("")}</div>`;
+          khung.appendChild(thu);
+          const w = document.documentElement.clientWidth, ra = [];
+          thu.querySelectorAll("*").forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0) return;
+            if (r.right > w + 1 || r.left < -1)
+              ra.push((el.className || el.tagName) + " → " + Math.round(r.right) + "px");
+            // nút phải đủ cao để ngón tay chạm trúng
+            if (el.tagName === "BUTTON" && r.height > 0 && r.height < 34)
+              ra.push((el.textContent || "").trim().slice(0, 16) + ` (cao ${Math.round(r.height)}px)`);
+          });
+          const tranNgang = document.documentElement.scrollWidth > w + 1;
+          thu.remove();
+          return { ra: [...new Set(ra)].slice(0, 4), tranNgang };
+        });
+        ghi(`${nhan} — khối nút/lưới dạng bài không vỡ`,
+            xau.ra.length === 0 && !xau.tranNgang,
+            xau.ra.join(" · ") + (xau.tranNgang ? " (trang tràn ngang)" : ""));
+      }
+
       await ctx.close();
     }
   }

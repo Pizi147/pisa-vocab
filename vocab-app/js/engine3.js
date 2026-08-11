@@ -137,9 +137,17 @@ const MODES_V3 = {
                       bank: true,  limited: true,  type: "typing"   },
   // ĐÃ BỎ (29/07/2026): synonym_mc "Đồng nghĩa theo câu" — xem V4-MIGRATION-1.sql.
   // perSense: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu, kèm loại từ.
-  listen_type:      { label: "Nghe rồi viết", icon: "🎧", group: "other",
+  // "uu-tien" = nhóm trên cùng: những dạng bắt em TỰ NHỚ RA MẶT CHỮ, sát đề thi
+  // nhất. "other" = luyện thêm cho nhớ lâu. Xem openModePicker để biết cách xếp.
+  meaning_type:     { label: "Gõ từ theo nghĩa", icon: "✍️", group: "cloze",
+                      desc: "Nhìn nghĩa tiếng Việt, em tự viết ra từ",
+                      bank: false, limited: false, type: "typing", perSense: true },
+  listen_type:      { label: "Nghe rồi viết", icon: "🎧", group: "cloze",
                       desc: "Máy đọc từ, em viết lại — luyện nghe",
                       bank: false, limited: false, type: "listen"   },
+  synonym_type:     { label: "Gõ từ theo đồng nghĩa", icon: "🔁", group: "other",
+                      desc: "Nhìn từ cùng nghĩa, em tự viết ra từ",
+                      bank: false, limited: false, type: "typing", perSense: true },
   meaning_mc:       { label: "Chọn nghĩa đúng", icon: "💡", group: "other",
                       desc: "Nhìn từ, chọn nghĩa tiếng Việt",
                       bank: false, limited: false, type: "choice", perSense: true },
@@ -535,6 +543,26 @@ function buildChoiceItem(w, mode, allWords) {
              prompt: termWithPos(w.term, se.pos), options,
              hintDef: se.def || "",
              correct: options.indexOf(normalizeOptions([correct], "lower")[0]) };
+  }
+
+  // GÕ TỪ THEO NGHĨA / THEO ĐỒNG NGHĨA: cho gợi ý rồi bắt em tự viết ra mặt chữ.
+  // Khó hơn hẳn dạng trắc nghiệm cùng nội dung (chọn nghĩa / chọn đồng nghĩa) vì
+  // không có 4 phương án để loại trừ — đây mới là thứ đi thi cần.
+  // KHÔNG cần kho câu: gợi ý lấy thẳng từ nghĩa và từ đồng nghĩa đã nhập sẵn.
+  if (mode === "meaning_type" || mode === "synonym_type") {
+    const need = mode === "synonym_type" ? "syn" : "def";
+    const se = w._sense || sensesOf(w, need)[0];
+    if (!se) return null;
+    // Từ chưa có đồng nghĩa thì bỏ qua chứ không hỏi khống — thà ít câu còn hơn
+    // đưa em một đề trống không trả lời được.
+    const goiY = mode === "synonym_type"
+      ? (se.syns && se.syns.length ? se.syns[Math.floor(Math.random() * se.syns.length)] : null)
+      : (se.def || null);
+    if (!goiY) return null;
+    return { word_id: w.id, term: w.term, kind: mode, question_id: null,
+             sense_id: se.sense_id || null, pos: se.pos || "",
+             answer: w.term, prompt: goiY, meaning: se.def || "",
+             hint: w.term.length, first: w.term[0] };
   }
 
   // NGHE → VIẾT LẠI: máy đọc từ, học sinh gõ lại. KHÔNG cần kho câu.
