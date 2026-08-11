@@ -97,7 +97,9 @@
       <button class="btn-ghost btn-sm" onclick="showHome()">← Trang chủ</button>
       <h1 id="set-title" style="margin-top:12px"></h1>
       <p class="muted" id="set-desc"></p>
-      <div style="margin:10px 0 18px">
+      <!-- Hai lối vào chính của một bộ từ. Mỗi nút chiếm đúng NỬA hàng và tràn
+           hết chiều ngang: đây là việc em vào đây để làm, không phải nút phụ. -->
+      <div class="hai-nut-lon">
         <button class="btn-green" onclick="openFlashcardPicker()">🃏 Flashcard</button>
         <button onclick="openModePicker()">✏️ Bài tập</button>
       </div>
@@ -356,8 +358,10 @@
           ${st.total ? `<div class="sc-bar">${memoryBarHtml(pct)}</div>` : ""}
           <div class="sc-acts">
             <button class="btn-sm" onclick="openSet('${s.id}')">${doneSet ? "Xem lại" : notStarted ? "Bắt đầu học" : "Vào học"} →</button>
-            <button class="btn-icon btn-sm" data-tip="Học bằng thẻ lật" onclick="quickFlashcard('${s.id}')">🃏</button>
-            <button class="btn-icon btn-sm" data-tip="Làm bài tập" onclick="quickExercise('${s.id}')">✏️</button>
+            <!-- Có CHỮ chứ không chỉ mỗi biểu tượng: hai icon trần khiến em phải
+                 đoán, mà trên điện thoại lại không có tooltip để rê chuột xem. -->
+            <button class="btn-sm btn-ghost sc-phu" onclick="quickFlashcard('${s.id}')">🃏 Flashcard</button>
+            <button class="btn-sm btn-ghost sc-phu" onclick="quickExercise('${s.id}')">✏️ Bài tập</button>
           </div></div>`;
       };
       let html = "";
@@ -723,19 +727,22 @@
           <div class="kpi ${avg >= 70 ? "good" : avg >= 40 ? "ok" : "bad"}"><div class="k-val">${avg}%</div><div class="k-lab">Mức thuộc TB</div><div class="k-sub">của mục này</div></div>
           <div class="kpi ${weak ? "bad" : "good"}"><div class="k-val">${weak}</div><div class="k-lab">Từ còn yếu</div><div class="k-sub">dưới 50%</div></div>
         </div>
-        <div class="toolbar" style="margin-top:6px">
-          <button class="btn-green btn-sm" onclick="startReviewUI('${curReviewBucket}')">✏️ Làm bài mục này</button>
-          <button class="btn-ghost btn-sm" onclick="openReviewFlashcards('${curReviewBucket}')">🃏 Flashcard mục này</button>
-          <span class="spacer"></span>
-          <label class="muted" style="display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem">
-            <input type="checkbox" id="rl-weak" onchange="renderReviewList()"> Chỉ hiện từ còn yếu</label>
+        <!-- Hai việc em vào đây để làm — mỗi nút chiếm đúng nửa hàng.
+             ĐÃ BỎ ô "Chỉ hiện từ còn yếu": ô chỉ số "Từ còn yếu" ngay trên đã nói
+             con số đó rồi, còn lọc bớt danh sách chỉ khiến em tưởng mất từ. -->
+        <div class="hai-nut-lon" style="margin-top:6px">
+          <button class="btn-green" onclick="startReviewUI('${curReviewBucket}')">✏️ Làm bài mục này</button>
+          <button class="btn-ghost" onclick="openReviewFlashcards('${curReviewBucket}')">🃏 Flashcard mục này</button>
         </div>`;
       renderReviewList();
     }
     function renderReviewList() {
       const words = (curBuckets?.[curReviewBucket]) || [];
       const cfg = V3_CONFIG || V3_DEFAULTS;
-      const onlyWeak = document.getElementById("rl-weak")?.checked;
+      // Ô lọc "chỉ hiện từ còn yếu" đã bỏ — giữ biến ở false để phần lọc bên
+      // dưới không phải sửa, và để nếu sau này PG muốn bật lại thì chỉ cần trả
+      // ô chọn đó về là chạy ngay.
+      const onlyWeak = false;
       const list = words
         .map(w => ({ w, pct: memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark) }))
         .filter(x => !onlyWeak || x.pct < 50)
@@ -939,21 +946,28 @@
         }
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
-        return `<button class="mode-card${m.group === "cloze" ? " primary" : ""}${locked ? " locked" : ""}" onclick="startMode('${k}')">
+        return `<button class="mode-card${UU_TIEN.includes(k) ? " primary" : ""}${locked ? " locked" : ""}" onclick="startMode('${k}')">
           <span class="m-ico">${m.icon}</span>
           <span class="m-name">${esc(m.label)}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
           <span class="m-status">${status}</span>${cancel}</button>`;
       };
-      const all = Object.entries(MODES_V3);
+      // THỨ TỰ CỐ ĐỊNH, không để phụ thuộc thứ tự khai báo trong MODES_V3.
+      // Nhóm trên = 4 dạng bắt em TỰ NHỚ RA MẶT CHỮ (sát đề thi nhất) — đây là
+      // thứ nên khuyên em làm trước. Nhóm dưới = luyện thêm; hai dạng ĐỒNG NGHĨA
+      // xếp sát nhau, hai dạng NỐI xếp sát nhau, để mắt không phải nhảy qua lại.
+      const UU_TIEN = ["cloze_mc", "cloze_type", "meaning_type", "listen_type"];
+      const KHAC    = ["meaning_mc", "synonym_pick_mc", "synonym_type",
+                       "matching_meaning", "matching_synonym"];
+      const lay = ds => ds.filter(k => MODES_V3[k]).map(k => [k, MODES_V3[k]]);
       const sec = (title, hint, items) => !items.length ? "" : `
         <div class="mode-sec">
           <div class="mode-sec-title"><b>${title}</b><span class="muted">${hint}</span></div>
           <div class="mode-grid ${items.length >= 3 ? "g3" : "g2"}">${items.map(card).join("")}</div>
         </div>`;
       document.getElementById("mode-buttons").innerHTML =
-        sec("✍️ Điền từ vào câu", "dùng câu thật thầy/cô soạn — sát đề thi nhất", all.filter(([, m]) => m.group === "cloze")) +
-        sec("🎯 Các dạng khác", "luyện thêm cho nhớ lâu, không giới hạn lượt", all.filter(([, m]) => m.group !== "cloze"));
+        sec("⭐ Nên làm trước", "em tự viết ra từ — sát đề thi nhất", lay(UU_TIEN)) +
+        sec("🎯 Các dạng khác", "luyện thêm cho nhớ lâu", lay(KHAC));
     }
     async function cancelRound(sessionId, mode) {
       if (!await confirmBox({ title: "Hủy lượt đang làm dở?", danger: true, okText: "Hủy lượt",
@@ -1473,7 +1487,9 @@
         `${def.label || ""} — ${roundLabel}câu ${i + 1}/${items.length}`;
       document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
       if (def.type === "matching") return renderMatchingGroup(item);
-      if (item.kind === "cloze_type") return renderTypingQuestion(item);
+      // Mọi dạng GÕ dùng chung một màn hình nhập (cloze_type, meaning_type,
+      // synonym_type) — khác nhau chỉ ở dòng đề, xử lý bên trong hàm đó.
+      if (def.type === "typing") return renderTypingQuestion(item);
       if (item.kind === "listen_type") return renderListenQuestion(item);
       let promptHtml;
       // Từ đa nghĩa đã có loại từ ghi ngay trong ngoặc — vậy là đủ, không cần nhắc thêm.
@@ -1544,8 +1560,12 @@
     function renderTypingQuestion(item) {
       document.getElementById("session-area").innerHTML = `
         <div class="card">
-          <p style="font-size:1.12rem;line-height:1.9">${esc(item.prompt)}</p>
-          <p class="muted">Gõ từ đúng vào chỗ trống:</p>
+          ${item.kind === "cloze_type"
+            ? `<p style="font-size:1.12rem;line-height:1.9">${esc(item.prompt)}</p>
+               <p class="muted">Gõ từ đúng vào chỗ trống:</p>`
+            : `<h2 class="q-term">${esc(item.prompt)}</h2>
+               <p class="muted">${item.kind === "synonym_type"
+                 ? "Gõ từ ĐỒNG NGHĨA với từ trên:" : "Gõ từ tiếng Anh có nghĩa trên:"}</p>`}
         </div>
         <div class="type-box">
           <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"

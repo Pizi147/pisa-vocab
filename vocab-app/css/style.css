@@ -1964,3 +1964,48 @@ html.light .cta-main.done { color: #fff; }
     background: none; border: 0; box-shadow: none; padding: 0; min-width: 0;
   }
 }
+
+/* ============ HAI NÚT LỚN NẰM CẠNH NHAU (mỗi nút nửa hàng) ============ */
+/* Dùng cho những chỗ em chỉ có ĐÚNG hai lựa chọn: Flashcard hay Bài tập.
+   Cho tràn hết chiều ngang và chia đôi — đây là việc chính của màn hình đó,
+   không phải nút phụ nép một góc. Trên điện thoại xếp dọc cho dễ chạm. */
+.hai-nut-lon { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: 10px 0 18px; }
+.hai-nut-lon > button { width: 100%; margin: 0; padding: 14px 12px; font-size: 1rem; }
+@media (max-width: 560px) {
+  .hai-nut-lon { grid-template-columns: 1fr; gap: var(--s-2); }
+  .hai-nut-lon > button { padding: 13px 10px; font-size: .95rem; }
+}
+
+/* Nút phụ trong THẺ bộ từ: rộng và có chữ, nhưng vẫn nhỏ hơn nút "Vào học"
+   để không tranh mất chỗ của việc chính. */
+.sc-acts .sc-phu { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 560px) {
+  .sc-acts { flex-wrap: wrap; }
+  .sc-acts .sc-phu { flex: 1 1 calc(50% - var(--s-2)); }
+}
+
+/* ============ LƯỚI DẠNG BÀI: HÀNG CUỐI LUÔN CÂN GIỮA ============ */
+/* CSS Grid xếp thẻ vào cột cố định, nên hàng cuối thiếu thẻ là bị dồn sang trái
+   (5 thẻ trên 3 cột → hàng cuối 2 thẻ lệch hẳn về bên trái, nhìn như vỡ).
+   Chuyển sang flex-wrap: mỗi hàng tự căn giữa, kể cả hàng cuối lẻ thẻ.
+   Đặt CUỐI FILE để đè lên phần .mode-grid khai báo phía trên. */
+.mode-grid, .mode-grid.g2, .mode-grid.g3 {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 16px; grid-template-columns: none;
+}
+.mode-grid > .mode-card { flex: 0 1 240px; max-width: 260px; }
+/* thẻ lẻ cuối hàng không cần luật riêng nữa — flex tự căn giữa */
+.mode-grid.g3 > .mode-card:last-child:nth-child(odd) { grid-column: auto; width: auto; }
+
+@media (max-width: 560px) {
+  /* Màn hẹp: hai thẻ một hàng, chia đều phần còn lại. Không để thẻ co xuống
+     dưới ~140px vì tên dạng bài sẽ bị bẻ đôi thành hai dòng khó đọc. */
+  .mode-grid { gap: 10px; }
+  .mode-grid > .mode-card { flex: 1 1 calc(50% - 10px); min-width: 140px; max-width: none; }
+}
+
+/* Nút trong THẺ bộ từ: nới cho dễ chạm. Đo bằng Chromium ở cỡ điện thoại thì
+   chúng chỉ cao 31-33px — ngón tay bấm hay trượt. Nới lên ~40px, vẫn để nút
+   "Vào học" chiếm phần lớn chiều ngang nên thứ tự ưu tiên không đổi. */
+.sc-acts > button { padding: 10px 14px; min-height: 40px; }
+.sc-acts > button:first-child { flex: 1 1 auto; font-weight: 700; }
