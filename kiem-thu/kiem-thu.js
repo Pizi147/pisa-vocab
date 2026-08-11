@@ -1037,6 +1037,47 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  // ---- DẠNG BÀI MỞ DẦN THEO MỨC THUỘC ----
+  // Dựng một từ đủ dữ liệu rồi ép mức thuộc cao/thấp, xem sinh ra dạng gì.
+  const tuThu = (stage, fod) => `{
+    id: "wT", term: "adapt", _srs: { stage: ${stage}, correct_days: ${stage}, lapses: 0 },
+    _fodResults: ${JSON.stringify(fod)}, _mark: false,
+    questions: [{ id:"qT", word_id:"wT", kind:"cloze_mc", is_active:true,
+                  content:{ sentence:"Animals must adapt to survive.", answer:"adapt" } }],
+    word_senses: [{ id:"dT", word_id:"wT", part_of_speech:"verb", definition:"thích nghi",
+                    sort_order:0, word_synonyms:[{ synonym_text:"adjust" }] }] }`;
+  const dangSinhRa = (stage, fod) => S.win.eval(`(function(){
+    const cfg = V3_CONFIG || V3_DEFAULTS;
+    const w = ${tuThu(stage, fod)};
+    const ra = new Set();
+    // chạy nhiều lần vì thứ tự dạng được xáo trộn ngẫu nhiên
+    for (let i = 0; i < 60; i++)
+      buildReviewItems(w, [w], {}, cfg, 3).forEach(it => ra.add(it.kind));
+    return [...ra].join(",");
+  })()`);
+
+  check("mới học (mức thấp): CHỈ ra dạng trắc nghiệm, không có tự gõ / đồng nghĩa", () => {
+    const k = dangSinhRa(1, [false, false, false]).split(",").filter(Boolean);
+    const cam = k.filter(x => /_type$/.test(x) || /synonym/.test(x));
+    return cam.length ? "còn ra dạng khó: " + cam.join(", ") : (k.length ? true : "không sinh ra dạng nào");
+  });
+  check("bậc 3 trở lên: mở thêm dạng ĐỒNG NGHĨA, nhưng vẫn chưa cho tự gõ", () => {
+    const k = dangSinhRa(3, [true, false, true, false]).split(",").filter(Boolean);
+    if (!k.includes("synonym_pick_mc")) return "chưa mở dạng đồng nghĩa: " + k.join(", ");
+    const go = k.filter(x => /_type$/.test(x));
+    return go.length ? "đã cho tự gõ quá sớm: " + go.join(", ") : true;
+  });
+  check("mức thuộc cao (>=75%): mới cho các dạng TỰ GÕ", () => {
+    const k = dangSinhRa(5, [true, true, true, true, true, true]).split(",").filter(Boolean);
+    return k.some(x => /_type$/.test(x)) ? true : "mức cao rồi vẫn không có dạng tự gõ: " + k.join(", ");
+  });
+  check("bài ôn KHÔNG BAO GIỜ có dạng nghe rồi viết", () => {
+    for (const [st, fod] of [[1, [false]], [3, [true, false]], [5, [true, true, true, true, true, true]]]) {
+      if (dangSinhRa(st, fod).split(",").includes("listen_type")) return "bậc " + st + " vẫn ra dạng nghe";
+    }
+    return true;
+  });
+
   // ---- HAI DẠNG BÀI MỚI: GÕ TỪ THEO NGHĨA / THEO ĐỒNG NGHĨA ----
   check("gõ từ theo NGHĨA: đề là nghĩa tiếng Việt, đáp án là mặt chữ tiếng Anh", () => {
     const r = S.win.eval(`(function(){

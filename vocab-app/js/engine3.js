@@ -1034,15 +1034,38 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
   // Ôn tập chỉ 1-2 câu/từ nên không bung hết mọi nghĩa như lúc học bộ; thay vào đó
   // BỐC NGẪU NHIÊN 1 nghĩa (kèm loại từ) để lâu dài em vẫn gặp đủ các nghĩa.
   const autoGen = k => () => {
-    const need = k === "synonym_pick_mc" ? "syn" : "def";
+    const need = /synonym/.test(k) ? "syn" : "def";
     const senses = sensesOf(w, need);
     if (!senses.length) return null;
     const se = senses[Math.floor(Math.random() * senses.length)];
     return buildChoiceItem({ ...w, _sense: se }, k, all);
   };
+  // ============================================================
+  // DẠNG BÀI MỞ DẦN THEO MỨC THUỘC (PG chốt 08/2026)
+  // ============================================================
+  // Trước đây mọi từ đều có thể ra mọi dạng, kể cả từ em vừa gặp lần đầu — em
+  // gặp ngay "tự gõ" khi còn chưa nhớ mặt chữ thì chỉ thấy nản chứ không học được.
+  // Nay mở dần:
+  //   • Mới học      → chỉ TRẮC NGHIỆM (điền từ vào câu · chọn nghĩa)
+  //   • Bậc 3+ hoặc >=60% → thêm dạng ĐỒNG NGHĨA
+  //   • >=75%        → mới thêm các dạng TỰ GÕ (khó nhất, không có gợi ý)
+  // Riêng "Nghe rồi viết" KHÔNG bao giờ vào bài ôn: nó cần tai nghe và chỗ yên
+  // tĩnh, mà bài ôn hằng ngày em hay làm tranh thủ. Muốn luyện nghe thì vào bộ
+  // từ chọn riêng dạng đó.
+  const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75, BAC_DONG_NGHIA = 3;
+  const mucThuoc = memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark);
+  const bac = (w._srs && w._srs.stage) || 0;
+  const choDongNghia = bac >= BAC_DONG_NGHIA || mucThuoc >= NGUONG_DONG_NGHIA;
+  const choTuGo = mucThuoc >= NGUONG_TU_GO;
+
   const gens = [
-    ...shuffle([bankGen("cloze_mc", false), bankGen("cloze_type", false),
-                autoGen("meaning_mc"), autoGen("synonym_pick_mc")]),
+    ...shuffle([
+      bankGen("cloze_mc", false),
+      autoGen("meaning_mc"),
+      ...(choDongNghia ? [autoGen("synonym_pick_mc")] : []),
+      ...(choTuGo ? [bankGen("cloze_type", false), autoGen("meaning_type")] : []),
+      ...(choTuGo && choDongNghia ? [autoGen("synonym_type")] : [])
+    ]),
     bankGen("cloze_mc", true)
   ];
   for (const distinct of [true, false]) {

@@ -343,8 +343,15 @@
           : left <= 3 ? `<span class="badge orange">⏰ Còn ${left} ngày</span>`
           : `<span class="badge">⏰ ${fmtDate(s._deadline)}</span>`;
         // Một dòng số liệu duy nhất, ngắn gọn — bỏ hết chữ thừa
+        // Số từ đã học là thứ em nhìn đầu tiên để biết còn nợ bao nhiêu — cho hẳn
+        // thành badge có màu. CHỈ 100% mới được xanh: học 29/30 vẫn là chưa xong,
+        // tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
+        const daHoc = st.total - st.unfinished;
+        const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
+        const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
         const soLieu = st.total
-          ? `<b>${st.total - st.unfinished}</b>/${st.total} từ đã học · <b>${st.mastered}</b> đã thuộc`
+          ? `<span class="badge ${mauHoc} sc-daHoc">${daHoc}/${st.total} từ đã học</span>
+             <span class="muted">· <b>${st.mastered}</b> đã thuộc</span>`
           : "chưa có từ nào";
         const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",
                      stillDue ? "sc-late" : ""].filter(Boolean).join(" ");
@@ -1618,6 +1625,7 @@
       banner.style.cssText = "text-align:center;margin-top:14px";
       banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${esc(item.answer)}</b></span></p>
         ${skipped ? "" : `<p class="muted">Em đã gõ: <b>${esc(typed)}</b></p>`}
+        ${xemDayDu(item)}
         <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
         <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
       area.appendChild(banner);
@@ -1626,6 +1634,38 @@
       const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
       document.getElementById("btn-next").onclick = proceed;
       window._reviewProceed = proceed;
+    }
+
+
+    // ============================================================
+    // SAI RỒI THÌ CHO XEM ĐỦ — tất cả nghĩa / tất cả từ đồng nghĩa
+    // ============================================================
+    // Từ đa nghĩa hay bị oan: em chọn một nghĩa ĐÚNG nhưng của nghĩa khác, hệ
+    // thống vẫn tính sai. Chỉ hiện mỗi "đáp án đúng" thì em không hiểu vì sao,
+    // và lần sau vẫn sai y hệt. Hiện đủ mọi nghĩa (kèm loại từ) để em thấy ngay
+    // từ này còn mang nghĩa nào nữa.
+    // Bài hỏi ĐỒNG NGHĨA thì liệt kê đồng nghĩa của TỪNG nghĩa, vì đồng nghĩa
+    // gắn theo nghĩa chứ không theo từ.
+    function xemDayDu(item) {
+      const kho = (curBundle && curBundle.all) || (curBuckets && curBuckets.all) || [];
+      const w = kho.find(x => x.id === item.word_id);
+      const senses = (w && w.word_senses) || [];
+      if (!senses.length) return "";
+      const laDongNghia = /synonym/.test(item.kind || "");
+      const dong = senses.map(se => {
+        const pos = se.part_of_speech ? `<span class="pos">(${esc(se.part_of_speech)})</span> ` : "";
+        if (laDongNghia) {
+          const sy = (se.word_synonyms || []).map(x => `<span class="badge blue">${esc(x.synonym_text)}</span>`).join(" ");
+          return `<div class="sense-line">${pos}${esc(se.definition || "")}
+                   <div style="margin-top:3px">${sy || "<span class='muted'>chưa có từ đồng nghĩa</span>"}</div></div>`;
+        }
+        return `<div class="sense-line">${pos}${esc(se.definition || "")}</div>`;
+      }).join("");
+      return `<div class="card xem-du">
+        <div class="xd-tu">${esc(w.term)}${w.phonetic ? ` <span class="muted">${esc(w.phonetic)}</span>` : ""}</div>
+        <div class="muted" style="font-size:.82rem;margin-bottom:6px">${
+          laDongNghia ? "Tất cả từ đồng nghĩa của từ này" : `Tất cả ${senses.length} nghĩa của từ này`}</div>
+        ${dong}</div>`;
     }
 
     // ----- Nhóm nối từ (nối từ-nghĩa / nối từ-đồng nghĩa) -----
@@ -1700,6 +1740,7 @@
         const banner = document.createElement("div");
         banner.style.cssText = "text-align:center;margin-top:14px";
         banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${correctText}</b></span></p>
+          ${xemDayDu(item)}
           <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
           <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
         area.appendChild(banner);
