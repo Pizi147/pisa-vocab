@@ -168,6 +168,11 @@ Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng 
 - **Không thêm câu hướng dẫn thừa** trên giao diện. PG đã yêu cầu xoá bớt một lần.
 - **Không tự đẩy file lên Google Drive.**
 - **Không nhắc lại** chuyện âm thanh của dạng bài nghe→viết (đã xong, PG bảo thôi).
+- **KHÔNG tự tạo pull request.** Làm xong thì commit + đẩy lên nhánh rồi dừng.
+  Chỉ tạo PR khi PG nói rõ "cho tôi pull request" — khi đó PR gom TẤT CẢ commit
+  từ sau lần merge gần nhất (git tự loại phần đã merge, không lo trùng).
+  Mỗi lần đẩy, **báo cho PG biết nhánh đang có bao nhiêu commit chưa merge** —
+  đã có lần để dồn 11 commit mới gộp một PR, PG không nắm được tình hình.
 - Ưu tiên **gọn gàng, ít cú bấm**. PG nhiều lần yêu cầu bỏ những thứ thừa
   (nút gập/mở khi chỉ xem 1 mục, badge lặp thông tin, v.v.).
 
