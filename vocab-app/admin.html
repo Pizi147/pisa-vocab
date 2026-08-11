@@ -421,6 +421,7 @@
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive."></textarea>
         <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
         <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa</button>
+        <button class="btn-ghost" onclick="panelXepNghia()">🎯 Xếp câu cũ vào đúng nghĩa</button>
         <button class="btn-ghost" onclick="bankPreview()">👁 Phân tích & xem trước</button>
         <button onclick="bankSave()">💾 Lưu các câu hợp lệ</button>
         <div id="bk-preview" style="margin-top:10px"></div>
@@ -1153,11 +1154,14 @@
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
         // Danh sách nghĩa — để biết từ nào ĐA NGHĨA và nghĩa nào chưa có câu riêng
-        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id").order("id"))
+        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id,definition,part_of_speech").order("id"))
       ]);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
-      const demNghia = {};
-      (dsNghia || []).forEach(d => { demNghia[d.word_id] = (demNghia[d.word_id] || 0) + 1; });
+      const demNghia = {}, nghiaTheoTu = {};
+      (dsNghia || []).forEach(d => {
+        demNghia[d.word_id] = (demNghia[d.word_id] || 0) + 1;
+        (nghiaTheoTu[d.word_id] = nghiaTheoTu[d.word_id] || []).push(d);
+      });
       const srs = (srsAll || []).filter(s => s.stage > 0 && !s.is_retired);
       _acClasses = cls || [];
       // Sĩ số từng lớp (chỉ tính học sinh đang hoạt động) — làm MẪU SỐ cho dòng
@@ -1331,6 +1335,9 @@
           if (senseCoCau.has(d.id)) return;
           const w = wName[d.word_id];
           if (!w || !demNghia[d.word_id] || demNghia[d.word_id] < 2) return;   // chỉ xét từ ĐA NGHĨA
+          // Bỏ qua từ chỉ khác TỪ LOẠI (collapse: "sự sụp đổ" / "sụp đổ") — máy
+          // tự gắn được theo ngữ cảnh, báo lên chuông chỉ làm nhiễu việc thật.
+          if (kieuDaNghia(nghiaTheoTu[d.word_id] || []) === "khac-tu-loai") return;
           (thieuTheoBo[w.set_id] = thieuTheoBo[w.set_id] || []).push(w.term);
         });
         Object.entries(thieuTheoBo).forEach(([setId, tu]) => {
@@ -3864,6 +3871,91 @@
     };
 
     // ============================================================
+    // 🎯 XẾP CÂU CŨ VÀO ĐÚNG NGHĨA
+    // ============================================================
+    // Hàng trăm câu đã lưu từ trước đều chưa gắn nghĩa. Gán tay từng câu thì quá
+    // lâu, nên máy ĐOÁN TRƯỚC (xem doanNghiaChoCau trong engine3) rồi thầy/cô chỉ
+    // việc duyệt. Hai mức tin cậy:
+    //   • "chắc"  — câu trùng câu ví dụ của một nghĩa. Áp hàng loạt được.
+    //   • "khá"   — từ loại suy từ ngữ cảnh khớp đúng một nghĩa. Nên liếc qua.
+    // Câu máy chịu thua thì để thầy/cô bấm chọn, mỗi nghĩa một nút.
+    //
+    // KHÔNG tự lưu bất cứ gì khi mở màn này — chỉ lưu khi bấm nút.
+    let _xepNghia = [];
+    function panelXepNghia() {
+      const sid = document.getElementById("bk-set").value;
+      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
+
+      _xepNghia = [];
+      bankWords.forEach(w => {
+        const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        if (ds.length < 2) return;                       // từ một nghĩa: không cần gắn
+        (w.questions || []).forEach(q => {
+          if (q.sense_id) return;                        // đã gắn rồi thì thôi
+          const cau = q.content?.sentence || "";
+          _xepNghia.push({ q, w, ds, doan: doanNghiaChoCau(cau, q.content?.answer, ds) });
+        });
+      });
+
+      if (!_xepNghia.length)
+        return toast("Mọi câu của từ đa nghĩa trong bộ này đã được gắn nghĩa 👍");
+
+      const soChac = _xepNghia.filter(x => x.doan?.mucDo === "chac").length;
+      const soKha  = _xepNghia.filter(x => x.doan?.mucDo === "kha").length;
+      const soThua = _xepNghia.filter(x => !x.doan).length;
+
+      moPanel("🎯 Xếp câu cũ vào đúng nghĩa", `
+        <p class="muted"><b>${_xepNghia.length} câu</b> chưa gắn nghĩa ·
+          ${soChac} chắc chắn · ${soKha} khá chắc · ${soThua} máy chịu thua</p>
+        ${soChac ? `<button onclick="apMoiGoiYChac()">✅ Áp dụng ${soChac} gợi ý CHẮC CHẮN</button>` : ""}
+        <div id="xn-ds">${_xepNghia.map((x, i) => xnDong(x, i)).join("")}</div>`, { rong: true });
+    }
+
+    function xnDong(x, i) {
+      const d = x.doan;
+      const nhan = !d ? `<span class="badge">máy chịu thua — chọn giúp</span>`
+        : d.mucDo === "chac" ? `<span class="badge green" data-tip="${esc(d.viDo)}">chắc chắn</span>`
+        : `<span class="badge orange" data-tip="${esc(d.viDo)}">khá chắc</span>`;
+      return `<div class="xn-dong" data-xn="${i}">
+        <div class="xn-dau"><b>${esc(x.w.term)}</b> ${nhan}</div>
+        <div class="xn-cau">"${esc(x.q.content?.sentence || "")}"</div>
+        <div class="xn-nut">${x.ds.map(se => `
+          <button class="btn-sm ${d && d.sense_id === se.id ? "" : "btn-ghost"}"
+                  onclick="ganNghiaCho(${i}, '${se.id}')">
+            ${se.part_of_speech ? "(" + esc(se.part_of_speech) + ") " : ""}${esc((se.definition || "").slice(0, 34))}
+          </button>`).join("")}</div>
+      </div>`;
+    }
+
+    async function ganNghiaCho(i, senseId) {
+      const x = _xepNghia[i];
+      if (!x) return;
+      const { error } = await sb.from("questions").update({ sense_id: senseId }).eq("id", x.q.id);
+      if (error) return toast("Không lưu được: " + error.message, true);
+      x.q.sense_id = senseId;                       // cập nhật ngay tại chỗ, khỏi tải lại cả bộ
+      const el = document.querySelector(`[data-xn="${i}"]`);
+      if (el) { el.classList.add("xn-xong"); el.querySelector(".xn-nut").innerHTML = "<span class='badge green'>✔ đã gắn</span>"; }
+      toast("Đã gắn nghĩa cho câu này");
+    }
+
+    async function apMoiGoiYChac() {
+      const ds = _xepNghia.map((x, i) => ({ x, i })).filter(o => o.x.doan?.mucDo === "chac" && !o.x.q.sense_id);
+      if (!ds.length) return toast("Không còn gợi ý chắc chắn nào", true);
+      if (!await confirmBox({ title: `Áp dụng ${ds.length} gợi ý chắc chắn?`, okText: "Áp dụng",
+        message: "Đây là các câu TRÙNG câu ví dụ của một nghĩa nên gần như không thể sai. Sửa lại từng câu sau vẫn được." })) return;
+      let ok = 0, hong = 0;
+      // ghi song song có trần để không bắn hàng trăm lệnh cùng lúc
+      await runPooled(ds, async o => {
+        const { error } = await sb.from("questions").update({ sense_id: o.x.doan.sense_id }).eq("id", o.x.q.id);
+        if (error) { hong++; return; }
+        o.x.q.sense_id = o.x.doan.sense_id; ok++;
+        const el = document.querySelector(`[data-xn="${o.i}"]`);
+        if (el) { el.classList.add("xn-xong"); el.querySelector(".xn-nut").innerHTML = "<span class='badge green'>✔ đã gắn</span>"; }
+      }, 8);
+      toast(hong ? `Đã gắn ${ok} câu, ${hong} câu lỗi` : `Đã gắn xong ${ok} câu 🎉`, !!hong);
+    }
+
+    // ============================================================
     // 🔀 TỪ ĐA NGHĨA — soát xem nghĩa nào chưa có câu hỏi riêng
     // ============================================================
     // Bảng questions có cột sense_id nhưng trước đây luôn để trống, nên câu
@@ -3881,16 +3973,25 @@
         const qs = (w.questions || []).filter(q => q.is_active);
         const chung = qs.filter(q => !q.sense_id).length;
         const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        return `<div class="dn-tu">
+        // collapse = "(n.) sự sụp đổ" + "(v.) sụp đổ" là MỘT nghĩa ở hai từ loại,
+        // không phải hai nghĩa. Báo đỏ "chưa có câu riêng" cho nó là báo động nhầm
+        // và bắt thầy/cô làm việc thừa.
+        const kieu = kieuDaNghia(ds);
+        const chiKhacTuLoai = kieu === "khac-tu-loai";
+        return `<div class="dn-tu${chiKhacTuLoai ? " dn-nhe" : ""}">
           <div class="dn-dau"><b>${esc(w.term)}</b>
-            <span class="badge">${ds.length} nghĩa</span>
-            ${chung ? `<span class="badge orange" data-tip="Câu chưa gắn nghĩa nào — có thể bị dùng để hỏi sai nghĩa">${chung} câu dùng chung</span>` : ""}
+            ${chiKhacTuLoai
+              ? `<span class="badge blue" data-tip="Cùng một nghĩa, chỉ khác từ loại — máy tự gắn được theo ngữ cảnh, không cần soạn câu riêng">chỉ khác từ loại</span>`
+              : `<span class="badge orange" data-tip="Các nghĩa mang sắc thái khác nhau — nên có câu riêng cho từng nghĩa">${ds.length} nghĩa khác nhau</span>`}
+            ${chung ? `<span class="badge ${chiKhacTuLoai ? "" : "orange"}" data-tip="Câu chưa gắn nghĩa nào">${chung} câu chưa gắn</span>` : ""}
           </div>
           ${ds.map(d => {
             const n = qs.filter(q => q.sense_id === d.id).length;
             return `<div class="dn-nghia">
               <span>${d.part_of_speech ? `<span class="pos">(${esc(d.part_of_speech)})</span> ` : ""}${esc(d.definition || "")}</span>
-              <span class="badge ${n ? "green" : "red"}">${n ? n + " câu riêng" : "chưa có câu riêng"}</span>
+              ${n ? `<span class="badge green">${n} câu riêng</span>`
+                  : chiKhacTuLoai ? `<span class="badge">dùng chung câu — không sao</span>`
+                  : `<span class="badge red">chưa có câu riêng</span>`}
             </div>`;
           }).join("")}
         </div>`;

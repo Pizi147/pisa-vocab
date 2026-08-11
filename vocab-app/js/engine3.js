@@ -586,7 +586,7 @@ function buildChoiceItem(w, mode, allWords) {
     // đáp án ở đầu câu → mọi phương án viết hoa; ở giữa câu → mọi phương án viết thường
     const capMode = sentence.trim().indexOf(c.answer) === 0 ? "cap" : "lower";
     const options = shuffle(normalizeOptions([c.answer, ...otherTerms()], capMode));
-    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, prompt, options,
+    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null, prompt, options,
              correct: options.indexOf(normalizeOptions([c.answer], capMode)[0]) };
   }
 
@@ -596,7 +596,7 @@ function buildChoiceItem(w, mode, allWords) {
     const sentence = c.sentence || "";
     const ans = String(c.answer || "");
     if (!ans) return null;
-    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id,
+    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
              prompt: sentence.replace(ans, "______"),
              answer: ans, hint: ans.length, first: ans[0] };
   }
@@ -1538,6 +1538,108 @@ async function loadMyProgress(student) {
              _mine: trongPhamVi.has(w.set_id) };
   });
   return { sets, rows, mySetIds: trongPhamVi, nhip: nhipHocTheoTuan(atts) };
+}
+
+// ============================================================
+// ĐOÁN CÂU HỎI ĐANG NÓI VỀ NGHĨA NÀO (cho từ đa nghĩa)
+// ============================================================
+// Bảng questions có cột sense_id nhưng hàng trăm câu cũ đều để trống, nên câu
+// "The army will attack at dawn" vẫn có thể bị dùng để hỏi nghĩa danh từ
+// "cuộc tấn công". Gán tay từng câu thì quá lâu.
+//
+// Có HAI tín hiệu đủ chắc để máy tự đoán:
+//   1. Câu TRÙNG với câu ví dụ của một nghĩa → chắc chắn là nghĩa đó. Riêng các
+//      câu do nút "Dựng câu từ ví dụ sẵn có" sinh ra đều rơi vào nhóm này.
+//   2. TỪ LOẠI suy từ ngữ cảnh: "the ___" là danh từ, "will ___" là động từ,
+//      "very ___" là tính từ. Chỉ nhận khi từ loại đoán được khớp với ĐÚNG MỘT
+//      nghĩa — hai nghĩa cùng từ loại thì máy không có cơ sở nào để chọn.
+//
+// Không đoán bừa: không đủ căn cứ thì trả null để thầy/cô tự quyết.
+const _POS_N = /^(n|noun|danh)/i, _POS_V = /^(v|verb|đph|động)/i;
+const _POS_ADJ = /^(adj|a|tính)/i, _POS_ADV = /^(adv|trạng)/i;
+function chuanPos(p) {
+  const t = String(p || "").trim();
+  if (_POS_N.test(t)) return "n";
+  if (_POS_V.test(t)) return "v";
+  if (_POS_ADJ.test(t)) return "adj";
+  if (_POS_ADV.test(t)) return "adv";
+  return "";
+}
+// Các từ đứng TRƯỚC đủ sức chỉ ra từ loại của từ ngay sau nó.
+const _TRUOC_N = new Set("a an the this that these those his her its their our my your some any each every another".split(" "));
+const _TRUOC_V = new Set("to will would can could may might must should shall do does did have has had let".split(" "));
+const _TRUOC_ADJ = new Set("very more most quite rather so too less least extremely fairly".split(" "));
+
+function doanTuLoaiTrongCau(cau, dapAn) {
+  const chu = String(cau || "").match(/[A-Za-z][A-Za-z'-]*/g) || [];
+  const i = chu.findIndex(t => t.toLowerCase() === String(dapAn || "").toLowerCase());
+  if (i < 0) return "";
+  const truoc = (chu[i - 1] || "").toLowerCase();
+  const sau = (chu[i + 1] || "").toLowerCase();
+  if (_TRUOC_ADJ.has(truoc)) return "adj";
+  if (_TRUOC_V.has(truoc)) return "v";
+  // "the ___ of", "an ___" → danh từ. Nhưng "the ___ population" thì từ đứng
+  // giữa mạo từ và danh từ lại là TÍNH TỪ, nên phải xét cả từ đứng sau.
+  if (_TRUOC_N.has(truoc)) return sau && !["of", "is", "was", "are", "were", "has", "have"].includes(sau) ? "adj" : "n";
+  if (/ly$/.test(String(dapAn))) return "adv";
+  return "";
+}
+
+// ============================================================
+// "ĐA NGHĨA" THẬT hay CHỈ KHÁC TỪ LOẠI?
+// ============================================================
+// collapse có 2 nghĩa: "(n.) sự sụp đổ" và "(v.) sụp đổ" — nhưng đó là MỘT nghĩa
+// ở hai từ loại, không phải hai nghĩa khác nhau. Bắt thầy/cô soạn câu riêng cho
+// từng cái là bắt làm việc thừa, và báo đỏ "chưa có câu riêng" là báo động nhầm.
+//
+// Khác hẳn với attack: "(n.) cuộc tấn công" và "(v.) tấn công, công kích" —
+// nghĩa động từ có thêm sắc thái "công kích" nên đây là đa nghĩa thật.
+//
+// Cách phân biệt: bỏ các tiền tố danh-từ-hoá tiếng Việt (sự, việc, cuộc…) rồi so
+// phần lõi. Lõi giống nhau = cùng nghĩa, chỉ khác từ loại.
+const _TIEN_TO_DANH_TU = /^(sự việc|sự|việc|cuộc|cái|người|tính|độ|sức|niềm|nỗi)\s+/;
+function loiNghia(def) {
+  let t = String(def || "").toLowerCase().trim()
+    .replace(/[.,;()]/g, " ").replace(/\s+/g, " ").trim();
+  // chỉ lấy phần trước dấu phẩy đầu tiên đã bị thay bằng khoảng trắng ở trên,
+  // nên so cả chuỗi; bỏ tiền tố danh từ hoá (có thể lặp: "sự việc học")
+  for (let i = 0; i < 2; i++) t = t.replace(_TIEN_TO_DANH_TU, "");
+  return t.trim();
+}
+// "mot-nghia" | "khac-tu-loai" (cùng nghĩa, khác từ loại) | "khac-nghia"
+function kieuDaNghia(senses) {
+  const ds = (senses || []).filter(x => x && x.id);
+  if (ds.length < 2) return "mot-nghia";
+  const pos = ds.map(d => chuanPos(d.part_of_speech));
+  // phải mỗi nghĩa một từ loại RÕ RÀNG và không trùng nhau
+  if (pos.some(p => !p) || new Set(pos).size !== pos.length) return "khac-nghia";
+  const loi = ds.map(d => loiNghia(d.definition));
+  return new Set(loi).size === 1 ? "khac-tu-loai" : "khac-nghia";
+}
+
+// Trả về { sense_id, mucDo: "chac" | "kha", viDo } hoặc null khi không đủ căn cứ.
+function doanNghiaChoCau(cau, dapAn, senses) {
+  const ds = (senses || []).filter(x => x && x.id);
+  if (ds.length < 2) return null;            // từ một nghĩa thì không có gì để đoán
+
+  // (1) trùng câu ví dụ — chắc chắn
+  const gon = t => String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const c = gon(cau);
+  const trung = ds.find(d => d.example_sentence && gon(d.example_sentence) === c);
+  if (trung) return { sense_id: trung.id, mucDo: "chac", viDo: "trùng câu ví dụ của nghĩa này" };
+
+  // (2) từ loại suy từ ngữ cảnh — chỉ nhận khi khớp đúng MỘT nghĩa
+  const pos = doanTuLoaiTrongCau(cau, dapAn);
+  if (!pos) return null;
+  const hop = ds.filter(d => chuanPos(d.part_of_speech) === pos);
+  if (hop.length !== 1) return null;
+  const ten = pos === "n" ? "danh từ" : pos === "v" ? "động từ" : pos === "adj" ? "tính từ" : "trạng từ";
+  // Từ chỉ khác TỪ LOẠI (cùng một nghĩa) thì đoán theo ngữ cảnh là chắc chắn:
+  // không có rủi ro chọn nhầm sang một nghĩa mang sắc thái khác.
+  const chac = kieuDaNghia(ds) === "khac-tu-loai";
+  return { sense_id: hop[0].id, mucDo: chac ? "chac" : "kha",
+           viDo: chac ? `cùng nghĩa, chỉ khác từ loại — ngữ cảnh cho thấy đây là ${ten}`
+                      : `ngữ cảnh cho thấy đây là ${ten}` };
 }
 
 // ============================================================

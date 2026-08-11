@@ -2090,6 +2090,51 @@ HARD.unref && HARD.unref();
     if (!d.querySelector("#tab-bank .crumbs")) return "kho câu hỏi thiếu breadcrumb";
     return true;
   });
+  // ---- 🎯 ĐOÁN NGHĨA CHO CÂU CŨ + PHÂN BIỆT ĐA NGHĨA THẬT ----
+  const _ds = (a, b) => JSON.stringify([
+    { id: "s1", part_of_speech: a[0], definition: a[1], example_sentence: a[2] || null },
+    { id: "s2", part_of_speech: b[0], definition: b[1], example_sentence: b[2] || null }]);
+
+  check("phân biệt: 'collapse' (sự sụp đổ / sụp đổ) là CÙNG nghĩa khác từ loại", () =>
+    A.win.eval(`kieuDaNghia(${_ds(["n", "sự sụp đổ"], ["v", "sụp đổ"])})`) === "khac-tu-loai"
+      ? true : "ra " + A.win.eval(`kieuDaNghia(${_ds(["n","sự sụp đổ"],["v","sụp đổ"])})`));
+  check("phân biệt: 'attack' (cuộc tấn công / tấn công, công kích) là ĐA NGHĨA thật", () =>
+    A.win.eval(`kieuDaNghia(${_ds(["n", "cuộc tấn công"], ["v", "tấn công, công kích"])})`) === "khac-nghia"
+      ? true : "coi nhầm là chỉ khác từ loại");
+  check("phân biệt: hai nghĩa CÙNG từ loại luôn là đa nghĩa thật", () =>
+    A.win.eval(`kieuDaNghia(${_ds(["n", "ngân hàng"], ["n", "bờ sông"])})`) === "khac-nghia");
+  check("đoán nghĩa: câu TRÙNG câu ví dụ thì chắc chắn", () => {
+    const r = A.win.eval(`JSON.stringify(doanNghiaChoCau("The attack failed.", "attack",
+      ${_ds(["n", "cuộc tấn công", "The attack failed."], ["v", "tấn công, công kích"])}))`);
+    const o = JSON.parse(r || "null");
+    return o && o.sense_id === "s1" && o.mucDo === "chac" ? true : "ra " + r;
+  });
+  check("đoán nghĩa: 'the ___ failed' → danh từ · 'will ___' → động từ", () => {
+    const n = JSON.parse(A.win.eval(`JSON.stringify(doanNghiaChoCau("The collapse was sudden.", "collapse",
+      ${_ds(["n", "sự sụp đổ"], ["v", "sụp đổ"])}))`) || "null");
+    const v = JSON.parse(A.win.eval(`JSON.stringify(doanNghiaChoCau("The bridge will collapse soon.", "collapse",
+      ${_ds(["n", "sự sụp đổ"], ["v", "sụp đổ"])}))`) || "null");
+    if (!n || n.sense_id !== "s1") return "không nhận ra danh từ";
+    if (!v || v.sense_id !== "s2") return "không nhận ra động từ";
+    // chỉ khác từ loại → phải là mức CHẮC, không phải "khá"
+    return n.mucDo === "chac" && v.mucDo === "chac" ? true : "mức tin cậy còn thấp dù chỉ khác từ loại";
+  });
+  check("đoán nghĩa: không đủ căn cứ thì trả null, KHÔNG đoán bừa", () => {
+    // hai nghĩa cùng là danh từ → ngữ cảnh không phân biệt được
+    const r = A.win.eval(`doanNghiaChoCau("He went to the bank.", "bank",
+      ${_ds(["n", "ngân hàng"], ["n", "bờ sông"])})`);
+    return r === null ? true : "vẫn đoán bừa: " + JSON.stringify(r);
+  });
+  check("màn xếp câu cũ: có nút mở và nút áp hàng loạt gợi ý chắc chắn", () => {
+    if (!/onclick="panelXepNghia\(\)"/.test(A.src)) return "thiếu nút mở";
+    return /function apMoiGoiYChac/.test(A.src) && /confirmBox/.test(A.src.match(/async function apMoiGoiYChac[\s\S]*?\n    \}/)?.[0] || "")
+      ? true : "áp hàng loạt mà không hỏi xác nhận";
+  });
+  check("màn xếp câu cũ: lệnh ghi PHẢI kiểm tra lỗi", () => {
+    const m = A.src.match(/async function ganNghiaCho[\s\S]*?\n    \}/);
+    return m && /if \(error\)/.test(m[0]) ? true : "ghi mà không hứng error";
+  });
+
   // ---- 🔀 GẮN CÂU HỎI VÀO ĐÚNG NGHĨA (từ đa nghĩa) ----
   await check("gắn nghĩa: từ đa nghĩa mới hiện ô chọn nghĩa, từ một nghĩa thì không", async () => {
     const r = await A.win.eval(`(async function(){

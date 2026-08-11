@@ -2039,3 +2039,17 @@ html.light .cta-main.done { color: #fff; }
   .bk-sense { max-width: 100%; }
   .dn-nghia { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
+
+/* ============ MÀN XẾP CÂU CŨ VÀO ĐÚNG NGHĨA ============ */
+.xn-dong { padding: 12px 14px; margin-bottom: 8px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.xn-dong.xn-xong { opacity: .55; }
+.xn-dau { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.xn-cau { margin: 6px 0 10px; font-style: italic; color: var(--muted); }
+/* Nút nghĩa xuống dòng thoải mái — nghĩa dài mà ép một hàng là bị cắt chữ */
+.xn-nut { display: flex; gap: 8px; flex-wrap: wrap; }
+.xn-nut > button { margin: 0; text-align: left; }
+
+/* Từ chỉ khác từ loại (collapse: sự sụp đổ / sụp đổ) — làm nhạt đi để mắt
+   dừng lại ở những từ đa nghĩa THẬT, thứ mới cần thầy/cô soạn câu riêng. */
+.dn-tu.dn-nhe { opacity: .72; }

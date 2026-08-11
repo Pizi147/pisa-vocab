@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 302 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 310 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**302 phép thử, phải đạt 302/302.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**310 phép thử, phải đạt 310/310.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 302 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 310 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -126,6 +126,17 @@ Có phép thử chặn điều này.
 - **Nghe rồi viết KHÔNG bao giờ** vào bài ôn (cần tai nghe, em hay làm tranh thủ).
 
 Có 4 phép thử canh — chúng chạy buildReviewItems 60 lần để vượt qua yếu tố ngẫu nhiên.
+
+### 4.5c. "Đa nghĩa" thật khác với "chỉ khác từ loại"
+`collapse` = "(n.) sự sụp đổ" + "(v.) sụp đổ" là **một nghĩa ở hai từ loại**, không
+phải hai nghĩa. Bắt soạn câu riêng cho từng cái là bắt làm việc thừa.
+`kieuDaNghia()` phân biệt bằng cách bỏ tiền tố danh-từ-hoá tiếng Việt (sự, việc,
+cuộc…) rồi so phần lõi. Lõi giống nhau = chỉ khác từ loại → máy tự gắn được theo
+ngữ cảnh, KHÔNG báo lên chuông.
+
+`doanNghiaChoCau()` đoán câu cũ thuộc nghĩa nào bằng 2 tín hiệu: trùng câu ví dụ
+(chắc chắn) và từ loại suy từ ngữ cảnh ("the ___" → danh từ, "will ___" → động từ).
+Không đủ căn cứ thì trả null chứ không đoán bừa.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -251,6 +262,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 302/302)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 310/310)
 và tăng số cache trong vocab-app/service-worker.js.
 ```
