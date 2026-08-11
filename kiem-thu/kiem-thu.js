@@ -2090,6 +2090,75 @@ HARD.unref && HARD.unref();
     if (!d.querySelector("#tab-bank .crumbs")) return "kho câu hỏi thiếu breadcrumb";
     return true;
   });
+  // ---- BẢNG XEM TRƯỚC GỌN + BẢNG GẮN NGHĨA THEO TỪ ----
+  await check("xem trước: mỗi câu MỘT DÒNG bảng, không phải một thẻ cao", async () => {
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      document.getElementById("bk-input").value =
+        "Animals must **adapt** to survive.\\nWe **deplete** water fast.\\nAn **arid** desert.";
+      bankPreview();
+      const bang = document.querySelector("#bk-preview .bk-bang");
+      if (!bang) return "van dung danh sach the, chua co bang";
+      const dong = bang.querySelectorAll("tbody tr[data-bkrow]").length;
+      if (dong !== 3) return "co " + dong + " dong (phai la 3)";
+      // các móc mà bankSave đọc phải còn nguyên, nếu không là lưu hỏng
+      for (const c of ["bk-inc", "bk-word", "bk-line"])
+        if (!bang.querySelector("." + c)) return "mat moc ." + c + " — bankSave se khong doc duoc";
+      // tick tất cả phải chạy
+      bkTickTatCa(false);
+      if ([...document.querySelectorAll(".bk-inc")].some(x => x.checked)) return "bo tick tat ca khong an";
+      bkTickTatCa(true);
+      if ([...document.querySelectorAll(".bk-inc")].some(x => !x.checked)) return "tick tat ca khong an";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("xem trước: dòng có vấn đề phải nổi lên giữa hàng chục dòng", () => {
+    // .bk-xau tô nền đỏ nhạt — không có thì dòng hỏng lẫn vào đám còn lại
+    return /tr\.bk-xau/.test(A.css) ? true : "thiếu CSS làm nổi dòng hỏng";
+  });
+
+  await check("gắn nghĩa theo từ: bảng có mỗi câu 1 hàng, mỗi nghĩa 1 cột + cột dùng chung", async () => {
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      const w = bankWords.find(x => (x.word_senses || []).length >= 2 && (x.questions || []).length);
+      if (!w) return "du lieu gia khong co tu da nghia kem cau";
+      bangGanNghia(w.id);
+      const bang = document.querySelector(".gn-bang");
+      if (!bang) return "khong mo duoc bang";
+      const soCot = bang.querySelectorAll("thead th").length;
+      const soHang = bang.querySelectorAll("tbody tr[data-gnq]").length;
+      const nghia = (w.word_senses || []).length;
+      // 1 cột câu + mỗi nghĩa 1 cột + 1 cột "dùng chung"
+      if (soCot !== nghia + 2) return "co " + soCot + " cot (phai la " + (nghia + 2) + ")";
+      if (soHang !== (w.questions || []).filter(q => q.is_active).length) return "so hang khong khop so cau";
+      // mỗi hàng phải có đúng một ô được tick sẵn (gợi ý của máy hoặc nghĩa đã gắn)
+      const hang1 = bang.querySelector("tbody tr[data-gnq]");
+      if (hang1.querySelectorAll("input[type=radio]:checked").length !== 1)
+        return "hang khong tick san dung mot o";
+      dongPanel();
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("gắn nghĩa theo từ: CHỈ ghi những câu thật sự đổi, và có kiểm tra lỗi", () => {
+    const m = A.src.match(/async function luuBangGanNghia[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được luuBangGanNghia";
+    if (!/moi !== cu/.test(m[0])) return "ghi cả câu không đổi — tốn lượt ghi vô ích";
+    return /if \(error\)/.test(m[0]) ? true : "ghi mà không hứng error";
+  });
+  check("gắn nghĩa theo từ: nút chỉ hiện với từ ĐA NGHĨA có câu", () => {
+    const m = A.src.match(/bangGanNghia\('\$\{w\.id\}'\)[\s\S]{0,200}/);
+    if (!m) return "không thấy nút gắn nghĩa";
+    const truoc = A.src.slice(Math.max(0, A.src.indexOf(m[0]) - 300), A.src.indexOf(m[0]));
+    return /word_senses \|\| \[\]\)\.length >= 2 && wq/.test(truoc)
+      ? true : "nút hiện cả với từ một nghĩa hoặc từ chưa có câu";
+  });
+
   // ---- 🎯 ĐOÁN NGHĨA CHO CÂU CŨ + PHÂN BIỆT ĐA NGHĨA THẬT ----
   const _ds = (a, b) => JSON.stringify([
     { id: "s1", part_of_speech: a[0], definition: a[1], example_sentence: a[2] || null },
