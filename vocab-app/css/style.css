@@ -2024,3 +2024,18 @@ html.light .cta-main.done { color: #fff; }
 /* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai */
 .xem-du { text-align: left; margin: 12px auto 0; max-width: 560px; padding: 14px 18px; }
 .xem-du .xd-tu { font-weight: 800; font-size: 1.1rem; margin-bottom: 2px; }
+
+/* ============ GẮN NGHĨA CHO CÂU HỎI · MÀN TỪ ĐA NGHĨA ============ */
+/* Ô chọn nghĩa chỉ hiện ở dòng của từ đa nghĩa, nên phải gọn để không đẩy
+   ô nhập câu xuống dòng dưới. */
+.bk-sense { max-width: 200px; margin: 0; font-size: .85rem; }
+.bk-sense-o { display: inline-flex; }
+.dn-tu { padding: 12px 14px; margin-bottom: 8px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.dn-dau { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.dn-nghia { display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-3); padding: 6px 0; border-top: 1px solid var(--border); font-size: .9rem; }
+@media (max-width: 560px) {
+  .bk-sense { max-width: 100%; }
+  .dn-nghia { flex-direction: column; align-items: flex-start; gap: 4px; }
+}

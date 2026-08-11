@@ -1046,24 +1046,35 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
   // Trước đây mọi từ đều có thể ra mọi dạng, kể cả từ em vừa gặp lần đầu — em
   // gặp ngay "tự gõ" khi còn chưa nhớ mặt chữ thì chỉ thấy nản chứ không học được.
   // Nay mở dần:
-  //   • Mới học      → chỉ TRẮC NGHIỆM (điền từ vào câu · chọn nghĩa)
+  //   • Mới học           → chỉ TRẮC NGHIỆM (điền từ vào câu · chọn nghĩa)
+  //   • Bậc 2+            → thêm "gõ từ theo nghĩa" (có nghĩa tiếng Việt dẫn
+  //                          đường nên dễ hơn hẳn hai dạng gõ còn lại)
   //   • Bậc 3+ hoặc >=60% → thêm dạng ĐỒNG NGHĨA
-  //   • >=75%        → mới thêm các dạng TỰ GÕ (khó nhất, không có gợi ý)
+  //   • >=75%             → mới thêm "điền từ tự gõ" và "đồng nghĩa tự gõ"
+  //                          (khó nhất: không có gợi ý nào dẫn đường)
   // Riêng "Nghe rồi viết" KHÔNG bao giờ vào bài ôn: nó cần tai nghe và chỗ yên
   // tĩnh, mà bài ôn hằng ngày em hay làm tranh thủ. Muốn luyện nghe thì vào bộ
   // từ chọn riêng dạng đó.
-  const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75, BAC_DONG_NGHIA = 3;
+  //
+  // ⚠️ Luật này CHỈ áp cho bài ÔN TẬP / QUÁ HẠN. Bài tập em tự chọn trong một bộ
+  // đi đường khác (loadSetBundle) và vẫn cho làm mọi dạng — em muốn luyện dạng
+  // nào thì cứ luyện. Hàm này chỉ được gọi từ startReviewBucket và
+  // startQuickReview; đừng dùng nó cho luồng bài tập tự chọn.
+  const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75;
+  const BAC_GO_NGHIA = 2, BAC_DONG_NGHIA = 3;
   const mucThuoc = memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark);
   const bac = (w._srs && w._srs.stage) || 0;
+  const choGoNghia   = bac >= BAC_GO_NGHIA;
   const choDongNghia = bac >= BAC_DONG_NGHIA || mucThuoc >= NGUONG_DONG_NGHIA;
-  const choTuGo = mucThuoc >= NGUONG_TU_GO;
+  const choTuGo      = mucThuoc >= NGUONG_TU_GO;
 
   const gens = [
     ...shuffle([
       bankGen("cloze_mc", false),
       autoGen("meaning_mc"),
+      ...(choGoNghia ? [autoGen("meaning_type")] : []),
       ...(choDongNghia ? [autoGen("synonym_pick_mc")] : []),
-      ...(choTuGo ? [bankGen("cloze_type", false), autoGen("meaning_type")] : []),
+      ...(choTuGo ? [bankGen("cloze_type", false)] : []),
       ...(choTuGo && choDongNghia ? [autoGen("synonym_type")] : [])
     ]),
     bankGen("cloze_mc", true)

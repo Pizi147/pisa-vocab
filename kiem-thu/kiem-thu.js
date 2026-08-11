@@ -50,6 +50,8 @@ const DB = {
   ],
   questions: [
     { id: "q1", word_id: "w1", kind: "cloze_mc", is_active: true, content: { sentence: "Animals must adapt to survive.", answer: "adapt" } },
+    // câu đã GẮN vào đúng nghĩa danh từ của "attack" — dùng cho phép thử đa nghĩa
+    { id: "q4", word_id: "w4", sense_id: "d4", kind: "cloze_mc", is_active: true, content: { sentence: "The attack failed.", answer: "attack" } },
     { id: "q2", word_id: "w2", kind: "synonym_mc", is_active: true, content: { sentence: "We deplete water fast.", answer: "deplete" } }
   ],
   srs_states: [
@@ -1056,20 +1058,35 @@ HARD.unref && HARD.unref();
     return [...ra].join(",");
   })()`);
 
-  check("mới học (mức thấp): CHỈ ra dạng trắc nghiệm, không có tự gõ / đồng nghĩa", () => {
+  check("bậc 1 (mới học): CHỈ ra dạng trắc nghiệm", () => {
     const k = dangSinhRa(1, [false, false, false]).split(",").filter(Boolean);
     const cam = k.filter(x => /_type$/.test(x) || /synonym/.test(x));
     return cam.length ? "còn ra dạng khó: " + cam.join(", ") : (k.length ? true : "không sinh ra dạng nào");
   });
-  check("bậc 3 trở lên: mở thêm dạng ĐỒNG NGHĨA, nhưng vẫn chưa cho tự gõ", () => {
+  check("bậc 2: mở 'gõ từ theo nghĩa' (có nghĩa dẫn đường), chưa mở gì khác", () => {
+    const k = dangSinhRa(2, [false, false, false]).split(",").filter(Boolean);
+    if (!k.includes("meaning_type")) return "chưa mở gõ từ theo nghĩa: " + k.join(", ");
+    const som = k.filter(x => x === "cloze_type" || /synonym/.test(x));
+    return som.length ? "mở quá sớm: " + som.join(", ") : true;
+  });
+  check("bậc 3: mở thêm dạng ĐỒNG NGHĨA, nhưng chưa cho hai dạng gõ khó", () => {
     const k = dangSinhRa(3, [true, false, true, false]).split(",").filter(Boolean);
     if (!k.includes("synonym_pick_mc")) return "chưa mở dạng đồng nghĩa: " + k.join(", ");
-    const go = k.filter(x => /_type$/.test(x));
-    return go.length ? "đã cho tự gõ quá sớm: " + go.join(", ") : true;
+    const go = k.filter(x => x === "cloze_type" || x === "synonym_type");
+    return go.length ? "đã cho dạng gõ khó quá sớm: " + go.join(", ") : true;
   });
-  check("mức thuộc cao (>=75%): mới cho các dạng TỰ GÕ", () => {
+  check("mức thuộc cao (>=75%): mới cho 'điền từ tự gõ' và 'đồng nghĩa tự gõ'", () => {
     const k = dangSinhRa(5, [true, true, true, true, true, true]).split(",").filter(Boolean);
-    return k.some(x => /_type$/.test(x)) ? true : "mức cao rồi vẫn không có dạng tự gõ: " + k.join(", ");
+    return k.includes("cloze_type") || k.includes("synonym_type")
+      ? true : "mức cao rồi vẫn không có dạng gõ khó: " + k.join(", ");
+  });
+  check("luật mở dần CHỈ áp cho bài ôn tập, không áp cho bài tập tự chọn", () => {
+    // buildReviewItems chỉ được gọi từ hai chỗ ôn tập; bài tập trong một bộ đi
+    // đường loadSetBundle nên em vẫn tự chọn được mọi dạng.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const goi = (eng.match(/buildReviewItems\(/g) || []).length;
+    // 1 lần khai báo hàm + 2 lần gọi
+    return goi === 3 ? true : `buildReviewItems xuất hiện ${goi} lần — kiểm tra xem có luồng nào khác dùng nhầm`;
   });
   check("bài ôn KHÔNG BAO GIỜ có dạng nghe rồi viết", () => {
     for (const [st, fod] of [[1, [false]], [3, [true, false]], [5, [true, true, true, true, true, true]]]) {
@@ -2073,6 +2090,46 @@ HARD.unref && HARD.unref();
     if (!d.querySelector("#tab-bank .crumbs")) return "kho câu hỏi thiếu breadcrumb";
     return true;
   });
+  // ---- 🔀 GẮN CÂU HỎI VÀO ĐÚNG NGHĨA (từ đa nghĩa) ----
+  await check("gắn nghĩa: từ đa nghĩa mới hiện ô chọn nghĩa, từ một nghĩa thì không", async () => {
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      // w4 "attack" có 2 nghĩa · w1 "adapt" chỉ 1 nghĩa
+      const daNghia = nghiaOpts("w4"), motNghia = nghiaOpts("w1");
+      if (!/bk-sense/.test(daNghia)) return "tu da nghia khong co o chon nghia";
+      if (motNghia !== "") return "tu mot nghia van bat chon nghia";
+      if (!/mọi nghĩa/.test(daNghia)) return "thieu lua chon mac dinh 'moi nghia'";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("gắn nghĩa: đổi TỪ thì danh sách nghĩa phải đổi theo", () => {
+    // Không đổi theo thì câu bị gắn vào nghĩa của một từ khác hẳn — sai mà
+    // không có cách nào nhìn ra trên màn hình.
+    const m = A.src.match(/window\.doiTuTrongDong[\s\S]{0,220}/);
+    if (!m) return "chưa có cơ chế cập nhật ô nghĩa khi đổi từ";
+    return /nghiaOpts\(el\.value\)/.test(m[0]) ? true : "cập nhật nhưng không theo từ vừa chọn";
+  });
+  check("gắn nghĩa: lệnh lưu có kèm sense_id", () => {
+    const m = A.src.match(/toSave\.push\(\{[^}]*\}/);
+    return m && /sense_id/.test(m[0]) ? true : "lưu câu mà không kèm nghĩa";
+  });
+  check("màn 'Từ đa nghĩa': có nút mở và chỉ liệt kê từ >= 2 nghĩa", () => {
+    if (!/onclick="panelDaNghia\(\)"/.test(A.src)) return "thiếu nút mở";
+    const m = A.src.match(/function panelDaNghia[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được panelDaNghia";
+    return /word_senses \|\| \[\]\)\.length >= 2/.test(m[0])
+      ? true : "không lọc theo số nghĩa — sẽ liệt kê cả từ một nghĩa";
+  });
+  check("chuông: cảnh báo nghĩa CHƯA có câu riêng, và chỉ xét từ đa nghĩa", () => {
+    const m = A.src.match(/4b\) TỪ ĐA NGHĨA[\s\S]*?catch \(e\)/);
+    if (!m) return "chưa có cảnh báo nghĩa thiếu câu";
+    return /demNghia\[d\.word_id\] < 2/.test(m[0])
+      ? true : "không lọc từ một nghĩa — sẽ báo nhầm hàng loạt";
+  });
+
   // ---- ✨ DỰNG CÂU ĐIỀN TỪ TỪ CÂU VÍ DỤ SẴN CÓ ----
   check("dựng câu: bọc đúng từ đích trong câu ví dụ", () =>
     A.win.eval(`bocTuTrongCau("Animals must adapt to survive.", "adapt")`)
