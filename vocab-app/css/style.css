@@ -1458,7 +1458,9 @@ html.light .cta-main.done { color: #fff; }
   /* 7 cột: chấm · tên · lần cuối · badge hạn · thanh % · cờ nhắc · mũi tên.
      Thêm/bớt ô trong template HTML thì PHẢI sửa số cột ở đây, không thì ô cuối
      rớt xuống dòng dưới. */
-  grid-template-columns: 10px minmax(0, 1fr) 118px 92px 132px 78px 14px;
+  /* Cột badge hạn để 92px thì hai badge (🔥 + 🚨) tràn đè lên cột % ngay bên
+     cạnh — số 2-3 chữ số là chật ngay. Nới lên 140px và cấm co lại. */
+  grid-template-columns: 10px minmax(0, 1fr) 118px 140px 132px 78px 14px;
   align-items: center; gap: var(--s-3);
   width: 100%; text-align: left;
   padding: 12px var(--s-4); margin-bottom: 6px;
@@ -2009,3 +2011,31 @@ html.light .cta-main.done { color: #fff; }
    "Vào học" chiếm phần lớn chiều ngang nên thứ tự ưu tiên không đổi. */
 .sc-acts > button { padding: 10px 14px; min-height: 40px; }
 .sc-acts > button:first-child { flex: 1 1 auto; font-weight: 700; }
+
+/* Hai badge hạn phải nằm gọn trong cột của mình, không được lấn sang cột % */
+.stu-han { display: flex; gap: 6px; justify-content: flex-end; align-items: center;
+           min-width: 0; overflow: hidden; }
+.stu-han .badge { margin: 0; white-space: nowrap; }
+
+/* Badge "N/30 từ đã học" trên thẻ bộ: to hơn badge thường vì đây là con số em
+   nhìn đầu tiên để biết còn nợ bao nhiêu. */
+.sc-daHoc { font-size: .88rem; padding: 5px 12px; margin: 0 4px 0 0; }
+
+/* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai */
+.xem-du { text-align: left; margin: 12px auto 0; max-width: 560px; padding: 14px 18px; }
+.xem-du .xd-tu { font-weight: 800; font-size: 1.1rem; margin-bottom: 2px; }
+
+/* ============ GẮN NGHĨA CHO CÂU HỎI · MÀN TỪ ĐA NGHĨA ============ */
+/* Ô chọn nghĩa chỉ hiện ở dòng của từ đa nghĩa, nên phải gọn để không đẩy
+   ô nhập câu xuống dòng dưới. */
+.bk-sense { max-width: 200px; margin: 0; font-size: .85rem; }
+.bk-sense-o { display: inline-flex; }
+.dn-tu { padding: 12px 14px; margin-bottom: 8px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.dn-dau { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.dn-nghia { display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-3); padding: 6px 0; border-top: 1px solid var(--border); font-size: .9rem; }
+@media (max-width: 560px) {
+  .bk-sense { max-width: 100%; }
+  .dn-nghia { flex-direction: column; align-items: flex-start; gap: 4px; }
+}

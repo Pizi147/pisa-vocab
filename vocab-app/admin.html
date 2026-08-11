@@ -420,6 +420,7 @@
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive."></textarea>
         <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
+        <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa</button>
         <button class="btn-ghost" onclick="bankPreview()">👁 Phân tích & xem trước</button>
         <button onclick="bankSave()">💾 Lưu các câu hợp lệ</button>
         <div id="bk-preview" style="margin-top:10px"></div>
@@ -1140,9 +1141,9 @@
       if (tinhCaHetCau) _kemHetCau = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, qs, srsAll, catts, words, sts, cls, sets] = await Promise.all([
+      const [asg, qs, srsAll, catts, words, sts, cls, sets, dsNghia] = await Promise.all([
         fetchAll(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
-        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,is_active").order("id")),
+        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
         _kemHetCau
           ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).neq("exercise_kind", "game").order("id"))
@@ -1150,8 +1151,13 @@
         cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
-        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id"))
+        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
+        // Danh sách nghĩa — để biết từ nào ĐA NGHĨA và nghĩa nào chưa có câu riêng
+        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id").order("id"))
       ]);
+      // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
+      const demNghia = {};
+      (dsNghia || []).forEach(d => { demNghia[d.word_id] = (demNghia[d.word_id] || 0) + 1; });
       const srs = (srsAll || []).filter(s => s.stage > 0 && !s.is_retired);
       _acClasses = cls || [];
       // Sĩ số từng lớp (chỉ tính học sinh đang hoạt động) — làm MẪU SỐ cho dòng
@@ -1314,6 +1320,28 @@
           `<b>${nPend} em</b> đang có từ xin bỏ chờ duyệt.`,
           { t: "action", block: "hs" }, "Duyệt nhanh tại Trung tâm xử lý");
       } catch (e) { /* chưa chạy V3-MIGRATION-4 — bỏ qua */ }
+
+      // 4b) TỪ ĐA NGHĨA có nghĩa chưa được gắn câu nào riêng.
+      // Không gắn thì câu của nghĩa này có thể bị đưa ra để hỏi nghĩa kia —
+      // học sinh trả lời đúng theo cách hiểu của mình mà vẫn bị tính sai.
+      try {
+        const senseCoCau = new Set((qs || []).filter(q => q.is_active && q.sense_id).map(q => q.sense_id));
+        const thieuTheoBo = {};
+        (dsNghia || []).forEach(d => {
+          if (senseCoCau.has(d.id)) return;
+          const w = wName[d.word_id];
+          if (!w || !demNghia[d.word_id] || demNghia[d.word_id] < 2) return;   // chỉ xét từ ĐA NGHĨA
+          (thieuTheoBo[w.set_id] = thieuTheoBo[w.set_id] || []).push(w.term);
+        });
+        Object.entries(thieuTheoBo).forEach(([setId, tu]) => {
+          const rieng = [...new Set(tu)];
+          push(1, "🔀", "sense|" + setId, rieng.length,
+            `Bộ <b>${esc(sn(setId))}</b> có <b>${rieng.length} từ nhiều nghĩa</b> còn nghĩa chưa gắn câu riêng
+             (${names(rieng.map(t => (words || []).find(w => w.term === t)?.id).filter(Boolean))}).
+             <span class="muted">Câu chưa gắn nghĩa có thể bị hỏi sai nghĩa.</span>`,
+            { t: "bank", setId }, "Mở kho câu hỏi để gắn nghĩa");
+        });
+      } catch (e) { /* chưa chạy migration sense_id — bỏ qua */ }
 
       // 5) từ chưa có câu nào trong kho
       const noQBySet = {};
@@ -3537,7 +3565,11 @@
       const bankSnap = snapOpen(container);
       container.innerHTML = `<p class="muted">Đang tải...</p>`;
       const studentId = document.getElementById("bk-student").value;
-      const ws = await fetchAll(() => sb.from("vocab_words").select("id,term,questions(*)").eq("set_id", sid).order("term").order("id"));
+      // word_senses lấy kèm để gắn câu hỏi vào ĐÚNG nghĩa (từ đa nghĩa), và để
+      // biết nghĩa nào chưa có câu nào — xem panelDaNghia.
+      const ws = await fetchAll(() => sb.from("vocab_words")
+        .select("id,term,questions(*),word_senses(id,definition,part_of_speech,sort_order)")
+        .eq("set_id", sid).order("term").order("id"));
       bankWords = ws || [];
       let usedQ = new Set();
       if (studentId && bankWords.length) {
@@ -3813,6 +3845,63 @@
       toast(`✨ Dựng được ${dong.length} câu — kiểm tra rồi bấm Lưu${phu ? ". " + phu : ""}`);
     }
 
+    // Ô chọn NGHĨA — chỉ hiện với từ có từ 2 nghĩa trở lên. Từ một nghĩa mà bắt
+      // chọn thì chỉ tổ thêm một cú bấm vô nghĩa cho mỗi dòng.
+    window.nghiaOpts = wid => {
+      const w = bankWords.find(x => x.id === wid);
+      const ds = ((w && w.word_senses) || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      if (ds.length < 2) return "";
+      return `<select class="bk-sense" title="Câu này hỏi về nghĩa nào?">
+        <option value="">— mọi nghĩa —</option>
+        ${ds.map(d => `<option value="${d.id}">${d.part_of_speech ? "(" + esc(d.part_of_speech) + ") " : ""}${esc((d.definition || "").slice(0, 40))}</option>`).join("")}
+      </select>`;
+    };
+      // Đổi từ thì danh sách nghĩa phải đổi theo, nếu không sẽ gắn câu vào nghĩa
+      // của một từ khác hẳn — sai mà không ai nhìn ra.
+    window.doiTuTrongDong = el => {
+      const o = el.closest("[data-bkrow]").querySelector(".bk-sense-o");
+      if (o) o.innerHTML = nghiaOpts(el.value);
+    };
+
+    // ============================================================
+    // 🔀 TỪ ĐA NGHĨA — soát xem nghĩa nào chưa có câu hỏi riêng
+    // ============================================================
+    // Bảng questions có cột sense_id nhưng trước đây luôn để trống, nên câu
+    // "The army will **attack** at dawn" vẫn có thể bị dùng để hỏi nghĩa danh từ
+    // "cuộc tấn công". Màn này liệt kê mọi từ có từ 2 nghĩa trở lên và đếm số câu
+    // đã gắn cho TỪNG nghĩa, để thầy/cô soát một lượt thay vì mò từng từ.
+    function panelDaNghia() {
+      const sid = document.getElementById("bk-set").value;
+      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
+      const daNghia = bankWords.filter(w => (w.word_senses || []).length >= 2);
+      if (!daNghia.length)
+        return toast("Bộ này không có từ nào nhiều nghĩa — không cần soát", false);
+
+      const than = daNghia.map(w => {
+        const qs = (w.questions || []).filter(q => q.is_active);
+        const chung = qs.filter(q => !q.sense_id).length;
+        const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        return `<div class="dn-tu">
+          <div class="dn-dau"><b>${esc(w.term)}</b>
+            <span class="badge">${ds.length} nghĩa</span>
+            ${chung ? `<span class="badge orange" data-tip="Câu chưa gắn nghĩa nào — có thể bị dùng để hỏi sai nghĩa">${chung} câu dùng chung</span>` : ""}
+          </div>
+          ${ds.map(d => {
+            const n = qs.filter(q => q.sense_id === d.id).length;
+            return `<div class="dn-nghia">
+              <span>${d.part_of_speech ? `<span class="pos">(${esc(d.part_of_speech)})</span> ` : ""}${esc(d.definition || "")}</span>
+              <span class="badge ${n ? "green" : "red"}">${n ? n + " câu riêng" : "chưa có câu riêng"}</span>
+            </div>`;
+          }).join("")}
+        </div>`;
+      }).join("");
+
+      moPanel("🔀 Từ đa nghĩa trong bộ này", `
+        <p class="muted">Câu "dùng chung" là câu chưa gắn nghĩa — nó có thể bị đưa ra
+        cho bất kỳ nghĩa nào của từ. Gắn nghĩa ngay lúc dán câu ở ô chọn bên cạnh mỗi dòng.</p>
+        ${than}`, { rong: true });
+    }
+
     function bankPreview() {
       bankParsed = bankAnalyze();
       if (!bankParsed) return;
@@ -3830,7 +3919,8 @@
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <input type="checkbox" class="bk-inc" ${p.status === "ok" ? "checked" : ""}>
               <span class="badge ${cls}" data-status>${txt}</span>
-              <select class="bk-word" style="max-width:170px;margin:0">${wordOpts(p.word?.id || "")}</select>
+              <select class="bk-word" style="max-width:170px;margin:0" onchange="doiTuTrongDong(this)">${wordOpts(p.word?.id || "")}</select>
+              <span class="bk-sense-o">${nghiaOpts(p.word?.id || "")}</span>
             </div>
             <input class="bk-line" value="${esc(p.line)}" style="margin:8px 0 0">
           </div>`;
@@ -3858,7 +3948,9 @@
         if (!w) { fail("❓ Chưa gán được từ — chọn từ ở ô bên"); continue; }
         if (existing.has(sentence.toLowerCase())) { fail("🔁 Trùng câu đã có"); continue; }
         existing.add(sentence.toLowerCase());
-        toSave.push({ word_id: w.id, kind, content: { sentence, answer: marked, raw: line } });
+        // sense_id rỗng = câu dùng cho MỌI nghĩa của từ (giữ nguyên hành vi cũ).
+        const sid = row.querySelector(".bk-sense")?.value || null;
+        toSave.push({ word_id: w.id, sense_id: sid, kind, content: { sentence, answer: marked, raw: line } });
       }
       if (!toSave.length) return toast("Không có dòng hợp lệ nào được chọn" + (skipped ? ` (${skipped} dòng lỗi — xem nhãn đỏ)` : ""), true);
       for (let i = 0; i < toSave.length; i += 50) await sb.from("questions").insert(toSave.slice(i, i + 50));
