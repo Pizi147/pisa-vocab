@@ -45,7 +45,13 @@ async function fetchAll(build, pageSize = 1000) {
 
   // Còn nữa → lấy các trang sau SONG SONG theo lô, thay vì đợi từng trang một.
   // Bảng lớn (question_attempts) trước đây phải chờ hàng chục lượt gọi nối tiếp.
-  const BATCH = 4;
+  //
+  // BATCH là thứ quyết định tốc độ của MỌI màn nặng: 30 nghìn dòng = 30 trang,
+  // lô 4 thì phải chờ 8 vòng mạng nối tiếp, lô 8 chỉ còn 4 vòng. Trình duyệt cho
+  // 6 kết nối cùng lúc tới một máy chủ nên 8 là vừa chạm trần — cao hơn nữa thì
+  // các yêu cầu tự xếp hàng, không nhanh thêm mà còn làm nghẽn truy vấn khác
+  // đang chạy song song ở cùng màn hình.
+  const BATCH = 8;
   for (let page = 1; ; page += BATCH) {
     const reqs = [];
     for (let k = 0; k < BATCH; k++) {
