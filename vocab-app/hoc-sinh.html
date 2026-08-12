@@ -1627,7 +1627,7 @@
         ${xemDayDu(item)}
         <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
         <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
-      chenGiaiThich(banner);
+      chenGiaiThich(banner, false);
       let left = 5;
       const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
       const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
@@ -1645,14 +1645,57 @@
     // từ này còn mang nghĩa nào nữa.
     // Bài hỏi ĐỒNG NGHĨA thì liệt kê đồng nghĩa của TỪNG nghĩa, vì đồng nghĩa
     // gắn theo nghĩa chứ không theo từ.
-    // Chèn phần giải thích NGAY DƯỚI ĐỀ BÀI, phía TRÊN các phương án.
+    // Chèn phần giải thích vào chỗ mắt đang nhìn, tuỳ dạng bài.
     // Trước đây nối vào cuối trang: trên điện thoại 4 phương án đã chiếm gần trọn
     // màn hình, em phải cuộn xuống mới thấy nghĩa — mà chỉ có 5 giây trước khi tự
     // chuyển câu. Thành ra đúng phần cần đọc nhất lại là phần ít ai đọc.
-    function chenGiaiThich(banner) {
+    function chenGiaiThich(banner, coPhuongAn) {
       const area = document.getElementById("session-area");
-      const moc = area.querySelector(".choices, .type-box");
-      if (moc) area.insertBefore(banner, moc); else area.appendChild(banner);
+      if (coPhuongAn) {
+        const moc = area.querySelector(".choices");
+        if (moc) { area.insertBefore(banner, moc); return; }
+      }
+      // Dạng TỰ GÕ: trả lời xong thì ô nhập đã khoá, giữ lại chỉ tổ đẩy mọi thứ
+      // xuống và em phải cuộn theo. Ẩn nó cùng dòng gợi ý/bỏ qua đi, rồi đưa
+      // phần giải thích lên TRÊN CÙNG — trang không xô đẩy, mắt không phải đi tìm.
+      const an = el => { if (el) el.style.display = "none"; };
+      an(area.querySelector(".type-box"));
+      an(document.getElementById("type-hint"));
+      an(document.getElementById("btn-skip")?.parentElement);
+      area.insertBefore(banner, area.firstChild);
+    }
+
+    // ============================================================
+    // GIẢI THÍCH TỪNG PHƯƠNG ÁN, KHÔNG CHỈ ĐÁP ÁN ĐÚNG
+    // ============================================================
+    // Chỉ nói nghĩa của đáp án đúng thì em vẫn không biết vì sao ba phương án kia
+    // sai — lần sau gặp lại vẫn phân vân đúng chỗ cũ. Ba dạng trắc nghiệm có ba
+    // kiểu phương án khác nhau nên phải tra ngược theo cả ba hướng:
+    //   • phương án là TỪ tiếng Anh   → trả về mọi nghĩa của từ đó
+    //   • phương án là NGHĨA tiếng Việt → trả về từ mang nghĩa ấy
+    //   • phương án là TỪ ĐỒNG NGHĨA  → trả về nó đồng nghĩa với từ nào
+    function traNghiaPhuongAn(txt) {
+      const kho = (curBundle && curBundle.all) || (curBuckets && curBuckets.all) || [];
+      const t = String(txt || "").trim().toLowerCase().replace(/[.,;:!?]+$/, "");
+      if (!t || !kho.length) return "";
+      const nhan = se => `${se.part_of_speech ? `(${se.part_of_speech}) ` : ""}${se.definition || ""}`.trim();
+
+      const w = kho.find(x => (x.term || "").trim().toLowerCase() === t);
+      if (w) return (w.word_senses || []).map(nhan).filter(Boolean).join(" · ");
+
+      for (const x of kho) for (const se of (x.word_senses || []))
+        if ((se.definition || "").trim().toLowerCase() === t) return x.term;
+
+      for (const x of kho) for (const se of (x.word_senses || []))
+        if ((se.word_synonyms || []).some(sy => (sy.synonym_text || "").trim().toLowerCase() === t))
+          return `≈ ${x.term}${se.definition ? ` · ${se.definition}` : ""}`;
+      return "";
+    }
+    function ghiNghiaVaoPhuongAn(item) {
+      document.querySelectorAll(".choice").forEach((b, k) => {
+        const g = traNghiaPhuongAn((item.options || [])[k]);
+        if (g) b.insertAdjacentHTML("beforeend", `<span class="ch-nghia">${esc(g)}</span>`);
+      });
     }
 
     function xemDayDu(item) {
@@ -1745,13 +1788,15 @@
       } else {
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
         const correctText = esc(item.options[item.correct]);
+        // Nghĩa của CẢ BỐN phương án ghi thẳng vào từng nút — không cần thẻ riêng
+        // nhắc lại nghĩa của mỗi đáp án đúng nữa.
+        ghiNghiaVaoPhuongAn(item);
         const banner = document.createElement("div");
         banner.style.cssText = "text-align:center;margin:14px 0";
         banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${correctText}</b></span></p>
-          ${xemDayDu(item)}
           <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
           <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
-        chenGiaiThich(banner);
+        chenGiaiThich(banner, true);
         let left = 5;
         const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
         const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
