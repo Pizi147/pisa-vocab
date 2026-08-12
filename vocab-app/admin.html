@@ -415,7 +415,7 @@
       </div>
       <h1>✏️ Kho câu hỏi</h1>
       <p class="muted">Dán câu văn thật, bọc từ cần luyện trong <code>**...**</code> — hệ thống TỰ nhận diện từ và gán vào đúng từ trong bộ. Dòng nào có từ không thuộc bộ sẽ bị báo lỗi, không được lưu.
-        <br>Mọi câu trong kho đều dùng cho dạng <b>Điền từ (trắc nghiệm)</b>.</p>
+        <br>Một câu dùng được cho <b>cả hai dạng điền từ</b> (trắc nghiệm và tự gõ) — không phải soạn riêng.</p>
       <div class="card">
         <div class="field-row" style="margin-bottom:12px">
           <div class="field"><label>Nhóm (folder) — lọc cho gọn</label><select id="bk-group" class="nho-loc" onchange="bankFilterSets()"></select></div>
@@ -426,8 +426,7 @@
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive.&#10;&#10;Từ nhiều nghĩa — đánh dấu luôn nghĩa, khỏi gắn lại sau:&#10;The army will **attack**(v) at dawn.&#10;The **attack**(n) failed completely.&#10;Hai nghĩa cùng từ loại thì dùng số: **bank**#2"></textarea>
         <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
-        <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa</button>
-        <button class="btn-ghost" onclick="panelXepNghia()">🎯 Xếp câu cũ vào đúng nghĩa</button>
+        <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa · gắn nghĩa</button>
         <button class="btn-ghost" onclick="bankPreview()">👁 Phân tích & xem trước</button>
         <button onclick="bankSave()">💾 Lưu các câu hợp lệ</button>
         <div id="bk-preview" style="margin-top:10px"></div>
@@ -1181,7 +1180,13 @@
       const sn = id => (sets || []).find(s => s.id === id)?.title || "?";
       const stn = id => (sts || []).find(s => s.id === id)?.display_name || "?";
       const cn = id => (cls || []).find(c => c.id === id)?.name || "?";
-      const push = (lv, ico, key, sig, html, go, goLabel) => A.push({ lv, ico, key, sig, html, go, goLabel });
+      // ⚠️ sig phải đo VẤN ĐỀ, KHÔNG đo thời gian.
+      // Mục đã ẩn chỉ hiện lại khi sig tăng (notiIsHidden). Trước đây các mục về
+      // hạn nộp lấy sig = "quá hạn mấy ngày" — con số đó tự tăng mỗi ngày, nên
+      // hôm nay PG ẩn đi thì mai nó lại nhảy ra, dù chẳng có gì xấu đi. Chuông
+      // vì thế cứ đầy lại, đúng thứ PG kêu là "tích tụ việc quá lâu".
+      // Đo bằng SỐ EM CÒN NỢ thì chỉ có thêm em chậm mới đáng gọi PG lần nữa.
+      const push = (lv, ico, key, sig, html, go, goLabel, act) => A.push({ lv, ico, key, sig, html, go, goLabel, act });
 
       // ---- ai còn NỢ bộ nào: từ chưa thuộc, hoặc tự tắt mà chưa được duyệt ----
       const wordsOfSet = {}; (words || []).forEach(w => (wordsOfSet[w.set_id] = wordsOfSet[w.set_id] || []).push(w.id));
@@ -1203,16 +1208,20 @@
         if (a.deadline < today) {
           if (debtors.length) {
             const who = debtors.slice(0, 3).map(x => `${esc(x.s.display_name)} (${x.n} từ)`).join(", ");
-            push(2, "🚨", "dl|" + a.id, late,
+            push(2, "🚨", "dl|" + a.id, debtors.length,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} <b>quá hạn ${late} ngày</b> mà
                <b>${debtors.length} em chưa học hết từ</b>: ${who}${debtors.length > 3 ? "…" : ""}.
                <span class="muted">Các em này vẫn phải hoàn thành.</span>`,
               { t: "set", setId: a.set_id }, "Mở bộ để dời hạn hoặc đánh dấu xong");
           } else {
-            push(1, "✅", "dlok|" + a.id, late,
+            // Mọi em đã học xong → không còn việc dạy học nào cả, chỉ còn thủ tục
+            // tick "đã xong". Cho tick NGAY TẠI CHUÔNG, vì bắt PG đi mở bộ rồi mò
+            // đúng dòng giao bài chính là lý do những mục này nằm lại mãi.
+            push(0, "✅", "dlok|" + a.id, 0,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} quá hạn ${late} ngày nhưng
-               <b>mọi em đều đã học hết từ</b> — coi như hoàn thành, có thể tick "đã xong" để dọn nhắc nhở.`,
-              { t: "set", setId: a.set_id }, "Mở bộ để tick đã xong");
+               <b>mọi em đều đã học hết từ</b> — coi như hoàn thành.`,
+              { t: "set", setId: a.set_id }, "Mở bộ từ",
+              { nhan: "✔ Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
           }
         } else if (a.deadline <= addDaysStr(3)) {
           push(1, "⏰", "dl|" + a.id, a.deadline,
@@ -1284,7 +1293,9 @@
         .eq("kind", "daily_review").eq("status", "in_progress").lte("session_date", addDaysStr(-2)).order("id"));
       (stale || []).forEach(s => {
         const days = Math.round((new Date(today + "T00:00") - new Date(s.session_date + "T00:00")) / 864e5);
-        push(2, "⏳", "stale|" + s.student_id + "|" + s.session_date, days,
+        // sig = 1 (cố định): vẫn là ĐÚNG buổi học dở đó, để nguyên ngày làm sig thì
+        // mỗi sáng nó lại tự hiện lại dù PG đã xem và quyết định rồi.
+        push(2, "⏳", "stale|" + s.student_id + "|" + s.session_date, 1,
           `<b>${esc(stn(s.student_id))}</b> bỏ dở bài Ôn tập từ ${fmtDate(s.session_date)} — <b>${days} ngày</b> chưa xong
            (mới ${s.current_index}/${(s.question_order || []).length} câu).`,
           { t: "student", studentId: s.student_id }, "Xem tiến độ của em");
@@ -1717,6 +1728,7 @@
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
         <span class="n-txt">${n.html}${n.goLabel ? `<span class="n-go">→ ${esc(n.goLabel)}</span>` : ""}</span>
+        ${n.act ? `<button class="btn-sm n-act" onclick="event.stopPropagation();${n.act.ham}">${esc(n.act.nhan)}</button>` : ""}
         <button class="n-x" title="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">✕</button>
       </div>`;
     }
@@ -3611,7 +3623,6 @@
     }
 
     // ============ KHO CÂU HỎI (v3 — bảng questions) ============
-    const KIND_VI = { cloze_mc: "Điền từ (trắc nghiệm)" };
     let bankWords = [], bankParsed = null;
 
     let bankSets = [];
@@ -3686,20 +3697,20 @@
         </div>` : "";
       container.innerHTML = toolbar + bankWords.map(w => {
         const qs = (w.questions || []).filter(q => q.is_active);
-        const stat = ["cloze_mc"].map(k => {
-          const list = qs.filter(q => qKind(q) === k);
-          if (!list.length) return `<span class="badge red">${KIND_VI[k]}: chưa có câu</span>`;
-          if (studentId) {
-            const used = list.filter(q => usedQ.has(q.id)).length;
-            const cls = used >= list.length ? "red" : used >= list.length - 1 ? "orange" : "";
-            return `<span class="badge ${cls}">${KIND_VI[k]}: ${used}/${list.length} câu đã sử dụng</span>`;
-          }
-          return `<span class="badge">${KIND_VI[k]}: ${list.length} câu</span>`;
-        }).join(" ");
+        // Cả "Điền từ (trắc nghiệm)" lẫn "Điền từ (tự gõ)" đều lấy CHUNG kho này,
+        // nên ghi tên dạng bài ra chỉ tổ dài dòng mà còn gợi ý sai rằng phải soạn
+        // riêng cho từng dạng. Chỉ cần con số.
+        const stat = !qs.length ? `<span class="badge red">chưa có câu</span>`
+          : studentId
+            ? (() => {
+                const used = qs.filter(q => usedQ.has(q.id)).length;
+                const cls = used >= qs.length ? "red" : used >= qs.length - 1 ? "orange" : "";
+                return `<span class="badge ${cls}">đã dùng ${used}/${qs.length} câu</span>`;
+              })()
+            : `<span class="badge">${qs.length} câu</span>`;
         const qRows = (w.questions || []).map(q => `
           <div class="assign-row" style="margin:6px 0;${q.is_active ? "" : "opacity:.4"}">
             <input type="checkbox" class="bkqchk" value="${q.id}" data-word="${w.id}" onchange="bankToggleQ('${q.id}',this.checked)">
-            <span class="badge blue">${KIND_VI[qKind(q)] || qKind(q)}</span>
             ${studentId && usedQ.has(q.id) ? '<span class="badge green">✔ đã đúng</span>' : ""}
             <span style="flex:1">${esc(q.content?.sentence || "")}</span>
             <!-- Ý3: đường NGƯỢC — từ một câu hỏi xem ai đang sai nó.
@@ -4000,52 +4011,69 @@
     // Bảng này đặt CÂU theo hàng, NGHĨA theo cột: nhìn một phát thấy cả cục, tick
     // nhanh như điểm danh, và chỉ ghi xuống CSDL một lần khi bấm Lưu.
     // Máy đoán sẵn (doanNghiaChoCau) rồi tick trước — thầy/cô chỉ sửa chỗ sai.
-    let _gnTu = null;
-    function bangGanNghia(wid) {
+    // Gom dữ liệu của MỘT từ về một chỗ — dùng chung cho cả bảng riêng lẫn
+    // bảng bung trong màn "Từ đa nghĩa", để hai nơi không lệch nhau.
+    function dnMotTu(wid) {
       const w = bankWords.find(x => x.id === wid);
-      if (!w) return;
+      if (!w) return null;
       const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
       const qs = (w.questions || []).filter(q => q.is_active);
-      if (!ds.length || !qs.length) return;
-      _gnTu = { w, ds, qs };
+      if (ds.length < 2) return null;
+      return { w, ds, qs,
+               chuaGan: qs.filter(q => !q.sense_id).length,
+               chiKhacTuLoai: kieuDaNghia(ds) === "khac-tu-loai" };
+    }
 
-      const kieu = kieuDaNghia(ds);
+    function ganNghiaBangHtml(o) {
+      const { w, ds, qs } = o;
+      if (!qs.length) return `<p class="muted">Từ này chưa có câu nào trong kho — dán câu ở ô phía trên rồi quay lại.</p>`;
+      // KHÔNG cắt ngắn phần nghĩa nữa: cắt ở 22 ký tự làm tiêu đề cột cụt lủn
+      // ("đánh giá cao, trân trọ") — người đọc phải đoán, mà đây đúng là thứ
+      // quyết định tick vào cột nào. Để CSS xuống dòng là đủ.
       const cot = ds.map(d =>
-        `<th title="${esc(d.definition || "")}">${d.part_of_speech ? "(" + esc(d.part_of_speech) + ")<br>" : ""}${esc((d.definition || "").slice(0, 22))}</th>`).join("");
-
+        `<th>${d.part_of_speech ? "(" + esc(d.part_of_speech) + ")<br>" : ""}${esc(d.definition || "")}</th>`).join("");
       const hang = qs.map((q, i) => {
         // đã gắn rồi thì giữ nguyên; chưa gắn thì lấy gợi ý của máy
         const dat = q.sense_id || doanNghiaChoCau(q.content?.sentence, q.content?.answer, ds)?.sense_id || "";
+        // name phải kèm id TỪ: mở nhiều từ cùng lúc trong một màn mà trùng name
+        // thì tick ở từ này sẽ nhả tick của từ kia.
         const oCot = sid =>
-          `<td class="gn-o"><input type="radio" name="gn${i}" value="${sid}" ${dat === sid ? "checked" : ""}></td>`;
+          `<td class="gn-o"><label class="gn-lab"><input type="radio" name="gn_${w.id}_${i}" value="${sid}" ${dat === sid ? "checked" : ""}></label></td>`;
         return `<tr data-gnq="${q.id}">
           <td class="gn-cau">${esc(q.content?.sentence || "")}</td>
           ${ds.map(d => oCot(d.id)).join("")}
           ${oCot("")}
         </tr>`;
       }).join("");
-
-      moPanel(`🔀 Gắn nghĩa · ${esc(w.term)}`, `
-        <p class="muted">${qs.length} câu · ${ds.length} nghĩa${
-          kieu === "khac-tu-loai" ? " — <b>chỉ khác từ loại</b>, máy đoán theo ngữ cảnh khá chắc" : ""}.
-          Ô đã tick sẵn là gợi ý của máy; sửa chỗ nào sai rồi bấm Lưu.</p>
+      return `<div class="gn-khung" data-gnw="${w.id}">
         <div class="gn-cuon"><table class="gn-bang">
           <thead><tr><th class="gn-cau">Câu</th>${cot}<th>dùng chung</th></tr></thead>
           <tbody>${hang}</tbody>
         </table></div>
-        <div style="margin-top:12px"><button onclick="luuBangGanNghia()">💾 Lưu tất cả</button></div>`,
-        { rong: true });
+        <div class="gn-luu"><button onclick="luuBangGanNghia('${w.id}')">💾 Lưu ${qs.length} câu của "${esc(w.term)}"</button></div>
+      </div>`;
     }
 
-    async function luuBangGanNghia() {
-      if (!_gnTu) return;
-      const hang = [...document.querySelectorAll("[data-gnq]")];
+    function bangGanNghia(wid) {
+      const o = dnMotTu(wid);
+      if (!o || !o.qs.length) return;
+      moPanel(`🔀 Gắn nghĩa · ${esc(o.w.term)}`, `
+        <p class="muted">${o.qs.length} câu · ${o.ds.length} nghĩa${
+          o.chiKhacTuLoai ? " — <b>chỉ khác từ loại</b>, máy đoán theo ngữ cảnh khá chắc" : ""}.
+          Ô đã tick sẵn là gợi ý của máy; sửa chỗ nào sai rồi bấm Lưu.</p>
+        ${ganNghiaBangHtml(o)}`, { rong: true });
+    }
+
+    async function luuBangGanNghia(wid) {
+      const w = bankWords.find(x => x.id === wid);
+      const khung = document.querySelector(`[data-gnw="${wid}"]`);
+      if (!w || !khung) return;
       const doi = [];
-      hang.forEach(tr => {
+      [...khung.querySelectorAll("[data-gnq]")].forEach(tr => {
         const qid = tr.dataset.gnq;
         const chon = tr.querySelector("input[type=radio]:checked");
         const moi = chon ? chon.value || null : null;
-        const cu = _gnTu.qs.find(q => q.id === qid)?.sense_id || null;
+        const cu = (w.questions || []).find(q => q.id === qid)?.sense_id || null;
         if (moi !== cu) doi.push({ qid, moi });
       });
       if (!doi.length) { toast("Không có gì thay đổi"); return; }
@@ -4054,145 +4082,134 @@
       await runPooled(doi, async d => {
         const { error } = await sb.from("questions").update({ sense_id: d.moi }).eq("id", d.qid);
         if (error) { hong++; return; }
-        const q = _gnTu.qs.find(x => x.id === d.qid); if (q) q.sense_id = d.moi;
+        const q = (w.questions || []).find(x => x.id === d.qid); if (q) q.sense_id = d.moi;
       }, 8);
       if (hong) return toast(`Đã lưu ${doi.length - hong} câu, ${hong} câu lỗi`, true);
       toast(`Đã gắn nghĩa cho ${doi.length} câu 🎉`);
-      dongPanel();
+      // Xong việc thì đừng bắt mắt nhìn lại: vẽ lại danh sách để từ này tụt ngay
+      // xuống nhóm "không cần đụng đến", thay vì vẫn nằm ở nhóm cần làm.
+      if (document.getElementById("dn-goc")) dnVeLai();
+      else dongPanel();
       bankRender();
     }
 
     // ============================================================
-    // 🎯 XẾP CÂU CŨ VÀO ĐÚNG NGHĨA
+    // 🔀 TỪ ĐA NGHĨA — soát VÀ gắn nghĩa ngay tại chỗ
     // ============================================================
-    // Hàng trăm câu đã lưu từ trước đều chưa gắn nghĩa. Gán tay từng câu thì quá
-    // lâu, nên máy ĐOÁN TRƯỚC (xem doanNghiaChoCau trong engine3) rồi thầy/cô chỉ
-    // việc duyệt. Hai mức tin cậy:
-    //   • "chắc"  — câu trùng câu ví dụ của một nghĩa. Áp hàng loạt được.
-    //   • "khá"   — từ loại suy từ ngữ cảnh khớp đúng một nghĩa. Nên liếc qua.
-    // Câu máy chịu thua thì để thầy/cô bấm chọn, mỗi nghĩa một nút.
+    // Trước đây có TỚI HAI màn làm cùng một việc: màn này chỉ LIỆT KÊ (xem xong
+    // biết là thiếu, nhưng muốn sửa lại phải đóng nó đi rồi đi tìm nút khác),
+    // còn màn "Xếp câu cũ vào đúng nghĩa" đi theo CÂU nên cùng một từ bị xé ra
+    // hàng chục thẻ rời — cuộn mỏi tay mà vẫn chưa xong một từ.
+    // Nay gộp làm một, đi theo TỪ: mỗi từ một dòng bung/thu, bung ra là bảng tick
+    // ngay trong đó. Lưu xong thì từ đó tự tụt xuống nhóm "không cần đụng đến".
     //
     // KHÔNG tự lưu bất cứ gì khi mở màn này — chỉ lưu khi bấm nút.
-    let _xepNghia = [];
-    function panelXepNghia() {
-      const sid = document.getElementById("bk-set").value;
-      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
-
-      _xepNghia = [];
+    function dnPhanLoai() {
+      const can = [], xong = [];
       bankWords.forEach(w => {
-        const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        if (ds.length < 2) return;                       // từ một nghĩa: không cần gắn
-        (w.questions || []).forEach(q => {
-          if (q.sense_id) return;                        // đã gắn rồi thì thôi
-          const cau = q.content?.sentence || "";
-          _xepNghia.push({ q, w, ds, doan: doanNghiaChoCau(cau, q.content?.answer, ds) });
-        });
+        const o = dnMotTu(w.id);
+        if (!o) return;                                  // từ một nghĩa: không cần gắn
+        // "collapse" = "(n.) sự sụp đổ" + "(v.) sụp đổ" là MỘT nghĩa ở hai từ loại.
+        // Dùng chung câu cho nó là ĐÚNG, nên đừng xếp vào việc phải làm.
+        (o.chuaGan && !o.chiKhacTuLoai ? can : xong).push(o);
       });
-
-      if (!_xepNghia.length)
-        return toast("Mọi câu của từ đa nghĩa trong bộ này đã được gắn nghĩa 👍");
-
-      const soChac = _xepNghia.filter(x => x.doan?.mucDo === "chac").length;
-      const soKha  = _xepNghia.filter(x => x.doan?.mucDo === "kha").length;
-      const soThua = _xepNghia.filter(x => !x.doan).length;
-
-      moPanel("🎯 Xếp câu cũ vào đúng nghĩa", `
-        <p class="muted"><b>${_xepNghia.length} câu</b> chưa gắn nghĩa ·
-          ${soChac} chắc chắn · ${soKha} khá chắc · ${soThua} máy chịu thua</p>
-        ${soChac ? `<button onclick="apMoiGoiYChac()">✅ Áp dụng ${soChac} gợi ý CHẮC CHẮN</button>` : ""}
-        <div id="xn-ds">${_xepNghia.map((x, i) => xnDong(x, i)).join("")}</div>`, { rong: true });
+      return { can, xong };
     }
 
-    function xnDong(x, i) {
-      const d = x.doan;
-      const nhan = !d ? `<span class="badge">máy chịu thua — chọn giúp</span>`
-        : d.mucDo === "chac" ? `<span class="badge green" data-tip="${esc(d.viDo)}">chắc chắn</span>`
-        : `<span class="badge orange" data-tip="${esc(d.viDo)}">khá chắc</span>`;
-      return `<div class="xn-dong" data-xn="${i}">
-        <div class="xn-dau"><b>${esc(x.w.term)}</b> ${nhan}</div>
-        <div class="xn-cau">"${esc(x.q.content?.sentence || "")}"</div>
-        <div class="xn-nut">${x.ds.map(se => `
-          <button class="btn-sm ${d && d.sense_id === se.id ? "" : "btn-ghost"}"
-                  onclick="ganNghiaCho(${i}, '${se.id}')">
-            ${se.part_of_speech ? "(" + esc(se.part_of_speech) + ") " : ""}${esc((se.definition || "").slice(0, 34))}
-          </button>`).join("")}</div>
+    // Gợi ý mà máy dám chắc (câu trùng câu ví dụ của một nghĩa) — áp cả loạt được.
+    function dnGoiYChac() {
+      const ra = [];
+      bankWords.forEach(w => {
+        const o = dnMotTu(w.id);
+        if (!o) return;
+        o.qs.forEach(q => {
+          if (q.sense_id) return;
+          const d = doanNghiaChoCau(q.content?.sentence, q.content?.answer, o.ds);
+          if (d && d.mucDo === "chac") ra.push({ q, sense_id: d.sense_id });
+        });
+      });
+      return ra;
+    }
+
+    function dnDong(o) {
+      const { w, ds, qs, chuaGan, chiKhacTuLoai } = o;
+      return `<div class="dn-tu${chiKhacTuLoai ? " dn-nhe" : ""}" data-dntu="${w.id}">
+        <button class="dn-dau" onclick="dnBung('${w.id}')" aria-expanded="false">
+          <span class="dn-mui">▸</span><b>${esc(w.term)}</b>
+          ${chiKhacTuLoai
+            ? `<span class="badge blue" data-tip="Cùng một nghĩa, chỉ khác từ loại — máy tự gắn được theo ngữ cảnh, không cần soạn câu riêng">chỉ khác từ loại</span>`
+            : `<span class="badge orange" data-tip="Các nghĩa mang sắc thái khác nhau — nên có câu riêng cho từng nghĩa">${ds.length} nghĩa khác nhau</span>`}
+          ${!qs.length ? `<span class="badge red">chưa có câu nào</span>`
+            : chuaGan ? `<span class="badge orange">${chuaGan}/${qs.length} câu chưa gắn</span>`
+            : `<span class="badge green">✔ đã gắn đủ ${qs.length} câu</span>`}
+        </button>
+        <div class="dn-than hidden"></div>
       </div>`;
     }
 
-    async function ganNghiaCho(i, senseId) {
-      const x = _xepNghia[i];
-      if (!x) return;
-      const { error } = await sb.from("questions").update({ sense_id: senseId }).eq("id", x.q.id);
-      if (error) return toast("Không lưu được: " + error.message, true);
-      x.q.sense_id = senseId;                       // cập nhật ngay tại chỗ, khỏi tải lại cả bộ
-      const el = document.querySelector(`[data-xn="${i}"]`);
-      if (el) { el.classList.add("xn-xong"); el.querySelector(".xn-nut").innerHTML = "<span class='badge green'>✔ đã gắn</span>"; }
-      toast("Đã gắn nghĩa cho câu này");
+    function dnThan() {
+      const { can, xong } = dnPhanLoai();
+      const soChac = dnGoiYChac().length;
+      return `
+        <p class="muted">Câu chưa gắn nghĩa có thể bị đưa ra cho <b>bất kỳ nghĩa nào</b> của từ.
+          Bấm vào một từ để bung bảng rồi tick nghĩa cho từng câu.</p>
+        ${soChac ? `<button onclick="apMoiGoiYChac()">✅ Áp dụng ${soChac} gợi ý chắc chắn cho cả bộ</button>` : ""}
+        <h4 class="dn-nhom">Cần gắn nghĩa (${can.length})</h4>
+        ${can.length ? can.map(dnDong).join("")
+                     : `<p class="muted">🎉 Mọi từ đa nghĩa trong bộ này đã gắn nghĩa xong.</p>`}
+        ${xong.length ? `
+          <h4 class="dn-nhom">Không cần đụng đến (${xong.length})
+            <button class="btn-ghost btn-sm" onclick="dnHienXong(this)">hiện</button></h4>
+          <div id="dn-xong" class="hidden">${xong.map(dnDong).join("")}</div>` : ""}`;
     }
 
+    function panelDaNghia() {
+      const sid = document.getElementById("bk-set").value;
+      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
+      if (!bankWords.some(w => (w.word_senses || []).length >= 2))
+        return toast("Bộ này không có từ nào nhiều nghĩa — không cần soát", false);
+      moPanel("🔀 Từ đa nghĩa · gắn nghĩa cho câu", `<div id="dn-goc">${dnThan()}</div>`, { rong: true });
+    }
+    function dnVeLai() {
+      const g = document.getElementById("dn-goc");
+      if (g) g.innerHTML = dnThan();
+    }
+    window.dnHienXong = btn => {
+      const o = document.getElementById("dn-xong");
+      if (!o) return;
+      btn.textContent = o.classList.toggle("hidden") ? "hiện" : "ẩn";
+    };
+    // Bảng chỉ dựng khi thật sự bung ra: bộ 30 từ mà dựng sẵn 30 bảng thì mở màn
+    // đã lag, trong khi thường thầy/cô chỉ xem vài từ.
+    window.dnBung = wid => {
+      const tu = document.querySelector(`[data-dntu="${wid}"]`);
+      if (!tu) return;
+      const than = tu.querySelector(".dn-than");
+      const mo = than.classList.contains("hidden");
+      if (mo && !than.innerHTML) {
+        const o = dnMotTu(wid);
+        if (o) than.innerHTML = ganNghiaBangHtml(o);
+      }
+      than.classList.toggle("hidden", !mo);
+      tu.querySelector(".dn-mui").textContent = mo ? "▾" : "▸";
+      tu.querySelector(".dn-dau").setAttribute("aria-expanded", mo ? "true" : "false");
+    };
+
     async function apMoiGoiYChac() {
-      const ds = _xepNghia.map((x, i) => ({ x, i })).filter(o => o.x.doan?.mucDo === "chac" && !o.x.q.sense_id);
+      const ds = dnGoiYChac();
       if (!ds.length) return toast("Không còn gợi ý chắc chắn nào", true);
       if (!await confirmBox({ title: `Áp dụng ${ds.length} gợi ý chắc chắn?`, okText: "Áp dụng",
         message: "Đây là các câu TRÙNG câu ví dụ của một nghĩa nên gần như không thể sai. Sửa lại từng câu sau vẫn được." })) return;
       let ok = 0, hong = 0;
       // ghi song song có trần để không bắn hàng trăm lệnh cùng lúc
       await runPooled(ds, async o => {
-        const { error } = await sb.from("questions").update({ sense_id: o.x.doan.sense_id }).eq("id", o.x.q.id);
+        const { error } = await sb.from("questions").update({ sense_id: o.sense_id }).eq("id", o.q.id);
         if (error) { hong++; return; }
-        o.x.q.sense_id = o.x.doan.sense_id; ok++;
-        const el = document.querySelector(`[data-xn="${o.i}"]`);
-        if (el) { el.classList.add("xn-xong"); el.querySelector(".xn-nut").innerHTML = "<span class='badge green'>✔ đã gắn</span>"; }
+        o.q.sense_id = o.sense_id; ok++;
       }, 8);
       toast(hong ? `Đã gắn ${ok} câu, ${hong} câu lỗi` : `Đã gắn xong ${ok} câu 🎉`, !!hong);
-    }
-
-    // ============================================================
-    // 🔀 TỪ ĐA NGHĨA — soát xem nghĩa nào chưa có câu hỏi riêng
-    // ============================================================
-    // Bảng questions có cột sense_id nhưng trước đây luôn để trống, nên câu
-    // "The army will **attack** at dawn" vẫn có thể bị dùng để hỏi nghĩa danh từ
-    // "cuộc tấn công". Màn này liệt kê mọi từ có từ 2 nghĩa trở lên và đếm số câu
-    // đã gắn cho TỪNG nghĩa, để thầy/cô soát một lượt thay vì mò từng từ.
-    function panelDaNghia() {
-      const sid = document.getElementById("bk-set").value;
-      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
-      const daNghia = bankWords.filter(w => (w.word_senses || []).length >= 2);
-      if (!daNghia.length)
-        return toast("Bộ này không có từ nào nhiều nghĩa — không cần soát", false);
-
-      const than = daNghia.map(w => {
-        const qs = (w.questions || []).filter(q => q.is_active);
-        const chung = qs.filter(q => !q.sense_id).length;
-        const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        // collapse = "(n.) sự sụp đổ" + "(v.) sụp đổ" là MỘT nghĩa ở hai từ loại,
-        // không phải hai nghĩa. Báo đỏ "chưa có câu riêng" cho nó là báo động nhầm
-        // và bắt thầy/cô làm việc thừa.
-        const kieu = kieuDaNghia(ds);
-        const chiKhacTuLoai = kieu === "khac-tu-loai";
-        return `<div class="dn-tu${chiKhacTuLoai ? " dn-nhe" : ""}">
-          <div class="dn-dau"><b>${esc(w.term)}</b>
-            ${chiKhacTuLoai
-              ? `<span class="badge blue" data-tip="Cùng một nghĩa, chỉ khác từ loại — máy tự gắn được theo ngữ cảnh, không cần soạn câu riêng">chỉ khác từ loại</span>`
-              : `<span class="badge orange" data-tip="Các nghĩa mang sắc thái khác nhau — nên có câu riêng cho từng nghĩa">${ds.length} nghĩa khác nhau</span>`}
-            ${chung ? `<span class="badge ${chiKhacTuLoai ? "" : "orange"}" data-tip="Câu chưa gắn nghĩa nào">${chung} câu chưa gắn</span>` : ""}
-          </div>
-          ${ds.map(d => {
-            const n = qs.filter(q => q.sense_id === d.id).length;
-            return `<div class="dn-nghia">
-              <span>${d.part_of_speech ? `<span class="pos">(${esc(d.part_of_speech)})</span> ` : ""}${esc(d.definition || "")}</span>
-              ${n ? `<span class="badge green">${n} câu riêng</span>`
-                  : chiKhacTuLoai ? `<span class="badge">dùng chung câu — không sao</span>`
-                  : `<span class="badge red">chưa có câu riêng</span>`}
-            </div>`;
-          }).join("")}
-        </div>`;
-      }).join("");
-
-      moPanel("🔀 Từ đa nghĩa trong bộ này", `
-        <p class="muted">Câu "dùng chung" là câu chưa gắn nghĩa — nó có thể bị đưa ra
-        cho bất kỳ nghĩa nào của từ. Gắn nghĩa ngay lúc dán câu ở ô chọn bên cạnh mỗi dòng.</p>
-        ${than}`, { rong: true });
+      dnVeLai();
+      bankRender();
     }
 
     // Tick/bỏ tick cả bảng bằng ô ở đầu cột — dán 30 câu mà bỏ tick từng dòng

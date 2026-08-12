@@ -890,6 +890,28 @@ HARD.unref && HARD.unref();
   const qSwitch = QCOUNT;
   check("admin: chuyển tab 6 lần dùng ít truy vấn (nhờ đệm)", () =>
     ({ ok: qSwitch <= 30, note: `${qSwitch} lượt gọi` }));
+  check("chuông: mục đã ẩn KHÔNG tự hiện lại chỉ vì thêm một ngày trôi qua", () => {
+    // notiIsHidden cho hiện lại khi sig TĂNG. Lấy "quá hạn mấy ngày" làm sig thì
+    // con số ấy tự lớn lên mỗi sáng → chuông đầy lại dù chẳng có gì xấu đi.
+    const src = A.src.split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+    const xau = [];
+    [...src.matchAll(/push\(\s*\d+\s*,\s*"[^"]*"\s*,\s*([^,]+),\s*([^,]+),/g)].forEach(m => {
+      if (/^(late|days|g\.max)$/.test(m[2].trim())) xau.push(m[1].trim() + " → sig=" + m[2].trim());
+    });
+    return xau.length ? "sig đo thời gian: " + xau.join(" · ") : true;
+  });
+  check("chuông: việc chỉ còn thủ tục thì đóng được NGAY tại chuông", () => {
+    if (!/n\.act \?/.test(A.src)) return "chuông chưa hỗ trợ nút xử lý tại chỗ";
+    return /acDeadlineDone\('\$\{a\.id\}'\)/.test(A.src)
+      ? true : "hạn nộp mà mọi em đã học xong vẫn bắt đi mở bộ mới tick được";
+  });
+  check("kho câu hỏi: bỏ nhãn dạng bài (hai dạng điền từ dùng chung một kho)", () => {
+    // bỏ dòng chú thích trước khi quét — nếu không thì chính lời giải thích
+    // "vì sao bỏ nhãn" lại bị tính là còn nhãn
+    const src = A.src.split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+    return /Điền từ \(trắc nghiệm\)/.test(src) ? "vẫn ghi tên dạng bài trên từng dòng câu hỏi" : true;
+  });
+
   check("admin: đệm bị xoá ngay sau khi ghi dữ liệu", () => {
     const before = A.win.eval(`_qCache.size`);
     A.win.eval(`sb.from("students").update({x:1})`);
@@ -959,6 +981,35 @@ HARD.unref && HARD.unref();
   check("học sinh: bấm loa 1 lần → còn 2 lượt", () => /còn 2 lượt/i.test(sd.getElementById("play-left").textContent));
   check("học sinh: chấm 'ADAPT' viết hoa là đúng", () =>
     S.win.eval(`checkTyped("  ADAPT. ", { answer:"adapt", term:"adapt" })`) === true);
+
+  // ---- sai rồi thì nghĩa phải nằm NGAY TRÊN phương án ----
+  S.errs.length = 0;
+  await check("học sinh: trả lời sai → nghĩa hiện TRÊN phương án, không bắt cuộn xuống", async () => {
+    const r = await S.win.eval(`(async function(){
+      switchView("session");
+      const w = { id:"w4", term:"attack", phonetic:"", word_senses:[
+        { id:"s1", part_of_speech:"n", definition:"cuộc tấn công", word_synonyms:[] },
+        { id:"s2", part_of_speech:"v", definition:"tấn công", word_synonyms:[] }] };
+      curBundle = { all: [w] };
+      const item = { kind:"cloze_mc", word_id:"w4", term:"attack", question_id:"q1",
+                     prompt:"The army will ___ at dawn.",
+                     options:["attack","defend","retreat","hide"], correct:0 };
+      curSession = { id:"sess-x", question_order:[item], current_index:0, mode:"today", kind:"exercise", round_no:1 };
+      renderQuestion();
+      await answer(item, 1);                       // chọn sai
+      const con = [...document.getElementById("session-area").children];
+      const iXem = con.findIndex(e => e.querySelector && e.querySelector(".xem-du"));
+      const iChon = con.findIndex(e => e.classList && e.classList.contains("choices"));
+      // dọn đồng hồ đếm ngược để nó không nhảy sang câu khác giữa các phép thử sau
+      const goc = renderQuestion; renderQuestion = () => {};
+      if (window._reviewProceed) window._reviewProceed();
+      renderQuestion = goc;
+      if (iXem < 0) return "khong thay khoi giai thich";
+      if (iChon < 0) return "khong thay khoi phuong an";
+      return iXem < iChon ? "OK" : "giai thich (vi tri " + iXem + ") van nam DUOI phuong an (" + iChon + ")";
+    })()`);
+    return r === "OK" ? true : r;
+  });
 
   // ---- màn chọn dạng bài ----
   S.errs.length = 0;
@@ -2257,14 +2308,51 @@ HARD.unref && HARD.unref();
       ${_ds(["n", "ngân hàng"], ["n", "bờ sông"])})`);
     return r === null ? true : "vẫn đoán bừa: " + JSON.stringify(r);
   });
-  check("màn xếp câu cũ: có nút mở và nút áp hàng loạt gợi ý chắc chắn", () => {
-    if (!/onclick="panelXepNghia\(\)"/.test(A.src)) return "thiếu nút mở";
-    return /function apMoiGoiYChac/.test(A.src) && /confirmBox/.test(A.src.match(/async function apMoiGoiYChac[\s\S]*?\n    \}/)?.[0] || "")
-      ? true : "áp hàng loạt mà không hỏi xác nhận";
+  check("gắn nghĩa: nút áp hàng loạt gợi ý chắc chắn có hỏi xác nhận và hứng lỗi", () => {
+    const m = A.src.match(/async function apMoiGoiYChac[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được apMoiGoiYChac";
+    if (!/confirmBox/.test(m[0])) return "áp hàng loạt mà không hỏi xác nhận";
+    return /if \(error\)/.test(m[0]) ? true : "ghi mà không hứng error";
   });
-  check("màn xếp câu cũ: lệnh ghi PHẢI kiểm tra lỗi", () => {
-    const m = A.src.match(/async function ganNghiaCho[\s\S]*?\n    \}/);
-    return m && /if \(error\)/.test(m[0]) ? true : "ghi mà không hứng error";
+  await check("từ đa nghĩa: một màn duy nhất — bung từng từ ra là tick nghĩa được ngay", async () => {
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      panelDaNghia();
+      const goc = document.getElementById("dn-goc");
+      if (!goc) return "khong mo duoc man";
+      if (!goc.querySelector(".dn-nhom")) return "khong chia nhom viec (can lam / khong can dung den)";
+      const dong = goc.querySelector("[data-dntu]");
+      if (!dong) return "khong liet ke tu da nghia nao";
+      const wid = dong.getAttribute("data-dntu");
+      // dựng sẵn 30 bảng khi mở màn thì lag — bảng chỉ được dựng lúc bung
+      if (dong.querySelector(".gn-bang")) return "dung san bang khi chua bung";
+      dnBung(wid);
+      const bang = dong.querySelector(".dn-than .gn-bang");
+      if (!bang) return "bung ra ma khong co bang tick";
+      const ten = bang.querySelector("input[type=radio]")?.name || "";
+      if (!ten.includes(wid)) return "ten nhom radio khong kem id tu (mo 2 tu se tick de lan nhau): " + ten;
+      dongPanel();
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("từ đa nghĩa: ô chọn nghĩa dùng ĐÚNG kiểu ô tick của web, không phải nút tròn", () =>
+    /\.gn-bang input\[type=radio\][\s\S]{0,160}appearance:\s*none/.test(A.css)
+      ? true : "vẫn để nút tròn mặc định của trình duyệt");
+  check("từ đa nghĩa: tiêu đề cột KHÔNG viết hoa và KHÔNG bị cắt cụt", () => {
+    if (!/\.gn-bang thead th[\s\S]{0,220}text-transform:\s*none/.test(A.css))
+      return "vẫn viết hoa toàn bộ nghĩa tiếng Việt";
+    const m = A.src.match(/function ganNghiaBangHtml[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được ganNghiaBangHtml";
+    return /d\.definition \|\| ""\)\.slice\(/.test(m[0]) ? "vẫn cắt ngắn phần nghĩa ở tiêu đề cột" : true;
+  });
+  check("gắn nghĩa: CHỈ CÒN MỘT màn làm việc này, không còn màn xếp câu cũ song song", () => {
+    // Hai màn cùng một việc (một đi theo TỪ, một đi theo CÂU) làm PG phải nhớ
+    // vào cửa nào mới sửa được. Đã gộp — đừng để nút cũ mọc lại.
+    const sot = ["panelXepNghia", "xnDong", "ganNghiaCho", "_xepNghia"].filter(t => A.src.includes(t));
+    return sot.length ? "còn sót: " + sot.join(", ") : true;
   });
 
   // ---- 🔀 GẮN CÂU HỎI VÀO ĐÚNG NGHĨA (từ đa nghĩa) ----
