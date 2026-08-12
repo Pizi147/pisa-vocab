@@ -463,6 +463,10 @@ html.light .membar span {
    đúng thì em vẫn không biết vì sao ba phương án kia sai. */
 .ch-nghia { display: block; margin-top: 4px; font-size: .84rem; font-weight: 400;
   color: var(--muted); line-height: 1.4; }
+/* Phản hồi THAY vào vùng thao tác (#answer-zone) chứ không chèn thêm chỗ nào —
+   nhờ vậy đề bài và các phương án phía trên không bị đẩy đi đâu cả. */
+.phan-hoi { text-align: center; }
+.phan-hoi > p:first-child { margin-top: 0; }
 
 /* nghe → viết lại */
 .listen-card { text-align: center; padding: 30px 20px; }
@@ -2095,6 +2099,13 @@ html.light .cta-main.done { color: #fff; }
   color: #fff; font-size: 13px; font-weight: 900;
 }
 .gn-luu { margin-top: 12px; }
+.gn-chu { margin: 0 0 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* Ô do MÁY gợi ý — viền nét đứt, màu cam, RỖNG ruột. Vẽ giống hệt ô đã lưu thì
+   nhìn bảng tưởng đã xong 7 câu, trong khi cơ sở dữ liệu chưa có câu nào. */
+.gn-lab.gn-goiy input[type=radio]:checked {
+  background: transparent; border-style: dashed; border-color: var(--orange);
+}
+.gn-lab.gn-goiy input[type=radio]:checked::after { content: "✓"; color: var(--orange); }
 @media (max-width: 560px) {
   .gn-bang th.gn-cau, .gn-bang td.gn-cau { min-width: 180px; }
   .gn-bang thead th { min-width: 84px; max-width: 130px; font-size: .72rem; }

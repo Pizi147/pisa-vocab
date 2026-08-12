@@ -1506,7 +1506,7 @@
       document.getElementById("session-area").innerHTML = `
         <div class="card">${promptHtml}</div>
         <div class="choices">${item.options.map((o, j) => `<button class="choice" data-j="${j}"><span class="keycap">${j + 1}</span> ${esc(o)}</button>`).join("")}</div>
-        <div style="text-align:center;margin-top:14px">
+        <div id="answer-zone" style="text-align:center;margin-top:14px">
           <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
           <div class="muted" style="font-size:.8rem;margin-top:8px">⌨️ Mẹo: bấm phím <b>1 2 3 4</b> để chọn đáp án nhanh</div>
         </div>`;
@@ -1525,17 +1525,19 @@
           <p class="muted" id="play-left">Bấm loa để nghe — còn ${LISTEN_MAX_PLAYS} lượt nghe</p>
           ${item.meaning ? `<p class="listen-hint">Nghĩa: <b>${esc(item.meaning)}</b></p>` : ""}
         </div>
-        <div class="type-box">
-          <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                 placeholder="Nghe rồi gõ lại từ em nghe được">
-          <button id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
-        </div>
-        <div id="type-hint" class="muted" style="text-align:center;margin-top:10px;font-size:.85rem">
-          <a href="#" id="btn-hint">💡 Gợi ý</a> · từ có <b>${item.hint}</b> chữ cái
-        </div>
-        <div style="text-align:center;margin-top:14px">
-          <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
-          <div class="muted" style="font-size:.8rem;margin-top:8px">🎧 Nên dùng tai nghe · không phân biệt hoa/thường</div>
+        <div id="answer-zone">
+          <div class="type-box">
+            <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   placeholder="Nghe rồi gõ lại từ em nghe được">
+            <button id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
+          </div>
+          <div id="type-hint" class="muted" style="text-align:center;margin-top:10px;font-size:.85rem">
+            <a href="#" id="btn-hint">💡 Gợi ý</a> · từ có <b>${item.hint}</b> chữ cái
+          </div>
+          <div style="text-align:center;margin-top:14px">
+            <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
+            <div class="muted" style="font-size:.8rem;margin-top:8px">🎧 Nên dùng tai nghe · không phân biệt hoa/thường</div>
+          </div>
         </div>`;
       const input = document.getElementById("type-input");
       // free = lần đọc tự động khi câu vừa hiện ra → KHÔNG trừ lượt nghe.
@@ -1574,17 +1576,19 @@
                <p class="muted">${item.kind === "synonym_type"
                  ? "Gõ từ ĐỒNG NGHĨA với từ trên:" : "Gõ từ tiếng Anh có nghĩa trên:"}</p>`}
         </div>
-        <div class="type-box">
-          <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                 placeholder="Gõ câu trả lời rồi bấm Enter">
-          <button id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
-        </div>
-        <div id="type-hint" class="muted" style="text-align:center;margin-top:10px;font-size:.85rem">
-          <a href="#" id="btn-hint">💡 Gợi ý</a> · từ có <b>${item.hint}</b> chữ cái
-        </div>
-        <div style="text-align:center;margin-top:14px">
-          <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
-          <div class="muted" style="font-size:.8rem;margin-top:8px">Không phân biệt hoa/thường; sai dấu câu vẫn được tính đúng</div>
+        <div id="answer-zone">
+          <div class="type-box">
+            <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   placeholder="Gõ câu trả lời rồi bấm Enter">
+            <button id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
+          </div>
+          <div id="type-hint" class="muted" style="text-align:center;margin-top:10px;font-size:.85rem">
+            <a href="#" id="btn-hint">💡 Gợi ý</a> · từ có <b>${item.hint}</b> chữ cái
+          </div>
+          <div style="text-align:center;margin-top:14px">
+            <button class="btn-ghost btn-sm" id="btn-skip">Bỏ qua (tính là chưa nhớ)</button>
+            <div class="muted" style="font-size:.8rem;margin-top:8px">Không phân biệt hoa/thường; sai dấu câu vẫn được tính đúng</div>
+          </div>
         </div>`;
       const input = document.getElementById("type-input");
       const submit = () => {
@@ -1619,15 +1623,12 @@
         setTimeout(() => { answering = false; renderQuestion(); }, 650);
         return;
       }
-      // SAI hoặc bỏ qua: cho nhìn lại đáp án đúng
-      const banner = document.createElement("div");
-      banner.style.cssText = "text-align:center;margin:14px 0";
-      banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${esc(item.answer)}</b></span></p>
+      // SAI hoặc bỏ qua: đáp án đúng thế chỗ ô nhập, đề bài phía trên đứng yên
+      hienPhanHoi(`<p><span class="badge green">✔ Đáp án đúng: <b>${esc(item.answer)}</b></span></p>
         ${skipped ? "" : `<p class="muted">Em đã gõ: <b>${esc(typed)}</b></p>`}
         ${xemDayDu(item)}
         <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
-        <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
-      chenGiaiThich(banner, false);
+        <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`);
       let left = 5;
       const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
       const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
@@ -1645,24 +1646,23 @@
     // từ này còn mang nghĩa nào nữa.
     // Bài hỏi ĐỒNG NGHĨA thì liệt kê đồng nghĩa của TỪNG nghĩa, vì đồng nghĩa
     // gắn theo nghĩa chứ không theo từ.
-    // Chèn phần giải thích vào chỗ mắt đang nhìn, tuỳ dạng bài.
-    // Trước đây nối vào cuối trang: trên điện thoại 4 phương án đã chiếm gần trọn
-    // màn hình, em phải cuộn xuống mới thấy nghĩa — mà chỉ có 5 giây trước khi tự
-    // chuyển câu. Thành ra đúng phần cần đọc nhất lại là phần ít ai đọc.
-    function chenGiaiThich(banner, coPhuongAn) {
-      const area = document.getElementById("session-area");
-      if (coPhuongAn) {
-        const moc = area.querySelector(".choices");
-        if (moc) { area.insertBefore(banner, moc); return; }
-      }
-      // Dạng TỰ GÕ: trả lời xong thì ô nhập đã khoá, giữ lại chỉ tổ đẩy mọi thứ
-      // xuống và em phải cuộn theo. Ẩn nó cùng dòng gợi ý/bỏ qua đi, rồi đưa
-      // phần giải thích lên TRÊN CÙNG — trang không xô đẩy, mắt không phải đi tìm.
-      const an = el => { if (el) el.style.display = "none"; };
-      an(area.querySelector(".type-box"));
-      an(document.getElementById("type-hint"));
-      an(document.getElementById("btn-skip")?.parentElement);
-      area.insertBefore(banner, area.firstChild);
+    // ============================================================
+    // PHẢN HỒI THAY VÀO ĐÚNG CHỖ Ô TRẢ LỜI — KHÔNG chèn thêm ở đâu cả
+    // ============================================================
+    // Đã thử hai cách sai: nối vào CUỐI trang (em phải cuộn xuống mới thấy, mà chỉ
+    // có 5 giây), rồi chèn LÊN TRÊN (đẩy đề bài và các phương án tụt xuống, mắt
+    // đang nhìn chỗ nào thì chỗ đó chạy mất).
+    // Cách đúng: #answer-zone là vùng thao tác — dưới các phương án ở dạng trắc
+    // nghiệm, hoặc chính ô nhập ở dạng tự gõ. Trả lời xong thì vùng đó hết việc,
+    // nên THAY nội dung nó bằng phản hồi. Mọi thứ phía trên đứng yên tuyệt đối.
+    function hienPhanHoi(html) {
+      const box = document.createElement("div");
+      box.className = "phan-hoi";
+      box.innerHTML = html;
+      const zone = document.getElementById("answer-zone");
+      if (zone) zone.replaceChildren(box);
+      else document.getElementById("session-area").appendChild(box);
+      return box;
     }
 
     // ============================================================
@@ -1787,16 +1787,12 @@
         setTimeout(() => { answering = false; renderQuestion(); }, 700);
       } else {
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
-        const correctText = esc(item.options[item.correct]);
-        // Nghĩa của CẢ BỐN phương án ghi thẳng vào từng nút — không cần thẻ riêng
-        // nhắc lại nghĩa của mỗi đáp án đúng nữa.
+        // Nghĩa của CẢ BỐN phương án ghi thẳng vào từng nút. Phương án đúng đã
+        // xanh, phương án em chọn đã đỏ — thêm một dòng "Đáp án đúng: X" ở trên
+        // chỉ là nói lại thứ đang nhìn thấy, mà lại đẩy cả 4 phương án tụt xuống.
         ghiNghiaVaoPhuongAn(item);
-        const banner = document.createElement("div");
-        banner.style.cssText = "text-align:center;margin:14px 0";
-        banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${correctText}</b></span></p>
-          <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
-          <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
-        chenGiaiThich(banner, true);
+        hienPhanHoi(`<button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
+          <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`);
         let left = 5;
         const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
         const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);

@@ -4032,13 +4032,22 @@
       // quyết định tick vào cột nào. Để CSS xuống dòng là đủ.
       const cot = ds.map(d =>
         `<th>${d.part_of_speech ? "(" + esc(d.part_of_speech) + ")<br>" : ""}${esc(d.definition || "")}</th>`).join("");
+      let daLuu = 0, soGoiY = 0, soThua = 0;
       const hang = qs.map((q, i) => {
         // đã gắn rồi thì giữ nguyên; chưa gắn thì lấy gợi ý của máy
-        const dat = q.sense_id || doanNghiaChoCau(q.content?.sentence, q.content?.answer, ds)?.sense_id || "";
+        const goiY = q.sense_id ? null : doanNghiaChoCau(q.content?.sentence, q.content?.answer, ds);
+        const dat = q.sense_id || goiY?.sense_id || "";
+        // Ô do MÁY gợi ý phải trông khác ô ĐÃ LƯU. Trước đây vẽ giống hệt nhau nên
+        // nhìn bảng thấy 7 ô đã tick mà nhãn trên đầu vẫn ghi "10/10 câu chưa gắn"
+        // — hai con số mâu thuẫn, mà thật ra chưa có ô nào được lưu cả.
+        const laGoiY = !q.sense_id && !!goiY?.sense_id;
+        if (q.sense_id) daLuu++; else if (laGoiY) soGoiY++; else soThua++;
         // name phải kèm id TỪ: mở nhiều từ cùng lúc trong một màn mà trùng name
         // thì tick ở từ này sẽ nhả tick của từ kia.
         const oCot = sid =>
-          `<td class="gn-o"><label class="gn-lab"><input type="radio" name="gn_${w.id}_${i}" value="${sid}" ${dat === sid ? "checked" : ""}></label></td>`;
+          `<td class="gn-o"><label class="gn-lab${laGoiY && dat === sid ? " gn-goiy" : ""}"
+             ${laGoiY && dat === sid ? `title="${esc(goiY.viDo || "máy gợi ý")}"` : ""}>
+             <input type="radio" name="gn_${w.id}_${i}" value="${sid}" ${dat === sid ? "checked" : ""}></label></td>`;
         return `<tr data-gnq="${q.id}">
           <td class="gn-cau">${esc(q.content?.sentence || "")}</td>
           ${ds.map(d => oCot(d.id)).join("")}
@@ -4046,6 +4055,11 @@
         </tr>`;
       }).join("");
       return `<div class="gn-khung" data-gnw="${w.id}">
+        <p class="muted gn-chu">
+          <span class="badge ${daLuu ? "green" : ""}">${daLuu} câu đã lưu</span>
+          ${soGoiY ? `<span class="badge orange">${soGoiY} ô máy gợi ý — viền nét đứt, <b>bấm Lưu mới có hiệu lực</b></span>` : ""}
+          ${soThua ? `<span class="badge">${soThua} câu máy chịu thua — tick tay</span>` : ""}
+        </p>
         <div class="gn-cuon"><table class="gn-bang">
           <thead><tr><th class="gn-cau">Câu</th>${cot}<th>dùng chung</th></tr></thead>
           <tbody>${hang}</tbody>
@@ -4142,7 +4156,7 @@
             ? `<span class="badge blue" data-tip="Cùng một nghĩa, chỉ khác từ loại — máy tự gắn được theo ngữ cảnh, không cần soạn câu riêng">${ds.length} nghĩa · chỉ khác từ loại</span>`
             : `<span class="badge">${ds.length} nghĩa</span>`}
           ${!qs.length ? `<span class="badge red">chưa có câu nào</span>`
-            : chuaGan ? `<span class="badge orange">${chuaGan}/${qs.length} câu dùng chung</span>`
+            : chuaGan ? `<span class="badge orange" data-tip="Câu chưa gắn nghĩa nào — có thể bị đưa ra cho bất kỳ nghĩa nào của từ">${chuaGan}/${qs.length} câu chưa gắn nghĩa</span>`
             : `<span class="badge green">✔ ${qs.length} câu đã gắn đủ</span>`}
         </button>
         <div class="dn-than hidden"></div>
