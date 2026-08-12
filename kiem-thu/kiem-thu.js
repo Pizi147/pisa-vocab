@@ -890,6 +890,38 @@ HARD.unref && HARD.unref();
   const qSwitch = QCOUNT;
   check("admin: chuyển tab 6 lần dùng ít truy vấn (nhờ đệm)", () =>
     ({ ok: qSwitch <= 30, note: `${qSwitch} lượt gọi` }));
+  check("bộ từ: thả một bộ lên TÊN NHÓM thì nó vào nhóm, không rơi ra ngoài", () => {
+    // Trước đây vạch thả bị đặt NGOÀI <details>, mà persistSetOrder chỉ quét bên
+    // trong .folder-body — bộ nằm chình ình giữa hai nhóm và không kéo lại vào được.
+    const r = A.win.eval(`(function(){
+      const goc = document.createElement("div");
+      goc.innerHTML = '<details data-folder-wrap="g1"><summary>N1</summary>'
+        + '<div class="folder-body" data-folder="g1"></div></details>'
+        + '<details data-folder-wrap="g2"><summary>N2</summary>'
+        + '<div class="folder-body" data-folder="g2"><div class="assign-row" data-set="s9">bo</div></div></details>';
+      document.body.appendChild(goc);
+      const row = goc.querySelector('[data-set="s9"]');
+      const f1 = goc.querySelector('[data-folder-wrap="g1"]');
+      dragEl = row; dragType = "set";
+      allowDrop({ preventDefault(){}, currentTarget: f1, clientY: 0 });
+      const vachRaNgoai = [...goc.children].some(c => c.className && String(c.className).includes("drop-line"));
+      dropOnFolder({ preventDefault(){}, stopPropagation(){} }, f1);
+      const trong = !!f1.querySelector('.folder-body [data-set="s9"]');
+      const raNgoai = [...goc.children].some(c => c.matches && c.matches("[data-set]"));
+      goc.remove();
+      return { trong, raNgoai, vachRaNgoai };
+    })()`);
+    if (r.vachRaNgoai) return "vạch thả vẫn nằm ngoài folder";
+    if (r.raNgoai) return "bộ rơi ra ngoài mọi nhóm";
+    return r.trong ? true : "bộ không vào được trong nhóm";
+  });
+  check("bộ từ: dòng bộ lọt ra ngoài mọi nhóm phải được đưa về, không âm thầm mất", () => {
+    const m = A.src.match(/async function persistSetOrder[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được persistSetOrder";
+    return /closest\("\.folder-body"\)/.test(m[0])
+      ? true : "không có lưới an toàn — bộ lọt ra ngoài sẽ không được lưu";
+  });
+
   check("chuông: mục đã ẩn KHÔNG tự hiện lại chỉ vì thêm một ngày trôi qua", () => {
     // notiIsHidden cho hiện lại khi sig TĂNG. Lấy "quá hạn mấy ngày" làm sig thì
     // con số ấy tự lớn lên mỗi sáng → chuông đầy lại dù chẳng có gì xấu đi.
@@ -1341,8 +1373,47 @@ HARD.unref && HARD.unref();
   });
   check("mọi dạng GÕ đều đi qua chung một màn hình nhập", () => {
     // Thêm dạng gõ mới mà quên nối vào đây thì câu hiện ra trắng trơn.
-    return /if \(def\.type === "typing"\) return renderTypingQuestion\(item\);/.test(S.src)
-      ? true : "vẫn chỉ nối riêng cloze_type — dạng gõ mới sẽ không vẽ được đề";
+    const m = S.src.match(/function renderQuestion\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderQuestion";
+    if (!/MODES_V3\[item\.kind\]/.test(m[0]))
+      return "chọn màn theo dạng của cả PHIÊN — bài ôn trộn nhiều dạng sẽ vẽ sai";
+    return /loai === "typing"\) return renderTypingQuestion\(item\)/.test(m[0])
+      ? true : "chưa nối dạng gõ vào màn hình nhập";
+  });
+  check("ôn tập: phiên TRỘN câu tự gõ vẫn vẽ được, không nổ ở options.map", () => {
+    // Đây đúng là lỗi PG gặp khi bấm "Làm tiếp bài đang dở": phiên ôn luôn bị đặt
+    // cứng type "choice", nên câu meaning_type (không có options) rơi xuống nhánh
+    // trắc nghiệm và nổ "Cannot read properties of undefined (reading 'map')".
+    S.errs.length = 0;
+    const r = S.win.eval(`(function(){
+      switchView("session");
+      curBundle = { all: [{ id:"wm", term:"declare", phonetic:"", word_senses:[
+        { id:"m1", part_of_speech:"v", definition:"tuyên bố", word_synonyms:[] }] }] };
+      const item = { kind:"meaning_type", word_id:"wm", term:"declare", question_id:null,
+                     answer:"declare", prompt:"tuyên bố", meaning:"tuyên bố", hint:7, first:"d" };
+      curSession = { id:"sess-r", question_order:[item], current_index:0,
+                     mode:"od2", kind:"daily_review", round_no:1 };
+      try { renderQuestion(); } catch (e) { return { loi: String(e.message || e) }; }
+      return { coONhap: !!document.getElementById("type-input"),
+               nhan: document.getElementById("session-label").textContent };
+    })()`);
+    if (r.loi) return "nổ ngay khi vẽ: " + r.loi;
+    if (!r.coONhap) return "không vẽ được màn hình nhập cho câu tự gõ trong bài ôn";
+    return /quá hạn 2 ngày/i.test(r.nhan) ? true : "nhãn phiên sai: " + r.nhan;
+  });
+  check("ôn tập: câu trắc nghiệm thiếu phương án thì BỎ QUA, không làm chết cả buổi", () => {
+    const r = S.win.eval(`(function(){
+      switchView("session");
+      const hong = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"x ___ y" };  // thiếu options
+      const tot  = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
+                     options:["declare","deny","delay","depart"], correct:0 };
+      curSession = { id:"sess-h", question_order:[hong, tot], current_index:0,
+                     mode:"od1", kind:"daily_review", round_no:1 };
+      try { renderQuestion(); } catch (e) { return { loi: String(e.message || e) }; }
+      return { soNut: document.querySelectorAll(".choice").length, viTri: curSession.current_index };
+    })()`);
+    if (r.loi) return "vẫn nổ: " + r.loi;
+    return r.soNut === 4 && r.viTri === 1 ? true : `nhảy tới câu ${r.viTri}, vẽ ${r.soNut} phương án`;
   });
 
   // ---- HỌC XONG BỘ THÌ ĐỪNG CÒN QUÁT "QUÁ HẠN" ----

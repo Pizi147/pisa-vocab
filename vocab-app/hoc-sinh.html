@@ -1493,11 +1493,26 @@
       document.getElementById("session-label").textContent =
         `${def.label || ""} — ${roundLabel}câu ${i + 1}/${items.length}`;
       document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
-      if (def.type === "matching") return renderMatchingGroup(item);
+      // ⚠️ CHỌN MÀN HÌNH THEO item.kind, KHÔNG theo dạng bài của cả phiên.
+      // Bài Ôn tập trộn nhiều dạng trong CÙNG một phiên (từ bậc 2+ có "gõ từ theo
+      // nghĩa", từ ≥75% có "điền từ tự gõ" — xem buildReviewItems), nhưng def của
+      // phiên ôn luôn bị đặt cứng type:"choice". Lấy theo def thì mọi câu tự gõ
+      // đều rơi xuống nhánh trắc nghiệm và nổ ở item.options.map — cả bài ôn chết
+      // giữa chừng, em không làm tiếp được.
+      const kdef = MODES_V3[item.kind] || {};
+      const loai = kdef.type || def.type || "choice";
+      if (loai === "matching" || Array.isArray(item.group)) return renderMatchingGroup(item);
       // Mọi dạng GÕ dùng chung một màn hình nhập (cloze_type, meaning_type,
       // synonym_type) — khác nhau chỉ ở dòng đề, xử lý bên trong hàm đó.
-      if (def.type === "typing") return renderTypingQuestion(item);
-      if (item.kind === "listen_type") return renderListenQuestion(item);
+      if (loai === "typing") return renderTypingQuestion(item);
+      if (loai === "listen" || item.kind === "listen_type") return renderListenQuestion(item);
+      // Lưới an toàn: câu trắc nghiệm mà thiếu phương án thì BỎ QUA nó, đừng để
+      // một câu hỏng làm chết cả buổi học của em.
+      if (!Array.isArray(item.options) || !item.options.length) {
+        console.warn("Câu thiếu phương án, bỏ qua:", item);
+        curSession.current_index++;
+        return renderQuestion();
+      }
       let promptHtml;
       // Từ đa nghĩa đã có loại từ ghi ngay trong ngoặc — vậy là đủ, không cần nhắc thêm.
       if (item.kind === "cloze_mc") promptHtml = `<p style="font-size:1.12rem">${esc(item.prompt)}</p><p class="muted">Chọn từ đúng cho chỗ trống:</p>`;

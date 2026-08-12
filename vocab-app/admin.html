@@ -2657,6 +2657,22 @@
       const t = ev.currentTarget;
       const keo = dragEl || (typeof dragCE !== "undefined" ? dragCE : null);
       if (!keo || t === keo) return;
+      // Kéo một BỘ lên đầu folder: đích thật sự là RUỘT folder chứ không phải khe
+      // giữa hai folder. Đặt vạch ra NGOÀI <details> thì bộ rơi ra ngoài mọi nhóm,
+      // mà persistSetOrder chỉ quét bên trong .folder-body nên không lưu nó nữa —
+      // bộ nằm chình ình giữa hai nhóm và không cách nào kéo lại vào.
+      if (dragType === "set" && t.matches && t.matches("details[data-folder-wrap]")) {
+        t.open = true;                                   // mở ra để thấy chỗ sắp thả
+        const body = t.querySelector(".folder-body");
+        if (body) {
+          const v = _vach(false);
+          if (!body.contains(v)) body.appendChild(v);
+          body.classList.add("drop-target");
+          if (_overEl && _overEl !== body) _overEl.classList.remove("drop-target");
+          _overEl = body;
+        }
+        return;
+      }
       // Nửa trên → chèn TRƯỚC, nửa dưới → chèn SAU. Đặt vạch đúng chỗ đó.
       const r = t.getBoundingClientRect();
       const sau = ev.clientY > r.top + r.height / 2;
@@ -2722,12 +2738,37 @@
       luuNgam(persistSetOrder, "đã lưu thứ tự");
     }
     function dropOnFolder(ev, wrap) {
-      if (dragType !== "folder" || !dragEl || dragEl === wrap) return;
+      if (!dragEl) return;
+      // Thả một BỘ lên đầu folder = bỏ bộ đó VÀO trong folder. Trước đây nhánh này
+      // chỉ nhận folder nên thả bộ lên tên nhóm là không có gì xảy ra, còn vạch thì
+      // đã nằm ngoài mọi nhóm — đúng cách làm bộ rơi ra ngoài.
+      if (dragType === "set") {
+        ev.preventDefault(); ev.stopPropagation();
+        const body = wrap.querySelector(".folder-body");
+        if (!body) return;
+        wrap.open = true;
+        body.querySelector(".folder-empty")?.remove();
+        if (!thaTaiVach(dragEl) || !body.contains(dragEl)) body.appendChild(dragEl);
+        clearDrag();
+        luuNgam(persistSetOrder, "đã lưu thứ tự");
+        return;
+      }
+      if (dragType !== "folder" || dragEl === wrap) return;
       ev.preventDefault(); ev.stopPropagation();
       thaTaiVach(dragEl); clearDrag();
       luuNgam(persistFolderOrder, "đã lưu thứ tự nhóm");
     }
     async function persistSetOrder() {
+      // Lưới an toàn: dòng bộ lọt ra NGOÀI mọi .folder-body sẽ không được vòng quét
+      // bên dưới nhìn thấy, tức là biến mất khỏi mọi nhóm mà chẳng ai hay. Đưa nó về
+      // nhóm gần nhất phía trên (hoặc nhóm đầu tiên) trước khi tính thứ tự.
+      document.querySelectorAll("#sets-groups [data-set]").forEach(row => {
+        if (row.closest(".folder-body")) return;
+        let d = row.previousElementSibling;
+        while (d && !(d.matches && d.matches("details[data-folder-wrap]"))) d = d.previousElementSibling;
+        const body = (d && d.querySelector(".folder-body")) || document.querySelector("#sets-groups .folder-body");
+        if (body) body.appendChild(row); else row.remove();
+      });
       let idx = 0; const ups = [];
       document.querySelectorAll("#sets-groups .folder-body").forEach(body => {
         const gid = body.dataset.folder || null;
