@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 336 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 338 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**336 phép thử, phải đạt 336/336.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**338 phép thử, phải đạt 338/338.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 336 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 338 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -208,8 +208,27 @@ dạng trắc nghiệm có ba kiểu phương án khác nhau:
 | NGHĨA tiếng Việt (`meaning_mc`) | từ mang nghĩa ấy |
 | TỪ ĐỒNG NGHĨA (`synonym_pick_mc`) | nó đồng nghĩa với từ nào |
 
-Dạng **tự gõ** không có phương án nên vẫn dùng thẻ `xemDayDu`, nhưng đặt ở **đầu trang**
-và **ẩn ô nhập** (đã khoá rồi) — để nguyên thì nó đẩy ô nhập xuống và em phải cuộn theo.
+Dạng **tự gõ** không có phương án nên vẫn dùng thẻ `xemDayDu`.
+
+⚠️ **Phản hồi phải THAY vào `#answer-zone`, tuyệt đối không chèn thêm ở đâu.**
+Đã thử hai cách sai và PG bác cả hai:
+1. nối vào **cuối trang** → em phải cuộn xuống mới thấy, mà chỉ có 5 giây;
+2. chèn **lên trên** → đẩy đề bài và các phương án tụt xuống, mắt đang nhìn chỗ nào thì
+   chỗ đó chạy mất.
+
+`#answer-zone` là vùng thao tác: dòng "Bỏ qua" **dưới các phương án** ở dạng trắc nghiệm,
+hoặc **chính ô nhập** ở dạng tự gõ. Trả lời xong thì vùng đó hết việc → `hienPhanHoi()`
+thay nội dung nó. Mọi thứ phía trên đứng yên tuyệt đối. Có phép thử so **định danh phần
+tử** đề bài trước/sau khi trả lời, và so vị trí khối `.choices`.
+
+Dạng trắc nghiệm **không** hiện lại dòng "Đáp án đúng: X" — phương án đúng đã xanh,
+phương án em chọn đã đỏ; nhắc lại chỉ tổ chiếm chỗ. Có phép thử chặn.
+
+### 4.5h. Ô máy gợi ý phải trông khác ô đã lưu
+Bảng gắn nghĩa tick sẵn gợi ý của máy. Vẽ giống hệt ô đã lưu thì nhìn bảng tưởng đã xong
+7 câu, trong khi nhãn trên đầu vẫn ghi "10/10 câu chưa gắn" — hai con số mâu thuẫn, mà
+thật ra CSDL chưa có câu nào. Ô gợi ý dùng `.gn-goiy`: **viền nét đứt, màu cam, rỗng
+ruột**, kèm dòng tóm tắt `x câu đã lưu · y ô máy gợi ý · z câu máy chịu thua`.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -351,6 +370,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 336/336)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 338/338)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

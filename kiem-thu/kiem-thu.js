@@ -996,11 +996,14 @@ HARD.unref && HARD.unref();
                      options:["attack","defend","retreat","hide"], correct:0 };
       curSession = { id:"sess-x", question_order:[item], current_index:0, mode:"today", kind:"exercise", round_no:1 };
       renderQuestion();
+      const area = document.getElementById("session-area");
+      const deTruoc = area.children[0];
+      const iChonTruoc = [...area.children].findIndex(e => e.classList.contains("choices"));
       await answer(item, 1);                       // chọn sai
       const nut = [...document.querySelectorAll(".choice")];
-      const con = [...document.getElementById("session-area").children];
-      const iBan = con.findIndex(e => e.querySelector && e.querySelector("#btn-next"));
-      const iChon = con.findIndex(e => e.classList && e.classList.contains("choices"));
+      const con = [...area.children];
+      const iChonSau = con.findIndex(e => e.classList && e.classList.contains("choices"));
+      const zone = document.getElementById("answer-zone");
       // dọn đồng hồ đếm ngược để nó không nhảy sang câu khác giữa các phép thử sau
       const goc = renderQuestion; renderQuestion = () => {};
       if (window._reviewProceed) window._reviewProceed();
@@ -1009,12 +1012,18 @@ HARD.unref && HARD.unref();
       if (thieu) return thieu + "/4 phuong an khong co nghia";
       if (nut[1].querySelector(".ch-nghia").textContent.indexOf("phòng thủ") < 0)
         return "nghia gan sai phuong an";
-      if (iBan < 0 || iChon < 0) return "khong thay khoi dap an hoac phuong an";
-      return iBan < iChon ? "OK" : "khoi dap an (" + iBan + ") van nam DUOI phuong an (" + iChon + ")";
+      // KHÔNG được đẩy đề bài / phương án đi đâu cả
+      if (area.children[0] !== deTruoc) return "de bai bi day di cho khac";
+      if (iChonTruoc !== iChonSau) return "phuong an bi day tu vi tri " + iChonTruoc + " xuong " + iChonSau;
+      if (!zone || !zone.querySelector("#btn-next")) return "phan hoi khong nam trong answer-zone";
+      if (con.indexOf(zone) < iChonSau) return "vung phan hoi lai nam TREN phuong an";
+      // đáp án đúng đã xanh sẵn trên nút — nhắc lại bằng badge chỉ tổ chiếm chỗ
+      if (/Đáp án đúng/.test(zone.textContent)) return "van con dong 'Dap an dung' thua";
+      return "OK";
     })()`);
     return r === "OK" ? true : r;
   });
-  await check("học sinh: sai câu TỰ GÕ → giải thích lên đầu, ô nhập đã khoá thì ẩn đi", async () => {
+  await check("học sinh: sai câu TỰ GÕ → đáp án thế chỗ ô nhập, đề bài đứng yên", async () => {
     const r = await S.win.eval(`(async function(){
       switchView("session");
       curBundle = { all: [{ id:"w9", term:"pouch", phonetic:"/paʊtʃ/", word_senses:[
@@ -1023,16 +1032,20 @@ HARD.unref && HARD.unref();
                      prompt:"She kept her coins in a small ______.", answer:"pouch", hint:5, first:"p" };
       curSession = { id:"sess-y", question_order:[item], current_index:0, mode:"cloze_type", kind:"exercise", round_no:1 };
       renderQuestion();
-      await answerTyped(item, "purse");            // gõ sai
       const area = document.getElementById("session-area");
-      const dau = area.firstElementChild;
-      const oNhap = area.querySelector(".type-box");
+      const deTruoc = area.children[0];
+      await answerTyped(item, "purse");            // gõ sai
+      const zone = document.getElementById("answer-zone");
       const goc = renderQuestion; renderQuestion = () => {};
       if (window._reviewProceed) window._reviewProceed();
       renderQuestion = goc;
-      if (!dau || !dau.querySelector("#btn-next")) return "giai thich khong nam o dau trang";
-      if (!dau.querySelector(".xem-du")) return "thieu khoi nghia day du";
-      if (oNhap && oNhap.style.display !== "none") return "o nhap da khoa nhung van chiem cho";
+      // đề bài phải Y NGUYÊN chỗ cũ — chèn phản hồi lên trên nó là đẩy nó tụt xuống
+      if (area.children[0] !== deTruoc) return "de bai bi day di cho khac";
+      if (!zone) return "mat vung tra loi";
+      if (!zone.querySelector("#btn-next")) return "phan hoi khong thay vao cho o nhap";
+      if (zone.querySelector(".type-box")) return "o nhap da khoa nhung van chiem cho";
+      if (!zone.querySelector(".xem-du")) return "thieu khoi nghia day du";
+      if (zone.textContent.indexOf("pouch") < 0) return "khong nhac lai dap an dung";
       return "OK";
     })()`);
     return r === "OK" ? true : r;
@@ -2281,6 +2294,36 @@ HARD.unref && HARD.unref();
       const hang1 = bang.querySelector("tbody tr[data-gnq]");
       if (hang1.querySelectorAll("input[type=radio]:checked").length !== 1)
         return "hang khong tick san dung mot o";
+      dongPanel();
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("gắn nghĩa: ô MÁY GỢI Ý phải trông khác hẳn ô ĐÃ LƯU", () => {
+    // Vẽ giống hệt nhau thì nhìn bảng tưởng đã xong 7 câu, trong khi CSDL chưa
+    // có câu nào — đúng chỗ PG thấy mâu thuẫn với nhãn "10/10 câu chưa gắn".
+    const m = A.src.match(/function ganNghiaBangHtml[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được ganNghiaBangHtml";
+    if (!/laGoiY/.test(m[0])) return "không phân biệt ô gợi ý với ô đã lưu";
+    return /\.gn-lab\.gn-goiy/.test(A.css) ? true : "thiếu CSS làm ô gợi ý khác đi";
+  });
+  await check("gắn nghĩa: bảng nói rõ bao nhiêu câu ĐÃ LƯU, bao nhiêu ô mới là gợi ý", async () => {
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      const w = bankWords.find(x => (x.word_senses || []).length >= 2 && (x.questions || []).filter(q => q.is_active).length);
+      if (!w) return "du lieu gia khong co tu da nghia kem cau";
+      bangGanNghia(w.id);
+      const chu = document.querySelector(".gn-chu");
+      if (!chu) return "khong co dong tom tat";
+      if (!/câu đã lưu/.test(chu.textContent)) return "khong noi so cau DA LUU";
+      const soGoiY = document.querySelectorAll(".gn-lab.gn-goiy").length;
+      if (soGoiY && !/máy gợi ý/.test(chu.textContent)) return "co " + soGoiY + " o goi y ma dong tom tat khong nhac";
+      // ô gợi ý là của câu CHƯA gắn — không được rơi vào câu đã có sense_id
+      const daLuu = (w.questions || []).filter(q => q.is_active && q.sense_id).length;
+      if (soGoiY + daLuu > (w.questions || []).filter(q => q.is_active).length)
+        return "dem trung: goi y " + soGoiY + " + da luu " + daLuu;
       dongPanel();
       return "OK";
     })()`);
