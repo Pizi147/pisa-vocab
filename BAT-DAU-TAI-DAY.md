@@ -201,8 +201,19 @@ Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng 
 - **KHÔNG tự tạo pull request.** Làm xong thì commit + đẩy lên nhánh rồi dừng.
   Chỉ tạo PR khi PG nói rõ "cho tôi pull request" — khi đó PR gom TẤT CẢ commit
   từ sau lần merge gần nhất (git tự loại phần đã merge, không lo trùng).
-  Mỗi lần đẩy, **báo cho PG biết nhánh đang có bao nhiêu commit chưa merge** —
-  đã có lần để dồn 11 commit mới gộp một PR, PG không nắm được tình hình.
+
+  Nhưng "không tự tạo" **chỉ áp dụng khi PG chưa nói gì**. Hai điều bắt buộc:
+
+  1. **PG đã yêu cầu PR trong lượt việc nào thì PR phải được tạo NGAY ở lần đẩy
+     đó**, không gom sang lượt sau. PG nói "làm 1 và 2 đồng thời" là nói về hai
+     tính năng, KHÔNG phải cho phép giữ lại một bản đã chạy đủ phép thử.
+  2. **Mỗi lần đẩy mà không tạo PR, phải nói rõ một câu:** *"nhánh đang có N
+     commit chưa merge, chưa có PR"*. PG không bao giờ phải tự đoán còn gì đang chờ.
+
+  ⚠️ Đã hỏng đúng chỗ này: v66 đẩy lên lúc 13:52, PR #11 đã merge lúc 13:22 nên
+  PR đó đã ngừng theo dõi nhánh — v66 nằm chết 11 tiếng, PG không có gì để deploy
+  dù đã yêu cầu PR. **PR gắn với NHÁNH, không gắn với commit:** PR đã merge/đóng
+  thì mọi commit đẩy lên sau đó không thuộc PR nào cả, phải mở PR mới.
 - Ưu tiên **gọn gàng, ít cú bấm**. PG nhiều lần yêu cầu bỏ những thứ thừa
   (nút gập/mở khi chỉ xem 1 mục, badge lặp thông tin, v.v.).
 
