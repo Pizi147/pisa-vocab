@@ -559,9 +559,14 @@ function buildChoiceItem(w, mode, allWords) {
       ? (se.syns && se.syns.length ? se.syns[Math.floor(Math.random() * se.syns.length)] : null)
       : (se.def || null);
     if (!goiY) return null;
+    // Đề đưa MỘT từ trong nhóm đồng nghĩa, nhưng cả nhóm đều đúng như nhau.
+    // alt = những từ còn lại (trừ chính từ đang hiện trên đề, viết lại nó thì
+    // chỉ là chép đề chứ không chứng minh được là em nhớ).
+    const alt = mode === "synonym_type"
+      ? (se.syns || []).filter(s => normTyped(s) !== normTyped(goiY)) : [];
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se.sense_id || null, pos: se.pos || "",
-             answer: w.term, prompt: goiY, meaning: se.def || "",
+             answer: w.term, prompt: goiY, meaning: se.def || "", alt,
              hint: w.term.length, first: w.term[0] };
   }
 
@@ -596,9 +601,13 @@ function buildChoiceItem(w, mode, allWords) {
     const sentence = c.sentence || "";
     const ans = String(c.answer || "");
     if (!ans) return null;
+    // Gợi ý đếm theo TỪ GỐC, không đếm dạng chia trong câu. Câu cần "attacked"
+    // nhưng em gõ "attack" vẫn được tính đúng (xem checkTyped), nên ghi "8 chữ
+    // cái" là bắt em đếm cả phần đuôi mà chính hệ thống không đòi.
+    const goc = w.term || ans;
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
              prompt: sentence.replace(ans, "______"),
-             answer: ans, hint: ans.length, first: ans[0] };
+             answer: ans, hint: goc.length, first: goc[0] };
   }
 
   return null;   // dạng khác đã bị bỏ
@@ -616,7 +625,14 @@ function checkTyped(input, item) {
   if (!a) return false;
   if (a === b) return true;
   if (item.term && normTyped(item.term) === a) return true;
-  try { return wordsMatch(a, b) || wordsMatch(a, item.term || ""); } catch { return false; }
+  // Dạng ĐỒNG NGHĨA: đề cho một từ, em viết ra từ đồng nghĩa. Cả nhóm đồng nghĩa
+  // đều đúng như nhau — bắt em đoán trúng đúng một từ trong nhóm là chấm sai thứ
+  // em không hề làm sai. item.alt chứa những từ còn lại được chấp nhận.
+  if ((item.alt || []).some(x => normTyped(x) === a)) return true;
+  try {
+    if (wordsMatch(a, b) || wordsMatch(a, item.term || "")) return true;
+    return (item.alt || []).some(x => wordsMatch(a, x));
+  } catch { return false; }
 }
 
 function buildMatchingItems(pool, mode) {
