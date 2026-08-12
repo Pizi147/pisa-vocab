@@ -377,8 +377,14 @@
               <code>từ | từ loại | nghĩa | đồng nghĩa (phẩy) | ví dụ</code></p>
           </div>
         </div>
+        <div class="card" style="margin:0 0 10px;padding:12px 14px;background:var(--bg2)">
+          <b style="font-size:.9rem">➕ Kèm luôn câu luyện tập</b>
+          <p class="muted" style="margin:4px 0 0;font-size:.82rem">Dòng bắt đầu bằng <code>&gt;</code> là câu luyện tập của
+            <b>nghĩa ngay phía trên</b> — nhập một lần là xong cả từ, nghĩa và câu, không phải sang tab Ngân hàng câu nữa.
+            Bọc chỗ trống trong <code>**...**</code>; không bọc thì hệ thống tự dò dạng chia của từ.</p>
+        </div>
         <p class="muted" style="margin:0 0 6px;font-size:.83rem">Một từ nhiều nghĩa → lặp lại từ ở nhiều dòng. Phiên âm tự điền sau khi nhập.</p>
-        <textarea id="bulk-input" placeholder="Dán từ Excel:&#10;environment&#9;noun&#9;môi trường&#9;surroundings, habitat&#9;We must protect the environment.&#10;&#10;Hoặc gõ tay:&#10;environment | noun | môi trường | surroundings, habitat | We must protect the environment."></textarea>
+        <textarea id="bulk-input" placeholder="Dán từ Excel:&#10;environment&#9;noun&#9;môi trường&#9;surroundings, habitat&#9;We must protect the environment.&#10;&#10;Hoặc gõ tay:&#10;environment | noun | môi trường | surroundings, habitat | We must protect the environment.&#10;&#10;Kèm câu luyện tập cho từng nghĩa:&#10;attack | n | cuộc tấn công | assault | The attack failed.&#10;&gt; The **attack** on the city failed completely.&#10;attack | v | tấn công | assail | They attacked at dawn.&#10;&gt; The army will **attack** at dawn."></textarea>
         <button onclick="bulkImport()">Nhập</button>
         <button class="btn-ghost" onclick="previewBulkImport()">👁 Xem trước</button>
         <div id="bulk-preview"></div>
@@ -418,7 +424,7 @@
           <div class="field"><label>Xem mức dùng của 1 học sinh (tùy chọn)</label><select id="bk-student" class="nho-loc" onchange="bankRender()"></select></div>
         </div>
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
-        <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive."></textarea>
+        <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive.&#10;&#10;Từ nhiều nghĩa — đánh dấu luôn nghĩa, khỏi gắn lại sau:&#10;The army will **attack**(v) at dawn.&#10;The **attack**(n) failed completely.&#10;Hai nghĩa cùng từ loại thì dùng số: **bank**#2"></textarea>
         <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
         <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa</button>
         <button class="btn-ghost" onclick="panelXepNghia()">🎯 Xếp câu cũ vào đúng nghĩa</button>
@@ -3215,7 +3221,11 @@
       const synRows = [];
       senses.forEach(row => {
         const src = srcOf[row.word_id + "|" + row.sort_order];
-        if (!src || !src.syn) return;
+        if (!src) return;
+        // Ghi id ngược lại vào nghĩa gốc (giống it._id ở trên) để nơi gọi gắn
+        // được câu luyện tập vào ĐÚNG nghĩa mà không phải truy vấn lại.
+        src._id = row.id;
+        if (!src.syn) return;
         src.syn.split(",").map(x => x.trim()).filter(Boolean)
           .forEach((t, j) => synRows.push({ sense_id: row.id, synonym_text: t, sort_order: j }));
       });
@@ -3247,37 +3257,90 @@
       const parts = (line.includes("\t") ? line.split("\t") : line.split("|")).map(p => p.trim());
       return parts;
     }
+    // ------------------------------------------------------------------
+    // NHẬP CẢ BỘ TRONG MỘT KHỐI: từ + nghĩa + CÂU LUYỆN TẬP cùng một lần dán
+    // ------------------------------------------------------------------
+    // Trước đây soạn xong một bộ phải đi ba vòng: dán từ ở tab này → sang tab
+    // Ngân hàng câu dán câu → mở màn khác gắn nghĩa cho từng câu. Với từ nhiều
+    // nghĩa thì vòng ba là bắt buộc, vì lúc dán câu không còn biết câu nào của
+    // nghĩa nào nữa.
+    // Nay: dòng bắt đầu bằng ">" là câu luyện tập của NGHĨA NGAY PHÍA TRÊN nó.
+    // Vị trí trong khối chính là thứ nói lên câu thuộc nghĩa nào — không phải
+    // gắn lại lần nữa, và lúc gõ câu mới đúng là lúc chắc chắn nhất về nghĩa.
+    //     attack | n | cuộc tấn công | assault | ...
+    //     > The **attack** on the city failed.
+    //     attack | v | tấn công | assail | ...
+    //     > The army will **attack** at dawn.
     function parseBulkText(text) {
       const lines = text.split("\n").map(l => l.replace(/\r$/, "")).filter(l => l.trim());
       const map = new Map();
-      let bad = 0, skippedHeader = false;
+      let bad = 0, skippedHeader = false, cauLac = 0, soCau = 0;
+      let nghiaTruoc = null;                  // nghĩa vừa khai báo — dòng ">" bám vào đây
       lines.forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith(">")) {
+          const cau = t.slice(1).trim();
+          if (!cau) return;
+          // Câu đứng trước mọi dòng từ thì không biết gắn vào đâu. Đếm riêng để
+          // báo rõ thay vì gộp vào "dòng thiếu cột" — hai lỗi cần sửa khác nhau.
+          if (!nghiaTruoc) { cauLac++; return; }
+          nghiaTruoc.cau.push(cau); soCau++;
+          return;
+        }
         const p = parseBulkLine(line);
         // bỏ qua dòng tiêu đề của bảng Excel
         if (i === 0 && p[0] && BULK_HEADERS.includes(p[0].toLowerCase())) { skippedHeader = true; return; }
-        if (p.length < 3 || !p[0] || !p[2]) { bad++; return; }
+        if (p.length < 3 || !p[0] || !p[2]) { bad++; nghiaTruoc = null; return; }
         const key = p[0].toLowerCase();
         if (!map.has(key)) map.set(key, { term: p[0], senses: [] });
-        map.get(key).senses.push({ pos: p[1] || "", def: p[2], syn: p[3] || "", ex: p[4] || "" });
+        const se = { pos: p[1] || "", def: p[2], syn: p[3] || "", ex: p[4] || "", cau: [] };
+        map.get(key).senses.push(se);
+        nghiaTruoc = se;
       });
-      return { map, bad, skippedHeader, total: lines.length };
+      return { map, bad, skippedHeader, total: lines.length, cauLac, soCau };
+    }
+
+    // Đổi một dòng ">" thành câu điền từ: phải biết CHỖ TRỐNG nằm ở đâu.
+    // Ưu tiên **đánh dấu** tay; không đánh dấu thì tự dò dạng chia của từ trong
+    // câu (wordsMatch nhận ra attacked/attacking/attacks). Không thấy thì trả
+    // null để nơi gọi bỏ câu đó lại chứ đừng khoét bừa một chữ nào đó.
+    function cauTuDongTuBulk(cau, term) {
+      const m = cau.match(/\*\*(.+?)\*\*/);
+      if (m) return { sentence: boNhanNghia(cau), answer: m[1] };
+      const tok = cau.match(/[A-Za-z][A-Za-z'-]*/g) || [];
+      const hit = tok.find(x => x.toLowerCase() === term.toLowerCase()) || tok.find(x => wordsMatch(x, term));
+      return hit ? { sentence: cau, answer: hit } : null;
     }
     function previewBulkImport() {
-      const { map, bad, skippedHeader } = parseBulkText(document.getElementById("bulk-input").value);
+      const { map, bad, skippedHeader, cauLac } = parseBulkText(document.getElementById("bulk-input").value);
       const el = document.getElementById("bulk-preview");
-      if (!map.size && !bad) { el.innerHTML = ""; return toast("Dán nội dung trước đã", true); }
+      if (!map.size && !bad && !cauLac) { el.innerHTML = ""; return toast("Dán nội dung trước đã", true); }
       const rows = [...map.values()].slice(0, 30);
+      // Câu nào KHÔNG dò ra chỗ trống thì phải thấy ngay ở đây, chứ để đến lúc
+      // nhập xong mới báo thì từ đã vào cơ sở dữ liệu rồi, sửa lại rất phiền.
+      let hong = 0;
+      [...map.values()].forEach(w => w.senses.forEach(se =>
+        (se.cau || []).forEach(c => { if (!cauTuDongTuBulk(c, w.term)) hong++; })));
+      const tongCau = [...map.values()].reduce((s, w) => s + w.senses.reduce((n, se) => n + (se.cau || []).length, 0), 0);
       el.innerHTML = `
         <div class="card" style="margin-top:12px;background:var(--bg2)">
           <b>Xem trước:</b> <span class="badge green">${map.size} từ hợp lệ</span>
+          ${tongCau ? `<span class="badge blue">${tongCau} câu luyện tập</span>` : ""}
+          ${hong ? `<span class="badge red">${hong} câu không tìm ra chỗ trống — bọc từ trong **...**</span>` : ""}
+          ${cauLac ? `<span class="badge red">${cauLac} dòng &gt; đứng trước mọi từ, sẽ bỏ qua</span>` : ""}
           ${bad ? `<span class="badge red">${bad} dòng thiếu cột, sẽ bỏ qua</span>` : ""}
           ${skippedHeader ? `<span class="badge">đã bỏ dòng tiêu đề</span>` : ""}
           <div class="tablewrap" style="margin-top:10px"><table>
-            <thead><tr><th>Từ</th><th>Từ loại</th><th>Nghĩa</th><th>Đồng nghĩa</th><th>Ví dụ</th></tr></thead>
+            <thead><tr><th>Từ</th><th>Từ loại</th><th>Nghĩa</th><th>Đồng nghĩa</th><th>Ví dụ</th><th>Câu luyện tập</th></tr></thead>
             <tbody>${rows.flatMap(w => w.senses.map((se, i) => `<tr>
               <td>${i ? "" : `<b>${esc(w.term)}</b>`}</td><td class="muted">${esc(se.pos)}</td>
               <td>${esc(se.def)}</td><td class="muted">${esc(se.syn)}</td>
-              <td class="muted" style="font-size:.85rem">${esc(se.ex)}</td></tr>`)).join("")}</tbody>
+              <td class="muted" style="font-size:.85rem">${esc(se.ex)}</td>
+              <td style="font-size:.85rem">${(se.cau || []).map(c => {
+                const q = cauTuDongTuBulk(c, w.term);
+                return q ? `<div>${esc(q.sentence.replace(q.answer, "___"))}</div>`
+                         : `<div style="color:var(--red)">✖ ${esc(c)}</div>`;
+              }).join("") || `<span class="muted">—</span>`}</td></tr>`)).join("")}</tbody>
           </table></div>
           ${map.size > 30 ? `<p class="muted">…và ${map.size - 30} từ nữa</p>` : ""}
         </div>`;
@@ -3290,16 +3353,37 @@
       if (dups.length && !await confirmBox({ title: "⚠️ Có từ bị trùng", okText: "Vẫn nhập tất cả",
         message: `<b>${dups.length} từ</b> đã có trong bộ: ${esc(dups.slice(0, 8).join(", "))}${dups.length > 8 ? "…" : ""}` })) return;
       let ok = 0; let added = [];
+      // giữ nguyên mảng items để đọc lại _id (từ) và _id (nghĩa) sau khi lưu xong
+      const items = [...map.values()].map(v => ({ term: v.term, phonetic: "", senses: v.senses }));
       try {
-        const rows = await insertWordsBatch(curSetId,
-          [...map.values()].map(v => ({ term: v.term, phonetic: "", senses: v.senses })),
-          msg => toast(msg));
+        const rows = await insertWordsBatch(curSetId, items, msg => toast(msg));
         ok = rows.length;
         added = rows.map(w => ({ id: w.id, term: w.term }));
       } catch (e) { return toast("Lỗi khi nhập: " + e.message, true); }
+
+      // Câu luyện tập đi kèm (các dòng ">") — lưu luôn tại đây, khỏi phải sang
+      // tab Ngân hàng câu dán lại một lần nữa.
+      const qs = [];
+      items.forEach(it => (it.senses || []).forEach(se => (se.cau || []).forEach(c => {
+        const q = cauTuDongTuBulk(c, it.term);
+        if (q && it._id) qs.push({ word_id: it._id, sense_id: se._id || null, kind: "cloze_mc",
+                                   content: { sentence: q.sentence, answer: q.answer, raw: c } });
+      })));
+      let okCau = 0;
+      // Từ đã lưu xong rồi: câu hỏng thì báo riêng chứ đừng ném lỗi làm thầy/cô
+      // tưởng cả mẻ nhập vừa rồi thất bại và dán lại lần nữa (thành trùng từ).
+      try {
+        for (let i = 0; i < qs.length; i += 50) {
+          const lo = qs.slice(i, i + 50);
+          const { error } = await sb.from("questions").insert(lo);
+          if (error) throw error;
+          okCau += lo.length;
+        }
+      } catch (e) { toast("Đã lưu từ, nhưng lỗi khi lưu câu: " + e.message, true); }
+
       document.getElementById("bulk-input").value = "";
       document.getElementById("bulk-preview").innerHTML = "";
-      toast(`Đã nhập ${ok} từ${bad ? `, ${bad} dòng lỗi bị bỏ qua` : ""}`);
+      toast(`Đã nhập ${ok} từ${okCau ? ` · ${okCau} câu luyện tập` : ""}${bad ? `, ${bad} dòng lỗi bị bỏ qua` : ""}`);
       renderWords();
       // tự điền phiên âm cho các từ vừa nhập (chạy nền, có tiến trình)
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
@@ -3631,6 +3715,11 @@
           <summary style="cursor:pointer;display:flex;align-items:center;gap:10px">
             ${wq ? `<input type="checkbox" onclick="event.stopPropagation()" onchange="bankSelectWord('${w.id}',this.checked)" title="Chọn cả từ này">` : ""}
             <b>${esc(w.term)}</b> ${stat}
+            ${(w.word_senses || []).length >= 2 && wq
+              ? `<button class="btn-sm btn-ghost" style="margin:0"
+                   onclick="event.stopPropagation();event.preventDefault();bangGanNghia('${w.id}')"
+                   data-tip="Gắn cả ${wq} câu vào đúng nghĩa — tick một bảng là xong">🔀 Gắn nghĩa (${wq})</button>`
+              : ""}
           </summary>
           <div style="margin-top:10px">${qRows}</div></details>`;
       }).join("") || "<p class='muted'>Bộ này chưa có từ.</p>";
@@ -3689,17 +3778,42 @@
         <button onclick="saveEditQ('${id}')">Lưu</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
     }
+    // ------------------------------------------------------------------
+    // CÁCH ĐÁNH DẤU TRONG MỘT DÒNG CÂU — dùng chung cho mọi chỗ đọc câu
+    // ------------------------------------------------------------------
+    //   **attack**      → chỉ đánh dấu chỗ trống
+    //   **attack**(v)   → kèm luôn từ loại của nghĩa muốn gắn
+    //   **bank**#2      → kèm số thứ tự nghĩa (khi hai nghĩa cùng từ loại)
+    // Để rời rạc mỗi nơi một biểu thức thì chỉ cần quên một chỗ là cái nhãn
+    // "(v)" lọt vào câu đem lưu và học sinh nhìn thấy nó ngay trong đề bài.
+    const RE_DANH_DAU = /\*\*(.+?)\*\*(\((\w+)\.?\)|#(\d+))?/g;
+    const boNhanNghia = line => line.replace(/\*\*(.+?)\*\*(\(\w+\.?\)|#\d+)?/g, "$1");
+
     async function saveEditQ(id) {
       const line = document.getElementById("eq-line").value.trim();
       const kind = "cloze_mc";
-      const marks = [...line.matchAll(/\*\*(.+?)\*\*/g)];
+      const marks = [...line.matchAll(RE_DANH_DAU)];
       if (marks.length !== 1) return toast("Câu cần đúng 1 từ được bọc trong **...**", true);
-      const sentence = line.replace(/\*\*(.+?)\*\*/g, "$1");
+      const sentence = boNhanNghia(line);
       await sb.from("questions").update({ kind, content: { sentence, answer: marks[0][1], raw: line } }).eq("id", id);
       closeModal(); toast("Đã lưu câu"); bankRender();
     }
 
     // Phân tích các dòng dán vào — TỰ gán vào từ trong bộ, báo lỗi rõ ràng
+    // Quy nhãn "(v)" / "#2" về đúng sense_id của từ.
+    // Trả "" khi nhãn không khớp nghĩa nào — thà bỏ qua còn hơn gắn bừa vào
+    // nghĩa gần đúng, vì gắn sai còn khó phát hiện hơn là chưa gắn.
+    function nghiaTheoNhan(w, nhanPos, nhanSo) {
+      const ds = ((w && w.word_senses) || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      if (ds.length < 2) return "";                 // từ một nghĩa: không cần gắn
+      if (nhanSo) return ds[Number(nhanSo) - 1]?.id || "";
+      if (!nhanPos) return "";
+      const can = chuanPos(nhanPos);
+      if (!can) return "";
+      const hop = ds.filter(d => chuanPos(d.part_of_speech) === can);
+      return hop.length === 1 ? hop[0].id : "";     // hai nghĩa cùng từ loại → không đoán
+    }
+
     function bankAnalyze() {
       const sid = document.getElementById("bk-set").value;
       if (!sid) { toast("Chọn bộ từ vựng trước", true); return null; }
@@ -3709,16 +3823,24 @@
       const existing = new Set(bankWords.flatMap(w => (w.questions || []).map(q => (q.content?.sentence || "").toLowerCase())));
       const out = [];
       for (const line of lines) {
-        const marks = [...line.matchAll(/\*\*(.+?)\*\*/g)];
-        const sentence = line.replace(/\*\*(.+?)\*\*/g, "$1");
+        // Cho phép ĐÁNH DẤU NGHĨA ngay sau từ: **attack**(v) hoặc **attack**#2
+        // Thầy/cô đã gõ ** ** rồi, thêm hai ký tự nữa là xong luôn việc gắn nghĩa —
+        // khỏi phải mở màn khác tick lại, và đúng lúc gõ mới là lúc chắc chắn nhất
+        // về nghĩa mình đang nhắm tới. Không ghi gì thì vẫn chạy như cũ.
+        const marks = [...line.matchAll(RE_DANH_DAU)];
+        // bỏ cả phần đánh dấu nghĩa khỏi CÂU đem lưu, không thì học sinh thấy "(v)"
+        const sentence = boNhanNghia(line);
         if (!marks.length) { out.push({ line, status: "no_mark" }); continue; }
         if (marks.length > 1) { out.push({ line, status: "multi_mark" }); continue; }
         const marked = marks[0][1];
+        const nhanPos = marks[0][3] || "";     // (v) (n) (adj)…
+        const nhanSo  = marks[0][4] || "";     // #1 #2…
         // khớp chính xác trước, sau đó dùng bộ nhận diện dạng chia (wordsMatch)
         let w = termMap.get(marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term));
         if (!w) { out.push({ line, sentence, marked, status: "not_found" }); continue; }
         if (existing.has(sentence.toLowerCase())) { out.push({ line, sentence, marked, word: w, status: "duplicate" }); continue; }
-        out.push({ line, sentence, marked, word: w, status: "ok", kind });
+        out.push({ line, sentence, marked, word: w, status: "ok", kind,
+                   senseId: nghiaTheoNhan(w, nhanPos, nhanSo) });
       }
       // đẩy câu KHÔNG hợp lệ lên đầu để sửa trước; rồi tới câu trùng; câu hợp lệ ở cuối
       const rank = { no_mark: 0, multi_mark: 0, not_found: 0, duplicate: 1, ok: 2 };
@@ -3854,13 +3976,13 @@
 
     // Ô chọn NGHĨA — chỉ hiện với từ có từ 2 nghĩa trở lên. Từ một nghĩa mà bắt
       // chọn thì chỉ tổ thêm một cú bấm vô nghĩa cho mỗi dòng.
-    window.nghiaOpts = wid => {
+    window.nghiaOpts = (wid, chon) => {
       const w = bankWords.find(x => x.id === wid);
       const ds = ((w && w.word_senses) || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
       if (ds.length < 2) return "";
       return `<select class="bk-sense" title="Câu này hỏi về nghĩa nào?">
         <option value="">— mọi nghĩa —</option>
-        ${ds.map(d => `<option value="${d.id}">${d.part_of_speech ? "(" + esc(d.part_of_speech) + ") " : ""}${esc((d.definition || "").slice(0, 40))}</option>`).join("")}
+        ${ds.map(d => `<option value="${d.id}" ${chon === d.id ? "selected" : ""}>${d.part_of_speech ? "(" + esc(d.part_of_speech) + ") " : ""}${esc((d.definition || "").slice(0, 40))}</option>`).join("")}
       </select>`;
     };
       // Đổi từ thì danh sách nghĩa phải đổi theo, nếu không sẽ gắn câu vào nghĩa
@@ -3869,6 +3991,76 @@
       const o = el.closest("[data-bkrow]").querySelector(".bk-sense-o");
       if (o) o.innerHTML = nghiaOpts(el.value);
     };
+
+    // ============================================================
+    // 🔀 BẢNG GẮN NGHĨA CHO CẢ MỘT TỪ — tick một lượt, lưu một lần
+    // ============================================================
+    // Trước đây muốn gắn nghĩa phải đi từng câu một, mỗi câu vài cú bấm. Với từ
+    // có 12-30 câu thì không ai làm nổi.
+    // Bảng này đặt CÂU theo hàng, NGHĨA theo cột: nhìn một phát thấy cả cục, tick
+    // nhanh như điểm danh, và chỉ ghi xuống CSDL một lần khi bấm Lưu.
+    // Máy đoán sẵn (doanNghiaChoCau) rồi tick trước — thầy/cô chỉ sửa chỗ sai.
+    let _gnTu = null;
+    function bangGanNghia(wid) {
+      const w = bankWords.find(x => x.id === wid);
+      if (!w) return;
+      const ds = (w.word_senses || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      const qs = (w.questions || []).filter(q => q.is_active);
+      if (!ds.length || !qs.length) return;
+      _gnTu = { w, ds, qs };
+
+      const kieu = kieuDaNghia(ds);
+      const cot = ds.map(d =>
+        `<th title="${esc(d.definition || "")}">${d.part_of_speech ? "(" + esc(d.part_of_speech) + ")<br>" : ""}${esc((d.definition || "").slice(0, 22))}</th>`).join("");
+
+      const hang = qs.map((q, i) => {
+        // đã gắn rồi thì giữ nguyên; chưa gắn thì lấy gợi ý của máy
+        const dat = q.sense_id || doanNghiaChoCau(q.content?.sentence, q.content?.answer, ds)?.sense_id || "";
+        const oCot = sid =>
+          `<td class="gn-o"><input type="radio" name="gn${i}" value="${sid}" ${dat === sid ? "checked" : ""}></td>`;
+        return `<tr data-gnq="${q.id}">
+          <td class="gn-cau">${esc(q.content?.sentence || "")}</td>
+          ${ds.map(d => oCot(d.id)).join("")}
+          ${oCot("")}
+        </tr>`;
+      }).join("");
+
+      moPanel(`🔀 Gắn nghĩa · ${esc(w.term)}`, `
+        <p class="muted">${qs.length} câu · ${ds.length} nghĩa${
+          kieu === "khac-tu-loai" ? " — <b>chỉ khác từ loại</b>, máy đoán theo ngữ cảnh khá chắc" : ""}.
+          Ô đã tick sẵn là gợi ý của máy; sửa chỗ nào sai rồi bấm Lưu.</p>
+        <div class="gn-cuon"><table class="gn-bang">
+          <thead><tr><th class="gn-cau">Câu</th>${cot}<th>dùng chung</th></tr></thead>
+          <tbody>${hang}</tbody>
+        </table></div>
+        <div style="margin-top:12px"><button onclick="luuBangGanNghia()">💾 Lưu tất cả</button></div>`,
+        { rong: true });
+    }
+
+    async function luuBangGanNghia() {
+      if (!_gnTu) return;
+      const hang = [...document.querySelectorAll("[data-gnq]")];
+      const doi = [];
+      hang.forEach(tr => {
+        const qid = tr.dataset.gnq;
+        const chon = tr.querySelector("input[type=radio]:checked");
+        const moi = chon ? chon.value || null : null;
+        const cu = _gnTu.qs.find(q => q.id === qid)?.sense_id || null;
+        if (moi !== cu) doi.push({ qid, moi });
+      });
+      if (!doi.length) { toast("Không có gì thay đổi"); return; }
+
+      let hong = 0;
+      await runPooled(doi, async d => {
+        const { error } = await sb.from("questions").update({ sense_id: d.moi }).eq("id", d.qid);
+        if (error) { hong++; return; }
+        const q = _gnTu.qs.find(x => x.id === d.qid); if (q) q.sense_id = d.moi;
+      }, 8);
+      if (hong) return toast(`Đã lưu ${doi.length - hong} câu, ${hong} câu lỗi`, true);
+      toast(`Đã gắn nghĩa cho ${doi.length} câu 🎉`);
+      dongPanel();
+      bankRender();
+    }
 
     // ============================================================
     // 🎯 XẾP CÂU CŨ VÀO ĐÚNG NGHĨA
@@ -4003,6 +4195,12 @@
         ${than}`, { rong: true });
     }
 
+    // Tick/bỏ tick cả bảng bằng ô ở đầu cột — dán 30 câu mà bỏ tick từng dòng
+    // thì mất công hơn cả việc soát nội dung.
+    function bkTickTatCa(on) {
+      document.querySelectorAll(".bk-inc").forEach(o => { o.checked = on; });
+    }
+
     function bankPreview() {
       bankParsed = bankAnalyze();
       if (!bankParsed) return;
@@ -4014,18 +4212,28 @@
       document.getElementById("bk-preview").innerHTML =
         `<p><b>Kết quả phân tích:</b> ${Object.entries(counts).map(([k, n]) => `${BANK_LABEL[k][1].split(" —")[0]}: ${n}`).join(" · ")}
          — sửa trực tiếp từng dòng bên dưới rồi bấm "💾 Lưu các câu hợp lệ".</p>` +
-        bankParsed.map((p, i) => {
-          const [cls, txt] = BANK_LABEL[p.status];
-          return `<div class="card" style="padding:10px 14px;margin-bottom:8px" data-bkrow="${i}">
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              <input type="checkbox" class="bk-inc" ${p.status === "ok" ? "checked" : ""}>
-              <span class="badge ${cls}" data-status>${txt}</span>
-              <select class="bk-word" style="max-width:170px;margin:0" onchange="doiTuTrongDong(this)">${wordOpts(p.word?.id || "")}</select>
-              <span class="bk-sense-o">${nghiaOpts(p.word?.id || "")}</span>
-            </div>
-            <input class="bk-line" value="${esc(p.line)}" style="margin:8px 0 0">
-          </div>`;
-        }).join("");
+        // BẢNG chứ không phải danh sách thẻ: mỗi câu một DÒNG cao ~44px thay vì
+        // một thẻ cao ~130px. Dán 30 câu thì trước đây phải cuộn 5-6 màn hình mới
+        // soát hết; giờ nhìn gần như trọn một màn.
+        // Giữ nguyên các class .bk-inc / .bk-word / .bk-sense / .bk-line và
+        // [data-bkrow] vì bankSave() đọc theo đúng những tên đó — đổi giao diện
+        // mà không phải đụng vào đường lưu.
+        `<div class="bk-cuon"><table class="bk-bang">
+          <thead><tr>
+            <th><input type="checkbox" checked onchange="bkTickTatCa(this.checked)" title="Chọn/bỏ tất cả"></th>
+            <th>Trạng thái</th><th>Từ</th><th>Nghĩa</th><th>Câu</th>
+          </tr></thead>
+          <tbody>${bankParsed.map((p, i) => {
+            const [cls, txt] = BANK_LABEL[p.status];
+            return `<tr data-bkrow="${i}" class="${p.status === "ok" ? "" : "bk-xau"}">
+              <td><input type="checkbox" class="bk-inc" ${p.status === "ok" ? "checked" : ""}></td>
+              <td><span class="badge ${cls}" data-status>${txt}</span></td>
+              <td><select class="bk-word" onchange="doiTuTrongDong(this)">${wordOpts(p.word?.id || "")}</select></td>
+              <td class="bk-sense-o">${nghiaOpts(p.word?.id || "", p.senseId || "")}</td>
+              <td><input class="bk-line" value="${esc(p.line)}"></td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table></div>`;
     }
     // Đọc lại từng dòng từ màn xem trước (đã sửa) và lưu các dòng hợp lệ
     async function bankSave() {
@@ -4038,12 +4246,15 @@
         const line = row.querySelector(".bk-line").value.trim();
         const kind = "cloze_mc";
         const chosen = row.querySelector(".bk-word").value;
-        const marks = [...line.matchAll(/\*\*(.+?)\*\*/g)];
+        // Dùng ĐÚNG hai biểu thức của bankAnalyze: nếu ở đây quên phần nhãn nghĩa
+        // thì "**attack**(v)" sẽ được lưu thành câu "attack(v)" — học sinh nhìn thấy
+        // cái nhãn nội bộ ngay trong đề bài.
+        const marks = [...line.matchAll(RE_DANH_DAU)];
         const badge = row.querySelector("[data-status]");
         const fail = msg => { badge.className = "badge red"; badge.textContent = msg; row.style.borderColor = "var(--red)"; skipped++; };
         if (marks.length !== 1) { fail(marks.length ? "⚠️ Cần đúng 1 từ **đánh dấu**" : "✖ Thiếu **từ**"); continue; }
         const marked = marks[0][1];
-        const sentence = line.replace(/\*\*(.+?)\*\*/g, "$1");
+        const sentence = boNhanNghia(line);
         let w = chosen ? bankWords.find(x => x.id === chosen)
               : bankWords.find(x => x.term.toLowerCase() === marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term));
         if (!w) { fail("❓ Chưa gán được từ — chọn từ ở ô bên"); continue; }

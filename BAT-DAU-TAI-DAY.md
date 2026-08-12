@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 310 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 326 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**310 phép thử, phải đạt 310/310.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**326 phép thử, phải đạt 326/326.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 310 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 326 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -138,6 +138,36 @@ ngữ cảnh, KHÔNG báo lên chuông.
 (chắc chắn) và từ loại suy từ ngữ cảnh ("the ___" → danh từ, "will ___" → động từ).
 Không đủ căn cứ thì trả null chứ không đoán bừa.
 
+### 4.5d. Hai cách gõ tắt khi soạn câu — đều chỉ có MỘT nơi đọc
+Ở tab **Ngân hàng câu**, sau từ đánh dấu có thể ghi luôn nghĩa muốn gắn:
+
+| Gõ | Nghĩa |
+|---|---|
+| `**attack**` | chỉ đánh dấu chỗ trống (như cũ) |
+| `**attack**(v)` | gắn vào nghĩa động từ |
+| `**bank**#2` | gắn vào nghĩa thứ 2 (khi hai nghĩa cùng từ loại) |
+
+`nghiaTheoNhan()` quy nhãn về `sense_id`; **không khớp chắc chắn thì trả `""`**
+chứ không gắn bừa — gắn sai khó phát hiện hơn là chưa gắn.
+
+Ở tab **Bộ từ → nhập hàng loạt**, dòng bắt đầu bằng `>` là **câu luyện tập của
+nghĩa ngay phía trên nó**, nên nhập một lần là xong cả từ, nghĩa và câu:
+
+```
+attack | n | cuộc tấn công | assault | The attack failed.
+> The **attack** on the city failed.
+attack | v | tấn công | assail | They attacked at dawn.
+> The army will **attack** at dawn.
+> Rebels attacked the base last night.
+```
+
+Không bọc `**...**` thì `cauTuDongTuBulk()` tự dò dạng chia của từ; không thấy thì
+trả `null` và màn xem trước tô đỏ câu đó — không khoét bừa một chữ nào đó.
+
+⚠️ Nhãn nghĩa phải được **gỡ khỏi câu đem lưu**, nếu không học sinh nhìn thấy "(v)"
+ngay trong đề bài. Vì thế mọi nơi đọc câu đều dùng chung `RE_DANH_DAU` và
+`boNhanNghia()`; có phép thử quét mã, tự viết lại biểu thức ở đâu là báo lỗi ở đó.
+
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
 `update({ next_review_date: hôm nay })`. Từ mới thì upsert với `ignoreDuplicates: true`.
@@ -171,8 +201,19 @@ Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng 
 - **KHÔNG tự tạo pull request.** Làm xong thì commit + đẩy lên nhánh rồi dừng.
   Chỉ tạo PR khi PG nói rõ "cho tôi pull request" — khi đó PR gom TẤT CẢ commit
   từ sau lần merge gần nhất (git tự loại phần đã merge, không lo trùng).
-  Mỗi lần đẩy, **báo cho PG biết nhánh đang có bao nhiêu commit chưa merge** —
-  đã có lần để dồn 11 commit mới gộp một PR, PG không nắm được tình hình.
+
+  Nhưng "không tự tạo" **chỉ áp dụng khi PG chưa nói gì**. Hai điều bắt buộc:
+
+  1. **PG đã yêu cầu PR trong lượt việc nào thì PR phải được tạo NGAY ở lần đẩy
+     đó**, không gom sang lượt sau. PG nói "làm 1 và 2 đồng thời" là nói về hai
+     tính năng, KHÔNG phải cho phép giữ lại một bản đã chạy đủ phép thử.
+  2. **Mỗi lần đẩy mà không tạo PR, phải nói rõ một câu:** *"nhánh đang có N
+     commit chưa merge, chưa có PR"*. PG không bao giờ phải tự đoán còn gì đang chờ.
+
+  ⚠️ Đã hỏng đúng chỗ này: v66 đẩy lên lúc 13:52, PR #11 đã merge lúc 13:22 nên
+  PR đó đã ngừng theo dõi nhánh — v66 nằm chết 11 tiếng, PG không có gì để deploy
+  dù đã yêu cầu PR. **PR gắn với NHÁNH, không gắn với commit:** PR đã merge/đóng
+  thì mọi commit đẩy lên sau đó không thuộc PR nào cả, phải mở PR mới.
 - Ưu tiên **gọn gàng, ít cú bấm**. PG nhiều lần yêu cầu bỏ những thứ thừa
   (nút gập/mở khi chỉ xem 1 mục, badge lặp thông tin, v.v.).
 
@@ -267,6 +308,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 310/310)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 326/326)
 và tăng số cache trong vocab-app/service-worker.js.
 ```
