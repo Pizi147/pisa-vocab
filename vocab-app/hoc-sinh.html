@@ -1620,15 +1620,14 @@
         return;
       }
       // SAI hoặc bỏ qua: cho nhìn lại đáp án đúng
-      const area = document.getElementById("session-area");
       const banner = document.createElement("div");
-      banner.style.cssText = "text-align:center;margin-top:14px";
+      banner.style.cssText = "text-align:center;margin:14px 0";
       banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${esc(item.answer)}</b></span></p>
         ${skipped ? "" : `<p class="muted">Em đã gõ: <b>${esc(typed)}</b></p>`}
         ${xemDayDu(item)}
         <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
         <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
-      area.appendChild(banner);
+      chenGiaiThich(banner);
       let left = 5;
       const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
       const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);
@@ -1646,6 +1645,16 @@
     // từ này còn mang nghĩa nào nữa.
     // Bài hỏi ĐỒNG NGHĨA thì liệt kê đồng nghĩa của TỪNG nghĩa, vì đồng nghĩa
     // gắn theo nghĩa chứ không theo từ.
+    // Chèn phần giải thích NGAY DƯỚI ĐỀ BÀI, phía TRÊN các phương án.
+    // Trước đây nối vào cuối trang: trên điện thoại 4 phương án đã chiếm gần trọn
+    // màn hình, em phải cuộn xuống mới thấy nghĩa — mà chỉ có 5 giây trước khi tự
+    // chuyển câu. Thành ra đúng phần cần đọc nhất lại là phần ít ai đọc.
+    function chenGiaiThich(banner) {
+      const area = document.getElementById("session-area");
+      const moc = area.querySelector(".choices, .type-box");
+      if (moc) area.insertBefore(banner, moc); else area.appendChild(banner);
+    }
+
     function xemDayDu(item) {
       const kho = (curBundle && curBundle.all) || (curBuckets && curBuckets.all) || [];
       const w = kho.find(x => x.id === item.word_id);
@@ -1736,14 +1745,13 @@
       } else {
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
         const correctText = esc(item.options[item.correct]);
-        const area = document.getElementById("session-area");
         const banner = document.createElement("div");
-        banner.style.cssText = "text-align:center;margin-top:14px";
+        banner.style.cssText = "text-align:center;margin:14px 0";
         banner.innerHTML = `<p><span class="badge green">✔ Đáp án đúng: <b>${correctText}</b></span></p>
           ${xemDayDu(item)}
           <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
           <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`;
-        area.appendChild(banner);
+        chenGiaiThich(banner);
         let left = 5;
         const proceed = () => { clearInterval(iv); answering = false; renderQuestion(); };
         const iv = setInterval(() => { left--; const el = document.getElementById("cd"); if (el) el.textContent = left; if (left <= 0) proceed(); }, 1000);

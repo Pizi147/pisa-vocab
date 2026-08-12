@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 326 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 333 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**326 phép thử, phải đạt 326/326.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**333 phép thử, phải đạt 333/333.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 326 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 333 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -167,6 +167,32 @@ trả `null` và màn xem trước tô đỏ câu đó — không khoét bừa m
 ⚠️ Nhãn nghĩa phải được **gỡ khỏi câu đem lưu**, nếu không học sinh nhìn thấy "(v)"
 ngay trong đề bài. Vì thế mọi nơi đọc câu đều dùng chung `RE_DANH_DAU` và
 `boNhanNghia()`; có phép thử quét mã, tự viết lại biểu thức ở đâu là báo lỗi ở đó.
+
+### 4.5e. Chuông: `sig` phải đo VẤN ĐỀ, không đo thời gian
+Mục đã ẩn chỉ hiện lại khi `sig` **tăng** (`notiIsHidden`). Trước đây các mục về hạn
+nộp lấy `sig = số ngày quá hạn` — con số ấy tự lớn lên mỗi sáng, nên PG ẩn hôm nay thì
+mai nó lại nhảy ra dù chẳng có gì xấu đi. Chuông vì thế cứ đầy lại.
+
+Đo bằng **số em còn nợ** thì chỉ có thêm em chậm mới đáng gọi PG lần nữa. Có phép thử
+quét mọi lời gọi `push(...)` và báo lỗi nếu `sig` là `late` / `days`.
+
+Việc chỉ còn **thủ tục** (hạn nộp mà mọi em đã học xong) thì phải đóng được **ngay tại
+chuông** — tham số `act` của `push()` sinh ra một nút bấm tại chỗ. Bắt PG đi mở bộ rồi
+mò đúng dòng giao bài chính là lý do những mục ấy nằm lại chuông hết tuần này sang tuần khác.
+
+### 4.5f. Chỉ có MỘT màn gắn nghĩa cho câu
+Đã từng có hai màn làm cùng một việc: "Từ đa nghĩa" (chỉ liệt kê, xem xong phải đóng đi
+tìm nút khác mới sửa được) và "Xếp câu cũ vào đúng nghĩa" (đi theo CÂU nên một từ bị xé
+ra hàng chục thẻ rời). Nay gộp làm một, đi theo TỪ: mỗi từ một dòng bung/thu,
+bung ra là bảng tick ngay trong đó.
+
+- `dnMotTu(wid)` gom dữ liệu một từ · `ganNghiaBangHtml(o)` dựng bảng · dùng chung cho
+  cả bảng riêng (nút "🔀 Gắn nghĩa" ở danh sách từ) lẫn phần bung trong màn.
+- `name` của radio **phải kèm id từ** (`gn_<wordId>_<i>`): mở hai từ cùng lúc mà trùng
+  name thì tick ở từ này nhả tick của từ kia.
+- Bảng chỉ dựng khi thật sự bung — bộ 30 từ mà dựng sẵn 30 bảng thì mở màn đã lag.
+- Lưu xong thì từ đó **tụt ngay xuống nhóm "không cần đụng đến"**. Việc đã xong thì đừng
+  bắt mắt nhìn lại nữa.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -308,6 +334,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 326/326)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 333/333)
 và tăng số cache trong vocab-app/service-worker.js.
 ```
