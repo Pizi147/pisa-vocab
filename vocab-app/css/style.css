@@ -459,6 +459,10 @@ html.light .membar span {
 .choice:disabled { cursor: default; transform: none; }
 .choice.correct { border-color: var(--green); background: rgba(52,211,153,.12); }
 .choice.wrong { border-color: var(--red); background: rgba(248,113,113,.12); }
+/* Nghĩa của TỪNG phương án, hiện sau khi trả lời sai. Chỉ nói nghĩa của đáp án
+   đúng thì em vẫn không biết vì sao ba phương án kia sai. */
+.ch-nghia { display: block; margin-top: 4px; font-size: .84rem; font-weight: 400;
+  color: var(--muted); line-height: 1.4; }
 
 /* nghe → viết lại */
 .listen-card { text-align: center; padding: 30px 20px; }
@@ -2044,8 +2048,12 @@ html.light .cta-main.done { color: #fff; }
 .dn-dau:hover { background: var(--card2); }
 .dn-mui { color: var(--muted); font-size: .8rem; width: 12px; flex: none; }
 .dn-than { padding: 0 14px 12px; }
-.dn-nhom { margin: 18px 0 8px; font-size: .95rem; display: flex; align-items: center; gap: 10px; }
-.dn-nhom > button { margin: 0; }
+/* Báo cáo "máy xếp thử" — cho thấy TRƯỚC làm được bao nhiêu phần rồi mới áp */
+.dn-auto { margin: 10px 0 16px; padding: 12px 14px; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: var(--r-md); }
+.dn-auto .badge { margin-left: 6px; }
+.dn-auto-nut { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.dn-auto-nut > button { margin: 0; }
 @media (max-width: 560px) { .bk-sense { max-width: 100%; } }
 
 /* Từ chỉ khác từ loại (collapse: sự sụp đổ / sụp đổ) — làm nhạt đi để mắt

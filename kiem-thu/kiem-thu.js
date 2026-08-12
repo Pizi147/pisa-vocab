@@ -984,29 +984,56 @@ HARD.unref && HARD.unref();
 
   // ---- sai rồi thì nghĩa phải nằm NGAY TRÊN phương án ----
   S.errs.length = 0;
-  await check("học sinh: trả lời sai → nghĩa hiện TRÊN phương án, không bắt cuộn xuống", async () => {
+  await check("học sinh: sai câu trắc nghiệm → MỌI phương án đều được giải nghĩa", async () => {
     const r = await S.win.eval(`(async function(){
       switchView("session");
-      const w = { id:"w4", term:"attack", phonetic:"", word_senses:[
-        { id:"s1", part_of_speech:"n", definition:"cuộc tấn công", word_synonyms:[] },
-        { id:"s2", part_of_speech:"v", definition:"tấn công", word_synonyms:[] }] };
-      curBundle = { all: [w] };
+      const mk = (id, term, def) => ({ id, term, phonetic:"", word_senses:[
+        { id:"s"+id, part_of_speech:"n", definition:def, word_synonyms:[] }] });
+      curBundle = { all: [mk("w4","attack","cuộc tấn công"), mk("w5","defend","phòng thủ"),
+                         mk("w6","retreat","rút lui"), mk("w7","hide","trốn")] };
       const item = { kind:"cloze_mc", word_id:"w4", term:"attack", question_id:"q1",
                      prompt:"The army will ___ at dawn.",
                      options:["attack","defend","retreat","hide"], correct:0 };
       curSession = { id:"sess-x", question_order:[item], current_index:0, mode:"today", kind:"exercise", round_no:1 };
       renderQuestion();
       await answer(item, 1);                       // chọn sai
+      const nut = [...document.querySelectorAll(".choice")];
       const con = [...document.getElementById("session-area").children];
-      const iXem = con.findIndex(e => e.querySelector && e.querySelector(".xem-du"));
+      const iBan = con.findIndex(e => e.querySelector && e.querySelector("#btn-next"));
       const iChon = con.findIndex(e => e.classList && e.classList.contains("choices"));
       // dọn đồng hồ đếm ngược để nó không nhảy sang câu khác giữa các phép thử sau
       const goc = renderQuestion; renderQuestion = () => {};
       if (window._reviewProceed) window._reviewProceed();
       renderQuestion = goc;
-      if (iXem < 0) return "khong thay khoi giai thich";
-      if (iChon < 0) return "khong thay khoi phuong an";
-      return iXem < iChon ? "OK" : "giai thich (vi tri " + iXem + ") van nam DUOI phuong an (" + iChon + ")";
+      const thieu = nut.filter(b => !b.querySelector(".ch-nghia")).length;
+      if (thieu) return thieu + "/4 phuong an khong co nghia";
+      if (nut[1].querySelector(".ch-nghia").textContent.indexOf("phòng thủ") < 0)
+        return "nghia gan sai phuong an";
+      if (iBan < 0 || iChon < 0) return "khong thay khoi dap an hoac phuong an";
+      return iBan < iChon ? "OK" : "khoi dap an (" + iBan + ") van nam DUOI phuong an (" + iChon + ")";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  await check("học sinh: sai câu TỰ GÕ → giải thích lên đầu, ô nhập đã khoá thì ẩn đi", async () => {
+    const r = await S.win.eval(`(async function(){
+      switchView("session");
+      curBundle = { all: [{ id:"w9", term:"pouch", phonetic:"/paʊtʃ/", word_senses:[
+        { id:"p1", part_of_speech:"n", definition:"túi nhỏ", word_synonyms:[] }] }] };
+      const item = { kind:"cloze_type", word_id:"w9", term:"pouch", question_id:"q9",
+                     prompt:"She kept her coins in a small ______.", answer:"pouch", hint:5, first:"p" };
+      curSession = { id:"sess-y", question_order:[item], current_index:0, mode:"cloze_type", kind:"exercise", round_no:1 };
+      renderQuestion();
+      await answerTyped(item, "purse");            // gõ sai
+      const area = document.getElementById("session-area");
+      const dau = area.firstElementChild;
+      const oNhap = area.querySelector(".type-box");
+      const goc = renderQuestion; renderQuestion = () => {};
+      if (window._reviewProceed) window._reviewProceed();
+      renderQuestion = goc;
+      if (!dau || !dau.querySelector("#btn-next")) return "giai thich khong nam o dau trang";
+      if (!dau.querySelector(".xem-du")) return "thieu khoi nghia day du";
+      if (oNhap && oNhap.style.display !== "none") return "o nhap da khoa nhung van chiem cho";
+      return "OK";
     })()`);
     return r === "OK" ? true : r;
   });
@@ -2308,11 +2335,39 @@ HARD.unref && HARD.unref();
       ${_ds(["n", "ngân hàng"], ["n", "bờ sông"])})`);
     return r === null ? true : "vẫn đoán bừa: " + JSON.stringify(r);
   });
-  check("gắn nghĩa: nút áp hàng loạt gợi ý chắc chắn có hỏi xác nhận và hứng lỗi", () => {
-    const m = A.src.match(/async function apMoiGoiYChac[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được apMoiGoiYChac";
-    if (!/confirmBox/.test(m[0])) return "áp hàng loạt mà không hỏi xác nhận";
-    return /if \(error\)/.test(m[0]) ? true : "ghi mà không hứng error";
+  check("gắn nghĩa: áp hàng loạt phải hỏi xác nhận và hứng lỗi ghi", () => {
+    for (const ten of ["apMoiGoiYChac", "apMoiGoiYKha"]) {
+      const m = A.src.match(new RegExp("async function " + ten + "[\\s\\S]*?\\n    \\}"));
+      if (!m) return "không đọc được " + ten;
+      if (!/confirmBox/.test(m[0])) return ten + " áp hàng loạt mà không hỏi xác nhận";
+    }
+    const g = A.src.match(/async function dnApGoiY[\s\S]*?\n    \}/);
+    return g && /if \(error\)/.test(g[0]) ? true : "ghi mà không hứng error";
+  });
+  await check("gắn nghĩa: nút 'máy xếp thử' cho biết TRƯỚC làm được bao nhiêu phần", async () => {
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      const d = dnDoanTatCa();
+      if (typeof d.chac?.length !== "number" || typeof d.kha?.length !== "number" || typeof d.thua !== "number")
+        return "khong tach duoc 3 muc tin cay";
+      if (d.tong !== d.chac.length + d.kha.length + d.thua) return "tong khong khop 3 muc";
+      panelDaNghia();
+      dnXepThu();
+      const bc = document.querySelector("#dn-auto .dn-auto");
+      if (!bc) return d.tong ? "bam xep thu ma khong ra bao cao" : "OK";
+      // phải là BÁO CÁO trước, không phải tự ghi thẳng xuống CSDL
+      if (!/chắc chắn/.test(bc.textContent)) return "bao cao thieu muc chac chan";
+      dongPanel();
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("gắn nghĩa: máy xếp thử KHÔNG tự ghi gì — chỉ báo cáo rồi chờ bấm", () => {
+    const m = A.src.match(/window\.dnXepThu[\s\S]*?\n    \};/);
+    if (!m) return "không đọc được dnXepThu";
+    return /sb\.from/.test(m[0]) ? "vừa bấm xem thử đã ghi thẳng xuống CSDL" : true;
   });
   await check("từ đa nghĩa: một màn duy nhất — bung từng từ ra là tick nghĩa được ngay", async () => {
     const r = await A.win.eval(`(async function(){
@@ -2322,7 +2377,6 @@ HARD.unref && HARD.unref();
       panelDaNghia();
       const goc = document.getElementById("dn-goc");
       if (!goc) return "khong mo duoc man";
-      if (!goc.querySelector(".dn-nhom")) return "khong chia nhom viec (can lam / khong can dung den)";
       const dong = goc.querySelector("[data-dntu]");
       if (!dong) return "khong liet ke tu da nghia nao";
       const wid = dong.getAttribute("data-dntu");
@@ -2383,9 +2437,10 @@ HARD.unref && HARD.unref();
   });
   check("màn 'Từ đa nghĩa': có nút mở và chỉ liệt kê từ >= 2 nghĩa", () => {
     if (!/onclick="panelDaNghia\(\)"/.test(A.src)) return "thiếu nút mở";
-    const m = A.src.match(/function panelDaNghia[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được panelDaNghia";
-    return /word_senses \|\| \[\]\)\.length >= 2/.test(m[0])
+    // bộ lọc nằm ở dnMotTu — mọi đường vào màn đều đi qua đó
+    const m = A.src.match(/function dnMotTu[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được dnMotTu";
+    return /ds\.length < 2\) return null/.test(m[0])
       ? true : "không lọc theo số nghĩa — sẽ liệt kê cả từ một nghĩa";
   });
   check("chuông: cảnh báo nghĩa CHƯA có câu riêng, và chỉ xét từ đa nghĩa", () => {

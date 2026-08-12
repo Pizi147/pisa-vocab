@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 333 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 336 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**333 phép thử, phải đạt 333/333.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**336 phép thử, phải đạt 336/336.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 333 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 336 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -191,8 +191,25 @@ bung ra là bảng tick ngay trong đó.
 - `name` của radio **phải kèm id từ** (`gn_<wordId>_<i>`): mở hai từ cùng lúc mà trùng
   name thì tick ở từ này nhả tick của từ kia.
 - Bảng chỉ dựng khi thật sự bung — bộ 30 từ mà dựng sẵn 30 bảng thì mở màn đã lag.
-- Lưu xong thì từ đó **tụt ngay xuống nhóm "không cần đụng đến"**. Việc đã xong thì đừng
-  bắt mắt nhìn lại nữa.
+- **Một danh sách phẳng**, xếp việc nặng lên trước. Không chia nhóm "cần làm / không cần
+  đụng đến" — con số trên từng dòng (`2 nghĩa` · `12/12 câu dùng chung`) đã nói đủ.
+- Nút **🤖 Máy xếp thử** chỉ **BÁO CÁO** (`x chắc chắn · y khá chắc · z chịu thua`) rồi
+  chờ bấm áp — bấm một nút mà hàng trăm câu đổi nghĩa ngay thì không ai dám bấm.
+  Có phép thử canh `dnXepThu` không được chứa `sb.from`.
+
+### 4.5g. Sai câu thì phải giải nghĩa CẢ BỐN phương án
+Chỉ nói nghĩa của đáp án đúng thì em vẫn không biết vì sao ba phương án kia sai — lần sau
+gặp lại vẫn phân vân đúng chỗ cũ. `traNghiaPhuongAn()` tra ngược theo cả ba hướng vì ba
+dạng trắc nghiệm có ba kiểu phương án khác nhau:
+
+| Phương án là | Trả về |
+|---|---|
+| TỪ tiếng Anh (`cloze_mc`) | mọi nghĩa của từ đó |
+| NGHĨA tiếng Việt (`meaning_mc`) | từ mang nghĩa ấy |
+| TỪ ĐỒNG NGHĨA (`synonym_pick_mc`) | nó đồng nghĩa với từ nào |
+
+Dạng **tự gõ** không có phương án nên vẫn dùng thẻ `xemDayDu`, nhưng đặt ở **đầu trang**
+và **ẩn ô nhập** (đã khoá rồi) — để nguyên thì nó đẩy ô nhập xuống và em phải cuộn theo.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -334,6 +351,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 333/333)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 336/336)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

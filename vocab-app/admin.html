@@ -4104,32 +4104,34 @@
     // ngay trong đó. Lưu xong thì từ đó tự tụt xuống nhóm "không cần đụng đến".
     //
     // KHÔNG tự lưu bất cứ gì khi mở màn này — chỉ lưu khi bấm nút.
-    function dnPhanLoai() {
-      const can = [], xong = [];
-      bankWords.forEach(w => {
-        const o = dnMotTu(w.id);
-        if (!o) return;                                  // từ một nghĩa: không cần gắn
-        // "collapse" = "(n.) sự sụp đổ" + "(v.) sụp đổ" là MỘT nghĩa ở hai từ loại.
-        // Dùng chung câu cho nó là ĐÚNG, nên đừng xếp vào việc phải làm.
-        (o.chuaGan && !o.chiKhacTuLoai ? can : xong).push(o);
-      });
-      return { can, xong };
+    // Một danh sách phẳng, xếp việc nặng lên trước — KHÔNG chia nhóm nữa.
+    // Chia "cần làm" / "không cần đụng đến" nghe thì gọn, nhưng nó bắt PG đọc hai
+    // tiêu đề rồi mới tới nội dung, mà mấy con số trên từng dòng đã nói đủ rồi.
+    function dnDanhSach() {
+      return bankWords.map(w => dnMotTu(w.id)).filter(Boolean)
+        .sort((a, b) => (b.chuaGan - a.chuaGan) || a.w.term.localeCompare(b.w.term));
     }
 
-    // Gợi ý mà máy dám chắc (câu trùng câu ví dụ của một nghĩa) — áp cả loạt được.
-    function dnGoiYChac() {
-      const ra = [];
+    // Máy đoán thử TOÀN BỘ câu chưa gắn của bộ, chia theo mức tin cậy:
+    //   • "chắc"  — câu TRÙNG câu ví dụ của một nghĩa. Gần như không thể sai.
+    //   • "khá"   — từ loại suy từ ngữ cảnh khớp đúng một nghĩa.
+    //   • chịu thua — hai nghĩa cùng từ loại thì ngữ cảnh không phân biệt nổi.
+    function dnDoanTatCa() {
+      const chac = [], kha = [];
+      let thua = 0;
       bankWords.forEach(w => {
         const o = dnMotTu(w.id);
         if (!o) return;
         o.qs.forEach(q => {
           if (q.sense_id) return;
           const d = doanNghiaChoCau(q.content?.sentence, q.content?.answer, o.ds);
-          if (d && d.mucDo === "chac") ra.push({ q, sense_id: d.sense_id });
+          if (!d) { thua++; return; }
+          (d.mucDo === "chac" ? chac : kha).push({ q, sense_id: d.sense_id });
         });
       });
-      return ra;
+      return { chac, kha, thua, tong: chac.length + kha.length + thua };
     }
+    function dnGoiYChac() { return dnDoanTatCa().chac; }
 
     function dnDong(o) {
       const { w, ds, qs, chuaGan, chiKhacTuLoai } = o;
@@ -4137,30 +4139,25 @@
         <button class="dn-dau" onclick="dnBung('${w.id}')" aria-expanded="false">
           <span class="dn-mui">▸</span><b>${esc(w.term)}</b>
           ${chiKhacTuLoai
-            ? `<span class="badge blue" data-tip="Cùng một nghĩa, chỉ khác từ loại — máy tự gắn được theo ngữ cảnh, không cần soạn câu riêng">chỉ khác từ loại</span>`
-            : `<span class="badge orange" data-tip="Các nghĩa mang sắc thái khác nhau — nên có câu riêng cho từng nghĩa">${ds.length} nghĩa khác nhau</span>`}
+            ? `<span class="badge blue" data-tip="Cùng một nghĩa, chỉ khác từ loại — máy tự gắn được theo ngữ cảnh, không cần soạn câu riêng">${ds.length} nghĩa · chỉ khác từ loại</span>`
+            : `<span class="badge">${ds.length} nghĩa</span>`}
           ${!qs.length ? `<span class="badge red">chưa có câu nào</span>`
-            : chuaGan ? `<span class="badge orange">${chuaGan}/${qs.length} câu chưa gắn</span>`
-            : `<span class="badge green">✔ đã gắn đủ ${qs.length} câu</span>`}
+            : chuaGan ? `<span class="badge orange">${chuaGan}/${qs.length} câu dùng chung</span>`
+            : `<span class="badge green">✔ ${qs.length} câu đã gắn đủ</span>`}
         </button>
         <div class="dn-than hidden"></div>
       </div>`;
     }
 
     function dnThan() {
-      const { can, xong } = dnPhanLoai();
-      const soChac = dnGoiYChac().length;
+      const ds = dnDanhSach();
+      const conLai = ds.reduce((n, o) => n + o.chuaGan, 0);
       return `
-        <p class="muted">Câu chưa gắn nghĩa có thể bị đưa ra cho <b>bất kỳ nghĩa nào</b> của từ.
-          Bấm vào một từ để bung bảng rồi tick nghĩa cho từng câu.</p>
-        ${soChac ? `<button onclick="apMoiGoiYChac()">✅ Áp dụng ${soChac} gợi ý chắc chắn cho cả bộ</button>` : ""}
-        <h4 class="dn-nhom">Cần gắn nghĩa (${can.length})</h4>
-        ${can.length ? can.map(dnDong).join("")
-                     : `<p class="muted">🎉 Mọi từ đa nghĩa trong bộ này đã gắn nghĩa xong.</p>`}
-        ${xong.length ? `
-          <h4 class="dn-nhom">Không cần đụng đến (${xong.length})
-            <button class="btn-ghost btn-sm" onclick="dnHienXong(this)">hiện</button></h4>
-          <div id="dn-xong" class="hidden">${xong.map(dnDong).join("")}</div>` : ""}`;
+        <p class="muted">Câu "dùng chung" là câu chưa gắn nghĩa — nó có thể bị đưa ra cho
+          <b>bất kỳ nghĩa nào</b> của từ. Bấm vào một từ để bung bảng rồi tick nghĩa cho từng câu.</p>
+        ${conLai ? `<button onclick="dnXepThu()">🤖 Máy xếp thử ${conLai} câu còn lại</button>` : ""}
+        <div id="dn-auto"></div>
+        ${ds.map(dnDong).join("") || `<p class="muted">Bộ này không có từ nào nhiều nghĩa.</p>`}`;
     }
 
     function panelDaNghia() {
@@ -4174,11 +4171,6 @@
       const g = document.getElementById("dn-goc");
       if (g) g.innerHTML = dnThan();
     }
-    window.dnHienXong = btn => {
-      const o = document.getElementById("dn-xong");
-      if (!o) return;
-      btn.textContent = o.classList.toggle("hidden") ? "hiện" : "ẩn";
-    };
     // Bảng chỉ dựng khi thật sự bung ra: bộ 30 từ mà dựng sẵn 30 bảng thì mở màn
     // đã lag, trong khi thường thầy/cô chỉ xem vài từ.
     window.dnBung = wid => {
@@ -4195,13 +4187,30 @@
       tu.querySelector(".dn-dau").setAttribute("aria-expanded", mo ? "true" : "false");
     };
 
-    async function apMoiGoiYChac() {
-      const ds = dnGoiYChac();
-      if (!ds.length) return toast("Không còn gợi ý chắc chắn nào", true);
-      if (!await confirmBox({ title: `Áp dụng ${ds.length} gợi ý chắc chắn?`, okText: "Áp dụng",
-        message: "Đây là các câu TRÙNG câu ví dụ của một nghĩa nên gần như không thể sai. Sửa lại từng câu sau vẫn được." })) return;
+    // Cho PG THẤY TRƯỚC máy làm được bao nhiêu phần rồi mới quyết định áp hay không —
+    // bấm một nút mà hàng trăm câu đổi nghĩa ngay thì không ai dám bấm.
+    window.dnXepThu = () => {
+      const { chac, kha, thua, tong } = dnDoanTatCa();
+      const o = document.getElementById("dn-auto");
+      if (!o) return;
+      if (!tong) { o.innerHTML = `<p class="muted">Không còn câu nào chưa gắn.</p>`; return; }
+      o.innerHTML = `<div class="dn-auto">
+        <b>Máy xếp thử ${tong} câu:</b>
+        <span class="badge green">${chac.length} chắc chắn</span>
+        <span class="badge orange">${kha.length} khá chắc</span>
+        <span class="badge">${thua} máy chịu thua</span>
+        <div class="dn-auto-nut">
+          ${chac.length ? `<button class="btn-sm" onclick="apMoiGoiYChac()">Áp ${chac.length} câu chắc chắn</button>` : ""}
+          ${kha.length ? `<button class="btn-sm btn-ghost" onclick="apMoiGoiYKha()">Áp cả ${chac.length + kha.length} câu (kèm khá chắc)</button>` : ""}
+        </div>
+        ${thua ? `<p class="muted" style="margin:8px 0 0;font-size:.85rem">${thua} câu máy chịu thua —
+          thường là hai nghĩa cùng từ loại, ngữ cảnh không phân biệt nổi. Bung từ ra tick tay.</p>` : ""}
+      </div>`;
+    };
+
+    // ghi song song có trần để không bắn hàng trăm lệnh cùng lúc
+    async function dnApGoiY(ds) {
       let ok = 0, hong = 0;
-      // ghi song song có trần để không bắn hàng trăm lệnh cùng lúc
       await runPooled(ds, async o => {
         const { error } = await sb.from("questions").update({ sense_id: o.sense_id }).eq("id", o.q.id);
         if (error) { hong++; return; }
@@ -4210,6 +4219,22 @@
       toast(hong ? `Đã gắn ${ok} câu, ${hong} câu lỗi` : `Đã gắn xong ${ok} câu 🎉`, !!hong);
       dnVeLai();
       bankRender();
+    }
+    async function apMoiGoiYChac() {
+      const ds = dnDoanTatCa().chac;
+      if (!ds.length) return toast("Không còn gợi ý chắc chắn nào", true);
+      if (!await confirmBox({ title: `Áp dụng ${ds.length} gợi ý chắc chắn?`, okText: "Áp dụng",
+        message: "Đây là các câu TRÙNG câu ví dụ của một nghĩa nên gần như không thể sai. Sửa lại từng câu sau vẫn được." })) return;
+      await dnApGoiY(ds);
+    }
+    async function apMoiGoiYKha() {
+      const { chac, kha } = dnDoanTatCa();
+      const ds = [...chac, ...kha];
+      if (!ds.length) return toast("Không còn gợi ý nào", true);
+      if (!await confirmBox({ title: `Áp dụng cả ${ds.length} câu?`, okText: "Áp dụng", danger: true,
+        message: `Trong đó <b>${kha.length} câu chỉ ở mức "khá chắc"</b> — máy suy từ loại theo ngữ cảnh
+          ("the ___" → danh từ, "will ___" → động từ). Nên bung từng từ ra soát lại sau khi áp.` })) return;
+      await dnApGoiY(ds);
     }
 
     // Tick/bỏ tick cả bảng bằng ô ở đầu cột — dán 30 câu mà bỏ tick từng dòng
