@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 315 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 326 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**315 phép thử, phải đạt 315/315.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**326 phép thử, phải đạt 326/326.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 315 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 326 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -137,6 +137,36 @@ ngữ cảnh, KHÔNG báo lên chuông.
 `doanNghiaChoCau()` đoán câu cũ thuộc nghĩa nào bằng 2 tín hiệu: trùng câu ví dụ
 (chắc chắn) và từ loại suy từ ngữ cảnh ("the ___" → danh từ, "will ___" → động từ).
 Không đủ căn cứ thì trả null chứ không đoán bừa.
+
+### 4.5d. Hai cách gõ tắt khi soạn câu — đều chỉ có MỘT nơi đọc
+Ở tab **Ngân hàng câu**, sau từ đánh dấu có thể ghi luôn nghĩa muốn gắn:
+
+| Gõ | Nghĩa |
+|---|---|
+| `**attack**` | chỉ đánh dấu chỗ trống (như cũ) |
+| `**attack**(v)` | gắn vào nghĩa động từ |
+| `**bank**#2` | gắn vào nghĩa thứ 2 (khi hai nghĩa cùng từ loại) |
+
+`nghiaTheoNhan()` quy nhãn về `sense_id`; **không khớp chắc chắn thì trả `""`**
+chứ không gắn bừa — gắn sai khó phát hiện hơn là chưa gắn.
+
+Ở tab **Bộ từ → nhập hàng loạt**, dòng bắt đầu bằng `>` là **câu luyện tập của
+nghĩa ngay phía trên nó**, nên nhập một lần là xong cả từ, nghĩa và câu:
+
+```
+attack | n | cuộc tấn công | assault | The attack failed.
+> The **attack** on the city failed.
+attack | v | tấn công | assail | They attacked at dawn.
+> The army will **attack** at dawn.
+> Rebels attacked the base last night.
+```
+
+Không bọc `**...**` thì `cauTuDongTuBulk()` tự dò dạng chia của từ; không thấy thì
+trả `null` và màn xem trước tô đỏ câu đó — không khoét bừa một chữ nào đó.
+
+⚠️ Nhãn nghĩa phải được **gỡ khỏi câu đem lưu**, nếu không học sinh nhìn thấy "(v)"
+ngay trong đề bài. Vì thế mọi nơi đọc câu đều dùng chung `RE_DANH_DAU` và
+`boNhanNghia()`; có phép thử quét mã, tự viết lại biểu thức ở đâu là báo lỗi ở đó.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -267,6 +297,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 315/315)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 326/326)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

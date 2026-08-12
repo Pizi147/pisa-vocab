@@ -819,6 +819,69 @@ HARD.unref && HARD.unref();
     return r.map.size === 2 && r.skippedHeader === true ? true : `${r.map.size} từ, bỏ tiêu đề: ${r.skippedHeader}`;
   });
 
+  // ---- nhập cả bộ trong một khối: dòng ">" là câu của nghĩa ngay phía trên ----
+  const KHOI = [
+    "attack | n | cuộc tấn công | assault | The attack failed.",
+    "> The **attack** on the city failed.",
+    "attack | v | tấn công | assail | They attacked at dawn.",
+    "> The army will **attack** at dawn.",
+    "> Rebels attacked the base last night."
+  ].join("\n");
+  check("nhập khối: câu > bám vào ĐÚNG nghĩa ngay phía trên", () => {
+    const r = A.win.eval(`(function(){
+      const r = parseBulkText(${JSON.stringify(KHOI)});
+      const w = [...r.map.values()][0];
+      return { soNghia: w.senses.length, cau0: w.senses[0].cau, cau1: w.senses[1].cau, soCau: r.soCau };
+    })()`);
+    if (r.soNghia !== 2) return "số nghĩa: " + r.soNghia;
+    if (r.cau0.length !== 1) return "nghĩa (n) nhận " + r.cau0.length + " câu";
+    if (r.cau1.length !== 2) return "nghĩa (v) nhận " + r.cau1.length + " câu";
+    return r.soCau === 3 ? true : "tổng câu: " + r.soCau;
+  });
+  check("nhập khối: dòng > đứng trước mọi từ thì bị đếm là lạc, không âm thầm mất", () => {
+    const r = A.win.eval(`parseBulkText("> Câu này chưa có từ nào ở trên.\\nhappy | adj | vui | glad | I am happy.")`);
+    return r.cauLac === 1 && r.map.size === 1 ? true : `lạc: ${r.cauLac}, từ: ${r.map.size}`;
+  });
+  check("nhập khối: KHÔNG đánh dấu thì tự dò được dạng chia của từ", () => {
+    const r = A.win.eval(`cauTuDongTuBulk("Rebels attacked the base last night.", "attack")`);
+    return r && r.answer === "attacked" ? true : JSON.stringify(r);
+  });
+  check("nhập khối: câu không chứa từ thì trả null chứ không khoét bừa", () =>
+    A.win.eval(`cauTuDongTuBulk("Nothing relevant here.", "attack")`) === null);
+  check("nhập khối: nhãn nghĩa (v) bị gỡ khỏi câu đem lưu", () => {
+    const r = A.win.eval(`cauTuDongTuBulk("The army will **attack**(v) at dawn.", "attack")`);
+    return r && r.sentence === "The army will attack at dawn." && r.answer === "attack"
+      ? true : JSON.stringify(r);
+  });
+
+  // ---- nhãn nghĩa gõ ngay trong câu: **attack**(v) / **bank**#2 ----
+  const TU_DN = `{ id:"w4", term:"attack", word_senses:[
+      { id:"s1", part_of_speech:"noun", definition:"cuộc tấn công", sort_order:0 },
+      { id:"s2", part_of_speech:"verb", definition:"tấn công", sort_order:1 }] }`;
+  check("nhãn nghĩa: (v) quy đúng về nghĩa động từ", () =>
+    A.win.eval(`nghiaTheoNhan(${TU_DN}, "v", "")`) === "s2");
+  check("nhãn nghĩa: (n.) có dấu chấm vẫn nhận ra", () =>
+    A.win.eval(`nghiaTheoNhan(${TU_DN}, "n.", "")`) === "s1");
+  check("nhãn nghĩa: #2 lấy theo thứ tự nghĩa", () =>
+    A.win.eval(`nghiaTheoNhan(${TU_DN}, "", "2")`) === "s2");
+  check("nhãn nghĩa: hai nghĩa CÙNG từ loại thì không đoán bừa", () => {
+    const r = A.win.eval(`nghiaTheoNhan({ id:"wb", term:"bank", word_senses:[
+      { id:"b1", part_of_speech:"noun", definition:"ngân hàng", sort_order:0 },
+      { id:"b2", part_of_speech:"noun", definition:"bờ sông", sort_order:1 }] }, "n", "")`);
+    return r === "" ? true : "đoán bừa ra " + r;
+  });
+  check("nhãn nghĩa: từ một nghĩa thì khỏi gắn", () =>
+    A.win.eval(`nghiaTheoNhan({ id:"w1", term:"adapt", word_senses:[
+      { id:"d1", part_of_speech:"verb", definition:"thích nghi", sort_order:0 }] }, "v", "")`) === "");
+  check("nhãn nghĩa: mọi nơi đọc câu đều dùng CHUNG một biểu thức", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8")
+      .split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+    // Còn sót biểu thức tự viết ở đâu là chỗ đó sẽ để lọt "(v)" vào câu đem lưu.
+    const sot = (src.match(/matchAll\(\/\\\*\\\*/g) || []).length
+              + (src.match(/replace\(\/\\\*\\\*\(\.\+\?\)\\\*\\\*\/g/g) || []).length;
+    return sot === 0 ? true : `còn ${sot} chỗ tự viết biểu thức thay vì dùng RE_DANH_DAU/boNhanNghia`;
+  });
+
   // ---- đo số lượt gọi mạng khi chuyển qua lại giữa các tab ----
   QCOUNT = 0;
   for (const t of ["overview", "progress", "classes", "overview", "progress", "classes"]) {
