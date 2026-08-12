@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 338 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 341 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**338 phép thử, phải đạt 338/338.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**341 phép thử, phải đạt 341/341.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 338 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 341 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -221,8 +221,23 @@ hoặc **chính ô nhập** ở dạng tự gõ. Trả lời xong thì vùng đ�
 thay nội dung nó. Mọi thứ phía trên đứng yên tuyệt đối. Có phép thử so **định danh phần
 tử** đề bài trước/sau khi trả lời, và so vị trí khối `.choices`.
 
-Dạng trắc nghiệm **không** hiện lại dòng "Đáp án đúng: X" — phương án đúng đã xanh,
-phương án em chọn đã đỏ; nhắc lại chỉ tổ chiếm chỗ. Có phép thử chặn.
+**Không nơi nào hiện dòng "Đáp án đúng: X" nữa** — có phép thử chặn ở cả hai dạng:
+- trắc nghiệm: phương án đúng đã xanh, phương án em chọn đã đỏ;
+- tự gõ: từ đúng đứng ngay đầu khối `.xd-dung`, chữ xanh cỡ lớn.
+
+Sau khi trả lời, các phương án **không liên quan** mờ còn `.5` (0.4 của `button:disabled`
+thì không đọc nổi nghĩa), phương án **chọn sai** giữ `.9`, còn **đáp án đúng phải `opacity: 1`**
+kèm viền dày + quầng sáng. Có phép thử quét CSS.
+
+### 4.5i. Dạng gõ: chấm theo cả NHÓM, gợi ý đếm TỪ GỐC
+`checkTyped` nhận thêm `item.alt` — danh sách đáp án khác cũng đúng.
+- **`synonym_type`**: đề cho một từ trong nhóm đồng nghĩa, em viết ra từ khác. Cả nhóm
+  đều đúng như nhau nên `alt` = mọi đồng nghĩa của nghĩa đó **trừ chính từ trên đề**
+  (viết lại nó chỉ là chép đề). Bắt em đoán trúng đúng một từ là chấm sai thứ em không
+  hề làm sai.
+- **`cloze_type`**: `hint`/`first` đếm theo **`w.term`**, không theo dạng chia trong câu.
+  Câu cần "attacked" nhưng em gõ "attack" vẫn được tính đúng, nên ghi "8 chữ cái" là bắt
+  em đếm phần đuôi mà chính hệ thống không đòi.
 
 ### 4.5h. Ô máy gợi ý phải trông khác ô đã lưu
 Bảng gắn nghĩa tick sẵn gợi ý của máy. Vẽ giống hệt ô đã lưu thì nhìn bảng tưởng đã xong
@@ -370,6 +385,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 338/338)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 341/341)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

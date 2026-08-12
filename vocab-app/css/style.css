@@ -456,9 +456,19 @@ html.light .membar span {
   border-color: var(--accent); background: var(--card2);
   transform: translateX(3px); box-shadow: var(--sh-2);
 }
-.choice:disabled { cursor: default; transform: none; }
-.choice.correct { border-color: var(--green); background: rgba(52,211,153,.12); }
-.choice.wrong { border-color: var(--red); background: rgba(248,113,113,.12); }
+/* Trả lời xong: các phương án KHÔNG liên quan mờ đi để mắt khỏi phải lọc, nhưng
+   vẫn đọc được nghĩa của chúng (0.4 của button:disabled thì mờ quá, không đọc nổi). */
+.choice:disabled { cursor: default; transform: none; opacity: .5; }
+/* Phương án em CHỌN SAI phải còn rõ — em cần thấy mình đã nhầm sang từ nào. */
+.choice.wrong { border-color: var(--red); background: rgba(248,113,113,.12); opacity: .9; }
+/* Đáp án ĐÚNG thì tuyệt đối KHÔNG mờ, và phải bật hẳn lên khỏi ba dòng còn lại:
+   viền dày hơn, có quầng sáng, chữ đậm. Đây là dòng duy nhất cần nhớ. */
+.choice.correct {
+  border-color: var(--green); background: rgba(52,211,153,.16);
+  opacity: 1; border-width: 2.5px; font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(52,211,153,.18);
+}
+.choice.correct .ch-nghia { color: var(--text); }
 /* Nghĩa của TỪNG phương án, hiện sau khi trả lời sai. Chỉ nói nghĩa của đáp án
    đúng thì em vẫn không biết vì sao ba phương án kia sai. */
 .ch-nghia { display: block; margin-top: 4px; font-size: .84rem; font-weight: 400;
@@ -2036,6 +2046,10 @@ html.light .cta-main.done { color: #fff; }
 /* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai */
 .xem-du { text-align: left; margin: 12px auto 0; max-width: 560px; padding: 14px 18px; }
 .xem-du .xd-tu { font-weight: 800; font-size: 1.1rem; margin-bottom: 2px; }
+/* Từ đúng đứng ngay đầu khối và ĐỔI MÀU cho nổi — thế là đủ, không cần thêm
+   một dòng "Đáp án đúng: ..." phía trên nói lại đúng chữ này. */
+.xem-du .xd-dung { color: var(--green); font-size: 1.35rem; margin-bottom: 4px; }
+.xem-du .xd-goc { color: var(--muted); font-size: .8rem; font-weight: 500; }
 
 /* ============ GẮN NGHĨA CHO CÂU HỎI · MÀN TỪ ĐA NGHĨA ============ */
 /* Ô chọn nghĩa chỉ hiện ở dòng của từ đa nghĩa, nên phải gọn để không đẩy

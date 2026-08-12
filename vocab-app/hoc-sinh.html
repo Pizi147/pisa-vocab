@@ -1623,10 +1623,11 @@
         setTimeout(() => { answering = false; renderQuestion(); }, 650);
         return;
       }
-      // SAI hoặc bỏ qua: đáp án đúng thế chỗ ô nhập, đề bài phía trên đứng yên
-      hienPhanHoi(`<p><span class="badge green">✔ Đáp án đúng: <b>${esc(item.answer)}</b></span></p>
-        ${skipped ? "" : `<p class="muted">Em đã gõ: <b>${esc(typed)}</b></p>`}
-        ${xemDayDu(item)}
+      // SAI hoặc bỏ qua: đáp án đúng thế chỗ ô nhập, đề bài phía trên đứng yên.
+      // Từ đúng nằm ngay đầu khối và đã đổi màu, nên không cần thêm một dòng
+      // "Đáp án đúng: ..." nói lại đúng chữ đang hiện to phía dưới.
+      hienPhanHoi(`${xemDayDu(item)}
+        ${skipped ? "" : `<p class="muted" style="margin:6px 0">Em đã gõ: <b>${esc(typed)}</b></p>`}
         <button class="btn-green" id="btn-next">Tiếp → <span class="keycap">Enter</span></button>
         <p class="muted" style="font-size:.82rem">Tự chuyển sau <span id="cd">5</span>s để em kịp nhìn lại</p>`);
       let left = 5;
@@ -1700,9 +1701,17 @@
 
     function xemDayDu(item) {
       const kho = (curBundle && curBundle.all) || (curBuckets && curBuckets.all) || [];
-      const w = kho.find(x => x.id === item.word_id);
-      const senses = (w && w.word_senses) || [];
-      if (!senses.length) return "";
+      const w = kho.find(x => x.id === item.word_id) || {};
+      const senses = w.word_senses || [];
+      // Từ đúng ĐỨNG NGAY ĐẦU khối và đổi màu cho nổi — thế là đủ, không cần thêm
+      // một dòng "Đáp án đúng: ..." phía trên nói lại đúng chữ đó.
+      const dung = item.answer || w.term || "";
+      const goc = w.term && dung.toLowerCase() !== w.term.toLowerCase() ? w.term : "";
+      const dau = `<div class="xd-tu xd-dung">${esc(dung)}${
+        goc ? ` <span class="xd-goc">· từ gốc: ${esc(goc)}</span>` : ""}${
+        w.phonetic ? ` <span class="muted">${esc(w.phonetic)}</span>` : ""}</div>`;
+      // Không có nghĩa nào trong kho thì vẫn phải cho em thấy từ đúng
+      if (!senses.length) return `<div class="card xem-du">${dau}</div>`;
       const laDongNghia = /synonym/.test(item.kind || "");
       const dong = senses.map(se => {
         const pos = se.part_of_speech ? `<span class="pos">(${esc(se.part_of_speech)})</span> ` : "";
@@ -1714,9 +1723,10 @@
         return `<div class="sense-line">${pos}${esc(se.definition || "")}</div>`;
       }).join("");
       return `<div class="card xem-du">
-        <div class="xd-tu">${esc(w.term)}${w.phonetic ? ` <span class="muted">${esc(w.phonetic)}</span>` : ""}</div>
+        ${dau}
         <div class="muted" style="font-size:.82rem;margin-bottom:6px">${
-          laDongNghia ? "Tất cả từ đồng nghĩa của từ này" : `Tất cả ${senses.length} nghĩa của từ này`}</div>
+          laDongNghia ? "Tất cả từ đồng nghĩa của từ này — gõ từ nào cũng được tính đúng"
+                      : `Tất cả ${senses.length} nghĩa của từ này`}</div>
         ${dong}</div>`;
     }
 

@@ -982,6 +982,53 @@ HARD.unref && HARD.unref();
   check("học sinh: chấm 'ADAPT' viết hoa là đúng", () =>
     S.win.eval(`checkTyped("  ADAPT. ", { answer:"adapt", term:"adapt" })`) === true);
 
+  // ---- dạng ĐỒNG NGHĨA tự gõ: cả nhóm đồng nghĩa đều đúng ----
+  check("học sinh: đáp án đúng KHÔNG bị làm mờ, các phương án khác thì có", () => {
+    // neo đầu dòng: html.light .choice.correct{...} cũng khớp nếu không neo
+    const mo = A.css.match(/^\.choice:disabled\s*\{[^}]*\}/m);
+    const dung = A.css.match(/^\.choice\.correct\s*\{[^}]*\}/m);
+    if (!mo || !/opacity/.test(mo[0])) return "không làm mờ phương án nào — mắt phải tự lọc";
+    if (!dung || !/opacity:\s*1/.test(dung[0])) return "đáp án đúng cũng bị làm mờ theo";
+    return /box-shadow|border-width/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại";
+  });
+  check("học sinh: gõ đồng nghĩa — từ nào trong nhóm cũng được tính đúng", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"we", term:"evidence", phonetic:"", word_senses:[{ id:"e1",
+        part_of_speech:"n", definition:"bằng chứng",
+        word_synonyms:[{synonym_text:"proof"},{synonym_text:"support"},{synonym_text:"indication"}] }] };
+      const it = buildChoiceItem(w, "synonym_type", [w]);
+      if (!it) return "khong dung duoc cau";
+      const conLai = ["proof","support","indication"].filter(s => s !== it.prompt);
+      return {
+        prompt: it.prompt,
+        soAlt: (it.alt || []).length,
+        tuGoc: checkTyped("evidence", it),
+        dongNghia1: checkTyped(conLai[0], it),
+        dongNghia2: checkTyped(conLai[1], it),
+        chepDeBai: checkTyped(it.prompt, it),
+        bay: checkTyped("nonsense", it)
+      };
+    })()`);
+    if (r.soAlt !== 2) return "alt có " + r.soAlt + " từ (phải là 2 — trừ chính từ trên đề)";
+    if (!r.tuGoc) return "gõ đúng từ gốc mà vẫn bị tính sai";
+    if (!r.dongNghia1 || !r.dongNghia2) return "gõ từ đồng nghĩa khác vẫn bị tính sai";
+    if (r.chepDeBai) return "chép lại chính từ trên đề mà vẫn được tính đúng";
+    return r.bay ? "gõ bừa cũng đúng — chấm quá dễ" : true;
+  });
+  check("học sinh: gợi ý đếm TỪ GỐC, không đếm đuôi ed/s/es", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"wz", term:"attack", phonetic:"", word_senses:[{ id:"z1",
+        part_of_speech:"v", definition:"tấn công", word_synonyms:[] }],
+        _availQ: () => [{ id:"qz", sense_id:null, is_active:true,
+          content:{ sentence:"Rebels attacked the base.", answer:"attacked" } }] };
+      const it = buildChoiceItem(w, "cloze_type", [w]);
+      return it ? { hint: it.hint, first: it.first, answer: it.answer } : null;
+    })()`);
+    if (!r) return "khong dung duoc cau";
+    if (r.answer !== "attacked") return "đáp án trong câu không còn là dạng chia";
+    return r.hint === 6 ? true : `gợi ý ghi ${r.hint} chữ cái (phải là 6 — "attack", không tính đuôi ed)`;
+  });
+
   // ---- sai rồi thì nghĩa phải nằm NGAY TRÊN phương án ----
   S.errs.length = 0;
   await check("học sinh: sai câu trắc nghiệm → MỌI phương án đều được giải nghĩa", async () => {
@@ -1045,7 +1092,11 @@ HARD.unref && HARD.unref();
       if (!zone.querySelector("#btn-next")) return "phan hoi khong thay vao cho o nhap";
       if (zone.querySelector(".type-box")) return "o nhap da khoa nhung van chiem cho";
       if (!zone.querySelector(".xem-du")) return "thieu khoi nghia day du";
-      if (zone.textContent.indexOf("pouch") < 0) return "khong nhac lai dap an dung";
+      // từ đúng đứng ĐẦU khối, đổi màu — không cần thêm dòng "Đáp án đúng: ..."
+      const tu = zone.querySelector(".xd-dung");
+      if (!tu) return "tu dung khong duoc lam noi bat";
+      if (tu.textContent.indexOf("pouch") < 0) return "o dau khoi khong phai tu dung";
+      if (/Đáp án đúng/.test(zone.textContent)) return "van con dong 'Dap an dung' thua";
       return "OK";
     })()`);
     return r === "OK" ? true : r;
