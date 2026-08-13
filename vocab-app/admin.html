@@ -3176,37 +3176,78 @@
       }).join("") || `<tr><td colspan="6" class="muted">Chưa có từ nào</td></tr>`;
     }
     // Lấp phiên âm cho 1 danh sách từ [{id,term}]; progEl (tùy chọn) để hiện tiến trình
+    // Nhịp chờ giữa hai lần hỏi từ điển. TỰ GIÃN RA khi bị chặn tốc độ rồi từ từ
+    // siết lại — bắn đều 220ms là kiểu chắc chắn ăn 429 giữa chừng.
+    const PH_NHIP_DAU = 220, PH_NHIP_TOI_DA = 3000, PH_THU_LAI = 3;
     async function fillPhonetics(list, progEl, onDone) {
-      let ok = 0, miss = 0;
+      let ok = 0, thieu = 0, hong = 0, nhip = PH_NHIP_DAU;
+      const nghi = ms => new Promise(r => setTimeout(r, ms));
       for (let i = 0; i < list.length; i++) {
         const w = list[i];
-        if (progEl) progEl.textContent = `Đang lấy phiên âm... ${i + 1}/${list.length} (${w.term})`;
-        const ph = await fetchPhonetic(w.term);
-        if (ph) { await sb.from("vocab_words").update({ phonetic: ph }).eq("id", w.id); ok++; }
-        else miss++;
-        await new Promise(r => setTimeout(r, 220)); // nhẹ nhàng với máy chủ từ điển
+        let ph;
+        // Thử lại khi HỎNG TẠM THỜI, mỗi lần chờ lâu gấp đôi. Từ nào 404 thì dừng
+        // ngay ở lần đầu — thử lại cũng chỉ tốn thêm thời gian cho cùng câu trả lời.
+        for (let lan = 0; lan < PH_THU_LAI; lan++) {
+          if (progEl) progEl.textContent =
+            `Đang lấy phiên âm... ${i + 1}/${list.length} (${w.term})${lan ? ` — thử lại lần ${lan + 1}` : ""}`;
+          ph = await fetchPhonetic(w.term);
+          if (ph !== undefined) break;                       // xong, dù có hay không có
+          nhip = Math.min(nhip * 2, PH_NHIP_TOI_DA);         // bị chặn → giãn nhịp ra
+          await nghi(nhip);
+        }
+        if (ph) {
+          const { error } = await sb.from("vocab_words").update({ phonetic: ph }).eq("id", w.id);
+          if (error) hong++; else ok++;
+          nhip = Math.max(PH_NHIP_DAU, Math.round(nhip * 0.8));   // êm rồi thì siết lại dần
+        }
+        else if (ph === null) thieu++;
+        else hong++;                                          // thử đủ số lần vẫn hỏng
+        await nghi(nhip);
       }
-      if (progEl) progEl.textContent = `✔ Đã điền ${ok} từ${miss ? ` · ${miss} từ không có trong từ điển (nhập tay nếu cần)` : ""}.`;
-      onDone && onDone(ok, miss);
-      return { ok, miss };
+      // Nói ĐÚNG chuyện gì đã xảy ra: "không có trong từ điển" và "chưa lấy được"
+      // là hai việc khác hẳn nhau — một cái phải nhập tay, một cái bấm lại là xong.
+      const phu = [
+        thieu ? `${thieu} từ không có trong từ điển (nhập tay nếu cần)` : "",
+        hong ? `${hong} từ chưa lấy được do từ điển chặn tốc độ — bấm lại để thử tiếp` : ""
+      ].filter(Boolean).join(" · ");
+      if (progEl) progEl.textContent = `✔ Đã điền ${ok} từ${phu ? " · " + phu : ""}.`;
+      onDone && onDone(ok, thieu, hong);
+      return { ok, thieu, hong, miss: thieu + hong };
     }
     // Tự điền phiên âm cho các từ CÒN THIẾU trong BỘ ĐANG MỞ
     async function autoFillPhonetics(force) {
       const targets = curWords.filter(w => force || !w.phonetic).map(w => ({ id: w.id, term: w.term }));
       if (!targets.length) return toast("Tất cả từ đã có phiên âm rồi 👍");
-      await fillPhonetics(targets, document.getElementById("phon-progress"), ok => { toast(`Đã điền phiên âm cho ${ok} từ`); renderWords(); });
+      await fillPhonetics(targets, document.getElementById("phon-progress"), (ok, thieu, hong) => {
+        toast(hong ? `Đã điền ${ok} từ · còn ${hong} từ chưa lấy được, bấm lại để thử tiếp`
+                   : `Đã điền phiên âm cho ${ok} từ`, !!hong);
+        renderWords();
+      });
     }
+    // ------------------------------------------------------------------
+    // LẤY PHIÊN ÂM — PHẢI phân biệt "không có trong từ điển" với "tạm thời hỏng"
+    // ------------------------------------------------------------------
+    // Trước đây mọi kiểu thất bại đều trả null và bị đếm chung là "không có trong
+    // từ điển". Nhưng api.dictionaryapi.dev là dịch vụ miễn phí có CHẶN TỐC ĐỘ:
+    // bắn liên tục là nó trả 429, và cả loạt từ hoàn toàn bình thường bị ghi nhầm
+    // là không tra được. Đó đúng là lý do PG phải bấm đi bấm lại — mỗi lần chỉ
+    // "được vài từ", vì mỗi lần chỉ có vài từ lọt qua trước khi bị chặn.
+    //   ph   → tra được
+    //   null → CHẮC CHẮN không có trong từ điển (404) — đừng thử lại nữa
+    //   undefined → hỏng tạm thời (429 / 5xx / mất mạng) — thử lại được
     async function fetchPhonetic(term) {
+      const url = "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(term.trim().toLowerCase());
       try {
-        const res = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(term.trim().toLowerCase()));
-        if (!res.ok) return null;
+        const res = await fetch(url);
+        if (res.status === 404) return null;                 // thật sự không có
+        if (!res.ok) return undefined;                       // 429/5xx → thử lại sau
         const data = await res.json();
         for (const entry of data || []) {
           if (entry.phonetic && entry.phonetic.trim()) return entry.phonetic.trim();
           for (const p of entry.phonetics || []) if (p.text && p.text.trim()) return p.text.trim();
         }
-      } catch { }
-      return null;
+        return null;                                         // có mục từ nhưng không kèm phiên âm
+      } catch { return undefined; }                          // mất mạng
     }
     function senseRowHtml(se = {}, syns = "") {
       return `<div class="card" style="background:var(--bg2);padding:14px;margin:10px 0" data-sense>
@@ -3662,7 +3703,18 @@
       showTab("bank");
       setTimeout(async () => {
         await loadBank();
-        document.getElementById("bk-set").value = setId;
+        const o = document.getElementById("bk-set");
+        // ⚠️ Gán .value cho một <select> KHÔNG có <option> tương ứng thì trình duyệt
+        // im lặng bỏ qua, ô về rỗng — không lỗi, không cảnh báo gì. Ô lọc NHÓM lại
+        // được nhớ từ lần trước, nên nếu bộ này thuộc nhóm khác thì nó không nằm
+        // trong danh sách: PG bấm "Kho câu hỏi của bộ này" mà lại ra màn tổng.
+        // Không tìm thấy thì mở lại bộ lọc về "Tất cả nhóm" rồi thử lần nữa.
+        if (![...o.options].some(x => x.value === setId)) {
+          const g = document.getElementById("bk-group");
+          if (g && g.value) { g.value = ""; bankFilterSets(); }
+        }
+        o.value = setId;
+        if (o.value !== setId) { toast("Không tìm thấy bộ này trong kho câu hỏi", true); return; }
         if (studentId) document.getElementById("bk-student").value = studentId;
         await bankRender();
         document.getElementById("bk-input").focus();
