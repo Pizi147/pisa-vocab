@@ -968,13 +968,15 @@
       const today = todayStr(), d3 = addDaysStr(-3);
       const since14 = addDaysStr(-13) + "T00:00:00";
       // loadConfig chạy SONG SONG với các truy vấn khác, không xếp hàng chờ
-      const [cfg, sts, cls, se, wo, qz, srs, atts, asg] = await Promise.all([
+      // ĐÃ BỎ hai truy vấn đếm (tổng số từ · tổng số câu đang bật): chúng được
+      // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
+      // mạng vứt đi, mà lại là kiểu count:"exact" — máy chủ phải quét đếm cả bảng
+      // questions. Muốn hiện lại thì thêm ô hiển thị TRƯỚC, rồi mới nạp số.
+      const [cfg, sts, cls, se, srs, atts, asg] = await Promise.all([
         loadConfig(),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        sb.from("vocab_words").select("id", { count: "exact", head: true }),
-        sb.from("questions").select("id", { count: "exact", head: true }).eq("is_active", true),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
         cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since14).order("id")),
         cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))
@@ -1143,6 +1145,9 @@
     // chuông. Cờ dưới đây nhớ là đã sang nhịp hai chưa, để những lần vẽ lại sau
     // (duyệt từ, dời hạn...) không tụt ngược về nhịp một.
     let _kemHetCau = false;
+    // Cửa sổ ngày cho truy vấn lượt-đầu-ngày ("fod:all"), dùng ở CẢ HAI nơi gọi.
+    // Khai báo ở đây vì loadNotifications là chỗ dùng đầu tiên.
+    const FOD_NGAY = 150;
     async function loadNotifications(tinhCaHetCau) {
       if (tinhCaHetCau) _kemHetCau = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
@@ -1831,8 +1836,9 @@
         // không chỗ nào chạy trước sẽ đầu độc bộ đệm của chỗ kia (xem phép thử
         // "cùng một khoá bộ đệm thì PHẢI lấy cùng bộ cột").
         cachedFetchAll("fod:all", () => sb.from("question_attempts")
-          .select("student_id,word_id,result,answered_at")
-          .eq("is_first_of_day", true).order("answered_at", { ascending: false }).order("id"))
+          .select("student_id,word_id,result")
+          .eq("is_first_of_day", true).gte("answered_at", addDaysStr(-FOD_NGAY) + "T00:00:00")
+          .order("answered_at", { ascending: false }).order("id"))
       ]);
       classes = cls || []; students = sts || [];
       // Các ô chọn này nằm trong POP-UP nên có thể chưa tồn tại — pop-up tự đổ
@@ -4421,9 +4427,19 @@
         // Lượt ĐẦU NGÀY theo từng từ — cần để tính "mức nhớ" rồi áp ngưỡng mềm
         // 75%. Không có nó thì phải dùng chuẩn chặt (bậc 5 + đủ ngày đúng), vốn
         // mất hàng tháng mới đạt nên ô "đã thuộc" treo mãi ở 0.
+        //
+        // ⚠️ ĐÂY LÀ TRUY VẤN NẶNG NHẤT CẢ TRANG. Trước đây quét TOÀN BỘ lịch sử,
+        // không giới hạn ngày — càng dùng lâu càng chậm, và chậm mãi mãi.
+        // memoryPercentV3 chỉ lấy accuracy_window_reviews lượt GẦN NHẤT của mỗi
+        // từ (mặc định 5), nên mọi dòng cũ hơn cửa sổ đó tải về rồi vứt đi.
+        // FOD_NGAY = 150 ngày: khoảng ôn dài nhất là ~30 ngày nên 150 ngày vẫn
+        // đủ chứa 5 lượt của cả những từ ở bậc cao nhất.
+        // Bỏ luôn cột answered_at khỏi select — chỉ dùng để SẮP XẾP (việc đó máy
+        // chủ làm), tải về client thì không ai đọc.
         cachedFetchAll("fod:all", () => sb.from("question_attempts")
-          .select("student_id,word_id,result,answered_at")
-          .eq("is_first_of_day", true).order("answered_at", { ascending: false }).order("id"))
+          .select("student_id,word_id,result")
+          .eq("is_first_of_day", true).gte("answered_at", addDaysStr(-FOD_NGAY) + "T00:00:00")
+          .order("answered_at", { ascending: false }).order("id"))
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
       pgStat = { _loaded: true };

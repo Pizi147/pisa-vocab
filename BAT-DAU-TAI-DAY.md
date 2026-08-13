@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 345 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 348 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**345 phép thử, phải đạt 345/345.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**348 phép thử, phải đạt 348/348.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 345 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 348 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -266,6 +266,20 @@ nên bộ đó không được lưu, nằm chình ình giữa hai nhóm và **kh
 `dropOnFolder` cũng phải nhận `dragType === "set"`. `persistSetOrder` có thêm lưới an toàn
 đưa mọi dòng lọt ra ngoài về nhóm gần nhất trước khi tính thứ tự.
 
+### 4.5l. Ba thứ quyết định tốc độ mọi màn nặng
+1. **`BATCH` trong `fetchAll`** (engine3). 30 nghìn dòng = 30 trang; lô 4 phải chờ 8 vòng
+   mạng nối tiếp, lô 8 chỉ còn 4. Trình duyệt cho 6 kết nối cùng lúc tới một máy chủ nên
+   8 là vừa chạm trần — cao hơn thì các yêu cầu tự xếp hàng, không nhanh thêm mà còn làm
+   nghẽn truy vấn khác đang chạy song song. Có phép thử canh khoảng 8-12.
+2. **`fod:all` PHẢI có giới hạn ngày** (`FOD_NGAY = 150`). Đây là truy vấn nặng nhất cả
+   trang. `memoryPercentV3` chỉ lấy `accuracy_window_reviews` lượt gần nhất của mỗi từ,
+   nên mọi dòng cũ hơn cửa sổ đó tải về rồi vứt đi. Quét toàn bộ lịch sử thì càng dùng
+   lâu càng chậm, và **chậm mãi mãi**. Có phép thử canh.
+3. **Đừng lấy dữ liệu rồi không dùng.** `loadOverview` từng có hai truy vấn
+   `count:"exact"` (tổng số từ · tổng số câu) lấy về mà **không ô nào đọc tới** — hai vòng
+   mạng vứt đi mỗi lần mở Tổng quan, mà `count:"exact"` bắt máy chủ quét đếm cả bảng.
+   Có phép thử quét mọi biến trong `Promise.all` của `loadOverview`.
+
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
 `update({ next_review_date: hôm nay })`. Từ mới thì upsert với `ignoreDuplicates: true`.
@@ -406,6 +420,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 345/345)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 348/348)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

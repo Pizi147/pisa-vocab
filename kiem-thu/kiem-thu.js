@@ -922,6 +922,32 @@ HARD.unref && HARD.unref();
       ? true : "không có lưới an toàn — bộ lọt ra ngoài sẽ không được lưu";
   });
 
+  check("tốc độ: truy vấn lượt-đầu-ngày phải CÓ GIỚI HẠN NGÀY", () => {
+    // Đây là truy vấn nặng nhất cả trang. Quét toàn bộ lịch sử thì càng dùng lâu
+    // càng chậm, và chậm mãi mãi — trong khi memoryPercentV3 chỉ lấy vài lượt gần nhất.
+    const soCho = (A.src.match(/cachedFetchAll\("fod:all"/g) || []).length;
+    const soChan = (A.src.match(/cachedFetchAll\("fod:all"[\s\S]{0,260}?FOD_NGAY/g) || []).length;
+    if (!soCho) return "không còn truy vấn fod:all — kiểm tra lại";
+    return soCho === soChan ? true : `${soCho - soChan}/${soCho} chỗ vẫn quét toàn bộ lịch sử`;
+  });
+  check("tốc độ: KHÔNG tải dữ liệu rồi không dùng ở màn Tổng quan", () => {
+    // Hai truy vấn count:"exact" từng nằm đây, lấy về rồi không ô nào đọc tới —
+    // mỗi lần mở Tổng quan là hai vòng mạng vứt đi.
+    const m = A.src.match(/async function loadOverview\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được loadOverview";
+    const bien = (m[0].match(/const \[([^\]]+)\] = await Promise\.all/) || [])[1] || "";
+    const thua = bien.split(",").map(x => x.trim()).filter(v =>
+      v && (m[0].match(new RegExp("\\b" + v + "\\b", "g")) || []).length < 2);
+    return thua.length ? "lấy về mà không dùng: " + thua.join(", ") : true;
+  });
+  check("tốc độ: fetchAll lấy các trang sau theo lô đủ lớn", () => {
+    // A.src đã nhúng sẵn nội dung js/*.js (xem loadPage)
+    const m = A.src.match(/const BATCH = (\d+)/);
+    const n = m ? Number(m[1]) : 0;
+    if (!n) return "không đọc được BATCH của fetchAll";
+    return n >= 8 && n <= 12 ? true : `BATCH = ${n} (nên trong khoảng 8-12: dưới thì chờ nhiều vòng, trên thì nghẽn)`;
+  });
+
   check("chuông: mục đã ẩn KHÔNG tự hiện lại chỉ vì thêm một ngày trôi qua", () => {
     // notiIsHidden cho hiện lại khi sig TĂNG. Lấy "quá hạn mấy ngày" làm sig thì
     // con số ấy tự lớn lên mỗi sáng → chuông đầy lại dù chẳng có gì xấu đi.
