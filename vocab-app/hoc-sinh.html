@@ -259,6 +259,8 @@
     // ---------------- TRANG CHỦ ----------------
     async function showHome() {
       switchView("home");
+      // Không await: trang chủ vẽ xong trước, dữ liệu ôn tập về sau và nằm sẵn.
+      layBuckets().catch(() => {});
       mySets = await getVisibleSets(student);
       // B6: có deadline (gần nhất trước) → được giao không deadline → công khai
       const grp = { deadline: [], assigned: [], public: [] };
@@ -403,13 +405,33 @@
     }
 
     let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
+    // ------------------------------------------------------------------
+    // NẠP NGẦM DỮ LIỆU ÔN TẬP NGAY TỪ LÚC MỞ TRANG CHỦ
+    // ------------------------------------------------------------------
+    // loadDueBuckets tốn 3 ĐỢT MẠNG NỐI TIẾP (bộ em được học → từ + tiến độ →
+    // lịch sử trả lời), mà em thì gần như luôn bấm sang Ôn tập sau khi xem trang
+    // chủ. Đợi tới lúc bấm mới nạp là bắt em nhìn màn chờ đúng lúc đang hào hứng.
+    // Nạp ngầm từ đầu thì tới lúc bấm, dữ liệu đã nằm sẵn.
+    //
+    // Nhớ cả LỜI HỨA đang chạy dở chứ không chỉ nhớ kết quả — giống loadConfig.
+    // Nếu chỉ xét curBuckets thì em bấm Ôn tập trong lúc bản ngầm chưa xong sẽ
+    // bắn đi một lượt nạp THỨ HAI y hệt, tốn gấp đôi mà chẳng nhanh hơn.
+    let _bucketsDangTai = null;
+    function layBuckets() {
+      if (curBuckets) return Promise.resolve(curBuckets);
+      if (!_bucketsDangTai)
+        _bucketsDangTai = loadDueBuckets(student)
+          .then(b => { curBuckets = b; return b; })
+          .finally(() => { _bucketsDangTai = null; });
+      return _bucketsDangTai;
+    }
     let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
     // ⚡ Ôn nhanh 5 phút — 10 từ yếu nhất
     async function startQuick() {
       switchView("session");
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chọn 10 từ em yếu nhất...</p>`;
       try {
-        if (!curBuckets) curBuckets = await loadDueBuckets(student);
+        curBuckets = await layBuckets();
         const res = await startQuickReview(student, curBuckets, 10);
         if (res.empty) {
           document.getElementById("session-area").innerHTML = `
@@ -688,7 +710,7 @@
       switchView("session");
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài ôn tập...</p>`;
       try {
-        if (!curBuckets) curBuckets = await loadDueBuckets(student);
+        curBuckets = await layBuckets();
         const res = await startReviewBucket(student, bucketKey, curBuckets);
         const box = (icon, title, msg) => {
           document.getElementById("session-area").innerHTML = `
@@ -718,7 +740,7 @@
       document.getElementById("rl-title").innerHTML = `${m.ico} Từ cần ôn — ${m.title}`;
       document.getElementById("rl-head").innerHTML = `<p class="muted">Đang tải...</p>`;
       document.getElementById("review-list-body").innerHTML = "";
-      if (!curBuckets) curBuckets = await loadDueBuckets(student);
+      curBuckets = await layBuckets();
       const cfg = await loadConfig();
       const words = curBuckets[curReviewBucket] || [];
 
@@ -790,7 +812,7 @@
     // Flashcard CỦA RIÊNG 1 MỤC — chế độ chỉ xem, không đánh giá, không đổi lịch ôn
     async function openReviewFlashcards(bucketKey) {
       const key = bucketKey || "today";
-      if (!curBuckets) curBuckets = await loadDueBuckets(student);
+      curBuckets = await layBuckets();
       const words = curBuckets[key] || [];
       if (!words.length) return toast("Mục này không còn từ nào để xem");
       const m = BUCKET_META[key];

@@ -1109,6 +1109,31 @@ HARD.unref && HARD.unref();
     return r.daiHaiChu ? true : "từ dài lệch 2 chữ vẫn nên hỏi";
   });
 
+  await check("tốc độ: bấm Ôn tập KHÔNG nạp lại — dữ liệu đã lấy ngầm từ trang chủ", async () => {
+    const r = await S.win.eval(`(async function(){
+      curBuckets = null; _bucketsDangTai = null;
+      // hai nơi cùng hỏi trong lúc bản ngầm chưa xong → phải dùng CHUNG một lượt nạp
+      const p1 = layBuckets(), p2 = layBuckets();
+      if (p1 !== p2) return "moi cho ban di mot luot nap rieng";
+      await p1;
+      if (!curBuckets) return "nap xong ma khong nho ket qua";
+      const p3 = layBuckets();
+      await p3;
+      return "OK";
+    })()`);
+    if (r !== "OK") return r;
+    // đã có sẵn thì lần hỏi sau KHÔNG được gọi mạng nữa
+    QCOUNT = 0;
+    await S.win.eval(`layBuckets()`);
+    return QCOUNT === 0 ? true : `da co du lieu ma van goi mang ${QCOUNT} luot`;
+  });
+  check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và KHÔNG chờ nó", () => {
+    const m = S.src.match(/async function showHome\(\)[\s\S]{0,400}/);
+    if (!m) return "không đọc được showHome";
+    if (!/layBuckets\(\)/.test(m[0])) return "trang chủ không nạp ngầm — em bấm Ôn tập mới bắt đầu chờ";
+    return /await layBuckets\(\)/.test(m[0]) ? "await mất rồi — trang chủ lại phải chờ" : true;
+  });
+
   check("học sinh: gõ đồng nghĩa — từ nào trong nhóm cũng được tính đúng", () => {
     const r = S.win.eval(`(function(){
       const w = { id:"we", term:"evidence", phonetic:"", word_senses:[{ id:"e1",
