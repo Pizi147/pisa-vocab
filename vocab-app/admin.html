@@ -427,6 +427,7 @@
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive.&#10;&#10;Từ nhiều nghĩa — đánh dấu luôn nghĩa, khỏi gắn lại sau:&#10;The army will **attack**(v) at dawn.&#10;The **attack**(n) failed completely.&#10;Hai nghĩa cùng từ loại thì dùng số: **bank**#2"></textarea>
         <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
         <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa · gắn nghĩa</button>
+        <button class="btn-ghost" onclick="panelCauToi()">🚩 Câu hay bị sai</button>
         <button class="btn-ghost" onclick="bankPreview()">👁 Phân tích & xem trước</button>
         <button onclick="bankSave()">💾 Lưu các câu hợp lệ</button>
         <div id="bk-preview" style="margin-top:10px"></div>
@@ -4298,6 +4299,74 @@
       await dnApGoiY(ds);
     }
 
+    // ============================================================
+    // 🚩 CÂU HAY BỊ SAI — tìm câu TỒI, không phải học sinh kém
+    // ============================================================
+    // Một câu mà 8/10 em cùng sai thì gần như chắc chắn là câu có vấn đề: tối
+    // nghĩa, hai phương án cùng đúng, hoặc chỗ trống có thể điền nhiều từ. Trước
+    // đây không có đường nào phát hiện — PG chỉ thấy "em này yếu" chứ không thấy
+    // "câu này hỏng", nên câu tồi cứ nằm mãi trong kho làm hỏng số liệu của mọi em.
+    //
+    // Chỉ tính lượt ĐẦU NGÀY: các lượt làm lại trong ngày em đã biết đáp án rồi,
+    // gộp vào sẽ làm tỉ lệ sai đẹp lên một cách giả tạo.
+    const CT_TOI_THIEU = 4;        // dưới 4 lượt thì chưa đủ căn cứ kết luận
+    const CT_NGUONG = 60;          // % sai từ đây trở lên mới đáng xem lại
+    async function panelCauToi() {
+      const sid = document.getElementById("bk-set").value;
+      if (!sid) return toast("Chọn một bộ từ vựng trước đã", true);
+      if (!bankWords.length) return toast("Bộ này chưa có từ nào", true);
+      moPanel("🚩 Câu hay bị sai", `<p class="muted">Đang tính...</p>`, { rong: true });
+
+      const qById = {}, tuCuaCau = {};
+      bankWords.forEach(w => (w.questions || []).forEach(q => { qById[q.id] = q; tuCuaCau[q.id] = w; }));
+      const ids = Object.keys(qById);
+      if (!ids.length) return moPanel("🚩 Câu hay bị sai", `<p class="muted">Bộ này chưa có câu nào.</p>`, { rong: true });
+
+      // Lọc theo WORD_ID chứ không theo question_id: danh sách câu dài gấp nhiều
+      // lần danh sách từ, mà .in() đi vào URL nên danh sách dài làm URL quá giới
+      // hạn và Supabase trả về mảng RỖNG một cách âm thầm (đã từng gây lỗi
+      // "0/30 từ đã học"). Số từ trong một bộ thì luôn nhỏ.
+      const atts = await fetchAll(() => sb.from("question_attempts")
+        .select("question_id,result").in("word_id", bankWords.map(w => w.id))
+        .eq("is_first_of_day", true).not("question_id", "is", null).order("id"));
+
+      const dem = {};
+      (atts || []).forEach(a => {
+        if (!qById[a.question_id]) return;
+        const d = dem[a.question_id] = dem[a.question_id] || { tong: 0, sai: 0 };
+        d.tong++; if (a.result !== "correct") d.sai++;
+      });
+      const ds = Object.entries(dem)
+        .map(([qid, d]) => ({ qid, ...d, pct: Math.round(d.sai / d.tong * 100) }))
+        .filter(x => x.tong >= CT_TOI_THIEU && x.pct >= CT_NGUONG)
+        .sort((a, b) => b.pct - a.pct || b.tong - a.tong);
+
+      const than = !ds.length
+        ? `<p class="muted">🎉 Không có câu nào bị sai từ ${CT_NGUONG}% trở lên (tính trên ít nhất ${CT_TOI_THIEU} lượt đầu ngày). Kho câu của bộ này đang lành.</p>`
+        : `<div class="tablewrap"><table>
+            <thead><tr><th>Câu</th><th>Từ</th><th>Tỉ lệ sai</th><th>Lượt</th><th></th></tr></thead>
+            <tbody>${ds.map(x => {
+              const q = qById[x.qid], w = tuCuaCau[x.qid];
+              return `<tr>
+                <td>${esc(q.content?.sentence || "")}</td>
+                <td><b>${esc(w.term)}</b></td>
+                <td><span class="badge ${x.pct >= 80 ? "red" : "orange"}">${x.pct}% sai</span></td>
+                <td class="muted">${x.tong}</td>
+                <td style="white-space:nowrap">
+                  <a href="#" onclick="lamThuCau('${x.qid}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">▶️</a>
+                  <a href="#" onclick="bankEditQ('${x.qid}');return false" title="Sửa câu này">✏️</a>
+                  <a href="#" style="color:var(--red)" onclick="delBankQ('${x.qid}');return false" title="Xóa câu này">🗑️</a>
+                </td></tr>`;
+            }).join("")}</tbody></table></div>`;
+
+      moPanel("🚩 Câu hay bị sai", `
+        <p class="muted">Câu mà <b>nhiều em cùng sai</b> thường là câu tối nghĩa hoặc có hai phương án
+          cùng đúng — vấn đề nằm ở câu, không phải ở học sinh. Chỉ tính <b>lượt đầu ngày</b>
+          (lượt làm lại trong ngày em đã biết đáp án), và cần ít nhất
+          <b>${CT_TOI_THIEU} lượt</b> mới đủ căn cứ.</p>
+        ${than}`, { rong: true });
+    }
+
     // Tick/bỏ tick cả bảng bằng ô ở đầu cột — dán 30 câu mà bỏ tick từng dòng
     // thì mất công hơn cả việc soát nội dung.
     function bkTickTatCa(on) {
@@ -4416,7 +4485,15 @@
       renderProgressClasses();
     }
     // chỉ nạp dữ liệu, không đổi màn hình (dùng chung cho các view khác)
-    async function loadProgressData() {
+    // ------------------------------------------------------------------
+    // HAI NHỊP: vẽ ngay rồi mới điền số nặng
+    // ------------------------------------------------------------------
+    // "fod:all" là truy vấn nặng nhất cả trang, mà nó CHỈ dùng để tính ô "đã
+    // thuộc". Đợi nó xong mới vẽ nghĩa là cả danh sách lớp — thứ có sẵn từ dữ
+    // liệu nhẹ — cũng phải nằm chờ. Nhịp 1 vẽ mọi thứ trừ mức thuộc, nhịp 2 nạp
+    // số nặng rồi vẽ lại. Chỗ chưa có số hiện "…" chứ KHÔNG hiện 0: số 0 trông
+    // y hệt "em chưa thuộc từ nào" và PG đã từng bị con số 0 giả đánh lừa.
+    async function loadProgressData(kemThuoc) {
       pgCfg = await loadConfig();
       const today = todayStr(), since = addDaysStr(-13) + "T00:00:00";
       const [cls, sts, srs, atts, fods] = await Promise.all([
@@ -4436,13 +4513,15 @@
         // đủ chứa 5 lượt của cả những từ ở bậc cao nhất.
         // Bỏ luôn cột answered_at khỏi select — chỉ dùng để SẮP XẾP (việc đó máy
         // chủ làm), tải về client thì không ai đọc.
-        cachedFetchAll("fod:all", () => sb.from("question_attempts")
-          .select("student_id,word_id,result")
-          .eq("is_first_of_day", true).gte("answered_at", addDaysStr(-FOD_NGAY) + "T00:00:00")
-          .order("answered_at", { ascending: false }).order("id"))
+        kemThuoc
+          ? cachedFetchAll("fod:all", () => sb.from("question_attempts")
+              .select("student_id,word_id,result")
+              .eq("is_first_of_day", true).gte("answered_at", addDaysStr(-FOD_NGAY) + "T00:00:00")
+              .order("answered_at", { ascending: false }).order("id"))
+          : Promise.resolve(null)
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
-      pgStat = { _loaded: true };
+      pgStat = { _loaded: true, _coThuoc: !!kemThuoc };
       const g = id => pgStat[id] = pgStat[id] || { learned: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
@@ -4458,9 +4537,11 @@
         // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
         // học sinh nhìn thấy ở trang của em. Đây CHỈ là cách hiển thị, lịch ôn
         // và thuật toán SM-2 không đổi: từ vẫn tiếp tục được đưa ra ôn.
-        const pct = memoryPercentV3(pgCfg, s, fodTheoTu[s.student_id + "|" + s.word_id] || [], false);
-        if (s.stage > 0) { p.pctSum += pct; p.pctN++; }
-        if (looksMastered(pct)) p.mastered++;
+        if (fods) {
+          const pct = memoryPercentV3(pgCfg, s, fodTheoTu[s.student_id + "|" + s.word_id] || [], false);
+          if (s.stage > 0) { p.pctSum += pct; p.pctN++; }
+          if (looksMastered(pct)) p.mastered++;
+        }
         const d = overdueDays(s);
         if (d === 0) p.due++;
         else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; }   // quá hạn cũng là đến hạn
@@ -4472,7 +4553,11 @@
         if (!p.last || a.answered_at > p.last) p.last = a.answered_at;
       });
       renderProgressClasses();
+      // Nhịp 2 chạy NGẦM, không await: màn hình đã dùng được rồi.
+      if (!kemThuoc) setTimeout(() => loadProgressData(true), 0);
     }
+    // Hiện "…" khi nhịp 2 chưa xong. Đừng hiện 0 — xem lời giải thích ở loadProgressData.
+    const thuocHT = n => pgStat._coThuoc ? n : "…";
     function pgOf(id) { return pgStat[id] || { learned: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
     // nhãn quá hạn dùng chung cho các dòng lớp / học sinh
     function pgGroups() {
@@ -4505,7 +4590,7 @@
         tile(odTotHT ? "red" : "green", tbHT(odTotHT), "🚨 Từ đã quá hạn",
              odTotHT ? `trung bình mỗi em · ${odTotHT} toàn hệ thống` : "không từ nào bị bỏ quên") +
         tile(pctThuoc >= 60 ? "green" : pctThuoc >= 30 ? "orange" : "accent", pctThuoc + "%", "Mức thuộc trung bình",
-             `${tbHT(tongThuoc)}/${tbHT(tongHoc)} từ mỗi em`) +
+             `${pgStat._coThuoc ? tbHT(tongThuoc) : "…"}/${tbHT(tongHoc)} từ mỗi em`) +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", t7 ? `${tbHT(t7)} câu/em` : "chưa có lượt nào") +
         tile(quiet ? "red" : "green", quiet, "😴 Im ắng ≥ 3 ngày", quiet ? "cần nhắc học" : "cả trường đều đặn 👍");
@@ -4537,7 +4622,7 @@
         const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
         const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
         const learned = mem.reduce((a, s) => a + pgOf(s.id).learned, 0);
-        const mastered = mem.reduce((a, s) => a + pgOf(s.id).mastered, 0);
+        const mastered = thuocHT(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0));
         const q = act.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; }).length;
         if (hideEmpty && !s7) return "";
         // Số TRUNG BÌNH MỖI EM, không phải tổng cộng dồn — so sánh giữa các lớp
@@ -4705,7 +4790,7 @@
       const n = mem.length || 1;
       const tb = x => Math.round(x / n);
       const hocTB = tb(mem.reduce((a, s) => a + pgOf(s.id).learned, 0));
-      const thuocTB = tb(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0));
+      const thuocTB = pgStat._coThuoc ? tb(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0)) : "…";
       document.getElementById("pgc-tiles").innerHTML =
         tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em có làm bài tuần này`) +
         tile(due ? "orange" : "green", tb(due), "🔥 Từ đến hạn ôn",
@@ -4804,7 +4889,7 @@
             ${p.od ? `<span class="badge red" data-tip="${p.od} từ đã quá hạn · lâu nhất ${p.odMax} ngày" data-tip-pos="down">🚨 ${p.od}</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
-          <span class="stu-bar" data-tip="${p.mastered} từ đã thuộc / ${p.learned} từ đang học" data-tip-pos="down">
+          <span class="stu-bar" data-tip="${thuocHT(p.mastered)} từ đã thuộc / ${p.learned} từ đang học" data-tip-pos="down">
             <span class="stu-bar-track"><span class="stu-bar-fill" style="width:${pct}%"></span></span>
             <span class="stu-bar-num">${pct}%</span>
           </span>
@@ -5151,7 +5236,8 @@
         tile(p.due ? "orange" : "green", p.due, "🔥 Từ đến hạn ôn", p.due ? "hôm nay em cần ôn" : "không tồn bài") +
         tile(p.od ? "red" : "green", p.od, "🚨 Từ đã quá hạn", p.od ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") +
         (p.pending ? tile("orange", p.pending, "🙋 Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
-        tile("accent", `${p.mastered}/${p.learned}`, "Từ đã thuộc", `còn ${p.learned - p.mastered} từ đang học`) +
+        tile("accent", `${thuocHT(p.mastered)}/${p.learned}`, "Từ đã thuộc",
+              pgStat._coThuoc ? `còn ${p.learned - p.mastered} từ đang học` : "đang tính…") +
         tile(p.t7 && p.c7 / p.t7 >= .8 ? "green" : p.t7 ? "orange" : "", p.t7 ? Math.round(p.c7 / p.t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
         tile("", p.t14, "Câu / 14 ngày", "tổng lượt trả lời") +

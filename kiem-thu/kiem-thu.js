@@ -948,6 +948,46 @@ HARD.unref && HARD.unref();
     return n >= 8 && n <= 12 ? true : `BATCH = ${n} (nên trong khoảng 8-12: dưới thì chờ nhiều vòng, trên thì nghẽn)`;
   });
 
+  await check("tốc độ: tab Tiến độ vẽ ngay ở nhịp 1, số 'đã thuộc' điền sau", async () => {
+    const r = await A.win.eval(`(async function(){
+      pgStat = {};
+      await loadProgressData();                 // nhịp 1: KHÔNG kèm fod:all
+      if (!pgStat._loaded) return "nhip 1 khong nap duoc gi";
+      if (pgStat._coThuoc) return "nhip 1 van doi truy van nang";
+      if (thuocHT(7) !== "…") return "chua co so ma van hien so cu the";
+      await loadProgressData(true);             // nhịp 2
+      if (!pgStat._coThuoc) return "nhip 2 khong danh dau da co so thuoc";
+      if (thuocHT(7) !== 7) return "co so roi ma van hien ...";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("tốc độ: nhịp 2 chạy NGẦM, không chặn màn hình", () => {
+    const m = A.src.match(/async function loadProgressData\(kemThuoc\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được loadProgressData";
+    if (!/renderProgressClasses\(\);[\s\S]{0,200}setTimeout\(\(\) => loadProgressData\(true\)/.test(m[0]))
+      return "chưa vẽ xong nhịp 1 đã gọi nhịp 2, hoặc gọi mà chờ nó";
+    return /await loadProgressData\(true\)/.test(m[0]) ? "vẫn await nhịp 2 — màn hình lại phải chờ" : true;
+  });
+  await check("câu hay bị sai: lọc theo WORD_ID, chỉ tính lượt đầu ngày, có ngưỡng lượt tối thiểu", async () => {
+    const m = A.src.match(/async function panelCauToi[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được panelCauToi";
+    if (!/is_first_of_day/.test(m[0])) return "tính cả lượt làm lại — tỉ lệ sai bị đẹp lên giả tạo";
+    if (!/\.in\("word_id"/.test(m[0])) return "lọc theo question_id — danh sách dài sẽ làm URL quá giới hạn";
+    if (!/CT_TOI_THIEU/.test(m[0])) return "không có ngưỡng lượt tối thiểu — 1 em sai 1 lần đã bị coi là câu tồi";
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("IELTS Environment", "set1"));
+      o.value = "set1"; await bankRender(); o.value = "set1";
+      await panelCauToi();
+      const t = document.getElementById("panel-than");
+      if (!t) return "khong mo duoc man";
+      const ok = /lượt đầu ngày/.test(t.textContent);
+      dongPanel();
+      return ok ? "OK" : "man mo ra nhung khong noi ro cach tinh";
+    })()`);
+    return r === "OK" ? true : r;
+  });
   check("chuông: mục đã ẩn KHÔNG tự hiện lại chỉ vì thêm một ngày trôi qua", () => {
     // notiIsHidden cho hiện lại khi sig TĂNG. Lấy "quá hạn mấy ngày" làm sig thì
     // con số ấy tự lớn lên mỗi sáng → chuông đầy lại dù chẳng có gì xấu đi.
@@ -1049,6 +1089,26 @@ HARD.unref && HARD.unref();
     if (!dung || !/opacity:\s*1/.test(dung[0])) return "đáp án đúng cũng bị làm mờ theo";
     return /box-shadow|border-width/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại";
   });
+  check("gõ gần đúng: sai 1 chữ thì HỎI LẠI, sai nhiều thì thôi, từ ngắn thì không hỏi", () => {
+    const r = S.win.eval(`(function(){
+      const it = { answer:"pouch", term:"pouch", alt:[] };
+      const nhoOK = { answer:"cat", term:"cat", alt:[] };
+      const dai = { answer:"environment", term:"environment", alt:[] };
+      return {
+        motChu: !!gapGanDung("pouc", it),
+        dungHan: gapGanDung("pouch", it),
+        lechXa: gapGanDung("purse", it),
+        tuNgan: gapGanDung("cut", nhoOK),
+        daiHaiChu: !!gapGanDung("enviroment", dai)
+      };
+    })()`);
+    if (!r.motChu) return "sai 1 chữ mà không hỏi lại — vẫn phạt oan lỗi gõ";
+    if (r.dungHan !== null) return "gõ đúng rồi mà còn hỏi";
+    if (r.lechXa !== null) return "lệch xa vẫn hỏi — hoá ra nhắc bài";
+    if (r.tuNgan !== null) return "từ ngắn cũng hỏi — cat/cut là hai từ khác hẳn";
+    return r.daiHaiChu ? true : "từ dài lệch 2 chữ vẫn nên hỏi";
+  });
+
   check("học sinh: gõ đồng nghĩa — từ nào trong nhóm cũng được tính đúng", () => {
     const r = S.win.eval(`(function(){
       const w = { id:"we", term:"evidence", phonetic:"", word_senses:[{ id:"e1",
