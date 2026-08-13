@@ -626,6 +626,43 @@ function normTyped(s) {
   return String(s || "").toLowerCase().trim()
     .replace(/[.,!?;:"'’“”()\[\]]/g, "").replace(/\s+/g, " ");
 }
+// Khoảng cách Levenshtein — đếm số thao tác (thêm/bớt/đổi 1 chữ) để biến chuỗi
+// này thành chuỗi kia. Dùng để nhận ra LỖI GÕ chứ không phải sai kiến thức.
+function khoangCachChu(a, b) {
+  a = String(a || ""); b = String(b || "");
+  if (a === b) return 0;
+  if (!a.length || !b.length) return Math.max(a.length, b.length);
+  let truoc = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const nay = [i];
+    for (let j = 1; j <= b.length; j++)
+      nay[j] = Math.min(truoc[j] + 1, nay[j - 1] + 1,
+                        truoc[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    truoc = nay;
+  }
+  return truoc[b.length];
+}
+
+// GẦN ĐÚNG: em gõ sai một chữ cái thì đó là lỗi tay, không phải không nhớ từ.
+// Tính sai thẳng là phạt oan thứ em thật sự đã nhớ. Trả về đáp án mà em suýt gõ
+// trúng để hỏi lại "ý em là ...?", hoặc null nếu lệch quá xa.
+//   • từ ngắn (<= 4 chữ): không nhận nhầm nào — "cat"/"cut" là hai từ khác hẳn
+//   • từ dài: cho lệch 1 chữ; từ >= 8 chữ cho lệch 2
+function gapGanDung(input, item) {
+  const a = normTyped(input);
+  if (!a || checkTyped(input, item)) return null;
+  const dsDapAn = [item.answer, item.term, ...(item.alt || [])].filter(Boolean);
+  let tot = null;
+  for (const d of dsDapAn) {
+    const b = normTyped(d);
+    if (!b || b.length <= 4) continue;
+    const cho = b.length >= 8 ? 2 : 1;
+    const k = khoangCachChu(a, b);
+    if (k <= cho && (!tot || k < tot.lech)) tot = { dung: d, lech: k };
+  }
+  return tot;
+}
+
 function checkTyped(input, item) {
   const a = normTyped(input), b = normTyped(item.answer);
   if (!a) return false;
