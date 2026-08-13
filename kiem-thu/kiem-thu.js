@@ -1017,6 +1017,55 @@ HARD.unref && HARD.unref();
     return before > 0 && after === 0 ? true : `trước ${before} → sau ${after}`;
   });
 
+  await check("phiên âm: 429 thì THỬ LẠI, 404 mới là không có trong từ điển", async () => {
+    const r = await A.win.eval(`(async function(){
+      const goc = window.fetch;
+      let lan = 0;
+      // "alpha" bị chặn tốc độ 2 lần đầu rồi mới trả kết quả · "zzzz" thì 404
+      window.fetch = async (u) => {
+        if (String(u).includes("zzzz")) return { ok: false, status: 404 };
+        lan++;
+        if (lan <= 2) return { ok: false, status: 429 };
+        return { ok: true, status: 200, json: async () => [{ phonetic: "/ˈælfə/" }] };
+      };
+      try {
+        const r = await fillPhonetics([{ id: "wa", term: "alpha" }, { id: "wz", term: "zzzz" }], null);
+        return { ...r, soLanGoi: lan };
+      } finally { window.fetch = goc; }
+    })()`);
+    if (r.ok !== 1) return `tra được ${r.ok} từ (phải là 1 — 'alpha' bị chặn 2 lần rồi mới thành công)`;
+    if (r.soLanGoi < 3) return `chỉ gọi ${r.soLanGoi} lần — bị chặn tốc độ mà không thử lại`;
+    if (r.thieu !== 1) return `đếm ${r.thieu} từ không có trong từ điển (phải là 1 — chỉ 'zzzz')`;
+    return r.hong === 0 ? true : `còn báo ${r.hong} từ hỏng dù đã lấy được`;
+  });
+  check("phiên âm: nhịp hỏi TỰ GIÃN khi bị chặn, và báo đúng chuyện gì đã xảy ra", () => {
+    const m = A.src.match(/async function fillPhonetics[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được fillPhonetics";
+    if (!/nhip = Math\.min\(nhip \* 2/.test(m[0])) return "bắn đều một nhịp — chắc chắn ăn 429 giữa chừng";
+    if (!/chặn tốc độ/.test(m[0])) return "vẫn gộp 'chưa lấy được' vào 'không có trong từ điển'";
+    return /if \(error\)/.test(m[0]) ? true : "ghi phiên âm mà không hứng error";
+  });
+
+  await check("kho câu hỏi: bấm 'Kho câu hỏi của bộ này' phải mở ĐÚNG bộ đó", async () => {
+    const r = await A.win.eval(`(async function(){
+      await loadBank();
+      const g = document.getElementById("bk-group"), o = document.getElementById("bk-set");
+      const bo = bankSets.find(x => x.group_id) || bankSets[0];
+      if (!bo) return "du lieu gia khong co bo nao";
+      // Giả cảnh PG đang lọc theo MỘT NHÓM KHÁC: danh sách bộ không chứa bộ này
+      // nữa — đúng điều kiện làm phép gán .value im lặng thất bại.
+      if (!g.querySelector('option[value="__loc-thu"]'))
+        g.add(new Option("nhóm khác", "__loc-thu"));
+      g.value = "__loc-thu";
+      o.innerHTML = '<option value="">— chọn bộ (0) —</option>';
+      if ([...o.options].some(x => x.value === bo.id)) return "khong dung duoc canh loi";
+      gotoBankAdd(bo.id, "");
+      await new Promise(r => setTimeout(r, 400));
+      return o.value === bo.id ? "OK" : "mo ra bo '" + o.value + "' thay vi '" + bo.id + "'";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   // ===== TRANG HỌC SINH =====
   const S = loadPage("hoc-sinh.html");
   await wait(600);
