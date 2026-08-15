@@ -479,6 +479,22 @@ HARD.unref && HARD.unref();
     return /window\.chonBo/.test(A.src) && /window\.chonThuMuc/.test(A.src)
       ? true : "có ô tick mà chưa có hàm xử lý";
   });
+  await check("kho câu hỏi: mỗi TỪ có nút thêm câu, chèn sẵn **từ** vào ô dán", async () => {
+    // Trước đây từ nằm ngay trước mắt nhưng muốn thêm câu phải cuộn lên và GÕ LẠI
+    // tên nó — đúng kiểu "phải đi chỗ khác mới làm được việc đang nhìn".
+    if (!/themCauChoTu\('\$\{esc\(w\.term\)\}'\)/.test(A.src)) return "dòng TỪ chưa có nút thêm câu";
+    const r = await A.win.eval(`(function(){
+      const o = document.getElementById("bk-input");
+      o.value = "Câu cũ đang gõ dở.";
+      themCauChoTu("attack");
+      const v = o.value;
+      o.value = "";
+      if (v.indexOf("Câu cũ đang gõ dở.") !== 0) return "ghi đè mất phần đang gõ dở";
+      if (!/\\*\\*attack\\*\\* $/.test(v)) return "khong chen dung dinh dang: " + JSON.stringify(v.slice(-20));
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
   check("mobile: bỏ gợi ý phím tắt trên thanh trên cùng (điện thoại không có Ctrl)", () =>
     /@media \(max-width: 720px\)[\s\S]{0,140}\.phim-tat \{ display: none/.test(A.css)
       ? true : "vẫn hiện 'Ctrl K' trên điện thoại");
