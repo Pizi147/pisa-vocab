@@ -2148,3 +2148,12 @@ html.light .cta-main.done { color: #fff; }
   .bk-bang { font-size: .82rem; }
   .bk-bang select { max-width: 110px; }
 }
+
+/* Ô tick chọn cả bộ / cả thư mục ngay trên dòng tiêu đề — không phải đi tìm nút
+   "Chọn cả bộ" ở một chỗ khác rồi mới chọn được. */
+.dt-chk { flex: 0 0 auto; margin-right: 2px; }
+/* Trên điện thoại, gợi ý phím tắt là thứ vô dụng (không có bàn phím) mà lại
+   chiếm chỗ ngay giữa thanh trên cùng — ẩn đi cho thanh thở ra. */
+@media (max-width: 720px) {
+  .phim-tat { display: none; }
+}

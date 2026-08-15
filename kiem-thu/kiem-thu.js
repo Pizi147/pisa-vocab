@@ -470,11 +470,18 @@ HARD.unref && HARD.unref();
     f.value = ""; A.win.eval(`dtDoLaiOBo()`);
     return sau <= truoc ? true : `chọn thư mục mà danh sách bộ lại dài ra (${truoc}→${sau})`;
   });
-  check("admin: có nút chọn TẤT CẢ từ trong một bộ", () => {
-    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
-    return ad.getElementById("btn-chon-ca-bo") && /function chonCaBo\(/.test(src)
-      ? true : "thiếu nút hoặc hàm chọn cả bộ";
+  check("tiến độ từ vựng: tick chọn cả bộ / cả thư mục NGAY trên dòng đó", () => {
+    // Trước đây phải chọn bộ ở ô lọc phía trên rồi mới bấm được nút "Chọn cả bộ"
+    // ở chỗ khác — hai thao tác ở hai nơi cho cùng một ý định.
+    if (/btn-chon-ca-bo|function chonCaBo\(/.test(A.src)) return "vẫn còn nút 'Chọn cả bộ' kiểu cũ";
+    if (!/onchange="chonBo\(/.test(A.src)) return "dòng BỘ chưa có ô tick";
+    if (!/onchange="chonThuMuc\(/.test(A.src)) return "dòng THƯ MỤC chưa có ô tick";
+    return /window\.chonBo/.test(A.src) && /window\.chonThuMuc/.test(A.src)
+      ? true : "có ô tick mà chưa có hàm xử lý";
   });
+  check("mobile: bỏ gợi ý phím tắt trên thanh trên cùng (điện thoại không có Ctrl)", () =>
+    /@media \(max-width: 720px\)[\s\S]{0,140}\.phim-tat \{ display: none/.test(A.css)
+      ? true : "vẫn hiện 'Ctrl K' trên điện thoại");
   check("kéo-thả: vạch trong BẢNG phải là <tr>, không phải <div>", () => {
     // Chèn <div> vào <tbody> là HTML không hợp lệ — trình duyệt đẩy nó RA NGOÀI
     // <table>, khiến thả học sinh bị ném ra khỏi lớp. Bắt buộc dùng <tr>.
