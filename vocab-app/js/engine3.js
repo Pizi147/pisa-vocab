@@ -1958,11 +1958,19 @@ function chartSvg(series, opts = {}) {
     grid += `<text class="ch-axis acc" x="${W - padR + 7}" y="${yA(p / 100) + 3.5}">${p}%</text>`;
   });
 
-  // nền cuối tuần + cột hôm nay
+  // Cột hôm nay + VẠCH NGĂN NGÀY/TUẦN.
+  // Bỏ nền xám cuối tuần: nó tô cả một mảng rộng nên mắt đọc thành "khối dữ liệu"
+  // chứ không phải "ranh giới", mà thông tin cuối tuần thì gần như không dùng tới.
+  // Thay bằng vạch dọc: MỜ HẲN giữa từng ngày (chỉ để mắt tách được cột nào của
+  // ngày nào), ĐẬM HƠN ở đầu mỗi tuần (thứ Hai) để nhìn ra nhịp từng tuần.
   const bg = series.days.map((d, i) => {
-    const w = _dow(d);
-    if (d === today) return `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${ih}"></rect>`;
-    return (w === 0 || w === 6) ? `<rect class="ch-weekend" x="${x(i)}" y="${padT}" width="${bw}" height="${ih}"></rect>` : "";
+    const nen = d === today
+      ? `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${ih}"></rect>` : "";
+    // vạch nằm ở MÉP TRÁI của ngày, nên bỏ vạch của ngày đầu tiên (trùng trục)
+    const vach = i === 0 ? ""
+      : `<line class="${_dow(d) === 1 ? "ch-vach-tuan" : "ch-vach-ngay"}"
+           x1="${x(i)}" x2="${x(i)}" y1="${padT}" y2="${padT + ih}"></line>`;
+    return nen + vach;
   }).join("");
 
   // cột số câu — ít ngày thì cột mập và ghi luôn con số lên đầu cột
@@ -1987,13 +1995,20 @@ function chartSvg(series, opts = {}) {
   const dots = series.acc.map((a, i) => a === null ? "" :
     `<circle class="ch-dot ${a >= 0.8 ? "good" : a >= 0.6 ? "ok" : "bad"}" cx="${cx(i)}" cy="${yA(a)}" r="3.4"></circle>`).join("");
 
-  // nhãn ngày: thưa dần nếu nhiều ngày, luôn hiện ngày cuối
+  // Nhãn ngày. MỌI ngày đều có SỐ NGÀY — trước đây cách một ngày mới ghi một nhãn
+  // nên nhìn biểu đồ không biết cột đang xem là ngày nào, phải đếm ô bằng mắt.
+  // Chỉ phần "thứ mấy" mới thưa dần khi nhiều ngày, vì đó là thứ ít cần hơn và
+  // cũng là thứ dài nhất nên dễ chồng chữ.
   const everyN = n > 45 ? 7 : n > 24 ? 3 : n > 12 ? 2 : 1;
   const labels = series.days.map((d, i) => {
-    if (i % everyN !== 0 && i !== n - 1) return "";
     const isToday = d === today;
-    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 26}" text-anchor="middle">${+d.slice(8)}/${+d.slice(5, 7)}</text>
-      <text class="ch-dow${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 12}" text-anchor="middle">${isToday ? "hôm nay" : VI_DOW[_dow(d)]}</text>`;
+    // Nhiều ngày quá thì ghi mỗi số ngày, bỏ "/tháng" đi cho khỏi chồng chữ —
+    // trừ ngày mồng 1 và ngày cuối, hai mốc nói cho biết đang ở tháng nào.
+    const goc = n > 24 && !isToday && +d.slice(8) !== 1 && i !== n - 1;
+    const soNgay = goc ? `${+d.slice(8)}` : `${+d.slice(8)}/${+d.slice(5, 7)}`;
+    const thu = (i % everyN === 0 || i === n - 1 || isToday)
+      ? `<text class="ch-dow${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 12}" text-anchor="middle">${isToday ? "hôm nay" : VI_DOW[_dow(d)]}</text>` : "";
+    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 26}" text-anchor="middle">${soNgay}</text>${thu}`;
   }).join("");
 
   // vùng rê chuột từng ngày (tooltip gốc của trình duyệt — chạy được cả trên mobile khi chạm giữ)
@@ -2010,7 +2025,7 @@ function chartSvg(series, opts = {}) {
     <div class="ch-legend">
       <span><i class="lg-bar"></i> Số câu làm trong ngày <span class="muted">(trục trái)</span></span>
       <span><i class="lg-line"></i> Tỷ lệ trả lời đúng <span class="muted">(trục phải)</span></span>
-      <span><i class="lg-weekend"></i> Cuối tuần</span>
+      <span><i class="lg-tuan"></i> Vạch đậm = đầu tuần</span>
     </div>`;
 }
 
