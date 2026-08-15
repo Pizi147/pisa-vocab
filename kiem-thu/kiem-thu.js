@@ -470,11 +470,18 @@ HARD.unref && HARD.unref();
     f.value = ""; A.win.eval(`dtDoLaiOBo()`);
     return sau <= truoc ? true : `chọn thư mục mà danh sách bộ lại dài ra (${truoc}→${sau})`;
   });
-  check("admin: có nút chọn TẤT CẢ từ trong một bộ", () => {
-    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
-    return ad.getElementById("btn-chon-ca-bo") && /function chonCaBo\(/.test(src)
-      ? true : "thiếu nút hoặc hàm chọn cả bộ";
+  check("tiến độ từ vựng: tick chọn cả bộ / cả thư mục NGAY trên dòng đó", () => {
+    // Trước đây phải chọn bộ ở ô lọc phía trên rồi mới bấm được nút "Chọn cả bộ"
+    // ở chỗ khác — hai thao tác ở hai nơi cho cùng một ý định.
+    if (/btn-chon-ca-bo|function chonCaBo\(/.test(A.src)) return "vẫn còn nút 'Chọn cả bộ' kiểu cũ";
+    if (!/onchange="chonBo\(/.test(A.src)) return "dòng BỘ chưa có ô tick";
+    if (!/onchange="chonThuMuc\(/.test(A.src)) return "dòng THƯ MỤC chưa có ô tick";
+    return /window\.chonBo/.test(A.src) && /window\.chonThuMuc/.test(A.src)
+      ? true : "có ô tick mà chưa có hàm xử lý";
   });
+  check("mobile: bỏ gợi ý phím tắt trên thanh trên cùng (điện thoại không có Ctrl)", () =>
+    /@media \(max-width: 720px\)[\s\S]{0,140}\.phim-tat \{ display: none/.test(A.css)
+      ? true : "vẫn hiện 'Ctrl K' trên điện thoại");
   check("kéo-thả: vạch trong BẢNG phải là <tr>, không phải <div>", () => {
     // Chèn <div> vào <tbody> là HTML không hợp lệ — trình duyệt đẩy nó RA NGOÀI
     // <table>, khiến thả học sinh bị ném ra khỏi lớp. Bắt buộc dùng <tr>.
@@ -1099,6 +1106,19 @@ HARD.unref && HARD.unref();
     const so = t => Number((t.match(/rgba\([^)]*?,\s*([\d.]+)\)/) || [])[1] || 0);
     return so(mo[0]) < so(dam[0]) ? true
       : `vạch ngày (${so(mo[0])}) không mờ hơn vạch tuần (${so(dam[0])})`;
+  });
+
+  check("ôn tập: TRẦN CỨNG 50 từ mỗi mục, kể cả khi đã dồn từ quá hạn lâu", () => {
+    const m = A.src.match(/const hasMerged = todayW[\s\S]{0,600}?const cap = ([^;]+);/);
+    if (!m) return "không đọc được chỗ đặt trần";
+    return /^50$/.test(m[1].trim()) ? true : `trần đang là "${m[1].trim()}" — 100 từ một buổi thì em bỏ luôn`;
+  });
+  check("ôn tập: cắt bớt thì GIỮ LẠI từ khó, không giữ từ tình cờ đứng đầu", () => {
+    const m = A.src.match(/const rank = \(a, z\) =>[\s\S]{0,240}/);
+    if (!m) return "không đọc được thứ tự xếp";
+    if (!/doKho\(a\) - doKho\(z\)/.test(m[0])) return "chưa xếp theo độ khó — cắt bớt là cắt bừa";
+    const d = A.src.match(/const doKho = w =>[^;]+;/);
+    return d && /lapses/.test(d[0]) ? true : "đo độ khó mà không tính số lần quên";
   });
 
   // ===== TRANG HỌC SINH =====

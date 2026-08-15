@@ -1212,14 +1212,25 @@ async function loadDueBuckets(student) {
     return w._ov === 2 ? "od2" : w._ov === 1 ? "od1" : "today";
   };
   // từ đã cố định luôn đứng trước để không bị cắt khi vượt giới hạn ngày
+  // Thứ tự trong mục: từ đã cố định → quá hạn lâu hơn → thầy/cô đánh dấu ưu tiên
+  // → TỪ KHÓ TRƯỚC. Cái cuối mới thêm: khi phải cắt bớt vì quá 50 từ, thứ được
+  // giữ lại phải là thứ em đang yếu nhất, không phải thứ tình cờ đứng đầu danh sách.
+  // Đo "khó" bằng bậc SRS và số lần quên (lapses) — hai thứ luôn có sẵn trong
+  // _srs, không phải kéo thêm dữ liệu nào.
+  const doKho = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
   const rank = (a, z) => (z._fixed - a._fixed) || (z._ov - a._ov)
-    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1));
+    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1))
+    || (doKho(a) - doKho(z));
 
   const od2 = withOv.filter(w => bucketOf(w) === "od2").sort(rank);
   const od1 = withOv.filter(w => bucketOf(w) === "od1").sort(rank);
   let todayW = withOv.filter(w => bucketOf(w) === "today").sort(rank);
   const hasMerged = todayW.some(w => w._ov >= 3);
-  const cap = hasMerged ? 100 : 50;
+  // TRẦN CỨNG 50 TỪ mỗi mục, kể cả khi đã dồn từ quá hạn lâu (PG chốt 08/2026).
+  // Trước đây nới lên 100 cho trường hợp dồn — nhưng 100 từ trong một buổi thì em
+  // không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
+  // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
+  const cap = 50;
   const deferred = Math.max(0, todayW.length - cap);
   todayW = todayW.slice(0, cap);
   return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,

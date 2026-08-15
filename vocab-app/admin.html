@@ -250,7 +250,7 @@
           <div class="toolbar" style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px">
             <label style="display:flex;align-items:center;gap:8px;margin:0">
               <input type="checkbox" id="sel-all" onchange="toggleAll(this.checked)"> Chọn tất cả đang hiện</label>
-            <button class="btn-sm btn-ghost" id="btn-chon-ca-bo" style="margin:0" onclick="chonCaBo()">📦 Chọn cả bộ</button>
+
             
           </div>
         </div>
@@ -5456,16 +5456,21 @@
 
     // Chọn TẤT CẢ từ trong bộ đang lọc (không chỉ những từ đang hiện trên màn
     // hình sau khi lọc trạng thái/tìm kiếm) — để áp thao tác hàng loạt cho cả bộ.
-    function chonCaBo() {
-      const sid = document.getElementById("dt-set").value;
-      if (!sid) return toast("Hãy chọn một bộ từ ở ô 'Bộ từ vựng' trước", true);
-      const ids = (cur?.rows || []).filter(r => r.set_id === sid).map(r => r.id);
-      if (!ids.length) return toast("Bộ này chưa có từ nào", true);
-      ids.forEach(id => selected.add(id));
+    // Tick ngay tại dòng bộ / dòng thư mục.
+    // Trước đây phải: chọn bộ ở ô lọc phía trên → rồi bấm nút "📦 Chọn cả bộ" ở
+    // một chỗ khác hẳn. Hai thao tác ở hai nơi cho một ý định duy nhất, mà cái ô
+    // tick thì lẽ ra phải nằm đúng cạnh cái tên bộ người ta đang nhìn.
+    function chonTheoDs(ids, on) {
+      if (!ids.length) return;
+      ids.forEach(id => on ? selected.add(id) : selected.delete(id));
       renderDetail();
-      const ten = _dtSets.find(x => x.id === sid)?.title || "bộ này";
-      toast(`Đã chọn cả ${ids.length} từ của "${ten}"`);
     }
+    window.chonBo = (sid, on) =>
+      chonTheoDs((cur?.rows || []).filter(r => r.set_id === sid).map(r => r.id), on);
+    window.chonThuMuc = (dsSid, on) => {
+      const cua = new Set(String(dsSid || "").split(",").filter(Boolean));
+      chonTheoDs((cur?.rows || []).filter(r => cua.has(r.set_id)).map(r => r.id), on);
+    };
 
     function renderDetail() {
       if (!cur) return;
@@ -5601,6 +5606,10 @@
             ${si.pending ? ` · ${si.pending} chờ duyệt` : ""}${si.alert ? ` · ${si.alert} từ thiếu câu` : ""}</div>`;
           return `<details class="card" data-key="s:${si.sid}" style="padding:12px 16px;margin:8px 0;background:var(--bg2)${si.dlOver && si.unfinished ? ";border-color:var(--red)" : ""}">
             <summary class="set-sum">
+              <input type="checkbox" class="dt-chk" onclick="event.stopPropagation()"
+                onchange="chonBo('${si.sid}', this.checked)"
+                ${si.rs.length && si.rs.every(r => selected.has(r.id)) ? "checked" : ""}
+                title="Chọn/bỏ chọn cả bộ này">
               <b class="s-name">${esc(si.meta.title || "?")}</b>
               <span class="s-alert">${setSummaryBadge(si.sum)}${setBlockerBadge(si.sum)}${badgeHanBo(si.rs)}</span>
               <span class="s-stat">${setSummaryStats(si.sum)}</span>
@@ -5612,6 +5621,10 @@
         return `<details class="card" data-key="f:${esc(f.name)}" ${(folderList.length === 1 || f.pending) ? "open" : ""}
             style="${f.pending ? "border-color:var(--orange)" : ""}">
           <summary style="cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <input type="checkbox" class="dt-chk" onclick="event.stopPropagation()"
+              onchange="chonThuMuc('${f.sis.map(x => x.sid).join(",")}', this.checked)"
+              ${f.sis.length && f.sis.every(si => si.rs.length && si.rs.every(r => selected.has(r.id))) ? "checked" : ""}
+              title="Chọn/bỏ chọn cả thư mục này">
             <b>📂 ${esc(f.name)}</b>
             ${todo ? `<span class="badge orange" title="${f.pending ? `${f.pending} từ chờ duyệt` : ""}${f.pending && f.alert ? " · " : ""}${f.alert ? `${f.alert} từ thiếu câu` : ""}">❗ ${todo} việc cần xử lý</span>` : ""}
             ${f.od ? `<span class="badge red">🚨 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">🔥 ${fDue} đến hạn</span>` : ""}
