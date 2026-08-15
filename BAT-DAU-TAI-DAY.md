@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 367 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 375 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**367 phép thử, phải đạt 367/367.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**375 phép thử, phải đạt 375/375.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 367 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 375 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -330,18 +330,56 @@ thì không thấy sai ở đâu.
 ⚠️ **Đừng "cho nav cuộn ngang cho gọn".** Vừa dính bẫy 4.4, vừa vi phạm phép đo
 "mọi nút trên thanh đều bấm tới được" — tab phải cuộn mới thấy là coi như bấm không tới.
 
-### 4.5o. Chuông: một mục được có NHIỀU nút, và đừng để hai dòng nói cùng một chuyện
-`act` của `push()` nhận **cả một nút lẫn một mảng nút**. Mục "em nợ quá nhiều"
-(`overload_word_warning`, mặc định 100 từ quá hạn ≥3 ngày) mang sẵn ba cách hạ tải:
-dời hạn bộ · nhắc em dùng Ôn nhanh 5 phút · duyệt bỏ bớt từ. Không cách nào đúng cho
-mọi em nên phải để PG chọn tại dòng, đừng chọn hộ.
+### 4.5o. Trần 50 từ mỗi buổi — và phần vượt trần phải HIỆN RA ở cả hai trang
+Một buổi ôn nhận tối đa `CAP_ON_TAP = 50` từ. Từ quá hạn ≥3 ngày được engine tự dồn
+vào buổi kế tiếp, **yếu nhất trước** (`xepHangOnTap`: quá hạn lâu → ưu tiên → bậc thấp
+/ hay quên). Phần vượt 50 không vào buổi nào cả.
 
-Nhiều nút thì phải có class `.nhieu` để **xuống hẳn dòng riêng** — nhét 3 nút cạnh
-đoạn chữ sẽ bóp cột chữ còn vài từ mỗi dòng. Có phép đo mobile canh.
+⚠️ **Phần vượt trần KHÔNG được im lặng.** Trước v83 nó chỉ là một con số `deferred`
+không ai nhìn: em học hết buổi, thấy "🎉 xong rồi" và tưởng đã trả hết nợ, trong khi
+còn hàng chục từ nằm ngoài. Hôm sau lại thế. Nay hiện ở **cả hai** trang:
+- **Quản trị** — bảng `#ov-tondong` ở **Tổng quan** (không phải thanh trên: thanh đó
+  đã quá tải, mà đây là việc cần nhìn lâu). Phân theo **bộ**, tick nhiều, ba công cụ:
+  📅 dời hạn bộ · ⏭ **bỏ qua 1 tuần** · 🙋 duyệt bỏ từ.
+- **Học sinh** — khối `#hs-tondong`, mỗi từ hai lựa chọn: **Học tiếp** hoặc **Để tuần sau**.
 
-⚠️ Em đã có mục "nợ quá nhiều" thì **bỏ qua** mục "bỏ quên ≥7 ngày" của chính em đó.
-Hai dòng về cùng một em, cùng một chuyện, mà dòng dưới lại đề nghị việc nhẹ hơn —
-để cả hai chỉ làm chuông dài ra và khiến PG tưởng có hai việc phải làm.
+⚠️ **"Bỏ qua" KHÁC "bỏ từ".** `tdBoQua` / `hsDeTuanSau` chỉ dời `next_review_date`,
+**tuyệt đối không đụng `is_retired` hay `stage`** — từ vẫn nằm trong lịch ôn, vẫn tính
+là em phải học. Bỏ hẳn là quyền của thầy/cô (`tdDuyetBo`), không phải của em; trang học
+sinh **không được** có nút bỏ hẳn. Có phép thử canh cả ba điều này.
+
+⚠️ Trang quản trị **không tự tính lại luật** — nó gọi `chiaTuTheoTran()` trong engine3,
+đúng hàm trang học sinh dùng. Hai nơi tính riêng thì sớm muộn cũng lệch, mà lệch kiểu
+này thì PG thấy "63 từ" còn em thấy con số khác, không ai biết bên nào đúng.
+
+### 4.5p. Sai một lần thì TỤT TẠM, không đổ sập (PG chốt 08/2026)
+Trước v83, trả lời sai là `stage = 1` — từ bậc 5 rơi thẳng về bậc 1. Một hôm mệt là
+xoá sạch hàng tháng ôn tập của em.
+
+Nay: sai → tụt **đúng 1 bậc**, hẹn lại **ngay hôm sau**. Hôm sau đúng → **hồi thẳng về
+bậc cũ**, coi như chưa từng tụt. Vẫn sai → tụt tiếp 1 bậc, lại hẹn hôm sau, cứ thế cho
+tới khi đúng hoặc chạm bậc 1.
+
+⚠️ `recover_stage` chỉ được ghi ở **lần tụt ĐẦU TIÊN của một đợt**. Ghi đè mỗi lần tụt
+thì mốc hồi tụt theo, và "tụt tạm" biến thành tụt thật — đúng thứ luật này sinh ra để
+tránh. Có phép thử canh.
+
+⚠️ Sai ở **bậc 1** thì ở nguyên bậc 1, không tụt xuống 0: bậc 0 nghĩa là *chưa học*, từ
+sẽ biến mất khỏi mọi thống kê "đang học".
+
+⚠️ Cần cột mới trên Supabase: chạy **`V8-MIGRATION-BAC-HOI-PHUC.sql`**. Chưa chạy thì
+cột trả về `undefined` và luật tự thoái về hành vi cũ chứ không nổ lỗi.
+
+### 4.5q. "Đang học" và "đã thuộc" ĐO BẰNG HAI THƯỚC KHÁC NHAU — cố ý
+- **đang học** = `stage > 0 && stage < 5 && !is_retired` (bậc SRS, chuẩn chặt)
+- **đã thuộc** = `looksMastered(_pct)` tức mức nhớ **≥ 75%** (ngưỡng mềm, xem 4.5)
+
+Nghĩa là một từ **100% mức nhớ nhưng mới bậc 3 được đếm ở CẢ HAI cùng lúc**. "Đang học"
+chỉ giảm khi từ lên **bậc 5** hoặc bị bỏ khỏi lịch ôn — **không** giảm khi đạt 100%.
+Đây là câu PG đã hỏi; ghi lại để không ai "sửa" nhầm thành một thước duy nhất.
+
+Hệ quả cần biết: `số chưa học = total − mastered − learning` nên **ba con số không cộng
+lại thành tổng** khi có từ vừa "đang học" vừa "đã thuộc". Chỗ hiển thị đã chặn số âm.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -505,7 +543,8 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
 ### 9b. Việc PG đã nêu mà chưa làm
 
 - ~~Gọn lại bố cục MOBILE của trang quản trị~~ — **xong ở v82** (xem 4.5n).
-- ~~Chuông cảnh báo khi một em nợ quá nhiều~~ — **xong ở v82** (xem 4.5o).
+- ~~Cảnh báo khi một em nợ quá nhiều~~ — **xong ở v83**, thành bảng ở Tổng quan (xem 4.5o).
+- ~~Ôn nhanh 5 phút~~ — **đã bỏ hẳn ở v83** theo yêu cầu PG.
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
   nhưng PG chọn làm 13 ý đầu, ý này để lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
@@ -530,7 +569,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 367/367)
+    node kiem-thu/kiem-thu.js         (phải 375/375)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép

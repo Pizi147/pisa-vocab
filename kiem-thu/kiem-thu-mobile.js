@@ -203,7 +203,11 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // không tràn ngang, không chồng nhau, không lỗi JS. Phải đo THẲNG chiều cao.
   const CAO_TOI_DA = 120;   // đo được 88px ở 375px; để dư cho khác biệt phông chữ
   for (const rong of [360, 375, 390, 412]) {
-    const ctx = await browser.newContext({ viewport: { width: rong, height: 800 }, deviceScaleFactor: 2 });
+    // ⚠️ PHẢI khai isMobile/hasTouch giống vòng lặp chính. Thiếu nó thì Chromium
+    // dựng thanh cuộn CỔ ĐIỂN (chiếm ~15px bề ngang) thay vì thanh cuộn nổi của
+    // điện thoại, và phép đo báo "tràn ngang" ở một tình huống không em nào gặp.
+    const ctx = await browser.newContext({ viewport: { width: rong, height: 800 },
+      deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
     const page = await ctx.newPage();
     await page.goto(goc + "admin.html", { waitUntil: "networkidle" }).catch(() => {});
@@ -231,34 +235,57 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     ghi(`admin.html @ ${rong}px — không tab nào bị cắt chữ`,
         d.catChu.length === 0, d.catChu.join(" · "));
 
-    // ---- Dòng chuông "em nợ quá nhiều": 3 nút xử lý tại chỗ ----
-    // Dựng thẳng markup rồi ĐO, vì Supabase giả trả rỗng nên không có mục thật.
-    // Thứ hay vỡ ở đây là CSS (3 nút cạnh đoạn chữ dài trong panel chỉ ~350px),
-    // không phải dữ liệu.
-    const ch = await page.evaluate(() => {
-      const n = { lv: 2, ico: "🆘", key: "quatai|s2", sig: 120,
-        html: '<b>Trần Bảo Ngọc</b> đang nợ <b>120 từ quá hạn ôn ≥ 3 ngày</b> — quá nhiều để em tự gỡ.',
-        goLabel: "Xem tiến độ của em",
-        act: [{ nhan: "📅 Dời hạn bộ", ham: "0" }, { nhan: "⚡ Nhắc Ôn nhanh", ham: "0" }, { nhan: "🙋 Duyệt bỏ từ", ham: "0" }] };
-      const pan = document.getElementById("bell-panel");
-      pan.classList.remove("hidden");
-      document.getElementById("bell-body").innerHTML = notiHtml(n, 0);
-      const el = document.querySelector("#bell-body .noti");
-      const mepPhai = pan.getBoundingClientRect().right;
-      const nut = [...el.querySelectorAll("button.n-act")];
+    // ---- Bảng "từ bị đẩy lùi" ở Tổng quan ----
+    // Dựng thẳng markup rồi ĐO, vì Supabase giả trả rỗng nên không có dữ liệu thật.
+    // Thứ hay vỡ ở đây là CSS: bảng lồng ba tầng (em → bộ → từ), mỗi tầng một ô
+    // tick, cộng thanh công cụ dính đáy — rất dễ tràn ngang trên máy hẹp.
+    const td = await page.evaluate(() => {
+      const el = document.getElementById("ov-tondong");
+      el.innerHTML = `
+        <div class="card td-panel" id="ac-tondong">
+          <div class="td-dau"><b>🆘 63 từ bị đẩy lùi khỏi buổi ôn</b>
+            <span class="muted">2 em · mỗi buổi tối đa 50 từ</span></div>
+          <p class="muted td-giai">Engine đã tự dồn những từ yếu nhất vào buổi ôn kế tiếp của em.</p>
+          <details class="td-em" open><summary><b>Nguyễn Thị Thuỳ Trang</b>
+            <span class="badge red">63 từ</span> <span class="muted">2 bộ</span></summary>
+            <div class="td-bo">
+              <label class="td-bo-dau"><input type="checkbox"><b>CP.FT132 - AUG W2</b>
+                <span class="muted">30 từ</span></label>
+              <div class="td-tu">${Array.from({ length: 30 }, (_, i) =>
+                `<label class="td-mot"><input type="checkbox">deplete${i}</label>`).join("")}</div>
+              <button class="btn-sm btn-ghost td-han">📅 Dời hạn bộ này</button>
+            </div>
+          </details>
+          <div class="td-cong-cu"><b>4 từ đang chọn</b>
+            <span class="n-acts nhieu">
+              <button class="btn-sm n-act">⏭ Bỏ qua 1 tuần</button>
+              <button class="btn-sm n-act">🙋 Duyệt bỏ từ</button>
+              <button class="btn-sm btn-ghost n-act">Bỏ chọn</button>
+            </span></div>
+        </div>`;
+      const w = document.documentElement.clientWidth, ra = [];
+      el.querySelectorAll("*").forEach(x => {
+        const r = x.getBoundingClientRect();
+        if (r.width && r.height && r.right > w + 1)
+          ra.push((x.className || x.tagName) + " → " + Math.round(r.right) + "px");
+      });
+      const nut = [...el.querySelectorAll("button")];
       return {
-        soNut: nut.length,
-        thoRa: nut.filter(b => b.getBoundingClientRect().right > mepPhai + 1).map(b => b.textContent.trim()),
-        thap: nut.filter(b => b.getBoundingClientRect().height < 24).map(b => b.textContent.trim()),
-        // cột chữ bị bóp còn quá hẹp thì đoạn văn thành một cột chữ dựng đứng
-        chuRong: Math.round(el.querySelector(".n-txt").getBoundingClientRect().width)
+        thoRa: [...new Set(ra)].slice(0, 3),
+        nutThap: nut.filter(b => b.getBoundingClientRect().height < 24)
+                    .map(b => b.textContent.trim()).slice(0, 3),
+        // ô tick phải đủ to để chạm — 30 từ xếp lưới rất dễ bị bóp nhỏ
+        tickNho: [...el.querySelectorAll('input[type="checkbox"]')]
+                    .filter(c => c.getBoundingClientRect().width < 12).length,
+        tranNgang: document.documentElement.scrollWidth > w + 1
       };
     });
-    ghi(`admin.html @ ${rong}px — dòng chuông 3 nút không vỡ`,
-        ch.soNut === 3 && ch.thoRa.length === 0 && ch.thap.length === 0 && ch.chuRong >= 180,
-        `${ch.soNut} nút · cột chữ ${ch.chuRong}px`
-        + (ch.thoRa.length ? ` · thò ra: ${ch.thoRa.join(",")}` : "")
-        + (ch.thap.length ? ` · quá thấp: ${ch.thap.join(",")}` : ""));
+    ghi(`admin.html @ ${rong}px — bảng "từ bị đẩy lùi" không vỡ`,
+        td.thoRa.length === 0 && td.nutThap.length === 0 && td.tickNho === 0 && !td.tranNgang,
+        [td.thoRa.length ? "thò ra: " + td.thoRa.join(" · ") : "",
+         td.nutThap.length ? "nút quá thấp: " + td.nutThap.join(",") : "",
+         td.tickNho ? td.tickNho + " ô tick quá nhỏ để chạm" : "",
+         td.tranNgang ? "trang tràn ngang" : ""].filter(Boolean).join(" · "));
 
     await ctx.close();
   }

@@ -54,6 +54,10 @@
           <span class="muted" id="due-sum-line"></span></span>
         <span class="rlv-go">›</span>
       </button>
+      <!-- 🆘 Từ bị đẩy lùi: quá 50 từ thì phần thừa không vào buổi nào cả. Phải nói
+           cho em biết, nếu không em học xong buổi hôm nay và tưởng đã hết nợ. -->
+      <div id="hs-tondong"></div>
+
       <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
       <div id="due-summary" class="hidden"></div>
       <div id="due-actions" class="hidden"></div>
@@ -426,26 +430,6 @@
       return _bucketsDangTai;
     }
     let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
-    // ⚡ Ôn nhanh 5 phút — 10 từ yếu nhất
-    async function startQuick() {
-      switchView("session");
-      document.getElementById("session-area").innerHTML = `<p class="muted">Đang chọn 10 từ em yếu nhất...</p>`;
-      try {
-        curBuckets = await layBuckets();
-        const res = await startQuickReview(student, curBuckets, 10);
-        if (res.empty) {
-          document.getElementById("session-area").innerHTML = `
-            <div class="card" style="text-align:center;padding:36px">
-              <h2>🎉 Không còn từ nào cần ôn</h2>
-              <button onclick="showHome()">Về trang chủ</button></div>`;
-          return;
-        }
-        curSession = res.session;
-        if (res.resumed) toast("Tiếp tục lượt ôn nhanh đang dở");
-        else toast(`⚡ Ôn nhanh ${res.count} từ yếu nhất — cố lên!`);
-        renderQuestion();
-      } catch (e) { toast("Lỗi: " + e.message, true); showHome(); }
-    }
     function ctaGo() {
       if (_ctaKey) startReviewUI(_ctaKey);
       else document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -679,7 +663,6 @@
               <span title="Số câu đã làm hôm nay">✏️ <b>${_homeAct.todayCount}</b> câu</span>
               <span title="Tỷ lệ trả lời đúng trong 7 ngày qua">🎯 <b>${_homeAct.week.total ? Math.round(_homeAct.week.correct / _homeAct.week.total * 100) + "%" : "—"}</b> đúng</span>
             </div>
-            ${need ? `<button class="btn-sm btn-ghost" style="margin:10px 0 0" onclick="startQuick()">⚡ Ôn nhanh 5 phút</button>` : ""}
           </div>`;
       } else gc.style.display = "none";
 
@@ -701,6 +684,59 @@
         : "không còn từ nào";
       if (cont) cont.innerHTML = "";
       if (actions) actions.innerHTML = "";
+      veTonDongHS(bk);
+    }
+
+    // ---------------- TỪ BỊ ĐẨY LÙI (phía học sinh) ----------------
+    // Mỗi buổi ôn nhận tối đa 50 từ; phần vượt trần không vào buổi nào.
+    //
+    // Vì sao phải hiện cho em thấy: không hiện thì em làm hết buổi hôm nay, thấy
+    // "🎉 xong rồi" và tưởng đã trả hết nợ — trong khi vẫn còn hàng chục từ nằm
+    // ngoài. Hôm sau lại thế. Em không bao giờ biết mình đang nợ bao nhiêu.
+    //
+    // Hai lựa chọn cho mỗi từ, cố ý KHÔNG có lựa chọn "bỏ hẳn": bỏ hẳn là quyền
+    // của thầy/cô (duyệt bỏ từ ở trang quản trị), không phải quyền của em.
+    function veTonDongHS(bk) {
+      const el = document.getElementById("hs-tondong");
+      if (!el) return;
+      const ds = (bk && bk.hoanLai) || [];
+      if (!ds.length) { el.innerHTML = ""; return; }
+      el.innerHTML = `
+        <div class="card td-panel">
+          <div class="td-dau"><b>🆘 Còn ${ds.length} từ chưa xếp được vào buổi nào</b></div>
+          <p class="muted td-giai">Mỗi buổi ôn chỉ nhận tối đa ${bk.cap} từ để em không bị ngợp.
+             Số từ dưới đây đang chờ ngoài hàng — em chọn <b>học tiếp</b> để đưa vào buổi kế tiếp,
+             hoặc <b>để tuần sau</b> nếu hôm nay đã đủ mệt.</p>
+          <div class="td-tu">${ds.map(w => `
+            <span class="td-mot" data-tu="${esc(w.id)}">
+              <b>${esc(w.term || "?")}</b>
+              <button class="btn-sm" onclick="hsHocTiep('${esc(w._srs.id)}')">Học tiếp</button>
+              <button class="btn-sm btn-ghost" onclick="hsDeTuanSau('${esc(w._srs.id)}')">Để tuần sau</button>
+            </span>`).join("")}</div>
+        </div>`;
+    }
+    // Đưa về hôm nay → từ chen vào buổi ôn kế tiếp.
+    async function hsHocTiep(srsId) {
+      const { error } = await sb.from("srs_states").update({ next_review_date: todayStr() }).eq("id", srsId);
+      if (error) return toast("Không lưu được: " + error.message, true);
+      toast("Đã đưa từ này vào buổi ôn tiếp theo");
+      await lamMoiTrangChu();
+    }
+    // Dời 1 tuần. KHÔNG đụng stage: em chưa trả lời sai câu nào, hạ bậc ở đây là
+    // phạt em vì đã chủ động sắp xếp lại việc học của mình.
+    async function hsDeTuanSau(srsId) {
+      const { error } = await sb.from("srs_states").update({ next_review_date: addDaysStr(7) }).eq("id", srsId);
+      if (error) return toast("Không lưu được: " + error.message, true);
+      toast("Đã hẹn lại từ này sau 1 tuần");
+      await lamMoiTrangChu();
+    }
+    // Vẽ lại sau khi em đổi lịch một từ.
+    // ⚠️ PHẢI xoá curBuckets trước: layBuckets() trả luôn bản đã nhớ nếu còn, nên
+    // không xoá thì em bấm "Học tiếp" xong vẫn thấy y nguyên danh sách cũ và
+    // tưởng nút không ăn — rồi bấm lại vài lần nữa.
+    async function lamMoiTrangChu() {
+      curBuckets = null;
+      await renderReviewBuckets();
     }
 
 
