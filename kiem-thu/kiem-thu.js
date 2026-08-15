@@ -1066,6 +1066,41 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  await check("lịch sử học: MỌI ngày đều có số ngày, vạch tuần đậm hơn vạch ngày", async () => {
+    const r = await A.win.eval(`(async function(){
+      const h = document.createElement("div"); h.id = "thu-chart"; document.body.appendChild(h);
+      try {
+        await mountActivity("thu-chart", (students || []).map(s => s.id), { days: 14 });
+        const svg = h.querySelector("svg");
+        if (!svg) return "khong dung duoc bieu do";
+        const soNgay = svg.querySelectorAll("g.ch-col").length;
+        const soNhan = svg.querySelectorAll("text.ch-day").length;
+        const vachNgay = svg.querySelectorAll("line.ch-vach-ngay").length;
+        const vachTuan = svg.querySelectorAll("line.ch-vach-tuan").length;
+        const conNenCuoiTuan = svg.querySelectorAll("rect.ch-weekend").length;
+        return { soNgay, soNhan, vachNgay, vachTuan, conNenCuoiTuan };
+      } finally { h.remove(); }
+    })()`);
+    if (typeof r === "string") return r;
+    if (!r.soNgay) return "biểu đồ không có ngày nào";
+    if (r.soNhan !== r.soNgay) return `chỉ ${r.soNhan}/${r.soNgay} ngày có nhãn — nhìn cột không biết là ngày nào`;
+    if (r.conNenCuoiTuan) return "vẫn còn tô nền xám cuối tuần";
+    if (!r.vachNgay) return "không có vạch ngăn giữa các ngày";
+    // mỗi thứ Hai một vạch (trừ khi rơi đúng ngày đầu — vạch đó trùng trục nên bỏ)
+    const tuanMong = Math.floor(r.soNgay / 7);
+    if (r.vachTuan < tuanMong - 1 || r.vachTuan > tuanMong + 1)
+      return `có ${r.vachTuan} vạch tuần trong ${r.soNgay} ngày (phải khoảng ${tuanMong})`;
+    return true;
+  });
+  check("lịch sử học: vạch ngày phải MỜ HƠN HẲN vạch tuần", () => {
+    const mo = A.css.match(/^\.ch-vach-ngay \{[^}]*\}/m);
+    const dam = A.css.match(/^\.ch-vach-tuan \{[^}]*\}/m);
+    if (!mo || !dam) return "thiếu CSS cho vạch ngăn";
+    const so = t => Number((t.match(/rgba\([^)]*?,\s*([\d.]+)\)/) || [])[1] || 0);
+    return so(mo[0]) < so(dam[0]) ? true
+      : `vạch ngày (${so(mo[0])}) không mờ hơn vạch tuần (${so(dam[0])})`;
+  });
+
   // ===== TRANG HỌC SINH =====
   const S = loadPage("hoc-sinh.html");
   await wait(600);
