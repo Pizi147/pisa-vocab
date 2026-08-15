@@ -1101,6 +1101,19 @@ HARD.unref && HARD.unref();
       : `vạch ngày (${so(mo[0])}) không mờ hơn vạch tuần (${so(dam[0])})`;
   });
 
+  check("ôn tập: TRẦN CỨNG 50 từ mỗi mục, kể cả khi đã dồn từ quá hạn lâu", () => {
+    const m = A.src.match(/const hasMerged = todayW[\s\S]{0,600}?const cap = ([^;]+);/);
+    if (!m) return "không đọc được chỗ đặt trần";
+    return /^50$/.test(m[1].trim()) ? true : `trần đang là "${m[1].trim()}" — 100 từ một buổi thì em bỏ luôn`;
+  });
+  check("ôn tập: cắt bớt thì GIỮ LẠI từ khó, không giữ từ tình cờ đứng đầu", () => {
+    const m = A.src.match(/const rank = \(a, z\) =>[\s\S]{0,240}/);
+    if (!m) return "không đọc được thứ tự xếp";
+    if (!/doKho\(a\) - doKho\(z\)/.test(m[0])) return "chưa xếp theo độ khó — cắt bớt là cắt bừa";
+    const d = A.src.match(/const doKho = w =>[^;]+;/);
+    return d && /lapses/.test(d[0]) ? true : "đo độ khó mà không tính số lần quên";
+  });
+
   // ===== TRANG HỌC SINH =====
   const S = loadPage("hoc-sinh.html");
   await wait(600);
