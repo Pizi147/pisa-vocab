@@ -73,8 +73,6 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- `TAM-CAT-GAME/` — hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
-  Giữ nguyên, chỉ động vào khi PG yêu cầu bật lại.
 - `TAI-LIEU-CU/` — tài liệu viết cho phiên bản V3 (giờ đã v49).
   ⚠️ **Nhiều phần không còn đúng** — đừng lấy thông tin từ đây, chỉ tra khi cần
   hiểu lịch sử. Thông tin đúng nằm ở file bạn đang đọc.
@@ -428,8 +426,56 @@ một chuỗi lỗi vì việc này.
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
 
-- **Hệ thống game/phần thưởng** — đã viết xong, đang cất trong `TAM-CAT-GAME/`.
-  PG bảo "bỏ đi nhưng để sang một bên". Muốn bật lại thì đọc `TAM-CAT-GAME/CACH-BAT-LAI.md`.
+### 9a. GAMIFICATION — phương án đã chốt với PG (08/2026)
+
+Bản game cũ đã **xoá hẳn** ở v81: PG xây lại từ đầu, giữ mã cũ chỉ tổ dụ người sau chắp
+vá vào một thiết kế sắp bị thay. Cần tra thì xem lịch sử git (`git log --all -- TAM-CAT-GAME`),
+**đừng dựng lại từ trí nhớ**.
+
+⚠️ Hai bảng `student_rewards` và `student_badges` **có thể vẫn còn trên Supabase**. Chúng
+đứng riêng, không bảng nào trỏ tới nên không ảnh hưởng phần học — nhưng đừng tái dùng cho
+bản mới nếu lược đồ đã khác. Lệnh xoá nằm trong lịch sử git.
+
+**PG sẽ tự làm game design rồi đưa bảng luật vào.** Khi có bảng luật (XP mỗi hành động,
+mốc lên cấp, điều kiện từng huy hiệu) thì dựng theo **bốn lớp cách ly** sau — đã chốt,
+đừng tự đổi sang cách khác:
+
+1. **Trang riêng, không có link.** `vocab-app/game-thu.html`, **không gắn vào thanh điều
+   hướng** — chỉ mở được bằng cách gõ thẳng địa chỉ. Học sinh không thể tình cờ đi vào,
+   mà vẫn deploy cùng web chính nên PG mở thử ở đâu cũng được, kể cả điện thoại.
+
+2. **Luật game tách khỏi giao diện.** `vocab-app/js/game-rules.js` — **thuần logic, không
+   đụng DOM, không đụng mạng**: `tinhXP(lượt) → điểm`, `capDo(tổngXP) → {cấp, còn}`,
+   `huyHieuDatDuoc(hồ sơ, lịch sử) → danh sách`. Nhờ vậy bộ kiểm thử jsdom kiểm được luật
+   ngay từ ngày đầu, đổi công thức không phải đụng giao diện, và **chạy được ngoài trình
+   duyệt** (xem mục 4).
+
+3. **Lưu tạm ở máy trước.** Giai đoạn thử: XP/cấp/huy hiệu để trong `localStorage`, **không
+   ghi một dòng nào xuống Supabase**. Chưa cần bảng mới, chưa cần migration, không có dữ
+   liệu rác phải dọn, và nút "chơi lại từ đầu" chỉ là xoá một khoá. Lớp lưu viết sau **một
+   cửa duy nhất** (`docHoSo` / `ghiHoSo`) để lúc chốt chỉ đổi ruột hai hàm đó.
+
+4. **Máy mô phỏng — phần quan trọng nhất.** Bấm thử chỉ tìm ra lỗi giao diện. Thứ thật sự
+   hỏng ở gamification hầu như luôn là **cân bằng** (đường cong XP quá dốc → tuần đầu ai
+   cũng lên cấp rồi tắc; quá thoải → em chăm và em lười cùng một cấp), mà thứ đó phải vài
+   tuần mới lộ. Nhưng dự án đã có sẵn `question_attempts` — **hàng tháng lịch sử trả lời
+   thật của 33 em**. Viết `kiem-thu/mo-phong-game.js` đọc lịch sử đó, cho chạy qua
+   `game-rules.js`, rồi in ra cấp cao nhất/thấp nhất/trung vị, bao nhiêu em lên cấp tuần
+   đầu, bao nhiêu em không lên cấp nào, mỗi huy hiệu bao nhiêu em đạt, và số ngày trung
+   bình cho từng nấc cấp. **Đổi một con số trong bảng luật → chạy lại → thấy ngay hậu quả
+   trên 33 học sinh thật trong 6 tuần thật, trong vài giây.**
+
+Chỉ khi PG chốt xong cân bằng mới: tạo bảng Supabase → đổi ruột hai hàm lưu → gắn tab vào
+thanh điều hướng. **Web chính không bị đụng một dòng nào cho tới bước cuối cùng đó.**
+
+### 9b. Việc PG đã nêu mà chưa làm
+
+- **Gọn lại bố cục MOBILE của trang quản trị.** Thanh trên cùng còn rối mắt, chiếm quá
+  nhiều chiều cao trước khi tới nội dung. v79 mới bỏ được gợi ý "Ctrl K", **chưa làm phần
+  bố cục**.
+- **Chuông cảnh báo khi một em nợ quá nhiều** (vd trên 100 từ quá hạn ≥ 3 ngày), kèm sẵn
+  ba nút xử lý tại chỗ: dời hạn bộ · gợi ý em dùng Ôn nhanh 5 phút · duyệt bỏ bớt từ.
+  Ba cách này PG đã chốt là đúng hướng, chỉ chưa biến thành nút.
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
   nhưng PG chọn làm 13 ý đầu, ý này để lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
@@ -442,15 +488,29 @@ Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng c
 Dán nguyên đoạn này vào Claude ở phiên mới:
 
 ```
-Đây là dự án PISA Vocab đang làm dở — web học từ vựng IELTS,
-đặt tại C:\Users\Admin\Downloads\vocab-app-khoi-phuc
+Đây là dự án PISA Vocab đang làm dở — web học từ vựng IELTS.
+(Nếu làm trên máy: C:\Users\Admin\Downloads\vocab-app-khoi-phuc.
+ Nếu làm trên web thì kho Pizi147/pisa-vocab tự gắn sẵn, không cần chỉ folder.)
 
-Đọc BAT-DAU-TAI-DAY.md trước, đó là tóm tắt toàn bộ dự án.
-Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
+Đọc BAT-DAU-TAI-DAY.md trước — đó là tóm tắt toàn bộ dự án, có 20+ mục cảnh
+báo về những cái bẫy đã gặp. Cần tra chi tiết thì mở BAN-GIAO-COWORK.md.
 
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 363/363)
-và tăng số cache trong vocab-app/service-worker.js.
+Quy ước bắt buộc:
+- Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
+    node kiem-thu/kiem-thu.js         (phải 363/363)
+    node kiem-thu/kiem-thu-mobile.js  (phải 39/39)
+  rồi tăng số cache ở vocab-app/service-worker.js
+- Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép
+  thử bắt được, chứ không phải nó luôn đạt
+- Không tự tạo pull request. Khi tôi bảo "cho tôi PR" thì tạo NGAY trong cùng
+  lượt đẩy đó, không gom sang lượt sau
+- Nhánh làm việc: claude/pisa-vocab-ielts-app-g3a7nm
+
+Việc đang chờ (xem §9b): (1) gọn lại bố cục mobile trang quản trị;
+(2) chuông cảnh báo khi một em nợ quá nhiều, kèm 3 nút xử lý tại chỗ.
+Riêng phần GAME: tôi tự làm game design trước, xem §9a để biết phương án
+bốn lớp cách ly đã chốt — đừng dựng game khi chưa có bảng luật của tôi.
 ```
