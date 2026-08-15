@@ -25,15 +25,19 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 363 phép thử — logic, chạy bằng jsdom
-node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
+node kiem-thu/kiem-thu.js          # 367 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
+
+⚠️ Lần đầu chạy ở máy mới phải `cd kiem-thu && npm install`. Thiếu
+`playwright-core` thì bộ mobile in một dòng cảnh báo rồi **thoát THÀNH CÔNG** —
+nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 
 ⚠️ **Sửa giao diện thì phải chạy CẢ HAI.** jsdom không dựng bố cục — nó không biết
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**363 phép thử, phải đạt 363/363.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**367 phép thử, phải đạt 367/367.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 363 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 367 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -309,6 +313,36 @@ Hai chỗ đã sửa:
 ⚠️ Thêm màn danh sách mới thì hỏi: *"đứng ở dòng này, tôi làm được việc tôi muốn làm với
 nó chưa, hay phải đi chỗ khác?"*
 
+### 4.5n. Thanh trên cùng ở điện thoại: đo CHIỀU CAO, đừng chỉ đo tràn ngang
+Trước v82 thanh này cao **231px ở 375px** — riêng hàng tab đã 103px, xếp **4 hàng**.
+Không phép đo nào cũ kêu cả: thanh cao thì chỉ đẩy nội dung xuống, không tràn ngang,
+không chồng nhau, không lỗi JS. Nay có phép đo thẳng chiều cao (≤120px), số hàng tab
+(phải đúng 1) và **chữ trên tab có bị cắt bằng "…" không** — cả ba ở 360/375/390/412px.
+
+Ba thứ cùng lúc mới đủ chỗ cho một hàng, thiếu một là hỏng: bỏ biểu tượng
+(`.nav-ico`), dùng bản chữ ngắn (`.nav-ngan`), và siết đệm ở mốc 374px.
+
+⚠️ `.nav-sub` trên điện thoại phải là **`display: contents`**, KHÔNG phải `display: flex`.
+Để flex thì nó là **một** ô flex của nav chứa 2 link, nên dù nav đã `nowrap`, hai link
+đó vẫn tự xuống dòng **ngay bên trong ô ấy** — tab lại xếp 3 hàng mà nhìn CSS của nav
+thì không thấy sai ở đâu.
+
+⚠️ **Đừng "cho nav cuộn ngang cho gọn".** Vừa dính bẫy 4.4, vừa vi phạm phép đo
+"mọi nút trên thanh đều bấm tới được" — tab phải cuộn mới thấy là coi như bấm không tới.
+
+### 4.5o. Chuông: một mục được có NHIỀU nút, và đừng để hai dòng nói cùng một chuyện
+`act` của `push()` nhận **cả một nút lẫn một mảng nút**. Mục "em nợ quá nhiều"
+(`overload_word_warning`, mặc định 100 từ quá hạn ≥3 ngày) mang sẵn ba cách hạ tải:
+dời hạn bộ · nhắc em dùng Ôn nhanh 5 phút · duyệt bỏ bớt từ. Không cách nào đúng cho
+mọi em nên phải để PG chọn tại dòng, đừng chọn hộ.
+
+Nhiều nút thì phải có class `.nhieu` để **xuống hẳn dòng riêng** — nhét 3 nút cạnh
+đoạn chữ sẽ bóp cột chữ còn vài từ mỗi dòng. Có phép đo mobile canh.
+
+⚠️ Em đã có mục "nợ quá nhiều" thì **bỏ qua** mục "bỏ quên ≥7 ngày" của chính em đó.
+Hai dòng về cùng một em, cùng một chuyện, mà dòng dưới lại đề nghị việc nhẹ hơn —
+để cả hai chỉ làm chuông dài ra và khiến PG tưởng có hai việc phải làm.
+
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
 `update({ next_review_date: hôm nay })`. Từ mới thì upsert với `ignoreDuplicates: true`.
@@ -470,12 +504,8 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
 
 ### 9b. Việc PG đã nêu mà chưa làm
 
-- **Gọn lại bố cục MOBILE của trang quản trị.** Thanh trên cùng còn rối mắt, chiếm quá
-  nhiều chiều cao trước khi tới nội dung. v79 mới bỏ được gợi ý "Ctrl K", **chưa làm phần
-  bố cục**.
-- **Chuông cảnh báo khi một em nợ quá nhiều** (vd trên 100 từ quá hạn ≥ 3 ngày), kèm sẵn
-  ba nút xử lý tại chỗ: dời hạn bộ · gợi ý em dùng Ôn nhanh 5 phút · duyệt bỏ bớt từ.
-  Ba cách này PG đã chốt là đúng hướng, chỉ chưa biến thành nút.
+- ~~Gọn lại bố cục MOBILE của trang quản trị~~ — **xong ở v82** (xem 4.5n).
+- ~~Chuông cảnh báo khi một em nợ quá nhiều~~ — **xong ở v82** (xem 4.5o).
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
   nhưng PG chọn làm 13 ý đầu, ý này để lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
@@ -500,8 +530,8 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 363/363)
-    node kiem-thu/kiem-thu-mobile.js  (phải 39/39)
+    node kiem-thu/kiem-thu.js         (phải 367/367)
+    node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép
   thử bắt được, chứ không phải nó luôn đạt

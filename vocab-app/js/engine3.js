@@ -21,7 +21,11 @@ const V3_DEFAULTS = {
   memory_formula: { stage_weight: 60, accuracy_weight: 40, accuracy_window_reviews: 10, lapse_penalty: 5, lapse_window_days: 30 },
   low_question_warning: 2,
   flashcard_first_bonus: 5,  // % cộng 1 lần duy nhất khi HS đánh giá flashcard lần đầu
-  mastery_show_pct: 75       // mức nhớ >= bao nhiêu % thì KHEN "đã thuộc"
+  mastery_show_pct: 75,      // mức nhớ >= bao nhiêu % thì KHEN "đã thuộc"
+  // Trên bao nhiêu từ quá hạn ôn ≥ 3 ngày thì coi là em ĐANG QUÁ TẢI và gọi PG.
+  // Để mặc định cao (100) là cố ý: dưới mức đó em vẫn tự gỡ được bằng vài buổi
+  // học đều, gọi PG sớm quá thì chuông đầy những mục PG không cần làm gì cả.
+  overload_word_warning: 100
 };
 let V3_CONFIG = null;
 
