@@ -998,6 +998,26 @@ details.card > summary:hover { color: var(--accent); }
               gap: 12px; flex-wrap: wrap; margin-top: 10px; padding: 10px 2px 2px;
               background: var(--card); border-top: 1px solid var(--border); }
 
+/* Danh sách từ quá hạn quá 3 ngày ở panel HỌC SINH: mỗi từ MỘT DÒNG, hai nút
+   đứng cùng chỗ ở mép phải. Trước đây trải thành lưới ngang (từ · nút · nút · từ
+   · nút · nút…) nên mắt không lần được đâu là nút của từ nào. */
+.hs-td-ds { margin: 8px 0 4px; }
+.hs-td-dong {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; margin: 5px 0; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.hs-td-dong .hs-td-tu { flex: 0 0 auto; }
+.hs-td-dong .hs-td-han { flex: 1 1 auto; font-size: .8rem; }
+.hs-td-dong .hs-td-nut { flex: 0 0 auto; display: flex; gap: 6px; }
+.hs-td-dong .hs-td-nut button { margin: 0; }
+@media (max-width: 560px) {
+  /* Trên điện thoại cho hai nút xuống hàng riêng và chia đôi — chạm dễ hơn hẳn
+     so với hai nút bé nép ở mép phải. */
+  .hs-td-dong .hs-td-nut { flex: 1 0 100%; }
+  .hs-td-dong .hs-td-nut button { flex: 1; }
+}
+
 /* mục đã bấm vào / đã xử lý → mờ đi nhưng vẫn xem lại được */
 .noti.seen { opacity: .45; border-left-color: var(--border); }
 .noti.seen:hover { opacity: .8; }
