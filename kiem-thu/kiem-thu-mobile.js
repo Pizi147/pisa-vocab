@@ -235,52 +235,55 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     ghi(`admin.html @ ${rong}px — không tab nào bị cắt chữ`,
         d.catChu.length === 0, d.catChu.join(" · "));
 
-    // ---- Bảng "từ bị đẩy lùi" ở Tổng quan ----
-    // Dựng thẳng markup rồi ĐO, vì Supabase giả trả rỗng nên không có dữ liệu thật.
-    // Thứ hay vỡ ở đây là CSS: bảng lồng ba tầng (em → bộ → từ), mỗi tầng một ô
-    // tick, cộng thanh công cụ dính đáy — rất dễ tràn ngang trên máy hẹp.
+    // ---- Bảng "từ quá hạn quá 3 ngày" (panel trượt) ----
+    // Dựng thẳng markup TRONG panel rồi ĐO, vì Supabase giả trả rỗng nên không có
+    // dữ liệu thật. Thứ hay vỡ ở đây là CSS: bảng lồng ba tầng (em → bộ → từ) nằm
+    // trong một panel chỉ rộng bằng màn hình, cộng thanh công cụ dính đáy.
     const td = await page.evaluate(() => {
-      const el = document.getElementById("ov-tondong");
-      el.innerHTML = `
-        <div class="card td-panel" id="ac-tondong">
-          <div class="td-dau"><b>🆘 63 từ bị đẩy lùi khỏi buổi ôn</b>
-            <span class="muted">2 em · mỗi buổi tối đa 50 từ</span></div>
-          <p class="muted td-giai">Engine đã tự dồn những từ yếu nhất vào buổi ôn kế tiếp của em.</p>
-          <details class="td-em" open><summary><b>Nguyễn Thị Thuỳ Trang</b>
-            <span class="badge red">63 từ</span> <span class="muted">2 bộ</span></summary>
-            <div class="td-bo">
-              <label class="td-bo-dau"><input type="checkbox"><b>CP.FT132 - AUG W2</b>
-                <span class="muted">30 từ</span></label>
-              <div class="td-tu">${Array.from({ length: 30 }, (_, i) =>
-                `<label class="td-mot"><input type="checkbox">deplete${i}</label>`).join("")}</div>
-              <button class="btn-sm btn-ghost td-han">📅 Dời hạn bộ này</button>
-            </div>
-          </details>
-          <div class="td-cong-cu"><b>4 từ đang chọn</b>
-            <span class="n-acts nhieu">
-              <button class="btn-sm n-act">⏭ Bỏ qua 1 tuần</button>
-              <button class="btn-sm n-act">🙋 Duyệt bỏ từ</button>
-              <button class="btn-sm btn-ghost n-act">Bỏ chọn</button>
-            </span></div>
-        </div>`;
-      const w = document.documentElement.clientWidth, ra = [];
-      el.querySelectorAll("*").forEach(x => {
+      document.getElementById("panel-root").innerHTML = `
+        <div class="panel-back hien"><aside class="panel-truot rong">
+          <header class="panel-dau"><b>🕒 153 từ quá hạn quá 3 ngày</b></header>
+          <div class="panel-than"><div id="ac-tondong">
+            <p class="muted td-giai">Engine đã tự dồn những từ yếu nhất vào buổi ôn kế tiếp của em.</p>
+            <details class="td-em" open><summary><b>Nguyễn Hoa Ngọc Huyền</b>
+              <span class="badge red">121 từ</span> <span class="muted">14 bộ</span></summary>
+              <div class="td-bo">
+                <label class="td-bo-dau"><input type="checkbox"><b>IELTS Developing 3 (4.0 - 5.0)</b>
+                  <span class="muted">18 từ</span></label>
+                <div class="td-tu">${["celebrate","contain","pick","goal","screen","tool","cause",
+                  "receive","pack","site","invention","accept","sail","gas","guide","tour",
+                  "designer","compete"].map(t =>
+                  `<label class="td-mot"><input type="checkbox">${t}</label>`).join("")}</div>
+                <button class="btn-sm btn-ghost td-han">📅 Dời hạn bộ này</button>
+              </div>
+            </details>
+            <div class="td-cong-cu"><b>2 từ đang chọn</b>
+              <span class="n-acts nhieu">
+                <button class="btn-sm n-act">⏭ Bỏ qua 1 tuần</button>
+                <button class="btn-sm n-act">🙋 Duyệt bỏ từ</button>
+                <button class="btn-sm btn-ghost n-act">Bỏ chọn</button>
+              </span></div>
+          </div></div>
+        </aside></div>`;
+      const khung = document.querySelector(".panel-truot").getBoundingClientRect();
+      const ra = [], nut = [...document.querySelectorAll("#ac-tondong button")];
+      document.querySelectorAll("#ac-tondong *").forEach(x => {
         const r = x.getBoundingClientRect();
-        if (r.width && r.height && r.right > w + 1)
-          ra.push((x.className || x.tagName) + " → " + Math.round(r.right) + "px");
+        if (r.width && r.height && r.right > khung.right + 1)
+          ra.push(((typeof x.className === "string" ? x.className : x.tagName) || "?") + " → " + Math.round(r.right) + "px");
       });
-      const nut = [...el.querySelectorAll("button")];
-      return {
+      const kq = {
         thoRa: [...new Set(ra)].slice(0, 3),
         nutThap: nut.filter(b => b.getBoundingClientRect().height < 24)
                     .map(b => b.textContent.trim()).slice(0, 3),
-        // ô tick phải đủ to để chạm — 30 từ xếp lưới rất dễ bị bóp nhỏ
-        tickNho: [...el.querySelectorAll('input[type="checkbox"]')]
+        tickNho: [...document.querySelectorAll('#ac-tondong input[type="checkbox"]')]
                     .filter(c => c.getBoundingClientRect().width < 12).length,
-        tranNgang: document.documentElement.scrollWidth > w + 1
+        tranNgang: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
       };
+      document.getElementById("panel-root").innerHTML = "";
+      return kq;
     });
-    ghi(`admin.html @ ${rong}px — bảng "từ bị đẩy lùi" không vỡ`,
+    ghi(`admin.html @ ${rong}px — panel "từ quá hạn quá 3 ngày" không vỡ`,
         td.thoRa.length === 0 && td.nutThap.length === 0 && td.tickNho === 0 && !td.tranNgang,
         [td.thoRa.length ? "thò ra: " + td.thoRa.join(" · ") : "",
          td.nutThap.length ? "nút quá thấp: " + td.nutThap.join(",") : "",

@@ -468,7 +468,11 @@
         <div class="grid cols3" id="cfg-fields">
           <div class="cfg-item"><label>Khoảng ôn 5 bậc, ngày (1,3,7,14,30)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-intervals">
-            <div class="cfg-help">Mỗi từ có 5 bậc nhớ. Trả lời <b>đúng ở lần đầu tiên trong ngày</b> thì từ lên 1 bậc và ngày ôn kế tiếp = hôm nay + số ngày của bậc đó. Ví dụ 1,3,7,14,30: bậc 1 ôn lại sau 1 ngày, bậc 5 ôn lại sau 30 ngày. Trả lời sai → tụt về bậc 1, ôn lại ngày mai. Tăng các số này = học sinh gặp lại từ thưa hơn (nhẹ hơn nhưng dễ quên); giảm = ôn dày hơn.</div></div>
+            <div class="cfg-help">Mỗi từ có 5 bậc nhớ. Trả lời <b>đúng ở lần đầu tiên trong ngày</b> thì từ lên 1 bậc và ngày ôn kế tiếp = hôm nay + số ngày của bậc đó. Ví dụ 1,3,7,14,30: bậc 1 ôn lại sau 1 ngày, bậc 5 ôn lại sau 30 ngày.
+              <br><br><b>Trả lời sai thì tụt TẠM 1 bậc, không đổ về bậc 1.</b> Từ được hẹn lại <b>ngay hôm sau</b>. Hôm sau trả lời đúng thì nó <b>quay thẳng về bậc cũ</b>, coi như chưa từng tụt; vẫn sai thì tụt tiếp 1 bậc, lại hẹn hôm sau, cứ thế cho tới khi đúng hoặc chạm bậc 1.
+              <br>Ví dụ: từ đang ở bậc 5 → sai → xuống bậc 4, ôn lại ngày mai → đúng → <b>về lại bậc 5</b> và ôn sau 30 ngày. Nếu ngày mai vẫn sai → xuống bậc 3, ôn lại ngày kia → đúng → <b>vẫn về thẳng bậc 5</b> (mốc hồi luôn là bậc trước khi bắt đầu tụt).
+              <br><span class="muted">Trước tháng 08/2026 sai một câu là tụt thẳng về bậc 1 — một hôm mệt xoá sạch hàng tháng ôn tập, nên đã bỏ cách đó.</span>
+              <br><br>Tăng các số này = học sinh gặp lại từ thưa hơn (nhẹ hơn nhưng dễ quên); giảm = ôn dày hơn.</div></div>
 
           <div class="cfg-item"><label>Số lượt bài tập / bộ / ngày (3)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-rounds" type="number" min="1" max="10">
@@ -533,6 +537,23 @@
   <script src="js/engine3.js"></script>
   <script>
     requireAdmin();
+
+    // ⚠️ BỘ CỘT DÙNG CHUNG CHO KHOÁ ĐỆM "srs:all" — phải là MỘT hằng, không được
+    // gõ lại ở từng chỗ.
+    //
+    // LỖI THẬT ĐÃ GẶP (v83): bốn nơi cùng dùng khoá "srs:all", nhưng bộ đệm chỉ
+    // khoá theo TÊN chứ không theo danh sách cột — nơi nào chạy trước thì bản của
+    // nơi đó được dùng lại cho tất cả. Bốn nơi đều quên cột `id`, nên bảng "từ bị
+    // đẩy lùi" nhận mọi dòng có id = undefined. Ô tick lưu vào Set theo id, thành
+    // ra Set chỉ chứa đúng một phần tử `undefined`, mà MỌI ô tick đều thấy
+    // `has(undefined) === true` → tick một từ thì cả trăm từ của mọi học sinh cùng
+    // hiện dấu tick, trong khi thanh dưới vẫn ghi "1 từ đang chọn".
+    //
+    // `lapses` và `is_priority` cũng phải có: xepHangOnTap dùng chúng để quyết định
+    // từ nào được giữ lại trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang
+    // học sinh, và hai bên báo hai danh sách khác nhau cho cùng một em.
+    const SRS_ALL_COLS = "id,student_id,word_id,stage,correct_days,lapses,is_priority,is_retired,self_retired,next_review_date";
+
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
     // (thư mục → bộ) ở màn chi tiết học sinh. Khai báo ở ĐÂY để mọi hàm
@@ -995,7 +1016,7 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since14).order("id")),
         cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))
       ]);
@@ -1173,7 +1194,7 @@
       const [asg, qs, srsAll, catts, words, sts, cls, sets, dsNghia] = await Promise.all([
         fetchAll(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         _kemHetCau
           ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).neq("exercise_kind", "game").order("id"))
           : Promise.resolve(null),
@@ -1671,14 +1692,7 @@
         // Bảng "từ bị đẩy lùi" nằm ở khối riêng trên Tổng quan, không nằm trong
         // Trung tâm xử lý — nên phải trỏ thẳng, đừng để rơi vào nhánh dưới rồi
         // im lặng không làm gì (bấm mục ở chuông mà màn hình đứng yên).
-        if (block === "tondong") {
-          const p = document.getElementById("ac-tondong");
-          if (!p) return;
-          p.scrollIntoView({ behavior: "smooth", block: "center" });
-          p.style.outline = "2px solid var(--accent)";
-          setTimeout(() => p.style.outline = "", 1600);
-          return;
-        }
+        if (block === "tondong") return moBangTonDong();
         const d = document.querySelector(`#action-center details[data-key="ac:${block || "hs"}"]`);
         if (!d) return;
         d.open = true;
@@ -1784,66 +1798,106 @@
       return { ems, tongTu: ems.reduce((a, e) => a + e.n, 0), cap: CAP_ON_TAP };
     }
 
+    // Trang Tổng quan chỉ giữ MỘT lối vào gọn; bảng làm việc nằm trong panel
+    // trượt ra, giống "Giao thêm từ". Trải cả bảng ra Tổng quan thì với 5 em ·
+    // 153 từ nó dài hơn mọi thứ khác cộng lại, đẩy các khối bên dưới mất hút.
     function veTonDong() {
       const el = document.getElementById("ov-tondong");
       if (!el) return;
       const { ems, tongTu, cap } = _tonDong;
       if (!tongTu) { el.innerHTML = ""; return; }
-      const nChon = _tdChon.size;
       el.innerHTML = `
-        <div class="card td-panel" id="ac-tondong">
-          <div class="td-dau">
-            <b>🆘 ${tongTu} từ bị đẩy lùi khỏi buổi ôn</b>
-            <span class="muted">${ems.length} em · mỗi buổi tối đa ${cap} từ</span>
-          </div>
-          <p class="muted td-giai">Engine đã tự dồn những từ <b>yếu nhất</b> vào buổi ôn kế tiếp của em.
-             Số dưới đây là phần vượt quá ${cap} từ nên chưa vào buổi nào — không mất đi, nhưng cũng không tự hết.</p>
-          ${ems.map(e => `
-            <details class="td-em" data-key="td:${e.sid}">
-              <summary><b>${esc(e.ten)}</b> <span class="badge red">${e.n} từ</span>
-                <span class="muted">${e.bo.length} bộ</span></summary>
-              ${e.bo.map(b => `
-                <div class="td-bo">
-                  <label class="td-bo-dau">
-                    <input type="checkbox" onchange="tdTickBo('${b.setId}', this.checked)"
-                      ${b.tu.every(t => _tdChon.has(t.srsId)) ? "checked" : ""}>
-                    <b>${esc(b.title)}</b> <span class="muted">${b.tu.length} từ</span>
-                  </label>
-                  <div class="td-tu">${b.tu.map(t => `
-                    <label class="td-mot" title="quá hạn ${t.ov} ngày">
-                      <input type="checkbox" onchange="tdTick('${t.srsId}', this.checked)"
-                        ${_tdChon.has(t.srsId) ? "checked" : ""}>${esc(t.term)}</label>`).join("")}</div>
-                  ${b.asgId
-                    ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">📅 Dời hạn bộ này</button>`
-                    // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến
-                    // PG tưởng giao diện lỗi hoặc đi tìm nút ở chỗ khác.
-                    : `<div class="muted td-han" style="font-size:.8rem">Bộ này không có hạn nộp đang mở — không có gì để dời.</div>`}
-                </div>`).join("")}
-            </details>`).join("")}
-          <div class="td-cong-cu${nChon ? "" : " hidden"}">
-            <b>${nChon} từ đang chọn</b>
-            <span class="n-acts nhieu">
-              <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
-              <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
-              <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
-            </span>
-          </div>
-        </div>`;
+        <button class="rh-loi-vao od2" id="td-loivao" onclick="moBangTonDong()">
+          <span class="rlv-ico">🕒</span>
+          <span class="rlv-txt"><b>${tongTu} từ quá hạn quá 3 ngày chưa xếp được vào buổi nào</b>
+            <span class="muted">${ems.length} em · mỗi buổi ôn chỉ nhận tối đa ${cap} từ — bấm để xử lý</span></span>
+          <span class="rlv-go">›</span>
+        </button>`;
     }
 
-    // Tick từng từ / cả bộ. Giữ lựa chọn trong BIẾN chứ không hỏi lại DOM (mục 4.2):
-    // veTonDong() vẽ lại cả khối, đọc trạng thái từ ô tick sắp bị ghi đè thì luôn
-    // ra giá trị mặc định.
+    function moBangTonDong() {
+      if (!_tonDong.tongTu) return toast("Không còn từ nào đang chờ");
+      moPanel(`🕒 ${_tonDong.tongTu} từ quá hạn quá 3 ngày`, tdBangHtml(), { rong: true });
+      tdDongBoO();
+    }
+
+    function tdBangHtml() {
+      const { ems, cap } = _tonDong;
+      return `<div id="ac-tondong">
+        <p class="muted td-giai" style="margin-top:0">Engine đã tự dồn những từ <b>yếu nhất</b> vào
+           buổi ôn kế tiếp của em. Số dưới đây là phần vượt quá ${cap} từ nên chưa vào buổi nào —
+           không mất đi, nhưng cũng không tự hết.</p>
+        ${ems.map(e => `
+          <details class="td-em" data-key="td:${e.sid}">
+            <summary><b>${esc(e.ten)}</b> <span class="badge red">${e.n} từ</span>
+              <span class="muted">${e.bo.length} bộ</span></summary>
+            ${e.bo.map(b => `
+              <div class="td-bo">
+                <label class="td-bo-dau">
+                  <input type="checkbox" data-bo="${e.sid}|${b.setId}"
+                    onchange="tdTickBo('${e.sid}', '${b.setId}', this.checked)">
+                  <b>${esc(b.title)}</b> <span class="muted">${b.tu.length} từ</span>
+                </label>
+                <div class="td-tu">${b.tu.map(t => `
+                  <label class="td-mot" title="quá hạn ${t.ov} ngày">
+                    <input type="checkbox" data-srs="${t.srsId}"
+                      onchange="tdTick('${t.srsId}', this.checked)">${esc(t.term)}</label>`).join("")}</div>
+                ${b.asgId
+                  ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">📅 Dời hạn bộ này</button>`
+                  // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến
+                  // PG tưởng giao diện lỗi hoặc đi tìm nút ở chỗ khác.
+                  : `<div class="muted td-han" style="font-size:.8rem">Bộ này không có hạn nộp đang mở — không có gì để dời.</div>`}
+              </div>`).join("")}
+          </details>`).join("")}
+        <div class="td-cong-cu hidden">
+          <b>0 từ đang chọn</b>
+          <span class="n-acts nhieu">
+            <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
+            <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
+            <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
+          </span>
+        </div>
+      </div>`;
+    }
+
+    // ⚠️ TICK THÌ KHÔNG ĐƯỢC VẼ LẠI CẢ BẢNG.
+    // Trước đây mỗi lần tick đều gọi veTonDong() dựng lại innerHTML — mọi <details>
+    // đang mở bị đóng sập ngay dưới tay PG, đang xem tới đâu mất tới đó. Danh sách
+    // này có em 121 từ trong 14 bộ, mở lại từng cái là không dùng được.
+    // Giờ chỉ sửa đúng những ô tick liên quan + con số ở thanh dưới.
     function tdTick(srsId, on) {
       on ? _tdChon.add(srsId) : _tdChon.delete(srsId);
-      veTonDong();
+      tdDongBoO();
     }
-    function tdTickBo(setId, on) {
-      _tonDong.ems.forEach(e => e.bo.filter(b => b.setId === setId)
-        .forEach(b => b.tu.forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId))));
-      veTonDong();
+    // Tick cả một bộ CỦA MỘT EM. Phải có cả sid: trước đây chỉ lọc theo setId nên
+    // một bộ được giao cho nhiều em thì tick bộ đó ở em này kéo theo mọi em khác.
+    function tdTickBo(sid, setId, on) {
+      const em = _tonDong.ems.find(e => e.sid === sid);
+      if (!em) return;
+      (em.bo.find(b => b.setId === setId)?.tu || [])
+        .forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId));
+      tdDongBoO();
     }
-    function tdBoChon() { _tdChon.clear(); veTonDong(); }
+    function tdBoChon() { _tdChon.clear(); tdDongBoO(); }
+
+    // Đồng bộ DOM với _tdChon mà không dựng lại khối nào.
+    // Nguồn sự thật vẫn là _tdChon (biến), không phải ô tick trên màn hình (mục 4.2).
+    function tdDongBoO() {
+      document.querySelectorAll("#ac-tondong input[data-srs]").forEach(o => {
+        o.checked = _tdChon.has(o.dataset.srs);
+      });
+      // ô tick của bộ: chỉ tick khi MỌI từ trong bộ đó đều đang được chọn
+      _tonDong.ems.forEach(e => e.bo.forEach(b => {
+        const o = document.querySelector(`#ac-tondong input[data-bo="${e.sid}|${b.setId}"]`);
+        if (o) o.checked = b.tu.length > 0 && b.tu.every(t => _tdChon.has(t.srsId));
+      }));
+      const thanh = document.querySelector("#ac-tondong .td-cong-cu");
+      if (thanh) {
+        thanh.classList.toggle("hidden", _tdChon.size === 0);
+        const n = thanh.querySelector("b");
+        if (n) n.textContent = `${_tdChon.size} từ đang chọn`;
+      }
+    }
 
     // ⏭ BỎ QUA — đẩy hẹn ôn sang 1 tuần, KHÔNG bỏ từ.
     // PG nói rõ: "bỏ qua (chứ không phải bỏ từ)". Từ vẫn ở trong lịch ôn, vẫn tính
@@ -1856,7 +1910,7 @@
         .update({ next_review_date: addDaysStr(7) }).in("id", ids);
       if (error) return toast("Không lưu được: " + error.message, true);
       toast(`Đã dời ${ids.length} từ sang tuần sau`);
-      _tdChon.clear(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
+      _tdChon.clear(); dongPanel(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
     }
     // 🙋 DUYỆT BỎ TỪ — thôi hẳn, không đòi em học nữa.
     async function tdDuyetBo() {
@@ -1868,7 +1922,7 @@
         .update({ is_retired: true, self_retired: false }).in("id", ids);
       if (error) return toast("Không bỏ được: " + error.message, true);
       toast(`Đã bỏ ${ids.length} từ`);
-      _tdChon.clear(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
+      _tdChon.clear(); dongPanel(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
     }
 
     function renderNotifications() {
@@ -2039,7 +2093,7 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*").order("id")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
         cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id")),
         // Lượt ĐẦU NGÀY theo từng từ — cần để tính mức nhớ rồi áp ngưỡng mềm 75%.
@@ -4779,7 +4833,7 @@
       const [cls, sts, srs, atts, fods] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since).order("id")),
         // Lượt ĐẦU NGÀY theo từng từ — cần để tính "mức nhớ" rồi áp ngưỡng mềm
         // 75%. Không có nó thì phải dùng chuẩn chặt (bậc 5 + đủ ngày đúng), vốn
@@ -5691,6 +5745,12 @@
     function chonTheoDs(ids, on) {
       if (!ids.length) return;
       ids.forEach(id => on ? selected.add(id) : selected.delete(id));
+      // ⚠️ PHẢI gọi updateSelCount(). Thiếu nó thì tick cả bộ / cả thư mục có thêm
+      // từ vào `selected` thật, nhưng thanh công cụ nổi ở đáy KHÔNG hiện ra và con
+      // số "Đã chọn: N từ" không nhúc nhích — PG tick cả bộ rồi ngồi tìm nút, tưởng
+      // ô tick hỏng. Tick MỘT từ thì lại chạy qua toggleSel() vốn có gọi, nên lỗi
+      // chỉ xuất hiện ở đúng đường tick hàng loạt.
+      updateSelCount();
       renderDetail();
     }
     window.chonBo = (sid, on) =>

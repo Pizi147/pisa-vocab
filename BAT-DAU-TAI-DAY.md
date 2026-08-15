@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 375 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 384 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**375 phép thử, phải đạt 375/375.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**384 phép thử, phải đạt 384/384.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 375 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 384 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -99,9 +99,27 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 mặc định. Giữ trạng thái trong **biến**, không hỏi DOM.
 
 ### 4.3. Thêm/bớt ô trong lưới thì phải sửa `grid-template-columns`
-`.stu-row` (dòng học sinh) và `.gt-dong` (panel giao từ) dùng CSS Grid với số cột cố định.
-Thêm một `<span>` vào template mà quên sửa CSS → ô cuối rớt xuống dòng dưới.
-Có phép thử canh việc này.
+`.stu-row` (dòng học sinh), `.gt-dong` (panel giao từ) và `.set-sum` (dòng bộ ở Tiến độ)
+dùng CSS Grid với số cột cố định. Thêm một `<span>` vào template mà quên sửa CSS → ô cuối
+rớt xuống dòng dưới. Có phép thử canh cả ba.
+
+⚠️ **`<details><summary>` thì `::before` (mũi tên ▸) CŨNG LÀ MỘT Ô LƯỚI** nhưng không nằm
+trong `.children` — đếm bằng `children.length` là thiếu đúng một ô. Đây là chỗ đã nổ thật:
+v79 chèn ô tick vào `.set-sum` mà chỉ khai 5 cột cho 6 ô, thanh % rớt xuống hàng dưới suốt
+từ đó tới v84 mà không phép thử nào kêu.
+
+### 4.3b. Cùng một khoá bộ đệm thì PHẢI lấy cùng bộ cột
+`cachedFetchAll` chỉ khoá theo **TÊN**, không theo danh sách cột — nơi nào chạy trước thì
+bản của nơi đó được dùng lại cho tất cả.
+
+Đã nổ hai lần. Lần hai (v83): bốn nơi dùng `"srs:all"` đều quên cột **`id`**, nên bảng "từ
+quá hạn quá 3 ngày" nhận mọi dòng có `id = undefined`. Ô tick lưu vào `Set` theo id → Set
+chỉ có đúng một phần tử `undefined`, mà **mọi** ô tick đều thấy `has(undefined) === true`
+→ tick một từ thì cả trăm từ của mọi học sinh cùng hiện dấu tick, trong khi thanh dưới vẫn
+ghi "1 từ đang chọn".
+
+Nay gom về hằng `SRS_ALL_COLS`. Có phép thử so bộ cột theo từng khoá, và nó **tra được cả
+hằng** chứ không chỉ chuỗi viết thẳng.
 
 ### 4.4. Không đặt `overflow` lên cha của menu thả xuống
 CSS không cho `overflow-x: auto` đi cùng `overflow-y: visible` — trình duyệt ép cả hai
@@ -352,6 +370,21 @@ sinh **không được** có nút bỏ hẳn. Có phép thử canh cả ba đi�
 đúng hàm trang học sinh dùng. Hai nơi tính riêng thì sớm muộn cũng lệch, mà lệch kiểu
 này thì PG thấy "63 từ" còn em thấy con số khác, không ai biết bên nào đúng.
 
+⚠️ **Cả hai trang đều mở bằng PANEL TRƯỢT**, trang chỉ giữ một lối vào gọn. Trải cả bảng
+ra trang thì với 5 em · 153 từ nó dài hơn mọi thứ khác cộng lại.
+
+⚠️ **Tick thì KHÔNG được vẽ lại cả bảng.** `tdTick`/`tdTickBo` chỉ sửa đúng những ô liên
+quan (`tdDongBoO`). Vẽ lại `innerHTML` làm mọi `<details>` đang mở **đóng sập ngay dưới
+tay PG** — em 121 từ trong 14 bộ thì không dùng nổi. Có phép thử canh.
+
+⚠️ `tdTickBo` phải nhận **cả `sid` lẫn `setId`**. Lọc theo mỗi `setId` thì một bộ giao cho
+nhiều em sẽ bị tick lây sang mọi em. Có phép thử canh.
+
+⚠️ **"Học tiếp" bên học sinh phải đặt `is_priority`, KHÔNG kéo `next_review_date` về hôm
+nay.** Kéo về hôm nay là vô tác dụng: buổi ôn xếp theo số ngày quá hạn giảm dần, nên từ vừa
+kéo về (quá hạn 0 ngày) rơi xuống cuối và vẫn nằm ngoài trần 50 — em bấm mà từ không nhúc
+nhích. Có phép thử canh.
+
 ### 4.5p. Sai một lần thì TỤT TẠM, không đổ sập (PG chốt 08/2026)
 Trước v83, trả lời sai là `stage = 1` — từ bậc 5 rơi thẳng về bậc 1. Một hôm mệt là
 xoá sạch hàng tháng ôn tập của em.
@@ -569,7 +602,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 375/375)
+    node kiem-thu/kiem-thu.js         (phải 384/384)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép

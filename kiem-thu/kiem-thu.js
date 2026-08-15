@@ -792,6 +792,39 @@ HARD.unref && HARD.unref();
     return soO === soCot ? true
       : `${soO} ô (kể cả ▸) nhưng CSS khai báo ${soCot} cột → ô cuối rớt xuống hàng dưới`;
   });
+  // ---- Tick cả bộ / cả thư mục ở màn Tiến độ (lỗi PG báo, ảnh 3+4) ----
+  check("Tiến độ: tick cả BỘ phải hiện thanh công cụ và cộng đúng số từ", () => {
+    const r = A.win.eval(`(function(){
+      boChonHet();
+      const bo = (cur.rows || []).filter(r => r.set_id === "set1");
+      if (!bo.length) return "khong co tu nao trong set1 de thu";
+      chonBo("set1", true);
+      if (selected.size !== bo.length) return "chon " + selected.size + " tu, dang le " + bo.length;
+      const thanh = document.getElementById("word-bulk-bar");
+      if (!thanh || thanh.classList.contains("hidden")) return "thanh cong cu van an — tick ca bo nhu khong lam gi";
+      const o = document.getElementById("sel-count");
+      if (!o || o.textContent !== String(bo.length)) return "con so ghi '" + (o && o.textContent) + "', dang le " + bo.length;
+      boChonHet();
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("Tiến độ: tick THÊM một bộ nữa thì con số phải TĂNG", () => {
+    const r = A.win.eval(`(function(){
+      boChonHet();
+      const a = (cur.rows || []).filter(r => r.set_id === "set1").length;
+      const b = (cur.rows || []).filter(r => r.set_id === "set2").length;
+      if (!a || !b) return "thieu du lieu hai bo de thu";
+      chonBo("set1", true);
+      const truoc = selected.size;
+      chonBo("set2", true);
+      const sau = selected.size;
+      boChonHet();
+      return sau === truoc + b ? "OK" : "tu " + truoc + " len " + sau + ", dang le len " + (truoc + b);
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   check("admin: từ chờ duyệt được đẩy lên TRƯỚC các từ đã học", () => {
     const rows = [...ad.querySelectorAll("#dt-body .word-row")];
     if (!rows.length) return "không có dòng từ nào";
@@ -1107,8 +1140,13 @@ HARD.unref && HARD.unref();
 
   await check("Tổng quan: bảng từ bị đẩy lùi hiện ra, phân theo BỘ, có ô tick", () =>
     voiTonDong(() => {
-      const p = ad.querySelector("#ov-tondong #ac-tondong");
-      if (!p) return "không vẽ được bảng";
+      // Tổng quan chỉ có LỐI VÀO; bảng nằm trong panel trượt ra.
+      const loiVao = ad.querySelector("#ov-tondong #td-loivao");
+      if (!loiVao) return "không có lối vào ở Tổng quan";
+      if (ad.querySelector("#ov-tondong .td-em")) return "vẫn trải cả bảng ra Tổng quan";
+      A.win.eval("moBangTonDong()");
+      const p = ad.querySelector("#panel-root #ac-tondong");
+      if (!p) return "bấm lối vào không mở được panel";
       const em = p.querySelectorAll(".td-em");
       if (em.length !== 1) return `có ${em.length} em trong bảng, đáng lẽ 1`;
       if (!p.querySelector(".td-bo")) return "không phân theo bộ từ";
@@ -1118,17 +1156,21 @@ HARD.unref && HARD.unref();
       // Đọc THẲNG badge chứ không dò chuỗi trong textContent: "5 từ" cũng khớp
       // với "55 từ", nên phép thử sẽ đạt cả khi con số sai.
       const badge = p.querySelector(".td-em .badge");
-      if (!badge) return "không có badge số từ";
+      if (!badge) { A.win.eval("dongPanel()"); return "không có badge số từ"; }
       if (badge.textContent.trim() !== "5 từ") return "badge ghi \"" + badge.textContent.trim() + "\", đáng lẽ \"5 từ\"";
       // và phải là từ của bộ set2 (những từ DỄ nhất), không phải bộ set1
-      return /IELTS Society/.test(p.textContent) ? true : "đẩy lùi nhầm bộ — đáng lẽ là bộ toàn từ dễ";
+      const ok = /IELTS Society/.test(p.textContent);
+      A.win.eval("dongPanel()");
+      return ok ? true : "đẩy lùi nhầm bộ — đáng lẽ là bộ toàn từ dễ";
     }));
 
   await check("Tổng quan: bảng có đủ 3 công cụ, và 'bỏ qua' KHÔNG phải bỏ từ", () =>
     voiTonDong(() => {
-      const p = ad.querySelector("#ov-tondong #ac-tondong");
-      if (!p) return "không vẽ được bảng";
+      A.win.eval("moBangTonDong()");
+      const p = ad.querySelector("#panel-root #ac-tondong");
+      if (!p) return "không mở được panel";
       const txt = p.textContent;
+      A.win.eval("dongPanel()");
       for (const can of ["Dời hạn", "Bỏ qua", "Duyệt bỏ từ"])
         if (!txt.includes(can)) return "thiếu công cụ: " + can;
       // ⚠️ PG nói rõ "bỏ qua (chứ không phải bỏ từ)" — tdBoQua chỉ được dời hẹn ôn.
@@ -1152,6 +1194,62 @@ HARD.unref && HARD.unref();
       })()`);
       return r === "OK" ? true : r;
     }));
+
+  // ---- Hai lỗi PG báo khi dùng thật (ảnh 1 và 2) ----
+  const dungBangGia = `
+    _tonDong = { cap: 50, tongTu: 4, ems: [
+      { sid: "sA", ten: "Em A", n: 2, bo: [{ setId: "set1", title: "Bộ 1", asgId: null,
+        tu: [{ srsId: "a1", term: "alpha", ov: 5 }, { srsId: "a2", term: "beta", ov: 5 }] }] },
+      { sid: "sB", ten: "Em B", n: 2, bo: [{ setId: "set1", title: "Bộ 1", asgId: null,
+        tu: [{ srsId: "b1", term: "gamma", ov: 5 }, { srsId: "b2", term: "delta", ov: 5 }] }] }
+    ]};
+    tdBoChon(); veTonDong(); moBangTonDong();`;
+
+  check("bảng đẩy lùi: tick cả bộ của MỘT em không được lan sang em khác", () => {
+    const r = A.win.eval(`(function(){
+      ${dungBangGia}
+      tdTickBo("sA", "set1", true);
+      const chon = [..._tdChon].sort().join(",");
+      if (chon !== "a1,a2") return "chon [" + chon + "], dang le [a1,a2] — da lan sang em khac";
+      // và trên màn hình cũng phải chỉ có 2 ô được tick
+      const tick = [...document.querySelectorAll("#ac-tondong input[data-srs]")]
+        .filter(o => o.checked).map(o => o.dataset.srs).sort().join(",");
+      dongPanel();
+      return tick === "a1,a2" ? "OK" : "tren man hinh tick [" + tick + "]";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("bảng đẩy lùi: số ở thanh dưới phải KHỚP số ô đang tick", () => {
+    // Lỗi thật: srs:all thiếu cột id → mọi srsId là undefined → Set chỉ có 1 phần
+    // tử nhưng MỌI ô tick đều thấy has(undefined) = true. Màn hình tick hết,
+    // thanh dưới ghi "1 từ đang chọn".
+    const r = A.win.eval(`(function(){
+      ${dungBangGia}
+      tdTick("a1", true);
+      const tick = [...document.querySelectorAll("#ac-tondong input[data-srs]")].filter(o => o.checked).length;
+      const ghi = document.querySelector("#ac-tondong .td-cong-cu b").textContent;
+      dongPanel();
+      if (tick !== 1) return tick + " o duoc tick, dang le 1";
+      return /^1 từ/.test(ghi) ? "OK" : "thanh duoi ghi '" + ghi + "'";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("bảng đẩy lùi: tick MỘT từ không được làm sập danh sách đang mở", () => {
+    // PG: "mỗi lần bấm tick vào bất kì từ nào, danh sách tự collapse lại".
+    const r = A.win.eval(`(function(){
+      ${dungBangGia}
+      const d = document.querySelector("#ac-tondong details.td-em");
+      if (!d) return "khong dung duoc bang";
+      d.open = true;
+      tdTick("a1", true);
+      const conMo = document.querySelector("#ac-tondong details.td-em")?.open;
+      const giuTick = document.querySelector('#ac-tondong input[data-srs="a1"]')?.checked;
+      dongPanel();
+      if (!conMo) return "danh sach bi dong sap sau khi tick";
+      return giuTick ? "OK" : "tick xong ma o do khong con dau tick";
+    })()`);
+    return r === "OK" ? true : r;
+  });
 
   check("chuông: việc chỉ còn thủ tục thì đóng được NGAY tại chuông", () => {
     if (!/n\.act \?/.test(A.src)) return "chuông chưa hỗ trợ nút xử lý tại chỗ";
@@ -1286,31 +1384,68 @@ HARD.unref && HARD.unref();
   // ---- Em phải BIẾT mình còn từ nằm ngoài buổi ôn ----
   // Không hiện thì em làm hết buổi hôm nay, thấy "🎉 xong rồi" và tưởng đã trả
   // hết nợ — trong khi vẫn còn hàng chục từ chờ ngoài. Hôm sau lại thế.
-  check("học sinh: từ bị đẩy lùi hiện ra, mỗi từ có 2 lựa chọn", () => {
+  const bkThu = () => `{ cap: 50, hoanLai: [
+    { id: "w1", term: "adapt",   set_id: "set1", _ov: 9, _srs: { id: "r1" } },
+    { id: "w2", term: "deplete", set_id: "set1", _ov: 7, _srs: { id: "r2" } } ] }`;
+
+  check("học sinh: trang chủ chỉ có LỐI VÀO gọn, không trải danh sách ra", () => {
     const r = S.win.eval(`(function(){
-      veTonDongHS({ cap: 50, hoanLai: [
-        { id: "w1", term: "adapt",   _srs: { id: "r1" } },
-        { id: "w2", term: "deplete", _srs: { id: "r2" } } ] });
-      const el = document.getElementById("hs-tondong");
-      if (!el || !el.textContent.trim()) return "khong ve ra gi";
-      if (el.querySelectorAll(".td-mot").length !== 2) return "khong liet ke du 2 tu";
-      const chu = el.textContent;
-      if (!chu.includes("Học tiếp")) return "thieu lua chon hoc tiep";
-      if (!chu.includes("Để tuần sau")) return "thieu lua chon de tuan sau";
-      // ⚠️ Bỏ hẳn một từ là quyền của thầy/cô (duyệt bỏ từ ở trang quản trị),
-      // không phải quyền của em. Có nút đó ở đây là em tự xoá sạch bài phải học.
-      if (/[Bb]ỏ hẳn|[Bb]ỏ từ|[Xx]oá từ/.test(chu)) return "em tu bo han duoc tu — khong duoc phep";
+      veLoiVaoTonDongHS(${bkThu()});
+      const nut = document.getElementById("hs-tondong-loivao");
+      if (!nut) return "khong co loi vao";
+      if (nut.classList.contains("hidden")) return "co 2 tu ma loi vao van an";
+      if (!/2 từ/.test(nut.textContent)) return "loi vao khong noi so tu: " + nut.textContent.trim();
+      // trang chủ KHÔNG được chứa nút của từng từ — đó là thứ đã trải kín màn hình
+      if (/Học tiếp|Để tuần sau/.test(document.getElementById("view-home").textContent))
+        return "van trai danh sach tu ra trang chu";
       return "OK";
     })()`);
     return r === "OK" ? true : r;
   });
-  check("học sinh: hết từ bị đẩy lùi thì khối đó biến mất hẳn", () => {
+  check("học sinh: mở panel thì gom theo BỘ, mỗi từ một dòng có 2 lựa chọn", () => {
     const r = S.win.eval(`(function(){
-      veTonDongHS({ cap: 50, hoanLai: [] });
-      const el = document.getElementById("hs-tondong");
-      return el && el.innerHTML.trim() === "" ? "OK" : "van con khoi rong nam lai";
+      veLoiVaoTonDongHS(${bkThu()});
+      moBangTonDongHS();
+      const p = document.querySelector("#panel-root .panel-truot");
+      if (!p) return "khong mo duoc panel";
+      if (!p.querySelector("details.td-em")) return "khong gom theo bo";
+      const dong = p.querySelectorAll(".hs-td-dong");
+      if (dong.length !== 2) return "co " + dong.length + " dong, dang le 2";
+      const chu = p.textContent;
+      if (!chu.includes("Học tiếp")) return "thieu lua chon hoc tiep";
+      if (!chu.includes("Để tuần sau")) return "thieu lua chon de tuan sau";
+      // ⚠️ Bỏ hẳn một từ là quyền của thầy/cô, không phải quyền của em.
+      if (/[Bb]ỏ hẳn|[Bb]ỏ từ|[Xx]oá từ/.test(chu)) return "em tu bo han duoc tu — khong duoc phep";
+      // phải nói rõ em CẦN LÀM GÌ, không chỉ báo con số
+      if (!/Em cần làm gì/.test(chu)) return "khong giai thich em can lam gi";
+      dongPanelHS();
+      return "OK";
     })()`);
     return r === "OK" ? true : r;
+  });
+  check("học sinh: hết từ quá hạn thì lối vào biến mất hẳn", () => {
+    const r = S.win.eval(`(function(){
+      veLoiVaoTonDongHS({ cap: 50, hoanLai: [] });
+      const nut = document.getElementById("hs-tondong-loivao");
+      return nut && nut.classList.contains("hidden") ? "OK" : "loi vao van con nam lai";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("học sinh: 'Học tiếp' phải ĐÁNH DẤU ƯU TIÊN, không chỉ kéo ngày về hôm nay", () => {
+    // Kéo ngày về hôm nay là VÔ TÁC DỤNG: buổi ôn xếp theo số ngày quá hạn giảm
+    // dần, nên từ vừa kéo về (quá hạn 0 ngày) rơi xuống cuối, vẫn ngoài trần 50.
+    const m = S.src.match(/async function hsHocTiep[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được hsHocTiep";
+    if (!/is_priority: true/.test(m[0])) return "không đặt is_priority — em bấm mà từ vẫn nằm nguyên chỗ cũ";
+    if (/next_review_date/.test(m[0])) return "vẫn kéo ngày về hôm nay, đúng cách làm đã hỏng";
+    return /\{ error \}/.test(m[0]) ? true : "không hứng error (mục 4.7)";
+  });
+  check("học sinh: khối này KHÔNG được chết theo phần vẽ phía trên", () => {
+    // Trước đây vẽ ở cuối renderReviewBuckets: một lỗi ở bất kỳ đoạn nào phía trên
+    // là danh sách biến mất hoàn toàn mà không có thông báo nào.
+    const m = S.src.match(/function veLoiVaoTonDongHS[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được veLoiVaoTonDongHS";
+    return /try \{[\s\S]*catch/.test(m[0]) ? true : "không tự bọc try — lỗi lẻ làm mất sạch danh sách";
   });
   check("học sinh: 'để tuần sau' KHÔNG hạ bậc và KHÔNG bỏ từ", () => {
     // Em chưa trả lời sai câu nào — hạ bậc ở đây là phạt em vì đã chủ động sắp
@@ -2355,6 +2490,17 @@ HARD.unref && HARD.unref();
     if (/Thử thách/.test(t)) return "vẫn còn mục Thử thách riêng — phải ngầm mới đúng";
     return /Ôn tập|Quá hạn|không còn từ|ôn xong|mục/i.test(t)
       ? true : `nội dung lạ: ${t.slice(0, 60)}`;
+  });
+  check("phần giải thích tham số phải khớp thuật toán bậc đang chạy", () => {
+    // Bảng Cài đặt là thứ PG đọc để hiểu hệ thống. Mô tả sai còn tệ hơn không có:
+    // PG chỉnh tham số dựa trên một cơ chế không còn tồn tại.
+    const m = A.src.match(/cfg-help">Mỗi từ có 5 bậc nhớ[\s\S]*?<\/div>/);
+    if (!m) return "không đọc được phần giải thích khoảng ôn";
+    if (/tụt về bậc 1, ôn lại ngày mai/.test(m[0]))
+      return "vẫn mô tả cách CŨ (sai là đổ thẳng về bậc 1)";
+    if (!/tụt TẠM 1 bậc|tụt <b>TẠM|tụt TẠM/.test(m[0])) return "không nói rõ là tụt TẠM 1 bậc";
+    if (!/quay thẳng về bậc cũ|về lại bậc/.test(m[0])) return "không nói tới việc hồi bậc";
+    return true;
   });
   check("sai một lần: tụt ĐÚNG 1 bậc và hẹn lại ngay hôm sau, không đổ về bậc 1", () => {
     const r = S.win.eval(`(function(){
@@ -3770,9 +3916,16 @@ HARD.unref && HARD.unref();
     // báo "0% đúng" cho MỌI em, mà không có lỗi JS nào để lần ra.
     const theoKhoa = {};
     for (const src of [A.src, S.src]) {
+      // Bộ cột có thể viết thẳng ("a,b,c") HOẶC là một hằng dùng chung
+      // (const SRS_ALL_COLS = "a,b,c"). Không tra được hằng thì phép thử hoá mù
+      // đúng lúc mã đang làm điều AN TOÀN hơn là gom về một chỗ — nên phải tra.
+      const hang = {};
+      for (const h of src.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*"([^"]*)"/g)) hang[h[1]] = h[2];
       // bắt cả trường hợp select nằm ở dòng dưới
-      for (const m of src.matchAll(/cachedFetchAll\(\s*"([^"]+)"[\s\S]{0,200}?\.select\(\s*"([^"]*)"/g)) {
-        const [, khoa, cot] = m;
+      for (const m of src.matchAll(/cachedFetchAll\(\s*"([^"]+)"[\s\S]{0,200}?\.select\(\s*(?:"([^"]*)"|([A-Za-z_$][\w$]*))/g)) {
+        const [, khoa, cotChuoi, cotHang] = m;
+        const cot = cotChuoi !== undefined ? cotChuoi : hang[cotHang];
+        if (cot === undefined) return `khoá "${khoa}" lấy cột từ ${cotHang} mà không tra được giá trị`;
         const chuan = cot.split(",").map(x => x.trim()).sort().join(",");
         (theoKhoa[khoa] = theoKhoa[khoa] || new Set()).add(chuan);
       }

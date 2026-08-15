@@ -54,9 +54,17 @@
           <span class="muted" id="due-sum-line"></span></span>
         <span class="rlv-go">›</span>
       </button>
-      <!-- 🆘 Từ bị đẩy lùi: quá 50 từ thì phần thừa không vào buổi nào cả. Phải nói
-           cho em biết, nếu không em học xong buổi hôm nay và tưởng đã hết nợ. -->
-      <div id="hs-tondong"></div>
+      <!-- Từ quá hạn quá 3 ngày mà chưa xếp được vào buổi nào (quá trần 50 từ).
+           Chỉ là MỘT lối vào gọn — danh sách nằm trong panel trượt ra, giống
+           "Giao thêm từ" bên trang quản trị. Trước đây trải thẳng ra trang chủ:
+           46 từ × 2 nút thành một mảng nút dàn kín màn hình, em không biết nhìn
+           vào đâu, mà cũng đẩy mọi thứ khác tụt xuống dưới. -->
+      <button class="rh-loi-vao hidden" id="hs-tondong-loivao" onclick="moBangTonDongHS()">
+        <span class="rlv-ico">🕒</span>
+        <span class="rlv-txt"><b id="hs-tondong-tieude">Từ quá hạn quá 3 ngày</b>
+          <span class="muted" id="hs-tondong-dong"></span></span>
+        <span class="rlv-go">›</span>
+      </button>
 
       <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
       <div id="due-summary" class="hidden"></div>
@@ -168,6 +176,7 @@
   </div>
 
   <div id="modal-root"></div>
+  <div id="panel-root"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
@@ -684,61 +693,130 @@
         : "không còn từ nào";
       if (cont) cont.innerHTML = "";
       if (actions) actions.innerHTML = "";
-      veTonDongHS(bk);
+      veLoiVaoTonDongHS(bk);
     }
 
-    // ---------------- TỪ BỊ ĐẨY LÙI (phía học sinh) ----------------
+    // ---------------- TỪ QUÁ HẠN QUÁ 3 NGÀY (phía học sinh) ----------------
     // Mỗi buổi ôn nhận tối đa 50 từ; phần vượt trần không vào buổi nào.
     //
-    // Vì sao phải hiện cho em thấy: không hiện thì em làm hết buổi hôm nay, thấy
-    // "🎉 xong rồi" và tưởng đã trả hết nợ — trong khi vẫn còn hàng chục từ nằm
-    // ngoài. Hôm sau lại thế. Em không bao giờ biết mình đang nợ bao nhiêu.
+    // Vì sao phải cho em thấy: không hiện thì em làm hết buổi hôm nay, thấy
+    // "🎉 xong rồi" và tưởng đã trả hết nợ — trong khi vẫn còn hàng chục từ chờ
+    // ngoài. Hôm sau lại thế, và em không bao giờ biết mình đang nợ bao nhiêu.
     //
-    // Hai lựa chọn cho mỗi từ, cố ý KHÔNG có lựa chọn "bỏ hẳn": bỏ hẳn là quyền
-    // của thầy/cô (duyệt bỏ từ ở trang quản trị), không phải quyền của em.
-    function veTonDongHS(bk) {
-      const el = document.getElementById("hs-tondong");
-      if (!el) return;
-      const ds = (bk && bk.hoanLai) || [];
-      if (!ds.length) { el.innerHTML = ""; return; }
-      el.innerHTML = `
-        <div class="card td-panel">
-          <div class="td-dau"><b>🆘 Còn ${ds.length} từ chưa xếp được vào buổi nào</b></div>
-          <p class="muted td-giai">Mỗi buổi ôn chỉ nhận tối đa ${bk.cap} từ để em không bị ngợp.
-             Số từ dưới đây đang chờ ngoài hàng — em chọn <b>học tiếp</b> để đưa vào buổi kế tiếp,
-             hoặc <b>để tuần sau</b> nếu hôm nay đã đủ mệt.</p>
-          <div class="td-tu">${ds.map(w => `
-            <span class="td-mot" data-tu="${esc(w.id)}">
-              <b>${esc(w.term || "?")}</b>
-              <button class="btn-sm" onclick="hsHocTiep('${esc(w._srs.id)}')">Học tiếp</button>
-              <button class="btn-sm btn-ghost" onclick="hsDeTuanSau('${esc(w._srs.id)}')">Để tuần sau</button>
-            </span>`).join("")}</div>
-        </div>`;
+    // Chỉ để MỘT lối vào ở trang chủ, danh sách nằm trong panel trượt ra.
+    let _tonDongHS = [];
+
+    // ⚠️ Tách khỏi renderReviewBuckets và tự bọc try. Trước đây khối này vẽ ở cuối
+    // renderReviewBuckets, nên chỉ cần một lỗi ở bất kỳ đoạn nào phía trên (mạng
+    // chập, một bộ thiếu dữ liệu) là cả hàm dừng giữa chừng và danh sách BIẾN MẤT
+    // HOÀN TOÀN mà không có thông báo nào — đúng thứ đã gặp sau khi bấm vài nút
+    // rồi tải lại trang.
+    function veLoiVaoTonDongHS(bk) {
+      const nut = document.getElementById("hs-tondong-loivao");
+      if (!nut) return;
+      try {
+        _tonDongHS = (bk && bk.hoanLai) || [];
+        nut.classList.toggle("hidden", _tonDongHS.length === 0);
+        const dong = document.getElementById("hs-tondong-dong");
+        if (dong) dong.textContent = _tonDongHS.length
+          ? `${_tonDongHS.length} từ chưa xếp được vào buổi nào — bấm để chọn xử lý`
+          : "";
+      } catch (e) {
+        nut.classList.add("hidden");
+        console.warn("veLoiVaoTonDongHS:", e);
+      }
     }
-    // Đưa về hôm nay → từ chen vào buổi ôn kế tiếp.
+
+    function moBangTonDongHS() {
+      if (!_tonDongHS.length) return;
+      // Gom theo BỘ và gập sẵn: 46 từ trải phẳng thì em nhìn không ra đâu vào đâu.
+      const tenBo = {};
+      (mySets || []).forEach(b => tenBo[b.id] = b.title);
+      const theoBo = {};
+      _tonDongHS.forEach(w => {
+        const k = w.set_id || "__khac";
+        (theoBo[k] = theoBo[k] || []).push(w);
+      });
+      const ds = Object.entries(theoBo).sort((a, z) => z[1].length - a[1].length);
+      moPanelHS(`🕒 ${_tonDongHS.length} từ quá hạn quá 3 ngày`, `
+        <p class="muted" style="margin-top:0">Đây là những từ em đã quá hạn ôn <b>hơn 3 ngày</b>.
+           Mỗi buổi ôn chỉ nhận tối đa <b>50 từ</b> để em không bị ngợp, nên số này đang
+           <b>chờ ngoài hàng</b> — chúng không mất đi, nhưng cũng không tự hết.</p>
+        <p class="muted"><b>Em cần làm gì:</b> với mỗi từ, chọn <b>Học tiếp</b> để đưa nó lên
+           đầu buổi ôn kế tiếp, hoặc <b>Để tuần sau</b> nếu hôm nay đã đủ mệt. Chưa chọn gì
+           thì từ vẫn nằm đó và sẽ tự vào buổi ôn khi có chỗ trống.</p>
+        ${ds.map(([sid, tu], i) => `
+          <details class="td-em"${i === 0 ? " open" : ""}>
+            <summary><b>${esc(tenBo[sid] || "Bộ khác")}</b>
+              <span class="badge red">${tu.length} từ</span></summary>
+            <div class="hs-td-ds">${tu.map(w => `
+              <div class="hs-td-dong" id="hstd-${esc(w._srs.id)}">
+                <b class="hs-td-tu">${esc(w.term || "?")}</b>
+                <span class="muted hs-td-han">quá hạn ${w._ov} ngày</span>
+                <span class="hs-td-nut">
+                  <button class="btn-sm" onclick="hsHocTiep('${esc(w._srs.id)}')">Học tiếp</button>
+                  <button class="btn-sm btn-ghost" onclick="hsDeTuanSau('${esc(w._srs.id)}')">Để tuần sau</button>
+                </span>
+              </div>`).join("")}</div>
+          </details>`).join("")}`, { rong: true });
+    }
+
+    // Panel trượt cho trang học sinh. Dùng lại đúng bộ class .panel-* trong
+    // style.css mà trang quản trị đang dùng — một kiểu dáng, không dựng bản thứ hai.
+    function moPanelHS(tieuDe, noiDung, opts = {}) {
+      document.getElementById("panel-root").innerHTML = `
+        <div class="panel-back" onclick="if(event.target===this)dongPanelHS()">
+          <aside class="panel-truot${opts.rong ? " rong" : ""}" role="dialog" aria-label="${esc(tieuDe)}">
+            <header class="panel-dau"><b>${tieuDe}</b>
+              <span class="spacer" style="flex:1"></span>
+              <button class="btn-icon btn-sm" onclick="dongPanelHS()" aria-label="Đóng">✕</button>
+            </header>
+            <div class="panel-than">${noiDung}</div>
+          </aside>
+        </div>`;
+      requestAnimationFrame(() =>
+        document.querySelector("#panel-root .panel-back")?.classList.add("hien"));
+    }
+    function dongPanelHS() { document.getElementById("panel-root").innerHTML = ""; }
+
+    // ⚡ HỌC TIẾP — đánh dấu ƯU TIÊN, không đụng ngày hẹn.
+    //
+    // ⚠️ Trước đây hàm này đặt next_review_date = hôm nay, và KHÔNG có tác dụng gì:
+    // buổi ôn xếp theo số ngày quá hạn giảm dần, nên một từ vừa kéo về hôm nay
+    // (quá hạn 0 ngày) rơi xuống CUỐI danh sách, vẫn nằm ngoài trần 50 y như trước.
+    // Em bấm mà từ vẫn ở nguyên chỗ cũ.
+    // is_priority mới là thứ xepHangOnTap dùng để đẩy từ lên trong cùng nhóm.
     async function hsHocTiep(srsId) {
-      const { error } = await sb.from("srs_states").update({ next_review_date: todayStr() }).eq("id", srsId);
+      const { error } = await sb.from("srs_states").update({ is_priority: true }).eq("id", srsId);
       if (error) return toast("Không lưu được: " + error.message, true);
-      toast("Đã đưa từ này vào buổi ôn tiếp theo");
+      xoaDongTonDong(srsId);
+      toast("Đã đưa từ này lên đầu buổi ôn kế tiếp");
       await lamMoiTrangChu();
     }
     // Dời 1 tuần. KHÔNG đụng stage: em chưa trả lời sai câu nào, hạ bậc ở đây là
     // phạt em vì đã chủ động sắp xếp lại việc học của mình.
     async function hsDeTuanSau(srsId) {
-      const { error } = await sb.from("srs_states").update({ next_review_date: addDaysStr(7) }).eq("id", srsId);
+      const { error } = await sb.from("srs_states")
+        .update({ next_review_date: addDaysStr(7) }).eq("id", srsId);
       if (error) return toast("Không lưu được: " + error.message, true);
+      xoaDongTonDong(srsId);
       toast("Đã hẹn lại từ này sau 1 tuần");
       await lamMoiTrangChu();
     }
+    // Bỏ dòng khỏi panel NGAY, không đợi tải lại. Em bấm mà dòng còn nguyên thì
+    // không biết nút đã ăn chưa, rất dễ bấm lại lần nữa.
+    function xoaDongTonDong(srsId) {
+      document.getElementById("hstd-" + srsId)?.remove();
+      _tonDongHS = _tonDongHS.filter(w => String(w._srs.id) !== String(srsId));
+      if (!_tonDongHS.length) dongPanelHS();
+    }
     // Vẽ lại sau khi em đổi lịch một từ.
     // ⚠️ PHẢI xoá curBuckets trước: layBuckets() trả luôn bản đã nhớ nếu còn, nên
-    // không xoá thì em bấm "Học tiếp" xong vẫn thấy y nguyên danh sách cũ và
-    // tưởng nút không ăn — rồi bấm lại vài lần nữa.
+    // không xoá thì con số ở trang chủ vẫn y như cũ.
     async function lamMoiTrangChu() {
       curBuckets = null;
       await renderReviewBuckets();
     }
-
 
     // ---------------- ÔN TẬP (theo mục) ----------------
     async function startReviewUI(bucketKey) {
