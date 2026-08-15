@@ -1021,6 +1021,99 @@ HARD.unref && HARD.unref();
     });
     return xau.length ? "sig đo thời gian: " + xau.join(" · ") : true;
   });
+  // ---- MỤC "EM NỢ QUÁ NHIỀU" ----
+  // Ba phép thử dưới đây đều tự thêm dữ liệu vào DB rồi TRẢ LẠI NGUYÊN TRẠNG ở
+  // finally. Không trả lại thì các phép thử sau (đếm từ quá hạn, %, Trung tâm xử
+  // lý) nhận thêm 3 dòng lạ và hỏng theo, mà lỗi lại hiện ở chỗ khác hẳn.
+  const noQuaNhieu = async (nguong, xem) => {
+    const them = [
+      { id: "rqt1", student_id: "s2", word_id: "w2", stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-12) },
+      { id: "rqt2", student_id: "s2", word_id: "w3", stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-9) },
+      { id: "rqt3", student_id: "s2", word_id: "w4", stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-4) }
+    ];
+    DB.srs_states.push(...them);
+    // ⚠️ V3_CONFIG khai báo bằng `let` ở đầu engine3.js. Biến let/const KHÔNG trở
+    // thành thuộc tính của window, nên A.win.V3_CONFIG là undefined — phải đi qua
+    // eval để đứng đúng trong phạm vi của trang.
+    const cuNguong = A.win.eval("V3_CONFIG.overload_word_warning");
+    try {
+      A.win.eval(`V3_CONFIG.overload_word_warning = ${nguong}`);
+      A.win.eval("bustQueryCache()");          // srs:all có bộ đệm — không xoá thì đọc lại bản cũ
+      await A.win.eval("loadNotifications(true)");
+      await wait(300);
+      return xem();
+    } finally {
+      DB.srs_states = DB.srs_states.filter(r => !/^rqt/.test(r.id));
+      A.win.eval(`V3_CONFIG.overload_word_warning = ${cuNguong}`);
+      A.win.eval("bustQueryCache()");
+      await A.win.eval("loadNotifications(true)");
+      await wait(300);
+    }
+  };
+  // s2 có 3 từ quá hạn ≥3 ngày (12, 9, 4 ngày), trong đó 2 từ quá hạn ≥7 ngày.
+  await check("chuông: em nợ quá nhiều hiện mục riêng, kèm ĐÚNG 3 nút hạ tải", () =>
+    noQuaNhieu(2, () => {
+      const r = A.win.eval(`(function(){
+        const m = _notisAll.filter(n => n.key === "quatai|s2");
+        if (m.length !== 1) return "co " + m.length + " muc quatai, dang le 1";
+        const n = m[0];
+        // sig phải là SỐ TỪ ĐANG NỢ (bẫy 4.5e) — lấy số ngày thì mai lại nhảy ra
+        if (n.sig !== 3) return "sig=" + n.sig + ", dang le 3 (so tu dang no)";
+        const acts = [].concat(n.act || []);
+        if (acts.length !== 3) return "co " + acts.length + " nut, dang le 3";
+        const ham = acts.map(a => a.ham).join(" ");
+        for (const can of ["acNoDoiHan", "acNoNhacOnNhanh", "acApproveAll"])
+          if (ham.indexOf(can) < 0) return "thieu nut goi " + can;
+        return "OK";
+      })()`);
+      return r === "OK" ? true : r;
+    }));
+
+  // Nút phải VẼ RA được, không chỉ nằm trong dữ liệu — notiHtml từng chỉ đọc
+  // n.act.ham (một nút), đưa mảng vào là ra "undefined" ngay trên giao diện.
+  await check("chuông: 3 nút đó vẽ thật ra DOM, nằm dòng riêng để không bóp cột chữ", () =>
+    noQuaNhieu(2, () => {
+      const r = A.win.eval(`(function(){
+        const i = _notis.findIndex(n => n.key === "quatai|s2");
+        if (i < 0) return "muc quatai bi an, khong kiem tra duoc";
+        const el = document.createElement("div");
+        el.innerHTML = notiHtml(_notis[i], i);
+        const box = el.querySelector(".n-acts");
+        if (!box) return "khong co khoi .n-acts";
+        if (!box.classList.contains("nhieu")) return "thieu class 'nhieu' — 3 nut se chen vao hang chu";
+        const nut = box.querySelectorAll("button.n-act");
+        if (nut.length !== 3) return "ve ra " + nut.length + " nut, dang le 3";
+        for (const b of nut) {
+          if (!b.textContent.trim()) return "co nut khong co chu";
+          if (/undefined/.test(b.getAttribute("onclick") || "")) return "onclick loi: " + b.getAttribute("onclick");
+        }
+        return "OK";
+      })()`);
+      return r === "OK" ? true : r;
+    }));
+
+  await check("chuông: em đã có mục 'nợ quá nhiều' thì KHÔNG hiện thêm dòng 'bỏ quên ≥7 ngày'", () =>
+    noQuaNhieu(2, () => {
+      const r = A.win.eval(`(function(){
+        const qt = _notisAll.some(n => n.key === "quatai|s2");
+        const lo = _notisAll.some(n => n.key === "longov|s2");
+        if (!qt) return "khong co muc quatai de kiem tra";
+        return lo ? "van con dong longov|s2 — hai dong ve cung mot em" : "OK";
+      })()`);
+      return r === "OK" ? true : r;
+    }));
+
+  // Phép thử ngược: dưới ngưỡng thì tuyệt đối không được báo động. Thiếu vế này
+  // thì một mục luôn-luôn-hiện cũng "đạt" phép thử trên.
+  await check("chuông: em nợ DƯỚI ngưỡng thì không báo quá tải, và dòng ≥7 ngày quay lại", () =>
+    noQuaNhieu(50, () => {
+      const r = A.win.eval(`(function(){
+        if (_notisAll.some(n => n.key === "quatai|s2")) return "bao qua tai du moi no 3 tu / nguong 50";
+        return _notisAll.some(n => n.key === "longov|s2") ? "OK" : "mat luon dong longov|s2";
+      })()`);
+      return r === "OK" ? true : r;
+    }));
+
   check("chuông: việc chỉ còn thủ tục thì đóng được NGAY tại chuông", () => {
     if (!/n\.act \?/.test(A.src)) return "chuông chưa hỗ trợ nút xử lý tại chỗ";
     return /acDeadlineDone\('\$\{a\.id\}'\)/.test(A.src)

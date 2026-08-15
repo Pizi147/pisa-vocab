@@ -190,6 +190,79 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await ctx.close();
     }
   }
+
+  // ============================================================
+  // THANH TRÊN CÙNG TRANG QUẢN TRỊ — đo riêng, và đo cả 360px
+  // ============================================================
+  // Đo riêng chứ không nhét vào vòng lặp máy ở trên vì cần thêm mốc 360px
+  // (Galaxy A/S đời cũ — rất nhiều em dùng) mà không muốn nhân đôi mọi phép đo khác.
+  //
+  // Vì sao phải canh: trước v82 thanh này cao 231px ở 375px — riêng hàng tab đã
+  // 103px xếp 4 hàng, tức gần một phần ba màn hình trôi mất trước khi tới nội
+  // dung. Không phép đo nào cũ kêu, vì thanh cao thì chỉ đẩy nội dung xuống chứ
+  // không tràn ngang, không chồng nhau, không lỗi JS. Phải đo THẲNG chiều cao.
+  const CAO_TOI_DA = 120;   // đo được 88px ở 375px; để dư cho khác biệt phông chữ
+  for (const rong of [360, 375, 390, 412]) {
+    const ctx = await browser.newContext({ viewport: { width: rong, height: 800 }, deviceScaleFactor: 2 });
+    await ctx.addInitScript(GIA);
+    const page = await ctx.newPage();
+    await page.goto(goc + "admin.html", { waitUntil: "networkidle" }).catch(() => {});
+    await page.waitForTimeout(250);
+
+    const d = await page.evaluate(() => {
+      const bar = document.querySelector(".topbar");
+      const tabs = [...document.querySelectorAll(".topbar nav a")]
+        .filter(a => getComputedStyle(a).display !== "none");
+      const hang = new Set(tabs.map(a => Math.round(a.getBoundingClientRect().top)));
+      return {
+        cao: Math.round(bar.getBoundingClientRect().height),
+        soTab: tabs.length,
+        soHang: hang.size,
+        // scrollWidth > clientWidth = chữ đang bị cắt bằng "…" (do text-overflow)
+        catChu: tabs.filter(a => a.scrollWidth > a.clientWidth + 1).map(a => a.innerText.trim())
+      };
+    });
+
+    ghi(`admin.html @ ${rong}px — thanh trên cùng không quá ${CAO_TOI_DA}px`,
+        d.cao <= CAO_TOI_DA, `cao ${d.cao}px`);
+    ghi(`admin.html @ ${rong}px — cả ${d.soTab} tab nằm gọn MỘT hàng`,
+        d.soHang === 1, `xếp ${d.soHang} hàng`);
+    // Tab cắt chữ vẫn "gọn" và không phép đo nào kêu, nhưng PG đọc thấy "Tổng qu…"
+    ghi(`admin.html @ ${rong}px — không tab nào bị cắt chữ`,
+        d.catChu.length === 0, d.catChu.join(" · "));
+
+    // ---- Dòng chuông "em nợ quá nhiều": 3 nút xử lý tại chỗ ----
+    // Dựng thẳng markup rồi ĐO, vì Supabase giả trả rỗng nên không có mục thật.
+    // Thứ hay vỡ ở đây là CSS (3 nút cạnh đoạn chữ dài trong panel chỉ ~350px),
+    // không phải dữ liệu.
+    const ch = await page.evaluate(() => {
+      const n = { lv: 2, ico: "🆘", key: "quatai|s2", sig: 120,
+        html: '<b>Trần Bảo Ngọc</b> đang nợ <b>120 từ quá hạn ôn ≥ 3 ngày</b> — quá nhiều để em tự gỡ.',
+        goLabel: "Xem tiến độ của em",
+        act: [{ nhan: "📅 Dời hạn bộ", ham: "0" }, { nhan: "⚡ Nhắc Ôn nhanh", ham: "0" }, { nhan: "🙋 Duyệt bỏ từ", ham: "0" }] };
+      const pan = document.getElementById("bell-panel");
+      pan.classList.remove("hidden");
+      document.getElementById("bell-body").innerHTML = notiHtml(n, 0);
+      const el = document.querySelector("#bell-body .noti");
+      const mepPhai = pan.getBoundingClientRect().right;
+      const nut = [...el.querySelectorAll("button.n-act")];
+      return {
+        soNut: nut.length,
+        thoRa: nut.filter(b => b.getBoundingClientRect().right > mepPhai + 1).map(b => b.textContent.trim()),
+        thap: nut.filter(b => b.getBoundingClientRect().height < 24).map(b => b.textContent.trim()),
+        // cột chữ bị bóp còn quá hẹp thì đoạn văn thành một cột chữ dựng đứng
+        chuRong: Math.round(el.querySelector(".n-txt").getBoundingClientRect().width)
+      };
+    });
+    ghi(`admin.html @ ${rong}px — dòng chuông 3 nút không vỡ`,
+        ch.soNut === 3 && ch.thoRa.length === 0 && ch.thap.length === 0 && ch.chuRong >= 180,
+        `${ch.soNut} nút · cột chữ ${ch.chuRong}px`
+        + (ch.thoRa.length ? ` · thò ra: ${ch.thoRa.join(",")}` : "")
+        + (ch.thap.length ? ` · quá thấp: ${ch.thap.join(",")}` : ""));
+
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
 

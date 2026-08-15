@@ -20,9 +20,17 @@
          nhau: soạn từ xong là soạn câu). Cài đặt chuyển thành nút ⚙️ ở góc phải
          vì mỗi tháng chỉ mở vài lần. Rê chuột vào tab có nhánh con thì hiện
          menu thả xuống, khỏi phải vào tab rồi mới tìm. -->
+    <!-- Chữ trên tab tách làm 3 mảnh (.nav-ico · .nav-dai · .nav-ngan) để màn hẹp
+         rút gọn được BẰNG CSS, không cần JS đổi chữ theo bề ngang.
+         Vì sao phải rút: ở 375px, 5 tab đầy đủ chữ kèm biểu tượng xếp thành 4
+         HÀNG, riêng khối menu đã cao 103px — em/PG phải cuộn qua gần một phần ba
+         màn hình mới tới nội dung. Bỏ biểu tượng và rút chữ thì 5 tab nằm gọn
+         MỘT hàng. Biểu tượng ở đây không phân biệt được gì (📊 với 📈 đều là biểu
+         đồ, 📚 với ✏️ đều là nội dung) — chính chữ mới nói ra tab nào là tab nào,
+         nên trên điện thoại bỏ biểu tượng là bỏ đúng phần gây rối mà không mất nghĩa. -->
     <nav>
-      <a href="#" data-tab="overview" class="active">📊 Tổng quan</a>
-      <a href="#" data-tab="classes">👥 Lớp &amp; Học sinh</a>
+      <a href="#" data-tab="overview" class="active"><span class="nav-ico">📊</span>Tổng quan</a>
+      <a href="#" data-tab="classes"><span class="nav-ico">👥</span><span class="nav-dai">Lớp &amp; Học sinh</span><span class="nav-ngan">Lớp &amp; HS</span></a>
       <!-- Tab cha KHÔNG có data-tab: bấm vào nó chỉ bật/tắt menu con, không nhảy
            thẳng vào Bộ từ. Nếu để data-tab thì bấm là chuyển trang ngay và menu
            chưa kịp thấy — đúng lỗi "bấm vào không hiện gì mà vào thẳng nội dung". -->
@@ -30,16 +38,16 @@
         <button type="button" class="nav-cha" aria-haspopup="true" aria-expanded="false"
                 onclick="bapMenuNoiDung(event)">📚 Nội dung <span class="nav-caret">▾</span></button>
         <span class="nav-sub" role="menu">
-          <a href="#" data-tab="sets" role="menuitem">📚 Bộ từ vựng</a>
-          <a href="#" data-tab="bank" role="menuitem">✏️ Kho câu hỏi</a>
+          <a href="#" data-tab="sets" role="menuitem"><span class="nav-ico">📚</span><span class="nav-dai">Bộ từ vựng</span><span class="nav-ngan">Bộ từ</span></a>
+          <a href="#" data-tab="bank" role="menuitem"><span class="nav-ico">✏️</span><span class="nav-dai">Kho câu hỏi</span><span class="nav-ngan">Câu hỏi</span></a>
         </span>
       </span>
-      <a href="#" data-tab="progress">📈 Tiến độ</a>
+      <a href="#" data-tab="progress"><span class="nav-ico">📈</span>Tiến độ</a>
     </nav>
     <span class="spacer"></span>
     <!-- Ý5: ô này chỉ là "cửa" mở bảng lệnh — bấm hoặc ⌘K / Ctrl+K -->
-    <button class="o-mo-banglenh" onclick="moBangLenh()" data-tip="Tìm mọi thứ · Ctrl K">
-      <span>🔎 Tìm hoặc gõ lệnh</span>
+    <button class="o-mo-banglenh" onclick="moBangLenh()" data-tip="Tìm mọi thứ · Ctrl K" aria-label="Tìm hoặc gõ lệnh">
+      🔎<span class="bl-chu">Tìm hoặc gõ lệnh</span>
       <kbd class="phim-tat">Ctrl K</kbd>
     </button>
 
@@ -60,7 +68,9 @@
     </div>
 
     <button class="btn-icon btn-sm" data-tab="settings" data-tip="Cài đặt — tham số ôn tập, mật khẩu">⚙️</button>
-    <button class="btn-ghost btn-sm" data-tip="Thoát khỏi trang quản trị" onclick="clearAdminSession();location.href='admin-login.html'">Đăng xuất</button>
+    <!-- Trên điện thoại chỉ còn biểu tượng ⏻ (xem CSS .dx-chu). Giữ aria-label vì
+         mất chữ là mất luôn tên nút với trình đọc màn hình. -->
+    <button class="btn-ghost btn-sm" data-tip="Thoát khỏi trang quản trị" aria-label="Đăng xuất" onclick="clearAdminSession();location.href='admin-login.html'"><span class="dx-ico">⏻</span><span class="dx-chu">Đăng xuất</span></button>
   </div>
 
   <!-- Ý6: dải "vừa xem" — quay lại chỗ cũ bằng một cú bấm -->
@@ -1237,20 +1247,56 @@
         }
       });
 
-      // 1b) từ bị bỏ quên quá lâu (quá hạn ôn ≥ 7 ngày)
-      const longOv = {};
+      // ---- Đếm từ quá hạn ôn: MỘT lượt duyệt cho cả ba chỗ dùng ----
+      // qua3By còn được dùng lại ở khối "học sinh có vấn đề" phía dưới; trước đây
+      // chỗ đó tự duyệt lại srs lần nữa để ra đúng con số này.
+      const qua3By = {}, longOv = {};
       srs.forEach(s => {
         const d = overdueDays(s);
-        if (d !== null && d >= 7) {
+        if (d === null) return;
+        if (d >= 3) qua3By[s.student_id] = (qua3By[s.student_id] || 0) + 1;
+        if (d >= 7) {
           const g = longOv[s.student_id] = longOv[s.student_id] || { n: 0, max: 0, words: [] };
           g.n++; if (d > g.max) g.max = d; if (g.words.length < 5) g.words.push(s.word_id);
         }
       });
-      Object.entries(longOv).forEach(([sid, g]) =>
+
+      // 1b) EM NỢ QUÁ NHIỀU — mức báo động riêng, khác hẳn "có vài từ quá hạn".
+      //
+      // Vì sao tách thành mục riêng thay vì để chung với mục 1c bên dưới: khi một
+      // em đã nợ hàng trăm từ thì bảo em "vào ôn cho hết" là vô nghĩa — nợ nhiều
+      // đến mức đó thì em mở web ra, thấy con số khổng lồ rồi đóng lại, và càng
+      // nợ thêm. Lúc này việc cần làm là của THẦY chứ không phải của em: nới hạn,
+      // hạ tải, hoặc chỉ cho em đường vào nhỏ nhất. Vì thế mục này mang sẵn cả ba
+      // nút đó ngay tại dòng — theo đúng 4.5m, đừng bắt PG đi tìm ở ba màn khác.
+      //
+      // sig = SỐ TỪ ĐANG NỢ, không phải số ngày (bẫy 4.5e): PG ẩn hôm nay thì mai
+      // chỉ hiện lại nếu em nợ THÊM, chứ không phải cứ sang ngày là tự nhảy ra.
+      const nguongNo = cfg.overload_word_warning || 100;
+      const quaTai = new Set();
+      Object.entries(qua3By).forEach(([sid, n]) => {
+        if (n <= nguongNo) return;
+        quaTai.add(sid);
+        push(2, "🆘", "quatai|" + sid, n,
+          `<b>${esc(stn(sid))}</b> đang nợ <b>${n} từ quá hạn ôn ≥ 3 ngày</b> — quá nhiều để em tự gỡ.
+           <span class="muted">Chọn một cách hạ tải bên dưới.</span>`,
+          { t: "student", studentId: sid, filter: "overdue" }, "Xem tiến độ của em",
+          [{ nhan: "📅 Dời hạn bộ", ham: `acNoDoiHan('${sid}')` },
+           { nhan: "⚡ Nhắc Ôn nhanh", ham: `acNoNhacOnNhanh('${sid}')` },
+           { nhan: "🙋 Duyệt bỏ từ", ham: `acApproveAll('${sid}')` }]);
+      });
+
+      // 1c) từ bị bỏ quên quá lâu (quá hạn ôn ≥ 7 ngày)
+      Object.entries(longOv).forEach(([sid, g]) => {
+        // Em đã có mục "nợ quá nhiều" ở trên thì bỏ qua đây. Hai dòng nói về cùng
+        // một em, cùng một chuyện, mà dòng này lại đề nghị việc nhẹ hơn — để cả
+        // hai chỉ làm chuông dài ra và khiến PG tưởng có hai việc phải làm.
+        if (quaTai.has(sid)) return;
         push(2, "⏳", "longov|" + sid, g.n,
           `<b>${esc(stn(sid))}</b> có <b>${g.n} từ quá hạn ôn từ 7 ngày trở lên</b> (lâu nhất ${g.max} ngày):
            ${g.words.map(id => esc((words || []).find(w => w.id === id)?.term || "?")).join(", ")}…`,
-          { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ bị bỏ quên"));
+          { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ bị bỏ quên");
+      });
 
       // 2) học sinh hết / sắp hết câu (chỉ xét từ đang học)
       // qByWord và wName còn dùng ở mục 5 phía dưới nên phải nằm NGOÀI khối if,
@@ -1412,8 +1458,9 @@
       const pendBy = {}, noqBy = {};
       (srsAll || []).forEach(r => { if (r.is_retired && r.self_retired) pendBy[r.student_id] = (pendBy[r.student_id] || 0) + 1; });
       Object.entries(outByStudent).forEach(([sid, b]) => { if (b.out.length) noqBy[sid] = b.out.length; });
-      const odBy = {};
-      srs.forEach(s => { const d = overdueDays(s); if (d !== null && d >= 3) odBy[s.student_id] = (odBy[s.student_id] || 0) + 1; });
+      // dùng lại qua3By đã đếm ở trên — cùng một định nghĩa "quá hạn ≥ 3 ngày",
+      // đếm hai lần thì chỉ tạo cơ hội cho hai nơi lệch nhau khi sửa ngưỡng
+      const odBy = qua3By;
 
       const acStudents = (sts || []).filter(s => s.is_active !== false).map(s => {
         const issues = [];
@@ -1651,12 +1698,16 @@
       const rows = await fetchAll(() => sb.from("srs_states").select("id")
         .eq("student_id", studentId).eq("is_retired", true).eq("self_retired", true).order("id"));
       if (!rows.length) return toast("Không còn từ nào chờ duyệt");
-      await sb.from("srs_states").update({ self_retired: false }).in("id", rows.map(r => r.id));
+      // ⚠️ Phải hứng { error } (mục 4.7): duyệt hụt mà vẫn báo "đã duyệt" thì PG
+      // tưởng đã hạ tải xong, còn các từ đó vẫn tính là em chưa học xong.
+      const { error } = await sb.from("srs_states").update({ self_retired: false }).in("id", rows.map(r => r.id));
+      if (error) return toast("Không duyệt được: " + error.message, true);
       toast(`Đã duyệt ${rows.length} từ cho ${st ? st.s.display_name : "học sinh"}`);
       pgStat._loaded = false; loadNotifications();
     }
     async function acDeadlineDone(asgId) {
-      await sb.from("vocab_set_assignments").update({ deadline_done: true }).eq("id", asgId);
+      const { error } = await sb.from("vocab_set_assignments").update({ deadline_done: true }).eq("id", asgId);
+      if (error) return toast("Không lưu được: " + error.message, true);
       toast("Đã đánh dấu bộ này là xong — thôi nhắc nữa");
       loadNotifications();
     }
@@ -1664,9 +1715,69 @@
       const d = await promptBox({ title: "📅 Dời hạn nộp", label: "Hạn mới", type: "date",
         value: addDaysStr(7), note: "Học sinh sẽ thấy hạn mới ngay lập tức." });
       if (!d) return;
-      await sb.from("vocab_set_assignments").update({ deadline: d, deadline_done: false }).eq("id", asgId);
+      // Hứng lỗi vì đây là câu PG tin nhất: báo "đã dời hạn sang 22/08" mà thật ra
+      // chưa dời thì PG yên tâm bỏ qua, đến khi em vẫn thấy hạn cũ mới vỡ lẽ.
+      const { error } = await sb.from("vocab_set_assignments").update({ deadline: d, deadline_done: false }).eq("id", asgId);
+      if (error) return toast("Không dời được hạn: " + error.message, true);
       toast("Đã dời hạn sang " + fmtDate(d));
       loadNotifications();
+      return true;
+    }
+
+    // ============================================================
+    // BA CÁCH HẠ TẢI CHO EM NỢ QUÁ NHIỀU
+    // ============================================================
+    // Ba cách này PG đã chốt là đúng hướng. Điểm chung: không cách nào bắt em
+    // "cố học bù" — nợ tới mức này thì bảo cố chỉ làm em bỏ hẳn.
+
+    // 1) Nới hạn. Em nợ nhiều thường vì nhiều bộ dồn hạn cùng lúc, nên phải cho
+    //    thấy TẤT CẢ bộ đang có hạn của em rồi chọn, chứ đoán hộ một bộ là sai.
+    async function acNoDoiHan(studentId) {
+      const st = (_ac.students.find(x => x.s.id === studentId) || {}).s;
+      if (!st) return toast("Không tìm thấy học sinh này", true);
+      const asg = await fetchAll(() => sb.from("vocab_set_assignments")
+        .select("id,set_id,class_id,student_id,deadline,deadline_done")
+        .not("deadline", "is", null).eq("deadline_done", false).order("deadline"));
+      // Bộ giao cho RIÊNG em, cộng bộ giao cho cả lớp em — em gánh cả hai loại.
+      const cua = (asg || []).filter(a => a.student_id === studentId || (a.class_id && a.class_id === st.class_id));
+      if (!cua.length) return toast("Em này không có bộ nào đang còn hạn để dời");
+      const sets = await fetchAll(() => sb.from("vocab_sets").select("id,title").order("id"));
+      const ten = id => (sets || []).find(s => s.id === id)?.title || "?";
+      const today = todayStr();
+      modal(`<h3>📅 Dời hạn cho ${esc(st.display_name)}</h3>
+        <p class="muted">Chọn bộ cần nới hạn. Bộ giao cho cả lớp thì dời hạn sẽ áp cho <b>mọi em trong lớp</b>.</p>
+        ${cua.map(a => `<div class="noti lv${a.deadline < today ? 2 : 0}" style="cursor:default">
+            <span class="n-ico">${a.deadline < today ? "🚨" : "⏰"}</span>
+            <span class="n-txt"><b>${esc(ten(a.set_id))}</b>
+              <span class="n-go">hạn ${fmtDate(a.deadline)}${a.deadline < today ? " — đã quá hạn" : ""}${a.class_id ? " · giao cho cả lớp" : " · giao riêng em này"}</span></span>
+            <span class="n-acts"><button class="btn-sm n-act" onclick="acNoDoiHanMot('${a.id}')">Dời hạn</button></span>
+          </div>`).join("")}
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
+    }
+    async function acNoDoiHanMot(asgId) {
+      // Đóng bảng chọn TRƯỚC khi mở ô nhập ngày: hai lớp modal chồng nhau thì ô
+      // nhập nằm dưới, bấm không tới mà cũng không hiểu vì sao.
+      closeModal();
+      await acExtend(asgId);
+    }
+
+    // 2) Chỉ đường vào nhỏ nhất. Không có kênh nhắn tin trong web, nên soạn sẵn
+    //    lời nhắn để PG dán vào Zalo — giống hệt cách nút "Nhắc học" đang làm.
+    function acNoNhacOnNhanh(studentId) {
+      const x = _ac.students.find(y => y.s.id === studentId);
+      if (!x) return toast("Không tìm thấy học sinh này", true);
+      const no = (x.issues.find(i => i.k === "od") || {}).txt || "khá nhiều từ quá hạn";
+      const msg = `Chào em ${x.s.display_name},\n\n`
+        + `Thầy/cô thấy em đang có ${no}. Em đừng lo và cũng đừng cố học hết một lúc — `
+        + `số đó nhìn thì nhiều nhưng gỡ dần rất nhanh.\n\n`
+        + `Mỗi ngày em chỉ cần vào web bấm "⚡ Ôn nhanh 5 phút" đúng một lần. `
+        + `Nút đó tự chọn 10 từ em đang yếu nhất, làm xong là thôi, không phải học gì thêm.\n\n`
+        + `Làm đều 5 phút mỗi ngày sẽ hơn hẳn ngồi 2 tiếng rồi nghỉ cả tuần nhé.`;
+      modal(`<h3>⚡ Nhắc ${esc(x.s.display_name)} dùng Ôn nhanh 5 phút</h3>
+        <p class="muted">Sao chép rồi gửi riêng cho em qua Zalo.</p>
+        <textarea id="rm-text" style="min-height:200px">${esc(msg)}</textarea>
+        <button onclick="copyRemind()">📋 Sao chép</button>
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
     }
 
     function renderNotifications() {
@@ -1731,11 +1842,19 @@
     }
 
     function notiHtml(n, i) {
+      // act nhận CẢ một nút lẫn một mảng nút. Mục "em nợ quá nhiều" cần 3 cách xử
+      // lý khác nhau (nới hạn · hạ tải · chỉ đường vào nhỏ nhất) mà không cách nào
+      // đúng cho mọi em, nên phải để PG chọn ngay tại dòng chứ không chọn hộ.
+      const acts = n.act ? [].concat(n.act) : [];
+      // Nhiều nút thì xuống hẳn dòng riêng (.nhieu): nhét 3 nút cạnh đoạn chữ sẽ
+      // bóp cột chữ còn vài từ mỗi dòng, trên điện thoại thành một cột chữ dựng đứng.
+      const nutHtml = acts.map(a =>
+        `<button class="btn-sm n-act" onclick="event.stopPropagation();${a.ham}">${esc(a.nhan)}</button>`).join("");
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
         <span class="n-txt">${n.html}${n.goLabel ? `<span class="n-go">→ ${esc(n.goLabel)}</span>` : ""}</span>
-        ${n.act ? `<button class="btn-sm n-act" onclick="event.stopPropagation();${n.act.ham}">${esc(n.act.nhan)}</button>` : ""}
         <button class="n-x" title="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">✕</button>
+        ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : ""}
       </div>`;
     }
     function notiGo(i) {

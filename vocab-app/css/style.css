@@ -155,6 +155,10 @@ h3 { font-size: 1.05rem; }
 }
 /* menu con thì luôn giữ nguyên chữ, không được co */
 .nav-sub a { flex: none; overflow: visible; }
+/* Chữ trên tab tách 3 mảnh để màn hẹp rút gọn bằng CSS. Trên máy tính: hiện
+   biểu tượng + bản chữ DÀI, giấu bản NGẮN — tức dáng y hệt trước khi tách. */
+.topbar nav a { display: inline-flex; align-items: center; gap: 5px; }
+.topbar nav .nav-ngan { display: none; }
 .topbar nav a:hover { background: var(--card2); color: var(--text); }
 /* tab đang mở: nền đậm + chữ trắng, nhìn là biết ngay đang ở đâu */
 .topbar nav a.active { background: var(--accent-btn); color: var(--on-fill); font-weight: 600; }
@@ -933,7 +937,7 @@ details.card > summary:hover { color: var(--accent); }
 .bell-panel .bp-body { padding: 8px; }
 .bell-panel .bp-empty { padding: 26px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
 .noti {
-  display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; margin: 6px 0;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; padding: 11px 12px; margin: 6px 0;
   background: var(--bg2); border: 1px solid var(--border); border-left-width: 3px;
   border-radius: var(--r-md); cursor: pointer; font-size: .89rem; line-height: 1.45;
 }
@@ -953,6 +957,11 @@ details.card > summary:hover { color: var(--accent); }
    mọi em đã học xong) thì phải đóng được tại đây, bắt đi mở bộ mới tick được
    chính là lý do những mục ấy nằm lại chuông hết tuần này sang tuần khác. */
 .noti .n-act { flex: 0 0 auto; margin: 0; white-space: nowrap; }
+/* Một nút thì nằm luôn cạnh chữ. NHIỀU nút (mục "em nợ quá nhiều" có 3 cách hạ
+   tải) thì xuống hẳn dòng riêng — nhét 3 nút vào cùng hàng với đoạn chữ sẽ bóp
+   cột chữ còn vài từ mỗi dòng, trên điện thoại thành một cột chữ dựng đứng. */
+.noti .n-acts { display: flex; gap: 6px; flex: 0 0 auto; }
+.noti .n-acts.nhieu { flex: 1 0 100%; flex-wrap: wrap; margin-top: 4px; }
 /* mục đã bấm vào / đã xử lý → mờ đi nhưng vẫn xem lại được */
 .noti.seen { opacity: .45; border-left-color: var(--border); }
 .noti.seen:hover { opacity: .8; }
@@ -1617,7 +1626,10 @@ html.light .cta-main.done { color: #fff; }
   font-size: .87rem; font-weight: 400; justify-content: flex-start;
 }
 .o-mo-banglenh:hover { border-color: var(--accent); color: var(--text); }
-.o-mo-banglenh span { flex: 1; text-align: left; }
+/* Chỉ phần CHỮ mới giãn ra chiếm chỗ trống; nhắm đúng .bl-chu chứ không nhắm
+   mọi <span>, vì biểu tượng 🔎 nay cũng là một <span> — để nó giãn thì chữ và
+   biểu tượng chia đôi ô, dạt ra hai đầu, nhìn như hai nút rời nhau. */
+.o-mo-banglenh .bl-chu { flex: 1; text-align: left; }
 .phim-tat {
   font-size: .7rem; padding: 2px 6px; border-radius: 5px;
   background: var(--bg2); border: 1px solid var(--border); color: var(--muted);
@@ -1950,19 +1962,56 @@ html.light .cta-main.done { color: #fff; }
     font-size: .95rem; flex: 1 1 auto; min-width: 0;
     overflow: hidden; text-overflow: ellipsis;
   }
-  /* menu xuống hẳn dòng dưới, chiếm trọn chiều ngang */
-  .topbar nav { order: 10; width: 100%; flex-wrap: wrap; gap: 4px; }
-  .topbar nav a { padding: 6px 10px; font-size: .85rem; }
+  /* Trang này chỉ vào được sau khi đăng nhập quản trị, nên chữ "Quản trị" cạnh
+     logo không nói thêm điều gì — mà nó chiếm đúng phần bề ngang đang thiếu để
+     hàng đầu nằm gọn một dòng. */
+  .topbar .brand-sub { display: none; }
+
+  /* ---- HÀNG TAB: ép về ĐÚNG MỘT HÀNG ----
+     Trước đây nav để wrap nên ở 375px, 5 tab đầy đủ chữ + biểu tượng xếp thành
+     4 hàng (riêng nav đã 103px, cả thanh 231px). Ba thứ dưới đây cùng lúc mới
+     đủ chỗ cho một hàng: bỏ biểu tượng, dùng bản chữ ngắn, và rút đệm.
+
+     ⚠️ KHÔNG dùng overflow-x: auto để "cho cuộn cho gọn". Hai lý do:
+     (1) bẫy 4.4 — overflow trên cha của menu thả xuống cắt mất menu con;
+     (2) phép đo mobile đòi MỌI nút trên thanh phải nằm trong màn hình — tab
+         phải cuộn mới thấy là tab coi như không bấm tới được. */
+  .topbar nav { order: 10; width: 100%; flex-wrap: nowrap; gap: 3px; }
+  .topbar nav .nav-ico { display: none; }
+  .topbar nav .nav-dai { display: none; }
+  .topbar nav .nav-ngan { display: inline; }
+  .topbar nav a { padding: 6px 9px; font-size: .84rem; }
+
   .topbar button { padding: 6px 10px; font-size: .82rem; margin: 0; }
   /* nút chỉ có biểu tượng thì giữ vuông cho dễ bấm */
   .topbar .btn-icon { padding: 6px 9px; }
+
+  /* Ô tìm kiếm rút còn mỗi 🔎: dòng chữ "Tìm hoặc gõ lệnh" chiếm 250px cố định,
+     một mình nó đẩy cụm nút phải xuống dòng thứ hai. */
+  .o-mo-banglenh { width: auto; gap: 0; padding: 6px 9px; }
+  .o-mo-banglenh .bl-chu { display: none; }
+  /* Đăng xuất còn mỗi ⏻ — nút này mỗi buổi bấm nhiều lắm một lần, không đáng
+     chiếm chỗ ngang bằng cả một tab. */
+  .topbar .dx-chu { display: none; }
 }
+/* Trên máy tính thì ngược lại: đã có chữ nên biểu tượng ⏻ chỉ tổ lặp nghĩa. */
+@media (min-width: 721px) { .topbar .dx-ico { display: none; } }
 
 /* Màn RẤT hẹp (iPhone mini, Android nhỏ): rút gọn thêm để không tràn */
 @media (max-width: 400px) {
   .topbar .brand { font-size: .88rem; }
-  .topbar nav a { padding: 5px 8px; font-size: .8rem; }
+  .topbar nav a { padding: 5px 7px; font-size: .8rem; }
   .topbar button { padding: 5px 8px; font-size: .78rem; }
+}
+
+/* 360px — Galaxy A / S đời cũ, cỡ máy rất nhiều em đang dùng.
+   Ở đây 5 tab vừa đủ tràn, mà tab tràn thì bị cắt bằng "…" (do .topbar nav a có
+   text-overflow: ellipsis) — tức là NHÌN VẪN GỌN, không phép đo tràn ngang nào
+   kêu, nhưng em đọc thấy "Tổng qu…". Vì thế phải siết đệm ở đúng mốc này. */
+@media (max-width: 374px) {
+  .topbar { padding-left: var(--s-2); padding-right: var(--s-2); }
+  .topbar nav { gap: 2px; }
+  .topbar nav a { padding: 5px 5px; font-size: .77rem; }
 }
 
 /* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn
@@ -1986,10 +2035,14 @@ html.light .cta-main.done { color: #fff; }
 @media (max-width: 720px) {
   .topbar .nav-group { display: contents; }
   .topbar .nav-cha { display: none; }
+  /* ⚠️ Phải là display: contents, KHÔNG phải display: flex.
+     Để flex thì .nav-sub là MỘT ô flex của nav chứa 2 link bên trong, nên dù nav
+     đã nowrap, hai link đó vẫn tự xuống dòng NGAY BÊN TRONG ô ấy — tab lại xếp
+     3 hàng y như cũ mà nhìn CSS của nav thì không thấy sai ở đâu.
+     contents làm cả 5 link thành con trực tiếp của nav, lúc đó nowrap mới có tác dụng. */
   .topbar .nav-sub {
-    position: static; display: flex; flex-wrap: wrap; gap: 4px;
+    display: contents;
     opacity: 1; visibility: visible; transform: none; pointer-events: auto;
-    background: none; border: 0; box-shadow: none; padding: 0; min-width: 0;
   }
 }
 
