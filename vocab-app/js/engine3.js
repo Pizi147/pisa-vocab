@@ -21,11 +21,10 @@ const V3_DEFAULTS = {
   memory_formula: { stage_weight: 60, accuracy_weight: 40, accuracy_window_reviews: 10, lapse_penalty: 5, lapse_window_days: 30 },
   low_question_warning: 2,
   flashcard_first_bonus: 5,  // % cộng 1 lần duy nhất khi HS đánh giá flashcard lần đầu
-  mastery_show_pct: 75,      // mức nhớ >= bao nhiêu % thì KHEN "đã thuộc"
-  // Trên bao nhiêu từ quá hạn ôn ≥ 3 ngày thì coi là em ĐANG QUÁ TẢI và gọi PG.
-  // Để mặc định cao (100) là cố ý: dưới mức đó em vẫn tự gỡ được bằng vài buổi
-  // học đều, gọi PG sớm quá thì chuông đầy những mục PG không cần làm gì cả.
-  overload_word_warning: 100
+  mastery_show_pct: 75       // mức nhớ >= bao nhiêu % thì KHEN "đã thuộc"
+  // (v82 từng thêm overload_word_warning — đã bỏ ở v83. Ngưỡng cảnh báo nay
+  //  chính là trần 50 từ mỗi buổi, xem CAP_ON_TAP: một tham số cho một luật,
+  //  không phải hai con số rời nhau rồi lệch.)
 };
 let V3_CONFIG = null;
 
@@ -179,18 +178,47 @@ function nextIntervalDays(cfg, stage, lapses) {
   const iv = cfg.srs_intervals[Math.max(0, Math.min(stage, 5) - 1)] || 1;
   return lapses >= cfg.lapse_threshold ? Math.max(1, Math.round(iv * cfg.lapse_interval_factor)) : iv;
 }
+// ============================================================
+// SAI MỘT LẦN THÌ TỤT TẠM, KHÔNG ĐỔ SẬP  (PG chốt 08/2026)
+// ============================================================
+// Trước đây trả lời sai là `stage = 1` — từ bậc 5 rơi thẳng về bậc 1. Một lần lỡ
+// tay, một hôm mệt, hay một câu khó bất thường là xoá sạch hàng tháng ôn tập, và
+// em phải leo lại từ đầu đúng cái từ mình vốn đã nhớ.
+//
+// Luật mới: tụt ĐÚNG MỘT BẬC và hẹn lại NGAY HÔM SAU. Hôm sau trả lời đúng thì
+// trả về đúng bậc cũ — coi như chưa từng tụt. Vẫn sai thì tụt tiếp một bậc nữa,
+// lại hẹn hôm sau, cứ thế cho tới khi đúng hoặc chạm bậc 1.
+//
+// `recover_stage` giữ bậc cần hồi về, và chỉ được ghi ở LẦN TỤT ĐẦU TIÊN của một
+// đợt. Ghi đè mỗi lần tụt thì mốc hồi phục tụt theo, và "tụt tạm" biến thành tụt
+// thật — đúng thứ luật này sinh ra để tránh.
+//
+// ⚠️ Cần cột mới `recover_stage` trên Supabase: chạy V8-MIGRATION-BAC-HOI-PHUC.sql.
+//    Chưa chạy thì cột trả về undefined, và luật tự thoái về đúng hành vi cũ
+//    (tụt một bậc, không hồi) chứ không nổ lỗi.
 function applyFirstOfDay(cfg, st, isCorrect) {
   const today = todayStr();
   const s = { ...st };
   if (isCorrect) {
-    if (s.stage === 0) s.stage = 1;
+    // Đang trong đợt tụt tạm và trả lời đúng → hồi thẳng về bậc trước khi tụt.
+    if (s.recover_stage) {
+      s.stage = s.recover_stage;
+      s.recover_stage = null;
+    }
+    else if (s.stage === 0) s.stage = 1;
     else if (today >= s.next_review_date && s.stage < 5) s.stage += 1;
     s.correct_days = (s.correct_days || 0) + 1;
     s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, s.lapses));
   } else {
-    if (s.stage >= 2) s.lapses = (s.lapses || 0) + 1;
-    s.stage = 1;
-    s.next_review_date = addDaysStr(1);
+    if (s.stage >= 2) {
+      s.lapses = (s.lapses || 0) + 1;
+      // chỉ đặt mốc ở lần tụt ĐẦU của đợt — xem chú thích ở trên
+      if (!s.recover_stage) s.recover_stage = s.stage;
+      s.stage = Math.max(1, s.stage - 1);
+    } else {
+      s.stage = 1;      // bậc 1 sai thì ở nguyên bậc 1, không có gì để tụt
+    }
+    s.next_review_date = addDaysStr(1);   // sai thì gặp lại ngay hôm sau
   }
   s.last_result_date = today;
   s.updated_at = new Date().toISOString();
@@ -1121,8 +1149,8 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
   //
   // ⚠️ Luật này CHỈ áp cho bài ÔN TẬP / QUÁ HẠN. Bài tập em tự chọn trong một bộ
   // đi đường khác (loadSetBundle) và vẫn cho làm mọi dạng — em muốn luyện dạng
-  // nào thì cứ luyện. Hàm này chỉ được gọi từ startReviewBucket và
-  // startQuickReview; đừng dùng nó cho luồng bài tập tự chọn.
+  // nào thì cứ luyện. Hàm này chỉ được gọi từ startReviewBucket;
+  // đừng dùng nó cho luồng bài tập tự chọn.
   const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75;
   const BAC_GO_NGHIA = 2, BAC_DONG_NGHIA = 3;
   const mucThuoc = memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark);
@@ -1196,8 +1224,11 @@ async function loadDueBuckets(student) {
   ]);
   const fixed = {};
   (sessions || []).forEach(s => {
+    // "Ôn nhanh 5 phút" đã bỏ ở v83, nhưng nhánh này PHẢI giữ: trong CSDL vẫn còn
+    // các phiên mode="quick5" của những ngày trước. Bỏ nhánh đi thì các từ trong
+    // phiên cũ bị đọc như phiên thường và nhảy sang mục khác giữa buổi của em.
+    // Chỉ đọc, không có đường nào tạo mới phiên loại này nữa.
     if (s.mode === "quick5") {
-      // ôn nhanh: trả từ về đúng mục gốc đã ghi lúc tạo lượt
       const from = s.state?.from || {};
       Object.entries(from).forEach(([wid, bk]) => { if (!fixed[wid]) fixed[wid] = bk; });
       return;
@@ -1215,32 +1246,64 @@ async function loadDueBuckets(student) {
     if (w._raw < 0) return null;                     // chưa tới hạn → chưa vào mục nào
     return w._ov === 2 ? "od2" : w._ov === 1 ? "od1" : "today";
   };
-  // từ đã cố định luôn đứng trước để không bị cắt khi vượt giới hạn ngày
-  // Thứ tự trong mục: từ đã cố định → quá hạn lâu hơn → thầy/cô đánh dấu ưu tiên
-  // → TỪ KHÓ TRƯỚC. Cái cuối mới thêm: khi phải cắt bớt vì quá 50 từ, thứ được
-  // giữ lại phải là thứ em đang yếu nhất, không phải thứ tình cờ đứng đầu danh sách.
-  // Đo "khó" bằng bậc SRS và số lần quên (lapses) — hai thứ luôn có sẵn trong
-  // _srs, không phải kéo thêm dữ liệu nào.
-  const doKho = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
-  const rank = (a, z) => (z._fixed - a._fixed) || (z._ov - a._ov)
-    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1))
-    || (doKho(a) - doKho(z));
-
-  const od2 = withOv.filter(w => bucketOf(w) === "od2").sort(rank);
-  const od1 = withOv.filter(w => bucketOf(w) === "od1").sort(rank);
-  let todayW = withOv.filter(w => bucketOf(w) === "today").sort(rank);
+  const od2 = withOv.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap);
+  const od1 = withOv.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap);
+  let todayW = withOv.filter(w => bucketOf(w) === "today").sort(xepHangOnTap);
   const hasMerged = todayW.some(w => w._ov >= 3);
-  // TRẦN CỨNG 50 TỪ mỗi mục, kể cả khi đã dồn từ quá hạn lâu (PG chốt 08/2026).
-  // Trước đây nới lên 100 cho trường hợp dồn — nhưng 100 từ trong một buổi thì em
-  // không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
-  // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
-  const cap = 50;
-  const deferred = Math.max(0, todayW.length - cap);
+  const cap = CAP_ON_TAP;
+  // Phần vượt trần KHÔNG biến mất — nó là danh sách phải báo cho thầy/cô và cho
+  // chính em, nên trả về cả danh sách chứ không chỉ trả về con số như trước.
+  const hoanLai = todayW.slice(cap);
+  const deferred = hoanLai.length;
   todayW = todayW.slice(0, cap);
   return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
-           od1, od2, today: todayW, deferred, cap, hasMerged,
+           od1, od2, today: todayW, deferred, hoanLai, cap, hasMerged,
            giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
+}
+
+// ============================================================
+// TRẦN 50 TỪ MỖI BUỔI VÀ THỨ TỰ ƯU TIÊN — dùng chung cho CẢ HAI TRANG
+// ============================================================
+// TRẦN CỨNG 50 TỪ mỗi mục, kể cả khi đã dồn từ quá hạn lâu (PG chốt 08/2026).
+// Trước đây nới lên 100 cho trường hợp dồn — nhưng 100 từ trong một buổi thì em
+// không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
+// 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
+const CAP_ON_TAP = 50;
+
+// Thứ tự trong mục: từ đã cố định → quá hạn lâu hơn → thầy/cô đánh dấu ưu tiên
+// → TỪ KHÓ TRƯỚC. Cái cuối là thứ quyết định: khi phải cắt bớt vì quá 50 từ, thứ
+// được GIỮ LẠI phải là thứ em đang yếu nhất, không phải thứ tình cờ đứng đầu.
+// Đo "khó" bằng bậc SRS và số lần quên (lapses) — hai thứ luôn có sẵn trong _srs,
+// không phải kéo thêm dữ liệu nào.
+const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
+function xepHangOnTap(a, z) {
+  return (z._fixed - a._fixed) || (z._ov - a._ov)
+    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1))
+    || (doKhoOnTap(a) - doKhoOnTap(z));
+}
+
+// Từ nào VÀO được buổi ôn hôm nay, từ nào bị đẩy sang hôm sau — tính THUẦN từ
+// các dòng srs_states, không đụng mạng, không cần kho câu.
+//
+// Vì sao phải có bản thuần này: trang quản trị cần biết em nào đang bị đẩy lùi
+// bao nhiêu từ, cho CẢ 33 em cùng lúc. Chạy layBuckets() 33 lần là 33 lượt tải
+// kho câu — không thể. Mà tính lại bằng công thức riêng ở trang quản trị thì hai
+// nơi chắc chắn lệch nhau khi ai đó đổi trần 50 hay đổi cách xếp hạng.
+//
+// ⚠️ Bản này KHÔNG biết phiên đang dở (_fixed) vì trang quản trị không đọc
+// study_sessions của từng em. Nghĩa là nó trả lời câu "NẾU em mở bài ôn ngay bây
+// giờ thì sao", đủ đúng cho việc cảnh báo, nhưng đừng dùng để dựng bài thật.
+function chiaTuTheoTran(srsRows, today, cap = CAP_ON_TAP) {
+  const hopLe = (srsRows || []).filter(s => s && s.next_review_date && !s.is_retired);
+  const co = hopLe.map(s => {
+    const raw = daysBetweenStr(s.next_review_date, today);
+    return { word_id: s.word_id, _srs: s, _ov: Math.max(0, raw), _raw: raw, _fixed: false };
+  });
+  // Đúng luật bucketOf ở trên: quá hạn 1 ngày và 2 ngày có mục riêng, nên buổi
+  // "hôm nay" gồm từ đến hạn hôm nay (_ov 0) VÀ từ quá hạn từ 3 ngày trở lên.
+  const homNay = co.filter(w => w._raw >= 0 && (w._ov === 0 || w._ov >= 3)).sort(xepHangOnTap);
+  return { vao: homNay.slice(0, cap), hoanLai: homNay.slice(cap), tong: homNay.length, cap };
 }
 async function reviewBucketStatus(studentId) {
   const { data } = await sb.from("study_sessions").select("*")
@@ -1322,40 +1385,6 @@ async function startReviewBucket(student, bucketKey, buckets) {
   if (error) throw error;
   return { session, roundNo, retry: roundNo > 1 };
 }
-// ============================================================
-// ÔN NHANH 5 PHÚT — 10 từ YẾU NHẤT, mỗi từ 1 câu
-// ============================================================
-// Mục đích: hạ rào cản tâm lý. Nhiều em thấy "26 từ" là ngại không vào,
-// nên cho một cửa nhỏ để bắt đầu; làm xong thường sẽ học tiếp.
-async function startQuickReview(student, buckets, n = 10) {
-  const cfg = await loadConfig();
-  const status = await reviewBucketStatus(student.id);
-  if (status.inProg.quick5) return { session: status.inProg.quick5, resumed: true };
-
-  // nhớ mỗi từ vốn thuộc mục nào, để sau khi ôn nhanh nó không nhảy lung tung giữa các mục
-  const from = {};
-  (buckets.od2 || []).forEach(w => from[w.id] = "od2");
-  (buckets.od1 || []).forEach(w => from[w.id] = "od1");
-  (buckets.today || []).forEach(w => from[w.id] = "today");
-  const pool = [...(buckets.od2 || []), ...(buckets.od1 || []), ...(buckets.today || [])];
-  if (!pool.length) return { empty: true };
-  // yếu nhất trước: % thuộc thấp → quá hạn lâu → ưu tiên ⭐
-  const score = w => memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark)
-    - (w._ov || 0) * 3 - (w._srs?.is_priority ? 25 : 0);
-  const picked = [...pool].sort((a, b) => score(a) - score(b)).slice(0, n);
-
-  await napCauHoiChoTu(picked);      // chỉ 10 từ, xem chú thích ở napCauHoiChoTu
-  const items = shuffle(picked.flatMap(w => buildReviewItems(w, buckets.all, buckets.correctQDate, cfg, 1)));
-  if (!items.length) return { empty: true };
-  const { data: session, error } = await sb.from("study_sessions").insert({
-    student_id: student.id, set_id: null, kind: "daily_review", mode: "quick5",
-    round_no: 1, question_order: items, current_index: 0,
-    state: { quick: true, from }, session_date: todayStr()
-  }).select().single();
-  if (error) throw error;
-  return { session, count: picked.length };
-}
-
 // Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
 async function sessionWrongWords(studentId, sessionId) {
   const atts = await fetchAll(() => sb.from("question_attempts")

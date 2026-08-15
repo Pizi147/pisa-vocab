@@ -670,19 +670,31 @@ html.light .set-card.sc-mine {
 .word-row .example { color: var(--muted); font-size: .87rem; margin-top: 2px; }
 /* ---- TIÊU ĐỀ MỘT BỘ TỪ: tên | 1 nhãn cảnh báo | số liệu | thanh % ----
    Cố ý chỉ cho phép MỘT nhãn nặng nhất, chi tiết đầy đủ nằm bên trong khi mở ra. */
+/* ⚠️ SÁU ô, không phải năm. Đếm cho đủ trước khi sửa dòng grid-template-columns:
+     1. ::before  — mũi tên ▸ của <details><summary>, LÀ MỘT Ô LƯỚI thật sự
+     2. .dt-chk   — ô tick chọn cả bộ (thêm ở v79)
+     3. .s-name · 4. .s-alert · 5. .s-stat · 6. .s-bar
+
+   Đây chính là bẫy 4.3, và nó đã nổ thật: v79 chèn ô tick vào summary mà không
+   nới thêm cột, nên lưới còn 5 cột cho 6 ô → .s-bar (thanh %) rớt xuống hàng
+   dưới, nằm chỏng chơ bên trái, còn tên bộ với badge bị đẩy dạt sang phải.
+   Không có lỗi JS nào, không tràn ngang, nên chỉ nhìn mới thấy. */
 .set-sum {
   cursor: pointer; display: grid; align-items: center; gap: 6px 14px;
-  /* cột đầu chừa chỗ cho mũi tên ▸ (details > summary::before) */
-  grid-template-columns: auto minmax(140px, 1.4fr) minmax(190px, auto) minmax(120px, auto) 132px;
+  grid-template-columns: auto auto minmax(140px, 1.4fr) minmax(190px, auto) minmax(120px, auto) 132px;
 }
 .set-sum::before { margin-right: 0; }
+.set-sum .dt-chk { margin: 0; }
 .set-sum .s-name { min-width: 0; word-break: break-word; }
 .set-sum .s-alert { display: flex; gap: 4px; flex-wrap: wrap; }
 .set-sum .s-stat { color: var(--muted); font-size: .8rem; }
 .set-sum .s-bar { justify-self: end; width: 100%; }
 @media (max-width: 820px) {
-  .set-sum { grid-template-columns: auto 1fr; gap: 5px 8px; }
-  .set-sum .s-alert, .set-sum .s-stat, .set-sum .s-bar { grid-column: 2; }
+  /* Hàng 1: ▸ · ô tick · tên bộ. Ba thứ còn lại mỗi thứ một hàng, thụt vào cột 3
+     cho thẳng với tên bộ — phải ghi rõ grid-column cho CẢ .s-name, nếu không nó
+     tự rơi xuống cột 1 của hàng sau và lệch khỏi mọi thứ bên dưới. */
+  .set-sum { grid-template-columns: auto auto 1fr; gap: 5px 8px; }
+  .set-sum .s-name, .set-sum .s-alert, .set-sum .s-stat, .set-sum .s-bar { grid-column: 3; }
   .set-sum .s-bar { justify-self: start; max-width: 190px; width: 100%; }
 }
 
@@ -962,6 +974,30 @@ details.card > summary:hover { color: var(--accent); }
    cột chữ còn vài từ mỗi dòng, trên điện thoại thành một cột chữ dựng đứng. */
 .noti .n-acts { display: flex; gap: 6px; flex: 0 0 auto; }
 .noti .n-acts.nhieu { flex: 1 0 100%; flex-wrap: wrap; margin-top: 4px; }
+/* ---------- 🆘 BẢNG TỪ BỊ ĐẨY LÙI (Tổng quan) ---------- */
+.td-panel { border-left: 3px solid var(--red); }
+.td-dau { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.td-dau b { font-size: 1rem; }
+.td-giai { font-size: .84rem; margin: 6px 0 12px; }
+.td-em { margin: 6px 0; padding: 8px 10px; background: var(--bg2);
+         border: 1px solid var(--border); border-radius: var(--r-md); }
+.td-em > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.td-bo { margin: 8px 0 8px 6px; padding: 8px 10px; background: var(--card2);
+         border-radius: var(--r-sm); }
+.td-bo-dau { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+/* Từ xếp thành lưới tự giãn: một em có thể có hàng chục từ trong một bộ, xếp mỗi
+   từ một dòng thì bảng dài tới mức không cuộn hết nổi. */
+.td-tu { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 8px 22px; }
+.td-mot { display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+          font-size: .86rem; color: var(--muted); }
+.td-mot input { margin: 0; }
+.td-han { margin: 4px 0 0 22px; }
+/* Thanh công cụ dính đáy panel: PG tick từ ở giữa danh sách dài, cuộn xuống cuối
+   mới bấm được nút thì rất dễ tick nhầm rồi không biết mình đang chọn bao nhiêu. */
+.td-cong-cu { position: sticky; bottom: 0; display: flex; align-items: center;
+              gap: 12px; flex-wrap: wrap; margin-top: 10px; padding: 10px 2px 2px;
+              background: var(--card); border-top: 1px solid var(--border); }
+
 /* mục đã bấm vào / đã xử lý → mờ đi nhưng vẫn xem lại được */
 .noti.seen { opacity: .45; border-left-color: var(--border); }
 .noti.seen:hover { opacity: .8; }
@@ -1997,21 +2033,21 @@ html.light .cta-main.done { color: #fff; }
 /* Trên máy tính thì ngược lại: đã có chữ nên biểu tượng ⏻ chỉ tổ lặp nghĩa. */
 @media (min-width: 721px) { .topbar .dx-ico { display: none; } }
 
-/* Màn RẤT hẹp (iPhone mini, Android nhỏ): rút gọn thêm để không tràn */
-@media (max-width: 400px) {
-  .topbar .brand { font-size: .88rem; }
-  .topbar nav a { padding: 5px 7px; font-size: .8rem; }
-  .topbar button { padding: 5px 8px; font-size: .78rem; }
-}
+/* Màn RẤT hẹp (iPhone mini, Galaxy A/S đời cũ — cỡ máy rất nhiều em đang dùng).
+   Ở dải này 5 tab vừa đủ tràn, mà tab tràn thì bị cắt bằng "…" (do .topbar nav a
+   có text-overflow: ellipsis) — tức là NHÌN VẪN GỌN, không phép đo tràn ngang nào
+   kêu, nhưng em đọc thấy "Tổng qu…". Vì thế phải siết đệm ở đây.
 
-/* 360px — Galaxy A / S đời cũ, cỡ máy rất nhiều em đang dùng.
-   Ở đây 5 tab vừa đủ tràn, mà tab tràn thì bị cắt bằng "…" (do .topbar nav a có
-   text-overflow: ellipsis) — tức là NHÌN VẪN GỌN, không phép đo tràn ngang nào
-   kêu, nhưng em đọc thấy "Tổng qu…". Vì thế phải siết đệm ở đúng mốc này. */
-@media (max-width: 374px) {
+   ⚠️ Siết cho CẢ dải tới 400px chứ không chỉ tới 374px. Điện thoại dùng thanh
+   cuộn nổi (không chiếm chỗ), nhưng trình duyệt máy tính thu hẹp cửa sổ thì thanh
+   cuộn cổ điển ăn mất ~15px — máy 375px lúc đó chỉ còn 360px dùng được và chữ bị
+   cắt, đúng thứ vừa siết xong ở mốc dưới. Một dải chung thì không có kẽ hở. */
+@media (max-width: 400px) {
   .topbar { padding-left: var(--s-2); padding-right: var(--s-2); }
+  .topbar .brand { font-size: .88rem; }
   .topbar nav { gap: 2px; }
   .topbar nav a { padding: 5px 5px; font-size: .77rem; }
+  .topbar button { padding: 5px 8px; font-size: .78rem; }
 }
 
 /* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn

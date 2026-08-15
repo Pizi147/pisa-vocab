@@ -775,6 +775,23 @@ HARD.unref && HARD.unref();
   await wait(500);
   check("admin: mở tiến độ 1 học sinh", () => A.errs.length ? A.errs[0] && false : true);
   check("admin: danh sách từ có nội dung", () => ad.getElementById("dt-body").textContent.length > 20);
+  // Bẫy 4.3, đã nổ thật ở v79 → v82: ô tick "chọn cả bộ" được chèn vào
+  // <summary class="set-sum"> mà không nới grid-template-columns, nên lưới còn 5
+  // cột cho 6 ô và thanh % rớt xuống hàng dưới. Không lỗi JS, không tràn ngang —
+  // chỉ nhìn mới thấy, nên phải ĐẾM.
+  //
+  // ⚠️ Cộng 1 cho ::before: mũi tên ▸ của <details><summary> là một Ô LƯỚI thật
+  // sự nhưng KHÔNG nằm trong .children, nên đếm thiếu đúng một ô.
+  check("dòng BỘ ở Tiến độ: số ô khớp số cột CSS (kể cả mũi tên ▸)", () => {
+    const sum = ad.querySelector("#dt-body .set-sum");
+    if (!sum) return "không vẽ được dòng bộ nào";
+    const soO = sum.children.length + 1;
+    const m = A.css.match(/\.set-sum \{[\s\S]*?grid-template-columns:\s*([^;]+);/);
+    if (!m) return "không tìm thấy grid-template-columns của .set-sum";
+    const soCot = m[1].replace(/\w+\([^()]*\)/g, "X").trim().split(/\s+/).length;
+    return soO === soCot ? true
+      : `${soO} ô (kể cả ▸) nhưng CSS khai báo ${soCot} cột → ô cuối rớt xuống hàng dưới`;
+  });
   check("admin: từ chờ duyệt được đẩy lên TRƯỚC các từ đã học", () => {
     const rows = [...ad.querySelectorAll("#dt-body .word-row")];
     if (!rows.length) return "không có dòng từ nào";
@@ -1021,95 +1038,117 @@ HARD.unref && HARD.unref();
     });
     return xau.length ? "sig đo thời gian: " + xau.join(" · ") : true;
   });
-  // ---- MỤC "EM NỢ QUÁ NHIỀU" ----
-  // Ba phép thử dưới đây đều tự thêm dữ liệu vào DB rồi TRẢ LẠI NGUYÊN TRẠNG ở
-  // finally. Không trả lại thì các phép thử sau (đếm từ quá hạn, %, Trung tâm xử
-  // lý) nhận thêm 3 dòng lạ và hỏng theo, mà lỗi lại hiện ở chỗ khác hẳn.
-  const noQuaNhieu = async (nguong, xem) => {
-    const them = [
-      { id: "rqt1", student_id: "s2", word_id: "w2", stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-12) },
-      { id: "rqt2", student_id: "s2", word_id: "w3", stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-9) },
-      { id: "rqt3", student_id: "s2", word_id: "w4", stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(-4) }
-    ];
-    DB.srs_states.push(...them);
-    // ⚠️ V3_CONFIG khai báo bằng `let` ở đầu engine3.js. Biến let/const KHÔNG trở
-    // thành thuộc tính của window, nên A.win.V3_CONFIG là undefined — phải đi qua
-    // eval để đứng đúng trong phạm vi của trang.
-    const cuNguong = A.win.eval("V3_CONFIG.overload_word_warning");
+  // ---- TỪ BỊ ĐẨY LÙI KHỎI BUỔI ÔN ----
+  // Dựng 55 dòng srs quá hạn 5 ngày cho s2 (trần là 50) rồi TRẢ LẠI NGUYÊN TRẠNG
+  // ở finally. Không trả lại thì mọi phép thử sau nhận thêm 55 dòng lạ và hỏng
+  // theo, mà lỗi lại hiện ở chỗ khác hẳn.
+  const voiTonDong = async (xem) => {
+    // Cố ý làm TẤT ĐỊNH: 50 từ bậc 0 (yếu nhất → chắc chắn được giữ lại) ở bộ set1,
+    // và 5 từ bậc 5 (dễ nhất → chắc chắn bị đẩy lùi) ở bộ set2. set2 có dòng giao
+    // bài a2 còn hạn nên nút "Dời hạn bộ này" phải hiện ra.
+    // Dựa vào thứ tự ngẫu nhiên thì phép thử lúc đạt lúc không, mà lần hỏng lại
+    // rơi vào người khác chứ không phải người viết ra nó.
+    for (let k = 0; k < 50; k++) {
+      DB.srs_states.push({ id: "rtdA" + k, student_id: "s2", word_id: "w1",
+        stage: 0, correct_days: 0, lapses: 3, is_retired: false,
+        self_retired: false, is_priority: false, next_review_date: ds(-5) });
+    }
+    for (let k = 0; k < 5; k++) {
+      DB.srs_states.push({ id: "rtdB" + k, student_id: "s2", word_id: "w5",
+        stage: 5, correct_days: 6, lapses: 0, is_retired: false,
+        self_retired: false, is_priority: false, next_review_date: ds(-5) });
+    }
     try {
-      A.win.eval(`V3_CONFIG.overload_word_warning = ${nguong}`);
-      A.win.eval("bustQueryCache()");          // srs:all có bộ đệm — không xoá thì đọc lại bản cũ
+      A.win.eval("bustQueryCache()");
       await A.win.eval("loadNotifications(true)");
       await wait(300);
       return xem();
     } finally {
-      DB.srs_states = DB.srs_states.filter(r => !/^rqt/.test(r.id));
-      A.win.eval(`V3_CONFIG.overload_word_warning = ${cuNguong}`);
+      DB.srs_states = DB.srs_states.filter(r => !/^rtd/.test(r.id));
       A.win.eval("bustQueryCache()");
       await A.win.eval("loadNotifications(true)");
       await wait(300);
     }
   };
-  // s2 có 3 từ quá hạn ≥3 ngày (12, 9, 4 ngày), trong đó 2 từ quá hạn ≥7 ngày.
-  await check("chuông: em nợ quá nhiều hiện mục riêng, kèm ĐÚNG 3 nút hạ tải", () =>
-    noQuaNhieu(2, () => {
-      const r = A.win.eval(`(function(){
-        const m = _notisAll.filter(n => n.key === "quatai|s2");
-        if (m.length !== 1) return "co " + m.length + " muc quatai, dang le 1";
-        const n = m[0];
-        // sig phải là SỐ TỪ ĐANG NỢ (bẫy 4.5e) — lấy số ngày thì mai lại nhảy ra
-        if (n.sig !== 3) return "sig=" + n.sig + ", dang le 3 (so tu dang no)";
-        const acts = [].concat(n.act || []);
-        if (acts.length !== 3) return "co " + acts.length + " nut, dang le 3";
-        const ham = acts.map(a => a.ham).join(" ");
-        for (const can of ["acNoDoiHan", "acNoNhacOnNhanh", "acApproveAll"])
-          if (ham.indexOf(can) < 0) return "thieu nut goi " + can;
-        return "OK";
-      })()`);
-      return r === "OK" ? true : r;
+
+  // Luật thuần, không đụng mạng — kiểm được thẳng.
+  check("trần 50 từ: phần vượt ra danh sách hoãn lại, và GIỮ LẠI từ yếu nhất", () => {
+    const r = A.win.eval(`(function(){
+      const rows = [];
+      // 60 từ cùng quá hạn 5 ngày, bậc chạy từ 0 tới 5 → bậc thấp = yếu hơn
+      for (let k = 0; k < 60; k++) rows.push({ id: "x" + k, word_id: "w" + k,
+        stage: k % 6, lapses: 0, is_retired: false,
+        next_review_date: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10) });
+      const kq = chiaTuTheoTran(rows, todayStr());
+      if (kq.tong !== 60) return "tong=" + kq.tong + ", dang le 60";
+      if (kq.vao.length !== 50) return "vao=" + kq.vao.length + ", dang le 50";
+      if (kq.hoanLai.length !== 10) return "hoanLai=" + kq.hoanLai.length + ", dang le 10";
+      // từ bị hoãn phải là từ DỄ nhất (bậc cao), không phải từ tình cờ đứng cuối
+      const bacHoan = kq.hoanLai.map(w => w._srs.stage);
+      if (bacHoan.some(b => b < 5)) return "hoan ca tu yeu (bac " + Math.min(...bacHoan) + ") — cat bua";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("trần 50 từ: từ quá hạn 1-2 ngày KHÔNG bị tính vào buổi hôm nay", () => {
+    // Chúng có mục riêng (od1/od2) nên gộp vào đây là đếm hai lần.
+    const r = A.win.eval(`(function(){
+      const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      const rows = [{ id: "a", word_id: "wa", stage: 1, lapses: 0, is_retired: false, next_review_date: d(1) },
+                    { id: "b", word_id: "wb", stage: 1, lapses: 0, is_retired: false, next_review_date: d(2) },
+                    { id: "c", word_id: "wc", stage: 1, lapses: 0, is_retired: false, next_review_date: d(3) },
+                    { id: "e", word_id: "we", stage: 1, lapses: 0, is_retired: false, next_review_date: d(0) }];
+      const kq = chiaTuTheoTran(rows, todayStr());
+      const co = kq.vao.map(w => w._srs.id).sort().join(",");
+      return co === "c,e" ? "OK" : "buoi hom nay gom [" + co + "], dang le [c,e]";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  await check("Tổng quan: bảng từ bị đẩy lùi hiện ra, phân theo BỘ, có ô tick", () =>
+    voiTonDong(() => {
+      const p = ad.querySelector("#ov-tondong #ac-tondong");
+      if (!p) return "không vẽ được bảng";
+      const em = p.querySelectorAll(".td-em");
+      if (em.length !== 1) return `có ${em.length} em trong bảng, đáng lẽ 1`;
+      if (!p.querySelector(".td-bo")) return "không phân theo bộ từ";
+      if (!p.querySelector('.td-bo-dau input[type="checkbox"]')) return "bộ không có ô tick chọn cả bộ";
+      if (!p.querySelector('.td-mot input[type="checkbox"]')) return "từng từ không có ô tick";
+      // 55 từ quá hạn, trần 50 → đúng 5 từ bị đẩy lùi.
+      // Đọc THẲNG badge chứ không dò chuỗi trong textContent: "5 từ" cũng khớp
+      // với "55 từ", nên phép thử sẽ đạt cả khi con số sai.
+      const badge = p.querySelector(".td-em .badge");
+      if (!badge) return "không có badge số từ";
+      if (badge.textContent.trim() !== "5 từ") return "badge ghi \"" + badge.textContent.trim() + "\", đáng lẽ \"5 từ\"";
+      // và phải là từ của bộ set2 (những từ DỄ nhất), không phải bộ set1
+      return /IELTS Society/.test(p.textContent) ? true : "đẩy lùi nhầm bộ — đáng lẽ là bộ toàn từ dễ";
     }));
 
-  // Nút phải VẼ RA được, không chỉ nằm trong dữ liệu — notiHtml từng chỉ đọc
-  // n.act.ham (một nút), đưa mảng vào là ra "undefined" ngay trên giao diện.
-  await check("chuông: 3 nút đó vẽ thật ra DOM, nằm dòng riêng để không bóp cột chữ", () =>
-    noQuaNhieu(2, () => {
-      const r = A.win.eval(`(function(){
-        const i = _notis.findIndex(n => n.key === "quatai|s2");
-        if (i < 0) return "muc quatai bi an, khong kiem tra duoc";
-        const el = document.createElement("div");
-        el.innerHTML = notiHtml(_notis[i], i);
-        const box = el.querySelector(".n-acts");
-        if (!box) return "khong co khoi .n-acts";
-        if (!box.classList.contains("nhieu")) return "thieu class 'nhieu' — 3 nut se chen vao hang chu";
-        const nut = box.querySelectorAll("button.n-act");
-        if (nut.length !== 3) return "ve ra " + nut.length + " nut, dang le 3";
-        for (const b of nut) {
-          if (!b.textContent.trim()) return "co nut khong co chu";
-          if (/undefined/.test(b.getAttribute("onclick") || "")) return "onclick loi: " + b.getAttribute("onclick");
-        }
-        return "OK";
-      })()`);
-      return r === "OK" ? true : r;
+  await check("Tổng quan: bảng có đủ 3 công cụ, và 'bỏ qua' KHÔNG phải bỏ từ", () =>
+    voiTonDong(() => {
+      const p = ad.querySelector("#ov-tondong #ac-tondong");
+      if (!p) return "không vẽ được bảng";
+      const txt = p.textContent;
+      for (const can of ["Dời hạn", "Bỏ qua", "Duyệt bỏ từ"])
+        if (!txt.includes(can)) return "thiếu công cụ: " + can;
+      // ⚠️ PG nói rõ "bỏ qua (chứ không phải bỏ từ)" — tdBoQua chỉ được dời hẹn ôn.
+      const m = A.src.match(/async function tdBoQua\(\)[\s\S]*?\n    \}/);
+      if (!m) return "không đọc được tdBoQua";
+      if (/is_retired/.test(m[0])) return "tdBoQua có đụng is_retired — thành BỎ TỪ, không phải bỏ qua";
+      if (!/next_review_date/.test(m[0])) return "tdBoQua không dời hẹn ôn thì nó làm gì?";
+      return /\{ error \}/.test(m[0]) ? true : "tdBoQua không hứng error (mục 4.7)";
     }));
 
-  await check("chuông: em đã có mục 'nợ quá nhiều' thì KHÔNG hiện thêm dòng 'bỏ quên ≥7 ngày'", () =>
-    noQuaNhieu(2, () => {
+  await check("chuông: chỉ MỘT dòng dẫn xuống bảng, không phải mỗi em một dòng", () =>
+    voiTonDong(() => {
       const r = A.win.eval(`(function(){
-        const qt = _notisAll.some(n => n.key === "quatai|s2");
-        const lo = _notisAll.some(n => n.key === "longov|s2");
-        if (!qt) return "khong co muc quatai de kiem tra";
-        return lo ? "van con dong longov|s2 — hai dong ve cung mot em" : "OK";
-      })()`);
-      return r === "OK" ? true : r;
-    }));
-
-  // Phép thử ngược: dưới ngưỡng thì tuyệt đối không được báo động. Thiếu vế này
-  // thì một mục luôn-luôn-hiện cũng "đạt" phép thử trên.
-  await check("chuông: em nợ DƯỚI ngưỡng thì không báo quá tải, và dòng ≥7 ngày quay lại", () =>
-    noQuaNhieu(50, () => {
-      const r = A.win.eval(`(function(){
-        if (_notisAll.some(n => n.key === "quatai|s2")) return "bao qua tai du moi no 3 tu / nguong 50";
-        return _notisAll.some(n => n.key === "longov|s2") ? "OK" : "mat luon dong longov|s2";
+        const m = _notisAll.filter(n => n.key === "tondong");
+        if (m.length !== 1) return "co " + m.length + " dong tondong, dang le 1";
+        if (m[0].sig !== 5) return "sig=" + m[0].sig + ", dang le 5 (SO TU bi day lui)";
+        if (!m[0].go || m[0].go.block !== "tondong") return "dong nay khong dan xuong bang";
+        // em đã có trong bảng thì không được hiện thêm dòng "bỏ quên ≥7 ngày"
+        return _notisAll.some(n => n.key === "longov|s2")
+          ? "van con dong longov|s2 — hai dong ve cung mot em" : "OK";
       })()`);
       return r === "OK" ? true : r;
     }));
@@ -1218,22 +1257,71 @@ HARD.unref && HARD.unref();
   });
 
   check("ôn tập: TRẦN CỨNG 50 từ mỗi mục, kể cả khi đã dồn từ quá hạn lâu", () => {
-    const m = A.src.match(/const hasMerged = todayW[\s\S]{0,600}?const cap = ([^;]+);/);
-    if (!m) return "không đọc được chỗ đặt trần";
-    return /^50$/.test(m[1].trim()) ? true : `trần đang là "${m[1].trim()}" — 100 từ một buổi thì em bỏ luôn`;
+    // Đọc GIÁ TRỊ THẬT trong trang chứ không dò chuỗi trong mã: trần nay là một
+    // hằng dùng chung (CAP_ON_TAP) cho cả trang quản trị lẫn trang học sinh, nên
+    // dò chuỗi sẽ hỏng ngay lần đổi tên tiếp theo mà không phát hiện được gì.
+    const cap = A.win.eval("CAP_ON_TAP");
+    return cap === 50 ? true : `trần đang là ${cap} — 100 từ một buổi thì em bỏ luôn`;
   });
   check("ôn tập: cắt bớt thì GIỮ LẠI từ khó, không giữ từ tình cờ đứng đầu", () => {
-    const m = A.src.match(/const rank = \(a, z\) =>[\s\S]{0,240}/);
-    if (!m) return "không đọc được thứ tự xếp";
-    if (!/doKho\(a\) - doKho\(z\)/.test(m[0])) return "chưa xếp theo độ khó — cắt bớt là cắt bừa";
-    const d = A.src.match(/const doKho = w =>[^;]+;/);
-    return d && /lapses/.test(d[0]) ? true : "đo độ khó mà không tính số lần quên";
+    // Chạy THẬT hàm xếp hạng trên hai từ chỉ khác nhau ở độ khó.
+    const r = A.win.eval(`(function(){
+      const de  = { _ov: 5, _fixed: false, _srs: { stage: 5, lapses: 0, is_priority: false } };
+      const kho = { _ov: 5, _fixed: false, _srs: { stage: 1, lapses: 3, is_priority: false } };
+      if (xepHangOnTap(kho, de) >= 0) return "tu kho khong duoc xep truoc tu de";
+      // số lần quên phải được tính, không chỉ nhìn bậc
+      const q0 = { _ov: 5, _fixed: false, _srs: { stage: 3, lapses: 0, is_priority: false } };
+      const q3 = { _ov: 5, _fixed: false, _srs: { stage: 3, lapses: 3, is_priority: false } };
+      if (xepHangOnTap(q3, q0) >= 0) return "do kho khong tinh so lan quen (lapses)";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
   });
 
   // ===== TRANG HỌC SINH =====
   const S = loadPage("hoc-sinh.html");
   await wait(600);
   check("học sinh: nạp trang không lỗi", () => S.errs.length ? S.errs.slice(0, 2).join(" ;; ") && false : true);
+
+  // ---- Em phải BIẾT mình còn từ nằm ngoài buổi ôn ----
+  // Không hiện thì em làm hết buổi hôm nay, thấy "🎉 xong rồi" và tưởng đã trả
+  // hết nợ — trong khi vẫn còn hàng chục từ chờ ngoài. Hôm sau lại thế.
+  check("học sinh: từ bị đẩy lùi hiện ra, mỗi từ có 2 lựa chọn", () => {
+    const r = S.win.eval(`(function(){
+      veTonDongHS({ cap: 50, hoanLai: [
+        { id: "w1", term: "adapt",   _srs: { id: "r1" } },
+        { id: "w2", term: "deplete", _srs: { id: "r2" } } ] });
+      const el = document.getElementById("hs-tondong");
+      if (!el || !el.textContent.trim()) return "khong ve ra gi";
+      if (el.querySelectorAll(".td-mot").length !== 2) return "khong liet ke du 2 tu";
+      const chu = el.textContent;
+      if (!chu.includes("Học tiếp")) return "thieu lua chon hoc tiep";
+      if (!chu.includes("Để tuần sau")) return "thieu lua chon de tuan sau";
+      // ⚠️ Bỏ hẳn một từ là quyền của thầy/cô (duyệt bỏ từ ở trang quản trị),
+      // không phải quyền của em. Có nút đó ở đây là em tự xoá sạch bài phải học.
+      if (/[Bb]ỏ hẳn|[Bb]ỏ từ|[Xx]oá từ/.test(chu)) return "em tu bo han duoc tu — khong duoc phep";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("học sinh: hết từ bị đẩy lùi thì khối đó biến mất hẳn", () => {
+    const r = S.win.eval(`(function(){
+      veTonDongHS({ cap: 50, hoanLai: [] });
+      const el = document.getElementById("hs-tondong");
+      return el && el.innerHTML.trim() === "" ? "OK" : "van con khoi rong nam lai";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("học sinh: 'để tuần sau' KHÔNG hạ bậc và KHÔNG bỏ từ", () => {
+    // Em chưa trả lời sai câu nào — hạ bậc ở đây là phạt em vì đã chủ động sắp
+    // xếp lại việc học của mình.
+    const m = S.src.match(/async function hsDeTuanSau[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được hsDeTuanSau";
+    if (/stage/.test(m[0])) return "có đụng stage — thành phạt em";
+    if (/is_retired/.test(m[0])) return "có đụng is_retired — thành BỎ TỪ";
+    if (!/addDaysStr\(7\)/.test(m[0])) return "không dời đúng 1 tuần";
+    return /\{ error \}/.test(m[0]) ? true : "không hứng error (mục 4.7)";
+  });
   const sd = S.win.document;
   check("học sinh: vòng tròn mục tiêu không NaN", () => {
     const t = sd.getElementById("goal-card").textContent;
@@ -1642,12 +1730,12 @@ HARD.unref && HARD.unref();
       ? true : "mức cao rồi vẫn không có dạng gõ khó: " + k.join(", ");
   });
   check("luật mở dần CHỈ áp cho bài ôn tập, không áp cho bài tập tự chọn", () => {
-    // buildReviewItems chỉ được gọi từ hai chỗ ôn tập; bài tập trong một bộ đi
+    // buildReviewItems chỉ được gọi từ startReviewBucket; bài tập trong một bộ đi
     // đường loadSetBundle nên em vẫn tự chọn được mọi dạng.
+    // (v83 bỏ Ôn nhanh 5 phút → mất một chỗ gọi, còn 1 khai báo + 1 lời gọi.)
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
     const goi = (eng.match(/buildReviewItems\(/g) || []).length;
-    // 1 lần khai báo hàm + 2 lần gọi
-    return goi === 3 ? true : `buildReviewItems xuất hiện ${goi} lần — kiểm tra xem có luồng nào khác dùng nhầm`;
+    return goi === 2 ? true : `buildReviewItems xuất hiện ${goi} lần — kiểm tra xem có luồng nào khác dùng nhầm`;
   });
   check("bài ôn KHÔNG BAO GIỜ có dạng nghe rồi viết", () => {
     for (const [st, fod] of [[1, [false]], [3, [true, false]], [5, [true, true, true, true, true, true]]]) {
@@ -1911,9 +1999,9 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "OK" ? true : r;
   });
-  check("hai chỗ tạo lượt ôn đều gọi napCauHoiChoTu trước khi dựng câu", () => {
+  check("nơi tạo lượt ôn phải gọi napCauHoiChoTu trước khi dựng câu", () => {
     const thieu = [];
-    for (const ten of ["startReviewBucket", "startQuickReview"]) {
+    for (const ten of ["startReviewBucket"]) {
       const m = ENG.match(new RegExp("async function " + ten + "[\\s\\S]*?\\n}\\n"));
       if (!m) { thieu.push(ten + " (không đọc được)"); continue; }
       if (!/napCauHoiChoTu\(/.test(m[0])) thieu.push(ten);
@@ -2268,17 +2356,54 @@ HARD.unref && HARD.unref();
     return /Ôn tập|Quá hạn|không còn từ|ôn xong|mục/i.test(t)
       ? true : `nội dung lạ: ${t.slice(0, 60)}`;
   });
-  check("kiểm chứng ngầm: sai thì cơ chế phạt SẴN CÓ tự kéo về bậc 1", () => {
+  check("sai một lần: tụt ĐÚNG 1 bậc và hẹn lại ngay hôm sau, không đổ về bậc 1", () => {
     const r = S.win.eval(`(function(){
       const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
-      // từ đang ở bậc 3 (vừa được em nhận là đã thuộc), trả lời SAI lúc kiểm chứng
-      const sau = applyFirstOfDay(cfg, { stage: 3, correct_days: 2, lapses: 0 }, false);
-      return JSON.stringify({ bac: sau.stage, hen: sau.next_review_date === addDaysStr(1),
-                              phat: sau.lapses });
+      const sau = applyFirstOfDay(cfg, { stage: 5, correct_days: 6, lapses: 0 }, false);
+      if (sau.stage !== 4) return "bac=" + sau.stage + ", dang le 4 (tut dung 1 bac)";
+      if (sau.next_review_date !== addDaysStr(1)) return "khong hen lai ngay hom sau";
+      if (sau.recover_stage !== 5) return "recover_stage=" + sau.recover_stage + ", dang le 5";
+      if (sau.lapses !== 1) return "khong dem lan quen";
+      return "OK";
     })()`);
-    const o = JSON.parse(r);
-    return o.bac === 1 && o.hen && o.phat === 1
-      ? true : `ra: ${r} (sai phải về bậc 1, hẹn lại ngày mai, +1 lần quên)`;
+    return r === "OK" ? true : r;
+  });
+  check("sai rồi ĐÚNG ngay hôm sau: hồi thẳng về bậc cũ, coi như chưa từng tụt", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      let st = applyFirstOfDay(cfg, { stage: 5, correct_days: 6, lapses: 0 }, false);
+      st = applyFirstOfDay(cfg, st, true);
+      if (st.stage !== 5) return "bac=" + st.stage + ", dang le hoi ve 5";
+      if (st.recover_stage) return "recover_stage con sot lai — dot tut chua duoc dong";
+      // đã hồi thì đi tiếp theo lịch bình thường, không còn hẹn 1 ngày nữa
+      if (st.next_review_date === addDaysStr(1)) return "van con ket o nhip 1 ngay";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("sai liên tiếp: tụt tiếp từng bậc, nhưng MỐC HỒI giữ nguyên bậc ban đầu", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      let st = { stage: 5, correct_days: 6, lapses: 0 };
+      st = applyFirstOfDay(cfg, st, false);   // 5 → 4
+      st = applyFirstOfDay(cfg, st, false);   // 4 → 3
+      if (st.stage !== 3) return "bac=" + st.stage + ", dang le 3";
+      // ⚠️ mốc hồi phải VẪN LÀ 5. Ghi đè mỗi lần tụt thì "tụt tạm" thành tụt thật.
+      if (st.recover_stage !== 5) return "moc hoi=" + st.recover_stage + ", dang le van la 5";
+      st = applyFirstOfDay(cfg, st, true);
+      return st.stage === 5 ? "OK" : "sau khi dung chi hoi ve " + st.stage + ", dang le 5";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("sai ở bậc 1: ở nguyên bậc 1, không tụt xuống 0", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      const sau = applyFirstOfDay(cfg, { stage: 1, correct_days: 1, lapses: 0 }, false);
+      if (sau.stage !== 1) return "bac=" + sau.stage + ", dang le 1";
+      // bậc 0 nghĩa là CHƯA HỌC — tụt vào đó thì từ biến mất khỏi mọi thống kê "đang học"
+      return sau.recover_stage ? "dat moc hoi o bac 1 — khong co gi de hoi" : "OK";
+    })()`);
+    return r === "OK" ? true : r;
   });
   check("kiểm chứng ngầm: đúng thì khoảng ôn tự giãn thưa dần", () => {
     const r = S.win.eval(`(function(){

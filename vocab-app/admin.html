@@ -92,6 +92,13 @@
            Lấy thẳng từ cùng danh sách đã xếp hạng nên không thể lệch số với chuông. -->
       <div id="ov-top3"></div>
 
+      <!-- 🆘 TỪ BỊ ĐẨY LÙI — panel riêng, đặt ở Tổng quan chứ KHÔNG lên thanh trên.
+           Thanh trên đã có logo + 5 tab + ô tìm + chuông + cài đặt + đăng xuất;
+           nhét thêm một cửa nữa vào đó là thứ PG bảo "quá nhiều thứ rồi".
+           Đây cũng là việc cần NHÌN LÂU (đọc theo bộ, tick nhiều từ, chọn cách xử
+           lý) — kiểu việc không hợp với một panel thả xuống từ thanh trên. -->
+      <div id="ov-tondong"></div>
+
       <!-- Nhịp học hôm nay: những con số cần nhìn trước tiên -->
       <div class="tiles" id="ov-pulse">
         <div class="tile accent"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
@@ -1261,36 +1268,30 @@
         }
       });
 
-      // 1b) EM NỢ QUÁ NHIỀU — mức báo động riêng, khác hẳn "có vài từ quá hạn".
+      // 1b) TỪ BỊ ĐẨY LÙI — chỉ MỘT dòng gọn dẫn xuống panel ở Tổng quan.
       //
-      // Vì sao tách thành mục riêng thay vì để chung với mục 1c bên dưới: khi một
-      // em đã nợ hàng trăm từ thì bảo em "vào ôn cho hết" là vô nghĩa — nợ nhiều
-      // đến mức đó thì em mở web ra, thấy con số khổng lồ rồi đóng lại, và càng
-      // nợ thêm. Lúc này việc cần làm là của THẦY chứ không phải của em: nới hạn,
-      // hạ tải, hoặc chỉ cho em đường vào nhỏ nhất. Vì thế mục này mang sẵn cả ba
-      // nút đó ngay tại dòng — theo đúng 4.5m, đừng bắt PG đi tìm ở ba màn khác.
+      // Vì sao chỉ một dòng chứ không phải một mục cho mỗi em: việc này cần NHÌN
+      // LÂU — đọc theo bộ, tick nhiều từ, chọn cách xử lý — mà chuông là chỗ liếc
+      // qua rồi đóng lại. Panel dưới Tổng quan mới là nơi làm việc; chuông chỉ có
+      // nhiệm vụ nói "có việc này, xuống dưới mà xem".
       //
-      // sig = SỐ TỪ ĐANG NỢ, không phải số ngày (bẫy 4.5e): PG ẩn hôm nay thì mai
-      // chỉ hiện lại nếu em nợ THÊM, chứ không phải cứ sang ngày là tự nhảy ra.
-      const nguongNo = cfg.overload_word_warning || 100;
-      const quaTai = new Set();
-      Object.entries(qua3By).forEach(([sid, n]) => {
-        if (n <= nguongNo) return;
-        quaTai.add(sid);
-        push(2, "🆘", "quatai|" + sid, n,
-          `<b>${esc(stn(sid))}</b> đang nợ <b>${n} từ quá hạn ôn ≥ 3 ngày</b> — quá nhiều để em tự gỡ.
-           <span class="muted">Chọn một cách hạ tải bên dưới.</span>`,
-          { t: "student", studentId: sid, filter: "overdue" }, "Xem tiến độ của em",
-          [{ nhan: "📅 Dời hạn bộ", ham: `acNoDoiHan('${sid}')` },
-           { nhan: "⚡ Nhắc Ôn nhanh", ham: `acNoNhacOnNhanh('${sid}')` },
-           { nhan: "🙋 Duyệt bỏ từ", ham: `acApproveAll('${sid}')` }]);
-      });
+      // sig = SỐ TỪ bị đẩy lùi, không phải số ngày (bẫy 4.5e).
+      _tonDong = tinhTonDong(srsAll, sts, words, sets, asg);
+      veTonDong();
+      if (_tonDong.tongTu) {
+        push(2, "🆘", "tondong", _tonDong.tongTu,
+          `<b>${_tonDong.tongTu} từ</b> của <b>${_tonDong.ems.length} em</b> bị đẩy lùi khỏi buổi ôn
+           (mỗi buổi tối đa ${_tonDong.cap} từ).
+           <span class="muted">Chúng không mất đi, nhưng cũng không tự hết.</span>`,
+          { t: "action", block: "tondong" }, "Mở bảng xử lý ở Tổng quan");
+      }
+      const quaTai = new Set(_tonDong.ems.map(e => e.sid));
 
       // 1c) từ bị bỏ quên quá lâu (quá hạn ôn ≥ 7 ngày)
       Object.entries(longOv).forEach(([sid, g]) => {
-        // Em đã có mục "nợ quá nhiều" ở trên thì bỏ qua đây. Hai dòng nói về cùng
-        // một em, cùng một chuyện, mà dòng này lại đề nghị việc nhẹ hơn — để cả
-        // hai chỉ làm chuông dài ra và khiến PG tưởng có hai việc phải làm.
+        // Em đã có mặt trong bảng "từ bị đẩy lùi" thì bỏ qua đây. Hai dòng nói về
+        // cùng một em, cùng một chuyện, mà dòng này lại đề nghị việc nhẹ hơn — để
+        // cả hai chỉ làm chuông dài ra và khiến PG tưởng có hai việc phải làm.
         if (quaTai.has(sid)) return;
         push(2, "⏳", "longov|" + sid, g.n,
           `<b>${esc(stn(sid))}</b> có <b>${g.n} từ quá hạn ôn từ 7 ngày trở lên</b> (lâu nhất ${g.max} ngày):
@@ -1667,6 +1668,17 @@
     function acFocus(block) {
       showTab("overview");
       setTimeout(() => {
+        // Bảng "từ bị đẩy lùi" nằm ở khối riêng trên Tổng quan, không nằm trong
+        // Trung tâm xử lý — nên phải trỏ thẳng, đừng để rơi vào nhánh dưới rồi
+        // im lặng không làm gì (bấm mục ở chuông mà màn hình đứng yên).
+        if (block === "tondong") {
+          const p = document.getElementById("ac-tondong");
+          if (!p) return;
+          p.scrollIntoView({ behavior: "smooth", block: "center" });
+          p.style.outline = "2px solid var(--accent)";
+          setTimeout(() => p.style.outline = "", 1600);
+          return;
+        }
         const d = document.querySelector(`#action-center details[data-key="ac:${block || "hs"}"]`);
         if (!d) return;
         d.open = true;
@@ -1725,59 +1737,138 @@
     }
 
     // ============================================================
-    // BA CÁCH HẠ TẢI CHO EM NỢ QUÁ NHIỀU
+    // TỪ BỊ ĐẨY LÙI KHỎI BUỔI ÔN — bảng xử lý ở Tổng quan
     // ============================================================
-    // Ba cách này PG đã chốt là đúng hướng. Điểm chung: không cách nào bắt em
-    // "cố học bù" — nợ tới mức này thì bảo cố chỉ làm em bỏ hẳn.
+    // Mỗi buổi ôn chỉ nhận tối đa CAP_ON_TAP (50) từ, và khi một em có từ quá hạn
+    // ≥3 ngày thì engine đã TỰ ĐỘNG dồn những từ yếu nhất vào buổi kế tiếp
+    // (xem xepHangOnTap). Phần vượt trần thì không vào đâu cả — và chính phần đó
+    // là thứ phải báo, vì nó là dấu hiệu em đã nợ quá mức tự gỡ được.
+    //
+    // ⚠️ KHÔNG tự tính lại luật ở đây. chiaTuTheoTran() nằm trong engine3 và cũng
+    // là hàm trang học sinh dùng — hai nơi tính riêng thì sớm muộn cũng lệch, mà
+    // lệch kiểu này thì PG thấy "63 từ" còn em thấy con số khác, không ai biết
+    // bên nào đúng.
+    let _tonDong = { ems: [], tongTu: 0, cap: 50 };
+    const _tdChon = new Set();          // srs_states.id đang được tick
 
-    // 1) Nới hạn. Em nợ nhiều thường vì nhiều bộ dồn hạn cùng lúc, nên phải cho
-    //    thấy TẤT CẢ bộ đang có hạn của em rồi chọn, chứ đoán hộ một bộ là sai.
-    async function acNoDoiHan(studentId) {
-      const st = (_ac.students.find(x => x.s.id === studentId) || {}).s;
-      if (!st) return toast("Không tìm thấy học sinh này", true);
-      const asg = await fetchAll(() => sb.from("vocab_set_assignments")
-        .select("id,set_id,class_id,student_id,deadline,deadline_done")
-        .not("deadline", "is", null).eq("deadline_done", false).order("deadline"));
-      // Bộ giao cho RIÊNG em, cộng bộ giao cho cả lớp em — em gánh cả hai loại.
-      const cua = (asg || []).filter(a => a.student_id === studentId || (a.class_id && a.class_id === st.class_id));
-      if (!cua.length) return toast("Em này không có bộ nào đang còn hạn để dời");
-      const sets = await fetchAll(() => sb.from("vocab_sets").select("id,title").order("id"));
-      const ten = id => (sets || []).find(s => s.id === id)?.title || "?";
+    function tinhTonDong(srsAll, sts, words, sets, asg) {
       const today = todayStr();
-      modal(`<h3>📅 Dời hạn cho ${esc(st.display_name)}</h3>
-        <p class="muted">Chọn bộ cần nới hạn. Bộ giao cho cả lớp thì dời hạn sẽ áp cho <b>mọi em trong lớp</b>.</p>
-        ${cua.map(a => `<div class="noti lv${a.deadline < today ? 2 : 0}" style="cursor:default">
-            <span class="n-ico">${a.deadline < today ? "🚨" : "⏰"}</span>
-            <span class="n-txt"><b>${esc(ten(a.set_id))}</b>
-              <span class="n-go">hạn ${fmtDate(a.deadline)}${a.deadline < today ? " — đã quá hạn" : ""}${a.class_id ? " · giao cho cả lớp" : " · giao riêng em này"}</span></span>
-            <span class="n-acts"><button class="btn-sm n-act" onclick="acNoDoiHanMot('${a.id}')">Dời hạn</button></span>
-          </div>`).join("")}
-        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
-    }
-    async function acNoDoiHanMot(asgId) {
-      // Đóng bảng chọn TRƯỚC khi mở ô nhập ngày: hai lớp modal chồng nhau thì ô
-      // nhập nằm dưới, bấm không tới mà cũng không hiểu vì sao.
-      closeModal();
-      await acExtend(asgId);
+      const wMap = {}; (words || []).forEach(w => wMap[w.id] = w);
+      const sMap = {}; (sets || []).forEach(s => sMap[s.id] = s);
+      const theoEm = {};
+      (srsAll || []).forEach(r => (theoEm[r.student_id] = theoEm[r.student_id] || []).push(r));
+
+      const ems = [];
+      (sts || []).filter(s => s.is_active !== false).forEach(st => {
+        const { hoanLai, cap } = chiaTuTheoTran(theoEm[st.id] || [], today);
+        if (!hoanLai.length) return;
+        // Gom theo BỘ: PG xử lý theo bộ chứ không theo từng từ lẻ — dời hạn là dời
+        // hạn cả bộ, và nhìn "bộ AUG W2 còn 30 từ" mới quyết được, chứ nhìn 63 tên
+        // từ rời rạc thì không nói lên điều gì.
+        const theoBo = {};
+        hoanLai.forEach(w => {
+          const wd = wMap[w.word_id]; if (!wd) return;
+          const bo = theoBo[wd.set_id] = theoBo[wd.set_id] || { setId: wd.set_id, tu: [] };
+          bo.tu.push({ srsId: w._srs.id, wordId: wd.id, term: wd.term, ov: w._ov });
+        });
+        const dsBo = Object.values(theoBo).map(b => ({
+          ...b,
+          title: sMap[b.setId]?.title || "(không rõ bộ)",
+          // giao cho riêng em này, hoặc giao cho cả lớp em — cần để biết dời hạn cái nào
+          asgId: (asg || []).find(a => a.set_id === b.setId
+            && (a.student_id === st.id || (a.class_id && a.class_id === st.class_id)))?.id || null
+        })).sort((a, z) => z.tu.length - a.tu.length);
+        ems.push({ sid: st.id, ten: st.display_name, n: hoanLai.length, bo: dsBo, cap });
+      });
+      ems.sort((a, z) => z.n - a.n);
+      return { ems, tongTu: ems.reduce((a, e) => a + e.n, 0), cap: CAP_ON_TAP };
     }
 
-    // 2) Chỉ đường vào nhỏ nhất. Không có kênh nhắn tin trong web, nên soạn sẵn
-    //    lời nhắn để PG dán vào Zalo — giống hệt cách nút "Nhắc học" đang làm.
-    function acNoNhacOnNhanh(studentId) {
-      const x = _ac.students.find(y => y.s.id === studentId);
-      if (!x) return toast("Không tìm thấy học sinh này", true);
-      const no = (x.issues.find(i => i.k === "od") || {}).txt || "khá nhiều từ quá hạn";
-      const msg = `Chào em ${x.s.display_name},\n\n`
-        + `Thầy/cô thấy em đang có ${no}. Em đừng lo và cũng đừng cố học hết một lúc — `
-        + `số đó nhìn thì nhiều nhưng gỡ dần rất nhanh.\n\n`
-        + `Mỗi ngày em chỉ cần vào web bấm "⚡ Ôn nhanh 5 phút" đúng một lần. `
-        + `Nút đó tự chọn 10 từ em đang yếu nhất, làm xong là thôi, không phải học gì thêm.\n\n`
-        + `Làm đều 5 phút mỗi ngày sẽ hơn hẳn ngồi 2 tiếng rồi nghỉ cả tuần nhé.`;
-      modal(`<h3>⚡ Nhắc ${esc(x.s.display_name)} dùng Ôn nhanh 5 phút</h3>
-        <p class="muted">Sao chép rồi gửi riêng cho em qua Zalo.</p>
-        <textarea id="rm-text" style="min-height:200px">${esc(msg)}</textarea>
-        <button onclick="copyRemind()">📋 Sao chép</button>
-        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
+    function veTonDong() {
+      const el = document.getElementById("ov-tondong");
+      if (!el) return;
+      const { ems, tongTu, cap } = _tonDong;
+      if (!tongTu) { el.innerHTML = ""; return; }
+      const nChon = _tdChon.size;
+      el.innerHTML = `
+        <div class="card td-panel" id="ac-tondong">
+          <div class="td-dau">
+            <b>🆘 ${tongTu} từ bị đẩy lùi khỏi buổi ôn</b>
+            <span class="muted">${ems.length} em · mỗi buổi tối đa ${cap} từ</span>
+          </div>
+          <p class="muted td-giai">Engine đã tự dồn những từ <b>yếu nhất</b> vào buổi ôn kế tiếp của em.
+             Số dưới đây là phần vượt quá ${cap} từ nên chưa vào buổi nào — không mất đi, nhưng cũng không tự hết.</p>
+          ${ems.map(e => `
+            <details class="td-em" data-key="td:${e.sid}">
+              <summary><b>${esc(e.ten)}</b> <span class="badge red">${e.n} từ</span>
+                <span class="muted">${e.bo.length} bộ</span></summary>
+              ${e.bo.map(b => `
+                <div class="td-bo">
+                  <label class="td-bo-dau">
+                    <input type="checkbox" onchange="tdTickBo('${b.setId}', this.checked)"
+                      ${b.tu.every(t => _tdChon.has(t.srsId)) ? "checked" : ""}>
+                    <b>${esc(b.title)}</b> <span class="muted">${b.tu.length} từ</span>
+                  </label>
+                  <div class="td-tu">${b.tu.map(t => `
+                    <label class="td-mot" title="quá hạn ${t.ov} ngày">
+                      <input type="checkbox" onchange="tdTick('${t.srsId}', this.checked)"
+                        ${_tdChon.has(t.srsId) ? "checked" : ""}>${esc(t.term)}</label>`).join("")}</div>
+                  ${b.asgId
+                    ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">📅 Dời hạn bộ này</button>`
+                    // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến
+                    // PG tưởng giao diện lỗi hoặc đi tìm nút ở chỗ khác.
+                    : `<div class="muted td-han" style="font-size:.8rem">Bộ này không có hạn nộp đang mở — không có gì để dời.</div>`}
+                </div>`).join("")}
+            </details>`).join("")}
+          <div class="td-cong-cu${nChon ? "" : " hidden"}">
+            <b>${nChon} từ đang chọn</b>
+            <span class="n-acts nhieu">
+              <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
+              <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
+              <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
+            </span>
+          </div>
+        </div>`;
+    }
+
+    // Tick từng từ / cả bộ. Giữ lựa chọn trong BIẾN chứ không hỏi lại DOM (mục 4.2):
+    // veTonDong() vẽ lại cả khối, đọc trạng thái từ ô tick sắp bị ghi đè thì luôn
+    // ra giá trị mặc định.
+    function tdTick(srsId, on) {
+      on ? _tdChon.add(srsId) : _tdChon.delete(srsId);
+      veTonDong();
+    }
+    function tdTickBo(setId, on) {
+      _tonDong.ems.forEach(e => e.bo.filter(b => b.setId === setId)
+        .forEach(b => b.tu.forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId))));
+      veTonDong();
+    }
+    function tdBoChon() { _tdChon.clear(); veTonDong(); }
+
+    // ⏭ BỎ QUA — đẩy hẹn ôn sang 1 tuần, KHÔNG bỏ từ.
+    // PG nói rõ: "bỏ qua (chứ không phải bỏ từ)". Từ vẫn ở trong lịch ôn, vẫn tính
+    // là em phải học, chỉ là tạm thời không chen vào buổi hôm nay nữa. Giữ nguyên
+    // stage — hạ bậc ở đây là phạt em vì một quyết định của thầy.
+    async function tdBoQua() {
+      const ids = [..._tdChon];
+      if (!ids.length) return toast("Chưa chọn từ nào", true);
+      const { error } = await sb.from("srs_states")
+        .update({ next_review_date: addDaysStr(7) }).in("id", ids);
+      if (error) return toast("Không lưu được: " + error.message, true);
+      toast(`Đã dời ${ids.length} từ sang tuần sau`);
+      _tdChon.clear(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
+    }
+    // 🙋 DUYỆT BỎ TỪ — thôi hẳn, không đòi em học nữa.
+    async function tdDuyetBo() {
+      const ids = [..._tdChon];
+      if (!ids.length) return toast("Chưa chọn từ nào", true);
+      if (!await confirmBox({ title: "🙋 Duyệt bỏ từ",
+        message: `Bỏ hẳn <b>${ids.length} từ</b> khỏi lịch ôn của em? Em sẽ không gặp lại các từ này nữa.` })) return;
+      const { error } = await sb.from("srs_states")
+        .update({ is_retired: true, self_retired: false }).in("id", ids);
+      if (error) return toast("Không bỏ được: " + error.message, true);
+      toast(`Đã bỏ ${ids.length} từ`);
+      _tdChon.clear(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
     }
 
     function renderNotifications() {
