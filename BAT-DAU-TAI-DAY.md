@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 362 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 363 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -33,7 +33,7 @@ node kiem-thu/kiem-thu-mobile.js   # 39 phép đo — BỐ CỤC ĐIỆN THOẠI
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**362 phép thử, phải đạt 362/362.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**363 phép thử, phải đạt 363/363.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -62,7 +62,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 362 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 363 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -280,6 +280,37 @@ nên bộ đó không được lưu, nằm chình ình giữa hai nhóm và **kh
    mạng vứt đi mỗi lần mở Tổng quan, mà `count:"exact"` bắt máy chủ quét đếm cả bảng.
    Có phép thử quét mọi biến trong `Promise.all` của `loadOverview`.
 
+### 4.5m. Mỗi DÒNG phải hành động được ngay tại dòng đó
+PG chốt 08/2026 sau khi gặp đúng hai lần: *"tại sao không để tôi tick luôn cả bộ ở
+ngay cạnh mà phải chọn một nút ở chỗ khác?"*
+
+**Dấu hiệu nhận ra:** một nút mà việc đầu tiên nó làm là đọc **ô lọc / ô chọn ở chỗ
+khác** để biết phải tác động lên cái gì — `const sid = document.getElementById("...").value;
+if (!sid) return toast("Chọn ... trước", true)`. Đối tượng đang hiện ngay trên màn hình,
+mà thao tác lại nằm ở nơi khác: hai chỗ cho một ý định.
+
+Đã rà hết các màn danh sách (08/2026):
+
+| Màn | Hành động tại dòng | |
+|---|---|---|
+| Bộ từ vựng → dòng bộ | ❓Câu hỏi · ⧉Nhân bản · ✏️Mở · 🗑️ · ✎gán | ổn |
+| Chi tiết bộ → dòng từ | sửa · xoá · sang kho câu | ổn |
+| Lớp & Học sinh → dòng em | menu riêng · đổi mật khẩu · mở tiến độ | ổn |
+| Kho câu hỏi → dòng câu | 👥 ▶️ ✏️ ⏸ 🗑️ | ổn |
+| Kho câu hỏi → dòng **từ** | 🔀Gắn nghĩa · ➕**Thêm câu** | đã sửa v80 |
+| Tiến độ → dòng **bộ / thư mục** | **ô tick** chọn cả bộ/thư mục | đã sửa v79 |
+| Tiến độ → dòng từ | tick · mở panel chi tiết | ổn |
+| Tiến độ → dòng lớp | cả dòng là link vào lớp | ổn |
+| Giao thêm từ | danh sách phẳng: lọc + "chọn tất cả đang hiện" | ổn (không có dòng nhóm để gắn) |
+
+Hai chỗ đã sửa:
+- **v79** — tick cả bộ / cả thư mục ngay đầu dòng, thay nút "📦 Chọn cả bộ" ở chỗ khác.
+- **v80** — nút **➕ Thêm câu** ở mỗi từ trong Kho câu hỏi: chèn sẵn `**từ** ` vào cuối ô
+  dán rồi đưa con trỏ tới. Trước đây phải cuộn lên và **gõ lại tên từ** đang nhìn thấy.
+
+⚠️ Thêm màn danh sách mới thì hỏi: *"đứng ở dòng này, tôi làm được việc tôi muốn làm với
+nó chưa, hay phải đi chỗ khác?"*
+
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
 `update({ next_review_date: hôm nay })`. Từ mới thì upsert với `ignoreDuplicates: true`.
@@ -420,6 +451,6 @@ Cần tra chi tiết một mục nào thì mở BAN-GIAO-COWORK.md.
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
-Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 362/362)
+Sau mỗi lần sửa: chạy `node kiem-thu/kiem-thu.js` (phải 363/363)
 và tăng số cache trong vocab-app/service-worker.js.
 ```

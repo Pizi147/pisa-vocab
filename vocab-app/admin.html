@@ -3826,6 +3826,9 @@
           <summary style="cursor:pointer;display:flex;align-items:center;gap:10px">
             ${wq ? `<input type="checkbox" onclick="event.stopPropagation()" onchange="bankSelectWord('${w.id}',this.checked)" title="Chọn cả từ này">` : ""}
             <b>${esc(w.term)}</b> ${stat}
+            <button class="btn-sm btn-ghost" style="margin:0"
+              onclick="event.stopPropagation();event.preventDefault();themCauChoTu('${esc(w.term)}')"
+              data-tip="Chèn sẵn **${esc(w.term)}** vào ô dán — chỉ việc gõ câu quanh nó">➕ Thêm câu</button>
             ${(w.word_senses || []).length >= 2 && wq
               ? `<button class="btn-sm btn-ghost" style="margin:0"
                    onclick="event.stopPropagation();event.preventDefault();bangGanNghia('${w.id}')"
@@ -4418,6 +4421,21 @@
           <b>${CT_TOI_THIEU} lượt</b> mới đủ căn cứ.</p>
         ${than}`, { rong: true });
     }
+
+    // Từ đang nằm ngay trước mắt, nhưng muốn thêm câu cho nó thì phải cuộn lên ô
+    // dán rồi GÕ LẠI tên từ — đúng kiểu "phải đi chỗ khác mới làm được việc đang
+    // nhìn". Nút này chèn sẵn "**từ** " vào cuối ô dán, đưa con trỏ vào đúng chỗ,
+    // rồi cuộn tới. PG chỉ việc gõ nốt phần câu quanh nó.
+    window.themCauChoTu = term => {
+      const o = document.getElementById("bk-input");
+      if (!o) return;
+      const dau = o.value.replace(/\s*$/, "");
+      o.value = (dau ? dau + "\n" : "") + `**${term}** `;
+      o.focus();
+      o.setSelectionRange(o.value.length, o.value.length);
+      o.scrollIntoView({ behavior: "smooth", block: "center" });
+      toast(`Đã chèn **${term}** — gõ nốt câu quanh nó rồi bấm Lưu`);
+    };
 
     // Tick/bỏ tick cả bảng bằng ô ở đầu cột — dán 30 câu mà bỏ tick từng dòng
     // thì mất công hơn cả việc soát nội dung.
