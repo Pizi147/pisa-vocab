@@ -73,8 +73,6 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- `TAM-CAT-GAME/` — hệ thống game/phần thưởng đã gỡ khỏi bản chạy.
-  Giữ nguyên, chỉ động vào khi PG yêu cầu bật lại.
 - `TAI-LIEU-CU/` — tài liệu viết cho phiên bản V3 (giờ đã v49).
   ⚠️ **Nhiều phần không còn đúng** — đừng lấy thông tin từ đây, chỉ tra khi cần
   hiểu lịch sử. Thông tin đúng nằm ở file bạn đang đọc.
@@ -428,8 +426,12 @@ một chuỗi lỗi vì việc này.
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
 
-- **Hệ thống game/phần thưởng** — đã viết xong, đang cất trong `TAM-CAT-GAME/`.
-  PG bảo "bỏ đi nhưng để sang một bên". Muốn bật lại thì đọc `TAM-CAT-GAME/CACH-BAT-LAI.md`.
+- **Hệ thống game/phần thưởng** — bản cũ đã **xoá hẳn** (v81, 08/2026): PG xây lại từ đầu
+  nên giữ mã cũ chỉ tổ dụ người sau chắp vá vào một thiết kế sắp bị thay.
+  Cần tra thì xem lịch sử git (`git log --all -- TAM-CAT-GAME`), đừng dựng lại từ trí nhớ.
+  ⚠️ Hai bảng `student_rewards` và `student_badges` **có thể vẫn còn trên Supabase**.
+  Chúng đứng riêng, không bảng nào trỏ tới, nên không ảnh hưởng gì tới phần học —
+  nhưng đừng dùng lại chúng cho bản game mới nếu lược đồ đã khác.
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
   nhưng PG chọn làm 13 ý đầu, ý này để lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng

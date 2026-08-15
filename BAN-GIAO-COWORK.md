@@ -195,11 +195,11 @@ Chuẩn hiện tại (`engine3.js`):
 - Phần ôn tập chỉ 1–2 câu/từ nên **bốc ngẫu nhiên 1 nghĩa**, không bung hết.
 
 ## 6l. Phần thưởng & game — ĐÃ TẠM GỠ (05/08/2026)
-Toàn bộ XP, cấp độ, chuỗi ngày, huy hiệu, nhiệm vụ ngày và 2 game đã được gỡ khỏi web và **cất nguyên vẹn** trong thư mục `TAM-CAT-GAME/` ở gốc dự án. Muốn bật lại: đọc `TAM-CAT-GAME/CACH-BAT-LAI.md` (có hướng dẫn từng bước).
+Toàn bộ XP, cấp độ, chuỗi ngày, huy hiệu, nhiệm vụ ngày và 2 game đã được gỡ khỏi web, và tới v81 (08/2026) thì **xoá hẳn** thư mục `TAM-CAT-GAME/` — PG xây lại từ đầu. Cần tra mã cũ thì xem lịch sử git.
 
 **⚠️ ĐỪNG XOÁ các dòng `.neq("exercise_kind", "game")`** trong `engine3.js` (ở `loadSetBundle`, `loadMyProgress`) và `admin.html` (ở `att:correct`). Chúng được **cố ý giữ lại** dù đã gỡ game, để lỡ trong CSDL còn dữ liệu game cũ thì thống kê tiến độ vẫn không bị sai.
 
-Hai bảng `student_rewards` và `student_badges` trên Supabase gỡ bằng `TAM-CAT-GAME/XOA-BANG-TREN-SUPABASE.sql` (file DUY NHẤT trong dự án có lệnh xoá dữ liệu — đọc kỹ trước khi chạy).
+Hai bảng `student_rewards` và `student_badges` trên Supabase **có thể vẫn còn**. Chúng đứng riêng, không bảng nào trỏ tới nên không ảnh hưởng phần học. Lệnh xoá nằm trong lịch sử git (`TAM-CAT-GAME/XOA-BANG-TREN-SUPABASE.sql`).
 
 ## 6m. Rà soát schema V6 (05/08/2026) — 3 file migration
 Chạy theo đúng thứ tự, mỗi file một "New query" riêng: **A → B → C**.
