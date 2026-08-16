@@ -1267,7 +1267,7 @@ async function loadDueBuckets(student) {
   const cat = ds => ({ vao: ds.slice(0, CAP_ON_TAP), thua: ds.slice(CAP_ON_TAP) });
   const c2 = cat(withOv.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap));
   const c1 = cat(withOv.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap));
-  const c0 = cat(withOv.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
+  const c0 = catCoQuota(withOv.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
   const hasMerged = c0.vao.some(w => w._ov >= 3) || c0.thua.some(w => w._ov >= 3);
   // hoanLai = phần vượt trần của CẢ BA mục — đây là danh sách báo cho thầy/cô.
   const hoanLai = [...c2.thua, ...c1.thua, ...c0.thua];
@@ -1286,6 +1286,36 @@ async function loadDueBuckets(student) {
 // không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
 // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
 const CAP_ON_TAP = 50;
+
+// SUẤT DÀNH RIÊNG CHO TỪ CỦA BỘ GIAO ĐÃ QUÁ HẠN (PG chốt 08/2026).
+//
+// PG giao ~30 từ mỗi tuần cho mỗi lớp, có hạn nộp. Bộ quá hạn thì mọi từ chưa học
+// xong trong đó phải vào bài ôn NGAY hôm sau, kể cả em chưa đụng tới bao giờ.
+//
+// ⚠️ Không có suất riêng thì luật này KHÔNG chạy được với em đang nợ nhiều: từ mới
+// giao có "quá hạn 0 ngày", mà xepHangOnTap xếp theo số ngày quá hạn giảm dần, nên
+// nó đứng CUỐI hàng và bị nợ cũ đẩy văng khỏi trần 50. Em nợ 150 từ thì bài mới
+// thầy/cô vừa giao không bao giờ tới tay em — trong khi đó mới là bài của tuần này.
+//
+// Ngược lại cũng không cho từ giao chiếm hết 50 suất: nợ cũ phải còn ít nhất
+// CAP_ON_TAP − QUOTA_BO_GIAO = 20 suất mỗi ngày, nếu không nó nằm im vĩnh viễn.
+const QUOTA_BO_GIAO = 30;
+
+// Chia 50 suất của buổi "hôm nay": tối đa QUOTA_BO_GIAO suất cho từ của bộ giao
+// quá hạn, phần còn lại cho nợ cũ (cũ nhất trước). Bên nào thiếu thì bên kia lấy
+// nốt chỗ trống — không để suất nào bỏ phí.
+function catCoQuota(ds) {
+  const giao = ds.filter(w => w._srs?._quaHanBoGiao);
+  const khac = ds.filter(w => !w._srs?._quaHanBoGiao);
+  const nGiao = Math.min(giao.length, QUOTA_BO_GIAO);
+  const vao = [...giao.slice(0, nGiao), ...khac.slice(0, CAP_ON_TAP - nGiao)];
+  if (vao.length < CAP_ON_TAP) {
+    const con = [...giao.slice(nGiao), ...khac.slice(Math.max(0, CAP_ON_TAP - nGiao))];
+    vao.push(...con.slice(0, CAP_ON_TAP - vao.length));
+  }
+  const daVao = new Set(vao.map(w => w.id));
+  return { vao: vao.sort(xepHangOnTap), thua: ds.filter(w => !daVao.has(w.id)) };
+}
 
 // Thứ tự trong mục: từ đã cố định → quá hạn lâu hơn → thầy/cô đánh dấu ưu tiên
 // → TỪ KHÓ TRƯỚC. Cái cuối là thứ quyết định: khi phải cắt bớt vì quá 50 từ, thứ

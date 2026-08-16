@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 382 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 387 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**382 phép thử, phải đạt 382/382.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**387 phép thử, phải đạt 387/387.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 382 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 387 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -408,21 +408,30 @@ mọi thống kê "đang học".
 
 Cần cột `recover_stage` — `V8-MIGRATION-BAC-HOI-PHUC.sql` (PG đã chạy 08/2026).
 
-### 4.5r. Trần 50 áp cho TỪNG MỤC, và phần thừa tự dồn sang buổi sau
-`CAP_ON_TAP = 50` cắt **cả ba** mục (od2 · od1 · hôm nay), không riêng mục hôm nay.
-Trước v85 chỉ cắt mục hôm nay, nên một em quá hạn 1 ngày với 110 từ vẫn nhận nguyên
-110 từ trong một buổi — đúng thứ trần này sinh ra để tránh.
+### 4.5r. Trần 50 mỗi mục, và SUẤT RIÊNG cho bộ giao quá hạn
+`CAP_ON_TAP = 50` cắt **cả ba** mục (od2 · od1 · hôm nay).
 
-⚠️ Phần vượt trần **KHÔNG bị dời ngày**. Lịch ôn giữ nguyên nên hôm sau chúng vẫn quá
-hạn và **tự nổi lên đầu** (`xepHangOnTap` xếp theo số ngày quá hạn giảm dần). Tức là
-chúng tự dồn sang buổi kế tiếp mà không cần ghi gì xuống CSDL — và quan trọng hơn,
-**không bị đẩy lùi mãi**: càng để lâu càng quá hạn nhiều, càng chắc suất vào buổi sau.
-Nếu ghi dời ngày thật thì `_ov` bị reset về 0 và chúng tụt xuống cuối hàng — chính là
-cách làm em không bao giờ học tới chúng.
+⚠️ Phần vượt trần **KHÔNG bị dời ngày**. Lịch ôn giữ nguyên nên hôm sau chúng quá hạn
+thêm 1 ngày và **tự nổi lên đầu** (`xepHangOnTap` xếp theo số ngày quá hạn giảm dần) —
+tự dồn sang buổi kế tiếp mà không cần ghi gì xuống CSDL. Nếu **ghi dời ngày thật** thì
+`_ov` bị đặt lại về 0 và chúng tụt xuống **cuối** hàng, bị từ mới chen lên trước; đó
+chính là cách làm em không bao giờ học tới chúng.
 
-⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU.** `conLaiCua()` trả số CÂU (dùng cho nút,
-nút có ghi chữ "câu"); ô chỉ số phải dùng `conLaiTuCua()`. Trộn hai cái là ra
-"128 TỪ CẦN LÀM · trên tổng 110 từ" — vừa sai vừa lớn hơn cả tổng, em nhìn chỉ thấy nản.
+⚠️ **`QUOTA_BO_GIAO = 30`** — mục "hôm nay" đi qua `catCoQuota()`, không đi qua `cat()`.
+PG giao ~30 từ/tuần có hạn; bộ quá hạn thì từ trong đó phải vào bài ôn ngay hôm sau, kể
+cả em đang nợ hàng trăm từ. **Không có suất riêng thì luật này chết**: từ mới giao có
+"quá hạn 0 ngày" nên đứng cuối hàng và bị nợ cũ đẩy văng khỏi trần 50 — bài của tuần này
+không bao giờ tới tay em.
+
+Ngược lại cũng **không cho bộ giao chiếm hết 50 suất**: nợ cũ phải còn ít nhất
+`50 − 30 = 20` suất mỗi ngày, nếu không nó nằm im vĩnh viễn và chỉ dày thêm.
+Có phép thử canh **cả hai chiều** (và phép thử phải dùng số từ giao LỚN HƠN suất, nếu
+không nó không phân biệt được quota 30 với quota 50).
+
+⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU**, và **tử số với mẫu số phải cùng nguồn**.
+`conLaiCua()` trả số CÂU (cho nút, nút ghi rõ chữ "câu"); ô chỉ số dùng `conLaiTuCua()`
+cho tử và `tongTuCua()` cho mẫu. Trộn nguồn là ra `100 TỪ CẦN LÀM · trên tổng 50 từ` —
+tử lớn hơn mẫu, vì tử đếm từ trong PHIÊN đang dở còn mẫu lấy mục vừa cắt trần.
 
 ### 4.5s. Từ quá hạn quá 3 ngày: CHỈ thầy/cô xử lý
 v84 từng có panel cho em tự chọn "Học tiếp / Để tuần sau". **Đã bỏ ở v85.**
@@ -632,7 +641,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 382/382)
+    node kiem-thu/kiem-thu.js         (phải 387/387)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép

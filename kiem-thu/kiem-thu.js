@@ -1354,14 +1354,85 @@ HARD.unref && HARD.unref();
       : `vạch ngày (${so(mo[0])}) không mờ hơn vạch tuần (${so(dam[0])})`;
   });
 
+  check("từ của bộ giao QUÁ HẠN luôn có suất, không bị nợ cũ đẩy văng", () => {
+    // PG giao ~30 từ/tuần có hạn. Bộ quá hạn thì từ trong đó phải vào bài ôn ngay
+    // hôm sau, KỂ CẢ khi em đang nợ hàng trăm từ cũ.
+    // Không có suất riêng thì luật này chết: từ mới giao "quá hạn 0 ngày", đứng
+    // cuối hàng theo xepHangOnTap, bị nợ cũ đẩy văng khỏi trần 50.
+    const r = A.win.eval(`(function(){
+      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
+        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
+      // 100 từ nợ cũ (quá hạn 9 ngày) + 30 từ vừa giao (quá hạn 0 ngày)
+      const ds = [];
+      for (let i = 0; i < 100; i++) ds.push(mk("cu" + i, 9, false));
+      for (let i = 0; i < 30; i++) ds.push(mk("giao" + i, 0, true));
+      const kq = catCoQuota(ds.sort(xepHangOnTap));
+      if (kq.vao.length !== 50) return "vao " + kq.vao.length + " tu, dang le 50";
+      const nGiao = kq.vao.filter(w => w._srs._quaHanBoGiao).length;
+      if (nGiao !== 30) return "chi co " + nGiao + " tu bo giao vao duoc, dang le 30";
+      // nợ cũ vẫn phải còn suất, không được để bộ giao chiếm sạch
+      if (kq.vao.length - nGiao !== 20) return "no cu chi con " + (kq.vao.length - nGiao) + " suat, dang le 20";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("bộ giao NHIỀU cũng không được chiếm hết suất của nợ cũ", () => {
+    // Nếu QUOTA_BO_GIAO nới tới sát trần thì tuần nào PG cũng giao đủ từ là nợ cũ
+    // KHÔNG BAO GIỜ được đụng tới nữa — nó nằm im vĩnh viễn và chỉ dày thêm.
+    // Phép thử trên (30 từ giao) không phân biệt được vì 30 vừa đúng suất.
+    const r = A.win.eval(`(function(){
+      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
+        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
+      const ds = [];
+      for (let i = 0; i < 100; i++) ds.push(mk("cu" + i, 9, false));
+      for (let i = 0; i < 60; i++) ds.push(mk("giao" + i, 0, true));   // NHIỀU hơn suất
+      const kq = catCoQuota(ds.sort(xepHangOnTap));
+      const noCu = kq.vao.filter(w => !w._srs._quaHanBoGiao).length;
+      if (noCu === 0) return "no cu bi chiem sach suat — se nam im vinh vien";
+      return noCu >= 20 ? "OK" : "no cu chi con " + noCu + " suat, dang le it nhat 20";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("bộ giao ít thì nợ cũ lấy nốt chỗ trống, không bỏ phí suất", () => {
+    const r = A.win.eval(`(function(){
+      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
+        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
+      const ds = [];
+      for (let i = 0; i < 100; i++) ds.push(mk("cu" + i, 9, false));
+      for (let i = 0; i < 5; i++) ds.push(mk("giao" + i, 0, true));
+      const kq = catCoQuota(ds.sort(xepHangOnTap));
+      if (kq.vao.length !== 50) return "vao " + kq.vao.length + " tu, dang le 50";
+      const nGiao = kq.vao.filter(w => w._srs._quaHanBoGiao).length;
+      return nGiao === 5 ? "OK" : "co " + nGiao + " tu bo giao, dang le ca 5";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("bộ giao nhiều hơn suất: phần thừa vào danh sách hoãn, không mất", () => {
+    const r = A.win.eval(`(function(){
+      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
+        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
+      const ds = [];
+      for (let i = 0; i < 80; i++) ds.push(mk("giao" + i, 0, true));
+      const kq = catCoQuota(ds.sort(xepHangOnTap));
+      // không có nợ cũ nên bộ giao được lấy nốt 20 suất trống → 50 vào, 30 hoãn
+      if (kq.vao.length !== 50) return "vao " + kq.vao.length + " tu, dang le 50";
+      if (kq.thua.length !== 30) return "hoan " + kq.thua.length + " tu, dang le 30";
+      const trung = kq.vao.filter(w => kq.thua.some(x => x.id === w.id));
+      return trung.length ? "co tu vua vao vua bi hoan" : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   check("trần 50 áp cho TỪNG MỤC, không riêng mục hôm nay", () => {
     // PG chốt 08/2026. Trước đây chỉ cắt mục "hôm nay", nên em quá hạn 1 ngày với
     // 110 từ vẫn nhận nguyên 110 từ trong một buổi — đúng thứ trần này sinh ra để
     // tránh. Ba mục là ba buổi riêng, mỗi buổi phải vừa sức.
     const m = A.src.match(/const cat = ds =>[\s\S]*?totalDue: withOv\.length/);
     if (!m) return "không đọc được chỗ cắt trần";
-    for (const k of ["c2", "c1", "c0"])
+    // c0 (mục hôm nay) đi qua catCoQuota vì còn phải chừa suất cho bộ giao quá hạn
+    for (const k of ["c2", "c1"])
       if (!new RegExp(`const ${k} = cat\\(`).test(m[0])) return `mục ${k} không đi qua hàm cắt trần`;
+    if (!/const c0 = catCoQuota\(/.test(m[0])) return "mục hôm nay không đi qua hàm chia suất";
     // và phần thừa của CẢ BA mục phải gộp vào hoanLai để báo cho thầy/cô
     return /hoanLai = \[\.\.\.c2\.thua, \.\.\.c1\.thua, \.\.\.c0\.thua\]/.test(m[0])
       ? true : "phần thừa của od1/od2 bị bỏ rơi, không vào danh sách báo";
@@ -1402,6 +1473,17 @@ HARD.unref && HARD.unref();
   check("học sinh: nạp trang không lỗi", () => S.errs.length ? S.errs.slice(0, 2).join(" ;; ") && false : true);
 
   // ---- Từ quá hạn quá 3 ngày: CHỈ thầy/cô xử lý ----
+  check("ô chỉ số: TỬ SỐ không bao giờ lớn hơn MẪU SỐ", () => {
+    // PG gặp "100 TỪ CẦN LÀM · trên tổng 50 từ": tử đếm từ trong PHIÊN đang dở,
+    // mẫu lấy mục đã cắt trần 50 — hai nguồn khác nhau nên tử lớn hơn mẫu.
+    const m = S.src.match(/const tongTuCua = k =>[\s\S]*?\n      \};/);
+    if (!m) return "chưa tách hàm tính mẫu số";
+    if (!/status\.inProg\[k\]/.test(m[0]))
+      return "mẫu số không nhìn phiên đang dở — sẽ lại lệch nguồn với tử số";
+    if (!/new Set\(/.test(m[0])) return "mẫu số không đếm từ riêng biệt";
+    return /trên tổng \$\{tongTu\} từ/.test(S.src)
+      ? true : "ô chỉ số vẫn lấy mẫu số từ mục đã cắt trần";
+  });
   check("ô 'TỪ CẦN LÀM' đếm TỪ, không đếm câu", () => {
     // PG: ô ghi "128 TỪ CẦN LÀM · trên tổng 110 từ" — 128 là số CÂU, vừa sai vừa
     // lớn hơn cả tổng. Số câu bao giờ cũng nhiều hơn số từ, nhìn vào chỉ thấy nản.
