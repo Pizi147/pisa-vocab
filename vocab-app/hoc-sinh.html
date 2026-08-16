@@ -103,6 +103,15 @@
         <button class="btn-green" onclick="openFlashcardPicker()">🃏 Flashcard</button>
         <button onclick="openModePicker()">✏️ Bài tập</button>
       </div>
+      <!-- Nút ⓘ nằm SÁT DƯỚI nút Bài tập, lệch phải (PG chốt 08/2026).
+           Trước đây phần giải thích nằm ở chân màn hình flashcard — chỗ đó em chỉ
+           tới khi đã học giữa chừng, mà lúc đang lật thẻ thì không ai dừng lại đọc.
+           Ở đây em nhìn thấy nó ngay lúc quyết định "học kiểu gì", và nó nhỏ nên
+           không tranh chỗ của hai nút chính. -->
+      <div class="hang-tro-giup">
+        <button class="btn-ghost btn-sm nut-tro-giup" onclick="helpMemory()"
+          data-tip="Cách chấm điểm và lịch ôn hoạt động thế nào?">ⓘ Cách học hiệu quả</button>
+      </div>
       <input id="set-search" placeholder="🔎 Tìm từ, nghĩa, đồng nghĩa..." style="max-width:380px" oninput="renderSetWords()">
       <div class="card" id="set-words"></div>
     </div>
@@ -352,7 +361,11 @@
         const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
         const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
         const soLieu = st.total
-          ? `<span class="badge ${mauHoc} sc-daHoc">${daHoc}/${st.total} từ đã học</span>
+          // "ĐANG học" chứ không phải "ĐÃ học": con số này đếm từ em đã ĐỘNG VÀO
+          // (bậc ≥ 1), chưa nói gì về việc nhớ được hay chưa. Ghi "30/30 từ đã học"
+          // ngay cạnh "0 đã thuộc" là hai câu đá nhau — em đọc xong tưởng mình xong
+          // việc rồi bỏ đó. Cũng để khớp đúng chữ trang quản trị dùng (đang học).
+          ? `<span class="badge ${mauHoc} sc-daHoc">${daHoc}/${st.total} từ đang học</span>
              <span class="muted">· <b>${st.mastered}</b> đã thuộc</span>`
           : "chưa có từ nào";
         const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",
@@ -884,7 +897,7 @@
           <div class="w-head">
             <span class="term">${esc(w.term)}
               <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button>
-              <button class="btn-icon btn-sm" style="margin:0;padding:2px 7px" data-tip="Ưu tiên luyện từ này" onclick="togglePriorityV3('${w.id}', this)">${st?.is_priority ? "⭐" : "☆"}</button></span>
+              </span>
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
           <div class="w-state">
@@ -936,11 +949,11 @@
     function helpMemory() {
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
-          <h3>ⓘ Mức độ nhớ, flashcard và ⭐ hoạt động thế nào?</h3>
+          <h3>ⓘ Cách học hiệu quả</h3>
           <p><b>Lịch ôn tập</b> (khi nào một từ quay lại để ôn) <b>chỉ dựa vào kết quả BÀI TẬP</b> — trả lời đúng lần đầu trong ngày thì từ đó được đẩy ra xa hơn (1 → 3 → 7 → 14 → 30 ngày); trả lời sai thì mai ôn lại.</p>
           <p><b>Đánh giá Khó/Bình thường/Dễ trên flashcard KHÔNG làm đổi lịch ôn.</b> Nó chỉ: (1) đánh dấu em đã xem thẻ, (2) cộng nhẹ <b>+5% "mức độ nhớ" một lần duy nhất</b> để thể hiện em đã bắt đầu học, và (3) từ nào em tự đánh "Khó" sẽ được xếp lên trước trong bài tập để luyện nhiều hơn.</p>
           <p><b>Thanh % "mức độ nhớ"</b> = 60% độ bền (khoảng cách ôn đã đạt, tối đa ở mốc 30 ngày) + 40% độ chính xác khi làm bài. Chỉ đạt 100% (Đã thuộc) khi trả lời đúng qua nhiều ngày tách biệt.</p>
-          <p><b>⭐ Đánh dấu sao</b> = từ em muốn ưu tiên. Từ có sao luôn được xếp <b>lên đầu</b> mỗi lượt bài tập và ôn tập, để em gặp lại thường xuyên hơn — nhưng vẫn theo đúng lịch spaced repetition, không làm loạn hệ thống.</p>
+          <p><b>Nên làm gì?</b> Xem Flashcard một lượt cho quen mặt chữ, rồi làm Bài tập — chỉ Bài tập mới đẩy từ đi xa hơn trong lịch ôn. Hôm sau nhớ vào <b>Ôn tập</b> để giữ những từ đã học.</p>
           <button onclick="closeModal()">Đã hiểu</button>
         </div></div>`;
     }
@@ -955,19 +968,6 @@
         if (v) u.voice = v;
         speechSynthesis.speak(u);
       } catch (e) { toast("Không phát âm được: " + e.message, true); }
-    }
-    async function togglePriorityV3(wordId, btn) {
-      let { data: st } = await sb.from("srs_states").select("id,is_priority")
-        .eq("student_id", student.id).eq("word_id", wordId).maybeSingle();
-      if (!st) {
-        const { error } = await sb.from("srs_states")
-          .insert({ student_id: student.id, word_id: wordId, is_priority: true });
-        if (error) return toast("Không lưu được, thử lại nhé", true);
-        btn.textContent = "⭐"; toast("Đã ưu tiên từ này"); return;
-      }
-      const { error } = await sb.from("srs_states").update({ is_priority: !st.is_priority }).eq("id", st.id);
-      if (error) return toast("Không lưu được, thử lại nhé", true);
-      btn.textContent = st.is_priority ? "☆" : "⭐";
     }
 
     // ---------------- CHỌN DẠNG BÀI (tiến độ riêng từng dạng) ----------------
@@ -1153,7 +1153,7 @@
             <span class="wl-dot ${muc}" title="${chuThich}"></span>
             <button class="wl-main" onclick="moTu('${r.set_id}','${esc(r.term)}',${canOn})"
               title="${canOn ? "Bấm để vào ôn từ này ngay" : "Bấm để mở bộ chứa từ này"}">
-              <span class="wl-term">${esc(r.term)}${r._srs?.is_priority ? " ⭐" : ""}</span>
+              <span class="wl-term">${esc(r.term)}</span>
               <span class="wl-mean">${esc(ngan)}</span>
             </button>
             <span class="wl-tags">
@@ -1386,7 +1386,7 @@
           <button class="btn-orange" style="${mark === "normal" ? "" : "opacity:.45"}" onclick="fcRate('normal')">🙂 Bình thường</button>
           <button class="btn-green" style="${mark === "easy" ? "" : "opacity:.45"}" onclick="fcRate('easy')">😎 Dễ nhớ</button>
         </div>
-        <p class="muted" style="text-align:center;font-size:.82rem">Đánh dấu = đã học thẻ này trong phiên (đổi lại được). <a href="#" onclick="helpMemory();return false">Cách này ảnh hưởng thế nào? ⓘ</a></p>`;
+        <p class="muted" style="text-align:center;font-size:.82rem">Đánh dấu = đã học thẻ này trong phiên (đổi lại được).</p>`;
       // Trên điện thoại, liệt kê phím A/D/W/S là thừa vì không có bàn phím —
       // thay bằng đúng cử chỉ dùng được. (hover: none) là cách dự án vẫn dùng
       // để nhận ra thiết bị chạm (xem @media cùng điều kiện trong style.css).

@@ -2265,25 +2265,30 @@ HARD.unref && HARD.unref();
         deadline: "2026-08-09", dlOver: true, dlLate: 1, doneOn: "2026-08-08" });
     })()`);
     if (/Quá hạn/.test(r)) return "vẫn quát quá hạn dù đã học xong: " + r.slice(0, 70);
-    return /Đã học xong bộ/.test(r) ? true : "không nhận ra là đã học xong: " + r.slice(0, 70);
+    return /30\/30/.test(r) ? true : "không nhận ra là đã học xong: " + r.slice(0, 70);
   });
-  check("học xong TRƯỚC hạn thì phải ghi 'đúng hạn', không phải 'nộp muộn'", () => {
+  // ⚠️ Ba phép kiểm dưới đây ĐỔI KỲ VỌNG (không nới lỏng): từ v94 "đúng hạn / nộp
+  // muộn" không còn là CHỮ trong nhãn nữa mà là MÀU của dấu tick — xanh là chắc
+  // chắn không trễ, cam là hạn đã trôi qua. Luật được canh vẫn y nguyên.
+  const mauNhan = m => (m.match(/class="badge (\w+)"/) || [])[1];
+  check("học xong TRƯỚC hạn thì tick XANH, không bị coi là nộp muộn", () => {
     // Đúng ca của em Vũ Văn Sáng: học xong 08/08, hạn 09/08, hôm nay 10/08.
-    // Hạn đã trôi qua nhưng em nộp SỚM — ghi "nộp muộn" là nói oan.
+    // Hạn đã trôi qua nhưng em nộp SỚM — tô cam là nói oan.
     const r = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, mastered: 16, due: 0, od: 0,
       deadline: "2026-08-09", dlOver: true, dlLate: 1, doneOn: "2026-08-08" })`);
-    if (/nộp muộn/.test(r)) return "ghi nộp muộn dù em học xong trước hạn";
-    return /đúng hạn/.test(r) ? true : "không ghi 'đúng hạn': " + r.slice(0, 70);
+    return mauNhan(r) === "green" ? true : "em học xong trước hạn mà không được tick xanh: " + r.slice(0, 70);
   });
-  check("học xong SAU hạn thì mới ghi 'nộp muộn'", () => {
+  check("học xong SAU hạn thì tick CAM", () => {
     const r = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, mastered: 5, due: 0, od: 0,
       deadline: "2026-08-05", dlOver: true, dlLate: 5, doneOn: "2026-08-09" })`);
-    return /nộp muộn/.test(r) ? true : "học xong sau hạn mà không ghi muộn: " + r.slice(0, 70);
+    return mauNhan(r) === "orange" ? true : "học xong sau hạn mà vẫn tick xanh: " + r.slice(0, 70);
   });
-  check("chưa biết ngày học xong thì KHÔNG phán đúng hạn hay muộn", () => {
+  check("chưa biết ngày học xong thì KHÔNG được khen là đúng hạn", () => {
+    // Trang quản trị luôn rơi vào ô này (không tải ngày làm bài của từng từ).
+    // Tô xanh ở đây là khen nhầm một em có thể đã nộp muộn.
     const r = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, mastered: 5, due: 0, od: 0,
       deadline: "2026-08-05", dlOver: true, dlLate: 5, doneOn: null })`);
-    return !/nộp muộn|đúng hạn/.test(r) ? true : "đoán bừa khi chưa có dữ liệu: " + r.slice(0, 70);
+    return mauNhan(r) === "orange" ? true : "đoán bừa khi chưa có dữ liệu: " + r.slice(0, 70);
   });
 
   // ---- THẺ BỘ TỪ: KHÔNG ĐƯỢC HIỆN HAI NHÃN NÓI CÙNG MỘT VIỆC ----
@@ -2887,6 +2892,92 @@ HARD.unref && HARD.unref();
     return o.cao !== o.thap && o.thap === o.khongtruyen
       ? true : `ra: ${r} (đạt 75% phải khác nhãn thường)`;
   });
+  // ---- PG báo (ảnh Tô Xuân Tùng): học đủ từ cả 2 bộ, chỉ 1 bộ ghi "đã học xong" ----
+  check("bộ đã học xong mà CÒN TỪ ĐẾN HẠN ÔN vẫn phải được ghi nhận là xong", () => {
+    // Nguyên nhân: chuỗi if/else trả nhãn ĐẦU TIÊN khớp, mà "đến hạn ôn" đứng
+    // trước "đã học xong bộ". Hai chuyện khác nhau — học xong là việc ĐÃ RỒI,
+    // đến hạn ôn là việc của hôm nay — nên không được cái này che cái kia.
+    const co = S.win.eval(`setSummaryBadge({ total: 29, unfinished: 0, due: 9, od: 0 })`);
+    if (!/29\/29/.test(co)) return "bộ học xong rồi mà có từ đến hạn thì mất luôn dấu tick 29/29";
+    if (!/9 từ đến hạn/.test(co)) return "mất luôn thông tin 9 từ đến hạn hôm nay";
+    // từ bỏ quên cũng vậy
+    const bq = S.win.eval(`setSummaryBadge({ total: 29, unfinished: 0, due: 0, od: 4, odMax: 6 })`);
+    if (!/29\/29/.test(bq)) return "bộ học xong mà có từ bỏ quên thì cũng mất dấu tick";
+    // ngược lại: CHƯA học xong thì tuyệt đối không được cho dấu tick
+    const chua = S.win.eval(`setSummaryBadge({ total: 29, unfinished: 5, due: 9, od: 0 })`);
+    return /29\/29/.test(chua) ? "còn 5 từ chưa học mà vẫn cho dấu tick 29/29" : true;
+  });
+
+  check("dấu tick xong bộ: XANH khi chắc chắn đúng hạn, CAM khi hạn đã trôi qua", () => {
+    // Tô xanh một bộ mà hạn đã qua và không biết em học xong ngày nào là KHEN NHẦM
+    // một em nộp muộn. Trang quản trị rơi đúng vào ô "không biết" vì nó không tải
+    // ngày làm bài của từng từ.
+    const g = m => (m.match(/class="badge (\w+)"/) || [])[1];
+    const conHan  = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, deadline: "2026-12-31", dlOver: false })`);
+    const quaHan  = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, deadline: "2026-01-01", dlOver: true })`);
+    const xongSom = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, deadline: "2026-01-01", dlOver: true, doneOn: "2025-12-28" })`);
+    const xongMuon= S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, deadline: "2026-01-01", dlOver: true, doneOn: "2026-01-05" })`);
+    const khongHan= S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0 })`);
+    if (g(conHan)  !== "green")  return "hạn chưa tới mà không tô xanh";
+    if (g(khongHan)!== "green")  return "bộ không có hạn mà không tô xanh";
+    if (g(xongSom) !== "green")  return "biết em học xong TRƯỚC hạn mà vẫn không tô xanh — nói oan cho em";
+    if (g(quaHan)  === "green")  return "hạn đã qua, không biết ngày học xong, mà vẫn tô xanh — khen nhầm em nộp muộn";
+    if (g(xongMuon)=== "green")  return "biết em học xong SAU hạn mà vẫn tô xanh";
+    return true;
+  });
+
+  check("thẻ bộ của học sinh ghi 'đang học', không ghi 'đã học'", () => {
+    // "đã học" đứng cạnh "0 đã thuộc" là hai câu đá nhau — em đọc xong tưởng
+    // mình xong việc rồi bỏ đó. Con số này chỉ đếm từ em đã ĐỘNG VÀO.
+    if (/\$\{daHoc\}\/\$\{st\.total\} từ đã học/.test(S.src))
+      return "thẻ bộ vẫn ghi 'từ đã học'";
+    return /\$\{daHoc\}\/\$\{st\.total\} từ đang học/.test(S.src)
+      ? true : "không tìm thấy dòng số liệu 'N/M từ đang học' trên thẻ bộ";
+  });
+
+  // ---- PG chốt: BỎ NÚT ⭐ VĨNH VIỄN ----
+  check("nút ⭐ đã bỏ hẳn: không còn nút, không còn hàm bật/tắt", () => {
+    if (/togglePriorityV3/.test(S.src)) return "trang học sinh vẫn còn hàm togglePriorityV3";
+    if (/Ưu tiên luyện từ này/.test(S.src)) return "vẫn còn nút ⭐ trong danh sách từ";
+    // bỏ dòng chú thích trước khi soi: chú thích CÓ nhắc is_priority để giải thích
+    // vì sao nó biến mất, và đó là chú thích tốt — không được tính là còn dùng.
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    return /is_priority/.test(sach) ? "trang học sinh vẫn đọc/ghi is_priority" : true;
+  });
+  check("⭐ không còn chen ngang: yếu nhất vẫn phải xếp trước từ được đánh sao", () => {
+    // Dữ liệu cũ trong CSDL vẫn còn is_priority = true. Nếu xepHangOnTap còn đọc
+    // nó thì một từ bậc 5 (đã chắc) sẽ chen lên trước từ bậc 1 (đang yếu) —
+    // đúng thứ PG bảo phải bỏ, mà lại không có cách nào tắt vì nút đã gỡ.
+    const r = S.win.eval(`(function(){
+      const sao  = { _ov: 1, _fixed: false, _srs: { stage: 5, lapses: 0, is_priority: true } };
+      const yeu  = { _ov: 1, _fixed: false, _srs: { stage: 1, lapses: 0, is_priority: false } };
+      return [sao, yeu].sort(xepHangOnTap)[0]._srs.stage;
+    })()`);
+    return r === 1 ? true : "từ có ⭐ vẫn chen lên trước từ yếu hơn";
+  });
+  check("⭐ không còn làm phình số câu (needsExtraDrill)", () => {
+    const r = S.win.eval(`JSON.stringify(needsExtraDrill(
+      { _srs: { is_priority: true, lapses: 0 }, _fodResults: [] }, { lapse_threshold: 2 }))`);
+    return r === "false" ? true : "từ có ⭐ vẫn được 2 câu — em bấm sao 30 từ là buổi học phình gấp đôi";
+  });
+
+  // ---- PG chốt: hướng dẫn chuyển sang nút ⓘ cạnh nút Bài tập ----
+  check("nút ⓘ hướng dẫn nằm ở trang chi tiết bộ, không nằm dưới flashcard nữa", () => {
+    const vs = sd.getElementById("view-set");
+    if (!vs) return "không tìm thấy trang chi tiết bộ";
+    const nut = [...vs.querySelectorAll("button")]
+      .find(b => /helpMemory/.test(b.getAttribute("onclick") || ""));
+    if (!nut) return "trang chi tiết bộ chưa có nút ⓘ mở hướng dẫn";
+    if (!/ⓘ/.test(nut.textContent)) return "nút hướng dẫn không mang chữ ⓘ";
+    // phải nằm SAU cụm hai nút lớn thì mới là "ngay dưới nút Bài tập"
+    const cum = vs.querySelector(".hai-nut-lon");
+    if (!cum || !(cum.compareDocumentPosition(nut) & 4))
+      return "nút ⓘ không nằm ngay dưới cụm nút Flashcard/Bài tập";
+    // và chỗ cũ dưới flashcard phải sạch
+    return /Cách này ảnh hưởng thế nào/.test(S.src)
+      ? "vẫn còn dòng 'Cách này ảnh hưởng thế nào?' ở chân màn hình flashcard" : true;
+  });
+
   check("thống kê bộ: 'chưa học' lấy số đếm thật, không lấy tổng trừ đi", () => {
     // Bẫy: từ đã cho nghỉ nằm trong TỔNG nhưng không thuộc nhóm nào, nên phép trừ
     // tống hết chúng vào "chưa học". Ở đây tổng 10 mà chỉ 1 từ bậc 0 —
