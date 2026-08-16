@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 387 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 391 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**387 phép thử, phải đạt 387/387.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**391 phép thử, phải đạt 391/391.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 387 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 391 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -408,49 +408,56 @@ mọi thống kê "đang học".
 
 Cần cột `recover_stage` — `V8-MIGRATION-BAC-HOI-PHUC.sql` (PG đã chạy 08/2026).
 
-### 4.5r. Trần 50 mỗi mục, và SUẤT RIÊNG cho bộ giao quá hạn
-`CAP_ON_TAP = 50` cắt **cả ba** mục (od2 · od1 · hôm nay).
+### 4.5r. Trần 50 mỗi mục · HAI NHÓM ưu tiên · xếp theo YẾU NHẤT
+`CAP_ON_TAP = 50` cắt cả ba mục. Phần vượt trần **không bị dời ngày** — lịch giữ nguyên
+nên hôm sau chúng quá hạn thêm 1 ngày và tự dồn sang buổi kế tiếp, không cần ghi gì.
+Ghi dời ngày thật thì `_ov` về 0 và chúng tụt xuống cuối hàng, bị từ mới chen lên trước.
 
-⚠️ Phần vượt trần **KHÔNG bị dời ngày**. Lịch ôn giữ nguyên nên hôm sau chúng quá hạn
-thêm 1 ngày và **tự nổi lên đầu** (`xepHangOnTap` xếp theo số ngày quá hạn giảm dần) —
-tự dồn sang buổi kế tiếp mà không cần ghi gì xuống CSDL. Nếu **ghi dời ngày thật** thì
-`_ov` bị đặt lại về 0 và chúng tụt xuống **cuối** hàng, bị từ mới chen lên trước; đó
-chính là cách làm em không bao giờ học tới chúng.
+Mục "hôm nay" đi qua **`catHaiNhom()`**:
+- **Nhóm A** — từ của bộ giao quá hạn **≤ `NGAY_UU_TIEN_BO_GIAO` (7) ngày**: bài tuần này
+- **Nhóm B** — toàn bộ phần còn lại
 
-⚠️ **`QUOTA_BO_GIAO = 30`** — mục "hôm nay" đi qua `catCoQuota()`, không đi qua `cat()`.
-PG giao ~30 từ/tuần có hạn; bộ quá hạn thì từ trong đó phải vào bài ôn ngay hôm sau, kể
-cả em đang nợ hàng trăm từ. **Không có suất riêng thì luật này chết**: từ mới giao có
-"quá hạn 0 ngày" nên đứng cuối hàng và bị nợ cũ đẩy văng khỏi trần 50 — bài của tuần này
-không bao giờ tới tay em.
+⚠️ **Vì sao vẫn phải tách nhóm dù mọi từ trong hàng đợi đều là "đang học":** sau khi ép
+bậc 1, từ nợ cũ chưa đụng và từ bài tuần này chưa đụng **giống hệt nhau** — cùng bậc 1,
+cùng 12% mức nhớ. "Yếu nhất" không phân biệt được, và tiêu chí phân xử hoà (quá hạn lâu
+hơn) **luôn chọn nợ cũ**. Thứ duy nhất khác nhau là NGÀY GIAO, nên buộc phải dùng nó.
 
-Ngược lại cũng **không cho bộ giao chiếm hết 50 suất**: nợ cũ phải còn ít nhất
-`50 − 30 = 20` suất mỗi ngày, nếu không nó nằm im vĩnh viễn và chỉ dày thêm.
-Có phép thử canh **cả hai chiều** (và phép thử phải dùng số từ giao LỚN HƠN suất, nếu
-không nó không phân biệt được quota 30 với quota 50).
+⚠️ Neo vào **ngày hết hạn**, không neo vào "bộ giao gần nhất" (PG nghỉ một tuần thì bộ cũ
+giữ ưu tiên vô thời hạn), cũng không neo vào ngày giao (trước hạn từ chưa vào hàng đợi).
 
-⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU**, và **tử số với mẫu số phải cùng nguồn**.
-`conLaiCua()` trả số CÂU (cho nút, nút ghi rõ chữ "câu"); ô chỉ số dùng `conLaiTuCua()`
-cho tử và `tongTuCua()` cho mẫu. Trộn nguồn là ra `100 TỪ CẦN LÀM · trên tổng 50 từ` —
-tử lớn hơn mẫu, vì tử đếm từ trong PHIÊN đang dở còn mẫu lấy mục vừa cắt trần.
+⚠️ **`xepHangOnTap` xếp YẾU NHẤT trước**, quá hạn lâu chỉ để phân xử hoà. Trước v89 thì
+ngược lại, và điều đó sai kể từ khi có luật ép bậc 1: với từ bị ép, "số ngày quá hạn" chỉ
+nói bài được giao lâu chưa, không nói em sắp quên tới đâu.
 
-### 4.5t. Bảng từ tồn: tick ba cấp, và KHÔNG đóng panel sau mỗi thao tác
-Ô tick có ba cấp: **cả em** (mép phải dòng tên) · **cả bộ** · **từng từ**. Ô cấp trên chỉ
-tick khi mọi từ bên dưới đều được chọn, chọn dở thì để `indeterminate`.
+⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU**, và tử số với mẫu số phải **cùng nguồn**
+(`conLaiTuCua` / `tongTuCua`). Trộn nguồn ra `100 TỪ CẦN LÀM · trên tổng 50 từ`.
 
-⚠️ Ô "chọn cả em" đặt ở **mép phải**, không nhét cạnh mũi tên ▸ bên trái — bên trái là chỗ
-bấm để bung/gập, hai thao tác khác hẳn nhau mà nằm sát nhau thì bấm nhầm liên tục.
+### 4.5r2. ÉP BẬC 1 cho từ chưa học của bộ giao quá hạn (PG chốt 08/2026)
+Từ chưa từng học trong bộ giao đã quá hạn được **ghi thật** một dòng `srs_states` ở **bậc
+1**, thay vì dựng dòng tạm trong bộ nhớ như trước.
 
-⚠️ **Xử lý xong một lô thì vẽ lại TRONG panel, không `dongPanel()`.** Việc này vốn làm theo
-lô; đóng panel sau mỗi thao tác thì với 7 em là 7 lần mở lại và cuộn lại. `tdLamMoiTaiCho()`
-tải lại dữ liệu rồi thay ruột panel; chỉ đóng khi đã hết sạch từ tồn.
+⚠️ **Vì sao phải ghi thật:** dòng tạm phụ thuộc hoàn toàn vào việc bộ vẫn còn quá hạn. PG
+bấm **"✅ Đã xong — thôi nhắc"** ở chuông là `deadline_done = true` → bộ rời khỏi danh
+sách quá hạn → **mọi từ chưa học trong đó lặng lẽ biến khỏi bài ôn**, không dấu vết.
 
-### 4.5u. Chỉ báo bậc: số LA MÃ, cùng hàng với thanh %
-⚠️ Phải bọc chip và thanh % chung trong `.w-bac-bar`. Thanh % là thẻ **khối**, nên để chip
-đứng rời phía trước là nó tự chiếm một dòng riêng — dòng từ cao thêm một nấc, trông cọc cạch.
+⚠️⚠️ **`isWordDoneForDeadline` PHẢI loại trừ dòng bị ép**, nhận ra bằng ba dấu hiệu cùng
+lúc: `stage === 1 && !correct_days && !last_result_date`. Quên chỗ này thì **luật tự phá
+chính nó**: vừa ghi bậc 1 xong là từ được tính "đã học xong" → bộ coi như hoàn thành →
+badge quá hạn biến mất → lần sau không kéo vào bài ôn nữa. Có phép thử canh.
 
-Dùng **số La Mã** vì cột này đã có sẵn số `58%` ngay cạnh: hai số Ả Rập sát nhau đọc thành
-một cụm (`2 58%`), còn `II` khác hẳn hình dạng nên tách ra ngay. Màu đi theo đúng thang của
-thanh % (bậc thấp đỏ → bậc 5 xanh). Dấu `↓` = đang trong đợt tụt tạm.
+⚠️ Từ đã có dòng srs từ hôm trước **không** đi qua nhánh `themVao` nữa, nên cờ
+`_quaHanBoGiao` / `_ngayQuaHanBo` phải gắn ở vòng lặp riêng sau đó — thiếu thì từ mất suất
+ưu tiên sau đúng một ngày.
+
+### 4.5r3. TỰ CHO NGHỈ sau 4 tuần (`NGAY_CHO_NGHI = 28`)
+Từ em **chưa từng trả lời** mà quá hạn hơn 28 ngày thì engine rút khỏi mọi mục, và trang
+**quản trị** ghi `is_retired = true` rồi báo lên chuông.
+
+⚠️ Ghi từ trang quản trị chứ không từ trang học sinh: đây là quyết định của thầy/cô, PG
+phải nhìn thấy nó xảy ra. Khôi phục bằng `khoiPhucTuDaBo` ở màn Tiến độ.
+
+⚠️ **Chỉ đụng từ CHƯA TỪNG trả lời.** Từ em đã học rồi thì dù quá hạn bao lâu cũng không
+được cho nghỉ — đó là vốn em đã bỏ công, bỏ đi là mất thật. Có phép thử canh.
 
 ### 4.5s. Từ quá hạn quá 3 ngày: CHỈ thầy/cô xử lý
 v84 từng có panel cho em tự chọn "Học tiếp / Để tuần sau". **Đã bỏ ở v85.**
@@ -660,7 +667,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 387/387)
+    node kiem-thu/kiem-thu.js         (phải 391/391)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép

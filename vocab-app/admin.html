@@ -551,7 +551,7 @@
     // `lapses` và `is_priority` cũng phải có: xepHangOnTap dùng chúng để quyết định
     // từ nào được giữ lại trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang
     // học sinh, và hai bên báo hai danh sách khác nhau cho cùng một em.
-    const SRS_ALL_COLS = "id,student_id,word_id,stage,correct_days,lapses,is_priority,is_retired,self_retired,next_review_date";
+    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_priority,is_retired,self_retired,next_review_date";
 
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
@@ -1288,6 +1288,32 @@
         }
       });
 
+      // 1a-bis) TỰ CHO NGHỈ từ bị đẩy lùi quá 4 tuần (PG chốt 08/2026).
+      //
+      // Từ em CHƯA TỪNG trả lời mà đã quá hạn hơn 28 ngày thì thôi, không đòi nữa.
+      // Một từ chưa đụng tới sau bốn tuần thì đưa vào buổi ôn hôm nay cũng không có
+      // giá trị gì hơn tuần sau — nó chỉ chiếm chỗ của từ em đang thực sự học.
+      //
+      // Ghi từ TRANG QUẢN TRỊ chứ không từ trang học sinh: đây là quyết định của
+      // thầy/cô, PG phải nhìn thấy nó xảy ra. Có nút khôi phục sẵn ở màn Tiến độ.
+      const dsChoNghi = (srsAll || []).filter(r =>
+        !r.is_retired && (r.stage || 0) >= 1 && !(r.correct_days || 0) && !r.last_result_date
+        && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
+      if (dsChoNghi.length) {
+        const { error } = await sb.from("srs_states")
+          .update({ is_retired: true, self_retired: false })
+          .in("id", dsChoNghi.map(r => r.id));
+        if (error) console.warn("tự cho nghỉ:", error.message);
+        else {
+          bustQueryCache();
+          const soEm = new Set(dsChoNghi.map(r => r.student_id)).size;
+          push(1, "🛑", "chonghi|" + today, dsChoNghi.length,
+            `Đã cho nghỉ <b>${dsChoNghi.length} từ</b> của <b>${soEm} em</b> — quá 4 tuần mà em chưa
+             trả lời câu nào. <span class="muted">Mở Tiến độ của em, lọc "đã bỏ" để cho học lại.</span>`,
+            { t: "action", block: "hs" }, "Xem danh sách học sinh");
+        }
+      }
+
       // 1b) TỪ BỊ ĐẨY LÙI — chỉ MỘT dòng gọn dẫn xuống panel ở Tổng quan.
       //
       // Vì sao chỉ một dòng chứ không phải một mục cho mỗi em: việc này cần NHÌN
@@ -1782,7 +1808,8 @@
         hoanLai.forEach(w => {
           const wd = wMap[w.word_id]; if (!wd) return;
           const bo = theoBo[wd.set_id] = theoBo[wd.set_id] || { setId: wd.set_id, tu: [] };
-          bo.tu.push({ srsId: w._srs.id, wordId: wd.id, term: wd.term, ov: w._ov });
+          bo.tu.push({ srsId: w._srs.id, wordId: wd.id, term: wd.term, ov: w._ov,
+                       bac: w._srs.stage ?? 0, hoi: w._srs.recover_stage || null });
         });
         const dsBo = Object.values(theoBo).map(b => ({
           ...b,
@@ -1850,7 +1877,9 @@
                 <div class="td-tu">${b.tu.map(t => `
                   <label class="td-mot" title="quá hạn ${t.ov} ngày">
                     <input type="checkbox" data-srs="${t.srsId}"
-                      onchange="tdTick('${t.srsId}', this.checked)">${esc(t.term)}</label>`).join("")}</div>
+                      onchange="tdTick('${t.srsId}', this.checked)">
+                    ${bacChipHtml({ stage: t.bac, recover_stage: t.hoi })}
+                    <span class="td-mot-tu">${esc(t.term)}</span></label>`).join("")}</div>
                 ${b.asgId
                   ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">📅 Dời hạn bộ này</button>`
                   // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến

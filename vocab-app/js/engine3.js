@@ -293,6 +293,17 @@ function selfKnownPatch(st) {
 function isWordDoneForDeadline(st) {
   if (!st) return false;                        // chưa đụng tới bao giờ
   if (st.is_retired) return !st.self_retired;   // chỉ xong khi giáo viên đã duyệt
+  // ⚠️ Dòng bị ÉP BẬC 1 (bộ giao quá hạn) KHÔNG phải là đã học xong.
+  //
+  // Nhận ra nó bằng ba dấu hiệu cùng lúc: bậc đúng 1, chưa có ngày đúng nào, chưa
+  // có ngày trả lời nào. Không có cách nào khác để phân biệt, vì dòng ép và dòng
+  // em trả lời sai ngay lần đầu đều dừng ở bậc 1.
+  //
+  // Bỏ qua chỗ này thì luật ép bậc 1 TỰ PHÁ CHÍNH NÓ: vừa ghi bậc 1 xong là từ
+  // được tính "đã học xong" → bộ giao coi như hoàn thành → badge quá hạn biến mất,
+  // số "chưa học xong" về 0, và lần sau từ đó không còn được kéo vào bài ôn nữa.
+  // Đúng thứ luật này sinh ra để ngăn.
+  if ((st.stage || 0) === 1 && !(st.correct_days || 0) && !st.last_result_date) return false;
   return (st.stage || 0) >= 1;
 }
 
@@ -980,8 +991,15 @@ async function loadReviewBundle(student) {
   // nay, kể cả từ chưa đụng tới bao giờ (chưa có dòng srs_states). Bộ đã quá
   // hạn nghĩa là lẽ ra phải học xong rồi — không thể để nó nằm im chờ em tự vào.
   // GIỮ NGUYÊN bậc nhớ đã có, chỉ đưa vào danh sách chứ không phạt.
-  const setQuaHan = new Set(
-    sets.filter(s => s._deadline && daysBetweenStr(s._deadline, today) >= 1).map(s => s.id));
+  // Số ngày QUÁ HẠN của từng bộ giao. Dùng cho hai việc: kéo từ chưa học vào bài
+  // ôn, và xác định đâu là "bài tuần này" (xem NGAY_UU_TIEN_BO_GIAO).
+  const hanBo = {};
+  sets.forEach(s => {
+    if (!s._deadline) return;
+    const d = daysBetweenStr(s._deadline, today);
+    if (d >= 1) hanBo[s.id] = d;
+  });
+  const setQuaHan = new Set(Object.keys(hanBo));
   if (setQuaHan.size) {
     const daCo = new Set(dueList.map(w => w.id));
     const themVao = all.filter(w => {
@@ -990,16 +1008,49 @@ async function loadReviewBundle(student) {
       if (st && st.is_retired) return false;             // đã tắt thì thôi
       return !isWordDoneForDeadline(st);                  // chỉ lấy từ CHƯA học xong
     });
+    // Từ chưa từng học thì GHI THẬT một dòng srs_states ở BẬC 1 (PG chốt 08/2026).
+    //
+    // Vì sao phải ghi xuống CSDL chứ không dựng tạm như trước: dòng tạm chỉ sống
+    // trong bộ nhớ và phụ thuộc hoàn toàn vào việc bộ vẫn còn hạn quá. PG bấm
+    // "✅ Đã xong — thôi nhắc" ở chuông là deadline_done = true → bộ rời khỏi danh
+    // sách quá hạn → MỌI từ chưa học trong đó lặng lẽ biến khỏi bài ôn, không để
+    // lại dấu vết nào. Ghi thật thì từ đó nằm trong lịch ôn vĩnh viễn cho tới khi
+    // em học hoặc thầy/cô cho nghỉ.
+    //
+    // Bậc 1 chứ không phải 0 vì bậc 0 nghĩa là "chưa học" và không được tính vào
+    // "đang học" — mà mục đích của PG là ép em phải học, dù muộn.
+    const canGhi = themVao.filter(w => !srsMap[w.id]);
+    if (canGhi.length) {
+      const { error } = await sb.from("srs_states").upsert(
+        canGhi.map(w => ({ student_id: student.id, word_id: w.id, stage: 1,
+                           correct_days: 0, lapses: 0, is_retired: false,
+                           self_retired: false, next_review_date: today })),
+        { onConflict: "student_id,word_id", ignoreDuplicates: true });
+      // Ghi hụt thì vẫn chạy tiếp bằng dòng tạm — em không bị mất buổi học chỉ vì
+      // một lượt ghi hỏng. Lần mở sau sẽ thử ghi lại.
+      if (error) console.warn("ép bậc 1:", error.message);
+    }
     themVao.forEach(w => {
-      // từ chưa từng học chưa có dòng SRS → dựng tạm để hiển thị, ghi thật khi em trả lời
       if (!srsMap[w.id])
-        srsMap[w.id] = { word_id: w.id, student_id: student.id, stage: 0, correct_days: 0,
+        srsMap[w.id] = { word_id: w.id, student_id: student.id, stage: 1, correct_days: 0,
                          lapses: 0, is_retired: false, self_retired: false,
                          next_review_date: today, last_result_date: null, _tam: true };
       srsMap[w.id]._quaHanBoGiao = true;
+      srsMap[w.id]._ngayQuaHanBo = hanBo[w.set_id];
     });
     dueList = dueList.concat(themVao);
   }
+  // Đánh dấu MỌI từ chưa học xong thuộc bộ quá hạn — kể cả từ đã có dòng srs từ
+  // trước (từ bị ép bậc 1 hôm qua giờ đã nằm sẵn trong dueList, không đi qua nhánh
+  // themVao nữa nên phải gắn cờ ở đây, nếu không nó mất suất ưu tiên sau đúng một ngày).
+  dueList.forEach(w => {
+    const d = hanBo[w.set_id];
+    if (d == null) return;
+    const st = srsMap[w.id];
+    if (!st || st.is_retired || isWordDoneForDeadline(st)) return;
+    st._quaHanBoGiao = true;
+    st._ngayQuaHanBo = d;
+  });
   let correctQDate = {}, todayByWord = {}, fodByWord = {};
   let markSet = new Set();
   let _giayMoiCau = null;      // tốc độ làm bài của em này, xem uocLuongGiayMoiCau
@@ -1264,16 +1315,20 @@ async function loadDueBuckets(student) {
   // ngày quá hạn giảm dần). Nghĩa là chúng tự dồn sang buổi kế tiếp mà không cần ghi
   // gì xuống CSDL — và quan trọng hơn, KHÔNG bị đẩy lùi mãi: càng để lâu càng quá hạn
   // nhiều, càng chắc suất vào buổi sau.
+  // Từ đã quá cũ thì rút khỏi MỌI mục — không đòi em học nữa, cũng không để nó
+  // chiếm chỗ. Trang quản trị sẽ cho nghỉ hẳn (is_retired) và báo cho PG.
+  const quaCu = withOv.filter(daQuaCu);
+  const conLai = withOv.filter(w => !daQuaCu(w));
   const cat = ds => ({ vao: ds.slice(0, CAP_ON_TAP), thua: ds.slice(CAP_ON_TAP) });
-  const c2 = cat(withOv.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap));
-  const c1 = cat(withOv.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap));
-  const c0 = catCoQuota(withOv.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
+  const c2 = cat(conLai.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap));
+  const c1 = cat(conLai.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap));
+  const c0 = catHaiNhom(conLai.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
   const hasMerged = c0.vao.some(w => w._ov >= 3) || c0.thua.some(w => w._ov >= 3);
   // hoanLai = phần vượt trần của CẢ BA mục — đây là danh sách báo cho thầy/cô.
   const hoanLai = [...c2.thua, ...c1.thua, ...c0.thua];
   return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
-           deferred: hoanLai.length, hoanLai, cap: CAP_ON_TAP, hasMerged,
+           deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
            giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
 }
@@ -1287,46 +1342,63 @@ async function loadDueBuckets(student) {
 // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
 const CAP_ON_TAP = 50;
 
-// SUẤT DÀNH RIÊNG CHO TỪ CỦA BỘ GIAO ĐÃ QUÁ HẠN (PG chốt 08/2026).
+// Chia 50 suất của buổi "hôm nay" thành HAI NHÓM (PG chốt 08/2026):
+//   A — từ của bộ giao vừa quá hạn trong NGAY_UU_TIEN_BO_GIAO ngày: bài tuần này
+//   B — toàn bộ phần còn lại, xếp theo yếu nhất trước
 //
-// PG giao ~30 từ mỗi tuần cho mỗi lớp, có hạn nộp. Bộ quá hạn thì mọi từ chưa học
-// xong trong đó phải vào bài ôn NGAY hôm sau, kể cả em chưa đụng tới bao giờ.
+// Vì sao vẫn cần tách nhóm A dù mọi từ trong hàng đợi đều là "đang học": sau khi
+// ép bậc 1, từ nợ cũ chưa đụng và từ bài tuần này chưa đụng GIỐNG HỆT NHAU — cùng
+// bậc 1, cùng 12% mức nhớ. "Yếu nhất" không phân biệt được chúng, và tiêu chí phân
+// xử hoà (quá hạn lâu hơn) luôn chọn nợ cũ. Thứ duy nhất khác nhau là NGÀY GIAO,
+// nên phải dùng chính nó.
 //
-// ⚠️ Không có suất riêng thì luật này KHÔNG chạy được với em đang nợ nhiều: từ mới
-// giao có "quá hạn 0 ngày", mà xepHangOnTap xếp theo số ngày quá hạn giảm dần, nên
-// nó đứng CUỐI hàng và bị nợ cũ đẩy văng khỏi trần 50. Em nợ 150 từ thì bài mới
-// thầy/cô vừa giao không bao giờ tới tay em — trong khi đó mới là bài của tuần này.
-//
-// Ngược lại cũng không cho từ giao chiếm hết 50 suất: nợ cũ phải còn ít nhất
-// CAP_ON_TAP − QUOTA_BO_GIAO = 20 suất mỗi ngày, nếu không nó nằm im vĩnh viễn.
-const QUOTA_BO_GIAO = 30;
+// Nhóm A lấy đúng số nó cần (≈30 từ/tuần), không có trần riêng: một tuần chỉ có
+// một bộ nên nó không bao giờ nuốt hết 50 suất. Phần trống còn lại về nhóm B.
+const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
 
-// Chia 50 suất của buổi "hôm nay": tối đa QUOTA_BO_GIAO suất cho từ của bộ giao
-// quá hạn, phần còn lại cho nợ cũ (cũ nhất trước). Bên nào thiếu thì bên kia lấy
-// nốt chỗ trống — không để suất nào bỏ phí.
-function catCoQuota(ds) {
-  const giao = ds.filter(w => w._srs?._quaHanBoGiao);
-  const khac = ds.filter(w => !w._srs?._quaHanBoGiao);
-  const nGiao = Math.min(giao.length, QUOTA_BO_GIAO);
-  const vao = [...giao.slice(0, nGiao), ...khac.slice(0, CAP_ON_TAP - nGiao)];
-  if (vao.length < CAP_ON_TAP) {
-    const con = [...giao.slice(nGiao), ...khac.slice(Math.max(0, CAP_ON_TAP - nGiao))];
-    vao.push(...con.slice(0, CAP_ON_TAP - vao.length));
-  }
-  const daVao = new Set(vao.map(w => w.id));
-  return { vao: vao.sort(xepHangOnTap), thua: ds.filter(w => !daVao.has(w.id)) };
+// Thứ tự: đã cố định trong phiên hôm nay → thầy/cô đánh dấu ⭐ → YẾU NHẤT →
+// quá hạn lâu hơn (chỉ để phân xử hoà).
+//
+// ⚠️ Trước v89 "số ngày quá hạn" đứng TRƯỚC độ khó, và điều đó sai kể từ khi có
+// luật ép bậc 1: với từ bị ép, số ngày quá hạn chỉ nói bài được giao lâu chưa,
+// không nói em sắp quên tới đâu. Lấy nó làm tiêu chí đầu là xếp theo một thứ đã
+// mất hết ý nghĩa — và nó đẩy bài tuần này xuống dưới nợ cũ, vì nợ cũ bao giờ
+// cũng quá hạn lâu hơn.
+function xepHangOnTap(a, z) {
+  return (z._fixed - a._fixed)
+    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1))
+    || (doKhoOnTap(a) - doKhoOnTap(z))
+    || (z._ov - a._ov);
 }
 
-// Thứ tự trong mục: từ đã cố định → quá hạn lâu hơn → thầy/cô đánh dấu ưu tiên
-// → TỪ KHÓ TRƯỚC. Cái cuối là thứ quyết định: khi phải cắt bớt vì quá 50 từ, thứ
-// được GIỮ LẠI phải là thứ em đang yếu nhất, không phải thứ tình cờ đứng đầu.
-// Đo "khó" bằng bậc SRS và số lần quên (lapses) — hai thứ luôn có sẵn trong _srs,
-// không phải kéo thêm dữ liệu nào.
-const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
-function xepHangOnTap(a, z) {
-  return (z._fixed - a._fixed) || (z._ov - a._ov)
-    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1))
-    || (doKhoOnTap(a) - doKhoOnTap(z));
+// SỐ NGÀY ƯU TIÊN CHO BÀI VỪA GIAO (PG chốt 08/2026).
+//
+// Bộ giao hết hạn Chủ nhật thì trong 7 ngày kế tiếp, từ của bộ đó được ưu tiên
+// tuyệt đối; sau đó xếp chung với mọi từ khác.
+//
+// ⚠️ Neo vào NGÀY HẾT HẠN, không neo vào "bộ giao gần nhất": PG nghỉ một tuần
+// không giao gì thì "bộ gần nhất" sẽ giữ ưu tiên vô thời hạn. Cũng không neo vào
+// ngày giao, vì trước hạn thì từ chưa quá hạn nên chưa vào hàng đợi.
+const NGAY_UU_TIEN_BO_GIAO = 7;
+const laBaiVuaGiao = w => {
+  const d = w._srs?._ngayQuaHanBo;
+  return d != null && d <= NGAY_UU_TIEN_BO_GIAO;
+};
+
+// SỐ NGÀY BỊ ĐẨY LÙI THÌ CHO NGHỈ (PG chốt 08/2026).
+// Từ em CHƯA TỪNG trả lời mà đã quá hạn hơn ngần này ngày thì thôi, không đòi nữa.
+// Một từ chưa đụng tới sau bốn tuần thì đưa vào buổi ôn hôm nay cũng không có giá
+// trị gì hơn tuần sau — nó chỉ chiếm chỗ của từ em đang thực sự học.
+const NGAY_CHO_NGHI = 28;
+const daQuaCu = w => (w._ov ?? 0) > NGAY_CHO_NGHI
+  && !(w._srs?.correct_days || 0) && !w._srs?.last_result_date;
+
+function catHaiNhom(ds) {
+  const A = ds.filter(laBaiVuaGiao);
+  const B = ds.filter(w => !laBaiVuaGiao(w));
+  const vao = [...A.slice(0, CAP_ON_TAP), ...B.slice(0, Math.max(0, CAP_ON_TAP - A.length))];
+  const daVao = new Set(vao.map(w => w.id));
+  return { vao, thua: ds.filter(w => !daVao.has(w.id)) };
 }
 
 // Từ nào VÀO được buổi ôn hôm nay, từ nào bị đẩy sang hôm sau — tính THUẦN từ

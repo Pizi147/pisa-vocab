@@ -1205,6 +1205,31 @@ HARD.unref && HARD.unref();
     ]};
     tdBoChon(); veTonDong(); moBangTonDong();`;
 
+  check("bảng đẩy lùi: mỗi từ có chip BẬC, không bẻ dòng tên từ", () => {
+    const r = A.win.eval(`(function(){
+      _tonDong = { cap: 50, tongTu: 2, ems: [
+        { sid: "sA", ten: "Em A", n: 2, bo: [{ setId: "set1", title: "Bộ 1", asgId: null,
+          tu: [{ srsId: "a1", term: "alpha", ov: 5, bac: 3, hoi: null },
+               { srsId: "a2", term: "beta",  ov: 5, bac: 0, hoi: 5 }] }] } ]};
+      tdBoChon(); veTonDong(); moBangTonDong();
+      const o = [...document.querySelectorAll("#ac-tondong .td-mot")];
+      if (o.length !== 2) return "co " + o.length + " tu, dang le 2";
+      for (const el of o) {
+        const chip = el.querySelector(".bac-chip");
+        if (!chip) return "co tu khong co chip bac";
+        if (!/^(–|I{1,3}|IV|V)↓?$/.test(chip.textContent.trim()))
+          return "chip ghi '" + chip.textContent.trim() + "', dang le so La Ma";
+        // tên từ phải nằm trong thẻ riêng để CSS cấm nó bẻ dòng
+        if (!el.querySelector(".td-mot-tu")) return "ten tu khong duoc boc rieng";
+      }
+      // bậc 3 → chữ III, bậc 0 kèm mốc hồi → "–↓"
+      const c = o.map(el => el.querySelector(".bac-chip").textContent.trim()).join(",");
+      dongPanel();
+      return c === "III,–↓" ? "OK" : "chip ra [" + c + "], dang le [III,–↓]";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   check("bảng đẩy lùi: tick cả bộ của MỘT em không được lan sang em khác", () => {
     const r = A.win.eval(`(function(){
       ${dungBangGia}
@@ -1250,6 +1275,38 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "OK" ? true : r;
   });
+
+  await check("chuông: tự cho nghỉ từ quá 4 tuần, và KHÔNG đụng từ em đã học", () =>
+    (async () => {
+      const them = [
+        // chưa trả lời câu nào, quá hạn 40 ngày → phải cho nghỉ
+        { id: "rcn1", student_id: "s2", word_id: "w2", stage: 1, correct_days: 0, lapses: 0,
+          is_retired: false, self_retired: false, last_result_date: null, next_review_date: ds(-40) },
+        // ĐÃ học (có correct_days) tuy cũng quá hạn 40 ngày → KHÔNG được đụng
+        { id: "rcn2", student_id: "s2", word_id: "w3", stage: 2, correct_days: 3, lapses: 0,
+          is_retired: false, self_retired: false, last_result_date: ds(-40), next_review_date: ds(-40) },
+        // chưa trả lời nhưng mới quá hạn 10 ngày → chưa tới lượt
+        { id: "rcn3", student_id: "s2", word_id: "w4", stage: 1, correct_days: 0, lapses: 0,
+          is_retired: false, self_retired: false, last_result_date: null, next_review_date: ds(-10) }
+      ];
+      DB.srs_states.push(...them);
+      try {
+        A.win.eval("bustQueryCache()");
+        await A.win.eval("loadNotifications(true)");
+        await wait(300);
+        const g = id => DB.srs_states.find(r => r.id === id);
+        if (!g("rcn1").is_retired) return "từ chưa đụng 40 ngày KHÔNG được cho nghỉ";
+        if (g("rcn2").is_retired) return "từ em ĐÃ HỌC bị cho nghỉ — mất công sức thật";
+        if (g("rcn3").is_retired) return "mới 10 ngày đã cho nghỉ, đáng lẽ chờ tới 28 ngày";
+        const co = A.win.eval(`_notisAll.some(n => String(n.key).startsWith("chonghi|"))`);
+        return co ? true : "cho nghỉ mà KHÔNG báo cho PG biết";
+      } finally {
+        DB.srs_states = DB.srs_states.filter(r => !/^rcn/.test(r.id));
+        A.win.eval("bustQueryCache()");
+        await A.win.eval("loadNotifications(true)");
+        await wait(300);
+      }
+    })());
 
   check("chuông: việc chỉ còn thủ tục thì đóng được NGAY tại chuông", () => {
     if (!/n\.act \?/.test(A.src)) return "chuông chưa hỗ trợ nút xử lý tại chỗ";
@@ -1354,71 +1411,64 @@ HARD.unref && HARD.unref();
       : `vạch ngày (${so(mo[0])}) không mờ hơn vạch tuần (${so(dam[0])})`;
   });
 
-  check("từ của bộ giao QUÁ HẠN luôn có suất, không bị nợ cũ đẩy văng", () => {
-    // PG giao ~30 từ/tuần có hạn. Bộ quá hạn thì từ trong đó phải vào bài ôn ngay
-    // hôm sau, KỂ CẢ khi em đang nợ hàng trăm từ cũ.
-    // Không có suất riêng thì luật này chết: từ mới giao "quá hạn 0 ngày", đứng
-    // cuối hàng theo xepHangOnTap, bị nợ cũ đẩy văng khỏi trần 50.
+  // ---- HAI NHÓM: bài vừa giao (≤7 ngày quá hạn) vs phần còn lại ----
+  const mkTu = (id, ov, ngayQuaHanBo, bac) => ({ id, _ov: ov, _fixed: false,
+    _srs: { id, stage: bac ?? 1, lapses: 0, is_priority: false, correct_days: 0,
+            last_result_date: null, _ngayQuaHanBo: ngayQuaHanBo } });
+
+  check("bài vừa giao (quá hạn ≤7 ngày) luôn vào được, không bị nợ cũ đẩy văng", () => {
+    // Sau khi ép bậc 1, nợ cũ chưa đụng và bài tuần này chưa đụng GIỐNG HỆT nhau:
+    // cùng bậc 1, cùng 12% mức nhớ. "Yếu nhất" không phân biệt được, mà tiêu chí
+    // phân xử hoà (quá hạn lâu hơn) luôn chọn nợ cũ. Nên phải tách nhóm theo NGÀY GIAO.
     const r = A.win.eval(`(function(){
-      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
-        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
-      // 100 từ nợ cũ (quá hạn 9 ngày) + 30 từ vừa giao (quá hạn 0 ngày)
       const ds = [];
-      for (let i = 0; i < 100; i++) ds.push(mk("cu" + i, 9, false));
-      for (let i = 0; i < 30; i++) ds.push(mk("giao" + i, 0, true));
-      const kq = catCoQuota(ds.sort(xepHangOnTap));
+      for (let i = 0; i < 100; i++) ds.push((${mkTu.toString()})("cu" + i, 20, null, 1));
+      for (let i = 0; i < 30; i++) ds.push((${mkTu.toString()})("giao" + i, 2, 2, 1));
+      const kq = catHaiNhom(ds.sort(xepHangOnTap));
       if (kq.vao.length !== 50) return "vao " + kq.vao.length + " tu, dang le 50";
-      const nGiao = kq.vao.filter(w => w._srs._quaHanBoGiao).length;
-      if (nGiao !== 30) return "chi co " + nGiao + " tu bo giao vao duoc, dang le 30";
-      // nợ cũ vẫn phải còn suất, không được để bộ giao chiếm sạch
-      if (kq.vao.length - nGiao !== 20) return "no cu chi con " + (kq.vao.length - nGiao) + " suat, dang le 20";
+      const nGiao = kq.vao.filter(w => w._srs._ngayQuaHanBo != null).length;
+      if (nGiao !== 30) return "chi " + nGiao + " tu bai tuan nay vao duoc, dang le ca 30";
+      if (kq.vao.length - nGiao !== 20) return "no cu duoc " + (kq.vao.length - nGiao) + " suat, dang le 20";
       return "OK";
     })()`);
     return r === "OK" ? true : r;
   });
-  check("bộ giao NHIỀU cũng không được chiếm hết suất của nợ cũ", () => {
-    // Nếu QUOTA_BO_GIAO nới tới sát trần thì tuần nào PG cũng giao đủ từ là nợ cũ
-    // KHÔNG BAO GIỜ được đụng tới nữa — nó nằm im vĩnh viễn và chỉ dày thêm.
-    // Phép thử trên (30 từ giao) không phân biệt được vì 30 vừa đúng suất.
+  check("bài giao QUÁ 7 ngày thì hết ưu tiên, xếp chung như mọi từ", () => {
     const r = A.win.eval(`(function(){
-      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
-        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
       const ds = [];
-      for (let i = 0; i < 100; i++) ds.push(mk("cu" + i, 9, false));
-      for (let i = 0; i < 60; i++) ds.push(mk("giao" + i, 0, true));   // NHIỀU hơn suất
-      const kq = catCoQuota(ds.sort(xepHangOnTap));
-      const noCu = kq.vao.filter(w => !w._srs._quaHanBoGiao).length;
-      if (noCu === 0) return "no cu bi chiem sach suat — se nam im vinh vien";
-      return noCu >= 20 ? "OK" : "no cu chi con " + noCu + " suat, dang le it nhat 20";
+      // nợ cũ bậc 1 (yếu) vs bài giao quá hạn 9 ngày nhưng đã ở bậc 4 (khoẻ)
+      for (let i = 0; i < 60; i++) ds.push((${mkTu.toString()})("cu" + i, 20, null, 1));
+      for (let i = 0; i < 30; i++) ds.push((${mkTu.toString()})("giao" + i, 9, 9, 4));
+      const kq = catHaiNhom(ds.sort(xepHangOnTap));
+      const nGiao = kq.vao.filter(w => w._srs._ngayQuaHanBo != null).length;
+      // hết hạn ưu tiên → xếp theo yếu nhất → bậc 4 thua bậc 1, không suất nào
+      return nGiao === 0 ? "OK" : "van con " + nGiao + " tu giao cu duoc uu tien";
     })()`);
     return r === "OK" ? true : r;
   });
-  check("bộ giao ít thì nợ cũ lấy nốt chỗ trống, không bỏ phí suất", () => {
+  check("xếp hạng: YẾU NHẤT trước, quá hạn lâu chỉ để phân xử hoà", () => {
     const r = A.win.eval(`(function(){
-      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
-        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
-      const ds = [];
-      for (let i = 0; i < 100; i++) ds.push(mk("cu" + i, 9, false));
-      for (let i = 0; i < 5; i++) ds.push(mk("giao" + i, 0, true));
-      const kq = catCoQuota(ds.sort(xepHangOnTap));
-      if (kq.vao.length !== 50) return "vao " + kq.vao.length + " tu, dang le 50";
-      const nGiao = kq.vao.filter(w => w._srs._quaHanBoGiao).length;
-      return nGiao === 5 ? "OK" : "co " + nGiao + " tu bo giao, dang le ca 5";
+      const yeu = { id: "yeu", _ov: 1,  _fixed: false, _srs: { stage: 1, lapses: 0 } };
+      const khoe = { id: "khoe", _ov: 30, _fixed: false, _srs: { stage: 4, lapses: 0 } };
+      if (xepHangOnTap(yeu, khoe) >= 0) return "tu khoe quá hạn lâu van duoc xep truoc tu yeu";
+      // cùng độ khó thì mới xét quá hạn lâu hơn
+      const a = { id: "a", _ov: 3,  _fixed: false, _srs: { stage: 2, lapses: 0 } };
+      const b = { id: "b", _ov: 10, _fixed: false, _srs: { stage: 2, lapses: 0 } };
+      return xepHangOnTap(b, a) < 0 ? "OK" : "hoa do kho ma khong xet qua han lau hon";
     })()`);
     return r === "OK" ? true : r;
   });
-  check("bộ giao nhiều hơn suất: phần thừa vào danh sách hoãn, không mất", () => {
+  check("từ chưa đụng quá 4 tuần thì rút khỏi bài ôn (cho nghỉ)", () => {
     const r = A.win.eval(`(function(){
-      const mk = (id, ov, giao) => ({ id: id, _ov: ov, _fixed: false,
-        _srs: { id: id, stage: 1, lapses: 0, is_priority: false, _quaHanBoGiao: giao } });
-      const ds = [];
-      for (let i = 0; i < 80; i++) ds.push(mk("giao" + i, 0, true));
-      const kq = catCoQuota(ds.sort(xepHangOnTap));
-      // không có nợ cũ nên bộ giao được lấy nốt 20 suất trống → 50 vào, 30 hoãn
-      if (kq.vao.length !== 50) return "vao " + kq.vao.length + " tu, dang le 50";
-      if (kq.thua.length !== 30) return "hoan " + kq.thua.length + " tu, dang le 30";
-      const trung = kq.vao.filter(w => kq.thua.some(x => x.id === w.id));
-      return trung.length ? "co tu vua vao vua bi hoan" : "OK";
+      const chuaDung = { _ov: 30, _srs: { stage: 1, correct_days: 0, last_result_date: null } };
+      const daHoc    = { _ov: 30, _srs: { stage: 1, correct_days: 2, last_result_date: "2026-08-01" } };
+      const moi      = { _ov: 10, _srs: { stage: 1, correct_days: 0, last_result_date: null } };
+      if (!daQuaCu(chuaDung)) return "tu chua dung 30 ngay van khong bi cho nghi";
+      // ⚠️ từ em ĐÃ HỌC thì dù quá hạn lâu cũng KHÔNG được cho nghỉ — đó là vốn
+      // em đã bỏ công, bỏ đi là mất thật
+      if (daQuaCu(daHoc)) return "tu em DA HOC bi cho nghi — mat cong suc that";
+      if (daQuaCu(moi)) return "moi 10 ngay da cho nghi, dang le cho toi 28 ngay";
+      return "OK";
     })()`);
     return r === "OK" ? true : r;
   });
@@ -1432,7 +1482,7 @@ HARD.unref && HARD.unref();
     // c0 (mục hôm nay) đi qua catCoQuota vì còn phải chừa suất cho bộ giao quá hạn
     for (const k of ["c2", "c1"])
       if (!new RegExp(`const ${k} = cat\\(`).test(m[0])) return `mục ${k} không đi qua hàm cắt trần`;
-    if (!/const c0 = catCoQuota\(/.test(m[0])) return "mục hôm nay không đi qua hàm chia suất";
+    if (!/const c0 = catHaiNhom\(/.test(m[0])) return "mục hôm nay không đi qua hàm chia hai nhóm";
     // và phần thừa của CẢ BA mục phải gộp vào hoanLai để báo cho thầy/cô
     return /hoanLai = \[\.\.\.c2\.thua, \.\.\.c1\.thua, \.\.\.c0\.thua\]/.test(m[0])
       ? true : "phần thừa của od1/od2 bị bỏ rơi, không vào danh sách báo";
@@ -1502,6 +1552,38 @@ HARD.unref && HARD.unref();
     return /\$\{o\(conLaiTu, "TỪ CẦN LÀM"/.test(S.src)
       ? true : 'ô "TỪ CẦN LÀM" vẫn lấy số câu';
   });
+  check("ép bậc 1: từ chưa học của bộ giao quá hạn phải được GHI THẬT xuống CSDL", () => {
+    // Dòng tạm trong bộ nhớ không đủ: PG bấm "✅ Đã xong — thôi nhắc" là bộ rời khỏi
+    // danh sách quá hạn và mọi từ chưa học trong đó biến mất không dấu vết.
+    const ghi = DB.srs_states.filter(r => r.student_id === "s1"
+      && (r.stage || 0) === 1 && !(r.correct_days || 0) && !r.last_result_date);
+    if (!ghi.length) return "không có dòng nào được ghi — từ chưa học vẫn chỉ là dòng tạm";
+    // và các từ đó phải thuộc bộ ĐANG QUÁ HẠN, không phải ghi bừa
+    const boQuaHan = new Set(DB.vocab_set_assignments
+      // ⚠️ so với ds(0) chứ không so với `today`: today là một Date, so chuỗi ngày
+      // với Date thì JS ép Date thành số và phép so LUÔN sai — phép thử báo lỗi giả.
+      .filter(a => a.deadline && !a.deadline_done && a.deadline < ds(0)).map(a => a.set_id));
+    const sai = ghi.filter(r => {
+      const w = DB.vocab_words.find(x => x.id === r.word_id);
+      return !w || !boQuaHan.has(w.set_id);
+    });
+    return sai.length ? `ghi ${sai.length} dòng cho từ KHÔNG thuộc bộ quá hạn` : true;
+  });
+  check("ép bậc 1: từ bị ép KHÔNG được tính là 'đã học xong'", () => {
+    // Nếu tính là xong thì bộ giao coi như hoàn thành, badge quá hạn biến mất, và
+    // lần sau từ đó không còn được kéo vào bài ôn — luật tự phá chính nó.
+    const r = S.win.eval(`(function(){
+      const ep   = { stage: 1, correct_days: 0, last_result_date: null };
+      const that = { stage: 1, correct_days: 1, last_result_date: "2026-08-01" };
+      const sai  = { stage: 1, correct_days: 0, last_result_date: "2026-08-01" };
+      if (isWordDoneForDeadline(ep)) return "dong bi EP van bi tinh la da hoc xong";
+      if (!isWordDoneForDeadline(that)) return "tu em da hoc dung lai khong duoc tinh la xong";
+      if (!isWordDoneForDeadline(sai)) return "tu em tra loi SAI cung phai tinh la da dung lich";
+      return "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   check("học sinh: KHÔNG có đường nào để em tự dời lịch ôn của mình", () => {
     // PG chốt 08/2026: hai bên cùng sửa lịch một từ thì thao tác đá nhau, mà việc
     // hạ tải là quyết định sư phạm. Bỏ hẳn panel bên em thay vì để cả hai cùng sửa.
