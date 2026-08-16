@@ -252,6 +252,11 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
                   <span class="muted">18 từ</span></label>
                 <div class="td-tu">${["celebrate","contain","pick","goal","screen","tool","cause",
                   "receive","pack","site","invention","accept","sail","gas","guide","tour",
+                  // ⚠️ Phải có cụm DÀI thật. Danh sách toàn từ ngắn thì mỗi ô đều
+                  // vừa một dòng, flex không bao giờ phải bóp ai — hai phép đo
+                  // "chip bị cắt" và "tên từ bị bẻ dòng" thành ra không bao giờ
+                  // kêu, kể cả khi CSS giữ-nguyên-bề-ngang bị xoá mất.
+                  "take something into consideration", "environmentally friendly",
                   "designer","compete"].map((t, i) =>
                   `<label class="td-mot"><input type="checkbox">
                     <span class="bac-chip b${i % 6}">${["–","I","II","III","IV","V"][i % 6]}</span>
@@ -261,6 +266,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
             </details>
             <div class="td-cong-cu"><b>2 từ đang chọn</b>
               <span class="n-acts nhieu">
+                <button class="btn-sm n-act">📅 Ôn ngày mai</button>
                 <button class="btn-sm n-act">⏭ Bỏ qua 1 tuần</button>
                 <button class="btn-sm n-act">🙋 Duyệt bỏ từ</button>
                 <button class="btn-sm btn-ghost n-act">Bỏ chọn</button>
@@ -280,10 +286,14 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
                     .map(b => b.textContent.trim()).slice(0, 3),
         tickNho: [...document.querySelectorAll('#ac-tondong input[type="checkbox"]')]
                     .filter(c => c.getBoundingClientRect().width < 12).length,
-        // chip bậc bị bóp hẹp hơn nội dung = chữ La Mã bị cắt cụt
-        chipCat: [...document.querySelectorAll("#ac-tondong .bac-chip")]
-                    .filter(c => c.scrollWidth > c.clientWidth + 1).length,
-        // tên từ bị bẻ dòng giữa chừng ngay trong một ô
+        // Tên từ bị bẻ dòng giữa chừng ngay trong một ô — cái này CÓ kêu thật:
+        // thử xoá luật `flex:0 0 auto; white-space:nowrap` của .td-mot .td-mot-tu
+        // thì 360/375/390px đều báo lỗi ngay.
+        //
+        // ⚠️ Đã từng có thêm phép đo "chip bậc bị cắt chữ" ở đây và ĐÃ BỎ:
+        // thử xoá luật giữ bề ngang của chip thì cả 4 khổ màn hình vẫn xanh —
+        // chip chỉ rộng ~22px nên không bao giờ bị bóp. Một phép đo không bao giờ
+        // kêu thì tệ hơn là không có, vì nó làm mình tưởng chỗ đó đang được canh.
         tuBeDong: [...document.querySelectorAll("#ac-tondong .td-mot-tu")]
                     .filter(x => x.getBoundingClientRect().height > 26).length,
         tranNgang: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
@@ -293,11 +303,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     });
     ghi(`admin.html @ ${rong}px — panel "từ quá hạn quá 3 ngày" không vỡ`,
         td.thoRa.length === 0 && td.nutThap.length === 0 && td.tickNho === 0
-          && td.chipCat === 0 && td.tuBeDong === 0 && !td.tranNgang,
+          && td.tuBeDong === 0 && !td.tranNgang,
         [td.thoRa.length ? "thò ra: " + td.thoRa.join(" · ") : "",
          td.nutThap.length ? "nút quá thấp: " + td.nutThap.join(",") : "",
          td.tickNho ? td.tickNho + " ô tick quá nhỏ để chạm" : "",
-         td.chipCat ? td.chipCat + " chip bậc bị cắt chữ" : "",
          td.tuBeDong ? td.tuBeDong + " tên từ bị bẻ dòng" : "",
          td.tranNgang ? "trang tràn ngang" : ""].filter(Boolean).join(" · "));
 

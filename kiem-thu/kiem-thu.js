@@ -1189,6 +1189,40 @@ HARD.unref && HARD.unref();
       return /\{ error \}/.test(m[0]) ? true : "tdBoQua không hứng error (mục 4.7)";
     }));
 
+  await check("Tổng quan: nút 'Ôn ngày mai' kéo hẹn về NGÀY MAI và không phạt bậc", () =>
+    voiTonDong(() => {
+      A.win.eval("moBangTonDong()");
+      const p = ad.querySelector("#panel-root #ac-tondong");
+      const txt = p ? p.textContent : "";
+      A.win.eval("dongPanel()");
+      if (!txt.includes("Ôn ngày mai")) return "thanh công cụ thiếu nút 'Ôn ngày mai'";
+      const m = A.src.match(/async function tdOnNgayMai\(\)[\s\S]*?\n    \}/);
+      if (!m) return "không đọc được tdOnNgayMai";
+      // Ngày mai = addDaysStr(1). Ra số khác thì nút này trùng ý với "Bỏ qua 1 tuần" —
+      // PG bấm để ĐẨY LÊN mà từ lại bị đẩy ra xa hơn.
+      if (!/next_review_date:\s*addDaysStr\(1\)/.test(m[0]))
+        return "tdOnNgayMai không hẹn đúng vào ngày mai";
+      // Đổi lịch không phải là phạt: em chưa trả lời sai câu nào.
+      if (/\bstage\b|is_retired/.test(m[0]))
+        return "tdOnNgayMai có đụng bậc/bỏ từ — nó chỉ được đổi lịch";
+      return /\{ error \}/.test(m[0]) ? true : "tdOnNgayMai không hứng error (mục 4.7)";
+    }));
+
+  check("Tiến độ: ba nhóm 'chưa học · đang học · đã thuộc' phải RỜI NHAU", () => {
+    // "đang học" cũ là bậc 1-4 nên trùm luôn từ đã thuộc, còn từ bậc 5 mà nhớ kém
+    // thì rơi ra ngoài cả ba nhóm. Cả hai đều làm ba số cộng lại không ra tổng.
+    const m = A.src.match(/const learning = rs\.filter[\s\S]{0,400}?const chuaHoc = rs\.filter[^\n]*/);
+    if (!m) return "không đọc được chỗ đếm learning/chuaHoc";
+    if (!/!looksMastered\(r\._pct\)/.test(m[0]))
+      return "'đang học' chưa loại từ đã thuộc — hai nhóm chồng lên nhau";
+    if (!/\(r\._srs\?\.stage \|\| 0\) > 0/.test(m[0]))
+      return "'đang học' phải nhận mọi bậc > 0, không được chặn ở bậc 4";
+    if (!/\(r\._srs\?\.stage \|\| 0\) === 0/.test(m[0]))
+      return "'chưa học' phải là bậc 0";
+    return /sum: \{[^}]*chuaHoc/.test(A.src)
+      ? true : "đếm được chuaHoc rồi nhưng không gửi sang phần thống kê";
+  });
+
   await check("chuông: chỉ MỘT dòng dẫn xuống bảng, không phải mỗi em một dòng", () =>
     voiTonDong(() => {
       const r = A.win.eval(`(function(){
@@ -2831,6 +2865,19 @@ HARD.unref && HARD.unref();
     const o = JSON.parse(r);
     return o.cao !== o.thap && o.thap === o.khongtruyen
       ? true : `ra: ${r} (đạt 75% phải khác nhãn thường)`;
+  });
+  check("thống kê bộ: 'chưa học' lấy số đếm thật, không lấy tổng trừ đi", () => {
+    // Bẫy: từ đã cho nghỉ nằm trong TỔNG nhưng không thuộc nhóm nào, nên phép trừ
+    // tống hết chúng vào "chưa học". Ở đây tổng 10 mà chỉ 1 từ bậc 0 —
+    // code trừ sẽ ghi 3, code đếm đúng ghi 1.
+    const html = S.win.eval(`setSummaryStats({ total: 10, mastered: 2, learning: 5, chuaHoc: 1 })`);
+    const m = html.match(/(\d+)\s*chưa học/);
+    if (!m) return "thống kê không có phần 'chưa học'";
+    return m[1] === "1" ? true : `ghi ${m[1]} chưa học, đúng ra là 1`;
+  });
+  check("thống kê bộ: hết từ bậc 0 thì không hiện chữ 'chưa học'", () => {
+    const html = S.win.eval(`setSummaryStats({ total: 6, mastered: 4, learning: 2, chuaHoc: 0 })`);
+    return /chưa học/.test(html) ? "vẫn hiện 'chưa học' dù đã hết từ bậc 0" : true;
   });
   check("ngưỡng 75% KHÔNG đụng vào lịch ôn tập", () => {
     // looksMastered chỉ được dùng để hiển thị, không xuất hiện trong hàm tính lịch

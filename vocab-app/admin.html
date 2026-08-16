@@ -1908,6 +1908,7 @@
         <div class="td-cong-cu hidden">
           <b>0 từ đang chọn</b>
           <span class="n-acts nhieu">
+            <button class="btn-sm n-act" onclick="tdOnNgayMai()">📅 Ôn ngày mai</button>
             <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
             <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
             <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
@@ -1993,6 +1994,21 @@
     // PG nói rõ: "bỏ qua (chứ không phải bỏ từ)". Từ vẫn ở trong lịch ôn, vẫn tính
     // là em phải học, chỉ là tạm thời không chen vào buổi hôm nay nữa. Giữ nguyên
     // stage — hạ bậc ở đây là phạt em vì một quyết định của thầy.
+    // 📅 ÔN NGÀY MAI — kéo hẹn ôn về ngay hôm sau.
+    //
+    // Khác "Bỏ qua 1 tuần" ở ý định: bỏ qua là hạ tải, còn cái này là ĐẨY LÊN —
+    // PG muốn nhóm từ này vào buổi ôn sớm nhất có thể thay vì chờ tới lượt.
+    // Cũng KHÔNG đụng bậc: em chưa trả lời sai câu nào, đổi lịch không phải là phạt.
+    async function tdOnNgayMai() {
+      const ids = [..._tdChon];
+      if (!ids.length) return toast("Chưa chọn từ nào", true);
+      const { error } = await sb.from("srs_states")
+        .update({ next_review_date: addDaysStr(1) }).in("id", ids);
+      if (error) return toast("Không lưu được: " + error.message, true);
+      toast(`Đã hẹn ${ids.length} từ vào buổi ôn ngày mai`);
+      await tdLamMoiTaiCho();
+    }
+
     async function tdBoQua() {
       const ids = [..._tdChon];
       if (!ids.length) return toast("Chưa chọn từ nào", true);
@@ -5938,7 +5954,18 @@
         const meta = setMeta[sid] || {};
         const ov = overdueSummary(rs.map(r => r._srs));
         const due = ov.due + ov.od;
-        const learning = rs.filter(r => { const s = r._srs?.stage || 0; return s > 0 && s < 5 && !r._srs?.is_retired; }).length;
+        // ⚠️ BA NHÓM PHẢI RỜI NHAU VÀ CỘNG LẠI BẰNG TỔNG.
+        //
+        // Trước v92: "đang học" = bậc 1-4, "đã thuộc" = mức nhớ ≥75%, còn "chưa học"
+        // thì lấy tổng TRỪ hai số kia. Hai lỗ hổng:
+        //   • từ bậc 3 mà nhớ 80% được đếm ở CẢ HAI → phép trừ ra thiếu
+        //   • từ bậc 5 mà nhớ 70% không thuộc nhóm nào → phép trừ đẩy nó vào
+        //     "chưa học", trong khi em đã leo tới bậc cao nhất
+        // Nay chia theo đúng một tiêu chí, không chồng lấn:
+        //   chưa học = bậc 0 · đã thuộc = mức nhớ ≥75% · đang học = phần còn lại
+        const learning = rs.filter(r => (r._srs?.stage || 0) > 0
+          && !r._srs?.is_retired && !looksMastered(r._pct)).length;
+        const chuaHoc = rs.filter(r => (r._srs?.stage || 0) === 0 && !r._srs?.is_retired).length;
         // Mục 6: dùng NGƯỠNG MỀM (mức nhớ >= 75%) giống hệt cái học sinh nhìn
         // thấy, để em không bị treo mãi ở "0 thuộc". Chỉ là cách hiển thị —
         // lịch ôn và thuật toán không đổi, từ vẫn tiếp tục được đưa ra ôn.
@@ -5955,7 +5982,7 @@
         return { sid, rs, meta, due, ov, learning, mastered, alert, pending, deadline, dlOver, unfinished,
                  folder: meta.vocab_set_groups?.name || "📦 Bộ khác", prio,
                  // gói cho setSummaryBadge()
-                 sum: { total: rs.length, mastered, learning, due: ov.due, od: ov.od, odMax: ov.max,
+                 sum: { total: rs.length, mastered, learning, chuaHoc, due: ov.due, od: ov.od, odMax: ov.max,
                         pending, alert, deadline, dlOver, dlLate: dlOver ? Math.max(1, -daysTo(deadline)) : 0, unfinished } };
       });
       const folders = {};
