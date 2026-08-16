@@ -1829,7 +1829,17 @@
         ${ems.map(e => `
           <details class="td-em" data-key="td:${e.sid}">
             <summary><b>${esc(e.ten)}</b> <span class="badge red">${e.n} từ</span>
-              <span class="muted">${e.bo.length} bộ</span></summary>
+              <span class="muted">${e.bo.length} bộ</span>
+              <span class="spacer" style="flex:1"></span>
+              <!-- Tick cả em: đặt ở MÉP PHẢI, không nhét cạnh mũi tên ▸ bên trái.
+                   Bên trái là chỗ bấm để bung/gập danh sách — hai thao tác khác hẳn
+                   nhau mà nằm sát nhau thì bấm nhầm liên tục. -->
+              <label class="td-em-tick" onclick="event.stopPropagation()"
+                     title="Chọn / bỏ chọn toàn bộ ${e.n} từ của em này">
+                <input type="checkbox" data-em="${e.sid}"
+                  onchange="tdTickEm('${e.sid}', this.checked)">
+                <span>chọn cả em</span>
+              </label></summary>
             ${e.bo.map(b => `
               <div class="td-bo">
                 <label class="td-bo-dau">
@@ -1877,6 +1887,13 @@
         .forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId));
       tdDongBoO();
     }
+    // Tick toàn bộ từ của MỘT em, mọi bộ.
+    function tdTickEm(sid, on) {
+      const em = _tonDong.ems.find(e => e.sid === sid);
+      if (!em) return;
+      em.bo.forEach(b => b.tu.forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId)));
+      tdDongBoO();
+    }
     function tdBoChon() { _tdChon.clear(); tdDongBoO(); }
 
     // Đồng bộ DOM với _tdChon mà không dựng lại khối nào.
@@ -1885,17 +1902,44 @@
       document.querySelectorAll("#ac-tondong input[data-srs]").forEach(o => {
         o.checked = _tdChon.has(o.dataset.srs);
       });
-      // ô tick của bộ: chỉ tick khi MỌI từ trong bộ đó đều đang được chọn
-      _tonDong.ems.forEach(e => e.bo.forEach(b => {
-        const o = document.querySelector(`#ac-tondong input[data-bo="${e.sid}|${b.setId}"]`);
-        if (o) o.checked = b.tu.length > 0 && b.tu.every(t => _tdChon.has(t.srsId));
-      }));
+      // ô tick của bộ / của cả em: chỉ tick khi MỌI từ bên trong đều đang được chọn
+      _tonDong.ems.forEach(e => {
+        e.bo.forEach(b => {
+          const o = document.querySelector(`#ac-tondong input[data-bo="${e.sid}|${b.setId}"]`);
+          if (o) o.checked = b.tu.length > 0 && b.tu.every(t => _tdChon.has(t.srsId));
+        });
+        const oe = document.querySelector(`#ac-tondong input[data-em="${e.sid}"]`);
+        if (oe) {
+          const tat = e.bo.flatMap(b => b.tu);
+          oe.checked = tat.length > 0 && tat.every(t => _tdChon.has(t.srsId));
+          // vài từ được chọn nhưng chưa hết → ô ở trạng thái lửng, nhìn là biết
+          oe.indeterminate = !oe.checked && tat.some(t => _tdChon.has(t.srsId));
+        }
+      });
       const thanh = document.querySelector("#ac-tondong .td-cong-cu");
       if (thanh) {
         thanh.classList.toggle("hidden", _tdChon.size === 0);
         const n = thanh.querySelector("b");
         if (n) n.textContent = `${_tdChon.size} từ đang chọn`;
       }
+    }
+
+    // Xử lý xong một lô thì VẼ LẠI NGAY TRONG PANEL, không đóng panel.
+    //
+    // ⚠️ Trước đây mỗi thao tác đều gọi dongPanel(): PG dời hạn cho một em xong là
+    // bảng biến mất, phải mở lại từ đầu, cuộn lại tới chỗ cũ. Với 7 em thì đó là 7
+    // lần mở lại. Việc này vốn làm theo LÔ — panel phải đứng yên cho tới khi PG
+    // tự đóng hoặc bấm đi chỗ khác.
+    async function tdLamMoiTaiCho() {
+      _tdChon.clear();
+      bustQueryCache();
+      pgStat._loaded = false;
+      await loadNotifications();        // tính lại _tonDong từ dữ liệu mới
+      const than = document.querySelector("#panel-root .panel-than");
+      if (!than) return;                // panel đã bị đóng trong lúc chờ mạng
+      if (!_tonDong.tongTu) { dongPanel(); return toast("Đã xử lý hết — không còn từ nào tồn"); }
+      than.innerHTML = tdBangHtml();
+      tdDongBoO();
     }
 
     // ⏭ BỎ QUA — đẩy hẹn ôn sang 1 tuần, KHÔNG bỏ từ.
@@ -1909,7 +1953,7 @@
         .update({ next_review_date: addDaysStr(7) }).in("id", ids);
       if (error) return toast("Không lưu được: " + error.message, true);
       toast(`Đã dời ${ids.length} từ sang tuần sau`);
-      _tdChon.clear(); dongPanel(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
+      await tdLamMoiTaiCho();
     }
     // 🙋 DUYỆT BỎ TỪ — thôi hẳn, không đòi em học nữa.
     async function tdDuyetBo() {
@@ -1921,7 +1965,7 @@
         .update({ is_retired: true, self_retired: false }).in("id", ids);
       if (error) return toast("Không bỏ được: " + error.message, true);
       toast(`Đã bỏ ${ids.length} từ`);
-      _tdChon.clear(); dongPanel(); bustQueryCache(); pgStat._loaded = false; loadNotifications();
+      await tdLamMoiTaiCho();
     }
 
     function renderNotifications() {
@@ -5668,6 +5712,22 @@
 
     // Một dòng từ — 4 cột thẳng hàng, chỉ hiện cảnh báo khi THỰC SỰ có vấn đề.
     // Số liệu chi tiết gom vào 1 dòng chữ nhỏ + tooltip, không rải thành 6 badge.
+    // Chỉ báo BẬC NHỚ — số LA MÃ, có màu theo bậc.
+    //
+    // Vì sao số La Mã: cột này đã có sẵn số "58%" ngay cạnh. Hai con số Ả Rập nằm
+    // sát nhau thì mắt đọc thành một cụm ("2 58%"), phải dừng lại mới tách được.
+    // I/II/III khác hẳn hình dạng nên tách ra ngay mà không cần thêm chữ "bậc".
+    //
+    // Màu đi theo đúng thang của thanh %: bậc thấp đỏ → bậc 5 xanh. Nhìn một hàng
+    // dài là thấy ngay em đang đứng ở đâu, khỏi đọc từng số.
+    const SO_LA_MA = ["–", "I", "II", "III", "IV", "V"];
+    function bacChipHtml(st) {
+      const bac = Math.max(0, Math.min(5, st?.stage ?? 0));
+      const cls = bac === 0 ? "b0" : bac >= 5 ? "b5" : bac >= 4 ? "b4" : bac >= 3 ? "b3" : bac >= 2 ? "b2" : "b1";
+      const tut = st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : "";
+      const tip = bac === 0 ? "Chưa học — chưa vào lịch ôn" : `Bậc nhớ ${bac}/5${tut}`;
+      return `<span class="bac-chip ${cls}" title="${esc(tip)}">${SO_LA_MA[bac]}${st?.recover_stage ? "↓" : ""}</span>`;
+    }
     function wordRowHtml(r) {
       const st = r._srs, retired = st?.is_retired;
       const pending = retired && st?.self_retired;
@@ -5715,8 +5775,7 @@
         </div>
 
         <div class="w-meta">
-          <span class="bac-chip" title="Bậc nhớ ${st?.stage ?? 0}/5${st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : ""}${(st?.stage ?? 0) === 0 ? " (chưa học)" : ""}">${st?.stage ?? 0}${st?.recover_stage ? "↓" : ""}</span>
-          ${memoryBarHtml(r._pct)}
+          <div class="w-bac-bar">${bacChipHtml(st)}${memoryBarHtml(r._pct)}</div>
           <div style="margin-top:5px">${overdueMeta(st)}</div>
           <button class="btn-icon btn-sm" style="margin-top:5px" data-tip="Lịch sử ôn của từ này" onclick="showHistory('${r.id}','${esc(r.term)}')">📜</button>
         </div>

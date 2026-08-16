@@ -660,18 +660,35 @@ html.light .set-card.sc-mine {
 .word-row .w-head .ph { color: var(--muted); font-size: .8rem; }
 .word-row .w-state { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .word-row .w-body { min-width: 0; font-size: .88rem; }
-/* Chỉ báo BẬC NHỚ — một con số nhỏ nằm ngay cạnh thanh %.
-   Bậc và % là hai thước khác nhau (xem 4.5q): % là mức nhớ ước lượng, bậc là nấc
-   trong lịch ôn. Nhìn thanh % không đoán được từ đang ở bậc mấy, mà bậc mới là
-   thứ quyết định bao lâu nữa em gặp lại từ. Để chữ "bậc 3" thì mỗi dòng dài thêm
-   một mẩu — một con số là đủ, chi tiết nằm ở tooltip.
-   Dấu ↓ = đang trong đợt tụt tạm, chưa leo lại về bậc cũ. */
-.word-row .w-meta .bac-chip {
-  display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 6px;
-  border-radius: var(--r-sm); background: var(--card2); border: 1px solid var(--border);
-  color: var(--muted); font-size: .78rem; font-weight: 700; text-align: center;
-  vertical-align: middle; cursor: help;
+/* Ô tick "chọn cả em" ở bảng từ tồn — đặt ở mép phải dòng tên em. */
+.td-em-tick {
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font-size: .78rem; color: var(--muted); white-space: nowrap;
 }
+.td-em-tick input { margin: 0; }
+
+/* Chỉ báo BẬC NHỚ — số LA MÃ có màu, nằm CÙNG HÀNG với thanh %.
+   ⚠️ Phải bọc chung trong .w-bac-bar. Thanh % là thẻ khối, nên để chip đứng rời
+   phía trước thì nó tự chiếm một dòng riêng — đúng thứ làm dòng từ cao thêm một
+   nấc và trông cọc cạch.
+   Số La Mã vì cột này đã có sẵn số "58%" ngay cạnh: hai số Ả Rập sát nhau đọc
+   thành một cụm, còn I/II/III khác hẳn hình dạng nên tách ra ngay. */
+.word-row .w-bac-bar { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.word-row .w-bac-bar .membar { flex: 1 1 auto; margin-left: 0; }
+.word-row .bac-chip {
+  flex: 0 0 auto; min-width: 26px; padding: 1px 5px;
+  border-radius: var(--r-sm); border: 1px solid transparent;
+  font-size: .74rem; font-weight: 800; letter-spacing: .02em;
+  text-align: center; cursor: help; line-height: 1.5;
+}
+/* màu đi theo đúng thang của thanh %: bậc thấp đỏ → bậc 5 xanh */
+.bac-chip.b0 { background: var(--card2); color: var(--muted); border-color: var(--border); }
+.bac-chip.b1 { background: color-mix(in srgb, var(--red) 20%, transparent);    color: var(--red); }
+.bac-chip.b2 { background: color-mix(in srgb, var(--orange) 22%, transparent); color: var(--orange); }
+.bac-chip.b3 { background: color-mix(in srgb, var(--accent2) 20%, transparent);  color: var(--accent2); }
+.bac-chip.b4 { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.bac-chip.b5 { background: color-mix(in srgb, var(--green) 22%, transparent);  color: var(--green); }
+
 .word-row .w-meta { text-align: right; font-size: .82rem; color: var(--muted); }
 .word-row .w-meta .membar { margin-left: auto; }
 /* dòng số liệu gọn thay cho một rừng badge ✓ ✘ ⏭ ↺ */
