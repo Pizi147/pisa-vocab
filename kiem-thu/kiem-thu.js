@@ -1440,9 +1440,17 @@ HARD.unref && HARD.unref();
   check("dòng từ ở Tiến độ có chỉ báo BẬC cạnh thanh %", () => {
     const row = ad.querySelector("#dt-body .word-row .w-meta .bac-chip");
     if (!row) return "không có chỉ báo bậc";
-    if (!/^\d+↓?$/.test(row.textContent.trim())) return `chỉ báo ghi "${row.textContent.trim()}", đáng lẽ chỉ một con số`;
+    // Số LA MÃ, không phải số Ả Rập: cột này đã có sẵn "58%" ngay cạnh, hai số Ả
+    // Rập sát nhau thì mắt đọc thành một cụm.
+    const chu = row.textContent.trim();
+    if (!/^(–|I{1,3}|IV|V)↓?$/.test(chu)) return `chỉ báo ghi "${chu}", đáng lẽ là số La Mã`;
+    if (!/\bb[0-5]\b/.test(row.className)) return `thiếu class màu theo bậc: "${row.className}"`;
     const tip = row.getAttribute("title") || "";
-    return /Bậc nhớ \d\/5/.test(tip) ? true : `tooltip không nói rõ bậc: "${tip}"`;
+    if (!/Bậc nhớ \d\/5|Chưa học/.test(tip)) return `tooltip không nói rõ bậc: "${tip}"`;
+    // ⚠️ phải nằm CÙNG HÀNG với thanh %, không được chiếm một dòng riêng
+    const boc = row.parentElement;
+    if (!boc || !boc.classList.contains("w-bac-bar")) return "chip bậc không nằm chung hàng với thanh %";
+    return boc.querySelector(".membar") ? true : "hàng đó không có thanh %";
   });
 
   check("ôn tập: TRẦN CỨNG 50 từ mỗi mục, kể cả khi đã dồn từ quá hạn lâu", () => {

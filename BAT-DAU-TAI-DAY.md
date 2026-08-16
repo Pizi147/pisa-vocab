@@ -433,6 +433,25 @@ không nó không phân biệt được quota 30 với quota 50).
 cho tử và `tongTuCua()` cho mẫu. Trộn nguồn là ra `100 TỪ CẦN LÀM · trên tổng 50 từ` —
 tử lớn hơn mẫu, vì tử đếm từ trong PHIÊN đang dở còn mẫu lấy mục vừa cắt trần.
 
+### 4.5t. Bảng từ tồn: tick ba cấp, và KHÔNG đóng panel sau mỗi thao tác
+Ô tick có ba cấp: **cả em** (mép phải dòng tên) · **cả bộ** · **từng từ**. Ô cấp trên chỉ
+tick khi mọi từ bên dưới đều được chọn, chọn dở thì để `indeterminate`.
+
+⚠️ Ô "chọn cả em" đặt ở **mép phải**, không nhét cạnh mũi tên ▸ bên trái — bên trái là chỗ
+bấm để bung/gập, hai thao tác khác hẳn nhau mà nằm sát nhau thì bấm nhầm liên tục.
+
+⚠️ **Xử lý xong một lô thì vẽ lại TRONG panel, không `dongPanel()`.** Việc này vốn làm theo
+lô; đóng panel sau mỗi thao tác thì với 7 em là 7 lần mở lại và cuộn lại. `tdLamMoiTaiCho()`
+tải lại dữ liệu rồi thay ruột panel; chỉ đóng khi đã hết sạch từ tồn.
+
+### 4.5u. Chỉ báo bậc: số LA MÃ, cùng hàng với thanh %
+⚠️ Phải bọc chip và thanh % chung trong `.w-bac-bar`. Thanh % là thẻ **khối**, nên để chip
+đứng rời phía trước là nó tự chiếm một dòng riêng — dòng từ cao thêm một nấc, trông cọc cạch.
+
+Dùng **số La Mã** vì cột này đã có sẵn số `58%` ngay cạnh: hai số Ả Rập sát nhau đọc thành
+một cụm (`2 58%`), còn `II` khác hẳn hình dạng nên tách ra ngay. Màu đi theo đúng thang của
+thanh % (bậc thấp đỏ → bậc 5 xanh). Dấu `↓` = đang trong đợt tụt tạm.
+
 ### 4.5s. Từ quá hạn quá 3 ngày: CHỈ thầy/cô xử lý
 v84 từng có panel cho em tự chọn "Học tiếp / Để tuần sau". **Đã bỏ ở v85.**
 Hai bên cùng sửa lịch ôn của cùng một từ thì thao tác đá nhau — thầy/cô vừa duyệt bỏ
