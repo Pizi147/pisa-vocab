@@ -1189,6 +1189,61 @@ HARD.unref && HARD.unref();
       return /\{ error \}/.test(m[0]) ? true : "tdBoQua không hứng error (mục 4.7)";
     }));
 
+  await check("Tổng quan: nút 'Ôn ngày mai' kéo hẹn về NGÀY MAI và không phạt bậc", () =>
+    voiTonDong(() => {
+      A.win.eval("moBangTonDong()");
+      const p = ad.querySelector("#panel-root #ac-tondong");
+      const txt = p ? p.textContent : "";
+      A.win.eval("dongPanel()");
+      if (!txt.includes("Ôn ngày mai")) return "thanh công cụ thiếu nút 'Ôn ngày mai'";
+      const m = A.src.match(/async function tdOnNgayMai\(\)[\s\S]*?\n    \}/);
+      if (!m) return "không đọc được tdOnNgayMai";
+      // Ngày mai = addDaysStr(1). Ra số khác thì nút này trùng ý với "Bỏ qua 1 tuần" —
+      // PG bấm để ĐẨY LÊN mà từ lại bị đẩy ra xa hơn.
+      if (!/addDaysStr\(1\)/.test(m[0]) || /addDaysStr\(7\)/.test(m[0]))
+        return "tdOnNgayMai không hẹn đúng vào ngày mai";
+      // Đổi lịch không phải là phạt: em chưa trả lời sai câu nào.
+      // ⭐ is_priority cũng cấm: đánh dấu ⭐ là chen ngang hàng đợi, mà PG chốt
+      // phải để luật yếu-nhất-trước quyết định suất vào buổi ôn.
+      if (/\bstage\b|is_retired|is_priority/.test(m[0]))
+        return "tdOnNgayMai có đụng bậc/bỏ từ/⭐ — nó chỉ được đổi lịch";
+      // Hàm này gọi CSDL hai lần (đọc lịch rồi mới ghi) nên phải hứng lỗi cả hai
+      // lượt — sót lượt nào là lượt đó hỏng âm thầm (mục 4.7).
+      const soLanGoi = (m[0].match(/await sb\.from\(/g) || []).length;
+      const soLanHung = (m[0].match(/error(?:\s*\}|:\s*\w+\s*\})/g) || []).length;
+      return soLanHung >= soLanGoi
+        ? true : `tdOnNgayMai gọi CSDL ${soLanGoi} lần mà chỉ hứng lỗi ${soLanHung} lần (mục 4.7)`;
+    }));
+
+  check("'Ôn ngày mai' chỉ KÉO SỚM, không bao giờ đẩy lùi lịch của từ đang quá hạn", () => {
+    // Từ trong bảng này đều đang quá hạn, và SỐ NGÀY CHỜ là tiêu chí phân xử hoà
+    // cuối cùng của xepHangOnTap. Ghi đè lịch về ngày mai làm số ngày chờ tụt về 0
+    // → từ vừa được tick lại xếp SAU những từ không ai đụng vào. Bấm nút "đẩy lên"
+    // mà bị đẩy xuống. Vì vậy chỉ được đụng từ đang hẹn XA HƠN ngày mai.
+    const m = A.src.match(/async function tdOnNgayMai\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được tdOnNgayMai";
+    if (!/\.gt\("next_review_date"/.test(m[0]))
+      return "không lọc theo lịch hiện tại — sẽ ghi đè cả từ đang quá hạn và xoá mất số ngày chờ";
+    if (/\.update\(\{[^}]*next_review_date[^}]*\}\)\s*\.in\("id", ids\)/.test(m[0]))
+      return "vẫn ghi thẳng lên cả danh sách đã tick, không dùng danh sách đã lọc";
+    return true;
+  });
+
+  check("Tiến độ: ba nhóm 'chưa học · đang học · đã thuộc' phải RỜI NHAU", () => {
+    // "đang học" cũ là bậc 1-4 nên trùm luôn từ đã thuộc, còn từ bậc 5 mà nhớ kém
+    // thì rơi ra ngoài cả ba nhóm. Cả hai đều làm ba số cộng lại không ra tổng.
+    const m = A.src.match(/const learning = rs\.filter[\s\S]{0,400}?const chuaHoc = rs\.filter[^\n]*/);
+    if (!m) return "không đọc được chỗ đếm learning/chuaHoc";
+    if (!/!looksMastered\(r\._pct\)/.test(m[0]))
+      return "'đang học' chưa loại từ đã thuộc — hai nhóm chồng lên nhau";
+    if (!/\(r\._srs\?\.stage \|\| 0\) > 0/.test(m[0]))
+      return "'đang học' phải nhận mọi bậc > 0, không được chặn ở bậc 4";
+    if (!/\(r\._srs\?\.stage \|\| 0\) === 0/.test(m[0]))
+      return "'chưa học' phải là bậc 0";
+    return /sum: \{[^}]*chuaHoc/.test(A.src)
+      ? true : "đếm được chuaHoc rồi nhưng không gửi sang phần thống kê";
+  });
+
   await check("chuông: chỉ MỘT dòng dẫn xuống bảng, không phải mỗi em một dòng", () =>
     voiTonDong(() => {
       const r = A.win.eval(`(function(){
@@ -2831,6 +2886,19 @@ HARD.unref && HARD.unref();
     const o = JSON.parse(r);
     return o.cao !== o.thap && o.thap === o.khongtruyen
       ? true : `ra: ${r} (đạt 75% phải khác nhãn thường)`;
+  });
+  check("thống kê bộ: 'chưa học' lấy số đếm thật, không lấy tổng trừ đi", () => {
+    // Bẫy: từ đã cho nghỉ nằm trong TỔNG nhưng không thuộc nhóm nào, nên phép trừ
+    // tống hết chúng vào "chưa học". Ở đây tổng 10 mà chỉ 1 từ bậc 0 —
+    // code trừ sẽ ghi 3, code đếm đúng ghi 1.
+    const html = S.win.eval(`setSummaryStats({ total: 10, mastered: 2, learning: 5, chuaHoc: 1 })`);
+    const m = html.match(/(\d+)\s*chưa học/);
+    if (!m) return "thống kê không có phần 'chưa học'";
+    return m[1] === "1" ? true : `ghi ${m[1]} chưa học, đúng ra là 1`;
+  });
+  check("thống kê bộ: hết từ bậc 0 thì không hiện chữ 'chưa học'", () => {
+    const html = S.win.eval(`setSummaryStats({ total: 6, mastered: 4, learning: 2, chuaHoc: 0 })`);
+    return /chưa học/.test(html) ? "vẫn hiện 'chưa học' dù đã hết từ bậc 0" : true;
   });
   check("ngưỡng 75% KHÔNG đụng vào lịch ôn tập", () => {
     // looksMastered chỉ được dùng để hiển thị, không xuất hiện trong hàm tính lịch

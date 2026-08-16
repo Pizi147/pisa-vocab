@@ -1908,6 +1908,7 @@
         <div class="td-cong-cu hidden">
           <b>0 từ đang chọn</b>
           <span class="n-acts nhieu">
+            <button class="btn-sm n-act" onclick="tdOnNgayMai()">📅 Ôn ngày mai</button>
             <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
             <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
             <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
@@ -1993,6 +1994,44 @@
     // PG nói rõ: "bỏ qua (chứ không phải bỏ từ)". Từ vẫn ở trong lịch ôn, vẫn tính
     // là em phải học, chỉ là tạm thời không chen vào buổi hôm nay nữa. Giữ nguyên
     // stage — hạ bậc ở đây là phạt em vì một quyết định của thầy.
+    // 📅 ÔN NGÀY MAI — kéo hẹn ôn về ngay hôm sau.
+    //
+    // Khác "Bỏ qua 1 tuần" ở ý định: bỏ qua là hạ tải, còn cái này là ĐẨY LÊN —
+    // PG muốn nhóm từ này vào buổi ôn sớm nhất có thể thay vì chờ tới lượt.
+    // Cũng KHÔNG đụng bậc: em chưa trả lời sai câu nào, đổi lịch không phải là phạt.
+    // ⚠️ CHỈ ĐƯỢC KÉO LỊCH SỚM LÊN, TUYỆT ĐỐI KHÔNG ĐẨY LÙI.
+    //
+    // Bản đầu ghi thẳng next_review_date = ngày mai cho mọi từ đã tick, và như thế
+    // là CHẠY NGƯỢC luật ưu tiên. Từ trong bảng này đều đang quá hạn; số ngày quá
+    // hạn (_ov) là tiêu chí phân xử hoà cuối cùng của xepHangOnTap — từ chờ lâu hơn
+    // được ưu tiên. Ghi đè lịch về ngày mai làm số ngày chờ tụt về 0, tức là từ vừa
+    // được tick lại THUA những từ không ai đụng vào. Bấm nút "đẩy lên" mà bị đẩy xuống.
+    //
+    // Nên chỉ đụng những từ đang hẹn XA HƠN ngày mai; từ đã quá hạn thì để yên,
+    // nó vốn đã nằm trong hàng chờ của buổi mai rồi. Nút vì thế là phép NGƯỢC của
+    // "Bỏ qua 1 tuần", và không bao giờ làm hại từ nào.
+    //
+    // Cũng không đụng bậc và không đánh dấu ⭐: cả hai đều là chen ngang hàng đợi,
+    // trong khi PG chốt phải để hệ thống lọc yếu-nhất-trước quyết định suất vào.
+    async function tdOnNgayMai() {
+      const ids = [..._tdChon];
+      if (!ids.length) return toast("Chưa chọn từ nào", true);
+      const mai = addDaysStr(1);
+      const { data, error } = await sb.from("srs_states")
+        .select("id").in("id", ids).gt("next_review_date", mai);
+      if (error) return toast("Không đọc được lịch hiện tại: " + error.message, true);
+      const can = (data || []).map(r => r.id);
+      if (!can.length)
+        return toast(`${ids.length} từ đã nằm sẵn trong hàng chờ — không cần kéo sớm hơn`);
+      const { error: loiGhi } = await sb.from("srs_states")
+        .update({ next_review_date: mai }).in("id", can);
+      if (loiGhi) return toast("Không lưu được: " + loiGhi.message, true);
+      const sanCo = ids.length - can.length;
+      toast(`Đã kéo ${can.length} từ về buổi ôn ngày mai`
+        + (sanCo ? ` · ${sanCo} từ đã sẵn trong hàng chờ` : ""));
+      await tdLamMoiTaiCho();
+    }
+
     async function tdBoQua() {
       const ids = [..._tdChon];
       if (!ids.length) return toast("Chưa chọn từ nào", true);
@@ -5938,7 +5977,18 @@
         const meta = setMeta[sid] || {};
         const ov = overdueSummary(rs.map(r => r._srs));
         const due = ov.due + ov.od;
-        const learning = rs.filter(r => { const s = r._srs?.stage || 0; return s > 0 && s < 5 && !r._srs?.is_retired; }).length;
+        // ⚠️ BA NHÓM PHẢI RỜI NHAU VÀ CỘNG LẠI BẰNG TỔNG.
+        //
+        // Trước v92: "đang học" = bậc 1-4, "đã thuộc" = mức nhớ ≥75%, còn "chưa học"
+        // thì lấy tổng TRỪ hai số kia. Hai lỗ hổng:
+        //   • từ bậc 3 mà nhớ 80% được đếm ở CẢ HAI → phép trừ ra thiếu
+        //   • từ bậc 5 mà nhớ 70% không thuộc nhóm nào → phép trừ đẩy nó vào
+        //     "chưa học", trong khi em đã leo tới bậc cao nhất
+        // Nay chia theo đúng một tiêu chí, không chồng lấn:
+        //   chưa học = bậc 0 · đã thuộc = mức nhớ ≥75% · đang học = phần còn lại
+        const learning = rs.filter(r => (r._srs?.stage || 0) > 0
+          && !r._srs?.is_retired && !looksMastered(r._pct)).length;
+        const chuaHoc = rs.filter(r => (r._srs?.stage || 0) === 0 && !r._srs?.is_retired).length;
         // Mục 6: dùng NGƯỠNG MỀM (mức nhớ >= 75%) giống hệt cái học sinh nhìn
         // thấy, để em không bị treo mãi ở "0 thuộc". Chỉ là cách hiển thị —
         // lịch ôn và thuật toán không đổi, từ vẫn tiếp tục được đưa ra ôn.
@@ -5955,7 +6005,7 @@
         return { sid, rs, meta, due, ov, learning, mastered, alert, pending, deadline, dlOver, unfinished,
                  folder: meta.vocab_set_groups?.name || "📦 Bộ khác", prio,
                  // gói cho setSummaryBadge()
-                 sum: { total: rs.length, mastered, learning, due: ov.due, od: ov.od, odMax: ov.max,
+                 sum: { total: rs.length, mastered, learning, chuaHoc, due: ov.due, od: ov.od, odMax: ov.max,
                         pending, alert, deadline, dlOver, dlLate: dlOver ? Math.max(1, -daysTo(deadline)) : 0, unfinished } };
       });
       const folders = {};

@@ -412,7 +412,10 @@ function setBlockerBadge(i) {
 function setSummaryStats(i) {
   const bits = [`<b>${i.mastered}</b>/${i.total} thuộc`];
   if (i.learning) bits.push(`${i.learning} đang học`);
-  if (i.total - i.mastered - i.learning > 0) bits.push(`${i.total - i.mastered - i.learning} chưa học`);
+  // Lấy ĐÚNG số "chưa học" đã đếm được (bậc 0), không lấy tổng trừ hai số kia:
+  // "đã thuộc" và "đang học" từng chồng lấn nhau nên phép trừ cho ra số sai —
+  // từ bậc 5 mà mức nhớ thấp bị đẩy nhầm sang "chưa học".
+  if (i.chuaHoc > 0) bits.push(`${i.chuaHoc} chưa học`);
   return `<span class="stat-line" style="margin:0">${bits.join(" · ")}</span>`;
 }
 
