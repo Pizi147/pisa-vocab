@@ -1205,6 +1205,31 @@ HARD.unref && HARD.unref();
     ]};
     tdBoChon(); veTonDong(); moBangTonDong();`;
 
+  check("bảng đẩy lùi: mỗi từ có chip BẬC, không bẻ dòng tên từ", () => {
+    const r = A.win.eval(`(function(){
+      _tonDong = { cap: 50, tongTu: 2, ems: [
+        { sid: "sA", ten: "Em A", n: 2, bo: [{ setId: "set1", title: "Bộ 1", asgId: null,
+          tu: [{ srsId: "a1", term: "alpha", ov: 5, bac: 3, hoi: null },
+               { srsId: "a2", term: "beta",  ov: 5, bac: 0, hoi: 5 }] }] } ]};
+      tdBoChon(); veTonDong(); moBangTonDong();
+      const o = [...document.querySelectorAll("#ac-tondong .td-mot")];
+      if (o.length !== 2) return "co " + o.length + " tu, dang le 2";
+      for (const el of o) {
+        const chip = el.querySelector(".bac-chip");
+        if (!chip) return "co tu khong co chip bac";
+        if (!/^(–|I{1,3}|IV|V)↓?$/.test(chip.textContent.trim()))
+          return "chip ghi '" + chip.textContent.trim() + "', dang le so La Ma";
+        // tên từ phải nằm trong thẻ riêng để CSS cấm nó bẻ dòng
+        if (!el.querySelector(".td-mot-tu")) return "ten tu khong duoc boc rieng";
+      }
+      // bậc 3 → chữ III, bậc 0 kèm mốc hồi → "–↓"
+      const c = o.map(el => el.querySelector(".bac-chip").textContent.trim()).join(",");
+      dongPanel();
+      return c === "III,–↓" ? "OK" : "chip ra [" + c + "], dang le [III,–↓]";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   check("bảng đẩy lùi: tick cả bộ của MỘT em không được lan sang em khác", () => {
     const r = A.win.eval(`(function(){
       ${dungBangGia}

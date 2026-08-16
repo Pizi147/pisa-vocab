@@ -551,7 +551,7 @@
     // `lapses` và `is_priority` cũng phải có: xepHangOnTap dùng chúng để quyết định
     // từ nào được giữ lại trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang
     // học sinh, và hai bên báo hai danh sách khác nhau cho cùng một em.
-    const SRS_ALL_COLS = "id,student_id,word_id,stage,correct_days,lapses,is_priority,is_retired,self_retired,next_review_date";
+    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_priority,is_retired,self_retired,next_review_date";
 
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
@@ -1782,7 +1782,8 @@
         hoanLai.forEach(w => {
           const wd = wMap[w.word_id]; if (!wd) return;
           const bo = theoBo[wd.set_id] = theoBo[wd.set_id] || { setId: wd.set_id, tu: [] };
-          bo.tu.push({ srsId: w._srs.id, wordId: wd.id, term: wd.term, ov: w._ov });
+          bo.tu.push({ srsId: w._srs.id, wordId: wd.id, term: wd.term, ov: w._ov,
+                       bac: w._srs.stage ?? 0, hoi: w._srs.recover_stage || null });
         });
         const dsBo = Object.values(theoBo).map(b => ({
           ...b,
@@ -1850,7 +1851,9 @@
                 <div class="td-tu">${b.tu.map(t => `
                   <label class="td-mot" title="quá hạn ${t.ov} ngày">
                     <input type="checkbox" data-srs="${t.srsId}"
-                      onchange="tdTick('${t.srsId}', this.checked)">${esc(t.term)}</label>`).join("")}</div>
+                      onchange="tdTick('${t.srsId}', this.checked)">
+                    ${bacChipHtml({ stage: t.bac, recover_stage: t.hoi })}
+                    <span class="td-mot-tu">${esc(t.term)}</span></label>`).join("")}</div>
                 ${b.asgId
                   ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">📅 Dời hạn bộ này</button>`
                   // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến

@@ -675,8 +675,10 @@ html.light .set-card.sc-mine {
    thành một cụm, còn I/II/III khác hẳn hình dạng nên tách ra ngay. */
 .word-row .w-bac-bar { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .word-row .w-bac-bar .membar { flex: 1 1 auto; margin-left: 0; }
-.word-row .bac-chip {
-  flex: 0 0 auto; min-width: 26px; padding: 1px 5px;
+/* Kích thước để ở BASE, không để trong .word-row: bảng từ tồn cũng dùng chip này.
+   Trước đây gói trong .word-row nên chip ở panel có màu mà không có khung. */
+.bac-chip {
+  display: inline-block; flex: 0 0 auto; min-width: 26px; padding: 1px 5px;
   border-radius: var(--r-sm); border: 1px solid transparent;
   font-size: .74rem; font-weight: 800; letter-spacing: .02em;
   text-align: center; cursor: help; line-height: 1.5;
@@ -1020,6 +1022,12 @@ details.card > summary:hover { color: var(--accent); }
 .td-mot { display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
           font-size: .86rem; color: var(--muted); }
 .td-mot input { margin: 0; }
+/* ⚠️ Chip bậc trong bảng từ tồn: cả chip lẫn tên từ đều KHÔNG được co lại.
+   .td-tu là lưới flex-wrap; để chip co thì ở máy hẹp nó bị bóp còn vài pixel và
+   chữ La Mã bị cắt cụt, còn để tên từ co thì tên dài bị xuống dòng giữa chừng
+   ngay trong một ô — đúng kiểu "loạn dòng từ". Cả cụm xuống dòng thì được. */
+.td-mot .bac-chip { flex: 0 0 auto; min-width: 22px; font-size: .7rem; cursor: help; }
+.td-mot .td-mot-tu { flex: 0 0 auto; white-space: nowrap; }
 .td-han { margin: 4px 0 0 22px; }
 /* Thanh công cụ dính đáy panel: PG tick từ ở giữa danh sách dài, cuộn xuống cuối
    mới bấm được nút thì rất dễ tick nhầm rồi không biết mình đang chọn bao nhiêu. */

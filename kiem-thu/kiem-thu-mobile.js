@@ -252,8 +252,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
                   <span class="muted">18 từ</span></label>
                 <div class="td-tu">${["celebrate","contain","pick","goal","screen","tool","cause",
                   "receive","pack","site","invention","accept","sail","gas","guide","tour",
-                  "designer","compete"].map(t =>
-                  `<label class="td-mot"><input type="checkbox">${t}</label>`).join("")}</div>
+                  "designer","compete"].map((t, i) =>
+                  `<label class="td-mot"><input type="checkbox">
+                    <span class="bac-chip b${i % 6}">${["–","I","II","III","IV","V"][i % 6]}</span>
+                    <span class="td-mot-tu">${t}</span></label>`).join("")}</div>
                 <button class="btn-sm btn-ghost td-han">📅 Dời hạn bộ này</button>
               </div>
             </details>
@@ -278,16 +280,25 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
                     .map(b => b.textContent.trim()).slice(0, 3),
         tickNho: [...document.querySelectorAll('#ac-tondong input[type="checkbox"]')]
                     .filter(c => c.getBoundingClientRect().width < 12).length,
+        // chip bậc bị bóp hẹp hơn nội dung = chữ La Mã bị cắt cụt
+        chipCat: [...document.querySelectorAll("#ac-tondong .bac-chip")]
+                    .filter(c => c.scrollWidth > c.clientWidth + 1).length,
+        // tên từ bị bẻ dòng giữa chừng ngay trong một ô
+        tuBeDong: [...document.querySelectorAll("#ac-tondong .td-mot-tu")]
+                    .filter(x => x.getBoundingClientRect().height > 26).length,
         tranNgang: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
       };
       document.getElementById("panel-root").innerHTML = "";
       return kq;
     });
     ghi(`admin.html @ ${rong}px — panel "từ quá hạn quá 3 ngày" không vỡ`,
-        td.thoRa.length === 0 && td.nutThap.length === 0 && td.tickNho === 0 && !td.tranNgang,
+        td.thoRa.length === 0 && td.nutThap.length === 0 && td.tickNho === 0
+          && td.chipCat === 0 && td.tuBeDong === 0 && !td.tranNgang,
         [td.thoRa.length ? "thò ra: " + td.thoRa.join(" · ") : "",
          td.nutThap.length ? "nút quá thấp: " + td.nutThap.join(",") : "",
          td.tickNho ? td.tickNho + " ô tick quá nhỏ để chạm" : "",
+         td.chipCat ? td.chipCat + " chip bậc bị cắt chữ" : "",
+         td.tuBeDong ? td.tuBeDong + " tên từ bị bẻ dòng" : "",
          td.tranNgang ? "trang tràn ngang" : ""].filter(Boolean).join(" · "));
 
     await ctx.close();
