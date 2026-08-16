@@ -1158,10 +1158,14 @@ HARD.unref && HARD.unref();
       const badge = p.querySelector(".td-em .badge");
       if (!badge) { A.win.eval("dongPanel()"); return "không có badge số từ"; }
       if (badge.textContent.trim() !== "5 từ") return "badge ghi \"" + badge.textContent.trim() + "\", đáng lẽ \"5 từ\"";
-      // và phải là từ của bộ set2 (những từ DỄ nhất), không phải bộ set1
-      const ok = /IELTS Society/.test(p.textContent);
+      // ⚠️ Kỳ vọng ĐỔI từ v90: bộ set2 đang trong 7 ngày kể từ khi quá hạn nên là
+      // "bài tuần này" — nó được ưu tiên VÀO buổi ôn. Thứ bị đẩy lùi phải là bộ
+      // KHÔNG còn hạn mở (set1, đã đánh dấu xong ở phép thử trước đó).
+      const chu = p.textContent;
       A.win.eval("dongPanel()");
-      return ok ? true : "đẩy lùi nhầm bộ — đáng lẽ là bộ toàn từ dễ";
+      if (/IELTS Society/.test(chu))
+        return "bài tuần này bị đẩy lùi — luật ưu tiên bộ vừa giao không chạy";
+      return /IELTS Environment/.test(chu) ? true : "không rõ bộ nào bị đẩy lùi";
     }));
 
   await check("Tổng quan: bảng có đủ 3 công cụ, và 'bỏ qua' KHÔNG phải bỏ từ", () =>
@@ -1171,8 +1175,12 @@ HARD.unref && HARD.unref();
       if (!p) return "không mở được panel";
       const txt = p.textContent;
       A.win.eval("dongPanel()");
-      for (const can of ["Dời hạn", "Bỏ qua", "Duyệt bỏ từ"])
+      for (const can of ["Bỏ qua", "Duyệt bỏ từ"])
         if (!txt.includes(can)) return "thiếu công cụ: " + can;
+      // Dời hạn chỉ có nghĩa khi bộ còn hạn đang mở; bộ không còn hạn thì phải nói
+      // rõ VÌ SAO không có nút, đừng để khoảng trống khiến PG đi tìm.
+      if (!/Dời hạn bộ này/.test(txt) && !/không có hạn nộp đang mở/.test(txt))
+        return "bộ không có hạn mà cũng không giải thích vì sao thiếu nút dời hạn";
       // ⚠️ PG nói rõ "bỏ qua (chứ không phải bỏ từ)" — tdBoQua chỉ được dời hẹn ôn.
       const m = A.src.match(/async function tdBoQua\(\)[\s\S]*?\n    \}/);
       if (!m) return "không đọc được tdBoQua";
@@ -1281,13 +1289,17 @@ HARD.unref && HARD.unref();
       const them = [
         // chưa trả lời câu nào, quá hạn 40 ngày → phải cho nghỉ
         { id: "rcn1", student_id: "s2", word_id: "w2", stage: 1, correct_days: 0, lapses: 0,
-          is_retired: false, self_retired: false, last_result_date: null, next_review_date: ds(-40) },
+          is_retired: false, self_retired: false, last_result_date: null,
+          auto_qua_han: true, next_review_date: ds(-40) },
         // ĐÃ học (có correct_days) tuy cũng quá hạn 40 ngày → KHÔNG được đụng
+        // giáo viên tự giao / em đã học: KHÔNG mang cờ → không được cho nghỉ
         { id: "rcn2", student_id: "s2", word_id: "w3", stage: 2, correct_days: 3, lapses: 0,
-          is_retired: false, self_retired: false, last_result_date: ds(-40), next_review_date: ds(-40) },
+          is_retired: false, self_retired: false, last_result_date: ds(-40),
+          auto_qua_han: false, next_review_date: ds(-40) },
         // chưa trả lời nhưng mới quá hạn 10 ngày → chưa tới lượt
         { id: "rcn3", student_id: "s2", word_id: "w4", stage: 1, correct_days: 0, lapses: 0,
-          is_retired: false, self_retired: false, last_result_date: null, next_review_date: ds(-10) }
+          is_retired: false, self_retired: false, last_result_date: null,
+          auto_qua_han: true, next_review_date: ds(-10) }
       ];
       DB.srs_states.push(...them);
       try {
@@ -1296,7 +1308,7 @@ HARD.unref && HARD.unref();
         await wait(300);
         const g = id => DB.srs_states.find(r => r.id === id);
         if (!g("rcn1").is_retired) return "từ chưa đụng 40 ngày KHÔNG được cho nghỉ";
-        if (g("rcn2").is_retired) return "từ em ĐÃ HỌC bị cho nghỉ — mất công sức thật";
+        if (g("rcn2").is_retired) return "từ KHÔNG mang cờ (giáo viên tự giao / em đã học) bị cho nghỉ";
         if (g("rcn3").is_retired) return "mới 10 ngày đã cho nghỉ, đáng lẽ chờ tới 28 ngày";
         const co = A.win.eval(`_notisAll.some(n => String(n.key).startsWith("chonghi|"))`);
         return co ? true : "cho nghỉ mà KHÔNG báo cho PG biết";
@@ -1471,6 +1483,34 @@ HARD.unref && HARD.unref();
       return "OK";
     })()`);
     return r === "OK" ? true : r;
+  });
+
+  check("hai trang phải cho CÙNG kết quả: chiaTuTheoTran đi qua đúng luật của engine", () => {
+    // Đây là lý do chiaTuTheoTran tồn tại. Nó tự cắt bằng slice là trang quản trị
+    // hiện một danh sách khác hẳn thứ em thật sự nhận.
+    const m = A.src.match(/function chiaTuTheoTran[\s\S]*?\n\}/);
+    if (!m) return "không đọc được chiaTuTheoTran";
+    if (!/daQuaCu\(/.test(m[0])) return "không loại từ đã cho nghỉ — engine loại, quản trị thì không";
+    if (!/catHaiNhom\(/.test(m[0])) return "không đi qua catHaiNhom — bỏ mất luật ưu tiên bài vừa giao";
+    // và phải trả về đủ phần tử có `id`, nếu không Set trong catHaiNhom hỏng
+    return /id: s\.word_id/.test(m[0]) ? true
+      : "phần tử thiếu `id` → Set trong catHaiNhom nhận toàn undefined, danh sách hoãn rỗng sạch";
+  });
+  check("luật CHO NGHỈ phải giống hệt nhau ở engine và trang quản trị", () => {
+    const eng = A.src.match(/const daQuaCu = w =>[^;]+;/);
+    const adm = A.src.match(/const dsChoNghi = \(srsAll[\s\S]*?\);/);
+    if (!eng || !adm) return "không đọc được một trong hai chỗ";
+    if (!/auto_qua_han/.test(eng[0])) return "engine không đọc cờ auto_qua_han";
+    if (!/auto_qua_han/.test(adm[0])) return "trang quản trị vẫn ĐOÁN thay vì đọc cờ";
+    // trang quản trị không được còn dấu vết kiểu đoán cũ
+    return /correct_days|last_result_date/.test(adm[0])
+      ? "trang quản trị vẫn còn điều kiện đoán của v89" : true;
+  });
+  check("nhãn bảng từ tồn không được hứa 'quá 3 ngày' khi có cả từ đến hạn hôm nay", () => {
+    // hoanLai gồm phần vượt trần của mục "hôm nay", mà mục đó có cả từ _ov = 0.
+    if (/từ quá hạn quá 3 ngày/.test(A.src))
+      return "nhãn vẫn ghi 'quá hạn quá 3 ngày' trong khi danh sách có cả từ đến hạn hôm nay";
+    return /chưa xếp được vào buổi ôn nào/.test(A.src) ? true : "không tìm thấy nhãn mới";
   });
 
   check("trần 50 áp cho TỪNG MỤC, không riêng mục hôm nay", () => {

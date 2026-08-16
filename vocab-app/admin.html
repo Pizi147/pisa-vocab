@@ -1296,8 +1296,12 @@
       //
       // Ghi từ TRANG QUẢN TRỊ chứ không từ trang học sinh: đây là quyết định của
       // thầy/cô, PG phải nhìn thấy nó xảy ra. Có nút khôi phục sẵn ở màn Tiến độ.
+      // ⚠️ ĐỌC CỜ auto_qua_han, giống hệt daQuaCu() bên engine. Trước đây chỗ này
+      // còn dùng kiểu ĐOÁN của v89 trong khi engine đã chuyển sang cờ — hai nơi
+      // hai luật, nên từ giáo viên tự tay giao (cũng bậc 1, cũng chưa trả lời) bị
+      // trang quản trị cho nghỉ trong khi engine vẫn giữ trong bài ôn.
       const dsChoNghi = (srsAll || []).filter(r =>
-        !r.is_retired && (r.stage || 0) >= 1 && !(r.correct_days || 0) && !r.last_result_date
+        !r.is_retired && r.auto_qua_han
         && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
       if (dsChoNghi.length) {
         const { error } = await sb.from("srs_states")
@@ -1799,7 +1803,21 @@
 
       const ems = [];
       (sts || []).filter(s => s.is_active !== false).forEach(st => {
-        const { hoanLai, cap } = chiaTuTheoTran(theoEm[st.id] || [], today);
+        // Bộ nào đang quá hạn với CHÍNH EM này (bộ giao riêng + bộ giao cho lớp em),
+        // quy về từng từ. Thiếu bảng này thì luật ưu tiên "bài vừa giao" không chạy
+        // và bảng ở đây xếp khác hẳn thứ em thật sự nhận.
+        const hanTheoTu = {};
+        (asg || []).forEach(a => {
+          if (!a.deadline || a.deadline_done) return;
+          if (a.student_id !== st.id && !(a.class_id && a.class_id === st.class_id)) return;
+          const d = daysBetweenStr(a.deadline, today);
+          if (d < 1) return;
+          (words || []).forEach(w => {
+            if (w.set_id !== a.set_id) return;
+            if (hanTheoTu[w.id] == null || d < hanTheoTu[w.id]) hanTheoTu[w.id] = d;
+          });
+        });
+        const { hoanLai, cap } = chiaTuTheoTran(theoEm[st.id] || [], today, hanTheoTu);
         if (!hoanLai.length) return;
         // Gom theo BỘ: PG xử lý theo bộ chứ không theo từng từ lẻ — dời hạn là dời
         // hạn cả bộ, và nhìn "bộ AUG W2 còn 30 từ" mới quyết được, chứ nhìn 63 tên
@@ -1835,7 +1853,7 @@
       el.innerHTML = `
         <button class="rh-loi-vao od2" id="td-loivao" onclick="moBangTonDong()">
           <span class="rlv-ico">🕒</span>
-          <span class="rlv-txt"><b>${tongTu} từ quá hạn quá 3 ngày chưa xếp được vào buổi nào</b>
+          <span class="rlv-txt"><b>${tongTu} từ chưa xếp được vào buổi ôn nào</b>
             <span class="muted">${ems.length} em · mỗi buổi ôn chỉ nhận tối đa ${cap} từ — bấm để xử lý</span></span>
           <span class="rlv-go">›</span>
         </button>`;
@@ -1843,7 +1861,7 @@
 
     function moBangTonDong() {
       if (!_tonDong.tongTu) return toast("Không còn từ nào đang chờ");
-      moPanel(`🕒 ${_tonDong.tongTu} từ quá hạn quá 3 ngày`, tdBangHtml(), { rong: true });
+      moPanel(`🕒 ${_tonDong.tongTu} từ chưa xếp được vào buổi ôn nào`, tdBangHtml(), { rong: true });
       tdDongBoO();
     }
 

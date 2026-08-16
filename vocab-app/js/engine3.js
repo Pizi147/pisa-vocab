@@ -1407,9 +1407,13 @@ const daQuaCu = w => (w._ov ?? 0) > NGAY_CHO_NGHI && !!w._srs?.auto_qua_han;
 function catHaiNhom(ds) {
   const A = ds.filter(laBaiVuaGiao);
   const B = ds.filter(w => !laBaiVuaGiao(w));
-  const vao = [...A.slice(0, CAP_ON_TAP), ...B.slice(0, Math.max(0, CAP_ON_TAP - A.length))];
-  const daVao = new Set(vao.map(w => w.id));
-  return { vao, thua: ds.filter(w => !daVao.has(w.id)) };
+  const nA = Math.min(A.length, CAP_ON_TAP);
+  const nB = Math.max(0, CAP_ON_TAP - nA);
+  // ⚠️ Cắt bằng CHỈ SỐ, không lọc lại bằng Set các w.id. Lọc theo id thì hai dòng
+  // cùng trỏ về một từ sẽ bị coi là một, và cả hai cùng biến khỏi danh sách hoãn
+  // lại — đúng kiểu lỗi "Set toàn undefined" đã gặp ở v83, chỉ đổi vỏ.
+  return { vao: [...A.slice(0, nA), ...B.slice(0, nB)],
+           thua: [...A.slice(nA), ...B.slice(nB)] };
 }
 
 // Từ nào VÀO được buổi ôn hôm nay, từ nào bị đẩy sang hôm sau — tính THUẦN từ
@@ -1423,16 +1427,35 @@ function catHaiNhom(ds) {
 // ⚠️ Bản này KHÔNG biết phiên đang dở (_fixed) vì trang quản trị không đọc
 // study_sessions của từng em. Nghĩa là nó trả lời câu "NẾU em mở bài ôn ngay bây
 // giờ thì sao", đủ đúng cho việc cảnh báo, nhưng đừng dùng để dựng bài thật.
-function chiaTuTheoTran(srsRows, today, cap = CAP_ON_TAP) {
+// hanBoTheoTu: { word_id -> số ngày bộ chứa từ đó đã quá hạn }. Không truyền thì
+// luật ưu tiên "bài vừa giao" KHÔNG chạy được và trang quản trị sẽ xếp khác trang
+// học sinh — đúng thứ hàm này sinh ra để tránh.
+function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
   const hopLe = (srsRows || []).filter(s => s && s.next_review_date && !s.is_retired);
   const co = hopLe.map(s => {
     const raw = daysBetweenStr(s.next_review_date, today);
-    return { word_id: s.word_id, _srs: s, _ov: Math.max(0, raw), _raw: raw, _fixed: false };
+    // ⚠️ PHẢI có cả `id`: catHaiNhom() nhận diện từ đã vào bằng Set các w.id. Thiếu
+    // nó thì mọi phần tử có id = undefined, Set chỉ chứa đúng một `undefined`, và
+    // has(undefined) đúng với TẤT CẢ → danh sách hoãn lại rỗng sạch. Cùng đúng một
+    // kiểu lỗi đã gặp ở v83 với ô tick.
+    // gắn _ngayQuaHanBo lên BẢN SAO của dòng srs, không sửa dòng gốc trong bộ đệm
+    const srs = hanBoTheoTu[s.word_id] != null
+      ? { ...s, _ngayQuaHanBo: hanBoTheoTu[s.word_id] } : s;
+    return { id: s.word_id, word_id: s.word_id, _srs: srs,
+             _ov: Math.max(0, raw), _raw: raw, _fixed: false };
   });
   // Đúng luật bucketOf ở trên: quá hạn 1 ngày và 2 ngày có mục riêng, nên buổi
   // "hôm nay" gồm từ đến hạn hôm nay (_ov 0) VÀ từ quá hạn từ 3 ngày trở lên.
-  const homNay = co.filter(w => w._raw >= 0 && (w._ov === 0 || w._ov >= 3)).sort(xepHangOnTap);
-  return { vao: homNay.slice(0, cap), hoanLai: homNay.slice(cap), tong: homNay.length, cap };
+  // ⚠️ PHẢI đi qua ĐÚNG hai bước mà loadDueBuckets dùng, không được tự cắt bằng
+  // slice(0, cap). Bỏ qua bước nào là trang quản trị hiện một danh sách khác hẳn
+  // thứ em thật sự nhận — PG thấy "63 từ" còn em thấy con số khác, không ai biết
+  // bên nào đúng. Đây là lý do hàm này tồn tại.
+  //   1. loại từ đã quá cũ (cho nghỉ)   2. chia hai nhóm rồi mới cắt trần
+  const conLai = co.filter(w => !daQuaCu(w));
+  const homNay = conLai.filter(w => w._raw >= 0 && (w._ov === 0 || w._ov >= 3)).sort(xepHangOnTap);
+  const kq = cap === CAP_ON_TAP ? catHaiNhom(homNay)
+    : { vao: homNay.slice(0, cap), thua: homNay.slice(cap) };
+  return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };
 }
 async function reviewBucketStatus(studentId) {
   const { data } = await sb.from("study_sessions").select("*")
