@@ -490,6 +490,19 @@
         if (doneN > 0) return status.wrong[k]?.size || 0;
         return w.length;
       };
+      // MẪU SỐ của ô chỉ số — phải cùng nguồn với tử số.
+      //
+      // ⚠️ Đang làm dở thì tử số đếm từ trong PHIÊN, còn bk[k] là mục vừa được
+      // tính lại và đã cắt trần 50. Hai nguồn khác nhau nên ra "100 TỪ CẦN LÀM ·
+      // trên tổng 50 từ" — tử lớn hơn mẫu, đọc vào không hiểu gì.
+      // (Phiên đang dở có thể to hơn trần vì nó được tạo trước khi đổi luật trần;
+      //  em cứ làm nốt phiên đó, phiên sau mới theo trần mới.)
+      const tongTuCua = k => {
+        const ip = status.inProg[k];
+        if (ip) return new Set((ip.question_order || [])
+                                 .map(it => it.word_id).filter(Boolean)).size;
+        return (bk[k] || []).length;
+      };
       const thuTu = ["od2", "od1", "today"];
       const tongConLai = thuTu.reduce((n, k) => n + conLaiCua(k), 0);
       const tongTu = thuTu.reduce((n, k) => n + (bk[k] || []).length, 0);
@@ -519,7 +532,7 @@
         const ip = status.inProg[k], doneN = status.done[k] || 0;
         const wrongN = status.wrong[k] ? status.wrong[k].size : 0;
         const maxed = doneN >= REVIEW_MAX_ROUNDS;
-        const conLai = conLaiCua(k), conLaiTu = conLaiTuCua(k);
+        const conLai = conLaiCua(k), conLaiTu = conLaiTuCua(k), tongTu = tongTuCua(k);
         const daLam = w.filter(x => _todayWordIds.includes(x.id)).length;
         const tbNho = w.length
           ? Math.round(w.reduce((a, x) => a + memoryPercentV3(cfg0, x._srs, x._fodResults, !!x._mark), 0) / w.length) : 0;
@@ -560,7 +573,7 @@
             ${doneN ? `<span class="badge ${maxed ? "green" : ""}">lượt ${Math.min(doneN + 1, REVIEW_MAX_ROUNDS)}/${REVIEW_MAX_ROUNDS}</span>` : ""}
           </div>
           <div class="rv-stats">
-            ${o(conLaiTu, "TỪ CẦN LÀM", conLaiTu === w.length ? "chưa bắt đầu" : `trên tổng ${w.length} từ`, conLaiTu ? "hot" : "ok")}
+            ${o(conLaiTu, "TỪ CẦN LÀM", conLaiTu === tongTu ? "chưa bắt đầu" : `trên tổng ${tongTu} từ`, conLaiTu ? "hot" : "ok")}
             ${o(daLam, "ĐÃ ĐỤNG HÔM NAY", daLam ? "tốt lắm 👍" : "chưa từ nào")}
             ${o(tbNho + "%", "MỨC THUỘC TB", tbNho >= 70 ? "khá vững" : tbNho >= 40 ? "cần ôn thêm" : "còn non", tbNho >= 70 ? "ok" : tbNho < 40 ? "hot" : "")}
             ${o(yeuN, "TỪ CÒN YẾU", yeuN ? "dưới 50%" : "không có 🎉", yeuN ? "warn" : "ok")}
