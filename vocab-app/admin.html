@@ -466,13 +466,12 @@
         </div>
         <p class="muted" style="margin-top:0">Bấm dấu <b>ⓘ</b> cạnh mỗi ô để xem cơ chế hoạt động. Giá trị mặc định ghi trong ngoặc.</p>
         <div class="grid cols3" id="cfg-fields">
-          <div class="cfg-item"><label>Khoảng ôn 5 bậc, ngày (1,3,7,14,30)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Khoảng ôn 5 bậc (ngày)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-intervals">
-            <div class="cfg-help">Mỗi từ có 5 bậc nhớ. Trả lời <b>đúng ở lần đầu tiên trong ngày</b> thì từ lên 1 bậc và ngày ôn kế tiếp = hôm nay + số ngày của bậc đó. Ví dụ 1,3,7,14,30: bậc 1 ôn lại sau 1 ngày, bậc 5 ôn lại sau 30 ngày.
-              <br><br><b>Trả lời sai thì tụt TẠM 1 bậc, không đổ về bậc 1.</b> Từ được hẹn lại <b>ngay hôm sau</b>. Hôm sau trả lời đúng thì nó <b>quay thẳng về bậc cũ</b>, coi như chưa từng tụt; vẫn sai thì tụt tiếp 1 bậc, lại hẹn hôm sau, cứ thế cho tới khi đúng hoặc chạm bậc 1.
-              <br>Ví dụ: từ đang ở bậc 5 → sai → xuống bậc 4, ôn lại ngày mai → đúng → <b>về lại bậc 5</b> và ôn sau 30 ngày. Nếu ngày mai vẫn sai → xuống bậc 3, ôn lại ngày kia → đúng → <b>vẫn về thẳng bậc 5</b> (mốc hồi luôn là bậc trước khi bắt đầu tụt).
-              <br><span class="muted">Trước tháng 08/2026 sai một câu là tụt thẳng về bậc 1 — một hôm mệt xoá sạch hàng tháng ôn tập, nên đã bỏ cách đó.</span>
-              <br><br>Tăng các số này = học sinh gặp lại từ thưa hơn (nhẹ hơn nhưng dễ quên); giảm = ôn dày hơn.</div></div>
+            <div class="cfg-help">Mặc định <b>1,3,7,14,30</b>. Đúng ở <b>lượt đầu trong ngày</b> → lên 1 bậc, hẹn ôn sau đúng số ngày của bậc mới.
+              <br><br><b>Sai thì tụt TẠM 1 bậc</b> và hẹn lại <b>ngay hôm sau</b>. Mỗi lần đúng leo lại <b>1 bậc</b>, tới khi về bậc cũ.
+              <br>Ví dụ: bậc 5 → sai → 4 → sai → 3 → đúng → 4 → đúng → 5.
+              <br><br>Số lớn hơn = ôn thưa hơn.</div></div>
 
           <div class="cfg-item"><label>Số lượt bài tập / bộ / ngày (3)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-rounds" type="number" min="1" max="10">
@@ -5716,6 +5715,7 @@
         </div>
 
         <div class="w-meta">
+          <span class="bac-chip" title="Bậc nhớ ${st?.stage ?? 0}/5${st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : ""}${(st?.stage ?? 0) === 0 ? " (chưa học)" : ""}">${st?.stage ?? 0}${st?.recover_stage ? "↓" : ""}</span>
           ${memoryBarHtml(r._pct)}
           <div style="margin-top:5px">${overdueMeta(st)}</div>
           <button class="btn-icon btn-sm" style="margin-top:5px" data-tip="Lịch sử ôn của từ này" onclick="showHistory('${r.id}','${esc(r.term)}')">📜</button>

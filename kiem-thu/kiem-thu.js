@@ -1354,6 +1354,26 @@ HARD.unref && HARD.unref();
       : `vạch ngày (${so(mo[0])}) không mờ hơn vạch tuần (${so(dam[0])})`;
   });
 
+  check("trần 50 áp cho TỪNG MỤC, không riêng mục hôm nay", () => {
+    // PG chốt 08/2026. Trước đây chỉ cắt mục "hôm nay", nên em quá hạn 1 ngày với
+    // 110 từ vẫn nhận nguyên 110 từ trong một buổi — đúng thứ trần này sinh ra để
+    // tránh. Ba mục là ba buổi riêng, mỗi buổi phải vừa sức.
+    const m = A.src.match(/const cat = ds =>[\s\S]*?totalDue: withOv\.length/);
+    if (!m) return "không đọc được chỗ cắt trần";
+    for (const k of ["c2", "c1", "c0"])
+      if (!new RegExp(`const ${k} = cat\\(`).test(m[0])) return `mục ${k} không đi qua hàm cắt trần`;
+    // và phần thừa của CẢ BA mục phải gộp vào hoanLai để báo cho thầy/cô
+    return /hoanLai = \[\.\.\.c2\.thua, \.\.\.c1\.thua, \.\.\.c0\.thua\]/.test(m[0])
+      ? true : "phần thừa của od1/od2 bị bỏ rơi, không vào danh sách báo";
+  });
+  check("dòng từ ở Tiến độ có chỉ báo BẬC cạnh thanh %", () => {
+    const row = ad.querySelector("#dt-body .word-row .w-meta .bac-chip");
+    if (!row) return "không có chỉ báo bậc";
+    if (!/^\d+↓?$/.test(row.textContent.trim())) return `chỉ báo ghi "${row.textContent.trim()}", đáng lẽ chỉ một con số`;
+    const tip = row.getAttribute("title") || "";
+    return /Bậc nhớ \d\/5/.test(tip) ? true : `tooltip không nói rõ bậc: "${tip}"`;
+  });
+
   check("ôn tập: TRẦN CỨNG 50 từ mỗi mục, kể cả khi đã dồn từ quá hạn lâu", () => {
     // Đọc GIÁ TRỊ THẬT trong trang chứ không dò chuỗi trong mã: trần nay là một
     // hằng dùng chung (CAP_ON_TAP) cho cả trang quản trị lẫn trang học sinh, nên
@@ -1381,81 +1401,39 @@ HARD.unref && HARD.unref();
   await wait(600);
   check("học sinh: nạp trang không lỗi", () => S.errs.length ? S.errs.slice(0, 2).join(" ;; ") && false : true);
 
-  // ---- Em phải BIẾT mình còn từ nằm ngoài buổi ôn ----
-  // Không hiện thì em làm hết buổi hôm nay, thấy "🎉 xong rồi" và tưởng đã trả
-  // hết nợ — trong khi vẫn còn hàng chục từ chờ ngoài. Hôm sau lại thế.
-  const bkThu = () => `{ cap: 50, hoanLai: [
-    { id: "w1", term: "adapt",   set_id: "set1", _ov: 9, _srs: { id: "r1" } },
-    { id: "w2", term: "deplete", set_id: "set1", _ov: 7, _srs: { id: "r2" } } ] }`;
-
-  check("học sinh: trang chủ chỉ có LỐI VÀO gọn, không trải danh sách ra", () => {
-    const r = S.win.eval(`(function(){
-      veLoiVaoTonDongHS(${bkThu()});
-      const nut = document.getElementById("hs-tondong-loivao");
-      if (!nut) return "khong co loi vao";
-      if (nut.classList.contains("hidden")) return "co 2 tu ma loi vao van an";
-      if (!/2 từ/.test(nut.textContent)) return "loi vao khong noi so tu: " + nut.textContent.trim();
-      // trang chủ KHÔNG được chứa nút của từng từ — đó là thứ đã trải kín màn hình
-      if (/Học tiếp|Để tuần sau/.test(document.getElementById("view-home").textContent))
-        return "van trai danh sach tu ra trang chu";
-      return "OK";
+  // ---- Từ quá hạn quá 3 ngày: CHỈ thầy/cô xử lý ----
+  check("ô 'TỪ CẦN LÀM' đếm TỪ, không đếm câu", () => {
+    // PG: ô ghi "128 TỪ CẦN LÀM · trên tổng 110 từ" — 128 là số CÂU, vừa sai vừa
+    // lớn hơn cả tổng. Số câu bao giờ cũng nhiều hơn số từ, nhìn vào chỉ thấy nản.
+    if (!/conLaiTuCua/.test(S.src)) return "chưa tách hàm đếm TỪ riêng";
+    const m = S.src.match(/const conLaiTuCua = k =>[\s\S]*?\n      \};/);
+    if (!m) return "không đọc được conLaiTuCua";
+    if (!/new Set\(/.test(m[0])) return "không đếm TỪ RIÊNG BIỆT — một từ nhiều câu sẽ bị đếm nhiều lần";
+    return /\$\{o\(conLaiTu, "TỪ CẦN LÀM"/.test(S.src)
+      ? true : 'ô "TỪ CẦN LÀM" vẫn lấy số câu';
+  });
+  check("học sinh: KHÔNG có đường nào để em tự dời lịch ôn của mình", () => {
+    // PG chốt 08/2026: hai bên cùng sửa lịch một từ thì thao tác đá nhau, mà việc
+    // hạ tải là quyết định sư phạm. Bỏ hẳn panel bên em thay vì để cả hai cùng sửa.
+    const xau = [];
+    for (const ten of ["hsHocTiep", "hsDeTuanSau", "moBangTonDongHS", "veLoiVaoTonDongHS"])
+      if (S.src.includes(ten)) xau.push(ten);
+    if (xau.length) return "còn sót: " + xau.join(", ");
+    // ⚠️ Quét trên DOM chứ không quét S.src: S.src đã nội tuyến cả engine3.js, mà
+    // engine thì đương nhiên có ghi next_review_date (applyFirstOfDay) — quét mã
+    // nguồn sẽ báo lỗi giả ở đúng chỗ đang làm đúng.
+    // Thứ cần canh là EM có nút để tự dời lịch hay không.
+    // ⚠️ Phải BỎ THẺ <script> trước khi đọc chữ. body.textContent gộp cả mã nguồn
+    // trong thẻ script, nên một dòng CHÚ THÍCH nhắc tên nút cũ cũng bị tính là
+    // "nút vẫn còn" — phép thử báo lỗi ở đúng chỗ đang làm đúng.
+    const chu = S.win.eval(`(function(){
+      const b = document.body.cloneNode(true);
+      b.querySelectorAll("script").forEach(x => x.remove());
+      return b.textContent;
     })()`);
-    return r === "OK" ? true : r;
-  });
-  check("học sinh: mở panel thì gom theo BỘ, mỗi từ một dòng có 2 lựa chọn", () => {
-    const r = S.win.eval(`(function(){
-      veLoiVaoTonDongHS(${bkThu()});
-      moBangTonDongHS();
-      const p = document.querySelector("#panel-root .panel-truot");
-      if (!p) return "khong mo duoc panel";
-      if (!p.querySelector("details.td-em")) return "khong gom theo bo";
-      const dong = p.querySelectorAll(".hs-td-dong");
-      if (dong.length !== 2) return "co " + dong.length + " dong, dang le 2";
-      const chu = p.textContent;
-      if (!chu.includes("Học tiếp")) return "thieu lua chon hoc tiep";
-      if (!chu.includes("Để tuần sau")) return "thieu lua chon de tuan sau";
-      // ⚠️ Bỏ hẳn một từ là quyền của thầy/cô, không phải quyền của em.
-      if (/[Bb]ỏ hẳn|[Bb]ỏ từ|[Xx]oá từ/.test(chu)) return "em tu bo han duoc tu — khong duoc phep";
-      // phải nói rõ em CẦN LÀM GÌ, không chỉ báo con số
-      if (!/Em cần làm gì/.test(chu)) return "khong giai thich em can lam gi";
-      dongPanelHS();
-      return "OK";
-    })()`);
-    return r === "OK" ? true : r;
-  });
-  check("học sinh: hết từ quá hạn thì lối vào biến mất hẳn", () => {
-    const r = S.win.eval(`(function(){
-      veLoiVaoTonDongHS({ cap: 50, hoanLai: [] });
-      const nut = document.getElementById("hs-tondong-loivao");
-      return nut && nut.classList.contains("hidden") ? "OK" : "loi vao van con nam lai";
-    })()`);
-    return r === "OK" ? true : r;
-  });
-  check("học sinh: 'Học tiếp' phải ĐÁNH DẤU ƯU TIÊN, không chỉ kéo ngày về hôm nay", () => {
-    // Kéo ngày về hôm nay là VÔ TÁC DỤNG: buổi ôn xếp theo số ngày quá hạn giảm
-    // dần, nên từ vừa kéo về (quá hạn 0 ngày) rơi xuống cuối, vẫn ngoài trần 50.
-    const m = S.src.match(/async function hsHocTiep[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được hsHocTiep";
-    if (!/is_priority: true/.test(m[0])) return "không đặt is_priority — em bấm mà từ vẫn nằm nguyên chỗ cũ";
-    if (/next_review_date/.test(m[0])) return "vẫn kéo ngày về hôm nay, đúng cách làm đã hỏng";
-    return /\{ error \}/.test(m[0]) ? true : "không hứng error (mục 4.7)";
-  });
-  check("học sinh: khối này KHÔNG được chết theo phần vẽ phía trên", () => {
-    // Trước đây vẽ ở cuối renderReviewBuckets: một lỗi ở bất kỳ đoạn nào phía trên
-    // là danh sách biến mất hoàn toàn mà không có thông báo nào.
-    const m = S.src.match(/function veLoiVaoTonDongHS[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được veLoiVaoTonDongHS";
-    return /try \{[\s\S]*catch/.test(m[0]) ? true : "không tự bọc try — lỗi lẻ làm mất sạch danh sách";
-  });
-  check("học sinh: 'để tuần sau' KHÔNG hạ bậc và KHÔNG bỏ từ", () => {
-    // Em chưa trả lời sai câu nào — hạ bậc ở đây là phạt em vì đã chủ động sắp
-    // xếp lại việc học của mình.
-    const m = S.src.match(/async function hsDeTuanSau[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được hsDeTuanSau";
-    if (/stage/.test(m[0])) return "có đụng stage — thành phạt em";
-    if (/is_retired/.test(m[0])) return "có đụng is_retired — thành BỎ TỪ";
-    if (!/addDaysStr\(7\)/.test(m[0])) return "không dời đúng 1 tuần";
-    return /\{ error \}/.test(m[0]) ? true : "không hứng error (mục 4.7)";
+    for (const nhan of ["Để tuần sau", "Học tiếp"])
+      if (chu.includes(nhan)) return `trang em vẫn còn nút "${nhan}"`;
+    return true;
   });
   const sd = S.win.document;
   check("học sinh: vòng tròn mục tiêu không NaN", () => {
@@ -2494,12 +2472,17 @@ HARD.unref && HARD.unref();
   check("phần giải thích tham số phải khớp thuật toán bậc đang chạy", () => {
     // Bảng Cài đặt là thứ PG đọc để hiểu hệ thống. Mô tả sai còn tệ hơn không có:
     // PG chỉnh tham số dựa trên một cơ chế không còn tồn tại.
-    const m = A.src.match(/cfg-help">Mỗi từ có 5 bậc nhớ[\s\S]*?<\/div>/);
+    // Neo vào id của ô nhập, không neo vào câu chữ đầu đoạn — câu chữ còn được
+    // rút gọn nhiều lần nữa, mà id thì không đổi.
+    const m = A.src.match(/id="cfg-intervals"[\s\S]*?cfg-help">([\s\S]*?)<\/div>/);
     if (!m) return "không đọc được phần giải thích khoảng ôn";
-    if (/tụt về bậc 1, ôn lại ngày mai/.test(m[0]))
+    const chu = m[1];
+    if (/tụt về bậc 1|đổ về bậc 1/.test(chu) && !/không đổ về bậc 1/.test(chu))
       return "vẫn mô tả cách CŨ (sai là đổ thẳng về bậc 1)";
-    if (!/tụt TẠM 1 bậc|tụt <b>TẠM|tụt TẠM/.test(m[0])) return "không nói rõ là tụt TẠM 1 bậc";
-    if (!/quay thẳng về bậc cũ|về lại bậc/.test(m[0])) return "không nói tới việc hồi bậc";
+    if (!/tụt TẠM 1 bậc/.test(chu)) return "không nói rõ là tụt TẠM 1 bậc";
+    // ⚠️ phải mô tả LEO LẠI TỪNG BẬC, không phải nhảy thẳng về bậc gốc
+    if (!/leo lại <b>1 bậc<\/b>|leo lại 1 bậc/.test(chu)) return "không nói rõ mỗi lần đúng chỉ leo lại 1 bậc";
+    if (/quay thẳng về bậc cũ|vẫn về thẳng bậc/.test(chu)) return "vẫn mô tả kiểu nhảy thẳng về bậc gốc";
     return true;
   });
   check("sai một lần: tụt ĐÚNG 1 bậc và hẹn lại ngay hôm sau, không đổ về bậc 1", () => {
@@ -2514,12 +2497,12 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "OK" ? true : r;
   });
-  check("sai rồi ĐÚNG ngay hôm sau: hồi thẳng về bậc cũ, coi như chưa từng tụt", () => {
+  check("sai 1 bậc rồi ĐÚNG: leo lại đúng bậc đó, đóng luôn đợt tụt", () => {
     const r = S.win.eval(`(function(){
       const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
       let st = applyFirstOfDay(cfg, { stage: 5, correct_days: 6, lapses: 0 }, false);
       st = applyFirstOfDay(cfg, st, true);
-      if (st.stage !== 5) return "bac=" + st.stage + ", dang le hoi ve 5";
+      if (st.stage !== 5) return "bac=" + st.stage + ", dang le leo lai 5";
       if (st.recover_stage) return "recover_stage con sot lai — dot tut chua duoc dong";
       // đã hồi thì đi tiếp theo lịch bình thường, không còn hẹn 1 ngày nữa
       if (st.next_review_date === addDaysStr(1)) return "van con ket o nhip 1 ngay";
@@ -2527,7 +2510,7 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "OK" ? true : r;
   });
-  check("sai liên tiếp: tụt tiếp từng bậc, nhưng MỐC HỒI giữ nguyên bậc ban đầu", () => {
+  check("sai liên tiếp rồi đúng: leo lại TỪNG BẬC MỘT, không nhảy thẳng về bậc gốc", () => {
     const r = S.win.eval(`(function(){
       const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
       let st = { stage: 5, correct_days: 6, lapses: 0 };
@@ -2536,8 +2519,14 @@ HARD.unref && HARD.unref();
       if (st.stage !== 3) return "bac=" + st.stage + ", dang le 3";
       // ⚠️ mốc hồi phải VẪN LÀ 5. Ghi đè mỗi lần tụt thì "tụt tạm" thành tụt thật.
       if (st.recover_stage !== 5) return "moc hoi=" + st.recover_stage + ", dang le van la 5";
-      st = applyFirstOfDay(cfg, st, true);
-      return st.stage === 5 ? "OK" : "sau khi dung chi hoi ve " + st.stage + ", dang le 5";
+      // PG chốt 08/2026: mỗi bậc phải trả bằng ĐÚNG MỘT ngày trả lời đúng. Nhảy
+      // thẳng về bậc gốc thì hai lần sai với một lần sai được thưởng như nhau.
+      st = applyFirstOfDay(cfg, st, true);    // 3 → 4, CHƯA phải 5
+      if (st.stage !== 4) return "dung mot lan da len " + st.stage + ", dang le chi len 4";
+      if (st.recover_stage !== 5) return "da xoa moc hoi som — con no 1 bac nua";
+      st = applyFirstOfDay(cfg, st, true);    // 4 → 5, giờ mới xong
+      if (st.stage !== 5) return "dung lan hai moi len " + st.stage + ", dang le 5";
+      return st.recover_stage ? "leo ve toi noi ma khong dong dot tut" : "OK";
     })()`);
     return r === "OK" ? true : r;
   });

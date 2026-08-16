@@ -54,18 +54,6 @@
           <span class="muted" id="due-sum-line"></span></span>
         <span class="rlv-go">›</span>
       </button>
-      <!-- Từ quá hạn quá 3 ngày mà chưa xếp được vào buổi nào (quá trần 50 từ).
-           Chỉ là MỘT lối vào gọn — danh sách nằm trong panel trượt ra, giống
-           "Giao thêm từ" bên trang quản trị. Trước đây trải thẳng ra trang chủ:
-           46 từ × 2 nút thành một mảng nút dàn kín màn hình, em không biết nhìn
-           vào đâu, mà cũng đẩy mọi thứ khác tụt xuống dưới. -->
-      <button class="rh-loi-vao hidden" id="hs-tondong-loivao" onclick="moBangTonDongHS()">
-        <span class="rlv-ico">🕒</span>
-        <span class="rlv-txt"><b id="hs-tondong-tieude">Từ quá hạn quá 3 ngày</b>
-          <span class="muted" id="hs-tondong-dong"></span></span>
-        <span class="rlv-go">›</span>
-      </button>
-
       <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
       <div id="due-summary" class="hidden"></div>
       <div id="due-actions" class="hidden"></div>
@@ -176,7 +164,6 @@
   </div>
 
   <div id="modal-root"></div>
-  <div id="panel-root"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
@@ -475,7 +462,7 @@
       _todayWordIds = act?.todayWordIds ?? _todayWordIds ?? [];
       const bk = curBuckets;
 
-      // số từ CÒN LẠI của một mục, tính đúng như trang chủ
+      // Số CÂU còn lại của một mục — dùng cho nút bấm (nút ghi rõ chữ "câu").
       const conLaiCua = k => {
         const w = bk[k] || [];
         if (!w.length) return 0;
@@ -484,6 +471,23 @@
         const doneN = status.done[k] || 0;
         if (doneN >= REVIEW_MAX_ROUNDS) return 0;            // hết lượt hôm nay
         if (doneN > 0) return status.wrong[k]?.size || 0;    // chỉ còn từ sai
+        return w.length;
+      };
+      // Số TỪ còn lại — KHÁC hẳn số câu, mỗi từ sinh nhiều câu.
+      //
+      // ⚠️ Ô chỉ số ghi "TỪ CẦN LÀM" nhưng trước đây lấy thẳng conLaiCua(), tức là
+      // đếm CÂU: em quá hạn 110 từ thì ô hiện "128 TỪ CẦN LÀM · trên tổng 110 từ" —
+      // con số vừa sai vừa lớn hơn cả tổng, nhìn vào chỉ thấy nản. Số câu bao giờ
+      // cũng nhiều hơn số từ, và em sẽ tự thấy nó khi vào làm bài.
+      const conLaiTuCua = k => {
+        const w = bk[k] || [];
+        if (!w.length) return 0;
+        const ip = status.inProg[k];
+        if (ip) return new Set((ip.question_order || []).slice(ip.current_index)
+                                 .map(it => it.word_id).filter(Boolean)).size;
+        const doneN = status.done[k] || 0;
+        if (doneN >= REVIEW_MAX_ROUNDS) return 0;
+        if (doneN > 0) return status.wrong[k]?.size || 0;
         return w.length;
       };
       const thuTu = ["od2", "od1", "today"];
@@ -515,7 +519,7 @@
         const ip = status.inProg[k], doneN = status.done[k] || 0;
         const wrongN = status.wrong[k] ? status.wrong[k].size : 0;
         const maxed = doneN >= REVIEW_MAX_ROUNDS;
-        const conLai = conLaiCua(k);
+        const conLai = conLaiCua(k), conLaiTu = conLaiTuCua(k);
         const daLam = w.filter(x => _todayWordIds.includes(x.id)).length;
         const tbNho = w.length
           ? Math.round(w.reduce((a, x) => a + memoryPercentV3(cfg0, x._srs, x._fodResults, !!x._mark), 0) / w.length) : 0;
@@ -556,7 +560,7 @@
             ${doneN ? `<span class="badge ${maxed ? "green" : ""}">lượt ${Math.min(doneN + 1, REVIEW_MAX_ROUNDS)}/${REVIEW_MAX_ROUNDS}</span>` : ""}
           </div>
           <div class="rv-stats">
-            ${o(conLai, "TỪ CẦN LÀM", conLai === w.length ? "chưa bắt đầu" : `trên tổng ${w.length} từ`, conLai ? "hot" : "ok")}
+            ${o(conLaiTu, "TỪ CẦN LÀM", conLaiTu === w.length ? "chưa bắt đầu" : `trên tổng ${w.length} từ`, conLaiTu ? "hot" : "ok")}
             ${o(daLam, "ĐÃ ĐỤNG HÔM NAY", daLam ? "tốt lắm 👍" : "chưa từ nào")}
             ${o(tbNho + "%", "MỨC THUỘC TB", tbNho >= 70 ? "khá vững" : tbNho >= 40 ? "cần ôn thêm" : "còn non", tbNho >= 70 ? "ok" : tbNho < 40 ? "hot" : "")}
             ${o(yeuN, "TỪ CÒN YẾU", yeuN ? "dưới 50%" : "không có 🎉", yeuN ? "warn" : "ok")}
@@ -693,130 +697,18 @@
         : "không còn từ nào";
       if (cont) cont.innerHTML = "";
       if (actions) actions.innerHTML = "";
-      veLoiVaoTonDongHS(bk);
     }
 
-    // ---------------- TỪ QUÁ HẠN QUÁ 3 NGÀY (phía học sinh) ----------------
-    // Mỗi buổi ôn nhận tối đa 50 từ; phần vượt trần không vào buổi nào.
+    // ---------------- TỪ QUÁ HẠN QUÁ 3 NGÀY — CHỈ THẦY/CÔ XỬ LÝ ----------------
+    // Bản v84 có panel cho em tự chọn "Học tiếp / Để tuần sau". Đã BỎ ở v85.
     //
-    // Vì sao phải cho em thấy: không hiện thì em làm hết buổi hôm nay, thấy
-    // "🎉 xong rồi" và tưởng đã trả hết nợ — trong khi vẫn còn hàng chục từ chờ
-    // ngoài. Hôm sau lại thế, và em không bao giờ biết mình đang nợ bao nhiêu.
+    // Vì sao bỏ: hai bên cùng sửa lịch ôn của cùng một từ thì thao tác đá nhau —
+    // thầy/cô vừa duyệt bỏ một từ, em lại bấm học tiếp; hoặc em dời cả trăm từ sang
+    // tuần sau ngay trước buổi thầy/cô định giao thêm. Không có cách nào phân xử mà
+    // không bịa thêm luật. Việc hạ tải là quyết định sư phạm, nên để một phía quyết.
     //
-    // Chỉ để MỘT lối vào ở trang chủ, danh sách nằm trong panel trượt ra.
-    let _tonDongHS = [];
-
-    // ⚠️ Tách khỏi renderReviewBuckets và tự bọc try. Trước đây khối này vẽ ở cuối
-    // renderReviewBuckets, nên chỉ cần một lỗi ở bất kỳ đoạn nào phía trên (mạng
-    // chập, một bộ thiếu dữ liệu) là cả hàm dừng giữa chừng và danh sách BIẾN MẤT
-    // HOÀN TOÀN mà không có thông báo nào — đúng thứ đã gặp sau khi bấm vài nút
-    // rồi tải lại trang.
-    function veLoiVaoTonDongHS(bk) {
-      const nut = document.getElementById("hs-tondong-loivao");
-      if (!nut) return;
-      try {
-        _tonDongHS = (bk && bk.hoanLai) || [];
-        nut.classList.toggle("hidden", _tonDongHS.length === 0);
-        const dong = document.getElementById("hs-tondong-dong");
-        if (dong) dong.textContent = _tonDongHS.length
-          ? `${_tonDongHS.length} từ chưa xếp được vào buổi nào — bấm để chọn xử lý`
-          : "";
-      } catch (e) {
-        nut.classList.add("hidden");
-        console.warn("veLoiVaoTonDongHS:", e);
-      }
-    }
-
-    function moBangTonDongHS() {
-      if (!_tonDongHS.length) return;
-      // Gom theo BỘ và gập sẵn: 46 từ trải phẳng thì em nhìn không ra đâu vào đâu.
-      const tenBo = {};
-      (mySets || []).forEach(b => tenBo[b.id] = b.title);
-      const theoBo = {};
-      _tonDongHS.forEach(w => {
-        const k = w.set_id || "__khac";
-        (theoBo[k] = theoBo[k] || []).push(w);
-      });
-      const ds = Object.entries(theoBo).sort((a, z) => z[1].length - a[1].length);
-      moPanelHS(`🕒 ${_tonDongHS.length} từ quá hạn quá 3 ngày`, `
-        <p class="muted" style="margin-top:0">Đây là những từ em đã quá hạn ôn <b>hơn 3 ngày</b>.
-           Mỗi buổi ôn chỉ nhận tối đa <b>50 từ</b> để em không bị ngợp, nên số này đang
-           <b>chờ ngoài hàng</b> — chúng không mất đi, nhưng cũng không tự hết.</p>
-        <p class="muted"><b>Em cần làm gì:</b> với mỗi từ, chọn <b>Học tiếp</b> để đưa nó lên
-           đầu buổi ôn kế tiếp, hoặc <b>Để tuần sau</b> nếu hôm nay đã đủ mệt. Chưa chọn gì
-           thì từ vẫn nằm đó và sẽ tự vào buổi ôn khi có chỗ trống.</p>
-        ${ds.map(([sid, tu], i) => `
-          <details class="td-em"${i === 0 ? " open" : ""}>
-            <summary><b>${esc(tenBo[sid] || "Bộ khác")}</b>
-              <span class="badge red">${tu.length} từ</span></summary>
-            <div class="hs-td-ds">${tu.map(w => `
-              <div class="hs-td-dong" id="hstd-${esc(w._srs.id)}">
-                <b class="hs-td-tu">${esc(w.term || "?")}</b>
-                <span class="muted hs-td-han">quá hạn ${w._ov} ngày</span>
-                <span class="hs-td-nut">
-                  <button class="btn-sm" onclick="hsHocTiep('${esc(w._srs.id)}')">Học tiếp</button>
-                  <button class="btn-sm btn-ghost" onclick="hsDeTuanSau('${esc(w._srs.id)}')">Để tuần sau</button>
-                </span>
-              </div>`).join("")}</div>
-          </details>`).join("")}`, { rong: true });
-    }
-
-    // Panel trượt cho trang học sinh. Dùng lại đúng bộ class .panel-* trong
-    // style.css mà trang quản trị đang dùng — một kiểu dáng, không dựng bản thứ hai.
-    function moPanelHS(tieuDe, noiDung, opts = {}) {
-      document.getElementById("panel-root").innerHTML = `
-        <div class="panel-back" onclick="if(event.target===this)dongPanelHS()">
-          <aside class="panel-truot${opts.rong ? " rong" : ""}" role="dialog" aria-label="${esc(tieuDe)}">
-            <header class="panel-dau"><b>${tieuDe}</b>
-              <span class="spacer" style="flex:1"></span>
-              <button class="btn-icon btn-sm" onclick="dongPanelHS()" aria-label="Đóng">✕</button>
-            </header>
-            <div class="panel-than">${noiDung}</div>
-          </aside>
-        </div>`;
-      requestAnimationFrame(() =>
-        document.querySelector("#panel-root .panel-back")?.classList.add("hien"));
-    }
-    function dongPanelHS() { document.getElementById("panel-root").innerHTML = ""; }
-
-    // ⚡ HỌC TIẾP — đánh dấu ƯU TIÊN, không đụng ngày hẹn.
-    //
-    // ⚠️ Trước đây hàm này đặt next_review_date = hôm nay, và KHÔNG có tác dụng gì:
-    // buổi ôn xếp theo số ngày quá hạn giảm dần, nên một từ vừa kéo về hôm nay
-    // (quá hạn 0 ngày) rơi xuống CUỐI danh sách, vẫn nằm ngoài trần 50 y như trước.
-    // Em bấm mà từ vẫn ở nguyên chỗ cũ.
-    // is_priority mới là thứ xepHangOnTap dùng để đẩy từ lên trong cùng nhóm.
-    async function hsHocTiep(srsId) {
-      const { error } = await sb.from("srs_states").update({ is_priority: true }).eq("id", srsId);
-      if (error) return toast("Không lưu được: " + error.message, true);
-      xoaDongTonDong(srsId);
-      toast("Đã đưa từ này lên đầu buổi ôn kế tiếp");
-      await lamMoiTrangChu();
-    }
-    // Dời 1 tuần. KHÔNG đụng stage: em chưa trả lời sai câu nào, hạ bậc ở đây là
-    // phạt em vì đã chủ động sắp xếp lại việc học của mình.
-    async function hsDeTuanSau(srsId) {
-      const { error } = await sb.from("srs_states")
-        .update({ next_review_date: addDaysStr(7) }).eq("id", srsId);
-      if (error) return toast("Không lưu được: " + error.message, true);
-      xoaDongTonDong(srsId);
-      toast("Đã hẹn lại từ này sau 1 tuần");
-      await lamMoiTrangChu();
-    }
-    // Bỏ dòng khỏi panel NGAY, không đợi tải lại. Em bấm mà dòng còn nguyên thì
-    // không biết nút đã ăn chưa, rất dễ bấm lại lần nữa.
-    function xoaDongTonDong(srsId) {
-      document.getElementById("hstd-" + srsId)?.remove();
-      _tonDongHS = _tonDongHS.filter(w => String(w._srs.id) !== String(srsId));
-      if (!_tonDongHS.length) dongPanelHS();
-    }
-    // Vẽ lại sau khi em đổi lịch một từ.
-    // ⚠️ PHẢI xoá curBuckets trước: layBuckets() trả luôn bản đã nhớ nếu còn, nên
-    // không xoá thì con số ở trang chủ vẫn y như cũ.
-    async function lamMoiTrangChu() {
-      curBuckets = null;
-      await renderReviewBuckets();
-    }
+    // Em vẫn KHÔNG mất gì: từ quá hạn vẫn tự nổi lên đầu buổi ôn kế tiếp
+    // (xepHangOnTap xếp theo số ngày quá hạn giảm dần), chỉ là em không tự dời lịch.
 
     // ---------------- ÔN TẬP (theo mục) ----------------
     async function startReviewUI(bucketKey) {

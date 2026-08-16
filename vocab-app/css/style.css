@@ -660,6 +660,18 @@ html.light .set-card.sc-mine {
 .word-row .w-head .ph { color: var(--muted); font-size: .8rem; }
 .word-row .w-state { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .word-row .w-body { min-width: 0; font-size: .88rem; }
+/* Chỉ báo BẬC NHỚ — một con số nhỏ nằm ngay cạnh thanh %.
+   Bậc và % là hai thước khác nhau (xem 4.5q): % là mức nhớ ước lượng, bậc là nấc
+   trong lịch ôn. Nhìn thanh % không đoán được từ đang ở bậc mấy, mà bậc mới là
+   thứ quyết định bao lâu nữa em gặp lại từ. Để chữ "bậc 3" thì mỗi dòng dài thêm
+   một mẩu — một con số là đủ, chi tiết nằm ở tooltip.
+   Dấu ↓ = đang trong đợt tụt tạm, chưa leo lại về bậc cũ. */
+.word-row .w-meta .bac-chip {
+  display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 6px;
+  border-radius: var(--r-sm); background: var(--card2); border: 1px solid var(--border);
+  color: var(--muted); font-size: .78rem; font-weight: 700; text-align: center;
+  vertical-align: middle; cursor: help;
+}
 .word-row .w-meta { text-align: right; font-size: .82rem; color: var(--muted); }
 .word-row .w-meta .membar { margin-left: auto; }
 /* dòng số liệu gọn thay cho một rừng badge ✓ ✘ ⏭ ↺ */
@@ -998,26 +1010,6 @@ details.card > summary:hover { color: var(--accent); }
               gap: 12px; flex-wrap: wrap; margin-top: 10px; padding: 10px 2px 2px;
               background: var(--card); border-top: 1px solid var(--border); }
 
-/* Danh sách từ quá hạn quá 3 ngày ở panel HỌC SINH: mỗi từ MỘT DÒNG, hai nút
-   đứng cùng chỗ ở mép phải. Trước đây trải thành lưới ngang (từ · nút · nút · từ
-   · nút · nút…) nên mắt không lần được đâu là nút của từ nào. */
-.hs-td-ds { margin: 8px 0 4px; }
-.hs-td-dong {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 8px 10px; margin: 5px 0; background: var(--bg2);
-  border: 1px solid var(--border); border-radius: var(--r-sm);
-}
-.hs-td-dong .hs-td-tu { flex: 0 0 auto; }
-.hs-td-dong .hs-td-han { flex: 1 1 auto; font-size: .8rem; }
-.hs-td-dong .hs-td-nut { flex: 0 0 auto; display: flex; gap: 6px; }
-.hs-td-dong .hs-td-nut button { margin: 0; }
-@media (max-width: 560px) {
-  /* Trên điện thoại cho hai nút xuống hàng riêng và chia đôi — chạm dễ hơn hẳn
-     so với hai nút bé nép ở mép phải. */
-  .hs-td-dong .hs-td-nut { flex: 1 0 100%; }
-  .hs-td-dong .hs-td-nut button { flex: 1; }
-}
-
 /* mục đã bấm vào / đã xử lý → mờ đi nhưng vẫn xem lại được */
 .noti.seen { opacity: .45; border-left-color: var(--border); }
 .noti.seen:hover { opacity: .8; }
@@ -1146,8 +1138,28 @@ details.card > summary:hover { color: var(--accent); }
   font-size: .7rem; font-weight: 700; cursor: help; vertical-align: middle; font-style: normal;
 }
 .info-dot:hover { background: var(--accent-btn); border-color: var(--accent-btn); color: #fff; filter: none; }
-.cfg-item { position: relative; }
-.cfg-item label { display: flex; align-items: center; gap: 2px; }
+/* ⚠️ Mỗi ô tham số phải TỰ CĂN, không dựa vào việc các nhãn dài bằng nhau.
+   Nhãn nào dài quá một dòng sẽ đẩy ô nhập của riêng cột đó tụt xuống, cả hàng
+   thành so le — đúng thứ PG gọi là "cọc cạch". grid + auto 1fr cho nhãn chiếm
+   hàng đầu và ô nhập luôn nằm ở hàng hai, bất kể nhãn mấy dòng. */
+/* subgrid: mọi ô trong CÙNG MỘT HÀNG chia chung chiều cao phần nhãn, nên ô nhập
+   luôn thẳng hàng dù nhãn cột này 1 dòng còn cột kia 2 dòng.
+   min-height cố định không giải quyết được: chỉ cần đổi cỡ chữ hay thêm một chữ
+   vào nhãn là lệch lại, mà lệch bao nhiêu px thì tuỳ bề ngang cửa sổ. */
+.cfg-item {
+  position: relative; display: grid; grid-row: span 2;
+  grid-template-rows: subgrid; align-content: start;
+}
+.cfg-item label { display: flex; align-items: flex-start; gap: 2px; }
+.cfg-item input { align-self: start; }
+/* Phần giải thích bung ra KHÔNG được chiếm ô lưới, nếu không nó đẩy cả hàng dãn
+   theo và các cột khác tự nhiên hở một khoảng trắng to. */
+.cfg-item .cfg-help { grid-row: 3; }
+@supports not (grid-template-rows: subgrid) {
+  /* trình duyệt cũ: quay về cách canh thô, thà hơi lệch còn hơn vỡ hẳn */
+  .cfg-item { grid-row: auto; grid-template-rows: auto 1fr; }
+  .cfg-item label { min-height: 2.4em; }
+}
 .cfg-help {
   display: none; font-size: .8rem; color: var(--muted); line-height: 1.5;
   background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
