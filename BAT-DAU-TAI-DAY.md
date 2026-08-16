@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 395 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 398 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**395 phép thử, phải đạt 395/395.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**398 phép thử, phải đạt 398/398.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 395 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 398 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -675,7 +675,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 395/395)
+    node kiem-thu/kiem-thu.js         (phải 398/398)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép
