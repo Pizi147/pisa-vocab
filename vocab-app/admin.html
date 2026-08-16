@@ -1999,13 +1999,36 @@
     // Khác "Bỏ qua 1 tuần" ở ý định: bỏ qua là hạ tải, còn cái này là ĐẨY LÊN —
     // PG muốn nhóm từ này vào buổi ôn sớm nhất có thể thay vì chờ tới lượt.
     // Cũng KHÔNG đụng bậc: em chưa trả lời sai câu nào, đổi lịch không phải là phạt.
+    // ⚠️ CHỈ ĐƯỢC KÉO LỊCH SỚM LÊN, TUYỆT ĐỐI KHÔNG ĐẨY LÙI.
+    //
+    // Bản đầu ghi thẳng next_review_date = ngày mai cho mọi từ đã tick, và như thế
+    // là CHẠY NGƯỢC luật ưu tiên. Từ trong bảng này đều đang quá hạn; số ngày quá
+    // hạn (_ov) là tiêu chí phân xử hoà cuối cùng của xepHangOnTap — từ chờ lâu hơn
+    // được ưu tiên. Ghi đè lịch về ngày mai làm số ngày chờ tụt về 0, tức là từ vừa
+    // được tick lại THUA những từ không ai đụng vào. Bấm nút "đẩy lên" mà bị đẩy xuống.
+    //
+    // Nên chỉ đụng những từ đang hẹn XA HƠN ngày mai; từ đã quá hạn thì để yên,
+    // nó vốn đã nằm trong hàng chờ của buổi mai rồi. Nút vì thế là phép NGƯỢC của
+    // "Bỏ qua 1 tuần", và không bao giờ làm hại từ nào.
+    //
+    // Cũng không đụng bậc và không đánh dấu ⭐: cả hai đều là chen ngang hàng đợi,
+    // trong khi PG chốt phải để hệ thống lọc yếu-nhất-trước quyết định suất vào.
     async function tdOnNgayMai() {
       const ids = [..._tdChon];
       if (!ids.length) return toast("Chưa chọn từ nào", true);
-      const { error } = await sb.from("srs_states")
-        .update({ next_review_date: addDaysStr(1) }).in("id", ids);
-      if (error) return toast("Không lưu được: " + error.message, true);
-      toast(`Đã hẹn ${ids.length} từ vào buổi ôn ngày mai`);
+      const mai = addDaysStr(1);
+      const { data, error } = await sb.from("srs_states")
+        .select("id").in("id", ids).gt("next_review_date", mai);
+      if (error) return toast("Không đọc được lịch hiện tại: " + error.message, true);
+      const can = (data || []).map(r => r.id);
+      if (!can.length)
+        return toast(`${ids.length} từ đã nằm sẵn trong hàng chờ — không cần kéo sớm hơn`);
+      const { error: loiGhi } = await sb.from("srs_states")
+        .update({ next_review_date: mai }).in("id", can);
+      if (loiGhi) return toast("Không lưu được: " + loiGhi.message, true);
+      const sanCo = ids.length - can.length;
+      toast(`Đã kéo ${can.length} từ về buổi ôn ngày mai`
+        + (sanCo ? ` · ${sanCo} từ đã sẵn trong hàng chờ` : ""));
       await tdLamMoiTaiCho();
     }
 
