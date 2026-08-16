@@ -1460,9 +1460,9 @@ HARD.unref && HARD.unref();
   });
   check("từ chưa đụng quá 4 tuần thì rút khỏi bài ôn (cho nghỉ)", () => {
     const r = A.win.eval(`(function(){
-      const chuaDung = { _ov: 30, _srs: { stage: 1, correct_days: 0, last_result_date: null } };
-      const daHoc    = { _ov: 30, _srs: { stage: 1, correct_days: 2, last_result_date: "2026-08-01" } };
-      const moi      = { _ov: 10, _srs: { stage: 1, correct_days: 0, last_result_date: null } };
+      const chuaDung = { _ov: 30, _srs: { stage: 1, auto_qua_han: true } };
+      const daHoc    = { _ov: 30, _srs: { stage: 1, auto_qua_han: false, correct_days: 2 } };
+      const moi      = { _ov: 10, _srs: { stage: 1, auto_qua_han: true } };
       if (!daQuaCu(chuaDung)) return "tu chua dung 30 ngay van khong bi cho nghi";
       // ⚠️ từ em ĐÃ HỌC thì dù quá hạn lâu cũng KHÔNG được cho nghỉ — đó là vốn
       // em đã bỏ công, bỏ đi là mất thật
@@ -1569,17 +1569,66 @@ HARD.unref && HARD.unref();
     });
     return sai.length ? `ghi ${sai.length} dòng cho từ KHÔNG thuộc bộ quá hạn` : true;
   });
-  check("ép bậc 1: từ bị ép KHÔNG được tính là 'đã học xong'", () => {
-    // Nếu tính là xong thì bộ giao coi như hoàn thành, badge quá hạn biến mất, và
-    // lần sau từ đó không còn được kéo vào bài ôn — luật tự phá chính nó.
+  check("cờ auto_qua_han: 7 trường hợp của isWordDoneForDeadline", () => {
+    // ⚠️ ĐỌC CỜ, KHÔNG ĐOÁN. Bản v89 đoán bằng ba dấu hiệu (bậc 1 + chưa có ngày
+    // đúng + chưa có ngày trả lời) và đoán SAI: chức năng "➕ Giao thêm từ" của
+    // giáo viên cũng tạo dòng y hệt (admin.html: stage 1, correct_days 0, không
+    // last_result_date), nên từ giáo viên tự tay giao bị hiểu nhầm là máy đẩy và
+    // bộ có hạn sẽ mãi mãi hiện quá hạn.
     const r = S.win.eval(`(function(){
-      const ep   = { stage: 1, correct_days: 0, last_result_date: null };
-      const that = { stage: 1, correct_days: 1, last_result_date: "2026-08-01" };
-      const sai  = { stage: 1, correct_days: 0, last_result_date: "2026-08-01" };
-      if (isWordDoneForDeadline(ep)) return "dong bi EP van bi tinh la da hoc xong";
-      if (!isWordDoneForDeadline(that)) return "tu em da hoc dung lai khong duoc tinh la xong";
-      if (!isWordDoneForDeadline(sai)) return "tu em tra loi SAI cung phai tinh la da dung lich";
-      return "OK";
+      const T = (ten, st, mong) => isWordDoneForDeadline(st) === mong ? null
+        : ten + ": ra " + isWordDoneForDeadline(st) + ", dang le " + mong;
+      const loi = [
+        // 1. chưa có dòng nào (chưa tới hạn / chưa đụng) → chưa xong
+        T("chua co dong srs", null, false),
+        // 2. máy tự đẩy, em chưa trả lời → CHƯA xong
+        T("may tu day", { stage: 1, auto_qua_han: true }, false),
+        // 3. giáo viên tự giao (bậc 1, chưa trả lời, KHÔNG có cờ) → xong như luật cũ
+        T("giao vien tu giao", { stage: 1, correct_days: 0, last_result_date: null, auto_qua_han: false }, true),
+        // 4. em trả lời SAI ngay lần đầu (bậc 1, có ngày kết quả) → xong (đã vào lịch)
+        T("tra loi sai lan dau", { stage: 1, correct_days: 0, last_result_date: "2026-08-01" }, true),
+        // 5. em đã học thật → xong
+        T("da hoc that", { stage: 2, correct_days: 3, last_result_date: "2026-08-01" }, true),
+        // 6. đã tắt và giáo viên đã duyệt → xong
+        T("da duyet bo", { stage: 1, is_retired: true, self_retired: false }, true),
+        // 7. em tự xin bỏ, chưa duyệt → CHƯA xong
+        T("xin bo chua duyet", { stage: 1, is_retired: true, self_retired: true }, false)
+      ].filter(Boolean);
+      return loi.length ? loi.join(" | ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  check("cờ auto_qua_han: em trả lời một câu là cờ TẮT ngay", () => {
+    // Nơi duy nhất ghi kết quả phải xoá cờ, nếu không từ đã học vẫn bị coi là
+    // "máy đẩy" mãi và bộ không bao giờ hoàn thành.
+    const m = S.src.match(/await sb\.from\("srs_states"\)\.update\(\{\s*\n?\s*stage: upd\.stage[\s\S]*?\}\)/);
+    if (!m) return "không đọc được chỗ ghi kết quả";
+    return /auto_qua_han: false/.test(m[0]) ? true : "ghi kết quả mà KHÔNG tắt cờ auto_qua_han";
+  });
+  check("cờ auto_qua_han: chỉ đặt cho từ CHƯA CÓ dòng srs (không reset từ đã học)", () => {
+    const m = S.src.match(/const canGhi = themVao\.filter\([^\n]*/);
+    if (!m) return "không đọc được chỗ chọn từ để ghi";
+    if (!/!srsMap\[w\.id\]/.test(m[0])) return "không lọc theo 'chưa có dòng srs' → sẽ ghi đè tiến độ sẵn có";
+    // và lệnh ghi phải là upsert bỏ qua trùng → chạy lại nhiều lần không sao
+    const u = S.src.match(/upsert\(\s*\n?\s*canGhi[\s\S]{0,520}/);
+    if (!u) return "không đọc được lệnh ghi";
+    if (!/ignoreDuplicates: true/.test(u[0])) return "không bỏ qua trùng → chạy lại lần hai sẽ ghi đè";
+    return /auto_qua_han: true/.test(u[0]) ? true : "ghi mà không đặt cờ auto_qua_han";
+  });
+  check("cờ auto_qua_han: KHÔNG ghi giả ngày học", () => {
+    const u = S.src.match(/upsert\(\s*\n?\s*canGhi[\s\S]{0,520}/);
+    if (!u) return "không đọc được lệnh ghi";
+    for (const cam of ["last_result_date", "updated_at:"])
+      if (u[0].includes(cam)) return `lệnh ghi có đụng ${cam} — đang bịa lịch sử học`;
+    return /correct_days: 0/.test(u[0]) ? true : "không đặt correct_days = 0";
+  });
+  check("nhãn: từ máy đẩy hiện 'chưa học', không hiện 'Đang học'", () => {
+    const r = S.win.eval(`(function(){
+      const a = stageLabel({ stage: 1, auto_qua_han: true }, false);
+      const b = stageLabel({ stage: 1, auto_qua_han: false }, false);
+      if (/Đang học/.test(a)) return "tu may day van ghi 'Dang hoc': " + a;
+      if (!/chưa học/.test(a)) return "nhan tu may day khong ro: " + a;
+      return b === "Đang học" ? "OK" : "tu binh thuong bi doi nhan: " + b;
     })()`);
     return r === "OK" ? true : r;
   });
