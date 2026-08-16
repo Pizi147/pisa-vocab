@@ -1288,6 +1288,32 @@
         }
       });
 
+      // 1a-bis) TỰ CHO NGHỈ từ bị đẩy lùi quá 4 tuần (PG chốt 08/2026).
+      //
+      // Từ em CHƯA TỪNG trả lời mà đã quá hạn hơn 28 ngày thì thôi, không đòi nữa.
+      // Một từ chưa đụng tới sau bốn tuần thì đưa vào buổi ôn hôm nay cũng không có
+      // giá trị gì hơn tuần sau — nó chỉ chiếm chỗ của từ em đang thực sự học.
+      //
+      // Ghi từ TRANG QUẢN TRỊ chứ không từ trang học sinh: đây là quyết định của
+      // thầy/cô, PG phải nhìn thấy nó xảy ra. Có nút khôi phục sẵn ở màn Tiến độ.
+      const dsChoNghi = (srsAll || []).filter(r =>
+        !r.is_retired && (r.stage || 0) >= 1 && !(r.correct_days || 0) && !r.last_result_date
+        && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
+      if (dsChoNghi.length) {
+        const { error } = await sb.from("srs_states")
+          .update({ is_retired: true, self_retired: false })
+          .in("id", dsChoNghi.map(r => r.id));
+        if (error) console.warn("tự cho nghỉ:", error.message);
+        else {
+          bustQueryCache();
+          const soEm = new Set(dsChoNghi.map(r => r.student_id)).size;
+          push(1, "🛑", "chonghi|" + today, dsChoNghi.length,
+            `Đã cho nghỉ <b>${dsChoNghi.length} từ</b> của <b>${soEm} em</b> — quá 4 tuần mà em chưa
+             trả lời câu nào. <span class="muted">Mở Tiến độ của em, lọc "đã bỏ" để cho học lại.</span>`,
+            { t: "action", block: "hs" }, "Xem danh sách học sinh");
+        }
+      }
+
       // 1b) TỪ BỊ ĐẨY LÙI — chỉ MỘT dòng gọn dẫn xuống panel ở Tổng quan.
       //
       // Vì sao chỉ một dòng chứ không phải một mục cho mỗi em: việc này cần NHÌN
