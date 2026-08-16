@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 384 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 382 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**384 phép thử, phải đạt 384/384.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**382 phép thử, phải đạt 382/382.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 384 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 382 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -385,23 +385,53 @@ nay.** Kéo về hôm nay là vô tác dụng: buổi ôn xếp theo số ngày 
 kéo về (quá hạn 0 ngày) rơi xuống cuối và vẫn nằm ngoài trần 50 — em bấm mà từ không nhúc
 nhích. Có phép thử canh.
 
-### 4.5p. Sai một lần thì TỤT TẠM, không đổ sập (PG chốt 08/2026)
-Trước v83, trả lời sai là `stage = 1` — từ bậc 5 rơi thẳng về bậc 1. Một hôm mệt là
-xoá sạch hàng tháng ôn tập của em.
+### 4.5p. Sai một lần thì TỤT TẠM, và LEO LẠI TỪNG BẬC (PG chốt 08/2026)
+Trước v83, trả lời sai là `stage = 1` — bậc 5 rơi thẳng về bậc 1. Một hôm mệt là xoá
+sạch hàng tháng ôn tập.
 
-Nay: sai → tụt **đúng 1 bậc**, hẹn lại **ngay hôm sau**. Hôm sau đúng → **hồi thẳng về
-bậc cũ**, coi như chưa từng tụt. Vẫn sai → tụt tiếp 1 bậc, lại hẹn hôm sau, cứ thế cho
-tới khi đúng hoặc chạm bậc 1.
+Nay: sai → tụt **đúng 1 bậc**, hẹn lại **ngay hôm sau**. Mỗi lần đúng **leo lại đúng 1
+bậc**, cho tới khi về bậc cũ.
 
-⚠️ `recover_stage` chỉ được ghi ở **lần tụt ĐẦU TIÊN của một đợt**. Ghi đè mỗi lần tụt
-thì mốc hồi tụt theo, và "tụt tạm" biến thành tụt thật — đúng thứ luật này sinh ra để
-tránh. Có phép thử canh.
+```
+bậc 5 → sai → 4 → sai → 3 → đúng → 4 → đúng → 5
+```
 
-⚠️ Sai ở **bậc 1** thì ở nguyên bậc 1, không tụt xuống 0: bậc 0 nghĩa là *chưa học*, từ
-sẽ biến mất khỏi mọi thống kê "đang học".
+⚠️ **KHÔNG nhảy thẳng về bậc gốc.** Tụt 2 bậc rồi đúng một câu mà lấy lại cả 2 bậc thì
+hai lần sai với một lần sai được thưởng như nhau — em sai càng nhiều càng lợi. Mỗi bậc
+phải trả bằng đúng một ngày trả lời đúng. Có phép thử canh.
 
-⚠️ Cần cột mới trên Supabase: chạy **`V8-MIGRATION-BAC-HOI-PHUC.sql`**. Chưa chạy thì
-cột trả về `undefined` và luật tự thoái về hành vi cũ chứ không nổ lỗi.
+⚠️ `recover_stage` chỉ ghi ở **lần tụt ĐẦU TIÊN của một đợt**, và chỉ xoá khi đã leo về
+tới nơi. Ghi đè mỗi lần tụt thì mốc hồi tụt theo, "tụt tạm" biến thành tụt thật.
+
+⚠️ Sai ở **bậc 1** thì ở nguyên bậc 1: bậc 0 nghĩa là *chưa học*, từ sẽ biến mất khỏi
+mọi thống kê "đang học".
+
+Cần cột `recover_stage` — `V8-MIGRATION-BAC-HOI-PHUC.sql` (PG đã chạy 08/2026).
+
+### 4.5r. Trần 50 áp cho TỪNG MỤC, và phần thừa tự dồn sang buổi sau
+`CAP_ON_TAP = 50` cắt **cả ba** mục (od2 · od1 · hôm nay), không riêng mục hôm nay.
+Trước v85 chỉ cắt mục hôm nay, nên một em quá hạn 1 ngày với 110 từ vẫn nhận nguyên
+110 từ trong một buổi — đúng thứ trần này sinh ra để tránh.
+
+⚠️ Phần vượt trần **KHÔNG bị dời ngày**. Lịch ôn giữ nguyên nên hôm sau chúng vẫn quá
+hạn và **tự nổi lên đầu** (`xepHangOnTap` xếp theo số ngày quá hạn giảm dần). Tức là
+chúng tự dồn sang buổi kế tiếp mà không cần ghi gì xuống CSDL — và quan trọng hơn,
+**không bị đẩy lùi mãi**: càng để lâu càng quá hạn nhiều, càng chắc suất vào buổi sau.
+Nếu ghi dời ngày thật thì `_ov` bị reset về 0 và chúng tụt xuống cuối hàng — chính là
+cách làm em không bao giờ học tới chúng.
+
+⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU.** `conLaiCua()` trả số CÂU (dùng cho nút,
+nút có ghi chữ "câu"); ô chỉ số phải dùng `conLaiTuCua()`. Trộn hai cái là ra
+"128 TỪ CẦN LÀM · trên tổng 110 từ" — vừa sai vừa lớn hơn cả tổng, em nhìn chỉ thấy nản.
+
+### 4.5s. Từ quá hạn quá 3 ngày: CHỈ thầy/cô xử lý
+v84 từng có panel cho em tự chọn "Học tiếp / Để tuần sau". **Đã bỏ ở v85.**
+Hai bên cùng sửa lịch ôn của cùng một từ thì thao tác đá nhau — thầy/cô vừa duyệt bỏ
+một từ, em lại bấm học tiếp; hoặc em dời cả trăm từ sang tuần sau ngay trước buổi
+thầy/cô định giao thêm. Không có cách nào phân xử mà không bịa thêm luật.
+
+Em không mất gì: từ quá hạn vẫn tự nổi lên đầu buổi ôn kế tiếp, chỉ là em không tự dời
+lịch. Có phép thử quét trang em, chặn mọi nút kiểu đó quay lại.
 
 ### 4.5q. "Đang học" và "đã thuộc" ĐO BẰNG HAI THƯỚC KHÁC NHAU — cố ý
 - **đang học** = `stage > 0 && stage < 5 && !is_retired` (bậc SRS, chuẩn chặt)
@@ -576,7 +606,7 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
 ### 9b. Việc PG đã nêu mà chưa làm
 
 - ~~Gọn lại bố cục MOBILE của trang quản trị~~ — **xong ở v82** (xem 4.5n).
-- ~~Cảnh báo khi một em nợ quá nhiều~~ — **xong ở v83**, thành bảng ở Tổng quan (xem 4.5o).
+- ~~Cảnh báo khi một em nợ quá nhiều~~ — **xong ở v83-v85**, thành panel trượt bên quản trị (xem 4.5o, 4.5s).
 - ~~Ôn nhanh 5 phút~~ — **đã bỏ hẳn ở v83** theo yêu cầu PG.
 - **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
   nhưng PG chọn làm 13 ý đầu, ý này để lại.
@@ -602,7 +632,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 384/384)
+    node kiem-thu/kiem-thu.js         (phải 382/382)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép

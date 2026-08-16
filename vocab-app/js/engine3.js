@@ -200,10 +200,17 @@ function applyFirstOfDay(cfg, st, isCorrect) {
   const today = todayStr();
   const s = { ...st };
   if (isCorrect) {
-    // Đang trong đợt tụt tạm và trả lời đúng → hồi thẳng về bậc trước khi tụt.
+    // Đang trong đợt tụt tạm và trả lời đúng → LEO LẠI ĐÚNG MỘT BẬC (PG chốt 08/2026).
+    //
+    // Không nhảy thẳng về bậc gốc: tụt 2 bậc rồi đúng một câu mà lấy lại cả 2 bậc
+    // thì hai lần sai với một lần sai được thưởng như nhau — em sai càng nhiều
+    // càng lợi. Leo từng bậc thì mỗi bậc phải trả bằng đúng một ngày trả lời đúng.
+    //
+    // Mốc recover_stage chỉ xoá khi đã leo về tới nơi; chưa tới thì giữ nguyên để
+    // biết còn nợ mấy bậc, và để lần sai tiếp theo không dời mốc xuống thấp hơn.
     if (s.recover_stage) {
-      s.stage = s.recover_stage;
-      s.recover_stage = null;
+      s.stage = Math.min(s.stage + 1, s.recover_stage);
+      if (s.stage >= s.recover_stage) s.recover_stage = null;
     }
     else if (s.stage === 0) s.stage = 1;
     else if (today >= s.next_review_date && s.stage < 5) s.stage += 1;
@@ -1246,18 +1253,27 @@ async function loadDueBuckets(student) {
     if (w._raw < 0) return null;                     // chưa tới hạn → chưa vào mục nào
     return w._ov === 2 ? "od2" : w._ov === 1 ? "od1" : "today";
   };
-  const od2 = withOv.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap);
-  const od1 = withOv.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap);
-  let todayW = withOv.filter(w => bucketOf(w) === "today").sort(xepHangOnTap);
-  const hasMerged = todayW.some(w => w._ov >= 3);
-  const cap = CAP_ON_TAP;
-  // Phần vượt trần KHÔNG biến mất — nó là danh sách phải báo cho thầy/cô và cho
-  // chính em, nên trả về cả danh sách chứ không chỉ trả về con số như trước.
-  const hoanLai = todayW.slice(cap);
-  const deferred = hoanLai.length;
-  todayW = todayW.slice(0, cap);
+  // TRẦN 50 TỪ ÁP CHO **TỪNG MỤC**, không riêng mục "hôm nay" (PG chốt 08/2026).
+  //
+  // Trước đây chỉ cắt mục "hôm nay", nên một em quá hạn 1 ngày với 110 từ vẫn nhận
+  // nguyên 110 từ trong một buổi — đúng thứ trần này sinh ra để tránh. Ba mục là ba
+  // buổi riêng, mỗi buổi phải vừa sức.
+  //
+  // Phần vượt trần KHÔNG biến mất và cũng KHÔNG bị dời ngày: lịch ôn giữ nguyên nên
+  // hôm sau chúng vẫn quá hạn và tự nổi lên đầu danh sách (xepHangOnTap xếp theo số
+  // ngày quá hạn giảm dần). Nghĩa là chúng tự dồn sang buổi kế tiếp mà không cần ghi
+  // gì xuống CSDL — và quan trọng hơn, KHÔNG bị đẩy lùi mãi: càng để lâu càng quá hạn
+  // nhiều, càng chắc suất vào buổi sau.
+  const cat = ds => ({ vao: ds.slice(0, CAP_ON_TAP), thua: ds.slice(CAP_ON_TAP) });
+  const c2 = cat(withOv.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap));
+  const c1 = cat(withOv.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap));
+  const c0 = cat(withOv.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
+  const hasMerged = c0.vao.some(w => w._ov >= 3) || c0.thua.some(w => w._ov >= 3);
+  // hoanLai = phần vượt trần của CẢ BA mục — đây là danh sách báo cho thầy/cô.
+  const hoanLai = [...c2.thua, ...c1.thua, ...c0.thua];
   return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
-           od1, od2, today: todayW, deferred, hoanLai, cap, hasMerged,
+           od1: c1.vao, od2: c2.vao, today: c0.vao,
+           deferred: hoanLai.length, hoanLai, cap: CAP_ON_TAP, hasMerged,
            giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
 }
