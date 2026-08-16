@@ -551,7 +551,7 @@
     // `lapses` và `is_priority` cũng phải có: xepHangOnTap dùng chúng để quyết định
     // từ nào được giữ lại trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang
     // học sinh, và hai bên báo hai danh sách khác nhau cho cùng một em.
-    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_priority,is_retired,self_retired,next_review_date";
+    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_priority,is_retired,self_retired,auto_qua_han,next_review_date";
 
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
@@ -5772,7 +5772,9 @@
       // CỘT TRẠNG THÁI — tối đa 2 nhãn, cái quan trọng nhất lên trước
       const state = retired
         ? (pending ? `<span class="badge orange">🙋 chờ duyệt</span>` : `<span class="badge">✅ đã duyệt bỏ</span>`)
-        : `${overdueBadge(st)}<span class="badge ${st?.stage === 5 ? "green" : ""}">${stageLabel(st, r._fc)}</span>`;
+        : `${overdueBadge(st)}<span class="badge ${st?.auto_qua_han ? "orange" : st?.stage === 5 ? "green" : ""}"
+             ${st?.auto_qua_han ? 'title="Máy tự đưa vào ôn vì bộ giao đã quá hạn — em chưa trả lời câu nào"' : ""}
+             >${stageLabel(st, r._fc)}</span>`;
 
       return `<div class="word-row" style="${retired ? "opacity:.62" : ""}">
         <div class="w-head">

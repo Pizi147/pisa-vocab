@@ -293,17 +293,19 @@ function selfKnownPatch(st) {
 function isWordDoneForDeadline(st) {
   if (!st) return false;                        // chưa đụng tới bao giờ
   if (st.is_retired) return !st.self_retired;   // chỉ xong khi giáo viên đã duyệt
-  // ⚠️ Dòng bị ÉP BẬC 1 (bộ giao quá hạn) KHÔNG phải là đã học xong.
+  // ⚠️ Dòng do MÁY TỰ ĐẨY lên bậc 1 (bộ giao quá hạn) KHÔNG phải là đã học xong.
   //
-  // Nhận ra nó bằng ba dấu hiệu cùng lúc: bậc đúng 1, chưa có ngày đúng nào, chưa
-  // có ngày trả lời nào. Không có cách nào khác để phân biệt, vì dòng ép và dòng
-  // em trả lời sai ngay lần đầu đều dừng ở bậc 1.
+  // Đọc thẳng cột auto_qua_han, KHÔNG đoán. Bản v89 từng đoán bằng ba dấu hiệu
+  // (bậc 1 + chưa có ngày đúng + chưa có ngày trả lời) và đoán sai: chức năng
+  // "➕ Giao thêm từ" của giáo viên cũng tạo dòng y hệt như thế, nên từ giáo viên
+  // tự tay giao bị hiểu nhầm là máy đẩy và bộ có hạn sẽ MÃI MÃI hiện quá hạn.
   //
-  // Bỏ qua chỗ này thì luật ép bậc 1 TỰ PHÁ CHÍNH NÓ: vừa ghi bậc 1 xong là từ
-  // được tính "đã học xong" → bộ giao coi như hoàn thành → badge quá hạn biến mất,
-  // số "chưa học xong" về 0, và lần sau từ đó không còn được kéo vào bài ôn nữa.
-  // Đúng thứ luật này sinh ra để ngăn.
-  if ((st.stage || 0) === 1 && !(st.correct_days || 0) && !st.last_result_date) return false;
+  // Bỏ ngoại lệ này thì luật tự đẩy TỰ PHÁ CHÍNH NÓ: vừa ghi bậc 1 xong là từ
+  // được tính "đã học xong" → bộ coi như hoàn thành → badge quá hạn biến mất →
+  // lần sau không kéo vào bài ôn nữa.
+  //
+  // Ngoại lệ hẹp nhất có thể: chỉ dòng mang cờ. Mọi dòng khác giữ nguyên luật cũ.
+  if (st.auto_qua_han) return false;
   return (st.stage || 0) >= 1;
 }
 
@@ -420,6 +422,10 @@ function setSummaryStats(i) {
 // badge khen "đã thuộc" mà chữ lại ghi "đang ôn", học sinh không hiểu.
 function stageLabel(st, hasFcMark, pct) {
   const stage = st?.stage || 0;
+  // Từ do MÁY tự đẩy lên bậc 1 vì bộ quá hạn: em chưa trả lời câu nào, nên không
+  // được ghi "Đang học" — nhãn đó khiến thầy/cô tưởng em đã bắt đầu.
+  // Thay đúng CHỮ trong badge sẵn có, không thêm badge thứ hai: dòng từ đã chật.
+  if (st?.auto_qua_han) return "⏳ chưa học";
   if (stage === 0) return hasFcMark ? "Đã xem flashcard" : "Mới";
   if (pct !== undefined && looksMastered(pct)) return STAGE_VI[5];
   return STAGE_VI[stage];
@@ -876,9 +882,13 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     if (!st) return;
   }
   const upd = applyFirstOfDay(cfg, st, result === "correct");
+  // auto_qua_han: false — em vừa thực sự trả lời, từ này thôi là "máy đẩy" và
+  // quay về mọi luật bình thường. Đặt ở đây (nơi DUY NHẤT ghi kết quả) để không
+  // có đường nào làm bài mà cờ còn sót lại.
   await sb.from("srs_states").update({
     stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
-    lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at
+    lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at,
+    auto_qua_han: false
   }).eq("id", st.id);
 }
 
@@ -1024,7 +1034,8 @@ async function loadReviewBundle(student) {
       const { error } = await sb.from("srs_states").upsert(
         canGhi.map(w => ({ student_id: student.id, word_id: w.id, stage: 1,
                            correct_days: 0, lapses: 0, is_retired: false,
-                           self_retired: false, next_review_date: today })),
+                           self_retired: false, next_review_date: today,
+                           auto_qua_han: true })),
         { onConflict: "student_id,word_id", ignoreDuplicates: true });
       // Ghi hụt thì vẫn chạy tiếp bằng dòng tạm — em không bị mất buổi học chỉ vì
       // một lượt ghi hỏng. Lần mở sau sẽ thử ghi lại.
@@ -1034,7 +1045,8 @@ async function loadReviewBundle(student) {
       if (!srsMap[w.id])
         srsMap[w.id] = { word_id: w.id, student_id: student.id, stage: 1, correct_days: 0,
                          lapses: 0, is_retired: false, self_retired: false,
-                         next_review_date: today, last_result_date: null, _tam: true };
+                         next_review_date: today, last_result_date: null,
+                         auto_qua_han: true, _tam: true };
       srsMap[w.id]._quaHanBoGiao = true;
       srsMap[w.id]._ngayQuaHanBo = hanBo[w.set_id];
     });
@@ -1390,8 +1402,7 @@ const laBaiVuaGiao = w => {
 // Một từ chưa đụng tới sau bốn tuần thì đưa vào buổi ôn hôm nay cũng không có giá
 // trị gì hơn tuần sau — nó chỉ chiếm chỗ của từ em đang thực sự học.
 const NGAY_CHO_NGHI = 28;
-const daQuaCu = w => (w._ov ?? 0) > NGAY_CHO_NGHI
-  && !(w._srs?.correct_days || 0) && !w._srs?.last_result_date;
+const daQuaCu = w => (w._ov ?? 0) > NGAY_CHO_NGHI && !!w._srs?.auto_qua_han;
 
 function catHaiNhom(ds) {
   const A = ds.filter(laBaiVuaGiao);

@@ -25,7 +25,7 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 391 phép thử — logic, chạy bằng jsdom
+node kiem-thu/kiem-thu.js          # 395 phép thử — logic, chạy bằng jsdom
 node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
 ```
 
@@ -37,7 +37,7 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**391 phép thử, phải đạt 391/391.** Chạy bằng jsdom, nạp cả hai trang HTML với
+**395 phép thử, phải đạt 395/395.** Chạy bằng jsdom, nạp cả hai trang HTML với
 Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
@@ -66,7 +66,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
 | `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 391 phép thử |
+| `kiem-thu/kiem-thu.js` | ~2350 | 395 phép thử |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
 **Tài liệu kèm theo:**
@@ -432,25 +432,33 @@ nói bài được giao lâu chưa, không nói em sắp quên tới đâu.
 ⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU**, và tử số với mẫu số phải **cùng nguồn**
 (`conLaiTuCua` / `tongTuCua`). Trộn nguồn ra `100 TỪ CẦN LÀM · trên tổng 50 từ`.
 
-### 4.5r2. ÉP BẬC 1 cho từ chưa học của bộ giao quá hạn (PG chốt 08/2026)
-Từ chưa từng học trong bộ giao đã quá hạn được **ghi thật** một dòng `srs_states` ở **bậc
-1**, thay vì dựng dòng tạm trong bộ nhớ như trước.
+### 4.5r2. ÉP BẬC 1 cho từ chưa học của bộ giao quá hạn — đọc CỜ, đừng đoán
+Từ chưa từng học trong bộ giao đã quá hạn được **ghi thật** một dòng `srs_states` ở
+**bậc 1**, kèm cột **`auto_qua_han = true`** (V9-MIGRATION).
 
-⚠️ **Vì sao phải ghi thật:** dòng tạm phụ thuộc hoàn toàn vào việc bộ vẫn còn quá hạn. PG
-bấm **"✅ Đã xong — thôi nhắc"** ở chuông là `deadline_done = true` → bộ rời khỏi danh
-sách quá hạn → **mọi từ chưa học trong đó lặng lẽ biến khỏi bài ôn**, không dấu vết.
+⚠️ **Vì sao phải ghi thật:** dòng tạm phụ thuộc vào việc bộ vẫn còn quá hạn. PG bấm
+**"✅ Đã xong — thôi nhắc"** là `deadline_done = true` → bộ rời khỏi danh sách quá hạn →
+**mọi từ chưa học trong đó biến khỏi bài ôn**, không dấu vết.
 
-⚠️⚠️ **`isWordDoneForDeadline` PHẢI loại trừ dòng bị ép**, nhận ra bằng ba dấu hiệu cùng
-lúc: `stage === 1 && !correct_days && !last_result_date`. Quên chỗ này thì **luật tự phá
-chính nó**: vừa ghi bậc 1 xong là từ được tính "đã học xong" → bộ coi như hoàn thành →
-badge quá hạn biến mất → lần sau không kéo vào bài ôn nữa. Có phép thử canh.
+⚠️⚠️ **`isWordDoneForDeadline` phải ĐỌC CỜ `auto_qua_han`, TUYỆT ĐỐI KHÔNG ĐOÁN.**
+Bản v89 từng đoán bằng ba dấu hiệu (`stage === 1 && !correct_days && !last_result_date`)
+và **đoán sai**: chức năng **"➕ Giao thêm từ"** của giáo viên cũng tạo dòng y hệt
+(`admin.html`: `stage: 1, correct_days: 0`, không có `last_result_date`). Hậu quả là từ
+giáo viên tự tay giao bị hiểu nhầm là máy đẩy → **không bao giờ tính là học xong** → bộ
+có hạn **mãi mãi hiện quá hạn** dù em đã học hết.
 
-⚠️ Từ đã có dòng srs từ hôm trước **không** đi qua nhánh `themVao` nữa, nên cờ
-`_quaHanBoGiao` / `_ngayQuaHanBo` phải gắn ở vòng lặp riêng sau đó — thiếu thì từ mất suất
-ưu tiên sau đúng một ngày.
+⚠️ Cờ **tự tắt trong `recordAttempt`** — nơi DUY NHẤT ghi kết quả. Đặt ở chỗ khác thì có
+đường làm bài mà cờ còn sót lại, và từ đã học vẫn bị coi là "máy đẩy" vĩnh viễn.
+
+⚠️ Chỉ ghi cho từ **chưa có dòng srs** (`!srsMap[w.id]`) và dùng `ignoreDuplicates: true`
+— chạy lại bao nhiêu lần cũng không đụng vào tiến độ sẵn có. **Không ghi** `last_result_date`
+hay `updated_at`: đó là bịa lịch sử học.
+
+Nhãn hiển thị: `stageLabel` trả **"⏳ chưa học"** cho từ mang cờ — đổi CHỮ trong badge sẵn
+có, không thêm badge thứ hai (dòng từ đã chật).
 
 ### 4.5r3. TỰ CHO NGHỈ sau 4 tuần (`NGAY_CHO_NGHI = 28`)
-Từ em **chưa từng trả lời** mà quá hạn hơn 28 ngày thì engine rút khỏi mọi mục, và trang
+Từ mang cờ `auto_qua_han` (em **chưa từng trả lời**) mà quá hạn hơn 28 ngày thì engine rút khỏi mọi mục, và trang
 **quản trị** ghi `is_retired = true` rồi báo lên chuông.
 
 ⚠️ Ghi từ trang quản trị chứ không từ trang học sinh: đây là quyết định của thầy/cô, PG
@@ -667,7 +675,7 @@ chứ không phải làm gì.
 
 Quy ước bắt buộc:
 - Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 391/391)
+    node kiem-thu/kiem-thu.js         (phải 395/395)
     node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép
