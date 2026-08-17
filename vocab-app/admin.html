@@ -5364,9 +5364,13 @@
             ${p.od ? `<span class="badge red" data-tip="${p.od} từ đã quá hạn · lâu nhất ${p.odMax} ngày" data-tip-pos="down">🚨 ${p.od}</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
-          <span class="stu-bar" data-tip="${thuocHT(p.mastered)} từ đã thuộc / ${p.learned} từ đang học" data-tip-pos="down">
-            <span class="stu-bar-track"><span class="stu-bar-fill" style="width:${pct}%"></span></span>
-            <span class="stu-bar-num">${pct}%</span>
+          <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được
+               MỘT con số phần trăm, mà thứ PG cần biết là "thuộc bao nhiêu trên
+               đang học bao nhiêu" — 3/25 và 30/250 cùng ra 12%, nhìn thanh bar
+               không phân biệt nổi. Màu vẫn theo đúng thang cũ. -->
+          <span class="stu-bar" data-tip="${thuocHT(p.mastered)} từ đã thuộc trên ${p.learned} từ đang học (${pct}%)" data-tip-pos="down">
+            <span class="badge ${pct >= 60 ? "green" : pct >= 30 ? "orange" : p.learned ? "red" : ""}">
+              ${thuocHT(p.mastered)}/${p.learned} thuộc</span>
           </span>
           ${canNhac ? '<span class="badge red stu-flag">cần nhắc</span>' : '<span class="stu-flag"></span>'}
           <span class="r-go">›</span></button>`;
@@ -5514,6 +5518,49 @@
 
     function doiTabGiaoTu(t) { _giaoTab = t; veNoiDungGiaoTu(); }
 
+    // Lọc danh sách từ theo tab + thư mục + bộ + ô tìm.
+    // Tách riêng để ô tìm gọi lại được mà KHÔNG phải dựng lại cả panel.
+    function locDsGiaoTu() {
+      const laYeu = _giaoTab === "yeu";
+      const oNhom = document.getElementById("gt-nhom")?.value || "";
+      const oBo = document.getElementById("gt-bo")?.value || "";
+      const tim = (document.getElementById("gt-tim")?.value || "").trim().toLowerCase();
+      let ds;
+      if (laYeu) {
+        ds = _giaoYeu.filter(w => !tim || w.term.toLowerCase().includes(tim));
+      } else {
+        const boHopLe = _giaoBo.filter(b =>
+          (!oNhom || (oNhom === "__none" ? !b.group_id : b.group_id === oNhom)) &&
+          (!oBo || b.id === oBo));
+        const setHopLe = new Set(boHopLe.map(b => b.id));
+        ds = _giaoDs.filter(w => setHopLe.has(w.set_id));
+        if (tim) ds = ds.filter(w => w.term.toLowerCase().includes(tim));
+        ds.sort((a, b) => a.term.localeCompare(b.term));
+      }
+      return { ds, laYeu };
+    }
+    // Chỉ phần DANH SÁCH — không gồm ô tìm, để gõ tới đâu vẫn giữ nguyên con trỏ.
+    function htmlDsGiaoTu(ds, laYeu) {
+      const tenBo = id => (_giaoBo.find(b => b.id === id) || _dtSets?.find(b => b.id === id) || {}).title || "";
+      if (!ds.length) return `<p class="muted" style="padding:14px">${laYeu
+        ? "Em không có từ nào đang yếu — tốt 👍 Chuyển sang tab \"Từ mới\" để giao thêm."
+        : "Không có từ nào khớp bộ lọc."}</p>`;
+      return `<div class="gt-dau">
+          <span></span><span>TỪ</span><span>NGHĨA</span>
+          <span>${laYeu ? "BỘ · LỊCH ÔN" : "BỘ TỪ"}</span><span>${laYeu ? "MỨC NHỚ" : ""}</span>
+        </div>` + ds.slice(0, 400).map(w => {
+        const ngh = (w.word_senses || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))[0]?.definition || "";
+        const p = w._pct;
+        return `<label class="gt-dong">
+          <input type="checkbox" ${_giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
+          <span class="gt-tu"><b>${esc(w.term)}</b></span>
+          <span class="muted gt-ngh">${esc(ngh) || "—"}</span>
+          <span class="muted gt-bo-ten">${esc(tenBo(w.set_id))}${laYeu && w._hen ? `<br><span style="font-size:.72rem">hẹn ${fmtDate(w._hen)}</span>` : ""}</span>
+          <span class="gt-muc">${p === null ? "" :
+            `<span class="badge ${p >= 50 ? "orange" : "red"}">${p}%</span>`}</span>
+        </label>`;
+      }).join("");
+    }
     function veNoiDungGiaoTu() {
       const than = document.getElementById("panel-than");
       if (!than) return;
@@ -5528,19 +5575,7 @@
       const oNhom = document.getElementById("gt-nhom")?.value || "";
       const oBo = document.getElementById("gt-bo")?.value || "";
       const tim = (document.getElementById("gt-tim")?.value || "").trim().toLowerCase();
-
-      let ds;
-      if (laYeu) {
-        ds = _giaoYeu.filter(w => !tim || w.term.toLowerCase().includes(tim));
-      } else {
-        const boHopLe = _giaoBo.filter(b =>
-          (!oNhom || (oNhom === "__none" ? !b.group_id : b.group_id === oNhom)) &&
-          (!oBo || b.id === oBo));
-        const setHopLe = new Set(boHopLe.map(b => b.id));
-        ds = _giaoDs.filter(w => setHopLe.has(w.set_id));
-        if (tim) ds = ds.filter(w => w.term.toLowerCase().includes(tim));
-        ds.sort((a, b) => a.term.localeCompare(b.term));
-      }
+      const { ds } = locDsGiaoTu();
 
       const tenBo = id => (_giaoBo.find(b => b.id === id) || _dtSets?.find(b => b.id === id) || {}).title || "";
       const boLoc = laYeu ? "" : `
@@ -5572,7 +5607,7 @@
 
         <div class="panel-muc">
           ${boLoc}
-          <input id="gt-tim" placeholder="🔎 gõ để tìm từ..." value="${esc(tim)}" oninput="veNoiDungGiaoTu()" style="margin-top:8px">
+          <input id="gt-tim" placeholder="🔎 gõ để tìm từ..." value="${esc(tim)}" oninput="goTimGiaoTu()" style="margin-top:8px">
         </div>
 
         <div class="panel-muc">
@@ -5583,34 +5618,33 @@
             <button class="btn-sm btn-ghost" onclick="chonHetGiaoTu(true)">Chọn tất cả đang hiện</button>
             <button class="btn-sm btn-ghost" onclick="chonHetGiaoTu(false)">Bỏ chọn</button>
           </div>
-          <div class="gt-ds">
-            ${ds.length ? `
-              <div class="gt-dau">
-                <span></span><span>TỪ</span><span>NGHĨA</span>
-                <span>${laYeu ? "BỘ · LỊCH ÔN" : "BỘ TỪ"}</span><span>${laYeu ? "MỨC NHỚ" : ""}</span>
-              </div>` : ""}
-            ${ds.length ? ds.slice(0, 400).map(w => {
-              const ngh = (w.word_senses || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))[0]?.definition || "";
-              const p = w._pct;
-              return `<label class="gt-dong">
-                <input type="checkbox" ${_giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
-                <span class="gt-tu"><b>${esc(w.term)}</b></span>
-                <span class="muted gt-ngh">${esc(ngh) || "—"}</span>
-                <span class="muted gt-bo-ten">${esc(tenBo(w.set_id))}${laYeu && w._hen ? `<br><span style="font-size:.72rem">hẹn ${fmtDate(w._hen)}</span>` : ""}</span>
-                <span class="gt-muc">${p === null ? "" :
-                  `<span class="badge ${p >= 50 ? "orange" : "red"}">${p}%</span>`}</span>
-              </label>`;
-            }).join("") : `<p class="muted" style="padding:14px">${laYeu
-              ? "Em không có từ nào đang yếu — tốt 👍 Chuyển sang tab \"Từ mới\" để giao thêm."
-              : "Không có từ nào khớp bộ lọc."}</p>`}
-          </div>
-          ${ds.length > 400 ? `<p class="muted" style="font-size:.82rem">Chỉ hiện 400 từ đầu — dùng bộ lọc để thu hẹp.</p>` : ""}
+          <div class="gt-ds">${htmlDsGiaoTu(ds, laYeu)}</div>
+          <p class="muted gt-qua-nhieu ${ds.length > 400 ? "" : "hidden"}" style="font-size:.82rem">Chỉ hiện 400 từ đầu — dùng bộ lọc để thu hẹp.</p>
         </div>
 
         <div class="panel-muc">
           <button class="btn-green" style="width:100%" onclick="luuGiaoTu()">
             ✅ Giao <span id="gt-dem2">${_giaoChon.size}</span> từ · hẹn ôn hôm nay</button>
         </div>`;
+    }
+    // ⚠️ GÕ TÌM KHÔNG ĐƯỢC VẼ LẠI CẢ PANEL.
+    //
+    // Trước đây oninput gọi thẳng veNoiDungGiaoTu(), mà hàm đó ghi đè innerHTML
+    // của cả thân panel — kể cả chính ô đang gõ. Ô cũ bị vứt đi, ô mới dựng lên
+    // không có con trỏ, nên PG gõ được ĐÚNG MỘT CHỮ rồi phải bấm lại vào ô.
+    //
+    // Nay chỉ vẽ lại DANH SÁCH TỪ (.gt-ds) và con số ở thanh trên. Ô nhập không
+    // bị đụng tới nên con trỏ nằm nguyên chỗ cũ.
+    function goTimGiaoTu() {
+      const than = document.getElementById("panel-than");
+      const hop = than && than.querySelector(".gt-ds");
+      if (!hop) return veNoiDungGiaoTu();      // panel chưa dựng xong thì vẽ đủ
+      const { ds, laYeu } = locDsGiaoTu();
+      hop.innerHTML = htmlDsGiaoTu(ds, laYeu);
+      const dem = than.querySelector(".gt-thanh b");
+      if (dem) dem.textContent = `${ds.length} từ`;
+      const nhac = than.querySelector(".gt-qua-nhieu");
+      if (nhac) nhac.classList.toggle("hidden", ds.length <= 400);
     }
     function doiNhomGiaoTu() {
       const o = document.getElementById("gt-bo"); if (o) o.value = "";
@@ -5812,19 +5846,20 @@
     // Số liệu chi tiết gom vào 1 dòng chữ nhỏ + tooltip, không rải thành 6 badge.
     // Chỉ báo BẬC NHỚ — số LA MÃ, có màu theo bậc.
     //
-    // Vì sao số La Mã: cột này đã có sẵn số "58%" ngay cạnh. Hai con số Ả Rập nằm
-    // sát nhau thì mắt đọc thành một cụm ("2 58%"), phải dừng lại mới tách được.
-    // I/II/III khác hẳn hình dạng nên tách ra ngay mà không cần thêm chữ "bậc".
+    // BẬC GHI BẰNG SỐ THƯỜNG (PG chốt 08/2026 — đổi lại từ số La Mã).
     //
-    // Màu đi theo đúng thang của thanh %: bậc thấp đỏ → bậc 5 xanh. Nhìn một hàng
-    // dài là thấy ngay em đang đứng ở đâu, khỏi đọc từng số.
-    const SO_LA_MA = ["–", "I", "II", "III", "IV", "V"];
+    // Số La Mã từng được chọn để tách khỏi con số "58%" ngay cạnh, nhưng đọc
+    // I/II/III/IV/V chậm hơn 1/2/3/4/5 và PG phải quy đổi trong đầu. Nay ghi
+    // thẳng "3/5" — có mẫu số nên không thể lẫn với phần trăm nữa.
+    //
+    // MÀU GIỮ NGUYÊN: bậc thấp đỏ → bậc 5 xanh, đi theo đúng thang của thanh %.
+    // Nhìn một hàng dài là thấy ngay em đang đứng ở đâu, khỏi đọc từng số.
     function bacChipHtml(st) {
       const bac = Math.max(0, Math.min(5, st?.stage ?? 0));
       const cls = bac === 0 ? "b0" : bac >= 5 ? "b5" : bac >= 4 ? "b4" : bac >= 3 ? "b3" : bac >= 2 ? "b2" : "b1";
       const tut = st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : "";
       const tip = bac === 0 ? "Chưa học — chưa vào lịch ôn" : `Bậc nhớ ${bac}/5${tut}`;
-      return `<span class="bac-chip ${cls}" title="${esc(tip)}">${SO_LA_MA[bac]}${st?.recover_stage ? "↓" : ""}</span>`;
+      return `<span class="bac-chip ${cls}" title="${esc(tip)}">${bac === 0 ? "–" : bac + "/5"}${st?.recover_stage ? "↓" : ""}</span>`;
     }
     function wordRowHtml(r) {
       const st = r._srs, retired = st?.is_retired;
@@ -6416,7 +6451,15 @@
 
     // Ý2 — mở Kho câu hỏi, chọn sẵn đúng bộ, và cuộn tới đúng từ
     async function moKhoCauCuaTu(setId, term) {
-      showTab("bank");
+      // ⚠️ noLoad BẮT BUỘC. showTab() tự gọi loadBank() mà KHÔNG await, nên nếu để
+      // mặc định thì có HAI lần loadBank chạy song song. Lần không-await về đích
+      // SAU, và cuối hàm nó gọi khoiPhucBoLoc() — khôi phục lại nhóm + bộ đã lưu
+      // của LẦN XEM TRƯỚC, ghi đè đúng bộ mình vừa chọn rồi vẽ lại danh sách từ
+      // của bộ cũ.
+      //
+      // Vì sao PG chỉ gặp lỗi khi ĐỔI NHÓM: cùng nhóm thì bộ được khôi phục
+      // thường vẫn là bộ đang xem nên nhìn không ra; khác nhóm mới lộ hẳn.
+      showTab("bank", { noLoad: true });
       await loadBank();
       const oBo = document.getElementById("bk-set");
       if (oBo) {
@@ -6424,6 +6467,10 @@
         document.getElementById("bk-group").value = "";
         bankFilterSets();
         oBo.value = setId;
+        // Ghi luôn vào bộ nhớ bộ lọc: gán .value bằng tay KHÔNG bắn sự kiện change
+        // nên bộ nhớ vẫn giữ lựa chọn cũ, và lần sau mở tab lại nhảy về bộ cũ.
+        luuMotLoc("bk-group", "");
+        luuMotLoc("bk-set", setId);
         await bankRender();
       }
       // mở sẵn nhóm câu của từ đó và cuộn tới
