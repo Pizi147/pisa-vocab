@@ -310,6 +310,35 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     ghi(`admin.html @ ${rong}px — không tab nào bị cắt chữ`,
         d.catChu.length === 0, d.catChu.join(" · "));
 
+    // ---- Bảng soát câu hỏi vừa dán (tab Bộ câu hỏi) ----
+    // PG báo bằng ảnh: hai cột "Từ" và "Nghĩa" tụt còn đúng cái mũi tên, ô Nghĩa
+    // chỉ đọc được "(c". Nguyên nhân: cột cuối đặt width:100% nên trình duyệt bóp
+    // mọi cột khác về nhỏ nhất, mà <select> thì không có bề ngang tối thiểu.
+    // jsdom không dựng bố cục nên chỉ đo bằng trình duyệt thật mới thấy.
+    const bk = await page.evaluate(() => {
+      const o = document.createElement("div");
+      o.innerHTML = `
+        <div class="bk-cuon"><table class="bk-bang">
+          <thead><tr><th><input type="checkbox"></th>
+            <th>Trạng thái</th><th>Từ</th><th>Nghĩa</th><th>Câu</th></tr></thead>
+          <tbody><tr data-bkrow="0">
+            <td><input type="checkbox" class="bk-inc" checked></td>
+            <td><span class="badge green">✓ Hợp lệ</span></td>
+            <td><select class="bk-word"><option>potential</option></select></td>
+            <td class="bk-sense-o"><select class="bk-sense"><option>(adj) tiềm năng</option></select></td>
+            <td><input class="bk-line" value="The area has **potential** risks."></td>
+          </tr></tbody></table></div>`;
+      (document.querySelector(".container") || document.body).appendChild(o);
+      const w = [...o.querySelectorAll("select")].map(s => Math.round(s.getBoundingClientRect().width));
+      const tran = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+      o.remove();
+      return { w, tran };
+    });
+    ghi(`admin.html @ ${rong}px — hai ô chọn Từ/Nghĩa trong bảng soát câu đủ rộng để đọc`,
+        bk.w.length === 2 && bk.w.every(x => x >= 90) && !bk.tran,
+        (bk.w.some(x => x < 90) ? `bề ngang chỉ ${bk.w.join(" / ")}px — bị bóp mất chữ` : "")
+        + (bk.tran ? " · trang tràn ngang" : ""));
+
     // ---- Bảng "từ quá hạn quá 3 ngày" (panel trượt) ----
     // Dựng thẳng markup TRONG panel rồi ĐO, vì Supabase giả trả rỗng nên không có
     // dữ liệu thật. Thứ hay vỡ ở đây là CSS: bảng lồng ba tầng (em → bộ → từ) nằm

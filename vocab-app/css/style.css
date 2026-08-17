@@ -2292,7 +2292,15 @@ html.light .cta-main.done { color: #fff; }
 .bk-bang thead th { font-size: .76rem; color: var(--muted); font-weight: 700; text-align: left; white-space: nowrap; }
 .bk-bang td:last-child { width: 100%; }
 .bk-bang select, .bk-bang input.bk-line { margin: 0; font-size: .86rem; }
-.bk-bang select { max-width: 150px; }
+/* ⚠️ PHẢI CÓ min-width.
+   Cột cuối ("Câu") đặt width:100% nên trình duyệt bóp MỌI cột còn lại về bề
+   ngang nhỏ nhất có thể. <select> không có bề ngang tối thiểu tự nhiên, nên hai
+   cột Từ/Nghĩa tụt xuống còn đúng cái mũi tên — PG chụp lại: ô Nghĩa chỉ còn
+   thấy "(c". max-width một mình không cứu được vì nó chỉ chặn trên.
+   .bk-cuon đã có overflow-x:auto nên bảng rộng ra thì cuộn ngang, không vỡ trang. */
+.bk-bang select { max-width: 190px; min-width: 130px; }
+.bk-bang th:nth-child(3), .bk-bang td:nth-child(3),
+.bk-bang th:nth-child(4), .bk-bang td:nth-child(4) { white-space: nowrap; }
 .bk-bang input.bk-line { width: 100%; }
 .bk-bang .badge { margin: 0; white-space: nowrap; }
 /* dòng có vấn đề tô nền nhạt để mắt bắt được ngay giữa hàng chục dòng */
@@ -2300,7 +2308,8 @@ html.light .cta-main.done { color: #fff; }
 .bk-bang tbody tr:hover { background: var(--bg2); }
 @media (max-width: 720px) {
   .bk-bang { font-size: .82rem; }
-  .bk-bang select { max-width: 110px; }
+  /* máy hẹp thì cho nhỏ hơn, nhưng vẫn phải đọc được vài chữ đầu — không bỏ min-width */
+  .bk-bang select { max-width: 130px; min-width: 100px; }
 }
 
 /* Ô tick chọn cả bộ / cả thư mục ngay trên dòng tiêu đề — không phải đi tìm nút
@@ -2316,3 +2325,34 @@ html.light .cta-main.done { color: #fff; }
    Gạch mảnh sát đáy chứ không phải cột — vẽ cột cao lên là nói dối rằng em có
    làm bài. Màu khác hẳn cột thường để nhìn là biết đây không phải số câu. */
 .ch-ranh { fill: var(--accent2); opacity: .55; }
+
+/* ============================================================
+   CHỮ NHẤN MẠNH TRONG CÁC HỘP HƯỚNG DẪN
+   ============================================================
+   In đậm không đủ nổi (PG 08/2026): trên nền tối, <b> chỉ dày hơn một chút nên
+   mắt lướt qua là bỏ sót đúng chỗ quan trọng nhất. Thêm MÀU + GẠCH CHÂN MỀM.
+
+   Vì sao dùng box-shadow chứ không phải text-decoration: gạch chân thường cắt
+   ngang đuôi chữ g/y/p làm chữ khó đọc; box-shadow vẽ vạch nằm HẲN dưới dòng.
+   Vì sao không tô nền cả cụm: một đoạn có 3-4 cụm nhấn mạnh, tô nền hết thành
+   loang lổ và lại chẳng cụm nào nổi. */
+.huong-dan b, .huong-dan strong {
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  padding-bottom: 1px;
+}
+/* Câu chốt của mỗi mục: nhấn bằng màu khác hẳn để phân biệt với nhấn mạnh thường */
+.huong-dan .nhan-manh { color: var(--green); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--green) 50%, transparent); }
+.huong-dan p { line-height: 1.65; }
+
+/* Bốn quy tắc học: đánh số to bên trái để em đọc theo thứ tự, không đọc nhảy cóc */
+.quy-tac { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; margin: 4px 0 2px; }
+.quy-tac .so {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent); font-weight: 800; font-size: .82rem;
+}
+.quy-tac .noi { align-self: center; line-height: 1.55; }
+/* Nút 🧭 ghim sang mép phải của .page-head. Không dùng hàng riêng: hàng riêng
+   đẩy toàn bộ nội dung xuống và tạo một dải trống — đúng lỗi đã sửa ở nút ⓘ. */
+.page-head .nut-cach-hoc { margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap; }

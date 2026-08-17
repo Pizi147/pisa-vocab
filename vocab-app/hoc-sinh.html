@@ -37,7 +37,12 @@
     <div id="crumb" class="muted" style="margin-bottom:10px"></div>
     <!-- ============ TRANG CHỦ ============ -->
     <div id="view-home">
-      <div class="page-head"><h1 id="home-greet">Chào em</h1><span class="sub" id="home-date"></span></div>
+      <!-- Nút 🧭 nằm TRONG .page-head (vốn đã là flex-wrap) và bị đẩy sang phải
+           bằng margin-left:auto — không tạo hàng mới nên không đẩy gì xuống.
+           Máy hẹp thì nó tự rơi xuống dòng dưới, vẫn bên phải. -->
+      <div class="page-head"><h1 id="home-greet">Chào em</h1><span class="sub" id="home-date"></span>
+        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung(false)"
+          data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
 
       <!-- Mục tiêu hôm nay (đã gộp các chỉ số quan trọng nhất) -->
       <div class="card goal-card" id="goal-card" style="display:none"></div>
@@ -148,7 +153,9 @@
          Em nhìn thấy đủ cả 3 phần rồi mới chọn làm gì. -->
     <div id="view-review-hub" class="hidden">
       <div class="page-head"><h1>🔥 Ôn tập</h1>
-        <span class="sub" id="rh-sub">Đang tải...</span></div>
+        <span class="sub" id="rh-sub">Đang tải...</span>
+        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung(false)"
+          data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
       <div id="rh-tong"></div>
       <div id="rh-khoi" class="rh-luoi"></div>
       <p class="muted" id="rh-nhac" style="margin-top:var(--s-4)"></p>
@@ -488,7 +495,7 @@
         const root = document.getElementById("modal-root");
         const xong = v => { root.innerHTML = ""; clearInterval(dem); resolve(v); };
         root.innerHTML = `
-          <div class="modal-back"><div class="modal">
+          <div class="modal-back"><div class="modal huong-dan">
             <h3>${tieuDe}</h3>
             <p style="font-size:1rem;line-height:1.6">${loi}</p>
             <div class="dlg-actions">
@@ -1067,7 +1074,7 @@
     }
     function helpMemory() {
       document.getElementById("modal-root").innerHTML = `
-        <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
+        <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
           <h3>ⓘ Cách học hiệu quả</h3>
           <p><b>Làm theo thứ tự:</b> Flashcard → Bài tập → từ đã làm bài tập sẽ vào phần <b>Ôn tập</b> những ngày sau.</p>
           <p><b>Chỉ làm Bài tập mới được tính là học từ và cập nhật lịch ôn.</b> Đúng ngay lần đầu trong ngày thì từ đó được đẩy ra xa hơn: 1 → 3 → 7 → 14 → 30 ngày. Sai thì mai gặp lại.</p>
@@ -2116,19 +2123,33 @@
       else openSet(curSetId);
     }
 
-    // ---------------- HƯỚNG DẪN 1 PHÚT (lần đầu) ----------------
+    // ---------------- CÁCH HỌC ĐÚNG (4 quy tắc) ----------------
+    //
+    // Bốn câu này là CÁCH HỌC PG muốn em làm theo, khác hẳn nút ⓘ ở trang bộ từ
+    // (nút đó trả lời "web chấm điểm thế nào"). Hai việc khác nhau nên để hai chỗ
+    // — nhồi chung thì dài, mà dài thì em không đọc.
+    //
+    // Hiện TỰ ĐỘNG một lần cho em mới, sau đó chỉ hiện khi em tự bấm nút 🧭.
+    const QUY_TAC_HOC = [
+      `Mỗi tuần <b>học xong bộ được giao</b> trước đã.`,
+      `Vào web <b>ôn tập mỗi ngày</b> — <span class="nhan-manh">kể cả ngày không có bài mới</span>.`,
+      `Ôn lại <b>bộ cũ</b>, nhất là bộ đã được giao.`,
+      `<span class="nhan-manh">MỖI TUẦN</span> chỉ nên học thêm <b>tối đa 45 từ mới</b>.`
+    ];
+    function hopCachHocDung(chao) {
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
+          <h3>${chao ? `👋 Chào ${esc(student.display_name)}! ` : ""}🧭 Cách học đúng</h3>
+          <div class="quy-tac">${QUY_TAC_HOC.map((t, i) =>
+            `<span class="so">${i + 1}</span><span class="noi">${t}</span>`).join("")}</div>
+          <p class="muted" style="margin-top:14px">⚠️ Web không gửi thông báo — em tự nhớ vào học nhé.</p>
+          <button onclick="${chao ? "closeGuide()" : "closeModal()"}">${chao ? "Bắt đầu học 🚀" : "Đã hiểu"}</button>
+        </div></div>`;
+    }
     function maybeShowGuide() {
       const key = "vocab_guide_seen_" + student.id;
       if (localStorage.getItem(key)) return;
-      document.getElementById("modal-root").innerHTML = `
-        <div class="modal-back"><div class="modal">
-          <h3>👋 Chào ${esc(student.display_name)}! Hướng dẫn 1 phút</h3>
-          <p>📚 <b>Mỗi bộ từ vựng</b> có 2 nút chính: <b>🃏 Flashcard</b> (xem để nhớ mặt chữ & nghĩa) và <b>✏️ Bài tập</b> (luyện trắc nghiệm). Với bộ mới, hãy xem <b>Flashcard trước</b>.</p>
-          <p>🔥 <b>Ôn tập hôm nay</b> (nút trên cùng): mỗi ngày hệ thống chọn đúng những từ em sắp quên để ôn lại. Hãy vào <b>đều đặn mỗi ngày</b> — càng ôn đúng lịch, càng nhớ lâu.</p>
-          <p>📈 <b>Tiến độ của tôi</b>: xem mình đã thuộc bao nhiêu từ, từ nào cần cố gắng thêm.</p>
-          <p class="muted">⚠️ Web không gửi thông báo — em tự nhớ vào học nhé. Chúc em học tốt!</p>
-          <button onclick="closeGuide()">Bắt đầu học 🚀</button>
-        </div></div>`;
+      hopCachHocDung(true);
       window.closeGuide = () => { localStorage.setItem(key, "1"); closeModal(); };
     }
 
