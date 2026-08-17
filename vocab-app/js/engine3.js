@@ -374,27 +374,51 @@ function overdueSummary(states) {
 //         deadline, dlOver, dlLate, unfinished }
 // ============================================================
 function setSummaryBadge(i) {
+  // ⚠️ "ĐÃ HỌC XONG BỘ" KHÔNG MÂU THUẪN VỚI "CÓ TỪ ĐẾN HẠN ÔN".
+  //
+  // Chuỗi if/else dưới đây trả về nhãn ĐẦU TIÊN khớp, mà "đến hạn ôn" đứng trước
+  // "đã học xong bộ". Hậu quả PG gặp thật: em Tùng học đủ từ của CẢ HAI bộ, nhưng
+  // bộ AUG W2 (không còn từ tới lịch ôn) ghi "✅ Đã học xong bộ", còn bộ AUG W3
+  // (9 từ tới lịch ôn hôm nay) chỉ ghi "🔥 9 từ đến hạn hôm nay" — nhìn vào tưởng
+  // bộ W3 em chưa học xong.
+  //
+  // Học xong bộ là chuyện ĐÃ RỒI (em đã đụng hết từ), còn đến hạn ôn là việc của
+  // hôm nay. Hai thứ khác nhau nên phải hiện cả hai, không được cái này che cái kia.
+  //
+  // Dấu tick kèm SỐ (PG chốt 08/2026), và tách hẳn hai trường hợp bằng MÀU:
+  //   ✅ xanh  — xong bộ và CHẮC CHẮN không trễ hạn
+  //   ☑️ cam   — xong bộ nhưng hạn đã trôi qua, không dám khẳng định là đúng hạn
+  //
+  // Chỉ tô xanh khi thật sự chắc: bộ không có hạn, hoặc hạn còn chưa tới, hoặc
+  // biết ngày em học nốt từ cuối (doneOn) và ngày đó không quá hạn. Trang quản trị
+  // không tải ngày làm bài của từng từ (33 em × vài nghìn từ, quá nặng) nên rơi
+  // vào ô "không biết" — và ở ô đó tô xanh là KHEN NHẦM một em nộp muộn.
+  //
+  // Không cần cờ riêng cho "30/30 giả": từ bị MÁY đẩy lên bậc 1 vì quá hạn mang
+  // auto_qua_han, mà isWordDoneForDeadline đã tính chúng là CHƯA xong. Nên bộ kiểu
+  // đó luôn còn unfinished > 0 và không bao giờ chạm tới dấu tick này.
+  const chacDungHan = !i.deadline || !i.dlOver || (i.doneOn && i.doneOn <= i.deadline);
+  const xong = i.total && !i.unfinished
+    ? (chacDungHan
+        ? `<span class="badge green" title="Đã học hết ${i.total} từ trong bộ, không trễ hạn">✅ ${i.total}/${i.total}</span> `
+        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">☑️ ${i.total}/${i.total}</span> `)
+    : "";
   if (i.dlOver && i.unfinished)
     return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">🚨 Quá hạn ${i.dlLate} ngày · còn ${i.unfinished} từ chưa học</span>`;
   if (i.od)
-    return `<span class="badge red" title="Có từ đã tới ngày ôn mà bị bỏ qua">🚨 ${i.od} từ bỏ quên tới ${i.odMax} ngày</span>`;
+    return xong + `<span class="badge red" title="Có từ đã tới ngày ôn mà bị bỏ qua">🚨 ${i.od} từ bỏ quên tới ${i.odMax} ngày</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">⏰ ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
   }
   if (i.due)
-    return `<span class="badge orange">🔥 ${i.due} từ đến hạn hôm nay</span>`;
+    return xong + `<span class="badge orange">🔥 ${i.due} từ đến hạn hôm nay</span>`;
   if (i.total && i.mastered >= i.total)
     return `<span class="badge green">✅ Đã thuộc cả bộ</span>`;
-  // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết
-  if (i.total && !i.unfinished) {
-    // "Muộn" phải tính theo NGÀY EM HỌC XONG so với hạn — không phải theo việc
-    // hôm nay hạn đã trôi qua hay chưa. Em học xong trước hạn hai ngày mà web
-    // vẫn ghi "nộp muộn" chỉ vì hôm nay đã quá hạn là nói oan cho em.
-    // Chưa biết ngày học xong (doneOn rỗng) thì KHÔNG phán gì cả.
-    const muon = i.deadline && i.doneOn ? (i.doneOn > i.deadline ? " (nộp muộn)" : " đúng hạn") : "";
-    return `<span class="badge green" title="Đã học hết từ trong bộ — hoàn thành bài giao. Việc còn lại chỉ là ôn lại theo lịch.">✅ Đã học xong bộ${muon}</span>`;
-  }
+  // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết.
+  // Dùng lại đúng cái chip ở trên, không dựng nhãn thứ hai: hai chỗ tự viết chữ
+  // riêng là hai chỗ sẽ lệch nhau khi ai đó sửa một bên.
+  if (xong) return xong.trim();
   if (i.deadline)
     return `<span class="badge">⏰ ${fmtDate(i.deadline)}</span>`;
   return "";
@@ -795,7 +819,9 @@ async function startExerciseSession(studentId, setId, mode) {
   } else {
     pool = active; // lượt đầu / dạng không giới hạn: đủ toàn bộ từ, mỗi từ 1 lần
   }
-  const rank = w => (w._srs?.is_priority ? 0 : w._mark === "hard" ? 1 : 2);
+  // Nút ⭐ đã bỏ hẳn (PG chốt 08/2026) nên không còn is_priority ở đây: từ em tự
+  // đánh "Khó" trên flashcard là tín hiệu duy nhất còn lại để xếp lên trước.
+  const rank = w => (w._mark === "hard" ? 0 : 1);
   pool = shuffle(pool).sort((a, b) => rank(a) - rank(b));
 
   let items = [], outOfQ = [];
@@ -1165,12 +1191,13 @@ async function napCauHoiChoTu(words) {
 // Mặc định MỖI TỪ 1 CÂU (từ cần luyện kỹ thì 2), dạng đa dạng, KHÔNG dùng nối từ.
 // Nguồn câu: kho chưa-đúng → tự sinh → tái dùng câu đúng cũ (>= reuse_correct_after_days).
 // Từ này có cần LUYỆN KỸ hơn không?
-//  - học sinh tự bấm ⭐ ưu tiên, HOẶC
 //  - tỷ lệ đúng ở các lượt đầu ngày gần đây kém (< 60%), HOẶC
 //  - đang bị xếp là "hay quên" (số lần quên đạt ngưỡng)
 // Chỉ những từ này mới được 2 câu; còn lại mỗi từ đúng 1 câu cho nhẹ.
+//
+// Nút ⭐ đã bỏ hẳn (PG chốt 08/2026): số câu giờ chỉ do KẾT QUẢ LÀM BÀI quyết định,
+// không do em tự chọn nữa. Em bấm sao vào 30 từ là mỗi buổi phình lên gấp đôi.
 function needsExtraDrill(w, cfg) {
-  if (w._srs?.is_priority) return true;
   if ((w._srs?.lapses || 0) >= (cfg.lapse_threshold ?? 2)) return true;
   const fod = w._fodResults || [];
   if (fod.length >= 3) {
@@ -1371,8 +1398,11 @@ const CAP_ON_TAP = 50;
 // một bộ nên nó không bao giờ nuốt hết 50 suất. Phần trống còn lại về nhóm B.
 const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
 
-// Thứ tự: đã cố định trong phiên hôm nay → thầy/cô đánh dấu ⭐ → YẾU NHẤT →
-// quá hạn lâu hơn (chỉ để phân xử hoà).
+// Thứ tự: đã cố định trong phiên hôm nay → YẾU NHẤT → quá hạn lâu hơn (phân xử hoà).
+//
+// ⚠️ Trước đây có một nấc "⭐ đánh dấu ưu tiên" chen giữa. Đã bỏ cùng lúc với nút
+// ⭐ (PG chốt 08/2026): nó xếp TRƯỚC cả tiêu chí yếu-nhất, tức là chen ngang hàng
+// đợi, trong khi PG chốt suất vào buổi ôn phải do luật yếu-nhất-trước quyết định.
 //
 // ⚠️ Trước v89 "số ngày quá hạn" đứng TRƯỚC độ khó, và điều đó sai kể từ khi có
 // luật ép bậc 1: với từ bị ép, số ngày quá hạn chỉ nói bài được giao lâu chưa,
@@ -1381,7 +1411,6 @@ const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0);
 // cũng quá hạn lâu hơn.
 function xepHangOnTap(a, z) {
   return (z._fixed - a._fixed)
-    || ((a._srs?.is_priority ? 0 : 1) - (z._srs?.is_priority ? 0 : 1))
     || (doKhoOnTap(a) - doKhoOnTap(z))
     || (z._ov - a._ov);
 }

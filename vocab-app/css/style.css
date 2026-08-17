@@ -2143,6 +2143,11 @@ html.light .cta-main.done { color: #fff; }
 /* Dùng cho những chỗ em chỉ có ĐÚNG hai lựa chọn: Flashcard hay Bài tập.
    Cho tràn hết chiều ngang và chia đôi — đây là việc chính của màn hình đó,
    không phải nút phụ nép một góc. Trên điện thoại xếp dọc cho dễ chạm. */
+/* Hàng chứa nút ⓘ: nằm ngay dưới hai nút lớn, đẩy về mép PHẢI để nó rõ ràng là
+   nút phụ. Kéo lề trên âm để dính sát nút Bài tập thay vì trôi lơ lửng giữa
+   khoảng trống — nhìn phải thấy ngay nó thuộc về cụm nút phía trên. */
+.hang-tro-giup { display: flex; justify-content: flex-end; margin: -12px 0 16px; }
+.hang-tro-giup .nut-tro-giup { margin: 0; font-size: .82rem; padding: 5px 10px; }
 .hai-nut-lon { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: 10px 0 18px; }
 .hai-nut-lon > button { width: 100%; margin: 0; padding: 14px 12px; font-size: 1rem; }
 @media (max-width: 560px) {

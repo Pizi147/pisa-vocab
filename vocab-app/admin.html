@@ -548,10 +548,13 @@
     // `has(undefined) === true` → tick một từ thì cả trăm từ của mọi học sinh cùng
     // hiện dấu tick, trong khi thanh dưới vẫn ghi "1 từ đang chọn".
     //
-    // `lapses` và `is_priority` cũng phải có: xepHangOnTap dùng chúng để quyết định
-    // từ nào được giữ lại trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang
-    // học sinh, và hai bên báo hai danh sách khác nhau cho cùng một em.
-    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_priority,is_retired,self_retired,auto_qua_han,next_review_date";
+    // `lapses` cũng phải có: xepHangOnTap dùng nó để quyết định từ nào được giữ lại
+    // trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang học sinh, và hai bên
+    // báo hai danh sách khác nhau cho cùng một em.
+    //
+    // `is_priority` đã bỏ khỏi danh sách này cùng lúc với nút ⭐ (PG chốt 08/2026):
+    // không còn chỗ nào đọc nó nữa. Cột trong CSDL giữ nguyên, chỉ là không dùng.
+    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_retired,self_retired,auto_qua_han,next_review_date";
 
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
@@ -5840,7 +5843,7 @@
             <!-- Ý1: bấm vào TÊN TỪ mở panel chi tiết từ đó (nghĩa, câu hỏi, ai đang yếu).
                  Không rời trang nên không mất chỗ đang xem. -->
             <span class="term term-link" data-tip="Xem chi tiết từ này" onclick="event.preventDefault();event.stopPropagation();moPanelTu('${r.id}')"
-                  >${esc(r.term)}${st?.is_priority ? " ⭐" : ""}</span></label>
+                  >${esc(r.term)}</span></label>
           ${r.phonetic ? `<span class="ph">${esc(r.phonetic)}</span>` : ""}
         </div>
 
