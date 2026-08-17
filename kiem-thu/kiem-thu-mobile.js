@@ -215,6 +215,44 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (daAn) vs.classList.add("hidden");
           return kq;
         });
+        // ---- Hộp khuyến nghị mốc 45/60 từ ----
+        // Hộp này chỉ bật giữa buổi làm bài nên không có đường nào để phép đo
+        // thường chạm tới. Dựng thẳng markup của nó rồi đo — hai nút nằm cạnh
+        // nhau trong một hộp hẹp là chỗ rất dễ tràn ở máy 375px.
+        const hk = await page.evaluate(() => {
+          const root = document.getElementById("modal-root");
+          root.innerHTML = `
+            <div class="modal-back"><div class="modal">
+              <h3>🛑 Học nhiều quá rồi</h3>
+              <p style="font-size:1rem;line-height:1.6">Tuần này em đã học <b>60 từ mới</b>. Học thêm nữa sẽ không hiệu quả và làm phần ôn tập dày lên rất nhiều. Ôn lại từ cũ cho chắc đã nhé.</p>
+              <div class="dlg-actions">
+                <button class="btn-ghost">Vẫn học</button>
+                <button class="btn-green">Ok, để ôn lại</button>
+              </div>
+              <p class="muted" style="text-align:right;font-size:.8rem;margin:8px 0 0">Đọc kỹ nhé — còn 3 giây…</p>
+            </div></div>`;
+          const w = document.documentElement.clientWidth, ra = [];
+          const hop = root.querySelector(".modal");
+          const rh = hop.getBoundingClientRect();
+          if (rh.right > w + 1 || rh.left < -1) ra.push("hộp thò khỏi màn hình");
+          root.querySelectorAll("button").forEach(b => {
+            const r = b.getBoundingClientRect();
+            if (r.right > w + 1 || r.left < -1) ra.push((b.textContent || "").trim() + " nằm ngoài màn hình");
+            if (r.height < 34) ra.push((b.textContent || "").trim() + ` (cao ${Math.round(r.height)}px)`);
+          });
+          const nut = [...root.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+          // hai nút cạnh nhau không được đè lên nhau
+          if (nut.length === 2 && !(nut[0].right <= nut[1].left + 1 || nut[1].right <= nut[0].left + 1)
+              && !(nut[0].bottom <= nut[1].top + 1 || nut[1].bottom <= nut[0].top + 1))
+            ra.push("hai nút đè lên nhau");
+          const tran = document.documentElement.scrollWidth > w + 1;
+          root.innerHTML = "";
+          return { ra: [...new Set(ra)].slice(0, 3), tran };
+        });
+        ghi(`${nhan} — hộp khuyến nghị mốc 45/60 từ không vỡ`,
+            hk.ra.length === 0 && !hk.tran,
+            hk.ra.join(" · ") + (hk.tran ? " (trang tràn ngang)" : ""));
+
         ghi(`${nhan} — hàng "ô tìm từ + nút ⓘ" không vỡ`,
             !ht.loi && !ht.thoRa && !ht.deNhau && !ht.oHep && !ht.nutThap && !ht.lechTrai && !ht.tranNgang,
             [ht.loi || "", ht.thoRa ? "thò khỏi mép phải" : "", ht.deNhau ? "ô tìm và nút ⓘ đè lên nhau" : "",
