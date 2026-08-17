@@ -678,7 +678,8 @@ html.light .set-card.sc-mine {
 /* Kích thước để ở BASE, không để trong .word-row: bảng từ tồn cũng dùng chip này.
    Trước đây gói trong .word-row nên chip ở panel có màu mà không có khung. */
 .bac-chip {
-  display: inline-block; flex: 0 0 auto; min-width: 26px; padding: 1px 5px;
+  display: inline-block; flex: 0 0 auto; min-width: 34px; padding: 1px 5px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
   border-radius: var(--r-sm); border: 1px solid transparent;
   font-size: .74rem; font-weight: 800; letter-spacing: .02em;
   text-align: center; cursor: help; line-height: 1.5;
@@ -717,7 +718,21 @@ html.light .set-card.sc-mine {
 .set-sum::before { margin-right: 0; }
 .set-sum .dt-chk { margin: 0; }
 .set-sum .s-name { min-width: 0; word-break: break-word; }
-.set-sum .s-alert { display: flex; gap: 4px; flex-wrap: wrap; }
+/* ⚠️ Cụm badge của MỘT bộ: căn giữa theo chiều dọc và cùng chiều cao.
+   Trước đây badge cao thấp khác nhau (chip bậc, dấu tick, "🔥 16") xếp cạnh nhau
+   nên nhìn siêu vẹo. align-items:center + line-height chung làm chúng thẳng hàng.
+   gap 5px (thay 4px) để hai badge sát nhau không dính trông như một cụm. */
+.set-sum .s-alert { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; row-gap: 4px; }
+/* ⚠️ KHÔNG đặt white-space:nowrap ở đây. Badge dài nhất là "🚨 Quá hạn 1 ngày ·
+   còn 9 từ chưa học" — ở 360px nó rộng hơn cả màn hình, cấm xuống dòng là nó thò
+   hẳn ra ngoài (đã đo được đúng lỗi này khi thử). Việc cần làm chỉ là cho chúng
+   thẳng hàng, và align-items:center ở dòng trên đã đủ. */
+/* ⚠️ PHẢI gỡ nowrap mà .badge gốc đặt sẵn. Badge dài nhất ở đây là
+   "🚨 Quá hạn 1 ngày · còn 9 từ chưa học" — ở 360px nó rộng hơn cả màn hình, mà
+   nowrap thì nó thò hẳn ra ngoài và kéo cả trang cuộn ngang. Đây là lỗi CÓ SẴN,
+   chỉ là chưa phép đo nào chạm tới dòng bộ ở khổ điện thoại.
+   max-width để nó không bao giờ vượt quá bề ngang cụm badge. */
+.set-sum .s-alert .badge { margin: 0; line-height: 1.45; white-space: normal; max-width: 100%; }
 .set-sum .s-stat { color: var(--muted); font-size: .8rem; }
 .set-sum .s-bar { justify-self: end; width: 100%; }
 @media (max-width: 820px) {
@@ -1026,7 +1041,13 @@ details.card > summary:hover { color: var(--accent); }
    .td-tu là lưới flex-wrap; để chip co thì ở máy hẹp nó bị bóp còn vài pixel và
    chữ La Mã bị cắt cụt, còn để tên từ co thì tên dài bị xuống dòng giữa chừng
    ngay trong một ô — đúng kiểu "loạn dòng từ". Cả cụm xuống dòng thì được. */
-.td-mot .bac-chip { flex: 0 0 auto; min-width: 22px; font-size: .7rem; cursor: help; }
+/* "3/5" rộng hơn "III" nên nới min-width, và tabular-nums để cả cột chip thẳng
+   hàng thay vì nhảy theo bề rộng từng chữ số. */
+/* "3/5" rộng hơn "III" nên phải nới, nhưng KHÔNG được nới quá: chip nằm trong
+   dòng từ của panel tồn đọng, ở 360px chỉ cần thừa 1px là cả dòng thò ra ngoài
+   (đã đo được). 26px vừa đủ chứa "3/5" ở cỡ .7rem. */
+.td-mot .bac-chip { flex: 0 0 auto; min-width: 26px; padding: 1px 3px; font-size: .7rem;
+                    cursor: help; font-variant-numeric: tabular-nums; }
 .td-mot .td-mot-tu { flex: 0 0 auto; white-space: nowrap; }
 .td-han { margin: 4px 0 0 22px; }
 /* Thanh công cụ dính đáy panel: PG tick từ ở giữa danh sách dài, cuộn xuống cuối
@@ -1609,7 +1630,11 @@ html.light .cta-main.done { color: #fff; }
 .stu-last.green { color: var(--green); }
 .stu-last.orange { color: var(--orange); }
 .stu-last.red { color: var(--red); }
-.stu-bar { display: flex; align-items: center; gap: var(--s-2); }
+/* Ô mức thuộc nay chứa BADGE SỐ thay cho thanh bar (PG chốt 08/2026).
+   Căn phải để cột số thẳng hàng từ trên xuống — badge dài ngắn khác nhau mà căn
+   trái thì cả cột nhấp nhô. nowrap để "12/250 thuộc" không bị bẻ làm đôi. */
+.stu-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.stu-bar .badge { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stu-bar-track { flex: 1; height: 7px; border-radius: var(--r-full); background: var(--card2); overflow: hidden; }
 .stu-bar-fill { display: block; height: 100%; border-radius: var(--r-full); background: var(--accent-btn); transition: width var(--t-base); }
 .stu-bar-num { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }

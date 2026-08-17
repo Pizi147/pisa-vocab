@@ -1280,15 +1280,17 @@ HARD.unref && HARD.unref();
       for (const el of o) {
         const chip = el.querySelector(".bac-chip");
         if (!chip) return "co tu khong co chip bac";
-        if (!/^(–|I{1,3}|IV|V)↓?$/.test(chip.textContent.trim()))
-          return "chip ghi '" + chip.textContent.trim() + "', dang le so La Ma";
+        // ⚠️ ĐỔI KỲ VỌNG (không nới lỏng) từ v102: PG chốt bỏ số La Mã, quay lại
+        // số thường kèm mẫu số ("3/5"). Có mẫu số nên không lẫn với phần trăm.
+        if (!/^(–|[1-5]\\/5)↓?$/.test(chip.textContent.trim()))
+          return "chip ghi '" + chip.textContent.trim() + "', dang le dang 3/5";
         // tên từ phải nằm trong thẻ riêng để CSS cấm nó bẻ dòng
         if (!el.querySelector(".td-mot-tu")) return "ten tu khong duoc boc rieng";
       }
-      // bậc 3 → chữ III, bậc 0 kèm mốc hồi → "–↓"
+      // bậc 3 → "3/5", bậc 0 kèm mốc hồi → "–↓"
       const c = o.map(el => el.querySelector(".bac-chip").textContent.trim()).join(",");
       dongPanel();
-      return c === "III,–↓" ? "OK" : "chip ra [" + c + "], dang le [III,–↓]";
+      return c === "3/5,–↓" ? "OK" : "chip ra [" + c + "], dang le [3/5,–↓]";
     })()`);
     return r === "OK" ? true : r;
   });
@@ -1585,10 +1587,11 @@ HARD.unref && HARD.unref();
   check("dòng từ ở Tiến độ có chỉ báo BẬC cạnh thanh %", () => {
     const row = ad.querySelector("#dt-body .word-row .w-meta .bac-chip");
     if (!row) return "không có chỉ báo bậc";
-    // Số LA MÃ, không phải số Ả Rập: cột này đã có sẵn "58%" ngay cạnh, hai số Ả
-    // Rập sát nhau thì mắt đọc thành một cụm.
+    // ⚠️ ĐỔI KỲ VỌNG từ v102: số thường kèm MẪU SỐ ("3/5"). Mẫu số là thứ giữ cho
+    // nó không lẫn với con số "58%" ngay cạnh — đó mới là lý do trước kia phải
+    // dùng số La Mã, nên bỏ mẫu số đi là quay lại đúng vấn đề cũ.
     const chu = row.textContent.trim();
-    if (!/^(–|I{1,3}|IV|V)↓?$/.test(chu)) return `chỉ báo ghi "${chu}", đáng lẽ là số La Mã`;
+    if (!/^(–|[1-5]\/5)↓?$/.test(chu)) return `chỉ báo ghi "${chu}", đáng lẽ dạng 3/5`;
     if (!/\bb[0-5]\b/.test(row.className)) return `thiếu class màu theo bậc: "${row.className}"`;
     const tip = row.getAttribute("title") || "";
     if (!/Bậc nhớ \d\/5|Chưa học/.test(tip)) return `tooltip không nói rõ bậc: "${tip}"`;
@@ -3686,7 +3689,9 @@ HARD.unref && HARD.unref();
         {id:"z", display_name:"Học hôm nay", class_id:"c1", is_active:true}];
       const hn = new Date(), tru = n => { const d=new Date(hn); d.setDate(d.getDate()-n);
         return d.toISOString().slice(0,10); };
-      pgStat = { _loaded:true,
+      // _coThuoc: số "đã thuộc" nạp chậm; chưa nạp xong thì badge ghi "…" thay vì
+      // bịa số 0. Bật lên để phép kiểm dưới soi được con số thật.
+      pgStat = { _loaded:true, _coThuoc:true,
         x:{last:null,   learned:10, mastered:2, t7:0, c7:0, due:0, od:0, odMax:0, pending:0},
         y:{last:tru(5), learned:10, mastered:5, t7:4, c7:3, due:1, od:0, odMax:0, pending:0},
         z:{last:tru(0), learned:10, mastered:9, t7:9, c7:9, due:0, od:0, odMax:0, pending:0}};
@@ -3697,12 +3702,56 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "Chưa học|Nghỉ 5 ngày|Học hôm nay" ? true : `thứ tự ra: ${r}`;
   });
+  check("mở kho câu từ một bộ: KHÔNG được để hai lần loadBank chạy đua nhau", () => {
+    // PG báo: bấm sang kho câu từ bộ ở NHÓM KHÁC thì danh sách từ ra bộ cũ.
+    // showTab() tự gọi loadBank() mà không await; lần đó về đích sau và cuối hàm
+    // gọi khoiPhucBoLoc() — khôi phục nhóm+bộ đã lưu của lần xem trước, ghi đè
+    // đúng bộ vừa chọn. Cùng nhóm thì bộ khôi phục thường vẫn là bộ đang xem nên
+    // nhìn không ra; khác nhóm mới lộ.
+    const m = A.src.match(/async function moKhoCauCuaTu\([\s\S]*?\n    \}/);
+    if (!m) return "không đọc được moKhoCauCuaTu";
+    const than = m[0].replace(/^\s*\/\/.*$/gm, "");
+    if (!/showTab\("bank", \{ noLoad: true \}\)/.test(than))
+      return "vẫn để showTab tự nạp → hai lần loadBank chạy đua, bộ cũ ghi đè bộ vừa chọn";
+    // gán .value bằng tay không bắn change nên bộ nhớ bộ lọc vẫn giữ lựa chọn cũ
+    if (!/luuMotLoc\("bk-set", setId\)/.test(than))
+      return "không ghi lựa chọn mới vào bộ nhớ bộ lọc — lần sau mở tab lại nhảy về bộ cũ";
+    return /luuMotLoc\("bk-group", ""\)/.test(than)
+      ? true : "không ghi lại việc đã bỏ lọc nhóm";
+  });
+  check("gõ tìm ở panel Giao thêm từ KHÔNG được vẽ lại cả panel", () => {
+    // PG báo: gõ được đúng một chữ rồi con trỏ văng đi, phải bấm lại vào ô.
+    // Nguyên nhân: oninput vẽ lại innerHTML của cả thân panel — kể cả chính ô
+    // đang gõ; ô cũ bị vứt, ô mới dựng lên không có con trỏ.
+    if (!/id="gt-tim"[^>]*oninput="goTimGiaoTu\(\)"/.test(A.src))
+      return "ô tìm vẫn gọi thẳng hàm vẽ lại cả panel";
+    const m = A.src.match(/function goTimGiaoTu\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không có hàm goTimGiaoTu";
+    if (/than\.innerHTML/.test(m[0]))
+      return "vẫn ghi đè cả thân panel — con trỏ lại văng đi";
+    return /\.gt-ds/.test(m[0]) && /htmlDsGiaoTu\(/.test(m[0])
+      ? true : "không vẽ lại riêng phần danh sách từ";
+  });
+  check("hàm dựng danh sách Giao thêm từ KHÔNG được chứa ô nhập", () => {
+    // Nếu ô nhập lọt vào phần được vẽ lại thì tách hàm cũng vô nghĩa.
+    const m = A.src.match(/function htmlDsGiaoTu\([\s\S]*?\n    \}/);
+    if (!m) return "không có hàm htmlDsGiaoTu";
+    return /id="gt-tim"|<input(?![^>]*checkbox)/.test(m[0])
+      ? "phần vẽ lại vẫn chứa ô nhập — con trỏ sẽ lại bị văng" : true;
+  });
   check("dòng học sinh: nêu bật NGƯỜI HỌC, bỏ mớ badge số liệu", () => {
     const d = A.win.document;
     const row = d.querySelector("#pgc-students .stu-row");
     if (!row) return "không vẽ được dòng học sinh";
     if (!row.querySelector(".stu-last")) return "thiếu 'lần cuối học'";
-    if (!row.querySelector(".stu-bar-fill")) return "thiếu thanh mức thuộc";
+    // ⚠️ ĐỔI KỲ VỌNG từ v102: PG chốt thay thanh bar bằng badge SỐ. Thanh bar chỉ
+    // nói được một con số %, mà 3/25 và 30/250 cùng ra 12% — nhìn bar không phân
+    // biệt nổi. Vẫn phải có ô .stu-bar, chỉ đổi thứ nằm trong nó.
+    const oThuoc = row.querySelector(".stu-bar");
+    if (!oThuoc) return "thiếu ô mức thuộc";
+    if (row.querySelector(".stu-bar-fill")) return "vẫn còn thanh bar — PG chốt thay bằng badge số";
+    if (!/\d+\/\d+ thuộc/.test(oThuoc.textContent))
+      return "badge không ghi dạng 'N/M thuộc' — đang ghi: [" + oThuoc.textContent.trim() + "]";
     // không còn badge kiểu "2/10 từ đã thuộc" chiếm chỗ
     if (/\d+\/\d+ từ đã thuộc/.test(row.textContent)) return "vẫn còn badge đếm từ cũ";
     return true;
@@ -3739,7 +3788,9 @@ HARD.unref && HARD.unref();
       pgClasses=[{id:"c1",name:"Lớp A"}];
       const hn=new Date(); const tru=n=>{const x=new Date(hn);x.setDate(x.getDate()-n);
         return x.toISOString().slice(0,10);};
-      pgStat={_loaded:true,
+      // _coThuoc: số "đã thuộc" nạp chậm; chưa nạp xong thì badge ghi "…" thay vì
+      // bịa số 0. Bật lên để phép kiểm soi đúng con số thật.
+      pgStat={_loaded:true, _coThuoc:true,
         a:{last:null,   learned:10,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0},
         b:{last:tru(0), learned:10,mastered:8,t7:5,c7:5,due:0,od:0,odMax:0,pending:0}};
       pgClassId="c1"; renderClassStudents();`);

@@ -471,6 +471,64 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     ghi(`admin.html @ ${rong}px — không tab nào bị cắt chữ`,
         d.catChu.length === 0, d.catChu.join(" · "));
 
+    // ---- Dòng BỘ trong Tiến độ cá nhân: cụm badge có đè nhau không ----
+    // PG chụp: badge của các bộ "siêu vẹo". Đây là chỗ nhiều badge cao thấp khác
+    // nhau xếp cạnh nhau (dấu tick xong bộ · 🔥 đến hạn · chip bậc · quá hạn),
+    // và jsdom không dựng bố cục nên chỉ đo bằng trình duyệt thật mới thấy lệch.
+    const sb2 = await page.evaluate(() => {
+      const o = document.createElement("div");
+      o.innerHTML = `
+        <details class="card" open style="padding:12px 16px;background:var(--bg2)">
+          <summary class="set-sum">
+            <input type="checkbox" class="dt-chk">
+            <b class="s-name">CP.FT132 - AUG W3</b>
+            <span class="s-alert">
+              <span class="badge green">✅ 29/29</span>
+              <span class="badge red">🚨 Quá hạn 1 ngày · còn 9 từ chưa học</span>
+              <span class="badge orange">🔥 16</span>
+            </span>
+            <span class="s-stat"><span class="stat-line" style="margin:0"><b>0</b>/24 thuộc · 15 đang học · 9 chưa học</span></span>
+            <span class="s-bar"><span class="membar"><span style="width:19%"></span></span></span>
+          </summary></details>`;
+      (document.querySelector(".container") || document.body).appendChild(o);
+      const w = document.documentElement.clientWidth, ra = [];
+      const badges = [...o.querySelectorAll(".s-alert .badge")];
+      badges.forEach(b => {
+        const r = b.getBoundingClientRect();
+        if (r.right > w + 1 || r.left < -1) ra.push("badge thò khỏi mép phải");
+        if (r.height < 16) ra.push("badge quá dẹt");
+      });
+      // hai badge KỀ NHAU trên cùng một dòng không được chồng chỗ của nhau
+      for (let i = 0; i < badges.length - 1; i++) {
+        const a = badges[i].getBoundingClientRect(), b = badges[i + 1].getBoundingClientRect();
+        if (!(a.right <= b.left + 1 || b.right <= a.left + 1)
+            && !(a.bottom <= b.top + 1 || b.bottom <= a.top + 1)) ra.push("hai badge đè lên nhau");
+      }
+      // "Siêu vẹo" = hai badge NẰM CÙNG MỘT DÒNG mà không thẳng tâm nhau.
+      //
+      // ⚠️ Không được gom nhóm theo tâm rồi mới so: badge lệch sẽ rơi sang nhóm
+      // khác, mỗi nhóm còn một badge nên chẳng có gì để so và phép đo không bao
+      // giờ kêu (đã thử phá và nó im re đúng như vậy). Phải so TỪNG CẶP: hễ hai
+      // badge có phần chồng nhau theo chiều dọc thì chúng đang ở cùng một dòng,
+      // và tâm của chúng phải trùng nhau.
+      //
+      // Đo TÂM chứ không đo chiều cao: badge dài được phép xuống dòng thành 2 dòng
+      // chữ nên cao hơn hẳn, nhưng chỉ cần vẫn căn giữa thì nhìn vẫn thẳng hàng.
+      const hcn = badges.map(b => b.getBoundingClientRect());
+      for (let i = 0; i < hcn.length; i++) for (let j = i + 1; j < hcn.length; j++) {
+        const a = hcn[i], b = hcn[j];
+        if (!(a.top < b.bottom && b.top < a.bottom)) continue;   // khác dòng, khỏi so
+        const lech = Math.abs((a.top + a.height / 2) - (b.top + b.height / 2));
+        if (lech > 3) ra.push("badge cùng dòng không thẳng tâm (lệch " + Math.round(lech) + "px)");
+      }
+      const tran = document.documentElement.scrollWidth > w + 1;
+      o.remove();
+      return { ra: [...new Set(ra)].slice(0, 3), tran };
+    });
+    ghi(`admin.html @ ${rong}px — cụm badge của một bộ không lệch/đè nhau`,
+        sb2.ra.length === 0 && !sb2.tran,
+        sb2.ra.join(" · ") + (sb2.tran ? " (trang tràn ngang)" : ""));
+
     // ---- Bảng soát câu hỏi vừa dán (tab Bộ câu hỏi) ----
     // PG báo bằng ảnh: hai cột "Từ" và "Nghĩa" tụt còn đúng cái mũi tên, ô Nghĩa
     // chỉ đọc được "(c". Nguyên nhân: cột cuối đặt width:100% nên trình duyệt bóp
@@ -575,6 +633,61 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
          td.tuBeDong ? td.tuBeDong + " tên từ bị bẻ dòng" : "",
          td.tranNgang ? "trang tràn ngang" : ""].filter(Boolean).join(" · "));
 
+    await ctx.close();
+  }
+
+  // ============================================================
+  // KHỔ MÁY TÍNH — cụm badge của một bộ (Tiến độ cá nhân)
+  // ============================================================
+  // ⚠️ PHẢI đo ở khổ RỘNG. PG báo badge "siêu vẹo" bằng ảnh chụp màn hình máy
+  // tính, mà ở khổ điện thoại cột badge hẹp tới mức MỖI BADGE MỘT DÒNG — không
+  // cặp nào cùng dòng để so, nên phép đo bên trên không thể thấy gì (đã thử phá
+  // và nó im re đúng như vậy). Chỉ khi đủ rộng cho ba badge nằm cạnh nhau thì
+  // việc chúng có thẳng tâm hay không mới có nghĩa.
+  for (const rong of [1280, 1700]) {
+    const ctx = await browser.newContext({ viewport: { width: rong, height: 900 } });
+    await ctx.addInitScript(GIA);
+    const page = await ctx.newPage();
+    await page.goto(goc + "admin.html", { waitUntil: "load" }).catch(() => {});
+    await page.waitForTimeout(250);
+    const d = await page.evaluate(() => {
+      const o = document.createElement("div");
+      o.innerHTML = `
+        <details class="card" open style="padding:12px 16px;background:var(--bg2)">
+          <summary class="set-sum">
+            <input type="checkbox" class="dt-chk">
+            <b class="s-name">CP.FT132 - AUG W3</b>
+            <span class="s-alert">
+              <span class="badge green">✅ 29/29</span>
+              <span class="badge red">🚨 Quá hạn 1 ngày · còn 9 từ chưa học</span>
+              <span class="badge orange">🔥 16</span>
+            </span>
+            <span class="s-stat"><span class="stat-line" style="margin:0"><b>0</b>/24 thuộc · 15 đang học</span></span>
+            <span class="s-bar"><span class="membar"><span style="width:19%"></span></span></span>
+          </summary></details>`;
+      (document.querySelector(".container") || document.body).appendChild(o);
+      const w = document.documentElement.clientWidth, ra = [];
+      const bs = [...o.querySelectorAll(".s-alert .badge")];
+      const hcn = bs.map(b => b.getBoundingClientRect());
+      let cungDong = 0;
+      for (let i = 0; i < hcn.length; i++) for (let j = i + 1; j < hcn.length; j++) {
+        const a = hcn[i], b = hcn[j];
+        if (!(a.top < b.bottom && b.top < a.bottom)) continue;   // khác dòng, khỏi so
+        cungDong++;
+        const lech = Math.abs((a.top + a.height / 2) - (b.top + b.height / 2));
+        if (lech > 3) ra.push("badge cùng dòng không thẳng tâm (lệch " + Math.round(lech) + "px)");
+        // chồng chỗ của nhau
+        if (!(a.right <= b.left + 1 || b.right <= a.left + 1)) ra.push("hai badge đè lên nhau");
+      }
+      // Nếu KHÔNG cặp nào cùng dòng thì phép đo chẳng canh được gì — phải báo lỗi
+      // chứ không được lặng lẽ xanh.
+      if (!cungDong) ra.push("không badge nào nằm cùng dòng — phép đo không canh được gì");
+      hcn.forEach(r => { if (r.right > w + 1) ra.push("badge thò khỏi mép phải"); });
+      o.remove();
+      return { ra: [...new Set(ra)].slice(0, 3) };
+    });
+    ghi(`admin.html @ ${rong}px (máy tính) — cụm badge của một bộ thẳng hàng`,
+        d.ra.length === 0, d.ra.join(" · "));
     await ctx.close();
   }
 
