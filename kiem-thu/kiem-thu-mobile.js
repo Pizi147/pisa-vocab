@@ -215,6 +215,79 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (daAn) vs.classList.add("hidden");
           return kq;
         });
+        // ---- Hướng dẫn lần đầu (nhiều bước) ----
+        // Chỉ hiện đúng một lần cho em mới nên không phép đo nào chạm tới. Chỗ dễ
+        // vỡ: hàng hai nút "← Quay lại" / "Tiếp →" và dãy chấm tiến trình, trong
+        // một hộp có max-width 460px trên màn 375px.
+        const hd = await page.evaluate(() => {
+          const root = document.getElementById("modal-root");
+          root.innerHTML = `
+            <div class="modal-back"><div class="modal huong-dan hd-buoc">
+              <div class="hd-cham"><span class="roi"></span><span class="roi"></span><span class="nay"></span><span></span><span></span></div>
+              <h3>📘 Bước 2 — Học bộ từ được giao</h3>
+              <div class="hd-noi">
+                <p>Ôn xong thì học tiếp <b>bộ từ thầy/cô giao</b>. Mỗi tuần em cần <span class="nhan-manh">học xong bộ được giao</span> trước hạn.</p>
+                <p class="muted">Chỉ <b>Bài tập</b> mới được tính là đã học từ và đưa từ vào lịch ôn.</p>
+              </div>
+              <div class="hd-nut">
+                <button class="btn-ghost">← Quay lại</button>
+                <button class="btn-green">Tiếp →</button>
+              </div>
+            </div></div>`;
+          const w = document.documentElement.clientWidth, ra = [];
+          root.querySelectorAll(".modal, .hd-nut button, .hd-cham").forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.right > w + 1 || r.left < -1)
+              ra.push((el.className || el.tagName).split(" ")[0] + " → " + Math.round(r.right) + "px");
+          });
+          const nut = [...root.querySelectorAll(".hd-nut button")].map(b => b.getBoundingClientRect());
+          nut.forEach((r, i) => { if (r.height < 34) ra.push(`nút ${i + 1} cao ${Math.round(r.height)}px`); });
+          // hai nút không được đè lên nhau
+          if (nut.length === 2 && !(nut[0].right <= nut[1].left + 1 || nut[1].right <= nut[0].left + 1)
+              && !(nut[0].bottom <= nut[1].top + 1 || nut[1].bottom <= nut[0].top + 1))
+            ra.push("hai nút đè lên nhau");
+          const tran = document.documentElement.scrollWidth > w + 1;
+          root.innerHTML = "";
+          return { ra: [...new Set(ra)].slice(0, 3), tran };
+        });
+        ghi(`${nhan} — hướng dẫn lần đầu (nhiều bước) không vỡ`,
+            hd.ra.length === 0 && !hd.tran,
+            hd.ra.join(" · ") + (hd.tran ? " (trang tràn ngang)" : ""));
+
+        // ---- Khối chúc mừng cuối buổi ôn ----
+        // Chỉ hiện sau khi làm xong cả buổi ôn nên không phép đo nào chạm tới.
+        // Chỗ dễ vỡ: nút có nhãn dài ("📘 Học tiếp bộ được giao — 24 từ") nằm
+        // trong một khối có max-width, ở máy 375px rất dễ tràn.
+        const xh = await page.evaluate(() => {
+          const o = document.createElement("div");
+          o.innerHTML = `
+            <div class="card" style="text-align:center;padding:36px">
+              <div class="xong-hom-nay huong-dan">
+                <b>🎉 Xong hết ôn tập hôm nay!</b>
+                <p>Còn <b>24 từ</b> trong bộ được giao. Học nốt cho xong nhé!</p>
+                <button class="btn-green">📘 Học tiếp bộ được giao — 24 từ</button>
+              </div>
+            </div>`;
+          (document.querySelector(".container") || document.body).appendChild(o);
+          const w = document.documentElement.clientWidth, ra = [];
+          o.querySelectorAll(".xong-hom-nay, .xong-hom-nay button").forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.right > w + 1 || r.left < -1)
+              ra.push((el.className || el.tagName) + " → " + Math.round(r.right) + "px");
+          });
+          const nut = o.querySelector("button").getBoundingClientRect();
+          if (nut.height < 34) ra.push(`nút cao ${Math.round(nut.height)}px, khó chạm`);
+          // chữ trong nút bị cắt bằng "…" thì em không đọc được mình sắp bấm gì
+          const b = o.querySelector("button");
+          if (b.scrollWidth > b.clientWidth + 1) ra.push("chữ trong nút bị cắt");
+          const tran = document.documentElement.scrollWidth > w + 1;
+          o.remove();
+          return { ra: [...new Set(ra)].slice(0, 3), tran };
+        });
+        ghi(`${nhan} — khối chúc mừng cuối buổi ôn không vỡ`,
+            xh.ra.length === 0 && !xh.tran,
+            xh.ra.join(" · ") + (xh.tran ? " (trang tràn ngang)" : ""));
+
         // ---- Hộp khuyến nghị mốc 45/60 từ ----
         // Hộp này chỉ bật giữa buổi làm bài nên không có đường nào để phép đo
         // thường chạm tới. Dựng thẳng markup của nó rồi đo — hai nút nằm cạnh

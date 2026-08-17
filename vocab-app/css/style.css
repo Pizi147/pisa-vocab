@@ -2356,3 +2356,39 @@ html.light .cta-main.done { color: #fff; }
 /* Nút 🧭 ghim sang mép phải của .page-head. Không dùng hàng riêng: hàng riêng
    đẩy toàn bộ nội dung xuống và tạo một dải trống — đúng lỗi đã sửa ở nút ⓘ. */
 .page-head .nut-cach-hoc { margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap; }
+
+/* Khối chúc mừng cuối buổi ôn: nằm NGAY trong màn hình kết quả, không phải hộp
+   che màn hình (PG: "đừng quá intrusive"). Em vừa làm xong bài, chặn thêm một
+   hộp nữa là phiền. Viền xanh + nền nhạt để nó tách khỏi phần số liệu phía trên. */
+.xong-hom-nay {
+  margin: 18px auto 0; max-width: 460px; padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--green) 45%, var(--border));
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+}
+.xong-hom-nay b { font-size: 1.02rem; }
+.xong-hom-nay p { margin: 6px 0 12px; font-size: .92rem; }
+.xong-hom-nay button { margin: 0; }
+
+/* ============================================================
+   HƯỚNG DẪN LẦN ĐẦU — NHIỀU BƯỚC
+   ============================================================
+   Em mới phải bấm qua hết các bước rồi mới vào trang chủ. Không có nút ✕ và
+   không bấm-ra-ngoài-để-đóng: đây là lần duy nhất em buộc phải đọc. */
+.hd-buoc { max-width: 460px; }
+/* Dãy chấm cho biết còn mấy bước nữa — không có nó em không biết mình đang ở đâu
+   và bấm "Tiếp" một cách mù mờ. */
+.hd-cham { display: flex; gap: 6px; justify-content: center; margin: 0 0 14px; }
+.hd-cham span {
+  width: 22px; height: 4px; border-radius: 2px; background: var(--border);
+  transition: background .18s;
+}
+.hd-cham span.roi { background: color-mix(in srgb, var(--green) 60%, transparent); }
+.hd-cham span.nay { background: var(--accent); }
+.hd-noi p { margin: 0 0 10px; line-height: 1.6; }
+.hd-noi p:last-child { margin-bottom: 0; }
+/* Hai nút: "Quay lại" bên trái, "Tiếp" ghim mép phải. flex-wrap để máy hẹp thì
+   xuống dòng chứ không bóp nút tới mức không đọc được chữ. */
+.hd-nut { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.hd-nut button { margin: 0; }
+.hd-nut .btn-green { margin-left: auto; }

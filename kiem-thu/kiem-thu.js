@@ -3054,14 +3054,45 @@ HARD.unref && HARD.unref();
     if (/1 bộ|một bộ/i.test(q[3])) return "quy tắc 4 vẫn đếm theo BỘ — PG đã đổi sang đếm theo TỪ";
     return /45 từ/.test(q[3]) ? true : "quy tắc 4 không khớp mốc 45 từ đang chạy trong code";
   });
-  check("hộp Cách học đúng hiện được cả khi em tự bấm, không chỉ lần đầu", () => {
+  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, phải bấm hết mới vào được trang chủ", () => {
     const m = S.src.match(/function maybeShowGuide\(\)[\s\S]*?\n    \}/);
     if (!m) return "không có maybeShowGuide";
-    if (!/hopCachHocDung\(true\)/.test(m[0])) return "lần đầu không mở hộp 4 quy tắc";
-    // nút phải gọi hopCachHocDung(false) — gọi maybeShowGuide thì em xem một lần
-    // là localStorage nhớ rồi, bấm nút sau đó không ra gì cả
-    return /hopCachHocDung\(false\)/.test(S.src)
-      ? true : "không có đường nào mở lại hộp — xem một lần rồi thôi";
+    if (!/veBuocHuongDan\(0, key\)/.test(m[0])) return "lần đầu không mở hướng dẫn nhiều bước";
+    const b = S.win.eval(`JSON.stringify(BUOC_HUONG_DAN.map(x => x.tieu))`);
+    const ds = JSON.parse(b);
+    if (ds.length < 4) return `mới ${ds.length} bước — PG chốt chia nhiều bước, ít nhất 4`;
+    if (!/Chào em/i.test(ds[0])) return "bước đầu không chào em";
+    // PG chốt: phải nói rõ đây là hướng dẫn học tập và bảo em đọc kỹ
+    const b0 = S.win.eval(`BUOC_HUONG_DAN[0].noi`);
+    if (!/hướng dẫn học tập/i.test(b0)) return "bước đầu không nói rõ 'đây là hướng dẫn học tập'";
+    if (!/đọc kỹ/i.test(b0)) return "bước đầu không dặn em đọc kỹ";
+    // ⚠️ Không được đóng bằng cách bấm ra ngoài — bấm nhầm một cái là thoát sạch
+    const v = S.src.match(/function veBuocHuongDan\([\s\S]*?\n    \}/);
+    if (!v) return "không có veBuocHuongDan";
+    if (/closeModal\(\)/.test(v[0].split("hd-nut")[0]))
+      return "hướng dẫn lần đầu vẫn đóng được bằng cách bấm ra ngoài";
+    // nút 🧭 vẫn phải mở lại được hộp 4 quy tắc sau đó
+    return /hopCachHocDung\(\)/.test(S.src)
+      ? true : "không có đường nào mở lại hộp 4 quy tắc — xem một lần rồi thôi";
+  });
+  check("hướng dẫn lần đầu phải nói rõ NGÀY ĐẦU CHƯA CÓ phần ôn tập", () => {
+    // Thứ tự hàng ngày là "ôn tập trước", nhưng ngày đầu em chưa học từ nào nên
+    // mục Ôn tập trống trơn. Không nói ra thì em tưởng web hỏng.
+    const r = S.win.eval(`JSON.stringify(BUOC_HUONG_DAN.map(x => x.noi))`);
+    const noi = JSON.parse(r).join(" ");
+    if (!/chưa có gì để ôn|chưa có phần ôn|hôm nay em chưa/i.test(noi))
+      return "không hề nhắc ngày đầu chưa có gì để ôn — em sẽ tưởng web hỏng";
+    return /ngày mai/i.test(noi)
+      ? true : "không nói khi nào mục Ôn tập mới có từ";
+  });
+  check("hướng dẫn lần đầu chỉ ghi nhớ ĐÃ XEM khi em bấm hết tới bước cuối", () => {
+    const m = S.src.match(/function xongHuongDan\([\s\S]*?\n    \}|function xongHuongDan\([^\n]*\n/);
+    if (!m) return "không có xongHuongDan";
+    if (!/localStorage\.setItem\(key/.test(m[0])) return "không ghi nhớ đã xem";
+    // ghi nhớ ở bước GIỮA thì em bấm 1 bước rồi thoát là mất luôn hướng dẫn
+    const v = S.src.match(/function veBuocHuongDan\([\s\S]*?\n    \}/);
+    return v && !/localStorage\.setItem/.test(v[0])
+      ? true : "ghi nhớ 'đã xem' ngay từ bước giữa — em bấm một bước rồi thoát là mất hướng dẫn";
   });
   check("nút 🧭 có mặt ở CẢ trang chủ lẫn trang Ôn tập, và không tạo hàng riêng", () => {
     for (const [id, ten] of [["view-home", "trang chủ"], ["view-review-hub", "trang Ôn tập"]]) {
@@ -3090,6 +3121,175 @@ HARD.unref && HARD.unref();
     const so = (src.match(/class="modal huong-dan"/g) || []).length;
     return so >= 3
       ? true : `mới ${so} hộp mang class huong-dan — cần đủ 3 (ⓘ · 🧭 · hộp nhắc mốc)`;
+  });
+
+  // ============ CÂU ĐIỀN TỪ: NHIỄU PHẢI CÙNG DẠNG VỚI ĐÁP ÁN ============
+  check("nhận ra đáp án đang ở dạng nào so với từ gốc", () => {
+    const r = S.win.eval(`JSON.stringify({
+      goc:  dangCuaDapAn("supply", "supply"),
+      ed:   dangCuaDapAn("supply", "supplied"),
+      ed2:  dangCuaDapAn("stop", "stopped"),
+      s:    dangCuaDapAn("watch", "watches"),
+      ing:  dangCuaDapAn("make", "making"),
+      batQuyTac: dangCuaDapAn("go", "went"),
+      la:   dangCuaDapAn("supply", "zzz") })`);
+    const o = JSON.parse(r);
+    const can = { goc: "goc", ed: "ed", ed2: "ed", s: "s", ing: "ing", batQuyTac: "ed", la: "khac" };
+    for (const k in can) if (o[k] !== can[k]) return `${k}: ra "${o[k]}", đúng ra "${can[k]}"`;
+    return true;
+  });
+  check("ảnh PG gửi: đáp án 'supplied' thì nhiễu KHÔNG được để nguyên dạng gốc", () => {
+    // Chỉ mỗi đáp án chia quá khứ thì em khoanh trúng mà không cần biết nghĩa.
+    const r = S.win.eval(`(function(){
+      const w = { id: "w1", term: "supply", word_senses: [{ part_of_speech: "v." }] };
+      const kho = [w,
+        { id: "w2", term: "collect", word_senses: [{ part_of_speech: "v." }] },
+        { id: "w3", term: "reduce",  word_senses: [{ part_of_speech: "v." }] },
+        { id: "w4", term: "explain", word_senses: [{ part_of_speech: "v." }] }];
+      return JSON.stringify(nhieuCungDang(w, kho, dangCuaDapAn("supply", "supplied")));
+    })()`);
+    const ds = JSON.parse(r);
+    if (ds.length !== 3) return `ra ${ds.length} phương án nhiễu, cần 3`;
+    const chuaChia = ds.filter(x => !/ed$/.test(x));
+    return chuaChia.length ? "còn để nguyên dạng gốc: " + chuaChia.join(", ") : true;
+  });
+  check("KHÔNG chia dạng cho danh từ — 'speeched' là từ không tồn tại", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id: "w1", term: "supply", word_senses: [{ part_of_speech: "v." }] };
+      const kho = [w,
+        { id: "w2", term: "speech",     word_senses: [{ part_of_speech: "n." }] },
+        { id: "w3", term: "background", word_senses: [{ part_of_speech: "n." }] },
+        { id: "w4", term: "wet",        word_senses: [{ part_of_speech: "adj." }] }];
+      return JSON.stringify(nhieuCungDang(w, kho, "ed"));
+    })()`);
+    const ds = JSON.parse(r);
+    const bay = ds.filter(x => /^(speeched|backgrounded|wetted|weted)$/.test(x));
+    return bay.length ? "tạo ra từ không tồn tại: " + bay.join(", ") : true;
+  });
+  check("đáp án ở dạng GỐC thì nhiễu cũng để nguyên gốc, không chia bừa", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id: "w1", term: "supply", word_senses: [{ part_of_speech: "v." }] };
+      const kho = [w, { id: "w2", term: "collect", word_senses: [{ part_of_speech: "v." }] },
+                      { id: "w3", term: "reduce",  word_senses: [{ part_of_speech: "v." }] },
+                      { id: "w4", term: "explain", word_senses: [{ part_of_speech: "v." }] }];
+      return JSON.stringify(nhieuCungDang(w, kho, "goc"));
+    })()`);
+    return JSON.parse(r).every(x => ["collect", "reduce", "explain"].includes(x))
+      ? true : "chia dạng cho phương án nhiễu dù đáp án đang ở dạng gốc: " + r;
+  });
+  check("câu điền từ THẬT SỰ dùng luật cùng dạng, không còn lấy từ gốc bừa", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/if \(mode === "cloze_mc"\)[\s\S]*?\n  \}/);
+    if (!m) return "không đọc được nhánh cloze_mc";
+    if (/otherTerms\(\)/.test(m[0])) return "vẫn lấy từ gốc bừa bằng otherTerms()";
+    return /nhieuCungDang\(w, allWords, dangCuaDapAn\(w\.term, c\.answer\)\)/.test(m[0])
+      ? true : "không gọi nhieuCungDang với dạng của đáp án";
+  });
+
+  // ============ THỨ TỰ ƯU TIÊN VIỆC ÔN TẬP (PG chốt 08/2026) ============
+  check("mục QUÁ HẠN làm 1 lượt là xong; mục HÔM NAY cần đủ 3 lượt", () => {
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [1], od1: [1], today: [1] };
+      const st = (done, wrong) => ({ inProg: {}, done, wrong });
+      return JSON.stringify({
+        // quá hạn: 1 lượt là xong, dù còn từ sai
+        od2_1luot: xongBatBuoc("od2", bk, st({ od2: 1 }, { od2: new Set([1]) })),
+        od2_0luot: xongBatBuoc("od2", bk, st({}, {})),
+        // hôm nay: 1 lượt mà còn từ sai thì CHƯA xong
+        today_1luot_consai: xongBatBuoc("today", bk, st({ today: 1 }, { today: new Set([1]) })),
+        // hôm nay: 1 lượt mà đúng hết → không làm thêm được nữa → coi như xong
+        today_1luot_dunghet: xongBatBuoc("today", bk, st({ today: 1 }, { today: new Set() })),
+        today_3luot: xongBatBuoc("today", bk, st({ today: 3 }, { today: new Set([1]) })),
+        // đang làm dở thì chưa xong
+        dangdo: xongBatBuoc("od1", bk, { inProg: { od1: {} }, done: { od1: 1 }, wrong: {} }),
+        // mục rỗng thì không có việc
+        rong: xongBatBuoc("od2", { od2: [], od1: [], today: [] }, st({}, {}))
+      });
+    })()`);
+    const o = JSON.parse(r);
+    const can = { od2_1luot: true, od2_0luot: false, today_1luot_consai: false,
+                  today_1luot_dunghet: true, today_3luot: true, dangdo: false, rong: true };
+    for (const k in can) if (o[k] !== can[k]) return `${k}: ra ${o[k]}, đúng ra ${can[k]}`;
+    return true;
+  });
+  check("lượt PHỤ của mục quá hạn không được chiếm nút lớn của bộ được giao", () => {
+    // PG chốt: lượt 2-3 của mục quá hạn NGANG HÀNG với "học bộ được giao", nên nó
+    // không được nằm trong nhóm việc bắt buộc mà nút lớn nhận.
+    const m = S.src.match(/const urgent = \["od2", "od1", "today"\][\s\S]{0,200}?\);/);
+    if (!m) return "không đọc được chỗ chọn mục gấp nhất";
+    if (!/!xongBatBuoc\(k, bk, status\)/.test(m[0]))
+      return "nút lớn vẫn nhận cả lượt phụ — đẩy bộ được giao ra sau";
+    const c = S.win.eval(`(function(){
+      const bk = { od2: [1], od1: [], today: [] };
+      return conLuotPhu(bk, { inProg: {}, done: { od2: 1 }, wrong: { od2: new Set([1]) } });
+    })()`);
+    return c === true ? true : "không nhận ra mục quá hạn còn lượt phụ để làm thêm";
+  });
+  check("hết việc thì KHÔNG giục học bộ mới (PG: không khuyến khích học từ mới)", () => {
+    const m = S.src.match(/function xongThiLamGi\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được xongThiLamGi";
+    if (/Học thêm từ mới/.test(m[0]))
+      return "vẫn mời em học thêm từ mới — PG chốt bỏ hẳn";
+    if (!/_boOnLai/.test(m[0])) return "không nhắc tới ôn lại bộ đã giao";
+    return /Nghỉ ngơi|mai vào ôn tiếp/.test(m[0])
+      ? true : "hết việc mà không có câu kết — em không biết dừng ở đâu";
+  });
+  check("bộ 'ôn lại' chỉ lấy trong BỘ ĐƯỢC GIAO, không lấy bộ chung của trường", () => {
+    const m = S.src.match(/function capNhatViecTiepTheo\([\s\S]*?\n    \}/);
+    if (!m) return "không có capNhatViecTiepTheo";
+    const sau = m[0].slice(m[0].indexOf("ungVien"));
+    return /_via === "personal" \|\| s2\._via === "class"/.test(sau)
+      ? true : "lấy cả bộ chung của trường — PG chốt chỉ ôn lại bộ ĐÃ GIAO";
+  });
+
+  // ============ C — CHÚC MỪNG CUỐI BUỔI ÔN (PG chốt: đừng quá intrusive) ============
+  check("cuối buổi ôn: chúc mừng NGAY TRONG màn kết quả, không phải hộp che màn hình", () => {
+    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    if (!/xong-hom-nay/.test(m[0])) return "chưa có khối chúc mừng cuối buổi ôn";
+    // PG chốt "đừng quá intrusive": không được bật thêm hộp che màn hình
+    if (/modal-back|hopKhuyenNghi|confirmBox/.test(m[0]))
+      return "dùng hộp che màn hình — PG bảo đừng quá intrusive";
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    return /\.xong-hom-nay \{/.test(css) ? true : "class .xong-hom-nay không có CSS";
+  });
+  check("chỉ chúc mừng khi ĐÃ HẾT SẠCH việc ôn hôm nay, không phải xong một mục", () => {
+    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    // v99 ĐỔI KỲ VỌNG (không nới lỏng): "xong hết" nay là xong PHẦN BẮT BUỘC của
+    // cả ba mục — quá hạn 1 lượt là đủ (PG chốt), chứ không phải hết sạch từ.
+    if (!/conPhaiOn = \["od2", "od1", "today"\][\s\S]{0,90}!xongBatBuoc\(k, bkSau, st\)/.test(m[0]))
+      return "không xét PHẦN BẮT BUỘC của cả ba mục";
+    return /const khoiXong = conPhaiOn \? "" :/.test(m[0])
+      ? true : "vẫn chúc mừng khi còn mục khác chưa làm — em tưởng xong thật rồi tắt web";
+  });
+  check("số liệu ở màn kết quả phải là số SAU buổi vừa làm, không phải lúc mở web", () => {
+    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    if (!/capNhatViecTiepTheo\(statsSau\)/.test(m[0]))
+      return "không tính lại việc tiếp theo — hiện con số cũ của lúc mở trang chủ";
+    // ba truy vấn không phụ thuộc nhau thì phải hỏi CÙNG LÚC, không nối đuôi
+    return /Promise\.all\(\[[\s\S]{0,220}getSetStats/.test(m[0])
+      ? true : "hỏi nối đuôi ba lượt mạng — em phải ngồi chờ sau khi vừa làm xong bài";
+  });
+  check("nút ở khối chúc mừng: học tiếp bộ giao, nhưng quá mốc 60 thì chuyển sang ôn lại", () => {
+    const m = S.src.match(/const khoiXong = conPhaiOn[\s\S]*?<\/div>`;/);
+    if (!m) return "không đọc được khối chúc mừng";
+    if (!/_giaoConViec\.boDau/.test(m[0])) return "không chỉ sang bộ được giao";
+    // ⚠️ Vượt mốc 60 mà vẫn giục học bộ mới là mâu thuẫn với chính hộp nhắc
+    if (m[0].indexOf("MOC_TU_MOI_2") > m[0].indexOf("openSet('${_giaoConViec.boDau}')"))
+      return "xét mốc 60 SAU nhánh bộ giao — em học quá nhiều vẫn bị giục học thêm";
+    return /_boOnLai/.test(m[0]) ? true : "không có đường nào dẫn sang ôn lại bộ cũ";
+  });
+  check("bộ 'ôn lại cho chắc' phải là bộ ĐÃ HỌC HẾT mà còn nhiều từ chưa thuộc", () => {
+    const m = S.src.match(/function capNhatViecTiepTheo\([\s\S]*?\n    \}/);
+    if (!m) return "không có capNhatViecTiepTheo";
+    if (!/!x\.k\.unfinished/.test(m[0]))
+      return "chọn cả bộ chưa học hết — cái đó thuộc nhánh 'còn việc', không phải ôn lại";
+    if (!/x\.k\.mastered < x\.k\.total/.test(m[0]))
+      return "chọn cả bộ đã thuộc sạch — ôn lại chẳng thêm được gì";
+    return /\(b\.k\.total - b\.k\.mastered\) - \(a\.k\.total - a\.k\.mastered\)/.test(m[0])
+      ? true : "không ưu tiên bộ còn nhiều từ chưa thuộc nhất";
   });
 
   // ================= MỐC 45/60 TỪ MỚI MỖI TUẦN (PG chốt 08/2026) =================
