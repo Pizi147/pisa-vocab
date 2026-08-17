@@ -41,7 +41,7 @@
            bằng margin-left:auto — không tạo hàng mới nên không đẩy gì xuống.
            Máy hẹp thì nó tự rơi xuống dòng dưới, vẫn bên phải. -->
       <div class="page-head"><h1 id="home-greet">Chào em</h1><span class="sub" id="home-date"></span>
-        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung(false)"
+        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung()"
           data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
 
       <!-- Mục tiêu hôm nay (đã gộp các chỉ số quan trọng nhất) -->
@@ -154,7 +154,7 @@
     <div id="view-review-hub" class="hidden">
       <div class="page-head"><h1>🔥 Ôn tập</h1>
         <span class="sub" id="rh-sub">Đang tải...</span>
-        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung(false)"
+        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung()"
           data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
       <div id="rh-tong"></div>
       <div id="rh-khoi" class="rh-luoi"></div>
@@ -546,26 +546,77 @@
         // mySets đã sắp hạn gần nhất lên trước nên phần tử đầu là bộ gấp nhất
         boDau: boGiao[0]?.id || null
       };
-      // Bộ để ÔN LẠI khi đã hết việc: bộ em học hết từ rồi mà còn nhiều từ chưa
-      // thuộc — đó mới là chỗ ôn lại có ích. Bộ chưa học hết thì thuộc về nhánh
-      // "còn việc" ở trên, còn bộ thuộc sạch rồi thì ôn lại chẳng thêm gì.
+      // Bộ để ÔN LẠI khi đã hết việc — CHỈ LẤY BỘ ĐƯỢC GIAO (PG chốt 08/2026:
+      // "ôn lại các từ cũ trong các bộ đã giao", rồi thôi, không giục học bộ mới).
+      // Bộ em học hết từ rồi mà còn nhiều từ chưa thuộc mới là chỗ ôn lại có ích:
+      // bộ chưa học hết thuộc về nhánh "còn việc" ở trên, bộ thuộc sạch thì ôn lại
+      // chẳng thêm được gì.
       const ungVien = mySets
+        .filter(s2 => s2._via === "personal" || s2._via === "class")
         .map(s2 => ({ id: s2.id, k: setStats[s2.id] }))
         .filter(x => x.k && x.k.total && !x.k.unfinished && x.k.mastered < x.k.total);
       ungVien.sort((a, b) => (b.k.total - b.k.mastered) - (a.k.total - a.k.mastered));
       _boOnLai = ungVien[0]?.id || null;
     }
-    // Ôn xong rồi thì nói gì? Một chỗ duy nhất sinh câu, để nút lớn và khối Mục
-    // tiêu không bao giờ nói hai điều khác nhau về cùng một tình trạng.
+    // ============================================================
+    // THỨ TỰ ƯU TIÊN VIỆC CỦA EM (PG chốt 08/2026)
+    // ============================================================
+    //  1. Ôn quá hạn 2 ngày  — LÀM 1 LƯỢT LÀ XONG
+    //  2. Ôn quá hạn 1 ngày  — LÀM 1 LƯỢT LÀ XONG
+    //  3. Ôn tập hôm nay     — nên làm đủ 3 lượt
+    //  4. NGANG HÀNG nhau: làm nốt lượt phụ của mục quá hạn · học từ chưa học
+    //     trong bộ được giao
+    //  5. Ôn lại từ cũ trong bộ ĐÃ GIAO
+    //  6. HẾT — không giục học bộ mới nữa
+    //
+    // ⚠️ "1 lượt là xong" chỉ là cách XẾP VIỆC để nói với em, KHÔNG đụng vào thuật
+    // toán. Em làm 1 lượt hay 3 lượt thì lịch ôn vẫn tính y như cũ (chỉ lượt đầu
+    // trong ngày mới đổi bậc) — PG dặn rõ không được biến "chưa đủ 3 lượt" thành
+    // "coi như chưa học".
+    let _rvStatus = null;      // trạng thái 3 mục của hôm nay, do renderReviewBuckets nạp
+
+    // Mục này đã xong PHẦN BẮT BUỘC chưa?
+    function xongBatBuoc(k, bk, status) {
+      const w = (bk && bk[k]) || [];
+      if (!w.length) return true;                       // không có từ nào thì không có việc
+      if (status.inProg[k]) return false;               // đang làm dở
+      const doneN = status.done[k] || 0;
+      if (k !== "today") return doneN >= 1;             // quá hạn: 1 lượt là đủ
+      // Hôm nay: đủ 3 lượt, HOẶC hết từ sai để làm lại (không thể làm thêm lượt nào nữa)
+      return doneN >= REVIEW_MAX_ROUNDS || (doneN >= 1 && !(status.wrong[k]?.size));
+    }
+    // Mục quá hạn còn lượt PHỤ để làm thêm không? (bước 4, ngang hàng với bộ giao)
+    function conLuotPhu(bk, status) {
+      return ["od2", "od1"].some(k => {
+        const w = (bk && bk[k]) || [];
+        if (!w.length) return false;
+        const doneN = status.done[k] || 0;
+        return doneN >= 1 && doneN < REVIEW_MAX_ROUNDS && (status.wrong[k]?.size || 0) > 0;
+      });
+    }
+
+    // Một chỗ DUY NHẤT sinh câu "giờ em nên làm gì" — nút lớn, khối Mục tiêu và
+    // màn hình kết thúc buổi ôn đều gọi hàm này, nên ba chỗ không bao giờ nói ba
+    // điều khác nhau về cùng một tình trạng.
     function xongThiLamGi() {
-      // Mốc 2 (60 từ): KHEN trước rồi mới chuyển hướng — em đang chăm, đừng quát.
+      const bk = curBuckets, st = _rvStatus;
+      // Bước 4a — lượt phụ của mục quá hạn, ngang hàng với bộ được giao
+      const phu = bk && st && conLuotPhu(bk, st);
+      // Mốc 60 từ: KHEN trước rồi mới chuyển hướng — em đang chăm, đừng quát.
       if (_tuMoiTuan >= MOC_TU_MOI_2)
         return `🌟 Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> — gấp đôi lượng cần học! Đừng học thêm nữa, ôn lại những từ đã học sẽ chắc hơn nhiều.`;
       if (_giaoConViec.so)
-        return `Còn <b>${_giaoConViec.so} từ</b> trong bộ được giao. Học nốt cho xong nhé!`;
+        return `Còn <b>${_giaoConViec.so} từ</b> trong bộ được giao. Học nốt cho xong nhé!`
+             + (phu ? ` Hoặc làm thêm lượt nữa ở mục quá hạn cũng được.` : "");
+      if (phu)
+        return `Em đã xong phần bắt buộc. Muốn chắc hơn thì làm thêm một lượt ở mục quá hạn nhé.`;
       if (_tuMoiTuan >= MOC_TU_MOI_1)
         return `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> — đủ rồi. Ôn lại từ cũ cho chắc nhé.`;
-      return "Em đã xong bài được giao. Học thêm từ mới hoặc ôn lại cho chắc đều được.";
+      // Bước 5-6: hết việc bắt buộc, chỉ còn ôn lại bộ ĐÃ GIAO. Không giục học bộ
+      // mới — PG chốt: không khuyến khích học sinh học thêm từ mới.
+      return _boOnLai
+        ? "Em đã xong hết việc hôm nay. Ôn lại bộ được giao cho chắc là đủ rồi nhé!"
+        : "Em đã xong hết việc hôm nay. Nghỉ ngơi thôi, mai vào ôn tiếp nhé!";
     }
     function ctaGo() {
       if (_ctaKey) return startReviewUI(_ctaKey);
@@ -748,15 +799,14 @@
       const bk = curBuckets;
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
+      _rvStatus = status;         // để xongThiLamGi() dùng lại, khỏi hỏi mạng lần nữa
       const cta = document.getElementById("cta-main");
-      const urgent = ["od2", "od1", "today"].find(k => {
-        const w = bk[k] || [];
-        if (!w.length) return false;
-        if (status.inProg[k]) return true;
-        if ((status.done[k] || 0) >= REVIEW_MAX_ROUNDS) return false;
-        if ((status.done[k] || 0) > 0) return status.wrong[k] && status.wrong[k].size > 0;
-        return true;
-      });
+      // ⚠️ Nút lớn CHỈ nhận việc BẮT BUỘC (PG chốt 08/2026): quá hạn 1 lượt là xong,
+      // hôm nay nên đủ 3 lượt. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
+      // hàng với "học từ chưa học trong bộ được giao" — không được chiếm nút lớn
+      // và đẩy bộ được giao ra sau.
+      const urgent = ["od2", "od1", "today"].find(k =>
+        (bk[k] || []).length && !xongBatBuoc(k, bk, status));
       // Tổng số từ CÒN LẠI của cả 3 mục — đây là con số DUY NHẤT em cần biết.
       // Trước đây nút lớn ghi số của riêng mục gấp nhất (vd "1 từ") còn vòng tròn
       // ghi tổng (vd "65 từ") → hai con số đá nhau ngay trên một màn hình.
@@ -2085,7 +2135,13 @@
         getSetStats(student.id, mySets.map(x => x.id))
       ]);
       capNhatViecTiepTheo(statsSau);
-      const conPhaiOn = bkSau.od2.length + bkSau.od1.length + bkSau.today.length;
+      _rvStatus = st;
+      curBuckets = bkSau;
+      // "Xong hết ôn tập hôm nay" = xong PHẦN BẮT BUỘC của cả ba mục, không phải
+      // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); bắt em làm đủ 3
+      // lượt mới được khen thì khối chúc mừng gần như không bao giờ hiện.
+      const conPhaiOn = ["od2", "od1", "today"]
+        .filter(k => !xongBatBuoc(k, bkSau, st)).length;
       const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
       const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
       const retryBtn = (wrongN && roundsLeft > 0)
@@ -2173,21 +2229,71 @@
       `Ôn lại <b>bộ cũ</b>, nhất là bộ đã được giao.`,
       `<span class="nhan-manh">MỖI TUẦN</span> chỉ nên học thêm <b>tối đa 45 từ mới</b>.`
     ];
-    function hopCachHocDung(chao) {
+    function hopCachHocDung() {
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
-          <h3>${chao ? `👋 Chào ${esc(student.display_name)}! ` : ""}🧭 Cách học đúng</h3>
+          <h3>🧭 Cách học đúng</h3>
           <div class="quy-tac">${QUY_TAC_HOC.map((t, i) =>
             `<span class="so">${i + 1}</span><span class="noi">${t}</span>`).join("")}</div>
           <p class="muted" style="margin-top:14px">⚠️ Web không gửi thông báo — em tự nhớ vào học nhé.</p>
-          <button onclick="${chao ? "closeGuide()" : "closeModal()"}">${chao ? "Bắt đầu học 🚀" : "Đã hiểu"}</button>
+          <button onclick="closeModal()">Đã hiểu</button>
         </div></div>`;
     }
+
+    // ---------------- HƯỚNG DẪN LẦN ĐẦU — NHIỀU BƯỚC ----------------
+    //
+    // PG chốt 08/2026: em mới phải BẤM QUA HẾT các bước rồi mới vào trang chủ.
+    // Một hộp dài thì em kéo xuống bấm "Đã hiểu" trong 2 giây, chẳng đọc gì.
+    // Chia nhỏ thì mỗi màn chỉ có MỘT ý, và bấm "Tiếp" là một lần em thừa nhận
+    // đã đọc xong ý đó.
+    //
+    // ⚠️ KHÔNG bấm ra ngoài để đóng và KHÔNG có nút ✕ — đây là lần duy nhất em
+    // buộc phải đọc. Từ lần sau chỉ mở lại qua nút 🧭 và lúc đó đóng thoải mái.
+    //
+    // Bước 2 nói rõ NGÀY ĐẦU CHƯA CÓ PHẦN ÔN TẬP: theo thứ tự thì việc số 1 hàng
+    // ngày là ôn tập, nhưng hôm nay em chưa học từ nào nên chưa có gì để ôn. Không
+    // nói ra thì em mở trang chủ, thấy mục Ôn tập trống trơn và tưởng web hỏng.
+    const BUOC_HUONG_DAN = [
+      { ico: "👋", tieu: "Chào em!",
+        noi: `<p>Đây là <b>hướng dẫn học tập</b> của PISA Vocab. Em <span class="nhan-manh">đọc kỹ từng bước</span> nhé — chỉ mất 1 phút, nhưng học đúng cách thì nhớ lâu hơn rất nhiều.</p>
+              <p class="muted">Bấm <b>Tiếp →</b> để sang bước sau.</p>` },
+      { ico: "📅", tieu: "Bước 1 — Mỗi ngày vào Ôn tập trước",
+        noi: `<p>Việc <b>đầu tiên</b> mỗi ngày là mở mục <b>🔥 Ôn tập</b> và làm cho hết. Đây là những từ em <span class="nhan-manh">sắp quên</span> — ôn đúng ngày thì nhớ được rất lâu.</p>
+              <p>Làm theo thứ tự web đưa ra: <b>quá hạn 2 ngày → quá hạn 1 ngày → ôn hôm nay</b>.</p>
+              <p class="muted">⚠️ <b>Hôm nay em chưa có gì để ôn</b> — vì chưa học từ nào cả. Học xong bài hôm nay thì <b>ngày mai</b> mục Ôn tập mới có từ.</p>` },
+      { ico: "📘", tieu: "Bước 2 — Học bộ từ được giao",
+        noi: `<p>Ôn xong thì học tiếp <b>bộ từ thầy/cô giao</b>. Mỗi tuần em cần <span class="nhan-manh">học xong bộ được giao</span> trước hạn.</p>
+              <p>Với mỗi bộ: xem <b>🃏 Flashcard</b> một lượt cho quen mặt chữ, rồi làm <b>✏️ Bài tập</b>.</p>
+              <p class="muted">Chỉ <b>Bài tập</b> mới được tính là đã học từ và đưa từ vào lịch ôn.</p>` },
+      { ico: "🔁", tieu: "Bước 3 — Còn thời gian thì ôn lại bộ cũ",
+        noi: `<p>Xong hai việc trên mà vẫn còn sức, hãy <b>ôn lại bộ đã giao trước đó</b> — chứ không phải học thêm bộ mới.</p>
+              <p><span class="nhan-manh">Ôn lại từ cũ có ích hơn học thêm từ mới</span> rất nhiều.</p>` },
+      { ico: "🛑", tieu: "Bước 4 — Đừng học quá nhiều",
+        noi: `<p><span class="nhan-manh">Mỗi tuần</span> em chỉ nên học <b>tối đa 45 từ mới</b>.</p>
+              <p>Học dồn một lúc thì tuần sau phần ôn tập phình lên rất to, mà nhớ thì chẳng nhớ được bao nhiêu. Chậm mà đều luôn thắng.</p>
+              <p class="muted">⚠️ Web không gửi thông báo — em tự nhớ vào học mỗi ngày nhé.</p>` }
+    ];
+    function veBuocHuongDan(i, key) {
+      const b = BUOC_HUONG_DAN[i], cuoi = i === BUOC_HUONG_DAN.length - 1;
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-back"><div class="modal huong-dan hd-buoc">
+          <div class="hd-cham">${BUOC_HUONG_DAN.map((_, k) =>
+            `<span class="${k === i ? "nay" : k < i ? "roi" : ""}"></span>`).join("")}</div>
+          <h3>${b.ico} ${b.tieu}</h3>
+          <div class="hd-noi">${b.noi}</div>
+          <div class="hd-nut">
+            ${i ? `<button class="btn-ghost" onclick="veBuocHuongDan(${i - 1}, '${key}')">← Quay lại</button>` : ""}
+            <button class="btn-green" onclick="${cuoi ? `xongHuongDan('${key}')` : `veBuocHuongDan(${i + 1}, '${key}')`}">${
+              cuoi ? "Bắt đầu học 🚀" : "Tiếp →"}</button>
+          </div>
+        </div></div>`;
+    }
+    function xongHuongDan(key) { localStorage.setItem(key, "1"); closeModal(); }
+
     function maybeShowGuide() {
       const key = "vocab_guide_seen_" + student.id;
       if (localStorage.getItem(key)) return;
-      hopCachHocDung(true);
-      window.closeGuide = () => { localStorage.setItem(key, "1"); closeModal(); };
+      veBuocHuongDan(0, key);
     }
 
     // ---------------- PHÍM TẮT BÀN PHÍM ----------------

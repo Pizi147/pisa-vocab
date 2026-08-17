@@ -682,7 +682,10 @@ function buildChoiceItem(w, mode, allWords) {
     const prompt = sentence.replace(c.answer, "______");
     // đáp án ở đầu câu → mọi phương án viết hoa; ở giữa câu → mọi phương án viết thường
     const capMode = sentence.trim().indexOf(c.answer) === 0 ? "cap" : "lower";
-    const options = shuffle(normalizeOptions([c.answer, ...otherTerms()], capMode));
+    // Phương án nhiễu phải CÙNG DẠNG với đáp án, nếu không đáp án tự lộ ra là
+    // cái duy nhất chia đúng thì (xem dangCuaDapAn).
+    const nhieu = nhieuCungDang(w, allWords, dangCuaDapAn(w.term, c.answer));
+    const options = shuffle(normalizeOptions([c.answer, ...nhieu], capMode));
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null, prompt, options,
              correct: options.indexOf(normalizeOptions([c.answer], capMode)[0]) };
   }
@@ -2066,6 +2069,56 @@ function _isCVC(w) {
   if ("wxy".includes(c)) return false;
   return !_VOWELS.includes(a) && _VOWELS.includes(b) && !_VOWELS.includes(c);
 }
+// ============================================================
+// CHIA DẠNG TỪ — dùng cho phương án nhiễu của câu điền từ
+// ============================================================
+// PG báo bằng ảnh: câu "She ______ the missing information" có đáp án "supplied",
+// ba phương án nhiễu là speech / background / wet. Chỉ mỗi đáp án ở dạng quá khứ,
+// nên em khoanh trúng mà không cần biết nghĩa — câu hỏi không đo được gì cả.
+const _themS = w =>
+  /(s|x|z|ch|sh)$/.test(w) ? w + "es"
+  : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies"
+  : /o$/.test(w) ? w + "es" : w + "s";
+const _themEd = w =>
+  /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ied"
+  : w.endsWith("e") ? w + "d"
+  : _isCVC(w) ? w + w.slice(-1) + "ed" : w + "ed";
+const _themIng = w =>
+  w.endsWith("ie") ? w.slice(0, -2) + "ying"
+  : (w.endsWith("e") && !/(ee|oe|ye)$/.test(w)) ? w.slice(0, -1) + "ing"
+  : _isCVC(w) ? w + w.slice(-1) + "ing" : w + "ing";
+
+// Đáp án đang ở dạng nào so với từ gốc?
+function dangCuaDapAn(goc, dapAn) {
+  const g = String(goc || "").toLowerCase().trim();
+  const a = String(dapAn || "").toLowerCase().trim();
+  if (!g || !a || g === a) return "goc";
+  if (a === _themS(g)) return "s";
+  if (a === _themEd(g)) return "ed";
+  if (a === _themIng(g)) return "ing";
+  // Bất quy tắc (go → went): không suy ra được luật để áp cho từ khác, nhưng đây
+  // vẫn là dạng quá khứ, nên chia -ed cho các phương án nhiễu là hợp lý nhất.
+  if ((IRREG_V[g] || []).includes(a)) return "ed";
+  return "khac";        // không nhận ra → giữ nguyên dạng gốc cho mọi phương án
+}
+function chiaTheoDang(w, dang) {
+  const x = String(w || "").toLowerCase().trim();
+  return dang === "s" ? _themS(x) : dang === "ed" ? _themEd(x) : dang === "ing" ? _themIng(x) : x;
+}
+// Phương án nhiễu CÙNG DẠNG với đáp án.
+// ⚠️ Chỉ chia dạng cho từ CÓ NGHĨA ĐỘNG TỪ. Chia "speech" thành "speeched" là tạo
+// ra một từ không tồn tại — nhìn phát biết sai ngay, còn tệ hơn cả lỗi ban đầu.
+// Không đủ động từ trong bộ thì phần còn lại để nguyên dạng gốc, đúng như PG chốt
+// ("nếu không tốt nhất là cho bản từ gốc hết").
+function nhieuCungDang(w, allWords, dang) {
+  const khac = shuffle((allWords || []).filter(x => x.id !== w.id));
+  if (dang === "goc" || dang === "khac") return khac.map(x => x.term).slice(0, 3);
+  const laDongTu = x => (x.word_senses || [])
+    .some(se => /^v/i.test(String(se.part_of_speech || "").trim()));
+  return [...khac.filter(laDongTu).map(x => chiaTheoDang(x.term, dang)),
+          ...khac.filter(x => !laDongTu(x)).map(x => x.term)].slice(0, 3);
+}
+
 function inflectForms(word) {
   const w = String(word).toLowerCase().trim();
   const set = new Set([w]);
