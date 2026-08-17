@@ -893,7 +893,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
       throw error;   // lỗi thật (mất mạng, sai kiểu dữ liệu...) thì phải báo lên
     }
   }
-  if (!isFirst) return;
+  if (!isFirst) return { tuMoi: false };   // lượt 2-3 trong ngày: không đổi bậc, không đếm
 
   // Chỉ lượt ĐẦU NGÀY mới làm đổi bậc nhớ.
   // Dùng upsert thay cho select-rồi-insert, vì hai lượt song song có thể cùng
@@ -911,8 +911,12 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
         .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
       st = again;
     }
-    if (!st) return;
+    if (!st) return { tuMoi: false };
   }
+  // ⚠️ ĐỌC TRƯỚC KHI GHI ĐÈ. last_result_date chỉ được đặt ở đúng lệnh update phía
+  // dưới, nên nó rỗng nghĩa là từ này CHƯA TỪNG được trả lời lần nào. Dùng để đếm
+  // "từ mới học trong tuần" (mốc khuyến nghị 45/60 từ) mà không phải hỏi lại CSDL.
+  const chuaTungTraLoi = !st.last_result_date;
   const upd = applyFirstOfDay(cfg, st, result === "correct");
   // auto_qua_han: false — em vừa thực sự trả lời, từ này thôi là "máy đẩy" và
   // quay về mọi luật bình thường. Đặt ở đây (nơi DUY NHẤT ghi kết quả) để không
@@ -922,6 +926,9 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at,
     auto_qua_han: false
   }).eq("id", st.id);
+  // Chỉ tính là "vừa học xong một từ mới" khi từ THẬT SỰ lên bậc ≥ 1. Trả lời sai
+  // lần đầu thì bậc vẫn 0 — em chưa học được từ nào cả, không được cộng vào mốc.
+  return { tuMoi: chuaTungTraLoi && (upd.stage || 0) >= 1 };
 }
 
 async function advanceSession(session) {
@@ -938,9 +945,11 @@ async function advanceSession(session) {
 
 // Câu trắc nghiệm: 1 từ / câu
 async function submitAnswer(studentId, session, item, result) {
-  await recordAttempt(studentId, session.id, item.word_id,
-                      item.question_id || null, item.kind, result);
-  return advanceSession(session);
+  const kq = await recordAttempt(studentId, session.id, item.word_id,
+                                 item.question_id || null, item.kind, result);
+  // soTuMoi đi kèm để trang học sinh cộng vào mốc 45/60 từ mới mỗi tuần mà không
+  // phải hỏi lại CSDL sau từng câu.
+  return { ...await advanceSession(session), soTuMoi: kq?.tuMoi ? 1 : 0 };
 }
 
 // Nhóm nối từ: nhiều từ / câu — perWordResults: {word_id: 'correct'|'wrong'}
@@ -954,18 +963,19 @@ async function submitAnswer(studentId, session, item, result) {
 // nên dùng Set để không ghi lặp cùng một từ.
 async function submitMatchingGroup(studentId, session, item, perWordResults) {
   const daGhi = new Set();
-  let ok = 0, loiCuoi = null;
+  let ok = 0, loiCuoi = null, soTuMoi = 0;
   for (const p of item.group) {
     if (daGhi.has(p.word_id)) continue;
     daGhi.add(p.word_id);
     try {
-      await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
-                          perWordResults[p.word_id] || "wrong");
+      const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
+                                     perWordResults[p.word_id] || "wrong");
+      if (kq?.tuMoi) soTuMoi++;           // một câu nối từ có thể làm nhiều từ cùng lên bậc
       ok++;
     } catch (e) { loiCuoi = e; }
   }
   if (!ok && loiCuoi) throw loiCuoi;      // không ghi được gì → cho làm lại
-  return advanceSession(session);
+  return { ...await advanceSession(session), soTuMoi };
 }
 
 async function sessionResults(studentId, sessionId) {
@@ -1651,11 +1661,84 @@ async function saveFlashcardState(session, index, marks, completed) {
 function localDateStr(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
+// ============================================================
+// ĐẾM TỪ MỚI HỌC TRONG TUẦN — cho hai mốc khuyến nghị (PG chốt 08/2026)
+// ============================================================
+// Tuần bắt đầu THỨ HAI, để dễ đối chiếu với nhịp giao bài (giao thứ 4-5, hạn CN).
+//
+// Mốc 45: nhắc lần một — "không nên học thêm nữa".
+// Mốc 60: nhắc lần hai, mạnh hơn — học thêm vừa không hiệu quả vừa làm phần ôn
+// tập dày lên. KHÔNG CẤM em học, chỉ bắt chờ 3 giây trước khi bấm được.
+const MOC_TU_MOI_1 = 45;
+const MOC_TU_MOI_2 = 60;
+
+function ngayThuHaiTuanNay(d = new Date()) {
+  const x = new Date(d);
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));   // getDay: CN=0 → đổi về thứ 2 = 0
+  return localDateStr(x);
+}
+
+// "Từ mới học trong tuần" = từ LÊN BẬC ≥ 1 trong tuần này và trước tuần này em
+// CHƯA từng trả lời nó lần nào.
+//
+// Vì sao lấy is_first_of_day + correct: bậc chỉ tăng ở lượt đầu ngày trả lời đúng
+// (xem applyFirstOfDay). Lọc sẵn ở CSDL thì khỏi phải hỏi thêm bảng srs_states.
+//
+// Vì sao phải có truy vấn thứ hai: một từ em học từ tháng trước, tuần này ôn lại
+// và trả lời đúng, cũng khớp truy vấn đầu — nhưng nó KHÔNG phải từ mới.
+async function demTuMoiTuanNay(studentId) {
+  const moc = ngayThuHaiTuanNay() + "T00:00:00";
+  const trongTuan = await fetchAll(() => sb.from("question_attempts").select("word_id")
+    .eq("student_id", studentId).eq("is_first_of_day", true).eq("result", "correct")
+    .gte("answered_at", moc).order("word_id"));
+  const ids = [...new Set((trongTuan || []).map(a => a.word_id).filter(Boolean))];
+  if (!ids.length) return 0;
+  // ⚠️ CẮT LÔ. PostgREST nhét cả danh sách mã vào URL; một em chăm có thể chạm
+  // vài trăm từ một tuần, quá dài là máy chủ từ chối và fetchAll trả MẢNG RỖNG —
+  // lúc đó mọi từ đều bị coi là mới và em bị nhắc oan. Đã gặp đúng lỗi này ở
+  // getSetStats (08/2026).
+  const cu = new Set();
+  for (let i = 0; i < ids.length; i += 80) {
+    const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id")
+      .eq("student_id", studentId).lt("answered_at", moc)
+      .in("word_id", ids.slice(i, i + 80)).order("word_id"));
+    (truoc || []).forEach(a => cu.add(a.word_id));
+  }
+  return ids.filter(id => !cu.has(id)).length;
+}
+
+// ============================================================
+// NGÀY RẢNH — vào web mà hôm đó không có từ nào cần ôn (PG chốt 08/2026)
+// ============================================================
+// Em chăm và ít từ thì có ngày lịch ôn trống trơn. Chỉ đếm theo bảng trả lời thì
+// ngày đó thành ngày NGHỈ: chuỗi ngày học đứt, biểu đồ để trống — em vào đều mà
+// bị phạt. Ghi lại một dòng 'visit' để những ngày như thế vẫn được tính.
+//
+// ⚠️ Chỉ ghi khi THẬT SỰ không có việc. Ghi cả ngày em có từ cần ôn mà bỏ không
+// làm thì thành ra khen em vì đã mở web rồi tắt đi.
+async function ghiNgayRanh(studentId) {
+  const { error } = await sb.from("study_sessions")
+    .insert({ student_id: studentId, kind: "visit", session_date: todayStr() });
+  // 23505 = đã có dòng của hôm nay (chỉ mục uq_visit_moi_ngay) → đúng như mong đợi.
+  // 23514/42703 = chưa chạy V10 → im lặng bỏ qua, không được làm hỏng trang chủ
+  // chỉ vì một con số động viên.
+  if (error && !/duplicate|unique|23505/i.test(error.code + error.message)) return false;
+  return true;
+}
+async function layNgayRanh(studentId, tuNgay) {
+  const data = await fetchAll(() => sb.from("study_sessions").select("session_date")
+    .eq("student_id", studentId).eq("kind", "visit").gte("session_date", tuNgay).order("session_date"));
+  return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
+}
+
 async function getStudentActivity(studentId, nDays = 91) {
   const since = new Date(Date.now() - nDays * 864e5).toISOString();
-  const data = await fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
-    .eq("student_id", studentId).gte("answered_at", since)
-    .order("answered_at", { ascending: false }).order("id"));
+  const [data, ngayRanh] = await Promise.all([
+    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
+      .eq("student_id", studentId).gte("answered_at", since)
+      .order("answered_at", { ascending: false }).order("id")),
+    layNgayRanh(studentId, localDateStr(new Date(Date.now() - nDays * 864e5)))
+  ]);
   const days = new Set(), byDay = {}, todayWords = new Set();
   const today = todayStr();
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -1667,6 +1750,10 @@ async function getStudentActivity(studentId, nDays = 91) {
     if (d === today) { todayCount++; if (a.word_id) todayWords.add(a.word_id); }
     if (a.answered_at >= week) { t7++; if (a.result === "correct") c7++; }
   });
+  // Ngày rảnh đứng ngang hàng với ngày có làm bài khi tính CHUỖI — đó là cả điểm
+  // của nó. Nhưng KHÔNG cộng vào byDay: biểu đồ vẫn phải cho thấy hôm đó em không
+  // làm câu nào, chỉ là không bị coi là nghỉ.
+  ngayRanh.forEach(d => days.add(d));
   let streak = 0;
   const cur = new Date();
   if (!days.has(today)) cur.setDate(cur.getDate() - 1);
@@ -1682,7 +1769,7 @@ async function getStudentActivity(studentId, nDays = 91) {
   });
   return { streak, bestStreak: best, todayCount,
            todayWords: todayWords.size, todayWordIds: [...todayWords],
-           byDay, week: { total: t7, correct: c7 } };
+           byDay, ngayRanh, week: { total: t7, correct: c7 } };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
@@ -2049,13 +2136,19 @@ async function activitySeries(studentIds, nDays) {
     q = Array.isArray(studentIds) ? q.in("student_id", studentIds) : q.eq("student_id", studentIds);
     return q.order("id");
   });
+  // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
+  // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
+  const ranhSet = Array.isArray(studentIds) ? new Set() : await layNgayRanh(studentIds, days[0]);
   const cnt = {}, cor = {};
   days.forEach(d => { cnt[d] = 0; cor[d] = 0; });
   (data || []).forEach(a => {
     const d = localDateStr(new Date(a.answered_at));
     if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; }
   });
-  return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]), acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null) };
+  return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]),
+           acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null),
+           // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn
+           ranh: days.map(d => ranhSet.has(d) && !cnt[d]) };
 }
 // ============================================================
 // KHỐI BIỂU ĐỒ V4 — dễ đọc: KPI có nhãn rõ nghĩa + biểu đồ có trục,
@@ -2127,12 +2220,15 @@ function actEmpty(ico, msg) {
 function chartKpis(series, opts = {}) {
   const n = series.days.length;
   const total = _sum(series.count), corr = _sum(series.correct);
-  const activeDays = series.count.filter(c => c > 0).length;
+  // Ngày rảnh (vào web mà không có từ nào cần ôn) tính là ngày CÓ HỌC — nếu không
+  // thì em chăm và ít từ bị đứt chuỗi vì một ngày web không giao việc gì.
+  const coHoc = i => series.count[i] > 0 || !!series.ranh?.[i];
+  const activeDays = series.days.filter((_, i) => coHoc(i)).length;
   const acc = total ? Math.round(corr / total * 100) : 0;
   const avg = activeDays ? Math.round(total / activeDays) : 0;
   // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
   let streak = 0;
-  for (let i = n - 1; i >= 0; i--) { if (series.count[i] > 0) streak++; else if (i === n - 1) continue; else break; }
+  for (let i = n - 1; i >= 0; i--) { if (coHoc(i)) streak++; else if (i === n - 1) continue; else break; }
   // xu hướng: nửa kỳ sau so với nửa kỳ trước
   const h = Math.floor(n / 2);
   const p1 = _sum(series.count.slice(0, h)), p2 = _sum(series.count.slice(h));
@@ -2212,6 +2308,11 @@ function chartSvg(series, opts = {}) {
     const y = yC(c), bh = Math.max(2, padT + ih - y);
     return `<rect class="ch-bar" x="${x(i) + bw * barX}" y="${y}" width="${bw * barW}" height="${bh}" rx="3"></rect>`;
   }).join("");
+  // Ngày rảnh: một gạch nhỏ sát đáy thay cho cột. Không vẽ cột giả cao lên — đó là
+  // nói dối rằng em có làm bài; chỉ cần đủ để mắt thấy "hôm đó không phải ngày nghỉ".
+  const dauRanh = (series.ranh || []).map((r, i) => !r ? "" :
+    `<rect class="ch-ranh" x="${x(i) + bw * 0.28}" y="${padT + ih - 4}" width="${bw * 0.44}" height="4" rx="2">
+       <title>Hôm đó không có từ nào cần ôn — vẫn tính là ngày có học</title></rect>`).join("");
   const barNums = wide ? series.count.map((c, i) => !c ? "" :
     `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 5}" text-anchor="middle">${c}</text>`).join("") : "";
 
@@ -2251,7 +2352,7 @@ function chartSvg(series, opts = {}) {
 
   // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
   return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img">
-      ${bg}${grid}${bars}${barNums}${line}${dots}${labels}${hits}
+      ${bg}${grid}${dauRanh}${bars}${barNums}${line}${dots}${labels}${hits}
     </svg></div>
     <div class="ch-legend">
       <span><i class="lg-bar"></i> Số câu làm trong ngày <span class="muted">(trục trái)</span></span>

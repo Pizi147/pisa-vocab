@@ -282,7 +282,8 @@
       const today = todayStr(), soon = addDaysStr(3);
       const [setStats, act] = await Promise.all([
         getSetStats(student.id, mySets.map(s => s.id)),
-        getStudentActivity(student.id)
+        getStudentActivity(student.id),
+        napTuMoiTuan()          // nạp mốc 45/60 cùng lúc, không nối tiếp cho chậm trang
       ]);
       // lời chào + ô chỉ số nhanh
       const hr = new Date().getHours();
@@ -411,6 +412,30 @@
       }
       document.getElementById("sets-list").innerHTML = html || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
 
+      // ---- ÔN XONG RỒI THÌ LÀM GÌ TIẾP? ----
+      //
+      // ⚠️ KHÔNG neo vào "bộ giao gần nhất" hay NGÀY GIAO. PG giao thứ 4-5, hạn Chủ
+      // nhật, nhưng có tuần sớm hơn hoặc muộn hơn; quá hạn thì từ chưa học bị máy
+      // đẩy lên bậc 1 nên bộ TRÔNG như đã học xong. Neo vào ngày giao là tuần nào
+      // PG bận thì em bị chỉ nhầm sang bộ cũ.
+      //
+      // Neo vào thứ duy nhất luôn đúng: bộ ĐƯỢC GIAO mà CÒN TỪ CHƯA HỌC XONG.
+      // Còn việc thì chỉ thẳng sang đó, hết việc thì khen và mời ôn lại — không
+      // cần biết bộ được giao hôm nào. Em muốn học lại bộ giao từ tuần trước cũng
+      // vào đúng chỗ đó, nên không phải phân biệt "bộ tuần này" với "bộ tuần trước".
+      //
+      // Tính ở đây vì mySets/setStats chỉ có trong showHome; renderReviewBuckets
+      // (nơi vẽ nút) không thấy chúng, nên truyền qua biến dùng chung.
+      {
+        const boGiao = mySets.filter(s2 => (s2._via === "personal" || s2._via === "class")
+          && (setStats[s2.id]?.unfinished || 0) > 0);
+        _giaoConViec = {
+          so: boGiao.reduce((a, s2) => a + (setStats[s2.id]?.unfinished || 0), 0),
+          // mySets đã sắp hạn gần nhất lên trước nên phần tử đầu là bộ gấp nhất
+          boDau: boGiao[0]?.id || null
+        };
+      }
+
       // khu Ôn tập — theo mục (hôm nay / quá hạn 1 / quá hạn 2)
       await renderReviewBuckets();
     }
@@ -437,9 +462,96 @@
       return _bucketsDangTai;
     }
     let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
+
+    // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
+    // _tuMoiTuan đếm số từ em đã học lên bậc 1 kể từ thứ Hai. Nạp một lần lúc mở
+    // trang rồi cộng dồn tại chỗ sau mỗi câu — không hỏi lại CSDL giữa buổi học,
+    // vì hộp nhắc phải bật NGAY khi em xong từ thứ 45, không được trễ một nhịp.
+    // _daNhac nhớ mốc nào đã nhắc rồi: em học tiếp tới từ 46, 47... thì thôi,
+    // nhắc lại mỗi câu là phá buổi học.
+    let _tuMoiTuan = 0, _daNhac = new Set();
+
+    async function napTuMoiTuan() {
+      try { _tuMoiTuan = await demTuMoiTuanNay(student.id); }
+      catch { _tuMoiTuan = 0; }           // hỏng thì thôi, không được chặn cả trang vì một con số nhắc nhở
+      _daNhac = new Set();
+      // Mở trang mà đã vượt mốc sẵn thì coi như đã nhắc rồi — nếu không, câu trả
+      // lời đầu tiên của buổi sau sẽ bật hộp nhắc như thể em vừa chạm mốc.
+      if (_tuMoiTuan >= MOC_TU_MOI_1) _daNhac.add(MOC_TU_MOI_1);
+      if (_tuMoiTuan >= MOC_TU_MOI_2) _daNhac.add(MOC_TU_MOI_2);
+    }
+
+    // Hộp khuyến nghị: hai nút đều CHỜ 3 GIÂY mới bấm được (PG chốt).
+    // Không cấm em học tiếp — chỉ buộc dừng đủ lâu để đọc hết câu.
+    function hopKhuyenNghi({ tieuDe, loi, nutOk, nutTiep }) {
+      return new Promise(resolve => {
+        const root = document.getElementById("modal-root");
+        const xong = v => { root.innerHTML = ""; clearInterval(dem); resolve(v); };
+        root.innerHTML = `
+          <div class="modal-back"><div class="modal">
+            <h3>${tieuDe}</h3>
+            <p style="font-size:1rem;line-height:1.6">${loi}</p>
+            <div class="dlg-actions">
+              <button data-tiep class="btn-ghost" disabled>${nutTiep}</button>
+              <button data-ok class="btn-green" disabled>${nutOk}</button>
+            </div>
+            <p class="muted" data-dem style="text-align:right;font-size:.8rem;margin:8px 0 0">Đọc kỹ nhé — còn 3 giây…</p>
+          </div></div>`;
+        let con = 3;
+        const oDem = root.querySelector("[data-dem]");
+        const dem = setInterval(() => {
+          con--;
+          if (con > 0) { oDem.textContent = `Đọc kỹ nhé — còn ${con} giây…`; return; }
+          clearInterval(dem);
+          oDem.remove();
+          root.querySelectorAll("button").forEach(b => b.disabled = false);
+        }, 1000);
+        root.querySelector("[data-ok]").onclick = () => xong(true);
+        root.querySelector("[data-tiep]").onclick = () => xong(false);
+      });
+    }
+
+    // Gọi sau MỖI câu đã ghi xong. soTuMoi có thể > 1 vì một câu nối từ ghi kết
+    // quả cho cả nhóm từ cùng lúc.
+    async function ghiNhanTuMoi(soTuMoi) {
+      if (!soTuMoi) return;
+      const truoc = _tuMoiTuan;
+      _tuMoiTuan += soTuMoi;
+      // Duyệt cả hai mốc: nối từ có thể nhảy qua mốc mà không dừng đúng ở đó.
+      for (const moc of [MOC_TU_MOI_1, MOC_TU_MOI_2]) {
+        if (_daNhac.has(moc) || truoc >= moc || _tuMoiTuan < moc) continue;
+        _daNhac.add(moc);
+        const manh = moc === MOC_TU_MOI_2;
+        const veOn = await hopKhuyenNghi({
+          tieuDe: manh ? "🛑 Học nhiều quá rồi" : "📚 Tuần này học đủ rồi",
+          loi: manh
+            ? `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b>. Học thêm nữa sẽ không hiệu quả và làm phần ôn tập dày lên rất nhiều. Ôn lại từ cũ cho chắc đã nhé.`
+            : `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> rồi. Không nên học thêm nữa. Ôn lại từ cũ cho chắc đã nhé.`,
+          nutOk: "Ok, để ôn lại", nutTiep: "Vẫn học"
+        });
+        if (veOn) { showHome(); return true; }   // dừng buổi học, đưa em về trang chủ
+      }
+      return false;
+    }
+    // _giaoConViec: bộ ĐƯỢC GIAO còn từ chưa học xong — showHome tính, khối nút và
+    // khối "Mục tiêu hôm nay" bên renderReviewBuckets dùng lại.
+    let _giaoConViec = { so: 0, boDau: null };
+    // Ôn xong rồi thì nói gì? Một chỗ duy nhất sinh câu, để nút lớn và khối Mục
+    // tiêu không bao giờ nói hai điều khác nhau về cùng một tình trạng.
+    function xongThiLamGi() {
+      // Mốc 2 (60 từ): KHEN trước rồi mới chuyển hướng — em đang chăm, đừng quát.
+      if (_tuMoiTuan >= MOC_TU_MOI_2)
+        return `🌟 Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> — gấp đôi lượng cần học! Đừng học thêm nữa, ôn lại những từ đã học sẽ chắc hơn nhiều.`;
+      if (_giaoConViec.so)
+        return `Còn <b>${_giaoConViec.so} từ</b> trong bộ được giao. Học nốt cho xong nhé!`;
+      if (_tuMoiTuan >= MOC_TU_MOI_1)
+        return `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> — đủ rồi. Ôn lại từ cũ cho chắc nhé.`;
+      return "Em đã xong bài được giao. Học thêm từ mới hoặc ôn lại cho chắc đều được.";
+    }
     function ctaGo() {
-      if (_ctaKey) startReviewUI(_ctaKey);
-      else document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (_ctaKey) return startReviewUI(_ctaKey);
+      if (_giaoConViec.boDau) return openSet(_giaoConViec.boDau);
+      document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     // BUCKET_META đã chuyển sang engine3.js: trang quản trị cũng cần đúng bộ nhãn
     // này để dựng lại màn hình em đang thấy, để hai nơi thì chữ dễ lệch nhau.
@@ -658,9 +770,22 @@
           <span class="c-go">›</span>`;
       } else {
         _ctaKey = null;
+        // NGÀY RẢNH: hôm nay web không có từ nào cần ôn. Ghi lại để chuỗi ngày học
+        // của em không bị đứt vì một ngày chính web không giao việc gì.
+        // ⚠️ Chỉ ghi ở đúng nhánh này — nhánh trên là "còn từ phải ôn", ghi ở đó
+        // là khen em vì đã mở web rồi tắt đi.
+        if (!bk.totalDue) ghiNgayRanh(student.id).catch(() => {});
         cta.className = "cta-main done";
-        cta.innerHTML = `<span class="c-ico">🎉</span>
-          <span class="c-txt"><b>Hôm nay em ôn xong rồi!</b><span>Học từ mới ở các bộ bên dưới nhé</span></span>`;
+        // Ôn xong rồi thì việc kế tiếp là BỘ ĐƯỢC GIAO — chỉ thẳng sang đó thay vì
+        // nói chung chung "các bộ bên dưới", để em khỏi tự chọn nhầm bộ ngoài.
+        cta.className = "cta-main done" + (_giaoConViec.so ? " co-viec" : "");
+        cta.innerHTML = _giaoConViec.so
+          ? `<span class="c-ico">📘</span>
+             <span class="c-txt"><b>Xong ôn tập hôm nay! Còn ${_giaoConViec.so} từ trong bộ được giao</b>
+               <span>Bấm để tới bộ được giao</span></span><span class="c-go">›</span>`
+          : `<span class="c-ico">🎉</span>
+             <span class="c-txt"><b>Hôm nay em ôn xong rồi!</b><span>${_tuMoiTuan >= MOC_TU_MOI_2
+                 ? "Tuần này học nhiều rồi — ôn lại từ cũ cho chắc nhé" : "Học từ mới ở các bộ bên dưới nhé"}</span></span>`;
       }
 
       // ---- Mục tiêu hôm nay: vòng tròn "đã ôn X/Y từ" ----
@@ -690,11 +815,7 @@
           </div>
           <div class="goal-text">
             <h3>${finished ? "🎉 Xong mục tiêu hôm nay!" : need ? "🎯 Mục tiêu hôm nay" : "👍 Hôm nay không có từ đến hạn"}</h3>
-            <p class="goal-big">${finished
-              ? "Em đã ôn hết số từ cần ôn. Học thêm từ mới ở các bộ bên dưới nhé!"
-              : need
-                ? `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMucConViec} mục ôn tập</b> nữa là xong hôm nay.`
-                : "Em có thể học từ mới hoặc ôn lại cho chắc."}</p>
+            <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMucConViec} mục ôn tập</b> nữa là xong hôm nay.`}</p>
             <div class="goal-chips">
               <span title="Số ngày học liên tiếp">⚡ <b>${_homeAct.streak}</b> ngày liền</span>
               <span title="Số câu đã làm hôm nay">✏️ <b>${_homeAct.todayCount}</b> câu</span>
@@ -948,8 +1069,8 @@
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
           <h3>ⓘ Cách học hiệu quả</h3>
-          <p><b>Làm theo thứ tự này:</b> xem <b>Flashcard</b> một lượt cho quen mặt chữ → làm <b>Bài tập</b> → hôm sau vào <b>Ôn tập</b>. Ngày nào cũng ôn thì từ mới ở lại lâu.</p>
-          <p><b>Chỉ Bài tập mới đổi lịch ôn.</b> Đúng ngay lần đầu trong ngày thì từ đó được đẩy ra xa hơn: 1 → 3 → 7 → 14 → 30 ngày. Sai thì mai gặp lại.</p>
+          <p><b>Làm theo thứ tự:</b> Flashcard → Bài tập → từ đã làm bài tập sẽ vào phần <b>Ôn tập</b> những ngày sau.</p>
+          <p><b>Chỉ làm Bài tập mới được tính là học từ và cập nhật lịch ôn.</b> Đúng ngay lần đầu trong ngày thì từ đó được đẩy ra xa hơn: 1 → 3 → 7 → 14 → 30 ngày. Sai thì mai gặp lại.</p>
           <p><b>Thanh %</b> là mức em nhớ từ đó. Chỉ lên 100% khi em trả lời đúng qua <b>nhiều ngày khác nhau</b> — làm đi làm lại trong một ngày không tính.</p>
           <button onclick="closeModal()">Đã hiểu</button>
         </div></div>`;
@@ -1690,10 +1811,14 @@
       const input = document.getElementById("type-input");
       if (input) { input.disabled = true; input.classList.add(ok ? "ok" : "bad"); }
       const btn = document.getElementById("btn-check"); if (btn) btn.disabled = true;
+      let kqGhi;
       try {
-        await submitAnswer(student.id, curSession, item, result);
+        kqGhi = await submitAnswer(student.id, curSession, item, result);
       } catch (e) { toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
       trackAnswer(ok);
+      // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
+      // nên phải dừng hẳn ở đây chứ không chạy tiếp sang câu sau.
+      if (await ghiNhanTuMoi(kqGhi?.soTuMoi)) { answering = false; return; }
       if (ok) {
         setTimeout(() => { answering = false; renderQuestion(); }, 650);
         return;
@@ -1864,10 +1989,14 @@
         if (k === item.correct) b.classList.add("correct");
         else if (k === j) b.classList.add("wrong");
       });
+      let kqGhi;
       try {
-        await submitAnswer(student.id, curSession, item, result);
+        kqGhi = await submitAnswer(student.id, curSession, item, result);
       } catch (e) { toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
       trackAnswer(ok);
+      // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
+      // nên phải dừng hẳn ở đây chứ không chạy tiếp sang câu sau.
+      if (await ghiNhanTuMoi(kqGhi?.soTuMoi)) { answering = false; return; }
       if (ok) {
         setTimeout(() => { answering = false; renderQuestion(); }, 700);
       } else {

@@ -3038,6 +3038,135 @@ HARD.unref && HARD.unref();
     return /scrollTop/.test(than) ? true : "không nhớ chỗ đang cuộn trong panel";
   });
 
+  // ================= MỐC 45/60 TỪ MỚI MỖI TUẦN (PG chốt 08/2026) =================
+  check("mốc khuyến nghị đúng 45 và 60 từ mới mỗi tuần", () => {
+    const r = S.win.eval(`JSON.stringify([MOC_TU_MOI_1, MOC_TU_MOI_2])`);
+    return r === "[45,60]" ? true : `mốc đang là ${r}, PG chốt 45 và 60`;
+  });
+  check("tuần tính từ THỨ HAI, không phải chủ nhật", () => {
+    // PG giao bài thứ 4-5 và hạn Chủ nhật, nên tuần phải cắt ở thứ Hai —
+    // cắt ở Chủ nhật là ngày hạn nộp rơi sang tuần mới, đếm sai cả cụm.
+    const r = S.win.eval(`JSON.stringify({
+      t2:  ngayThuHaiTuanNay(new Date("2026-08-17T10:00")),
+      t4:  ngayThuHaiTuanNay(new Date("2026-08-19T10:00")),
+      cn:  ngayThuHaiTuanNay(new Date("2026-08-23T23:00")),
+      t2s: ngayThuHaiTuanNay(new Date("2026-08-24T00:30")) })`);
+    const o = JSON.parse(r);
+    if (o.t2 !== "2026-08-17") return "thứ Hai phải tự trả về chính nó: " + o.t2;
+    if (o.t4 !== "2026-08-17") return "thứ Tư phải về thứ Hai cùng tuần: " + o.t4;
+    if (o.cn !== "2026-08-17") return "CHỦ NHẬT phải còn thuộc tuần cũ (ngày hạn nộp): " + o.cn;
+    return o.t2s === "2026-08-24" ? true : "thứ Hai tuần sau phải sang tuần mới: " + o.t2s;
+  });
+  check("chỉ tính là 'từ mới học' khi từ THẬT SỰ lên bậc — trả lời sai không tính", () => {
+    const m = S.src.match(/const chuaTungTraLoi[\s\S]{0,900}?return \{ tuMoi[^\n]*/);
+    if (!m) return "không tìm thấy chỗ tính cờ tuMoi trong recordAttempt";
+    if (!/chuaTungTraLoi = !st\.last_result_date/.test(m[0]))
+      return "không nhận diện 'chưa từng trả lời' bằng last_result_date";
+    // đọc cờ TRƯỚC khi ghi đè, nếu không thì lúc nào cũng thấy đã trả lời rồi
+    if (m[0].indexOf("chuaTungTraLoi") > m[0].indexOf("applyFirstOfDay"))
+      return "đọc last_result_date SAU khi đã tính bậc mới (mục 4.2)";
+    return /\(upd\.stage \|\| 0\) >= 1/.test(m[0])
+      ? true : "không kiểm tra từ đã lên bậc — trả lời sai lần đầu cũng bị đếm là đã học";
+  });
+  check("hộp nhắc mốc: hai nút phải CHỜ 3 GIÂY mới bấm được, và không cấm em học", () => {
+    const m = S.src.match(/function hopKhuyenNghi\([\s\S]*?\n    \}/);
+    if (!m) return "không có hàm hopKhuyenNghi";
+    // ⚠️ Phải soi ĐÚNG thẻ <button>, không soi mỗi chữ "disabled": dòng mở khoá
+    // `b.disabled = false` cũng chứa chữ đó, nên phép kiểm lỏng vẫn xanh dù đã gỡ
+    // hết khoá khỏi hai nút (đã dính đúng lỗi này khi phá thử).
+    if (!/<button data-tiep[^>]*\sdisabled/.test(m[0])) return "nút 'Vẫn học' bấm được ngay, không chờ 3 giây";
+    if (!/<button data-ok[^>]*\sdisabled/.test(m[0])) return "nút 'Ok' bấm được ngay, không chờ 3 giây";
+    if (!/1000/.test(m[0]) || !/con = 3/.test(m[0])) return "không đếm ngược đủ 3 giây";
+    if (!/b\.disabled = false/.test(m[0])) return "khoá nút rồi nhưng không bao giờ mở lại";
+    // PG chốt: khuyến nghị chứ KHÔNG cấm — phải luôn còn đường học tiếp.
+    // Soi thẻ nút thật, vì chữ nutTiep còn nằm trong danh sách tham số của hàm.
+    return /<button data-tiep/.test(m[0]) && /\[data-tiep\]"\)\.onclick/.test(m[0])
+      ? true : "không có nút 'Vẫn học' bấm được — thành ra cấm em học";
+  });
+  check("hộp nhắc chỉ bật MỘT LẦN mỗi mốc, không bật lại ở từng câu sau đó", () => {
+    const m = S.src.match(/async function ghiNhanTuMoi\([\s\S]*?\n    \}/);
+    if (!m) return "không có hàm ghiNhanTuMoi";
+    if (!/_daNhac\.has\(moc\)/.test(m[0])) return "không nhớ mốc đã nhắc — em học tới từ 46 lại bị nhắc nữa";
+    if (!/truoc >= moc/.test(m[0])) return "không chặn trường hợp đã vượt mốc từ trước";
+    // nối từ ghi nhiều từ một lúc nên có thể NHẢY QUA mốc, phải duyệt cả hai mốc
+    return /for \(const moc of \[MOC_TU_MOI_1, MOC_TU_MOI_2\]\)/.test(m[0])
+      ? true : "chỉ xét một mốc — câu nối từ nhảy qua 45 lên thẳng 60 sẽ lọt";
+  });
+  check("mở trang mà đã vượt mốc sẵn thì KHÔNG bật hộp ở câu đầu tiên", () => {
+    const m = S.src.match(/async function napTuMoiTuan\([\s\S]*?\n    \}/);
+    if (!m) return "không có hàm napTuMoiTuan";
+    return /_daNhac\.add\(MOC_TU_MOI_1\)[\s\S]{0,200}_daNhac\.add\(MOC_TU_MOI_2\)/.test(m[0])
+      ? true : "không đánh dấu sẵn các mốc đã vượt — câu đầu buổi sau sẽ bật hộp oan";
+  });
+  check("đếm từ mới: phải CẮT LÔ danh sách mã, không nhét cả trăm mã vào một URL", () => {
+    const m = S.src.match(/async function demTuMoiTuanNay\([\s\S]*?\n\}/);
+    if (!m) return "không có hàm demTuMoiTuanNay";
+    if (!/i \+= 80/.test(m[0])) return "không cắt lô — URL quá dài là máy chủ trả rỗng, em bị nhắc oan";
+    if (!/is_first_of_day/.test(m[0]) || !/"result", "correct"/.test(m[0]))
+      return "không lọc lượt-đầu-ngày-đúng, sẽ đếm cả từ trả lời sai";
+    return /\.lt\("answered_at"/.test(m[0])
+      ? true : "không loại từ đã học từ trước — ôn lại từ cũ cũng bị tính là từ mới";
+  });
+
+  // ================= HƯỚNG SANG BỘ ĐƯỢC GIAO (PG chốt 08/2026) =================
+  check("ôn xong thì chỉ sang BỘ ĐƯỢC GIAO, không neo vào ngày giao bài", () => {
+    const m = S.src.match(/function xongThiLamGi\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không có hàm xongThiLamGi";
+    // PG giao thứ 4-5 nhưng có tuần sớm/muộn hơn → neo vào ngày giao là chỉ nhầm bộ
+    if (/_deadline|ngayGiao|assigned_at/.test(m[0]))
+      return "có neo vào ngày giao/hạn nộp — tuần nào PG giao lệch là chỉ nhầm bộ";
+    if (!/_giaoConViec\.so/.test(m[0])) return "không dùng số từ còn nợ của bộ được giao";
+    // mốc 60 phải KHEN trước rồi mới chuyển hướng, và phải đứng TRƯỚC nhánh bộ giao
+    if (m[0].indexOf("MOC_TU_MOI_2") > m[0].indexOf("_giaoConViec.so"))
+      return "mốc 60 xét sau bộ được giao — em học quá nhiều vẫn bị giục học thêm";
+    return /gấp đôi/.test(m[0]) ? true : "chưa có lời khen ở mốc gấp đôi như PG yêu cầu";
+  });
+  check("nút lớn 'ôn xong rồi' mở thẳng bộ được giao, không chỉ cuộn xuống", () => {
+    const m = S.src.match(/function ctaGo\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được ctaGo";
+    if (!/_giaoConViec\.boDau/.test(m[0])) return "không mở bộ được giao";
+    if (m[0].indexOf("_giaoConViec.boDau") > m[0].indexOf("sets-list"))
+      return "cuộn danh sách trước, nên không bao giờ tới nhánh mở bộ được giao";
+    return /openSet\(/.test(m[0]) ? true : "không gọi openSet";
+  });
+
+  // ================= NGÀY RẢNH (PG chốt 08/2026) =================
+  check("ngày rảnh tính là ngày CÓ HỌC khi tính chuỗi ngày", () => {
+    const r = S.win.eval(`(function(){
+      const days = ["2026-08-14","2026-08-15","2026-08-16","2026-08-17"];
+      // hôm 15-16 không làm câu nào, nhưng 15 là ngày RẢNH (web không có từ nào cần ôn)
+      const co = chartKpis({ days, count: [5,0,0,3], correct: [5,0,0,3], acc: [1,null,null,1],
+                             ranh: [false,true,false,false] });
+      const khong = chartKpis({ days, count: [5,0,0,3], correct: [5,0,0,3], acc: [1,null,null,1] });
+      const lay = h => (h.match(/>(\\d+)<\\/b>\\s*<\\/?\\w[^>]*>\\s*<[^>]*>Chuỗi ngày học/) || [])[1];
+      return JSON.stringify({ co: /Chuỗi ngày học/.test(co), khong: /Chuỗi ngày học/.test(khong),
+                              khac: co !== khong });
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.co || !o.khong) return "không dựng được khối chỉ số";
+    return o.khac ? true : "có ngày rảnh hay không cũng ra cùng một kết quả — cờ ranh bị bỏ qua";
+  });
+  check("ngày rảnh KHÔNG được vẽ thành cột như ngày có làm bài", () => {
+    const m = S.src.match(/const dauRanh = [\s\S]{0,600}?\.join\(""\);/);
+    if (!m) return "biểu đồ không vẽ gì cho ngày rảnh";
+    if (!/ch-ranh/.test(m[0])) return "không dùng class riêng — trông y hệt cột số câu";
+    // phải là gạch sát đáy, không phải cột cao theo count
+    return /height="4"/.test(m[0])
+      ? true : "vẽ cột cao lên cho ngày rảnh — thành ra nói dối rằng em có làm bài";
+  });
+  check("chỉ ghi ngày rảnh khi THẬT SỰ không có từ nào cần ôn", () => {
+    if (!/ghiNgayRanh/.test(S.src)) return "trang học sinh không ghi ngày rảnh";
+    // phải nằm trong nhánh "không còn gì để ôn" và có điều kiện totalDue
+    return /if \(!bk\.totalDue\) ghiNgayRanh/.test(S.src)
+      ? true : "ghi ngày rảnh mà không kiểm tra totalDue — em mở web rồi tắt cũng được khen";
+  });
+  check("ghi ngày rảnh không được làm hỏng trang khi CHƯA chạy V10", () => {
+    const m = S.src.match(/async function ghiNgayRanh\([\s\S]*?\n\}/);
+    if (!m) return "không có hàm ghiNgayRanh";
+    return /duplicate\|unique\|23505/.test(m[0]) && /return false/.test(m[0])
+      ? true : "không nuốt lỗi trùng/thiếu cột — chưa chạy V10 là trang chủ vỡ";
+  });
+
   check("thống kê bộ: 'chưa học' lấy số đếm thật, không lấy tổng trừ đi", () => {
     // Bẫy: từ đã cho nghỉ nằm trong TỔNG nhưng không thuộc nhóm nào, nên phép trừ
     // tống hết chúng vào "chưa học". Ở đây tổng 10 mà chỉ 1 từ bậc 0 —

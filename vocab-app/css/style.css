@@ -2311,3 +2311,8 @@ html.light .cta-main.done { color: #fff; }
 @media (max-width: 720px) {
   .phim-tat { display: none; }
 }
+
+/* Ngày RẢNH trên biểu đồ: hôm đó em có vào web nhưng không có từ nào cần ôn.
+   Gạch mảnh sát đáy chứ không phải cột — vẽ cột cao lên là nói dối rằng em có
+   làm bài. Màu khác hẳn cột thường để nhìn là biết đây không phải số câu. */
+.ch-ranh { fill: var(--accent2); opacity: .55; }
