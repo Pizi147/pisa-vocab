@@ -2330,19 +2330,15 @@ html.light .cta-main.done { color: #fff; }
    CHỮ NHẤN MẠNH TRONG CÁC HỘP HƯỚNG DẪN
    ============================================================
    In đậm không đủ nổi (PG 08/2026): trên nền tối, <b> chỉ dày hơn một chút nên
-   mắt lướt qua là bỏ sót đúng chỗ quan trọng nhất. Thêm MÀU + GẠCH CHÂN MỀM.
+   mắt lướt qua là bỏ sót đúng chỗ quan trọng nhất. Đổi MÀU là đủ.
 
-   Vì sao dùng box-shadow chứ không phải text-decoration: gạch chân thường cắt
-   ngang đuôi chữ g/y/p làm chữ khó đọc; box-shadow vẽ vạch nằm HẲN dưới dòng.
-   Vì sao không tô nền cả cụm: một đoạn có 3-4 cụm nhấn mạnh, tô nền hết thành
-   loang lổ và lại chẳng cụm nào nổi. */
-.huong-dan b, .huong-dan strong {
-  color: var(--accent);
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  padding-bottom: 1px;
-}
+   ⚠️ ĐÃ THỬ THÊM GẠCH CHÂN VÀ ĐÃ BỎ (PG chốt): bốn dòng quy tắc mà dòng nào cũng
+   có một hai cụm gạch chân thì cả khối trông như một rừng link, mắt không còn
+   biết dừng ở đâu — nhấn mạnh mọi thứ tức là không nhấn mạnh gì cả.
+   Cũng không tô nền cả cụm, vì lý do y hệt. */
+.huong-dan b, .huong-dan strong { color: var(--accent); }
 /* Câu chốt của mỗi mục: nhấn bằng màu khác hẳn để phân biệt với nhấn mạnh thường */
-.huong-dan .nhan-manh { color: var(--green); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--green) 50%, transparent); }
+.huong-dan .nhan-manh { color: var(--green); }
 .huong-dan p { line-height: 1.65; }
 
 /* Bốn quy tắc học: đánh số to bên trái để em đọc theo thứ tự, không đọc nhảy cóc */
