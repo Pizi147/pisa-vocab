@@ -3099,6 +3099,33 @@ HARD.unref && HARD.unref();
     return /hopCachHocDung\(\)/.test(S.src)
       ? true : "không có đường nào mở lại hộp 4 quy tắc — xem một lần rồi thôi";
   });
+  check("hướng dẫn lần đầu nói rõ BƯỚC 2 là việc đầu tiên của em mới", () => {
+    // Bước 1 đã báo hôm nay chưa có gì để ôn, nên em mở trang chủ ra là phải biết
+    // bắt tay vào đâu. Không nói thì em đọc xong 5 bước rồi ngồi nhìn.
+    const r = S.win.eval(`BUOC_HUONG_DAN[2].noi`);
+    if (!/bắt đầu từ đây|việc đầu tiên/i.test(r))
+      return "bước 'Học bộ từ được giao' không nói đây là việc đầu tiên của em mới";
+    return /ngày mai/i.test(r)
+      ? true : "không nói từ ngày mai thì thứ tự đổi lại (ôn trước, rồi mới tới bước này)";
+  });
+  check("bước 1 KHÔNG liệt kê lại thứ tự ba mục ôn (PG bảo bỏ)", () => {
+    const r = S.win.eval(`BUOC_HUONG_DAN[1].noi`);
+    return /quá hạn 2 ngày.*quá hạn 1 ngày|Làm theo thứ tự web đưa ra/i.test(r)
+      ? "vẫn còn dòng liệt kê quá hạn 2 ngày → 1 ngày → hôm nay" : true;
+  });
+  check("nút lớn 'ôn xong rồi' KHÔNG được tự viết chữ riêng giục học từ mới", () => {
+    // PG chụp được: nút ghi "Học từ mới ở các bộ bên dưới nhé" — trái hẳn luật
+    // chốt ở v99 (hết việc thì thôi). Nó tự viết chữ thay vì lấy từ xongThiLamGi().
+    // ⚠️ Bỏ dòng chú thích trước khi soi: chú thích ở đây CÓ nhắc lại nguyên văn
+    // câu cũ để giải thích vì sao nó bị gỡ, và đó là chú thích tốt — không được
+    // tính là code còn dùng. (Đã dính đúng bẫy này hai lần: is_priority, snapOpen.)
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const m = sach.match(/cta\.innerHTML = _giaoConViec\.so[\s\S]*?;\n/);
+    if (!m) return "không đọc được nhánh nút lớn khi đã ôn xong";
+    if (/Học từ mới/.test(m[0])) return "vẫn giục em học từ mới — trái luật đã chốt";
+    return /xongThiLamGi\(\)/.test(m[0])
+      ? true : "không lấy câu từ xongThiLamGi() — hai chỗ sẽ lại nói hai kiểu";
+  });
   check("hướng dẫn lần đầu phải nói rõ NGÀY ĐẦU CHƯA CÓ phần ôn tập", () => {
     // Thứ tự hàng ngày là "ôn tập trước", nhưng ngày đầu em chưa học từ nào nên
     // mục Ôn tập trống trơn. Không nói ra thì em tưởng web hỏng.

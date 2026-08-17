@@ -2351,7 +2351,23 @@ html.light .cta-main.done { color: #fff; }
 .quy-tac .noi { align-self: center; line-height: 1.55; }
 /* Nút 🧭 ghim sang mép phải của .page-head. Không dùng hàng riêng: hàng riêng
    đẩy toàn bộ nội dung xuống và tạo một dải trống — đúng lỗi đã sửa ở nút ⓘ. */
-.page-head .nut-cach-hoc { margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap; }
+/* Nút 🧭 ghim sang mép phải của .page-head. Không dùng hàng riêng: hàng riêng
+   đẩy toàn bộ nội dung xuống và tạo một dải trống — đúng lỗi đã sửa ở nút ⓘ.
+   To hơn cỡ btn-sm (PG chốt) nhưng vẫn nowrap + flex:0 0 auto, nên nó không bao
+   giờ tự bẻ dòng; máy hẹp thì cả nút rơi xuống dòng dưới, vẫn nằm bên phải. */
+.page-head .nut-cach-hoc {
+  margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap;
+  font-size: .95rem; padding: 10px 16px; font-weight: 700;
+}
+/* ⚠️ Ở 360px, ngày (157px) + nút (167px) + khoảng cách 14px = 338px, trong khi
+   khung chỉ rộng 332px — thiếu đúng 6px nên nút rơi xuống DÒNG THỨ BA và thanh
+   tiêu đề phình lên 154px, tức là một phần năm màn hình trôi mất trước khi tới
+   nội dung. Siết khoảng cách và lề trong của nút để hai thứ về chung một dòng.
+   Vẫn to hơn cỡ btn-sm cũ (PG chốt), chỉ là không phóng thêm ở máy hẹp. */
+@media (max-width: 480px) {
+  .page-head { gap: 8px; }
+  .page-head .nut-cach-hoc { font-size: .85rem; padding: 9px 11px; }
+}
 
 /* Khối chúc mừng cuối buổi ôn: nằm NGAY trong màn hình kết quả, không phải hộp
    che màn hình (PG: "đừng quá intrusive"). Em vừa làm xong bài, chặn thêm một
