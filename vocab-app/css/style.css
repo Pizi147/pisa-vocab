@@ -2143,11 +2143,14 @@ html.light .cta-main.done { color: #fff; }
 /* Dùng cho những chỗ em chỉ có ĐÚNG hai lựa chọn: Flashcard hay Bài tập.
    Cho tràn hết chiều ngang và chia đôi — đây là việc chính của màn hình đó,
    không phải nút phụ nép một góc. Trên điện thoại xếp dọc cho dễ chạm. */
-/* Hàng chứa nút ⓘ: nằm ngay dưới hai nút lớn, đẩy về mép PHẢI để nó rõ ràng là
-   nút phụ. Kéo lề trên âm để dính sát nút Bài tập thay vì trôi lơ lửng giữa
-   khoảng trống — nhìn phải thấy ngay nó thuộc về cụm nút phía trên. */
-.hang-tro-giup { display: flex; justify-content: flex-end; margin: -12px 0 16px; }
-.hang-tro-giup .nut-tro-giup { margin: 0; font-size: .82rem; padding: 5px 10px; }
+/* Ô tìm từ và nút ⓘ ĐỨNG CHUNG MỘT HÀNG. Trước đây nút ⓘ chiếm hẳn một hàng
+   riêng phía trên, đẩy ô tìm tụt xuống và chừa một dải trống giữa hai cụm.
+   Ô tìm co giãn tới 380px, nút bị ghim sang mép phải.
+   flex-wrap: máy hẹp thì nút rơi xuống dòng dưới, vẫn nằm bên phải — không bao
+   giờ ép ô tìm bé lại tới mức không gõ nổi. */
+.hang-tim { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0 0 14px; }
+.hang-tim #set-search { flex: 1 1 220px; max-width: 380px; margin: 0; }
+.hang-tim .nut-tro-giup { flex: 0 0 auto; margin: 0 0 0 auto; font-size: .9rem; padding: 9px 14px; }
 .hai-nut-lon { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: 10px 0 18px; }
 .hai-nut-lon > button { width: 100%; margin: 0; padding: 14px 12px; font-size: 1rem; }
 @media (max-width: 560px) {
