@@ -3043,16 +3043,40 @@ HARD.unref && HARD.unref();
     const r = S.win.eval(`JSON.stringify(QUY_TAC_HOC)`);
     const q = JSON.parse(r);
     if (q.length !== 4) return `có ${q.length} quy tắc, PG chốt 4`;
-    if (!/bộ được giao/.test(q[0])) return "quy tắc 1 không nói về bộ được giao";
-    // câu 2: PG bảo BỎ chữ "quan trọng nhất", nhấn bằng vế "kể cả ngày không có bài mới"
-    if (/quan trọng nhất/.test(q[1])) return "quy tắc 2 vẫn dùng chữ 'quan trọng nhất' — PG bảo nhấn cách khác";
-    if (!/ôn tập mỗi ngày/i.test(q[1]) || !/kể cả ngày không có bài mới/.test(q[1]))
-      return "quy tắc 2 thiếu vế 'kể cả ngày không có bài mới'";
-    if (!/bộ cũ/.test(q[2])) return "quy tắc 3 không nói về ôn lại bộ cũ";
+    // ⚠️ ĐỔI KỲ VỌNG (không nới lỏng) từ v100: thứ tự phải khớp FLOW HÀNG NGÀY đã
+    // chốt — ôn tập TRƯỚC, rồi mới tới bộ được giao. Bản cũ ghi ngược.
+    if (!/Ôn tập trước/i.test(q[0])) return "quy tắc 1 không phải 'mỗi ngày vào Ôn tập trước'";
+    // PG bảo BỎ chữ "quan trọng nhất", nhấn bằng vế "kể cả ngày không có bài mới"
+    if (/quan trọng nhất/.test(q[0])) return "vẫn dùng chữ 'quan trọng nhất' — PG bảo nhấn cách khác";
+    if (!/kể cả ngày không có bài mới/.test(q[0]))
+      return "quy tắc 1 thiếu vế 'kể cả ngày không có bài mới'";
+    if (!/bộ được giao/.test(q[1])) return "quy tắc 2 không nói về học bộ được giao";
+    if (!/ôn lại/i.test(q[2]) || !/bộ đã giao/.test(q[2]))
+      return "quy tắc 3 không nói về ôn lại bộ ĐÃ GIAO";
     // câu 4: PG bảo ghi RÕ "MỖI TUẦN", và đã đổi từ "1 bộ" sang đếm theo TỪ
     if (!/MỖI TUẦN/.test(q[3])) return "quy tắc 4 chưa ghi rõ MỖI TUẦN";
     if (/1 bộ|một bộ/i.test(q[3])) return "quy tắc 4 vẫn đếm theo BỘ — PG đã đổi sang đếm theo TỪ";
     return /45 từ/.test(q[3]) ? true : "quy tắc 4 không khớp mốc 45 từ đang chạy trong code";
+  });
+  check("HAI hộp hướng dẫn phải dạy CÙNG MỘT THỨ TỰ", () => {
+    // Đây đúng là lỗi PG bắt ở v99: hộp 🧭 ghi "học xong bộ được giao trước đã",
+    // còn hướng dẫn 5 bước ghi "mỗi ngày vào Ôn tập trước". Em đọc hộp nào cũng
+    // thấy hợp lý và làm sai một trong hai. Hai chỗ cùng mô tả MỘT quy trình thì
+    // phải soi chéo nhau, không thì chúng lại trôi ra xa nhau lần nữa.
+    const r = S.win.eval(`JSON.stringify({
+      qt: QUY_TAC_HOC, bu: BUOC_HUONG_DAN.map(x => x.tieu + " " + x.noi) })`);
+    const { qt, bu } = JSON.parse(r);
+    const viTri = (ds, re) => ds.findIndex(x => re.test(x));
+    const qtOn = viTri(qt, /Ôn tập trước|ôn tập mỗi ngày/i);
+    const qtGiao = viTri(qt, /bộ được giao/i);
+    const buOn = viTri(bu, /vào Ôn tập trước/i);
+    const buGiao = viTri(bu, /Học bộ từ được giao/i);
+    if (qtOn < 0 || qtGiao < 0) return "hộp 🧭 thiếu bước ôn tập hoặc bước bộ được giao";
+    if (buOn < 0 || buGiao < 0) return "hướng dẫn 5 bước thiếu bước ôn tập hoặc bước bộ được giao";
+    if (qtOn > qtGiao) return "hộp 🧭 xếp bộ được giao TRƯỚC ôn tập — ngược flow đã chốt";
+    if (buOn > buGiao) return "hướng dẫn 5 bước xếp bộ được giao TRƯỚC ôn tập — ngược flow đã chốt";
+    return /45 từ/.test(qt.join(" ")) && /45 từ/.test(bu.join(" "))
+      ? true : "hai hộp không cùng chốt mốc 45 từ mỗi tuần";
   });
   check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, phải bấm hết mới vào được trang chủ", () => {
     const m = S.src.match(/function maybeShowGuide\(\)[\s\S]*?\n    \}/);
@@ -3109,12 +3133,19 @@ HARD.unref && HARD.unref();
     return /\.page-head \.nut-cach-hoc \{[^}]*margin: 0 0 0 auto/.test(css)
       ? true : "nút 🧭 không được ghim sang mép phải";
   });
-  check("chữ nhấn mạnh trong hướng dẫn phải nổi hơn in đậm (màu + gạch chân)", () => {
+  check("chữ nhấn mạnh trong hướng dẫn: ĐỔI MÀU, và KHÔNG gạch chân", () => {
     const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
     const m = css.match(/\.huong-dan b, \.huong-dan strong \{[^}]*\}/);
     if (!m) return "không có luật riêng cho chữ nhấn mạnh trong hộp hướng dẫn";
     if (!/color:/.test(m[0])) return "chỉ in đậm, chưa đổi màu";
-    if (!/box-shadow/.test(m[0])) return "chưa có gạch chân";
+    // ⚠️ ĐỔI KỲ VỌNG (không nới lỏng) từ v100. Trước đây phép kiểm ĐÒI gạch chân;
+    // PG chốt bỏ vì bốn dòng quy tắc mà dòng nào cũng gạch chân thì cả khối trông
+    // như một rừng link — nhấn mạnh mọi thứ tức là không nhấn mạnh gì cả.
+    const nm = css.match(/\.huong-dan \.nhan-manh \{[^}]*\}/);
+    for (const luat of [m[0], nm ? nm[0] : ""])
+      if (/box-shadow|text-decoration|border-bottom/.test(luat))
+        return "vẫn còn gạch chân — PG chốt chỉ đổi màu là đủ";
+    if (!nm || !/color:/.test(nm[0])) return "câu chốt .nhan-manh không có màu riêng";
     // và MỌI hộp hướng dẫn phải mang class đó — PG nói rõ "ở khắp mọi nơi".
     // Có luật CSS mà hộp không mang class thì luật nằm chơi, phép kiểm vẫn xanh.
     const src = S.src.replace(/^\s*\/\/.*$/gm, "");

@@ -2223,10 +2223,17 @@
     // — nhồi chung thì dài, mà dài thì em không đọc.
     //
     // Hiện TỰ ĐỘNG một lần cho em mới, sau đó chỉ hiện khi em tự bấm nút 🧭.
+    // ⚠️ BỐN CÂU NÀY PHẢI ĐÚNG THỨ TỰ FLOW HÀNG NGÀY, KHỚP VỚI BUOC_HUONG_DAN.
+    //
+    // Bản đầu ghi "học xong bộ được giao trước đã" ở câu 1 và "ôn tập mỗi ngày" ở
+    // câu 2 — ngược hẳn với flow đã chốt, và ngược luôn với hướng dẫn 5 bước cho em
+    // mới (bước 1 ở đó là "mỗi ngày vào Ôn tập trước"). Hai hộp hướng dẫn dạy em
+    // hai thứ tự khác nhau, em đọc cái nào cũng thấy hợp lý và làm sai một trong
+    // hai. Phép kiểm "hai hộp hướng dẫn phải cùng thứ tự" canh đúng chỗ này.
     const QUY_TAC_HOC = [
-      `Mỗi tuần <b>học xong bộ được giao</b> trước đã.`,
-      `Vào web <b>ôn tập mỗi ngày</b> — <span class="nhan-manh">kể cả ngày không có bài mới</span>.`,
-      `Ôn lại <b>bộ cũ</b>, nhất là bộ đã được giao.`,
+      `Mỗi ngày vào <b>Ôn tập trước</b> — <span class="nhan-manh">kể cả ngày không có bài mới</span>.`,
+      `Ôn xong mới học tiếp <b>bộ được giao</b>.`,
+      `Còn thời gian thì <b>ôn lại bộ đã giao</b> trước đó, đừng học bộ mới.`,
       `<span class="nhan-manh">MỖI TUẦN</span> chỉ nên học thêm <b>tối đa 45 từ mới</b>.`
     ];
     function hopCachHocDung() {
