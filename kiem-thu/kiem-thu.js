@@ -3092,6 +3092,54 @@ HARD.unref && HARD.unref();
       ? true : `mới ${so} hộp mang class huong-dan — cần đủ 3 (ⓘ · 🧭 · hộp nhắc mốc)`;
   });
 
+  // ============ C — CHÚC MỪNG CUỐI BUỔI ÔN (PG chốt: đừng quá intrusive) ============
+  check("cuối buổi ôn: chúc mừng NGAY TRONG màn kết quả, không phải hộp che màn hình", () => {
+    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    if (!/xong-hom-nay/.test(m[0])) return "chưa có khối chúc mừng cuối buổi ôn";
+    // PG chốt "đừng quá intrusive": không được bật thêm hộp che màn hình
+    if (/modal-back|hopKhuyenNghi|confirmBox/.test(m[0]))
+      return "dùng hộp che màn hình — PG bảo đừng quá intrusive";
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    return /\.xong-hom-nay \{/.test(css) ? true : "class .xong-hom-nay không có CSS";
+  });
+  check("chỉ chúc mừng khi ĐÃ HẾT SẠCH việc ôn hôm nay, không phải xong một mục", () => {
+    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    if (!/conPhaiOn = bkSau\.od2\.length \+ bkSau\.od1\.length \+ bkSau\.today\.length/.test(m[0]))
+      return "không đếm số từ CÒN LẠI của cả ba mục";
+    return /const khoiXong = conPhaiOn \? "" :/.test(m[0])
+      ? true : "vẫn chúc mừng khi còn mục khác chưa làm — em tưởng xong thật rồi tắt web";
+  });
+  check("số liệu ở màn kết quả phải là số SAU buổi vừa làm, không phải lúc mở web", () => {
+    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    if (!/capNhatViecTiepTheo\(statsSau\)/.test(m[0]))
+      return "không tính lại việc tiếp theo — hiện con số cũ của lúc mở trang chủ";
+    // ba truy vấn không phụ thuộc nhau thì phải hỏi CÙNG LÚC, không nối đuôi
+    return /Promise\.all\(\[[\s\S]{0,220}getSetStats/.test(m[0])
+      ? true : "hỏi nối đuôi ba lượt mạng — em phải ngồi chờ sau khi vừa làm xong bài";
+  });
+  check("nút ở khối chúc mừng: học tiếp bộ giao, nhưng quá mốc 60 thì chuyển sang ôn lại", () => {
+    const m = S.src.match(/const khoiXong = conPhaiOn[\s\S]*?<\/div>`;/);
+    if (!m) return "không đọc được khối chúc mừng";
+    if (!/_giaoConViec\.boDau/.test(m[0])) return "không chỉ sang bộ được giao";
+    // ⚠️ Vượt mốc 60 mà vẫn giục học bộ mới là mâu thuẫn với chính hộp nhắc
+    if (m[0].indexOf("MOC_TU_MOI_2") > m[0].indexOf("openSet('${_giaoConViec.boDau}')"))
+      return "xét mốc 60 SAU nhánh bộ giao — em học quá nhiều vẫn bị giục học thêm";
+    return /_boOnLai/.test(m[0]) ? true : "không có đường nào dẫn sang ôn lại bộ cũ";
+  });
+  check("bộ 'ôn lại cho chắc' phải là bộ ĐÃ HỌC HẾT mà còn nhiều từ chưa thuộc", () => {
+    const m = S.src.match(/function capNhatViecTiepTheo\([\s\S]*?\n    \}/);
+    if (!m) return "không có capNhatViecTiepTheo";
+    if (!/!x\.k\.unfinished/.test(m[0]))
+      return "chọn cả bộ chưa học hết — cái đó thuộc nhánh 'còn việc', không phải ôn lại";
+    if (!/x\.k\.mastered < x\.k\.total/.test(m[0]))
+      return "chọn cả bộ đã thuộc sạch — ôn lại chẳng thêm được gì";
+    return /\(b\.k\.total - b\.k\.mastered\) - \(a\.k\.total - a\.k\.mastered\)/.test(m[0])
+      ? true : "không ưu tiên bộ còn nhiều từ chưa thuộc nhất";
+  });
+
   // ================= MỐC 45/60 TỪ MỚI MỖI TUẦN (PG chốt 08/2026) =================
   check("mốc khuyến nghị đúng 45 và 60 từ mới mỗi tuần", () => {
     const r = S.win.eval(`JSON.stringify([MOC_TU_MOI_1, MOC_TU_MOI_2])`);

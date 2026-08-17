@@ -2356,3 +2356,16 @@ html.light .cta-main.done { color: #fff; }
 /* Nút 🧭 ghim sang mép phải của .page-head. Không dùng hàng riêng: hàng riêng
    đẩy toàn bộ nội dung xuống và tạo một dải trống — đúng lỗi đã sửa ở nút ⓘ. */
 .page-head .nut-cach-hoc { margin: 0 0 0 auto; flex: 0 0 auto; white-space: nowrap; }
+
+/* Khối chúc mừng cuối buổi ôn: nằm NGAY trong màn hình kết quả, không phải hộp
+   che màn hình (PG: "đừng quá intrusive"). Em vừa làm xong bài, chặn thêm một
+   hộp nữa là phiền. Viền xanh + nền nhạt để nó tách khỏi phần số liệu phía trên. */
+.xong-hom-nay {
+  margin: 18px auto 0; max-width: 460px; padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--green) 45%, var(--border));
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+}
+.xong-hom-nay b { font-size: 1.02rem; }
+.xong-hom-nay p { margin: 6px 0 12px; font-size: .92rem; }
+.xong-hom-nay button { margin: 0; }

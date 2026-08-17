@@ -433,15 +433,7 @@
       //
       // Tính ở đây vì mySets/setStats chỉ có trong showHome; renderReviewBuckets
       // (nơi vẽ nút) không thấy chúng, nên truyền qua biến dùng chung.
-      {
-        const boGiao = mySets.filter(s2 => (s2._via === "personal" || s2._via === "class")
-          && (setStats[s2.id]?.unfinished || 0) > 0);
-        _giaoConViec = {
-          so: boGiao.reduce((a, s2) => a + (setStats[s2.id]?.unfinished || 0), 0),
-          // mySets đã sắp hạn gần nhất lên trước nên phần tử đầu là bộ gấp nhất
-          boDau: boGiao[0]?.id || null
-        };
-      }
+      capNhatViecTiepTheo(setStats);
 
       // khu Ôn tập — theo mục (hôm nay / quá hạn 1 / quá hạn 2)
       await renderReviewBuckets();
@@ -542,7 +534,27 @@
     }
     // _giaoConViec: bộ ĐƯỢC GIAO còn từ chưa học xong — showHome tính, khối nút và
     // khối "Mục tiêu hôm nay" bên renderReviewBuckets dùng lại.
-    let _giaoConViec = { so: 0, boDau: null };
+    let _giaoConViec = { so: 0, boDau: null }, _boOnLai = null;
+    // Tính lại "việc tiếp theo của em" từ mySets + setStats. Gọi ở CẢ trang chủ lẫn
+    // màn hình kết thúc buổi ôn — nếu chỉ tính ở trang chủ thì con số em nhìn thấy
+    // sau buổi ôn là con số của lúc mở web, đã cũ.
+    function capNhatViecTiepTheo(setStats) {
+      const boGiao = mySets.filter(s2 => (s2._via === "personal" || s2._via === "class")
+        && (setStats[s2.id]?.unfinished || 0) > 0);
+      _giaoConViec = {
+        so: boGiao.reduce((a, s2) => a + (setStats[s2.id]?.unfinished || 0), 0),
+        // mySets đã sắp hạn gần nhất lên trước nên phần tử đầu là bộ gấp nhất
+        boDau: boGiao[0]?.id || null
+      };
+      // Bộ để ÔN LẠI khi đã hết việc: bộ em học hết từ rồi mà còn nhiều từ chưa
+      // thuộc — đó mới là chỗ ôn lại có ích. Bộ chưa học hết thì thuộc về nhánh
+      // "còn việc" ở trên, còn bộ thuộc sạch rồi thì ôn lại chẳng thêm gì.
+      const ungVien = mySets
+        .map(s2 => ({ id: s2.id, k: setStats[s2.id] }))
+        .filter(x => x.k && x.k.total && !x.k.unfinished && x.k.mastered < x.k.total);
+      ungVien.sort((a, b) => (b.k.total - b.k.mastered) - (a.k.total - a.k.mastered));
+      _boOnLai = ungVien[0]?.id || null;
+    }
     // Ôn xong rồi thì nói gì? Một chỗ duy nhất sinh câu, để nút lớn và khối Mục
     // tiêu không bao giờ nói hai điều khác nhau về cùng một tình trạng.
     function xongThiLamGi() {
@@ -2063,7 +2075,17 @@
       const roundNo = curSession.round_no || 1;
       curBuckets = null; // buộc tính lại danh sách đến hạn
       // còn từ nào đang sai không, và còn lượt làm lại không
-      const st = await reviewBucketStatus(student.id);
+      // C — CHÚC MỪNG XONG HẾT ÔN TẬP HÔM NAY (PG chốt: đừng quá intrusive).
+      // Ba việc không phụ thuộc nhau nên hỏi cùng lúc; tính lại danh sách đến hạn
+      // và tiến độ từng bộ để con số ở đây là con số SAU buổi vừa làm, không phải
+      // con số của lúc em mở web.
+      const [st, bkSau, statsSau] = await Promise.all([
+        reviewBucketStatus(student.id),
+        loadDueBuckets(student),
+        getSetStats(student.id, mySets.map(x => x.id))
+      ]);
+      capNhatViecTiepTheo(statsSau);
+      const conPhaiOn = bkSau.od2.length + bkSau.od1.length + bkSau.today.length;
       const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
       const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
       const retryBtn = (wrongN && roundsLeft > 0)
@@ -2074,6 +2096,20 @@
         : roundsLeft > 0
           ? `Còn <b>${wrongN} từ</b> em chưa đúng. Làm lại ngay cho nhớ nhé — em còn <b>${roundsLeft} lượt</b> hôm nay.`
           : `Còn ${wrongN} từ chưa đúng, nhưng em đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay. Các từ này sẽ được nhắc lại vào ngày mai.`;
+      // Chỉ chúc mừng khi ĐÃ HẾT SẠCH việc ôn hôm nay — còn mục khác chưa làm mà
+      // đã "xong hết rồi" là em tưởng thật rồi tắt web.
+      // KHÔNG dùng hộp che màn hình: em vừa làm xong bài, chặn thêm một hộp nữa là
+      // phiền. Đây là một khối nằm ngay trong màn hình kết quả, có đúng MỘT nút.
+      const khoiXong = conPhaiOn ? "" : `
+        <div class="xong-hom-nay huong-dan">
+          <b>🎉 Xong hết ôn tập hôm nay!</b>
+          <p>${xongThiLamGi()}</p>
+          ${_tuMoiTuan >= MOC_TU_MOI_2 || !_giaoConViec.boDau
+            ? (_boOnLai
+                ? `<button class="btn-green" onclick="openSet('${_boOnLai}')">🃏 Ôn lại bộ cũ cho chắc</button>`
+                : "")
+            : `<button class="btn-green" onclick="openSet('${_giaoConViec.boDau}')">📘 Học tiếp bộ được giao — ${_giaoConViec.so} từ</button>`}
+        </div>`;
       document.getElementById("session-area").innerHTML = `
         <div class="card" style="text-align:center;padding:36px">
           <h2>${wrongN ? "📋" : "🎉"} Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}</h2>
@@ -2082,9 +2118,10 @@
           <p class="muted" style="font-size:.82rem">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
           <div style="margin-top:12px">
             ${retryBtn}
-            <button class="${retryBtn ? "btn-ghost" : "btn-green"}" onclick="showHome()">Về trang chủ</button>
+            <button class="${retryBtn || khoiXong ? "btn-ghost" : "btn-green"}" onclick="showHome()">Về trang chủ</button>
             <button class="btn-ghost" onclick="openReviewFlashcards('${bucketKey}')">🃏 Xem flashcard</button>
           </div>
+          ${khoiXong}
         </div>
         <div id="recap"></div>`;
       renderRecap(curSession.id);

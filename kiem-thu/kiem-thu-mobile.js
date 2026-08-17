@@ -215,6 +215,40 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (daAn) vs.classList.add("hidden");
           return kq;
         });
+        // ---- Khối chúc mừng cuối buổi ôn ----
+        // Chỉ hiện sau khi làm xong cả buổi ôn nên không phép đo nào chạm tới.
+        // Chỗ dễ vỡ: nút có nhãn dài ("📘 Học tiếp bộ được giao — 24 từ") nằm
+        // trong một khối có max-width, ở máy 375px rất dễ tràn.
+        const xh = await page.evaluate(() => {
+          const o = document.createElement("div");
+          o.innerHTML = `
+            <div class="card" style="text-align:center;padding:36px">
+              <div class="xong-hom-nay huong-dan">
+                <b>🎉 Xong hết ôn tập hôm nay!</b>
+                <p>Còn <b>24 từ</b> trong bộ được giao. Học nốt cho xong nhé!</p>
+                <button class="btn-green">📘 Học tiếp bộ được giao — 24 từ</button>
+              </div>
+            </div>`;
+          (document.querySelector(".container") || document.body).appendChild(o);
+          const w = document.documentElement.clientWidth, ra = [];
+          o.querySelectorAll(".xong-hom-nay, .xong-hom-nay button").forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.right > w + 1 || r.left < -1)
+              ra.push((el.className || el.tagName) + " → " + Math.round(r.right) + "px");
+          });
+          const nut = o.querySelector("button").getBoundingClientRect();
+          if (nut.height < 34) ra.push(`nút cao ${Math.round(nut.height)}px, khó chạm`);
+          // chữ trong nút bị cắt bằng "…" thì em không đọc được mình sắp bấm gì
+          const b = o.querySelector("button");
+          if (b.scrollWidth > b.clientWidth + 1) ra.push("chữ trong nút bị cắt");
+          const tran = document.documentElement.scrollWidth > w + 1;
+          o.remove();
+          return { ra: [...new Set(ra)].slice(0, 3), tran };
+        });
+        ghi(`${nhan} — khối chúc mừng cuối buổi ôn không vỡ`,
+            xh.ra.length === 0 && !xh.tran,
+            xh.ra.join(" · ") + (xh.tran ? " (trang tràn ngang)" : ""));
+
         // ---- Hộp khuyến nghị mốc 45/60 từ ----
         // Hộp này chỉ bật giữa buổi làm bài nên không có đường nào để phép đo
         // thường chạm tới. Dựng thẳng markup của nó rồi đo — hai nút nằm cạnh
