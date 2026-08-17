@@ -185,6 +185,43 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         ghi(`${nhan} — khối nút/lưới dạng bài không vỡ`,
             xau.ra.length === 0 && !xau.tranNgang,
             xau.ra.join(" · ") + (xau.tranNgang ? " (trang tràn ngang)" : ""));
+
+        // ---- Hàng "ô tìm từ + nút ⓘ" ở trang chi tiết bộ ----
+        // ⚠️ Trang #view-set mặc định bị ẩn nên các phép đo phía trên KHÔNG chạm
+        // tới nó — trước khi có khối này, đổi bố cục ở đó bao nhiêu cũng vẫn 55/55.
+        // Phải bỏ .hidden rồi mới đo được bố cục thật.
+        const ht = await page.evaluate(() => {
+          const vs = document.getElementById("view-set");
+          if (!vs) return { loi: "không có #view-set" };
+          const daAn = vs.classList.contains("hidden");
+          if (daAn) vs.classList.remove("hidden");
+          const hang = vs.querySelector(".hang-tim");
+          if (!hang) { if (daAn) vs.classList.add("hidden"); return { loi: "không có hàng .hang-tim" }; }
+          const o = hang.querySelector("#set-search");
+          const nut = hang.querySelector("button");
+          const ro = o.getBoundingClientRect(), rn = nut.getBoundingClientRect();
+          const w = document.documentElement.clientWidth;
+          const kq = {
+            thoRa: [ro, rn].some(r => r.right > w + 1 || r.left < -1),
+            // đè lên nhau = hai thứ cùng hàng mà chồng chỗ của nhau
+            deNhau: !(ro.right <= rn.left + 1 || rn.right <= ro.left + 1)
+                    && !(ro.bottom <= rn.top + 1 || rn.bottom <= ro.top + 1),
+            oHep: ro.width < 150,                 // gõ không nổi
+            nutThap: rn.height < 34,              // ngón tay chạm không trúng
+            // cùng hàng thì phải chạm sang mép PHẢI; xuống dòng thì vẫn phải bên phải
+            lechTrai: rn.right < w * 0.5,
+            tranNgang: document.documentElement.scrollWidth > w + 1
+          };
+          if (daAn) vs.classList.add("hidden");
+          return kq;
+        });
+        ghi(`${nhan} — hàng "ô tìm từ + nút ⓘ" không vỡ`,
+            !ht.loi && !ht.thoRa && !ht.deNhau && !ht.oHep && !ht.nutThap && !ht.lechTrai && !ht.tranNgang,
+            [ht.loi || "", ht.thoRa ? "thò khỏi mép phải" : "", ht.deNhau ? "ô tìm và nút ⓘ đè lên nhau" : "",
+             ht.oHep ? "ô tìm bị bóp hẹp dưới 150px, gõ không nổi" : "",
+             ht.nutThap ? "nút ⓘ quá thấp để chạm" : "",
+             ht.lechTrai ? "nút ⓘ không nằm bên phải" : "",
+             ht.tranNgang ? "trang tràn ngang" : ""].filter(Boolean).join(" · "));
       }
 
       await ctx.close();

@@ -373,7 +373,10 @@ function overdueSummary(states) {
 //   i = { total, mastered, learning, due, od, odMax, pending, alert,
 //         deadline, dlOver, dlLate, unfinished }
 // ============================================================
-function setSummaryBadge(i) {
+// opt.gonHan: nơi gọi ĐÃ có badge nhỏ "🔥 N" riêng (badgeHanBo bên trang quản trị)
+// thì bỏ nhãn dài "N từ đến hạn hôm nay" đi — hai cái cùng nói một con số nằm cạnh
+// nhau chỉ làm dòng dài ra mà không thêm thông tin nào.
+function setSummaryBadge(i, opt = {}) {
   // ⚠️ "ĐÃ HỌC XONG BỘ" KHÔNG MÂU THUẪN VỚI "CÓ TỪ ĐẾN HẠN ÔN".
   //
   // Chuỗi if/else dưới đây trả về nhãn ĐẦU TIÊN khớp, mà "đến hạn ôn" đứng trước
@@ -411,7 +414,7 @@ function setSummaryBadge(i) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">⏰ ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
   }
-  if (i.due)
+  if (i.due && !opt.gonHan)
     return xong + `<span class="badge orange">🔥 ${i.due} từ đến hạn hôm nay</span>`;
   if (i.total && i.mastered >= i.total)
     return `<span class="badge green">✅ Đã thuộc cả bộ</span>`;

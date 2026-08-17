@@ -103,16 +103,14 @@
         <button class="btn-green" onclick="openFlashcardPicker()">🃏 Flashcard</button>
         <button onclick="openModePicker()">✏️ Bài tập</button>
       </div>
-      <!-- Nút ⓘ nằm SÁT DƯỚI nút Bài tập, lệch phải (PG chốt 08/2026).
-           Trước đây phần giải thích nằm ở chân màn hình flashcard — chỗ đó em chỉ
-           tới khi đã học giữa chừng, mà lúc đang lật thẻ thì không ai dừng lại đọc.
-           Ở đây em nhìn thấy nó ngay lúc quyết định "học kiểu gì", và nó nhỏ nên
-           không tranh chỗ của hai nút chính. -->
-      <div class="hang-tro-giup">
-        <button class="btn-ghost btn-sm nut-tro-giup" onclick="helpMemory()"
+      <!-- Nút ⓘ ĐỨNG CÙNG HÀNG với ô tìm từ (PG chốt 08/2026): để riêng một hàng
+           thì nó đẩy ô tìm tụt xuống và tạo một dải trống vô nghĩa giữa hai cụm.
+           Ô tìm co giãn, nút bị ghim sang mép phải bằng margin-left:auto. -->
+      <div class="hang-tim">
+        <input id="set-search" placeholder="🔎 Tìm từ, nghĩa, đồng nghĩa..." oninput="renderSetWords()">
+        <button class="btn-ghost nut-tro-giup" onclick="helpMemory()"
           data-tip="Cách chấm điểm và lịch ôn hoạt động thế nào?">ⓘ Cách học hiệu quả</button>
       </div>
-      <input id="set-search" placeholder="🔎 Tìm từ, nghĩa, đồng nghĩa..." style="max-width:380px" oninput="renderSetWords()">
       <div class="card" id="set-words"></div>
     </div>
 
@@ -950,10 +948,9 @@
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
           <h3>ⓘ Cách học hiệu quả</h3>
-          <p><b>Lịch ôn tập</b> (khi nào một từ quay lại để ôn) <b>chỉ dựa vào kết quả BÀI TẬP</b> — trả lời đúng lần đầu trong ngày thì từ đó được đẩy ra xa hơn (1 → 3 → 7 → 14 → 30 ngày); trả lời sai thì mai ôn lại.</p>
-          <p><b>Đánh giá Khó/Bình thường/Dễ trên flashcard KHÔNG làm đổi lịch ôn.</b> Nó chỉ: (1) đánh dấu em đã xem thẻ, (2) cộng nhẹ <b>+5% "mức độ nhớ" một lần duy nhất</b> để thể hiện em đã bắt đầu học, và (3) từ nào em tự đánh "Khó" sẽ được xếp lên trước trong bài tập để luyện nhiều hơn.</p>
-          <p><b>Thanh % "mức độ nhớ"</b> = 60% độ bền (khoảng cách ôn đã đạt, tối đa ở mốc 30 ngày) + 40% độ chính xác khi làm bài. Chỉ đạt 100% (Đã thuộc) khi trả lời đúng qua nhiều ngày tách biệt.</p>
-          <p><b>Nên làm gì?</b> Xem Flashcard một lượt cho quen mặt chữ, rồi làm Bài tập — chỉ Bài tập mới đẩy từ đi xa hơn trong lịch ôn. Hôm sau nhớ vào <b>Ôn tập</b> để giữ những từ đã học.</p>
+          <p><b>Làm theo thứ tự này:</b> xem <b>Flashcard</b> một lượt cho quen mặt chữ → làm <b>Bài tập</b> → hôm sau vào <b>Ôn tập</b>. Ngày nào cũng ôn thì từ mới ở lại lâu.</p>
+          <p><b>Chỉ Bài tập mới đổi lịch ôn.</b> Đúng ngay lần đầu trong ngày thì từ đó được đẩy ra xa hơn: 1 → 3 → 7 → 14 → 30 ngày. Sai thì mai gặp lại.</p>
+          <p><b>Thanh %</b> là mức em nhớ từ đó. Chỉ lên 100% khi em trả lời đúng qua <b>nhiều ngày khác nhau</b> — làm đi làm lại trong một ngày không tính.</p>
           <button onclick="closeModal()">Đã hiểu</button>
         </div></div>`;
     }

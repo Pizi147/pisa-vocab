@@ -1989,7 +1989,16 @@
       const than = document.querySelector("#panel-root .panel-than");
       if (!than) return;                // panel đã bị đóng trong lúc chờ mạng
       if (!_tonDong.tongTu) { dongPanel(); return toast("Đã xử lý hết — không còn từ nào tồn"); }
+      // ⚠️ CHỤP TRẠNG THÁI MỞ TRƯỚC KHI GHI ĐÈ innerHTML.
+      // Bảng này lồng nhiều tầng và có em 14 bộ. PG mở vài em ra so sánh rồi bấm
+      // một nút bất kỳ — vẽ lại là đóng sập hết, đang xem tới đâu mất tới đó.
+      // snapOpen/restoreOpen đã có sẵn cho trang Tiến độ, panel chỉ là quên dùng.
+      // Cuộn phải nhớ riêng: panel tự cuộn bên trong nó, không dùng cuộn của trang
+      // nên phần khôi phục window.scrollY trong restoreOpen không cứu được.
+      const snap = snapOpen(than), cuonCu = than.scrollTop;
       than.innerHTML = tdBangHtml();
+      restoreOpen(than, snap);
+      than.scrollTop = cuonCu;
       tdDongBoO();
     }
 
@@ -6060,7 +6069,9 @@
                 ${si.rs.length && si.rs.every(r => selected.has(r.id)) ? "checked" : ""}
                 title="Chọn/bỏ chọn cả bộ này">
               <b class="s-name">${esc(si.meta.title || "?")}</b>
-              <span class="s-alert">${setSummaryBadge(si.sum)}${setBlockerBadge(si.sum)}${badgeHanBo(si.rs)}</span>
+              <!-- gonHan: badgeHanBo ngay bên cạnh đã có "🔥 16" rồi, không cần
+                   thêm "🔥 16 từ đến hạn hôm nay" nói y hệt một lần nữa -->
+              <span class="s-alert">${setSummaryBadge(si.sum, { gonHan: true })}${setBlockerBadge(si.sum)}${badgeHanBo(si.rs)}</span>
               <span class="s-stat">${setSummaryStats(si.sum)}</span>
               <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
             <div style="margin-top:10px">${detail}${WORD_HEAD}${si.rs.map(wordRowHtml).join("")}</div></details>`;

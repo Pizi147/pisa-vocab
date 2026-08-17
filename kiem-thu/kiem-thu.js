@@ -2908,6 +2908,20 @@ HARD.unref && HARD.unref();
     return /29\/29/.test(chua) ? "còn 5 từ chưa học mà vẫn cho dấu tick 29/29" : true;
   });
 
+  check("dòng bộ bên quản trị KHÔNG hiện hai nhãn cùng nói một con số đến hạn", () => {
+    // Ảnh PG gửi: "✅ 30/30" + "🔥 16 từ đến hạn hôm nay" + "🔥 16" — hai cái sau
+    // là cùng một con số. badgeHanBo giữ lại (nó gọn và cùng kiểu với 🟠/🔴 quá hạn),
+    // nhãn dài phải tắt bằng gonHan.
+    const dai = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, due: 16 })`);
+    const gon = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, due: 16 }, { gonHan: true })`);
+    if (!/16 từ đến hạn/.test(dai)) return "trang học sinh mất luôn nhãn 'N từ đến hạn hôm nay'";
+    if (/16 từ đến hạn/.test(gon)) return "gonHan không tắt được nhãn dài — vẫn trùng với badge nhỏ";
+    if (!/30\/30/.test(gon)) return "bật gonHan làm mất luôn dấu tick xong bộ";
+    // và trang quản trị phải THẬT SỰ truyền gonHan vào
+    return /setSummaryBadge\(si\.sum, \{ gonHan: true \}\)/.test(A.src)
+      ? true : "dòng bộ bên quản trị chưa truyền gonHan — hai nhãn vẫn nằm cạnh nhau";
+  });
+
   check("dấu tick xong bộ: XANH khi chắc chắn đúng hạn, CAM khi hạn đã trôi qua", () => {
     // Tô xanh một bộ mà hạn đã qua và không biết em học xong ngày nào là KHEN NHẦM
     // một em nộp muộn. Trang quản trị rơi đúng vào ô "không biết" vì nó không tải
@@ -2976,6 +2990,52 @@ HARD.unref && HARD.unref();
     // và chỗ cũ dưới flashcard phải sạch
     return /Cách này ảnh hưởng thế nào/.test(S.src)
       ? "vẫn còn dòng 'Cách này ảnh hưởng thế nào?' ở chân màn hình flashcard" : true;
+  });
+  check("nút ⓘ ĐỨNG CÙNG HÀNG với ô tìm từ, không đẩy ô tìm xuống", () => {
+    const o = sd.getElementById("set-search");
+    if (!o) return "không thấy ô tìm từ";
+    const hang = o.parentElement;
+    if (!hang || !hang.classList.contains("hang-tim"))
+      return "ô tìm từ không nằm trong hàng chung với nút ⓘ";
+    const nut = hang.querySelector("button[onclick*='helpMemory']");
+    if (!nut) return "nút ⓘ không nằm cùng hàng với ô tìm từ";
+    // ô tìm phải đứng TRƯỚC nút, và nút phải bị đẩy sang mép phải
+    if (!(o.compareDocumentPosition(nut) & 4)) return "nút ⓘ đứng trước ô tìm — sai thứ tự đọc";
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const luat = css.slice(css.indexOf(".hang-tim .nut-tro-giup"));
+    if (!/margin:\s*0 0 0 auto/.test(luat.slice(0, 200)))
+      return "nút ⓘ không được ghim sang mép phải";
+    return /\.hang-tro-giup/.test(css) ? "vẫn còn luật .hang-tro-giup của bản cũ (một hàng riêng)" : true;
+  });
+  check("hướng dẫn ⓘ: ngắn, việc-cần-làm lên ĐẦU, bỏ đoạn Khó/Bình thường/Dễ", () => {
+    const m = S.src.match(/function helpMemory\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được helpMemory";
+    if (/Khó\/Bình thường\/Dễ/.test(m[0]))
+      return "vẫn còn đoạn giải thích Khó/Bình thường/Dễ — PG bảo bỏ";
+    if (/60% độ bền|40% độ chính xác/.test(m[0]))
+      return "vẫn còn công thức tính % — em học sinh không cần biết";
+    const doan = [...m[0].matchAll(/<p>([\s\S]*?)<\/p>/g)].map(x => x[1]);
+    if (doan.length > 3) return `hướng dẫn còn ${doan.length} đoạn — dài quá, tối đa 3`;
+    // Đoạn ĐẦU phải là "làm gì" chứ không phải giải thích cơ chế
+    return /Flashcard[\s\S]*Bài tập[\s\S]*Ôn tập/.test(doan[0] || "")
+      ? true : "đoạn đầu chưa nói thứ tự nên làm (Flashcard → Bài tập → Ôn tập)";
+  });
+
+  // ---- PG báo: mỗi thao tác trong bảng từ tồn đều đóng sập mọi thứ đang mở ----
+  check("bảng từ tồn: làm mới tại chỗ phải GIỮ NGUYÊN những em đang mở", () => {
+    const m = A.src.match(/async function tdLamMoiTaiCho\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được tdLamMoiTaiCho";
+    // ⚠️ Bỏ dòng chú thích trước khi so vị trí. Chú thích của hàm này CÓ nhắc
+    // "snapOpen/restoreOpen" để giải thích, mà nó nằm trên đầu hàm — soi cả chú
+    // thích thì lúc nào cũng thấy snapOpen đứng trước, và phép kiểm thứ tự thành
+    // ra không bao giờ kêu (đã dính đúng bẫy này một lần khi phá thử).
+    const than = m[0].replace(/^\s*\/\/.*$/gm, "");
+    const i = than.indexOf("snapOpen(than)"), j = than.indexOf("than.innerHTML");
+    if (i < 0) return "không chụp trạng thái mở trước khi vẽ lại — mọi em đang mở sẽ đóng sập";
+    if (i > j) return "chụp trạng thái mở SAU khi đã ghi đè innerHTML — chụp phải bản rỗng (mục 4.2)";
+    if (!/restoreOpen\(than, snap\)/.test(than)) return "chụp rồi nhưng không mở lại";
+    // panel tự cuộn bên trong nó nên restoreOpen (khôi phục window.scrollY) không cứu được
+    return /scrollTop/.test(than) ? true : "không nhớ chỗ đang cuộn trong panel";
   });
 
   check("thống kê bộ: 'chưa học' lấy số đếm thật, không lấy tổng trừ đi", () => {
