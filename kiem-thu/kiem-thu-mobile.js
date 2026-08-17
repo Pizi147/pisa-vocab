@@ -19,6 +19,10 @@ catch { console.log("⚠ Chưa cài playwright-core — bỏ qua kiểm thử gi
 
 // Các cỡ máy thật hay gặp nhất ở học sinh Việt Nam
 const MAY = [
+  // ⚠️ 360px phải có. Rất nhiều em dùng Galaxy A/S đời cũ. Trang quản trị vốn đã
+  // đo ở mốc này, nhưng TRANG HỌC SINH thì chưa — mà đây mới là trang 33 em mở
+  // hằng ngày. Thiếu nó thì mọi thứ vỡ ở đúng 360px đều lọt lưới.
+  { ten: "Android nhỏ (Galaxy A/S cũ)", rong: 360, cao: 740 },
   { ten: "iPhone SE / Android nhỏ", rong: 375, cao: 667 },
   { ten: "iPhone 14",               rong: 390, cao: 844 },
   { ten: "Android phổ thông",       rong: 412, cao: 915 }
@@ -215,6 +219,90 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (daAn) vs.classList.add("hidden");
           return kq;
         });
+        // ---- Thanh tiêu đề + nút 🧭 ở trang chủ VÀ trang Ôn tập ----
+        // ⚠️ Trước v101 bộ đo KHÔNG hề chạm tới trang chủ học sinh: khối duy nhất
+        // đo trang này là markup tự dựng ở trên. Mọi thứ thêm vào .page-head
+        // (nút 🧭, và trước đó là hàng ⓘ) đều chưa từng được đo ở khổ điện thoại.
+        const ph = await page.evaluate(() => {
+          const ra = [], w = document.documentElement.clientWidth;
+          for (const [id, ten] of [["view-home", "trang chủ"], ["view-review-hub", "Ôn tập"]]) {
+            const v = document.getElementById(id);
+            if (!v) { ra.push(ten + ": không có trang"); continue; }
+            const an = v.classList.contains("hidden");
+            if (an) v.classList.remove("hidden");
+            const head = v.querySelector(".page-head");
+            const nut = head && head.querySelector(".nut-cach-hoc");
+            if (!head || !nut) ra.push(ten + ": thiếu .page-head hoặc nút 🧭");
+            else {
+              const rh = head.getBoundingClientRect(), rn = nut.getBoundingClientRect();
+              if (rn.right > w + 1 || rn.left < -1) ra.push(ten + ": nút 🧭 thò khỏi màn hình");
+              if (rn.height < 34) ra.push(`${ten}: nút 🧭 cao ${Math.round(rn.height)}px, khó chạm`);
+              // PG chốt "to hơn nhưng đừng để lấn dòng" → chữ không được cắt bằng "…"
+              if (nut.scrollWidth > nut.clientWidth + 1) ra.push(ten + ": chữ trong nút 🧭 bị cắt");
+              // thanh tiêu đề phình quá là đẩy hết nội dung xuống dưới màn hình
+              if (rh.height > 150) ra.push(`${ten}: thanh tiêu đề cao ${Math.round(rh.height)}px`);
+              const h1 = head.querySelector("h1");
+              if (h1) {
+                const r1 = h1.getBoundingClientRect();
+                if (!(r1.right <= rn.left + 1 || rn.right <= r1.left + 1)
+                    && !(r1.bottom <= rn.top + 1 || rn.bottom <= r1.top + 1))
+                  ra.push(ten + ": nút 🧭 đè lên tiêu đề");
+              }
+            }
+            if (an) v.classList.add("hidden");
+          }
+          return { ra: [...new Set(ra)].slice(0, 4),
+                   tran: document.documentElement.scrollWidth > w + 1 };
+        });
+        ghi(`${nhan} — thanh tiêu đề + nút 🧭 (trang chủ & Ôn tập) không vỡ`,
+            ph.ra.length === 0 && !ph.tran,
+            ph.ra.join(" · ") + (ph.tran ? " (trang tràn ngang)" : ""));
+
+        // ---- Khối "Mục tiêu hôm nay" + nút lớn ----
+        // Hai khối này đổi nhiều nhất trong loạt v96-v100 (vòng tròn, câu chữ theo
+        // tình trạng, nhãn nút dài) mà chưa có phép đo nào.
+        const mt = await page.evaluate(() => {
+          const gc = document.getElementById("goal-card");
+          const cta = document.getElementById("cta-main");
+          if (!gc || !cta) return { loi: "thiếu goal-card hoặc cta-main" };
+          gc.style.display = "";
+          gc.innerHTML = `
+            <div class="goal-ring"><svg viewBox="0 0 92 92">
+              <circle class="g-bg" cx="46" cy="46" r="38"></circle>
+              <circle class="g-fg" cx="46" cy="46" r="38"></circle></svg>
+              <div class="g-num"><b>12/80</b><span>từ</span></div></div>
+            <div class="goal-text">
+              <h3>🎯 Mục tiêu hôm nay</h3>
+              <p class="goal-big">Còn <b>68 từ</b> trong <b>2 mục ôn tập</b> nữa là xong hôm nay.</p>
+              <div class="goal-chips"><span>⚡ <b>14</b> ngày liền</span>
+                <span>✏️ <b>132</b> câu</span><span>🎯 <b>86%</b> đúng</span></div>
+            </div>`;
+          cta.classList.remove("hidden");
+          cta.className = "cta-main done co-viec";
+          cta.innerHTML = `<span class="c-ico">📘</span>
+            <span class="c-txt"><b>Xong ôn tập hôm nay! Còn 24 từ trong bộ được giao</b>
+              <span>Bấm để tới bộ được giao</span></span><span class="c-go">›</span>`;
+          const w = document.documentElement.clientWidth, ra = [];
+          [gc, cta, ...gc.querySelectorAll(".goal-ring, .goal-text, .goal-chips span"),
+           ...cta.querySelectorAll(".c-txt, .c-txt b")].forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.width && (r.right > w + 1 || r.left < -1))
+              ra.push((el.className || el.tagName).split(" ")[0] + " → " + Math.round(r.right) + "px");
+          });
+          const rc = cta.getBoundingClientRect();
+          if (rc.height < 44) ra.push(`nút lớn cao ${Math.round(rc.height)}px, khó chạm`);
+          // vòng tròn không được bị bóp méo thành hình bầu dục
+          const rr = gc.querySelector(".goal-ring").getBoundingClientRect();
+          if (Math.abs(rr.width - rr.height) > 4) ra.push("vòng tròn tiến độ bị bóp méo");
+          const tran = document.documentElement.scrollWidth > w + 1;
+          gc.innerHTML = ""; gc.style.display = "none";
+          cta.innerHTML = ""; cta.className = "cta-main hidden";
+          return { ra: [...new Set(ra)].slice(0, 4), tran };
+        });
+        ghi(`${nhan} — khối "Mục tiêu hôm nay" + nút lớn không vỡ`,
+            !mt.loi && mt.ra.length === 0 && !mt.tran,
+            (mt.loi || "") + mt.ra.join(" · ") + (mt.tran ? " (trang tràn ngang)" : ""));
+
         // ---- Hướng dẫn lần đầu (nhiều bước) ----
         // Chỉ hiện đúng một lần cho em mới nên không phép đo nào chạm tới. Chỗ dễ
         // vỡ: hàng hai nút "← Quay lại" / "Tiếp →" và dãy chấm tiến trình, trong

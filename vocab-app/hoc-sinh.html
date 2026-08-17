@@ -41,7 +41,7 @@
            bằng margin-left:auto — không tạo hàng mới nên không đẩy gì xuống.
            Máy hẹp thì nó tự rơi xuống dòng dưới, vẫn bên phải. -->
       <div class="page-head"><h1 id="home-greet">Chào em</h1><span class="sub" id="home-date"></span>
-        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung()"
+        <button class="btn-ghost nut-cach-hoc" onclick="hopCachHocDung()"
           data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
 
       <!-- Mục tiêu hôm nay (đã gộp các chỉ số quan trọng nhất) -->
@@ -154,7 +154,7 @@
     <div id="view-review-hub" class="hidden">
       <div class="page-head"><h1>🔥 Ôn tập</h1>
         <span class="sub" id="rh-sub">Đang tải...</span>
-        <button class="btn-ghost btn-sm nut-cach-hoc" onclick="hopCachHocDung()"
+        <button class="btn-ghost nut-cach-hoc" onclick="hopCachHocDung()"
           data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
       <div id="rh-tong"></div>
       <div id="rh-khoi" class="rh-luoi"></div>
@@ -852,9 +852,13 @@
           ? `<span class="c-ico">📘</span>
              <span class="c-txt"><b>Xong ôn tập hôm nay! Còn ${_giaoConViec.so} từ trong bộ được giao</b>
                <span>Bấm để tới bộ được giao</span></span><span class="c-go">›</span>`
+          // ⚠️ Dòng phụ phải lấy từ xongThiLamGi() chứ không tự viết chữ riêng.
+          // Bản cũ ghi cứng "Học từ mới ở các bộ bên dưới nhé" — trái hẳn luật PG
+          // chốt ở v99 (hết việc thì thôi, không giục học thêm từ mới), và PG bắt
+          // được đúng câu này trên ảnh chụp trang chủ.
           : `<span class="c-ico">🎉</span>
-             <span class="c-txt"><b>Hôm nay em ôn xong rồi!</b><span>${_tuMoiTuan >= MOC_TU_MOI_2
-                 ? "Tuần này học nhiều rồi — ôn lại từ cũ cho chắc nhé" : "Học từ mới ở các bộ bên dưới nhé"}</span></span>`;
+             <span class="c-txt"><b>Hôm nay em ôn xong rồi!</b>
+               <span>${xongThiLamGi().replace(/<[^>]+>/g, "")}</span></span>`;
       }
 
       // ---- Mục tiêu hôm nay: vòng tròn "đã ôn X/Y từ" ----
@@ -2266,10 +2270,10 @@
               <p class="muted">Bấm <b>Tiếp →</b> để sang bước sau.</p>` },
       { ico: "📅", tieu: "Bước 1 — Mỗi ngày vào Ôn tập trước",
         noi: `<p>Việc <b>đầu tiên</b> mỗi ngày là mở mục <b>🔥 Ôn tập</b> và làm cho hết. Đây là những từ em <span class="nhan-manh">sắp quên</span> — ôn đúng ngày thì nhớ được rất lâu.</p>
-              <p>Làm theo thứ tự web đưa ra: <b>quá hạn 2 ngày → quá hạn 1 ngày → ôn hôm nay</b>.</p>
               <p class="muted">⚠️ <b>Hôm nay em chưa có gì để ôn</b> — vì chưa học từ nào cả. Học xong bài hôm nay thì <b>ngày mai</b> mục Ôn tập mới có từ.</p>` },
       { ico: "📘", tieu: "Bước 2 — Học bộ từ được giao",
-        noi: `<p>Ôn xong thì học tiếp <b>bộ từ thầy/cô giao</b>. Mỗi tuần em cần <span class="nhan-manh">học xong bộ được giao</span> trước hạn.</p>
+        noi: `<p><span class="nhan-manh">Hôm nay em bắt đầu từ đây</span> — vì chưa có gì để ôn, đây chính là việc đầu tiên của em.</p>
+              <p>Từ ngày mai, ôn xong mới tới bước này. Mỗi tuần em cần <b>học xong bộ được giao</b> trước hạn.</p>
               <p>Với mỗi bộ: xem <b>🃏 Flashcard</b> một lượt cho quen mặt chữ, rồi làm <b>✏️ Bài tập</b>.</p>
               <p class="muted">Chỉ <b>Bài tập</b> mới được tính là đã học từ và đưa từ vào lịch ôn.</p>` },
       { ico: "🔁", tieu: "Bước 3 — Còn thời gian thì ôn lại bộ cũ",
