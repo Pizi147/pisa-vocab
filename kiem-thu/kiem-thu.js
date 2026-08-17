@@ -3038,6 +3038,60 @@ HARD.unref && HARD.unref();
     return /scrollTop/.test(than) ? true : "không nhớ chỗ đang cuộn trong panel";
   });
 
+  // ================= HỘP "CÁCH HỌC ĐÚNG" — 4 QUY TẮC (PG chốt 08/2026) =================
+  check("hộp Cách học đúng có đủ 4 quy tắc, đúng nội dung PG chốt", () => {
+    const r = S.win.eval(`JSON.stringify(QUY_TAC_HOC)`);
+    const q = JSON.parse(r);
+    if (q.length !== 4) return `có ${q.length} quy tắc, PG chốt 4`;
+    if (!/bộ được giao/.test(q[0])) return "quy tắc 1 không nói về bộ được giao";
+    // câu 2: PG bảo BỎ chữ "quan trọng nhất", nhấn bằng vế "kể cả ngày không có bài mới"
+    if (/quan trọng nhất/.test(q[1])) return "quy tắc 2 vẫn dùng chữ 'quan trọng nhất' — PG bảo nhấn cách khác";
+    if (!/ôn tập mỗi ngày/i.test(q[1]) || !/kể cả ngày không có bài mới/.test(q[1]))
+      return "quy tắc 2 thiếu vế 'kể cả ngày không có bài mới'";
+    if (!/bộ cũ/.test(q[2])) return "quy tắc 3 không nói về ôn lại bộ cũ";
+    // câu 4: PG bảo ghi RÕ "MỖI TUẦN", và đã đổi từ "1 bộ" sang đếm theo TỪ
+    if (!/MỖI TUẦN/.test(q[3])) return "quy tắc 4 chưa ghi rõ MỖI TUẦN";
+    if (/1 bộ|một bộ/i.test(q[3])) return "quy tắc 4 vẫn đếm theo BỘ — PG đã đổi sang đếm theo TỪ";
+    return /45 từ/.test(q[3]) ? true : "quy tắc 4 không khớp mốc 45 từ đang chạy trong code";
+  });
+  check("hộp Cách học đúng hiện được cả khi em tự bấm, không chỉ lần đầu", () => {
+    const m = S.src.match(/function maybeShowGuide\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không có maybeShowGuide";
+    if (!/hopCachHocDung\(true\)/.test(m[0])) return "lần đầu không mở hộp 4 quy tắc";
+    // nút phải gọi hopCachHocDung(false) — gọi maybeShowGuide thì em xem một lần
+    // là localStorage nhớ rồi, bấm nút sau đó không ra gì cả
+    return /hopCachHocDung\(false\)/.test(S.src)
+      ? true : "không có đường nào mở lại hộp — xem một lần rồi thôi";
+  });
+  check("nút 🧭 có mặt ở CẢ trang chủ lẫn trang Ôn tập, và không tạo hàng riêng", () => {
+    for (const [id, ten] of [["view-home", "trang chủ"], ["view-review-hub", "trang Ôn tập"]]) {
+      const v = sd.getElementById(id);
+      if (!v) return "không tìm thấy " + ten;
+      const nut = v.querySelector("button.nut-cach-hoc");
+      if (!nut) return ten + " chưa có nút 🧭 Cách học đúng";
+      // ⚠️ Phải nằm TRONG .page-head. Để ra ngoài là thành một hàng riêng, đẩy
+      // toàn bộ nội dung xuống — đúng lỗi đã phải sửa ở nút ⓘ.
+      if (!nut.closest(".page-head")) return `nút 🧭 ở ${ten} nằm ngoài .page-head → tạo hàng riêng`;
+      if (!/hopCachHocDung/.test(nut.getAttribute("onclick") || "")) return `nút 🧭 ở ${ten} không mở hộp`;
+    }
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    return /\.page-head \.nut-cach-hoc \{[^}]*margin: 0 0 0 auto/.test(css)
+      ? true : "nút 🧭 không được ghim sang mép phải";
+  });
+  check("chữ nhấn mạnh trong hướng dẫn phải nổi hơn in đậm (màu + gạch chân)", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
+    const m = css.match(/\.huong-dan b, \.huong-dan strong \{[^}]*\}/);
+    if (!m) return "không có luật riêng cho chữ nhấn mạnh trong hộp hướng dẫn";
+    if (!/color:/.test(m[0])) return "chỉ in đậm, chưa đổi màu";
+    if (!/box-shadow/.test(m[0])) return "chưa có gạch chân";
+    // và MỌI hộp hướng dẫn phải mang class đó — PG nói rõ "ở khắp mọi nơi".
+    // Có luật CSS mà hộp không mang class thì luật nằm chơi, phép kiểm vẫn xanh.
+    const src = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const so = (src.match(/class="modal huong-dan"/g) || []).length;
+    return so >= 3
+      ? true : `mới ${so} hộp mang class huong-dan — cần đủ 3 (ⓘ · 🧭 · hộp nhắc mốc)`;
+  });
+
   // ================= MỐC 45/60 TỪ MỚI MỖI TUẦN (PG chốt 08/2026) =================
   check("mốc khuyến nghị đúng 45 và 60 từ mới mỗi tuần", () => {
     const r = S.win.eval(`JSON.stringify([MOC_TU_MOI_1, MOC_TU_MOI_2])`);
