@@ -711,31 +711,45 @@ HARD.unref && HARD.unref();
     return row && !/Lớp 8A1/.test(row.textContent)
       ? true : `dòng em vẫn lặp tên lớp: ${row && row.textContent}`;
   });
-  check("admin: nhắc riêng 1 lớp không cần tick từng em", () => {
-    A.win.eval(`acRemindClass("c1")`);
-    const ta = ad.getElementById("rm-text");
-    const ok = ta && ta.value.length > 40 && !/NaN|undefined/.test(ta.value);
-    A.win.eval(`closeModal && closeModal()`);
-    return ok ? true : "không soạn được tin cho lớp";
+  check("chức năng SOẠN TIN NHẮC HỌC đã gỡ hẳn (PG không dùng)", () => {
+    // Gỡ cả nút lẫn hàm. Còn sót một nút gọi tới hàm đã xoá là bấm vào lỗi ngay,
+    // mà lỗi kiểu đó không hiện ra cho tới đúng lúc PG bấm.
+    const sach = A.src.replace(/^\s*\/\/.*$/gm, "");
+    for (const t of ["acRemind", "remindClass", "copyRemind", "rm-text", "_quietOf"])
+      if (sach.includes(t)) return `vẫn còn dấu vết "${t}"`;
+    return /Soạn tin nhắc|📣/.test(sach) ? "vẫn còn nút soạn tin nhắc học" : true;
   });
-  // chọn học sinh rồi soạn tin
-  const picks = ad.querySelectorAll("#action-center .ac-pick");
-  check("admin: có danh sách học sinh tick chọn được", () => picks.length > 0);
-  if (picks.length) {
-    A.win.eval(`acPickAll(true)`);
-    A.win.eval(`acRemind()`);
-    await wait(200);
-    check("admin: soạn tin nhắc hàng loạt", () => {
-      const ta = ad.getElementById("rm-text");
-      return ta && ta.value.length > 40 && !/NaN|undefined/.test(ta.value);
-    });
-    A.win.eval(`closeModal()`);
-  }
+  // vẫn phải giữ được danh sách tick chọn học sinh (dùng cho việc khác)
+  check("admin: có danh sách học sinh tick chọn được",
+    () => ad.querySelectorAll("#action-center .ac-pick").length > 0);
   // đánh dấu deadline xong ngay tại chỗ
   A.errs.length = 0;
+  const srsTruoc = DB.srs_states.length;
   await A.win.eval(`acDeadlineDone("a1")`);
   await wait(400);
   check("admin: bấm 'Đánh dấu đã xong' chạy được", () => A.errs.length ? A.errs[0] && false : true);
+  check("'Đánh dấu đã xong' phải ÉP TỪ CHƯA HỌC LÊN BẬC 1 trước khi đóng bài giao", () => {
+    // ⚠️ Engine chỉ ghi dòng bậc 1 khi HỌC SINH mở web. PG bấm nút này trước khi em
+    // kịp vào là bộ rời khỏi danh sách quá hạn và mọi từ chưa học lặng lẽ biến khỏi
+    // lịch ôn — trái hẳn ý PG ("em PHẢI học, trừ khi tôi duyệt cho retire").
+    const them = DB.srs_states.slice(srsTruoc);
+    if (!them.length) return "không ghi thêm dòng nào — từ chưa học sẽ biến mất";
+    const sai = them.filter(r => (r.stage || 0) !== 1 || !r.auto_qua_han);
+    if (sai.length) return `${sai.length} dòng không ở bậc 1 hoặc thiếu cờ auto_qua_han`;
+    // ⚠️ TỪ ĐÃ DUYỆT CHO NGHỈ PHẢI ĐỂ YÊN. PG nói rõ "trừ khi tôi duyệt cho
+    // retire" — ép chúng trở lại bậc 1 là xoá sạch quyết định của chính PG.
+    const m = A.src.match(/async function epBac1TruocKhiXong\([\s\S]*?\n    \}/);
+    if (!m) return "không đọc được epBac1TruocKhiXong";
+    const than = m[0].replace(/^\s*\/\/.*$/gm, "");
+    if (!/!r\.is_retired/.test(than))
+      return "ép cả từ đã duyệt cho nghỉ — xoá mất quyết định retire của PG";
+    // và chỉ ép khi hạn ĐÃ QUA (bấm xong sớm thì không có gì để ép)
+    return /asg\.deadline >= todayStr\(\)/.test(than)
+      ? true : "ép cả khi hạn chưa tới — phạt oan bộ cả lớp đã học xong sớm";
+  });
+  // Trả bảng về đúng trạng thái trước đó: mấy dòng vừa ghi là kết quả THẬT của
+  // nút, nhưng để lại thì các phép kiểm sau đếm ra số khác.
+  DB.srs_states.length = srsTruoc;
 
   // ---- ĐO tốc độ các thao tác hàng loạt ----
   await A.win.eval(`showTab("sets")`); await wait(350);
@@ -1189,46 +1203,15 @@ HARD.unref && HARD.unref();
       return /\{ error \}/.test(m[0]) ? true : "tdBoQua không hứng error (mục 4.7)";
     }));
 
-  await check("Tổng quan: nút 'Ôn ngày mai' kéo hẹn về NGÀY MAI và không phạt bậc", () =>
-    voiTonDong(() => {
-      A.win.eval("moBangTonDong()");
-      const p = ad.querySelector("#panel-root #ac-tondong");
-      const txt = p ? p.textContent : "";
-      A.win.eval("dongPanel()");
-      if (!txt.includes("Ôn ngày mai")) return "thanh công cụ thiếu nút 'Ôn ngày mai'";
-      const m = A.src.match(/async function tdOnNgayMai\(\)[\s\S]*?\n    \}/);
-      if (!m) return "không đọc được tdOnNgayMai";
-      // Ngày mai = addDaysStr(1). Ra số khác thì nút này trùng ý với "Bỏ qua 1 tuần" —
-      // PG bấm để ĐẨY LÊN mà từ lại bị đẩy ra xa hơn.
-      if (!/addDaysStr\(1\)/.test(m[0]) || /addDaysStr\(7\)/.test(m[0]))
-        return "tdOnNgayMai không hẹn đúng vào ngày mai";
-      // Đổi lịch không phải là phạt: em chưa trả lời sai câu nào.
-      // ⭐ is_priority cũng cấm: đánh dấu ⭐ là chen ngang hàng đợi, mà PG chốt
-      // phải để luật yếu-nhất-trước quyết định suất vào buổi ôn.
-      if (/\bstage\b|is_retired|is_priority/.test(m[0]))
-        return "tdOnNgayMai có đụng bậc/bỏ từ/⭐ — nó chỉ được đổi lịch";
-      // Hàm này gọi CSDL hai lần (đọc lịch rồi mới ghi) nên phải hứng lỗi cả hai
-      // lượt — sót lượt nào là lượt đó hỏng âm thầm (mục 4.7).
-      const soLanGoi = (m[0].match(/await sb\.from\(/g) || []).length;
-      const soLanHung = (m[0].match(/error(?:\s*\}|:\s*\w+\s*\})/g) || []).length;
-      return soLanHung >= soLanGoi
-        ? true : `tdOnNgayMai gọi CSDL ${soLanGoi} lần mà chỉ hứng lỗi ${soLanHung} lần (mục 4.7)`;
-    }));
-
-  check("'Ôn ngày mai' chỉ KÉO SỚM, không bao giờ đẩy lùi lịch của từ đang quá hạn", () => {
-    // Từ trong bảng này đều đang quá hạn, và SỐ NGÀY CHỜ là tiêu chí phân xử hoà
-    // cuối cùng của xepHangOnTap. Ghi đè lịch về ngày mai làm số ngày chờ tụt về 0
-    // → từ vừa được tick lại xếp SAU những từ không ai đụng vào. Bấm nút "đẩy lên"
-    // mà bị đẩy xuống. Vì vậy chỉ được đụng từ đang hẹn XA HƠN ngày mai.
-    const m = A.src.match(/async function tdOnNgayMai\(\)[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được tdOnNgayMai";
-    if (!/\.gt\("next_review_date"/.test(m[0]))
-      return "không lọc theo lịch hiện tại — sẽ ghi đè cả từ đang quá hạn và xoá mất số ngày chờ";
-    if (/\.update\(\{[^}]*next_review_date[^}]*\}\)\s*\.in\("id", ids\)/.test(m[0]))
-      return "vẫn ghi thẳng lên cả danh sách đã tick, không dùng danh sách đã lọc";
-    return true;
+  check("nút 'Ôn ngày mai' đã gỡ — nó không bao giờ làm được gì ở bảng này", () => {
+    // Mọi từ trong bảng đều ĐANG QUÁ HẠN (chiaTuTheoTran chỉ lấy _raw >= 0), tức
+    // lịch đã ở hôm nay hoặc trước đó. Nút chỉ được kéo lịch SỚM lên, mà sớm hơn
+    // "đã tới hạn" thì không còn gì để kéo — nên lần nào bấm cũng ra đúng một câu
+    // "N từ đã nằm sẵn trong hàng chờ". PG chốt bỏ cho đỡ thừa.
+    const sach = A.src.replace(/^\s*\/\/.*$/gm, "");
+    if (sach.includes("tdOnNgayMai")) return "vẫn còn hàm/nút tdOnNgayMai";
+    return /Ôn ngày mai/.test(sach) ? "vẫn còn nút 'Ôn ngày mai'" : true;
   });
-
   check("Tiến độ: ba nhóm 'chưa học · đang học · đã thuộc' phải RỜI NHAU", () => {
     // "đang học" cũ là bậc 1-4 nên trùm luôn từ đã thuộc, còn từ bậc 5 mà nhớ kém
     // thì rơi ra ngoài cả ba nhóm. Cả hai đều làm ba số cộng lại không ra tổng.
@@ -1725,7 +1708,10 @@ HARD.unref && HARD.unref();
       const a = stageLabel({ stage: 1, auto_qua_han: true }, false);
       const b = stageLabel({ stage: 1, auto_qua_han: false }, false);
       if (/Đang học/.test(a)) return "tu may day van ghi 'Dang hoc': " + a;
-      if (!/chưa học/.test(a)) return "nhan tu may day khong ro: " + a;
+      // ⚠️ ĐỔI KỲ VỌNG từ v103: nhãn nay nói rõ NGUỒN GỐC ("nợ từ bộ trễ hạn")
+      // thay vì chỉ "chưa học" — vì "⏳ chưa học" đứng cạnh "🔥 đến hạn hôm nay"
+      // thì PG không biết hai badge đang nói về chuyện gì.
+      if (!/nợ từ bộ trễ hạn/.test(a)) return "nhan tu may day khong ro nguon goc: " + a;
       return b === "Đang học" ? "OK" : "tu binh thuong bi doi nhan: " + b;
     })()`);
     return r === "OK" ? true : r;
@@ -1778,7 +1764,7 @@ HARD.unref && HARD.unref();
     return +mCta[1] === conLai ? true
       : `nút ghi ${mCta[1]} từ nhưng vòng tròn còn ${conLai} từ — mâu thuẫn`;
   });
-  check("học sinh: thẻ bộ từ hiện hạn nộp", () => /Quá hạn|Hạn/.test(sd.getElementById("sets-list").textContent));
+  check("học sinh: thẻ bộ từ hiện hạn nộp", () => /Trễ hạn|Hạn/.test(sd.getElementById("sets-list").textContent));
   check("học sinh: ĐÃ BỎ chuông nhắc việc (trang chủ đã đủ lối vào)", () => {
     // Chuông cũ báo cả bài dở từ nhiều tuần trước và bấm vào không đi đâu.
     // Trang chủ đã có nút lớn "Ôn tập hôm nay" + vòng tròn mục tiêu + trang
@@ -2925,6 +2911,33 @@ HARD.unref && HARD.unref();
       ? true : "dòng bộ bên quản trị chưa truyền gonHan — hai nhãn vẫn nằm cạnh nhau";
   });
 
+  check("hai loại 'quá hạn' phải PHÂN BIỆT được bằng icon, không chỉ bằng chữ", () => {
+    // PG chụp: "🚨 Quá hạn 1 ngày · còn 20 từ chưa học" và "🚨 19 từ bỏ quên tới 3
+    // ngày" — cùng icon, cùng màu, chữ khác nhau nằm GIỮA câu. Phải đọc hết mới
+    // phân biệt được hai chuyện hoàn toàn khác nhau: TRỄ HẠN NỘP vs BỎ QUÊN ÔN.
+    const han = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 20, deadline: "2026-01-01", dlOver: true, dlLate: 1 })`);
+    const bq  = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 5, od: 19, odMax: 3 })`);
+    const ico = h => (h.match(/>([^\w\s<][^\s<]*)/) || [])[1] || "";
+    if (ico(han) === ico(bq)) return `hai badge vẫn cùng icon (${ico(han)})`;
+    if (!/🗓️/.test(han)) return "badge trễ hạn nộp không dùng icon lịch 🗓️";
+    if (!/💤/.test(bq)) return "badge bỏ quên ôn không dùng icon 💤";
+    // và chữ phải khác nhau NGAY TỪ ĐẦU, không phải giữa câu
+    const chu = h => (h.replace(/<[^>]+>/g, "").trim().split(/\s+/).slice(1, 3).join(" "));
+    if (chu(han) === chu(bq)) return "hai badge mở đầu bằng cùng một cụm chữ";
+    return true;
+  });
+  check("badge quá hạn phải NGẮN hơn bản cũ", () => {
+    // PG: "có cách nào thu gọn 2 badge này lại được không". Bản cũ dài 38 và 30
+    // ký tự; ở khổ hẹp chúng chiếm trọn một dòng riêng.
+    const dai = h => h.replace(/<[^>]+>/g, "").trim().length;
+    const han = dai(S.win.eval(`setSummaryBadge({ total: 30, unfinished: 20, deadline: "2026-01-01", dlOver: true, dlLate: 1 })`));
+    // unfinished > 0 để hàm KHÔNG gắn thêm chip "✅ 30/30" vào trước, nếu không
+    // là đo nhầm cả chip đó vào độ dài badge.
+    const bq  = dai(S.win.eval(`setSummaryBadge({ total: 30, unfinished: 5, od: 19, odMax: 3 })`));
+    if (han > 30) return `badge trễ hạn dài ${han} ký tự — vẫn chưa gọn`;
+    if (bq > 26) return `badge bỏ quên dài ${bq} ký tự — vẫn chưa gọn`;
+    return true;
+  });
   check("dấu tick xong bộ: XANH khi chắc chắn đúng hạn, CAM khi hạn đã trôi qua", () => {
     // Tô xanh một bộ mà hạn đã qua và không biết em học xong ngày nào là KHEN NHẦM
     // một em nộp muộn. Trang quản trị rơi đúng vào ô "không biết" vì nó không tải
