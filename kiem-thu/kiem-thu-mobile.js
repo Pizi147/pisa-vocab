@@ -162,6 +162,16 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           thu.innerHTML = `
             <div class="hai-nut-lon">
               <button class="btn-green">🃏 Flashcard</button><button>✏️ Bài tập</button></div>
+            <div class="card set-card sc-mine">
+              <div class="sc-top"><h3 class="sc-title">CP.FT130 - AUG W1</h3>
+                <span class="sc-via class">👥 Giao cho lớp</span></div>
+              <div class="sc-tags"><span class="badge red">💤 Bỏ quên 5 từ · 12n</span></div>
+              <!-- ⚠️ Badge dài nhất của thẻ bộ từ v104: "5 đang học · 21 chưa học".
+                   Dài hơn hẳn "5/26 từ đang học" cũ nên phải đo lại, nhất là ở
+                   360px nơi mỗi thẻ chỉ rộng bằng màn hình. -->
+              <p class="sc-stat"><span class="badge red sc-daHoc">5 đang học · 21 chưa học</span>
+                <span class="muted">· <b>0</b> đã thuộc</span></p>
+            </div>
             <div class="sc-acts">
               <button class="btn-sm">Vào học →</button>
               <button class="btn-sm btn-ghost sc-phu">🃏 Flashcard</button>
