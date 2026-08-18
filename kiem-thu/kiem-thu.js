@@ -3378,6 +3378,146 @@ HARD.unref && HARD.unref();
       ? true : "không ưu tiên bộ còn nhiều từ chưa thuộc nhất";
   });
 
+  // ============ TÍCH HỢP GAME — 4 mục PG chốt sau khi đọc prompt thiết kế ============
+  check("GAME KHÔNG BAO GIỜ được ghi vào lịch ôn (recordAttempt ném lỗi)", () => {
+    const m = S.src.match(/async function recordAttempt\([\s\S]*?const cfg = await loadConfig\(\);/);
+    if (!m) return "không đọc được đầu hàm recordAttempt";
+    if (!/kind === "game"/.test(m[0])) return "chưa có hàng rào chặn kind='game'";
+    // Ném lỗi chứ không lặng lẽ bỏ qua: gọi nhầm là lỗi lập trình, phải nổ ra ngay
+    if (!/throw new Error/.test(m[0]))
+      return "chỉ bỏ qua chứ không ném lỗi — gọi nhầm sẽ im lặng và ba tháng sau mới lộ";
+    // hàng rào phải đứng TRƯỚC mọi lệnh ghi
+    return m[0].indexOf("game") < m[0].indexOf("loadConfig")
+      ? true : "hàng rào đặt sau khi đã bắt đầu ghi";
+  });
+  check("chuỗi ngày học KHÔNG tính lượt chơi game", () => {
+    const m = S.src.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được getStudentActivity";
+    if (!/exercise_kind/.test(m[0])) return "không hề đọc exercise_kind — lượt game sẽ tính là ngày có học";
+    // ⚠️ phải lọc trong JS: dòng cũ có exercise_kind = NULL sẽ bị NULL <> 'game' loại oan
+    if (/\.neq\("exercise_kind"/.test(m[0]))
+      return "lọc bằng .neq() dưới SQL — dòng cũ exercise_kind NULL bị loại oan";
+    return /a\.exercise_kind === "game"/.test(m[0])
+      ? true : "không loại lượt game khi đếm ngày";
+  });
+  check("luật CHUỖI khác luật XONG BẮT BUỘC — mỗi mục có từ chỉ cần 1 lượt", () => {
+    // PG chốt riêng cho chuỗi: 1 lượt mỗi mục là đủ (dễ giữ hơn), còn xongBatBuoc
+    // vẫn đòi mục "hôm nay" đủ 3 lượt để quyết định nút lớn / lời chúc mừng.
+    const r = S.win.eval(`(function(){
+      const st = (done) => ({ inProg: {}, done, wrong: {} });
+      return JSON.stringify({
+        // cả ba mục có từ, mỗi mục 1 lượt → ĐỦ
+        du:      xongFlowToiThieu({ od2:[1], od1:[1], today:[1] }, st({ od2:1, od1:1, today:1 })),
+        // mục "hôm nay" mới 1 lượt vẫn ĐỦ cho chuỗi (khác xongBatBuoc)
+        motLuot: xongFlowToiThieu({ od2:[], od1:[], today:[1] }, st({ today:1 })),
+        // thiếu một mục → CHƯA đủ
+        thieu:   xongFlowToiThieu({ od2:[1], od1:[1], today:[1] }, st({ od2:1, today:1 })),
+        // mục rỗng thì không đòi
+        rong:    xongFlowToiThieu({ od2:[], od1:[], today:[1] }, st({ today:1 })),
+        // hôm nay không có việc gì → null (thuộc diện "ngày rảnh")
+        khong:   xongFlowToiThieu({ od2:[], od1:[], today:[] }, st({}))
+      });
+    })()`);
+    const o = JSON.parse(r);
+    const can = { du: true, motLuot: true, thieu: false, rong: true, khong: null };
+    for (const k in can) if (o[k] !== can[k]) return `${k}: ra ${o[k]}, đúng ra ${can[k]}`;
+    return true;
+  });
+  check("chuỗi: KHÔNG tính lại quá khứ, luật mới chỉ áp từ ngày đổi luật", () => {
+    // PG chốt "tính mốc mới từ hôm nay trở đi" — một em đang có 14 ngày liền không
+    // được sáng mai mở ra thấy còn 2 ngày mà chẳng hiểu vì sao.
+    const m = S.src.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được getStudentActivity";
+    if (!/d < NGAY_DOI_LUAT_CHUOI/.test(m[0]))
+      return "áp luật mới cho cả quá khứ — chuỗi của em sẽ tụt hẳn sau một đêm";
+    const moc = S.win.eval(`NGAY_DOI_LUAT_CHUOI`);
+    return /^\d{4}-\d{2}-\d{2}$/.test(moc) ? true : `mốc đổi luật không hợp lệ: ${moc}`;
+  });
+  check("dấu 'xong flow' đọc KHÔNG giới hạn ngày (để mốc 100-500 đúng)", () => {
+    const m = S.src.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được getStudentActivity";
+    if (!/layNgayXongFlow\(studentId, "2000-01-01"\)/.test(m[0]))
+      return "vẫn giới hạn ngày khi đọc dấu xong flow — mốc 100-500 không bao giờ đạt";
+    // và KHÔNG được bỏ giới hạn ở bảng câu trả lời (vài chục nghìn dòng mỗi em)
+    return /gte\("answered_at", since\)/.test(m[0])
+      ? true : "bỏ luôn giới hạn ở bảng câu trả lời — trang chủ sẽ rất chậm";
+  });
+  check("độ chính xác buổi ôn chỉ để dành cho game, KHÔNG hiện ra chỗ nào", () => {
+    const m = S.src.match(/async function doChinhXacHomNay\([\s\S]*?\n\}/);
+    if (!m) return "không có hàm doChinhXacHomNay";
+    // dùng MỌI câu được chấm trong các lượt Today, không chỉ lượt đầu ngày
+    if (/is_first_of_day/.test(m[0]))
+      return "vẫn lọc theo lượt đầu ngày — prompt yêu cầu dùng tất cả lượt bắt buộc";
+    if (!/exercise_kind !== "game"/.test(m[0])) return "không loại lượt game";
+    // ⚠️ KHÔNG được lọt vào chỗ nào hiển thị. Nếu nó xuất hiện trong hoc-sinh.html
+    // ngoài đúng một lời gọi để GHI DẤU thì tức là đã hiện ra đâu đó.
+    const goi = (S.src.match(/doChinhXacHomNay\(/g) || []).length;
+    return goi <= 2 ? true : `doChinhXacHomNay bị gọi ${goi} lần — nhiều hơn một chỗ ghi dấu`;
+  });
+  check("ghi dấu xong flow không được làm hỏng trang khi CHƯA chạy V11", () => {
+    const m = S.src.match(/async function ghiNgayXongFlow\([\s\S]*?\n\}/);
+    if (!m) return "không có hàm ghiNgayXongFlow";
+    if (!/kind: "flow"/.test(m[0])) return "không ghi đúng loại phiên 'flow'";
+    return /duplicate\|unique\|23505/.test(m[0]) && /return false/.test(m[0])
+      ? true : "không nuốt lỗi trùng/thiếu ràng buộc — chưa chạy V11 là trang vỡ";
+  });
+  check("làm xong buổi ôn PHẢI ghi dấu chuỗi (dù mục vừa làm đã rỗng)", async () => {
+    // ⚠️ Lỗi chết người nhất của phần này KHÔNG nằm trong engine3: chỉ cần ai đó
+    // xoá dòng gọi ghiDauXongFlow trong renderReviewDone là không em nào được ghi
+    // dấu nữa — chuỗi của cả lớp về 0 mà mọi test khác vẫn xanh.
+    //
+    // Vì vậy kiểm tra ở hai tầng: (1) hàm CHẠY THẬT và có ghi dấu, kể cả khi mục
+    // vừa làm xong đã rỗng đi; (2) renderReviewDone thật sự có gọi nó.
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay;
+      const gocBk = curBuckets;
+      let daGhi = null;
+      window.ghiNgayXongFlow = async (sid, sl) => { daGhi = { sid, sl }; return true; };
+      window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
+      try {
+        const st = { inProg: {}, done: { od1: 1, today: 1 }, wrong: {}, byMode: { today: [7] } };
+        // đúng cảnh thật: em vừa làm xong nên hai mục ĐÃ RỖNG
+        curBuckets = { od2: [], od1: [], today: [] };
+        await ghiDauXongFlow(st);
+        if (!daGhi) return "làm xong rồi mà KHÔNG ghi dấu — chuỗi ngày học sẽ đứt oan";
+        if (!daGhi.sl || daGhi.sl.acc !== 0.8) return "ghi dấu nhưng thiếu độ chính xác cho game";
+
+        // còn từ chưa đụng tới ở mục quá hạn 2 ngày → CHƯA được ghi
+        daGhi = null;
+        curBuckets = { od2: [{ id: 1 }], od1: [], today: [] };
+        await ghiDauXongFlow(st);
+        if (daGhi) return "còn mục quá hạn chưa làm lượt nào mà đã ghi dấu xong flow";
+
+        // hôm nay chẳng có việc gì → không ghi (đó là việc của 'ngày rảnh')
+        daGhi = null;
+        curBuckets = { od2: [], od1: [], today: [] };
+        await ghiDauXongFlow({ inProg: {}, done: {}, wrong: {}, byMode: {} });
+        if (daGhi) return "ngày không có từ nào mà vẫn ghi dấu xong flow";
+        return "OK";
+      } finally {
+        window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc;
+        curBuckets = gocBk;
+      }
+    })()`);
+    if (r !== "OK") return r;
+    // tầng 2: bỏ chú thích rồi mới soi, vì ngay trên dòng gọi có đoạn giải thích
+    // nhắc đúng những chữ này — đã bốn lần chú thích lừa được test kiểu này.
+    const m = S.src.match(/async function renderReviewDone\([\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    const sach = m[0].replace(/^\s*\/\/.*$/gm, "");
+    return /\bghiDauXongFlow\s*\(/.test(sach)
+      ? true : "renderReviewDone KHÔNG gọi ghiDauXongFlow — học xong cũng không được tính ngày";
+  });
+  check("KHÔNG đụng vào luật SRS/mức nhớ khi làm phần game", () => {
+    // Prompt nói rõ: chỉ sửa phần tích hợp, giữ nguyên rule SRS/Mastery.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const fn = eng.slice(eng.indexOf("function applyFirstOfDay"), eng.indexOf("function isMastered"));
+    for (const cam of ["game", "doChinhXacHomNay", "xongFlowToiThieu", "NGAY_DOI_LUAT_CHUOI"])
+      if (fn.includes(cam)) return `applyFirstOfDay có dính "${cam}" — đã đụng vào luật lịch ôn`;
+    const mp = eng.slice(eng.indexOf("function memoryPercentV3"), eng.indexOf("function memoryPercentV3") + 2200);
+    return /doChinhXacHomNay/.test(mp) ? "mức nhớ dùng độ chính xác của game — sai" : true;
+  });
+
   // ================= MỐC 45/60 TỪ MỚI MỖI TUẦN (PG chốt 08/2026) =================
   check("mốc khuyến nghị đúng 45 và 60 từ mới mỗi tuần", () => {
     const r = S.win.eval(`JSON.stringify([MOC_TU_MOI_1, MOC_TU_MOI_2])`);
