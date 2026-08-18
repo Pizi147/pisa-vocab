@@ -362,18 +362,30 @@
           : left <= 3 ? `<span class="badge orange">⏰ Còn ${left} ngày</span>`
           : `<span class="badge">⏰ ${fmtDate(s._deadline)}</span>`;
         // Một dòng số liệu duy nhất, ngắn gọn — bỏ hết chữ thừa
-        // Số từ đã học là thứ em nhìn đầu tiên để biết còn nợ bao nhiêu — cho hẳn
-        // thành badge có màu. CHỈ 100% mới được xanh: học 29/30 vẫn là chưa xong,
-        // tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
+        // Số từ em đã động vào là thứ em nhìn đầu tiên để biết còn nợ bao nhiêu —
+        // cho hẳn thành badge có màu. CHỈ 100% mới được xanh: đụng 29/30 vẫn là
+        // chưa xong, tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
         const daHoc = st.total - st.unfinished;
         const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
         const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
+        // ⚠️ BADGE PHẢI NÓI ĐÚNG THỨ ĐANG LÀ VẤN ĐỀ (PG chốt 08/2026).
+        //
+        // Bản cũ luôn ghi "N/M từ đang học" và tô đỏ khi N nhỏ. Nhưng "0/27 từ
+        // đang học" tô đỏ là tự mâu thuẫn: badge đỏ nghĩa là "có chuyện", mà chữ
+        // lại nói về việc đang học — trong khi chuyện thật là 27 từ CHƯA HỌC.
+        //
+        // Nay chọn chữ theo đúng tình trạng:
+        //   chưa đụng từ nào  → "27 từ chưa học"        (đỏ)
+        //   học dở            → "5 đang học · 21 chưa học" (đỏ/cam theo tỷ lệ)
+        //   đụng hết rồi      → "26 từ đang học"        (xanh)
+        // Dùng đúng bộ chữ của trang quản trị (chưa học · đang học · đã thuộc) để
+        // thầy/cô và em không đọc ra hai thứ khác nhau từ cùng một con số.
+        const chuaHoc = st.total - daHoc;
+        const chuBadge = !daHoc ? `${st.total} từ chưa học`
+          : chuaHoc ? `${daHoc} đang học · ${chuaHoc} chưa học`
+          : `${st.total} từ đang học`;
         const soLieu = st.total
-          // "ĐANG học" chứ không phải "ĐÃ học": con số này đếm từ em đã ĐỘNG VÀO
-          // (bậc ≥ 1), chưa nói gì về việc nhớ được hay chưa. Ghi "30/30 từ đã học"
-          // ngay cạnh "0 đã thuộc" là hai câu đá nhau — em đọc xong tưởng mình xong
-          // việc rồi bỏ đó. Cũng để khớp đúng chữ trang quản trị dùng (đang học).
-          ? `<span class="badge ${mauHoc} sc-daHoc">${daHoc}/${st.total} từ đang học</span>
+          ? `<span class="badge ${mauHoc} sc-daHoc">${chuBadge}</span>
              <span class="muted">· <b>${st.mastered}</b> đã thuộc</span>`
           : "chưa có từ nào";
         const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",

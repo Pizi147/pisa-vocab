@@ -2956,13 +2956,25 @@ HARD.unref && HARD.unref();
     return true;
   });
 
-  check("thẻ bộ của học sinh ghi 'đang học', không ghi 'đã học'", () => {
+  check("thẻ bộ của học sinh: badge nói ĐÚNG tình trạng, không ghi 'đã học'", () => {
     // "đã học" đứng cạnh "0 đã thuộc" là hai câu đá nhau — em đọc xong tưởng
     // mình xong việc rồi bỏ đó. Con số này chỉ đếm từ em đã ĐỘNG VÀO.
-    if (/\$\{daHoc\}\/\$\{st\.total\} từ đã học/.test(S.src))
-      return "thẻ bộ vẫn ghi 'từ đã học'";
-    return /\$\{daHoc\}\/\$\{st\.total\} từ đang học/.test(S.src)
-      ? true : "không tìm thấy dòng số liệu 'N/M từ đang học' trên thẻ bộ";
+    //
+    // ⚠️ ĐỔI KỲ VỌNG từ v104 (không nới lỏng): badge không còn một câu cố định
+    // "N/M từ đang học" nữa. PG chỉ ra "0/27 từ đang học" tô ĐỎ là tự mâu thuẫn —
+    // badge đỏ nghĩa là có chuyện, mà chuyện thật là 27 từ CHƯA HỌC. Nay chữ đổi
+    // theo tình trạng, và phải phủ đủ CẢ BA nhánh.
+    const m = S.src.match(/const chuBadge = [\s\S]*?;\n/);
+    if (!m) return "không tìm thấy chỗ chọn chữ cho badge thẻ bộ";
+    // ⚠️ Soi ĐÚNG khối chọn chữ của badge, không soi cả trang: chữ "từ đã học"
+    // còn nằm ở chỗ khác hợp lệ ("ôn lại những từ đã học", danh sách Tiến độ).
+    if (/từ đã học/.test(m[0])) return "badge thẻ bộ vẫn ghi 'từ đã học'";
+    if (!/\$\{st\.total\} từ chưa học/.test(m[0]))
+      return "chưa đụng từ nào mà badge không ghi 'N từ chưa học'";
+    if (!/đang học · \$\{chuaHoc\} chưa học/.test(m[0]))
+      return "học dở mà badge không nói rõ còn bao nhiêu từ chưa học";
+    return /\$\{st\.total\} từ đang học/.test(m[0])
+      ? true : "đụng hết từ rồi mà badge không ghi 'N từ đang học'";
   });
 
   // ---- PG chốt: BỎ NÚT ⭐ VĨNH VIỄN ----
