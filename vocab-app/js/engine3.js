@@ -890,6 +890,16 @@ async function startExerciseSession(studentId, setId, mode) {
 // Ta cứ thử ghi là "đầu ngày"; nếu CSDL báo trùng thì nghĩa là hôm nay đã có
 // lượt đầu rồi → ghi lại thành lượt thường và KHÔNG đụng vào bậc SRS.
 async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result) {
+  // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
+  //
+  // Đây là ĐƯỜNG DUY NHẤT ghi vào question_attempts và srs_states. Game sau này
+  // tuyệt đối không được đi qua đây: một lượt bắn nhanh trong game không phản ánh
+  // em có nhớ từ hay không, tính vào là làm hỏng cả lịch ôn lẫn mức nhớ.
+  //
+  // NÉM LỖI chứ không lặng lẽ bỏ qua: gọi nhầm là lỗi lập trình, phải nổ ra ngay
+  // lúc viết game chứ không phải phát hiện sau ba tháng khi số liệu đã lệch.
+  if (kind === "game")
+    throw new Error("recordAttempt: lượt chơi game KHÔNG được ghi vào lịch ôn (SRS)");
   const cfg = await loadConfig();
   const row = {
     student_id: studentId, word_id: wordId, question_id: questionId,
@@ -1543,7 +1553,8 @@ async function reviewBucketStatus(studentId) {
       (wrong[m] = wrong[m] || new Set()).add(wid);
     });
   }
-  return { inProg, done, wrong };
+  // byMode: mã các phiên theo từng mục — cần để tính độ chính xác buổi Today
+  return { inProg, done, wrong, byMode };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
@@ -1745,19 +1756,89 @@ async function layNgayRanh(studentId, tuNgay) {
   return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
 }
 
+// ============================================================
+// CHUỖI NGÀY HỌC — LUẬT MỚI (PG chốt 08/2026)
+// ============================================================
+// Trước đây: làm BẤT KỲ câu nào trong ngày là giữ được chuỗi. Kể cả em chỉ lướt
+// bộ mới mà không hề vào Ôn tập. Chuỗi vì thế không nói lên điều gì, mà phần game
+// sau này lại định thưởng theo nó.
+//
+// Nay một ngày chỉ được tính khi em làm XONG PHẦN ÔN BẮT BUỘC: mỗi mục CÓ TỪ
+// (quá hạn 2 ngày · quá hạn 1 ngày · ôn hôm nay) phải xong ít nhất MỘT lượt.
+//
+// ⚠️ ĐÂY KHÔNG PHẢI xongBatBuoc(). Hàm kia đòi mục "hôm nay" đủ 3 lượt và dùng để
+// quyết định nút lớn / lời chúc mừng. PG chốt riêng cho CHUỖI là chỉ cần 1 lượt
+// mỗi mục — dễ giữ hơn, vì mất chuỗi là thứ làm em nản nhất. Hai luật, hai chỗ
+// dùng, cố ý khác nhau; đừng gộp lại.
+//
+// ⚠️ KHÔNG tính: flashcard, học bộ mới, câu lẻ, lượt chơi game.
+const NGAY_DOI_LUAT_CHUOI = "2026-08-18";
+
+// Ngày hôm nay em đã xong phần ôn bắt buộc chưa?
+// Trả về null nếu hôm nay KHÔNG có mục nào có từ — ngày đó thuộc diện "ngày rảnh"
+// (ghiNgayRanh lo), không phải diện này.
+function xongFlowToiThieu(bk, status) {
+  if (!bk || !status) return null;
+  const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
+  if (!coViec.length) return null;
+  return coViec.every(k => (status.done[k] || 0) >= 1);
+}
+
+// ĐỘ CHÍNH XÁC BUỔI ÔN HÔM NAY — chỉ để dành cho game, KHÔNG hiện ra ở đâu.
+//
+// ⚠️ Khác hẳn con số "% đúng" đang hiện: chỗ này đếm MỌI câu được chấm trong các
+// lượt của mục "hôm nay", không chỉ lượt đầu ngày. Nó KHÔNG được dùng cho lịch ôn
+// hay mức nhớ — hai thứ đó vẫn chỉ nghe theo lượt đầu ngày như cũ (PG chốt).
+async function doChinhXacHomNay(studentId, status) {
+  const ids = (status?.byMode?.today) || [];
+  if (!ids.length) return null;
+  const atts = await fetchAll(() => sb.from("question_attempts")
+    .select("result,exercise_kind").in("session_id", ids).order("id"));
+  // lượt chơi game không bao giờ được lọt vào đây
+  const ds = (atts || []).filter(a => a.exercise_kind !== "game");
+  if (!ds.length) return null;
+  const dung = ds.filter(a => a.result === "correct").length;
+  return { acc: Math.round(dung / ds.length * 1000) / 1000, cau: ds.length };
+}
+
+// Ghi dấu "hôm nay em đã xong phần ôn bắt buộc". Mỗi em mỗi ngày một dòng.
+async function ghiNgayXongFlow(studentId, soLieu) {
+  const { error } = await sb.from("study_sessions").insert({
+    student_id: studentId, kind: "flow", session_date: todayStr(),
+    state: soLieu || {}
+  });
+  // 23505 = đã có dòng của hôm nay (chỉ mục uq_flow_moi_ngay) → đúng như mong đợi.
+  // Chưa chạy V11 thì im lặng bỏ qua, không được làm hỏng trang chỉ vì con số này.
+  if (error && !/duplicate|unique|23505/i.test(error.code + error.message)) return false;
+  return true;
+}
+async function layNgayXongFlow(studentId, tuNgay) {
+  const data = await fetchAll(() => sb.from("study_sessions").select("session_date")
+    .eq("student_id", studentId).eq("kind", "flow").gte("session_date", tuNgay).order("session_date"));
+  return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
+}
+
 async function getStudentActivity(studentId, nDays = 91) {
   const since = new Date(Date.now() - nDays * 864e5).toISOString();
-  const [data, ngayRanh] = await Promise.all([
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
+  const tuNgay = localDateStr(new Date(Date.now() - nDays * 864e5));
+  // ⚠️ Dấu "xong flow" KHÔNG bị giới hạn nDays: chuỗi 100-500 ngày phải đếm được
+  // đủ. Đọc được vì bảng này mỗi em mỗi ngày đúng một dòng — cả năm cũng chỉ vài
+  // trăm dòng, khác hẳn bảng câu trả lời (vài chục nghìn dòng mỗi em).
+  const [data, ngayRanh, ngayFlow] = await Promise.all([
+    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at,exercise_kind")
       .eq("student_id", studentId).gte("answered_at", since)
       .order("answered_at", { ascending: false }).order("id")),
-    layNgayRanh(studentId, localDateStr(new Date(Date.now() - nDays * 864e5)))
+    layNgayRanh(studentId, tuNgay),
+    layNgayXongFlow(studentId, "2000-01-01")
   ]);
   const days = new Set(), byDay = {}, todayWords = new Set();
   const today = todayStr();
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
   let todayCount = 0, t7 = 0, c7 = 0;
   (data || []).forEach(a => {
+    // ⚠️ Lọc lượt game TRONG JS chứ không bằng .neq() dưới SQL: dòng cũ có
+    // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
+    if (a.exercise_kind === "game") return;
     const d = localDateStr(new Date(a.answered_at));
     days.add(d);
     byDay[d] = (byDay[d] || 0) + 1;
@@ -1768,6 +1849,20 @@ async function getStudentActivity(studentId, nDays = 91) {
   // của nó. Nhưng KHÔNG cộng vào byDay: biểu đồ vẫn phải cho thấy hôm đó em không
   // làm câu nào, chỉ là không bị coi là nghỉ.
   ngayRanh.forEach(d => days.add(d));
+  ngayFlow.forEach(d => days.add(d));
+
+  // ⚠️ LUẬT CHUỖI ĐỔI TỪ NGÀY NGAY_DOI_LUAT_CHUOI, KHÔNG TÍNH LẠI QUÁ KHỨ.
+  //
+  // PG chốt "tính mốc mới từ hôm nay trở đi": một em đang có 14 ngày liền không
+  // được sáng mai mở ra thấy còn 2 ngày mà chẳng hiểu vì sao.
+  //
+  // Nên: ngày TRƯỚC mốc vẫn theo luật cũ (làm câu nào cũng tính), ngày TỪ mốc trở
+  // đi chỉ tính khi có dấu "xong flow" hoặc "ngày rảnh".
+  const ngayHocThucSu = new Set([...days].filter(d =>
+    d < NGAY_DOI_LUAT_CHUOI || ngayFlow.has(d) || ngayRanh.has(d)));
+  days.clear();
+  ngayHocThucSu.forEach(d => days.add(d));
+
   let streak = 0;
   const cur = new Date();
   if (!days.has(today)) cur.setDate(cur.getDate() - 1);

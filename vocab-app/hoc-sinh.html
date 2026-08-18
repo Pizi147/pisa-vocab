@@ -494,6 +494,25 @@
       if (_tuMoiTuan >= MOC_TU_MOI_2) _daNhac.add(MOC_TU_MOI_2);
     }
 
+    // ---- CHUỖI NGÀY HỌC: ghi dấu khi em xong phần ôn bắt buộc ----
+    //
+    // Một mục coi như "có việc hôm nay" nếu nó CÒN TỪ hoặc em ĐÃ LÀM XONG ít nhất
+    // một lượt của nó. Phải xét cả vế sau: sau khi làm xong, mục đó rỗng đi, nhìn
+    // mỗi danh sách còn lại thì tưởng hôm nay chẳng có việc gì.
+    async function ghiDauXongFlow(status) {
+      if (!status) return;
+      const bkGiaDinh = {};
+      ["od2", "od1", "today"].forEach(k => {
+        const con = (curBuckets && curBuckets[k]) || [];
+        bkGiaDinh[k] = con.length ? con : ((status.done[k] || 0) ? [1] : []);
+      });
+      const xong = xongFlowToiThieu(bkGiaDinh, status);
+      if (xong !== true) return;               // null = hôm nay không có việc gì
+      let soLieu = null;
+      try { soLieu = await doChinhXacHomNay(student.id, status); } catch { soLieu = null; }
+      ghiNgayXongFlow(student.id, soLieu || {}).catch(() => {});
+    }
+
     // Hộp khuyến nghị: hai nút đều CHỜ 3 GIÂY mới bấm được (PG chốt).
     // Không cấm em học tiếp — chỉ buộc dừng đủ lâu để đọc hết câu.
     function hopKhuyenNghi({ tieuDe, loi, nutOk, nutTiep }) {
@@ -2155,6 +2174,13 @@
       capNhatViecTiepTheo(statsSau);
       _rvStatus = st;
       curBuckets = bkSau;
+      // Ghi dấu "hôm nay xong phần ôn bắt buộc" cho chuỗi ngày học (PG chốt: mỗi
+      // mục CÓ TỪ chỉ cần 1 lượt). Kèm độ chính xác buổi Today để game dùng sau —
+      // con số đó không hiện ra và không đụng lịch ôn.
+      // ⚠️ Dùng bk TRƯỚC buổi vừa làm (curBuckets cũ) thì mục vừa xong đã rỗng và
+      // luật sẽ hiểu nhầm là "không có việc". Nên xét trên danh sách đến hạn ĐẦU
+      // NGÀY: mục nào đã làm xong 1 lượt thì coi như có từ.
+      ghiDauXongFlow(st);
       // "Xong hết ôn tập hôm nay" = xong PHẦN BẮT BUỘC của cả ba mục, không phải
       // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); bắt em làm đủ 3
       // lượt mới được khen thì khối chúc mừng gần như không bao giờ hiện.

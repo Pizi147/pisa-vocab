@@ -560,8 +560,35 @@ Các bảng chính:
 - **`student_class_history`** — lịch sử chuyển lớp của học sinh
 
 **File SQL đã chạy:** `DATABASE-setup.sql` → `MIGRATION-1/2/3` → `V3-*` → `V4-*` →
-`CHAY-TAT-CA-V6.sql` → `V7-PHAN-LOAI-FOLDER.sql`.
+`CHAY-TAT-CA-V6.sql` → `V7-PHAN-LOAI-FOLDER.sql` → `V8-MIGRATION-BAC-HOI-PHUC.sql` →
+`V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql` → `V10-MIGRATION-NGAY-RANH.sql`.
 Tất cả đều chạy lại được nhiều lần mà không hỏng (dùng `if not exists`).
+
+**⚠️ CHƯA CHẠY: `V11-MIGRATION-CHUOI-NGAY-HOC.sql`** — cho phép `study_sessions.kind`
+nhận giá trị `'flow'` và chống ghi trùng một em một ngày. Chưa chạy thì web vẫn chạy
+bình thường, chỉ là **không em nào được ghi dấu ngày học** nên chuỗi ngày sẽ đứng yên.
+
+### 6b. Chuỗi ngày học tính thế nào (đổi 18/08/2026)
+
+Trước đây: trả lời **một câu bất kỳ** là ngày đó được tính.
+Từ `NGAY_DOI_LUAT_CHUOI = "2026-08-18"`: một ngày chỉ được tính khi em **xong phần ôn
+bắt buộc** — mỗi mục CÓ TỪ (quá hạn 2 ngày · quá hạn 1 ngày · ôn hôm nay) làm xong ít
+nhất **một lượt**. Lúc đó `hoc-sinh.html` ghi một dòng `study_sessions kind='flow'`.
+
+Ba điểm dễ làm sai, đã có test canh:
+1. **Không tính lại quá khứ.** Ngày TRƯỚC mốc vẫn theo luật cũ. Nếu áp luật mới cho cả
+   quá khứ, em đang có 14 ngày liền sáng mai mở ra thấy còn 2 ngày mà không hiểu vì sao.
+2. **Luật chuỗi ≠ `xongBatBuoc()`.** Hàm kia đòi mục "hôm nay" đủ **3 lượt** và dùng cho
+   nút lớn / lời chúc mừng. Chuỗi chỉ cần **1 lượt** mỗi mục. Hai luật, hai chỗ dùng, cố
+   ý khác nhau — đừng gộp.
+3. **Đọc dấu `flow` KHÔNG giới hạn ngày** (mốc 100–500 ngày phải đếm đủ), nhưng bảng
+   `question_attempts` thì **vẫn phải giới hạn** — vài chục nghìn dòng mỗi em.
+
+**Lượt chơi game (`exercise_kind = 'game'`) không được tính vào bất cứ đâu**: không vào
+chuỗi ngày, không vào lịch ôn, không vào mức nhớ. `recordAttempt` **ném lỗi** nếu bị gọi
+với `kind === "game"` — cố ý nổ ngay chứ không im lặng.
+Lọc lượt game phải làm **trong JS**, không dùng `.neq("exercise_kind", "game")`: dòng cũ
+có `exercise_kind = NULL` sẽ bị điều kiện `NULL <> 'game'` loại mất oan.
 
 ---
 
