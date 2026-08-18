@@ -354,7 +354,9 @@
         //     làm em tưởng mình đang nợ bài.
         const xongBo = st.total > 0 && st.unfinished === 0;
         const dlTag = !s._deadline || xongBo || (dlOver && st.unfinished > 0) ? ""
-          : dlOver ? `<span class="badge red">🚨 Quá hạn ${lateDays} ngày</span>`
+          // 🗓️ = trễ HẠN NỘP (khác hẳn 💤 bỏ quên ôn) — dùng đúng bộ icon với
+          // trang quản trị, để thầy/cô và em nói cùng một thứ tiếng.
+          : dlOver ? `<span class="badge red">🗓️ Trễ hạn ${lateDays} ngày</span>`
           : left === 0 ? `<span class="badge orange">⏰ Hạn hôm nay</span>`
           : left === 1 ? `<span class="badge orange">⏰ Hạn ngày mai</span>`
           : left <= 3 ? `<span class="badge orange">⏰ Còn ${left} ngày</span>`

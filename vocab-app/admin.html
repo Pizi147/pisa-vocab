@@ -1621,7 +1621,6 @@
             <label style="display:flex;align-items:center;gap:7px;margin:0">
               <input type="checkbox" onchange="acPickClass('${esc(cid)}',this.checked)"> Chọn cả lớp</label>
             <span class="spacer"></span>
-            <button class="btn-sm btn-ghost" style="margin:0" onclick="acRemindClass('${esc(cid)}')">📣 Nhắc cả lớp</button>
           </div>
           <div class="ac-list">${rows.map(acStudentRow).join("")}</div>
         </details>`;
@@ -1639,7 +1638,6 @@
             <input type="checkbox" onchange="acPickAll(this.checked)"> Chọn tất cả</label>
           <span class="muted" style="font-size:.84rem">Đã chọn <b id="ac-n">${_acPicked.size}</b></span>
           <span class="spacer"></span>
-          <button class="btn-sm btn-ghost" style="margin:0" onclick="acRemind()">📣 Soạn tin nhắc học</button>
         </div>
         ${cids.map(classBlock).join("")}</details>`;
     }
@@ -1667,12 +1665,6 @@
         .forEach(x => on ? _acPicked.add(x.s.id) : _acPicked.delete(x.s.id));
       document.querySelectorAll(".ac-pick").forEach(cb => cb.checked = _acPicked.has(cb.value));
       const e = document.getElementById("ac-n"); if (e) e.textContent = _acPicked.size;
-    }
-    // Soạn tin nhắc cho riêng 1 lớp, không đụng tới lựa chọn đang có ở lớp khác
-    function acRemindClass(cid) {
-      const rows = _ac.students.filter(x => (x.s.class_id || "__none") === cid);
-      if (!rows.length) return;
-      acRemind(rows);
     }
     function cnOf(id) { return (_acClasses || []).find(c => c.id === id)?.name || "Chưa xếp lớp"; }
     let _acClasses = [];
@@ -1737,20 +1729,6 @@
     function acPickAll(on) {
       document.querySelectorAll(".ac-pick").forEach(c => { c.checked = on; acPick(c.value, on); });
     }
-    // only: nếu truyền vào (vd "Nhắc cả lớp") thì soạn đúng nhóm đó,
-    // không thì lấy các em đang tick, không tick ai thì lấy các em gấp nhất.
-    function acRemind(only) {
-      const picked = Array.isArray(only) ? only : _ac.students.filter(x => _acPicked.has(x.s.id));
-      const list = picked.length ? picked : _ac.students.filter(x => x.lv >= 2);
-      if (!list.length) return toast("Chưa chọn em nào", true);
-      const lines = list.map(x => `• ${x.s.display_name}: ${x.issues.map(i => i.txt).join(", ")}`).join("\n");
-      const msg = `Chào các em,\n\nThầy/cô thấy mấy bạn dưới đây cần chú ý:\n${lines}\n\nCác em tranh thủ vào web làm phần "Ôn tập hôm nay" nhé — chỉ mất 10 phút thôi. Để lâu là quên hết đó!\n\nCảm ơn các em.`;
-      modal(`<h3>📣 Nhắc học ${list.length} em</h3>
-        <p class="muted">${picked.length ? "Các em bạn đã chọn." : "Chưa chọn ai nên lấy các em đang gấp nhất."} Sao chép rồi dán vào Zalo nhóm lớp.</p>
-        <textarea id="rm-text" style="min-height:220px">${esc(msg)}</textarea>
-        <button onclick="copyRemind()">📋 Sao chép</button>
-        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
-    }
     async function acApproveAll(studentId) {
       const st = _ac.students.find(x => x.s.id === studentId);
       const rows = await fetchAll(() => sb.from("srs_states").select("id")
@@ -1763,10 +1741,69 @@
       toast(`Đã duyệt ${rows.length} từ cho ${st ? st.s.display_name : "học sinh"}`);
       pgStat._loaded = false; loadNotifications();
     }
+    // ⚠️ ÉP BẬC 1 TRƯỚC KHI ĐÁNH DẤU XONG (PG chốt 08/2026).
+    //
+    // LỖ HỔNG ĐÃ CÓ: engine chỉ ghi dòng bậc 1 khi HỌC SINH MỞ WEB (loadReviewBundle).
+    // PG bấm "Đánh dấu đã xong" trước khi em kịp vào là bộ rời khỏi danh sách quá
+    // hạn, và mọi từ em chưa học lặng lẽ biến mất khỏi lịch ôn — đúng điều PG
+    // không muốn ("học sinh PHẢI học các từ tôi giao, trừ khi tôi duyệt cho retire").
+    //
+    // Nay ghi thẳng xuống CSDL ngay tại đây, cho MỌI em thuộc bài giao đó:
+    //   • chưa có dòng nào  → thêm mới ở bậc 1
+    //   • có dòng bậc 0     → nâng lên bậc 1
+    //   • đã bậc ≥ 1        → để yên, em đang học rồi
+    //   • is_retired        → ĐỂ YÊN, đó là từ PG đã duyệt cho nghỉ
+    //
+    // Chỉ ép khi hạn ĐÃ QUA. PG bấm xong sớm vì cả lớp đã học hết thì không có gì
+    // để ép, mà ép thì thành ra phạt oan.
+    async function epBac1TruocKhiXong(asgId) {
+      const { data: asg } = await sb.from("vocab_set_assignments")
+        .select("id,set_id,student_id,class_id,deadline").eq("id", asgId).maybeSingle();
+      if (!asg || !asg.deadline || asg.deadline >= todayStr()) return 0;
+      let sids = [];
+      if (asg.student_id) sids = [asg.student_id];
+      else if (asg.class_id) {
+        const ds = await fetchAll(() => sb.from("students").select("id")
+          .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
+        sids = (ds || []).map(x => x.id);
+      }
+      const ws = await fetchAll(() => sb.from("vocab_words").select("id")
+        .eq("set_id", asg.set_id).order("id"));
+      const wids = (ws || []).map(w => w.id);
+      if (!sids.length || !wids.length) return 0;
+      const cu = await fetchAll(() => sb.from("srs_states").select("id,student_id,word_id,stage,is_retired")
+        .in("student_id", sids).in("word_id", wids).order("id"));
+      const theoCap = new Map((cu || []).map(r => [r.student_id + "|" + r.word_id, r]));
+      const them = [], nang = [];
+      sids.forEach(sid => wids.forEach(wid => {
+        const r = theoCap.get(sid + "|" + wid);
+        if (!r) them.push({ student_id: sid, word_id: wid, stage: 1, correct_days: 0, lapses: 0,
+                            is_retired: false, self_retired: false,
+                            next_review_date: todayStr(), auto_qua_han: true });
+        else if (!r.is_retired && (r.stage || 0) === 0) nang.push(r.id);
+      }));
+      // ⚠️ Hứng lỗi cả hai lượt (mục 4.7): ghi hụt mà vẫn báo "đã ép" thì PG yên
+      // tâm bỏ qua, còn các từ đó biến mất thật.
+      if (them.length) {
+        const { error } = await sb.from("srs_states").upsert(them,
+          { onConflict: "student_id,word_id", ignoreDuplicates: true });
+        if (error) { toast("Không ép được bậc 1: " + error.message, true); return -1; }
+      }
+      if (nang.length) {
+        const { error } = await sb.from("srs_states")
+          .update({ stage: 1, next_review_date: todayStr(), auto_qua_han: true }).in("id", nang);
+        if (error) { toast("Không nâng được bậc: " + error.message, true); return -1; }
+      }
+      return them.length + nang.length;
+    }
     async function acDeadlineDone(asgId) {
+      const so = await epBac1TruocKhiXong(asgId);
+      if (so < 0) return;                       // ghi hỏng → KHÔNG được đánh dấu xong
       const { error } = await sb.from("vocab_set_assignments").update({ deadline_done: true }).eq("id", asgId);
       if (error) return toast("Không lưu được: " + error.message, true);
-      toast("Đã đánh dấu bộ này là xong — thôi nhắc nữa");
+      toast(so ? `Đã đánh dấu xong · ${so} từ chưa học được đưa vào lịch ôn ở bậc 1`
+               : "Đã đánh dấu bộ này là xong — thôi nhắc nữa");
+      pgStat._loaded = false;
       loadNotifications();
     }
     async function acExtend(asgId) {
@@ -1911,7 +1948,6 @@
         <div class="td-cong-cu hidden">
           <b>0 từ đang chọn</b>
           <span class="n-acts nhieu">
-            <button class="btn-sm n-act" onclick="tdOnNgayMai()">📅 Ôn ngày mai</button>
             <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
             <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
             <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
@@ -2011,38 +2047,17 @@
     // Khác "Bỏ qua 1 tuần" ở ý định: bỏ qua là hạ tải, còn cái này là ĐẨY LÊN —
     // PG muốn nhóm từ này vào buổi ôn sớm nhất có thể thay vì chờ tới lượt.
     // Cũng KHÔNG đụng bậc: em chưa trả lời sai câu nào, đổi lịch không phải là phạt.
-    // ⚠️ CHỈ ĐƯỢC KÉO LỊCH SỚM LÊN, TUYỆT ĐỐI KHÔNG ĐẨY LÙI.
+    // ⚠️ ĐÃ BỎ NÚT "📅 Ôn ngày mai" (PG chốt 08/2026).
     //
-    // Bản đầu ghi thẳng next_review_date = ngày mai cho mọi từ đã tick, và như thế
-    // là CHẠY NGƯỢC luật ưu tiên. Từ trong bảng này đều đang quá hạn; số ngày quá
-    // hạn (_ov) là tiêu chí phân xử hoà cuối cùng của xepHangOnTap — từ chờ lâu hơn
-    // được ưu tiên. Ghi đè lịch về ngày mai làm số ngày chờ tụt về 0, tức là từ vừa
-    // được tick lại THUA những từ không ai đụng vào. Bấm nút "đẩy lên" mà bị đẩy xuống.
+    // Nó không bao giờ làm được gì ở bảng này. Mọi từ lọt vào đây đều ĐANG QUÁ HẠN
+    // (chiaTuTheoTran chỉ lấy _raw >= 0), tức lịch của chúng đã ở hôm nay hoặc
+    // trước đó. Nút chỉ được phép kéo lịch SỚM lên, không được đẩy lùi — mà sớm
+    // hơn "đã tới hạn" thì không còn gì để kéo. Nên lần nào bấm cũng chỉ ra đúng
+    // một câu "N từ đã nằm sẵn trong hàng chờ".
     //
-    // Nên chỉ đụng những từ đang hẹn XA HƠN ngày mai; từ đã quá hạn thì để yên,
-    // nó vốn đã nằm trong hàng chờ của buổi mai rồi. Nút vì thế là phép NGƯỢC của
-    // "Bỏ qua 1 tuần", và không bao giờ làm hại từ nào.
-    //
-    // Cũng không đụng bậc và không đánh dấu ⭐: cả hai đều là chen ngang hàng đợi,
-    // trong khi PG chốt phải để hệ thống lọc yếu-nhất-trước quyết định suất vào.
-    async function tdOnNgayMai() {
-      const ids = [..._tdChon];
-      if (!ids.length) return toast("Chưa chọn từ nào", true);
-      const mai = addDaysStr(1);
-      const { data, error } = await sb.from("srs_states")
-        .select("id").in("id", ids).gt("next_review_date", mai);
-      if (error) return toast("Không đọc được lịch hiện tại: " + error.message, true);
-      const can = (data || []).map(r => r.id);
-      if (!can.length)
-        return toast(`${ids.length} từ đã nằm sẵn trong hàng chờ — không cần kéo sớm hơn`);
-      const { error: loiGhi } = await sb.from("srs_states")
-        .update({ next_review_date: mai }).in("id", can);
-      if (loiGhi) return toast("Không lưu được: " + loiGhi.message, true);
-      const sanCo = ids.length - can.length;
-      toast(`Đã kéo ${can.length} từ về buổi ôn ngày mai`
-        + (sanCo ? ` · ${sanCo} từ đã sẵn trong hàng chờ` : ""));
-      await tdLamMoiTaiCho();
-    }
+    // Ghi lại để đừng ai thêm lại: muốn từ vào buổi ôn sớm hơn thì không có đường
+    // nào ngoài chờ tới lượt — trần 50 từ mỗi buổi mới là thứ quyết định, không
+    // phải ngày hẹn.
 
     async function tdBoQua() {
       const ids = [..._tdChon];
@@ -2409,7 +2424,6 @@
             ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">🚨 ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
             ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Trung bình mỗi em · cả lớp ${clsDue - clsOd} từ đến hạn hôm nay">🔥 ${tbMoiEm(clsDue - clsOd, act.length)} từ đến hạn/em</span>` : ""}
             ${c._virtual ? "" : `<span class="lop-nut">
-              ${quiet3.length ? `<button class="btn-icon btn-sm" data-tip="Soạn tin nhắc học cho ${quiet3.length} em im ắng" onclick="remindClass('${c.id}')">📣</button>` : ""}
               <button class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">📈</button>
               <button class="btn-icon btn-sm" data-tip="Sửa tên lớp" onclick="renameClass('${c.id}')">✏️</button>
               <button class="btn-icon btn-sm" data-tip="Đặt level cho lớp" onclick="setClassLevel('${c.id}')">🎯</button>
@@ -2431,7 +2445,6 @@
             <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
         </div>`;
       }).join("");
-      _quietOf = quietOf;   // để chức năng "nhắc học" dùng lại
     }
     // ============================================================
     // SẮP XẾP LỚP (Mục 2)
@@ -2500,7 +2513,6 @@
       });
     }
 
-    let _quietOf = () => null;
     // mật khẩu: ẩn mặc định, bấm mới hiện (đỡ lộ khi chiếu màn hình trong lớp)
     function togglePw(el) {
       const pw = el.dataset.pw;
@@ -2796,29 +2808,6 @@
       loadClasses();
     }
 
-    // ---- 📣 Soạn tin nhắc học cho các em im ắng (copy dán vào Zalo/Messenger) ----
-    function remindClass(classId) {
-      const c = classes.find(x => x.id === classId);
-      const mem = students.filter(s => s.class_id === classId && s.is_active !== false);
-      const quiet = mem.map(s => ({ s, d: _quietOf(s.id) })).filter(x => x.d === null || x.d >= 3)
-        .sort((a, b) => (b.d ?? 999) - (a.d ?? 999));
-      if (!quiet.length) return toast("Lớp này không có em nào im ắng 👍");
-      const lines = quiet.map(({ s, d }) =>
-        `• ${s.display_name}: ${d === null ? "chưa vào học lần nào" : `đã ${d} ngày chưa vào học`}`).join("\n");
-      const msg = `Chào cả nhà lớp ${c?.name || ""},\n\nThầy/cô thấy mấy bạn dưới đây lâu rồi chưa vào ôn từ vựng:\n${lines}\n\nCác em tranh thủ vào web làm phần "Ôn tập hôm nay" nhé — để lâu là quên hết đó. Chỉ mất 10 phút thôi!\n\nCảm ơn các em.`;
-      modal(`<h3>📣 Nhắc học — lớp ${esc(c?.name || "")}</h3>
-        <p class="muted">${quiet.length} em đang im ắng từ 3 ngày trở lên. Bấm Sao chép rồi dán vào Zalo / Messenger nhóm lớp.</p>
-        <textarea id="rm-text" style="min-height:210px">${esc(msg)}</textarea>
-        <button onclick="copyRemind()">📋 Sao chép</button>
-        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
-    }
-    function copyRemind() {
-      const ta = document.getElementById("rm-text");
-      ta.select(); ta.setSelectionRange(0, 99999);
-      navigator.clipboard?.writeText(ta.value).then(
-        () => toast("Đã sao chép — dán vào Zalo/Messenger nhé"),
-        () => { document.execCommand("copy"); toast("Đã sao chép"); });
-    }
     // Sửa đầy đủ thông tin học sinh (username không đổi được)
     function editStudent(id) {
       const s = students.find(x => x.id === id);
@@ -6122,7 +6111,7 @@
               title="Chọn/bỏ chọn cả thư mục này">
             <b>📂 ${esc(f.name)}</b>
             ${todo ? `<span class="badge orange" title="${f.pending ? `${f.pending} từ chờ duyệt` : ""}${f.pending && f.alert ? " · " : ""}${f.alert ? `${f.alert} từ thiếu câu` : ""}">❗ ${todo} việc cần xử lý</span>` : ""}
-            ${f.od ? `<span class="badge red">🚨 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">🔥 ${fDue} đến hạn</span>` : ""}
+            ${f.od ? `<span class="badge red">💤 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">🔥 ${fDue} đến hạn</span>` : ""}
             <span class="stat-line" style="margin:0">${f.sis.length} bộ · ${f.sis.reduce((a, s) => a + s.rs.length, 0)} từ</span></summary>
           <div style="margin-top:8px">${setsHtml}</div></details>`;
       }).join("") + khuDaBo();

@@ -407,9 +407,17 @@ function setSummaryBadge(i, opt = {}) {
         : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">☑️ ${i.total}/${i.total}</span> `)
     : "";
   if (i.dlOver && i.unfinished)
-    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">🚨 Quá hạn ${i.dlLate} ngày · còn ${i.unfinished} từ chưa học</span>`;
+    // ⚠️ HAI LOẠI "QUÁ HẠN" KHÁC NHAU, PHẢI NHÌN RA NGAY.
+    //
+    //   🗓️ TRỄ HẠN NỘP  — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
+    //   💤 BỎ QUÊN ÔN    — từ đã tới ngày ôn theo lịch mà em không vào làm.
+    //
+    // Trước đây cả hai cùng icon 🚨 và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
+    // PG phải đọc hết mới phân biệt được. Nay khác hẳn ICON và chữ khác nhau ngay
+    // TỪ ĐẦU ("Trễ hạn…" / "Bỏ quên…"), nên liếc qua là biết.
+    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">🗓️ Trễ hạn ${i.dlLate}n · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có từ đã tới ngày ôn mà bị bỏ qua">🚨 ${i.od} từ bỏ quên tới ${i.odMax} ngày</span>`;
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">💤 Bỏ quên ${i.od} từ · ${i.odMax}n</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">⏰ ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
@@ -455,7 +463,10 @@ function stageLabel(st, hasFcMark, pct) {
   // Từ do MÁY tự đẩy lên bậc 1 vì bộ quá hạn: em chưa trả lời câu nào, nên không
   // được ghi "Đang học" — nhãn đó khiến thầy/cô tưởng em đã bắt đầu.
   // Thay đúng CHỮ trong badge sẵn có, không thêm badge thứ hai: dòng từ đã chật.
-  if (st?.auto_qua_han) return "⏳ chưa học";
+  // ⚠️ Nói rõ VÌ SAO từ này nằm trong lịch ôn. "⏳ chưa học" đứng cạnh badge
+  // "🔥 đến hạn hôm nay" thì PG không biết hai cái nói về chuyện gì — một cái là
+  // NGUỒN GỐC (máy tự đưa vào vì bộ trễ hạn), cái kia là LỊCH (hôm nay tới hạn ôn).
+  if (st?.auto_qua_han) return "⏳ nợ từ bộ trễ hạn";
   if (stage === 0) return hasFcMark ? "Đã xem flashcard" : "Mới";
   if (pct !== undefined && looksMastered(pct)) return STAGE_VI[5];
   return STAGE_VI[stage];
