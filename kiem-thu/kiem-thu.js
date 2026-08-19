@@ -3711,6 +3711,202 @@ HARD.unref && HARD.unref();
     return /\bghiDauXongFlow\s*\(/.test(sach)
       ? true : "renderReviewDone KHÔNG gọi ghiDauXongFlow — học xong cũng không được tính ngày";
   });
+  // ===== ĐỘ TIN CẬY KHI LƯU DẤU NGÀY HỌC (PG chốt 19/08/2026) =====
+  await check("làm xong buổi ôn: PHẢI CHỜ ghi dấu xong mới đi tiếp", async () => {
+    // Lỗi cũ: gọi rồi bỏ đó chạy nền. Em làm xong, tắt tab ngay hoặc bấm tải lại
+    // là lệnh ghi chết giữa chừng — bài làm còn nguyên nhưng mất chuỗi.
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay, gocBk = curBuckets;
+      let ghiXong = false;
+      window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
+      window.ghiNgayXongFlow = async () => {
+        await new Promise(r2 => setTimeout(r2, 40));   // giả mạng chậm
+        ghiXong = true; return true;
+      };
+      try {
+        curBuckets = { od2: [], od1: [], today: [] };
+        const kq = await ghiDauXongFlow({ inProg: {}, done: { today: 1 }, wrong: {},
+          doneIds: { today: [1] }, byMode: { today: [1] } });
+        return JSON.stringify({ kq, ghiXong });
+      } finally {
+        window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc; curBuckets = gocBk;
+      }
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.ghiXong)
+      return "trả về TRƯỚC khi ghi xong — em tắt tab lúc này là mất dấu ngày học";
+    if (o.kq !== true) return `không trả lại kết quả ghi (ra ${o.kq}, đúng ra true)`;
+    // và chỗ gọi trong renderReviewDone phải THẬT SỰ chờ
+    const m = S.src.match(/async function renderReviewDone\([\s\S]*?\n    \}/);
+    if (!m) return "không đọc được renderReviewDone";
+    const sach = m[0].replace(/^\s*\/\/.*$/gm, "");
+    if (!/await\s+choGhiDau\(\s*ghiDauXongFlow\(/.test(sach))
+      return "renderReviewDone vẫn gọi ghiDauXongFlow rồi bỏ đó chạy nền";
+    // chờ phải CÓ TRẦN: mạng 4G chập chờn có thể treo hàng chục giây
+    const c = S.src.match(/function choGhiDau\([\s\S]*?\n    \}/);
+    if (!c) return "không có choGhiDau";
+    return /Promise\.race\(/.test(c[0]) && /setTimeout\(/.test(c[0])
+      ? true : "chờ ghi dấu KHÔNG có trần thời gian — mạng yếu là treo màn hình kết quả";
+  });
+
+  await check("ghi dấu hụt vì mạng: KHÔNG được làm hỏng màn hình kết quả", async () => {
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay;
+      const gocBk = curBuckets, gocWarn = console.warn;
+      let canhBao = 0;
+      console.warn = (...a) => { canhBao++; };
+      window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
+      window.ghiNgayXongFlow = async () => { throw new Error("Failed to fetch"); };
+      try {
+        curBuckets = { od2: [], od1: [], today: [] };
+        const st = { inProg: {}, done: { today: 1 }, wrong: {},
+          doneIds: { today: [1] }, byMode: { today: [1] } };
+        let nem = null, kq;
+        try { kq = await ghiDauXongFlow(st); } catch (e) { nem = e.message; }
+        // và khi chính hàm tính độ chính xác hỏng thì VẪN phải ghi dấu
+        window.doChinhXacHomNay = async () => { throw new Error("mạng hỏng"); };
+        let daGhiDuAccHong = false;
+        window.ghiNgayXongFlow = async () => { daGhiDuAccHong = true; return true; };
+        const kq2 = await ghiDauXongFlow(st);
+        return JSON.stringify({ nem, kq, canhBao, daGhiDuAccHong, kq2 });
+      } finally {
+        window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc;
+        curBuckets = gocBk; console.warn = gocWarn;
+      }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.nem) return `lỗi mạng LỌT RA NGOÀI ("${o.nem}") — màn hình kết quả của em sẽ vỡ`;
+    if (o.kq !== false) return `ghi hụt mà báo là ${o.kq} — sẽ không bao giờ vá lại`;
+    if (!o.canhBao) return "nuốt lỗi im lặng, không console.warn — sau này không lần ra được";
+    if (!o.daGhiDuAccHong)
+      return "tính độ chính xác hỏng thì bỏ luôn cả việc ghi dấu — mất chuỗi vì một con số phụ";
+    if (o.kq2 !== true) return "ghi được rồi nhưng vẫn báo hụt";
+    return true;
+  });
+
+  await check("ghi dấu NỔ LỖI cũng không được làm vỡ màn hình kết quả", async () => {
+    // Lỗi này do chính việc đổi sang CHỜ sinh ra: trước đây gọi rồi bỏ chạy nền
+    // nên lỗi có nổ cũng không ai việc gì, nay lỗi lan thẳng vào renderReviewDone.
+    // Em vừa làm xong bài mà màn hình trắng là mất cả buổi ôn.
+    const r = await S.win.eval(`(async function(){
+      const gocWarn = console.warn;
+      let canhBao = 0; console.warn = () => { canhBao++; };
+      try {
+        const kq = await choGhiDau(Promise.reject(new Error("status hỏng")));
+        return JSON.stringify({ kq, canhBao, nem: null });
+      } catch (e) {
+        return JSON.stringify({ nem: e.message });
+      } finally { console.warn = gocWarn; }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.nem) return `lỗi lọt ra ngoài ("${o.nem}") — màn hình kết quả của em sẽ vỡ`;
+    if (o.kq !== false) return `nuốt lỗi rồi nhưng báo về ${o.kq}, đúng ra false`;
+    if (!o.canhBao) return "nuốt im lặng, không console.warn — sau này không lần ra được";
+    // và giá trị bình thường vẫn phải đi qua nguyên vẹn
+    const ok = await S.win.eval(`choGhiDau(Promise.resolve(true))`);
+    return ok === true ? true : `chặn luôn cả kết quả tốt (ra ${ok})`;
+  });
+
+  await check("mở lại trang: TỰ VÁ dấu ngày học bị hụt, nhưng chỉ thử MỘT lần", async () => {
+    // Không có phần này thì em ghi hụt một lần là mất chuỗi vĩnh viễn, không có
+    // cách nào tự sửa. Có rồi thì lần mở sau tự ghi lại.
+    const r = await S.win.eval(`(async function(){
+      const gocVa = window.ghiDauXongFlow;
+      const lanGoi = [];
+      window.ghiDauXongFlow = async (st) => { lanGoi.push(st); return true; };
+      _daThuVaDauFlow = null; _vaDauFlow = null;
+      try {
+        await renderReviewBuckets();
+        await _vaDauFlow;
+        const sauLan1 = lanGoi.length;
+        // bấm qua lại giữa Trang chủ và Ôn tập: KHÔNG được gọi mạng lại
+        await renderReviewBuckets();
+        await _vaDauFlow;
+        const co = lanGoi[0] && typeof lanGoi[0] === "object"
+          && "done" in lanGoi[0] && "wrong" in lanGoi[0];
+        return JSON.stringify({ sauLan1, sauLan2: lanGoi.length, dungThamSo: !!co });
+      } finally { window.ghiDauXongFlow = gocVa; _daThuVaDauFlow = null; }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.sauLan1 !== 1)
+      return `mở phần Ôn tập mà gọi vá ${o.sauLan1} lần, đúng ra 1 — dấu hụt sẽ không bao giờ được vá`;
+    if (!o.dungThamSo) return "truyền sai thứ cho ghiDauXongFlow (phải là trạng thái 3 mục)";
+    if (o.sauLan2 !== 1)
+      return `bấm qua lại tab gọi thêm lần nữa (tổng ${o.sauLan2}) — mỗi lần là một vòng mạng thừa`;
+    return true;
+  });
+
+  check("vá dấu vẫn đi qua ĐÚNG luật chung, không đẻ luật thứ hai", () => {
+    // Cả hai chỗ (làm xong buổi ôn · mở lại trang) đều phải gọi ghiDauXongFlow,
+    // mà bên trong nó chỉ hỏi xongFlowBatBuoc → xongBatBuoc.
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const m = sach.match(/async function ghiDauXongFlow\([\s\S]*?\n    \}/);
+    if (!m) return "không đọc được ghiDauXongFlow";
+    if (!/xongFlowBatBuoc\(bkGiaDinh, status\)/.test(m[0]))
+      return "ghiDauXongFlow không hỏi xongFlowBatBuoc nữa";
+    // không được tự đếm lượt ở bất kỳ đâu trong hàm
+    if (/done\[[^\]]+\]\s*>=\s*\d/.test(m[0]))
+      return "ghiDauXongFlow tự đếm lượt — đó là luật thứ hai, đúng thứ vừa gộp bỏ";
+    // và chỗ vá phải gọi ghiDauXongFlow chứ không dựng lại logic riêng
+    const rb = sach.match(/async function renderReviewBuckets\([\s\S]*?\n    \}/);
+    if (!rb) return "không đọc được renderReviewBuckets";
+    if (!/ghiDauXongFlow\(status\)/.test(rb[0]))
+      return "renderReviewBuckets không vá dấu ngày học";
+    // chỗ vá KHÔNG được tự quyết định "xong hay chưa" — nó chỉ được đưa trạng
+    // thái cho ghiDauXongFlow, còn quyết định là việc của luật chung
+    if (/xongFlowBatBuoc\(/.test(rb[0]))
+      return "renderReviewBuckets tự hỏi luật rồi mới ghi — thành hai đường quyết định";
+    const cauVa = rb[0].match(/[^\n]*ghiDauXongFlow\(status\)[^\n]*/)[0];
+    return !/ghiNgayXongFlow|doChinhXacHomNay/.test(cauVa)
+      ? true : "renderReviewBuckets ghi thẳng dấu, bỏ qua luật chung";
+  });
+
+  check("ba lệnh ghi QUAN TRỌNG NHẤT không được hỏng trong im lặng", () => {
+    // Bẫy §4.7. Supabase KHÔNG ném lỗi khi ghi hỏng — nó trả về { error }. Bỏ qua
+    // giá trị đó là mất dữ liệu mà không một dòng nào báo, không lần ra được.
+    // Ba chỗ dưới đây là nặng nhất:
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const canhBao = [
+      ["recordAttempt", /const \{ error: eSrs \}[\s\S]{0,1200}?if \(eSrs\)[^\n]*console\.warn/,
+       "ghi BẬC MỚI của từ — hỏng thì em trả lời đúng mà mai vẫn phải ôn lại"],
+      ["advanceSession", /const \{ error \} = await sb\.from\("study_sessions"\)\.update\([\s\S]{0,900}?if \(error\)[\s\S]{0,300}?console\.warn/,
+       "ghi TIẾN ĐỘ LƯỢT — hỏng ở câu cuối thì lượt không được tính là xong, đứt chuỗi"],
+      ["lượt 2-3 trong ngày", /const \{ error: e2 \} = await sb\.from\("question_attempts"\)\.insert[\s\S]{0,600}?if \(e2\)[^\n]*console\.warn/,
+       "ghi câu trả lời lượt 2-3 — hỏng thì 'từ còn sai' và độ chính xác đều sai"]
+    ];
+    for (const [ten, re_, vi] of canhBao)
+      if (!re_.test(eng)) return `${ten}: không bắt { error } khi ${vi}`;
+    return true;
+  });
+
+  check("KHÔNG trang nào có hàm bị định nghĩa TRÙNG TÊN", () => {
+    // Đây đúng là lớp lỗi vừa phải đi gộp bỏ: xongBatBuoc từng có một bản trong
+    // engine3.js và một bản trong hoc-sinh.html. Bản sau đè bản trước, nên sửa
+    // luật ở engine3 thì trang học sinh KHÔNG đổi gì — mà không có lỗi nào báo.
+    // Mỗi trang nạp chung một global scope, nên trùng tên là đè nhau lặng lẽ.
+    const boChuThich = t => t.replace(/^\s*\/\/.*$/gm, "");
+    const layTen = f => {
+      const t = boChuThich(fs.readFileSync(path.join(APP, f), "utf8"));
+      return [...t.matchAll(/^\s{0,6}(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)]
+        .map(m => m[1]);
+    };
+    const trang = {
+      "hoc-sinh.html": ["js/common.js", "js/engine3.js", "hoc-sinh.html"],
+      "admin.html": ["js/common.js", "js/engine3.js", "admin.html"],
+      "admin-progress.html": ["js/common.js", "js/engine3.js", "admin-progress.html"],
+      "dang-nhap.html": ["js/common.js", "dang-nhap.html"]
+    };
+    const loi = [];
+    for (const [ten, files] of Object.entries(trang)) {
+      const o = {};
+      files.forEach(f => layTen(f).forEach(fn => (o[fn] = o[fn] || []).push(f)));
+      Object.entries(o).forEach(([fn, ds]) => {
+        if (ds.length > 1) loi.push(`${ten}: ${fn} định nghĩa ở ${ds.join(" + ")}`);
+      });
+    }
+    return loi.length ? loi.slice(0, 3).join(" ;; ") : true;
+  });
+
   check("KHÔNG đụng vào luật SRS/mức nhớ khi làm phần game", () => {
     // Prompt nói rõ: chỉ sửa phần tích hợp, giữ nguyên rule SRS/Mastery.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
@@ -3741,7 +3937,7 @@ HARD.unref && HARD.unref();
     return o.t2s === "2026-08-24" ? true : "thứ Hai tuần sau phải sang tuần mới: " + o.t2s;
   });
   check("chỉ tính là 'từ mới học' khi từ THẬT SỰ lên bậc — trả lời sai không tính", () => {
-    const m = S.src.match(/const chuaTungTraLoi[\s\S]{0,900}?return \{ tuMoi[^\n]*/);
+    const m = S.src.match(/const chuaTungTraLoi[\s\S]{0,1800}?return \{ tuMoi[^\n]*/);
     if (!m) return "không tìm thấy chỗ tính cờ tuMoi trong recordAttempt";
     if (!/chuaTungTraLoi = !st\.last_result_date/.test(m[0]))
       return "không nhận diện 'chưa từng trả lời' bằng last_result_date";

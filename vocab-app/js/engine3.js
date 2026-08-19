@@ -912,7 +912,10 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
     if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
       isFirst = false;
-      await sb.from("question_attempts").insert({ ...row, is_first_of_day: false });
+      const { error: e2 } = await sb.from("question_attempts").insert({ ...row, is_first_of_day: false });
+      // Lượt 2-3 không đổi lịch ôn, nhưng nó là thứ tính "từ nào còn sai" và độ
+      // chính xác buổi ôn. Mất lặng lẽ thì hai con số đó sai mà không ai ngờ.
+      if (e2) console.warn("Lượt ôn: KHÔNG ghi được câu trả lời (lượt 2-3) —", e2.message);
     } else {
       throw error;   // lỗi thật (mất mạng, sai kiểu dữ liệu...) thì phải báo lên
     }
@@ -945,11 +948,16 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // auto_qua_han: false — em vừa thực sự trả lời, từ này thôi là "máy đẩy" và
   // quay về mọi luật bình thường. Đặt ở đây (nơi DUY NHẤT ghi kết quả) để không
   // có đường nào làm bài mà cờ còn sót lại.
-  await sb.from("srs_states").update({
+  const { error: eSrs } = await sb.from("srs_states").update({
     stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
     lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at,
     auto_qua_han: false
   }).eq("id", st.id);
+  // ⚠️ Đây là lệnh ghi QUAN TRỌNG NHẤT của cả web: nó là chỗ duy nhất đổi bậc nhớ
+  // và ngày ôn kế tiếp. Hỏng thì em trả lời đúng mà từ vẫn nằm nguyên chỗ cũ, mai
+  // lại phải ôn — và không ai biết vì sao. KHÔNG ném lỗi ở đây (câu trả lời đã ghi
+  // xong rồi, ném lên chỉ làm vỡ màn hình đang làm bài), nhưng phải kêu lên.
+  if (eSrs) console.warn("Lịch ôn: KHÔNG ghi được bậc mới của từ", wordId, "—", eSrs.message);
   // Chỉ tính là "vừa học xong một từ mới" khi từ THẬT SỰ lên bậc ≥ 1. Trả lời sai
   // lần đầu thì bậc vẫn 0 — em chưa học được từ nào cả, không được cộng vào mốc.
   return { tuMoi: chuaTungTraLoi && (upd.stage || 0) >= 1 };
@@ -958,10 +966,16 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 async function advanceSession(session) {
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
-  await sb.from("study_sessions").update({
+  const { error } = await sb.from("study_sessions").update({
     current_index: nextIndex, status: done ? "completed" : "in_progress",
     updated_at: new Date().toISOString()
   }).eq("id", session.id);
+  // ⚠️ Lệnh ghi này quyết định lượt có được tính là ĐÃ XONG hay không. Hỏng ở câu
+  // CUỐI của lượt là nặng nhất: em làm hết bài mà kho vẫn thấy "đang làm dở", nên
+  // reviewBucketStatus không đếm lượt đó → không đủ điều kiện ghi dấu ngày học →
+  // đứt chuỗi dù đã học đủ. Trước đây hỏng hoàn toàn im lặng, không lần ra được.
+  if (error)
+    console.warn("Lượt ôn: KHÔNG ghi được tiến độ" + (done ? " (câu cuối — lượt sẽ không được tính là xong)" : "") + " —", error.message);
   session.current_index = nextIndex;
   if (done) session.status = "completed";
   return { done };

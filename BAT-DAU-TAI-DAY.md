@@ -613,6 +613,34 @@ Ba điểm dễ làm sai, đã có test canh:
 số liệu chứ không thêm dòng thứ hai. Chuỗi đếm theo **ngày riêng biệt** (Set) nên một
 ngày có mấy dòng cũng chỉ cộng 1.
 
+#### Ghi dấu phải ĐÁNG TIN (sửa 19/08/2026)
+
+Trước đây `renderReviewDone` gọi `ghiDauXongFlow(st)` rồi **bỏ đó chạy nền**. Em làm
+xong buổi ôn rồi đóng tab hoặc bấm tải lại ngay là lệnh ghi chết giữa chừng: bài làm
+và lịch ôn vẫn nằm chắc trong kho (chúng được ghi từ trước, không liên quan) nhưng dấu
+ngày học mất — em học đủ mà vẫn đứt chuỗi, và **không có cách nào tự sửa**.
+
+Nay có ba lớp:
+
+1. **`renderReviewDone` CHỜ** — `await choGhiDau(ghiDauXongFlow(st))`.
+2. **Chờ có trần thời gian** (`GIAY_CHO_GHI_DAU = 4` giây). Nhiều em học bằng điện
+   thoại, sóng 4G chập chờn; lệnh ghi có thể treo hàng chục giây mà không báo lỗi.
+   Chờ thẳng thì em vừa làm xong bài phải nhìn màn hình trắng, tưởng web hỏng rồi tắt
+   luôn. Quá hạn thì cho màn hình chạy tiếp, lệnh ghi vẫn xong ở nền.
+3. **Tự vá khi mở lại** — `renderReviewBuckets` gọi lại `ghiDauXongFlow(status)`. Nếu
+   dữ liệu trong kho đã đủ chứng minh em xong phần bắt buộc thì ghi lại. Chỉ thử
+   **một lần mỗi lần mở trang** (`_daThuVaDauFlow`), không thì em bấm qua lại giữa
+   Trang chủ và Ôn tập mười lần là mười vòng mạng thừa.
+
+⚠️ **`choGhiDau` PHẢI có `.catch`.** Từ khi chỗ gọi đổi sang chờ, mọi lỗi ném ra trong
+`ghiDauXongFlow` sẽ lan thẳng vào `renderReviewDone` và **làm vỡ màn hình kết quả**.
+Trước đây gọi rồi bỏ chạy nền nên lỗi có nổ cũng không ai việc gì; nay thì có. Dấu ngày
+học là việc phụ, không bao giờ được phép làm hỏng việc chính.
+
+`ghiDauXongFlow` trả về `true/false` (đã nằm chắc trong kho hay chưa) và tự nuốt mọi
+lỗi mạng kèm `console.warn`. Tính độ chính xác hỏng thì **vẫn ghi dấu** — mất chuỗi vì
+một con số phụ để dành cho game là không đáng.
+
 #### Độ chính xác buổi ôn (chỉ để dành cho game, KHÔNG hiện ra)
 
 `doChinhXacHomNay` tính trên **mọi câu được chấm của các lượt Today ĐÃ HOÀN TẤT**:
@@ -632,6 +660,26 @@ lỗi** nếu bị gọi với `kind === "game"` — cố ý nổ ngay chứ kh�
 
 Lọc lượt game phải làm **trong JS**, không dùng `.neq("exercise_kind", "game")`: dòng
 cũ có `exercise_kind = NULL` sẽ bị điều kiện `NULL <> 'game'` loại mất oan.
+
+### 6b-2. Ba lệnh ghi KHÔNG được hỏng trong im lặng
+
+⚠️ Supabase **không ném lỗi** khi ghi hỏng — nó trả về `{ error }`. Bỏ qua giá trị đó
+là mất dữ liệu mà không một dòng nào báo. Rà soát 19/08/2026 tìm ra ba chỗ nặng nhất,
+nay đều có `console.warn` (đã có test canh, xem "ba lệnh ghi QUAN TRỌNG NHẤT"):
+
+| Chỗ | Hỏng thì sao |
+|---|---|
+| `recordAttempt` → `srs_states.update` | Lệnh ghi **quan trọng nhất cả web**: chỗ duy nhất đổi bậc nhớ và ngày ôn kế tiếp. Em trả lời đúng mà từ vẫn nằm nguyên chỗ cũ, mai lại phải ôn |
+| `advanceSession` → `study_sessions.update` | Hỏng ở **câu cuối** thì kho vẫn thấy "đang làm dở" → lượt không được tính là xong → không đủ điều kiện ghi dấu ngày học → **đứt chuỗi dù đã học đủ** |
+| `recordAttempt` → chèn câu trả lời lượt 2-3 | "Từ nào còn sai" và độ chính xác buổi ôn đều sai theo |
+
+**Cố ý KHÔNG ném lỗi** ở ba chỗ này: câu trả lời đã ghi xong trước đó rồi, ném lên chỉ
+làm vỡ màn hình em đang làm bài. Cảnh báo là để sau này còn lần ra được.
+
+Còn **khoảng 40 lệnh ghi khác trong `admin.html`** vẫn chưa bắt `{ error }`. Chúng ở
+trang thầy/cô nên hỏng thì PG thấy ngay (bấm lưu mà không đổi gì), khác hẳn trang học
+sinh — nên chưa sửa. Nếu sau này PG gặp cảnh "bấm lưu mà không ăn", đây là chỗ đầu tiên
+cần soi.
 
 ### 6c. Chống gian lận — hiện KHÔNG có, và vì sao
 
