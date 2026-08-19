@@ -1029,7 +1029,7 @@
       const g = id => per[id] = per[id] || { due: 0, learned: 0, mastered: 0, t: 0, c: 0, tToday: 0, cToday: 0, last: null };
       (srs || []).forEach(s => {
         const p = g(s.student_id);
-        if (s.is_retired) return;
+        if (laDaRetire(s)) return;   // laDaRetire: từ chờ duyệt vẫn đang học, không được bỏ ra
         if (s.stage > 0) p.learned++;
         // ĐÃ BỎ phép đếm "đã thuộc" ở đây: không màn hình nào đọc tới nó (per[]
         // chỉ được dùng cho các ô due/tToday/last). Muốn đếm theo ngưỡng mềm 75%
@@ -1213,7 +1213,7 @@
         demNghia[d.word_id] = (demNghia[d.word_id] || 0) + 1;
         (nghiaTheoTu[d.word_id] = nghiaTheoTu[d.word_id] || []).push(d);
       });
-      const srs = (srsAll || []).filter(s => s.stage > 0 && !s.is_retired);
+      const srs = (srsAll || []).filter(s => s.stage > 0 && !laDaRetire(s));
       _acClasses = cls || [];
       // Sĩ số từng lớp (chỉ tính học sinh đang hoạt động) — làm MẪU SỐ cho dòng
       // "x/y em không làm bài trên 2 ngày" ở Trung tâm xử lý.
@@ -1304,7 +1304,7 @@
       // hai luật, nên từ giáo viên tự tay giao (cũng bậc 1, cũng chưa trả lời) bị
       // trang quản trị cho nghỉ trong khi engine vẫn giữ trong bài ôn.
       const dsChoNghi = (srsAll || []).filter(r =>
-        !r.is_retired && r.auto_qua_han
+        !laDaRetire(r) && r.auto_qua_han
         && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
       if (dsChoNghi.length) {
         const { error } = await sb.from("srs_states")
@@ -1435,7 +1435,7 @@
       // 4) học sinh xin bỏ từ ("đã thuộc, không cần học") — CHỜ GIÁO VIÊN DUYỆT
       try {
         const byStu = {};
-        (srsAll || []).forEach(r => { if (r.is_retired && r.self_retired) (byStu[r.student_id] = byStu[r.student_id] || []).push(r.word_id); });
+        (srsAll || []).forEach(r => { if (laChoDuyet(r)) (byStu[r.student_id] = byStu[r.student_id] || []).push(r.word_id); });
         Object.entries(byStu).forEach(([sid, wids]) =>
           push(2, "🙋", "self|" + sid, wids.length,
             `<b>${esc(stn(sid))}</b> xin bỏ <b>${wids.length} từ</b> vì "đã thuộc, không cần học" (${names(wids)}).
@@ -1510,7 +1510,7 @@
 
       // học sinh có vấn đề
       const pendBy = {}, noqBy = {};
-      (srsAll || []).forEach(r => { if (r.is_retired && r.self_retired) pendBy[r.student_id] = (pendBy[r.student_id] || 0) + 1; });
+      (srsAll || []).forEach(r => { if (laChoDuyet(r)) pendBy[r.student_id] = (pendBy[r.student_id] || 0) + 1; });
       Object.entries(outByStudent).forEach(([sid, b]) => { if (b.out.length) noqBy[sid] = b.out.length; });
       // dùng lại qua3By đã đếm ở trên — cùng một định nghĩa "quá hạn ≥ 3 ngày",
       // đếm hai lần thì chỉ tạo cơ hội cho hai nơi lệch nhau khi sửa ngưỡng
@@ -1731,12 +1731,17 @@
     }
     async function acApproveAll(studentId) {
       const st = _ac.students.find(x => x.s.id === studentId);
+      // ⚠️ Chỉ hỏi self_retired. Dòng cũ có is_retired = true, dòng mới có
+      // is_retired = false — hỏi thêm is_retired là bỏ sót một nửa số yêu cầu.
       const rows = await fetchAll(() => sb.from("srs_states").select("id")
-        .eq("student_id", studentId).eq("is_retired", true).eq("self_retired", true).order("id"));
+        .eq("student_id", studentId).eq("self_retired", true).order("id"));
       if (!rows.length) return toast("Không còn từ nào chờ duyệt");
       // ⚠️ Phải hứng { error } (mục 4.7): duyệt hụt mà vẫn báo "đã duyệt" thì PG
       // tưởng đã hạ tải xong, còn các từ đó vẫn tính là em chưa học xong.
-      const { error } = await sb.from("srs_states").update({ self_retired: false }).in("id", rows.map(r => r.id));
+      // Ghi CẢ HAI cờ: dòng mới có is_retired = false nên chỉ xoá self_retired là
+      // từ đó quay về "học bình thường" chứ không phải "được miễn".
+      const { error } = await sb.from("srs_states")
+        .update({ is_retired: true, self_retired: false }).in("id", rows.map(r => r.id));
       if (error) return toast("Không duyệt được: " + error.message, true);
       toast(`Đã duyệt ${rows.length} từ cho ${st ? st.s.display_name : "học sinh"}`);
       pgStat._loaded = false; loadNotifications();
@@ -1771,7 +1776,7 @@
         .eq("set_id", asg.set_id).order("id"));
       const wids = (ws || []).map(w => w.id);
       if (!sids.length || !wids.length) return 0;
-      const cu = await fetchAll(() => sb.from("srs_states").select("id,student_id,word_id,stage,is_retired")
+      const cu = await fetchAll(() => sb.from("srs_states").select("id,student_id,word_id,stage,is_retired,self_retired")
         .in("student_id", sids).in("word_id", wids).order("id"));
       const theoCap = new Map((cu || []).map(r => [r.student_id + "|" + r.word_id, r]));
       const them = [], nang = [];
@@ -1780,7 +1785,7 @@
         if (!r) them.push({ student_id: sid, word_id: wid, stage: 1, correct_days: 0, lapses: 0,
                             is_retired: false, self_retired: false,
                             next_review_date: todayStr(), auto_qua_han: true });
-        else if (!r.is_retired && (r.stage || 0) === 0) nang.push(r.id);
+        else if (!laDaRetire(r) && (r.stage || 0) === 0) nang.push(r.id);
       }));
       // ⚠️ Hứng lỗi cả hai lượt (mục 4.7): ghi hụt mà vẫn báo "đã ép" thì PG yên
       // tâm bỏ qua, còn các từ đó biến mất thật.
@@ -2281,7 +2286,7 @@
       });
       (srs || []).forEach(s => {
         const g = G(s.student_id);
-        if (s.is_retired) { g.retired++; return; }
+        if (laDaRetire(s)) { g.retired++; return; }
         if (s.stage > 0) g.learned++;
         // NGƯỠNG MỀM (mức nhớ >= 75%), giống hệt con số em nhìn thấy ở trang của
         // mình và ở tab Tiến độ. Trước đây chỗ này dùng chuẩn CHẶT (bậc 5 + đủ
@@ -4997,7 +5002,8 @@
       });
       (srs || []).forEach(s => {
         const p = g(s.student_id);
-        if (s.is_retired) { p.retired++; if (s.self_retired) p.pending++; return; }
+        if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
+        if (laDaRetire(s)) { p.retired++; return; }
         if (s.stage > 0) p.learned++;
         // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
         // học sinh nhìn thấy ở trang của em. Đây CHỈ là cách hiển thị, lịch ôn
@@ -5466,7 +5472,7 @@
       const cfg = await loadConfig();
       const [srsEm, attEm] = await Promise.all([
         fetchAll(() => sb.from("srs_states")
-          .select("word_id,stage,correct_days,is_retired,next_review_date,vocab_words(id,term,set_id,word_senses(definition,sort_order))")
+          .select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,vocab_words(id,term,set_id,word_senses(definition,sort_order))")
           .eq("student_id", s.id).order("id")),
         fetchAll(() => sb.from("question_attempts")
           .select("word_id,result,is_first_of_day,answered_at")
@@ -5477,7 +5483,7 @@
         if (a.is_first_of_day) (fodEm[a.word_id] = fodEm[a.word_id] || []).push(a.result === "correct");
       });
       const dangHoc = (srsEm || [])
-        .filter(r => r.vocab_words && !r.is_retired && r.stage > 0)
+        .filter(r => r.vocab_words && !laDaRetire(r) && r.stage > 0)
         .map(r => {
           const pct = memoryPercentV3(cfg, r, fodEm[r.word_id] || [], false);
           return { ...r.vocab_words, _pct: pct, _srs: r, _yeu: true,
@@ -5852,8 +5858,10 @@
       return `<span class="bac-chip ${cls}" title="${esc(tip)}">${bac === 0 ? "–" : bac + "/5"}${st?.recover_stage ? "↓" : ""}</span>`;
     }
     function wordRowHtml(r) {
-      const st = r._srs, retired = st?.is_retired;
-      const pending = retired && st?.self_retired;
+      // ⚠️ retired = PG ĐÃ DUYỆT cho nghỉ. Từ đang chờ duyệt KHÔNG phải retired —
+      // nó vẫn đang học, chỉ là có thêm một yêu cầu chờ PG xử lý.
+      const st = r._srs, retired = laDaRetire(st);
+      const pending = laChoDuyet(st);
       const t = r._agg.correct + r._agg.wrong + r._agg.skipped;
       const acc = t ? Math.round(r._agg.correct / t * 100) : null;
       const retries = Math.max(0, r._agg.total - r._agg.fod.length);
@@ -5864,11 +5872,17 @@
       const qTip = `Kho câu dùng chung cho 2 dạng · Trắc nghiệm: còn ${leftMC}/${qTot} · Tự gõ: còn ${leftTY}/${qTot}`;
 
       // CỘT TRẠNG THÁI — tối đa 2 nhãn, cái quan trọng nhất lên trước
-      const state = retired
-        ? (pending ? `<span class="badge orange">🙋 chờ duyệt</span>` : `<span class="badge">✅ đã duyệt bỏ</span>`)
-        : `${overdueBadge(st)}<span class="badge ${st?.auto_qua_han ? "orange" : st?.stage === 5 ? "green" : ""}"
+      //
+      // ⚠️ "Chờ duyệt" KHÔNG còn nằm trong nhánh retired. Từ đang chờ duyệt vẫn
+      // đang học bình thường, nên nó phải hiện CẢ nhãn chờ duyệt LẪN tình trạng
+      // học thật (quá hạn / bậc mấy) — PG cần thấy em đang học tới đâu rồi mới
+      // quyết định có cho nghỉ hay không.
+      const nhanHoc = `${overdueBadge(st)}<span class="badge ${st?.auto_qua_han ? "orange" : st?.stage === 5 ? "green" : ""}"
              ${st?.auto_qua_han ? 'title="Máy tự đưa vào ôn vì bộ giao đã quá hạn — em chưa trả lời câu nào"' : ""}
              >${stageLabel(st, r._fc)}</span>`;
+      const state = retired
+        ? `<span class="badge">✅ đã duyệt bỏ</span>`
+        : (pending ? `<span class="badge orange" title="Em xin cho nghỉ từ này — trong lúc chờ, em vẫn phải học nó bình thường">🙋 chờ duyệt</span>` : "") + nhanHoc;
 
       return `<div class="word-row" style="${retired ? "opacity:.62" : ""}">
         <div class="w-head">
@@ -5955,9 +5969,9 @@
       const rows = cur.rows.filter(r => {
         if (fSet && r.set_id !== fSet) return false;
         if (kw && !r.term.toLowerCase().includes(kw)) return false;
-        const stage = r._srs?.stage || 0, retired = r._srs?.is_retired;
+        const stage = r._srs?.stage || 0, retired = laDaRetire(r._srs);
         if (fStatus === "overdue") return overdueDays(r._srs) > 0;
-        if (fStatus === "pending") return !!(retired && r._srs?.self_retired);
+        if (fStatus === "pending") return laChoDuyet(r._srs);
         if (fStatus === "due") return stage > 0 && !retired && r._srs.next_review_date <= today;
         if (fStatus === "new") return stage === 0 && !retired;
         if (fStatus === "learning") return stage > 0 && stage < 5 && !retired;
@@ -5967,11 +5981,11 @@
         // M6: từ ĐÃ DUYỆT BỎ không trộn lẫn trong danh sách chính nữa — chúng có
         // khu riêng ở cuối trang. (Từ đang CHỜ duyệt thì vẫn hiện bình thường
         // vì đó là việc cần xử lý.)
-        if (retired && !r._srs?.self_retired) return false;
+        if (laDaRetire(r._srs)) return false;
         return true;
       });
       // gom riêng các từ đã duyệt bỏ để dựng khu bên dưới
-      const daBoRows = cur.rows.filter(r => r._srs?.is_retired && !r._srs?.self_retired);
+      const daBoRows = cur.rows.filter(r => laDaRetire(r._srs));
       const cmp = {
         abc: (a, b) => a.term.localeCompare(b.term),
         acc_desc: (a, b) => accOf(b) - accOf(a) || b._agg.correct - a._agg.correct || a.term.localeCompare(b.term),
@@ -5982,7 +5996,7 @@
         due: (a, b) => (a._srs?.next_review_date || "9999").localeCompare(b._srs?.next_review_date || "9999")
       }[sort] || ((a, b) => a.term.localeCompare(b.term));
       // TỪ CHỜ DUYỆT luôn lên đầu — đó là việc giáo viên phải xử lý ngay
-      const pend = r => (r._srs?.is_retired && r._srs?.self_retired) ? 0 : 1;
+      const pend = r => laChoDuyet(r._srs) ? 0 : 1;   // chờ duyệt lên đầu
       rows.sort((a, b) => pend(a) - pend(b) || cmp(a, b));
       cur._visible = rows.map(r => r.id);
       document.getElementById("sel-all").checked = rows.length > 0 && rows.every(r => selected.has(r.id));
@@ -6033,7 +6047,7 @@
         const mastered = nhom.da_thuoc;
         const started = rs.some(r => (r._srs?.stage || 0) > 0 || r._fc);
         const alert = rs.filter(r => r._noq || r._lowq).length;
-        const pending = rs.filter(r => r._srs?.is_retired && r._srs?.self_retired).length;
+        const pending = rs.filter(r => laChoDuyet(r._srs)).length;
         // Bộ có deadline ĐÃ QUA mà còn từ chưa học xong → phải nổi bật lên đầu
         const deadline = meta._deadline || null;
         const dlOver = deadline && deadline < today;
@@ -6241,20 +6255,35 @@
       selected.clear(); updateSelCount(); renderDetail(); pgStat._loaded = false;
     }
     // ---- Duyệt / từ chối yêu cầu "chắc chắn đã thuộc" của học sinh ----
-    // Quy ước: is_retired = true + self_retired = true  → HS xin bỏ, CHỜ DUYỆT (vẫn tính là chưa học xong)
-    //          is_retired = true + self_retired = false → giáo viên ĐÃ DUYỆT, miễn học
+    //
+    // BA TRẠNG THÁI (đọc bằng laChoDuyet / laDaRetire trong engine3, đừng tự đoán):
+    //   self_retired = true                     → em ĐANG XIN, chờ duyệt. VẪN PHẢI HỌC.
+    //   is_retired = true, self_retired = false  → PG ĐÃ DUYỆT, miễn học.
+    //   cả hai false                             → học bình thường.
+    //
+    // ⚠️ Dữ liệu CŨ ghi lúc chờ duyệt là is_retired = true + self_retired = true.
+    // Vì thế nhận diện "đang chờ" chỉ được hỏi self_retired, KHÔNG hỏi is_retired.
     async function approveSelfRetire(wordId) {
       const r = cur.rows.find(x => x.id === wordId);
       if (!r?._srs) return;
-      await sb.from("srs_states").update({ self_retired: false, is_retired: true }).eq("id", r._srs.id);
-      r._srs.self_retired = false;
+      // ⚠️ Ghi TRƯỚC, đổi giao diện SAU. Đổi trước rồi ghi hụt là PG nhìn thấy
+      // "đã duyệt" trong khi kho vẫn để nguyên — em vẫn phải học từ đó, và PG
+      // tưởng đã hạ tải xong nên không xử lý lại.
+      const { error } = await sb.from("srs_states")
+        .update({ is_retired: true, self_retired: false }).eq("id", r._srs.id);
+      if (error) return toast("Không duyệt được: " + error.message, true);
+      r._srs.is_retired = true; r._srs.self_retired = false;
       toast("Đã duyệt — từ này được miễn học");
       renderDetail(); pgStat._loaded = false; loadNotifications();
     }
     async function rejectSelfRetire(wordId) {
       const r = cur.rows.find(x => x.id === wordId);
       if (!r?._srs) return;
-      await sb.from("srs_states").update({ is_retired: false, self_retired: false }).eq("id", r._srs.id);
+      // Từ chối: xoá cả hai cờ, GIỮ NGUYÊN mọi thứ khác của lịch ôn (bậc, ngày
+      // ôn, số ngày đúng...) — em chỉ xin nghỉ chứ chưa hề học sai gì.
+      const { error } = await sb.from("srs_states")
+        .update({ is_retired: false, self_retired: false }).eq("id", r._srs.id);
+      if (error) return toast("Không lưu được: " + error.message, true);
       r._srs.is_retired = false; r._srs.self_retired = false;
       toast(`Đã đưa "${r.term}" trở lại danh sách phải học`);
       renderDetail(); pgStat._loaded = false; loadNotifications();
@@ -6274,7 +6303,7 @@
         sb.from("vocab_words")
           .select("id,term,phonetic,set_id,vocab_sets(id,title),word_senses(definition,part_of_speech,sort_order),questions(id,is_active)")
           .eq("id", wordId).single(),
-        fetchAll(() => sb.from("srs_states").select("student_id,stage,next_review_date,is_retired").eq("word_id", wordId).order("id")),
+        fetchAll(() => sb.from("srs_states").select("student_id,stage,next_review_date,is_retired,self_retired").eq("word_id", wordId).order("id")),
         fetchAll(() => sb.from("question_attempts").select("student_id,result,is_first_of_day").eq("word_id", wordId).order("id"))
       ]);
       if (!w) { moPanel("Không tìm thấy", `<p class="muted">Từ này không còn tồn tại.</p>`); return; }
@@ -6287,7 +6316,7 @@
       });
       (srs || []).forEach(s => {
         const e = theoEm[s.student_id] = theoEm[s.student_id] || { dung: 0, sai: 0 };
-        e.stage = s.stage; e.hen = s.next_review_date; e.bo = s.is_retired;
+        e.stage = s.stage; e.hen = s.next_review_date; e.bo = laDaRetire(s);
       });
       const tenEm = id => (pgStudents.find(x => x.id === id) || students.find(x => x.id === id) || {}).display_name || "học sinh";
       const dsEm = Object.entries(theoEm)
@@ -6538,7 +6567,7 @@
         if (a.is_first_of_day) (fodByPair[a.student_id + "|" + a.word_id] = fodByPair[a.student_id + "|" + a.word_id] || []).push(a.result === "correct");
       });
       (srs || []).forEach(s => {
-        const p = perWord[s.word_id]; if (!p || s.is_retired) return;
+        const p = perWord[s.word_id]; if (!p || laDaRetire(s)) return;
         if (s.stage > 0) p.learners++;
         if (s.stage > 0 && s.next_review_date <= today) p.due++;
         // Dùng LẠI mức nhớ vừa tính ngay dưới đây thay vì gọi hai lần.
