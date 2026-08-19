@@ -13,6 +13,19 @@ const ds = n => { const d = new Date(today); d.setDate(d.getDate() + n);
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const iso = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d.toISOString(); };
 
+// ⚠️ MÔ PHỎNG RÀNG BUỘC CHECK THẬT CỦA KHO.
+//
+// Thiếu nó thì kho giả cho ghi những trạng thái mà kho THẬT từ chối, và lỗi chỉ
+// lộ ra khi học sinh bấm nút — đúng như lần "Chưa gửi được — mạng đang chập chờn"
+// mà PG gặp: mạng không sao cả, chính ràng buộc srs_self_retired_hop_le (V6) chặn.
+function viPhamCheck(table, r) {
+  if (table !== "srs_states") return null;
+  // check (not (self_retired = true and is_retired = false))
+  if (r.self_retired === true && r.is_retired === false)
+    return { code: "23514",
+      message: 'new row violates check constraint "srs_self_retired_hop_le"' };
+  return null;
+}
 function todayStrJS() {
   const t = new Date(Date.now() + 7 * 3600e3);
   return t.toISOString().slice(0, 10);   // ngày Việt Nam
@@ -188,6 +201,8 @@ function makeQuery(table) {
           message: `duplicate key value violates unique constraint on ${table}` };
         return this;
       }
+      const viPham = arr.find(r => viPhamCheck(table, r));
+      if (viPham) { rows = []; this._dupErr = viPhamCheck(table, viPham); return this; }
       arr.forEach((r, i) => { r.id = r.id || table + "_new" + (Date.now() + i); (DB[table] = DB[table] || []).push(r); });
       rows = arr; return this; },
     // rows là BẢN SAO nên phải ghi ngược vào DB gốc, không thì update/delete
@@ -220,6 +235,14 @@ function makeQuery(table) {
       const pk = this._pk;
       if (p.kind === "update") {
         const src = DB[table] || [];
+        // ⚠️ CHECK cũng áp cho UPDATE, không riêng INSERT — đúng như kho thật.
+        // Lỗi "Chưa gửi được" của PG đến từ một lệnh UPDATE, nên bỏ chỗ này là
+        // phép thử không bao giờ bắt được nó.
+        for (const r of rows) {
+          const sau = { ...(src.find(x => String(x[pk]) === String(r[pk])) || r), ...p.v };
+          const vp = viPhamCheck(table, sau);
+          if (vp) { this._dupErr = vp; rows = []; return; }
+        }
         rows.forEach(r => {
           const o = src.find(x => String(x[pk]) === String(r[pk]));
           if (o) Object.assign(o, p.v);
@@ -2866,12 +2889,113 @@ HARD.unref && HARD.unref();
       if (new RegExp("\\b" + c + "\\b").test(m[0]))
         return `gửi yêu cầu mà vẫn đụng vào "${c}" — đó là học sinh tự sửa lịch ôn`;
     if (!/self_retired: true/.test(m[0])) return "không đặt cờ chờ duyệt";
-    if (!/is_retired: false/.test(m[0]))
-      return "không đặt is_retired = false — dòng mới sẽ bị hiểu nhầm là đã được duyệt";
+    // ⚠️ PHẢI là is_retired: true. Kho có ràng buộc srs_self_retired_hop_le (V6)
+    // CẤM self_retired = true khi is_retired = false — ghi kiểu đó là kho từ chối
+    // và em thấy "Chưa gửi được" dù mạng vẫn tốt. Đây đúng là lỗi PG gặp thật.
+    // Ghi true không có nghĩa thôi học: laDaRetire() vẫn trả false khi còn chờ duyệt.
+    if (!/is_retired: true/.test(m[0]))
+      return "ghi is_retired = false — kho sẽ TỪ CHỐI (ràng buộc srs_self_retired_hop_le)";
     // ghi hụt thì KHÔNG được báo thành công
     if (!/if \(!ok\)/.test(m[0]))
       return "không kiểm tra kết quả ghi — ghi hụt vẫn báo 'đã gửi', em chờ mãi một yêu cầu không tồn tại";
     return /return false;/.test(m[0]) ? true : "ghi hụt mà vẫn chạy tiếp như thành công";
+  });
+
+  await check("gửi yêu cầu xin nghỉ: kho PHẢI nhận, và từ vẫn còn trong việc học", async () => {
+    // ⚠️ Lỗi PG gặp thật (19/08/2026): bấm "Đã thuộc chắc" ra "Chưa gửi được —
+    // mạng đang chập chờn". Mạng không sao cả; kho có ràng buộc CHECK
+    // srs_self_retired_hop_le (V6) cấm self_retired = true khi is_retired = false,
+    // đúng cặp cờ mà code đang ghi. Phép thử chạy THẬT để không tái phạm.
+    // ⚠️ ensureSrs ghi cho ĐÚNG học sinh đang đăng nhập và ĐÚNG dòng đã có sẵn.
+    // Tự đẩy thêm một dòng nữa cho cùng cặp (em, từ) là lệnh ghi rơi vào dòng cũ,
+    // còn dòng mới nằm im — phép thử nhìn nhầm chỗ rồi báo sai. Nên sửa TRÊN dòng
+    // có sẵn (r1 = s1/w1), đúng đường UPDATE mà PG gặp lỗi.
+    const emId = await S.win.eval(`student.id`);
+    const goc = DB.srs_states.find(x => String(x.student_id) === String(emId)
+      && String(x.word_id) === "w1");
+    if (!goc) return "kho giả không có dòng nào cho em này — phép thử vô nghĩa";
+    const banSao = { ...goc };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const gocToast = window.toast; const loi = [], vui = [];
+        window.toast = (t, xau) => { (xau ? loi : vui).push(t); };
+        try {
+          // (a) TỰ SOI: kho giả có mô phỏng ràng buộc CHECK không? Không thì cả
+          // phép thử này vô nghĩa — nó sẽ xanh kể cả khi code ghi kiểu bị cấm.
+          const xau = await ensureSrs("w1", { self_retired: true, is_retired: false });
+          // (b) chạy ĐÚNG hàm thật mà nút "Đã thuộc chắc" gọi
+          const ok = await guiXinNghi("w1", "adapt", async () => {});
+          return JSON.stringify({ xau, ok, loi, vui });
+        } finally { window.toast = gocToast; }
+      })()`);
+      const o = JSON.parse(r);
+      if (o.xau !== false)
+        return "kho giả KHÔNG mô phỏng ràng buộc srs_self_retired_hop_le — phép thử này vô nghĩa";
+      if (o.ok !== true)
+        return `hàm gửi yêu cầu thất bại: ${(o.loi || []).join(" | ") || "không rõ"} — đúng lỗi PG gặp`;
+      if ((o.loi || []).length)
+        return "gửi được rồi mà vẫn báo lỗi cho em: " + o.loi.join(" | ");
+      if (!(o.vui || []).some(t => /gửi yêu cầu/i.test(t)))
+        return "không báo cho em biết là đã gửi được";
+      const row = DB.srs_states.find(x => x.id === goc.id);
+      if (!row || !row.self_retired) return "ghi xong mà cờ chờ duyệt không vào kho";
+      // và quan trọng nhất: từ vẫn phải được coi là ĐANG HỌC
+      const r2 = S.win.eval(`JSON.stringify({
+        cho: laChoDuyet(${JSON.stringify(row)}),
+        nghi: laDaRetire(${JSON.stringify(row)}),
+        hanNop: isWordDoneForDeadline(${JSON.stringify(row)})
+      })`);
+      const o2 = JSON.parse(r2);
+      if (!o2.cho) return "ghi xong mà không được nhận là đang chờ duyệt";
+      if (o2.nghi) return "ghi xong là từ bị coi như đã thôi học — em mất từ đó khỏi lịch ôn";
+      if (o2.hanNop) return "từ chờ duyệt bị tính là đã xong cho hạn nộp";
+      return true;
+    } finally { Object.assign(goc, banSao); }
+  });
+
+  await check("từ NỢ bộ trễ hạn: vào Ôn hôm nay MỖI NGÀY, dù ngày hẹn ở tương lai", async () => {
+    // PG hỏi (19/08/2026): "sao từ nợ trễ hạn lại dời tận 6 ngày khi nó đang ở bậc 1?"
+    // Sự thật: nó KHÔNG bị dời. Từ mang cờ auto_qua_han luôn bị kéo vào mục "Ôn hôm
+    // nay" bất kể next_review_date, cho tới khi em trả lời hoặc PG cho nghỉ.
+    // Cái sai là NHÃN: nó đọc thẳng next_review_date rồi ghi "6 ngày nữa ôn".
+    const truocS = DB.srs_states.length, truocW = DB.vocab_words.length;
+    const truocSet = DB.vocab_sets.length, truocAsg = DB.vocab_set_assignments.length;
+    const ds = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+    DB.vocab_sets.push({ id: "setNO", title: "Bộ nợ", group_id: "g1",
+      is_published: true, sort_order: 98, description: "" });
+    DB.vocab_words.push({ id: "wNO", term: "debt", set_id: "setNO", created_at: ds(-30) });
+    // bộ được giao và ĐÃ QUÁ HẠN 5 ngày
+    DB.vocab_set_assignments.push({ id: "asgNO", set_id: "setNO", class_id: null,
+      student_id: "sNO", deadline: ds(-5), deadline_done: false });
+    // từ nợ: bậc 1, cờ auto_qua_han, mà ngày hẹn ở TƯƠNG LAI 6 ngày
+    DB.srs_states.push({ id: "snoA", student_id: "sNO", word_id: "wNO", stage: 1,
+      correct_days: 0, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: true, next_review_date: ds(6), last_result_date: null });
+    try {
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sNO", class_id: null });
+        const st = { stage: 1, auto_qua_han: true, next_review_date: "${ds(6)}",
+                     is_retired: false, self_retired: false };
+        return JSON.stringify({
+          today: (bk.today || []).map(w => w.id),
+          od1: (bk.od1 || []).map(w => w.id),
+          nhan: overdueBadge(st),
+          moc: overdueMeta(st)
+        });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.today.includes("wNO"))
+        return `từ nợ KHÔNG vào Ôn hôm nay (today=${JSON.stringify(o.today)}) — em sẽ không bao giờ trả được nợ`;
+      // ⚠️ Nhãn phải nói đúng sự thật: từ này phải học NGAY, không phải "6 ngày nữa"
+      if (/ngày nữa ôn/.test(o.nhan))
+        return `nhãn ghi "${o.nhan.replace(/<[^>]+>/g, "")}" trong khi từ đang nằm trong Ôn hôm nay — nói ngược sự thật`;
+      if (/ôn tiếp/.test(o.moc))
+        return `dòng mốc ngày ghi "${o.moc.replace(/<[^>]+>/g, "")}" — hẹn một ngày không có thật`;
+      return true;
+    } finally {
+      DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
+      DB.vocab_sets.length = truocSet; DB.vocab_set_assignments.length = truocAsg;
+    }
   });
 
   check("BA trạng thái đọc bằng laChoDuyet / laDaRetire, kể cả dữ liệu CŨ", () => {

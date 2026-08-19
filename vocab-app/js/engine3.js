@@ -420,6 +420,17 @@ function overdueBadge(st, opts = {}) {
   if (d === null) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
     if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
+    // ⚠️ TỪ ĐANG NỢ (auto_qua_han) KHÔNG ĐƯỢC HỨA MỘT NGÀY Ở TƯƠNG LAI.
+    //
+    // PG bắt được ngày 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện "🗓 6 ngày nữa
+    // ôn" trong khi CHÍNH LÚC ĐÓ chúng đang nằm trong mục Ôn hôm nay. Nhãn nói
+    // ngược hẳn sự thật.
+    //
+    // Lý do: từ mang cờ này bị loadDueBuckets kéo vào mục "hôm nay" BẤT KỂ
+    // next_review_date, ngày nào cũng vậy, cho tới khi em trả lời hoặc PG cho
+    // nghỉ (xem _quaHanBoGiao). Ngày hẹn lưu trong kho vì thế vô nghĩa với chúng
+    // — em chưa từng trả lời câu nào nên chưa có gì để mà hẹn.
+    if (st.auto_qua_han) return `<span class="badge orange">🔥 cần học sớm</span>`;
     const left = daysBetweenStr(todayStr(), st.next_review_date);
     return `<span class="badge">🗓 ${left} ngày nữa ôn</span>`;
   }
@@ -436,6 +447,8 @@ function overdueMeta(st) {
   if (laDaRetire(st)) return `<span class="muted">không đưa vào bài</span>`;
   if (d === 0) return `<span class="muted">hạn: hôm nay</span>`;
   if (d > 0) return `<span class="muted">lẽ ra ôn ${fmtDate(st.next_review_date)}</span>`;
+  // Cùng lý do như overdueBadge: từ đang nợ thì ngày hẹn không có ý nghĩa gì.
+  if (st.auto_qua_han) return `<span class="muted">chưa trả lời lần nào</span>`;
   return `<span class="muted">ôn tiếp ${fmtDate(st.next_review_date)}</span>`;
 }
 
