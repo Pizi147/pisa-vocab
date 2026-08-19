@@ -228,6 +228,35 @@ create policy "daily_activity_all" on daily_activity for all using (true) with c
 create policy "admin_settings_all" on admin_settings for all using (true) with check (true);
 
 -- ============================================================
--- HẾT SCHEMA — nếu cài mới từ đầu, chạy tiếp MIGRATION-1.sql,
--- MIGRATION-2.sql, MIGRATION-3.sql (mỗi file 1 lần "New query" riêng)
+-- HẾT SCHEMA
+-- ============================================================
+--
+-- ⚠️ KHÔNG BAO GIỜ CHẠY FILE NÀY TRÊN KHO ĐANG CÓ DỮ LIỆU THẬT.
+-- Nó tạo lại bảng từ đầu. Chỉ dùng khi dựng một kho HOÀN TOÀN MỚI.
+--
+-- ⚠️ File này KHÔNG đủ. Chạy xong mới có phần khung của phiên bản đầu tiên;
+-- toàn bộ tính năng từ V3 trở đi nằm ở các file migration.
+--
+-- THỨ TỰ ĐẦY ĐỦ khi dựng kho mới (mỗi file một lần "New query" riêng):
+--
+--    1. DATABASE-setup.sql          ← chính file này
+--    2. MIGRATION-1.sql
+--    3. MIGRATION-2.sql
+--    4. MIGRATION-3.sql
+--    5. V3-MIGRATION.sql
+--    6. V3-MIGRATION-2.sql
+--    7. V3-MIGRATION-3.sql
+--    8. V3-MIGRATION-4.sql
+--    9. V4-MIGRATION-1.sql
+--   10. CHAY-TAT-CA-V6.sql          (gộp sẵn V6 A + B + C)
+--   11. V7-PHAN-LOAI-FOLDER.sql
+--   12. V8-MIGRATION-BAC-HOI-PHUC.sql
+--   13. V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql
+--   14. V10-MIGRATION-NGAY-RANH.sql
+--   15. V11-MIGRATION-CHUOI-NGAY-HOC.sql
+--   16. V12-MIGRATION-GHI-NGUYEN-KHOI.sql
+--
+-- Danh sách này phải khớp với mục 6 của BAT-DAU-TAI-DAY.md. Thêm migration mới
+-- thì sửa CẢ HAI chỗ — trước đây file này chỉ nói tới MIGRATION-3 còn tài liệu
+-- nói tới V11, ai đọc nhầm chỗ là dựng thiếu nửa số tính năng.
 -- ============================================================

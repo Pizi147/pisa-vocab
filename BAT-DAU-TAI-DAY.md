@@ -559,16 +559,45 @@ Các bảng chính:
 - **`study_sessions`** — phiên làm bài đang dở, để em thoát giữa chừng vào lại làm tiếp
 - **`student_class_history`** — lịch sử chuyển lớp của học sinh
 
-**File SQL đã chạy:** `DATABASE-setup.sql` → `MIGRATION-1/2/3` → `V3-*` → `V4-*` →
-`CHAY-TAT-CA-V6.sql` → `V7-PHAN-LOAI-FOLDER.sql` → `V8-MIGRATION-BAC-HOI-PHUC.sql` →
-`V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql` → `V10-MIGRATION-NGAY-RANH.sql`.
-Tất cả đều chạy lại được nhiều lần mà không hỏng (dùng `if not exists`).
+### CHUỖI FILE SQL — nguồn DUY NHẤT, đừng để hai chỗ nói khác nhau
 
-**⚠️ `V11-MIGRATION-CHUOI-NGAY-HOC.sql`** — cho phép `study_sessions.kind` nhận giá trị
-`'flow'` và chống ghi trùng một em một ngày. Chưa chạy thì web vẫn chạy bình thường,
-chỉ là **không em nào được ghi dấu ngày học** nên chuỗi ngày sẽ đứng yên.
-Chạy lại nhiều lần không sao — cứ chạy nếu không chắc đã chạy chưa.
-Đợt sửa 19/08/2026 **không cần SQL mới**: cột `state` đã có từ V3.
+⚠️ Danh sách này phải khớp với phần cuối `DATABASE-setup.sql`. Thêm migration mới thì
+**sửa cả hai chỗ**. Trước đây `DATABASE-setup.sql` chỉ nói tới `MIGRATION-3` còn tài
+liệu này nói tới V11 — ai đọc nhầm chỗ là dựng thiếu nửa số tính năng.
+
+⚠️ **KHÔNG BAO GIỜ chạy `DATABASE-setup.sql` trên kho đang có dữ liệu thật.** Nó tạo
+lại bảng từ đầu, chỉ dùng khi dựng kho hoàn toàn mới.
+
+| # | File | Đã chạy? | Chưa chạy thì sao |
+|---|---|---|---|
+| 1–4 | `DATABASE-setup.sql` → `MIGRATION-1/2/3` | ✅ | — |
+| 5–9 | `V3-*` (4 file) → `V4-MIGRATION-1.sql` | ✅ | — |
+| 10 | `CHAY-TAT-CA-V6.sql` | ✅ | — |
+| 11 | `V7-PHAN-LOAI-FOLDER.sql` | ✅ | — |
+| 12 | `V8-MIGRATION-BAC-HOI-PHUC.sql` | ✅ | — |
+| 13 | `V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql` | ✅ | — |
+| 14 | `V10-MIGRATION-NGAY-RANH.sql` | ✅ | — |
+| 15 | `V11-MIGRATION-CHUOI-NGAY-HOC.sql` | ✅ | Chuỗi ngày học đứng yên |
+| 16 | **`V12-MIGRATION-GHI-NGUYEN-KHOI.sql`** | ⚠️ **CHƯA** | Web vẫn chạy, nhưng ghi bằng cách cũ (ba bước riêng lẻ) |
+
+Tất cả đều chạy lại được nhiều lần mà không hỏng.
+
+**V12 làm gì:** dồn ba lệnh ghi của một câu trả lời (câu trả lời · bậc mới của từ ·
+tiến độ phiên) vào **một hàm chạy trên máy chủ**, để chúng cùng thành công hoặc cùng
+không. Chưa chạy thì trang học sinh **tự dò và quay về cách cũ** — không vỡ gì, chỉ là
+mất tính nguyên khối. Chạy xong là tự dùng cách mới, không phải deploy lại.
+
+⚠️ V12 **không** chứa công thức SRS. `applyFirstOfDay()` trong `js/engine3.js` vẫn là
+nơi DUY NHẤT tính lịch ôn; hàm SQL chỉ nhận kết quả đã tính và chịu trách nhiệm ghi.
+
+### 6a-2. Bốn lỗi "im lặng" đã sửa 19/08/2026 — đừng làm lại
+
+| Lỗi | Vì sao chết người | Nay |
+|---|---|---|
+| `fetchAll` trả `[]` khi lỗi mạng | "hỏng" và "em không có từ nào cần ôn" trông **giống hệt nhau**. Web báo "hôm nay không phải ôn", ghi luôn ngày rảnh, không thấy phiên đang dở nên tạo phiên mới đè lên bài cũ | `fetchAllStrict` **ném lỗi**; mọi truy vấn quyết định việc học đều dùng nó |
+| `.neq("exercise_kind","game")` | Trong SQL `NULL <> 'game'` **không ra true**, nên mọi dòng lịch sử cũ (cột này rỗng) bị loại mất. Em mở bộ cũ thấy như chưa từng học | `.or("...neq.game,...is.null")` hoặc lọc trong JS |
+| Ngày tính theo **giờ máy** | Máy đặt sai múi giờ hoặc em ra nước ngoài là "hôm nay" lệch một ngày so với kho | `ngayVN()` / `dauNgayVN()` — Việt Nam là UTC+7 cố định |
+| Ngày rảnh hỏi `totalDue` | `totalDue` là tổng **thô**, có cả từ "quá cũ" đã bị rút khỏi cả ba mục. Em không có việc gì làm mà vẫn đứt chuỗi | Hỏi `coTheLam` (số từ thật sự làm được) và `taiDayDu` |
 
 ### 6b. "Xong phần ôn bắt buộc" — MỘT LUẬT DUY NHẤT
 

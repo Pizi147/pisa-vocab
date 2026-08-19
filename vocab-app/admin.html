@@ -1007,7 +1007,7 @@
       skeleton("ov-pulse", 5, "tile");
       skeleton("ov-nav", 2, "nav");
       const today = todayStr(), d3 = addDaysStr(-3);
-      const since14 = addDaysStr(-13) + "T00:00:00";
+      const since14 = dauNgayVN(addDaysStr(-13));
       // loadConfig chạy SONG SONG với các truy vấn khác, không xếp hàng chờ
       // ĐÃ BỎ hai truy vấn đếm (tổng số từ · tổng số câu đang bật): chúng được
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
@@ -1198,7 +1198,7 @@
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         _kemHetCau
-          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).neq("exercise_kind", "game").order("id"))
+          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"))
           : Promise.resolve(null),
         cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
@@ -1409,7 +1409,7 @@
 
       // 3b) HỌC SINH IM ẮNG ≥ 5 NGÀY — gộp thành 1 thông báo cho gọn
       try {
-        const since = addDaysStr(-29) + "T00:00:00";
+        const since = dauNgayVN(addDaysStr(-29));
         // ⚠️ PHẢI lấy CÙNG bộ cột với mọi chỗ khác dùng khoá "att:30".
         // Bộ đệm chỉ khoá theo TÊN, không theo danh sách cột: chỗ nào chạy trước
         // thì bản của chỗ đó được dùng lại cho tất cả. Trước đây hai chỗ này quên
@@ -1490,7 +1490,7 @@
       // ---- gom dữ liệu có cấu trúc cho Trung tâm xử lý (xử lý ngay tại chỗ) ----
       const quietMap = {};
       try {
-        const since = addDaysStr(-29) + "T00:00:00";
+        const since = dauNgayVN(addDaysStr(-29));
         // cachedFetchAll với ĐÚNG khoá "att:30" ở trên — trước đây chỗ này dùng
         // fetchAll trơn nên cùng một dải 30 ngày bị tải về hai lần mỗi lần mở trang.
         // ⚠️ PHẢI lấy CÙNG bộ cột với mọi chỗ khác dùng khoá "att:30".
@@ -2240,7 +2240,7 @@
     async function loadClasses() {
       if (!document.querySelector("#cls-cards details")) skeleton("cls-cards", 3, "row");
       const cfg = await loadConfig();
-      const since30 = addDaysStr(-29) + "T00:00:00";
+      const since30 = dauNgayVN(addDaysStr(-29));
       const week = addDaysStr(-6);
       // fetchAll(): Supabase cắt cứng 1000 dòng/lần gọi — phải phân trang,
       // nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
@@ -2258,7 +2258,7 @@
         // "cùng một khoá bộ đệm thì PHẢI lấy cùng bộ cột").
         cachedFetchAll("fod:all", () => sb.from("question_attempts")
           .select("student_id,word_id,result")
-          .eq("is_first_of_day", true).gte("answered_at", addDaysStr(-FOD_NGAY) + "T00:00:00")
+          .eq("is_first_of_day", true).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
           .order("answered_at", { ascending: false }).order("id"))
       ]);
       classes = cls || []; students = sts || [];
@@ -2287,10 +2287,11 @@
         // mình và ở tab Tiến độ. Trước đây chỗ này dùng chuẩn CHẶT (bậc 5 + đủ
         // ngày đúng, mất hơn 55 ngày mới đạt) nên bảng luôn ghi "0/115 đã thuộc"
         // trong khi chính em đó thấy "24/115" — hai nơi nói hai đằng.
-        // ⚠️ Đây CHỈ là cách hiển thị. Lịch ôn và thuật toán SM-2 vẫn dùng
-        // isMastered như cũ — từ vẫn tiếp tục được đưa ra ôn bình thường.
-        if (looksMastered(memoryPercentV3(cfg, s, fodTheoTu[s.student_id + "|" + s.word_id] || [], false)))
-          g.mastered++;
+        // ⚠️ CHUẨN CỦA THẦY/CÔ LÀ BẬC 5, không phải ngưỡng mềm 75%. Ngưỡng mềm chỉ
+        // để động viên học sinh (nay gọi là "Nhớ tốt"). PG nhìn bảng này để quyết
+        // định giao thêm hay ôn lại, nên phải thấy con số chặt: bậc 5 nghĩa là em
+        // còn nhớ sau mốc 30 ngày, khác hẳn bậc 3 mức nhớ 80%.
+        if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) g.mastered++;
         if (s.stage > 0 && s.next_review_date <= today) g.due++;
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
         if (s.stage > 0 && s.next_review_date < today) g.od++;
@@ -4959,7 +4960,7 @@
     // y hệt "em chưa thuộc từ nào" và PG đã từng bị con số 0 giả đánh lừa.
     async function loadProgressData(kemThuoc) {
       pgCfg = await loadConfig();
-      const today = todayStr(), since = addDaysStr(-13) + "T00:00:00";
+      const today = todayStr(), since = dauNgayVN(addDaysStr(-13));
       const [cls, sts, srs, atts, fods] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
@@ -4980,7 +4981,7 @@
         kemThuoc
           ? cachedFetchAll("fod:all", () => sb.from("question_attempts")
               .select("student_id,word_id,result")
-              .eq("is_first_of_day", true).gte("answered_at", addDaysStr(-FOD_NGAY) + "T00:00:00")
+              .eq("is_first_of_day", true).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
               .order("answered_at", { ascending: false }).order("id"))
           : Promise.resolve(null)
       ]);
@@ -5004,7 +5005,7 @@
         if (fods) {
           const pct = memoryPercentV3(pgCfg, s, fodTheoTu[s.student_id + "|" + s.word_id] || [], false);
           if (s.stage > 0) { p.pctSum += pct; p.pctN++; }
-          if (looksMastered(pct)) p.mastered++;
+          if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered++;   // chuẩn thầy/cô: bậc 5
         }
         const d = overdueDays(s);
         if (d === 0) p.due++;
@@ -5121,7 +5122,7 @@
         fetchAll(() => sb.from("vocab_words").select("id,term,set_id").order("id")),
         fetchAll(() => sb.from("vocab_sets").select("id,title").order("id")),
         fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at")
-          .gte("answered_at", from + "T00:00:00").order("id"))
+          .gte("answered_at", dauNgayVN(from)).order("id"))
       ]);
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
       const sName = {}; (sets || []).forEach(s => sName[s.id] = s.title);
@@ -6022,13 +6023,14 @@
         //     "chưa học", trong khi em đã leo tới bậc cao nhất
         // Nay chia theo đúng một tiêu chí, không chồng lấn:
         //   chưa học = bậc 0 · đã thuộc = mức nhớ ≥75% · đang học = phần còn lại
-        const learning = rs.filter(r => (r._srs?.stage || 0) > 0
-          && !r._srs?.is_retired && !looksMastered(r._pct)).length;
-        const chuaHoc = rs.filter(r => (r._srs?.stage || 0) === 0 && !r._srs?.is_retired).length;
+        // Bốn nhóm loại trừ nhau, cộng lại đúng bằng tổng số từ (xem nhomTuChoGiaoVien)
+        const nhom = demNhomTu(rs.map(r => r._srs || {}));
+        const learning = nhom.dang_hoc;
+        const chuaHoc = nhom.chua_hoc;
         // Mục 6: dùng NGƯỠNG MỀM (mức nhớ >= 75%) giống hệt cái học sinh nhìn
         // thấy, để em không bị treo mãi ở "0 thuộc". Chỉ là cách hiển thị —
         // lịch ôn và thuật toán không đổi, từ vẫn tiếp tục được đưa ra ôn.
-        const mastered = rs.filter(r => looksMastered(r._pct)).length;
+        const mastered = nhom.da_thuoc;
         const started = rs.some(r => (r._srs?.stage || 0) > 0 || r._fc);
         const alert = rs.filter(r => r._noq || r._lowq).length;
         const pending = rs.filter(r => r._srs?.is_retired && r._srs?.self_retired).length;
@@ -6541,8 +6543,8 @@
         if (s.stage > 0 && s.next_review_date <= today) p.due++;
         // Dùng LẠI mức nhớ vừa tính ngay dưới đây thay vì gọi hai lần.
         const pctTu = memoryPercentV3(cfg, s, fodByPair[s.student_id + "|" + s.word_id] || [], false);
-        // Ngưỡng mềm 75%, thống nhất với mọi chỗ khác trong web (xem loadClasses).
-        if (looksMastered(pctTu)) p.mastered++;
+        // Chuẩn thầy/cô: bậc 5 (xem nhomTuChoGiaoVien trong engine3).
+        if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered++;
         p.pctSum += pctTu; p.pctN++;
       });
       // gom theo BỘ

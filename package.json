@@ -1,0 +1,13 @@
+{
+  "name": "pisa-vocab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PISA Vocab — web học từ vựng IELTS. Trang tĩnh + Supabase, không có máy chủ riêng.",
+  "scripts": {
+    "test": "npm run test:logic && npm run test:mobile",
+    "test:logic": "node kiem-thu/kiem-thu.js",
+    "test:mobile": "node kiem-thu/kiem-thu-mobile.js",
+    "test:mobile:ci": "REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js",
+    "test:ci": "npm run test:logic && npm run test:mobile:ci"
+  }
+}
