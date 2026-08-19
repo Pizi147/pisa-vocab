@@ -3400,29 +3400,232 @@ HARD.unref && HARD.unref();
     return /a\.exercise_kind === "game"/.test(m[0])
       ? true : "không loại lượt game khi đếm ngày";
   });
-  check("luật CHUỖI khác luật XONG BẮT BUỘC — mỗi mục có từ chỉ cần 1 lượt", () => {
-    // PG chốt riêng cho chuỗi: 1 lượt mỗi mục là đủ (dễ giữ hơn), còn xongBatBuoc
-    // vẫn đòi mục "hôm nay" đủ 3 lượt để quyết định nút lớn / lời chúc mừng.
-    const r = S.win.eval(`(function(){
-      const st = (done) => ({ inProg: {}, done, wrong: {} });
-      return JSON.stringify({
-        // cả ba mục có từ, mỗi mục 1 lượt → ĐỦ
-        du:      xongFlowToiThieu({ od2:[1], od1:[1], today:[1] }, st({ od2:1, od1:1, today:1 })),
-        // mục "hôm nay" mới 1 lượt vẫn ĐỦ cho chuỗi (khác xongBatBuoc)
-        motLuot: xongFlowToiThieu({ od2:[], od1:[], today:[1] }, st({ today:1 })),
-        // thiếu một mục → CHƯA đủ
-        thieu:   xongFlowToiThieu({ od2:[1], od1:[1], today:[1] }, st({ od2:1, today:1 })),
-        // mục rỗng thì không đòi
-        rong:    xongFlowToiThieu({ od2:[], od1:[], today:[1] }, st({ today:1 })),
-        // hôm nay không có việc gì → null (thuộc diện "ngày rảnh")
-        khong:   xongFlowToiThieu({ od2:[], od1:[], today:[] }, st({}))
-      });
+  check("MỘT LUẬT DUY NHẤT trả lời 'mục này xong chưa'", () => {
+    // Lỗi gốc của cả đợt sửa này: có HAI luật cho cùng một câu hỏi. Giao diện dùng
+    // xongBatBuoc (mục hôm nay phải làm hết lượt cần thiết), chuỗi ngày dùng luật
+    // riêng dễ hơn (1 lượt là đủ). Em làm 1 lượt còn 3 từ sai rồi tắt máy thì màn
+    // hình nói "chưa xong" mà chuỗi vẫn cộng.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const hs  = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    // bỏ chú thích rồi mới đếm — chú thích có nhắc tên hàm và đã bốn lần lừa được
+    // đúng kiểu test này
+    const sachEng = eng.replace(/^\s*\/\/.*$/gm, "");
+    const sachHs  = hs.replace(/^\s*\/\/.*$/gm, "");
+    const dnEng = (sachEng.match(/function xongBatBuoc\s*\(/g) || []).length;
+    const dnHs  = (sachHs.match(/function xongBatBuoc\s*\(/g) || []).length;
+    if (dnEng !== 1) return `engine3 định nghĩa xongBatBuoc ${dnEng} lần, phải đúng 1`;
+    if (dnHs !== 0) return "hoc-sinh.html lại giữ một bản xongBatBuoc riêng — hai luật sẽ lệch nhau";
+    // và luật chuỗi phải GỌI đúng hàm đó, không tự đếm lượt
+    const m = sachEng.match(/function xongFlowBatBuoc\([\s\S]*?\n\}/);
+    if (!m) return "không có xongFlowBatBuoc";
+    if (/status\.done\[k\]\s*\|\|\s*0\)\s*>=\s*1/.test(m[0]))
+      return "luật chuỗi vẫn tự đếm '1 lượt là đủ' thay vì hỏi xongBatBuoc";
+    return /xongBatBuoc\(k, bk, status\)/.test(m[0])
+      ? true : "luật chuỗi không gọi xongBatBuoc — lại tách thành hai luật";
+  });
+
+  await check("Required Review Flow: mục 'Ôn hôm nay' phải làm HẾT số lượt cần thiết", async () => {
+    // Chạy thật qua ghiDauXongFlow — đúng đường code mà em học sinh đi mỗi buổi.
+    // ⚠️ curBuckets để RỖNG ở mọi kịch bản, vì đó là cảnh thật: làm xong một lượt
+    // thì từ đổi bậc và rời khỏi danh sách đến hạn ngay.
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay;
+      const gocBk = curBuckets;
+      let daGhi = null;
+      window.ghiNgayXongFlow = async (sid, sl) => { daGhi = { sid, sl }; return true; };
+      window.doChinhXacHomNay = async () => ({ acc: 0.9, cau: 20 });
+      const chay = async (done, wrong) => {
+        daGhi = null;
+        curBuckets = { od2: [], od1: [], today: [] };
+        await ghiDauXongFlow({
+          inProg: {}, done, wrong, doneIds: { today: [1] }, byMode: { today: [1] }
+        });
+        return !!daGhi;
+      };
+      try {
+        const sai = n => ({ today: new Set(Array.from({length:n}, (_,i)=>"w"+i)) });
+        const out = {};
+        // 1. lượt 1 xong nhưng CÒN 3 từ sai → chưa được tính ngày
+        out.luot1_consai = await chay({ today: 1 }, sai(3));
+        // 2. lượt 1 đúng hết → xong ngay, không bắt làm thêm
+        out.luot1_dunghet = await chay({ today: 1 }, {});
+        // 3. lượt 2 mới hết từ sai → chỉ tính sau lượt 2
+        out.luot2_consai = await chay({ today: 2 }, sai(1));
+        out.luot2_dunghet = await chay({ today: 2 }, {});
+        // 4. đến lượt 3 vẫn còn từ sai → vẫn tính, vì hết lượt để làm
+        out.luot3_consai = await chay({ today: 3 }, sai(2));
+        // 5. đang làm dở → chưa xong dù đã có lượt hoàn tất
+        daGhi = null;
+        curBuckets = { od2: [], od1: [], today: [] };
+        await ghiDauXongFlow({ inProg: { today: {} }, done: { today: 1 }, wrong: {},
+          doneIds: { today: [1] }, byMode: { today: [1] } });
+        out.dangdo = !!daGhi;
+        return JSON.stringify(out);
+      } finally {
+        window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc;
+        curBuckets = gocBk;
+      }
     })()`);
     const o = JSON.parse(r);
-    const can = { du: true, motLuot: true, thieu: false, rong: true, khong: null };
+    const can = {
+      luot1_consai: false, luot1_dunghet: true,
+      luot2_consai: false, luot2_dunghet: true,
+      luot3_consai: true, dangdo: false
+    };
+    for (const k in can)
+      if (o[k] !== can[k]) return `${k}: ghi dấu = ${o[k]}, đúng ra ${can[k]}`;
+    return true;
+  });
+
+  await check("mục quá hạn 1/2 ngày: 1 lượt là đủ, KHÔNG đòi đúng hết", async () => {
+    // Cố ý khác mục "hôm nay": từ quá hạn là từ em đang nợ, bắt làm đủ 3 lượt mới
+    // tính ngày thì buổi ôn dài gấp ba và em bỏ luôn (PG chốt).
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay;
+      const gocBk = curBuckets;
+      let daGhi = null;
+      window.ghiNgayXongFlow = async () => { daGhi = true; return true; };
+      window.doChinhXacHomNay = async () => null;
+      const chay = async (bk, done, wrong) => {
+        daGhi = false; curBuckets = bk;
+        await ghiDauXongFlow({ inProg: {}, done, wrong, doneIds: {}, byMode: {} });
+        return daGhi;
+      };
+      try {
+        const out = {};
+        const conSai = { od2: new Set(["a","b"]), od1: new Set(["c"]) };
+        // hai mục quá hạn, mỗi mục 1 lượt, VẪN CÒN TỪ SAI → vẫn tính là xong
+        out.odMotLuotConSai = await chay({ od2: [], od1: [], today: [] },
+          { od2: 1, od1: 1 }, conSai);
+        // mục quá hạn 2 ngày còn nguyên từ chưa đụng → chưa xong
+        out.odChuaLam = await chay({ od2: [{ id: 1 }], od1: [], today: [] },
+          { od1: 1 }, {});
+        // chỉ làm od1, bỏ qua od2 (od2 có việc vì đã có lượt hoàn tất... không, od2
+        // không có việc gì cả) → xong
+        out.chiCoOd1 = await chay({ od2: [], od1: [], today: [] }, { od1: 1 }, {});
+        return JSON.stringify(out);
+      } finally {
+        window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc;
+        curBuckets = gocBk;
+      }
+    })()`);
+    const o = JSON.parse(r);
+    const can = { odMotLuotConSai: true, odChuaLam: false, chiCoOd1: true };
     for (const k in can) if (o[k] !== can[k]) return `${k}: ra ${o[k]}, đúng ra ${can[k]}`;
     return true;
   });
+
+  await check("độ chính xác: BỎ phiên làm dở, gộp ĐỦ các lượt đã hoàn tất, loại lượt game", async () => {
+    const r = await S.win.eval(`(async function(){
+      // ⚠️ sb khai báo bằng const nên KHÔNG gán đè window.sb được — phải vá
+      // đúng thuộc tính sb.from. Đây là bẫy đã làm hai phép thử dưới đây câm.
+      const gocFrom = sb.from, gocFetch = window.fetchAll;
+      let idsDaHoi = null;
+      const ROWS = [
+        // lượt 1 (phiên 11): 3 đúng 1 sai
+        { result: "correct" }, { result: "correct" }, { result: "correct" }, { result: "wrong" },
+        // lượt 2 (phiên 12): 2 đúng
+        { result: "correct" }, { result: "correct" },
+        // lượt chơi game — KHÔNG được tính vào đâu cả
+        { result: "wrong", exercise_kind: "game" }, { result: "wrong", exercise_kind: "game" }
+      ];
+      window.fetchAll = async (build) => build();
+      sb.from = () => ({ select: () => ({
+        in: (col, ids) => { idsDaHoi = ids.slice(); return { order: () => ROWS }; }
+      }) });
+      try {
+        const kq = await doChinhXacHomNay("hs1", {
+          doneIds: { today: [11, 12] },          // hai lượt ĐÃ HOÀN TẤT
+          byMode:  { today: [11, 12, 13] }       // 13 là phiên em bỏ dở giữa chừng
+        });
+        return JSON.stringify({ ids: idsDaHoi, acc: kq && kq.acc, cau: kq && kq.cau });
+      } finally { sb.from = gocFrom; window.fetchAll = gocFetch; }
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.ids) return "doChinhXacHomNay không hỏi câu trả lời của phiên nào";
+    if (o.ids.includes(13))
+      return "tính cả phiên em BỎ DỞ (13) — phiên dở chỉ có mấy câu đầu, con số sẽ méo";
+    if (o.ids.length !== 2 || !o.ids.includes(11) || !o.ids.includes(12))
+      return `phải tính đúng 2 lượt đã hoàn tất, đang tính: ${JSON.stringify(o.ids)}`;
+    // 6 câu thật (loại 2 câu game), 5 đúng → 0.833
+    if (o.cau !== 6) return `đếm ${o.cau} câu — lượt chơi game vẫn lọt vào (phải là 6)`;
+    if (o.acc !== 0.833) return `độ chính xác ra ${o.acc}, đúng ra 0.833 (5/6)`;
+    return true;
+  });
+
+  await check("ghi dấu nhiều lần: KHÔNG đẻ dòng thứ hai, nhưng PHẢI cập nhật độ chính xác", async () => {
+    // Em xong buổi ôn rồi làm thêm lượt phụ → hàm này bị gọi lại. Không được thêm
+    // dòng (chuỗi cộng hai lần), nhưng cũng không được để nguyên số liệu của lượt đầu.
+    const r = await S.win.eval(`(async function(){
+      const gocFrom = sb.from;
+      const lenh = [];
+      const noiTiep = res => { const o = { eq: () => o, then: f => Promise.resolve(res).then(f) }; return o; };
+      sb.from = t => ({
+        insert: row => { lenh.push({ op: "insert", t, row });
+          return noiTiep({ error: { code: "23505", message: "duplicate key value" } }); },
+        update: row => { lenh.push({ op: "update", t, row }); return noiTiep({ error: null }); }
+      });
+      try {
+        const ok = await ghiNgayXongFlow("hs1", { acc: 0.95, cau: 40 });
+        return JSON.stringify({ ok, lenh });
+      } finally { sb.from = gocFrom; }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.ok !== true) return "gọi lần hai bị coi là thất bại — trang sẽ tưởng chưa ghi được";
+    const ins = o.lenh.filter(x => x.op === "insert");
+    const upd = o.lenh.filter(x => x.op === "update");
+    if (ins.length !== 1) return `gửi ${ins.length} lệnh thêm dòng, phải đúng 1`;
+    if (!upd.length) return "trùng dòng thì bỏ qua luôn — độ chính xác kẹt lại ở lượt đầu";
+    if (upd[0].row.state?.acc !== 0.95)
+      return `cập nhật sai số liệu: ${JSON.stringify(upd[0].row.state)}`;
+    return true;
+  });
+
+  await check("chuỗi đếm theo NGÀY riêng biệt — một ngày nhiều dòng cũng chỉ cộng 1", async () => {
+    // Chốt chặn cuối cho tính "gọi lại không cộng chuỗi hai lần": kể cả chỉ mục
+    // uq_flow_moi_ngay (V11) chưa chạy và kho có 3 dòng cùng ngày, chuỗi vẫn chỉ
+    // được cộng 1. Phải chạy hàm THẬT — kiểm tra Set của JavaScript thì vô nghĩa.
+    const r = await S.win.eval(`(async function(){
+      const gocFrom = sb.from, gocFetch = window.fetchAll;
+      const q = {}; q.eq = () => q; q.gte = () => q;
+      q.order = () => [
+        { session_date: "2026-08-10" }, { session_date: "2026-08-10" },
+        { session_date: "2026-08-10" }, { session_date: "2026-08-11T00:00:00Z" }
+      ];
+      window.fetchAll = async (build) => build();
+      sb.from = () => ({ select: () => q });
+      try {
+        const d = await layNgayXongFlow("hs1", "2000-01-01");
+        return JSON.stringify({
+          laSet: d instanceof Set,
+          so: d instanceof Set ? d.size : (d ? d.length : -1),
+          ngay: d instanceof Set ? [...d].sort() : d
+        });
+      } finally { sb.from = gocFrom; window.fetchAll = gocFetch; }
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.laSet)
+      return "trả về mảng chứ không phải Set — 3 dòng cùng ngày sẽ cộng chuỗi 3 lần";
+    if (o.so !== 2) return `4 dòng của 2 ngày gom ra ${o.so} ngày, đúng ra 2`;
+    // và phải cắt phần giờ, không thì "2026-08-11T00:00:00Z" thành một ngày khác
+    return o.ngay[1] === "2026-08-11"
+      ? true : `chưa cắt phần giờ khỏi ngày: ${o.ngay[1]}`;
+  });
+
+  check("ngày KHÔNG có từ đến hạn: vẫn dùng 'visit' như cũ, không đụng gì", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const gr = eng.match(/async function ghiNgayRanh\([\s\S]*?\n\}/);
+    const lr = eng.match(/async function layNgayRanh\([\s\S]*?\n\}/);
+    if (!gr || !lr) return "mất hàm ghi/đọc ngày rảnh";
+    if (!/kind: "visit"/.test(gr[0])) return "ngày rảnh không còn ghi kind='visit'";
+    if (/"flow"/.test(gr[0]) || /"flow"/.test(lr[0]))
+      return "ngày rảnh bị trộn sang loại 'flow' — hai việc khác nhau, đừng gộp";
+    // và getStudentActivity vẫn phải coi ngày rảnh là ngày CÓ HỌC
+    const ga = eng.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    return /ngayRanh\.has\(d\)/.test(ga[0])
+      ? true : "ngày rảnh không còn được tính là ngày có học — em nghỉ oan";
+  });
+
   check("chuỗi: KHÔNG tính lại quá khứ, luật mới chỉ áp từ ngày đổi luật", () => {
     // PG chốt "tính mốc mới từ hôm nay trở đi" — một em đang có 14 ngày liền không
     // được sáng mai mở ra thấy còn 2 ngày mà chẳng hiểu vì sao.
@@ -3461,7 +3664,7 @@ HARD.unref && HARD.unref();
     return /duplicate\|unique\|23505/.test(m[0]) && /return false/.test(m[0])
       ? true : "không nuốt lỗi trùng/thiếu ràng buộc — chưa chạy V11 là trang vỡ";
   });
-  check("làm xong buổi ôn PHẢI ghi dấu chuỗi (dù mục vừa làm đã rỗng)", async () => {
+  await check("làm xong buổi ôn PHẢI ghi dấu chuỗi (dù mục vừa làm đã rỗng)", async () => {
     // ⚠️ Lỗi chết người nhất của phần này KHÔNG nằm trong engine3: chỉ cần ai đó
     // xoá dòng gọi ghiDauXongFlow trong renderReviewDone là không em nào được ghi
     // dấu nữa — chuỗi của cả lớp về 0 mà mọi test khác vẫn xanh.
@@ -3512,7 +3715,7 @@ HARD.unref && HARD.unref();
     // Prompt nói rõ: chỉ sửa phần tích hợp, giữ nguyên rule SRS/Mastery.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
     const fn = eng.slice(eng.indexOf("function applyFirstOfDay"), eng.indexOf("function isMastered"));
-    for (const cam of ["game", "doChinhXacHomNay", "xongFlowToiThieu", "NGAY_DOI_LUAT_CHUOI"])
+    for (const cam of ["game", "doChinhXacHomNay", "xongFlowBatBuoc", "NGAY_DOI_LUAT_CHUOI"])
       if (fn.includes(cam)) return `applyFirstOfDay có dính "${cam}" — đã đụng vào luật lịch ôn`;
     const mp = eng.slice(eng.indexOf("function memoryPercentV3"), eng.indexOf("function memoryPercentV3") + 2200);
     return /doChinhXacHomNay/.test(mp) ? "mức nhớ dùng độ chính xác của game — sai" : true;

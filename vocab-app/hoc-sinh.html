@@ -496,17 +496,22 @@
 
     // ---- CHUỖI NGÀY HỌC: ghi dấu khi em xong phần ôn bắt buộc ----
     //
-    // Một mục coi như "có việc hôm nay" nếu nó CÒN TỪ hoặc em ĐÃ LÀM XONG ít nhất
-    // một lượt của nó. Phải xét cả vế sau: sau khi làm xong, mục đó rỗng đi, nhìn
-    // mỗi danh sách còn lại thì tưởng hôm nay chẳng có việc gì.
+    // ⚠️ Ổ GÀ LỚN NHẤT CỦA CẢ PHẦN NÀY. Làm xong một lượt thì các từ vừa ôn đổi
+    // bậc và RỜI KHỎI danh sách đến hạn — nhìn curBuckets sau buổi ôn thì mục đó
+    // đã rỗng. Mà xongBatBuoc() coi "mục rỗng = xong". Đưa thẳng curBuckets vào là
+    // em làm 1 lượt còn 3 từ sai cũng được tính xong ngày, đúng cái lỗi đang sửa.
+    //
+    // Nên phải dựng lại danh sách như ĐẦU NGÀY: mục nào em đã làm (xong lượt nào,
+    // hoặc đang làm dở) thì coi như nó CÓ TỪ, để xongBatBuoc còn xét tiếp.
     async function ghiDauXongFlow(status) {
       if (!status) return;
       const bkGiaDinh = {};
       ["od2", "od1", "today"].forEach(k => {
         const con = (curBuckets && curBuckets[k]) || [];
-        bkGiaDinh[k] = con.length ? con : ((status.done[k] || 0) ? [1] : []);
+        const daDung = (status.done[k] || 0) > 0 || !!status.inProg[k];
+        bkGiaDinh[k] = con.length ? con : (daDung ? [1] : []);
       });
-      const xong = xongFlowToiThieu(bkGiaDinh, status);
+      const xong = xongFlowBatBuoc(bkGiaDinh, status);
       if (xong !== true) return;               // null = hôm nay không có việc gì
       let soLieu = null;
       try { soLieu = await doChinhXacHomNay(student.id, status); } catch { soLieu = null; }
@@ -608,16 +613,10 @@
     // "coi như chưa học".
     let _rvStatus = null;      // trạng thái 3 mục của hôm nay, do renderReviewBuckets nạp
 
-    // Mục này đã xong PHẦN BẮT BUỘC chưa?
-    function xongBatBuoc(k, bk, status) {
-      const w = (bk && bk[k]) || [];
-      if (!w.length) return true;                       // không có từ nào thì không có việc
-      if (status.inProg[k]) return false;               // đang làm dở
-      const doneN = status.done[k] || 0;
-      if (k !== "today") return doneN >= 1;             // quá hạn: 1 lượt là đủ
-      // Hôm nay: đủ 3 lượt, HOẶC hết từ sai để làm lại (không thể làm thêm lượt nào nữa)
-      return doneN >= REVIEW_MAX_ROUNDS || (doneN >= 1 && !(status.wrong[k]?.size));
-    }
+    // Câu hỏi "mục này xong chưa?" chỉ có MỘT chỗ trả lời: xongBatBuoc() trong
+    // engine3.js. Trước đây trang này giữ một bản riêng, rồi chuỗi ngày học lại
+    // dùng một luật thứ ba dễ hơn — ba chỗ nói ba điều khác nhau về cùng một buổi
+    // ôn. Nay chép lại ở đây là tái phạm; cứ gọi thẳng hàm của engine3.
     // Mục quá hạn còn lượt PHỤ để làm thêm không? (bước 4, ngang hàng với bộ giao)
     function conLuotPhu(bk, status) {
       return ["od2", "od1"].some(k => {
