@@ -8,14 +8,42 @@
 // File này mở trang bằng trình duyệt thật ở đúng kích thước điện thoại rồi ĐO.
 // Chạy riêng:  node kiem-thu/kiem-thu-mobile.js
 //
-// Cần: playwright-core + Chromium có sẵn trong máy. Không có thì báo rõ rồi
-// thoát 0 — để nó không làm hỏng quy trình của người chưa cài.
+// Cần: playwright-core + Chromium có sẵn trong máy.
+//
+// ⚠️ HAI CHẾ ĐỘ — ĐỌC KỸ TRƯỚC KHI TIN CON SỐ "ĐẠT".
+//
+//   Mặc định (chạy ở máy PG): thiếu Chromium thì báo rõ rồi thoát 0, để người
+//   chưa cài vẫn làm việc được.
+//
+//   REQUIRE_BROWSER=1 (kiểm tra nghiêm túc / chạy tự động): thiếu Chromium là
+//   THẤT BẠI, thoát 1.
+//
+// Vì sao phải có chế độ nghiêm: bản cũ LUÔN thoát 0 khi thiếu trình duyệt, nên
+// máy nào không cài Chromium sẽ báo "xanh" mà KHÔNG đo một mục nào. Nhìn vào
+// tưởng giao diện đã được kiểm tra, thật ra chưa đo gì cả — đó là kiểu báo cáo
+// nguy hiểm nhất, vì nó làm người đọc yên tâm sai.
+//
+// Chạy nghiêm:  REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js
 const fs = require("fs"), path = require("path"), http = require("http");
 const APP = path.join(__dirname, "..", "vocab-app");
+const NGHIEM = process.env.REQUIRE_BROWSER === "1";
+
+function boQua(lyDo) {
+  if (NGHIEM) {
+    console.error(`✗ KHÔNG CHẠY ĐƯỢC kiểm thử giao diện: ${lyDo}`);
+    console.error("  Đang ở chế độ nghiêm (REQUIRE_BROWSER=1) nên đây là THẤT BẠI.");
+    console.error("  Số mục đã đo: 0 — KHÔNG được coi là đạt.");
+    process.exit(1);
+  }
+  console.log(`⚠ ${lyDo} — bỏ qua kiểm thử giao diện điện thoại.`);
+  console.log("  ⚠️ CHƯA XÁC MINH giao diện. Muốn thiếu trình duyệt là báo lỗi:");
+  console.log("     REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js");
+  process.exit(0);
+}
 
 let chromium;
 try { ({ chromium } = require("playwright-core")); }
-catch { console.log("⚠ Chưa cài playwright-core — bỏ qua kiểm thử giao diện điện thoại."); process.exit(0); }
+catch { boQua("Chưa cài playwright-core"); }
 
 // Các cỡ máy thật hay gặp nhất ở học sinh Việt Nam
 const MAY = [
@@ -84,8 +112,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   } catch {
     try { browser = await chromium.launch(); }
     catch (e) {
-      console.log("⚠ Không mở được Chromium — bỏ qua kiểm thử giao diện điện thoại.\n  " + e.message);
-      server.close(); process.exit(0);
+      server.close();
+      boQua("Không mở được Chromium — " + e.message);
     }
   }
 
@@ -710,5 +738,11 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   console.log("-".repeat(86));
   const hong = ketQua.filter(r => !r.ok).length;
   console.log(` Tổng: ${ketQua.length} mục · ${ketQua.length - hong} đạt · ${hong} lỗi`);
+  // ⚠️ Chạy được trình duyệt nhưng KHÔNG đo được mục nào cũng là hỏng. "0 mục · 0
+  // lỗi" trông y hệt "mọi thứ đều tốt" nếu chỉ nhìn số lỗi.
+  if (!ketQua.length) {
+    console.error(" ✗ KHÔNG đo được mục nào — không được coi là đạt.");
+    process.exit(1);
+  }
   process.exit(hong ? 1 : 0);
 })();

@@ -129,14 +129,38 @@ document.addEventListener("DOMContentLoaded", mountThemeButton);
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-function todayStr() {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// ============================================================
+// NGÀY HỌC — LUÔN THEO GIỜ VIỆT NAM, KHÔNG THEO GIỜ MÁY
+// ============================================================
+// ⚠️ Trước đây mọi hàm ngày đọc thẳng giờ của MÁY. Với em ngồi ở Việt Nam thì
+// giống hệt nhau, nên lỗi không lộ ra. Nhưng:
+//   • máy đặt sai múi giờ (chuyện rất hay gặp trên máy tính cũ ở lớp),
+//   • em đi du học / đi chơi nước ngoài mở web,
+// là "hôm nay" của em lệch hẳn một ngày so với "hôm nay" trong kho dữ liệu —
+// mất chuỗi, mất lượt đầu ngày, mà không ai hiểu vì sao.
+//
+// Việt Nam là UTC+7 CỐ ĐỊNH, không có giờ mùa hè. Nên chỉ cần cộng 7 tiếng rồi
+// đọc phần UTC là ra đúng ngày Việt Nam — không cần thư viện múi giờ nào.
+const LECH_GIO_VN = 7 * 3600e3;
+function ngayVN(d = new Date()) {
+  const t = new Date(d.getTime() + LECH_GIO_VN);
+  return t.getUTCFullYear() + "-" + String(t.getUTCMonth() + 1).padStart(2, "0")
+       + "-" + String(t.getUTCDate()).padStart(2, "0");
 }
-function addDaysStr(n) {
-  const d = new Date(); d.setDate(d.getDate() + n);
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// Mốc 00:00 giờ Việt Nam của một ngày, viết dưới dạng UTC để so với cột thời gian
+// trong kho (answered_at là timestamptz).
+//
+// ⚠️ TUYỆT ĐỐI KHÔNG ghép chuỗi kiểu todayStr() + "T00:00:00" nữa. Chuỗi đó không
+// mang múi giờ nên trình duyệt hiểu là giờ MÁY, còn kho hiểu là giờ khác —
+// hai bên lệch nhau đúng 7 tiếng. Câu em làm lúc 1 giờ sáng bị tính sang hôm qua.
+function dauNgayVN(ngay) { return new Date(ngay + "T00:00:00+07:00").toISOString(); }
+function dauNgayKeTiepVN(ngay) {
+  const d = new Date(ngay + "T00:00:00+07:00");
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString();
 }
+function todayStr() { return ngayVN(); }
+function addDaysStr(n) { return ngayVN(new Date(Date.now() + n * 864e5)); }
 function fmtDate(s) {
   if (!s) return "—";
   const [y, m, d] = s.slice(0, 10).split("-");
@@ -295,11 +319,18 @@ async function getVisibleSets(student) {
 }
 
 async function _layBoThay(student) {
-  const [{ data: pub }, { data: asg }] = await Promise.all([
+  const [rPub, rAsg] = await Promise.all([
     sb.from("vocab_sets").select("*, vocab_set_groups(name,sort_order)").eq("is_published", true),
     sb.from("vocab_set_assignments").select("*, vocab_sets(*, vocab_set_groups(name,sort_order))")
       .or(`student_id.eq.${student.id}${student.class_id ? ",class_id.eq." + student.class_id : ""}`)
   ]);
+  // ⚠️ PHẢI NÉM LỖI, không được coi lỗi mạng là "em chẳng có bộ nào".
+  // Danh sách bộ là gốc của mọi thứ: hết bộ → hết từ → "hôm nay không có gì phải
+  // ôn" → ghi luôn ngày rảnh. Một lần rớt mạng thành một ngày học bốc hơi.
+  // Ném lỗi cũng để cache 25 giây phía trên KHÔNG giữ lại kết quả rỗng giả.
+  if (rPub.error) throw new Error("Không tải được danh sách bộ từ: " + rPub.error.message);
+  if (rAsg.error) throw new Error("Không tải được danh sách bài được giao: " + rAsg.error.message);
+  const pub = rPub.data, asg = rAsg.data;
   const map = new Map();
   (pub || []).forEach(s => map.set(s.id, { ...s, _via: "public" }));
   (asg || []).forEach(a => {
