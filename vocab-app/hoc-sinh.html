@@ -454,6 +454,9 @@
     }
 
     let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
+    // Ngày đã thử vá dấu ngày học (chống gọi mạng thừa mỗi lần bấm qua lại tab),
+    // và promise của lần vá đó để phép kiểm thử chờ được.
+    let _daThuVaDauFlow = null, _vaDauFlow = null;
     // ------------------------------------------------------------------
     // NẠP NGẦM DỮ LIỆU ÔN TẬP NGAY TỪ LÚC MỞ TRANG CHỦ
     // ------------------------------------------------------------------
@@ -503,8 +506,10 @@
     //
     // Nên phải dựng lại danh sách như ĐẦU NGÀY: mục nào em đã làm (xong lượt nào,
     // hoặc đang làm dở) thì coi như nó CÓ TỪ, để xongBatBuoc còn xét tiếp.
+    // Trả về true nếu dấu ĐÃ NẰM CHẮC trong kho, false nếu chưa (chưa xong phần
+    // bắt buộc, hoặc ghi hụt vì mạng). Người gọi dựa vào đó để biết có cần vá lại.
     async function ghiDauXongFlow(status) {
-      if (!status) return;
+      if (!status) return false;
       const bkGiaDinh = {};
       ["od2", "od1", "today"].forEach(k => {
         const con = (curBuckets && curBuckets[k]) || [];
@@ -512,10 +517,55 @@
         bkGiaDinh[k] = con.length ? con : (daDung ? [1] : []);
       });
       const xong = xongFlowBatBuoc(bkGiaDinh, status);
-      if (xong !== true) return;               // null = hôm nay không có việc gì
+      if (xong !== true) return false;         // null = hôm nay không có việc gì
       let soLieu = null;
-      try { soLieu = await doChinhXacHomNay(student.id, status); } catch { soLieu = null; }
-      ghiNgayXongFlow(student.id, soLieu || {}).catch(() => {});
+      try { soLieu = await doChinhXacHomNay(student.id, status); }
+      catch (e) {
+        // Không tính được độ chính xác thì VẪN ghi dấu: chuỗi ngày học quan trọng
+        // hơn con số phụ để dành cho game. Ghi dấu rỗng, lần mở trang sau vá lại.
+        console.warn("Chuỗi ngày học: chưa tính được độ chính xác buổi ôn —", e?.message || e);
+        soLieu = null;
+      }
+      try {
+        const ok = await ghiNgayXongFlow(student.id, soLieu || {});
+        if (!ok) console.warn("Chuỗi ngày học: kho từ chối ghi dấu hôm nay. Sẽ tự thử lại lần mở trang sau.");
+        return ok === true;
+      } catch (e) {
+        // ⚠️ Nuốt lỗi ở ĐÂY chứ không ở chỗ gọi: mất dấu ngày học là mất chuỗi,
+        // còn bài em vừa làm thì đã nằm chắc trong kho từ trước rồi. Không được
+        // để một lỗi mạng ở bước phụ này làm hỏng màn hình kết quả của em.
+        console.warn("Chuỗi ngày học: lỗi mạng khi ghi dấu hôm nay —", e?.message || e,
+                     "— bài làm KHÔNG mất, sẽ tự thử lại lần mở trang sau.");
+        return false;
+      }
+    }
+
+    // Chờ ghi dấu nhưng CÓ TRẦN THỜI GIAN.
+    //
+    // Vì sao cần: nhiều em học bằng điện thoại, sóng 4G chập chờn. Lệnh ghi có thể
+    // treo hàng chục giây mà không báo lỗi. Chờ thẳng thì em vừa làm xong bài phải
+    // nhìn màn hình trắng — tưởng web hỏng rồi tắt luôn, mất cả buổi ôn.
+    //
+    // Nên: chờ tối đa GIAY_CHO_GHI_DAU giây rồi cho màn hình chạy tiếp. Lệnh ghi
+    // vẫn chạy nốt ở nền, và nếu nó hụt thật thì lần mở trang sau tự vá.
+    const GIAY_CHO_GHI_DAU = 4;
+    function choGhiDau(p) {
+      return Promise.race([
+        // ⚠️ .catch BẮT BUỘC. Từ khi chỗ gọi đổi sang CHỜ, mọi lỗi ném ra trong
+        // ghiDauXongFlow sẽ lan thẳng vào renderReviewDone và làm VỠ MÀN HÌNH KẾT
+        // QUẢ — em vừa làm xong bài mà không thấy gì. Trước đây gọi rồi bỏ chạy
+        // nền nên lỗi có nổ cũng không ai việc gì; nay thì có. Dấu ngày học là
+        // việc phụ, không bao giờ được phép làm hỏng việc chính.
+        Promise.resolve(p).catch(e => {
+          console.warn("Chuỗi ngày học: ghi dấu nổ lỗi —", e?.message || e,
+                       "— bài làm KHÔNG mất, sẽ tự thử lại lần mở trang sau.");
+          return false;
+        }),
+        new Promise(r => setTimeout(() => {
+          console.warn(`Chuỗi ngày học: ghi dấu lâu quá ${GIAY_CHO_GHI_DAU}s, cho màn hình chạy tiếp. Sẽ tự thử lại lần mở trang sau.`);
+          r(false);
+        }, GIAY_CHO_GHI_DAU * 1000))
+      ]);
     }
 
     // Hộp khuyến nghị: hai nút đều CHỜ 3 GIÂY mới bấm được (PG chốt).
@@ -601,16 +651,20 @@
     // ============================================================
     //  1. Ôn quá hạn 2 ngày  — LÀM 1 LƯỢT LÀ XONG
     //  2. Ôn quá hạn 1 ngày  — LÀM 1 LƯỢT LÀ XONG
-    //  3. Ôn tập hôm nay     — nên làm đủ 3 lượt
+    //  3. Ôn tập hôm nay     — làm hết số lượt cần: hết từ sai là xong ngay lượt
+    //                            đó, còn từ sai thì phải làm tiếp, tối đa 3 lượt
     //  4. NGANG HÀNG nhau: làm nốt lượt phụ của mục quá hạn · học từ chưa học
     //     trong bộ được giao
     //  5. Ôn lại từ cũ trong bộ ĐÃ GIAO
     //  6. HẾT — không giục học bộ mới nữa
     //
-    // ⚠️ "1 lượt là xong" chỉ là cách XẾP VIỆC để nói với em, KHÔNG đụng vào thuật
-    // toán. Em làm 1 lượt hay 3 lượt thì lịch ôn vẫn tính y như cũ (chỉ lượt đầu
-    // trong ngày mới đổi bậc) — PG dặn rõ không được biến "chưa đủ 3 lượt" thành
-    // "coi như chưa học".
+    // ⚠️ CHÚ THÍCH NÀY TỪNG SAI, đã sửa 19/08/2026. Nó nói "1 lượt là xong chỉ là
+    // cách XẾP VIỆC, không ảnh hưởng gì" — không còn đúng nữa: cùng luật đó
+    // (xongBatBuoc) nay quyết định luôn CHUỖI NGÀY HỌC của em.
+    //
+    // Cái vẫn đúng: luật này KHÔNG đụng vào LỊCH ÔN. Em làm 1 lượt hay 3 lượt thì
+    // bậc từ vẫn chỉ đổi theo lượt ĐẦU trong ngày — PG dặn rõ không được biến
+    // "chưa đủ lượt" thành "coi như chưa học".
     let _rvStatus = null;      // trạng thái 3 mục của hôm nay, do renderReviewBuckets nạp
 
     // Câu hỏi "mục này xong chưa?" chỉ có MỘT chỗ trả lời: xongBatBuoc() trong
@@ -832,9 +886,31 @@
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
       _rvStatus = status;         // để xongThiLamGi() dùng lại, khỏi hỏi mạng lần nữa
+
+      // ---- VÁ LẠI DẤU NGÀY HỌC BỊ HỤT ----
+      //
+      // Cảnh có thật: em làm xong buổi ôn rồi tắt tab ngay, hoặc đang ở chỗ sóng
+      // yếu. Lệnh ghi dấu chết giữa chừng. Bài làm và lịch ôn nằm chắc trong kho
+      // (chúng được ghi từ trước, không liên quan), nhưng dấu ngày học thì mất —
+      // em học đủ mà vẫn đứt chuỗi, và không có cách nào tự sửa.
+      //
+      // Nên mỗi lần mở lại phần Ôn tập, nếu dữ liệu trong kho ĐÃ ĐỦ chứng minh em
+      // xong phần bắt buộc thì ghi lại. Ghi trùng không sao: ghiNgayXongFlow không
+      // đẻ dòng thứ hai, chỉ cập nhật số liệu; chuỗi đếm theo ngày riêng biệt nên
+      // một ngày có ghi mấy lần cũng chỉ cộng 1.
+      //
+      // ⚠️ KHÔNG chờ: đây là việc vá ở nền, bắt em đợi thêm một vòng mạng chỉ để
+      // mở màn hình Ôn tập là vô lý. Giữ lại promise để phép kiểm thử chờ được.
+      //
+      // ⚠️ Chỉ thử MỘT lần mỗi lần mở trang. Không có chốt này thì em bấm qua lại
+      // giữa Trang chủ và Ôn tập mười lần là mười lần gọi mạng thừa.
+      if (_daThuVaDauFlow !== todayStr()) {
+        _daThuVaDauFlow = todayStr();
+        _vaDauFlow = ghiDauXongFlow(status).catch(() => false);
+      }
       const cta = document.getElementById("cta-main");
       // ⚠️ Nút lớn CHỈ nhận việc BẮT BUỘC (PG chốt 08/2026): quá hạn 1 lượt là xong,
-      // hôm nay nên đủ 3 lượt. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
+      // hôm nay làm hết số lượt cần. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
       // hàng với "học từ chưa học trong bộ được giao" — không được chiếm nút lớn
       // và đẩy bộ được giao ra sau.
       const urgent = ["od2", "od1", "today"].find(k =>
@@ -2173,16 +2249,22 @@
       capNhatViecTiepTheo(statsSau);
       _rvStatus = st;
       curBuckets = bkSau;
-      // Ghi dấu "hôm nay xong phần ôn bắt buộc" cho chuỗi ngày học (PG chốt: mỗi
-      // mục CÓ TỪ chỉ cần 1 lượt). Kèm độ chính xác buổi Today để game dùng sau —
-      // con số đó không hiện ra và không đụng lịch ôn.
-      // ⚠️ Dùng bk TRƯỚC buổi vừa làm (curBuckets cũ) thì mục vừa xong đã rỗng và
-      // luật sẽ hiểu nhầm là "không có việc". Nên xét trên danh sách đến hạn ĐẦU
-      // NGÀY: mục nào đã làm xong 1 lượt thì coi như có từ.
-      ghiDauXongFlow(st);
+      // Ghi dấu "hôm nay xong phần ôn bắt buộc" cho chuỗi ngày học. Luật là
+      // xongBatBuoc() trong engine3.js, KHÔNG có bản riêng ở đây:
+      //   • quá hạn 1 ngày / 2 ngày → tối thiểu 1 lượt;
+      //   • ôn hôm nay → làm hết số lượt hệ thống yêu cầu, tối đa REVIEW_MAX_ROUNDS
+      //     (hết từ sai thì xong ngay lượt đó, còn từ sai thì phải làm lượt tiếp).
+      // Kèm độ chính xác buổi Today để game dùng sau — con số đó không hiện ra và
+      // không đụng lịch ôn.
+      //
+      // ⚠️ PHẢI CHỜ (await). Trước đây gọi rồi bỏ đó chạy nền: em làm xong, đóng
+      // tab ngay hoặc bấm tải lại là lệnh ghi chết giữa chừng. Bài làm và lịch ôn
+      // vẫn còn nguyên, nhưng dấu ngày học mất — em mất chuỗi dù đã học đủ.
+      // Chờ có trần thời gian nên mạng yếu cũng không treo màn hình kết quả.
+      await choGhiDau(ghiDauXongFlow(st));
       // "Xong hết ôn tập hôm nay" = xong PHẦN BẮT BUỘC của cả ba mục, không phải
-      // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); bắt em làm đủ 3
-      // lượt mới được khen thì khối chúc mừng gần như không bao giờ hiện.
+      // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); đòi hết sạch từ
+      // mới được khen thì khối chúc mừng gần như không bao giờ hiện.
       const conPhaiOn = ["od2", "od1", "today"]
         .filter(k => !xongBatBuoc(k, bkSau, st)).length;
       const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
