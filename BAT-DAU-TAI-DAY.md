@@ -614,6 +614,21 @@ laChoDuyet(st)  // self_retired = true
 laDaRetire(st)  // is_retired = true VÀ không phải đang chờ duyệt
 ```
 
+⚠️ **CÁCH GHI LÚC EM XIN: `is_retired = true` VÀ `self_retired = true`.**
+
+Kho có ràng buộc `srs_self_retired_hop_le` (từ V6) **cấm thẳng** trạng thái
+`self_retired = true` khi `is_retired = false`. Ghi kiểu đó là kho **từ chối** và em
+thấy *"Chưa gửi được — mạng đang chập chờn"* dù mạng vẫn tốt — PG gặp đúng lỗi này
+ngày 19/08/2026.
+
+Ghi `is_retired = true` ở đây **không** có nghĩa là từ thôi học: mọi chỗ quyết định
+"còn học hay không" đều hỏi `laDaRetire()`, mà hàm đó trả `false` khi `self_retired`
+còn `true`. Đây cũng đúng bằng cách dữ liệu **cũ** đang lưu, nên yêu cầu cũ và mới nằm
+chung một dạng.
+
+Kho giả trong bộ kiểm thử **mô phỏng đúng ràng buộc này** (`viPhamCheck`), cho cả
+`insert` lẫn `update`. Thiếu nó thì lỗi chỉ lộ ra khi học sinh bấm nút.
+
 ⚠️ **TUYỆT ĐỐI KHÔNG viết `st.is_retired` để hỏi "từ này thôi học chưa".** Dữ liệu
 **cũ** ghi lúc chờ duyệt là `is_retired = true` **+** `self_retired = true`. Hỏi thẳng
 `is_retired` là tưởng em đã được duyệt và **loại từ khỏi việc học**, dù PG chưa đồng ý
@@ -627,6 +642,26 @@ cập nhật bậc khi em trả lời · bị ép lên bậc 1 khi PG đóng bà
 từ lên bậc 3 + hẹn ôn sau 3 ngày ngay khi em bấm — tức là **học sinh tự sửa lịch ôn của
 mình**. Bấm nhầm một cái là từ nhảy từ bậc 0 lên bậc 3 và biến khỏi bài tập, PG không
 biết và không lấy lại được bậc cũ. Đừng dựng lại cơ chế thứ hai.
+
+### 6a-3b. Từ "nợ từ bộ trễ hạn" KHÔNG có ngày hẹn thật
+
+Từ mang cờ `auto_qua_han` (máy tự đẩy lên bậc 1 vì bộ được giao đã quá hạn) bị
+`loadDueBuckets` kéo vào mục **"Ôn hôm nay" mỗi ngày**, **bất kể** `next_review_date`,
+cho tới khi em trả lời hoặc PG cho nghỉ. Có **hai** đường độc lập cùng làm việc đó:
+dòng tạm dựng trong `themVao` (đặt ngày = hôm nay) và cờ `_quaHanBoGiao` trong
+`bucketOf`.
+
+Nghĩa là **ngày hẹn lưu trong kho vô nghĩa với những từ này** — em chưa từng trả lời
+câu nào nên chưa có gì để mà hẹn.
+
+⚠️ Vì thế `overdueBadge` / `overdueMeta` **không được hứa một ngày ở tương lai** cho
+chúng. PG bắt được 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện *"🗓 6 ngày nữa ôn"*
+trong khi **chính lúc đó** chúng đang nằm trong Ôn hôm nay. Nay hiện
+**"🔥 cần học sớm"** và **"chưa trả lời lần nào"**.
+
+(Ngày tương lai đó đến từ nút **"Bỏ qua"** bên trang quản trị — `tdBoQua` đẩy lịch
++7 ngày. Với từ đang nợ thì lệnh đó không có tác dụng gì lên bài ôn, chỉ làm nhãn
+nói sai.)
 
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 

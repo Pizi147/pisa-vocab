@@ -1326,7 +1326,15 @@
     // chưa bấm gì: vẫn vào bài tập, vẫn vào Ôn hôm nay khi đến hạn, vẫn cập nhật
     // bậc khi trả lời, và vẫn tính là CHƯA XONG cho hạn nộp của bộ.
     async function guiXinNghi(wordId, term, napLai) {
-      const ok = await ensureSrs(wordId, { self_retired: true, is_retired: false });
+      // ⚠️ PHẢI GHI CẢ HAI CỜ = true. Kho dữ liệu có ràng buộc srs_self_retired_hop_le
+      // (V6) CẤM thẳng trạng thái self_retired = true mà is_retired = false — ghi
+      // kiểu đó là kho từ chối và em thấy "Chưa gửi được" dù mạng vẫn tốt.
+      //
+      // Ghi is_retired = true ở đây KHÔNG có nghĩa là từ thôi học. Mọi chỗ quyết
+      // định "còn học hay không" đều hỏi laDaRetire(), mà hàm đó trả FALSE khi
+      // self_retired còn true. Đây cũng đúng bằng cách dữ liệu CŨ đang lưu, nên
+      // toàn bộ yêu cầu cũ và mới nằm chung một dạng — không có hai kiểu song song.
+      const ok = await ensureSrs(wordId, { self_retired: true, is_retired: true });
       // ⚠️ Ghi hụt thì KHÔNG được báo thành công. Báo "đã gửi" mà kho không nhận
       // là em yên tâm chờ mãi một yêu cầu chưa bao giờ tồn tại.
       if (!ok) { toast("Chưa gửi được — mạng đang chập chờn, em thử lại nhé", true); return false; }
