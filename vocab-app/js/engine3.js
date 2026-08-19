@@ -292,7 +292,7 @@ function isMastered(cfg, st) { return st.stage === 5 && (st.correct_days || 0) >
 // ⚠️ Ngưỡng này CHỈ để hiển thị và động viên. Nó KHÔNG:
 //    • rút từ ra khỏi lịch ôn tập,
 //    • đổi bậc hay khoảng cách ôn,
-//    • ảnh hưởng tới việc em tự nhận đã thuộc (xem selfKnownPatch bên dưới).
+//    • ảnh hưởng tới việc em xin cho nghỉ một từ (xem laChoDuyet bên dưới).
 // Nghĩa là em vẫn ôn đều như cũ, chỉ là thấy con số đẹp hơn.
 const MASTERY_SHOW_PCT = 75;
 function looksMastered(pct) { return (pct || 0) >= MASTERY_SHOW_PCT; }
@@ -316,7 +316,7 @@ function looksMastered(pct) { return (pct || 0) >= MASTERY_SHOW_PCT; }
 const NHOM_TU = { DA_BO: "da_bo", CHUA_HOC: "chua_hoc", DA_THUOC: "da_thuoc", DANG_HOC: "dang_hoc" };
 function nhomTuChoGiaoVien(srs) {
   const st = srs || {};
-  if (st.is_retired) return NHOM_TU.DA_BO;                     // đã cho nghỉ
+  if (laDaRetire(st)) return NHOM_TU.DA_BO;                    // PG đã duyệt cho nghỉ
   // ⚠️ auto_qua_han = máy TỰ ĐẨY lên bậc 1 vì quá hạn bộ được giao, em CHƯA hề
   // trả lời nó lần nào. Không được tính là "đang học" — đó là lịch sử học giả.
   if (!(st.stage > 0) || st.auto_qua_han) return NHOM_TU.CHUA_HOC;
@@ -331,37 +331,34 @@ function demNhomTu(dsSrs) {
 }
 
 // ============================================================
-// HỌC SINH TỰ NHẬN "ĐÃ THUỘC"  (V7 — 06/08/2026)
+// HỌC SINH TỰ NHẬN "ĐÃ THUỘC" — XIN, CHỜ THẦY/CÔ DUYỆT (19/08/2026)
 // ============================================================
-// Bấm "✓ Đã thuộc chắc" KHÔNG tắt hẳn từ nữa. Thay vào đó ta tin em, nhưng
-// vẫn ÂM THẦM kiểm chứng: đẩy từ lên bậc gần cuối và hẹn ôn lại sau vài ngày.
+// ⚠️ ĐỔI HẲN CÁCH LÀM. Bản cũ (V7) tin em ngay: đẩy từ lên bậc 3 và hẹn ôn lại
+// sau 3 ngày, coi như "âm thầm kiểm chứng". Vấn đề: đó là học sinh TỰ SỬA LỊCH
+// ÔN CỦA MÌNH. Em bấm nhầm, hoặc bấm cho nhanh, là từ đó nhảy từ bậc 0 lên bậc 3
+// và biến khỏi bài tập hàng ngày — PG không hề biết, cũng không có cách nào lấy
+// lại đúng bậc cũ.
 //
-// Từ đó biến mất khỏi bài tập thường ngày (vì lịch đã đẩy ra xa), rồi đến hẹn
-// lại lặng lẽ xuất hiện trong "Ôn hôm nay" như mọi từ khác — em không hề biết
-// đó là bài kiểm chứng, nên kết quả mới trung thực.
+// Nay: bấm nút chỉ là GỬI YÊU CẦU. Trong lúc chờ PG duyệt, từ vẫn học bình
+// thường y như chưa bấm gì — không đổi bậc, không đổi ngày ôn, vẫn vào bài tập,
+// vẫn vào Ôn hôm nay khi đến hạn, vẫn tính là CHƯA XONG cho hạn nộp của bộ.
 //
-// KHÔNG CẦN BẢNG HAY CỘT MỚI: dùng đúng stage + next_review_date sẵn có.
-//   • Trả lời ĐÚNG  → applyFirstOfDay tự nâng bậc, khoảng ôn tự giãn dần
-//                     (bậc 3→4 là 14 ngày, 4→5 là 30 ngày) → thưa dần rồi thôi.
-//   • Trả lời SAI   → applyFirstOfDay tự kéo về bậc 1 và hẹn lại ngay hôm sau.
-// Toàn bộ cơ chế phạt/thưởng đã có sẵn, ta chỉ cần đặt điểm xuất phát.
+// ============================================================
+// BA TRẠNG THÁI — CHỈ ĐỌC BẰNG HAI HÀM DƯỚI ĐÂY
+// ============================================================
+//   đang học bình thường : self_retired = false, is_retired = false
+//   ĐANG CHỜ DUYỆT       : self_retired = true                       → VẪN HỌC
+//   PG ĐÃ DUYỆT cho nghỉ : is_retired = true, self_retired = false   → thôi học
 //
-// Đặt bậc 3 (không phải 5) để em còn phải qua ÍT NHẤT 2 lần ôn đúng nữa mới
-// đạt bậc 5 — đủ để xác nhận thuộc thật, mà không bắt chờ quá lâu.
-const SELF_KNOWN_STAGE = 3;      // bậc xuất phát khi em tự nhận đã thuộc
-const SELF_KNOWN_DAYS  = 3;      // sau bao nhiêu ngày thì kiểm chứng lần đầu
-
-// Trả về phần dữ liệu cần ghi khi em bấm "đã thuộc chắc".
-// Chỉ nâng bậc nếu em đang ở bậc THẤP HƠN — tránh trường hợp bấm nút lại làm
-// tụt bậc của từ em vốn đã học rất chắc.
-function selfKnownPatch(st) {
-  const bacHienTai = st?.stage || 0;
-  return {
-    stage: Math.max(bacHienTai, SELF_KNOWN_STAGE),
-    next_review_date: addDaysStr(SELF_KNOWN_DAYS),
-    is_retired: false, self_retired: false,   // KHÔNG tắt từ nữa
-    updated_at: new Date().toISOString()
-  };
+// ⚠️ KHÔNG được viết `st.is_retired` để hỏi "từ này thôi học chưa". Dữ liệu cũ
+// ghi lúc chờ duyệt là `is_retired = true + self_retired = true` — hỏi kiểu đó
+// sẽ tưởng em đã được duyệt và LOẠI từ khỏi việc học, dù PG chưa hề đồng ý.
+// Luôn dùng laDaRetire().
+function laChoDuyet(st) {
+  return !!(st && st.self_retired);
+}
+function laDaRetire(st) {
+  return !!(st && st.is_retired) && !laChoDuyet(st);
 }
 
 // ============================================================
@@ -374,7 +371,11 @@ function selfKnownPatch(st) {
 // Từ học sinh tự xin bỏ mà giáo viên CHƯA duyệt thì vẫn tính là chưa xong.
 function isWordDoneForDeadline(st) {
   if (!st) return false;                        // chưa đụng tới bao giờ
-  if (st.is_retired) return !st.self_retired;   // chỉ xong khi giáo viên đã duyệt
+  // ⚠️ THỨ TỰ QUAN TRỌNG. Chờ duyệt phải xét TRƯỚC: dữ liệu cũ ghi lúc chờ duyệt
+  // là is_retired = true + self_retired = true, hỏi is_retired trước là tưởng đã
+  // được miễn — bộ trông như đã xong trong khi PG chưa đồng ý gì cả.
+  if (laChoDuyet(st)) return false;             // đang xin nghỉ = CHƯA xong
+  if (laDaRetire(st)) return true;              // PG đã duyệt = được miễn
   // ⚠️ Dòng do MÁY TỰ ĐẨY lên bậc 1 (bộ giao quá hạn) KHÔNG phải là đã học xong.
   //
   // Đọc thẳng cột auto_qua_han, KHÔNG đoán. Bản v89 từng đoán bằng ba dấu hiệu
@@ -409,7 +410,7 @@ function memoryPercentV3(cfg, st, firstOfDayResults, hasFcMark) {
 // ============================================================
 // Số ngày quá hạn của 1 từ. null = chưa học / đã tắt / chưa tới hạn.
 function overdueDays(st) {
-  if (!st || !st.stage || st.stage < 1 || st.is_retired) return null;
+  if (!st || !st.stage || st.stage < 1 || laDaRetire(st)) return null;
   const d = daysBetweenStr(st.next_review_date, todayStr());
   return d >= 0 ? d : null;   // 0 = đúng hạn hôm nay, >0 = quá hạn
 }
@@ -418,7 +419,7 @@ function overdueBadge(st, opts = {}) {
   const d = overdueDays(st);
   if (d === null) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
-    if (st.is_retired) return `<span class="badge">đã tắt</span>`;
+    if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
     const left = daysBetweenStr(todayStr(), st.next_review_date);
     return `<span class="badge">🗓 ${left} ngày nữa ôn</span>`;
   }
@@ -432,7 +433,7 @@ function overdueBadge(st, opts = {}) {
 function overdueMeta(st) {
   const d = overdueDays(st);
   if (!st || !st.stage) return `<span class="muted">—</span>`;
-  if (st.is_retired) return `<span class="muted">không đưa vào bài</span>`;
+  if (laDaRetire(st)) return `<span class="muted">không đưa vào bài</span>`;
   if (d === 0) return `<span class="muted">hạn: hôm nay</span>`;
   if (d > 0) return `<span class="muted">lẽ ra ôn ${fmtDate(st.next_review_date)}</span>`;
   return `<span class="muted">ôn tiếp ${fmtDate(st.next_review_date)}</span>`;
@@ -899,21 +900,34 @@ function buildMatchingItems(pool, mode) {
 // TẠO / TIẾP TỤC PHIÊN — theo TỪNG DẠNG BÀI
 // Trả về {session, resumed} | {locked, used} | {empty, outOfQ}
 // ============================================================
-async function startExerciseSession(studentId, setId, mode) {
+async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const cfg = await loadConfig();
   const def = MODES_V3[mode];
   const statuses = await getModeStatuses(studentId, setId);
   const ms = statuses[mode];
 
   // 1) đang có lượt dở của ĐÚNG dạng này → tiếp tục
-  if (ms.inProgress) return { session: ms.inProgress, resumed: true };
+  if (ms.inProgress) {
+    // Phiên cũ chưa mang ảnh chụp mục ôn thì bổ sung, GIỮ NGUYÊN các trường khác
+    // trong state (outOfQ, marks...). Ghi đè cả state là mất chúng.
+    if (anhMucOn && Object.keys(anhMucOn).length
+        && !ms.inProgress.state?.review_bucket_snapshot) {
+      const stateMoi = { ...(ms.inProgress.state || {}), review_bucket_snapshot: anhMucOn };
+      const { error } = await sb.from("study_sessions")
+        .update({ state: stateMoi }).eq("id", ms.inProgress.id);
+      if (error) console.warn("Không lưu được ảnh chụp mục ôn vào phiên đang dở —", error.message);
+      else ms.inProgress.state = stateMoi;
+    }
+    return { session: ms.inProgress, resumed: true };
+  }
 
   // 2) dạng giới hạn: kiểm tra 3 lượt/ngày
   if (def.limited && ms.completedToday >= cfg.max_rounds_per_day)
     return { locked: true, used: ms.completedToday };
 
   const bundle = await loadSetBundle(studentId, setId);
-  const active = bundle.words.filter(w => !(w._srs && w._srs.is_retired));
+  // ⚠️ laDaRetire, KHÔNG phải is_retired: từ đang CHỜ DUYỆT vẫn phải vào bài.
+  const active = bundle.words.filter(w => !laDaRetire(w._srs));
   const roundNo = def.limited ? ms.completedToday + 1 : ms.completedTotal + 1;
 
   let pool;
@@ -960,7 +974,9 @@ async function startExerciseSession(studentId, setId, mode) {
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: studentId, set_id: setId, kind: "exercise", mode,
     round_no: roundNo, question_order: items, current_index: 0,
-    state: { outOfQ }, session_date: todayStr()
+    state: (anhMucOn && Object.keys(anhMucOn).length)
+      ? { outOfQ, review_bucket_snapshot: anhMucOn } : { outOfQ },
+    session_date: todayStr()
   }).select().single();
   if (error) throw error;
   return { session, outOfQ };
@@ -1222,11 +1238,15 @@ async function loadReviewBundle(student) {
     fetchAllStrict(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*))").in("set_id", setIds).order("id")),
     // đến hạn hôm nay HOẶC đã có kết quả hôm nay (từ sai lượt 1 bị dời sang mai
     // nhưng vẫn phải ở lại danh sách để làm lượt 2-3 và xem lại)
+    // ⚠️ KHÔNG lọc is_retired dưới SQL nữa. Dòng CŨ ghi lúc em xin cho nghỉ mang
+    // is_retired = true + self_retired = true; lọc dưới SQL là loại mất chúng,
+    // nghĩa là từ đang CHỜ DUYỆT biến khỏi lịch ôn dù PG chưa đồng ý gì.
+    // Lọc trong JS bằng laDaRetire() — cùng một luật với mọi chỗ khác.
     fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id)
-      .eq("is_retired", false).gt("stage", 0)
+      .gt("stage", 0)
       .or(`next_review_date.lte.${today},last_result_date.eq.${today}`).order("id"))
   ]);
-  const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
+  const srsMap = {}; (srs || []).filter(s => !laDaRetire(s)).forEach(s => srsMap[s.word_id] = s);
   const all = (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
   let dueList = all.filter(w => srsMap[w.id]);
 
@@ -1249,7 +1269,7 @@ async function loadReviewBundle(student) {
     const themVao = all.filter(w => {
       if (daCo.has(w.id) || !setQuaHan.has(w.set_id)) return false;
       const st = srsMap[w.id];
-      if (st && st.is_retired) return false;             // đã tắt thì thôi
+      if (laDaRetire(st)) return false;                  // PG đã duyệt cho nghỉ thì thôi
       return !isWordDoneForDeadline(st);                  // chỉ lấy từ CHƯA học xong
     });
     // Từ chưa từng học thì GHI THẬT một dòng srs_states ở BẬC 1 (PG chốt 08/2026).
@@ -1293,7 +1313,7 @@ async function loadReviewBundle(student) {
     const d = hanBo[w.set_id];
     if (d == null) return;
     const st = srsMap[w.id];
-    if (!st || st.is_retired || isWordDoneForDeadline(st)) return;
+    if (!st || laDaRetire(st) || isWordDoneForDeadline(st)) return;
     st._quaHanBoGiao = true;
     st._ngayQuaHanBo = d;
   });
@@ -1520,12 +1540,17 @@ async function loadDueBuckets(student) {
   // mục đó. Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch
   // sang mai rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong
   // cùng buổi. Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ đúng mục.
-  const [cfg, b, sessions] = await Promise.all([
+  const [cfg, b, sessions, phienBaiTap] = await Promise.all([
     loadConfig(),
     loadReviewBundle(student),       // {due, all, correctQDate}
     fetchAll(() => sb.from("study_sessions")
       .select("mode,question_order,state").eq("student_id", student.id)
-      .eq("kind", "daily_review").eq("session_date", today).order("id"))
+      .eq("kind", "daily_review").eq("session_date", today).order("id")),
+    // Ảnh chụp mục ôn do các phiên BÀI TẬP hôm nay cất lại (xem chupAnhMucOn).
+    // Không phải phiên ôn, không tính là đã ôn — chỉ để từ không rời mục.
+    fetchAll(() => sb.from("study_sessions")
+      .select("state").eq("student_id", student.id)
+      .eq("kind", "exercise").eq("session_date", today).order("id"))
   ]);
   const fixed = {};
   (sessions || []).forEach(s => {
@@ -1540,6 +1565,11 @@ async function loadDueBuckets(student) {
     }
     (s.question_order || []).forEach(it => { if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; });
   });
+  // Ảnh chụp của phiên bài tập điền vào những chỗ phiên ôn chưa nói tới.
+  // ⚠️ Từ PG ĐÃ DUYỆT cho nghỉ không bao giờ quay lại được: b.due đã loại chúng
+  // từ trước (loadReviewBundle lọc bằng laDaRetire), mà bucketOf chỉ chạy trên
+  // b.due — ảnh chụp có nhắc tới cũng không kéo được từ nào trở lại.
+  gopAnhMucOn(fixed, phienBaiTap);
 
   const raw = w => daysBetweenStr(w._srs.next_review_date, today);   // âm = lịch đã đẩy tới tương lai
   const withOv = b.due.map(w => ({ ...w, _ov: Math.max(0, raw(w)), _raw: raw(w), _fixed: !!fixed[w.id] }));
@@ -1688,7 +1718,7 @@ function catHaiNhom(ds, cap = CAP_ON_TAP) {
 // luật ưu tiên "bài vừa giao" KHÔNG chạy được và trang quản trị sẽ xếp khác trang
 // học sinh — đúng thứ hàm này sinh ra để tránh.
 function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
-  const hopLe = (srsRows || []).filter(s => s && s.next_review_date && !s.is_retired);
+  const hopLe = (srsRows || []).filter(s => s && s.next_review_date && !laDaRetire(s));
   const co = hopLe.map(s => {
     const raw = daysBetweenStr(s.next_review_date, today);
     // ⚠️ CHÚ THÍCH NÀY TỪNG SAI, sửa 19/08/2026: catHaiNhom() nay cắt bằng CHỈ SỐ,
@@ -1885,7 +1915,8 @@ async function startFlashcardSession(studentId, setId, mode) {
   const statuses = await getFlashcardStatuses(studentId, setId);
   if (statuses[mode].inProgress) return { session: statuses[mode].inProgress, resumed: true };
   const bundle = await loadSetBundle(studentId, setId);
-  let pool = bundle.words.filter(w => !(w._srs && w._srs.is_retired));
+  // ⚠️ laDaRetire: từ đang chờ duyệt VẪN được đưa vào bài tập trong bộ.
+  let pool = bundle.words.filter(w => !laDaRetire(w._srs));
   if (mode === "synonym") pool = pool.filter(w => v3SynsOf(w).length);
   if (!pool.length) return { empty: true };
   const order = shuffle(pool).map(w => ({ word_id: w.id }));
@@ -2022,10 +2053,22 @@ async function layNgayRanh(studentId, tuNgay) {
 function xongBatBuoc(k, bk, status) {
   const w = (bk && bk[k]) || [];
   if (!w.length) return true;                       // không có từ nào thì không có việc
-  if (status.inProg[k]) return false;               // đang làm dở
   const doneN = status.done[k] || 0;
+
+  // ⚠️ MỤC QUÁ HẠN: xét doneN TRƯỚC, KHÔNG xét "đang làm dở".
+  //
+  // Lỗi cũ: hỏi status.inProg[k] trước. Em xong lượt 1 (đã đủ phần bắt buộc), rồi
+  // tự nguyện mở thêm lượt PHỤ để luyện cho chắc — vừa mở ra là phần bắt buộc bị
+  // THU HỒI: nút lớn kéo em quay lại mục đó, mục sau bị chặn, và dấu ngày học
+  // không được ghi. Em bị phạt vì chăm hơn mức cần.
+  //
+  // Lượt phụ là tự nguyện, nên nó không được đụng vào trạng thái bắt buộc. Em vẫn
+  // quay lại làm nốt lượt phụ đang dở lúc nào cũng được.
   if (k !== "today") return doneN >= 1;             // quá hạn: 1 lượt là đủ
-  // Hôm nay: đủ số lượt tối đa, HOẶC đã làm ít nhất 1 lượt và hết từ sai để làm lại
+
+  // Mục HÔM NAY thì ngược lại: đang làm dở nghĩa là chưa xong thật.
+  if (status.inProg[k]) return false;
+  // Đủ số lượt tối đa, HOẶC đã làm ít nhất 1 lượt và hết từ sai để làm lại
   return doneN >= REVIEW_MAX_ROUNDS || (doneN >= 1 && !(status.wrong[k]?.size));
 }
 
@@ -2077,6 +2120,40 @@ function coTheBatDauBucket(k, bk, status) {
   if (!chan) return { duoc: true, chan: null, lyDo: null };
   const ten = (typeof BUCKET_META !== "undefined" && BUCKET_META[chan]?.title) || chan;
   return { duoc: false, chan, lyDo: `Phải làm xong mục "${ten}" trước đã` };
+}
+
+// ============================================================
+// ẢNH CHỤP MỤC ÔN — GIỮ TỪ Ở ĐÚNG MỤC KHI EM ĐI HỌC BÀI TẬP TRƯỚC
+// ============================================================
+// ⚠️ VÌ SAO CẦN. Em chưa xong phần ôn bắt buộc, bấm "Vẫn học bài tập", rồi làm
+// trúng một từ đang đến hạn. Bài tập trong bộ VẪN được tính là lượt đầu ngày và
+// vẫn đẩy lịch ôn của từ đó ra tương lai — đúng thiết kế, không phải lỗi.
+//
+// Nhưng khi em tải lại trang, loadDueBuckets tính lại từ đầu: từ đó nay có ngày
+// ôn ở tương lai nên KHÔNG còn thuộc "Quá hạn 1 ngày" nữa, mà cũng không có phiên
+// daily_review nào để cố định nó. Từ RỜI KHỎI phần ôn bắt buộc — em bỗng dưng
+// "xong" một mục mà chưa hề vào ôn.
+//
+// Cách chữa nhẹ nhất: chụp lại "trước khi đi học bài tập, từ nào đang thuộc mục
+// nào", cất ngay trong state của phiên bài tập. Không bảng mới, không phiên
+// daily_review giả, không tính là đã ôn, không ghi dấu ngày học.
+function chupAnhMucOn(bk) {
+  const anh = {};
+  ["od2", "od1", "today"].forEach(k =>
+    (bk?.[k] || []).forEach(w => { if (w?.id) anh[w.id] = k; }));
+  return anh;
+}
+// Gộp ảnh chụp của các phiên BÀI TẬP hôm nay vào bảng "từ nào ở mục nào".
+// Phiên daily_review mạnh hơn (đó là buổi ôn thật), nên chỉ điền vào chỗ trống.
+function gopAnhMucOn(fixed, phienBaiTap) {
+  (phienBaiTap || []).forEach(s => {
+    const anh = s?.state?.review_bucket_snapshot;
+    if (!anh || typeof anh !== "object") return;
+    Object.entries(anh).forEach(([wid, muc]) => {
+      if (!fixed[wid] && ["od2", "od1", "today"].includes(muc)) fixed[wid] = muc;
+    });
+  });
+  return fixed;
 }
 
 // Còn lại bao nhiêu của một mục — trả về CẢ HAI con số, vì hai màn hình cần hai
@@ -2288,7 +2365,8 @@ async function getSetStats(studentId, setIds) {
     if (!g) return;
     seen.add(s.word_id);
     if (!isWordDoneForDeadline(s)) g.unfinished++;   // "chưa học" — KHÔNG phải "chưa thuộc"
-    if (s.is_retired) { if (s.self_retired) g.pending++; return; }
+    if (laChoDuyet(s)) { g.pending++; return; }
+    if (laDaRetire(s)) return;
     if (s.stage > 0) g.learned++;
     // Em học xong CẢ BỘ vào ngày em học nốt từ cuối cùng → lấy ngày MUỘN NHẤT
     // trong các "ngày học đầu" của từng từ.

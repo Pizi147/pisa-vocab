@@ -13,6 +13,10 @@ const ds = n => { const d = new Date(today); d.setDate(d.getDate() + n);
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const iso = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d.toISOString(); };
 
+function todayStrJS() {
+  const t = new Date(Date.now() + 7 * 3600e3);
+  return t.toISOString().slice(0, 10);   // ngày Việt Nam
+}
 const DB = {
   classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
   students: [
@@ -830,7 +834,10 @@ HARD.unref && HARD.unref();
     const m = A.src.match(/async function epBac1TruocKhiXong\([\s\S]*?\n    \}/);
     if (!m) return "không đọc được epBac1TruocKhiXong";
     const than = m[0].replace(/^\s*\/\/.*$/gm, "");
-    if (!/!r\.is_retired/.test(than))
+    // ⚠️ laDaRetire, KHÔNG phải is_retired: từ em mới XIN cho nghỉ (chờ duyệt) thì
+    // VẪN phải ép lên bậc 1 như mọi từ chưa học — PG chưa đồng ý gì cả. Chỉ từ PG
+    // ĐÃ DUYỆT mới được để yên.
+    if (!/!laDaRetire\(r\)/.test(than))
       return "ép cả từ đã duyệt cho nghỉ — xoá mất quyết định retire của PG";
     // và chỉ ép khi hạn ĐÃ QUA (bấm xong sớm thì không có gì để ép)
     return /asg\.deadline >= todayStr\(\)/.test(than)
@@ -2840,26 +2847,93 @@ HARD.unref && HARD.unref();
     !/NaN|undefined/.test(sd.getElementById("pg-tiles").textContent + sd.getElementById("pg-body").textContent));
 
   // ---- V7 MỤC 2: em tự nhận "đã thuộc" → kiểm chứng ngầm ----
-  check("tự nhận đã thuộc: KHÔNG tắt từ, chỉ đẩy lịch ôn ra xa", () => {
-    const r = S.win.eval(`(function(){
-      const p = selfKnownPatch({ stage: 1 });
-      return JSON.stringify({ bac: p.stage, hen: p.next_review_date === addDaysStr(3),
-                              controng: p.is_retired === false && p.self_retired === false });
-    })()`);
-    const o = JSON.parse(r);
-    return o.bac === 3 && o.hen && o.controng
-      ? true : `ra: ${r} (phải lên bậc 3, hẹn 3 ngày, KHÔNG tắt từ)`;
+  check("XIN CHO NGHỈ: chỉ ghi cờ, TUYỆT ĐỐI không đụng lịch ôn", () => {
+    // Bản cũ (selfKnownPatch) đẩy từ lên bậc 3 + hẹn ôn sau 3 ngày ngay khi em
+    // bấm. Nghĩa là học sinh TỰ SỬA LỊCH ÔN của mình: bấm nhầm một cái là từ nhảy
+    // từ bậc 0 lên bậc 3 và biến khỏi bài tập, PG không biết và không lấy lại được.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const hs = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    for (const ten of ["selfKnownPatch", "SELF_KNOWN_STAGE", "SELF_KNOWN_DAYS"])
+      if (new RegExp("\\b" + ten + "\\b").test(eng + hs))
+        return `còn sót cơ chế cũ: ${ten} — hai cơ chế "đã thuộc chắc" cùng tồn tại`;
+    const sach = hs.replace(/^\s*\/\/.*$/gm, "");
+    const m = sach.match(/async function guiXinNghi\([\s\S]*?\n    \}/);
+    if (!m) return "không có hàm gửi yêu cầu";
+    // đúng hai cờ, không gì khác
+    const camDung = ["stage", "next_review_date", "correct_days", "lapses",
+                     "last_result_date", "auto_qua_han"];
+    for (const c of camDung)
+      if (new RegExp("\\b" + c + "\\b").test(m[0]))
+        return `gửi yêu cầu mà vẫn đụng vào "${c}" — đó là học sinh tự sửa lịch ôn`;
+    if (!/self_retired: true/.test(m[0])) return "không đặt cờ chờ duyệt";
+    if (!/is_retired: false/.test(m[0]))
+      return "không đặt is_retired = false — dòng mới sẽ bị hiểu nhầm là đã được duyệt";
+    // ghi hụt thì KHÔNG được báo thành công
+    if (!/if \(!ok\)/.test(m[0]))
+      return "không kiểm tra kết quả ghi — ghi hụt vẫn báo 'đã gửi', em chờ mãi một yêu cầu không tồn tại";
+    return /return false;/.test(m[0]) ? true : "ghi hụt mà vẫn chạy tiếp như thành công";
   });
-  check("tự nhận đã thuộc: KHÔNG làm tụt bậc của từ vốn đã chắc", () => {
+
+  check("BA trạng thái đọc bằng laChoDuyet / laDaRetire, kể cả dữ liệu CŨ", () => {
     const r = S.win.eval(`JSON.stringify({
-      bac5: selfKnownPatch({ stage: 5 }).stage,
-      bac4: selfKnownPatch({ stage: 4 }).stage,
-      bac0: selfKnownPatch({ stage: 0 }).stage,
-      chuacoSrs: selfKnownPatch(null).stage })`);
+      // dữ liệu MỚI: em đang xin
+      moi_cho:   [laChoDuyet({ self_retired: true, is_retired: false }),
+                  laDaRetire({ self_retired: true, is_retired: false })],
+      // dữ liệu CŨ: lúc chờ duyệt ghi CẢ HAI cờ true
+      cu_cho:    [laChoDuyet({ self_retired: true, is_retired: true }),
+                  laDaRetire({ self_retired: true, is_retired: true })],
+      // PG đã duyệt
+      daDuyet:   [laChoDuyet({ self_retired: false, is_retired: true }),
+                  laDaRetire({ self_retired: false, is_retired: true })],
+      binhThuong:[laChoDuyet({ self_retired: false, is_retired: false }),
+                  laDaRetire({ self_retired: false, is_retired: false })],
+      rong:      [laChoDuyet(null), laDaRetire(undefined)]
+    })`);
     const o = JSON.parse(r);
-    return o.bac5 === 5 && o.bac4 === 4 && o.bac0 === 3 && o.chuacoSrs === 3
-      ? true : `ra: ${r} (bậc cao phải giữ nguyên, bậc thấp mới nâng lên 3)`;
+    const can = { moi_cho: [true, false], cu_cho: [true, false],
+                  daDuyet: [false, true], binhThuong: [false, false], rong: [false, false] };
+    for (const k in can)
+      if (JSON.stringify(o[k]) !== JSON.stringify(can[k]))
+        return `${k}: [chờ,đãNghỉ] = ${JSON.stringify(o[k])}, đúng ra ${JSON.stringify(can[k])}`;
+    return true;
   });
+
+  check("KHÔNG nơi nào còn hỏi thẳng is_retired để quyết định loại từ khỏi việc học", () => {
+    // Dòng CŨ lúc chờ duyệt là is_retired = true + self_retired = true. Hỏi thẳng
+    // is_retired là tưởng em đã được duyệt và LOẠI từ khỏi việc học, dù PG chưa
+    // đồng ý gì cả — em mất luôn từ đó khỏi lịch ôn.
+    const loi = [];
+    for (const f of ["js/engine3.js", "hoc-sinh.html", "admin.html"]) {
+      const t = fs.readFileSync(path.join(APP, f), "utf8").replace(/^\s*\/\/.*$/gm, "");
+      // các dạng ĐỌC cờ để ra quyết định (không tính lệnh GHI `is_retired: ...`
+      // và không tính tên cột trong câu truy vấn)
+      // (?!\s*[:,=]) loại lệnh GHI: `is_retired: false` và `r._srs.is_retired = true`
+      const xau = [...t.matchAll(/[\w.?\[\]]*\bis_retired\b(?!\s*[:,=])/g)]
+        .map(m => t.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, " "))
+        .filter(x => !/laDaRetire|laChoDuyet|select\(|"is_retired"|eq\("is_retired"/.test(x));
+      xau.forEach(x => loi.push(`${f}: …${x}…`));
+    }
+    return loi.length ? loi.slice(0, 2).join(" ;; ") : true;
+  });
+
+  check("hạn nộp: từ ĐANG CHỜ DUYỆT vẫn tính là CHƯA XONG", () => {
+    // Nếu tính là xong thì em bấm "đã thuộc chắc" cho cả bộ là bộ lập tức trông
+    // như đã hoàn thành, PG không hay biết gì.
+    const r = S.win.eval(`JSON.stringify({
+      cho_moi:  isWordDoneForDeadline({ self_retired: true, is_retired: false, stage: 0 }),
+      cho_cu:   isWordDoneForDeadline({ self_retired: true, is_retired: true, stage: 0 }),
+      daDuyet:  isWordDoneForDeadline({ self_retired: false, is_retired: true, stage: 0 }),
+      bac0:     isWordDoneForDeadline({ stage: 0 }),
+      bac1:     isWordDoneForDeadline({ stage: 1 }),
+      tuDay:    isWordDoneForDeadline({ stage: 1, auto_qua_han: true })
+    })`);
+    const o = JSON.parse(r);
+    const can = { cho_moi: false, cho_cu: false, daDuyet: true,
+                  bac0: false, bac1: true, tuDay: false };
+    for (const k in can) if (o[k] !== can[k]) return `${k}: ra ${o[k]}, đúng ra ${can[k]}`;
+    return true;
+  });
+
   check("kiểm chứng ngầm: KHÔNG cần bảng/cột mới trên Supabase", () => {
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
     const hs  = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
@@ -3383,15 +3457,24 @@ HARD.unref && HARD.unref();
         // hôm nay: 1 lượt mà đúng hết → không làm thêm được nữa → coi như xong
         today_1luot_dunghet: xongBatBuoc("today", bk, st({ today: 1 }, { today: new Set() })),
         today_3luot: xongBatBuoc("today", bk, st({ today: 3 }, { today: new Set([1]) })),
-        // đang làm dở thì chưa xong
-        dangdo: xongBatBuoc("od1", bk, { inProg: { od1: {} }, done: { od1: 1 }, wrong: {} }),
+        // ⚠️ QUÁ HẠN đã xong lượt 1 rồi tự nguyện mở thêm lượt PHỤ: vẫn XONG.
+        // Luật cũ hỏi "đang làm dở" trước nên vừa mở lượt phụ là phần bắt buộc bị
+        // THU HỒI — em bị phạt vì chăm hơn mức cần: nút lớn kéo ngược lại mục đó,
+        // mục sau bị chặn, dấu ngày học không được ghi.
+        od1_phuDangDo: xongBatBuoc("od1", bk, { inProg: { od1: {} }, done: { od1: 1 }, wrong: {} }),
+        // QUÁ HẠN chưa xong lượt nào mà đang làm dở → CHƯA xong
+        od1_luot1DangDo: xongBatBuoc("od1", bk, { inProg: { od1: {} }, done: {}, wrong: {} }),
+        // HÔM NAY đang làm dở → chưa xong (khác hẳn mục quá hạn)
+        today_dangDo: xongBatBuoc("today", bk, { inProg: { today: {} }, done: { today: 1 }, wrong: {} }),
         // mục rỗng thì không có việc
         rong: xongBatBuoc("od2", { od2: [], od1: [], today: [] }, st({}, {}))
       });
     })()`);
     const o = JSON.parse(r);
     const can = { od2_1luot: true, od2_0luot: false, today_1luot_consai: false,
-                  today_1luot_dunghet: true, today_3luot: true, dangdo: false, rong: true };
+                  today_1luot_dunghet: true, today_3luot: true,
+                  od1_phuDangDo: true, od1_luot1DangDo: false, today_dangDo: false,
+                  rong: true };
     for (const k in can) if (o[k] !== can[k]) return `${k}: ra ${o[k]}, đúng ra ${can[k]}`;
     return true;
   });
@@ -4702,6 +4785,196 @@ HARD.unref && HARD.unref();
       return "bấm 'Vẫn học bài tập' mà bị CHẶN CỨNG — PG chốt phải cho qua, không thì em trễ hạn bộ được giao";
     if (!/ôn tập|sắp quên/i.test(o.loiHop || "")) return "lời cảnh báo không nói rõ vì sao nên ôn trước";
     return true;
+  });
+
+  await check("ẢNH CHỤP MỤC ÔN: từ vẫn ở đúng mục sau khi học bài tập rồi tải lại", async () => {
+    // Cảnh thật: em chưa xong ôn, bấm "Vẫn học bài tập", làm trúng một từ đang
+    // đến hạn. Bài tập vẫn đẩy lịch ôn của từ đó sang tương lai (đúng thiết kế).
+    // Tải lại trang: từ đó không còn quá hạn, cũng không có phiên ôn nào giữ nó
+    // → RỜI KHỎI phần ôn bắt buộc, em bỗng "xong" một mục chưa hề vào ôn.
+    // ⚠️ PHẢI dựng bộ CÔNG KHAI riêng. Học sinh không thuộc lớp nào chỉ nhìn thấy
+    // bộ công khai; mượn từ của bộ chưa công khai thì nó không vào danh sách đến
+    // hạn, và mọi phép kiểm về từ đó đều vô nghĩa (đã dính đúng bẫy này một lần).
+    const truocS = DB.srs_states.length, truocSS = DB.study_sessions.length;
+    const truocW = DB.vocab_words.length, truocSet = DB.vocab_sets.length;
+    const ds = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+    DB.vocab_sets.push({ id: "setSNAP", title: "Bộ thử ảnh chụp", group_id: "g1",
+      is_published: true, sort_order: 99, description: "" });
+    DB.vocab_words.push(
+      { id: "wsA", term: "snapA", set_id: "setSNAP", created_at: ds(-30) },
+      { id: "wsB", term: "snapB", set_id: "setSNAP", created_at: ds(-30) },
+      { id: "wsC", term: "snapC", set_id: "setSNAP", created_at: ds(-30) },
+      { id: "wsE", term: "snapE", set_id: "setSNAP", created_at: ds(-30) });
+    DB.srs_states.push(
+      // wsA: đã làm trong bài tập → lịch đã đẩy tới tương lai, hôm nay có kết quả
+      { id: "snA", student_id: "sSNAP", word_id: "wsA", stage: 2, correct_days: 1, lapses: 0,
+        is_retired: false, self_retired: false, next_review_date: ds(3),
+        last_result_date: todayStrJS() },
+      // wsB: từ MỚI vừa học trong bộ, TRƯỚC ĐÓ không thuộc mục nào
+      { id: "snB", student_id: "sSNAP", word_id: "wsB", stage: 1, correct_days: 1, lapses: 0,
+        is_retired: false, self_retired: false, next_review_date: ds(1),
+        last_result_date: todayStrJS() },
+      // wsC: PG ĐÃ DUYỆT cho nghỉ — ảnh chụp có nhắc tới cũng không được kéo về
+      { id: "snC", student_id: "sSNAP", word_id: "wsC", stage: 2, correct_days: 1, lapses: 0,
+        is_retired: true, self_retired: false, next_review_date: ds(-5),
+        last_result_date: todayStrJS() },
+      // wsE: đang quá hạn 1 ngày THẬT. Ảnh chụp ghi cho nó một mục KHÔNG CÓ THẬT —
+      // nếu không lọc tên mục thì từ này rơi vào "mục linhTinh" và biến mất khỏi
+      // cả ba mục, em không bao giờ được ôn nó nữa.
+      { id: "snE", student_id: "sSNAP", word_id: "wsE", stage: 2, correct_days: 1, lapses: 0,
+        is_retired: false, self_retired: false, next_review_date: ds(-1) }
+    );
+    DB.study_sessions.push({ id: "ssSNAP", student_id: "sSNAP", kind: "exercise",
+      mode: "cloze_mc", status: "completed", current_index: 0, question_order: [],
+      session_date: todayStrJS(),
+      // wsA trước khi học bài tập thuộc "quá hạn 1 ngày"; wsB KHÔNG có trong ảnh.
+      // wsC đã được duyệt cho nghỉ, và "linhTinh" là mục không có thật.
+      state: { outOfQ: ["x"], review_bucket_snapshot: { wsA: "od1", wsC: "od2", wsE: "linhTinh" } } });
+    try {
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sSNAP", class_id: null });
+        const oM = k => (bk[k] || []).map(w => w.id);
+        return JSON.stringify({ od2: oM("od2"), od1: oM("od1"), today: oM("today") });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.od1.includes("wsA"))
+        return `từ đã học trong bộ RỜI khỏi mục cũ sau khi tải lại (od1=${JSON.stringify(o.od1)}) — em bỗng "xong" một mục chưa hề ôn`;
+      if (o.today.includes("wsA") || o.od2.includes("wsA"))
+        return "ảnh chụp đưa từ sang mục khác thay vì giữ đúng mục cũ";
+      // từ MỚI không có trong ảnh chụp → KHÔNG được nhảy vào Ôn hôm nay
+      const moiO = ["od2", "od1", "today"].filter(k => o[k].includes("wsB"));
+      if (moiO.length)
+        return `từ mới vừa học trong bộ bị kéo vào mục ${moiO.join(",")} — nó chưa hề đến hạn`;
+      // ảnh chụp ghi mục KHÔNG CÓ THẬT → phải bỏ qua, từ vẫn vào mục đúng theo lịch
+      if (!o.od1.includes("wsE"))
+        return `từ mang mục lạ trong ảnh chụp bị biến mất khỏi cả ba mục (od1=${JSON.stringify(o.od1)}) — em không bao giờ được ôn nó nữa`;
+      // từ PG ĐÃ DUYỆT cho nghỉ: ảnh chụp có nhắc cũng không được kéo về
+      const nghiO = ["od2", "od1", "today"].filter(k => o[k].includes("wsC"));
+      if (nghiO.length)
+        return `ảnh chụp kéo lại từ PG đã duyệt cho nghỉ (mục ${nghiO.join(",")}) — xoá quyết định của PG`;
+      return true;
+    } finally {
+      DB.srs_states.length = truocS; DB.study_sessions.length = truocSS;
+      DB.vocab_words.length = truocW; DB.vocab_sets.length = truocSet;
+    }
+  });
+
+  check("ảnh chụp KHÔNG được coi là đã ôn: không tạo phiên ôn, không ghi dấu ngày", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const hs = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = eng.match(/function chupAnhMucOn\([\s\S]*?\n\}/);
+    if (!m) return "không có hàm chụp ảnh mục ôn";
+    // chỉ dựng bảng word_id → mục, không đụng gì tới phiên hay dấu ngày
+    for (const cam of ["daily_review", "ghiNgayXongFlow", "ghiNgayRanh", "insert"])
+      if (m[0].includes(cam)) return `hàm chụp ảnh có dính "${cam}" — nó chỉ được dựng bảng, không ghi gì`;
+    // ảnh chụp phải nằm trong state của phiên BÀI TẬP, không tạo bảng mới
+    if (!/review_bucket_snapshot/.test(eng)) return "không lưu ảnh chụp vào state";
+    const st = eng.match(/const stateMoi = \{[^\n]*/);
+    if (!st || !/\.\.\.\(ms\.inProgress\.state \|\| \{\}\)/.test(st[0]))
+      return "cập nhật state của phiên đang dở mà GHI ĐÈ — mất các trường khác đang có";
+    // chỉ chụp khi em bỏ qua nhắc nhở
+    const sm = hs.match(/async function startMode\(mode\)[\s\S]{0,2600}/);
+    if (!sm) return "không đọc được startMode";
+    if (!/anhMucOn = chupAnhMucOn\(bkNow\);/.test(sm[0]))
+      return "không chụp ảnh khi em chọn 'Vẫn học bài tập'";
+    if (sm[0].indexOf("anhMucOn = chupAnhMucOn") < sm[0].indexOf("if (diOnTruoc)"))
+      return "chụp ảnh TRƯỚC khi biết em chọn gì — chụp cả khi em đi ôn tập, thừa";
+    return true;
+  });
+
+  await check("chờ ghi dấu: xong nhanh thì KHÔNG được cảnh báo 'lâu quá' sau đó", async () => {
+    // Promise.race chỉ chọn kết quả về trước, nó KHÔNG dừng nhánh thua. Không
+    // clearTimeout thì 4 giây sau, dù đã ghi xong từ lâu, cảnh báo vẫn hiện ra —
+    // một lời báo động sai, người đọc nhật ký đi tìm sự cố không có thật.
+    const eng = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = eng.match(/function choGhiDau\(p\) \{[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được choGhiDau";
+    if (!/clearTimeout\(/.test(m[0]))
+      return "không huỷ hẹn giờ — 4 giây sau vẫn cảnh báo 'ghi lâu quá' dù đã xong";
+    // và chạy thật: đếm số lần cảnh báo sau khi ghi xong nhanh
+    const r = await S.win.eval(`(async function(){
+      const gocWarn = console.warn, gocST = window.setTimeout, gocCT = window.clearTimeout;
+      let dangCho = 0;
+      window.setTimeout = (fn, ms) => { dangCho++; return gocST(fn, ms); };
+      window.clearTimeout = (id) => { dangCho--; return gocCT(id); };
+      let canhBao = 0; console.warn = () => { canhBao++; };
+      try {
+        const kq = await choGhiDau(Promise.resolve(true));
+        return JSON.stringify({ kq, canhBao, henConTreo: dangCho });
+      } finally {
+        console.warn = gocWarn; window.setTimeout = gocST; window.clearTimeout = gocCT;
+      }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.kq !== true) return `ghi xong nhanh mà trả về ${o.kq}`;
+    if (o.canhBao) return "ghi xong nhanh mà vẫn cảnh báo ngay lúc đó";
+    if (o.henConTreo > 0)
+      return "hẹn giờ vẫn còn treo sau khi ghi xong — 4 giây nữa sẽ cảnh báo 'lâu quá' hoàn toàn sai";
+    return true;
+  });
+
+  check("hướng dẫn: 'Flashcard → Bài tập' phải nói rõ là thứ tự TRONG MỘT BỘ", () => {
+    // Không nói rõ thì em đọc bước này rồi tưởng cả ngày cứ Flashcard xong là làm
+    // Bài tập, bỏ qua luôn phần Ôn tập hàng ngày ở bước trước.
+    const src = S.src;
+    const i = src.indexOf("🃏 Flashcard</b> một lượt");
+    if (i < 0) return "không tìm thấy câu hướng dẫn Flashcard → Bài tập";
+    const quanh = src.slice(i - 400, i + 700);
+    if (!/trong một bộ|trong bộ|Bên trong|bên trong một bộ/i.test(quanh))
+      return "không nói rõ đây là thứ tự bên trong một bộ";
+    return /Ôn tập/.test(quanh)
+      ? true : "không nhắc lại rằng việc đầu tiên mỗi ngày vẫn là Ôn tập";
+  });
+
+  check("thầy/cô DUYỆT / TỪ CHỐI: ghi xong mới đổi màn hình, ghi hụt thì báo lỗi", () => {
+    const t = fs.readFileSync(path.join(APP, "admin.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const lay = ten => {
+      const i = t.indexOf(`async function ${ten}(`);
+      return i < 0 ? null : t.slice(i, t.indexOf("\n    }", i) + 6);
+    };
+    for (const [ten, ghi] of [["approveSelfRetire", "is_retired: true, self_retired: false"],
+                              ["rejectSelfRetire", "is_retired: false, self_retired: false"]]) {
+      const m = lay(ten);
+      if (!m) return `không đọc được ${ten}`;
+      if (!m.includes(ghi)) return `${ten} không ghi đúng cặp cờ (${ghi})`;
+      // ⚠️ CHỈ được đụng hai cờ đó. Em chỉ XIN cho nghỉ chứ chưa học sai gì —
+      // đụng vào bậc hay ngày ôn là xoá mất công học của em.
+      const camDung = ["stage", "next_review_date", "correct_days", "lapses",
+                       "last_result_date", "auto_qua_han", "recover_stage"];
+      const lenhGhi = (m.match(/\.update\(\{[^}]*\}\)/g) || []).join(" ");
+      for (const c of camDung)
+        if (new RegExp("\\b" + c + "\\b").test(lenhGhi))
+          return `${ten} còn ghi đè "${c}" — xoá mất tiến độ học của em`;
+      // ⚠️ Phải hứng { error } và DỪNG LẠI. Đổi giao diện trước rồi ghi hụt là PG
+      // nhìn thấy "đã duyệt" trong khi kho vẫn để nguyên — em vẫn phải học từ đó,
+      // còn PG tưởng đã xử lý xong nên không quay lại.
+      if (!/const \{ error \} = await sb/.test(m)) return `${ten} không hứng { error }`;
+      if (!/if \(error\) return toast\(/.test(m)) return `${ten} ghi hụt mà vẫn chạy tiếp`;
+      // thứ tự: ghi TRƯỚC, đổi dữ liệu trong máy SAU
+      const iGhi = m.indexOf("await sb.from"), iLocal = m.indexOf("r._srs.");
+      if (iLocal >= 0 && iLocal < iGhi)
+        return `${ten} đổi dữ liệu trong máy TRƯỚC khi kho xác nhận`;
+      const iToast = m.indexOf("toast(`") >= 0 ? m.indexOf("toast(`") : m.indexOf('toast("Đã');
+      if (iToast >= 0 && iToast < iGhi) return `${ten} báo thành công trước khi ghi`;
+    }
+    // duyệt HÀNG LOẠT — soi TRONG đúng hàm đó, không quét cả file (chỗ khác cũng
+    // có lệnh ghi trông giống hệt, quét cả file là khớp nhầm và phép thử thành rỗng)
+    const iHl = t.indexOf('eq("student_id", studentId).eq("self_retired", true)');
+    if (iHl < 0) return "duyệt hàng loạt vẫn lọc theo is_retired — bỏ sót một nửa số yêu cầu";
+    const khoiHl = t.slice(iHl, t.indexOf("\n    }", iHl) + 6);
+    return /update\(\{ is_retired: true, self_retired: false \}\)/.test(khoiHl)
+      ? true : "duyệt hàng loạt chỉ xoá self_retired — từ quay về 'học bình thường' chứ KHÔNG được miễn";
+  });
+
+  check("trang thầy/cô nhận diện CHỜ DUYỆT chỉ bằng self_retired", () => {
+    // Dòng cũ: is_retired = true + self_retired = true. Dòng mới: is_retired =
+    // false + self_retired = true. Hỏi thêm is_retired là bỏ sót một nửa.
+    const t = fs.readFileSync(path.join(APP, "admin.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const xau = [...t.matchAll(/[^\n]*self_retired[^\n]*/g)]
+      .map(m => m[0])
+      .filter(x => /is_retired\s*&&[^\n]*self_retired|self_retired[^\n]*&&\s*[\w.?]*is_retired/.test(x));
+    if (xau.length) return "còn chỗ hỏi CẢ HAI cờ để nhận diện chờ duyệt: " + xau[0].trim().slice(0, 90);
+    return /laChoDuyet\(/.test(t) ? true : "admin không dùng laChoDuyet";
   });
 
   check("KHÔNG trang nào có hàm bị định nghĩa TRÙNG TÊN", () => {
@@ -6153,8 +6426,12 @@ HARD.unref && HARD.unref();
     if (!/khu-da-bo/.test(src)) return "thiếu khu riêng";
     if (!/function khoiPhucTuDaBo/.test(src)) return "thiếu hàm khôi phục";
     // từ đã bỏ không được trộn lẫn trong danh sách chính
-    return /if \(retired && !r\._srs\?\.self_retired\) return false;/.test(src)
-      ? true : "từ đã bỏ vẫn nằm lẫn trong danh sách chính";
+    // Luật đã dời vào laDaRetire() ở engine3 — từ ĐANG CHỜ DUYỆT vẫn phải hiện
+    // trong danh sách chính (đó là việc PG cần xử lý), chỉ từ ĐÃ DUYỆT mới tách ra.
+    if (!/if \(laDaRetire\(r\._srs\)\) return false;/.test(src))
+      return "từ đã duyệt bỏ vẫn nằm lẫn trong danh sách chính";
+    return /const daBoRows = cur\.rows\.filter\(r => laDaRetire\(r\._srs\)\);/.test(src)
+      ? true : "khu 'đã bỏ' không dùng chung luật laDaRetire";
   });
   check("M6 — khôi phục: bỏ cờ retired VÀ hẹn ôn lại hôm nay", () => {
     const m = A.src.match(/async function khoiPhucTuDaBo[\s\S]*?\n    \}/);

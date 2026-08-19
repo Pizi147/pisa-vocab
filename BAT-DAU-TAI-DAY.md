@@ -599,6 +599,57 @@ nơi DUY NHẤT tính lịch ôn; hàm SQL chỉ nhận kết quả đã tính v
 | Ngày tính theo **giờ máy** | Máy đặt sai múi giờ hoặc em ra nước ngoài là "hôm nay" lệch một ngày so với kho | `ngayVN()` / `dauNgayVN()` — Việt Nam là UTC+7 cố định |
 | Ngày rảnh hỏi `totalDue` | `totalDue` là tổng **thô**, có cả từ "quá cũ" đã bị rút khỏi cả ba mục. Em không có việc gì làm mà vẫn đứt chuỗi | Hỏi `coTheLam` (số từ thật sự làm được) và `taiDayDu` |
 
+### 6a-3. "Đã thuộc chắc" = XIN, chờ thầy/cô duyệt (đổi 19/08/2026)
+
+⚠️ **Ba trạng thái, đọc bằng đúng hai hàm trong `engine3.js` — đừng tự đoán:**
+
+| Trạng thái | Cờ | Ý nghĩa |
+|---|---|---|
+| Học bình thường | cả hai `false` | — |
+| **Đang chờ duyệt** | `self_retired = true` | **VẪN PHẢI HỌC** |
+| PG đã duyệt cho nghỉ | `is_retired = true`, `self_retired = false` | Thôi học |
+
+```js
+laChoDuyet(st)  // self_retired = true
+laDaRetire(st)  // is_retired = true VÀ không phải đang chờ duyệt
+```
+
+⚠️ **TUYỆT ĐỐI KHÔNG viết `st.is_retired` để hỏi "từ này thôi học chưa".** Dữ liệu
+**cũ** ghi lúc chờ duyệt là `is_retired = true` **+** `self_retired = true`. Hỏi thẳng
+`is_retired` là tưởng em đã được duyệt và **loại từ khỏi việc học**, dù PG chưa đồng ý
+gì cả. Có test quét toàn bộ ba file canh chuyện này.
+
+**Trong lúc chờ duyệt, từ vẫn:** vào bài tập trong bộ · vào Ôn hôm nay khi đến hạn ·
+cập nhật bậc khi em trả lời · bị ép lên bậc 1 khi PG đóng bài giao quá hạn · tính là
+**CHƯA XONG** cho hạn nộp của bộ.
+
+**Bản cũ đã bỏ hẳn** (`selfKnownPatch`, `SELF_KNOWN_STAGE`, `SELF_KNOWN_DAYS`): nó đẩy
+từ lên bậc 3 + hẹn ôn sau 3 ngày ngay khi em bấm — tức là **học sinh tự sửa lịch ôn của
+mình**. Bấm nhầm một cái là từ nhảy từ bậc 0 lên bậc 3 và biến khỏi bài tập, PG không
+biết và không lấy lại được bậc cũ. Đừng dựng lại cơ chế thứ hai.
+
+### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
+
+Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.
+Bài tập trong bộ **vẫn** được tính là lượt đầu ngày và **vẫn** đẩy lịch ôn của từ đó ra
+tương lai — **đúng thiết kế, không phải lỗi**.
+
+Nhưng khi tải lại trang, `loadDueBuckets` tính lại từ đầu: từ đó không còn quá hạn, mà
+cũng không có phiên `daily_review` nào giữ nó → **rời khỏi phần ôn bắt buộc**, em bỗng
+"xong" một mục chưa hề vào ôn.
+
+**Cách chữa:** `chupAnhMucOn(bk)` chụp bảng `word_id → mục` **trước khi** em vào bài
+tập, cất trong `study_sessions.state.review_bucket_snapshot` của phiên `exercise`.
+`loadDueBuckets` đọc cả nó (`gopAnhMucOn`).
+
+- Không bảng mới, không phiên `daily_review` giả, **không** tính là đã ôn, **không** ghi
+  dấu `flow`.
+- Phiên `daily_review` **mạnh hơn** ảnh chụp — ảnh chỉ điền vào chỗ trống.
+- Từ **mới** vừa học trong bộ không nằm trong ảnh → **không** bị kéo vào Ôn hôm nay.
+- Từ PG **đã duyệt** cho nghỉ không bao giờ bị kéo về (`loadReviewBundle` đã loại nó).
+- Vào phiên đang dở mà chưa có ảnh thì bổ sung, **giữ nguyên** các trường khác trong
+  `state` (`outOfQ`…) và **kiểm tra lỗi ghi**.
+
 ### 6b. "Xong phần ôn bắt buộc" — MỘT LUẬT DUY NHẤT
 
 ⚠️ **Đọc kỹ mục này trước khi đụng vào chuỗi ngày học hoặc màn hình kết thúc buổi ôn.**
@@ -610,8 +661,8 @@ học, độ chính xác cho game — tất cả đều phải hỏi đúng nó.
 | Mục | Điều kiện xong |
 |---|---|
 | Không có từ nào | Xong (không có việc thì không đòi) |
-| Đang làm dở | **Chưa** xong |
-| Quá hạn 1 ngày / 2 ngày | Xong **1 lượt** là đủ — không đòi đúng hết |
+| Đang làm dở | **Chưa** xong — nhưng chỉ áp cho mục "Ôn hôm nay" (xem dòng dưới) |
+| Quá hạn 1 ngày / 2 ngày | Xong **1 lượt** là đủ — không đòi đúng hết, và **lượt phụ 2-3 đang dở KHÔNG thu hồi** trạng thái xong |
 | Ôn hôm nay | Làm hết số lượt cần: xong lượt nào mà **hết từ sai** thì xong ngay; còn từ phải ôn lại thì làm lượt tiếp; **tối đa `REVIEW_MAX_ROUNDS` (3)** lượt |
 
 **Lịch sử để không ai làm lại:** trước 19/08/2026 có **hai** luật. Giao diện dùng

@@ -550,22 +550,29 @@
     // vẫn chạy nốt ở nền, và nếu nó hụt thật thì lần mở trang sau tự vá.
     const GIAY_CHO_GHI_DAU = 4;
     function choGhiDau(p) {
-      return Promise.race([
-        // ⚠️ .catch BẮT BUỘC. Từ khi chỗ gọi đổi sang CHỜ, mọi lỗi ném ra trong
-        // ghiDauXongFlow sẽ lan thẳng vào renderReviewDone và làm VỠ MÀN HÌNH KẾT
-        // QUẢ — em vừa làm xong bài mà không thấy gì. Trước đây gọi rồi bỏ chạy
-        // nền nên lỗi có nổ cũng không ai việc gì; nay thì có. Dấu ngày học là
-        // việc phụ, không bao giờ được phép làm hỏng việc chính.
-        Promise.resolve(p).catch(e => {
-          console.warn("Chuỗi ngày học: ghi dấu nổ lỗi —", e?.message || e,
-                       "— bài làm KHÔNG mất, sẽ tự thử lại lần mở trang sau.");
-          return false;
-        }),
-        new Promise(r => setTimeout(() => {
-          console.warn(`Chuỗi ngày học: ghi dấu lâu quá ${GIAY_CHO_GHI_DAU}s, cho màn hình chạy tiếp. Sẽ tự thử lại lần mở trang sau.`);
+      // ⚠️ PHẢI HUỶ HẸN GIỜ. Promise.race chỉ chọn kết quả về trước, nó KHÔNG
+      // dừng nhánh thua. Không clearTimeout thì 4 giây sau, dù lệnh ghi đã xong
+      // từ lâu, dòng cảnh báo "ghi dấu lâu quá" vẫn hiện ra — một lời báo động
+      // hoàn toàn sai, và người đọc nhật ký sẽ đi tìm một sự cố không có thật.
+      let hen = null;
+      const quaGio = new Promise(r => {
+        hen = setTimeout(() => {
+          hen = null;   // đã nổ rồi thì không cần huỷ nữa
+          console.warn(`Chuỗi ngày học: ghi dấu lâu quá ${GIAY_CHO_GHI_DAU}s, cho màn hình chạy tiếp. Lệnh ghi vẫn chạy nốt ở nền; nếu hụt thì lần mở trang sau tự vá.`);
           r(false);
-        }, GIAY_CHO_GHI_DAU * 1000))
-      ]);
+        }, GIAY_CHO_GHI_DAU * 1000);
+      });
+      // ⚠️ .catch BẮT BUỘC. Từ khi chỗ gọi đổi sang CHỜ, mọi lỗi ném ra trong
+      // ghiDauXongFlow sẽ lan thẳng vào renderReviewDone và làm VỠ MÀN HÌNH KẾT
+      // QUẢ — em vừa làm xong bài mà không thấy gì. Dấu ngày học là việc phụ,
+      // không bao giờ được phép làm hỏng việc chính.
+      const ghi = Promise.resolve(p).catch(e => {
+        console.warn("Chuỗi ngày học: ghi dấu nổ lỗi —", e?.message || e,
+                     "— bài làm KHÔNG mất, sẽ tự thử lại lần mở trang sau.");
+        return false;
+      });
+      return Promise.race([ghi, quaGio])
+        .finally(() => { if (hen !== null) { clearTimeout(hen); hen = null; } });
     }
 
     // Hộp khuyến nghị: hai nút đều CHỜ 3 GIÂY mới bấm được (PG chốt).
@@ -1260,7 +1267,10 @@
             ${se.example_sentence ? `<div class="example">Vd: ${esc(se.example_sentence)}</div>` : ""}
           </div>`;
         }).join("");
-        const retired = st?.is_retired;
+        // ⚠️ BA trạng thái, không phải hai. laDaRetire = PG đã duyệt cho nghỉ;
+        // laChoDuyet = em mới xin, VẪN PHẢI HỌC như thường.
+        const choDuyet = laChoDuyet(st);
+        const retired = laDaRetire(st);
         return `<div class="word-row" style="${retired ? "opacity:.55" : ""}">
           <div class="w-head">
             <span class="term">${esc(w.term)}
@@ -1269,9 +1279,10 @@
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
           <div class="w-state">
-            ${retired
-              ? (st?.self_retired ? '<span class="badge orange">🙋 chờ thầy/cô duyệt</span>' : '<span class="badge">🚫 đã bỏ học</span>')
-              : overdueBadge(st) + `<span class="badge ${looksMastered(pct) ? "green" : ""}">${stageLabel(st, !!w._mark, pct)}</span>`}
+            ${retired ? '<span class="badge">🚫 đã bỏ học</span>'
+              : (choDuyet ? '<span class="badge orange">⏳ chờ thầy/cô duyệt</span> ' : "")
+                + overdueBadge(st)
+                + `<span class="badge ${looksMastered(pct) ? "green" : ""}">${stageLabel(st, !!w._mark, pct)}</span>`}
           </div>
           <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>
           <div class="w-meta">
@@ -1279,7 +1290,11 @@
             <div class="stat-line" style="text-align:right">${retired ? "" : overdueMeta(st)}</div>
             <div style="margin-top:6px">${retired
               ? `<button class="btn-sm btn-ghost" style="margin:0" onclick="restoreWord('${w.id}')">↩ Học lại</button>`
-              : `<button class="btn-sm btn-ghost" style="margin:0;color:var(--green);border-color:var(--green)" onclick="selfRetireWord('${w.id}','${esc(w.term)}')">✓ Đã thuộc chắc</button>`}</div>
+              : choDuyet
+                // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
+                // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
+                ? `<button class="btn-sm btn-ghost" style="margin:0" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">⏳ Đang chờ giáo viên duyệt</button>`
+                : `<button class="btn-sm btn-ghost" style="margin:0;color:var(--green);border-color:var(--green)" onclick="selfRetireWord('${w.id}','${esc(w.term)}')">✓ Đã thuộc chắc</button>`}</div>
           </div>
         </div>`;
       }).join("");
@@ -1297,16 +1312,34 @@
       if (error) { console.warn("ensureSrs:", error.message); return false; }
       return true;
     }
-    // Em tự nhận đã thuộc → TIN em, nhưng vẫn âm thầm kiểm chứng.
-    // Không tắt từ: đẩy bậc lên và hẹn ôn lại sau vài ngày. Đến hẹn từ sẽ tự
-    // xuất hiện trong "Ôn hôm nay" như mọi từ khác — em không biết đó là bài
-    // kiểm chứng nên kết quả mới trung thực. Đúng thì lịch tự giãn thưa dần,
-    // sai thì cơ chế sẵn có tự kéo về bậc 1. Xem selfKnownPatch trong engine3.js.
+    // ============================================================
+    // EM XIN CHO NGHỈ MỘT TỪ — CHỜ THẦY/CÔ DUYỆT
+    // ============================================================
+    // ⚠️ CHỈ GHI CỜ, TUYỆT ĐỐI KHÔNG ĐỤNG VÀO LỊCH ÔN.
+    //
+    // Bản cũ đẩy từ lên bậc 3 và hẹn ôn lại sau 3 ngày ngay khi em bấm. Nghĩa là
+    // học sinh TỰ SỬA LỊCH ÔN của mình: bấm nhầm một cái là từ nhảy từ bậc 0 lên
+    // bậc 3 và biến khỏi bài tập hàng ngày, PG không hề biết và không lấy lại
+    // được bậc cũ.
+    //
+    // Nay chỉ đặt self_retired = true. Trong lúc chờ duyệt, từ vẫn học y như
+    // chưa bấm gì: vẫn vào bài tập, vẫn vào Ôn hôm nay khi đến hạn, vẫn cập nhật
+    // bậc khi trả lời, và vẫn tính là CHƯA XONG cho hạn nộp của bộ.
+    async function guiXinNghi(wordId, term, napLai) {
+      const ok = await ensureSrs(wordId, { self_retired: true, is_retired: false });
+      // ⚠️ Ghi hụt thì KHÔNG được báo thành công. Báo "đã gửi" mà kho không nhận
+      // là em yên tâm chờ mãi một yêu cầu chưa bao giờ tồn tại.
+      if (!ok) { toast("Chưa gửi được — mạng đang chập chờn, em thử lại nhé", true); return false; }
+      toast(`🙋 Đã gửi yêu cầu cho thầy/cô về từ "${term}". Trong lúc chờ, em vẫn học từ này bình thường nhé`);
+      await napLai();
+      return true;
+    }
     async function selfRetireWord(wordId, term) {
       const st = curBundle?.words.find(w => w.id === wordId)?._srs;
-      await ensureSrs(wordId, selfKnownPatch(st));
-      toast(`👍 Ghi nhận em đã thuộc "${term}" — thỉnh thoảng máy vẫn ôn lại cho chắc nhé`);
-      curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
+      if (laChoDuyet(st)) return;                     // đã gửi rồi, không gửi lại
+      await guiXinNghi(wordId, term, async () => {
+        curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
+      });
     }
 
     async function restoreWord(wordId) {
@@ -1411,7 +1444,9 @@
       // của từng ô, hoặc xem được qua nút lọc bên dưới.
       // CHỈ tính các bộ EM ĐƯỢC GIAO hoặc đã chủ động học (_mine), không tính
       // toàn bộ kho từ công khai của trường — nếu không mẫu số sẽ là vài nghìn từ.
-      const live = pgData.rows.filter(r => r._mine && !r._srs?.is_retired);
+      // ⚠️ laDaRetire: từ đang CHỜ DUYỆT vẫn đang học nên vẫn phải nằm trong
+      // các con số tiến độ của em — bỏ ra là em tưởng mình còn ít việc hơn thật.
+      const live = pgData.rows.filter(r => r._mine && !laDaRetire(r._srs));
       const learned = live.filter(r => (r._srs?.stage || 0) > 0).length;
       // Dùng ngưỡng MỀM 75% để khích lệ (xem looksMastered trong engine3.js)
       const mastered = live.filter(r => looksMastered(r._pct)).length;
@@ -1476,7 +1511,7 @@
       pgData.rows.forEach(r => {
         if (!isStudied(r)) return;               // chỉ hiện từ đã học qua
         totalStudied++;
-        if (r._srs?.is_retired) return;
+        if (laDaRetire(r._srs)) return;   // chờ duyệt thì VẪN đếm, vẫn đang học
         if (kw && !r.term.toLowerCase().includes(kw)) return;
         const stage = r._srs?.stage || 0;
         if (fStatus === "mastered" && stage !== 5) return;
@@ -1519,7 +1554,8 @@
           const ngan = (r.word_senses?.[0]?.definition || "").trim();
           // Từ đang đến hạn ôn → bấm là vào thẳng phần Ôn tập, không phải bộ từ
           const canOn = (r._srs?.stage || 0) > 0 && r._srs.next_review_date <= today;
-          const daTat = !!r._srs?.is_retired;
+          const daTat = laDaRetire(r._srs);
+          const choDuyetTu = laChoDuyet(r._srs);
           return `<div class="w-row ${muc}" data-key="w:${r.id}">
             <span class="wl-dot ${muc}" title="${chuThich}"></span>
             <button class="wl-main" onclick="moTu('${r.set_id}','${esc(r.term)}',${canOn})"
@@ -1537,7 +1573,9 @@
               <button class="btn-icon btn-sm" data-tip="Nghe phát âm" onclick="speak('${esc(r.term)}')">🔊</button>
               ${daTat
                 ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')">↩</button>`
-                : `<button class="btn-icon btn-sm ok" data-tip="Em đã thuộc từ này" onclick="danhDauThuoc('${r.id}','${esc(r.term)}')">✓</button>`}
+                : choDuyetTu
+                  ? `<button class="btn-icon btn-sm" disabled data-tip="Đang chờ thầy/cô duyệt — trong lúc chờ em vẫn học từ này bình thường">⏳</button>`
+                  : `<button class="btn-icon btn-sm ok" data-tip="Xin thầy/cô cho nghỉ từ này" onclick="danhDauThuoc('${r.id}','${esc(r.term)}')">✓</button>`}
             </span>
           </div>`;
         }).join("");
@@ -1632,14 +1670,15 @@
     // giữ tên cũ để chỗ nào còn gọi thì vẫn chạy
     const onLuonTu = (setId, term) => moTu(setId, term, false);
 
-    // Đánh dấu "đã thuộc" NGAY tại trang Tiến độ, không phải vào tận bộ từ.
-    // Dùng chung cơ chế kiểm chứng ngầm với nút trong chi tiết bộ (selfKnownPatch).
+    // Xin cho nghỉ NGAY tại trang Tiến độ, không phải vào tận bộ từ.
+    // Dùng chung guiXinNghi() với nút trong chi tiết bộ — một luật, một đường.
     async function danhDauThuoc(wordId, term) {
       const r = pgData?.rows.find(x => x.id === wordId);
-      await ensureSrs(wordId, selfKnownPatch(r?._srs));
-      toast(`👍 Ghi nhận em đã thuộc "${term}" — thỉnh thoảng máy vẫn ôn lại cho chắc`);
-      pgData = await loadMyProgress(student);
-      renderMyProgress();
+      if (laChoDuyet(r?._srs)) return;                // đã gửi rồi, không gửi lại
+      await guiXinNghi(wordId, term, async () => {
+        pgData = await loadMyProgress(student);
+        renderMyProgress();
+      });
     }
     async function restoreWordProgress(wordId) {
       await ensureSrs(wordId, { is_retired: false, self_retired: false });
@@ -1853,6 +1892,9 @@
 
     // ---------------- PHIÊN BÀI TẬP ----------------
     async function startMode(mode) {
+      // Ảnh chụp mục ôn — chỉ có khi em bỏ qua nhắc nhở để học bài tập trước.
+      // Xong hết ôn tập rồi thì không cần chụp gì cả.
+      let anhMucOn = null;
       // ---- CHẶN MỀM: ôn tập trước, bài tập sau (PG chốt 19/08/2026) ----
       //
       // PG chọn chặn MỀM chứ không chặn cứng, vì chặn cứng có rủi ro thật: PG giao
@@ -1878,6 +1920,11 @@
             nutTiep: "Vẫn học bài tập"
           });
           if (diOnTruoc) { showReviewHub(); return; }
+          // Em chọn "Vẫn học bài tập": CHỤP LẠI từ nào đang thuộc mục nào, TRƯỚC
+          // khi bài tập kịp đẩy lịch ôn của chúng ra tương lai. Không có ảnh này
+          // thì sau khi tải lại trang, những từ vừa làm sẽ rời khỏi phần ôn bắt
+          // buộc và em bỗng dưng "xong" một mục chưa hề vào ôn.
+          anhMucOn = chupAnhMucOn(bkNow);
         }
       } catch (e) {
         // Không tải được thì KHÔNG chặn — thà cho em học còn hơn khoá em ra ngoài
@@ -1892,7 +1939,7 @@
       switchView("session");
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài...</p>`;
       try {
-        const res = await startExerciseSession(student.id, curSetId, mode);
+        const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn);
         if (res.locked) return renderLocked();
         if (res.empty) return renderEmpty(res);
         curSession = res.session;
@@ -2460,7 +2507,7 @@
     // hai. Phép kiểm "hai hộp hướng dẫn phải cùng thứ tự" canh đúng chỗ này.
     const QUY_TAC_HOC = [
       `Mỗi ngày vào <b>Ôn tập trước</b> — <span class="nhan-manh">kể cả ngày không có bài mới</span>.`,
-      `Ôn xong mới học tiếp <b>bộ được giao</b>.`,
+      `Ôn xong mới học tiếp <b>bộ được giao</b> — trong bộ thì <b>Flashcard</b> trước, <b>Bài tập</b> sau.`,
       `Còn thời gian thì <b>ôn lại bộ đã giao</b> trước đó, đừng học bộ mới.`,
       `<span class="nhan-manh">MỖI TUẦN</span> chỉ nên học thêm <b>tối đa 45 từ mới</b>.`
     ];
@@ -2498,8 +2545,10 @@
       { ico: "📘", tieu: "Bước 2 — Học bộ từ được giao",
         noi: `<p><span class="nhan-manh">Hôm nay em bắt đầu từ đây</span> — vì chưa có gì để ôn, đây chính là việc đầu tiên của em.</p>
               <p>Từ ngày mai, ôn xong mới tới bước này. Mỗi tuần em cần <b>học xong bộ được giao</b> trước hạn.</p>
-              <p>Với mỗi bộ: xem <b>🃏 Flashcard</b> một lượt cho quen mặt chữ, rồi làm <b>✏️ Bài tập</b>.</p>
-              <p class="muted">Chỉ <b>Bài tập</b> mới được tính là đã học từ và đưa từ vào lịch ôn.</p>` },
+              <p><b>Trong một bộ</b> thì làm theo thứ tự: xem <b>🃏 Flashcard</b> một lượt cho quen mặt chữ, rồi làm <b>✏️ Bài tập</b>.</p>
+              <p class="muted">Chỉ <b>Bài tập</b> mới được tính là đã học từ và đưa từ vào lịch ôn.</p>
+              <p class="muted">⚠️ Đây là thứ tự <b>bên trong một bộ</b>, không phải thứ tự của cả ngày.
+                Việc đầu tiên mỗi ngày vẫn là <b>Ôn tập</b> ở Bước 1 — không được bỏ qua.</p>` },
       { ico: "🔁", tieu: "Bước 3 — Còn thời gian thì ôn lại bộ cũ",
         noi: `<p>Xong hai việc trên mà vẫn còn sức, hãy <b>ôn lại bộ đã giao trước đó</b> — chứ không phải học thêm bộ mới.</p>
               <p><span class="nhan-manh">Ôn lại từ cũ có ích hơn học thêm từ mới</span> rất nhiều.</p>` },
