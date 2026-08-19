@@ -1530,10 +1530,16 @@ async function reviewBucketStatus(studentId) {
   const { data } = await sb.from("study_sessions").select("*")
     .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", todayStr())
     .order("created_at", { ascending: false }).limit(60);
-  const inProg = {}, done = {}, byMode = {};
+  const inProg = {}, done = {}, byMode = {}, doneIds = {};
   (data || []).forEach(s => {
     if (s.status === "in_progress" && !inProg[s.mode]) inProg[s.mode] = s;
-    if (s.status === "completed") done[s.mode] = (done[s.mode] || 0) + 1;
+    // doneIds tách riêng khỏi byMode: byMode gom MỌI phiên (kể cả phiên em bỏ dở
+    // giữa chừng), còn độ chính xác thì chỉ được tính trên phiên đã LÀM XONG —
+    // phiên bỏ dở chỉ có vài câu đầu, gộp vào là con số méo hẳn.
+    if (s.status === "completed") {
+      done[s.mode] = (done[s.mode] || 0) + 1;
+      (doneIds[s.mode] = doneIds[s.mode] || []).push(s.id);
+    }
     (byMode[s.mode] = byMode[s.mode] || []).push(s.id);
   });
   // Với mỗi mục đã làm xong ít nhất 1 lượt: đếm các từ hiện đang SAI để mời làm lại
@@ -1553,8 +1559,8 @@ async function reviewBucketStatus(studentId) {
       (wrong[m] = wrong[m] || new Set()).add(wid);
     });
   }
-  // byMode: mã các phiên theo từng mục — cần để tính độ chính xác buổi Today
-  return { inProg, done, wrong, byMode };
+  // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
+  return { inProg, done, wrong, byMode, doneIds };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
@@ -1757,40 +1763,72 @@ async function layNgayRanh(studentId, tuNgay) {
 }
 
 // ============================================================
-// CHUỖI NGÀY HỌC — LUẬT MỚI (PG chốt 08/2026)
+// LUẬT "XONG PHẦN ÔN BẮT BUỘC" — MỘT NGUỒN DUY NHẤT
+// ============================================================
+// ⚠️ ĐỌC KỸ TRƯỚC KHI SỬA. Trước đây có HAI luật khác nhau cho cùng một câu hỏi
+// "em xong chưa?": nút lớn/lời chúc mừng dùng xongBatBuoc (mục hôm nay phải làm
+// hết số lượt cần thiết), còn chuỗi ngày học dùng một luật riêng dễ hơn (mỗi mục
+// 1 lượt là đủ). Kết quả: em làm 1 lượt còn 3 từ sai rồi tắt máy thì màn hình nói
+// "chưa xong" mà chuỗi vẫn cộng — hai chỗ nói hai điều trái nhau về cùng một buổi.
+//
+// PG chốt 08/2026: CHỈ CÒN MỘT LUẬT, là hàm này. Mọi nơi — giao diện, chuỗi ngày,
+// độ chính xác, và trạng thái cho game sau này — đều phải hỏi đúng nó.
+//
+//   • Mục KHÔNG có từ            → coi như xong (không có việc thì không đòi).
+//   • Đang làm dở                → chưa xong.
+//   • Quá hạn 1 ngày / 2 ngày    → xong 1 lượt là đủ, không đòi độ chính xác.
+//   • Ôn hôm nay                 → làm hết số lượt hệ thống yêu cầu:
+//        xong lượt nào mà KHÔNG còn từ sai/bỏ qua → xong ngay lượt đó;
+//        còn từ phải ôn lại      → phải làm lượt tiếp;
+//        tối đa REVIEW_MAX_ROUNDS lượt.
+//
+// ⚠️ Hàm này KHÔNG đụng vào thuật toán lịch ôn. Em làm 1 lượt hay 3 lượt thì bậc
+// từ vẫn chỉ đổi theo lượt ĐẦU trong ngày như cũ — PG dặn rõ không được biến
+// "chưa đủ lượt" thành "coi như chưa học".
+function xongBatBuoc(k, bk, status) {
+  const w = (bk && bk[k]) || [];
+  if (!w.length) return true;                       // không có từ nào thì không có việc
+  if (status.inProg[k]) return false;               // đang làm dở
+  const doneN = status.done[k] || 0;
+  if (k !== "today") return doneN >= 1;             // quá hạn: 1 lượt là đủ
+  // Hôm nay: đủ số lượt tối đa, HOẶC đã làm ít nhất 1 lượt và hết từ sai để làm lại
+  return doneN >= REVIEW_MAX_ROUNDS || (doneN >= 1 && !(status.wrong[k]?.size));
+}
+
+// ============================================================
+// CHUỖI NGÀY HỌC (PG chốt 08/2026)
 // ============================================================
 // Trước đây: làm BẤT KỲ câu nào trong ngày là giữ được chuỗi. Kể cả em chỉ lướt
 // bộ mới mà không hề vào Ôn tập. Chuỗi vì thế không nói lên điều gì, mà phần game
 // sau này lại định thưởng theo nó.
 //
-// Nay một ngày chỉ được tính khi em làm XONG PHẦN ÔN BẮT BUỘC: mỗi mục CÓ TỪ
-// (quá hạn 2 ngày · quá hạn 1 ngày · ôn hôm nay) phải xong ít nhất MỘT lượt.
-//
-// ⚠️ ĐÂY KHÔNG PHẢI xongBatBuoc(). Hàm kia đòi mục "hôm nay" đủ 3 lượt và dùng để
-// quyết định nút lớn / lời chúc mừng. PG chốt riêng cho CHUỖI là chỉ cần 1 lượt
-// mỗi mục — dễ giữ hơn, vì mất chuỗi là thứ làm em nản nhất. Hai luật, hai chỗ
-// dùng, cố ý khác nhau; đừng gộp lại.
+// Nay một ngày chỉ được tính khi CẢ BA mục đều xongBatBuoc() — cùng đúng cái luật
+// mà giao diện đang dùng, không có luật riêng nào nữa.
 //
 // ⚠️ KHÔNG tính: flashcard, học bộ mới, câu lẻ, lượt chơi game.
 const NGAY_DOI_LUAT_CHUOI = "2026-08-18";
 
 // Ngày hôm nay em đã xong phần ôn bắt buộc chưa?
-// Trả về null nếu hôm nay KHÔNG có mục nào có từ — ngày đó thuộc diện "ngày rảnh"
-// (ghiNgayRanh lo), không phải diện này.
-function xongFlowToiThieu(bk, status) {
+// Trả về null nếu hôm nay KHÔNG có mục nào có việc — ngày đó thuộc diện "ngày
+// rảnh" (ghiNgayRanh lo), không phải diện này.
+function xongFlowBatBuoc(bk, status) {
   if (!bk || !status) return null;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
   if (!coViec.length) return null;
-  return coViec.every(k => (status.done[k] || 0) >= 1);
+  return coViec.every(k => xongBatBuoc(k, bk, status));
 }
 
 // ĐỘ CHÍNH XÁC BUỔI ÔN HÔM NAY — chỉ để dành cho game, KHÔNG hiện ra ở đâu.
 //
 // ⚠️ Khác hẳn con số "% đúng" đang hiện: chỗ này đếm MỌI câu được chấm trong các
-// lượt của mục "hôm nay", không chỉ lượt đầu ngày. Nó KHÔNG được dùng cho lịch ôn
-// hay mức nhớ — hai thứ đó vẫn chỉ nghe theo lượt đầu ngày như cũ (PG chốt).
+// lượt BẮT BUỘC của mục "hôm nay", không chỉ lượt đầu ngày. Nó KHÔNG được dùng cho
+// lịch ôn hay mức nhớ — hai thứ đó vẫn chỉ nghe theo lượt đầu ngày như cũ (PG chốt).
+//
+// ⚠️ doneIds chứ KHÔNG phải byMode: phiên em mở ra rồi bỏ dở giữa chừng không được
+// tính. Nó thường chỉ có 2-3 câu đầu, mà em bỏ dở hay vì đang làm sai — gộp vào thì
+// độ chính xác tụt oan.
 async function doChinhXacHomNay(studentId, status) {
-  const ids = (status?.byMode?.today) || [];
+  const ids = (status?.doneIds?.today) || [];
   if (!ids.length) return null;
   const atts = await fetchAll(() => sb.from("question_attempts")
     .select("result,exercise_kind").in("session_id", ids).order("id"));
@@ -1801,16 +1839,32 @@ async function doChinhXacHomNay(studentId, status) {
   return { acc: Math.round(dung / ds.length * 1000) / 1000, cau: ds.length };
 }
 
-// Ghi dấu "hôm nay em đã xong phần ôn bắt buộc". Mỗi em mỗi ngày một dòng.
+// Ghi dấu "hôm nay em đã xong phần ôn bắt buộc". Mỗi em mỗi ngày ĐÚNG MỘT dòng.
+//
+// Gọi lại nhiều lần trong ngày là chuyện BÌNH THƯỜNG, không phải lỗi: em xong buổi
+// ôn rồi vẫn có thể làm thêm lượt phụ, và mỗi lần xong lại chạy qua đây. Nên hàm
+// này phải chịu được gọi lặp:
+//   • chưa có dòng nào  → thêm mới
+//   • đã có dòng rồi    → CẬP NHẬT lại độ chính xác, không thêm dòng thứ hai
+//
+// Không thêm dòng thứ hai nghĩa là chuỗi không bao giờ cộng hai lần cho một ngày:
+// chuỗi đếm theo NGÀY riêng biệt (Set ngày), một ngày có 1 hay 5 dòng đều như nhau.
+// Chỉ mục uq_flow_moi_ngay (V11) là chốt chặn cuối ở phía kho dữ liệu.
 async function ghiNgayXongFlow(studentId, soLieu) {
+  const ngay = todayStr();
   const { error } = await sb.from("study_sessions").insert({
-    student_id: studentId, kind: "flow", session_date: todayStr(),
+    student_id: studentId, kind: "flow", session_date: ngay,
     state: soLieu || {}
   });
+  if (!error) return true;
   // 23505 = đã có dòng của hôm nay (chỉ mục uq_flow_moi_ngay) → đúng như mong đợi.
-  // Chưa chạy V11 thì im lặng bỏ qua, không được làm hỏng trang chỉ vì con số này.
-  if (error && !/duplicate|unique|23505/i.test(error.code + error.message)) return false;
-  return true;
+  if (!/duplicate|unique|23505/i.test(error.code + error.message)) return false;
+  // ⚠️ PHẢI ghi đè lại số liệu. Lần gọi đầu có thể xảy ra ngay sau lượt cuối, còn
+  // lần sau đã tính thêm được lượt phụ — để nguyên dòng cũ là game sau này đọc phải
+  // độ chính xác của mỗi lượt đầu, đúng cái lỗi prompt yêu cầu tránh.
+  const { error: e2 } = await sb.from("study_sessions").update({ state: soLieu || {} })
+    .eq("student_id", studentId).eq("kind", "flow").eq("session_date", ngay);
+  return !e2;
 }
 async function layNgayXongFlow(studentId, tuNgay) {
   const data = await fetchAll(() => sb.from("study_sessions").select("session_date")

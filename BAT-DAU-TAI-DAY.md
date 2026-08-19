@@ -564,33 +564,85 @@ Các bảng chính:
 `V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql` → `V10-MIGRATION-NGAY-RANH.sql`.
 Tất cả đều chạy lại được nhiều lần mà không hỏng (dùng `if not exists`).
 
-**⚠️ CHƯA CHẠY: `V11-MIGRATION-CHUOI-NGAY-HOC.sql`** — cho phép `study_sessions.kind`
-nhận giá trị `'flow'` và chống ghi trùng một em một ngày. Chưa chạy thì web vẫn chạy
-bình thường, chỉ là **không em nào được ghi dấu ngày học** nên chuỗi ngày sẽ đứng yên.
+**⚠️ `V11-MIGRATION-CHUOI-NGAY-HOC.sql`** — cho phép `study_sessions.kind` nhận giá trị
+`'flow'` và chống ghi trùng một em một ngày. Chưa chạy thì web vẫn chạy bình thường,
+chỉ là **không em nào được ghi dấu ngày học** nên chuỗi ngày sẽ đứng yên.
+Chạy lại nhiều lần không sao — cứ chạy nếu không chắc đã chạy chưa.
+Đợt sửa 19/08/2026 **không cần SQL mới**: cột `state` đã có từ V3.
 
-### 6b. Chuỗi ngày học tính thế nào (đổi 18/08/2026)
+### 6b. "Xong phần ôn bắt buộc" — MỘT LUẬT DUY NHẤT
 
-Trước đây: trả lời **một câu bất kỳ** là ngày đó được tính.
-Từ `NGAY_DOI_LUAT_CHUOI = "2026-08-18"`: một ngày chỉ được tính khi em **xong phần ôn
-bắt buộc** — mỗi mục CÓ TỪ (quá hạn 2 ngày · quá hạn 1 ngày · ôn hôm nay) làm xong ít
-nhất **một lượt**. Lúc đó `hoc-sinh.html` ghi một dòng `study_sessions kind='flow'`.
+⚠️ **Đọc kỹ mục này trước khi đụng vào chuỗi ngày học hoặc màn hình kết thúc buổi ôn.**
+
+Có đúng **một** hàm trả lời câu hỏi "mục này xong chưa": `xongBatBuoc(k, bk, status)`
+trong `vocab-app/js/engine3.js`. Nút lớn, khối Mục tiêu, lời chúc mừng, chuỗi ngày
+học, độ chính xác cho game — tất cả đều phải hỏi đúng nó.
+
+| Mục | Điều kiện xong |
+|---|---|
+| Không có từ nào | Xong (không có việc thì không đòi) |
+| Đang làm dở | **Chưa** xong |
+| Quá hạn 1 ngày / 2 ngày | Xong **1 lượt** là đủ — không đòi đúng hết |
+| Ôn hôm nay | Làm hết số lượt cần: xong lượt nào mà **hết từ sai** thì xong ngay; còn từ phải ôn lại thì làm lượt tiếp; **tối đa `REVIEW_MAX_ROUNDS` (3)** lượt |
+
+**Lịch sử để không ai làm lại:** trước 19/08/2026 có **hai** luật. Giao diện dùng
+`xongBatBuoc`, còn chuỗi ngày dùng một luật riêng dễ hơn (mỗi mục 1 lượt là đủ).
+Hậu quả: em làm 1 lượt còn 3 từ sai rồi tắt máy thì màn hình nói "chưa xong" mà
+chuỗi vẫn cộng — hai chỗ nói hai điều trái nhau về cùng một buổi ôn. PG chốt gộp
+lại. **Chép hàm này ra chỗ khác là tái phạm.**
+
+#### Chuỗi ngày học
+
+Một ngày chỉ được tính khi **cả ba mục** đều `xongBatBuoc()`. Lúc đó `hoc-sinh.html`
+ghi một dòng `study_sessions kind='flow'`.
 
 Ba điểm dễ làm sai, đã có test canh:
-1. **Không tính lại quá khứ.** Ngày TRƯỚC mốc vẫn theo luật cũ. Nếu áp luật mới cho cả
-   quá khứ, em đang có 14 ngày liền sáng mai mở ra thấy còn 2 ngày mà không hiểu vì sao.
-2. **Luật chuỗi ≠ `xongBatBuoc()`.** Hàm kia đòi mục "hôm nay" đủ **3 lượt** và dùng cho
-   nút lớn / lời chúc mừng. Chuỗi chỉ cần **1 lượt** mỗi mục. Hai luật, hai chỗ dùng, cố
-   ý khác nhau — đừng gộp.
-3. **Đọc dấu `flow` KHÔNG giới hạn ngày** (mốc 100–500 ngày phải đếm đủ), nhưng bảng
+
+1. **Ổ gà lớn nhất: `curBuckets` RỖNG ĐI sau mỗi lượt.** Từ vừa ôn đổi bậc nên rời
+   khỏi danh sách đến hạn ngay. Mà `xongBatBuoc` coi "mục rỗng = xong". Đưa thẳng
+   `curBuckets` vào là em làm 1 lượt còn 3 từ sai cũng được tính xong ngày. Nên
+   `ghiDauXongFlow` phải **dựng lại danh sách như đầu ngày**: mục nào em đã làm
+   (xong lượt nào, hoặc đang làm dở) thì coi như nó CÓ TỪ.
+2. **Không tính lại quá khứ.** Ngày trước `NGAY_DOI_LUAT_CHUOI` vẫn theo luật cũ.
+   Nếu áp luật mới cho cả quá khứ, em đang có 14 ngày liền sáng mai mở ra thấy còn
+   2 ngày mà không hiểu vì sao.
+3. **Đọc dấu `flow` KHÔNG giới hạn ngày** (mốc 100–500 ngày phải đếm đủ), nhưng
    `question_attempts` thì **vẫn phải giới hạn** — vài chục nghìn dòng mỗi em.
 
-**Lượt chơi game (`exercise_kind = 'game'`) không được tính vào bất cứ đâu**: không vào
-chuỗi ngày, không vào lịch ôn, không vào mức nhớ. `recordAttempt` **ném lỗi** nếu bị gọi
-với `kind === "game"` — cố ý nổ ngay chứ không im lặng.
-Lọc lượt game phải làm **trong JS**, không dùng `.neq("exercise_kind", "game")`: dòng cũ
-có `exercise_kind = NULL` sẽ bị điều kiện `NULL <> 'game'` loại mất oan.
+`ghiNgayXongFlow` **chịu được gọi lặp**: chưa có dòng thì thêm, có rồi thì *cập nhật*
+số liệu chứ không thêm dòng thứ hai. Chuỗi đếm theo **ngày riêng biệt** (Set) nên một
+ngày có mấy dòng cũng chỉ cộng 1.
 
----
+#### Độ chính xác buổi ôn (chỉ để dành cho game, KHÔNG hiện ra)
+
+`doChinhXacHomNay` tính trên **mọi câu được chấm của các lượt Today ĐÃ HOÀN TẤT**:
+
+- không chỉ lượt đầu ngày (khác hẳn con số "% đúng" đang hiện);
+- **bỏ phiên em mở ra rồi bỏ dở** — dùng `status.doneIds` chứ không phải `byMode`.
+  Phiên dở thường chỉ có 2-3 câu đầu và em hay bỏ dở vì đang làm sai, gộp vào thì
+  con số tụt oan;
+- bỏ lượt chơi game;
+- **không** đụng tới lịch ôn hay mức nhớ — hai thứ đó vẫn chỉ nghe lượt đầu ngày.
+
+#### Lượt chơi game
+
+`exercise_kind = 'game'` **không được tính vào bất cứ đâu**: không vào chuỗi ngày,
+không vào lịch ôn, không vào mức nhớ, không vào độ chính xác. `recordAttempt` **ném
+lỗi** nếu bị gọi với `kind === "game"` — cố ý nổ ngay chứ không im lặng.
+
+Lọc lượt game phải làm **trong JS**, không dùng `.neq("exercise_kind", "game")`: dòng
+cũ có `exercise_kind = NULL` sẽ bị điều kiện `NULL <> 'game'` loại mất oan.
+
+### 6c. Chống gian lận — hiện KHÔNG có, và vì sao
+
+Cả kho dữ liệu đang để `using (true) with check (true)`: **ai có chìa khoá trong
+trang là ghi được mọi bảng**. Trang học sinh và trang thầy/cô dùng **chung một chìa
+khoá**, nên Supabase không phân biệt được ai với ai — khoá bảng lại thì trang của
+thầy/cô mất quyền ghi cùng lúc.
+
+PG chốt 08/2026: **không làm gì** — học sinh không đủ trình độ và cũng không có động
+cơ. Nếu sau này phần game có phần thưởng thật thì mới cần, và cách duy nhất làm đúng
+là dựng **tài khoản Supabase thật** cho từng em (không phải vá riêng bảng `flow`).
 
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
