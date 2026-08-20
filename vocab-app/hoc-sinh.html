@@ -271,8 +271,29 @@
     document.getElementById("nav-review").onclick = e => { e.preventDefault(); showReviewHub(); };
 
     // ---------------- TRANG CHỦ ----------------
+    // ⚠️ LƯỚI AN TOÀN CỦA TRANG CHỦ.
+    //
+    // Mọi lượt đọc quyết định việc học nay đều NÉM LỖI thay vì trả rỗng (đó là
+    // chủ ý — xem engine3.js). Không có lưới này thì mất mạng lúc mở web là em
+    // nhìn thấy một trang chủ trống rỗng, không con số nào, và KHÔNG một dòng
+    // nào nói cho em biết chuyện gì đang xảy ra.
     async function showHome() {
+      try { await _showHomeThat(); }
+      catch (e) {
+        console.warn("showHome:", e?.message || e);
+        switchView("home");
+        bangCanhBao("tai-trang-chu",
+          "Chưa tải được dữ liệu học tập — chưa chắc em đã xong bài hôm nay đâu nhé. "
+          + "Mạng ổn hơn thì bấm Thử lại.", () => showHome());
+        const el = document.getElementById("home-greet");
+        if (el) el.textContent = "Chào em";
+        const d = document.getElementById("home-date");
+        if (d) d.textContent = "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên";
+      }
+    }
+    async function _showHomeThat() {
       switchView("home");
+      xoaCanhBao("tai-trang-chu");
       // Không await: trang chủ vẽ xong trước, dữ liệu ôn tập về sau và nằm sẵn.
       layBuckets().catch(() => {});
       mySets = await getVisibleSets(student);

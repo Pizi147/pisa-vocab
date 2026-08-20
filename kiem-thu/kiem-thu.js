@@ -2512,8 +2512,9 @@ HARD.unref && HARD.unref();
     return QCOUNT === 0 ? true : `da co du lieu ma van goi mang ${QCOUNT} luot`;
   });
   check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và KHÔNG chờ nó", () => {
-    const m = S.src.match(/async function showHome\(\)[\s\S]{0,400}/);
-    if (!m) return "không đọc được showHome";
+    // thân thật của showHome nằm ở _showHomeThat (showHome nay chỉ là lưới an toàn)
+    const m = S.src.match(/async function _showHomeThat\(\)[\s\S]{0,400}/);
+    if (!m) return "không đọc được _showHomeThat";
     if (!/layBuckets\(\)/.test(m[0])) return "trang chủ không nạp ngầm — em bấm Ôn tập mới bắt đầu chờ";
     return /await layBuckets\(\)/.test(m[0]) ? "await mất rồi — trang chủ lại phải chờ" : true;
   });

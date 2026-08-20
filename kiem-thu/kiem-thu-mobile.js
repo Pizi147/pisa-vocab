@@ -76,6 +76,11 @@ localStorage.setItem("vocab_student", JSON.stringify({
   id: "s1", display_name: "Nguyễn Thị Thuỳ Trang", class_id: "c1" }));
 `;
 
+// Số phiên bản cache đang khai trong service-worker.js — đọc thẳng từ file để
+// phép thử không bao giờ lệch với mã thật.
+const CACHE_MONG_DOI = (fs.readFileSync(path.join(APP, "service-worker.js"), "utf8")
+  .match(/const CACHE = "([^"]+)"/) || [])[1];
+
 const ketQua = [];
 const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" });
 
@@ -831,6 +836,128 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         wd.ra.length === 0, wd.ra.join(" · "));
     await pageHS.close();
     await ctx.close();
+  }
+
+  // ============================================================
+  // LUỒNG THẬT TRONG TRÌNH DUYỆT — không chỉ đo bố cục
+  // ============================================================
+  // Ba thứ chỉ trình duyệt thật mới kiểm được: tải lại trang, mạng hỏng giữa
+  // chừng, và service worker. jsdom không có cái nào trong ba cái đó.
+  {
+    // ---- 1. MẠNG HỎNG: không được hiện màn "không có gì phải ôn" ----
+    // Đây là khuôn lỗi nguy hiểm nhất của cả web: lỗi đọc biến thành dữ liệu
+    // rỗng, rồi dữ liệu rỗng được đọc thành "em rảnh, xong hết rồi".
+    const ctxL = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctxL.addInitScript(GIA);
+    await ctxL.addInitScript(`
+      // Supabase giả PHIÊN BẢN HỎNG: mọi truy vấn trả về lỗi mạng.
+      window.supabase = { createClient: () => {
+        const q = {}; const self = () => q;
+        ["select","eq","neq","in","is","not","gte","lte","gt","lt","or","filter","match",
+         "contains","order","limit","range","insert","update","delete","upsert","single","maybeSingle"]
+          .forEach(m => q[m] = self);
+        q.then = r => Promise.resolve({ data: null, count: null,
+          error: { code: "08006", message: "mang chap chon" } }).then(r);
+        return { from: () => q, rpc: () => Promise.resolve({ data: null,
+          error: { code: "08006", message: "mang chap chon" } }) };
+      } };
+    `);
+    const pL = await ctxL.newPage();
+    const loiJs = [];
+    pL.on("pageerror", e => loiJs.push(String(e.message).slice(0, 140)));
+    await pL.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await pL.waitForTimeout(1500);
+    const man = await pL.evaluate(() => document.body.innerText);
+    const khoe = /Không tải được|chưa tải|thử lại|Thử lại|mạng/i.test(man);
+    const noiDoi = /không có gì|Xong hết|đã hoàn thành|Chúc mừng/i.test(man)
+                   && !/Không tải được|Thử lại/i.test(man);
+    ghi("luồng: mạng hỏng thì BÁO LỖI, không báo 'xong hết rồi'",
+        khoe && !noiDoi,
+        noiDoi ? "màn hình báo đã xong trong khi thật ra là lỗi mạng"
+               : "không thấy dòng nào nói cho em biết là chưa tải được");
+    ghi("luồng: mạng hỏng không làm nổ trang (không có lỗi JS chưa bắt)",
+        loiJs.length === 0, loiJs.slice(0, 2).join(" · "));
+    await pL.close(); await ctxL.close();
+
+    // ---- 2. BĂNG CẢNH BÁO BỀN VỮNG + nút Thử lại ----
+    const ctxB = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctxB.addInitScript(GIA);
+    const pB = await ctxB.newPage();
+    await pB.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await pB.waitForTimeout(600);
+    const bang = await pB.evaluate(() => {
+      let daBam = 0;
+      bangCanhBao("kt", "Chưa lưu được tiến độ — thử lại nhé", () => { daBam++; });
+      const o = document.querySelector('[data-cb="kt"]');
+      if (!o) return { co: false };
+      const r = o.getBoundingClientRect();
+      const nut = o.querySelector(".cb-btn");
+      nut && nut.click();
+      const conSau = !!document.querySelector('[data-cb="kt"]');
+      // gọi lại lần nữa: phải THAY chứ không chồng thêm băng thứ hai
+      bangCanhBao("kt", "Lần hai");
+      bangCanhBao("kt", "Lần ba");
+      const so = document.querySelectorAll('[data-cb="kt"]').length;
+      xoaCanhBao("kt");
+      return { co: true, rong: r.width, trongKhung: r.left >= -1 && r.right <= innerWidth + 1,
+               daBam, conSau, so, hetSauKhiXoa: !document.querySelector('[data-cb="kt"]') };
+    });
+    ghi("luồng: băng cảnh báo hiện được, nằm gọn trong màn hình",
+        bang.co && bang.trongKhung && bang.rong > 100,
+        JSON.stringify(bang));
+    ghi("luồng: nút Thử lại chạy đúng một lần và băng tự đóng sau khi bấm",
+        bang.daBam === 1 && bang.conSau === false, JSON.stringify(bang));
+    ghi("luồng: gọi lại cùng một cảnh báo thì THAY, không chồng thêm băng",
+        bang.so === 1 && bang.hetSauKhiXoa === true, JSON.stringify(bang));
+    await pB.close(); await ctxB.close();
+
+    // ---- 3. TẢI LẠI TRANG: vẫn ở đúng màn hình đang xem ----
+    const ctxR = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctxR.addInitScript(GIA);
+    const pR = await ctxR.newPage();
+    await pR.goto(goc + "hoc-sinh.html#progress", { waitUntil: "load" });
+    await pR.waitForTimeout(900);
+    const truoc = await pR.evaluate(() => location.hash + "|" +
+      [...document.querySelectorAll("[id^='view-']")].filter(v => !v.classList.contains("hidden")).map(v => v.id).join(","));
+    await pR.reload({ waitUntil: "load" });
+    await pR.waitForTimeout(900);
+    const sau = await pR.evaluate(() => location.hash + "|" +
+      [...document.querySelectorAll("[id^='view-']")].filter(v => !v.classList.contains("hidden")).map(v => v.id).join(","));
+    ghi("luồng: tải lại trang vẫn ở đúng màn hình đang xem",
+        truoc === sau && /view-/.test(sau), `trước: ${truoc} · sau: ${sau}`);
+    await pR.close(); await ctxR.close();
+
+    // ---- 4. SERVICE WORKER: cài được và cache đủ vỏ ----
+    // Bước install nay KHÔNG nuốt lỗi nữa, nên nếu thiếu một file vỏ thì lần cài
+    // này phải THẤT BẠI (giữ nguyên cache cũ) chứ không âm thầm coi như xong.
+    const ctxS = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctxS.addInitScript(GIA);
+    const pS = await ctxS.newPage();
+    await pS.goto(goc + "dang-nhap.html", { waitUntil: "load" });
+    const sw = await pS.evaluate(async () => {
+      if (!navigator.serviceWorker) return { boQua: "trình duyệt không có service worker" };
+      try {
+        const reg = await navigator.serviceWorker.register("service-worker.js");
+        for (let i = 0; i < 60 && !navigator.serviceWorker.controller && !reg.active; i++)
+          await new Promise(r => setTimeout(r, 100));
+        const ten = await caches.keys();
+        const c = ten.length ? await caches.open(ten[0]) : null;
+        const co = c ? (await c.keys()).map(r => new URL(r.url).pathname.split("/").pop()) : [];
+        return { ten, co };
+      } catch (e) { return { loi: String(e.message || e) }; }
+    });
+    if (sw.boQua) ghi("luồng: service worker cache đủ vỏ ứng dụng", true, sw.boQua);
+    else {
+      const can = ["hoc-sinh.html", "admin.html", "style.css", "engine3.js", "common.js"];
+      const thieu = can.filter(f => !(sw.co || []).includes(f));
+      ghi("luồng: service worker cài được và cache đủ vỏ ứng dụng",
+          !sw.loi && thieu.length === 0,
+          sw.loi ? sw.loi : "thiếu trong cache: " + thieu.join(", "));
+      ghi("luồng: tên cache đúng phiên bản đang khai trong service-worker.js",
+          (sw.ten || []).some(t => t === CACHE_MONG_DOI),
+          `cache thấy: ${JSON.stringify(sw.ten)} · mong đợi: ${CACHE_MONG_DOI}`);
+    }
+    await pS.close(); await ctxS.close();
   }
 
   await browser.close();

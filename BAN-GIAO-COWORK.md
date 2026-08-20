@@ -1,5 +1,12 @@
 # BÀN GIAO — Tiếp tục dự án Website Học Từ Vựng ở Cowork session mới
 
+> ⚠️ **TÀI LIỆU LỊCH SỬ — đọc `BAT-DAU-TAI-DAY.md` trước.**
+> File này là ảnh chụp bối cảnh của một session cũ. Nhiều chi tiết đã lỗi thời
+> (đường dẫn thư mục trên máy PG, số dòng, và một số luật đã đổi: bỏ qua ·
+> chờ duyệt · recover_stage · cách đọc dữ liệu). Khi hai file nói khác nhau,
+> **`BAT-DAU-TAI-DAY.md` là bản đúng.** Giữ file này để tra lịch sử, không dùng
+> làm nguồn luật.
+
 Dán nội dung này (hoặc đính kèm file) vào tin nhắn ĐẦU TIÊN của session Cowork mới để không mất ngữ cảnh.
 
 ## 1. Bối cảnh 1 dòng

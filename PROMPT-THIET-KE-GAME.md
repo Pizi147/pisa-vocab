@@ -1,5 +1,12 @@
 # Prompt đặt hàng bảng luật game — copy nguyên khối bên dưới
 
+> ⚠️ **CHƯA DÙNG. Game chưa tồn tại trong bản đang chạy.**
+> File này chỉ là bản đặt hàng bảng luật, PG chưa gửi đi và chưa chốt luật nào.
+> Không dựng game, không thêm cơ chế thưởng/điểm nào trước khi có bảng luật PG
+> duyệt. Hàng rào trong `recordAttempt` (ném lỗi khi `kind === "game"`) phải giữ
+> nguyên: lượt chơi game tuyệt đối không được đi vào lịch ôn, mức nhớ, độ chính
+> xác hay bất kỳ thống kê học tập nào.
+
 Đưa cho một AI chuyên game design. Nó sẽ trả về **bảng luật**; đưa bảng luật đó
 lại cho AI lập trình để dựng `vocab-app/js/game-rules.js` theo §9a của
 `BAT-DAU-TAI-DAY.md`.

@@ -1,7 +1,7 @@
 // Service Worker — cache vỏ ứng dụng để cài đặt (PWA) và mở nhanh/offline phần giao diện.
 // Lưu ý: dữ liệu (học sinh, từ vựng) vẫn cần mạng vì lưu trên Supabase.
 // Tăng số này mỗi lần deploy để trình duyệt bỏ bản cache cũ và lấy giao diện mới.
-const CACHE = "vocab-shell-v114";
+const CACHE = "vocab-shell-v115";
 const SHELL = [
   "dang-nhap.html", "hoc-sinh.html", "admin-login.html", "admin.html", "admin-progress.html", "index.html",
   "css/style.css", "js/config.js", "js/common.js", "js/engine3.js",
@@ -15,20 +15,33 @@ const SHELL = [
 const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 
 self.addEventListener("install", e => {
+  // ⚠️ KHÔNG được nuốt lỗi của bước cache VỎ ỨNG DỤNG.
+  //
+  // Bản cũ bọc cả khối trong .catch(() => {}), nghĩa là tải hụt một file vỏ
+  // (hoặc mạng rớt giữa chừng) vẫn được coi là CÀI ĐẶT THÀNH CÔNG. Bản service
+  // worker đó liền được kích hoạt và bước activate XOÁ SẠCH cache cũ — em còn
+  // lại một cache thiếu file, mở web offline là trắng màn hình, và không có cách
+  // nào tự sửa ngoài xoá dữ liệu trình duyệt.
+  //
+  // Nay: lỗi được ném ra → trình duyệt coi lần cài này là THẤT BẠI, giữ nguyên
+  // bản đang chạy (cache cũ còn nguyên) và sẽ thử lại lần sau.
+  // Riêng CDN vẫn bọc try: nó là máy chủ của người khác, hỏng thì web vẫn chạy
+  // được bằng cách ra mạng lấy trực tiếp.
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
     // cache:"reload" ép lấy bản MỚI từ máy chủ. Không có nó, trình duyệt có thể
     // đưa bản cũ trong bộ nhớ đệm HTTP của chính nó vào cache mới — deploy xong
     // vẫn thấy giao diện cũ dù đã tăng số phiên bản.
     await c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })));
-    // CDN để riêng và bọc try: nó là máy chủ ngoài, hỏng thì cũng không được
-    // làm chết cả bước cài đặt (hỏng cài đặt = mất sạch cache vỏ).
-    try { await c.put(CDN, await fetch(CDN, { cache: "reload", mode: "cors" })); } catch {}
+    try { await c.put(CDN, await fetch(CDN, { cache: "reload", mode: "cors" })); }
+    catch (e) { console.warn("service worker: chưa cache được thư viện CDN —", e); }
     await self.skipWaiting();
-  })().catch(() => {}));
+  })());
 });
 
 self.addEventListener("activate", e => {
+  // Chỉ tới được đây khi bước install đã thành công (xem chú thích ở trên), nên
+  // xoá cache cũ ở đây là an toàn: cache mới chắc chắn đã đủ file.
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
