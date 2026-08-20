@@ -1301,9 +1301,9 @@
             ${retired ? '<span class="badge">🚫 đã bỏ học</span>'
               : (choDuyet ? '<span class="badge orange">⏳ chờ thầy/cô duyệt</span> ' : "")
                 + (oTrongBaiOn.has(w.id)
-                    ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">📌 có trong bài ôn hôm nay</span>`
+                    ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">📌 ôn hôm nay</span>`
                     : oXepHang.has(w.id)
-                      ? `<span class="badge" title="Mỗi mục chỉ lấy tối đa ${curBuckets?.cap || 50} từ một buổi cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">⏳ đang xếp hàng chờ ôn</span>`
+                      ? `<span class="badge" title="Mỗi mục chỉ lấy tối đa ${curBuckets?.cap || 50} từ một buổi cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">⏳ chờ tới lượt</span>`
                       : overdueBadge(st))
                 + `<span class="badge ${looksMastered(pct) ? "green" : ""}">${stageLabel(st, !!w._mark, pct)}</span>`}
           </div>

@@ -650,7 +650,9 @@ html.light .set-card.sc-mine {
    ==================================================== */
 .word-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1.3fr) 158px minmax(150px, 1.5fr) 168px;
+  /* Cột TRẠNG THÁI nới 158px → 186px và cột TỪ hẹp bớt: nhãn trạng thái nay dài
+     hơn ("📌 ôn hôm nay", "⏳ chờ tới lượt") nên 158px là tràn sang cột nghĩa. */
+  grid-template-columns: minmax(130px, 1.1fr) 186px minmax(150px, 1.5fr) 168px;
   gap: 4px 14px; padding: 11px 6px; border-bottom: 1px solid var(--border);
   align-items: start;
 }
@@ -658,7 +660,12 @@ html.light .set-card.sc-mine {
 .word-row .w-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .word-row .w-head .term { font-weight: 700; font-size: 1rem; word-break: break-word; }
 .word-row .w-head .ph { color: var(--muted); font-size: .8rem; }
-.word-row .w-state { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.word-row .w-state { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; }
+/* ⚠️ LƯỚI CỘT CỐ ĐỊNH + .badge{white-space:nowrap} = nhãn dài TRÀN sang cột bên
+   cạnh, đè lên phần nghĩa (PG bắt được 20/08/2026). Nới cột thôi chưa đủ: nhãn
+   sau này dài hơn nữa là tràn lại. Cho riêng nhãn trong cột trạng thái được
+   xuống dòng — hàng cao thêm một chút, còn hơn chữ đè lên chữ. */
+.word-row .w-state .badge { max-width: 100%; white-space: normal; text-align: left; }
 .word-row .w-body { min-width: 0; font-size: .88rem; }
 /* Ô tick "chọn cả em" ở bảng từ tồn — đặt ở mép phải dòng tên em. */
 .td-em-tick {

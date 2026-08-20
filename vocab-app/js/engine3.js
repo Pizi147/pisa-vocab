@@ -1026,6 +1026,32 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   };
 
   // ============================================================
+  // BỎ QUA = KHÔNG LÀM GÌ  (PG chốt 20/08/2026)
+  // ============================================================
+  // ⚠️ TRƯỚC ĐÂY BỎ QUA BỊ TÍNH NHƯ TRẢ LỜI SAI. Hậu quả: từ bậc 0 nhảy lên bậc 1,
+  // mà "bậc >= 1" chính là điều kiện tính XONG cho hạn nộp. Nghĩa là em bấm "bỏ
+  // qua" hết cả bộ 50 từ trong hai phút là bộ đó hiện ĐÃ HOÀN THÀNH ĐÚNG HẠN.
+  // Đúng chuyện đã xảy ra với từ "sensible" của em Phong Test (17/08/2026).
+  //
+  // PG chốt: bỏ qua thì coi như KHÔNG LÀM GÌ. Trả lời sai vẫn tính là đã học và
+  // vẫn theo đúng luật SRS như cũ — em có cố gắng thì được ghi nhận.
+  //
+  // ⚠️ VÀ PHẢI GHI is_first_of_day = false.
+  //
+  // Đây là chỗ tinh tế nhất. Suất "lượt đầu ngày" của mỗi từ mỗi ngày CHỈ CÓ MỘT
+  // (ràng buộc chống trùng dưới kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại
+  // không đổi gì, thì lát sau em quay lại trả lời ĐÚNG cũng vô ích: lượt đó bị
+  // tính là lượt 2, không đổi lịch ôn, và từ VĨNH VIỄN không vào được lịch.
+  // Bỏ qua không chiếm suất thì lần trả lời thật sau đó mới là lượt đầu ngày.
+  if (result === "skipped") {
+    const { error: eBq } = await sb.from("question_attempts")
+      .insert({ ...row, is_first_of_day: false });
+    // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
+    if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
+    return { tuMoi: false, daGhiChac: true, phienDaTien: false };
+  }
+
+  // ============================================================
   // ĐỌC TRẠNG THÁI HIỆN TẠI RỒI TÍNH BẬC MỚI (một nguồn duy nhất)
   // ============================================================
   // ⚠️ applyFirstOfDay() VẪN LÀ NƠI DUY NHẤT tính lịch ôn. Hàm trên máy chủ (V12)
@@ -1887,16 +1913,24 @@ async function sessionWrongWords(studentId, sessionId) {
 async function newWordsToday(studentId) {
   const ngay = todayStr();
   const dau = dauNgayVN(ngay), ketiep = dauNgayKeTiepVN(ngay);
-  const homNay = await fetchAll(() => sb.from("question_attempts").select("word_id,exercise_kind")
+  // ⚠️ PHẢI có cả `result` trong select. Thiếu nó thì bộ lọc "bỏ qua" bên dưới đọc
+  // undefined và KHÔNG loại được gì cả — một bộ lọc trông thì có mà chạy thì không.
+  const homNay = await fetchAll(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
     .eq("student_id", studentId).gte("answered_at", dau).lt("answered_at", ketiep).order("id"));
   // lượt chơi game không phải là học từ mới. Lọc trong JS vì dòng cũ có
   // exercise_kind = NULL, mà dưới SQL thì NULL <> 'game' loại mất chúng oan.
+  // ⚠️ Bỏ qua KHÔNG phải là "bắt đầu học từ mới" (PG chốt 20/08/2026) — bỏ qua là
+  // không làm gì. Tính vào đây là em lướt bỏ qua 50 từ rồi bị báo "hôm nay học
+  // nhiều rồi đó", trong khi chưa học chữ nào.
   const ids = [...new Set((homNay || [])
-    .filter(a => a.exercise_kind !== "game" && a.word_id).map(a => a.word_id))];
+    .filter(a => a.exercise_kind !== "game" && a.result !== "skipped" && a.word_id)
+    .map(a => a.word_id))];
   if (!ids.length) return 0;
-  const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id")
+  // Lần "đụng" trước đó cũng phải là lượt THẬT: hôm kia em bỏ qua từ này thì hôm
+  // nay trả lời lần đầu vẫn là bắt đầu học nó.
+  const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id,result")
     .eq("student_id", studentId).in("word_id", ids).lt("answered_at", dau).order("id"));
-  const daBiet = new Set((truoc || []).map(a => a.word_id));
+  const daBiet = new Set((truoc || []).filter(a => a.result !== "skipped").map(a => a.word_id));
   return ids.filter(id => !daBiet.has(id)).length;
 }
 

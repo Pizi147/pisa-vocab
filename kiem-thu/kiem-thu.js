@@ -3012,8 +3012,8 @@ HARD.unref && HARD.unref();
     // và phải THẬT SỰ hiện ba nhãn khác nhau
     const kh = sach.match(/\$\{retired \? '<span class="badge">🚫 đã bỏ học[\s\S]{0,900}/);
     if (!kh) return "không đọc được cột trạng thái của trang bộ từ";
-    for (const [dau, y] of [["có trong bài ôn hôm nay", "làm được ngay"],
-                            ["đang xếp hàng chờ ôn", "vượt trần, sẽ vào buổi sau"]])
+    for (const [dau, y] of [["📌 ôn hôm nay", "làm được ngay"],
+                            ["⏳ chờ tới lượt", "vượt trần, sẽ vào buổi sau"]])
       if (!kh[0].includes(dau)) return `thiếu nhãn "${dau}" (${y})`;
     // nhãn "xếp hàng" phải nói rõ là KHÔNG MẤT, nếu không em tưởng từ bị bỏ rơi
     return /không mất đi đâu/.test(kh[0])
@@ -3042,6 +3042,93 @@ HARD.unref && HARD.unref();
     // và panel phải cung cấp cờ đó
     return /no: !!w\._srs\.auto_qua_han/.test(t)
       ? true : "panel không mang theo cờ auto_qua_han nên không biết từ nào đang nợ";
+  });
+
+  await check("BỎ QUA = KHÔNG LÀM GÌ: không đổi bậc, không tính là đã học xong", async () => {
+    // Lỗi thật, tìm ra từ dữ liệu em Phong Test ngày 20/08/2026: từ "sensible" chỉ
+    // có ĐÚNG MỘT lượt là "skipped", vậy mà bậc nhảy 0 → 1. Mà "bậc >= 1" chính là
+    // điều kiện tính XONG cho hạn nộp — nghĩa là bấm bỏ qua hết cả bộ trong hai
+    // phút là bộ hiện ĐÃ HOÀN THÀNH ĐÚNG HẠN.
+    const emId = await S.win.eval(`student.id`);
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    // từ chưa từng học: KHÔNG có dòng srs
+    const co = DB.srs_states.filter(x => String(x.student_id) === String(emId)
+      && String(x.word_id) === "w6");
+    if (co.length) return "kho giả đã có sẵn dòng cho từ này — phép thử không sạch";
+    try {
+      const r = await S.win.eval(`(async function(){
+        _coHamGhiKhoi = null;
+        const bq = await recordAttempt("${emId}", null, "w6", null, "cloze_mc", "skipped");
+        const sauBoQua = { tuMoi: bq.tuMoi };
+        // ...rồi LÁT SAU em quay lại trả lời ĐÚNG trong cùng ngày
+        const dung = await recordAttempt("${emId}", null, "w6", null, "cloze_mc", "correct");
+        return JSON.stringify({ sauBoQua, tuMoiKhiDung: dung.tuMoi });
+      })()`);
+      const o = JSON.parse(r);
+      const att = DB.question_attempts.filter(x => String(x.student_id) === String(emId)
+        && String(x.word_id) === "w6");
+      const bq = att.find(a => a.result === "skipped");
+      if (!bq) return "không ghi lại lượt bỏ qua — mất dấu việc em có mở câu này";
+      // ⚠️ CÁI BẪY: lượt bỏ qua KHÔNG được chiếm suất "lượt đầu ngày"
+      if (bq.is_first_of_day === true)
+        return "lượt BỎ QUA chiếm mất suất lượt đầu ngày — lát sau em trả lời đúng cũng vô ích, từ vĩnh viễn không vào được lịch ôn";
+      const srs = DB.srs_states.find(x => String(x.student_id) === String(emId)
+        && String(x.word_id) === "w6");
+      if (!srs) return "trả lời ĐÚNG rồi mà từ vẫn không vào lịch ôn";
+      if (!(srs.stage >= 1))
+        return `trả lời đúng rồi mà bậc vẫn ${srs.stage} — lượt đúng bị tính là lượt 2`;
+      if (!(srs.correct_days >= 1)) return "không ghi nhận ngày trả lời đúng";
+      if (o.tuMoiKhiDung !== true)
+        return "lượt trả lời đúng đầu tiên không được tính là 'học từ mới'";
+      return true;
+    } finally {
+      RPC_BAT = cu;
+      DB.question_attempts.length = truocA; DB.srs_states.length = truocS;
+    }
+  });
+
+  check("chỉ BỎ QUA thì từ vẫn là CHƯA XONG cho hạn nộp; trả lời SAI thì XONG", () => {
+    // PG chốt 20/08/2026: bỏ qua = không làm gì; đúng hay sai đều tính là đã học
+    // và theo đúng luật SRS.
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 3, lapse_interval_factor: 0.7 };
+      const moi = { stage: 0, correct_days: 0, lapses: 0, is_retired: false, self_retired: false };
+      const sai = applyFirstOfDay(cfg, moi, false);
+      const dung = applyFirstOfDay(cfg, moi, true);
+      return JSON.stringify({
+        // BỎ QUA không đi qua applyFirstOfDay nữa → dòng srs giữ nguyên bậc 0
+        chiBoQua: isWordDoneForDeadline({ stage: 0, correct_days: 0 }),
+        traLoiSai: isWordDoneForDeadline({ ...sai, auto_qua_han: false }),
+        traLoiDung: isWordDoneForDeadline({ ...dung, auto_qua_han: false }),
+        bacKhiSai: sai.stage, ngaySai: sai.next_review_date
+      });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.chiBoQua !== false)
+      return "chỉ bỏ qua mà đã tính là học xong — em lướt bỏ qua cả bộ là xong hạn nộp";
+    if (o.traLoiSai !== true)
+      return "trả lời SAI mà không tính là đã học — trái ý PG (em có cố gắng thì phải được ghi nhận)";
+    if (o.traLoiDung !== true) return "trả lời đúng mà không tính là đã học";
+    if (o.bacKhiSai !== 1) return `sai lần đầu ra bậc ${o.bacKhiSai}, đúng ra 1`;
+    return true;
+  });
+
+  await check("bỏ qua KHÔNG được tính vào 'từ mới học hôm nay'", async () => {
+    // Em lướt bỏ qua 50 từ rồi bị báo "hôm nay học nhiều rồi đó" trong khi chưa
+    // học chữ nào. Và bộ lọc phải THẬT SỰ chạy — cột result phải có trong select.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/async function newWordsToday\([\s\S]*?\n\}/);
+    if (!m) return "không có newWordsToday";
+    const sel = m[0].match(/select\("word_id,exercise_kind[^"]*"\)/);
+    if (!sel || !/result/.test(sel[0]))
+      return "lọc theo result nhưng KHÔNG tải cột result — bộ lọc trông thì có mà chạy thì không";
+    if (!/a\.result !== "skipped"/.test(m[0])) return "không loại lượt bỏ qua";
+    // và lần đụng TRƯỚC ĐÓ cũng phải là lượt thật
+    const sel2 = m[0].match(/select\("word_id,result"\)/);
+    if (!sel2) return "truy vấn lịch sử cũ không tải cột result";
+    return /filter\(a => a\.result !== "skipped"\)/.test(m[0])
+      ? true : "hôm kia bỏ qua thì hôm nay trả lời lần đầu vẫn phải tính là từ mới";
   });
 
   check("BA trạng thái đọc bằng laChoDuyet / laDaRetire, kể cả dữ liệu CŨ", () => {

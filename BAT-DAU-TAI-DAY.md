@@ -663,6 +663,50 @@ trong khi **chính lúc đó** chúng đang nằm trong Ôn hôm nay. Nay hiện
 +7 ngày. Với từ đang nợ thì lệnh đó không có tác dụng gì lên bài ôn, chỉ làm nhãn
 nói sai.)
 
+### 6a-3bis. BỎ QUA = KHÔNG LÀM GÌ (PG chốt 20/08/2026)
+
+| Kết quả | Tính là đã học? | Lịch ôn |
+|---|---|---|
+| Đúng | ✅ | Theo SRS |
+| **Sai** | ✅ *(em có cố gắng)* | Theo SRS — gặp lại ngay hôm sau |
+| **Bỏ qua** | ❌ **coi như không làm gì** | **Không đổi gì cả** |
+
+**Lỗi đã sửa:** bỏ qua từng bị tính y như trả lời sai → bậc nhảy 0 → 1. Mà
+`stage >= 1` chính là điều kiện tính XONG cho hạn nộp. Nghĩa là em bấm **"bỏ qua"
+hết cả bộ 50 từ trong hai phút** là bộ đó hiện **đã hoàn thành đúng hạn**.
+
+Tìm ra từ dữ liệu thật của em Phong Test: từ `sensible` chỉ có **đúng một lượt** là
+`skipped`, `correct_days = 0`, vậy mà bậc = 1 và bộ tính là xong.
+
+⚠️ **CHỖ TINH TẾ NHẤT: lượt bỏ qua PHẢI ghi `is_first_of_day = false`.**
+
+Suất "lượt đầu ngày" của mỗi từ mỗi ngày **chỉ có một** (ràng buộc chống trùng dưới
+kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại không đổi gì, thì lát sau em quay lại
+trả lời **đúng** cũng vô ích: lượt đó bị tính là lượt 2, không đổi lịch ôn, và từ
+**vĩnh viễn không vào được lịch**. Có test canh riêng chuyện này.
+
+Bỏ qua cũng **không** tính vào "từ mới học hôm nay" (mốc 45/60) — lướt bỏ qua 50 từ
+rồi bị báo "hôm nay học nhiều rồi đó" là vô lý.
+
+⚠️ **Dữ liệu CŨ không tự sửa.** Những từ đã bị đẩy lên bậc 1 do bỏ qua trước ngày
+20/08/2026 vẫn đang tính là xong. Chạy `TRA-CUU-MOT-TU.sql` để soi từng từ; muốn dọn
+hàng loạt thì phải viết SQL riêng — chưa làm vì PG chưa yêu cầu.
+
+### 6a-3c-bis. Nhãn dài + lưới cột cố định = TRÀN sang cột bên cạnh
+
+`.word-row` là lưới **4 cột với bề rộng CỐ ĐỊNH**, và `.badge` có `white-space: nowrap`.
+Nghĩa là **bất kỳ nhãn nào dài hơn cột đều thò sang và đè lên phần nghĩa** (PG bắt được
+20/08/2026). Nới cột thôi chưa đủ — nhãn sau này dài hơn nữa là tràn lại. Nên
+`.word-row .w-state .badge` được phép **xuống dòng**: hàng cao thêm chút, còn hơn chữ
+đè lên chữ.
+
+⚠️ **Bộ kiểm thử chính (jsdom) KHÔNG dựng bố cục nên không bao giờ thấy lỗi này.**
+Phải đo bằng trình duyệt thật trong `kiem-thu-mobile.js`.
+
+⚠️ Và phải đo ở **khổ MÁY TÍNH**: dưới 900px lưới rút còn **hai** cột, nhãn được cả
+hàng nên không bao giờ tràn — phép đo ở khổ điện thoại im re. Phép đo mới chạy ở
+1280px và 1700px, và **tự soi** rằng đang đúng ở lưới 4 cột trước khi kết luận.
+
 ### 6a-3c. "Bao giờ từ này được ôn?" — ba tình huống, đừng gộp
 
 Trang bộ từ của học sinh phân biệt **ba** thứ mà trước đây trông giống hệt nhau:
