@@ -113,9 +113,15 @@ const MAX_IN = 300;
 // vẫn báo thành công". Không tiêm được lỗi thì không có cách nào thử chúng.
 //   LOI_DOC["srs_states"] = { message: "..." }  → mọi lượt ĐỌC bảng đó trả lỗi
 //   LOI_GHI["srs_states"] = { message: "..." }  → mọi lượt GHI bảng đó trả lỗi
+//   LOI_GHI["word_senses"] = { message: "...", chi: "insert" }  → CHỈ lệnh thêm hỏng
+//     (chi nhận: insert · upsert · update · delete — bỏ trống = mọi lệnh ghi)
 // Nhớ trả lại giá trị cũ trong finally, nếu không các phép thử sau sẽ hỏng theo.
 const LOI_DOC = {};
 const LOI_GHI = {};
+function hongKhi(table, loai) {
+  const x = LOI_GHI[table];
+  return !!x && (!x.chi || x.chi === loai);
+}
 
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
@@ -181,7 +187,7 @@ function makeQuery(table) {
     single() { this._single = 1; return this; },
     maybeSingle() { this._single = 2; return this; },
     insert(v) { const arr = Array.isArray(v) ? v : [v];
-      if (LOI_GHI[table]) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
+      if (hongKhi(table, "insert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       // ⚠️ MÔ PHỎNG ĐÚNG CÁC RÀNG BUỘC CHỐNG TRÙNG CỦA KHO THẬT.
       //
       // Thiếu chúng thì nhiều phép thử trở nên RỖNG mà vẫn xanh: ví dụ phép thử
@@ -225,7 +231,7 @@ function makeQuery(table) {
     // upsert: có rồi thì cập nhật, chưa có thì thêm mới (khớp theo onConflict)
     upsert(v, opt) {
       const arr = Array.isArray(v) ? v : [v];
-      if (LOI_GHI[table]) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
+      if (hongKhi(table, "upsert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       const keys = (opt && opt.onConflict ? opt.onConflict : "id").split(",").map(s => s.trim());
       const src = DB[table] = DB[table] || [];
       const out = [];
@@ -274,7 +280,9 @@ function makeQuery(table) {
     then(res) {
       // Tiêm lỗi: GHI hỏng thì không được ghi gì cả; ĐỌC hỏng thì trả lỗi thay vì
       // trả rỗng — trả rỗng là chính cái nhầm lẫn mà các phép thử đang đi tìm.
-      const loiTiem = this._pending ? LOI_GHI[table] : (this._dupErr ? null : LOI_DOC[table]);
+      const loiTiem = this._pending
+        ? (hongKhi(table, this._pending.kind) ? LOI_GHI[table] : null)
+        : (this._dupErr ? null : LOI_DOC[table]);
       if (loiTiem) { this._pending = null; return Promise.resolve({ data: null, count: null, error: loiTiem }).then(res); }
       this._flush();                 // giờ mới thực sự ghi, sau khi đã lọc xong
       const c = this._cols;
@@ -2022,6 +2030,125 @@ HARD.unref && HARD.unref();
       return true;
     } finally { don(); }
   });
+  // ============================================================
+  // KHÔNG ĐƯỢC BÁO THÀNH CÔNG GIẢ
+  // ============================================================
+  await check("sửa từ: ghi hỏng giữa chừng KHÔNG được làm mất nghĩa cũ", async () => {
+    // Bản cũ XOÁ SẠCH nghĩa trước rồi mới chèn lại. Hỏng đúng khoảng giữa là từ đó
+    // còn trơ mỗi cái tên — học sinh mở ra thấy trống và không lấy lại được.
+    const truocD = DB.word_senses.length;
+    const cu = LOI_GHI.word_senses;
+    try {
+      await A.win.eval(`(function(){
+        modal('<input id="ew-term" value="adapt"><input id="ew-phonetic" value=""><div id="ew-senses"></div>');
+      })()`);
+      // dựng 1 dòng nghĩa mới khác hẳn nghĩa cũ (buộc phải ghi)
+      A.win.eval(`(function(){
+        const box = document.getElementById("ew-senses");
+        // HAI nghĩa: một ghép được với nghĩa cũ (sửa tại chỗ), một là nghĩa MỚI
+        // (phải thêm) — chính lệnh thêm đó bị cho hỏng.
+        box.innerHTML =
+          '<div data-sense><input data-f="pos" value="verb">' +
+          '<input data-f="def" value="thích nghi"><input data-f="syn" value="adjust">' +
+          '<input data-f="ex" value=""></div>' +
+          '<div data-sense><input data-f="pos" value="noun">' +
+          '<input data-f="def" value="NGHIA HOAN TOAN MOI"><input data-f="syn" value="">' +
+          '<input data-f="ex" value=""></div>';
+      })()`);
+      // ⚠️ Chỉ cho lệnh THÊM hỏng, lệnh xoá vẫn chạy được. Đây mới đúng cảnh nguy
+      // hiểm: bản cũ xoá sạch nghĩa (thành công) rồi mới chèn lại (hỏng) → mất trắng.
+      LOI_GHI.word_senses = { message: "mạng chập chờn", chi: "insert" };
+      await A.win.eval(`saveEditWord("w1")`);
+      const con = DB.word_senses.filter(d => d.word_id === "w1");
+      if (!con.length) return "ghi hỏng mà đã xoá sạch nghĩa cũ — từ đó mất trắng nội dung";
+      const t = A.win.document.getElementById("toast");
+      if (!/Không|chưa|thử lại/i.test(t ? t.textContent : ""))
+        return `báo "${t ? t.textContent : ""}" — không nói cho PG biết là chưa lưu được`;
+      return true;
+    } finally {
+      LOI_GHI.word_senses = cu; DB.word_senses.length = truocD;
+      await A.win.eval(`closeModal()`);
+    }
+  });
+
+  check("sửa từ: KHÔNG được xoá sạch nghĩa rồi mới chèn lại", () => {
+    // Canh luôn ở mức mã nguồn: lệnh xoá phải nằm SAU mọi lệnh sửa/thêm.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function saveEditWord(");
+    const m = t.slice(i, t.indexOf("\n    }", i));
+    const iXoa = m.indexOf('from("word_senses").delete()');
+    const iThem = m.indexOf('from("word_senses").insert(');
+    const iSua = m.indexOf('from("word_senses").update(');
+    if (iSua < 0) return "không sửa nghĩa tại chỗ — vẫn xoá hết rồi chèn lại (mất id, câu hỏi đứt liên kết)";
+    if (iXoa >= 0 && (iXoa < iThem || iXoa < iSua))
+      return "xoá nghĩa TRƯỚC khi ghi xong — hỏng giữa chừng là mất trắng";
+    return true;
+  });
+
+  await check("flashcard: lưu hỏng thì KHÔNG được chúc mừng 'đã hoàn thành'", async () => {
+    const cu = LOI_GHI.study_sessions;
+    LOI_GHI.study_sessions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const phien = { id: "fcX", current_index: 0, state: {}, status: "in_progress" };
+        let nem = false;
+        try { await saveFlashcardState(phien, 5, { a: "hard" }, true); } catch (e) { nem = true; }
+        return JSON.stringify({ nem, viTri: phien.current_index, trangThai: phien.status });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.nem) return "ghi hỏng mà vẫn báo lưu xong";
+      if (o.viTri === 5) return "đổi tiến độ trong máy dù kho chưa nhận — em vào lại sẽ thấy quay về chỗ cũ";
+      if (o.trangThai === "completed") return "đánh dấu XONG trong máy dù kho chưa nhận";
+      return true;
+    } finally { LOI_GHI.study_sessions = cu; }
+  });
+
+  await check("học lại một từ: ghi hỏng thì KHÔNG được báo 'đã đưa trở lại'", async () => {
+    const cu = LOI_GHI.srs_states;
+    LOI_GHI.srs_states = { message: "mạng chập chờn" };
+    try {
+      await S.win.eval(`restoreWordProgress("w3")`);
+      const t = S.win.document.getElementById("toast");
+      const noi = t ? t.textContent : "";
+      if (/Đã đưa từ trở lại/.test(noi))
+        return "báo đã đưa trở lại trong khi kho không nhận — từ vẫn nằm ngoài danh sách học";
+      if (!/Chưa lưu được|thử lại/i.test(noi)) return `không nói rõ là chưa lưu được: "${noi}"`;
+      return true;
+    } finally { LOI_GHI.srs_states = cu; }
+  });
+
+  await check("lưu tham số SRS: ghi hỏng, hoặc khoảng ôn không tăng dần, thì KHÔNG được báo đã lưu", async () => {
+    // PG chỉnh lịch ôn, thấy báo thành công, rồi cả tháng sau mới phát hiện lịch
+    // vẫn chạy theo số cũ. Và một dãy như 3,1,7 làm từ bậc 2 bị hẹn GẦN hơn bậc 1.
+    const cu = LOI_GHI.app_config;
+    try {
+      const dat = (id, v) => A.win.eval(`(function(){ const e = document.getElementById(${JSON.stringify(id)}); if (e) e.value = ${JSON.stringify(v)}; return !!e; })()`);
+      if (!dat("cfg-intervals", "1,3,7,14,30")) return "không mở được màn Cài đặt (thiếu ô cfg-intervals)";
+      LOI_GHI.app_config = { message: "mạng chập chờn" };
+      await A.win.eval(`saveSrsConfig()`);
+      let noi = A.win.document.getElementById("toast")?.textContent || "";
+      if (/Đã lưu tham số/.test(noi)) return "ghi hỏng mà vẫn báo đã lưu";
+      LOI_GHI.app_config = cu;
+      dat("cfg-intervals", "3,1,7,14,30");
+      await A.win.eval(`saveSrsConfig()`);
+      noi = A.win.document.getElementById("toast")?.textContent || "";
+      if (!/TĂNG DẦN/i.test(noi)) return `khoảng ôn không tăng dần mà vẫn nhận: "${noi}"`;
+      return true;
+    } finally { LOI_GHI.app_config = cu; }
+  });
+
+  check("nhân bản bộ: phải chép cả liên kết nghĩa của câu hỏi", () => {
+    // Bản cũ bỏ hẳn cột sense_id, nên mọi câu hỏi ở bộ nhân bản mất liên kết nghĩa:
+    // với từ đa nghĩa (attack danh từ / động từ) bộ mới không phân biệt được nữa.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function doCloneSet(");
+    const m = t.slice(i, t.indexOf("\n    }", i));
+    if (!/sense_id:/.test(m)) return "qRows không mang sense_id — bộ chép mất liên kết nghĩa";
+    if (!/error: eQ/.test(m) && !/if \(eQ\)/.test(m))
+      return "chép câu hỏi không hứng lỗi — báo đủ số câu dù lô nào hỏng cũng mặc kệ";
+    return true;
+  });
+
   await check("quản trị: đọc hụt thì KHÔNG được đánh dấu 'đã xong — thôi nhắc'", async () => {
     // Đây là nút nguy hiểm nhất bên quản trị: bấm xong là bộ rời khỏi danh sách
     // quá hạn, và mọi từ em chưa học phải được đưa vào lịch ôn TRƯỚC đó. Nếu lượt

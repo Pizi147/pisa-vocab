@@ -1385,7 +1385,10 @@
     }
 
     async function restoreWord(wordId) {
-      await ensureSrs(wordId, { is_retired: false, self_retired: false });
+      // ⚠️ Chỉ báo "đã đưa trở lại" khi kho XÁC NHẬN. Bản cũ báo thành công dù ghi
+      // hụt: em tưởng đã học lại được từ đó, thực ra nó vẫn nằm ngoài danh sách.
+      if (!await ensureSrs(wordId, { is_retired: false, self_retired: false }))
+        return toast("Chưa lưu được — mạng đang chập chờn, em thử lại nhé", true);
       toast("Đã đưa từ trở lại danh sách học");
       curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
     }
@@ -1723,7 +1726,8 @@
       });
     }
     async function restoreWordProgress(wordId) {
-      await ensureSrs(wordId, { is_retired: false, self_retired: false });
+      if (!await ensureSrs(wordId, { is_retired: false, self_retired: false }))
+        return toast("Chưa lưu được — mạng đang chập chờn, em thử lại nhé", true);
       toast("Đã đưa từ trở lại danh sách học");
       pgData = await loadMyProgress(student);
       renderMyProgress();
@@ -1922,14 +1926,29 @@
       } catch (e) { toast("Lỗi lưu: " + e.message, true); }
     }
     async function fcFinish() {
-      if (fc.session) await saveFlashcardState(fc.session, fc.index, fc.marks, true);
+      // ⚠️ Ghi hụt thì KHÔNG được chúc mừng: lượt đó dưới kho vẫn dở dang, em vào
+      // lại sẽ thấy quay về đúng chỗ cũ mà không hiểu vì sao.
+      if (fc.session) {
+        try { await saveFlashcardState(fc.session, fc.index, fc.marks, true); }
+        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé: " + e.message, true); }
+      }
       toast("Đã hoàn thành lượt flashcard 🎉");
       fc.backTo();
     }
-    function exitFlashcard() {
-      if (fc?.session) saveFlashcardState(fc.session, fc.index, fc.marks).catch(() => {});
-      toast(fc?.readonly ? "" : "Tiến độ flashcard đã được lưu");
-      (fc?.backTo || showHome)();
+    async function exitFlashcard() {
+      const ss = fc?.session, i = fc?.index, m = fc?.marks, ve = fc?.backTo || showHome;
+      const doc = fc?.readonly;
+      if (ss) {
+        try { await saveFlashcardState(ss, i, m); }
+        catch (e) {
+          // Vẫn cho em thoát (không giam em lại), nhưng nói thật là chưa lưu được.
+          bangCanhBao("fc-luu", "Chưa lưu được tiến độ flashcard — lần sau mở lại có thể "
+            + "quay về chỗ cũ. Mạng ổn hơn thì em lật lại vài thẻ để lưu nhé.");
+          ve(); return;
+        }
+      }
+      if (!doc) toast("Tiến độ flashcard đã được lưu");
+      ve();
     }
 
     // ---------------- PHIÊN BÀI TẬP ----------------

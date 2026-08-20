@@ -2385,10 +2385,13 @@ const FC_MODES = {
   synonym: { label: "Từ đồng nghĩa", icon: "🔀", desc: "Mặt sau là các từ cùng nghĩa" }
 };
 
+// ⚠️ ĐỌC NGHIÊM: hàm này cho biết em có lượt flashcard đang dở không. Đọc hụt mà
+// coi như "không có" thì bấm học là tạo lượt mới, lượt dở bị bỏ lại vĩnh viễn.
 async function getFlashcardStatuses(studentId, setId) {
-  const { data } = await sb.from("study_sessions").select("*")
+  const { data, error } = await sb.from("study_sessions").select("*")
     .eq("student_id", studentId).eq("set_id", setId).eq("kind", "flashcard")
     .order("created_at", { ascending: false }).limit(100);
+  if (error) throw new Error("Không tải được tiến độ flashcard: " + error.message);
   const st = {};
   Object.keys(FC_MODES).forEach(m => st[m] = { inProgress: null, completedTotal: 0 });
   (data || []).forEach(s => {
@@ -2419,15 +2422,25 @@ async function startFlashcardSession(studentId, setId, mode) {
 }
 
 // lưu vị trí + đánh dấu của phiên flashcard (đổi lựa chọn được)
+// ⚠️ GHI XUỐNG KHO TRƯỚC, ĐỔI BẢN TRONG MÁY SAU — và phải hứng lỗi.
+//
+// Bản cũ đổi session.current_index/state/status NGAY rồi mới gửi lệnh ghi, và
+// không đọc { error }. Rớt mạng thì trong máy em là "đã lưu, đã xong" còn dưới
+// kho vẫn là lượt cũ dở dang: em thoát ra, vào lại, thấy quay về đúng chỗ cũ mà
+// không hiểu vì sao. Ném lỗi để chỗ gọi báo được cho em.
 async function saveFlashcardState(session, index, marks, completed) {
-  session.current_index = index;
-  session.state = { ...(session.state || {}), marks };
-  if (completed) session.status = "completed";
-  await sb.from("study_sessions").update({
-    current_index: index, state: session.state,
-    status: completed ? "completed" : session.status === "completed" ? "completed" : "in_progress",
+  const stateMoi = { ...(session.state || {}), marks };
+  const trangThai = completed ? "completed"
+    : session.status === "completed" ? "completed" : "in_progress";
+  const { error } = await sb.from("study_sessions").update({
+    current_index: index, state: stateMoi, status: trangThai,
     updated_at: new Date().toISOString()
   }).eq("id", session.id);
+  if (error) throw new Error("Không lưu được tiến độ flashcard: " + error.message);
+  session.current_index = index;
+  session.state = stateMoi;
+  if (completed) session.status = "completed";
+  return true;
 }
 
 // ============================================================
@@ -3451,9 +3464,15 @@ function chartSvg(series, opts = {}) {
 }
 
 // đánh dấu mức độ nhớ (không tính vào điểm nhớ — chỉ để xếp thứ tự bài tập)
+// ⚠️ Hứng lỗi cả ba lượt. Dấu tự đánh giá này cộng thêm vào mức nhớ của từ, nên
+// ghi hụt mà vẫn im lặng là em bấm "Khó" mà máy không ghi nhận gì.
 async function upsertFlashcardMark(studentId, wordId, rating) {
-  const { data } = await sb.from("flashcard_marks").select("id")
+  const { data, error: eDoc } = await sb.from("flashcard_marks").select("id")
     .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
-  if (data) await sb.from("flashcard_marks").update({ self_rating: rating, marked_at: new Date().toISOString() }).eq("id", data.id);
-  else await sb.from("flashcard_marks").insert({ student_id: studentId, word_id: wordId, self_rating: rating });
+  if (eDoc) throw new Error("Không đọc được đánh giá cũ: " + eDoc.message);
+  const { error } = data
+    ? await sb.from("flashcard_marks").update({ self_rating: rating, marked_at: new Date().toISOString() }).eq("id", data.id)
+    : await sb.from("flashcard_marks").insert({ student_id: studentId, word_id: wordId, self_rating: rating });
+  if (error) throw new Error("Không lưu được đánh giá: " + error.message);
+  return true;
 }
