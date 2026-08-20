@@ -743,8 +743,18 @@ async function getModeStatuses(studentId, setId) {
   return st;
 }
 
+// Bỏ dở một phiên. Trả về true nếu kho đã xác nhận.
+// ⚠️ CHỈ ĐƯỢC BỎ PHIÊN ĐANG LÀM DỞ. Không có `.eq("status","in_progress")` thì một
+// lượt "huỷ" đến muộn (em bấm Thoát rồi mạng mới nhả) có thể ghi đè lên phiên VỪA
+// HOÀN THÀNH → lượt đó không còn tính là xong, chuỗi ngày học đứt oan.
+// ⚠️ Và phải hứng lỗi: bản cũ không đọc { error } nên "đã thoát" luôn hiện ra kể
+// cả khi kho không nhận, để lại phiên ma chặn lượt sau.
 async function cancelSession(sessionId) {
-  await sb.from("study_sessions").update({ status: "abandoned", updated_at: new Date().toISOString() }).eq("id", sessionId);
+  const { error } = await sb.from("study_sessions")
+    .update({ status: "abandoned", updated_at: new Date().toISOString() })
+    .eq("id", sessionId).eq("status", "in_progress");
+  if (error) { console.warn("cancelSession:", error.message); return false; }
+  return true;
 }
 
 // ============================================================
@@ -1049,6 +1059,24 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
 // chỉ cho phép ĐÚNG MỘT dòng is_first_of_day = true mỗi (học sinh, từ, ngày).
 // Ta cứ thử ghi là "đầu ngày"; nếu CSDL báo trùng thì nghĩa là hôm nay đã có
 // lượt đầu rồi → ghi lại thành lượt thường và KHÔNG đụng vào bậc SRS.
+// ⚠️ recover_stage BẮT BUỘC nằm trong danh sách này.
+//
+// Lỗi thật đã sống từ V8: applyFirstOfDay() có tính recover_stage ("bậc cần leo
+// lại sau khi tụt tạm") nhưng bảng chép sang lệnh ghi lại BỎ QUÊN cột đó. Nghĩa
+// là cả luật "tụt tạm rồi hồi phục" chưa bao giờ chạy thật: em sai một câu ở bậc
+// 4 thì tụt xuống 3, hôm sau trả lời đúng chỉ lên lại 4 theo luật thường —
+// nhưng mốc hồi phục thì mất, nên nếu tụt hai bậc là mất luôn đường về.
+//
+// Ghi null chứ không bỏ trống: leo về tới nơi thì phải XOÁ mốc dưới kho, mà bỏ
+// cột ra khỏi lệnh upsert thì giá trị cũ nằm nguyên đó mãi.
+function dungSrsMoi(upd) {
+  return {
+    stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
+    lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at,
+    recover_stage: upd.recover_stage ?? null
+  };
+}
+
 async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
@@ -1107,10 +1135,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // hôm nay" — em lướt bỏ qua cả bộ là báo đã học 50 từ mới.
   const laTraLoiThat = result !== "skipped";
   const upd = applyFirstOfDay(cfg, st, result === "correct");
-  const srsMoi = {
-    stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
-    lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at
-  };
+  const srsMoi = dungSrsMoi(upd);
 
   // ============================================================
   // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
@@ -1147,15 +1172,40 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   //
   // Nhận ra bằng: đã có lượt đầu ngày, mà bậc thì chưa được cập nhật hôm nay.
   const ngay = todayStr();
-  const canVa = !isFirst && stCu && stCu.last_result_date !== ngay;
+  // ⚠️ KHÔNG đòi `stCu` phải tồn tại. Từ chưa có dòng srs mà lượt đầu ngày ghi hụt
+  // đúng ở bước ghi bậc thì stCu = null — điều kiện cũ (`stCu && ...`) làm nhánh vá
+  // KHÔNG BAO GIỜ chạy cho đúng những từ hỏng nặng nhất: từ em học lần đầu.
+  const canVa = !isFirst && (!stCu || stCu.last_result_date !== ngay);
   if (!isFirst && !canVa) return { tuMoi: false, daGhiChac: true, phienDaTien: false };
-  if (canVa) console.warn("Lịch ôn: phát hiện lượt đầu ngày ghi hụt hôm trước, đang vá lại cho từ", wordId);
+
+  let updGhi = upd, srsGhi = srsMoi;
+  if (canVa) {
+    console.warn("Lịch ôn: phát hiện lượt đầu ngày ghi hụt, đang vá lại cho từ", wordId);
+    // ⚠️ VÁ THEO KẾT QUẢ CỦA CHÍNH LƯỢT ĐẦU NGÀY ĐÃ LƯU, không phải kết quả của
+    // lượt vừa rồi.
+    //
+    // Cảnh có thật: lượt đầu ngày em trả lời SAI (câu trả lời đã lưu, ghi bậc thì
+    // rớt mạng). Lát sau em làm lại lượt 2 và trả lời ĐÚNG. Bản cũ vá bằng kết quả
+    // "đúng" → lịch ôn ghi thành "hôm nay đúng ngay lượt đầu", bậc còn được nâng
+    // lên. Em sai mà thành đúng chỉ nhờ mạng chập chờn.
+    const { data: dau, error: eDau } = await sb.from("question_attempts")
+      .select("result").eq("student_id", studentId).eq("word_id", wordId)
+      .eq("is_first_of_day", true)
+      .gte("answered_at", dauNgayVN(ngay)).lt("answered_at", dauNgayKeTiepVN(ngay))
+      .order("answered_at").limit(1).maybeSingle();
+    if (eDau) throw new Error("Không đọc được lượt đầu ngày để vá: " + eDau.message);
+    // Không tìm thấy lượt đầu ngày HÔM NAY → dòng chặn kia là của ngày khác, đây
+    // không phải cảnh cần vá. Ghi câu trả lời là đủ, đừng đụng vào bậc.
+    if (!dau) return { tuMoi: false, daGhiChac: true, phienDaTien: false };
+    updGhi = applyFirstOfDay(cfg, st, dau.result === "correct");
+    srsGhi = dungSrsMoi(updGhi);
+  }
 
   // auto_qua_han: false — em vừa thực sự trả lời, từ này thôi là "máy đẩy" và
   // quay về mọi luật bình thường. Đặt ở đây (nơi DUY NHẤT ghi kết quả) để không
   // có đường nào làm bài mà cờ còn sót lại.
   const { error: eSrs } = await sb.from("srs_states")
-    .upsert({ ...srsMoi, student_id: studentId, word_id: wordId, auto_qua_han: false },
+    .upsert({ ...srsGhi, student_id: studentId, word_id: wordId, auto_qua_han: false },
             { onConflict: "student_id,word_id" });
   // ⚠️ Đây là lệnh ghi QUAN TRỌNG NHẤT của cả web: nó là chỗ duy nhất đổi bậc nhớ
   // và ngày ôn kế tiếp. Hỏng thì em trả lời đúng mà từ vẫn nằm nguyên chỗ cũ, mai
@@ -1164,7 +1214,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   if (eSrs) throw new Error("Không lưu được tiến độ của từ: " + eSrs.message);
   // Chỉ tính là "vừa học xong một từ mới" khi từ THẬT SỰ lên bậc ≥ 1. Trả lời sai
   // lần đầu thì bậc vẫn 0 — em chưa học được từ nào cả, không được cộng vào mốc.
-  return { tuMoi: laTraLoiThat && !canVa && chuaTungTraLoi && (upd.stage || 0) >= 1,
+  return { tuMoi: laTraLoiThat && !canVa && chuaTungTraLoi && (updGhi.stage || 0) >= 1,
            daGhiChac: true, phienDaTien: false };
 }
 
@@ -1177,7 +1227,9 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 // ⚠️ Chỉ coi là "chưa có hàm" với đúng mã lỗi của PostgREST (PGRST202 / 404).
 // Nuốt mọi lỗi rồi lặng lẽ dùng đường lui thì lỗi thật (sai kiểu dữ liệu, hết
 // quyền...) sẽ bị che, và ta mất luôn tính nguyên khối mà không ai biết.
-let _coHamGhiKhoi = null;      // null = chưa biết · false = chưa chạy V12
+let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường ghi ba bước
+let _thieuV13 = false;        // máy chủ còn hàm cũ V12 → trang quản trị nhắc PG chạy V13
+function thieuV13() { return _thieuV13; }
 async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien) {
   if (_coHamGhiKhoi === false) return null;
   const { data, error } = await sb.rpc("ghi_luot_tra_loi", {
@@ -1187,7 +1239,29 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien) {
     p_next_index: tienDoPhien ? tienDoPhien.nextIndex : null,
     p_done: tienDoPhien ? !!tienDoPhien.done : null
   });
-  if (!error) { _coHamGhiKhoi = true; return data; }
+  if (!error) {
+    // ⚠️ NHẬN RA HÀM CŨ (V12) VÀ VÁ NGAY CHỖ NÓ BỎ SÓT.
+    //
+    // V12 KHÔNG ghi cột recover_stage. Nếu cứ để vậy thì mốc "leo lại bậc cũ" âm
+    // thầm biến mất, đúng cái lỗi V13 sinh ra để sửa. Không thể ghi lại nguyên
+    // khối lần nữa (hàm cũ ĐÃ ghi câu trả lời rồi, ghi lại là trùng dòng), nên:
+    //   • vá riêng đúng một cột bị thiếu cho lượt này,
+    //   • rồi từ lượt sau chuyển hẳn sang đường ghi ba bước — đường đó ghi đủ.
+    if ((Number(data && data.v) || 0) < 13) {
+      _coHamGhiKhoi = false;
+      _thieuV13 = true;
+      console.warn("Chưa chạy V13-MIGRATION-TOAN-VEN-HOC-TAP.sql — hàm ghi trên máy chủ "
+        + "còn là bản V12 (bỏ sót recover_stage). Đang chuyển sang cách ghi ba bước.");
+      if (data && data.first_of_day && srsMoi && "recover_stage" in srsMoi) {
+        const { error: eRc } = await sb.from("srs_states")
+          .update({ recover_stage: srsMoi.recover_stage })
+          .eq("student_id", row.student_id).eq("word_id", row.word_id);
+        if (eRc) console.warn("vá recover_stage:", eRc.message);
+      }
+      return data;                    // lượt này máy chủ đã ghi xong thật
+    }
+    _coHamGhiKhoi = true; return data;
+  }
   const chuaCo = error.code === "PGRST202" || /Could not find the function|does not exist/i.test(error.message || "");
   if (chuaCo) {
     if (_coHamGhiKhoi === null)
@@ -1201,16 +1275,34 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien) {
 async function advanceSession(session) {
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
-  const { error } = await sb.from("study_sessions").update({
+  // ⚠️ CHỈ TIẾN, KHÔNG LÙI — VÀ KHÔNG MỞ LẠI PHIÊN ĐÃ ĐÓNG.
+  //
+  // Em mở hai tab (hoặc bấm hai lần lúc mạng chậm) thì hai lượt ghi cùng bay đi.
+  // Không có hai điều kiện dưới đây thì lượt đến muộn kéo em quay lại câu đã làm,
+  // và tệ hơn: một lượt cũ mang done = false có thể lật phiên ĐÃ XONG thành "đang
+  // làm dở" → lượt đó không được tính, chuỗi ngày học đứt dù em đã học đủ.
+  //   .lt("current_index", nextIndex)  → chỉ nhận lượt tiến lên
+  //   .eq("status", "in_progress")     → completed/abandoned là trạng thái CUỐI
+  // (cột status là NOT NULL DEFAULT 'in_progress' nên .eq an toàn với luật NULL.)
+  const { data: daSua, error } = await sb.from("study_sessions").update({
     current_index: nextIndex, status: done ? "completed" : "in_progress",
     updated_at: new Date().toISOString()
-  }).eq("id", session.id);
+  }).eq("id", session.id).lt("current_index", nextIndex).eq("status", "in_progress").select("id");
   // ⚠️ GHI HỎNG THÌ KHÔNG ĐƯỢC ĐỔI TRẠNG THÁI TẠI CHỖ. Bản cũ vẫn gán
   // session.current_index rồi đi tiếp, nên trong máy em thì "đã sang câu sau"
   // còn trong kho vẫn là câu cũ. Nặng nhất là ở câu CUỐI: kho vẫn thấy "đang làm
   // dở" nên lượt đó không được tính là xong → đứt chuỗi dù đã học đủ.
   // Ném lỗi để màn hình làm bài giữ nguyên và em bấm lại được.
   if (error) throw new Error("Không lưu được tiến độ bài làm: " + error.message);
+  // Không khớp dòng nào = tab khác đã đi xa hơn hoặc đã đóng phiên. Không phải lỗi.
+  // Nhưng nếu đây là câu CUỐI thì vẫn phải chắc chắn phiên được đóng: tab kia có
+  // thể đã đẩy chỉ số lên mà chưa kịp ghi "xong".
+  if (done && !(daSua || []).length) {
+    const { error: e2 } = await sb.from("study_sessions")
+      .update({ status: "completed", updated_at: new Date().toISOString() })
+      .eq("id", session.id).eq("status", "in_progress");
+    if (e2) throw new Error("Không lưu được tiến độ bài làm: " + e2.message);
+  }
   session.current_index = nextIndex;
   if (done) session.status = "completed";
   return { done };

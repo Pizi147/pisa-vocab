@@ -1298,6 +1298,22 @@
       // đây nó lọt vào danh sách này và bị máy tự ghi thành "đã duyệt cho nghỉ".
       // Nghĩa là: em xin nghỉ, PG chưa hề bấm gì, mà bốn tuần sau máy tự đồng ý
       // hộ PG — đúng thứ PG nói là chỉ giáo viên mới được quyết.
+      // ---- CHƯA CHẠY V13? ----
+      // Hàm phien_ban_ghi_luot() chỉ ĐỌC, không ghi gì, nên hỏi thoải mái. Chưa
+      // chạy V13 thì máy chủ báo "không có hàm" và PG cần biết: hàm ghi cũ bỏ sót
+      // cột recover_stage, nghĩa là luật "tụt tạm rồi hồi phục" đang chạy nửa vời.
+      try {
+        const { data: ver, error: eVer } = await sb.rpc("phien_ban_ghi_luot");
+        const chuaCo = eVer && (eVer.code === "PGRST202"
+          || /Could not find the function|does not exist/i.test(eVer.message || ""));
+        if (chuaCo || (!eVer && Number(ver || 0) < 13))
+          push(1, "🧩", "canv13", "1",
+            `Chưa chạy <b>V13-MIGRATION-TOAN-VEN-HOC-TAP.sql</b> trên Supabase.
+             Web vẫn chạy đúng (tự lùi về cách ghi cũ), nhưng mỗi lượt trả lời tốn 3 lần đi mạng
+             thay vì 1. <span class="muted">Mở Supabase → SQL Editor → dán file đó → Run.</span>`,
+            null, null);
+      } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
+
       const dsChoNghi = (srsAll || []).filter(r =>
         !laDaRetire(r) && !laChoDuyet(r) && r.auto_qua_han
         && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);

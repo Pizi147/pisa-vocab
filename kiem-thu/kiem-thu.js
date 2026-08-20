@@ -310,7 +310,9 @@ let QCOUNT = 0;
 // ⚠️ MẶC ĐỊNH: máy chủ CHƯA có hàm ghi nguyên khối (chưa chạy V12) — đúng như kho
 // thật của PG lúc này. Nhờ vậy toàn bộ phép thử cũ chạy trên ĐƯỜNG LUI, và ta biết
 // chắc đường lui vẫn hoạt động. Phép thử nào cần đường mới thì bật RPC_BAT lên.
-let RPC_BAT = false;          // true = coi như đã chạy V12
+let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi nguyên khối
+// Phiên bản hàm trên máy chủ: 13 = đã chạy V13 · 12 = còn hàm cũ (bỏ sót recover_stage)
+let RPC_VER = 13;
 const RPC_GOI = [];           // ghi lại các lần gọi để phép thử soi
 const sbMock = {
   from: t => { QCOUNT++; return makeQuery(t); },
@@ -319,6 +321,8 @@ const sbMock = {
     if (!RPC_BAT)
       return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
+    // hàm CHỈ ĐỌC báo phiên bản (V13) — trang quản trị dùng để nhắc PG chạy migration
+    if (ten === "phien_ban_ghi_luot") return { data: RPC_VER, error: null };
     if (ten !== "ghi_luot_tra_loi")
       return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
     // Mô phỏng hàm SQL: ghi câu trả lời + bậc từ + tiến độ phiên, NGUYÊN KHỐI.
@@ -332,19 +336,27 @@ const sbMock = {
       session_id: args.p_session, exercise_kind: args.p_kind, result: args.p_result,
       is_first_of_day: dau, answered_at: new Date().toISOString() });
     if (dau && args.p_srs) {
+      // Hàm V12 KHÔNG có cột recover_stage trong lệnh ghi — bỏ nó ra để phép thử
+      // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
+      const gui = { ...args.p_srs };
+      if (RPC_VER < 13) delete gui.recover_stage;
       const cu = DB.srs_states.find(r => String(r.student_id) === String(args.p_student)
         && String(r.word_id) === String(args.p_word));
-      if (cu) Object.assign(cu, args.p_srs, { auto_qua_han: false });
+      if (cu) Object.assign(cu, gui, { auto_qua_han: false });
       else DB.srs_states.push({ id: "srsrpc" + DB.srs_states.length,
-        student_id: args.p_student, word_id: args.p_word, ...args.p_srs, auto_qua_han: false });
+        student_id: args.p_student, word_id: args.p_word, ...gui, auto_qua_han: false });
     }
     if (args.p_session != null) {
       const ss = DB.study_sessions.find(x => String(x.id) === String(args.p_session));
       if (!ss) return { data: null, error: { code: "P0001", message: "Không tìm thấy phiên làm bài" } };
       ss.current_index = Math.max(ss.current_index || 0, args.p_next_index);
-      ss.status = args.p_done ? "completed" : "in_progress";
+      // V13: completed/abandoned là trạng thái CUỐI. V12 ghi đè vô điều kiện.
+      if (RPC_VER >= 13) {
+        if (ss.status !== "completed" && ss.status !== "abandoned")
+          ss.status = args.p_done ? "completed" : "in_progress";
+      } else ss.status = args.p_done ? "completed" : "in_progress";
     }
-    return { data: { first_of_day: dau, persisted: true }, error: null };
+    return { data: { first_of_day: dau, persisted: true, v: RPC_VER }, error: null };
   }
 };
 
@@ -2033,6 +2045,24 @@ HARD.unref && HARD.unref();
     } finally { LOI_DOC.vocab_words = cu; DB.vocab_set_assignments.length = truocA; }
   });
 
+  await check("quản trị: chưa chạy V13 thì chuông phải nhắc, chạy rồi thì thôi", async () => {
+    // PG không có cách nào khác để biết máy chủ còn đang chạy hàm ghi cũ.
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 12;
+      await A.win.eval(`loadNotifications(true)`);
+      let keys = A.win.eval(`JSON.stringify(_notis.map(n => n.key))`);
+      if (!JSON.parse(keys).includes("canv13"))
+        return "máy chủ còn hàm cũ mà chuông không nhắc gì — PG không có cách nào biết";
+      RPC_VER = 13;
+      await A.win.eval(`loadNotifications(true)`);
+      keys = A.win.eval(`JSON.stringify(_notis.map(n => n.key))`);
+      if (JSON.parse(keys).includes("canv13"))
+        return "đã chạy V13 rồi mà vẫn nhắc — lời nhắc sai thì lần sau PG bỏ qua hết";
+      return true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
   await check("quản trị: máy KHÔNG được tự duyệt cho nghỉ từ em đang CHỜ DUYỆT", async () => {
     // Luật PG: chỉ giáo viên duyệt mới cho một từ nghỉ. Bộ lọc cũ chỉ loại từ ĐÃ
     // được duyệt (laDaRetire), nên từ em vừa xin nghỉ mà PG chưa trả lời vẫn lọt
@@ -2048,6 +2078,9 @@ HARD.unref && HARD.unref();
       { id: "arB", student_id: "s2", word_id: "w3", stage: 1, correct_days: 0, lapses: 0,
         is_retired: false, self_retired: false, auto_qua_han: true, next_review_date: xa });
     try {
+      // ⚠️ Xoá bộ đệm truy vấn: loadNotifications đọc srs_states qua cache 25 giây,
+      // nên nếu một phép thử khác vừa gọi nó thì dòng vừa thêm sẽ không được nhìn thấy.
+      await A.win.eval(`bustQueryCache()`);
       await A.win.eval(`loadNotifications(true)`);
       const a = DB.srs_states.find(x => x.id === "arA");
       if (a.self_retired !== true)
@@ -3306,6 +3339,185 @@ HARD.unref && HARD.unref();
     // và panel phải cung cấp cờ đó
     return /no: !!w\._srs\.auto_qua_han/.test(t)
       ? true : "panel không mang theo cờ auto_qua_han nên không biết từ nào đang nợ";
+  });
+
+  // ============================================================
+  // recover_stage — MỐC LEO LẠI BẬC CŨ (luật V8)
+  // ============================================================
+  await check("recover_stage phải được LƯU XUỐNG KHO (cả hai đường ghi)", async () => {
+    // Lỗi thật, sống từ V8: applyFirstOfDay() tính recover_stage nhưng bảng chép
+    // sang lệnh ghi lại bỏ quên cột đó, và hàm V12 trên máy chủ cũng không có nó.
+    // Nghĩa là luật "tụt tạm rồi hồi phục" chưa bao giờ chạy thật — em sai một câu
+    // ở bậc 4 là mất đường về bậc 4, phải leo lại từ đầu như luật cũ.
+    const chay = async (batRpc) => {
+      const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
+      DB.srs_states.push({ id: "rcS", student_id: "sRC", word_id: "w1", stage: 4,
+        correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+      const cu = RPC_BAT; RPC_BAT = batRpc;
+      try {
+        await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+          return recordAttempt("sRC", null, "w1", null, "mcq", "wrong"); })()`);
+        const r = DB.srs_states.find(x => x.id === "rcS");
+        if (r.stage !== 3) return `sai ở bậc 4 phải tụt còn 3, đang là ${r.stage}`;
+        if (r.recover_stage !== 4)
+          return `mốc leo lại KHÔNG được lưu (đang là ${JSON.stringify(r.recover_stage)}) — em mất đường về bậc 4`;
+        return true;
+      } finally { RPC_BAT = cu; DB.srs_states.length = truocS; DB.question_attempts.length = truocA; }
+    };
+    const a = await chay(false);
+    if (a !== true) return "đường ghi ba bước: " + a;
+    const b = await chay(true);
+    if (b !== true) return "hàm ghi nguyên khối: " + b;
+    return true;
+  });
+
+  await check("recover_stage phải được XOÁ khi đã leo về tới bậc cũ", async () => {
+    // Ghi được mốc mà không xoá được cũng hỏng y như nhau: lần sai sau đó sẽ tưởng
+    // em vẫn đang nợ bậc và tính leo về một chỗ không còn đúng nữa.
+    const chay = async (batRpc) => {
+      const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
+      DB.srs_states.push({ id: "rcX", student_id: "sRX", word_id: "w1", stage: 3,
+        correct_days: 6, lapses: 1, is_retired: false, self_retired: false, recover_stage: 4,
+        auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+      const cu = RPC_BAT; RPC_BAT = batRpc;
+      try {
+        await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+          return recordAttempt("sRX", null, "w1", null, "mcq", "correct"); })()`);
+        const r = DB.srs_states.find(x => x.id === "rcX");
+        if (r.stage !== 4) return `leo lại phải về bậc 4, đang là ${r.stage}`;
+        if (r.recover_stage != null)
+          return `về tới nơi rồi mà mốc vẫn còn ${r.recover_stage} — lần sai sau sẽ tính sai`;
+        return true;
+      } finally { RPC_BAT = cu; DB.srs_states.length = truocS; DB.question_attempts.length = truocA; }
+    };
+    const a = await chay(false);
+    if (a !== true) return "đường ghi ba bước: " + a;
+    const b = await chay(true);
+    if (b !== true) return "hàm ghi nguyên khối: " + b;
+    return true;
+  });
+
+  await check("máy chủ còn hàm CŨ (chưa chạy V13): phải tự nhận ra và vá lại recover_stage", async () => {
+    // Không được âm thầm dùng hàm cũ rồi mất cột. Web phải nhận ra, vá đúng cột
+    // bị thiếu cho lượt này, rồi từ lượt sau chuyển hẳn sang đường ghi ba bước.
+    const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
+    DB.srs_states.push({ id: "rcV", student_id: "sRV12", word_id: "w1", stage: 4,
+      correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    RPC_BAT = true; RPC_VER = 12;
+    try {
+      const r1 = await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+        const kq = await recordAttempt("sRV12", null, "w1", null, "mcq", "wrong");
+        return JSON.stringify({ thieu: thieuV13() });
+      })()`);
+      const r = DB.srs_states.find(x => x.id === "rcV");
+      if (r.recover_stage !== 4)
+        return `hàm cũ bỏ sót recover_stage và web KHÔNG vá lại (đang là ${JSON.stringify(r.recover_stage)})`;
+      if (JSON.parse(r1).thieu !== true)
+        return "không ghi nhận 'máy chủ còn hàm cũ' → trang quản trị không nhắc PG chạy V13";
+      // và KHÔNG được đẻ ra dòng câu trả lời thứ hai (hàm cũ đã ghi rồi)
+      const dem = DB.question_attempts.filter(x => String(x.student_id) === "sRV12").length;
+      if (dem !== 1) return `ghi ${dem} dòng câu trả lời cho một lượt — đang ghi trùng`;
+      return true;
+    } finally {
+      RPC_BAT = cuBat; RPC_VER = cuVer;
+      DB.srs_states.length = truocS; DB.question_attempts.length = truocA;
+    }
+  });
+
+  await check("vá lượt đầu ngày: phải chạy được cả khi từ CHƯA CÓ dòng srs", async () => {
+    // Điều kiện cũ có `stCu &&`, nên nhánh vá KHÔNG BAO GIỜ chạy cho đúng những từ
+    // hỏng nặng nhất: từ em học lần đầu, ghi được câu trả lời rồi rớt mạng đúng lúc
+    // ghi bậc. Từ đó kẹt ngoài lịch ôn, không có đường nào tự sửa.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    // đã có lượt đầu ngày HÔM NAY, nhưng KHÔNG có dòng srs nào
+    DB.question_attempts.push({ id: "vaN", student_id: "sVN", word_id: "w1",
+      session_id: null, exercise_kind: "mcq", result: "correct",
+      is_first_of_day: true, answered_at: new Date().toISOString() });
+    try {
+      await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+        return recordAttempt("sVN", null, "w1", null, "mcq", "correct"); })()`);
+      const r = DB.srs_states.find(x => String(x.student_id) === "sVN" && String(x.word_id) === "w1");
+      if (!r) return "không vá — từ vẫn nằm ngoài lịch ôn dù em đã trả lời đúng";
+      if ((r.stage || 0) < 1) return `vá rồi mà bậc vẫn ${r.stage}`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  await check("vá lượt đầu ngày: phải dùng kết quả của LƯỢT ĐẦU, không phải lượt vừa làm", async () => {
+    // Cảnh có thật: lượt đầu ngày em trả lời SAI (câu trả lời đã lưu, ghi bậc rớt
+    // mạng). Lát sau em làm lượt 2 và trả lời ĐÚNG. Bản cũ vá bằng kết quả "đúng"
+    // → lịch ghi thành "đúng ngay lượt đầu", bậc còn được NÂNG. Em sai mà thành
+    // đúng chỉ nhờ mạng chập chờn.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    DB.srs_states.push({ id: "vaK", student_id: "sVK", word_id: "w1", stage: 4,
+      correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+    DB.question_attempts.push({ id: "vaKa", student_id: "sVK", word_id: "w1",
+      session_id: null, exercise_kind: "mcq", result: "wrong",
+      is_first_of_day: true, answered_at: new Date().toISOString() });
+    try {
+      await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+        return recordAttempt("sVK", null, "w1", null, "mcq", "correct"); })()`);
+      const r = DB.srs_states.find(x => x.id === "vaK");
+      if (r.stage === 5) return "lượt đầu SAI mà bậc lại được NÂNG lên 5 — vá bằng kết quả lượt sau";
+      if (r.stage !== 3) return `lượt đầu sai ở bậc 4 phải còn bậc 3, đang là ${r.stage}`;
+      if (r.recover_stage !== 4) return "vá xong mà mất mốc leo lại";
+      if ((r.correct_days || 0) !== 6) return `cộng khống ngày đúng: ${r.correct_days}`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  // ============================================================
+  // TRẠNG THÁI PHIÊN CHỈ ĐI MỘT CHIỀU
+  // ============================================================
+  await check("phiên ĐÃ XONG không được lượt cũ mở lại thành 'đang làm dở'", async () => {
+    // Em mở hai tab. Tab A làm nốt câu cuối → phiên completed. Lượt của tab B về
+    // muộn mang done = false → bản cũ lật ngược phiên thành in_progress, lượt đó
+    // không được tính là xong và chuỗi ngày học đứt dù em đã học đủ.
+    const chay = async (batRpc) => {
+      const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
+      DB.study_sessions.push({ id: "ssM", student_id: "sSM", set_id: "set1", kind: "exercise",
+        mode: "mcq", round_no: 1, question_order: [{}, {}, {}], current_index: 3,
+        status: "completed", session_date: new Date().toISOString().slice(0, 10) });
+      const cu = RPC_BAT; RPC_BAT = batRpc;
+      try {
+        await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+          try { await recordAttempt("sSM", "ssM", "w2", null, "mcq", "correct", { nextIndex: 2, done: false }); }
+          catch (e) {}
+          try { await advanceSession({ id: "ssM", current_index: 1, question_order: [{},{},{}] }); }
+          catch (e) {}
+        })()`);
+        const ss = DB.study_sessions.find(x => x.id === "ssM");
+        if (ss.status !== "completed")
+          return `phiên đã xong bị mở lại thành "${ss.status}"`;
+        if (ss.current_index < 3)
+          return `chỉ số bài bị kéo lùi về ${ss.current_index} — em phải làm lại câu đã làm`;
+        return true;
+      } finally { RPC_BAT = cu; DB.study_sessions.length = truocS; DB.question_attempts.length = truocA; }
+    };
+    const a = await chay(false);
+    if (a !== true) return "đường ghi ba bước: " + a;
+    const b = await chay(true);
+    if (b !== true) return "hàm ghi nguyên khối: " + b;
+    return true;
+  });
+
+  await check("bấm Thoát muộn không được huỷ phiên VỪA HOÀN THÀNH", async () => {
+    const truocS = DB.study_sessions.length;
+    DB.study_sessions.push({ id: "ssC", student_id: "sSC", set_id: "set1", kind: "daily_review",
+      mode: "mcq", round_no: 1, question_order: [{}], current_index: 1,
+      status: "completed", session_date: new Date().toISOString().slice(0, 10) });
+    try {
+      await S.win.eval(`cancelSession("ssC")`);
+      const ss = DB.study_sessions.find(x => x.id === "ssC");
+      return ss.status === "completed"
+        ? true : `phiên đã xong bị đổi thành "${ss.status}" — buổi học đó coi như mất`;
+    } finally { DB.study_sessions.length = truocS; }
   });
 
   await check("BỎ QUA từ CHƯA HỌC = không làm gì, và KHÔNG chiếm suất lượt đầu ngày", async () => {
