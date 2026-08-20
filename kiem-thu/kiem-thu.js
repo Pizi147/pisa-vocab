@@ -2998,6 +2998,52 @@ HARD.unref && HARD.unref();
     }
   });
 
+  check("trang bộ từ phải trả lời được BAO GIỜ từ này mới được ôn", () => {
+    // PG hỏi 20/08/2026: "các từ ghi 'cần học sớm' bao giờ mới được học? đã vào
+    // danh sách chờ chưa?" — nhãn cũ không trả lời được câu nào. Ba tình huống
+    // khác hẳn nhau mà trông giống hệt nhau.
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const m = sach.match(/const oTrongBaiOn = new Set\(\);[\s\S]{0,600}/);
+    if (!m) return "trang bộ từ không dựng bảng tra 'từ nào đang trong bài ôn'";
+    if (!/curBuckets\.hoanLai/.test(m[0]))
+      return "không đọc danh sách xếp hàng (phần vượt trần) — em không biết từ có mất hay không";
+    if (!/\["od2", "od1", "today"\]/.test(m[0]))
+      return "chỉ đọc một mục, bỏ sót hai mục quá hạn";
+    // và phải THẬT SỰ hiện ba nhãn khác nhau
+    const kh = sach.match(/\$\{retired \? '<span class="badge">🚫 đã bỏ học[\s\S]{0,900}/);
+    if (!kh) return "không đọc được cột trạng thái của trang bộ từ";
+    for (const [dau, y] of [["có trong bài ôn hôm nay", "làm được ngay"],
+                            ["đang xếp hàng chờ ôn", "vượt trần, sẽ vào buổi sau"]])
+      if (!kh[0].includes(dau)) return `thiếu nhãn "${dau}" (${y})`;
+    // nhãn "xếp hàng" phải nói rõ là KHÔNG MẤT, nếu không em tưởng từ bị bỏ rơi
+    return /không mất đi đâu/.test(kh[0])
+      ? true : "nhãn xếp hàng không trấn an rằng từ không bị mất";
+  });
+
+  check("nút 'Bỏ qua 1 tuần' phải HỎI LẠI và bỏ qua từ đang nợ", () => {
+    // Nút này ghi đè lịch tự động mà không hỏi gì, không để lại dấu vết. Đúng thứ
+    // đã làm PG mất công lần ra vì sao một từ vừa trả lời SAI lại hẹn 5 ngày nữa
+    // — lịch tự động đáng lẽ hẹn lại ngay hôm sau.
+    const t = fs.readFileSync(path.join(APP, "admin.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function tdBoQua(");
+    if (i < 0) return "không đọc được tdBoQua";
+    const m = t.slice(i, t.indexOf("\n    }", i) + 6);
+    // phải là "KHÔNG đồng ý thì DỪNG", không phải chỉ có mặt chữ confirmBox
+    if (!/if \(!await confirmBox\(/.test(m))
+      return "vẫn dời lịch ngay khi bấm, không hỏi lại — ghi đè lịch tự động trong im lặng";
+    const iHoi = m.indexOf("confirmBox("), iGhi0 = m.indexOf("await sb.from");
+    if (iHoi < 0 || iGhi0 < 0 || iHoi > iGhi0) return "hỏi lại SAU khi đã ghi";
+    if (!/GHI ĐÈ/.test(m)) return "hộp hỏi lại không nói rõ là ghi đè lịch tự động";
+    // từ đang NỢ phải bị loại khỏi lệnh dời
+    if (!/\?\.no\)/.test(m))
+      return "không loại từ đang nợ — dời lịch cho chúng vô tác dụng, chỉ làm nhãn ngày nói sai";
+    const iLoc = m.indexOf("const ids = chon.filter"), iGhi = m.indexOf("await sb.from");
+    if (iLoc < 0 || iGhi < 0 || iLoc > iGhi) return "lọc từ đang nợ SAU khi đã ghi";
+    // và panel phải cung cấp cờ đó
+    return /no: !!w\._srs\.auto_qua_han/.test(t)
+      ? true : "panel không mang theo cờ auto_qua_han nên không biết từ nào đang nợ";
+  });
+
   check("BA trạng thái đọc bằng laChoDuyet / laDaRetire, kể cả dữ liệu CŨ", () => {
     const r = S.win.eval(`JSON.stringify({
       // dữ liệu MỚI: em đang xin
