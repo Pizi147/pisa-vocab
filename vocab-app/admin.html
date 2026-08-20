@@ -1872,7 +1872,10 @@
           const wd = wMap[w.word_id]; if (!wd) return;
           const bo = theoBo[wd.set_id] = theoBo[wd.set_id] || { setId: wd.set_id, tu: [] };
           bo.tu.push({ srsId: w._srs.id, wordId: wd.id, term: wd.term, ov: w._ov,
-                       bac: w._srs.stage ?? 0, hoi: w._srs.recover_stage || null });
+                       bac: w._srs.stage ?? 0, hoi: w._srs.recover_stage || null,
+                       // cần cho nút "Bỏ qua 1 tuần": với từ đang NỢ thì việc dời
+                       // lịch KHÔNG có tác dụng gì, chỉ làm nhãn ngày nói sai
+                       no: !!w._srs.auto_qua_han });
         });
         const dsBo = Object.values(theoBo).map(b => ({
           ...b,
@@ -2064,13 +2067,38 @@
     // nào ngoài chờ tới lượt — trần 50 từ mỗi buổi mới là thứ quyết định, không
     // phải ngày hẹn.
 
+    // ⏭ BỎ QUA 1 TUẦN — ĐẨY LỊCH ÔN, GHI ĐÈ LỊCH TỰ ĐỘNG.
+    //
+    // ⚠️ Nút này từng gây một chuyện khó lần ra (PG gặp 19-20/08/2026): bấm một
+    // cái là xong, không hỏi gì, không để lại dấu vết. Sau đó nhìn màn hình thấy
+    // "còn 5 ngày nữa mới ôn" cho một từ em vừa trả lời SAI, và không ai hiểu vì
+    // sao — lịch tự động đáng lẽ hẹn lại ngay HÔM SAU.
+    //
+    // Nay: hỏi lại, nói rõ hậu quả, và BỎ QUA những từ đang NỢ.
+    //
+    // Vì sao bỏ qua từ đang nợ: chúng bị kéo vào bài ôn MỖI NGÀY bất kể ngày hẹn
+    // (xem _quaHanBoGiao trong engine3). Dời lịch cho chúng KHÔNG có tác dụng gì
+    // ngoài việc làm nhãn ngày nói sai — đúng thứ đã làm PG rối.
     async function tdBoQua() {
-      const ids = [..._tdChon];
-      if (!ids.length) return toast("Chưa chọn từ nào", true);
+      const chon = [..._tdChon];
+      if (!chon.length) return toast("Chưa chọn từ nào", true);
+      const moiTu = new Map();
+      (_tonDong?.ems || []).forEach(em => em.bo.forEach(b => b.tu.forEach(t => moiTu.set(t.srsId, t))));
+      const no = chon.filter(id => moiTu.get(id)?.no);
+      const ids = chon.filter(id => !moiTu.get(id)?.no);
+      if (!ids.length)
+        return toast(`Cả ${no.length} từ đang chọn đều là từ NỢ — dời lịch không có tác dụng, chúng vẫn vào bài ôn mỗi ngày`, true);
+      if (!await confirmBox({
+        title: "⏭ Bỏ qua 1 tuần", okText: "Dời lịch",
+        message: `Đẩy lịch ôn của <b>${ids.length} từ</b> sang <b>${fmtDate(addDaysStr(7))}</b>.`,
+        note: `Việc này GHI ĐÈ lịch tự động. Từ em vừa trả lời sai đáng lẽ được hẹn lại ngay hôm sau — dời đi là em không gặp lại nó trong một tuần.`
+            + (no.length ? `<br><br>⚠️ ${no.length} từ đang NỢ (chưa trả lời lần nào) sẽ KHÔNG bị dời: chúng vào bài ôn mỗi ngày bất kể ngày hẹn, dời chỉ làm nhãn ngày nói sai.` : "")
+      })) return;
       const { error } = await sb.from("srs_states")
         .update({ next_review_date: addDaysStr(7) }).in("id", ids);
       if (error) return toast("Không lưu được: " + error.message, true);
-      toast(`Đã dời ${ids.length} từ sang tuần sau`);
+      toast(`Đã dời ${ids.length} từ sang tuần sau`
+            + (no.length ? ` · bỏ qua ${no.length} từ đang nợ` : ""));
       await tdLamMoiTaiCho();
     }
     // 🙋 DUYỆT BỎ TỪ — thôi hẳn, không đòi em học nữa.

@@ -1256,6 +1256,25 @@
           .filter(Boolean).join(" ").toLowerCase();
         return hay.includes(q);
       });
+      // ---- BAO GIỜ TỪ NÀY ĐƯỢC ÔN? ----
+      //
+      // PG hỏi 20/08/2026: "các từ ghi 'cần học sớm' bao giờ mới được học? đã được
+      // đưa vào danh sách chờ chưa?" — nhãn cũ không trả lời được câu nào.
+      //
+      // Có ba tình huống khác hẳn nhau, trước đây trông giống hệt nhau:
+      //   • đang NẰM TRONG bài ôn hôm nay  → làm được ngay bây giờ
+      //   • đang XẾP HÀNG (vượt trần 50 từ mỗi mục) → tự vào buổi sau, không mất
+      //   • chưa tới hạn                    → có ngày hẹn thật
+      //
+      // curBuckets đã được trang chủ nạp sẵn nên không tốn thêm vòng mạng nào.
+      // Chưa có thì bỏ qua, hiện như cũ — không chặn màn hình vì một nhãn phụ.
+      const oTrongBaiOn = new Set();
+      const oXepHang = new Set();
+      if (curBuckets) {
+        ["od2", "od1", "today"].forEach(k =>
+          (curBuckets[k] || []).forEach(x => x?.id && oTrongBaiOn.add(x.id)));
+        (curBuckets.hoanLai || []).forEach(x => x?.id && oXepHang.add(x.id));
+      }
       const swBody = words.map(w => {
         const st = w._srs;
         const pct = memoryPercentV3(cfg, st, w._fodResults, !!w._mark);
@@ -1281,7 +1300,11 @@
           <div class="w-state">
             ${retired ? '<span class="badge">🚫 đã bỏ học</span>'
               : (choDuyet ? '<span class="badge orange">⏳ chờ thầy/cô duyệt</span> ' : "")
-                + overdueBadge(st)
+                + (oTrongBaiOn.has(w.id)
+                    ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">📌 có trong bài ôn hôm nay</span>`
+                    : oXepHang.has(w.id)
+                      ? `<span class="badge" title="Mỗi mục chỉ lấy tối đa ${curBuckets?.cap || 50} từ một buổi cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">⏳ đang xếp hàng chờ ôn</span>`
+                      : overdueBadge(st))
                 + `<span class="badge ${looksMastered(pct) ? "green" : ""}">${stageLabel(st, !!w._mark, pct)}</span>`}
           </div>
           <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>

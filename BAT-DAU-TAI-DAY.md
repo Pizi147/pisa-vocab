@@ -663,6 +663,39 @@ trong khi **chính lúc đó** chúng đang nằm trong Ôn hôm nay. Nay hiện
 +7 ngày. Với từ đang nợ thì lệnh đó không có tác dụng gì lên bài ôn, chỉ làm nhãn
 nói sai.)
 
+### 6a-3c. "Bao giờ từ này được ôn?" — ba tình huống, đừng gộp
+
+Trang bộ từ của học sinh phân biệt **ba** thứ mà trước đây trông giống hệt nhau:
+
+| Nhãn | Nghĩa |
+|---|---|
+| 📌 **có trong bài ôn hôm nay** | Đang nằm trong `curBuckets` — vào Ôn tập là gặp ngay |
+| ⏳ **đang xếp hàng chờ ôn** | Nằm trong `curBuckets.hoanLai` — vượt trần 50 từ/mục, tự vào buổi gần nhất còn chỗ, **không mất đi đâu** |
+| 🗓 N ngày nữa ôn | Chưa tới hạn thật, có ngày hẹn thật |
+
+Dùng lại `curBuckets` mà trang chủ đã nạp nên **không tốn thêm vòng mạng**. Chưa có
+thì hiện như cũ, không chặn màn hình vì một nhãn phụ.
+
+### 6a-3d. Hai nút SỬA TAY lịch ôn — nguồn của mọi con số khó hiểu
+
+Chỉ có **hai** đường đẩy `next_review_date` ra tương lai ngoài thuật toán:
+
+| Nút (trang quản trị) | Làm gì |
+|---|---|
+| **⏭ Bỏ qua 1 tuần** (`tdBoQua`, panel từ quá hạn) | `+7 ngày` |
+| **📅 Hẹn ngày ôn** (`doBulkSchedule`) | Đặt đúng ngày PG chọn |
+
+⚠️ Cả hai **ghi đè lịch tự động** và **không để lại dấu vết**. PG mất công lần ra
+20/08/2026: một từ vừa trả lời **sai** lại hẹn 5 ngày nữa, trong khi lịch tự động luôn
+hẹn lại **ngay hôm sau** khi sai.
+
+Nay `tdBoQua` **hỏi lại** và nói rõ hậu quả, đồng thời **bỏ qua từ đang NỢ**
+(`auto_qua_han`) — với chúng việc dời lịch không có tác dụng gì (vẫn vào bài ôn mỗi
+ngày), chỉ làm nhãn ngày nói sai.
+
+**Gặp con số khó hiểu thì chạy `TRA-CUU-MOT-TU.sql`** (chỉ đọc, sửa hai dòng đầu). Nó
+so ngày hẹn thật với ngày mà lịch tự động sẽ đặt, và nói thẳng nếu lệch nhau.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.
