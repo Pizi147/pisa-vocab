@@ -663,30 +663,47 @@ trong khi **chính lúc đó** chúng đang nằm trong Ôn hôm nay. Nay hiện
 +7 ngày. Với từ đang nợ thì lệnh đó không có tác dụng gì lên bài ôn, chỉ làm nhãn
 nói sai.)
 
-### 6a-3bis. BỎ QUA = KHÔNG LÀM GÌ (PG chốt 20/08/2026)
+### 6a-3bis. BỎ QUA = TRẢ LỜI SAI, nhưng không bao giờ thành "đã học" (PG chốt 20/08/2026)
 
-| Kết quả | Tính là đã học? | Lịch ôn |
+| Kết quả | Tính là XONG cho hạn nộp? | Lịch ôn |
 |---|---|---|
 | Đúng | ✅ | Theo SRS |
-| **Sai** | ✅ *(em có cố gắng)* | Theo SRS — gặp lại ngay hôm sau |
-| **Bỏ qua** | ❌ **coi như không làm gì** | **Không đổi gì cả** |
+| **Sai** | ✅ *(chỉ cần TRẢ LỜI, không cần đúng)* | Theo SRS — gặp lại ngay hôm sau |
+| **Bỏ qua** — từ đã học (bậc ≥ 1) | ❌ *(vốn đã xong từ trước)* | **Y như trả lời sai**: tụt 1 bậc, hẹn lại ngay hôm sau, mức nhớ giảm |
+| **Bỏ qua** — từ chưa học (bậc 0) hoặc từ **đang nợ** | ❌ | **Không đổi gì cả** |
 
-**Lỗi đã sửa:** bỏ qua từng bị tính y như trả lời sai → bậc nhảy 0 → 1. Mà
-`stage >= 1` chính là điều kiện tính XONG cho hạn nộp. Nghĩa là em bấm **"bỏ qua"
-hết cả bộ 50 từ trong hai phút** là bộ đó hiện **đã hoàn thành đúng hạn**.
+**Luật một câu:** bỏ qua = trả lời sai, **nhưng bỏ qua không bao giờ được biến một
+từ CHƯA HỌC thành ĐÃ HỌC.** Hàm quyết định: `boQuaTinhLaSai(st)` trong `engine3.js`
+— đúng một dòng: `(st?.stage || 0) >= 1 && !st?.auto_qua_han`.
 
-Tìm ra từ dữ liệu thật của em Phong Test: từ `sensible` chỉ có **đúng một lượt** là
-`skipped`, `correct_days = 0`, vậy mà bậc = 1 và bộ tính là xong.
+**Vì sao cần ngoại lệ đó:** điều kiện tính XONG cho hạn nộp là `stage >= 1` và
+không mang cờ `auto_qua_han`. Nếu bỏ qua chạy luật sai như mọi lượt khác thì từ bậc
+0 nhảy lên bậc 1 — em bấm **"bỏ qua" hết cả bộ 50 từ trong hai phút** là bộ đó hiện
+**đã hoàn thành đúng hạn**. Tìm ra từ dữ liệu thật của em Phong Test: từ `sensible`
+chỉ có **đúng một lượt** là `skipped`, `correct_days = 0`, vậy mà bậc = 1.
 
-⚠️ **CHỖ TINH TẾ NHẤT: lượt bỏ qua PHẢI ghi `is_first_of_day = false`.**
+Hai loại từ chưa được tính là đã học, nên bỏ qua phải không đụng tới:
+
+* **bậc 0** — em chưa từng trả lời từ này lần nào;
+* **`auto_qua_han = true`** — máy tự đẩy lên bậc 1 vì bộ giao quá hạn, em vẫn chưa
+  trả lời lần nào. Cờ này là thứ **duy nhất** giữ cho từ vẫn tính là chưa xong, mà
+  **cả hàm máy chủ V12 lẫn đường lui đều đặt `auto_qua_han = false`** khi ghi bậc.
+  Cho lượt bỏ qua đi tiếp xuống đó là xoá cờ = từ thành "đã học xong" ngay lập tức.
+
+⚠️ **CHỖ TINH TẾ NHẤT: hai loại trên PHẢI ghi `is_first_of_day = false`.**
 
 Suất "lượt đầu ngày" của mỗi từ mỗi ngày **chỉ có một** (ràng buộc chống trùng dưới
-kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại không đổi gì, thì lát sau em quay lại
-trả lời **đúng** cũng vô ích: lượt đó bị tính là lượt 2, không đổi lịch ôn, và từ
-**vĩnh viễn không vào được lịch**. Có test canh riêng chuyện này.
+kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại không đổi gì, thì lát sau em bấm
+**"Làm lượt tiếp (chỉ câu sai/bỏ qua)"** và trả lời **đúng** cũng vô ích: lượt đó bị
+tính là lượt 2, không đổi lịch ôn, và từ **vĩnh viễn không vào được lịch**.
 
-Bỏ qua cũng **không** tính vào "từ mới học hôm nay" (mốc 45/60) — lướt bỏ qua 50 từ
-rồi bị báo "hôm nay học nhiều rồi đó" là vô lý.
+Ngược lại, bỏ qua từ **đã học** thì **bắt buộc phải** chiếm suất — không chiếm thì
+bấm bỏ qua 5 lần liền là tụt 5 bậc trong một buổi. Cả hai chiều đều có test canh.
+
+Bỏ qua cũng **không** tính vào "từ mới học hôm nay" (mốc 45/60). Bẫy ở đây: dòng bậc
+1 do thầy/cô tự tay **"➕ Giao thêm từ"** tạo ra chưa có `last_result_date`, nên lượt
+bỏ qua trên dòng đó thoả đúng điều kiện đếm "từ mới" — phải chặn riêng bằng
+`laTraLoiThat` trong `recordAttempt`.
 
 ⚠️ **Dữ liệu CŨ không tự sửa.** Những từ đã bị đẩy lên bậc 1 do bỏ qua trước ngày
 20/08/2026 vẫn đang tính là xong. Chạy `TRA-CUU-MOT-TU.sql` để soi từng từ; muốn dọn

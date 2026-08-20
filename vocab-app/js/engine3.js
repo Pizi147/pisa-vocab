@@ -365,7 +365,8 @@ function laDaRetire(st) {
 // HOÀN THÀNH BỘ TỪ ĐƯỢC GIAO CÓ HẠN
 // ============================================================
 // Một từ tính là XONG cho mục đích deadline khi học sinh đã ĐƯA ĐƯỢC NÓ VÀO
-// LỊCH ÔN — tức trả lời đúng ít nhất 1 lần ở lượt đầu ngày (stage >= 1).
+// LỊCH ÔN — tức đã TRẢ LỜI ít nhất 1 lần ở lượt đầu ngày, đúng hay sai đều được
+// (stage >= 1). Bấm "Bỏ qua" thì không tính — xem boQuaTinhLaSai().
 // CỐ Ý KHÔNG đòi "đã thuộc" (bậc 5 + đủ số ngày đúng): đạt bậc 5 cần hàng
 // tháng theo lịch spaced repetition, không deadline nào trong lớp đạt nổi.
 // Từ học sinh tự xin bỏ mà giáo viên CHƯA duyệt thì vẫn tính là chưa xong.
@@ -390,6 +391,33 @@ function isWordDoneForDeadline(st) {
   // Ngoại lệ hẹp nhất có thể: chỉ dòng mang cờ. Mọi dòng khác giữ nguyên luật cũ.
   if (st.auto_qua_han) return false;
   return (st.stage || 0) >= 1;
+}
+
+// ============================================================
+// BẤM "BỎ QUA" CÓ BỊ TÍNH LÀ TRẢ LỜI SAI KHÔNG?  (PG chốt 20/08/2026)
+// ============================================================
+// LUẬT MỘT CÂU: bỏ qua = trả lời sai, NHƯNG bỏ qua không bao giờ được biến một
+// từ CHƯA HỌC thành ĐÃ HỌC.
+//
+// Vì sao phải có ngoại lệ đó: điều kiện tính XONG cho hạn nộp là "bậc >= 1 và
+// không phải từ máy đẩy". Nếu bỏ qua cũng chạy luật sai như mọi lượt khác thì từ
+// bậc 0 sẽ nhảy lên bậc 1 — nghĩa là em bấm bỏ qua hết cả bộ 50 từ trong hai
+// phút là bộ đó hiện "đã hoàn thành đúng hạn". Đúng chuyện đã xảy ra với từ
+// "sensible" của em Phong Test ngày 17/08/2026.
+//
+// Hai loại từ CHƯA được tính là đã học, nên bỏ qua phải không đụng tới:
+//    • bậc 0                : em chưa từng trả lời từ này lần nào
+//    • auto_qua_han = true  : máy tự đẩy lên bậc 1 vì bộ giao quá hạn, em vẫn
+//                             chưa trả lời lần nào (xem isWordDoneForDeadline)
+// Với hai loại đó, bỏ qua = KHÔNG LÀM GÌ, và lượt bỏ qua cũng không được chiếm
+// suất "lượt đầu ngày" — để lát sau em quay lại trả lời thật thì lượt ấy vẫn là
+// lượt đầu ngày và vẫn đưa được từ vào lịch ôn.
+//
+// Còn từ em ĐÃ thật sự học (bậc >= 1) thì bỏ qua tính là sai đủ đường: tụt bậc,
+// hẹn gặp lại ngay hôm sau, mức nhớ giảm. Ở đó bỏ qua không tạo ra kẽ hở nào —
+// từ vốn đã "xong" rồi — nên không cần ngoại lệ.
+function boQuaTinhLaSai(st) {
+  return (st?.stage || 0) >= 1 && !st?.auto_qua_han;
 }
 
 // hasFcMark: học sinh đã tự đánh giá từ này trên flashcard (dù chỉ 1 lần)
@@ -1026,32 +1054,6 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   };
 
   // ============================================================
-  // BỎ QUA = KHÔNG LÀM GÌ  (PG chốt 20/08/2026)
-  // ============================================================
-  // ⚠️ TRƯỚC ĐÂY BỎ QUA BỊ TÍNH NHƯ TRẢ LỜI SAI. Hậu quả: từ bậc 0 nhảy lên bậc 1,
-  // mà "bậc >= 1" chính là điều kiện tính XONG cho hạn nộp. Nghĩa là em bấm "bỏ
-  // qua" hết cả bộ 50 từ trong hai phút là bộ đó hiện ĐÃ HOÀN THÀNH ĐÚNG HẠN.
-  // Đúng chuyện đã xảy ra với từ "sensible" của em Phong Test (17/08/2026).
-  //
-  // PG chốt: bỏ qua thì coi như KHÔNG LÀM GÌ. Trả lời sai vẫn tính là đã học và
-  // vẫn theo đúng luật SRS như cũ — em có cố gắng thì được ghi nhận.
-  //
-  // ⚠️ VÀ PHẢI GHI is_first_of_day = false.
-  //
-  // Đây là chỗ tinh tế nhất. Suất "lượt đầu ngày" của mỗi từ mỗi ngày CHỈ CÓ MỘT
-  // (ràng buộc chống trùng dưới kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại
-  // không đổi gì, thì lát sau em quay lại trả lời ĐÚNG cũng vô ích: lượt đó bị
-  // tính là lượt 2, không đổi lịch ôn, và từ VĨNH VIỄN không vào được lịch.
-  // Bỏ qua không chiếm suất thì lần trả lời thật sau đó mới là lượt đầu ngày.
-  if (result === "skipped") {
-    const { error: eBq } = await sb.from("question_attempts")
-      .insert({ ...row, is_first_of_day: false });
-    // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
-    if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
-    return { tuMoi: false, daGhiChac: true, phienDaTien: false };
-  }
-
-  // ============================================================
   // ĐỌC TRẠNG THÁI HIỆN TẠI RỒI TÍNH BẬC MỚI (một nguồn duy nhất)
   // ============================================================
   // ⚠️ applyFirstOfDay() VẪN LÀ NƠI DUY NHẤT tính lịch ôn. Hàm trên máy chủ (V12)
@@ -1061,9 +1063,36 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
   if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + eDoc.message);
   const st = stCu || { student_id: studentId, word_id: wordId, stage: 0, correct_days: 0, lapses: 0 };
+
+  // ============================================================
+  // BỎ QUA VỚI TỪ CHƯA HỌC = KHÔNG LÀM GÌ  (PG chốt 20/08/2026)
+  // ============================================================
+  // Bỏ qua nói chung TÍNH LÀ TRẢ LỜI SAI (chạy thẳng xuống dưới như mọi lượt).
+  // Riêng từ em chưa thật sự học thì không — xem boQuaTinhLaSai() để biết vì sao.
+  //
+  // ⚠️ VÀ PHẢI GHI is_first_of_day = false.
+  //
+  // Đây là chỗ tinh tế nhất. Suất "lượt đầu ngày" của mỗi từ mỗi ngày CHỈ CÓ MỘT
+  // (ràng buộc chống trùng dưới kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại
+  // không đổi gì, thì lát sau em bấm "Làm lượt tiếp (chỉ câu sai/bỏ qua)" và trả
+  // lời ĐÚNG cũng vô ích: lượt đó bị tính là lượt 2, không đổi lịch ôn, và từ
+  // VĨNH VIỄN không vào được lịch dù em đã trả lời đúng.
+  // Bỏ qua không chiếm suất thì lần trả lời thật sau đó mới là lượt đầu ngày.
+  if (result === "skipped" && !boQuaTinhLaSai(stCu)) {
+    const { error: eBq } = await sb.from("question_attempts")
+      .insert({ ...row, is_first_of_day: false });
+    // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
+    if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
+    return { tuMoi: false, daGhiChac: true, phienDaTien: false };
+  }
   // ⚠️ ĐỌC TRƯỚC KHI GHI ĐÈ. last_result_date rỗng nghĩa là từ này CHƯA TỪNG được
   // trả lời lần nào — dùng để đếm "từ mới học trong tuần" (mốc 45/60).
   const chuaTungTraLoi = !st.last_result_date;
+  // ⚠️ Xuống được tới đây mà là lượt BỎ QUA thì từ đang ở bậc >= 1 rồi. Nhưng dòng
+  // bậc 1 do thầy/cô tự tay "➕ Giao thêm từ" tạo ra lại CHƯA có last_result_date,
+  // nên nếu không chặn ở đây, một cái bấm bỏ qua sẽ được cộng vào mốc "từ mới học
+  // hôm nay" — em lướt bỏ qua cả bộ là báo đã học 50 từ mới.
+  const laTraLoiThat = result !== "skipped";
   const upd = applyFirstOfDay(cfg, st, result === "correct");
   const srsMoi = {
     stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
@@ -1075,7 +1104,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien);
   if (kq) {
-    return { tuMoi: kq.first_of_day && chuaTungTraLoi && (upd.stage || 0) >= 1,
+    return { tuMoi: laTraLoiThat && kq.first_of_day && chuaTungTraLoi && (upd.stage || 0) >= 1,
              daGhiChac: true, phienDaTien: !!tienDoPhien };
   }
 
@@ -1122,7 +1151,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   if (eSrs) throw new Error("Không lưu được tiến độ của từ: " + eSrs.message);
   // Chỉ tính là "vừa học xong một từ mới" khi từ THẬT SỰ lên bậc ≥ 1. Trả lời sai
   // lần đầu thì bậc vẫn 0 — em chưa học được từ nào cả, không được cộng vào mốc.
-  return { tuMoi: !canVa && chuaTungTraLoi && (upd.stage || 0) >= 1,
+  return { tuMoi: laTraLoiThat && !canVa && chuaTungTraLoi && (upd.stage || 0) >= 1,
            daGhiChac: true, phienDaTien: false };
 }
 

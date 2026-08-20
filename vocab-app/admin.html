@@ -381,26 +381,16 @@
 
       <details class="card">
         <summary style="cursor:pointer"><b>📥 Nhập hàng loạt</b> <span class="muted" style="font-size:.85rem">dán hàng trăm dòng một lúc</span></summary>
-        <p class="muted" style="margin-top:12px">Nhận <b>cả hai kiểu</b>, tự nhận diện từng dòng — cứ dán vào là được:</p>
-        <div class="grid cols2" style="gap:10px;margin-bottom:10px">
-          <div class="card" style="margin:0;padding:12px 14px;background:var(--bg2)">
-            <b style="font-size:.9rem">📋 Dán từ Excel / Google Sheets</b>
-            <p class="muted" style="margin:4px 0 0;font-size:.82rem">Bôi đen các ô trong bảng rồi Ctrl+C, dán thẳng vào đây.
-              Thứ tự cột: <code>Từ · Từ loại · Nghĩa · Đồng nghĩa · Ví dụ</code>. Dòng tiêu đề tự bỏ qua.</p>
-          </div>
-          <div class="card" style="margin:0;padding:12px 14px;background:var(--bg2)">
-            <b style="font-size:.9rem">✍️ Gõ tay kiểu cũ</b>
-            <p class="muted" style="margin:4px 0 0;font-size:.82rem">Mỗi dòng:
-              <code>từ | từ loại | nghĩa | đồng nghĩa (phẩy) | ví dụ</code></p>
-          </div>
-        </div>
-        <div class="card" style="margin:0 0 10px;padding:12px 14px;background:var(--bg2)">
-          <b style="font-size:.9rem">➕ Kèm luôn câu luyện tập</b>
-          <p class="muted" style="margin:4px 0 0;font-size:.82rem">Dòng bắt đầu bằng <code>&gt;</code> là câu luyện tập của
-            <b>nghĩa ngay phía trên</b> — nhập một lần là xong cả từ, nghĩa và câu, không phải sang tab Ngân hàng câu nữa.
-            Bọc chỗ trống trong <code>**...**</code>; không bọc thì hệ thống tự dò dạng chia của từ.</p>
-        </div>
-        <p class="muted" style="margin:0 0 6px;font-size:.83rem">Một từ nhiều nghĩa → lặp lại từ ở nhiều dòng. Phiên âm tự điền sau khi nhập.</p>
+        <!-- Gộp 3 thẻ hướng dẫn thành một danh sách gọn (PG 20/08/2026): phần này
+             chiếm gần nửa màn hình mà chỉ để đọc một lần, đẩy ô dán xuống dưới nếp gấp. -->
+        <ul class="muted" style="margin:10px 0;padding-left:20px;font-size:.83rem;line-height:1.7">
+          <li>📋 <b>Dán từ Excel / Sheets</b> — bôi đen ô rồi Ctrl+C. Cột theo thứ tự
+            <code>Từ · Từ loại · Nghĩa · Đồng nghĩa · Ví dụ</code>, dòng tiêu đề tự bỏ qua.</li>
+          <li>✍️ <b>Gõ tay</b> — <code>từ | từ loại | nghĩa | đồng nghĩa (phẩy) | ví dụ</code></li>
+          <li>➕ <b>Kèm câu luyện tập</b> — dòng bắt đầu bằng <code>&gt;</code> là câu của <b>nghĩa ngay phía trên</b>.
+            Bọc chỗ trống trong <code>**...**</code>; không bọc thì tự dò dạng chia của từ.</li>
+          <li>Một từ nhiều nghĩa → lặp lại từ ở nhiều dòng. Phiên âm tự điền sau khi nhập.</li>
+        </ul>
         <textarea id="bulk-input" placeholder="Dán từ Excel:&#10;environment&#9;noun&#9;môi trường&#9;surroundings, habitat&#9;We must protect the environment.&#10;&#10;Hoặc gõ tay:&#10;environment | noun | môi trường | surroundings, habitat | We must protect the environment.&#10;&#10;Kèm câu luyện tập cho từng nghĩa:&#10;attack | n | cuộc tấn công | assault | The attack failed.&#10;&gt; The **attack** on the city failed completely.&#10;attack | v | tấn công | assail | They attacked at dawn.&#10;&gt; The army will **attack** at dawn."></textarea>
         <button onclick="bulkImport()">Nhập</button>
         <button class="btn-ghost" onclick="previewBulkImport()">👁 Xem trước</button>
@@ -480,7 +470,7 @@
           <div class="cfg-item"><label>Số ngày-đúng để "Đã thuộc" (4)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-mastery" type="number" min="1" max="20">
             <div class="cfg-help">Một từ chỉ được gắn nhãn <b>Đã thuộc</b> khi vừa đạt bậc 5, vừa có đủ số <b>ngày trả lời đúng</b> này. Ví dụ để 4: học sinh phải đúng ở lần đầu ngày trong 4 ngày khác nhau. Đặt cao hơn = tiêu chuẩn chặt hơn, số "đã thuộc" trên báo cáo sẽ giảm.
-            <br><br><b>Lưu ý:</b> "Đã thuộc" <b>không</b> phải điều kiện để hoàn thành bộ từ có deadline. Bộ giao được coi là xong khi học sinh đã <b>học</b> hết các từ (mỗi từ trả lời đúng ít nhất 1 lần ở lượt đầu ngày, tức đã vào lịch ôn) — vì đạt bậc 5 cần hàng tháng, không deadline nào đạt nổi.</div></div>
+            <br><br><b>Lưu ý:</b> "Đã thuộc" <b>không</b> phải điều kiện để hoàn thành bộ từ có deadline. Bộ giao được coi là xong khi học sinh đã <b>học</b> hết các từ — mỗi từ chỉ cần <b>trả lời</b> ít nhất 1 lần ở lượt đầu ngày, đúng hay sai đều được (em có cố gắng thì được ghi nhận). Bấm <b>Bỏ qua</b> thì <b>không</b> tính, nên không thể lướt bỏ qua cả bộ cho xong hạn. Cố ý không đòi "đã thuộc" vì đạt bậc 5 cần hàng tháng, không deadline nào đạt nổi.</div></div>
 
           <div class="cfg-item"><label>Hệ số rút ngắn khi hay quên (0.7)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lapsefactor" type="number" step="0.05" min="0.1" max="1">
