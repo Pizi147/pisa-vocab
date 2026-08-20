@@ -2012,6 +2012,17 @@
           <button onclick="openSet(curSetId)">Xem danh sách từ</button>
         </div>`;
     }
+    async function boQuaCauHong(item) {
+      console.warn("Câu hỏng, bỏ qua:", item);
+      await ghiTuHongVaoPhien(curSession, item.word_id, item.term);
+      bangCanhBao("cau-hong",
+        "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
+        + "Buổi ôn này vẫn chưa tính là xong cho tới khi có nội dung.");
+      try { await advanceSession(curSession); }
+      catch (e) { console.warn("bỏ câu hỏng:", e?.message || e); curSession.current_index++; }
+      renderQuestion();
+    }
+
     function renderQuestion() {
       const items = curSession.question_order;
       const i = curSession.current_index;
@@ -2039,13 +2050,14 @@
       // synonym_type) — khác nhau chỉ ở dòng đề, xử lý bên trong hàm đó.
       if (loai === "typing") return renderTypingQuestion(item);
       if (loai === "listen" || item.kind === "listen_type") return renderListenQuestion(item);
-      // Lưới an toàn: câu trắc nghiệm mà thiếu phương án thì BỎ QUA nó, đừng để
-      // một câu hỏng làm chết cả buổi học của em.
-      if (!Array.isArray(item.options) || !item.options.length) {
-        console.warn("Câu thiếu phương án, bỏ qua:", item);
-        curSession.current_index++;
-        return renderQuestion();
-      }
+      // ⚠️ CÂU HỎNG: BỎ QUA ĐƯỢC, NHƯNG PHẢI GHI XUỐNG KHO.
+      //
+      // Bản cũ chỉ tăng curSession.current_index trong máy rồi đi tiếp. Kho vẫn
+      // nghĩ em đang ở câu cũ, nên lượt này có thể không bao giờ được tính là
+      // hoàn tất, và từ hỏng lặng lẽ biến khỏi buổi học mà mục vẫn tính là XONG.
+      // Nay: đẩy tiến độ THẬT, ghi tên từ vào phiên để mục giữ trạng thái chưa
+      // xong, và nói cho em biết.
+      if (!boPhuongAnHopLe(item.options, item.correct)) return boQuaCauHong(item);
       let promptHtml;
       // Từ đa nghĩa đã có loại từ ghi ngay trong ngoặc — vậy là đủ, không cần nhắc thêm.
       if (item.kind === "cloze_mc") promptHtml = `<p style="font-size:1.12rem">${esc(item.prompt)}</p><p class="muted">Chọn từ đúng cho chỗ trống:</p>`;
@@ -2347,9 +2359,14 @@
         if (mistakes[key]) perWord[p.word_id] = "wrong";
         else if (perWord[p.word_id] !== "wrong") perWord[p.word_id] = "correct";
       });
+      // ⚠️ soTuMoi phải đi tiếp vào mốc từ mới trong tuần, y như mọi dạng bài khác.
+      // Một câu nối từ ghi kết quả cho 4-5 từ cùng lúc, nên bỏ qua nó là mốc 45/60
+      // đếm hụt hẳn — em học nhiều mà hộp nhắc không bao giờ bật.
+      let kqNoi;
       try {
-        await submitMatchingGroup(student.id, curSession, item, perWord);
+        kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
       } catch (e) { toast("Lỗi lưu: " + e.message, true); return; }
+      if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);
     }
     let answering = false;

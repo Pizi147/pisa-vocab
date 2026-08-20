@@ -2539,13 +2539,26 @@ HARD.unref && HARD.unref();
                   content:{ sentence:"Animals must adapt to survive.", answer:"adapt" } }],
     word_senses: [{ id:"dT", word_id:"wT", part_of_speech:"verb", definition:"thích nghi",
                     sort_order:0, word_synonyms:[{ synonym_text:"adjust" }] }] }`;
+  // ⚠️ PHẢI CÓ BẠN BÈ trong danh sách từ. Câu trắc nghiệm cần ít nhất 2 phương án
+  // KHÁC NHAU; đưa mỗi một từ vào thì bộ phương án chỉ còn đúng đáp án, và câu đó
+  // (đúng ra) phải bị loại. Phép thử cũ chạy với đúng một từ nên vẫn xanh dù web
+  // đang dựng ra câu trắc nghiệm chỉ có MỘT lựa chọn.
+  const banBe = `[
+    { id:"wB1", term:"deplete", word_senses:[{ id:"dB1", word_id:"wB1", part_of_speech:"verb",
+        definition:"làm cạn kiệt", sort_order:0, word_synonyms:[{ synonym_text:"exhaust" }] }] },
+    { id:"wB2", term:"arid", word_senses:[{ id:"dB2", word_id:"wB2", part_of_speech:"adj",
+        definition:"khô cằn", sort_order:0, word_synonyms:[{ synonym_text:"dry" }] }] },
+    { id:"wB3", term:"assault", word_senses:[{ id:"dB3", word_id:"wB3", part_of_speech:"noun",
+        definition:"cuộc tấn công", sort_order:0, word_synonyms:[{ synonym_text:"attack" }] }] }
+  ]`;
   const dangSinhRa = (stage, fod) => S.win.eval(`(function(){
     const cfg = V3_CONFIG || V3_DEFAULTS;
     const w = ${tuThu(stage, fod)};
+    const ds = [w, ...${banBe}];
     const ra = new Set();
     // chạy nhiều lần vì thứ tự dạng được xáo trộn ngẫu nhiên
     for (let i = 0; i < 60; i++)
-      buildReviewItems(w, [w], {}, cfg, 3).forEach(it => ra.add(it.kind));
+      buildReviewItems(w, ds, {}, cfg, 3).forEach(it => ra.add(it.kind));
     return [...ra].join(",");
   })()`);
 
@@ -2655,19 +2668,44 @@ HARD.unref && HARD.unref();
     if (!r.coONhap) return "không vẽ được màn hình nhập cho câu tự gõ trong bài ôn";
     return /quá hạn 2 ngày/i.test(r.nhan) ? true : "nhãn phiên sai: " + r.nhan;
   });
-  check("ôn tập: câu trắc nghiệm thiếu phương án thì BỎ QUA, không làm chết cả buổi", () => {
-    const r = S.win.eval(`(function(){
-      switchView("session");
-      const hong = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"x ___ y" };  // thiếu options
-      const tot  = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
-                     options:["declare","deny","delay","depart"], correct:0 };
-      curSession = { id:"sess-h", question_order:[hong, tot], current_index:0,
-                     mode:"od1", kind:"daily_review", round_no:1 };
-      try { renderQuestion(); } catch (e) { return { loi: String(e.message || e) }; }
-      return { soNut: document.querySelectorAll(".choice").length, viTri: curSession.current_index };
-    })()`);
-    if (r.loi) return "vẫn nổ: " + r.loi;
-    return r.soNut === 4 && r.viTri === 1 ? true : `nhảy tới câu ${r.viTri}, vẽ ${r.soNut} phương án`;
+  await check("ôn tập: câu hỏng thì bỏ qua ĐƯỢC, nhưng phải ghi tiến độ xuống kho", async () => {
+    // Bản cũ chỉ tăng chỉ số trong máy rồi đi tiếp: kho vẫn nghĩ em đang ở câu cũ,
+    // nên lượt này có thể không bao giờ được tính là hoàn tất — và từ hỏng lặng lẽ
+    // biến khỏi buổi học trong khi mục vẫn được tính là XONG.
+    const truocS = DB.study_sessions.length;
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.study_sessions.push({ id: "sessH", student_id: "s1", kind: "daily_review", mode: "od1",
+      round_no: 1, status: "in_progress", session_date: ngay, created_at: new Date().toISOString(),
+      question_order: [{}, {}], current_index: 0, state: { bucket: "od1" } });
+    try {
+      const r = await S.win.eval(`(async function(){
+        switchView("session");
+        const hong = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"x ___ y" };  // thiếu options
+        const tot  = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
+                       options:["declare","deny","delay","depart"], correct:0 };
+        curSession = { id:"sessH", question_order:[hong, tot], current_index:0,
+                       mode:"od1", kind:"daily_review", round_no:1, state:{ bucket:"od1" } };
+        try { renderQuestion(); } catch (e) { return JSON.stringify({ loi: String(e.message || e) }); }
+        await new Promise(r => setTimeout(r, 30));      // chờ lượt ghi tiến độ
+        return JSON.stringify({ soNut: document.querySelectorAll(".choice").length,
+                                viTri: curSession.current_index,
+                                canhBao: !!document.querySelector('[data-cb="cau-hong"]') });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.loi) return "vẫn nổ: " + o.loi;
+      if (o.soNut !== 4 || o.viTri !== 1) return `nhảy tới câu ${o.viTri}, vẽ ${o.soNut} phương án`;
+      const ss = DB.study_sessions.find(x => x.id === "sessH");
+      if ((ss.current_index || 0) < 1)
+        return "kho vẫn nghĩ em đang ở câu hỏng — lượt này có thể không bao giờ tính là xong";
+      const thieu = ss.state?.thieu_noi_dung || [];
+      if (!thieu.some(t => t.id === "wm"))
+        return "từ hỏng không được ghi lại — mục vẫn tính là XONG dù em chưa hề học từ đó";
+      if (!o.canhBao) return "không nói cho em biết là có câu bị thiếu nội dung";
+      return true;
+    } finally {
+      DB.study_sessions.length = truocS;
+      await S.win.eval(`xoaCanhBao("cau-hong")`);
+    }
   });
 
   // ---- HỌC XONG BỘ THÌ ĐỪNG CÒN QUÁT "QUÁ HẠN" ----
@@ -2823,6 +2861,9 @@ HARD.unref && HARD.unref();
   // phép thử phía trên sửa đổi, w1 có thể không còn đến hạn nữa (bẫy 4.9).
   const layW1 = `(await fetchAll(() => sb.from("vocab_words")
       .select("*, word_senses(*, word_synonyms(*))").eq("id", "w1").order("id")))[0]`;
+  // cả bộ từ, dùng làm nguồn phương án nhiễu — câu trắc nghiệm cần ít nhất 2 lựa chọn
+  const layCaBo = `(await fetchAll(() => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").order("id")))`;
   check("có kho câu thì bài ôn PHẢI ưu tiên câu trong kho", async () => {
     const r = await S.win.eval(`(async function(){
       const cfg = await loadConfig();
@@ -2830,7 +2871,7 @@ HARD.unref && HARD.unref();
       if (!w) return "khong lay duoc tu w1";
       await napCauHoiChoTu([w]);
       if (!(w.questions || []).length) return "napCauHoiChoTu khong gan duoc kho cau";
-      const items = buildReviewItems(w, [w], {}, cfg, 2);
+      const items = buildReviewItems(w, ${layCaBo}, {}, cfg, 2);
       return items.some(it => it.question_id === "q1") ? "OK"
            : "khong lay cau tu kho · " + JSON.stringify(items.map(i => i.kind + ":" + (i.question_id||"tu-sinh")));
     })()`);
@@ -2841,7 +2882,7 @@ HARD.unref && HARD.unref();
       const cfg = await loadConfig();
       const w = ${layW1};
       const chua = { ...w }; delete chua.questions;      // giả lập quên gọi napCauHoiChoTu
-      const items = buildReviewItems(chua, [chua], {}, cfg, 2);
+      const items = buildReviewItems(chua, ${layCaBo}, {}, cfg, 2);
       return items.some(it => it.question_id) ? "van co cau kho (phep thu vo nghia)" : "OK";
     })()`);
     return r === "OK" ? true : r;
@@ -2986,58 +3027,191 @@ HARD.unref && HARD.unref();
     }
     return true;
   });
-  await check("nối từ: 1 từ lỗi thì các từ khác VẪN được ghi", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = sb.from.bind(sb);
-      let n = 0, daGhi = [];
-      sb.from = (t) => {
-        const q = goc(t);
-        if (t !== "question_attempts") return q;
-        const insGoc = q.insert.bind(q);
-        q.insert = (v) => {
-          n++;
-          if (n === 2) return { then: (res) => Promise.resolve(
-            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) };
-          daGhi.push(v.word_id);
-          return insGoc(v);
+  check("câu điền từ: KHÔNG được lộ đáp án ngay trên đề", () => {
+    // Bản cũ làm thẳng sentence.replace(answer, "______"). Câu viết hoa đầu dòng
+    // ("Adapt to survive." với đáp án "adapt") thì replace không khớp gì cả và đề
+    // hiện ra NGUYÊN CÂU KÈM ĐÁP ÁN — em chọn đúng 100%, lịch ôn ghi là em nhớ.
+    const r = S.win.eval(`JSON.stringify({
+      hoaDauCau: cheChoTrong("Adapt to survive.", "adapt"),
+      giuaCau:   cheChoTrong("Animals must adapt to survive.", "adapt"),
+      khongCo:   cheChoTrong("Animals must survive.", "adapt"),
+      hienHaiLan: cheChoTrong("Adapt or fail to adapt.", "adapt"),
+      rong:      cheChoTrong("Animals must adapt.", "")
+    })`);
+    const o = JSON.parse(r);
+    if (!o.hoaDauCau || /adapt/i.test(o.hoaDauCau))
+      return `câu viết hoa đầu dòng vẫn lộ đáp án: ${JSON.stringify(o.hoaDauCau)}`;
+    if (!o.giuaCau || /adapt/i.test(o.giuaCau)) return "câu thường vẫn lộ đáp án";
+    if (o.khongCo !== null) return "đáp án không có trong câu mà vẫn nhận — đề sẽ vô nghĩa";
+    if (o.hienHaiLan !== null) return "đáp án xuất hiện hai lần: che một chỗ thì chỗ kia vẫn lộ";
+    if (o.rong !== null) return "đáp án rỗng mà vẫn dựng được đề";
+    return true;
+  });
+
+  check("câu điền từ lộ đáp án thì KHÔNG được đưa vào bài", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"wL", term:"adapt",
+        word_senses:[{ id:"dL", word_id:"wL", part_of_speech:"verb", definition:"thích nghi",
+                       sort_order:0, word_synonyms:[] }],
+        _availQ: () => [{ id:"qL", word_id:"wL", kind:"cloze_mc", is_active:true,
+                          content:{ sentence:"Animals must survive.", answer:"adapt" } }] };
+      const khac = [{ id:"wK", term:"deplete", word_senses:[] }, { id:"wK2", term:"arid", word_senses:[] }];
+      return JSON.stringify({ it: buildChoiceItem(w, "cloze_mc", [w, ...khac]) });
+    })()`);
+    return JSON.parse(r).it === null
+      ? true : "vẫn dựng ra câu dù không che được chỗ trống — đề hiện nguyên đáp án";
+  });
+
+  check("câu trắc nghiệm: không được có hai phương án giống hệt nhau", () => {
+    // PG có thể có cùng một từ ở hai bộ (chính trang quản trị có mục cảnh báo trùng
+    // từ). Khi đó nguồn nhiễu lấy đúng chữ của đáp án, đề hiện hai phương án y hệt
+    // nhau — em chọn cái nào cũng có lý, còn máy chấm sai một nửa số lần.
+    const r = S.win.eval(`JSON.stringify({
+      trung:  dungBoPhuongAn("adapt", ["Adapt", "adapt", "deplete"], "lower"),
+      rong:   dungBoPhuongAn("adapt", ["", "  ", null], "lower"),
+      duMot:  dungBoPhuongAn("adapt", ["deplete", "arid", "attack"], "lower"),
+      hopLe2: boPhuongAnHopLe(["a", "a"], 0),
+      hopLe3: boPhuongAnHopLe(["a", "b"], 5)
+    })`);
+    const o = JSON.parse(r);
+    if (!o.trung) return "lọc trùng quá tay: còn 2 phương án khác nhau mà vẫn bỏ câu";
+    const sach = o.trung.options.map(x => String(x).toLowerCase());
+    if (new Set(sach).size !== sach.length) return `vẫn còn phương án trùng: ${JSON.stringify(o.trung.options)}`;
+    if (o.trung.options[o.trung.correct].toLowerCase() !== "adapt") return "chỉ sai vị trí đáp án";
+    if (o.rong !== null) return "nhiễu rỗng hết mà vẫn dựng câu một phương án";
+    if (!o.duMot || o.duMot.options.length !== 4) return "đủ nhiễu mà không dựng đủ 4 phương án";
+    if (o.hopLe2 !== false) return "hai phương án giống hệt nhau vẫn bị coi là hợp lệ";
+    if (o.hopLe3 !== false) return "vị trí đáp án nằm ngoài danh sách vẫn bị coi là hợp lệ";
+    return true;
+  });
+
+  await check("từ không dựng nổi câu nào: mục ôn KHÔNG được tính là xong", async () => {
+    // Từ mất hết nghĩa thì buildReviewItems trả về rỗng, flatMap nuốt nó, và mục
+    // vẫn tính là XONG dù từ đó chưa hề được ôn — em không biết, PG cũng không biết.
+    const r = S.win.eval(`JSON.stringify({
+      conThieu: xongBatBuoc("today", { today: [{ id: "w1" }] },
+        { done: { today: 1 }, inProg: {}, wrong: {}, thieu: { today: new Map([["wX", "hỏng"]]) } }),
+      sach: xongBatBuoc("today", { today: [{ id: "w1" }] },
+        { done: { today: 1 }, inProg: {}, wrong: {}, thieu: {} })
+    })`);
+    const o = JSON.parse(r);
+    if (o.conThieu !== false) return "còn từ thiếu nội dung mà mục đã tính là xong";
+    if (o.sach !== true) return "không còn từ nào thiếu mà vẫn không cho xong — chặn nhầm";
+    return true;
+  });
+
+  await check("nối từ: lưu HỤT một từ thì KHÔNG được sang câu tiếp", async () => {
+    // ⚠️ ĐỔI KỲ VỌNG (đây là SỬA LỖI, không phải nới lỏng).
+    // Luật cũ: "ghi được ít nhất một từ là cho đi tiếp" — nhóm nối từ có 4-5 từ,
+    // rớt mạng giữa chừng là những từ còn lại mất trắng: em đã nối đúng mà lịch ôn
+    // không ghi nhận, hôm sau vẫn phải học lại như chưa làm gì. Và phép thử cũ
+    // chính là thứ HỢP THỨC HOÁ việc mất dữ liệu đó.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    const ss = { id: null, current_index: 0, question_order: [1, 2] };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const goc = sb.from.bind(sb);
+        // chỉ từ w2 bị hỏng, w1 ghi được bình thường
+        sb.from = (t) => {
+          const q = goc(t);
+          if (t === "question_attempts") {
+            const insGoc = q.insert.bind(q);
+            q.insert = (v) => (Array.isArray(v) ? v : [v]).some(x => x.word_id === "w2")
+              ? { then: (res) => Promise.resolve({ data: null,
+                    error: { code: "08006", message: "connection failure" } }).then(res) }
+              : insGoc(v);
+          }
+          return q;
         };
-        return q;
-      };
-      const item = { kind: "matching_meaning", group: [
-        { word_id: "w1", sense_id: "d1" }, { word_id: "w2", sense_id: "d2" }, { word_id: "w3", sense_id: "d3" }] };
-      let loi = null;
-      try {
-        await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2,3] },
-                                  item, { w1:"correct", w2:"correct", w3:"wrong" });
-      } catch (e) { loi = e.message; }
-      sb.from = goc;
-      return JSON.stringify({ daGhi, loi });
+        const item = { kind: "matching_meaning", group: [{ word_id: "w1", term: "adapt" },
+                                                         { word_id: "w2", term: "deplete" }] };
+        const phien = { id: null, current_index: 0, question_order: [1, 2] };
+        let loi = null, tien = null;
+        try { tien = await submitMatchingGroup("sMT", phien, item, { w1: "correct", w2: "correct" }); }
+        catch (e) { loi = e.message; }
+        sb.from = goc;
+        return JSON.stringify({ loi, tien, viTri: phien.current_index,
+                                daGhi: [...(item._daGhi || [])] });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.loi) return "lưu hụt một từ mà vẫn cho sang câu tiếp — từ đó mất trắng";
+      if (o.viTri !== 0) return "đã đẩy tiến độ dù chưa lưu xong";
+      if (!o.daGhi.includes("w1"))
+        return "không nhớ từ nào đã lưu được — lần thử lại sẽ ghi từ đó thêm lần nữa";
+      if (o.daGhi.includes("w2")) return "đánh dấu là đã lưu một từ chưa hề lưu được";
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  await check("nối từ: bấm lại sau khi lưu hụt KHÔNG được ghi trùng từ đã lưu", async () => {
+    // Ghi lại một từ đã ghi rồi sẽ đẻ thêm một dòng câu trả lời cho cùng một lượt,
+    // làm méo cả độ chính xác lẫn số câu của buổi học.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const goc = sb.from.bind(sb);
+        let chan = true;
+        sb.from = (t) => {
+          const q = goc(t);
+          if (t === "question_attempts") {
+            const insGoc = q.insert.bind(q);
+            q.insert = (v) => (chan && (Array.isArray(v) ? v : [v]).some(x => x.word_id === "w2"))
+              ? { then: (res) => Promise.resolve({ data: null,
+                    error: { code: "08006", message: "connection failure" } }).then(res) }
+              : insGoc(v);
+          }
+          return q;
+        };
+        const item = { kind: "matching_meaning", group: [{ word_id: "w1", term: "adapt" },
+                                                         { word_id: "w2", term: "deplete" }] };
+        const phien = { id: null, current_index: 0, question_order: [1, 2] };
+        try { await submitMatchingGroup("sMT2", phien, item, { w1: "correct", w2: "correct" }); }
+        catch (e) {}
+        chan = false;                        // mạng phục hồi, em bấm lại
+        const tien = await submitMatchingGroup("sMT2", phien, item, { w1: "correct", w2: "correct" });
+        sb.from = goc;
+        return JSON.stringify({ xong: !!tien, viTri: phien.current_index });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.xong) return "bấm lại vẫn không đi tiếp được";
+      const w1 = DB.question_attempts.filter(a => String(a.student_id) === "sMT2" && a.word_id === "w1");
+      if (w1.length !== 1) return `từ w1 bị ghi ${w1.length} lần — độ chính xác và số câu đều méo`;
+      const w2 = DB.question_attempts.filter(a => String(a.student_id) === "sMT2" && a.word_id === "w2");
+      if (w2.length !== 1) return `từ w2 ghi ${w2.length} lần`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  await check("nối từ: nghĩa trùng vế phải KHÔNG được biến mất khỏi bài", async () => {
+    // buildMatchingItems gom những nghĩa trùng vế phải vào `leftover` rồi... vứt đi.
+    // Hai từ đồng nghĩa với nhau là dòng thứ hai biến khỏi bài vĩnh viễn.
+    const r = S.win.eval(`(function(){
+      const mk = (id, term, def, syns) => ({ id, term,
+        word_senses: [{ id: "d" + id, word_id: id, part_of_speech: "noun", definition: def,
+                        sort_order: 0, word_synonyms: (syns || []).map(t => ({ synonym_text: t })) }] });
+      // BỐN từ, trong đó ba từ dịch GIỐNG HỆT nhau
+      const pool = [mk("m1","big","to lớn"), mk("m2","large","to lớn"),
+                    mk("m3","huge","to lớn"), mk("m4","tiny","bé xíu")];
+      const items = buildMatchingItems(pool, "matching_meaning");
+      const co = new Set();
+      items.forEach(it => it.group.forEach(g => co.add(g.word_id)));
+      return JSON.stringify({ co: [...co], nhom: items.map(it => it.group.length),
+                              khongXep: items.khongXep || null });
     })()`);
     const o = JSON.parse(r);
-    if (o.loi) return `1 từ lỗi mà ném ra ngoài, học sinh phải nối lại cả nhóm: ${o.loi}`;
-    return o.daGhi.length >= 2 ? true : `chỉ ghi được ${o.daGhi.length} từ, đáng lẽ >= 2`;
+    if (o.khongXep === null) return "không có danh sách 'từ không xếp được' — vẫn im lặng bỏ rơi";
+    // Ba từ cùng dịch "to lớn" thì THẬT SỰ không nối chung nhóm được. Chấp nhận
+    // được, nhưng phải NÓI RA — không được biến mất không dấu vết.
+    const nhac = new Set([...o.co, ...o.khongXep.map(t => t.replace(/ \(.*/, ""))]);
+    for (const [id, term] of [["m1","big"],["m2","large"],["m3","huge"],["m4","tiny"]])
+      if (!nhac.has(id) && !nhac.has(term))
+        return `từ ${term} biến mất khỏi bài nối từ mà không được nhắc tới ở đâu cả`;
+    if (o.nhom.some(n => n < 2)) return "có nhóm chỉ 1 dòng — không nối được gì";
+    return true;
   });
-  await check("nối từ: KHÔNG ghi được từ nào thì mới báo lỗi", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = sb.from.bind(sb);
-      sb.from = (t) => {
-        const q = goc(t);
-        if (t === "question_attempts")
-          q.insert = () => ({ then: (res) => Promise.resolve(
-            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) });
-        return q;
-      };
-      const item = { kind: "matching_meaning", group: [{ word_id: "w1" }, { word_id: "w2" }] };
-      let loi = null;
-      try {
-        await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2] },
-                                  item, { w1:"correct", w2:"correct" });
-      } catch (e) { loi = e.message; }
-      sb.from = goc;
-      return loi || "KHONG-BAO-LOI";
-    })()`);
-    return /connection failure/.test(r) ? true : `ra: ${r}`;
-  });
+
   await check("nối từ: từ đa nghĩa KHÔNG bị ghi 2 lần", async () => {
     // ⚠️ Đếm số lần gọi recordAttempt, KHÔNG đếm số lệnh insert. Một lượt trả lời
     // có thể sinh HAI lệnh insert hợp lệ: thử ghi như lượt đầu ngày, bị ràng buộc

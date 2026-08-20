@@ -1298,6 +1298,21 @@
       // đây nó lọt vào danh sách này và bị máy tự ghi thành "đã duyệt cho nghỉ".
       // Nghĩa là: em xin nghỉ, PG chưa hề bấm gì, mà bốn tuần sau máy tự đồng ý
       // hộ PG — đúng thứ PG nói là chỉ giáo viên mới được quyết.
+      // ---- TỪ KHÔNG CÓ NGHĨA NÀO ----
+      // Từ mất hết nghĩa thì KHÔNG dựng nổi câu hỏi nào. Trước đây nó lặng lẽ biến
+      // khỏi bài ôn và mục vẫn tính là xong — em không học từ đó, PG không biết.
+      // Nay bài ôn giữ mục ở trạng thái "chưa xong" cho tới khi có nội dung, nên
+      // PG PHẢI thấy được danh sách này thì mới gỡ được.
+      const tuTrong = (words || []).filter(w => !demNghia[w.id]);
+      if (tuTrong.length) {
+        const ten = tuTrong.slice(0, 5).map(w => esc(w.term)).join(", ");
+        push(2, "📄", "tutrong", tuTrong.length,
+          `<b>${tuTrong.length} từ chưa có nghĩa nào</b>: ${ten}${tuTrong.length > 5 ? "…" : ""}.
+           Những từ này không dựng được câu hỏi, nên buổi ôn có chúng sẽ <b>không được tính là xong</b>
+           cho tới khi thêm nghĩa. <span class="muted">Mở bộ từ, bấm sửa từ và thêm ít nhất một nghĩa.</span>`,
+          { t: "set", setId: tuTrong[0].set_id }, "Mở bộ có từ đó");
+      }
+
       // ---- CHƯA CHẠY V13? ----
       // Hàm phien_ban_ghi_luot() chỉ ĐỌC, không ghi gì, nên hỏi thoải mái. Chưa
       // chạy V13 thì máy chủ báo "không có hàm" và PG cần biết: hàm ghi cũ bỏ sót

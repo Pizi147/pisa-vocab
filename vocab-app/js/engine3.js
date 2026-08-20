@@ -768,6 +768,68 @@ async function cancelSession(sessionId) {
 // ============================================================
 // DỰNG CÂU HỎI
 // ============================================================
+// ============================================================
+// CHE CHỖ TRỐNG TRONG CÂU ĐIỀN TỪ
+// ============================================================
+// ⚠️ Bản cũ làm thẳng: sentence.replace(answer, "______"). Nếu chuỗi `answer`
+// KHÔNG có mặt nguyên văn trong câu (khác hoa/thường, hoặc câu dùng dạng chia
+// khác) thì replace không đổi gì và đề bài hiện ra NGUYÊN CÂU KÈM ĐÁP ÁN. Em
+// nhìn thấy đáp án ngay trên đề, chọn đúng 100%, và lịch ôn ghi nhận là em nhớ.
+//
+// Trả về đề đã che, hoặc null nếu không tìm được chỗ nào để che — lúc đó câu này
+// KHÔNG dùng được, phải bỏ chứ không được hỏi.
+function cheChoTrong(sentence, answer) {
+  const cau = String(sentence || "");
+  const ans = String(answer || "").trim();
+  if (!cau || !ans) return null;
+  // \b không hoạt động với dấu nháy hay dấu gạch nối trong từ, nên tự dựng ranh
+  // giới: hai bên phải là ký tự KHÔNG PHẢI chữ cái.
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("(^|[^A-Za-zÀ-ỹ])(" + esc(ans) + ")(?![A-Za-zÀ-ỹ])", "i");
+  if (!re.test(cau)) return null;
+  const de = cau.replace(re, "$1______");
+  // Chốt cuối: sau khi che, đáp án KHÔNG được còn sót lại ở chỗ khác trong đề.
+  const conSot = new RegExp("(^|[^A-Za-zÀ-ỹ])" + esc(ans) + "(?![A-Za-zÀ-ỹ])", "i");
+  return conSot.test(de) ? null : de;
+}
+
+// Bộ phương án có dùng được không: đủ số lượng, không rỗng, không trùng nhau, và
+// có ĐÚNG MỘT đáp án đúng. Bốn phương án mà hai cái giống hệt nhau thì em chọn
+// cái nào cũng "đúng một nửa" — câu hỏi vô nghĩa.
+function boPhuongAnHopLe(options, correct) {
+  if (!Array.isArray(options) || options.length < 2) return false;
+  const sach = options.map(o => String(o ?? "").trim());
+  if (sach.some(o => !o)) return false;
+  if (new Set(sach.map(o => o.toLowerCase())).size !== sach.length) return false;
+  return Number.isInteger(correct) && correct >= 0 && correct < options.length;
+}
+
+// Dựng bộ phương án ĐÃ LỌC TRÙNG. Trả về null nếu không gom nổi 2 phương án khác
+// nhau — lúc đó câu này không dùng được.
+//
+// ⚠️ Vì sao phải lọc trùng ở đây chứ không tin vào nguồn nhiễu: PG có thể có cùng
+// một từ ở hai bộ khác nhau (chính trang quản trị có mục cảnh báo trùng từ). Khi
+// đó nhiễu lấy được đúng chữ của đáp án, và đề hiện ra hai phương án giống hệt
+// nhau — em chọn cái nào cũng có lý, còn máy thì chấm sai một nửa số lần.
+function dungBoPhuongAn(dapAn, nhieu, capMode) {
+  const chuan = t => String(t ?? "").trim();
+  const dung = normalizeOptions([chuan(dapAn)], capMode)[0];
+  if (!dung) return null;
+  const daCo = new Set([dung.toLowerCase()]);
+  const ra = [dung];
+  for (const n of (nhieu || [])) {
+    const v = normalizeOptions([chuan(n)], capMode)[0];
+    if (!v || daCo.has(v.toLowerCase())) continue;
+    daCo.add(v.toLowerCase());
+    ra.push(v);
+    if (ra.length >= 4) break;
+  }
+  if (ra.length < 2) return null;
+  const options = shuffle(ra);
+  const correct = options.indexOf(dung);
+  return boPhuongAnHopLe(options, correct) ? { options, correct } : null;
+}
+
 function buildChoiceItem(w, mode, allWords) {
   const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 3);
 
@@ -783,11 +845,12 @@ function buildChoiceItem(w, mode, allWords) {
       allSensesOf(allWords, "def").filter(x => x.word_id !== w.id && x.def !== correct).map(x => x.def)
     )]).slice(0, 3);
     if (!distractors.length) return null;
-    const options = shuffle(normalizeOptions([correct, ...distractors], "cap"));
+    const bo = dungBoPhuongAn(correct, distractors, "cap");
+    if (!bo) return null;
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se.sense_id, pos: se.pos,
-             prompt: termWithPos(w.term, se.pos), options,
-             correct: options.indexOf(normalizeOptions([correct], "cap")[0]) };
+             prompt: termWithPos(w.term, se.pos), options: bo.options,
+             correct: bo.correct };
   }
 
   // CHỌN TỪ ĐỒNG NGHĨA — đáp án phải là đồng nghĩa CỦA ĐÚNG NGHĨA đang hỏi.
@@ -803,12 +866,15 @@ function buildChoiceItem(w, mode, allWords) {
         .flatMap(x => x.syns).filter(s => !banned.has(s.toLowerCase()))
     )]).slice(0, 3);
     const pool = others.length ? others : otherTerms();
-    const options = shuffle(normalizeOptions([correct, ...pool.slice(0, 3)], "lower"));
+    // Nhiễu lấy từ otherTerms() có thể trùng chính đáp án hoặc trùng nhau —
+    // lúc đó câu có hai phương án cùng đúng, phải lọc chứ không được hỏi.
+    const bo = dungBoPhuongAn(correct, pool, "lower");
+    if (!bo) return null;
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se.sense_id, pos: se.pos,
-             prompt: termWithPos(w.term, se.pos), options,
+             prompt: termWithPos(w.term, se.pos), options: bo.options,
              hintDef: se.def || "",
-             correct: options.indexOf(normalizeOptions([correct], "lower")[0]) };
+             correct: bo.correct };
   }
 
   // GÕ TỪ THEO NGHĨA / THEO ĐỒNG NGHĨA: cho gợi ý rồi bắt em tự viết ra mặt chữ.
@@ -853,15 +919,17 @@ function buildChoiceItem(w, mode, allWords) {
 
   if (mode === "cloze_mc") {
     const sentence = c.sentence || "";
-    const prompt = sentence.replace(c.answer, "______");
+    const prompt = cheChoTrong(sentence, c.answer);
+    if (!prompt) return null;             // không che được → đề sẽ lộ đáp án
     // đáp án ở đầu câu → mọi phương án viết hoa; ở giữa câu → mọi phương án viết thường
-    const capMode = sentence.trim().indexOf(c.answer) === 0 ? "cap" : "lower";
+    const capMode = prompt.trim().indexOf("______") === 0 ? "cap" : "lower";
     // Phương án nhiễu phải CÙNG DẠNG với đáp án, nếu không đáp án tự lộ ra là
     // cái duy nhất chia đúng thì (xem dangCuaDapAn).
     const nhieu = nhieuCungDang(w, allWords, dangCuaDapAn(w.term, c.answer));
-    const options = shuffle(normalizeOptions([c.answer, ...nhieu], capMode));
-    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null, prompt, options,
-             correct: options.indexOf(normalizeOptions([c.answer], capMode)[0]) };
+    const bo = dungBoPhuongAn(c.answer, nhieu, capMode);
+    if (!bo) return null;
+    return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
+             prompt, options: bo.options, correct: bo.correct };
   }
 
   // Điền từ TỰ GÕ — dùng CHUNG kho câu với cloze_mc, chỉ khác là không cho phương án.
@@ -874,8 +942,10 @@ function buildChoiceItem(w, mode, allWords) {
     // nhưng em gõ "attack" vẫn được tính đúng (xem checkTyped), nên ghi "8 chữ
     // cái" là bắt em đếm cả phần đuôi mà chính hệ thống không đòi.
     const goc = w.term || ans;
+    const de = cheChoTrong(sentence, ans);
+    if (!de) return null;                 // không che được → đề sẽ lộ đáp án
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
-             prompt: sentence.replace(ans, "______"),
+             prompt: de,
              answer: ans, hint: goc.length, first: goc[0] };
   }
 
@@ -950,21 +1020,76 @@ function buildMatchingItems(pool, mode) {
   // Trong CÙNG một nhóm, không để 2 dòng có đáp án phải giống hệt nhau
   // (vd 2 từ đồng nghĩa với nhau) — nếu không sẽ có nhiều cách nối cùng đúng.
   const items = [];
-  let group = [], usedRight = new Set(), leftover = [];
-  for (const s of senses) {
-    const right = mode === "matching_synonym"
-      ? s.syns[Math.floor(Math.random() * s.syns.length)]
-      : s.def;
-    const key = normTyped(right);
-    if (usedRight.has(key)) { leftover.push(s); continue; }   // để dành sang nhóm khác
-    usedRight.add(key);
-    group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
-                 term: s.term, label: termWithPos(s.term, s.pos),
-                 right: normalizeOptions([right], "lower")[0] });
-    if (group.length === 5) { items.push({ kind: mode, group }); group = []; usedRight = new Set(); }
+
+  // Chọn vế phải cho một nghĩa sao cho KHÔNG trùng vế phải nào đã dùng trong nhóm.
+  // Dạng đồng nghĩa có nhiều lựa chọn nên thử lần lượt; dạng nghĩa chỉ có một.
+  const chonVePhai = (s, daDung) => {
+    const ds = mode === "matching_synonym" ? shuffle([...(s.syns || [])]) : [s.def];
+    for (const r of ds) {
+      if (!r) continue;
+      if (!daDung.has(normTyped(r))) return r;
+    }
+    return null;
+  };
+
+  // ⚠️ leftover TRƯỚC ĐÂY ĐƯỢC GOM RỒI VỨT ĐI.
+  //
+  // Hai từ đồng nghĩa với nhau (hoặc hai nghĩa dịch giống nhau) thì dòng thứ hai
+  // rơi vào leftover — và biến mất khỏi bài, vĩnh viễn không được hỏi. Em không
+  // bao giờ gặp từ đó ở dạng nối từ, PG cũng không biết.
+  //
+  // Nay xếp thành nhiều VÒNG: mỗi vòng gom những nghĩa còn lại thành nhóm mới
+  // (lúc này chúng ở nhóm khác nên không còn trùng nhau), thử đồng nghĩa khác
+  // nếu có. Dừng khi một vòng không xếp thêm được gì nữa.
+  const xepMotVong = (ds) => {
+    const conLai = [];
+    let group = [], daDung = new Set();
+    const chot = () => {
+      if (group.length >= 2) items.push({ kind: mode, group });
+      else conLai.push(...group.map(g => g._s));     // nhóm 1 dòng thì để dành vòng sau
+      group = []; daDung = new Set();
+    };
+    for (const s of ds) {
+      const right = chonVePhai(s, daDung);
+      if (right == null) { conLai.push(s); continue; }
+      daDung.add(normTyped(right));
+      group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
+                   term: s.term, label: termWithPos(s.term, s.pos),
+                   right: normalizeOptions([right], "lower")[0], _s: s });
+      if (group.length === 5) chot();
+    }
+    chot();
+    return conLai;
+  };
+
+  let con = senses;
+  // Trần 6 vòng: đủ cho mọi trường hợp thật, mà vẫn không thể thành vòng lặp vô tận.
+  for (let vong = 0; vong < 6 && con.length; vong++) {
+    const truoc = con.length;
+    con = xepMotVong(con);
+    if (con.length >= truoc) break;        // không tiến thêm được nữa
   }
-  if (group.length >= 2) items.push({ kind: mode, group });
-  else if (group.length === 1 && items.length) items[items.length - 1].group.push(...group);
+  // Nhét nốt những dòng còn lại vào nhóm nào còn chỗ và chưa dùng vế phải đó.
+  const conCuoi = [];
+  for (const s of con) {
+    const nhom = items.find(it => it.group.length < 5
+      && !it.group.some(g => normTyped(g.right) === normTyped(chonVePhai(s, new Set()) || "")));
+    const right = nhom ? chonVePhai(s, new Set(nhom.group.map(g => normTyped(g.right)))) : null;
+    if (nhom && right != null)
+      nhom.group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
+                        term: s.term, label: termWithPos(s.term, s.pos),
+                        right: normalizeOptions([right], "lower")[0] });
+    else conCuoi.push(s);
+  }
+  // ⚠️ Còn sót thì phải NÓI RA, không được im lặng.
+  //
+  // Ba từ cùng dịch là "to lớn" thì THẬT SỰ không thể nối trong cùng một nhóm —
+  // hỏi kiểu đó là có nhiều cách nối cùng đúng. Nhưng đó là chuyện phải báo cho
+  // em (và cho PG) biết, chứ không phải lặng lẽ xoá từ khỏi bài như trước.
+  items.khongXep = conCuoi.map(s => termWithPos(s.term, s.pos));
+  // Dọn trường phụ _s trước khi trả về — nó chỉ dùng trong lúc xếp nhóm và sẽ bị
+  // ghi thẳng vào cột question_order của phiên nếu để lại.
+  items.forEach(it => it.group.forEach(g => { delete g._s; }));
   return items;
 }
 
@@ -1035,6 +1160,9 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   let items = [], outOfQ = [];
   if (def.type === "matching") {
     items = buildMatchingItems(pool, mode);
+    // Từ không xếp được vào nhóm nối nào (trùng vế phải với từ khác) — liệt kê
+    // cho em thấy, y như từ thiếu câu hỏi.
+    outOfQ.push(...(items.khongXep || []));
   } else if (def.perSense) {
     // Dạng hỏi theo NGHĨA: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu,
     // để em học đủ cả "attack (n.)" lẫn "attack (v.)".
@@ -1295,6 +1423,22 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien) {
   throw new Error("Không lưu được câu trả lời: " + error.message);
 }
 
+// Ghi thêm một từ vào danh sách "thiếu nội dung" của phiên. Nhờ đó mục đó KHÔNG
+// được tính là xong (xem xongBatBuoc) cho tới khi PG bổ sung nội dung.
+// Đọc-sửa-ghi cả cột state để không xoá mất các trường khác trong đó.
+async function ghiTuHongVaoPhien(session, wordId, term) {
+  if (!session?.id || !wordId) return false;
+  const cu = session.state || {};
+  const ds = Array.isArray(cu.thieu_noi_dung) ? cu.thieu_noi_dung.slice() : [];
+  if (ds.some(t => t?.id === wordId)) return true;        // đã ghi rồi, không ghi lại
+  ds.push({ id: wordId, term: term || wordId });
+  const stateMoi = { ...cu, thieu_noi_dung: ds };
+  const { error } = await sb.from("study_sessions").update({ state: stateMoi }).eq("id", session.id);
+  if (error) { console.warn("ghi từ hỏng vào phiên:", error.message); return false; }
+  session.state = stateMoi;
+  return true;
+}
+
 async function advanceSession(session) {
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
@@ -1362,20 +1506,40 @@ async function submitAnswer(studentId, session, item, result) {
 // Lưu ý: một từ đa nghĩa có thể xuất hiện 2 dòng trong nhóm ("attack (n.)" và
 // "attack (v.)"), nhưng perWordResults đã gộp về mỗi word_id một kết quả rồi,
 // nên dùng Set để không ghi lặp cùng một từ.
+// ⚠️ CHỈ SANG CÂU SAU KHI ĐÃ GHI ĐƯỢC HẾT.
+//
+// Bản cũ chỉ cần ghi được MỘT từ là cho đi tiếp. Nhóm nối từ có 4-5 từ; rớt mạng
+// giữa chừng nghĩa là 3 từ kia mất trắng — em đã nối đúng mà lịch ôn không ghi
+// nhận, hôm sau vẫn phải học lại như chưa làm gì.
+//
+// Ghi lại từ nào ĐÃ THÀNH CÔNG ngay trên item để lần thử lại không ghi đè: ghi
+// lại một từ đã ghi rồi sẽ đẻ thêm một dòng câu trả lời cho cùng một lượt, làm
+// méo cả độ chính xác lẫn số câu.
 async function submitMatchingGroup(studentId, session, item, perWordResults) {
-  const daGhi = new Set();
-  let ok = 0, loiCuoi = null, soTuMoi = 0;
+  item._daGhi = item._daGhi || new Set();
+  item._soTuMoi = item._soTuMoi || 0;
+  const daThu = new Set();
+  const conThieu = [];
+  let loiCuoi = null;
   for (const p of item.group) {
-    if (daGhi.has(p.word_id)) continue;
-    daGhi.add(p.word_id);
+    if (daThu.has(p.word_id)) continue;        // từ đa nghĩa có 2 dòng, chỉ ghi 1 lần
+    daThu.add(p.word_id);
+    if (item._daGhi.has(p.word_id)) continue;  // lần thử trước đã ghi xong từ này
     try {
       const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
                                      perWordResults[p.word_id] || "wrong");
-      if (kq?.tuMoi) soTuMoi++;           // một câu nối từ có thể làm nhiều từ cùng lên bậc
-      ok++;
-    } catch (e) { loiCuoi = e; }
+      if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
+      item._daGhi.add(p.word_id);
+    } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
   }
-  if (!ok && loiCuoi) throw loiCuoi;      // không ghi được gì → cho làm lại
+  if (conThieu.length) {
+    const e = new Error("Chưa lưu được " + conThieu.length + " từ ("
+      + conThieu.slice(0, 3).join(", ") + ") — em bấm lại nhé, phần đã lưu không bị ghi hai lần.");
+    e.conThieu = conThieu; e.goc = loiCuoi;
+    throw e;
+  }
+  const soTuMoi = item._soTuMoi;
+  item._soTuMoi = 0;
   return { ...await advanceSession(session), soTuMoi };
 }
 
@@ -2022,8 +2186,14 @@ async function reviewBucketStatus(studentId) {
     .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", todayStr())
     .order("created_at", { ascending: false }).limit(60);
   if (error) throw new Error("Không tải được tiến độ ôn tập hôm nay: " + error.message);
-  const inProg = {}, done = {}, byMode = {}, doneIds = {};
+  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {};
   (data || []).forEach(s => {
+    // Từ không dựng nổi câu nào trong các lượt hôm nay — mục còn những từ này thì
+    // chưa được tính là xong (xem xongBatBuoc).
+    (s.state?.thieu_noi_dung || []).forEach(t => {
+      if (!t?.id) return;
+      (thieu[s.mode] = thieu[s.mode] || new Map()).set(t.id, t.term || t.id);
+    });
     if (s.status === "in_progress" && !inProg[s.mode]) inProg[s.mode] = s;
     // doneIds tách riêng khỏi byMode: byMode gom MỌI phiên (kể cả phiên em bỏ dở
     // giữa chừng), còn độ chính xác thì chỉ được tính trên phiên đã LÀM XONG —
@@ -2060,7 +2230,7 @@ async function reviewBucketStatus(studentId) {
     });
   }
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
-  return { inProg, done, wrong, byMode, doneIds };
+  return { inProg, done, wrong, byMode, doneIds, thieu };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
@@ -2128,7 +2298,17 @@ async function _taoPhienOn(student, bucketKey, buckets) {
       if (j > 0) [items[i], items[j]] = [items[j], items[i]];
     }
   }
-  if (!items.length) return { empty: true };
+  // ⚠️ TỪ KHÔNG DỰNG NỔI CÂU NÀO KHÔNG ĐƯỢC LẶNG LẼ BIẾN MẤT.
+  //
+  // Một từ mất hết nghĩa (ví dụ vì một lượt sửa từ hỏng giữa chừng) thì
+  // buildReviewItems trả về mảng rỗng, flatMap nuốt nó, và mục vẫn được tính là
+  // XONG dù từ đó chưa hề được ôn. Em không biết, PG cũng không biết.
+  //
+  // Nay: vẫn cho em làm phần lành lặn, nhưng ghi lại danh sách từ hỏng vào phiên
+  // và mục KHÔNG được tính là xong cho tới khi nội dung được bổ sung.
+  const coCau = new Set(items.map(it => it.word_id));
+  const thieuNoiDung = words.filter(w => !coCau.has(w.id)).map(w => ({ id: w.id, term: w.term }));
+  if (!items.length) return { empty: true, thieuNoiDung };
   // Hỏi lại lần cuối ngay trước khi ghi: tab kia có thể vừa tạo phiên trong lúc ta
   // dựng câu hỏi (dựng câu mất vài trăm ms). Dùng lại phiên của nó thay vì đẻ thêm.
   const lai = await reviewBucketStatus(student.id);
@@ -2137,7 +2317,9 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
     round_no: roundNo, question_order: items, current_index: 0,
-    state: { bucket: bucketKey, retry: roundNo > 1 }, session_date: todayStr()
+    state: { bucket: bucketKey, retry: roundNo > 1,
+             ...(thieuNoiDung.length ? { thieu_noi_dung: thieuNoiDung } : {}) },
+    session_date: todayStr()
   }).select().single();
   if (error) throw error;
   return { session, roundNo, retry: roundNo > 1 };
@@ -2360,6 +2542,10 @@ async function layNgayRanh(studentId, tuNgay) {
 function xongBatBuoc(k, bk, status) {
   const w = (bk && bk[k]) || [];
   if (!w.length) return true;                       // không có từ nào thì không có việc
+  // ⚠️ Còn từ KHÔNG DỰNG NỔI CÂU NÀO thì mục chưa xong, dù em đã làm hết phần
+  // lành lặn. Tính là xong nghĩa là những từ đó biến mất khỏi việc học vĩnh viễn
+  // mà không ai biết. Sửa nội dung xong là mục tự xong bình thường trở lại.
+  if (status.thieu && status.thieu[k] && status.thieu[k].size) return false;
   const doneN = status.done[k] || 0;
 
   // ⚠️ MỤC QUÁ HẠN: xét doneN TRƯỚC, KHÔNG xét "đang làm dở".
