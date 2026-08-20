@@ -473,10 +473,19 @@
       if (curBuckets) return Promise.resolve(curBuckets);
       if (!_bucketsDangTai)
         _bucketsDangTai = loadDueBuckets(student)
-          .then(b => { curBuckets = b; return b; })
+          .then(b => { curBuckets = b; nhacEpLich(); return b; })
           .finally(() => { _bucketsDangTai = null; });
       return _bucketsDangTai;
     }
+    // Danh sách "từ cần học bù" của bộ quá hạn được GHI XUỐNG KHO mỗi lần mở bài
+    // ôn. Ghi hỏng thì em vẫn học được (dựng tạm trong bộ nhớ), nhưng tải lại
+    // trang là danh sách đổi — phải nói ra chứ không ghi console rồi im lặng.
+    function nhacEpLich() {
+      const t = canhBaoEpLich();
+      if (t) bangCanhBao("ep-lich", t, () => { curBuckets = null; layBuckets(); });
+      else xoaCanhBao("ep-lich");
+    }
+
     let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
@@ -742,7 +751,7 @@
         // trường mình cần: todayWordIds.
         _homeAct?.todayWordIds ? Promise.resolve(_homeAct) : getStudentActivity(student.id)
       ]);
-      curBuckets = bkTmp;
+      curBuckets = bkTmp; nhacEpLich();
       _homeAct = act || _homeAct;
       _todayWords = act?.todayWords ?? _todayWords ?? 0;
       _todayWordIds = act?.todayWordIds ?? _todayWordIds ?? [];
@@ -942,7 +951,7 @@
         }
         return;
       }
-      curBuckets = bkTmp;
+      curBuckets = bkTmp; nhacEpLich();
       const bk = curBuckets;
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
@@ -2429,7 +2438,7 @@
       ]);
       capNhatViecTiepTheo(statsSau);
       _rvStatus = st;
-      curBuckets = bkSau;
+      curBuckets = bkSau; nhacEpLich();
       // Ghi dấu "hôm nay xong phần ôn bắt buộc" cho chuỗi ngày học. Luật là
       // xongBatBuoc() trong engine3.js, KHÔNG có bản riêng ở đây:
       //   • quá hạn 1 ngày / 2 ngày → tối thiểu 1 lượt;

@@ -89,6 +89,19 @@ async function fetchAllCo(build, pageSize = 1000) {
   return { rows: out, complete: true, error: null };
 }
 
+// ============================================================
+// CHIA MỘT DANH SÁCH ID THÀNH TỪNG LÔ NHỎ
+// ============================================================
+// `.in("word_id", [...])` được PostgREST dịch thành chuỗi query trên URL. Một
+// UUID dài 36 ký tự, nên khoảng 200 id là chạm trần độ dài URL của máy chủ và
+// truy vấn trả về lỗi 414 — với một em học nhiều từ thì đây không phải giả định
+// xa vời. Chia lô 100 cho chắc.
+function chiaLo(ids, coLo = 100) {
+  const ra = [];
+  for (let i = 0; i < ids.length; i += coLo) ra.push(ids.slice(i, i + coLo));
+  return ra;
+}
+
 async function fetchAll(build, pageSize = 1000) {
   const first = await build().range(0, pageSize - 1);
   if (first.error) { console.warn("fetchAll:", first.error.message); return []; }
@@ -1288,7 +1301,13 @@ async function getDailyStatus(studentId) {
   return st;
 }
 
+// Cảnh báo BỀN VỮNG khi lượt ghi "ép bậc 1" hỏng: trang học sinh đọc biến này
+// để hiện băng thông báo, thay vì chỉ ghi console rồi im lặng như trước.
+let _canhBaoEpLich = null;
+function canhBaoEpLich() { return _canhBaoEpLich; }
+
 async function loadReviewBundle(student) {
+  _canhBaoEpLich = null;      // mỗi lần tải lại là một lần đánh giá mới
   const sets = await getVisibleSets(student);
   const setIds = sets.map(s => s.id);
   if (!setIds.length) return { due: [], all: [], correctQDate: {} };
@@ -1304,17 +1323,32 @@ async function loadReviewBundle(student) {
     // mà trả rỗng là web báo "không có gì phải ôn", ghi luôn ngày rảnh, và em mất
     // buổi học mà tưởng là mình rảnh thật.
     fetchAllStrict(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*))").in("set_id", setIds).order("id")),
-    // đến hạn hôm nay HOẶC đã có kết quả hôm nay (từ sai lượt 1 bị dời sang mai
-    // nhưng vẫn phải ở lại danh sách để làm lượt 2-3 và xem lại)
-    // ⚠️ KHÔNG lọc is_retired dưới SQL nữa. Dòng CŨ ghi lúc em xin cho nghỉ mang
-    // is_retired = true + self_retired = true; lọc dưới SQL là loại mất chúng,
-    // nghĩa là từ đang CHỜ DUYỆT biến khỏi lịch ôn dù PG chưa đồng ý gì.
-    // Lọc trong JS bằng laDaRetire() — cùng một luật với mọi chỗ khác.
-    fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id)
-      .gt("stage", 0)
-      .or(`next_review_date.lte.${today},last_result_date.eq.${today}`).order("id"))
+    // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
+    //
+    // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
+    // hợp lý (chỉ cần từ đến hạn) nhưng nó làm engine MÙ với hai loại dòng:
+    //
+    //   • Từ PG ĐÃ DUYỆT CHO NGHỈ khi em còn ở bậc 0. Engine không thấy dòng đó
+    //     → tưởng em chưa từng đụng tới từ → bộ quá hạn lại kéo từ vào bài ôn.
+    //     PG duyệt bao nhiêu lần cũng vô ích, hôm sau từ lại hiện ra.
+    //   • Từ đang CHỜ DUYỆT ở bậc 0 — cũng biến mất khỏi mọi phép hỏi trạng thái.
+    //
+    // Chỉ có MỘT bảng sự thật thì mới không lệch. Việc "từ nào đến hạn" chuyển
+    // xuống lọc trong JS ngay dưới đây, đúng y hệt điều kiện SQL cũ.
+    // (Số dòng = số từ em đã từng đụng tới, vài trăm — một trang là hết.)
+    fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id"))
   ]);
-  const srsMap = {}; (srs || []).filter(s => !laDaRetire(s)).forEach(s => srsMap[s.word_id] = s);
+  // srsFull — MỌI dòng, kể cả bậc 0 và đã cho nghỉ. Dùng để HỎI trạng thái.
+  const srsFull = {}; (srs || []).forEach(s => srsFull[s.word_id] = s);
+  // srsMap — chỉ những từ vào bài ôn hôm nay. Điều kiện đúng như SQL cũ:
+  //   bậc > 0  VÀ  (đến hạn hôm nay HOẶC đã có kết quả hôm nay)
+  // Vế sau giữ lại từ sai ở lượt 1 (đã bị dời sang mai) để em còn làm lượt 2-3.
+  // ⚠️ `null <= today` trong SQL là SAI (không phải true) — phải chặn null y hệt,
+  // nếu không từ chưa có ngày hẹn sẽ tự nhảy vào bài ôn.
+  const denHanHomNay = s => (s.stage || 0) > 0
+    && ((s.next_review_date != null && s.next_review_date <= today) || s.last_result_date === today);
+  const srsMap = {};
+  (srs || []).forEach(s => { if (!laDaRetire(s) && denHanHomNay(s)) srsMap[s.word_id] = s; });
   const all = (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
   let dueList = all.filter(w => srsMap[w.id]);
 
@@ -1336,7 +1370,10 @@ async function loadReviewBundle(student) {
     const daCo = new Set(dueList.map(w => w.id));
     const themVao = all.filter(w => {
       if (daCo.has(w.id) || !setQuaHan.has(w.set_id)) return false;
-      const st = srsMap[w.id];
+      // ⚠️ HỎI srsFull, KHÔNG hỏi srsMap. srsMap chỉ chứa từ ĐẾN HẠN hôm nay, nên
+      // từ PG đã duyệt cho nghỉ (không đến hạn) tra ra `undefined` → laDaRetire()
+      // trả false → từ bị kéo lại vào bài ôn dù PG đã đồng ý cho nghỉ.
+      const st = srsFull[w.id];
       if (laDaRetire(st)) return false;                  // PG đã duyệt cho nghỉ thì thôi
       return !isWordDoneForDeadline(st);                  // chỉ lấy từ CHƯA học xong
     });
@@ -1351,24 +1388,63 @@ async function loadReviewBundle(student) {
     //
     // Bậc 1 chứ không phải 0 vì bậc 0 nghĩa là "chưa học" và không được tính vào
     // "đang học" — mà mục đích của PG là ép em phải học, dù muộn.
-    const canGhi = themVao.filter(w => !srsMap[w.id]);
-    if (canGhi.length) {
+    // HAI loại từ cần ép, ghi bằng HAI lệnh khác nhau:
+    //   • chưa có dòng nào  → THÊM dòng mới ở bậc 1
+    //   • đã có dòng bậc 0  → SỬA chính dòng đó lên bậc 1
+    //
+    // ⚠️ Trước đây cả hai đi chung một lệnh upsert có `ignoreDuplicates: true`,
+    // nghĩa là "đã có dòng rồi thì thôi, đừng ghi". Từ nào em đã lật flashcard
+    // (tạo sẵn dòng bậc 0) thì lệnh đó KHÔNG làm gì cả — màn hình hiện bậc 1 nhờ
+    // dòng tạm trong bộ nhớ, nhưng tải lại trang là về bậc 0 như cũ, mãi mãi.
+    const canThem = themVao.filter(w => !srsFull[w.id]);
+    // Chỉ sửa dòng đang ở BẬC 0. Từ đang chờ duyệt mà đã học tới bậc 3 thì tuyệt
+    // đối không được kéo về bậc 1 hay gắn cờ nợ — nó có tiến độ thật rồi.
+    const canSua = themVao.filter(w => srsFull[w.id] && (srsFull[w.id].stage || 0) === 0);
+    let loiEpLich = null;
+    if (canThem.length) {
       const { error } = await sb.from("srs_states").upsert(
-        canGhi.map(w => ({ student_id: student.id, word_id: w.id, stage: 1,
+        canThem.map(w => ({ student_id: student.id, word_id: w.id, stage: 1,
                            correct_days: 0, lapses: 0, is_retired: false,
                            self_retired: false, next_review_date: today,
                            auto_qua_han: true })),
+        // ignoreDuplicates ở ĐÂY là đúng: nghĩa là "thêm nếu chưa có". Tab khác
+        // vừa tạo dòng thì để nguyên dòng của nó, đừng đè.
         { onConflict: "student_id,word_id", ignoreDuplicates: true });
-      // Ghi hụt thì vẫn chạy tiếp bằng dòng tạm — em không bị mất buổi học chỉ vì
-      // một lượt ghi hỏng. Lần mở sau sẽ thử ghi lại.
-      if (error) console.warn("ép bậc 1:", error.message);
+      if (error) loiEpLich = error.message;
+    }
+    if (canSua.length) {
+      // ⚠️ Chỉ đụng ĐÚNG BA CỘT. Không đụng is_retired / self_retired (giữ nguyên
+      // trạng thái chờ duyệt), không đụng correct_days / lapses / last_result_date
+      // (không bịa lịch sử học).
+      // `.eq("stage", 0)` là chốt an toàn: em vừa trả lời thật ở tab khác thì bậc
+      // đã > 0, lệnh này không đụng tới nữa. Chạy lại nhiều lần cũng vô hại.
+      for (const lo of chiaLo(canSua.map(w => w.id))) {
+        const { error } = await sb.from("srs_states")
+          .update({ stage: 1, next_review_date: today, auto_qua_han: true })
+          .eq("student_id", student.id).in("word_id", lo).eq("stage", 0);
+        if (error) { loiEpLich = error.message; break; }
+      }
+    }
+    // Ghi hụt thì VẪN chạy tiếp bằng dòng tạm — em không bị mất buổi học chỉ vì
+    // một lượt ghi hỏng. Nhưng phải NÓI RA, không được im lặng: nếu không, em học
+    // xong, tải lại trang và thấy mọi thứ quay về như cũ mà không hiểu vì sao.
+    if (loiEpLich) {
+      console.warn("ép bậc 1:", loiEpLich);
+      _canhBaoEpLich = "Chưa lưu được danh sách từ cần học bù — em vẫn học bình thường, "
+        + "nhưng nếu tải lại trang thì danh sách có thể đổi. Thử lại khi mạng ổn hơn nhé.";
     }
     themVao.forEach(w => {
-      if (!srsMap[w.id])
+      const cu = srsFull[w.id];
+      if (!cu)
         srsMap[w.id] = { word_id: w.id, student_id: student.id, stage: 1, correct_days: 0,
                          lapses: 0, is_retired: false, self_retired: false,
                          next_review_date: today, last_result_date: null,
                          auto_qua_han: true, _tam: true };
+      // ⚠️ Dòng có sẵn thì DÙNG LẠI CHÍNH NÓ, không dựng dòng mới đè lên: dựng mới
+      // là xoá mất cờ chờ duyệt, xoá mất số ngày đúng, xoá mất số lần sai đã có.
+      else srsMap[w.id] = (cu.stage || 0) === 0
+        ? { ...cu, stage: 1, next_review_date: today, auto_qua_han: true }
+        : cu;
       srsMap[w.id]._quaHanBoGiao = true;
       srsMap[w.id]._ngayQuaHanBo = hanBo[w.set_id];
     });

@@ -1293,8 +1293,13 @@
       // còn dùng kiểu ĐOÁN của v89 trong khi engine đã chuyển sang cờ — hai nơi
       // hai luật, nên từ giáo viên tự tay giao (cũng bậc 1, cũng chưa trả lời) bị
       // trang quản trị cho nghỉ trong khi engine vẫn giữ trong bài ôn.
+      // ⚠️ PHẢI LOẠI TỪ ĐANG CHỜ DUYỆT. laDaRetire() chỉ đúng với từ PG ĐÃ duyệt;
+      // từ em vừa xin nghỉ mà PG chưa trả lời thì laDaRetire() = false, nên trước
+      // đây nó lọt vào danh sách này và bị máy tự ghi thành "đã duyệt cho nghỉ".
+      // Nghĩa là: em xin nghỉ, PG chưa hề bấm gì, mà bốn tuần sau máy tự đồng ý
+      // hộ PG — đúng thứ PG nói là chỉ giáo viên mới được quyết.
       const dsChoNghi = (srsAll || []).filter(r =>
-        !laDaRetire(r) && r.auto_qua_han
+        !laDaRetire(r) && !laChoDuyet(r) && r.auto_qua_han
         && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
       if (dsChoNghi.length) {
         const { error } = await sb.from("srs_states")
@@ -1723,8 +1728,16 @@
       const st = _ac.students.find(x => x.s.id === studentId);
       // ⚠️ Chỉ hỏi self_retired. Dòng cũ có is_retired = true, dòng mới có
       // is_retired = false — hỏi thêm is_retired là bỏ sót một nửa số yêu cầu.
-      const rows = await fetchAll(() => sb.from("srs_states").select("id")
-        .eq("student_id", studentId).eq("self_retired", true).order("id"));
+      // ⚠️ ĐỌC NGHIÊM. Trước đây fetchAll nuốt lỗi mạng và trả mảng rỗng, nên câu
+      // báo cho PG là "Không còn từ nào chờ duyệt" — PG yên tâm đóng lại, trong
+      // khi các em vẫn đang chờ và vẫn phải học những từ đó.
+      let rows;
+      try {
+        rows = await fetchAllStrict(() => sb.from("srs_states").select("id")
+          .eq("student_id", studentId).eq("self_retired", true).order("id"));
+      } catch (e) {
+        return toast("Không tải được danh sách chờ duyệt, hãy thử lại — " + (e?.message || e), true);
+      }
       if (!rows.length) return toast("Không còn từ nào chờ duyệt");
       // ⚠️ Phải hứng { error } (mục 4.7): duyệt hụt mà vẫn báo "đã duyệt" thì PG
       // tưởng đã hạ tải xong, còn các từ đó vẫn tính là em chưa học xong.
@@ -1751,45 +1764,65 @@
     //
     // Chỉ ép khi hạn ĐÃ QUA. PG bấm xong sớm vì cả lớp đã học hết thì không có gì
     // để ép, mà ép thì thành ra phạt oan.
+    // Trả về: số từ đã đưa vào lịch, hoặc -1 nếu CÓ BẤT KỲ TRỤC TRẶC NÀO.
+    // ⚠️ MỌI LƯỢT ĐỌC PHẢI NGHIÊM. Trước đây dùng fetchAll: một lượt đọc hỏng trả
+    // về mảng rỗng, hàm này trả 0 ("không có từ nào cần ép"), và acDeadlineDone
+    // vui vẻ đánh dấu bộ là XONG. Kết quả: cả bộ từ chưa ai học biến mất khỏi
+    // lịch ôn vĩnh viễn, không để lại dấu vết nào cho PG biết.
     async function epBac1TruocKhiXong(asgId) {
-      const { data: asg } = await sb.from("vocab_set_assignments")
-        .select("id,set_id,student_id,class_id,deadline").eq("id", asgId).maybeSingle();
-      if (!asg || !asg.deadline || asg.deadline >= todayStr()) return 0;
-      let sids = [];
-      if (asg.student_id) sids = [asg.student_id];
-      else if (asg.class_id) {
-        const ds = await fetchAll(() => sb.from("students").select("id")
-          .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
-        sids = (ds || []).map(x => x.id);
+      try {
+        const { data: asg, error: eAsg } = await sb.from("vocab_set_assignments")
+          .select("id,set_id,student_id,class_id,deadline").eq("id", asgId).maybeSingle();
+        if (eAsg) throw new Error("không đọc được bài giao: " + eAsg.message);
+        if (!asg || !asg.deadline || asg.deadline >= todayStr()) return 0;
+        let sids = [];
+        if (asg.student_id) sids = [asg.student_id];
+        else if (asg.class_id) {
+          const ds = await fetchAllStrict(() => sb.from("students").select("id")
+            .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
+          sids = (ds || []).map(x => x.id);
+        }
+        const ws = await fetchAllStrict(() => sb.from("vocab_words").select("id")
+          .eq("set_id", asg.set_id).order("id"));
+        const wids = (ws || []).map(w => w.id);
+        if (!sids.length || !wids.length) return 0;
+        // Chia lô theo TỪ: một lớp 30 em × 50 từ là 80 id trên URL, chưa sao;
+        // nhưng bộ 300 từ thì vượt trần độ dài URL và truy vấn trả lỗi 414.
+        const cu = [];
+        for (const lo of chiaLo(wids)) {
+          const phan = await fetchAllStrict(() => sb.from("srs_states")
+            .select("id,student_id,word_id,stage,is_retired,self_retired")
+            .in("student_id", sids).in("word_id", lo).order("id"));
+          cu.push(...(phan || []));
+        }
+        const theoCap = new Map(cu.map(r => [r.student_id + "|" + r.word_id, r]));
+        const them = [], nang = [];
+        sids.forEach(sid => wids.forEach(wid => {
+          const r = theoCap.get(sid + "|" + wid);
+          if (!r) them.push({ student_id: sid, word_id: wid, stage: 1, correct_days: 0, lapses: 0,
+                              is_retired: false, self_retired: false,
+                              next_review_date: todayStr(), auto_qua_han: true });
+          // laDaRetire: PG đã duyệt cho nghỉ thì thôi. Từ đang CHỜ DUYỆT vẫn nâng —
+          // và lệnh nâng chỉ đụng 3 cột nên cờ chờ duyệt được giữ nguyên.
+          else if (!laDaRetire(r) && (r.stage || 0) === 0) nang.push(r.id);
+        }));
+        // ⚠️ Hứng lỗi cả hai lượt (mục 4.7): ghi hụt mà vẫn báo "đã ép" thì PG yên
+        // tâm bỏ qua, còn các từ đó biến mất thật.
+        if (them.length) {
+          const { error } = await sb.from("srs_states").upsert(them,
+            { onConflict: "student_id,word_id", ignoreDuplicates: true });
+          if (error) { toast("Không ép được bậc 1: " + error.message, true); return -1; }
+        }
+        for (const lo of chiaLo(nang)) {
+          const { error } = await sb.from("srs_states")
+            .update({ stage: 1, next_review_date: todayStr(), auto_qua_han: true }).in("id", lo);
+          if (error) { toast("Không nâng được bậc: " + error.message, true); return -1; }
+        }
+        return them.length + nang.length;
+      } catch (e) {
+        toast("Chưa đọc đủ dữ liệu nên không dám đánh dấu xong: " + (e?.message || e), true);
+        return -1;
       }
-      const ws = await fetchAll(() => sb.from("vocab_words").select("id")
-        .eq("set_id", asg.set_id).order("id"));
-      const wids = (ws || []).map(w => w.id);
-      if (!sids.length || !wids.length) return 0;
-      const cu = await fetchAll(() => sb.from("srs_states").select("id,student_id,word_id,stage,is_retired,self_retired")
-        .in("student_id", sids).in("word_id", wids).order("id"));
-      const theoCap = new Map((cu || []).map(r => [r.student_id + "|" + r.word_id, r]));
-      const them = [], nang = [];
-      sids.forEach(sid => wids.forEach(wid => {
-        const r = theoCap.get(sid + "|" + wid);
-        if (!r) them.push({ student_id: sid, word_id: wid, stage: 1, correct_days: 0, lapses: 0,
-                            is_retired: false, self_retired: false,
-                            next_review_date: todayStr(), auto_qua_han: true });
-        else if (!laDaRetire(r) && (r.stage || 0) === 0) nang.push(r.id);
-      }));
-      // ⚠️ Hứng lỗi cả hai lượt (mục 4.7): ghi hụt mà vẫn báo "đã ép" thì PG yên
-      // tâm bỏ qua, còn các từ đó biến mất thật.
-      if (them.length) {
-        const { error } = await sb.from("srs_states").upsert(them,
-          { onConflict: "student_id,word_id", ignoreDuplicates: true });
-        if (error) { toast("Không ép được bậc 1: " + error.message, true); return -1; }
-      }
-      if (nang.length) {
-        const { error } = await sb.from("srs_states")
-          .update({ stage: 1, next_review_date: todayStr(), auto_qua_han: true }).in("id", nang);
-        if (error) { toast("Không nâng được bậc: " + error.message, true); return -1; }
-      }
-      return them.length + nang.length;
     }
     async function acDeadlineDone(asgId) {
       const so = await epBac1TruocKhiXong(asgId);
@@ -6241,7 +6274,10 @@
         zero.forEach(s => { s.stage = 1; s.next_review_date = todayStr(); });
         rest.forEach(s => s.next_review_date = todayStr());
       } else {
-        const upd = kind === "retire" ? { is_retired: true }
+        // ⚠️ Phải xoá self_retired. Để nguyên thì từ đang chờ duyệt sau khi PG bấm
+        // "cho nghỉ hàng loạt" vẫn mang cả hai cờ = vẫn bị đọc là ĐANG CHỜ DUYỆT,
+        // nên nó tiếp tục nằm trong bài học của em và vẫn tính là chưa xong.
+        const upd = kind === "retire" ? { is_retired: true, self_retired: false }
           : kind === "unretire" ? { is_retired: false, self_retired: false }
           : { stage: 0, next_review_date: todayStr(), correct_days: 0, lapses: 0 };
         await sb.from("srs_states").update(upd).in("id", states.map(s => s.id));   // MỘT lệnh cho tất cả
