@@ -257,6 +257,60 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (daAn) vs.classList.add("hidden");
           return kq;
         });
+        // ---- HÀNG TỪ VỰNG: nhãn trạng thái KHÔNG được tràn sang cột nghĩa ----
+        //
+        // ⚠️ Lỗi PG bắt được 20/08/2026: lưới cột CỐ ĐỊNH (186px) cộng với
+        // .badge{white-space:nowrap} nghĩa là bất kỳ nhãn nào dài hơn cột đều thò
+        // sang cột bên cạnh và ĐÈ LÊN phần nghĩa. jsdom không dựng bố cục nên bộ
+        // kiểm thử chính không bao giờ thấy — phải đo bằng trình duyệt thật.
+        const wr = await page.evaluate(() => {
+          const vs = document.getElementById("view-set");
+          if (!vs) return { loi: "không có #view-set" };
+          const an = vs.classList.contains("hidden");
+          if (an) vs.classList.remove("hidden");
+          const khung = vs.querySelector("#set-words") || vs;
+          // dựng một hàng từ THẬT với nhãn dài nhất mà web có thể sinh ra
+          const cu = khung.innerHTML;
+          khung.innerHTML = `
+            <div class="word-row">
+              <div class="w-head"><span class="term">characteristic</span>
+                <span class="ph">/ˌkærəktəˈrɪstɪk/</span></div>
+              <div class="w-state">
+                <span class="badge orange">📌 ôn hôm nay</span>
+                <span class="badge">⏳ chờ tới lượt</span>
+                <span class="badge">⏳ nợ từ bộ trễ hạn</span>
+                <span class="badge orange">⏳ chờ thầy/cô duyệt</span>
+              </div>
+              <div class="w-body"><div class="sense-line">
+                <span class="pos">(n.)</span> đặc điểm</div></div>
+              <div class="w-meta">14%</div>
+            </div>`;
+          const row = khung.querySelector(".word-row");
+          const state = row.querySelector(".w-state");
+          const body = row.querySelector(".w-body");
+          const rs = state.getBoundingClientRect(), rb = body.getBoundingClientRect();
+          const xau = [];
+          [...state.querySelectorAll(".badge")].forEach(b => {
+            const r = b.getBoundingClientRect();
+            // thò khỏi ô trạng thái của chính nó
+            if (r.right > rs.right + 1)
+              xau.push(`"${b.textContent.trim()}" thò ${Math.round(r.right - rs.right)}px khỏi cột`);
+            // và tệ hơn: đè lên cột nghĩa
+            if (rb.width && r.right > rb.left + 1 && r.bottom > rb.top + 1 && r.top < rb.bottom - 1)
+              xau.push(`"${b.textContent.trim()}" ĐÈ LÊN phần nghĩa`);
+            // chữ bị cắt cụt cũng không được
+            if (b.scrollWidth > b.clientWidth + 1)
+              xau.push(`"${b.textContent.trim()}" bị cắt chữ`);
+          });
+          khung.innerHTML = cu;
+          if (an) vs.classList.add("hidden");
+          return { xau: [...new Set(xau)].slice(0, 3),
+                   tran: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+        });
+        ghi(`${nhan} — nhãn trạng thái của từ không tràn sang cột nghĩa`,
+            !wr.loi && wr.xau.length === 0 && !wr.tran,
+            (wr.loi || "") + wr.xau.join(" · ") + (wr.tran ? " (trang tràn ngang)" : ""));
+
         // ---- Thanh tiêu đề + nút 🧭 ở trang chủ VÀ trang Ôn tập ----
         // ⚠️ Trước v101 bộ đo KHÔNG hề chạm tới trang chủ học sinh: khối duy nhất
         // đo trang này là markup tự dựng ở trên. Mọi thứ thêm vào .page-head
@@ -726,6 +780,56 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     });
     ghi(`admin.html @ ${rong}px (máy tính) — cụm badge của một bộ thẳng hàng`,
         d.ra.length === 0, d.ra.join(" · "));
+
+    // ---- HÀNG TỪ VỰNG Ở KHỔ MÁY TÍNH ----
+    //
+    // ⚠️ BẮT BUỘC ĐO Ở ĐÂY. Dưới 900px lưới .word-row rút còn HAI cột, nhãn trạng
+    // thái được cả hàng nên không bao giờ tràn — phép đo ở khổ điện thoại im re.
+    // Lỗi PG bắt được 20/08/2026 chỉ xuất hiện ở khổ máy tính, nơi lưới đủ BỐN cột
+    // và cột trạng thái có bề rộng CỐ ĐỊNH.
+    const pageHS = await ctx.newPage();
+    await pageHS.goto(goc + "hoc-sinh.html", { waitUntil: "load" }).catch(() => {});
+    await pageHS.waitForTimeout(250);
+    const wd = await pageHS.evaluate(() => {
+      const o = document.createElement("div");
+      o.style.cssText = "padding:12px 16px";
+      o.innerHTML = `
+        <div class="word-row">
+          <div class="w-head"><span class="term">characteristic</span>
+            <span class="ph">/ˌkærəktəˈrɪstɪk/</span></div>
+          <div class="w-state">
+            <span class="badge orange">📌 ôn hôm nay</span>
+            <span class="badge">⏳ chờ tới lượt</span>
+            <span class="badge">⏳ nợ từ bộ trễ hạn</span>
+            <span class="badge orange">⏳ chờ thầy/cô duyệt</span>
+          </div>
+          <div class="w-body"><div class="sense-line">
+            <span class="pos">(n.)</span> đặc điểm, đặc trưng tiêu biểu</div></div>
+          <div class="w-meta">14%</div>
+        </div>`;
+      document.body.appendChild(o);
+      const row = o.querySelector(".word-row");
+      const state = row.querySelector(".w-state"), body = row.querySelector(".w-body");
+      const rs = state.getBoundingClientRect(), rb = body.getBoundingClientRect();
+      const ra = [];
+      // tự soi: đúng là đang ở lưới 4 cột chứ không phải bản rút gọn
+      if (rb.left <= rs.left + 1)
+        ra.push("không phải lưới 4 cột — phép đo này vô nghĩa ở khổ hiện tại");
+      [...state.querySelectorAll(".badge")].forEach(b => {
+        const r = b.getBoundingClientRect();
+        if (r.right > rs.right + 1)
+          ra.push(`"${b.textContent.trim()}" thò ${Math.round(r.right - rs.right)}px khỏi cột trạng thái`);
+        if (r.right > rb.left + 1 && r.bottom > rb.top + 1 && r.top < rb.bottom - 1)
+          ra.push(`"${b.textContent.trim()}" ĐÈ LÊN phần nghĩa`);
+        if (b.scrollWidth > b.clientWidth + 1)
+          ra.push(`"${b.textContent.trim()}" bị cắt chữ`);
+      });
+      o.remove();
+      return { ra: [...new Set(ra)].slice(0, 3) };
+    });
+    ghi(`hoc-sinh.html @ ${rong}px (máy tính) — nhãn trạng thái không tràn sang cột nghĩa`,
+        wd.ra.length === 0, wd.ra.join(" · "));
+    await pageHS.close();
     await ctx.close();
   }
 
