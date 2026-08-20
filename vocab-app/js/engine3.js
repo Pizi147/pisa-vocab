@@ -170,9 +170,17 @@ async function loadConfig() {
   if (V3_CONFIG) return V3_CONFIG;
   if (_configDangTai) return _configDangTai;
   _configDangTai = (async () => {
-    const { data } = await sb.from("app_config").select("*");
-    V3_CONFIG = { ...V3_DEFAULTS };
-    (data || []).forEach(r => { V3_CONFIG[r.key] = r.value; });
+    const { data, error } = await sb.from("app_config").select("*");
+    // ⚠️ ĐỌC HỎNG THÌ NÉM LỖI, TUYỆT ĐỐI KHÔNG GHI NHỚ BẢN MẶC ĐỊNH.
+    //
+    // Bản cũ nuốt lỗi rồi cache V3_DEFAULTS y như dữ liệu thật. Từ giây đó tới khi
+    // em tải lại trang, MỌI phép tính lịch ôn chạy bằng khoảng ngày mặc định thay
+    // vì số PG đã chỉnh — và không ai biết. Cấu hình sai thì thà dừng và cho thử
+    // lại còn hơn ghi sai lịch ôn cho cả buổi.
+    if (error) throw new Error("Không tải được cấu hình: " + error.message);
+    const cfg = { ...V3_DEFAULTS };
+    (data || []).forEach(r => { cfg[r.key] = r.value; });
+    V3_CONFIG = cfg;                  // chỉ ghi nhớ khi đã đọc được thật
     return V3_CONFIG;
   })().finally(() => { _configDangTai = null; });
   return _configDangTai;
@@ -977,10 +985,25 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
     if (anhMucOn && Object.keys(anhMucOn).length
         && !ms.inProgress.state?.review_bucket_snapshot) {
       const stateMoi = { ...(ms.inProgress.state || {}), review_bucket_snapshot: anhMucOn };
+      // ⚠️ PHẢI KÉO session_date VỀ HÔM NAY khi phiên dở là của ngày cũ.
+      //
+      // Lượt bài tập đang dở KHÔNG tự huỷ, kể cả ngày cũ (xem getModeStatuses) —
+      // đó là chủ ý. Nhưng loadDueBuckets chỉ đọc ảnh chụp của phiên có
+      // session_date = HÔM NAY. Ghi ảnh chụp vào một phiên mang ngày hôm kia là
+      // ghi thành công rồi không ai đọc: em học bài tập xong, tải lại trang, danh
+      // sách ôn đổi khác hẳn. Em làm lượt này hôm nay thì nó là lượt của hôm nay.
+      const ngay = todayStr();
+      const doi = { state: stateMoi };
+      if (ms.inProgress.session_date !== ngay) doi.session_date = ngay;
       const { error } = await sb.from("study_sessions")
-        .update({ state: stateMoi }).eq("id", ms.inProgress.id);
-      if (error) console.warn("Không lưu được ảnh chụp mục ôn vào phiên đang dở —", error.message);
-      else ms.inProgress.state = stateMoi;
+        .update(doi).eq("id", ms.inProgress.id);
+      if (error) {
+        console.warn("Không lưu được ảnh chụp mục ôn vào phiên đang dở —", error.message);
+        // Vẫn CHO EM HỌC TIẾP (chặn mềm), nhưng phải nói ra: tải lại trang thì
+        // danh sách ôn có thể đổi vì ảnh chụp chưa được cất.
+        _canhBaoAnhMucOn = "Chưa lưu được mốc bài ôn hôm nay — em cứ học tiếp bình thường, "
+          + "nhưng nếu tải lại trang thì danh sách ôn tập có thể đổi.";
+      } else { ms.inProgress.state = stateMoi; Object.assign(ms.inProgress, doi); }
     }
     return { session: ms.inProgress, resumed: true };
   }
@@ -1356,8 +1379,11 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   return { ...await advanceSession(session), soTuMoi };
 }
 
+// ⚠️ ĐỌC NGHIÊM. Bản cũ dùng fetchAll: lỗi mạng trả mảng rỗng, và màn hình kết
+// quả cuối buổi hiện "✔ Đúng: 0 · ✘ Sai: 0" y như em không làm gì cả — trong khi
+// em vừa làm xong 30 câu. Ném lỗi để chỗ gọi hiện "chưa tải được, thử lại".
 async function sessionResults(studentId, sessionId) {
-  const data = await fetchAll(() => sb.from("question_attempts").select("result").eq("session_id", sessionId).order("id"));
+  const data = await fetchAllStrict(() => sb.from("question_attempts").select("result").eq("session_id", sessionId).order("id"));
   const r = { correct: 0, wrong: 0, skipped: 0 };
   (data || []).forEach(a => r[a.result]++);
   return r;
@@ -1373,10 +1399,13 @@ async function sessionResults(studentId, sessionId) {
 function daysBetweenStr(a, b) { // số ngày từ a đến b (a,b dạng YYYY-MM-DD)
   return Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 }
+// ⚠️ ĐỌC NGHIÊM. Hàm này trả lời "em có phiên ôn đang làm dở không". Đọc hụt mà
+// trả về "không có" thì web tạo phiên MỚI đè lên phiên em đang làm — mất bài.
 async function getDailyStatus(studentId) {
-  const { data } = await sb.from("study_sessions").select("*")
+  const { data, error } = await sb.from("study_sessions").select("*")
     .eq("student_id", studentId).eq("kind", "daily_review")
     .order("created_at", { ascending: false }).limit(100);
+  if (error) throw new Error("Không đọc được tình trạng buổi ôn: " + error.message);
   const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
   const today = todayStr();
   (data || []).forEach(s => {
@@ -1397,6 +1426,9 @@ async function getDailyStatus(studentId) {
 // để hiện băng thông báo, thay vì chỉ ghi console rồi im lặng như trước.
 let _canhBaoEpLich = null;
 function canhBaoEpLich() { return _canhBaoEpLich; }
+// Cảnh báo khi KHÔNG cất được "ảnh chụp mục ôn" vào phiên bài tập đang dở.
+let _canhBaoAnhMucOn = null;
+function canhBaoAnhMucOn() { return _canhBaoAnhMucOn; }
 
 async function loadReviewBundle(student) {
   _canhBaoEpLich = null;      // mỗi lần tải lại là một lần đánh giá mới
@@ -1641,8 +1673,18 @@ function uocLuongPhut(soCau, giayMoiCau) {
 async function napCauHoiChoTu(words) {
   const ids = [...new Set((words || []).map(w => w.id))];
   if (!ids.length) return words;
-  const qs = await fetchAll(() => sb.from("questions")
-    .select("*").in("word_id", ids).eq("is_active", true).order("id"));
+  // ⚠️ PHÂN BIỆT "KHO KHÔNG CÓ CÂU NÀO" VỚI "ĐỌC HỎNG".
+  //
+  // Hai chuyện này trước đây ra cùng một kết quả: mảng rỗng. Hậu quả: mạng chập
+  // chờn một nhịp là CẢ BUỔI ÔN lặng lẽ chuyển sang câu tự sinh, dù PG đã soạn
+  // sẵn hàng trăm câu. Em học một buổi khác hẳn ý PG mà không ai biết.
+  const qs = [];
+  for (const lo of chiaLo(ids)) {
+    const kq = await fetchAllCo(() => sb.from("questions")
+      .select("*").in("word_id", lo).eq("is_active", true).order("id"));
+    if (!kq.complete) throw new Error("Không tải được kho câu hỏi: " + (kq.error || "chưa rõ"));
+    qs.push(...kq.rows);
+  }
   const theoTu = {};
   (qs || []).forEach(q => (theoTu[q.word_id] = theoTu[q.word_id] || []).push(q));
   words.forEach(w => { w.questions = theoTu[w.id] || []; });
@@ -1746,19 +1788,6 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
 
 // Các từ trong mục này mà học sinh trả lời SAI / BỎ QUA ở các lượt hôm nay.
 // Dùng để lượt 2-3 chỉ làm lại đúng những từ đó.
-async function reviewWrongWords(studentId, bucketKey) {
-  const sessions = await fetchAll(() => sb.from("study_sessions").select("id")
-    .eq("student_id", studentId).eq("kind", "daily_review").eq("mode", bucketKey)
-    .eq("session_date", todayStr()).order("id"));
-  const ids = (sessions || []).map(s => s.id);
-  if (!ids.length) return new Set();
-  const atts = await fetchAll(() => sb.from("question_attempts")
-    .select("word_id,result,answered_at").in("session_id", ids)
-    .order("answered_at", { ascending: true }).order("id"));
-  const last = {};
-  (atts || []).forEach(a => last[a.word_id] = a.result);   // giữ kết quả MỚI NHẤT của từng từ
-  return new Set(Object.entries(last).filter(([, r]) => r !== "correct").map(([wid]) => wid));
-}
 
 // ============================================================
 // ÔN TẬP THEO MỤC (buckets) — hôm nay / quá hạn 1 ngày / quá hạn 2 ngày
@@ -1779,14 +1808,20 @@ async function loadDueBuckets(student) {
   const [cfg, b, sessions, phienBaiTap] = await Promise.all([
     loadConfig(),
     loadReviewBundle(student),       // {due, all, correctQDate}
-    fetchAll(() => sb.from("study_sessions")
-      .select("mode,question_order,state").eq("student_id", student.id)
-      .eq("kind", "daily_review").eq("session_date", today).order("id")),
+    // ⚠️ ĐỌC NGHIÊM + THỨ TỰ XÁC ĐỊNH.
+    // Đọc hụt = "hôm nay chưa xếp từ nào vào mục nào" → từ nhảy mục giữa buổi.
+    // Và phải sắp theo created_at rồi mới tới id: id là UUID NGẪU NHIÊN, nên thứ
+    // tự cũ đổi mỗi lần đọc và phiên nào "cắm cờ" trước là chuyện hên xui.
+    fetchAllStrict(() => sb.from("study_sessions")
+      .select("mode,question_order,state,created_at").eq("student_id", student.id)
+      .eq("kind", "daily_review").eq("session_date", today)
+      .order("created_at").order("id")),
     // Ảnh chụp mục ôn do các phiên BÀI TẬP hôm nay cất lại (xem chupAnhMucOn).
     // Không phải phiên ôn, không tính là đã ôn — chỉ để từ không rời mục.
-    fetchAll(() => sb.from("study_sessions")
-      .select("state").eq("student_id", student.id)
-      .eq("kind", "exercise").eq("session_date", today).order("id"))
+    fetchAllStrict(() => sb.from("study_sessions")
+      .select("state,created_at").eq("student_id", student.id)
+      .eq("kind", "exercise").eq("session_date", today)
+      .order("created_at").order("id"))
   ]);
   const fixed = {};
   (sessions || []).forEach(s => {
@@ -2003,12 +2038,19 @@ async function reviewBucketStatus(studentId) {
   const wrong = {};
   const modes = Object.keys(done).filter(m => !inProg[m]);
   if (modes.length) {
-    const ids = modes.flatMap(m => byMode[m] || []);
+    // ⚠️ CHỈ LẤY LƯỢT ĐÃ HOÀN TẤT (doneIds), KHÔNG lấy byMode.
+    // byMode gom cả phiên em bỏ dở giữa chừng. Một từ trả lời sai trong lượt bỏ dở
+    // rồi sau đó làm đúng ở lượt hoàn tất vẫn có thể bị đếm là "còn sai", và web
+    // bắt em làm thêm một lượt nữa cho một từ em đã nhớ.
+    const ids = modes.flatMap(m => doneIds[m] || []);
     // strict: danh sách "từ còn sai" quyết định em có phải làm lượt tiếp hay không
-    const atts = await fetchAllStrict(() => sb.from("question_attempts")
-      .select("session_id,word_id,result,answered_at").in("session_id", ids)
-      .order("answered_at", { ascending: true }).order("id"));
-    const modeOf = {}; modes.forEach(m => (byMode[m] || []).forEach(id => modeOf[id] = m));
+    const atts = [];
+    for (const lo of chiaLo(ids)) {
+      atts.push(...await fetchAllStrict(() => sb.from("question_attempts")
+        .select("session_id,word_id,result,answered_at").in("session_id", lo)
+        .order("answered_at", { ascending: true }).order("id")));
+    }
+    const modeOf = {}; modes.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
     (atts || []).forEach(a => { const m = modeOf[a.session_id]; if (m) last[m + "|" + a.word_id] = a.result; });
     Object.entries(last).forEach(([k, r]) => {
@@ -2030,7 +2072,20 @@ const BUCKET_META = {
   today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
 };
 
+// ⚠️ KHOÁ CHỐNG BẤM HAI LẦN.
+// Em bấm "Bắt đầu" hai nhát lúc mạng chậm là hai lượt cùng chạy: cả hai đều đọc
+// "đã xong 1 lượt" rồi cùng tạo lượt 2 → hai phiên trùng, và lượt 3 của em biến
+// mất. Lượt bấm sau dùng chung KẾT QUẢ của lượt bấm trước.
+const _dangTaoPhienOn = new Map();
 async function startReviewBucket(student, bucketKey, buckets) {
+  const khoa = student.id + "|" + bucketKey;
+  if (_dangTaoPhienOn.has(khoa)) return _dangTaoPhienOn.get(khoa);
+  const p = _taoPhienOn(student, bucketKey, buckets)
+    .finally(() => _dangTaoPhienOn.delete(khoa));
+  _dangTaoPhienOn.set(khoa, p);
+  return p;
+}
+async function _taoPhienOn(student, bucketKey, buckets) {
   const status = await reviewBucketStatus(student.id);
   // Đang làm dở thì cho làm tiếp, kể cả khi thứ tự đã đổi — bài dở phải được làm
   // nốt chứ không bỏ giữa chừng.
@@ -2051,7 +2106,10 @@ async function startReviewBucket(student, bucketKey, buckets) {
   // Lượt 2-3: CHỈ những từ đã trả lời sai / bỏ qua ở lượt trước
   const roundNo = doneRounds + 1;
   if (roundNo > 1) {
-    const wrong = await reviewWrongWords(student.id, bucketKey);
+    // ⚠️ DÙNG ĐÚNG KẾT QUẢ CANONICAL của reviewBucketStatus, không đọc lại lần nữa
+    // bằng một đường khác. Hai đường đọc là hai cơ hội cho hai câu trả lời khác
+    // nhau cho cùng một câu hỏi "từ nào còn sai".
+    const wrong = status.wrong[bucketKey] || new Set();
     // tìm trong cả danh sách đến hạn phòng khi từ đã rời khỏi mục
     const pool = (buckets.allDue && buckets.allDue.length) ? buckets.allDue : words;
     words = pool.filter(w => wrong.has(w.id));
@@ -2071,6 +2129,11 @@ async function startReviewBucket(student, bucketKey, buckets) {
     }
   }
   if (!items.length) return { empty: true };
+  // Hỏi lại lần cuối ngay trước khi ghi: tab kia có thể vừa tạo phiên trong lúc ta
+  // dựng câu hỏi (dựng câu mất vài trăm ms). Dùng lại phiên của nó thay vì đẻ thêm.
+  const lai = await reviewBucketStatus(student.id);
+  if (lai.inProg[bucketKey]) return { session: lai.inProg[bucketKey], resumed: true };
+  if ((lai.done[bucketKey] || 0) >= roundNo) return { allCorrect: true, rounds: lai.done[bucketKey] };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
     round_no: roundNo, question_order: items, current_index: 0,
@@ -2081,13 +2144,13 @@ async function startReviewBucket(student, bucketKey, buckets) {
 }
 // Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
 async function sessionWrongWords(studentId, sessionId) {
-  const atts = await fetchAll(() => sb.from("question_attempts")
+  const atts = await fetchAllStrict(() => sb.from("question_attempts")
     .select("word_id,result,answered_at").eq("session_id", sessionId).order("id"));
   const last = {};
   (atts || []).forEach(a => last[a.word_id] = a.result);
   const ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
   if (!ids.length) return [];
-  const words = await fetchAll(() => sb.from("vocab_words")
+  const words = await fetchAllStrict(() => sb.from("vocab_words")
     .select("id,term,phonetic, word_senses(*, word_synonyms(*))").in("id", ids).order("term").order("id"));
   return (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
 }
@@ -2453,7 +2516,10 @@ function xongFlowBatBuoc(bk, status) {
 async function doChinhXacHomNay(studentId, status) {
   const ids = (status?.doneIds?.today) || [];
   if (!ids.length) return null;
-  const atts = await fetchAll(() => sb.from("question_attempts")
+  // ⚠️ ĐỌC NGHIÊM. Con số này quyết định phần thưởng/chuỗi ngày. Đọc hụt mà trả
+  // null thì web coi như "chưa biết độ chính xác" — chấp nhận được; nhưng trả về
+  // một con số TÍNH TỪ DỮ LIỆU THIẾU thì em bị chấm oan. Ném lỗi để chỗ gọi biết.
+  const atts = await fetchAllStrict(() => sb.from("question_attempts")
     .select("result,exercise_kind").in("session_id", ids).order("id"));
   // lượt chơi game không bao giờ được lọt vào đây
   const ds = (atts || []).filter(a => a.exercise_kind !== "game");

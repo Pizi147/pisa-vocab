@@ -484,6 +484,8 @@
       const t = canhBaoEpLich();
       if (t) bangCanhBao("ep-lich", t, () => { curBuckets = null; layBuckets(); });
       else xoaCanhBao("ep-lich");
+      const a = canhBaoAnhMucOn();
+      if (a) bangCanhBao("anh-muc-on", a);
     }
 
     let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
@@ -1980,6 +1982,7 @@
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài...</p>`;
       try {
         const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn);
+        nhacEpLich();      // cất ảnh chụp mục ôn hỏng thì hiện băng cảnh báo ngay
         if (res.locked) return renderLocked();
         if (res.empty) return renderEmpty(res);
         curSession = res.session;
@@ -2385,7 +2388,36 @@
         window._reviewProceed = proceed; // để phím Enter/Space dùng
       }
     }
+    // ============================================================
+    // MÀN "CHƯA TẢI ĐỦ" — LƯỚI AN TOÀN CHUNG CHO MÀN KẾT QUẢ
+    // ============================================================
+    // Các hàm đọc số liệu cuối buổi nay NÉM LỖI thay vì trả về 0 (xem
+    // sessionResults / reviewWrongWords trong engine3.js). Không có lưới này thì
+    // lỗi bay lên tận cùng và em nhìn thấy màn hình trắng sau khi vừa học xong.
+    //
+    // ⚠️ Bài làm KHÔNG mất gì: mọi câu trả lời đã ghi xong từ lúc em bấm. Chỗ hỏng
+    // chỉ là lượt ĐỌC LẠI để hiện con số.
+    function manChuaTaiDu(e, thuLai) {
+      const el = document.getElementById("session-area");
+      if (!el) return;
+      el.innerHTML = `
+        <div class="card" style="text-align:center;padding:32px">
+          <h2>📡 Chưa tải được kết quả</h2>
+          <p class="muted">Bài làm của em <b>không mất gì</b> — chỉ là lúc này web chưa đọc lại được
+            số liệu để hiện ra. Mạng ổn hơn thì bấm thử lại nhé.</p>
+          <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+          <button class="btn-green" id="btn-thu-lai-kq">Thử lại</button>
+          <button class="btn-ghost" onclick="showHome()">Về trang chủ</button>
+        </div>`;
+      const b = document.getElementById("btn-thu-lai-kq");
+      if (b) b.onclick = thuLai;
+    }
+
     async function renderDone() {
+      try { await _renderDoneThat(); }
+      catch (e) { console.warn("renderDone:", e?.message || e); manChuaTaiDu(e, renderDone); }
+    }
+    async function _renderDoneThat() {
       document.getElementById("session-bar").style.width = "100%";
       const cfg = await loadConfig();
       if (curSession.kind === "daily_review") return renderReviewDone();
@@ -2422,6 +2454,10 @@
       return `<button class="btn-green" onclick="openSet('${next.id}')">Học bộ tiếp theo: ${esc(next.title)} →</button>`;
     }
     async function renderReviewDone() {
+      try { await _renderReviewDoneThat(); }
+      catch (e) { console.warn("renderReviewDone:", e?.message || e); manChuaTaiDu(e, renderReviewDone); }
+    }
+    async function _renderReviewDoneThat() {
       const r = await sessionResults(student.id, curSession.id);
       const bucketKey = curSession.mode || "today";
       const roundNo = curSession.round_no || 1;
