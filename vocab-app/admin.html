@@ -6748,8 +6748,15 @@
         fetchAll(() => sb.from("vocab_sets").select("id,title,group_id").order("sort_order").order("id")),
         fetchAll(() => sb.from("vocab_set_groups").select("id,name").order("sort_order").order("id")),
         fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id").order("id")),
-        ids.length ? fetchAll(() => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").in("student_id", ids).order("id")) : [],
-        ids.length ? fetchAll(() => sb.from("question_attempts").select("student_id,word_id,result,is_first_of_day").in("student_id", ids).order("id")) : []
+        // ⚠️ auto_qua_han: thiếu nó thì từ máy tự đẩy lên bậc 1 bị đếm là "đã học"
+        // và nhomTuChoGiaoVien() xếp nhầm nhóm — bảng tiến độ nói khác bài ôn.
+        ids.length ? fetchAll(() => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han").in("student_id", ids).order("id")) : [],
+        // ⚠️ answered_at + THỨ TỰ MỚI NHẤT TRƯỚC: memoryPercentV3 lấy slice(0, N)
+        // nên mảng phải là mới-nhất-trước. Sắp theo id tăng dần (bản cũ) là đưa
+        // vào 10 lượt CŨ NHẤT — mức nhớ tính ngược hẳn so với trang học sinh.
+        // ⚠️ exercise_kind để loại lượt chơi game; lọc trong JS chứ không dùng
+        // .neq dưới SQL, vì dòng cũ có exercise_kind = NULL sẽ bị loại oan.
+        ids.length ? fetchAll(() => sb.from("question_attempts").select("student_id,word_id,result,is_first_of_day,exercise_kind,answered_at").in("student_id", ids).order("answered_at", { ascending: false }).order("id")) : []
       ]);
       const gName = {}; (gr || []).forEach(g => gName[g.id] = g.name);
       const wordById = {}; (words || []).forEach(w => wordById[w.id] = w);
@@ -6758,6 +6765,7 @@
       (words || []).forEach(w => perWord[w.id] = { w, learners: 0, mastered: 0, due: 0, ok: 0, no: 0, skip: 0, pctSum: 0, pctN: 0 });
       const fodByPair = {};
       (atts || []).forEach(a => {
+        if (a.exercise_kind === "game") return;     // lượt chơi game không phải là học
         const p = perWord[a.word_id]; if (!p) return;
         if (a.result === "correct") p.ok++; else if (a.result === "wrong") p.no++; else p.skip++;
         if (a.is_first_of_day) (fodByPair[a.student_id + "|" + a.word_id] = fodByPair[a.student_id + "|" + a.word_id] || []).push(a.result === "correct");

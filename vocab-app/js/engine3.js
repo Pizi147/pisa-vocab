@@ -62,6 +62,9 @@ async function fetchAllStrict(build, pageSize = 1000) {
 }
 // Bản đầy đủ: trả về { rows, complete, error }. complete = false nghĩa là dữ liệu
 // KHÔNG dùng được để ra quyết định, dù rows có thể đã có vài dòng.
+// Trần an toàn cho một lượt đọc phân trang. Không phải giới hạn nghiệp vụ — chỉ
+// là chốt chặn để một truy vấn viết nhầm không kéo cả kho về và treo trình duyệt.
+const TRAN_DONG = 300000;
 async function fetchAllCo(build, pageSize = 1000) {
   const first = await build().range(0, pageSize - 1);
   if (first.error) return { rows: [], complete: false, error: first.error.message };
@@ -84,7 +87,13 @@ async function fetchAllCo(build, pageSize = 1000) {
       out.push(...d);
       if (d.length < pageSize) stop = true;
     }
-    if (stop || out.length >= 300000) break;
+    // ⚠️ CHẠM TRẦN KHÔNG PHẢI LÀ "ĐÃ ĐỌC HẾT".
+    // Bản cũ cắt ở 300.000 dòng rồi vẫn trả complete: true — nghĩa là mọi quyết
+    // định (từ nào đến hạn, đã xong chưa, có được thưởng không) tính trên một
+    // phần dữ liệu mà không ai biết là thiếu.
+    if (out.length >= TRAN_DONG) return { rows: out, complete: false,
+      error: `Dữ liệu vượt ${TRAN_DONG} dòng — chưa đọc hết, không dùng để ra quyết định được` };
+    if (stop) break;
   }
   return { rows: out, complete: true, error: null };
 }
@@ -2849,7 +2858,11 @@ async function getSetStats(studentId, setIds) {
   // bằng wordSet ngay trong JS — vừa đúng, vừa không phụ thuộc độ dài URL.
   const [cfg, srsAll, fodAll] = await Promise.all([
     loadConfig(),
-    fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date")
+    // ⚠️ auto_qua_han BẮT BUỘC có trong select. Thiếu nó thì isWordDoneForDeadline()
+    // nhận undefined → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là
+    // ĐÃ HỌC XONG. Thẻ bộ từ báo "xong hết" trong khi bài ôn vẫn ép em học chúng
+    // mỗi ngày — hai màn hình nói ngược nhau về cùng một từ.
+    fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han")
       .eq("student_id", studentId).order("id")),
     fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
@@ -2866,7 +2879,10 @@ async function getSetStats(studentId, setIds) {
   const ngayHocDau = {};
   (fods || []).forEach(a => {
     (fodTheoTu[a.word_id] = fodTheoTu[a.word_id] || []).push(a.result === "correct");
-    ngayHocDau[a.word_id] = String(a.answered_at).slice(0, 10);   // fods giảm dần → ghi đè tới cái sớm nhất
+    // ⚠️ NGÀY VIỆT NAM, không cắt chuỗi UTC. Lượt trả lời lúc 02:51 sáng giờ Việt
+    // Nam có dấu thời gian UTC là 19:51 hôm TRƯỚC, nên slice(0,10) lùi mất một
+    // ngày — đủ để biến "nộp đúng hạn" thành "nộp muộn".
+    ngayHocDau[a.word_id] = ngayVN(new Date(a.answered_at));   // fods giảm dần → ghi đè tới cái sớm nhất
   });
   const seen = new Set();
   (srs || []).forEach(s => {

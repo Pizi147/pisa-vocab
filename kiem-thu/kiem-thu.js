@@ -123,6 +123,27 @@ function hongKhi(table, loai) {
   return !!x && (!x.chi || x.chi === loai);
 }
 
+// Cắt một dòng xuống đúng những cột mà select() xin. Phần lồng nhau (dạng
+// "word_senses(*)") do hàm join dựng nên thì giữ nguyên.
+function locCot(o, cols) {
+  const c = String(cols || "*").trim();
+  if (!c || c === "*") return o;
+  const phan = []; let dau = 0, ngoac = 0;
+  for (let i = 0; i < c.length; i++) {
+    if (c[i] === "(") ngoac++;
+    else if (c[i] === ")") ngoac--;
+    else if (c[i] === "," && !ngoac) { phan.push(c.slice(dau, i)); dau = i + 1; }
+  }
+  phan.push(c.slice(dau));
+  const ten = phan.map(x => x.trim()).filter(Boolean);
+  if (ten.includes("*")) return o;                 // xin cả bảng thì trả cả bảng
+  const giu = new Set();
+  ten.forEach(t => giu.add(t.includes("(") ? t.slice(0, t.indexOf("(")).trim() : t));
+  const ra = {};
+  Object.keys(o).forEach(k => { if (giu.has(k)) ra[k] = o[k]; });
+  return ra;
+}
+
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
   const q = {
@@ -304,7 +325,13 @@ function makeQuery(table) {
         }
         return o;
       };
-      const out = rows.map(join);
+      // ⚠️ CHỈ TRẢ VỀ ĐÚNG CÁC CỘT ĐÃ CHỌN — y như PostgREST thật.
+      //
+      // Kho giả cũ trả về NGUYÊN dòng bất kể select() viết gì, nên cả một lớp lỗi
+      // trở nên vô hình: quên đưa một cột vào select thì code vẫn đọc được nó
+      // trong phép thử, còn ngoài đời thì nhận undefined. Đúng kiểu lỗi đã làm
+      // "từ đang nợ bị tính là đã học" sống sót qua mọi lần kiểm thử.
+      const out = rows.map(join).map(o => locCot(o, c));
       if (this._dupErr) return Promise.resolve({ data: null, error: this._dupErr }).then(res);
       const val = this._head ? { data: null, count: out.length, error: null }
         : this._single ? { data: out[0] || null, error: out.length || this._single === 2 ? null : { message: "no row" } }
@@ -2030,6 +2057,93 @@ HARD.unref && HARD.unref();
       return true;
     } finally { don(); }
   });
+  await check("đọc phân trang chạm trần thì phải báo CHƯA ĐỦ, không báo đã đủ", async () => {
+    // Cắt ở 300.000 dòng rồi vẫn trả complete: true nghĩa là mọi quyết định (từ
+    // nào đến hạn, đã xong chưa, có được thưởng không) tính trên dữ liệu thiếu mà
+    // không ai biết. Thử ở biên bằng cách hạ trần xuống, không cần tạo 300k dòng.
+    const r = await S.win.eval(`(async function(){
+      const goc = TRAN_DONG;
+      // JSDOM cho gán lại biến const ở phạm vi toàn cục? Không — nên thử bằng cách
+      // đếm số trang: dựng một nguồn giả luôn trả đầy trang.
+      let goi = 0;
+      const nguon = () => ({ range: (a, b) => {
+        goi++;
+        return Promise.resolve({ data: Array.from({ length: b - a + 1 }, (_, i) => ({ id: a + i })), error: null });
+      } });
+      const kq = await fetchAllCo(nguon, 1000);
+      return JSON.stringify({ complete: kq.complete, so: kq.rows.length, loi: kq.error });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.complete !== false)
+      return `đọc mãi không hết mà vẫn báo đã đủ (${o.so} dòng) — dữ liệu thiếu bị dùng để ra quyết định`;
+    if (!o.loi) return "báo chưa đủ nhưng không nói lý do";
+    return true;
+  });
+
+  await check("thẻ bộ từ: từ ĐANG NỢ không được tính là đã học xong", async () => {
+    // getSetStats không tải cột auto_qua_han → isWordDoneForDeadline nhận undefined
+    // → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là XONG. Thẻ bộ
+    // báo "xong hết" trong khi bài ôn vẫn ép em học nó mỗi ngày.
+    const truocS = DB.srs_states.length, truocW = DB.vocab_words.length;
+    const truocSet = DB.vocab_sets.length;
+    DB.vocab_sets.push({ id: "setGS", title: "Bộ đếm", group_id: "g1",
+      is_published: true, sort_order: 96, description: "" });
+    DB.vocab_words.push({ id: "wGS", term: "gs", set_id: "setGS", created_at: "2020-01-01" });
+    DB.srs_states.push({ id: "gsA", student_id: "sGS", word_id: "wGS", stage: 1,
+      correct_days: 0, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: true, next_review_date: "2020-01-01", last_result_date: null });
+    try {
+      const r = await S.win.eval(`(async function(){
+        const st = await getSetStats("sGS", ["setGS"]);
+        return JSON.stringify(st.setGS);
+      })()`);
+      const o = JSON.parse(r);
+      if (o.total !== 1) return `bộ thử phải có đúng 1 từ, đang là ${o.total}`;
+      return o.unfinished === 1
+        ? true : `từ đang nợ bị tính là ĐÃ HỌC XONG (chưa xong = ${o.unfinished}/1)`;
+    } finally {
+      DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
+      DB.vocab_sets.length = truocSet;
+    }
+  });
+
+  check("ngày 'học xong bộ' phải tính theo giờ Việt Nam, không cắt chuỗi UTC", () => {
+    // Lượt trả lời lúc 02:51 sáng giờ Việt Nam có dấu thời gian UTC là 19:51 hôm
+    // TRƯỚC. Cắt chuỗi UTC là lùi mất một ngày — đủ để biến "nộp đúng hạn" thành
+    // "nộp muộn" trên thẻ bộ từ.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/const ngayHocDau = \{\};[\s\S]{0,600}/);
+    if (!m) return "không đọc được chỗ tính ngày học đầu";
+    if (/answered_at\)\.slice\(0, 10\)/.test(m[0]))
+      return "vẫn cắt chuỗi UTC — lệch một ngày với mọi chỗ khác trong web";
+    if (!/ngayVN\(/.test(m[0])) return "không quy về ngày Việt Nam";
+    // và hàm đó phải thật sự lệch múi giờ
+    const r = S.win.eval(`JSON.stringify({
+      vn: ngayVN(new Date("2026-08-16T19:51:00Z")),
+      utc: new Date("2026-08-16T19:51:00Z").toISOString().slice(0, 10)
+    })`);
+    const o = JSON.parse(r);
+    return o.vn !== o.utc ? true : "ngayVN không lệch với UTC — phép thử vô nghĩa";
+  });
+
+  check("bảng tiến độ bộ: mức nhớ phải tính trên lượt MỚI NHẤT, không phải cũ nhất", () => {
+    // memoryPercentV3 lấy slice(0, N) nên mảng phải là mới-nhất-trước. Sắp theo id
+    // tăng dần là đưa vào 10 lượt CŨ NHẤT — em tiến bộ mà bảng vẫn hiện điểm cũ.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function loadSetProgress(");
+    const m = t.slice(i, t.indexOf("psData = {", i));
+    const q = m.match(/from\("question_attempts"\)\.select\("([^"]*)"\)[^\n]*/);
+    if (!q) return "không đọc được truy vấn câu trả lời";
+    if (!/answered_at/.test(q[0])) return "không tải cột answered_at thì không sắp theo thời gian được";
+    if (!/ascending: false/.test(q[0])) return "vẫn sắp cũ-nhất-trước → mức nhớ tính trên lượt cũ";
+    if (!/exercise_kind/.test(q[0])) return "không tải exercise_kind → không loại được lượt chơi game";
+    if (!/exercise_kind === "game"/.test(m)) return "không loại lượt chơi game khỏi thống kê";
+    const s2 = m.match(/from\("srs_states"\)\.select\("([^"]*)"\)/);
+    if (!s2 || !/auto_qua_han/.test(s2[0]))
+      return "không tải auto_qua_han → từ đang nợ bị đếm là đã học";
+    return true;
+  });
+
   // ============================================================
   // KHÔNG ĐƯỢC BÁO THÀNH CÔNG GIẢ
   // ============================================================
