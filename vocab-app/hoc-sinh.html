@@ -271,8 +271,29 @@
     document.getElementById("nav-review").onclick = e => { e.preventDefault(); showReviewHub(); };
 
     // ---------------- TRANG CHỦ ----------------
+    // ⚠️ LƯỚI AN TOÀN CỦA TRANG CHỦ.
+    //
+    // Mọi lượt đọc quyết định việc học nay đều NÉM LỖI thay vì trả rỗng (đó là
+    // chủ ý — xem engine3.js). Không có lưới này thì mất mạng lúc mở web là em
+    // nhìn thấy một trang chủ trống rỗng, không con số nào, và KHÔNG một dòng
+    // nào nói cho em biết chuyện gì đang xảy ra.
     async function showHome() {
+      try { await _showHomeThat(); }
+      catch (e) {
+        console.warn("showHome:", e?.message || e);
+        switchView("home");
+        bangCanhBao("tai-trang-chu",
+          "Chưa tải được dữ liệu học tập — chưa chắc em đã xong bài hôm nay đâu nhé. "
+          + "Mạng ổn hơn thì bấm Thử lại.", () => showHome());
+        const el = document.getElementById("home-greet");
+        if (el) el.textContent = "Chào em";
+        const d = document.getElementById("home-date");
+        if (d) d.textContent = "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên";
+      }
+    }
+    async function _showHomeThat() {
       switchView("home");
+      xoaCanhBao("tai-trang-chu");
       // Không await: trang chủ vẽ xong trước, dữ liệu ôn tập về sau và nằm sẵn.
       layBuckets().catch(() => {});
       mySets = await getVisibleSets(student);
@@ -473,10 +494,21 @@
       if (curBuckets) return Promise.resolve(curBuckets);
       if (!_bucketsDangTai)
         _bucketsDangTai = loadDueBuckets(student)
-          .then(b => { curBuckets = b; return b; })
+          .then(b => { curBuckets = b; nhacEpLich(); return b; })
           .finally(() => { _bucketsDangTai = null; });
       return _bucketsDangTai;
     }
+    // Danh sách "từ cần học bù" của bộ quá hạn được GHI XUỐNG KHO mỗi lần mở bài
+    // ôn. Ghi hỏng thì em vẫn học được (dựng tạm trong bộ nhớ), nhưng tải lại
+    // trang là danh sách đổi — phải nói ra chứ không ghi console rồi im lặng.
+    function nhacEpLich() {
+      const t = canhBaoEpLich();
+      if (t) bangCanhBao("ep-lich", t, () => { curBuckets = null; layBuckets(); });
+      else xoaCanhBao("ep-lich");
+      const a = canhBaoAnhMucOn();
+      if (a) bangCanhBao("anh-muc-on", a);
+    }
+
     let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
@@ -742,7 +774,7 @@
         // trường mình cần: todayWordIds.
         _homeAct?.todayWordIds ? Promise.resolve(_homeAct) : getStudentActivity(student.id)
       ]);
-      curBuckets = bkTmp;
+      curBuckets = bkTmp; nhacEpLich();
       _homeAct = act || _homeAct;
       _todayWords = act?.todayWords ?? _todayWords ?? 0;
       _todayWordIds = act?.todayWordIds ?? _todayWordIds ?? [];
@@ -942,7 +974,7 @@
         }
         return;
       }
-      curBuckets = bkTmp;
+      curBuckets = bkTmp; nhacEpLich();
       const bk = curBuckets;
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
@@ -1374,7 +1406,10 @@
     }
 
     async function restoreWord(wordId) {
-      await ensureSrs(wordId, { is_retired: false, self_retired: false });
+      // ⚠️ Chỉ báo "đã đưa trở lại" khi kho XÁC NHẬN. Bản cũ báo thành công dù ghi
+      // hụt: em tưởng đã học lại được từ đó, thực ra nó vẫn nằm ngoài danh sách.
+      if (!await ensureSrs(wordId, { is_retired: false, self_retired: false }))
+        return toast("Chưa lưu được — mạng đang chập chờn, em thử lại nhé", true);
       toast("Đã đưa từ trở lại danh sách học");
       curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
     }
@@ -1712,7 +1747,8 @@
       });
     }
     async function restoreWordProgress(wordId) {
-      await ensureSrs(wordId, { is_retired: false, self_retired: false });
+      if (!await ensureSrs(wordId, { is_retired: false, self_retired: false }))
+        return toast("Chưa lưu được — mạng đang chập chờn, em thử lại nhé", true);
       toast("Đã đưa từ trở lại danh sách học");
       pgData = await loadMyProgress(student);
       renderMyProgress();
@@ -1911,14 +1947,29 @@
       } catch (e) { toast("Lỗi lưu: " + e.message, true); }
     }
     async function fcFinish() {
-      if (fc.session) await saveFlashcardState(fc.session, fc.index, fc.marks, true);
+      // ⚠️ Ghi hụt thì KHÔNG được chúc mừng: lượt đó dưới kho vẫn dở dang, em vào
+      // lại sẽ thấy quay về đúng chỗ cũ mà không hiểu vì sao.
+      if (fc.session) {
+        try { await saveFlashcardState(fc.session, fc.index, fc.marks, true); }
+        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé: " + e.message, true); }
+      }
       toast("Đã hoàn thành lượt flashcard 🎉");
       fc.backTo();
     }
-    function exitFlashcard() {
-      if (fc?.session) saveFlashcardState(fc.session, fc.index, fc.marks).catch(() => {});
-      toast(fc?.readonly ? "" : "Tiến độ flashcard đã được lưu");
-      (fc?.backTo || showHome)();
+    async function exitFlashcard() {
+      const ss = fc?.session, i = fc?.index, m = fc?.marks, ve = fc?.backTo || showHome;
+      const doc = fc?.readonly;
+      if (ss) {
+        try { await saveFlashcardState(ss, i, m); }
+        catch (e) {
+          // Vẫn cho em thoát (không giam em lại), nhưng nói thật là chưa lưu được.
+          bangCanhBao("fc-luu", "Chưa lưu được tiến độ flashcard — lần sau mở lại có thể "
+            + "quay về chỗ cũ. Mạng ổn hơn thì em lật lại vài thẻ để lưu nhé.");
+          ve(); return;
+        }
+      }
+      if (!doc) toast("Tiến độ flashcard đã được lưu");
+      ve();
     }
 
     // ---------------- PHIÊN BÀI TẬP ----------------
@@ -1971,6 +2022,7 @@
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài...</p>`;
       try {
         const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn);
+        nhacEpLich();      // cất ảnh chụp mục ôn hỏng thì hiện băng cảnh báo ngay
         if (res.locked) return renderLocked();
         if (res.empty) return renderEmpty(res);
         curSession = res.session;
@@ -2000,6 +2052,17 @@
           <button onclick="openSet(curSetId)">Xem danh sách từ</button>
         </div>`;
     }
+    async function boQuaCauHong(item) {
+      console.warn("Câu hỏng, bỏ qua:", item);
+      await ghiTuHongVaoPhien(curSession, item.word_id, item.term);
+      bangCanhBao("cau-hong",
+        "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
+        + "Buổi ôn này vẫn chưa tính là xong cho tới khi có nội dung.");
+      try { await advanceSession(curSession); }
+      catch (e) { console.warn("bỏ câu hỏng:", e?.message || e); curSession.current_index++; }
+      renderQuestion();
+    }
+
     function renderQuestion() {
       const items = curSession.question_order;
       const i = curSession.current_index;
@@ -2027,13 +2090,14 @@
       // synonym_type) — khác nhau chỉ ở dòng đề, xử lý bên trong hàm đó.
       if (loai === "typing") return renderTypingQuestion(item);
       if (loai === "listen" || item.kind === "listen_type") return renderListenQuestion(item);
-      // Lưới an toàn: câu trắc nghiệm mà thiếu phương án thì BỎ QUA nó, đừng để
-      // một câu hỏng làm chết cả buổi học của em.
-      if (!Array.isArray(item.options) || !item.options.length) {
-        console.warn("Câu thiếu phương án, bỏ qua:", item);
-        curSession.current_index++;
-        return renderQuestion();
-      }
+      // ⚠️ CÂU HỎNG: BỎ QUA ĐƯỢC, NHƯNG PHẢI GHI XUỐNG KHO.
+      //
+      // Bản cũ chỉ tăng curSession.current_index trong máy rồi đi tiếp. Kho vẫn
+      // nghĩ em đang ở câu cũ, nên lượt này có thể không bao giờ được tính là
+      // hoàn tất, và từ hỏng lặng lẽ biến khỏi buổi học mà mục vẫn tính là XONG.
+      // Nay: đẩy tiến độ THẬT, ghi tên từ vào phiên để mục giữ trạng thái chưa
+      // xong, và nói cho em biết.
+      if (!boPhuongAnHopLe(item.options, item.correct)) return boQuaCauHong(item);
       let promptHtml;
       // Từ đa nghĩa đã có loại từ ghi ngay trong ngoặc — vậy là đủ, không cần nhắc thêm.
       if (item.kind === "cloze_mc") promptHtml = `<p style="font-size:1.12rem">${esc(item.prompt)}</p><p class="muted">Chọn từ đúng cho chỗ trống:</p>`;
@@ -2335,9 +2399,14 @@
         if (mistakes[key]) perWord[p.word_id] = "wrong";
         else if (perWord[p.word_id] !== "wrong") perWord[p.word_id] = "correct";
       });
+      // ⚠️ soTuMoi phải đi tiếp vào mốc từ mới trong tuần, y như mọi dạng bài khác.
+      // Một câu nối từ ghi kết quả cho 4-5 từ cùng lúc, nên bỏ qua nó là mốc 45/60
+      // đếm hụt hẳn — em học nhiều mà hộp nhắc không bao giờ bật.
+      let kqNoi;
       try {
-        await submitMatchingGroup(student.id, curSession, item, perWord);
+        kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
       } catch (e) { toast("Lỗi lưu: " + e.message, true); return; }
+      if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);
     }
     let answering = false;
@@ -2376,7 +2445,36 @@
         window._reviewProceed = proceed; // để phím Enter/Space dùng
       }
     }
+    // ============================================================
+    // MÀN "CHƯA TẢI ĐỦ" — LƯỚI AN TOÀN CHUNG CHO MÀN KẾT QUẢ
+    // ============================================================
+    // Các hàm đọc số liệu cuối buổi nay NÉM LỖI thay vì trả về 0 (xem
+    // sessionResults / reviewWrongWords trong engine3.js). Không có lưới này thì
+    // lỗi bay lên tận cùng và em nhìn thấy màn hình trắng sau khi vừa học xong.
+    //
+    // ⚠️ Bài làm KHÔNG mất gì: mọi câu trả lời đã ghi xong từ lúc em bấm. Chỗ hỏng
+    // chỉ là lượt ĐỌC LẠI để hiện con số.
+    function manChuaTaiDu(e, thuLai) {
+      const el = document.getElementById("session-area");
+      if (!el) return;
+      el.innerHTML = `
+        <div class="card" style="text-align:center;padding:32px">
+          <h2>📡 Chưa tải được kết quả</h2>
+          <p class="muted">Bài làm của em <b>không mất gì</b> — chỉ là lúc này web chưa đọc lại được
+            số liệu để hiện ra. Mạng ổn hơn thì bấm thử lại nhé.</p>
+          <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+          <button class="btn-green" id="btn-thu-lai-kq">Thử lại</button>
+          <button class="btn-ghost" onclick="showHome()">Về trang chủ</button>
+        </div>`;
+      const b = document.getElementById("btn-thu-lai-kq");
+      if (b) b.onclick = thuLai;
+    }
+
     async function renderDone() {
+      try { await _renderDoneThat(); }
+      catch (e) { console.warn("renderDone:", e?.message || e); manChuaTaiDu(e, renderDone); }
+    }
+    async function _renderDoneThat() {
       document.getElementById("session-bar").style.width = "100%";
       const cfg = await loadConfig();
       if (curSession.kind === "daily_review") return renderReviewDone();
@@ -2413,6 +2511,10 @@
       return `<button class="btn-green" onclick="openSet('${next.id}')">Học bộ tiếp theo: ${esc(next.title)} →</button>`;
     }
     async function renderReviewDone() {
+      try { await _renderReviewDoneThat(); }
+      catch (e) { console.warn("renderReviewDone:", e?.message || e); manChuaTaiDu(e, renderReviewDone); }
+    }
+    async function _renderReviewDoneThat() {
       const r = await sessionResults(student.id, curSession.id);
       const bucketKey = curSession.mode || "today";
       const roundNo = curSession.round_no || 1;
@@ -2429,7 +2531,7 @@
       ]);
       capNhatViecTiepTheo(statsSau);
       _rvStatus = st;
-      curBuckets = bkSau;
+      curBuckets = bkSau; nhacEpLich();
       // Ghi dấu "hôm nay xong phần ôn bắt buộc" cho chuỗi ngày học. Luật là
       // xongBatBuoc() trong engine3.js, KHÔNG có bản riêng ở đây:
       //   • quá hạn 1 ngày / 2 ngày → tối thiểu 1 lượt;

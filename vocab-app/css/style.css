@@ -553,6 +553,23 @@ html.light .type-box input.bad { background: rgba(160,21,40,.12); }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 #toast.err { border-left-color: var(--red); }
 
+/* BĂNG CẢNH BÁO BỀN VỮNG — nằm trên cùng, không tự biến mất như toast */
+#bang-canh-bao { position: sticky; top: 0; z-index: 190; }
+#bang-canh-bao .cb-item {
+  display: flex; align-items: center; gap: var(--s-3);
+  background: var(--card); color: var(--text);
+  border-bottom: 1px solid var(--border); border-left: 4px solid var(--orange, #e08a3c);
+  padding: var(--s-3) var(--s-4); font-size: .88rem; line-height: 1.45;
+}
+/* chữ được phép xuống dòng, hai nút thì không co lại */
+#bang-canh-bao .cb-txt { flex: 1 1 auto; min-width: 0; }
+#bang-canh-bao .cb-btn, #bang-canh-bao .cb-x {
+  flex: 0 0 auto; background: var(--bg2); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 4px 10px; font-size: .82rem; cursor: pointer;
+}
+#bang-canh-bao .cb-x { padding: 4px 8px; }
+
 /* THANH TIẾN TRÌNH — có ánh sáng chạy nhẹ để biết đang tiến triển */
 .progress-line {
   background: var(--bg2); border-radius: var(--r-full); height: 8px;

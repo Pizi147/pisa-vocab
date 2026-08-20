@@ -278,6 +278,48 @@ function toast(msg, isErr) {
   t._h = setTimeout(() => t.className = "", 3200);
 }
 
+// ============================================================
+// BĂNG CẢNH BÁO BỀN VỮNG (khác toast: KHÔNG tự biến mất)
+// ============================================================
+// toast() hiện 3 giây rồi tắt — hợp cho "đã lưu", KHÔNG hợp cho "chưa lưu được".
+// Em đang cắm mặt vào câu hỏi, toast trôi qua là mất luôn thông tin quan trọng,
+// rồi tải lại trang thấy tiến độ khác đi mà không hiểu vì sao.
+//
+// Băng này nằm lì trên đầu trang cho tới khi việc đó được sửa xong (gọi
+// xoaCanhBao) hoặc em tự bấm ✕. Mỗi loại sự cố dùng một `id` riêng để lần sau
+// gọi lại thì THAY nội dung chứ không chồng thêm một băng nữa.
+function bangCanhBao(id, text, thuLai) {
+  if (typeof document === "undefined") return;
+  let boc = document.getElementById("bang-canh-bao");
+  if (!boc) {
+    boc = document.createElement("div");
+    boc.id = "bang-canh-bao";
+    document.body.insertBefore(boc, document.body.firstChild);
+  }
+  let o = boc.querySelector(`[data-cb="${id}"]`);
+  if (!o) {
+    o = document.createElement("div");
+    o.className = "cb-item";
+    o.setAttribute("data-cb", id);
+    // aria-live: trình đọc màn hình đọc lên khi nội dung đổi, không cần em nhìn thấy
+    o.setAttribute("role", "status");
+    o.setAttribute("aria-live", "polite");
+    boc.appendChild(o);
+  }
+  o.innerHTML = `<span class="cb-txt">⚠️ ${esc(text)}</span>`
+    + (thuLai ? `<button class="cb-btn" type="button">Thử lại</button>` : "")
+    + `<button class="cb-x" type="button" aria-label="Đóng">✕</button>`;
+  if (thuLai) o.querySelector(".cb-btn").onclick = () => { xoaCanhBao(id); thuLai(); };
+  o.querySelector(".cb-x").onclick = () => xoaCanhBao(id);
+}
+function xoaCanhBao(id) {
+  if (typeof document === "undefined") return;
+  const boc = document.getElementById("bang-canh-bao");
+  const o = boc && boc.querySelector(`[data-cb="${id}"]`);
+  if (o) o.remove();
+  if (boc && !boc.children.length) boc.remove();
+}
+
 // ---------- Thanh % mức độ nhớ ----------
 // (Giá trị % do memoryPercentV3() trong engine3.js tính — xem tab Cài đặt để chỉnh trọng số.)
 function memoryBarHtml(pct) {

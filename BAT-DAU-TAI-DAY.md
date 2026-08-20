@@ -25,9 +25,24 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-node kiem-thu/kiem-thu.js          # 398 phép thử — logic, chạy bằng jsdom
-node kiem-thu/kiem-thu-mobile.js   # 55 phép đo — BỐ CỤC ĐIỆN THOẠI, Chromium thật
+npm test                    # chạy CẢ BA bộ dưới đây, theo đúng thứ tự
+npm run test:logic          # logic — jsdom, chạy code thật của cả hai trang
+npm run test:sql            # V13 trên PostgreSQL THẬT (dựng kho tạm rồi xoá)
+npm run test:mobile         # bố cục + luồng thật — Chromium
+npm run test:ci             # như trên nhưng THIẾU Postgres/Chromium là BÁO HỎNG
 ```
+
+⚠️ **Không ghi số phép thử vào tài liệu.** Con số đổi mỗi lần thêm phép thử, và
+tài liệu ghi số cũ chỉ làm người đọc tưởng có gì đó hỏng. Nhìn dòng `Tổng:` ở
+cuối mỗi lần chạy — yêu cầu là **0 lỗi**, không phải một con số cụ thể.
+
+**Ba bộ, ba thứ khác nhau — thiếu bộ nào là mù một mảng:**
+
+| Bộ | Thấy được | KHÔNG thấy được |
+|---|---|---|
+| `test:logic` (jsdom) | luật, luồng dữ liệu, mọi nhánh if | bố cục, ràng buộc CSDL |
+| `test:sql` (Postgres) | NOT NULL, CHECK, **cột bị bỏ quên trong lệnh INSERT của hàm máy chủ** | giao diện |
+| `test:mobile` (Chromium) | tràn màn hình, tải lại trang, mạng hỏng, service worker | — |
 
 ⚠️ Lần đầu chạy ở máy mới phải `cd kiem-thu && npm install`. Thiếu
 `playwright-core` thì bộ mobile in một dòng cảnh báo rồi **thoát THÀNH CÔNG** —
@@ -37,8 +52,17 @@ nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
-**398 phép thử, phải đạt 398/398.** Chạy bằng jsdom, nạp cả hai trang HTML với
-Supabase giả — nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
+**Phải đạt 0 lỗi.** Chạy bằng jsdom, nạp cả hai trang HTML với Supabase giả —
+nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
+
+⚠️ **Kho giả nay mô phỏng sát kho thật ở bốn chỗ, đừng vô hiệu hoá chúng:**
+* `select()` **chỉ trả về đúng các cột được xin**. Quên đưa một cột vào select là
+  phép thử đỏ ngay — trước đây kho giả trả nguyên dòng nên cả một lớp lỗi vô hình.
+* `upsert(..., { ignoreDuplicates: true })` **không cập nhật** dòng đã có.
+* luật NULL của SQL ở `.neq()` / `.or()`.
+* các ràng buộc chống trùng và CHECK, áp cho cả INSERT lẫn UPDATE.
+* `LOI_DOC[bảng]` / `LOI_GHI[bảng]` để **tiêm lỗi mạng**; `LOI_GHI` nhận thêm
+  `{ chi: "insert" }` để chỉ một loại lệnh hỏng.
 
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
 > Bộ kiểm thử này đã bắt được nhiều lỗi thật, kể cả lỗi chỉ nổ khi người dùng bấm đúng nút.
@@ -61,13 +85,17 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 
 | File | Dòng | Vai trò |
 |---|---:|---|
-| `vocab-app/admin.html` | 5294 | Toàn bộ trang quản trị (HTML + JS trong cùng file) |
-| `vocab-app/hoc-sinh.html` | 1738 | Toàn bộ trang học sinh |
-| `vocab-app/js/engine3.js` | 1635 | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
-| `vocab-app/js/common.js` | 245 | Dùng chung: đăng nhập, `fetchAll`, `compareSets`, đổi theme |
-| `vocab-app/css/style.css` | 1819 | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | ~2350 | 398 phép thử |
+| `vocab-app/admin.html` | — | Toàn bộ trang quản trị (HTML + JS trong cùng file) |
+| `vocab-app/hoc-sinh.html` | — | Toàn bộ trang học sinh |
+| `vocab-app/js/engine3.js` | — | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
+| `vocab-app/js/common.js` | — | Dùng chung: đăng nhập, `fetchAll`, băng cảnh báo, đổi theme |
+| `vocab-app/css/style.css` | — | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
+| `kiem-thu/kiem-thu.js` | — | Phép thử logic (jsdom) |
+| `kiem-thu/kiem-thu-sql.js` | — | Phép thử V13 trên PostgreSQL thật |
+| `kiem-thu/kiem-thu-mobile.js` | — | Bố cục + luồng thật (Chromium) |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
+
+(Cột "Dòng" bỏ trống có chủ ý: số dòng đổi mỗi lần sửa, ghi vào là sai ngay hôm sau.)
 
 **Tài liệu kèm theo:**
 - `CACH-DEPLOY-NETLIFY.md` — chạy thử tại máy + deploy, kèm bảng đối chiếu triệu chứng lỗi
@@ -709,6 +737,99 @@ bỏ qua trên dòng đó thoả đúng điều kiện đếm "từ mới" — p
 20/08/2026 vẫn đang tính là xong. Chạy `TRA-CUU-MOT-TU.sql` để soi từng từ; muốn dọn
 hàng loạt thì phải viết SQL riêng — chưa làm vì PG chưa yêu cầu.
 
+### 6a-3ter. ĐỢT SỬA LỖI TOÀN VẸN 20/08/2026 — bảy nhóm
+
+Một đợt rà từ đầu tới cuối. Tất cả đều là **lỗi thật đã có trong bản đang chạy**,
+không phải tính năng mới. Ghi lại ở đây vì mỗi lỗi đều là một cái bẫy dễ tái phạm.
+
+**1. Bộ giao quá hạn và từ đã cho nghỉ**
+* `loadReviewBundle` đọc `srs_states` với `.gt("stage", 0)` → engine **mù với mọi
+  dòng bậc 0**. Từ PG đã duyệt cho nghỉ khi em còn bậc 0 thì engine không thấy
+  dòng đó, tưởng em chưa từng đụng tới, và bộ quá hạn kéo từ vào bài ôn lại — PG
+  duyệt bao nhiêu lần cũng vô ích. Nay **tải toàn bộ trạng thái rồi lọc trong JS**
+  đúng y điều kiện SQL cũ (kể cả luật NULL).
+* Lệnh "ép bậc 1" dùng `upsert(..., { ignoreDuplicates: true })` = *"đã có dòng
+  thì thôi"*. Từ em đã lật flashcard (đã có dòng bậc 0) thì màn hình hiện bậc 1
+  nhờ dòng tạm trong bộ nhớ, **dưới kho vẫn bậc 0** — tải lại là mất hết.
+  Nay tách hai lệnh: THÊM cho từ chưa có dòng, **SỬA** cho dòng bậc 0.
+* Máy tự cho nghỉ bỏ sót `!laChoDuyet` → từ em vừa xin nghỉ bị máy **tự duyệt hộ**
+  sau 4 tuần. Chỉ giáo viên mới được quyết.
+
+**2. `recover_stage` chưa bao giờ được lưu (lỗi sống từ V8)**
+`applyFirstOfDay()` có tính "bậc cần leo lại sau khi tụt tạm", nhưng bảng chép
+sang lệnh ghi bỏ quên cột đó **và** hàm V12 trên máy chủ cũng không có nó. Cả
+luật hồi phục chạy nửa vời suốt từ đó. Nay có `dungSrsMoi()` làm **một nguồn duy
+nhất** cho danh sách cột, và V13 bổ sung cột vào hàm máy chủ.
+
+**3. Trạng thái phiên bị lật ngược**
+`advanceSession`, `cancelSession` và hàm V12 đều ghi `status` vô điều kiện. Em mở
+hai tab, lượt cũ mang `done = false` về muộn là **lật phiên ĐÃ XONG thành đang
+làm dở** → lượt đó không được tính, chuỗi ngày học đứt dù em đã học đủ.
+Nay: chỉ tiến không lùi, `completed`/`abandoned` là trạng thái **cuối**.
+
+**4. Lỗi mạng biến thành "dữ liệu rỗng"** — cùng một khuôn ở chín chỗ
+`sessionResults` → *"0 đúng · 0 sai"* ngay sau khi em làm xong 30 câu ·
+`getDailyStatus`/`getModeStatuses` → *"không có bài dở"* rồi tạo phiên mới **đè
+lên** bài em đang làm · `loadConfig` → **ghi nhớ bản mặc định** như cấu hình thật ·
+`napCauHoiChoTu` → cả buổi lặng lẽ đổi sang câu tự sinh · ảnh chụp mục ôn → từ
+nhảy mục giữa buổi. Nay tất cả đọc **nghiêm** và có băng cảnh báo + nút Thử lại.
+
+**5. Nội dung câu hỏi**
+* Đề điền từ dùng `sentence.replace(answer, "______")`. Không khớp (khác hoa
+  thường, hoặc câu dùng dạng chia khác) là **đề hiện nguyên câu kèm đáp án**.
+  Nay `cheChoTrong()` che theo ranh giới từ và **từ chối câu nào che xong vẫn lộ**.
+* Bộ phương án có thể **trùng nhau** khi PG có cùng một từ ở hai bộ. Nay
+  `dungBoPhuongAn()` lọc trùng, bỏ phương án rỗng, bỏ câu không đủ hai lựa chọn.
+* Từ không dựng nổi câu nào **biến mất** mà mục vẫn tính là XONG. Nay ghi vào
+  phiên, mục giữ trạng thái **chưa xong**, và chuông quản trị liệt kê từ trống nghĩa.
+
+**6. Nối từ**
+`leftover` (nghĩa trùng vế phải) bị **vứt đi** → từ biến khỏi bài vĩnh viễn.
+`submitMatchingGroup` chỉ cần lưu được **một** từ là cho đi tiếp → 4 từ còn lại
+mất trắng. Nay xếp nhiều vòng, liệt kê phần không xếp được, và chỉ sang câu khi
+đã lưu đủ; từ nào đã lưu thì nhớ để lần bấm sau không ghi trùng.
+
+**7. Báo thành công giả**
+`saveEditWord` **xoá sạch nghĩa rồi mới chèn lại** — hỏng giữa chừng là từ đó
+trắng nội dung; và vì `questions.sense_id` có luật `on delete set null`, mỗi lần
+PG sửa một dấu phẩy là **toàn bộ câu hỏi của từ đó mất liên kết nghĩa**. Nay sửa
+tại chỗ, giữ nguyên id, bước xoá để **cuối cùng**. Cùng nhóm: flashcard, "học lại
+từ", lưu tham số SRS, `bankSave`, `ensureStates`, nhân bản bộ (mất `sense_id`).
+
+⚠️ **Bài học chung, quan trọng hơn từng lỗi:** phần lớn số lỗi trên **không phải
+tính sai**, mà là **một lượt đọc/ghi hỏng được đọc thành một câu khẳng định về
+việc học của em**. Khi thêm bất kỳ truy vấn nào, tự hỏi: *nếu lượt này hỏng, câu
+web nói với em/PG có còn đúng không?*
+
+### 6a-3quater. V13 — chạy khi nào, kiểm tra thế nào
+
+`V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` gồm **ba phần**, chạy độc lập được:
+
+| Phần | Làm gì | Bắt buộc? |
+|---|---|---|
+| **A** | Nâng hàm `ghi_luot_tra_loi` (thêm `recover_stage`, trạng thái phiên một chiều) + `phien_ban_ghi_luot()` | **Có** |
+| **B** | XEM THỬ dữ liệu cũ bị sai — **chỉ đọc** | Nên |
+| **C** | SỬA dữ liệu cũ | Sau khi xem B |
+
+**Chạy PHẦN A TRƯỚC khi đưa bản web mới lên.** Chạy sau cũng không hỏng: web tự
+dò (`"v": 13` trong kết quả trả về), thấy hàm cũ thì **vá riêng cột thiếu rồi lùi
+về cách ghi ba bước**, và chuông quản trị hiện lời nhắc.
+
+Kiểm tra đã chạy chưa — dán vào SQL Editor:
+
+```sql
+select phien_ban_ghi_luot();   -- phải ra 13
+```
+
+PHẦN C chỉ sửa ba nhóm **suy ra được chắc chắn** từ lịch sử (từ chỉ có lượt bỏ
+qua · mốc leo lại bậc bị mất · phiên đã làm hết câu mà ghi là đang dở). Hai nhóm
+còn lại chỉ **liệt kê ra**, không tự sửa — PG tự nhìn rồi quyết. Không xoá một
+dòng lịch sử trả lời nào; chạy lại lần hai sửa 0 dòng.
+
+`npm run test:sql` dựng một PostgreSQL tạm ngay trên máy, chạy **toàn bộ 16 file
+migration** rồi chạy V13 và soi kết quả — nên V13 được kiểm tra thật trước khi PG
+dán vào Supabase.
+
 ### 6a-3c-bis. Nhãn dài + lưới cột cố định = TRÀN sang cột bên cạnh
 
 `.word-row` là lưới **4 cột với bề rộng CỐ ĐỊNH**, và `.badge` có `white-space: nowrap`.
@@ -1010,9 +1131,7 @@ Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giả
 chứ không phải làm gì.
 
 Quy ước bắt buộc:
-- Mỗi lần sửa: chạy CẢ HAI bộ kiểm thử
-    node kiem-thu/kiem-thu.js         (phải 398/398)
-    node kiem-thu/kiem-thu-mobile.js  (phải 55/55)
+- Mỗi lần sửa: chạy `npm test` (logic + SQL + giao diện), phải 0 lỗi,
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép
   thử bắt được, chứ không phải nó luôn đạt

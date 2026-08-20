@@ -4,10 +4,12 @@
   "private": true,
   "description": "PISA Vocab — web học từ vựng IELTS. Trang tĩnh + Supabase, không có máy chủ riêng.",
   "scripts": {
-    "test": "npm run test:logic && npm run test:mobile",
+    "test": "npm run test:logic && npm run test:sql && npm run test:mobile",
     "test:logic": "node kiem-thu/kiem-thu.js",
+    "test:sql": "node kiem-thu/kiem-thu-sql.js",
+    "test:sql:ci": "REQUIRE_SQL=1 node kiem-thu/kiem-thu-sql.js",
     "test:mobile": "node kiem-thu/kiem-thu-mobile.js",
     "test:mobile:ci": "REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js",
-    "test:ci": "npm run test:logic && npm run test:mobile:ci"
+    "test:ci": "npm run test:logic && npm run test:sql:ci && npm run test:mobile:ci"
   }
 }

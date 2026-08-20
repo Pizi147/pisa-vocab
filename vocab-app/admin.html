@@ -1293,8 +1293,44 @@
       // còn dùng kiểu ĐOÁN của v89 trong khi engine đã chuyển sang cờ — hai nơi
       // hai luật, nên từ giáo viên tự tay giao (cũng bậc 1, cũng chưa trả lời) bị
       // trang quản trị cho nghỉ trong khi engine vẫn giữ trong bài ôn.
+      // ⚠️ PHẢI LOẠI TỪ ĐANG CHỜ DUYỆT. laDaRetire() chỉ đúng với từ PG ĐÃ duyệt;
+      // từ em vừa xin nghỉ mà PG chưa trả lời thì laDaRetire() = false, nên trước
+      // đây nó lọt vào danh sách này và bị máy tự ghi thành "đã duyệt cho nghỉ".
+      // Nghĩa là: em xin nghỉ, PG chưa hề bấm gì, mà bốn tuần sau máy tự đồng ý
+      // hộ PG — đúng thứ PG nói là chỉ giáo viên mới được quyết.
+      // ---- TỪ KHÔNG CÓ NGHĨA NÀO ----
+      // Từ mất hết nghĩa thì KHÔNG dựng nổi câu hỏi nào. Trước đây nó lặng lẽ biến
+      // khỏi bài ôn và mục vẫn tính là xong — em không học từ đó, PG không biết.
+      // Nay bài ôn giữ mục ở trạng thái "chưa xong" cho tới khi có nội dung, nên
+      // PG PHẢI thấy được danh sách này thì mới gỡ được.
+      const tuTrong = (words || []).filter(w => !demNghia[w.id]);
+      if (tuTrong.length) {
+        const ten = tuTrong.slice(0, 5).map(w => esc(w.term)).join(", ");
+        push(2, "📄", "tutrong", tuTrong.length,
+          `<b>${tuTrong.length} từ chưa có nghĩa nào</b>: ${ten}${tuTrong.length > 5 ? "…" : ""}.
+           Những từ này không dựng được câu hỏi, nên buổi ôn có chúng sẽ <b>không được tính là xong</b>
+           cho tới khi thêm nghĩa. <span class="muted">Mở bộ từ, bấm sửa từ và thêm ít nhất một nghĩa.</span>`,
+          { t: "set", setId: tuTrong[0].set_id }, "Mở bộ có từ đó");
+      }
+
+      // ---- CHƯA CHẠY V13? ----
+      // Hàm phien_ban_ghi_luot() chỉ ĐỌC, không ghi gì, nên hỏi thoải mái. Chưa
+      // chạy V13 thì máy chủ báo "không có hàm" và PG cần biết: hàm ghi cũ bỏ sót
+      // cột recover_stage, nghĩa là luật "tụt tạm rồi hồi phục" đang chạy nửa vời.
+      try {
+        const { data: ver, error: eVer } = await sb.rpc("phien_ban_ghi_luot");
+        const chuaCo = eVer && (eVer.code === "PGRST202"
+          || /Could not find the function|does not exist/i.test(eVer.message || ""));
+        if (chuaCo || (!eVer && Number(ver || 0) < 13))
+          push(1, "🧩", "canv13", "1",
+            `Chưa chạy <b>V13-MIGRATION-TOAN-VEN-HOC-TAP.sql</b> trên Supabase.
+             Web vẫn chạy đúng (tự lùi về cách ghi cũ), nhưng mỗi lượt trả lời tốn 3 lần đi mạng
+             thay vì 1. <span class="muted">Mở Supabase → SQL Editor → dán file đó → Run.</span>`,
+            null, null);
+      } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
+
       const dsChoNghi = (srsAll || []).filter(r =>
-        !laDaRetire(r) && r.auto_qua_han
+        !laDaRetire(r) && !laChoDuyet(r) && r.auto_qua_han
         && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
       if (dsChoNghi.length) {
         const { error } = await sb.from("srs_states")
@@ -1723,8 +1759,16 @@
       const st = _ac.students.find(x => x.s.id === studentId);
       // ⚠️ Chỉ hỏi self_retired. Dòng cũ có is_retired = true, dòng mới có
       // is_retired = false — hỏi thêm is_retired là bỏ sót một nửa số yêu cầu.
-      const rows = await fetchAll(() => sb.from("srs_states").select("id")
-        .eq("student_id", studentId).eq("self_retired", true).order("id"));
+      // ⚠️ ĐỌC NGHIÊM. Trước đây fetchAll nuốt lỗi mạng và trả mảng rỗng, nên câu
+      // báo cho PG là "Không còn từ nào chờ duyệt" — PG yên tâm đóng lại, trong
+      // khi các em vẫn đang chờ và vẫn phải học những từ đó.
+      let rows;
+      try {
+        rows = await fetchAllStrict(() => sb.from("srs_states").select("id")
+          .eq("student_id", studentId).eq("self_retired", true).order("id"));
+      } catch (e) {
+        return toast("Không tải được danh sách chờ duyệt, hãy thử lại — " + (e?.message || e), true);
+      }
       if (!rows.length) return toast("Không còn từ nào chờ duyệt");
       // ⚠️ Phải hứng { error } (mục 4.7): duyệt hụt mà vẫn báo "đã duyệt" thì PG
       // tưởng đã hạ tải xong, còn các từ đó vẫn tính là em chưa học xong.
@@ -1751,45 +1795,65 @@
     //
     // Chỉ ép khi hạn ĐÃ QUA. PG bấm xong sớm vì cả lớp đã học hết thì không có gì
     // để ép, mà ép thì thành ra phạt oan.
+    // Trả về: số từ đã đưa vào lịch, hoặc -1 nếu CÓ BẤT KỲ TRỤC TRẶC NÀO.
+    // ⚠️ MỌI LƯỢT ĐỌC PHẢI NGHIÊM. Trước đây dùng fetchAll: một lượt đọc hỏng trả
+    // về mảng rỗng, hàm này trả 0 ("không có từ nào cần ép"), và acDeadlineDone
+    // vui vẻ đánh dấu bộ là XONG. Kết quả: cả bộ từ chưa ai học biến mất khỏi
+    // lịch ôn vĩnh viễn, không để lại dấu vết nào cho PG biết.
     async function epBac1TruocKhiXong(asgId) {
-      const { data: asg } = await sb.from("vocab_set_assignments")
-        .select("id,set_id,student_id,class_id,deadline").eq("id", asgId).maybeSingle();
-      if (!asg || !asg.deadline || asg.deadline >= todayStr()) return 0;
-      let sids = [];
-      if (asg.student_id) sids = [asg.student_id];
-      else if (asg.class_id) {
-        const ds = await fetchAll(() => sb.from("students").select("id")
-          .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
-        sids = (ds || []).map(x => x.id);
+      try {
+        const { data: asg, error: eAsg } = await sb.from("vocab_set_assignments")
+          .select("id,set_id,student_id,class_id,deadline").eq("id", asgId).maybeSingle();
+        if (eAsg) throw new Error("không đọc được bài giao: " + eAsg.message);
+        if (!asg || !asg.deadline || asg.deadline >= todayStr()) return 0;
+        let sids = [];
+        if (asg.student_id) sids = [asg.student_id];
+        else if (asg.class_id) {
+          const ds = await fetchAllStrict(() => sb.from("students").select("id")
+            .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
+          sids = (ds || []).map(x => x.id);
+        }
+        const ws = await fetchAllStrict(() => sb.from("vocab_words").select("id")
+          .eq("set_id", asg.set_id).order("id"));
+        const wids = (ws || []).map(w => w.id);
+        if (!sids.length || !wids.length) return 0;
+        // Chia lô theo TỪ: một lớp 30 em × 50 từ là 80 id trên URL, chưa sao;
+        // nhưng bộ 300 từ thì vượt trần độ dài URL và truy vấn trả lỗi 414.
+        const cu = [];
+        for (const lo of chiaLo(wids)) {
+          const phan = await fetchAllStrict(() => sb.from("srs_states")
+            .select("id,student_id,word_id,stage,is_retired,self_retired")
+            .in("student_id", sids).in("word_id", lo).order("id"));
+          cu.push(...(phan || []));
+        }
+        const theoCap = new Map(cu.map(r => [r.student_id + "|" + r.word_id, r]));
+        const them = [], nang = [];
+        sids.forEach(sid => wids.forEach(wid => {
+          const r = theoCap.get(sid + "|" + wid);
+          if (!r) them.push({ student_id: sid, word_id: wid, stage: 1, correct_days: 0, lapses: 0,
+                              is_retired: false, self_retired: false,
+                              next_review_date: todayStr(), auto_qua_han: true });
+          // laDaRetire: PG đã duyệt cho nghỉ thì thôi. Từ đang CHỜ DUYỆT vẫn nâng —
+          // và lệnh nâng chỉ đụng 3 cột nên cờ chờ duyệt được giữ nguyên.
+          else if (!laDaRetire(r) && (r.stage || 0) === 0) nang.push(r.id);
+        }));
+        // ⚠️ Hứng lỗi cả hai lượt (mục 4.7): ghi hụt mà vẫn báo "đã ép" thì PG yên
+        // tâm bỏ qua, còn các từ đó biến mất thật.
+        if (them.length) {
+          const { error } = await sb.from("srs_states").upsert(them,
+            { onConflict: "student_id,word_id", ignoreDuplicates: true });
+          if (error) { toast("Không ép được bậc 1: " + error.message, true); return -1; }
+        }
+        for (const lo of chiaLo(nang)) {
+          const { error } = await sb.from("srs_states")
+            .update({ stage: 1, next_review_date: todayStr(), auto_qua_han: true }).in("id", lo);
+          if (error) { toast("Không nâng được bậc: " + error.message, true); return -1; }
+        }
+        return them.length + nang.length;
+      } catch (e) {
+        toast("Chưa đọc đủ dữ liệu nên không dám đánh dấu xong: " + (e?.message || e), true);
+        return -1;
       }
-      const ws = await fetchAll(() => sb.from("vocab_words").select("id")
-        .eq("set_id", asg.set_id).order("id"));
-      const wids = (ws || []).map(w => w.id);
-      if (!sids.length || !wids.length) return 0;
-      const cu = await fetchAll(() => sb.from("srs_states").select("id,student_id,word_id,stage,is_retired,self_retired")
-        .in("student_id", sids).in("word_id", wids).order("id"));
-      const theoCap = new Map((cu || []).map(r => [r.student_id + "|" + r.word_id, r]));
-      const them = [], nang = [];
-      sids.forEach(sid => wids.forEach(wid => {
-        const r = theoCap.get(sid + "|" + wid);
-        if (!r) them.push({ student_id: sid, word_id: wid, stage: 1, correct_days: 0, lapses: 0,
-                            is_retired: false, self_retired: false,
-                            next_review_date: todayStr(), auto_qua_han: true });
-        else if (!laDaRetire(r) && (r.stage || 0) === 0) nang.push(r.id);
-      }));
-      // ⚠️ Hứng lỗi cả hai lượt (mục 4.7): ghi hụt mà vẫn báo "đã ép" thì PG yên
-      // tâm bỏ qua, còn các từ đó biến mất thật.
-      if (them.length) {
-        const { error } = await sb.from("srs_states").upsert(them,
-          { onConflict: "student_id,word_id", ignoreDuplicates: true });
-        if (error) { toast("Không ép được bậc 1: " + error.message, true); return -1; }
-      }
-      if (nang.length) {
-        const { error } = await sb.from("srs_states")
-          .update({ stage: 1, next_review_date: todayStr(), auto_qua_han: true }).in("id", nang);
-        if (error) { toast("Không nâng được bậc: " + error.message, true); return -1; }
-      }
-      return them.length + nang.length;
     }
     async function acDeadlineDone(asgId) {
       const so = await epBac1TruocKhiXong(asgId);
@@ -3405,7 +3469,9 @@
             term: w.term, phonetic: w.phonetic,
             senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order).map(se => ({
               pos: se.part_of_speech, def: se.definition, ex: se.example_sentence,
-              syn: (se.word_synonyms || []).map(sy => sy.synonym_text).join(", ")
+              syn: (se.word_synonyms || []).map(sy => sy.synonym_text).join(", "),
+              // giữ id nghĩa GỐC để lát nữa gắn câu hỏi vào đúng nghĩa của bản chép
+              _old: se.id
             }))
           }));
           const made = await insertWordsBatch(ns.id, items, m => { prog.textContent = m; });
@@ -3414,14 +3480,31 @@
           if (withQ) {
             prog.textContent = "Đang chép kho câu hỏi...";
             const idOf = {}; made.forEach(w => { (idOf[w.term.toLowerCase()] = idOf[w.term.toLowerCase()] || []).push(w.id); });
+            // ⚠️ PHẢI CHÉP CẢ sense_id. Bản cũ bỏ hẳn cột này, nên mọi câu hỏi ở bộ
+            // nhân bản đều mất liên kết nghĩa. Với từ đa nghĩa (attack danh từ /
+            // động từ) thì bộ mới không còn phân biệt được câu nào hỏi nghĩa nào —
+            // và chức năng "xoay vòng các nghĩa" cũng hỏng theo.
+            // insertWordsBatch ghi id nghĩa MỚI ngược vào se._id (xem hàm đó).
+            const nghiaMoi = {};
+            items.forEach(it => (it.senses || []).forEach(se => {
+              if (se._old && se._id) nghiaMoi[se._old] = se._id;
+            }));
             const qRows = [];
             (words || []).forEach(w => {
               const nid = (idOf[w.term.toLowerCase()] || []).shift();
               if (!nid) return;
-              (w.questions || []).forEach(q => qRows.push({ word_id: nid, kind: q.kind, content: q.content, is_active: q.is_active }));
+              (w.questions || []).forEach(q => qRows.push({ word_id: nid, kind: q.kind,
+                content: q.content, is_active: q.is_active,
+                sense_id: q.sense_id ? (nghiaMoi[q.sense_id] || null) : null }));
             });
-            for (let i = 0; i < qRows.length; i += 200) await sb.from("questions").insert(qRows.slice(i, i + 200));
-            nQ = qRows.length;
+            // ⚠️ Hứng lỗi từng lô và CHỈ đếm lô đã lưu thật. Bản cũ báo đủ số câu
+            // dù lô nào hỏng cũng mặc kệ — PG tưởng đã chép xong cả kho câu.
+            for (let i = 0; i < qRows.length; i += 200) {
+              const lo = qRows.slice(i, i + 200);
+              const { error: eQ } = await sb.from("questions").insert(lo);
+              if (eQ) throw new Error(`Đã chép ${nWords} từ và ${nQ} câu, rồi hỏng khi chép câu hỏi: ` + eQ.message);
+              nQ += lo.length;
+            }
           }
           bar.firstElementChild.style.width = "100%";
         }
@@ -3935,26 +4018,91 @@
         <button onclick="saveEditWord('${id}')">💾 Lưu</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
     }
+    // ============================================================
+    // SỬA MỘT TỪ — SỬA TẠI CHỖ, KHÔNG XOÁ SẠCH RỒI THÊM LẠI
+    // ============================================================
+    // ⚠️ HAI LỖI NẶNG CỦA BẢN CŨ:
+    //
+    // 1. MẤT SẠCH NGHĨA KHI RỚT MẠNG. Nó xoá TOÀN BỘ nghĩa trước rồi mới chèn lại.
+    //    Hỏng đúng khoảng giữa là từ đó còn trơ mỗi cái tên, học sinh mở ra thấy
+    //    trống, và không có cách nào lấy lại.
+    //
+    // 2. ĐỨT LIÊN KẾT CÂU HỎI. Cột questions.sense_id trỏ tới nghĩa với luật
+    //    "on delete set null". Xoá hết nghĩa nghĩa là MỌI câu hỏi của từ đó mất
+    //    liên kết nghĩa — chỉ cần PG sửa một dấu phẩy trong ví dụ. Với từ đa nghĩa
+    //    (attack danh từ / động từ) thì từ đó trở đi không còn phân biệt được câu
+    //    nào hỏi nghĩa nào.
+    //
+    // Nay: ghép nghĩa mới với nghĩa cũ theo nội dung, SỬA tại chỗ để giữ nguyên id,
+    // và bước XOÁ (thứ duy nhất phá huỷ được) để CUỐI CÙNG — hỏng ở bất kỳ bước
+    // nào trước đó thì dữ liệu cũ vẫn còn nguyên.
     async function saveEditWord(id) {
       const term = document.getElementById("ew-term").value.trim();
       const senses = readSenseRows(document.getElementById("ew-senses"));
       if (!term || !senses.length) return toast("Cần từ + ít nhất 1 nghĩa", true);
-      await sb.from("vocab_words").update({ term, phonetic: document.getElementById("ew-phonetic").value.trim() || null }).eq("id", id);
-      { const { error: _e3 } = await sb.from("word_senses").delete().eq("word_id", id);
-        if (_e3) return toast("Không xóa được: " + _e3.message, true); }
-      // chèn TẤT CẢ nghĩa 1 lượt, rồi TẤT CẢ đồng nghĩa 1 lượt
-      const { data: rows } = await sb.from("word_senses").insert(senses.map((s2, i) => ({
-        word_id: id, part_of_speech: s2.pos || null, definition: s2.def,
-        example_sentence: s2.ex || null, sort_order: i }))).select();
-      const synRows = [];
-      (rows || []).forEach(row => {
-        const src = senses[row.sort_order];
-        if (!src || !src.syn) return;
-        src.syn.split(",").map(x => x.trim()).filter(Boolean)
-          .forEach((t, j) => synRows.push({ sense_id: row.id, synonym_text: t, sort_order: j }));
-      });
-      if (synRows.length) await sb.from("word_synonyms").insert(synRows);
-      closeModal(); toast("Đã lưu"); renderWords();
+      const chuan = t => String(t || "").toLowerCase().trim().replace(/\s+/g, " ");
+      try {
+        // 1) nghĩa đang có
+        const cu = await fetchAllStrict(() => sb.from("word_senses")
+          .select("id,definition,sort_order").eq("word_id", id).order("sort_order").order("id"));
+        // 2) ghép nghĩa mới ↔ nghĩa cũ: trùng nội dung trước, còn lại lấy theo thứ tự
+        const conLai = (cu || []).slice();
+        const ghep = senses.map(s2 => {
+          const i = conLai.findIndex(c => chuan(c.definition) === chuan(s2.def));
+          return i >= 0 ? conLai.splice(i, 1)[0] : null;
+        });
+        ghep.forEach((g, i) => { if (!g && conLai.length) ghep[i] = conLai.shift(); });
+        // 3) sửa chính dòng từ
+        const { error: eW } = await sb.from("vocab_words")
+          .update({ term, phonetic: document.getElementById("ew-phonetic").value.trim() || null })
+          .eq("id", id);
+        if (eW) throw new Error("Không lưu được từ: " + eW.message);
+        // 4) sửa / thêm từng nghĩa (chưa xoá gì cả)
+        const senseIds = [];
+        for (let i = 0; i < senses.length; i++) {
+          const s2 = senses[i];
+          const row = { word_id: id, part_of_speech: s2.pos || null, definition: s2.def,
+                        example_sentence: s2.ex || null, sort_order: i };
+          if (ghep[i]) {
+            const { error } = await sb.from("word_senses").update(row).eq("id", ghep[i].id);
+            if (error) throw new Error("Không lưu được nghĩa: " + error.message);
+            senseIds.push(ghep[i].id);
+          } else {
+            const { data, error } = await sb.from("word_senses").insert(row).select().single();
+            if (error || !data) throw new Error("Không thêm được nghĩa: " + (error?.message || "không rõ"));
+            senseIds.push(data.id);
+          }
+        }
+        // 5) đồng nghĩa: thay theo TỪNG nghĩa, không đụng nghĩa khác
+        for (let i = 0; i < senseIds.length; i++) {
+          const { error: eD } = await sb.from("word_synonyms").delete().eq("sense_id", senseIds[i]);
+          if (eD) throw new Error("Không xoá được đồng nghĩa cũ: " + eD.message);
+          const ds = String(senses[i].syn || "").split(",").map(x => x.trim()).filter(Boolean)
+            .map((t, j) => ({ sense_id: senseIds[i], synonym_text: t, sort_order: j }));
+          if (ds.length) {
+            const { error } = await sb.from("word_synonyms").insert(ds);
+            if (error) throw new Error("Không lưu được đồng nghĩa: " + error.message);
+          }
+        }
+        // 6) XOÁ nghĩa thừa — bước phá huỷ duy nhất, để cuối cùng
+        let matLienKet = 0;
+        if (conLai.length) {
+          const ids = conLai.map(c => c.id);
+          const cauLienQuan = await fetchAllStrict(() => sb.from("questions")
+            .select("id").in("sense_id", ids).order("id"));
+          matLienKet = (cauLienQuan || []).length;
+          const { error } = await sb.from("word_senses").delete().in("id", ids);
+          if (error) throw new Error("Không xoá được nghĩa thừa: " + error.message);
+        }
+        closeModal();
+        toast(matLienKet
+          ? `Đã lưu · ${matLienKet} câu hỏi mất liên kết nghĩa vì nghĩa đó đã bị xoá`
+          : "Đã lưu", !!matLienKet);
+        renderWords();
+      } catch (e) {
+        // KHÔNG đóng cửa sổ: PG sửa rồi bấm lại được, và dữ liệu cũ vẫn còn nguyên.
+        toast(e?.message || String(e), true);
+      }
     }
     // ============================================================
     //  RÀ SOÁT TRÙNG LẶP
@@ -4925,8 +5073,22 @@
         toSave.push({ word_id: w.id, sense_id: sid, kind, content: { sentence, answer: marked, raw: line } });
       }
       if (!toSave.length) return toast("Không có dòng hợp lệ nào được chọn" + (skipped ? ` (${skipped} dòng lỗi — xem nhãn đỏ)` : ""), true);
-      for (let i = 0; i < toSave.length; i += 50) await sb.from("questions").insert(toSave.slice(i, i + 50));
-      toast(`✔ Đã lưu ${toSave.length} câu${skipped ? ` · ${skipped} dòng lỗi giữ lại để bạn sửa` : ""}`);
+      // ⚠️ Hứng lỗi TỪNG LÔ và chỉ đếm phần đã lưu thật. Bản cũ báo "đã lưu 200
+      // câu" kể cả khi mọi lô đều hỏng, rồi XOÁ LUÔN ô nhập — PG mất trắng công
+      // soạn mà tưởng đã xong.
+      let daLuu = 0, loiLuu = null;
+      for (let i = 0; i < toSave.length; i += 50) {
+        const lo = toSave.slice(i, i + 50);
+        const { error } = await sb.from("questions").insert(lo);
+        if (error) { loiLuu = error.message; break; }
+        daLuu += lo.length;
+      }
+      if (loiLuu) {
+        toast(`Chỉ lưu được ${daLuu}/${toSave.length} câu rồi lỗi: ${loiLuu}. `
+              + `Nội dung vẫn còn nguyên trong ô — bấm Lưu lại khi mạng ổn.`, true);
+        return;
+      }
+      toast(`✔ Đã lưu ${daLuu} câu${skipped ? ` · ${skipped} dòng lỗi giữ lại để bạn sửa` : ""}`);
       if (!skipped) { document.getElementById("bk-input").value = ""; document.getElementById("bk-preview").innerHTML = ""; bankParsed = null; }
       else [...document.querySelectorAll("[data-bkrow]")].forEach(r => { if (r.style.borderColor !== "var(--red)") r.remove(); });
       bankRender();
@@ -6211,9 +6373,13 @@
     async function ensureStates(wordIds) {
       const missing = wordIds.filter(id => !cur.rows.find(x => x.id === id)?._srs);
       if (missing.length) {
-        const { data } = await sb.from("srs_states")
+        // ⚠️ Hứng lỗi: ghi hụt ở đây thì danh sách trả về THIẾU từ, và bulkAction
+        // bên dưới lặng lẽ áp dụng cho ít từ hơn số PG đã chọn — vẫn báo "Đã cập
+        // nhật N từ" với N là số PG chọn.
+        const { data, error } = await sb.from("srs_states")
           .insert(missing.map(wid => ({ student_id: cur.student.id, word_id: wid, stage: 1 })))
           .select();
+        if (error) throw new Error("Không tạo được dòng tiến độ: " + error.message);
         (data || []).forEach(st => { const r = cur.rows.find(x => x.id === st.word_id); if (r) r._srs = st; });
       }
       return wordIds.map(id => cur.rows.find(x => x.id === id)?._srs).filter(Boolean);
@@ -6232,21 +6398,33 @@
         okText: "Áp dụng", message: `${labels[kind]} cho <b>${selected.size} từ</b> đã chọn của em <b>${esc(cur.student.display_name)}</b>.`,
         note: notes[kind] })) return;
       const n = selected.size;
-      const states = await ensureStates([...selected]);
+      // ⚠️ Hứng lỗi MỌI lượt ghi. Bản cũ không đọc { error } ở đâu cả nên câu
+      // "Đã cập nhật N từ" luôn hiện ra, kể cả khi không có từ nào được ghi.
+      let states;
+      try { states = await ensureStates([...selected]); }
+      catch (e) { return toast(e?.message || String(e), true); }
+      if (states.length < n)
+        return toast(`Chỉ chuẩn bị được ${states.length}/${n} từ — thử lại nhé`, true);
+      const kiem = ({ error }) => { if (error) throw new Error(error.message); };
+      try {
       if (kind === "today") {
         // stage phải >= 1 → tách theo nhóm stage hiện tại, vẫn chỉ vài lệnh
         const zero = states.filter(s => (s.stage || 0) < 1), rest = states.filter(s => (s.stage || 0) >= 1);
-        if (zero.length) await sb.from("srs_states").update({ next_review_date: todayStr(), stage: 1 }).in("id", zero.map(s => s.id));
-        if (rest.length) await sb.from("srs_states").update({ next_review_date: todayStr() }).in("id", rest.map(s => s.id));
+        if (zero.length) kiem(await sb.from("srs_states").update({ next_review_date: todayStr(), stage: 1 }).in("id", zero.map(s => s.id)));
+        if (rest.length) kiem(await sb.from("srs_states").update({ next_review_date: todayStr() }).in("id", rest.map(s => s.id)));
         zero.forEach(s => { s.stage = 1; s.next_review_date = todayStr(); });
         rest.forEach(s => s.next_review_date = todayStr());
       } else {
-        const upd = kind === "retire" ? { is_retired: true }
+        // ⚠️ Phải xoá self_retired. Để nguyên thì từ đang chờ duyệt sau khi PG bấm
+        // "cho nghỉ hàng loạt" vẫn mang cả hai cờ = vẫn bị đọc là ĐANG CHỜ DUYỆT,
+        // nên nó tiếp tục nằm trong bài học của em và vẫn tính là chưa xong.
+        const upd = kind === "retire" ? { is_retired: true, self_retired: false }
           : kind === "unretire" ? { is_retired: false, self_retired: false }
           : { stage: 0, next_review_date: todayStr(), correct_days: 0, lapses: 0 };
-        await sb.from("srs_states").update(upd).in("id", states.map(s => s.id));   // MỘT lệnh cho tất cả
+        kiem(await sb.from("srs_states").update(upd).in("id", states.map(s => s.id)));   // MỘT lệnh cho tất cả
         states.forEach(s => Object.assign(s, upd));
       }
+      } catch (e) { return toast("Chưa cập nhật được: " + (e?.message || e), true); }
       toast(`Đã cập nhật ${n} từ`);
       selected.clear(); updateSelCount(); renderDetail();
       pgStat._loaded = false; // số liệu tổng đã đổi → tải lại khi quay ra
@@ -6570,8 +6748,15 @@
         fetchAll(() => sb.from("vocab_sets").select("id,title,group_id").order("sort_order").order("id")),
         fetchAll(() => sb.from("vocab_set_groups").select("id,name").order("sort_order").order("id")),
         fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id").order("id")),
-        ids.length ? fetchAll(() => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date").in("student_id", ids).order("id")) : [],
-        ids.length ? fetchAll(() => sb.from("question_attempts").select("student_id,word_id,result,is_first_of_day").in("student_id", ids).order("id")) : []
+        // ⚠️ auto_qua_han: thiếu nó thì từ máy tự đẩy lên bậc 1 bị đếm là "đã học"
+        // và nhomTuChoGiaoVien() xếp nhầm nhóm — bảng tiến độ nói khác bài ôn.
+        ids.length ? fetchAll(() => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han").in("student_id", ids).order("id")) : [],
+        // ⚠️ answered_at + THỨ TỰ MỚI NHẤT TRƯỚC: memoryPercentV3 lấy slice(0, N)
+        // nên mảng phải là mới-nhất-trước. Sắp theo id tăng dần (bản cũ) là đưa
+        // vào 10 lượt CŨ NHẤT — mức nhớ tính ngược hẳn so với trang học sinh.
+        // ⚠️ exercise_kind để loại lượt chơi game; lọc trong JS chứ không dùng
+        // .neq dưới SQL, vì dòng cũ có exercise_kind = NULL sẽ bị loại oan.
+        ids.length ? fetchAll(() => sb.from("question_attempts").select("student_id,word_id,result,is_first_of_day,exercise_kind,answered_at").in("student_id", ids).order("answered_at", { ascending: false }).order("id")) : []
       ]);
       const gName = {}; (gr || []).forEach(g => gName[g.id] = g.name);
       const wordById = {}; (words || []).forEach(w => wordById[w.id] = w);
@@ -6580,6 +6765,7 @@
       (words || []).forEach(w => perWord[w.id] = { w, learners: 0, mastered: 0, due: 0, ok: 0, no: 0, skip: 0, pctSum: 0, pctN: 0 });
       const fodByPair = {};
       (atts || []).forEach(a => {
+        if (a.exercise_kind === "game") return;     // lượt chơi game không phải là học
         const p = perWord[a.word_id]; if (!p) return;
         if (a.result === "correct") p.ok++; else if (a.result === "wrong") p.no++; else p.skip++;
         if (a.is_first_of_day) (fodByPair[a.student_id + "|" + a.word_id] = fodByPair[a.student_id + "|" + a.word_id] || []).push(a.result === "correct");
@@ -6762,12 +6948,38 @@
         low_question_warning: parseInt(document.getElementById("cfg-lowq").value) ?? 2,
         flashcard_first_bonus: parseInt(document.getElementById("cfg-fcbonus").value) ?? 5
       };
+      // ⚠️ KIỂM TRA GIÁ TRỊ TRƯỚC KHI GHI. Khoảng ôn phải tăng dần và dương; ghi
+      // nhầm một dãy như 3,1,7 là mọi từ bậc 2 bị hẹn GẦN hơn bậc 1 — lịch ôn của
+      // cả trường sai mà không có gì báo.
+      const kt = entries.srs_intervals;
+      if (!Array.isArray(kt) || kt.length !== 5 || kt.some(x => !(x > 0)))
+        return toast("Khoảng ôn phải là 5 số dương, ví dụ 1,3,7,14,30", true);
+      for (let i = 1; i < kt.length; i++)
+        if (kt[i] <= kt[i - 1]) return toast("Khoảng ôn phải TĂNG DẦN: " + kt.join(","), true);
+      if (!(entries.max_rounds_per_day >= 1 && entries.max_rounds_per_day <= 10))
+        return toast("Số lượt mỗi ngày phải từ 1 đến 10", true);
+      if (!(entries.lapse_interval_factor > 0 && entries.lapse_interval_factor <= 1))
+        return toast("Hệ số quên phải lớn hơn 0 và không quá 1", true);
+
       // 1 lượt đọc + các lượt ghi SONG SONG, thay vì 10 lần đọc-rồi-ghi nối tiếp
-      const have = new Set((await fetchAll(() => sb.from("app_config").select("key").order("key"))).map(r => r.key));
+      let have;
+      try {
+        have = new Set((await fetchAllStrict(() => sb.from("app_config").select("key").order("key"))).map(r => r.key));
+      } catch (e) {
+        return toast("Chưa đọc được cấu hình hiện tại nên không dám ghi đè: " + (e?.message || e), true);
+      }
       const list = Object.entries(entries);
-      await runPooled(list, ([key, value]) => have.has(key)
+      // ⚠️ Hứng lỗi từng lượt ghi. Bản cũ không đọc { error } nên "đã lưu" luôn hiện
+      // ra, kể cả khi không có tham số nào được ghi — PG chỉnh lịch ôn, thấy báo
+      // thành công, rồi cả tháng sau mới phát hiện lịch vẫn chạy theo số cũ.
+      const kq = await runPooled(list, ([key, value]) => have.has(key)
         ? sb.from("app_config").update({ value }).eq("key", key)
         : sb.from("app_config").insert({ key, value }));
+      const hong = (kq || []).map((r, i) => (r && r.error) ? list[i][0] : null).filter(Boolean);
+      if (hong.length) {
+        V3_CONFIG = null;
+        return toast(`Chưa lưu được ${hong.length} tham số (${hong.slice(0, 3).join(", ")}) — thử lại nhé`, true);
+      }
       V3_CONFIG = null;
       pgStat._loaded = false;   // ngưỡng "đã thuộc" có thể đổi → tính lại tiến độ
       toast("✔ Đã lưu tham số SRS — áp dụng ngay cho toàn hệ thống");

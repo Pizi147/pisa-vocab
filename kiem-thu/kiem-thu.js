@@ -106,6 +106,44 @@ const DB = {
 // cảnh báo sớm, đủ để chặn kiểu "nhồi cả nghìn từ vào một truy vấn".
 const MAX_IN = 300;
 
+// ============================================================
+// TIÊM LỖI MẠNG VÀO KHO GIẢ
+// ============================================================
+// Phần lớn lỗi nguy hiểm nhất của web không phải "tính sai" mà là "mạng hỏng mà
+// vẫn báo thành công". Không tiêm được lỗi thì không có cách nào thử chúng.
+//   LOI_DOC["srs_states"] = { message: "..." }  → mọi lượt ĐỌC bảng đó trả lỗi
+//   LOI_GHI["srs_states"] = { message: "..." }  → mọi lượt GHI bảng đó trả lỗi
+//   LOI_GHI["word_senses"] = { message: "...", chi: "insert" }  → CHỈ lệnh thêm hỏng
+//     (chi nhận: insert · upsert · update · delete — bỏ trống = mọi lệnh ghi)
+// Nhớ trả lại giá trị cũ trong finally, nếu không các phép thử sau sẽ hỏng theo.
+const LOI_DOC = {};
+const LOI_GHI = {};
+function hongKhi(table, loai) {
+  const x = LOI_GHI[table];
+  return !!x && (!x.chi || x.chi === loai);
+}
+
+// Cắt một dòng xuống đúng những cột mà select() xin. Phần lồng nhau (dạng
+// "word_senses(*)") do hàm join dựng nên thì giữ nguyên.
+function locCot(o, cols) {
+  const c = String(cols || "*").trim();
+  if (!c || c === "*") return o;
+  const phan = []; let dau = 0, ngoac = 0;
+  for (let i = 0; i < c.length; i++) {
+    if (c[i] === "(") ngoac++;
+    else if (c[i] === ")") ngoac--;
+    else if (c[i] === "," && !ngoac) { phan.push(c.slice(dau, i)); dau = i + 1; }
+  }
+  phan.push(c.slice(dau));
+  const ten = phan.map(x => x.trim()).filter(Boolean);
+  if (ten.includes("*")) return o;                 // xin cả bảng thì trả cả bảng
+  const giu = new Set();
+  ten.forEach(t => giu.add(t.includes("(") ? t.slice(0, t.indexOf("(")).trim() : t));
+  const ra = {};
+  Object.keys(o).forEach(k => { if (giu.has(k)) ra[k] = o[k]; });
+  return ra;
+}
+
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
   const q = {
@@ -170,6 +208,7 @@ function makeQuery(table) {
     single() { this._single = 1; return this; },
     maybeSingle() { this._single = 2; return this; },
     insert(v) { const arr = Array.isArray(v) ? v : [v];
+      if (hongKhi(table, "insert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       // ⚠️ MÔ PHỎNG ĐÚNG CÁC RÀNG BUỘC CHỐNG TRÙNG CỦA KHO THẬT.
       //
       // Thiếu chúng thì nhiều phép thử trở nên RỖNG mà vẫn xanh: ví dụ phép thử
@@ -213,12 +252,18 @@ function makeQuery(table) {
     // upsert: có rồi thì cập nhật, chưa có thì thêm mới (khớp theo onConflict)
     upsert(v, opt) {
       const arr = Array.isArray(v) ? v : [v];
+      if (hongKhi(table, "upsert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       const keys = (opt && opt.onConflict ? opt.onConflict : "id").split(",").map(s => s.trim());
       const src = DB[table] = DB[table] || [];
       const out = [];
+      // ⚠️ ignoreDuplicates: true nghĩa là "THÊM NẾU CHƯA CÓ" — dòng đã tồn tại thì
+      // KHÔNG bị cập nhật gì cả. Kho giả trước đây vẫn Object.assign đè lên, nên
+      // phép thử nào cũng thấy dòng được cập nhật trong khi kho thật thì không.
+      // Chính chỗ này che mất lỗi "ép bậc 1 không lưu được cho từ đã có dòng bậc 0".
+      const boQuaTrung = !!(opt && opt.ignoreDuplicates);
       arr.forEach((r, i) => {
         const cu = src.find(x => keys.every(k => String(x[k]) === String(r[k])));
-        if (cu) { Object.assign(cu, r); out.push({ ...cu }); }
+        if (cu) { if (!boQuaTrung) Object.assign(cu, r); out.push({ ...cu }); }
         else { r.id = r.id || table + "_up" + (Date.now() + i); src.push(r); out.push({ ...r }); }
       });
       rows = out; return this;
@@ -254,6 +299,12 @@ function makeQuery(table) {
       }
     },
     then(res) {
+      // Tiêm lỗi: GHI hỏng thì không được ghi gì cả; ĐỌC hỏng thì trả lỗi thay vì
+      // trả rỗng — trả rỗng là chính cái nhầm lẫn mà các phép thử đang đi tìm.
+      const loiTiem = this._pending
+        ? (hongKhi(table, this._pending.kind) ? LOI_GHI[table] : null)
+        : (this._dupErr ? null : LOI_DOC[table]);
+      if (loiTiem) { this._pending = null; return Promise.resolve({ data: null, count: null, error: loiTiem }).then(res); }
       this._flush();                 // giờ mới thực sự ghi, sau khi đã lọc xong
       const c = this._cols;
       // giả lập truy vấn LỒNG của PostgREST, vd: select("*, vocab_sets(*, vocab_set_groups(name))")
@@ -274,7 +325,13 @@ function makeQuery(table) {
         }
         return o;
       };
-      const out = rows.map(join);
+      // ⚠️ CHỈ TRẢ VỀ ĐÚNG CÁC CỘT ĐÃ CHỌN — y như PostgREST thật.
+      //
+      // Kho giả cũ trả về NGUYÊN dòng bất kể select() viết gì, nên cả một lớp lỗi
+      // trở nên vô hình: quên đưa một cột vào select thì code vẫn đọc được nó
+      // trong phép thử, còn ngoài đời thì nhận undefined. Đúng kiểu lỗi đã làm
+      // "từ đang nợ bị tính là đã học" sống sót qua mọi lần kiểm thử.
+      const out = rows.map(join).map(o => locCot(o, c));
       if (this._dupErr) return Promise.resolve({ data: null, error: this._dupErr }).then(res);
       const val = this._head ? { data: null, count: out.length, error: null }
         : this._single ? { data: out[0] || null, error: out.length || this._single === 2 ? null : { message: "no row" } }
@@ -288,7 +345,9 @@ let QCOUNT = 0;
 // ⚠️ MẶC ĐỊNH: máy chủ CHƯA có hàm ghi nguyên khối (chưa chạy V12) — đúng như kho
 // thật của PG lúc này. Nhờ vậy toàn bộ phép thử cũ chạy trên ĐƯỜNG LUI, và ta biết
 // chắc đường lui vẫn hoạt động. Phép thử nào cần đường mới thì bật RPC_BAT lên.
-let RPC_BAT = false;          // true = coi như đã chạy V12
+let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi nguyên khối
+// Phiên bản hàm trên máy chủ: 13 = đã chạy V13 · 12 = còn hàm cũ (bỏ sót recover_stage)
+let RPC_VER = 13;
 const RPC_GOI = [];           // ghi lại các lần gọi để phép thử soi
 const sbMock = {
   from: t => { QCOUNT++; return makeQuery(t); },
@@ -297,6 +356,8 @@ const sbMock = {
     if (!RPC_BAT)
       return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
+    // hàm CHỈ ĐỌC báo phiên bản (V13) — trang quản trị dùng để nhắc PG chạy migration
+    if (ten === "phien_ban_ghi_luot") return { data: RPC_VER, error: null };
     if (ten !== "ghi_luot_tra_loi")
       return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
     // Mô phỏng hàm SQL: ghi câu trả lời + bậc từ + tiến độ phiên, NGUYÊN KHỐI.
@@ -310,19 +371,27 @@ const sbMock = {
       session_id: args.p_session, exercise_kind: args.p_kind, result: args.p_result,
       is_first_of_day: dau, answered_at: new Date().toISOString() });
     if (dau && args.p_srs) {
+      // Hàm V12 KHÔNG có cột recover_stage trong lệnh ghi — bỏ nó ra để phép thử
+      // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
+      const gui = { ...args.p_srs };
+      if (RPC_VER < 13) delete gui.recover_stage;
       const cu = DB.srs_states.find(r => String(r.student_id) === String(args.p_student)
         && String(r.word_id) === String(args.p_word));
-      if (cu) Object.assign(cu, args.p_srs, { auto_qua_han: false });
+      if (cu) Object.assign(cu, gui, { auto_qua_han: false });
       else DB.srs_states.push({ id: "srsrpc" + DB.srs_states.length,
-        student_id: args.p_student, word_id: args.p_word, ...args.p_srs, auto_qua_han: false });
+        student_id: args.p_student, word_id: args.p_word, ...gui, auto_qua_han: false });
     }
     if (args.p_session != null) {
       const ss = DB.study_sessions.find(x => String(x.id) === String(args.p_session));
       if (!ss) return { data: null, error: { code: "P0001", message: "Không tìm thấy phiên làm bài" } };
       ss.current_index = Math.max(ss.current_index || 0, args.p_next_index);
-      ss.status = args.p_done ? "completed" : "in_progress";
+      // V13: completed/abandoned là trạng thái CUỐI. V12 ghi đè vô điều kiện.
+      if (RPC_VER >= 13) {
+        if (ss.status !== "completed" && ss.status !== "abandoned")
+          ss.status = args.p_done ? "completed" : "in_progress";
+      } else ss.status = args.p_done ? "completed" : "in_progress";
     }
-    return { data: { first_of_day: dau, persisted: true }, error: null };
+    return { data: { first_of_day: dau, persisted: true, v: RPC_VER }, error: null };
   }
 };
 
@@ -1813,23 +1882,492 @@ HARD.unref && HARD.unref();
     if (b !== true) return "đường ghi nguyên khối (V12): " + b;
     return true;
   });
-  check("cờ auto_qua_han: chỉ đặt cho từ CHƯA CÓ dòng srs (không reset từ đã học)", () => {
-    const m = S.src.match(/const canGhi = themVao\.filter\([^\n]*/);
-    if (!m) return "không đọc được chỗ chọn từ để ghi";
-    if (!/!srsMap\[w\.id\]/.test(m[0])) return "không lọc theo 'chưa có dòng srs' → sẽ ghi đè tiến độ sẵn có";
-    // và lệnh ghi phải là upsert bỏ qua trùng → chạy lại nhiều lần không sao
-    const u = S.src.match(/upsert\(\s*\n?\s*canGhi[\s\S]{0,520}/);
-    if (!u) return "không đọc được lệnh ghi";
-    if (!/ignoreDuplicates: true/.test(u[0])) return "không bỏ qua trùng → chạy lại lần hai sẽ ghi đè";
-    return /auto_qua_han: true/.test(u[0]) ? true : "ghi mà không đặt cờ auto_qua_han";
+  // ============================================================
+  // BỘ GIAO QUÁ HẠN — CHẠY THẬT, KIỂM TRA CẢ TRONG KHO SAU KHI CHẠY
+  // ============================================================
+  // Dựng một em riêng (sRV) với một bộ đã quá hạn 5 ngày, mỗi từ một tình huống.
+  // Mọi phép thử dưới đây gọi loadDueBuckets THẬT rồi soi cả kết quả trả về LẪN
+  // dòng nằm trong kho — vì cái sai cũ đúng ở màn hình mà sai dưới kho.
+  const dsRV = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+  function dungBoQuaHan(dsSrs) {
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length,
+                    set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length };
+    DB.vocab_sets.push({ id: "setRV", title: "Bộ quá hạn", group_id: "g1",
+      is_published: true, sort_order: 97, description: "" });
+    for (let i = 1; i <= 7; i++)
+      DB.vocab_words.push({ id: "wRV" + i, term: "rv" + i, set_id: "setRV", created_at: dsRV(-30) });
+    DB.vocab_set_assignments.push({ id: "asgRV", set_id: "setRV", class_id: null,
+      student_id: "sRV", deadline: dsRV(-5), deadline_done: false });
+    (dsSrs || []).forEach((r, i) => DB.srs_states.push({ id: "srv" + i, student_id: "sRV", ...r }));
+    return () => {
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.vocab_sets.length = truoc.set; DB.vocab_set_assignments.length = truoc.asg;
+    };
+  }
+  const chayRV = () => S.win.eval(`(async function(){
+    const bk = await loadDueBuckets({ id: "sRV", class_id: null });
+    const gom = k => (bk[k] || []).map(w => w.id);
+    return JSON.stringify({ od2: gom("od2"), od1: gom("od1"), today: gom("today"),
+                            hoanLai: gom("hoanLai") });
+  })()`);
+  const trongBaiOn = o => new Set([...o.od2, ...o.od1, ...o.today, ...o.hoanLai]);
+
+  await check("bộ quá hạn: từ PG ĐÃ DUYỆT CHO NGHỈ không bao giờ bị kéo lại (kể cả bậc 0)", async () => {
+    // Lỗi thật: truy vấn có `.gt("stage", 0)` nên engine KHÔNG NHÌN THẤY dòng đã
+    // duyệt nghỉ ở bậc 0 → tưởng em chưa từng đụng tới từ → bộ quá hạn kéo vào
+    // bài ôn. PG duyệt bao nhiêu lần cũng vô ích, hôm sau từ lại hiện ra.
+    const don = dungBoQuaHan([
+      // wRV3: bậc 0, PG ĐÃ DUYỆT cho nghỉ
+      { word_id: "wRV3", stage: 0, correct_days: 0, lapses: 0,
+        is_retired: true, self_retired: false, next_review_date: null, last_result_date: null },
+      // wRV4: đã học tới bậc 4 rồi mới được duyệt cho nghỉ
+      { word_id: "wRV4", stage: 4, correct_days: 4, lapses: 0,
+        is_retired: true, self_retired: false, next_review_date: dsRV(9), last_result_date: dsRV(-1) }
+    ]);
+    try {
+      const o = JSON.parse(await chayRV());
+      const co = trongBaiOn(o);
+      if (co.has("wRV3")) return "từ bậc 0 PG đã duyệt cho nghỉ vẫn bị kéo vào bài ôn";
+      if (co.has("wRV4")) return "từ đã học và đã duyệt cho nghỉ vẫn bị kéo vào bài ôn";
+      // và cũng không được lặng lẽ ghi đè dòng nghỉ đó dưới kho
+      const r3 = DB.srs_states.find(x => x.student_id === "sRV" && x.word_id === "wRV3");
+      if (r3.stage !== 0 || r3.is_retired !== true)
+        return `dòng đã duyệt nghỉ bị sửa: bậc ${r3.stage}, is_retired ${r3.is_retired}`;
+      return true;
+    } finally { don(); }
   });
-  check("cờ auto_qua_han: KHÔNG ghi giả ngày học", () => {
-    const u = S.src.match(/upsert\(\s*\n?\s*canGhi[\s\S]{0,520}/);
-    if (!u) return "không đọc được lệnh ghi";
-    for (const cam of ["last_result_date", "updated_at:"])
-      if (u[0].includes(cam)) return `lệnh ghi có đụng ${cam} — đang bịa lịch sử học`;
-    return /correct_days: 0/.test(u[0]) ? true : "không đặt correct_days = 0";
+
+  await check("bộ quá hạn: từ CHỜ DUYỆT vẫn phải học, và vẫn giữ nguyên chờ duyệt", async () => {
+    // Chờ duyệt = em xin nghỉ nhưng PG CHƯA đồng ý → vẫn học bình thường. Hai
+    // cách ghi phải cho cùng kết quả: dữ liệu cũ (cả hai cờ true) và dữ liệu chỉ
+    // có self_retired.
+    // ⚠️ Kho thật có ràng buộc CHECK cấm (self_retired = true, is_retired = false),
+    // nên dòng chờ duyệt HỢP LỆ chỉ có một dạng: cả hai cờ cùng true. Dạng "chỉ
+    // self_retired" vẫn phải được ĐỌC là chờ duyệt (dữ liệu tiền-V6), nên kiểm tra
+    // riêng bằng laChoDuyet chứ không dựng dòng phạm luật xuống kho.
+    const doc = S.win.eval(`JSON.stringify([
+      laChoDuyet({ self_retired: true, is_retired: true }),
+      laChoDuyet({ self_retired: true, is_retired: false }),
+      laDaRetire({ self_retired: true, is_retired: true }),
+      laDaRetire({ self_retired: false, is_retired: true })
+    ])`);
+    const [a, b, c, d] = JSON.parse(doc);
+    if (a !== true || b !== true) return "hai cách ghi 'chờ duyệt' bị hiểu khác nhau";
+    if (c !== false) return "dòng chờ duyệt bị hiểu là ĐÃ ĐƯỢC DUYỆT — từ biến khỏi bài học oan";
+    if (d !== true) return "dòng đã duyệt cho nghỉ không được nhận ra";
+    const don = dungBoQuaHan([
+      { word_id: "wRV5", stage: 0, correct_days: 0, lapses: 0,
+        is_retired: true, self_retired: true, next_review_date: null, last_result_date: null }
+    ]);
+    try {
+      const o = JSON.parse(await chayRV());
+      if (!trongBaiOn(o).has("wRV5"))
+        return "từ đang CHỜ DUYỆT bị loại khỏi bài ôn — PG chưa đồng ý gì cả";
+      // sau khi chạy, dưới kho vẫn phải là CHỜ DUYỆT, không được biến thành đã duyệt
+      const r = DB.srs_states.find(x => x.student_id === "sRV" && x.word_id === "wRV5");
+      if (r.self_retired !== true)
+        return "mất cờ chờ duyệt sau khi chạy — thành ra PG đã duyệt lúc nào không hay";
+      if ((r.stage || 0) < 1) return `chưa được ép vào lịch (bậc ${r.stage})`;
+      return true;
+    } finally { don(); }
   });
+
+  await check("bộ quá hạn: dòng bậc 0 có sẵn phải được SỬA THẬT dưới kho, không chỉ trong bộ nhớ", async () => {
+    // Lỗi thật: lệnh ghi dùng `ignoreDuplicates: true` = "đã có dòng rồi thì thôi".
+    // Từ nào em đã lật flashcard (đã có dòng bậc 0) thì màn hình hiện bậc 1 nhờ
+    // dòng tạm trong bộ nhớ, nhưng tải lại trang là về bậc 0 như cũ, mãi mãi.
+    const don = dungBoQuaHan([
+      { word_id: "wRV2", stage: 0, correct_days: 0, lapses: 0,
+        is_retired: false, self_retired: false, next_review_date: null, last_result_date: null }
+    ]);
+    try {
+      const o1 = JSON.parse(await chayRV());
+      if (!trongBaiOn(o1).has("wRV2")) return "từ bậc 0 trong bộ quá hạn không vào bài ôn";
+      const r = DB.srs_states.find(x => x.student_id === "sRV" && x.word_id === "wRV2");
+      if ((r.stage || 0) < 1)
+        return `dưới kho vẫn là bậc ${r.stage} — tải lại trang là mất hết, em học lại từ đầu`;
+      if (r.auto_qua_han !== true) return "không đặt cờ đang nợ → từ lập tức bị tính là đã học xong";
+      // ⚠️ KHÔNG được bịa lịch sử học
+      if (r.last_result_date) return "ghi khống ngày trả lời — em chưa hề trả lời từ này";
+      if ((r.correct_days || 0) !== 0) return "ghi khống số ngày đúng";
+      // và không được đẻ ra dòng thứ hai cho cùng (học sinh, từ)
+      const dem = DB.srs_states.filter(x => x.student_id === "sRV" && x.word_id === "wRV2").length;
+      if (dem !== 1) return `có ${dem} dòng cho cùng một từ — dữ liệu bắt đầu mâu thuẫn`;
+      return true;
+    } finally { don(); }
+  });
+
+  await check("bộ quá hạn: từ CHƯA CÓ dòng thì thêm mới, và chạy lại không đè tiến độ", async () => {
+    const don = dungBoQuaHan([]);
+    try {
+      await chayRV();
+      const r = DB.srs_states.find(x => x.student_id === "sRV" && x.word_id === "wRV1");
+      if (!r) return "không thêm dòng nào cho từ chưa từng học";
+      if ((r.stage || 0) !== 1) return `thêm ở bậc ${r.stage}, đúng ra bậc 1`;
+      if (r.auto_qua_han !== true) return "thiếu cờ đang nợ";
+      if (r.last_result_date) return "ghi khống ngày trả lời";
+      // giả bộ em vừa học thật lên bậc 3, rồi mở lại trang: KHÔNG được kéo về bậc 1
+      r.stage = 3; r.auto_qua_han = false; r.correct_days = 2; r.last_result_date = dsRV(0);
+      await chayRV();
+      const r2 = DB.srs_states.find(x => x.student_id === "sRV" && x.word_id === "wRV1");
+      if (r2.stage !== 3 || r2.correct_days !== 2)
+        return `mở lại trang làm tiến độ tụt về bậc ${r2.stage} — xoá công em đã học`;
+      return true;
+    } finally { don(); }
+  });
+
+  await check("bộ quá hạn: ghi hỏng thì phải CẢNH BÁO, không im lặng quay về bậc 0", async () => {
+    // Trước đây chỉ có console.warn — em học xong, tải lại trang, thấy mọi thứ về
+    // như cũ mà không hiểu vì sao và không ai biết đã có lỗi.
+    const don = dungBoQuaHan([
+      { word_id: "wRV2", stage: 0, correct_days: 0, lapses: 0,
+        is_retired: false, self_retired: false, next_review_date: null, last_result_date: null }
+    ]);
+    const cu = LOI_GHI.srs_states;
+    LOI_GHI.srs_states = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        await loadDueBuckets({ id: "sRV", class_id: null });
+        return JSON.stringify({ canhBao: canhBaoEpLich() });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.canhBao) return "ghi hỏng mà không có cảnh báo nào — em không biết bài ôn có thể đổi";
+      if (!/chưa lưu|Chưa lưu|thử lại|Thử lại/i.test(o.canhBao))
+        return `cảnh báo không nói rõ chuyện gì: "${o.canhBao}"`;
+      return true;
+    } finally { LOI_GHI.srs_states = cu; don(); }
+  });
+
+  await check("bộ quá hạn + ngày hẹn ở TƯƠNG LAI: học sinh và quản trị xếp giống nhau", async () => {
+    // Bộ đã quá hạn thì từ chưa học phải vào bài ôn NGAY, kể cả dòng cũ ghi ngày
+    // hẹn tận tuần sau. Hai trang không được hiểu khác nhau về cùng một từ.
+    const don = dungBoQuaHan([
+      { word_id: "wRV7", stage: 0, correct_days: 0, lapses: 0, is_retired: false,
+        self_retired: false, next_review_date: dsRV(9), last_result_date: null }
+    ]);
+    try {
+      const o = JSON.parse(await chayRV());
+      if (!trongBaiOn(o).has("wRV7"))
+        return "ngày hẹn ở tương lai làm từ thoát khỏi bài ôn dù bộ đã quá hạn";
+      const r = DB.srs_states.find(x => x.student_id === "sRV" && x.word_id === "wRV7");
+      // quản trị hỏi cùng một hàm → phải ra CHƯA XONG
+      const xong = await S.win.eval(`isWordDoneForDeadline(${JSON.stringify(r)})`);
+      if (xong !== false)
+        return "quản trị tính từ này là ĐÃ XONG trong khi học sinh vẫn đang phải ôn nó";
+      return true;
+    } finally { don(); }
+  });
+  await check("đọc phân trang chạm trần thì phải báo CHƯA ĐỦ, không báo đã đủ", async () => {
+    // Cắt ở 300.000 dòng rồi vẫn trả complete: true nghĩa là mọi quyết định (từ
+    // nào đến hạn, đã xong chưa, có được thưởng không) tính trên dữ liệu thiếu mà
+    // không ai biết. Thử ở biên bằng cách hạ trần xuống, không cần tạo 300k dòng.
+    const r = await S.win.eval(`(async function(){
+      const goc = TRAN_DONG;
+      // JSDOM cho gán lại biến const ở phạm vi toàn cục? Không — nên thử bằng cách
+      // đếm số trang: dựng một nguồn giả luôn trả đầy trang.
+      let goi = 0;
+      const nguon = () => ({ range: (a, b) => {
+        goi++;
+        return Promise.resolve({ data: Array.from({ length: b - a + 1 }, (_, i) => ({ id: a + i })), error: null });
+      } });
+      const kq = await fetchAllCo(nguon, 1000);
+      return JSON.stringify({ complete: kq.complete, so: kq.rows.length, loi: kq.error });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.complete !== false)
+      return `đọc mãi không hết mà vẫn báo đã đủ (${o.so} dòng) — dữ liệu thiếu bị dùng để ra quyết định`;
+    if (!o.loi) return "báo chưa đủ nhưng không nói lý do";
+    return true;
+  });
+
+  await check("thẻ bộ từ: từ ĐANG NỢ không được tính là đã học xong", async () => {
+    // getSetStats không tải cột auto_qua_han → isWordDoneForDeadline nhận undefined
+    // → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là XONG. Thẻ bộ
+    // báo "xong hết" trong khi bài ôn vẫn ép em học nó mỗi ngày.
+    const truocS = DB.srs_states.length, truocW = DB.vocab_words.length;
+    const truocSet = DB.vocab_sets.length;
+    DB.vocab_sets.push({ id: "setGS", title: "Bộ đếm", group_id: "g1",
+      is_published: true, sort_order: 96, description: "" });
+    DB.vocab_words.push({ id: "wGS", term: "gs", set_id: "setGS", created_at: "2020-01-01" });
+    DB.srs_states.push({ id: "gsA", student_id: "sGS", word_id: "wGS", stage: 1,
+      correct_days: 0, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: true, next_review_date: "2020-01-01", last_result_date: null });
+    try {
+      const r = await S.win.eval(`(async function(){
+        const st = await getSetStats("sGS", ["setGS"]);
+        return JSON.stringify(st.setGS);
+      })()`);
+      const o = JSON.parse(r);
+      if (o.total !== 1) return `bộ thử phải có đúng 1 từ, đang là ${o.total}`;
+      return o.unfinished === 1
+        ? true : `từ đang nợ bị tính là ĐÃ HỌC XONG (chưa xong = ${o.unfinished}/1)`;
+    } finally {
+      DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
+      DB.vocab_sets.length = truocSet;
+    }
+  });
+
+  check("ngày 'học xong bộ' phải tính theo giờ Việt Nam, không cắt chuỗi UTC", () => {
+    // Lượt trả lời lúc 02:51 sáng giờ Việt Nam có dấu thời gian UTC là 19:51 hôm
+    // TRƯỚC. Cắt chuỗi UTC là lùi mất một ngày — đủ để biến "nộp đúng hạn" thành
+    // "nộp muộn" trên thẻ bộ từ.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/const ngayHocDau = \{\};[\s\S]{0,600}/);
+    if (!m) return "không đọc được chỗ tính ngày học đầu";
+    if (/answered_at\)\.slice\(0, 10\)/.test(m[0]))
+      return "vẫn cắt chuỗi UTC — lệch một ngày với mọi chỗ khác trong web";
+    if (!/ngayVN\(/.test(m[0])) return "không quy về ngày Việt Nam";
+    // và hàm đó phải thật sự lệch múi giờ
+    const r = S.win.eval(`JSON.stringify({
+      vn: ngayVN(new Date("2026-08-16T19:51:00Z")),
+      utc: new Date("2026-08-16T19:51:00Z").toISOString().slice(0, 10)
+    })`);
+    const o = JSON.parse(r);
+    return o.vn !== o.utc ? true : "ngayVN không lệch với UTC — phép thử vô nghĩa";
+  });
+
+  check("bảng tiến độ bộ: mức nhớ phải tính trên lượt MỚI NHẤT, không phải cũ nhất", () => {
+    // memoryPercentV3 lấy slice(0, N) nên mảng phải là mới-nhất-trước. Sắp theo id
+    // tăng dần là đưa vào 10 lượt CŨ NHẤT — em tiến bộ mà bảng vẫn hiện điểm cũ.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function loadSetProgress(");
+    const m = t.slice(i, t.indexOf("psData = {", i));
+    const q = m.match(/from\("question_attempts"\)\.select\("([^"]*)"\)[^\n]*/);
+    if (!q) return "không đọc được truy vấn câu trả lời";
+    if (!/answered_at/.test(q[0])) return "không tải cột answered_at thì không sắp theo thời gian được";
+    if (!/ascending: false/.test(q[0])) return "vẫn sắp cũ-nhất-trước → mức nhớ tính trên lượt cũ";
+    if (!/exercise_kind/.test(q[0])) return "không tải exercise_kind → không loại được lượt chơi game";
+    if (!/exercise_kind === "game"/.test(m)) return "không loại lượt chơi game khỏi thống kê";
+    const s2 = m.match(/from\("srs_states"\)\.select\("([^"]*)"\)/);
+    if (!s2 || !/auto_qua_han/.test(s2[0]))
+      return "không tải auto_qua_han → từ đang nợ bị đếm là đã học";
+    return true;
+  });
+
+  // ============================================================
+  // KHÔNG ĐƯỢC BÁO THÀNH CÔNG GIẢ
+  // ============================================================
+  await check("sửa từ: ghi hỏng giữa chừng KHÔNG được làm mất nghĩa cũ", async () => {
+    // Bản cũ XOÁ SẠCH nghĩa trước rồi mới chèn lại. Hỏng đúng khoảng giữa là từ đó
+    // còn trơ mỗi cái tên — học sinh mở ra thấy trống và không lấy lại được.
+    const truocD = DB.word_senses.length;
+    const cu = LOI_GHI.word_senses;
+    try {
+      await A.win.eval(`(function(){
+        modal('<input id="ew-term" value="adapt"><input id="ew-phonetic" value=""><div id="ew-senses"></div>');
+      })()`);
+      // dựng 1 dòng nghĩa mới khác hẳn nghĩa cũ (buộc phải ghi)
+      A.win.eval(`(function(){
+        const box = document.getElementById("ew-senses");
+        // HAI nghĩa: một ghép được với nghĩa cũ (sửa tại chỗ), một là nghĩa MỚI
+        // (phải thêm) — chính lệnh thêm đó bị cho hỏng.
+        box.innerHTML =
+          '<div data-sense><input data-f="pos" value="verb">' +
+          '<input data-f="def" value="thích nghi"><input data-f="syn" value="adjust">' +
+          '<input data-f="ex" value=""></div>' +
+          '<div data-sense><input data-f="pos" value="noun">' +
+          '<input data-f="def" value="NGHIA HOAN TOAN MOI"><input data-f="syn" value="">' +
+          '<input data-f="ex" value=""></div>';
+      })()`);
+      // ⚠️ Chỉ cho lệnh THÊM hỏng, lệnh xoá vẫn chạy được. Đây mới đúng cảnh nguy
+      // hiểm: bản cũ xoá sạch nghĩa (thành công) rồi mới chèn lại (hỏng) → mất trắng.
+      LOI_GHI.word_senses = { message: "mạng chập chờn", chi: "insert" };
+      await A.win.eval(`saveEditWord("w1")`);
+      const con = DB.word_senses.filter(d => d.word_id === "w1");
+      if (!con.length) return "ghi hỏng mà đã xoá sạch nghĩa cũ — từ đó mất trắng nội dung";
+      const t = A.win.document.getElementById("toast");
+      if (!/Không|chưa|thử lại/i.test(t ? t.textContent : ""))
+        return `báo "${t ? t.textContent : ""}" — không nói cho PG biết là chưa lưu được`;
+      return true;
+    } finally {
+      LOI_GHI.word_senses = cu; DB.word_senses.length = truocD;
+      await A.win.eval(`closeModal()`);
+    }
+  });
+
+  check("sửa từ: KHÔNG được xoá sạch nghĩa rồi mới chèn lại", () => {
+    // Canh luôn ở mức mã nguồn: lệnh xoá phải nằm SAU mọi lệnh sửa/thêm.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function saveEditWord(");
+    const m = t.slice(i, t.indexOf("\n    }", i));
+    const iXoa = m.indexOf('from("word_senses").delete()');
+    const iThem = m.indexOf('from("word_senses").insert(');
+    const iSua = m.indexOf('from("word_senses").update(');
+    if (iSua < 0) return "không sửa nghĩa tại chỗ — vẫn xoá hết rồi chèn lại (mất id, câu hỏi đứt liên kết)";
+    if (iXoa >= 0 && (iXoa < iThem || iXoa < iSua))
+      return "xoá nghĩa TRƯỚC khi ghi xong — hỏng giữa chừng là mất trắng";
+    return true;
+  });
+
+  await check("flashcard: lưu hỏng thì KHÔNG được chúc mừng 'đã hoàn thành'", async () => {
+    const cu = LOI_GHI.study_sessions;
+    LOI_GHI.study_sessions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const phien = { id: "fcX", current_index: 0, state: {}, status: "in_progress" };
+        let nem = false;
+        try { await saveFlashcardState(phien, 5, { a: "hard" }, true); } catch (e) { nem = true; }
+        return JSON.stringify({ nem, viTri: phien.current_index, trangThai: phien.status });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.nem) return "ghi hỏng mà vẫn báo lưu xong";
+      if (o.viTri === 5) return "đổi tiến độ trong máy dù kho chưa nhận — em vào lại sẽ thấy quay về chỗ cũ";
+      if (o.trangThai === "completed") return "đánh dấu XONG trong máy dù kho chưa nhận";
+      return true;
+    } finally { LOI_GHI.study_sessions = cu; }
+  });
+
+  await check("học lại một từ: ghi hỏng thì KHÔNG được báo 'đã đưa trở lại'", async () => {
+    const cu = LOI_GHI.srs_states;
+    LOI_GHI.srs_states = { message: "mạng chập chờn" };
+    try {
+      await S.win.eval(`restoreWordProgress("w3")`);
+      const t = S.win.document.getElementById("toast");
+      const noi = t ? t.textContent : "";
+      if (/Đã đưa từ trở lại/.test(noi))
+        return "báo đã đưa trở lại trong khi kho không nhận — từ vẫn nằm ngoài danh sách học";
+      if (!/Chưa lưu được|thử lại/i.test(noi)) return `không nói rõ là chưa lưu được: "${noi}"`;
+      return true;
+    } finally { LOI_GHI.srs_states = cu; }
+  });
+
+  await check("lưu tham số SRS: ghi hỏng, hoặc khoảng ôn không tăng dần, thì KHÔNG được báo đã lưu", async () => {
+    // PG chỉnh lịch ôn, thấy báo thành công, rồi cả tháng sau mới phát hiện lịch
+    // vẫn chạy theo số cũ. Và một dãy như 3,1,7 làm từ bậc 2 bị hẹn GẦN hơn bậc 1.
+    const cu = LOI_GHI.app_config;
+    try {
+      const dat = (id, v) => A.win.eval(`(function(){ const e = document.getElementById(${JSON.stringify(id)}); if (e) e.value = ${JSON.stringify(v)}; return !!e; })()`);
+      if (!dat("cfg-intervals", "1,3,7,14,30")) return "không mở được màn Cài đặt (thiếu ô cfg-intervals)";
+      LOI_GHI.app_config = { message: "mạng chập chờn" };
+      await A.win.eval(`saveSrsConfig()`);
+      let noi = A.win.document.getElementById("toast")?.textContent || "";
+      if (/Đã lưu tham số/.test(noi)) return "ghi hỏng mà vẫn báo đã lưu";
+      LOI_GHI.app_config = cu;
+      dat("cfg-intervals", "3,1,7,14,30");
+      await A.win.eval(`saveSrsConfig()`);
+      noi = A.win.document.getElementById("toast")?.textContent || "";
+      if (!/TĂNG DẦN/i.test(noi)) return `khoảng ôn không tăng dần mà vẫn nhận: "${noi}"`;
+      return true;
+    } finally { LOI_GHI.app_config = cu; }
+  });
+
+  check("nhân bản bộ: phải chép cả liên kết nghĩa của câu hỏi", () => {
+    // Bản cũ bỏ hẳn cột sense_id, nên mọi câu hỏi ở bộ nhân bản mất liên kết nghĩa:
+    // với từ đa nghĩa (attack danh từ / động từ) bộ mới không phân biệt được nữa.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const i = t.indexOf("async function doCloneSet(");
+    const m = t.slice(i, t.indexOf("\n    }", i));
+    if (!/sense_id:/.test(m)) return "qRows không mang sense_id — bộ chép mất liên kết nghĩa";
+    if (!/error: eQ/.test(m) && !/if \(eQ\)/.test(m))
+      return "chép câu hỏi không hứng lỗi — báo đủ số câu dù lô nào hỏng cũng mặc kệ";
+    return true;
+  });
+
+  await check("quản trị: đọc hụt thì KHÔNG được đánh dấu 'đã xong — thôi nhắc'", async () => {
+    // Đây là nút nguy hiểm nhất bên quản trị: bấm xong là bộ rời khỏi danh sách
+    // quá hạn, và mọi từ em chưa học phải được đưa vào lịch ôn TRƯỚC đó. Nếu lượt
+    // đọc danh sách từ hỏng mà hàm vẫn trả 0 ("không có từ nào cần ép"), PG được
+    // báo "đã xong" và cả bộ từ chưa ai học biến mất khỏi lịch ôn vĩnh viễn.
+    const truocA = DB.vocab_set_assignments.length;
+    const xa = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10);
+    DB.vocab_set_assignments.push({ id: "asgEP", set_id: "set1", class_id: null,
+      student_id: "s1", deadline: xa, deadline_done: false });
+    const cu = LOI_DOC.vocab_words;
+    LOI_DOC.vocab_words = { message: "mạng chập chờn" };
+    try {
+      await A.win.eval(`acDeadlineDone("asgEP")`);
+      const a = DB.vocab_set_assignments.find(x => x.id === "asgEP");
+      if (a.deadline_done === true)
+        return "đánh dấu XONG trong khi chưa đọc nổi danh sách từ — cả bộ biến khỏi lịch ôn";
+      const t = A.win.document.getElementById("toast");
+      if (!/không dám|Không tải|thử lại|Thử lại/i.test(t ? t.textContent : ""))
+        return `không báo cho PG biết vì sao không làm được: "${t ? t.textContent : ""}"`;
+      return true;
+    } finally { LOI_DOC.vocab_words = cu; DB.vocab_set_assignments.length = truocA; }
+  });
+
+  await check("quản trị: chưa chạy V13 thì chuông phải nhắc, chạy rồi thì thôi", async () => {
+    // PG không có cách nào khác để biết máy chủ còn đang chạy hàm ghi cũ.
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 12;
+      await A.win.eval(`loadNotifications(true)`);
+      let keys = A.win.eval(`JSON.stringify(_notis.map(n => n.key))`);
+      if (!JSON.parse(keys).includes("canv13"))
+        return "máy chủ còn hàm cũ mà chuông không nhắc gì — PG không có cách nào biết";
+      RPC_VER = 13;
+      await A.win.eval(`loadNotifications(true)`);
+      keys = A.win.eval(`JSON.stringify(_notis.map(n => n.key))`);
+      if (JSON.parse(keys).includes("canv13"))
+        return "đã chạy V13 rồi mà vẫn nhắc — lời nhắc sai thì lần sau PG bỏ qua hết";
+      return true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
+  await check("quản trị: máy KHÔNG được tự duyệt cho nghỉ từ em đang CHỜ DUYỆT", async () => {
+    // Luật PG: chỉ giáo viên duyệt mới cho một từ nghỉ. Bộ lọc cũ chỉ loại từ ĐÃ
+    // được duyệt (laDaRetire), nên từ em vừa xin nghỉ mà PG chưa trả lời vẫn lọt
+    // vào danh sách "quá 4 tuần chưa trả lời" và bị máy ghi thành đã duyệt —
+    // máy tự đồng ý hộ PG.
+    const truoc = DB.srs_states.length;
+    const xa = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+    DB.srs_states.push(
+      // A: đang CHỜ DUYỆT (cả hai cờ true, đúng như guiXinNghi ghi)
+      { id: "arA", student_id: "s1", word_id: "w2", stage: 1, correct_days: 0, lapses: 0,
+        is_retired: true, self_retired: true, auto_qua_han: true, next_review_date: xa },
+      // B: bình thường, đúng là ứng viên cho nghỉ tự động
+      { id: "arB", student_id: "s2", word_id: "w3", stage: 1, correct_days: 0, lapses: 0,
+        is_retired: false, self_retired: false, auto_qua_han: true, next_review_date: xa });
+    try {
+      // ⚠️ Xoá bộ đệm truy vấn: loadNotifications đọc srs_states qua cache 25 giây,
+      // nên nếu một phép thử khác vừa gọi nó thì dòng vừa thêm sẽ không được nhìn thấy.
+      await A.win.eval(`bustQueryCache()`);
+      await A.win.eval(`loadNotifications(true)`);
+      const a = DB.srs_states.find(x => x.id === "arA");
+      if (a.self_retired !== true)
+        return "từ đang chờ duyệt bị máy tự cho nghỉ — PG chưa hề bấm đồng ý";
+      const b = DB.srs_states.find(x => x.id === "arB");
+      if (b.is_retired !== true || b.self_retired !== false)
+        return "từ đủ điều kiện lại KHÔNG được cho nghỉ — luật tự dọn hỏng hẳn";
+      return true;
+    } finally { DB.srs_states.length = truoc; }
+  });
+
+  await check("quản trị: đọc hụt danh sách chờ duyệt KHÔNG được báo 'không còn từ nào'", async () => {
+    // PG bấm "Duyệt tất cả", mạng chập chờn → trước đây hiện "Không còn từ nào
+    // chờ duyệt". PG yên tâm đóng lại, trong khi các em vẫn đang chờ.
+    const cu = LOI_DOC.srs_states;
+    LOI_DOC.srs_states = { message: "mạng chập chờn" };
+    try {
+      await A.win.eval(`acApproveAll("s1")`);
+      const t = A.win.document.getElementById("toast");
+      const noi = t ? t.textContent : "";
+      if (/Không còn từ nào/.test(noi))
+        return `báo "${noi}" trong khi thật ra là đọc hỏng`;
+      if (!/thử lại|Thử lại|Không tải được/.test(noi))
+        return `không nói cho PG biết là đọc hỏng: "${noi}"`;
+      return true;
+    } finally { LOI_DOC.srs_states = cu; }
+  });
+
+  check("quản trị: 'cho nghỉ hàng loạt' phải xoá luôn cờ chờ duyệt", () => {
+    // Để nguyên self_retired thì từ vẫn mang cả hai cờ = vẫn bị đọc là ĐANG CHỜ
+    // DUYỆT, nên nó tiếp tục nằm trong bài học của em và vẫn tính là chưa xong,
+    // dù PG tưởng đã cho nghỉ rồi.
+    const m = A.src.match(/const upd = kind === "retire" \? \{[^}]*\}/);
+    if (!m) return "không đọc được lệnh cho nghỉ hàng loạt";
+    if (!/self_retired: false/.test(m[0]))
+      return "không xoá self_retired — từ vẫn bị hiểu là đang chờ duyệt";
+    // và luật đọc phải đúng: cả hai cờ true = CHỜ DUYỆT, không phải đã duyệt
+    const r = A.win.eval(`JSON.stringify({
+      choDuyet: laChoDuyet({ is_retired: true, self_retired: true }),
+      daNghi:   laDaRetire({ is_retired: true, self_retired: false })
+    })`);
+    const o = JSON.parse(r);
+    return o.choDuyet === true && o.daNghi === true
+      ? true : "luật đọc hai cờ bị lệch giữa hai trang";
+  });
+
   check("nhãn: từ máy đẩy hiện 'chưa học', không hiện 'Đang học'", () => {
     const r = S.win.eval(`(function(){
       const a = stageLabel({ stage: 1, auto_qua_han: true }, false);
@@ -1974,8 +2512,9 @@ HARD.unref && HARD.unref();
     return QCOUNT === 0 ? true : `da co du lieu ma van goi mang ${QCOUNT} luot`;
   });
   check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và KHÔNG chờ nó", () => {
-    const m = S.src.match(/async function showHome\(\)[\s\S]{0,400}/);
-    if (!m) return "không đọc được showHome";
+    // thân thật của showHome nằm ở _showHomeThat (showHome nay chỉ là lưới an toàn)
+    const m = S.src.match(/async function _showHomeThat\(\)[\s\S]{0,400}/);
+    if (!m) return "không đọc được _showHomeThat";
     if (!/layBuckets\(\)/.test(m[0])) return "trang chủ không nạp ngầm — em bấm Ôn tập mới bắt đầu chờ";
     return /await layBuckets\(\)/.test(m[0]) ? "await mất rồi — trang chủ lại phải chờ" : true;
   });
@@ -2242,13 +2781,26 @@ HARD.unref && HARD.unref();
                   content:{ sentence:"Animals must adapt to survive.", answer:"adapt" } }],
     word_senses: [{ id:"dT", word_id:"wT", part_of_speech:"verb", definition:"thích nghi",
                     sort_order:0, word_synonyms:[{ synonym_text:"adjust" }] }] }`;
+  // ⚠️ PHẢI CÓ BẠN BÈ trong danh sách từ. Câu trắc nghiệm cần ít nhất 2 phương án
+  // KHÁC NHAU; đưa mỗi một từ vào thì bộ phương án chỉ còn đúng đáp án, và câu đó
+  // (đúng ra) phải bị loại. Phép thử cũ chạy với đúng một từ nên vẫn xanh dù web
+  // đang dựng ra câu trắc nghiệm chỉ có MỘT lựa chọn.
+  const banBe = `[
+    { id:"wB1", term:"deplete", word_senses:[{ id:"dB1", word_id:"wB1", part_of_speech:"verb",
+        definition:"làm cạn kiệt", sort_order:0, word_synonyms:[{ synonym_text:"exhaust" }] }] },
+    { id:"wB2", term:"arid", word_senses:[{ id:"dB2", word_id:"wB2", part_of_speech:"adj",
+        definition:"khô cằn", sort_order:0, word_synonyms:[{ synonym_text:"dry" }] }] },
+    { id:"wB3", term:"assault", word_senses:[{ id:"dB3", word_id:"wB3", part_of_speech:"noun",
+        definition:"cuộc tấn công", sort_order:0, word_synonyms:[{ synonym_text:"attack" }] }] }
+  ]`;
   const dangSinhRa = (stage, fod) => S.win.eval(`(function(){
     const cfg = V3_CONFIG || V3_DEFAULTS;
     const w = ${tuThu(stage, fod)};
+    const ds = [w, ...${banBe}];
     const ra = new Set();
     // chạy nhiều lần vì thứ tự dạng được xáo trộn ngẫu nhiên
     for (let i = 0; i < 60; i++)
-      buildReviewItems(w, [w], {}, cfg, 3).forEach(it => ra.add(it.kind));
+      buildReviewItems(w, ds, {}, cfg, 3).forEach(it => ra.add(it.kind));
     return [...ra].join(",");
   })()`);
 
@@ -2358,19 +2910,44 @@ HARD.unref && HARD.unref();
     if (!r.coONhap) return "không vẽ được màn hình nhập cho câu tự gõ trong bài ôn";
     return /quá hạn 2 ngày/i.test(r.nhan) ? true : "nhãn phiên sai: " + r.nhan;
   });
-  check("ôn tập: câu trắc nghiệm thiếu phương án thì BỎ QUA, không làm chết cả buổi", () => {
-    const r = S.win.eval(`(function(){
-      switchView("session");
-      const hong = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"x ___ y" };  // thiếu options
-      const tot  = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
-                     options:["declare","deny","delay","depart"], correct:0 };
-      curSession = { id:"sess-h", question_order:[hong, tot], current_index:0,
-                     mode:"od1", kind:"daily_review", round_no:1 };
-      try { renderQuestion(); } catch (e) { return { loi: String(e.message || e) }; }
-      return { soNut: document.querySelectorAll(".choice").length, viTri: curSession.current_index };
-    })()`);
-    if (r.loi) return "vẫn nổ: " + r.loi;
-    return r.soNut === 4 && r.viTri === 1 ? true : `nhảy tới câu ${r.viTri}, vẽ ${r.soNut} phương án`;
+  await check("ôn tập: câu hỏng thì bỏ qua ĐƯỢC, nhưng phải ghi tiến độ xuống kho", async () => {
+    // Bản cũ chỉ tăng chỉ số trong máy rồi đi tiếp: kho vẫn nghĩ em đang ở câu cũ,
+    // nên lượt này có thể không bao giờ được tính là hoàn tất — và từ hỏng lặng lẽ
+    // biến khỏi buổi học trong khi mục vẫn được tính là XONG.
+    const truocS = DB.study_sessions.length;
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.study_sessions.push({ id: "sessH", student_id: "s1", kind: "daily_review", mode: "od1",
+      round_no: 1, status: "in_progress", session_date: ngay, created_at: new Date().toISOString(),
+      question_order: [{}, {}], current_index: 0, state: { bucket: "od1" } });
+    try {
+      const r = await S.win.eval(`(async function(){
+        switchView("session");
+        const hong = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"x ___ y" };  // thiếu options
+        const tot  = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
+                       options:["declare","deny","delay","depart"], correct:0 };
+        curSession = { id:"sessH", question_order:[hong, tot], current_index:0,
+                       mode:"od1", kind:"daily_review", round_no:1, state:{ bucket:"od1" } };
+        try { renderQuestion(); } catch (e) { return JSON.stringify({ loi: String(e.message || e) }); }
+        await new Promise(r => setTimeout(r, 30));      // chờ lượt ghi tiến độ
+        return JSON.stringify({ soNut: document.querySelectorAll(".choice").length,
+                                viTri: curSession.current_index,
+                                canhBao: !!document.querySelector('[data-cb="cau-hong"]') });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.loi) return "vẫn nổ: " + o.loi;
+      if (o.soNut !== 4 || o.viTri !== 1) return `nhảy tới câu ${o.viTri}, vẽ ${o.soNut} phương án`;
+      const ss = DB.study_sessions.find(x => x.id === "sessH");
+      if ((ss.current_index || 0) < 1)
+        return "kho vẫn nghĩ em đang ở câu hỏng — lượt này có thể không bao giờ tính là xong";
+      const thieu = ss.state?.thieu_noi_dung || [];
+      if (!thieu.some(t => t.id === "wm"))
+        return "từ hỏng không được ghi lại — mục vẫn tính là XONG dù em chưa hề học từ đó";
+      if (!o.canhBao) return "không nói cho em biết là có câu bị thiếu nội dung";
+      return true;
+    } finally {
+      DB.study_sessions.length = truocS;
+      await S.win.eval(`xoaCanhBao("cau-hong")`);
+    }
   });
 
   // ---- HỌC XONG BỘ THÌ ĐỪNG CÒN QUÁT "QUÁ HẠN" ----
@@ -2526,6 +3103,9 @@ HARD.unref && HARD.unref();
   // phép thử phía trên sửa đổi, w1 có thể không còn đến hạn nữa (bẫy 4.9).
   const layW1 = `(await fetchAll(() => sb.from("vocab_words")
       .select("*, word_senses(*, word_synonyms(*))").eq("id", "w1").order("id")))[0]`;
+  // cả bộ từ, dùng làm nguồn phương án nhiễu — câu trắc nghiệm cần ít nhất 2 lựa chọn
+  const layCaBo = `(await fetchAll(() => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").order("id")))`;
   check("có kho câu thì bài ôn PHẢI ưu tiên câu trong kho", async () => {
     const r = await S.win.eval(`(async function(){
       const cfg = await loadConfig();
@@ -2533,7 +3113,7 @@ HARD.unref && HARD.unref();
       if (!w) return "khong lay duoc tu w1";
       await napCauHoiChoTu([w]);
       if (!(w.questions || []).length) return "napCauHoiChoTu khong gan duoc kho cau";
-      const items = buildReviewItems(w, [w], {}, cfg, 2);
+      const items = buildReviewItems(w, ${layCaBo}, {}, cfg, 2);
       return items.some(it => it.question_id === "q1") ? "OK"
            : "khong lay cau tu kho · " + JSON.stringify(items.map(i => i.kind + ":" + (i.question_id||"tu-sinh")));
     })()`);
@@ -2544,14 +3124,14 @@ HARD.unref && HARD.unref();
       const cfg = await loadConfig();
       const w = ${layW1};
       const chua = { ...w }; delete chua.questions;      // giả lập quên gọi napCauHoiChoTu
-      const items = buildReviewItems(chua, [chua], {}, cfg, 2);
+      const items = buildReviewItems(chua, ${layCaBo}, {}, cfg, 2);
       return items.some(it => it.question_id) ? "van co cau kho (phep thu vo nghia)" : "OK";
     })()`);
     return r === "OK" ? true : r;
   });
   check("nơi tạo lượt ôn phải gọi napCauHoiChoTu trước khi dựng câu", () => {
     const thieu = [];
-    for (const ten of ["startReviewBucket"]) {
+    for (const ten of ["_taoPhienOn"]) {   // thân thật của startReviewBucket
       const m = ENG.match(new RegExp("async function " + ten + "[\\s\\S]*?\\n}\\n"));
       if (!m) { thieu.push(ten + " (không đọc được)"); continue; }
       if (!/napCauHoiChoTu\(/.test(m[0])) thieu.push(ten);
@@ -2689,58 +3269,191 @@ HARD.unref && HARD.unref();
     }
     return true;
   });
-  await check("nối từ: 1 từ lỗi thì các từ khác VẪN được ghi", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = sb.from.bind(sb);
-      let n = 0, daGhi = [];
-      sb.from = (t) => {
-        const q = goc(t);
-        if (t !== "question_attempts") return q;
-        const insGoc = q.insert.bind(q);
-        q.insert = (v) => {
-          n++;
-          if (n === 2) return { then: (res) => Promise.resolve(
-            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) };
-          daGhi.push(v.word_id);
-          return insGoc(v);
+  check("câu điền từ: KHÔNG được lộ đáp án ngay trên đề", () => {
+    // Bản cũ làm thẳng sentence.replace(answer, "______"). Câu viết hoa đầu dòng
+    // ("Adapt to survive." với đáp án "adapt") thì replace không khớp gì cả và đề
+    // hiện ra NGUYÊN CÂU KÈM ĐÁP ÁN — em chọn đúng 100%, lịch ôn ghi là em nhớ.
+    const r = S.win.eval(`JSON.stringify({
+      hoaDauCau: cheChoTrong("Adapt to survive.", "adapt"),
+      giuaCau:   cheChoTrong("Animals must adapt to survive.", "adapt"),
+      khongCo:   cheChoTrong("Animals must survive.", "adapt"),
+      hienHaiLan: cheChoTrong("Adapt or fail to adapt.", "adapt"),
+      rong:      cheChoTrong("Animals must adapt.", "")
+    })`);
+    const o = JSON.parse(r);
+    if (!o.hoaDauCau || /adapt/i.test(o.hoaDauCau))
+      return `câu viết hoa đầu dòng vẫn lộ đáp án: ${JSON.stringify(o.hoaDauCau)}`;
+    if (!o.giuaCau || /adapt/i.test(o.giuaCau)) return "câu thường vẫn lộ đáp án";
+    if (o.khongCo !== null) return "đáp án không có trong câu mà vẫn nhận — đề sẽ vô nghĩa";
+    if (o.hienHaiLan !== null) return "đáp án xuất hiện hai lần: che một chỗ thì chỗ kia vẫn lộ";
+    if (o.rong !== null) return "đáp án rỗng mà vẫn dựng được đề";
+    return true;
+  });
+
+  check("câu điền từ lộ đáp án thì KHÔNG được đưa vào bài", () => {
+    const r = S.win.eval(`(function(){
+      const w = { id:"wL", term:"adapt",
+        word_senses:[{ id:"dL", word_id:"wL", part_of_speech:"verb", definition:"thích nghi",
+                       sort_order:0, word_synonyms:[] }],
+        _availQ: () => [{ id:"qL", word_id:"wL", kind:"cloze_mc", is_active:true,
+                          content:{ sentence:"Animals must survive.", answer:"adapt" } }] };
+      const khac = [{ id:"wK", term:"deplete", word_senses:[] }, { id:"wK2", term:"arid", word_senses:[] }];
+      return JSON.stringify({ it: buildChoiceItem(w, "cloze_mc", [w, ...khac]) });
+    })()`);
+    return JSON.parse(r).it === null
+      ? true : "vẫn dựng ra câu dù không che được chỗ trống — đề hiện nguyên đáp án";
+  });
+
+  check("câu trắc nghiệm: không được có hai phương án giống hệt nhau", () => {
+    // PG có thể có cùng một từ ở hai bộ (chính trang quản trị có mục cảnh báo trùng
+    // từ). Khi đó nguồn nhiễu lấy đúng chữ của đáp án, đề hiện hai phương án y hệt
+    // nhau — em chọn cái nào cũng có lý, còn máy chấm sai một nửa số lần.
+    const r = S.win.eval(`JSON.stringify({
+      trung:  dungBoPhuongAn("adapt", ["Adapt", "adapt", "deplete"], "lower"),
+      rong:   dungBoPhuongAn("adapt", ["", "  ", null], "lower"),
+      duMot:  dungBoPhuongAn("adapt", ["deplete", "arid", "attack"], "lower"),
+      hopLe2: boPhuongAnHopLe(["a", "a"], 0),
+      hopLe3: boPhuongAnHopLe(["a", "b"], 5)
+    })`);
+    const o = JSON.parse(r);
+    if (!o.trung) return "lọc trùng quá tay: còn 2 phương án khác nhau mà vẫn bỏ câu";
+    const sach = o.trung.options.map(x => String(x).toLowerCase());
+    if (new Set(sach).size !== sach.length) return `vẫn còn phương án trùng: ${JSON.stringify(o.trung.options)}`;
+    if (o.trung.options[o.trung.correct].toLowerCase() !== "adapt") return "chỉ sai vị trí đáp án";
+    if (o.rong !== null) return "nhiễu rỗng hết mà vẫn dựng câu một phương án";
+    if (!o.duMot || o.duMot.options.length !== 4) return "đủ nhiễu mà không dựng đủ 4 phương án";
+    if (o.hopLe2 !== false) return "hai phương án giống hệt nhau vẫn bị coi là hợp lệ";
+    if (o.hopLe3 !== false) return "vị trí đáp án nằm ngoài danh sách vẫn bị coi là hợp lệ";
+    return true;
+  });
+
+  await check("từ không dựng nổi câu nào: mục ôn KHÔNG được tính là xong", async () => {
+    // Từ mất hết nghĩa thì buildReviewItems trả về rỗng, flatMap nuốt nó, và mục
+    // vẫn tính là XONG dù từ đó chưa hề được ôn — em không biết, PG cũng không biết.
+    const r = S.win.eval(`JSON.stringify({
+      conThieu: xongBatBuoc("today", { today: [{ id: "w1" }] },
+        { done: { today: 1 }, inProg: {}, wrong: {}, thieu: { today: new Map([["wX", "hỏng"]]) } }),
+      sach: xongBatBuoc("today", { today: [{ id: "w1" }] },
+        { done: { today: 1 }, inProg: {}, wrong: {}, thieu: {} })
+    })`);
+    const o = JSON.parse(r);
+    if (o.conThieu !== false) return "còn từ thiếu nội dung mà mục đã tính là xong";
+    if (o.sach !== true) return "không còn từ nào thiếu mà vẫn không cho xong — chặn nhầm";
+    return true;
+  });
+
+  await check("nối từ: lưu HỤT một từ thì KHÔNG được sang câu tiếp", async () => {
+    // ⚠️ ĐỔI KỲ VỌNG (đây là SỬA LỖI, không phải nới lỏng).
+    // Luật cũ: "ghi được ít nhất một từ là cho đi tiếp" — nhóm nối từ có 4-5 từ,
+    // rớt mạng giữa chừng là những từ còn lại mất trắng: em đã nối đúng mà lịch ôn
+    // không ghi nhận, hôm sau vẫn phải học lại như chưa làm gì. Và phép thử cũ
+    // chính là thứ HỢP THỨC HOÁ việc mất dữ liệu đó.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    const ss = { id: null, current_index: 0, question_order: [1, 2] };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const goc = sb.from.bind(sb);
+        // chỉ từ w2 bị hỏng, w1 ghi được bình thường
+        sb.from = (t) => {
+          const q = goc(t);
+          if (t === "question_attempts") {
+            const insGoc = q.insert.bind(q);
+            q.insert = (v) => (Array.isArray(v) ? v : [v]).some(x => x.word_id === "w2")
+              ? { then: (res) => Promise.resolve({ data: null,
+                    error: { code: "08006", message: "connection failure" } }).then(res) }
+              : insGoc(v);
+          }
+          return q;
         };
-        return q;
-      };
-      const item = { kind: "matching_meaning", group: [
-        { word_id: "w1", sense_id: "d1" }, { word_id: "w2", sense_id: "d2" }, { word_id: "w3", sense_id: "d3" }] };
-      let loi = null;
-      try {
-        await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2,3] },
-                                  item, { w1:"correct", w2:"correct", w3:"wrong" });
-      } catch (e) { loi = e.message; }
-      sb.from = goc;
-      return JSON.stringify({ daGhi, loi });
+        const item = { kind: "matching_meaning", group: [{ word_id: "w1", term: "adapt" },
+                                                         { word_id: "w2", term: "deplete" }] };
+        const phien = { id: null, current_index: 0, question_order: [1, 2] };
+        let loi = null, tien = null;
+        try { tien = await submitMatchingGroup("sMT", phien, item, { w1: "correct", w2: "correct" }); }
+        catch (e) { loi = e.message; }
+        sb.from = goc;
+        return JSON.stringify({ loi, tien, viTri: phien.current_index,
+                                daGhi: [...(item._daGhi || [])] });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.loi) return "lưu hụt một từ mà vẫn cho sang câu tiếp — từ đó mất trắng";
+      if (o.viTri !== 0) return "đã đẩy tiến độ dù chưa lưu xong";
+      if (!o.daGhi.includes("w1"))
+        return "không nhớ từ nào đã lưu được — lần thử lại sẽ ghi từ đó thêm lần nữa";
+      if (o.daGhi.includes("w2")) return "đánh dấu là đã lưu một từ chưa hề lưu được";
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  await check("nối từ: bấm lại sau khi lưu hụt KHÔNG được ghi trùng từ đã lưu", async () => {
+    // Ghi lại một từ đã ghi rồi sẽ đẻ thêm một dòng câu trả lời cho cùng một lượt,
+    // làm méo cả độ chính xác lẫn số câu của buổi học.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const goc = sb.from.bind(sb);
+        let chan = true;
+        sb.from = (t) => {
+          const q = goc(t);
+          if (t === "question_attempts") {
+            const insGoc = q.insert.bind(q);
+            q.insert = (v) => (chan && (Array.isArray(v) ? v : [v]).some(x => x.word_id === "w2"))
+              ? { then: (res) => Promise.resolve({ data: null,
+                    error: { code: "08006", message: "connection failure" } }).then(res) }
+              : insGoc(v);
+          }
+          return q;
+        };
+        const item = { kind: "matching_meaning", group: [{ word_id: "w1", term: "adapt" },
+                                                         { word_id: "w2", term: "deplete" }] };
+        const phien = { id: null, current_index: 0, question_order: [1, 2] };
+        try { await submitMatchingGroup("sMT2", phien, item, { w1: "correct", w2: "correct" }); }
+        catch (e) {}
+        chan = false;                        // mạng phục hồi, em bấm lại
+        const tien = await submitMatchingGroup("sMT2", phien, item, { w1: "correct", w2: "correct" });
+        sb.from = goc;
+        return JSON.stringify({ xong: !!tien, viTri: phien.current_index });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.xong) return "bấm lại vẫn không đi tiếp được";
+      const w1 = DB.question_attempts.filter(a => String(a.student_id) === "sMT2" && a.word_id === "w1");
+      if (w1.length !== 1) return `từ w1 bị ghi ${w1.length} lần — độ chính xác và số câu đều méo`;
+      const w2 = DB.question_attempts.filter(a => String(a.student_id) === "sMT2" && a.word_id === "w2");
+      if (w2.length !== 1) return `từ w2 ghi ${w2.length} lần`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  await check("nối từ: nghĩa trùng vế phải KHÔNG được biến mất khỏi bài", async () => {
+    // buildMatchingItems gom những nghĩa trùng vế phải vào `leftover` rồi... vứt đi.
+    // Hai từ đồng nghĩa với nhau là dòng thứ hai biến khỏi bài vĩnh viễn.
+    const r = S.win.eval(`(function(){
+      const mk = (id, term, def, syns) => ({ id, term,
+        word_senses: [{ id: "d" + id, word_id: id, part_of_speech: "noun", definition: def,
+                        sort_order: 0, word_synonyms: (syns || []).map(t => ({ synonym_text: t })) }] });
+      // BỐN từ, trong đó ba từ dịch GIỐNG HỆT nhau
+      const pool = [mk("m1","big","to lớn"), mk("m2","large","to lớn"),
+                    mk("m3","huge","to lớn"), mk("m4","tiny","bé xíu")];
+      const items = buildMatchingItems(pool, "matching_meaning");
+      const co = new Set();
+      items.forEach(it => it.group.forEach(g => co.add(g.word_id)));
+      return JSON.stringify({ co: [...co], nhom: items.map(it => it.group.length),
+                              khongXep: items.khongXep || null });
     })()`);
     const o = JSON.parse(r);
-    if (o.loi) return `1 từ lỗi mà ném ra ngoài, học sinh phải nối lại cả nhóm: ${o.loi}`;
-    return o.daGhi.length >= 2 ? true : `chỉ ghi được ${o.daGhi.length} từ, đáng lẽ >= 2`;
+    if (o.khongXep === null) return "không có danh sách 'từ không xếp được' — vẫn im lặng bỏ rơi";
+    // Ba từ cùng dịch "to lớn" thì THẬT SỰ không nối chung nhóm được. Chấp nhận
+    // được, nhưng phải NÓI RA — không được biến mất không dấu vết.
+    const nhac = new Set([...o.co, ...o.khongXep.map(t => t.replace(/ \(.*/, ""))]);
+    for (const [id, term] of [["m1","big"],["m2","large"],["m3","huge"],["m4","tiny"]])
+      if (!nhac.has(id) && !nhac.has(term))
+        return `từ ${term} biến mất khỏi bài nối từ mà không được nhắc tới ở đâu cả`;
+    if (o.nhom.some(n => n < 2)) return "có nhóm chỉ 1 dòng — không nối được gì";
+    return true;
   });
-  await check("nối từ: KHÔNG ghi được từ nào thì mới báo lỗi", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = sb.from.bind(sb);
-      sb.from = (t) => {
-        const q = goc(t);
-        if (t === "question_attempts")
-          q.insert = () => ({ then: (res) => Promise.resolve(
-            { data: null, error: { code: "08006", message: "connection failure" } }).then(res) });
-        return q;
-      };
-      const item = { kind: "matching_meaning", group: [{ word_id: "w1" }, { word_id: "w2" }] };
-      let loi = null;
-      try {
-        await submitMatchingGroup("s1", { id: null, current_index: 0, question_order: [1,2] },
-                                  item, { w1:"correct", w2:"correct" });
-      } catch (e) { loi = e.message; }
-      sb.from = goc;
-      return loi || "KHONG-BAO-LOI";
-    })()`);
-    return /connection failure/.test(r) ? true : `ra: ${r}`;
-  });
+
   await check("nối từ: từ đa nghĩa KHÔNG bị ghi 2 lần", async () => {
     // ⚠️ Đếm số lần gọi recordAttempt, KHÔNG đếm số lệnh insert. Một lượt trả lời
     // có thể sinh HAI lệnh insert hợp lệ: thử ghi như lượt đầu ngày, bị ràng buộc
@@ -3042,6 +3755,396 @@ HARD.unref && HARD.unref();
     // và panel phải cung cấp cờ đó
     return /no: !!w\._srs\.auto_qua_han/.test(t)
       ? true : "panel không mang theo cờ auto_qua_han nên không biết từ nào đang nợ";
+  });
+
+  // ============================================================
+  // recover_stage — MỐC LEO LẠI BẬC CŨ (luật V8)
+  // ============================================================
+  // ============================================================
+  // LỖI MẠNG KHÔNG ĐƯỢC BIẾN THÀNH "DỮ LIỆU RỖNG"
+  // ============================================================
+  await check("mạng hỏng: màn kết quả KHÔNG được hiện '0 đúng · 0 sai'", async () => {
+    // Em vừa làm xong 30 câu, mạng chập chờn đúng lúc đọc lại số liệu → bản cũ
+    // hiện "✔ Đúng: 0 ✘ Sai: 0" y như em không làm gì cả.
+    const cu = LOI_DOC.question_attempts;
+    LOI_DOC.question_attempts = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        try { const x = await sessionResults("s1", "sess1"); return JSON.stringify({ tra: x }); }
+        catch (e) { return JSON.stringify({ nem: true }); }
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.nem) return `trả về ${JSON.stringify(o.tra)} thay vì báo lỗi — em nhìn thấy 0 đúng 0 sai`;
+      return true;
+    } finally { LOI_DOC.question_attempts = cu; }
+  });
+
+  await check("mạng hỏng: không được coi như 'không có buổi ôn nào đang dở'", async () => {
+    // getDailyStatus / getModeStatuses trả lời "em có phiên đang làm dở không".
+    // Đọc hụt mà trả "không có" thì web tạo phiên MỚI đè lên bài em đang làm.
+    const cu = LOI_DOC.study_sessions;
+    LOI_DOC.study_sessions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const ra = {};
+        try { await getDailyStatus("s1"); ra.daily = "KHONG nem"; } catch (e) { ra.daily = "nem"; }
+        try { await getModeStatuses("s1", "set1"); ra.mode = "KHONG nem"; } catch (e) { ra.mode = "nem"; }
+        return JSON.stringify(ra);
+      })()`);
+      const o = JSON.parse(r);
+      if (o.daily !== "nem") return "getDailyStatus nuốt lỗi — sẽ tạo phiên mới đè lên bài đang dở";
+      if (o.mode !== "nem") return "getModeStatuses nuốt lỗi";
+      return true;
+    } finally { LOI_DOC.study_sessions = cu; }
+  });
+
+  await check("mạng hỏng: cấu hình KHÔNG được ghi nhớ bản mặc định như dữ liệu thật", async () => {
+    // Nuốt lỗi rồi cache V3_DEFAULTS nghĩa là từ giây đó tới lúc tải lại trang,
+    // MỌI phép tính lịch ôn chạy bằng khoảng ngày mặc định thay vì số PG đã chỉnh.
+    const cu = LOI_DOC.app_config;
+    LOI_DOC.app_config = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const goc = V3_CONFIG; V3_CONFIG = null;
+        let nem = false;
+        try { await loadConfig(); } catch (e) { nem = true; }
+        const daCache = !!V3_CONFIG;
+        V3_CONFIG = goc;
+        return JSON.stringify({ nem, daCache });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.nem) return "đọc hỏng mà vẫn trả về cấu hình — lịch ôn chạy bằng số mặc định";
+      if (o.daCache) return "ghi nhớ bản mặc định vào bộ đệm — sai suốt phiên làm việc";
+      return true;
+    } finally { LOI_DOC.app_config = cu; }
+  });
+
+  await check("mạng hỏng khi nạp kho câu: KHÔNG được lặng lẽ chuyển sang câu tự sinh", async () => {
+    // "Kho không có câu nào" và "đọc hỏng" trước đây ra cùng một kết quả: mảng
+    // rỗng. Một nhịp mạng chập chờn là cả buổi ôn đổi sang câu tự sinh, dù PG đã
+    // soạn sẵn hàng trăm câu, mà không ai biết.
+    const cu = LOI_DOC.questions;
+    LOI_DOC.questions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        try { await napCauHoiChoTu([{ id: "w1" }]); return "KHONG nem"; }
+        catch (e) { return "nem"; }
+      })()`);
+      if (r !== "nem") return "nuốt lỗi — cả bài chuyển sang câu tự sinh trong im lặng";
+      // và khi kho THẬT SỰ rỗng thì vẫn phải chạy bình thường
+      LOI_DOC.questions = cu;
+      const r2 = await S.win.eval(`(async function(){
+        const ws = await napCauHoiChoTu([{ id: "khong-co-cau-nao" }]);
+        return JSON.stringify(ws[0].questions);
+      })()`);
+      return JSON.parse(r2).length === 0 ? true : "kho rỗng mà lại báo có câu";
+    } finally { LOI_DOC.questions = cu; }
+  });
+
+  await check("lượt làm lại chỉ tính trên phiên ĐÃ HOÀN TẤT, không tính phiên bỏ dở", async () => {
+    // Từ trả lời sai ở lượt em BỎ DỞ rồi làm đúng ở lượt hoàn tất vẫn bị đếm là
+    // "còn sai" → web bắt em làm thêm một lượt nữa cho một từ em đã nhớ.
+    const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.study_sessions.push(
+      { id: "rbD", student_id: "sRB", kind: "daily_review", mode: "today", round_no: 1,
+        status: "completed", session_date: ngay, created_at: new Date(Date.now() - 2000).toISOString(),
+        question_order: [], current_index: 0, state: {} },
+      { id: "rbB", student_id: "sRB", kind: "daily_review", mode: "today", round_no: 1,
+        status: "abandoned", session_date: ngay, created_at: new Date(Date.now() - 1000).toISOString(),
+        question_order: [], current_index: 0, state: {} });
+    DB.question_attempts.push(
+      // trong lượt HOÀN TẤT: trả lời ĐÚNG
+      { id: "rbA1", student_id: "sRB", word_id: "w1", session_id: "rbD", exercise_kind: "mcq",
+        result: "correct", is_first_of_day: true, answered_at: new Date(Date.now() - 2000).toISOString() },
+      // trong lượt BỎ DỞ (mới hơn): trả lời SAI
+      { id: "rbA2", student_id: "sRB", word_id: "w1", session_id: "rbB", exercise_kind: "mcq",
+        result: "wrong", is_first_of_day: false, answered_at: new Date().toISOString() });
+    try {
+      const r = await S.win.eval(`(async function(){
+        const st = await reviewBucketStatus("sRB");
+        return JSON.stringify({ sai: [...(st.wrong.today || [])] });
+      })()`);
+      const o = JSON.parse(r);
+      return o.sai.includes("w1")
+        ? "câu sai trong lượt BỎ DỞ vẫn bị tính — em phải làm lại từ đã nhớ" : true;
+    } finally { DB.study_sessions.length = truocS; DB.question_attempts.length = truocA; }
+  });
+
+  await check("phiên ôn dở của NGÀY CŨ phải được đóng lại, không thành phiên ma", async () => {
+    // Danh sách ôn đổi mỗi ngày nên phiên dở của hôm qua không dùng lại được.
+    // Bỏ mặc thì nó nằm lại mãi ở trạng thái "đang làm dở": không bao giờ tính là
+    // xong, không bao giờ biến mất, và mỗi lần đếm phiên là lại hiện ra.
+    const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
+    const homQua = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.study_sessions.push(
+      { id: "ssCu", student_id: "s1", kind: "daily_review", mode: "today", round_no: 1,
+        status: "in_progress", session_date: homQua, created_at: new Date(Date.now() - 864e5).toISOString(),
+        question_order: [{}, {}], current_index: 1, state: {} },
+      // phiên BÀI TẬP dở của ngày cũ thì KHÔNG được đụng — em vẫn làm tiếp được
+      { id: "exCu2", student_id: "s1", set_id: "set1", kind: "exercise", mode: "meaning_mc",
+        round_no: 1, status: "in_progress", session_date: homQua,
+        created_at: new Date(Date.now() - 864e5).toISOString(),
+        question_order: [{}], current_index: 0, state: {} });
+    // câu trả lời của phiên cũ: KHÔNG được mất
+    DB.question_attempts.push({ id: "aCu", student_id: "s1", word_id: "w1",
+      session_id: "ssCu", exercise_kind: "mcq", result: "correct",
+      is_first_of_day: false, answered_at: new Date(Date.now() - 864e5).toISOString() });
+    try {
+      await S.win.eval(`loadDueBuckets(student)`);
+      const cu = DB.study_sessions.find(x => x.id === "ssCu");
+      if (cu.status !== "abandoned")
+        return `phiên ôn của ${homQua} vẫn là "${cu.status}" — nằm lại mãi không ai đóng`;
+      if (cu.session_date !== homQua) return "đổi cả ngày của phiên cũ — làm sai lịch sử";
+      const bt = DB.study_sessions.find(x => x.id === "exCu2");
+      if (bt.status !== "in_progress")
+        return "đóng nhầm phiên BÀI TẬP của ngày cũ — lượt bài tập được phép làm tiếp sang hôm sau";
+      if (!DB.question_attempts.find(a => a.id === "aCu"))
+        return "xoá mất câu trả lời của phiên cũ";
+      return true;
+    } finally { DB.study_sessions.length = truocS; DB.question_attempts.length = truocA; }
+  });
+
+  await check("bấm 'Bắt đầu' hai lần không được đẻ ra hai phiên ôn", async () => {
+    const truocS = DB.study_sessions.length;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets(student);
+        const [a, b] = await Promise.all([
+          startReviewBucket(student, "today", bk),
+          startReviewBucket(student, "today", bk)
+        ]);
+        return JSON.stringify({ a: a?.session?.id || a?.blocked || a?.empty || null,
+                                b: b?.session?.id || b?.blocked || b?.empty || null });
+      })()`);
+      const moi = DB.study_sessions.filter(x => x.kind === "daily_review"
+        && x.session_date === new Date().toISOString().slice(0, 10));
+      if (moi.length > 1)
+        return `hai lượt bấm tạo ra ${moi.length} phiên ôn — lượt 2 và 3 của em bị nuốt mất`;
+      return true;
+    } finally { DB.study_sessions.length = truocS; }
+  });
+
+  await check("phiên bài tập dở của NGÀY CŨ: ảnh chụp mục ôn phải được luồng hôm nay đọc", async () => {
+    // Lượt bài tập dở không tự huỷ kể cả ngày cũ (chủ ý). Nhưng loadDueBuckets chỉ
+    // đọc ảnh chụp của phiên có session_date = HÔM NAY → ghi vào phiên ngày hôm kia
+    // là ghi xong rồi không ai đọc: em học xong, tải lại trang, danh sách ôn đổi hẳn.
+    const truocS = DB.study_sessions.length;
+    const homKia = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    DB.study_sessions.push({ id: "exOld", student_id: "s1", set_id: "set1", kind: "exercise",
+      mode: "meaning_mc", round_no: 1, status: "in_progress", session_date: homKia,
+      created_at: new Date(Date.now() - 2 * 864e5).toISOString(),
+      question_order: [{ word_id: "w1", kind: "meaning_mc", options: ["a","b","c","d"], correct_index: 0 }],
+      current_index: 0, state: {} });
+    try {
+      await S.win.eval(`startExerciseSession("s1", "set1", "meaning_mc", { w1: "today" })`);
+      const ss = DB.study_sessions.find(x => x.id === "exOld");
+      if (!ss.state?.review_bucket_snapshot) return "không cất được ảnh chụp mục ôn";
+      const ngay = new Date().toISOString().slice(0, 10);
+      if (ss.session_date !== ngay)
+        return `ảnh chụp nằm trong phiên mang ngày ${ss.session_date} — luồng hôm nay không bao giờ đọc tới`;
+      return true;
+    } finally { DB.study_sessions.length = truocS; }
+  });
+
+  await check("cất ảnh chụp mục ôn hỏng thì phải CẢNH BÁO, không chỉ ghi console", async () => {
+    const truocS = DB.study_sessions.length;
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.study_sessions.push({ id: "exNow", student_id: "s1", set_id: "set1", kind: "exercise",
+      mode: "meaning_mc", round_no: 1, status: "in_progress", session_date: ngay,
+      created_at: new Date().toISOString(),
+      question_order: [{ word_id: "w1", kind: "meaning_mc", options: ["a","b","c","d"], correct_index: 0 }],
+      current_index: 0, state: {} });
+    const cu = LOI_GHI.study_sessions;
+    LOI_GHI.study_sessions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const res = await startExerciseSession("s1", "set1", "meaning_mc", { w1: "today" });
+        return JSON.stringify({ tiep: !!res.session, canhBao: canhBaoAnhMucOn() });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.tiep) return "chặn cứng em lại — luật là CHẶN MỀM, vẫn cho học tiếp";
+      if (!o.canhBao) return "ghi hỏng mà im lặng — em tải lại trang thấy bài ôn đổi mà không hiểu vì sao";
+      return true;
+    } finally { LOI_GHI.study_sessions = cu; DB.study_sessions.length = truocS;
+               await S.win.eval(`_canhBaoAnhMucOn = null`); }
+  });
+
+  await check("recover_stage phải được LƯU XUỐNG KHO (cả hai đường ghi)", async () => {
+    // Lỗi thật, sống từ V8: applyFirstOfDay() tính recover_stage nhưng bảng chép
+    // sang lệnh ghi lại bỏ quên cột đó, và hàm V12 trên máy chủ cũng không có nó.
+    // Nghĩa là luật "tụt tạm rồi hồi phục" chưa bao giờ chạy thật — em sai một câu
+    // ở bậc 4 là mất đường về bậc 4, phải leo lại từ đầu như luật cũ.
+    const chay = async (batRpc) => {
+      const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
+      DB.srs_states.push({ id: "rcS", student_id: "sRC", word_id: "w1", stage: 4,
+        correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+      const cu = RPC_BAT; RPC_BAT = batRpc;
+      try {
+        await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+          return recordAttempt("sRC", null, "w1", null, "mcq", "wrong"); })()`);
+        const r = DB.srs_states.find(x => x.id === "rcS");
+        if (r.stage !== 3) return `sai ở bậc 4 phải tụt còn 3, đang là ${r.stage}`;
+        if (r.recover_stage !== 4)
+          return `mốc leo lại KHÔNG được lưu (đang là ${JSON.stringify(r.recover_stage)}) — em mất đường về bậc 4`;
+        return true;
+      } finally { RPC_BAT = cu; DB.srs_states.length = truocS; DB.question_attempts.length = truocA; }
+    };
+    const a = await chay(false);
+    if (a !== true) return "đường ghi ba bước: " + a;
+    const b = await chay(true);
+    if (b !== true) return "hàm ghi nguyên khối: " + b;
+    return true;
+  });
+
+  await check("recover_stage phải được XOÁ khi đã leo về tới bậc cũ", async () => {
+    // Ghi được mốc mà không xoá được cũng hỏng y như nhau: lần sai sau đó sẽ tưởng
+    // em vẫn đang nợ bậc và tính leo về một chỗ không còn đúng nữa.
+    const chay = async (batRpc) => {
+      const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
+      DB.srs_states.push({ id: "rcX", student_id: "sRX", word_id: "w1", stage: 3,
+        correct_days: 6, lapses: 1, is_retired: false, self_retired: false, recover_stage: 4,
+        auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+      const cu = RPC_BAT; RPC_BAT = batRpc;
+      try {
+        await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+          return recordAttempt("sRX", null, "w1", null, "mcq", "correct"); })()`);
+        const r = DB.srs_states.find(x => x.id === "rcX");
+        if (r.stage !== 4) return `leo lại phải về bậc 4, đang là ${r.stage}`;
+        if (r.recover_stage != null)
+          return `về tới nơi rồi mà mốc vẫn còn ${r.recover_stage} — lần sai sau sẽ tính sai`;
+        return true;
+      } finally { RPC_BAT = cu; DB.srs_states.length = truocS; DB.question_attempts.length = truocA; }
+    };
+    const a = await chay(false);
+    if (a !== true) return "đường ghi ba bước: " + a;
+    const b = await chay(true);
+    if (b !== true) return "hàm ghi nguyên khối: " + b;
+    return true;
+  });
+
+  await check("máy chủ còn hàm CŨ (chưa chạy V13): phải tự nhận ra và vá lại recover_stage", async () => {
+    // Không được âm thầm dùng hàm cũ rồi mất cột. Web phải nhận ra, vá đúng cột
+    // bị thiếu cho lượt này, rồi từ lượt sau chuyển hẳn sang đường ghi ba bước.
+    const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
+    DB.srs_states.push({ id: "rcV", student_id: "sRV12", word_id: "w1", stage: 4,
+      correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    RPC_BAT = true; RPC_VER = 12;
+    try {
+      const r1 = await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+        const kq = await recordAttempt("sRV12", null, "w1", null, "mcq", "wrong");
+        return JSON.stringify({ thieu: thieuV13() });
+      })()`);
+      const r = DB.srs_states.find(x => x.id === "rcV");
+      if (r.recover_stage !== 4)
+        return `hàm cũ bỏ sót recover_stage và web KHÔNG vá lại (đang là ${JSON.stringify(r.recover_stage)})`;
+      if (JSON.parse(r1).thieu !== true)
+        return "không ghi nhận 'máy chủ còn hàm cũ' → trang quản trị không nhắc PG chạy V13";
+      // và KHÔNG được đẻ ra dòng câu trả lời thứ hai (hàm cũ đã ghi rồi)
+      const dem = DB.question_attempts.filter(x => String(x.student_id) === "sRV12").length;
+      if (dem !== 1) return `ghi ${dem} dòng câu trả lời cho một lượt — đang ghi trùng`;
+      return true;
+    } finally {
+      RPC_BAT = cuBat; RPC_VER = cuVer;
+      DB.srs_states.length = truocS; DB.question_attempts.length = truocA;
+    }
+  });
+
+  await check("vá lượt đầu ngày: phải chạy được cả khi từ CHƯA CÓ dòng srs", async () => {
+    // Điều kiện cũ có `stCu &&`, nên nhánh vá KHÔNG BAO GIỜ chạy cho đúng những từ
+    // hỏng nặng nhất: từ em học lần đầu, ghi được câu trả lời rồi rớt mạng đúng lúc
+    // ghi bậc. Từ đó kẹt ngoài lịch ôn, không có đường nào tự sửa.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    // đã có lượt đầu ngày HÔM NAY, nhưng KHÔNG có dòng srs nào
+    DB.question_attempts.push({ id: "vaN", student_id: "sVN", word_id: "w1",
+      session_id: null, exercise_kind: "mcq", result: "correct",
+      is_first_of_day: true, answered_at: new Date().toISOString() });
+    try {
+      await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+        return recordAttempt("sVN", null, "w1", null, "mcq", "correct"); })()`);
+      const r = DB.srs_states.find(x => String(x.student_id) === "sVN" && String(x.word_id) === "w1");
+      if (!r) return "không vá — từ vẫn nằm ngoài lịch ôn dù em đã trả lời đúng";
+      if ((r.stage || 0) < 1) return `vá rồi mà bậc vẫn ${r.stage}`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  await check("vá lượt đầu ngày: phải dùng kết quả của LƯỢT ĐẦU, không phải lượt vừa làm", async () => {
+    // Cảnh có thật: lượt đầu ngày em trả lời SAI (câu trả lời đã lưu, ghi bậc rớt
+    // mạng). Lát sau em làm lượt 2 và trả lời ĐÚNG. Bản cũ vá bằng kết quả "đúng"
+    // → lịch ghi thành "đúng ngay lượt đầu", bậc còn được NÂNG. Em sai mà thành
+    // đúng chỉ nhờ mạng chập chờn.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    DB.srs_states.push({ id: "vaK", student_id: "sVK", word_id: "w1", stage: 4,
+      correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-01" });
+    DB.question_attempts.push({ id: "vaKa", student_id: "sVK", word_id: "w1",
+      session_id: null, exercise_kind: "mcq", result: "wrong",
+      is_first_of_day: true, answered_at: new Date().toISOString() });
+    try {
+      await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+        return recordAttempt("sVK", null, "w1", null, "mcq", "correct"); })()`);
+      const r = DB.srs_states.find(x => x.id === "vaK");
+      if (r.stage === 5) return "lượt đầu SAI mà bậc lại được NÂNG lên 5 — vá bằng kết quả lượt sau";
+      if (r.stage !== 3) return `lượt đầu sai ở bậc 4 phải còn bậc 3, đang là ${r.stage}`;
+      if (r.recover_stage !== 4) return "vá xong mà mất mốc leo lại";
+      if ((r.correct_days || 0) !== 6) return `cộng khống ngày đúng: ${r.correct_days}`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+
+  // ============================================================
+  // TRẠNG THÁI PHIÊN CHỈ ĐI MỘT CHIỀU
+  // ============================================================
+  await check("phiên ĐÃ XONG không được lượt cũ mở lại thành 'đang làm dở'", async () => {
+    // Em mở hai tab. Tab A làm nốt câu cuối → phiên completed. Lượt của tab B về
+    // muộn mang done = false → bản cũ lật ngược phiên thành in_progress, lượt đó
+    // không được tính là xong và chuỗi ngày học đứt dù em đã học đủ.
+    const chay = async (batRpc) => {
+      const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
+      DB.study_sessions.push({ id: "ssM", student_id: "sSM", set_id: "set1", kind: "exercise",
+        mode: "mcq", round_no: 1, question_order: [{}, {}, {}], current_index: 3,
+        status: "completed", session_date: new Date().toISOString().slice(0, 10) });
+      const cu = RPC_BAT; RPC_BAT = batRpc;
+      try {
+        await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+          try { await recordAttempt("sSM", "ssM", "w2", null, "mcq", "correct", { nextIndex: 2, done: false }); }
+          catch (e) {}
+          try { await advanceSession({ id: "ssM", current_index: 1, question_order: [{},{},{}] }); }
+          catch (e) {}
+        })()`);
+        const ss = DB.study_sessions.find(x => x.id === "ssM");
+        if (ss.status !== "completed")
+          return `phiên đã xong bị mở lại thành "${ss.status}"`;
+        if (ss.current_index < 3)
+          return `chỉ số bài bị kéo lùi về ${ss.current_index} — em phải làm lại câu đã làm`;
+        return true;
+      } finally { RPC_BAT = cu; DB.study_sessions.length = truocS; DB.question_attempts.length = truocA; }
+    };
+    const a = await chay(false);
+    if (a !== true) return "đường ghi ba bước: " + a;
+    const b = await chay(true);
+    if (b !== true) return "hàm ghi nguyên khối: " + b;
+    return true;
+  });
+
+  await check("bấm Thoát muộn không được huỷ phiên VỪA HOÀN THÀNH", async () => {
+    const truocS = DB.study_sessions.length;
+    DB.study_sessions.push({ id: "ssC", student_id: "sSC", set_id: "set1", kind: "daily_review",
+      mode: "mcq", round_no: 1, question_order: [{}], current_index: 1,
+      status: "completed", session_date: new Date().toISOString().slice(0, 10) });
+    try {
+      await S.win.eval(`cancelSession("ssC")`);
+      const ss = DB.study_sessions.find(x => x.id === "ssC");
+      return ss.status === "completed"
+        ? true : `phiên đã xong bị đổi thành "${ss.status}" — buổi học đó coi như mất`;
+    } finally { DB.study_sessions.length = truocS; }
   });
 
   await check("BỎ QUA từ CHƯA HỌC = không làm gì, và KHÔNG chiếm suất lượt đầu ngày", async () => {
@@ -3936,7 +5039,7 @@ HARD.unref && HARD.unref();
 
   // ============ C — CHÚC MỪNG CUỐI BUỔI ÔN (PG chốt: đừng quá intrusive) ============
   check("cuối buổi ôn: chúc mừng NGAY TRONG màn kết quả, không phải hộp che màn hình", () => {
-    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/async function _renderReviewDoneThat\(\)[\s\S]*?\n    \}/);
     if (!m) return "không đọc được renderReviewDone";
     if (!/xong-hom-nay/.test(m[0])) return "chưa có khối chúc mừng cuối buổi ôn";
     // PG chốt "đừng quá intrusive": không được bật thêm hộp che màn hình
@@ -3946,7 +5049,7 @@ HARD.unref && HARD.unref();
     return /\.xong-hom-nay \{/.test(css) ? true : "class .xong-hom-nay không có CSS";
   });
   check("chỉ chúc mừng khi ĐÃ HẾT SẠCH việc ôn hôm nay, không phải xong một mục", () => {
-    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/async function _renderReviewDoneThat\(\)[\s\S]*?\n    \}/);
     if (!m) return "không đọc được renderReviewDone";
     // v99 ĐỔI KỲ VỌNG (không nới lỏng): "xong hết" nay là xong PHẦN BẮT BUỘC của
     // cả ba mục — quá hạn 1 lượt là đủ (PG chốt), chứ không phải hết sạch từ.
@@ -3956,7 +5059,7 @@ HARD.unref && HARD.unref();
       ? true : "vẫn chúc mừng khi còn mục khác chưa làm — em tưởng xong thật rồi tắt web";
   });
   check("số liệu ở màn kết quả phải là số SAU buổi vừa làm, không phải lúc mở web", () => {
-    const m = S.src.match(/async function renderReviewDone\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/async function _renderReviewDoneThat\(\)[\s\S]*?\n    \}/);
     if (!m) return "không đọc được renderReviewDone";
     if (!/capNhatViecTiepTheo\(statsSau\)/.test(m[0]))
       return "không tính lại việc tiếp theo — hiện con số cũ của lúc mở trang chủ";
@@ -4125,7 +5228,7 @@ HARD.unref && HARD.unref();
     const r = await S.win.eval(`(async function(){
       // ⚠️ sb khai báo bằng const nên KHÔNG gán đè window.sb được — phải vá
       // đúng thuộc tính sb.from. Đây là bẫy đã làm hai phép thử dưới đây câm.
-      const gocFrom = sb.from, gocFetch = window.fetchAll;
+      const gocFrom = sb.from, gocFetch = window.fetchAllStrict;
       let idsDaHoi = null;
       const ROWS = [
         // lượt 1 (phiên 11): 3 đúng 1 sai
@@ -4135,7 +5238,7 @@ HARD.unref && HARD.unref();
         // lượt chơi game — KHÔNG được tính vào đâu cả
         { result: "wrong", exercise_kind: "game" }, { result: "wrong", exercise_kind: "game" }
       ];
-      window.fetchAll = async (build) => build();
+      window.fetchAllStrict = async (build) => build();
       sb.from = () => ({ select: () => ({
         in: (col, ids) => { idsDaHoi = ids.slice(); return { order: () => ROWS }; }
       }) });
@@ -4145,7 +5248,7 @@ HARD.unref && HARD.unref();
           byMode:  { today: [11, 12, 13] }       // 13 là phiên em bỏ dở giữa chừng
         });
         return JSON.stringify({ ids: idsDaHoi, acc: kq && kq.acc, cau: kq && kq.cau });
-      } finally { sb.from = gocFrom; window.fetchAll = gocFetch; }
+      } finally { sb.from = gocFrom; window.fetchAllStrict = gocFetch; }
     })()`);
     const o = JSON.parse(r);
     if (!o.ids) return "doChinhXacHomNay không hỏi câu trả lời của phiên nào";
@@ -4311,7 +5414,7 @@ HARD.unref && HARD.unref();
     if (r !== "OK") return r;
     // tầng 2: bỏ chú thích rồi mới soi, vì ngay trên dòng gọi có đoạn giải thích
     // nhắc đúng những chữ này — đã bốn lần chú thích lừa được test kiểu này.
-    const m = S.src.match(/async function renderReviewDone\([\s\S]*?\n    \}/);
+    const m = S.src.match(/async function _renderReviewDoneThat\([\s\S]*?\n    \}/);
     if (!m) return "không đọc được renderReviewDone";
     const sach = m[0].replace(/^\s*\/\/.*$/gm, "");
     return /\bghiDauXongFlow\s*\(/.test(sach)
@@ -4343,7 +5446,7 @@ HARD.unref && HARD.unref();
       return "trả về TRƯỚC khi ghi xong — em tắt tab lúc này là mất dấu ngày học";
     if (o.kq !== true) return `không trả lại kết quả ghi (ra ${o.kq}, đúng ra true)`;
     // và chỗ gọi trong renderReviewDone phải THẬT SỰ chờ
-    const m = S.src.match(/async function renderReviewDone\([\s\S]*?\n    \}/);
+    const m = S.src.match(/async function _renderReviewDoneThat\([\s\S]*?\n    \}/);
     if (!m) return "không đọc được renderReviewDone";
     const sach = m[0].replace(/^\s*\/\/.*$/gm, "");
     if (!/await\s+choGhiDau\(\s*ghiDauXongFlow\(/.test(sach))
