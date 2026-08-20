@@ -3871,6 +3871,41 @@ HARD.unref && HARD.unref();
     } finally { DB.study_sessions.length = truocS; DB.question_attempts.length = truocA; }
   });
 
+  await check("phiên ôn dở của NGÀY CŨ phải được đóng lại, không thành phiên ma", async () => {
+    // Danh sách ôn đổi mỗi ngày nên phiên dở của hôm qua không dùng lại được.
+    // Bỏ mặc thì nó nằm lại mãi ở trạng thái "đang làm dở": không bao giờ tính là
+    // xong, không bao giờ biến mất, và mỗi lần đếm phiên là lại hiện ra.
+    const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
+    const homQua = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.study_sessions.push(
+      { id: "ssCu", student_id: "s1", kind: "daily_review", mode: "today", round_no: 1,
+        status: "in_progress", session_date: homQua, created_at: new Date(Date.now() - 864e5).toISOString(),
+        question_order: [{}, {}], current_index: 1, state: {} },
+      // phiên BÀI TẬP dở của ngày cũ thì KHÔNG được đụng — em vẫn làm tiếp được
+      { id: "exCu2", student_id: "s1", set_id: "set1", kind: "exercise", mode: "meaning_mc",
+        round_no: 1, status: "in_progress", session_date: homQua,
+        created_at: new Date(Date.now() - 864e5).toISOString(),
+        question_order: [{}], current_index: 0, state: {} });
+    // câu trả lời của phiên cũ: KHÔNG được mất
+    DB.question_attempts.push({ id: "aCu", student_id: "s1", word_id: "w1",
+      session_id: "ssCu", exercise_kind: "mcq", result: "correct",
+      is_first_of_day: false, answered_at: new Date(Date.now() - 864e5).toISOString() });
+    try {
+      await S.win.eval(`loadDueBuckets(student)`);
+      const cu = DB.study_sessions.find(x => x.id === "ssCu");
+      if (cu.status !== "abandoned")
+        return `phiên ôn của ${homQua} vẫn là "${cu.status}" — nằm lại mãi không ai đóng`;
+      if (cu.session_date !== homQua) return "đổi cả ngày của phiên cũ — làm sai lịch sử";
+      const bt = DB.study_sessions.find(x => x.id === "exCu2");
+      if (bt.status !== "in_progress")
+        return "đóng nhầm phiên BÀI TẬP của ngày cũ — lượt bài tập được phép làm tiếp sang hôm sau";
+      if (!DB.question_attempts.find(a => a.id === "aCu"))
+        return "xoá mất câu trả lời của phiên cũ";
+      return true;
+    } finally { DB.study_sessions.length = truocS; DB.question_attempts.length = truocA; }
+  });
+
   await check("bấm 'Bắt đầu' hai lần không được đẻ ra hai phiên ôn", async () => {
     const truocS = DB.study_sessions.length;
     try {

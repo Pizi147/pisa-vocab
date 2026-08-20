@@ -1967,8 +1967,29 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
 //  - >=3 ngày quá hạn: gộp vào "Hôm nay", và nâng giới hạn lên 100 từ.
 //  - Bình thường giới hạn 50 từ/ngày; ưu tiên từ quá hạn nhiều nhất + từ ⭐.
 // ============================================================
+// ============================================================
+// PHIÊN ÔN DỞ CỦA NGÀY CŨ — ĐÓNG LẠI, ĐỪNG ĐỂ THÀNH PHIÊN MA
+// ============================================================
+// Danh sách ôn đổi MỖI NGÀY, nên một phiên ôn dở của hôm qua không còn dùng được:
+// làm tiếp nó là ôn đúng danh sách của hôm qua. Nhưng bỏ mặc thì nó nằm lại mãi ở
+// trạng thái "đang làm dở" — không bao giờ được tính là xong, không bao giờ biến
+// mất, và mỗi lần ai đó đếm phiên là nó lại hiện ra.
+//
+// ⚠️ KHÔNG mất bài: mọi câu em đã trả lời đã nằm trong question_attempts từ lúc
+// bấm; đóng phiên chỉ là ghi lại đúng sự thật "lượt này không làm nốt".
+// ⚠️ Chỉ đụng phiên ÔN của NGÀY TRƯỚC. Phiên bài tập trong bộ thì KHÔNG — lượt
+// bài tập dở được phép làm tiếp sang hôm sau (xem getModeStatuses).
+async function dongPhienOnCu(studentId, today) {
+  const { error } = await sb.from("study_sessions")
+    .update({ status: "abandoned", updated_at: new Date().toISOString() })
+    .eq("student_id", studentId).eq("kind", "daily_review")
+    .eq("status", "in_progress").lt("session_date", today);
+  if (error) console.warn("đóng phiên ôn cũ:", error.message);
+}
+
 async function loadDueBuckets(student) {
   const today = todayStr();          // tính tại máy, không cần mạng
+  await dongPhienOnCu(student.id, today);
 
   // Ba việc dưới đây KHÔNG phụ thuộc kết quả của nhau, nên chạy song song.
   // Trước đây chờ nối đuôi từng cái một, khiến màn hình đầu tiên của học sinh
