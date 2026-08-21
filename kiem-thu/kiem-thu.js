@@ -2251,10 +2251,77 @@ HARD.unref && HARD.unref();
     }
   });
 
-  check("sửa từ: KHÔNG được xoá sạch nghĩa rồi mới chèn lại", () => {
-    // Canh luôn ở mức mã nguồn: lệnh xoá phải nằm SAU mọi lệnh sửa/thêm.
+  await check("sửa từ: nghĩa phải GIỮ NGUYÊN mã, không xoá sạch rồi chèn lại", async () => {
+    // Từ "attack" có hai nghĩa: (n.) cuộc tấn công và (v.) tấn công. Kho câu hỏi
+    // gắn vào MÃ CỦA NGHĨA. Xoá sạch rồi chèn lại là mã đổi hết → mọi câu hỏi của
+    // từ đó đứt liên kết, và bài ôn của các em mất hẳn phần câu do PG soạn.
+    const truocD = JSON.parse(JSON.stringify(DB.word_senses));
+    const truocY = JSON.parse(JSON.stringify(DB.word_synonyms));
+    try {
+      await A.win.eval(`(async function(){
+        _coHamLuuTu = false;                 // ép đi đường lui để kiểm tra chính nó
+        // ⚠️ GỬI ĐẢO THỨ TỰ (nghĩa động từ trước). Gửi đúng thứ tự cũ thì ghép
+        // theo-vị-trí và ghép theo-mã cho ra CÙNG kết quả, và phép thử hoá ra
+        // chẳng phân biệt được gì — nó xanh kể cả khi lỗi ghép nhầm còn nguyên.
+        return luuTuKieuCu("w4", "attack", "/əˈtæk/", [
+          { id: "d5", pos: "verb", def: "tấn công, công kích",   ex: "", syn: "criticise" },
+          { id: "d4", pos: "noun", def: "cuộc tấn công (đã sửa)", ex: "", syn: "assault, raid" }
+        ]);
+      })()`);
+      const d4 = DB.word_senses.find(x => x.id === "d4");
+      const d5 = DB.word_senses.find(x => x.id === "d5");
+      if (!d4 || !d5) return "mã nghĩa biến mất — kho câu hỏi của từ này đứt liên kết hết";
+      if (d4.definition !== "cuộc tấn công (đã sửa)")
+        return `sửa nghĩa danh từ không ăn (đang là "${d4.definition}")`;
+      if (d5.definition !== "tấn công, công kích")
+        return `nghĩa động từ bị đụng vào (đang là "${d5.definition}")`;
+      const syn4 = DB.word_synonyms.filter(y => y.sense_id === "d4").map(y => y.synonym_text).sort();
+      if (syn4.join(",") !== "assault,raid")
+        return `đồng nghĩa của nghĩa danh từ sai: ${syn4.join(",")}`;
+      const syn5 = DB.word_synonyms.filter(y => y.sense_id === "d5").map(y => y.synonym_text);
+      if (syn5.join(",") !== "criticise")
+        return `đồng nghĩa của nghĩa ĐỘNG TỪ bị đụng vào: ${syn5.join(",")}`;
+      return true;
+    } finally {
+      DB.word_senses.length = 0; DB.word_senses.push(...truocD);
+      DB.word_synonyms.length = 0; DB.word_synonyms.push(...truocY);
+    }
+  });
+
+  await check("sửa từ: mã nghĩa lạ thì TỪ CHỐI, không đẻ thêm nghĩa trùng", async () => {
+    // Cảnh: PG mở cửa sổ sửa từ, để đó đi dạy. Trong lúc đó một cửa sổ khác xoá
+    // mất một nghĩa. PG quay lại bấm Lưu. Nếu web ghi bừa mã nghĩa không còn tồn
+    // tại thành "nghĩa mới" thì từ đó có hai nghĩa giống hệt nhau, và em sẽ được
+    // hỏi cùng một nghĩa hai lần trong một buổi.
+    const truocD = JSON.parse(JSON.stringify(DB.word_senses));
+    const soTruoc = DB.word_senses.filter(x => x.word_id === "w4").length;
+    try {
+      const r = await A.win.eval(`(async function(){
+        _coHamLuuTu = false;
+        try {
+          await luuTuKieuCu("w4", "attack", null, [
+            { id: "d1", pos: "noun", def: "nghĩa của TỪ KHÁC", ex: "", syn: "" }
+          ]);
+          return "KHONG NEM";
+        } catch (e) { return "NEM: " + (e && e.message); }
+      })()`);
+      if (r === "KHONG NEM")
+        return "nhận mã nghĩa của từ khác mà vẫn lưu — sẽ đẻ ra nghĩa trùng";
+      const soSau = DB.word_senses.filter(x => x.word_id === "w4").length;
+      if (soSau !== soTruoc)
+        return `từ chối rồi mà số nghĩa vẫn đổi từ ${soTruoc} thành ${soSau}`;
+      return true;
+    } finally {
+      DB.word_senses.length = 0; DB.word_senses.push(...truocD);
+    }
+  });
+
+  check("sửa từ: lệnh XOÁ nghĩa phải nằm SAU mọi lệnh sửa/thêm", () => {
+    // Xoá trước rồi hỏng giữa chừng là mất trắng những nghĩa đã xoá. Đường lui
+    // (chưa chạy V14) không có giao dịch nên thứ tự này là thứ duy nhất bảo vệ.
     const t = A.src.replace(/^\s*\/\/.*$/gm, "");
-    const i = t.indexOf("async function saveEditWord(");
+    const i = t.indexOf("async function luuTuKieuCu(");
+    if (i < 0) return "không tìm thấy đường lui luuTuKieuCu";
     const m = t.slice(i, t.indexOf("\n    }", i));
     const iXoa = m.indexOf('from("word_senses").delete()');
     const iThem = m.indexOf('from("word_senses").insert(');

@@ -322,6 +322,118 @@ grant execute on function lay_hoac_tao_phien_on(uuid, text, int, jsonb) to authe
 
 
 -- ============================================================
+-- PHẦN 5 — SỬA MỘT TỪ: ĐƯỢC CẢ HOẶC KHÔNG ĐƯỢC GÌ
+-- ============================================================
+-- Sửa một từ đụng tới BỐN bảng: vocab_words, word_senses, word_synonyms, và
+-- gián tiếp cả questions (câu hỏi gắn vào nghĩa). Trước đây web làm từng bước
+-- riêng lẻ, nên rớt mạng giữa chừng để lại một trạng thái dở dang:
+--
+--   Cảnh thật: PG sửa từ "environment" — đổi chính tả, sửa lời nghĩa 1, xoá
+--   nghĩa 3. Mạng đứt sau khi đã đổi tên từ và sửa nghĩa 1, trước khi ghi đồng
+--   nghĩa. Kết quả: từ mang tên mới, nghĩa 1 mới, mà đồng nghĩa thì đã bị XOÁ và
+--   chưa ghi lại. Các em mở ra thấy một từ thiếu hẳn phần đồng nghĩa, còn PG thì
+--   thấy thông báo lỗi và không biết những gì đã kịp lưu.
+--
+-- Hàm này gói tất cả vào MỘT giao dịch: lỗi ở bất kỳ bước nào thì Postgres tự
+-- trả mọi thứ về nguyên trạng, và PG bấm Lưu lại được ngay.
+--
+-- p_senses: mảng nghĩa THEO ĐÚNG THỨ TỰ PG muốn, mỗi phần tử:
+--   { "id": "…" | null, "pos": "noun", "def": "…", "ex": "…", "syn": ["a","b"] }
+--   id rỗng = nghĩa mới thêm. Nghĩa cũ KHÔNG có mặt trong mảng = PG đã xoá.
+--
+-- ⚠️ GHÉP THEO MÃ NGHĨA, KHÔNG THEO THỨ TỰ. Ghép theo thứ tự thì PG sửa lời của
+--    nghĩa 2 là nó có thể bị ghi đè lên dòng của nghĩa 1 — và mọi câu hỏi đang
+--    gắn vào nghĩa 1 bỗng mang lời của nghĩa 2. Em chọn đúng vẫn bị chấm sai.
+create or replace function luu_tu_va_nghia(
+  p_word     uuid,
+  p_term     text,
+  p_phonetic text,
+  p_senses   jsonb
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_ngh      jsonb;
+  v_id       uuid;
+  v_giu      uuid[] := '{}';
+  v_thua     uuid[];
+  v_mat_lien int := 0;
+  v_i        int := 0;
+begin
+  if p_term is null or btrim(p_term) = '' then
+    raise exception 'Từ không được để trống';
+  end if;
+  if jsonb_typeof(p_senses) <> 'array' or jsonb_array_length(p_senses) = 0 then
+    raise exception 'Cần ít nhất một nghĩa';
+  end if;
+
+  update vocab_words set term = p_term, phonetic = nullif(btrim(coalesce(p_phonetic, '')), '')
+   where id = p_word;
+  if not found then
+    raise exception 'Không tìm thấy từ % — có thể vừa bị xoá ở một cửa sổ khác', p_word;
+  end if;
+
+  for v_ngh in select * from jsonb_array_elements(p_senses) loop
+    v_id := nullif(v_ngh->>'id', '')::uuid;
+
+    if v_id is not null then
+      update word_senses
+         set part_of_speech = nullif(btrim(coalesce(v_ngh->>'pos', '')), ''),
+             definition     = v_ngh->>'def',
+             example_sentence = nullif(btrim(coalesce(v_ngh->>'ex', '')), ''),
+             sort_order     = v_i
+       where id = v_id and word_id = p_word;
+      -- ⚠️ Không tìm thấy = mã nghĩa không thuộc từ này (hoặc vừa bị xoá ở cửa sổ
+      -- khác). Ghi bừa thành nghĩa mới là ĐẺ THÊM một nghĩa trùng; báo lỗi thì PG
+      -- mở lại thấy đúng hiện trạng rồi sửa tiếp.
+      if not found then
+        raise exception 'Nghĩa % không còn thuộc từ này — có thể một cửa sổ khác vừa sửa. PG đóng ra mở lại rồi sửa tiếp nhé', v_id;
+      end if;
+    else
+      insert into word_senses (word_id, part_of_speech, definition, example_sentence, sort_order)
+      values (p_word,
+              nullif(btrim(coalesce(v_ngh->>'pos', '')), ''),
+              v_ngh->>'def',
+              nullif(btrim(coalesce(v_ngh->>'ex', '')), ''),
+              v_i)
+      returning id into v_id;
+    end if;
+
+    v_giu := v_giu || v_id;
+
+    -- đồng nghĩa: thay trọn bộ CỦA RIÊNG NGHĨA NÀY, không đụng nghĩa khác
+    delete from word_synonyms where sense_id = v_id;
+    insert into word_synonyms (sense_id, synonym_text, sort_order)
+    select v_id, btrim(t.giatri), t.thutu - 1
+      from jsonb_array_elements_text(coalesce(v_ngh->'syn', '[]'::jsonb))
+             with ordinality as t(giatri, thutu)
+     where btrim(t.giatri) <> '';
+
+    v_i := v_i + 1;
+  end loop;
+
+  -- nghĩa cũ không còn trong danh sách = PG đã xoá. Đếm số câu hỏi sẽ mất liên
+  -- kết để báo lại, rồi mới xoá.
+  select coalesce(array_agg(id), '{}') into v_thua
+    from word_senses where word_id = p_word and not (id = any(v_giu));
+
+  if array_length(v_thua, 1) > 0 then
+    select count(*) into v_mat_lien from questions where sense_id = any(v_thua);
+    delete from word_senses where id = any(v_thua);
+  end if;
+
+  return jsonb_build_object('ok', true, 'so_nghia', v_i,
+                            'mat_lien_ket', v_mat_lien, 'v', 14);
+end;
+$$;
+
+grant execute on function luu_tu_va_nghia(uuid, text, text, jsonb) to anon;
+grant execute on function luu_tu_va_nghia(uuid, text, text, jsonb) to authenticated;
+
+
+-- ============================================================
 -- KIỂM TRA SAU KHI CHẠY (chỉ đọc, dán riêng nếu muốn)
 -- ============================================================
 -- select phien_ban_ghi_luot();                    → phải ra 14

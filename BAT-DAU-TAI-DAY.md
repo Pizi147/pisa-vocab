@@ -830,6 +830,57 @@ dòng lịch sử trả lời nào; chạy lại lần hai sửa 0 dòng.
 migration** rồi chạy V13 và soi kết quả — nên V13 được kiểm tra thật trước khi PG
 dán vào Supabase.
 
+### 6a-3quinquies. V14 — chạy sau V13, KHÔNG đụng lại V13
+
+`V14-MIGRATION-GHI-CHAC-CHAN.sql`. Dán **cả file** vào SQL Editor rồi Run. Chạy
+lại lần hai sửa 0 dòng. **Không sửa dữ liệu cũ của học sinh** — chỉ vá luật ghi
+cho những lượt học sắp tới.
+
+| V14 sửa gì | Chuyện thật nó ngăn |
+|---|---|
+| Bản web cũ không xoá mất "mốc leo lại bậc" | Máy em mở web từ hôm qua chưa tải lại trang: mỗi lượt trả lời đầu ngày xoá đúng một mốc mà V13 vừa dọn |
+| "Xong buổi" do **máy chủ tự đếm** số câu đã ghi | Vài lượt ghi hụt giữa buổi vẫn đóng phiên là xong → em nhận lời chúc mừng, chuỗi được cộng, mà từ chưa vào sổ |
+| Mã lượt chống ghi trùng (`idem_key`) | Em bấm lại vì mạng treo → hai dòng trả lời cho một lần bấm → độ chính xác buổi sai |
+| `lay_hoac_tao_phien_on()` | Hai tab cùng mở một buổi ôn → kết quả bị chia đôi, không buổi nào đủ để tính "xong hôm nay" |
+| `luu_tu_va_nghia()` | PG sửa một từ, rớt mạng giữa chừng → từ mang tên mới mà đồng nghĩa đã bị xoá và chưa ghi lại |
+
+```sql
+select phien_ban_ghi_luot();   -- sau V14 phải ra 14
+```
+
+⚠️ **V14 xoá bản 9 tham số của hàm ghi (V13).** Postgres cho hai hàm cùng tên
+khác số tham số cùng tồn tại; để cả hai thì lời gọi kiểu cũ vẫn rơi vào hàm V13 và
+bản vá không có tác dụng với đúng những máy cần nó nhất.
+
+⚠️ **Chưa chạy V14 thì web vẫn chạy bình thường**, chỉ là chưa chống được trùng.
+Web tự dò và lùi về cách ghi cũ đúng một lần (xem `_coCotMaLuot`, `_coHamLuuTu`).
+
+⚠️ Một chỗ trong V14 **có thể không chạy được, và đó là bình thường**: chỉ mục
+chống trùng buổi ôn. Nếu kho đang có buổi ôn trùng từ trước thì nó in lời nhắc rồi
+để phần còn lại chạy tiếp. Cuối file V14 có câu lệnh **chỉ đọc** để xem là những
+buổi nào.
+
+### THỨ TỰ LÀM VIỆC (đúng thứ tự này, đừng đảo)
+
+1. Chạy `KIEM-TRA-SAU-V13.sql` — **chỉ đọc**, xem V13 có sửa oan dòng nào không.
+2. PG **tự xem** danh sách đó rồi quyết định (máy không tự sửa nhóm nào).
+3. Chạy `V14-MIGRATION-GHI-CHAC-CHAN.sql` — dán cả file, Run.
+4. Chạy lại `select phien_ban_ghi_luot();` → phải ra **14**.
+5. **Rồi mới** deploy bản web mới (kéo thư mục `vocab-app/` từ máy PG lên).
+
+Deploy là **bước riêng**, không gộp vào bước nào ở trên.
+
+### Chạy tự động trên GitHub (`.github/workflows/kiem-thu.yml`)
+
+Mỗi lần đẩy code lên là cả ba bộ phép thử tự chạy. **Cố tình không có đường bỏ
+qua**: `REQUIRE_SQL=1` và `REQUIRE_BROWSER=1` bắt hai bộ nặng phải BÁO HỎNG nếu
+Postgres hoặc Chromium không khởi động được — nếu không, một ngày nào đó chúng
+lặng lẽ tự bỏ qua và mọi lần chạy đều xanh trong khi chẳng kiểm tra gì.
+
+Có thêm một bước canh **số cache trong `service-worker.js` phải TĂNG** so với
+nhánh chính. Quên tăng là các em mở web vẫn thấy bản CŨ, và mọi thứ vừa sửa coi
+như chưa sửa.
+
 ### 6a-3c-bis. Nhãn dài + lưới cột cố định = TRÀN sang cột bên cạnh
 
 `.word-row` là lưới **4 cột với bề rộng CỐ ĐỊNH**, và `.badge` có `white-space: nowrap`.

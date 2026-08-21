@@ -3853,8 +3853,17 @@
         return null;                                         // có mục từ nhưng không kèm phiên âm
       } catch { return undefined; }                          // mất mạng
     }
+    // ⚠️ data-sense MANG THEO MÃ CỦA NGHĨA (rỗng nếu là nghĩa mới thêm).
+    //
+    // Trước đây lúc lưu, web ghép nghĩa mới với nghĩa cũ bằng cách so nội dung, và
+    // phần không so được thì ghép THEO THỨ TỰ. Cảnh hỏng: từ "attack" có nghĩa (n.)
+    // và nghĩa (v.). PG sửa lại hẳn lời của nghĩa (v.) cho dễ hiểu hơn. Không so
+    // được nữa → nó bị ghép vào dòng của nghĩa (n.). Kết quả: mọi câu hỏi đang gắn
+    // vào nghĩa (n.) bỗng mang lời của nghĩa (v.), và em chọn đúng vẫn bị chấm sai.
+    //
+    // Mã nghĩa thì không đổi dù PG sửa chữ nào. Ghép theo mã là hết đoán mò.
     function senseRowHtml(se = {}, syns = "") {
-      return `<div class="card" style="background:var(--bg2);padding:14px;margin:10px 0" data-sense>
+      return `<div class="card" style="background:var(--bg2);padding:14px;margin:10px 0" data-sense data-sense-id="${esc(se.id || "")}">
         <div class="grid cols2">
           <div><label>Từ loại</label><input data-f="pos" value="${esc(se.part_of_speech || "")}" placeholder="noun / verb / adjective..."></div>
           <div><label>Nghĩa</label><input data-f="def" value="${esc(se.definition || "")}" placeholder="vd: môi trường"></div>
@@ -3865,6 +3874,7 @@
     function addSenseRow() { document.getElementById("nw-senses").insertAdjacentHTML("beforeend", senseRowHtml()); }
     function readSenseRows(container) {
       return [...container.querySelectorAll("[data-sense]")].map(div => ({
+        id: div.getAttribute("data-sense-id") || null,
         pos: div.querySelector('[data-f="pos"]').value.trim(),
         def: div.querySelector('[data-f="def"]').value.trim(),
         syn: div.querySelector('[data-f="syn"]').value.trim(),
@@ -4139,64 +4149,27 @@
     // Nay: ghép nghĩa mới với nghĩa cũ theo nội dung, SỬA tại chỗ để giữ nguyên id,
     // và bước XOÁ (thứ duy nhất phá huỷ được) để CUỐI CÙNG — hỏng ở bất kỳ bước
     // nào trước đó thì dữ liệu cũ vẫn còn nguyên.
+    // ============================================================
+    // SỬA MỘT TỪ — ĐƯỢC CẢ HOẶC KHÔNG ĐƯỢC GÌ
+    // ============================================================
+    // Sửa một từ đụng tới BỐN bảng: vocab_words, word_senses, word_synonyms và
+    // gián tiếp cả questions. Làm từng bước riêng lẻ thì rớt mạng giữa chừng để
+    // lại một trạng thái dở dang:
+    //
+    //   PG sửa "environment": đổi chính tả, sửa lời nghĩa 1, xoá nghĩa 3. Mạng
+    //   đứt sau khi đã đổi tên từ và sửa nghĩa 1, TRƯỚC khi ghi lại đồng nghĩa
+    //   (đã xoá rồi). Các em mở ra thấy một từ thiếu hẳn phần đồng nghĩa, còn PG
+    //   thì thấy báo lỗi và không biết những gì đã kịp lưu.
+    //
+    // Nay giao cả việc cho hàm luu_tu_va_nghia của V14: lỗi ở bước nào thì kho tự
+    // trả mọi thứ về nguyên trạng. Chưa chạy V14 thì lùi về cách cũ (xem bên dưới).
     async function saveEditWord(id) {
       const term = document.getElementById("ew-term").value.trim();
       const senses = readSenseRows(document.getElementById("ew-senses"));
       if (!term || !senses.length) return toast("Cần từ + ít nhất 1 nghĩa", true);
-      const chuan = t => String(t || "").toLowerCase().trim().replace(/\s+/g, " ");
+      const phonetic = document.getElementById("ew-phonetic").value.trim() || null;
       try {
-        // 1) nghĩa đang có
-        const cu = await fetchAllStrict(() => sb.from("word_senses")
-          .select("id,definition,sort_order").eq("word_id", id).order("sort_order").order("id"));
-        // 2) ghép nghĩa mới ↔ nghĩa cũ: trùng nội dung trước, còn lại lấy theo thứ tự
-        const conLai = (cu || []).slice();
-        const ghep = senses.map(s2 => {
-          const i = conLai.findIndex(c => chuan(c.definition) === chuan(s2.def));
-          return i >= 0 ? conLai.splice(i, 1)[0] : null;
-        });
-        ghep.forEach((g, i) => { if (!g && conLai.length) ghep[i] = conLai.shift(); });
-        // 3) sửa chính dòng từ
-        const { error: eW } = await sb.from("vocab_words")
-          .update({ term, phonetic: document.getElementById("ew-phonetic").value.trim() || null })
-          .eq("id", id);
-        if (eW) throw new Error("Không lưu được từ: " + eW.message);
-        // 4) sửa / thêm từng nghĩa (chưa xoá gì cả)
-        const senseIds = [];
-        for (let i = 0; i < senses.length; i++) {
-          const s2 = senses[i];
-          const row = { word_id: id, part_of_speech: s2.pos || null, definition: s2.def,
-                        example_sentence: s2.ex || null, sort_order: i };
-          if (ghep[i]) {
-            const { error } = await sb.from("word_senses").update(row).eq("id", ghep[i].id);
-            if (error) throw new Error("Không lưu được nghĩa: " + error.message);
-            senseIds.push(ghep[i].id);
-          } else {
-            const { data, error } = await sb.from("word_senses").insert(row).select().single();
-            if (error || !data) throw new Error("Không thêm được nghĩa: " + (error?.message || "không rõ"));
-            senseIds.push(data.id);
-          }
-        }
-        // 5) đồng nghĩa: thay theo TỪNG nghĩa, không đụng nghĩa khác
-        for (let i = 0; i < senseIds.length; i++) {
-          const { error: eD } = await sb.from("word_synonyms").delete().eq("sense_id", senseIds[i]);
-          if (eD) throw new Error("Không xoá được đồng nghĩa cũ: " + eD.message);
-          const ds = String(senses[i].syn || "").split(",").map(x => x.trim()).filter(Boolean)
-            .map((t, j) => ({ sense_id: senseIds[i], synonym_text: t, sort_order: j }));
-          if (ds.length) {
-            const { error } = await sb.from("word_synonyms").insert(ds);
-            if (error) throw new Error("Không lưu được đồng nghĩa: " + error.message);
-          }
-        }
-        // 6) XOÁ nghĩa thừa — bước phá huỷ duy nhất, để cuối cùng
-        let matLienKet = 0;
-        if (conLai.length) {
-          const ids = conLai.map(c => c.id);
-          const cauLienQuan = await fetchAllStrict(() => sb.from("questions")
-            .select("id").in("sense_id", ids).order("id"));
-          matLienKet = (cauLienQuan || []).length;
-          const { error } = await sb.from("word_senses").delete().in("id", ids);
-          if (error) throw new Error("Không xoá được nghĩa thừa: " + error.message);
-        }
+        const matLienKet = await luuTuNguyenKhoi(id, term, phonetic, senses);
         closeModal();
         toast(matLienKet
           ? `Đã lưu · ${matLienKet} câu hỏi mất liên kết nghĩa vì nghĩa đó đã bị xoá`
@@ -4206,6 +4179,91 @@
         // KHÔNG đóng cửa sổ: PG sửa rồi bấm lại được, và dữ liệu cũ vẫn còn nguyên.
         toast(e?.message || String(e), true);
       }
+    }
+
+    // null = chưa biết máy chủ đã chạy V14 chưa · false = chưa chạy, dùng cách cũ
+    let _coHamLuuTu = null;
+    async function luuTuNguyenKhoi(id, term, phonetic, senses) {
+      if (_coHamLuuTu !== false) {
+        const { data, error } = await sb.rpc("luu_tu_va_nghia", {
+          p_word: id, p_term: term, p_phonetic: phonetic,
+          p_senses: senses.map(s2 => ({
+            id: s2.id || null, pos: s2.pos || "", def: s2.def,
+            ex: s2.ex || "",
+            syn: String(s2.syn || "").split(",").map(x => x.trim()).filter(Boolean)
+          }))
+        });
+        if (!error) { _coHamLuuTu = true; return Number(data?.mat_lien_ket) || 0; }
+        const chuaCo = error.code === "PGRST202"
+          || /Could not find the function|does not exist/i.test(error.message || "");
+        if (!chuaCo) throw new Error(error.message);
+        if (_coHamLuuTu === null)
+          console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — đang lưu từ theo "
+            + "cách cũ (từng bước riêng lẻ, rớt mạng giữa chừng sẽ lưu được một nửa).");
+        _coHamLuuTu = false;
+      }
+      return luuTuKieuCu(id, term, phonetic, senses);
+    }
+
+    // ---- ĐƯỜNG LUI: chưa chạy V14 thì lưu từng bước như trước ----
+    // ⚠️ Vẫn ghép nghĩa THEO MÃ, không theo thứ tự. Đó là lỗi riêng, không liên
+    // quan tới việc có V14 hay không: ghép theo thứ tự thì PG sửa hẳn lời của một
+    // nghĩa là nó đè lên dòng của nghĩa khác, và mọi câu hỏi gắn vào nghĩa đó bỗng
+    // hỏi sai nghĩa — em chọn đúng vẫn bị chấm sai.
+    // Thứ tự các bước vẫn giữ nguyên nguyên tắc cũ: XOÁ để CUỐI CÙNG.
+    async function luuTuKieuCu(id, term, phonetic, senses) {
+      const cu = await fetchAllStrict(() => sb.from("word_senses")
+        .select("id,definition,sort_order").eq("word_id", id).order("sort_order").order("id"));
+      const coThat = new Set((cu || []).map(c => String(c.id)));
+      const giu = new Set();
+      for (const s2 of senses) {
+        if (!s2.id) continue;
+        if (!coThat.has(String(s2.id)))
+          throw new Error("Nghĩa này không còn thuộc từ đang sửa — có thể một cửa sổ "
+            + "khác vừa sửa. PG đóng ra mở lại rồi sửa tiếp nhé.");
+        giu.add(String(s2.id));
+      }
+      const { error: eW } = await sb.from("vocab_words")
+        .update({ term, phonetic }).eq("id", id);
+      if (eW) throw new Error("Không lưu được từ: " + eW.message);
+
+      const senseIds = [];
+      for (let i = 0; i < senses.length; i++) {
+        const s2 = senses[i];
+        const row = { word_id: id, part_of_speech: s2.pos || null, definition: s2.def,
+                      example_sentence: s2.ex || null, sort_order: i };
+        if (s2.id) {
+          const { error } = await sb.from("word_senses").update(row).eq("id", s2.id);
+          if (error) throw new Error("Không lưu được nghĩa: " + error.message);
+          senseIds.push(s2.id);
+        } else {
+          const { data, error } = await sb.from("word_senses").insert(row).select().single();
+          if (error || !data) throw new Error("Không thêm được nghĩa: " + (error?.message || "không rõ"));
+          senseIds.push(data.id);
+        }
+      }
+      for (let i = 0; i < senseIds.length; i++) {
+        const { error: eD } = await sb.from("word_synonyms").delete().eq("sense_id", senseIds[i]);
+        if (eD) throw new Error("Không xoá được đồng nghĩa cũ: " + eD.message);
+        const ds = String(senses[i].syn || "").split(",").map(x => x.trim()).filter(Boolean)
+          .map((t, j) => ({ sense_id: senseIds[i], synonym_text: t, sort_order: j }));
+        if (ds.length) {
+          const { error } = await sb.from("word_synonyms").insert(ds);
+          if (error) throw new Error("Không lưu được đồng nghĩa: " + error.message);
+        }
+      }
+      // XOÁ nghĩa thừa — bước phá huỷ duy nhất, để cuối cùng
+      const thua = (cu || []).filter(c => !giu.has(String(c.id))).map(c => c.id);
+      let matLienKet = 0;
+      if (thua.length) {
+        const cauLienQuan = await docTheoLo(thua, lo => sb.from("questions")
+          .select("id").in("sense_id", lo).order("id"),
+          "Không đếm được số câu hỏi sẽ mất liên kết");
+        matLienKet = cauLienQuan.length;
+        const { error } = await sb.from("word_senses").delete().in("id", thua);
+        if (error) throw new Error("Không xoá được nghĩa thừa: " + error.message);
+      }
+      return matLienKet;
     }
     // ============================================================
     //  RÀ SOÁT TRÙNG LẶP

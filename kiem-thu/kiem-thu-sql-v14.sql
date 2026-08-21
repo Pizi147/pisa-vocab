@@ -298,3 +298,134 @@ begin
   end if;
   raise notice 'KT12 ĐẠT: ngày buổi ôn lấy theo giờ Việt Nam';
 end $$;
+
+-- ============================================================
+-- KT13 — SỬA MỘT TỪ: ĐƯỢC CẢ HOẶC KHÔNG ĐƯỢC GÌ
+-- ============================================================
+-- Cảnh thật: PG sửa từ "environment" — đổi chính tả, sửa lời nghĩa 1, xoá nghĩa 3.
+-- Mạng đứt giữa chừng. Bản cũ làm từng bước riêng nên để lại trạng thái dở dang:
+-- từ mang tên mới, nghĩa 1 mới, mà đồng nghĩa thì đã bị xoá và chưa ghi lại.
+insert into vocab_words (id, set_id, term, phonetic) values
+  ('99999999-9999-9999-9999-999999999991', '66666666-6666-6666-6666-666666666666',
+   'v14_environment', '/old/');
+insert into word_senses (id, word_id, part_of_speech, definition, sort_order) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', '99999999-9999-9999-9999-999999999991', 'noun', 'môi trường', 0),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2', '99999999-9999-9999-9999-999999999991', 'noun', 'hoàn cảnh', 1);
+insert into word_synonyms (sense_id, synonym_text, sort_order) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'surroundings', 0);
+
+-- lưu bình thường: sửa nghĩa 1, giữ nghĩa 2, thêm nghĩa 3
+insert into v14_kq select 'luu_tu', luu_tu_va_nghia(
+  '99999999-9999-9999-9999-999999999991', 'v14_environment_moi', '/new/',
+  jsonb_build_array(
+    jsonb_build_object('id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'pos', 'noun',
+                       'def', 'môi trường (đã sửa)', 'ex', 'vd', 'syn', jsonb_build_array('habitat', 'setting')),
+    jsonb_build_object('id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2', 'pos', 'noun',
+                       'def', 'hoàn cảnh', 'ex', '', 'syn', jsonb_build_array()),
+    jsonb_build_object('id', null, 'pos', 'verb', 'def', 'nghĩa mới', 'ex', '', 'syn', jsonb_build_array('brand new'))));
+
+do $$
+declare w record; n int; s1 record;
+begin
+  select * into w from vocab_words where id = '99999999-9999-9999-9999-999999999991';
+  if w.term <> 'v14_environment_moi' then raise exception 'KT13 HỎNG: chưa đổi được tên từ (%)', w.term; end if;
+  select * into s1 from word_senses where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
+  if s1.definition <> 'môi trường (đã sửa)' then raise exception 'KT13 HỎNG: nghĩa 1 chưa được sửa (%)', s1.definition; end if;
+  select count(*) into n from word_senses where word_id = '99999999-9999-9999-9999-999999999991';
+  if n <> 3 then raise exception 'KT13 HỎNG: có % nghĩa (đúng ra 3)', n; end if;
+  select count(*) into n from word_synonyms where sense_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
+  if n <> 2 then raise exception 'KT13 HỎNG: nghĩa 1 có % đồng nghĩa (đúng ra 2)', n; end if;
+  raise notice 'KT13 ĐẠT: sửa từ + nghĩa + đồng nghĩa trong một lần';
+end $$;
+
+-- ============================================================
+-- KT13b — GHÉP THEO MÃ NGHĨA, KHÔNG THEO THỨ TỰ
+-- ============================================================
+-- PG sửa HẲN lời của nghĩa 2 (không còn so nội dung được với gì cả). Bản cũ ghép
+-- theo thứ tự nên có thể ghi đè lên dòng của nghĩa 1 — và mọi câu hỏi đang gắn
+-- vào nghĩa 1 bỗng mang lời của nghĩa 2, em chọn đúng vẫn bị chấm sai.
+--
+-- Gửi hai nghĩa ĐẢO THỨ TỰ để chắc chắn hàm đi theo mã chứ không theo vị trí.
+select luu_tu_va_nghia(
+  '99999999-9999-9999-9999-999999999991', 'v14_environment_moi', '/new/',
+  jsonb_build_array(
+    jsonb_build_object('id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2', 'pos', 'noun',
+                       'def', 'LỜI HOÀN TOÀN MỚI CỦA NGHĨA 2', 'ex', '', 'syn', jsonb_build_array()),
+    jsonb_build_object('id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'pos', 'noun',
+                       'def', 'môi trường (đã sửa)', 'ex', 'vd', 'syn', jsonb_build_array('habitat'))));
+
+do $$
+declare s1 record; s2 record;
+begin
+  select * into s1 from word_senses where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
+  select * into s2 from word_senses where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2';
+  if s2.definition <> 'LỜI HOÀN TOÀN MỚI CỦA NGHĨA 2' then
+    raise exception 'KT13b HỎNG: lời mới không vào đúng nghĩa 2 (nghĩa 2 đang là "%")', s2.definition;
+  end if;
+  if s1.definition <> 'môi trường (đã sửa)' then
+    raise exception 'KT13b HỎNG: lời của nghĩa 2 đã ĐÈ LÊN nghĩa 1 (nghĩa 1 đang là "%") — mọi câu hỏi gắn vào nghĩa 1 sẽ hỏi sai nghĩa', s1.definition;
+  end if;
+  if s2.sort_order <> 0 or s1.sort_order <> 1 then
+    raise exception 'KT13b HỎNG: thứ tự hiện ra không theo đúng thứ tự PG xếp (% và %)', s2.sort_order, s1.sort_order;
+  end if;
+  raise notice 'KT13b ĐẠT: ghép theo mã nghĩa, đảo thứ tự vẫn đúng';
+end $$;
+
+-- ============================================================
+-- KT14 — LỖI GIỮA CHỪNG THÌ TRẢ MỌI THỨ VỀ NGUYÊN TRẠNG
+-- ============================================================
+-- Gửi một mã nghĩa KHÔNG thuộc từ này (đúng cảnh: một cửa sổ khác vừa xoá nghĩa
+-- đó đi). Hàm phải hỏng — và quan trọng hơn: TÊN TỪ đã đổi ở bước đầu cũng phải
+-- được trả về như cũ, chứ không để lại một nửa.
+do $$
+declare w_truoc text; w_sau text; s_truoc text; da_no boolean := false;
+begin
+  select term into w_truoc from vocab_words where id = '99999999-9999-9999-9999-999999999991';
+  select definition into s_truoc from word_senses where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
+  begin
+    perform luu_tu_va_nghia(
+      '99999999-9999-9999-9999-999999999991', 'TEN_BI_DOI_NUA_CHUNG', '/x/',
+      jsonb_build_array(
+        jsonb_build_object('id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'pos', 'noun',
+                           'def', 'LOI_NUA_CHUNG', 'ex', '', 'syn', jsonb_build_array()),
+        -- mã nghĩa của một từ KHÁC → hàm phải từ chối
+        jsonb_build_object('id', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'pos', 'noun',
+                           'def', 'không thuộc từ này', 'ex', '', 'syn', jsonb_build_array())));
+  exception when others then da_no := true;
+  end;
+  if not da_no then
+    raise exception 'KT14 HỎNG: nhận một mã nghĩa không thuộc từ này mà vẫn lưu — sẽ đẻ ra nghĩa trùng';
+  end if;
+  select term into w_sau from vocab_words where id = '99999999-9999-9999-9999-999999999991';
+  if w_sau <> w_truoc then
+    raise exception 'KT14 HỎNG: hỏng giữa chừng mà TÊN TỪ vẫn bị đổi thành "%" — PG thấy báo lỗi nhưng dữ liệu đã thay đổi một nửa', w_sau;
+  end if;
+  if (select definition from word_senses where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1') <> s_truoc then
+    raise exception 'KT14 HỎNG: hỏng giữa chừng mà nghĩa 1 vẫn bị sửa';
+  end if;
+  raise notice 'KT14 ĐẠT: lỗi giữa chừng thì trả mọi thứ về nguyên trạng';
+end $$;
+
+-- ============================================================
+-- KT15 — XOÁ NGHĨA THÌ BÁO SỐ CÂU HỎI SẼ MẤT LIÊN KẾT
+-- ============================================================
+insert into questions (id, word_id, sense_id, kind, content, is_active) values
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', '99999999-9999-9999-9999-999999999991',
+   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2', 'cloze_mc', '{}'::jsonb, true);
+
+insert into v14_kq select 'xoa_nghia', luu_tu_va_nghia(
+  '99999999-9999-9999-9999-999999999991', 'v14_environment_moi', '/new/',
+  jsonb_build_array(
+    jsonb_build_object('id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'pos', 'noun',
+                       'def', 'môi trường (đã sửa)', 'ex', '', 'syn', jsonb_build_array())));
+
+do $$
+declare n int;
+begin
+  if (select (js ->> 'mat_lien_ket')::int from v14_kq where ten = 'xoa_nghia') < 1 then
+    raise exception 'KT15 HỎNG: xoá nghĩa mà không báo có câu hỏi mất liên kết — PG không biết kho câu vừa hụt đi';
+  end if;
+  select count(*) into n from word_senses where word_id = '99999999-9999-9999-9999-999999999991';
+  if n <> 1 then raise exception 'KT15 HỎNG: còn % nghĩa (đúng ra 1)', n; end if;
+  raise notice 'KT15 ĐẠT: xoá nghĩa thừa và báo đúng số câu mất liên kết';
+end $$;

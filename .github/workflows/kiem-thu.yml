@@ -1,0 +1,60 @@
+# ============================================================
+# CHẠY TOÀN BỘ PHÉP THỬ MỖI LẦN ĐẨY CODE LÊN
+# ============================================================
+# ⚠️ CỐ TÌNH KHÔNG CÓ ĐƯỜNG "BỎ QUA".
+#
+# Hai bộ phép thử nặng nhất — Postgres thật và trình duyệt thật — đều có thể tự
+# bỏ qua khi chạy ở máy PG (không phải ai cũng cài sẵn Postgres). Ở ĐÂY thì
+# không: REQUIRE_SQL=1 và REQUIRE_BROWSER=1 bắt chúng BÁO HỎNG nếu không khởi
+# động được. Nếu không, một ngày nào đó Postgres không dựng lên được và mọi lần
+# chạy đều xanh trong khi thật ra chẳng kiểm tra gì cả — đúng kiểu lỗi nguy nhất:
+# im lặng và trông như bình thường.
+name: Kiểm thử
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cài PostgreSQL (cho bộ phép thử SQL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-contrib
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+
+      - name: Cài thư viện
+        run: npm --prefix kiem-thu ci || npm --prefix kiem-thu install
+
+      - name: Phép thử logic (jsdom)
+        run: npm run test:logic
+
+      - name: Phép thử SQL trên PostgreSQL thật
+        run: npm run test:sql:ci
+
+      - name: Phép thử trình duyệt thật (Chromium)
+        run: npm run test:mobile:ci
+
+      - name: Số cache trong service-worker phải TĂNG so với nhánh chính
+        # Quên tăng số cache là các em mở web vẫn thấy bản CŨ, và mọi thứ vừa sửa
+        # coi như chưa sửa. Đây là lỗi đã gặp thật, nên để máy canh hộ.
+        if: github.event_name == 'pull_request'
+        run: |
+          moi=$(grep -oE 'vocab-shell-v[0-9]+' vocab-app/service-worker.js | grep -oE '[0-9]+')
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          cu=$(git show "origin/${{ github.base_ref }}:vocab-app/service-worker.js" \
+               | grep -oE 'vocab-shell-v[0-9]+' | grep -oE '[0-9]+')
+          echo "cache nhánh chính = v$cu · nhánh này = v$moi"
+          if [ "$moi" -le "$cu" ]; then
+            echo "::error::Chưa tăng số cache trong vocab-app/service-worker.js (đang v$moi, nhánh chính đã v$cu). Các em sẽ vẫn thấy bản cũ."
+            exit 1
+          fi
