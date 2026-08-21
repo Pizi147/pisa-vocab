@@ -3174,7 +3174,12 @@ async function getSetStats(studentId, setIds) {
   const stats = {};
   setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0, doneOn: null });
   if (!setIds.length) return stats;
-  const words = await fetchAll(() => sb.from("vocab_words").select("id,set_id").in("set_id", setIds).order("id"));
+  // ⚠️ STRICT. Con số trên thẻ bộ từ KHÔNG chỉ để nhìn: nó là thứ nói với em
+  // "bộ này còn 30 từ chưa học → quá hạn". Đọc hụt là em bị đẩy đi học lại từ đã
+  // thuộc, hoặc ngược lại tưởng đã xong. Chia lô vì PG có thể giao rất nhiều bộ.
+  const words = await docTheoLo(setIds, lo => sb.from("vocab_words")
+    .select("id,set_id").in("set_id", lo).order("id"),
+    "Không tải được danh sách từ của các bộ");
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;
@@ -3195,9 +3200,9 @@ async function getSetStats(studentId, setIds) {
     // nhận undefined → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là
     // ĐÃ HỌC XONG. Thẻ bộ từ báo "xong hết" trong khi bài ôn vẫn ép em học chúng
     // mỗi ngày — hai màn hình nói ngược nhau về cùng một từ.
-    fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han")
+    fetchAllStrict(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han")
       .eq("student_id", studentId).order("id")),
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
+    fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
       .order("answered_at", { ascending: false }).order("id"))
   ]);
@@ -3272,16 +3277,19 @@ async function loadMyProgress(student) {
   const [words, srs, atts, marks] = await Promise.all([
     // Lấy kèm nghĩa ĐẦU TIÊN để trang Tiến độ hiện được nghĩa ngắn cạnh mỗi từ
     // (không lấy đồng nghĩa/ví dụ cho nhẹ — trang này chỉ cần nhắc nghĩa là đủ).
-    fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
-      .in("set_id", setIds).order("term").order("id")),
-    fetchAll(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
+    // ⚠️ STRICT. Trang Tiến độ là chỗ em tự đánh giá mình. Đọc hụt là ô "Từ đã
+    // thuộc" tụt xuống mà không có lời giải thích nào — em tưởng mình quên hết.
+    docTheoLo(setIds, lo => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
+      .in("set_id", lo).order("term").order("id"),
+      "Không tải được danh sách từ"),
+    fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
     // Loại lượt chơi game: trả lời vội khi chạy đua không phản ánh đúng mức nhớ,
     // tính vào đây sẽ làm tụt oan tỷ lệ đúng và mức thuộc của từ.
     // answered_at lấy thêm để tính nhịp học tuần này so với tuần trước
     // (xem nhipHocTheoTuan) — không phải thêm truy vấn mới, chỉ thêm một cột.
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at").eq("student_id", student.id)
+    fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at").eq("student_id", student.id)
       .or("exercise_kind.neq.game,exercise_kind.is.null").order("answered_at", { ascending: false }).order("id")),
-    fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
+    fetchAllStrict(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
   ]);
   const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
   const markSet = new Set((marks || []).map(m => m.word_id));
@@ -3594,11 +3602,14 @@ async function activitySeries(studentIds, nDays) {
   const days = [];
   for (let i = nDays - 1; i >= 0; i--) days.push(addDaysStr(-i));
   const since = dauNgayVN(days[0]);
-  const data = await fetchAll(() => {
+  // ⚠️ Biểu đồ đọc hụt thì cột THẤP ĐI chứ không biến mất — nhìn như em lười
+  // hẳn đi mấy hôm. Trả kèm cờ để chỗ vẽ nói rõ "chưa tải đủ" thay vì vẽ bừa.
+  const kqD = await fetchAllCo(() => {
     let q = sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since);
     q = Array.isArray(studentIds) ? q.in("student_id", studentIds) : q.eq("student_id", studentIds);
     return q.order("id");
   });
+  const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
   // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
   const ranhSet = Array.isArray(studentIds) ? new Set() : await layNgayRanh(studentIds, days[0]);
@@ -3610,6 +3621,8 @@ async function activitySeries(studentIds, nDays) {
   });
   return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]),
            acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null),
+           duDuLieu: kqD.complete && ranhSet.duDuLieu !== false,
+           loiDoc: kqD.complete ? null : kqD.error,
            // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn
            ranh: days.map(d => ranhSet.has(d) && !cnt[d]) };
 }
@@ -3668,8 +3681,24 @@ async function drawActivity(elId, key) {
     el.innerHTML = actPills(elId, key) + actEmpty("👥", st.opts.emptyNoOne || "Chưa có học sinh nào.");
     return;
   }
-  const ser = await activitySeries(st.ids, r.days);
+  let ser;
+  try { ser = await activitySeries(st.ids, r.days); }
+  catch (e) {
+    if (_actState[elId] !== st) return;
+    el.innerHTML = actPills(elId, key) + actEmpty("📡", "Chưa tải được biểu đồ — " + (e?.message || e));
+    return;
+  }
   if (_actState[elId] !== st) return;                 // đã đổi sang chỗ khác trong lúc chờ
+  // ⚠️ ĐỌC HỤT KHÔNG PHẢI LÀ "KHÔNG HỌC GÌ".
+  // Bản cũ đọc thiếu là cột thấp đi hoặc mất hẳn, và dòng chữ ghi thẳng "Không có
+  // hoạt động nào" — PG nhìn vào tưởng em bỏ học cả tuần, trong khi em vẫn học
+  // đều. Một biểu đồ SAI tệ hơn hẳn một biểu đồ chưa vẽ được.
+  if (ser.duDuLieu === false) {
+    el.innerHTML = actPills(elId, key) + actEmpty("📡",
+      "Chưa tải đủ dữ liệu nên chưa vẽ biểu đồ — vẽ thiếu sẽ nhìn như học ít đi. "
+      + (ser.loiDoc || ""));
+    return;
+  }
   if (!ser.count.some(c => c > 0)) {
     el.innerHTML = actPills(elId, key) +
       actEmpty("📊", st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);

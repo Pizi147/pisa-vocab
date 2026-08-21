@@ -5592,6 +5592,45 @@ HARD.unref && HARD.unref();
     } finally { DB.study_sessions.length = truoc; }
   });
 
+  await check("trang Tiến độ đọc hụt: KHÔNG được hiện số liệu thấp hơn sự thật", async () => {
+    // Chuyện thật: em vào "Tiến độ của tôi" lúc mạng chập chờn. Bản cũ nuốt lỗi
+    // đọc bảng srs_states → ô "🏆 Từ đã thuộc" hiện 0/120 và mọi thanh % về 0.
+    // Em nhắn PG "sao em mất hết tiến độ rồi ạ?" — thực ra chẳng mất gì.
+    const cu = LOI_DOC.srs_states;
+    LOI_DOC.srs_states = { message: "mạng chập chờn" };
+    try {
+      await S.win.eval(`showMyProgress()`);
+      const body = S.win.document.getElementById("pg-body");
+      const tiles = S.win.document.getElementById("pg-tiles");
+      const noi = body ? body.textContent : "";
+      if (/Đang tải/.test(noi)) return "kẹt ở 'Đang tải...' mãi mãi";
+      if (!/Chưa tải được tiến độ/.test(noi))
+        return `hiện số liệu như thể đọc đủ: "${noi.slice(0, 120)}"`;
+      if (tiles && /\d/.test(tiles.textContent))
+        return `vẫn hiện ô chỉ số với con số sai: "${tiles.textContent.slice(0, 80)}"`;
+      if (!S.win.document.getElementById("btn-thu-lai-td")) return "không có nút Thử lại";
+      return true;
+    } finally { LOI_DOC.srs_states = cu; }
+  });
+
+  await check("biểu đồ đọc hụt: KHÔNG được vẽ cột thấp rồi ghi 'không có hoạt động'", async () => {
+    // Chuyện thật: PG mở trang lớp xem biểu đồ của một em. Đọc hụt bảng câu trả
+    // lời → cột tuần này thấp hẳn, có hôm mất trắng, kèm dòng "Không có hoạt động
+    // nào trong 7 ngày qua". PG nhắn phụ huynh là em bỏ học — trong khi em học đủ.
+    const cu = LOI_DOC.question_attempts;
+    LOI_DOC.question_attempts = { message: "mạng chập chờn" };
+    try {
+      await S.win.eval(`mountActivity("pg-chart", "hs1", {})`);
+      const el = S.win.document.getElementById("pg-chart");
+      const noi = el ? el.textContent : "";
+      if (/Không có hoạt động nào/.test(noi))
+        return "ghi 'không có hoạt động' trong khi thật ra là đọc hỏng";
+      if (!/Chưa tải/.test(noi))
+        return `vẽ biểu đồ như thể đọc đủ: "${noi.slice(0, 120)}"`;
+      return true;
+    } finally { LOI_DOC.question_attempts = cu; }
+  });
+
   await check("rớt mạng KHÔNG được cắt chuỗi ngày học của em (PG chốt 21/08)", async () => {
     // Chuyện thật: em giữ chuỗi 20 ngày. Sáng nay mở web lúc wifi chập chờn.
     // Bản cũ: bảng study_sessions đọc hỏng → tập "ngày rảnh"/"xong flow" rỗng →

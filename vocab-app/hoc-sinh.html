@@ -1532,7 +1532,29 @@
 
     // ---------------- TIẾN ĐỘ CỦA TÔI ----------------
     let pgData = null;
+    // loadMyProgress nay NÉM LỖI khi đọc hụt. Không có lưới này thì em bấm
+    // "Tiến độ của tôi" và nhìn "Đang tải..." mãi mãi.
     async function showMyProgress() {
+      try { await _showMyProgressThat(); }
+      catch (e) {
+        console.warn("showMyProgress:", e?.message || e);
+        const el = document.getElementById("pg-body");
+        if (el) el.innerHTML = `
+          <div class="card" style="text-align:center;padding:28px">
+            <h3>📡 Chưa tải được tiến độ</h3>
+            <p class="muted">Web chưa đọc đủ dữ liệu học tập của em. Hiện số liệu thiếu
+              ở đây sẽ làm em tưởng mình quên bài, nên thà chưa hiện còn hơn.
+              <b>Tiến độ của em không mất gì cả.</b></p>
+            <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+            <button class="btn-green" id="btn-thu-lai-td">↻ Thử lại</button>
+          </div>`;
+        const t = document.getElementById("pg-tiles"); if (t) t.innerHTML = "";
+        const c = document.getElementById("pg-chart"); if (c) c.innerHTML = "";
+        const b = document.getElementById("btn-thu-lai-td");
+        if (b) b.onclick = () => showMyProgress();
+      }
+    }
+    async function _showMyProgressThat() {
       switchView("progress");
       document.getElementById("pg-body").innerHTML = `<p class="muted">Đang tải...</p>`;
       document.getElementById("pg-tiles").innerHTML = "";
