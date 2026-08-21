@@ -38,7 +38,7 @@ let V3_CONFIG = null;
 //
 // Cách dùng: truyền vào một HÀM tạo truy vấn mới (query builder chỉ chạy được 1 lần),
 // và NHỚ .order() theo một cột duy nhất để phân trang ổn định:
-//   const rows = await fetchAll(() => sb.from("question_attempts")
+//   const rows = await fetchAllStrict(() => sb.from("question_attempts")
 //     .select("student_id,result").gte("answered_at", since).order("id"));
 // ============================================================
 // ĐỌC DỮ LIỆU — PHÂN BIỆT "RỖNG" VỚI "HỎNG"
@@ -111,38 +111,43 @@ function chiaLo(ids, coLo = 100) {
   return ra;
 }
 
-async function fetchAll(build, pageSize = 1000) {
-  const first = await build().range(0, pageSize - 1);
-  if (first.error) { console.warn("fetchAll:", first.error.message); return []; }
-  const out = first.data || [];
-  if (out.length < pageSize) return out;
-
-  // Còn nữa → lấy các trang sau SONG SONG theo lô, thay vì đợi từng trang một.
-  // Bảng lớn (question_attempts) trước đây phải chờ hàng chục lượt gọi nối tiếp.
-  //
-  // BATCH là thứ quyết định tốc độ của MỌI màn nặng: 30 nghìn dòng = 30 trang,
-  // lô 4 thì phải chờ 8 vòng mạng nối tiếp, lô 8 chỉ còn 4 vòng. Trình duyệt cho
-  // 6 kết nối cùng lúc tới một máy chủ nên 8 là vừa chạm trần — cao hơn nữa thì
-  // các yêu cầu tự xếp hàng, không nhanh thêm mà còn làm nghẽn truy vấn khác
-  // đang chạy song song ở cùng màn hình.
-  const BATCH = 8;
-  for (let page = 1; ; page += BATCH) {
-    const reqs = [];
-    for (let k = 0; k < BATCH; k++) {
-      const from = (page + k) * pageSize;
-      reqs.push(build().range(from, from + pageSize - 1));
-    }
-    const res = await Promise.all(reqs);
-    let stop = false;
-    for (const r of res) {
-      if (r.error) { console.warn("fetchAll:", r.error.message); stop = true; break; }
-      const d = r.data || [];
-      out.push(...d);
-      if (d.length < pageSize) stop = true;      // lô này đã chạm đáy
-    }
-    if (stop || out.length >= 300000) break;
+// ============================================================
+// ĐỌC THEO LÔ, ĐỌC ĐỦ, HỎNG THÌ BÁO
+// ============================================================
+// Gộp ba việc luôn phải đi cùng nhau mà trước đây mỗi chỗ tự làm một kiểu:
+//   1. chia danh sách mã ra từng lô 100 để URL không quá dài (lỗi 414),
+//   2. phân trang tới hết chứ không dừng ở 1000 dòng đầu,
+//   3. một lô hỏng là NÉM LỖI, không trả về phần đã lấy như thể đã đủ.
+//
+// Chuyện thật cần tránh: bộ 250 từ, em mở ra học. Truy vấn tiến độ nhồi cả 250
+// mã vào URL → máy chủ từ chối → mảng rỗng → web tưởng em CHƯA HỌC TỪ NÀO, dạy
+// lại từ đầu và ghi đè bậc 4 của em thành bậc 0.
+async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu") {
+  const ra = [];
+  for (const lo of chiaLo(ids)) {
+    const kq = await fetchAllCo(() => build(lo));
+    if (!kq.complete) throw new Error(mo + ": " + (kq.error || "chưa rõ nguyên nhân"));
+    ra.push(...kq.rows);
   }
-  return out;
+  return ra;
+}
+
+// ============================================================
+// ⚠️ fetchAll ĐÃ BỊ BỎ — CỐ TÌNH ĐỂ LẠI ĐỂ NỔ NGAY
+// ============================================================
+// Bản cũ nuốt lỗi và trả về mảng rỗng. Chính nó là gốc của gần như mọi lỗi
+// "web báo em chưa học gì / bộ trống / 0 câu" mà thực ra chỉ là rớt mạng một
+// nhịp. Nay mọi chỗ đọc đều dùng một trong ba bản:
+//
+//   fetchAllStrict(build)          — hỏng thì NÉM LỖI (đọc để ra quyết định)
+//   fetchAllCo(build)              — trả { rows, complete, error } (cần tự xử)
+//   docTheoLo(ids, lo => ..., mô)  — như strict, kèm chia lô danh sách mã
+//
+// Để hàm này còn tồn tại mà "chỉ dùng cho chỗ phụ" là sớm muộn có người dùng
+// lại cho một chỗ quan trọng. Nên nó nổ luôn.
+function fetchAll() {
+  throw new Error("fetchAll đã bị bỏ vì nó nuốt lỗi. Dùng fetchAllStrict, "
+    + "fetchAllCo hoặc docTheoLo — xem chú thích trong engine3.js.");
 }
 
 // ============================================================
@@ -153,10 +158,21 @@ async function fetchAll(build, pageSize = 1000) {
 // TỰ XOÁ NGAY khi có bất kỳ thao tác ghi nào (xem hàm bọc sb.from ở common.js).
 const _qCache = new Map();
 const QCACHE_TTL = 25000;
+// ⚠️ TUYỆT ĐỐI KHÔNG GHI NHỚ MỘT KẾT QUẢ ĐỌC HỤT.
+//
+// Bản cũ dùng fetchAll, mà fetchAll nuốt lỗi trả mảng rỗng — nên một nhịp mạng
+// hỏng là bộ đệm giữ nguyên "rỗng" suốt 25 giây. Chuyện thật: PG mở trang Lớp &
+// Học sinh đúng lúc rớt mạng, thấy "chưa có học sinh nào"; bấm F5 ngay cũng vẫn
+// thấy thế, vì lần đọc thứ hai chỉ lấy lại cái rỗng đã nhớ. PG tưởng mất dữ liệu.
+//
+// ⚠️ VÀ PHẢI NGHIÊM ĐỒNG LOẠT, không được nửa nọ nửa kia: nhiều chỗ dùng CHUNG
+// một khoá (vd "att:30"). Nếu một chỗ đọc nghiêm còn chỗ khác đọc dễ dãi thì
+// chỗ nào chạy trước sẽ quyết định, và cùng một khoá lúc thì ném lỗi lúc thì
+// trả rỗng — không đoán được.
 function cachedFetchAll(key, build, ttl = QCACHE_TTL) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
-  const p = fetchAll(build).catch(e => { _qCache.delete(key); throw e; });
+  const p = fetchAllStrict(build).catch(e => { _qCache.delete(key); throw e; });
   _qCache.set(key, { t: Date.now(), p });
   return p;
 }
@@ -642,25 +658,37 @@ function normalizeOptions(options, capMode) {
 // TẢI DỮ LIỆU 1 BỘ TỪ
 // ============================================================
 async function loadSetBundle(studentId, setId) {
-  const words = await fetchAll(() => sb.from("vocab_words")
+  // ⚠️ TOÀN BỘ HÀM NÀY LÀ ĐỌC ĐỂ RA QUYẾT ĐỊNH, KHÔNG PHẢI ĐỌC ĐỂ HIỂN THỊ.
+  // Nó quyết định em học từ nào, ở bậc nào, câu nào đã đúng rồi. Đọc hụt một
+  // dòng srs là web tưởng từ đó chưa học bao giờ, dạy lại và ghi đè bậc cũ.
+  // Vì vậy mọi truy vấn ở đây đều STRICT (hỏng thì ném lỗi) và chia lô.
+  const kqW = await fetchAllCo(() => sb.from("vocab_words")
     .select("*, word_senses(*, word_synonyms(*)), questions(*)")
     .eq("set_id", setId).order("created_at").order("id"));
+  if (!kqW.complete) throw new Error("Không tải được danh sách từ của bộ này: " + (kqW.error || "chưa rõ nguyên nhân"));
+  const words = kqW.rows;
   const wordIds = (words || []).map(w => w.id);
   let srsMap = {}, correctQ = {}, todayByWord = {}, fcMarks = {}, fodByWord = {};
   if (wordIds.length) {
     const t0 = dauNgayVN(todayStr());
     const [srs, atts, marks] = await Promise.all([
-      fetchAll(() => sb.from("srs_states").select("*").eq("student_id", studentId).in("word_id", wordIds).order("id")),
+      docTheoLo(wordIds, lo => sb.from("srs_states").select("*")
+        .eq("student_id", studentId).in("word_id", lo).order("id"),
+        "Không tải được tiến độ các từ trong bộ"),
       // Lượt chơi game KHÔNG được tính là "đã làm câu này rồi", nếu không em chơi
       // game xong là hết câu để học nghiêm túc.
       // ⚠️ KHÔNG dùng .neq("exercise_kind","game"). Trong PostgreSQL, dòng có
       // exercise_kind = NULL (toàn bộ lịch sử CŨ, trước khi có cột này) sẽ bị
       // điều kiện NULL <> 'game' LOẠI MẤT — em mở bộ cũ ra thấy như chưa từng
       // học câu nào. Phải nói rõ "khác game HOẶC rỗng".
-      fetchAll(() => sb.from("question_attempts").select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
-        .eq("student_id", studentId).in("word_id", wordIds).or("exercise_kind.neq.game,exercise_kind.is.null")
-        .order("answered_at", { ascending: false }).order("id")),
-      fetchAll(() => sb.from("flashcard_marks").select("word_id,self_rating").eq("student_id", studentId).in("word_id", wordIds).order("id"))
+      docTheoLo(wordIds, lo => sb.from("question_attempts")
+        .select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
+        .eq("student_id", studentId).in("word_id", lo).or("exercise_kind.neq.game,exercise_kind.is.null")
+        .order("answered_at", { ascending: false }).order("id"),
+        "Không tải được lịch sử làm bài của bộ"),
+      docTheoLo(wordIds, lo => sb.from("flashcard_marks").select("word_id,self_rating")
+        .eq("student_id", studentId).in("word_id", lo).order("id"),
+        "Không tải được dấu thẻ ghi nhớ")
     ]);
     (srs || []).forEach(s => srsMap[s.word_id] = s);
     (marks || []).forEach(m => fcMarks[m.word_id] = m.self_rating);
@@ -737,26 +765,48 @@ function allSensesOf(words, need) { return (words || []).flatMap(w => sensesOf(w
 // TRẠNG THÁI TỪNG DẠNG BÀI của 1 bộ (cho màn chọn dạng)
 // Trả về map: mode -> { inProgress: session|null, completedToday, completedTotal }
 // ============================================================
+// Đếm số dòng khớp điều kiện mà KHÔNG tải dòng nào về (HEAD + count).
+// Dùng cho những con số kiểu "em đã làm tổng cộng bao nhiêu lượt": chính xác
+// tuyệt đối, không phụ thuộc phân trang, và gần như không tốn băng thông.
+async function demDong(build) {
+  const { count, error } = await build();
+  if (error) throw new Error("Không đếm được: " + error.message);
+  return count || 0;
+}
+
 async function getModeStatuses(studentId, setId) {
-  // ⚠️ PHẢI bắt lỗi: hàm này cho biết em có PHIÊN ĐANG DỞ nào không. Lỗi mạng mà
-  // coi như "không có phiên dở" thì em bấm làm bài là tạo phiên mới, bài đang dở
-  // bị bỏ lại vĩnh viễn — mất công em đã làm.
-  const { data, error } = await sb.from("study_sessions").select("*")
-    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "exercise")
-    .order("created_at", { ascending: false }).limit(300);
-  if (error) throw new Error("Không tải được tiến độ bài tập của bộ này: " + error.message);
-  const st = {};
-  Object.keys(MODES_V3).forEach(m => st[m] = { inProgress: null, completedToday: 0, completedTotal: 0 });
+  // ⚠️ BỎ .limit(300). Một em học một bộ suốt năm học có thể vượt xa 300 lượt, và
+  // lúc đó con số "đã làm bao nhiêu lượt" âm thầm bị cắt cụt mà không ai biết.
+  //
+  // Nay tách làm ba câu hỏi RIÊNG, mỗi câu hỏi đúng thứ mình cần:
+  //   • lượt đang dở      → lọc thẳng status = in_progress (rất ít dòng)
+  //   • lượt xong hôm nay → lọc thẳng theo ngày (rất ít dòng)
+  //   • tổng số lượt xong → ĐẾM, không tải dòng nào về
+  // Vừa đúng tuyệt đối, vừa nhẹ hơn hẳn cách cũ.
   const today = todayStr();
-  (data || []).forEach(s => {
-    const m = st[s.mode];
-    if (!m) return;
-    if (s.status === "in_progress" && !m.inProgress) m.inProgress = s;      // lượt dở KHÔNG tự hủy, kể cả ngày cũ
-    if (s.status === "completed") {
-      m.completedTotal++;
-      if (s.session_date === today) m.completedToday++;
-    }
-  });
+  // ⚠️ .select() PHẢI ĐỨNG TRƯỚC .eq(). Thư viện Supabase chỉ cho lọc SAU khi đã
+  // chọn cột — viết ngược lại là lỗi ngay ở dòng đầu.
+  const cua = (cols, opt) => sb.from("study_sessions").select(cols, opt)
+    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "exercise");
+  const modes = Object.keys(MODES_V3);
+  let dangDo, xongHomNay, tongXong;
+  try {
+    [dangDo, xongHomNay, tongXong] = await Promise.all([
+      fetchAllStrict(() => cua("*").eq("status", "in_progress")
+        .order("created_at", { ascending: false }).order("id")),
+      fetchAllStrict(() => cua("mode").eq("status", "completed")
+        .eq("session_date", today).order("id")),
+      runPooled(modes, m => demDong(() =>
+        cua("id", { count: "exact", head: true }).eq("status", "completed").eq("mode", m)))
+    ]);
+  } catch (e) {
+    throw new Error("Không tải được tiến độ bài tập của bộ này: " + (e?.message || e));
+  }
+  const st = {};
+  modes.forEach((m, i) => st[m] = { inProgress: null, completedToday: 0, completedTotal: tongXong[i] });
+  // lượt dở KHÔNG tự hủy, kể cả ngày cũ — giữ nguyên chủ ý cũ
+  (dangDo || []).forEach(s => { const m = st[s.mode]; if (m && !m.inProgress) m.inProgress = s; });
+  (xongHomNay || []).forEach(s => { const m = st[s.mode]; if (m) m.completedToday++; });
   return st;
 }
 
@@ -806,7 +856,7 @@ function cheChoTrong(sentence, answer) {
 // có ĐÚNG MỘT đáp án đúng. Bốn phương án mà hai cái giống hệt nhau thì em chọn
 // cái nào cũng "đúng một nửa" — câu hỏi vô nghĩa.
 function boPhuongAnHopLe(options, correct) {
-  if (!Array.isArray(options) || options.length < 2) return false;
+  if (!Array.isArray(options) || options.length !== SO_PHUONG_AN) return false;
   const sach = options.map(o => String(o ?? "").trim());
   if (sach.some(o => !o)) return false;
   if (new Set(sach.map(o => o.toLowerCase())).size !== sach.length) return false;
@@ -820,6 +870,15 @@ function boPhuongAnHopLe(options, correct) {
 // một từ ở hai bộ khác nhau (chính trang quản trị có mục cảnh báo trùng từ). Khi
 // đó nhiễu lấy được đúng chữ của đáp án, và đề hiện ra hai phương án giống hệt
 // nhau — em chọn cái nào cũng có lý, còn máy thì chấm sai một nửa số lần.
+// ⚠️ ĐÚNG BỐN LỰA CHỌN, KHÔNG ÍT HƠN (PG chốt 21/08/2026).
+//
+// Trước đây gom được 2 phương án là đã cho hỏi. Câu trắc nghiệm 2 lựa chọn thì
+// em đoán bừa cũng đúng một nửa, và lịch ôn ghi nhận như em nhớ thật.
+//
+// Không gom nổi 4 thì TRẢ VỀ NULL — chỗ gọi phải đi tìm nguồn nhiễu rộng hơn
+// (xem SO_PHUONG_AN và cách nới nguồn ở startExerciseSession), chứ không hạ
+// chuẩn câu hỏi xuống.
+const SO_PHUONG_AN = 4;
 function dungBoPhuongAn(dapAn, nhieu, capMode) {
   const chuan = t => String(t ?? "").trim();
   const dung = normalizeOptions([chuan(dapAn)], capMode)[0];
@@ -831,16 +890,16 @@ function dungBoPhuongAn(dapAn, nhieu, capMode) {
     if (!v || daCo.has(v.toLowerCase())) continue;
     daCo.add(v.toLowerCase());
     ra.push(v);
-    if (ra.length >= 4) break;
+    if (ra.length >= SO_PHUONG_AN) break;
   }
-  if (ra.length < 2) return null;
+  if (ra.length < SO_PHUONG_AN) return null;
   const options = shuffle(ra);
   const correct = options.indexOf(dung);
   return boPhuongAnHopLe(options, correct) ? { options, correct } : null;
 }
 
 function buildChoiceItem(w, mode, allWords) {
-  const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 3);
+  const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 12);
 
   // CHỌN NGHĨA ĐÚNG — hỏi theo TỪNG NGHĨA. w._sense do buildSenseItems gắn vào;
   // nếu không có thì lấy nghĩa đầu (giữ tương thích với chỗ gọi cũ).
@@ -850,9 +909,10 @@ function buildChoiceItem(w, mode, allWords) {
     const correct = se.def;
     // Phương án nhiễu lấy từ NGHĨA của các từ khác — loại luôn các nghĩa khác của
     // chính từ này, vì chúng cũng "đúng" theo cách hiểu của học sinh.
+    // lấy dư (12) để còn chỗ lọc trùng — xem chú thích ở nhieuCungDang
     const distractors = shuffle([...new Set(
       allSensesOf(allWords, "def").filter(x => x.word_id !== w.id && x.def !== correct).map(x => x.def)
-    )]).slice(0, 3);
+    )]).slice(0, 12);
     if (!distractors.length) return null;
     const bo = dungBoPhuongAn(correct, distractors, "cap");
     if (!bo) return null;
@@ -873,8 +933,10 @@ function buildChoiceItem(w, mode, allWords) {
     const others = shuffle([...new Set(
       allSensesOf(allWords, "syn").filter(x => x.word_id !== w.id)
         .flatMap(x => x.syns).filter(s => !banned.has(s.toLowerCase()))
-    )]).slice(0, 3);
-    const pool = others.length ? others : otherTerms();
+    )]).slice(0, 12);
+    // Không đủ đồng nghĩa thì mượn thêm chính các TỪ khác làm nhiễu — thà thế còn
+    // hơn bỏ câu, và em vẫn phải phân biệt được đâu là đồng nghĩa thật.
+    const pool = others.length >= 3 ? others : [...others, ...otherTerms()];
     // Nhiễu lấy từ otherTerms() có thể trùng chính đáp án hoặc trùng nhau —
     // lúc đó câu có hai phương án cùng đúng, phải lọc chứ không được hỏi.
     const bo = dungBoPhuongAn(correct, pool, "lower");
@@ -908,6 +970,8 @@ function buildChoiceItem(w, mode, allWords) {
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se.sense_id || null, pos: se.pos || "",
              answer: w.term, prompt: goiY, meaning: se.def || "", alt,
+             // Cả nhóm đồng nghĩa đều đúng — nhưng từ nào cũng phải viết đúng chính tả.
+             dapAn: [w.term, ...alt],
              hint: w.term.length, first: w.term[0] };
   }
 
@@ -918,6 +982,7 @@ function buildChoiceItem(w, mode, allWords) {
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se?.sense_id || null, pos: se?.pos || "",
              answer: w.term, say: w.term, meaning: se?.def || "", phonetic: w.phonetic || "",
+             dapAn: [w.term],
              hint: w.term.length, first: w.term[0] };
   }
 
@@ -947,15 +1012,17 @@ function buildChoiceItem(w, mode, allWords) {
     const sentence = c.sentence || "";
     const ans = String(c.answer || "");
     if (!ans) return null;
-    // Gợi ý đếm theo TỪ GỐC, không đếm dạng chia trong câu. Câu cần "attacked"
-    // nhưng em gõ "attack" vẫn được tính đúng (xem checkTyped), nên ghi "8 chữ
-    // cái" là bắt em đếm cả phần đuôi mà chính hệ thống không đòi.
-    const goc = w.term || ans;
+    // ⚠️ GỢI Ý ĐẾM THEO ĐÚNG DẠNG CHIA TRONG CÂU (PG chốt 21/08/2026).
+    //
+    // Trước đây đếm theo TỪ GỐC, vì lúc đó gõ "attack" cho chỗ trống cần
+    // "attacked" vẫn được tính đúng. Nay luật là phải viết đúng chính tả, đủ chữ
+    // — nên gợi ý "6 chữ cái" trong khi đáp án có 8 chữ là đánh lừa em.
     const de = cheChoTrong(sentence, ans);
     if (!de) return null;                 // không che được → đề sẽ lộ đáp án
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
              prompt: de,
-             answer: ans, hint: goc.length, first: goc[0] };
+             // Chỉ nhận ĐÚNG dạng chia mà câu đang cần, không nhận từ gốc.
+             answer: ans, dapAn: [ans], hint: ans.length, first: ans[0] };
   }
 
   return null;   // dạng khác đã bị bỏ
@@ -985,39 +1052,61 @@ function khoangCachChu(a, b) {
   return truoc[b.length];
 }
 
-// GẦN ĐÚNG: em gõ sai một chữ cái thì đó là lỗi tay, không phải không nhớ từ.
-// Tính sai thẳng là phạt oan thứ em thật sự đã nhớ. Trả về đáp án mà em suýt gõ
-// trúng để hỏi lại "ý em là ...?", hoặc null nếu lệch quá xa.
-//   • từ ngắn (<= 4 chữ): không nhận nhầm nào — "cat"/"cut" là hai từ khác hẳn
-//   • từ dài: cho lệch 1 chữ; từ >= 8 chữ cho lệch 2
-function gapGanDung(input, item) {
-  const a = normTyped(input);
-  if (!a || checkTyped(input, item)) return null;
-  const dsDapAn = [item.answer, item.term, ...(item.alt || [])].filter(Boolean);
-  let tot = null;
-  for (const d of dsDapAn) {
-    const b = normTyped(d);
-    if (!b || b.length <= 4) continue;
-    const cho = b.length >= 8 ? 2 : 1;
-    const k = khoangCachChu(a, b);
-    if (k <= cho && (!tot || k < tot.lech)) tot = { dung: d, lech: k };
-  }
-  return tot;
-}
+// ⚠️ BỎ HẲN HỘP "Ý EM LÀ ...?"  (PG chốt 21/08/2026)
+//
+// Trước đây gõ lệch một chữ thì web hỏi lại "ý em là adapt?" rồi cho em chọn —
+// tức là cho em BIẾT đáp án rồi mới chấm. PG chốt: bài gõ từ phải đúng chính tả,
+// không có đường vòng nào.
+//
+// Giữ lại hàm này (trả về null luôn) chứ không xoá, để mọi chỗ gọi cũ vẫn chạy
+// và để phép thử canh được rằng nó KHÔNG còn gợi ý gì nữa.
+function gapGanDung() { return null; }
 
+// ============================================================
+// CHẤM BÀI GÕ TỪ — PHẢI ĐÚNG CHÍNH TẢ, ĐỦ CHỮ  (PG chốt 21/08/2026)
+// ============================================================
+// ⚠️ ĐỔI LUẬT, KHÔNG PHẢI SỬA LỖI. Trước đây chấm rất dễ dãi: nhận cả dạng chia
+// khác, cả từ cùng gốc, và bỏ qua dấu nháy. Hậu quả thật (đã đo trên chính code
+// cũ): em gõ "corn" cho đáp án "corner" → TÍNH ĐÚNG. "cove" cho "cover" → ĐÚNG.
+// "cant" cho "can't" → ĐÚNG. Đó là ba từ vựng khác hẳn nghĩa.
+//
+// PG chốt: bài gõ từ thì phải viết ĐÚNG CHÍNH TẢ, ĐỦ CHỮ mới tính đúng.
+//
+// CÒN ĐƯỢC BỎ QUA: hoa/thường và khoảng trắng thừa hai đầu — đó không phải lỗi
+// chính tả, và bàn phím điện thoại tự viết hoa chữ đầu.
+// KHÔNG CÒN ĐƯỢC BỎ QUA: dấu nháy ('), dấu gạch nối (-), dấu chấm câu, và mọi
+// dạng chia khác của từ.
+//
+// ⚠️ Vẫn nhận NHIỀU ĐÁP ÁN cho một câu (item.alt): dạng đồng nghĩa cho đề một từ
+// trong nhóm, cả nhóm đều đúng như nhau. Đó là chuyện "câu này có mấy đáp án
+// đúng", KHÔNG phải chuyện chấm chính tả dễ dãi.
+// Chuẩn hoá TRƯỚC KHI SO CHÍNH TẢ. Chỉ bỏ những thứ KHÔNG phải chính tả:
+//   • hoa/thường — bàn phím điện thoại tự viết hoa chữ đầu
+//   • khoảng trắng thừa
+//   • dấu câu ở HAI ĐẦU (dấu chấm, phẩy, ngoặc kép...) — em quen gõ hết câu
+//   • dấu nháy cong ’ và gạch dài – mà bàn phím tự đổi
+// ⚠️ TUYỆT ĐỐI KHÔNG bỏ dấu nháy ' và gạch nối - NẰM TRONG TỪ: chúng là một phần
+// của chính tả. "can't" khác "cant", "well-known" khác "well known".
+function chuanChinhTa(s) {
+  return String(s || "")
+    .replace(/[\u2018\u2019]/g, "'")          // ’ ‘ → '
+    .replace(/[\u2013\u2014]/g, "-")          // – — → -
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^[\s"\u201c\u201d([]+/, "")     // dấu mở ở đầu
+    .replace(/[\s"\u201c\u201d)\].,!?;:]+$/, "")  // dấu đóng và dấu kết câu ở cuối
+    .trim();
+}
 function checkTyped(input, item) {
-  const a = normTyped(input), b = normTyped(item.answer);
+  const a = chuanChinhTa(input);
   if (!a) return false;
-  if (a === b) return true;
-  if (item.term && normTyped(item.term) === a) return true;
-  // Dạng ĐỒNG NGHĨA: đề cho một từ, em viết ra từ đồng nghĩa. Cả nhóm đồng nghĩa
-  // đều đúng như nhau — bắt em đoán trúng đúng một từ trong nhóm là chấm sai thứ
-  // em không hề làm sai. item.alt chứa những từ còn lại được chấp nhận.
-  if ((item.alt || []).some(x => normTyped(x) === a)) return true;
-  try {
-    if (wordsMatch(a, b) || wordsMatch(a, item.term || "")) return true;
-    return (item.alt || []).some(x => wordsMatch(a, x));
-  } catch { return false; }
+  // item.dapAn là danh sách đáp án TƯỜNG MINH do lúc dựng câu ghi sẵn. Câu cũ đang
+  // nằm dở trong phiên của em thì chưa có trường này → dùng lại cách suy cũ để
+  // không làm hỏng bài em đang làm.
+  const nhan = (item.dapAn && item.dapAn.length ? item.dapAn
+                : [item.answer, item.term, ...(item.alt || [])])
+    .filter(Boolean).map(chuanChinhTa);
+  return nhan.includes(a);
 }
 
 function buildMatchingItems(pool, mode) {
@@ -1106,6 +1195,30 @@ function buildMatchingItems(pool, mode) {
 // TẠO / TIẾP TỤC PHIÊN — theo TỪNG DẠNG BÀI
 // Trả về {session, resumed} | {locked, used} | {empty, outOfQ}
 // ============================================================
+// ============================================================
+// NGUỒN PHƯƠNG ÁN NHIỄU DỰ PHÒNG
+// ============================================================
+// Chỉ dùng khi bộ hiện tại quá ít từ để gom đủ 4 lựa chọn. Lấy một nhúm từ bất kỳ
+// trong kho làm nhiễu — nhiễu không cần phải là từ em đang học, chỉ cần là từ
+// tiếng Anh có nghĩa để em phải phân biệt.
+//
+// Nạp MỘT LẦN cho mỗi lần mở trang. Đọc hụt thì trả mảng rỗng chứ không ném lỗi:
+// đây là đường dự phòng, hỏng thì tệ nhất là vài từ bị báo "thiếu nội dung" —
+// không được vì nó mà làm chết cả buổi học.
+let _nguonNhieu = null;
+async function napNguonNhieu() {
+  if (_nguonNhieu) return _nguonNhieu;
+  // ⚠️ .limit(200) ở ĐÂY là hợp lệ, khác hẳn mọi chỗ khác trong web.
+  // Đây không phải lượt đọc để RA QUYẾT ĐỊNH (từ nào đến hạn, đã xong chưa...) mà
+  // chỉ là "cho tôi xin một nhúm từ bất kỳ làm phương án nhiễu". Lấy 200 hay lấy
+  // hết đều cho kết quả học tập như nhau, nên không cần đọc cả kho.
+  const { data, error } = await sb.from("vocab_words")
+    .select("id,term, word_senses(*, word_synonyms(*))").order("id").limit(200);
+  if (error) { console.warn("nguồn nhiễu dự phòng:", error.message); return []; }
+  _nguonNhieu = data || [];
+  return _nguonNhieu;
+}
+
 async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const cfg = await loadConfig();
   const def = MODES_V3[mode];
@@ -1166,32 +1279,62 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const rank = w => (w._mark === "hard" ? 0 : 1);
   pool = shuffle(pool).sort((a, b) => rank(a) - rank(b));
 
+  // ⚠️ DỰNG CÂU BẰNG MỘT HÀM, ĐỂ CÒN DỰNG LẠI ĐƯỢC VỚI NGUỒN NHIỄU RỘNG HƠN.
+  //
+  // Từ v116 mỗi câu trắc nghiệm bắt buộc đúng 4 lựa chọn. Một bộ chỉ có 3-4 từ thì
+  // không gom nổi 3 phương án nhiễu KHÁC NHAU, và mọi từ trong bộ sẽ thành "thiếu
+  // nội dung" — em không bao giờ học được bộ đó. Nên nếu lượt dựng đầu tiên bỏ sót
+  // từ nào, ta đi mượn thêm từ ở các bộ khác làm nhiễu rồi dựng lại cho đúng những
+  // từ đó (PG chốt 21/08/2026).
   let items = [], outOfQ = [];
+  const dungCau = (dsTu, nguonNhieu) => {
+    const raItems = [], raThieu = [];
+    if (def.perSense) {
+      const need = mode === "synonym_pick_mc" ? "syn" : "def";
+      for (const w of dsTu) {
+        const senses = sensesOf(w, need);
+        if (!senses.length) { raThieu.push(w); continue; }
+        let made = 0;
+        for (const se of senses) {
+          const item = buildChoiceItem({ ...w, _sense: se }, mode, nguonNhieu);
+          if (item) { raItems.push(item); made++; }
+        }
+        if (!made) raThieu.push(w);
+      }
+    } else {
+      for (const w of dsTu) {
+        const item = buildChoiceItem(w, mode, nguonNhieu);
+        if (item) raItems.push(item);
+        else raThieu.push(w);
+      }
+    }
+    return { raItems, raThieu };
+  };
+
   if (def.type === "matching") {
     items = buildMatchingItems(pool, mode);
     // Từ không xếp được vào nhóm nối nào (trùng vế phải với từ khác) — liệt kê
     // cho em thấy, y như từ thiếu câu hỏi.
     outOfQ.push(...(items.khongXep || []));
-  } else if (def.perSense) {
-    // Dạng hỏi theo NGHĨA: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu,
-    // để em học đủ cả "attack (n.)" lẫn "attack (v.)".
-    const need = mode === "synonym_pick_mc" ? "syn" : "def";
-    for (const w of pool) {
-      const senses = sensesOf(w, need);
-      if (!senses.length) { outOfQ.push(w.term); continue; }
-      let made = 0;
-      for (const se of senses) {
-        const item = buildChoiceItem({ ...w, _sense: se }, mode, active);
-        if (item) { items.push(item); made++; }
-      }
-      if (!made) outOfQ.push(w.term);
-    }
   } else {
-    for (const w of pool) {
-      const item = buildChoiceItem(w, mode, active);
-      if (item) items.push(item);
-      else if (def.bank) outOfQ.push(w.term);
+    // Dạng hỏi theo NGHĨA thì từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1
+    // câu, để em học đủ cả "attack (n.)" lẫn "attack (v.)" — xem dungCau ở trên.
+    const lan1 = dungCau(pool, active);
+    items = lan1.raItems;
+    let thieu = lan1.raThieu;
+    if (thieu.length) {
+      // Đi mượn từ ở các bộ khác làm phương án nhiễu, rồi dựng lại đúng những từ
+      // còn thiếu. Chỉ tốn thêm một vòng mạng, và chỉ khi thật sự cần.
+      const themNhieu = await napNguonNhieu();
+      if (themNhieu.length) {
+        const rong = active.concat(themNhieu.filter(x => !active.some(y => y.id === x.id)));
+        const lan2 = dungCau(thieu, rong);
+        items = items.concat(lan2.raItems);
+        thieu = lan2.raThieu;
+      }
     }
+    // Vẫn không dựng nổi → thiếu nội dung thật (thiếu nghĩa, thiếu câu trong kho).
+    outOfQ.push(...thieu.map(w => w.term));
   }
   if (!items.length) return { empty: true, outOfQ, roundNo };
 
@@ -1237,7 +1380,53 @@ function dungSrsMoi(upd) {
   };
 }
 
-async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien) {
+// ============================================================
+// MÃ LƯỢT — ĐỂ GỬI LẠI KHÔNG THÀNH HAI LƯỢT
+// ============================================================
+// Chuyện thật: em bấm đáp án, vòng quay chờ mãi, em bấm lại. Lượt đầu THẬT RA đã
+// tới máy chủ, chỉ là câu trả lời về không tới máy em. Không có mã lượt thì kho
+// có hai dòng cho cùng một lần bấm: độ chính xác của buổi bị tính sai, và số câu
+// đã làm nhiều hơn số câu thật.
+//
+// Mã phải ỔN ĐỊNH giữa các lần thử lại, và phải KHÁC nhau giữa hai lượt thật.
+// (buổi, vị trí câu trong buổi, từ) thoả cả hai: vị trí chỉ nhích lên SAU khi ghi
+// thành công, nên mọi lần bấm lại cùng một câu đều ra đúng một mã; sang câu sau
+// hay sang lượt ôn sau thì mã tự khác.
+//
+// ⚠️ Máy chủ chỉ dùng được mã này sau khi đã chạy V14. Chưa chạy thì cột idem_key
+// chưa tồn tại — xem cách xử lý ở ghiLuotNguyenKhoi.
+function maLuot(sessionId, viTri, wordId) {
+  if (!sessionId) return null;               // ngoài buổi học thì không cần mã
+  return `${sessionId}:${viTri}:${wordId}`;
+}
+
+// null = chưa biết máy chủ đã chạy V14 chưa · false = chưa chạy, đừng gửi mã nữa
+let _coCotMaLuot = null;
+function themMa(row, idem) {
+  return (idem && _coCotMaLuot !== false) ? { ...row, idem_key: idem } : row;
+}
+// 42703 (Postgres) và PGRST204 (PostgREST) đều nghĩa là "không có cột đó".
+// Gặp lỗi này = máy chủ chưa chạy V14 → ghi lại kiểu cũ, và từ lượt sau khỏi thử.
+function laThieuCotMaLuot(e) {
+  const s = (e?.code || "") + " " + (e?.message || "");
+  return /42703|PGRST204/.test(s) && /idem_key/.test(s);
+}
+// ⚠️ MỘT ĐƯỜNG DUY NHẤT để chèn một dòng câu trả lời.
+// Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
+// chắn có nơi bị bỏ sót. Gộp lại đây để phần "chưa chạy V14 thì lùi" chỉ viết
+// một lần.
+async function chenLuotTraLoi(row, idem) {
+  let { error } = await sb.from("question_attempts").insert(themMa(row, idem));
+  if (error && laThieuCotMaLuot(error)) {
+    _coCotMaLuot = false;
+    console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
+      + "trùng lượt khi mạng chập chờn. Đang ghi theo cách cũ.");
+    ({ error } = await sb.from("question_attempts").insert(row));
+  }
+  return error;
+}
+
+async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
   // Đây là ĐƯỜNG DUY NHẤT ghi vào question_attempts và srs_states. Game sau này
@@ -1280,8 +1469,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // VĨNH VIỄN không vào được lịch dù em đã trả lời đúng.
   // Bỏ qua không chiếm suất thì lần trả lời thật sau đó mới là lượt đầu ngày.
   if (result === "skipped" && !boQuaTinhLaSai(stCu)) {
-    const { error: eBq } = await sb.from("question_attempts")
-      .insert({ ...row, is_first_of_day: false });
+    const eBq = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
     // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
     if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
     return { tuMoi: false, daGhiChac: true, phienDaTien: false };
@@ -1300,7 +1488,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
   // ============================================================
-  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien);
+  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem);
   if (kq) {
     return { tuMoi: laTraLoiThat && kq.first_of_day && chuaTungTraLoi && (upd.stage || 0) >= 1,
              daGhiChac: true, phienDaTien: !!tienDoPhien };
@@ -1308,12 +1496,12 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 
   // ---- ĐƯỜNG LUI: chưa chạy V12 thì ghi ba bước như cũ ----
   let isFirst = true;
-  const { error } = await sb.from("question_attempts").insert({ ...row, is_first_of_day: true });
+  const error = await chenLuotTraLoi({ ...row, is_first_of_day: true }, idem);
   if (error) {
     // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
     if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
       isFirst = false;
-      const { error: e2 } = await sb.from("question_attempts").insert({ ...row, is_first_of_day: false });
+      const e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
       // ⚠️ NÉM LỖI, không chỉ cảnh báo. Ghi hụt câu trả lời lượt 2-3 mà vẫn cho em
       // sang câu tiếp là mất luôn câu đó: "từ nào còn sai" và độ chính xác buổi ôn
       // đều tính theo nó.
@@ -1390,15 +1578,27 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường ghi ba bước
 let _thieuV13 = false;        // máy chủ còn hàm cũ V12 → trang quản trị nhắc PG chạy V13
 function thieuV13() { return _thieuV13; }
-async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien) {
+async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem) {
   if (_coHamGhiKhoi === false) return null;
-  const { data, error } = await sb.rpc("ghi_luot_tra_loi", {
+  const goi = {
     p_student: row.student_id, p_session: row.session_id, p_word: row.word_id,
     p_question: row.question_id, p_kind: row.exercise_kind, p_result: row.result,
     p_srs: srsMoi,
     p_next_index: tienDoPhien ? tienDoPhien.nextIndex : null,
     p_done: tienDoPhien ? !!tienDoPhien.done : null
-  });
+  };
+  // Chỉ gửi mã lượt khi máy chủ đã chạy V14. Hàm V13 chỉ nhận 9 tham số; gửi
+  // tham số thứ 10 cho nó là lỗi "không tìm thấy hàm" và cả lượt ghi hỏng.
+  if (idem && _coCotMaLuot !== false) goi.p_idem = idem;
+  let { data, error } = await sb.rpc("ghi_luot_tra_loi", goi);
+  if (error && goi.p_idem && /PGRST202|Could not find the function|does not exist/i.test(error.message || "")) {
+    // Máy chủ còn hàm V13 (9 tham số) → bỏ mã lượt ra rồi gọi lại đúng một lần.
+    _coCotMaLuot = false;
+    console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
+      + "trùng lượt khi mạng chập chờn. Đang ghi theo cách cũ.");
+    delete goi.p_idem;
+    ({ data, error } = await sb.rpc("ghi_luot_tra_loi", goi));
+  }
   if (!error) {
     // ⚠️ NHẬN RA HÀM CŨ (V12) VÀ VÁ NGAY CHỖ NÓ BỎ SÓT.
     //
@@ -1490,9 +1690,13 @@ async function submitAnswer(studentId, session, item, result) {
   // cùng không (cần V12). Chưa chạy V12 thì recordAttempt bỏ qua và ta ghi riêng.
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
+  // ⚠️ Mã lượt lấy theo VỊ TRÍ HIỆN TẠI (current_index), không phải nextIndex.
+  // Vị trí chỉ nhích lên sau khi ghi xong, nên em bấm lại câu này bao nhiêu lần
+  // cũng ra đúng một mã — máy chủ nhận ra là cùng một lượt và không ghi thêm dòng.
   const kq = await recordAttempt(studentId, session.id, item.word_id,
                                  item.question_id || null, item.kind, result,
-                                 { nextIndex, done });
+                                 { nextIndex, done },
+                                 maLuot(session.id, session.current_index, item.word_id));
   if (kq && kq.phienDaTien) {
     // máy chủ đã ghi tiến độ trong cùng khối → chỉ cập nhật bản trong máy
     session.current_index = nextIndex;
@@ -1536,7 +1740,8 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
     if (item._daGhi.has(p.word_id)) continue;  // lần thử trước đã ghi xong từ này
     try {
       const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
-                                     perWordResults[p.word_id] || "wrong");
+                                     perWordResults[p.word_id] || "wrong", null,
+                                     maLuot(session.id, session.current_index, p.word_id));
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
     } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
@@ -1575,12 +1780,19 @@ function daysBetweenStr(a, b) { // số ngày từ a đến b (a,b dạng YYYY-M
 // ⚠️ ĐỌC NGHIÊM. Hàm này trả lời "em có phiên ôn đang làm dở không". Đọc hụt mà
 // trả về "không có" thì web tạo phiên MỚI đè lên phiên em đang làm — mất bài.
 async function getDailyStatus(studentId) {
-  const { data, error } = await sb.from("study_sessions").select("*")
-    .eq("student_id", studentId).eq("kind", "daily_review")
-    .order("created_at", { ascending: false }).limit(100);
-  if (error) throw new Error("Không đọc được tình trạng buổi ôn: " + error.message);
-  const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
+  // Chỉ cần phiên ĐANG DỞ và phiên XONG HÔM NAY — lọc thẳng thay vì lấy 100 dòng
+  // gần nhất rồi tự lọc trong máy (cách cũ cắt cụt khi em học nhiều).
   const today = todayStr();
+  const cua = cols => sb.from("study_sessions").select(cols)
+    .eq("student_id", studentId).eq("kind", "daily_review");
+  const [dangDo, xongHomNay] = await Promise.all([
+    fetchAllStrict(() => cua("*").eq("status", "in_progress")
+      .order("created_at", { ascending: false }).order("id")),
+    fetchAllStrict(() => cua("*").eq("status", "completed")
+      .eq("session_date", today).order("created_at", { ascending: false }).order("id"))
+  ]);
+  const data = [...dangDo, ...xongHomNay];
+  const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
   (data || []).forEach(s => {
     if (s.status === "in_progress" && !st.inProgress) st.inProgress = s;
     if (s.status === "completed" && s.session_date === today) {
@@ -1771,11 +1983,17 @@ async function loadReviewBundle(student) {
       // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
       // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
       // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
-      fetchAll(() => sb.from("question_attempts")
+      // ⚠️ STRICT + CHIA LÔ. Danh sách ôn tập một ngày dồn có thể vượt 150 từ:
+      // nhồi hết vào URL là máy chủ từ chối, fetchAll cũ trả rỗng và buổi ôn
+      // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
+      docTheoLo(ids, lo => sb.from("question_attempts")
         .select("word_id,question_id,exercise_kind,result,answered_at,is_first_of_day")
-        .eq("student_id", student.id).in("word_id", ids)
-        .order("answered_at", { ascending: false }).order("id")),
-      fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).in("word_id", ids).order("id"))
+        .eq("student_id", student.id).in("word_id", lo)
+        .order("answered_at", { ascending: false }).order("id"),
+        "Không tải được lịch sử làm bài để dựng buổi ôn"),
+      docTheoLo(ids, lo => sb.from("flashcard_marks").select("word_id")
+        .eq("student_id", student.id).in("word_id", lo).order("id"),
+        "Không tải được dấu thẻ ghi nhớ")
     ]);
     (atts || []).forEach(a => {
       // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
@@ -2082,12 +2300,91 @@ async function loadDueBuckets(student) {
   // không giao gì cả — nhưng KHÔNG được ghi ngày rảnh, và đứt chuỗi dù không có
   // lỗi gì. Ngày rảnh phải hỏi coTheLam, không hỏi totalDue.
   const coTheLam = c2.vao.length + c1.vao.length + c0.vao.length;
-  return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
+  const bk = { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
            giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
+  // ⚠️ CỜ "THIẾU NỘI DUNG" KHÔNG ĐƯỢC ĐÓNG BĂNG CẢ NGÀY.
+  //
+  // Danh sách từ của buổi ôn thì đóng băng (đúng thiết kế), nhưng "từ này chưa có
+  // nội dung" là chuyện thầy/cô sửa được trong vài phút. Đóng băng luôn cả cờ đó
+  // thì PG bổ sung nghĩa xong, em bấm Thử lại vẫn bị chặn tới hết ngày.
+  await kiemTraLaiThieuNoiDung(student, bk, sessions, cfg);
+  return bk;
+}
+
+// ============================================================
+// SOI LẠI NHỮNG TỪ TỪNG BÁO "THIẾU NỘI DUNG"
+// ============================================================
+// Gắn vào gói buckets hai thứ:
+//   bk.thieuNoiDung = { od2|od1|today: Map(word_id -> chữ của từ) }  còn thiếu THẬT
+//   bk.thieuChuaRo  = true  nếu KHÔNG soi lại được (lỗi mạng)
+//
+// ⚠️ Lỗi mạng thì GIỮ NGUYÊN cờ cũ, KHÔNG chặn thêm gì (PG chốt 21/08/2026): em
+// không được mất chuỗi ngày học chỉ vì mạng nhà em yếu.
+async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
+  bk.thieuNoiDung = {};
+  bk.thieuChuaRo = false;
+  const cu = {};                       // bucket -> Map(id -> term), theo cờ đã ghi
+  (sessions || []).forEach(s => {
+    (s.state?.thieu_noi_dung || []).forEach(t => {
+      if (!t?.id) return;
+      (cu[s.mode] = cu[s.mode] || new Map()).set(t.id, t.term || t.id);
+    });
+  });
+  const moiId = [...new Set(Object.values(cu).flatMap(m => [...m.keys()]))];
+  if (!moiId.length) return;
+
+  // Tìm lại chính những từ đó trong danh sách đến hạn (chúng là từ bắt buộc nên
+  // luôn nằm trong allDue), rồi thử dựng câu lần nữa với kho câu MỚI NHẤT.
+  const tuTheoId = {}; (bk.allDue || []).forEach(w => tuTheoId[w.id] = w);
+  const canThu = moiId.map(id => tuTheoId[id]).filter(Boolean);
+  let daSua = new Set();
+  try {
+    if (canThu.length) {
+      await napCauHoiChoTu(canThu);
+      canThu.forEach(w => {
+        if (buildReviewItems(w, bk.all, bk.correctQDate, cfg, 1).length) daSua.add(w.id);
+      });
+    }
+    // Từ không còn trong danh sách đến hạn nữa (em đã học xong, hoặc PG cho nghỉ)
+    // thì cũng thôi chặn — nó không còn là việc bắt buộc của hôm nay.
+    moiId.forEach(id => { if (!tuTheoId[id]) daSua.add(id); });
+  } catch (e) {
+    // Không soi lại được → giữ nguyên hiểu biết cũ, và nói cho em biết.
+    console.warn("soi lại từ thiếu nội dung:", e?.message || e);
+    bk.thieuChuaRo = true;
+    Object.entries(cu).forEach(([k, m]) => bk.thieuNoiDung[k] = m);
+    return;
+  }
+
+  Object.entries(cu).forEach(([k, m]) => {
+    const con = new Map([...m].filter(([id]) => !daSua.has(id)));
+    if (con.size) bk.thieuNoiDung[k] = con;
+  });
+
+  // Xoá cờ dưới kho cho những từ đã có nội dung. Ghi hụt cũng không sao: lần mở
+  // sau lại soi lại từ đầu, kết quả vẫn đúng — nên chỉ ghi cảnh báo.
+  if (daSua.size) {
+    const { error } = await sb.from("study_sessions").select("id,state")
+      .eq("student_id", student.id).eq("kind", "daily_review")
+      .eq("session_date", todayStr())
+      .then(async ({ data, error }) => {
+        if (error) return { error };
+        for (const s of (data || [])) {
+          const ds = (s.state?.thieu_noi_dung || []).filter(t => !daSua.has(t?.id));
+          if (ds.length === (s.state?.thieu_noi_dung || []).length) continue;
+          const st = { ...(s.state || {}) };
+          if (ds.length) st.thieu_noi_dung = ds; else delete st.thieu_noi_dung;
+          const r = await sb.from("study_sessions").update({ state: st }).eq("id", s.id);
+          if (r.error) return { error: r.error };
+        }
+        return { error: null };
+      });
+    if (error) console.warn("xoá cờ thiếu nội dung:", error.message);
+  }
 }
 
 // ============================================================
@@ -2212,11 +2509,13 @@ async function reviewBucketStatus(studentId) {
   // và (qua xongBatBuoc) hôm nay đã xong chưa. Lỗi mạng mà lặng lẽ coi như "chưa
   // làm lượt nào" thì web TẠO PHIÊN MỚI đè lên bài em đang làm dở, và báo "chưa
   // xong" cho một buổi đã xong. Ném lỗi để chỗ gọi phải hiện "thử lại".
-  const { data, error } = await sb.from("study_sessions").select("*")
+  // ⚠️ BỎ .limit(60). Đã lọc theo ĐÚNG MỘT NGÀY nên số dòng vốn rất ít, nhưng
+  // "rất ít" không phải là bảo đảm: phiên bỏ dở, phiên trùng do bấm hai lần đều
+  // cộng vào. Cắt cụt ở đây là đọc thiếu lượt của chính em, mà không có dấu hiệu gì.
+  const data = await fetchAllStrict(() => sb.from("study_sessions").select("*")
     .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", todayStr())
-    .order("created_at", { ascending: false }).limit(60);
-  if (error) throw new Error("Không tải được tiến độ ôn tập hôm nay: " + error.message);
-  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {};
+    .order("created_at", { ascending: false }).order("id"));
+  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {}, daTraLoi = {};
   (data || []).forEach(s => {
     // Từ không dựng nổi câu nào trong các lượt hôm nay — mục còn những từ này thì
     // chưa được tính là xong (xem xongBatBuoc).
@@ -2252,7 +2551,13 @@ async function reviewBucketStatus(studentId) {
     }
     const modeOf = {}; modes.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
-    (atts || []).forEach(a => { const m = modeOf[a.session_id]; if (m) last[m + "|" + a.word_id] = a.result; });
+    (atts || []).forEach(a => {
+      const m = modeOf[a.session_id]; if (!m) return;
+      last[m + "|" + a.word_id] = a.result;
+      // Từ nào em ĐÃ THẬT SỰ trả lời trong một lượt hoàn tất. Dùng để lượt sau còn
+      // biết từ nào CHƯA HỀ được hỏi (thường là từ lúc đó chưa có nội dung).
+      (daTraLoi[m] = daTraLoi[m] || new Set()).add(a.word_id);
+    });
     Object.entries(last).forEach(([k, r]) => {
       if (r === "correct") return;
       const [m, wid] = k.split("|");
@@ -2260,7 +2565,7 @@ async function reviewBucketStatus(studentId) {
     });
   }
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
-  return { inProg, done, wrong, byMode, doneIds, thieu };
+  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
@@ -2297,8 +2602,23 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   const cho = coTheBatDauBucket(bucketKey, buckets, status);
   if (!cho.duoc) return { blocked: true, chan: cho.chan, lyDo: cho.lyDo };
 
+  // ⚠️ "TỪ CHƯA HỀ ĐƯỢC HỎI" — durable, không suy từ cờ thiếu nội dung.
+  //
+  // Cờ thiếu nội dung bị XOÁ ngay khi thầy/cô bổ sung xong (đúng như thiết kế),
+  // nên không thể dùng nó để biết từ nào cần hỏi lại. Thứ bền vững là: từ này nằm
+  // trong mục, mà trong mọi lượt ĐÃ HOÀN TẤT hôm nay em chưa trả lời nó lần nào.
+  const trongMuc = new Set((buckets[bucketKey] || []).map(w => w.id));
+  const daTL = (status.daTraLoi && status.daTraLoi[bucketKey]) || new Set();
+  const chuaHoi = [...trongMuc].filter(id => !daTL.has(id));
+
   const doneRounds = status.done[bucketKey] || 0;
-  if (doneRounds >= REVIEW_MAX_ROUNDS) return { maxed: true, rounds: doneRounds };
+  // ⚠️ NGOẠI LỆ HẸP cho trần số lượt: nếu trong mục còn từ em CHƯA HỀ được hỏi,
+  // phải cho thêm một lượt. Không thì em dùng hết 3 lượt trong lúc từ đó đang hỏng
+  // nội dung, rồi vĩnh viễn không có cơ hội học nó hôm nay — mà lỗi là ở nội dung,
+  // không phải ở em. Ngoại lệ này không "cho thêm lượt miễn phí": muốn kích hoạt
+  // thì phải có từ chưa từng được hỏi, và hỏi xong là hết.
+  if (doneRounds >= REVIEW_MAX_ROUNDS && !chuaHoi.length)
+    return { maxed: true, rounds: doneRounds };
 
   let words = buckets[bucketKey === "today" ? "today" : bucketKey];
   if (!words || !words.length) return { empty: true };
@@ -2312,8 +2632,18 @@ async function _taoPhienOn(student, bucketKey, buckets) {
     const wrong = status.wrong[bucketKey] || new Set();
     // tìm trong cả danh sách đến hạn phòng khi từ đã rời khỏi mục
     const pool = (buckets.allDue && buckets.allDue.length) ? buckets.allDue : words;
-    words = pool.filter(w => wrong.has(w.id));
-    if (!words.length) return { allCorrect: true, rounds: doneRounds };
+    // ⚠️ Lượt làm lại phải gồm CẢ những từ vừa được bổ sung nội dung. Em chưa từng
+    // trả lời chúng, nên chúng không nằm trong danh sách "từ còn sai" — bỏ sót là
+    // em không bao giờ học được chúng trong ngày hôm nay.
+    const chuaHoiSet = new Set(chuaHoi);
+    words = pool.filter(w => wrong.has(w.id) || chuaHoiSet.has(w.id));
+    if (!words.length) {
+      // ⚠️ Còn từ CHƯA CÓ NỘI DUNG thì tuyệt đối không được báo "đúng hết rồi".
+      const con = buckets.thieuNoiDung && buckets.thieuNoiDung[bucketKey];
+      if (con && con.size)
+        return { thieuNoiDung: [...con.values()], rounds: doneRounds };
+      return { allCorrect: true, rounds: doneRounds };
+    }
   }
 
   // Kho câu chỉ nạp ở ĐÂY, cho đúng những từ vào bài — không phải mọi từ em
@@ -2338,7 +2668,12 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   // và mục KHÔNG được tính là xong cho tới khi nội dung được bổ sung.
   const coCau = new Set(items.map(it => it.word_id));
   const thieuNoiDung = words.filter(w => !coCau.has(w.id)).map(w => ({ id: w.id, term: w.term }));
-  if (!items.length) return { empty: true, thieuNoiDung };
+  // Không dựng nổi câu nào MÀ nguyên nhân là thiếu nội dung → nói đúng nguyên nhân,
+  // đừng báo "mục này không còn từ để ôn" (em sẽ tưởng mình đã xong).
+  if (!items.length)
+    return thieuNoiDung.length
+      ? { thieuNoiDung: thieuNoiDung.map(t => t.term), rounds: doneRounds }
+      : { empty: true, thieuNoiDung };
   // Hỏi lại lần cuối ngay trước khi ghi: tab kia có thể vừa tạo phiên trong lúc ta
   // dựng câu hỏi (dựng câu mất vài trăm ms). Dùng lại phiên của nó thay vì đẻ thêm.
   const lai = await reviewBucketStatus(student.id);
@@ -2387,7 +2722,9 @@ async function newWordsToday(studentId) {
   const dau = dauNgayVN(ngay), ketiep = dauNgayKeTiepVN(ngay);
   // ⚠️ PHẢI có cả `result` trong select. Thiếu nó thì bộ lọc "bỏ qua" bên dưới đọc
   // undefined và KHÔNG loại được gì cả — một bộ lọc trông thì có mà chạy thì không.
-  const homNay = await fetchAll(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
+  // ⚠️ STRICT. Con số này chặn "hôm nay em học đủ từ mới rồi". Đọc hụt thì hoặc
+  // em bị chặn oan, hoặc em vượt xa mức PG đặt ra mà web không hay.
+  const homNay = await fetchAllStrict(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
     .eq("student_id", studentId).gte("answered_at", dau).lt("answered_at", ketiep).order("id"));
   // lượt chơi game không phải là học từ mới. Lọc trong JS vì dòng cũ có
   // exercise_kind = NULL, mà dưới SQL thì NULL <> 'game' loại mất chúng oan.
@@ -2400,8 +2737,12 @@ async function newWordsToday(studentId) {
   if (!ids.length) return 0;
   // Lần "đụng" trước đó cũng phải là lượt THẬT: hôm kia em bỏ qua từ này thì hôm
   // nay trả lời lần đầu vẫn là bắt đầu học nó.
-  const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id,result")
-    .eq("student_id", studentId).in("word_id", ids).lt("answered_at", dau).order("id"));
+  // ⚠️ Đọc hụt Ở ĐÂY nguy hơn: danh sách rỗng nghĩa là "chưa từng học từ nào
+  // trong nhóm này", nên MỌI từ hôm nay đều bị đếm là từ mới. Chia lô vì ids có
+  // thể lên tới hàng trăm từ trong một ngày ôn dồn.
+  const truoc = await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id,result")
+    .eq("student_id", studentId).in("word_id", lo).lt("answered_at", dau).order("id"),
+    "Không đếm được số từ mới hôm nay");
   const daBiet = new Set((truoc || []).filter(a => a.result !== "skipped").map(a => a.word_id));
   return ids.filter(id => !daBiet.has(id)).length;
 }
@@ -2418,18 +2759,25 @@ const FC_MODES = {
 // ⚠️ ĐỌC NGHIÊM: hàm này cho biết em có lượt flashcard đang dở không. Đọc hụt mà
 // coi như "không có" thì bấm học là tạo lượt mới, lượt dở bị bỏ lại vĩnh viễn.
 async function getFlashcardStatuses(studentId, setId) {
-  const { data, error } = await sb.from("study_sessions").select("*")
-    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "flashcard")
-    .order("created_at", { ascending: false }).limit(100);
-  if (error) throw new Error("Không tải được tiến độ flashcard: " + error.message);
+  // Cùng cách với getModeStatuses: bỏ .limit(100), tách "lượt đang dở" (ít dòng)
+  // khỏi "tổng số lượt xong" (chỉ ĐẾM, không tải dòng nào).
+  const cua = (cols, opt) => sb.from("study_sessions").select(cols, opt)
+    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "flashcard");
+  const modes = Object.keys(FC_MODES);
+  let dangDo, tongXong;
+  try {
+    [dangDo, tongXong] = await Promise.all([
+      fetchAllStrict(() => cua("*").eq("status", "in_progress")
+        .order("created_at", { ascending: false }).order("id")),
+      runPooled(modes, m => demDong(() =>
+        cua("id", { count: "exact", head: true }).eq("status", "completed").eq("mode", m)))
+    ]);
+  } catch (e) {
+    throw new Error("Không tải được tiến độ flashcard: " + (e?.message || e));
+  }
   const st = {};
-  Object.keys(FC_MODES).forEach(m => st[m] = { inProgress: null, completedTotal: 0 });
-  (data || []).forEach(s => {
-    const m = st[s.mode];
-    if (!m) return;
-    if (s.status === "in_progress" && !m.inProgress) m.inProgress = s;
-    if (s.status === "completed") m.completedTotal++;
-  });
+  modes.forEach((m, i) => st[m] = { inProgress: null, completedTotal: tongXong[i] });
+  (dangDo || []).forEach(s => { const m = st[s.mode]; if (m && !m.inProgress) m.inProgress = s; });
   return st;
 }
 
@@ -2516,7 +2864,7 @@ function ngayThuHaiTuanNay(d = new Date()) {
 // và trả lời đúng, cũng khớp truy vấn đầu — nhưng nó KHÔNG phải từ mới.
 async function demTuMoiTuanNay(studentId) {
   const moc = dauNgayVN(ngayThuHaiTuanNay());
-  const trongTuan = await fetchAll(() => sb.from("question_attempts").select("word_id")
+  const trongTuan = await fetchAllStrict(() => sb.from("question_attempts").select("word_id")
     .eq("student_id", studentId).eq("is_first_of_day", true).eq("result", "correct")
     .gte("answered_at", moc).order("word_id"));
   const ids = [...new Set((trongTuan || []).map(a => a.word_id).filter(Boolean))];
@@ -2525,13 +2873,13 @@ async function demTuMoiTuanNay(studentId) {
   // vài trăm từ một tuần, quá dài là máy chủ từ chối và fetchAll trả MẢNG RỖNG —
   // lúc đó mọi từ đều bị coi là mới và em bị nhắc oan. Đã gặp đúng lỗi này ở
   // getSetStats (08/2026).
+  // ⚠️ Và phải STRICT nữa: chia lô mà lô nào lỗi vẫn nuốt thì kết quả vẫn sai
+  // y như cũ, chỉ khác là sai ít hơn.
   const cu = new Set();
-  for (let i = 0; i < ids.length; i += 80) {
-    const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id")
-      .eq("student_id", studentId).lt("answered_at", moc)
-      .in("word_id", ids.slice(i, i + 80)).order("word_id"));
-    (truoc || []).forEach(a => cu.add(a.word_id));
-  }
+  (await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id")
+    .eq("student_id", studentId).lt("answered_at", moc)
+    .in("word_id", lo).order("word_id"),
+    "Không đếm được số từ mới trong tuần")).forEach(a => cu.add(a.word_id));
   return ids.filter(id => !cu.has(id)).length;
 }
 
@@ -2553,10 +2901,17 @@ async function ghiNgayRanh(studentId) {
   if (error && !/duplicate|unique|23505/i.test(error.code + error.message)) return false;
   return true;
 }
+// ⚠️ TRẢ VỀ CẢ CỜ "ĐỌC ĐỦ CHƯA".
+// PG chốt 21/08/2026: rớt mạng KHÔNG được cắt chuỗi ngày học của em. Mà bản cũ
+// đọc hụt là trả về tập RỖNG, nghĩa là mọi "ngày rảnh" biến mất và chuỗi 20 ngày
+// của em tụt về 1 — đúng cái phải tránh. Nay đọc hụt thì nói thẳng là chưa đủ,
+// để phía trên hiện dấu "—" thay vì một con số nhỏ hơn sự thật.
 async function layNgayRanh(studentId, tuNgay) {
-  const data = await fetchAll(() => sb.from("study_sessions").select("session_date")
+  const kq = await fetchAllCo(() => sb.from("study_sessions").select("session_date")
     .eq("student_id", studentId).eq("kind", "visit").gte("session_date", tuNgay).order("session_date"));
-  return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
+  const tap = new Set((kq.rows || []).map(r => String(r.session_date).slice(0, 10)));
+  tap.duDuLieu = kq.complete;
+  return tap;
 }
 
 // ============================================================
@@ -2587,8 +2942,13 @@ function xongBatBuoc(k, bk, status) {
   if (!w.length) return true;                       // không có từ nào thì không có việc
   // ⚠️ Còn từ KHÔNG DỰNG NỔI CÂU NÀO thì mục chưa xong, dù em đã làm hết phần
   // lành lặn. Tính là xong nghĩa là những từ đó biến mất khỏi việc học vĩnh viễn
-  // mà không ai biết. Sửa nội dung xong là mục tự xong bình thường trở lại.
-  if (status.thieu && status.thieu[k] && status.thieu[k].size) return false;
+  // mà không ai biết.
+  //
+  // ⚠️ ĐỌC bk.thieuNoiDung (đã SOI LẠI lúc dựng danh sách), KHÔNG đọc status.thieu
+  // (cờ đã ghi lúc tạo phiên). Thầy/cô bổ sung nghĩa xong là em học tiếp được
+  // NGAY TRONG NGÀY; đọc cờ cũ thì em bị chặn tới nửa đêm.
+  const thieu = (bk && bk.thieuNoiDung && bk.thieuNoiDung[k]) || (status.thieu && status.thieu[k]);
+  if (thieu && thieu.size) return false;
   const doneN = status.done[k] || 0;
 
   // ⚠️ MỤC QUÁ HẠN: xét doneN TRƯỚC, KHÔNG xét "đang làm dở".
@@ -2785,9 +3145,11 @@ async function ghiNgayXongFlow(studentId, soLieu) {
   return !e2;
 }
 async function layNgayXongFlow(studentId, tuNgay) {
-  const data = await fetchAll(() => sb.from("study_sessions").select("session_date")
+  const kq = await fetchAllCo(() => sb.from("study_sessions").select("session_date")
     .eq("student_id", studentId).eq("kind", "flow").gte("session_date", tuNgay).order("session_date"));
-  return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
+  const tap = new Set((kq.rows || []).map(r => String(r.session_date).slice(0, 10)));
+  tap.duDuLieu = kq.complete;
+  return tap;
 }
 
 async function getStudentActivity(studentId, nDays = 91) {
@@ -2796,13 +3158,16 @@ async function getStudentActivity(studentId, nDays = 91) {
   // ⚠️ Dấu "xong flow" KHÔNG bị giới hạn nDays: chuỗi 100-500 ngày phải đếm được
   // đủ. Đọc được vì bảng này mỗi em mỗi ngày đúng một dòng — cả năm cũng chỉ vài
   // trăm dòng, khác hẳn bảng câu trả lời (vài chục nghìn dòng mỗi em).
-  const [data, ngayRanh, ngayFlow] = await Promise.all([
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at,exercise_kind")
+  const [kqA, ngayRanh, ngayFlow] = await Promise.all([
+    fetchAllCo(() => sb.from("question_attempts").select("word_id,result,answered_at,exercise_kind")
       .eq("student_id", studentId).gte("answered_at", since)
       .order("answered_at", { ascending: false }).order("id")),
     layNgayRanh(studentId, tuNgay),
     layNgayXongFlow(studentId, "2000-01-01")
   ]);
+  // Đọc hụt bất kỳ nguồn nào là KHÔNG được phép nói ra một con số chuỗi.
+  const duDuLieu = kqA.complete && ngayRanh.duDuLieu !== false && ngayFlow.duDuLieu !== false;
+  const data = kqA.rows;
   const days = new Set(), byDay = {}, todayWords = new Set();
   const today = todayStr();
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -2848,7 +3213,11 @@ async function getStudentActivity(studentId, nDays = 91) {
     run = (prev && Math.round((cd - prev) / 864e5) === 1) ? run + 1 : 1;
     if (run > best) best = run;
   });
-  return { streak, bestStreak: best, todayCount,
+  // ⚠️ null CHỨ KHÔNG PHẢI 0. 0 nghĩa là "em đứt chuỗi rồi"; null nghĩa là
+  // "web chưa biết" — hai chuyện hoàn toàn khác nhau với một em đang giữ chuỗi.
+  return { streak: duDuLieu ? streak : null,
+           bestStreak: duDuLieu ? best : null,
+           duDuLieu, todayCount,
            todayWords: todayWords.size, todayWordIds: [...todayWords],
            byDay, ngayRanh, week: { total: t7, correct: c7 } };
 }
@@ -2862,7 +3231,12 @@ async function getSetStats(studentId, setIds) {
   const stats = {};
   setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0, doneOn: null });
   if (!setIds.length) return stats;
-  const words = await fetchAll(() => sb.from("vocab_words").select("id,set_id").in("set_id", setIds).order("id"));
+  // ⚠️ STRICT. Con số trên thẻ bộ từ KHÔNG chỉ để nhìn: nó là thứ nói với em
+  // "bộ này còn 30 từ chưa học → quá hạn". Đọc hụt là em bị đẩy đi học lại từ đã
+  // thuộc, hoặc ngược lại tưởng đã xong. Chia lô vì PG có thể giao rất nhiều bộ.
+  const words = await docTheoLo(setIds, lo => sb.from("vocab_words")
+    .select("id,set_id").in("set_id", lo).order("id"),
+    "Không tải được danh sách từ của các bộ");
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;
@@ -2883,9 +3257,9 @@ async function getSetStats(studentId, setIds) {
     // nhận undefined → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là
     // ĐÃ HỌC XONG. Thẻ bộ từ báo "xong hết" trong khi bài ôn vẫn ép em học chúng
     // mỗi ngày — hai màn hình nói ngược nhau về cùng một từ.
-    fetchAll(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han")
+    fetchAllStrict(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han")
       .eq("student_id", studentId).order("id")),
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at")
+    fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
       .order("answered_at", { ascending: false }).order("id"))
   ]);
@@ -2960,16 +3334,19 @@ async function loadMyProgress(student) {
   const [words, srs, atts, marks] = await Promise.all([
     // Lấy kèm nghĩa ĐẦU TIÊN để trang Tiến độ hiện được nghĩa ngắn cạnh mỗi từ
     // (không lấy đồng nghĩa/ví dụ cho nhẹ — trang này chỉ cần nhắc nghĩa là đủ).
-    fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
-      .in("set_id", setIds).order("term").order("id")),
-    fetchAll(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
+    // ⚠️ STRICT. Trang Tiến độ là chỗ em tự đánh giá mình. Đọc hụt là ô "Từ đã
+    // thuộc" tụt xuống mà không có lời giải thích nào — em tưởng mình quên hết.
+    docTheoLo(setIds, lo => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
+      .in("set_id", lo).order("term").order("id"),
+      "Không tải được danh sách từ"),
+    fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
     // Loại lượt chơi game: trả lời vội khi chạy đua không phản ánh đúng mức nhớ,
     // tính vào đây sẽ làm tụt oan tỷ lệ đúng và mức thuộc của từ.
     // answered_at lấy thêm để tính nhịp học tuần này so với tuần trước
     // (xem nhipHocTheoTuan) — không phải thêm truy vấn mới, chỉ thêm một cột.
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at").eq("student_id", student.id)
+    fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at").eq("student_id", student.id)
       .or("exercise_kind.neq.game,exercise_kind.is.null").order("answered_at", { ascending: false }).order("id")),
-    fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
+    fetchAllStrict(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
   ]);
   const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
   const markSet = new Set((marks || []).map(m => m.word_id));
@@ -3196,13 +3573,17 @@ function chiaTheoDang(w, dang) {
 // ra một từ không tồn tại — nhìn phát biết sai ngay, còn tệ hơn cả lỗi ban đầu.
 // Không đủ động từ trong bộ thì phần còn lại để nguyên dạng gốc, đúng như PG chốt
 // ("nếu không tốt nhất là cho bản từ gốc hết").
+// ⚠️ TRẢ VỀ NHIỀU HƠN SỐ CẦN. Bên gọi còn phải LỌC TRÙNG (cùng một từ có thể nằm
+// ở hai bộ), nên cắt đúng 3 ở đây là nhiều khi chỉ còn 2 phương án khác nhau và
+// cả câu bị bỏ. Lấy dư 12 cái cho bên gọi chọn.
 function nhieuCungDang(w, allWords, dang) {
   const khac = shuffle((allWords || []).filter(x => x.id !== w.id));
-  if (dang === "goc" || dang === "khac") return khac.map(x => x.term).slice(0, 3);
+  const LAY = 12;
+  if (dang === "goc" || dang === "khac") return khac.map(x => x.term).slice(0, LAY);
   const laDongTu = x => (x.word_senses || [])
     .some(se => /^v/i.test(String(se.part_of_speech || "").trim()));
   return [...khac.filter(laDongTu).map(x => chiaTheoDang(x.term, dang)),
-          ...khac.filter(x => !laDongTu(x)).map(x => x.term)].slice(0, 3);
+          ...khac.filter(x => !laDongTu(x)).map(x => x.term)].slice(0, LAY);
 }
 
 function inflectForms(word) {
@@ -3229,10 +3610,17 @@ function inflectForms(word) {
   else if (w.endsWith("e") && !w.endsWith("ee") && !w.endsWith("oe") && !w.endsWith("ye")) add(w.slice(0, -1) + "ing");
   else add(w + "ing");
   if (_isCVC(w)) add(w + last + "ing");
-  // so sánh hơn/nhất (tính từ)
-  if (w.endsWith("e")) { add(w + "r"); add(w + "st"); }
-  else if (/[^aeiou]y$/.test(w)) { add(w.slice(0, -1) + "ier"); add(w.slice(0, -1) + "iest"); }
-  else { add(w + "er"); add(w + "est"); if (_isCVC(w)) { add(w + last + "er"); add(w + last + "est"); } }
+  // ⚠️ KHÔNG SINH DẠNG SO SÁNH (-er / -est) NỮA.
+  //
+  // Đuôi -er/-est chỉ đúng với TÍNH TỪ NGẮN, mà ở đây ta không biết loại từ. Sinh
+  // bừa thì "corn" đẻ ra "corner", "cove" đẻ ra "cover", "adapt" đẻ ra "adapter",
+  // "teach" đẻ ra "teacher" — toàn những TỪ VỰNG KHÁC HẲN NGHĨA. Hậu quả thật:
+  // thầy/cô đánh dấu **corner** trong một câu, kho từ không có "corner" nhưng có
+  // "corn", và câu hỏi đó bị gắn nhầm sang "corn" mà không ai biết.
+  //
+  // Đánh đổi đã cân nhắc: câu ví dụ có dạng so sánh ("bigger") sẽ không tự gán
+  // được từ, thầy/cô chọn tay ở ô bên cạnh — mất một cú bấm. Còn gán nhầm thì
+  // hỏng nội dung âm thầm. Một cú bấm rẻ hơn nhiều.
   return set;
 }
 function lemmaOf(word) {
@@ -3244,9 +3632,10 @@ function lemmaOf(word) {
     if (w.endsWith("ied")) return w.slice(0, -3) + "y";
     if (w.endsWith("ves")) return w.slice(0, -3) + "f";
     if (w.endsWith("ing")) return w.slice(0, -3);
-    if (w.endsWith("est")) return w.slice(0, -3);
+    // ⚠️ Bỏ hai luật cắt "-est" và "-er" — cùng lý do đã ghi ở inflectForms:
+    // "corner" bị rút thành "corn", "cover" thành "cove". Đó là từ khác, không
+    // phải dạng chia.
     if (w.endsWith("ed")) return w.slice(0, -2);
-    if (w.endsWith("er")) return w.slice(0, -2);
     if (w.endsWith("es")) return w.slice(0, -2);
     if (w.endsWith("s")) return w.slice(0, -1);
   }
@@ -3270,11 +3659,14 @@ async function activitySeries(studentIds, nDays) {
   const days = [];
   for (let i = nDays - 1; i >= 0; i--) days.push(addDaysStr(-i));
   const since = dauNgayVN(days[0]);
-  const data = await fetchAll(() => {
+  // ⚠️ Biểu đồ đọc hụt thì cột THẤP ĐI chứ không biến mất — nhìn như em lười
+  // hẳn đi mấy hôm. Trả kèm cờ để chỗ vẽ nói rõ "chưa tải đủ" thay vì vẽ bừa.
+  const kqD = await fetchAllCo(() => {
     let q = sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since);
     q = Array.isArray(studentIds) ? q.in("student_id", studentIds) : q.eq("student_id", studentIds);
     return q.order("id");
   });
+  const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
   // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
   const ranhSet = Array.isArray(studentIds) ? new Set() : await layNgayRanh(studentIds, days[0]);
@@ -3286,6 +3678,8 @@ async function activitySeries(studentIds, nDays) {
   });
   return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]),
            acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null),
+           duDuLieu: kqD.complete && ranhSet.duDuLieu !== false,
+           loiDoc: kqD.complete ? null : kqD.error,
            // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn
            ranh: days.map(d => ranhSet.has(d) && !cnt[d]) };
 }
@@ -3344,8 +3738,24 @@ async function drawActivity(elId, key) {
     el.innerHTML = actPills(elId, key) + actEmpty("👥", st.opts.emptyNoOne || "Chưa có học sinh nào.");
     return;
   }
-  const ser = await activitySeries(st.ids, r.days);
+  let ser;
+  try { ser = await activitySeries(st.ids, r.days); }
+  catch (e) {
+    if (_actState[elId] !== st) return;
+    el.innerHTML = actPills(elId, key) + actEmpty("📡", "Chưa tải được biểu đồ — " + (e?.message || e));
+    return;
+  }
   if (_actState[elId] !== st) return;                 // đã đổi sang chỗ khác trong lúc chờ
+  // ⚠️ ĐỌC HỤT KHÔNG PHẢI LÀ "KHÔNG HỌC GÌ".
+  // Bản cũ đọc thiếu là cột thấp đi hoặc mất hẳn, và dòng chữ ghi thẳng "Không có
+  // hoạt động nào" — PG nhìn vào tưởng em bỏ học cả tuần, trong khi em vẫn học
+  // đều. Một biểu đồ SAI tệ hơn hẳn một biểu đồ chưa vẽ được.
+  if (ser.duDuLieu === false) {
+    el.innerHTML = actPills(elId, key) + actEmpty("📡",
+      "Chưa tải đủ dữ liệu nên chưa vẽ biểu đồ — vẽ thiếu sẽ nhìn như học ít đi. "
+      + (ser.loiDoc || ""));
+    return;
+  }
   if (!ser.count.some(c => c > 0)) {
     el.innerHTML = actPills(elId, key) +
       actEmpty("📊", st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);

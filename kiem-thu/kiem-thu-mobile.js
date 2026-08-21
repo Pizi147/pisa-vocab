@@ -88,6 +88,14 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // máy chủ nội bộ: trang chỉ chạy qua http://, không chạy bằng file:// (mục 4.8)
   const server = http.createServer((req, res) => {
     const p = path.join(APP, decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, ""));
+    // ⚠️ js/config.js CHỨA KHOÁ SUPABASE nên cố tình KHÔNG đưa lên GitHub.
+    // Máy PG có, máy chạy tự động thì không. Phép thử tự cấp APP_CONFIG giả (xem
+    // biến GIA), nên trả về một file rỗng là đủ — trả 404 thì trang tưởng thiếu
+    // cấu hình thật và hiện màn hình báo lỗi thay vì hiện bài.
+    if (p === path.join(APP, "js", "config.js") && !fs.existsSync(p)) {
+      res.writeHead(200, { "Content-Type": "text/javascript" });
+      return res.end("");
+    }
     if (!p.startsWith(APP) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) {
       res.writeHead(404); return res.end("khong co");
     }
@@ -99,15 +107,28 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
 
   // Tìm Chromium có sẵn trong máy. Số hiệu bản (chromium-1194) đổi theo thời
   // gian nên phải dò bằng glob, đừng ghi cứng đường dẫn.
+  // ⚠️ PHẢI DÒ NHIỀU CHỖ, không chỉ một.
+  // Máy này để Chromium ở /opt/pw-browsers, nhưng máy chạy tự động của GitHub thì
+  // không có thư mục đó — nó có sẵn Google Chrome ở /usr/bin. Chỉ dò một chỗ là bộ
+  // phép thử trình duyệt lặng lẽ không chạy được (đã dính đúng lỗi này 21/08/2026).
   const timChrome = () => {
+    // 1. ai gọi chỉ định thẳng thì nghe theo
+    if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH))
+      return process.env.CHROME_PATH;
+    // 2. bản Chromium do Playwright tải về
     const goc = "/opt/pw-browsers";
-    if (!fs.existsSync(goc)) return null;
-    for (const d of fs.readdirSync(goc)) {
-      for (const duoi of ["chrome-linux/chrome", "chrome-linux/headless_shell"]) {
-        const p = path.join(goc, d, duoi);
-        if (fs.existsSync(p)) return p;
+    if (fs.existsSync(goc)) {
+      for (const d of fs.readdirSync(goc)) {
+        for (const duoi of ["chrome-linux/chrome", "chrome-linux/headless_shell"]) {
+          const p = path.join(goc, d, duoi);
+          if (fs.existsSync(p)) return p;
+        }
       }
     }
+    // 3. trình duyệt cài sẵn trong máy
+    for (const p of ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+                     "/usr/bin/chromium", "/usr/bin/chromium-browser"])
+      if (fs.existsSync(p)) return p;
     return null;
   };
   let browser;
@@ -866,7 +887,16 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const loiJs = [];
     pL.on("pageerror", e => loiJs.push(String(e.message).slice(0, 140)));
     await pL.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
-    await pL.waitForTimeout(1500);
+    // ⚠️ CHỜ TỚI KHI CÓ, ĐỪNG NGỦ ĐẾM GIỜ.
+    // Bản cũ ngủ cứng 1,5 giây rồi mới nhìn màn hình. Máy tôi kịp, máy chạy tự
+    // động của GitHub chậm hơn nên chưa kịp — phép thử đỏ mà code chẳng sai gì.
+    // Ngủ đếm giờ còn nguy theo chiều ngược lại: một hôm nào đó web hiện chậm
+    // hơn thật thì phép thử vẫn xanh vì đã ngủ đủ lâu.
+    // Nay chờ tối đa 15 giây, có dòng báo lỗi là đi tiếp ngay.
+    await pL.waitForFunction(
+      () => /Không tải được|chưa tải|thử lại|Thử lại|mạng/i.test(document.body.innerText),
+      null, { timeout: 15000 }
+    ).catch(() => {});          // hết giờ vẫn không có → để phần kiểm tra dưới báo đỏ
     const man = await pL.evaluate(() => document.body.innerText);
     const khoe = /Không tải được|chưa tải|thử lại|Thử lại|mạng/i.test(man);
     const noiDoi = /không có gì|Xong hết|đã hoàn thành|Chúc mừng/i.test(man)

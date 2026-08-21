@@ -1,0 +1,77 @@
+# ============================================================
+# CHẠY TOÀN BỘ PHÉP THỬ MỖI LẦN ĐẨY CODE LÊN
+# ============================================================
+# ⚠️ CỐ TÌNH KHÔNG CÓ ĐƯỜNG "BỎ QUA".
+#
+# Hai bộ phép thử nặng nhất — Postgres thật và trình duyệt thật — đều có thể tự
+# bỏ qua khi chạy ở máy PG (không phải ai cũng cài sẵn Postgres). Ở ĐÂY thì
+# không: REQUIRE_SQL=1 và REQUIRE_BROWSER=1 bắt chúng BÁO HỎNG nếu không khởi
+# động được. Nếu không, một ngày nào đó Postgres không dựng lên được và mọi lần
+# chạy đều xanh trong khi thật ra chẳng kiểm tra gì cả — đúng kiểu lỗi nguy nhất:
+# im lặng và trông như bình thường.
+name: Kiểm thử
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ⚠️ PHẢI KHỚP VỚI package.json > engines.node.
+      # Thư viện phép thử (undici, whatwg-url) cần Node 22 trở lên. Ghi 20 ở đây
+      # là bộ phép thử nổ ngay dòng đầu — đã dính đúng lỗi này 21/08/2026.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: "package.json"
+
+      - name: Cài PostgreSQL (cho bộ phép thử SQL)
+        # Không ghi cứng số phiên bản vào đường dẫn — apt đổi bản theo thời gian
+        # và ghi cứng là một hôm nào đó bước này im lặng hỏng. kiem-thu-sql.js tự
+        # dò trong /usr/lib/postgresql/*/bin rồi.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-contrib
+
+      - name: Xác nhận có Chromium (bộ phép thử trình duyệt cần)
+        # Máy chạy tự động của GitHub có sẵn Google Chrome. Kiểm tra thẳng ở đây
+        # để nếu một hôm nào đó nó biến mất thì hỏng NGAY VÀ RÕ, chứ không phải
+        # lặng lẽ bỏ qua cả bộ phép thử trình duyệt.
+        run: |
+          for p in /usr/bin/google-chrome /usr/bin/google-chrome-stable \
+                   /usr/bin/chromium /usr/bin/chromium-browser; do
+            if [ -x "$p" ]; then echo "CHROME_PATH=$p" >> "$GITHUB_ENV"; echo "dùng $p"; exit 0; fi
+          done
+          echo "::error::Máy chạy không có Chrome/Chromium — bộ phép thử trình duyệt sẽ không chạy được."
+          exit 1
+
+      - name: Cài thư viện
+        run: npm --prefix kiem-thu ci || npm --prefix kiem-thu install
+
+      - name: Phép thử logic (jsdom)
+        run: npm run test:logic
+
+      - name: Phép thử SQL trên PostgreSQL thật
+        run: npm run test:sql:ci
+
+      - name: Phép thử trình duyệt thật (Chromium)
+        run: npm run test:mobile:ci
+
+      - name: Số cache trong service-worker phải TĂNG so với nhánh chính
+        # Quên tăng số cache là các em mở web vẫn thấy bản CŨ, và mọi thứ vừa sửa
+        # coi như chưa sửa. Đây là lỗi đã gặp thật, nên để máy canh hộ.
+        if: github.event_name == 'pull_request'
+        run: |
+          moi=$(grep -oE 'vocab-shell-v[0-9]+' vocab-app/service-worker.js | grep -oE '[0-9]+')
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          cu=$(git show "origin/${{ github.base_ref }}:vocab-app/service-worker.js" \
+               | grep -oE 'vocab-shell-v[0-9]+' | grep -oE '[0-9]+')
+          echo "cache nhánh chính = v$cu · nhánh này = v$moi"
+          if [ "$moi" -le "$cu" ]; then
+            echo "::error::Chưa tăng số cache trong vocab-app/service-worker.js (đang v$moi, nhánh chính đã v$cu). Các em sẽ vẫn thấy bản cũ."
+            exit 1
+          fi
