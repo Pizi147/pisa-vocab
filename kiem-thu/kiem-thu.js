@@ -466,8 +466,15 @@ const sbMock = {
 function loadPage(file) {
   let html = fs.readFileSync(path.join(APP, file), "utf8");
   html = html.replace(/<script[^>]*src="https?:\/\/[^"]*"[^>]*><\/script>/g, "");   // bỏ CDN
-  html = html.replace(/<script[^>]*src="(js\/[^"]+)"[^>]*><\/script>/g, (_, p) =>
-    `<script>${fs.readFileSync(path.join(APP, p), "utf8")}</script>`);
+  html = html.replace(/<script[^>]*src="(js\/[^"]+)"[^>]*><\/script>/g, (_, p) => {
+    // ⚠️ js/config.js CHỨA KHOÁ SUPABASE nên cố tình KHÔNG đưa lên GitHub.
+    // Máy PG có file đó, máy chạy tự động thì không. Phép thử vốn đã tự cấp
+    // APP_CONFIG giả ở beforeParse bên dưới, nên nó chỉ cần file CÓ MẶT chứ
+    // không cần nội dung. Thiếu thì nội tuyến một script rỗng, đừng nổ.
+    const duong = path.join(APP, p);
+    if (!fs.existsSync(duong)) return "<script></script>";
+    return `<script>${fs.readFileSync(duong, "utf8")}</script>`;
+  });
   html = html.replace(/<script>if\("serviceWorker"[\s\S]*?<\/script>/g, "");         // bỏ service worker
 
   const errs = [];

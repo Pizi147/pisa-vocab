@@ -88,6 +88,14 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // máy chủ nội bộ: trang chỉ chạy qua http://, không chạy bằng file:// (mục 4.8)
   const server = http.createServer((req, res) => {
     const p = path.join(APP, decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, ""));
+    // ⚠️ js/config.js CHỨA KHOÁ SUPABASE nên cố tình KHÔNG đưa lên GitHub.
+    // Máy PG có, máy chạy tự động thì không. Phép thử tự cấp APP_CONFIG giả (xem
+    // biến GIA), nên trả về một file rỗng là đủ — trả 404 thì trang tưởng thiếu
+    // cấu hình thật và hiện màn hình báo lỗi thay vì hiện bài.
+    if (p === path.join(APP, "js", "config.js") && !fs.existsSync(p)) {
+      res.writeHead(200, { "Content-Type": "text/javascript" });
+      return res.end("");
+    }
     if (!p.startsWith(APP) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) {
       res.writeHead(404); return res.end("khong co");
     }
