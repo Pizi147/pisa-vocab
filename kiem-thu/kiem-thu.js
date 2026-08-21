@@ -118,9 +118,24 @@ const MAX_IN = 300;
 // Nhớ trả lại giá trị cũ trong finally, nếu không các phép thử sau sẽ hỏng theo.
 const LOI_DOC = {};
 const LOI_GHI = {};
+// Cột chỉ xuất hiện SAU khi chạy migration tương ứng. Trước đó kho thật từ chối.
+//   idem_key trên question_attempts ← V14
+function cotChuaCo(table, row) {
+  if (table === "question_attempts" && RPC_VER < 14 && row && "idem_key" in row)
+    return "idem_key";
+  return null;
+}
+// ⚠️ `bo: n` = CHO QUA n lượt ghi đầu rồi mới hỏng.
+//
+// Cần để dựng đúng những cảnh chỉ xảy ra ở lượt ghi THỨ HAI. Ví dụ: lượt đầu ngày
+// đụng ràng buộc chống trùng (lỗi 23505 thật) rồi code mới ghi tiếp lượt 2 — nếu
+// tiêm lỗi cho MỌI lượt ghi thì lượt đầu đã hỏng, code không bao giờ đi tới nhánh
+// cần kiểm tra, và phép thử hoá ra kiểm tra một đường khác hẳn.
 function hongKhi(table, loai) {
   const x = LOI_GHI[table];
-  return !!x && (!x.chi || x.chi === loai);
+  if (!x || (x.chi && x.chi !== loai)) return false;
+  if (x.bo > 0) { x.bo--; return false; }
+  return true;
 }
 
 // Cắt một dòng xuống đúng những cột mà select() xin. Phần lồng nhau (dạng
@@ -219,6 +234,14 @@ function makeQuery(table) {
     single() { canSelect("single"); this._single = 1; return this; },
     maybeSingle() { canSelect("maybeSingle"); this._single = 2; return this; },
     insert(v) { daChonCot = true; const arr = Array.isArray(v) ? v : [v];
+      // ⚠️ KHO THẬT TỪ CHỐI CỘT KHÔNG TỒN TẠI.
+      // PostgREST trả PGRST204 khi ghi vào một cột chưa có. Kho giả trước đây nhận
+      // bừa mọi cột, nên phép thử "chưa chạy V14 thì em vẫn học được" xanh oan —
+      // trong khi kho thật sẽ từ chối cả lượt ghi và em không làm bài được.
+      const thieu = arr.map(r => cotChuaCo(table, r)).find(Boolean);
+      if (thieu) { rows = []; this._dupErr = { code: "PGRST204",
+        message: `Could not find the '${thieu}' column of '${table}' in the schema cache` };
+        return this; }
       if (hongKhi(table, "insert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       // ⚠️ MÔ PHỎNG ĐÚNG CÁC RÀNG BUỘC CHỐNG TRÙNG CỦA KHO THẬT.
       //
@@ -358,7 +381,11 @@ let QCOUNT = 0;
 // thật của PG lúc này. Nhờ vậy toàn bộ phép thử cũ chạy trên ĐƯỜNG LUI, và ta biết
 // chắc đường lui vẫn hoạt động. Phép thử nào cần đường mới thì bật RPC_BAT lên.
 let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi nguyên khối
-// Phiên bản hàm trên máy chủ: 13 = đã chạy V13 · 12 = còn hàm cũ (bỏ sót recover_stage)
+// Phiên bản hàm trên máy chủ:
+//   12 = hàm cũ, bỏ sót recover_stage
+//   13 = đã chạy V13
+//   14 = đã chạy V14 — nhận thêm tham số p_idem (chống ghi trùng) và TỰ ĐẾM số
+//        câu đã ghi trước khi cho một buổi là XONG
 let RPC_VER = 13;
 const RPC_GOI = [];           // ghi lại các lần gọi để phép thử soi
 const sbMock = {
@@ -372,7 +399,21 @@ const sbMock = {
     if (ten === "phien_ban_ghi_luot") return { data: RPC_VER, error: null };
     if (ten !== "ghi_luot_tra_loi")
       return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+    // ⚠️ Hàm V13 chỉ có 9 tham số. Gửi p_idem cho nó thì PostgREST không khớp được
+    // chữ ký nào và trả về "không tìm thấy hàm" — đúng như kho thật. Thiếu chỗ này
+    // thì phép thử "chưa chạy V14 vẫn học được" xanh oan.
+    if (RPC_VER < 14 && args && "p_idem" in args)
+      return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten}(p_done, p_idem, p_kind, ...) in the schema cache` } };
+    // ---- V14: gửi lại đúng mã lượt thì KHÔNG ghi thêm dòng ----
+    if (RPC_VER >= 14 && args.p_idem) {
+      const cu = DB.question_attempts.find(a2 => String(a2.student_id) === String(args.p_student)
+        && a2.idem_key === args.p_idem);
+      if (cu) return { data: { first_of_day: !!cu.is_first_of_day, persisted: true,
+                               trung_lap: true, v: 14 }, error: null };
+    }
     // Mô phỏng hàm SQL: ghi câu trả lời + bậc từ + tiến độ phiên, NGUYÊN KHỐI.
+    let duCau = true;
     const ngay = new Date().toISOString().slice(0, 10);
     const daCo = DB.question_attempts.some(a => String(a.student_id) === String(args.p_student)
       && String(a.word_id) === String(args.p_word) && a.is_first_of_day === true
@@ -381,7 +422,8 @@ const sbMock = {
     DB.question_attempts.push({ id: "rpc" + DB.question_attempts.length,
       student_id: args.p_student, word_id: args.p_word, question_id: args.p_question,
       session_id: args.p_session, exercise_kind: args.p_kind, result: args.p_result,
-      is_first_of_day: dau, answered_at: new Date().toISOString() });
+      is_first_of_day: dau, answered_at: new Date().toISOString(),
+      idem_key: RPC_VER >= 14 ? (args.p_idem || null) : undefined });
     if (dau && args.p_srs) {
       // Hàm V12 KHÔNG có cột recover_stage trong lệnh ghi — bỏ nó ra để phép thử
       // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
@@ -397,13 +439,24 @@ const sbMock = {
       const ss = DB.study_sessions.find(x => String(x.id) === String(args.p_session));
       if (!ss) return { data: null, error: { code: "P0001", message: "Không tìm thấy phiên làm bài" } };
       ss.current_index = Math.max(ss.current_index || 0, args.p_next_index);
+      // ⚠️ V14: "XONG" phải TỰ ĐẾM số câu đã ghi được, không tin con số máy em gửi.
+      // Vài lượt ghi hụt giữa buổi mà vẫn đóng phiên là em nhận lời chúc mừng cho
+      // một buổi chưa làm xong, và chuỗi ngày học được cộng oan.
+      if (RPC_VER >= 14 && args.p_done) {
+        const soCau = (ss.question_order || []).length;
+        const daTL = new Set(DB.question_attempts
+          .filter(a2 => String(a2.session_id) === String(args.p_session))
+          .map(a2 => String(a2.question_id || a2.word_id))).size;
+        duCau = soCau === 0 || daTL >= soCau;
+      }
       // V13: completed/abandoned là trạng thái CUỐI. V12 ghi đè vô điều kiện.
       if (RPC_VER >= 13) {
         if (ss.status !== "completed" && ss.status !== "abandoned")
-          ss.status = args.p_done ? "completed" : "in_progress";
+          ss.status = (args.p_done && duCau) ? "completed" : "in_progress";
       } else ss.status = args.p_done ? "completed" : "in_progress";
     }
-    return { data: { first_of_day: dau, persisted: true, v: RPC_VER }, error: null };
+    return { data: { first_of_day: dau, persisted: true, trung_lap: false,
+                     du_cau: duCau, v: RPC_VER }, error: null };
   }
 };
 
@@ -4331,6 +4384,137 @@ HARD.unref && HARD.unref();
     }
   });
 
+  await check("bấm lại vì mạng treo: KHÔNG được ghi thành hai lượt trả lời", async () => {
+    // Chuyện thật: em bấm đáp án, vòng quay chờ mãi, em bấm lại. Lượt đầu THẬT RA
+    // đã tới máy chủ, chỉ là câu trả lời về không tới máy em. Không có mã lượt thì
+    // kho có hai dòng cho một lần bấm — độ chính xác của buổi tụt/lên oan, và số
+    // câu đã làm nhiều hơn số câu thật.
+    const truocA = DB.question_attempts.length, truocS = DB.study_sessions.length;
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    RPC_BAT = true; RPC_VER = 14;
+    DB.study_sessions.push({ id: "ph_idem", student_id: "sIdem", kind: "daily_review",
+      question_order: [{ word_id: "w1" }, { word_id: "w2" }], current_index: 0,
+      status: "in_progress", session_date: ds(0) });
+    try {
+      const r = await S.win.eval(`(async function(){
+        _coHamGhiKhoi = null; _coCotMaLuot = null;
+        const s = { id: "ph_idem", current_index: 0, status: "in_progress",
+                    question_order: [{ word_id: "w1" }, { word_id: "w2" }] };
+        const it = { word_id: "w1", question_id: null, kind: "mcq" };
+        // lần bấm 1 — thành công, nhưng ta giả vờ như em KHÔNG thấy kết quả
+        await submitAnswer("sIdem", { ...s }, it, "correct");
+        // lần bấm 2 — cùng câu, cùng vị trí (vị trí chỉ nhích sau khi em thấy kết quả)
+        await submitAnswer("sIdem", { ...s }, it, "correct");
+        return "xong";
+      })()`);
+      const dem = DB.question_attempts.filter(a => String(a.student_id) === "sIdem").length;
+      if (dem !== 1) return `một lần bấm ghi ra ${dem} dòng câu trả lời (đúng ra 1)`;
+      return true;
+    } finally {
+      RPC_BAT = cuBat; RPC_VER = cuVer;
+      DB.question_attempts.length = truocA; DB.study_sessions.length = truocS;
+    }
+  });
+
+  await check("hai câu KHÁC NHAU vẫn ghi thành hai lượt (không chặn nhầm)", async () => {
+    // Chốt chặn ngược lại: mã lượt mà đặt sai (vd chỉ theo buổi) thì câu thứ hai
+    // trong cùng buổi bị coi là "gửi lại" và KHÔNG được ghi — em làm 20 câu mà kho
+    // chỉ có 1. Lỗi này còn nặng hơn lỗi ghi trùng.
+    const truocA = DB.question_attempts.length, truocS = DB.study_sessions.length;
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    RPC_BAT = true; RPC_VER = 14;
+    DB.study_sessions.push({ id: "ph_khac", student_id: "sKhac", kind: "daily_review",
+      question_order: [{ word_id: "w1" }, { word_id: "w2" }], current_index: 0,
+      status: "in_progress", session_date: ds(0) });
+    try {
+      await S.win.eval(`(async function(){
+        _coHamGhiKhoi = null; _coCotMaLuot = null;
+        const qo = [{ word_id: "w1" }, { word_id: "w2" }];
+        await submitAnswer("sKhac", { id: "ph_khac", current_index: 0,
+          status: "in_progress", question_order: qo },
+          { word_id: "w1", question_id: null, kind: "mcq" }, "correct");
+        await submitAnswer("sKhac", { id: "ph_khac", current_index: 1,
+          status: "in_progress", question_order: qo },
+          { word_id: "w2", question_id: null, kind: "mcq" }, "correct");
+        return "xong";
+      })()`);
+      const dem = DB.question_attempts.filter(a => String(a.student_id) === "sKhac").length;
+      if (dem !== 2) return `hai câu khác nhau chỉ ghi được ${dem} dòng (đúng ra 2)`;
+      return true;
+    } finally {
+      RPC_BAT = cuBat; RPC_VER = cuVer;
+      DB.question_attempts.length = truocA; DB.study_sessions.length = truocS;
+    }
+  });
+
+  await check("nối từ dở dang: tải lại trang rồi làm tiếp KHÔNG ghi trùng từ đã xong", async () => {
+    // Chuyện thật: câu nối từ có 5 từ. Ghi tới từ thứ 3 thì rớt mạng. Em tải lại
+    // trang và nối lại cả nhóm. Bản cũ nhớ "đã ghi từ nào" trong BỘ NHỚ MÁY, mà
+    // tải lại là mất sạch — nên hai từ đầu bị ghi lần thứ hai, thành hai lượt trả
+    // lời cho một lần nối. Nay mã lượt do (buổi, vị trí, từ) sinh ra, mà vị trí
+    // chỉ nhích lên sau khi ghi xong CẢ NHÓM — nên tải lại vẫn ra đúng mã cũ.
+    const truocA = DB.question_attempts.length, truocS = DB.study_sessions.length;
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    RPC_BAT = true; RPC_VER = 14;
+    DB.study_sessions.push({ id: "ph_noi", student_id: "sNoi", kind: "daily_review",
+      question_order: [{ kind: "matching_meaning" }], current_index: 0,
+      status: "in_progress", session_date: ds(0) });
+    try {
+      await S.win.eval(`(async function(){
+        _coHamGhiKhoi = null; _coCotMaLuot = null;
+        const nhom = [{ word_id: "w1", term: "a" }, { word_id: "w2", term: "b" }];
+        const s = () => ({ id: "ph_noi", current_index: 0, status: "in_progress",
+                           question_order: [{ kind: "matching_meaning" }] });
+        // lần 1 — item MỚI TINH, chưa nhớ gì (đúng như sau khi tải lại trang)
+        await submitMatchingGroup("sNoi", s(),
+          { kind: "matching_meaning", group: nhom },
+          { w1: "correct", w2: "correct" });
+        // lần 2 — em tải lại trang rồi nối lại cả nhóm: item lại là đồ MỚI
+        await submitMatchingGroup("sNoi", s(),
+          { kind: "matching_meaning", group: nhom },
+          { w1: "correct", w2: "correct" });
+        return "xong";
+      })()`);
+      const dem = DB.question_attempts.filter(a => String(a.student_id) === "sNoi").length;
+      if (dem !== 2) return `nhóm 2 từ ghi ra ${dem} dòng sau khi làm lại (đúng ra 2)`;
+      return true;
+    } finally {
+      RPC_BAT = cuBat; RPC_VER = cuVer;
+      DB.question_attempts.length = truocA; DB.study_sessions.length = truocS;
+    }
+  });
+
+  await check("CHƯA chạy V14 thì em vẫn học bình thường (chỉ là chưa chống trùng)", async () => {
+    // ⚠️ Bắt buộc phải có. Hàm V13 chỉ nhận 9 tham số; gửi thêm mã lượt cho nó là
+    // PostgREST không khớp được chữ ký và trả "không tìm thấy hàm". Nếu web không
+    // biết lùi thì đúng vào lúc PG chưa kịp chạy V14, MỌI lượt trả lời của MỌI em
+    // đều hỏng — hỏng nặng hơn hẳn cái lỗi mà V14 sinh ra để sửa.
+    const truocA = DB.question_attempts.length, truocS = DB.study_sessions.length;
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    RPC_BAT = true; RPC_VER = 13;                 // máy chủ CHƯA chạy V14
+    DB.study_sessions.push({ id: "ph_v13", student_id: "sV13", kind: "daily_review",
+      question_order: [{ word_id: "w1" }], current_index: 0,
+      status: "in_progress", session_date: ds(0) });
+    try {
+      const r = await S.win.eval(`(async function(){
+        _coHamGhiKhoi = null; _coCotMaLuot = null;
+        try {
+          await submitAnswer("sV13", { id: "ph_v13", current_index: 0,
+            status: "in_progress", question_order: [{ word_id: "w1" }] },
+            { word_id: "w1", question_id: null, kind: "mcq" }, "correct");
+          return "ok";
+        } catch (e) { return "NEM: " + (e && e.message); }
+      })()`);
+      if (r !== "ok") return "chưa chạy V14 là em không làm bài được: " + r;
+      const dem = DB.question_attempts.filter(a => String(a.student_id) === "sV13").length;
+      if (dem !== 1) return `ghi ra ${dem} dòng (đúng ra 1)`;
+      return true;
+    } finally {
+      RPC_BAT = cuBat; RPC_VER = cuVer;
+      DB.question_attempts.length = truocA; DB.study_sessions.length = truocS;
+    }
+  });
+
   await check("vá lượt đầu ngày: phải chạy được cả khi từ CHƯA CÓ dòng srs", async () => {
     // Điều kiện cũ có `stCu &&`, nên nhánh vá KHÔNG BAO GIỜ chạy cho đúng những từ
     // hỏng nặng nhất: từ em học lần đầu, ghi được câu trả lời rồi rớt mạng đúng lúc
@@ -5960,12 +6144,44 @@ HARD.unref && HARD.unref();
     return true;
   });
 
-  check("ghi câu trả lời lượt 2-3 hỏng cũng phải NÉM LỖI", () => {
-    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
-    const m2 = eng.match(/is_first_of_day: false \}\)[\s\S]{0,300}/);
-    if (!m2) return "không đọc được chỗ ghi lượt 2-3";
-    return /throw new Error\("Không lưu được câu trả lời/.test(m2[0])
-      ? true : "ghi hụt câu trả lời lượt 2-3 mà chỉ cảnh báo rồi đi tiếp";
+  await check("ghi câu trả lời lượt 2-3 hỏng cũng phải NÉM LỖI", async () => {
+    // Chuyện thật: em bấm "Làm lượt tiếp (chỉ câu sai)". Lượt này KHÔNG phải lượt
+    // đầu ngày nên không đổi lịch ôn — nhưng nó chính là thứ quyết định "từ nào
+    // còn sai" và độ chính xác của buổi. Ghi hụt mà vẫn cho em sang câu tiếp là
+    // câu đó mất trắng: em trả lời đúng rồi mà buổi ôn vẫn kêu còn từ sai.
+    const em = "hs_l23", tu = "w1";
+    const truocS = DB.students.length, truocA = DB.question_attempts.length,
+          truocR = DB.srs_states.length;
+    DB.students.push({ id: em, username: "hs_l23", display_name: "Em L23", class_id: "c1" });
+    // đã có lượt đầu ngày hôm nay → lượt tới là lượt 2
+    DB.question_attempts.push({ id: "a_l23", student_id: em, word_id: tu,
+      exercise_kind: "mcq", result: "wrong", is_first_of_day: true,
+      answered_at: new Date().toISOString() });
+    DB.srs_states.push({ id: "r_l23", student_id: em, word_id: tu, stage: 2,
+      correct_days: 2, lapses: 0, last_result_date: ds(0),
+      next_review_date: ds(0), is_retired: false, self_retired: false });
+    const cu = LOI_GHI.question_attempts;
+    // ⚠️ `bo: 1`: để lượt ghi ĐẦU tự đụng ràng buộc chống trùng như thật (vì fixture
+    // đã có lượt đầu ngày hôm nay), rồi mới cho lượt ghi THỨ HAI hỏng. Đó đúng là
+    // nhánh "ghi lượt 2-3" cần kiểm tra.
+    LOI_GHI.question_attempts = { message: "mạng chập chờn", chi: "insert", bo: 1 };
+    try {
+      const r = await S.win.eval(`(async function(){
+        try { await recordAttempt(${JSON.stringify(em)}, null, ${JSON.stringify(tu)},
+                                  null, "mcq", "correct"); return "KHONG NEM"; }
+        catch (e) { return "NEM: " + (e && e.message); }
+      })()`);
+      if (r === "KHONG NEM")
+        return "ghi hụt câu trả lời lượt 2-3 mà vẫn cho đi tiếp — câu đó mất trắng";
+      if (!/Không lưu được câu trả lời/.test(r))
+        return "có ném lỗi nhưng không nói rõ là chưa lưu được: " + r;
+      return true;
+    } finally {
+      LOI_GHI.question_attempts = cu;
+      DB.students.length = truocS;
+      DB.question_attempts.length = truocA;
+      DB.srs_states.length = truocR;
+    }
   });
 
   await check("dòng lịch sử CŨ (exercise_kind rỗng) KHÔNG được biến mất", async () => {

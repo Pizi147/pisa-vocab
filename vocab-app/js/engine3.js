@@ -1380,7 +1380,53 @@ function dungSrsMoi(upd) {
   };
 }
 
-async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien) {
+// ============================================================
+// MÃ LƯỢT — ĐỂ GỬI LẠI KHÔNG THÀNH HAI LƯỢT
+// ============================================================
+// Chuyện thật: em bấm đáp án, vòng quay chờ mãi, em bấm lại. Lượt đầu THẬT RA đã
+// tới máy chủ, chỉ là câu trả lời về không tới máy em. Không có mã lượt thì kho
+// có hai dòng cho cùng một lần bấm: độ chính xác của buổi bị tính sai, và số câu
+// đã làm nhiều hơn số câu thật.
+//
+// Mã phải ỔN ĐỊNH giữa các lần thử lại, và phải KHÁC nhau giữa hai lượt thật.
+// (buổi, vị trí câu trong buổi, từ) thoả cả hai: vị trí chỉ nhích lên SAU khi ghi
+// thành công, nên mọi lần bấm lại cùng một câu đều ra đúng một mã; sang câu sau
+// hay sang lượt ôn sau thì mã tự khác.
+//
+// ⚠️ Máy chủ chỉ dùng được mã này sau khi đã chạy V14. Chưa chạy thì cột idem_key
+// chưa tồn tại — xem cách xử lý ở ghiLuotNguyenKhoi.
+function maLuot(sessionId, viTri, wordId) {
+  if (!sessionId) return null;               // ngoài buổi học thì không cần mã
+  return `${sessionId}:${viTri}:${wordId}`;
+}
+
+// null = chưa biết máy chủ đã chạy V14 chưa · false = chưa chạy, đừng gửi mã nữa
+let _coCotMaLuot = null;
+function themMa(row, idem) {
+  return (idem && _coCotMaLuot !== false) ? { ...row, idem_key: idem } : row;
+}
+// 42703 (Postgres) và PGRST204 (PostgREST) đều nghĩa là "không có cột đó".
+// Gặp lỗi này = máy chủ chưa chạy V14 → ghi lại kiểu cũ, và từ lượt sau khỏi thử.
+function laThieuCotMaLuot(e) {
+  const s = (e?.code || "") + " " + (e?.message || "");
+  return /42703|PGRST204/.test(s) && /idem_key/.test(s);
+}
+// ⚠️ MỘT ĐƯỜNG DUY NHẤT để chèn một dòng câu trả lời.
+// Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
+// chắn có nơi bị bỏ sót. Gộp lại đây để phần "chưa chạy V14 thì lùi" chỉ viết
+// một lần.
+async function chenLuotTraLoi(row, idem) {
+  let { error } = await sb.from("question_attempts").insert(themMa(row, idem));
+  if (error && laThieuCotMaLuot(error)) {
+    _coCotMaLuot = false;
+    console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
+      + "trùng lượt khi mạng chập chờn. Đang ghi theo cách cũ.");
+    ({ error } = await sb.from("question_attempts").insert(row));
+  }
+  return error;
+}
+
+async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
   // Đây là ĐƯỜNG DUY NHẤT ghi vào question_attempts và srs_states. Game sau này
@@ -1423,8 +1469,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // VĨNH VIỄN không vào được lịch dù em đã trả lời đúng.
   // Bỏ qua không chiếm suất thì lần trả lời thật sau đó mới là lượt đầu ngày.
   if (result === "skipped" && !boQuaTinhLaSai(stCu)) {
-    const { error: eBq } = await sb.from("question_attempts")
-      .insert({ ...row, is_first_of_day: false });
+    const eBq = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
     // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
     if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
     return { tuMoi: false, daGhiChac: true, phienDaTien: false };
@@ -1443,7 +1488,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
   // ============================================================
-  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien);
+  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem);
   if (kq) {
     return { tuMoi: laTraLoiThat && kq.first_of_day && chuaTungTraLoi && (upd.stage || 0) >= 1,
              daGhiChac: true, phienDaTien: !!tienDoPhien };
@@ -1451,12 +1496,12 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 
   // ---- ĐƯỜNG LUI: chưa chạy V12 thì ghi ba bước như cũ ----
   let isFirst = true;
-  const { error } = await sb.from("question_attempts").insert({ ...row, is_first_of_day: true });
+  const error = await chenLuotTraLoi({ ...row, is_first_of_day: true }, idem);
   if (error) {
     // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
     if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
       isFirst = false;
-      const { error: e2 } = await sb.from("question_attempts").insert({ ...row, is_first_of_day: false });
+      const e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
       // ⚠️ NÉM LỖI, không chỉ cảnh báo. Ghi hụt câu trả lời lượt 2-3 mà vẫn cho em
       // sang câu tiếp là mất luôn câu đó: "từ nào còn sai" và độ chính xác buổi ôn
       // đều tính theo nó.
@@ -1533,15 +1578,27 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường ghi ba bước
 let _thieuV13 = false;        // máy chủ còn hàm cũ V12 → trang quản trị nhắc PG chạy V13
 function thieuV13() { return _thieuV13; }
-async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien) {
+async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem) {
   if (_coHamGhiKhoi === false) return null;
-  const { data, error } = await sb.rpc("ghi_luot_tra_loi", {
+  const goi = {
     p_student: row.student_id, p_session: row.session_id, p_word: row.word_id,
     p_question: row.question_id, p_kind: row.exercise_kind, p_result: row.result,
     p_srs: srsMoi,
     p_next_index: tienDoPhien ? tienDoPhien.nextIndex : null,
     p_done: tienDoPhien ? !!tienDoPhien.done : null
-  });
+  };
+  // Chỉ gửi mã lượt khi máy chủ đã chạy V14. Hàm V13 chỉ nhận 9 tham số; gửi
+  // tham số thứ 10 cho nó là lỗi "không tìm thấy hàm" và cả lượt ghi hỏng.
+  if (idem && _coCotMaLuot !== false) goi.p_idem = idem;
+  let { data, error } = await sb.rpc("ghi_luot_tra_loi", goi);
+  if (error && goi.p_idem && /PGRST202|Could not find the function|does not exist/i.test(error.message || "")) {
+    // Máy chủ còn hàm V13 (9 tham số) → bỏ mã lượt ra rồi gọi lại đúng một lần.
+    _coCotMaLuot = false;
+    console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
+      + "trùng lượt khi mạng chập chờn. Đang ghi theo cách cũ.");
+    delete goi.p_idem;
+    ({ data, error } = await sb.rpc("ghi_luot_tra_loi", goi));
+  }
   if (!error) {
     // ⚠️ NHẬN RA HÀM CŨ (V12) VÀ VÁ NGAY CHỖ NÓ BỎ SÓT.
     //
@@ -1633,9 +1690,13 @@ async function submitAnswer(studentId, session, item, result) {
   // cùng không (cần V12). Chưa chạy V12 thì recordAttempt bỏ qua và ta ghi riêng.
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
+  // ⚠️ Mã lượt lấy theo VỊ TRÍ HIỆN TẠI (current_index), không phải nextIndex.
+  // Vị trí chỉ nhích lên sau khi ghi xong, nên em bấm lại câu này bao nhiêu lần
+  // cũng ra đúng một mã — máy chủ nhận ra là cùng một lượt và không ghi thêm dòng.
   const kq = await recordAttempt(studentId, session.id, item.word_id,
                                  item.question_id || null, item.kind, result,
-                                 { nextIndex, done });
+                                 { nextIndex, done },
+                                 maLuot(session.id, session.current_index, item.word_id));
   if (kq && kq.phienDaTien) {
     // máy chủ đã ghi tiến độ trong cùng khối → chỉ cập nhật bản trong máy
     session.current_index = nextIndex;
@@ -1679,7 +1740,8 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
     if (item._daGhi.has(p.word_id)) continue;  // lần thử trước đã ghi xong từ này
     try {
       const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
-                                     perWordResults[p.word_id] || "wrong");
+                                     perWordResults[p.word_id] || "wrong", null,
+                                     maLuot(session.id, session.current_index, p.word_id));
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
     } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
