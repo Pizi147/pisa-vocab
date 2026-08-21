@@ -6,6 +6,23 @@
 
 ---
 
+## 0. Nói chuyện với PG thế nào
+
+PG là **giáo viên, không biết code**. Quy tắc PG chốt 21/08/2026:
+
+> **Giải thích như người tiền sử. Ngắn gọn.**
+
+Nghĩa là:
+- Câu ngắn. Từ thường. Không thuật ngữ.
+- Nói **chuyện gì xảy ra với học sinh**, không nói tên hàm.
+  ✅ "Em gõ `corn`, đáp án là `corner`, web vẫn cho đúng."
+  ❌ "`checkTyped` dùng khoảng cách Levenshtein nên khớp gần đúng."
+- Ví dụ phải là **chuyện thật khi em dùng web**. Không ví dụ bịa cho vui.
+- Trả lời bằng **tiếng Việt**. Comment code cũng tiếng Việt, giải thích **VÌ SAO**
+  chứ không phải LÀM GÌ.
+
+---
+
 ## 1. Dự án này là gì
 
 Web học từ vựng tiếng Anh cho học sinh IELTS, dùng **lặp lại ngắt quãng** (SM-2 tuỳ chỉnh).
