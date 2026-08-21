@@ -1227,11 +1227,11 @@ HARD.unref && HARD.unref();
       v && (m[0].match(new RegExp("\\b" + v + "\\b", "g")) || []).length < 2);
     return thua.length ? "lấy về mà không dùng: " + thua.join(", ") : true;
   });
-  check("tốc độ: fetchAll lấy các trang sau theo lô đủ lớn", () => {
+  check("tốc độ: phân trang lấy các trang sau theo lô đủ lớn", () => {
     // A.src đã nhúng sẵn nội dung js/*.js (xem loadPage)
     const m = A.src.match(/const BATCH = (\d+)/);
     const n = m ? Number(m[1]) : 0;
-    if (!n) return "không đọc được BATCH của fetchAll";
+    if (!n) return "không đọc được BATCH của fetchAllCo";
     return n >= 8 && n <= 12 ? true : `BATCH = ${n} (nên trong khoảng 8-12: dưới thì chờ nhiều vòng, trên thì nghẽn)`;
   });
 
@@ -1250,7 +1250,8 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
   check("tốc độ: nhịp 2 chạy NGẦM, không chặn màn hình", () => {
-    const m = A.src.match(/async function loadProgressData\(kemThuoc\)[\s\S]*?\n    \}/);
+    // loadProgressData nay chỉ là lớp bắt lỗi; phần thân nằm ở _loadProgressDataThat
+    const m = A.src.match(/async function _loadProgressDataThat\(kemThuoc\)[\s\S]*?\n    \}/);
     if (!m) return "không đọc được loadProgressData";
     if (!/renderProgressClasses\(\);[\s\S]{0,200}setTimeout\(\(\) => loadProgressData\(true\)/.test(m[0]))
       return "chưa vẽ xong nhịp 1 đã gọi nhịp 2, hoặc gọi mà chờ nó";
@@ -3008,9 +3009,9 @@ HARD.unref && HARD.unref();
   check("thẻ bộ từ và danh sách từ phải nói CÙNG một con số", async () => {
     const r = await S.win.eval(`(async function(){
       const st = await getSetStats(student.id, ["set1"]);
-      const srs = await fetchAll(() => sb.from("srs_states").select("word_id,stage")
+      const srs = await fetchAllStrict(() => sb.from("srs_states").select("word_id,stage")
         .eq("student_id", student.id).order("id"));
-      const words = await fetchAll(() => sb.from("vocab_words").select("id").eq("set_id","set1").order("id"));
+      const words = await fetchAllStrict(() => sb.from("vocab_words").select("id").eq("set_id","set1").order("id"));
       const cua = new Set(words.map(w => w.id));
       const daHoc = srs.filter(s => cua.has(s.word_id) && s.stage > 0).length;
       const theThe = st.set1.total - st.set1.unfinished;
@@ -3369,10 +3370,10 @@ HARD.unref && HARD.unref();
   // Hai phép thử dưới TỰ LẤY từ w1 thẳng từ cơ sở dữ liệu, không đi qua các mục
   // ôn tập: các phép thử dùng chung một cửa sổ nên trạng thái srs đã bị những
   // phép thử phía trên sửa đổi, w1 có thể không còn đến hạn nữa (bẫy 4.9).
-  const layW1 = `(await fetchAll(() => sb.from("vocab_words")
+  const layW1 = `(await fetchAllStrict(() => sb.from("vocab_words")
       .select("*, word_senses(*, word_synonyms(*))").eq("id", "w1").order("id")))[0]`;
   // cả bộ từ, dùng làm nguồn phương án nhiễu — câu trắc nghiệm cần ít nhất 2 lựa chọn
-  const layCaBo = `(await fetchAll(() => sb.from("vocab_words")
+  const layCaBo = `(await fetchAllStrict(() => sb.from("vocab_words")
       .select("*, word_senses(*, word_synonyms(*))").order("id")))`;
   check("có kho câu thì bài ôn PHẢI ưu tiên câu trong kho", async () => {
     const r = await S.win.eval(`(async function(){
@@ -8526,6 +8527,25 @@ HARD.unref && HARD.unref();
   // CHƯA CÓ .eq/.in/.order — những hàm đó chỉ xuất hiện SAU .select/.update/
   // .insert/.delete. Viết ngược thứ tự là màn hình của em nổ "…is not a function"
   // và trắng xoá, chứ không phải chỉ sai kết quả.
+  // Chốt chặn: fetchAll cũ nuốt lỗi và trả mảng rỗng. Nó đã bị bỏ, nhưng thói
+  // quen gõ `fetchAll(` thì còn — nên chặn ngay ở đây thay vì đợi nó về lại.
+  check("không còn chỗ nào đọc bằng fetchAll (bản nuốt lỗi)", () => {
+    const xau = [];
+    for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
+      for (const m of T.src.matchAll(/(?<![\w.])fetchAll\s*\(/g)) {
+        const truoc = T.src.slice(Math.max(0, m.index - 80), m.index);
+        if (/function\s+$/.test(truoc)) continue;            // chính chỗ khai báo
+        const dongNay = truoc.slice(truoc.lastIndexOf("\n") + 1);
+        if (/^\s*(\/\/|\*)/.test(dongNay)) continue;          // chỉ là chú thích
+        xau.push(ten + ":" + T.src.slice(0, m.index).split("\n").length);
+      }
+    }
+    return xau.length
+      ? "còn dùng fetchAll (nuốt lỗi, trả rỗng) ở " + xau.join(", ")
+        + " — dùng fetchAllStrict / fetchAllCo / docTheoLo"
+      : true;
+  });
+
   check("mọi truy vấn đều gọi .select/.update/.insert/.delete trước bộ lọc", () => {
     const xau = [];
     const loc = "eq|neq|in|or|not|gt|gte|lt|lte|order|limit|range|single|maybeSingle";

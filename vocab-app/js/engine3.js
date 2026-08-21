@@ -38,7 +38,7 @@ let V3_CONFIG = null;
 //
 // Cách dùng: truyền vào một HÀM tạo truy vấn mới (query builder chỉ chạy được 1 lần),
 // và NHỚ .order() theo một cột duy nhất để phân trang ổn định:
-//   const rows = await fetchAll(() => sb.from("question_attempts")
+//   const rows = await fetchAllStrict(() => sb.from("question_attempts")
 //     .select("student_id,result").gte("answered_at", since).order("id"));
 // ============================================================
 // ĐỌC DỮ LIỆU — PHÂN BIỆT "RỖNG" VỚI "HỎNG"
@@ -132,38 +132,22 @@ async function docTheoLo(ids, build, mo = "Không tải được đầy đủ d�
   return ra;
 }
 
-async function fetchAll(build, pageSize = 1000) {
-  const first = await build().range(0, pageSize - 1);
-  if (first.error) { console.warn("fetchAll:", first.error.message); return []; }
-  const out = first.data || [];
-  if (out.length < pageSize) return out;
-
-  // Còn nữa → lấy các trang sau SONG SONG theo lô, thay vì đợi từng trang một.
-  // Bảng lớn (question_attempts) trước đây phải chờ hàng chục lượt gọi nối tiếp.
-  //
-  // BATCH là thứ quyết định tốc độ của MỌI màn nặng: 30 nghìn dòng = 30 trang,
-  // lô 4 thì phải chờ 8 vòng mạng nối tiếp, lô 8 chỉ còn 4 vòng. Trình duyệt cho
-  // 6 kết nối cùng lúc tới một máy chủ nên 8 là vừa chạm trần — cao hơn nữa thì
-  // các yêu cầu tự xếp hàng, không nhanh thêm mà còn làm nghẽn truy vấn khác
-  // đang chạy song song ở cùng màn hình.
-  const BATCH = 8;
-  for (let page = 1; ; page += BATCH) {
-    const reqs = [];
-    for (let k = 0; k < BATCH; k++) {
-      const from = (page + k) * pageSize;
-      reqs.push(build().range(from, from + pageSize - 1));
-    }
-    const res = await Promise.all(reqs);
-    let stop = false;
-    for (const r of res) {
-      if (r.error) { console.warn("fetchAll:", r.error.message); stop = true; break; }
-      const d = r.data || [];
-      out.push(...d);
-      if (d.length < pageSize) stop = true;      // lô này đã chạm đáy
-    }
-    if (stop || out.length >= 300000) break;
-  }
-  return out;
+// ============================================================
+// ⚠️ fetchAll ĐÃ BỊ BỎ — CỐ TÌNH ĐỂ LẠI ĐỂ NỔ NGAY
+// ============================================================
+// Bản cũ nuốt lỗi và trả về mảng rỗng. Chính nó là gốc của gần như mọi lỗi
+// "web báo em chưa học gì / bộ trống / 0 câu" mà thực ra chỉ là rớt mạng một
+// nhịp. Nay mọi chỗ đọc đều dùng một trong ba bản:
+//
+//   fetchAllStrict(build)          — hỏng thì NÉM LỖI (đọc để ra quyết định)
+//   fetchAllCo(build)              — trả { rows, complete, error } (cần tự xử)
+//   docTheoLo(ids, lo => ..., mô)  — như strict, kèm chia lô danh sách mã
+//
+// Để hàm này còn tồn tại mà "chỉ dùng cho chỗ phụ" là sớm muộn có người dùng
+// lại cho một chỗ quan trọng. Nên nó nổ luôn.
+function fetchAll() {
+  throw new Error("fetchAll đã bị bỏ vì nó nuốt lỗi. Dùng fetchAllStrict, "
+    + "fetchAllCo hoặc docTheoLo — xem chú thích trong engine3.js.");
 }
 
 // ============================================================
@@ -174,10 +158,21 @@ async function fetchAll(build, pageSize = 1000) {
 // TỰ XOÁ NGAY khi có bất kỳ thao tác ghi nào (xem hàm bọc sb.from ở common.js).
 const _qCache = new Map();
 const QCACHE_TTL = 25000;
+// ⚠️ TUYỆT ĐỐI KHÔNG GHI NHỚ MỘT KẾT QUẢ ĐỌC HỤT.
+//
+// Bản cũ dùng fetchAll, mà fetchAll nuốt lỗi trả mảng rỗng — nên một nhịp mạng
+// hỏng là bộ đệm giữ nguyên "rỗng" suốt 25 giây. Chuyện thật: PG mở trang Lớp &
+// Học sinh đúng lúc rớt mạng, thấy "chưa có học sinh nào"; bấm F5 ngay cũng vẫn
+// thấy thế, vì lần đọc thứ hai chỉ lấy lại cái rỗng đã nhớ. PG tưởng mất dữ liệu.
+//
+// ⚠️ VÀ PHẢI NGHIÊM ĐỒNG LOẠT, không được nửa nọ nửa kia: nhiều chỗ dùng CHUNG
+// một khoá (vd "att:30"). Nếu một chỗ đọc nghiêm còn chỗ khác đọc dễ dãi thì
+// chỗ nào chạy trước sẽ quyết định, và cùng một khoá lúc thì ném lỗi lúc thì
+// trả rỗng — không đoán được.
 function cachedFetchAll(key, build, ttl = QCACHE_TTL) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
-  const p = fetchAll(build).catch(e => { _qCache.delete(key); throw e; });
+  const p = fetchAllStrict(build).catch(e => { _qCache.delete(key); throw e; });
   _qCache.set(key, { t: Date.now(), p });
   return p;
 }

@@ -152,6 +152,38 @@ try {
       !/HỎNG/.test(String(out)), String(out));
 } catch (e) { bao("PHẦN C dọn dữ liệu cũ", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// V14 — chạy CẢ FILE, chạy HAI LẦN, rồi kiểm tra từng luật mới
+// ============================================================
+// ⚠️ Chạy SAU V13 và sau khi PHẦN C đã dọn dữ liệu, đúng thứ tự PG sẽ làm thật.
+const V14 = path.join(GOC, "V14-MIGRATION-GHI-CHAC-CHAN.sql");
+try { psql(["-d", "pisa", "-q", "-f", V14]); bao("chạy được V14", true); }
+catch (e) { bao("chạy được V14", false, e.stderr || e.stdout || e.message); }
+try { psql(["-d", "pisa", "-q", "-f", V14]); bao("chạy V14 LẦN HAI vẫn không lỗi (idempotent)", true); }
+catch (e) { bao("chạy V14 LẦN HAI vẫn không lỗi (idempotent)", false, e.stderr || e.stdout || e.message); }
+
+try {
+  const v = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("phien_ban_ghi_luot() trả về 14", v === "14", "trả về " + v);
+} catch (e) { bao("phien_ban_ghi_luot() trả về 14", false, e.stderr || e.message); }
+
+// ⚠️ CHỈ ĐƯỢC CÒN MỘT hàm ghi. Postgres cho hai hàm cùng tên khác số tham số cùng
+// tồn tại; để cả hai thì lời gọi 9 tham số của bản web cũ vẫn rơi vào hàm V13 —
+// nghĩa là bản vá recover_stage không có tác dụng với đúng máy cần nó nhất.
+try {
+  const n = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from pg_proc where proname = 'ghi_luot_tra_loi'"]).trim();
+  bao("chỉ còn MỘT hàm ghi (bản 9 tham số của V13 đã bị bỏ)", n === "1",
+      "đang có " + n + " hàm cùng tên — lời gọi kiểu cũ sẽ rơi vào hàm V13");
+} catch (e) { bao("chỉ còn MỘT hàm ghi", false, e.stderr || e.message); }
+
+try {
+  const out = psql(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v14.sql")],
+                   { stdio: ["ignore", "pipe", "pipe"] });
+  bao("V14: chống ghi trùng · xong-phải-đủ-câu · giữ mốc cho bản web cũ · buổi ôn không nhân đôi",
+      !/HỎNG/.test(String(out)), String(out));
+} catch (e) { bao("V14 (KT7-KT11)", false, e.stderr || e.stdout || e.message); }
+
 dungMay();
 console.log("-".repeat(70));
 console.log(` Tổng: ${dat + hong} mục · ${dat} đạt · ${hong} lỗi`);

@@ -573,11 +573,13 @@
     async function buildSearchIndex(batBuoc) {
       if (gsIndex && !batBuoc) return gsIndex;
       const [sts, se, cls, tu] = await Promise.all([
-        fetchAll(() => sb.from("students").select("id,display_name,username,class_id").order("id")),
-        fetchAll(() => sb.from("vocab_sets").select("id,title").order("id")),
-        fetchAll(() => sb.from("classes").select("id,name").order("id")),
+        // ⚠️ STRICT. Bảng tra này được GHI NHỚ lại: đọc hụt một lần là PG gõ tìm
+        // gì cũng ra "không thấy" cho tới khi tải lại trang.
+        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("id")),
+        fetchAllStrict(() => sb.from("vocab_sets").select("id,title").order("id")),
+        fetchAllStrict(() => sb.from("classes").select("id,name").order("id")),
         // Ý5: tìm được cả TỪ VỰNG — trước đây chỉ tìm học sinh và bộ từ
-        fetchAll(() => sb.from("vocab_words").select("id,term,set_id").order("id"))
+        fetchAllStrict(() => sb.from("vocab_words").select("id,term,set_id").order("id"))
       ]);
       gsIndex = {
         students: sts || [], sets: se || [], words: tu || [],
@@ -991,7 +993,20 @@
     // TỔNG QUAN V4 — chỉ số cần nhìn trước, lối vào rõ ràng
     // ============================================================
     let ovCache = null;
+    // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
+    // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
     async function loadOverview() {
+      try { await _loadOverviewThat(); }
+      catch (e) {
+        console.warn("loadOverview:", e?.message || e);
+        bangCanhBao("tong-quan",
+          "Trang Tổng quan chưa tải đủ số liệu — các con số đang hiện có thể thiếu. (" + (e?.message || e) + ")",
+          () => loadOverview());
+        return;
+      }
+      xoaCanhBao("tong-quan");
+    }
+    async function _loadOverviewThat() {
       document.getElementById("ov-today").textContent =
         "Hôm nay, " + fmtDate(todayStr());
       skeleton("ov-pulse", 5, "tile");
@@ -1179,12 +1194,27 @@
     // Cửa sổ ngày cho truy vấn lượt-đầu-ngày ("fod:all"), dùng ở CẢ HAI nơi gọi.
     // Khai báo ở đây vì loadNotifications là chỗ dùng đầu tiên.
     const FOD_NGAY = 150;
+    // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
+    // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
     async function loadNotifications(tinhCaHetCau) {
+      try { await _loadNotificationsThat(tinhCaHetCau); }
+      catch (e) {
+        console.warn("loadNotifications:", e?.message || e);
+        bangCanhBao("chuong-bao",
+          "Chưa đọc đủ dữ liệu để dựng danh sách việc cần làm — có thể đang thiếu việc. (" + (e?.message || e) + ")",
+          () => loadNotifications(tinhCaHetCau));
+        return;
+      }
+      xoaCanhBao("chuong-bao");
+    }
+    async function _loadNotificationsThat(tinhCaHetCau) {
       if (tinhCaHetCau) _kemHetCau = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
       const [asg, qs, srsAll, catts, words, sts, cls, sets, dsNghia] = await Promise.all([
-        fetchAll(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
+        // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
+        // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
+        fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         _kemHetCau
@@ -1420,7 +1450,7 @@
       });
 
       // 3) bài ôn tập bỏ dở quá 2 ngày
-      const stale = await fetchAll(() => sb.from("study_sessions")
+      const stale = await fetchAllStrict(() => sb.from("study_sessions")
         .select("student_id,session_date,current_index,question_order")
         .eq("kind", "daily_review").eq("status", "in_progress").lte("session_date", addDaysStr(-2)).order("id"));
       (stale || []).forEach(s => {
@@ -2324,13 +2354,26 @@
     }
 
     // ============ LỚP & HỌC SINH (gộp) ============
+    // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
+    // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
     async function loadClasses() {
+      try { await _loadClassesThat(); }
+      catch (e) {
+        console.warn("loadClasses:", e?.message || e);
+        bangCanhBao("lop-hoc-sinh",
+          "Chưa tải đủ danh sách lớp & học sinh — màn hình đang giữ dữ liệu cũ. Đừng giao bài hay đổi lớp lúc này. (" + (e?.message || e) + ")",
+          () => loadClasses());
+        return;
+      }
+      xoaCanhBao("lop-hoc-sinh");
+    }
+    async function _loadClassesThat() {
       if (!document.querySelector("#cls-cards details")) skeleton("cls-cards", 3, "row");
       const cfg = await loadConfig();
       const since30 = dauNgayVN(addDaysStr(-29));
       const week = addDaysStr(-6);
-      // fetchAll(): Supabase cắt cứng 1000 dòng/lần gọi — phải phân trang,
-      // nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
+      // Đọc phân trang: Supabase cắt cứng 1000 dòng mỗi lần gọi — phải lấy tới
+      // hết, nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
       const [cls, sts, asg, sets, srs, atts, fods] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
@@ -2984,16 +3027,34 @@
 
     const selectedSets = new Set();
     let setsAsg = {}, setsCnt = {}, setsQCnt = {}, setsNoQ = {};
+    // ⚠️ ĐỌC HỤT THÌ GIỮ NGUYÊN DỮ LIỆU CŨ, KHÔNG XOÁ TRẮNG.
+    //
+    // Chuyện thật: PG đang mở trang Bộ từ, mạng chớp một nhịp. Bản cũ nuốt lỗi,
+    // gán sets = [] → màn hình sạch trơn, PG tưởng mất hết bộ từ. Tệ hơn: các
+    // biến sets/students/classes này là NGUỒN mà mọi thao tác khác đọc theo, nên
+    // ngay sau đó bấm "Giao bộ" là giao vào danh sách rỗng.
     async function loadSets() {
+      try { await _loadSetsThat(); }
+      catch (e) {
+        console.warn("loadSets:", e?.message || e);
+        bangCanhBao("tai-bo-tu",
+          "Chưa tải đủ danh sách bộ từ — màn hình đang hiện dữ liệu cũ. "
+          + "Đừng giao bài hay sửa bộ lúc này. (" + (e?.message || e) + ")",
+          () => loadSets());
+        return;
+      }
+      xoaCanhBao("tai-bo-tu");
+    }
+    async function _loadSetsThat() {
       if (!document.querySelector("#sets-groups details")) skeleton("sets-groups", 3, "row");
       const [se, gr, wo, asg, cls, sts] = await Promise.all([
-        fetchAll(() => sb.from("vocab_sets").select("*").order("sort_order").order("id")),
-        fetchAll(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id")),
+        fetchAllStrict(() => sb.from("vocab_sets").select("*").order("sort_order").order("id")),
+        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id")),
         // lấy kèm câu hỏi để đếm "bộ này đã có bao nhiêu câu" ngay trên danh sách
-        fetchAll(() => sb.from("vocab_words").select("id,set_id,questions(id,is_active)").order("id")),
-        fetchAll(() => sb.from("vocab_set_assignments").select("id,set_id,class_id,student_id,deadline").order("id")),
-        fetchAll(() => sb.from("classes").select("id,name").order("id")),
-        fetchAll(() => sb.from("students").select("id,display_name,username,class_id").order("id"))
+        fetchAllStrict(() => sb.from("vocab_words").select("id,set_id,questions(id,is_active)").order("id")),
+        fetchAllStrict(() => sb.from("vocab_set_assignments").select("id,set_id,class_id,student_id,deadline").order("id")),
+        fetchAllStrict(() => sb.from("classes").select("id,name").order("id")),
+        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("id"))
       ]);
       sets = se || []; groups = gr || []; classes = cls || []; students = sts || [];
       setsAsg = {}; (asg || []).forEach(a => (setsAsg[a.set_id] = setsAsg[a.set_id] || []).push(a));
@@ -3384,17 +3445,29 @@
       if (!opts.length) return toast("Chọn ít nhất 1 lớp/học sinh", true);
       const deadline = document.getElementById("ba-deadline").value || null;
       const setIds = [...selectedSets];
-      await sb.from("vocab_sets").update({ is_published: false }).in("id", setIds);
+      // ⚠️ Kiểm lỗi. Bỏ qua chỗ này là bộ vẫn CÔNG KHAI trong khi PG tưởng đã
+      // chuyển sang chế độ giao riêng — cả trường nhìn thấy bài của một lớp.
+      for (const lo of chiaLo(setIds)) {
+        const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
+        if (eP) return toast("Chưa chuyển được bộ sang chế độ giao riêng: " + eP.message, true);
+      }
       const rows = [];
       setIds.forEach(sid => opts.forEach(o => {
         const [t, id] = o.split(":");
         rows.push({ set_id: sid, class_id: t === "c" ? id : null, student_id: t === "s" ? id : null, deadline });
       }));
       // Lọc trùng TRƯỚC rồi chèn MỘT lệnh, thay vì chèn từng dòng và bắt lỗi
-      const exist = await fetchAll(() => sb.from("vocab_set_assignments")
-        .select("set_id,class_id,student_id").in("set_id", setIds).order("id"));
+      // ⚠️ STRICT. Đọc hụt danh sách đã giao là mọi dòng đều bị coi là MỚI, nên
+      // lệnh chèn đụng ràng buộc chống trùng và HỎNG TOÀN BỘ — kể cả những lớp
+      // lẽ ra giao được. PG bấm "Giao" mà không lớp nào nhận được bài.
+      let exist;
+      try {
+        exist = await docTheoLo(setIds, lo => sb.from("vocab_set_assignments")
+          .select("set_id,class_id,student_id").in("set_id", lo).order("id"),
+          "Không đọc được danh sách đã giao");
+      } catch (e) { return toast((e?.message || e) + " — chưa giao gì cả, PG thử lại nhé", true); }
       const key = r => `${r.set_id}|${r.class_id || ""}|${r.student_id || ""}`;
-      const has = new Set((exist || []).map(key));
+      const has = new Set(exist.map(key));
       const fresh = rows.filter(r => !has.has(key(r)));
       const dup = rows.length - fresh.length;
       let ok = 0;
@@ -3458,7 +3531,10 @@
         if (error) throw error;
         let nWords = 0, nQ = 0;
         if (withWords) {
-          const words = await fetchAll(() => sb.from("vocab_words")
+          // ⚠️ STRICT. Bản cũ đọc hụt là words = [] → chép ra một bộ RỖNG rồi
+          // báo "Đã chép xong". PG nhân bản bộ 200 từ, thấy báo thành công, giao
+          // luôn cho lớp — các em mở ra thì bộ trống không.
+          const words = await fetchAllStrict(() => sb.from("vocab_words")
             .select("*, word_senses(*, word_synonyms(*)), questions(*)").eq("set_id", id).order("created_at").order("id"));
           const bar = document.getElementById("cl-bar");
           bar.classList.remove("hidden");
@@ -3571,9 +3647,11 @@
       setHash("sets/" + id);
       const [{ data: s }, cls, sts, gr] = await Promise.all([
         sb.from("vocab_sets").select("*").eq("id", id).single(),
-        fetchAll(() => sb.from("classes").select("*").order("name").order("id")),
-        fetchAll(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
-        fetchAll(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
+        // ⚠️ STRICT. Ba biến này là NGUỒN mà cả trang đọc theo — rỗng là danh
+        // sách "giao cho lớp nào" trống trơn, PG không giao được cho ai.
+        fetchAllStrict(() => sb.from("classes").select("*").order("name").order("id")),
+        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
+        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
       ]);
       classes = cls || []; students = sts || []; groups = gr || [];
       const oTen = document.getElementById("sd-title");
@@ -3610,7 +3688,17 @@
     async function saveSetDesc() { await sb.from("vocab_sets").update({ description: document.getElementById("sd-desc").value.trim() || null }).eq("id", curSetId); toast("Đã lưu mô tả"); }
 
     async function renderAssignments() {
-      const asg = await fetchAll(() => sb.from("vocab_set_assignments").select("*").eq("set_id", curSetId).order("id"));
+      // ⚠️ STRICT. Rỗng nghĩa là "bộ này chưa giao cho ai" — PG nhìn thấy thế
+      // thì giao lại lần nữa, và lớp nhận bài hai lần với hai hạn khác nhau.
+      let asg;
+      try {
+        asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").eq("set_id", curSetId).order("id"));
+      } catch (e) {
+        document.getElementById("sd-asg-list").innerHTML =
+          `<p class="muted">📡 Chưa đọc được danh sách đã giao — đừng giao lại lúc này,
+           dễ thành giao hai lần. <button onclick="renderAssignments()">↻ Thử lại</button></p>`;
+        return;
+      }
       const cn = id => classes.find(c => c.id === id)?.name;
       const sn = id => students.find(s => s.id === id)?.display_name;
       document.getElementById("sd-asg-list").innerHTML = (asg || []).map(a => `
@@ -3642,17 +3730,19 @@
     }
     async function warnDuplicateOnAssign(classId, studentId) {
       try {
-        const myWords = await fetchAll(() => sb.from("vocab_words").select("term").eq("set_id", curSetId).order("id"));
+        const myWords = await fetchAllStrict(() => sb.from("vocab_words").select("term").eq("set_id", curSetId).order("id"));
         const myTerms = new Set((myWords || []).map(w => w.term.toLowerCase()));
         if (!myTerms.size) return;
         let otherSetIds = new Set();
-        const pub = await fetchAll(() => sb.from("vocab_sets").select("id").eq("is_published", true).neq("id", curSetId).order("id"));
+        const pub = await fetchAllStrict(() => sb.from("vocab_sets").select("id").eq("is_published", true).neq("id", curSetId).order("id"));
         (pub || []).forEach(s => otherSetIds.add(s.id));
         const target = studentId ? `student_id.eq.${studentId}` : `class_id.eq.${classId}`;
-        const asg = await fetchAll(() => sb.from("vocab_set_assignments").select("set_id").or(target).neq("set_id", curSetId).order("id"));
+        const asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("set_id").or(target).neq("set_id", curSetId).order("id"));
         (asg || []).forEach(a => otherSetIds.add(a.set_id));
         if (!otherSetIds.size) return;
-        const otherWords = await fetchAll(() => sb.from("vocab_words").select("term").in("set_id", [...otherSetIds]).order("id"));
+        const otherWords = await docTheoLo([...otherSetIds], lo => sb.from("vocab_words")
+          .select("term").in("set_id", lo).order("id"),
+          "Không đọc được từ của các bộ khác");
         const dup = [...new Set((otherWords || []).map(w => w.term.toLowerCase()).filter(t => myTerms.has(t)))];
         if (dup.length) toast(`⚠️ Lưu ý: ${dup.length} từ đã có ở bộ khác của đối tượng này: ${dup.slice(0, 5).join(", ")}${dup.length > 5 ? "..." : ""}`, true);
       } catch {}
@@ -3660,8 +3750,21 @@
 
     // ----- từ trong bộ -----
     async function renderWords() {
-      const words = await fetchAll(() => sb.from("vocab_words")
-        .select("*, word_senses(*, word_synonyms(*))").eq("set_id", curSetId).order("created_at").order("id"));
+      // ⚠️ STRICT + KHÔNG XOÁ TRẮNG curWords. Đọc hụt là bộ hiện ra RỖNG: PG
+      // tưởng mất từ, và tệ hơn — "Rà soát trùng lặp" và các thao tác hàng loạt
+      // đều đọc theo curWords, nên chúng sẽ chạy trên một danh sách rỗng.
+      let words;
+      try {
+        words = await fetchAllStrict(() => sb.from("vocab_words")
+          .select("*, word_senses(*, word_synonyms(*))").eq("set_id", curSetId).order("created_at").order("id"));
+      } catch (e) {
+        console.warn("renderWords:", e?.message || e);
+        bangCanhBao("tai-tu-trong-bo",
+          "Chưa tải đủ danh sách từ của bộ này — đừng xoá hay sửa hàng loạt lúc này. ("
+          + (e?.message || e) + ")", () => renderWords());
+        return;
+      }
+      xoaCanhBao("tai-tu-trong-bo");
       curWords = words || [];
       document.getElementById("sd-count").textContent = curWords.length;
       document.getElementById("sd-words").innerHTML = curWords.map(w => {
@@ -4116,14 +4219,33 @@
     // Chỉ liệt kê các bộ KHÁC đang chứa từ đó.
     let _dupData = null;
 
+    // ⚠️ MÀN HÌNH NGUY HIỂM NHẤT TRONG TRANG QUẢN TRỊ.
+    // Nó đưa ra nút XOÁ TỪ, và con số duy nhất giúp PG quyết định có xoá hay không
+    // là "đã có bao nhiêu em học từ này". Đọc hụt là con số đó về 0, PG yên tâm
+    // bấm xoá — và tiến độ thật của các em bay theo. Vì vậy CẢ HÀM này phải
+    // strict: thà không quét được còn hơn quét ra một bảng sai.
     async function checkDuplicates() {
+      try { await _checkDuplicatesThat(); }
+      catch (e) {
+        console.warn("checkDuplicates:", e?.message || e);
+        _dupData = null;
+        modal(`<h3>🔍 Rà soát trùng lặp</h3>
+          <p class="muted">Chưa đọc đủ dữ liệu nên <b>chưa quét được</b>.
+          Bảng này có nút xoá từ, và số "bao nhiêu em đã học" mà sai thì PG dễ xoá
+          nhầm mất tiến độ của các em — nên thà chưa hiện.</p>
+          <p class="muted" style="font-size:.85rem">${esc(e?.message || String(e))}</p>
+          <button onclick="checkDuplicates()">↻ Thử lại</button>
+          <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
+      }
+    }
+    async function _checkDuplicatesThat() {
       if (!curSetId) return toast("Hãy mở một bộ từ trước", true);
       modal(`<h3>🔍 Rà soát trùng lặp</h3><p class="muted">Đang quét toàn bộ kho từ...</p>`);
 
       const [all, groups] = await Promise.all([
-        fetchAll(() => sb.from("vocab_words")
+        fetchAllStrict(() => sb.from("vocab_words")
           .select("id,term,set_id,vocab_sets(id,title,group_id)").order("id")),
-        fetchAll(() => sb.from("vocab_set_groups").select("id,name").order("sort_order").order("id"))
+        fetchAllStrict(() => sb.from("vocab_set_groups").select("id,name").order("sort_order").order("id"))
       ]);
       const tenNhom = {}; (groups || []).forEach(g => tenNhom[g.id] = g.name);
       const nhomCuaBoNay = (all || []).find(w => w.set_id === curSetId)?.vocab_sets?.group_id ?? null;
@@ -4161,9 +4283,13 @@
       ];
       const soHoc = {};
       if (moiWordId.length) {
-        const srs = await fetchAll(() => sb.from("srs_states")
-          .select("word_id").in("word_id", [...new Set(moiWordId)]).order("id"));
-        (srs || []).forEach(s => soHoc[s.word_id] = (soHoc[s.word_id] || 0) + 1);
+        // ⚠️ STRICT + CHIA LÔ. Danh sách này gộp mọi từ trùng của cả kho, dễ vượt
+        // vài trăm mã — nhồi hết vào URL là máy chủ từ chối và mọi ô "đã có N em
+        // học" đều hiện 0.
+        const srs = await docTheoLo([...new Set(moiWordId)], lo => sb.from("srs_states")
+          .select("word_id").in("word_id", lo).order("id"),
+          "Không đếm được số em đã học các từ này");
+        srs.forEach(s => soHoc[s.word_id] = (soHoc[s.word_id] || 0) + 1);
       }
 
       _dupData = { cungThuMuc, khacThuMuc, soHoc, tenNhomHienTai:
@@ -4294,9 +4420,9 @@
     let bankSets = [];
     async function loadBank() {
       const [se, sts, gr] = await Promise.all([
-        fetchAll(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
-        fetchAll(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
-        fetchAll(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
+        fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
+        fetchAllStrict(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
+        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
       ]);
       bankSets = se || [];
       document.getElementById("bk-group").innerHTML = `<option value="">Tất cả nhóm</option>` +
@@ -4335,15 +4461,18 @@
       const studentId = document.getElementById("bk-student").value;
       // word_senses lấy kèm để gắn câu hỏi vào ĐÚNG nghĩa (từ đa nghĩa), và để
       // biết nghĩa nào chưa có câu nào — xem panelDaNghia.
-      const ws = await fetchAll(() => sb.from("vocab_words")
+      // ⚠️ STRICT. Kho câu hỏi rỗng vì đọc hụt là PG tưởng bộ chưa có câu nào và
+      // ngồi soạn lại từ đầu — hoặc bấm "sinh câu tự động" chồng lên câu đã có.
+      const ws = await fetchAllStrict(() => sb.from("vocab_words")
         .select("id,term,questions(*),word_senses(id,definition,part_of_speech,sort_order)")
         .eq("set_id", sid).order("term").order("id"));
       bankWords = ws || [];
       let usedQ = new Set();
       if (studentId && bankWords.length) {
-        const atts = await fetchAll(() => sb.from("question_attempts").select("question_id")
-          .eq("student_id", studentId).eq("result", "correct")
-          .in("word_id", bankWords.map(w => w.id)).not("question_id", "is", null).order("id"));
+        const atts = await docTheoLo(bankWords.map(w => w.id), lo => sb.from("question_attempts")
+          .select("question_id").eq("student_id", studentId).eq("result", "correct")
+          .in("word_id", lo).not("question_id", "is", null).order("id"),
+          "Không đọc được các câu em đã làm đúng");
         (atts || []).forEach(a => usedQ.add(a.question_id));
       }
       bankSelQ.clear();
@@ -4613,7 +4742,7 @@
 
       // Câu ví dụ chỉ lấy KHI BẤM, không nhét vào bankRender — bảng kho câu mở
       // rất thường xuyên, còn nút này thỉnh thoảng mới dùng.
-      const ws = await fetchAll(() => sb.from("vocab_words")
+      const ws = await fetchAllStrict(() => sb.from("vocab_words")
         .select("id,term,word_senses(example_sentence)").eq("set_id", sid).order("term").order("id"));
 
       const daCo = new Set(bankWords.flatMap(w =>
@@ -4947,9 +5076,13 @@
       // lần danh sách từ, mà .in() đi vào URL nên danh sách dài làm URL quá giới
       // hạn và Supabase trả về mảng RỖNG một cách âm thầm (đã từng gây lỗi
       // "0/30 từ đã học"). Số từ trong một bộ thì luôn nhỏ.
-      const atts = await fetchAll(() => sb.from("question_attempts")
-        .select("question_id,result").in("word_id", bankWords.map(w => w.id))
-        .eq("is_first_of_day", true).not("question_id", "is", null).order("id"));
+      // ⚠️ Chia lô nốt: một bộ 300 từ vẫn làm URL quá dài. Và strict, vì bảng này
+      // xếp hạng "câu nào các em sai nhiều nhất" để PG sửa lại câu — đọc hụt là
+      // câu hỏng nhất tụt xuống cuối bảng và không ai đụng tới nó.
+      const atts = await docTheoLo(bankWords.map(w => w.id), lo => sb.from("question_attempts")
+        .select("question_id,result").in("word_id", lo)
+        .eq("is_first_of_day", true).not("question_id", "is", null).order("id"),
+        "Không đọc được thống kê câu hỏi");
 
       const dem = {};
       (atts || []).forEach(a => {
@@ -5143,7 +5276,20 @@
     // liệu nhẹ — cũng phải nằm chờ. Nhịp 1 vẽ mọi thứ trừ mức thuộc, nhịp 2 nạp
     // số nặng rồi vẽ lại. Chỗ chưa có số hiện "…" chứ KHÔNG hiện 0: số 0 trông
     // y hệt "em chưa thuộc từ nào" và PG đã từng bị con số 0 giả đánh lừa.
+    // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
+    // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
     async function loadProgressData(kemThuoc) {
+      try { await _loadProgressDataThat(kemThuoc); }
+      catch (e) {
+        console.warn("loadProgressData:", e?.message || e);
+        bangCanhBao("tien-do",
+          "Chưa tải đủ dữ liệu tiến độ — số liệu trên màn hình này có thể thiếu, đừng dùng để kết luận về em nào. (" + (e?.message || e) + ")",
+          () => loadProgressData(kemThuoc));
+        return;
+      }
+      xoaCanhBao("tien-do");
+    }
+    async function _loadProgressDataThat(kemThuoc) {
       pgCfg = await loadConfig();
       const today = todayStr(), since = dauNgayVN(addDaysStr(-13));
       const [cls, sts, srs, atts, fods] = await Promise.all([
@@ -5301,13 +5447,28 @@
     // 📋 BÁO CÁO TUẦN — sinh sẵn bản tóm tắt để copy gửi phụ huynh
     // ============================================================
     async function weeklyReport() {
+      try { await _weeklyReportThat(); }
+      catch (e) {
+        console.warn("weeklyReport:", e?.message || e);
+        modal(`<h3>📋 Báo cáo tuần</h3>
+          <p class="muted">Chưa đọc đủ dữ liệu nên <b>chưa dựng được báo cáo</b>.
+          Bản này PG copy ra gửi phụ huynh, nên một con số thiếu là đi thẳng vào
+          tin nhắn cho gia đình em — thà chưa có còn hơn có mà sai.</p>
+          <p class="muted" style="font-size:.85rem">${esc(e?.message || String(e))}</p>
+          <button onclick="weeklyReport()">↻ Thử lại</button>
+          <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
+      }
+    }
+    async function _weeklyReportThat() {
       if (!pgStat._loaded) await loadProgressData();
       const cfg = await loadConfig();
       const from = addDaysStr(-6), today = todayStr();
+      // ⚠️ STRICT. Đây là bản tóm tắt PG COPY RA GỬI PHỤ HUYNH. Một con số thiếu
+      // ở đây đi thẳng vào tin nhắn cho gia đình em — không có cách nào lấy lại.
       const [words, sets, atts] = await Promise.all([
-        fetchAll(() => sb.from("vocab_words").select("id,term,set_id").order("id")),
-        fetchAll(() => sb.from("vocab_sets").select("id,title").order("id")),
-        fetchAll(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at")
+        fetchAllStrict(() => sb.from("vocab_words").select("id,term,set_id").order("id")),
+        fetchAllStrict(() => sb.from("vocab_sets").select("id,title").order("id")),
+        fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at")
           .gte("answered_at", dauNgayVN(from)).order("id"))
       ]);
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
@@ -5570,9 +5731,20 @@
       if (!s) return toast("Không tìm thấy học sinh", true);
       moPanel(`➕ Giao thêm từ · ${esc(s.display_name)}`, `<p class="muted">Đang tải...</p>`);
       const tatCa = await getVisibleSets({ id: s.id, class_id: s.class_id });
-      const daDung = new Set(((await fetchAll(() => sb.from("srs_states")
-        .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id"))) || [])
-        .map(x => x.vocab_words?.set_id).filter(Boolean));
+      // ⚠️ STRICT. Đọc hụt là "em chưa đụng bộ nào" → panel liệt kê CẢ những bộ
+      // em đang học dở như thể chưa học, PG giao lại từ đầu và em phải học lại.
+      let daDung;
+      try {
+        daDung = new Set((await fetchAllStrict(() => sb.from("srs_states")
+          .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id")))
+          .map(x => x.vocab_words?.set_id).filter(Boolean));
+      } catch (e) {
+        return moPanel(`➕ Giao thêm từ · ${esc(s.display_name)}`,
+          `<p class="muted">Chưa đọc được tiến độ của em nên chưa dám liệt kê bộ từ —
+           hiện thiếu là PG dễ giao lại bộ em đang học dở.</p>
+           <p class="muted" style="font-size:.85rem">${esc(e?.message || String(e))}</p>
+           <button onclick="giaoTuChoEm('${s.id}')">↻ Thử lại</button>`);
+      }
       _boNgoaiPhamVi = tatCa.filter(x => x._via === "public" && !daDung.has(x.id));
       // _dtSets dùng để tra tên bộ cho các từ em ĐANG HỌC (nằm ngoài _boNgoaiPhamVi)
       _dtSets = tatCa;
@@ -5651,10 +5823,12 @@
       // Giao lại (đẩy về hạn hôm nay) hiệu quả hơn nhiều so với chồng thêm từ mới.
       const cfg = await loadConfig();
       const [srsEm, attEm] = await Promise.all([
-        fetchAll(() => sb.from("srs_states")
+        // ⚠️ STRICT. Panel này để PG GIAO THÊM TỪ. Đọc hụt là từ em đang học dở
+        // không hiện ra "đã có", PG giao lại và em phải học lại từ đầu.
+        fetchAllStrict(() => sb.from("srs_states")
           .select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,vocab_words(id,term,set_id,word_senses(definition,sort_order))")
           .eq("student_id", s.id).order("id")),
-        fetchAll(() => sb.from("question_attempts")
+        fetchAllStrict(() => sb.from("question_attempts")
           .select("word_id,result,is_first_of_day,answered_at")
           .eq("student_id", s.id).order("answered_at", { ascending: false }).order("id"))
       ]);
@@ -5677,10 +5851,11 @@
       let tuMoi = [];
       if (dsBo.length) {
         const ids = dsBo.map(x => x.id);
-        const tu = await fetchAll(() => sb.from("vocab_words")
+        const tu = await docTheoLo(ids, lo => sb.from("vocab_words")
           .select("id,term,set_id,word_senses(definition,sort_order)")
-          .in("set_id", ids).order("term").order("id"));
-        tuMoi = (tu || []).map(w => ({ ...w, _yeu: false, _pct: null }));
+          .in("set_id", lo).order("term").order("id"),
+          "Không tải được danh sách từ để giao");
+        tuMoi = tu.map(w => ({ ...w, _yeu: false, _pct: null }));
       }
 
       _giaoYeu = dangHoc;
@@ -5890,7 +6065,27 @@
     }
 
     // ---------- CẤP 3: chi tiết 1 học sinh ----------
+    // Lưới an toàn cho màn hình tiến độ của một em: các truy vấn bên trong nay
+    // NÉM LỖI khi đọc hụt, nên phải có chỗ bắt, nếu không PG chỉ thấy ô xám mãi.
     async function openStudentProgress(studentId, presetStatus) {
+      try { await _openStudentProgressThat(studentId, presetStatus); }
+      catch (e) {
+        console.warn("openStudentProgress:", e?.message || e);
+        const el = document.getElementById("dt-body");
+        if (el) el.innerHTML = `
+          <div class="card" style="text-align:center;padding:24px">
+            <h3>📡 Chưa tải đủ tiến độ của em này</h3>
+            <p class="muted">Số liệu thiếu ở màn hình này dễ dẫn tới kết luận sai
+              (nhắn phụ huynh, giao lại bài em đang học dở), nên chưa hiện.</p>
+            <p class="muted" style="font-size:.85rem">${esc(e?.message || String(e))}</p>
+            <button id="btn-thu-lai-dt">↻ Thử lại</button>
+          </div>`;
+        const t = document.getElementById("dt-tiles"); if (t) t.innerHTML = "";
+        const b = document.getElementById("btn-thu-lai-dt");
+        if (b) b.onclick = () => openStudentProgress(studentId, presetStatus);
+      }
+    }
+    async function _openStudentProgressThat(studentId, presetStatus) {
       // noHash vì lý do như openClassProgress: một cú bấm chỉ được ghi MỘT mốc.
       if (!pgStat._loaded) await loadProgressData();
       showTab("progress", { noLoad: true, keepScroll: true, noHash: true });
@@ -5943,8 +6138,8 @@
       // theo dõi tiến độ — nếu không, mỗi em kéo theo hàng chục bộ chưa học,
       // các con số bị loãng và trang dài vô ích. Muốn giao thêm thì bấm nút
       // "Giao thêm từ" (mở panel chọn có lọc theo thư mục).
-      const _daDung = new Set((await fetchAll(() => sb.from("srs_states")
-        .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id")) || [])
+      const _daDung = new Set((await fetchAllStrict(() => sb.from("srs_states")
+        .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id")))
         .map(x => x.vocab_words?.set_id).filter(Boolean));
       const visSets = _tatCaBo.filter(x => x._via !== "public" || _daDung.has(x.id));
       _boNgoaiPhamVi = _tatCaBo.filter(x => !visSets.some(v => v.id === x.id));
@@ -5972,12 +6167,15 @@
       dtDoLaiOBo();
       if (!setIds.length) { cur = { student: s, sets: visSets, rows: [], cfg }; renderDetail(); return; }
 
+      // ⚠️ STRICT. Đây là màn hình PG dùng để KẾT LUẬN về một em: nhắn phụ huynh,
+      // giao thêm bài, cho nghỉ từ. Đọc hụt là mọi ô về 0 và em ngoan bị nhắc oan.
       const [words, srs, atts, marks] = await Promise.all([
-        fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id,questions(id,kind,is_active)").in("set_id", setIds).order("term").order("id")),
-        fetchAll(() => sb.from("srs_states").select("*").eq("student_id", s.id).order("id")),
-        fetchAll(() => sb.from("question_attempts").select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
+        docTheoLo(setIds, lo => sb.from("vocab_words").select("id,term,phonetic,set_id,questions(id,kind,is_active)")
+          .in("set_id", lo).order("term").order("id"), "Không tải được danh sách từ"),
+        fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", s.id).order("id")),
+        fetchAllStrict(() => sb.from("question_attempts").select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
           .eq("student_id", s.id).order("answered_at", { ascending: false }).order("id")),
-        fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", s.id).order("id"))
+        fetchAllStrict(() => sb.from("flashcard_marks").select("word_id").eq("student_id", s.id).order("id"))
       ]);
       const srsMap = {}; (srs || []).forEach(x => srsMap[x.word_id] = x);
       const markSet = new Set((marks || []).map(m => m.word_id));
@@ -6499,8 +6697,10 @@
         sb.from("vocab_words")
           .select("id,term,phonetic,set_id,vocab_sets(id,title),word_senses(definition,part_of_speech,sort_order),questions(id,is_active)")
           .eq("id", wordId).single(),
-        fetchAll(() => sb.from("srs_states").select("student_id,stage,next_review_date,is_retired,self_retired").eq("word_id", wordId).order("id")),
-        fetchAll(() => sb.from("question_attempts").select("student_id,result,is_first_of_day").eq("word_id", wordId).order("id"))
+        // ⚠️ STRICT. Panel này trả lời "em nào đang yếu từ này" — đọc hụt là một
+        // em đang chật vật biến mất khỏi danh sách và không ai kèm em ấy.
+        fetchAllStrict(() => sb.from("srs_states").select("student_id,stage,next_review_date,is_retired,self_retired").eq("word_id", wordId).order("id")),
+        fetchAllStrict(() => sb.from("question_attempts").select("student_id,result,is_first_of_day").eq("word_id", wordId).order("id"))
       ]);
       if (!w) { moPanel("Không tìm thấy", `<p class="muted">Từ này không còn tồn tại.</p>`); return; }
 
@@ -6614,7 +6814,7 @@
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
       const [{ data: q }, atts] = await Promise.all([
         sb.from("questions").select("id,content,exercise_kind,word_id,vocab_words(term)").eq("id", qid).single(),
-        fetchAll(() => sb.from("question_attempts").select("student_id,result,answered_at").eq("question_id", qid).order("id"))
+        fetchAllStrict(() => sb.from("question_attempts").select("student_id,result,answered_at").eq("question_id", qid).order("id"))
       ]);
       if (!q) { moPanel("Không tìm thấy", `<p class="muted">Câu hỏi này không còn tồn tại.</p>`); return; }
 
@@ -6737,6 +6937,18 @@
     }
 
     async function loadSetProgress(classIdEp) {
+      try { await _loadSetProgressThat(classIdEp); }
+      catch (e) {
+        console.warn("loadSetProgress:", e?.message || e);
+        const el = document.getElementById("pgc-sets-body") || document.getElementById("ps-body");
+        if (el) el.innerHTML = `<p class="muted">📡 Chưa tải đủ dữ liệu nên chưa tính được
+          bảng này. Bảng thiếu số sẽ khiến một bộ cả lớp đang đuối trông như "ổn cả".<br>
+          <span style="font-size:.85rem">${esc(e?.message || String(e))}</span></p>
+          <button onclick="loadSetProgress(${classIdEp === undefined ? "" : JSON.stringify(classIdEp)})">↻ Thử lại</button>`;
+        _psLopDaTinh = undefined;      // để lần mở sau tính lại, không nhớ cái hỏng
+      }
+    }
+    async function _loadSetProgressThat(classIdEp) {
       if (!pgStat._loaded) await loadProgressData();
       // Lớp cần tính: truyền vào từ chi tiết lớp. null = toàn bộ học sinh.
       const classId = classIdEp !== undefined ? classIdEp : null;
@@ -6744,19 +6956,22 @@
       const ids = pgStudents.filter(s => s.is_active !== false && (!classId || s.class_id === classId)).map(s => s.id);
       const cfg = await loadConfig();
       const today = todayStr();
+      // ⚠️ STRICT. Bảng này trả lời "bộ nào cả lớp đang đuối, từ nào phải dạy
+      // lại". Đọc hụt là một bộ cả lớp đang chật vật hiện ra như "ổn cả" và PG
+      // bỏ qua nó — hoặc ngược lại, dạy lại một bài các em đã thuộc.
       const [se, gr, words, srs, atts] = await Promise.all([
-        fetchAll(() => sb.from("vocab_sets").select("id,title,group_id").order("sort_order").order("id")),
-        fetchAll(() => sb.from("vocab_set_groups").select("id,name").order("sort_order").order("id")),
-        fetchAll(() => sb.from("vocab_words").select("id,term,phonetic,set_id").order("id")),
+        fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id").order("sort_order").order("id")),
+        fetchAllStrict(() => sb.from("vocab_set_groups").select("id,name").order("sort_order").order("id")),
+        fetchAllStrict(() => sb.from("vocab_words").select("id,term,phonetic,set_id").order("id")),
         // ⚠️ auto_qua_han: thiếu nó thì từ máy tự đẩy lên bậc 1 bị đếm là "đã học"
         // và nhomTuChoGiaoVien() xếp nhầm nhóm — bảng tiến độ nói khác bài ôn.
-        ids.length ? fetchAll(() => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han").in("student_id", ids).order("id")) : [],
+        ids.length ? docTheoLo(ids, lo => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han").in("student_id", lo).order("id"), "Không tải được tiến độ của lớp") : [],
         // ⚠️ answered_at + THỨ TỰ MỚI NHẤT TRƯỚC: memoryPercentV3 lấy slice(0, N)
         // nên mảng phải là mới-nhất-trước. Sắp theo id tăng dần (bản cũ) là đưa
         // vào 10 lượt CŨ NHẤT — mức nhớ tính ngược hẳn so với trang học sinh.
         // ⚠️ exercise_kind để loại lượt chơi game; lọc trong JS chứ không dùng
         // .neq dưới SQL, vì dòng cũ có exercise_kind = NULL sẽ bị loại oan.
-        ids.length ? fetchAll(() => sb.from("question_attempts").select("student_id,word_id,result,is_first_of_day,exercise_kind,answered_at").in("student_id", ids).order("answered_at", { ascending: false }).order("id")) : []
+        ids.length ? docTheoLo(ids, lo => sb.from("question_attempts").select("student_id,word_id,result,is_first_of_day,exercise_kind,answered_at").in("student_id", lo).order("answered_at", { ascending: false }).order("id"), "Không tải được lịch sử làm bài của lớp") : []
       ]);
       const gName = {}; (gr || []).forEach(g => gName[g.id] = g.name);
       const wordById = {}; (words || []).forEach(w => wordById[w.id] = w);
