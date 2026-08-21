@@ -887,7 +887,16 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const loiJs = [];
     pL.on("pageerror", e => loiJs.push(String(e.message).slice(0, 140)));
     await pL.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
-    await pL.waitForTimeout(1500);
+    // ⚠️ CHỜ TỚI KHI CÓ, ĐỪNG NGỦ ĐẾM GIỜ.
+    // Bản cũ ngủ cứng 1,5 giây rồi mới nhìn màn hình. Máy tôi kịp, máy chạy tự
+    // động của GitHub chậm hơn nên chưa kịp — phép thử đỏ mà code chẳng sai gì.
+    // Ngủ đếm giờ còn nguy theo chiều ngược lại: một hôm nào đó web hiện chậm
+    // hơn thật thì phép thử vẫn xanh vì đã ngủ đủ lâu.
+    // Nay chờ tối đa 15 giây, có dòng báo lỗi là đi tiếp ngay.
+    await pL.waitForFunction(
+      () => /Không tải được|chưa tải|thử lại|Thử lại|mạng/i.test(document.body.innerText),
+      null, { timeout: 15000 }
+    ).catch(() => {});          // hết giờ vẫn không có → để phần kiểm tra dưới báo đỏ
     const man = await pL.evaluate(() => document.body.innerText);
     const khoe = /Không tải được|chưa tải|thử lại|Thử lại|mạng/i.test(man);
     const noiDoi = /không có gì|Xong hết|đã hoàn thành|Chúc mừng/i.test(man)
