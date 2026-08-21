@@ -22,15 +22,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # ⚠️ PHẢI KHỚP VỚI package.json > engines.node.
+      # Thư viện phép thử (undici, whatwg-url) cần Node 22 trở lên. Ghi 20 ở đây
+      # là bộ phép thử nổ ngay dòng đầu — đã dính đúng lỗi này 21/08/2026.
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version-file: "package.json"
 
       - name: Cài PostgreSQL (cho bộ phép thử SQL)
+        # Không ghi cứng số phiên bản vào đường dẫn — apt đổi bản theo thời gian
+        # và ghi cứng là một hôm nào đó bước này im lặng hỏng. kiem-thu-sql.js tự
+        # dò trong /usr/lib/postgresql/*/bin rồi.
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql postgresql-contrib
-          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+
+      - name: Xác nhận có Chromium (bộ phép thử trình duyệt cần)
+        # Máy chạy tự động của GitHub có sẵn Google Chrome. Kiểm tra thẳng ở đây
+        # để nếu một hôm nào đó nó biến mất thì hỏng NGAY VÀ RÕ, chứ không phải
+        # lặng lẽ bỏ qua cả bộ phép thử trình duyệt.
+        run: |
+          for p in /usr/bin/google-chrome /usr/bin/google-chrome-stable \
+                   /usr/bin/chromium /usr/bin/chromium-browser; do
+            if [ -x "$p" ]; then echo "CHROME_PATH=$p" >> "$GITHUB_ENV"; echo "dùng $p"; exit 0; fi
+          done
+          echo "::error::Máy chạy không có Chrome/Chromium — bộ phép thử trình duyệt sẽ không chạy được."
+          exit 1
 
       - name: Cài thư viện
         run: npm --prefix kiem-thu ci || npm --prefix kiem-thu install

@@ -99,15 +99,28 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
 
   // Tìm Chromium có sẵn trong máy. Số hiệu bản (chromium-1194) đổi theo thời
   // gian nên phải dò bằng glob, đừng ghi cứng đường dẫn.
+  // ⚠️ PHẢI DÒ NHIỀU CHỖ, không chỉ một.
+  // Máy này để Chromium ở /opt/pw-browsers, nhưng máy chạy tự động của GitHub thì
+  // không có thư mục đó — nó có sẵn Google Chrome ở /usr/bin. Chỉ dò một chỗ là bộ
+  // phép thử trình duyệt lặng lẽ không chạy được (đã dính đúng lỗi này 21/08/2026).
   const timChrome = () => {
+    // 1. ai gọi chỉ định thẳng thì nghe theo
+    if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH))
+      return process.env.CHROME_PATH;
+    // 2. bản Chromium do Playwright tải về
     const goc = "/opt/pw-browsers";
-    if (!fs.existsSync(goc)) return null;
-    for (const d of fs.readdirSync(goc)) {
-      for (const duoi of ["chrome-linux/chrome", "chrome-linux/headless_shell"]) {
-        const p = path.join(goc, d, duoi);
-        if (fs.existsSync(p)) return p;
+    if (fs.existsSync(goc)) {
+      for (const d of fs.readdirSync(goc)) {
+        for (const duoi of ["chrome-linux/chrome", "chrome-linux/headless_shell"]) {
+          const p = path.join(goc, d, duoi);
+          if (fs.existsSync(p)) return p;
+        }
       }
     }
+    // 3. trình duyệt cài sẵn trong máy
+    for (const p of ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+                     "/usr/bin/chromium", "/usr/bin/chromium-browser"])
+      if (fs.existsSync(p)) return p;
     return null;
   };
   let browser;

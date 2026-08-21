@@ -11,5 +11,8 @@
     "test:mobile": "node kiem-thu/kiem-thu-mobile.js",
     "test:mobile:ci": "REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js",
     "test:ci": "npm run test:logic && npm run test:sql:ci && npm run test:mobile:ci"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
