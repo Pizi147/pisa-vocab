@@ -2175,12 +2175,91 @@ async function loadDueBuckets(student) {
   // không giao gì cả — nhưng KHÔNG được ghi ngày rảnh, và đứt chuỗi dù không có
   // lỗi gì. Ngày rảnh phải hỏi coTheLam, không hỏi totalDue.
   const coTheLam = c2.vao.length + c1.vao.length + c0.vao.length;
-  return { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
+  const bk = { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
            giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
+  // ⚠️ CỜ "THIẾU NỘI DUNG" KHÔNG ĐƯỢC ĐÓNG BĂNG CẢ NGÀY.
+  //
+  // Danh sách từ của buổi ôn thì đóng băng (đúng thiết kế), nhưng "từ này chưa có
+  // nội dung" là chuyện thầy/cô sửa được trong vài phút. Đóng băng luôn cả cờ đó
+  // thì PG bổ sung nghĩa xong, em bấm Thử lại vẫn bị chặn tới hết ngày.
+  await kiemTraLaiThieuNoiDung(student, bk, sessions, cfg);
+  return bk;
+}
+
+// ============================================================
+// SOI LẠI NHỮNG TỪ TỪNG BÁO "THIẾU NỘI DUNG"
+// ============================================================
+// Gắn vào gói buckets hai thứ:
+//   bk.thieuNoiDung = { od2|od1|today: Map(word_id -> chữ của từ) }  còn thiếu THẬT
+//   bk.thieuChuaRo  = true  nếu KHÔNG soi lại được (lỗi mạng)
+//
+// ⚠️ Lỗi mạng thì GIỮ NGUYÊN cờ cũ, KHÔNG chặn thêm gì (PG chốt 21/08/2026): em
+// không được mất chuỗi ngày học chỉ vì mạng nhà em yếu.
+async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
+  bk.thieuNoiDung = {};
+  bk.thieuChuaRo = false;
+  const cu = {};                       // bucket -> Map(id -> term), theo cờ đã ghi
+  (sessions || []).forEach(s => {
+    (s.state?.thieu_noi_dung || []).forEach(t => {
+      if (!t?.id) return;
+      (cu[s.mode] = cu[s.mode] || new Map()).set(t.id, t.term || t.id);
+    });
+  });
+  const moiId = [...new Set(Object.values(cu).flatMap(m => [...m.keys()]))];
+  if (!moiId.length) return;
+
+  // Tìm lại chính những từ đó trong danh sách đến hạn (chúng là từ bắt buộc nên
+  // luôn nằm trong allDue), rồi thử dựng câu lần nữa với kho câu MỚI NHẤT.
+  const tuTheoId = {}; (bk.allDue || []).forEach(w => tuTheoId[w.id] = w);
+  const canThu = moiId.map(id => tuTheoId[id]).filter(Boolean);
+  let daSua = new Set();
+  try {
+    if (canThu.length) {
+      await napCauHoiChoTu(canThu);
+      canThu.forEach(w => {
+        if (buildReviewItems(w, bk.all, bk.correctQDate, cfg, 1).length) daSua.add(w.id);
+      });
+    }
+    // Từ không còn trong danh sách đến hạn nữa (em đã học xong, hoặc PG cho nghỉ)
+    // thì cũng thôi chặn — nó không còn là việc bắt buộc của hôm nay.
+    moiId.forEach(id => { if (!tuTheoId[id]) daSua.add(id); });
+  } catch (e) {
+    // Không soi lại được → giữ nguyên hiểu biết cũ, và nói cho em biết.
+    console.warn("soi lại từ thiếu nội dung:", e?.message || e);
+    bk.thieuChuaRo = true;
+    Object.entries(cu).forEach(([k, m]) => bk.thieuNoiDung[k] = m);
+    return;
+  }
+
+  Object.entries(cu).forEach(([k, m]) => {
+    const con = new Map([...m].filter(([id]) => !daSua.has(id)));
+    if (con.size) bk.thieuNoiDung[k] = con;
+  });
+
+  // Xoá cờ dưới kho cho những từ đã có nội dung. Ghi hụt cũng không sao: lần mở
+  // sau lại soi lại từ đầu, kết quả vẫn đúng — nên chỉ ghi cảnh báo.
+  if (daSua.size) {
+    const { error } = await sb.from("study_sessions").select("id,state")
+      .eq("student_id", student.id).eq("kind", "daily_review")
+      .eq("session_date", todayStr())
+      .then(async ({ data, error }) => {
+        if (error) return { error };
+        for (const s of (data || [])) {
+          const ds = (s.state?.thieu_noi_dung || []).filter(t => !daSua.has(t?.id));
+          if (ds.length === (s.state?.thieu_noi_dung || []).length) continue;
+          const st = { ...(s.state || {}) };
+          if (ds.length) st.thieu_noi_dung = ds; else delete st.thieu_noi_dung;
+          const r = await sb.from("study_sessions").update({ state: st }).eq("id", s.id);
+          if (r.error) return { error: r.error };
+        }
+        return { error: null };
+      });
+    if (error) console.warn("xoá cờ thiếu nội dung:", error.message);
+  }
 }
 
 // ============================================================
@@ -2309,7 +2388,7 @@ async function reviewBucketStatus(studentId) {
     .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", todayStr())
     .order("created_at", { ascending: false }).limit(60);
   if (error) throw new Error("Không tải được tiến độ ôn tập hôm nay: " + error.message);
-  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {};
+  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {}, daTraLoi = {};
   (data || []).forEach(s => {
     // Từ không dựng nổi câu nào trong các lượt hôm nay — mục còn những từ này thì
     // chưa được tính là xong (xem xongBatBuoc).
@@ -2345,7 +2424,13 @@ async function reviewBucketStatus(studentId) {
     }
     const modeOf = {}; modes.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
-    (atts || []).forEach(a => { const m = modeOf[a.session_id]; if (m) last[m + "|" + a.word_id] = a.result; });
+    (atts || []).forEach(a => {
+      const m = modeOf[a.session_id]; if (!m) return;
+      last[m + "|" + a.word_id] = a.result;
+      // Từ nào em ĐÃ THẬT SỰ trả lời trong một lượt hoàn tất. Dùng để lượt sau còn
+      // biết từ nào CHƯA HỀ được hỏi (thường là từ lúc đó chưa có nội dung).
+      (daTraLoi[m] = daTraLoi[m] || new Set()).add(a.word_id);
+    });
     Object.entries(last).forEach(([k, r]) => {
       if (r === "correct") return;
       const [m, wid] = k.split("|");
@@ -2353,7 +2438,7 @@ async function reviewBucketStatus(studentId) {
     });
   }
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
-  return { inProg, done, wrong, byMode, doneIds, thieu };
+  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
@@ -2390,8 +2475,23 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   const cho = coTheBatDauBucket(bucketKey, buckets, status);
   if (!cho.duoc) return { blocked: true, chan: cho.chan, lyDo: cho.lyDo };
 
+  // ⚠️ "TỪ CHƯA HỀ ĐƯỢC HỎI" — durable, không suy từ cờ thiếu nội dung.
+  //
+  // Cờ thiếu nội dung bị XOÁ ngay khi thầy/cô bổ sung xong (đúng như thiết kế),
+  // nên không thể dùng nó để biết từ nào cần hỏi lại. Thứ bền vững là: từ này nằm
+  // trong mục, mà trong mọi lượt ĐÃ HOÀN TẤT hôm nay em chưa trả lời nó lần nào.
+  const trongMuc = new Set((buckets[bucketKey] || []).map(w => w.id));
+  const daTL = (status.daTraLoi && status.daTraLoi[bucketKey]) || new Set();
+  const chuaHoi = [...trongMuc].filter(id => !daTL.has(id));
+
   const doneRounds = status.done[bucketKey] || 0;
-  if (doneRounds >= REVIEW_MAX_ROUNDS) return { maxed: true, rounds: doneRounds };
+  // ⚠️ NGOẠI LỆ HẸP cho trần số lượt: nếu trong mục còn từ em CHƯA HỀ được hỏi,
+  // phải cho thêm một lượt. Không thì em dùng hết 3 lượt trong lúc từ đó đang hỏng
+  // nội dung, rồi vĩnh viễn không có cơ hội học nó hôm nay — mà lỗi là ở nội dung,
+  // không phải ở em. Ngoại lệ này không "cho thêm lượt miễn phí": muốn kích hoạt
+  // thì phải có từ chưa từng được hỏi, và hỏi xong là hết.
+  if (doneRounds >= REVIEW_MAX_ROUNDS && !chuaHoi.length)
+    return { maxed: true, rounds: doneRounds };
 
   let words = buckets[bucketKey === "today" ? "today" : bucketKey];
   if (!words || !words.length) return { empty: true };
@@ -2405,8 +2505,18 @@ async function _taoPhienOn(student, bucketKey, buckets) {
     const wrong = status.wrong[bucketKey] || new Set();
     // tìm trong cả danh sách đến hạn phòng khi từ đã rời khỏi mục
     const pool = (buckets.allDue && buckets.allDue.length) ? buckets.allDue : words;
-    words = pool.filter(w => wrong.has(w.id));
-    if (!words.length) return { allCorrect: true, rounds: doneRounds };
+    // ⚠️ Lượt làm lại phải gồm CẢ những từ vừa được bổ sung nội dung. Em chưa từng
+    // trả lời chúng, nên chúng không nằm trong danh sách "từ còn sai" — bỏ sót là
+    // em không bao giờ học được chúng trong ngày hôm nay.
+    const chuaHoiSet = new Set(chuaHoi);
+    words = pool.filter(w => wrong.has(w.id) || chuaHoiSet.has(w.id));
+    if (!words.length) {
+      // ⚠️ Còn từ CHƯA CÓ NỘI DUNG thì tuyệt đối không được báo "đúng hết rồi".
+      const con = buckets.thieuNoiDung && buckets.thieuNoiDung[bucketKey];
+      if (con && con.size)
+        return { thieuNoiDung: [...con.values()], rounds: doneRounds };
+      return { allCorrect: true, rounds: doneRounds };
+    }
   }
 
   // Kho câu chỉ nạp ở ĐÂY, cho đúng những từ vào bài — không phải mọi từ em
@@ -2431,7 +2541,12 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   // và mục KHÔNG được tính là xong cho tới khi nội dung được bổ sung.
   const coCau = new Set(items.map(it => it.word_id));
   const thieuNoiDung = words.filter(w => !coCau.has(w.id)).map(w => ({ id: w.id, term: w.term }));
-  if (!items.length) return { empty: true, thieuNoiDung };
+  // Không dựng nổi câu nào MÀ nguyên nhân là thiếu nội dung → nói đúng nguyên nhân,
+  // đừng báo "mục này không còn từ để ôn" (em sẽ tưởng mình đã xong).
+  if (!items.length)
+    return thieuNoiDung.length
+      ? { thieuNoiDung: thieuNoiDung.map(t => t.term), rounds: doneRounds }
+      : { empty: true, thieuNoiDung };
   // Hỏi lại lần cuối ngay trước khi ghi: tab kia có thể vừa tạo phiên trong lúc ta
   // dựng câu hỏi (dựng câu mất vài trăm ms). Dùng lại phiên của nó thay vì đẻ thêm.
   const lai = await reviewBucketStatus(student.id);
@@ -2680,8 +2795,13 @@ function xongBatBuoc(k, bk, status) {
   if (!w.length) return true;                       // không có từ nào thì không có việc
   // ⚠️ Còn từ KHÔNG DỰNG NỔI CÂU NÀO thì mục chưa xong, dù em đã làm hết phần
   // lành lặn. Tính là xong nghĩa là những từ đó biến mất khỏi việc học vĩnh viễn
-  // mà không ai biết. Sửa nội dung xong là mục tự xong bình thường trở lại.
-  if (status.thieu && status.thieu[k] && status.thieu[k].size) return false;
+  // mà không ai biết.
+  //
+  // ⚠️ ĐỌC bk.thieuNoiDung (đã SOI LẠI lúc dựng danh sách), KHÔNG đọc status.thieu
+  // (cờ đã ghi lúc tạo phiên). Thầy/cô bổ sung nghĩa xong là em học tiếp được
+  // NGAY TRONG NGÀY; đọc cờ cũ thì em bị chặn tới nửa đêm.
+  const thieu = (bk && bk.thieuNoiDung && bk.thieuNoiDung[k]) || (status.thieu && status.thieu[k]);
+  if (thieu && thieu.size) return false;
   const doneN = status.done[k] || 0;
 
   // ⚠️ MỤC QUÁ HẠN: xét doneN TRƯỚC, KHÔNG xét "đang làm dở".

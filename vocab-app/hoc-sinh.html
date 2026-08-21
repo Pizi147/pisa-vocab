@@ -1160,6 +1160,22 @@
           return;
         }
         if (res.empty) return box("🎉", "Mục này không còn từ để ôn", "Em quay lại vào ngày mai nhé.");
+        // ⚠️ CÒN TỪ CHƯA CÓ NỘI DUNG thì tuyệt đối không được báo "đúng hết rồi".
+        // Em chưa hề trả lời những từ đó lần nào — lúc đó web không dựng nổi câu
+        // để hỏi. Nói "đúng hết" là nói sai, và những từ đó biến mất khỏi buổi học.
+        if (res.thieuNoiDung) {
+          const ds = res.thieuNoiDung.slice(0, 8).map(t => esc(t)).join(", ");
+          document.getElementById("session-area").innerHTML = `
+            <div class="card" style="text-align:center;padding:32px">
+              <h2>📄 Còn ${res.thieuNoiDung.length} từ chưa có nội dung</h2>
+              <p class="muted">Mấy từ này chưa đủ dữ liệu để ra câu hỏi, nên em chưa làm được:
+                <b>${ds}</b>${res.thieuNoiDung.length > 8 ? "…" : ""}.<br>
+                Thầy/cô đã được báo rồi. Bổ sung xong thì em bấm <b>Thử lại</b> là học tiếp được ngay,
+                không phải chờ sang ngày mai.</p>
+              <button class="btn-green" onclick="curBuckets = null; startReviewUI('${bucketKey}')">↻ Thử lại</button>
+              <button class="btn-ghost" onclick="showHome()">Về trang chủ</button></div>`;
+          return;
+        }
         if (res.allCorrect) return box("✅", "Em đã trả lời đúng hết rồi!",
           "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé 👏");
         if (res.maxed) return box("⏳", `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,

@@ -2518,6 +2518,115 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
   });
 
+  await check("từ thiếu nội dung: PG bổ sung xong là em học tiếp được NGAY TRONG NGÀY", async () => {
+    // Cờ "thiếu nội dung" trước đây bị đóng băng cả ngày như danh sách từ. Nghĩa là
+    // PG bổ sung nghĩa xong, em bấm Thử lại vẫn bị chặn tới nửa đêm.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                    set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                    ss: DB.study_sessions.length };
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.vocab_sets.push({ id: "setTN", title: "Bộ thiếu nội dung", group_id: "g1",
+      is_published: true, sort_order: 94, description: "" });
+    DB.vocab_words.push({ id: "wTN", term: "hollow", set_id: "setTN", created_at: "2020-01-01" });
+    DB.vocab_set_assignments.push({ id: "asgTN", set_id: "setTN", class_id: null,
+      student_id: "sTN", deadline: null, deadline_done: false });
+    // từ ĐẾN HẠN nhưng KHÔNG CÓ NGHĨA NÀO → không dựng nổi câu
+    DB.srs_states.push({ id: "srsTN", student_id: "sTN", word_id: "wTN", stage: 2,
+      correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-02" });
+    // phiên ôn hôm nay đã ghi cờ thiếu nội dung cho đúng từ đó
+    DB.study_sessions.push({ id: "ssTN", student_id: "sTN", kind: "daily_review", mode: "today",
+      round_no: 1, status: "completed", session_date: ngay, created_at: new Date().toISOString(),
+      question_order: [], current_index: 0,
+      state: { bucket: "today", thieu_noi_dung: [{ id: "wTN", term: "hollow" }] } });
+    try {
+      // --- 1. CHƯA sửa nội dung: mục phải là CHƯA XONG, và không được báo "đúng hết" ---
+      const r1 = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sTN", class_id: null });
+        const st = await reviewBucketStatus("sTN");
+        const res = await startReviewBucket({ id: "sTN", class_id: null }, "today", bk);
+        return JSON.stringify({ conThieu: [...((bk.thieuNoiDung || {}).today || new Map()).keys()],
+                                xong: xongBatBuoc("today", bk, st),
+                                res: { allCorrect: !!res.allCorrect, thieu: res.thieuNoiDung || null } });
+      })()`);
+      const o1 = JSON.parse(r1);
+      if (!o1.conThieu.includes("wTN")) return "không nhận ra từ vẫn còn thiếu nội dung";
+      if (o1.xong !== false) return "còn từ thiếu nội dung mà mục đã tính là XONG";
+      if (o1.res.allCorrect) return 'báo "em đã trả lời đúng hết rồi" cho từ em chưa hề được hỏi';
+      if (!o1.res.thieu) return "không nói cho em biết là còn từ chưa có nội dung";
+
+      // --- 2. PG BỔ SUNG NGHĨA --- (đúng thao tác thật: thêm một dòng word_senses)
+      DB.word_senses.push({ id: "dTN", word_id: "wTN", part_of_speech: "adj",
+        definition: "rỗng", example_sentence: "", sort_order: 0 });
+
+      // --- 3. Em bấm Thử lại NGAY, không tải lại trang ---
+      const r2 = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sTN", class_id: null });
+        const st = await reviewBucketStatus("sTN");
+        const res = await startReviewBucket({ id: "sTN", class_id: null }, "today", bk);
+        return JSON.stringify({ conThieu: [...((bk.thieuNoiDung || {}).today || new Map()).keys()],
+                                xong: xongBatBuoc("today", bk, st),
+                                coPhien: !!res.session,
+                                tuTrongPhien: (res.session?.question_order || []).map(x => x.word_id) });
+      })()`);
+      const o2 = JSON.parse(r2);
+      if (o2.conThieu.length) return "PG đã bổ sung nghĩa mà vẫn báo thiếu nội dung";
+      if (!o2.coPhien) return "bổ sung xong rồi mà em vẫn không bắt đầu được lượt nào";
+      if (!o2.tuTrongPhien.includes("wTN"))
+        return "lượt mới KHÔNG có từ vừa được bổ sung — em không bao giờ học được nó hôm nay";
+      // và cờ dưới kho phải được xoá, để tải lại trang cũng không quay lại chặn
+      const ss = DB.study_sessions.find(x => x.id === "ssTN");
+      if ((ss.state?.thieu_noi_dung || []).length)
+        return "cờ thiếu nội dung vẫn nằm dưới kho — tải lại trang là bị chặn lại";
+      return true;
+    } finally {
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.word_senses.length = truoc.d; DB.vocab_sets.length = truoc.set;
+      DB.vocab_set_assignments.length = truoc.asg; DB.study_sessions.length = truoc.ss;
+    }
+  });
+
+  await check("soi lại nội dung mà LỖI MẠNG thì giữ nguyên hiểu biết cũ, không chặn thêm", async () => {
+    // PG chốt 21/08/2026: em không được mất chuỗi ngày học chỉ vì mạng nhà em yếu.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                    set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                    ss: DB.study_sessions.length };
+    const ngay = new Date().toISOString().slice(0, 10);
+    DB.vocab_sets.push({ id: "setTM", title: "Bộ lỗi mạng", group_id: "g1",
+      is_published: true, sort_order: 93, description: "" });
+    DB.vocab_words.push({ id: "wTM", term: "meagre", set_id: "setTM", created_at: "2020-01-01" });
+    DB.word_senses.push({ id: "dTM", word_id: "wTM", part_of_speech: "adj",
+      definition: "ít ỏi", example_sentence: "", sort_order: 0 });
+    DB.vocab_set_assignments.push({ id: "asgTM", set_id: "setTM", class_id: null,
+      student_id: "sTM", deadline: null, deadline_done: false });
+    DB.srs_states.push({ id: "srsTM", student_id: "sTM", word_id: "wTM", stage: 2,
+      correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+      auto_qua_han: false, next_review_date: "2020-01-01", last_result_date: "2020-01-02" });
+    DB.study_sessions.push({ id: "ssTM", student_id: "sTM", kind: "daily_review", mode: "today",
+      round_no: 1, status: "completed", session_date: ngay, created_at: new Date().toISOString(),
+      question_order: [], current_index: 0,
+      state: { bucket: "today", thieu_noi_dung: [{ id: "wTM", term: "meagre" }] } });
+    const cu = LOI_DOC.questions;
+    LOI_DOC.questions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sTM", class_id: null });
+        return JSON.stringify({ chuaRo: !!bk.thieuChuaRo,
+                                conThieu: [...((bk.thieuNoiDung || {}).today || new Map()).keys()] });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.chuaRo) return "không ghi nhận là chưa soi lại được — em không biết vì sao vẫn bị chặn";
+      if (!o.conThieu.includes("wTM"))
+        return "soi lại hỏng mà lại XOÁ cờ thiếu — em được cho qua trong khi chưa biết nội dung có đủ chưa";
+      return true;
+    } finally {
+      LOI_DOC.questions = cu;
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.word_senses.length = truoc.d; DB.vocab_sets.length = truoc.set;
+      DB.vocab_set_assignments.length = truoc.asg; DB.study_sessions.length = truoc.ss;
+    }
+  });
+
   await check("bộ ÍT TỪ vẫn học được: tự mượn từ bộ khác làm phương án nhiễu", async () => {
     // Luật "đúng 4 lựa chọn" có một cái bẫy: bộ chỉ 3 từ thì không gom nổi 3 phương
     // án nhiễu khác nhau → MỌI từ trong bộ thành "thiếu nội dung" → em không bao
@@ -2938,9 +3047,28 @@ HARD.unref && HARD.unref();
     // buildReviewItems chỉ được gọi từ startReviewBucket; bài tập trong một bộ đi
     // đường loadSetBundle nên em vẫn tự chọn được mọi dạng.
     // (v83 bỏ Ôn nhanh 5 phút → mất một chỗ gọi, còn 1 khai báo + 1 lời gọi.)
+    // Canh theo TÊN HÀM GỌI chứ không đếm số lần: đếm thì mỗi lần thêm một chỗ
+    // gọi hợp lệ là phép thử đỏ oan, và người sửa chỉ việc tăng con số lên — canh
+    // như thế không canh được gì.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
-    const goi = (eng.match(/buildReviewItems\(/g) || []).length;
-    return goi === 2 ? true : `buildReviewItems xuất hiện ${goi} lần — kiểm tra xem có luồng nào khác dùng nhầm`;
+    // cắt file thành từng hàm ở cấp ngoài cùng
+    const hamCua = {};
+    const re = /^(?:async )?function ([A-Za-z0-9_]+)\(/gm;
+    const moc = [...eng.matchAll(re)];
+    moc.forEach((m, i) => {
+      hamCua[m[1]] = eng.slice(m.index, i + 1 < moc.length ? moc[i + 1].index : eng.length);
+    });
+    const goiTu = Object.entries(hamCua)
+      .filter(([ten, than]) => ten !== "buildReviewItems" && /buildReviewItems\(/.test(than))
+      .map(([ten]) => ten).sort();
+    // Chỉ hai luồng ÔN TẬP được phép gọi. Bài tập trong một bộ đi đường
+    // loadSetBundle/startExerciseSession nên em vẫn tự chọn được mọi dạng.
+    const chophep = ["_taoPhienOn", "kiemTraLaiThieuNoiDung"].sort();
+    const la = goiTu.filter(x => !chophep.includes(x));
+    if (la.length) return "luồng KHÔNG được phép gọi buildReviewItems: " + la.join(", ");
+    if (/buildReviewItems\(/.test(hamCua.startExerciseSession || ""))
+      return "bài tập tự chọn cũng đang bị ép luật mở dần của bài ôn";
+    return goiTu.length ? true : "không còn chỗ nào gọi buildReviewItems — phép thử vô nghĩa";
   });
   check("bài ôn KHÔNG BAO GIỜ có dạng nghe rồi viết", () => {
     for (const [st, fod] of [[1, [false]], [3, [true, false]], [5, [true, true, true, true, true, true]]]) {
