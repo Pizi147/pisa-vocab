@@ -509,7 +509,7 @@
       if (a) bangCanhBao("anh-muc-on", a);
     }
 
-    let _homeAct = { streak: 0, bestStreak: 0, todayCount: 0, week: { total: 0, correct: 0 } };
+    let _homeAct = { streak: null, bestStreak: null, duDuLieu: false, todayCount: 0, week: { total: 0, correct: 0 } };
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
     // _tuMoiTuan đếm số từ em đã học lên bậc 1 kể từ thứ Hai. Nạp một lần lúc mở
@@ -1093,7 +1093,7 @@
             <h3>${finished ? "🎉 Xong mục tiêu hôm nay!" : need ? "🎯 Mục tiêu hôm nay" : "👍 Hôm nay không có từ đến hạn"}</h3>
             <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMucConViec} mục ôn tập</b> nữa là xong hôm nay.`}</p>
             <div class="goal-chips">
-              <span title="Số ngày học liên tiếp">⚡ <b>${_homeAct.streak}</b> ngày liền</span>
+              <span title="${_homeAct.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất" : "Số ngày học liên tiếp"}">⚡ <b>${_homeAct.streak == null ? "—" : _homeAct.streak}</b> ngày liền</span>
               <span title="Số câu đã làm hôm nay">✏️ <b>${_homeAct.todayCount}</b> câu</span>
               <span title="Tỷ lệ trả lời đúng trong 7 ngày qua">🎯 <b>${_homeAct.week.total ? Math.round(_homeAct.week.correct / _homeAct.week.total * 100) + "%" : "—"}</b> đúng</span>
             </div>
@@ -1279,7 +1279,27 @@
     }
 
     // ---------------- CHI TIẾT BỘ ----------------
+    // loadSetBundle nay NÉM LỖI khi đọc hụt, thay vì trả về danh sách thiếu.
+    // Chuyện thật: bộ 250 từ, mạng chập chờn, em thấy bộ chỉ còn 40 từ và tưởng
+    // thầy/cô đã xoá mất. Nay thà báo "chưa tải được" còn hơn hiện dữ liệu thiếu.
     async function openSet(setId) {
+      try { await _openSetThat(setId); }
+      catch (e) {
+        console.warn("openSet:", e?.message || e);
+        const el = document.getElementById("set-words");
+        if (el) el.innerHTML = `
+          <div class="card" style="text-align:center;padding:28px">
+            <h3>📡 Chưa tải được bộ từ này</h3>
+            <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
+              hiện thiếu vài từ còn dễ nhầm hơn. Mạng ổn hơn thì em bấm thử lại nhé.</p>
+            <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+            <button class="btn-green" id="btn-thu-lai-bo">↻ Thử lại</button>
+          </div>`;
+        const b = document.getElementById("btn-thu-lai-bo");
+        if (b) b.onclick = () => openSet(setId);
+      }
+    }
+    async function _openSetThat(setId) {
       curSetId = setId;
       switchView("set");
       const s = mySets.find(x => x.id === setId);
@@ -1546,8 +1566,12 @@
         tile(due ? "orange" : "green", due, "🔥 Cần ôn hôm nay",
              due ? (ovAll.od ? `trong đó ${ovAll.od} từ bỏ quên` : "vào mục Ôn tập nhé")
                  : "em đã ôn hết rồi 🎉") +
-        tile(act.streak >= 3 ? "green" : "", act.streak, "⚡ Chuỗi ngày học",
-             act.streak >= 3 ? "giữ nhịp tốt lắm!" : "học mỗi ngày để nối chuỗi");
+        // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện số 0 ở
+        // đây là nói dối em rằng em vừa mất chuỗi vì mạng chập chờn.
+        tile(act.streak == null ? "" : act.streak >= 3 ? "green" : "",
+             act.streak == null ? "—" : act.streak, "⚡ Chuỗi ngày học",
+             act.streak == null ? "chưa tải được — chuỗi của em không mất đâu"
+               : act.streak >= 3 ? "giữ nhịp tốt lắm!" : "học mỗi ngày để nối chuỗi");
 
       // --- lịch sử học (7 / 14 / 30 ngày) ---
       mountActivity("pg-chart", student.id, { emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!" });

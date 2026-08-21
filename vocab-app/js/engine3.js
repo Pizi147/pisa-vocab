@@ -111,6 +111,27 @@ function chiaLo(ids, coLo = 100) {
   return ra;
 }
 
+// ============================================================
+// ĐỌC THEO LÔ, ĐỌC ĐỦ, HỎNG THÌ BÁO
+// ============================================================
+// Gộp ba việc luôn phải đi cùng nhau mà trước đây mỗi chỗ tự làm một kiểu:
+//   1. chia danh sách mã ra từng lô 100 để URL không quá dài (lỗi 414),
+//   2. phân trang tới hết chứ không dừng ở 1000 dòng đầu,
+//   3. một lô hỏng là NÉM LỖI, không trả về phần đã lấy như thể đã đủ.
+//
+// Chuyện thật cần tránh: bộ 250 từ, em mở ra học. Truy vấn tiến độ nhồi cả 250
+// mã vào URL → máy chủ từ chối → mảng rỗng → web tưởng em CHƯA HỌC TỪ NÀO, dạy
+// lại từ đầu và ghi đè bậc 4 của em thành bậc 0.
+async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu") {
+  const ra = [];
+  for (const lo of chiaLo(ids)) {
+    const kq = await fetchAllCo(() => build(lo));
+    if (!kq.complete) throw new Error(mo + ": " + (kq.error || "chưa rõ nguyên nhân"));
+    ra.push(...kq.rows);
+  }
+  return ra;
+}
+
 async function fetchAll(build, pageSize = 1000) {
   const first = await build().range(0, pageSize - 1);
   if (first.error) { console.warn("fetchAll:", first.error.message); return []; }
@@ -642,25 +663,37 @@ function normalizeOptions(options, capMode) {
 // TẢI DỮ LIỆU 1 BỘ TỪ
 // ============================================================
 async function loadSetBundle(studentId, setId) {
-  const words = await fetchAll(() => sb.from("vocab_words")
+  // ⚠️ TOÀN BỘ HÀM NÀY LÀ ĐỌC ĐỂ RA QUYẾT ĐỊNH, KHÔNG PHẢI ĐỌC ĐỂ HIỂN THỊ.
+  // Nó quyết định em học từ nào, ở bậc nào, câu nào đã đúng rồi. Đọc hụt một
+  // dòng srs là web tưởng từ đó chưa học bao giờ, dạy lại và ghi đè bậc cũ.
+  // Vì vậy mọi truy vấn ở đây đều STRICT (hỏng thì ném lỗi) và chia lô.
+  const kqW = await fetchAllCo(() => sb.from("vocab_words")
     .select("*, word_senses(*, word_synonyms(*)), questions(*)")
     .eq("set_id", setId).order("created_at").order("id"));
+  if (!kqW.complete) throw new Error("Không tải được danh sách từ của bộ này: " + (kqW.error || "chưa rõ nguyên nhân"));
+  const words = kqW.rows;
   const wordIds = (words || []).map(w => w.id);
   let srsMap = {}, correctQ = {}, todayByWord = {}, fcMarks = {}, fodByWord = {};
   if (wordIds.length) {
     const t0 = dauNgayVN(todayStr());
     const [srs, atts, marks] = await Promise.all([
-      fetchAll(() => sb.from("srs_states").select("*").eq("student_id", studentId).in("word_id", wordIds).order("id")),
+      docTheoLo(wordIds, lo => sb.from("srs_states").select("*")
+        .eq("student_id", studentId).in("word_id", lo).order("id"),
+        "Không tải được tiến độ các từ trong bộ"),
       // Lượt chơi game KHÔNG được tính là "đã làm câu này rồi", nếu không em chơi
       // game xong là hết câu để học nghiêm túc.
       // ⚠️ KHÔNG dùng .neq("exercise_kind","game"). Trong PostgreSQL, dòng có
       // exercise_kind = NULL (toàn bộ lịch sử CŨ, trước khi có cột này) sẽ bị
       // điều kiện NULL <> 'game' LOẠI MẤT — em mở bộ cũ ra thấy như chưa từng
       // học câu nào. Phải nói rõ "khác game HOẶC rỗng".
-      fetchAll(() => sb.from("question_attempts").select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
-        .eq("student_id", studentId).in("word_id", wordIds).or("exercise_kind.neq.game,exercise_kind.is.null")
-        .order("answered_at", { ascending: false }).order("id")),
-      fetchAll(() => sb.from("flashcard_marks").select("word_id,self_rating").eq("student_id", studentId).in("word_id", wordIds).order("id"))
+      docTheoLo(wordIds, lo => sb.from("question_attempts")
+        .select("word_id,question_id,exercise_kind,result,is_first_of_day,answered_at")
+        .eq("student_id", studentId).in("word_id", lo).or("exercise_kind.neq.game,exercise_kind.is.null")
+        .order("answered_at", { ascending: false }).order("id"),
+        "Không tải được lịch sử làm bài của bộ"),
+      docTheoLo(wordIds, lo => sb.from("flashcard_marks").select("word_id,self_rating")
+        .eq("student_id", studentId).in("word_id", lo).order("id"),
+        "Không tải được dấu thẻ ghi nhớ")
     ]);
     (srs || []).forEach(s => srsMap[s.word_id] = s);
     (marks || []).forEach(m => fcMarks[m.word_id] = m.self_rating);
@@ -737,26 +770,48 @@ function allSensesOf(words, need) { return (words || []).flatMap(w => sensesOf(w
 // TRẠNG THÁI TỪNG DẠNG BÀI của 1 bộ (cho màn chọn dạng)
 // Trả về map: mode -> { inProgress: session|null, completedToday, completedTotal }
 // ============================================================
+// Đếm số dòng khớp điều kiện mà KHÔNG tải dòng nào về (HEAD + count).
+// Dùng cho những con số kiểu "em đã làm tổng cộng bao nhiêu lượt": chính xác
+// tuyệt đối, không phụ thuộc phân trang, và gần như không tốn băng thông.
+async function demDong(build) {
+  const { count, error } = await build();
+  if (error) throw new Error("Không đếm được: " + error.message);
+  return count || 0;
+}
+
 async function getModeStatuses(studentId, setId) {
-  // ⚠️ PHẢI bắt lỗi: hàm này cho biết em có PHIÊN ĐANG DỞ nào không. Lỗi mạng mà
-  // coi như "không có phiên dở" thì em bấm làm bài là tạo phiên mới, bài đang dở
-  // bị bỏ lại vĩnh viễn — mất công em đã làm.
-  const { data, error } = await sb.from("study_sessions").select("*")
-    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "exercise")
-    .order("created_at", { ascending: false }).limit(300);
-  if (error) throw new Error("Không tải được tiến độ bài tập của bộ này: " + error.message);
-  const st = {};
-  Object.keys(MODES_V3).forEach(m => st[m] = { inProgress: null, completedToday: 0, completedTotal: 0 });
+  // ⚠️ BỎ .limit(300). Một em học một bộ suốt năm học có thể vượt xa 300 lượt, và
+  // lúc đó con số "đã làm bao nhiêu lượt" âm thầm bị cắt cụt mà không ai biết.
+  //
+  // Nay tách làm ba câu hỏi RIÊNG, mỗi câu hỏi đúng thứ mình cần:
+  //   • lượt đang dở      → lọc thẳng status = in_progress (rất ít dòng)
+  //   • lượt xong hôm nay → lọc thẳng theo ngày (rất ít dòng)
+  //   • tổng số lượt xong → ĐẾM, không tải dòng nào về
+  // Vừa đúng tuyệt đối, vừa nhẹ hơn hẳn cách cũ.
   const today = todayStr();
-  (data || []).forEach(s => {
-    const m = st[s.mode];
-    if (!m) return;
-    if (s.status === "in_progress" && !m.inProgress) m.inProgress = s;      // lượt dở KHÔNG tự hủy, kể cả ngày cũ
-    if (s.status === "completed") {
-      m.completedTotal++;
-      if (s.session_date === today) m.completedToday++;
-    }
-  });
+  // ⚠️ .select() PHẢI ĐỨNG TRƯỚC .eq(). Thư viện Supabase chỉ cho lọc SAU khi đã
+  // chọn cột — viết ngược lại là lỗi ngay ở dòng đầu.
+  const cua = (cols, opt) => sb.from("study_sessions").select(cols, opt)
+    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "exercise");
+  const modes = Object.keys(MODES_V3);
+  let dangDo, xongHomNay, tongXong;
+  try {
+    [dangDo, xongHomNay, tongXong] = await Promise.all([
+      fetchAllStrict(() => cua("*").eq("status", "in_progress")
+        .order("created_at", { ascending: false }).order("id")),
+      fetchAllStrict(() => cua("mode").eq("status", "completed")
+        .eq("session_date", today).order("id")),
+      runPooled(modes, m => demDong(() =>
+        cua("id", { count: "exact", head: true }).eq("status", "completed").eq("mode", m)))
+    ]);
+  } catch (e) {
+    throw new Error("Không tải được tiến độ bài tập của bộ này: " + (e?.message || e));
+  }
+  const st = {};
+  modes.forEach((m, i) => st[m] = { inProgress: null, completedToday: 0, completedTotal: tongXong[i] });
+  // lượt dở KHÔNG tự hủy, kể cả ngày cũ — giữ nguyên chủ ý cũ
+  (dangDo || []).forEach(s => { const m = st[s.mode]; if (m && !m.inProgress) m.inProgress = s; });
+  (xongHomNay || []).forEach(s => { const m = st[s.mode]; if (m) m.completedToday++; });
   return st;
 }
 
@@ -1668,12 +1723,19 @@ function daysBetweenStr(a, b) { // số ngày từ a đến b (a,b dạng YYYY-M
 // ⚠️ ĐỌC NGHIÊM. Hàm này trả lời "em có phiên ôn đang làm dở không". Đọc hụt mà
 // trả về "không có" thì web tạo phiên MỚI đè lên phiên em đang làm — mất bài.
 async function getDailyStatus(studentId) {
-  const { data, error } = await sb.from("study_sessions").select("*")
-    .eq("student_id", studentId).eq("kind", "daily_review")
-    .order("created_at", { ascending: false }).limit(100);
-  if (error) throw new Error("Không đọc được tình trạng buổi ôn: " + error.message);
-  const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
+  // Chỉ cần phiên ĐANG DỞ và phiên XONG HÔM NAY — lọc thẳng thay vì lấy 100 dòng
+  // gần nhất rồi tự lọc trong máy (cách cũ cắt cụt khi em học nhiều).
   const today = todayStr();
+  const cua = cols => sb.from("study_sessions").select(cols)
+    .eq("student_id", studentId).eq("kind", "daily_review");
+  const [dangDo, xongHomNay] = await Promise.all([
+    fetchAllStrict(() => cua("*").eq("status", "in_progress")
+      .order("created_at", { ascending: false }).order("id")),
+    fetchAllStrict(() => cua("*").eq("status", "completed")
+      .eq("session_date", today).order("created_at", { ascending: false }).order("id"))
+  ]);
+  const data = [...dangDo, ...xongHomNay];
+  const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
   (data || []).forEach(s => {
     if (s.status === "in_progress" && !st.inProgress) st.inProgress = s;
     if (s.status === "completed" && s.session_date === today) {
@@ -1864,11 +1926,17 @@ async function loadReviewBundle(student) {
       // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
       // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
       // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
-      fetchAll(() => sb.from("question_attempts")
+      // ⚠️ STRICT + CHIA LÔ. Danh sách ôn tập một ngày dồn có thể vượt 150 từ:
+      // nhồi hết vào URL là máy chủ từ chối, fetchAll cũ trả rỗng và buổi ôn
+      // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
+      docTheoLo(ids, lo => sb.from("question_attempts")
         .select("word_id,question_id,exercise_kind,result,answered_at,is_first_of_day")
-        .eq("student_id", student.id).in("word_id", ids)
-        .order("answered_at", { ascending: false }).order("id")),
-      fetchAll(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).in("word_id", ids).order("id"))
+        .eq("student_id", student.id).in("word_id", lo)
+        .order("answered_at", { ascending: false }).order("id"),
+        "Không tải được lịch sử làm bài để dựng buổi ôn"),
+      docTheoLo(ids, lo => sb.from("flashcard_marks").select("word_id")
+        .eq("student_id", student.id).in("word_id", lo).order("id"),
+        "Không tải được dấu thẻ ghi nhớ")
     ]);
     (atts || []).forEach(a => {
       // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
@@ -2384,10 +2452,12 @@ async function reviewBucketStatus(studentId) {
   // và (qua xongBatBuoc) hôm nay đã xong chưa. Lỗi mạng mà lặng lẽ coi như "chưa
   // làm lượt nào" thì web TẠO PHIÊN MỚI đè lên bài em đang làm dở, và báo "chưa
   // xong" cho một buổi đã xong. Ném lỗi để chỗ gọi phải hiện "thử lại".
-  const { data, error } = await sb.from("study_sessions").select("*")
+  // ⚠️ BỎ .limit(60). Đã lọc theo ĐÚNG MỘT NGÀY nên số dòng vốn rất ít, nhưng
+  // "rất ít" không phải là bảo đảm: phiên bỏ dở, phiên trùng do bấm hai lần đều
+  // cộng vào. Cắt cụt ở đây là đọc thiếu lượt của chính em, mà không có dấu hiệu gì.
+  const data = await fetchAllStrict(() => sb.from("study_sessions").select("*")
     .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", todayStr())
-    .order("created_at", { ascending: false }).limit(60);
-  if (error) throw new Error("Không tải được tiến độ ôn tập hôm nay: " + error.message);
+    .order("created_at", { ascending: false }).order("id"));
   const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {}, daTraLoi = {};
   (data || []).forEach(s => {
     // Từ không dựng nổi câu nào trong các lượt hôm nay — mục còn những từ này thì
@@ -2595,7 +2665,9 @@ async function newWordsToday(studentId) {
   const dau = dauNgayVN(ngay), ketiep = dauNgayKeTiepVN(ngay);
   // ⚠️ PHẢI có cả `result` trong select. Thiếu nó thì bộ lọc "bỏ qua" bên dưới đọc
   // undefined và KHÔNG loại được gì cả — một bộ lọc trông thì có mà chạy thì không.
-  const homNay = await fetchAll(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
+  // ⚠️ STRICT. Con số này chặn "hôm nay em học đủ từ mới rồi". Đọc hụt thì hoặc
+  // em bị chặn oan, hoặc em vượt xa mức PG đặt ra mà web không hay.
+  const homNay = await fetchAllStrict(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
     .eq("student_id", studentId).gte("answered_at", dau).lt("answered_at", ketiep).order("id"));
   // lượt chơi game không phải là học từ mới. Lọc trong JS vì dòng cũ có
   // exercise_kind = NULL, mà dưới SQL thì NULL <> 'game' loại mất chúng oan.
@@ -2608,8 +2680,12 @@ async function newWordsToday(studentId) {
   if (!ids.length) return 0;
   // Lần "đụng" trước đó cũng phải là lượt THẬT: hôm kia em bỏ qua từ này thì hôm
   // nay trả lời lần đầu vẫn là bắt đầu học nó.
-  const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id,result")
-    .eq("student_id", studentId).in("word_id", ids).lt("answered_at", dau).order("id"));
+  // ⚠️ Đọc hụt Ở ĐÂY nguy hơn: danh sách rỗng nghĩa là "chưa từng học từ nào
+  // trong nhóm này", nên MỌI từ hôm nay đều bị đếm là từ mới. Chia lô vì ids có
+  // thể lên tới hàng trăm từ trong một ngày ôn dồn.
+  const truoc = await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id,result")
+    .eq("student_id", studentId).in("word_id", lo).lt("answered_at", dau).order("id"),
+    "Không đếm được số từ mới hôm nay");
   const daBiet = new Set((truoc || []).filter(a => a.result !== "skipped").map(a => a.word_id));
   return ids.filter(id => !daBiet.has(id)).length;
 }
@@ -2626,18 +2702,25 @@ const FC_MODES = {
 // ⚠️ ĐỌC NGHIÊM: hàm này cho biết em có lượt flashcard đang dở không. Đọc hụt mà
 // coi như "không có" thì bấm học là tạo lượt mới, lượt dở bị bỏ lại vĩnh viễn.
 async function getFlashcardStatuses(studentId, setId) {
-  const { data, error } = await sb.from("study_sessions").select("*")
-    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "flashcard")
-    .order("created_at", { ascending: false }).limit(100);
-  if (error) throw new Error("Không tải được tiến độ flashcard: " + error.message);
+  // Cùng cách với getModeStatuses: bỏ .limit(100), tách "lượt đang dở" (ít dòng)
+  // khỏi "tổng số lượt xong" (chỉ ĐẾM, không tải dòng nào).
+  const cua = (cols, opt) => sb.from("study_sessions").select(cols, opt)
+    .eq("student_id", studentId).eq("set_id", setId).eq("kind", "flashcard");
+  const modes = Object.keys(FC_MODES);
+  let dangDo, tongXong;
+  try {
+    [dangDo, tongXong] = await Promise.all([
+      fetchAllStrict(() => cua("*").eq("status", "in_progress")
+        .order("created_at", { ascending: false }).order("id")),
+      runPooled(modes, m => demDong(() =>
+        cua("id", { count: "exact", head: true }).eq("status", "completed").eq("mode", m)))
+    ]);
+  } catch (e) {
+    throw new Error("Không tải được tiến độ flashcard: " + (e?.message || e));
+  }
   const st = {};
-  Object.keys(FC_MODES).forEach(m => st[m] = { inProgress: null, completedTotal: 0 });
-  (data || []).forEach(s => {
-    const m = st[s.mode];
-    if (!m) return;
-    if (s.status === "in_progress" && !m.inProgress) m.inProgress = s;
-    if (s.status === "completed") m.completedTotal++;
-  });
+  modes.forEach((m, i) => st[m] = { inProgress: null, completedTotal: tongXong[i] });
+  (dangDo || []).forEach(s => { const m = st[s.mode]; if (m && !m.inProgress) m.inProgress = s; });
   return st;
 }
 
@@ -2724,7 +2807,7 @@ function ngayThuHaiTuanNay(d = new Date()) {
 // và trả lời đúng, cũng khớp truy vấn đầu — nhưng nó KHÔNG phải từ mới.
 async function demTuMoiTuanNay(studentId) {
   const moc = dauNgayVN(ngayThuHaiTuanNay());
-  const trongTuan = await fetchAll(() => sb.from("question_attempts").select("word_id")
+  const trongTuan = await fetchAllStrict(() => sb.from("question_attempts").select("word_id")
     .eq("student_id", studentId).eq("is_first_of_day", true).eq("result", "correct")
     .gte("answered_at", moc).order("word_id"));
   const ids = [...new Set((trongTuan || []).map(a => a.word_id).filter(Boolean))];
@@ -2733,13 +2816,13 @@ async function demTuMoiTuanNay(studentId) {
   // vài trăm từ một tuần, quá dài là máy chủ từ chối và fetchAll trả MẢNG RỖNG —
   // lúc đó mọi từ đều bị coi là mới và em bị nhắc oan. Đã gặp đúng lỗi này ở
   // getSetStats (08/2026).
+  // ⚠️ Và phải STRICT nữa: chia lô mà lô nào lỗi vẫn nuốt thì kết quả vẫn sai
+  // y như cũ, chỉ khác là sai ít hơn.
   const cu = new Set();
-  for (let i = 0; i < ids.length; i += 80) {
-    const truoc = await fetchAll(() => sb.from("question_attempts").select("word_id")
-      .eq("student_id", studentId).lt("answered_at", moc)
-      .in("word_id", ids.slice(i, i + 80)).order("word_id"));
-    (truoc || []).forEach(a => cu.add(a.word_id));
-  }
+  (await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id")
+    .eq("student_id", studentId).lt("answered_at", moc)
+    .in("word_id", lo).order("word_id"),
+    "Không đếm được số từ mới trong tuần")).forEach(a => cu.add(a.word_id));
   return ids.filter(id => !cu.has(id)).length;
 }
 
@@ -2761,10 +2844,17 @@ async function ghiNgayRanh(studentId) {
   if (error && !/duplicate|unique|23505/i.test(error.code + error.message)) return false;
   return true;
 }
+// ⚠️ TRẢ VỀ CẢ CỜ "ĐỌC ĐỦ CHƯA".
+// PG chốt 21/08/2026: rớt mạng KHÔNG được cắt chuỗi ngày học của em. Mà bản cũ
+// đọc hụt là trả về tập RỖNG, nghĩa là mọi "ngày rảnh" biến mất và chuỗi 20 ngày
+// của em tụt về 1 — đúng cái phải tránh. Nay đọc hụt thì nói thẳng là chưa đủ,
+// để phía trên hiện dấu "—" thay vì một con số nhỏ hơn sự thật.
 async function layNgayRanh(studentId, tuNgay) {
-  const data = await fetchAll(() => sb.from("study_sessions").select("session_date")
+  const kq = await fetchAllCo(() => sb.from("study_sessions").select("session_date")
     .eq("student_id", studentId).eq("kind", "visit").gte("session_date", tuNgay).order("session_date"));
-  return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
+  const tap = new Set((kq.rows || []).map(r => String(r.session_date).slice(0, 10)));
+  tap.duDuLieu = kq.complete;
+  return tap;
 }
 
 // ============================================================
@@ -2998,9 +3088,11 @@ async function ghiNgayXongFlow(studentId, soLieu) {
   return !e2;
 }
 async function layNgayXongFlow(studentId, tuNgay) {
-  const data = await fetchAll(() => sb.from("study_sessions").select("session_date")
+  const kq = await fetchAllCo(() => sb.from("study_sessions").select("session_date")
     .eq("student_id", studentId).eq("kind", "flow").gte("session_date", tuNgay).order("session_date"));
-  return new Set((data || []).map(r => String(r.session_date).slice(0, 10)));
+  const tap = new Set((kq.rows || []).map(r => String(r.session_date).slice(0, 10)));
+  tap.duDuLieu = kq.complete;
+  return tap;
 }
 
 async function getStudentActivity(studentId, nDays = 91) {
@@ -3009,13 +3101,16 @@ async function getStudentActivity(studentId, nDays = 91) {
   // ⚠️ Dấu "xong flow" KHÔNG bị giới hạn nDays: chuỗi 100-500 ngày phải đếm được
   // đủ. Đọc được vì bảng này mỗi em mỗi ngày đúng một dòng — cả năm cũng chỉ vài
   // trăm dòng, khác hẳn bảng câu trả lời (vài chục nghìn dòng mỗi em).
-  const [data, ngayRanh, ngayFlow] = await Promise.all([
-    fetchAll(() => sb.from("question_attempts").select("word_id,result,answered_at,exercise_kind")
+  const [kqA, ngayRanh, ngayFlow] = await Promise.all([
+    fetchAllCo(() => sb.from("question_attempts").select("word_id,result,answered_at,exercise_kind")
       .eq("student_id", studentId).gte("answered_at", since)
       .order("answered_at", { ascending: false }).order("id")),
     layNgayRanh(studentId, tuNgay),
     layNgayXongFlow(studentId, "2000-01-01")
   ]);
+  // Đọc hụt bất kỳ nguồn nào là KHÔNG được phép nói ra một con số chuỗi.
+  const duDuLieu = kqA.complete && ngayRanh.duDuLieu !== false && ngayFlow.duDuLieu !== false;
+  const data = kqA.rows;
   const days = new Set(), byDay = {}, todayWords = new Set();
   const today = todayStr();
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -3061,7 +3156,11 @@ async function getStudentActivity(studentId, nDays = 91) {
     run = (prev && Math.round((cd - prev) / 864e5) === 1) ? run + 1 : 1;
     if (run > best) best = run;
   });
-  return { streak, bestStreak: best, todayCount,
+  // ⚠️ null CHỨ KHÔNG PHẢI 0. 0 nghĩa là "em đứt chuỗi rồi"; null nghĩa là
+  // "web chưa biết" — hai chuyện hoàn toàn khác nhau với một em đang giữ chuỗi.
+  return { streak: duDuLieu ? streak : null,
+           bestStreak: duDuLieu ? best : null,
+           duDuLieu, todayCount,
            todayWords: todayWords.size, todayWordIds: [...todayWords],
            byDay, ngayRanh, week: { total: t7, correct: c7 } };
 }

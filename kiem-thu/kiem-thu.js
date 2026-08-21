@@ -146,34 +146,45 @@ function locCot(o, cols) {
 
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
+  // ⚠️ THƯ VIỆN THẬT BẮT .select() ĐỨNG TRƯỚC MỌI BỘ LỌC.
+  // sb.from("x") trả về một đối tượng CHƯA CÓ .eq/.in/... — chỉ sau .select() mới
+  // có. Kho giả trước đây cho gọi thoải mái theo thứ tự nào cũng được, nên viết
+  // ngược vẫn xanh ở đây mà nổ ngay khi chạy thật.
+  let daChonCot = false;
+  const canSelect = ten => {
+    if (!daChonCot) throw new Error(
+      `Gọi .${ten}() trước .select() — thư viện Supabase thật không cho phép (bảng ${table})`);
+  };
   const q = {
     _cols: "*", _head: false, _count: null, _single: 0,
-    select(cols, opt) { this._cols = cols || "*"; if (opt && opt.head) this._head = true; if (opt && opt.count) this._count = true; return this; },
-    eq(c, v) { rows = rows.filter(r => String(r[c]) === String(v)); return this; },
+    select(cols, opt) { daChonCot = true; this._cols = cols || "*"; if (opt && opt.head) this._head = true; if (opt && opt.count) this._count = true; return this; },
+    eq(c, v) { canSelect("eq"); rows = rows.filter(r => String(r[c]) === String(v)); return this; },
     // ⚠️ MÔ PHỎNG ĐÚNG SQL. Trong PostgreSQL, NULL <> 'game' KHÔNG ra true mà ra
     // NULL, nên dòng có cột rỗng bị LOẠI khỏi kết quả. Bản giả cũ so bằng chuỗi
     // ("null" !== "game" → giữ lại) nên nó GIỮ những dòng mà kho thật vứt đi —
     // đúng vì thế mà lỗi mất lịch sử cũ chưa bao giờ bị bắt.
-    neq(c, v) { rows = rows.filter(r => r[c] != null && String(r[c]) !== String(v)); return this; },
-    gt(c, v) { rows = rows.filter(r => r[c] > v); return this; },
-    gte(c, v) { rows = rows.filter(r => r[c] >= v); return this; },
-    lt(c, v) { rows = rows.filter(r => r[c] < v); return this; },
-    lte(c, v) { rows = rows.filter(r => r[c] <= v); return this; },
+    neq(c, v) { canSelect("neq"); rows = rows.filter(r => r[c] != null && String(r[c]) !== String(v)); return this; },
+    gt(c, v) { canSelect("gt"); rows = rows.filter(r => r[c] > v); return this; },
+    gte(c, v) { canSelect("gte"); rows = rows.filter(r => r[c] >= v); return this; },
+    lt(c, v) { canSelect("lt"); rows = rows.filter(r => r[c] < v); return this; },
+    lte(c, v) { canSelect("lte"); rows = rows.filter(r => r[c] <= v); return this; },
     // Giả lập GIỚI HẠN ĐỘ DÀI URL của PostgREST — lỗi thật đã gặp 08/2026.
     // .in() nhét cả danh sách mã vào URL; nhồi hàng nghìn UUID là máy chủ từ chối,
     // fetchAll bắt lỗi rồi trả MẢNG RỖNG, và màn hình báo "0 từ đã học" mà không
     // có lỗi nào hiện ra. Ở đây báo lỗi luôn để phép thử bắt được ngay.
     in(c, arr) {
+      canSelect("in");
       if (Array.isArray(arr) && arr.length > MAX_IN) {
         this._dupErr = { message: `URI quá dài: .in("${c}", ${arr.length} mã) — lọc hẹp hơn rồi lọc nốt bằng JS` };
         rows = []; return this;
       }
       const s = new Set(arr.map(String)); rows = rows.filter(r => s.has(String(r[c]))); return this;
     },
-    not(c, op, v) { if (op === "is" && v === null) rows = rows.filter(r => r[c] != null); return this; },
+    not(c, op, v) { canSelect("not"); if (op === "is" && v === null) rows = rows.filter(r => r[c] != null); return this; },
     // PostgREST .or("a.eq.1,b.eq.2") — hiểu eq / neq / is.null, vì bản sửa lỗi mất
     // lịch sử cũ dùng đúng dạng .or("exercise_kind.neq.game,exercise_kind.is.null")
     or(expr) {
+      canSelect("or");
       const conds = String(expr || "").split(",").map(s => s.trim()).filter(Boolean)
         .map(s => {
           // ⚠️ PHẢI hiểu ĐỦ các toán tử đang dùng thật. Bản cũ chỉ hiểu eq, nên với
@@ -202,12 +213,12 @@ function makeQuery(table) {
       if (conds.length) rows = rows.filter(r => conds.some(k => hop(r, k)));
       return this;
     },
-    order() { return this; },
-    limit(n) { rows = rows.slice(0, n); return this; },
-    range(a, b) { const keep = rows; rows = keep.slice(a, b + 1); const p = this.then(x => x); rows = keep; return p; },
-    single() { this._single = 1; return this; },
-    maybeSingle() { this._single = 2; return this; },
-    insert(v) { const arr = Array.isArray(v) ? v : [v];
+    order() { canSelect("order"); return this; },
+    limit(n) { canSelect("limit"); rows = rows.slice(0, n); return this; },
+    range(a, b) { canSelect("range"); const keep = rows; rows = keep.slice(a, b + 1); const p = this.then(x => x); rows = keep; return p; },
+    single() { canSelect("single"); this._single = 1; return this; },
+    maybeSingle() { canSelect("maybeSingle"); this._single = 2; return this; },
+    insert(v) { daChonCot = true; const arr = Array.isArray(v) ? v : [v];
       if (hongKhi(table, "insert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       // ⚠️ MÔ PHỎNG ĐÚNG CÁC RÀNG BUỘC CHỐNG TRÙNG CỦA KHO THẬT.
       //
@@ -251,6 +262,7 @@ function makeQuery(table) {
     _pk: "id",
     // upsert: có rồi thì cập nhật, chưa có thì thêm mới (khớp theo onConflict)
     upsert(v, opt) {
+      daChonCot = true;
       const arr = Array.isArray(v) ? v : [v];
       if (hongKhi(table, "upsert")) { rows = []; this._dupErr = LOI_GHI[table]; return this; }
       const keys = (opt && opt.onConflict ? opt.onConflict : "id").split(",").map(s => s.trim());
@@ -271,8 +283,8 @@ function makeQuery(table) {
     // CỰC KỲ QUAN TRỌNG: trong PostgREST, .update(...).eq(...) thì .eq chạy SAU.
     // Nếu update ghi ngay thì nó sửa TOÀN BẢNG. Vì vậy chỉ ghi nhận ý định ở đây,
     // còn thực thi để tới lúc then() khi các bộ lọc đã áp dụng xong.
-    update(v) { this._pending = { kind: "update", v }; return this; },
-    delete() { this._pending = { kind: "delete" }; return this; },
+    update(v) { daChonCot = true; this._pending = { kind: "update", v }; return this; },
+    delete() { daChonCot = true; this._pending = { kind: "delete" }; return this; },
     _flush() {
       const p = this._pending;
       if (!p) return;
@@ -2331,6 +2343,26 @@ HARD.unref && HARD.unref();
         return "từ đủ điều kiện lại KHÔNG được cho nghỉ — luật tự dọn hỏng hẳn";
       return true;
     } finally { DB.srs_states.length = truoc; }
+  });
+
+  await check("mở bộ từ mà đọc hụt tiến độ: KHÔNG được hiện danh sách như bình thường", async () => {
+    // Chuyện thật: bộ 250 từ. Em bấm vào bộ, mạng chập chờn đúng lúc đọc bảng
+    // srs_states. Bản cũ nuốt lỗi, trả mảng rỗng → MỌI từ hiện ra như CHƯA HỌC
+    // BAO GIỜ (0%, "học lần đầu"). Em học lại từ đầu và ghi đè bậc 4 thành bậc 0.
+    const cu = LOI_DOC.srs_states;
+    LOI_DOC.srs_states = { message: "mạng chập chờn" };
+    try {
+      await S.win.eval(`openSet("set1")`);
+      const el = S.win.document.getElementById("set-words");
+      const noi = el ? el.textContent : "";
+      if (/Đang tải/.test(noi))
+        return "kẹt ở 'Đang tải...' mãi mãi — em không biết chuyện gì xảy ra";
+      if (!/Chưa tải được/.test(noi))
+        return `hiện danh sách như thể đọc đủ: "${noi.slice(0, 120)}"`;
+      if (!S.win.document.getElementById("btn-thu-lai-bo"))
+        return "báo lỗi nhưng không có nút Thử lại — em bị kẹt";
+      return true;
+    } finally { LOI_DOC.srs_states = cu; }
   });
 
   await check("quản trị: đọc hụt danh sách chờ duyệt KHÔNG được báo 'không còn từ nào'", async () => {
@@ -5537,32 +5569,61 @@ HARD.unref && HARD.unref();
   await check("chuỗi đếm theo NGÀY riêng biệt — một ngày nhiều dòng cũng chỉ cộng 1", async () => {
     // Chốt chặn cuối cho tính "gọi lại không cộng chuỗi hai lần": kể cả chỉ mục
     // uq_flow_moi_ngay (V11) chưa chạy và kho có 3 dòng cùng ngày, chuỗi vẫn chỉ
-    // được cộng 1. Phải chạy hàm THẬT — kiểm tra Set của JavaScript thì vô nghĩa.
-    const r = await S.win.eval(`(async function(){
-      const gocFrom = sb.from, gocFetch = window.fetchAll;
-      const q = {}; q.eq = () => q; q.gte = () => q;
-      q.order = () => [
-        { session_date: "2026-08-10" }, { session_date: "2026-08-10" },
-        { session_date: "2026-08-10" }, { session_date: "2026-08-11T00:00:00Z" }
-      ];
-      window.fetchAll = async (build) => build();
-      sb.from = () => ({ select: () => q });
-      try {
-        const d = await layNgayXongFlow("hs1", "2000-01-01");
-        return JSON.stringify({
-          laSet: d instanceof Set,
+    // được cộng 1. Chạy trên kho giả THẬT (không thay sb.from bằng đồ giả nữa —
+    // làm thế thì đổi cách đọc bên trong là phép thử vỡ mà chẳng liên quan luật).
+    const truoc = DB.study_sessions.length;
+    ["2026-08-10", "2026-08-10", "2026-08-10", "2026-08-11T00:00:00Z"].forEach((d, i) =>
+      DB.study_sessions.push({ id: "flow_kt" + i, student_id: "hs_chuoi",
+        kind: "flow", session_date: d, status: "completed" }));
+    try {
+      const r = await S.win.eval(`(async function(){
+        const d = await layNgayXongFlow("hs_chuoi", "2000-01-01");
+        return JSON.stringify({ laSet: d instanceof Set,
           so: d instanceof Set ? d.size : (d ? d.length : -1),
-          ngay: d instanceof Set ? [...d].sort() : d
-        });
-      } finally { sb.from = gocFrom; window.fetchAll = gocFetch; }
-    })()`);
-    const o = JSON.parse(r);
-    if (!o.laSet)
-      return "trả về mảng chứ không phải Set — 3 dòng cùng ngày sẽ cộng chuỗi 3 lần";
-    if (o.so !== 2) return `4 dòng của 2 ngày gom ra ${o.so} ngày, đúng ra 2`;
-    // và phải cắt phần giờ, không thì "2026-08-11T00:00:00Z" thành một ngày khác
-    return o.ngay[1] === "2026-08-11"
-      ? true : `chưa cắt phần giờ khỏi ngày: ${o.ngay[1]}`;
+          ngay: d instanceof Set ? [...d].sort() : d });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.laSet)
+        return "trả về mảng chứ không phải Set — 3 dòng cùng ngày sẽ cộng chuỗi 3 lần";
+      if (o.so !== 2) return `4 dòng của 2 ngày gom ra ${o.so} ngày, đúng ra 2`;
+      // và phải cắt phần giờ, không thì "2026-08-11T00:00:00Z" thành một ngày khác
+      return o.ngay[1] === "2026-08-11"
+        ? true : `chưa cắt phần giờ khỏi ngày: ${o.ngay[1]}`;
+    } finally { DB.study_sessions.length = truoc; }
+  });
+
+  await check("rớt mạng KHÔNG được cắt chuỗi ngày học của em (PG chốt 21/08)", async () => {
+    // Chuyện thật: em giữ chuỗi 20 ngày. Sáng nay mở web lúc wifi chập chờn.
+    // Bản cũ: bảng study_sessions đọc hỏng → tập "ngày rảnh"/"xong flow" rỗng →
+    // chuỗi tính ra 0 → ô "⚡ Chuỗi ngày học" hiện số 0. Em tưởng mất sạch công
+    // 20 ngày vì một nhịp wifi. PG chốt: thà hiện "—" còn hơn hiện con số nhỏ đi.
+    const cu = LOI_DOC.study_sessions;
+    LOI_DOC.study_sessions = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        const a = await getStudentActivity("hs1", 91);
+        return JSON.stringify({ streak: a.streak, best: a.bestStreak, du: a.duDuLieu });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.du !== false) return "đọc hỏng mà vẫn báo là đã đọc đủ";
+      if (o.streak !== null)
+        return `đọc hỏng mà vẫn đưa ra con số chuỗi = ${o.streak} — em tưởng mình vừa mất chuỗi`;
+      if (o.best !== null) return `chuỗi dài nhất vẫn ra ${o.best} dù dữ liệu thiếu`;
+      return true;
+    } finally { LOI_DOC.study_sessions = cu; }
+  });
+
+  check("màn hình phải hiện '—' chứ không hiện số 0 khi chưa đọc đủ chuỗi", () => {
+    // Sửa engine mà quên sửa chỗ hiện thì em vẫn nhìn thấy số 0.
+    const xau = [];
+    for (const m of S.src.matchAll(/act\.streak|_homeAct\.streak/g)) {
+      const doan = S.src.slice(Math.max(0, m.index - 200), m.index + 260);
+      if (!/== *null|=== *null|!= *null/.test(doan))
+        xau.push(S.src.slice(0, m.index).split("\n").length);
+    }
+    return xau.length
+      ? "dùng chuỗi mà không xét trường hợp chưa đọc đủ, dòng " + xau.join(", ")
+      : true;
   });
 
   check("ngày KHÔNG có từ đến hạn: vẫn dùng 'visit' như cũ, không đụng gì", () => {
@@ -6833,10 +6894,42 @@ HARD.unref && HARD.unref();
     return /_daNhac\.add\(MOC_TU_MOI_1\)[\s\S]{0,200}_daNhac\.add\(MOC_TU_MOI_2\)/.test(m[0])
       ? true : "không đánh dấu sẵn các mốc đã vượt — câu đầu buổi sau sẽ bật hộp oan";
   });
-  check("đếm từ mới: phải CẮT LÔ danh sách mã, không nhét cả trăm mã vào một URL", () => {
+  await check("đếm từ mới: 350 từ trong tuần vẫn đếm đúng (URL không được quá dài)", async () => {
+    // Chuyện thật: một em chăm, tuần ôn dồn, chạm 350 từ. Bản cũ nhét cả 350 mã
+    // vào một URL → máy chủ trả lỗi 414 → fetchAll nuốt, trả rỗng → KHÔNG từ nào
+    // bị coi là "đã học từ trước" → cả 350 từ đều bị đếm là TỪ MỚI, và em bị
+    // hộp nhắc "hôm nay học nhiều quá rồi" đập vào mặt giữa buổi.
+    const em = "hs_lo";
+    const truocQA = DB.question_attempts.length, truocW = DB.vocab_words.length;
+    const truocS = DB.students.length;
+    DB.students.push({ id: em, username: "hs_lo", display_name: "Em Lô", class_id: "c1" });
+    const moc = new Date(Date.now() - 2 * 864e5).toISOString();
+    const lau = new Date(Date.now() - 60 * 864e5).toISOString();
+    const CU = 100;                       // 100 từ em ĐÃ học từ tháng trước
+    for (let i = 0; i < 350; i++) {
+      const wid = "wlo" + i;
+      DB.vocab_words.push({ id: wid, term: "lo" + i, set_id: "set1", created_at: lau });
+      DB.question_attempts.push({ id: "qlo" + i, student_id: em, word_id: wid,
+        exercise_kind: "mcq", result: "correct", is_first_of_day: true, answered_at: moc });
+      if (i < CU) DB.question_attempts.push({ id: "qloc" + i, student_id: em, word_id: wid,
+        exercise_kind: "mcq", result: "correct", is_first_of_day: true, answered_at: lau });
+    }
+    try {
+      let n;
+      try { n = await S.win.eval(`demTuMoiTuanNay(${JSON.stringify(em)})`); }
+      catch (e) { return "nổ lỗi thay vì cắt lô: " + (e?.message || e); }
+      if (n !== 350 - CU) return `đếm ra ${n} từ mới, đúng ra phải là ${350 - CU}`;
+      return true;
+    } finally {
+      DB.question_attempts.length = truocQA;
+      DB.vocab_words.length = truocW;
+      DB.students.length = truocS;
+    }
+  });
+
+  check("đếm từ mới: vẫn lọc đúng lượt-đầu-ngày-trả-lời-đúng", () => {
     const m = S.src.match(/async function demTuMoiTuanNay\([\s\S]*?\n\}/);
     if (!m) return "không có hàm demTuMoiTuanNay";
-    if (!/i \+= 80/.test(m[0])) return "không cắt lô — URL quá dài là máy chủ trả rỗng, em bị nhắc oan";
     if (!/is_first_of_day/.test(m[0]) || !/"result", "correct"/.test(m[0]))
       return "không lọc lượt-đầu-ngày-đúng, sẽ đếm cả từ trả lời sai";
     return /\.lt\("answered_at"/.test(m[0])
@@ -8389,6 +8482,22 @@ HARD.unref && HARD.unref();
     const m = S.src.match(/async function ensureSrs[\s\S]*?\n    \}/);
     if (!m) return "không tìm thấy ensureSrs";
     return /error/.test(m[0]) ? true : "nuốt lỗi → tiến độ của em biến mất mà không ai hay";
+  });
+  // Bối cảnh thật: thư viện Supabase v2 trả về từ sb.from("bang") một đối tượng
+  // CHƯA CÓ .eq/.in/.order — những hàm đó chỉ xuất hiện SAU .select/.update/
+  // .insert/.delete. Viết ngược thứ tự là màn hình của em nổ "…is not a function"
+  // và trắng xoá, chứ không phải chỉ sai kết quả.
+  check("mọi truy vấn đều gọi .select/.update/.insert/.delete trước bộ lọc", () => {
+    const xau = [];
+    const loc = "eq|neq|in|or|not|gt|gte|lt|lte|order|limit|range|single|maybeSingle";
+    const re = new RegExp('from\\(\\s*["\'`]([\\w_]+)["\'`]\\s*\\)\\s*\\.\\s*(' + loc + ')\\s*\\(', "g");
+    for (const [ten, T] of [["admin", A], ["học sinh", S], ["engine3", { src: fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8") }]]) {
+      for (const m of T.src.matchAll(re)) {
+        const dong = T.src.slice(0, m.index).split("\n").length;
+        xau.push(`${ten}:${dong} — from("${m[1]}").${m[2]}()`);
+      }
+    }
+    return xau.length ? "gọi bộ lọc trước khi chọn cột: " + xau.join(" · ") : true;
   });
   check("không có await nằm trong hàm thiếu async", () => {
     // Quét bằng cách ĐẾM NGOẶC, không dùng regex: hàm lồng nhau nhiều tầng
