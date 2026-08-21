@@ -2473,25 +2473,86 @@ HARD.unref && HARD.unref();
     if (!dung || !/opacity:\s*1/.test(dung[0])) return "đáp án đúng cũng bị làm mờ theo";
     return /box-shadow|border-width/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại";
   });
-  check("gõ gần đúng: sai 1 chữ thì HỎI LẠI, sai nhiều thì thôi, từ ngắn thì không hỏi", () => {
+  check("bài gõ từ: KHÔNG còn hỏi 'ý em là ...?' (PG chốt 21/08/2026)", () => {
+    // ⚠️ ĐỔI KỲ VỌNG, KHÔNG PHẢI NỚI LỎNG. Hộp hỏi lại cho em BIẾT đáp án rồi mới
+    // chấm — đúng thứ PG bảo bỏ. Nay gõ lệch một chữ là sai, hết.
     const r = S.win.eval(`(function(){
       const it = { answer:"pouch", term:"pouch", alt:[] };
-      const nhoOK = { answer:"cat", term:"cat", alt:[] };
       const dai = { answer:"environment", term:"environment", alt:[] };
-      return {
-        motChu: !!gapGanDung("pouc", it),
-        dungHan: gapGanDung("pouch", it),
-        lechXa: gapGanDung("purse", it),
-        tuNgan: gapGanDung("cut", nhoOK),
-        daiHaiChu: !!gapGanDung("enviroment", dai)
-      };
+      return JSON.stringify({
+        motChu: gapGanDung("pouc", it),
+        haiChu: gapGanDung("enviroment", dai),
+        chamMotChu: checkTyped("pouc", it)
+      });
     })()`);
-    if (!r.motChu) return "sai 1 chữ mà không hỏi lại — vẫn phạt oan lỗi gõ";
-    if (r.dungHan !== null) return "gõ đúng rồi mà còn hỏi";
-    if (r.lechXa !== null) return "lệch xa vẫn hỏi — hoá ra nhắc bài";
-    if (r.tuNgan !== null) return "từ ngắn cũng hỏi — cat/cut là hai từ khác hẳn";
-    return r.daiHaiChu ? true : "từ dài lệch 2 chữ vẫn nên hỏi";
+    const o = JSON.parse(r);
+    if (o.motChu !== null || o.haiChu !== null)
+      return "vẫn gợi ý đáp án khi em gõ gần đúng — hoá ra nhắc bài";
+    if (o.chamMotChu !== false) return "gõ thiếu một chữ mà vẫn tính đúng";
+    return true;
   });
+
+  check("bài gõ từ: phải ĐÚNG CHÍNH TẢ, ĐỦ CHỮ mới tính đúng", () => {
+    // Đo trên chính code cũ: em gõ "corn" cho đáp án "corner" được TÍNH ĐÚNG,
+    // "cove" cho "cover" ĐÚNG, "cant" cho "can't" ĐÚNG — ba từ vựng khác hẳn nghĩa.
+    const bo = [
+      // [đáp án, em gõ, mong đợi, vì sao]
+      ["corner", "corner", true,  "gõ đúng"],
+      ["corner", "  CORNER. ", true, "hoa/thường và dấu chấm cuối không phải lỗi chính tả"],
+      ["corner", "corn",   false, "corn là TỪ KHÁC hẳn nghĩa"],
+      ["corner", "corners", false, "thừa chữ s"],
+      ["cover",  "cove",   false, "cove là TỪ KHÁC hẳn nghĩa"],
+      ["cover",  "covered", false, "dạng chia khác"],
+      ["adapt",  "adopt",  false, "adopt là từ khác"],
+      ["adapt",  "adapter", false, "adapter là từ khác"],
+      ["can't",  "cant",   false, "thiếu dấu nháy — cant là từ khác"],
+      ["can't",  "can’t",  true,  "dấu nháy cong của bàn phím vẫn tính là dấu nháy"],
+      ["well-known", "well known", false, "thiếu gạch nối"],
+      ["teacher", "teach", false, "teach là từ khác loại"]
+    ];
+    const loi = [];
+    for (const [dap, go, mong, ly] of bo) {
+      const r = S.win.eval(`checkTyped(${JSON.stringify(go)}, ${JSON.stringify({ answer: dap, term: dap, dapAn: [dap] })})`);
+      if (r !== mong) loi.push(`đáp án "${dap}" · em gõ "${go}" → ${r}, đúng ra ${mong} (${ly})`);
+    }
+    return loi.length ? loi.slice(0, 3).join(" · ") : true;
+  });
+
+  check("gán từ cho câu hỏi: KHÔNG được coi corn/corner, cove/cover là một", () => {
+    // Đây là đường thầy/cô dùng, không phải đường chấm bài: đánh dấu **corner**
+    // trong một câu thì hệ thống dò xem câu đó thuộc từ vựng nào. Luật cũ sinh dạng
+    // so sánh (-er/-est) cho MỌI từ, nên "corn" đẻ ra "corner", "cove" đẻ ra
+    // "cover", "teach" đẻ ra "teacher". Kho từ không có "corner" mà có "corn" là
+    // câu hỏi bị gắn nhầm sang "corn", âm thầm, không ai biết.
+    const bo = [
+      ["corn", "corner", false, "corner là từ khác hẳn nghĩa"],
+      ["cove", "cover",  false, "cover là từ khác hẳn nghĩa"],
+      ["adapt", "adapter", false, "adapter là từ khác"],
+      ["teach", "teacher", false, "teacher là danh từ riêng biệt"],
+      ["late", "later",  false, "later là từ khác"],
+      // ...nhưng dạng chia THẬT của động từ/danh từ thì vẫn phải nhận
+      ["attack", "attacked", true, "quá khứ của chính từ đó"],
+      ["run", "running",   true, "hiện tại tiếp diễn"],
+      ["environment", "environments", true, "số nhiều"],
+      ["study", "studied", true, "quá khứ có đổi y → ied"]
+    ];
+    const loi = [];
+    for (const [a, b, mong, ly] of bo) {
+      const r = S.win.eval(`wordsMatch(${JSON.stringify(b)}, ${JSON.stringify(a)})`);
+      if (r !== mong) loi.push(`"${b}" ↔ "${a}" → ${r}, đúng ra ${mong} (${ly})`);
+    }
+    return loi.length ? loi.slice(0, 3).join(" · ") : true;
+  });
+
+  check("bài gõ từ: nhóm đồng nghĩa vẫn nhận nhiều đáp án, nhưng phải đúng chính tả", () => {
+    // Đây KHÔNG phải chấm dễ dãi: câu này thật sự có mấy đáp án đúng như nhau.
+    const it = { answer: "big", term: "big", alt: ["large", "huge"], dapAn: ["big", "large", "huge"] };
+    const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
+    if (g("large") !== true || g("huge") !== true) return "gõ từ đồng nghĩa hợp lệ mà bị chấm sai";
+    if (g("larg") === true || g("hug") === true) return "gõ thiếu chữ mà vẫn tính đúng";
+    return true;
+  });
+
 
   await check("tốc độ: bấm Ôn tập KHÔNG nạp lại — dữ liệu đã lấy ngầm từ trang chủ", async () => {
     const r = await S.win.eval(`(async function(){
@@ -2543,19 +2604,31 @@ HARD.unref && HARD.unref();
     if (r.chepDeBai) return "chép lại chính từ trên đề mà vẫn được tính đúng";
     return r.bay ? "gõ bừa cũng đúng — chấm quá dễ" : true;
   });
-  check("học sinh: gợi ý đếm TỪ GỐC, không đếm đuôi ed/s/es", () => {
+  check("bài điền từ tự gõ: gợi ý phải đếm ĐÚNG DẠNG CHIA trong câu", () => {
+    // ⚠️ ĐỔI KỲ VỌNG theo luật mới. Trước đây đếm theo TỪ GỐC vì gõ "attack" cho
+    // chỗ trống cần "attacked" vẫn được tính đúng. Nay phải viết đủ chữ, nên ghi
+    // "6 chữ cái" trong khi đáp án có 8 chữ là đánh lừa em.
     const r = S.win.eval(`(function(){
       const w = { id:"wz", term:"attack", phonetic:"", word_senses:[{ id:"z1",
         part_of_speech:"v", definition:"tấn công", word_synonyms:[] }],
         _availQ: () => [{ id:"qz", sense_id:null, is_active:true,
           content:{ sentence:"Rebels attacked the base.", answer:"attacked" } }] };
       const it = buildChoiceItem(w, "cloze_type", [w]);
-      return it ? { hint: it.hint, first: it.first, answer: it.answer } : null;
+      if (!it) return JSON.stringify(null);
+      return JSON.stringify({ hint: it.hint, first: it.first, answer: it.answer,
+                              dapAn: it.dapAn,
+                              goc:  checkTyped("attack", it),
+                              chia: checkTyped("attacked", it) });
     })()`);
-    if (!r) return "khong dung duoc cau";
-    if (r.answer !== "attacked") return "đáp án trong câu không còn là dạng chia";
-    return r.hint === 6 ? true : `gợi ý ghi ${r.hint} chữ cái (phải là 6 — "attack", không tính đuôi ed)`;
+    const o = JSON.parse(r);
+    if (!o) return "không dựng được câu";
+    if (o.answer !== "attacked") return "đáp án trong câu không còn là dạng chia";
+    if (o.hint !== 8) return `gợi ý ghi ${o.hint} chữ cái, đúng ra 8 (đếm theo "attacked")`;
+    if (o.chia !== true) return "gõ đúng dạng chia mà lại chấm sai";
+    if (o.goc === true) return "gõ TỪ GỐC vẫn tính đúng — chỗ trống cần dạng chia, đây là chấm dễ dãi";
+    return true;
   });
+
 
   // ---- sai rồi thì nghĩa phải nằm NGAY TRÊN phương án ----
   S.errs.length = 0;

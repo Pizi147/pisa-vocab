@@ -908,6 +908,8 @@ function buildChoiceItem(w, mode, allWords) {
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se.sense_id || null, pos: se.pos || "",
              answer: w.term, prompt: goiY, meaning: se.def || "", alt,
+             // Cả nhóm đồng nghĩa đều đúng — nhưng từ nào cũng phải viết đúng chính tả.
+             dapAn: [w.term, ...alt],
              hint: w.term.length, first: w.term[0] };
   }
 
@@ -918,6 +920,7 @@ function buildChoiceItem(w, mode, allWords) {
     return { word_id: w.id, term: w.term, kind: mode, question_id: null,
              sense_id: se?.sense_id || null, pos: se?.pos || "",
              answer: w.term, say: w.term, meaning: se?.def || "", phonetic: w.phonetic || "",
+             dapAn: [w.term],
              hint: w.term.length, first: w.term[0] };
   }
 
@@ -947,15 +950,17 @@ function buildChoiceItem(w, mode, allWords) {
     const sentence = c.sentence || "";
     const ans = String(c.answer || "");
     if (!ans) return null;
-    // Gợi ý đếm theo TỪ GỐC, không đếm dạng chia trong câu. Câu cần "attacked"
-    // nhưng em gõ "attack" vẫn được tính đúng (xem checkTyped), nên ghi "8 chữ
-    // cái" là bắt em đếm cả phần đuôi mà chính hệ thống không đòi.
-    const goc = w.term || ans;
+    // ⚠️ GỢI Ý ĐẾM THEO ĐÚNG DẠNG CHIA TRONG CÂU (PG chốt 21/08/2026).
+    //
+    // Trước đây đếm theo TỪ GỐC, vì lúc đó gõ "attack" cho chỗ trống cần
+    // "attacked" vẫn được tính đúng. Nay luật là phải viết đúng chính tả, đủ chữ
+    // — nên gợi ý "6 chữ cái" trong khi đáp án có 8 chữ là đánh lừa em.
     const de = cheChoTrong(sentence, ans);
     if (!de) return null;                 // không che được → đề sẽ lộ đáp án
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
              prompt: de,
-             answer: ans, hint: goc.length, first: goc[0] };
+             // Chỉ nhận ĐÚNG dạng chia mà câu đang cần, không nhận từ gốc.
+             answer: ans, dapAn: [ans], hint: ans.length, first: ans[0] };
   }
 
   return null;   // dạng khác đã bị bỏ
@@ -985,39 +990,61 @@ function khoangCachChu(a, b) {
   return truoc[b.length];
 }
 
-// GẦN ĐÚNG: em gõ sai một chữ cái thì đó là lỗi tay, không phải không nhớ từ.
-// Tính sai thẳng là phạt oan thứ em thật sự đã nhớ. Trả về đáp án mà em suýt gõ
-// trúng để hỏi lại "ý em là ...?", hoặc null nếu lệch quá xa.
-//   • từ ngắn (<= 4 chữ): không nhận nhầm nào — "cat"/"cut" là hai từ khác hẳn
-//   • từ dài: cho lệch 1 chữ; từ >= 8 chữ cho lệch 2
-function gapGanDung(input, item) {
-  const a = normTyped(input);
-  if (!a || checkTyped(input, item)) return null;
-  const dsDapAn = [item.answer, item.term, ...(item.alt || [])].filter(Boolean);
-  let tot = null;
-  for (const d of dsDapAn) {
-    const b = normTyped(d);
-    if (!b || b.length <= 4) continue;
-    const cho = b.length >= 8 ? 2 : 1;
-    const k = khoangCachChu(a, b);
-    if (k <= cho && (!tot || k < tot.lech)) tot = { dung: d, lech: k };
-  }
-  return tot;
-}
+// ⚠️ BỎ HẲN HỘP "Ý EM LÀ ...?"  (PG chốt 21/08/2026)
+//
+// Trước đây gõ lệch một chữ thì web hỏi lại "ý em là adapt?" rồi cho em chọn —
+// tức là cho em BIẾT đáp án rồi mới chấm. PG chốt: bài gõ từ phải đúng chính tả,
+// không có đường vòng nào.
+//
+// Giữ lại hàm này (trả về null luôn) chứ không xoá, để mọi chỗ gọi cũ vẫn chạy
+// và để phép thử canh được rằng nó KHÔNG còn gợi ý gì nữa.
+function gapGanDung() { return null; }
 
+// ============================================================
+// CHẤM BÀI GÕ TỪ — PHẢI ĐÚNG CHÍNH TẢ, ĐỦ CHỮ  (PG chốt 21/08/2026)
+// ============================================================
+// ⚠️ ĐỔI LUẬT, KHÔNG PHẢI SỬA LỖI. Trước đây chấm rất dễ dãi: nhận cả dạng chia
+// khác, cả từ cùng gốc, và bỏ qua dấu nháy. Hậu quả thật (đã đo trên chính code
+// cũ): em gõ "corn" cho đáp án "corner" → TÍNH ĐÚNG. "cove" cho "cover" → ĐÚNG.
+// "cant" cho "can't" → ĐÚNG. Đó là ba từ vựng khác hẳn nghĩa.
+//
+// PG chốt: bài gõ từ thì phải viết ĐÚNG CHÍNH TẢ, ĐỦ CHỮ mới tính đúng.
+//
+// CÒN ĐƯỢC BỎ QUA: hoa/thường và khoảng trắng thừa hai đầu — đó không phải lỗi
+// chính tả, và bàn phím điện thoại tự viết hoa chữ đầu.
+// KHÔNG CÒN ĐƯỢC BỎ QUA: dấu nháy ('), dấu gạch nối (-), dấu chấm câu, và mọi
+// dạng chia khác của từ.
+//
+// ⚠️ Vẫn nhận NHIỀU ĐÁP ÁN cho một câu (item.alt): dạng đồng nghĩa cho đề một từ
+// trong nhóm, cả nhóm đều đúng như nhau. Đó là chuyện "câu này có mấy đáp án
+// đúng", KHÔNG phải chuyện chấm chính tả dễ dãi.
+// Chuẩn hoá TRƯỚC KHI SO CHÍNH TẢ. Chỉ bỏ những thứ KHÔNG phải chính tả:
+//   • hoa/thường — bàn phím điện thoại tự viết hoa chữ đầu
+//   • khoảng trắng thừa
+//   • dấu câu ở HAI ĐẦU (dấu chấm, phẩy, ngoặc kép...) — em quen gõ hết câu
+//   • dấu nháy cong ’ và gạch dài – mà bàn phím tự đổi
+// ⚠️ TUYỆT ĐỐI KHÔNG bỏ dấu nháy ' và gạch nối - NẰM TRONG TỪ: chúng là một phần
+// của chính tả. "can't" khác "cant", "well-known" khác "well known".
+function chuanChinhTa(s) {
+  return String(s || "")
+    .replace(/[\u2018\u2019]/g, "'")          // ’ ‘ → '
+    .replace(/[\u2013\u2014]/g, "-")          // – — → -
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^[\s"\u201c\u201d([]+/, "")     // dấu mở ở đầu
+    .replace(/[\s"\u201c\u201d)\].,!?;:]+$/, "")  // dấu đóng và dấu kết câu ở cuối
+    .trim();
+}
 function checkTyped(input, item) {
-  const a = normTyped(input), b = normTyped(item.answer);
+  const a = chuanChinhTa(input);
   if (!a) return false;
-  if (a === b) return true;
-  if (item.term && normTyped(item.term) === a) return true;
-  // Dạng ĐỒNG NGHĨA: đề cho một từ, em viết ra từ đồng nghĩa. Cả nhóm đồng nghĩa
-  // đều đúng như nhau — bắt em đoán trúng đúng một từ trong nhóm là chấm sai thứ
-  // em không hề làm sai. item.alt chứa những từ còn lại được chấp nhận.
-  if ((item.alt || []).some(x => normTyped(x) === a)) return true;
-  try {
-    if (wordsMatch(a, b) || wordsMatch(a, item.term || "")) return true;
-    return (item.alt || []).some(x => wordsMatch(a, x));
-  } catch { return false; }
+  // item.dapAn là danh sách đáp án TƯỜNG MINH do lúc dựng câu ghi sẵn. Câu cũ đang
+  // nằm dở trong phiên của em thì chưa có trường này → dùng lại cách suy cũ để
+  // không làm hỏng bài em đang làm.
+  const nhan = (item.dapAn && item.dapAn.length ? item.dapAn
+                : [item.answer, item.term, ...(item.alt || [])])
+    .filter(Boolean).map(chuanChinhTa);
+  return nhan.includes(a);
 }
 
 function buildMatchingItems(pool, mode) {
@@ -3229,10 +3256,17 @@ function inflectForms(word) {
   else if (w.endsWith("e") && !w.endsWith("ee") && !w.endsWith("oe") && !w.endsWith("ye")) add(w.slice(0, -1) + "ing");
   else add(w + "ing");
   if (_isCVC(w)) add(w + last + "ing");
-  // so sánh hơn/nhất (tính từ)
-  if (w.endsWith("e")) { add(w + "r"); add(w + "st"); }
-  else if (/[^aeiou]y$/.test(w)) { add(w.slice(0, -1) + "ier"); add(w.slice(0, -1) + "iest"); }
-  else { add(w + "er"); add(w + "est"); if (_isCVC(w)) { add(w + last + "er"); add(w + last + "est"); } }
+  // ⚠️ KHÔNG SINH DẠNG SO SÁNH (-er / -est) NỮA.
+  //
+  // Đuôi -er/-est chỉ đúng với TÍNH TỪ NGẮN, mà ở đây ta không biết loại từ. Sinh
+  // bừa thì "corn" đẻ ra "corner", "cove" đẻ ra "cover", "adapt" đẻ ra "adapter",
+  // "teach" đẻ ra "teacher" — toàn những TỪ VỰNG KHÁC HẲN NGHĨA. Hậu quả thật:
+  // thầy/cô đánh dấu **corner** trong một câu, kho từ không có "corner" nhưng có
+  // "corn", và câu hỏi đó bị gắn nhầm sang "corn" mà không ai biết.
+  //
+  // Đánh đổi đã cân nhắc: câu ví dụ có dạng so sánh ("bigger") sẽ không tự gán
+  // được từ, thầy/cô chọn tay ở ô bên cạnh — mất một cú bấm. Còn gán nhầm thì
+  // hỏng nội dung âm thầm. Một cú bấm rẻ hơn nhiều.
   return set;
 }
 function lemmaOf(word) {
@@ -3244,9 +3278,10 @@ function lemmaOf(word) {
     if (w.endsWith("ied")) return w.slice(0, -3) + "y";
     if (w.endsWith("ves")) return w.slice(0, -3) + "f";
     if (w.endsWith("ing")) return w.slice(0, -3);
-    if (w.endsWith("est")) return w.slice(0, -3);
+    // ⚠️ Bỏ hai luật cắt "-est" và "-er" — cùng lý do đã ghi ở inflectForms:
+    // "corner" bị rút thành "corn", "cover" thành "cove". Đó là từ khác, không
+    // phải dạng chia.
     if (w.endsWith("ed")) return w.slice(0, -2);
-    if (w.endsWith("er")) return w.slice(0, -2);
     if (w.endsWith("es")) return w.slice(0, -2);
     if (w.endsWith("s")) return w.slice(0, -1);
   }

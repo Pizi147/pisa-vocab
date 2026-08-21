@@ -2227,11 +2227,9 @@
       if (answering) return;
       answering = true;
       const skipped = typed === null;
-      // chỉ hỏi MỘT lần, và không hỏi khi em bấm Bỏ qua
-      if (!skipped && !daHoi) {
-        const gan = gapGanDung(typed, item);
-        if (gan) { answering = false; return hoiGanDung(item, typed, gan); }
-      }
+      // ⚠️ KHÔNG CÒN HỎI "Ý EM LÀ ...?" (PG chốt 21/08/2026).
+      // Hộp đó cho em BIẾT đáp án rồi mới chấm — đúng thứ PG bảo bỏ. Bài gõ từ nay
+      // phải viết đúng chính tả, đủ chữ mới tính đúng.
       const ok = !skipped && checkTyped(typed, item);
       const result = skipped ? "skipped" : ok ? "correct" : "wrong";
       const input = document.getElementById("type-input");
