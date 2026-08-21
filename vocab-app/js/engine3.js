@@ -806,7 +806,7 @@ function cheChoTrong(sentence, answer) {
 // có ĐÚNG MỘT đáp án đúng. Bốn phương án mà hai cái giống hệt nhau thì em chọn
 // cái nào cũng "đúng một nửa" — câu hỏi vô nghĩa.
 function boPhuongAnHopLe(options, correct) {
-  if (!Array.isArray(options) || options.length < 2) return false;
+  if (!Array.isArray(options) || options.length !== SO_PHUONG_AN) return false;
   const sach = options.map(o => String(o ?? "").trim());
   if (sach.some(o => !o)) return false;
   if (new Set(sach.map(o => o.toLowerCase())).size !== sach.length) return false;
@@ -820,6 +820,15 @@ function boPhuongAnHopLe(options, correct) {
 // một từ ở hai bộ khác nhau (chính trang quản trị có mục cảnh báo trùng từ). Khi
 // đó nhiễu lấy được đúng chữ của đáp án, và đề hiện ra hai phương án giống hệt
 // nhau — em chọn cái nào cũng có lý, còn máy thì chấm sai một nửa số lần.
+// ⚠️ ĐÚNG BỐN LỰA CHỌN, KHÔNG ÍT HƠN (PG chốt 21/08/2026).
+//
+// Trước đây gom được 2 phương án là đã cho hỏi. Câu trắc nghiệm 2 lựa chọn thì
+// em đoán bừa cũng đúng một nửa, và lịch ôn ghi nhận như em nhớ thật.
+//
+// Không gom nổi 4 thì TRẢ VỀ NULL — chỗ gọi phải đi tìm nguồn nhiễu rộng hơn
+// (xem SO_PHUONG_AN và cách nới nguồn ở startExerciseSession), chứ không hạ
+// chuẩn câu hỏi xuống.
+const SO_PHUONG_AN = 4;
 function dungBoPhuongAn(dapAn, nhieu, capMode) {
   const chuan = t => String(t ?? "").trim();
   const dung = normalizeOptions([chuan(dapAn)], capMode)[0];
@@ -831,16 +840,16 @@ function dungBoPhuongAn(dapAn, nhieu, capMode) {
     if (!v || daCo.has(v.toLowerCase())) continue;
     daCo.add(v.toLowerCase());
     ra.push(v);
-    if (ra.length >= 4) break;
+    if (ra.length >= SO_PHUONG_AN) break;
   }
-  if (ra.length < 2) return null;
+  if (ra.length < SO_PHUONG_AN) return null;
   const options = shuffle(ra);
   const correct = options.indexOf(dung);
   return boPhuongAnHopLe(options, correct) ? { options, correct } : null;
 }
 
 function buildChoiceItem(w, mode, allWords) {
-  const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 3);
+  const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 12);
 
   // CHỌN NGHĨA ĐÚNG — hỏi theo TỪNG NGHĨA. w._sense do buildSenseItems gắn vào;
   // nếu không có thì lấy nghĩa đầu (giữ tương thích với chỗ gọi cũ).
@@ -850,9 +859,10 @@ function buildChoiceItem(w, mode, allWords) {
     const correct = se.def;
     // Phương án nhiễu lấy từ NGHĨA của các từ khác — loại luôn các nghĩa khác của
     // chính từ này, vì chúng cũng "đúng" theo cách hiểu của học sinh.
+    // lấy dư (12) để còn chỗ lọc trùng — xem chú thích ở nhieuCungDang
     const distractors = shuffle([...new Set(
       allSensesOf(allWords, "def").filter(x => x.word_id !== w.id && x.def !== correct).map(x => x.def)
-    )]).slice(0, 3);
+    )]).slice(0, 12);
     if (!distractors.length) return null;
     const bo = dungBoPhuongAn(correct, distractors, "cap");
     if (!bo) return null;
@@ -873,8 +883,10 @@ function buildChoiceItem(w, mode, allWords) {
     const others = shuffle([...new Set(
       allSensesOf(allWords, "syn").filter(x => x.word_id !== w.id)
         .flatMap(x => x.syns).filter(s => !banned.has(s.toLowerCase()))
-    )]).slice(0, 3);
-    const pool = others.length ? others : otherTerms();
+    )]).slice(0, 12);
+    // Không đủ đồng nghĩa thì mượn thêm chính các TỪ khác làm nhiễu — thà thế còn
+    // hơn bỏ câu, và em vẫn phải phân biệt được đâu là đồng nghĩa thật.
+    const pool = others.length >= 3 ? others : [...others, ...otherTerms()];
     // Nhiễu lấy từ otherTerms() có thể trùng chính đáp án hoặc trùng nhau —
     // lúc đó câu có hai phương án cùng đúng, phải lọc chứ không được hỏi.
     const bo = dungBoPhuongAn(correct, pool, "lower");
@@ -1133,6 +1145,30 @@ function buildMatchingItems(pool, mode) {
 // TẠO / TIẾP TỤC PHIÊN — theo TỪNG DẠNG BÀI
 // Trả về {session, resumed} | {locked, used} | {empty, outOfQ}
 // ============================================================
+// ============================================================
+// NGUỒN PHƯƠNG ÁN NHIỄU DỰ PHÒNG
+// ============================================================
+// Chỉ dùng khi bộ hiện tại quá ít từ để gom đủ 4 lựa chọn. Lấy một nhúm từ bất kỳ
+// trong kho làm nhiễu — nhiễu không cần phải là từ em đang học, chỉ cần là từ
+// tiếng Anh có nghĩa để em phải phân biệt.
+//
+// Nạp MỘT LẦN cho mỗi lần mở trang. Đọc hụt thì trả mảng rỗng chứ không ném lỗi:
+// đây là đường dự phòng, hỏng thì tệ nhất là vài từ bị báo "thiếu nội dung" —
+// không được vì nó mà làm chết cả buổi học.
+let _nguonNhieu = null;
+async function napNguonNhieu() {
+  if (_nguonNhieu) return _nguonNhieu;
+  // ⚠️ .limit(200) ở ĐÂY là hợp lệ, khác hẳn mọi chỗ khác trong web.
+  // Đây không phải lượt đọc để RA QUYẾT ĐỊNH (từ nào đến hạn, đã xong chưa...) mà
+  // chỉ là "cho tôi xin một nhúm từ bất kỳ làm phương án nhiễu". Lấy 200 hay lấy
+  // hết đều cho kết quả học tập như nhau, nên không cần đọc cả kho.
+  const { data, error } = await sb.from("vocab_words")
+    .select("id,term, word_senses(*, word_synonyms(*))").order("id").limit(200);
+  if (error) { console.warn("nguồn nhiễu dự phòng:", error.message); return []; }
+  _nguonNhieu = data || [];
+  return _nguonNhieu;
+}
+
 async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const cfg = await loadConfig();
   const def = MODES_V3[mode];
@@ -1193,32 +1229,62 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const rank = w => (w._mark === "hard" ? 0 : 1);
   pool = shuffle(pool).sort((a, b) => rank(a) - rank(b));
 
+  // ⚠️ DỰNG CÂU BẰNG MỘT HÀM, ĐỂ CÒN DỰNG LẠI ĐƯỢC VỚI NGUỒN NHIỄU RỘNG HƠN.
+  //
+  // Từ v116 mỗi câu trắc nghiệm bắt buộc đúng 4 lựa chọn. Một bộ chỉ có 3-4 từ thì
+  // không gom nổi 3 phương án nhiễu KHÁC NHAU, và mọi từ trong bộ sẽ thành "thiếu
+  // nội dung" — em không bao giờ học được bộ đó. Nên nếu lượt dựng đầu tiên bỏ sót
+  // từ nào, ta đi mượn thêm từ ở các bộ khác làm nhiễu rồi dựng lại cho đúng những
+  // từ đó (PG chốt 21/08/2026).
   let items = [], outOfQ = [];
+  const dungCau = (dsTu, nguonNhieu) => {
+    const raItems = [], raThieu = [];
+    if (def.perSense) {
+      const need = mode === "synonym_pick_mc" ? "syn" : "def";
+      for (const w of dsTu) {
+        const senses = sensesOf(w, need);
+        if (!senses.length) { raThieu.push(w); continue; }
+        let made = 0;
+        for (const se of senses) {
+          const item = buildChoiceItem({ ...w, _sense: se }, mode, nguonNhieu);
+          if (item) { raItems.push(item); made++; }
+        }
+        if (!made) raThieu.push(w);
+      }
+    } else {
+      for (const w of dsTu) {
+        const item = buildChoiceItem(w, mode, nguonNhieu);
+        if (item) raItems.push(item);
+        else raThieu.push(w);
+      }
+    }
+    return { raItems, raThieu };
+  };
+
   if (def.type === "matching") {
     items = buildMatchingItems(pool, mode);
     // Từ không xếp được vào nhóm nối nào (trùng vế phải với từ khác) — liệt kê
     // cho em thấy, y như từ thiếu câu hỏi.
     outOfQ.push(...(items.khongXep || []));
-  } else if (def.perSense) {
-    // Dạng hỏi theo NGHĨA: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu,
-    // để em học đủ cả "attack (n.)" lẫn "attack (v.)".
-    const need = mode === "synonym_pick_mc" ? "syn" : "def";
-    for (const w of pool) {
-      const senses = sensesOf(w, need);
-      if (!senses.length) { outOfQ.push(w.term); continue; }
-      let made = 0;
-      for (const se of senses) {
-        const item = buildChoiceItem({ ...w, _sense: se }, mode, active);
-        if (item) { items.push(item); made++; }
-      }
-      if (!made) outOfQ.push(w.term);
-    }
   } else {
-    for (const w of pool) {
-      const item = buildChoiceItem(w, mode, active);
-      if (item) items.push(item);
-      else if (def.bank) outOfQ.push(w.term);
+    // Dạng hỏi theo NGHĨA thì từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1
+    // câu, để em học đủ cả "attack (n.)" lẫn "attack (v.)" — xem dungCau ở trên.
+    const lan1 = dungCau(pool, active);
+    items = lan1.raItems;
+    let thieu = lan1.raThieu;
+    if (thieu.length) {
+      // Đi mượn từ ở các bộ khác làm phương án nhiễu, rồi dựng lại đúng những từ
+      // còn thiếu. Chỉ tốn thêm một vòng mạng, và chỉ khi thật sự cần.
+      const themNhieu = await napNguonNhieu();
+      if (themNhieu.length) {
+        const rong = active.concat(themNhieu.filter(x => !active.some(y => y.id === x.id)));
+        const lan2 = dungCau(thieu, rong);
+        items = items.concat(lan2.raItems);
+        thieu = lan2.raThieu;
+      }
     }
+    // Vẫn không dựng nổi → thiếu nội dung thật (thiếu nghĩa, thiếu câu trong kho).
+    outOfQ.push(...thieu.map(w => w.term));
   }
   if (!items.length) return { empty: true, outOfQ, roundNo };
 
@@ -3223,13 +3289,17 @@ function chiaTheoDang(w, dang) {
 // ra một từ không tồn tại — nhìn phát biết sai ngay, còn tệ hơn cả lỗi ban đầu.
 // Không đủ động từ trong bộ thì phần còn lại để nguyên dạng gốc, đúng như PG chốt
 // ("nếu không tốt nhất là cho bản từ gốc hết").
+// ⚠️ TRẢ VỀ NHIỀU HƠN SỐ CẦN. Bên gọi còn phải LỌC TRÙNG (cùng một từ có thể nằm
+// ở hai bộ), nên cắt đúng 3 ở đây là nhiều khi chỉ còn 2 phương án khác nhau và
+// cả câu bị bỏ. Lấy dư 12 cái cho bên gọi chọn.
 function nhieuCungDang(w, allWords, dang) {
   const khac = shuffle((allWords || []).filter(x => x.id !== w.id));
-  if (dang === "goc" || dang === "khac") return khac.map(x => x.term).slice(0, 3);
+  const LAY = 12;
+  if (dang === "goc" || dang === "khac") return khac.map(x => x.term).slice(0, LAY);
   const laDongTu = x => (x.word_senses || [])
     .some(se => /^v/i.test(String(se.part_of_speech || "").trim()));
   return [...khac.filter(laDongTu).map(x => chiaTheoDang(x.term, dang)),
-          ...khac.filter(x => !laDongTu(x)).map(x => x.term)].slice(0, 3);
+          ...khac.filter(x => !laDongTu(x)).map(x => x.term)].slice(0, LAY);
 }
 
 function inflectForms(word) {

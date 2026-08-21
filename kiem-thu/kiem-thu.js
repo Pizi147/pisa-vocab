@@ -2518,6 +2518,41 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
   });
 
+  await check("bộ ÍT TỪ vẫn học được: tự mượn từ bộ khác làm phương án nhiễu", async () => {
+    // Luật "đúng 4 lựa chọn" có một cái bẫy: bộ chỉ 3 từ thì không gom nổi 3 phương
+    // án nhiễu khác nhau → MỌI từ trong bộ thành "thiếu nội dung" → em không bao
+    // giờ học được bộ đó. PG chốt: mượn thêm từ ở bộ khác làm nhiễu.
+    const truocSet = DB.vocab_sets.length, truocW = DB.vocab_words.length;
+    const truocD = DB.word_senses.length, truocS = DB.study_sessions.length;
+    DB.vocab_sets.push({ id: "setIT", title: "Bộ ít từ", group_id: "g1",
+      is_published: true, sort_order: 95, description: "" });
+    for (let i = 1; i <= 3; i++) {
+      DB.vocab_words.push({ id: "wIT" + i, term: "itword" + i, set_id: "setIT", created_at: "2020-01-01" });
+      DB.word_senses.push({ id: "dIT" + i, word_id: "wIT" + i, part_of_speech: "noun",
+        definition: "nghĩa it " + i, example_sentence: "", sort_order: 0 });
+    }
+    try {
+      const r = await S.win.eval(`(async function(){
+        _nguonNhieu = null;
+        const res = await startExerciseSession("sIT", "setIT", "meaning_mc", null);
+        if (!res.session) return JSON.stringify({ trong: true, outOfQ: res.outOfQ, empty: res.empty });
+        const q = res.session.question_order || [];
+        return JSON.stringify({ soCau: q.length, soLuaChon: q.map(x => (x.options || []).length),
+                                outOfQ: res.outOfQ });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.trong) return `bộ 3 từ không dựng được câu nào — em bị chặn (${JSON.stringify(o.outOfQ)})`;
+      if (o.soCau < 3) return `chỉ dựng được ${o.soCau}/3 câu`;
+      if (o.soLuaChon.some(n => n !== 4)) return `có câu không đủ 4 lựa chọn: ${JSON.stringify(o.soLuaChon)}`;
+      if ((o.outOfQ || []).length) return `vẫn báo thiếu nội dung: ${JSON.stringify(o.outOfQ)}`;
+      return true;
+    } finally {
+      DB.vocab_sets.length = truocSet; DB.vocab_words.length = truocW;
+      DB.word_senses.length = truocD; DB.study_sessions.length = truocS;
+      await S.win.eval(`_nguonNhieu = null`);
+    }
+  });
+
   check("gán từ cho câu hỏi: KHÔNG được coi corn/corner, cove/cover là một", () => {
     // Đây là đường thầy/cô dùng, không phải đường chấm bài: đánh dấu **corner**
     // trong một câu thì hệ thống dò xem câu đó thuộc từ vựng nào. Luật cũ sinh dạng
@@ -3377,28 +3412,36 @@ HARD.unref && HARD.unref();
       ? true : "vẫn dựng ra câu dù không che được chỗ trống — đề hiện nguyên đáp án";
   });
 
-  check("câu trắc nghiệm: không được có hai phương án giống hệt nhau", () => {
-    // PG có thể có cùng một từ ở hai bộ (chính trang quản trị có mục cảnh báo trùng
-    // từ). Khi đó nguồn nhiễu lấy đúng chữ của đáp án, đề hiện hai phương án y hệt
-    // nhau — em chọn cái nào cũng có lý, còn máy chấm sai một nửa số lần.
+  check("câu trắc nghiệm: phải ĐÚNG BỐN lựa chọn, không trùng, đúng một đáp án", () => {
+    // ⚠️ ĐỔI KỲ VỌNG (chặt hơn, không nới lỏng). Trước đây gom được 2 phương án là
+    // đã cho hỏi — em đoán bừa cũng đúng một nửa, mà lịch ôn ghi nhận như em nhớ
+    // thật. Nay không gom nổi 4 thì BỎ CÂU, và chỗ gọi phải đi tìm nguồn nhiễu
+    // rộng hơn (xem phép thử "nới nguồn nhiễu" bên dưới).
     const r = S.win.eval(`JSON.stringify({
-      trung:  dungBoPhuongAn("adapt", ["Adapt", "adapt", "deplete"], "lower"),
-      rong:   dungBoPhuongAn("adapt", ["", "  ", null], "lower"),
-      duMot:  dungBoPhuongAn("adapt", ["deplete", "arid", "attack"], "lower"),
-      hopLe2: boPhuongAnHopLe(["a", "a"], 0),
-      hopLe3: boPhuongAnHopLe(["a", "b"], 5)
+      duBon:   dungBoPhuongAn("adapt", ["deplete", "arid", "attack", "thừa"], "lower"),
+      thieu:   dungBoPhuongAn("adapt", ["deplete", "arid"], "lower"),
+      trungHet: dungBoPhuongAn("adapt", ["Adapt", "adapt", "ADAPT"], "lower"),
+      trungMot: dungBoPhuongAn("adapt", ["Adapt", "deplete", "arid", "attack"], "lower"),
+      hopLe4:  boPhuongAnHopLe(["a","b","c","d"], 0),
+      hopLe2:  boPhuongAnHopLe(["a","b"], 0),
+      hopLe5:  boPhuongAnHopLe(["a","b","c","d","e"], 0),
+      viTriSai: boPhuongAnHopLe(["a","b","c","d"], 9)
     })`);
     const o = JSON.parse(r);
-    if (!o.trung) return "lọc trùng quá tay: còn 2 phương án khác nhau mà vẫn bỏ câu";
-    const sach = o.trung.options.map(x => String(x).toLowerCase());
-    if (new Set(sach).size !== sach.length) return `vẫn còn phương án trùng: ${JSON.stringify(o.trung.options)}`;
-    if (o.trung.options[o.trung.correct].toLowerCase() !== "adapt") return "chỉ sai vị trí đáp án";
-    if (o.rong !== null) return "nhiễu rỗng hết mà vẫn dựng câu một phương án";
-    if (!o.duMot || o.duMot.options.length !== 4) return "đủ nhiễu mà không dựng đủ 4 phương án";
-    if (o.hopLe2 !== false) return "hai phương án giống hệt nhau vẫn bị coi là hợp lệ";
-    if (o.hopLe3 !== false) return "vị trí đáp án nằm ngoài danh sách vẫn bị coi là hợp lệ";
+    if (!o.duBon || o.duBon.options.length !== 4) return "đủ nhiễu mà không dựng nổi 4 lựa chọn";
+    if (o.thieu !== null) return "chỉ gom được 3 lựa chọn mà vẫn cho hỏi";
+    if (o.trungHet !== null) return "nhiễu trùng hết đáp án mà vẫn cho hỏi";
+    if (!o.trungMot || o.trungMot.options.length !== 4) return "lọc trùng xong không bù đủ 4";
+    const sach = o.trungMot.options.map(x => String(x).toLowerCase());
+    if (new Set(sach).size !== 4) return "vẫn còn phương án trùng nhau";
+    if (o.trungMot.options[o.trungMot.correct].toLowerCase() !== "adapt") return "sai vị trí đáp án";
+    if (o.hopLe4 !== true) return "bộ 4 lựa chọn hợp lệ lại bị từ chối";
+    if (o.hopLe2 !== false) return "bộ 2 lựa chọn vẫn bị coi là hợp lệ";
+    if (o.hopLe5 !== false) return "bộ 5 lựa chọn vẫn bị coi là hợp lệ";
+    if (o.viTriSai !== false) return "vị trí đáp án nằm ngoài danh sách vẫn hợp lệ";
     return true;
   });
+
 
   await check("từ không dựng nổi câu nào: mục ôn KHÔNG được tính là xong", async () => {
     // Từ mất hết nghĩa thì buildReviewItems trả về rỗng, flatMap nuốt nó, và mục
@@ -6843,17 +6886,24 @@ HARD.unref && HARD.unref();
       const w = { id:"w4", term:"attack", word_senses:[
         { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[{synonym_text:"assault"}] },
         { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[{synonym_text:"criticise"}] }]};
-      const other = { id:"wx", term:"raid", word_senses:[
-        { id:"dx", part_of_speech:"noun", definition:"cuộc đột kích", word_synonyms:[{synonym_text:"incursion"}] }]};
+      // ⚠️ Phải có ĐỦ BẠN BÈ: từ v116 mỗi câu trắc nghiệm bắt buộc đúng 4 lựa chọn,
+      // nên danh sách từ phải đủ rộng để gom được 3 phương án nhiễu khác nhau.
+      const mk = (id, term, def, syn) => ({ id, term, word_senses:[
+        { id:"d"+id, part_of_speech:"noun", definition:def, word_synonyms:[{synonym_text:syn}] }]});
+      const bb = [mk("wx","raid","cuộc đột kích","incursion"),
+                  mk("wy","siege","cuộc vây hãm","blockade"),
+                  mk("wz","truce","đình chiến","armistice")];
       const se = sensesOf(w,"syn").find(s => s.pos === "noun");
-      const it = buildChoiceItem({ ...w, _sense: se }, "synonym_pick_mc", [w, other]);
+      const it = buildChoiceItem({ ...w, _sense: se }, "synonym_pick_mc", [w, ...bb]);
       // đáp án đúng phải là "assault" (của nghĩa danh từ), và "criticise" KHÔNG được
       // xuất hiện làm phương án nhiễu vì nó cũng đúng với từ này ở nghĩa khác
+      if (!it) return "KHONG-DUNG-DUOC-CAU";
       const dung = it.options[it.correct].toLowerCase() === "assault";
       const sach = !it.options.some(o => o.toLowerCase() === "criticise");
-      return [it.prompt, dung, sach].join("|");
+      const duBon = it.options.length === 4;
+      return [it.prompt, dung, sach, duBon].join("|");
     })()`);
-    return r === "attack (n.)|true|true" ? true : `ra: ${r}`;
+    return r === "attack (n.)|true|true|true" ? true : `ra: ${r}`;
   });
   check("chọn nghĩa: phương án nhiễu KHÔNG lấy nghĩa khác của chính từ đó", () => {
     const r = S.win.eval(`(function(){
@@ -6862,14 +6912,16 @@ HARD.unref && HARD.unref();
         { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[] }]};
       const o1 = { id:"o1", term:"raid", word_senses:[{ id:"e1", definition:"cuộc đột kích", word_synonyms:[] }]};
       const o2 = { id:"o2", term:"flee", word_senses:[{ id:"e2", definition:"chạy trốn", word_synonyms:[] }]};
+      const o3 = { id:"o3", term:"siege", word_senses:[{ id:"e3", definition:"cuộc vây hãm", word_synonyms:[] }]};
       const se = sensesOf(w,"def").find(s => s.pos === "noun");
-      const it = buildChoiceItem({ ...w, _sense: se }, "meaning_mc", [w, o1, o2]);
+      const it = buildChoiceItem({ ...w, _sense: se }, "meaning_mc", [w, o1, o2, o3]);
+      if (!it) return "KHONG-DUNG-DUOC-CAU";
       const dung = it.options[it.correct].toLowerCase() === "cuộc tấn công";
       const sach = !it.options.some(o => o.toLowerCase() === "tấn công");
-      return [dung, sach, it.prompt].join("|");
+      return [dung, sach, it.prompt, it.options.length].join("|");
     })()`);
-    return r === "true|true|attack (n.)"
-      ? true : `ra: ${r} (đúng|không lẫn nghĩa khác|có loại từ trong ngoặc)`;
+    return r === "true|true|attack (n.)|4"
+      ? true : `ra: ${r} (đúng|không lẫn nghĩa khác|có loại từ trong ngoặc|đủ 4 lựa chọn)`;
   });
   check("câu hỏi KHÔNG còn dòng nhắc 'từ này có nhiều nghĩa'", () => {
     const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
