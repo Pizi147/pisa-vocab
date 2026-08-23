@@ -1,0 +1,317 @@
+# CÂY CODE — bản đồ tìm đường của Pisa Vocab
+
+> **File này để trả lời đúng một câu hỏi: "muốn sửa chuyện này thì mở file nào,
+> tìm chữ gì?"**
+> Không giải thích luật (luật nằm ở `BAT-DAU-TAI-DAY.md`), không kể lịch sử
+> (lịch sử nằm ở `BAN-GIAO-COWORK.md`).
+
+## ⚠️ LUẬT: sửa xong việc gì cũng phải cập nhật lại file này
+
+Thêm một màn mới, đổi tên một hàm, tách một khối ra chỗ khác — **cập nhật ngay
+vào đây trong cùng lần sửa đó**. Bản đồ sai còn tệ hơn không có bản đồ: người đọc
+tin nó, đi theo, rồi mất thời gian gấp đôi mới nhận ra nó sai.
+
+Có phép thử canh: mọi tên hàm / tên khối nhắc trong file này **phải có thật**
+trong mã nguồn (xem `kiem-thu/kiem-thu.js`, mục "cây code"). Đổi tên hàm mà quên
+sửa đây là bộ phép thử báo đỏ ngay.
+
+---
+
+## 1. Cây thư mục — cái gì nằm ở đâu
+
+```
+Pisa Vocab/                    ← thư mục dự án trên máy PG
+│
+├── vocab-app/                 ★ CHỈ THƯ MỤC NÀY ĐEM LÊN NETLIFY
+│   ├── dang-nhap.html           em đăng nhập / đăng ký
+│   ├── hoc-sinh.html            TOÀN BỘ trang học sinh (HTML + JS trong cùng file)
+│   ├── admin-login.html         thầy/cô đăng nhập
+│   ├── admin.html               TOÀN BỘ trang quản trị (HTML + JS trong cùng file)
+│   ├── admin-progress.html      chỉ là trang chuyển hướng, không còn nội dung
+│   ├── index.html               trang vào, đẩy sang đăng nhập
+│   ├── js/
+│   │   ├── engine3.js         ★ BỘ NÃO — luật ôn tập, ra đề, chấm, ghi kết quả
+│   │   ├── common.js            dùng chung hai trang: đăng nhập, ngày giờ, hộp thoại
+│   │   └── config.js          ⚠️ KHOÁ SUPABASE — bị chặn khỏi GitHub, chỉ có trên máy PG
+│   ├── css/style.css            toàn bộ giao diện
+│   ├── service-worker.js      ⚠️ TĂNG SỐ CACHE mỗi lần sửa, không thì em vẫn thấy bản cũ
+│   └── manifest.webmanifest · icon-192.png · icon-512.png
+│
+├── kiem-thu/                  ★ BA BỘ PHÉP THỬ
+│   ├── kiem-thu.js              logic (jsdom) — chạy code thật của cả hai trang
+│   ├── kiem-thu-sql.js          dựng PostgreSQL tạm rồi chạy toàn bộ migration
+│   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
+│   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
+│
+├── *.sql                        lịch sử migration đã chạy trên Supabase (V3 → V14)
+├── *.md                         tài liệu (xem mục 8 bên dưới)
+├── CHAY-THU-TAI-MAY.bat         bấm đúp để xem thử tại máy
+└── TAI-LIEU-CU/               ⚠️ tài liệu bản V3, phần lớn KHÔNG còn đúng
+```
+
+---
+
+## 2. Mười nhánh — chia theo VIỆC, không theo file
+
+Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đúng nhánh đó.
+
+| # | Nhánh | Việc thật của nó | Nằm ở |
+|---|---|---|---|
+| 1 | **Em vào học** | em mở web, thấy hôm nay phải ôn gì, bấm vào học | `hoc-sinh.html` |
+| 2 | **Máy chọn từ cho buổi hôm nay** | từ nào đến hạn, từ nào quá hạn, trần 50 từ | `engine3.js` |
+| 3 | **Máy ra đề** | biến một từ thành câu hỏi, che chỗ trống, trộn phương án | `engine3.js` |
+| 4 | **Máy chấm bài** | đúng/sai, gõ thiếu chữ có tính không | `engine3.js` |
+| 5 | **Ghi kết quả xuống kho** | lượt trả lời, bậc mới, ngày ôn kế tiếp, chuỗi ngày | `engine3.js` + `*.sql` |
+| 6 | **Thầy/cô soạn nội dung** | bộ từ, nhập hàng loạt, kho câu hỏi | `admin.html` |
+| 7 | **Thầy/cô theo dõi** | tổng quan, chuông, tiến độ, báo cáo tuần | `admin.html` |
+| 8 | **Giao bài & hạn nộp** | giao bộ cho lớp/em, hạn nộp, ai còn nợ | `admin.html` + `engine3.js` |
+| 9 | **Nền dùng chung** | đọc dữ liệu, ngày giờ, hộp thoại, giao diện | `common.js` + `engine3.js` + `style.css` |
+| 10 | **Phép thử** | ba bộ canh cả web | `kiem-thu/` |
+
+---
+
+### Nhánh 1 — EM VÀO HỌC  (`vocab-app/hoc-sinh.html`)
+
+Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id="view-…">`.
+Đổi màn bằng `showView(...)`.
+
+| Màn | Em thấy gì | Khối |
+|---|---|---|
+| Trang chủ | ba mục ôn hôm nay, các bộ được giao, vòng tròn mục tiêu | `view-home` |
+| Tiến độ của tôi | biểu đồ 14 ngày, số từ đã thuộc, danh sách từ yếu | `view-progress` |
+| Một bộ từ | danh sách từ trong bộ, nút vào bài | `view-set` |
+| Chọn dạng bài | 7 dạng bài để em tự chọn | `view-modes` |
+| Flashcard | lật thẻ, đánh dấu đã nhớ | `view-fcmodes` · `view-flashcard` |
+| Ôn tập | ba khối: hôm nay · quá hạn 1 · quá hạn 2 | `view-review-hub` · `view-review-list` |
+| Đang làm bài | đề bài + ô trả lời + phản hồi | `view-session` |
+
+Chỗ hay phải sửa:
+- **thứ tự việc em phải làm** → `THỨ TỰ ƯU TIÊN VIỆC CỦA EM`
+- **em xin bỏ một từ** → `EM XIN CHO NGHỈ MỘT TỪ`
+- **sai rồi thì hiện gì** → `hienPhanHoi` · `traNghiaPhuongAn` · `xemDayDu`
+- **từ vượt trần 50** → `curBuckets.hoanLai`, hiện nhãn "⏳ chờ tới lượt"
+  (⚠️ trang học sinh **không có** nút tự dời lịch — đã bỏ ở v85, xem chú thích
+  "TỪ QUÁ HẠN QUÁ 3 NGÀY — CHỈ THẦY/CÔ XỬ LÝ" trong `hoc-sinh.html`)
+
+---
+
+### Nhánh 2 — MÁY CHỌN TỪ CHO BUỔI HÔM NAY  (`vocab-app/js/engine3.js`)
+
+Đây là nhánh **dễ gây hiểu nhầm nhất**: mọi con số "em còn bao nhiêu từ" đều ra từ đây.
+
+| Việc | Tìm chữ |
+|---|---|
+| Gom từ đến hạn thành ba mục | `loadDueBuckets` |
+| Trần 50 từ mỗi buổi, xếp yếu nhất trước | `chiaTuTheoTran` · `xepHangOnTap` |
+| Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` |
+| Từ quá hạn bao nhiêu ngày | `overdueDays` · `overdueBadge` · `overdueSummary` |
+| Bộ giao quá hạn → ép từ chưa học lên bậc 1 | `loadReviewBundle` |
+| Máy tự cho nghỉ sau 4 tuần | `NGAY_CHO_NGHI` |
+| Ảnh chụp mục ôn (để tải lại trang không đổi mục) | `review_bucket_snapshot` |
+
+---
+
+### Nhánh 3 — MÁY RA ĐỀ  (`vocab-app/js/engine3.js`)
+
+| Việc | Tìm chữ |
+|---|---|
+| Dựng danh sách câu cho một buổi | `buildReviewItems` · `loadSetBundle` |
+| Khoét chỗ trống trong câu điền từ | `cheChoTrong` |
+| Gom đủ 4 phương án, bỏ trùng | `dungBoPhuongAn` · `napNguonNhieu` |
+| Bảy dạng bài và tên gọi của chúng | `MODES_V3` |
+| Nạp câu do thầy/cô soạn | `napCauHoiChoTu` |
+| Từ không dựng nổi câu nào | `ghiTuHongVaoPhien` · `kiemTraLaiThieuNoiDung` |
+
+---
+
+### Nhánh 4 — MÁY CHẤM BÀI  (`vocab-app/js/engine3.js`)
+
+| Việc | Tìm chữ |
+|---|---|
+| Chấm câu tự gõ (phải đúng chính tả) | `checkTyped` |
+| Chấm cả nhóm đồng nghĩa | `item.alt` trong `checkTyped` |
+| Bỏ qua = trả lời sai | `submitAnswer` · `laTraLoiThat` |
+| Nối từ nhiều vòng | `submitMatchingGroup` |
+
+---
+
+### Nhánh 5 — GHI KẾT QUẢ XUỐNG KHO  (`engine3.js` + các file migration)
+
+⚠️ Nhánh nguy hiểm nhất: ghi hỏng ở đây là **tiến độ học của em sai**, mà nhìn
+màn hình không thấy gì lạ.
+
+| Việc | Tìm chữ |
+|---|---|
+| Ghi một lượt trả lời | `recordAttempt` · `chenLuotTraLoi` |
+| Ghi nguyên khối trên máy chủ (V12+) | `ghiLuotNguyenKhoi` · hàm SQL `ghi_luot_tra_loi` |
+| Mã chống ghi trùng khi bấm lại | `idem_key` (V14) |
+| Tính bậc mới sau lượt đầu ngày | `applyFirstOfDay` · `dungSrsMoi` |
+| Tụt tạm rồi leo lại từng bậc | `recover_stage` |
+| Chuỗi ngày học | `CHUỖI NGÀY HỌC` · `ghiNgayRanh` |
+| Xong phần ôn bắt buộc | `LUẬT "XONG PHẦN ÔN BẮT BUỘC"` |
+| Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
+
+Bên phía kho: `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) và
+`V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `lay_hoac_tao_phien_on`,
+`luu_tu_va_nghia`). **Cả hai đã chạy xong — không sửa, không chạy lại.**
+
+---
+
+### Nhánh 6 — THẦY/CÔ SOẠN NỘI DUNG  (`vocab-app/admin.html`)
+
+Đây là nhánh có nhiều việc "dán hàng trăm dòng một lúc" nên **rất hay gặp lỗi
+nửa chừng**. Toàn bộ nhánh này đã được làm cho "ghi tới đâu chắc tới đó".
+
+| Màn | Khối HTML | Việc |
+|---|---|---|
+| Danh sách bộ từ | `tab-sets` | tạo bộ, xếp vào thư mục, nhân bản |
+| Chi tiết một bộ | `tab-setdetail` | thêm từ, sửa từ, nhập hàng loạt |
+| Kho câu hỏi | `tab-bank` | dán câu, gắn nghĩa, soát câu tồi |
+
+**Nhập hàng loạt (dán từ Excel):**
+
+| Việc | Tìm chữ |
+|---|---|
+| Tách từng dòng đã dán | `parseBulkText` · `parseBulkLine` |
+| Dòng `>` là câu luyện tập của nghĩa ngay trên | `cauTuDongTuBulk` |
+| Xem trước trước khi nhập | `previewBulkImport` |
+| Ghi xuống kho theo từng lô, chỉ ghi phần thiếu | `nhapTuTheoLo` · `docNoiDungBo` |
+| Sổ ghi dở (nhớ lô nào đã xong, đối chiếu lại được) | `soDoc` · `soLuu` · `veSoNhapTu` · `soDoiChieu` |
+| Báo cáo từng dòng thành/bại | `veBaoCaoNhap` |
+| Nút "Nhập" | `bulkImport` |
+
+**Kho câu hỏi:**
+
+| Việc | Tìm chữ |
+|---|---|
+| Phân tích các dòng vừa dán | `bankAnalyze` · `bankPreview` |
+| Lưu câu, bỏ qua câu kho đã có | `bankSave` · `docCauDaCo` |
+| Sổ ghi dở của phần câu | `veSoNhapCau` · `soCauLuuTiep` · `soCauDoiChieu` |
+| Nhãn nghĩa `**attack**(v)` · `**bank**#2` | `RE_DANH_DAU` · `nghiaTheoNhan` · `boNhanNghia` |
+| Bảng gắn nghĩa cho cả một từ | `dnMotTu` · `ganNghiaBangHtml` · `panelDaNghia` |
+| Máy xếp thử (chỉ báo cáo, không tự ghi) | `dnXepThu` · `dnApGoiY` |
+| Dựng câu từ ví dụ sẵn có | `dungCauTuViDu` |
+| Câu hay bị sai | `panelCauToi` |
+| Làm thử một câu như em thấy | `lamThuCau` |
+
+**Sửa một từ:** `saveEditWord` — sửa tại chỗ, giữ nguyên mã nghĩa, bước xoá để
+cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
+
+---
+
+### Nhánh 7 — THẦY/CÔ THEO DÕI  (`vocab-app/admin.html`)
+
+| Màn | Khối HTML | Việc |
+|---|---|---|
+| Tổng quan | `tab-overview` | chỉ số, chuông, việc cần xử lý |
+| Lớp & Học sinh | `tab-classes` | danh sách em, đổi mật khẩu, nhắc em |
+| Tiến độ | `tab-progress` | lớp → em → từng từ, và nhánh "theo bộ từ" |
+| Cài đặt | `tab-settings` | 10 tham số của thuật toán |
+
+| Việc | Tìm chữ |
+|---|---|
+| Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` · `notiIsHidden` |
+| Trung tâm xử lý ngay tại Tổng quan | `TRUNG TÂM XỬ LÝ` |
+| Bảng từ bị đẩy lùi khỏi buổi ôn | `ov-tondong` · `tdBoQua` · `tdDuyetBo` |
+| 3 việc đáng làm nhất | `3 VIỆC ĐÁNG LÀM NHẤT` |
+| Trung bình mỗi em (không dùng tổng) | `TRUNG BÌNH MỖI EM` |
+| Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
+| Tiến độ theo bộ từ | `loadSetProgress` |
+| Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
+| Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
+| Bảng lệnh ⌘K | `BẢNG LỆNH` |
+
+---
+
+### Nhánh 8 — GIAO BÀI & HẠN NỘP
+
+| Việc | Tìm chữ | File |
+|---|---|---|
+| Giao bộ cho lớp / cho em | `renderAssignments` · `filterAsgStudents` | `admin.html` |
+| Giao thêm từ lẻ | `PANEL "GIAO THÊM TỪ"` | `admin.html` |
+| Bộ nào em nhìn thấy | `getVisibleSets` | `common.js` |
+| Một bộ đã xong chưa | `getSetStats` · `unfinished` | `engine3.js` |
+| Bộ quá hạn kéo từ vào bài ôn | `loadReviewBundle` | `engine3.js` |
+
+---
+
+### Nhánh 9 — NỀN DÙNG CHUNG
+
+**Đọc dữ liệu (`engine3.js`)** — ⚠️ đọc hụt mà im lặng là gốc của gần hết mọi lỗi cũ:
+
+| Dùng khi | Hàm |
+|---|---|
+| Đọc để ra quyết định — hỏng thì NÉM LỖI | `fetchAllStrict` |
+| Cần tự xử lý phần đọc hụt | `fetchAllCo` |
+| Danh sách mã dài (URL dễ quá dài) | `docTheoLo` · `chiaLo` |
+| Đệm 25 giây, xoá ngay khi có lệnh ghi | `cachedFetchAll` |
+| Bản cũ nuốt lỗi — **cố tình để nổ** | `fetchAll` |
+
+**Ngày giờ (`common.js`)** — cả web tính theo **giờ Việt Nam (UTC+7 cố định)**:
+`ngayVN` · `todayStr` · `dauNgayVN` · `dauNgayKeTiepVN` · `addDaysStr`.
+⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
+
+**Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
+`bangCanhBao` · `toggleTheme`.
+
+**CSS (`css/style.css`)** — biến màu ở đầu file, sau đó chia khối theo màn:
+tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn
+tập · dòng học sinh trong lớp. ⚠️ Ba lưới cột cố định phải sửa kèm khi thêm ô:
+`.stu-row` · `.gt-dong` · `.set-sum`.
+
+---
+
+### Nhánh 10 — PHÉP THỬ  (`kiem-thu/`)
+
+| Bộ | Chạy bằng | Thấy được |
+|---|---|---|
+| Logic | `npm run test:logic` | luật, luồng dữ liệu, mọi nhánh if |
+| SQL | `npm run test:sql` | ràng buộc kho, cột bị bỏ quên trong hàm máy chủ |
+| Trình duyệt | `npm run test:mobile` | bố cục, tải lại trang, mạng hỏng, service worker |
+
+Trong `kiem-thu.js`:
+- **Kho Supabase giả** — `makeQuery`, mô phỏng cả ràng buộc chống trùng lẫn CHECK.
+- **Tiêm lỗi mạng** — `LOI_DOC[bảng]` (đọc hỏng) · `LOI_GHI[bảng]` (ghi hỏng),
+  kèm `chi: "insert"` để chỉ một loại lệnh hỏng và `bo: n` để cho qua n lượt đầu.
+- **Ngày giả** — `ngayThu(ms)` quy về giờ Việt Nam. ⚠️ Đừng tự cắt chuỗi UTC.
+
+---
+
+## 3. Tra nhanh — "muốn sửa X thì mở đâu"
+
+| Muốn sửa | Mở | Tìm chữ |
+|---|---|---|
+| Em gõ thiếu chữ mà vẫn cho đúng | `js/engine3.js` | `checkTyped` |
+| Số từ mỗi buổi (đang là 50) | `js/engine3.js` | `CAP_ON_TAP` |
+| Dạng bài nào được ra với từ mới học | `js/engine3.js` | `buildReviewItems` |
+| Sai câu thì hiện gì | `hoc-sinh.html` | `hienPhanHoi` |
+| Dán từ Excel vào bị lỗi | `admin.html` | `parseBulkText` |
+| Nhập hàng loạt dừng giữa chừng | `admin.html` | `nhapTuTheoLo` |
+| Lưu câu bị trùng | `admin.html` | `docCauDaCo` |
+| Chuông hiện lại việc đã ẩn | `admin.html` | `notiIsHidden` |
+| Màu sắc, cỡ chữ | `css/style.css` | khối biến ở đầu file |
+| Điện thoại bị vỡ bố cục | `css/style.css` + `kiem-thu-mobile.js` | `@media` |
+| Em vẫn thấy bản cũ sau khi deploy | `service-worker.js` | `CACHE` |
+
+---
+
+## 4. Ba quy tắc không được quên khi sửa bất cứ thứ gì
+
+1. **Chạy đủ ba bộ phép thử** (`npm test`) — phải 0 lỗi.
+2. **Tăng số cache** ở `vocab-app/service-worker.js` — dòng `CACHE`, tăng số cuối lên 1.
+3. **Cập nhật lại chính file này** nếu có gì đổi chỗ hoặc đổi tên.
+
+---
+
+## 5. Tài liệu nào nói gì
+
+| File | Nói về |
+|---|---|
+| `BAT-DAU-TAI-DAY.md` | **đọc trước tiên** — luật, những cái bẫy đã gặp |
+| `CAY-CODE.md` | file bạn đang đọc — bản đồ tìm đường |
+| `BAN-GIAO-COWORK.md` | nhật ký chi tiết, tra lịch sử |
+| `CACH-DEPLOY-NETLIFY.md` | chạy thử tại máy + đưa lên mạng |
+| `HUONG-DAN-BACKUP-GITHUB.md` | backup bằng GitHub Desktop |
+| `CHECKLIST-CHAY-THU.md` | việc kiểm tra tay trước khi deploy |
+| `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` | 10 tham số ở tab Cài đặt (viết cho PG đọc) |
+| `PROMPT-THIET-KE-GAME.md` | phần game — chưa làm, chờ bảng luật của PG |

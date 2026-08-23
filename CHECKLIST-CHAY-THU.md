@@ -14,6 +14,7 @@ Web chạy thử ở máy vẫn nối vào **đúng cơ sở dữ liệu thật*
    - Học sinh: tên đăng nhập `test01`, mật khẩu `test123`, xếp vào lớp `ZZ - Lớp thử`
 3. Vào **Bộ từ vựng**, tạo bộ `ZZ - Bộ thử`, nhập khoảng 8–10 từ, rồi **gán cho lớp `ZZ - Lớp thử`** kèm deadline là **ngày hôm qua** (để thử phần quá hạn).
 4. Vào **Kho câu hỏi**, chọn bộ thử, dán vài câu có `**từ**` để có dữ liệu.
+   - [ ] Dán **lại y hệt** lần nữa → mỗi dòng hiện "✔ đã có trong kho", kho **không** thêm câu trùng
 
 > ⚠️ **Chỉ xoá / reset / tắt từ trên lớp và học sinh `ZZ`.** Đừng đụng vào lớp thật.
 > Test xong nhớ xoá lớp `ZZ` và bộ `ZZ`.
@@ -88,6 +89,13 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 ### Bộ từ vựng
 - [ ] **Nhập từ Excel**: mở Google Sheets, gõ 3 dòng 5 cột, copy, dán vào ô Nhập hàng loạt → bấm 👁 Xem trước → bảng hiện đúng
 - [ ] Kiểu gõ tay `từ | loại | nghĩa | ...` vẫn nhập được
+- [ ] **Dán y hệt lần thứ hai** → báo "kho đã có đủ", **không** sinh ra từ trùng
+- [ ] **Thử ngắt mạng giữa chừng** (F12 → tab Network → chọn Offline, bấm Nhập, rồi bật mạng lại):
+  - [ ] Ô dán **vẫn còn nguyên nội dung**
+  - [ ] Bảng dưới liệt kê **từng từ** ✔ đã lưu / ✖ chưa lưu
+  - [ ] **Tải lại trang** → băng cam "📌 Lần nhập lúc … còn dở — N/M từ đã vào kho" tự hiện ra
+  - [ ] Bấm **🔍 Đối chiếu với kho** → đếm đúng số từ còn thiếu
+  - [ ] Bấm **▶ Nhập tiếp phần thiếu** → nhập nốt, không hỏi lại "có từ bị trùng", không sinh bản trùng
 - [ ] **⧉ Nhân bản bộ** → có thanh tiến trình, bộ mới đủ từ
 - [ ] Xoá từ / xoá bộ → hộp thoại **đẹp trong web**, không phải hộp xám của trình duyệt
 

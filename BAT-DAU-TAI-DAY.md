@@ -2,6 +2,7 @@
 
 > **Nếu bạn là AI vừa nhận dự án:** đọc hết file này (khoảng 5 phút) rồi mới
 > đụng vào code. Nó chứa đúng những gì cần biết để không phá vỡ thứ đang chạy tốt.
+> `CAY-CODE.md` là **bản đồ tìm đường**: muốn sửa việc gì thì mở file nào, tìm chữ gì.
 > `BAN-GIAO-COWORK.md` là nhật ký chi tiết 700 dòng — chỉ mở khi cần tra một mục cụ thể.
 
 ---
@@ -84,7 +85,8 @@ nghĩa là nó chạy code thật, không phải kiểm tra chuỗi.
 > ⚠️ **Sửa bất cứ thứ gì cũng phải chạy lại lệnh này trước khi báo xong.**
 > Bộ kiểm thử này đã bắt được nhiều lỗi thật, kể cả lỗi chỉ nổ khi người dùng bấm đúng nút.
 
-Sau khi sửa xong, **tăng số phiên bản cache**:
+Sau khi sửa xong, **cập nhật lại `CAY-CODE.md`** nếu có gì đổi chỗ hoặc đổi tên, rồi
+**tăng số phiên bản cache**:
 `vocab-app/service-worker.js` → dòng `const CACHE = "vocab-shell-vNN"` → tăng NN lên 1.
 Không tăng thì trình duyệt học sinh vẫn dùng bản cũ.
 
@@ -115,6 +117,9 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 (Cột "Dòng" bỏ trống có chủ ý: số dòng đổi mỗi lần sửa, ghi vào là sai ngay hôm sau.)
 
 **Tài liệu kèm theo:**
+- `CAY-CODE.md` — **bản đồ tìm đường**: 10 nhánh chia theo VIỆC, mỗi việc nằm ở file nào,
+  tìm chữ gì. ⚠️ Sửa xong việc gì cũng phải cập nhật lại file này — có phép thử canh
+  mọi tên hàm nhắc trong đó đều có thật.
 - `CACH-DEPLOY-NETLIFY.md` — chạy thử tại máy + deploy, kèm bảng đối chiếu triệu chứng lỗi
 - `HUONG-DAN-BACKUP-GITHUB.md` — backup bằng GitHub Desktop
 - `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` — giải thích từng tham số ở tab Cài đặt (cho PG đọc)
@@ -404,9 +409,15 @@ còn hàng chục từ nằm ngoài. Hôm sau lại thế. Nay hiện ở **cả
 - **Quản trị** — bảng `#ov-tondong` ở **Tổng quan** (không phải thanh trên: thanh đó
   đã quá tải, mà đây là việc cần nhìn lâu). Phân theo **bộ**, tick nhiều, ba công cụ:
   📅 dời hạn bộ · ⏭ **bỏ qua 1 tuần** · 🙋 duyệt bỏ từ.
-- **Học sinh** — khối `#hs-tondong`, mỗi từ hai lựa chọn: **Học tiếp** hoặc **Để tuần sau**.
+- **Học sinh** — chỉ hiện nhãn **"⏳ chờ tới lượt"** trên từ đang xếp hàng
+  (`curBuckets.hoanLai`). Em **không có nút nào** để tự dời lịch.
 
-⚠️ **"Bỏ qua" KHÁC "bỏ từ".** `tdBoQua` / `hsDeTuanSau` chỉ dời `next_review_date`,
+⚠️ **Bản v84 từng cho em tự chọn "Học tiếp / Để tuần sau" — ĐÃ BỎ ở v85.**
+Hai bên cùng sửa lịch ôn của một từ thì thao tác đá nhau: thầy/cô vừa duyệt bỏ, em lại
+bấm học tiếp. Hạ tải là quyết định sư phạm nên để một phía quyết. Chú thích đầy đủ nằm
+ở `hoc-sinh.html`, mục "TỪ QUÁ HẠN QUÁ 3 NGÀY — CHỈ THẦY/CÔ XỬ LÝ".
+
+⚠️ **"Bỏ qua" KHÁC "bỏ từ".** `tdBoQua` chỉ dời `next_review_date`,
 **tuyệt đối không đụng `is_retired` hay `stage`** — từ vẫn nằm trong lịch ôn, vẫn tính
 là em phải học. Bỏ hẳn là quyền của thầy/cô (`tdDuyetBo`), không phải của em; trang học
 sinh **không được** có nút bỏ hẳn. Có phép thử canh cả ba điều này.
@@ -425,9 +436,9 @@ tay PG** — em 121 từ trong 14 bộ thì không dùng nổi. Có phép thử 
 ⚠️ `tdTickBo` phải nhận **cả `sid` lẫn `setId`**. Lọc theo mỗi `setId` thì một bộ giao cho
 nhiều em sẽ bị tick lây sang mọi em. Có phép thử canh.
 
-⚠️ **"Học tiếp" bên học sinh phải đặt `is_priority`, KHÔNG kéo `next_review_date` về hôm
+⚠️ **Muốn kéo một từ lên trước thì đặt `is_priority`, ĐỪNG kéo `next_review_date` về hôm
 nay.** Kéo về hôm nay là vô tác dụng: buổi ôn xếp theo số ngày quá hạn giảm dần, nên từ vừa
-kéo về (quá hạn 0 ngày) rơi xuống cuối và vẫn nằm ngoài trần 50 — em bấm mà từ không nhúc
+kéo về (quá hạn 0 ngày) rơi xuống cuối và vẫn nằm ngoài trần 50 — bấm mà từ không nhúc
 nhích. Có phép thử canh.
 
 ### 4.5p. Sai một lần thì TỤT TẠM, và LEO LẠI TỪNG BẬC (PG chốt 08/2026)
@@ -818,6 +829,45 @@ tính sai**, mà là **một lượt đọc/ghi hỏng được đọc thành m�
 việc học của em**. Khi thêm bất kỳ truy vấn nào, tự hỏi: *nếu lượt này hỏng, câu
 web nói với em/PG có còn đúng không?*
 
+### 6a-3ter-2. NHẬP HÀNG LOẠT PHẢI TIẾP TỤC ĐƯỢC SAU LỖI (23/08/2026)
+
+**Chuyện thật đã xảy ra:** PG dán 150 từ vào "Nhập hàng loạt", bấm Nhập, mạng rớt
+giữa chừng. 40 từ đã vào kho. Web chỉ báo "Lỗi khi nhập" — PG không biết 40 từ nào
+đã vào; bấm Nhập lại thì kho từ chối vì trùng, nên **không thêm được từ nào nữa** và
+phải ngồi xoá tay 40 dòng khỏi ô dán. Tắt trình duyệt là mất sạch dấu vết.
+
+Bốn thứ đã sửa (`insertWordsBatch` · `bulkImport` · `bankSave` trong `admin.html`):
+
+1. **Ghi theo LÔ trọn vẹn.** `nhapTuTheoLo` chia 40 từ một lô và mỗi lô ghi đủ cả ba
+   tầng (từ → nghĩa → đồng nghĩa) rồi mới sang lô sau. Bản cũ ghi HẾT từ rồi mới ghi
+   nghĩa, nên hỏng ở tầng nghĩa là cả trăm từ nằm trong kho mà **trắng nội dung** —
+   em mở bộ ra thấy từ không có nghĩa nào.
+2. **Soi kho trước khi ghi, chỉ ghi phần thiếu.** `docNoiDungBo` đọc sẵn từ/nghĩa/đồng
+   nghĩa đang có; `docCauDaCo` đọc sẵn câu đang có. Dán y hệt lần thứ hai ghi **0 dòng**.
+   Nhờ vậy "thử lại" không còn đụng ràng buộc chống trùng, và từ đã vào kho mà thiếu
+   nghĩa thì lần sau **vá được**.
+3. **Sổ ghi dở** (`soDoc`/`soLuu`, `localStorage`). Nhớ đã dán gì, bộ nào, lô nào xong.
+   Tải lại trang vẫn còn: băng "📌 Lần nhập lúc 14:32 còn dở — 40/150 từ đã vào kho"
+   kèm ba nút **Nhập tiếp phần thiếu · Đối chiếu với kho · Bỏ sổ này**. Đối chiếu
+   **đọc lại từ kho**, không tin con số trong sổ.
+4. **Báo từng dòng.** `veBaoCaoNhap` liệt kê mỗi từ một dòng: ✔ đã lưu · ✔ thêm vào từ
+   đã có · • kho đã có đủ · ✖ chưa lưu. Bên Kho câu hỏi thì đánh dấu ✔ **ngay trên dòng**
+   vừa lưu (`data-bkdone`) để lần bấm sau không gửi lại.
+
+⚠️ **Ô dán KHÔNG được xoá khi còn dang dở** — kể cả khi phần TỪ đã lưu xong mà phần
+CÂU hỏng. Bản cũ xoá vô điều kiện nên PG mất trắng công soạn câu mà tưởng đã xong.
+
+⚠️ **`bankSave` phải soi lại kho ngay lúc lưu, đừng tin `bankWords`.** `bankWords` là
+ảnh chụp lúc mở bộ. Lưu hỏng nửa chừng rồi bấm Lưu lại thì ảnh đó chưa có 50 câu vừa
+vào kho → web chèn chúng thêm lần nữa → **em gặp đúng một câu hai lần trong một buổi**.
+
+⚠️ **Mọi lượt ghi sổ phải bọc `try/catch`.** Trình duyệt ở chế độ ẩn danh ném lỗi ngay
+tại dòng lưu sổ; để lỗi đó thoát ra là cả mẻ nhập chết vì một cuốn sổ phụ.
+
+⚠️ **Bấm "Nhập tiếp" thì KHÔNG hỏi lại "có từ bị trùng".** Lần dừng giữa chừng vừa rồi
+đã đẩy 40 từ vào kho nên lần bấm tiếp nào cũng dính cảnh báo trùng — hỏi mỗi lần chỉ tổ
+dạy PG bấm bừa qua cảnh báo, rồi lần trùng thật cũng bấm bừa nốt.
+
 ### 6a-3quater. V13 — chạy khi nào, kiểm tra thế nào
 
 `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` gồm **ba phần**, chạy độc lập được:
@@ -1189,7 +1239,7 @@ Dán nguyên đoạn này vào Claude ở phiên mới:
 
 ```
 Đây là dự án PISA Vocab đang làm dở — web học từ vựng IELTS.
-(Nếu làm trên máy: C:\Users\Admin\Downloads\vocab-app-khoi-phuc.
+(Nếu làm trên máy: C:\Users\Admin\Downloads\Pisa Vocab.
  Nếu làm trên web thì kho Pizi147/pisa-vocab tự gắn sẵn, không cần chỉ folder.)
 
 Đọc BAT-DAU-TAI-DAY.md trước — đó là tóm tắt toàn bộ dự án, có 20+ mục cảnh

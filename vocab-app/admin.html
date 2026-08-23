@@ -391,6 +391,7 @@
             Bọc chỗ trống trong <code>**...**</code>; không bọc thì tự dò dạng chia của từ.</li>
           <li>Một từ nhiều nghĩa → lặp lại từ ở nhiều dòng. Phiên âm tự điền sau khi nhập.</li>
         </ul>
+        <div id="bulk-so"></div>
         <textarea id="bulk-input" placeholder="Dán từ Excel:&#10;environment&#9;noun&#9;môi trường&#9;surroundings, habitat&#9;We must protect the environment.&#10;&#10;Hoặc gõ tay:&#10;environment | noun | môi trường | surroundings, habitat | We must protect the environment.&#10;&#10;Kèm câu luyện tập cho từng nghĩa:&#10;attack | n | cuộc tấn công | assault | The attack failed.&#10;&gt; The **attack** on the city failed completely.&#10;attack | v | tấn công | assail | They attacked at dawn.&#10;&gt; The army will **attack** at dawn."></textarea>
         <button onclick="bulkImport()">Nhập</button>
         <button class="btn-ghost" onclick="previewBulkImport()">👁 Xem trước</button>
@@ -430,6 +431,7 @@
           <input type="hidden" id="bk-kind" value="cloze_mc">
           <div class="field"><label>Xem mức dùng của 1 học sinh (tùy chọn)</label><select id="bk-student" class="nho-loc" onchange="bankRender()"></select></div>
         </div>
+        <div id="bk-so"></div>
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive.&#10;&#10;Từ nhiều nghĩa — đánh dấu luôn nghĩa, khỏi gắn lại sau:&#10;The army will **attack**(v) at dawn.&#10;The **attack**(n) failed completely.&#10;Hai nghĩa cùng từ loại thì dùng số: **bank**#2"></textarea>
         <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
@@ -3670,6 +3672,9 @@
       document.getElementById("sd-asg-class").onchange = filterAsgStudents;
       filterAsgStudents();
       renderAssignments(); renderWords();
+      // Lần nhập còn dở của CHÍNH bộ này thì phải tự hiện ra. Bắt PG nhớ mà đi
+      // tìm thì cuốn sổ chẳng để làm gì.
+      veSoNhapTu();
       document.getElementById("nw-senses").innerHTML = ""; addSenseRow();
     }
     // dropdown học sinh lọc thông minh theo lớp đang chọn:
@@ -3888,64 +3893,234 @@
     }
 
     // ============================================================
-    // CHÈN NHIỀU TỪ CHỈ BẰNG 3 LƯỢT GỌI MẠNG
+    // SỔ GHI DỞ — nhớ lần nhập đang làm giữa chừng
+    // ============================================================
+    // Chuyện thật: PG dán 150 từ, bấm Nhập, rớt mạng ở giữa. 40 từ đã vào kho,
+    // 110 từ chưa. Trước đây web chỉ báo "Lỗi khi nhập" rồi thôi — PG không biết
+    // 40 từ nào đã vào, mà bấm Nhập lại thì kho từ chối vì trùng. Tắt trình duyệt
+    // là mất luôn cả ô dán.
+    //
+    // Sổ này ghi vào máy PG (không lên mạng): dán gì, bộ nào, từ nào đã xong.
+    // Tải lại trang vẫn còn, nên đối chiếu lại được.
+    //
+    // ⚠️ Mọi lượt đọc/ghi sổ đều bọc try/catch. Trình duyệt ở chế độ ẩn danh hoặc
+    // hết chỗ chứa sẽ NÉM LỖI ở chính dòng lưu sổ — để lỗi đó thoát ra ngoài là
+    // cả mẻ nhập chết vì một cuốn sổ phụ, đúng kiểu chữa lợn lành thành lợn què.
+    const SO_KHOA = { tu: "pisa_so_nhap_tu", cau: "pisa_so_nhap_cau" };
+    function soDoc(loai) {
+      try {
+        const s = localStorage.getItem(SO_KHOA[loai]);
+        if (!s) return null;
+        const o = JSON.parse(s);
+        return o && o.setId && Array.isArray(o.xong) ? o : null;
+      } catch (e) { return null; }
+    }
+    function soLuu(loai, o) {
+      try { localStorage.setItem(SO_KHOA[loai], JSON.stringify(o)); return true; }
+      catch (e) { return false; }
+    }
+    function soXoa(loai) { try { localStorage.removeItem(SO_KHOA[loai]); } catch (e) {} }
+    function soGio(o) {
+      const d = new Date(o.luc || Date.now());
+      return isNaN(d) ? "" : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ngày ${d.getDate()}/${d.getMonth() + 1}`;
+    }
+
+    // ============================================================
+    // CHÈN NHIỀU TỪ — CHIA LÔ, GHI ĐƯỢC TỚI ĐÂU CHẮC TỚI ĐÓ
     // ============================================================
     // Trước đây mỗi từ tốn 1 + (số nghĩa × 2) lượt gọi NỐI TIẾP — nhập 100 từ
-    // là hàng trăm lượt, chờ vài phút. Nay: chèn tất cả TỪ → tất cả NGHĨA →
-    // tất cả ĐỒNG NGHĨA, mỗi tầng một lượt (chia lô 200 dòng cho an toàn).
+    // là hàng trăm lượt, chờ vài phút. Nay vẫn chèn theo TẦNG (tất cả TỪ → tất cả
+    // NGHĨA → tất cả ĐỒNG NGHĨA) nhưng chia thành từng LÔ vài chục từ. Lô nào
+    // xong là xong trọn vẹn cả ba tầng, nên hỏng ở lô sau không để lại từ trơ
+    // trọi không nghĩa.
+    //
+    // ⚠️ Và trước khi ghi, hàm SOI kho xem đã có sẵn những gì rồi chỉ ghi PHẦN
+    // THIẾU. Nhờ vậy bấm Nhập lại lần hai không sinh ra bản trùng nào — chạy lại
+    // nguyên văn cùng một ô dán thì lần hai ghi 0 dòng.
     //   items = [{ term, phonetic, senses:[{pos,def,syn,ex}] }]
-    async function insertWordsBatch(setId, items, onProgress) {
-      if (!items.length) return [];
+    const LO_NHAP_TU = 40;                 // số từ mỗi lô
+    const chuoiKhoa = s => String(s == null ? "" : s).trim().toLowerCase();
+
+    // Đọc TOÀN BỘ nội dung đang có của bộ, gom theo khoá tra nhanh.
+    // ⚠️ STRICT. Đọc hụt mà coi như "bộ đang trống" là ghi đè lên công cũ: từ đã
+    // có bị chèn lại (kho từ chối, cả mẻ hỏng), hoặc nghĩa bị nhân đôi.
+    async function docNoiDungBo(setId) {
+      const ws = await fetchAllStrict(() => sb.from("vocab_words")
+        .select("id,term,word_senses(id,definition,sort_order,word_synonyms(id,sense_id,synonym_text))")
+        .eq("set_id", setId).order("id"));
+      const theoTu = new Map();
+      (ws || []).forEach(w => {
+        const nghia = new Map();
+        (w.word_senses || []).forEach(se => {
+          const dn = new Set((se.word_synonyms || []).map(sy => chuoiKhoa(sy.synonym_text)));
+          nghia.set(chuoiKhoa(se.definition), { id: se.id, sort_order: se.sort_order, dongNghia: dn });
+        });
+        theoTu.set(chuoiKhoa(w.term), { id: w.id, term: w.term, nghia });
+      });
+      return theoTu;
+    }
+
+    // Đọc các CÂU đã có sẵn của một danh sách từ, gom theo khoá "mã từ|câu".
+    // ⚠️ STRICT + chia lô. Đọc hụt mà coi như "chưa có câu nào" thì bấm Lưu lần
+    // hai sinh ra bản trùng, và em gặp đúng một câu hai lần trong cùng buổi ôn.
+    async function docCauDaCo(wordIds) {
+      const ra = new Set();
+      if (!wordIds.length) return ra;
+      const rows = await docTheoLo(wordIds, lo => sb.from("questions")
+        .select("word_id,content").in("word_id", lo).order("id"),
+        "Không đọc được kho câu đang có");
+      (rows || []).forEach(q => ra.add(q.word_id + "|" + chuoiKhoa(q.content && q.content.sentence)));
+      return ra;
+    }
+
+    // Kết quả trả về:
+    //   { words, dong, daLuu, conLai, loi }
+    //   dong = báo cáo TỪNG DÒNG: { term, trangThai, ghiChu }
+    //     "moi"      từ mới, đã lưu đủ nghĩa
+    //     "themNghia" từ đã có sẵn trong bộ, chỉ thêm phần còn thiếu
+    //     "daDu"     kho đã có đủ y hệt — không ghi gì thêm (lần nhập lại)
+    //     "chua"     chưa lưu được (lô hỏng hoặc lô sau chưa tới lượt)
+    async function nhapTuTheoLo(setId, items, onProgress, onLoXong) {
+      const dong = items.map(it => ({ term: it.term, trangThai: "chua", ghiChu: "" }));
+      if (!items.length) return { words: [], dong, daLuu: [], conLai: [], loi: null };
+      let daCo;
+      try {
+        onProgress && onProgress("Đang soi lại kho...");
+        daCo = await docNoiDungBo(setId);
+      } catch (e) {
+        return { words: [], dong, daLuu: [], conLai: items.slice(),
+                 loi: "Chưa đọc được nội dung bộ nên chưa dám ghi: " + (e.message || e) };
+      }
+
       const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
       const insertMany = async (table, rows) => {
-        if (!rows.length) return [];
         const out = [];
         for (const part of chunk(rows, 200)) {
           const { data, error } = await sb.from(table).insert(part).select();
           if (error) {
-            // Từ trùng trong cùng bộ (chỉ mục uniq_word_trong_bo, V6-MIGRATION-C).
-            // Đổi thành lời nhắc dễ hiểu thay vì ném nguyên thông báo của CSDL.
             if (table === "vocab_words" && (error.code === "23505" || /duplicate|unique/i.test(error.message || "")))
-              throw new Error("Bộ này đã có từ trùng (không phân biệt hoa/thường). Kiểm tra lại danh sách rồi nhập lại phần chưa có nhé.");
+              throw new Error("Bộ này vừa có thêm từ trùng (có thể bạn đang mở web ở hai chỗ). Bấm Nhập lại một lần nữa là nó tự bỏ qua phần đã có.");
             throw error;
           }
           out.push(...(data || []));
         }
         return out;
       };
-      onProgress && onProgress("Đang lưu từ...");
-      const words = await insertMany("vocab_words",
-        items.map(it => ({ set_id: setId, term: it.term, phonetic: it.phonetic || null })));
-      // ghép lại theo term để biết nghĩa nào thuộc từ nào
-      const byTerm = {}; words.forEach(w => { (byTerm[w.term.toLowerCase()] = byTerm[w.term.toLowerCase()] || []).push(w); });
-      const senseRows = [], srcOf = {};       // khóa "word_id|sort_order" → nghĩa gốc
-      items.forEach(it => {
-        const w = (byTerm[it.term.toLowerCase()] || []).shift();
-        if (!w) return;
-        it._id = w.id;
-        (it.senses || []).forEach((se, i) => {
-          senseRows.push({ word_id: w.id, part_of_speech: se.pos || null, definition: se.def,
-                           example_sentence: se.ex || null, sort_order: i });
-          srcOf[w.id + "|" + i] = se;
-        });
-      });
-      onProgress && onProgress("Đang lưu nghĩa...");
-      const senses = await insertMany("word_senses", senseRows);
-      // Ghép theo KHÓA (word_id + sort_order) chứ không dựa vào thứ tự trả về —
-      // thứ tự của INSERT ... RETURNING không được bảo đảm về mặt chuẩn.
-      const synRows = [];
-      senses.forEach(row => {
-        const src = srcOf[row.word_id + "|" + row.sort_order];
-        if (!src) return;
-        // Ghi id ngược lại vào nghĩa gốc (giống it._id ở trên) để nơi gọi gắn
-        // được câu luyện tập vào ĐÚNG nghĩa mà không phải truy vấn lại.
-        src._id = row.id;
-        if (!src.syn) return;
-        src.syn.split(",").map(x => x.trim()).filter(Boolean)
-          .forEach((t, j) => synRows.push({ sense_id: row.id, synonym_text: t, sort_order: j }));
-      });
-      if (synRows.length) { onProgress && onProgress("Đang lưu từ đồng nghĩa..."); await insertMany("word_synonyms", synRows); }
-      return words;
+
+      // Chụp lại danh sách từ ĐÃ CÓ SẴN trước khi ghi dòng nào. Cần cho báo cáo:
+      // "từ mới" khác hẳn "từ đã có, chỉ thêm nghĩa còn thiếu" — hai chuyện này mà
+      // gộp làm một thì PG không biết lần bấm vừa rồi thật sự đổi gì trong kho.
+      const coSan = new Set([...daCo.keys()]);
+      const words = [], daLuu = [];
+      const loTat = chunk(items, LO_NHAP_TU);
+      let viTri = 0;                       // chỉ số dòng đầu của lô đang chạy
+      for (let li = 0; li < loTat.length; li++) {
+        const lo = loTat[li];
+        const nhan = loTat.length > 1 ? ` (lô ${li + 1}/${loTat.length})` : "";
+        try {
+          // ---- TẦNG 1: từ nào chưa có thì thêm ----
+          const canThem = lo.filter(it => !daCo.has(chuoiKhoa(it.term)));
+          if (canThem.length) {
+            onProgress && onProgress("Đang lưu từ..." + nhan);
+            const moi = await insertMany("vocab_words",
+              canThem.map(it => ({ set_id: setId, term: it.term, phonetic: it.phonetic || null })));
+            // ghép lại theo term để biết dòng nào của từ nào
+            const theoTen = {};
+            moi.forEach(w => { (theoTen[chuoiKhoa(w.term)] = theoTen[chuoiKhoa(w.term)] || []).push(w); });
+            canThem.forEach(it => {
+              const w = (theoTen[chuoiKhoa(it.term)] || []).shift();
+              if (w) daCo.set(chuoiKhoa(it.term), { id: w.id, term: w.term, nghia: new Map() });
+            });
+          }
+
+          // ---- TẦNG 2: nghĩa nào chưa có thì thêm ----
+          const senseRows = [], srcOf = {};
+          lo.forEach(it => {
+            const w = daCo.get(chuoiKhoa(it.term));
+            if (!w) return;
+            it._id = w.id;
+            (it.senses || []).forEach((se, i) => {
+              const cu = w.nghia.get(chuoiKhoa(se.def));
+              // Nghĩa y hệt đã nằm sẵn trong kho → dùng lại mã cũ, KHÔNG chèn thêm
+              // dòng thứ hai. Đây chính là chỗ làm cho lần nhập lại không sinh bản trùng.
+              if (cu) { se._id = cu.id; return; }
+              it._ghi = (it._ghi || 0) + 1;
+              senseRows.push({ word_id: w.id, part_of_speech: se.pos || null, definition: se.def,
+                               example_sentence: se.ex || null, sort_order: i });
+              srcOf[w.id + "|" + i] = se;
+            });
+          });
+          if (senseRows.length) {
+            onProgress && onProgress("Đang lưu nghĩa..." + nhan);
+            const senses = await insertMany("word_senses", senseRows);
+            // Ghép theo KHÓA (word_id + sort_order) chứ không dựa vào thứ tự trả về —
+            // thứ tự của INSERT ... RETURNING không được bảo đảm về mặt chuẩn.
+            senses.forEach(row => {
+              const src = srcOf[row.word_id + "|" + row.sort_order];
+              if (!src) return;
+              // Ghi id ngược lại vào nghĩa gốc (giống it._id ở trên) để nơi gọi gắn
+              // được câu luyện tập vào ĐÚNG nghĩa mà không phải truy vấn lại.
+              src._id = row.id;
+            });
+            // cập nhật bản đồ trong bộ nhớ để lô sau (và lần chạy lại) thấy được
+            lo.forEach(it => {
+              const w = daCo.get(chuoiKhoa(it.term));
+              if (!w) return;
+              (it.senses || []).forEach(se => {
+                if (se._id && !w.nghia.has(chuoiKhoa(se.def)))
+                  w.nghia.set(chuoiKhoa(se.def), { id: se._id, dongNghia: new Set() });
+              });
+            });
+          }
+
+          // ---- TẦNG 3: đồng nghĩa nào chưa có thì thêm ----
+          const synRows = [];
+          lo.forEach(it => {
+            const w = daCo.get(chuoiKhoa(it.term));
+            if (!w) return;
+            (it.senses || []).forEach(se => {
+              if (!se._id || !se.syn) return;
+              const cu = w.nghia.get(chuoiKhoa(se.def));
+              const daYc = (cu && cu.dongNghia) || new Set();
+              se.syn.split(",").map(x => x.trim()).filter(Boolean).forEach((t, j) => {
+                if (daYc.has(chuoiKhoa(t))) return;
+                daYc.add(chuoiKhoa(t));
+                it._ghi = (it._ghi || 0) + 1;
+                synRows.push({ sense_id: se._id, synonym_text: t, sort_order: j });
+              });
+            });
+          });
+          if (synRows.length) {
+            onProgress && onProgress("Đang lưu từ đồng nghĩa..." + nhan);
+            await insertMany("word_synonyms", synRows);
+          }
+
+          // ---- lô XONG TRỌN VẸN cả ba tầng ----
+          lo.forEach((it, k) => {
+            const w = daCo.get(chuoiKhoa(it.term));
+            if (w) words.push({ id: w.id, term: w.term });
+            const d = dong[viTri + k];
+            const cuRoi = coSan.has(chuoiKhoa(it.term));
+            d.trangThai = !cuRoi ? "moi" : it._ghi ? "themNghia" : "daDu";
+            d.ghiChu = !cuRoi ? "" : it._ghi ? "từ đã có sẵn — thêm phần còn thiếu" : "kho đã có đủ, không ghi thêm";
+            daLuu.push(it.term);
+          });
+          onLoXong && onLoXong(daLuu.slice(), li + 1, loTat.length);
+        } catch (e) {
+          return { words, dong, daLuu, conLai: items.slice(viTri),
+                   loi: (e && e.message) || String(e) };
+        }
+        viTri += lo.length;
+      }
+      return { words, dong, daLuu, conLai: [], loi: null };
+    }
+
+    // Bản cũ của tên hàm — giữ nguyên chữ ký (trả về mảng dòng từ, ném lỗi khi
+    // hỏng) vì "nhân bản bộ" và "thêm một từ" vẫn gọi theo kiểu này.
+    async function insertWordsBatch(setId, items, onProgress) {
+      const kq = await nhapTuTheoLo(setId, items, onProgress);
+      if (kq.loi) { const e = new Error(kq.loi); e.daLuu = kq.daLuu; e.conLai = kq.conLai; throw e; }
+      return kq.words;
     }
     async function addWord() {
       const term = document.getElementById("nw-term").value.trim();
@@ -4060,45 +4235,181 @@
           ${map.size > 30 ? `<p class="muted">…và ${map.size - 30} từ nữa</p>` : ""}
         </div>`;
     }
+    // ------------------------------------------------------------------
+    // BÁO CÁO TỪNG DÒNG sau một lần nhập
+    // ------------------------------------------------------------------
+    // "Đã nhập 40 từ" trong khi ô dán có 150 dòng thì PG vẫn phải tự dò xem 110
+    // dòng còn lại là dòng nào. Bảng này nói thẳng từng từ một.
+    const BULK_NHAN = {
+      moi:       ["green",  "✔ đã lưu"],
+      themNghia: ["blue",   "✔ thêm vào từ đã có"],
+      daDu:      ["",       "• kho đã có đủ"],
+      chua:      ["red",    "✖ chưa lưu"]
+    };
+    function veBaoCaoNhap(dong, loi, cau) {
+      const el = document.getElementById("bulk-preview");
+      if (!el) return;
+      const dem = {}; dong.forEach(d => dem[d.trangThai] = (dem[d.trangThai] || 0) + 1);
+      const chua = dong.filter(d => d.trangThai === "chua").length;
+      el.innerHTML = `
+        <div class="card" style="margin-top:12px;background:var(--bg2)">
+          <b>Kết quả từng dòng:</b>
+          ${Object.entries(dem).map(([k, n]) =>
+            `<span class="badge ${BULK_NHAN[k][0]}">${BULK_NHAN[k][1]}: ${n}</span>`).join(" ")}
+          ${cau ? `<span class="badge blue">câu luyện tập: ${cau}</span>` : ""}
+          ${loi ? `<p style="color:var(--red);margin:8px 0 0"><b>Dừng lại vì:</b> ${esc(loi)}</p>
+                   <p class="muted" style="margin:4px 0 0">Nội dung vẫn còn nguyên trong ô dán.
+                     Bấm <b>Nhập</b> lần nữa khi mạng ổn — web chỉ ghi ${chua} dòng còn thiếu,
+                     không ghi lại phần đã vào kho.</p>` : ""}
+          <div class="tablewrap" style="margin-top:10px;max-height:320px;overflow:auto"><table>
+            <thead><tr><th>Từ</th><th>Kết quả</th><th></th></tr></thead>
+            <tbody>${dong.map(d => `<tr>
+              <td><b>${esc(d.term)}</b></td>
+              <td><span class="badge ${BULK_NHAN[d.trangThai][0]}">${BULK_NHAN[d.trangThai][1]}</span></td>
+              <td class="muted" style="font-size:.85rem">${esc(d.ghiChu || "")}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </div>`;
+    }
+
+    // ------------------------------------------------------------------
+    // BĂNG "LẦN NHẬP CÒN DỞ" — hiện lại sau khi tải lại trang
+    // ------------------------------------------------------------------
+    // Không có băng này thì tải lại trang là mất dấu hoàn toàn: PG không biết
+    // lần trước dừng ở đâu, ô dán thì trống, và cách duy nhất còn lại là mở kho
+    // ra đếm tay xem từ nào đã vào.
+    function veSoNhapTu() {
+      const el = document.getElementById("bulk-so");
+      if (!el) return;
+      const so = soDoc("tu");
+      if (!so || so.setId !== curSetId) { el.innerHTML = ""; return; }
+      el.innerHTML = `
+        <div class="card" style="border-color:var(--orange);background:var(--bg2)">
+          <b>📌 Lần nhập lúc ${esc(soGio(so))} còn dở</b>
+          <span class="badge orange">${so.xong.length}/${so.tong} từ đã vào kho</span>
+          <p class="muted" style="margin:6px 0">Phần chưa lưu vẫn được giữ lại. Bấm "Nhập tiếp"
+            là web chỉ ghi phần còn thiếu, không ghi lại phần đã có.</p>
+          <button class="btn-sm" onclick="soNhapTiep()">▶ Nhập tiếp phần thiếu</button>
+          <button class="btn-sm btn-ghost" onclick="soDoiChieu()">🔍 Đối chiếu với kho</button>
+          <button class="btn-sm btn-ghost" onclick="soBo()">✕ Bỏ sổ này</button>
+        </div>`;
+    }
+    // async + TRẢ VỀ lời hứa của bulkImport: nút bấm không cần, nhưng nơi nào gọi
+    // rồi kiểm tra kết quả ngay sau đó thì phải chờ được, chứ không phải chờ mò.
+    window.soNhapTiep = async () => {
+      const so = soDoc("tu");
+      if (!so) return veSoNhapTu();
+      document.getElementById("bulk-input").value = so.text || "";
+      // mở sẵn khối "Nhập hàng loạt" ra, nếu không PG bấm xong không thấy gì đổi
+      const kh = document.getElementById("bulk-input").closest("details");
+      if (kh) kh.open = true;
+      return bulkImport();
+    };
+    window.soBo = () => { soXoa("tu"); veSoNhapTu(); toast("Đã bỏ sổ ghi dở"); };
+    // Đối chiếu = đọc LẠI TỪ KHO, không tin con số trong sổ. Sổ nằm ở máy PG nên
+    // nó không biết những gì xảy ra sau đó (máy khác nhập tiếp, hoặc PG xoá tay).
+    window.soDoiChieu = async () => {
+      const so = soDoc("tu");
+      if (!so) return veSoNhapTu();
+      const { map } = parseBulkText(so.text || "");
+      const items = [...map.values()];
+      if (!items.length) return toast("Sổ không còn nội dung để đối chiếu", true);
+      let daCo;
+      try { daCo = await docNoiDungBo(so.setId); }
+      catch (e) { return toast("Chưa đọc được kho để đối chiếu: " + (e.message || e), true); }
+      const dong = items.map(it => {
+        const w = daCo.get(chuoiKhoa(it.term));
+        if (!w) return { term: it.term, trangThai: "chua", ghiChu: "kho chưa có từ này" };
+        const thieu = (it.senses || []).filter(se => !w.nghia.has(chuoiKhoa(se.def))).length;
+        return thieu
+          ? { term: it.term, trangThai: "chua", ghiChu: `đã có từ nhưng thiếu ${thieu} nghĩa` }
+          : { term: it.term, trangThai: "daDu", ghiChu: "kho đã có đủ" };
+      });
+      veBaoCaoNhap(dong, "", 0);
+      const thieu = dong.filter(d => d.trangThai === "chua").length;
+      toast(thieu ? `Còn ${thieu}/${dong.length} từ chưa vào kho — bấm "Nhập tiếp phần thiếu"`
+                  : `Kho đã có đủ cả ${dong.length} từ — bấm "Bỏ sổ này" cho gọn`);
+    };
+
     async function bulkImport() {
-      const { map, bad: bad0 } = parseBulkText(document.getElementById("bulk-input").value);
+      const text = document.getElementById("bulk-input").value;
+      const { map, bad: bad0 } = parseBulkText(text);
       if (!map.size) return toast(bad0 ? "Không dòng nào đủ 3 cột (từ · từ loại · nghĩa)" : "Dán nội dung trước đã", true);
       let bad = bad0;
+      // Đây có phải lần bấm TIẾP TỤC của một mẻ nhập đang dở không?
+      // ⚠️ Nếu có thì ĐỪNG hỏi lại "có từ bị trùng". Lần dừng giữa chừng vừa rồi
+      // đã đẩy 40 từ vào kho, nên lần bấm tiếp nào cũng dính cảnh báo trùng —
+      // trong khi đó chính là phần PG vừa cố ý nhập. Hỏi mỗi lần chỉ tổ dạy PG
+      // bấm bừa qua cảnh báo, rồi lần thật sự trùng cũng bấm bừa nốt.
+      const soCu = soDoc("tu");
+      const dangTiep = !!(soCu && soCu.setId === curSetId && soCu.text === text);
       const dups = [...map.keys()].filter(k => curWords.some(w => w.term.toLowerCase() === k));
-      if (dups.length && !await confirmBox({ title: "⚠️ Có từ bị trùng", okText: "Vẫn nhập tất cả",
-        message: `<b>${dups.length} từ</b> đã có trong bộ: ${esc(dups.slice(0, 8).join(", "))}${dups.length > 8 ? "…" : ""}` })) return;
-      let ok = 0; let added = [];
+      if (!dangTiep && dups.length && !await confirmBox({ title: "⚠️ Có từ bị trùng", okText: "Vẫn nhập tất cả",
+        message: `<b>${dups.length} từ</b> đã có trong bộ: ${esc(dups.slice(0, 8).join(", "))}${dups.length > 8 ? "…" : ""}
+          <br><span class="muted">Từ trùng sẽ KHÔNG bị ghi đè — web chỉ thêm nghĩa nào bộ chưa có.</span>` })) return;
       // giữ nguyên mảng items để đọc lại _id (từ) và _id (nghĩa) sau khi lưu xong
       const items = [...map.values()].map(v => ({ term: v.term, phonetic: "", senses: v.senses }));
-      try {
-        const rows = await insertWordsBatch(curSetId, items, msg => toast(msg));
-        ok = rows.length;
-        added = rows.map(w => ({ id: w.id, term: w.term }));
-      } catch (e) { return toast("Lỗi khi nhập: " + e.message, true); }
+
+      // ⚠️ MỞ SỔ TRƯỚC KHI GHI DÒNG NÀO. Mở sau lượt ghi đầu là đúng cảnh nguy
+      // nhất vẫn không có sổ: lượt ghi đầu thành công rồi trình duyệt sập.
+      // Giữ nguyên GIỜ MỞ SỔ khi bấm tiếp: băng ghi "lần nhập lúc 14:32" là mốc
+      // PG nhớ được, đổi theo mỗi lần bấm thì nó thành vô nghĩa.
+      const so = { v: 1, luc: (dangTiep && soCu.luc) || new Date().toISOString(), setId: curSetId,
+                   text, tong: items.length, xong: [] };
+      soLuu("tu", so);
+      veSoNhapTu();
+
+      const kq = await nhapTuTheoLo(curSetId, items, msg => toast(msg), xong => {
+        so.xong = xong; soLuu("tu", so); veSoNhapTu();
+      });
+      const added = kq.words.map(w => ({ id: w.id, term: w.term }));
 
       // Câu luyện tập đi kèm (các dòng ">") — lưu luôn tại đây, khỏi phải sang
       // tab Ngân hàng câu dán lại một lần nữa.
+      let okCau = 0, loiCau = null;
       const qs = [];
-      items.forEach(it => (it.senses || []).forEach(se => (se.cau || []).forEach(c => {
-        const q = cauTuDongTuBulk(c, it.term);
-        if (q && it._id) qs.push({ word_id: it._id, sense_id: se._id || null, kind: "cloze_mc",
-                                   content: { sentence: q.sentence, answer: q.answer, raw: c } });
-      })));
-      let okCau = 0;
-      // Từ đã lưu xong rồi: câu hỏng thì báo riêng chứ đừng ném lỗi làm thầy/cô
-      // tưởng cả mẻ nhập vừa rồi thất bại và dán lại lần nữa (thành trùng từ).
-      try {
-        for (let i = 0; i < qs.length; i += 50) {
-          const lo = qs.slice(i, i + 50);
-          const { error } = await sb.from("questions").insert(lo);
-          if (error) throw error;
-          okCau += lo.length;
-        }
-      } catch (e) { toast("Đã lưu từ, nhưng lỗi khi lưu câu: " + e.message, true); }
+      // ⚠️ CHỈ gắn câu vào từ đã lưu TRỌN VẸN. Từ thuộc lô hỏng thì có thể mới có
+      // cái tên mà chưa có nghĩa nào — gắn câu vào đó là câu mãi mãi không biết
+      // thuộc nghĩa nào, dù lần vá sau đã ghi đủ nghĩa.
+      items.forEach((it, i) => {
+        if (kq.dong[i] && kq.dong[i].trangThai === "chua") return;
+        (it.senses || []).forEach(se => (se.cau || []).forEach(c => {
+          const q = cauTuDongTuBulk(c, it.term);
+          if (q && it._id) qs.push({ word_id: it._id, sense_id: se._id || null, kind: "cloze_mc",
+                                     content: { sentence: q.sentence, answer: q.answer, raw: c } });
+        }));
+      });
+      if (qs.length) {
+        // ⚠️ SOI KHO TRƯỚC. Bấm Nhập lần hai mà cứ chèn lại là mỗi câu có hai bản
+        // giống hệt, và em gặp cùng một câu hai lần trong một buổi ôn.
+        try {
+          const daCoCau = await docCauDaCo([...new Set(qs.map(q => q.word_id))]);
+          const con = qs.filter(q => !daCoCau.has(q.word_id + "|" + chuoiKhoa(q.content.sentence)));
+          for (let i = 0; i < con.length; i += 50) {
+            const lo = con.slice(i, i + 50);
+            const { error } = await sb.from("questions").insert(lo);
+            if (error) throw error;
+            okCau += lo.length;
+          }
+        } catch (e) { loiCau = e.message || String(e); }
+      }
 
+      const loi = kq.loi || (loiCau ? "lỗi khi lưu câu luyện tập: " + loiCau : null);
+      veBaoCaoNhap(kq.dong, loi, okCau);
+      if (loi) {
+        // ⚠️ TUYỆT ĐỐI KHÔNG XOÁ Ô DÁN KHI CÒN DANG DỞ. Bản cũ xoá vô điều kiện,
+        // nên hỏng ở phần câu là PG mất trắng công soạn mà vẫn tưởng đã xong.
+        toast(`Mới lưu được ${kq.daLuu.length}/${items.length} từ rồi dừng: ${loi}`, true);
+        renderWords();
+        veSoNhapTu();
+        return;
+      }
+      soXoa("tu");
       document.getElementById("bulk-input").value = "";
-      document.getElementById("bulk-preview").innerHTML = "";
-      toast(`Đã nhập ${ok} từ${okCau ? ` · ${okCau} câu luyện tập` : ""}${bad ? `, ${bad} dòng lỗi bị bỏ qua` : ""}`);
+      veSoNhapTu();
+      const themMoi = kq.dong.filter(d => d.trangThai === "moi").length;
+      const daDu = kq.dong.filter(d => d.trangThai === "daDu").length;
+      toast(`Đã nhập ${themMoi} từ mới${daDu ? ` · ${daDu} từ kho đã có đủ` : ""}`
+            + `${okCau ? ` · ${okCau} câu luyện tập` : ""}${bad ? ` · ${bad} dòng lỗi bị bỏ qua` : ""}`);
       renderWords();
       // tự điền phiên âm cho các từ vừa nhập (chạy nền, có tiến trình)
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
@@ -4534,6 +4845,8 @@
         (atts || []).forEach(a => usedQ.add(a.question_id));
       }
       bankSelQ.clear();
+      // Lần lưu câu còn dở của CHÍNH bộ này thì phải tự hiện ra sau khi tải lại trang.
+      veSoNhapCau();
       const totalQ = bankWords.reduce((a, w) => a + (w.questions || []).length, 0);
       const toolbar = totalQ ? `
         <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -5234,13 +5547,72 @@
           }).join("")}</tbody>
         </table></div>`;
     }
+    // ------------------------------------------------------------------
+    // BĂNG "LẦN LƯU CÂU CÒN DỞ" — hiện lại sau khi tải lại trang
+    // ------------------------------------------------------------------
+    function veSoNhapCau() {
+      const el = document.getElementById("bk-so");
+      if (!el) return;
+      const so = soDoc("cau");
+      const sid = document.getElementById("bk-set")?.value || "";
+      if (!so || so.setId !== sid) { el.innerHTML = ""; return; }
+      el.innerHTML = `
+        <div class="card" style="border-color:var(--orange);background:var(--bg2)">
+          <b>📌 Lần lưu câu lúc ${esc(soGio(so))} còn dở</b>
+          <span class="badge orange">${so.xong.length + (so.daCo || 0)}/${so.tong} câu đã vào kho</span>
+          <p class="muted" style="margin:6px 0">Phần chưa lưu vẫn được giữ lại. Bấm "Lưu tiếp"
+            là web chỉ ghi câu còn thiếu — câu đã vào kho không bị ghi lần hai.</p>
+          <button class="btn-sm" onclick="soCauLuuTiep()">▶ Lưu tiếp phần thiếu</button>
+          <button class="btn-sm btn-ghost" onclick="soCauDoiChieu()">🔍 Đối chiếu với kho</button>
+          <button class="btn-sm btn-ghost" onclick="soCauBo()">✕ Bỏ sổ này</button>
+        </div>`;
+    }
+    window.soCauLuuTiep = async () => {
+      const so = soDoc("cau");
+      if (!so) return veSoNhapCau();
+      document.getElementById("bk-input").value = so.text || "";
+      bankPreview();
+      return bankSave();
+    };
+    window.soCauBo = () => { soXoa("cau"); veSoNhapCau(); toast("Đã bỏ sổ ghi dở"); };
+    // Đối chiếu = đọc LẠI TỪ KHO. Con số trong sổ chỉ là thứ máy PG nhớ được, nó
+    // không biết chuyện xảy ra ở máy khác hay sau khi PG xoá câu bằng tay.
+    window.soCauDoiChieu = async () => {
+      const so = soDoc("cau");
+      if (!so) return veSoNhapCau();
+      let daCo;
+      try { daCo = await docCauDaCo(bankWords.map(w => w.id)); }
+      catch (e) { return toast("Chưa đọc được kho để đối chiếu: " + (e.message || e), true); }
+      const cau = String(so.text || "").split("\n").map(l => l.trim()).filter(Boolean);
+      let co = 0;
+      cau.forEach(l => {
+        const s2 = chuoiKhoa(boNhanNghia(l));
+        if ([...daCo].some(k => k.endsWith("|" + s2))) co++;
+      });
+      toast(co >= cau.length ? `Kho đã có đủ cả ${cau.length} câu — bấm "Bỏ sổ này" cho gọn`
+                             : `Kho mới có ${co}/${cau.length} câu — bấm "Lưu tiếp phần thiếu"`);
+    };
+
     // Đọc lại từng dòng từ màn xem trước (đã sửa) và lưu các dòng hợp lệ
     async function bankSave() {
       const rows = [...document.querySelectorAll("[data-bkrow]")];
       if (!rows.length) { bankPreview(); return toast("Đã phân tích — kiểm tra rồi bấm Lưu lần nữa", true); }
-      const existing = new Set(bankWords.flatMap(w => (w.questions || []).map(q => (q.content?.sentence || "").toLowerCase())));
-      const toSave = []; let skipped = 0;
+      // ⚠️ SOI LẠI KHO NGAY LÚC LƯU, đừng tin bankWords.
+      // bankWords là ảnh chụp lúc mở bộ. Lưu hỏng nửa chừng rồi bấm Lưu lại thì ảnh
+      // đó vẫn chưa có mấy câu vừa vào kho → web chèn chúng thêm lần nữa, và em gặp
+      // đúng một câu hai lần trong cùng một buổi ôn.
+      let daCoCau;
+      try { daCoCau = await docCauDaCo(bankWords.map(w => w.id)); }
+      catch (e) {
+        return toast("Chưa đọc được kho câu đang có nên chưa dám lưu (dễ thành câu trùng): "
+                     + (e.message || e), true);
+      }
+      const toSave = []; let skipped = 0, boQuaTrung = 0;
       for (const row of rows) {
+        // Lô trước đã lưu xong dòng này. Vẫn ĐẾM vào phần "kho đã có", nếu không thì
+        // lần bấm lại băng sẽ lấy 10 làm tổng và hiện "0/10" — PG tưởng 50 câu vừa
+        // lưu đã bay mất rồi đi dán lại từ đầu.
+        if (row.dataset.bkdone === "1") { boQuaTrung++; continue; }
         if (!row.querySelector(".bk-inc").checked) continue;
         const line = row.querySelector(".bk-line").value.trim();
         const kind = "cloze_mc";
@@ -5257,29 +5629,67 @@
         let w = chosen ? bankWords.find(x => x.id === chosen)
               : bankWords.find(x => x.term.toLowerCase() === marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term));
         if (!w) { fail("❓ Chưa gán được từ — chọn từ ở ô bên"); continue; }
-        if (existing.has(sentence.toLowerCase())) { fail("🔁 Trùng câu đã có"); continue; }
-        existing.add(sentence.toLowerCase());
+        const khoaCau = w.id + "|" + chuoiKhoa(sentence);
+        // Câu đã có trong kho thì đánh dấu XONG chứ không đánh dấu LỖI: ở lần bấm
+        // thứ hai sau khi mạng rớt, chính những dòng này là phần đã lưu được.
+        if (daCoCau.has(khoaCau)) {
+          row.dataset.bkdone = "1";
+          badge.className = "badge green"; badge.textContent = "✔ đã có trong kho";
+          boQuaTrung++; continue;
+        }
+        daCoCau.add(khoaCau);
         // sense_id rỗng = câu dùng cho MỌI nghĩa của từ (giữ nguyên hành vi cũ).
         const sid = row.querySelector(".bk-sense")?.value || null;
-        toSave.push({ word_id: w.id, sense_id: sid, kind, content: { sentence, answer: marked, raw: line } });
+        toSave.push({ row, hang: { word_id: w.id, sense_id: sid, kind,
+                                   content: { sentence, answer: marked, raw: line } } });
       }
-      if (!toSave.length) return toast("Không có dòng hợp lệ nào được chọn" + (skipped ? ` (${skipped} dòng lỗi — xem nhãn đỏ)` : ""), true);
+      if (!toSave.length) {
+        veSoNhapCau();
+        if (boQuaTrung && !skipped) { soXoa("cau"); veSoNhapCau(); }
+        return toast(boQuaTrung ? `Kho đã có đủ ${boQuaTrung} câu này rồi — không ghi thêm bản nào`
+          : "Không có dòng hợp lệ nào được chọn" + (skipped ? ` (${skipped} dòng lỗi — xem nhãn đỏ)` : ""),
+          !boQuaTrung);
+      }
+      // Mở sổ TRƯỚC khi ghi dòng nào, để trình duyệt có sập giữa chừng thì lần sau
+      // vẫn đối chiếu lại được.
+      // daCo = số câu kho đã có sẵn từ lần bấm trước. Cộng vào tổng để băng luôn
+      // nói "50/60" — không có nó thì lần bấm lại tụt về "0/10" và PG tưởng 50 câu
+      // vừa lưu đã bay mất.
+      const so = { v: 1, luc: (soDoc("cau") || {}).luc || new Date().toISOString(),
+                   setId: document.getElementById("bk-set")?.value || "",
+                   text: document.getElementById("bk-input").value,
+                   tong: toSave.length + boQuaTrung, daCo: boQuaTrung, xong: [] };
+      soLuu("cau", so);
       // ⚠️ Hứng lỗi TỪNG LÔ và chỉ đếm phần đã lưu thật. Bản cũ báo "đã lưu 200
       // câu" kể cả khi mọi lô đều hỏng, rồi XOÁ LUÔN ô nhập — PG mất trắng công
       // soạn mà tưởng đã xong.
       let daLuu = 0, loiLuu = null;
       for (let i = 0; i < toSave.length; i += 50) {
         const lo = toSave.slice(i, i + 50);
-        const { error } = await sb.from("questions").insert(lo);
+        const { error } = await sb.from("questions").insert(lo.map(x => x.hang));
         if (error) { loiLuu = error.message; break; }
         daLuu += lo.length;
+        // Đánh dấu NGAY từng dòng vừa lưu xong. Không đánh dấu thì lần bấm sau
+        // chúng lại được gửi lên lần nữa.
+        lo.forEach(x => {
+          x.row.dataset.bkdone = "1";
+          const b = x.row.querySelector("[data-status]");
+          if (b) { b.className = "badge green"; b.textContent = "✔ đã lưu"; }
+          so.xong.push(x.hang.content.sentence);
+        });
+        soLuu("cau", so);
+        veSoNhapCau();
       }
       if (loiLuu) {
+        veSoNhapCau();
         toast(`Chỉ lưu được ${daLuu}/${toSave.length} câu rồi lỗi: ${loiLuu}. `
-              + `Nội dung vẫn còn nguyên trong ô — bấm Lưu lại khi mạng ổn.`, true);
+              + `Nội dung vẫn còn nguyên trong ô — bấm Lưu lại khi mạng ổn, `
+              + `web chỉ ghi ${toSave.length - daLuu} câu còn thiếu.`, true);
         return;
       }
-      toast(`✔ Đã lưu ${daLuu} câu${skipped ? ` · ${skipped} dòng lỗi giữ lại để bạn sửa` : ""}`);
+      soXoa("cau"); veSoNhapCau();
+      toast(`✔ Đã lưu ${daLuu} câu${boQuaTrung ? ` · ${boQuaTrung} câu kho đã có` : ""}`
+            + `${skipped ? ` · ${skipped} dòng lỗi giữ lại để bạn sửa` : ""}`);
       if (!skipped) { document.getElementById("bk-input").value = ""; document.getElementById("bk-preview").innerHTML = ""; bankParsed = null; }
       else [...document.querySelectorAll("[data-bkrow]")].forEach(r => { if (r.style.borderColor !== "var(--red)") r.remove(); });
       bankRender();
