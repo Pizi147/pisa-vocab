@@ -39,7 +39,7 @@ kiểu `requireAdmin is not defined` ở tận chỗ khác.
 Kéo-thả thư mục **`vocab-app`** ngay trên máy bạn:
 
 ```
-C:\Users\Admin\Downloads\vocab-app-khoi-phuc\vocab-app
+C:\Users\Admin\Downloads\Pisa Vocab\vocab-app
 ```
 
 Thư mục này có sẵn `config.js`. Các bước:

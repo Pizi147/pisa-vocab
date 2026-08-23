@@ -37,12 +37,29 @@ RLS đúng cách. Đưa lên GitHub công khai là mời người lạ tới dò
 3. Trình duyệt hiện ra → đăng nhập tài khoản **Pizi147** → bấm **Authorize**
 4. Quay lại app, thấy tên mình là xong
 
+## ⚠️ Thư mục đã đổi tên thành `Pisa Vocab`
+
+Thư mục trên máy trước đây tên `vocab-app-khoi-phuc`. Nay gọi là **`Pisa Vocab`**
+cho dễ nhớ. Cách đổi trên máy bạn:
+
+1. Đóng GitHub Desktop lại.
+2. Vào `C:\Users\Admin\Downloads`, bấm phải vào `vocab-app-khoi-phuc` → **Rename**
+   → gõ `Pisa Vocab` → Enter.
+3. Mở GitHub Desktop. Nó sẽ báo **"Can't find ..."** — đây là bình thường, vì app
+   nhớ đường dẫn cũ. Bấm **Locate…** rồi trỏ tới thư mục vừa đổi tên là xong.
+
+> Đổi tên KHÔNG làm mất gì: mọi thứ bên trong (`vocab-app`, các file hướng dẫn,
+> lịch sử đã lưu) đi theo nguyên vẹn. File `CHAY-THU-TAI-MAY.bat` cũng vẫn chạy
+> vì nó tự tìm thư mục chứa chính nó, không ghi cứng đường dẫn.
+
+---
+
 ## Bước 3. Thêm dự án vào app
 
 1. **File → Add local repository** (hoặc `Ctrl + O`)
 2. Bấm **Choose…** rồi trỏ tới:
    ```
-   C:\Users\Admin\Downloads\vocab-app-khoi-phuc
+   C:\Users\Admin\Downloads\Pisa Vocab
    ```
 3. Bấm **Add repository**
 
@@ -77,7 +94,7 @@ Hãy hiểu như thế này:
 
 | | Nằm ở đâu | Ai cập nhật |
 |---|---|---|
-| File trên máy | `C:\Users\Admin\Downloads\vocab-app-khoi-phuc` | Tôi sửa trực tiếp — **tự động** |
+| File trên máy | `C:\Users\Admin\Downloads\Pisa Vocab` | Tôi sửa trực tiếp — **tự động** |
 | Bản lưu trên GitHub | github.com/…/pisa-vocab | **Bạn phải bấm** |
 
 ## Ba bước, làm sau mỗi buổi làm việc
@@ -194,6 +211,6 @@ xuyên thì lúc cần lùi lại càng ít mất công.
 | **`fatal: bad object <dãy chữ số>`** | App đang nhớ thông tin cũ. **Đóng hẳn GitHub Desktop rồi mở lại** là hết. Không mất dữ liệu gì. |
 | **`Unable to merge unrelated histories`** | Lịch sử trên máy và trên GitHub khác nhau (thường do đã sửa lịch sử sau khi publish). Xem mục "Khi hai bên lệch nhau" bên dưới. |
 | `'git' is not recognized` khi gõ cmd | Bình thường — dùng GitHub Desktop thì không cần gõ lệnh nữa |
-| Không thấy nút **Publish repository** | Bạn đang ở repo khác. Bấm ô chọn repo góc trên trái, chọn `vocab-app-khoi-phuc` |
-| **Add local repository** báo "not a git repository" | Chọn nhầm thư mục. Phải trỏ đúng `C:\Users\Admin\Downloads\vocab-app-khoi-phuc` |
+| Không thấy nút **Publish repository** | Bạn đang ở repo khác. Bấm ô chọn repo góc trên trái, chọn `Pisa Vocab` |
+| **Add local repository** báo "not a git repository" | Chọn nhầm thư mục. Phải trỏ đúng `C:\Users\Admin\Downloads\Pisa Vocab` |
 | Push báo lỗi xác thực | File → Options → Accounts → Sign out rồi Sign in lại |

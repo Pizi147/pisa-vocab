@@ -9,9 +9,21 @@ const APP = path.join(__dirname, "..", "vocab-app");
 
 // ---------- dữ liệu giả ----------
 const today = new Date();
-const ds = n => { const d = new Date(today); d.setDate(d.getDate() + n);
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-const iso = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d.toISOString(); };
+// ============================================================
+// NGÀY GIẢ PHẢI TÍNH THEO GIỜ VIỆT NAM, KHÔNG PHẢI GIỜ MÁY
+// ============================================================
+// ⚠️ ĐÃ ĐỎ OAN THẬT 23/08/2026 lúc 17h UTC.
+//
+// Web quy MỌI ngày về giờ Việt Nam (ngayVN trong common.js — UTC+7 cố định).
+// Dữ liệu giả trước đây lấy ngày theo ĐỒNG HỒ MÁY. Máy PG chạy giờ Việt Nam nên
+// hai bên trùng nhau và không ai thấy gì. Máy chạy tự động của GitHub chạy giờ
+// UTC: từ 17h UTC trở đi Việt Nam đã sang ngày mới còn máy thì chưa, nên mọi
+// mốc ds(0), ds(-1)... lệch web đúng một ngày và tám phép thử đỏ oan — đỏ vì
+// giờ chạy, không phải vì code sai. Đúng kiểu lỗi tệ nhất của một bộ phép thử.
+const LECH_VN = 7 * 3600e3;
+function ngayThu(ms) { return new Date(ms + LECH_VN).toISOString().slice(0, 10); }
+const ds = n => ngayThu(Date.now() + n * 864e5);
+const iso = n => new Date(Date.now() + n * 864e5).toISOString();
 
 // ⚠️ MÔ PHỎNG RÀNG BUỘC CHECK THẬT CỦA KHO.
 //
@@ -26,10 +38,7 @@ function viPhamCheck(table, r) {
       message: 'new row violates check constraint "srs_self_retired_hop_le"' };
   return null;
 }
-function todayStrJS() {
-  const t = new Date(Date.now() + 7 * 3600e3);
-  return t.toISOString().slice(0, 10);   // ngày Việt Nam
-}
+function todayStrJS() { return ngayThu(Date.now()); }   // ngày Việt Nam
 const DB = {
   classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
   students: [
@@ -261,6 +270,13 @@ function makeQuery(table) {
         if (table === "srs_states")
           return (DB[table] || []).some(x => String(x.student_id) === String(r.student_id)
             && String(x.word_id) === String(r.word_id));
+        // 1 bộ + 1 từ = nhiều nhất MỘT dòng (uniq_word_trong_bo, V6-MIGRATION-C).
+        // Chỉ mục thật so theo lower(trim(term)) nên "Adapt" và " adapt " là trùng.
+        // Thiếu ràng buộc này thì phép thử "nhập lại lần hai không sinh bản trùng"
+        // trở nên RỖNG: kho giả cho ghi hai dòng cùng tên mà không kêu gì.
+        if (table === "vocab_words")
+          return (DB[table] || []).some(x => String(x.set_id) === String(r.set_id)
+            && String(x.term || "").trim().toLowerCase() === String(r.term || "").trim().toLowerCase());
         // 1 em + 1 ngày = nhiều nhất MỘT dòng 'visit' và MỘT dòng 'flow'
         if (table === "study_sessions" && (r.kind === "visit" || r.kind === "flow"))
           return (DB[table] || []).some(x => x.kind === r.kind
@@ -414,7 +430,7 @@ const sbMock = {
     }
     // Mô phỏng hàm SQL: ghi câu trả lời + bậc từ + tiến độ phiên, NGUYÊN KHỐI.
     let duCau = true;
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     const daCo = DB.question_attempts.some(a => String(a.student_id) === String(args.p_student)
       && String(a.word_id) === String(args.p_word) && a.is_first_of_day === true
       && String(a.answered_at || "").slice(0, 10) === ngay);
@@ -1201,6 +1217,208 @@ HARD.unref && HARD.unref();
       ? true : JSON.stringify(r);
   });
 
+
+
+  // ============================================================
+  // §6 — NHẬP HÀNG LOẠT PHẢI TIẾP TỤC ĐƯỢC SAU LỖI
+  // ============================================================
+  // Chuyện thật: PG dán 50 từ vào ô "Nhập hàng loạt", bấm Nhập, mạng rớt giữa
+  // chừng. Bản cũ báo "Lỗi khi nhập" rồi thôi — 40 từ đã vào kho mà PG không biết
+  // là từ nào, bấm Nhập lại thì kho từ chối vì trùng, nên không thêm được từ nào
+  // nữa và phải ngồi xoá tay 40 dòng khỏi ô dán.
+  {
+    // Bộ RIÊNG cho nhóm phép thử này, để không đụng vào dữ liệu các phép thử khác.
+    const SET_NHAP = "set_nhap_lo";
+    const SO_TU = 50;                              // 40 + 10 = đúng hai lô
+    const KHOI = Array.from({ length: SO_TU },
+      (_, i) => `nhaptu${i} | noun | nghia ${i} | dongnghia${i} | Vi du ${i}.`).join("\n");
+    const tuCuaBo = () => DB.vocab_words.filter(w => w.set_id === SET_NHAP);
+    const demTu = () => tuCuaBo().length;
+    const nghiaCuaBo = () => {
+      const ids = new Set(tuCuaBo().map(w => w.id));
+      return DB.word_senses.filter(d => ids.has(d.word_id));
+    };
+    const demNghia = () => nghiaCuaBo().length;
+    const demDongNghia = () => {
+      const sid = new Set(nghiaCuaBo().map(d => d.id));
+      return DB.word_synonyms.filter(y => sid.has(y.sense_id)).length;
+    };
+    const demCau = () => {
+      const ids = new Set(tuCuaBo().map(w => w.id));
+      return DB.questions.filter(q => ids.has(q.word_id)).length;
+    };
+    const donBo = () => {
+      const ids = new Set(tuCuaBo().map(w => w.id));
+      const sid = new Set(nghiaCuaBo().map(d => d.id));
+      DB.word_synonyms = DB.word_synonyms.filter(y => !sid.has(y.sense_id));
+      DB.word_senses = DB.word_senses.filter(d => !ids.has(d.word_id));
+      DB.questions = DB.questions.filter(q => !ids.has(q.word_id));
+      DB.vocab_words = DB.vocab_words.filter(w => w.set_id !== SET_NHAP);
+    };
+    const datO = txt => A.win.eval(`(function(){
+      curSetId = ${JSON.stringify(SET_NHAP)}; curWords = [];
+      document.getElementById("bulk-input").value = ${JSON.stringify(txt)};
+    })()`);
+    const lamMoi = txt => { donBo(); datO(txt);
+      A.win.eval(`localStorage.removeItem("pisa_so_nhap_tu");
+                  document.getElementById("bulk-preview").innerHTML = "";`); };
+
+    DB.vocab_sets.push({ id: SET_NHAP, title: "Bộ thử nhập lô", group_id: null,
+                         is_published: false, sort_order: 9, description: "" });
+    await A.win.eval(`showTab("sets")`);
+    // ⚠️ TẮT phần tự điền phiên âm trong khối này. Nó chạy nền, mỗi từ nghỉ ít
+    // nhất 220ms để không bị từ điển chặn tốc độ — 50 từ là 11 giây, nhân với
+    // chục lượt nhập ở đây thì cả bộ phép thử hết giờ. Phiên âm có phép thử riêng.
+    A.win.eval(`window._phonGoc = fillPhonetics;
+                fillPhonetics = async () => ({ ok: 0, thieu: 0, hong: 0, miss: 0 });`);
+
+    // ---- 1. hỏng giữa chừng: lô đã xong phải nằm nguyên trong kho ----
+    await check("nhập hàng loạt: hỏng giữa chừng thì lô đã xong vẫn NẰM ĐỦ trong kho", async () => {
+      lamMoi(KHOI);
+      const cu = LOI_GHI.vocab_words;
+      try {
+        // bo: 1 = cho lô ĐẦU ghi được rồi mới hỏng từ lô hai. Tiêm lỗi cho MỌI
+        // lượt ghi thì lô đầu đã hỏng, và phép thử hoá ra chỉ kiểm tra "hỏng ngay
+        // từ đầu" — đúng cái cảnh không cần kiểm.
+        LOI_GHI.vocab_words = { message: "mạng chập chờn", chi: "insert", bo: 1 };
+        await A.win.eval(`bulkImport()`);
+      } finally { LOI_GHI.vocab_words = cu; }
+      if (demTu() !== 40) return `kho có ${demTu()} từ, đáng lẽ đúng 40 (một lô)`;
+      // ⚠️ ĐỦ nghĩa, không phải chỉ có cái tên. Bản cũ ghi HẾT từ rồi mới ghi
+      // nghĩa, nên hỏng ở tầng nghĩa là cả trăm từ nằm trong kho mà trắng nội
+      // dung — em mở bộ ra thấy từ không có nghĩa nào.
+      if (demNghia() !== 40) return `40 từ mà chỉ có ${demNghia()} nghĩa — từ trơ trọi`;
+      if (demDongNghia() !== 40) return `thiếu đồng nghĩa: ${demDongNghia()}`;
+      return A.win.document.getElementById("bulk-input").value.trim()
+        ? true : "đã xoá trắng ô dán — PG mất phần chưa lưu";
+    });
+
+    // ---- 2. sổ ghi dở: đối chiếu lại được sau khi tải lại trang ----
+    check("nhập hàng loạt: sổ ghi dở nhớ đúng lô nào đã xong", () => {
+      const so = JSON.parse(A.win.localStorage.getItem("pisa_so_nhap_tu") || "null");
+      if (!so) return "không có sổ — tải lại trang là mất dấu hoàn toàn";
+      if (so.setId !== SET_NHAP) return "sổ ghi nhầm bộ: " + so.setId;
+      if (so.xong.length !== 40) return `sổ ghi ${so.xong.length} từ đã xong, thật ra 40`;
+      if (so.tong !== SO_TU) return "sổ ghi tổng " + so.tong;
+      return String(so.text || "").includes("nhaptu49")
+        ? true : "sổ không giữ lại nội dung đã dán";
+    });
+    check("nhập hàng loạt: băng 'còn dở' tự hiện ra, nói rõ bao nhiêu từ đã vào kho", () => {
+      A.win.eval(`veSoNhapTu()`);
+      const t = A.win.document.getElementById("bulk-so").textContent;
+      if (!t.trim()) return "không hiện băng nào";
+      return /40\s*\/\s*50/.test(t) ? true : "băng không nói số từ đã xong: " + t.slice(0, 80);
+    });
+    check("nhập hàng loạt: báo TỪNG DÒNG thành hay bại", () => {
+      const tb = A.win.document.querySelectorAll("#bulk-preview tbody tr");
+      if (tb.length !== SO_TU) return `bảng có ${tb.length} dòng, đáng lẽ ${SO_TU}`;
+      const chua = [...tb].filter(r => /✖/.test(r.textContent)).length;
+      const xong = [...tb].filter(r => /✔/.test(r.textContent)).length;
+      return (xong === 40 && chua === 10) ? true : `✔${xong} · ✖${chua}`;
+    });
+    await check("nhập hàng loạt: đối chiếu lại với kho sau khi TẢI LẠI TRANG", async () => {
+      // Dựng đúng cảnh sau khi tải lại: ô dán trống, bảng báo cáo trống, chỉ còn
+      // cuốn sổ trong máy. Bản không có sổ thì tới đây là mù hoàn toàn.
+      A.win.eval(`document.getElementById("bulk-input").value = "";
+                  document.getElementById("bulk-preview").innerHTML = "";`);
+      await A.win.eval(`soDoiChieu()`);
+      const tb = A.win.document.querySelectorAll("#bulk-preview tbody tr");
+      if (tb.length !== SO_TU) return `đối chiếu ra ${tb.length} dòng`;
+      const thieu = [...tb].filter(r => /✖/.test(r.textContent)).length;
+      return thieu === 10 ? true : `đối chiếu báo thiếu ${thieu} từ, thật ra 10`;
+    });
+
+    // ---- 3. thử lại CHỈ phần thiếu, không ghi trùng ----
+    await check("nhập hàng loạt: bấm Nhập tiếp chỉ ghi PHẦN THIẾU, không sinh bản trùng", async () => {
+      // Đi đúng đường PG sẽ đi sau khi tải lại trang: bấm nút trên băng, chứ
+      // không phải tự dán lại nội dung.
+      await A.win.eval(`soNhapTiep()`);
+      if (demTu() !== SO_TU) return `kho có ${demTu()} từ, đáng lẽ đủ ${SO_TU}`;
+      const ten = tuCuaBo().map(w => w.term.toLowerCase());
+      if (new Set(ten).size !== ten.length) return "có từ bị ghi hai lần";
+      if (demNghia() !== SO_TU) return `có ${demNghia()} nghĩa cho ${SO_TU} từ — nghĩa bị nhân đôi`;
+      if (demDongNghia() !== SO_TU) return `có ${demDongNghia()} đồng nghĩa cho ${SO_TU} nghĩa`;
+      if (A.win.document.getElementById("bulk-input").value.trim())
+        return "lưu xong hết rồi mà ô dán vẫn còn nội dung";
+      return A.win.localStorage.getItem("pisa_so_nhap_tu")
+        ? "xong xuôi rồi mà sổ ghi dở vẫn còn" : true;
+    });
+    await check("nhập hàng loạt: dán y hệt lần nữa thì ghi thêm 0 dòng", async () => {
+      const t = demTu(), n = demNghia(), y = demDongNghia();
+      datO(KHOI);
+      await A.win.eval(`bulkImport()`);
+      return (demTu() === t && demNghia() === n && demDongNghia() === y)
+        ? true : `kho phình ra: ${t}→${demTu()} từ · ${n}→${demNghia()} nghĩa · ${y}→${demDongNghia()} đồng nghĩa`;
+    });
+
+    // ---- 4. từ đã vào kho nhưng NGHĨA ghi hụt thì lần sau phải vá ----
+    await check("nhập hàng loạt: từ vào kho mà nghĩa ghi hụt thì lần nhập lại VÁ được", async () => {
+      lamMoi(KHOI);
+      const cu = LOI_GHI.word_senses;
+      try {
+        LOI_GHI.word_senses = { message: "mạng chập chờn", chi: "insert" };
+        await A.win.eval(`bulkImport()`);
+      } finally { LOI_GHI.word_senses = cu; }
+      // 40 từ của lô một đã vào kho nhưng chưa có nghĩa nào
+      if (demTu() !== 40) return `sau lượt hỏng có ${demTu()} từ`;
+      if (demNghia() !== 0) return `đáng lẽ chưa có nghĩa nào, đang có ${demNghia()}`;
+      // Bản cũ tới đây là bế tắc: bấm lại thì kho từ chối vì từ đã tồn tại.
+      datO(KHOI);
+      await A.win.eval(`bulkImport()`);
+      if (demTu() !== SO_TU) return `vá xong có ${demTu()} từ`;
+      return demNghia() === SO_TU ? true : `vá xong mới có ${demNghia()}/${SO_TU} nghĩa`;
+    });
+
+    // ---- 5. câu luyện tập hỏng KHÔNG được xoá ô dán ----
+    const KHOI_CAU = ["cauthu1 | noun | nghia mot | dn1 | Vi du mot.",
+                      "> The **cauthu1** is here."].join("\n");
+    await check("nhập hàng loạt: lỗi ở phần CÂU cũng không được xoá trắng ô dán", async () => {
+      lamMoi(KHOI_CAU);
+      const cu = LOI_GHI.questions;
+      try {
+        LOI_GHI.questions = { message: "mạng chập chờn", chi: "insert" };
+        await A.win.eval(`bulkImport()`);
+      } finally { LOI_GHI.questions = cu; }
+      if (demTu() !== 1) return "từ chưa vào kho: " + demTu();
+      if (!A.win.document.getElementById("bulk-input").value.trim())
+        return "đã xoá ô dán — PG mất công soạn câu mà tưởng đã xong";
+      return A.win.localStorage.getItem("pisa_so_nhap_tu") ? true : "không giữ lại sổ ghi dở";
+    });
+    await check("nhập hàng loạt: lưu lại câu luyện tập không sinh câu trùng", async () => {
+      datO(KHOI_CAU);
+      await A.win.eval(`bulkImport()`);
+      if (demCau() !== 1) return `lần vá ghi ${demCau()} câu, đáng lẽ 1`;
+      datO(KHOI_CAU);
+      await A.win.eval(`bulkImport()`);
+      return demCau() === 1 ? true : `dán lần nữa thành ${demCau()} câu — em gặp cùng một câu hai lần`;
+    });
+
+    // ---- 6. sổ ghi dở hỏng thì cũng không được kéo cả mẻ nhập chết theo ----
+    await check("nhập hàng loạt: máy cấm ghi sổ (chế độ ẩn danh) vẫn nhập được", async () => {
+      lamMoi("khongso1 | noun | nghia | dn | Vi du.");
+      await A.win.eval(`(async function(){
+        const goc = window.localStorage;
+        const gia = { getItem: () => null,
+                      setItem: () => { throw new Error("QuotaExceededError"); },
+                      removeItem: () => {} };
+        Object.defineProperty(window, "localStorage", { value: gia, configurable: true });
+        try { await bulkImport(); }
+        finally { Object.defineProperty(window, "localStorage", { value: goc, configurable: true }); }
+      })()`);
+      return demTu() === 1 ? true : `không ghi được sổ là cả mẻ nhập chết theo (${demTu()} từ)`;
+    });
+
+    donBo();
+    DB.vocab_sets = DB.vocab_sets.filter(x => x.id !== SET_NHAP);
+    // ⚠️ Dọn dẹp phải CHỊU ĐƯỢC việc thiếu phần tử. Đem chính bộ phép thử này chạy
+    // thử trên bản web CŨ (để chứng minh nó bắt được lỗi) mà bước dọn nổ vì thiếu
+    // #bulk-so thì cả bộ chết ngay, không in ra mục nào.
+    A.win.eval(`fillPhonetics = window._phonGoc; delete window._phonGoc;
+                localStorage.removeItem("pisa_so_nhap_tu"); curSetId = "set1"; curWords = [];
+                ["bulk-input"].forEach(i => { const o = document.getElementById(i); if (o) o.value = ""; });
+                ["bulk-preview", "bulk-so"].forEach(i => { const o = document.getElementById(i); if (o) o.innerHTML = ""; });`);
+  }
+
   // ---- nhãn nghĩa gõ ngay trong câu: **attack**(v) / **bank**#2 ----
   const TU_DN = `{ id:"w4", term:"attack", word_senses:[
       { id:"s1", part_of_speech:"noun", definition:"cuộc tấn công", sort_order:0 },
@@ -1386,7 +1604,7 @@ HARD.unref && HARD.unref();
       // 60 từ cùng quá hạn 5 ngày, bậc chạy từ 0 tới 5 → bậc thấp = yếu hơn
       for (let k = 0; k < 60; k++) rows.push({ id: "x" + k, word_id: "w" + k,
         stage: k % 6, lapses: 0, is_retired: false,
-        next_review_date: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10) });
+        next_review_date: ngayVN(new Date(Date.now() - 5 * 864e5)) });
       const kq = chiaTuTheoTran(rows, todayStr());
       if (kq.tong !== 60) return "tong=" + kq.tong + ", dang le 60";
       if (kq.vao.length !== 50) return "vao=" + kq.vao.length + ", dang le 50";
@@ -1401,7 +1619,7 @@ HARD.unref && HARD.unref();
   check("trần 50 từ: từ quá hạn 1-2 ngày KHÔNG bị tính vào buổi hôm nay", () => {
     // Chúng có mục riêng (od1/od2) nên gộp vào đây là đếm hai lần.
     const r = A.win.eval(`(function(){
-      const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      const d = n => ngayVN(new Date(Date.now() - n * 864e5));
       const rows = [{ id: "a", word_id: "wa", stage: 1, lapses: 0, is_retired: false, next_review_date: d(1) },
                     { id: "b", word_id: "wb", stage: 1, lapses: 0, is_retired: false, next_review_date: d(2) },
                     { id: "c", word_id: "wc", stage: 1, lapses: 0, is_retired: false, next_review_date: d(3) },
@@ -1961,7 +2179,7 @@ HARD.unref && HARD.unref();
   // Dựng một em riêng (sRV) với một bộ đã quá hạn 5 ngày, mỗi từ một tình huống.
   // Mọi phép thử dưới đây gọi loadDueBuckets THẬT rồi soi cả kết quả trả về LẪN
   // dòng nằm trong kho — vì cái sai cũ đúng ở màn hình mà sai dưới kho.
-  const dsRV = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+  const dsRV = n => ngayThu(Date.now() + n * 864e5);
   function dungBoQuaHan(dsSrs) {
     const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length,
                     set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length };
@@ -2193,10 +2411,40 @@ HARD.unref && HARD.unref();
     // và hàm đó phải thật sự lệch múi giờ
     const r = S.win.eval(`JSON.stringify({
       vn: ngayVN(new Date("2026-08-16T19:51:00Z")),
-      utc: new Date("2026-08-16T19:51:00Z").toISOString().slice(0, 10)
+      utc: new Date("2026-08-16T19:51:00Z").toISOString().slice(0, 10)   /* CO-Y-UTC */
     })`);
     const o = JSON.parse(r);
     return o.vn !== o.utc ? true : "ngayVN không lệch với UTC — phép thử vô nghĩa";
+  });
+
+  // ============================================================
+  // NGÀY GIẢ CỦA PHÉP THỬ PHẢI KHỚP NGÀY CỦA WEB
+  // ============================================================
+  check("ngày giả trong phép thử tính theo giờ VIỆT NAM, y như web", () => {
+    // 17:30 UTC ngày 23/8 = 00:30 ngày 24/8 ở Việt Nam. Máy chạy tự động của
+    // GitHub chạy giờ UTC nên nó rơi vào đúng khoảng này mỗi tối — và bộ phép thử
+    // đã đỏ oan 8 mục ở đó ngày 23/08/2026.
+    //
+    // ⚠️ Mốc CỐ ĐỊNH, không lấy Date.now(). Lấy giờ hiện tại thì phép thử này chỉ
+    // bắt được lỗi trong đúng 7 tiếng mỗi ngày — tức là gần như không bắt gì.
+    const moc = Date.parse("2026-08-23T17:30:00Z");
+    const web = A.win.eval(`ngayVN(new Date(${moc}))`);
+    if (web !== "2026-08-24") return "web tính ra ngày " + web + " — đọc lại ngayVN";
+    return ngayThu(moc) === web ? true
+      : `phép thử tính ra ${ngayThu(moc)} còn web tính ra ${web} — lệch một ngày`;
+  });
+  check("không chỗ nào trong phép thử tự cắt ngày từ chuỗi UTC", () => {
+    // Cắt thẳng toISOString() là lấy ngày theo giờ UTC. Trùng ngày Việt Nam đúng
+    // 17 tiếng mỗi ngày, nên nó chạy được ở máy PG rồi đỏ ở máy chạy tự động.
+    const tep = fs.readFileSync(__filename, "utf8").split("\n");
+    const sot = [];
+    tep.forEach((d, i) => {
+      if (!/toISOString\(\)\.slice\(0, ?10\)/.test(d)) return;
+      if (/CO-Y-UTC/.test(d)) return;                 // chỗ cố ý so UTC với giờ VN
+      if (/function ngayThu\(/.test(d)) return;        // chính hàm quy về giờ VN
+      sot.push(i + 1);
+    });
+    return sot.length ? "còn cắt ngày theo UTC ở dòng " + sot.join(", ") : true;
   });
 
   check("bảng tiến độ bộ: mức nhớ phải tính trên lượt MỚI NHẤT, không phải cũ nhất", () => {
@@ -2409,7 +2657,7 @@ HARD.unref && HARD.unref();
     // đọc danh sách từ hỏng mà hàm vẫn trả 0 ("không có từ nào cần ép"), PG được
     // báo "đã xong" và cả bộ từ chưa ai học biến mất khỏi lịch ôn vĩnh viễn.
     const truocA = DB.vocab_set_assignments.length;
-    const xa = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10);
+    const xa = ngayThu(Date.now() - 5 * 864e5);
     DB.vocab_set_assignments.push({ id: "asgEP", set_id: "set1", class_id: null,
       student_id: "s1", deadline: xa, deadline_done: false });
     const cu = LOI_DOC.vocab_words;
@@ -2450,7 +2698,7 @@ HARD.unref && HARD.unref();
     // vào danh sách "quá 4 tuần chưa trả lời" và bị máy ghi thành đã duyệt —
     // máy tự đồng ý hộ PG.
     const truoc = DB.srs_states.length;
-    const xa = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+    const xa = ngayThu(Date.now() - 40 * 864e5);
     DB.srs_states.push(
       // A: đang CHỜ DUYỆT (cả hai cờ true, đúng như guiXinNghi ghi)
       { id: "arA", student_id: "s1", word_id: "w2", stage: 1, correct_days: 0, lapses: 0,
@@ -2684,7 +2932,7 @@ HARD.unref && HARD.unref();
     const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
                     set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
                     ss: DB.study_sessions.length };
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     DB.vocab_sets.push({ id: "setTN", title: "Bộ thiếu nội dung", group_id: "g1",
       is_published: true, sort_order: 94, description: "" });
     DB.vocab_words.push({ id: "wTN", term: "hollow", set_id: "setTN", created_at: "2020-01-01" });
@@ -2751,7 +2999,7 @@ HARD.unref && HARD.unref();
     const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
                     set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
                     ss: DB.study_sessions.length };
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     DB.vocab_sets.push({ id: "setTM", title: "Bộ lỗi mạng", group_id: "g1",
       is_published: true, sort_order: 93, description: "" });
     DB.vocab_words.push({ id: "wTM", term: "meagre", set_id: "setTM", created_at: "2020-01-01" });
@@ -3311,7 +3559,7 @@ HARD.unref && HARD.unref();
     // nên lượt này có thể không bao giờ được tính là hoàn tất — và từ hỏng lặng lẽ
     // biến khỏi buổi học trong khi mục vẫn được tính là XONG.
     const truocS = DB.study_sessions.length;
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     DB.study_sessions.push({ id: "sessH", student_id: "s1", kind: "daily_review", mode: "od1",
       round_no: 1, status: "in_progress", session_date: ngay, created_at: new Date().toISOString(),
       question_order: [{}, {}], current_index: 0, state: { bucket: "od1" } });
@@ -4077,7 +4325,7 @@ HARD.unref && HARD.unref();
     // Cái sai là NHÃN: nó đọc thẳng next_review_date rồi ghi "6 ngày nữa ôn".
     const truocS = DB.srs_states.length, truocW = DB.vocab_words.length;
     const truocSet = DB.vocab_sets.length, truocAsg = DB.vocab_set_assignments.length;
-    const ds = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+    const ds = n => ngayThu(Date.now() + n * 864e5);
     DB.vocab_sets.push({ id: "setNO", title: "Bộ nợ", group_id: "g1",
       is_published: true, sort_order: 98, description: "" });
     DB.vocab_words.push({ id: "wNO", term: "debt", set_id: "setNO", created_at: ds(-30) });
@@ -4249,7 +4497,7 @@ HARD.unref && HARD.unref();
     // Từ trả lời sai ở lượt em BỎ DỞ rồi làm đúng ở lượt hoàn tất vẫn bị đếm là
     // "còn sai" → web bắt em làm thêm một lượt nữa cho một từ em đã nhớ.
     const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     DB.study_sessions.push(
       { id: "rbD", student_id: "sRB", kind: "daily_review", mode: "today", round_no: 1,
         status: "completed", session_date: ngay, created_at: new Date(Date.now() - 2000).toISOString(),
@@ -4280,8 +4528,8 @@ HARD.unref && HARD.unref();
     // Bỏ mặc thì nó nằm lại mãi ở trạng thái "đang làm dở": không bao giờ tính là
     // xong, không bao giờ biến mất, và mỗi lần đếm phiên là lại hiện ra.
     const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
-    const homQua = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-    const ngay = new Date().toISOString().slice(0, 10);
+    const homQua = ngayThu(Date.now() - 864e5);
+    const ngay = ngayThu(Date.now());
     DB.study_sessions.push(
       { id: "ssCu", student_id: "s1", kind: "daily_review", mode: "today", round_no: 1,
         status: "in_progress", session_date: homQua, created_at: new Date(Date.now() - 864e5).toISOString(),
@@ -4323,7 +4571,7 @@ HARD.unref && HARD.unref();
                                 b: b?.session?.id || b?.blocked || b?.empty || null });
       })()`);
       const moi = DB.study_sessions.filter(x => x.kind === "daily_review"
-        && x.session_date === new Date().toISOString().slice(0, 10));
+        && x.session_date === ngayThu(Date.now()));
       if (moi.length > 1)
         return `hai lượt bấm tạo ra ${moi.length} phiên ôn — lượt 2 và 3 của em bị nuốt mất`;
       return true;
@@ -4335,7 +4583,7 @@ HARD.unref && HARD.unref();
     // đọc ảnh chụp của phiên có session_date = HÔM NAY → ghi vào phiên ngày hôm kia
     // là ghi xong rồi không ai đọc: em học xong, tải lại trang, danh sách ôn đổi hẳn.
     const truocS = DB.study_sessions.length;
-    const homKia = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    const homKia = ngayThu(Date.now() - 2 * 864e5);
     DB.study_sessions.push({ id: "exOld", student_id: "s1", set_id: "set1", kind: "exercise",
       mode: "meaning_mc", round_no: 1, status: "in_progress", session_date: homKia,
       created_at: new Date(Date.now() - 2 * 864e5).toISOString(),
@@ -4345,7 +4593,7 @@ HARD.unref && HARD.unref();
       await S.win.eval(`startExerciseSession("s1", "set1", "meaning_mc", { w1: "today" })`);
       const ss = DB.study_sessions.find(x => x.id === "exOld");
       if (!ss.state?.review_bucket_snapshot) return "không cất được ảnh chụp mục ôn";
-      const ngay = new Date().toISOString().slice(0, 10);
+      const ngay = ngayThu(Date.now());
       if (ss.session_date !== ngay)
         return `ảnh chụp nằm trong phiên mang ngày ${ss.session_date} — luồng hôm nay không bao giờ đọc tới`;
       return true;
@@ -4354,7 +4602,7 @@ HARD.unref && HARD.unref();
 
   await check("cất ảnh chụp mục ôn hỏng thì phải CẢNH BÁO, không chỉ ghi console", async () => {
     const truocS = DB.study_sessions.length;
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     DB.study_sessions.push({ id: "exNow", student_id: "s1", set_id: "set1", kind: "exercise",
       mode: "meaning_mc", round_no: 1, status: "in_progress", session_date: ngay,
       created_at: new Date().toISOString(),
@@ -4645,7 +4893,7 @@ HARD.unref && HARD.unref();
       const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
       DB.study_sessions.push({ id: "ssM", student_id: "sSM", set_id: "set1", kind: "exercise",
         mode: "mcq", round_no: 1, question_order: [{}, {}, {}], current_index: 3,
-        status: "completed", session_date: new Date().toISOString().slice(0, 10) });
+        status: "completed", session_date: ngayThu(Date.now()) });
       const cu = RPC_BAT; RPC_BAT = batRpc;
       try {
         await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
@@ -4673,7 +4921,7 @@ HARD.unref && HARD.unref();
     const truocS = DB.study_sessions.length;
     DB.study_sessions.push({ id: "ssC", student_id: "sSC", set_id: "set1", kind: "daily_review",
       mode: "mcq", round_no: 1, question_order: [{}], current_index: 1,
-      status: "completed", session_date: new Date().toISOString().slice(0, 10) });
+      status: "completed", session_date: ngayThu(Date.now()) });
     try {
       await S.win.eval(`cancelSession("ssC")`);
       const ss = DB.study_sessions.find(x => x.id === "ssC");
@@ -4732,8 +4980,8 @@ HARD.unref && HARD.unref();
     // Từ em đã thật sự học rồi thì bỏ qua phải đau như trả lời sai — nếu không,
     // từ bậc 5 hẹn 30 ngày mà em bỏ qua vẫn giữ nguyên 30 ngày dù rõ ràng không nhớ.
     // Chỗ này KHÔNG có kẽ hở "bỏ qua cho xong bộ": từ bậc >= 1 vốn đã tính là xong.
-    const mai = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-    const ngay = new Date().toISOString().slice(0, 10);
+    const mai = ngayThu(Date.now() + 864e5);
+    const ngay = ngayThu(Date.now());
     const chay = async (batRpc) => {
       const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
       DB.srs_states.push({ id: "bqH", student_id: "sBQH", word_id: "w1", stage: 3,
@@ -6675,7 +6923,7 @@ HARD.unref && HARD.unref();
     // cứng đến hôm sau, không có đường nào tự sửa.
     const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
     const cu = RPC_BAT; RPC_BAT = false;         // đường lui, nơi lỗi này sống
-    const ngay = new Date().toISOString().slice(0, 10);
+    const ngay = ngayThu(Date.now());
     // đã có lượt đầu ngày HÔM NAY...
     DB.question_attempts.push({ id: "vaA", student_id: "sVA", word_id: "w1",
       session_id: null, exercise_kind: "mcq", result: "correct",
@@ -6943,7 +7191,7 @@ HARD.unref && HARD.unref();
     // hạn, và mọi phép kiểm về từ đó đều vô nghĩa (đã dính đúng bẫy này một lần).
     const truocS = DB.srs_states.length, truocSS = DB.study_sessions.length;
     const truocW = DB.vocab_words.length, truocSet = DB.vocab_sets.length;
-    const ds = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+    const ds = n => ngayThu(Date.now() + n * 864e5);
     DB.vocab_sets.push({ id: "setSNAP", title: "Bộ thử ảnh chụp", group_id: "g1",
       is_published: true, sort_order: 99, description: "" });
     DB.vocab_words.push(
@@ -7233,7 +7481,10 @@ HARD.unref && HARD.unref();
     const truocQA = DB.question_attempts.length, truocW = DB.vocab_words.length;
     const truocS = DB.students.length;
     DB.students.push({ id: em, username: "hs_lo", display_name: "Em Lô", class_id: "c1" });
-    const moc = new Date(Date.now() - 2 * 864e5).toISOString();
+    // ⚠️ LẤY MỐC LÀ ĐÚNG LÚC NÀY, đừng lùi vài ngày. "Tuần này" tính từ THỨ HAI,
+    // nên mốc lùi 2 ngày rơi sang tuần trước vào mỗi thứ Hai và thứ Ba — phép thử
+    // đỏ oan hai ngày mỗi tuần mà chẳng có gì hỏng. Đã dính thật 24/08/2026.
+    const moc = new Date().toISOString();
     const lau = new Date(Date.now() - 60 * 864e5).toISOString();
     const CU = 100;                       // 100 từ em ĐÃ học từ tháng trước
     for (let i = 0; i < 350; i++) {
@@ -7325,7 +7576,7 @@ HARD.unref && HARD.unref();
     // phép thử không bao giờ chạm được tình huống cần kiểm tra.
     // Chỉ thấy set3 (bộ công khai) và chỉ có đúng hai dòng "quá cũ".
     const truoc = DB.srs_states.length;
-    const xa = (n) => { const d = new Date(Date.now() - n * 864e5); return d.toISOString().slice(0, 10); };
+    const xa = (n) => ngayThu(Date.now() - n * 864e5);
     DB.srs_states.push(
       // quá hạn 40 ngày + auto_qua_han → "quá cũ", bị rút khỏi mọi mục
       { id: "qc1", student_id: "sQC", word_id: "w6", stage: 1, next_review_date: xa(40),
@@ -7586,8 +7837,7 @@ HARD.unref && HARD.unref();
         {id:"x", display_name:"Chưa học", class_id:"c1", is_active:true},
         {id:"y", display_name:"Nghỉ 5 ngày", class_id:"c1", is_active:true},
         {id:"z", display_name:"Học hôm nay", class_id:"c1", is_active:true}];
-      const hn = new Date(), tru = n => { const d=new Date(hn); d.setDate(d.getDate()-n);
-        return d.toISOString().slice(0,10); };
+      const hn = new Date(), tru = n => ngayVN(new Date(hn.getTime() - n * 864e5));
       // _coThuoc: số "đã thuộc" nạp chậm; chưa nạp xong thì badge ghi "…" thay vì
       // bịa số 0. Bật lên để phép kiểm dưới soi được con số thật.
       pgStat = { _loaded:true, _coThuoc:true,
@@ -7685,8 +7935,7 @@ HARD.unref && HARD.unref();
         {id:"a",display_name:"Cần nhắc",class_id:"c1",is_active:true},
         {id:"b",display_name:"Học đều",class_id:"c1",is_active:true}];
       pgClasses=[{id:"c1",name:"Lớp A"}];
-      const hn=new Date(); const tru=n=>{const x=new Date(hn);x.setDate(x.getDate()-n);
-        return x.toISOString().slice(0,10);};
+      const hn=new Date(); const tru=n=>ngayVN(new Date(hn.getTime() - n * 864e5));
       // _coThuoc: số "đã thuộc" nạp chậm; chưa nạp xong thì badge ghi "…" thay vì
       // bịa số 0. Bật lên để phép kiểm soi đúng con số thật.
       pgStat={_loaded:true, _coThuoc:true,
@@ -8022,6 +8271,114 @@ HARD.unref && HARD.unref();
     if (!m) return "không đọc được ganNghiaBangHtml";
     return /d\.definition \|\| ""\)\.slice\(/.test(m[0]) ? "vẫn cắt ngắn phần nghĩa ở tiêu đề cột" : true;
   });
+
+  // ============================================================
+  // §6 — LƯU CÂU HÀNG LOẠT CŨNG PHẢI TIẾP TỤC ĐƯỢC SAU LỖI
+  // ============================================================
+  // Chuyện thật: PG dán 60 câu vào Kho câu hỏi, bấm Lưu, rớt mạng sau lô đầu.
+  // Bản cũ giữ lại ô nhập (đúng) nhưng lần bấm sau nó gửi lại TỪ ĐẦU — vì danh
+  // sách câu đã có mà nó đối chiếu là ảnh chụp từ lúc mở bộ, chưa có 50 câu vừa
+  // vào kho. Kết quả: 50 câu có hai bản, và em gặp đúng một câu hai lần trong
+  // cùng một buổi ôn.
+  {
+    const SET_CAU = "set_cau_lo", W_CAU = "w_cau_lo";
+    const SO_CAU = 60;                       // 50 + 10 = đúng hai lô
+    const DONG = Array.from({ length: SO_CAU },
+      (_, i) => `Number ${i} of the list has a **cauto** in it.`).join("\n");
+    const demCau = () => DB.questions.filter(q => q.word_id === W_CAU).length;
+    const donCau = () => { DB.questions = DB.questions.filter(q => q.word_id !== W_CAU); };
+
+    DB.vocab_sets.push({ id: SET_CAU, title: "Bộ thử lưu câu", group_id: null,
+                         is_published: false, sort_order: 8, description: "" });
+    DB.vocab_words.push({ id: W_CAU, term: "cauto", phonetic: null, set_id: SET_CAU, created_at: iso(-5) });
+    DB.word_senses.push({ id: "d_cau_lo", word_id: W_CAU, part_of_speech: "noun",
+                          definition: "nghia thu", example_sentence: null, sort_order: 0 });
+
+    const moBo = () => A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "${SET_CAU}")) o.add(new Option("Bộ thử lưu câu", "${SET_CAU}"));
+      o.value = "${SET_CAU}"; await bankRender(); o.value = "${SET_CAU}";
+    })()`);
+    const datCau = txt => A.win.eval(`(function(){
+      document.getElementById("bk-input").value = ${JSON.stringify(txt)};
+      bankPreview();
+    })()`);
+
+    await check("kho câu: lưu hỏng nửa chừng thì câu đã lưu vẫn nằm trong kho", async () => {
+      donCau();
+      A.win.eval(`localStorage.removeItem("pisa_so_nhap_cau")`);
+      await moBo();
+      datCau(DONG);
+      const cu = LOI_GHI.questions;
+      try {
+        // bo: 1 → lô đầu (50 câu) ghi được, lô hai mới hỏng.
+        LOI_GHI.questions = { message: "mạng chập chờn", chi: "insert", bo: 1 };
+        await A.win.eval(`bankSave()`);
+      } finally { LOI_GHI.questions = cu; }
+      if (demCau() !== 50) return `kho có ${demCau()} câu, đáng lẽ đúng 50 (một lô)`;
+      return A.win.document.getElementById("bk-input").value.trim()
+        ? true : "đã xoá ô nhập — PG mất công soạn 10 câu còn lại";
+    });
+    check("kho câu: dòng nào đã lưu thì đánh dấu ngay tại dòng đó", () => {
+      const xong = A.win.document.querySelectorAll('[data-bkrow][data-bkdone="1"]').length;
+      if (xong !== 50) return `mới đánh dấu ${xong}/50 dòng`;
+      const xanh = [...A.win.document.querySelectorAll('[data-bkrow][data-bkdone="1"] [data-status]')]
+        .filter(b => /✔/.test(b.textContent)).length;
+      return xanh === 50 ? true : `chỉ ${xanh} dòng hiện dấu ✔`;
+    });
+    check("kho câu: sổ ghi dở nhớ được lần lưu đang dở", () => {
+      const so = JSON.parse(A.win.localStorage.getItem("pisa_so_nhap_cau") || "null");
+      if (!so) return "không có sổ — tải lại trang là mất dấu";
+      if (so.setId !== SET_CAU) return "sổ ghi nhầm bộ: " + so.setId;
+      if (so.xong.length !== 50) return `sổ ghi ${so.xong.length} câu đã xong, thật ra 50`;
+      if (so.tong !== 60) return `sổ ghi tổng ${so.tong} câu, thật ra 60`;
+      A.win.eval(`veSoNhapCau()`);
+      const t = A.win.document.getElementById("bk-so").textContent;
+      return /50\s*\/\s*60/.test(t) ? true : "băng không nói số câu đã xong: " + t.slice(0, 80);
+    });
+    await check("kho câu: bấm Lưu lại lần hai thì băng vẫn nói 50/60, không tụt về 0/10", async () => {
+      // Sau lần bấm hỏng, PG bấm Lưu lại. Lần này chỉ còn 10 câu phải ghi — nhưng
+      // nếu băng lấy 10 làm tổng thì nó hiện "0/10" và PG tưởng 50 câu vừa lưu
+      // đã bay mất, rồi đi dán lại từ đầu.
+      const cu = LOI_GHI.questions;
+      try {
+        LOI_GHI.questions = { message: "mạng chập chờn", chi: "insert" };
+        await A.win.eval(`bankSave()`);
+      } finally { LOI_GHI.questions = cu; }
+      const so = JSON.parse(A.win.localStorage.getItem("pisa_so_nhap_cau") || "null");
+      if (!so) return "mất sổ sau lần bấm thứ hai";
+      if (so.tong !== 60) return `sổ ghi tổng ${so.tong}, đáng lẽ vẫn là 60`;
+      A.win.eval(`veSoNhapCau()`);
+      const t = A.win.document.getElementById("bk-so").textContent;
+      return /50\s*\/\s*60/.test(t) ? true : "băng hiện: " + t.replace(/\s+/g, " ").slice(0, 90);
+    });
+    await check("kho câu: bấm Lưu tiếp chỉ ghi phần thiếu, KHÔNG ghi câu trùng", async () => {
+      await A.win.eval(`soCauLuuTiep()`);
+      if (demCau() !== SO_CAU) return `kho có ${demCau()} câu, đáng lẽ ${SO_CAU}`;
+      const cau = DB.questions.filter(q => q.word_id === W_CAU)
+        .map(q => (q.content?.sentence || "").toLowerCase());
+      if (new Set(cau).size !== cau.length)
+        return `có ${cau.length - new Set(cau).size} câu bị ghi hai lần`;
+      return A.win.localStorage.getItem("pisa_so_nhap_cau")
+        ? "xong xuôi rồi mà sổ ghi dở vẫn còn" : true;
+    });
+    await check("kho câu: dán y hệt lần nữa thì ghi thêm 0 câu", async () => {
+      await moBo();
+      datCau(DONG);
+      await A.win.eval(`bankSave()`);
+      return demCau() === SO_CAU ? true : `kho phình lên ${demCau()} câu`;
+    });
+
+    donCau();
+    DB.word_senses = DB.word_senses.filter(d => d.id !== "d_cau_lo");
+    DB.vocab_words = DB.vocab_words.filter(w => w.id !== W_CAU);
+    DB.vocab_sets = DB.vocab_sets.filter(x => x.id !== SET_CAU);
+    A.win.eval(`localStorage.removeItem("pisa_so_nhap_cau");
+                ["bk-input"].forEach(i => { const o = document.getElementById(i); if (o) o.value = ""; });
+                ["bk-preview", "bk-so"].forEach(i => { const o = document.getElementById(i); if (o) o.innerHTML = ""; });
+                bankParsed = null;`);
+  }
+
   check("gắn nghĩa: CHỈ CÒN MỘT màn làm việc này, không còn màn xếp câu cũ song song", () => {
     // Hai màn cùng một việc (một đi theo TỪ, một đi theo CÂU) làm PG phải nhớ
     // vào cửa nào mới sửa được. Đã gộp — đừng để nút cũ mọc lại.
@@ -8535,7 +8892,7 @@ HARD.unref && HARD.unref();
     if (/const kieuSapHS = document\.getElementById\("hs-sort"\)/.test(A.src))
       return "vẫn hỏi DOM để lấy kiểu sắp xếp";
 
-    const hn = new Date().toISOString().slice(0, 10);
+    const hn = ngayThu(Date.now());
     const tru = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.toISOString(); };
     w.eval(`
       classes = [{id:"cS", name:"Lớp S", sort_order:0}];
@@ -8983,6 +9340,62 @@ HARD.unref && HARD.unref();
       return "Back không quay lại được danh sách bộ từ";
     return true;
   });
+
+
+  // ============================================================
+  // CÂY CODE — bản đồ phải khớp mã nguồn
+  // ============================================================
+  // CAY-CODE.md là chỗ người sau (và cả AI phiên sau) mở ra để biết "muốn sửa
+  // việc này thì tìm chữ gì". Đổi tên một hàm mà quên sửa bản đồ thì bản đồ dẫn
+  // vào ngõ cụt — và người đọc tin nó nên mất thời gian gấp đôi mới nhận ra.
+  {
+    const GOC = path.join(__dirname, "..");
+    const doc = t => fs.readFileSync(path.join(GOC, t), "utf8");
+    const cay = fs.existsSync(path.join(GOC, "CAY-CODE.md")) ? doc("CAY-CODE.md") : null;
+    const NGUON = ["vocab-app/admin.html", "vocab-app/hoc-sinh.html", "vocab-app/js/engine3.js",
+                   "vocab-app/js/common.js", "vocab-app/css/style.css", "vocab-app/service-worker.js",
+                   "kiem-thu/kiem-thu.js", "kiem-thu/kiem-thu-mobile.js", "package.json"];
+
+    check("cây code: file CAY-CODE.md phải có mặt", () => cay ? true : "thiếu CAY-CODE.md");
+
+    check("cây code: mọi tên hàm / tên khối nhắc trong bản đồ đều CÓ THẬT", () => {
+      if (!cay) return "thiếu CAY-CODE.md";
+      const kho = NGUON.map(doc).join("\n")
+        + fs.readdirSync(GOC).filter(t => t.endsWith(".sql")).map(t => doc(t)).join("\n");
+      const sot = [];
+      for (const m of cay.matchAll(/`([^`\n]+)`/g)) {
+        const t = m[1];
+        if (/[\/ ]/.test(t)) continue;                       // đường dẫn, câu chữ
+        if (!/^[A-Za-z_$][A-Za-z0-9_$.\-]*$/.test(t)) continue;
+        if (fs.existsSync(path.join(GOC, t))) continue;      // là tên file
+        if (!kho.includes(t)) sot.push(t);
+      }
+      return sot.length ? "bản đồ nhắc tên không có trong mã: " + [...new Set(sot)].join(", ") : true;
+    });
+
+    check("cây code: mọi file nhắc trong bản đồ đều có trên đĩa", () => {
+      if (!cay) return "thiếu CAY-CODE.md";
+      const sot = [];
+      for (const m of cay.matchAll(/`([^`\n]+)`/g)) {
+        const t = m[1];
+        if (!/^[\w.\-\/]+\.(html|js|css|md|sql|json|bat|webmanifest|png)$/.test(t)) continue;
+        if (fs.existsSync(path.join(GOC, t))) continue;
+        // tên file trần (vd engine3.js) thì tìm trong mọi thư mục con quen thuộc
+        if (["vocab-app", "vocab-app/js", "vocab-app/css", "kiem-thu", "."]
+              .some(d => fs.existsSync(path.join(GOC, d, t)))) continue;
+        sot.push(t);
+      }
+      return sot.length ? "bản đồ nhắc file không có: " + [...new Set(sot)].join(", ") : true;
+    });
+
+    check("cây code: nhắc đủ CẢ MƯỜI nhánh, không rơi mất nhánh nào", () => {
+      if (!cay) return "thiếu CAY-CODE.md";
+      const thieu = [];
+      for (let i = 1; i <= 10; i++)
+        if (!new RegExp("Nhánh " + i + " —").test(cay)) thieu.push(i);
+      return thieu.length ? "thiếu phần cho nhánh " + thieu.join(", ") : true;
+    });
+  }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
