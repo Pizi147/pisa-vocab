@@ -44,6 +44,8 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
 ├── *.sql                        lịch sử migration đã chạy trên Supabase (V3 → V14)
+│                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
+│                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
 ├── CHAY-THU-TAI-MAY.bat         bấm đúp để xem thử tại máy
 └── TAI-LIEU-CU/               ⚠️ tài liệu bản V3, phần lớn KHÔNG còn đúng
@@ -148,6 +150,8 @@ màn hình không thấy gì lạ.
 | Tính bậc mới sau lượt đầu ngày | `applyFirstOfDay` · `dungSrsMoi` |
 | Tụt tạm rồi leo lại từng bậc | `recover_stage` |
 | Chuỗi ngày học | `CHUỖI NGÀY HỌC` · `ghiNgayRanh` |
+| Mốc 45/60 từ mới mỗi tuần | `demTuMoiTuanNay` · `chuaVaoBac1` · `MOC_TU_MOI_1` |
+| Cửa vào bài tập nhắc "học đủ rồi" | `startMode` (chỉ MỘT mốc, dùng `_tuMoiTuan`) |
 | Xong phần ôn bắt buộc | `LUẬT "XONG PHẦN ÔN BẮT BUỘC"` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
 
@@ -274,6 +278,8 @@ Trong `kiem-thu.js`:
 - **Tiêm lỗi mạng** — `LOI_DOC[bảng]` (đọc hỏng) · `LOI_GHI[bảng]` (ghi hỏng),
   kèm `chi: "insert"` để chỉ một loại lệnh hỏng và `bo: n` để cho qua n lượt đầu.
 - **Ngày giả** — `ngayThu(ms)` quy về giờ Việt Nam. ⚠️ Đừng tự cắt chuỗi UTC.
+- **Canh code chết** — có phép thử quét mọi hàm/hằng/class CSS khai báo mà không
+  ai gọi. Thêm một hàm rồi quên gọi là báo đỏ ngay, không để nó nằm lại nhiều tháng.
 
 ---
 
@@ -285,6 +291,7 @@ Trong `kiem-thu.js`:
 | Số từ mỗi buổi (đang là 50) | `js/engine3.js` | `CAP_ON_TAP` |
 | Dạng bài nào được ra với từ mới học | `js/engine3.js` | `buildReviewItems` |
 | Sai câu thì hiện gì | `hoc-sinh.html` | `hienPhanHoi` |
+| Em bị hộp "học đủ rồi" chặn oan | `js/engine3.js` | `demTuMoiTuanNay` |
 | Dán từ Excel vào bị lỗi | `admin.html` | `parseBulkText` |
 | Nhập hàng loạt dừng giữa chừng | `admin.html` | `nhapTuTheoLo` |
 | Lưu câu bị trùng | `admin.html` | `docCauDaCo` |

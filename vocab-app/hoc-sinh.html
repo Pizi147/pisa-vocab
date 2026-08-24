@@ -186,7 +186,6 @@
   <script>
     const student = requireStudent();
     const WORD_HEAD_S = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Nghĩa</span><span>Mức thuộc</span></div>`;
-    const WORD_HEAD_P = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Kết quả</span><span>Mức thuộc</span></div>`;
     
 
     // ---------------- ĐỔI MẬT KHẨU ----------------
@@ -2075,11 +2074,25 @@
         // vì một lỗi mạng. Nhưng phải kêu lên để còn lần ra được.
         console.warn("Không kiểm tra được tiến độ ôn tập trước khi vào bài tập —", e?.message || e);
       }
-      // #4: cảnh báo khi đã học >50 từ mới hôm nay (vẫn cho tiếp tục)
-      const newToday = await newWordsToday(student.id);
-      if (newToday >= 50 && !await confirmBox({ title: "👀 Hôm nay học nhiều rồi đó!", okText: "Vẫn học thêm",
-        cancelText: "Để mai học tiếp", message: `Em đã bắt đầu học <b>${newToday} từ mới</b> trong hôm nay.`,
-        note: "Học quá nhiều từ mới một ngày rất dễ quên. Nên dừng lại ôn cho nhớ, mai học tiếp sẽ hiệu quả hơn." })) { openModePicker(); return; }
+      // ============================================================
+      // MỐC TỪ MỚI — CHỈ CÓ MỘT LUẬT: 45/60 MỖI TUẦN  (PG chốt 24/08/2026)
+      // ============================================================
+      // ⚠️ Ở đây từng có một mốc THỨ HAI: "quá 50 từ mới HÔM NAY". Hai mốc, hai con
+      // số, hai lời nhắn khác nhau cho cùng một ý — và cái mốc ngày ấy đếm bằng
+      // một hàm riêng (newWordsToday) nên nó đếm ra con số khác hẳn mốc tuần.
+      //
+      // Chuyện thật PG gặp: bộ giao quá hạn thì máy đẩy sẵn 50 từ lên bậc 1. Em vào
+      // ôn hết 50 từ ấy — đó là bài BẮT BUỘC. Xong em mở một dạng bài tập trong bộ
+      // mình đang học thì hộp "👀 Hôm nay học nhiều rồi đó — em đã bắt đầu học 50 từ
+      // mới" nhảy ra chặn. Em chẳng học từ mới nào cả, chỉ ôn đúng bài được giao.
+      //
+      // Nay dùng CHÍNH con số của mốc tuần (_tuMoiTuan), tính bằng đúng một luật:
+      // từ mới là từ đi TỪ BẬC 0 LÊN BẬC 1 (xem chuaVaoBac1 trong engine3).
+      if (_tuMoiTuan >= MOC_TU_MOI_1 && !await confirmBox({
+        title: "📚 Tuần này học đủ rồi", okText: "Vẫn học thêm", cancelText: "Để ôn lại đã",
+        message: `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> rồi.`,
+        note: "Học quá nhiều từ mới rất dễ quên. Ôn lại từ cũ cho chắc đã, tuần sau học tiếp sẽ hiệu quả hơn."
+      })) { openModePicker(); return; }
       switchView("session");
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài...</p>`;
       try {
@@ -2268,23 +2281,6 @@
       document.getElementById("btn-skip").onclick = () => answerTyped(item, null);
       setTimeout(() => input.focus(), 60);
     }
-    // Hỏi lại khi em gõ SUÝT ĐÚNG. Sai một chữ cái là lỗi tay, không phải không
-    // nhớ từ — tính sai thẳng là phạt oan đúng thứ em đã nhớ. Vẫn để em tự xác
-    // nhận chứ máy không tự sửa hộ, vì có khi em định gõ một từ khác thật.
-    function hoiGanDung(item, typed, gan) {
-      const input = document.getElementById("type-input");
-      if (input) input.disabled = true;
-      document.getElementById("btn-check")?.setAttribute("disabled", "");
-      hienPhanHoi(`<p class="badge orange">✋ Ý em là <b>${esc(gan.dung)}</b>?</p>
-        <p class="muted" style="margin:6px 0">Em đã gõ: <b>${esc(typed)}</b> — lệch ${gan.lech} chữ cái</p>
-        <div class="hai-nut-lon">
-          <button class="btn-green" id="gd-dung">Đúng, ý em là vậy</button>
-          <button class="btn-ghost" id="gd-khac">Không, ý khác</button>
-        </div>`);
-      document.getElementById("gd-dung").onclick = () => { answering = false; answerTyped(item, gan.dung, true); };
-      document.getElementById("gd-khac").onclick = () => { answering = false; answerTyped(item, typed, true); };
-    }
-
     async function answerTyped(item, typed, daHoi) {
       if (answering) return;
       answering = true;

@@ -543,6 +543,52 @@ chỉ giảm khi từ lên **bậc 5** hoặc bị bỏ khỏi lịch ôn — **
 Hệ quả cần biết: `số chưa học = total − mastered − learning` nên **ba con số không cộng
 lại thành tổng** khi có từ vừa "đang học" vừa "đã thuộc". Chỗ hiển thị đã chặn số âm.
 
+### 4.5t. "TỪ MỚI" LÀ TỪ ĐI TỪ BẬC 0 LÊN BẬC 1 (PG chốt 24/08/2026)
+
+Mốc 45/60 từ mới mỗi tuần bật hộp nhắc và **đưa em về trang chủ giữa buổi học**.
+Nên nó phải đếm đúng thứ nó nói.
+
+**Chuyện thật đã xảy ra:** bộ được giao quá hạn thì máy tự đẩy mọi từ chưa học
+lên bậc 1 (`loadReviewBundle`). Những từ ấy hiện ra ở mục **Ôn tập · Quá hạn** —
+em nhìn thấy là bài ôn. Bản cũ nhận diện "từ mới" bằng `last_result_date` rỗng,
+mà dòng máy đẩy đúng là chưa có cột đó. Em ôn 45 từ như thế là hộp *"Tuần này em
+đã học 45 từ mới, đừng học thêm nữa"* nhảy ra **chặn đúng phần bài BẮT BUỘC**.
+
+Nay: chỉ tính khi lượt trả lời đưa từ **TỪ BẬC 0 (hoặc chưa có dòng nào) LÊN bậc 1**.
+
+| Tình huống | Có tính không |
+|---|---|
+| Từ chưa có dòng srs, em học lần đầu | ✅ tính |
+| Từ chưa có dòng, em trả lời **SAI** lần đầu | ✅ tính (bậc vẫn thành 1, vẫn vào lịch ôn) |
+| Máy đẩy lên bậc 1 vì bộ quá hạn, em ôn nó | ❌ không |
+| Thầy/cô "➕ Giao thêm từ" (bậc 1), em học | ❌ không |
+| Từ đang ở bậc 3, em ôn lại | ❌ không |
+
+⚠️ **Sửa ở HAI CHỖ, phải khớp nhau:**
+- `recordAttempt` (cộng dồn giữa buổi) — biến `chuaVaoBac1`, và có **hai đường ghi**
+  (hàm nguyên khối · đường lui ba bước), sửa một quên một là em vẫn bị chặn oan
+  trên đúng những máy đi đường còn lại;
+- `demTuMoiTuanNay` (con số lúc mở trang) — loại những từ mà **lượt đầu tiên nằm
+  trong một buổi `daily_review`**. Buổi ôn chỉ nhận từ đã ở bậc ≥ 1, nên từ chưa
+  trả lời lần nào mà xuất hiện ở đó thì chắc chắn là do máy/thầy cô đẩy sẵn.
+
+### CHỈ CÓ MỘT MỐC, KHÔNG CÓ MỐC NGÀY RIÊNG
+
+⚠️ Ở **cửa vào bài tập** (`startMode`) từng có một mốc **THỨ HAI**: *"quá 50 từ mới
+HÔM NAY"*, đếm bằng một hàm riêng (`newWordsToday`) nên nó ra con số khác hẳn mốc
+tuần. Hai mốc, hai con số, hai lời nhắn cho cùng một ý.
+
+**Chuyện thật:** bộ giao quá hạn → máy đẩy sẵn 50 từ lên bậc 1. Em vào ôn hết 50
+từ ấy (bài **bắt buộc**), xong mở một dạng bài tập trong bộ mình đang học thì hộp
+*"👀 Hôm nay học nhiều rồi đó — em đã bắt đầu học 50 từ mới"* nhảy ra chặn. Em
+không học từ mới nào cả.
+
+Nay cửa vào bài tập dùng **chính con số của mốc tuần** (`_tuMoiTuan`). Hàm
+`newWordsToday` đã xoá. Có phép thử canh nó không mọc lại, và canh cả hai chiều:
+ôn 50 từ máy đẩy thì **không** nhắc, học 47 từ mới thật thì **vẫn phải** nhắc.
+
+Có 9 phép thử canh, chạy cả hai đường ghi.
+
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
 `update({ next_review_date: hôm nay })`. Từ mới thì upsert với `ignoreDuplicates: true`.
@@ -867,6 +913,24 @@ tại dòng lưu sổ; để lỗi đó thoát ra là cả mẻ nhập chết v�
 ⚠️ **Bấm "Nhập tiếp" thì KHÔNG hỏi lại "có từ bị trùng".** Lần dừng giữa chừng vừa rồi
 đã đẩy 40 từ vào kho nên lần bấm tiếp nào cũng dính cảnh báo trùng — hỏi mỗi lần chỉ tổ
 dạy PG bấm bừa qua cảnh báo, rồi lần trùng thật cũng bấm bừa nốt.
+
+### 6a-3ter-3. ĐỢT DỌN CODE CHẾT 24/08/2026
+
+Code chết không làm web chạy sai — nó làm **người đọc tin nhầm**. Đã xoá:
+
+| Xoá gì | Vì sao |
+|---|---|
+| `khoangCachChu` · `gapGanDung` · `hoiGanDung` | ba mảnh của hộp "ý em là …?" — PG bỏ 21/08 |
+| `getDailyStatus` | không nơi nào trong web gọi; `reviewBucketStatus` đã lo việc đó |
+| `_thieuV13` / `thieuV13()` | cờ không ai đọc — trang quản trị tự hỏi máy chủ bằng `rpc("phien_ban_ghi_luot")` |
+| `dnGoiYChac` · `WORD_HEAD_P` | khai báo rồi bỏ quên |
+| `newWordsToday` | mốc "50 từ mới hôm nay" đã gộp về mốc tuần 45/60 |
+| 68 luật CSS | class không trang nào dùng (`.rv-tab*`, `.navcard*`, `.subtabs`, `.streak-ring`…) |
+| `V6-MIGRATION-A/B/C.sql` | đã gộp trọn vào `CHAY-TAT-CA-V6.sql` — giữ cả hai là hai đường chạy cho một việc |
+
+⚠️ **Nay có phép thử canh**: mọi hàm / hằng / class CSS khai báo mà **không ai gọi**
+đều báo đỏ. Viết một hàm rồi quên gắn vào đâu là biết ngay trong lần chạy đó, chứ
+không nằm lại nhiều tháng.
 
 ### 6a-3quater. V13 — chạy khi nào, kiểm tra thế nào
 

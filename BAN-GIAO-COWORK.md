@@ -213,9 +213,9 @@ Chạy theo đúng thứ tự, mỗi file một "New query" riêng: **A → B �
 
 | File | Ưu tiên | Nội dung | Ảnh hưởng code |
 |---|---|---|---|
-| `V6-MIGRATION-A-VA-LOI.sql` | **CAO** | Chặn ghi trùng "kết quả đầu ngày", CHECK `self_retired`, COMMENT làm rõ trường | **Bắt buộc deploy kèm code mới** |
-| `V6-MIGRATION-B-CAU-HOI.sql` | Trung bình | `questions.sense_id`, mở rộng CHECK `kind`, trigger `updated_at` | Không (cột NULL, tương thích ngược) |
-| `V6-MIGRATION-C-CHI-MUC.sql` | Thấp | 6 chỉ mục còn thiếu, chống trùng từ trong bộ | Đã thêm thông báo lỗi thân thiện khi nhập trùng |
+| V6 phần A (nay nằm trong `CHAY-TAT-CA-V6.sql`) | **CAO** | Chặn ghi trùng "kết quả đầu ngày", CHECK `self_retired`, COMMENT làm rõ trường | **Bắt buộc deploy kèm code mới** |
+| V6 phần B (nay nằm trong `CHAY-TAT-CA-V6.sql`) | Trung bình | `questions.sense_id`, mở rộng CHECK `kind`, trigger `updated_at` | Không (cột NULL, tương thích ngược) |
+| V6 phần C (nay nằm trong `CHAY-TAT-CA-V6.sql`) | Thấp | 6 chỉ mục còn thiếu, chống trùng từ trong bộ | Đã thêm thông báo lỗi thân thiện khi nhập trùng |
 
 **⚠️ Lỗi đua từng có ở `recordAttempt` — đừng viết lại kiểu cũ.** Trước đây code ĐẾM số lượt trong ngày rồi mới GHI `is_first_of_day`. Hai tab song song đều đếm ra 0 → cùng ghi `true` → từ bị nâng/hạ bậc **hai lần** trong một ngày, lịch ôn sai mà không ai phát hiện.
 Cách đúng hiện nay: **cứ thử ghi là "đầu ngày"**, nếu CSDL trả mã `23505` (trùng khoá, do chỉ mục `uniq_attempt_first_of_day`) thì ghi lại thành lượt thường và **không đụng vào SRS**. Lỗi khác `23505` phải `throw` lên, không được nuốt lặng. Dòng `srs_states` dùng `upsert` với `onConflict`, không dùng select-rồi-insert.

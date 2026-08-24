@@ -1035,32 +1035,15 @@ function normTyped(s) {
   return String(s || "").toLowerCase().trim()
     .replace(/[.,!?;:"'’“”()\[\]]/g, "").replace(/\s+/g, " ");
 }
-// Khoảng cách Levenshtein — đếm số thao tác (thêm/bớt/đổi 1 chữ) để biến chuỗi
-// này thành chuỗi kia. Dùng để nhận ra LỖI GÕ chứ không phải sai kiến thức.
-function khoangCachChu(a, b) {
-  a = String(a || ""); b = String(b || "");
-  if (a === b) return 0;
-  if (!a.length || !b.length) return Math.max(a.length, b.length);
-  let truoc = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const nay = [i];
-    for (let j = 1; j <= b.length; j++)
-      nay[j] = Math.min(truoc[j] + 1, nay[j - 1] + 1,
-                        truoc[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    truoc = nay;
-  }
-  return truoc[b.length];
-}
-
-// ⚠️ BỎ HẲN HỘP "Ý EM LÀ ...?"  (PG chốt 21/08/2026)
+// ⚠️ ĐÃ BỎ HẲN HỘP "Ý EM LÀ ...?"  (PG chốt 21/08/2026)
 //
 // Trước đây gõ lệch một chữ thì web hỏi lại "ý em là adapt?" rồi cho em chọn —
 // tức là cho em BIẾT đáp án rồi mới chấm. PG chốt: bài gõ từ phải đúng chính tả,
 // không có đường vòng nào.
 //
-// Giữ lại hàm này (trả về null luôn) chứ không xoá, để mọi chỗ gọi cũ vẫn chạy
-// và để phép thử canh được rằng nó KHÔNG còn gợi ý gì nữa.
-function gapGanDung() { return null; }
+// Ba thứ của tính năng đó đã XOÁ HẲN, đừng dựng lại: hàm đo khoảng cách chữ
+// (khoangCachChu), hàm dò gần đúng (gapGanDung) và màn hỏi lại (hoiGanDung bên
+// trang học sinh). Có phép thử quét cả ba tên này trong mã.
 
 // ============================================================
 // CHẤM BÀI GÕ TỪ — PHẢI ĐÚNG CHÍNH TẢ, ĐỦ CHỮ  (PG chốt 21/08/2026)
@@ -1358,7 +1341,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
 // mới GHI. Hai tab mở song song đều đếm ra 0 → cùng ghi is_first_of_day = true
 // → từ đó bị nâng/hạ bậc HAI LẦN trong một ngày, lịch ôn sai mà không ai biết.
 //
-// Cách vá: để CSDL phân xử. Chỉ mục uniq_attempt_first_of_day (V6-MIGRATION-A)
+// Cách vá: để CSDL phân xử. Chỉ mục uniq_attempt_first_of_day (phần A của V6)
 // chỉ cho phép ĐÚNG MỘT dòng is_first_of_day = true mỗi (học sinh, từ, ngày).
 // Ta cứ thử ghi là "đầu ngày"; nếu CSDL báo trùng thì nghĩa là hôm nay đã có
 // lượt đầu rồi → ghi lại thành lượt thường và KHÔNG đụng vào bậc SRS.
@@ -1474,13 +1457,27 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
     return { tuMoi: false, daGhiChac: true, phienDaTien: false };
   }
-  // ⚠️ ĐỌC TRƯỚC KHI GHI ĐÈ. last_result_date rỗng nghĩa là từ này CHƯA TỪNG được
-  // trả lời lần nào — dùng để đếm "từ mới học trong tuần" (mốc 45/60).
-  const chuaTungTraLoi = !st.last_result_date;
-  // ⚠️ Xuống được tới đây mà là lượt BỎ QUA thì từ đang ở bậc >= 1 rồi. Nhưng dòng
-  // bậc 1 do thầy/cô tự tay "➕ Giao thêm từ" tạo ra lại CHƯA có last_result_date,
-  // nên nếu không chặn ở đây, một cái bấm bỏ qua sẽ được cộng vào mốc "từ mới học
-  // hôm nay" — em lướt bỏ qua cả bộ là báo đã học 50 từ mới.
+  // ============================================================
+  // "TỪ MỚI" = TỪ ĐI TỪ BẬC 0 LÊN BẬC 1  (PG chốt 24/08/2026)
+  // ============================================================
+  // ⚠️ ĐỌC BẬC TRƯỚC KHI GHI ĐÈ. Đây là con số quyết định mốc 45/60 từ mới mỗi
+  // tuần — mốc đó bật hộp nhắc và đưa em về trang chủ giữa buổi học.
+  //
+  // Bản cũ hỏi "từ này đã trả lời lần nào chưa" (`!st.last_result_date`). SAI, và
+  // đây là chuyện thật đã xảy ra: bộ được giao quá hạn thì máy TỰ ĐẨY mọi từ chưa
+  // học lên bậc 1 (xem loadReviewBundle), dòng đó có bậc 1 nhưng chưa có
+  // last_result_date. Những từ ấy hiện ra trong mục ÔN TẬP · QUÁ HẠN — em nhìn
+  // thấy là bài ôn. Em ôn đúng 45 từ như thế là hộp "Tuần này học đủ rồi, đừng
+  // học thêm" nhảy ra chặn em lại — chặn đúng phần bài BẮT BUỘC thầy/cô giao.
+  // Cùng lỗi ấy với dòng bậc 1 do thầy/cô tự tay "➕ Giao thêm từ" tạo ra.
+  //
+  // Đúng: từ đang ở bậc 1 rồi thì trả lời nó là ÔN, không phải học từ mới. Chỉ
+  // tính khi lượt này đưa từ TỪ BẬC 0 (hoặc chưa có dòng nào) LÊN bậc 1.
+  const chuaVaoBac1 = (st.stage || 0) === 0;
+  // ⚠️ Giữ lại chốt "phải là trả lời thật". Hiện tại lượt bỏ qua không bao giờ
+  // xuống tới đây với từ bậc 0 (xem nhánh boQuaTinhLaSai ở trên), nên chốt này
+  // thừa về mặt logic — nhưng nó rẻ, và nếu luật bỏ qua đổi thì nó chặn ngay
+  // việc em lướt bỏ qua cả bộ rồi bị báo là đã học 50 từ mới.
   const laTraLoiThat = result !== "skipped";
   const upd = applyFirstOfDay(cfg, st, result === "correct");
   const srsMoi = dungSrsMoi(upd);
@@ -1490,7 +1487,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem);
   if (kq) {
-    return { tuMoi: laTraLoiThat && kq.first_of_day && chuaTungTraLoi && (upd.stage || 0) >= 1,
+    return { tuMoi: laTraLoiThat && kq.first_of_day && chuaVaoBac1 && (upd.stage || 0) >= 1,
              daGhiChac: true, phienDaTien: !!tienDoPhien };
   }
 
@@ -1560,9 +1557,12 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // lại phải ôn. NÉM LỖI để chỗ gọi KHÔNG cho em sang câu tiếp — lần thử lại sẽ
   // vào đúng nhánh vá ở trên và sửa được thật.
   if (eSrs) throw new Error("Không lưu được tiến độ của từ: " + eSrs.message);
-  // Chỉ tính là "vừa học xong một từ mới" khi từ THẬT SỰ lên bậc ≥ 1. Trả lời sai
-  // lần đầu thì bậc vẫn 0 — em chưa học được từ nào cả, không được cộng vào mốc.
-  return { tuMoi: laTraLoiThat && !canVa && chuaTungTraLoi && (updGhi.stage || 0) >= 1,
+  // Chỉ tính là "vừa nhận thêm một từ mới" khi lượt này ĐƯA TỪ VÀO bậc ≥ 1.
+  // ⚠️ Trả lời SAI ở lần gặp đầu tiên CŨNG đưa từ vào bậc 1 (xem applyFirstOfDay:
+  // bậc dưới 2 mà sai thì về bậc 1, hẹn lại ngay hôm sau). Từ đó đã nằm trong lịch
+  // ôn và làm dày phần ôn tập lên đúng như một từ học đúng, nên nó vẫn phải tính
+  // vào mốc. Chú thích cũ ở đây ghi "sai thì bậc vẫn 0" — sai sự thật.
+  return { tuMoi: laTraLoiThat && !canVa && chuaVaoBac1 && (updGhi.stage || 0) >= 1,
            daGhiChac: true, phienDaTien: false };
 }
 
@@ -1576,8 +1576,6 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 // Nuốt mọi lỗi rồi lặng lẽ dùng đường lui thì lỗi thật (sai kiểu dữ liệu, hết
 // quyền...) sẽ bị che, và ta mất luôn tính nguyên khối mà không ai biết.
 let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường ghi ba bước
-let _thieuV13 = false;        // máy chủ còn hàm cũ V12 → trang quản trị nhắc PG chạy V13
-function thieuV13() { return _thieuV13; }
 async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem) {
   if (_coHamGhiKhoi === false) return null;
   const goi = {
@@ -1609,7 +1607,6 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem) {
     //   • rồi từ lượt sau chuyển hẳn sang đường ghi ba bước — đường đó ghi đủ.
     if ((Number(data && data.v) || 0) < 13) {
       _coHamGhiKhoi = false;
-      _thieuV13 = true;
       console.warn("Chưa chạy V13-MIGRATION-TOAN-VEN-HOC-TAP.sql — hàm ghi trên máy chủ "
         + "còn là bản V12 (bỏ sót recover_stage). Đang chuyển sang cách ghi ba bước.");
       if (data && data.first_of_day && srsMoi && "recover_stage" in srsMoi) {
@@ -1776,35 +1773,6 @@ async function sessionResults(studentId, sessionId) {
 // ============================================================
 function daysBetweenStr(a, b) { // số ngày từ a đến b (a,b dạng YYYY-MM-DD)
   return Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
-}
-// ⚠️ ĐỌC NGHIÊM. Hàm này trả lời "em có phiên ôn đang làm dở không". Đọc hụt mà
-// trả về "không có" thì web tạo phiên MỚI đè lên phiên em đang làm — mất bài.
-async function getDailyStatus(studentId) {
-  // Chỉ cần phiên ĐANG DỞ và phiên XONG HÔM NAY — lọc thẳng thay vì lấy 100 dòng
-  // gần nhất rồi tự lọc trong máy (cách cũ cắt cụt khi em học nhiều).
-  const today = todayStr();
-  const cua = cols => sb.from("study_sessions").select(cols)
-    .eq("student_id", studentId).eq("kind", "daily_review");
-  const [dangDo, xongHomNay] = await Promise.all([
-    fetchAllStrict(() => cua("*").eq("status", "in_progress")
-      .order("created_at", { ascending: false }).order("id")),
-    fetchAllStrict(() => cua("*").eq("status", "completed")
-      .eq("session_date", today).order("created_at", { ascending: false }).order("id"))
-  ]);
-  const data = [...dangDo, ...xongHomNay];
-  const st = { inProgress: null, completedToday: 0, lastCompletedToday: null, staleDays: 0, staleFromDate: null };
-  (data || []).forEach(s => {
-    if (s.status === "in_progress" && !st.inProgress) st.inProgress = s;
-    if (s.status === "completed" && s.session_date === today) {
-      st.completedToday++;
-      if (!st.lastCompletedToday) st.lastCompletedToday = s;
-    }
-  });
-  if (st.inProgress && st.inProgress.session_date < today) {
-    st.staleFromDate = st.inProgress.session_date;
-    st.staleDays = daysBetweenStr(st.inProgress.session_date, today); // 1 = hôm qua, 2 = ngày kia...
-  }
-  return st;
 }
 
 // Cảnh báo BỀN VỮNG khi lượt ghi "ép bậc 1" hỏng: trang học sinh đọc biến này
@@ -2702,50 +2670,6 @@ async function sessionWrongWords(studentId, sessionId) {
   return (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
 }
 
-// số từ MỚI đã bắt đầu học hôm nay (mỗi từ tạo 1 dòng srs_states khi lần đầu làm)
-// "Hôm nay em đã BẮT ĐẦU HỌC bao nhiêu từ mới" — dùng cho cảnh báo học quá 50 từ.
-//
-// ⚠️ TRƯỚC ĐÂY ĐẾM SAI HẲN. Nó đếm số dòng srs_states được TẠO trong hôm nay, mà
-// dòng đó sinh ra bởi rất nhiều thứ KHÔNG PHẢI em học:
-//   • PG giao một bộ mới     → tạo hàng loạt dòng
-//   • máy tự đẩy từ quá hạn  → tạo dòng (auto_qua_han)
-//   • em lật flashcard       → tạo dòng
-// Nên một em không làm câu nào vẫn có thể bị báo "đã học 60 từ mới hôm nay".
-//
-// Nay: một từ chỉ tính là "bắt đầu học" khi em THẬT SỰ TRẢ LỜI nó lần đầu tiên.
-// Cách tính rẻ, không quét cả lịch sử:
-//   1. lấy các từ em có trả lời HÔM NAY (thường 20-60 từ);
-//   2. hỏi đúng nhóm đó xem từ nào đã từng được trả lời TRƯỚC hôm nay;
-//   3. từ mới = nhóm 1 trừ nhóm 2.
-async function newWordsToday(studentId) {
-  const ngay = todayStr();
-  const dau = dauNgayVN(ngay), ketiep = dauNgayKeTiepVN(ngay);
-  // ⚠️ PHẢI có cả `result` trong select. Thiếu nó thì bộ lọc "bỏ qua" bên dưới đọc
-  // undefined và KHÔNG loại được gì cả — một bộ lọc trông thì có mà chạy thì không.
-  // ⚠️ STRICT. Con số này chặn "hôm nay em học đủ từ mới rồi". Đọc hụt thì hoặc
-  // em bị chặn oan, hoặc em vượt xa mức PG đặt ra mà web không hay.
-  const homNay = await fetchAllStrict(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
-    .eq("student_id", studentId).gte("answered_at", dau).lt("answered_at", ketiep).order("id"));
-  // lượt chơi game không phải là học từ mới. Lọc trong JS vì dòng cũ có
-  // exercise_kind = NULL, mà dưới SQL thì NULL <> 'game' loại mất chúng oan.
-  // ⚠️ Bỏ qua KHÔNG phải là "bắt đầu học từ mới" (PG chốt 20/08/2026) — bỏ qua là
-  // không làm gì. Tính vào đây là em lướt bỏ qua 50 từ rồi bị báo "hôm nay học
-  // nhiều rồi đó", trong khi chưa học chữ nào.
-  const ids = [...new Set((homNay || [])
-    .filter(a => a.exercise_kind !== "game" && a.result !== "skipped" && a.word_id)
-    .map(a => a.word_id))];
-  if (!ids.length) return 0;
-  // Lần "đụng" trước đó cũng phải là lượt THẬT: hôm kia em bỏ qua từ này thì hôm
-  // nay trả lời lần đầu vẫn là bắt đầu học nó.
-  // ⚠️ Đọc hụt Ở ĐÂY nguy hơn: danh sách rỗng nghĩa là "chưa từng học từ nào
-  // trong nhóm này", nên MỌI từ hôm nay đều bị đếm là từ mới. Chia lô vì ids có
-  // thể lên tới hàng trăm từ trong một ngày ôn dồn.
-  const truoc = await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id,result")
-    .eq("student_id", studentId).in("word_id", lo).lt("answered_at", dau).order("id"),
-    "Không đếm được số từ mới hôm nay");
-  const daBiet = new Set((truoc || []).filter(a => a.result !== "skipped").map(a => a.word_id));
-  return ids.filter(id => !daBiet.has(id)).length;
-}
 
 // ============================================================
 // FLASHCARD v3 — phiên có lưu vị trí + đánh dấu, đổi được lựa chọn
@@ -2854,20 +2778,39 @@ function ngayThuHaiTuanNay(d = new Date()) {
        + "-" + String(vn.getUTCDate()).padStart(2, "0");
 }
 
-// "Từ mới học trong tuần" = từ LÊN BẬC ≥ 1 trong tuần này và trước tuần này em
-// CHƯA từng trả lời nó lần nào.
+// "Từ mới học trong tuần" = từ mà tuần này em ĐƯA ĐƯỢC NÓ TỪ BẬC 0 LÊN BẬC 1.
+// Phải khớp từng chữ với luật trong recordAttempt, nếu không con số lúc mở trang
+// và con số cộng dồn giữa buổi sẽ nói hai điều khác nhau về cùng một tuần.
 //
-// Vì sao lấy is_first_of_day + correct: bậc chỉ tăng ở lượt đầu ngày trả lời đúng
-// (xem applyFirstOfDay). Lọc sẵn ở CSDL thì khỏi phải hỏi thêm bảng srs_states.
+// Ba điều kiện, thiếu một là đếm sai:
+//   1. tuần này có lượt ĐẦU NGÀY cho từ đó  (bậc chỉ đổi ở lượt đầu ngày)
+//   2. trước tuần này em CHƯA trả lời nó lần nào
+//   3. lượt đầu tiên ấy KHÔNG nằm trong một buổi ÔN TẬP
 //
-// Vì sao phải có truy vấn thứ hai: một từ em học từ tháng trước, tuần này ôn lại
-// và trả lời đúng, cũng khớp truy vấn đầu — nhưng nó KHÔNG phải từ mới.
+// ⚠️ Điều kiện 3 là chỗ bản cũ thiếu, và là lỗi PG gặp thật 24/08/2026.
+// Buổi ôn chỉ nhận từ đã ở bậc ≥ 1. Nên một từ chưa trả lời lần nào mà lại xuất
+// hiện trong buổi ôn thì chỉ có một cách: MÁY hoặc THẦY/CÔ đã đẩy sẵn nó lên bậc 1
+// (bộ giao quá hạn · "➕ Giao thêm từ"). Em trả lời nó là ÔN BÀI ĐƯỢC GIAO, không
+// phải tự đi học thêm từ mới — mà bản cũ đếm hết vào mốc 45, rồi chặn em lại giữa
+// đúng phần bài bắt buộc.
+//
+// ⚠️ KHÔNG lọc `result = correct` nữa. Trả lời sai lần đầu cũng đưa từ vào bậc 1
+// và làm dày phần ôn tập y như trả lời đúng, nên nó vẫn là một từ mới.
 async function demTuMoiTuanNay(studentId) {
-  const moc = dauNgayVN(ngayThuHaiTuanNay());
-  const trongTuan = await fetchAllStrict(() => sb.from("question_attempts").select("word_id")
-    .eq("student_id", studentId).eq("is_first_of_day", true).eq("result", "correct")
-    .gte("answered_at", moc).order("word_id"));
-  const ids = [...new Set((trongTuan || []).map(a => a.word_id).filter(Boolean))];
+  const thuHai = ngayThuHaiTuanNay();
+  const moc = dauNgayVN(thuHai);
+  const trongTuan = await fetchAllStrict(() => sb.from("question_attempts")
+    .select("word_id,session_id,answered_at")
+    .eq("student_id", studentId).eq("is_first_of_day", true)
+    .gte("answered_at", moc).order("id"));
+  // Lượt đầu ngày SỚM NHẤT của mỗi từ trong tuần này — đó là lượt đã đưa từ vào bậc 1.
+  const dauTien = new Map();
+  (trongTuan || []).forEach(a => {
+    if (!a.word_id) return;
+    const cu = dauTien.get(a.word_id);
+    if (!cu || String(a.answered_at) < String(cu.answered_at)) dauTien.set(a.word_id, a);
+  });
+  const ids = [...dauTien.keys()];
   if (!ids.length) return 0;
   // ⚠️ CẮT LÔ. PostgREST nhét cả danh sách mã vào URL; một em chăm có thể chạm
   // vài trăm từ một tuần, quá dài là máy chủ từ chối và fetchAll trả MẢNG RỖNG —
@@ -2878,9 +2821,22 @@ async function demTuMoiTuanNay(studentId) {
   const cu = new Set();
   (await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id")
     .eq("student_id", studentId).lt("answered_at", moc)
-    .in("word_id", lo).order("word_id"),
+    .in("word_id", lo).order("id"),
     "Không đếm được số từ mới trong tuần")).forEach(a => cu.add(a.word_id));
-  return ids.filter(id => !cu.has(id)).length;
+  const moiTinh = ids.filter(id => !cu.has(id));
+  if (!moiTinh.length) return 0;
+
+  // Buổi nào trong số các buổi chứa lượt đầu tiên ấy là buổi ÔN TẬP?
+  // Hỏi thẳng theo đúng danh sách mã buổi cần biết — nhỏ và chính xác hơn là quét
+  // theo ngày, vì một buổi ôn dở của hôm trước vẫn có thể nhận lượt trong tuần này.
+  const maBuoi = [...new Set(moiTinh.map(id => dauTien.get(id).session_id).filter(Boolean))];
+  const phienOn = new Set();
+  if (maBuoi.length)
+    (await docTheoLo(maBuoi, lo => sb.from("study_sessions").select("id")
+      .eq("kind", "daily_review").in("id", lo).order("id"),
+      "Không đọc được danh sách buổi ôn")).forEach(x => phienOn.add(String(x.id)));
+
+  return moiTinh.filter(id => !phienOn.has(String(dauTien.get(id).session_id))).length;
 }
 
 // ============================================================
