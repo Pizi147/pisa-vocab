@@ -2074,11 +2074,25 @@
         // vì một lỗi mạng. Nhưng phải kêu lên để còn lần ra được.
         console.warn("Không kiểm tra được tiến độ ôn tập trước khi vào bài tập —", e?.message || e);
       }
-      // #4: cảnh báo khi đã học >50 từ mới hôm nay (vẫn cho tiếp tục)
-      const newToday = await newWordsToday(student.id);
-      if (newToday >= 50 && !await confirmBox({ title: "👀 Hôm nay học nhiều rồi đó!", okText: "Vẫn học thêm",
-        cancelText: "Để mai học tiếp", message: `Em đã bắt đầu học <b>${newToday} từ mới</b> trong hôm nay.`,
-        note: "Học quá nhiều từ mới một ngày rất dễ quên. Nên dừng lại ôn cho nhớ, mai học tiếp sẽ hiệu quả hơn." })) { openModePicker(); return; }
+      // ============================================================
+      // MỐC TỪ MỚI — CHỈ CÓ MỘT LUẬT: 45/60 MỖI TUẦN  (PG chốt 24/08/2026)
+      // ============================================================
+      // ⚠️ Ở đây từng có một mốc THỨ HAI: "quá 50 từ mới HÔM NAY". Hai mốc, hai con
+      // số, hai lời nhắn khác nhau cho cùng một ý — và cái mốc ngày ấy đếm bằng
+      // một hàm riêng (newWordsToday) nên nó đếm ra con số khác hẳn mốc tuần.
+      //
+      // Chuyện thật PG gặp: bộ giao quá hạn thì máy đẩy sẵn 50 từ lên bậc 1. Em vào
+      // ôn hết 50 từ ấy — đó là bài BẮT BUỘC. Xong em mở một dạng bài tập trong bộ
+      // mình đang học thì hộp "👀 Hôm nay học nhiều rồi đó — em đã bắt đầu học 50 từ
+      // mới" nhảy ra chặn. Em chẳng học từ mới nào cả, chỉ ôn đúng bài được giao.
+      //
+      // Nay dùng CHÍNH con số của mốc tuần (_tuMoiTuan), tính bằng đúng một luật:
+      // từ mới là từ đi TỪ BẬC 0 LÊN BẬC 1 (xem chuaVaoBac1 trong engine3).
+      if (_tuMoiTuan >= MOC_TU_MOI_1 && !await confirmBox({
+        title: "📚 Tuần này học đủ rồi", okText: "Vẫn học thêm", cancelText: "Để ôn lại đã",
+        message: `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> rồi.`,
+        note: "Học quá nhiều từ mới rất dễ quên. Ôn lại từ cũ cho chắc đã, tuần sau học tiếp sẽ hiệu quả hơn."
+      })) { openModePicker(); return; }
       switchView("session");
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài...</p>`;
       try {

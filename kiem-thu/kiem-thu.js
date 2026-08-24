@@ -5312,21 +5312,19 @@ HARD.unref && HARD.unref();
     return true;
   });
 
-  await check("bỏ qua KHÔNG được tính vào 'từ mới học hôm nay'", async () => {
-    // Em lướt bỏ qua 50 từ rồi bị báo "hôm nay học nhiều rồi đó" trong khi chưa
-    // học chữ nào. Và bộ lọc phải THẬT SỰ chạy — cột result phải có trong select.
-    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
-    const m = eng.match(/async function newWordsToday\([\s\S]*?\n\}/);
-    if (!m) return "không có newWordsToday";
-    const sel = m[0].match(/select\("word_id,exercise_kind[^"]*"\)/);
-    if (!sel || !/result/.test(sel[0]))
-      return "lọc theo result nhưng KHÔNG tải cột result — bộ lọc trông thì có mà chạy thì không";
-    if (!/a\.result !== "skipped"/.test(m[0])) return "không loại lượt bỏ qua";
-    // và lần đụng TRƯỚC ĐÓ cũng phải là lượt thật
-    const sel2 = m[0].match(/select\("word_id,result"\)/);
-    if (!sel2) return "truy vấn lịch sử cũ không tải cột result";
-    return /filter\(a => a\.result !== "skipped"\)/.test(m[0])
-      ? true : "hôm kia bỏ qua thì hôm nay trả lời lần đầu vẫn phải tính là từ mới";
+  check("mốc từ mới: chỉ còn MỘT luật (45/60 mỗi tuần), không có mốc ngày riêng", () => {
+    // ⚠️ Ở cửa vào bài tập từng có mốc thứ hai "quá 50 từ mới HÔM NAY", đếm bằng
+    // một hàm riêng nên ra con số khác hẳn mốc tuần. Chuyện thật: em ôn xong 50 từ
+    // mà MÁY đẩy sẵn lên bậc 1 (bài bắt buộc) rồi mở một dạng bài tập là bị hộp
+    // "Hôm nay học nhiều rồi đó — 50 từ mới" chặn, dù chẳng học từ mới nào.
+    const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+    if (/newWordsToday/.test(t)) return "mốc ngày riêng đã mọc lại (newWordsToday)";
+    if (/Hôm nay học nhiều rồi/.test(t)) return "vẫn còn lời nhắn của mốc ngày cũ";
+    // cửa vào bài tập phải dùng ĐÚNG con số của mốc tuần
+    const m = t.match(/async function startMode\([\s\S]*?\n    \}/);
+    if (!m) return "không đọc được startMode";
+    return /_tuMoiTuan >= MOC_TU_MOI_1/.test(m[0])
+      ? true : "cửa vào bài tập không dùng con số của mốc tuần";
   });
 
   check("BA trạng thái đọc bằng laChoDuyet / laDaRetire, kể cả dữ liệu CŨ", () => {
@@ -7306,17 +7304,89 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+
+  await check("vào bài tập: ôn 50 từ MÁY ĐẨY SẴN thì không bị hộp 'học đủ rồi' chặn", async () => {
+    // Đúng cảnh PG gặp 24/08/2026: bộ giao quá hạn, máy đẩy 50 từ lên bậc 1, em
+    // vào ôn hết (bài BẮT BUỘC), rồi mở một dạng bài tập trong bộ mình đang học
+    // thì bị hộp "Hôm nay học nhiều rồi đó — em đã bắt đầu học 50 từ mới" chặn.
+    const sid = "s1";
+    const truocW = DB.vocab_words.length, truocS = DB.study_sessions.length,
+          truocA = DB.question_attempts.length;
+    DB.study_sessions.push({ id: "ss_on50", student_id: sid, set_id: null, kind: "daily_review",
+      mode: "today", round_no: 1, status: "completed", session_date: ds(0),
+      question_order: [], current_index: 0, state: {} });
+    for (let i = 0; i < 50; i++) {
+      DB.vocab_words.push({ id: "wep" + i, term: "wep" + i, set_id: "set1", created_at: iso(-30) });
+      // Lượt trả lời DUY NHẤT của từ này, nằm trong buổi ÔN TẬP → là ôn, không phải học mới
+      DB.question_attempts.push({ id: "aep" + i, student_id: sid, word_id: "wep" + i,
+        session_id: "ss_on50", exercise_kind: "mcq", result: "correct",
+        is_first_of_day: true, answered_at: iso(0) });
+    }
+    try {
+      const n = await S.win.eval(`(async function(){ await napTuMoiTuan(); return _tuMoiTuan; })()`);
+      if (n !== 0) return `đếm ra ${n} từ mới — em ôn bài được giao mà bị tính là học thêm`;
+      // và cửa vào bài tập phải im lặng cho qua
+      const r = await S.win.eval(`(async function(){
+        const goc = { cf: window.confirmBox, hop: window.hopKhuyenNghi, sw: window.switchView,
+                      lay: window.layBuckets, rbs: window.reviewBucketStatus, ses: window.startExerciseSession };
+        let hopTuMoi = 0;
+        window.layBuckets = async () => ({ od2: [], od1: [], today: [] });
+        window.reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {}, byMode: {}, doneIds: {} });
+        window.hopKhuyenNghi = async () => false;
+        window.confirmBox = async (o) => { if (/từ mới/.test(o.message || "")) hopTuMoi++; return true; };
+        window.switchView = () => {};
+        window.startExerciseSession = async () => ({ empty: true });
+        try { await startMode("mcq"); } catch (e) {}
+        finally { Object.assign(window, { confirmBox: goc.cf, hopKhuyenNghi: goc.hop,
+          switchView: goc.sw, layBuckets: goc.lay, reviewBucketStatus: goc.rbs,
+          startExerciseSession: goc.ses }); }
+        return hopTuMoi;
+      })()`);
+      return r === 0 ? true : "vẫn hiện hộp chặn em lại dù em chưa học từ mới nào";
+    } finally {
+      DB.vocab_words.length = truocW; DB.study_sessions.length = truocS;
+      DB.question_attempts.length = truocA;
+      await S.win.eval(`_tuMoiTuan = 0; _daNhac = new Set();`);
+    }
+  });
+
+  await check("vào bài tập: chạm mốc tuần THẬT thì vẫn phải nhắc", async () => {
+    // Sửa cho hết chặn oan mà làm mốc im luôn thì cũng hỏng: em học 45 từ mới thật
+    // trong tuần vẫn phải được nhắc dừng lại.
+    const r = await S.win.eval(`(async function(){
+      const goc = { cf: window.confirmBox, hop: window.hopKhuyenNghi, sw: window.switchView,
+                    lay: window.layBuckets, rbs: window.reviewBucketStatus,
+                    ses: window.startExerciseSession, tm: _tuMoiTuan };
+      let hopTuMoi = 0, so = 0;
+      window.layBuckets = async () => ({ od2: [], od1: [], today: [] });
+      window.reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {}, byMode: {}, doneIds: {} });
+      window.hopKhuyenNghi = async () => false;
+      window.confirmBox = async (o) => { if (/từ mới/.test(o.message || "")) { hopTuMoi++; so = o.message; } return true; };
+      window.switchView = () => {};
+      window.startExerciseSession = async () => ({ empty: true });
+      _tuMoiTuan = 47;
+      try { await startMode("mcq"); } catch (e) {}
+      finally { _tuMoiTuan = goc.tm; Object.assign(window, { confirmBox: goc.cf,
+        hopKhuyenNghi: goc.hop, switchView: goc.sw, layBuckets: goc.lay,
+        reviewBucketStatus: goc.rbs, startExerciseSession: goc.ses }); }
+      return JSON.stringify({ hopTuMoi, so });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.hopTuMoi !== 1) return "chạm mốc thật mà không nhắc gì";
+    return /47/.test(o.so) ? true : "hộp không nói đúng con số của mốc tuần: " + o.so;
+  });
+
   await check("chưa xong ôn tập: vào bài tập phải bị CHẶN MỀM (hiện hộp, vẫn cho qua)", async () => {
     // PG chốt chặn MỀM chứ không chặn cứng: chặn cứng thì em đang nợ từ quá hạn
     // sẽ không học được bộ mới PG vừa giao, trễ hạn oan.
     const r = await S.win.eval(`(async function(){
       const goc = { hop: window.hopKhuyenNghi, hub: window.showReviewHub,
                     lay: window.layBuckets, rbs: window.reviewBucketStatus,
-                    nwt: window.newWordsToday, sw: window.switchView };
+                    tm: _tuMoiTuan, sw: window.switchView };
       let hienHop = 0, veOnTap = 0, vaoBaiTap = 0, loiHop = null;
       window.layBuckets = async () => ({ od2: [], od1: [{ id: 1 }], today: [] });
       window.reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {}, byMode: {}, doneIds: {} });
-      window.newWordsToday = async () => 0;
+      _tuMoiTuan = 0;              // chưa chạm mốc từ mới → hộp duy nhất hiện ra là hộp ôn tập
       window.showReviewHub = () => { veOnTap++; };
       window.switchView = (v) => { if (v === "session") vaoBaiTap++; };
       try {
@@ -7328,8 +7398,8 @@ HARD.unref && HARD.unref();
         window.hopKhuyenNghi = async () => { hienHop++; return false; };
         try { await startMode("mcq"); } catch (e) {}
         return JSON.stringify({ l1, hienHop, veOnTap, vaoBaiTap, loiHop });
-      } finally { Object.assign(window, { hopKhuyenNghi: goc.hop, showReviewHub: goc.hub,
-        layBuckets: goc.lay, reviewBucketStatus: goc.rbs, newWordsToday: goc.nwt, switchView: goc.sw }); }
+      } finally { _tuMoiTuan = goc.tm; Object.assign(window, { hopKhuyenNghi: goc.hop,
+        showReviewHub: goc.hub, layBuckets: goc.lay, reviewBucketStatus: goc.rbs, switchView: goc.sw }); }
     })()`);
     const o = JSON.parse(r);
     if (o.l1.hienHop !== 1) return "chưa xong ôn tập mà vào bài tập KHÔNG hiện cảnh báo nào";

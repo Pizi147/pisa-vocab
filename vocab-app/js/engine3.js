@@ -2670,50 +2670,6 @@ async function sessionWrongWords(studentId, sessionId) {
   return (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
 }
 
-// số từ MỚI đã bắt đầu học hôm nay (mỗi từ tạo 1 dòng srs_states khi lần đầu làm)
-// "Hôm nay em đã BẮT ĐẦU HỌC bao nhiêu từ mới" — dùng cho cảnh báo học quá 50 từ.
-//
-// ⚠️ TRƯỚC ĐÂY ĐẾM SAI HẲN. Nó đếm số dòng srs_states được TẠO trong hôm nay, mà
-// dòng đó sinh ra bởi rất nhiều thứ KHÔNG PHẢI em học:
-//   • PG giao một bộ mới     → tạo hàng loạt dòng
-//   • máy tự đẩy từ quá hạn  → tạo dòng (auto_qua_han)
-//   • em lật flashcard       → tạo dòng
-// Nên một em không làm câu nào vẫn có thể bị báo "đã học 60 từ mới hôm nay".
-//
-// Nay: một từ chỉ tính là "bắt đầu học" khi em THẬT SỰ TRẢ LỜI nó lần đầu tiên.
-// Cách tính rẻ, không quét cả lịch sử:
-//   1. lấy các từ em có trả lời HÔM NAY (thường 20-60 từ);
-//   2. hỏi đúng nhóm đó xem từ nào đã từng được trả lời TRƯỚC hôm nay;
-//   3. từ mới = nhóm 1 trừ nhóm 2.
-async function newWordsToday(studentId) {
-  const ngay = todayStr();
-  const dau = dauNgayVN(ngay), ketiep = dauNgayKeTiepVN(ngay);
-  // ⚠️ PHẢI có cả `result` trong select. Thiếu nó thì bộ lọc "bỏ qua" bên dưới đọc
-  // undefined và KHÔNG loại được gì cả — một bộ lọc trông thì có mà chạy thì không.
-  // ⚠️ STRICT. Con số này chặn "hôm nay em học đủ từ mới rồi". Đọc hụt thì hoặc
-  // em bị chặn oan, hoặc em vượt xa mức PG đặt ra mà web không hay.
-  const homNay = await fetchAllStrict(() => sb.from("question_attempts").select("word_id,exercise_kind,result")
-    .eq("student_id", studentId).gte("answered_at", dau).lt("answered_at", ketiep).order("id"));
-  // lượt chơi game không phải là học từ mới. Lọc trong JS vì dòng cũ có
-  // exercise_kind = NULL, mà dưới SQL thì NULL <> 'game' loại mất chúng oan.
-  // ⚠️ Bỏ qua KHÔNG phải là "bắt đầu học từ mới" (PG chốt 20/08/2026) — bỏ qua là
-  // không làm gì. Tính vào đây là em lướt bỏ qua 50 từ rồi bị báo "hôm nay học
-  // nhiều rồi đó", trong khi chưa học chữ nào.
-  const ids = [...new Set((homNay || [])
-    .filter(a => a.exercise_kind !== "game" && a.result !== "skipped" && a.word_id)
-    .map(a => a.word_id))];
-  if (!ids.length) return 0;
-  // Lần "đụng" trước đó cũng phải là lượt THẬT: hôm kia em bỏ qua từ này thì hôm
-  // nay trả lời lần đầu vẫn là bắt đầu học nó.
-  // ⚠️ Đọc hụt Ở ĐÂY nguy hơn: danh sách rỗng nghĩa là "chưa từng học từ nào
-  // trong nhóm này", nên MỌI từ hôm nay đều bị đếm là từ mới. Chia lô vì ids có
-  // thể lên tới hàng trăm từ trong một ngày ôn dồn.
-  const truoc = await docTheoLo(ids, lo => sb.from("question_attempts").select("word_id,result")
-    .eq("student_id", studentId).in("word_id", lo).lt("answered_at", dau).order("id"),
-    "Không đếm được số từ mới hôm nay");
-  const daBiet = new Set((truoc || []).filter(a => a.result !== "skipped").map(a => a.word_id));
-  return ids.filter(id => !daBiet.has(id)).length;
-}
 
 // ============================================================
 // FLASHCARD v3 — phiên có lưu vị trí + đánh dấu, đổi được lựa chọn

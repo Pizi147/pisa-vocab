@@ -151,6 +151,7 @@ màn hình không thấy gì lạ.
 | Tụt tạm rồi leo lại từng bậc | `recover_stage` |
 | Chuỗi ngày học | `CHUỖI NGÀY HỌC` · `ghiNgayRanh` |
 | Mốc 45/60 từ mới mỗi tuần | `demTuMoiTuanNay` · `chuaVaoBac1` · `MOC_TU_MOI_1` |
+| Cửa vào bài tập nhắc "học đủ rồi" | `startMode` (chỉ MỘT mốc, dùng `_tuMoiTuan`) |
 | Xong phần ôn bắt buộc | `LUẬT "XONG PHẦN ÔN BẮT BUỘC"` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
 

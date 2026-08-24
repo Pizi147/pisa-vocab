@@ -572,7 +572,22 @@ Nay: chỉ tính khi lượt trả lời đưa từ **TỪ BẬC 0 (hoặc chưa
   trong một buổi `daily_review`**. Buổi ôn chỉ nhận từ đã ở bậc ≥ 1, nên từ chưa
   trả lời lần nào mà xuất hiện ở đó thì chắc chắn là do máy/thầy cô đẩy sẵn.
 
-Có 7 phép thử canh, chạy cả hai đường ghi.
+### CHỈ CÓ MỘT MỐC, KHÔNG CÓ MỐC NGÀY RIÊNG
+
+⚠️ Ở **cửa vào bài tập** (`startMode`) từng có một mốc **THỨ HAI**: *"quá 50 từ mới
+HÔM NAY"*, đếm bằng một hàm riêng (`newWordsToday`) nên nó ra con số khác hẳn mốc
+tuần. Hai mốc, hai con số, hai lời nhắn cho cùng một ý.
+
+**Chuyện thật:** bộ giao quá hạn → máy đẩy sẵn 50 từ lên bậc 1. Em vào ôn hết 50
+từ ấy (bài **bắt buộc**), xong mở một dạng bài tập trong bộ mình đang học thì hộp
+*"👀 Hôm nay học nhiều rồi đó — em đã bắt đầu học 50 từ mới"* nhảy ra chặn. Em
+không học từ mới nào cả.
+
+Nay cửa vào bài tập dùng **chính con số của mốc tuần** (`_tuMoiTuan`). Hàm
+`newWordsToday` đã xoá. Có phép thử canh nó không mọc lại, và canh cả hai chiều:
+ôn 50 từ máy đẩy thì **không** nhắc, học 47 từ mới thật thì **vẫn phải** nhắc.
+
+Có 9 phép thử canh, chạy cả hai đường ghi.
 
 ### 4.6. Giao lại từ em ĐANG HỌC thì đừng dùng upsert đầy đủ
 Nó ghi `stage = 1`, **xoá sạch tiến độ** em đã gây dựng. Từ đang học chỉ được
@@ -909,6 +924,7 @@ Code chết không làm web chạy sai — nó làm **người đọc tin nhầm
 | `getDailyStatus` | không nơi nào trong web gọi; `reviewBucketStatus` đã lo việc đó |
 | `_thieuV13` / `thieuV13()` | cờ không ai đọc — trang quản trị tự hỏi máy chủ bằng `rpc("phien_ban_ghi_luot")` |
 | `dnGoiYChac` · `WORD_HEAD_P` | khai báo rồi bỏ quên |
+| `newWordsToday` | mốc "50 từ mới hôm nay" đã gộp về mốc tuần 45/60 |
 | 68 luật CSS | class không trang nào dùng (`.rv-tab*`, `.navcard*`, `.subtabs`, `.streak-ring`…) |
 | `V6-MIGRATION-A/B/C.sql` | đã gộp trọn vào `CHAY-TAT-CA-V6.sql` — giữ cả hai là hai đường chạy cho một việc |
 
