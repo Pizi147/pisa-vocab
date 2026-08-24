@@ -270,7 +270,7 @@ function makeQuery(table) {
         if (table === "srs_states")
           return (DB[table] || []).some(x => String(x.student_id) === String(r.student_id)
             && String(x.word_id) === String(r.word_id));
-        // 1 bộ + 1 từ = nhiều nhất MỘT dòng (uniq_word_trong_bo, V6-MIGRATION-C).
+        // 1 bộ + 1 từ = nhiều nhất MỘT dòng (uniq_word_trong_bo, phần C của V6).
         // Chỉ mục thật so theo lower(trim(term)) nên "Adapt" và " adapt " là trùng.
         // Thiếu ràng buộc này thì phép thử "nhập lại lần hai không sinh bản trùng"
         // trở nên RỖNG: kho giả cho ghi hai dòng cùng tên mà không kêu gì.
@@ -2884,20 +2884,22 @@ HARD.unref && HARD.unref();
   check("bài gõ từ: KHÔNG còn hỏi 'ý em là ...?' (PG chốt 21/08/2026)", () => {
     // ⚠️ ĐỔI KỲ VỌNG, KHÔNG PHẢI NỚI LỎNG. Hộp hỏi lại cho em BIẾT đáp án rồi mới
     // chấm — đúng thứ PG bảo bỏ. Nay gõ lệch một chữ là sai, hết.
-    const r = S.win.eval(`(function(){
-      const it = { answer:"pouch", term:"pouch", alt:[] };
-      const dai = { answer:"environment", term:"environment", alt:[] };
-      return JSON.stringify({
-        motChu: gapGanDung("pouc", it),
-        haiChu: gapGanDung("enviroment", dai),
-        chamMotChu: checkTyped("pouc", it)
+    //
+    // Trước đây phép thử này gọi gapGanDung() và đòi nó trả về null. Cách ấy chỉ
+    // canh được CÁI BIA MỘ: hàm còn đó, chỉ là rỗng ruột. Nay quét thẳng mã của
+    // cả ba trang — dựng lại tính năng thì phải viết lại một trong ba tên này, và
+    // tên nào xuất hiện cũng báo đỏ ngay.
+    // Hai trang là đủ: cả hai đều nội tuyến engine3.js và common.js, nên quét
+    // chúng là quét hết mã đang chạy thật.
+    const sot = [];
+    for (const [ten, t] of [["trang học sinh", S.src], ["trang quản trị", A.src]])
+      ["khoangCachChu", "gapGanDung", "hoiGanDung"].forEach(h => {
+        if (new RegExp("(function|const|let)\\s+" + h + "\\b").test(t)) sot.push(ten + ":" + h);
       });
-    })()`);
-    const o = JSON.parse(r);
-    if (o.motChu !== null || o.haiChu !== null)
-      return "vẫn gợi ý đáp án khi em gõ gần đúng — hoá ra nhắc bài";
-    if (o.chamMotChu !== false) return "gõ thiếu một chữ mà vẫn tính đúng";
-    return true;
+    if (sot.length) return "dựng lại hộp gợi ý gần đúng: " + [...new Set(sot)].join(", ");
+    // và luật chấm phải thật sự chặt
+    return S.win.eval(`checkTyped("pouc", { answer:"pouch", term:"pouch", alt:[] })`) === false
+      ? true : "gõ thiếu một chữ mà vẫn tính đúng";
   });
 
   check("bài gõ từ: phải ĐÚNG CHÍNH TẢ, ĐỦ CHỮ mới tính đúng", () => {
@@ -3903,14 +3905,15 @@ HARD.unref && HARD.unref();
     // Trình duyệt cắt ngày theo giờ máy (giờ VN). Nếu chỉ mục cắt theo UTC thì
     // từ 00:00-07:00 giờ VN, CSDL coi là "ngày hôm trước" → em học sớm bị gộp
     // chung ngày với chiều hôm trước và MẤT kết quả đầu ngày.
-    const goc = path.join(__dirname, "..");
-    for (const f of ["CHAY-TAT-CA-V6.sql", "V6-MIGRATION-A-VA-LOI.sql"]) {
-      const p = path.join(goc, f);
-      if (!fs.existsSync(p)) continue;
-      const sql = fs.readFileSync(p, "utf8");
-      if (/answered_at at time zone 'UTC'/.test(sql)) return `${f} còn cắt ngày theo UTC`;
-      if (!/answered_at at time zone 'Asia\/Ho_Chi_Minh'/.test(sql)) return `${f} thiếu múi giờ VN`;
-    }
+    // ⚠️ Thiếu file thì BÁO ĐỎ, đừng bỏ qua. Bản cũ chạy vòng lặp qua hai file và
+    // `continue` khi không tìm thấy — xoá mất file là phép thử vẫn xanh mà chẳng
+    // kiểm tra gì. Nay chỉ còn MỘT file V6 (ba file lẻ A/B/C đã gộp vào nó).
+    const f = "CHAY-TAT-CA-V6.sql";
+    const p = path.join(__dirname, "..", f);
+    if (!fs.existsSync(p)) return `không tìm thấy ${f}`;
+    const sql = fs.readFileSync(p, "utf8");
+    if (/answered_at at time zone 'UTC'/.test(sql)) return `${f} còn cắt ngày theo UTC`;
+    if (!/answered_at at time zone 'Asia\/Ho_Chi_Minh'/.test(sql)) return `${f} thiếu múi giờ VN`;
     return true;
   });
   check("câu điền từ: KHÔNG được lộ đáp án ngay trên đề", () => {
@@ -4651,6 +4654,160 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+
+  // ============================================================
+  // MỐC 45 TỪ MỚI — "TỪ MỚI" LÀ TỪ ĐI TỪ BẬC 0 LÊN BẬC 1
+  // ============================================================
+  // Chuyện thật PG gặp 24/08/2026: em đang làm phần ÔN TẬP của bộ được giao quá
+  // hạn thì hộp "Tuần này em đã học 45 từ mới, đừng học thêm nữa" nhảy ra và đưa
+  // em về trang chủ — chặn đúng phần bài BẮT BUỘC. Nguyên do: bộ giao quá hạn thì
+  // máy tự đẩy mọi từ chưa học lên bậc 1, những dòng ấy chưa có last_result_date,
+  // mà bản cũ lấy đúng dấu hiệu đó làm "từ mới".
+  {
+    const dat = (r) => { DB.srs_states.push(r); return r; };
+    const donSrs = (sid) => {
+      DB.srs_states = DB.srs_states.filter(x => String(x.student_id) !== sid);
+      DB.question_attempts = DB.question_attempts.filter(x => String(x.student_id) !== sid);
+    };
+    // Chạy CẢ HAI đường ghi: hàm nguyên khối trên máy chủ và đường lui ba bước.
+    // Luật "từ mới" nằm ở hai chỗ khác nhau trong recordAttempt — sửa một chỗ mà
+    // quên chỗ kia thì em vẫn bị chặn oan trên đúng những máy đi đường còn lại.
+    const chayHaiDuong = async (fn) => {
+      for (const batRpc of [false, true]) {
+        const cu = RPC_BAT; RPC_BAT = batRpc;
+        try {
+          const r = await fn();
+          if (r !== true) return (batRpc ? "hàm ghi nguyên khối: " : "đường ghi ba bước: ") + r;
+        } finally { RPC_BAT = cu; }
+      }
+      return true;
+    };
+    const traLoi = (sid, kq) => S.win.eval(`(async function(){ _coHamGhiKhoi = null;
+      const r = await recordAttempt(${JSON.stringify(sid)}, null, "w1", null, "mcq", ${JSON.stringify(kq)});
+      return JSON.stringify(r); })()`);
+
+    await check("mốc 45: từ MÁY TỰ ĐẨY lên bậc 1 — em ôn nó KHÔNG tính là từ mới", async () =>
+      chayHaiDuong(async () => {
+        const sid = "sTM_ep";
+        donSrs(sid);
+        // đúng hình dạng dòng mà loadReviewBundle ghi ra: bậc 1, chưa trả lời lần nào
+        dat({ id: "tm_ep", student_id: sid, word_id: "w1", stage: 1, correct_days: 0,
+              lapses: 0, is_retired: false, self_retired: false, auto_qua_han: true,
+              next_review_date: ds(0), last_result_date: null });
+        try {
+          const r = JSON.parse(await traLoi(sid, "correct"));
+          return r.tuMoi === false ? true
+            : "vẫn đếm là từ mới → em ôn bài được giao mà bị hộp nhắc chặn lại";
+        } finally { donSrs(sid); }
+      }));
+
+    await check("mốc 45: từ thầy/cô GIAO THÊM (bậc 1, chưa trả lời) cũng không tính", async () =>
+      chayHaiDuong(async () => {
+        const sid = "sTM_giao";
+        donSrs(sid);
+        // "➕ Giao thêm từ" bên trang quản trị: bậc 1, KHÔNG có cờ auto_qua_han
+        dat({ id: "tm_giao", student_id: sid, word_id: "w1", stage: 1, correct_days: 0,
+              lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false,
+              next_review_date: ds(0), last_result_date: null });
+        try {
+          const r = JSON.parse(await traLoi(sid, "correct"));
+          return r.tuMoi === false ? true : "vẫn đếm là từ mới";
+        } finally { donSrs(sid); }
+      }));
+
+    await check("mốc 45: từ CHƯA CÓ DÒNG NÀO — học lần đầu thì PHẢI tính", async () =>
+      chayHaiDuong(async () => {
+        const sid = "sTM_moi";
+        donSrs(sid);
+        try {
+          const r = JSON.parse(await traLoi(sid, "correct"));
+          if (r.tuMoi !== true) return "không đếm → mốc 45 vô tác dụng, em học bao nhiêu cũng không ai nhắc";
+          const st = DB.srs_states.find(x => String(x.student_id) === sid);
+          return (st && st.stage >= 1) ? true : "từ chưa lên bậc mà vẫn đếm";
+        } finally { donSrs(sid); }
+      }));
+
+    await check("mốc 45: trả lời SAI ở lần gặp đầu cũng đưa từ vào bậc 1 → vẫn tính", async () =>
+      chayHaiDuong(async () => {
+        // Sai lần đầu thì applyFirstOfDay vẫn đặt bậc 1 và hẹn lại hôm sau: từ đó
+        // đã nằm trong lịch ôn, làm dày phần ôn tập y như từ trả lời đúng.
+        const sid = "sTM_sai";
+        donSrs(sid);
+        try {
+          const r = JSON.parse(await traLoi(sid, "wrong"));
+          const st = DB.srs_states.find(x => String(x.student_id) === sid);
+          if (!st || (st.stage || 0) < 1) return "sai lần đầu mà từ không vào bậc 1 — đọc lại applyFirstOfDay";
+          return r.tuMoi === true ? true : "từ đã vào lịch ôn mà không tính vào mốc";
+        } finally { donSrs(sid); }
+      }));
+
+    await check("mốc 45: từ ĐANG HỌC DỞ (bậc 3) ôn lại thì không tính", async () =>
+      chayHaiDuong(async () => {
+        const sid = "sTM_cu";
+        donSrs(sid);
+        dat({ id: "tm_cu", student_id: sid, word_id: "w1", stage: 3, correct_days: 3,
+              lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false,
+              next_review_date: ds(0), last_result_date: ds(-3) });
+        try {
+          const r = JSON.parse(await traLoi(sid, "correct"));
+          return r.tuMoi === false ? true : "ôn lại từ cũ mà bị tính là học từ mới";
+        } finally { donSrs(sid); }
+      }));
+
+    // ---- con số lúc MỞ TRANG phải nói cùng một điều ----
+    await check("mốc 45: con số lúc mở trang KHÔNG đếm từ em ôn trong buổi ôn tập", async () => {
+      const sid = "sTM_dem";
+      const truocW = DB.vocab_words.length, truocS = DB.study_sessions.length;
+      donSrs(sid);
+      DB.vocab_words.push({ id: "wtm1", term: "tmot", set_id: "set1", created_at: iso(-40) },
+                          { id: "wtm2", term: "thai", set_id: "set1", created_at: iso(-40) },
+                          { id: "wtm3", term: "tba", set_id: "set1", created_at: iso(-40) });
+      DB.study_sessions.push(
+        { id: "ss_on", student_id: sid, set_id: null, kind: "daily_review", mode: "today",
+          round_no: 1, status: "completed", session_date: ds(0), question_order: [], current_index: 0, state: {} },
+        { id: "ss_bt", student_id: sid, set_id: "set1", kind: "exercise", mode: "meaning_mc",
+          round_no: 1, status: "completed", session_date: ds(0), question_order: [], current_index: 0, state: {} });
+      // wtm1: máy đẩy sẵn lên bậc 1 rồi em ôn trong BUỔI ÔN → không phải từ mới
+      // wtm2: em tự học trong BÀI TẬP của bộ → là từ mới
+      // wtm3: em học từ tháng trước, tuần này ôn lại → không phải từ mới
+      DB.question_attempts.push(
+        { id: "atm1", student_id: sid, word_id: "wtm1", session_id: "ss_on", exercise_kind: "mcq",
+          result: "correct", is_first_of_day: true, answered_at: iso(0) },
+        { id: "atm2", student_id: sid, word_id: "wtm2", session_id: "ss_bt", exercise_kind: "mcq",
+          result: "wrong", is_first_of_day: true, answered_at: iso(0) },
+        { id: "atm3", student_id: sid, word_id: "wtm3", session_id: "ss_on", exercise_kind: "mcq",
+          result: "correct", is_first_of_day: true, answered_at: iso(0) },
+        { id: "atm3c", student_id: sid, word_id: "wtm3", session_id: null, exercise_kind: "mcq",
+          result: "correct", is_first_of_day: true, answered_at: iso(-40) });
+      try {
+        const n = await S.win.eval(`demTuMoiTuanNay(${JSON.stringify(sid)})`);
+        return n === 1 ? true
+          : `đếm ra ${n} từ mới, đúng ra chỉ 1 (từ em tự học trong bài tập). `
+            + `Đếm cả từ ôn trong buổi ôn là chặn em giữa phần bài bắt buộc.`;
+      } finally {
+        donSrs(sid);
+        DB.vocab_words.length = truocW; DB.study_sessions.length = truocS;
+      }
+    });
+
+    await check("mốc 45: con số lúc mở trang và con số cộng giữa buổi phải cùng một luật", async () => {
+      // Hai chỗ tính, một luật. Lệch nhau thì em mở trang thấy "12 từ mới", học
+      // thêm một từ rồi hộp nhắc lại tính từ một con số khác hẳn.
+      const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+      const dem = t.match(/async function demTuMoiTuanNay\([\s\S]*?\n\}/);
+      const ghi = t.match(/const chuaVaoBac1[\s\S]{0,2600}?return \{ tuMoi[^\n]*/);
+      if (!dem) return "không có hàm demTuMoiTuanNay";
+      if (!ghi) return "không tìm thấy chỗ tính cờ tuMoi trong recordAttempt";
+      if (!/daily_review/.test(dem[0]))
+        return "lúc mở trang không loại buổi ÔN TẬP → đếm cả từ máy đẩy sẵn";
+      if (/"result", *"correct"/.test(dem[0]))
+        return "vẫn chỉ đếm lượt trả lời ĐÚNG — trả lời sai lần đầu cũng đưa từ vào bậc 1";
+      if (!/\.lt\("answered_at"/.test(dem[0]))
+        return "không loại từ đã học từ trước — ôn lại từ cũ cũng bị tính là từ mới";
+      return true;
+    });
+  }
+
   await check("recover_stage phải được XOÁ khi đã leo về tới bậc cũ", async () => {
     // Ghi được mốc mà không xoá được cũng hỏng y như nhau: lần sai sau đó sẽ tưởng
     // em vẫn đang nợ bậc và tính leo về một chỗ không còn đúng nữa.
@@ -4687,15 +4844,19 @@ HARD.unref && HARD.unref();
     const cuBat = RPC_BAT, cuVer = RPC_VER;
     RPC_BAT = true; RPC_VER = 12;
     try {
+      // ⚠️ Nhận ra hàm cũ thì phải CHUYỂN HẲN sang đường ghi ba bước từ lượt sau.
+      // Cờ _thieuV13 cũ đã bỏ: không nơi nào trong web đọc nó (trang quản trị tự
+      // hỏi thẳng máy chủ bằng rpc "phien_ban_ghi_luot"), giữ lại chỉ làm người
+      // đọc tưởng có một đường báo động đang chạy.
       const r1 = await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
-        const kq = await recordAttempt("sRV12", null, "w1", null, "mcq", "wrong");
-        return JSON.stringify({ thieu: thieuV13() });
+        await recordAttempt("sRV12", null, "w1", null, "mcq", "wrong");
+        return JSON.stringify({ khoi: _coHamGhiKhoi });
       })()`);
       const r = DB.srs_states.find(x => x.id === "rcV");
       if (r.recover_stage !== 4)
         return `hàm cũ bỏ sót recover_stage và web KHÔNG vá lại (đang là ${JSON.stringify(r.recover_stage)})`;
-      if (JSON.parse(r1).thieu !== true)
-        return "không ghi nhận 'máy chủ còn hàm cũ' → trang quản trị không nhắc PG chạy V13";
+      if (JSON.parse(r1).khoi !== false)
+        return "vẫn định gọi lại hàm nguyên khối ở lượt sau — mỗi lượt lại mất recover_stage một lần";
       // và KHÔNG được đẻ ra dòng câu trả lời thứ hai (hàm cũ đã ghi rồi)
       const dem = DB.question_attempts.filter(x => String(x.student_id) === "sRV12").length;
       if (dem !== 1) return `ghi ${dem} dòng câu trả lời cho một lượt — đang ghi trùng`;
@@ -7431,16 +7592,18 @@ HARD.unref && HARD.unref();
     if (o.cn !== "2026-08-17") return "CHỦ NHẬT phải còn thuộc tuần cũ (ngày hạn nộp): " + o.cn;
     return o.t2s === "2026-08-24" ? true : "thứ Hai tuần sau phải sang tuần mới: " + o.t2s;
   });
-  check("chỉ tính là 'từ mới học' khi từ THẬT SỰ lên bậc — trả lời sai không tính", () => {
-    const m = S.src.match(/const chuaTungTraLoi[\s\S]{0,1800}?return \{ tuMoi[^\n]*/);
+  check("'từ mới' đọc BẬC CŨ, và đọc TRƯỚC khi ghi đè", () => {
+    const m = S.src.match(/const chuaVaoBac1[\s\S]{0,2600}?return \{ tuMoi[^\n]*/);
     if (!m) return "không tìm thấy chỗ tính cờ tuMoi trong recordAttempt";
-    if (!/chuaTungTraLoi = !st\.last_result_date/.test(m[0]))
-      return "không nhận diện 'chưa từng trả lời' bằng last_result_date";
-    // đọc cờ TRƯỚC khi ghi đè, nếu không thì lúc nào cũng thấy đã trả lời rồi
-    if (m[0].indexOf("chuaTungTraLoi") > m[0].indexOf("applyFirstOfDay"))
-      return "đọc last_result_date SAU khi đã tính bậc mới (mục 4.2)";
+    if (!/chuaVaoBac1 = \(st\.stage \|\| 0\) === 0/.test(m[0]))
+      return "không nhận diện 'từ mới' bằng BẬC CŨ — dòng máy đẩy sẵn lên bậc 1 sẽ bị đếm oan";
+    if (/last_result_date/.test(m[0]))
+      return "vẫn còn dùng last_result_date: dòng bậc 1 do máy/thầy cô tạo chưa có cột đó";
+    // Bẫy 4.2: đọc bậc SAU khi applyFirstOfDay đã tính bậc mới thì không bao giờ thấy bậc 0
+    if (m[0].indexOf("chuaVaoBac1") > m[0].indexOf("applyFirstOfDay"))
+      return "đọc bậc SAU khi đã tính bậc mới (mục 4.2)";
     return /\(upd\.stage \|\| 0\) >= 1/.test(m[0])
-      ? true : "không kiểm tra từ đã lên bậc — trả lời sai lần đầu cũng bị đếm là đã học";
+      ? true : "không kiểm tra từ đã lên bậc";
   });
   check("hộp nhắc mốc: hai nút phải CHỜ 3 GIÂY mới bấm được, và không cấm em học", () => {
     const m = S.src.match(/function hopKhuyenNghi\([\s\S]*?\n    \}/);
@@ -7508,13 +7671,11 @@ HARD.unref && HARD.unref();
     }
   });
 
-  check("đếm từ mới: vẫn lọc đúng lượt-đầu-ngày-trả-lời-đúng", () => {
+  check("đếm từ mới: chỉ xét lượt ĐẦU NGÀY (bậc chỉ đổi ở lượt đầu ngày)", () => {
     const m = S.src.match(/async function demTuMoiTuanNay\([\s\S]*?\n\}/);
     if (!m) return "không có hàm demTuMoiTuanNay";
-    if (!/is_first_of_day/.test(m[0]) || !/"result", "correct"/.test(m[0]))
-      return "không lọc lượt-đầu-ngày-đúng, sẽ đếm cả từ trả lời sai";
-    return /\.lt\("answered_at"/.test(m[0])
-      ? true : "không loại từ đã học từ trước — ôn lại từ cũ cũng bị tính là từ mới";
+    return /is_first_of_day/.test(m[0])
+      ? true : "đếm cả lượt 2-3 trong ngày — một từ bị tính nhiều lần";
   });
 
   // ================= HƯỚNG SANG BỘ ĐƯỢC GIAO (PG chốt 08/2026) =================
@@ -9394,6 +9555,71 @@ HARD.unref && HARD.unref();
       for (let i = 1; i <= 10; i++)
         if (!new RegExp("Nhánh " + i + " —").test(cay)) thieu.push(i);
       return thieu.length ? "thiếu phần cho nhánh " + thieu.join(", ") : true;
+    });
+  }
+
+
+  // ============================================================
+  // KHÔNG ĐỂ CODE CHẾT MỌC LẠI
+  // ============================================================
+  // Hàm không ai gọi, class CSS không trang nào dùng — chúng không làm web chạy
+  // sai, nhưng làm người đọc (và AI phiên sau) tưởng chúng đang chạy, rồi sửa
+  // nhầm vào đó. Đợt dọn 24/08/2026 bỏ 5 hàm chết và 67 luật CSS chết.
+  {
+    const GOC = path.join(__dirname, "..");
+    const TRANG = ["admin.html", "hoc-sinh.html", "dang-nhap.html", "admin-login.html",
+                   "index.html", "admin-progress.html"];
+    const MA = [...TRANG.map(t => "vocab-app/" + t),
+                "vocab-app/js/engine3.js", "vocab-app/js/common.js", "vocab-app/service-worker.js"];
+    const doc = t => fs.readFileSync(path.join(GOC, t), "utf8");
+    // Bỏ những DÒNG chỉ có chú thích. Cách thô nhưng an toàn: bóc chú thích bằng
+    // biểu thức thì một dấu /* trong chuỗi cũng nuốt mất cả trăm dòng mã thật.
+    const sachDong = t => t.split("\n").filter(d => !/^\s*(\/\/|\*|\/\*)/.test(d)).join("\n");
+
+    check("không còn hàm / hằng nào khai báo mà KHÔNG ai gọi", () => {
+      const nguon = {}; MA.forEach(f => nguon[f] = doc(f));
+      const tatCa = MA.map(f => sachDong(nguon[f])).join("\n");
+      const sot = [];
+      for (const f of MA) {
+        const t = nguon[f];
+        const ten = [];
+        for (const m of t.matchAll(/^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) ten.push(m[1]);
+        for (const m of t.matchAll(/^\s*(?:const|let)\s+([A-Z][A-Z0-9_]{2,})\s*=/gm)) ten.push(m[1]);
+        for (const m of t.matchAll(/^\s*window\.([A-Za-z_$][\w$]*)\s*=/gm)) ten.push(m[1]);
+        ten.forEach(n => {
+          const d = (tatCa.match(new RegExp("\\b" + n.replace(/\$/g, "\\$") + "\\b", "g")) || []).length;
+          if (d <= 1) sot.push(f.replace("vocab-app/", "") + ":" + n);
+        });
+      }
+      return sot.length ? "chỉ khai báo mà không ai gọi: " + sot.join(", ") : true;
+    });
+
+    check("không còn class CSS nào khai báo mà không trang nào dùng", () => {
+      const css = doc("vocab-app/css/style.css");
+      const dung = MA.map(doc).join("\n");
+      const ten = new Set();
+      // bỏ phần trong ngoặc nhọn để không nhặt nhầm giá trị thuộc tính (vd .5rem)
+      css.replace(/\{[^{}]*\}/g, "{}").replace(/\.(-?[A-Za-z_][\w-]*)/g, (_, c) => ten.add(c));
+      // Tên chỉ xuất hiện trong URL của @import (fonts.googleapis.com) không phải class
+      const boQua = new Set(["googleapis", "com", "w-lite"]);
+      const sot = [...ten].filter(c => !boQua.has(c)
+        && !new RegExp("[\"'\\s.]" + c.replace(/-/g, "\\-") + "[\"'\\s.,)`$]").test(dung));
+      return sot.length ? "CSS thừa: ." + sot.sort().join(" .") : true;
+    });
+
+    check("ba mảnh của hộp 'ý em là ...?' đã xoá hẳn, không mọc lại", () => {
+      // Tính năng này PG bỏ 21/08/2026 vì nó cho em BIẾT đáp án rồi mới chấm.
+      const t = MA.map(doc).join("\n");
+      const sot = ["khoangCachChu", "gapGanDung", "hoiGanDung"]
+        .filter(h => new RegExp("(function|const|let)\\s+" + h + "\\b").test(t));
+      return sot.length ? "dựng lại: " + sot.join(", ") : true;
+    });
+
+    check("mỗi file .sql ở thư mục gốc đều có lý do tồn tại", () => {
+      // Ba file V6 lẻ (A/B/C) đã gộp hẳn vào CHAY-TAT-CA-V6.sql — giữ cả hai bản
+      // là hai đường chạy cho cùng một việc, sớm muộn có người chạy nhầm cả hai.
+      const con = fs.readdirSync(GOC).filter(t => /^V6-MIGRATION-[ABC]/.test(t));
+      return con.length ? "file V6 lẻ mọc lại: " + con.join(", ") : true;
     });
   }
 

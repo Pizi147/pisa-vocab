@@ -186,7 +186,6 @@
   <script>
     const student = requireStudent();
     const WORD_HEAD_S = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Nghĩa</span><span>Mức thuộc</span></div>`;
-    const WORD_HEAD_P = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Kết quả</span><span>Mức thuộc</span></div>`;
     
 
     // ---------------- ĐỔI MẬT KHẨU ----------------
@@ -2268,23 +2267,6 @@
       document.getElementById("btn-skip").onclick = () => answerTyped(item, null);
       setTimeout(() => input.focus(), 60);
     }
-    // Hỏi lại khi em gõ SUÝT ĐÚNG. Sai một chữ cái là lỗi tay, không phải không
-    // nhớ từ — tính sai thẳng là phạt oan đúng thứ em đã nhớ. Vẫn để em tự xác
-    // nhận chứ máy không tự sửa hộ, vì có khi em định gõ một từ khác thật.
-    function hoiGanDung(item, typed, gan) {
-      const input = document.getElementById("type-input");
-      if (input) input.disabled = true;
-      document.getElementById("btn-check")?.setAttribute("disabled", "");
-      hienPhanHoi(`<p class="badge orange">✋ Ý em là <b>${esc(gan.dung)}</b>?</p>
-        <p class="muted" style="margin:6px 0">Em đã gõ: <b>${esc(typed)}</b> — lệch ${gan.lech} chữ cái</p>
-        <div class="hai-nut-lon">
-          <button class="btn-green" id="gd-dung">Đúng, ý em là vậy</button>
-          <button class="btn-ghost" id="gd-khac">Không, ý khác</button>
-        </div>`);
-      document.getElementById("gd-dung").onclick = () => { answering = false; answerTyped(item, gan.dung, true); };
-      document.getElementById("gd-khac").onclick = () => { answering = false; answerTyped(item, typed, true); };
-    }
-
     async function answerTyped(item, typed, daHoi) {
       if (answering) return;
       answering = true;
