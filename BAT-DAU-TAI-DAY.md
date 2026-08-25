@@ -127,11 +127,12 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- `TAI-LIEU-CU/` — tài liệu viết cho phiên bản V3 (giờ đã v49).
-  ⚠️ **Nhiều phần không còn đúng** — đừng lấy thông tin từ đây, chỉ tra khi cần
-  hiểu lịch sử. Thông tin đúng nằm ở file bạn đang đọc.
-- 14 file `*.sql` ở thư mục gốc — lịch sử migration đã chạy xong trên Supabase.
-  Giữ để dựng lại CSDL nếu bao giờ cần.
+- 22 file `*.sql` ở thư mục gốc — lịch sử migration **đã chạy xong hết** trên Supabase
+  (V3 → V16). Giữ lại vì bộ phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
+  Đừng chạy lại file nào lên kho thật.
+
+(`TAI-LIEU-CU/` — tài liệu bản V3 — đã xoá 26/08/2026: gần như mọi phần đều sai so với
+bản hiện tại, giữ lại chỉ dẫn người đọc đi nhầm. Cần tra thì lấy trong lịch sử git.)
 
 ---
 
@@ -1258,7 +1259,8 @@ một lô hụt là cả biểu đồ coi như chưa đủ, không được vẽ
 
 (Các bước dưới đây đã làm xong từ trước, giữ lại để tra lịch sử.)
 
-1. Chạy `KIEM-TRA-SAU-V13.sql` — **chỉ đọc**, xem V13 có sửa oan dòng nào không.
+1. Chạy file soi sau V13 — **chỉ đọc**, xem V13 có sửa oan dòng nào không.
+   (`KIEM-TRA-SAU-V13.sql`, đã xoá 26/08/2026 vì V13 chạy xong từ lâu; lấy lại trong lịch sử git nếu cần.)
 2. PG **tự xem** danh sách đó rồi quyết định (máy không tự sửa nhóm nào).
 3. Chạy `V14-MIGRATION-GHI-CHAC-CHAN.sql` — dán cả file, Run.
 4. Chạy lại `select phien_ban_ghi_luot();` → phải ra **14**.
@@ -1648,8 +1650,15 @@ Dán nguyên đoạn này vào Claude ở phiên mới:
 (Nếu làm trên máy: C:\Users\Admin\Downloads\Pisa Vocab.
  Nếu làm trên web thì kho Pizi147/pisa-vocab tự gắn sẵn, không cần chỉ folder.)
 
-Đọc BAT-DAU-TAI-DAY.md trước — đó là tóm tắt toàn bộ dự án, có 20+ mục cảnh
-báo về những cái bẫy đã gặp. Cần tra chi tiết thì mở BAN-GIAO-COWORK.md.
+Đọc theo thứ tự này, ĐỪNG đọc hết mọi thứ rồi mới bắt đầu:
+1. CAY-CODE.md — bản đồ. Mục 8 tra theo triệu chứng: "em gặp chuyện này →
+   mở file nào, tìm chữ gì".
+2. KHO-THAT.md — kho thật đang chứa gì. BẮT BUỘC đọc trước khi đụng vào
+   bất kỳ ràng buộc nào của CSDL (chỉ mục, CHECK, cột mới, hàm SQL).
+3. BAT-DAU-TAI-DAY.md — mở ĐÚNG MỤC cần, đừng đọc cả 1700 dòng. §4 và §7 là
+   luật học tập, §2 và §4.9 là cách chạy phép thử, §6a là nhật ký từng cái
+   bẫy đã dính.
+Cần tra lịch sử chi tiết thì mở BAN-GIAO-COWORK.md.
 
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
