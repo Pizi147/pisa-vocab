@@ -6,6 +6,16 @@
 --
 -- Mọi luật dưới đây nằm ở tầng CSDL: khoá tư vấn, khoá dòng, chỉ mục unique
 -- phần, trạng thái cuối. Kho giả bằng JavaScript không mô phỏng nổi.
+--
+-- ⚠️ KHÔNG DÙNG `current_date` TRONG FILE NÀY.
+-- `current_date` là ngày của MÁY CHỦ. Máy CI chạy giờ UTC, mà cả dự án tính ngày
+-- theo giờ Việt Nam (UTC+7). Từ 17h UTC trở đi hai ngày đó KHÁC NHAU: máy chủ còn
+-- hôm qua, Việt Nam đã sang hôm nay. Phép thử cắm dòng theo ngày máy chủ rồi hỏi
+-- một hàm tính theo ngày Việt Nam là hàm tìm không ra — mục đỏ lên, mà code thì
+-- chẳng sai gì cả.
+-- Đã dính thật 25/08/2026: chạy lúc chiều thì xanh, CI chạy lúc 00h05 giờ Việt Nam
+-- thì KT19b đỏ.
+-- Luôn viết: (now() at time zone 'Asia/Ho_Chi_Minh')::date
 -- ============================================================
 
 \set ON_ERROR_STOP on
@@ -52,7 +62,8 @@ begin
   insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                               question_order, current_index, status, state)
   values ('16161616-1616-1616-1616-161616161616', 'flashcard',
-          '16161616-0000-0000-0000-000000000001', 'meaning', 1, current_date,
+          '16161616-0000-0000-0000-000000000001', 'meaning', 1,
+          (now() at time zone 'Asia/Ho_Chi_Minh')::date,
           '[]'::jsonb, 5, 'completed', '{}'::jsonb)
   returning id into v_cu;
 
@@ -67,7 +78,8 @@ begin
 
   -- (2) V16 phải BỎ QUA phiên đã đóng và mở một phiên mới đang chạy.
   v_ra := lay_hoac_tao_phien_v16('16161616-1616-1616-1616-161616161616', 'flashcard',
-            '16161616-0000-0000-0000-000000000001', 'meaning', 1, '[]'::jsonb, '{}'::jsonb, current_date);
+            '16161616-0000-0000-0000-000000000001', 'meaning', 1, '[]'::jsonb, '{}'::jsonb,
+            (now() at time zone 'Asia/Ho_Chi_Minh')::date);
   if v_ra.id = v_cu then
     raise notice 'HỎNG KT19: trả về đúng phiên ĐÃ XONG — em bị ném vào giữa một lượt đã hoàn thành';
   elsif v_ra.status <> 'in_progress' then
@@ -186,7 +198,7 @@ begin
   insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                               question_order, current_index, status, state)
   values ('16161616-1616-1616-1616-161616161616', 'exercise',
-          '16161616-0000-0000-0000-000000000001', 'meaning_mc', 1, current_date - 2,
+          '16161616-0000-0000-0000-000000000001', 'meaning_mc', 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date - 2,
           '[]'::jsonb, 7, 'in_progress', '{}'::jsonb)
   returning id into v_cu;
 
@@ -204,10 +216,10 @@ begin
   insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                               question_order, current_index, status, state)
   values ('16161616-1616-1616-1616-161616161616', 'daily_review', null, 'today', 1,
-          current_date - 2, '[]'::jsonb, 3, 'in_progress', '{}'::jsonb)
+          (now() at time zone 'Asia/Ho_Chi_Minh')::date - 2, '[]'::jsonb, 3, 'in_progress', '{}'::jsonb)
   returning id into v_cu;
   r := lay_hoac_tao_phien_v16('16161616-1616-1616-1616-161616161616', 'daily_review',
-        null, 'today', 1, '[]'::jsonb, '{}'::jsonb, current_date);
+        null, 'today', 1, '[]'::jsonb, '{}'::jsonb, (now() at time zone 'Asia/Ho_Chi_Minh')::date);
   if r.id = v_cu then
     raise notice 'HỎNG KT24b: nhận lại buổi ôn của hôm kia — em ôn đúng danh sách đã cũ';
   else
@@ -267,7 +279,7 @@ begin
   delete from study_sessions where student_id = '16161616-1616-1616-1616-161616161616';
   insert into study_sessions (student_id, kind, mode, round_no, session_date,
                               question_order, current_index, status, state)
-  values ('16161616-1616-1616-1616-161616161616', 'daily_review', 'today', 1, current_date,
+  values ('16161616-1616-1616-1616-161616161616', 'daily_review', 'today', 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date,
           jsonb_build_array(jsonb_build_object('word_id', w1::text),
                             jsonb_build_object('word_id', w2::text),
                             jsonb_build_object('word_id', w3::text)),
@@ -328,7 +340,7 @@ begin
     begin
       insert into study_sessions (student_id, kind, session_date, question_order, state)
       values ('16161616-1616-1616-1616-161616161616', 'flow',
-              current_date - i, '[]'::jsonb, '{}'::jsonb);
+              (now() at time zone 'Asia/Ho_Chi_Minh')::date - i, '[]'::jsonb, '{}'::jsonb);
     exception when others then
       raise notice 'HỎNG KT26: ngày thứ % không ghi được dấu học xong (%) — chuỗi ngày học của em đứng im', i + 1, sqlerrm;
       return;
@@ -347,7 +359,7 @@ begin
     begin
       insert into study_sessions (student_id, kind, session_date, question_order, state)
       values ('16161616-1616-1616-1616-161616161616', 'visit',
-              current_date - 10 - i, '[]'::jsonb, '{}'::jsonb);
+              (now() at time zone 'Asia/Ho_Chi_Minh')::date - 10 - i, '[]'::jsonb, '{}'::jsonb);
     exception when others then
       raise notice 'HỎNG KT26b: ngày rảnh thứ % không ghi được (%)', i + 1, sqlerrm;
       return;
@@ -361,14 +373,14 @@ begin
   insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                               question_order, current_index, status, state)
   values ('16161616-1616-1616-1616-161616161616', 'flashcard',
-          '16161616-0000-0000-0000-000000000001', 'meaning', 1, current_date,
+          '16161616-0000-0000-0000-000000000001', 'meaning', 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date,
           '[]'::jsonb, 0, 'in_progress', '{}'::jsonb);
   loi := null;
   begin
     insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                                 question_order, current_index, status, state)
     values ('16161616-1616-1616-1616-161616161616', 'flashcard',
-            '16161616-0000-0000-0000-000000000001', 'meaning', 2, current_date,
+            '16161616-0000-0000-0000-000000000001', 'meaning', 2, (now() at time zone 'Asia/Ho_Chi_Minh')::date,
             '[]'::jsonb, 0, 'in_progress', '{}'::jsonb);
   exception when unique_violation then loi := 'bi chan';
   end;
@@ -409,7 +421,7 @@ begin
   insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                               question_order, current_index, status, state)
   values ('16161616-1616-1616-1616-161616161616', 'exercise',
-          '16161616-0000-0000-0000-000000000001', 'meaning_mc', 1, current_date,
+          '16161616-0000-0000-0000-000000000001', 'meaning_mc', 1, (now() at time zone 'Asia/Ho_Chi_Minh')::date,
           '[]'::jsonb, 0, 'in_progress', '{}'::jsonb)
   returning id into v_p;
 

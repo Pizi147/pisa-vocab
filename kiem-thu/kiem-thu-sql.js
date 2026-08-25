@@ -98,6 +98,15 @@ try {
 const psql = (args, opt) => chay("psql",
   ["-h", SOCK, "-p", CONG, "-U", "pisa", "-v", "ON_ERROR_STOP=1", ...args], opt);
 
+// ⚠️ NGÀY PHẢI TÍNH THEO GIỜ VIỆT NAM, KHÔNG DÙNG `current_date`.
+// `current_date` là ngày của MÁY CHỦ. Máy CI chạy giờ UTC, mà cả dự án tính ngày
+// theo giờ Việt Nam (UTC+7). Từ 17h UTC trở đi hai ngày đó KHÁC NHAU: máy chủ còn
+// hôm qua, Việt Nam đã sang hôm nay. Phép thử cắm dòng theo ngày máy chủ rồi hỏi
+// một hàm tính theo ngày Việt Nam là hàm tìm không ra — mục đỏ lên mà code không sai.
+// Đã dính thật 25/08/2026: chạy lúc chiều thì xanh, CI chạy lúc 00h05 giờ Việt Nam
+// thì KT19b đỏ.
+const NGAY_VN = "(now() at time zone 'Asia/Ho_Chi_Minh')::date";
+
 // ============================================================
 // ⚠️ ĐỌC CẢ HAI LUỒNG RA — KHÔNG THÌ CẢ BỘ PHÉP THỬ SQL LÀ RỖNG
 // ============================================================
@@ -336,15 +345,15 @@ try {
     -- (a) HAI phiên bài tập trùng của cùng một hoạt động: phải giữ lại dòng ĐI XA NHẤT
     insert into study_sessions (id, student_id, kind, set_id, mode, session_date, current_index, status)
     values ('c1c1c1c1-aaaa-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
-            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'meaning_mc', current_date, 3, 'in_progress'),
+            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'meaning_mc', ${NGAY_VN}, 3, 'in_progress'),
            ('c1c1c1c1-aaaa-0000-0000-000000000002', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
-            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'meaning_mc', current_date, 9, 'in_progress'),
+            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'meaning_mc', ${NGAY_VN}, 9, 'in_progress'),
     -- (b) MỘT phiên bài tập dở của bộ KHÁC, từ 5 ngày trước: KHÔNG được đụng vào
            ('c1c1c1c1-bbbb-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
-            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'cloze_mc', current_date - 5, 4, 'in_progress'),
+            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'cloze_mc', ${NGAY_VN} - 5, 4, 'in_progress'),
     -- (c) buổi ÔN của ngày cũ: phải được đóng
            ('c1c1c1c1-cccc-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
-            'daily_review', null, 'today', current_date - 3, 2, 'in_progress');`]);
+            'daily_review', null, 'today', ${NGAY_VN} - 3, 2, 'in_progress');`]);
   bao("dựng được cảnh kho bẩn (phiên trùng + buổi ôn cũ) trước khi cài V16", true);
 } catch (e) { bao("dựng được cảnh kho bẩn trước khi cài V16", false, e.stderr || e.stdout || e.message); }
 
@@ -520,9 +529,9 @@ try {
     const goiNgay = d => `select (lay_hoac_tao_phien_v16(
         '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d', 'daily_review', null, 'nuadem', 1,
         '[]'::jsonb, '{}'::jsonb, ${d})).id`;
-    const A3 = chayNen(`begin; ${goiNgay("current_date")}; select pg_sleep(1); commit;`);
+    const A3 = chayNen(`begin; ${goiNgay(NGAY_VN + " - 1")}; select pg_sleep(1); commit;`);
     await new Promise(r => setTimeout(r, 250));
-    const B3 = chayNen(goiNgay("current_date + 1"));
+    const B3 = chayNen(goiNgay(NGAY_VN));
     const [raA3, raB3] = await Promise.all([A3, B3]);
     const nNua = psql(["-d", "pisa", "-t", "-A", "-c",
       `select count(*) from study_sessions
