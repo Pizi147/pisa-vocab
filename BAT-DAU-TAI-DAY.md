@@ -991,7 +991,59 @@ chống trùng buổi ôn. Nếu kho đang có buổi ôn trùng từ trước t
 để phần còn lại chạy tiếp. Cuối file V14 có câu lệnh **chỉ đọc** để xem là những
 buổi nào.
 
+### 6a-3sexies. V15 — BUỔI HỌC ĐÓNG ĐÚNG LÚC, HAI TAB MỘT BUỔI
+
+`V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql`. **Đây là file SQL DUY NHẤT còn phải chạy.**
+V13 và V14 đã chạy xong — không sửa, không chạy lại.
+
+**Trước khi chạy:** dán `KIEM-TRA-TRUOC-SAU-V15.sql` (chỉ đọc, không sửa gì) để
+xem kho có buổi ôn trùng hay dòng trả lời trùng không.
+
+| V15 sửa gì | Chuyện thật nó ngăn |
+|---|---|
+| Đếm "buổi xong chưa" theo **Ô CÂU** (`item_index`) | Bài ôn sinh hai câu tự sinh cho cùng một từ — V14 gộp thành một, em làm đủ mà buổi **không đóng**, chuỗi ngày học đứt |
+| | Một câu **nối từ** ghi 5 từ — V14 đếm thành 5, buổi đóng khi em mới làm câu thứ hai |
+| Ô nối từ chỉ xong khi **đủ mọi từ** trong nhóm | Sang câu sau lúc kho mới nhận 2/5 từ là ba từ kia mất trắng |
+| Lấy-hoặc-tạo buổi ôn bằng **khoá tư vấn** | Hai tab thành hai buổi, kết quả chia đôi, không buổi nào đủ để tính "xong hôm nay" |
+| Cột `sense_id` trên bảng trả lời | Để dành cho luật xoay vòng nghĩa (lần 2) — V15 chỉ lưu, chưa dùng |
+
+⚠️ **Web không được tự đặt "buổi đã xong".** Bản cũ đọc `!!tienDoPhien` — chỉ là
+"có gửi kèm tiến độ không", không phải "kho có nhận không" — rồi tự đặt
+`status = "completed"`. Nay lấy `current_index` và `status` **từ máy chủ trả về**.
+
+⚠️ **GIỮ hàm ghi V14, không xoá.** Máy nào còn bản web cũ trong bộ nhớ đệm vẫn gọi
+nó; xoá đi là em không làm bài được cho tới khi tải lại trang. Buổi nào do bản cũ
+tạo (không có `item_index`) thì V15 **dùng lại cách đếm cũ cho riêng buổi đó** —
+hai cách đếm không bao giờ trộn trong cùng một buổi.
+
+⚠️ **Chỉ mục `uq_attempt_o_cau` có thể không tạo được, và đó là bình thường** —
+khi kho đang có dòng trùng từ trước. V15 in lời nhắc rồi chạy tiếp; `KIEM-TRA-TRUOC-SAU-V15.sql`
+liệt kê ra là những dòng nào.
+
+### 6a-3septies. PHÉP THỬ SQL TỪNG RỖNG SUỐT TỪ V13 (sửa 24/08/2026)
+
+Các file `kiem-thu-sql*.sql` báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa
+notice ra **luồng lỗi (stderr)**, còn `execFileSync` chỉ trả về **luồng ra (stdout)**.
+Nên phép kiểm `/HỎNG/` **chưa bao giờ nhìn thấy một lời báo hỏng nào**.
+
+Đo thật: bẻ `phien_con_thieu` cho nó luôn trả "buổi đã xong" mà bộ SQL vẫn **32/32 đạt**.
+
+Nay có `psqlCaHai()` gộp cả hai luồng rồi mới đem đi soi. Sau khi sửa, các phép thử
+V13/V14 vẫn xanh — chúng vốn đúng, chỉ là chưa từng được chấm.
+
+⚠️ **Và gọi hàm hai lần TUẦN TỰ không đo được chuyện hai tab.** Lời gọi thứ hai
+đọc thấy dòng lời gọi thứ nhất vừa ghi, nên không cần khoá nào cũng xanh. Phép thử
+thật dùng **hai tiến trình psql chạy cùng lúc**: tiến trình A giữ giao dịch mở một
+giây để B rơi trọn vào cửa sổ đó.
+
 ### THỨ TỰ LÀM VIỆC (đúng thứ tự này, đừng đảo)
+
+0. Chạy `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, soi kho trước khi động vào.
+1. Chạy `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — dán cả file, Run. **File SQL duy nhất còn phải chạy.**
+2. Chạy lại `select phien_ban_ghi_luot();` → phải ra **15**.
+3. **Rồi mới** deploy bản web mới (kéo thư mục `vocab-app/` từ máy PG lên).
+
+(Các bước dưới đây đã làm xong từ trước, giữ lại để tra lịch sử.)
 
 1. Chạy `KIEM-TRA-SAU-V13.sql` — **chỉ đọc**, xem V13 có sửa oan dòng nào không.
 2. PG **tự xem** danh sách đó rồi quyết định (máy không tự sửa nhóm nào).

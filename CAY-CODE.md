@@ -43,7 +43,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration đã chạy trên Supabase (V3 → V14)
+├── *.sql                        lịch sử migration (V3 → V14 đã chạy · V15 CHƯA chạy)
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
@@ -146,6 +146,8 @@ màn hình không thấy gì lạ.
 |---|---|
 | Ghi một lượt trả lời | `recordAttempt` · `chenLuotTraLoi` |
 | Ghi nguyên khối trên máy chủ (V12+) | `ghiLuotNguyenKhoi` · hàm SQL `ghi_luot_tra_loi` |
+| Buổi học xong chưa — đếm theo Ô CÂU (V15) | `phien_con_thieu` · `ghi_luot_tra_loi_v15` · `item_index` |
+| Hai tab chỉ ra MỘT buổi ôn (V15) | `lay_hoac_tao_phien_v15` · `_coHamTaoPhien` |
 | Mã chống ghi trùng khi bấm lại | `idem_key` (V14) |
 | Tính bậc mới sau lượt đầu ngày | `applyFirstOfDay` · `dungSrsMoi` |
 | Tụt tạm rồi leo lại từng bậc | `recover_stage` |
@@ -155,9 +157,11 @@ màn hình không thấy gì lạ.
 | Xong phần ôn bắt buộc | `LUẬT "XONG PHẦN ÔN BẮT BUỘC"` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
 
-Bên phía kho: `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) và
-`V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `lay_hoac_tao_phien_on`,
-`luu_tu_va_nghia`). **Cả hai đã chạy xong — không sửa, không chạy lại.**
+Bên phía kho, theo đúng thứ tự:
+- `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) — **đã chạy, không đụng lại**
+- `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
+- `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **file DUY NHẤT còn phải chạy**.
+  Trước khi chạy thì dán `KIEM-TRA-TRUOC-SAU-V15.sql` (chỉ đọc) để soi kho.
 
 ---
 

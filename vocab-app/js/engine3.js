@@ -1409,7 +1409,7 @@ async function chenLuotTraLoi(row, idem) {
   return error;
 }
 
-async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem) {
+async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem, oCau, senseId) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
   // Đây là ĐƯỜNG DUY NHẤT ghi vào question_attempts và srs_states. Game sau này
@@ -1485,10 +1485,23 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
   // ============================================================
-  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem);
+  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId);
   if (kq) {
+    // ⚠️ TRẢ LẠI SỰ THẬT DƯỚI KHO, KHÔNG TRẢ LẠI Ý ĐỊNH CỦA MÁY EM.
+    // Bản cũ trả `phienDaTien: !!tienDoPhien` — nghĩa là "có gửi kèm tiến độ
+    // không", chứ không phải "máy chủ có nhận không". Nên màn hình cứ thế nhảy
+    // sang câu sau và đặt buổi thành XONG kể cả khi kho từ chối.
+    const coV15 = Number(kq.v) >= 15;
     return { tuMoi: laTraLoiThat && kq.first_of_day && chuaVaoBac1 && (upd.stage || 0) >= 1,
-             daGhiChac: true, phienDaTien: !!tienDoPhien };
+             daGhiChac: true,
+             phienDaTien: !!tienDoPhien,
+             // Hàm V14 không nói được "ô này đủ từ chưa" — coi như đủ để giữ
+             // nguyên hành vi cũ trên máy chủ chưa chạy V15.
+             oXong: coV15 ? kq.o_xong !== false : true,
+             phienXong: coV15 ? !!kq.phien_xong : null,
+             viTri: coV15 && kq.current_index != null ? kq.current_index : null,
+             trangThai: coV15 ? (kq.status || null) : null,
+             conThieu: coV15 ? (kq.con_thieu || []) : null };
   }
 
   // ---- ĐƯỜNG LUI: chưa chạy V12 thì ghi ba bước như cũ ----
@@ -1576,7 +1589,11 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
 // Nuốt mọi lỗi rồi lặng lẽ dùng đường lui thì lỗi thật (sai kiểu dữ liệu, hết
 // quyền...) sẽ bị che, và ta mất luôn tính nguyên khối mà không ai biết.
 let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường ghi ba bước
-async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem) {
+// null = chưa biết máy chủ đã chạy V15 chưa · false = chưa chạy, dùng hàm V14
+let _coHamV15 = null;
+// null = chưa biết máy chủ có hàm lấy-hoặc-tạo của V15 chưa · false = chưa có
+let _coHamTaoPhien = null;
+async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) {
   if (_coHamGhiKhoi === false) return null;
   const goi = {
     p_student: row.student_id, p_session: row.session_id, p_word: row.word_id,
@@ -1585,6 +1602,28 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem) {
     p_next_index: tienDoPhien ? tienDoPhien.nextIndex : null,
     p_done: tienDoPhien ? !!tienDoPhien.done : null
   };
+  // ============================================================
+  // ƯU TIÊN HÀM V15 — NÓ MỚI ĐẾM ĐÚNG "BUỔI XONG CHƯA"
+  // ============================================================
+  // V14 đếm số TỪ KHÁC NHAU đã trả lời rồi so với số câu của buổi. Hai câu tự
+  // sinh của cùng một từ bị gộp thành một (em làm đủ mà buổi không đóng), còn một
+  // câu nối từ 5 từ lại đếm thành 5 (buổi đóng khi em mới làm câu thứ hai).
+  // V15 đếm theo Ô CÂU, đúng thứ màn hình đang hỏi em.
+  //
+  // Chưa chạy V15 thì lùi về hàm V14 đúng MỘT LẦN rồi nhớ luôn, khỏi thử lại mỗi lượt.
+  if (_coHamV15 !== false && row.session_id != null && oCau != null) {
+    const goi15 = { ...goi, p_item_index: oCau, p_sense_id: senseId || null };
+    if (idem && _coCotMaLuot !== false) goi15.p_idem = idem;
+    const r15 = await sb.rpc("ghi_luot_tra_loi_v15", goi15);
+    if (!r15.error) { _coHamV15 = true; _coHamGhiKhoi = true; return r15.data; }
+    if (/PGRST202|Could not find the function|does not exist/i.test(r15.error.message || "")) {
+      _coHamV15 = false;
+      console.warn("Chưa chạy V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql — buổi học vẫn "
+        + "có thể đóng sai lúc khi một câu hỏi nhiều từ. Đang ghi theo cách V14.");
+    } else {
+      throw new Error("Không lưu được câu trả lời: " + r15.error.message);
+    }
+  }
   // Chỉ gửi mã lượt khi máy chủ đã chạy V14. Hàm V13 chỉ nhận 9 tham số; gửi
   // tham số thứ 10 cho nó là lỗi "không tìm thấy hàm" và cả lượt ghi hỏng.
   if (idem && _coCotMaLuot !== false) goi.p_idem = idem;
@@ -1693,18 +1732,26 @@ async function submitAnswer(studentId, session, item, result) {
   const kq = await recordAttempt(studentId, session.id, item.word_id,
                                  item.question_id || null, item.kind, result,
                                  { nextIndex, done },
-                                 maLuot(session.id, session.current_index, item.word_id));
+                                 maLuot(session.id, session.current_index, item.word_id),
+                                 session.current_index, item._sense?.id || item.sense_id || null);
   if (kq && kq.phienDaTien) {
-    // máy chủ đã ghi tiến độ trong cùng khối → chỉ cập nhật bản trong máy
-    session.current_index = nextIndex;
-    if (done) session.status = "completed";
+    // ⚠️ LẤY VỊ TRÍ VÀ TRẠNG THÁI TỪ MÁY CHỦ, KHÔNG TỰ ĐẶT.
+    // Kho có thể từ chối đóng buổi (còn ô chưa ghi được). Tự đặt
+    // status = "completed" ở đây là màn hình chúc mừng em cho một buổi kho vẫn
+    // đang tính là dở — và mục ôn vẫn đỏ sau khi tải lại trang.
+    session.current_index = kq.viTri != null ? kq.viTri : nextIndex;
+    if (kq.trangThai) session.status = kq.trangThai;
+    else if (done) session.status = "completed";
   } else {
     // ném lỗi nếu ghi hụt — chỗ gọi giữ nguyên màn hình cho em bấm lại
     await advanceSession(session);
   }
   // soTuMoi đi kèm để trang học sinh cộng vào mốc 45/60 từ mới mỗi tuần mà không
   // phải hỏi lại CSDL sau từng câu.
-  return { done, soTuMoi: kq?.tuMoi ? 1 : 0 };
+  // ⚠️ `done` nay là SỰ THẬT của kho khi có V15: em làm tới câu cuối mà một ô
+  // giữa buổi ghi hụt thì buổi vẫn chưa xong, và màn hình không được chúc mừng.
+  const thatSuXong = kq && kq.phienXong != null ? kq.phienXong : done;
+  return { done: thatSuXong, soTuMoi: kq?.tuMoi ? 1 : 0, conThieu: kq?.conThieu || null };
 }
 
 // Nhóm nối từ: nhiều từ / câu — perWordResults: {word_id: 'correct'|'wrong'}
@@ -1730,7 +1777,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   item._soTuMoi = item._soTuMoi || 0;
   const daThu = new Set();
   const conThieu = [];
-  let loiCuoi = null;
+  let loiCuoi = null, oXongCuoi = null;
   for (const p of item.group) {
     if (daThu.has(p.word_id)) continue;        // từ đa nghĩa có 2 dòng, chỉ ghi 1 lần
     daThu.add(p.word_id);
@@ -1738,15 +1785,27 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
     try {
       const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
                                      perWordResults[p.word_id] || "wrong", null,
-                                     maLuot(session.id, session.current_index, p.word_id));
+                                     maLuot(session.id, session.current_index, p.word_id),
+                                     session.current_index, p.sense_id || null);
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
+      oXongCuoi = kq?.oXong;
     } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
   }
   if (conThieu.length) {
     const e = new Error("Chưa lưu được " + conThieu.length + " từ ("
       + conThieu.slice(0, 3).join(", ") + ") — em bấm lại nhé, phần đã lưu không bị ghi hai lần.");
     e.conThieu = conThieu; e.goc = loiCuoi;
+    throw e;
+  }
+  // ⚠️ HỎI KHO XEM Ô NÀY ĐÃ ĐỦ TỪ CHƯA, ĐỪNG TIN DANH SÁCH TRONG MÁY.
+  // `item._daGhi` chỉ nói "máy này đã gửi xong", không nói kho đã nhận đủ. Một
+  // lượt ghi rơi vào nhánh trùng-lặp của tab khác vẫn làm _daGhi đầy đủ. Sang câu
+  // sau lúc kho còn thiếu từ là bốn từ kia mất trắng — đúng lỗi V14 để lại.
+  if (oXongCuoi === false) {
+    const e = new Error("Kho chưa nhận đủ các từ của câu này — em bấm lại nhé, "
+      + "phần đã lưu không bị ghi hai lần.");
+    e.conThieu = [];
     throw e;
   }
   const soTuMoi = item._soTuMoi;
@@ -2647,11 +2706,39 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   const lai = await reviewBucketStatus(student.id);
   if (lai.inProg[bucketKey]) return { session: lai.inProg[bucketKey], resumed: true };
   if ((lai.done[bucketKey] || 0) >= roundNo) return { allCorrect: true, rounds: lai.done[bucketKey] };
+  const trangThai = { bucket: bucketKey, retry: roundNo > 1,
+                      ...(thieuNoiDung.length ? { thieu_noi_dung: thieuNoiDung } : {}) };
+  // ============================================================
+  // LẤY-HOẶC-TẠO NGUYÊN TỬ — HAI TAB CHỈ RA MỘT BUỔI
+  // ============================================================
+  // ⚠️ Chèn thẳng như bản cũ thì hai tab (hoặc một cú bấm đúp lúc mạng chậm) đẻ
+  // ra HAI buổi ôn cho cùng một mục trong cùng một ngày. Kết quả bị chia đôi,
+  // không buổi nào đủ câu để tính "xong hôm nay", và chuỗi ngày học đứt.
+  //
+  // V14 có hàm lấy-hoặc-tạo nhưng nó dựa vào chỉ mục chống trùng — mà chính V14
+  // cho phép chỉ mục ấy KHÔNG tạo được. Hàm V15 khoá theo khoá logic của buổi nên
+  // giữ được kể cả khi chỉ mục chưa có, và nó nhận cả `state` (bản V14 làm mất
+  // bucket · retry · danh sách từ thiếu nội dung).
+  if (_coHamTaoPhien !== false) {
+    const r = await sb.rpc("lay_hoac_tao_phien_v15", {
+      p_student: student.id, p_kind: "daily_review", p_set: null,
+      p_mode: bucketKey, p_round: roundNo, p_cau: items, p_state: trangThai });
+    if (!r.error) {
+      _coHamTaoPhien = true;
+      const ss = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (ss && ss.id) return { session: ss, roundNo, retry: roundNo > 1 };
+    } else if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
+      _coHamTaoPhien = false;
+      console.warn("Chưa chạy V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql — hai tab vẫn có "
+        + "thể tạo hai buổi ôn. Đang tạo buổi theo cách cũ.");
+    } else {
+      throw new Error("Không mở được buổi ôn: " + r.error.message);
+    }
+  }
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
     round_no: roundNo, question_order: items, current_index: 0,
-    state: { bucket: bucketKey, retry: roundNo > 1,
-             ...(thieuNoiDung.length ? { thieu_noi_dung: thieuNoiDung } : {}) },
+    state: trangThai,
     session_date: todayStr()
   }).select().single();
   if (error) throw error;

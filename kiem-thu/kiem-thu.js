@@ -404,6 +404,9 @@ let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi ng
 //        câu đã ghi trước khi cho một buổi là XONG
 let RPC_VER = 13;
 const RPC_GOI = [];           // ghi lại các lần gọi để phép thử soi
+// Cho phép mã chạy TRONG cửa sổ jsdom lấy đúng đối tượng phiên trong kho giả,
+// thay vì tự dựng một bản sao rồi so nhầm với bản trong kho.
+function DB_PHIEN(id) { return (DB.study_sessions || []).find(x => String(x.id) === String(id)); }
 const sbMock = {
   from: t => { QCOUNT++; return makeQuery(t); },
   rpc: async (ten, args) => {
@@ -413,8 +416,63 @@ const sbMock = {
         message: `Could not find the function public.${ten} in the schema cache` } };
     // hàm CHỈ ĐỌC báo phiên bản (V13) — trang quản trị dùng để nhắc PG chạy migration
     if (ten === "phien_ban_ghi_luot") return { data: RPC_VER, error: null };
-    if (ten !== "ghi_luot_tra_loi")
+
+    // ============================================================
+    // V15 — LẤY-HOẶC-TẠO BUỔI, VÀ ĐÓNG BUỔI THEO Ô CÂU
+    // ============================================================
+    if (ten === "lay_hoac_tao_phien_v15") {
+      if (RPC_VER < 15) return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+      const ngay2 = ngayThu(Date.now());
+      const cu2 = (DB.study_sessions || []).find(x =>
+        String(x.student_id) === String(args.p_student) && x.kind === args.p_kind
+        && String(x.session_date) === ngay2
+        && String(x.set_id || "") === String(args.p_set || "")
+        && String(x.mode || "") === String(args.p_mode || "")
+        && Number(x.round_no || 0) === Number(args.p_round || 0));
+      if (cu2) return { data: cu2, error: null };
+      const moi2 = { id: "ss_v15_" + DB.study_sessions.length,
+        student_id: args.p_student, kind: args.p_kind, set_id: args.p_set || null,
+        mode: args.p_mode || null, round_no: args.p_round || 1, session_date: ngay2,
+        question_order: args.p_cau || [], current_index: 0, status: "in_progress",
+        state: args.p_state || {}, created_at: new Date().toISOString() };
+      DB.study_sessions.push(moi2);
+      return { data: moi2, error: null };
+    }
+
+    if (ten === "ghi_luot_tra_loi_v15" && RPC_VER < 15)
+      return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+
+    if (ten !== "ghi_luot_tra_loi" && ten !== "ghi_luot_tra_loi_v15")
       return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+    const laV15 = ten === "ghi_luot_tra_loi_v15";
+    // "Buổi này còn thiếu ô nào" — chép đúng luật của hàm phien_con_thieu trong V15:
+    // ô thường xong khi có dòng đúng chỉ số; ô nối từ xong khi ĐỦ mọi từ của nhóm.
+    const conThieuCua = (sid) => {
+      const ss2 = DB.study_sessions.find(x => String(x.id) === String(sid));
+      if (!ss2 || !Array.isArray(ss2.question_order)) return { thieu: [], xong: true, coO: false };
+      const coO = DB.question_attempts.some(a2 => String(a2.session_id) === String(sid)
+        && a2.item_index != null);
+      if (!coO) {
+        const daTL2 = new Set(DB.question_attempts
+          .filter(a2 => String(a2.session_id) === String(sid))
+          .map(a2 => String(a2.question_id || a2.word_id))).size;
+        return { thieu: [], coO: false,
+                 xong: !ss2.question_order.length || daTL2 >= ss2.question_order.length };
+      }
+      const thieu = [];
+      ss2.question_order.forEach((it2, i2) => {
+        const can = Array.isArray(it2.group)
+          ? [...new Set(it2.group.map(g => g.word_id).filter(Boolean))]
+          : (it2.word_id ? [it2.word_id] : []);
+        const con = can.filter(w2 => !DB.question_attempts.some(a2 =>
+          String(a2.session_id) === String(sid) && Number(a2.item_index) === i2
+          && String(a2.word_id) === String(w2)));
+        if (con.length) thieu.push({ o: i2, tu: con });
+      });
+      return { thieu, coO: true, xong: thieu.length === 0 };
+    };
     // ⚠️ Hàm V13 chỉ có 9 tham số. Gửi p_idem cho nó thì PostgREST không khớp được
     // chữ ký nào và trả về "không tìm thấy hàm" — đúng như kho thật. Thiếu chỗ này
     // thì phép thử "chưa chạy V14 vẫn học được" xanh oan.
@@ -425,8 +483,19 @@ const sbMock = {
     if (RPC_VER >= 14 && args.p_idem) {
       const cu = DB.question_attempts.find(a2 => String(a2.student_id) === String(args.p_student)
         && a2.idem_key === args.p_idem);
-      if (cu) return { data: { first_of_day: !!cu.is_first_of_day, persisted: true,
-                               trung_lap: true, v: 14 }, error: null };
+      if (cu) {
+        if (laV15) {
+          const tt2 = conThieuCua(args.p_session);
+          const ss4 = DB.study_sessions.find(x => String(x.id) === String(args.p_session));
+          return { data: { first_of_day: !!cu.is_first_of_day, persisted: true,
+                           trung_lap: true, o_xong: true, phien_xong: tt2.xong,
+                           con_thieu: tt2.thieu,
+                           current_index: ss4 ? ss4.current_index : null,
+                           status: ss4 ? ss4.status : null, v: 15 }, error: null };
+        }
+        return { data: { first_of_day: !!cu.is_first_of_day, persisted: true,
+                         trung_lap: true, v: 14 }, error: null };
+      }
     }
     // Mô phỏng hàm SQL: ghi câu trả lời + bậc từ + tiến độ phiên, NGUYÊN KHỐI.
     let duCau = true;
@@ -439,7 +508,9 @@ const sbMock = {
       student_id: args.p_student, word_id: args.p_word, question_id: args.p_question,
       session_id: args.p_session, exercise_kind: args.p_kind, result: args.p_result,
       is_first_of_day: dau, answered_at: new Date().toISOString(),
-      idem_key: RPC_VER >= 14 ? (args.p_idem || null) : undefined });
+      idem_key: RPC_VER >= 14 ? (args.p_idem || null) : undefined,
+      item_index: laV15 && args.p_item_index != null ? args.p_item_index : null,
+      sense_id: laV15 ? (args.p_sense_id || null) : null });
     if (dau && args.p_srs) {
       // Hàm V12 KHÔNG có cột recover_stage trong lệnh ghi — bỏ nó ra để phép thử
       // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
@@ -458,7 +529,9 @@ const sbMock = {
       // ⚠️ V14: "XONG" phải TỰ ĐẾM số câu đã ghi được, không tin con số máy em gửi.
       // Vài lượt ghi hụt giữa buổi mà vẫn đóng phiên là em nhận lời chúc mừng cho
       // một buổi chưa làm xong, và chuỗi ngày học được cộng oan.
-      if (RPC_VER >= 14 && args.p_done) {
+      if (laV15) {
+        duCau = conThieuCua(args.p_session).xong;
+      } else if (RPC_VER >= 14 && args.p_done) {
         const soCau = (ss.question_order || []).length;
         const daTL = new Set(DB.question_attempts
           .filter(a2 => String(a2.session_id) === String(args.p_session))
@@ -470,6 +543,17 @@ const sbMock = {
         if (ss.status !== "completed" && ss.status !== "abandoned")
           ss.status = (args.p_done && duCau) ? "completed" : "in_progress";
       } else ss.status = args.p_done ? "completed" : "in_progress";
+    }
+    if (laV15) {
+      const tt = conThieuCua(args.p_session);
+      const ss3 = DB.study_sessions.find(x => String(x.id) === String(args.p_session));
+      return { data: { first_of_day: dau, persisted: true, trung_lap: false,
+                       o_xong: args.p_item_index == null
+                         || !tt.thieu.some(t => t.o === Number(args.p_item_index)),
+                       phien_xong: ss3 ? ss3.status === "completed" : false,
+                       con_thieu: tt.thieu,
+                       current_index: ss3 ? ss3.current_index : null,
+                       status: ss3 ? ss3.status : null, v: 15 }, error: null };
     }
     return { data: { first_of_day: dau, persisted: true, trung_lap: false,
                      du_cau: duCau, v: RPC_VER }, error: null };
@@ -498,6 +582,7 @@ function loadPage(file) {
     runScripts: "dangerously", pretendToBeVisual: true, url: "https://test.local/" + file,
     beforeParse(win) {
       win.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
+      win.DB_PHIEN = DB_PHIEN;
       win.supabase = { createClient: () => sbMock };
       win.scrollTo = () => {};
       win.speechSynthesis = { cancel() {}, speak() {}, getVoices: () => [{ lang: "en-US", name: "Test" }] };
@@ -9691,6 +9776,164 @@ HARD.unref && HARD.unref();
       const con = fs.readdirSync(GOC).filter(t => /^V6-MIGRATION-[ABC]/.test(t));
       return con.length ? "file V6 lẻ mọc lại: " + con.join(", ") : true;
     });
+  }
+
+
+  // ============================================================
+  // V15 — BUỔI HỌC ĐÓNG ĐÚNG LÚC (đường ghi mới)
+  // ============================================================
+  {
+    const dungPhien = (id, order) => {
+      DB.study_sessions.push({ id, student_id: "sV15", set_id: null, kind: "daily_review",
+        mode: "today", round_no: 1, status: "in_progress", session_date: ds(0),
+        question_order: order, current_index: 0, state: {} });
+      return DB.study_sessions[DB.study_sessions.length - 1];
+    };
+    const don = () => {
+      DB.study_sessions = DB.study_sessions.filter(x => String(x.student_id) !== "sV15");
+      DB.question_attempts = DB.question_attempts.filter(x => String(x.student_id) !== "sV15");
+      DB.srs_states = DB.srs_states.filter(x => String(x.student_id) !== "sV15");
+    };
+    const voiV15 = async (fn) => {
+      const b = RPC_BAT, v = RPC_VER;
+      RPC_BAT = true; RPC_VER = 15;
+      await S.win.eval(`_coHamGhiKhoi = null; _coHamV15 = null; _coHamTaoPhien = null; _coCotMaLuot = null;`);
+      try { return await fn(); }
+      finally { RPC_BAT = b; RPC_VER = v;
+        await S.win.eval(`_coHamGhiKhoi = null; _coHamV15 = null; _coHamTaoPhien = null;`); }
+    };
+
+    await check("V15: hai ô câu của CÙNG một từ — phải làm đủ cả hai buổi mới xong", async () =>
+      voiV15(async () => {
+        don();
+        // Đúng cảnh bài ôn hay sinh ra: hai câu tự sinh cho cùng một từ, cả hai
+        // đều KHÔNG có mã câu hỏi. V14 đếm số từ khác nhau nên gộp thành một.
+        const ss = dungPhien("ssV15a", [
+          { word_id: "w1", kind: "meaning_mc", options: ["a","b","c","d"], correct_index: 0 },
+          { word_id: "w1", kind: "synonym_pick_mc", options: ["a","b","c","d"], correct_index: 0 }]);
+        const r1 = JSON.parse(await S.win.eval(`(async function(){
+          const ss = DB_PHIEN("ssV15a");
+          return JSON.stringify(await submitAnswer("sV15", ss, ss.question_order[0], "correct"));
+        })()`));
+        if (r1.done) return "mới làm 1/2 ô mà đã báo buổi xong";
+        if (DB.study_sessions.find(x => x.id === "ssV15a").status === "completed")
+          return "buổi bị đóng khi còn thiếu ô";
+        const r2 = JSON.parse(await S.win.eval(`(async function(){
+          const ss = DB_PHIEN("ssV15a");
+          return JSON.stringify(await submitAnswer("sV15", ss, ss.question_order[1], "correct"));
+        })()`));
+        return r2.done ? true : "làm đủ cả hai ô rồi mà vẫn chưa báo xong";
+      }));
+
+    await check("V15: ô NỐI TỪ chưa đủ từ thì KHÔNG được sang câu sau", async () =>
+      voiV15(async () => {
+        don();
+        // Bản cũ chỉ cần `item._daGhi` đầy là đi tiếp. Danh sách ấy nằm trong máy
+        // em, không nói kho đã nhận đủ — bốn từ còn lại mất trắng.
+        dungPhien("ssV15b", [
+          { kind: "matching", group: [{ word_id: "w1" }, { word_id: "w2" }, { word_id: "w3" }] },
+          { word_id: "w1", kind: "meaning_mc", options: ["a","b","c","d"], correct_index: 0 }]);
+        const r = await S.win.eval(`(async function(){
+          const ss = DB_PHIEN("ssV15b");
+          // ⚠️ Bản trong máy em chỉ còn 2/3 từ (ảnh chụp cũ, hoặc một từ rơi mất
+          // lúc dựng lại màn hình), trong khi buổi dưới kho vẫn ghi đủ 3 từ.
+          // Đây là chỗ "danh sách trong máy" và "sự thật dưới kho" lệch nhau —
+          // và là lúc bản cũ đi tiếp rồi bỏ rơi từ thứ ba.
+          const it = { kind: "matching", group: [{ word_id: "w1" }, { word_id: "w2" }] };
+          try {
+            await submitMatchingGroup("sV15", ss, it, { w1: "correct", w2: "correct" });
+            return "DI-TIEP";
+          } catch (e) { return "CHAN:" + (e.message || ""); }
+        })()`);
+        const ss2 = DB.study_sessions.find(x => x.id === "ssV15b");
+        if (!/^CHAN/.test(r)) return "nối thiếu từ mà vẫn cho sang câu sau (" + r + ")";
+        if ((ss2.current_index || 0) !== 0) return "đã đẩy sang ô sau dù ô này còn thiếu từ";
+        return true;
+      }));
+
+    await check("V15: kho từ chối đóng buổi thì màn hình KHÔNG được báo xong", async () =>
+      voiV15(async () => {
+        don();
+        // Em làm tới câu cuối nhưng một ô giữa buổi ghi hụt. Bản cũ đọc
+        // `!!tienDoPhien` — chỉ là "có gửi kèm tiến độ không" — rồi tự đặt
+        // status = "completed". Em được chúc mừng cho buổi kho vẫn tính là dở.
+        const ss = dungPhien("ssV15c", [
+          { word_id: "w1", kind: "meaning_mc", options: ["a","b","c","d"], correct_index: 0 },
+          { word_id: "w2", kind: "meaning_mc", options: ["a","b","c","d"], correct_index: 0 }]);
+        ss.current_index = 1;                       // ô 0 CHƯA hề được ghi
+        const r = JSON.parse(await S.win.eval(`(async function(){
+          const ss = DB_PHIEN("ssV15c");
+          return JSON.stringify(await submitAnswer("sV15", ss, ss.question_order[1], "correct"));
+        })()`));
+        const ss2 = DB.study_sessions.find(x => x.id === "ssV15c");
+        if (r.done) return "báo buổi đã xong dù ô 0 chưa bao giờ được ghi";
+        if (ss2.status === "completed") return "kho bị đóng buổi dù còn thiếu ô";
+        const trongMay = await S.win.eval(`DB_PHIEN("ssV15c") && null`);
+        return true;
+      }));
+
+    await check("V15: hai tab mở cùng một mục ôn → chỉ MỘT buổi", async () =>
+      voiV15(async () => {
+        don();
+        const truoc = DB.study_sessions.length;
+        const r = await S.win.eval(`(async function(){
+          const a = await sb.rpc("lay_hoac_tao_phien_v15", { p_student: "sV15",
+            p_kind: "daily_review", p_set: null, p_mode: "today", p_round: 1,
+            p_cau: [{ word_id: "w1" }], p_state: { bucket: "today" } });
+          const b = await sb.rpc("lay_hoac_tao_phien_v15", { p_student: "sV15",
+            p_kind: "daily_review", p_set: null, p_mode: "today", p_round: 1,
+            p_cau: [{ word_id: "w2" }], p_state: { bucket: "today" } });
+          return JSON.stringify({ a: a.data && a.data.id, b: b.data && b.data.id,
+                                  st: a.data && a.data.state });
+        })()`);
+        const o = JSON.parse(r);
+        if (o.a !== o.b) return "hai tab nhận hai buổi khác nhau";
+        if (DB.study_sessions.length - truoc !== 1)
+          return `tạo ra ${DB.study_sessions.length - truoc} buổi cho cùng một mục`;
+        // p_state phải được giữ — V14 không có tham số này nên gọi nó là mất
+        // bucket / retry / ảnh chụp mục ôn, và em tải lại trang thì bài đổi hẳn.
+        return o.st && o.st.bucket === "today" ? true : "tạo buổi xong mất state";
+      }));
+
+    check("V15: mở mục ôn phải ĐI QUA hàm lấy-hoặc-tạo, không chèn thẳng", () => {
+      // ⚠️ ĐỌC CHO ĐÚNG PHÉP THỬ NÀY LÀM GÌ.
+      // Mục "hai tab" ở trên gọi thẳng hàm RPC nên nó chứng minh HÀM chạy đúng,
+      // KHÔNG chứng minh web có gọi nó (đã đo thật: tắt hẳn nhánh gọi hàm trong
+      // _taoPhienOn mà mục kia vẫn xanh). Mục này bịt đúng khe đó bằng cách soi
+      // mã: nhánh gọi hàm phải còn, và phải đứng TRƯỚC lệnh chèn thẳng.
+      //
+      // Phần nguyên tử thật sự — hai lượt gọi CHẠY CÙNG LÚC — được đo trên
+      // Postgres thật ở kiem-thu-sql.js, mục "hai tab CHẠY CÙNG LÚC".
+      const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+      const m = t.match(/async function _taoPhienOn\([\s\S]*?\n\}/);
+      if (!m) return "không đọc được _taoPhienOn";
+      const iRpc = m[0].indexOf('sb.rpc("lay_hoac_tao_phien_v15"');
+      const iIns = m[0].indexOf('from("study_sessions").insert');
+      if (iRpc < 0) return "không còn gọi lay_hoac_tao_phien_v15 — quay lại chèn thẳng, hai tab thành hai buổi";
+      if (!/_coHamTaoPhien !== false/.test(m[0]))
+        return "gọi hàm nhưng không có cờ dò — máy chủ chưa chạy V15 là mỗi lượt lại thử lại";
+      if (iIns >= 0 && iIns < iRpc)
+        return "lệnh chèn thẳng đứng TRƯỚC lời gọi hàm — nhánh nguyên tử không bao giờ chạy tới";
+      if (!/p_state:/.test(m[0]))
+        return "không gửi p_state — mất bucket/retry/từ thiếu nội dung khi tải lại trang";
+      return true;
+    });
+
+    check("V15: mọi lượt ghi trong buổi đều kèm SỐ THỨ TỰ Ô", () => {
+      // Thiếu số này thì kho không biết em đã trả lời ô nào — quay về đúng cách
+      // đếm sai của V14.
+      const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+      const m1 = t.match(/async function submitAnswer\([\s\S]*?\n\}/);
+      const m2 = t.match(/async function submitMatchingGroup\([\s\S]*?\n\}/);
+      if (!m1 || !m2) return "không đọc được submitAnswer / submitMatchingGroup";
+      if (!/session\.current_index,\s*item\._sense/.test(m1[0]))
+        return "submitAnswer không gửi số thứ tự ô";
+      if (!/session\.current_index,\s*p\.sense_id/.test(m2[0]))
+        return "submitMatchingGroup không gửi số thứ tự ô";
+      return true;
+    });
+
+    don();
   }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
