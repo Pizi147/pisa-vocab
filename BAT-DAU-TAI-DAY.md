@@ -1002,8 +1002,8 @@ buổi nào.
 
 ### 6a-3sexies. V15 — BUỔI HỌC ĐÓNG ĐÚNG LÚC, HAI TAB MỘT BUỔI
 
-`V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql`. **Đây là file SQL DUY NHẤT còn phải chạy.**
-V13 và V14 đã chạy xong — không sửa, không chạy lại.
+`V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql`. **Đã chạy xong** — không sửa, không chạy lại.
+V13 và V14 cũng vậy.
 
 **Trước khi chạy:** dán `KIEM-TRA-TRUOC-SAU-V15.sql` (chỉ đọc, không sửa gì) để
 xem kho có buổi ôn trùng hay dòng trả lời trùng không.
@@ -1109,7 +1109,8 @@ thầy/cô lúc offline rất dễ nhân đôi hoặc ghi vào bộ đã bị xo
 
 ### 6a-3decies. V16 — MỘT HOẠT ĐỘNG CHỈ CÓ MỘT PHIÊN ĐANG CHẠY (25/08/2026)
 
-`V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql`. **File SQL duy nhất còn phải chạy.**
+`V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql`. **Đã chạy 26/08/2026.**
+**Không còn file SQL nào phải chạy.** `select phien_ban_ghi_luot();` → 16.
 
 ⚠️ **Repo có file V16 KHÔNG có nghĩa kho đã chạy V16.** Hỏi kho bằng
 `select phien_ban_ghi_luot();` — ra 16 mới là đã chạy.
@@ -1251,8 +1252,8 @@ một lô hụt là cả biểu đồ coi như chưa đủ, không được vẽ
 ### THỨ TỰ LÀM VIỆC (đúng thứ tự này, đừng đảo)
 
 0. Chạy `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, soi kho trước khi động vào.
-1. Chạy `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — dán cả file, Run. **File SQL duy nhất còn phải chạy.**
-2. Chạy lại `select phien_ban_ghi_luot();` → phải ra **15**.
+1. Chạy `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy xong**.
+2. Chạy lại `select phien_ban_ghi_luot();` → ra **16** (V16 đã chạy 26/08/2026).
 3. **Rồi mới** deploy bản web mới (kéo thư mục `vocab-app/` từ máy PG lên).
 
 (Các bước dưới đây đã làm xong từ trước, giữ lại để tra lịch sử.)
@@ -1379,6 +1380,27 @@ chạy migration** — mục nào in ra dữ liệu lạ thì phải hiểu nó 
 .sql chết giữa chừng thì lời gọi ném lỗi ngay, không ghi gì, và file dump vẫn giữ nội
 dung của **lần chạy trước**. Tôi đọc nhầm file cũ đó, thấy một lời báo "biến mất" và đi
 tìm nó suốt — trong khi nó chưa từng được ghi ra. Đã sửa: dump ghi cả khi hỏng.
+
+### 6a-3terdecies. V16 ĐÃ CHẠY XONG TRÊN KHO THẬT (26/08/2026)
+
+Kết quả file soi ngay sau khi chạy:
+
+| Mục | Trước V16 | Sau V16 |
+|---|---|---|
+| Phiên bản hàm ghi | 15 | **16** |
+| Chỉ mục `uq_phien_dang_lam` | chưa có | **đã có** |
+| Hoạt động có hai phiên cùng chạy | 5 | **0** |
+| Buổi ôn của ngày cũ còn kẹt | 15 | **0** |
+| Lượt bài tập dở quá 30 ngày | 33 | **33 — KHÔNG bị đụng** |
+
+Dòng cuối là dòng đáng tin nhất: phần dọn của V16 **không quét bừa**. Nó chỉ đóng
+đúng thứ phải đóng, còn 33 lượt bài tập các em bỏ dở lâu rồi vẫn nguyên — đúng
+chốt của PG là lượt bài tập dở không tự huỷ.
+
+Mục 4 trước khi chạy chỉ còn liệt kê phiên trùng THẬT, không còn dòng `flow` nào.
+Đó là bằng chứng bản sửa loại trừ dấu ngày học đã ăn.
+
+**Không còn file SQL nào phải chạy.** Chuỗi migration dừng ở V16.
 
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 

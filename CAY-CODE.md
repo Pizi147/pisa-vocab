@@ -43,9 +43,9 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration (V3 → V15 đã chạy · V16 CHƯA chạy)
-│                              ⚠️ Repo có file V16 KHÔNG có nghĩa kho đã chạy V16.
-│                              Hỏi kho bằng: select phien_ban_ghi_luot();
+├── *.sql                        lịch sử migration (V3 → V16 ĐÃ CHẠY HẾT, 26/08/2026)
+│                              ⚠️ Không còn file nào phải chạy. Đừng chạy lại file cũ.
+│                              Hỏi kho bằng: select phien_ban_ghi_luot();  → 16
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
@@ -166,12 +166,11 @@ Bên phía kho, theo đúng thứ tự:
 - `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) — **đã chạy, không đụng lại**
 - `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy, không đụng lại**
-- `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **file DUY NHẤT còn phải chạy**.
-  Nó TỰ DỪNG nếu kho chưa có V15, không cài nửa chừng.
-  ⚠️ Đây là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
-  `uq_phien_dang_lam` nó đóng các buổi ôn của ngày cũ còn kẹt và các phiên trùng
-  (giữ dòng đi xa nhất). Không xoá dòng nào. Dán `KIEM-TRA-TRUOC-SAU-V16.sql`
-  trước để xem đúng những dòng nào sẽ bị đụng (mục 4 và mục 5).
+- `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
+  Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
+  `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân
+  đôi (giữ dòng đi xa nhất). Không xoá dòng nào.
+  **Không còn file SQL nào phải chạy.**
 - `KIEM-TRA-TRUOC-SAU-V16.sql` — **chỉ đọc**, dán được cả trước lẫn sau khi chạy V16.
 - `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, dán được cả TRƯỚC lẫn SAU khi chạy V15.
   Mục 4 tự suy lại số thứ tự ô nên trả lời được "chỉ mục chống trùng có tạo được không"
