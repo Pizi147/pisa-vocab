@@ -7992,6 +7992,93 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ============================================================
+  // ĐỌC PHẢI CHIA LÔ — URL CÓ TRẦN ĐỘ DÀI (lần 2)
+  // ============================================================
+  // Kho giả mô phỏng đúng trần của PostgREST (MAX_IN): nhồi quá nhiều mã vào một
+  // .in() là báo lỗi thật, y như máy chủ trả 414. Nhờ vậy ba mục dưới đo thật chứ
+  // không phải chỉ soi mã nguồn.
+  await check("trang chủ: em được giao RẤT NHIỀU bộ vẫn dựng được buổi ôn", async () => {
+    // Chuyện thật sẽ xảy ra: lớp học lâu năm, hoặc bật công khai toàn trường, là
+    // getVisibleSets trả về hàng trăm bộ. Bản cũ nhét cả danh sách vào một URL →
+    // máy chủ từ chối → fetchAllStrict ném lỗi → TRANG CHỦ KHÔNG MỞ ĐƯỢC.
+    const SO_BO = MAX_IN + 50;
+    const truocSet = DB.vocab_sets.length, truocW = DB.vocab_words.length;
+    const truocD = DB.word_senses.length, truocAs = DB.vocab_set_assignments.length;
+    for (let i = 0; i < SO_BO; i++) {
+      const sid = "setlo" + i;
+      DB.vocab_sets.push({ id: sid, title: "Bộ lô " + i, group_id: null, is_published: false, sort_order: i });
+      DB.vocab_set_assignments.push({ id: "aslo" + i, set_id: sid, class_id: "c1", student_id: null, deadline: null });
+      DB.vocab_words.push({ id: "wslo" + i, term: "slo" + i, set_id: sid, created_at: iso(-30) });
+      DB.word_senses.push({ id: "dslo" + i, word_id: "wslo" + i, part_of_speech: "noun",
+                            definition: "nghĩa " + i, sort_order: 0 });
+    }
+    try {
+      const r = await S.win.eval(`(async function(){
+        try {
+          const bd = await loadReviewBundle({ id: "s1", class_id: "c1" });
+          return "OK:" + bd.all.length;
+        } catch (e) { return "NEM-LOI:" + (e && e.message || e); }
+      })()`);
+      if (!/^OK:/.test(r)) return "trang chủ không mở được khi em có nhiều bộ — " + r;
+      const n = Number(r.slice(3));
+      if (n < SO_BO) return `chỉ tải được ${n} từ trong khi có ít nhất ${SO_BO} — đọc hụt mà vẫn chạy tiếp`;
+      return true;
+    } finally {
+      DB.vocab_sets.length = truocSet; DB.vocab_words.length = truocW;
+      DB.word_senses.length = truocD; DB.vocab_set_assignments.length = truocAs;
+    }
+  });
+  await check("xem lại từ sai: buổi dồn nhiều từ vẫn hiện đủ", async () => {
+    // Mục quá hạn dồn cho tới 100 từ; sai gần hết là gần 100 mã trong một URL.
+    // Đọc hụt là màn "xem lại từ sai" trắng trơn đúng lúc em cần nó nhất.
+    const SO = MAX_IN + 20;
+    const truocW = DB.vocab_words.length, truocD = DB.word_senses.length;
+    const truocQA = DB.question_attempts.length;
+    for (let i = 0; i < SO; i++) {
+      DB.vocab_words.push({ id: "wsai" + i, term: "sai" + i, set_id: "set1", created_at: iso(-30) });
+      DB.word_senses.push({ id: "dsai" + i, word_id: "wsai" + i, part_of_speech: "noun",
+                            definition: "nghĩa sai " + i, sort_order: 0 });
+      DB.question_attempts.push({ id: "qasai" + i, student_id: "sSai", session_id: "sesSai",
+        word_id: "wsai" + i, exercise_kind: "mcq", result: "wrong", answered_at: iso(0) });
+    }
+    try {
+      const r = await S.win.eval(`(async function(){
+        try { return "OK:" + (await sessionWrongWords("sSai", "sesSai")).length; }
+        catch (e) { return "NEM-LOI:" + (e && e.message || e); }
+      })()`);
+      if (r !== "OK:" + SO) return `ra ${r}, đáng lẽ OK:${SO}`;
+      return true;
+    } finally {
+      DB.vocab_words.length = truocW; DB.word_senses.length = truocD;
+      DB.question_attempts.length = truocQA;
+    }
+  });
+  await check("biểu đồ cả lớp: lớp đông vẫn vẽ được, đọc hụt thì NÓI RA", async () => {
+    const SO = MAX_IN + 30;
+    const ids = [];
+    const truocS = DB.students.length, truocQA = DB.question_attempts.length;
+    for (let i = 0; i < SO; i++) {
+      const sid = "hsbd" + i; ids.push(sid);
+      DB.students.push({ id: sid, username: sid, display_name: "Em " + i, class_id: "cbd" });
+      DB.question_attempts.push({ id: "qabd" + i, student_id: sid, word_id: "w1",
+        exercise_kind: "mcq", result: "correct", is_first_of_day: true, answered_at: iso(0) });
+    }
+    try {
+      const r = await A.win.eval(`(async function(){
+        try {
+          const s = await activitySeries(${JSON.stringify(ids)}, 7);
+          const tong = s.count.reduce((a,b) => a + b, 0);
+          return JSON.stringify({ tong, thieu: s.thieu === true || s.complete === false });
+        } catch (e) { return JSON.stringify({ loi: String(e && e.message || e) }); }
+      })()`);
+      const o = JSON.parse(r);
+      if (o.loi) return "nổ lỗi thay vì chia lô: " + o.loi;
+      if (o.tong < SO) return `chỉ đếm được ${o.tong} lượt trong khi có ${SO} — biểu đồ vẽ thấp hơn thật`;
+      return true;
+    } finally { DB.students.length = truocS; DB.question_attempts.length = truocQA; }
+  });
+
   check("đếm từ mới: chỉ xét lượt ĐẦU NGÀY (bậc chỉ đổi ở lượt đầu ngày)", () => {
     const m = S.src.match(/async function demTuMoiTuanNay\([\s\S]*?\n\}/);
     if (!m) return "không có hàm demTuMoiTuanNay";

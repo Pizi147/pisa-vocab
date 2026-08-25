@@ -1952,10 +1952,15 @@ async function loadReviewBundle(student) {
     // với vài trăm từ và mỗi từ vài câu là hàng nghìn dòng jsonb tải mỗi lần mở
     // trang, dù phần lớn không bao giờ dùng tới. Câu hỏi giờ nạp riêng, đúng lúc,
     // và chỉ cho những từ vào bài (xem napCauHoiChoTu).
-    // ⚠️ STRICT. Hai truy vấn này quyết định "hôm nay em phải ôn từ nào". Lỗi mạng
-    // mà trả rỗng là web báo "không có gì phải ôn", ghi luôn ngày rảnh, và em mất
-    // buổi học mà tưởng là mình rảnh thật.
-    fetchAllStrict(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*))").in("set_id", setIds).order("id")),
+    // ⚠️ STRICT + CHIA LÔ. Hai truy vấn này quyết định "hôm nay em phải ôn từ nào".
+    // Lỗi mạng mà trả rỗng là web báo "không có gì phải ôn", ghi luôn ngày rảnh, và
+    // em mất buổi học mà tưởng là mình rảnh thật.
+    // ⚠️ Trước đây nhồi CẢ setIds vào một URL. Em được giao vài trăm bộ (lớp học
+    // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414,
+    // fetchAllStrict ném lỗi và trang chủ không mở được. docTheoLo chia lô 100.
+    docTheoLo(setIds, lo => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").in("set_id", lo).order("id"),
+      "Không tải được danh sách từ để dựng buổi ôn"),
     // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
     //
     // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
@@ -2855,8 +2860,12 @@ async function sessionWrongWords(studentId, sessionId) {
   (atts || []).forEach(a => last[a.word_id] = a.result);
   const ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
   if (!ids.length) return [];
-  const words = await fetchAllStrict(() => sb.from("vocab_words")
-    .select("id,term,phonetic, word_senses(*, word_synonyms(*))").in("id", ids).order("term").order("id"));
+  // ⚠️ CHIA LÔ. Mục quá hạn dồn cho tới 100 từ, sai gần hết là gần 100 mã trong
+  // một URL — chạm trần độ dài. Lúc đó màn "xem lại từ sai" trắng trơn đúng lúc em
+  // cần nó nhất.
+  const words = await docTheoLo(ids, lo => sb.from("vocab_words")
+    .select("id,term,phonetic, word_senses(*, word_synonyms(*))").in("id", lo).order("term").order("id"),
+    "Không tải được danh sách từ trả lời sai");
   return (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
 }
 
@@ -3807,11 +3816,24 @@ async function activitySeries(studentIds, nDays) {
   const since = dauNgayVN(days[0]);
   // ⚠️ Biểu đồ đọc hụt thì cột THẤP ĐI chứ không biến mất — nhìn như em lười
   // hẳn đi mấy hôm. Trả kèm cờ để chỗ vẽ nói rõ "chưa tải đủ" thay vì vẽ bừa.
-  const kqD = await fetchAllCo(() => {
+  // ⚠️ CHIA LÔ khi xem CẢ LỚP. Lớp đông là mấy chục mã nhồi vào một URL; chạm trần
+  // thì cả biểu đồ của lớp trống trơn. Gộp cờ "đọc đủ chưa" của mọi lô: một lô hụt
+  // là cả biểu đồ phải coi như chưa đủ, không được vẽ như thật.
+  const docMot = lo => fetchAllCo(() => {
     let q = sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since);
-    q = Array.isArray(studentIds) ? q.in("student_id", studentIds) : q.eq("student_id", studentIds);
+    q = lo ? q.in("student_id", lo) : q.eq("student_id", studentIds);
     return q.order("id");
   });
+  let kqD;
+  if (Array.isArray(studentIds)) {
+    const phan = [];
+    for (const lo of chiaLo(studentIds)) phan.push(await docMot(lo));
+    kqD = { rows: phan.flatMap(p => p.rows),
+            complete: phan.every(p => p.complete),
+            error: (phan.find(p => p.error) || {}).error || null };
+  } else {
+    kqD = await docMot(null);
+  }
   const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
   // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
