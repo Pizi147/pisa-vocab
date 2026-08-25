@@ -1079,6 +1079,55 @@ V13/V14 vẫn xanh — chúng vốn đúng, chỉ là chưa từng được ch�
 thật dùng **hai tiến trình psql chạy cùng lúc**: tiến trình A giữ giao dịch mở một
 giây để B rơi trọn vào cửa sổ đó.
 
+### 6a-3octies. LẦN 2 — NGHĨA · NỐI TỪ · ADMIN · ĐỌC PHÂN TRANG (25/08/2026)
+
+Năm mảng, mỗi mảng một chuyện thật với em hoặc với PG.
+
+**1. Xoay vòng nghĩa (§4.5c).** Bài ôn chỉ hỏi 1 nghĩa/từ mỗi lần, mà trước đây
+BỐC NGẪU NHIÊN — nên "attack" có thể bị hỏi mãi nghĩa danh từ, nghĩa động từ hàng
+tuần không gặp. Nay `chonNghiaXoayVong()` chọn XÁC ĐỊNH theo lịch sử: nghĩa lâu
+chưa hỏi nhất ra trước, nghĩa chưa gặp lần nào ưu tiên tuyệt đối.
+⚠️ **(n.)/(v.) cùng lõi tính là MỘT nhóm** — "collapse (n.) sự sụp đổ" và
+"collapse (v.) sụp đổ" không phải hai nghĩa (xem §4.5c), gộp lại để khỏi bắt em
+học đi học lại. Lịch sử đọc từ `question_attempts.sense_id` (chỉ có sau V15);
+`docLichSuOn()` tự lùi khi kho chưa có cột đó.
+
+**2. Câu nối từ.** `buildMatchingItems` bỏ shuffle — XÁC ĐỊNH, để `question_order`
+tái dựng được đúng `item_index` của V15 và phép thử đo được. Bàn nối vẫn trộn lúc
+VẼ nên em không thấy hai cột thẳng hàng.
+⚠️ **Hai nghĩa của CÙNG một từ không vào chung một nhóm nữa.** Lý do: khi ghi,
+`submitMatchingGroup` gộp theo `word_id`, nên nghĩa thứ hai không được chấm riêng —
+kết quả nối của nó rơi vào hư không. Thêm chặn trùng NHÃN (hai dòng hiện chữ y hệt
+thì em không biết đang nối cái nào).
+
+**3. Xoá nghĩa đang có câu hỏi.** `questions.sense_id` có `on delete set null`:
+xoá nghĩa là câu âm thầm tuột về "không thuộc nghĩa nào", vẫn được hỏi nhưng gợi ý
+sai nghĩa — **em trả lời đúng theo câu vẫn bị chấm sai**. Bản cũ xoá rồi mới báo
+"N câu mất liên kết", lúc đó hết đường lùi. Nay `hoiTruocKhiXoaNghia()` hỏi TRƯỚC
+với ba đường: chuyển câu sang nghĩa còn lại · tắt các câu đó · quay lại không xoá.
+⚠️ Đóng hộp (Esc, bấm ra ngoài) = **quay lại**, không phải đồng ý.
+⚠️ Xử lý câu TRƯỚC KHI xoá nghĩa — xoá trước là không còn tra được câu nào của
+nghĩa nào nữa.
+Hộp nhiều đường dùng `choiceBox()` mới trong `common.js`; nó **không bắt phím
+Enter** vì ở đây không có đường nào là "mặc định đúng".
+
+**4. Không báo thành công giả.** `bulkSetGroup`, `bulkPublish`, `bankBulkActive`,
+`doBulkSchedule` đều `await` lệnh ghi mà **không hứng `.error`** rồi báo "đã xong".
+Kho chối là PG tưởng xong, đóng máy — mà bộ vẫn nằm nguyên nhóm cũ, câu vẫn tắt,
+từ chưa được hẹn ôn. Nay cả bốn kiểm lỗi, báo rõ việc gì chưa xong, và **không xoá
+lựa chọn** để PG còn biết cái nào phải làm lại.
+
+**5. Đọc phân trang.** Ba chỗ còn nhồi cả danh sách mã vào một URL:
+
+| Chỗ | Hậu quả thật |
+|---|---|
+| `loadReviewBundle` `.in("set_id", setIds)` | Em được giao hàng trăm bộ → **trang chủ không mở được** |
+| `sessionWrongWords` | Buổi quá hạn dồn 100 từ, sai gần hết → màn "xem lại từ sai" trắng trơn |
+| `activitySeries` | Lớp đông → biểu đồ cả lớp trống |
+
+Nay đều qua `docTheoLo`/`chiaLo`. Riêng biểu đồ còn **gộp cờ đọc-đủ** của mọi lô:
+một lô hụt là cả biểu đồ coi như chưa đủ, không được vẽ như thật.
+
 ### THỨ TỰ LÀM VIỆC (đúng thứ tự này, đừng đảo)
 
 0. Chạy `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, soi kho trước khi động vào.
