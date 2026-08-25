@@ -5,6 +5,18 @@
 > Không giải thích luật (luật nằm ở `BAT-DAU-TAI-DAY.md`), không kể lịch sử
 > (lịch sử nằm ở `BAN-GIAO-COWORK.md`).
 
+## Đọc theo thứ tự này, đừng đọc hết mọi thứ
+
+| Sắp làm gì | Đọc gì trước |
+|---|---|
+| Bất kể việc gì | **File này** (mục 8 — tra theo triệu chứng) |
+| **Đụng vào kho: chỉ mục, CHECK, cột mới, hàm SQL** | **`KHO-THAT.md` — BẮT BUỘC.** Nó nói kho thật đang chứa gì. Bỏ qua bước này là chuyện đã xảy ra: thiết kế một chỉ mục mù rồi suýt làm đứng chuỗi ngày học của tất cả các em |
+| Sửa luật học tập (bậc, lịch ôn, mốc từ mới) | `BAT-DAU-TAI-DAY.md` §4 và §7 |
+| Viết phép thử | `BAT-DAU-TAI-DAY.md` §2 và §4.9 |
+| Muốn biết vì sao chỗ này viết kỳ thế | `BAT-DAU-TAI-DAY.md` §6a — nhật ký từng cái bẫy đã dính |
+
+**Đừng đọc hết `BAT-DAU-TAI-DAY.md` (1700 dòng) rồi mới bắt đầu.** Mở đúng mục cần.
+
 ## ⚠️ LUẬT: sửa xong việc gì cũng phải cập nhật lại file này
 
 Thêm một màn mới, đổi tên một hàm, tách một khối ra chỗ khác — **cập nhật ngay
@@ -49,8 +61,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
-├── CHAY-THU-TAI-MAY.bat         bấm đúp để xem thử tại máy
-└── TAI-LIEU-CU/               ⚠️ tài liệu bản V3, phần lớn KHÔNG còn đúng
+└── CHAY-THU-TAI-MAY.bat         bấm đúp để xem thử tại máy
 ```
 
 ---

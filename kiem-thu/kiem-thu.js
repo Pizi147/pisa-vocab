@@ -10515,6 +10515,49 @@ HARD.unref && HARD.unref();
         if (!new RegExp("Nhánh " + i + " —").test(cay)) thieu.push(i);
       return thieu.length ? "thiếu phần cho nhánh " + thieu.join(", ") : true;
     });
+
+    // ---- KHO-THAT.md: bản đồ CSDL, sai là dẫn thẳng tới tai nạn ----
+    // File này sinh ra vì tôi thiết kế chỉ mục uq_phien_dang_lam mà không biết bảng
+    // study_sessions chứa hai loại dòng không phải phiên học, suýt làm đứng chuỗi
+    // ngày học của tất cả các em. Nó chỉ có ích khi ĐÚNG. Ba phép thử dưới đây canh
+    // cho nó không tụt lại phía sau kho.
+    const kho = fs.existsSync(path.join(GOC, "KHO-THAT.md")) ? doc("KHO-THAT.md") : null;
+    const sqlGoc = fs.readdirSync(GOC).filter(f => /\.sql$/.test(f))
+      .map(f => fs.readFileSync(path.join(GOC, f), "utf8")).join("\n");
+
+    check("kho thật: file KHO-THAT.md phải có mặt", () => kho ? true : "thiếu KHO-THAT.md");
+
+    check("kho thật: liệt kê ĐÚNG mọi giá trị kind của study_sessions", () => {
+      if (!kho) return "thiếu KHO-THAT.md";
+      // lấy danh sách thật từ CHECK cuối cùng trong lịch sử migration
+      const cac = [...sqlGoc.matchAll(/study_sessions_kind_check\s+check \(kind in \(([^)]*)\)/g)];
+      if (!cac.length) return "không tìm thấy CHECK kind trong file .sql nào";
+      const that = [...cac[cac.length - 1][1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
+      // ⚠️ Chỉ soi trong MỤC 1 — chỗ có bảng giải thích từng loại là gì. Soi cả file
+      // là phép thử RỖNG: chữ 'flow' còn nằm ở uq_flow_moi_ngay, ở câu văn khác...
+      // nên xoá hẳn dòng giải thích nó khỏi bảng mà phép thử vẫn xanh. Đã đo thật.
+      const m1 = kho.match(/\n## 1\.[\s\S]*?\n## 2\./);
+      if (!m1) return "KHO-THAT.md không còn mục 1 (bảng giải thích từng loại kind)";
+      const bang = m1[0].split("\n").filter(d => d.trim().startsWith("|")).join("\n");
+      const thieu = that.filter(k => !new RegExp("`" + k + "`").test(bang));
+      return thieu.length
+        ? "kho có loại " + thieu.join(", ") + " mà bảng ở mục 1 không giải thích — đúng chỗ đã gây tai nạn"
+        : true;
+    });
+
+    check("kho thật: mọi chỉ mục unique nhắc trong bản đồ đều CÓ THẬT trong file .sql", () => {
+      if (!kho) return "thiếu KHO-THAT.md";
+      const sot = [];
+      for (const m of kho.matchAll(/`(uq_[a-z_0-9]+|uniq_[a-z_0-9]+)`/g))
+        if (!new RegExp("index (if not exists )?" + m[1] + "\\b").test(sqlGoc)) sot.push(m[1]);
+      return sot.length ? "bản đồ nhắc chỉ mục không có thật: " + [...new Set(sot)].join(", ") : true;
+    });
+
+    check("kho thật: nói rõ ngày phải tính theo giờ Việt Nam, không dùng current_date", () => {
+      if (!kho) return "thiếu KHO-THAT.md";
+      return /Asia\/Ho_Chi_Minh/.test(kho) && /current_date/.test(kho)
+        ? true : "thiếu lời cảnh báo về múi giờ — đúng cái đã làm CI đỏ 25/08/2026";
+    });
   }
 
 
