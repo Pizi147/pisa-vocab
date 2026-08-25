@@ -156,7 +156,10 @@ màn hình không thấy gì lạ.
 | Chuỗi ngày học | `CHUỖI NGÀY HỌC` · `ghiNgayRanh` |
 | Mốc 45/60 từ mới mỗi tuần | `demTuMoiTuanNay` · `chuaVaoBac1` · `MOC_TU_MOI_1` |
 | Cửa vào bài tập nhắc "học đủ rồi" | `startMode` (chỉ MỘT mốc, dùng `_tuMoiTuan`) |
-| Xong phần ôn bắt buộc | `LUẬT "XONG PHẦN ÔN BẮT BUỘC"` |
+| Mục ôn xong chưa — MỘT nguồn duy nhất | `trangThaiMucOn` |
+| Xong HẲN (hiện dấu, chuyển mục, thưởng) | `xongBatBuoc` |
+| Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
+| Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
 
 Bên phía kho, theo đúng thứ tự:
