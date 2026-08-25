@@ -637,6 +637,15 @@ Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng 
   thì mọi commit đẩy lên sau đó không thuộc PR nào cả, phải mở PR mới.
 - Ưu tiên **gọn gàng, ít cú bấm**. PG nhiều lần yêu cầu bỏ những thứ thừa
   (nút gập/mở khi chỉ xem 1 mục, badge lặp thông tin, v.v.).
+- **Bẻ code thì CHỈ chạy bộ liên quan, đừng chạy cả ba.** (PG chốt 25/08/2026 vì
+  chậm quá.) Bộ SQL dựng lại một PostgreSQL mới và chạy lại cả 20 file migration
+  mỗi lần — khoảng 1,5 phút một lượt. Bẻ 4 chỗ mà lần nào cũng chạy đủ ba bộ là
+  mất gần 20 phút cho một việc nhỏ.
+
+  Cách làm: bẻ chỗ nào thì chạy đúng bộ soi chỗ đó —
+  `node kiem-thu/kiem-thu.js` cho code web, `REQUIRE_SQL=1 node kiem-thu/kiem-thu-sql.js`
+  cho phần kho, `REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js` cho giao diện.
+  **Chạy đủ ba bộ đúng một lần cuối**, trước khi đẩy. Không bỏ lần cuối đó.
 
 ---
 
