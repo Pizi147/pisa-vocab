@@ -1274,30 +1274,44 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
 
   // 1) đang có lượt dở của ĐÚNG dạng này → tiếp tục
   if (ms.inProgress) {
+    // ⚠️ KÉO PHIÊN VỀ NGÀY HÔM NAY — LUÔN LUÔN, KHÔNG CHỈ KHI CÓ ẢNH CHỤP MỤC ÔN.
+    //
+    // Chuyện thật: em làm bài tập tối qua, còn dở, đi ngủ. Sáng nay mở lại làm
+    // nốt. Lượt bài tập đang dở KHÔNG tự huỷ qua đêm (chủ ý của PG) — nhưng nếu
+    // phiên vẫn mang ngày HÔM QUA thì:
+    //   • getModeStatuses đếm "đã làm mấy lượt HÔM NAY" theo session_date, nên
+    //     lượt em vừa làm xong sáng nay KHÔNG được tính vào hôm nay. Em còn
+    //     nguyên 3 lượt của hôm nay → thành 4 lượt thật;
+    //   • loadDueBuckets chỉ đọc ảnh chụp mục ôn của phiên có ngày HÔM NAY, nên
+    //     tải lại trang là danh sách ôn đổi khác hẳn.
+    // Em làm lượt này hôm nay thì nó là lượt của hôm nay.
+    //
+    // ⚠️ Bản cũ kéo ngày NẰM BÊN TRONG nhánh ghi ảnh chụp, nên phiên qua đêm mà
+    // không kèm ảnh chụp thì giữ nguyên ngày cũ — đúng cảnh hay gặp nhất.
+    const ngay = todayStr();
+    const doi = {};
+    if (ms.inProgress.session_date !== ngay) doi.session_date = ngay;
     // Phiên cũ chưa mang ảnh chụp mục ôn thì bổ sung, GIỮ NGUYÊN các trường khác
     // trong state (outOfQ, marks...). Ghi đè cả state là mất chúng.
+    let stateMoi = null;
     if (anhMucOn && Object.keys(anhMucOn).length
         && !ms.inProgress.state?.review_bucket_snapshot) {
-      const stateMoi = { ...(ms.inProgress.state || {}), review_bucket_snapshot: anhMucOn };
-      // ⚠️ PHẢI KÉO session_date VỀ HÔM NAY khi phiên dở là của ngày cũ.
-      //
-      // Lượt bài tập đang dở KHÔNG tự huỷ, kể cả ngày cũ (xem getModeStatuses) —
-      // đó là chủ ý. Nhưng loadDueBuckets chỉ đọc ảnh chụp của phiên có
-      // session_date = HÔM NAY. Ghi ảnh chụp vào một phiên mang ngày hôm kia là
-      // ghi thành công rồi không ai đọc: em học bài tập xong, tải lại trang, danh
-      // sách ôn đổi khác hẳn. Em làm lượt này hôm nay thì nó là lượt của hôm nay.
-      const ngay = todayStr();
-      const doi = { state: stateMoi };
-      if (ms.inProgress.session_date !== ngay) doi.session_date = ngay;
+      stateMoi = { ...(ms.inProgress.state || {}), review_bucket_snapshot: anhMucOn };
+      doi.state = stateMoi;
+    }
+    if (Object.keys(doi).length) {
       const { error } = await sb.from("study_sessions")
         .update(doi).eq("id", ms.inProgress.id);
       if (error) {
-        console.warn("Không lưu được ảnh chụp mục ôn vào phiên đang dở —", error.message);
+        console.warn("Không kéo được phiên bài tập về ngày hôm nay —", error.message);
         // Vẫn CHO EM HỌC TIẾP (chặn mềm), nhưng phải nói ra: tải lại trang thì
         // danh sách ôn có thể đổi vì ảnh chụp chưa được cất.
         _canhBaoAnhMucOn = "Chưa lưu được mốc bài ôn hôm nay — em cứ học tiếp bình thường, "
           + "nhưng nếu tải lại trang thì danh sách ôn tập có thể đổi.";
-      } else { ms.inProgress.state = stateMoi; Object.assign(ms.inProgress, doi); }
+      } else {
+        if (stateMoi) ms.inProgress.state = stateMoi;
+        Object.assign(ms.inProgress, doi);
+      }
     }
     return { session: ms.inProgress, resumed: true };
   }

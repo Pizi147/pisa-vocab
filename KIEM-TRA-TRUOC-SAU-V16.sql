@@ -93,6 +93,25 @@ begin
   insert into soi_v16 values (6, '6. Lượt bài tập/flashcard dở quá 30 ngày',
     case when n = 0 then '✓ không có'
          else n || ' lượt — không phải lỗi, chỉ là em bỏ dở lâu rồi' end, null);
+  -- ---- 7. PHIÊN LẪN LỘN: vừa có dòng cũ vừa có dòng mới ----
+  -- Em bắt đầu buổi trên máy còn giữ bản web CŨ (ghi không có số thứ tự ô), rồi
+  -- làm tiếp trên máy có bản MỚI. Hàm của V15 bỏ qua toàn bộ dòng cũ nên buổi
+  -- không bao giờ đóng. V16 sửa chỗ này — mục dưới đếm xem còn bao nhiêu buổi thế.
+  --
+  -- ⚠️ Đọc cột item_index qua to_jsonb: viết thẳng tên cột thì kho chưa chạy V15
+  -- sẽ báo lỗi ngay lúc ĐỌC câu lệnh và cả file chết từ đó.
+  select count(*) into n from (
+    select a.session_id
+      from question_attempts a
+     where a.session_id is not null
+     group by a.session_id
+    having count(*) filter (where (to_jsonb(a)->>'item_index') is not null) > 0
+       and count(*) filter (where (to_jsonb(a)->>'item_index') is null) > 0
+  ) x;
+  insert into soi_v16 values (7, '7. Buổi có CẢ dòng cũ lẫn dòng mới',
+    case when n = 0 then '✓ không có'
+         else n || ' buổi — trước V16 những buổi này không bao giờ đóng được. '
+              || 'Chạy V16 xong là chúng tự đóng đúng lúc, không mất dòng nào.' end, null);
 end $$;
 
 select muc      as "MỤC",

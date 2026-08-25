@@ -591,6 +591,8 @@ function loadPage(file) {
     beforeParse(win) {
       win.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
       win.DB_PHIEN = DB_PHIEN;
+      // Cho phép phép thử dựng sẵn một phiên trong kho giả (vd phiên dở của ngày cũ).
+      win.DB_THEM_PHIEN = (s) => { DB.study_sessions.push(s); return s; };
       win.supabase = { createClient: () => sbMock };
       win.scrollTo = () => {};
       win.speechSynthesis = { cancel() {}, speak() {}, getVoices: () => [{ lang: "en-US", name: "Test" }] };
@@ -6631,6 +6633,40 @@ HARD.unref && HARD.unref();
     return (o.xong && o.chuoi) ? true : "mở lượt phụ là mất phần bắt buộc — ra " + r;
   });
 
+  await check("bài tập qua ĐÊM: mở lại sáng sau thì phiên về ngày hôm nay", async () => {
+    // Chuyện thật: em làm bài tập tối qua, còn dở, đi ngủ. Sáng nay mở lại làm nốt.
+    // Lượt dở KHÔNG tự huỷ qua đêm (chủ ý của PG) — nhưng nếu phiên vẫn mang ngày
+    // HÔM QUA thì lượt em vừa làm xong sáng nay không được tính vào hôm nay, em còn
+    // nguyên 3 lượt của hôm nay → thành 4 lượt thật. Và ảnh chụp mục ôn ghi vào
+    // phiên ngày cũ thì không ai đọc, tải lại trang là danh sách ôn đổi khác hẳn.
+    //
+    // ⚠️ Thử KHÔNG kèm ảnh chụp mục ôn — đúng cảnh hay gặp nhất, và đúng chỗ bản cũ
+    // bỏ sót (nó kéo ngày nằm bên trong nhánh ghi ảnh chụp).
+    const truoc = DB.study_sessions.length;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const hqua = ngayVN(new Date(Date.now() - 86400000));
+        const s = { id: "sQD", student_id: "s1", set_id: "set1", kind: "exercise",
+                    mode: "meaning_mc", round_no: 1, question_order: [{ word_id: "w1" }],
+                    current_index: 0, status: "in_progress", state: {}, session_date: hqua,
+                    created_at: new Date().toISOString() };
+        DB_THEM_PHIEN(s);
+        const goc = window.getModeStatuses;
+        window.getModeStatuses = async () => ({ meaning_mc: { inProgress: s, completedToday: 0, completedTotal: 0 } });
+        try {
+          const res = await startExerciseSession("s1", "set1", "meaning_mc", null);
+          return JSON.stringify({ resumed: !!res.resumed, ngayPhien: DB_PHIEN("sQD").session_date,
+                                  homNay: todayStr(), hqua });
+        } finally { window.getModeStatuses = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.resumed) return "không làm tiếp lượt dở — bỏ rơi bài em đang làm";
+      if (o.ngayPhien === o.hqua)
+        return "phiên vẫn mang ngày hôm qua — lượt sáng nay không tính vào hôm nay, em được 4 lượt";
+      return o.ngayPhien === o.homNay ? true : `ngày phiên ra ${o.ngayPhien}, đáng lẽ ${o.homNay}`;
+    } finally { DB.study_sessions.length = truoc; }
+  });
+
   check("mục HÔM NAY không bao giờ sinh lượt thứ 4", () => {
     // Ngoại lệ "còn từ chưa hề được hỏi" cho em học tiếp sau lượt 3 — đúng, vì lỗi
     // nằm ở nội dung chứ không ở em. Nhưng nó KHÔNG được sinh lượt 4: luật đã chốt
@@ -8080,7 +8116,9 @@ HARD.unref && HARD.unref();
       if (m[0].includes(cam)) return `hàm chụp ảnh có dính "${cam}" — nó chỉ được dựng bảng, không ghi gì`;
     // ảnh chụp phải nằm trong state của phiên BÀI TẬP, không tạo bảng mới
     if (!/review_bucket_snapshot/.test(eng)) return "không lưu ảnh chụp vào state";
-    const st = eng.match(/const stateMoi = \{[^\n]*/);
+    // (khai báo có thể là `const stateMoi = {` hoặc `stateMoi = {` — ý nghĩa canh
+    // vẫn là: TRỘN vào state đang có, không ghi đè)
+    const st = eng.match(/stateMoi = \{[^\n]*/);
     if (!st || !/\.\.\.\(ms\.inProgress\.state \|\| \{\}\)/.test(st[0]))
       return "cập nhật state của phiên đang dở mà GHI ĐÈ — mất các trường khác đang có";
     // chỉ chụp khi em bỏ qua nhắc nhở
