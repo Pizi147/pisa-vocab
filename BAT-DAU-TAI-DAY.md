@@ -1098,6 +1098,43 @@ nhận), và ghi bậc (`upsert` theo một khoá nên chạy mấy lần cũng 
 chính kho canh nên hai máy offline đều tưởng mình là đầu; và nhập hàng loạt bên
 thầy/cô lúc offline rất dễ nhân đôi hoặc ghi vào bộ đã bị xoá.
 
+### 6a-3decies. V16 — MỘT HOẠT ĐỘNG CHỈ CÓ MỘT PHIÊN ĐANG CHẠY (25/08/2026)
+
+`V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql`. **File SQL duy nhất còn phải chạy.**
+
+⚠️ **Repo có file V16 KHÔNG có nghĩa kho đã chạy V16.** Hỏi kho bằng
+`select phien_ban_ghi_luot();` — ra 16 mới là đã chạy.
+
+| V16 sửa gì | Chuyện thật nó ngăn |
+|---|---|
+| Cả **ba loại** phiên (ôn · bài tập · flashcard) đi qua một hàm lấy-hoặc-tạo có khoá | Trước đây chỉ buổi ôn đi qua hàm; bài tập và flashcard ĐỌC xem có phiên dở không rồi mới CHÈN. Hai tab cùng đọc thấy "chưa có" là cùng chèn → em làm bài ở tab này, tab kia đếm sang phiên khác, kết quả chia đôi |
+| Hàm chỉ trả về phiên **đang chạy** | Hàm V15 tìm phiên mà KHÔNG hỏi trạng thái, nên trả về cả buổi ĐÃ XONG — em bị ném vào giữa một lượt đã hoàn thành, làm lại từ chỗ cũ, lượt đó không tính vào đâu |
+| Không hỏi `round_no` lúc tìm | Luật thật là "mỗi hoạt động một phiên đang chạy", không phải "mỗi lượt một phiên". Một tab đọc kịp số lượt mới là V15 đẻ phiên thứ hai trong khi lượt 1 còn dở |
+| `cap_nhat_tien_do_phien_v16`: chỉ số chỉ TIẾN, phiên đã đóng không nhận lệnh, `state` được TRỘN | Tab cũ gửi lệnh muộn kéo em về thẻ cũ; và `saveFlashcardState` ghi `status` lấy từ bản trong máy nên một buổi ĐÃ XONG bị lật về "đang làm dở" — chuỗi ngày học đứt dù em đã học đủ |
+| Khoá "đang mở" ở giao diện (`moMotLan`) | Bấm hai nhát liền tay là hai lời gọi cùng chạy. Khoá dưới kho chặn được hai PHIÊN nhưng vẫn tốn hai vòng mạng và vẽ chồng màn hình |
+
+⚠️ **NGÀY là tuỳ chọn, và điều đó có chủ ý.** Buổi ÔN bó theo ngày (danh sách ôn
+đổi mỗi ngày, buổi dở của hôm qua không được làm tiếp). Lượt BÀI TẬP và FLASHCARD
+thì KHÔNG — lượt đang dở không tự huỷ qua đêm. Truyền nhầm ngày cho hai loại sau
+là mỗi sáng lại đẻ phiên mới, bỏ rơi bài em đang làm dở.
+
+⚠️ **Khoá giao diện PHẢI mở lại trong `finally`.** Quên là em bấm hỏng một lần rồi
+KẸT LUÔN, không vào học được cho tới khi tải lại trang — nặng hơn chính lỗi nó sửa.
+Có phép thử canh riêng chuyện này.
+
+⚠️ **Mọi nút phải gọi ba CỬA có khoá** (`moMucOn` · `moBaiTap` · `moTheGhiNho`),
+không gọi thẳng `startReviewUI` / `startMode` / `openFlashcard`. Hàm bên trong giữ
+nguyên tên cũ để các phép thử canh luật vẫn soi đúng chỗ.
+
+⚠️ **V16 TỰ DỪNG nếu kho chưa có V15**, không cài nửa chừng. Thứ tự phải chạy:
+V13 → V14 → V15 → V16.
+
+⚠️ **Một cái bẫy đã dính khi viết phép thử V16:** KT19 tạo phiên V16 trước rồi mới
+hỏi hàm V15. Lúc đó có hai dòng cùng khoá, mà hai dòng sinh trong CÙNG một giao dịch
+thì `created_at` giống hệt nhau — hàm rơi vào phân xử bằng mã UUID ngẫu nhiên, phép
+thử xanh/đỏ luân phiên. Đúng cái bẫy "đừng dựa vào thứ tự UUID" mà V16 sinh ra để
+chặn. Sửa bằng cách hỏi V15 TRƯỚC, lúc kho mới có một dòng.
+
 ### 6a-3septies. PHÉP THỬ SQL TỪNG RỖNG SUỐT TỪ V13 (sửa 24/08/2026)
 
 Các file `kiem-thu-sql*.sql` báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa

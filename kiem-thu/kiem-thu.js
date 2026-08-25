@@ -10413,27 +10413,109 @@ HARD.unref && HARD.unref();
         return o.st && o.st.bucket === "today" ? true : "tạo buổi xong mất state";
       }));
 
-    check("V15: mở mục ôn phải ĐI QUA hàm lấy-hoặc-tạo, không chèn thẳng", () => {
+    check("V16: CẢ BA loại phiên phải ĐI QUA hàm lấy-hoặc-tạo, không chèn thẳng", () => {
       // ⚠️ ĐỌC CHO ĐÚNG PHÉP THỬ NÀY LÀM GÌ.
-      // Mục "hai tab" ở trên gọi thẳng hàm RPC nên nó chứng minh HÀM chạy đúng,
-      // KHÔNG chứng minh web có gọi nó (đã đo thật: tắt hẳn nhánh gọi hàm trong
-      // _taoPhienOn mà mục kia vẫn xanh). Mục này bịt đúng khe đó bằng cách soi
-      // mã: nhánh gọi hàm phải còn, và phải đứng TRƯỚC lệnh chèn thẳng.
+      // Mục "hai tab chạy cùng lúc" bên kiem-thu-sql.js gọi thẳng hàm RPC nên nó
+      // chứng minh HÀM chạy đúng, KHÔNG chứng minh web có gọi nó (đã đo thật: tắt
+      // hẳn nhánh gọi hàm mà mục kia vẫn xanh). Mục này bịt đúng khe đó.
       //
-      // Phần nguyên tử thật sự — hai lượt gọi CHẠY CÙNG LÚC — được đo trên
-      // Postgres thật ở kiem-thu-sql.js, mục "hai tab CHẠY CÙNG LÚC".
+      // Từ V16: cả ba loại hoạt động (buổi ôn · bài tập trong bộ · flashcard) đều
+      // phải đi qua layHoacTaoPhien. Trước đây chỉ buổi ôn đi qua hàm, còn hai
+      // loại kia CHÈN THẲNG theo kiểu đọc-rồi-mới-chèn — hai tab là hai phiên.
       const t = S.src.replace(/^\s*\/\/.*$/gm, "");
-      const m = t.match(/async function _taoPhienOn\([\s\S]*?\n\}/);
-      if (!m) return "không đọc được _taoPhienOn";
-      const iRpc = m[0].indexOf('sb.rpc("lay_hoac_tao_phien_v15"');
-      const iIns = m[0].indexOf('from("study_sessions").insert');
-      if (iRpc < 0) return "không còn gọi lay_hoac_tao_phien_v15 — quay lại chèn thẳng, hai tab thành hai buổi";
-      if (!/_coHamTaoPhien !== false/.test(m[0]))
-        return "gọi hàm nhưng không có cờ dò — máy chủ chưa chạy V15 là mỗi lượt lại thử lại";
-      if (iIns >= 0 && iIns < iRpc)
-        return "lệnh chèn thẳng đứng TRƯỚC lời gọi hàm — nhánh nguyên tử không bao giờ chạy tới";
-      if (!/p_state:/.test(m[0]))
-        return "không gửi p_state — mất bucket/retry/từ thiếu nội dung khi tải lại trang";
+      for (const ten of ["_taoPhienOn", "startExerciseSession", "startFlashcardSession"]) {
+        const m = t.match(new RegExp("async function " + ten + "\\([\\s\\S]*?\\n\\}"));
+        if (!m) return "không đọc được " + ten;
+        const iGoi = m[0].indexOf("layHoacTaoPhien(");
+        const iIns = m[0].indexOf('from("study_sessions").insert');
+        if (iGoi < 0) return ten + " không gọi layHoacTaoPhien — chèn thẳng, hai tab thành hai phiên";
+        if (iIns >= 0 && iIns < iGoi)
+          return ten + ": lệnh chèn thẳng đứng TRƯỚC lời gọi hàm — nhánh nguyên tử không bao giờ chạy tới";
+      }
+      // Chính hàm chung phải gọi RPC V16, có cờ dò, và gửi p_state (mất p_state là
+      // mất bucket/retry/từ thiếu nội dung/ảnh chụp mục ôn khi tải lại trang).
+      const h = t.match(/async function layHoacTaoPhien\([\s\S]*?\n\}/);
+      if (!h) return "không đọc được layHoacTaoPhien";
+      if (!/sb\.rpc\("lay_hoac_tao_phien_v16"/.test(h[0]))
+        return "hàm chung không gọi lay_hoac_tao_phien_v16";
+      if (!/_coHamPhienV16 !== false/.test(h[0]))
+        return "gọi hàm nhưng không có cờ dò — máy chủ chưa chạy V16 là mỗi lượt lại thử lại";
+      if (!/p_state:/.test(h[0])) return "không gửi p_state";
+      // ⚠️ Buổi ÔN phải bó theo ngày; bài tập và flashcard thì KHÔNG (lượt đang dở
+      // không tự huỷ qua đêm). Gửi nhầm là mỗi sáng đẻ phiên mới, bỏ rơi bài em làm dở.
+      const on = t.match(/async function _taoPhienOn\([\s\S]*?\n\}/)[0];
+      if (!/ngay:\s*todayStr\(\)/.test(on)) return "_taoPhienOn không bó buổi ôn theo ngày";
+      for (const ten of ["startExerciseSession", "startFlashcardSession"]) {
+        const m = t.match(new RegExp("async function " + ten + "\\([\\s\\S]*?\\n\\}"))[0];
+        const goi = m.slice(m.indexOf("layHoacTaoPhien("));
+        if (/ngay:/.test(goi.slice(0, goi.indexOf("})") + 2)))
+          return ten + " bó theo ngày — mỗi sáng lại đẻ phiên mới, bỏ rơi bài đang làm dở";
+      }
+      return true;
+    });
+
+    await check("V16: bấm HAI LẦN liền tay chỉ chạy MỘT lần", async () => {
+      // Phép thử HÀNH VI, không soi mã: gọi cửa vào hai lần mà KHÔNG chờ lần đầu
+      // xong — đúng cảnh em bấm hai nhát liên tiếp.
+      const r = await S.win.eval(`(async function(){
+        const goc = window.startMode;
+        let dangChay = 0, tongChay = 0;
+        window.startMode = async () => {
+          tongChay++; dangChay++;
+          await new Promise(r => setTimeout(r, 30));
+          dangChay--;
+        };
+        try {
+          // KHÔNG await lần đầu — hai lời gọi chồng lên nhau, đúng như bấm hai nhát
+          const a = moBaiTap("mcq"), b = moBaiTap("mcq");
+          await Promise.all([a, b]);
+          return tongChay;
+        } finally { window.startMode = goc; }
+      })()`);
+      if (r !== 1) return `chạy ${r} lần — bấm hai nhát mở hai phiên`;
+      // ⚠️ Và phải MỞ LẠI được: bấm lần nữa sau khi xong thì vẫn vào học được.
+      // Quên mở khoá là em bấm hỏng một lần rồi kẹt luôn tới khi tải lại trang.
+      const r2 = await S.win.eval(`(async function(){
+        const goc = window.startMode;
+        let n = 0;
+        window.startMode = async () => { n++; };
+        try { await moBaiTap("mcq"); await moBaiTap("mcq"); return n; }
+        finally { window.startMode = goc; }
+      })()`);
+      return r2 === 2 ? true : `sau khi xong, bấm lại chỉ chạy ${r2} lần — khoá không được mở lại, em kẹt luôn`;
+    });
+
+    check("V16: mọi nút mở hoạt động đều đi qua cửa có khoá", () => {
+      // Một nút gọi tắt vào hàm bên trong là bấm hai lần lại mở hai phiên.
+      const hs = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+      const sot = [];
+      for (const [ten, cua] of [["startMode", "moBaiTap"], ["openFlashcard", "moTheGhiNho"],
+                                ["startReviewUI", "moMucOn"]]) {
+        if (new RegExp('onclick="' + ten + '\\(').test(hs)) sot.push(`${ten} (phải là ${cua})`);
+      }
+      if (sot.length) return "nút gọi tắt, bỏ qua khoá: " + sot.join(", ");
+      // và ba cửa phải THẬT SỰ dùng khoá
+      for (const cua of ["moMucOn", "moBaiTap", "moTheGhiNho"]) {
+        const m = hs.match(new RegExp("async function " + cua + "\\([^)]*\\)\\s*\\{[^\\n]*"));
+        if (!m) return "không đọc được cửa " + cua;
+        if (!/moMotLan\(/.test(m[0])) return cua + " không dùng moMotLan — cửa này không có khoá";
+      }
+      return true;
+    });
+
+    check("V16: lưu tiến độ flashcard phải đi qua hàm chỉ-đi-một-chiều", () => {
+      // Bản cũ ghi bằng .eq("id", …) trần: tab cũ kéo em về thẻ cũ, và phiên đã
+      // xong bị lật ngược về "đang làm dở".
+      const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+      const m = t.match(/async function saveFlashcardState\([\s\S]*?\n\}/);
+      if (!m) return "không đọc được saveFlashcardState";
+      const iGoi = m[0].indexOf("ghiTienDoPhien(");
+      const iUpd = m[0].indexOf('from("study_sessions").update');
+      if (iGoi < 0) return "không gọi ghiTienDoPhien — tab cũ vẫn kéo lùi được tiến độ";
+      if (iUpd >= 0 && iUpd < iGoi) return "đường cũ đứng TRƯỚC — nhánh an toàn không bao giờ chạy tới";
+      // Phải THEO dòng kho trả về, không tự đặt trạng thái trong máy.
+      if (!/session\.status\s*=\s*ra\.status/.test(m[0]))
+        return "không theo trạng thái kho trả về — tab cũ vẫn nói dối được";
       return true;
     });
 

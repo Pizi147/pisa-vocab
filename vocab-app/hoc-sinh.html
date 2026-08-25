@@ -851,7 +851,7 @@
       // quá hạn 1 ngày — hai màn hình bảo em làm hai việc khác nhau.
       const gapNhat = mucBatBuocTiepTheo(bk, status) || thuTu.find(k => conLaiCua(k) > 0);
       document.getElementById("rh-tong").innerHTML = gapNhat
-        ? `<button class="cta-main ${BUCKET_META[gapNhat].cls}" onclick="startReviewUI('${gapNhat}')">
+        ? `<button class="cta-main ${BUCKET_META[gapNhat].cls}" onclick="moMucOn('${gapNhat}')">
              <span class="c-ico">${status.inProg[gapNhat] ? "▶" : "✏️"}</span>
              <span class="c-txt"><b>${status.inProg[gapNhat] ? "Làm tiếp bài đang dở" : `Ôn tất cả — ${tongConLai} từ`}${
                uocPhutTong ? ` · ${uocPhutTong}` : ""}</b>
@@ -894,10 +894,10 @@
           return s ? ` · ${s}` : "";
         };
         let nutChinh;
-        if (ip) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">▶ Làm tiếp — còn ${conLai} câu${phutCua(conLai)}</button>`;
-        else if (!doneN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">✏️ Làm bài — ${w.length} từ${phutCua(w.length * CAU_MOI_TU)}</button>`;
+        if (ip) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">▶ Làm tiếp — còn ${conLai} câu${phutCua(conLai)}</button>`;
+        else if (!doneN) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">✏️ Làm bài — ${w.length} từ${phutCua(w.length * CAU_MOI_TU)}</button>`;
         else if (maxed) nutChinh = `<button class="rh-nut" disabled data-tip="Mỗi mục làm tối đa ${REVIEW_MAX_ROUNDS} lượt/ngày">✅ Hết lượt hôm nay</button>`;
-        else if (wrongN) nutChinh = `<button class="btn-green rh-nut" onclick="startReviewUI('${k}')">↺ Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
+        else if (wrongN) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">↺ Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
         else nutChinh = `<button class="rh-nut" disabled>✅ Đã đúng hết</button>`;
 
         const o = (val, lab, sub, cls) =>
@@ -1130,6 +1130,30 @@
     // Em vẫn KHÔNG mất gì: từ quá hạn vẫn tự nổi lên đầu buổi ôn kế tiếp
     // (xepHangOnTap xếp theo số ngày quá hạn giảm dần), chỉ là em không tự dời lịch.
 
+    // ============================================================
+    // KHOÁ "ĐANG MỞ MỘT HOẠT ĐỘNG" — CHỐNG BẤM HAI LẦN
+    // ============================================================
+    // Em bấm hai lần liền tay, hoặc mạng chậm nên bấm lại, thì hai lời gọi cùng
+    // chạy. Khoá dưới kho (V16) chặn được HAI PHIÊN, nhưng vẫn tốn hai vòng mạng
+    // và màn hình có thể vẽ chồng lên nhau. Khoá này chặn ngay từ lần bấm thứ hai.
+    //
+    // ⚠️ PHẢI MỞ LẠI TRONG `finally`. Quên là em bấm hỏng một lần rồi KẸT LUÔN,
+    // không vào học được nữa cho tới khi tải lại trang — nặng hơn chính lỗi nó sửa.
+    const _dangMo = new Set();
+    async function moMotLan(khoa, viec) {
+      if (_dangMo.has(khoa)) return undefined;      // lần bấm thứ hai: bỏ qua
+      _dangMo.add(khoa);
+      try { return await viec(); }
+      finally { _dangMo.delete(khoa); }
+    }
+
+    // ⚠️ MỌI NÚT trên màn hình phải gọi BA CỬA NÀY, không gọi thẳng hàm bên trong.
+    // Đây là chỗ duy nhất giữ khoá; gọi tắt qua nó là bấm hai lần lại mở hai phiên.
+    // (Hàm bên trong giữ nguyên tên cũ để các phép thử canh luật vẫn soi đúng chỗ.)
+    async function moMucOn(bucketKey)  { return moMotLan("on:"  + (bucketKey || "today"),      () => startReviewUI(bucketKey)); }
+    async function moBaiTap(mode)      { return moMotLan("bai:" + curSetId + ":" + mode,        () => startMode(mode)); }
+    async function moTheGhiNho(mode)   { return moMotLan("the:" + curSetId + ":" + mode,        () => openFlashcard(mode)); }
+
     // ---------------- ÔN TẬP (theo mục) ----------------
     async function startReviewUI(bucketKey) {
       bucketKey = bucketKey || "today";
@@ -1154,7 +1178,7 @@
               <h2>📋 Còn việc phải làm trước</h2>
               <p class="muted">${res.lyDo}. Làm theo đúng thứ tự thì từ quá hạn lâu nhất
                 được cứu trước — đó là những từ em sắp quên hẳn.</p>
-              <button class="btn-green" onclick="startReviewUI('${res.chan}')">${m2 ? m2.ico + " " + m2.title : "Làm mục đó"} →</button>
+              <button class="btn-green" onclick="moMucOn('${res.chan}')">${m2 ? m2.ico + " " + m2.title : "Làm mục đó"} →</button>
               <button class="btn-ghost" onclick="showReviewHub()">← Về Ôn tập</button></div>`;
           return;
         }
@@ -1214,7 +1238,7 @@
              ĐÃ BỎ ô "Chỉ hiện từ còn yếu": ô chỉ số "Từ còn yếu" ngay trên đã nói
              con số đó rồi, còn lọc bớt danh sách chỉ khiến em tưởng mất từ. -->
         <div class="hai-nut-lon" style="margin-top:6px">
-          <button class="btn-green" onclick="startReviewUI('${curReviewBucket}')">✏️ Làm bài mục này</button>
+          <button class="btn-green" onclick="moMucOn('${curReviewBucket}')">✏️ Làm bài mục này</button>
           <button class="btn-ghost" onclick="openReviewFlashcards('${curReviewBucket}')">🃏 Flashcard mục này</button>
         </div>`;
       renderReviewList();
@@ -1495,7 +1519,7 @@
         }
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
-        return `<button class="mode-card${UU_TIEN.includes(k) ? " primary" : ""}${locked ? " locked" : ""}" onclick="startMode('${k}')">
+        return `<button class="mode-card${UU_TIEN.includes(k) ? " primary" : ""}${locked ? " locked" : ""}" onclick="moBaiTap('${k}')">
           <span class="m-ico">${m.icon}</span>
           <span class="m-name">${esc(m.label)}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
@@ -1851,7 +1875,7 @@
           const status = ms.inProgress
             ? `<span class="badge orange">⏸ đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
             : `<span class="badge">đã xem ${ms.completedTotal} lượt</span>`;
-          return `<button class="mode-card primary" onclick="openFlashcard('${k}')">
+          return `<button class="mode-card primary" onclick="moTheGhiNho('${k}')">
             <span class="m-ico">${m.icon}</span>
             <span class="m-name">${esc(m.label)}</span>
             <span class="m-desc">${esc(m.desc || "")}</span>
@@ -2542,11 +2566,11 @@
       if (def.limited) {
         const canRetry = (r.wrong + r.skipped) > 0 && ms.completedToday < cfg.max_rounds_per_day;
         nextBtn = canRetry
-          ? `<button class="btn-green" onclick="startMode(curSession.mode)">Làm lượt tiếp (chỉ câu sai/bỏ qua) — lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</button>`
+          ? `<button class="btn-green" onclick="moBaiTap(curSession.mode)">Làm lượt tiếp (chỉ câu sai/bỏ qua) — lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</button>`
           : (r.wrong + r.skipped) > 0
             ? `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn giáo viên cấp thêm lượt.</p>` : "";
       } else {
-        nextBtn = `<button class="btn-green" onclick="startMode(curSession.mode)">Bắt đầu lượt mới (xáo trộn lại toàn bộ từ)</button>`;
+        nextBtn = `<button class="btn-green" onclick="moBaiTap(curSession.mode)">Bắt đầu lượt mới (xáo trộn lại toàn bộ từ)</button>`;
       }
       document.getElementById("session-area").innerHTML = `
         <div class="card" style="text-align:center;padding:36px">
@@ -2609,7 +2633,7 @@
       const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
       const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
       const retryBtn = (wrongN && roundsLeft > 0)
-        ? `<button class="btn-green" onclick="startReviewUI('${bucketKey}')">↺ Làm lại ${wrongN} từ sai (còn ${roundsLeft} lượt)</button>`
+        ? `<button class="btn-green" onclick="moMucOn('${bucketKey}')">↺ Làm lại ${wrongN} từ sai (còn ${roundsLeft} lượt)</button>`
         : "";
       const msg = !wrongN
         ? "Em trả lời đúng hết rồi — quá tốt 👏"
