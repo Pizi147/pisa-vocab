@@ -134,6 +134,14 @@ function cotChuaCo(table, row) {
     return "idem_key";
   return null;
 }
+// Cột chỉ có SAU migration, giả lập phía ĐỌC: select cột chưa có thì PostgREST
+// thật trả 42703. Nhờ vậy phần đọc lịch sử ôn tự lùi được (docLichSuOn) mới có
+// chỗ thử. sense_id trên question_attempts ← V15.
+function cotDocChuaCo(table, cols) {
+  if (table === "question_attempts" && RPC_VER < 15 && String(cols || "").includes("sense_id"))
+    return { code: "42703", message: "column question_attempts.sense_id does not exist" };
+  return null;
+}
 // ⚠️ `bo: n` = CHO QUA n lượt ghi đầu rồi mới hỏng.
 //
 // Cần để dựng đúng những cảnh chỉ xảy ra ở lượt ghi THỨ HAI. Ví dụ: lượt đầu ngày
@@ -354,7 +362,7 @@ function makeQuery(table) {
       // trả rỗng — trả rỗng là chính cái nhầm lẫn mà các phép thử đang đi tìm.
       const loiTiem = this._pending
         ? (hongKhi(table, this._pending.kind) ? LOI_GHI[table] : null)
-        : (this._dupErr ? null : LOI_DOC[table]);
+        : (this._dupErr ? null : (LOI_DOC[table] || cotDocChuaCo(table, this._cols)));
       if (loiTiem) { this._pending = null; return Promise.resolve({ data: null, count: null, error: loiTiem }).then(res); }
       this._flush();                 // giờ mới thực sự ghi, sau khi đã lọc xong
       const c = this._cols;
@@ -3868,6 +3876,83 @@ HARD.unref && HARD.unref();
       if (!/napCauHoiChoTu\(/.test(m[0])) thieu.push(ten);
     }
     return thieu.length ? "thiếu gọi napCauHoiChoTu ở: " + thieu.join(", ") : true;
+  });
+
+  // ============================================================
+  // XOAY VÒNG NGHĨA (§4.5c) — chonNghiaXoayVong
+  // ============================================================
+  // Từ đa nghĩa mỗi lần ôn chỉ hỏi 1 nghĩa. Phải xoay để lâu dài gặp đủ, và phải
+  // XÁC ĐỊNH (không random) để không bỏ quên nghĩa nào. attack (w4): d4 danh từ
+  // "cuộc tấn công", d5 động từ "tấn công, công kích" — LÕI KHÁC nhau nên là hai
+  // nhóm xoay riêng.
+  const layW4 = `(await fetchAllStrict(() => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").eq("id", "w4").order("id")))[0]`;
+  check("chưa hỏi nghĩa nào → chọn nghĩa đầu (theo thứ tự), KHÔNG bốc ngẫu nhiên", async () => {
+    const r = await S.win.eval(`(async function(){
+      const w = ${layW4}; w._senseSeen = {};
+      const a = chonNghiaXoayVong(w, "def"), b = chonNghiaXoayVong(w, "def");
+      return JSON.stringify({ a: a && a.sense_id, b: b && b.sense_id });
+    })()`);
+    const o = JSON.parse(r);
+    // d4 sort_order 0 → luôn ra d4; gọi hai lần y hệt = xác định
+    return o.a === "d4" && o.b === "d4" ? true : "ra " + r + " (phải d4/d4)";
+  });
+  check("đã hỏi nghĩa 1 → lần sau ưu tiên nghĩa CHƯA gặp", async () => {
+    const r = await S.win.eval(`(async function(){
+      const w = ${layW4};
+      w._senseSeen = { d4: "2026-08-24T10:00:00.000Z" };   // vừa hỏi nghĩa danh từ
+      const se = chonNghiaXoayVong(w, "def");
+      return se && se.sense_id;
+    })()`);
+    return r === "d5" ? true : "ra " + r + " (phải d5 — nghĩa chưa gặp)";
+  });
+  check("gặp cả hai nghĩa → chọn nghĩa LÂU chưa gặp nhất", async () => {
+    const r = await S.win.eval(`(async function(){
+      const w = ${layW4};
+      w._senseSeen = { d4: "2026-08-01T10:00:00.000Z", d5: "2026-08-20T10:00:00.000Z" };
+      const se = chonNghiaXoayVong(w, "def");
+      return se && se.sense_id;
+    })()`);
+    return r === "d4" ? true : "ra " + r + " (phải d4 — cũ hơn d5)";
+  });
+  // §4.5c: (n.)/(v.) CÙNG lõi tính là MỘT nhóm. Vừa hỏi nghĩa danh từ của nhóm lõi
+  // X thì nghĩa động từ CÙNG LÕI X không được coi là "chưa gặp" để nhảy lên trước
+  // một nhóm nghĩa KHÁC (lõi Y) đang lâu chưa gặp.
+  check("§4.5c: hỏi (n.) cùng lõi thì (v.) cùng lõi KHÔNG chen trước nhóm nghĩa khác", async () => {
+    const r = await S.win.eval(`(function(){
+      const w = { id:"wc", term:"collapse", word_senses:[
+        { id:"s1", part_of_speech:"noun", definition:"sự sụp đổ",  sort_order:0 },
+        { id:"s2", part_of_speech:"verb", definition:"sụp đổ",     sort_order:1 },  // CÙNG lõi s1
+        { id:"s3", part_of_speech:"verb", definition:"thu gọn",    sort_order:2 }   // lõi KHÁC
+      ], _senseSeen: { s1: "2026-08-24T10:00:00.000Z", s3: "2026-08-01T10:00:00.000Z" } };
+      const se = chonNghiaXoayVong(w, "def");
+      return se && se.sense_id;
+    })()`);
+    // Nếu xoay theo TỪNG nghĩa: s2 chưa gặp -> ra s2 (SAI).
+    // Gộp theo lõi: nhóm(s1,s2) vừa gặp qua s1 -> nhóm lõi "thu gọn" (s3) lâu hơn -> ra s3.
+    return r === "s3" ? true : "ra " + r + " (phải s3 — s2 cùng lõi với s1 vừa hỏi)";
+  });
+  check("chưa chạy V15: đọc lịch sử ôn vẫn chạy, tự bỏ cột sense_id (docLichSuOn)", async () => {
+    // RPC_VER mặc định 13 < 15 → kho giả từ chối select sense_id (đúng như thật).
+    // docLichSuOn phải bắt lỗi, hạ cờ, đọc lại KHÔNG có sense_id — không ném lỗi.
+    const truoc = S.win.eval("typeof _coCotSenseId");
+    S.win.eval("_coCotSenseId = null");                    // quên đi kết quả dò của test trước
+    const r = await S.win.eval(`(async function(){
+      try {
+        const rows = await docLichSuOn("s1", ["w1","w2","w3"]);
+        return "OK:" + rows.length + ":" + (_coCotSenseId === false ? "daHaCo" : "conThu");
+      } catch (e) { return "NEM-LOI:" + (e && e.message || e); }
+    })()`);
+    if (truoc === "undefined") return "không đọc được _coCotSenseId từ eval — đổi cách thử";
+    return /^OK:[1-9]\d*:daHaCo$/.test(r) ? true : "ra " + r;
+  });
+  check("nguồn: autoGen chọn nghĩa bằng chonNghiaXoayVong, KHÔNG bằng Math.random", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/const autoGen = k => \(\) => \{[\s\S]*?\n  \};/);
+    if (!m) return "không đọc được autoGen";
+    if (/Math\.random/.test(m[0])) return "autoGen còn Math.random — không xác định, có thể bỏ quên nghĩa";
+    if (!/chonNghiaXoayVong\(/.test(m[0])) return "autoGen không gọi chonNghiaXoayVong";
+    return true;
   });
 
   // ---- Điền từ TỰ GÕ phải dùng chung kho câu với trắc nghiệm ----
