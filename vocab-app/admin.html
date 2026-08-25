@@ -4486,12 +4486,76 @@
     //
     // Nay giao cả việc cho hàm luu_tu_va_nghia của V14: lỗi ở bước nào thì kho tự
     // trả mọi thứ về nguyên trạng. Chưa chạy V14 thì lùi về cách cũ (xem bên dưới).
+    // ============================================================
+    // XOÁ MỘT NGHĨA ĐANG CÓ CÂU HỎI GẮN VÀO — HỎI TRƯỚC, ĐỪNG BÁO SAU
+    // ============================================================
+    // questions.sense_id có luật `on delete set null`, nên xoá một nghĩa là mọi câu
+    // gắn vào nó ÂM THẦM tuột về "không thuộc nghĩa nào". Bản cũ vẫn xoá rồi mới
+    // báo "N câu mất liên kết nghĩa" — lúc đó PG không còn đường lùi, và không biết
+    // là câu nào.
+    //
+    // Chuyện thật với em: từ "bank" có nghĩa (n.) ngân hàng và (n.) bờ sông, mỗi
+    // nghĩa vài câu. PG gộp hai nghĩa làm một → câu "bờ sông" mất liên kết, vẫn nằm
+    // trong kho và vẫn được đem ra hỏi, nhưng đáp án gợi ý lại là "ngân hàng". Em
+    // trả lời đúng theo câu mà bị chấm sai.
+    //
+    // Nay hỏi TRƯỚC KHI LƯU, và cho ba đường rõ ràng.
+    // Trả về: "tiep" (được phép lưu) | "huy" (dừng lại)
+    async function hoiTruocKhiXoaNghia(id, senses) {
+      const giu = new Set(senses.map(s => String(s.id || "")).filter(Boolean));
+      const cu = await fetchAllStrict(() => sb.from("word_senses")
+        .select("id,definition,part_of_speech").eq("word_id", id).order("sort_order").order("id"));
+      const boDi = (cu || []).filter(c => !giu.has(String(c.id)));
+      if (!boDi.length) return "tiep";
+      const maBo = boDi.map(c => String(c.id));
+      const cauDinh = await docTheoLo(maBo, lo => sb.from("questions")
+        .select("id,sense_id,is_active").in("sense_id", lo).order("id"),
+        "Không kiểm được câu hỏi đang gắn vào nghĩa sắp xoá");
+      if (!cauDinh.length) return "tiep";        // không câu nào dính, xoá thoải mái
+
+      const ten = boDi.map(c => (c.part_of_speech ? `(${esc(c.part_of_speech)}) ` : "")
+                                + esc(c.definition || "(không có lời)")).join(" · ");
+      const conLai = senses.filter(s => s.id);   // nghĩa còn giữ lại, để chuyển sang
+      const chon = await choiceBox({
+        title: `⚠️ ${cauDinh.length} câu hỏi đang gắn vào nghĩa sắp xoá`,
+        message: `Nghĩa sắp xoá: <b>${ten}</b>`,
+        note: "Xoá nghĩa mà để nguyên câu thì câu vẫn được đem ra hỏi nhưng không còn "
+            + "biết thuộc nghĩa nào — em trả lời đúng theo câu vẫn có thể bị chấm sai.",
+        choices: [
+          ...(conLai.length ? [{ value: "chuyen",
+            label: `↪️ Chuyển ${cauDinh.length} câu sang nghĩa "${esc((conLai[0].def || "").slice(0, 40))}"`,
+            note: "Giữ nguyên câu, chỉ đổi nghĩa mà câu thuộc về." }] : []),
+          { value: "tat", label: `🚫 Tắt ${cauDinh.length} câu đó`,
+            note: "Câu vẫn nằm trong kho nhưng không đem ra hỏi nữa. Bật lại được." },
+          { value: "huy", label: "↩️ Quay lại, đừng xoá nghĩa", note: "Không lưu gì cả." }
+        ]
+      });
+      if (!chon || chon === "huy") return "huy";
+
+      // ⚠️ Xử lý câu TRƯỚC KHI xoá nghĩa. Xoá trước là on-delete-set-null đã cắt
+      // liên kết, không còn tra được câu nào thuộc nghĩa nào nữa.
+      const ids = cauDinh.map(q => q.id);
+      if (chon === "chuyen") {
+        for (const lo of chiaLo(ids)) {
+          const { error } = await sb.from("questions").update({ sense_id: conLai[0].id }).in("id", lo);
+          if (error) { toast("Chưa chuyển được câu sang nghĩa khác: " + error.message, true); return "huy"; }
+        }
+      } else {
+        for (const lo of chiaLo(ids)) {
+          const { error } = await sb.from("questions").update({ is_active: false }).in("id", lo);
+          if (error) { toast("Chưa tắt được các câu đó: " + error.message, true); return "huy"; }
+        }
+      }
+      return "tiep";
+    }
+
     async function saveEditWord(id) {
       const term = document.getElementById("ew-term").value.trim();
       const senses = readSenseRows(document.getElementById("ew-senses"));
       if (!term || !senses.length) return toast("Cần từ + ít nhất 1 nghĩa", true);
       const phonetic = document.getElementById("ew-phonetic").value.trim() || null;
       try {
+        if (await hoiTruocKhiXoaNghia(id, senses) === "huy") return;
         const matLienKet = await luuTuNguyenKhoi(id, term, phonetic, senses);
         closeModal();
         toast(matLienKet

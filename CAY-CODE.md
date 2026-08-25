@@ -324,6 +324,10 @@ Trong `kiem-thu.js`:
 | Nhập hàng loạt dừng giữa chừng, dán lại bị mất | `admin.html` | `nhapTuTheoLo`, `bulkImport` |
 | Lưu câu bị trùng | `admin.html` | `docCauDaCo` |
 | Bấm "lưu" báo thành công mà kho không có gì | `admin.html` | `bulkSetGroup`, `bulkPublish` |
+| Gộp/xoá nghĩa xong câu hỏi hỏi sai nghĩa | `admin.html` | `hoiTruocKhiXoaNghia` |
+| Em gặp mãi một nghĩa, nghĩa kia không bao giờ ra | `js/engine3.js` | `chonNghiaXoayVong` |
+| Câu nối từ có hai dòng nối kiểu gì cũng đúng | `js/engine3.js` | `buildMatchingItems` |
+| Em được giao nhiều bộ quá, trang chủ không mở | `js/engine3.js` | `docTheoLo` trong `loadReviewBundle` |
 | Chuông hiện lại việc đã ẩn | `admin.html` | `notiIsHidden` |
 
 **Kho dữ liệu (SQL) & deploy**

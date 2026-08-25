@@ -2600,6 +2600,122 @@ HARD.unref && HARD.unref();
   });
 
   // ============================================================
+  // XOÁ NGHĨA ĐANG CÓ CÂU HỎI — PHẢI HỎI TRƯỚC (lần 2)
+  // ============================================================
+  // questions.sense_id có `on delete set null`: xoá nghĩa là câu ÂM THẦM tuột về
+  // "không thuộc nghĩa nào", vẫn được đem ra hỏi nhưng gợi ý sai nghĩa — em trả lời
+  // đúng theo câu vẫn bị chấm sai. w4 "attack" có d4 (n.) và d5 (v.); q4 gắn vào d4.
+  //
+  // Dựng cảnh: PG mở sửa từ w4 rồi BỎ nghĩa d4 đi (chỉ giữ d5).
+  const chiGiuD5 = `[{ id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }]`;
+  await check("xoá nghĩa đang có câu: chọn HUỶ thì không đụng gì cả", async () => {
+    const cb = A.win.choiceBox;
+    const truocD = DB.word_senses.length;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => "huy";
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "huy") return `trả về "${r}", đáng lẽ "huy"`;
+      if (DB.word_senses.length !== truocD) return "đã xoá nghĩa dù PG bấm Huỷ";
+      if (q4.sense_id !== senseCu) return "đã đổi nghĩa của câu dù PG bấm Huỷ";
+      if (q4.is_active !== activeCu) return "đã tắt câu dù PG bấm Huỷ";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("xoá nghĩa đang có câu: đóng hộp (Esc) cũng phải DỪNG, không lưu bừa", async () => {
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => null;              // bấm Esc / bấm ra ngoài
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "huy") return `trả về "${r}" — đóng hộp mà vẫn cho lưu là xoá nghĩa ngoài ý PG`;
+      if (q4.sense_id !== senseCu || q4.is_active !== activeCu) return "đã đụng vào câu";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("xoá nghĩa đang có câu: chọn CHUYỂN thì câu sang nghĩa còn lại, vẫn bật", async () => {
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => "chuyen";
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "tiep") return `trả về "${r}", đáng lẽ "tiep"`;
+      if (q4.sense_id !== "d5") return `câu q4 vẫn ở nghĩa "${q4.sense_id}", đáng lẽ chuyển sang d5`;
+      if (q4.is_active === false) return "chuyển nghĩa mà lại tắt câu — PG chọn GIỮ câu";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("xoá nghĩa đang có câu: chọn TẮT thì câu tắt đi, KHÔNG bị đổi nghĩa", async () => {
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => "tat";
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "tiep") return `trả về "${r}", đáng lẽ "tiep"`;
+      if (q4.is_active !== false) return "câu vẫn bật — vẫn bị đem ra hỏi với nghĩa đã xoá";
+      if (q4.sense_id !== senseCu) return "tắt câu mà còn đổi nghĩa của nó";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("không xoá nghĩa nào thì KHÔNG hỏi han gì (đừng làm phiền PG)", async () => {
+    const cb = A.win.choiceBox;
+    let hoi = 0;
+    try {
+      A.win.choiceBox = async () => { hoi++; return "huy"; };
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4",
+        [{ id: "d4", pos: "noun", def: "cuộc tấn công", syn: "", ex: "" },
+         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }])`);
+      if (hoi) return "hỏi dù không nghĩa nào bị xoá";
+      return r === "tiep" ? true : `trả về "${r}"`;
+    } finally { A.win.choiceBox = cb; }
+  });
+  await check("xoá nghĩa KHÔNG có câu nào gắn thì cứ xoá, không hỏi", async () => {
+    const cb = A.win.choiceBox;
+    let hoi = 0;
+    const truocD = DB.word_senses.length;
+    DB.word_senses.push({ id: "dTrong", word_id: "w4", part_of_speech: "adj",
+                          definition: "nghĩa chưa có câu nào", sort_order: 2 });
+    try {
+      A.win.choiceBox = async () => { hoi++; return "huy"; };
+      // bỏ dTrong đi, giữ d4 + d5
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4",
+        [{ id: "d4", pos: "noun", def: "cuộc tấn công", syn: "", ex: "" },
+         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }])`);
+      if (hoi) return "hỏi dù nghĩa bị xoá không có câu nào gắn vào";
+      return r === "tiep" ? true : `trả về "${r}"`;
+    } finally { A.win.choiceBox = cb; DB.word_senses.length = truocD; }
+  });
+  await check("saveEditWord: PG bấm Huỷ ở hộp chọn thì KHÔNG lưu gì", async () => {
+    const cb = A.win.choiceBox;
+    const truocD = JSON.parse(JSON.stringify(DB.word_senses));
+    try {
+      A.win.choiceBox = async () => "huy";
+      const r = await A.win.eval(`(async function(){
+        const goc = window.luuTuNguyenKhoi; let goiLuu = 0;
+        window.luuTuNguyenKhoi = async () => { goiLuu++; return 0; };
+        const box = document.createElement("div");
+        box.innerHTML = '<input id="ew-term" value="attack"><input id="ew-phonetic" value="">' +
+          '<div id="ew-senses"><div data-sense data-sense-id="d5">' +
+          '<input data-f="pos" value="verb"><input data-f="def" value="tấn công">' +
+          '<input data-f="syn" value=""><input data-f="ex" value=""></div></div>';
+        document.body.appendChild(box);
+        try { await saveEditWord("w4"); return String(goiLuu); }
+        finally { window.luuTuNguyenKhoi = goc; box.remove(); }
+      })()`);
+      if (r !== "0") return "vẫn gọi lệnh lưu dù PG đã bấm Huỷ — nghĩa bị xoá ngoài ý muốn";
+      if (DB.word_senses.length !== truocD.length) return "kho bị đổi dù PG bấm Huỷ";
+      return true;
+    } finally {
+      A.win.choiceBox = cb;
+      DB.word_senses.length = 0; DB.word_senses.push(...truocD);
+    }
+  });
+
+  // ============================================================
   // KHÔNG BÁO THÀNH CÔNG GIẢ Ở CÁC LỆNH HÀNG LOẠT (lần 2)
   // ============================================================
   // Bốn hàm này trước đây await lệnh ghi mà KHÔNG hứng .error rồi toast "đã xong".
