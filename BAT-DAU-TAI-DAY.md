@@ -1063,6 +1063,41 @@ chạy — lúc ấy cột và hàm đều có sẵn. Nay chạy ở **cả hai 
 mục chặn kiểu sửa lười (xoá mục 4 đi cho hết lỗi; để nhánh canh gác luôn báo "chưa
 có hàm" nên mục 7 im lặng vĩnh viễn).
 
+### 6a-3nonies. RỚT SÓNG VÀI GIÂY THÌ TỰ GỬI LẠI (PG chốt 25/08/2026)
+
+Em làm bài trên điện thoại, đi qua thang máy hay hầm gửi xe, sóng mất đúng 2-3 giây
+ngay lúc bấm đáp án. Trước đây em nhận ngay một dòng đỏ và phải tự bấm lại.
+
+`guiLaiNeuRotMang()` tự gửi lại **3 lần** (0,4s → 1,2s → 3s, tổng ~4,6 giây), có băng
+nhắc *"Mạng chập chờn — đang gửi lại…"*. Hết lượt thì báo cho em biết.
+
+⚠️ **Ba ràng buộc, thiếu một là hỏng dữ liệu thật:**
+
+| Luật | Vì sao |
+|---|---|
+| CHỈ gửi lại khi câu đó có **số biên nhận** (`idem_key` của V14) | Kho từ chối biên nhận trùng nên gửi mấy lần cũng chỉ vào đúng một lần. Không biên nhận mà gửi lại là **đẻ ra hai dòng trả lời** cho cùng một câu |
+| CHỈ gửi lại với lỗi **dạng mạng** — nhận ra bằng: nó **không có mã lỗi** | Có mã = kho đã nhận được và đang từ chối có lý do. Gửi lại chỉ tổ giấu lỗi thật sau mấy giây chờ rồi vẫn hỏng y hệt |
+| Số lần **chặn cứng bằng chính vòng lặp** (`lan <= soLan`) | Viết `for(;;)` rồi trông vào điều kiện bên trong để thoát: sai một chút là em kẹt vòng lặp vô tận, màn hình đứng im. Đã đo thật: bản đầu bị bẻ là **treo cả bộ phép thử** thay vì đỏ gọn |
+
+Ba lệnh được bọc: hàm ghi V15 (khi có `p_idem`), chèn dòng trả lời (khi có biên
+nhận), và ghi bậc (`upsert` theo một khoá nên chạy mấy lần cũng ra cùng kết quả).
+
+⚠️ **Ba cái bẫy trong chính phép thử, đã dính cả ba:**
+- Phép thử không được ngủ đếm giờ → hạ `_choGuiLai` về `[0,0,0]` rồi chờ đúng lời hứa
+  của hàm.
+- Giả lập rớt mạng phải **NÉM THẬT** (`Promise.reject`). Kiểu thenable
+  `.then(res, res)` của mấy phép thử cũ đưa lỗi vào nhánh **thành công** — dùng ở đây
+  là phép thử tự lừa mình (đã dính: hai mục xanh giả).
+- Lỗi đem thử chốt "có mã lỗi" phải **vừa có mã vừa có chữ trông giống lỗi mạng**
+  (vd `57014 canceling statement due to statement timeout`). Dùng `duplicate key` thì
+  chữ đó vốn đã không khớp mẫu lỗi mạng → bỏ hẳn chốt mà phép thử vẫn xanh.
+
+⚠️ **KHÔNG làm offline đầy đủ** (PG chốt 25/08/2026). Offline không xoá lỗi mạng, nó
+**dời lỗi sang muộn hơn**, lúc không ai ngồi đó. Ba chỗ vướng nặng: bộ não SRS nằm
+ở kho nên offline là **hai bộ não** sẽ nói khác nhau; *"câu đầu tiên trong ngày"* do
+chính kho canh nên hai máy offline đều tưởng mình là đầu; và nhập hàng loạt bên
+thầy/cô lúc offline rất dễ nhân đôi hoặc ghi vào bộ đã bị xoá.
+
 ### 6a-3septies. PHÉP THỬ SQL TỪNG RỖNG SUỐT TỪ V13 (sửa 24/08/2026)
 
 Các file `kiem-thu-sql*.sql` báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa

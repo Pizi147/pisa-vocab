@@ -43,7 +43,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration (V3 → V14 đã chạy · V15 CHƯA chạy)
+├── *.sql                        lịch sử migration (V3 → V15 ĐÃ chạy hết, không còn file nào phải chạy)
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
@@ -338,6 +338,7 @@ Trong `kiem-thu.js`:
 | Soi kho trước/sau khi chạy V15 | `KIEM-TRA-TRUOC-SAU-V15.sql` | dán cả file, Run |
 | Màu sắc, cỡ chữ | `css/style.css` | khối biến ở đầu file |
 | Điện thoại vỡ bố cục | `css/style.css` + `kiem-thu-mobile.js` | `@media` |
+| Em đang làm bài thì rớt sóng, báo lỗi ngay | `js/engine3.js` | `guiLaiNeuRotMang` |
 | Em vẫn thấy bản cũ sau khi deploy | `service-worker.js` | `CACHE` |
 
 ---
