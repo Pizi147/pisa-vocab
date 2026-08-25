@@ -6530,28 +6530,135 @@ HARD.unref && HARD.unref();
     return /a\.exercise_kind === "game"/.test(m[0])
       ? true : "không loại lượt game khi đếm ngày";
   });
-  check("MỘT LUẬT DUY NHẤT trả lời 'mục này xong chưa'", () => {
-    // Lỗi gốc của cả đợt sửa này: có HAI luật cho cùng một câu hỏi. Giao diện dùng
-    // xongBatBuoc (mục hôm nay phải làm hết lượt cần thiết), chuỗi ngày dùng luật
-    // riêng dễ hơn (1 lượt là đủ). Em làm 1 lượt còn 3 từ sai rồi tắt máy thì màn
-    // hình nói "chưa xong" mà chuỗi vẫn cộng.
+  check("MỘT NGUỒN DUY NHẤT trả lời mọi câu hỏi về một mục ôn", () => {
+    // Lỗi gốc của đợt sửa tháng 8: có HAI luật cho cùng một câu hỏi. Giao diện dùng
+    // xongBatBuoc, chuỗi ngày dùng luật riêng dễ hơn. Em làm 1 lượt còn 3 từ sai rồi
+    // tắt máy thì màn hình nói "chưa xong" mà chuỗi vẫn cộng.
+    //
+    // ⚠️ TỪ 25/08/2026 (PG chốt) có HAI CÂU TRẢ LỜI khác nhau, và đó là CỐ Ý:
+    //   duChoChuoi  — đủ để cộng chuỗi (mục quá hạn: 1 lượt là đủ)
+    //   xongBatBuoc — xong hẳn (mọi từ bắt buộc đã được hỏi)
+    // Nhưng cả hai PHẢI rút ra từ MỘT nguồn: trangThaiMucOn. Hai câu trả lời khác
+    // nhau thì được; hai bộ luật tự đếm riêng thì không.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
     const hs  = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
     // bỏ chú thích rồi mới đếm — chú thích có nhắc tên hàm và đã bốn lần lừa được
     // đúng kiểu test này
     const sachEng = eng.replace(/^\s*\/\/.*$/gm, "");
     const sachHs  = hs.replace(/^\s*\/\/.*$/gm, "");
-    const dnEng = (sachEng.match(/function xongBatBuoc\s*\(/g) || []).length;
-    const dnHs  = (sachHs.match(/function xongBatBuoc\s*\(/g) || []).length;
-    if (dnEng !== 1) return `engine3 định nghĩa xongBatBuoc ${dnEng} lần, phải đúng 1`;
-    if (dnHs !== 0) return "hoc-sinh.html lại giữ một bản xongBatBuoc riêng — hai luật sẽ lệch nhau";
-    // và luật chuỗi phải GỌI đúng hàm đó, không tự đếm lượt
+    for (const ten of ["trangThaiMucOn", "xongBatBuoc", "duChoChuoi"]) {
+      const n = (sachEng.match(new RegExp("function " + ten + "\\s*\\(", "g")) || []).length;
+      if (n !== 1) return `engine3 định nghĩa ${ten} ${n} lần, phải đúng 1`;
+      if (new RegExp("function " + ten + "\\s*\\(").test(sachHs))
+        return `hoc-sinh.html giữ một bản ${ten} riêng — hai luật sẽ lệch nhau`;
+    }
+    // hai câu trả lời phải LẤY TỪ nguồn chung, không tự đếm lại
+    for (const ten of ["xongBatBuoc", "duChoChuoi"]) {
+      const m = sachEng.match(new RegExp("function " + ten + "\\([^)]*\\)[^\\n]*"));
+      if (!m) return "không đọc được " + ten;
+      if (!/trangThaiMucOn\(/.test(m[0])) return ten + " không hỏi trangThaiMucOn — tự đếm riêng";
+    }
+    // luật chuỗi phải dùng duChoChuoi, không tự đếm lượt
     const m = sachEng.match(/function xongFlowBatBuoc\([\s\S]*?\n\}/);
     if (!m) return "không có xongFlowBatBuoc";
     if (/status\.done\[k\]\s*\|\|\s*0\)\s*>=\s*1/.test(m[0]))
-      return "luật chuỗi vẫn tự đếm '1 lượt là đủ' thay vì hỏi xongBatBuoc";
-    return /xongBatBuoc\(k, bk, status\)/.test(m[0])
-      ? true : "luật chuỗi không gọi xongBatBuoc — lại tách thành hai luật";
+      return "luật chuỗi vẫn tự đếm '1 lượt là đủ' thay vì hỏi nguồn chung";
+    return /duChoChuoi\(k, bk, status\)/.test(m[0])
+      ? true : "luật chuỗi không gọi duChoChuoi — lại tách thành hai bộ luật riêng";
+  });
+
+  check("XONG HẲN đòi mọi từ đã được hỏi; CỘNG CHUỖI thì không (PG chốt 25/08)", () => {
+    // Chuyện thật: mục quá hạn có hai từ A và B. Lượt 1 chỉ hỏi A vì B không dựng
+    // nổi câu nào (thầy/cô chưa soạn kịp nghĩa). Lượt hoàn tất, nên trước đây mục
+    // được tính là XONG — và B biến mất khỏi việc học mà không ai biết.
+    //
+    // Nay tách hai câu trả lời:
+    //   • chuỗi ngày học vẫn cộng (em đã làm hết phần làm được — không phạt em vì
+    //     lỗi soạn nội dung),
+    //   • nhưng mục CHƯA xong hẳn: không hiện dấu hoàn thành, không chuyển mục.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }, { id: "B" }] };
+      const st = {
+        inProg: {}, done: { od2: 1 }, wrong: {}, thieu: {},
+        daTraLoi: { od2: new Set(["A"]) }        // chỉ A được hỏi, B thì chưa
+      };
+      const t = trangThaiMucOn("od2", bk, st);
+      return JSON.stringify({
+        chuaHoi: t.chuaHoi, duLuot: t.duLuot, xong: t.xong,
+        xongBatBuoc: xongBatBuoc("od2", bk, st), duChoChuoi: duChoChuoi("od2", bk, st)
+      });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.chuaHoi.join() !== "B") return "không nhận ra từ B chưa hề được hỏi, ra: " + r;
+    if (!o.duLuot || !o.duChoChuoi) return "mất chuỗi ngày học — phạt em vì thầy/cô chưa soạn kịp nội dung";
+    if (o.xong || o.xongBatBuoc) return "vẫn tính là XONG dù từ B chưa hề được hỏi — B biến mất khỏi việc học";
+    return true;
+  });
+
+  check("hỏi hết mọi từ rồi thì mục XONG HẲN, không chặn oan", () => {
+    // Mặt kia của luật: đã hỏi đủ thì phải cho xong, không được chặn em lại.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }, { id: "B" }] };
+      const st = { inProg: {}, done: { od2: 1 }, wrong: {}, thieu: {},
+                   daTraLoi: { od2: new Set(["A", "B"]) } };
+      return JSON.stringify({ xong: xongBatBuoc("od2", bk, st), chuoi: duChoChuoi("od2", bk, st) });
+    })()`);
+    const o = JSON.parse(r);
+    return (o.xong && o.chuoi) ? true : "hỏi đủ rồi mà vẫn chặn — ra " + r;
+  });
+
+  check("KHÔNG biết em đã trả lời gì thì lùi về luật cũ, không nhốt em", () => {
+    // Chỗ gọi không đưa daTraLoi = ta KHÔNG BIẾT, chứ không phải "em chưa trả lời
+    // gì". Suy bừa thành "chưa trả lời" là mọi mục vĩnh viễn không xong.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }, { id: "B" }] };
+      return xongBatBuoc("od2", bk, { inProg: {}, done: { od2: 1 }, wrong: {}, thieu: {} });
+    })()`);
+    return r === true ? true : "không có daTraLoi mà đã chặn — em bị nhốt, không học tiếp được";
+  });
+
+  check("mở lượt PHỤ không làm mất danh sách từ đã hỏi của mục đó", () => {
+    // Em xong lượt bắt buộc rồi tự nguyện mở thêm lượt phụ để luyện. Nếu danh sách
+    // "đã hỏi" của mục bị tính rỗng lúc đó thì mục quay về "chưa hỏi từ nào" và
+    // phần bắt buộc bị thu hồi — em bị phạt vì chăm hơn mức cần.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }] };
+      const st = { inProg: { od2: {} }, done: { od2: 1 }, wrong: {}, thieu: {},
+                   daTraLoi: { od2: new Set(["A"]) } };
+      return JSON.stringify({ xong: xongBatBuoc("od2", bk, st), chuoi: duChoChuoi("od2", bk, st) });
+    })()`);
+    const o = JSON.parse(r);
+    return (o.xong && o.chuoi) ? true : "mở lượt phụ là mất phần bắt buộc — ra " + r;
+  });
+
+  check("mục HÔM NAY không bao giờ sinh lượt thứ 4", () => {
+    // Ngoại lệ "còn từ chưa hề được hỏi" cho em học tiếp sau lượt 3 — đúng, vì lỗi
+    // nằm ở nội dung chứ không ở em. Nhưng nó KHÔNG được sinh lượt 4: luật đã chốt
+    // tối đa 3 lượt, và màn hình hiện "lượt 4/3" thì em không hiểu chuyện gì.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = eng.match(/async function _taoPhienOn\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được _taoPhienOn";
+    if (/const roundNo = doneRounds \+ 1;/.test(m[0]))
+      return "roundNo = doneRounds + 1 không chặn trần — lượt bù sau lượt 3 thành lượt 4/3";
+    if (!/Math\.min\(doneRounds \+ 1, REVIEW_MAX_ROUNDS\)/.test(m[0]))
+      return "không chặn trần số lượt bằng REVIEW_MAX_ROUNDS";
+    return true;
+  });
+
+  check("reviewBucketStatus LUÔN trả về daTraLoi", () => {
+    // ⚠️ Luật chặt "mọi từ phải được hỏi" chỉ áp khi BIẾT em đã trả lời những từ
+    // nào. Thiếu daTraLoi thì trangThaiMucOn lùi về luật cũ để không nhốt em —
+    // nhưng nghĩa là nếu ai đó bỏ daTraLoi đi, luật chặt IM LẶNG ngừng hoạt động.
+    // Mục này canh đúng khe đó.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = eng.match(/async function reviewBucketStatus\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được reviewBucketStatus";
+    if (!/return\s*\{[^}]*daTraLoi/.test(m[0]))
+      return "không trả về daTraLoi — luật 'mọi từ phải được hỏi' sẽ im lặng ngừng hoạt động";
+    // và phải gom cho MỌI mục có lượt hoàn tất, kể cả mục đang có lượt phụ dở
+    if (!/const modeCoLuotXong = Object\.keys\(done\);/.test(m[0]))
+      return "gom daTraLoi theo tập mục đã lọc — mở lượt phụ là mục bị coi như chưa hỏi từ nào";
+    return true;
   });
 
   await check("Required Review Flow: mục 'Ôn hôm nay' phải làm HẾT số lượt cần thiết", async () => {
