@@ -1274,30 +1274,44 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
 
   // 1) đang có lượt dở của ĐÚNG dạng này → tiếp tục
   if (ms.inProgress) {
+    // ⚠️ KÉO PHIÊN VỀ NGÀY HÔM NAY — LUÔN LUÔN, KHÔNG CHỈ KHI CÓ ẢNH CHỤP MỤC ÔN.
+    //
+    // Chuyện thật: em làm bài tập tối qua, còn dở, đi ngủ. Sáng nay mở lại làm
+    // nốt. Lượt bài tập đang dở KHÔNG tự huỷ qua đêm (chủ ý của PG) — nhưng nếu
+    // phiên vẫn mang ngày HÔM QUA thì:
+    //   • getModeStatuses đếm "đã làm mấy lượt HÔM NAY" theo session_date, nên
+    //     lượt em vừa làm xong sáng nay KHÔNG được tính vào hôm nay. Em còn
+    //     nguyên 3 lượt của hôm nay → thành 4 lượt thật;
+    //   • loadDueBuckets chỉ đọc ảnh chụp mục ôn của phiên có ngày HÔM NAY, nên
+    //     tải lại trang là danh sách ôn đổi khác hẳn.
+    // Em làm lượt này hôm nay thì nó là lượt của hôm nay.
+    //
+    // ⚠️ Bản cũ kéo ngày NẰM BÊN TRONG nhánh ghi ảnh chụp, nên phiên qua đêm mà
+    // không kèm ảnh chụp thì giữ nguyên ngày cũ — đúng cảnh hay gặp nhất.
+    const ngay = todayStr();
+    const doi = {};
+    if (ms.inProgress.session_date !== ngay) doi.session_date = ngay;
     // Phiên cũ chưa mang ảnh chụp mục ôn thì bổ sung, GIỮ NGUYÊN các trường khác
     // trong state (outOfQ, marks...). Ghi đè cả state là mất chúng.
+    let stateMoi = null;
     if (anhMucOn && Object.keys(anhMucOn).length
         && !ms.inProgress.state?.review_bucket_snapshot) {
-      const stateMoi = { ...(ms.inProgress.state || {}), review_bucket_snapshot: anhMucOn };
-      // ⚠️ PHẢI KÉO session_date VỀ HÔM NAY khi phiên dở là của ngày cũ.
-      //
-      // Lượt bài tập đang dở KHÔNG tự huỷ, kể cả ngày cũ (xem getModeStatuses) —
-      // đó là chủ ý. Nhưng loadDueBuckets chỉ đọc ảnh chụp của phiên có
-      // session_date = HÔM NAY. Ghi ảnh chụp vào một phiên mang ngày hôm kia là
-      // ghi thành công rồi không ai đọc: em học bài tập xong, tải lại trang, danh
-      // sách ôn đổi khác hẳn. Em làm lượt này hôm nay thì nó là lượt của hôm nay.
-      const ngay = todayStr();
-      const doi = { state: stateMoi };
-      if (ms.inProgress.session_date !== ngay) doi.session_date = ngay;
+      stateMoi = { ...(ms.inProgress.state || {}), review_bucket_snapshot: anhMucOn };
+      doi.state = stateMoi;
+    }
+    if (Object.keys(doi).length) {
       const { error } = await sb.from("study_sessions")
         .update(doi).eq("id", ms.inProgress.id);
       if (error) {
-        console.warn("Không lưu được ảnh chụp mục ôn vào phiên đang dở —", error.message);
+        console.warn("Không kéo được phiên bài tập về ngày hôm nay —", error.message);
         // Vẫn CHO EM HỌC TIẾP (chặn mềm), nhưng phải nói ra: tải lại trang thì
         // danh sách ôn có thể đổi vì ảnh chụp chưa được cất.
         _canhBaoAnhMucOn = "Chưa lưu được mốc bài ôn hôm nay — em cứ học tiếp bình thường, "
           + "nhưng nếu tải lại trang thì danh sách ôn tập có thể đổi.";
-      } else { ms.inProgress.state = stateMoi; Object.assign(ms.inProgress, doi); }
+      } else {
+        if (stateMoi) ms.inProgress.state = stateMoi;
+        Object.assign(ms.inProgress, doi);
+      }
     }
     return { session: ms.inProgress, resumed: true };
   }
@@ -2817,13 +2831,24 @@ async function reviewBucketStatus(studentId) {
   });
   // Với mỗi mục đã làm xong ít nhất 1 lượt: đếm các từ hiện đang SAI để mời làm lại
   const wrong = {};
-  const modes = Object.keys(done).filter(m => !inProg[m]);
-  if (modes.length) {
+  // ⚠️ HAI TẬP MỤC KHÁC NHAU, ĐỪNG GỘP.
+  //
+  // `daTraLoi` (từ nào ĐÃ THẬT SỰ được hỏi) phải tính cho MỌI mục có lượt hoàn
+  // tất, kể cả mục đang có lượt dở. Lỗi nếu lọc bỏ mục đang dở: em làm xong lượt
+  // bắt buộc rồi TỰ NGUYỆN mở thêm một lượt phụ để luyện — vừa mở ra là danh sách
+  // "đã trả lời" của mục đó rỗng, mục bị coi như chưa hỏi từ nào, và phần bắt buộc
+  // bị thu hồi. Em bị phạt vì chăm hơn mức cần (đúng lỗi đã sửa cho `wrong` trước đây).
+  //
+  // `wrong` (từ còn sai, để mời làm lại) thì giữ nguyên bộ lọc cũ: mục đang có lượt
+  // dở thì chưa chốt được là còn sai từ nào — em đang làm dở chính lượt đó.
+  const modeCoLuotXong = Object.keys(done);
+  const modeChotDuoc = modeCoLuotXong.filter(m => !inProg[m]);
+  if (modeCoLuotXong.length) {
     // ⚠️ CHỈ LẤY LƯỢT ĐÃ HOÀN TẤT (doneIds), KHÔNG lấy byMode.
     // byMode gom cả phiên em bỏ dở giữa chừng. Một từ trả lời sai trong lượt bỏ dở
     // rồi sau đó làm đúng ở lượt hoàn tất vẫn có thể bị đếm là "còn sai", và web
     // bắt em làm thêm một lượt nữa cho một từ em đã nhớ.
-    const ids = modes.flatMap(m => doneIds[m] || []);
+    const ids = modeCoLuotXong.flatMap(m => doneIds[m] || []);
     // strict: danh sách "từ còn sai" quyết định em có phải làm lượt tiếp hay không
     const atts = [];
     for (const lo of chiaLo(ids)) {
@@ -2831,14 +2856,16 @@ async function reviewBucketStatus(studentId) {
         .select("session_id,word_id,result,answered_at").in("session_id", lo)
         .order("answered_at", { ascending: true }).order("id")));
     }
-    const modeOf = {}; modes.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
+    const modeOf = {}; modeCoLuotXong.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
+    const chotDuoc = new Set(modeChotDuoc);
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
     (atts || []).forEach(a => {
       const m = modeOf[a.session_id]; if (!m) return;
-      last[m + "|" + a.word_id] = a.result;
-      // Từ nào em ĐÃ THẬT SỰ trả lời trong một lượt hoàn tất. Dùng để lượt sau còn
-      // biết từ nào CHƯA HỀ được hỏi (thường là từ lúc đó chưa có nội dung).
+      // Từ nào em ĐÃ THẬT SỰ trả lời trong một lượt hoàn tất. Dùng để biết từ nào
+      // CHƯA HỀ được hỏi (thường là từ lúc đó chưa có nội dung, hoặc bị rơi khỏi
+      // danh sách câu vì không dựng nổi item).
       (daTraLoi[m] = daTraLoi[m] || new Set()).add(a.word_id);
+      if (chotDuoc.has(m)) last[m + "|" + a.word_id] = a.result;
     });
     Object.entries(last).forEach(([k, r]) => {
       if (r === "correct") return;
@@ -2906,7 +2933,13 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   if (!words || !words.length) return { empty: true };
 
   // Lượt 2-3: CHỈ những từ đã trả lời sai / bỏ qua ở lượt trước
-  const roundNo = doneRounds + 1;
+  //
+  // ⚠️ CHẶN TRẦN SỐ LƯỢT. Ngoại lệ "còn từ chưa hề được hỏi" ở trên cho em học tiếp
+  // sau lượt 3 — đúng, vì lỗi nằm ở nội dung chứ không ở em. Nhưng nó KHÔNG được
+  // sinh ra lượt thứ 4: luật đã chốt là mục hôm nay tối đa 3 lượt, và màn hình
+  // hiện "lượt 4/3" thì em không hiểu chuyện gì đang xảy ra.
+  // Lượt bù ấy mang số 3 — vẫn là lượt cuối, chỉ là làm nốt phần chưa được hỏi.
+  const roundNo = Math.min(doneRounds + 1, REVIEW_MAX_ROUNDS);
   if (roundNo > 1) {
     // ⚠️ DÙNG ĐÚNG KẾT QUẢ CANONICAL của reviewBucketStatus, không đọc lại lần nữa
     // bằng một đường khác. Hai đường đọc là hai cơ hội cho hai câu trả lời khác
@@ -3254,36 +3287,88 @@ async function layNgayRanh(studentId, tuNgay) {
 // ⚠️ Hàm này KHÔNG đụng vào thuật toán lịch ôn. Em làm 1 lượt hay 3 lượt thì bậc
 // từ vẫn chỉ đổi theo lượt ĐẦU trong ngày như cũ — PG dặn rõ không được biến
 // "chưa đủ lượt" thành "coi như chưa học".
-function xongBatBuoc(k, bk, status) {
+// ============================================================
+// MỘT KẾT QUẢ CANONICAL CHO MỖI MỤC ÔN
+// ============================================================
+// Mọi câu hỏi về một mục ôn — xong chưa, còn thiếu từ nào, có được chuyển sang mục
+// sau không, có cộng chuỗi ngày không — đều phải hỏi ĐÚNG hàm này. Trước đây mỗi
+// chỗ tự suy một kiểu và chúng lệch nhau.
+//
+// ⚠️ HAI KHÁI NIỆM KHÁC NHAU, ĐỪNG GỘP (PG chốt 25/08/2026):
+//
+//   duLuot — ĐỦ ĐỂ CỘNG CHUỖI NGÀY HỌC.
+//     Mục quá hạn: làm xong 1 lượt là đủ. Đây là lý do luật ấy tồn tại — giữ chuỗi
+//     cho em, không phải để tuyên bố đã học hết.
+//
+//   xong   — ĐÃ XONG HẲN. Chặt hơn: MỌI TỪ bắt buộc của mục phải THẬT SỰ được hỏi
+//     ít nhất một lần. Dùng cho: hiện dấu hoàn thành, chuyển sang mục sau, và mọi
+//     phần thưởng/độ chính xác.
+//     Vì sao cần: một lượt "hoàn tất" chỉ bảo đảm em đã trả lời hết các Ô CÂU của
+//     lượt đó. Từ nào rơi khỏi danh sách câu ngay từ đầu (không dựng nổi item) thì
+//     không có ô nào cả — em chưa hề gặp nó, mà mục vẫn được tính là xong. Từ đó
+//     biến mất khỏi việc học mà không ai biết.
+//
+// Trả về:
+//   tuBatBuoc      — mọi từ mục này yêu cầu
+//   daHoi          — từ đã thật sự được hỏi trong một lượt hoàn tất
+//   chuaHoi        — tuBatBuoc trừ daHoi, trừ những từ đang thiếu nội dung
+//   conSai         — từ còn sai, phải làm lại
+//   thieuNoiDung   — từ không dựng nổi câu nào
+//   soLuotXong     — số lượt đã hoàn tất
+//   duLuot · xong  — hai câu trả lời ở trên
+function trangThaiMucOn(k, bk, status) {
   const w = (bk && bk[k]) || [];
-  if (!w.length) return true;                       // không có từ nào thì không có việc
-  // ⚠️ Còn từ KHÔNG DỰNG NỔI CÂU NÀO thì mục chưa xong, dù em đã làm hết phần
-  // lành lặn. Tính là xong nghĩa là những từ đó biến mất khỏi việc học vĩnh viễn
-  // mà không ai biết.
-  //
+  // ⚠️ Lấy mã từ cho CẢ dạng object lẫn dạng trần. Bản đầu chỉ đọc x.id/x.word_id
+  // nên với danh sách dạng trần thì ra rỗng, và mục bị coi là "không có việc" →
+  // mọi mục đều xong. Đã đo thật: một mục CHƯA làm lượt nào cũng ra "xong".
+  const maCua = x => (x && (x.id || x.word_id)) || (x != null && typeof x !== "object" ? String(x) : null);
+  const tuBatBuoc = w.map(maCua).filter(v => v != null);
   // ⚠️ ĐỌC bk.thieuNoiDung (đã SOI LẠI lúc dựng danh sách), KHÔNG đọc status.thieu
   // (cờ đã ghi lúc tạo phiên). Thầy/cô bổ sung nghĩa xong là em học tiếp được
   // NGAY TRONG NGÀY; đọc cờ cũ thì em bị chặn tới nửa đêm.
-  const thieu = (bk && bk.thieuNoiDung && bk.thieuNoiDung[k]) || (status.thieu && status.thieu[k]);
-  if (thieu && thieu.size) return false;
-  const doneN = status.done[k] || 0;
+  const thieuMap = (bk && bk.thieuNoiDung && bk.thieuNoiDung[k])
+                || (status && status.thieu && status.thieu[k]) || null;
+  const thieu = new Set(thieuMap ? [...thieuMap.keys ? thieuMap.keys() : thieuMap] : []);
+  const daHoi = new Set([...((status && status.daTraLoi && status.daTraLoi[k]) || [])]);
+  const conSai = new Set([...((status && status.wrong && status.wrong[k]) || [])]);
+  const soLuotXong = (status && status.done && status.done[k]) || 0;
+  const dangDo = !!(status && status.inProg && status.inProg[k]);
+  const chuaHoi = tuBatBuoc.filter(id => !daHoi.has(id) && !thieu.has(id));
 
-  // ⚠️ MỤC QUÁ HẠN: xét doneN TRƯỚC, KHÔNG xét "đang làm dở".
-  //
-  // Lỗi cũ: hỏi status.inProg[k] trước. Em xong lượt 1 (đã đủ phần bắt buộc), rồi
-  // tự nguyện mở thêm lượt PHỤ để luyện cho chắc — vừa mở ra là phần bắt buộc bị
-  // THU HỒI: nút lớn kéo em quay lại mục đó, mục sau bị chặn, và dấu ngày học
-  // không được ghi. Em bị phạt vì chăm hơn mức cần.
-  //
-  // Lượt phụ là tự nguyện, nên nó không được đụng vào trạng thái bắt buộc. Em vẫn
-  // quay lại làm nốt lượt phụ đang dở lúc nào cũng được.
-  if (k !== "today") return doneN >= 1;             // quá hạn: 1 lượt là đủ
+  const ra = { tuBatBuoc, daHoi, chuaHoi, conSai, thieuNoiDung: thieu,
+               soLuotXong, dangDo, duLuot: false, xong: false };
 
-  // Mục HÔM NAY thì ngược lại: đang làm dở nghĩa là chưa xong thật.
-  if (status.inProg[k]) return false;
-  // Đủ số lượt tối đa, HOẶC đã làm ít nhất 1 lượt và hết từ sai để làm lại
-  return doneN >= REVIEW_MAX_ROUNDS || (doneN >= 1 && !(status.wrong[k]?.size));
+  // ⚠️ Dựa vào SỐ TỪ TRONG MỤC, không dựa vào số mã lấy ra được. Lấy hụt mã mà
+  // vẫn coi là "không có việc" thì mục nào cũng xong — chính là lỗi ở trên.
+  if (!w.length) { ra.duLuot = true; ra.xong = true; return ra; }         // không có việc
+  if (thieu.size) return ra;   // còn từ thiếu nội dung → chưa xong theo cả hai nghĩa
+
+  // ---- ĐỦ LƯỢT (để cộng chuỗi) ----
+  // ⚠️ MỤC QUÁ HẠN: xét số lượt TRƯỚC, KHÔNG xét "đang làm dở".
+  // Lỗi cũ: hỏi inProg trước. Em xong lượt 1 rồi tự nguyện mở thêm lượt PHỤ để
+  // luyện — vừa mở ra là phần bắt buộc bị THU HỒI. Em bị phạt vì chăm hơn mức cần.
+  ra.duLuot = k !== "today"
+    ? soLuotXong >= 1
+    : (!dangDo && (soLuotXong >= REVIEW_MAX_ROUNDS || (soLuotXong >= 1 && !conSai.size)));
+
+  // ---- XONG HẲN ----
+  // Đủ lượt CHƯA ĐỦ: mọi từ bắt buộc phải thật sự được hỏi.
+  //
+  // ⚠️ CHỈ ÁP LUẬT NÀY KHI THẬT SỰ BIẾT em đã trả lời những từ nào. Chỗ gọi không
+  // đưa `daTraLoi` nghĩa là ta KHÔNG BIẾT, chứ không phải "em chưa trả lời gì".
+  // Suy bừa thành "chưa trả lời" là mọi mục vĩnh viễn không bao giờ xong — em bị
+  // chặn cứng, không học tiếp được. Thà lùi về luật cũ còn hơn nhốt em.
+  // reviewBucketStatus LUÔN trả về daTraLoi (có phép thử canh riêng).
+  const bietDaHoiGi = !!(status && status.daTraLoi);
+  ra.xong = ra.duLuot && (!bietDaHoiGi || !ra.chuaHoi.length);
+  return ra;
 }
+
+// Mục này đã XONG HẲN chưa? (dùng cho giao diện, chuyển mục, thưởng)
+function xongBatBuoc(k, bk, status) { return trangThaiMucOn(k, bk, status).xong; }
+// Mục này đã đủ để CỘNG CHUỖI NGÀY HỌC chưa? (mục quá hạn: 1 lượt là đủ)
+function duChoChuoi(k, bk, status)  { return trangThaiMucOn(k, bk, status).duLuot; }
+
 
 // ============================================================
 // CHUỖI NGÀY HỌC (PG chốt 08/2026)
@@ -3403,11 +3488,16 @@ function demConLaiTong(bk, status) {
 // Ngày hôm nay em đã xong phần ôn bắt buộc chưa?
 // Trả về null nếu hôm nay KHÔNG có mục nào có việc — ngày đó thuộc diện "ngày
 // rảnh" (ghiNgayRanh lo), không phải diện này.
+// ⚠️ DÙNG duChoChuoi, KHÔNG dùng xongBatBuoc (PG chốt 25/08/2026).
+// Luật "mục quá hạn xong sau 1 lượt" tồn tại là để GIỮ CHUỖI cho em. Nếu bắt chuỗi
+// phải đợi "mọi từ đã được hỏi" thì một từ thiếu nội dung do thầy/cô chưa soạn kịp
+// là em mất chuỗi — phạt em vì lỗi không phải của em.
+// Còn "xong hẳn" (hiện dấu hoàn thành, chuyển mục, thưởng) thì vẫn đòi đủ mọi từ.
 function xongFlowBatBuoc(bk, status) {
   if (!bk || !status) return null;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
   if (!coViec.length) return null;
-  return coViec.every(k => xongBatBuoc(k, bk, status));
+  return coViec.every(k => duChoChuoi(k, bk, status));
 }
 
 // ĐỘ CHÍNH XÁC BUỔI ÔN HÔM NAY — chỉ để dành cho game, KHÔNG hiện ra ở đâu.

@@ -2705,9 +2705,18 @@
       });
       if (!changed.length) return;
       const moved = changed.filter(m => (students.find(x => x.id === m.id)?.class_id || null) !== m.class_id);
-      await runPooled(changed, m => sb.from("students").update({ class_id: m.class_id, sort_order: m.sort_order }).eq("id", m.id));
-      if (moved.length) await sb.from("student_class_history").insert(moved.map(m => ({
-        student_id: m.id, old_class_id: students.find(x => x.id === m.id)?.class_id || null, new_class_id: m.class_id })));
+      // ⚠️ runPooled TRẢ VỀ mảng kết quả, mỗi cái có thể mang { error } — nó chỉ
+      // ném khi Promise bị reject. Bản cũ await rồi vứt kết quả đi, nên kho chối là
+      // PG thấy thứ tự mới trên màn hình mà kho vẫn giữ thứ tự cũ; tải lại trang là
+      // mọi thứ nhảy về chỗ cũ, không hiểu vì sao.
+      const kq = await runPooled(changed, m => sb.from("students").update({ class_id: m.class_id, sort_order: m.sort_order }).eq("id", m.id));
+      const hong = (kq || []).filter(x => x && x.error);
+      if (hong.length) return toast(`Chưa lưu được thứ tự ${hong.length}/${changed.length} học sinh: ` + hong[0].error.message, true);
+      if (moved.length) {
+        const { error: eLs } = await sb.from("student_class_history").insert(moved.map(m => ({
+          student_id: m.id, old_class_id: students.find(x => x.id === m.id)?.class_id || null, new_class_id: m.class_id })));
+        if (eLs) toast("Đã lưu thứ tự, nhưng chưa ghi được lịch sử chuyển lớp: " + eLs.message, true);
+      }
       changed.forEach(m => { const s = students.find(x => x.id === m.id); if (s) { s.class_id = m.class_id; s.sort_order = m.sort_order; } });
       if (moved.length) loadClasses();   // đổi lớp thì mới cần vẽ lại số liệu
     }
@@ -2717,7 +2726,8 @@
       const lv = await promptBox({ title: "🎯 Level IELTS của lớp", label: "Level mặc định (4.0 – 7.5)",
         value: c.level || "", placeholder: "vd: 5.5", note: "Để trống rồi bấm Lưu để xóa level.", allowEmpty: true });
       if (lv === null) return;
-      await sb.from("classes").update({ level: lv || null }).eq("id", id);
+      const { error } = await sb.from("classes").update({ level: lv || null }).eq("id", id);
+      if (error) return toast("Chưa đổi được level lớp: " + error.message, true);
       loadClasses();
     }
     // ============================================================
@@ -2863,8 +2873,11 @@
     async function addClass() {
       const name = document.getElementById("cls-name").value.trim();
       if (!name) return toast("Nhập tên lớp", true);
-      await sb.from("classes").insert({ name, description: document.getElementById("cls-desc").value.trim() || null,
+      // ⚠️ Kiểm .error rồi mới xoá ô nhập và đóng cửa sổ. Bỏ qua là kho chối mà PG
+      // thấy "Đã thêm lớp", ô nhập đã trống — gõ lại từ đầu mà không hiểu vì sao mất.
+      const { error } = await sb.from("classes").insert({ name, description: document.getElementById("cls-desc").value.trim() || null,
         level: document.getElementById("cls-level").value || null, sort_order: nextSortOrder(classes) });
+      if (error) return toast("Chưa thêm được lớp: " + error.message, true);
       document.getElementById("cls-name").value = ""; document.getElementById("cls-desc").value = "";
       closeModal(); toast("Đã thêm lớp " + name); loadClasses();
     }
@@ -2932,7 +2945,11 @@
         label: "Mật khẩu mới (ít nhất 4 ký tự)", placeholder: "vd: abc123", okText: "Đổi mật khẩu" });
       if (!p) return;
       if (p.length < 4) return toast("Mật khẩu cần ít nhất 4 ký tự", true);
-      await sb.from("students").update({ password_hash: await sha256(p), password_plain: p }).eq("id", id);
+      // ⚠️ NGUY NHẤT TRONG NHÓM NÀY: ghi hỏng mà vẫn công bố mật khẩu mới thì PG
+      // đọc cho em, em gõ vào và KHÔNG ĐĂNG NHẬP ĐƯỢC — kho vẫn giữ mật khẩu cũ,
+      // mà cũ là gì thì không ai còn nhớ.
+      const { error } = await sb.from("students").update({ password_hash: await sha256(p), password_plain: p }).eq("id", id);
+      if (error) return toast("Chưa đổi được mật khẩu: " + error.message, true);
       modal(`<h3>🔑 Đã đổi mật khẩu</h3>
         <p>Mật khẩu mới của <b>${esc(s?.display_name || "")}</b> (tên đăng nhập <code>${esc(s?.username || "")}</code>) là:</p>
         <p style="font-size:1.5rem;font-weight:700;letter-spacing:1px;text-align:center;padding:14px;background:var(--bg2);border-radius:10px">${esc(p)}</p>
@@ -2966,8 +2983,14 @@
       const upd = { display_name: name, level: document.getElementById("es-level").value || null, class_id: newClass, is_active: document.getElementById("es-active").checked };
       const pass = document.getElementById("es-pass").value;
       if (pass) { upd.password_hash = await sha256(pass); upd.password_plain = pass; }
-      await sb.from("students").update(upd).eq("id", id);
-      if ((s.class_id || null) !== newClass) await sb.from("student_class_history").insert({ student_id: id, old_class_id: s.class_id, new_class_id: newClass });
+      const { error } = await sb.from("students").update(upd).eq("id", id);
+      if (error) return toast("Chưa lưu được thông tin: " + error.message, true);
+      // ⚠️ Ghi lịch sử chuyển lớp hỏng thì BÁO, đừng nuốt: thiếu dòng này là sau
+      // không tra được em từng ở lớp nào, mà lúc đó không còn cách nào dựng lại.
+      if ((s.class_id || null) !== newClass) {
+        const { error: eLs } = await sb.from("student_class_history").insert({ student_id: id, old_class_id: s.class_id, new_class_id: newClass });
+        if (eLs) toast("Đã lưu thông tin, nhưng chưa ghi được lịch sử chuyển lớp: " + eLs.message, true);
+      }
       closeModal(); toast("Đã lưu thông tin"); loadClasses();
     }
     async function delStudent(id) {
@@ -3607,13 +3630,18 @@
     async function addGroup() {
       const name = document.getElementById("grp-name").value.trim();
       if (!name) return;
-      await sb.from("vocab_set_groups").insert({ name, sort_order: groups.length });
+      const { error } = await sb.from("vocab_set_groups").insert({ name, sort_order: groups.length });
+      if (error) return toast("Chưa tạo được nhóm: " + error.message, true);
       closeModal(); toast("Đã tạo nhóm " + name); loadSets();
     }
     async function renameGroup(id) {
       const g = groups.find(x => x.id === id);
       const name = await promptBox({ title: "✏️ Đổi tên nhóm", label: "Tên nhóm", value: g?.name || "" });
-      if (name && name.trim()) { await sb.from("vocab_set_groups").update({ name: name.trim() }).eq("id", id); loadSets(); }
+      if (name && name.trim()) {
+        const { error } = await sb.from("vocab_set_groups").update({ name: name.trim() }).eq("id", id);
+        if (error) return toast("Chưa đổi được tên nhóm: " + error.message, true);
+        loadSets();
+      }
     }
     async function delGroup(id) {
       if (!await confirmBox({ title: "🗑️ Xóa nhóm?", danger: true, okText: "Xóa nhóm",
@@ -3700,9 +3728,36 @@
         `<option value="">— chọn ${label} —</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username)})</option>`).join("");
     }
-    async function togglePublish(v) { await sb.from("vocab_sets").update({ is_published: v }).eq("id", curSetId); openSetDetail(curSetId); }
-    async function saveSetGroup() { await sb.from("vocab_sets").update({ group_id: document.getElementById("sd-group").value || null }).eq("id", curSetId); toast("Đã lưu nhóm"); }
-    async function saveSetDesc() { await sb.from("vocab_sets").update({ description: document.getElementById("sd-desc").value.trim() || null }).eq("id", curSetId); toast("Đã lưu mô tả"); }
+    // ⚠️ Ba hàm này đều kiểm .error. Nặng nhất là togglePublish: ghi hỏng mà giao
+    // diện vẽ lại theo dữ liệu cũ thì PG tưởng bộ đã công khai cho cả trường, thật
+    // ra vẫn ở chế độ giới hạn (hoặc ngược lại — cả trường nhìn thấy bài của một lớp).
+    async function togglePublish(v) {
+      const { error } = await sb.from("vocab_sets").update({ is_published: v }).eq("id", curSetId);
+      if (error) return toast("Chưa đổi được chế độ hiển thị: " + error.message, true);
+      openSetDetail(curSetId);
+    }
+    async function saveSetGroup() {
+      const { error } = await sb.from("vocab_sets").update({ group_id: document.getElementById("sd-group").value || null }).eq("id", curSetId);
+      if (error) return toast("Chưa lưu được nhóm: " + error.message, true);
+      toast("Đã lưu nhóm");
+    }
+    async function saveSetDesc() {
+      const { error } = await sb.from("vocab_sets").update({ description: document.getElementById("sd-desc").value.trim() || null }).eq("id", curSetId);
+      if (error) return toast("Chưa lưu được mô tả: " + error.message, true);
+      toast("Đã lưu mô tả");
+    }
+
+    // Ô "đã xong" của hạn nộp. Tách ra khỏi thuộc tính onchange vì bản cũ viết
+    // `.then(() => toast('Đã lưu'))` — nuốt trọn lỗi: kho chối mà PG vẫn thấy ô đã
+    // tích và chữ "Đã lưu", tưởng lớp đã nộp xong.
+    async function danhDauXongHan(id, el) {
+      const v = el.checked;
+      el.disabled = true;
+      const { error } = await sb.from("vocab_set_assignments").update({ deadline_done: v }).eq("id", id);
+      el.disabled = false;
+      if (error) { el.checked = !v; return toast("Chưa lưu được: " + error.message, true); }
+      toast("Đã lưu");
+    }
 
     async function renderAssignments() {
       // ⚠️ STRICT. Rỗng nghĩa là "bộ này chưa giao cho ai" — PG nhìn thấy thế
@@ -3723,7 +3778,7 @@
           <span class="who">${a.class_id ? "🏫 <b>" + esc(cn(a.class_id) || "?") + "</b> <span class='muted'>(cả lớp)</span>"
                                           : "👤 <b>" + esc(sn(a.student_id) || "?") + "</b> <span class='muted'>(cá nhân)</span>"}</span>
           <span class="dl">${a.deadline ? "⏰ Hạn: " + fmtDate(a.deadline) : "<span class='muted'>không có hạn</span>"}</span>
-          ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="sb.from('vocab_set_assignments').update({deadline_done:this.checked}).eq('id','${a.id}').then(()=>toast('Đã lưu'))"> đã xong</label>` : ""}
+          ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="danhDauXongHan('${a.id}', this)"> đã xong</label>` : ""}
           <a href="#" onclick="delAssignment('${a.id}');return false" style="color:var(--red)">✕ bỏ gán</a>
         </div>`).join("") || "<p class='muted'>Chưa gán cho ai — bộ này hiện chỉ hiện với học sinh nếu ở chế độ công khai.</p>";
     }
@@ -5057,7 +5112,10 @@
       const marks = [...line.matchAll(RE_DANH_DAU)];
       if (marks.length !== 1) return toast("Câu cần đúng 1 từ được bọc trong **...**", true);
       const sentence = boNhanNghia(line);
-      await sb.from("questions").update({ kind, content: { sentence, answer: marks[0][1], raw: line } }).eq("id", id);
+      // ⚠️ Kiểm .error rồi mới đóng cửa sổ. Bỏ qua là PG sửa xong một câu sai, thấy
+      // "Đã lưu câu", đóng lại — mà kho vẫn giữ câu cũ, em vẫn gặp câu sai ấy.
+      const { error } = await sb.from("questions").update({ kind, content: { sentence, answer: marks[0][1], raw: line } }).eq("id", id);
+      if (error) return toast("Chưa lưu được câu: " + error.message, true);
       closeModal(); toast("Đã lưu câu"); bankRender();
     }
 
@@ -7789,9 +7847,15 @@
       const oldP = document.getElementById("pw-old").value, n1 = document.getElementById("pw-new").value, n2 = document.getElementById("pw-new2").value;
       if (!oldP || !n1) return toast("Nhập đủ các ô", true);
       if (n1 !== n2) return toast("Mật khẩu mới nhập lại không khớp", true);
-      const { data } = await sb.from("admin_settings").select("password_hash").eq("id", 1).single();
+      // ⚠️ ĐỌC hỏng cũng phải bắt. Bản cũ không hứng lỗi rồi đọc data.password_hash
+      // — rớt mạng là data null và cả hàm nổ giữa chừng, PG không hiểu chuyện gì.
+      const { data, error: eDoc } = await sb.from("admin_settings").select("password_hash").eq("id", 1).single();
+      if (eDoc || !data) return toast("Chưa đọc được mật khẩu hiện tại: " + (eDoc?.message || "không có dữ liệu"), true);
       if (data.password_hash !== await sha256(oldP)) return toast("Mật khẩu hiện tại không đúng", true);
-      await sb.from("admin_settings").update({ password_hash: await sha256(n1) }).eq("id", 1);
+      // ⚠️ Ghi hỏng mà vẫn xoá ô nhập và báo "đã đổi" thì PG đóng máy, lần sau đăng
+      // nhập bằng mật khẩu MỚI — không vào được, mà mật khẩu cũ thì vừa xoá khỏi ô.
+      const { error } = await sb.from("admin_settings").update({ password_hash: await sha256(n1) }).eq("id", 1);
+      if (error) return toast("Chưa đổi được mật khẩu: " + error.message, true);
       ["pw-old","pw-new","pw-new2"].forEach(id => document.getElementById(id).value = "");
       toast("✔ Đã đổi mật khẩu admin");
     }

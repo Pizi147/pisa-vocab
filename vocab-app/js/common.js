@@ -402,19 +402,50 @@ async function getVisibleSets(student) {
   return (await _boThayCache.p).slice();
 }
 
+// ============================================================
+// ĐỌC HẾT MỘT BẢNG, KHÔNG DỪNG Ở TRANG ĐẦU
+// ============================================================
+// ⚠️ PostgREST mặc định CẮT Ở 1000 DÒNG và không báo gì cả. Một trường có hơn
+// 1000 bộ công khai, hoặc một em được giao qua nhiều lớp tới hơn 1000 lượt, thì
+// những dòng sau LẶNG LẼ biến mất: em mở web và không thấy bộ thầy/cô vừa giao,
+// mà không có dấu hiệu nào cho biết là thiếu.
+//
+// ⚠️ PHẢI CÓ .order() ỔN ĐỊNH ở chỗ gọi. Không có thì máy chủ trả về theo thứ tự
+// tuỳ ý, và hai trang liên tiếp có thể trùng dòng hoặc sót dòng.
+//
+// Viết ngay trong common.js (không mượn fetchAllStrict của engine3) vì file này
+// nạp TRƯỚC engine3 và còn được dùng ở những trang không nạp engine3.
+async function docHetTrang(build, mo) {
+  const CO = 1000;
+  const ra = [];
+  for (let tu = 0; ; tu += CO) {
+    const { data, error } = await build().range(tu, tu + CO - 1);
+    if (error) throw new Error(mo + ": " + error.message);
+    const d = data || [];
+    ra.push(...d);
+    if (d.length < CO) break;
+    // Chốt chặn để một truy vấn viết nhầm không kéo cả kho về và treo máy em.
+    if (ra.length >= 300000)
+      throw new Error(mo + ": vượt 300.000 dòng — chưa đọc hết, không dùng để ra quyết định được");
+  }
+  return ra;
+}
+
 async function _layBoThay(student) {
-  const [rPub, rAsg] = await Promise.all([
-    sb.from("vocab_sets").select("*, vocab_set_groups(name,sort_order)").eq("is_published", true),
-    sb.from("vocab_set_assignments").select("*, vocab_sets(*, vocab_set_groups(name,sort_order))")
-      .or(`student_id.eq.${student.id}${student.class_id ? ",class_id.eq." + student.class_id : ""}`)
-  ]);
   // ⚠️ PHẢI NÉM LỖI, không được coi lỗi mạng là "em chẳng có bộ nào".
   // Danh sách bộ là gốc của mọi thứ: hết bộ → hết từ → "hôm nay không có gì phải
   // ôn" → ghi luôn ngày rảnh. Một lần rớt mạng thành một ngày học bốc hơi.
   // Ném lỗi cũng để cache 25 giây phía trên KHÔNG giữ lại kết quả rỗng giả.
-  if (rPub.error) throw new Error("Không tải được danh sách bộ từ: " + rPub.error.message);
-  if (rAsg.error) throw new Error("Không tải được danh sách bài được giao: " + rAsg.error.message);
-  const pub = rPub.data, asg = rAsg.data;
+  const [pub, asg] = await Promise.all([
+    docHetTrang(() => sb.from("vocab_sets")
+      .select("*, vocab_set_groups(name,sort_order)").eq("is_published", true).order("id"),
+      "Không tải được danh sách bộ từ"),
+    docHetTrang(() => sb.from("vocab_set_assignments")
+      .select("*, vocab_sets(*, vocab_set_groups(name,sort_order))")
+      .or(`student_id.eq.${student.id}${student.class_id ? ",class_id.eq." + student.class_id : ""}`)
+      .order("id"),
+      "Không tải được danh sách bài được giao")
+  ]);
   const map = new Map();
   (pub || []).forEach(s => map.set(s.id, { ...s, _via: "public" }));
   (asg || []).forEach(a => {

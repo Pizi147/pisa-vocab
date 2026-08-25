@@ -243,6 +243,123 @@ end $$;
 
 
 -- =====================================================================
+--  PHẦN 5 — PHIÊN LẪN LỘN: DÒNG CŨ KHÔNG ĐƯỢC BỎ QUÊN
+-- =====================================================================
+-- ⚠️ LỖI THẬT CỦA V15, SỬA Ở ĐÂY.
+--
+-- Chuyện của em: em bắt đầu buổi ôn trên điện thoại — máy đó còn giữ bản web CŨ
+-- trong bộ nhớ đệm, nên mỗi câu ghi xuống KHÔNG có số thứ tự ô. Chiều em mở máy
+-- tính, bản web MỚI, những câu sau ghi CÓ số thứ tự ô. Một buổi có cả hai loại.
+--
+-- Hàm V15 hỏi: "buổi này có dòng nào mang số thứ tự ô không?" — có MỘT dòng là nó
+-- chuyển hẳn sang cách đếm mới và BỎ QUA TOÀN BỘ dòng cũ. Kết quả: em làm đủ hết
+-- mà kho vẫn thấy thiếu gần hết các ô. Buổi KHÔNG BAO GIỜ ĐÓNG: chuỗi ngày học
+-- đứt, mục ôn vẫn đỏ, và không có cách nào tự sửa.
+--
+-- Cách vá: một ô được tính là XONG khi
+--    • có dòng trả lời đúng số thứ tự ô ấy cho từ ấy   (dòng mới — chính xác), HOẶC
+--    • có dòng trả lời CŨ (không số thứ tự ô) cho chính từ ấy trong cùng buổi.
+--
+-- ⚠️ Nhánh thứ hai LỎNG hơn: một từ xuất hiện ở hai ô thì một dòng cũ tính cho cả
+-- hai. Đó là đúng cách đếm của V14, và ở đây thà LỎNG còn hơn CHẶT — chặt thì em
+-- làm xong mà buổi kẹt vĩnh viễn, lỗi nặng hơn hẳn. Chỉ áp cho từ THẬT SỰ có dòng
+-- cũ, không phải cho mọi từ.
+--
+-- Buổi mà MỌI dòng đều cũ thì vẫn đi đường V14 y như trước, không đổi gì.
+create or replace function phien_con_thieu(p_session uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_order  jsonb;
+  v_co     boolean;
+  v_tong   int;
+  v_da_tl  int;
+  v_thieu  jsonb;
+begin
+  select question_order into v_order from study_sessions where id = p_session;
+  if v_order is null or jsonb_typeof(v_order) <> 'array' then
+    return jsonb_build_object('co_o_cau', false, 'tong_o', 0,
+                              'thieu', '[]'::jsonb, 'xong', true);
+  end if;
+  v_tong := jsonb_array_length(v_order);
+  if v_tong = 0 then
+    return jsonb_build_object('co_o_cau', false, 'tong_o', 0,
+                              'thieu', '[]'::jsonb, 'xong', true);
+  end if;
+
+  select exists (select 1 from question_attempts
+                  where session_id = p_session and item_index is not null)
+    into v_co;
+
+  if not v_co then
+    -- ---- BUỔI CŨ HOÀN TOÀN: cách đếm của V14, giữ nguyên ----
+    select count(distinct coalesce(a.question_id::text, a.word_id::text))
+      into v_da_tl
+      from question_attempts a where a.session_id = p_session;
+    return jsonb_build_object('co_o_cau', false, 'tong_o', v_tong,
+                              'thieu', '[]'::jsonb,
+                              'xong', v_da_tl >= v_tong);
+  end if;
+
+  -- ---- BUỔI MỚI (hoặc LẪN LỘN): đếm theo Ô CÂU, có tính cả dòng cũ ----
+  with o_cau as (
+    select (e.ord - 1) as idx, e.val as val
+      from jsonb_array_elements(v_order) with ordinality e(val, ord)
+  ),
+  can_co as (
+    -- từ BẮT BUỘC của mỗi ô: ô nối từ lấy cả nhóm, ô thường lấy một từ
+    select c.idx, g.w
+      from o_cau c
+      cross join lateral (
+        select distinct x.w
+          from (
+            select case when jsonb_typeof(c.val->'group') = 'array'
+                        then j->>'word_id'
+                        else c.val->>'word_id'
+                   end as w
+              from jsonb_array_elements(
+                     case when jsonb_typeof(c.val->'group') = 'array'
+                          then c.val->'group' else '[null]'::jsonb end) j
+          ) x
+         where x.w is not null and x.w <> ''
+      ) g
+  ),
+  -- từ đã trả lời bằng DÒNG CŨ (không có số thứ tự ô) trong chính buổi này
+  tu_dong_cu as (
+    select distinct a.word_id::text as w
+      from question_attempts a
+     where a.session_id = p_session and a.item_index is null
+  ),
+  con_thieu as (
+    select k.idx, k.w
+      from can_co k
+     where not exists (
+       select 1 from question_attempts a
+        where a.session_id = p_session
+          and a.item_index = k.idx
+          and a.word_id::text = k.w)
+       and not exists (select 1 from tu_dong_cu c where c.w = k.w)
+  )
+  select coalesce(jsonb_agg(t order by t->>'o'), '[]'::jsonb)
+    into v_thieu
+    from (select jsonb_build_object('o', idx, 'tu', jsonb_agg(w order by w)) as t
+            from con_thieu group by idx) s;
+
+  return jsonb_build_object('co_o_cau', true, 'tong_o', v_tong,
+                            'thieu', v_thieu,
+                            'xong', jsonb_array_length(v_thieu) = 0);
+end;
+$$;
+
+grant execute on function phien_con_thieu(uuid) to anon;
+grant execute on function phien_con_thieu(uuid) to authenticated;
+
+
+-- =====================================================================
 --  PHẦN 4 — SỐ PHIÊN BẢN
 -- =====================================================================
 -- Web hỏi hàm này để biết máy chủ đã chạy tới đâu, rồi tự chọn đường ghi.

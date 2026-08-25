@@ -25,7 +25,8 @@ insert into vocab_sets (id, title) values ('16161616-0000-0000-0000-000000000001
 
 insert into vocab_words (id, set_id, term) values
   ('16161616-0000-0000-0000-0000000000a1', '16161616-0000-0000-0000-000000000001', 'v16_mot'),
-  ('16161616-0000-0000-0000-0000000000a2', '16161616-0000-0000-0000-000000000001', 'v16_hai');
+  ('16161616-0000-0000-0000-0000000000a2', '16161616-0000-0000-0000-000000000001', 'v16_hai'),
+  ('16161616-0000-0000-0000-0000000000a3', '16161616-0000-0000-0000-000000000001', 'v16_ba');
 
 
 -- ============================================================
@@ -211,6 +212,73 @@ begin
     raise notice 'HỎNG KT24b: nhận lại buổi ôn của hôm kia — em ôn đúng danh sách đã cũ';
   else
     raise notice 'KT24b OK: buổi ôn bó trong ngày';
+  end if;
+end $$;
+
+
+-- ============================================================
+-- KT25 — PHIÊN LẪN LỘN: DÒNG CŨ KHÔNG ĐƯỢC BỎ QUÊN, MÀ CŨNG KHÔNG CHO QUA BỪA
+-- ============================================================
+-- Chuyện của em: bắt đầu buổi ôn trên điện thoại (bản web CŨ trong bộ nhớ đệm →
+-- ghi KHÔNG có số thứ tự ô), chiều mở máy tính (bản MỚI → ghi CÓ số thứ tự ô).
+-- Một buổi có cả hai loại dòng.
+--
+-- Hàm V15 chỉ cần thấy MỘT dòng có số thứ tự ô là bỏ qua TOÀN BỘ dòng cũ → kho
+-- thấy thiếu gần hết các ô → buổi KHÔNG BAO GIỜ ĐÓNG, chuỗi ngày học đứt.
+--
+-- ⚠️ PHẢI SOI DANH SÁCH Ô CÒN THIẾU, KHÔNG CHỈ SOI "xong hay chưa".
+-- Bản đầu của phép thử này chỉ xoá dòng cuối rồi hỏi "xong chưa" — xoá xong thì
+-- buổi không còn dòng nào mang số thứ tự ô nữa, nên nó rơi về đường "cũ hoàn
+-- toàn" và chẳng chạm vào đoạn code cần thử. Mục "vá quá tay" xanh mà rỗng.
+--
+-- Cảnh dựng: ba ô. Ô 0 trả lời bằng dòng CŨ · ô 1 bằng dòng MỚI · ô 2 CHƯA làm.
+--   • Bỏ phần vá  → ô 0 bị kể là thiếu  (dòng cũ bị bỏ quên)
+--   • Vá quá tay  → ô 2 KHÔNG bị kể là thiếu (đóng khống một ô chưa hề làm)
+do $$
+declare
+  v_sid uuid;
+  w1 uuid := '16161616-0000-0000-0000-0000000000a1';
+  w2 uuid := '16161616-0000-0000-0000-0000000000a2';
+  w3 uuid := '16161616-0000-0000-0000-0000000000a3';
+  v_kq jsonb;
+  v_o  text;
+begin
+  delete from study_sessions where student_id = '16161616-1616-1616-1616-161616161616';
+  insert into study_sessions (student_id, kind, mode, round_no, session_date,
+                              question_order, current_index, status, state)
+  values ('16161616-1616-1616-1616-161616161616', 'daily_review', 'today', 1, current_date,
+          jsonb_build_array(jsonb_build_object('word_id', w1::text),
+                            jsonb_build_object('word_id', w2::text),
+                            jsonb_build_object('word_id', w3::text)),
+          2, 'in_progress', '{}'::jsonb)
+  returning id into v_sid;
+
+  insert into question_attempts (student_id, session_id, word_id, exercise_kind, result)
+  values ('16161616-1616-1616-1616-161616161616', v_sid, w1, 'meaning_mc', 'correct');
+  insert into question_attempts (student_id, session_id, word_id, exercise_kind, result, item_index)
+  values ('16161616-1616-1616-1616-161616161616', v_sid, w2, 'meaning_mc', 'correct', 1);
+
+  v_kq := phien_con_thieu(v_sid);
+  select string_agg(x->>'o', ',' order by x->>'o') into v_o
+    from jsonb_array_elements(v_kq->'thieu') x;
+
+  if coalesce(v_o, '') like '%0%' then
+    raise notice 'HỎNG KT25: ô 0 bị kể là thiếu dù em ĐÃ trả lời bằng bản web cũ — buổi lẫn lộn không bao giờ đóng (thiếu: %)', v_o;
+  elsif coalesce(v_o, '') not like '%2%' then
+    raise notice 'HỎNG KT25b: ô 2 chưa hề làm mà không bị kể là thiếu — vá quá tay, buổi đóng khống (thiếu: %)', coalesce(v_o, '(rỗng)');
+  elsif (v_kq->>'xong')::boolean then
+    raise notice 'HỎNG KT25c: còn ô chưa làm mà đã báo XONG';
+  else
+    raise notice 'KT25 OK: dòng cũ được tính, ô chưa làm vẫn bị bắt (thiếu: %)', v_o;
+  end if;
+
+  -- làm nốt ô 2 → buổi phải đóng
+  insert into question_attempts (student_id, session_id, word_id, exercise_kind, result, item_index)
+  values ('16161616-1616-1616-1616-161616161616', v_sid, w3, 'meaning_mc', 'correct', 2);
+  if not (phien_con_thieu(v_sid)->>'xong')::boolean then
+    raise notice 'HỎNG KT25d: làm đủ cả ba ô mà buổi vẫn không đóng';
+  else
+    raise notice 'KT25d OK: làm đủ thì buổi đóng';
   end if;
 end $$;
 

@@ -1135,6 +1135,45 @@ thì `created_at` giống hệt nhau — hàm rơi vào phân xử bằng mã UU
 thử xanh/đỏ luân phiên. Đúng cái bẫy "đừng dựa vào thứ tự UUID" mà V16 sinh ra để
 chặn. Sửa bằng cách hỏi V15 TRƯỚC, lúc kho mới có một dòng.
 
+### 6a-3undecies. PHIÊN LẪN LỘN VÀ PHIÊN QUA ĐÊM (V16 đợt 3, 25/08/2026)
+
+**1. Buổi có cả dòng cũ lẫn dòng mới thì không bao giờ đóng.**
+
+Em bắt đầu buổi ôn trên điện thoại — máy đó còn giữ bản web CŨ trong bộ nhớ đệm nên
+mỗi câu ghi xuống **không có số thứ tự ô**. Chiều em mở máy tính, bản MỚI, những câu
+sau ghi **có** số thứ tự ô.
+
+Hàm `phien_con_thieu` của V15 hỏi *"buổi này có dòng nào mang số thứ tự ô không?"* —
+thấy **một** dòng là chuyển hẳn sang cách đếm mới và **bỏ qua toàn bộ dòng cũ**. Kho
+thấy thiếu gần hết các ô → buổi không bao giờ đóng, chuỗi ngày học đứt, mục ôn vẫn đỏ.
+
+V16 thay hàm đó: một ô xong khi **có dòng đúng số thứ tự ô ấy**, HOẶC **có dòng cũ cho
+chính từ ấy** trong cùng buổi.
+
+⚠️ Nhánh thứ hai **lỏng hơn** — một từ ở hai ô thì một dòng cũ tính cho cả hai. Đó
+đúng là cách đếm của V14, và ở đây **thà lỏng còn hơn chặt**: chặt thì em làm xong mà
+buổi kẹt vĩnh viễn, lỗi nặng hơn hẳn. Chỉ áp cho từ **thật sự có dòng cũ**.
+
+⚠️ `phien_con_thieu` do V15 tạo, V16 thay bằng `create or replace`. **Nghĩa là file V15
+không còn tả đúng thứ đang chạy dưới kho.** File soi V16 in ra phiên bản đang chạy thật.
+
+**2. Bài tập qua đêm không được tính vào ngày cũ.**
+
+Em làm bài tập tối qua, còn dở, đi ngủ. Sáng nay mở lại làm nốt. Lượt dở **không tự
+huỷ** qua đêm (chủ ý của PG) — nhưng nếu phiên vẫn mang ngày **hôm qua** thì lượt em
+vừa làm xong sáng nay không được tính vào hôm nay: em còn nguyên 3 lượt của hôm nay,
+thành **4 lượt thật**.
+
+Bản cũ có kéo ngày về hôm nay, nhưng đặt **bên trong nhánh ghi ảnh chụp mục ôn** — nên
+phiên qua đêm mà không kèm ảnh chụp thì giữ nguyên ngày cũ, đúng cảnh hay gặp nhất.
+Nay kéo ngày **luôn luôn**.
+
+**3. Một phép thử rỗng đã dính ở đợt này.** Bản đầu của KT25 chỉ xoá dòng cuối rồi hỏi
+*"xong chưa"* — xoá xong thì buổi không còn dòng nào mang số thứ tự ô nữa nên nó rơi về
+đường "cũ hoàn toàn", chẳng chạm vào đoạn code cần thử. Nay phép thử **soi danh sách ô
+còn thiếu**, dựng ba ô: ô 0 dòng cũ · ô 1 dòng mới · ô 2 chưa làm. Bỏ phần vá thì ô 0
+bị kể là thiếu; vá quá tay thì ô 2 không bị kể.
+
 ### 6a-3septies. PHÉP THỬ SQL TỪNG RỖNG SUỐT TỪ V13 (sửa 24/08/2026)
 
 Các file `kiem-thu-sql*.sql` báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa

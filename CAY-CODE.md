@@ -156,7 +156,10 @@ màn hình không thấy gì lạ.
 | Chuỗi ngày học | `CHUỖI NGÀY HỌC` · `ghiNgayRanh` |
 | Mốc 45/60 từ mới mỗi tuần | `demTuMoiTuanNay` · `chuaVaoBac1` · `MOC_TU_MOI_1` |
 | Cửa vào bài tập nhắc "học đủ rồi" | `startMode` (chỉ MỘT mốc, dùng `_tuMoiTuan`) |
-| Xong phần ôn bắt buộc | `LUẬT "XONG PHẦN ÔN BẮT BUỘC"` |
+| Mục ôn xong chưa — MỘT nguồn duy nhất | `trangThaiMucOn` |
+| Xong HẲN (hiện dấu, chuyển mục, thưởng) | `xongBatBuoc` |
+| Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
+| Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
 
 Bên phía kho, theo đúng thứ tự:
@@ -328,7 +331,9 @@ Trong `kiem-thu.js`:
 | Dán từ Excel vào bị lỗi | `admin.html` | `parseBulkText` |
 | Nhập hàng loạt dừng giữa chừng, dán lại bị mất | `admin.html` | `nhapTuTheoLo`, `bulkImport` |
 | Lưu câu bị trùng | `admin.html` | `docCauDaCo` |
-| Bấm "lưu" báo thành công mà kho không có gì | `admin.html` | `bulkSetGroup`, `bulkPublish` |
+| Bấm "lưu" báo thành công mà kho không có gì | `admin.html` | `bulkSetGroup`, `bulkPublish`, `danhDauXongHan` |
+| Đổi mật khẩu xong mà em không đăng nhập được | `admin.html` | `resetPw`, `changeAdminPw` |
+| Trường nhiều hơn 1000 bộ, em không thấy bộ mới giao | `js/common.js` | `docHetTrang` |
 | Gộp/xoá nghĩa xong câu hỏi hỏi sai nghĩa | `admin.html` | `hoiTruocKhiXoaNghia` |
 | Em gặp mãi một nghĩa, nghĩa kia không bao giờ ra | `js/engine3.js` | `chonNghiaXoayVong` |
 | Câu nối từ có hai dòng nối kiểu gì cũng đúng | `js/engine3.js` | `buildMatchingItems` |

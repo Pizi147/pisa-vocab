@@ -591,6 +591,8 @@ function loadPage(file) {
     beforeParse(win) {
       win.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
       win.DB_PHIEN = DB_PHIEN;
+      // Cho phép phép thử dựng sẵn một phiên trong kho giả (vd phiên dở của ngày cũ).
+      win.DB_THEM_PHIEN = (s) => { DB.study_sessions.push(s); return s; };
       win.supabase = { createClient: () => sbMock };
       win.scrollTo = () => {};
       win.speechSynthesis = { cancel() {}, speak() {}, getVoices: () => [{ lang: "en-US", name: "Test" }] };
@@ -2721,6 +2723,147 @@ HARD.unref && HARD.unref();
   // Bốn hàm này trước đây await lệnh ghi mà KHÔNG hứng .error rồi toast "đã xong".
   // Kho chối là PG tưởng xong, đóng máy — mà bộ vẫn nằm nguyên, câu vẫn tắt, từ
   // chưa được hẹn ôn. Tiêm lỗi ghi thật rồi soi: phải BÁO LỖI và KHÔNG xoá lựa chọn.
+  // ============================================================
+  // KHÔNG BÁO THÀNH CÔNG GIẢ — nhóm hàm quản trị lẻ (V16 đợt 4)
+  // ============================================================
+  // 11 hàm await lệnh ghi mà KHÔNG hứng .error rồi báo "đã lưu". Tiêm lỗi ghi thật
+  // rồi soi từng cái. Ba cái nặng nhất được soi kỹ hơn vì hậu quả khó gỡ.
+  await check("đổi mật khẩu học sinh: ghi hỏng thì KHÔNG được công bố mật khẩu mới", async () => {
+    // Nặng nhất nhóm: PG đọc mật khẩu mới cho em, em gõ vào và KHÔNG đăng nhập
+    // được — kho vẫn giữ mật khẩu cũ, mà cũ là gì thì không ai còn nhớ.
+    const cu = LOI_GHI.students, pb = A.win.promptBox;
+    try {
+      A.win.promptBox = async () => "matmoi123";
+      LOI_GHI.students = { message: "mạng chập chờn", chi: "update" };
+      // jsdom không có crypto.subtle nên sha256 thật sẽ nổ — thay bằng bản giả.
+      const r = await A.win.eval(`(async function(){
+        const goc = window.sha256;
+        window.sha256 = async (x) => "HASH_" + x;
+        try {
+          await resetPw("s1");
+          const t = document.getElementById("toast");
+          const m = document.querySelector(".modal-back, #modal-back");
+          return JSON.stringify({ noi: t ? t.textContent : "",
+                                  hienMK: !!(m && /matmoi123/.test(m.textContent || "")) });
+        } finally { window.sha256 = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (o.hienMK) return "công bố mật khẩu mới dù kho chối — em sẽ không đăng nhập được";
+      if (!/Chưa đổi được mật khẩu|chập chờn/i.test(o.noi)) return `không báo lỗi rõ: "${o.noi}"`;
+      return true;
+    } finally { LOI_GHI.students = cu; A.win.promptBox = pb; await A.win.eval(`closeModal && closeModal()`); }
+  });
+
+  await check("đổi mật khẩu admin: ghi hỏng thì KHÔNG xoá ô nhập, KHÔNG báo đã đổi", async () => {
+    const cu = LOI_GHI.admin_settings;
+    try {
+      LOI_GHI.admin_settings = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        for (const [id, v] of [["pw-old","admin"],["pw-new","moi1234"],["pw-new2","moi1234"]]) {
+          let e = document.getElementById(id);
+          if (!e) { e = document.createElement("input"); e.id = id; document.body.appendChild(e); }
+          e.value = v;
+        }
+        // ⚠️ Mật khẩu cũ trong kho giả là "x". Bản đầu của phép thử này trả về
+        // "HASH_ADMIN" nên hàm dừng ngay ở "mật khẩu hiện tại không đúng" và KHÔNG
+        // BAO GIỜ chạy tới lệnh ghi — mục xanh mà rỗng (đã đo: bỏ chốt .error mà
+        // vẫn xanh). Phải khớp đúng để đi tới chỗ cần thử.
+        const goc = window.sha256;
+        window.sha256 = async (x) => x === "admin" ? "x" : "HASH_" + x;
+        try {
+          await changeAdminPw();
+          const t = document.getElementById("toast");
+          return JSON.stringify({ noi: t ? t.textContent : "",
+                                  conO: document.getElementById("pw-new").value });
+        } finally { window.sha256 = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã đổi mật khẩu admin/.test(o.noi)) return "báo đã đổi trong khi kho chối — lần sau PG không đăng nhập được";
+      if (o.conO !== "moi1234") return "đã xoá ô nhập dù ghi hỏng — PG mất luôn thứ vừa gõ";
+      return true;
+    } finally { LOI_GHI.admin_settings = cu; }
+  });
+
+  await check("saveEditQ: ghi hỏng thì KHÔNG đóng cửa sổ, KHÔNG báo đã lưu", async () => {
+    const cu = LOI_GHI.questions;
+    try {
+      LOI_GHI.questions = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        let e = document.getElementById("eq-line");
+        if (!e) { e = document.createElement("textarea"); e.id = "eq-line"; document.body.appendChild(e); }
+        e.value = "The **attack** failed.";
+        await saveEditQ("q4");
+        const t = document.getElementById("toast");
+        return t ? t.textContent : "";
+      })()`);
+      if (/^Đã lưu câu/.test(r)) return "báo 'Đã lưu câu' trong khi kho chối — em vẫn gặp câu sai ấy";
+      if (!/Chưa lưu được câu|chập chờn/i.test(r)) return `không báo lỗi rõ: "${r}"`;
+      return true;
+    } finally { LOI_GHI.questions = cu; }
+  });
+
+  await check("hơn 1000 bộ được giao: KHÔNG được rơi mất bộ nào", async () => {
+    // ⚠️ PostgREST CẮT Ở 1000 DÒNG và không báo gì. Bộ thứ 1001 trở đi lặng lẽ
+    // biến mất khỏi màn hình của em — em mở web, không thấy bộ thầy/cô vừa giao,
+    // mà không có dấu hiệu nào cho biết là thiếu.
+    const truoc = DB.vocab_sets.length;
+    try {
+      for (let i = 0; i < 1200; i++)
+        DB.vocab_sets.push({ id: "big" + String(i).padStart(4, "0"), title: "Bộ lớn " + i,
+                             is_published: true, group_id: null, sort_order: i });
+      const r = await S.win.eval(`(async function(){
+        xoaCacheBoThay();
+        const ds = await getVisibleSets({ id: "s1", class_id: "c1" });
+        const ma = new Set(ds.map(x => x.id));
+        return JSON.stringify({ tong: ds.length, coCuoi: ma.has("big1199"), trung: ds.length !== ma.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.trung) return "có bộ bị lặp — phân trang chồng lấn";
+      if (!o.coCuoi) return `bộ thứ 1200 bị rơi mất (đọc được ${o.tong}) — cắt ở trang đầu`;
+      return true;
+    } finally { DB.vocab_sets.length = truoc; await S.win.eval(`xoaCacheBoThay()`); }
+  });
+
+  check("đọc phân trang phải có .order() ổn định", () => {
+    // ⚠️ MỤC NÀY SOI MÃ NGUỒN, KHÔNG ĐO HÀNH VI — và đó là giới hạn thật, nói ra
+    // để sau không ai hiểu nhầm: kho giả luôn trả dòng theo đúng thứ tự chèn, nên
+    // bỏ .order() ở đó vẫn phân trang đúng. Đã đo: gỡ .order() mà mục "hơn 1000 bộ"
+    // vẫn xanh. Máy chủ thật thì trả theo thứ tự tuỳ ý, và hai trang liên tiếp có
+    // thể TRÙNG dòng hoặc SÓT dòng.
+    const t = fs.readFileSync(path.join(APP, "js/common.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = t.match(/async function _layBoThay\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được _layBoThay";
+    // Đếm thay vì cắt từng lời gọi: bản đầu dùng regex cắt tới dấu ngoặc kép đầu
+    // tiên, mà chuỗi đầu tiên gặp lại là tên bảng trong sb.from("...") — nên nó
+    // dừng trước khi tới .order() và báo đỏ ngay cả khi code đúng.
+    const soGoi  = (m[0].match(/docHetTrang\(/g) || []).length;
+    const soOrder = (m[0].match(/\.order\(/g) || []).length;
+    if (soGoi < 2) return `chỉ thấy ${soGoi} lượt đọc phân trang, đáng lẽ 2 (bộ công khai + bài được giao)`;
+    if (soOrder < soGoi)
+      return `${soGoi} lượt đọc phân trang mà chỉ ${soOrder} lượt có .order() — hai trang có thể trùng hoặc sót dòng`;
+    return true;
+  });
+
+  check("mọi hàm ghi lẻ ở trang quản trị đều hứng .error", () => {
+    // Guard nguồn: 11 hàm này từng await rồi vứt kết quả đi. Thêm hàm mới mà quên
+    // hứng lỗi thì mục này đỏ ngay, không phải đợi ai đó gặp lỗi thật.
+    const t = fs.readFileSync(path.join(APP, "admin.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const sot = [];
+    for (const ten of ["addClass", "setClassLevel", "resetPw", "saveEditStudent", "addGroup",
+                       "renameGroup", "togglePublish", "saveSetGroup", "saveSetDesc",
+                       "changeAdminPw", "persistStudentOrder", "saveEditQ", "danhDauXongHan"]) {
+      const m = t.match(new RegExp("async function " + ten + "\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n    \\}"));
+      if (!m) { sot.push(ten + " (không đọc được)"); continue; }
+      const coGhi = /await sb\.(from|rpc)\(/.test(m[0]) || /runPooled\(/.test(m[0]);
+      if (coGhi && !/\berror\b/.test(m[0])) sot.push(ten);
+    }
+    if (sot.length) return "ghi mà không hứng .error: " + sot.join(", ");
+    // và ô "đã xong" của hạn nộp không được quay lại kiểu .then(()=>toast())
+    if (/\.then\(\(\)\s*=>\s*toast\(/.test(t))
+      return "còn chỗ dùng .then(()=>toast()) — nuốt trọn lỗi ghi";
+    return true;
+  });
+
   await check("bulkSetGroup: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {
     const cu = LOI_GHI.vocab_sets;
     try {
@@ -6530,28 +6673,169 @@ HARD.unref && HARD.unref();
     return /a\.exercise_kind === "game"/.test(m[0])
       ? true : "không loại lượt game khi đếm ngày";
   });
-  check("MỘT LUẬT DUY NHẤT trả lời 'mục này xong chưa'", () => {
-    // Lỗi gốc của cả đợt sửa này: có HAI luật cho cùng một câu hỏi. Giao diện dùng
-    // xongBatBuoc (mục hôm nay phải làm hết lượt cần thiết), chuỗi ngày dùng luật
-    // riêng dễ hơn (1 lượt là đủ). Em làm 1 lượt còn 3 từ sai rồi tắt máy thì màn
-    // hình nói "chưa xong" mà chuỗi vẫn cộng.
+  check("MỘT NGUỒN DUY NHẤT trả lời mọi câu hỏi về một mục ôn", () => {
+    // Lỗi gốc của đợt sửa tháng 8: có HAI luật cho cùng một câu hỏi. Giao diện dùng
+    // xongBatBuoc, chuỗi ngày dùng luật riêng dễ hơn. Em làm 1 lượt còn 3 từ sai rồi
+    // tắt máy thì màn hình nói "chưa xong" mà chuỗi vẫn cộng.
+    //
+    // ⚠️ TỪ 25/08/2026 (PG chốt) có HAI CÂU TRẢ LỜI khác nhau, và đó là CỐ Ý:
+    //   duChoChuoi  — đủ để cộng chuỗi (mục quá hạn: 1 lượt là đủ)
+    //   xongBatBuoc — xong hẳn (mọi từ bắt buộc đã được hỏi)
+    // Nhưng cả hai PHẢI rút ra từ MỘT nguồn: trangThaiMucOn. Hai câu trả lời khác
+    // nhau thì được; hai bộ luật tự đếm riêng thì không.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
     const hs  = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
     // bỏ chú thích rồi mới đếm — chú thích có nhắc tên hàm và đã bốn lần lừa được
     // đúng kiểu test này
     const sachEng = eng.replace(/^\s*\/\/.*$/gm, "");
     const sachHs  = hs.replace(/^\s*\/\/.*$/gm, "");
-    const dnEng = (sachEng.match(/function xongBatBuoc\s*\(/g) || []).length;
-    const dnHs  = (sachHs.match(/function xongBatBuoc\s*\(/g) || []).length;
-    if (dnEng !== 1) return `engine3 định nghĩa xongBatBuoc ${dnEng} lần, phải đúng 1`;
-    if (dnHs !== 0) return "hoc-sinh.html lại giữ một bản xongBatBuoc riêng — hai luật sẽ lệch nhau";
-    // và luật chuỗi phải GỌI đúng hàm đó, không tự đếm lượt
+    for (const ten of ["trangThaiMucOn", "xongBatBuoc", "duChoChuoi"]) {
+      const n = (sachEng.match(new RegExp("function " + ten + "\\s*\\(", "g")) || []).length;
+      if (n !== 1) return `engine3 định nghĩa ${ten} ${n} lần, phải đúng 1`;
+      if (new RegExp("function " + ten + "\\s*\\(").test(sachHs))
+        return `hoc-sinh.html giữ một bản ${ten} riêng — hai luật sẽ lệch nhau`;
+    }
+    // hai câu trả lời phải LẤY TỪ nguồn chung, không tự đếm lại
+    for (const ten of ["xongBatBuoc", "duChoChuoi"]) {
+      const m = sachEng.match(new RegExp("function " + ten + "\\([^)]*\\)[^\\n]*"));
+      if (!m) return "không đọc được " + ten;
+      if (!/trangThaiMucOn\(/.test(m[0])) return ten + " không hỏi trangThaiMucOn — tự đếm riêng";
+    }
+    // luật chuỗi phải dùng duChoChuoi, không tự đếm lượt
     const m = sachEng.match(/function xongFlowBatBuoc\([\s\S]*?\n\}/);
     if (!m) return "không có xongFlowBatBuoc";
     if (/status\.done\[k\]\s*\|\|\s*0\)\s*>=\s*1/.test(m[0]))
-      return "luật chuỗi vẫn tự đếm '1 lượt là đủ' thay vì hỏi xongBatBuoc";
-    return /xongBatBuoc\(k, bk, status\)/.test(m[0])
-      ? true : "luật chuỗi không gọi xongBatBuoc — lại tách thành hai luật";
+      return "luật chuỗi vẫn tự đếm '1 lượt là đủ' thay vì hỏi nguồn chung";
+    return /duChoChuoi\(k, bk, status\)/.test(m[0])
+      ? true : "luật chuỗi không gọi duChoChuoi — lại tách thành hai bộ luật riêng";
+  });
+
+  check("XONG HẲN đòi mọi từ đã được hỏi; CỘNG CHUỖI thì không (PG chốt 25/08)", () => {
+    // Chuyện thật: mục quá hạn có hai từ A và B. Lượt 1 chỉ hỏi A vì B không dựng
+    // nổi câu nào (thầy/cô chưa soạn kịp nghĩa). Lượt hoàn tất, nên trước đây mục
+    // được tính là XONG — và B biến mất khỏi việc học mà không ai biết.
+    //
+    // Nay tách hai câu trả lời:
+    //   • chuỗi ngày học vẫn cộng (em đã làm hết phần làm được — không phạt em vì
+    //     lỗi soạn nội dung),
+    //   • nhưng mục CHƯA xong hẳn: không hiện dấu hoàn thành, không chuyển mục.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }, { id: "B" }] };
+      const st = {
+        inProg: {}, done: { od2: 1 }, wrong: {}, thieu: {},
+        daTraLoi: { od2: new Set(["A"]) }        // chỉ A được hỏi, B thì chưa
+      };
+      const t = trangThaiMucOn("od2", bk, st);
+      return JSON.stringify({
+        chuaHoi: t.chuaHoi, duLuot: t.duLuot, xong: t.xong,
+        xongBatBuoc: xongBatBuoc("od2", bk, st), duChoChuoi: duChoChuoi("od2", bk, st)
+      });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.chuaHoi.join() !== "B") return "không nhận ra từ B chưa hề được hỏi, ra: " + r;
+    if (!o.duLuot || !o.duChoChuoi) return "mất chuỗi ngày học — phạt em vì thầy/cô chưa soạn kịp nội dung";
+    if (o.xong || o.xongBatBuoc) return "vẫn tính là XONG dù từ B chưa hề được hỏi — B biến mất khỏi việc học";
+    return true;
+  });
+
+  check("hỏi hết mọi từ rồi thì mục XONG HẲN, không chặn oan", () => {
+    // Mặt kia của luật: đã hỏi đủ thì phải cho xong, không được chặn em lại.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }, { id: "B" }] };
+      const st = { inProg: {}, done: { od2: 1 }, wrong: {}, thieu: {},
+                   daTraLoi: { od2: new Set(["A", "B"]) } };
+      return JSON.stringify({ xong: xongBatBuoc("od2", bk, st), chuoi: duChoChuoi("od2", bk, st) });
+    })()`);
+    const o = JSON.parse(r);
+    return (o.xong && o.chuoi) ? true : "hỏi đủ rồi mà vẫn chặn — ra " + r;
+  });
+
+  check("KHÔNG biết em đã trả lời gì thì lùi về luật cũ, không nhốt em", () => {
+    // Chỗ gọi không đưa daTraLoi = ta KHÔNG BIẾT, chứ không phải "em chưa trả lời
+    // gì". Suy bừa thành "chưa trả lời" là mọi mục vĩnh viễn không xong.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }, { id: "B" }] };
+      return xongBatBuoc("od2", bk, { inProg: {}, done: { od2: 1 }, wrong: {}, thieu: {} });
+    })()`);
+    return r === true ? true : "không có daTraLoi mà đã chặn — em bị nhốt, không học tiếp được";
+  });
+
+  check("mở lượt PHỤ không làm mất danh sách từ đã hỏi của mục đó", () => {
+    // Em xong lượt bắt buộc rồi tự nguyện mở thêm lượt phụ để luyện. Nếu danh sách
+    // "đã hỏi" của mục bị tính rỗng lúc đó thì mục quay về "chưa hỏi từ nào" và
+    // phần bắt buộc bị thu hồi — em bị phạt vì chăm hơn mức cần.
+    const r = S.win.eval(`(function(){
+      const bk = { od2: [{ id: "A" }] };
+      const st = { inProg: { od2: {} }, done: { od2: 1 }, wrong: {}, thieu: {},
+                   daTraLoi: { od2: new Set(["A"]) } };
+      return JSON.stringify({ xong: xongBatBuoc("od2", bk, st), chuoi: duChoChuoi("od2", bk, st) });
+    })()`);
+    const o = JSON.parse(r);
+    return (o.xong && o.chuoi) ? true : "mở lượt phụ là mất phần bắt buộc — ra " + r;
+  });
+
+  await check("bài tập qua ĐÊM: mở lại sáng sau thì phiên về ngày hôm nay", async () => {
+    // Chuyện thật: em làm bài tập tối qua, còn dở, đi ngủ. Sáng nay mở lại làm nốt.
+    // Lượt dở KHÔNG tự huỷ qua đêm (chủ ý của PG) — nhưng nếu phiên vẫn mang ngày
+    // HÔM QUA thì lượt em vừa làm xong sáng nay không được tính vào hôm nay, em còn
+    // nguyên 3 lượt của hôm nay → thành 4 lượt thật. Và ảnh chụp mục ôn ghi vào
+    // phiên ngày cũ thì không ai đọc, tải lại trang là danh sách ôn đổi khác hẳn.
+    //
+    // ⚠️ Thử KHÔNG kèm ảnh chụp mục ôn — đúng cảnh hay gặp nhất, và đúng chỗ bản cũ
+    // bỏ sót (nó kéo ngày nằm bên trong nhánh ghi ảnh chụp).
+    const truoc = DB.study_sessions.length;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const hqua = ngayVN(new Date(Date.now() - 86400000));
+        const s = { id: "sQD", student_id: "s1", set_id: "set1", kind: "exercise",
+                    mode: "meaning_mc", round_no: 1, question_order: [{ word_id: "w1" }],
+                    current_index: 0, status: "in_progress", state: {}, session_date: hqua,
+                    created_at: new Date().toISOString() };
+        DB_THEM_PHIEN(s);
+        const goc = window.getModeStatuses;
+        window.getModeStatuses = async () => ({ meaning_mc: { inProgress: s, completedToday: 0, completedTotal: 0 } });
+        try {
+          const res = await startExerciseSession("s1", "set1", "meaning_mc", null);
+          return JSON.stringify({ resumed: !!res.resumed, ngayPhien: DB_PHIEN("sQD").session_date,
+                                  homNay: todayStr(), hqua });
+        } finally { window.getModeStatuses = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.resumed) return "không làm tiếp lượt dở — bỏ rơi bài em đang làm";
+      if (o.ngayPhien === o.hqua)
+        return "phiên vẫn mang ngày hôm qua — lượt sáng nay không tính vào hôm nay, em được 4 lượt";
+      return o.ngayPhien === o.homNay ? true : `ngày phiên ra ${o.ngayPhien}, đáng lẽ ${o.homNay}`;
+    } finally { DB.study_sessions.length = truoc; }
+  });
+
+  check("mục HÔM NAY không bao giờ sinh lượt thứ 4", () => {
+    // Ngoại lệ "còn từ chưa hề được hỏi" cho em học tiếp sau lượt 3 — đúng, vì lỗi
+    // nằm ở nội dung chứ không ở em. Nhưng nó KHÔNG được sinh lượt 4: luật đã chốt
+    // tối đa 3 lượt, và màn hình hiện "lượt 4/3" thì em không hiểu chuyện gì.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = eng.match(/async function _taoPhienOn\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được _taoPhienOn";
+    if (/const roundNo = doneRounds \+ 1;/.test(m[0]))
+      return "roundNo = doneRounds + 1 không chặn trần — lượt bù sau lượt 3 thành lượt 4/3";
+    if (!/Math\.min\(doneRounds \+ 1, REVIEW_MAX_ROUNDS\)/.test(m[0]))
+      return "không chặn trần số lượt bằng REVIEW_MAX_ROUNDS";
+    return true;
+  });
+
+  check("reviewBucketStatus LUÔN trả về daTraLoi", () => {
+    // ⚠️ Luật chặt "mọi từ phải được hỏi" chỉ áp khi BIẾT em đã trả lời những từ
+    // nào. Thiếu daTraLoi thì trangThaiMucOn lùi về luật cũ để không nhốt em —
+    // nhưng nghĩa là nếu ai đó bỏ daTraLoi đi, luật chặt IM LẶNG ngừng hoạt động.
+    // Mục này canh đúng khe đó.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = eng.match(/async function reviewBucketStatus\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được reviewBucketStatus";
+    if (!/return\s*\{[^}]*daTraLoi/.test(m[0]))
+      return "không trả về daTraLoi — luật 'mọi từ phải được hỏi' sẽ im lặng ngừng hoạt động";
+    // và phải gom cho MỌI mục có lượt hoàn tất, kể cả mục đang có lượt phụ dở
+    if (!/const modeCoLuotXong = Object\.keys\(done\);/.test(m[0]))
+      return "gom daTraLoi theo tập mục đã lọc — mở lượt phụ là mục bị coi như chưa hỏi từ nào";
+    return true;
   });
 
   await check("Required Review Flow: mục 'Ôn hôm nay' phải làm HẾT số lượt cần thiết", async () => {
@@ -7973,7 +8257,9 @@ HARD.unref && HARD.unref();
       if (m[0].includes(cam)) return `hàm chụp ảnh có dính "${cam}" — nó chỉ được dựng bảng, không ghi gì`;
     // ảnh chụp phải nằm trong state của phiên BÀI TẬP, không tạo bảng mới
     if (!/review_bucket_snapshot/.test(eng)) return "không lưu ảnh chụp vào state";
-    const st = eng.match(/const stateMoi = \{[^\n]*/);
+    // (khai báo có thể là `const stateMoi = {` hoặc `stateMoi = {` — ý nghĩa canh
+    // vẫn là: TRỘN vào state đang có, không ghi đè)
+    const st = eng.match(/stateMoi = \{[^\n]*/);
     if (!st || !/\.\.\.\(ms\.inProgress\.state \|\| \{\}\)/.test(st[0]))
       return "cập nhật state của phiên đang dở mà GHI ĐÈ — mất các trường khác đang có";
     // chỉ chụp khi em bỏ qua nhắc nhở
