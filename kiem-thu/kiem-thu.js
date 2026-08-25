@@ -2723,6 +2723,147 @@ HARD.unref && HARD.unref();
   // Bốn hàm này trước đây await lệnh ghi mà KHÔNG hứng .error rồi toast "đã xong".
   // Kho chối là PG tưởng xong, đóng máy — mà bộ vẫn nằm nguyên, câu vẫn tắt, từ
   // chưa được hẹn ôn. Tiêm lỗi ghi thật rồi soi: phải BÁO LỖI và KHÔNG xoá lựa chọn.
+  // ============================================================
+  // KHÔNG BÁO THÀNH CÔNG GIẢ — nhóm hàm quản trị lẻ (V16 đợt 4)
+  // ============================================================
+  // 11 hàm await lệnh ghi mà KHÔNG hứng .error rồi báo "đã lưu". Tiêm lỗi ghi thật
+  // rồi soi từng cái. Ba cái nặng nhất được soi kỹ hơn vì hậu quả khó gỡ.
+  await check("đổi mật khẩu học sinh: ghi hỏng thì KHÔNG được công bố mật khẩu mới", async () => {
+    // Nặng nhất nhóm: PG đọc mật khẩu mới cho em, em gõ vào và KHÔNG đăng nhập
+    // được — kho vẫn giữ mật khẩu cũ, mà cũ là gì thì không ai còn nhớ.
+    const cu = LOI_GHI.students, pb = A.win.promptBox;
+    try {
+      A.win.promptBox = async () => "matmoi123";
+      LOI_GHI.students = { message: "mạng chập chờn", chi: "update" };
+      // jsdom không có crypto.subtle nên sha256 thật sẽ nổ — thay bằng bản giả.
+      const r = await A.win.eval(`(async function(){
+        const goc = window.sha256;
+        window.sha256 = async (x) => "HASH_" + x;
+        try {
+          await resetPw("s1");
+          const t = document.getElementById("toast");
+          const m = document.querySelector(".modal-back, #modal-back");
+          return JSON.stringify({ noi: t ? t.textContent : "",
+                                  hienMK: !!(m && /matmoi123/.test(m.textContent || "")) });
+        } finally { window.sha256 = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (o.hienMK) return "công bố mật khẩu mới dù kho chối — em sẽ không đăng nhập được";
+      if (!/Chưa đổi được mật khẩu|chập chờn/i.test(o.noi)) return `không báo lỗi rõ: "${o.noi}"`;
+      return true;
+    } finally { LOI_GHI.students = cu; A.win.promptBox = pb; await A.win.eval(`closeModal && closeModal()`); }
+  });
+
+  await check("đổi mật khẩu admin: ghi hỏng thì KHÔNG xoá ô nhập, KHÔNG báo đã đổi", async () => {
+    const cu = LOI_GHI.admin_settings;
+    try {
+      LOI_GHI.admin_settings = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        for (const [id, v] of [["pw-old","admin"],["pw-new","moi1234"],["pw-new2","moi1234"]]) {
+          let e = document.getElementById(id);
+          if (!e) { e = document.createElement("input"); e.id = id; document.body.appendChild(e); }
+          e.value = v;
+        }
+        // ⚠️ Mật khẩu cũ trong kho giả là "x". Bản đầu của phép thử này trả về
+        // "HASH_ADMIN" nên hàm dừng ngay ở "mật khẩu hiện tại không đúng" và KHÔNG
+        // BAO GIỜ chạy tới lệnh ghi — mục xanh mà rỗng (đã đo: bỏ chốt .error mà
+        // vẫn xanh). Phải khớp đúng để đi tới chỗ cần thử.
+        const goc = window.sha256;
+        window.sha256 = async (x) => x === "admin" ? "x" : "HASH_" + x;
+        try {
+          await changeAdminPw();
+          const t = document.getElementById("toast");
+          return JSON.stringify({ noi: t ? t.textContent : "",
+                                  conO: document.getElementById("pw-new").value });
+        } finally { window.sha256 = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã đổi mật khẩu admin/.test(o.noi)) return "báo đã đổi trong khi kho chối — lần sau PG không đăng nhập được";
+      if (o.conO !== "moi1234") return "đã xoá ô nhập dù ghi hỏng — PG mất luôn thứ vừa gõ";
+      return true;
+    } finally { LOI_GHI.admin_settings = cu; }
+  });
+
+  await check("saveEditQ: ghi hỏng thì KHÔNG đóng cửa sổ, KHÔNG báo đã lưu", async () => {
+    const cu = LOI_GHI.questions;
+    try {
+      LOI_GHI.questions = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        let e = document.getElementById("eq-line");
+        if (!e) { e = document.createElement("textarea"); e.id = "eq-line"; document.body.appendChild(e); }
+        e.value = "The **attack** failed.";
+        await saveEditQ("q4");
+        const t = document.getElementById("toast");
+        return t ? t.textContent : "";
+      })()`);
+      if (/^Đã lưu câu/.test(r)) return "báo 'Đã lưu câu' trong khi kho chối — em vẫn gặp câu sai ấy";
+      if (!/Chưa lưu được câu|chập chờn/i.test(r)) return `không báo lỗi rõ: "${r}"`;
+      return true;
+    } finally { LOI_GHI.questions = cu; }
+  });
+
+  await check("hơn 1000 bộ được giao: KHÔNG được rơi mất bộ nào", async () => {
+    // ⚠️ PostgREST CẮT Ở 1000 DÒNG và không báo gì. Bộ thứ 1001 trở đi lặng lẽ
+    // biến mất khỏi màn hình của em — em mở web, không thấy bộ thầy/cô vừa giao,
+    // mà không có dấu hiệu nào cho biết là thiếu.
+    const truoc = DB.vocab_sets.length;
+    try {
+      for (let i = 0; i < 1200; i++)
+        DB.vocab_sets.push({ id: "big" + String(i).padStart(4, "0"), title: "Bộ lớn " + i,
+                             is_published: true, group_id: null, sort_order: i });
+      const r = await S.win.eval(`(async function(){
+        xoaCacheBoThay();
+        const ds = await getVisibleSets({ id: "s1", class_id: "c1" });
+        const ma = new Set(ds.map(x => x.id));
+        return JSON.stringify({ tong: ds.length, coCuoi: ma.has("big1199"), trung: ds.length !== ma.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.trung) return "có bộ bị lặp — phân trang chồng lấn";
+      if (!o.coCuoi) return `bộ thứ 1200 bị rơi mất (đọc được ${o.tong}) — cắt ở trang đầu`;
+      return true;
+    } finally { DB.vocab_sets.length = truoc; await S.win.eval(`xoaCacheBoThay()`); }
+  });
+
+  check("đọc phân trang phải có .order() ổn định", () => {
+    // ⚠️ MỤC NÀY SOI MÃ NGUỒN, KHÔNG ĐO HÀNH VI — và đó là giới hạn thật, nói ra
+    // để sau không ai hiểu nhầm: kho giả luôn trả dòng theo đúng thứ tự chèn, nên
+    // bỏ .order() ở đó vẫn phân trang đúng. Đã đo: gỡ .order() mà mục "hơn 1000 bộ"
+    // vẫn xanh. Máy chủ thật thì trả theo thứ tự tuỳ ý, và hai trang liên tiếp có
+    // thể TRÙNG dòng hoặc SÓT dòng.
+    const t = fs.readFileSync(path.join(APP, "js/common.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const m = t.match(/async function _layBoThay\([\s\S]*?\n\}/);
+    if (!m) return "không đọc được _layBoThay";
+    // Đếm thay vì cắt từng lời gọi: bản đầu dùng regex cắt tới dấu ngoặc kép đầu
+    // tiên, mà chuỗi đầu tiên gặp lại là tên bảng trong sb.from("...") — nên nó
+    // dừng trước khi tới .order() và báo đỏ ngay cả khi code đúng.
+    const soGoi  = (m[0].match(/docHetTrang\(/g) || []).length;
+    const soOrder = (m[0].match(/\.order\(/g) || []).length;
+    if (soGoi < 2) return `chỉ thấy ${soGoi} lượt đọc phân trang, đáng lẽ 2 (bộ công khai + bài được giao)`;
+    if (soOrder < soGoi)
+      return `${soGoi} lượt đọc phân trang mà chỉ ${soOrder} lượt có .order() — hai trang có thể trùng hoặc sót dòng`;
+    return true;
+  });
+
+  check("mọi hàm ghi lẻ ở trang quản trị đều hứng .error", () => {
+    // Guard nguồn: 11 hàm này từng await rồi vứt kết quả đi. Thêm hàm mới mà quên
+    // hứng lỗi thì mục này đỏ ngay, không phải đợi ai đó gặp lỗi thật.
+    const t = fs.readFileSync(path.join(APP, "admin.html"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    const sot = [];
+    for (const ten of ["addClass", "setClassLevel", "resetPw", "saveEditStudent", "addGroup",
+                       "renameGroup", "togglePublish", "saveSetGroup", "saveSetDesc",
+                       "changeAdminPw", "persistStudentOrder", "saveEditQ", "danhDauXongHan"]) {
+      const m = t.match(new RegExp("async function " + ten + "\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n    \\}"));
+      if (!m) { sot.push(ten + " (không đọc được)"); continue; }
+      const coGhi = /await sb\.(from|rpc)\(/.test(m[0]) || /runPooled\(/.test(m[0]);
+      if (coGhi && !/\berror\b/.test(m[0])) sot.push(ten);
+    }
+    if (sot.length) return "ghi mà không hứng .error: " + sot.join(", ");
+    // và ô "đã xong" của hạn nộp không được quay lại kiểu .then(()=>toast())
+    if (/\.then\(\(\)\s*=>\s*toast\(/.test(t))
+      return "còn chỗ dùng .then(()=>toast()) — nuốt trọn lỗi ghi";
+    return true;
+  });
+
   await check("bulkSetGroup: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {
     const cu = LOI_GHI.vocab_sets;
     try {
