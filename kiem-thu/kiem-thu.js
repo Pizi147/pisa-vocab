@@ -134,6 +134,14 @@ function cotChuaCo(table, row) {
     return "idem_key";
   return null;
 }
+// Cột chỉ có SAU migration, giả lập phía ĐỌC: select cột chưa có thì PostgREST
+// thật trả 42703. Nhờ vậy phần đọc lịch sử ôn tự lùi được (docLichSuOn) mới có
+// chỗ thử. sense_id trên question_attempts ← V15.
+function cotDocChuaCo(table, cols) {
+  if (table === "question_attempts" && RPC_VER < 15 && String(cols || "").includes("sense_id"))
+    return { code: "42703", message: "column question_attempts.sense_id does not exist" };
+  return null;
+}
 // ⚠️ `bo: n` = CHO QUA n lượt ghi đầu rồi mới hỏng.
 //
 // Cần để dựng đúng những cảnh chỉ xảy ra ở lượt ghi THỨ HAI. Ví dụ: lượt đầu ngày
@@ -354,7 +362,7 @@ function makeQuery(table) {
       // trả rỗng — trả rỗng là chính cái nhầm lẫn mà các phép thử đang đi tìm.
       const loiTiem = this._pending
         ? (hongKhi(table, this._pending.kind) ? LOI_GHI[table] : null)
-        : (this._dupErr ? null : LOI_DOC[table]);
+        : (this._dupErr ? null : (LOI_DOC[table] || cotDocChuaCo(table, this._cols)));
       if (loiTiem) { this._pending = null; return Promise.resolve({ data: null, count: null, error: loiTiem }).then(res); }
       this._flush();                 // giờ mới thực sự ghi, sau khi đã lọc xong
       const c = this._cols;
@@ -2591,6 +2599,203 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ============================================================
+  // XOÁ NGHĨA ĐANG CÓ CÂU HỎI — PHẢI HỎI TRƯỚC (lần 2)
+  // ============================================================
+  // questions.sense_id có `on delete set null`: xoá nghĩa là câu ÂM THẦM tuột về
+  // "không thuộc nghĩa nào", vẫn được đem ra hỏi nhưng gợi ý sai nghĩa — em trả lời
+  // đúng theo câu vẫn bị chấm sai. w4 "attack" có d4 (n.) và d5 (v.); q4 gắn vào d4.
+  //
+  // Dựng cảnh: PG mở sửa từ w4 rồi BỎ nghĩa d4 đi (chỉ giữ d5).
+  const chiGiuD5 = `[{ id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }]`;
+  await check("xoá nghĩa đang có câu: chọn HUỶ thì không đụng gì cả", async () => {
+    const cb = A.win.choiceBox;
+    const truocD = DB.word_senses.length;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => "huy";
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "huy") return `trả về "${r}", đáng lẽ "huy"`;
+      if (DB.word_senses.length !== truocD) return "đã xoá nghĩa dù PG bấm Huỷ";
+      if (q4.sense_id !== senseCu) return "đã đổi nghĩa của câu dù PG bấm Huỷ";
+      if (q4.is_active !== activeCu) return "đã tắt câu dù PG bấm Huỷ";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("xoá nghĩa đang có câu: đóng hộp (Esc) cũng phải DỪNG, không lưu bừa", async () => {
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => null;              // bấm Esc / bấm ra ngoài
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "huy") return `trả về "${r}" — đóng hộp mà vẫn cho lưu là xoá nghĩa ngoài ý PG`;
+      if (q4.sense_id !== senseCu || q4.is_active !== activeCu) return "đã đụng vào câu";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("xoá nghĩa đang có câu: chọn CHUYỂN thì câu sang nghĩa còn lại, vẫn bật", async () => {
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => "chuyen";
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "tiep") return `trả về "${r}", đáng lẽ "tiep"`;
+      if (q4.sense_id !== "d5") return `câu q4 vẫn ở nghĩa "${q4.sense_id}", đáng lẽ chuyển sang d5`;
+      if (q4.is_active === false) return "chuyển nghĩa mà lại tắt câu — PG chọn GIỮ câu";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("xoá nghĩa đang có câu: chọn TẮT thì câu tắt đi, KHÔNG bị đổi nghĩa", async () => {
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    try {
+      A.win.choiceBox = async () => "tat";
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
+      if (r !== "tiep") return `trả về "${r}", đáng lẽ "tiep"`;
+      if (q4.is_active !== false) return "câu vẫn bật — vẫn bị đem ra hỏi với nghĩa đã xoá";
+      if (q4.sense_id !== senseCu) return "tắt câu mà còn đổi nghĩa của nó";
+      return true;
+    } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
+  });
+  await check("không xoá nghĩa nào thì KHÔNG hỏi han gì (đừng làm phiền PG)", async () => {
+    const cb = A.win.choiceBox;
+    let hoi = 0;
+    try {
+      A.win.choiceBox = async () => { hoi++; return "huy"; };
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4",
+        [{ id: "d4", pos: "noun", def: "cuộc tấn công", syn: "", ex: "" },
+         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }])`);
+      if (hoi) return "hỏi dù không nghĩa nào bị xoá";
+      return r === "tiep" ? true : `trả về "${r}"`;
+    } finally { A.win.choiceBox = cb; }
+  });
+  await check("xoá nghĩa KHÔNG có câu nào gắn thì cứ xoá, không hỏi", async () => {
+    const cb = A.win.choiceBox;
+    let hoi = 0;
+    const truocD = DB.word_senses.length;
+    DB.word_senses.push({ id: "dTrong", word_id: "w4", part_of_speech: "adj",
+                          definition: "nghĩa chưa có câu nào", sort_order: 2 });
+    try {
+      A.win.choiceBox = async () => { hoi++; return "huy"; };
+      // bỏ dTrong đi, giữ d4 + d5
+      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4",
+        [{ id: "d4", pos: "noun", def: "cuộc tấn công", syn: "", ex: "" },
+         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }])`);
+      if (hoi) return "hỏi dù nghĩa bị xoá không có câu nào gắn vào";
+      return r === "tiep" ? true : `trả về "${r}"`;
+    } finally { A.win.choiceBox = cb; DB.word_senses.length = truocD; }
+  });
+  await check("saveEditWord: PG bấm Huỷ ở hộp chọn thì KHÔNG lưu gì", async () => {
+    const cb = A.win.choiceBox;
+    const truocD = JSON.parse(JSON.stringify(DB.word_senses));
+    try {
+      A.win.choiceBox = async () => "huy";
+      const r = await A.win.eval(`(async function(){
+        const goc = window.luuTuNguyenKhoi; let goiLuu = 0;
+        window.luuTuNguyenKhoi = async () => { goiLuu++; return 0; };
+        const box = document.createElement("div");
+        box.innerHTML = '<input id="ew-term" value="attack"><input id="ew-phonetic" value="">' +
+          '<div id="ew-senses"><div data-sense data-sense-id="d5">' +
+          '<input data-f="pos" value="verb"><input data-f="def" value="tấn công">' +
+          '<input data-f="syn" value=""><input data-f="ex" value=""></div></div>';
+        document.body.appendChild(box);
+        try { await saveEditWord("w4"); return String(goiLuu); }
+        finally { window.luuTuNguyenKhoi = goc; box.remove(); }
+      })()`);
+      if (r !== "0") return "vẫn gọi lệnh lưu dù PG đã bấm Huỷ — nghĩa bị xoá ngoài ý muốn";
+      if (DB.word_senses.length !== truocD.length) return "kho bị đổi dù PG bấm Huỷ";
+      return true;
+    } finally {
+      A.win.choiceBox = cb;
+      DB.word_senses.length = 0; DB.word_senses.push(...truocD);
+    }
+  });
+
+  // ============================================================
+  // KHÔNG BÁO THÀNH CÔNG GIẢ Ở CÁC LỆNH HÀNG LOẠT (lần 2)
+  // ============================================================
+  // Bốn hàm này trước đây await lệnh ghi mà KHÔNG hứng .error rồi toast "đã xong".
+  // Kho chối là PG tưởng xong, đóng máy — mà bộ vẫn nằm nguyên, câu vẫn tắt, từ
+  // chưa được hẹn ôn. Tiêm lỗi ghi thật rồi soi: phải BÁO LỖI và KHÔNG xoá lựa chọn.
+  await check("bulkSetGroup: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {
+    const cu = LOI_GHI.vocab_sets;
+    try {
+      LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        selectedSets.clear(); selectedSets.add("set1"); selectedSets.add("set2");
+        const g = document.getElementById("set-bulk-group"); if (g) g.value = "";
+        await bulkSetGroup();
+        const t = document.getElementById("toast");
+        return JSON.stringify({ noi: t ? t.textContent : "", con: selectedSets.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã xếp/.test(o.noi)) return "báo 'Đã xếp' trong khi kho chối — thành công giả";
+      if (!/Chưa xếp|chập chờn/i.test(o.noi)) return `không báo lỗi rõ ràng: "${o.noi}"`;
+      if (o.con !== 2) return "đã xoá lựa chọn dù ghi hỏng — PG mất dấu bộ nào chưa xếp";
+      return true;
+    } finally { LOI_GHI.vocab_sets = cu; }
+  });
+  await check("bulkPublish: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {
+    const cu = LOI_GHI.vocab_sets, cf = A.win.confirmBox;
+    try {
+      A.win.confirmBox = async () => true;                 // qua bước xác nhận
+      LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        selectedSets.clear(); selectedSets.add("set1"); selectedSets.add("set2");
+        await bulkPublish(true);
+        const t = document.getElementById("toast");
+        return JSON.stringify({ noi: t ? t.textContent : "", con: selectedSets.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (/^Đã cập nhật/.test(o.noi)) return "báo 'Đã cập nhật' trong khi kho chối — cả trường tưởng xem được bài";
+      if (!/Chưa cập nhật|chập chờn/i.test(o.noi)) return `không báo lỗi rõ ràng: "${o.noi}"`;
+      if (o.con !== 2) return "đã xoá lựa chọn dù ghi hỏng";
+      return true;
+    } finally { LOI_GHI.vocab_sets = cu; A.win.confirmBox = cf; }
+  });
+  await check("bankBulkActive: bật/tắt câu hỏng thì báo lỗi, KHÔNG đổi kho", async () => {
+    const cu = LOI_GHI.questions;
+    const truoc = DB.questions.map(q => q.is_active);
+    try {
+      LOI_GHI.questions = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        bankSelQ.clear(); bankSelQ.add("q1"); bankSelQ.add("q2");
+        await bankBulkActive(false);
+        const t = document.getElementById("toast");
+        return t ? t.textContent : "";
+      })()`);
+      if (/^Đã (bật|tắt)/.test(r)) return "báo 'Đã tắt' trong khi kho chối — buổi ôn thiếu câu mà PG không biết";
+      if (!/Chưa (bật|tắt)|chập chờn/i.test(r)) return `không báo lỗi rõ ràng: "${r}"`;
+      if (DB.questions.some((q, i) => q.is_active !== truoc[i])) return "kho bị đổi dù đã báo lỗi";
+      return true;
+    } finally { LOI_GHI.questions = cu; }
+  });
+  await check("doBulkSchedule: ghi hỏng thì báo lỗi, KHÔNG tô 'đã hẹn' trong máy", async () => {
+    const cu = LOI_GHI.srs_states;
+    const truocSt = JSON.parse(JSON.stringify(DB.srs_states));
+    try {
+      LOI_GHI.srs_states = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        selected.clear(); selected.add("w1"); selected.add("w2");
+        const d = document.createElement("input"); d.id = "sch-date"; d.value = "2026-09-01";
+        document.body.appendChild(d);
+        try { await doBulkSchedule(); } catch (e) {}
+        const t = document.getElementById("toast");
+        d.remove();
+        return JSON.stringify({ noi: t ? t.textContent : "", con: selected.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã hẹn ôn/.test(o.noi)) return "báo 'Đã hẹn ôn' trong khi kho chối — từ chưa được hẹn mà PG tưởng xong";
+      if (!/Chưa hẹn|chập chờn/i.test(o.noi)) return `không báo lỗi rõ ràng: "${o.noi}"`;
+      if (o.con !== 2) return "đã xoá lựa chọn dù ghi hỏng";
+      return true;
+    } finally { LOI_GHI.srs_states = cu; DB.srs_states.length = 0; DB.srs_states.push(...truocSt); }
+  });
+
   await check("sửa từ: nghĩa phải GIỮ NGUYÊN mã, không xoá sạch rồi chèn lại", async () => {
     // Từ "attack" có hai nghĩa: (n.) cuộc tấn công và (v.) tấn công. Kho câu hỏi
     // gắn vào MÃ CỦA NGHĨA. Xoá sạch rồi chèn lại là mã đổi hết → mọi câu hỏi của
@@ -3868,6 +4073,83 @@ HARD.unref && HARD.unref();
       if (!/napCauHoiChoTu\(/.test(m[0])) thieu.push(ten);
     }
     return thieu.length ? "thiếu gọi napCauHoiChoTu ở: " + thieu.join(", ") : true;
+  });
+
+  // ============================================================
+  // XOAY VÒNG NGHĨA (§4.5c) — chonNghiaXoayVong
+  // ============================================================
+  // Từ đa nghĩa mỗi lần ôn chỉ hỏi 1 nghĩa. Phải xoay để lâu dài gặp đủ, và phải
+  // XÁC ĐỊNH (không random) để không bỏ quên nghĩa nào. attack (w4): d4 danh từ
+  // "cuộc tấn công", d5 động từ "tấn công, công kích" — LÕI KHÁC nhau nên là hai
+  // nhóm xoay riêng.
+  const layW4 = `(await fetchAllStrict(() => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").eq("id", "w4").order("id")))[0]`;
+  check("chưa hỏi nghĩa nào → chọn nghĩa đầu (theo thứ tự), KHÔNG bốc ngẫu nhiên", async () => {
+    const r = await S.win.eval(`(async function(){
+      const w = ${layW4}; w._senseSeen = {};
+      const a = chonNghiaXoayVong(w, "def"), b = chonNghiaXoayVong(w, "def");
+      return JSON.stringify({ a: a && a.sense_id, b: b && b.sense_id });
+    })()`);
+    const o = JSON.parse(r);
+    // d4 sort_order 0 → luôn ra d4; gọi hai lần y hệt = xác định
+    return o.a === "d4" && o.b === "d4" ? true : "ra " + r + " (phải d4/d4)";
+  });
+  check("đã hỏi nghĩa 1 → lần sau ưu tiên nghĩa CHƯA gặp", async () => {
+    const r = await S.win.eval(`(async function(){
+      const w = ${layW4};
+      w._senseSeen = { d4: "2026-08-24T10:00:00.000Z" };   // vừa hỏi nghĩa danh từ
+      const se = chonNghiaXoayVong(w, "def");
+      return se && se.sense_id;
+    })()`);
+    return r === "d5" ? true : "ra " + r + " (phải d5 — nghĩa chưa gặp)";
+  });
+  check("gặp cả hai nghĩa → chọn nghĩa LÂU chưa gặp nhất", async () => {
+    const r = await S.win.eval(`(async function(){
+      const w = ${layW4};
+      w._senseSeen = { d4: "2026-08-01T10:00:00.000Z", d5: "2026-08-20T10:00:00.000Z" };
+      const se = chonNghiaXoayVong(w, "def");
+      return se && se.sense_id;
+    })()`);
+    return r === "d4" ? true : "ra " + r + " (phải d4 — cũ hơn d5)";
+  });
+  // §4.5c: (n.)/(v.) CÙNG lõi tính là MỘT nhóm. Vừa hỏi nghĩa danh từ của nhóm lõi
+  // X thì nghĩa động từ CÙNG LÕI X không được coi là "chưa gặp" để nhảy lên trước
+  // một nhóm nghĩa KHÁC (lõi Y) đang lâu chưa gặp.
+  check("§4.5c: hỏi (n.) cùng lõi thì (v.) cùng lõi KHÔNG chen trước nhóm nghĩa khác", async () => {
+    const r = await S.win.eval(`(function(){
+      const w = { id:"wc", term:"collapse", word_senses:[
+        { id:"s1", part_of_speech:"noun", definition:"sự sụp đổ",  sort_order:0 },
+        { id:"s2", part_of_speech:"verb", definition:"sụp đổ",     sort_order:1 },  // CÙNG lõi s1
+        { id:"s3", part_of_speech:"verb", definition:"thu gọn",    sort_order:2 }   // lõi KHÁC
+      ], _senseSeen: { s1: "2026-08-24T10:00:00.000Z", s3: "2026-08-01T10:00:00.000Z" } };
+      const se = chonNghiaXoayVong(w, "def");
+      return se && se.sense_id;
+    })()`);
+    // Nếu xoay theo TỪNG nghĩa: s2 chưa gặp -> ra s2 (SAI).
+    // Gộp theo lõi: nhóm(s1,s2) vừa gặp qua s1 -> nhóm lõi "thu gọn" (s3) lâu hơn -> ra s3.
+    return r === "s3" ? true : "ra " + r + " (phải s3 — s2 cùng lõi với s1 vừa hỏi)";
+  });
+  check("chưa chạy V15: đọc lịch sử ôn vẫn chạy, tự bỏ cột sense_id (docLichSuOn)", async () => {
+    // RPC_VER mặc định 13 < 15 → kho giả từ chối select sense_id (đúng như thật).
+    // docLichSuOn phải bắt lỗi, hạ cờ, đọc lại KHÔNG có sense_id — không ném lỗi.
+    const truoc = S.win.eval("typeof _coCotSenseId");
+    S.win.eval("_coCotSenseId = null");                    // quên đi kết quả dò của test trước
+    const r = await S.win.eval(`(async function(){
+      try {
+        const rows = await docLichSuOn("s1", ["w1","w2","w3"]);
+        return "OK:" + rows.length + ":" + (_coCotSenseId === false ? "daHaCo" : "conThu");
+      } catch (e) { return "NEM-LOI:" + (e && e.message || e); }
+    })()`);
+    if (truoc === "undefined") return "không đọc được _coCotSenseId từ eval — đổi cách thử";
+    return /^OK:[1-9]\d*:daHaCo$/.test(r) ? true : "ra " + r;
+  });
+  check("nguồn: autoGen chọn nghĩa bằng chonNghiaXoayVong, KHÔNG bằng Math.random", () => {
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = eng.match(/const autoGen = k => \(\) => \{[\s\S]*?\n  \};/);
+    if (!m) return "không đọc được autoGen";
+    if (/Math\.random/.test(m[0])) return "autoGen còn Math.random — không xác định, có thể bỏ quên nghĩa";
+    if (!/chonNghiaXoayVong\(/.test(m[0])) return "autoGen không gọi chonNghiaXoayVong";
+    return true;
   });
 
   // ---- Điền từ TỰ GÕ phải dùng chung kho câu với trắc nghiệm ----
@@ -7826,6 +8108,93 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ============================================================
+  // ĐỌC PHẢI CHIA LÔ — URL CÓ TRẦN ĐỘ DÀI (lần 2)
+  // ============================================================
+  // Kho giả mô phỏng đúng trần của PostgREST (MAX_IN): nhồi quá nhiều mã vào một
+  // .in() là báo lỗi thật, y như máy chủ trả 414. Nhờ vậy ba mục dưới đo thật chứ
+  // không phải chỉ soi mã nguồn.
+  await check("trang chủ: em được giao RẤT NHIỀU bộ vẫn dựng được buổi ôn", async () => {
+    // Chuyện thật sẽ xảy ra: lớp học lâu năm, hoặc bật công khai toàn trường, là
+    // getVisibleSets trả về hàng trăm bộ. Bản cũ nhét cả danh sách vào một URL →
+    // máy chủ từ chối → fetchAllStrict ném lỗi → TRANG CHỦ KHÔNG MỞ ĐƯỢC.
+    const SO_BO = MAX_IN + 50;
+    const truocSet = DB.vocab_sets.length, truocW = DB.vocab_words.length;
+    const truocD = DB.word_senses.length, truocAs = DB.vocab_set_assignments.length;
+    for (let i = 0; i < SO_BO; i++) {
+      const sid = "setlo" + i;
+      DB.vocab_sets.push({ id: sid, title: "Bộ lô " + i, group_id: null, is_published: false, sort_order: i });
+      DB.vocab_set_assignments.push({ id: "aslo" + i, set_id: sid, class_id: "c1", student_id: null, deadline: null });
+      DB.vocab_words.push({ id: "wslo" + i, term: "slo" + i, set_id: sid, created_at: iso(-30) });
+      DB.word_senses.push({ id: "dslo" + i, word_id: "wslo" + i, part_of_speech: "noun",
+                            definition: "nghĩa " + i, sort_order: 0 });
+    }
+    try {
+      const r = await S.win.eval(`(async function(){
+        try {
+          const bd = await loadReviewBundle({ id: "s1", class_id: "c1" });
+          return "OK:" + bd.all.length;
+        } catch (e) { return "NEM-LOI:" + (e && e.message || e); }
+      })()`);
+      if (!/^OK:/.test(r)) return "trang chủ không mở được khi em có nhiều bộ — " + r;
+      const n = Number(r.slice(3));
+      if (n < SO_BO) return `chỉ tải được ${n} từ trong khi có ít nhất ${SO_BO} — đọc hụt mà vẫn chạy tiếp`;
+      return true;
+    } finally {
+      DB.vocab_sets.length = truocSet; DB.vocab_words.length = truocW;
+      DB.word_senses.length = truocD; DB.vocab_set_assignments.length = truocAs;
+    }
+  });
+  await check("xem lại từ sai: buổi dồn nhiều từ vẫn hiện đủ", async () => {
+    // Mục quá hạn dồn cho tới 100 từ; sai gần hết là gần 100 mã trong một URL.
+    // Đọc hụt là màn "xem lại từ sai" trắng trơn đúng lúc em cần nó nhất.
+    const SO = MAX_IN + 20;
+    const truocW = DB.vocab_words.length, truocD = DB.word_senses.length;
+    const truocQA = DB.question_attempts.length;
+    for (let i = 0; i < SO; i++) {
+      DB.vocab_words.push({ id: "wsai" + i, term: "sai" + i, set_id: "set1", created_at: iso(-30) });
+      DB.word_senses.push({ id: "dsai" + i, word_id: "wsai" + i, part_of_speech: "noun",
+                            definition: "nghĩa sai " + i, sort_order: 0 });
+      DB.question_attempts.push({ id: "qasai" + i, student_id: "sSai", session_id: "sesSai",
+        word_id: "wsai" + i, exercise_kind: "mcq", result: "wrong", answered_at: iso(0) });
+    }
+    try {
+      const r = await S.win.eval(`(async function(){
+        try { return "OK:" + (await sessionWrongWords("sSai", "sesSai")).length; }
+        catch (e) { return "NEM-LOI:" + (e && e.message || e); }
+      })()`);
+      if (r !== "OK:" + SO) return `ra ${r}, đáng lẽ OK:${SO}`;
+      return true;
+    } finally {
+      DB.vocab_words.length = truocW; DB.word_senses.length = truocD;
+      DB.question_attempts.length = truocQA;
+    }
+  });
+  await check("biểu đồ cả lớp: lớp đông vẫn vẽ được, đọc hụt thì NÓI RA", async () => {
+    const SO = MAX_IN + 30;
+    const ids = [];
+    const truocS = DB.students.length, truocQA = DB.question_attempts.length;
+    for (let i = 0; i < SO; i++) {
+      const sid = "hsbd" + i; ids.push(sid);
+      DB.students.push({ id: sid, username: sid, display_name: "Em " + i, class_id: "cbd" });
+      DB.question_attempts.push({ id: "qabd" + i, student_id: sid, word_id: "w1",
+        exercise_kind: "mcq", result: "correct", is_first_of_day: true, answered_at: iso(0) });
+    }
+    try {
+      const r = await A.win.eval(`(async function(){
+        try {
+          const s = await activitySeries(${JSON.stringify(ids)}, 7);
+          const tong = s.count.reduce((a,b) => a + b, 0);
+          return JSON.stringify({ tong, thieu: s.thieu === true || s.complete === false });
+        } catch (e) { return JSON.stringify({ loi: String(e && e.message || e) }); }
+      })()`);
+      const o = JSON.parse(r);
+      if (o.loi) return "nổ lỗi thay vì chia lô: " + o.loi;
+      if (o.tong < SO) return `chỉ đếm được ${o.tong} lượt trong khi có ${SO} — biểu đồ vẽ thấp hơn thật`;
+      return true;
+    } finally { DB.students.length = truocS; DB.question_attempts.length = truocQA; }
+  });
+
   check("đếm từ mới: chỉ xét lượt ĐẦU NGÀY (bậc chỉ đổi ở lượt đầu ngày)", () => {
     const m = S.src.match(/async function demTuMoiTuanNay\([\s\S]*?\n\}/);
     if (!m) return "không có hàm demTuMoiTuanNay";
@@ -8048,20 +8417,44 @@ HARD.unref && HARD.unref();
     if (/\.q-note/.test(css)) return "CSS còn kiểu .q-note thừa";
     return true;
   });
-  check("nối từ: mỗi nghĩa 1 dòng riêng, khoá theo sense_id", () => {
+  // ⚠️ ĐỔI LUẬT (lần 2): hai nghĩa của CÙNG một từ KHÔNG vào chung một nhóm nối.
+  // Trước đây chúng là hai dòng khoá theo sense_id, nhưng submitMatchingGroup ghi
+  // kết quả theo WORD_ID (gộp hai nghĩa làm một), nên nghĩa thứ hai không được
+  // chấm riêng — kết quả nối của nó rơi vào hư không. Nay mỗi từ nhiều nhất một
+  // dòng/nhóm; nghĩa dôi sang nhóm khác, hoặc (pool nhỏ) vào khongXep để còn BÁO.
+  check("nối từ: hai nghĩa CÙNG một từ không vào chung nhóm, nghĩa dôi được BÁO", () => {
     const r = S.win.eval(`(function(){
       const w = { id:"w4", term:"attack", word_senses:[
         { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[] },
         { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[] }]};
       const o1 = { id:"o1", term:"raid", word_senses:[{ id:"e1", definition:"cuộc đột kích", word_synonyms:[] }]};
       const items = buildMatchingItems([w, o1], "matching_meaning");
-      const g = items[0].group;
-      const ids = g.map(p => p.sense_id).sort().join(",");
-      const nhan = g.map(p => p.label).sort().join(",");
-      return g.length + "|" + ids + "|" + nhan;
+      const trungTrongNhom = items.some(it => new Set(it.group.map(p=>p.word_id)).size !== it.group.length);
+      return JSON.stringify({
+        trungTrongNhom,
+        w4Lan: items.flatMap(it=>it.group).filter(p=>p.word_id==="w4").length,
+        khongXep: items.khongXep || []
+      });
     })()`);
-    return r === "3|d4,d5,e1|attack (n.),attack (v.),raid"
-      ? true : `ra: ${r}`;
+    const o = JSON.parse(r);
+    if (o.trungTrongNhom) return "một nhóm có 2 dòng cùng word_id — submitMatchingGroup sẽ gộp kết quả 2 nghĩa làm một";
+    if (o.w4Lan !== 1) return `từ w4 xuất hiện ${o.w4Lan} lần trong các nhóm, đáng lẽ 1`;
+    if (!o.khongXep.some(t => /attack/.test(t)))
+      return "nghĩa dôi của attack biến mất mà không được nhắc ở khongXep";
+    return true;
+  });
+  check("nối từ: XÁC ĐỊNH — cùng pool luôn ra cùng kết quả (không shuffle)", () => {
+    const r = S.win.eval(`(function(){
+      const mk = (id,t,def) => ({ id, term:t,
+        word_senses:[{ id:"s"+id, definition:def, word_synonyms:[] }] });
+      const pool = [mk("p1","alpha","một"), mk("p2","beta","hai"),
+                    mk("p3","gamma","ba"), mk("p4","delta","bốn")];
+      const chuoi = () => JSON.stringify(buildMatchingItems(pool, "matching_meaning")
+        .map(it => it.group.map(g => g.word_id + ":" + g.right)));
+      const a = chuoi(), b = chuoi(), c = chuoi();
+      return a === b && b === c ? "on" : "khac:" + a + " / " + b;
+    })()`);
+    return r === "on" ? true : "buildMatchingItems ra khác nhau giữa các lần — " + r;
   });
   check("nối từ: không có 2 dòng cùng đáp án phải trong 1 nhóm", () => {
     const r = S.win.eval(`(function(){
@@ -8072,6 +8465,19 @@ HARD.unref && HARD.unref();
       return items.every(it => new Set(it.group.map(p=>p.right)).size === it.group.length) ? "ok" : "trung";
     })()`);
     return r === "ok" ? true : `có nhóm bị trùng đáp án phải`;
+  });
+  check("nối từ: không hai dòng cùng NHÃN trong một nhóm", () => {
+    const r = S.win.eval(`(function(){
+      // hai TỪ khác nhau nhưng nhãn hiện ra y hệt "set (n.)" — em không phân biệt được
+      const mk = (id,def) => ({ id, term:"set",
+        word_senses:[{ id:"s"+id, part_of_speech:"noun", definition:def, word_synonyms:[] }] });
+      const pool = [mk("x1","bộ, tập hợp"), mk("x2","đặt để"),
+        { id:"x3", term:"cup", word_senses:[{ id:"s3", definition:"cái cốc", word_synonyms:[] }] }];
+      const items = buildMatchingItems(pool, "matching_meaning");
+      const trungNhan = items.some(it => new Set(it.group.map(p => normTyped(p.label))).size !== it.group.length);
+      return trungNhan ? "trung" : "on";
+    })()`);
+    return r === "on" ? true : "một nhóm có hai dòng cùng nhãn — em không phân biệt được đang nối cái nào";
   });
   check("bộ chưa sắp thủ công thì xếp theo SỐ trong tên (2 trước 10)", () => {
     const r = S.win.eval(`(function(){

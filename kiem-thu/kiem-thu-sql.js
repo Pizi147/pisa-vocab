@@ -203,6 +203,73 @@ try {
 } catch (e) { bao("V14 (KT7-KT11)", false, e.stderr || e.stdout || e.message); }
 
 // ============================================================
+// FILE SOI PHẢI CHẠY ĐƯỢC KHI KHO CÒN Ở V14 — TỨC LÀ TRƯỚC KHI CHẠY V15
+// ============================================================
+// ⚠️ Đây là chuyện đã xảy ra thật 25/08/2026. File soi tự nhận là "chạy được
+// TRƯỚC và SAU khi chạy V15", PG dán vào kho thật lúc còn ở V14 và nhận lỗi
+// `column a.item_index does not exist`. Postgres báo lỗi ngay lúc ĐỌC câu lệnh,
+// không đợi tới lúc chạy — nên chỉ cần viết thẳng tên một cột chưa có là cả file
+// chết đứng từ đó trở đi.
+//
+// Phép thử cũ chỉ chạy file soi SAU khi V15 đã chạy, nên lúc ấy cột và hàm đều
+// có sẵn — không bao giờ nhìn thấy lỗi này. Mục dưới đây chạy nó ở ĐÚNG lúc PG
+// dùng nó lần đầu: kho mới có V14.
+try {
+  const truoc14 = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions)"]).trim();
+  const ra14 = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  const sau14 = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions)"]).trim();
+  bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được khi kho CHƯA có V15 (còn ở V14)",
+      truoc14 === sau14, `trước ${truoc14} · sau ${sau14}`);
+  // ⚠️ Mục 7 hỏi chính hàm của V15 nên chưa chạy V15 thì phải NÓI RA là chưa hỏi
+  // được — chứ không phải lặng lẽ biến mất. PG nhìn kết quả phải biết mục nào
+  // đã soi, mục nào còn để đó.
+  bao("chưa có V15 thì mục 7 nói rõ 'CHƯA CHẠY V15' chứ không lặng lẽ bỏ qua",
+      /CHƯA CHẠY V15/.test(ra14), ra14.slice(-400));
+} catch (e) {
+  bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được khi kho CHƯA có V15 (còn ở V14)",
+      false, e.stdout || e.stderr || e.message);
+}
+
+// ⚠️ Chạy được thôi CHƯA ĐỦ. Sửa kiểu lười nhất là bỏ hẳn mục 4 đi, hoặc bọc nó
+// lại cho nó im lặng trả về rỗng khi chưa có cột — mục trên vẫn xanh. Nên phải
+// đo thêm: mục 4 có THẬT SỰ tìm ra ô câu trùng khi cột item_index còn chưa tồn
+// tại không. Nó tự suy lại số thứ tự ô y cách PHẦN 2 của V15 sẽ suy. Có thế PG
+// mới biết TRƯỚC khi chạy V15 rằng chỉ mục chống trùng sẽ tạo được hay không.
+//
+// Dựng đúng cảnh thật: một buổi có ĐÚNG MỘT ô, hai dòng trả lời cho ô đó —
+// một dòng của bản web mới (có mã lượt), một dòng của bản web cũ (không có mã).
+// Hai dòng cùng chỉ về ô số 0, tức là trùng.
+try {
+  const sid = psql(["-d", "pisa", "-t", "-A", "-c", `
+    with base as (select student_id, word_id from question_attempts limit 1),
+    s as (
+      insert into study_sessions (student_id, kind, mode, session_date, status, question_order)
+      select b.student_id, 'daily_review', 'kt-soi-truoc-v15', current_date, 'in_progress',
+             jsonb_build_array(jsonb_build_object('word_id', b.word_id::text))
+        from base b
+      returning id, student_id, (question_order->0->>'word_id')::uuid as w
+    )
+    insert into question_attempts (student_id, session_id, word_id, exercise_kind, result, idem_key)
+    select s.student_id, s.id, s.w, 'meaning_mc', 'correct', k.v
+      from s cross join lateral (values (s.id::text || ':0:' || s.w::text), (null)) k(v)
+    returning session_id`]).trim().split("\n")[0];
+  if (!sid) throw new Error("không dựng được buổi thử — bảng question_attempts đang rỗng");
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  // File soi in 8 ký tự đầu của mã buổi cho gọn, nên so 8 ký tự đó — vẫn đủ chỉ
+  // ra đúng buổi ta vừa dựng.
+  bao("mục 4 của file soi tìm ra ô câu trùng NGAY KHI chưa có cột item_index",
+      ra.includes(sid.slice(0, 8)), "không thấy mã buổi " + sid + " trong kết quả file soi");
+  psql(["-d", "pisa", "-q", "-c",
+        `delete from question_attempts where session_id = '${sid}';
+         delete from study_sessions where id = '${sid}';`]);
+} catch (e) {
+  bao("mục 4 của file soi tìm ra ô câu trùng NGAY KHI chưa có cột item_index",
+      false, e.stdout || e.stderr || e.message);
+}
+
+// ============================================================
 // V15 — chạy SAU V14, chạy HAI LẦN, rồi kiểm tra từng luật mới
 // ============================================================
 const V15 = path.join(GOC, "V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql");
@@ -237,10 +304,14 @@ try {
   const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions) || '/' || (select count(*) from srs_states)"]).trim();
   const truoc = dem();
-  psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  const raSau = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
   const sau = dem();
   bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được và KHÔNG sửa một dòng nào",
       truoc === sau, `trước ${truoc} · sau ${sau}`);
+  // ⚠️ Canh gác luôn báo "chưa có hàm" thì file soi vĩnh viễn im lặng, kể cả khi
+  // V15 đã chạy — mục 7 thành vô dụng. Chạy xong V15 là phải hết dòng nhắc ấy.
+  bao("chạy V15 xong thì mục 7 soi thật, không còn báo 'CHƯA CHẠY V15'",
+      !/CHƯA CHẠY V15/.test(raSau), raSau.slice(-400));
 } catch (e) { bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được", false, e.stdout || e.stderr || e.message); }
 
 // ============================================================

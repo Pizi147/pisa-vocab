@@ -3411,14 +3411,26 @@
     async function bulkSetGroup() {
       if (needSel()) return;
       const gid = document.getElementById("set-bulk-group").value || null;
-      await sb.from("vocab_sets").update({ group_id: gid }).in("id", [...selectedSets]);
-      toast(`Đã xếp ${selectedSets.size} bộ vào nhóm`); selectedSets.clear(); loadSets();
+      // ⚠️ Kiểm .error. Bỏ qua là báo "đã xếp" trong khi kho chối — PG tưởng xong,
+      // đóng máy, mà mấy chục bộ vẫn nằm nguyên nhóm cũ. Chia lô cho khỏi quá dài URL.
+      const ids = [...selectedSets];
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("vocab_sets").update({ group_id: gid }).in("id", lo);
+        if (error) return toast("Chưa xếp được nhóm: " + error.message, true);
+      }
+      toast(`Đã xếp ${ids.length} bộ vào nhóm`); selectedSets.clear(); loadSets();
     }
     async function bulkPublish(pub) {
       if (needSel()) return;
       if (!await confirmBox({ title: pub ? "🌐 Công khai toàn trường" : "🔒 Chuyển sang giới hạn",
         message: `Áp dụng cho <b>${selectedSets.size} bộ</b> đang chọn.` })) return;
-      await sb.from("vocab_sets").update({ is_published: pub }).in("id", [...selectedSets]);
+      // ⚠️ Kiểm .error. Báo "đã công khai" mà thật ra chối là nguy: PG tưởng cả
+      // trường xem được bài, nhưng bộ vẫn ở chế độ giới hạn (hoặc ngược lại).
+      const ids = [...selectedSets];
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("vocab_sets").update({ is_published: pub }).in("id", lo);
+        if (error) return toast("Chưa cập nhật được: " + error.message, true);
+      }
       toast("Đã cập nhật"); selectedSets.clear(); loadSets();
     }
     async function bulkDeleteSets() {
@@ -4474,12 +4486,76 @@
     //
     // Nay giao cả việc cho hàm luu_tu_va_nghia của V14: lỗi ở bước nào thì kho tự
     // trả mọi thứ về nguyên trạng. Chưa chạy V14 thì lùi về cách cũ (xem bên dưới).
+    // ============================================================
+    // XOÁ MỘT NGHĨA ĐANG CÓ CÂU HỎI GẮN VÀO — HỎI TRƯỚC, ĐỪNG BÁO SAU
+    // ============================================================
+    // questions.sense_id có luật `on delete set null`, nên xoá một nghĩa là mọi câu
+    // gắn vào nó ÂM THẦM tuột về "không thuộc nghĩa nào". Bản cũ vẫn xoá rồi mới
+    // báo "N câu mất liên kết nghĩa" — lúc đó PG không còn đường lùi, và không biết
+    // là câu nào.
+    //
+    // Chuyện thật với em: từ "bank" có nghĩa (n.) ngân hàng và (n.) bờ sông, mỗi
+    // nghĩa vài câu. PG gộp hai nghĩa làm một → câu "bờ sông" mất liên kết, vẫn nằm
+    // trong kho và vẫn được đem ra hỏi, nhưng đáp án gợi ý lại là "ngân hàng". Em
+    // trả lời đúng theo câu mà bị chấm sai.
+    //
+    // Nay hỏi TRƯỚC KHI LƯU, và cho ba đường rõ ràng.
+    // Trả về: "tiep" (được phép lưu) | "huy" (dừng lại)
+    async function hoiTruocKhiXoaNghia(id, senses) {
+      const giu = new Set(senses.map(s => String(s.id || "")).filter(Boolean));
+      const cu = await fetchAllStrict(() => sb.from("word_senses")
+        .select("id,definition,part_of_speech").eq("word_id", id).order("sort_order").order("id"));
+      const boDi = (cu || []).filter(c => !giu.has(String(c.id)));
+      if (!boDi.length) return "tiep";
+      const maBo = boDi.map(c => String(c.id));
+      const cauDinh = await docTheoLo(maBo, lo => sb.from("questions")
+        .select("id,sense_id,is_active").in("sense_id", lo).order("id"),
+        "Không kiểm được câu hỏi đang gắn vào nghĩa sắp xoá");
+      if (!cauDinh.length) return "tiep";        // không câu nào dính, xoá thoải mái
+
+      const ten = boDi.map(c => (c.part_of_speech ? `(${esc(c.part_of_speech)}) ` : "")
+                                + esc(c.definition || "(không có lời)")).join(" · ");
+      const conLai = senses.filter(s => s.id);   // nghĩa còn giữ lại, để chuyển sang
+      const chon = await choiceBox({
+        title: `⚠️ ${cauDinh.length} câu hỏi đang gắn vào nghĩa sắp xoá`,
+        message: `Nghĩa sắp xoá: <b>${ten}</b>`,
+        note: "Xoá nghĩa mà để nguyên câu thì câu vẫn được đem ra hỏi nhưng không còn "
+            + "biết thuộc nghĩa nào — em trả lời đúng theo câu vẫn có thể bị chấm sai.",
+        choices: [
+          ...(conLai.length ? [{ value: "chuyen",
+            label: `↪️ Chuyển ${cauDinh.length} câu sang nghĩa "${esc((conLai[0].def || "").slice(0, 40))}"`,
+            note: "Giữ nguyên câu, chỉ đổi nghĩa mà câu thuộc về." }] : []),
+          { value: "tat", label: `🚫 Tắt ${cauDinh.length} câu đó`,
+            note: "Câu vẫn nằm trong kho nhưng không đem ra hỏi nữa. Bật lại được." },
+          { value: "huy", label: "↩️ Quay lại, đừng xoá nghĩa", note: "Không lưu gì cả." }
+        ]
+      });
+      if (!chon || chon === "huy") return "huy";
+
+      // ⚠️ Xử lý câu TRƯỚC KHI xoá nghĩa. Xoá trước là on-delete-set-null đã cắt
+      // liên kết, không còn tra được câu nào thuộc nghĩa nào nữa.
+      const ids = cauDinh.map(q => q.id);
+      if (chon === "chuyen") {
+        for (const lo of chiaLo(ids)) {
+          const { error } = await sb.from("questions").update({ sense_id: conLai[0].id }).in("id", lo);
+          if (error) { toast("Chưa chuyển được câu sang nghĩa khác: " + error.message, true); return "huy"; }
+        }
+      } else {
+        for (const lo of chiaLo(ids)) {
+          const { error } = await sb.from("questions").update({ is_active: false }).in("id", lo);
+          if (error) { toast("Chưa tắt được các câu đó: " + error.message, true); return "huy"; }
+        }
+      }
+      return "tiep";
+    }
+
     async function saveEditWord(id) {
       const term = document.getElementById("ew-term").value.trim();
       const senses = readSenseRows(document.getElementById("ew-senses"));
       if (!term || !senses.length) return toast("Cần từ + ít nhất 1 nghĩa", true);
       const phonetic = document.getElementById("ew-phonetic").value.trim() || null;
       try {
+        if (await hoiTruocKhiXoaNghia(id, senses) === "huy") return;
         const matLienKet = await luuTuNguyenKhoi(id, term, phonetic, senses);
         closeModal();
         toast(matLienKet
@@ -4937,7 +5013,13 @@
     }
     async function bankBulkActive(on) {
       if (bankNeedSel()) return;
-      await sb.from("questions").update({ is_active: on }).in("id", [...bankSelQ]);
+      // ⚠️ Kiểm .error. Báo "đã bật/tắt" mà kho chối là PG tưởng câu đã bật cho
+      // em làm, nhưng thật ra vẫn tắt — cả buổi ôn thiếu câu mà không ai biết vì sao.
+      const ids = [...bankSelQ];
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("questions").update({ is_active: on }).in("id", lo);
+        if (error) return toast((on ? "Chưa bật được: " : "Chưa tắt được: ") + error.message, true);
+      }
       toast(on ? "Đã bật" : "Đã tắt"); bankRender();
     }
     // Hiện chỉ còn MỘT dạng dùng kho câu (Điền từ trắc nghiệm) nên không cần đổi dạng nữa.
@@ -7108,8 +7190,18 @@
       const n = selected.size;
       const states = await ensureStates([...selected]);
       const zero = states.filter(s => (s.stage || 0) < 1), rest = states.filter(s => (s.stage || 0) >= 1);
-      if (zero.length) await sb.from("srs_states").update({ next_review_date: d, stage: 1 }).in("id", zero.map(s => s.id));
-      if (rest.length) await sb.from("srs_states").update({ next_review_date: d }).in("id", rest.map(s => s.id));
+      // ⚠️ Kiểm .error TRƯỚC KHI đổi trạng thái trong máy và báo thành công. Bỏ qua
+      // là: kho chối, nhưng máy vẫn tô "đã hẹn bậc 1" và PG đọc thấy đã xong — mấy
+      // chục từ tưởng đã lên lịch ôn mà thật ra không. Chia lô cho URL khỏi quá dài.
+      const capNhat = async (rows, patch, viec) => {
+        for (const lo of chiaLo(rows.map(s => s.id))) {
+          const { error } = await sb.from("srs_states").update(patch).in("id", lo);
+          if (error) { toast(viec + ": " + error.message, true); return false; }
+        }
+        return true;
+      };
+      if (zero.length && !await capNhat(zero, { next_review_date: d, stage: 1 }, "Chưa hẹn được (từ mới)")) return;
+      if (rest.length && !await capNhat(rest, { next_review_date: d }, "Chưa hẹn được")) return;
       zero.forEach(s => { s.stage = 1; s.next_review_date = d; });
       rest.forEach(s => s.next_review_date = d);
       closeModal(); toast(`Đã hẹn ôn ${fmtDate(d)} cho ${n} từ`);

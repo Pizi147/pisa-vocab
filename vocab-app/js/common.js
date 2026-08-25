@@ -207,6 +207,48 @@ function confirmBox(opts) {
   });
 }
 
+// ============================================================
+// HỘP CHỌN NHIỀU ĐƯỜNG — khi "Đồng ý / Hủy" là không đủ
+// ============================================================
+// confirmBox chỉ có hai đường. Có những lúc ép về hai đường là ép PG chọn bừa:
+// xoá một nghĩa đang có mấy chục câu hỏi gắn vào thì "Đồng ý" nghĩa là gì? Mất câu?
+// Giữ câu? Không ai biết. Hộp này bắt nói rõ từng đường và hậu quả của nó.
+//
+// opts.choices = [{ value, label, note, danger }]
+// Trả về `value` đã chọn, hoặc null khi bấm Hủy / Esc / bấm ra ngoài.
+function choiceBox(opts) {
+  const o = opts || {};
+  const ds = (o.choices || []).filter(Boolean);
+  return new Promise(resolve => {
+    const root = _dlgRoot();
+    const done = v => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); resolve(v); };
+    // ⚠️ KHÔNG bắt Enter. Ở đây không có đường nào là "mặc định đúng"; để Enter tự
+    // chọn một đường là chọn hộ PG đúng cái quyết định không được chọn hộ.
+    const onKey = e => { if (e.key === "Escape") done(null); };
+    root.innerHTML = `
+      <div class="modal-back" data-dlg>
+        <div class="modal dlg">
+          <h3>${o.title || "Chọn cách xử lý"}</h3>
+          <div class="dlg-msg">${o.message || ""}</div>
+          ${o.note ? `<p class="muted" style="margin-top:10px">${o.note}</p>` : ""}
+          <div class="dlg-actions" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:14px">
+            ${ds.map((c, i) => `
+              <button class="${c.danger ? "btn-red" : ""}" data-choice="${i}"
+                      style="text-align:left;width:100%">
+                ${c.label}${c.note ? `<span class="muted" style="display:block;font-weight:400;font-size:.82rem;margin-top:2px">${c.note}</span>` : ""}
+              </button>`).join("")}
+            <button class="btn-ghost" data-no style="width:100%">${o.cancelText || "Hủy"}</button>
+          </div>
+        </div></div>`;
+    root.querySelectorAll("[data-choice]").forEach(b =>
+      b.addEventListener("click", () => done(ds[Number(b.getAttribute("data-choice"))].value)));
+    root.querySelector("[data-no]").addEventListener("click", () => done(null));
+    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(null); };
+    document.addEventListener("keydown", onKey);
+    setTimeout(() => root.querySelector("[data-choice]")?.focus(), 30);
+  });
+}
+
 // Trả về chuỗi đã nhập, hoặc null nếu bấm Hủy
 function promptBox(opts) {
   const o = typeof opts === "string" ? { title: opts } : (opts || {});

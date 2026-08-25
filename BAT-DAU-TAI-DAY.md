@@ -1020,6 +1020,49 @@ hai cách đếm không bao giờ trộn trong cùng một buổi.
 khi kho đang có dòng trùng từ trước. V15 in lời nhắc rồi chạy tiếp; `KIEM-TRA-TRUOC-SAU-V15.sql`
 liệt kê ra là những dòng nào.
 
+### 6a-3sexies-2. FILE SOI CHẾT ĐỨNG KHI DÁN TRƯỚC V15 (sửa 25/08/2026)
+
+**Hai lỗi trong một lần dán.**
+
+**Lỗi hiển thị (vì sao PG chỉ thấy một mục):** Supabase SQL Editor **chỉ hiện kết
+quả của câu lệnh CUỐI CÙNG**. File cũ có 7 câu lệnh `select` riêng, nên PG chỉ nhìn
+được mục 7 — sáu mục kia vẫn chạy nhưng bị giấu. Đây là lý do PG báo "tất cả các
+mục đều null": cái duy nhất hiện ra là mục 7, mà mục 7 khi chưa chạy V15 chỉ có một
+dòng "CHƯA CHẠY V15". Nay cả file gom hết vào MỘT bảng tạm `soi_v15` rồi in một lần
+ở cuối — không mục nào bị mất. Bài học chung: **file soi nhiều mục phải gộp về một
+bảng, đừng để mỗi mục một `select`.**
+
+**Lỗi chết đứng:** PG dán file lúc kho còn ở V14 và nhận:
+
+```
+ERROR: 42703: column a.item_index does not exist
+```
+
+File tự nhận là "chạy được TRƯỚC và SAU khi chạy V15", nhưng ba mục của nó đi đọc
+những thứ **chỉ có sau khi chạy V15**: cột `item_index` (mục 4 và 6) và hàm
+`phien_con_thieu` (mục 7).
+
+⚠️ **Postgres báo lỗi ngay lúc ĐỌC câu lệnh, không đợi tới lúc chạy.** Chỉ cần viết
+thẳng tên một cột chưa có là **cả file chết từ đó trở đi** — mọi mục phía sau không
+chạy nữa. Đây là cái bẫy chung cho mọi file "soi trước khi vá".
+
+Cách vá:
+
+| Chỗ | Cách vá |
+|---|---|
+| Đọc cột có thể chưa có | `to_jsonb(a)->>'item_index'` thay cho `a.item_index`. Đọc qua jsonb thì cột chưa có chỉ ra null, không lỗi. |
+| Gọi hàm có thể chưa có | Gói trong `do $$ ... $$` có `to_regprocedure('phien_con_thieu(uuid)')`; chưa có thì in dòng nhắc **CHƯA CHẠY V15**, có rồi mới `execute` câu thật. Kết quả đổ vào bảng tạm rồi `select` ra. |
+
+Và mục 4 không chỉ cần **chạy được** trước V15 — nó phải **trả lời được**. Nay nó
+tự suy lại số thứ tự ô y hệt cách PHẦN 2 của V15 sẽ suy (đọc từ mã lượt, rồi tới từ
+chỉ xuất hiện một lần trong buổi), nên PG biết **trước** khi chạy V15 rằng chỉ mục
+chống trùng có tạo được hay không. Đó mới là lý do tồn tại của file soi.
+
+⚠️ **Vì sao phép thử cũ không bắt được:** nó chỉ chạy file soi **sau** khi V15 đã
+chạy — lúc ấy cột và hàm đều có sẵn. Nay chạy ở **cả hai thời điểm**, và có thêm hai
+mục chặn kiểu sửa lười (xoá mục 4 đi cho hết lỗi; để nhánh canh gác luôn báo "chưa
+có hàm" nên mục 7 im lặng vĩnh viễn).
+
 ### 6a-3septies. PHÉP THỬ SQL TỪNG RỖNG SUỐT TỪ V13 (sửa 24/08/2026)
 
 Các file `kiem-thu-sql*.sql` báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa
@@ -1035,6 +1078,55 @@ V13/V14 vẫn xanh — chúng vốn đúng, chỉ là chưa từng được ch�
 đọc thấy dòng lời gọi thứ nhất vừa ghi, nên không cần khoá nào cũng xanh. Phép thử
 thật dùng **hai tiến trình psql chạy cùng lúc**: tiến trình A giữ giao dịch mở một
 giây để B rơi trọn vào cửa sổ đó.
+
+### 6a-3octies. LẦN 2 — NGHĨA · NỐI TỪ · ADMIN · ĐỌC PHÂN TRANG (25/08/2026)
+
+Năm mảng, mỗi mảng một chuyện thật với em hoặc với PG.
+
+**1. Xoay vòng nghĩa (§4.5c).** Bài ôn chỉ hỏi 1 nghĩa/từ mỗi lần, mà trước đây
+BỐC NGẪU NHIÊN — nên "attack" có thể bị hỏi mãi nghĩa danh từ, nghĩa động từ hàng
+tuần không gặp. Nay `chonNghiaXoayVong()` chọn XÁC ĐỊNH theo lịch sử: nghĩa lâu
+chưa hỏi nhất ra trước, nghĩa chưa gặp lần nào ưu tiên tuyệt đối.
+⚠️ **(n.)/(v.) cùng lõi tính là MỘT nhóm** — "collapse (n.) sự sụp đổ" và
+"collapse (v.) sụp đổ" không phải hai nghĩa (xem §4.5c), gộp lại để khỏi bắt em
+học đi học lại. Lịch sử đọc từ `question_attempts.sense_id` (chỉ có sau V15);
+`docLichSuOn()` tự lùi khi kho chưa có cột đó.
+
+**2. Câu nối từ.** `buildMatchingItems` bỏ shuffle — XÁC ĐỊNH, để `question_order`
+tái dựng được đúng `item_index` của V15 và phép thử đo được. Bàn nối vẫn trộn lúc
+VẼ nên em không thấy hai cột thẳng hàng.
+⚠️ **Hai nghĩa của CÙNG một từ không vào chung một nhóm nữa.** Lý do: khi ghi,
+`submitMatchingGroup` gộp theo `word_id`, nên nghĩa thứ hai không được chấm riêng —
+kết quả nối của nó rơi vào hư không. Thêm chặn trùng NHÃN (hai dòng hiện chữ y hệt
+thì em không biết đang nối cái nào).
+
+**3. Xoá nghĩa đang có câu hỏi.** `questions.sense_id` có `on delete set null`:
+xoá nghĩa là câu âm thầm tuột về "không thuộc nghĩa nào", vẫn được hỏi nhưng gợi ý
+sai nghĩa — **em trả lời đúng theo câu vẫn bị chấm sai**. Bản cũ xoá rồi mới báo
+"N câu mất liên kết", lúc đó hết đường lùi. Nay `hoiTruocKhiXoaNghia()` hỏi TRƯỚC
+với ba đường: chuyển câu sang nghĩa còn lại · tắt các câu đó · quay lại không xoá.
+⚠️ Đóng hộp (Esc, bấm ra ngoài) = **quay lại**, không phải đồng ý.
+⚠️ Xử lý câu TRƯỚC KHI xoá nghĩa — xoá trước là không còn tra được câu nào của
+nghĩa nào nữa.
+Hộp nhiều đường dùng `choiceBox()` mới trong `common.js`; nó **không bắt phím
+Enter** vì ở đây không có đường nào là "mặc định đúng".
+
+**4. Không báo thành công giả.** `bulkSetGroup`, `bulkPublish`, `bankBulkActive`,
+`doBulkSchedule` đều `await` lệnh ghi mà **không hứng `.error`** rồi báo "đã xong".
+Kho chối là PG tưởng xong, đóng máy — mà bộ vẫn nằm nguyên nhóm cũ, câu vẫn tắt,
+từ chưa được hẹn ôn. Nay cả bốn kiểm lỗi, báo rõ việc gì chưa xong, và **không xoá
+lựa chọn** để PG còn biết cái nào phải làm lại.
+
+**5. Đọc phân trang.** Ba chỗ còn nhồi cả danh sách mã vào một URL:
+
+| Chỗ | Hậu quả thật |
+|---|---|
+| `loadReviewBundle` `.in("set_id", setIds)` | Em được giao hàng trăm bộ → **trang chủ không mở được** |
+| `sessionWrongWords` | Buổi quá hạn dồn 100 từ, sai gần hết → màn "xem lại từ sai" trắng trơn |
+| `activitySeries` | Lớp đông → biểu đồ cả lớp trống |
+
+Nay đều qua `docTheoLo`/`chiaLo`. Riêng biểu đồ còn **gộp cờ đọc-đủ** của mọi lô:
+một lô hụt là cả biểu đồ coi như chưa đủ, không được vẽ như thật.
 
 ### THỨ TỰ LÀM VIỆC (đúng thứ tự này, đừng đảo)
 

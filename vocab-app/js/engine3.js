@@ -762,6 +762,53 @@ function sensesOf(w, need) {
 function allSensesOf(words, need) { return (words || []).flatMap(w => sensesOf(w, need)); }
 
 // ============================================================
+// XOAY VÒNG NGHĨA TRONG BÀI ÔN (§4.5c)
+// ============================================================
+// Bài ôn chỉ hỏi 1 nghĩa/từ mỗi lần. Từ đa nghĩa (attack: cuộc tấn công / công
+// kích) mà cứ hỏi mãi một nghĩa thì nghĩa kia hàng tuần không gặp lại.
+//
+// ⚠️ VÌ SAO XÁC ĐỊNH, KHÔNG BỐC NGẪU NHIÊN: ngẫu nhiên có thể trúng đi trúng lại
+// một nghĩa và bỏ quên nghĩa còn lại. Ở đây chọn theo LỊCH SỬ: nghĩa lâu chưa
+// được hỏi nhất (đọc từ question_attempts.sense_id, gom sẵn vào w._senseSeen) ra
+// trước; nghĩa chưa gặp lần nào được ưu tiên tuyệt đối. Nghĩa vừa hỏi bị đẩy
+// xuống cuối, nên lâu dài em gặp đủ mọi nghĩa.
+//
+// ⚠️ (n.)/(v.) CÙNG MỘT NGHĨA LÕI TÍNH LÀ MỘT (xem §4.5c): "collapse (n.) sự sụp
+// đổ" và "collapse (v.) sụp đổ" là một nghĩa ở hai từ loại — gộp thành một nhóm
+// xoay vòng để không bắt em học đi học lại cùng một nghĩa. "attack" lõi khác nhau
+// (cuộc tấn công ≠ công kích) nên vẫn là hai nhóm, vẫn xoay đủ.
+//
+// Chưa chạy V15 (chưa có cột sense_id) thì w._senseSeen rỗng → mọi nghĩa "chưa
+// gặp" → chọn theo thứ tự sort_order. Vẫn xác định, chỉ là chưa xoay theo lịch sử.
+function chonNghiaXoayVong(w, need) {
+  const senses = sensesOf(w, need);
+  if (senses.length <= 1) return senses[0] || null;
+  const seen = w._senseSeen || {};                     // sense_id -> ISO mốc gặp gần nhất
+  const lan = s => seen[s.sense_id] || "";             // chưa gặp -> "" (đứng trước mọi mốc thật)
+  const thuTu = new Map(senses.map((s, i) => [s.sense_id, i]));   // sort_order, để hoà thì ổn định
+  // gộp các nghĩa CÙNG LÕI thành một nhóm xoay vòng
+  const nhom = new Map();
+  for (const s of senses) {
+    const k = loiNghia(s.def) || ("#" + s.sense_id);   // lõi rỗng thì tự đứng riêng
+    if (!nhom.has(k)) nhom.set(k, []);
+    nhom.get(k).push(s);
+  }
+  // trong một nhóm: nghĩa lâu chưa gặp nhất ra trước; hoà thì theo sort_order
+  const chonTrongNhom = g => g.slice().sort((a, b) =>
+    (lan(a) < lan(b) ? -1 : lan(a) > lan(b) ? 1 : 0)
+    || (thuTu.get(a.sense_id) - thuTu.get(b.sense_id)))[0];
+  // giữa các nhóm: nhóm có mốc gặp GẦN NHẤT nhỏ nhất (lâu chưa gặp nhất) ra trước
+  const nhomList = [...nhom.values()].map(g => ({
+    g,
+    moc: g.reduce((mx, s) => (lan(s) > mx ? lan(s) : mx), ""),
+    thuTuNho: g.reduce((mn, s) => Math.min(mn, thuTu.get(s.sense_id)), Infinity)
+  }));
+  nhomList.sort((a, b) =>
+    (a.moc < b.moc ? -1 : a.moc > b.moc ? 1 : 0) || (a.thuTuNho - b.thuTuNho));
+  return chonTrongNhom(nhomList[0].g);
+}
+
+// ============================================================
 // TRẠNG THÁI TỪNG DẠNG BÀI của 1 bộ (cho màn chọn dạng)
 // Trả về map: mode -> { inProgress: session|null, completedToday, completedTotal }
 // ============================================================
@@ -1093,24 +1140,41 @@ function checkTyped(input, item) {
 }
 
 function buildMatchingItems(pool, mode) {
-  // Mỗi "câu" là 1 nhóm 4-5 cặp. Đơn vị nối là NGHĨA chứ không phải từ:
-  // "attack (n.)" và "attack (v.)" là 2 dòng riêng với 2 đáp án riêng.
+  // Mỗi "câu" là 1 nhóm 4-5 cặp.
+  //
+  // ⚠️ XÁC ĐỊNH — KHÔNG SHUFFLE. Cùng một pool luôn ra cùng cách chia nhóm, nên:
+  //   • question_order của phiên tái dựng được (khớp item_index của V15),
+  //   • phép thử đo được (không phụ thuộc may rủi),
+  //   • từ nào không xếp được thì lần nào cũng thế, dễ thấy để sửa nội dung.
+  // Bàn nối HIỂN THỊ vẫn được trộn lúc vẽ (renderMatchingGroup), nên em không thấy
+  // hai cột xếp thẳng hàng.
   const need = mode === "matching_synonym" ? "syn" : "def";
-  let senses = shuffle(allSensesOf(pool, need));
+  let senses = allSensesOf(pool, need);
 
-  // Trong CÙNG một nhóm, không để 2 dòng có đáp án phải giống hệt nhau
-  // (vd 2 từ đồng nghĩa với nhau) — nếu không sẽ có nhiều cách nối cùng đúng.
   const items = [];
 
-  // Chọn vế phải cho một nghĩa sao cho KHÔNG trùng vế phải nào đã dùng trong nhóm.
-  // Dạng đồng nghĩa có nhiều lựa chọn nên thử lần lượt; dạng nghĩa chỉ có một.
+  // Chọn vế phải XÁC ĐỊNH: đi lần lượt (theo thứ tự đồng nghĩa đã nhập), lấy cái
+  // đầu tiên chưa bị dùng trong nhóm. Dạng nghĩa chỉ có một lựa chọn.
   const chonVePhai = (s, daDung) => {
-    const ds = mode === "matching_synonym" ? shuffle([...(s.syns || [])]) : [s.def];
+    const ds = mode === "matching_synonym" ? (s.syns || []) : [s.def];
     for (const r of ds) {
       if (!r) continue;
       if (!daDung.has(normTyped(r))) return r;
     }
     return null;
+  };
+
+  // Một dòng KHÔNG được vào nhóm nếu trùng một trong ba thứ với dòng đã có:
+  //   • vế phải  → có nhiều cách nối cùng đúng, câu hỏi vô nghĩa
+  //   • word_id  → hai nghĩa của CÙNG một từ: submitMatchingGroup gộp kết quả hai
+  //                nghĩa làm một (ghi theo word_id), nên nghĩa thứ hai coi như
+  //                không được chấm. Đẩy sang nhóm khác để mỗi nghĩa được chấm riêng.
+  //   • nhãn     → hai dòng hiện chữ y hệt (vd "bank (n.)" hai lần) thì em không
+  //                phân biệt được đang nối cái nào.
+  const dungDuoc = (group, s, daRight) => {
+    if (chonVePhai(s, daRight) == null) return false;
+    const label = normTyped(termWithPos(s.term, s.pos));
+    return !group.some(g => g.word_id === s.word_id || normTyped(g.label) === label);
   };
 
   // ⚠️ leftover TRƯỚC ĐÂY ĐƯỢC GOM RỒI VỨT ĐI.
@@ -1124,16 +1188,16 @@ function buildMatchingItems(pool, mode) {
   // nếu có. Dừng khi một vòng không xếp thêm được gì nữa.
   const xepMotVong = (ds) => {
     const conLai = [];
-    let group = [], daDung = new Set();
+    let group = [], daRight = new Set();
     const chot = () => {
       if (group.length >= 2) items.push({ kind: mode, group });
       else conLai.push(...group.map(g => g._s));     // nhóm 1 dòng thì để dành vòng sau
-      group = []; daDung = new Set();
+      group = []; daRight = new Set();
     };
     for (const s of ds) {
-      const right = chonVePhai(s, daDung);
-      if (right == null) { conLai.push(s); continue; }
-      daDung.add(normTyped(right));
+      if (!dungDuoc(group, s, daRight)) { conLai.push(s); continue; }
+      const right = chonVePhai(s, daRight);
+      daRight.add(normTyped(right));
       group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
                    term: s.term, label: termWithPos(s.term, s.pos),
                    right: normalizeOptions([right], "lower")[0], _s: s });
@@ -1150,17 +1214,17 @@ function buildMatchingItems(pool, mode) {
     con = xepMotVong(con);
     if (con.length >= truoc) break;        // không tiến thêm được nữa
   }
-  // Nhét nốt những dòng còn lại vào nhóm nào còn chỗ và chưa dùng vế phải đó.
+  // Nhét nốt những dòng còn lại vào nhóm nào còn chỗ và không đụng ba luật trên.
   const conCuoi = [];
   for (const s of con) {
     const nhom = items.find(it => it.group.length < 5
-      && !it.group.some(g => normTyped(g.right) === normTyped(chonVePhai(s, new Set()) || "")));
-    const right = nhom ? chonVePhai(s, new Set(nhom.group.map(g => normTyped(g.right)))) : null;
-    if (nhom && right != null)
+      && dungDuoc(it.group, s, new Set(it.group.map(g => normTyped(g.right)))));
+    if (nhom) {
+      const right = chonVePhai(s, new Set(nhom.group.map(g => normTyped(g.right))));
       nhom.group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
                         term: s.term, label: termWithPos(s.term, s.pos),
                         right: normalizeOptions([right], "lower")[0] });
-    else conCuoi.push(s);
+    } else conCuoi.push(s);
   }
   // ⚠️ Còn sót thì phải NÓI RA, không được im lặng.
   //
@@ -1393,6 +1457,16 @@ function themMa(row, idem) {
 function laThieuCotMaLuot(e) {
   const s = (e?.code || "") + " " + (e?.message || "");
   return /42703|PGRST204/.test(s) && /idem_key/.test(s);
+}
+
+// null = chưa biết máy chủ đã chạy V15 chưa · false = chưa có cột sense_id, đừng
+// đọc nó nữa (xoay vòng nghĩa lùi về chọn theo thứ tự). Cột sense_id do V15 tạo.
+// ⚠️ Khi ĐỌC (select) một cột chưa có, PostgREST báo 42703 kèm tên cột, KHÁC với
+// khi GHI (PGRST204). Nên bắt cả hai mã, miễn là có nhắc "sense_id".
+let _coCotSenseId = null;
+function laThieuCotSenseId(e) {
+  const s = String((e?.code || "") + " " + (e?.message || e || ""));
+  return /42703|PGRST204|does not exist/i.test(s) && /sense_id/.test(s);
 }
 // ⚠️ MỘT ĐƯỜNG DUY NHẤT để chèn một dòng câu trả lời.
 // Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
@@ -1842,6 +1916,29 @@ function canhBaoEpLich() { return _canhBaoEpLich; }
 let _canhBaoAnhMucOn = null;
 function canhBaoAnhMucOn() { return _canhBaoAnhMucOn; }
 
+// Đọc lịch sử làm bài để dựng buổi ôn. Cột sense_id (dùng cho xoay vòng nghĩa)
+// chỉ có SAU V15; máy chủ chưa chạy V15 thì đọc thiếu cột đó chứ KHÔNG được làm
+// hỏng cả buổi ôn. Thử một lần có sense_id; đúng lỗi thiếu cột thì hạ cờ và đọc
+// lại không có nó — y cách chenLuotTraLoi lùi khi thiếu cột mã lượt.
+async function docLichSuOn(studentId, ids) {
+  const cot = () => "word_id,question_id,exercise_kind,result,answered_at,is_first_of_day"
+                  + (_coCotSenseId !== false ? ",sense_id" : "");
+  const doc = () => docTheoLo(ids, lo => sb.from("question_attempts")
+      .select(cot()).eq("student_id", studentId).in("word_id", lo)
+      .order("answered_at", { ascending: false }).order("id"),
+      "Không tải được lịch sử làm bài để dựng buổi ôn");
+  try {
+    return await doc();
+  } catch (e) {
+    if (_coCotSenseId !== false && laThieuCotSenseId(e)) {
+      _coCotSenseId = false;
+      console.warn("Chưa chạy V15 — chưa xoay vòng nghĩa theo lịch sử được, tạm chọn nghĩa theo thứ tự.");
+      return await doc();
+    }
+    throw e;
+  }
+}
+
 async function loadReviewBundle(student) {
   _canhBaoEpLich = null;      // mỗi lần tải lại là một lần đánh giá mới
   const sets = await getVisibleSets(student);
@@ -1855,10 +1952,15 @@ async function loadReviewBundle(student) {
     // với vài trăm từ và mỗi từ vài câu là hàng nghìn dòng jsonb tải mỗi lần mở
     // trang, dù phần lớn không bao giờ dùng tới. Câu hỏi giờ nạp riêng, đúng lúc,
     // và chỉ cho những từ vào bài (xem napCauHoiChoTu).
-    // ⚠️ STRICT. Hai truy vấn này quyết định "hôm nay em phải ôn từ nào". Lỗi mạng
-    // mà trả rỗng là web báo "không có gì phải ôn", ghi luôn ngày rảnh, và em mất
-    // buổi học mà tưởng là mình rảnh thật.
-    fetchAllStrict(() => sb.from("vocab_words").select("*, word_senses(*, word_synonyms(*))").in("set_id", setIds).order("id")),
+    // ⚠️ STRICT + CHIA LÔ. Hai truy vấn này quyết định "hôm nay em phải ôn từ nào".
+    // Lỗi mạng mà trả rỗng là web báo "không có gì phải ôn", ghi luôn ngày rảnh, và
+    // em mất buổi học mà tưởng là mình rảnh thật.
+    // ⚠️ Trước đây nhồi CẢ setIds vào một URL. Em được giao vài trăm bộ (lớp học
+    // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414,
+    // fetchAllStrict ném lỗi và trang chủ không mở được. docTheoLo chia lô 100.
+    docTheoLo(setIds, lo => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*))").in("set_id", lo).order("id"),
+      "Không tải được danh sách từ để dựng buổi ôn"),
     // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
     //
     // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
@@ -1997,31 +2099,29 @@ async function loadReviewBundle(student) {
     st._quaHanBoGiao = true;
     st._ngayQuaHanBo = d;
   });
-  let correctQDate = {}, todayByWord = {}, fodByWord = {};
+  let correctQDate = {}, todayByWord = {}, fodByWord = {}, senseSeenByWord = {};
   let markSet = new Set();
   let _giayMoiCau = null;      // tốc độ làm bài của em này, xem uocLuongGiayMoiCau
   if (dueList.length) {
     const t0 = dauNgayVN(today);
     const ids = dueList.map(w => w.id);
+    // ⚠️ exercise_kind BẮT BUỘC phải nằm trong select. Thiếu nó thì dòng
+    // normAttemptKind(a.exercise_kind) bên dưới nhận undefined, nên MỌI câu đã
+    // trả lời đúng đều bị xếp chung vào khoá "undefined" thay vì đúng dạng bài.
+    // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
+    // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
+    // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
+    // ⚠️ STRICT + CHIA LÔ. Danh sách ôn tập một ngày dồn có thể vượt 150 từ:
+    // nhồi hết vào URL là máy chủ từ chối, fetchAll cũ trả rỗng và buổi ôn
+    // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
     const [atts, marks] = await Promise.all([
-      // ⚠️ exercise_kind BẮT BUỘC phải nằm trong select. Thiếu nó thì dòng
-      // normAttemptKind(a.exercise_kind) bên dưới nhận undefined, nên MỌI câu đã
-      // trả lời đúng đều bị xếp chung vào khoá "undefined" thay vì đúng dạng bài.
-      // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
-      // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
-      // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
-      // ⚠️ STRICT + CHIA LÔ. Danh sách ôn tập một ngày dồn có thể vượt 150 từ:
-      // nhồi hết vào URL là máy chủ từ chối, fetchAll cũ trả rỗng và buổi ôn
-      // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
-      docTheoLo(ids, lo => sb.from("question_attempts")
-        .select("word_id,question_id,exercise_kind,result,answered_at,is_first_of_day")
-        .eq("student_id", student.id).in("word_id", lo)
-        .order("answered_at", { ascending: false }).order("id"),
-        "Không tải được lịch sử làm bài để dựng buổi ôn"),
+      docLichSuOn(student.id, ids),
       docTheoLo(ids, lo => sb.from("flashcard_marks").select("word_id")
         .eq("student_id", student.id).in("word_id", lo).order("id"),
         "Không tải được dấu thẻ ghi nhớ")
     ]);
+    // atts đã sắp answered_at GIẢM DẦN, nên dòng đầu tiên gặp của mỗi nghĩa là
+    // mốc MỚI NHẤT — dùng cho xoay vòng nghĩa (chonNghiaXoayVong).
     (atts || []).forEach(a => {
       // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
       // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
@@ -2032,6 +2132,10 @@ async function loadReviewBundle(student) {
         const m = correctQDate[k] = correctQDate[k] || {};
         if (!m[a.question_id]) m[a.question_id] = a.answered_at;
       }
+      if (a.sense_id) {
+        const m = senseSeenByWord[a.word_id] = senseSeenByWord[a.word_id] || {};
+        if (!m[a.sense_id]) m[a.sense_id] = a.answered_at;
+      }
       if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
       if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
     });
@@ -2039,7 +2143,8 @@ async function loadReviewBundle(student) {
     _giayMoiCau = uocLuongGiayMoiCau(atts);
   }
   const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null,
-    _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [] }));
+    _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [],
+    _senseSeen: senseSeenByWord[w.id] || {} }));
   return { due, all, correctQDate, giayMoiCau: _giayMoiCau };
 }
 
@@ -2144,12 +2249,15 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
     return it;
   };
   // Ôn tập chỉ 1-2 câu/từ nên không bung hết mọi nghĩa như lúc học bộ; thay vào đó
-  // BỐC NGẪU NHIÊN 1 nghĩa (kèm loại từ) để lâu dài em vẫn gặp đủ các nghĩa.
+  // XOAY VÒNG 1 nghĩa mỗi lần (kèm loại từ) để lâu dài em gặp đủ các nghĩa.
+  // ⚠️ XÁC ĐỊNH, không bốc ngẫu nhiên: chonNghiaXoayVong đọc lịch sử trong
+  // w._senseSeen và ưu tiên nghĩa lâu chưa hỏi nhất, nên không bỏ quên nghĩa nào
+  // (xem §4.5c và chú thích ở hàm đó). Trước đây Math.random có thể trúng đi trúng
+  // lại một nghĩa.
   const autoGen = k => () => {
     const need = /synonym/.test(k) ? "syn" : "def";
-    const senses = sensesOf(w, need);
-    if (!senses.length) return null;
-    const se = senses[Math.floor(Math.random() * senses.length)];
+    const se = chonNghiaXoayVong(w, need);
+    if (!se) return null;
     return buildChoiceItem({ ...w, _sense: se }, k, all);
   };
   // ============================================================
@@ -2752,8 +2860,12 @@ async function sessionWrongWords(studentId, sessionId) {
   (atts || []).forEach(a => last[a.word_id] = a.result);
   const ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
   if (!ids.length) return [];
-  const words = await fetchAllStrict(() => sb.from("vocab_words")
-    .select("id,term,phonetic, word_senses(*, word_synonyms(*))").in("id", ids).order("term").order("id"));
+  // ⚠️ CHIA LÔ. Mục quá hạn dồn cho tới 100 từ, sai gần hết là gần 100 mã trong
+  // một URL — chạm trần độ dài. Lúc đó màn "xem lại từ sai" trắng trơn đúng lúc em
+  // cần nó nhất.
+  const words = await docTheoLo(ids, lo => sb.from("vocab_words")
+    .select("id,term,phonetic, word_senses(*, word_synonyms(*))").in("id", lo).order("term").order("id"),
+    "Không tải được danh sách từ trả lời sai");
   return (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
 }
 
@@ -3704,11 +3816,24 @@ async function activitySeries(studentIds, nDays) {
   const since = dauNgayVN(days[0]);
   // ⚠️ Biểu đồ đọc hụt thì cột THẤP ĐI chứ không biến mất — nhìn như em lười
   // hẳn đi mấy hôm. Trả kèm cờ để chỗ vẽ nói rõ "chưa tải đủ" thay vì vẽ bừa.
-  const kqD = await fetchAllCo(() => {
+  // ⚠️ CHIA LÔ khi xem CẢ LỚP. Lớp đông là mấy chục mã nhồi vào một URL; chạm trần
+  // thì cả biểu đồ của lớp trống trơn. Gộp cờ "đọc đủ chưa" của mọi lô: một lô hụt
+  // là cả biểu đồ phải coi như chưa đủ, không được vẽ như thật.
+  const docMot = lo => fetchAllCo(() => {
     let q = sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since);
-    q = Array.isArray(studentIds) ? q.in("student_id", studentIds) : q.eq("student_id", studentIds);
+    q = lo ? q.in("student_id", lo) : q.eq("student_id", studentIds);
     return q.order("id");
   });
+  let kqD;
+  if (Array.isArray(studentIds)) {
+    const phan = [];
+    for (const lo of chiaLo(studentIds)) phan.push(await docMot(lo));
+    kqD = { rows: phan.flatMap(p => p.rows),
+            complete: phan.every(p => p.complete),
+            error: (phan.find(p => p.error) || {}).error || null };
+  } else {
+    kqD = await docMot(null);
+  }
   const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
   // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
