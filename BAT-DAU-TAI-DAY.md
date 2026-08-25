@@ -1022,7 +1022,17 @@ liệt kê ra là những dòng nào.
 
 ### 6a-3sexies-2. FILE SOI CHẾT ĐỨNG KHI DÁN TRƯỚC V15 (sửa 25/08/2026)
 
-PG dán `KIEM-TRA-TRUOC-SAU-V15.sql` vào kho thật lúc kho còn ở V14 và nhận:
+**Hai lỗi trong một lần dán.**
+
+**Lỗi hiển thị (vì sao PG chỉ thấy một mục):** Supabase SQL Editor **chỉ hiện kết
+quả của câu lệnh CUỐI CÙNG**. File cũ có 7 câu lệnh `select` riêng, nên PG chỉ nhìn
+được mục 7 — sáu mục kia vẫn chạy nhưng bị giấu. Đây là lý do PG báo "tất cả các
+mục đều null": cái duy nhất hiện ra là mục 7, mà mục 7 khi chưa chạy V15 chỉ có một
+dòng "CHƯA CHẠY V15". Nay cả file gom hết vào MỘT bảng tạm `soi_v15` rồi in một lần
+ở cuối — không mục nào bị mất. Bài học chung: **file soi nhiều mục phải gộp về một
+bảng, đừng để mỗi mục một `select`.**
+
+**Lỗi chết đứng:** PG dán file lúc kho còn ở V14 và nhận:
 
 ```
 ERROR: 42703: column a.item_index does not exist

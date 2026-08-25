@@ -257,8 +257,10 @@ try {
     returning session_id`]).trim().split("\n")[0];
   if (!sid) throw new Error("không dựng được buổi thử — bảng question_attempts đang rỗng");
   const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  // File soi in 8 ký tự đầu của mã buổi cho gọn, nên so 8 ký tự đó — vẫn đủ chỉ
+  // ra đúng buổi ta vừa dựng.
   bao("mục 4 của file soi tìm ra ô câu trùng NGAY KHI chưa có cột item_index",
-      ra.includes(sid), "không thấy mã buổi " + sid + " trong kết quả file soi");
+      ra.includes(sid.slice(0, 8)), "không thấy mã buổi " + sid + " trong kết quả file soi");
   psql(["-d", "pisa", "-q", "-c",
         `delete from question_attempts where session_id = '${sid}';
          delete from study_sessions where id = '${sid}';`]);
