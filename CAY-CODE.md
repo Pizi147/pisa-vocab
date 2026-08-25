@@ -290,21 +290,50 @@ Trong `kiem-thu.js`:
 
 ---
 
-## 3. Tra nhanh — "muốn sửa X thì mở đâu"
+## 3. Tra nhanh — "TRIỆU CHỨNG của em → mở đâu, tìm chữ gì"
 
-| Muốn sửa | Mở | Tìm chữ |
+> **Cách dùng bảng này:** PG kể lỗi bằng lời của học sinh ("em làm xong mà nó
+> không tính"), cột đầu tra đúng câu đó, hai cột sau là chỗ Cowork nhảy tới ngay.
+> Kể càng giống chuyện thật của em càng dễ tìm — đừng cần biết tên hàm.
+
+**Em vào học & làm bài**
+
+| Triệu chứng (lời của em) | Mở | Tìm chữ |
 |---|---|---|
 | Em gõ thiếu chữ mà vẫn cho đúng | `js/engine3.js` | `checkTyped` |
-| Số từ mỗi buổi (đang là 50) | `js/engine3.js` | `CAP_ON_TAP` |
-| Dạng bài nào được ra với từ mới học | `js/engine3.js` | `buildReviewItems` |
 | Sai câu thì hiện gì | `hoc-sinh.html` | `hienPhanHoi` |
 | Em bị hộp "học đủ rồi" chặn oan | `js/engine3.js` | `demTuMoiTuanNay` |
+| Số từ mỗi buổi | `js/engine3.js` | `CAP_ON_TAP` |
+| Dạng bài nào ra với từ mới học | `js/engine3.js` | `buildReviewItems` |
+
+**Buổi học đóng sai lúc (V15)**
+
+| Triệu chứng (lời của em) | Mở | Tìm chữ |
+|---|---|---|
+| Em làm xong hết mà buổi không tính là xong | `js/engine3.js` + `V15-…PHIEN-HOC…sql` | `phien_con_thieu` |
+| Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
+| Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
+| Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
+| Web tự bảo "xong" dù kho chưa nhận | `js/engine3.js` | `phienDaTien` (KHÔNG dùng `tienDoPhien`) |
+
+**Thầy/cô soạn nội dung**
+
+| Triệu chứng (lời của thầy/cô) | Mở | Tìm chữ |
+|---|---|---|
 | Dán từ Excel vào bị lỗi | `admin.html` | `parseBulkText` |
-| Nhập hàng loạt dừng giữa chừng | `admin.html` | `nhapTuTheoLo` |
+| Nhập hàng loạt dừng giữa chừng, dán lại bị mất | `admin.html` | `nhapTuTheoLo`, `bulkImport` |
 | Lưu câu bị trùng | `admin.html` | `docCauDaCo` |
+| Bấm "lưu" báo thành công mà kho không có gì | `admin.html` | `bulkSetGroup`, `bulkPublish` |
 | Chuông hiện lại việc đã ẩn | `admin.html` | `notiIsHidden` |
+
+**Kho dữ liệu (SQL) & deploy**
+
+| Việc | Mở / Chạy | Tìm chữ |
+|---|---|---|
+| Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` |
+| Soi kho trước/sau khi chạy V15 | `KIEM-TRA-TRUOC-SAU-V15.sql` | dán cả file, Run |
 | Màu sắc, cỡ chữ | `css/style.css` | khối biến ở đầu file |
-| Điện thoại bị vỡ bố cục | `css/style.css` + `kiem-thu-mobile.js` | `@media` |
+| Điện thoại vỡ bố cục | `css/style.css` + `kiem-thu-mobile.js` | `@media` |
 | Em vẫn thấy bản cũ sau khi deploy | `service-worker.js` | `CACHE` |
 
 ---
