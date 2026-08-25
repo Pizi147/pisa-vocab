@@ -66,6 +66,14 @@ begin
     from study_sessions s
     left join students st on st.id = s.student_id
    where s.status = 'in_progress'
+     -- ⚠️ CHỈ XÉT PHIÊN HỌC THẬT. Bảng này còn chứa hai loại DẤU NGÀY:
+     --   'flow'  = hôm nay em xong phần ôn bắt buộc (đếm chuỗi ngày học)
+     --   'visit' = hôm nay không có gì phải ôn      (ngày rảnh)
+     -- Mỗi ngày một dòng, để nguyên ở trạng thái in_progress vì không ai làm chúng.
+     -- Nhiều dòng flow của một em = em ấy xong nhiều NGÀY. Đó là dữ liệu ĐÚNG,
+     -- không phải phiên trùng. Bản đầu của file soi này kể chúng vào và suýt làm
+     -- tôi cài một chỉ mục chặn mất dấu ngày học của các em.
+     and s.kind in ('exercise', 'flashcard', 'daily_review')
    group by s.student_id, st.display_name, s.kind, s.set_id, s.mode
   having count(*) > 1
    order by count(*) desc
@@ -74,8 +82,10 @@ begin
   select count(*) into n from soi_v16 where stt = 4.1;
   insert into soi_v16 values (4, '4. Hoạt động có HAI phiên cùng chạy',
     case when n = 0 then '✓ không có — chỉ mục uq_phien_dang_lam sẽ tạo được'
-         else '⚠️ ' || n || ' hoạt động bị nhân đôi — chỉ mục sẽ KHÔNG tạo được. '
-              || 'V16 vẫn chạy hết mọi phần khác. Giữ phiên nào là quyền của PG.' end, null);
+         else '⚠️ ' || n || ' hoạt động bị nhân đôi. V16 TỰ DỌN: mỗi hoạt động giữ '
+              || 'lại dòng ĐI XA NHẤT (current_index lớn nhất), các dòng còn lại '
+              || 'chuyển sang "bỏ dở". KHÔNG xoá dòng nào, lịch sử trả lời không '
+              || 'đụng tới. Dọn xong chỉ mục mới tạo được.' end, null);
 
   -- ---- 5. PHIÊN ĐANG DỞ ĐÃ QUÁ CŨ ----
   -- Buổi ÔN của ngày cũ đáng lẽ đã được đóng lại (dongPhienOnCu). Còn sót nghĩa
@@ -85,7 +95,10 @@ begin
    where status = 'in_progress' and kind = 'daily_review'
      and session_date < (now() at time zone 'Asia/Ho_Chi_Minh')::date;
   insert into soi_v16 values (5, '5. Buổi ÔN của ngày cũ còn đang dở',
-    case when n = 0 then '✓ không có' else '⚠️ ' || n || ' buổi — đáng lẽ đã được đóng lại' end, null);
+    case when n = 0 then '✓ không có'
+         else '⚠️ ' || n || ' buổi — V16 sẽ đóng hết (chuyển sang "bỏ dở"), đúng '
+              || 'việc mà web vẫn làm mỗi lần em mở màn hình ôn. Lượt BÀI TẬP dở '
+              || 'thì KHÔNG bị đụng.' end, null);
 
   select count(*) into n from study_sessions
    where status = 'in_progress' and kind <> 'daily_review'

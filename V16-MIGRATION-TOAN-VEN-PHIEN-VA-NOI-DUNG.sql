@@ -74,7 +74,8 @@ end $$;
 -- Khác V15 ở ba điểm, mỗi điểm sửa một lỗi thật:
 --
 --   1. CHỈ TÌM PHIÊN ĐANG CHẠY (`status = 'in_progress'`).
---      Phiên `completed` / `cancelled` / `abandoned` là trạng thái CUỐI. Trả nó
+--      Phiên `completed` / `abandoned` là trạng thái CUỐI (bảng chỉ cho hai cái
+--      đó, ngoài `in_progress`). Trả nó
 --      về như phiên đang chạy là mở lại một buổi đã đóng.
 --
 --   2. KHÔNG HỎI `round_no` LÚC TÌM.
@@ -111,12 +112,23 @@ begin
   if p_student is null or p_kind is null then
     raise exception 'Thiếu mã học sinh hoặc loại buổi';
   end if;
+  -- ⚠️ CHẶN THẲNG hai loại dấu ngày (flow · visit). Chúng nằm chung bảng nhưng
+  -- KHÔNG phải phiên học: mỗi ngày một dòng, không ai làm chúng. Lỡ gọi hàm này
+  -- cho chúng là "tìm thấy dòng đang chạy của hôm kia rồi dùng lại" — dấu của hôm
+  -- nay không bao giờ được ghi, chuỗi ngày học đứng im.
+  if p_kind not in ('exercise', 'flashcard', 'daily_review') then
+    raise exception 'lay_hoac_tao_phien_v16 chỉ dùng cho phiên học thật (exercise/flashcard/daily_review), không dùng cho loại "%"', p_kind;
+  end if;
 
-  -- Khoá theo KHOÁ LOGIC CỦA HOẠT ĐỘNG: em + loại + bộ + dạng (+ ngày nếu có).
+  -- Khoá theo KHOÁ LOGIC CỦA HOẠT ĐỘNG: em + loại + bộ + dạng.
   -- Không có round_no trong khoá — xem lý do (2) ở trên.
+  -- ⚠️ CŨNG KHÔNG CÓ NGÀY, dù phần tìm bên dưới có lọc theo ngày. Khoá phải TRÙNG
+  -- ĐÚNG khoá của chỉ mục uq_phien_dang_lam, không thì đúng lúc nửa đêm hai tab
+  -- gửi hai ngày khác nhau sẽ nhận hai khoá khác nhau, chạy song song, rồi cả hai
+  -- cùng chèn — một cái ăn lỗi trùng khoá ngay trước mặt em.
   v_khoa := hashtextextended(
     p_student::text || '|' || p_kind || '|' || coalesce(p_set::text, '') || '|' ||
-    coalesce(p_mode, '') || '|' || coalesce(p_ngay::text, '*'), 0);
+    coalesce(p_mode, ''), 0);
   perform pg_advisory_xact_lock(v_khoa);
 
   select * into v_ra from study_sessions
@@ -132,6 +144,37 @@ begin
    order by created_at, id
    limit 1;
   if found then return v_ra; end if;
+
+  -- ============================================================
+  -- ĐÓNG PHIÊN CŨ CỦA NGÀY KHÁC TRƯỚC KHI CHÈN
+  -- ============================================================
+  -- Chuyện của em: hôm kia em mở buổi ôn rồi bỏ dở (đóng tab, rớt mạng). Dòng
+  -- hôm kia vẫn nằm đó ở trạng thái đang chạy. Hôm nay em mở lại: hàm tìm buổi
+  -- CỦA HÔM NAY → không có → chèn mới → chỉ mục uq_phien_dang_lam chặn, vì với
+  -- nó "em + ôn tập + today" đã có một dòng đang chạy rồi. Em không vào được
+  -- buổi ôn hôm nay, mà lỗi thì chẳng nói vì sao.
+  --
+  -- Không phải chuyện tưởng tượng: file soi kho thật đếm được 11 buổi ôn cũ còn
+  -- đang chạy.
+  --
+  -- Web vốn đã dọn chuyện này (dongPhienOnCu chạy trước khi vào màn hình ôn),
+  -- nhưng đó là hai vòng mạng rời nhau: giữa hai vòng đó tab khác chen vào là
+  -- hỏng. Dọn ngay tại đây, trong cùng một khoá, thì không còn kẽ hở.
+  --
+  -- CHỈ dọn khi người gọi có nói NGÀY. Không nói ngày nghĩa là "hoạt động này
+  -- không bó theo ngày" (bài tập, thẻ ghi nhớ — PG chốt: lượt đang dở không tự
+  -- huỷ, kể cả sang ngày mới); lúc đó phần tìm ở trên đã nhận lại dòng cũ rồi,
+  -- không bao giờ chạy tới đây.
+  if p_ngay is not null then
+    update study_sessions
+       set status = 'abandoned', updated_at = now()
+     where student_id = p_student
+       and kind = p_kind
+       and status = 'in_progress'
+       and coalesce(set_id::text, '') = coalesce(p_set::text, '')
+       and coalesce(mode, '') = coalesce(p_mode, '')
+       and session_date is distinct from p_ngay;
+  end if;
 
   insert into study_sessions (student_id, kind, set_id, mode, round_no, session_date,
                               question_order, current_index, status, state)
@@ -165,7 +208,7 @@ grant execute on function lay_hoac_tao_phien_v16(uuid, text, uuid, text, int, js
 create or replace function cap_nhat_tien_do_phien_v16(
   p_session uuid,
   p_index   int  default null,   -- null = không đụng tới
-  p_status  text default null,   -- chỉ nhận completed | cancelled | abandoned
+  p_status  text default null,   -- chỉ nhận completed | abandoned (bảng chỉ cho hai cái đó)
   p_state   jsonb default null   -- trộn vào state đang có
 ) returns study_sessions
 language plpgsql
@@ -198,7 +241,10 @@ begin
   if p_index is not null and p_index > v_idx then v_idx := p_index; end if;
 
   v_tt := v_ra.status;
-  if p_status in ('completed', 'cancelled', 'abandoned') then v_tt := p_status; end if;
+  -- ⚠️ CHỈ hai trạng thái đóng này. Bảng study_sessions có CHECK chỉ cho
+  -- in_progress | completed | abandoned; nhận thêm 'cancelled' là hàm hứa một thứ
+  -- kho từ chối ghi, em bấm xong bài thì ăn lỗi thay vì thấy bài đóng lại.
+  if p_status in ('completed', 'abandoned') then v_tt := p_status; end if;
 
   update study_sessions
      set current_index = v_idx,
@@ -225,9 +271,77 @@ grant execute on function cap_nhat_tien_do_phien_v16(uuid, int, text, jsonb) to 
 -- ⚠️ Chỉ mục PHẦN: chỉ ràng buộc dòng `in_progress`. Phiên đã đóng thì có bao
 -- nhiêu cũng được — đó là lịch sử học thật.
 --
+-- ⚠️⚠️ VÀ CHỈ ÁP CHO BA LOẠI PHIÊN HỌC THẬT. Bảng study_sessions còn chứa HAI LOẠI
+-- DÒNG KHÔNG PHẢI PHIÊN:
+--     kind = 'flow'   → dấu "hôm nay em xong phần ôn bắt buộc" (đếm chuỗi ngày học)
+--     kind = 'visit'  → dấu "hôm nay không có gì phải ôn"      (ngày rảnh)
+-- Mỗi ngày MỘT dòng, chèn xong để nguyên ở trạng thái mặc định `in_progress` vì
+-- chẳng ai "làm" chúng cả. Chúng đã có chỉ mục riêng: uq_flow_moi_ngay (V11) và
+-- uq_visit_moi_ngay (V10), khoá theo (em, ngày).
+--
+-- Không loại trừ chúng ở đây là THẢM HOẠ: chỉ mục sẽ bắt "một em chỉ được có một
+-- dòng flow đang chạy", nên từ ngày thứ hai trở đi DẤU NGÀY HỌC KHÔNG GHI ĐƯỢC
+-- NỮA — chuỗi ngày học của em đứng im vĩnh viễn. Đúng thứ V16 sinh ra để tránh.
+--
+-- Phát hiện được nhờ chạy KIEM-TRA-TRUOC-SAU-V16.sql trên kho thật trước khi cài:
+-- mục 4 liệt kê ra 5 dòng `flow` của một em và chúng KHÔNG phải lỗi.
+--
 -- ⚠️ Kho đang có hai phiên cùng chạy từ trước thì lệnh này hỏng. Bắt lỗi rồi in
 -- lời nhắc, KHÔNG để cả file dừng — mọi phần khác của V16 vẫn cần chạy. Y như
 -- cách V14/V15 xử lý chỉ mục của chúng.
+--
+-- ============================================================
+-- TRƯỚC KHI TẠO CHỈ MỤC: ĐÓNG NHỮNG PHIÊN KẸT LẠI TỪ TRƯỚC
+-- ============================================================
+-- ⚠️ PHẦN NÀY CÓ SỬA DỮ LIỆU. Đọc kỹ trước khi chạy, và chạy
+-- KIEM-TRA-TRUOC-SAU-V16.sql trước để xem chính xác nó sẽ đụng vào những dòng nào
+-- (mục 4 và mục 5 liệt kê đủ).
+--
+-- Vì sao phải dọn: chỉ mục chỉ tạo được khi mỗi hoạt động có nhiều nhất MỘT phiên
+-- đang chạy. Kho thật hiện không sạch như vậy (file soi đếm được 11 buổi ôn cũ còn
+-- đang chạy, cùng vài phiên bài tập/thẻ ghi nhớ trùng). Không dọn thì chỉ mục lặng
+-- lẽ không được tạo, và V16 nằm ở trạng thái nửa vời: hàm thì có, chốt chặn hai tab
+-- thì không — đúng thứ V16 sinh ra để làm lại là thứ duy nhất không chạy.
+--
+-- Dọn KHÔNG XOÁ dòng nào. Chỉ đổi trạng thái sang 'abandoned' (bỏ dở) — trạng thái
+-- mà chính web vẫn ghi hằng ngày. Lịch sử trả lời của em nằm ở bảng khác, không hề
+-- đụng tới.
+--
+-- Hai việc, đúng thứ tự:
+--   (1) Buổi ÔN của ngày cũ → đóng. Web vốn đã làm y hệt mỗi lần em mở màn hình ôn
+--       (dongPhienOnCu). Đây chỉ là làm sẵn một lần cho những em chưa mở lại.
+--   (2) Còn trùng nhau trong CÙNG một hoạt động → giữ lại MỘT, đóng phần còn lại.
+--       Giữ dòng ĐI XA NHẤT (current_index lớn nhất), không phải dòng cũ nhất: đó
+--       là dòng chứa nhiều công của em nhất. Bài tập/thẻ ghi nhớ dở dang KHÔNG bị
+--       đóng oan — chỉ những bản trùng của cùng một hoạt động mới bị.
+do $$
+declare n1 int; n2 int;
+begin
+  update study_sessions
+     set status = 'abandoned', updated_at = now()
+   where kind = 'daily_review'
+     and status = 'in_progress'
+     and session_date < (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  get diagnostics n1 = row_count;
+
+  with xep as (
+    select id, row_number() over (
+             partition by student_id, kind,
+                          coalesce(set_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                          coalesce(mode, '')
+             order by current_index desc, updated_at desc, created_at desc, id desc) as hang
+      from study_sessions
+     where status = 'in_progress'
+       and kind in ('exercise', 'flashcard', 'daily_review'))
+  update study_sessions s
+     set status = 'abandoned', updated_at = now()
+    from xep
+   where s.id = xep.id and xep.hang > 1;
+  get diagnostics n2 = row_count;
+
+  raise notice 'V16: đã đóng % buổi ôn của ngày cũ và % phiên trùng. Không xoá dòng nào.', n1, n2;
+end $$;
+
 do $$
 begin
   create unique index if not exists uq_phien_dang_lam
@@ -235,7 +349,8 @@ begin
       student_id, kind,
       coalesce(set_id, '00000000-0000-0000-0000-000000000000'::uuid),
       coalesce(mode, ''))
-    where status = 'in_progress';
+    where status = 'in_progress'
+      and kind in ('exercise', 'flashcard', 'daily_review');
   raise notice 'V16: chỉ mục một-hoạt-động-một-phiên ĐÃ CÓ.';
 exception when others then
   raise notice 'V16: CHƯA tạo được chỉ mục uq_phien_dang_lam (%). Gần như chắc chắn kho đang có hai phiên cùng chạy cho một hoạt động. Chạy KIEM-TRA-TRUOC-SAU-V16.sql để xem là những phiên nào. Mọi phần khác của V16 vẫn đã chạy xong.', sqlerrm;
