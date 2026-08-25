@@ -8133,20 +8133,44 @@ HARD.unref && HARD.unref();
     if (/\.q-note/.test(css)) return "CSS còn kiểu .q-note thừa";
     return true;
   });
-  check("nối từ: mỗi nghĩa 1 dòng riêng, khoá theo sense_id", () => {
+  // ⚠️ ĐỔI LUẬT (lần 2): hai nghĩa của CÙNG một từ KHÔNG vào chung một nhóm nối.
+  // Trước đây chúng là hai dòng khoá theo sense_id, nhưng submitMatchingGroup ghi
+  // kết quả theo WORD_ID (gộp hai nghĩa làm một), nên nghĩa thứ hai không được
+  // chấm riêng — kết quả nối của nó rơi vào hư không. Nay mỗi từ nhiều nhất một
+  // dòng/nhóm; nghĩa dôi sang nhóm khác, hoặc (pool nhỏ) vào khongXep để còn BÁO.
+  check("nối từ: hai nghĩa CÙNG một từ không vào chung nhóm, nghĩa dôi được BÁO", () => {
     const r = S.win.eval(`(function(){
       const w = { id:"w4", term:"attack", word_senses:[
         { id:"d4", part_of_speech:"noun", definition:"cuộc tấn công", word_synonyms:[] },
         { id:"d5", part_of_speech:"verb", definition:"tấn công", word_synonyms:[] }]};
       const o1 = { id:"o1", term:"raid", word_senses:[{ id:"e1", definition:"cuộc đột kích", word_synonyms:[] }]};
       const items = buildMatchingItems([w, o1], "matching_meaning");
-      const g = items[0].group;
-      const ids = g.map(p => p.sense_id).sort().join(",");
-      const nhan = g.map(p => p.label).sort().join(",");
-      return g.length + "|" + ids + "|" + nhan;
+      const trungTrongNhom = items.some(it => new Set(it.group.map(p=>p.word_id)).size !== it.group.length);
+      return JSON.stringify({
+        trungTrongNhom,
+        w4Lan: items.flatMap(it=>it.group).filter(p=>p.word_id==="w4").length,
+        khongXep: items.khongXep || []
+      });
     })()`);
-    return r === "3|d4,d5,e1|attack (n.),attack (v.),raid"
-      ? true : `ra: ${r}`;
+    const o = JSON.parse(r);
+    if (o.trungTrongNhom) return "một nhóm có 2 dòng cùng word_id — submitMatchingGroup sẽ gộp kết quả 2 nghĩa làm một";
+    if (o.w4Lan !== 1) return `từ w4 xuất hiện ${o.w4Lan} lần trong các nhóm, đáng lẽ 1`;
+    if (!o.khongXep.some(t => /attack/.test(t)))
+      return "nghĩa dôi của attack biến mất mà không được nhắc ở khongXep";
+    return true;
+  });
+  check("nối từ: XÁC ĐỊNH — cùng pool luôn ra cùng kết quả (không shuffle)", () => {
+    const r = S.win.eval(`(function(){
+      const mk = (id,t,def) => ({ id, term:t,
+        word_senses:[{ id:"s"+id, definition:def, word_synonyms:[] }] });
+      const pool = [mk("p1","alpha","một"), mk("p2","beta","hai"),
+                    mk("p3","gamma","ba"), mk("p4","delta","bốn")];
+      const chuoi = () => JSON.stringify(buildMatchingItems(pool, "matching_meaning")
+        .map(it => it.group.map(g => g.word_id + ":" + g.right)));
+      const a = chuoi(), b = chuoi(), c = chuoi();
+      return a === b && b === c ? "on" : "khac:" + a + " / " + b;
+    })()`);
+    return r === "on" ? true : "buildMatchingItems ra khác nhau giữa các lần — " + r;
   });
   check("nối từ: không có 2 dòng cùng đáp án phải trong 1 nhóm", () => {
     const r = S.win.eval(`(function(){
@@ -8157,6 +8181,19 @@ HARD.unref && HARD.unref();
       return items.every(it => new Set(it.group.map(p=>p.right)).size === it.group.length) ? "ok" : "trung";
     })()`);
     return r === "ok" ? true : `có nhóm bị trùng đáp án phải`;
+  });
+  check("nối từ: không hai dòng cùng NHÃN trong một nhóm", () => {
+    const r = S.win.eval(`(function(){
+      // hai TỪ khác nhau nhưng nhãn hiện ra y hệt "set (n.)" — em không phân biệt được
+      const mk = (id,def) => ({ id, term:"set",
+        word_senses:[{ id:"s"+id, part_of_speech:"noun", definition:def, word_synonyms:[] }] });
+      const pool = [mk("x1","bộ, tập hợp"), mk("x2","đặt để"),
+        { id:"x3", term:"cup", word_senses:[{ id:"s3", definition:"cái cốc", word_synonyms:[] }] }];
+      const items = buildMatchingItems(pool, "matching_meaning");
+      const trungNhan = items.some(it => new Set(it.group.map(p => normTyped(p.label))).size !== it.group.length);
+      return trungNhan ? "trung" : "on";
+    })()`);
+    return r === "on" ? true : "một nhóm có hai dòng cùng nhãn — em không phân biệt được đang nối cái nào";
   });
   check("bộ chưa sắp thủ công thì xếp theo SỐ trong tên (2 trước 10)", () => {
     const r = S.win.eval(`(function(){

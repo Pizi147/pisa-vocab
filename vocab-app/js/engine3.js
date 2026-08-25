@@ -1140,24 +1140,41 @@ function checkTyped(input, item) {
 }
 
 function buildMatchingItems(pool, mode) {
-  // Mỗi "câu" là 1 nhóm 4-5 cặp. Đơn vị nối là NGHĨA chứ không phải từ:
-  // "attack (n.)" và "attack (v.)" là 2 dòng riêng với 2 đáp án riêng.
+  // Mỗi "câu" là 1 nhóm 4-5 cặp.
+  //
+  // ⚠️ XÁC ĐỊNH — KHÔNG SHUFFLE. Cùng một pool luôn ra cùng cách chia nhóm, nên:
+  //   • question_order của phiên tái dựng được (khớp item_index của V15),
+  //   • phép thử đo được (không phụ thuộc may rủi),
+  //   • từ nào không xếp được thì lần nào cũng thế, dễ thấy để sửa nội dung.
+  // Bàn nối HIỂN THỊ vẫn được trộn lúc vẽ (renderMatchingGroup), nên em không thấy
+  // hai cột xếp thẳng hàng.
   const need = mode === "matching_synonym" ? "syn" : "def";
-  let senses = shuffle(allSensesOf(pool, need));
+  let senses = allSensesOf(pool, need);
 
-  // Trong CÙNG một nhóm, không để 2 dòng có đáp án phải giống hệt nhau
-  // (vd 2 từ đồng nghĩa với nhau) — nếu không sẽ có nhiều cách nối cùng đúng.
   const items = [];
 
-  // Chọn vế phải cho một nghĩa sao cho KHÔNG trùng vế phải nào đã dùng trong nhóm.
-  // Dạng đồng nghĩa có nhiều lựa chọn nên thử lần lượt; dạng nghĩa chỉ có một.
+  // Chọn vế phải XÁC ĐỊNH: đi lần lượt (theo thứ tự đồng nghĩa đã nhập), lấy cái
+  // đầu tiên chưa bị dùng trong nhóm. Dạng nghĩa chỉ có một lựa chọn.
   const chonVePhai = (s, daDung) => {
-    const ds = mode === "matching_synonym" ? shuffle([...(s.syns || [])]) : [s.def];
+    const ds = mode === "matching_synonym" ? (s.syns || []) : [s.def];
     for (const r of ds) {
       if (!r) continue;
       if (!daDung.has(normTyped(r))) return r;
     }
     return null;
+  };
+
+  // Một dòng KHÔNG được vào nhóm nếu trùng một trong ba thứ với dòng đã có:
+  //   • vế phải  → có nhiều cách nối cùng đúng, câu hỏi vô nghĩa
+  //   • word_id  → hai nghĩa của CÙNG một từ: submitMatchingGroup gộp kết quả hai
+  //                nghĩa làm một (ghi theo word_id), nên nghĩa thứ hai coi như
+  //                không được chấm. Đẩy sang nhóm khác để mỗi nghĩa được chấm riêng.
+  //   • nhãn     → hai dòng hiện chữ y hệt (vd "bank (n.)" hai lần) thì em không
+  //                phân biệt được đang nối cái nào.
+  const dungDuoc = (group, s, daRight) => {
+    if (chonVePhai(s, daRight) == null) return false;
+    const label = normTyped(termWithPos(s.term, s.pos));
+    return !group.some(g => g.word_id === s.word_id || normTyped(g.label) === label);
   };
 
   // ⚠️ leftover TRƯỚC ĐÂY ĐƯỢC GOM RỒI VỨT ĐI.
@@ -1171,16 +1188,16 @@ function buildMatchingItems(pool, mode) {
   // nếu có. Dừng khi một vòng không xếp thêm được gì nữa.
   const xepMotVong = (ds) => {
     const conLai = [];
-    let group = [], daDung = new Set();
+    let group = [], daRight = new Set();
     const chot = () => {
       if (group.length >= 2) items.push({ kind: mode, group });
       else conLai.push(...group.map(g => g._s));     // nhóm 1 dòng thì để dành vòng sau
-      group = []; daDung = new Set();
+      group = []; daRight = new Set();
     };
     for (const s of ds) {
-      const right = chonVePhai(s, daDung);
-      if (right == null) { conLai.push(s); continue; }
-      daDung.add(normTyped(right));
+      if (!dungDuoc(group, s, daRight)) { conLai.push(s); continue; }
+      const right = chonVePhai(s, daRight);
+      daRight.add(normTyped(right));
       group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
                    term: s.term, label: termWithPos(s.term, s.pos),
                    right: normalizeOptions([right], "lower")[0], _s: s });
@@ -1197,17 +1214,17 @@ function buildMatchingItems(pool, mode) {
     con = xepMotVong(con);
     if (con.length >= truoc) break;        // không tiến thêm được nữa
   }
-  // Nhét nốt những dòng còn lại vào nhóm nào còn chỗ và chưa dùng vế phải đó.
+  // Nhét nốt những dòng còn lại vào nhóm nào còn chỗ và không đụng ba luật trên.
   const conCuoi = [];
   for (const s of con) {
     const nhom = items.find(it => it.group.length < 5
-      && !it.group.some(g => normTyped(g.right) === normTyped(chonVePhai(s, new Set()) || "")));
-    const right = nhom ? chonVePhai(s, new Set(nhom.group.map(g => normTyped(g.right)))) : null;
-    if (nhom && right != null)
+      && dungDuoc(it.group, s, new Set(it.group.map(g => normTyped(g.right)))));
+    if (nhom) {
+      const right = chonVePhai(s, new Set(nhom.group.map(g => normTyped(g.right))));
       nhom.group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
                         term: s.term, label: termWithPos(s.term, s.pos),
                         right: normalizeOptions([right], "lower")[0] });
-    else conCuoi.push(s);
+    } else conCuoi.push(s);
   }
   // ⚠️ Còn sót thì phải NÓI RA, không được im lặng.
   //
