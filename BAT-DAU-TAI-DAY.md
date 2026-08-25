@@ -1315,6 +1315,62 @@ ngày), chỉ làm nhãn ngày nói sai.
 **Gặp con số khó hiểu thì chạy `TRA-CUU-MOT-TU.sql`** (chỉ đọc, sửa hai dòng đầu). Nó
 so ngày hẹn thật với ngày mà lịch tự động sẽ đặt, và nói thẳng nếu lệch nhau.
 
+### 6a-3duodecies. HAI LỖI NẶNG CỦA CHÍNH V16, BẮT ĐƯỢC NHỜ FILE SOI (25/08/2026)
+
+Chuyện đáng nhớ nhất của đợt này: **file soi kho thật đã chặn đúng hai lỗi mà cả ba bộ
+phép thử đều không thấy**, vì cả ba bộ đều chạy trên kho tự dựng — mà kho tự dựng thì
+sạch, còn kho thật thì không.
+
+**Lỗi 1 — dấu ngày học bị chặn.**
+
+Bảng `study_sessions` chứa hai loại dòng **không phải phiên học**:
+
+| `kind` | Nó là gì | Chỉ mục riêng |
+|---|---|---|
+| `flow` | dấu "hôm nay em xong phần ôn bắt buộc" (để đếm chuỗi ngày học) | `uq_flow_moi_ngay` (V11) |
+| `visit` | dấu "hôm nay không có gì phải ôn" (ngày rảnh) | `uq_visit_moi_ngay` (V10) |
+
+Mỗi ngày một dòng, chèn xong **để nguyên ở `in_progress`** vì chẳng ai "làm" chúng cả.
+
+Bản đầu của chỉ mục `uq_phien_dang_lam` không loại trừ chúng, nên nó hiểu "một em chỉ
+được có MỘT dòng `flow` đang chạy". Trên kho tự dựng chẳng ai để ý, vì phép thử nào
+cũng chỉ ghi một ngày. Trên kho thật thì mục 4 của file soi in ra **5 dòng `flow` của
+em Vũ Văn Sáng** — 5 ngày học liên tiếp. Cài như bản đầu thì **từ ngày thứ hai trở đi
+dấu ngày học không ghi được nữa, chuỗi ngày học của em đứng im vĩnh viễn** — đúng thứ
+V16 sinh ra để tránh.
+
+Sửa: chỉ mục thêm `and kind in ('exercise','flashcard','daily_review')`, và
+`lay_hoac_tao_phien_v16` **ném lỗi thẳng** nếu ai gọi nó với `flow`/`visit`.
+
+**Lỗi 2 — buổi ôn hôm nay không mở được vì buổi hôm kia còn kẹt.**
+
+Chỉ mục không nhìn ngày (cố ý: lượt bài tập dở không tự huỷ qua đêm). Nên một buổi ôn
+bỏ dở của hôm kia còn `in_progress` là **buổi ôn HÔM NAY không chèn nổi** — em mở màn
+hình ôn ra chỉ thấy lỗi. Mục 5 của file soi đếm được **11 buổi ôn cũ đang kẹt như vậy
+trên kho thật**.
+
+Sửa hai lớp:
+- `lay_hoac_tao_phien_v16`: khi người gọi có nói ngày mà không tìm thấy buổi của ngày
+  đó, thì **đóng buổi của ngày khác trước rồi mới chèn** — trong cùng một khoá, nên
+  không có kẽ hở như cách web làm (`dongPhienOnCu` là một vòng mạng rời).
+- Khoá tư vấn **bỏ ngày ra khỏi khoá**, để trùng đúng khoá của chỉ mục. Không thì đúng
+  lúc nửa đêm hai tab gửi hai ngày khác nhau sẽ không xếp hàng với nhau, cả hai cùng
+  chèn, một bên ăn lỗi trùng khoá.
+
+**V16 là migration đầu tiên có SỬA DỮ LIỆU.** Trước khi tạo chỉ mục, nó đóng các buổi
+ôn của ngày cũ và các phiên trùng — **giữ dòng đi xa nhất** (`current_index` lớn nhất),
+đóng phần còn lại, **không xoá dòng nào**. Không làm vậy thì chỉ mục lặng lẽ không tạo
+được và V16 nằm nửa vời: hàm thì có, chốt chặn hai tab thì không.
+
+**Bài học cho lần sau:** file soi không phải thủ tục cho vui. Kho thật có những loại
+dòng mà phép thử không nghĩ ra. **Chạy file soi và ĐỌC KỸ từng mục trước khi bảo PG
+chạy migration** — mục nào in ra dữ liệu lạ thì phải hiểu nó là gì trước đã.
+
+**Bẫy phụ, mất cả buổi:** biến `KT_DUMP` ghi ra file **sau** lời gọi `psqlCaHai`. File
+.sql chết giữa chừng thì lời gọi ném lỗi ngay, không ghi gì, và file dump vẫn giữ nội
+dung của **lần chạy trước**. Tôi đọc nhầm file cũ đó, thấy một lời báo "biến mất" và đi
+tìm nó suốt — trong khi nó chưa từng được ghi ra. Đã sửa: dump ghi cả khi hỏng.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.

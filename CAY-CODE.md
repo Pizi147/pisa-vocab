@@ -165,10 +165,13 @@ màn hình không thấy gì lạ.
 Bên phía kho, theo đúng thứ tự:
 - `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) — **đã chạy, không đụng lại**
 - `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
-- `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **file DUY NHẤT còn phải chạy**.
-  Trước khi chạy thì dán `KIEM-TRA-TRUOC-SAU-V15.sql` (chỉ đọc) để soi kho.
+- `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy, không đụng lại**
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **file DUY NHẤT còn phải chạy**.
   Nó TỰ DỪNG nếu kho chưa có V15, không cài nửa chừng.
+  ⚠️ Đây là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
+  `uq_phien_dang_lam` nó đóng các buổi ôn của ngày cũ còn kẹt và các phiên trùng
+  (giữ dòng đi xa nhất). Không xoá dòng nào. Dán `KIEM-TRA-TRUOC-SAU-V16.sql`
+  trước để xem đúng những dòng nào sẽ bị đụng (mục 4 và mục 5).
 - `KIEM-TRA-TRUOC-SAU-V16.sql` — **chỉ đọc**, dán được cả trước lẫn sau khi chạy V16.
 - `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, dán được cả TRƯỚC lẫn SAU khi chạy V15.
   Mục 4 tự suy lại số thứ tự ô nên trả lời được "chỉ mục chống trùng có tạo được không"
@@ -322,6 +325,8 @@ Trong `kiem-thu.js`:
 | Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
 | Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
 | Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
+| Hôm qua bỏ dở buổi ôn, hôm nay mở ra chỉ thấy lỗi | `V16-…PHIEN-VA-NOI-DUNG.sql` | `lay_hoac_tao_phien_v16` → chỗ `p_ngay is not null` |
+| Học xong mà chuỗi ngày học đứng im | `V16-…PHIEN-VA-NOI-DUNG.sql` | `uq_phien_dang_lam` (phải loại trừ `flow`/`visit`) |
 | Web tự bảo "xong" dù kho chưa nhận | `js/engine3.js` | `phienDaTien` (KHÔNG dùng `tienDoPhien`) |
 
 **Thầy/cô soạn nội dung**

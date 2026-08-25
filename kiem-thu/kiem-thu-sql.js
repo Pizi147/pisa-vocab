@@ -319,8 +319,40 @@ try {
 // V16 — MỘT HOẠT ĐỘNG CHỈ CÓ MỘT PHIÊN ĐANG CHẠY
 // ============================================================
 const V16 = path.join(GOC, "V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql");
-try { psql(["-d", "pisa", "-q", "-f", V16]); bao("chạy được V16", true); }
-catch (e) { bao("chạy được V16", false, e.stderr || e.stdout || e.message); }
+
+// ---- DỰNG ĐÚNG CẢNH BẨN CỦA KHO THẬT TRƯỚC KHI CÀI V16 ----
+// File soi kho thật đếm được: 11 buổi ôn cũ còn đang chạy, cộng vài phiên bài tập
+// và thẻ ghi nhớ trùng nhau. V16 phải tự dọn được đống đó, không thì chỉ mục lặng
+// lẽ không tạo được và chốt chặn hai tab không bao giờ bật.
+// Ba dòng dưới đây là ba cảnh KHÁC NHAU, phải ra ba kết quả khác nhau.
+try {
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students (id, username, display_name, password_hash)
+    values ('c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'kt_don', 'KT don', 'x')
+      on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values ('c1c1c1c1-0000-0000-0000-000000000001', 'KT don bo')
+      on conflict (id) do nothing;
+    delete from study_sessions where student_id = 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1';
+    -- (a) HAI phiên bài tập trùng của cùng một hoạt động: phải giữ lại dòng ĐI XA NHẤT
+    insert into study_sessions (id, student_id, kind, set_id, mode, session_date, current_index, status)
+    values ('c1c1c1c1-aaaa-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
+            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'meaning_mc', current_date, 3, 'in_progress'),
+           ('c1c1c1c1-aaaa-0000-0000-000000000002', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
+            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'meaning_mc', current_date, 9, 'in_progress'),
+    -- (b) MỘT phiên bài tập dở của bộ KHÁC, từ 5 ngày trước: KHÔNG được đụng vào
+           ('c1c1c1c1-bbbb-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
+            'exercise', 'c1c1c1c1-0000-0000-0000-000000000001', 'cloze_mc', current_date - 5, 4, 'in_progress'),
+    -- (c) buổi ÔN của ngày cũ: phải được đóng
+           ('c1c1c1c1-cccc-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1',
+            'daily_review', null, 'today', current_date - 3, 2, 'in_progress');`]);
+  bao("dựng được cảnh kho bẩn (phiên trùng + buổi ôn cũ) trước khi cài V16", true);
+} catch (e) { bao("dựng được cảnh kho bẩn trước khi cài V16", false, e.stderr || e.stdout || e.message); }
+
+try {
+  const ra16 = psqlCaHai(["-d", "pisa", "-f", V16]);
+  if (process.env.KT_DUMP16) fs.writeFileSync(process.env.KT_DUMP16, ra16);
+  bao("chạy được V16", true);
+} catch (e) { bao("chạy được V16", false, e.stderr || e.stdout || e.message); }
 try { psql(["-d", "pisa", "-q", "-f", V16]); bao("chạy V16 LẦN HAI vẫn không lỗi (idempotent)", true); }
 catch (e) { bao("chạy V16 LẦN HAI vẫn không lỗi (idempotent)", false, e.stderr || e.stdout || e.message); }
 try {
@@ -328,12 +360,48 @@ try {
   bao("phien_ban_ghi_luot() trả về 16", v === "16", "trả về " + v);
 } catch (e) { bao("phien_ban_ghi_luot() trả về 16", false, e.stderr || e.message); }
 
+// ---- V16 PHẢI TỰ DỌN ĐƯỢC KHO BẨN VÀ TẠO ĐƯỢC CHỈ MỤC NGAY LẦN ĐẦU ----
+// ⚠️ Trước đây chỗ này tự tay dọn phiên trùng rồi mới chạy lại V16. Làm vậy là đo
+// chính câu lệnh dọn của phép thử, không đo V16. Trên máy PG không ai chạy câu lệnh
+// đó cả: PG chỉ dán V16 rồi thôi. Nên phải đòi V16 TỰ dọn.
+//
+// Và phải đòi cả bốn điều dưới đây cùng lúc. Chỉ đòi "chỉ mục có tồn tại" thì một
+// bản dọn thô bạo (đóng sạch mọi phiên đang chạy) cũng qua được — mà như thế là
+// cướp mất bài đang làm dở của em.
 try {
-  const out = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v16.sql")]);
+  const tt = ma => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select status from study_sessions where id = '${ma}'`]).trim();
+  const co = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from pg_indexes where indexname = 'uq_phien_dang_lam'"]).trim();
+  bao("V16 tự dọn kho bẩn nên chỉ mục uq_phien_dang_lam TẠO ĐƯỢC ngay lần chạy đầu",
+      co === "1", "chỉ mục vẫn chưa có — mọi phép thử về nó đều rỗng");
+  bao("dọn phiên trùng thì GIỮ dòng đi xa nhất, đóng dòng còn lại",
+      tt("c1c1c1c1-aaaa-0000-0000-000000000002") === "in_progress" &&
+      tt("c1c1c1c1-aaaa-0000-0000-000000000001") === "abandoned",
+      `dòng tới thẻ 9: ${tt("c1c1c1c1-aaaa-0000-0000-000000000002")} · dòng tới thẻ 3: ${tt("c1c1c1c1-aaaa-0000-0000-000000000001")}`);
+  bao("bài tập dở của ngày cũ KHÔNG bị đóng oan",
+      tt("c1c1c1c1-bbbb-0000-0000-000000000001") === "in_progress",
+      "đang là " + tt("c1c1c1c1-bbbb-0000-0000-000000000001"));
+  bao("buổi ôn của ngày cũ được đóng lại",
+      tt("c1c1c1c1-cccc-0000-0000-000000000001") === "abandoned",
+      "đang là " + tt("c1c1c1c1-cccc-0000-0000-000000000001"));
+} catch (e) {
+  bao("V16 tự dọn kho bẩn nên chỉ mục uq_phien_dang_lam TẠO ĐƯỢC ngay lần chạy đầu",
+      false, e.stderr || e.stdout || e.message);
+}
+
+// ⚠️ KT_DUMP phải ghi CẢ KHI file .sql chết giữa chừng. Trước đây lệnh ghi nằm
+// SAU lời gọi, mà lời gọi lỗi thì nó ném ngay → không ghi gì, file dump giữ nguyên
+// nội dung của lần chạy TRƯỚC. Đọc nhầm file cũ đó tưởng là kết quả mới, mất cả
+// buổi đi tìm một lời báo "biến mất" trong khi nó chưa từng được ghi ra.
+try {
+  let out;
+  try { out = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v16.sql")]); }
+  catch (e) { if (process.env.KT_DUMP) fs.writeFileSync(process.env.KT_DUMP, String(e.stdout || e.message)); throw e; }
   if (process.env.KT_DUMP) fs.writeFileSync(process.env.KT_DUMP, String(out));
   bao("V16: phiên đã đóng không sống lại · chỉ số không lùi · state được trộn · bài tập cũ vẫn làm tiếp",
       !/HỎNG/.test(String(out)), String(out));
-} catch (e) { bao("V16 (KT19-KT24)", false, e.stderr || e.stdout || e.message); }
+} catch (e) { bao("V16 (KT19-KT26)", false, e.stderr || e.stdout || e.message); }
 
 // ---- file soi V16 sau khi đã cài: phải soi thật, không còn báo "chưa chạy" ----
 // Canh gác luôn báo "chưa có hàm" thì file soi vĩnh viễn im lặng — vô dụng.
@@ -437,6 +505,32 @@ try {
         where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d' and mode = 'dongthoi'`]).trim();
     bao("hai tab CHẠY CÙNG LÚC chỉ ra MỘT buổi ôn (không cần chỉ mục)", n === "1",
         `kho có ${n} buổi — khoá tư vấn không giữ`);
+
+    // ---- HAI TAB VẮT QUA NỬA ĐÊM ----
+    // ⚠️ Chỉ mục uq_phien_dang_lam PHẢI CÒN ở đây — cảnh này chỉ lộ ra khi có nó.
+    //
+    // Chuyện của em: em học khuya, để tab mở qua 12 giờ. Tab cũ vẫn tưởng là hôm
+    // qua, tab mới đã sang hôm nay. Hai tab hỏi kho cùng lúc với HAI NGÀY KHÁC
+    // NHAU. Khoá tư vấn mà tính cả ngày vào khoá thì hai bên nhận hai khoá khác
+    // nhau → không ai chờ ai → cả hai cùng chèn → một bên ăn lỗi trùng khoá đỏ lè
+    // ngay giữa màn hình. Khoá phải tính đúng bằng khoá của chỉ mục thì hai bên
+    // mới xếp hàng.
+    psql(["-d", "pisa", "-q", "-c",
+      "delete from study_sessions where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d';"]);
+    const goiNgay = d => `select (lay_hoac_tao_phien_v16(
+        '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d', 'daily_review', null, 'nuadem', 1,
+        '[]'::jsonb, '{}'::jsonb, ${d})).id`;
+    const A3 = chayNen(`begin; ${goiNgay("current_date")}; select pg_sleep(1); commit;`);
+    await new Promise(r => setTimeout(r, 250));
+    const B3 = chayNen(goiNgay("current_date + 1"));
+    const [raA3, raB3] = await Promise.all([A3, B3]);
+    const nNua = psql(["-d", "pisa", "-t", "-A", "-c",
+      `select count(*) from study_sessions
+        where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d'
+          and mode = 'nuadem' and status = 'in_progress'`]).trim();
+    bao("hai tab vắt qua NỬA ĐÊM: không tab nào ăn lỗi, còn đúng một buổi đang chạy",
+        !/ERROR/.test(raA3 + raB3) && nNua === "1",
+        `A: ${raA3.split("\n").slice(-2).join(" ")} · B: ${raB3.split("\n").slice(-2).join(" ")} · còn ${nNua} buổi đang chạy`);
 
     // ---- V16: cùng cảnh đó nhưng cho BÀI TẬP TRONG BỘ và FLASHCARD ----
     // Hai loại này trước đây chèn thẳng, không qua hàm nào — nên hai tab là hai
