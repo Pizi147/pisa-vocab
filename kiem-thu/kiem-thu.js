@@ -2599,6 +2599,87 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ============================================================
+  // KHÔNG BÁO THÀNH CÔNG GIẢ Ở CÁC LỆNH HÀNG LOẠT (lần 2)
+  // ============================================================
+  // Bốn hàm này trước đây await lệnh ghi mà KHÔNG hứng .error rồi toast "đã xong".
+  // Kho chối là PG tưởng xong, đóng máy — mà bộ vẫn nằm nguyên, câu vẫn tắt, từ
+  // chưa được hẹn ôn. Tiêm lỗi ghi thật rồi soi: phải BÁO LỖI và KHÔNG xoá lựa chọn.
+  await check("bulkSetGroup: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {
+    const cu = LOI_GHI.vocab_sets;
+    try {
+      LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        selectedSets.clear(); selectedSets.add("set1"); selectedSets.add("set2");
+        const g = document.getElementById("set-bulk-group"); if (g) g.value = "";
+        await bulkSetGroup();
+        const t = document.getElementById("toast");
+        return JSON.stringify({ noi: t ? t.textContent : "", con: selectedSets.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã xếp/.test(o.noi)) return "báo 'Đã xếp' trong khi kho chối — thành công giả";
+      if (!/Chưa xếp|chập chờn/i.test(o.noi)) return `không báo lỗi rõ ràng: "${o.noi}"`;
+      if (o.con !== 2) return "đã xoá lựa chọn dù ghi hỏng — PG mất dấu bộ nào chưa xếp";
+      return true;
+    } finally { LOI_GHI.vocab_sets = cu; }
+  });
+  await check("bulkPublish: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {
+    const cu = LOI_GHI.vocab_sets, cf = A.win.confirmBox;
+    try {
+      A.win.confirmBox = async () => true;                 // qua bước xác nhận
+      LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        selectedSets.clear(); selectedSets.add("set1"); selectedSets.add("set2");
+        await bulkPublish(true);
+        const t = document.getElementById("toast");
+        return JSON.stringify({ noi: t ? t.textContent : "", con: selectedSets.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (/^Đã cập nhật/.test(o.noi)) return "báo 'Đã cập nhật' trong khi kho chối — cả trường tưởng xem được bài";
+      if (!/Chưa cập nhật|chập chờn/i.test(o.noi)) return `không báo lỗi rõ ràng: "${o.noi}"`;
+      if (o.con !== 2) return "đã xoá lựa chọn dù ghi hỏng";
+      return true;
+    } finally { LOI_GHI.vocab_sets = cu; A.win.confirmBox = cf; }
+  });
+  await check("bankBulkActive: bật/tắt câu hỏng thì báo lỗi, KHÔNG đổi kho", async () => {
+    const cu = LOI_GHI.questions;
+    const truoc = DB.questions.map(q => q.is_active);
+    try {
+      LOI_GHI.questions = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        bankSelQ.clear(); bankSelQ.add("q1"); bankSelQ.add("q2");
+        await bankBulkActive(false);
+        const t = document.getElementById("toast");
+        return t ? t.textContent : "";
+      })()`);
+      if (/^Đã (bật|tắt)/.test(r)) return "báo 'Đã tắt' trong khi kho chối — buổi ôn thiếu câu mà PG không biết";
+      if (!/Chưa (bật|tắt)|chập chờn/i.test(r)) return `không báo lỗi rõ ràng: "${r}"`;
+      if (DB.questions.some((q, i) => q.is_active !== truoc[i])) return "kho bị đổi dù đã báo lỗi";
+      return true;
+    } finally { LOI_GHI.questions = cu; }
+  });
+  await check("doBulkSchedule: ghi hỏng thì báo lỗi, KHÔNG tô 'đã hẹn' trong máy", async () => {
+    const cu = LOI_GHI.srs_states;
+    const truocSt = JSON.parse(JSON.stringify(DB.srs_states));
+    try {
+      LOI_GHI.srs_states = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        selected.clear(); selected.add("w1"); selected.add("w2");
+        const d = document.createElement("input"); d.id = "sch-date"; d.value = "2026-09-01";
+        document.body.appendChild(d);
+        try { await doBulkSchedule(); } catch (e) {}
+        const t = document.getElementById("toast");
+        d.remove();
+        return JSON.stringify({ noi: t ? t.textContent : "", con: selected.size });
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã hẹn ôn/.test(o.noi)) return "báo 'Đã hẹn ôn' trong khi kho chối — từ chưa được hẹn mà PG tưởng xong";
+      if (!/Chưa hẹn|chập chờn/i.test(o.noi)) return `không báo lỗi rõ ràng: "${o.noi}"`;
+      if (o.con !== 2) return "đã xoá lựa chọn dù ghi hỏng";
+      return true;
+    } finally { LOI_GHI.srs_states = cu; DB.srs_states.length = 0; DB.srs_states.push(...truocSt); }
+  });
+
   await check("sửa từ: nghĩa phải GIỮ NGUYÊN mã, không xoá sạch rồi chèn lại", async () => {
     // Từ "attack" có hai nghĩa: (n.) cuộc tấn công và (v.) tấn công. Kho câu hỏi
     // gắn vào MÃ CỦA NGHĨA. Xoá sạch rồi chèn lại là mã đổi hết → mọi câu hỏi của

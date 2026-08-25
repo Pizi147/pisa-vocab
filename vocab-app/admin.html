@@ -3411,14 +3411,26 @@
     async function bulkSetGroup() {
       if (needSel()) return;
       const gid = document.getElementById("set-bulk-group").value || null;
-      await sb.from("vocab_sets").update({ group_id: gid }).in("id", [...selectedSets]);
-      toast(`Đã xếp ${selectedSets.size} bộ vào nhóm`); selectedSets.clear(); loadSets();
+      // ⚠️ Kiểm .error. Bỏ qua là báo "đã xếp" trong khi kho chối — PG tưởng xong,
+      // đóng máy, mà mấy chục bộ vẫn nằm nguyên nhóm cũ. Chia lô cho khỏi quá dài URL.
+      const ids = [...selectedSets];
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("vocab_sets").update({ group_id: gid }).in("id", lo);
+        if (error) return toast("Chưa xếp được nhóm: " + error.message, true);
+      }
+      toast(`Đã xếp ${ids.length} bộ vào nhóm`); selectedSets.clear(); loadSets();
     }
     async function bulkPublish(pub) {
       if (needSel()) return;
       if (!await confirmBox({ title: pub ? "🌐 Công khai toàn trường" : "🔒 Chuyển sang giới hạn",
         message: `Áp dụng cho <b>${selectedSets.size} bộ</b> đang chọn.` })) return;
-      await sb.from("vocab_sets").update({ is_published: pub }).in("id", [...selectedSets]);
+      // ⚠️ Kiểm .error. Báo "đã công khai" mà thật ra chối là nguy: PG tưởng cả
+      // trường xem được bài, nhưng bộ vẫn ở chế độ giới hạn (hoặc ngược lại).
+      const ids = [...selectedSets];
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("vocab_sets").update({ is_published: pub }).in("id", lo);
+        if (error) return toast("Chưa cập nhật được: " + error.message, true);
+      }
       toast("Đã cập nhật"); selectedSets.clear(); loadSets();
     }
     async function bulkDeleteSets() {
@@ -4937,7 +4949,13 @@
     }
     async function bankBulkActive(on) {
       if (bankNeedSel()) return;
-      await sb.from("questions").update({ is_active: on }).in("id", [...bankSelQ]);
+      // ⚠️ Kiểm .error. Báo "đã bật/tắt" mà kho chối là PG tưởng câu đã bật cho
+      // em làm, nhưng thật ra vẫn tắt — cả buổi ôn thiếu câu mà không ai biết vì sao.
+      const ids = [...bankSelQ];
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("questions").update({ is_active: on }).in("id", lo);
+        if (error) return toast((on ? "Chưa bật được: " : "Chưa tắt được: ") + error.message, true);
+      }
       toast(on ? "Đã bật" : "Đã tắt"); bankRender();
     }
     // Hiện chỉ còn MỘT dạng dùng kho câu (Điền từ trắc nghiệm) nên không cần đổi dạng nữa.
@@ -7108,8 +7126,18 @@
       const n = selected.size;
       const states = await ensureStates([...selected]);
       const zero = states.filter(s => (s.stage || 0) < 1), rest = states.filter(s => (s.stage || 0) >= 1);
-      if (zero.length) await sb.from("srs_states").update({ next_review_date: d, stage: 1 }).in("id", zero.map(s => s.id));
-      if (rest.length) await sb.from("srs_states").update({ next_review_date: d }).in("id", rest.map(s => s.id));
+      // ⚠️ Kiểm .error TRƯỚC KHI đổi trạng thái trong máy và báo thành công. Bỏ qua
+      // là: kho chối, nhưng máy vẫn tô "đã hẹn bậc 1" và PG đọc thấy đã xong — mấy
+      // chục từ tưởng đã lên lịch ôn mà thật ra không. Chia lô cho URL khỏi quá dài.
+      const capNhat = async (rows, patch, viec) => {
+        for (const lo of chiaLo(rows.map(s => s.id))) {
+          const { error } = await sb.from("srs_states").update(patch).in("id", lo);
+          if (error) { toast(viec + ": " + error.message, true); return false; }
+        }
+        return true;
+      };
+      if (zero.length && !await capNhat(zero, { next_review_date: d, stage: 1 }, "Chưa hẹn được (từ mới)")) return;
+      if (rest.length && !await capNhat(rest, { next_review_date: d }, "Chưa hẹn được")) return;
       zero.forEach(s => { s.stage = 1; s.next_review_date = d; });
       rest.forEach(s => s.next_review_date = d);
       closeModal(); toast(`Đã hẹn ôn ${fmtDate(d)} cho ${n} từ`);
