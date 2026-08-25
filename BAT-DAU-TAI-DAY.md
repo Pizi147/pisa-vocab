@@ -1020,6 +1020,39 @@ hai cách đếm không bao giờ trộn trong cùng một buổi.
 khi kho đang có dòng trùng từ trước. V15 in lời nhắc rồi chạy tiếp; `KIEM-TRA-TRUOC-SAU-V15.sql`
 liệt kê ra là những dòng nào.
 
+### 6a-3sexies-2. FILE SOI CHẾT ĐỨNG KHI DÁN TRƯỚC V15 (sửa 25/08/2026)
+
+PG dán `KIEM-TRA-TRUOC-SAU-V15.sql` vào kho thật lúc kho còn ở V14 và nhận:
+
+```
+ERROR: 42703: column a.item_index does not exist
+```
+
+File tự nhận là "chạy được TRƯỚC và SAU khi chạy V15", nhưng ba mục của nó đi đọc
+những thứ **chỉ có sau khi chạy V15**: cột `item_index` (mục 4 và 6) và hàm
+`phien_con_thieu` (mục 7).
+
+⚠️ **Postgres báo lỗi ngay lúc ĐỌC câu lệnh, không đợi tới lúc chạy.** Chỉ cần viết
+thẳng tên một cột chưa có là **cả file chết từ đó trở đi** — mọi mục phía sau không
+chạy nữa. Đây là cái bẫy chung cho mọi file "soi trước khi vá".
+
+Cách vá:
+
+| Chỗ | Cách vá |
+|---|---|
+| Đọc cột có thể chưa có | `to_jsonb(a)->>'item_index'` thay cho `a.item_index`. Đọc qua jsonb thì cột chưa có chỉ ra null, không lỗi. |
+| Gọi hàm có thể chưa có | Gói trong `do $$ ... $$` có `to_regprocedure('phien_con_thieu(uuid)')`; chưa có thì in dòng nhắc **CHƯA CHẠY V15**, có rồi mới `execute` câu thật. Kết quả đổ vào bảng tạm rồi `select` ra. |
+
+Và mục 4 không chỉ cần **chạy được** trước V15 — nó phải **trả lời được**. Nay nó
+tự suy lại số thứ tự ô y hệt cách PHẦN 2 của V15 sẽ suy (đọc từ mã lượt, rồi tới từ
+chỉ xuất hiện một lần trong buổi), nên PG biết **trước** khi chạy V15 rằng chỉ mục
+chống trùng có tạo được hay không. Đó mới là lý do tồn tại của file soi.
+
+⚠️ **Vì sao phép thử cũ không bắt được:** nó chỉ chạy file soi **sau** khi V15 đã
+chạy — lúc ấy cột và hàm đều có sẵn. Nay chạy ở **cả hai thời điểm**, và có thêm hai
+mục chặn kiểu sửa lười (xoá mục 4 đi cho hết lỗi; để nhánh canh gác luôn báo "chưa
+có hàm" nên mục 7 im lặng vĩnh viễn).
+
 ### 6a-3septies. PHÉP THỬ SQL TỪNG RỖNG SUỐT TỪ V13 (sửa 24/08/2026)
 
 Các file `kiem-thu-sql*.sql` báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa

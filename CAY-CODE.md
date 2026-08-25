@@ -162,6 +162,9 @@ Bên phía kho, theo đúng thứ tự:
 - `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **file DUY NHẤT còn phải chạy**.
   Trước khi chạy thì dán `KIEM-TRA-TRUOC-SAU-V15.sql` (chỉ đọc) để soi kho.
+- `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, dán được cả TRƯỚC lẫn SAU khi chạy V15.
+  Mục 4 tự suy lại số thứ tự ô nên trả lời được "chỉ mục chống trùng có tạo được không"
+  ngay từ trước. Mục 7 hỏi chính hàm của V15 nên chưa chạy V15 thì nó báo *CHƯA CHẠY V15*.
 
 ---
 

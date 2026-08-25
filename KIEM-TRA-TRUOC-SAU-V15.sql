@@ -55,17 +55,55 @@ select 'Chỉ mục ' || i as muc,
 -- Nếu bảng này CÓ dòng, chỉ mục uq_attempt_o_cau sẽ không tạo được. V15 vẫn chạy
 -- xong mọi phần khác và in lời nhắc, không hỏng gì cả.
 --
+-- ⚠️ CHẠY ĐƯỢC CẢ TRƯỚC LẪN SAU V15. Trước khi chạy V15 thì cột item_index chưa
+-- tồn tại, nên mục này TỰ SUY LẠI số thứ tự ô đúng y cách PHẦN 2 của V15 sẽ suy:
+-- đọc từ mã lượt, rồi tới từ chỉ xuất hiện một lần trong buổi. Nhờ vậy nó trả
+-- lời được câu hỏi "chạy V15 xong thì chỉ mục có tạo được không" NGAY TỪ TRƯỚC.
+--
 -- Nhìn cột so_dong: 2 nghĩa là cùng một ô câu của cùng một từ có hai dòng trả
 -- lời — thường do hai tab cùng gửi. Giữ dòng nào là quyền của PG.
+with o_cau as (
+  select s.id as sid,
+         (e.ord - 1) as idx,
+         e.val->>'word_id' as w
+    from study_sessions s
+    cross join lateral jsonb_array_elements(coalesce(s.question_order, '[]'::jsonb))
+                 with ordinality e(val, ord)
+   where jsonb_typeof(s.question_order) = 'array'
+),
+duy_nhat as (
+  select sid, w, min(idx) as idx
+    from o_cau
+   where w is not null and w <> ''
+   group by sid, w
+  having count(*) = 1
+),
+suy_ra as (
+  -- ⚠️ to_jsonb(a)->>'item_index' thay vì a.item_index: viết thẳng tên cột thì
+  -- Postgres báo lỗi ngay lúc ĐỌC câu lệnh nếu cột chưa có, làm hỏng cả file khi
+  -- PG dán vào trước lúc chạy V15. Đọc qua jsonb thì cột chưa có chỉ ra null.
+  select a.session_id,
+         a.word_id,
+         a.answered_at,
+         coalesce(
+           (to_jsonb(a)->>'item_index')::int,
+           case when a.idem_key ~ '^[0-9a-fA-F-]{36}:[0-9]+:[0-9a-fA-F-]{36}$'
+                then nullif(split_part(a.idem_key, ':', 2), '')::int end,
+           d.idx
+         ) as o
+    from question_attempts a
+    left join duy_nhat d on d.sid = a.session_id and d.w = a.word_id::text
+   where a.session_id is not null
+)
 select 'Ô câu có nhiều hơn một dòng trả lời' as muc,
-       a.session_id, a.item_index, a.word_id, w.term, count(*) as so_dong,
-       min(a.answered_at) as lan_dau, max(a.answered_at) as lan_cuoi
-  from question_attempts a
-  left join vocab_words w on w.id = a.word_id
- where a.session_id is not null and a.item_index is not null
- group by a.session_id, a.item_index, a.word_id, w.term
+       r.session_id, r.o as o_cau, r.word_id, w.term, count(*) as so_dong,
+       min(r.answered_at) as lan_dau, max(r.answered_at) as lan_cuoi
+  from suy_ra r
+  left join vocab_words w on w.id = r.word_id
+ where r.o is not null
+ group by r.session_id, r.o, r.word_id, w.term
 having count(*) > 1
- order by count(*) desc, max(a.answered_at) desc
+ order by count(*) desc, max(r.answered_at) desc
  limit 100;
 
 
@@ -95,12 +133,14 @@ having count(*) > 1
 --
 -- Dòng còn trống KHÔNG phải lỗi: buổi nào mọi dòng đều trống thì V15 tự dùng lại
 -- cách đếm cũ cho riêng buổi đó.
+-- ⚠️ Chưa chạy V15 thì cột chưa tồn tại: cả ba số sẽ là 0 / tổng / tổng. Đó là
+-- đúng, không phải hỏng.
 select 'Dòng trả lời trong buổi học' as muc,
-       count(*) filter (where item_index is not null) as co_so_thu_tu_o,
-       count(*) filter (where item_index is null)     as chua_suy_ra_duoc,
-       count(*)                                       as tong
-  from question_attempts
- where session_id is not null;
+       count(*) filter (where (to_jsonb(a)->>'item_index') is not null) as co_so_thu_tu_o,
+       count(*) filter (where (to_jsonb(a)->>'item_index') is null)     as chua_suy_ra_duoc,
+       count(*)                                                        as tong
+  from question_attempts a
+ where a.session_id is not null;
 
 
 -- ---------------------------------------------------------------------
@@ -110,15 +150,45 @@ select 'Dòng trả lời trong buổi học' as muc,
 --   in_progress + kho_noi_xong = true  → buổi bị kẹt, đáng lẽ đã xong
 --   completed  + kho_noi_xong = false → buổi đóng sớm (lỗi V14 để lại)
 -- V15 KHÔNG tự sửa mấy dòng này — đó là lịch sử học thật.
-select 'Buổi lệch trạng thái' as muc,
-       s.id, st.display_name, s.session_date, s.mode, s.status as trang_thai,
-       jsonb_array_length(coalesce(s.question_order, '[]'::jsonb)) as so_o,
-       (phien_con_thieu(s.id)->>'xong')::boolean as kho_noi_xong
-  from study_sessions s
-  left join students st on st.id = s.student_id
- where s.kind = 'daily_review'
-   and s.session_date >= current_date - 30
-   and ((s.status = 'in_progress' and (phien_con_thieu(s.id)->>'xong')::boolean)
-     or (s.status = 'completed'   and not (phien_con_thieu(s.id)->>'xong')::boolean))
- order by s.session_date desc
- limit 100;
+--
+-- ⚠️ Mục này hỏi CHÍNH HÀM của V15, nên trước khi chạy V15 thì không có gì để
+-- hỏi. Viết thẳng tên hàm vào câu lệnh thì Postgres báo lỗi ngay lúc đọc và làm
+-- hỏng cả file. Nên gói trong khối kiểm tra: chưa có hàm thì in một dòng nhắc,
+-- có hàm rồi mới chạy thật.
+do $$
+begin
+  drop table if exists pg_temp.tam_v15_buoi_lech;
+  create temp table tam_v15_buoi_lech(
+    muc          text,
+    buoi         text,
+    hoc_sinh     text,
+    ngay         date,
+    muc_on       text,
+    trang_thai   text,
+    so_o         int,
+    kho_noi_xong boolean);
+
+  if to_regprocedure('phien_con_thieu(uuid)') is null then
+    insert into tam_v15_buoi_lech(muc)
+      values ('CHƯA CHẠY V15 — chưa có hàm phien_con_thieu, mục này bỏ qua');
+    return;
+  end if;
+
+  execute $q$
+    insert into tam_v15_buoi_lech
+    select 'Buổi lệch trạng thái', s.id::text, st.display_name, s.session_date,
+           s.mode, s.status,
+           jsonb_array_length(coalesce(s.question_order, '[]'::jsonb)),
+           (phien_con_thieu(s.id)->>'xong')::boolean
+      from study_sessions s
+      left join students st on st.id = s.student_id
+     where s.kind = 'daily_review'
+       and s.session_date >= current_date - 30
+       and ((s.status = 'in_progress' and (phien_con_thieu(s.id)->>'xong')::boolean)
+         or (s.status = 'completed'   and not (phien_con_thieu(s.id)->>'xong')::boolean))
+     order by s.session_date desc
+     limit 100
+  $q$;
+end $$;
+
+select * from tam_v15_buoi_lech;
