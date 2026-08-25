@@ -1385,11 +1385,19 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   }
   if (!items.length) return { empty: true, outOfQ, roundNo };
 
+  const trangThai = (anhMucOn && Object.keys(anhMucOn).length)
+    ? { outOfQ, review_bucket_snapshot: anhMucOn } : { outOfQ };
+  // ⚠️ KHÔNG truyền ngày. Lượt bài tập đang dở không tự huỷ kể cả sang ngày mới
+  // (chủ ý của PG, xem chú thích ở đầu hàm), nên phải tìm phiên đang chạy BẤT KỂ
+  // NGÀY — bó theo ngày là mỗi sáng lại đẻ phiên mới, bỏ rơi bài em đang làm.
+  const ssV16 = await layHoacTaoPhien({
+    student: studentId, kind: "exercise", set: setId, mode,
+    round: roundNo, cau: items, state: trangThai });
+  if (ssV16) return { session: ssV16, outOfQ };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: studentId, set_id: setId, kind: "exercise", mode,
     round_no: roundNo, question_order: items, current_index: 0,
-    state: (anhMucOn && Object.keys(anhMucOn).length)
-      ? { outOfQ, review_bucket_snapshot: anhMucOn } : { outOfQ },
+    state: trangThai,
     session_date: todayStr()
   }).select().single();
   if (error) throw error;
@@ -1725,6 +1733,83 @@ let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường
 let _coHamV15 = null;
 // null = chưa biết máy chủ có hàm lấy-hoặc-tạo của V15 chưa · false = chưa có
 let _coHamTaoPhien = null;
+// null = chưa biết máy chủ đã chạy V16 chưa · false = chưa chạy, dùng đường cũ
+let _coHamPhienV16 = null;
+
+// ============================================================
+// MỘT ĐƯỜNG DUY NHẤT ĐỂ MỞ MỘT PHIÊN HỌC
+// ============================================================
+// Trước đây mỗi loại hoạt động tự mở phiên một kiểu: buổi ôn gọi hàm V15, còn
+// bài tập trong bộ và flashcard thì ĐỌC XEM CÓ PHIÊN DỞ KHÔNG rồi mới CHÈN. Hai
+// tab cùng đọc thấy "chưa có" rồi cùng chèn → hai phiên. Em làm bài ở tab này,
+// tab kia đếm sang phiên khác, kết quả chia đôi và không phiên nào đủ để tính
+// là xong.
+//
+// Nay cả ba loại đi qua đây. Hàm V16 khoá bằng khoá tư vấn nên hai tab xếp hàng.
+//
+// `ngay`: truyền vào thì chỉ tìm phiên đang chạy TRONG NGÀY ĐÓ (buổi ôn — danh
+// sách ôn đổi mỗi ngày). Để trống thì tìm bất kể ngày (bài tập trong bộ đang dở
+// KHÔNG tự huỷ kể cả sang ngày mới — chủ ý của PG).
+//
+// Trả về phiên, hoặc null nghĩa là "máy chủ chưa có hàm" → chỗ gọi tự chèn như cũ.
+async function layHoacTaoPhien({ student, kind, set = null, mode = null,
+                                 round = 1, cau = [], state = {}, ngay = null }) {
+  if (_coHamPhienV16 !== false) {
+    const r = await sb.rpc("lay_hoac_tao_phien_v16", {
+      p_student: student, p_kind: kind, p_set: set, p_mode: mode,
+      p_round: round, p_cau: cau, p_state: state, p_ngay: ngay });
+    if (!r.error) {
+      _coHamPhienV16 = true;
+      const ss = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (ss && ss.id) return ss;
+    } else if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
+      _coHamPhienV16 = false;
+      console.warn("Chưa chạy V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql — hai tab "
+        + "vẫn có thể tạo hai phiên. Đang mở phiên theo cách cũ.");
+    } else {
+      throw new Error("Không mở được buổi học: " + r.error.message);
+    }
+  }
+  // ⚠️ Chỉ lùi về hàm V15 khi có NGÀY. Hàm V15 luôn bó theo ngày hôm nay, dùng nó
+  // cho bài tập trong bộ là mỗi sáng lại đẻ một phiên mới, bỏ rơi bài đang làm dở.
+  if (ngay && _coHamTaoPhien !== false) {
+    const r = await sb.rpc("lay_hoac_tao_phien_v15", {
+      p_student: student, p_kind: kind, p_set: set, p_mode: mode,
+      p_round: round, p_cau: cau, p_state: state });
+    if (!r.error) {
+      _coHamTaoPhien = true;
+      const ss = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (ss && ss.id) return ss;
+    } else if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
+      _coHamTaoPhien = false;
+    } else {
+      throw new Error("Không mở được buổi học: " + r.error.message);
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// GHI TIẾN ĐỘ PHIÊN — CHỈ ĐI MỘT CHIỀU
+// ============================================================
+// Trả về dòng THẬT dưới kho sau khi ghi, hoặc null nếu máy chủ chưa có hàm V16.
+// ⚠️ Đọc kỹ dòng trả về: nếu kho báo phiên đã `completed` thì chỗ gọi PHẢI theo
+// kho, đừng tự đặt trạng thái trong máy. Đó là cách duy nhất để một tab cũ không
+// lật ngược một buổi đã xong.
+async function ghiTienDoPhien(sessionId, { index = null, status = null, state = null } = {}) {
+  if (_coHamPhienV16 === false) return null;
+  const r = await sb.rpc("cap_nhat_tien_do_phien_v16", {
+    p_session: sessionId, p_index: index, p_status: status, p_state: state });
+  if (!r.error) {
+    _coHamPhienV16 = true;
+    return Array.isArray(r.data) ? r.data[0] : r.data;
+  }
+  if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
+    _coHamPhienV16 = false;
+    return null;
+  }
+  throw new Error("Không lưu được tiến độ bài làm: " + r.error.message);
+}
 async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) {
   if (_coHamGhiKhoi === false) return null;
   const goi = {
@@ -2889,22 +2974,12 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   // cho phép chỉ mục ấy KHÔNG tạo được. Hàm V15 khoá theo khoá logic của buổi nên
   // giữ được kể cả khi chỉ mục chưa có, và nó nhận cả `state` (bản V14 làm mất
   // bucket · retry · danh sách từ thiếu nội dung).
-  if (_coHamTaoPhien !== false) {
-    const r = await sb.rpc("lay_hoac_tao_phien_v15", {
-      p_student: student.id, p_kind: "daily_review", p_set: null,
-      p_mode: bucketKey, p_round: roundNo, p_cau: items, p_state: trangThai });
-    if (!r.error) {
-      _coHamTaoPhien = true;
-      const ss = Array.isArray(r.data) ? r.data[0] : r.data;
-      if (ss && ss.id) return { session: ss, roundNo, retry: roundNo > 1 };
-    } else if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
-      _coHamTaoPhien = false;
-      console.warn("Chưa chạy V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql — hai tab vẫn có "
-        + "thể tạo hai buổi ôn. Đang tạo buổi theo cách cũ.");
-    } else {
-      throw new Error("Không mở được buổi ôn: " + r.error.message);
-    }
-  }
+  // ⚠️ Buổi ôn PHẢI bó theo ngày: danh sách ôn đổi mỗi ngày, nên buổi dở của hôm
+  // qua không được làm tiếp. Vì thế truyền `ngay`.
+  const ssV16 = await layHoacTaoPhien({
+    student: student.id, kind: "daily_review", set: null, mode: bucketKey,
+    round: roundNo, cau: items, state: trangThai, ngay: todayStr() });
+  if (ssV16) return { session: ssV16, roundNo, retry: roundNo > 1 };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
     round_no: roundNo, question_order: items, current_index: 0,
@@ -2975,6 +3050,14 @@ async function startFlashcardSession(studentId, setId, mode) {
   if (mode === "synonym") pool = pool.filter(w => v3SynsOf(w).length);
   if (!pool.length) return { empty: true };
   const order = shuffle(pool).map(w => ({ word_id: w.id }));
+  // ⚠️ Đoạn trên ĐỌC xem có phiên dở không, rồi mới CHÈN. Hai tab cùng đọc thấy
+  // "chưa có" là cùng chèn → hai phiên flashcard cùng chạy. Hàm V16 khoá theo
+  // khoá logic của hoạt động nên hai tab xếp hàng và cùng nhận một phiên.
+  // Không truyền ngày: lượt flashcard dở cũng không tự huỷ theo ngày.
+  const ssV16 = await layHoacTaoPhien({
+    student: studentId, kind: "flashcard", set: setId, mode,
+    round: statuses[mode].completedTotal + 1, cau: order, state: { marks: {} } });
+  if (ssV16) return { session: ssV16, words: pool, resumed: ssV16.current_index > 0 };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: studentId, set_id: setId, kind: "flashcard", mode,
     round_no: statuses[mode].completedTotal + 1, question_order: order,
@@ -2992,6 +3075,23 @@ async function startFlashcardSession(studentId, setId, mode) {
 // kho vẫn là lượt cũ dở dang: em thoát ra, vào lại, thấy quay về đúng chỗ cũ mà
 // không hiểu vì sao. Ném lỗi để chỗ gọi báo được cho em.
 async function saveFlashcardState(session, index, marks, completed) {
+  // ⚠️ ĐI QUA HÀM V16 KHI CÓ. Bản cũ ghi bằng `.eq("id", …)` trần, nên:
+  //   • một tab mở từ lâu gửi lệnh muộn là KÉO EM VỀ đúng thẻ cũ;
+  //   • `status` lấy từ bản trong máy, nên một phiên ĐÃ XONG có thể bị lật ngược
+  //     về "đang làm dở" — lượt đó không được tính, chuỗi ngày học đứt.
+  // Hàm V16 chặn cả hai: chỉ số chỉ tiến, phiên đã đóng không nhận lệnh nào nữa,
+  // và `state` được TRỘN chứ không ghi đè (giữ ảnh chụp mục ôn tab kia vừa ghi).
+  const ra = await ghiTienDoPhien(session.id, {
+    index, status: completed ? "completed" : null, state: { marks } });
+  if (ra) {
+    // Theo ĐÚNG dòng kho trả về, không tự đặt. Kho báo phiên đã đóng thì trong
+    // máy cũng phải là đã đóng — đó là cách duy nhất để tab cũ không nói dối.
+    session.current_index = ra.current_index;
+    session.state = ra.state;
+    session.status = ra.status;
+    return true;
+  }
+  // ---- Máy chủ chưa chạy V16: giữ nguyên cách cũ ----
   const stateMoi = { ...(session.state || {}), marks };
   const trangThai = completed ? "completed"
     : session.status === "completed" ? "completed" : "in_progress";

@@ -297,6 +297,82 @@ try {
       !/HỎNG/.test(String(out)), String(out));
 } catch (e) { bao("V15 (KT12-KT18)", false, e.stderr || e.stdout || e.message); }
 
+// ---- file soi V16 phải chạy được KHI KHO MỚI Ở V15 ----
+// ⚠️ Đây là đúng lúc PG dán nó lần đầu: V16 chưa cài, hai hàm mới chưa có. Đọc
+// một hàm chưa tồn tại là Postgres báo lỗi ngay lúc ĐỌC câu lệnh và cả file chết
+// từ đó — đã dính đúng lỗi này với file soi V15 (xem BAT-DAU-TAI-DAY.md §6a-3sexies-2).
+try {
+  const dem15 = () => psql(["-d", "pisa", "-t", "-A", "-c",
+    "select (select count(*) from study_sessions) || '/' || (select count(*) from question_attempts)"]).trim();
+  const truoc15 = dem15();
+  const ra15 = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V16.sql")]);
+  bao("KIEM-TRA-TRUOC-SAU-V16.sql chạy được khi kho MỚI Ở V15, không sửa dòng nào",
+      truoc15 === dem15(), `trước ${truoc15} · sau ${dem15()}`);
+  // Và phải NÓI RA là chưa chạy V16, chứ không lặng lẽ bỏ qua.
+  bao("chưa cài V16 thì file soi nói rõ 'CHƯA chạy V16'",
+      /CHƯA chạy V16/.test(ra15), ra15.slice(-400));
+} catch (e) {
+  bao("KIEM-TRA-TRUOC-SAU-V16.sql chạy được khi kho MỚI Ở V15", false, e.stdout || e.stderr || e.message);
+}
+
+// ============================================================
+// V16 — MỘT HOẠT ĐỘNG CHỈ CÓ MỘT PHIÊN ĐANG CHẠY
+// ============================================================
+const V16 = path.join(GOC, "V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql");
+try { psql(["-d", "pisa", "-q", "-f", V16]); bao("chạy được V16", true); }
+catch (e) { bao("chạy được V16", false, e.stderr || e.stdout || e.message); }
+try { psql(["-d", "pisa", "-q", "-f", V16]); bao("chạy V16 LẦN HAI vẫn không lỗi (idempotent)", true); }
+catch (e) { bao("chạy V16 LẦN HAI vẫn không lỗi (idempotent)", false, e.stderr || e.stdout || e.message); }
+try {
+  const v = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("phien_ban_ghi_luot() trả về 16", v === "16", "trả về " + v);
+} catch (e) { bao("phien_ban_ghi_luot() trả về 16", false, e.stderr || e.message); }
+
+try {
+  const out = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v16.sql")]);
+  if (process.env.KT_DUMP) fs.writeFileSync(process.env.KT_DUMP, String(out));
+  bao("V16: phiên đã đóng không sống lại · chỉ số không lùi · state được trộn · bài tập cũ vẫn làm tiếp",
+      !/HỎNG/.test(String(out)), String(out));
+} catch (e) { bao("V16 (KT19-KT24)", false, e.stderr || e.stdout || e.message); }
+
+// ---- file soi V16 sau khi đã cài: phải soi thật, không còn báo "chưa chạy" ----
+// Canh gác luôn báo "chưa có hàm" thì file soi vĩnh viễn im lặng — vô dụng.
+try {
+  const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
+    "select (select count(*) from study_sessions) || '/' || (select count(*) from question_attempts)"]).trim();
+  const truoc = dem();
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V16.sql")]);
+  const sau = dem();
+  bao("KIEM-TRA-TRUOC-SAU-V16.sql chạy được SAU V16 và KHÔNG sửa dòng nào", truoc === sau,
+      `trước ${truoc} · sau ${sau}`);
+  bao("cài V16 xong thì file soi báo 'đã chạy V16', không còn 'CHƯA chạy V16'",
+      /đã chạy V16/.test(ra) && !/CHƯA chạy V16/.test(ra), ra.slice(-400));
+} catch (e) { bao("KIEM-TRA-TRUOC-SAU-V16.sql chạy được SAU V16", false, e.stdout || e.stderr || e.message); }
+
+// ---- V16 PHẢI TỪ CHỐI CÀI khi kho chưa đủ V15 ----
+// ⚠️ Cài V16 lên kho thiếu V15 là để lại một kho nửa vời: hàm mới gọi những thứ
+// chưa tồn tại, mà lỗi chỉ nổ ra sau này lúc em đang làm bài. Thử trên kho RIÊNG
+// để không đụng gì tới kho chính của bộ phép thử.
+for (const [ten, dung, mong] of [
+  ["kho chưa có cả hàm báo phiên bản", null, /CHƯA CHẠY V13\/V14\/V15/],
+  ["kho mới ở V14", "create or replace function phien_ban_ghi_luot() returns int language sql stable as $x$ select 14 $x$;", /CHƯA ĐỦ ĐỂ CHẠY V16/]
+]) {
+  const db = "pisa_thieu_" + Math.random().toString(36).slice(2, 8);
+  try {
+    psql(["-d", "postgres", "-q", "-c", `create database ${db}`]);
+    if (dung) psql(["-d", db, "-q", "-c", dung]);
+    let ra = "";
+    try { ra = psqlCaHai(["-d", db, "-f", V16]); }
+    catch (e) { ra = e.stdout || e.message; }
+    bao("V16 TỪ CHỐI cài khi " + ten, mong.test(String(ra)),
+        "không thấy lời từ chối đúng — ra: " + String(ra).slice(-300));
+  } catch (e) {
+    bao("V16 TỪ CHỐI cài khi " + ten, false, e.stderr || e.stdout || e.message);
+  } finally {
+    try { psql(["-d", "postgres", "-q", "-c", `drop database if exists ${db}`]); } catch { /* thôi */ }
+  }
+}
+
 // ---- file soi CHỈ ĐỌC phải chạy được và không sửa gì ----
 // ⚠️ Đếm dòng trước/sau: file này PG sẽ dán vào kho THẬT, nên nó tuyệt đối không
 // được đụng vào dữ liệu nào.
@@ -361,9 +437,36 @@ try {
         where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d' and mode = 'dongthoi'`]).trim();
     bao("hai tab CHẠY CÙNG LÚC chỉ ra MỘT buổi ôn (không cần chỉ mục)", n === "1",
         `kho có ${n} buổi — khoá tư vấn không giữ`);
+
+    // ---- V16: cùng cảnh đó nhưng cho BÀI TẬP TRONG BỘ và FLASHCARD ----
+    // Hai loại này trước đây chèn thẳng, không qua hàm nào — nên hai tab là hai
+    // phiên, kết quả chia đôi. Chỉ mục uq_phien_dang_lam bị XOÁ trước khi thử, để
+    // chứng minh chính KHOÁ TƯ VẤN giữ được, không phải nhờ chỉ mục.
+    psql(["-d", "pisa", "-q", "-c", "drop index if exists uq_phien_dang_lam;"]);
+    for (const [loai, dat2, che] of [["exercise", "'0d0d0d0d-0000-0000-0000-000000000001'::uuid", "meaning_mc"],
+                                     ["flashcard", "'0d0d0d0d-0000-0000-0000-000000000001'::uuid", "meaning"]]) {
+      psql(["-d", "pisa", "-q", "-c", `
+        delete from study_sessions where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d';
+        insert into vocab_sets (id, title) values (${dat2}, 'KT dong thoi bo')
+          on conflict (id) do nothing;`]);
+      const goi16 = `select (lay_hoac_tao_phien_v16(
+          '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d', '${loai}', ${dat2}, '${che}', 1,
+          '[]'::jsonb, '{}'::jsonb, null)).id`;
+      const A2 = chayNen(`begin; ${goi16}; select pg_sleep(1); commit;`);
+      await new Promise(r => setTimeout(r, 250));
+      const B2 = chayNen(goi16);
+      await Promise.all([A2, B2]);
+      const n2 = psql(["-d", "pisa", "-t", "-A", "-c",
+        `select count(*) from study_sessions
+          where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d' and kind = '${loai}'`]).trim();
+      bao(`hai tab CHẠY CÙNG LÚC chỉ ra MỘT phiên ${loai === "exercise" ? "bài tập" : "flashcard"} (không cần chỉ mục)`,
+          n2 === "1", `kho có ${n2} phiên — khoá tư vấn không giữ`);
+    }
+
     psql(["-d", "pisa", "-q", "-c", `
       delete from study_sessions where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d';
-      delete from students where username = 'kt_dongthoi';`]);
+      delete from students where username = 'kt_dongthoi';
+      delete from vocab_sets where title = 'KT dong thoi bo';`]);
     ketThuc();
   })();
 } catch (e) {

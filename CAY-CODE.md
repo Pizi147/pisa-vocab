@@ -43,7 +43,9 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration (V3 → V15 ĐÃ chạy hết, không còn file nào phải chạy)
+├── *.sql                        lịch sử migration (V3 → V15 đã chạy · V16 CHƯA chạy)
+│                              ⚠️ Repo có file V16 KHÔNG có nghĩa kho đã chạy V16.
+│                              Hỏi kho bằng: select phien_ban_ghi_luot();
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
@@ -162,6 +164,9 @@ Bên phía kho, theo đúng thứ tự:
 - `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **file DUY NHẤT còn phải chạy**.
   Trước khi chạy thì dán `KIEM-TRA-TRUOC-SAU-V15.sql` (chỉ đọc) để soi kho.
+- `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **file DUY NHẤT còn phải chạy**.
+  Nó TỰ DỪNG nếu kho chưa có V15, không cài nửa chừng.
+- `KIEM-TRA-TRUOC-SAU-V16.sql` — **chỉ đọc**, dán được cả trước lẫn sau khi chạy V16.
 - `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, dán được cả TRƯỚC lẫn SAU khi chạy V15.
   Mục 4 tự suy lại số thứ tự ô nên trả lời được "chỉ mục chống trùng có tạo được không"
   ngay từ trước. Mục 7 hỏi chính hàm của V15 nên chưa chạy V15 thì nó báo *CHƯA CHẠY V15*.
@@ -339,6 +344,8 @@ Trong `kiem-thu.js`:
 | Màu sắc, cỡ chữ | `css/style.css` | khối biến ở đầu file |
 | Điện thoại vỡ bố cục | `css/style.css` + `kiem-thu-mobile.js` | `@media` |
 | Em đang làm bài thì rớt sóng, báo lỗi ngay | `js/engine3.js` | `guiLaiNeuRotMang` |
+| Bấm hai lần / hai tab thành hai phiên | `js/engine3.js` + `hoc-sinh.html` | `layHoacTaoPhien` · `moMotLan` |
+| Tab cũ kéo em về thẻ cũ, hoặc buổi đã xong bị mở lại | `js/engine3.js` | `ghiTienDoPhien` |
 | Em vẫn thấy bản cũ sau khi deploy | `service-worker.js` | `CACHE` |
 
 ---
