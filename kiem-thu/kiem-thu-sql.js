@@ -98,6 +98,28 @@ try {
 const psql = (args, opt) => chay("psql",
   ["-h", SOCK, "-p", CONG, "-U", "pisa", "-v", "ON_ERROR_STOP=1", ...args], opt);
 
+// ============================================================
+// ⚠️ ĐỌC CẢ HAI LUỒNG RA — KHÔNG THÌ CẢ BỘ PHÉP THỬ SQL LÀ RỖNG
+// ============================================================
+// Các file .sql báo hỏng bằng `raise notice 'HỎNG ...'`. Postgres đưa notice ra
+// luồng LỖI (stderr), còn execFileSync chỉ trả về luồng RA (stdout). Nên phép
+// kiểm /HỎNG/ không bao giờ nhìn thấy lời báo hỏng nào — mọi mục đều xanh kể cả
+// khi hàm dưới kho sai hoàn toàn.
+//
+// Đã đo thật 24/08/2026: bẻ phien_con_thieu cho nó luôn trả "buổi đã xong" mà bộ
+// SQL vẫn 32/32 đạt.
+//
+// Hàm này gộp cả hai luồng lại rồi mới đem đi soi.
+const psqlCaHai = (args) => {
+  const r = spawnSync("psql",
+    ["-h", SOCK, "-p", CONG, "-U", "pisa", "-v", "ON_ERROR_STOP=1", ...args],
+    { encoding: "utf8", env: moiTruong });
+  if (r.error) throw r.error;
+  const ra = String(r.stdout || "") + "\n" + String(r.stderr || "");
+  if (r.status !== 0) { const e = new Error("psql thoát với mã " + r.status); e.stdout = ra; throw e; }
+  return ra;
+};
+
 let dat = 0, hong = 0;
 const bao = (ten, ok, chiTiet) => {
   if (ok) { dat++; console.log(" ✓ " + ten); }
@@ -130,9 +152,7 @@ try {
 
 // ---- dựng dữ liệu thử rồi kiểm tra hàm ghi ----
 try {
-  const out = psql(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql.sql")],
-                   { stdio: ["ignore", "pipe", "pipe"] });
-  const loi = String(out);
+  const loi = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql.sql")]);
   bao("hàm ghi V13: lưu recover_stage · xoá đúng lúc · phiên chỉ đi một chiều",
       !/HỎNG/.test(loi), loi);
 } catch (e) { bao("hàm ghi V13 (KT1-KT3)", false, e.stderr || e.stdout || e.message); }
@@ -146,8 +166,7 @@ try {
   fs.writeFileSync(tam, cả.slice(i));
   if (laRoot) chay("chmod", ["644", tam]);
   psql(["-d", "pisa", "-q", "-f", tam]);
-  const out = psql(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-sau.sql")],
-                   { stdio: ["ignore", "pipe", "pipe"] });
+  const out = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-sau.sql")]);
   bao("PHẦN C dọn đúng dòng chỉ-bỏ-qua, không đụng dòng trả lời thật, không xoá lịch sử",
       !/HỎNG/.test(String(out)), String(out));
 } catch (e) { bao("PHẦN C dọn dữ liệu cũ", false, e.stderr || e.stdout || e.message); }
@@ -178,13 +197,112 @@ try {
 } catch (e) { bao("chỉ còn MỘT hàm ghi", false, e.stderr || e.message); }
 
 try {
-  const out = psql(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v14.sql")],
-                   { stdio: ["ignore", "pipe", "pipe"] });
+  const out = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v14.sql")]);
   bao("V14: chống ghi trùng · xong-phải-đủ-câu · giữ mốc cho bản web cũ · buổi ôn không nhân đôi",
       !/HỎNG/.test(String(out)), String(out));
 } catch (e) { bao("V14 (KT7-KT11)", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// V15 — chạy SAU V14, chạy HAI LẦN, rồi kiểm tra từng luật mới
+// ============================================================
+const V15 = path.join(GOC, "V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql");
+try { psql(["-d", "pisa", "-q", "-f", V15]); bao("chạy được V15", true); }
+catch (e) { bao("chạy được V15", false, e.stderr || e.stdout || e.message); }
+try { psql(["-d", "pisa", "-q", "-f", V15]); bao("chạy V15 LẦN HAI vẫn không lỗi (idempotent)", true); }
+catch (e) { bao("chạy V15 LẦN HAI vẫn không lỗi (idempotent)", false, e.stderr || e.stdout || e.message); }
+
+try {
+  const v = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("phien_ban_ghi_luot() trả về 15", v === "15", "trả về " + v);
+} catch (e) { bao("phien_ban_ghi_luot() trả về 15", false, e.stderr || e.message); }
+
+// ⚠️ Hàm V14 PHẢI CÒN. Máy nào đang giữ bản web cũ trong bộ nhớ đệm vẫn gọi nó;
+// xoá đi là em không làm bài được cho tới khi tải lại trang.
+try {
+  const n = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from pg_proc where proname = 'ghi_luot_tra_loi'"]).trim();
+  bao("hàm ghi V14 vẫn còn cho máy chưa tải lại trang", n === "1", "đang có " + n + " hàm");
+} catch (e) { bao("hàm ghi V14 vẫn còn", false, e.stderr || e.message); }
+
+try {
+  const out = psqlCaHai(["-d", "pisa", "-f", path.join(__dirname, "kiem-thu-sql-v15.sql")]);
+  bao("V15: đóng buổi theo Ô CÂU · nối từ phải đủ từ · hai tab một buổi · buổi cũ vẫn đóng được",
+      !/HỎNG/.test(String(out)), String(out));
+} catch (e) { bao("V15 (KT12-KT18)", false, e.stderr || e.stdout || e.message); }
+
+// ---- file soi CHỈ ĐỌC phải chạy được và không sửa gì ----
+// ⚠️ Đếm dòng trước/sau: file này PG sẽ dán vào kho THẬT, nên nó tuyệt đối không
+// được đụng vào dữ liệu nào.
+try {
+  const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
+    "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions) || '/' || (select count(*) from srs_states)"]).trim();
+  const truoc = dem();
+  psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  const sau = dem();
+  bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được và KHÔNG sửa một dòng nào",
+      truoc === sau, `trước ${truoc} · sau ${sau}`);
+} catch (e) { bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được", false, e.stdout || e.stderr || e.message); }
+
+// ============================================================
+// HAI TAB CHẠY CÙNG LÚC — PHẢI CHỈ RA MỘT BUỔI ÔN
+// ============================================================
+// ⚠️ GỌI TUẦN TỰ LÀ PHÉP THỬ RỖNG. Gọi hàm hai lần liên tiếp thì lần hai đọc
+// thấy dòng lần một vừa ghi — không cần khoá nào cũng xanh. Đã đo thật: bỏ hẳn
+// pg_advisory_xact_lock mà phép thử tuần tự vẫn 32/32 đạt.
+//
+// Cách dựng đúng cảnh hai tab: tiến trình A MỞ GIAO DỊCH, gọi hàm, rồi NGỦ 1
+// giây trước khi commit. Tiến trình B gọi hàm khi A còn đang mở.
+//   • Có khoá  → B phải CHỜ tới lúc A commit, rồi thấy buổi của A → 1 buổi.
+//   • Không khoá → B đọc lúc dòng của A chưa commit nên không thấy gì → B tự
+//     chèn → 2 buổi.
+// Cách này không phụ thuộc may rủi về thời điểm: B luôn nằm trọn trong cửa sổ
+// giao dịch của A.
+//
+// Và chỉ mục chống trùng buổi bị XOÁ trước khi thử — đúng cảnh V14 thua, vì
+// chính V14 cho phép chỉ mục ấy không tạo được.
+try {
+  psql(["-d", "pisa", "-q", "-c", `
+    drop index if exists uq_phien_on_moi_ngay;
+    delete from question_attempts where student_id in (select id from students where username = 'kt_dongthoi');
+    delete from study_sessions where student_id in (select id from students where username = 'kt_dongthoi');
+    delete from students where username = 'kt_dongthoi';
+    insert into students (id, username, display_name, password_hash)
+    values ('0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d', 'kt_dongthoi', 'KT dong thoi', 'x');`]);
+
+  const goi = `select (lay_hoac_tao_phien_v15(
+      '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d', 'daily_review', null, 'dongthoi', 1,
+      '[]'::jsonb, '{}'::jsonb)).id`;
+  const args = c => ["-h", SOCK, "-p", CONG, "-U", "pisa", "-d", "pisa", "-t", "-A", "-c", c];
+  const { spawn } = require("child_process");
+  const chayNen = c => new Promise(res => {
+    const p2 = spawn("psql", args(c), { env: moiTruong });
+    let ra = ""; p2.stdout.on("data", d => ra += d); p2.stderr.on("data", d => ra += d);
+    p2.on("close", () => res(ra.trim()));
+  });
+
+  (async () => {
+    const A = chayNen(`begin; ${goi}; select pg_sleep(1); commit;`);
+    await new Promise(r => setTimeout(r, 250));      // để A vào giao dịch trước
+    const B = chayNen(goi);
+    await Promise.all([A, B]);
+    const n = psql(["-d", "pisa", "-t", "-A", "-c",
+      `select count(*) from study_sessions
+        where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d' and mode = 'dongthoi'`]).trim();
+    bao("hai tab CHẠY CÙNG LÚC chỉ ra MỘT buổi ôn (không cần chỉ mục)", n === "1",
+        `kho có ${n} buổi — khoá tư vấn không giữ`);
+    psql(["-d", "pisa", "-q", "-c", `
+      delete from study_sessions where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d';
+      delete from students where username = 'kt_dongthoi';`]);
+    ketThuc();
+  })();
+} catch (e) {
+  bao("hai tab CHẠY CÙNG LÚC chỉ ra MỘT buổi ôn", false, e.stderr || e.stdout || e.message);
+  ketThuc();
+}
+
+function ketThuc() {
 dungMay();
 console.log("-".repeat(70));
 console.log(` Tổng: ${dat + hong} mục · ${dat} đạt · ${hong} lỗi`);
 process.exit(hong ? 1 : 0);
+}
