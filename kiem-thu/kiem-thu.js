@@ -4364,6 +4364,118 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+  // ============================================================
+  // RỚT SÓNG VÀI GIÂY → TỰ GỬI LẠI (mức 1, PG chốt 25/08/2026)
+  // ============================================================
+  // ⚠️ Phép thử KHÔNG được ngủ đếm giờ: hạ _choGuiLai về 0 rồi chờ đúng lời hứa
+  // của hàm, chứ không setTimeout đoán chừng.
+  await check("rớt sóng giữa chừng: tự gửi lại, em KHÔNG phải làm lại câu", async () => {
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
+        const cotCu = _coCotMaLuot; _coCotMaLuot = null;   // coi như kho đã chạy V14
+        const goc = sb.from.bind(sb);
+        let hong = 2, lanGui = 0;              // hỏng 2 lần đầu rồi mới thông
+        sb.from = (t) => {
+          const q = goc(t);
+          if (t === "question_attempts") {
+            const insGoc = q.insert.bind(q);
+            q.insert = (v) => {
+              lanGui++;
+              // ⚠️ NÉM THẬT. Kiểu thenable .then(res, res) của các phép thử khác đưa
+              // lỗi vào nhánh THÀNH CÔNG — dùng ở đây là phép thử tự lừa mình.
+              if (hong-- > 0) return Promise.reject(new TypeError("Failed to fetch"));
+              return insGoc(v);
+            };
+          }
+          return q;
+        };
+        let loi = null;
+        try {
+          await recordAttempt("sRT", "sessRT", "w1", null, "meaning_mc", "correct",
+                              null, maLuot("sessRT", 0, "w1"), 0, null);
+        } catch (e) { loi = e.message || String(e); }
+        sb.from = goc; _choGuiLai = chos; _coCotMaLuot = cotCu;
+        return JSON.stringify({ loi, lanGui });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.loi) return "vẫn báo lỗi cho em dù chỉ rớt sóng 2 nhịp: " + o.loi;
+      if (o.lanGui < 3) return `chỉ gửi ${o.lanGui} lần — không hề thử lại`;
+      const ghi = DB.question_attempts.filter(a => String(a.student_id) === "sRT");
+      if (ghi.length !== 1) return `gửi lại làm kho có ${ghi.length} dòng, đáng lẽ 1`;
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+  await check("KHÔNG gửi lại khi kho từ chối có lý do thật (có mã lỗi)", async () => {
+    // Gửi lại một lỗi thật chỉ tổ giấu nó sau mấy giây chờ rồi vẫn hỏng y hệt.
+    //
+    // ⚠️ Lỗi thử phải VỪA CÓ MÃ VỪA CÓ CHỮ TRÔNG GIỐNG LỖI MẠNG. Dùng "duplicate
+    // key" thì chữ đó vốn đã không khớp mẫu lỗi mạng, nên phép thử xanh mà chẳng
+    // chạm vào chốt "có mã lỗi" — đã đo: bỏ hẳn chốt đó, phép thử vẫn xanh.
+    // 57014 là lỗi THẬT của kho (câu lệnh chạy quá lâu, kho tự huỷ).
+    const r = await S.win.eval(`(async function(){
+      const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
+      let lan = 0;
+      const kq = await guiLaiNeuRotMang(() => { lan++;
+        return Promise.resolve({ data: null, error: { code: "57014",
+          message: "canceling statement due to statement timeout" } }); });
+      _choGuiLai = chos;
+      return JSON.stringify({ lan, co: !!(kq && kq.error) });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.lan !== 1) return `gọi ${o.lan} lần cho một lỗi có mã — phải gọi đúng 1`;
+    if (!o.co) return "nuốt mất lỗi thật của kho thay vì trả về cho chỗ gọi";
+    return true;
+  });
+  await check("KHÔNG tự gửi lại câu trả lời không có số biên nhận", async () => {
+    // Không biên nhận thì kho không chống trùng được — gửi lại là đẻ hai dòng.
+    const truocA = DB.question_attempts.length, truocS = DB.srs_states.length;
+    const cu = RPC_BAT; RPC_BAT = false;
+    try {
+      const r = await S.win.eval(`(async function(){
+        const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
+        const goc = sb.from.bind(sb);
+        let lanGui = 0;
+        sb.from = (t) => {
+          const q = goc(t);
+          if (t === "question_attempts") {
+            const insGoc = q.insert.bind(q);
+            q.insert = (v) => { lanGui++; return Promise.reject(new TypeError("Failed to fetch")); };
+          }
+          return q;
+        };
+        let loi = null;
+        try {
+          // idem = null → ngoài buổi học, không có biên nhận
+          await recordAttempt("sRT2", null, "w1", null, "meaning_mc", "correct", null, null, null, null);
+        } catch (e) { loi = e.message || String(e); }
+        sb.from = goc; _choGuiLai = chos;
+        return JSON.stringify({ loi: !!loi, lanGui });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.lanGui !== 1) return `gửi ${o.lanGui} lần dù không có biên nhận — nguy cơ ghi hai dòng`;
+      if (!o.loi) return "không báo lỗi lên cho em biết";
+      return true;
+    } finally { RPC_BAT = cu; DB.question_attempts.length = truocA; DB.srs_states.length = truocS; }
+  });
+  await check("rớt sóng dai dẳng thì CHỊU THUA và báo, không thử mãi", async () => {
+    const r = await S.win.eval(`(async function(){
+      const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
+      let lan = 0, loi = null;
+      try {
+        await guiLaiNeuRotMang(() => { lan++; return Promise.reject(new TypeError("Failed to fetch")); });
+      } catch (e) { loi = e.message || String(e); }
+      _choGuiLai = chos;
+      return JSON.stringify({ lan, loi });
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.loi) return "thử mãi không dừng — em nhìn màn hình đứng im";
+    if (o.lan !== 4) return `gọi ${o.lan} lần (1 lần đầu + 3 lần thử lại), đáng lẽ 4`;
+    return true;
+  });
+
   await check("nối từ: lưu HỤT một từ thì KHÔNG được sang câu tiếp", async () => {
     // ⚠️ ĐỔI KỲ VỌNG (đây là SỬA LỖI, không phải nới lỏng).
     // Luật cũ: "ghi được ít nhất một từ là cho đi tiếp" — nhóm nối từ có 4-5 từ,

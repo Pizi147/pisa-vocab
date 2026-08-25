@@ -1468,12 +1468,68 @@ function laThieuCotSenseId(e) {
   const s = String((e?.code || "") + " " + (e?.message || e || ""));
   return /42703|PGRST204|does not exist/i.test(s) && /sense_id/.test(s);
 }
+// ============================================================
+// RỚT SÓNG VÀI GIÂY THÌ TỰ GỬI LẠI, ĐỪNG BẮT EM LÀM LẠI CÂU
+// ============================================================
+// Cảnh thật: em làm bài trên điện thoại, đi qua thang máy hoặc hầm gửi xe, sóng
+// mất đúng 2-3 giây ngay lúc bấm đáp án. Trước đây em nhận ngay một dòng đỏ và
+// phải tự bấm lại.
+//
+// ⚠️ CHỈ GỬI LẠI ĐƯỢC NHỜ CÓ SỐ BIÊN NHẬN (V14 `idem_key` + V15 `uq_attempt_o_cau`).
+// Kho từ chối biên nhận trùng, nên gửi mấy lần cũng chỉ vào kho ĐÚNG MỘT LẦN.
+// Không có biên nhận thì TUYỆT ĐỐI không tự gửi lại — sẽ đẻ ra hai dòng trả lời
+// cho cùng một câu, làm méo cả độ chính xác lẫn số câu của buổi.
+//
+// ⚠️ CHỈ gửi lại với lỗi DẠNG MẠNG. Kho từ chối vì lý do thật (sai kiểu dữ liệu,
+// hết quyền, đụng ràng buộc) thì gửi lại bao nhiêu lần cũng hỏng y hệt, mà lại
+// giấu mất lỗi thật sau mấy giây chờ. Nhận ra lỗi kho bằng: nó CÓ mã lỗi.
+//
+// Tổng chờ tối đa ~4.6 giây. Lâu hơn nữa thì thà báo cho em biết còn hơn để em
+// nhìn màn hình đứng im không hiểu chuyện gì.
+let _choGuiLai = [400, 1200, 3000];       // phép thử hạ về [0,0,0] để khỏi ngủ đếm giờ
+function laLoiMang(e) {
+  if (!e) return false;
+  // Có mã lỗi = kho đã nhận được và đang từ chối → KHÔNG phải rớt mạng.
+  if (e.code) return false;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  return /failed to fetch|networkerror|network error|load failed|err_network|err_internet|timeout|timed out/i
+    .test(String(e.message || e));
+}
+// goi() phải là một lệnh AN TOÀN KHI GỬI LẠI. Chỗ gọi tự chịu trách nhiệm điều đó.
+//
+// ⚠️ SỐ LẦN BỊ CHẶN CỨNG BẰNG CHÍNH VÒNG LẶP (lan <= soLan), không phải bằng một
+// câu lệnh thoát bên trong. Viết kiểu `for(;;)` rồi trông vào điều kiện bên trong
+// để thoát thì chỉ cần điều kiện đó sai một chút là em kẹt trong vòng lặp vô tận,
+// màn hình đứng im và không có gì báo cho ai biết.
+async function guiLaiNeuRotMang(goi) {
+  const soLan = _choGuiLai.length;
+  let kq = null, loi = null;
+  for (let lan = 0; lan <= soLan; lan++) {
+    kq = null; loi = null;
+    // Thư viện có thể NÉM (fetch hỏng) hoặc TRẢ VỀ { error } — bắt cả hai đường.
+    try { kq = await goi(); loi = kq && kq.error; }
+    catch (e) { loi = e; }
+    if (!loi) return kq;
+    if (!laLoiMang(loi)) break;        // lỗi thật của kho → thôi, đưa nguyên về chỗ gọi
+    if (lan < soLan) {
+      try { if (typeof toast === "function") toast("Mạng chập chờn — đang gửi lại…"); } catch {}
+      await new Promise(r => setTimeout(r, _choGuiLai[lan]));
+    }
+  }
+  if (kq) return kq;                   // lỗi dạng trả-về → chỗ gọi tự xử
+  throw loi;                           // lỗi dạng ném → ném tiếp
+}
+
 // ⚠️ MỘT ĐƯỜNG DUY NHẤT để chèn một dòng câu trả lời.
 // Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
 // chắn có nơi bị bỏ sót. Gộp lại đây để phần "chưa chạy V14 thì lùi" chỉ viết
 // một lần.
 async function chenLuotTraLoi(row, idem) {
-  let { error } = await sb.from("question_attempts").insert(themMa(row, idem));
+  // Có biên nhận thì gửi lại được; không có thì gọi thẳng, hỏng là báo ngay.
+  const coBienNhan = !!idem && _coCotMaLuot !== false;
+  let { error } = coBienNhan
+    ? await guiLaiNeuRotMang(() => sb.from("question_attempts").insert(themMa(row, idem)))
+    : await sb.from("question_attempts").insert(themMa(row, idem));
   if (error && laThieuCotMaLuot(error)) {
     _coCotMaLuot = false;
     console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
@@ -1636,9 +1692,11 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // auto_qua_han: false — em vừa thực sự trả lời, từ này thôi là "máy đẩy" và
   // quay về mọi luật bình thường. Đặt ở đây (nơi DUY NHẤT ghi kết quả) để không
   // có đường nào làm bài mà cờ còn sót lại.
-  const { error: eSrs } = await sb.from("srs_states")
+  // Gửi lại được vì đây là UPSERT theo đúng một khoá (student_id, word_id) với
+  // cùng một bộ giá trị: chạy một lần hay ba lần đều ra cùng kết quả.
+  const { error: eSrs } = await guiLaiNeuRotMang(() => sb.from("srs_states")
     .upsert({ ...srsGhi, student_id: studentId, word_id: wordId, auto_qua_han: false },
-            { onConflict: "student_id,word_id" });
+            { onConflict: "student_id,word_id" }));
   // ⚠️ Đây là lệnh ghi QUAN TRỌNG NHẤT của cả web: nó là chỗ duy nhất đổi bậc nhớ
   // và ngày ôn kế tiếp. Hỏng thì em trả lời đúng mà từ vẫn nằm nguyên chỗ cũ, mai
   // lại phải ôn. NÉM LỖI để chỗ gọi KHÔNG cho em sang câu tiếp — lần thử lại sẽ
@@ -1688,7 +1746,11 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) 
   if (_coHamV15 !== false && row.session_id != null && oCau != null) {
     const goi15 = { ...goi, p_item_index: oCau, p_sense_id: senseId || null };
     if (idem && _coCotMaLuot !== false) goi15.p_idem = idem;
-    const r15 = await sb.rpc("ghi_luot_tra_loi_v15", goi15);
+    // Có biên nhận (p_idem) thì rớt sóng giữa chừng gửi lại được — hàm V15 nhận ra
+    // biên nhận trùng và trả về kết quả cũ chứ không ghi thêm dòng nào.
+    const r15 = goi15.p_idem
+      ? await guiLaiNeuRotMang(() => sb.rpc("ghi_luot_tra_loi_v15", goi15))
+      : await sb.rpc("ghi_luot_tra_loi_v15", goi15);
     if (!r15.error) { _coHamV15 = true; _coHamGhiKhoi = true; return r15.data; }
     if (/PGRST202|Could not find the function|does not exist/i.test(r15.error.message || "")) {
       _coHamV15 = false;
