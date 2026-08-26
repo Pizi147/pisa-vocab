@@ -1282,7 +1282,7 @@
         return `<div class="word-row">
           <div class="w-head">
             <span class="term">${esc(w.term)}
-              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button></span>
+              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" data-doc="${esc(w.term)}">🔊</button></span>
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
           <div class="w-state">
@@ -1398,7 +1398,7 @@
         return `<div class="word-row" style="${retired ? "opacity:.55" : ""}">
           <div class="w-head">
             <span class="term">${esc(w.term)}
-              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button>
+              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" data-doc="${esc(w.term)}">🔊</button>
               </span>
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
@@ -1422,7 +1422,7 @@
                 // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
                 // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
                 ? `<button class="btn-sm btn-ghost" style="margin:0" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">⏳ Đang chờ giáo viên duyệt</button>`
-                : `<button class="btn-sm btn-ghost" style="margin:0;color:var(--green);border-color:var(--green)" onclick="selfRetireWord('${w.id}','${esc(w.term)}')">✓ Đã thuộc chắc</button>`}</div>
+                : `<button class="btn-sm btn-ghost" style="margin:0;color:var(--green);border-color:var(--green)" data-nghi="${w.id}" data-nghi-ten="${esc(w.term)}">✓ Đã thuộc chắc</button>`}</div>
           </div>
         </div>`;
       }).join("");
@@ -1491,22 +1491,48 @@
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
           <h3>ⓘ Cách học hiệu quả</h3>
           <p><b>Làm theo thứ tự:</b> Flashcard → Bài tập → từ đã làm bài tập sẽ vào phần <b>Ôn tập</b> những ngày sau.</p>
-          <p><b>Chỉ làm Bài tập mới được tính là học từ và cập nhật lịch ôn.</b> Đúng ngay lần đầu trong ngày thì từ đó được đẩy ra xa hơn: 1 → 3 → 7 → 14 → 30 ngày. Sai thì mai gặp lại.</p>
-          <p><b>Thanh %</b> là mức em nhớ từ đó. Chỉ lên 100% khi em trả lời đúng qua <b>nhiều ngày khác nhau</b> — làm đi làm lại trong một ngày không tính.</p>
+          <p><b>Bài tập và Ôn tập đều cập nhật lịch ôn</b> — đúng ngay lần đầu trong ngày thì từ được đẩy xa hơn: 1 → 3 → 7 → 14 → 30 ngày; sai thì mai gặp lại. <b>Flashcard thì không</b>, nó chỉ để em làm quen mặt chữ trước.</p>
+          <p><b>Ngày có học</b> = hôm đó em trả lời <b>từ 10 câu trở lên</b> (sai cũng tính). <b>Chuỗi ngày học</b> chặt hơn: phải làm <b>xong phần ôn bắt buộc</b>. <b>Thanh %</b> chỉ lên 100% khi em đúng qua nhiều ngày khác nhau.</p>
           <button onclick="closeModal()">Đã hiểu</button>
         </div></div>`;
     }
     // Phát âm bằng giọng đọc sẵn của trình duyệt (Web Speech API — miễn phí, không cần cài gì)
-    function speak(text) {
-      try {
-        if (!("speechSynthesis" in window)) return toast("Trình duyệt của em không hỗ trợ phát âm", true);
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "en-US"; u.rate = 0.9;
-        const v = speechSynthesis.getVoices().find(x => /en(-|_)?(US|GB)/i.test(x.lang));
-        if (v) u.voice = v;
-        speechSynthesis.speak(u);
-      } catch (e) { toast("Không phát âm được: " + e.message, true); }
+    // ⚠️ TRẢ VỀ LỜI HỨA: true = âm thanh THẬT SỰ bắt đầu kêu.
+    //
+    // Chuyện của em: dạng bài "nghe rồi gõ lại" cho 3 lượt nghe. Em bấm loa, máy
+    // trừ ngay một lượt — RỒI MỚI gọi trình duyệt phát tiếng. Trên iPhone (và mọi
+    // máy chặn tiếng khi chưa có thao tác) thì tiếng KHÔNG kêu, nhưng lượt đã mất.
+    // Bấm ba lần là hết lượt mà chưa nghe được chữ nào, và màn hình ghi "Đã hết
+    // lượt nghe — cố nhớ lại nhé!".
+    //
+    // Nay chỉ trừ lượt SAU KHI trình duyệt báo là đã bắt đầu đọc.
+    // `imLang` = lần đọc tự động lúc câu vừa hiện ra: hỏng thì im, đừng doạ em.
+    function speak(text, { imLang = false } = {}) {
+      return new Promise(resolve => {
+        try {
+          if (!("speechSynthesis" in window)) {
+            if (!imLang) toast("Trình duyệt của em không hỗ trợ phát âm", true);
+            return resolve(false);
+          }
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = "en-US"; u.rate = 0.9;
+          const v = speechSynthesis.getVoices().find(x => /en(-|_)?(US|GB)/i.test(x.lang));
+          if (v) u.voice = v;
+          let xong = false;
+          const chot = ok => { if (!xong) { xong = true; resolve(ok); } };
+          u.onstart = () => chot(true);
+          u.onend   = () => chot(true);    // vài trình duyệt không bắn onstart
+          u.onerror = () => chot(false);
+          speechSynthesis.speak(u);
+          // ⚠️ Máy chặn tiếng thì KHÔNG bắn sự kiện nào cả. Không có mốc thời gian
+          // này là lời hứa treo mãi và nút loa kẹt ở trạng thái mờ.
+          setTimeout(() => chot(!!(speechSynthesis.speaking || speechSynthesis.pending)), 1200);
+        } catch (e) {
+          if (!imLang) toast("Không phát âm được: " + e.message, true);
+          resolve(false);
+        }
+      });
     }
 
     // ---------------- CHỌN DẠNG BÀI (tiến độ riêng từng dạng) ----------------
@@ -1570,6 +1596,17 @@
     }
     async function quickExercise(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student); openModePicker(); }
     async function quickFlashcard(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student); openFlashcardPicker(); }
+
+    // ============================================================
+    // NÚT MANG DỮ LIỆU — gắn MỘT LẦN cho cả trang
+    // ============================================================
+    // ⚠️ Vì sao không để onclick="speak('...')" như trước: xem chú thích ở
+    // nutTheoDuLieu trong common.js. Tóm tắt: từ `can't` làm chết hẳn cái nút, em
+    // bấm mà không có gì xảy ra và không có lỗi nào hiện lên.
+    nutTheoDuLieu("data-doc", el => speak(el.dataset.doc));
+    nutTheoDuLieu("data-nghi", el => selfRetireWord(el.dataset.nghi, el.dataset.nghiTen));
+    nutTheoDuLieu("data-mo-tu", el => moTu(el.dataset.moTu, el.dataset.moTuTen, el.dataset.moTuOn === "1"));
+    nutTheoDuLieu("data-thuoc", el => danhDauThuoc(el.dataset.thuoc, el.dataset.thuocTen));
 
     // ---------------- TIẾN ĐỘ CỦA TÔI ----------------
     let pgData = null;
@@ -1721,13 +1758,20 @@
                     // nhau ở hai nơi khác nhau là nguồn hiểu nhầm giữa PG và em.
                     : looksMastered(r._pct) ? "Nhớ tốt" : "Đang học";
           const ngan = (r.word_senses?.[0]?.definition || "").trim();
-          // Từ đang đến hạn ôn → bấm là vào thẳng phần Ôn tập, không phải bộ từ
-          const canOn = (r._srs?.stage || 0) > 0 && r._srs.next_review_date <= today;
+          // Từ đang đến hạn ôn → bấm là vào thẳng phần Ôn tập, không phải bộ từ.
+          //
+          // ⚠️ PHẢI HỎI ĐÚNG NHỮNG GÌ ENGINE HỎI. Bản cũ chỉ xét bậc và ngày hẹn,
+          // nên một từ ĐÃ CHO NGHỈ (hoặc đã qua kiểm tra cuối bậc 5) mà tới hạn vẫn
+          // hiện "🔥 cần ôn" và nút ghi "Bấm để vào ôn từ này ngay". Em bấm vào thì
+          // engine không xếp từ đó vào buổi ôn nào cả — em rơi vào một màn hình
+          // chẳng có từ mình vừa bấm, không hiểu chuyện gì.
+          const canOn = (r._srs?.stage || 0) > 0 && r._srs.next_review_date <= today
+                        && !laDaRetire(r._srs) && !daHoanTatBac5(r._srs);
           const daTat = laDaRetire(r._srs);
           const choDuyetTu = laChoDuyet(r._srs);
           return `<div class="w-row ${muc}" data-key="w:${r.id}">
             <span class="wl-dot ${muc}" title="${chuThich}"></span>
-            <button class="wl-main" onclick="moTu('${r.set_id}','${esc(r.term)}',${canOn})"
+            <button class="wl-main" data-mo-tu="${r.set_id}" data-mo-tu-ten="${esc(r.term)}" data-mo-tu-on="${canOn ? 1 : 0}"
               title="${canOn ? "Bấm để vào ôn từ này ngay" : "Bấm để mở bộ chứa từ này"}">
               <span class="wl-term">${esc(r.term)}</span>
               <span class="wl-mean">${esc(ngan)}</span>
@@ -1739,12 +1783,12 @@
             </span>
             <span class="wl-bar">${memoryBarHtml(r._pct)}</span>
             <span class="wl-act">
-              <button class="btn-icon btn-sm" data-tip="Nghe phát âm" onclick="speak('${esc(r.term)}')">🔊</button>
+              <button class="btn-icon btn-sm" data-tip="Nghe phát âm" data-doc="${esc(r.term)}">🔊</button>
               ${daTat
                 ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')">↩</button>`
                 : choDuyetTu
                   ? `<button class="btn-icon btn-sm" disabled data-tip="Đang chờ thầy/cô duyệt — trong lúc chờ em vẫn học từ này bình thường">⏳</button>`
-                  : `<button class="btn-icon btn-sm ok" data-tip="Xin thầy/cô cho nghỉ từ này" onclick="danhDauThuoc('${r.id}','${esc(r.term)}')">✓</button>`}
+                  : `<button class="btn-icon btn-sm ok" data-tip="Xin thầy/cô cho nghỉ từ này" data-thuoc="${r.id}" data-thuoc-ten="${esc(r.term)}">✓</button>`}
             </span>
           </div>`;
         }).join("");
@@ -1984,7 +2028,7 @@
         </div>
         <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
           <button class="btn-ghost" onclick="fcNav(-1)" ${fc.index === 0 ? "disabled" : ""}>‹ Trước <span class="keycap">A</span></button>
-          <button class="btn-ghost" onclick="speak('${esc(w.term)}')" title="Nghe phát âm">🔊 Nghe <span class="keycap">P</span></button>
+          <button class="btn-ghost" data-doc="${esc(w.term)}" title="Nghe phát âm">🔊 Nghe <span class="keycap">P</span></button>
           <button class="btn-ghost" onclick="fcFlip()">↺ Lật thẻ <span class="keycap">W/S</span></button>
           <button class="btn-ghost" onclick="fcNav(1)" ${fc.index === n - 1 ? "disabled" : ""}><span class="keycap">D</span> Sau ›</button>
         </div>
@@ -2260,14 +2304,37 @@
       // free = lần đọc tự động khi câu vừa hiện ra → KHÔNG trừ lượt nghe.
       // Nhiều trình duyệt (nhất là iPhone) chặn phát tiếng khi chưa có thao tác của
       // người dùng, nếu trừ lượt thì em mất oan 1 lần mà không nghe được gì.
-      const play = (free) => {
+      const play = async (free) => {
         if (!free && _listenPlays >= LISTEN_MAX_PLAYS) return;
-        if (!free) _listenPlays++;
-        speak(item.say);
+        const nut = document.getElementById("btn-play");
+        if (nut) nut.disabled = true;              // chặn bấm dồn trong lúc chờ
+        const keu = await speak(item.say, { imLang: !!free });
+        if (nut) nut.disabled = _listenPlays >= LISTEN_MAX_PLAYS;
+        // ⚠️ CHỈ TRỪ LƯỢT KHI ÂM THANH THẬT SỰ KÊU. Xem chú thích ở speak().
+        if (!keu) {
+          if (!free) {
+            const el = document.getElementById("play-left");
+            if (el) el.innerHTML = "Máy của em chưa phát được tiếng — chưa trừ lượt nào. "
+              + `Thử lại, hoặc <a href="#" id="btn-chu">xem từ bằng chữ</a>.`;
+            const chu = document.getElementById("btn-chu");
+            if (chu) chu.onclick = e => {
+              e.preventDefault();
+              document.getElementById("type-hint").innerHTML =
+                `Từ cần gõ: <b>${esc(item.say)}</b>` + (item.phonetic ? ` · ${esc(item.phonetic)}` : "");
+            };
+          }
+          return;
+        }
+        _listenPlays += free ? 0 : 1;
         const left = LISTEN_MAX_PLAYS - _listenPlays;
-        document.getElementById("play-left").textContent =
+        // ⚠️ Chờ âm thanh là chuyện BẤT ĐỒNG BỘ: lúc nó kêu xong, em có thể đã sang
+        // câu khác và mấy ô này không còn trên màn hình nữa. Không kiểm null là ném
+        // lỗi giữa lúc em đang làm bài.
+        const oLeft = document.getElementById("play-left");
+        if (oLeft) oLeft.textContent =
           left ? `Bấm loa để nghe — còn ${left} lượt` : "Đã hết lượt nghe — cố nhớ lại nhé!";
-        if (!left) document.getElementById("btn-play").disabled = true;
+        const oNut = document.getElementById("btn-play");
+        if (!left && oNut) oNut.disabled = true;
       };
       document.getElementById("btn-play").onclick = () => play(false);
       const submit = () => { const v = input.value; if (!v.trim()) { input.focus(); return; } answerTyped(item, v); };
@@ -2709,7 +2776,7 @@
           return `<div class="word-row" style="grid-template-columns:minmax(140px,1fr) 1fr">
             <div class="w-head">
               <span class="term">${esc(w.term)}
-                <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" onclick="speak('${esc(w.term)}')">🔊</button></span>
+                <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" data-doc="${esc(w.term)}">🔊</button></span>
               ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
             </div>
             <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>

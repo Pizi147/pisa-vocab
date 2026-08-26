@@ -463,3 +463,39 @@ async function _layBoThay(student) {
   // Luôn trả về theo đúng thứ tự thầy/cô đã sắp, không phụ thuộc thứ tự Supabase trả về
   return [...map.values()].sort(compareSets);
 }
+
+// ============================================================
+// NÚT MANG DỮ LIỆU: dùng data-* + addEventListener, ĐỪNG nhồi vào onclick
+// (PG chốt 26/08/2026)
+// ============================================================
+// ⚠️ CHUYỆN THẬT. Trước đây nút loa được dựng thế này:
+//
+//     <button  onclick = "speak( '${esc(w.term)}' )" >🔊</button>
+//
+// (viết thưa ra ở đây là cố ý: có phép thử quét mọi thuộc tính bấm-chuột nội tuyến
+//  trong mã nguồn để bắt hàm gọi mà chưa định nghĩa, và nó khớp cả vào chú thích.)
+//
+// esc() là escape cho HTML — nó đổi & < > " chứ KHÔNG đổi dấu nháy đơn. Nên với
+// từ `can't` hay `teacher's`, chuỗi ra là:
+//
+//     onclick = "speak( 'can't' )"
+//
+// JavaScript đọc tới `'can'` là hết chuỗi, phần `t')` thành rác cú pháp. Nút CHẾT
+// HẲN: em bấm mà không có gì xảy ra, không có thông báo, không có lỗi nào hiện lên.
+// Và đúng những từ có dấu nháy lại là từ em cần nghe phát âm nhất.
+//
+// Vá bằng cách escape thêm dấu nháy là chữa ngọn: lần sau ai thêm một nút mới lại
+// quên, và lỗi quay về y nguyên. Cách đúng là ĐỪNG BAO GIỜ nhồi dữ liệu vào một
+// chuỗi JavaScript nội tuyến — để nó ở data-*, nơi chỉ cần escape cho HTML.
+//
+// Hàm này gắn MỘT trình xử lý cho cả trang (uỷ quyền sự kiện), nên vẽ lại danh
+// sách bao nhiêu lần cũng không phải gắn lại, và không rò bộ nhớ.
+function nutTheoDuLieu(khoa, viec) {
+  document.addEventListener("click", ev => {
+    const el = ev.target && ev.target.closest && ev.target.closest("[" + khoa + "]");
+    if (!el) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    viec(el, ev);
+  });
+}

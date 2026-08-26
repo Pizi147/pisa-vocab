@@ -4880,7 +4880,7 @@
               <span class="dup-where"><b>📍 Bộ đang mở</b>
                 ${nHoc ? `<span class="badge orange" title="Xoá sẽ mất tiến độ của ${nHoc} học sinh">${nHoc} HS đã học</span>`
                        : `<span class="badge">chưa ai học</span>`}</span>
-              <button class="btn-sm btn-red" onclick="dupDelete('${m.idTrongBoNay}','${esc(m.term)}',true)">🗑️ Xoá khỏi bộ này</button>
+              <button class="btn-sm btn-red" data-xoa-trung="${m.idTrongBoNay}" data-xoa-ten="${esc(m.term)}" data-xoa-trong-bo="1">🗑️ Xoá khỏi bộ này</button>
             </div>
             ${dsBo.map(b => {
               const n = soHoc[b.wordId] || 0;
@@ -4893,7 +4893,7 @@
                   ${n ? `<span class="badge orange" title="Xoá sẽ mất tiến độ của ${n} học sinh">${n} HS đã học</span>`
                       : `<span class="badge">chưa ai học</span>`}
                 </span>
-                <button class="btn-sm btn-red" onclick="dupDelete('${b.wordId}','${esc(m.term)}',false)">🗑️ Xoá khỏi bộ này</button>
+                <button class="btn-sm btn-red" data-xoa-trung="${b.wordId}" data-xoa-ten="${esc(m.term)}" data-xoa-trong-bo="0">🗑️ Xoá khỏi bộ này</button>
               </div>`;
             }).join("")}
           </div></details>`;
@@ -5087,7 +5087,7 @@
             ${wq ? `<input type="checkbox" onclick="event.stopPropagation()" onchange="bankSelectWord('${w.id}',this.checked)" title="Chọn cả từ này">` : ""}
             <b>${esc(w.term)}</b> ${stat}
             <button class="btn-sm btn-ghost" style="margin:0"
-              onclick="event.stopPropagation();event.preventDefault();themCauChoTu('${esc(w.term)}')"
+              data-them-cau="${esc(w.term)}"
               data-tip="Chèn sẵn **${esc(w.term)}** vào ô dán — chỉ việc gõ câu quanh nó">➕ Thêm câu</button>
             ${(w.word_senses || []).length >= 2 && wq
               ? `<button class="btn-sm btn-ghost" style="margin:0"
@@ -5121,6 +5121,19 @@
         });
       });
     }
+
+    // ============================================================
+    // NÚT MANG DỮ LIỆU — gắn MỘT LẦN cho cả trang
+    // ============================================================
+    // ⚠️ Từ như `can't` hay `teacher's` làm CHẾT HẲN nút kiểu onclick nội tuyến:
+    // esc() không đổi dấu nháy đơn, nên chuỗi JavaScript bị cắt giữa chừng. Bấm mà
+    // không có gì xảy ra, không thông báo, không lỗi nào hiện lên.
+    // Xem chú thích đầy đủ ở nutTheoDuLieu trong common.js.
+    nutTheoDuLieu("data-xoa-trung", el =>
+      dupDelete(el.dataset.xoaTrung, el.dataset.xoaTen, el.dataset.xoaTrongBo === "1"));
+    nutTheoDuLieu("data-them-cau", el => themCauChoTu(el.dataset.themCau));
+    nutTheoDuLieu("data-lich-su", el => showHistory(el.dataset.lichSu, el.dataset.lichSuTen));
+    nutTheoDuLieu("data-kho-cau", el => { dongPanel(); moKhoCauCuaTu(el.dataset.khoCau, el.dataset.khoCauTen); });
 
     // ---- chọn nhiều câu / xóa / sửa hàng loạt ----
     const bankSelQ = new Set();
@@ -7020,7 +7033,7 @@
         <div class="w-meta">
           <div class="w-bac-bar">${bacChipHtml(st)}${memoryBarHtml(r._pct)}</div>
           <div style="margin-top:5px">${overdueMeta(st)}</div>
-          <button class="btn-icon btn-sm" style="margin-top:5px" data-tip="Lịch sử ôn của từ này" onclick="showHistory('${r.id}','${esc(r.term)}')">📜</button>
+          <button class="btn-icon btn-sm" style="margin-top:5px" data-tip="Lịch sử ôn của từ này" data-lich-su="${r.id}" data-lich-su-ten="${esc(r.term)}">📜</button>
         </div>
       </div>`;
     }
@@ -7500,7 +7513,7 @@
           ${pct !== null && pct < 50 && (tongDung + tongSai) >= 6
             ? `<div class="panel-canh-bao">⚠️ Cả lớp cùng sai từ này. Nhiều khả năng <b>câu hỏi có vấn đề</b> chứ không phải các em kém — nên xem lại kho câu.</div>` : ""}
           <!-- Ý2: sang thẳng kho câu hỏi của ĐÚNG từ này -->
-          <button class="btn-sm" style="margin-top:8px" onclick="dongPanel();moKhoCauCuaTu('${w.set_id}','${esc(w.term)}')">✏️ Sửa câu hỏi của từ này</button>
+          <button class="btn-sm" style="margin-top:8px" data-kho-cau="${w.set_id}" data-kho-cau-ten="${esc(w.term)}">✏️ Sửa câu hỏi của từ này</button>
         </div>
 
         <div class="panel-muc">
