@@ -571,6 +571,30 @@ const sbMock = {
 // ---------- dựng trang ----------
 // Nội tuyến hoá các file js của app rồi cho JSDOM chạy như script thật,
 // để mọi biến toàn cục (sb, các hàm...) nằm đúng phạm vi chung — giống hệt trình duyệt.
+// ============================================================
+// ĐỌC ĐƯỢC BỘ CỘT THẬT CỦA MỘT CÂU .select(...)
+// ============================================================
+// Bộ cột có ba cách viết: chuỗi viết thẳng ("a,b,c"), một hằng dùng chung
+// (SRS_ALL_COLS), hoặc lời gọi hàm gom cột (cotSrs("id","student_id")).
+// ⚠️ Đoán bằng chữ là phép thử hoá MÙ đúng lúc mã đang làm điều AN TOÀN hơn —
+// gom mọi bộ cột về một hàm. Nên chỗ này GỌI THẲNG biểu thức đó trong trang và
+// lấy giá trị thật, y như trình duyệt sẽ làm.
+function trongNgoac(src, i) {          // i trỏ đúng dấu "(" mở
+  let sau = 0;
+  for (let k = i; k < src.length; k++) {
+    if (src[k] === "(") sau++;
+    else if (src[k] === ")") { sau--; if (!sau) return src.slice(i + 1, k).trim(); }
+  }
+  return null;
+}
+function boCotThat(bieuThuc, win) {
+  const bt = String(bieuThuc == null ? "" : bieuThuc).trim();
+  const nhay = bt.match(/^"([^"]*)"$/);
+  if (nhay) return nhay[1];
+  try { const v = win.eval("(" + bt + ")"); if (typeof v === "string") return v; } catch { /* đọc không ra */ }
+  return undefined;
+}
+
 function loadPage(file) {
   let html = fs.readFileSync(path.join(APP, file), "utf8");
   html = html.replace(/<script[^>]*src="https?:\/\/[^"]*"[^>]*><\/script>/g, "");   // bỏ CDN
@@ -667,10 +691,19 @@ function dumpAndExit(code, note) {
   results.forEach(([n, st, d]) => console.log(` ${st === "OK" ? "✓" : "✗"} ${pad(n, 48)} ${st}${d ? "  → " + d : ""}`));
   console.log("-".repeat(78));
   const fail = results.filter(r => r[1] === "FAIL").length;
-  console.log(` Tổng: ${results.length} mục · ${results.length - fail} đạt · ${fail} lỗi`);
+  // ⚠️ Nói THẲNG là bảng này CHƯA CHẠY HẾT. Dòng "Tổng" trông y hệt một lần chạy
+  // bình thường, chỉ khác con số — mà không ai thuộc lòng con số ấy.
+  console.log(` Tổng: ${results.length} mục · ${results.length - fail} đạt · ${fail} lỗi`
+    + (note ? "  ⚠️ CHƯA CHẠY HẾT — bảng trên bị cắt giữa chừng, đừng tin con số này" : ""));
   process.exit(code);
 }
-const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 30000);
+// ⚠️ ĐỒNG HỒ NÀY ĐỂ BẮT TREO, KHÔNG PHẢI ĐỂ ÉP BỘ PHÉP THỬ CHẠY NHANH.
+// Hết giờ là nó IN RA những mục đã chạy được rồi thoát với mã 1 — nhìn thoáng qua
+// giống một lần chạy bình thường, chỉ khác ở TỔNG SỐ MỤC. Đã dính đúng thế
+// 26/08/2026: mốc cũ là 30 giây, bộ phép thử chạy hết 30,6 giây, nên cứ vài lần lại
+// mất mấy chục mục mà không có mục nào đỏ.
+// Nếu bộ phép thử dài thêm và chạm mốc này, hãy NÂNG MỐC — đừng bỏ bớt phép thử.
+const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 120000);
 HARD.unref && HARD.unref();
 
 (async () => {
@@ -2507,6 +2540,157 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ============================================================
+  // TỪ ĐÃ QUA KIỂM TRA CUỐI BẬC 5 KHÔNG CÒN LÀ MÓN NỢ
+  // ============================================================
+  // Chuyện của em: từ "cat" học từ tháng 3, đúng hết mọi lần, tháng 8 em làm nốt
+  // lần kiểm tra cuối và đúng — từ đó xong hẳn, bài ôn không gọi nó nữa. Nhưng
+  // thẻ bộ từ vẫn ghi "1 từ quá hạn 40 ngày" và không có cách nào trả món nợ ấy,
+  // vì bấm vào ôn thì buổi ôn không có từ đó.
+  await check("thẻ bộ từ: từ đã thi xong bậc 5 KHÔNG còn bị đếm là đến hạn/quá hạn", async () => {
+    const truocS = DB.srs_states.length, truocW = DB.vocab_words.length;
+    const truocSet = DB.vocab_sets.length;
+    // ⚠️ NGÀY VIỆT NAM (ds), không cắt chuỗi UTC — xem phép thử ngay dưới đây.
+    const quaLau = ds(-40);
+    DB.vocab_sets.push({ id: "setHT", title: "Bộ thi xong", group_id: "g1",
+      is_published: true, sort_order: 95, description: "" });
+    // HAI từ giống hệt nhau, cùng bậc 5, cùng ngày hẹn đã trôi qua 40 ngày.
+    // Khác đúng MỘT thứ: một từ đã có dấu hoàn tất. Nếu phép thử vẫn xanh khi bỏ
+    // dấu đi thì nó không đo cái gì cả.
+    DB.vocab_words.push(
+      { id: "wHTxong", term: "ht_xong", set_id: "setHT", created_at: "2020-01-01" },
+      { id: "wHTcon",  term: "ht_con",  set_id: "setHT", created_at: "2020-01-01" });
+    const nen = { student_id: "sHT", stage: 5, correct_days: 12, lapses: 0,
+                  is_retired: false, self_retired: false, auto_qua_han: false,
+                  next_review_date: quaLau, last_result_date: quaLau };
+    DB.srs_states.push(
+      { id: "htA", word_id: "wHTxong", hoan_tat_bac_5: ds(-40), ...nen },
+      { id: "htB", word_id: "wHTcon",  hoan_tat_bac_5: null,    ...nen });
+    // Mức nhớ tính từ CÁC LƯỢT ĐẦU NGÀY. Không có lượt nào thì cả hai từ đều 0%
+    // và ô "đã thuộc" bằng 0 — phép thử sẽ xanh vì lý do sai. Cho cả hai từ cùng
+    // một bề dày lịch sử đúng, để khác biệt duy nhất vẫn là cái dấu hoàn tất.
+    const truocA = DB.question_attempts.length;
+    for (const w of ["wHTxong", "wHTcon"]) for (let d = 1; d <= 10; d++)
+      DB.question_attempts.push({ id: "htatt_" + w + d, student_id: "sHT", session_id: null,
+        word_id: w, question_id: null, exercise_kind: "meaning_mc", result: "correct",
+        is_first_of_day: true, answered_at: iso(-d) });
+    try {
+      const o = JSON.parse(await S.win.eval(`(async function(){
+        const st = await getSetStats("sHT", ["setHT"]);
+        return JSON.stringify(st.setHT);
+      })()`));
+      if (o.total !== 2) return `bộ thử phải có 2 từ, đang là ${o.total}`;
+      // Từ CHƯA thi xong vẫn phải đếm — nếu không thì phép thử xanh vì lý do sai
+      // (vd cả hai từ đều bị bỏ qua do đọc hụt dữ liệu).
+      if (o.due !== 1 || o.overdue !== 1)
+        return `từ CHƯA thi xong phải còn nợ: đến hạn ${o.due}, quá hạn ${o.overdue} (mong đợi 1 và 1)`;
+      // Vẫn được tính là ĐÃ HỌC và ĐÃ THUỘC — xong hẳn không phải là biến mất.
+      if (o.learned !== 2) return `từ đã thi xong biến mất khỏi ô "đã học": ${o.learned}/2`;
+      if (o.mastered !== 2) return `từ đã thi xong biến mất khỏi ô "đã thuộc": ${o.mastered}/2`;
+      if (o.unfinished !== 0) return `từ đã thi xong bị coi là chưa học xong: ${o.unfinished}`;
+      return true;
+    } finally {
+      DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
+      DB.vocab_sets.length = truocSet; DB.question_attempts.length = truocA;
+    }
+  });
+
+  await check("trang Tiến độ của em: từ đã thi xong ghi 'đã thuộc hẳn', không ghi 'quá hạn'", async () => {
+    // ⚠️ DỰNG MÀN HÌNH THẬT rồi đọc chữ trên đó. Nhãn cũ rơi vào nhánh
+    // "🗓 N ngày nữa ôn" và hứa một buổi ôn KHÔNG BAO GIỜ tới.
+    const truocW = DB.vocab_words.length, truocS = DB.srs_states.length;
+    const quaLau = ds(-40);
+    DB.vocab_words.push(
+      { id: "wHTx2", term: "zz_thixong", set_id: "set1", created_at: "2020-01-01" },
+      { id: "wHTc2", term: "zz_conno",   set_id: "set1", created_at: "2020-01-01" });
+    const nen = { student_id: "s1", stage: 5, correct_days: 12, lapses: 0,
+                  is_retired: false, self_retired: false, auto_qua_han: false,
+                  next_review_date: quaLau, last_result_date: quaLau };
+    DB.srs_states.push(
+      { id: "htC", word_id: "wHTx2", hoan_tat_bac_5: ds(-40), ...nen },
+      { id: "htD", word_id: "wHTc2", hoan_tat_bac_5: null,    ...nen });
+    const sdoc = S.win.document;
+    try {
+      await S.win.eval("showMyProgress()");
+      await wait(200);
+      const dong = ten => [...sdoc.querySelectorAll("#pg-body .w-row")]
+        .find(x => (x.querySelector(".wl-term") || {}).textContent === ten);
+      const dXong = dong("zz_thixong"), dCon = dong("zz_conno");
+      if (!dXong || !dCon) return "không vẽ ra hai dòng từ để so";
+      // Từ CÒN NỢ phải hiện "🚨 40 ngày" và chấm đỏ — nếu không thì màn hình đang
+      // hỏng vì lý do khác và phép thử sẽ xanh oan.
+      if (!/🚨/.test(dCon.textContent) || !dCon.querySelector(".wl-dot.bad"))
+        return "từ chưa thi xong mà không hiện nhãn bỏ quên — màn hình đang sai chỗ khác";
+      if (/🚨/.test(dXong.textContent))
+        return "từ đã thi xong VẪN bị ghi bỏ quên N ngày: " + dXong.textContent.trim().slice(0, 120);
+      if (/cần ôn/.test(dXong.textContent))
+        return "vẫn giục em ôn một từ đã xong hẳn: " + dXong.textContent.trim().slice(0, 120);
+      if (dXong.querySelector(".wl-dot.bad"))
+        return "chấm màu vẫn báo động đỏ cho từ đã xong hẳn";
+      // Và bấm vào nó KHÔNG được mời vào ôn — buổi ôn sẽ không có từ đó.
+      const nut = dXong.querySelector(".wl-main");
+      if (nut && nut.getAttribute("data-mo-tu-on") === "1")
+        return "vẫn mời em vào ôn một từ mà buổi ôn không hề có";
+      return true;
+    } finally {
+      DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
+      await S.win.eval("showMyProgress()"); await wait(120);
+    }
+  });
+
+  await check("bảng quản trị: ô lọc 'đến hạn' và 'quá hạn' bỏ từ đã thi xong", async () => {
+    // Thầy/cô lọc "quá hạn" để biết phải kèm em cái gì. Từ em đã thi xong nằm
+    // trong danh sách đó là việc giả — kèm cũng không kèm được.
+    const truocW = DB.vocab_words.length, truocS = DB.srs_states.length;
+    const quaLau = ds(-40);
+    DB.vocab_words.push(
+      { id: "wHTx3", term: "zz_ad_thixong", set_id: "set1", created_at: "2020-01-01" },
+      { id: "wHTc3", term: "zz_ad_conno",   set_id: "set1", created_at: "2020-01-01" });
+    const nen = { student_id: "s1", stage: 5, correct_days: 12, lapses: 0,
+                  is_retired: false, self_retired: false, auto_qua_han: false,
+                  recover_stage: null, next_review_date: quaLau, last_result_date: quaLau };
+    DB.srs_states.push(
+      { id: "htE", word_id: "wHTx3", hoan_tat_bac_5: ds(-40), ...nen },
+      { id: "htF", word_id: "wHTc3", hoan_tat_bac_5: null,    ...nen });
+    const adoc = A.win.document;
+    const oLoc = () => adoc.getElementById("dt-status");
+    try {
+      // ⚠️ Phải xoá bộ nhớ đệm truy vấn, nếu không màn hình đọc lại bản CŨ chưa có
+      // hai từ vừa thêm và phép thử xanh vì danh sách rỗng.
+      A.win.eval("bustQueryCache()");
+      await A.win.eval(`openStudentProgress("s1")`); await wait(400);
+      const co = ten => adoc.getElementById("dt-body").textContent.includes(ten);
+      for (const loc of ["due", "overdue"]) {
+        oLoc().value = loc;
+        await A.win.eval("renderDetail()"); await wait(150);
+        if (!co("zz_ad_conno")) return `lọc "${loc}" không thấy cả từ CÒN nợ — màn hình sai chỗ khác`;
+        if (co("zz_ad_thixong")) return `lọc "${loc}" vẫn lôi ra từ em đã thi xong`;
+      }
+      // Bỏ lọc: từ đã thi xong VẪN hiện trong bảng (không biến mất khỏi lớp học),
+      // nhưng nhãn phải nói xong hẳn chứ không hứa một buổi ôn không bao giờ tới.
+      oLoc().value = "";
+      await A.win.eval("renderDetail()"); await wait(150);
+      const dong = ten => [...adoc.querySelectorAll("#dt-body .word-row")]
+        .find(x => x.textContent.includes(ten));
+      const dXong = dong("zz_ad_thixong"), dCon = dong("zz_ad_conno");
+      if (!dXong || !dCon) return "bỏ lọc rồi mà không thấy đủ hai từ";
+      if (!/quá hạn/.test(dCon.textContent))
+        return "từ CÒN nợ không hiện nhãn quá hạn — bảng đang sai chỗ khác";
+      if (/quá hạn/.test(dXong.textContent))
+        return "từ đã thi xong vẫn mang nhãn quá hạn: " + dXong.textContent.replace(/\s+/g, " ").slice(0, 140);
+      if (/ngày nữa ôn/.test(dXong.textContent))
+        return "từ đã thi xong bị hứa một buổi ôn không bao giờ tới: " + dXong.textContent.replace(/\s+/g, " ").slice(0, 140);
+      if (!/đã thuộc hẳn/.test(dXong.textContent))
+        return "không nói rõ từ này đã xong hẳn: " + dXong.textContent.replace(/\s+/g, " ").slice(0, 140);
+      return true;
+    } finally {
+      DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
+      if (oLoc()) oLoc().value = "";
+      A.win.eval("bustQueryCache()");
+      await A.win.eval(`openStudentProgress("s1")`); await wait(300);
+    }
+  });
+
   check("ngày 'học xong bộ' phải tính theo giờ Việt Nam, không cắt chuỗi UTC", () => {
     // Lượt trả lời lúc 02:51 sáng giờ Việt Nam có dấu thời gian UTC là 19:51 hôm
     // TRƯỚC. Cắt chuỗi UTC là lùi mất một ngày — đủ để biến "nộp đúng hạn" thành
@@ -2568,9 +2752,14 @@ HARD.unref && HARD.unref();
     if (!/ascending: false/.test(q[0])) return "vẫn sắp cũ-nhất-trước → mức nhớ tính trên lượt cũ";
     if (!/exercise_kind/.test(q[0])) return "không tải exercise_kind → không loại được lượt chơi game";
     if (!/exercise_kind === "game"/.test(m)) return "không loại lượt chơi game khỏi thống kê";
-    const s2 = m.match(/from\("srs_states"\)\.select\("([^"]*)"\)/);
-    if (!s2 || !/auto_qua_han/.test(s2[0]))
-      return "không tải auto_qua_han → từ đang nợ bị đếm là đã học";
+    const j = m.indexOf('from("srs_states").select(');
+    if (j < 0) return "không đọc được truy vấn srs_states";
+    const cot = boCotThat(trongNgoac(m, m.indexOf("(", j + 'from("srs_states").select'.length)), A.win);
+    if (cot === undefined) return "không tra được bộ cột srs_states của bảng tiến độ bộ";
+    const thieu = ["auto_qua_han", "hoan_tat_bac_5"].filter(c => !cot.split(",").includes(c));
+    // auto_qua_han: thiếu thì từ MÁY tự đẩy lên bậc 1 bị đếm là đã học xong.
+    // hoan_tat_bac_5: thiếu thì từ em đã thi xong vẫn bị đếm là quá hạn.
+    if (thieu.length) return "bộ cột srs_states thiếu " + thieu.join(", ") + " → " + cot;
     return true;
   });
 
@@ -3826,7 +4015,26 @@ HARD.unref && HARD.unref();
       ["attack", "attacked", true, "quá khứ của chính từ đó"],
       ["run", "running",   true, "hiện tại tiếp diễn"],
       ["environment", "environments", true, "số nhiều"],
-      ["study", "studied", true, "quá khứ có đổi y → ied"]
+      ["study", "studied", true, "quá khứ có đổi y → ied"],
+      // ---- BẪY "CHỮ E CÂM": bỏ chữ e đi là ra một TỪ KHÁC HẲN ----
+      // ⚠️ Bốn cặp dưới đây từng khớp nhau. Nghĩa là: thầy/cô đánh dấu **hoped**
+      // trong câu ví dụ, kho không có "hope" nhưng có "hop", câu bị gắn sang "hop";
+      // và ở bài gõ từ, em gõ "hoped" cho từ "hop" cũng được chấm ĐÚNG.
+      ["hop",  "hoped",  false, "hoped là quá khứ của HOPE, không phải của hop"],
+      ["tap",  "taped",  false, "taped là quá khứ của TAPE (dán băng)"],
+      ["sit",  "sited",  false, "sited là quá khứ của SITE (đặt vị trí)"],
+      ["plan", "planed", false, "planed là quá khứ của PLANE (bào gỗ)"],
+      ["hop",  "hoping", false, "hoping là dạng ing của HOPE"],
+      // ...và dạng chia THẬT của chính chúng vẫn phải nhận
+      ["hop",  "hopped",  true, "một âm tiết CVC thì gấp đôi phụ âm"],
+      ["hope", "hoped",   true, "hoped đúng là quá khứ của hope"],
+      ["tap",  "tapped",  true, "gấp đôi phụ âm"],
+      ["plan", "planned", true, "gấp đôi phụ âm"],
+      ["go",   "went",    true, "bất quy tắc, tra bảng chứ không cắt đuôi"],
+      ["hoped", "hopes",  true, "hai dạng chia của cùng một từ vẫn phải khớp nhau"],
+      // Từ NHIỀU âm tiết vẫn giữ cả hai dạng: bỏ đi là mất "preferred", "visited"
+      ["prefer", "preferred", true, "nhiều âm tiết, trọng âm cuối → gấp đôi"],
+      ["visit",  "visited",   true, "nhiều âm tiết, KHÔNG gấp đôi"]
     ];
     const loi = [];
     for (const [a, b, mong, ly] of bo) {
@@ -9269,21 +9477,33 @@ HARD.unref && HARD.unref();
     }
   });
 
-  check("ngày rảnh vẫn là NGÀY CÓ HỌC dù 0 câu", () => {
-    // Web không giao việc gì thì không phải lỗi của em — luật ngày rảnh (V10) giữ
-    // nguyên, mốc 10 câu KHÔNG được đè lên nó.
+  check("ngày rảnh KHÔNG phải ngày có học, nhưng KHÔNG làm đứt chuỗi", () => {
+    // ⚠️ LUẬT NÀY ĐÃ ĐẢO (PG chốt 26/08/2026). Trước đây ngày rảnh được đếm luôn
+    // vào "Ngày có học". Hậu quả: một em nghỉ hẳn cả tuần mà tuần đó kho không
+    // giao gì thì ô này ghi "7/7 ngày có học" — đúng ô thầy/cô nhìn để tìm em im
+    // ắng lại là ô nói dối.
+    //
+    // Chỗ BẢO VỆ em vì ngày rảnh chuyển sang ô "Đạt chuỗi": chuỗi vẫn cộng, không
+    // đứt. Hai ô, hai câu hỏi khác nhau — phép thử này đo cả hai cùng lúc.
     const r = S.win.eval(`(function(){
       const days = ["2026-08-14","2026-08-15","2026-08-16","2026-08-17"];
-      const co = chartKpis({ days, count: [12,0,0,11], correct: [12,0,0,11], acc: [1,null,null,1],
-                             ranh: [false,true,false,false] });
-      const khong = chartKpis({ days, count: [12,0,0,11], correct: [12,0,0,11], acc: [1,null,null,1] });
-      return JSON.stringify({ co, khong });
+      const nen = { days, count: [12,0,0,11], correct: [12,0,0,11], acc: [1,null,null,1],
+                    flow: [true,false,false,true] };
+      return JSON.stringify({
+        co:    chartKpis({ ...nen, ranh: [false,true,true,false] }),
+        khong: chartKpis(nen)
+      });
     })()`);
     const o = JSON.parse(r);
     const a = layChiSo(o.co, "Ngày có học"), b = layChiSo(o.khong, "Ngày có học");
     if (!a || !b) return "không dựng được ô 'Ngày có học'";
-    return a === "3/4" && b === "2/4"
-      ? true : `ngày rảnh không được tính — có ranh ra ${a}, không ranh ra ${b} (phải 3/4 và 2/4)`;
+    if (a !== "2/4") return `ngày rảnh vẫn bị đếm là ngày có học — ra ${a}, phải là 2/4`;
+    if (b !== "2/4") return `hai ngày làm đủ câu mà ra ${b}, phải là 2/4`;
+    // Và chuỗi: có ngày rảnh thì 4 ngày liền, không có thì đứt ngay sau hôm nay.
+    const ca = layChiSo(o.co, "Đạt chuỗi"), cb = layChiSo(o.khong, "Đạt chuỗi");
+    if (ca !== "4") return `ngày rảnh làm ĐỨT chuỗi của em — chuỗi ra ${ca}, phải là 4`;
+    if (cb !== "1") return `không có ngày rảnh thì chuỗi phải đứt còn 1, đang ra ${cb}`;
+    return true;
   });
   check("chưa đủ 10 câu thì CHƯA tính là ngày có học", () => {
     // Em mở web bấm vài câu rồi tắt. Trước đây một câu cũng khoe "đã học", nên
@@ -9881,6 +10101,57 @@ HARD.unref && HARD.unref();
     if (!d.querySelector("#tab-bank .crumbs")) return "kho câu hỏi thiếu breadcrumb";
     return true;
   });
+  await check("gắn câu ví dụ: **hoped** KHÔNG được tự gắn vào từ 'hop'", async () => {
+    // Chuyện thật: thầy/cô dán một loạt câu ví dụ, trong đó có "She **hoped** for
+    // good news." Kho từ của bộ đó không có "hope" nhưng có "hop". Câu ấy bị gắn
+    // âm thầm sang "hop" — không báo lỗi gì cả — và từ đó em học "hop" bằng một
+    // câu nói về chuyện hy vọng.
+    const r = await A.win.eval(`(async function(){
+      const o = document.getElementById("bk-set");
+      if (![...o.options].some(x => x.value === "set1")) o.add(new Option("Bo thu", "set1"));
+      o.value = "set1";
+      const cuBank = bankWords, cuInput = document.getElementById("bk-input").value;
+      try {
+        // (1) kho CHỈ có "hop" → phải nói KHÔNG TÌM THẤY, không được gắn bừa
+        bankWords = [{ id: "wHop", term: "hop", word_senses: [], questions: [] }];
+        document.getElementById("bk-input").value = "She **hoped** for good news.";
+        const ra1 = bankAnalyze();
+        if (!ra1 || !ra1.length) return "khong phan tich duoc dong nao";
+        if (ra1[0].status !== "not_found")
+          return "van gan **hoped** vao tu '" + ((ra1[0].word || {}).term) + "'";
+        // (2) có thêm "hope" → phải gắn ĐÚNG vào "hope"
+        bankWords = [{ id: "wHop", term: "hop", word_senses: [], questions: [] },
+                     { id: "wHope", term: "hope", word_senses: [], questions: [] }];
+        const ra2 = bankAnalyze();
+        if (ra2[0].status !== "ok") return "co 'hope' trong kho ma khong gan duoc: " + ra2[0].status;
+        if (ra2[0].word.term !== "hope") return "gan nham sang '" + ra2[0].word.term + "'";
+        // (3) dạng chia THẬT của "hop" vẫn phải gắn được — nếu không là sửa quá tay
+        document.getElementById("bk-input").value = "He **hopped** on one foot.";
+        const ra3 = bankAnalyze();
+        if (ra3[0].status !== "ok" || ra3[0].word.term !== "hop")
+          return "hopped khong con gan duoc vao hop: " + ra3[0].status + "/" + ((ra3[0].word || {}).term);
+        return "OK";
+      } finally {
+        bankWords = cuBank;
+        document.getElementById("bk-input").value = cuInput;
+      }
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  await check("bài gõ từ: gõ 'hoped' cho từ 'hop' phải bị chấm SAI", () => {
+    // Luật của PG: em phải gõ ĐÚNG CHÍNH TẢ của chính từ đó, chỉ được miễn phần
+    // đuôi chia (-ed, -ing, -s). "hoped" không phải đuôi chia của "hop" — nó là
+    // một từ khác. Chấm đúng ở đây là dạy sai chính tả.
+    const it = { answer: "hop", term: "hop", alt: [], dapAn: ["hop"] };
+    const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
+    if (g("hop") !== true) return "gõ đúng hẳn mà vẫn bị chấm sai";
+    if (g("hopped") !== true) return "gõ dạng chia đúng của chính từ đó mà bị chấm sai";
+    if (g("hoped") === true) return "gõ 'hoped' cho từ 'hop' mà vẫn được tính ĐÚNG";
+    if (g("hoping") === true) return "gõ 'hoping' cho từ 'hop' mà vẫn được tính ĐÚNG";
+    return true;
+  });
+
   // ---- BẢNG XEM TRƯỚC GỌN + BẢNG GẮN NGHĨA THEO TỪ ----
   await check("xem trước: mỗi câu MỘT DÒNG bảng, không phải một thẻ cao", async () => {
     const r = await A.win.eval(`(async function(){
@@ -10956,6 +11227,39 @@ HARD.unref && HARD.unref();
     const phu = o.querySelector(".t-sub").textContent;
     return /trung bình mỗi em|chưa có lượt nào/.test(phu) ? true : "dòng phụ: " + phu;
   });
+  await check("Tổng quan: ô 'Đã học hôm nay' đếm theo mốc 10 câu, không phải ≥1 câu", async () => {
+    // Chuyện thật: em mở web, bấm ba câu rồi tắt. Ô này ghi em đó "đã học hôm nay".
+    // Thầy/cô nhìn đúng ô này để biết ai cần nhắc, nên nó nói dối đúng chỗ đắt nhất.
+    // Dựng hai em KHÁC HẲN NHAU: một em 3 câu, một em 12 câu. Đếm bằng luật cũ ra
+    // 2/2, đếm bằng mốc 10 câu ra 1/2.
+    const truocA = DB.question_attempts.length;
+    try {
+      for (let k = 0; k < 3; k++)
+        DB.question_attempts.push({ id: "ovA" + k, student_id: "s1", session_id: null, word_id: "w1",
+          question_id: null, exercise_kind: "meaning_mc", result: "correct",
+          is_first_of_day: k === 0, answered_at: iso(0) });
+      for (let k = 0; k < 12; k++)
+        DB.question_attempts.push({ id: "ovB" + k, student_id: "s2", session_id: null, word_id: "w1",
+          question_id: null, exercise_kind: "meaning_mc", result: "correct",
+          is_first_of_day: k === 0, answered_at: iso(0) });
+      A.win.eval("bustQueryCache()");
+      await A.win.eval("loadOverview()"); await wait(400);
+      const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Đã học hôm nay/.test(t.textContent));
+      if (!o) return "không thấy ô Đã học hôm nay";
+      const so = o.querySelector(".t-val").textContent.trim();
+      if (so !== "1/2") return `đếm ra ${so} — luật cũ (từ 1 câu trở lên) cho ra 2/2`;
+      const phu = o.querySelector(".t-sub").textContent;
+      // Em làm 3 câu KHÔNG bị xoá sổ, chỉ gọi đúng tên ở dòng phụ.
+      if (!/mới vào làm vài câu/.test(phu)) return "không nhắc tới em mới làm vài câu: " + phu;
+      if (!new RegExp("từ 10 câu trở lên").test(phu)) return "dòng phụ không nói rõ mốc: " + phu;
+      return true;
+    } finally {
+      DB.question_attempts.length = truocA;
+      A.win.eval("bustQueryCache()");
+      await A.win.eval("loadOverview()"); await wait(300);
+    }
+  });
+
   check("không còn chỉ số cộng dồn nào ghi thẳng số tổng ở nhãn lớp", () => {
     // badge trên đầu mỗi lớp phải ghi "/em", không phải tổng trần trụi
     const xau = [...ad.querySelectorAll(".lop-dau .badge")]
@@ -10970,17 +11274,16 @@ HARD.unref && HARD.unref();
     // được dùng lại cho tất cả — bảng Lớp & Học sinh nhận dữ liệu thiếu cột và
     // báo "0% đúng" cho MỌI em, mà không có lỗi JS nào để lần ra.
     const theoKhoa = {};
-    for (const src of [A.src, S.src]) {
+    for (const [src, win] of [[A.src, A.win], [S.src, S.win]]) {
       // Bộ cột có thể viết thẳng ("a,b,c") HOẶC là một hằng dùng chung
       // (const SRS_ALL_COLS = "a,b,c"). Không tra được hằng thì phép thử hoá mù
       // đúng lúc mã đang làm điều AN TOÀN hơn là gom về một chỗ — nên phải tra.
-      const hang = {};
-      for (const h of src.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*"([^"]*)"/g)) hang[h[1]] = h[2];
-      // bắt cả trường hợp select nằm ở dòng dưới
-      for (const m of src.matchAll(/cachedFetchAll\(\s*"([^"]+)"[\s\S]{0,200}?\.select\(\s*(?:"([^"]*)"|([A-Za-z_$][\w$]*))/g)) {
-        const [, khoa, cotChuoi, cotHang] = m;
-        const cot = cotChuoi !== undefined ? cotChuoi : hang[cotHang];
-        if (cot === undefined) return `khoá "${khoa}" lấy cột từ ${cotHang} mà không tra được giá trị`;
+      for (const m of src.matchAll(/cachedFetchAll\(\s*"([^"]+)"/g)) {
+        const khoa = m[1];
+        const j = src.indexOf(".select(", m.index);
+        if (j < 0 || j - m.index > 300) return `khoá "${khoa}" không tìm thấy câu .select(`;
+        const cot = boCotThat(trongNgoac(src, src.indexOf("(", j + ".select".length)), win);
+        if (cot === undefined) return `khoá "${khoa}" không tra được bộ cột thật`;
         const chuan = cot.split(",").map(x => x.trim()).sort().join(",");
         (theoKhoa[khoa] = theoKhoa[khoa] || new Set()).add(chuan);
       }
@@ -11187,6 +11490,92 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+
+  // ============================================================
+  // SERVICE WORKER — CHẠY THẬT BƯỚC CÀI, RỒI XEM TRONG CACHE CÒN GÌ
+  // ============================================================
+  // ⚠️ KHÔNG soi chữ trong file. Cả cái bẫy ở đây là fetch() KHÔNG NÉM LỖI khi máy
+  // chủ trả 429 — nhìn mã nguồn thì đoạn cũ trông rất ổn (có try/catch hẳn hoi).
+  // Chỉ có chạy thật mới thấy trang lỗi bị lưu lại dưới tên thư viện Supabase.
+  {
+    const vm = require("vm");
+    const GOC = path.join(__dirname, "..");
+    const swSrc = fs.readFileSync(path.join(GOC, "vocab-app/service-worker.js"), "utf8");
+    const laCdn = u => String(u).includes("cdn.jsdelivr.net");
+
+    // Dựng một trình duyệt tí hon: cache là một Map, mạng là hàm mình tự viết.
+    const chayCai = async (traLoiCdn) => {
+      const kho = new Map();
+      const cache = { addAll: async () => {}, put: async (k, v) => { kho.set(String(k), v); } };
+      const caches = {
+        open: async () => cache, keys: async () => [], delete: async () => true,
+        match: async (r) => kho.get(String(r && r.url ? r.url : r)) || null
+      };
+      const tay = {};
+      const ctx = {
+        console: { warn: () => {}, log: () => {}, error: () => {} },
+        caches,
+        fetch: async (u) => laCdn(u) ? traLoiCdn : { ok: true, status: 200, _la: "mang" },
+        Request: function (u) { this.url = String(u); },
+        Response: { error: () => ({ ok: false, status: 0, _la: "loi-mang" }) },
+        URL,
+        self: {
+          location: { origin: "https://pisa.test" },
+          skipWaiting: async () => {}, clients: { claim: async () => {} },
+          addEventListener: (ten, fn) => { tay[ten] = fn; }
+        }
+      };
+      vm.createContext(ctx);
+      vm.runInContext(swSrc, ctx);
+      if (!tay.install) throw new Error("service worker không đăng ký bước cài");
+      let cho = null;
+      tay.install({ waitUntil: p => { cho = p; } });
+      await cho;
+      return { kho, tay, ctx };
+    };
+    // Máy em xin thư viện Supabase → service worker trả về cái gì?
+    const xinThuVien = async (tay) => {
+      let ra = null;
+      const req = { method: "GET", url: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", mode: "cors" };
+      tay.fetch({ request: req, respondWith: p => { ra = p; }, waitUntil: () => {} });
+      return ra ? await ra : null;
+    };
+
+    await check("service worker: CDN trả 429 thì KHÔNG được cache trang lỗi ấy", async () => {
+      // Chuyện thật: jsDelivr chặn tạm vì quá nhiều lượt tải, hoặc nhà mạng chèn
+      // trang thông báo. Trang lỗi đó được lưu lại DƯỚI TÊN thư viện Supabase, mà
+      // phần fetch lại ưu tiên cache — từ đó máy em nạp trang lỗi thay cho thư
+      // viện, web trắng màn hình và tự nó không bao giờ sửa được.
+      const { kho } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
+      if (kho.size !== 0)
+        return "đã cache câu trả lời hỏng: " + [...kho.entries()].map(([k, v]) => k + " → " + (v && v._la)).join(", ");
+      return true;
+    });
+
+    await check("service worker: CDN 429 rồi thì lần mở sau vẫn ra MẠNG lấy được thư viện", async () => {
+      // Đây mới là điều em thấy: web vẫn mở lên được.
+      const { tay } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
+      const ra = await xinThuVien(tay);
+      if (!ra) return "không trả lời gì cho yêu cầu thư viện";
+      if (ra._la === "trang-loi-429") return "trả về TRANG LỖI 429 thay cho thư viện — web không khởi động nổi";
+      if (!ra.ok) return "trả về câu trả lời hỏng: " + JSON.stringify(ra);
+      return true;
+    });
+
+    await check("service worker: CDN lành lặn thì VẪN phải cache (không bỏ luôn việc offline)", async () => {
+      // Sửa quá tay theo hướng "thôi khỏi cache CDN nữa" là mất offline: mất mạng
+      // thì vỏ đã nằm sẵn trong máy nhưng web vẫn không khởi động được.
+      const { kho, tay } = await chayCai({ ok: true, status: 200, _la: "thu-vien-that" });
+      if (kho.size !== 1) return "không cache thư viện — mất mạng là web không mở được";
+      const ra = await xinThuVien(tay);
+      if (!ra || ra._la !== "thu-vien-that") return "cache rồi mà lần sau không lấy ra dùng";
+      return true;
+    });
+
+    // Việc canh "đã tăng số cache chưa" nằm ở .github/workflows/kiem-thu.yml: nó so
+    // với NHÁNH GỐC, đúng thứ cần so. Ghi cứng một con số ở đây là tự đặt bẫy phải
+    // sửa mãi, và vẫn không biết bản đã deploy đang ở số nào.
+  }
 
   // ============================================================
   // CÂY CODE — bản đồ phải khớp mã nguồn

@@ -614,6 +614,234 @@ try {
       /đã chạy V17/.test(ra) && !/CHƯA chạy V17/.test(ra), ra.slice(-300));
 } catch (e) { bao("cài V17 xong thì file soi báo 'đã chạy V17'", false, e.stdout || e.message); }
 
+// ============================================================
+// V18 — HÀM GHI LƯỢT PHẢI LƯU ĐƯỢC DẤU HOÀN TẤT BẬC 5
+// ============================================================
+// ⚠️ MỌI MỤC DƯỚI ĐÂY GỌI HÀM THẬT `ghi_luot_tra_loi_v15` RỒI ĐỌC LẠI BẢNG.
+// Không mục nào soi chữ trong file .sql. Lý do: V17 đã "xanh hết" mà trên kho
+// thật cột hoan_tat_bac_5 vĩnh viễn trống — vì phép thử chỉ đo tới chỗ web GỬI
+// gì đi, không đo tới chỗ kho GHI được gì. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+const V18 = path.join(GOC, "V18-MIGRATION-HOAN-TAT-BAC-5.sql");
+
+const HS18 = "18181818-1818-1818-1818-181818181818";
+const BO18 = "18181818-0000-0000-0000-000000000001";
+const TU18 = n => `18181818-0000-0000-0000-0000000000a${n}`;
+
+// Gọi hàm ghi lượt Y HỆT cách web gọi: đúng thứ tự tham số, p_srs là cả khối.
+const ghi18 = (tu, srs, kq = "correct") => psql(["-d", "pisa", "-t", "-A", "-c",
+  `select ghi_luot_tra_loi_v15('${HS18}'::uuid, null, '${tu}'::uuid, null,
+     'daily_review', '${kq}', '${srs}'::jsonb, null, false, null, null, null)`]).trim();
+// Đọc lại dấu hoàn tất — đọc BẢNG, không đọc giá trị hàm trả về.
+const dau18 = tu => psql(["-d", "pisa", "-t", "-A", "-c",
+  `select coalesce(to_jsonb(s)->>'hoan_tat_bac_5', '(trống)') from srs_states s
+    where student_id = '${HS18}' and word_id = '${tu}'`]).trim();
+const bac18 = tu => psql(["-d", "pisa", "-t", "-A", "-c",
+  `select coalesce(stage::text, '(trống)') from srs_states
+    where student_id = '${HS18}' and word_id = '${tu}'`]).trim();
+// Sang ngày mới: xoá lượt đã ghi hôm nay để lượt sau lại là "lượt đầu ngày".
+const sangNgayMoi18 = () => psql(["-d", "pisa", "-q", "-c",
+  `delete from question_attempts where student_id = '${HS18}'`]);
+// ⚠️ Ngày phải tính theo GIỜ VIỆT NAM, không dùng ngày của máy chủ (xem NGAY_VN).
+const homNay18 = () => psql(["-d", "pisa", "-t", "-A", "-c", `select ${NGAY_VN}`]).trim();
+
+try {
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS18}';
+    delete from srs_states where student_id = '${HS18}';
+    delete from study_sessions where student_id = '${HS18}';
+    delete from vocab_words where set_id = '${BO18}';
+    delete from vocab_sets where id = '${BO18}';
+    delete from students where id = '${HS18}';
+    insert into students (id, username, display_name, password_hash)
+      values ('${HS18}', 'kt_v18', 'KT V18', 'x');
+    insert into vocab_sets (id, title) values ('${BO18}', 'KT V18 bo');
+    insert into vocab_words (id, set_id, term) values
+      ('${TU18(1)}', '${BO18}', 'v18_mot'),   ('${TU18(2)}', '${BO18}', 'v18_hai'),
+      ('${TU18(3)}', '${BO18}', 'v18_ba'),    ('${TU18(4)}', '${BO18}', 'v18_bon'),
+      ('${TU18(5)}', '${BO18}', 'v18_nam'),   ('${TU18(6)}', '${BO18}', 'v18_sau');`]);
+
+  // ---------------------------------------------------------
+  // TRƯỚC V18 — phải NHÌN THẤY lỗi. Đây là phần chống phép thử rỗng.
+  // ---------------------------------------------------------
+  // Nếu mục này xanh (dấu bị bỏ qua) rồi mục "SAU V18" cũng xanh (dấu được ghi),
+  // thì hai mục đo được ĐÚNG cái V18 thay đổi. Còn nếu ai đó gỡ hết ruột V18 đi,
+  // mục dưới đỏ ngay.
+  const ng = homNay18();
+  const srsXong = t => `{"stage":5,"next_review_date":"${t}","correct_days":12,` +
+                       `"lapses":0,"last_result_date":"${ng}","hoan_tat_bac_5":"${ng}"}`;
+  ghi18(TU18(1), srsXong(ng));
+  bao("TRƯỚC V18: kho ÂM THẦM BỎ QUA dấu hoàn tất bậc 5 (đúng lỗi V18 sinh ra để sửa)",
+      dau18(TU18(1)) === "(trống)",
+      "dấu đã ghi được từ trước — vậy V18 không sửa gì cả, hoặc V15 trong repo đã bị đổi");
+
+  // file soi V18 chạy TRƯỚC khi cài: phải nói thẳng là hàm ghi đang bỏ qua dấu
+  const demSrs18 = () => psql(["-d", "pisa", "-t", "-A", "-c", "select count(*) from srs_states"]).trim();
+  const truoc18 = demSrs18();
+  const ra18t = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V18.sql")]);
+  bao("KIEM-TRA-TRUOC-SAU-V18.sql chạy được TRƯỚC V18 và không sửa dòng nào",
+      truoc18 === demSrs18(), `trước ${truoc18} · sau ${demSrs18()}`);
+  bao("chưa cài V18 thì file soi nói rõ 'CHƯA chạy V18'", /CHƯA chạy V18/.test(ra18t), ra18t.slice(-400));
+  bao("file soi V18 CHỈ THẲNG ra hàm ghi đang bỏ qua dấu hoàn tất",
+      /ÂM THẦM BỎ QUA/.test(ra18t),
+      "mục 2 không báo gì — người đọc không biết lỗi đang ở đó: " + ra18t.slice(-400));
+} catch (e) { bao("TRƯỚC V18: kho ÂM THẦM BỎ QUA dấu hoàn tất bậc 5", false, e.stderr || e.stdout || e.message); }
+
+// ---- cài V18 ----
+try { psqlCaHai(["-d", "pisa", "-f", V18]); bao("chạy được V18", true); }
+catch (e) { bao("chạy được V18", false, e.stdout || e.message); }
+try { psql(["-d", "pisa", "-q", "-f", V18]); bao("chạy V18 LẦN HAI vẫn không lỗi (idempotent)", true); }
+catch (e) { bao("chạy V18 LẦN HAI vẫn không lỗi (idempotent)", false, e.stderr || e.stdout || e.message); }
+try {
+  const v = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("phien_ban_ghi_luot() trả về 18", v === "18", "trả về " + v);
+} catch (e) { bao("phien_ban_ghi_luot() trả về 18", false, e.stderr || e.message); }
+
+// ---- V18 KHÔNG được đánh dấu sẵn, cũng không được sửa dòng nào ----
+try {
+  const n = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from srs_states s where to_jsonb(s)->>'hoan_tat_bac_5' is not null"]).trim();
+  bao("V18 KHÔNG tự đánh dấu 'đã thuộc hoàn toàn' cho bất kỳ từ nào đang có",
+      n === "0", `${n} từ bị đánh dấu sẵn — em chưa từng làm bài kiểm tra cuối nào`);
+} catch (e) { bao("V18 KHÔNG tự đánh dấu sẵn", false, e.stderr || e.message); }
+
+// ---- chữ ký hàm PHẢI GIỮ NGUYÊN ----
+// ⚠️ Máy nào còn giữ bản web cũ trong bộ nhớ đệm vẫn gọi hàm này theo đúng thứ tự
+// tham số đó. Đổi chữ ký là em bấm nút mà không có gì xảy ra, tới khi tải lại trang.
+try {
+  const n = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from pg_proc where proname = 'ghi_luot_tra_loi_v15'"]).trim();
+  bao("V18 không đẻ thêm hàm ghi lượt bản thứ hai (chữ ký giữ nguyên)",
+      n === "1", `đang có ${n} hàm ghi_luot_tra_loi_v15 — máy giữ bản web cũ sẽ gọi nhầm bản`);
+  const v = JSON.parse(psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ghi_luot_tra_loi_v15('${HS18}'::uuid, null, '${TU18(6)}'::uuid, null,
+       'daily_review', 'correct', null, null, false, null, null, null)`]).trim());
+  bao("hàm vẫn trả về đúng khối kết quả web đang đọc (v: 15)", v.v === 15 && v.persisted === true,
+      JSON.stringify(v));
+} catch (e) { bao("V18 giữ nguyên chữ ký hàm ghi lượt", false, e.stderr || e.stdout || e.message); }
+
+// ---- SAU V18: SÁU CẢNH THẬT CỦA EM ----
+try {
+  const ng = homNay18();
+  const mai = psql(["-d", "pisa", "-t", "-A", "-c", `select ${NGAY_VN} + 30`]).trim();
+
+  // 1. Bậc 5 nhưng CHƯA tới ngày kiểm tra cuối → web không gửi dấu → dấu vẫn trống.
+  sangNgayMoi18();
+  ghi18(TU18(2), `{"stage":5,"next_review_date":"${mai}","correct_days":6,"lapses":0,"last_result_date":"${ng}"}`);
+  bao("bậc 5 chưa tới hạn kiểm tra cuối → CHƯA có dấu hoàn tất",
+      dau18(TU18(2)) === "(trống)", "đã đánh dấu sẵn: " + dau18(TU18(2)));
+
+  // 2. Tới ngày thứ 30, trả lời ĐÚNG → dấu được ghi xuống kho.
+  sangNgayMoi18();
+  ghi18(TU18(3), `{"stage":5,"next_review_date":"${mai}","correct_days":12,"lapses":0,` +
+                 `"last_result_date":"${ng}","hoan_tat_bac_5":"${ng}"}`);
+  bao("qua lần kiểm tra cuối của bậc 5 → kho GHI ĐƯỢC ngày hoàn tất",
+      dau18(TU18(3)) === ng, "kho ghi lại: " + dau18(TU18(3)) + " (mong đợi " + ng + ")");
+
+  // 3. Hôm sau em gặp lại từ đó trong bài tập → dấu KHÔNG được mất.
+  sangNgayMoi18();
+  ghi18(TU18(3), `{"stage":5,"next_review_date":"${mai}","correct_days":13,"lapses":0,"last_result_date":"${ng}"}`);
+  bao("hôm sau làm lại từ đã hoàn tất → dấu KHÔNG bị xoá",
+      dau18(TU18(3)) === ng, "dấu thành: " + dau18(TU18(3)));
+
+  // 4. Máy còn giữ BẢN WEB CŨ (không biết cột này) → cũng không được xoá dấu.
+  //    Bản web cũ gửi p_srs không có khoá; nếu code viết `= excluded.hoan_tat_bac_5`
+  //    thì mỗi lượt của máy cũ sẽ xoá sạch dấu của em.
+  sangNgayMoi18();
+  ghi18(TU18(3), `{"stage":5,"next_review_date":"${mai}","correct_days":14,"lapses":0}`);
+  bao("máy giữ bản web CŨ trả lời → dấu vẫn còn nguyên",
+      dau18(TU18(3)) === ng, "dấu thành: " + dau18(TU18(3)));
+
+  // 5. Gửi lên một ngày hoàn tất KHÁC → giữ NGÀY CŨ. Đây là mốc lịch sử của em,
+  //    không phải giá trị hiện tại; đè lên là mất ngày em thật sự vượt qua.
+  sangNgayMoi18();
+  ghi18(TU18(3), `{"stage":5,"next_review_date":"${mai}","correct_days":15,"lapses":0,` +
+                 `"last_result_date":"${ng}","hoan_tat_bac_5":"${mai}"}`);
+  bao("đã có dấu rồi thì GIỮ NGÀY CŨ, không đè bằng ngày mới",
+      dau18(TU18(3)) === ng, "ngày bị đè thành: " + dau18(TU18(3)));
+
+  // 6. Trả lời SAI ở lần kiểm tra cuối → không có dấu, và từ vẫn ôn tiếp.
+  sangNgayMoi18();
+  ghi18(TU18(4), `{"stage":3,"next_review_date":"${ng}","correct_days":0,"lapses":1,"last_result_date":"${ng}"}`,
+        "wrong");
+  bao("trả lời SAI ở lần kiểm tra cuối → KHÔNG có dấu, từ vẫn ôn tiếp",
+      dau18(TU18(4)) === "(trống)" && bac18(TU18(4)) === "3",
+      `dấu ${dau18(TU18(4))} · bậc ${bac18(TU18(4))}`);
+
+  // 7. Khoá có mặt nhưng rỗng → không phải lệnh xoá.
+  sangNgayMoi18();
+  ghi18(TU18(3), `{"stage":5,"next_review_date":"${mai}","correct_days":16,"lapses":0,"hoan_tat_bac_5":null}`);
+  bao("gửi dấu RỖNG không phải là lệnh xoá dấu đã có",
+      dau18(TU18(3)) === ng, "dấu thành: " + dau18(TU18(3)));
+  sangNgayMoi18();
+  ghi18(TU18(5), `{"stage":5,"next_review_date":"${mai}","correct_days":3,"lapses":0,"hoan_tat_bac_5":null}`);
+  bao("gửi dấu RỖNG cho từ chưa hoàn tất → vẫn là chưa hoàn tất",
+      dau18(TU18(5)) === "(trống)", "dấu thành: " + dau18(TU18(5)));
+
+  // 8. V18 không được làm hỏng luật cũ: recover_stage vẫn phân biệt "không nhắc
+  //    tới" với "bảo xoá" — đúng lỗi đã sống từ V8 tới V14.
+  sangNgayMoi18();
+  ghi18(TU18(5), `{"stage":2,"next_review_date":"${ng}","correct_days":0,"lapses":1,"recover_stage":4}`, "wrong");
+  const r1 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select coalesce(recover_stage::text,'(trống)') from srs_states
+      where student_id = '${HS18}' and word_id = '${TU18(5)}'`]).trim();
+  sangNgayMoi18();
+  ghi18(TU18(5), `{"stage":3,"next_review_date":"${ng}","correct_days":1,"lapses":1}`);
+  const r2 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select coalesce(recover_stage::text,'(trống)') from srs_states
+      where student_id = '${HS18}' and word_id = '${TU18(5)}'`]).trim();
+  bao("V18 không làm hỏng luật cũ: bậc hồi phục vẫn giữ khi web không nhắc tới",
+      r1 === "4" && r2 === "4", `ghi ${r1} · sau lượt không nhắc tới còn ${r2}`);
+} catch (e) { bao("SAU V18: sáu cảnh thật của dấu hoàn tất bậc 5", false, e.stderr || e.stdout || e.message); }
+
+// ---- file soi V18 SAU khi cài ----
+try {
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V18.sql")]);
+  bao("cài V18 xong thì file soi báo 'đã chạy V18' và hàm ghi CÓ lưu dấu",
+      /đã chạy V18/.test(ra) && !/CHƯA chạy V18/.test(ra) && !/ÂM THẦM BỎ QUA/.test(ra),
+      ra.slice(-400));
+} catch (e) { bao("cài V18 xong thì file soi báo 'đã chạy V18'", false, e.stdout || e.message); }
+
+// ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
+// ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
+// Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào
+// cũng chết, gỡ hẳn canh gác đi phép thử vẫn xanh (đã dính đúng lỗi này ở V17).
+try {
+  const thu18 = (ten, dung) => {
+    psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+    psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+    psql(["-d", ten, "-q", "-c", dung]);
+    try { psql(["-d", ten, "-q", "-f", V18]); return null; }
+    catch (e) { return String(e.stderr || e.stdout || e.message); }
+    finally { psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]); }
+  };
+  const l1 = thu18("pisa_v18_v16", `
+    create table srs_states (student_id uuid, word_id uuid, stage int, hoan_tat_bac_5 date);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 16 $x$;`);
+  bao("V18 TỪ CHỐI cài khi kho mới ở V16, và NÓI RÕ vì sao",
+      !!l1 && /cần ít nhất 17/.test(l1),
+      l1 ? "báo lỗi nhưng không phải vì canh gác: " + l1.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho mới ở V16 — hàm ghi hỏng ngay với mọi lượt của mọi em");
+  const l2 = thu18("pisa_v18_thieucot", `
+    create table srs_states (student_id uuid, word_id uuid, stage int);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 17 $x$;`);
+  bao("V18 TỪ CHỐI cài khi bảng srs_states chưa có cột hoan_tat_bac_5",
+      !!l2 && /chưa có cột hoan_tat_bac_5/.test(l2),
+      l2 ? "báo lỗi nhưng không phải vì canh gác: " + l2.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho thiếu cột");
+} catch (e) { bao("V18 TỪ CHỐI cài khi kho chưa đủ V17", false, e.stderr || e.stdout || e.message); }
+
+// dọn dẹp dữ liệu của mục V18
+try {
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS18}';
+    delete from srs_states where student_id = '${HS18}';
+    delete from study_sessions where student_id = '${HS18}';
+    delete from vocab_words where set_id = '${BO18}';
+    delete from vocab_sets where id = '${BO18}';
+    delete from students where id = '${HS18}';`]);
+} catch { /* dọn không được thì thôi, không phải mục kiểm thử */ }
+
+
 // ---- file soi V16 sau khi đã cài: phải soi thật, không còn báo "chưa chạy" ----
 // Canh gác luôn báo "chưa có hàm" thì file soi vĩnh viễn im lặng — vô dụng.
 try {

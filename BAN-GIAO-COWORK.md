@@ -706,3 +706,53 @@ kiểm tra sai trường, và lần này). Có phép thử **chạy thật** 4 k
 
 ### Kiểm thử
 220/220.
+
+---
+
+## 8. Đợt V18 (26/08/2026) — sáu nhánh
+
+> ⚠️ Nguồn luật vẫn là `BAT-DAU-TAI-DAY.md` (§6a-3octodecies → §6a-3duovicies) và
+> `KHO-THAT.md`. Mục này chỉ để tra nhanh "đợt đó đụng vào những gì".
+
+### Nhánh 1 — V18: hàm ghi lượt phải lưu được dấu hoàn tất bậc 5
+V17 thêm cột `srs_states.hoan_tat_bac_5`, web đã gửi ngày hoàn tất xuống, phép thử
+xanh hết — **nhưng trên kho thật cột đó vĩnh viễn trống**. Hàm `ghi_luot_tra_loi_v15`
+có danh sách cột cố định, kho im lặng bỏ qua cột mới, không lỗi nào hiện ra.
+
+`V18-MIGRATION-HOAN-TAT-BAC-5.sql` thay hàm ghi bằng bản **cùng chữ ký, cùng toàn bộ
+luật V15/V16**, chỉ thêm việc ghi cột mới. Thân hàm được **trích nguyên văn từ V15
+bằng script**, không chép tay. Dấu ghi một lần là vĩnh viễn: máy giữ bản web cũ (không
+gửi khoá đó) không xoá được nó, gửi ngày mới cũng không đè được ngày cũ.
+
+Kèm `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc, dán được cả trước lẫn sau).
+
+⚠️ **V18 CHƯA CHẠY trên kho thật.** Hỏi `select phien_ban_ghi_luot();` — còn 17 là chưa.
+
+### Nhánh 2 — từ đã thi xong bậc 5 không còn là món nợ
+Câu hỏi "từ này còn nợ ôn không?" từng viết tay ở năm màn hình. Nay gom về
+`overdueDays` / `denHanRoi` / `quaHanRoi`, và bộ cột đọc `srs_states` gom về `cotSrs()`.
+Từ đã thi xong vẫn nằm trong "đã học" và "đã thuộc", chỉ thôi bị đếm là đến hạn/quá hạn.
+Nhãn riêng: **"✅ đã thuộc hẳn"** thay cho "🗓 −40 ngày nữa ôn".
+
+### Nhánh 3 — `hoped` không phải quá khứ của `hop`
+`inflectForms`: từ **một âm tiết** + CVC chỉ sinh dạng gấp đôi phụ âm. `wordsMatch`:
+phép rút gọn về gốc chỉ dùng khi **cả hai bên đều là dạng đã chia**.
+Cùng bẫy: `tap`/`tape` · `plan`/`plane` · `sit`/`site`.
+
+### Nhánh 4 — "ngày có học" và "đã học hôm nay"
+Ngày rảnh **không** còn tính là ngày có học (chỗ bảo vệ em chuyển sang chuỗi ngày học).
+Ô "✅ Đã học hôm nay" bên trang thầy/cô dùng chung mốc 10 câu; em làm 1–9 câu được ghi
+là "mới vào làm vài câu".
+
+### Nhánh 5 — service worker không cache trang lỗi của CDN
+`fetch()` không ném lỗi khi máy chủ trả 429, nên bản cũ lưu trang lỗi dưới đúng tên thư
+viện Supabase → web trắng màn hình vĩnh viễn. Nay chỉ `put` khi `res.ok`. Cache lên v137.
+
+### Nhánh 6 — kiểm thử
+Mọi mục trên đều có phép thử **chạy thật** (gọi hàm SQL rồi đọc lại bảng · dựng màn
+hình thật rồi đọc chữ trên đó · chạy bước cài service worker trong một trình duyệt tí
+hon), và đều đã **bẻ code để chứng minh phép thử bắt được**.
+
+⚠️ Phát hiện kèm theo: đồng hồ chống treo của `kiem-thu.js` để 30 giây trong khi bộ
+phép thử chạy hết 30,6 giây — cứ vài lần chạy lại **mất mấy chục mục mà không mục nào
+đỏ**. Đã nâng lên 120 giây và cho dòng "Tổng" nói thẳng khi bảng bị cắt giữa chừng.

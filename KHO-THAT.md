@@ -13,7 +13,7 @@ chỉ kho thật mới có những dòng đó. Một câu lệnh đếm 10 giây
 ## 0. Hỏi kho, đừng đoán
 
 ```sql
-select phien_ban_ghi_luot();                     -- 16 trên kho thật (V17 CHƯA chạy)
+select phien_ban_ghi_luot();                     -- 17 trên kho thật (V18 CHƯA chạy)
 select kind, status, count(*) from study_sessions group by 1,2 order by 1,2;
 select indexname from pg_indexes where tablename = 'study_sessions';
 select column_name from information_schema.columns where table_name = 'study_sessions';
@@ -70,7 +70,7 @@ giữa lúc đang làm bài. Đã dính đúng chỗ này với `cancelled`.
 
 | Chỉ mục | Chặn chuyện gì |
 |---|---|
-| `idx_srs_hoan_tat_bac_5` (V17, **chưa chạy**) | không chặn gì — chỉ để đếm nhanh "em này đã thuộc hẳn bao nhiêu từ" |
+| `idx_srs_hoan_tat_bac_5` (V17, **đã chạy**) | không chặn gì — chỉ để đếm nhanh "em này đã thuộc hẳn bao nhiêu từ" |
 | `uq_phien_dang_lam` (V16) | một hoạt động có hai phiên cùng chạy → điểm chia đôi. **Chỉ áp cho 3 loại phiên học thật**, và **không nhìn ngày** (lượt bài tập dở không tự huỷ qua đêm) |
 | `uq_phien_on_moi_ngay` (V15) | hai buổi ôn trong cùng một ngày |
 | `uq_flow_moi_ngay` (V11) | hai dấu "xong ôn" trong cùng một ngày |
@@ -94,7 +94,18 @@ giữa lúc đang làm bài. Đã dính đúng chỗ này với `cancelled`.
 `is_retired` KHÔNG dùng để nói "đã thuộc hoàn toàn". Gộp hai thứ này là bảng thống kê
 không còn phân biệt được em bỏ từ hay em đã thuộc từ.
 
-⚠️ Cột `hoan_tat_bac_5` chỉ có sau khi chạy **V17** — hiện **chưa chạy** trên kho thật.
+⚠️ Cột `hoan_tat_bac_5` có từ **V17** — **đã chạy** trên kho thật.
+
+⚠️ **NHƯNG cho tới khi chạy V18 thì cột đó VĨNH VIỄN TRỐNG.** Mọi lượt trả lời của em
+đều đi qua hàm `ghi_luot_tra_loi_v15`, và bản V15 của hàm có danh sách cột CỐ ĐỊNH
+không có cột mới — kho im lặng bỏ qua. Không có thông báo lỗi nào. Hỏi kho bằng:
+
+```sql
+select position('hoan_tat_bac_5' in prosrc) > 0 as co_luu_dau
+  from pg_proc where proname = 'ghi_luot_tra_loi_v15';
+```
+
+`false` = dấu đang bị bỏ qua. Đây là lý do V18 tồn tại.
 Web tự dò (`_coCotHoanTat`): kho chưa có cột thì bỏ cột ra rồi ghi tiếp, mọi thứ còn
 lại của lượt vẫn được lưu.
 
@@ -102,7 +113,7 @@ lại của lượt vẫn được lưu.
 
 | Hàm | Dùng để |
 |---|---|
-| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **16** |
+| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **17** (V18 chưa chạy) |
 | `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng) |
 | `ghi_luot_tra_loi` | bản cũ, giữ cho máy chưa tải lại trang |
 | `lay_hoac_tao_phien_v16` | lấy hoặc tạo phiên học — **chỉ 3 loại phiên thật** |
@@ -110,7 +121,7 @@ lại của lượt vẫn được lưu.
 | `lay_hoac_tao_phien_v15` · `lay_hoac_tao_phien_on` | bản cũ, giữ làm đường lui |
 | `phien_con_thieu` | buổi này còn thiếu ô câu nào |
 | `luu_tu_va_nghia` | thầy/cô lưu từ + nghĩa nguyên khối |
-| `luu_tu_va_nghia_v17` (V17, **chưa chạy**) | lưu từ + nghĩa **và** xử lý câu gắn vào nghĩa sắp xoá, trong **một giao dịch** |
+| `luu_tu_va_nghia_v17` (V17, **đã chạy**) | lưu từ + nghĩa **và** xử lý câu gắn vào nghĩa sắp xoá, trong **một giao dịch** |
 
 Web **tự dò** xem kho có hàm nào rồi mới gọi (`_coHamPhienV16`, `_coHamTaoPhien`,
 `_coCotMaLuot`, `_coCotSenseId`). Đừng bỏ mấy chốt dò đó: máy các em có thể còn giữ
@@ -154,3 +165,20 @@ Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 | Lượt bài tập/thẻ dở quá 30 ngày | 33 lượt | Không. Em bỏ dở lâu rồi. Cố ý KHÔNG tự huỷ. |
 | Buổi có cả dòng cũ lẫn dòng mới | 209 buổi | Đã sửa được từ V16. Số này sẽ tự giảm dần. |
 | Khoá ghi của kho | `using (true)` cho mọi bảng | Cố ý. PG chốt không làm chống gian lận — xem §6c. |
+| Dấu hoàn tất bậc 5 chưa lưu được | 0 từ có dấu | **CÓ.** Hàm ghi chưa biết cột đó — chạy **V18** là xong. |
+
+---
+
+## 8. Migration nào đã chạy trên kho thật
+
+| File | Đã chạy? |
+|---|---|
+| V3 → V16 | ✅ đã chạy |
+| `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` | ✅ đã chạy (26/08/2026) |
+| `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ❌ **CHƯA CHẠY** |
+
+**Repo có file KHÔNG có nghĩa kho đã chạy nó.** Hỏi `select phien_ban_ghi_luot();`:
+còn 17 là V18 chưa chạy.
+
+Trước khi chạy V18, dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc) để soi kho; chạy xong
+dán lại lần nữa và so hai kết quả — số dòng `srs_states` phải Y HỆT.

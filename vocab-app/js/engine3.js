@@ -290,12 +290,18 @@ const MODES_V3 = {
 // không trả lời, phiên bỏ dở, và câu chưa lưu được xuống kho.
 const MOC_CAU_CO_HOC = 10;
 
-// ⚠️ NGÀY RẢNH VẪN TÍNH LÀ CÓ HỌC dù 0 câu (PG chốt 26/08/2026).
-// Ngày rảnh = hôm đó em có vào web nhưng kho KHÔNG có từ nào cần ôn. Bắt em phải
-// đủ 10 câu trong ngày như vậy là phạt em vì web không giao việc — đúng thứ luật
-// "ngày rảnh" (V10) sinh ra để tránh.
-function laNgayCoHoc(soCau, ngayRanh) {
-  if (ngayRanh) return true;
+// ⚠️ NGÀY RẢNH KHÔNG PHẢI LÀ NGÀY CÓ HỌC (PG chốt 26/08/2026).
+// Ngày rảnh = hôm đó kho không có từ nào cần ôn. Em không làm gì cả, và đúng là
+// KHÔNG PHẢI LỖI CỦA EM — nhưng "ngày có học" là câu trả lời cho "hôm đó em có
+// ngồi làm bài không", và câu trả lời thật là không.
+//
+// Đếm ngày rảnh vào đây làm hỏng đúng thứ thầy/cô nhìn ô này để tìm: em im ắng.
+// Một em nghỉ hẳn một tuần mà tuần đó kho không giao gì sẽ hiện "7/7 ngày có học".
+//
+// Chỗ BẢO VỆ em vì ngày rảnh nằm ở CHUỖI NGÀY HỌC, không phải ở đây — xem
+// datChuoi() trong chartKpis: chuỗi vẫn cộng cho ngày rảnh, không bị đứt.
+// Hai con số, hai câu hỏi khác nhau.
+function laNgayCoHoc(soCau) {
   return (soCau || 0) >= MOC_CAU_CO_HOC;
 }
 
@@ -394,6 +400,22 @@ function laThieuCotHoanTat(e) {
 }
 // Từ này đã VƯỢT QUA lần kiểm tra cuối chưa?
 function daHoanTatBac5(st) { return !!(st && st[COT_HOAN_TAT]); }
+
+// ============================================================
+// MỘT DANH SÁCH CỘT DUY NHẤT CHO MỌI CÂU ĐỌC srs_states
+// ============================================================
+// ⚠️ Vì sao phải gom về một chỗ: thiếu một cột ở MỘT câu select là đúng màn hình
+// đó âm thầm hiểu sai, các màn hình khác vẫn đúng — nên không ai thấy gì lạ.
+// Đã xảy ra hai lần:
+//   • thiếu `auto_qua_han` → thẻ bộ từ ghi "xong hết" trong khi bài ôn vẫn ép học;
+//   • thiếu `hoan_tat_bac_5` → từ em đã thi xong vẫn bị đếm là "quá hạn".
+// Thêm cột mới thì thêm ĐÚNG MỘT DÒNG ở đây, mọi màn hình cùng nhận.
+const SRS_COT_CO_BAN = ["word_id", "stage", "correct_days", "lapses", "is_retired",
+                        "self_retired", "next_review_date", "auto_qua_han", COT_HOAN_TAT];
+// Gọi cotSrs() để lấy danh sách chuẩn; cotSrs("id","student_id") để xin thêm cột.
+function cotSrs(...them) {
+  return [...new Set([...SRS_COT_CO_BAN, ...them])].join(",");
+}
 
 // ============================================================
 // "ĐÃ THUỘC" THEO CẢM NHẬN CỦA HỌC SINH  (ngưỡng khích lệ)
@@ -552,15 +574,36 @@ function memoryPercentV3(cfg, st, firstOfDayResults, hasFcMark) {
 // Số ngày quá hạn của 1 từ. null = chưa học / đã tắt / chưa tới hạn.
 function overdueDays(st) {
   if (!st || !st.stage || st.stage < 1 || laDaRetire(st)) return null;
+  // ⚠️ CHỐT DUY NHẤT cho câu "từ này còn nợ ôn không". Từ đã vượt qua lần kiểm tra
+  // cuối của bậc 5 thì KHÔNG BAO GIỜ còn hạn nữa — dù ngày hẹn cũ trong kho có trôi
+  // qua bao lâu. Đặt ở đây vì mọi nơi đếm nợ (thẻ bộ từ, nhãn quá hạn, ô lọc và cột
+  // sắp xếp bên quản trị, bảng gộp theo lớp) đều đi qua đúng hàm này.
+  if (daHoanTatBac5(st)) return null;
   const d = daysBetweenStr(st.next_review_date, todayStr());
   return d >= 0 ? d : null;   // 0 = đúng hạn hôm nay, >0 = quá hạn
 }
+// ============================================================
+// "TỪ NÀY CÒN NỢ ÔN KHÔNG?" — MỘT CÂU HỎI, MỘT CHỖ TRẢ LỜI
+// ============================================================
+// ⚠️ ĐỪNG TỰ SO NGÀY (stage > 0 && next_review_date <= today). Công thức viết tay
+// đó từng nằm rải ở năm màn hình khác nhau, và khi thêm một trường hợp "hết nợ"
+// mới thì chỉ sửa được vài chỗ. Đúng thế đã xảy ra với từ đã qua kiểm tra cuối
+// bậc 5: bài ôn thôi không gọi nó nữa, nhưng bảng lớp vẫn đếm nó vào ô "đến hạn"
+// của em — em nhìn thấy một món nợ không có cách nào trả.
+// overdueDays() là chỗ DUY NHẤT biết đủ mọi trường hợp hết nợ.
+function denHanRoi(st) { return overdueDays(st) !== null; }    // hạn hôm nay HOẶC đã trễ
+function quaHanRoi(st) { return (overdueDays(st) || 0) > 0; }  // đã trễ hẳn
+
 // Nhãn ngắn hiển thị mức quá hạn — màu tăng dần theo độ trễ.
 function overdueBadge(st, opts = {}) {
   const d = overdueDays(st);
   if (d === null) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
     if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
+    // Đã qua lần kiểm tra cuối của bậc 5 → nói thẳng là xong hẳn. Không được rơi
+    // xuống nhánh "🗓 N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
+    // nhãn sẽ hứa một buổi ôn KHÔNG BAO GIỜ tới.
+    if (daHoanTatBac5(st)) return `<span class="badge green">✅ đã thuộc hẳn</span>`;
     // ⚠️ TỪ ĐANG NỢ (auto_qua_han) KHÔNG ĐƯỢC HỨA MỘT NGÀY Ở TƯƠNG LAI.
     //
     // PG bắt được ngày 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện "🗓 6 ngày nữa
@@ -586,6 +629,8 @@ function overdueMeta(st) {
   const d = overdueDays(st);
   if (!st || !st.stage) return `<span class="muted">—</span>`;
   if (laDaRetire(st)) return `<span class="muted">không đưa vào bài</span>`;
+  // Cùng lý do như overdueBadge: xong hẳn thì không còn mốc ngày nào để nói.
+  if (daHoanTatBac5(st)) return `<span class="muted">không cần ôn nữa</span>`;
   if (d === 0) return `<span class="muted">hạn: hôm nay</span>`;
   if (d > 0) return `<span class="muted">lẽ ra ôn ${fmtDate(st.next_review_date)}</span>`;
   // Cùng lý do như overdueBadge: từ đang nợ thì ngày hẹn không có ý nghĩa gì.
@@ -3813,7 +3858,7 @@ async function getSetStats(studentId, setIds) {
     // nhận undefined → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là
     // ĐÃ HỌC XONG. Thẻ bộ từ báo "xong hết" trong khi bài ôn vẫn ép em học chúng
     // mỗi ngày — hai màn hình nói ngược nhau về cùng một từ.
-    fetchAllStrict(() => sb.from("srs_states").select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han")
+    fetchAllStrict(() => sb.from("srs_states").select(cotSrs())
       .eq("student_id", studentId).order("id")),
     fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
@@ -4088,6 +4133,12 @@ function _isCVC(w) {
   if ("wxy".includes(c)) return false;
   return !_VOWELS.includes(a) && _VOWELS.includes(b) && !_VOWELS.includes(c);
 }
+// Đếm CỤM nguyên âm ≈ đếm âm tiết. Đủ chính xác cho việc duy nhất nó phục vụ:
+// biết một từ có đúng MỘT âm tiết hay không.
+function _soAmTiet(w) {
+  const m = String(w).toLowerCase().match(/[aeiouy]+/g);
+  return m ? m.length : 0;
+}
 // ============================================================
 // CHIA DẠNG TỪ — dùng cho phương án nhiễu của câu điền từ
 // ============================================================
@@ -4151,6 +4202,22 @@ function inflectForms(word) {
   if (IRREG_N[w]) add(IRREG_N[w]);
   for (const [sg, pl] of Object.entries(IRREG_N)) if (pl === w) add(sg);
   const last = w.slice(-1);
+  // ============================================================
+  // MỘT ÂM TIẾT + CVC → CHỈ SINH DẠNG GẤP ĐÔI PHỤ ÂM
+  // ============================================================
+  // ⚠️ "hop" + "ed" ra "hoped". Nhưng "hoped" là quá khứ của "hope" — một TỪ KHÁC
+  // HẲN NGHĨA. Chuyện thật đã xảy ra: thầy/cô đánh dấu **hoped** trong câu ví dụ,
+  // kho từ không có "hope" nhưng có "hop", nên câu hỏi bị gắn nhầm sang "hop" mà
+  // không ai biết. Và ở bài gõ từ, em gõ "hoped" cho từ "hop" cũng được chấm ĐÚNG.
+  // Cùng cái bẫy: tap/tape · plan/plane · sit/site · pin/pine · rid/ride.
+  //
+  // Động từ một âm tiết kiểu này LUÔN gấp đôi phụ âm (hop→hopped, stop→stopped),
+  // nên bỏ hẳn dạng thường đi là không mất gì.
+  //
+  // Từ NHIỀU âm tiết thì vẫn sinh CẢ HAI như cũ ("prefer" → prefered + preferred):
+  // ở đó gấp đôi hay không là do TRỌNG ÂM, mà trọng âm thì đoán không nổi; bù lại
+  // bỏ một chữ cái của từ nhiều âm tiết hầu như không đẻ ra từ có thật nào.
+  const gapDoi = _isCVC(w) && _soAmTiet(w) === 1;
   // +s / +es (danh từ số nhiều, động từ ngôi 3)
   if (/(s|x|z|ch|sh)$/.test(w)) add(w + "es"); else add(w + "s");
   if (/[^aeiou]y$/.test(w)) add(w.slice(0, -1) + "ies");
@@ -4158,13 +4225,13 @@ function inflectForms(word) {
   if (/f$/.test(w)) add(w.slice(0, -1) + "ves");
   if (/fe$/.test(w)) add(w.slice(0, -2) + "ves");
   // +ed (quá khứ / quá khứ phân từ có quy tắc)
-  if (w.endsWith("e")) add(w + "d"); else add(w + "ed");
+  if (w.endsWith("e")) add(w + "d"); else if (!gapDoi) add(w + "ed");
   if (/[^aeiou]y$/.test(w)) add(w.slice(0, -1) + "ied");
   if (_isCVC(w)) add(w + last + "ed");
   // V-ing (thì tiếp diễn)
   if (w.endsWith("ie")) add(w.slice(0, -2) + "ying");
   else if (w.endsWith("e") && !w.endsWith("ee") && !w.endsWith("oe") && !w.endsWith("ye")) add(w.slice(0, -1) + "ing");
-  else add(w + "ing");
+  else if (!gapDoi) add(w + "ing");
   if (_isCVC(w)) add(w + last + "ing");
   // ⚠️ KHÔNG SINH DẠNG SO SÁNH (-er / -est) NỮA.
   //
@@ -4203,7 +4270,17 @@ function wordsMatch(marked, term) {
   if (a === b) return true;
   if (inflectForms(b).has(a)) return true;   // a là dạng chia của term (phổ biến nhất)
   if (inflectForms(a).has(b)) return true;   // đối xứng
-  if (lemmaOf(a) === lemmaOf(b)) return true; // cùng gốc sau khi rút gọn
+  // ⚠️ Rút gọn về gốc CHỈ được dùng khi CẢ HAI đều là DẠNG ĐÃ CHIA.
+  //
+  // lemmaOf chỉ cắt đuôi chứ không biết chữ "e" câm: nó rút "hoped" thành "hop".
+  // Bản cũ đem cái gốc đoán được ấy so thẳng với TỪ NGUYÊN BẢN "hop" nên hai từ
+  // khác hẳn nghĩa vẫn khớp. Đòi cả hai bên đều đã chia thì "hoped ≈ hopes" vẫn
+  // đúng (cùng là dạng của "hope"), còn "hoped ≈ hop" thì không.
+  //
+  // Dạng bất quy tắc (went ≈ go) KHÔNG đi qua đây: nó đã khớp ở hai dòng trên nhờ
+  // bảng IRREG_V.
+  const la = lemmaOf(a), lb = lemmaOf(b);
+  if (la === lb && la !== a && lb !== b) return true;
   return false;
 }
 
@@ -4359,7 +4436,8 @@ function chartKpis(series, opts = {}) {
   // ĐẠT CHUỖI đọc thẳng dấu `flow` dưới kho — đúng nguồn mà trang của em vẫn dùng.
   //
   // ⚠️ Ngày rảnh vẫn tính cho CẢ HAI: web không giao việc thì không phải lỗi của em.
-  const coHoc = i => laNgayCoHoc(series.count[i], series.ranh?.[i]);
+  // ⚠️ KHÔNG truyền ngày rảnh vào đây: ngày rảnh được lo ở datChuoi bên dưới.
+  const coHoc = i => laNgayCoHoc(series.count[i]);
   const activeDays = series.days.filter((_, i) => coHoc(i)).length;
   const acc = total ? Math.round(corr / total * 100) : 0;
   const avg = activeDays ? Math.round(total / activeDays) : 0;
