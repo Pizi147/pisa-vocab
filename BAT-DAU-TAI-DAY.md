@@ -1512,6 +1512,66 @@ Sửa hai lớp:
 Bài học: **phép thử nào đụng vào dữ liệu giả dùng chung thì phải chụp lại và trả về
 nguyên trạng trong `finally`** — kể cả cờ dò hàm trong trang.
 
+### 6a-3sexdecies. ĐỢT 4 — DẤU NHÁY, LƯỢT NGHE, VÀ LỜI HƯỚNG DẪN SAI (26/08/2026)
+
+**1. Từ có dấu nháy làm CHẾT HẲN nút.**
+
+Nút trước đây dựng bằng `onclick` nội tuyến có nhồi tên từ vào một chuỗi JavaScript.
+`esc()` là escape cho **HTML** — nó đổi `& < > "` chứ **không đổi dấu nháy đơn**. Với
+từ `can't`, chuỗi ra là `speak('can't')`: JavaScript đọc tới `'can'` là hết chuỗi,
+phần còn lại thành rác cú pháp. **Nút chết hẳn** — em bấm mà không có gì xảy ra,
+không thông báo, không lỗi nào hiện lên. Và đúng những từ có dấu nháy lại là từ em
+cần nghe phát âm nhất.
+
+Vá bằng cách escape thêm dấu nháy là **chữa ngọn**: lần sau ai thêm nút mới lại quên.
+Cách đúng: **đừng bao giờ nhồi dữ liệu vào chuỗi JavaScript nội tuyến** — để ở
+`data-*` rồi gắn `addEventListener`. Có `nutTheoDuLieu` trong `common.js` (uỷ quyền
+sự kiện, gắn một lần cho cả trang) và **phép thử chốt không cho quay lại**.
+
+⚠️ Bẫy phụ: phép thử quét mọi chuỗi `onclick="tenHam("` trong mã nguồn để bắt hàm gọi
+mà chưa định nghĩa — và nó **khớp cả vào chú thích**. Chú thích minh hoạ đoạn mã cũ
+phải viết thưa ra (`onclick = "speak( ... )"`) mới không bị khớp nhầm.
+
+**2. Lượt nghe bị trừ trước khi âm thanh kêu.**
+
+Dạng "nghe rồi gõ lại" cho 3 lượt nghe. Bản cũ trừ lượt **ngay khi bấm**, rồi mới gọi
+trình duyệt phát tiếng. Trên iPhone (và mọi máy chặn tiếng khi chưa có thao tác) thì
+tiếng **không kêu**, nhưng lượt đã mất. Bấm ba lần là hết lượt mà chưa nghe được chữ
+nào, màn hình ghi *"Đã hết lượt nghe — cố nhớ lại nhé!"*.
+
+`speak()` nay **trả về Promise**: `true` = âm thanh thật sự bắt đầu. Chỉ trừ lượt sau
+khi nó báo `true`. Máy chặn tiếng thì **không bắn sự kiện nào cả**, nên có mốc chờ
+1200ms, không thì lời hứa treo mãi và nút loa kẹt mờ. Không nghe được thì hiện lối ra
+*"xem từ bằng chữ"* thay vì để em kẹt.
+
+⚠️ Chờ âm thanh là **bất đồng bộ**: lúc nó kêu xong em có thể đã sang câu khác, nên
+mọi lần đụng vào `#play-left` / `#btn-play` đều phải kiểm null.
+
+⚠️ Phép thử: stub `speechSynthesis.speak()` **rỗng** giống hệt máy đang chặn tiếng.
+Đã sửa cho nó bắn `onstart`, và thêm cờ `_CHAN_TIENG` để dựng lại đúng cảnh máy chặn.
+
+**3. Lời hướng dẫn nói sai luật.**
+
+Hộp ⓘ ghi *"Chỉ làm Bài tập mới được tính là học từ và cập nhật lịch ôn"* — **sai**:
+phần Ôn tập cũng cập nhật lịch ôn. Đã sửa, và nói thêm hai luật mới: Flashcard không
+cập nhật lịch ôn và không tính là ngày có học; ngày có học = từ 10 câu trở lên; chuỗi
+ngày học thì phải xong phần ôn bắt buộc. **Vẫn giữ đúng 3 đoạn** — PG chốt hộp này
+tối đa 3 đoạn, có phép thử canh.
+
+**4. Mời em vào ôn một từ mà engine không cho ôn.**
+
+Nhãn "🔥 cần ôn" chỉ xét bậc + ngày hẹn, không hỏi `is_retired` hay `hoan_tat_bac_5`.
+Từ đã cho nghỉ (hoặc đã qua kiểm tra cuối bậc 5) mà tới hạn vẫn được mời — em bấm vào
+thì rơi vào màn hình chẳng có từ mình vừa bấm.
+
+⚠️ Phép thử đầu tiên tôi viết cho mục này **RỖNG**: nó chép lại công thức `canOn` vào
+trong phép thử, nên bẻ hẳn code trên trang mà vẫn xanh. Đã viết lại cho nó **dựng màn
+hình thật** rồi đọc.
+
+**5. Không có chú thích sai nào về "đáp án gõ chấp nhận dạng gốc".** Đã soi:
+`checkTyped` chỉ nhận đúng danh sách đáp án tường minh, và không có chú thích nào nói
+khác. Không phải sửa gì.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.

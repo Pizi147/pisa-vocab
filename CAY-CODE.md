@@ -344,6 +344,8 @@ Trong `kiem-thu.js`:
 | Em học từ này nhưng câu hỏi lại hỏi từ khác | `admin.html` | `danhDauDungTu`, `chuanTuSoSanh` |
 | Xoá nghĩa xong, câu gắn nhầm sang nghĩa khác | `admin.html` + `V17-…sql` | `hoiTruocKhiXoaNghia` → `luu_tu_va_nghia_v17` |
 | Bấm lưu ở trang thầy/cô mà không ăn gì | `admin.html` | tìm `runPooled` — mọi chỗ phải soi `{error}` trong mảng trả về |
+| Từ có dấu nháy (`can't`) bấm nút không ăn gì | `js/common.js` | `nutTheoDuLieu` — dùng `data-*`, đừng nhồi vào `onclick` |
+| Bấm loa 3 lần không nghe được gì mà báo hết lượt | `hoc-sinh.html` | `speak` (trả về Promise), `play` trong `renderListenQuestion` |
 | Hôm qua bỏ dở buổi ôn, hôm nay mở ra chỉ thấy lỗi | `V16-…PHIEN-VA-NOI-DUNG.sql` | `lay_hoac_tao_phien_v16` → chỗ `p_ngay is not null` |
 | Học xong mà chuỗi ngày học đứng im | `V16-…PHIEN-VA-NOI-DUNG.sql` | `uq_phien_dang_lam` (phải loại trừ `flow`/`visit`) |
 | Web tự bảo "xong" dù kho chưa nhận | `js/engine3.js` | `phienDaTien` (KHÔNG dùng `tienDoPhien`) |

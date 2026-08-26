@@ -595,7 +595,18 @@ function loadPage(file) {
       win.DB_THEM_PHIEN = (s) => { DB.study_sessions.push(s); return s; };
       win.supabase = { createClient: () => sbMock };
       win.scrollTo = () => {};
-      win.speechSynthesis = { cancel() {}, speak() {}, getVoices: () => [{ lang: "en-US", name: "Test" }] };
+      // ⚠️ GIẢ LẬP CHO GIỐNG TRÌNH DUYỆT THẬT: phát tiếng xong thì bắn onstart.
+      // Bản cũ có speak() rỗng, không bắn sự kiện nào — giống hệt máy ĐANG CHẶN
+      // TIẾNG. Nay web chỉ trừ lượt nghe sau khi âm thanh thật sự kêu, nên stub rỗng
+      // làm phép thử "bấm loa 1 lần → còn 2 lượt" đỏ trong khi code đúng.
+      // `_CHAN_TIENG = true` để dựng lại đúng cảnh máy chặn tiếng.
+      win._CHAN_TIENG = false;
+      win.speechSynthesis = {
+        speaking: false, pending: false,
+        cancel() {},
+        speak(u) { if (!win._CHAN_TIENG && u && u.onstart) setTimeout(() => u.onstart(), 0); },
+        getVoices: () => [{ lang: "en-US", name: "Test" }]
+      };
       win.SpeechSynthesisUtterance = function () {};
       Object.defineProperty(win.navigator, "clipboard", { value: { writeText: () => Promise.resolve() }, configurable: true });
       win.HTMLElement.prototype.scrollIntoView = () => {};
@@ -850,7 +861,9 @@ HARD.unref && HARD.unref();
   await check("kho câu hỏi: mỗi TỪ có nút thêm câu, chèn sẵn **từ** vào ô dán", async () => {
     // Trước đây từ nằm ngay trước mắt nhưng muốn thêm câu phải cuộn lên và GÕ LẠI
     // tên nó — đúng kiểu "phải đi chỗ khác mới làm được việc đang nhìn".
-    if (!/themCauChoTu\('\$\{esc\(w\.term\)\}'\)/.test(A.src)) return "dòng TỪ chưa có nút thêm câu";
+    // ⚠️ Nút nay mang tên từ ở data-*, không nhồi vào chuỗi JavaScript nội tuyến
+    // (từ `can't` làm chết hẳn nút kiểu cũ — xem nutTheoDuLieu trong common.js).
+    if (!/data-them-cau="\$\{esc\(w\.term\)\}"/.test(A.src)) return "dòng TỪ chưa có nút thêm câu";
     const r = await A.win.eval(`(function(){
       const o = document.getElementById("bk-input");
       o.value = "Câu cũ đang gõ dở.";
@@ -1041,9 +1054,10 @@ HARD.unref && HARD.unref();
     // kiểm tra trên DOM thật của panel, không khớp chuỗi mã nguồn
     const nut = [...ad.querySelectorAll(".modal .dup-row button")];
     if (!nut.length) return "panel không có nút xoá nào";
-    const goi = nut.map(b => b.getAttribute("onclick") || "");
-    const coBoNay  = goi.some(g => /,\s*true\)/.test(g));
-    const coBoKhac = goi.some(g => /,\s*false\)/.test(g));
+    // ⚠️ Đọc data-* chứ không đọc onclick: nút nay mang dữ liệu ở thuộc tính, vì tên
+    // từ có dấu nháy (`can't`) làm chết hẳn nút kiểu onclick nội tuyến.
+    const coBoNay  = nut.some(b => b.dataset.xoaTrongBo === "1");
+    const coBoKhac = nut.some(b => b.dataset.xoaTrongBo === "0");
     // dòng của bộ đang mở phải được tô khác để không bấm nhầm
     const coDongHere = !!ad.querySelector(".modal .dup-row.here");
     return coBoNay && coBoKhac && coDongHere ? true
@@ -3555,8 +3569,40 @@ HARD.unref && HARD.unref();
     const t = sd.getElementById("play-left").textContent;
     return /còn 3 lượt/i.test(t) ? true : `đang ghi: "${t}"`;
   });
+  // ⚠️ Trừ lượt nghe nay là chuyện BẤT ĐỒNG BỘ: chỉ trừ SAU KHI trình duyệt báo đã
+  // bắt đầu đọc. Bấm rồi soi ngay lập tức là soi lúc chưa có gì xảy ra.
   sd.getElementById("btn-play").click();
-  check("học sinh: bấm loa 1 lần → còn 2 lượt", () => /còn 2 lượt/i.test(sd.getElementById("play-left").textContent));
+  await new Promise(r => setTimeout(r, 30));
+  await check("học sinh: bấm loa 1 lần → còn 2 lượt", () =>
+    /còn 2 lượt/i.test(sd.getElementById("play-left").textContent)
+      ? true : `đang ghi: "${sd.getElementById("play-left").textContent}"`);
+
+  await check("máy CHẶN TIẾNG: bấm loa không trừ lượt nào, và có lối ra bằng chữ", async () => {
+    // ⚠️ CHUYỆN THẬT CỦA EM, nhất là trên iPhone.
+    // Trình duyệt chặn phát tiếng khi chưa có thao tác người dùng. Bản cũ trừ lượt
+    // NGAY khi bấm rồi mới gọi phát tiếng: em bấm ba lần, không nghe được chữ nào,
+    // mà màn hình ghi "Đã hết lượt nghe — cố nhớ lại nhé!".
+    const truoc = sd.getElementById("play-left").textContent;
+    S.win._CHAN_TIENG = true;
+    try {
+      for (let i = 0; i < 3; i++) {
+        sd.getElementById("btn-play").click();
+        await new Promise(r => setTimeout(r, 1400));   // quá mốc chờ 1200ms trong speak()
+      }
+      const sau = sd.getElementById("play-left").textContent;
+      if (/hết lượt nghe/i.test(sau))
+        return "bấm 3 lần mà không nghe được gì vẫn bị báo HẾT LƯỢT";
+      if (!/chưa trừ lượt/i.test(sau))
+        return `không nói rõ là chưa trừ lượt: "${sau.slice(0, 70)}"`;
+      if (!sd.getElementById("btn-chu"))
+        return "không có lối ra nào — em kẹt luôn ở câu này";
+      // và nút loa KHÔNG được kẹt ở trạng thái mờ
+      if (sd.getElementById("btn-play").disabled)
+        return "nút loa kẹt mờ, em không bấm lại được";
+      if (sau === truoc) return "không nói gì cả — em không hiểu vì sao im lặng";
+      return true;
+    } finally { S.win._CHAN_TIENG = false; }
+  });
   check("học sinh: chấm 'ADAPT' viết hoa là đúng", () =>
     S.win.eval(`checkTyped("  ADAPT. ", { answer:"adapt", term:"adapt" })`) === true);
 
@@ -5068,10 +5114,103 @@ HARD.unref && HARD.unref();
     return thieu ? "có dòng thiếu thành phần" : true;
   });
   check("HS tiến độ: bấm vào từ đi thẳng tới chỗ ôn/bộ chứa nó", () => {
+    // ⚠️ BẤM THẬT rồi xem hàm có chạy không, đừng soi chuỗi onclick trong mã nguồn.
+    // Nút nay mang dữ liệu ở data-* (từ có dấu nháy như `can't` làm chết hẳn nút
+    // kiểu onclick — xem nutTheoDuLieu trong common.js), nên soi onclick là phép
+    // thử đỏ trong khi nút chạy tốt.
     const nut = sd.querySelector("#pg-body .w-row .wl-main");
     if (!nut) return "không có nút mở từ";
-    const g = nut.getAttribute("onclick") || "";
-    return /moTu\(/.test(g) ? true : `nút không gọi moTu: ${g.slice(0,40)}`;
+    const goc = S.win.moTu;
+    let goi = null;
+    try {
+      S.win.moTu = (...a) => { goi = a; };
+      nut.dispatchEvent(new S.win.Event("click", { bubbles: true, cancelable: true }));
+    } finally { S.win.moTu = goc; }
+    if (!goi) return "bấm vào dòng từ mà không mở gì cả";
+    if (!goi[1]) return "mở từ mà không nói rõ từ nào";
+    return true;
+  });
+  await check("từ ĐÃ NGHỈ hoặc đã thuộc hẳn thì KHÔNG mời em vào ôn", async () => {
+    // ⚠️ Nhãn "🔥 cần ôn" và nút "vào ôn ngay" phải hỏi ĐÚNG những gì engine hỏi.
+    // Bản cũ chỉ xét bậc + ngày hẹn, nên từ đã cho nghỉ (hoặc đã qua kiểm tra cuối
+    // bậc 5) mà tới hạn vẫn được mời vào ôn — em bấm vào thì engine không xếp từ đó
+    // vào buổi nào cả, em rơi vào màn hình chẳng có từ mình vừa bấm.
+    //
+    // ⚠️ DỰNG MÀN HÌNH THẬT rồi đọc. Bản đầu của phép thử này chép lại công thức
+    // canOn vào trong phép thử — bẻ hẳn code trên trang mà nó vẫn xanh. RỖNG.
+    const truoc = { w: DB.vocab_words.length, s: DB.srs_states.length };
+    try {
+      const hnay = ds(0);
+      DB.vocab_words.push(
+        { id: "wNghi", term: "zz_danghi", set_id: "set1", created_at: ds(-40) },
+        { id: "wXong", term: "zz_thuochan", set_id: "set1", created_at: ds(-40) },
+        { id: "wThuong", term: "zz_binhthuong", set_id: "set1", created_at: ds(-40) });
+      const nen = { student_id: "s1", correct_days: 3, lapses: 0, self_retired: false,
+                    next_review_date: hnay, last_result_date: null };
+      DB.srs_states.push(
+        { id: "sNghi", word_id: "wNghi", stage: 3, is_retired: true, ...nen },
+        { id: "sXong", word_id: "wXong", stage: 5, is_retired: false, hoan_tat_bac_5: ds(-10), ...nen },
+        { id: "sThuong", word_id: "wThuong", stage: 3, is_retired: false, ...nen });
+      await S.win.eval("showMyProgress()");
+      await new Promise(r => setTimeout(r, 200));
+      const dong = ten => [...sd.querySelectorAll("#pg-body .w-row")]
+        .find(x => (x.querySelector(".wl-term") || {}).textContent === ten);
+      const moiOn = ten => {
+        const d = dong(ten);
+        if (!d) return null;
+        const nut = d.querySelector(".wl-main");
+        return d.textContent.includes("cần ôn")
+            || /vào ôn từ này ngay/.test((nut && nut.getAttribute("title")) || "")
+            || (nut && nut.dataset.moTuOn === "1");
+      };
+      if (moiOn("zz_binhthuong") === null) return "không dựng được màn hình tiến độ — phép thử rỗng";
+      if (!moiOn("zz_binhthuong")) return "từ bình thường tới hạn lại KHÔNG được mời vào ôn";
+      if (moiOn("zz_danghi")) return "từ ĐÃ CHO NGHỈ vẫn được mời vào ôn";
+      if (moiOn("zz_thuochan")) return "từ đã qua kiểm tra cuối bậc 5 vẫn được mời vào ôn";
+      return true;
+    } finally {
+      DB.vocab_words.length = truoc.w; DB.srs_states.length = truoc.s;
+      await S.win.eval("showMyProgress()").catch(() => {});
+      await new Promise(r => setTimeout(r, 150));
+    }
+  });
+  check("từ có DẤU NHÁY (can't, teacher's) không làm chết nút", () => {
+    // ⚠️ CHUYỆN THẬT. Nút trước đây dựng bằng onclick nội tuyến có nhồi tên từ vào
+    // một chuỗi JavaScript. esc() là escape cho HTML — nó KHÔNG đổi dấu nháy đơn.
+    // Với từ `can't`, chuỗi ra là  speak('can't')  → JavaScript đọc tới 'can' là
+    // hết chuỗi, phần còn lại thành rác cú pháp. Nút CHẾT HẲN: em bấm mà không có
+    // gì xảy ra, không thông báo, không lỗi nào hiện lên. Và đúng những từ có dấu
+    // nháy lại là từ em cần nghe phát âm nhất.
+    const d = S.win.document;
+    const hop = d.createElement("div");
+    // dựng đúng cái nút mà trang vẽ ra cho một từ có dấu nháy
+    hop.innerHTML = `<button class="wl-doc" data-doc="${S.win.esc("can't")}">🔊</button>
+                     <button data-nghi="w9" data-nghi-ten="${S.win.esc("teacher's")}">nghỉ</button>`;
+    d.body.appendChild(hop);
+    const gocDoc = S.win.speak, gocNghi = S.win.selfRetireWord;
+    let daDoc = null, daNghi = null;
+    try {
+      S.win.speak = t => { daDoc = t; };
+      S.win.selfRetireWord = (id, t) => { daNghi = [id, t]; };
+      hop.querySelector("[data-doc]").dispatchEvent(new S.win.Event("click", { bubbles: true, cancelable: true }));
+      hop.querySelector("[data-nghi]").dispatchEvent(new S.win.Event("click", { bubbles: true, cancelable: true }));
+    } finally { S.win.speak = gocDoc; S.win.selfRetireWord = gocNghi; hop.remove(); }
+    if (daDoc === null) return "bấm nút loa của từ can't mà không có gì xảy ra — nút chết";
+    if (daDoc !== "can't") return `đọc sai từ: "${daDoc}"`;
+    if (!daNghi) return "bấm nút xin nghỉ của từ teacher's mà không có gì xảy ra";
+    if (daNghi[1] !== "teacher's") return `xin nghỉ nhầm từ: "${daNghi[1]}"`;
+    return true;
+  });
+  check("KHÔNG còn chỗ nào nhồi tên từ vào chuỗi JavaScript nội tuyến", () => {
+    // Vá từng chỗ là chữa ngọn: lần sau ai thêm một nút mới lại quên. Chốt luôn ở
+    // đây để không quay lại được.
+    const xau = [];
+    for (const [ten, f] of [["học sinh", "hoc-sinh.html"], ["thầy/cô", "admin.html"]]) {
+      const t = fs.readFileSync(path.join(APP, f), "utf8");
+      for (const m of t.matchAll(/on\w+="[^"]*'\$\{[^}]*\b(term|w\.t|r\.t)[^}]*\}'/g))
+        xau.push(`${ten}: ${m[0].slice(0, 60)}`);
+    }
+    return xau.length ? "còn chỗ nhồi tên từ vào chuỗi JS: " + xau[0] : true;
   });
   check("HS tiến độ: có nút đánh dấu 'đã thuộc' ngay tại dòng", () => {
     const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
