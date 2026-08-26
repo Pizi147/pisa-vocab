@@ -2689,7 +2689,13 @@
       });
       const changed = ups.filter(u => (classes.find(c => c.id === u.id)?.sort_order ?? -1) !== u.sort_order);
       if (!changed.length) return;
-      await runPooled(changed, u => sb.from("classes").update({ sort_order: u.sort_order }).eq("id", u.id));
+      // ⚠️ runPooled TRẢ VỀ mảng kết quả, mỗi cái có thể mang { error } — nó chỉ ném
+      // khi Promise bị reject. Vứt kết quả đi là kho chối mà PG vẫn thấy "Đã lưu";
+      // tải lại trang thì thứ tự nhảy về chỗ cũ, không hiểu vì sao. (Cùng lỗi đã sửa
+      // cho persistStudentOrder.)
+      const kq = await runPooled(changed, u => sb.from("classes").update({ sort_order: u.sort_order }).eq("id", u.id));
+      const hong = (kq || []).filter(x => x && x.error);
+      if (hong.length) return toast(`Chưa lưu được thứ tự ${hong.length}/${changed.length} lớp: ` + hong[0].error.message, true);
       changed.forEach(u => { const c = classes.find(x => x.id === u.id); if (c) c.sort_order = u.sort_order; });
       toast(`Đã lưu thứ tự lớp (${changed.length} thay đổi)`);
     }
@@ -3354,7 +3360,11 @@
         return st && ((st.group_id || null) !== u.group_id || (st.sort_order ?? -1) !== u.sort_order);
       });
       if (!changed.length) return;
-      await runPooled(changed, u => sb.from("vocab_sets").update({ group_id: u.group_id, sort_order: u.sort_order }).eq("id", u.id));
+      const kqS = await runPooled(changed, u => sb.from("vocab_sets").update({ group_id: u.group_id, sort_order: u.sort_order }).eq("id", u.id));
+      const hongS = (kqS || []).filter(x => x && x.error);
+      // Chỗ này KÉO BỘ SANG NHÓM KHÁC, không chỉ đổi thứ tự. Kho chối mà màn hình
+      // giữ nguyên vị trí mới là PG tưởng đã dọn xong thư mục.
+      if (hongS.length) return toast(`Chưa lưu được vị trí ${hongS.length}/${changed.length} bộ: ` + hongS[0].error.message, true);
       changed.forEach(u => { const st = sets.find(x => x.id === u.id); if (st) { st.group_id = u.group_id; st.sort_order = u.sort_order; } });
     }
     async function persistFolderOrder() {
@@ -3365,7 +3375,9 @@
       });
       const changed = ups.filter(u => (groups.find(g => g.id === u.id)?.sort_order ?? -1) !== u.sort_order);
       if (!changed.length) return;
-      await runPooled(changed, u => sb.from("vocab_set_groups").update({ sort_order: u.sort_order }).eq("id", u.id));
+      const kqG = await runPooled(changed, u => sb.from("vocab_set_groups").update({ sort_order: u.sort_order }).eq("id", u.id));
+      const hongG = (kqG || []).filter(x => x && x.error);
+      if (hongG.length) return toast(`Chưa lưu được thứ tự ${hongG.length}/${changed.length} nhóm: ` + hongG[0].error.message, true);
       changed.forEach(u => { const g = groups.find(x => x.id === u.id); if (g) g.sort_order = u.sort_order; });
       toast(`Đã lưu thứ tự nhóm (${changed.length} thay đổi)`);
     }
@@ -3401,7 +3413,15 @@
         `<option value="">— ${cid ? "HS trong lớp này" : "HS chưa xếp lớp"} —</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username || "")})</option>`).join("");
     }
-    async function qaPublish(setId, pub) { await sb.from("vocab_sets").update({ is_published: pub }).eq("id", setId); await loadSets(); quickAssign(setId); }
+    async function qaPublish(setId, pub) {
+      // Nút này quyết định EM CÓ NHÌN THẤY BỘ HAY KHÔNG. Kho chối mà màn hình vẫn
+      // lật sang trạng thái mới là PG tưởng đã mở bộ cho cả lớp, còn các em thì
+      // không thấy gì — và chẳng ai biết cho tới khi có em hỏi.
+      const { error } = await sb.from("vocab_sets").update({ is_published: pub }).eq("id", setId);
+      if (error) return toast((pub ? "Chưa mở được bộ: " : "Chưa giới hạn được bộ: ") + error.message, true);
+      toast(pub ? "Đã mở bộ cho mọi em" : "Đã giới hạn bộ (chỉ em được gán mới thấy)");
+      await loadSets(); quickAssign(setId);
+    }
     async function qaAdd(setId) {
       const classId = document.getElementById("qa-class").value;
       const studentId = document.getElementById("qa-student").value;
@@ -3409,8 +3429,12 @@
       if (!classId && !studentId) return toast("Chọn lớp hoặc học sinh", true);
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: setId, class_id: classId || null, student_id: studentId ? studentId : null, deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Đã gán cho đối tượng này rồi" : error.message, true);
-      await sb.from("vocab_sets").update({ is_published: false }).eq("id", setId);
-      toast("Đã gán"); await loadSets(); quickAssign(setId);
+      // ⚠️ Lệnh ghi THỨ HAI. Gán bộ cho một lớp thì phải giới hạn bộ lại, không thì
+      // cả trường vẫn thấy nó. Bản cũ bỏ qua lỗi ở đây rồi vẫn báo "Đã gán".
+      const { error: e2 } = await sb.from("vocab_sets").update({ is_published: false }).eq("id", setId);
+      if (e2) toast("Đã gán, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: " + e2.message, true);
+      else toast("Đã gán");
+      await loadSets(); quickAssign(setId);
     }
     async function qaRemove(asgId, setId) {
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", asgId);
@@ -3522,8 +3546,11 @@
       const title = document.getElementById("set-title").value.trim();
       if (!title) return toast("Nhập tên bộ", true);
       const gid = document.getElementById("set-group").value || null;
-      await sb.from("vocab_sets").insert({ title, description: document.getElementById("set-desc").value.trim() || null,
+      const { error } = await sb.from("vocab_sets").insert({ title, description: document.getElementById("set-desc").value.trim() || null,
         group_id: gid, is_published: false, sort_order: nextSortOrder(sets, s => (s.group_id || null) === gid) });
+      // Kho chối mà vẫn đóng cửa sổ + xoá ô nhập là PG mất luôn cái tên vừa gõ, và
+      // tin là bộ đã có. Giữ nguyên ô nhập để bấm lại được ngay.
+      if (error) return toast("Chưa tạo được bộ: " + error.message, true);
       document.getElementById("set-title").value = ""; document.getElementById("set-desc").value = "";
       closeModal(); toast("Đã tạo bộ (đang giới hạn — mở bộ để thêm từ & gán)"); loadSets();
     }
@@ -4561,12 +4588,12 @@
       const cu = await fetchAllStrict(() => sb.from("word_senses")
         .select("id,definition,part_of_speech").eq("word_id", id).order("sort_order").order("id"));
       const boDi = (cu || []).filter(c => !giu.has(String(c.id)));
-      if (!boDi.length) return "tiep";
+      if (!boDi.length) return { hanh: "tiep" };
       const maBo = boDi.map(c => String(c.id));
       const cauDinh = await docTheoLo(maBo, lo => sb.from("questions")
         .select("id,sense_id,is_active").in("sense_id", lo).order("id"),
         "Không kiểm được câu hỏi đang gắn vào nghĩa sắp xoá");
-      if (!cauDinh.length) return "tiep";        // không câu nào dính, xoá thoải mái
+      if (!cauDinh.length) return { hanh: "tiep" };   // không câu nào dính, xoá thoải mái
 
       const ten = boDi.map(c => (c.part_of_speech ? `(${esc(c.part_of_speech)}) ` : "")
                                 + esc(c.definition || "(không có lời)")).join(" · ");
@@ -4585,23 +4612,21 @@
           { value: "huy", label: "↩️ Quay lại, đừng xoá nghĩa", note: "Không lưu gì cả." }
         ]
       });
-      if (!chon || chon === "huy") return "huy";
+      if (!chon || chon === "huy") return { hanh: "huy" };
 
-      // ⚠️ Xử lý câu TRƯỚC KHI xoá nghĩa. Xoá trước là on-delete-set-null đã cắt
-      // liên kết, không còn tra được câu nào thuộc nghĩa nào nữa.
+      // ⚠️ CHỈ QUYẾT ĐỊNH, TUYỆT ĐỐI KHÔNG GHI GÌ Ở ĐÂY.
+      //
+      // Bản cũ ghi ngay tại chỗ: chuyển (hoặc tắt) mấy câu đó xuống kho, RỒI mới
+      // quay ra lưu từ + nghĩa ở lệnh ghi thứ hai. Rớt mạng đúng giữa hai lệnh là
+      // hỏng dữ liệu THẬT: mấy câu đã bị chuyển sang nghĩa khác trong khi nghĩa cũ
+      // VẪN CÒN. Từ nay em học nghĩa này nhưng nhận câu của nghĩa kia. Không có
+      // cách nào tự phát hiện, và cũng không có nút hoàn tác.
+      //
+      // Nay chỉ trả về KẾ HOẠCH. Chỗ lưu gộp mọi thứ vào một lượt ghi duy nhất.
       const ids = cauDinh.map(q => q.id);
-      if (chon === "chuyen") {
-        for (const lo of chiaLo(ids)) {
-          const { error } = await sb.from("questions").update({ sense_id: conLai[0].id }).in("id", lo);
-          if (error) { toast("Chưa chuyển được câu sang nghĩa khác: " + error.message, true); return "huy"; }
-        }
-      } else {
-        for (const lo of chiaLo(ids)) {
-          const { error } = await sb.from("questions").update({ is_active: false }).in("id", lo);
-          if (error) { toast("Chưa tắt được các câu đó: " + error.message, true); return "huy"; }
-        }
-      }
-      return "tiep";
+      return chon === "chuyen"
+        ? { hanh: "tiep", cauChuyen: ids, senseMoi: conLai[0].id }
+        : { hanh: "tiep", cauTat: ids };
     }
 
     async function saveEditWord(id) {
@@ -4610,8 +4635,9 @@
       if (!term || !senses.length) return toast("Cần từ + ít nhất 1 nghĩa", true);
       const phonetic = document.getElementById("ew-phonetic").value.trim() || null;
       try {
-        if (await hoiTruocKhiXoaNghia(id, senses) === "huy") return;
-        const matLienKet = await luuTuNguyenKhoi(id, term, phonetic, senses);
+        const keHoach = await hoiTruocKhiXoaNghia(id, senses);
+        if (keHoach.hanh === "huy") return;
+        const matLienKet = await luuTuNguyenKhoi(id, term, phonetic, senses, keHoach);
         closeModal();
         toast(matLienKet
           ? `Đã lưu · ${matLienKet} câu hỏi mất liên kết nghĩa vì nghĩa đó đã bị xoá`
@@ -4625,20 +4651,57 @@
 
     // null = chưa biết máy chủ đã chạy V14 chưa · false = chưa chạy, dùng cách cũ
     let _coHamLuuTu = null;
-    async function luuTuNguyenKhoi(id, term, phonetic, senses) {
+    // null = chưa biết kho đã chạy V17 chưa · false = chưa chạy, dùng đường lui
+    let _coHamLuuTuV17 = null;
+    const laChuaCoHam = e => e.code === "PGRST202"
+      || /Could not find the function|does not exist/i.test(e.message || "");
+
+    async function luuTuNguyenKhoi(id, term, phonetic, senses, keHoach) {
+      const nghiaGui = senses.map(s2 => ({
+        id: s2.id || null, pos: s2.pos || "", def: s2.def,
+        ex: s2.ex || "",
+        syn: String(s2.syn || "").split(",").map(x => x.trim()).filter(Boolean)
+      }));
+      const kh = keHoach || {};
+      const coViecCau = (kh.cauChuyen || []).length || (kh.cauTat || []).length;
+
+      // ---- ĐƯỜNG CHÍNH: V17 gộp CẢ xử lý câu LẪN lưu từ vào MỘT giao dịch ----
+      // Xong hết, hoặc không có gì xảy ra. Đây là chốt duy nhất chặn được cảnh
+      // "câu đã chuyển sang nghĩa khác mà nghĩa cũ vẫn còn".
+      if (_coHamLuuTuV17 !== false) {
+        const { data, error } = await sb.rpc("luu_tu_va_nghia_v17", {
+          p_word: id, p_term: term, p_phonetic: phonetic, p_senses: nghiaGui,
+          p_cau_chuyen: (kh.cauChuyen || []).length ? kh.cauChuyen : null,
+          p_sense_moi: kh.senseMoi || null,
+          p_cau_tat: (kh.cauTat || []).length ? kh.cauTat : null
+        });
+        if (!error) { _coHamLuuTuV17 = true; return Number(data?.mat_lien_ket) || 0; }
+        if (!laChuaCoHam(error)) throw new Error(error.message);
+        if (_coHamLuuTuV17 === null)
+          console.warn("Chưa chạy V17 — đang lưu từ theo cách cũ (hai lệnh ghi rời "
+            + "nhau; rớt mạng giữa chừng có thể chuyển câu sang nghĩa khác mà nghĩa "
+            + "cũ vẫn còn).");
+        _coHamLuuTuV17 = false;
+      }
+
+      // ---- ĐƯỜNG LUI: kho chưa chạy V17 ----
+      // Phải tự xử lý câu trước, đúng như bản cũ. KHÔNG nguyên khối được — nên nói
+      // thẳng ra cho PG biết thay vì im lặng.
+      if (coViecCau) {
+        const ids = kh.cauChuyen || kh.cauTat;
+        const doi = kh.cauChuyen ? { sense_id: kh.senseMoi } : { is_active: false };
+        for (const lo of chiaLo(ids)) {
+          const { error } = await sb.from("questions").update(doi).in("id", lo);
+          if (error) throw new Error((kh.cauChuyen ? "Chưa chuyển được câu sang nghĩa khác: "
+                                                  : "Chưa tắt được các câu đó: ") + error.message);
+        }
+      }
       if (_coHamLuuTu !== false) {
         const { data, error } = await sb.rpc("luu_tu_va_nghia", {
-          p_word: id, p_term: term, p_phonetic: phonetic,
-          p_senses: senses.map(s2 => ({
-            id: s2.id || null, pos: s2.pos || "", def: s2.def,
-            ex: s2.ex || "",
-            syn: String(s2.syn || "").split(",").map(x => x.trim()).filter(Boolean)
-          }))
+          p_word: id, p_term: term, p_phonetic: phonetic, p_senses: nghiaGui
         });
         if (!error) { _coHamLuuTu = true; return Number(data?.mat_lien_ket) || 0; }
-        const chuaCo = error.code === "PGRST202"
-          || /Could not find the function|does not exist/i.test(error.message || "");
-        if (!chuaCo) throw new Error(error.message);
+        if (!laChuaCoHam(error)) throw new Error(error.message);
         if (_coHamLuuTu === null)
           console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — đang lưu từ theo "
             + "cách cũ (từng bước riêng lẻ, rớt mạng giữa chừng sẽ lưu được một nửa).");
@@ -5015,7 +5078,7 @@
             <a href="#" onclick="moPanelCauHoi('${q.id}','${w.id}');return false" title="Ai đang sai câu này?">👥</a>
             <a href="#" onclick="lamThuCau('${q.id}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">▶️</a>
             <a href="#" onclick="bankEditQ('${q.id}');return false" title="Sửa câu này">✏️</a>
-            <a href="#" onclick="event.stopPropagation();sb.from('questions').update({is_active:${!q.is_active}}).eq('id','${q.id}').then(bankRender);return false" title="${q.is_active ? "Tạm tắt" : "Bật lại"}">${q.is_active ? "⏸" : "▶"}</a>
+            <a href="#" data-bat-tat="${q.id}" data-bat="${q.is_active ? 0 : 1}" title="${q.is_active ? "Tạm tắt" : "Bật lại"}">${q.is_active ? "⏸" : "▶"}</a>
             <a href="#" style="color:var(--red)" onclick="delBankQ('${q.id}');return false" title="Xóa câu này">🗑️</a>
           </div>`).join("") || "<p class='muted'>Chưa có câu nào — dán câu ở khung trên.</p>";
         const wq = (w.questions || []).length;
@@ -5035,6 +5098,28 @@
           <div style="margin-top:10px">${qRows}</div></details>`;
       }).join("") || "<p class='muted'>Bộ này chưa có từ.</p>";
       restoreOpen(container, bankSnap);
+      // ⚠️ GẮN BẰNG addEventListener, KHÔNG dùng onclick nội tuyến.
+      //
+      // Bản cũ nhét thẳng lệnh ghi vào onclick rồi `.then(bankRender)` — không bắt
+      // lỗi lần nào. Kho chối là dấu ⏸/▶ vẫn lật, PG tưởng đã tắt câu hỏi hỏng mà
+      // các em vẫn nhận đúng câu đó.
+      //
+      // Và dùng data-* thì mã câu hỏi KHÔNG còn bị nhồi vào một chuỗi JavaScript —
+      // đó là cách duy nhất an toàn với những nội dung có dấu nháy.
+      container.querySelectorAll("[data-bat-tat]").forEach(a => {
+        a.addEventListener("click", async ev => {
+          ev.stopPropagation(); ev.preventDefault();
+          if (a.dataset.dangLuu) return;          // chặn bấm hai lần
+          a.dataset.dangLuu = "1";
+          const bat = a.dataset.bat === "1";
+          const { error } = await sb.from("questions")
+            .update({ is_active: bat }).eq("id", a.dataset.batTat);
+          delete a.dataset.dangLuu;
+          if (error) return toast((bat ? "Chưa bật lại được câu: " : "Chưa tắt được câu: ") + error.message, true);
+          toast(bat ? "Đã bật lại câu" : "Đã tạm tắt câu");
+          bankRender();
+        });
+      });
     }
 
     // ---- chọn nhiều câu / xóa / sửa hàng loạt ----
@@ -5106,14 +5191,43 @@
     const RE_DANH_DAU = /\*\*(.+?)\*\*(\((\w+)\.?\)|#(\d+))?/g;
     const boNhanNghia = line => line.replace(/\*\*(.+?)\*\*(\(\w+\.?\)|#\d+)?/g, "$1");
 
+    // ------------------------------------------------------------------
+    // HÀNG RÀO: TỪ ĐÁNH DẤU PHẢI ĐÚNG LÀ TỪ ĐANG SOẠN  (PG chốt 26/08/2026)
+    // ------------------------------------------------------------------
+    // ⚠️ CHUYỆN THẬT. Thầy/cô soạn câu cho từ `adapt`, gõ nhanh rồi đánh dấu nhầm
+    // `**adopt**`. Câu đó vẫn lưu được, và từ đó về sau em học `adapt` nhưng mọi câu
+    // đều hỏi `adopt`. Em trả lời đúng theo câu thì bị chấm sai, trả lời theo từ
+    // mình học thì cũng sai. Không ai nhìn ra vì hai từ trông gần giống nhau.
+    //
+    // ⚠️ VẪN PHẢI CHO DẠNG CHIA. Câu thật hiếm khi dùng nguyên dạng gốc:
+    // "She **adapted** quickly" là câu ĐÚNG cho từ `adapt`. Nên dùng lại đúng
+    // wordsMatch của engine — nó biết dạng chia và dạng gốc, và KHÔNG so khớp gần
+    // đúng, nên `adapt` với `adopt` vẫn là hai từ khác nhau.
+    //
+    // Chuẩn hoá thêm dấu nháy cong và gạch nối lạ: PG hay dán câu từ Word, ở đó
+    // `don't` biến thành `don’t` — cùng một từ mà so chuỗi thì khác nhau.
+    const chuanTuSoSanh = s => String(s || "")
+      .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")     // mọi kiểu nháy đơn về '
+      .replace(/[\u2010-\u2015\u2212]/g, "-")           // mọi kiểu gạch nối về -
+      .replace(/\s+/g, " ").trim().toLowerCase();
+    function danhDauDungTu(marked, term) {
+      const a = chuanTuSoSanh(marked), b = chuanTuSoSanh(term);
+      if (!a || !b) return false;
+      if (a === b) return true;
+      return wordsMatch(a, b);
+    }
+
     async function saveEditQ(id) {
       const line = document.getElementById("eq-line").value.trim();
       const kind = "cloze_mc";
       const marks = [...line.matchAll(RE_DANH_DAU)];
       if (marks.length !== 1) return toast("Câu cần đúng 1 từ được bọc trong **...**", true);
       const sentence = boNhanNghia(line);
-      // ⚠️ Kiểm .error rồi mới đóng cửa sổ. Bỏ qua là PG sửa xong một câu sai, thấy
-      // "Đã lưu câu", đóng lại — mà kho vẫn giữ câu cũ, em vẫn gặp câu sai ấy.
+      // ⚠️ TỪ ĐÁNH DẤU PHẢI ĐÚNG LÀ TỪ CỦA CÂU NÀY. Xem chú thích ở danhDauDungTu.
+      const wCua = bankWords.find(x => (x.questions || []).some(q => q.id === id));
+      if (wCua && !danhDauDungTu(marks[0][1], wCua.term))
+        return toast(`Câu này là của từ “${wCua.term}”, nhưng đang đánh dấu “${marks[0][1]}”. `
+          + "Sửa lại cho khớp rồi lưu.", true);
       const { error } = await sb.from("questions").update({ kind, content: { sentence, answer: marks[0][1], raw: line } }).eq("id", id);
       if (error) return toast("Chưa lưu được câu: " + error.message, true);
       closeModal(); toast("Đã lưu câu"); bankRender();
@@ -5768,6 +5882,11 @@
         let w = chosen ? bankWords.find(x => x.id === chosen)
               : bankWords.find(x => x.term.toLowerCase() === marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term));
         if (!w) { fail("❓ Chưa gán được từ — chọn từ ở ô bên"); continue; }
+        // ⚠️ Chọn tay ở ô bên cũng phải khớp. Trước đây chỉ cần CHỌN là lưu tuốt:
+        // chọn từ `adapt` rồi dán câu đánh dấu `**adopt**` là câu sai vào thẳng kho.
+        if (!danhDauDungTu(marked, w.term)) {
+          fail(`✖ Đánh dấu “${marked}” nhưng từ là “${w.term}”`); continue;
+        }
         const khoaCau = w.id + "|" + chuoiKhoa(sentence);
         // Câu đã có trong kho thì đánh dấu XONG chứ không đánh dấu LỖI: ở lần bấm
         // thứ hai sau khi mạng rớt, chính những dòng này là phần đã lưu được.

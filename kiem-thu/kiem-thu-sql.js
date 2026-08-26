@@ -491,6 +491,91 @@ try {
     delete from vocab_sets where title = 'KT V17 bo';`]);
 } catch (e) { bao("cột hoan_tat_bac_5 ghi được ngày hoàn tất", false, e.stderr || e.stdout || e.message); }
 
+// ---- SỬA TỪ VÀ NGHĨA PHẢI NGUYÊN KHỐI ----
+// ⚠️ Chỉ đo được ở đây, không đo được bằng kho giả: cả điểm của nó là GIAO DỊCH
+// của Postgres. Cảnh thật: từ "bank" có nghĩa (1) ngân hàng và (2) bờ sông, nghĩa
+// (2) có câu hỏi gắn vào. Thầy/cô xoá nghĩa (2) và chọn "chuyển câu sang nghĩa (1)".
+// Rớt mạng giữa chừng mà không nguyên khối là câu đã chuyển sang nghĩa (1) trong
+// khi nghĩa (2) VẪN CÒN — em học nghĩa này nhưng nhận câu của nghĩa kia.
+try {
+  const dung = () => psql(["-d", "pisa", "-q", "-c", `
+    delete from questions where id = '17171717-0000-0000-0000-0000000000e1'::uuid;
+    delete from word_senses where word_id = '17171717-0000-0000-0000-0000000000b1';
+    delete from vocab_words where id = '17171717-0000-0000-0000-0000000000b1';
+    insert into vocab_sets (id, title) values ('17171717-0000-0000-0000-000000000002', 'KT V17 nguyen khoi')
+      on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term)
+      values ('17171717-0000-0000-0000-0000000000b1', '17171717-0000-0000-0000-000000000002', 'bank');
+    insert into word_senses (id, word_id, part_of_speech, definition, sort_order) values
+      ('17171717-0000-0000-0000-0000000000f1', '17171717-0000-0000-0000-0000000000b1', 'noun', 'ngan hang', 0),
+      ('17171717-0000-0000-0000-0000000000f2', '17171717-0000-0000-0000-0000000000b1', 'noun', 'bo song', 1);
+    insert into questions (id, word_id, sense_id, kind, content, is_active)
+      values ('17171717-0000-0000-0000-0000000000e1', '17171717-0000-0000-0000-0000000000b1',
+              '17171717-0000-0000-0000-0000000000f2', 'cloze_mc', '{}'::jsonb, true);`]);
+  const nghiaCua = () => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select coalesce(sense_id::text, '(rỗng)') from questions
+      where id = '17171717-0000-0000-0000-0000000000e1'`]).trim();
+  const conNghia = () => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from word_senses where id = '17171717-0000-0000-0000-0000000000f2'`]).trim();
+
+  // (1) LƯU HỎNG NỬA CHỪNG → câu KHÔNG được chuyển đi đâu cả
+  dung();
+  let noLoi = false;
+  try {
+    // p_term rỗng làm bước lưu từ hỏng — đúng cảnh "rớt mạng ở bước hai"
+    psql(["-d", "pisa", "-q", "-c", `
+      select luu_tu_va_nghia_v17(
+        '17171717-0000-0000-0000-0000000000b1', null, null,
+        '[{"id":"17171717-0000-0000-0000-0000000000f1","pos":"noun","def":"ngan hang","ex":"","syn":[]}]'::jsonb,
+        array['17171717-0000-0000-0000-0000000000e1']::uuid[],
+        '17171717-0000-0000-0000-0000000000f1'::uuid, null)`]);
+  } catch { noLoi = true; }
+  bao("lưu từ hỏng nửa chừng thì hàm BÁO LỖI, không lặng lẽ làm một nửa", noLoi,
+      "chạy trót lọt dù tên từ rỗng");
+  bao("lưu hỏng thì câu KHÔNG bị chuyển sang nghĩa khác (nguyên khối)",
+      nghiaCua() === "17171717-0000-0000-0000-0000000000f2",
+      `câu đã bị chuyển sang ${nghiaCua()} trong khi nghĩa cũ vẫn còn — em học nghĩa này nhận câu nghĩa kia`);
+  bao("lưu hỏng thì nghĩa cũ vẫn còn nguyên", conNghia() === "1", "nghĩa đã bị xoá dù lệnh lưu hỏng");
+
+  // (2) LƯU ĐƯỢC → câu chuyển sang nghĩa mới VÀ nghĩa cũ bị xoá, cùng một lượt
+  dung();
+  psql(["-d", "pisa", "-q", "-c", `
+    select luu_tu_va_nghia_v17(
+      '17171717-0000-0000-0000-0000000000b1', 'bank', null,
+      '[{"id":"17171717-0000-0000-0000-0000000000f1","pos":"noun","def":"ngan hang","ex":"","syn":[]}]'::jsonb,
+      array['17171717-0000-0000-0000-0000000000e1']::uuid[],
+      '17171717-0000-0000-0000-0000000000f1'::uuid, null)`]);
+  bao("lưu được thì câu sang đúng nghĩa còn lại",
+      nghiaCua() === "17171717-0000-0000-0000-0000000000f1", "câu đang ở " + nghiaCua());
+  bao("lưu được thì nghĩa bị bỏ đã xoá hẳn", conNghia() === "0", "nghĩa vẫn còn");
+
+  // (3) không cho vừa chuyển vừa tắt trong một lượt
+  // ⚠️ PHẢI truyền danh sách nghĩa HỢP LỆ. Bản đầu truyền '[]' cho nhanh — lúc đó
+  // hàm vẫn ném lỗi, nhưng vì danh sách nghĩa rỗng chứ không phải vì cái chốt đang
+  // đo. Gỡ hẳn chốt đi mà phép thử vẫn xanh: RỖNG. Đã đo thật.
+  dung();
+  let chan = false;
+  try {
+    psql(["-d", "pisa", "-q", "-c", `
+      select luu_tu_va_nghia_v17(
+        '17171717-0000-0000-0000-0000000000b1', 'bank', null,
+        '[{"id":"17171717-0000-0000-0000-0000000000f1","pos":"noun","def":"ngan hang","ex":"","syn":[]}]'::jsonb,
+        array['17171717-0000-0000-0000-0000000000e1']::uuid[],
+        '17171717-0000-0000-0000-0000000000f1'::uuid,
+        array['17171717-0000-0000-0000-0000000000e1']::uuid[])`]);
+  } catch { chan = true; }
+  bao("không cho vừa CHUYỂN vừa TẮT cùng một câu trong một lượt", chan,
+      "nhận cả hai — không ai đọc nổi chuyện gì đã xảy ra với câu nào");
+
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from questions where word_id = '17171717-0000-0000-0000-0000000000b1';
+    delete from word_senses where word_id = '17171717-0000-0000-0000-0000000000b1';
+    delete from vocab_words where id = '17171717-0000-0000-0000-0000000000b1';
+    delete from vocab_sets where id = '17171717-0000-0000-0000-000000000002';`]);
+} catch (e) {
+  bao("sửa từ và nghĩa phải nguyên khối", false, e.stderr || e.stdout || e.message);
+}
+
 // ---- V17 TỪ CHỐI cài khi kho chưa đủ V16 ----
 // ⚠️ PHẢI SOI LỜI BÁO LỖI, không chỉ soi "có lỗi hay không".
 // Bản đầu của phép thử này chạy V17 lên một kho TRỐNG rồi thấy có lỗi là kêu đạt.

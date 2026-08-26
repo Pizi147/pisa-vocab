@@ -1452,6 +1452,66 @@ phép thử riêng canh chuyện đó.
 **UTC**, lệch một ngày trong khoảng 17h-24h UTC. Kho có sẵn phép thử canh chuyện này
 và nó đỏ ngay. Luôn dùng `ds(0)` (phía Node) hoặc `todayStr()` (trong web).
 
+### 6a-3quindecies. ĐỢT 3 — TOÀN VẸN NỘI DUNG Ở TRANG THẦY/CÔ (26/08/2026)
+
+**1. Bảy chỗ báo "đã lưu" trong khi kho chối.**
+
+`persistClassOrder` · `persistSetOrder` · `persistFolderOrder` · `qaPublish` · `qaAdd`
+(lệnh ghi THỨ HAI) · `addSet` · nút bật/tắt câu hỏi · `cancelRound`.
+
+Hai kiểu bỏ sót:
+- `runPooled` **trả về mảng kết quả**, mỗi cái có thể mang `{error}` — nó chỉ ném khi
+  Promise bị reject. Vứt mảng đó đi là kho chối mà màn hình vẫn báo "Đã lưu".
+- Lệnh ghi thứ hai trong cùng một hàm không ai kiểm (`qaAdd` gán bộ xong quên giới hạn
+  lại bộ → cả trường vẫn thấy bộ đó).
+
+Nút bật/tắt câu hỏi trước đây là `onclick` nội tuyến gọi thẳng
+`sb.from(...).update(...).then(bankRender)` — không bắt lỗi lần nào. Nay dùng
+`data-*` + `addEventListener`, có kiểm lỗi và khoá chống bấm hai lần.
+
+**2. Câu hỏi đánh dấu nhầm từ khác.**
+
+Thầy/cô soạn câu cho `adapt`, gõ nhanh rồi đánh dấu `**adopt**`. Câu đó vẫn lưu được,
+và từ đó em học `adapt` nhưng mọi câu đều hỏi `adopt`. Trả lời theo câu thì bị chấm
+sai, trả lời theo từ mình học cũng sai. Không ai nhìn ra vì hai từ trông gần giống.
+
+Hàng rào `danhDauDungTu`: dùng lại **đúng `wordsMatch` của engine** nên
+- **vẫn nhận dạng chia** — "She **adapted** quickly" là câu ĐÚNG cho từ `adapt`;
+- **không so khớp gần đúng** — `adapt` với `adopt` vẫn là hai từ khác nhau.
+
+Chuẩn hoá thêm dấu nháy cong và gạch nối lạ: PG hay dán câu từ Word, ở đó `don't`
+thành `don’t`.
+
+**3. Sửa từ và nghĩa chưa nguyên khối — lỗi HỎNG DỮ LIỆU.**
+
+Từ "bank" có nghĩa (1) ngân hàng và (2) bờ sông; nghĩa (2) có 8 câu gắn vào. Thầy/cô
+xoá nghĩa (2), web hỏi "8 câu này làm gì?", chọn "chuyển sang nghĩa (1)".
+
+Web làm **hai bước rời nhau**: chuyển 8 câu (ghi lần 1) → lưu từ + nghĩa (ghi lần 2).
+Rớt mạng đúng giữa hai bước là 8 câu đã sang nghĩa "ngân hàng" trong khi nghĩa "bờ
+sông" **vẫn còn**. Em học nghĩa này nhận câu của nghĩa kia. Không tự phát hiện được,
+không có nút hoàn tác.
+
+Sửa hai lớp:
+- `hoiTruocKhiXoaNghia` **chỉ trả về KẾ HOẠCH**, không ghi gì:
+  `{ hanh, cauChuyen, senseMoi, cauTat }`.
+- V17 thêm `luu_tu_va_nghia_v17` gộp cả hai bước vào **một giao dịch**. Nó **gọi lại**
+  `luu_tu_va_nghia` (V14) chứ không chép thân hàm — chép lại là hai bản luật sống song
+  song, sớm muộn cũng lệch ở đúng chỗ quyết định nghĩa nào còn sống.
+- Kho chưa chạy V17 thì tự lùi về đường cũ (hai lệnh) và **nói ra** ở console.
+
+**Bốn phép thử của chính tôi từng RỖNG hoặc làm hỏng phép thử khác, đã đo ra rồi sửa:**
+
+| Chuyện | Hậu quả |
+|---|---|
+| Phép thử "cấm vừa chuyển vừa tắt" truyền danh sách nghĩa rỗng | Hàm ném lỗi vì **danh sách rỗng**, không phải vì cái chốt đang đo — gỡ hẳn chốt vẫn xanh |
+| Phép thử dựng `#cls-cards` giả rồi không dọn | Hai phép thử sau đọc nhầm và đỏ oan |
+| Phép thử chạy luồng lưu thật trong kho giả dùng chung | Xoá nghĩa d4 → **tám** phép thử sau đổ theo |
+| Phép thử đặt `_coHamLuuTuV17 = true` rồi không trả lại | Mọi phép thử sau đi nhánh khác hẳn |
+
+Bài học: **phép thử nào đụng vào dữ liệu giả dùng chung thì phải chụp lại và trả về
+nguyên trạng trong `finally`** — kể cả cờ dò hàm trong trang.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.
