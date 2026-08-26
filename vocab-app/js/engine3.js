@@ -1126,16 +1126,17 @@ function buildChoiceItem(w, mode, allWords) {
     const sentence = c.sentence || "";
     const ans = String(c.answer || "");
     if (!ans) return null;
-    // ⚠️ GỢI Ý ĐẾM THEO ĐÚNG DẠNG CHIA TRONG CÂU (PG chốt 21/08/2026).
+    // ⚠️ GỢI Ý ĐẾM THEO ĐÚNG DẠNG CHIA TRONG CÂU.
     //
-    // Trước đây đếm theo TỪ GỐC, vì lúc đó gõ "attack" cho chỗ trống cần
-    // "attacked" vẫn được tính đúng. Nay luật là phải viết đúng chính tả, đủ chữ
-    // — nên gợi ý "6 chữ cái" trong khi đáp án có 8 chữ là đánh lừa em.
+    // Từ 26/08/2026 em gõ dạng gốc cũng được tính đúng (xem checkTyped). Nhưng gợi
+    // ý vẫn đếm theo dạng chia mà CÂU ĐANG CẦN, vì đó là đáp án khớp chỗ trống —
+    // gợi ý phải chỉ về câu trả lời đẹp nhất, không phải về đáp án dễ nhất.
     const de = cheChoTrong(sentence, ans);
     if (!de) return null;                 // không che được → đề sẽ lộ đáp án
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
              prompt: de,
-             // Chỉ nhận ĐÚNG dạng chia mà câu đang cần, không nhận từ gốc.
+             // dapAn chỉ ghi dạng chia mà câu cần; việc "gõ dạng gốc cũng đúng"
+             // nằm ở MỘT CHỖ DUY NHẤT là checkTyped, không rải ra từng dạng bài.
              answer: ans, dapAn: [ans], hint: ans.length, first: ans[0] };
   }
 
@@ -1203,7 +1204,31 @@ function checkTyped(input, item) {
   const nhan = (item.dapAn && item.dapAn.length ? item.dapAn
                 : [item.answer, item.term, ...(item.alt || [])])
     .filter(Boolean).map(chuanChinhTa);
-  return nhan.includes(a);
+  if (nhan.includes(a)) return true;
+
+  // ============================================================
+  // DẠNG CHIA KHÔNG TÍNH LÀ SAI  (PG chốt 26/08/2026)
+  // ============================================================
+  // ⚠️ ĐẢO LẠI luật chốt 21/08. Lần trước đòi gõ ĐÚNG dạng chia mà câu đang cần:
+  // chỗ trống cần "attacked" mà em gõ "attack" là chấm SAI. PG nay chốt lại:
+  //
+  //   "phải gõ đúng chính tả 100%, chỉ là không cần đúng dạng _ed hay _ing —
+  //    gõ đúng từ gốc là được"
+  //
+  // Đây là bài học TỪ VỰNG, không phải bài chia động từ. Em nhớ mặt chữ của từ là
+  // đạt mục đích; bắt đúng cả thì quá khứ là chấm sang một môn khác.
+  //
+  // ⚠️ VẪN PHẢI ĐÚNG CHÍNH TẢ. Dùng lại ĐÚNG wordsMatch của engine — cùng cái đang
+  // canh việc gắn câu vào từ và chặn câu đánh dấu nhầm từ. Nó chỉ nhận dạng chia và
+  // dạng gốc, KHÔNG so khớp gần đúng:
+  //
+  //   nhận:    attack ↔ attacked · corner ↔ corners · cover ↔ covered
+  //   từ chối: corner ✗ corn · cover ✗ cove · adapt ✗ adopt · adapt ✗ adapter
+  //            can't ✗ cant · teacher ✗ teach
+  //
+  // Sáu cặp "từ chối" ở trên chính là những từ khác hẳn nghĩa mà bản code CŨ HƠN
+  // NỮA từng chấm là đúng. Đừng nới thêm quá chỗ này.
+  return nhan.some(x => wordsMatch(a, x));
 }
 
 function buildMatchingItems(pool, mode) {

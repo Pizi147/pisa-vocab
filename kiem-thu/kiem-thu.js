@@ -3644,9 +3644,13 @@ HARD.unref && HARD.unref();
       ["corner", "corner", true,  "gõ đúng"],
       ["corner", "  CORNER. ", true, "hoa/thường và dấu chấm cuối không phải lỗi chính tả"],
       ["corner", "corn",   false, "corn là TỪ KHÁC hẳn nghĩa"],
-      ["corner", "corners", false, "thừa chữ s"],
+      // ⚠️ ĐỔI KỲ VỌNG 26/08/2026 — PG chốt lại: "phải gõ đúng chính tả 100%, chỉ
+      // là không cần đúng dạng _ed hay _ing, gõ đúng từ gốc là được". Đây là bài
+      // học TỪ VỰNG, không phải bài chia động từ.
+      // Hai dòng dưới trước đây mong đợi FALSE; nay là dạng chia nên phải TRUE.
+      ["corner", "corners", true,  "corners là dạng số nhiều của corner"],
       ["cover",  "cove",   false, "cove là TỪ KHÁC hẳn nghĩa"],
-      ["cover",  "covered", false, "dạng chia khác"],
+      ["cover",  "covered", true,  "covered là dạng chia của cover"],
       ["adapt",  "adopt",  false, "adopt là từ khác"],
       ["adapt",  "adapter", false, "adapter là từ khác"],
       ["can't",  "cant",   false, "thiếu dấu nháy — cant là từ khác"],
@@ -3892,10 +3896,11 @@ HARD.unref && HARD.unref();
     if (r.chepDeBai) return "chép lại chính từ trên đề mà vẫn được tính đúng";
     return r.bay ? "gõ bừa cũng đúng — chấm quá dễ" : true;
   });
-  check("bài điền từ tự gõ: gợi ý phải đếm ĐÚNG DẠNG CHIA trong câu", () => {
-    // ⚠️ ĐỔI KỲ VỌNG theo luật mới. Trước đây đếm theo TỪ GỐC vì gõ "attack" cho
-    // chỗ trống cần "attacked" vẫn được tính đúng. Nay phải viết đủ chữ, nên ghi
-    // "6 chữ cái" trong khi đáp án có 8 chữ là đánh lừa em.
+  check("bài điền từ tự gõ: gợi ý đếm theo dạng chia, nhưng gõ từ gốc vẫn đúng", () => {
+    // Hai chuyện KHÁC NHAU, đừng gộp:
+    //   • GỢI Ý đếm theo dạng chia mà CÂU ĐANG CẦN — nó chỉ về câu trả lời đẹp nhất.
+    //   • CHẤM ĐIỂM thì nhận cả dạng gốc (PG chốt 26/08/2026). Đây là bài học từ
+    //     vựng, không phải bài chia động từ.
     const r = S.win.eval(`(function(){
       const w = { id:"wz", term:"attack", phonetic:"", word_senses:[{ id:"z1",
         part_of_speech:"v", definition:"tấn công", word_synonyms:[] }],
@@ -3906,14 +3911,17 @@ HARD.unref && HARD.unref();
       return JSON.stringify({ hint: it.hint, first: it.first, answer: it.answer,
                               dapAn: it.dapAn,
                               goc:  checkTyped("attack", it),
-                              chia: checkTyped("attacked", it) });
+                              chia: checkTyped("attacked", it),
+                              tuKhac: checkTyped("attacker", it) });
     })()`);
     const o = JSON.parse(r);
     if (!o) return "không dựng được câu";
     if (o.answer !== "attacked") return "đáp án trong câu không còn là dạng chia";
     if (o.hint !== 8) return `gợi ý ghi ${o.hint} chữ cái, đúng ra 8 (đếm theo "attacked")`;
     if (o.chia !== true) return "gõ đúng dạng chia mà lại chấm sai";
-    if (o.goc === true) return "gõ TỪ GỐC vẫn tính đúng — chỗ trống cần dạng chia, đây là chấm dễ dãi";
+    if (o.goc !== true) return "gõ TỪ GỐC mà bị chấm sai — em nhớ mặt chữ rồi, đừng bắt bẻ thì quá khứ";
+    // ...nhưng TỪ KHÁC thì vẫn phải sai, đừng nới thành chấm bừa
+    if (o.tuKhac === true) return "gõ một từ khác hẳn mà vẫn tính đúng — nới quá tay";
     return true;
   });
 
