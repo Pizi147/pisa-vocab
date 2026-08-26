@@ -8427,6 +8427,169 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.slice(0, 3).join(" ;; ") : true;
   });
 
+  // ============================================================
+  // BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI, QUA ĐƯỢC LÀ THÔI  (PG chốt 26/08/2026)
+  // ============================================================
+  // Chuyện của em: học từ "cat" từ tháng 3, đúng hết mọi lần, lên bậc 5. Nhưng cứ
+  // 30 ngày nó lại nhảy ra bắt ôn lại, mãi mãi. Danh sách ôn dày lên bằng đúng
+  // những từ em đã thuộc từ lâu, còn từ mới thì bị chen mất chỗ.
+  const srsGoc = () => ({ stage: 4, correct_days: 8, lapses: 0, recover_stage: null,
+                          is_retired: false, self_retired: false });
+  check("bậc 4 đúng → lên bậc 5 và HẸN KIỂM TRA CUỐI sau 30 ngày", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 8, lapse_interval_factor: 0.5,
+                    mastery_min_correct_days: 5 };
+      const st = { ...${JSON.stringify(srsGoc())}, next_review_date: todayStr() };
+      const ra = applyFirstOfDay(cfg, st, true);
+      return JSON.stringify({ stage: ra.stage, hen: ra.next_review_date,
+                              hnay: todayStr(), xong: !!ra.hoan_tat_bac_5 });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.stage !== 5) return `không lên bậc 5, ra bậc ${o.stage}`;
+    const cach = Math.round((new Date(o.hen) - new Date(o.hnay)) / 864e5);
+    if (cach !== 30) return `hẹn lại sau ${cach} ngày, đáng lẽ 30`;
+    if (o.xong) return "vừa lên bậc 5 đã đánh dấu hoàn tất — chưa làm bài kiểm tra cuối nào cả";
+    return true;
+  });
+  check("bậc 5 CHƯA tới hạn: gặp lại trong cùng buổi cũng KHÔNG tính là qua kiểm tra cuối", () => {
+    // ⚠️ Bẫy thật: lượt 2-3 của cùng một buổi, ngày hẹn đã bị đẩy sang tương lai.
+    // Không đòi "đã tới hạn" thì từ vừa lên bậc 5 hôm nay biến mất luôn — không có
+    // 30 ngày kiểm tra nào cả.
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 8, lapse_interval_factor: 0.5,
+                    mastery_min_correct_days: 5 };
+      const st = { stage: 5, correct_days: 9, lapses: 0, recover_stage: null,
+                   next_review_date: addDaysStr(29) };     // còn 29 ngày nữa mới tới hạn
+      return JSON.stringify(applyFirstOfDay(cfg, st, true));
+    })()`);
+    return JSON.parse(r).hoan_tat_bac_5
+      ? "chưa tới hạn mà đã tính là qua kiểm tra cuối" : true;
+  });
+  check("đúng ngày kiểm tra cuối + trả lời ĐÚNG → ghi dấu hoàn tất", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 8, lapse_interval_factor: 0.5,
+                    mastery_min_correct_days: 5 };
+      const st = { stage: 5, correct_days: 9, lapses: 0, recover_stage: null,
+                   next_review_date: todayStr() };
+      const ra = applyFirstOfDay(cfg, st, true);
+      return JSON.stringify({ dau: ra.hoan_tat_bac_5, hnay: todayStr(), stage: ra.stage,
+                              bo: daHoanTatBac5(ra) });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.dau !== o.hnay) return `dấu hoàn tất ghi "${o.dau}", đáng lẽ "${o.hnay}"`;
+    if (o.stage !== 5) return "bậc bị đổi thành " + o.stage;
+    if (!o.bo) return "ghi dấu rồi mà daHoanTatBac5 vẫn nói chưa";
+    return true;
+  });
+  check("đúng ngày kiểm tra cuối + trả lời SAI → KHÔNG ghi dấu, chạy tiếp công thức cũ", () => {
+    const r = S.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 8, lapse_interval_factor: 0.5,
+                    mastery_min_correct_days: 5 };
+      const st = { stage: 5, correct_days: 9, lapses: 0, recover_stage: null,
+                   next_review_date: todayStr() };
+      const ra = applyFirstOfDay(cfg, st, false);
+      return JSON.stringify({ dau: ra.hoan_tat_bac_5 || null, stage: ra.stage,
+                              hoi: ra.recover_stage, hen: ra.next_review_date, mai: addDaysStr(1) });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.dau) return "trả lời SAI mà vẫn đánh dấu đã thuộc hoàn toàn";
+    if (o.stage !== 4) return `sai ở bậc 5 phải tụt về 4, lại ra ${o.stage}`;
+    if (o.hoi !== 5) return "mất mốc hồi phục — em không leo lại được bậc 5";
+    if (o.hen !== o.mai) return `không hẹn lại ngày mai, hẹn ${o.hen}`;
+    return true;
+  });
+  check("từ đã qua kiểm tra cuối thì KHÔNG vào bài ôn nữa, kể cả ngày hẹn đã tới", () => {
+    // Đây là lời hứa chính của luật: qua rồi là thôi, không bao giờ tự quay lại.
+    const r = S.win.eval(`(function(){
+      const hnay = todayStr();
+      const rows = [
+        { word_id: "chua", stage: 5, correct_days: 9, next_review_date: hnay,
+          is_retired: false, self_retired: false },
+        { word_id: "roi",  stage: 5, correct_days: 9, next_review_date: hnay,
+          is_retired: false, self_retired: false, hoan_tat_bac_5: "2026-01-01" }
+      ];
+      const kq = chiaTuTheoTran(rows, hnay, {}, 40);
+      return JSON.stringify((kq.vao || []).map(x => x.id));
+    })()`);
+    const gom = JSON.parse(r);
+    if (gom.includes("roi")) return "từ đã thuộc hoàn toàn vẫn bị lôi vào bài ôn";
+    if (!gom.includes("chua")) return "từ CHƯA qua kiểm tra cuối lại bị loại oan — em không bao giờ được kiểm tra";
+    return true;
+  });
+  await check("đường THẬT của em: từ đã thuộc hoàn toàn không hiện ra trong buổi ôn", async () => {
+    // chiaTuTheoTran là đường ƯỚC LƯỢNG của trang quản trị. Đây là đường THẬT mà em
+    // đi: loadDueBuckets. Hai đường khác nhau, phải chặn ở CẢ HAI — không thì trang
+    // quản trị báo "hết việc" mà em mở ra vẫn thấy từ đó.
+    //
+    // ⚠️ Dựng bộ + từ + giao bài đầy đủ. Chỉ nhét dòng srs_states là buổi ôn rỗng
+    // trơn: loadDueBuckets chỉ lấy từ trong những bộ em NHÌN THẤY.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length,
+                    set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length };
+    try {
+      const hnay = ds(0);   // ngày VIỆT NAM, đừng cắt từ toISOString()
+      DB.vocab_sets.push({ id: "setB5", title: "Bộ bậc 5", group_id: "g1",
+        is_published: true, sort_order: 96, description: "" });
+      DB.vocab_words.push(
+        { id: "wChua", term: "chua_qua", set_id: "setB5", created_at: ds(-60) },
+        { id: "wRoi",  term: "da_qua",   set_id: "setB5", created_at: ds(-60) });
+      DB.vocab_set_assignments.push({ id: "asgB5", set_id: "setB5", class_id: null,
+        student_id: "sB5", deadline: null, deadline_done: false });
+      const nen = { student_id: "sB5", stage: 5, correct_days: 9, lapses: 0,
+                    is_retired: false, self_retired: false,
+                    next_review_date: hnay, last_result_date: null };
+      DB.srs_states.push({ id: "b51", word_id: "wChua", ...nen });
+      DB.srs_states.push({ id: "b52", word_id: "wRoi", ...nen, hoan_tat_bac_5: ds(-40) });
+
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sB5", class_id: null });
+        return JSON.stringify([].concat(bk.od2 || [], bk.od1 || [], bk.today || [],
+                                        bk.hoanLai || []).map(w => w.id));
+      })()`);
+      const gom = JSON.parse(r);
+      if (gom.includes("wRoi")) return "từ đã qua kiểm tra cuối vẫn hiện ra trong buổi ôn của em";
+      if (!gom.includes("wChua"))
+        return "từ CHƯA qua kiểm tra cuối lại biến mất — em không bao giờ được kiểm tra, ra: " + r;
+      return true;
+    } finally {
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.vocab_sets.length = truoc.set; DB.vocab_set_assignments.length = truoc.asg;
+    }
+  });
+
+  check("kho CHƯA chạy V17: lệnh ghi bỏ cột mới ra rồi ghi tiếp, không mất tiến độ", () => {
+    // ⚠️ Máy các em vẫn dùng bản web mới trong khi PG chưa kịp chạy V17. Gửi thẳng
+    // cột chưa tồn tại là PostgREST từ chối CẢ lệnh ghi: em trả lời đúng nhưng bậc
+    // không lên, mai lại phải ôn đúng từ đó.
+    const r = S.win.eval(`(function(){
+      const co = dungSrsMoi({ stage: 5, next_review_date: "2026-09-01", correct_days: 9,
+                              lapses: 0, last_result_date: "2026-08-26", updated_at: "x",
+                              recover_stage: null, hoan_tat_bac_5: "2026-08-26" });
+      return JSON.stringify({ coCot: "hoan_tat_bac_5" in co, giaTri: co.hoan_tat_bac_5 });
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.coCot) return "kho đã có cột mà lệnh ghi vẫn bỏ quên dấu hoàn tất";
+    // và khi KHÔNG có dấu thì tuyệt đối không gửi null (null sẽ XOÁ dấu cũ)
+    const r2 = S.win.eval(`(function(){
+      const co = dungSrsMoi({ stage: 3, next_review_date: "2026-09-01", correct_days: 2,
+                              lapses: 0, last_result_date: "2026-08-26", updated_at: "x",
+                              recover_stage: null });
+      return "hoan_tat_bac_5" in co;
+    })()`);
+    return r2 ? "gửi null cho cột hoàn tất — sẽ XOÁ mất dấu đã ghi của lần trước" : true;
+  });
+  check("nhãn khích lệ 75% KHÔNG được đụng vào bậc hay lịch ôn", () => {
+    // PG chốt: em thấy "Thuộc 🏆" từ 75% để có động lực. Nhưng nhãn đó chỉ là chữ
+    // trên màn hình — nó không được tạo ra trạng thái bậc 5, không được ghi gì.
+    const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const fn = eng.slice(eng.indexOf("function applyFirstOfDay"), eng.indexOf("function isMastered"));
+    for (const cam of ["looksMastered", "MASTERY_SHOW_PCT", "memoryPercentV3"])
+      if (fn.includes(cam)) return `applyFirstOfDay có dính "${cam}" — ngưỡng mềm lọt vào lịch ôn`;
+    // và ngưỡng mềm cũng không được quyết định từ nào vào bài ôn
+    const loc = eng.slice(eng.indexOf("function chiaTuTheoTran"), eng.indexOf("function chiaTuTheoTran") + 1200);
+    return /looksMastered|MASTERY_SHOW_PCT/.test(loc)
+      ? "ngưỡng mềm 75% đang quyết định từ nào vào bài ôn" : true;
+  });
+
   check("KHÔNG đụng vào luật SRS/mức nhớ khi làm phần game", () => {
     // Prompt nói rõ: chỉ sửa phần tích hợp, giữ nguyên rule SRS/Mastery.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");

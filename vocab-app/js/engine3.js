@@ -342,6 +342,14 @@ function applyFirstOfDay(cfg, st, isCorrect) {
     }
     else if (s.stage === 0) s.stage = 1;
     else if (today >= s.next_review_date && s.stage < 5) s.stage += 1;
+    // ĐANG Ở BẬC 5, ĐÃ TỚI HẠN, VÀ TRẢ LỜI ĐÚNG → đây chính là lần kiểm tra cuối.
+    // Ghi dấu hoàn tất. Từ nay từ này không tự vào bài ôn nữa (xem daHoanTatBac5).
+    //
+    // ⚠️ Phải đòi ĐÃ TỚI HẠN. Không thì em gặp lại từ ở lượt 2-3 trong cùng buổi
+    // (lúc đó ngày hẹn đã bị đẩy sang tương lai) cũng được tính là qua kiểm tra
+    // cuối — từ mới lên bậc 5 hôm nay đã biến mất luôn, không có 30 ngày nào cả.
+    else if (s.stage === 5 && today >= s.next_review_date && !s[COT_HOAN_TAT])
+      s[COT_HOAN_TAT] = today;
     s.correct_days = (s.correct_days || 0) + 1;
     s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, s.lapses));
   } else {
@@ -360,6 +368,32 @@ function applyFirstOfDay(cfg, st, isCorrect) {
   return s;
 }
 function isMastered(cfg, st) { return st.stage === 5 && (st.correct_days || 0) >= cfg.mastery_min_correct_days; }
+
+// ============================================================
+// BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI, QUA ĐƯỢC LÀ THÔI  (PG chốt 26/08/2026)
+// ============================================================
+// Trước đây từ lên tới bậc 5 vẫn quay lại đều đặn 30 ngày một lần, MÃI MÃI. Em học
+// từ "cat" từ tháng 3, đúng hết mọi lần, sang tháng 12 nó vẫn nhảy ra bắt ôn lại.
+// Danh sách ôn của em cứ dày lên bằng những từ em đã thuộc từ lâu.
+//
+// Luật mới, đúng ba bước:
+//   1. Lên bậc 5  → hẹn kiểm tra cuối sau 30 ngày (đây là lịch sẵn có, không đổi).
+//   2. Đúng ngày đó, từ hiện ra ĐÚNG MỘT LẦN.
+//   3. Trả lời ĐÚNG  → ghi dấu hoàn tất, từ đó KHÔNG BAO GIỜ tự vào bài ôn nữa.
+//      Trả lời SAI   → không ghi dấu gì, chạy tiếp công thức cũ như mọi từ khác.
+//
+// ⚠️ Dấu hoàn tất là VĨNH VIỄN, kể cả sau này em có làm sai từ đó trong một bài tập
+// nào đó. "Không bao giờ tự quay lại" nghĩa đúng như thế. Muốn cho một từ quay lại
+// thì phải là thầy/cô chủ động, không phải máy tự quyết.
+const COT_HOAN_TAT = "hoan_tat_bac_5";
+// null = chưa biết · true = kho đã có cột (đã chạy V17) · false = kho chưa có
+let _coCotHoanTat = null;
+function laThieuCotHoanTat(e) {
+  const s = String((e?.code || "") + " " + (e?.message || e || ""));
+  return /42703|PGRST204|does not exist/i.test(s) && new RegExp(COT_HOAN_TAT).test(s);
+}
+// Từ này đã VƯỢT QUA lần kiểm tra cuối chưa?
+function daHoanTatBac5(st) { return !!(st && st[COT_HOAN_TAT]); }
 
 // ============================================================
 // "ĐÃ THUỘC" THEO CẢM NHẬN CỦA HỌC SINH  (ngưỡng khích lệ)
@@ -1475,11 +1509,19 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
 // Ghi null chứ không bỏ trống: leo về tới nơi thì phải XOÁ mốc dưới kho, mà bỏ
 // cột ra khỏi lệnh upsert thì giá trị cũ nằm nguyên đó mãi.
 function dungSrsMoi(upd) {
-  return {
+  const ra = {
     stage: upd.stage, next_review_date: upd.next_review_date, correct_days: upd.correct_days,
     lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at,
     recover_stage: upd.recover_stage ?? null
   };
+  // ⚠️ CHỈ gửi cột hoàn-tất-bậc-5 khi kho THẬT SỰ có nó (đã chạy V17). Kho chưa
+  // chạy mà vẫn gửi là PostgREST từ chối cả lệnh ghi — em trả lời đúng nhưng bậc
+  // không lên, mai lại phải ôn đúng từ đó. Cùng một cách đã dùng cho idem_key (V14)
+  // và sense_id: gửi thử, thấy báo thiếu cột thì nhớ lại và gửi tiếp không kèm.
+  //
+  // Và KHÔNG gửi `null` khi chưa có dấu: null sẽ XOÁ dấu đã ghi của lần trước.
+  if (_coCotHoanTat !== false && upd[COT_HOAN_TAT]) ra[COT_HOAN_TAT] = upd[COT_HOAN_TAT];
+  return ra;
 }
 
 // ============================================================
@@ -1749,9 +1791,19 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // có đường nào làm bài mà cờ còn sót lại.
   // Gửi lại được vì đây là UPSERT theo đúng một khoá (student_id, word_id) với
   // cùng một bộ giá trị: chạy một lần hay ba lần đều ra cùng kết quả.
-  const { error: eSrs } = await guiLaiNeuRotMang(() => sb.from("srs_states")
-    .upsert({ ...srsGhi, student_id: studentId, word_id: wordId, auto_qua_han: false },
+  const ghiSrs = goi => guiLaiNeuRotMang(() => sb.from("srs_states")
+    .upsert({ ...goi, student_id: studentId, word_id: wordId, auto_qua_han: false },
             { onConflict: "student_id,word_id" }));
+  let { error: eSrs } = await ghiSrs(srsGhi);
+  // Kho chưa chạy V17 → chưa có cột hoàn-tất-bậc-5. Nhớ lại rồi ghi tiếp KHÔNG kèm
+  // cột đó: mọi thứ còn lại của lượt này (bậc, ngày ôn kế tiếp) vẫn phải được lưu.
+  if (eSrs && laThieuCotHoanTat(eSrs)) {
+    _coCotHoanTat = false;
+    const { [COT_HOAN_TAT]: _bo, ...khongCot } = srsGhi;
+    ({ error: eSrs } = await ghiSrs(khongCot));
+  } else if (!eSrs && _coCotHoanTat === null && srsGhi[COT_HOAN_TAT]) {
+    _coCotHoanTat = true;
+  }
   // ⚠️ Đây là lệnh ghi QUAN TRỌNG NHẤT của cả web: nó là chỗ duy nhất đổi bậc nhớ
   // và ngày ôn kế tiếp. Hỏng thì em trả lời đúng mà từ vẫn nằm nguyên chỗ cũ, mai
   // lại phải ôn. NÉM LỖI để chỗ gọi KHÔNG cho em sang câu tiếp — lần thử lại sẽ
@@ -2180,7 +2232,11 @@ async function loadReviewBundle(student) {
   const denHanHomNay = s => (s.stage || 0) > 0
     && ((s.next_review_date != null && s.next_review_date <= today) || s.last_result_date === today);
   const srsMap = {};
-  (srs || []).forEach(s => { if (!laDaRetire(s) && denHanHomNay(s)) srsMap[s.word_id] = s; });
+  // ⚠️ Từ đã VƯỢT QUA kiểm tra cuối của bậc 5 thì KHÔNG vào bài ôn nữa, dù ngày hẹn
+  // có tới. Đây là chốt duy nhất giữ lời hứa "không bao giờ tự quay lại".
+  (srs || []).forEach(s => {
+    if (!laDaRetire(s) && !daHoanTatBac5(s) && denHanHomNay(s)) srsMap[s.word_id] = s;
+  });
   const all = (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
   let dueList = all.filter(w => srsMap[w.id]);
 
@@ -2809,7 +2865,10 @@ function catHaiNhom(ds, cap = CAP_ON_TAP) {
 // luật ưu tiên "bài vừa giao" KHÔNG chạy được và trang quản trị sẽ xếp khác trang
 // học sinh — đúng thứ hàm này sinh ra để tránh.
 function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
-  const hopLe = (srsRows || []).filter(s => s && s.next_review_date && !laDaRetire(s));
+  // Từ đã qua kiểm tra cuối bậc 5 không còn là "việc phải làm" — bỏ khỏi mọi ước
+  // lượng, không thì trang quản trị vẫn đếm chúng vào phần ôn của em.
+  const hopLe = (srsRows || []).filter(s =>
+    s && s.next_review_date && !laDaRetire(s) && !daHoanTatBac5(s));
   const co = hopLe.map(s => {
     const raw = daysBetweenStr(s.next_review_date, today);
     // ⚠️ CHÚ THÍCH NÀY TỪNG SAI, sửa 19/08/2026: catHaiNhom() nay cắt bằng CHỈ SỐ,

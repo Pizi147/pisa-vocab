@@ -31,10 +31,13 @@ begin
     v_ver := '?';
   end;
   insert into soi_v16 values (1, '1. Phiên bản hàm ghi',
-    case v_ver when '16' then 'OK — đã chạy V16'
-               when '15' then 'CHƯA chạy V16 (đang ở V15 — chạy được V16 ngay)'
-               when '14' then 'MỚI Ở V14 — phải chạy V15 TRƯỚC, rồi mới tới V16'
-               when '13' then 'MỚI Ở V13 — phải chạy V14 → V15 → V16'
+    -- ⚠️ So sánh ">= 16", KHÔNG so sánh "= 16". Bản sau (V17, V18...) vẫn đã có
+    -- V16 trong người; bắt đúng bằng 16 là mỗi lần thêm migration mới thì file soi
+    -- này lại quay ra báo "Lạ" và không ai soi được gì nữa.
+    case when v_ver ~ '^[0-9]+$' and v_ver::int >= 16 then 'OK — đã chạy V16'
+               when v_ver = '15' then 'CHƯA chạy V16 (đang ở V15 — chạy được V16 ngay)'
+               when v_ver = '14' then 'MỚI Ở V14 — phải chạy V15 TRƯỚC, rồi mới tới V16'
+               when v_ver = '13' then 'MỚI Ở V13 — phải chạy V14 → V15 → V16'
                else 'Lạ (' || v_ver || ') — nên xem lại' end, null);
 
   -- ---- 2. HAI HÀM MỚI ĐÃ CÓ CHƯA ----

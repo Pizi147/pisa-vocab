@@ -412,6 +412,123 @@ try {
       !/HỎNG/.test(String(out)), String(out));
 } catch (e) { bao("V16 (KT19-KT26)", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// V17 — BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI
+// ============================================================
+const V17 = path.join(GOC, "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql");
+
+// ---- file soi V17 phải chạy được KHI KHO CHƯA CÓ CỘT ----
+// Đây là đúng lúc PG dán nó lần đầu. Viết thẳng tên cột chưa tồn tại là Postgres
+// báo lỗi ngay lúc ĐỌC câu lệnh và cả file chết từ đó (xem §6a-3sexies-2).
+try {
+  const demSrs = () => psql(["-d", "pisa", "-t", "-A", "-c", "select count(*) from srs_states"]).trim();
+  const truoc = demSrs();
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V17.sql")]);
+  bao("KIEM-TRA-TRUOC-SAU-V17.sql chạy được khi kho CHƯA có cột, không sửa dòng nào",
+      truoc === demSrs(), `trước ${truoc} · sau ${demSrs()}`);
+  bao("chưa cài V17 thì file soi nói rõ 'CHƯA chạy V17'", /CHƯA chạy V17/.test(ra), ra.slice(-300));
+} catch (e) {
+  bao("KIEM-TRA-TRUOC-SAU-V17.sql chạy được khi kho CHƯA có cột", false, e.stdout || e.message);
+}
+
+try { psqlCaHai(["-d", "pisa", "-f", V17]); bao("chạy được V17", true); }
+catch (e) { bao("chạy được V17", false, e.stdout || e.message); }
+try { psql(["-d", "pisa", "-q", "-f", V17]); bao("chạy V17 LẦN HAI vẫn không lỗi (idempotent)", true); }
+catch (e) { bao("chạy V17 LẦN HAI vẫn không lỗi (idempotent)", false, e.stderr || e.stdout || e.message); }
+try {
+  const v = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("phien_ban_ghi_luot() trả về 17", v === "17", "trả về " + v);
+} catch (e) { bao("phien_ban_ghi_luot() trả về 17", false, e.stderr || e.message); }
+
+// ---- V17 TUYỆT ĐỐI KHÔNG được tự đánh dấu sẵn cho dòng đang có ----
+// ⚠️ Đây là mục quan trọng nhất của cả V17. Kho thật đang có từ ở bậc 5 quá 30
+// ngày. Đánh dấu sẵn chúng là "đã hoàn tất" nghĩa là tuyên bố em đã qua một bài
+// em CHƯA TỪNG LÀM, và những từ ấy biến mất khỏi việc học mà không ai kiểm chứng.
+try {
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students (id, username, display_name, password_hash)
+    values ('17171717-1717-1717-1717-171717171717', 'kt_v17', 'KT V17', 'x')
+      on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values ('17171717-0000-0000-0000-000000000001', 'KT V17 bo')
+      on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term)
+    values ('17171717-0000-0000-0000-0000000000a1', '17171717-0000-0000-0000-000000000001', 'v17_mot')
+      on conflict (id) do nothing;
+    delete from srs_states where student_id = '17171717-1717-1717-1717-171717171717';
+    -- từ ở bậc 5, quá hạn 90 ngày: đúng cảnh cám dỗ nhất
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses,
+                            is_retired, self_retired, next_review_date, last_result_date)
+    values ('17171717-1717-1717-1717-171717171717', '17171717-0000-0000-0000-0000000000a1',
+            5, 12, 0, false, false, current_date - 90, current_date - 90);`]);
+  psql(["-d", "pisa", "-q", "-f", V17]);
+  const n = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from srs_states where hoan_tat_bac_5 is not null"]).trim();
+  bao("V17 KHÔNG tự đánh dấu 'đã thuộc hoàn toàn' cho bất kỳ từ nào đang có",
+      n === "0", `${n} từ bị đánh dấu sẵn — em chưa từng làm bài kiểm tra cuối nào`);
+  const bac5 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select stage || '|' || next_review_date from srs_states
+      where student_id = '17171717-1717-1717-1717-171717171717'`]).trim();
+  bao("V17 không đụng vào bậc và ngày ôn của dòng đang có",
+      bac5.startsWith("5|"), "dòng bị sửa thành " + bac5);
+} catch (e) {
+  bao("V17 KHÔNG tự đánh dấu 'đã thuộc hoàn toàn' cho bất kỳ từ nào đang có",
+      false, e.stderr || e.stdout || e.message);
+}
+
+// ---- cột phải NHẬN được ngày, và mặc định là trống ----
+try {
+  psql(["-d", "pisa", "-q", "-c", `
+    update srs_states set hoan_tat_bac_5 = current_date
+     where student_id = '17171717-1717-1717-1717-171717171717';`]);
+  const v = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select hoan_tat_bac_5 is not null from srs_states
+      where student_id = '17171717-1717-1717-1717-171717171717'`]).trim();
+  bao("cột hoan_tat_bac_5 ghi được ngày hoàn tất", v === "t", "ghi xong đọc lại ra " + v);
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from srs_states where student_id = '17171717-1717-1717-1717-171717171717';
+    delete from students where username = 'kt_v17';
+    delete from vocab_words where set_id = '17171717-0000-0000-0000-000000000001';
+    delete from vocab_sets where title = 'KT V17 bo';`]);
+} catch (e) { bao("cột hoan_tat_bac_5 ghi được ngày hoàn tất", false, e.stderr || e.stdout || e.message); }
+
+// ---- V17 TỪ CHỐI cài khi kho chưa đủ V16 ----
+// ⚠️ PHẢI SOI LỜI BÁO LỖI, không chỉ soi "có lỗi hay không".
+// Bản đầu của phép thử này chạy V17 lên một kho TRỐNG rồi thấy có lỗi là kêu đạt.
+// Nhưng kho trống thì V17 chết vì KHÔNG CÓ BẢNG srs_states, chẳng liên quan gì tới
+// canh gác phiên bản: gỡ hẳn canh gác đi phép thử vẫn xanh. Đã đo thật.
+// Nay dựng đúng cảnh cần chặn: kho CÓ bảng, CÓ hàm báo phiên bản, nhưng mới ở V15.
+try {
+  const thu = (ten, dung) => {
+    psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+    psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+    psql(["-d", ten, "-q", "-c", dung]);
+    try { psql(["-d", ten, "-q", "-f", V17]); return null; }
+    catch (e) { return String(e.stderr || e.stdout || e.message); }
+    finally { psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]); }
+  };
+  // (1) có bảng, có hàm, nhưng mới ở V15
+  const l1 = thu("pisa_v17_v15", `
+    create table srs_states (student_id uuid, word_id uuid, stage int);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 15 $x$;`);
+  bao("V17 TỪ CHỐI cài khi kho mới ở V15, và NÓI RÕ vì sao",
+      !!l1 && /cần ít nhất 16/.test(l1),
+      l1 ? "báo lỗi nhưng không phải vì canh gác: " + l1.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho mới ở V15 — để lại kho nửa vời");
+  // (2) chưa có cả hàm báo phiên bản
+  const l2 = thu("pisa_v17_trong", "create table srs_states (student_id uuid, word_id uuid, stage int);");
+  bao("V17 TỪ CHỐI cài khi kho chưa có cả hàm báo phiên bản, và NÓI RÕ vì sao",
+      !!l2 && /phien_ban_ghi_luot/.test(l2),
+      l2 ? "báo lỗi nhưng không phải vì canh gác: " + l2.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho chưa có hàm nào");
+} catch (e) { bao("V17 TỪ CHỐI cài khi kho chưa đủ V16", false, e.stderr || e.stdout || e.message); }
+
+// ---- file soi V17 SAU khi cài: phải soi thật ----
+try {
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V17.sql")]);
+  bao("cài V17 xong thì file soi báo 'đã chạy V17', không còn 'CHƯA chạy'",
+      /đã chạy V17/.test(ra) && !/CHƯA chạy V17/.test(ra), ra.slice(-300));
+} catch (e) { bao("cài V17 xong thì file soi báo 'đã chạy V17'", false, e.stdout || e.message); }
+
 // ---- file soi V16 sau khi đã cài: phải soi thật, không còn báo "chưa chạy" ----
 // Canh gác luôn báo "chưa có hàm" thì file soi vĩnh viễn im lặng — vô dụng.
 try {

@@ -13,7 +13,7 @@ chỉ kho thật mới có những dòng đó. Một câu lệnh đếm 10 giây
 ## 0. Hỏi kho, đừng đoán
 
 ```sql
-select phien_ban_ghi_luot();                     -- 16 (26/08/2026)
+select phien_ban_ghi_luot();                     -- 16 trên kho thật (V17 CHƯA chạy)
 select kind, status, count(*) from study_sessions group by 1,2 order by 1,2;
 select indexname from pg_indexes where tablename = 'study_sessions';
 select column_name from information_schema.columns where table_name = 'study_sessions';
@@ -70,6 +70,7 @@ giữa lúc đang làm bài. Đã dính đúng chỗ này với `cancelled`.
 
 | Chỉ mục | Chặn chuyện gì |
 |---|---|
+| `idx_srs_hoan_tat_bac_5` (V17, **chưa chạy**) | không chặn gì — chỉ để đếm nhanh "em này đã thuộc hẳn bao nhiêu từ" |
 | `uq_phien_dang_lam` (V16) | một hoạt động có hai phiên cùng chạy → điểm chia đôi. **Chỉ áp cho 3 loại phiên học thật**, và **không nhìn ngày** (lượt bài tập dở không tự huỷ qua đêm) |
 | `uq_phien_on_moi_ngay` (V15) | hai buổi ôn trong cùng một ngày |
 | `uq_flow_moi_ngay` (V11) | hai dấu "xong ôn" trong cùng một ngày |
@@ -81,6 +82,21 @@ giữa lúc đang làm bài. Đã dính đúng chỗ này với `cancelled`.
 | `uniq_word_trong_bo` | một từ hai lần trong cùng một bộ |
 
 ---
+
+## 3b. ⚠️ BẬC 5 CÓ HAI TRẠNG THÁI, ĐỪNG NHẦM VỚI "CHO NGHỈ"
+
+| Trạng thái | Cột nào nói | Nghĩa |
+|---|---|---|
+| Đang ở bậc 5, **chờ** kiểm tra cuối | `stage = 5` và `hoan_tat_bac_5` là NULL | Còn hiện ra một lần nữa khi tới hạn (30 ngày) |
+| **Đã qua** kiểm tra cuối | `hoan_tat_bac_5` có ngày | Không bao giờ tự vào bài ôn nữa |
+| **Cho nghỉ** | `is_retired = true` | Thầy/cô (hoặc em) chủ động tắt. **CHUYỆN KHÁC HẲN.** |
+
+`is_retired` KHÔNG dùng để nói "đã thuộc hoàn toàn". Gộp hai thứ này là bảng thống kê
+không còn phân biệt được em bỏ từ hay em đã thuộc từ.
+
+⚠️ Cột `hoan_tat_bac_5` chỉ có sau khi chạy **V17** — hiện **chưa chạy** trên kho thật.
+Web tự dò (`_coCotHoanTat`): kho chưa có cột thì bỏ cột ra rồi ghi tiếp, mọi thứ còn
+lại của lượt vẫn được lưu.
 
 ## 4. Hàm chạy dưới kho
 
