@@ -119,7 +119,10 @@ Chỗ hay phải sửa:
 | Gom từ đến hạn thành ba mục | `loadDueBuckets` |
 | Trần 50 từ mỗi buổi, xếp yếu nhất trước | `chiaTuTheoTran` · `xepHangOnTap` |
 | Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` |
-| Từ quá hạn bao nhiêu ngày | `overdueDays` · `overdueBadge` · `overdueSummary` |
+| Từ quá hạn bao nhiêu ngày | `overdueDays` · `overdueBadge` · `overdueSummary` · `overdueMeta` |
+| **"Từ này còn nợ ôn không?" — MỘT chỗ trả lời** | `denHanRoi` · `quaHanRoi` (đều đi qua `overdueDays`) |
+| Từ đã thi xong bậc 5 → hết nợ vĩnh viễn | `daHoanTatBac5` (kiểm trong chính `overdueDays`) |
+| Bộ cột đọc `srs_states` — MỘT chỗ liệt kê | `cotSrs` · `SRS_COT_CO_BAN` |
 | Bộ giao quá hạn → ép từ chưa học lên bậc 1 | `loadReviewBundle` |
 | Máy tự cho nghỉ sau 4 tuần | `NGAY_CHO_NGHI` |
 | Ảnh chụp mục ôn (để tải lại trang không đổi mục) | `review_bucket_snapshot` |
@@ -177,14 +180,17 @@ Bên phía kho, theo đúng thứ tự:
 - `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) — **đã chạy, không đụng lại**
 - `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy, không đụng lại**
-- `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` — **CHƯA CHẠY**, đang chờ PG.
+- `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` — **đã chạy 26/08/2026**.
   Thêm đúng một cột `srs_states.hoan_tat_bac_5`. Không sửa một dòng dữ liệu nào.
-  Dán `KIEM-TRA-TRUOC-SAU-V17.sql` (chỉ đọc) trước để soi kho.
+- ⚠️ `V18-MIGRATION-HOAN-TAT-BAC-5.sql` — **CHƯA CHẠY**, đang chờ PG. V17 thêm cột
+  nhưng QUÊN dạy hàm ghi biết cột đó, nên dấu "đã thi xong" bị kho im lặng bỏ qua.
+  V18 thay `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng luật, chỉ thêm việc ghi
+  cột mới. Không sửa dòng dữ liệu nào. Dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc)
+  trước và sau. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
   Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
   `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân
   đôi (giữ dòng đi xa nhất). Không xoá dòng nào.
-  **Không còn file SQL nào phải chạy.**
 - `KIEM-TRA-TRUOC-SAU-V16.sql` — **chỉ đọc**, dán được cả trước lẫn sau khi chạy V16.
 - `KIEM-TRA-TRUOC-SAU-V15.sql` — **chỉ đọc**, dán được cả TRƯỚC lẫn SAU khi chạy V15.
   Mục 4 tự suy lại số thứ tự ô nên trả lời được "chỉ mục chống trùng có tạo được không"
@@ -338,7 +344,11 @@ Trong `kiem-thu.js`:
 | Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
 | Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
 | Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
-| Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (cần V17) |
+| Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (**cần V18** mới lưu được xuống kho) |
+| Từ đã thi xong bậc 5 mà bảng vẫn ghi "quá hạn 40 ngày" | `js/engine3.js` | `overdueDays` · `denHanRoi` · `cotSrs` |
+| Ô "Đã học hôm nay" đếm cả em chỉ bấm một câu | `admin.html` | `studiedToday` → `laNgayCoHoc` |
+| "hoped" bị gắn nhầm vào từ "hop" | `js/engine3.js` | `inflectForms` (`gapDoi`, `_soAmTiet`) · `wordsMatch` |
+| Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |
 | Thầy/cô bổ sung nội dung rồi mà em vẫn không vào học được | `hoc-sinh.html` + `js/engine3.js` | `chuaHoiCua`, `demConLai` |
 | Thống kê khoe "đã học" dù em chỉ bấm một câu | `js/engine3.js` | `laNgayCoHoc`, `MOC_CAU_CO_HOC` |
 | Em học từ này nhưng câu hỏi lại hỏi từ khác | `admin.html` | `danhDauDungTu`, `chuanTuSoSanh` |

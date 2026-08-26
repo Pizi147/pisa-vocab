@@ -1,7 +1,7 @@
 // Service Worker — cache vỏ ứng dụng để cài đặt (PWA) và mở nhanh/offline phần giao diện.
 // Lưu ý: dữ liệu (học sinh, từ vựng) vẫn cần mạng vì lưu trên Supabase.
 // Tăng số này mỗi lần deploy để trình duyệt bỏ bản cache cũ và lấy giao diện mới.
-const CACHE = "vocab-shell-v136";
+const CACHE = "vocab-shell-v137";
 const SHELL = [
   "dang-nhap.html", "hoc-sinh.html", "admin-login.html", "admin.html", "admin-progress.html", "index.html",
   "css/style.css", "js/config.js", "js/common.js", "js/engine3.js",
@@ -33,8 +33,27 @@ self.addEventListener("install", e => {
     // đưa bản cũ trong bộ nhớ đệm HTTP của chính nó vào cache mới — deploy xong
     // vẫn thấy giao diện cũ dù đã tăng số phiên bản.
     await c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })));
-    try { await c.put(CDN, await fetch(CDN, { cache: "reload", mode: "cors" })); }
-    catch (e) { console.warn("service worker: chưa cache được thư viện CDN —", e); }
+    // ============================================================
+    // ⚠️ CHỈ CACHE KHI MÁY CHỦ TRẢ LỜI LÀNH LẶN (res.ok)
+    // ============================================================
+    // fetch() KHÔNG NÉM LỖI khi máy chủ trả 404, 429 hay 500 — với nó thì "đã hỏi
+    // được và đã có câu trả lời" là thành công, chỉ khác ở res.ok = false. Nên
+    // khối try...catch bên ngoài KHÔNG bắt được gì cả.
+    //
+    // Bản cũ đem thẳng câu trả lời đó đi cache. Một lần CDN trục trặc (jsDelivr
+    // chặn tạm vì quá nhiều request, hay mạng nhà mạng chèn trang thông báo) là
+    // TRANG LỖI ẤY được lưu lại DƯỚI ĐÚNG TÊN của thư viện Supabase. Mà phần fetch
+    // bên dưới ƯU TIÊN CACHE, nên từ giây đó trở đi máy của em nạp trang lỗi thay
+    // cho thư viện: web trắng màn hình, và TỰ NÓ KHÔNG BAO GIỜ SỬA ĐƯỢC — trừ khi
+    // đổi số CACHE hoặc em xoá dữ liệu trình duyệt.
+    //
+    // Không cache được thì thôi: phần fetch bên dưới sẽ ra mạng lấy trực tiếp.
+    try {
+      const raCdn = await fetch(CDN, { cache: "reload", mode: "cors" });
+      if (raCdn && raCdn.ok) await c.put(CDN, raCdn);
+      else console.warn("service worker: CDN trả về " + (raCdn && raCdn.status) +
+                        " — KHÔNG cache, để lần mở sau ra mạng lấy trực tiếp");
+    } catch (e) { console.warn("service worker: chưa cache được thư viện CDN —", e); }
     await self.skipWaiting();
   })());
 });

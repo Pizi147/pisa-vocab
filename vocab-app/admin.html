@@ -546,7 +546,11 @@
     //
     // `is_priority` đã bỏ khỏi danh sách này cùng lúc với nút ⭐ (PG chốt 08/2026):
     // không còn chỗ nào đọc nó nữa. Cột trong CSDL giữ nguyên, chỉ là không dùng.
-    const SRS_ALL_COLS = "id,student_id,word_id,stage,recover_stage,correct_days,lapses,is_retired,self_retired,auto_qua_han,next_review_date";
+    // ⚠️ Danh sách cột gốc nằm ở cotSrs() trong engine3.js — thêm cột mới thì thêm
+    // ở đó, mọi trang cùng nhận. Ở đây chỉ xin thêm mấy cột riêng của trang quản trị.
+    // `hoan_tat_bac_5` đi kèm sẵn trong cotSrs(): thiếu nó là từ em đã thi xong vẫn
+    // bị đếm vào phần "quá hạn" của em bên bảng lớp.
+    const SRS_ALL_COLS = cotSrs("id", "student_id", "recover_stage");
 
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
@@ -1043,7 +1047,7 @@
         // thì phải kéo thêm toàn bộ lượt đầu ngày của cả trường — một truy vấn
         // rất nặng nằm ngay trên đường vẽ màn hình đầu tiên, để lấy con số không
         // ai nhìn. Chỗ thật sự hiển thị là bảng Lớp & Học sinh và tab Tiến độ.
-        if (s.stage > 0 && s.next_review_date <= today) p.due++;
+        if (denHanRoi(s)) p.due++;
       });
       (atts || []).forEach(a => {
         const p = g(a.student_id), d = localDateStr(new Date(a.answered_at));
@@ -1056,7 +1060,14 @@
       const active = students0.filter(s => s.is_active !== false);
       const dueTotal = active.reduce((a, s) => a + (per[s.id]?.due || 0), 0);
       const dueStudents = active.filter(s => (per[s.id]?.due || 0) > 0).length;
-      const studiedToday = active.filter(s => (per[s.id]?.tToday || 0) > 0).length;
+      // ⚠️ "ĐÃ HỌC" DÙNG CHUNG ĐÚNG MỘT MỐC VỚI TRANG CỦA EM: đủ 10 câu
+      // (laNgayCoHoc trong engine3.js). Trước đây ô này đếm em nào có TỪ 1 CÂU
+      // TRỞ LÊN — em mở web, bấm một câu rồi tắt, ô vẫn ghi "đã học hôm nay".
+      // Thầy/cô nhìn đúng ô này để biết ai cần nhắc, nên nó nói dối đúng chỗ
+      // đắt nhất. Em làm 1–9 câu vẫn được ghi nhận, nhưng gọi đúng tên ở dòng
+      // phụ: "mới vào làm vài câu", không phải "đã học".
+      const studiedToday = active.filter(s => laNgayCoHoc(per[s.id]?.tToday || 0)).length;
+      const coVaoLam = active.filter(s => (per[s.id]?.tToday || 0) > 0).length;
       const qToday = active.reduce((a, s) => a + (per[s.id]?.tToday || 0), 0);
       const cToday = active.reduce((a, s) => a + (per[s.id]?.cToday || 0), 0);
       const quiet = active.filter(s => {
@@ -1075,7 +1086,9 @@
              "showTab('progress')") +
         // Ý13: mỗi ô chỉ số là một LỐI VÀO có sẵn bộ lọc, không bắt tự đi tìm.
         tile(studiedToday ? "green" : "", `${studiedToday}/${active.length}`, "✅ Đã học hôm nay",
-             studiedToday ? `${active.length - studiedToday} em chưa vào — bấm để xem` : "chưa em nào vào học",
+             `từ ${MOC_CAU_CO_HOC} câu trở lên`
+               + (coVaoLam > studiedToday ? ` · ${coVaoLam - studiedToday} em mới vào làm vài câu` : "")
+               + (active.length - coVaoLam ? ` · ${active.length - coVaoLam} em chưa vào — bấm để xem` : ""),
              "moDsHocSinh('chua-hoc-hom-nay')") +
         tile("accent", tbMoiEm(qToday, active.length), "📝 Câu làm hôm nay",
              qToday ? `trung bình mỗi em · ${Math.round(cToday / qToday * 100)}% đúng · ${qToday} câu cả trường`
@@ -1166,8 +1179,11 @@
       } else {
         ds = active.filter(s => daysSince(pgOf(s.id).last) !== 0)
                    .sort((a, b) => (daysSince(pgOf(b.id).last) ?? 1e9) - (daysSince(pgOf(a.id).last) ?? 1e9));
-        tieuDe = "✅ Chưa học hôm nay";
-        moTa = "Những em hôm nay chưa vào làm bài.";
+        // ⚠️ Danh sách này lọc theo "hôm nay CHƯA TRẢ LỜI CÂU NÀO", không phải theo
+        // mốc 10 câu — dữ liệu ở đây không có số câu của riêng hôm nay. Nên tiêu đề
+        // phải nói đúng thứ nó đang lọc, đừng mượn chữ "học" của ô chỉ số bên trên.
+        tieuDe = "✅ Chưa vào làm bài hôm nay";
+        moTa = "Những em hôm nay chưa trả lời câu nào.";
       }
 
       moPanel(tieuDe, `
@@ -2424,9 +2440,9 @@
         // định giao thêm hay ôn lại, nên phải thấy con số chặt: bậc 5 nghĩa là em
         // còn nhớ sau mốc 30 ngày, khác hẳn bậc 3 mức nhớ 80%.
         if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) g.mastered++;
-        if (s.stage > 0 && s.next_review_date <= today) g.due++;
+        if (denHanRoi(s)) g.due++;
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
-        if (s.stage > 0 && s.next_review_date < today) g.od++;
+        if (quaHanRoi(s)) g.od++;
       });
       (atts || []).forEach(a => {
         const g = G(a.student_id), d = localDateStr(new Date(a.answered_at));
@@ -6565,7 +6581,7 @@
         // ⚠️ STRICT. Panel này để PG GIAO THÊM TỪ. Đọc hụt là từ em đang học dở
         // không hiện ra "đã có", PG giao lại và em phải học lại từ đầu.
         fetchAllStrict(() => sb.from("srs_states")
-          .select("word_id,stage,correct_days,is_retired,self_retired,next_review_date,vocab_words(id,term,set_id,word_senses(definition,sort_order))")
+          .select(cotSrs("vocab_words(id,term,set_id,word_senses(definition,sort_order))"))
           .eq("student_id", s.id).order("id")),
         fetchAllStrict(() => sb.from("question_attempts")
           .select("word_id,result,is_first_of_day,answered_at")
@@ -7089,7 +7105,7 @@
         const stage = r._srs?.stage || 0, retired = laDaRetire(r._srs);
         if (fStatus === "overdue") return overdueDays(r._srs) > 0;
         if (fStatus === "pending") return laChoDuyet(r._srs);
-        if (fStatus === "due") return stage > 0 && !retired && r._srs.next_review_date <= today;
+        if (fStatus === "due") return denHanRoi(r._srs);
         if (fStatus === "new") return stage === 0 && !retired;
         if (fStatus === "learning") return stage > 0 && stage < 5 && !retired;
         if (fStatus === "mastered") return stage === 5 && !retired;
@@ -7448,7 +7464,7 @@
           .eq("id", wordId).single(),
         // ⚠️ STRICT. Panel này trả lời "em nào đang yếu từ này" — đọc hụt là một
         // em đang chật vật biến mất khỏi danh sách và không ai kèm em ấy.
-        fetchAllStrict(() => sb.from("srs_states").select("student_id,stage,next_review_date,is_retired,self_retired").eq("word_id", wordId).order("id")),
+        fetchAllStrict(() => sb.from("srs_states").select(cotSrs("student_id")).eq("word_id", wordId).order("id")),
         fetchAllStrict(() => sb.from("question_attempts").select("student_id,result,is_first_of_day").eq("word_id", wordId).order("id"))
       ]);
       if (!w) { moPanel("Không tìm thấy", `<p class="muted">Từ này không còn tồn tại.</p>`); return; }
@@ -7714,7 +7730,7 @@
         fetchAllStrict(() => sb.from("vocab_words").select("id,term,phonetic,set_id").order("id")),
         // ⚠️ auto_qua_han: thiếu nó thì từ máy tự đẩy lên bậc 1 bị đếm là "đã học"
         // và nhomTuChoGiaoVien() xếp nhầm nhóm — bảng tiến độ nói khác bài ôn.
-        ids.length ? docTheoLo(ids, lo => sb.from("srs_states").select("student_id,word_id,stage,correct_days,is_retired,self_retired,next_review_date,auto_qua_han").in("student_id", lo).order("id"), "Không tải được tiến độ của lớp") : [],
+        ids.length ? docTheoLo(ids, lo => sb.from("srs_states").select(cotSrs("student_id")).in("student_id", lo).order("id"), "Không tải được tiến độ của lớp") : [],
         // ⚠️ answered_at + THỨ TỰ MỚI NHẤT TRƯỚC: memoryPercentV3 lấy slice(0, N)
         // nên mảng phải là mới-nhất-trước. Sắp theo id tăng dần (bản cũ) là đưa
         // vào 10 lượt CŨ NHẤT — mức nhớ tính ngược hẳn so với trang học sinh.
@@ -7737,7 +7753,7 @@
       (srs || []).forEach(s => {
         const p = perWord[s.word_id]; if (!p || laDaRetire(s)) return;
         if (s.stage > 0) p.learners++;
-        if (s.stage > 0 && s.next_review_date <= today) p.due++;
+        if (denHanRoi(s)) p.due++;
         // Dùng LẠI mức nhớ vừa tính ngay dưới đây thay vì gọi hai lần.
         const pctTu = memoryPercentV3(cfg, s, fodByPair[s.student_id + "|" + s.word_id] || [], false);
         // Chuẩn thầy/cô: bậc 5 (xem nhomTuChoGiaoVien trong engine3).

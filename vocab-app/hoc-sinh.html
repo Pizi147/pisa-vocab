@@ -1721,7 +1721,7 @@
         if (kw && !r.term.toLowerCase().includes(kw)) return;
         const stage = r._srs?.stage || 0;
         if (fStatus === "mastered" && stage !== 5) return;
-        if (fStatus === "due" && !(stage > 0 && r._srs.next_review_date <= today)) return;
+        if (fStatus === "due" && !denHanRoi(r._srs)) return;
         if (fStatus === "weak" && r._pct >= 50) return;
         shown++;
         (bySet[r.set_id] = bySet[r.set_id] || []).push(r);
@@ -1765,8 +1765,9 @@
           // hiện "🔥 cần ôn" và nút ghi "Bấm để vào ôn từ này ngay". Em bấm vào thì
           // engine không xếp từ đó vào buổi ôn nào cả — em rơi vào một màn hình
           // chẳng có từ mình vừa bấm, không hiểu chuyện gì.
-          const canOn = (r._srs?.stage || 0) > 0 && r._srs.next_review_date <= today
-                        && !laDaRetire(r._srs) && !daHoanTatBac5(r._srs);
+          // Một câu hỏi duy nhất, hỏi ở denHanRoi (engine3.js): nó đã gồm sẵn cả
+          // "từ đã cho nghỉ" lẫn "từ đã qua kiểm tra cuối bậc 5".
+          const canOn = denHanRoi(r._srs);
           const daTat = laDaRetire(r._srs);
           const choDuyetTu = laChoDuyet(r._srs);
           return `<div class="w-row ${muc}" data-key="w:${r.id}">

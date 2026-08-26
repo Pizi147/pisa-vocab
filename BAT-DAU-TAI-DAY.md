@@ -127,9 +127,15 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- 22 file `*.sql` ở thư mục gốc — lịch sử migration **đã chạy xong hết** trên Supabase
-  (V3 → V16). Giữ lại vì bộ phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
+- Các file `*.sql` ở thư mục gốc — lịch sử migration. **V3 → V17 đã chạy xong** trên
+  Supabase. Giữ lại vì bộ phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
   Đừng chạy lại file nào lên kho thật.
+- ⚠️ **`V18-MIGRATION-HOAN-TAT-BAC-5.sql` CHƯA CHẠY.** Đây là file duy nhất còn đang
+  chờ PG dán vào Supabase. Chưa chạy nó thì dấu "đã thi xong bậc 5" không lưu được
+  xuống kho (xem §6a-3octodecies). Hỏi kho: `select phien_ban_ghi_luot();` — còn **17**
+  là chưa chạy. Trước và sau khi chạy đều dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc) để
+  so hai kết quả.
+- Bản đồ kho thật (bảng nào có gì, migration nào đã chạy): `KHO-THAT.md`.
 
 (`TAI-LIEU-CU/` — tài liệu bản V3 — đã xoá 26/08/2026: gần như mọi phần đều sai so với
 bản hiện tại, giữ lại chỉ dẫn người đọc đi nhầm. Cần tra thì lấy trong lịch sử git.)
@@ -1607,6 +1613,135 @@ cũng đỏ.
 
 **Gợi ý (`hint`) KHÔNG đổi:** vẫn đếm theo dạng chia mà câu đang cần. Gợi ý chỉ về câu
 trả lời **đẹp nhất**, không phải về đáp án **dễ nhất**.
+
+### 6a-3octodecies. V17 "XONG" MÀ KHO KHÔNG LƯU ĐƯỢC GÌ (26/08/2026)
+
+⚠️ **Đây là bài học đắt nhất tới giờ. Đọc kỹ trước khi viết migration tiếp theo.**
+
+V17 thêm cột `srs_states.hoan_tat_bac_5`, web đã gửi ngày hoàn tất xuống kho, ba bộ
+phép thử xanh hết, tôi báo với PG là "đợt 2 xong". **Trên kho thật cột đó vĩnh viễn
+trống.**
+
+Vì sao: mọi lượt trả lời của em đều đi qua hàm `ghi_luot_tra_loi_v15` chạy dưới máy
+chủ, và hàm đó có **danh sách cột CỐ ĐỊNH** trong câu `insert ... on conflict do update`.
+Không có cột mới → kho **im lặng bỏ qua**. Với Postgres thì chẳng có gì sai cả: không
+lỗi, không cảnh báo, PostgREST trả về 200.
+
+**Vì sao phép thử không bắt được:** kho giả bằng JavaScript nhận nguyên khối `p_srs`
+rồi lưu tất, nên phía web gửi gì nó cũng nhớ. Phép thử chỉ đo tới chỗ **web GỬI** cái
+gì, không đo tới chỗ **kho GHI** được cái gì.
+
+**Luật rút ra — bắt buộc từ nay:**
+
+> Thêm một cột vào `srs_states` (hay bất kỳ bảng nào có hàm ghi riêng dưới máy chủ) thì
+> phải làm **ĐỦ BA VIỆC**, thiếu một là cột chết:
+> 1. `alter table ... add column` — V17 làm rồi.
+> 2. **Sửa hàm ghi để nó biết cột đó** — V17 QUÊN. Đây là V18.
+> 3. Đọc cột đó ở mọi câu `select` — xem `cotSrs()` trong `engine3.js`.
+
+> Và phép thử phải **gọi thật hàm dưới máy chủ rồi ĐỌC LẠI BẢNG**, không được dừng ở
+> chỗ "web đã gửi đúng chưa". Xem mục V18 trong `kiem-thu/kiem-thu-sql.js`: nó chạy
+> đúng một lượt trả lời **TRƯỚC** khi cài V18 và khẳng định dấu bị bỏ qua, rồi cài V18
+> và khẳng định dấu được lưu. Hai mục ấy kẹp đúng cái V18 thay đổi.
+
+Cách hỏi kho xem hàm ghi có biết cột mới không:
+
+```sql
+select position('hoan_tat_bac_5' in prosrc) > 0
+  from pg_proc where proname = 'ghi_luot_tra_loi_v15';
+```
+
+**Và: thân hàm V18 được TRÍCH NGUYÊN VĂN từ V15 bằng script rồi mới chèn phần cột mới
+vào — không chép tay.** Chép tay một hàm 180 dòng là sớm muộn cũng lệch một dòng ở chỗ
+không ai để ý, mà chỗ đó lại là công thức SRS của tất cả các em.
+
+### 6a-3novodecies. MỘT CÂU HỎI THÌ CHỈ ĐƯỢC CÓ MỘT CHỖ TRẢ LỜI (26/08/2026)
+
+Câu hỏi "từ này còn nợ ôn không?" từng được viết tay ở **năm** màn hình khác nhau, mỗi
+chỗ một dòng `stage > 0 && next_review_date <= today`. Thêm một trường hợp "hết nợ"
+mới (từ đã qua kiểm tra cuối bậc 5) là sửa được vài chỗ, sót vài chỗ — bài ôn thôi
+không gọi từ đó nữa, nhưng bảng lớp vẫn đếm nó vào ô "đến hạn" của em. Em nhìn thấy một
+món nợ **không có cách nào trả**: bấm vào ôn thì buổi ôn không có từ đó.
+
+Nay có đúng ba hàm, ai hỏi cũng phải đi qua chúng (`engine3.js`):
+
+| Hàm | Trả lời câu gì |
+|---|---|
+| `overdueDays(st)` | trễ mấy ngày? `null` = **không còn nợ gì** (chưa học · đã cho nghỉ · **đã thi xong bậc 5** · hạn còn ở tương lai) |
+| `denHanRoi(st)` | hôm nay có phải làm không? |
+| `quaHanRoi(st)` | đã trễ hẳn chưa? |
+
+Cùng một luật cho **bộ cột đọc về**: `cotSrs()` là nơi DUY NHẤT liệt kê cột của
+`srs_states`. Thêm cột mới thì thêm đúng một dòng ở đó. Đã mất hai lần vì chuyện này —
+lần đầu thiếu `auto_qua_han`, lần sau thiếu `hoan_tat_bac_5`.
+
+### 6a-3vicies. "HOPED" KHÔNG PHẢI QUÁ KHỨ CỦA "HOP" (26/08/2026)
+
+`inflectForms("hop")` từng sinh ra `hoped` (chỉ nối thêm `ed`). Nhưng `hoped` là quá
+khứ của **hope** — một từ khác hẳn nghĩa. Hậu quả thật, hai đầu:
+
+- Thầy/cô đánh dấu `**hoped**` trong câu ví dụ. Kho không có "hope" nhưng có "hop" →
+  câu bị gắn **âm thầm** sang "hop". Em học "hop" bằng một câu nói về chuyện hy vọng.
+- Em gõ `hoped` vào ô đáp án của từ `hop` → được chấm **ĐÚNG**.
+
+Cùng cái bẫy: `tap`/`tape` · `plan`/`plane` · `sit`/`site` · `pin`/`pine` · `rid`/`ride`.
+
+**Sửa hai chỗ:**
+
+1. `inflectForms` — từ **một âm tiết** + CVC thì **CHỈ** sinh dạng gấp đôi phụ âm
+   (`hopped`, `hopping`), bỏ hẳn dạng thường. Động từ một âm tiết kiểu này trong tiếng
+   Anh luôn gấp đôi, nên không mất gì. Từ **nhiều âm tiết** vẫn sinh cả hai
+   (`prefer` → `prefered` + `preferred`): ở đó gấp đôi hay không là do **trọng âm**, mà
+   trọng âm thì đoán không nổi; bù lại bỏ một chữ cái của từ nhiều âm tiết hầu như
+   không đẻ ra từ có thật nào.
+2. `wordsMatch` — phép "rút gọn về gốc" (`lemmaOf`) **chỉ dùng khi CẢ HAI bên đều là
+   dạng đã chia**. `lemmaOf` chỉ cắt đuôi chứ không biết chữ `e` câm: nó rút `hoped`
+   thành `hop`, rồi bản cũ đem so thẳng với **từ nguyên bản** `hop`. Đòi cả hai bên đều
+   đã chia thì `hoped ≈ hopes` vẫn đúng, còn `hoped ≈ hop` thì không. Dạng bất quy tắc
+   (`went ≈ go`) không đi qua đây — nó khớp sớm hơn nhờ bảng `IRREG_V`.
+
+### 6a-3unvicies. NGÀY RẢNH KHÔNG PHẢI NGÀY CÓ HỌC (PG chốt lại 26/08/2026)
+
+⚠️ **MỤC NÀY ĐẢO LẠI LUẬT CHỐT SÁNG 26/08.** Ngày rảnh = hôm đó kho không có từ nào
+cần ôn.
+
+Trước đây `laNgayCoHoc` trả về `true` cho ngày rảnh dù 0 câu. Sai ở chỗ: ô "Ngày có
+học" trả lời câu **"hôm đó em có ngồi làm bài không"**, và câu trả lời thật là không.
+Một em nghỉ hẳn một tuần mà tuần đó kho không giao gì sẽ hiện **"7/7 ngày có học"** —
+đúng ô thầy/cô nhìn để tìm em im ắng lại là ô nói dối.
+
+**Chỗ bảo vệ em vì ngày rảnh nằm ở CHUỖI NGÀY HỌC, không phải ở đây.** `datChuoi()`
+trong `chartKpis` vẫn cộng chuỗi cho ngày rảnh, không đứt. Hai con số, hai câu hỏi.
+
+Cùng đợt: ô **"✅ Đã học hôm nay"** bên trang thầy/cô trước đây đếm em nào có **từ 1
+câu trở lên**. Em mở web bấm một câu rồi tắt cũng được đếm là "đã học". Nay dùng chung
+đúng mốc với trang của em (`laNgayCoHoc`, 10 câu); em làm 1–9 câu vẫn được ghi nhận
+nhưng gọi đúng tên ở dòng phụ: **"mới vào làm vài câu"**.
+
+### 6a-3duovicies. `fetch()` KHÔNG NÉM LỖI KHI MÁY CHỦ TRẢ 429 (26/08/2026)
+
+Service worker cache thư viện Supabase từ CDN. Đoạn cũ:
+
+```js
+try { await c.put(CDN, await fetch(CDN, {...})); } catch (e) { /* bỏ qua */ }
+```
+
+Nhìn rất ổn — có `try/catch` hẳn hoi. **Nhưng `fetch()` chỉ ném lỗi khi KHÔNG NỐI ĐƯỢC
+tới máy chủ.** Máy chủ trả 404, 429 hay 500 thì với nó vẫn là "hỏi được và đã có câu
+trả lời", chỉ khác ở `res.ok = false`. Nên `catch` không bắt được gì cả.
+
+Hậu quả: một lần jsDelivr chặn tạm (hoặc nhà mạng chèn trang thông báo) là **trang lỗi
+ấy được lưu lại DƯỚI ĐÚNG TÊN của thư viện Supabase**. Mà phần `fetch` của service
+worker lại **ưu tiên cache**, nên từ giây đó máy của em nạp trang lỗi thay cho thư
+viện: web trắng màn hình, và **tự nó không bao giờ sửa được** cho tới khi đổi số
+`CACHE` hoặc em xoá dữ liệu trình duyệt.
+
+Nay chỉ `put` khi `res.ok`. Không cache được thì thôi — phần `fetch` sẽ ra mạng lấy
+trực tiếp, web vẫn chạy.
+
+**Phép thử phải CHẠY THẬT bước cài** trong một trình duyệt tí hon (cache là một `Map`,
+mạng là hàm tự viết) rồi xem trong cache còn lại gì. Soi chữ trong file là không thấy
+gì cả — cả cái bẫy nằm ở hành vi của `fetch`, không nằm ở mặt chữ.
 
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
