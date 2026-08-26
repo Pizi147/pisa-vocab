@@ -13,7 +13,7 @@ chỉ kho thật mới có những dòng đó. Một câu lệnh đếm 10 giây
 ## 0. Hỏi kho, đừng đoán
 
 ```sql
-select phien_ban_ghi_luot();                     -- 17 trên kho thật (V18 CHƯA chạy)
+select phien_ban_ghi_luot();                     -- 18 trên kho thật (V18 đã chạy 26/08/2026)
 select kind, status, count(*) from study_sessions group by 1,2 order by 1,2;
 select indexname from pg_indexes where tablename = 'study_sessions';
 select column_name from information_schema.columns where table_name = 'study_sessions';
@@ -94,27 +94,33 @@ giữa lúc đang làm bài. Đã dính đúng chỗ này với `cancelled`.
 `is_retired` KHÔNG dùng để nói "đã thuộc hoàn toàn". Gộp hai thứ này là bảng thống kê
 không còn phân biệt được em bỏ từ hay em đã thuộc từ.
 
-⚠️ Cột `hoan_tat_bac_5` có từ **V17** — **đã chạy** trên kho thật.
+⚠️ Cột `hoan_tat_bac_5` có từ **V17**, và hàm ghi biết cột đó từ **V18** — **cả hai đã
+chạy** trên kho thật (26/08/2026).
 
-⚠️ **NHƯNG cho tới khi chạy V18 thì cột đó VĨNH VIỄN TRỐNG.** Mọi lượt trả lời của em
-đều đi qua hàm `ghi_luot_tra_loi_v15`, và bản V15 của hàm có danh sách cột CỐ ĐỊNH
-không có cột mới — kho im lặng bỏ qua. Không có thông báo lỗi nào. Hỏi kho bằng:
+Vì sao phải nhắc riêng hai bước: V17 thêm cột nhưng quên dạy hàm ghi, nên suốt thời gian
+đó dấu bị kho **im lặng bỏ qua** — không lỗi, không cảnh báo. Hỏi kho xem hàm ghi có
+biết cột không:
 
 ```sql
 select position('hoan_tat_bac_5' in prosrc) > 0 as co_luu_dau
   from pg_proc where proname = 'ghi_luot_tra_loi_v15';
 ```
 
-`false` = dấu đang bị bỏ qua. Đây là lý do V18 tồn tại.
-Web tự dò (`_coCotHoanTat`): kho chưa có cột thì bỏ cột ra rồi ghi tiếp, mọi thứ còn
-lại của lượt vẫn được lưu.
+`true` = đang lưu được (V18 đã chạy). `false` = dấu đang bị bỏ qua.
+Web vẫn tự dò (`_coCotHoanTat`): kho không có cột thì bỏ cột ra rồi ghi tiếp, mọi thứ
+còn lại của lượt vẫn được lưu. **Đừng bỏ chốt dò đó** — máy các em còn giữ bản web cũ.
+
+⚠️ **Kho vẫn còn 0 từ có dấu, và đó KHÔNG phải lỗi.** V18 cố ý không đánh dấu sẵn cho
+dòng nào đang có (xem phần 2 của chính file V18). Mỗi từ ở bậc 5 phải tự tới ngày kiểm
+tra cuối rồi em trả lời đúng thì mới có dấu. 26/08/2026 kho có **23 từ ở bậc 5** đang
+chờ tới lượt.
 
 ## 4. Hàm chạy dưới kho
 
 | Hàm | Dùng để |
 |---|---|
-| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **17** (V18 chưa chạy) |
-| `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng) |
+| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **18** (V18 đã chạy 26/08/2026) |
+| `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng — ruột là bản V18, chữ ký giữ nguyên của V15) |
 | `ghi_luot_tra_loi` | bản cũ, giữ cho máy chưa tải lại trang |
 | `lay_hoac_tao_phien_v16` | lấy hoặc tạo phiên học — **chỉ 3 loại phiên thật** |
 | `cap_nhat_tien_do_phien_v16` | ghi tiến độ phiên, chỉ đi một chiều |
@@ -165,20 +171,42 @@ Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 | Lượt bài tập/thẻ dở quá 30 ngày | 33 lượt | Không. Em bỏ dở lâu rồi. Cố ý KHÔNG tự huỷ. |
 | Buổi có cả dòng cũ lẫn dòng mới | 209 buổi | Đã sửa được từ V16. Số này sẽ tự giảm dần. |
 | Khoá ghi của kho | `using (true)` cho mọi bảng | Cố ý. PG chốt không làm chống gian lận — xem §6c. |
-| Dấu hoàn tất bậc 5 chưa lưu được | 0 từ có dấu | **CÓ.** Hàm ghi chưa biết cột đó — chạy **V18** là xong. |
+| Dấu hoàn tất bậc 5 chưa có từ nào | 0 từ có dấu · 23 từ ở bậc 5 | Không. V18 đã chạy nên **từ nay** ghi được; V18 cố ý không đánh dấu sẵn dòng cũ. Từng từ phải tới ngày kiểm tra cuối rồi em trả lời đúng. |
 
 ---
 
 ## 8. Migration nào đã chạy trên kho thật
 
+**Tính tới 26/08/2026: KHÔNG CÒN FILE NÀO CHỜ CHẠY.** Kho ở bản **18**.
+
+Bảng dưới đây kể **từng file một**, không gộp thành khoảng. Gộp là chỗ để lọt: thêm một
+file mới vào repo mà quên thêm dòng ở đây thì bảng vẫn "trông đủ". Có phép thử canh —
+xem *"kho thật: mọi file migration đều được kể tên trong mục 8"* trong `kiem-thu.js`.
+
 | File | Đã chạy? |
 |---|---|
-| V3 → V16 | ✅ đã chạy |
+| `DATABASE-setup.sql` | ✅ dựng kho lần đầu |
+| `MIGRATION-1.sql` · `MIGRATION-2.sql` · `MIGRATION-3.sql` | ✅ đã chạy |
+| `V3-MIGRATION.sql` · `V3-MIGRATION-2.sql` · `V3-MIGRATION-3.sql` · `V3-MIGRATION-4.sql` | ✅ đã chạy |
+| `V4-MIGRATION-1.sql` | ✅ đã chạy |
+| `CHAY-TAT-CA-V6.sql` | ✅ đã chạy (gộp cả ba file V6 lẻ A/B/C) |
+| `V7-PHAN-LOAI-FOLDER.sql` | ✅ đã chạy |
+| `V8-MIGRATION-BAC-HOI-PHUC.sql` | ✅ đã chạy |
+| `V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql` | ✅ đã chạy |
+| `V10-MIGRATION-NGAY-RANH.sql` | ✅ đã chạy |
+| `V11-MIGRATION-CHUOI-NGAY-HOC.sql` | ✅ đã chạy |
+| `V12-MIGRATION-GHI-NGUYEN-KHOI.sql` | ✅ đã chạy |
+| `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` | ✅ đã chạy |
+| `V14-MIGRATION-GHI-CHAC-CHAN.sql` | ✅ đã chạy |
+| `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` | ✅ đã chạy |
+| `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` | ✅ đã chạy (26/08/2026) |
 | `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` | ✅ đã chạy (26/08/2026) |
-| `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ❌ **CHƯA CHẠY** |
+| `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ✅ đã chạy (26/08/2026) |
 
-**Repo có file KHÔNG có nghĩa kho đã chạy nó.** Hỏi `select phien_ban_ghi_luot();`:
-còn 17 là V18 chưa chạy.
+Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
+`KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·
+`KIEM-TRA-TRUOC-SAU-V18.sql` · `TRA-CUU-MOT-TU.sql`.
 
-Trước khi chạy V18, dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc) để soi kho; chạy xong
-dán lại lần nữa và so hai kết quả — số dòng `srs_states` phải Y HỆT.
+**Repo có file KHÔNG có nghĩa kho đã chạy nó.** Bảng trên là lời kể của người, có thể
+lạc hậu — kho mới là nguồn thật. Hỏi `select phien_ban_ghi_luot();` trước khi tin:
+ra **18** là khớp với bảng này; ra số nhỏ hơn nghĩa là còn file chưa chạy.

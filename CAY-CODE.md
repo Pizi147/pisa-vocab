@@ -55,9 +55,9 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration (V3 → V16 đã chạy · V17 CHƯA chạy)
-│                              ⚠️ Repo có file V17 KHÔNG có nghĩa kho đã chạy V17.
-│                              Hỏi kho bằng: select phien_ban_ghi_luot();  → 16 là chưa
+├── *.sql                        lịch sử migration — V3 → V18 ĐÃ CHẠY HẾT (26/08/2026)
+│                              ⚠️ Repo có file KHÔNG có nghĩa kho đã chạy nó.
+│                              Hỏi kho bằng: select phien_ban_ghi_luot();  → phải ra 18
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
@@ -175,6 +175,12 @@ màn hình không thấy gì lạ.
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
 | Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
+| **Web tự biết kho còn thiếu file .sql nào** | `khoThieuFile` · `KHO_CAN_BAN` · `KHO_FILE_BAN` |
+
+⚠️ **Thêm một file `V…-MIGRATION-….sql` mới thì phải sửa kèm hai chỗ trong
+`engine3.js`: tăng `KHO_CAN_BAN` và thêm một dòng vào `KHO_FILE_BAN`.** Không thì
+chuông vẫn im khi kho chưa chạy file đó — đúng cái đã hỏng ở V17. Có phép thử canh
+(tìm *"kho thiếu file"* trong `kiem-thu.js`), quên là báo đỏ ngay.
 
 Bên phía kho, theo đúng thứ tự:
 - `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) — **đã chạy, không đụng lại**
@@ -182,11 +188,11 @@ Bên phía kho, theo đúng thứ tự:
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy, không đụng lại**
 - `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` — **đã chạy 26/08/2026**.
   Thêm đúng một cột `srs_states.hoan_tat_bac_5`. Không sửa một dòng dữ liệu nào.
-- ⚠️ `V18-MIGRATION-HOAN-TAT-BAC-5.sql` — **CHƯA CHẠY**, đang chờ PG. V17 thêm cột
-  nhưng QUÊN dạy hàm ghi biết cột đó, nên dấu "đã thi xong" bị kho im lặng bỏ qua.
-  V18 thay `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng luật, chỉ thêm việc ghi
-  cột mới. Không sửa dòng dữ liệu nào. Dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc)
-  trước và sau. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+- `V18-MIGRATION-HOAN-TAT-BAC-5.sql` — **đã chạy 26/08/2026**. V17 thêm cột nhưng QUÊN
+  dạy hàm ghi biết cột đó, nên dấu "đã thi xong" bị kho im lặng bỏ qua. V18 thay
+  `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng luật, chỉ thêm việc ghi cột mới.
+  Không sửa dòng dữ liệu nào — nên ngay sau khi chạy vẫn là **0 từ có dấu**, đúng
+  thiết kế. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
   Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
   `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân
@@ -261,6 +267,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
+| Chuông tự báo kho chưa chạy đủ file .sql | `khothieu` (đi qua `khoThieuFile`) |
 
 ---
 
@@ -344,7 +351,7 @@ Trong `kiem-thu.js`:
 | Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
 | Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
 | Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
-| Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (**cần V18** mới lưu được xuống kho) |
+| Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (kho lưu được dấu từ V18) |
 | Từ đã thi xong bậc 5 mà bảng vẫn ghi "quá hạn 40 ngày" | `js/engine3.js` | `overdueDays` · `denHanRoi` · `cotSrs` |
 | Ô "Đã học hôm nay" đếm cả em chỉ bấm một câu | `admin.html` | `studiedToday` → `laNgayCoHoc` |
 | "hoped" bị gắn nhầm vào từ "hop" | `js/engine3.js` | `inflectForms` (`gapDoi`, `_soAmTiet`) · `wordsMatch` |
@@ -381,7 +388,8 @@ Trong `kiem-thu.js`:
 
 | Việc | Mở / Chạy | Tìm chữ |
 |---|---|---|
-| Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` |
+| Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` — phải ra **18** |
+| Dán file SQL xong mà không chắc kho đã nhận | trang thầy/cô → Tổng quan → chuông | `khoThieuFile` — kho thiếu file thì chuông đỏ, gọi đúng tên file |
 | Soi kho trước/sau khi chạy V15 | `KIEM-TRA-TRUOC-SAU-V15.sql` | dán cả file, Run |
 | Màu sắc, cỡ chữ | `css/style.css` | khối biến ở đầu file |
 | Điện thoại vỡ bố cục | `css/style.css` + `kiem-thu-mobile.js` | `@media` |

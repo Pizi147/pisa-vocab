@@ -411,6 +411,7 @@ let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi ng
 //   14 = đã chạy V14 — nhận thêm tham số p_idem (chống ghi trùng) và TỰ ĐẾM số
 //        câu đã ghi trước khi cho một buổi là XONG
 let RPC_VER = 13;
+let RPC_LOI_VER = null;       // tiêm lỗi cho riêng câu hỏi phiên bản (xem chỗ dùng)
 const RPC_GOI = [];           // ghi lại các lần gọi để phép thử soi
 // Cho phép mã chạy TRONG cửa sổ jsdom lấy đúng đối tượng phiên trong kho giả,
 // thay vì tự dựng một bản sao rồi so nhầm với bản trong kho.
@@ -422,8 +423,11 @@ const sbMock = {
     if (!RPC_BAT)
       return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
-    // hàm CHỈ ĐỌC báo phiên bản (V13) — trang quản trị dùng để nhắc PG chạy migration
-    if (ten === "phien_ban_ghi_luot") return { data: RPC_VER, error: null };
+    // hàm CHỈ ĐỌC báo phiên bản — trang quản trị dùng để nhắc PG chạy migration còn thiếu.
+    // RPC_LOI_VER cho phép phép thử tiêm một lỗi KHÁC "không có hàm" (mất mạng, hết
+    // quyền) để kiểm rằng lúc đó chuông IM, chứ không báo bừa là kho thiếu file.
+    if (ten === "phien_ban_ghi_luot")
+      return RPC_LOI_VER ? { data: null, error: RPC_LOI_VER } : { data: RPC_VER, error: null };
 
     // ============================================================
     // V15 — LẤY-HOẶC-TẠO BUỔI, VÀ ĐÓNG BUỔI THEO Ô CÂU
@@ -3565,22 +3569,81 @@ HARD.unref && HARD.unref();
     } finally { LOI_DOC.vocab_words = cu; DB.vocab_set_assignments.length = truocA; }
   });
 
-  await check("quản trị: chưa chạy V13 thì chuông phải nhắc, chạy rồi thì thôi", async () => {
-    // PG không có cách nào khác để biết máy chủ còn đang chạy hàm ghi cũ.
+  // ============================================================
+  // CHUÔNG TỰ BÁO KHO CÒN THIẾU FILE  (PG chốt 26/08/2026)
+  // ============================================================
+  // Vì sao phải có: V18 nằm trong repo cả ngày mà kho chưa chạy. Web xanh, ba bộ
+  // phép thử xanh, không một dòng lỗi — nhưng dấu "em đã thi xong bậc 5" bị kho im
+  // lặng bỏ qua. PG không có cách nào biết. Nay chuông phải tự nói ra.
+  //
+  // ⚠️ Phép thử phải soi ĐÚNG TÊN FILE trong lời nhắc, không chỉ soi "có mục hay
+  // không". Một lời nhắc chung chung kiểu "kho cũ rồi" thì PG vẫn phải đi hỏi lại
+  // là dán file nào — đúng thứ chuông này sinh ra để khỏi phải làm.
+  const chuongKho = async () => {
+    await A.win.eval(`loadNotifications(true)`);
+    return JSON.parse(A.win.eval(
+      `JSON.stringify(_notis.filter(n => n.key === "khothieu").map(n => n.html))`));
+  };
+
+  await check("quản trị: kho thiếu file thì chuông gọi ĐÚNG TÊN từng file phải dán", async () => {
     const cuBat = RPC_BAT, cuVer = RPC_VER;
     try {
-      RPC_BAT = true; RPC_VER = 12;
-      await A.win.eval(`loadNotifications(true)`);
-      let keys = A.win.eval(`JSON.stringify(_notis.map(n => n.key))`);
-      if (!JSON.parse(keys).includes("canv13"))
-        return "máy chủ còn hàm cũ mà chuông không nhắc gì — PG không có cách nào biết";
-      RPC_VER = 13;
-      await A.win.eval(`loadNotifications(true)`);
-      keys = A.win.eval(`JSON.stringify(_notis.map(n => n.key))`);
-      if (JSON.parse(keys).includes("canv13"))
-        return "đã chạy V13 rồi mà vẫn nhắc — lời nhắc sai thì lần sau PG bỏ qua hết";
+      RPC_BAT = true; RPC_VER = 15;
+      const m = await chuongKho();
+      if (!m.length) return "kho ở bản 15 mà chuông im — PG không có cách nào biết còn thiếu file";
+      const h = m[0];
+      for (const t of ["V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql",
+                       "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql",
+                       "V18-MIGRATION-HOAN-TAT-BAC-5.sql"])
+        if (!h.includes(t)) return "lời nhắc không gọi tên " + t + " — PG vẫn phải đi hỏi dán file nào";
+      // Đã chạy rồi thì đừng kể tên nữa, không thì PG dán lại một file không cần dán.
+      if (h.includes("V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql"))
+        return "kể cả file kho ĐÃ chạy — PG sẽ dán thừa";
       return true;
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
+  await check("quản trị: kho chạy đủ file thì chuông IM", async () => {
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 18;
+      const m = await chuongKho();
+      return m.length ? "kho đủ rồi mà vẫn nhắc — lời nhắc sai thì lần sau PG bỏ qua hết" : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
+  await check("quản trị: kho MỚI HƠN bản web thì cũng im, không doạ PG", async () => {
+    // PG đã dán file mới nhưng chưa kéo bản web mới lên Netlify. Lúc này PG không
+    // có việc gì phải làm với kho cả.
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 99;
+      const m = await chuongKho();
+      return m.length ? "kho mới hơn web mà vẫn kêu thiếu file" : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
+  await check("quản trị: kho CHƯA CÓ hàm báo bản thì kể từ file đầu tiên", async () => {
+    const cuBat = RPC_BAT;
+    try {
+      RPC_BAT = false;      // mọi rpc trả "không có hàm", đúng như kho rất cũ
+      const m = await chuongKho();
+      if (!m.length) return "kho cũ hơn cả V13 mà chuông im";
+      return m[0].includes("V13-MIGRATION-TOAN-VEN-HOC-TAP.sql")
+        ? true : "không kể file đầu tiên phải dán";
+    } finally { RPC_BAT = cuBat; }
+  });
+
+  await check("quản trị: hỏi phiên bản mà MẤT MẠNG thì chuông im, không báo bừa", async () => {
+    // Báo "kho thiếu file" lúc mạng chập chờn là đẩy PG đi dán lại migration một
+    // cách vô ích — và lần sau PG bỏ qua luôn lời nhắc thật.
+    const cuBat = RPC_BAT, cuVer = RPC_VER, cuLoi = RPC_LOI_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 15;
+      RPC_LOI_VER = { code: "500", message: "TypeError: Failed to fetch" };
+      const m = await chuongKho();
+      return m.length ? "mạng hỏng mà lại báo kho thiếu file" : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; RPC_LOI_VER = cuLoi; }
   });
 
   await check("quản trị: máy KHÔNG được tự duyệt cho nghỉ từ em đang CHỜ DUYỆT", async () => {
@@ -11672,6 +11735,76 @@ HARD.unref && HARD.unref();
       if (!kho) return "thiếu KHO-THAT.md";
       return /Asia\/Ho_Chi_Minh/.test(kho) && /current_date/.test(kho)
         ? true : "thiếu lời cảnh báo về múi giờ — đúng cái đã làm CI đỏ 25/08/2026";
+    });
+
+    // Mục 8 của KHO-THAT.md là chỗ DUY NHẤT trả lời "file này đã chạy lên kho thật
+    // chưa". Trước đây nó gộp thành khoảng ("V3 → V16 đã chạy") — mà gộp thì thêm một
+    // file mới vào repo cũng không làm bảng trông thiếu, nên không ai nhận ra bảng đã
+    // lạc hậu. Đúng cái đã xảy ra với V17/V18: file nằm trong repo, bảng nói "chưa
+    // chạy", kho thì đã chạy rồi — người đọc sau tin bảng và đi sửa một thứ không sai.
+    // Nay bảng kể từng file, và phép thử này bắt kể đủ.
+    check("kho thật: mọi file migration đều được kể tên trong mục 8", () => {
+      if (!kho) return "thiếu KHO-THAT.md";
+      const m8 = kho.match(/\n## 8\.[\s\S]*$/);
+      if (!m8) return "KHO-THAT.md không còn mục 8 (bảng migration nào đã chạy)";
+      const sot = fs.readdirSync(GOC).filter(t => /\.sql$/.test(t))
+                    .filter(t => !m8[0].includes("`" + t + "`"));
+      return sot.length
+        ? "mục 8 không kể tên: " + sot.join(", ") + " — bảng lạc hậu là dẫn người đọc đi sai"
+        : true;
+    });
+
+    // ---- BẢNG "KHO CẦN BẢN MẤY" TRONG engine3.js PHẢI KHỚP VỚI CÁC FILE .sql ----
+    // Chuông chỉ báo được "kho còn thiếu file" nếu bản web BIẾT nó cần bản mấy và
+    // bản đó nằm ở file nào. Hai thứ đó là hai dòng viết tay trong engine3.js — mà
+    // viết tay thì đúng cái đã hỏng ở V17: thêm file mới, quên sửa chỗ đi kèm, rồi
+    // im lặng. Hai phép thử dưới đây đọc thẳng từ các file .sql nên không quên được.
+    const banCuaFile = (() => {
+      const RE = /create or replace function\s+phien_ban_ghi_luot\s*\(\s*\)[\s\S]{0,200}?select\s+(\d+)/g;
+      const ra = {};
+      for (const f of fs.readdirSync(GOC).filter(t => /\.sql$/.test(t))) {
+        // Bỏ dòng chú thích: file V15 có chép lại câu lệnh của V14 trong phần
+        // "muốn lùi lại thì chạy cái này" — đọc cả nó là đọc ra bản sai.
+        const than = fs.readFileSync(path.join(GOC, f), "utf8")
+          .split("\n").filter(d => !/^\s*--/.test(d)).join("\n");
+        for (const m of than.matchAll(RE)) ra[Number(m[1])] = f;
+      }
+      return ra;
+    })();
+    const engineSrc = doc("vocab-app/js/engine3.js");
+
+    check("kho thiếu file: KHO_CAN_BAN phải bằng bản CAO NHẤT trong các file .sql", () => {
+      const bans = Object.keys(banCuaFile).map(Number);
+      if (!bans.length) return "không đọc được bản nào từ file .sql — phép thử này đã rỗng";
+      const cao = Math.max(...bans);
+      const m = engineSrc.match(/const KHO_CAN_BAN = (\d+);/);
+      if (!m) return "engine3.js không còn KHO_CAN_BAN — chuông mất chỗ so sánh";
+      return Number(m[1]) === cao ? true
+        : `KHO_CAN_BAN = ${m[1]} nhưng file mới nhất cài bản ${cao} — chuông sẽ im khi kho thiếu`;
+    });
+
+    check("kho thiếu file: mỗi bản đều trỏ ĐÚNG tên file trong KHO_FILE_BAN", () => {
+      const m = engineSrc.match(/const KHO_FILE_BAN = \{([\s\S]*?)\};/);
+      if (!m) return "engine3.js không còn KHO_FILE_BAN — chuông không gọi được tên file";
+      const ban = {};
+      for (const d of m[1].matchAll(/(\d+):\s*"([^"]+)"/g)) ban[Number(d[1])] = d[2];
+      const sai = [];
+      for (const [v, f] of Object.entries(banCuaFile)) {
+        if (!ban[v]) sai.push(`bản ${v} (${f}) chưa có trong bảng`);
+        else if (ban[v] !== f) sai.push(`bản ${v} ghi "${ban[v]}" nhưng thật ra nằm ở ${f}`);
+      }
+      for (const [v, f] of Object.entries(ban))
+        if (!fs.existsSync(path.join(GOC, f))) sai.push(`bản ${v} trỏ tới file không có: ${f}`);
+      return sai.length ? sai.join(" · ") : true;
+    });
+
+    check("kho thật: mục 8 không kể tên file .sql không có trên đĩa", () => {
+      if (!kho) return "thiếu KHO-THAT.md";
+      const m8 = kho.match(/\n## 8\.[\s\S]*$/);
+      if (!m8) return "KHO-THAT.md không còn mục 8";
+      const sot = [...m8[0].matchAll(/`([\w.\-]+\.sql)`/g)].map(m => m[1])
+                    .filter(t => !fs.existsSync(path.join(GOC, t)));
+      return sot.length ? "mục 8 kể file không có thật: " + [...new Set(sot)].join(", ") : true;
     });
   }
 

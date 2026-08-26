@@ -726,7 +726,7 @@ gửi khoá đó) không xoá được nó, gửi ngày mới cũng không đè 
 
 Kèm `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc, dán được cả trước lẫn sau).
 
-⚠️ **V18 CHƯA CHẠY trên kho thật.** Hỏi `select phien_ban_ghi_luot();` — còn 17 là chưa.
+✅ **V18 đã chạy trên kho thật 26/08/2026.** Hỏi `select phien_ban_ghi_luot();` — phải ra 18.
 
 ### Nhánh 2 — từ đã thi xong bậc 5 không còn là món nợ
 Câu hỏi "từ này còn nợ ôn không?" từng viết tay ở năm màn hình. Nay gom về
@@ -756,3 +756,37 @@ hon), và đều đã **bẻ code để chứng minh phép thử bắt được*
 ⚠️ Phát hiện kèm theo: đồng hồ chống treo của `kiem-thu.js` để 30 giây trong khi bộ
 phép thử chạy hết 30,6 giây — cứ vài lần chạy lại **mất mấy chục mục mà không mục nào
 đỏ**. Đã nâng lên 120 giây và cho dòng "Tổng" nói thẳng khi bảng bị cắt giữa chừng.
+
+---
+
+## 9. Đợt V19-web (26/08/2026) — chuông tự báo kho còn thiếu file
+
+**Không có file SQL nào trong đợt này.** Chỉ sửa web.
+
+### Vì sao
+Đợt V18 để lộ một lỗ hổng không nằm ở code: file V18 nằm trong repo cả ngày mà kho chưa
+chạy. Web xanh, ba bộ phép thử xanh, không một dòng lỗi — nhưng dấu "em đã thi xong bậc
+5" bị kho im lặng bỏ qua. **Không có một chỗ nào trên màn hình nói ra chuyện đó.**
+
+### Làm gì
+`engine3.js` có thêm `KHO_CAN_BAN` (bản kho mà chính bản web này cần) và `KHO_FILE_BAN`
+(bản nào nằm ở file nào), cùng `khoThieuFile()` so hai thứ đó với bản kho vừa trả về.
+Trang thầy/cô hỏi kho ở `loadNotifications`; thiếu file thì chuông đỏ (lv 2) và **gọi
+đúng tên từng file phải dán, theo đúng thứ tự**.
+
+Bốn chỗ cố ý im lặng, vì báo bừa một lần là lần sau PG bỏ qua cả lời nhắc thật:
+- kho đã đủ bản → im;
+- kho **mới hơn** bản web (đã dán file nhưng chưa kéo bản web mới lên Netlify) → im;
+- hỏi phiên bản mà **mất mạng / hết quyền** → im (chỉ mã "không có hàm" mới tính);
+- file kho **đã** chạy rồi thì không kể tên, để PG không dán thừa.
+
+Chuông này thay chỗ nhắc cũ (`canv13`) vốn chỉ biết đúng một file V13.
+
+### Canh cho nó không lạc hậu
+Thêm file `V…` mới mà quên sửa hai dòng trong `engine3.js` thì chuông lại im — đúng cái
+đã hỏng. Nên có hai phép thử đọc thẳng từ các file `.sql`: `KHO_CAN_BAN` phải bằng bản
+cao nhất trong repo, và mỗi bản phải trỏ đúng tên file có thật.
+`KHO-THAT.md` mục 8 cũng chuyển sang kể **từng file một** (gộp thành khoảng thì thêm
+file mới bảng vẫn "trông đủ"), có phép thử canh kèm.
+
+Cache lên **v139**.

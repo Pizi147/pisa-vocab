@@ -127,14 +127,11 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- Các file `*.sql` ở thư mục gốc — lịch sử migration. **V3 → V17 đã chạy xong** trên
-  Supabase. Giữ lại vì bộ phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
-  Đừng chạy lại file nào lên kho thật.
-- ⚠️ **`V18-MIGRATION-HOAN-TAT-BAC-5.sql` CHƯA CHẠY.** Đây là file duy nhất còn đang
-  chờ PG dán vào Supabase. Chưa chạy nó thì dấu "đã thi xong bậc 5" không lưu được
-  xuống kho (xem §6a-3octodecies). Hỏi kho: `select phien_ban_ghi_luot();` — còn **17**
-  là chưa chạy. Trước và sau khi chạy đều dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc) để
-  so hai kết quả.
+- Các file `*.sql` ở thư mục gốc — lịch sử migration. **V3 → V18 đã chạy xong hết** trên
+  Supabase (26/08/2026), **không còn file nào chờ chạy**. Giữ lại vì bộ phép thử SQL
+  chạy lại toàn bộ chúng để dựng kho tạm. Đừng chạy lại file nào lên kho thật.
+- ⚠️ Vẫn giữ nếp cũ: **repo có file KHÔNG có nghĩa kho đã chạy nó.** Hỏi kho trước khi
+  tin — `select phien_ban_ghi_luot();` phải ra **18**.
 - Bản đồ kho thật (bảng nào có gì, migration nào đã chạy): `KHO-THAT.md`.
 
 (`TAI-LIEU-CU/` — tài liệu bản V3 — đã xoá 26/08/2026: gần như mọi phần đều sai so với
@@ -1411,10 +1408,10 @@ Mục 4 trước khi chạy chỉ còn liệt kê phiên trùng THẬT, không c
 
 **Không còn file SQL nào phải chạy.** Chuỗi migration dừng ở V16.
 
-### 6a-3quaterdecies. BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI (V17 — CHƯA CHẠY, 26/08/2026)
+### 6a-3quaterdecies. BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI (V17 — đã chạy 26/08/2026)
 
-⚠️ **V17 CHƯA CHẠY trên kho thật.** Repo có file không có nghĩa kho đã chạy nó.
-Hỏi kho: `select phien_ban_ghi_luot();` → còn **16** là chưa.
+⚠️ V17 **đã chạy**, và V18 (dạy hàm ghi biết cột mới) cũng đã chạy cùng ngày. Nhưng giữ
+nếp hỏi kho trước khi tin: `select phien_ban_ghi_luot();` → phải ra **18**.
 
 **Chuyện của em.** Học từ "cat" từ tháng 3, đúng hết mọi lần, lên tới bậc 5 — bậc cao
 nhất. Nhưng cứ 30 ngày nó lại nhảy ra bắt ôn lại, **mãi mãi**. Sang tháng 12 vẫn thế.
@@ -1443,7 +1440,7 @@ thì bị chen mất chỗ.
 30 ngày, rất cám dỗ để đánh dấu sẵn. Đừng: chưa em nào từng làm lần kiểm tra cuối cả.
 Đánh dấu sẵn là tuyên bố em đã qua một bài em chưa từng làm.
 
-**Kho chưa chạy V17 thì web vẫn chạy bình thường.** `_coCotHoanTat` dò như đã làm với
+**Kho không có cột thì web vẫn chạy bình thường.** `_coCotHoanTat` dò như đã làm với
 `idem_key` (V14) và `sense_id`: gửi thử, thấy báo thiếu cột thì nhớ lại và gửi tiếp
 không kèm cột đó. Mọi thứ còn lại của lượt (bậc, ngày ôn kế tiếp) vẫn được lưu.
 
@@ -1638,6 +1635,8 @@ gì, không đo tới chỗ **kho GHI** được cái gì.
 > 1. `alter table ... add column` — V17 làm rồi.
 > 2. **Sửa hàm ghi để nó biết cột đó** — V17 QUÊN. Đây là V18.
 > 3. Đọc cột đó ở mọi câu `select` — xem `cotSrs()` trong `engine3.js`.
+> 4. **Tăng `KHO_CAN_BAN` và thêm một dòng vào `KHO_FILE_BAN`** trong `engine3.js`,
+>    để chuông tự kêu khi kho chưa chạy file mới (xem ngay dưới đây).
 
 > Và phép thử phải **gọi thật hàm dưới máy chủ rồi ĐỌC LẠI BẢNG**, không được dừng ở
 > chỗ "web đã gửi đúng chưa". Xem mục V18 trong `kiem-thu/kiem-thu-sql.js`: nó chạy
@@ -1654,6 +1653,21 @@ select position('hoan_tat_bac_5' in prosrc) > 0
 **Và: thân hàm V18 được TRÍCH NGUYÊN VĂN từ V15 bằng script rồi mới chèn phần cột mới
 vào — không chép tay.** Chép tay một hàm 180 dòng là sớm muộn cũng lệch một dòng ở chỗ
 không ai để ý, mà chỗ đó lại là công thức SRS của tất cả các em.
+
+**Kết cục: V18 đã chạy trên kho thật 26/08/2026.** Kho ở bản 18, không còn file nào chờ.
+
+**Và từ 26/08/2026 web tự canh chuyện này.** Trang thầy/cô hỏi kho "đang ở bản mấy"
+rồi so với bản mà chính bản web đó cần (`KHO_CAN_BAN`). Thiếu là chuông đỏ ngay ở Tổng
+quan, gọi đúng tên từng file phải dán, theo đúng thứ tự. Mạng hỏng thì chuông IM — báo
+bừa một lần là lần sau PG bỏ qua cả lời nhắc thật. Xem `khoThieuFile` trong `engine3.js`.
+Nếu chuông này có mặt hôm 26/08 thì V18 đã không nằm chờ cả ngày.
+
+⚠️ **Nhưng đừng mong thấy con số nhảy lên ngay.** V18 cố ý KHÔNG đánh dấu sẵn cho từ nào
+đang có — đánh dấu sẵn là tuyên bố em đã qua một bài em chưa từng làm. Nên ngay sau khi
+chạy, ô "đã thuộc hẳn" vẫn là **0 từ**, trong khi kho có 23 từ đang ở bậc 5. Mỗi từ phải
+tự tới ngày kiểm tra cuối (30 ngày) rồi em trả lời đúng thì mới có dấu. Chuyện này TỰ
+KHỎI trong vòng một chu kỳ 30 ngày, không cần làm gì thêm — nhưng nếu không viết ra thì
+người đọc sau nhìn số 0 lại tưởng V18 vẫn hỏng và đi sửa một thứ không sai.
 
 ### 6a-3novodecies. MỘT CÂU HỎI THÌ CHỈ ĐƯỢC CÓ MỘT CHỖ TRẢ LỜI (26/08/2026)
 
@@ -1973,8 +1987,11 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
 - ~~Gọn lại bố cục MOBILE của trang quản trị~~ — **xong ở v82** (xem 4.5n).
 - ~~Cảnh báo khi một em nợ quá nhiều~~ — **xong ở v83-v85**, thành panel trượt bên quản trị (xem 4.5o, 4.5s).
 - ~~Ôn nhanh 5 phút~~ — **đã bỏ hẳn ở v83** theo yêu cầu PG.
-- **Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng) — trong danh sách 14 ý tưởng
-  nhưng PG chọn làm 13 ý đầu, ý này để lại.
+- ~~Chuông tự báo kho còn thiếu file SQL~~ — **xong 26/08/2026.** Trang thầy/cô hỏi kho
+  đang ở bản mấy, thiếu file là chuông đỏ và gọi đúng tên file phải dán.
+  Xem `khoThieuFile` · §6a-3octodecies.
+- ~~**Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng)~~ — **PG bỏ hẳn 26/08/2026.**
+  Đừng dựng lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
   chức năng backup riêng của Supabase.
 
