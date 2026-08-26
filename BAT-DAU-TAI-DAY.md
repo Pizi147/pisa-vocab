@@ -306,9 +306,10 @@ kèm viền dày + quầng sáng. Có phép thử quét CSS.
   đều đúng như nhau nên `alt` = mọi đồng nghĩa của nghĩa đó **trừ chính từ trên đề**
   (viết lại nó chỉ là chép đề). Bắt em đoán trúng đúng một từ là chấm sai thứ em không
   hề làm sai.
-- **`cloze_type`**: `hint`/`first` đếm theo **`w.term`**, không theo dạng chia trong câu.
-  Câu cần "attacked" nhưng em gõ "attack" vẫn được tính đúng, nên ghi "8 chữ cái" là bắt
-  em đếm phần đuôi mà chính hệ thống không đòi.
+- **`cloze_type`**: `hint`/`first` đếm theo **dạng chia mà CÂU ĐANG CẦN** (câu cần
+  "attacked" thì ghi 8 chữ cái) — gợi ý phải chỉ về câu trả lời khớp chỗ trống.
+  Nhưng **chấm điểm thì nhận cả dạng gốc**: gõ "attack" vẫn đúng. Hai chuyện khác nhau,
+  đừng gộp. Xem §6a-3septendecies.
 
 ### 4.5h. Ô máy gợi ý phải trông khác ô đã lưu
 Bảng gắn nghĩa tick sẵn gợi ý của máy. Vẽ giống hệt ô đã lưu thì nhìn bảng tưởng đã xong
@@ -1571,6 +1572,41 @@ hình thật** rồi đọc.
 **5. Không có chú thích sai nào về "đáp án gõ chấp nhận dạng gốc".** Đã soi:
 `checkTyped` chỉ nhận đúng danh sách đáp án tường minh, và không có chú thích nào nói
 khác. Không phải sửa gì.
+
+### 6a-3septendecies. BÀI GÕ TỪ: DẠNG CHIA KHÔNG TÍNH LÀ SAI (PG chốt lại 26/08/2026)
+
+⚠️ **MỤC NÀY ĐẢO LẠI LUẬT CHỐT 21/08.** Ai đọc phần cũ trước thì đọc tiếp phần này.
+
+**Luật hiện hành, nguyên văn của PG:**
+
+> "học sinh làm bài gõ từ phải gõ đúng từ đó **đúng chính tả 100%**, chỉ là **không cần
+> phải gõ đúng dạng _ed hay v_ing** gì đó thôi, ý là **gõ đúng từ gốc là được**"
+
+Đây là bài học **TỪ VỰNG**, không phải bài chia động từ. Em nhớ mặt chữ của từ là đạt
+mục đích; bắt đúng cả thì quá khứ là chấm sang một môn khác.
+
+**Luật 21/08 (nay đã bỏ):** chỗ trống cần `attacked` mà em gõ `attack` → chấm SAI.
+
+**Cách làm — MỘT CHỖ DUY NHẤT.** Toàn bộ luật nằm trong `checkTyped`, không rải ra
+từng dạng bài. `dapAn` của mỗi câu vẫn chỉ ghi đáp án chính; việc "dạng chia cũng đúng"
+là chuyện của người chấm.
+
+Dùng lại **đúng `wordsMatch` của engine** — cùng cái đang canh việc gắn câu vào từ và
+chặn câu đánh dấu nhầm từ (§6a-3quindecies). Đo thật:
+
+| Nhận | Từ chối |
+|---|---|
+| `attack` ↔ `attacked` | `corner` ✗ `corn` |
+| `corner` ↔ `corners` | `cover` ✗ `cove` |
+| `cover` ↔ `covered` | `adapt` ✗ `adopt` · `adapt` ✗ `adapter` |
+| | `can't` ✗ `cant` · `teacher` ✗ `teach` |
+
+**Sáu cặp cột phải chính là những từ khác hẳn nghĩa mà bản code CŨ HƠN NỮA từng chấm là
+đúng.** Đừng nới thêm chỗ này. Có phép thử bẻ cả hai chiều: chặt quá → đỏ, lỏng quá →
+cũng đỏ.
+
+**Gợi ý (`hint`) KHÔNG đổi:** vẫn đếm theo dạng chia mà câu đang cần. Gợi ý chỉ về câu
+trả lời **đẹp nhất**, không phải về đáp án **dễ nhất**.
 
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
