@@ -1361,20 +1361,31 @@
           { t: "set", setId: tuTrong[0].set_id }, "Mở bộ có từ đó");
       }
 
-      // ---- CHƯA CHẠY V13? ----
-      // Hàm phien_ban_ghi_luot() chỉ ĐỌC, không ghi gì, nên hỏi thoải mái. Chưa
-      // chạy V13 thì máy chủ báo "không có hàm" và PG cần biết: hàm ghi cũ bỏ sót
-      // cột recover_stage, nghĩa là luật "tụt tạm rồi hồi phục" đang chạy nửa vời.
+      // ---- KHO CÒN THIẾU FILE NÀO KHÔNG? ----
+      // Hàm phien_ban_ghi_luot() chỉ ĐỌC, không ghi gì, nên hỏi thoải mái.
+      //
+      // Chuông này sinh ra từ một tai nạn thật: V18 nằm trong repo cả ngày mà kho
+      // chưa chạy, nên dấu "em đã thi xong bậc 5" bị kho im lặng bỏ qua. Không có
+      // MỘT chỗ nào trên màn hình nói ra. Nay nói ra ở đây, mức đỏ (lv 2) — vì cái
+      // hỏng ở đây không phải một em hay một bộ, mà là kết quả học của TẤT CẢ các em.
       try {
         const { data: ver, error: eVer } = await sb.rpc("phien_ban_ghi_luot");
         const chuaCo = eVer && (eVer.code === "PGRST202"
           || /Could not find the function|does not exist/i.test(eVer.message || ""));
-        if (chuaCo || (!eVer && Number(ver || 0) < 13))
-          push(1, "🧩", "canv13", "1",
-            `Chưa chạy <b>V13-MIGRATION-TOAN-VEN-HOC-TAP.sql</b> trên Supabase.
-             Web vẫn chạy đúng (tự lùi về cách ghi cũ), nhưng mỗi lượt trả lời tốn 3 lần đi mạng
-             thay vì 1. <span class="muted">Mở Supabase → SQL Editor → dán file đó → Run.</span>`,
+        // ⚠️ Lỗi KHÁC (mất mạng, hết quyền) thì IM. Kêu "kho thiếu file" lúc đó là
+        // đẩy PG đi dán lại migration một cách vô ích, và lần sau PG bỏ qua chuông thật.
+        if (chuaCo || !eVer) {
+          const kt = khoThieuFile(chuaCo ? null : ver);
+          if (kt) push(2, "🧩", "khothieu", kt.can,
+            `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
+             <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
+             Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
+             ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
+             <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
+             Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
+             không có thông báo lỗi nào.</span>`,
             null, null);
+        }
       } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
 
       const dsChoNghi = (srsAll || []).filter(r =>

@@ -1906,6 +1906,43 @@ let _coHamTaoPhien = null;
 let _coHamPhienV16 = null;
 
 // ============================================================
+// KHO ĐÃ CHẠY ĐỦ FILE CHƯA — MÀN HÌNH PHẢI TỰ NÓI RA
+// ============================================================
+// Vì sao có phần này: 26/08/2026 file V18 nằm trong repo cả ngày mà kho chưa chạy.
+// Web vẫn chạy, ba bộ phép thử vẫn xanh, không có một dòng lỗi nào. Nhưng dấu "em
+// đã thi xong bậc 5" bị kho lặng lẽ bỏ qua — nghĩa là từ em đã thuộc từ lâu vẫn cứ
+// 30 ngày lại nhảy ra bắt ôn. Không màn hình nào nói ra chuyện đó. Xem §6a-3octodecies.
+//
+// Nay web tự hỏi kho "đang ở bản mấy" rồi so với bản mà CHÍNH BẢN WEB NÀY cần.
+// Thiếu thì chuông kêu, và gọi đúng tên file phải dán — PG không phải đi tra ở đâu cả.
+//
+// ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
+// thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
+// trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
+const KHO_CAN_BAN = 18;
+const KHO_FILE_BAN = {
+  13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
+  14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
+  15: "V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql",
+  16: "V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql",
+  17: "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql",
+  18: "V18-MIGRATION-HOAN-TAT-BAC-5.sql",
+};
+// banKho = số kho vừa trả về, hoặc null khi kho CHƯA CÓ hàm báo bản (cũ hơn V13).
+// Trả null = kho đủ rồi, đừng làm phiền. Ngược lại: { dangO, can, thieu: [tên file] }.
+//
+// ⚠️ Kho MỚI HƠN web (PG đã dán V19 nhưng chưa kéo bản web mới lên Netlify) cũng trả
+// null: lúc đó PG không có việc gì phải làm với kho cả, kêu lên chỉ tổ gây hoang mang.
+function khoThieuFile(banKho) {
+  const dangO = Math.max(0, Math.trunc(Number(banKho) || 0));
+  if (dangO >= KHO_CAN_BAN) return null;
+  const thieu = [];
+  for (let v = dangO + 1; v <= KHO_CAN_BAN; v++)
+    if (KHO_FILE_BAN[v]) thieu.push(KHO_FILE_BAN[v]);
+  return { dangO, can: KHO_CAN_BAN, thieu };
+}
+
+// ============================================================
 // MỘT ĐƯỜNG DUY NHẤT ĐỂ MỞ MỘT PHIÊN HỌC
 // ============================================================
 // Trước đây mỗi loại hoạt động tự mở phiên một kiểu: buổi ôn gọi hàm V15, còn

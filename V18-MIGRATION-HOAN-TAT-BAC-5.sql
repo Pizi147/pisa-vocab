@@ -1,12 +1,12 @@
 -- =====================================================================
 --  V18 — HÀM GHI LƯỢT PHẢI LƯU ĐƯỢC DẤU HOÀN TẤT BẬC 5
 -- =====================================================================
---  ⚠️ CHƯA CHẠY TRÊN KHO THẬT. Repo có file này KHÔNG có nghĩa kho đã chạy nó.
---     Hỏi kho bằng:  select phien_ban_ghi_luot();   → còn 17 là chưa chạy.
+--  ✅ ĐÃ CHẠY TRÊN KHO THẬT 26/08/2026. Giữ file lại vì bộ phép thử SQL dựng kho tạm
+--     bằng cách chạy lại toàn bộ lịch sử migration.
+--     Hỏi kho bằng:  select phien_ban_ghi_luot();   → phải ra 18.
 --
---  DÁN CẢ FILE vào Supabase → SQL Editor → Run. Chạy lại nhiều lần cũng không sao.
---
---  Trước khi chạy, dán KIEM-TRA-TRUOC-SAU-V18.sql (chỉ đọc) để soi kho.
+--  Chạy lại nhiều lần cũng không sao (chỉ thay hàm, không đụng dòng dữ liệu nào).
+--  Muốn soi kho thì dán KIEM-TRA-TRUOC-SAU-V18.sql (chỉ đọc).
 --
 -- ---------------------------------------------------------------------
 --  VÌ SAO CẦN FILE NÀY — LỖI CỦA CHÍNH V17
