@@ -1404,6 +1404,54 @@ Mục 4 trước khi chạy chỉ còn liệt kê phiên trùng THẬT, không c
 
 **Không còn file SQL nào phải chạy.** Chuỗi migration dừng ở V16.
 
+### 6a-3quaterdecies. BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI (V17 — CHƯA CHẠY, 26/08/2026)
+
+⚠️ **V17 CHƯA CHẠY trên kho thật.** Repo có file không có nghĩa kho đã chạy nó.
+Hỏi kho: `select phien_ban_ghi_luot();` → còn **16** là chưa.
+
+**Chuyện của em.** Học từ "cat" từ tháng 3, đúng hết mọi lần, lên tới bậc 5 — bậc cao
+nhất. Nhưng cứ 30 ngày nó lại nhảy ra bắt ôn lại, **mãi mãi**. Sang tháng 12 vẫn thế.
+Danh sách ôn mỗi ngày một dày lên bằng đúng những từ em đã thuộc từ lâu, còn từ mới
+thì bị chen mất chỗ.
+
+**Luật mới, đúng ba bước:**
+
+| Bước | Xảy ra gì |
+|---|---|
+| 1 | Lên bậc 5 → hẹn kiểm tra cuối sau **30 ngày**. Đây là lịch **sẵn có** (`srs_intervals[4] = 30`), không đổi gì. |
+| 2 | Đúng ngày đó, từ hiện ra **đúng một lần**. |
+| 3a | Trả lời **ĐÚNG** → ghi `hoan_tat_bac_5 = hôm nay`. Từ đó **không bao giờ tự vào bài ôn nữa**. |
+| 3b | Trả lời **SAI** → không ghi dấu gì, chạy tiếp công thức cũ như mọi từ khác (tụt một bậc, hẹn lại ngày mai). |
+
+**Hai cái bẫy đã suýt dính:**
+
+1. **Phải đòi "ĐÃ TỚI HẠN".** Không thì em gặp lại từ ở lượt 2-3 trong cùng buổi — lúc
+   đó ngày hẹn đã bị đẩy sang tương lai — cũng được tính là qua kiểm tra cuối. Từ vừa
+   lên bậc 5 hôm nay **biến mất luôn**, không có 30 ngày nào cả.
+2. **Phải chặn ở CẢ HAI đường lọc.** `loadDueBuckets` là đường THẬT em đi;
+   `chiaTuTheoTran` là đường ước lượng của trang quản trị. Chặn một bên là trang quản
+   trị báo "hết việc" mà em mở ra vẫn thấy từ đó.
+
+**V17 cố ý KHÔNG đánh dấu sẵn cho dòng nào đang có.** Kho thật đang có từ ở bậc 5 quá
+30 ngày, rất cám dỗ để đánh dấu sẵn. Đừng: chưa em nào từng làm lần kiểm tra cuối cả.
+Đánh dấu sẵn là tuyên bố em đã qua một bài em chưa từng làm.
+
+**Kho chưa chạy V17 thì web vẫn chạy bình thường.** `_coCotHoanTat` dò như đã làm với
+`idem_key` (V14) và `sense_id`: gửi thử, thấy báo thiếu cột thì nhớ lại và gửi tiếp
+không kèm cột đó. Mọi thứ còn lại của lượt (bậc, ngày ôn kế tiếp) vẫn được lưu.
+
+**Ngưỡng "đã thuộc" GIỮ NGUYÊN, không đổi.** Prompt đợt này đề nghị đổi trang thầy/cô
+sang chuẩn chặt (bậc 5), nhưng đó là **đảo lại đúng quyết định PG đã chốt** sau khi
+gặp cảnh thật: bảng ghi "0/115 đã thuộc" trong khi chính em đó thấy "24/115" — hai nơi
+nói hai đằng. Có phép thử canh (`mọi nơi HIỂN THỊ 'đã thuộc' đều dùng ngưỡng mềm 75%`).
+Thứ đã làm là chốt cho chắc: **nhãn 75% không được đụng vào bậc hay lịch ôn** — có
+phép thử riêng canh chuyện đó.
+
+**Bẫy phụ, bắt được nhờ chính phép thử của kho:** tôi viết
+`new Date().toISOString().slice(0,10)` để lấy "hôm nay" trong một phép thử. Đó là ngày
+**UTC**, lệch một ngày trong khoảng 17h-24h UTC. Kho có sẵn phép thử canh chuyện này
+và nó đỏ ngay. Luôn dùng `ds(0)` (phía Node) hoặc `todayStr()` (trong web).
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.

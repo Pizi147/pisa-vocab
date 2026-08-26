@@ -55,9 +55,9 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration (V3 → V16 ĐÃ CHẠY HẾT, 26/08/2026)
-│                              ⚠️ Không còn file nào phải chạy. Đừng chạy lại file cũ.
-│                              Hỏi kho bằng: select phien_ban_ghi_luot();  → 16
+├── *.sql                        lịch sử migration (V3 → V16 đã chạy · V17 CHƯA chạy)
+│                              ⚠️ Repo có file V17 KHÔNG có nghĩa kho đã chạy V17.
+│                              Hỏi kho bằng: select phien_ban_ghi_luot();  → 16 là chưa
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
 ├── *.md                         tài liệu (xem mục 8 bên dưới)
@@ -177,6 +177,9 @@ Bên phía kho, theo đúng thứ tự:
 - `V13-MIGRATION-TOAN-VEN-HOC-TAP.sql` (hàm ghi) — **đã chạy, không đụng lại**
 - `V14-MIGRATION-GHI-CHAC-CHAN.sql` (chống trùng, `luu_tu_va_nghia`) — **đã chạy, không đụng lại**
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy, không đụng lại**
+- `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` — **CHƯA CHẠY**, đang chờ PG.
+  Thêm đúng một cột `srs_states.hoan_tat_bac_5`. Không sửa một dòng dữ liệu nào.
+  Dán `KIEM-TRA-TRUOC-SAU-V17.sql` (chỉ đọc) trước để soi kho.
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
   Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
   `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân
@@ -335,6 +338,9 @@ Trong `kiem-thu.js`:
 | Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
 | Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
 | Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
+| Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (cần V17) |
+| Thầy/cô bổ sung nội dung rồi mà em vẫn không vào học được | `hoc-sinh.html` + `js/engine3.js` | `chuaHoiCua`, `demConLai` |
+| Thống kê khoe "đã học" dù em chỉ bấm một câu | `js/engine3.js` | `laNgayCoHoc`, `MOC_CAU_CO_HOC` |
 | Hôm qua bỏ dở buổi ôn, hôm nay mở ra chỉ thấy lỗi | `V16-…PHIEN-VA-NOI-DUNG.sql` | `lay_hoac_tao_phien_v16` → chỗ `p_ngay is not null` |
 | Học xong mà chuỗi ngày học đứng im | `V16-…PHIEN-VA-NOI-DUNG.sql` | `uq_phien_dang_lam` (phải loại trừ `flow`/`visit`) |
 | Web tự bảo "xong" dù kho chưa nhận | `js/engine3.js` | `phienDaTien` (KHÔNG dùng `tienDoPhien`) |
