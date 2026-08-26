@@ -110,6 +110,7 @@ lại của lượt vẫn được lưu.
 | `lay_hoac_tao_phien_v15` · `lay_hoac_tao_phien_on` | bản cũ, giữ làm đường lui |
 | `phien_con_thieu` | buổi này còn thiếu ô câu nào |
 | `luu_tu_va_nghia` | thầy/cô lưu từ + nghĩa nguyên khối |
+| `luu_tu_va_nghia_v17` (V17, **chưa chạy**) | lưu từ + nghĩa **và** xử lý câu gắn vào nghĩa sắp xoá, trong **một giao dịch** |
 
 Web **tự dò** xem kho có hàm nào rồi mới gọi (`_coHamPhienV16`, `_coHamTaoPhien`,
 `_coCotMaLuot`, `_coCotSenseId`). Đừng bỏ mấy chốt dò đó: máy các em có thể còn giữ

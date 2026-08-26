@@ -63,6 +63,12 @@ begin
   insert into soi_v17 values (6, '6. Từ đã CHO NGHỈ (is_retired)',
     n || ' từ — chuyện KHÁC HẲN "thuộc hoàn toàn", V17 không đụng tới', null);
 
+  -- ---- 6b. Hàm lưu từ nguyên khối ----
+  insert into soi_v17 values (6.5, '6b. Hàm luu_tu_va_nghia_v17',
+    case when to_regprocedure('luu_tu_va_nghia_v17(uuid,text,text,jsonb,uuid[],uuid,uuid[])') is null
+         then 'CHƯA CÓ (chỉ có sau khi chạy V17) — sửa từ/nghĩa vẫn đi hai lệnh rời nhau'
+         else 'đã có — sửa từ và xử lý câu đi chung một giao dịch' end, null);
+
   -- ---- 7. Chỉ mục idx_srs_hoan_tat_bac_5 ----
   insert into soi_v17 values (7, '7. Chỉ mục idx_srs_hoan_tat_bac_5',
     case when exists (select 1 from pg_indexes where indexname = 'idx_srs_hoan_tat_bac_5')

@@ -2617,8 +2617,8 @@ HARD.unref && HARD.unref();
     const senseCu = q4.sense_id, activeCu = q4.is_active;
     try {
       A.win.choiceBox = async () => "huy";
-      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
-      if (r !== "huy") return `trả về "${r}", đáng lẽ "huy"`;
+      const r = JSON.parse(await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5}).then(JSON.stringify)`));
+      if (r.hanh !== "huy") return `trả về "${r.hanh}", đáng lẽ "huy"`;
       if (DB.word_senses.length !== truocD) return "đã xoá nghĩa dù PG bấm Huỷ";
       if (q4.sense_id !== senseCu) return "đã đổi nghĩa của câu dù PG bấm Huỷ";
       if (q4.is_active !== activeCu) return "đã tắt câu dù PG bấm Huỷ";
@@ -2631,8 +2631,8 @@ HARD.unref && HARD.unref();
     const senseCu = q4.sense_id, activeCu = q4.is_active;
     try {
       A.win.choiceBox = async () => null;              // bấm Esc / bấm ra ngoài
-      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
-      if (r !== "huy") return `trả về "${r}" — đóng hộp mà vẫn cho lưu là xoá nghĩa ngoài ý PG`;
+      const r = JSON.parse(await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5}).then(JSON.stringify)`));
+      if (r.hanh !== "huy") return `trả về "${r.hanh}" — đóng hộp mà vẫn cho lưu là xoá nghĩa ngoài ý PG`;
       if (q4.sense_id !== senseCu || q4.is_active !== activeCu) return "đã đụng vào câu";
       return true;
     } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
@@ -2643,10 +2643,16 @@ HARD.unref && HARD.unref();
     const senseCu = q4.sense_id, activeCu = q4.is_active;
     try {
       A.win.choiceBox = async () => "chuyen";
-      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
-      if (r !== "tiep") return `trả về "${r}", đáng lẽ "tiep"`;
-      if (q4.sense_id !== "d5") return `câu q4 vẫn ở nghĩa "${q4.sense_id}", đáng lẽ chuyển sang d5`;
-      if (q4.is_active === false) return "chuyển nghĩa mà lại tắt câu — PG chọn GIỮ câu";
+      // ⚠️ Nay hàm này CHỈ RA KẾ HOẠCH, không ghi gì. Việc ghi nằm ở lượt lưu, và
+      // cả hai đi chung MỘT giao dịch — xem phép thử "nguyên khối" ngay dưới.
+      const r = JSON.parse(await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5}).then(JSON.stringify)`));
+      if (r.hanh !== "tiep") return `trả về "${r.hanh}", đáng lẽ "tiep"`;
+      if (!(r.cauChuyen || []).includes("q4")) return "kế hoạch không nhắc tới câu q4";
+      if (r.senseMoi !== "d5") return `chuyển sang nghĩa "${r.senseMoi}", đáng lẽ d5`;
+      if ((r.cauTat || []).length) return "PG chọn CHUYỂN mà kế hoạch lại đòi tắt câu";
+      // và TUYỆT ĐỐI chưa được ghi gì xuống kho ở bước này
+      if (q4.sense_id !== senseCu || q4.is_active !== activeCu)
+        return "đã ghi xuống kho ngay khi hỏi xong — mất tính nguyên khối";
       return true;
     } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
   });
@@ -2656,10 +2662,12 @@ HARD.unref && HARD.unref();
     const senseCu = q4.sense_id, activeCu = q4.is_active;
     try {
       A.win.choiceBox = async () => "tat";
-      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5})`);
-      if (r !== "tiep") return `trả về "${r}", đáng lẽ "tiep"`;
-      if (q4.is_active !== false) return "câu vẫn bật — vẫn bị đem ra hỏi với nghĩa đã xoá";
-      if (q4.sense_id !== senseCu) return "tắt câu mà còn đổi nghĩa của nó";
+      const r = JSON.parse(await A.win.eval(`hoiTruocKhiXoaNghia("w4", ${chiGiuD5}).then(JSON.stringify)`));
+      if (r.hanh !== "tiep") return `trả về "${r.hanh}", đáng lẽ "tiep"`;
+      if (!(r.cauTat || []).includes("q4")) return "kế hoạch không nhắc tới câu q4";
+      if ((r.cauChuyen || []).length) return "PG chọn TẮT mà kế hoạch lại đòi chuyển nghĩa";
+      if (q4.sense_id !== senseCu || q4.is_active !== activeCu)
+        return "đã ghi xuống kho ngay khi hỏi xong — mất tính nguyên khối";
       return true;
     } finally { A.win.choiceBox = cb; q4.sense_id = senseCu; q4.is_active = activeCu; }
   });
@@ -2668,11 +2676,11 @@ HARD.unref && HARD.unref();
     let hoi = 0;
     try {
       A.win.choiceBox = async () => { hoi++; return "huy"; };
-      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4",
+      const r = JSON.parse(await A.win.eval(`hoiTruocKhiXoaNghia("w4",
         [{ id: "d4", pos: "noun", def: "cuộc tấn công", syn: "", ex: "" },
-         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }])`);
+         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }]).then(JSON.stringify)`));
       if (hoi) return "hỏi dù không nghĩa nào bị xoá";
-      return r === "tiep" ? true : `trả về "${r}"`;
+      return r.hanh === "tiep" ? true : `trả về "${r.hanh}"`;
     } finally { A.win.choiceBox = cb; }
   });
   await check("xoá nghĩa KHÔNG có câu nào gắn thì cứ xoá, không hỏi", async () => {
@@ -2684,13 +2692,64 @@ HARD.unref && HARD.unref();
     try {
       A.win.choiceBox = async () => { hoi++; return "huy"; };
       // bỏ dTrong đi, giữ d4 + d5
-      const r = await A.win.eval(`hoiTruocKhiXoaNghia("w4",
+      const r = JSON.parse(await A.win.eval(`hoiTruocKhiXoaNghia("w4",
         [{ id: "d4", pos: "noun", def: "cuộc tấn công", syn: "", ex: "" },
-         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }])`);
+         { id: "d5", pos: "verb", def: "tấn công", syn: "", ex: "" }]).then(JSON.stringify)`));
       if (hoi) return "hỏi dù nghĩa bị xoá không có câu nào gắn vào";
-      return r === "tiep" ? true : `trả về "${r}"`;
+      return r.hanh === "tiep" ? true : `trả về "${r.hanh}"`;
     } finally { A.win.choiceBox = cb; DB.word_senses.length = truocD; }
   });
+  await check("web gửi CẢ kế hoạch xử lý câu xuống MỘT lượt ghi duy nhất", async () => {
+    // ⚠️ Đây là chốt của cả mục "nguyên khối". Web mà tự chuyển câu bằng một lệnh
+    // riêng rồi mới lưu từ ở lệnh thứ hai thì dù hàm dưới kho có nguyên khối đến
+    // mấy cũng vô ích — kẽ hở nằm ở phía web.
+    const cb = A.win.choiceBox;
+    const q4 = DB.questions.find(q => q.id === "q4");
+    const senseCu = q4.sense_id, activeCu = q4.is_active;
+    // ⚠️ Chụp lại CẢ bảng nghĩa và bảng câu. Phép thử này chạy đúng luồng lưu thật;
+    // lỡ web đi nhánh cũ là nó xoá nghĩa trong kho giả và tám phép thử sau đổ theo.
+    const snapS = JSON.parse(JSON.stringify(DB.word_senses));
+    const snapQ = JSON.parse(JSON.stringify(DB.questions));
+    try {
+      A.win.choiceBox = async () => "chuyen";
+      const r = await A.win.eval(`(async function(){
+        const goc = sb.rpc, lenh = [];
+        // Giả vờ kho ĐÃ chạy V17: hàm nguyên khối trả về thành công.
+        // ⚠️ Đặt lại cờ dò về "chưa biết" NGAY TỪ ĐẦU: phép thử chạy trước có thể đã
+        // ghi nhận "kho không có hàm này" (kho giả không cài V17), và khi đó web đi
+        // thẳng vào đường lui — phép thử hoá ra đo đường lui chứ không đo đường chính.
+        _coHamLuuTuV17 = null;
+        sb.rpc = (ten, args) => { lenh.push({ ten, args }); return Promise.resolve({ data: { mat_lien_ket: 0 }, error: null }); };
+        try {
+          const kh = await hoiTruocKhiXoaNghia("w4", ${chiGiuD5});
+          await luuTuNguyenKhoi("w4", "attack", null, ${chiGiuD5}, kh);
+          return JSON.stringify({ lenh });
+        } finally {
+          sb.rpc = goc;
+          // ⚠️ TRẢ LẠI cờ dò hàm. Để nguyên true là mọi phép thử sau tưởng kho đã
+          // có V17 và đi nhánh khác hẳn — đã làm đổ 8 mục khác đúng vì chuyện này.
+          _coHamLuuTuV17 = null;
+        }
+      })()`);
+      const o = JSON.parse(r);
+      // Hàm nguyên khối được giả lập thành công mà KHÔNG ghi gì thật. Nên nếu câu q4
+      // vẫn bị đổi nghĩa trong kho giả thì đúng là web đã tự ghi bằng lệnh riêng.
+      if (q4.sense_id !== senseCu || q4.is_active !== activeCu)
+        return "web tự chuyển câu bằng lệnh ghi riêng trước khi lưu từ — vẫn còn kẽ hở";
+      const g = o.lenh.find(x => x.ten === "luu_tu_va_nghia_v17");
+      if (!g) return "không gọi hàm nguyên khối của V17, gọi: " + o.lenh.map(x => x.ten).join(", ");
+      if (!(g.args.p_cau_chuyen || []).includes("q4"))
+        return "gọi hàm nguyên khối nhưng KHÔNG kèm danh sách câu cần chuyển";
+      if (g.args.p_sense_moi !== "d5") return "không nói rõ chuyển sang nghĩa nào";
+      return true;
+    } finally {
+      A.win.choiceBox = cb;
+      DB.word_senses.length = 0; snapS.forEach(x => DB.word_senses.push(x));
+      DB.questions.length = 0;   snapQ.forEach(x => DB.questions.push(x));
+      await A.win.eval("_coHamLuuTuV17 = null; _coHamLuuTu = null;");
+    }
+  });
+
   await check("saveEditWord: PG bấm Huỷ ở hộp chọn thì KHÔNG lưu gì", async () => {
     const cb = A.win.choiceBox;
     const truocD = JSON.parse(JSON.stringify(DB.word_senses));
@@ -2862,6 +2921,202 @@ HARD.unref && HARD.unref();
     if (/\.then\(\(\)\s*=>\s*toast\(/.test(t))
       return "còn chỗ dùng .then(()=>toast()) — nuốt trọn lỗi ghi";
     return true;
+  });
+
+  // ============================================================
+  // KHO CHỐI THÌ ĐỪNG BÁO "ĐÃ LƯU"  (đợt 3, 26/08/2026)
+  // ============================================================
+  // Mọi mục dưới đây TIÊM LỖI GHI THẬT rồi gọi đúng hàm thật và đọc lời báo trên
+  // màn hình. Không mục nào soi mã nguồn — soi mã nguồn chỉ chứng minh chữ "error"
+  // có mặt đâu đó, không chứng minh PG được báo đúng.
+  const thuBaoLoi = async (ten, bang, chuan, chay, chi) => {
+    const cu = LOI_GHI[bang];
+    try {
+      LOI_GHI[bang] = { message: "mạng chập chờn", ...(chi ? { chi } : {}) };
+      const r = await A.win.eval(`(async function(){
+        const t = document.getElementById("toast"); if (t) t.textContent = "";
+        ${chay}
+        return JSON.stringify({ noi: (document.getElementById("toast") || {}).textContent || "" });
+      })()`);
+      const noi = JSON.parse(r).noi;
+      if (chuan.test(noi)) return `${ten}: kho chối mà vẫn báo "${noi.trim().slice(0, 60)}" — thành công giả`;
+      if (!noi.trim()) return `${ten}: kho chối mà KHÔNG nói gì cả — PG tưởng đã lưu`;
+      return true;
+    } finally { if (cu === undefined) delete LOI_GHI[bang]; else LOI_GHI[bang] = cu; }
+  };
+
+  await check("kéo đổi thứ tự NHÓM mà kho chối → báo lỗi, không nói 'Đã lưu'", async () => {
+    return await thuBaoLoi("persistFolderOrder", "vocab_set_groups", /Đã lưu thứ tự nhóm/,
+      `groups.forEach(g => g.sort_order = 999); await persistFolderOrder();`, "update");
+  });
+  await check("kéo bộ sang nhóm khác mà kho chối → báo lỗi, không im lặng", async () => {
+    // Chỗ này KÉO BỘ SANG THƯ MỤC KHÁC. Im lặng là PG tưởng đã dọn xong thư mục.
+    return await thuBaoLoi("persistSetOrder", "vocab_sets", /^(?!.*Chưa lưu).*$/,
+      `sets.forEach(x => x.sort_order = 999); await persistSetOrder();`, "update");
+  });
+  await check("mở/giới hạn bộ mà kho chối → báo lỗi, không lật trạng thái giả", async () => {
+    // Nút này quyết định EM CÓ NHÌN THẤY BỘ HAY KHÔNG.
+    return await thuBaoLoi("qaPublish", "vocab_sets", /Đã mở bộ|Đã giới hạn/,
+      `await qaPublish("set1", true);`, "update");
+  });
+  await check("tạo bộ mới mà kho chối → báo lỗi và GIỮ NGUYÊN tên vừa gõ", async () => {
+    const cu = LOI_GHI.vocab_sets;
+    try {
+      LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "insert" };
+      const r = await A.win.eval(`(async function(){
+        const t = document.getElementById("toast"); if (t) t.textContent = "";
+        // Ô nhập chỉ có khi cửa sổ "thêm bộ" đang mở. Dựng đúng hai ô mà addSet đọc,
+        // rồi DỌN ĐI ngay sau đó — để lại là các phép thử sau đọc nhầm.
+        const tam = [];
+        for (const id of ["set-title", "set-desc", "set-group"]) {
+          if (document.getElementById(id)) continue;
+          const el = document.createElement("input"); el.id = id; el.value = "";
+          document.body.appendChild(el); tam.push(el);
+        }
+        document.getElementById("set-title").value = "Bộ vừa gõ";
+        try {
+          await addSet();
+          return JSON.stringify({ noi: (document.getElementById("toast") || {}).textContent || "",
+                                  con: document.getElementById("set-title").value });
+        } finally { tam.forEach(el => el.remove()); }
+      })()`);
+      const o = JSON.parse(r);
+      if (/Đã tạo bộ/.test(o.noi)) return "báo 'Đã tạo bộ' trong khi kho chối";
+      if (o.con !== "Bộ vừa gõ") return "xoá mất tên PG vừa gõ dù chưa tạo được — phải gõ lại từ đầu";
+      return true;
+    } finally { if (cu === undefined) delete LOI_GHI.vocab_sets; else LOI_GHI.vocab_sets = cu; }
+  });
+  await check("kéo đổi thứ tự LỚP mà kho chối → báo lỗi", async () => {
+    // #cls-cards chưa được dựng ở màn hình đang mở, nên tự dựng đúng cấu trúc mà
+    // hàm này đọc. Vẫn là chạy hàm thật và đọc lời báo thật.
+    const cu = LOI_GHI.classes;
+    try {
+      LOI_GHI.classes = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        const t = document.getElementById("toast"); if (t) t.textContent = "";
+        // ⚠️ DỰNG TẠM RỒI DỌN ĐI. Để lại mấy thẻ <details> giả trong #cls-cards là
+        // các phép thử sau đọc nhầm và đỏ oan — đã dính đúng chuyện đó.
+        const cuHop = document.getElementById("cls-cards");
+        const cuHtml = cuHop ? cuHop.innerHTML : null;
+        const hop = cuHop || document.createElement("div");
+        if (!cuHop) { hop.id = "cls-cards"; document.body.appendChild(hop); }
+        hop.innerHTML = classes.map(c => '<details data-class-wrap="' + c.id + '"></details>').join("");
+        classes.forEach(c => c.sort_order = 999);
+        try {
+          await persistClassOrder();
+          return JSON.stringify({ noi: (document.getElementById("toast") || {}).textContent || "",
+                                  soLop: classes.length });
+        } finally {
+          if (cuHop) hop.innerHTML = cuHtml; else hop.remove();
+        }
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.soLop) return "không có lớp nào trong dữ liệu giả — phép thử rỗng";
+      if (/Đã lưu thứ tự lớp/.test(o.noi)) return "báo 'Đã lưu thứ tự lớp' trong khi kho chối";
+      if (!o.noi.trim()) return "kho chối mà không nói gì cả";
+      return true;
+    } finally { if (cu === undefined) delete LOI_GHI.classes; else LOI_GHI.classes = cu; }
+  });
+
+  // ============================================================
+  // CÂU HỎI KHÔNG ĐƯỢC ĐÁNH DẤU NHẦM TỪ  (đợt 3, 26/08/2026)
+  // ============================================================
+  // Thầy/cô soạn câu cho từ `adapt`, gõ nhanh rồi đánh dấu nhầm `**adopt**`. Câu đó
+  // vẫn lưu được, và từ đó em học `adapt` nhưng mọi câu đều hỏi `adopt`. Trả lời
+  // theo câu thì bị chấm sai, trả lời theo từ mình học cũng sai. Không ai nhìn ra vì
+  // hai từ trông gần giống nhau.
+  const thuDanhDau = (marked, term) =>
+    A.win.eval(`danhDauDungTu(${JSON.stringify(marked)}, ${JSON.stringify(term)})`);
+  check("adapt / adopt là HAI TỪ KHÁC NHAU, không được coi là một", async () => {
+    if (await thuDanhDau("adopt", "adapt")) return "adopt được coi là adapt — so khớp gần đúng, đúng thứ phải tránh";
+    if (await thuDanhDau("adapt", "adopt")) return "adapt được coi là adopt";
+    if (!await thuDanhDau("adapt", "adapt")) return "chính từ đó cũng bị chặn";
+    return true;
+  });
+  check("dạng chia của từ VẪN được chấp nhận, đừng chặn oan câu đúng", async () => {
+    // "She **adapted** quickly" là câu ĐÚNG cho từ `adapt`. Chặn nó là thầy/cô không
+    // soạn nổi câu tự nhiên nào.
+    for (const [m, t] of [["adapted", "adapt"], ["adapting", "adapt"], ["Adapted", "adapt"]])
+      if (!await thuDanhDau(m, t)) return `chặn oan "${m}" của từ "${t}"`;
+    return true;
+  });
+  check("dấu nháy cong dán từ Word vẫn khớp", async () => {
+    // PG dán câu từ Word: don't biến thành don’t. Cùng một từ mà so chuỗi thì khác.
+    if (!await thuDanhDau("don\u2019t", "don't")) return "dấu nháy cong bị coi là từ khác";
+    if (!await thuDanhDau("  DON'T  ", "don't")) return "hoa/thường hoặc khoảng trắng làm lệch";
+    return true;
+  });
+  await check("sửa câu mà đánh dấu nhầm từ khác → CHẶN LƯU và nói rõ", async () => {
+    const r = await A.win.eval(`(async function(){
+      const w = bankWords.find(x => (x.questions || []).length);
+      if (!w) return JSON.stringify({ loi: "dữ liệu giả không có từ nào kèm câu hỏi" });
+      const q = w.questions[0];
+      const t = document.getElementById("toast"); if (t) t.textContent = "";
+      // dựng đúng ô nhập mà saveEditQ đọc, rồi dọn đi
+      let o = document.getElementById("eq-line"), tam = false;
+      if (!o) { o = document.createElement("textarea"); o.id = "eq-line"; document.body.appendChild(o); tam = true; }
+      o.value = "She **zzqqxx** every morning.";
+      try {
+        await saveEditQ(q.id);
+        return JSON.stringify({ noi: (document.getElementById("toast") || {}).textContent || "",
+                                tu: w.term });
+      } finally { if (tam) o.remove(); }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.loi) return o.loi + " — phép thử rỗng";
+    if (/Đã lưu câu/.test(o.noi)) return "lưu tuốt câu đánh dấu nhầm từ khác";
+    if (!new RegExp(o.tu).test(o.noi)) return `báo lỗi nhưng không nói rõ từ nào: "${o.noi}"`;
+    return true;
+  });
+
+  await check("hủy lượt mà kho chối → nói rõ chưa hủy được, không báo 'Đã hủy'", async () => {
+    // Chuyện của em: bấm "Hủy lượt này", thấy "Đã hủy lượt làm dở", quay về màn chọn
+    // dạng bài — lượt cũ vẫn nằm đó. Bấm vào lại rơi đúng chỗ đang dở. Em không hiểu
+    // vì sao hủy mà không hủy.
+    const cu = LOI_GHI.study_sessions;
+    try {
+      LOI_GHI.study_sessions = { message: "mạng chập chờn", chi: "update" };
+      const r = await S.win.eval(`(async function(){
+        const cbCu = window.confirmBox, mpCu = window.openModePicker;
+        window.confirmBox = async () => true;         // coi như em đã đồng ý hủy
+        window.openModePicker = () => {};             // không cần vẽ lại màn hình
+        const t = document.getElementById("toast"); if (t) t.textContent = "";
+        try { await cancelRound("phien-x", "cloze_mc"); }
+        finally { window.confirmBox = cbCu; window.openModePicker = mpCu; }
+        return JSON.stringify({ noi: (document.getElementById("toast") || {}).textContent || "" });
+      })()`);
+      const noi = JSON.parse(r).noi;
+      if (/Đã hủy/.test(noi)) return `kho chối mà vẫn báo "${noi}" — em tưởng đã hủy`;
+      if (!noi.trim()) return "kho chối mà không nói gì cả";
+      return true;
+    } finally { if (cu === undefined) delete LOI_GHI.study_sessions; else LOI_GHI.study_sessions = cu; }
+  });
+
+  await check("bật/tắt câu hỏi mà kho chối → báo lỗi, KHÔNG lật dấu giả", async () => {
+    // Dấu ⏸/▶ quyết định EM CÓ NHẬN CÂU ĐÓ HAY KHÔNG. Bản cũ nhét thẳng lệnh ghi vào
+    // onclick rồi .then(bankRender) — không bắt lỗi lần nào. Kho chối là PG tưởng đã
+    // tắt câu hỏi hỏng, mà các em vẫn nhận đúng câu đó.
+    const cu = LOI_GHI.questions;
+    try {
+      LOI_GHI.questions = { message: "mạng chập chờn", chi: "update" };
+      const r = await A.win.eval(`(async function(){
+        const oSet = document.getElementById("bk-set");
+        if (!oSet) return JSON.stringify({ loi: "không có ô chọn bộ ở tab ngân hàng câu" });
+        oSet.value = "set1";
+        await bankRender();
+        const nut = document.querySelector("#bk-words [data-bat-tat]");
+        if (!nut) return JSON.stringify({ loi: "không dựng được nút bật/tắt câu nào" });
+        const t = document.getElementById("toast"); if (t) t.textContent = "";
+        nut.dispatchEvent(new Event("click", { bubbles: true, cancelable: true }));
+        await new Promise(r => setTimeout(r, 60));
+        return JSON.stringify({ noi: (document.getElementById("toast") || {}).textContent || "" });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.loi) return o.loi + " — phép thử rỗng, sửa lại";
+      if (/Đã tạm tắt|Đã bật lại/.test(o.noi)) return `kho chối mà vẫn báo "${o.noi}" — thành công giả`;
+      if (!o.noi.trim()) return "kho chối mà không nói gì cả — PG tưởng đã tắt câu hỏi hỏng";
+      return true;
+    } finally { if (cu === undefined) delete LOI_GHI.questions; else LOI_GHI.questions = cu; }
   });
 
   await check("bulkSetGroup: ghi hỏng thì báo lỗi, KHÔNG xoá lựa chọn", async () => {

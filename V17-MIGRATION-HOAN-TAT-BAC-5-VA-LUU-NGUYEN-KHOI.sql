@@ -88,7 +88,77 @@ create index if not exists idx_srs_hoan_tat_bac_5
 
 
 -- =====================================================================
---  PHẦN 3 — BÁO PHIÊN BẢN
+--  PHẦN 3 — SỬA TỪ VÀ NGHĨA PHẢI NGUYÊN KHỐI
+-- =====================================================================
+--  CHUYỆN CỦA THẦY/CÔ.
+--
+--  Từ "bank" có hai nghĩa: (1) ngân hàng, (2) bờ sông. Nghĩa (2) có 8 câu hỏi gắn
+--  vào. Thầy/cô mở từ đó ra, xoá nghĩa (2), web hỏi "8 câu đang gắn vào nghĩa sắp
+--  xoá, làm gì với chúng?" — thầy/cô chọn "chuyển sang nghĩa (1)".
+--
+--  Web làm HAI BƯỚC RỜI NHAU:
+--     bước 1 — chuyển 8 câu sang nghĩa (1)     ← ghi xuống kho ngay
+--     bước 2 — lưu từ + danh sách nghĩa mới    ← ghi lần thứ hai
+--
+--  Rớt mạng đúng giữa hai bước là hỏng dữ liệu THẬT: 8 câu đã bị chuyển sang nghĩa
+--  "ngân hàng" trong khi nghĩa "bờ sông" VẪN CÒN. Từ nay em học nghĩa "ngân hàng"
+--  nhưng nhận 8 câu về bờ sông. Không có cách nào tự phát hiện, và cũng không có
+--  nút nào hoàn tác.
+--
+--  Hàm này gộp cả hai bước vào MỘT giao dịch: xong hết, hoặc không có gì xảy ra.
+--
+--  ⚠️ Nó GỌI LẠI luu_tu_va_nghia (V14) chứ không chép lại thân hàm. Chép lại là
+--  hai bản luật sống song song, sớm muộn cũng lệch nhau — và lệch ở đúng chỗ quyết
+--  định nghĩa nào của từ còn sống.
+create or replace function luu_tu_va_nghia_v17(
+  p_word      uuid,
+  p_term      text,
+  p_phonetic  text,
+  p_senses    jsonb,
+  p_cau_chuyen uuid[] default null,   -- câu cần chuyển sang nghĩa khác
+  p_sense_moi  uuid   default null,   -- chuyển sang nghĩa này
+  p_cau_tat    uuid[] default null    -- câu cần tắt đi
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_ra jsonb;
+begin
+  if p_word is null then
+    raise exception 'Thiếu mã từ';
+  end if;
+  -- Không cho vừa chuyển vừa tắt cùng một lượt: hai ý định khác nhau, gộp lại là
+  -- không ai đọc nổi chuyện gì đã xảy ra với câu nào.
+  if coalesce(array_length(p_cau_chuyen, 1), 0) > 0
+     and coalesce(array_length(p_cau_tat, 1), 0) > 0 then
+    raise exception 'Một lượt lưu chỉ được chọn MỘT cách xử lý câu: chuyển nghĩa HOẶC tắt';
+  end if;
+
+  if coalesce(array_length(p_cau_chuyen, 1), 0) > 0 then
+    if p_sense_moi is null then
+      raise exception 'Muốn chuyển câu sang nghĩa khác thì phải nói rõ nghĩa nào';
+    end if;
+    update questions set sense_id = p_sense_moi where id = any(p_cau_chuyen);
+  end if;
+
+  if coalesce(array_length(p_cau_tat, 1), 0) > 0 then
+    update questions set is_active = false where id = any(p_cau_tat);
+  end if;
+
+  -- Bước cuối. Hỏng ở đây là CẢ hai lệnh trên cũng bị huỷ theo — đó là điểm của
+  -- cả hàm này.
+  v_ra := luu_tu_va_nghia(p_word, p_term, p_phonetic, p_senses);
+  return v_ra;
+end;
+$$;
+
+grant execute on function luu_tu_va_nghia_v17(uuid, text, text, jsonb, uuid[], uuid, uuid[]) to anon;
+grant execute on function luu_tu_va_nghia_v17(uuid, text, text, jsonb, uuid[], uuid, uuid[]) to authenticated;
+
+
+-- =====================================================================
+--  PHẦN 4 — BÁO PHIÊN BẢN
 -- =====================================================================
 create or replace function phien_ban_ghi_luot() returns int
 language sql immutable as $$ select 17 $$;
@@ -98,5 +168,5 @@ grant execute on function phien_ban_ghi_luot() to authenticated;
 
 do $$
 begin
-  raise notice 'V17 ĐÃ CÀI XONG. Bảng srs_states có thêm cột hoan_tat_bac_5 (để trống hết — đúng như thiết kế).';
+  raise notice 'V17 ĐÃ CÀI XONG. Thêm cột srs_states.hoan_tat_bac_5 (để trống hết — đúng như thiết kế) và hàm luu_tu_va_nghia_v17.';
 end $$;

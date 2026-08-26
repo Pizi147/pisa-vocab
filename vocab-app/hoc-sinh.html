@@ -1560,7 +1560,11 @@
       if (!await confirmBox({ title: "Hủy lượt đang làm dở?", danger: true, okText: "Hủy lượt",
         message: `Lượt <b>${esc(MODES_V3[mode].label)}</b> sẽ bị bỏ.`,
         note: "Các câu em ĐÃ trả lời vẫn được ghi nhận, nhưng phần còn lại của lượt sẽ mất." })) return;
-      await cancelSession(sessionId);
+      // ⚠️ cancelSession TRẢ VỀ false khi kho chối. Bản cũ vứt kết quả đi rồi vẫn
+      // báo "Đã hủy": em quay lại màn chọn dạng bài, thấy lượt cũ vẫn nằm đó, bấm
+      // vào lại rơi đúng vào chỗ đang dở — không hiểu vì sao hủy mà không hủy.
+      if (!await cancelSession(sessionId))
+        return toast("Chưa hủy được lượt này — kiểm tra lại mạng rồi thử lần nữa", true);
       toast("Đã hủy lượt làm dở");
       openModePicker();
     }
