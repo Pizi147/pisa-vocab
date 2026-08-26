@@ -266,6 +266,39 @@ const MODES_V3 = {
                       bank: false, limited: false, type: "matching" }
 };
 
+
+// ============================================================
+// "CÓ HỌC" — MỘT LUẬT DUY NHẤT CHO CẢ TRANG EM LẪN TRANG THẦY/CÔ
+// (PG chốt 26/08/2026)
+// ============================================================
+// ⚠️ ĐỂ Ở ĐÂY, KHÔNG ĐỂ Ở common.js. Cả trang em lẫn trang thầy/cô đều nạp
+// engine3.js, nên đây đã là chỗ dùng chung. Để ở common.js thì engine3 phụ thuộc
+// ngược lên một file nạp trước nó — chạy thì được, nhưng mọi phép thử nạp riêng
+// engine3.js sẽ nổ vì không thấy hàm.
+// ⚠️ "Có học" KHÁC HẲN "đạt chuỗi ngày học". Đừng gộp hai thứ này.
+//
+//   • CÓ HỌC   = hôm nay em thật sự có ngồi làm bài. Đủ 10 câu đã LƯU THÀNH CÔNG.
+//   • ĐẠT CHUỖI = hôm nay em làm XONG phần ôn bắt buộc (dấu `flow` dưới kho).
+//
+// Vì sao cần mốc 10 câu: trước đây chỉ cần MỘT câu là ngày đó tính "có học". Em mở
+// web, bấm một câu rồi tắt, thống kê vẫn khoe "đã học". Con số ấy không nói lên
+// điều gì, mà thầy/cô lại nhìn nó để biết em nào cần nhắc.
+//
+// Cái gì được tính vào 10 câu: câu trong phần ôn bắt buộc, bài tập trong bộ, và câu
+// hỏi thêm. Đúng hay sai đều tính. Một từ gặp lại ở lượt sau vẫn tính tiếp.
+// Cái gì KHÔNG tính: thẻ ghi nhớ (flashcard — luật cũ, giữ nguyên), mở trang mà
+// không trả lời, phiên bỏ dở, và câu chưa lưu được xuống kho.
+const MOC_CAU_CO_HOC = 10;
+
+// ⚠️ NGÀY RẢNH VẪN TÍNH LÀ CÓ HỌC dù 0 câu (PG chốt 26/08/2026).
+// Ngày rảnh = hôm đó em có vào web nhưng kho KHÔNG có từ nào cần ôn. Bắt em phải
+// đủ 10 câu trong ngày như vậy là phạt em vì web không giao việc — đúng thứ luật
+// "ngày rảnh" (V10) sinh ra để tránh.
+function laNgayCoHoc(soCau, ngayRanh) {
+  if (ngayRanh) return true;
+  return (soCau || 0) >= MOC_CAU_CO_HOC;
+}
+
 // ============================================================
 // SRS: cập nhật bậc từ "kết quả đầu ngày"
 // ============================================================
@@ -3473,9 +3506,24 @@ function demConLai(k, bk, status) {
     return { cau: conLai.length,
              tu: new Set(conLai.map(it => it.word_id).filter(Boolean)).size };
   }
+  // ⚠️ TỪ CHƯA HỀ ĐƯỢC HỎI CŨNG LÀ VIỆC CÒN PHẢI LÀM.
+  //
+  // Chuyện của em: mục có 10 từ, một từ không dựng nổi câu nào vì thầy/cô chưa soạn
+  // kịp nghĩa. Em làm hết 3 lượt. Chiều thầy/cô bổ sung xong. Máy engine ĐỒNG Ý cho
+  // em làm nốt từ đó (ngoại lệ hẹp trong _taoPhienOn) — nhưng chỗ đếm này lại trả về
+  // 0, nên màn hình ghi "0 từ cần làm" và nút bị khoá. Việc thì còn mà lối vào thì
+  // đóng: từ ấy biến mất khỏi ngày học của em.
+  // ⚠️ CHỈ ÁP KHI THẬT SỰ BIẾT em đã trả lời những từ nào. Chỗ gọi không đưa
+  // `daTraLoi` nghĩa là KHÔNG BIẾT — suy bừa thành "chưa hỏi từ nào" là mục nào
+  // cũng hiện "còn nguyên việc" dù em vừa làm xong, và nút "hết lượt" không bao giờ
+  // xuất hiện. Thà lùi về luật cũ còn hơn nói sai. (Cùng một chốt với trangThaiMucOn.)
+  const chuaHoi = status.daTraLoi ? trangThaiMucOn(k, bk, status).chuaHoi : [];
   const doneN = status.done[k] || 0;
-  if (doneN >= REVIEW_MAX_ROUNDS) return { tu: 0, cau: 0 };      // hết lượt hôm nay
-  const tu = doneN > 0 ? (status.wrong[k]?.size || 0) : w.length;
+  // Hết lượt CHỈ khi không còn từ nào chưa được hỏi.
+  if (doneN >= REVIEW_MAX_ROUNDS && !chuaHoi.length) return { tu: 0, cau: 0 };
+  const tu = doneN > 0
+    ? new Set([...(status.wrong[k] || []), ...chuaHoi]).size
+    : w.length;
   return { tu, cau: tu * CAU_MOI_TU };
 }
 function demConLaiTong(bk, status) {
@@ -3544,10 +3592,27 @@ async function ghiNgayXongFlow(studentId, soLieu) {
   if (!error) return true;
   // 23505 = đã có dòng của hôm nay (chỉ mục uq_flow_moi_ngay) → đúng như mong đợi.
   if (!/duplicate|unique|23505/i.test(error.code + error.message)) return false;
-  // ⚠️ PHẢI ghi đè lại số liệu. Lần gọi đầu có thể xảy ra ngay sau lượt cuối, còn
-  // lần sau đã tính thêm được lượt phụ — để nguyên dòng cũ là game sau này đọc phải
-  // độ chính xác của mỗi lượt đầu, đúng cái lỗi prompt yêu cầu tránh.
-  const { error: e2 } = await sb.from("study_sessions").update({ state: soLieu || {} })
+  // ⚠️ ĐỪNG XOÁ SỐ LIỆU ĐÃ BIẾT BẰNG DỮ LIỆU RỖNG.
+  //
+  // Lần gọi đầu xảy ra ngay sau lượt cuối, lần sau đã tính thêm được lượt phụ — nên
+  // vẫn phải ghi đè khi có số liệu mới. NHƯNG khi lần gọi này KHÔNG biết độ chính
+  // xác (đọc hụt, hoặc gọi từ đường không tính accuracy) thì `soLieu` là null/rỗng,
+  // và ghi đè bằng `{}` là XOÁ MẤT con số đã ghi đúng lúc nãy. Một lần đọc lỗi cũng
+  // đủ để độ chính xác của cả ngày biến mất.
+  //
+  // Không biết thì KHÔNG GHI — dòng dấu ngày đã có sẵn rồi, đó mới là thứ quan trọng.
+  // Bỏ những trường CHƯA XÁC ĐỊNH rồi mới xét. Trường không biết mà vẫn gửi đi là
+  // gửi `null` đè lên con số đúng.
+  const moi = {};
+  Object.entries(soLieu || {}).forEach(([k, v]) => { if (v !== null && v !== undefined) moi[k] = v; });
+  // KHÔNG BIẾT GÌ THÌ KHÔNG GHI. Dòng dấu ngày đã có sẵn — đó mới là thứ quyết định
+  // chuỗi ngày học. Ghi đè nó bằng `{}` chỉ để lại một dòng trống.
+  //
+  // ⚠️ Chỗ gọi (hoc-sinh.html) truyền thẳng `soLieu || {}`: đọc hụt độ chính xác là
+  // nó gửi `{}` xuống đây. Trước đây câu lệnh ghi đè nhận `{}` đó và XOÁ SẠCH con số
+  // vừa ghi đúng lúc nãy — một lần đọc lỗi là mất độ chính xác của cả ngày.
+  if (!Object.keys(moi).length) return true;
+  const { error: e2 } = await sb.from("study_sessions").update({ state: moi })
     .eq("student_id", studentId).eq("kind", "flow").eq("session_date", ngay);
   return !e2;
 }
@@ -4090,6 +4155,10 @@ async function activitySeries(studentIds, nDays) {
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
   // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
   const ranhSet = Array.isArray(studentIds) ? new Set() : await layNgayRanh(studentIds, days[0]);
+  // Dấu "hôm nay xong phần ôn bắt buộc" — nguồn DUY NHẤT của chuỗi ngày học.
+  // Cả lớp thì không lấy (mỗi em một kiểu), lúc đó để null để chỗ vẽ biết là
+  // KHÔNG BIẾT chứ không phải "không em nào đạt".
+  const flowSet = Array.isArray(studentIds) ? null : await layNgayXongFlow(studentIds, days[0]);
   const cnt = {}, cor = {};
   days.forEach(d => { cnt[d] = 0; cor[d] = 0; });
   (data || []).forEach(a => {
@@ -4101,7 +4170,10 @@ async function activitySeries(studentIds, nDays) {
            duDuLieu: kqD.complete && ranhSet.duDuLieu !== false,
            loiDoc: kqD.complete ? null : kqD.error,
            // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn
-           ranh: days.map(d => ranhSet.has(d) && !cnt[d]) };
+           ranh: days.map(d => ranhSet.has(d) && !cnt[d]),
+           // flow[i] = hôm đó em LÀM XONG phần ôn bắt buộc. null = đang xem cả lớp,
+           // không đọc được, chỗ vẽ phải nói "—" chứ không được vẽ số 0.
+           flow: flowSet ? days.map(d => flowSet.has(d)) : null };
 }
 // ============================================================
 // KHỐI BIỂU ĐỒ V4 — dễ đọc: KPI có nhãn rõ nghĩa + biểu đồ có trục,
@@ -4189,15 +4261,33 @@ function actEmpty(ico, msg) {
 function chartKpis(series, opts = {}) {
   const n = series.days.length;
   const total = _sum(series.count), corr = _sum(series.correct);
-  // Ngày rảnh (vào web mà không có từ nào cần ôn) tính là ngày CÓ HỌC — nếu không
-  // thì em chăm và ít từ bị đứt chuỗi vì một ngày web không giao việc gì.
-  const coHoc = i => series.count[i] > 0 || !!series.ranh?.[i];
+  // ============================================================
+  // "CÓ HỌC" VÀ "ĐẠT CHUỖI" LÀ HAI CON SỐ KHÁC NHAU  (PG chốt 26/08/2026)
+  // ============================================================
+  // Trước đây chỗ này tính CẢ HAI từ cùng một câu hỏi: "hôm đó có ≥1 câu không?".
+  // Sai cả hai đầu:
+  //   • Em mở web bấm đúng một câu rồi tắt → thống kê khoe "đã học". Thầy/cô nhìn
+  //     con số đó để biết em nào cần nhắc, mà nó lại nói dối.
+  //   • Và nó gọi đó là "chuỗi ngày học" — trong khi chuỗi thật chỉ được cộng khi
+  //     em LÀM XONG phần ôn bắt buộc. Hai luật khác hẳn nhau, một con số.
+  //
+  // Nay tách hẳn: CÓ HỌC đo bằng mốc 10 câu (laNgayCoHoc, dùng chung với trang em),
+  // ĐẠT CHUỖI đọc thẳng dấu `flow` dưới kho — đúng nguồn mà trang của em vẫn dùng.
+  //
+  // ⚠️ Ngày rảnh vẫn tính cho CẢ HAI: web không giao việc thì không phải lỗi của em.
+  const coHoc = i => laNgayCoHoc(series.count[i], series.ranh?.[i]);
   const activeDays = series.days.filter((_, i) => coHoc(i)).length;
   const acc = total ? Math.round(corr / total * 100) : 0;
   const avg = activeDays ? Math.round(total / activeDays) : 0;
+  // ⚠️ Xem CẢ LỚP thì không đọc được dấu flow (series.flow = null). Lúc đó phải ghi
+  // "—" chứ TUYỆT ĐỐI không vẽ số 0: 0 nghĩa là "cả lớp đứt chuỗi hết", còn "—"
+  // nghĩa là "chỗ này không biết". Hai chuyện khác hẳn nhau.
+  const bietChuoi = Array.isArray(series.flow);
+  const datChuoi = i => !!(series.flow?.[i] || series.ranh?.[i]);
   // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
   let streak = 0;
-  for (let i = n - 1; i >= 0; i--) { if (coHoc(i)) streak++; else if (i === n - 1) continue; else break; }
+  if (bietChuoi)
+    for (let i = n - 1; i >= 0; i--) { if (datChuoi(i)) streak++; else if (i === n - 1) continue; else break; }
   // xu hướng: nửa kỳ sau so với nửa kỳ trước
   const h = Math.floor(n / 2);
   const p1 = _sum(series.count.slice(0, h)), p2 = _sum(series.count.slice(h));
@@ -4212,8 +4302,10 @@ function chartKpis(series, opts = {}) {
   const kpis = `<div class="kpi-row">
     ${kpi(total, "Câu đã làm", `trong ${opts.rangeLabel || n + " ngày"} qua`)}
     ${kpi(acc + "%", "Trả lời đúng", `${corr}/${total} câu`, accCls)}
-    ${kpi(activeDays + "/" + n, "Ngày có học", activeDays ? `nghỉ ${n - activeDays} ngày` : "chưa học ngày nào")}
-    ${kpi(streak, "Chuỗi ngày học", streak >= 3 ? "đang giữ nhịp tốt" : "liên tiếp gần đây")}
+    ${kpi(activeDays + "/" + n, "Ngày có học", `ngày làm đủ ${MOC_CAU_CO_HOC} câu trở lên`)}
+    ${kpi(bietChuoi ? streak : "—", "Đạt chuỗi",
+          bietChuoi ? (streak >= 3 ? "ngày liền xong phần ôn bắt buộc" : "ngày liền xong phần ôn bắt buộc")
+                    : "chọn một em mới xem được")}
     ${kpi(avg, "Câu / ngày học", "trung bình ngày có học")}
     ${kpi(trendTxt, "Xu hướng", `nửa sau so với nửa đầu kỳ`, trendCls)}
   </div>`;

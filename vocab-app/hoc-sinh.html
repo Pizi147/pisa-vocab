@@ -780,14 +780,18 @@
       const bk = curBuckets;
 
       // Số CÂU còn lại của một mục — dùng cho nút bấm (nút ghi rõ chữ "câu").
+      // ⚠️ TỪ CHƯA HỀ ĐƯỢC HỎI CŨNG PHẢI ĐẾM VÀO. Xem chú thích ở demConLai
+      // trong engine3.js — engine cho em làm nốt, mà chỗ này lại báo "0 từ".
+      const chuaHoiCua = k => trangThaiMucOn(k, bk, status).chuaHoi;
       const conLaiCua = k => {
         const w = bk[k] || [];
         if (!w.length) return 0;
         const ip = status.inProg[k];
         if (ip) return ip.question_order.length - ip.current_index;
+        const chuaHoi = chuaHoiCua(k);
         const doneN = status.done[k] || 0;
-        if (doneN >= REVIEW_MAX_ROUNDS) return 0;            // hết lượt hôm nay
-        if (doneN > 0) return status.wrong[k]?.size || 0;    // chỉ còn từ sai
+        if (doneN >= REVIEW_MAX_ROUNDS && !chuaHoi.length) return 0;   // hết lượt hôm nay
+        if (doneN > 0) return new Set([...(status.wrong[k] || []), ...chuaHoi]).size;
         return w.length;
       };
       // Số TỪ còn lại — KHÁC hẳn số câu, mỗi từ sinh nhiều câu.
@@ -802,9 +806,10 @@
         const ip = status.inProg[k];
         if (ip) return new Set((ip.question_order || []).slice(ip.current_index)
                                  .map(it => it.word_id).filter(Boolean)).size;
+        const chuaHoi = chuaHoiCua(k);
         const doneN = status.done[k] || 0;
-        if (doneN >= REVIEW_MAX_ROUNDS) return 0;
-        if (doneN > 0) return status.wrong[k]?.size || 0;
+        if (doneN >= REVIEW_MAX_ROUNDS && !chuaHoi.length) return 0;
+        if (doneN > 0) return new Set([...(status.wrong[k] || []), ...chuaHoi]).size;
         return w.length;
       };
       // MẪU SỐ của ô chỉ số — phải cùng nguồn với tử số.
@@ -870,7 +875,11 @@
         const m = BUCKET_META[k], w = bk[k] || [];
         const ip = status.inProg[k], doneN = status.done[k] || 0;
         const wrongN = status.wrong[k] ? status.wrong[k].size : 0;
-        const maxed = doneN >= REVIEW_MAX_ROUNDS;
+        // ⚠️ "HẾT LƯỢT" CHỈ KHI KHÔNG CÒN TỪ NÀO CHƯA ĐƯỢC HỎI.
+        // Không thì nút bị khoá đúng lúc thầy/cô vừa bổ sung xong nội dung: engine
+        // đồng ý cho em làm nốt, mà lối vào duy nhất lại đóng.
+        const chuaHoiN = chuaHoiCua(k).length;
+        const maxed = doneN >= REVIEW_MAX_ROUNDS && !chuaHoiN;
         const conLai = conLaiCua(k), conLaiTu = conLaiTuCua(k), tongTu = tongTuCua(k);
         const daLam = w.filter(x => _todayWordIds.includes(x.id)).length;
         const tbNho = w.length
@@ -897,6 +906,11 @@
         if (ip) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">▶ Làm tiếp — còn ${conLai} câu${phutCua(conLai)}</button>`;
         else if (!doneN) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">✏️ Làm bài — ${w.length} từ${phutCua(w.length * CAU_MOI_TU)}</button>`;
         else if (maxed) nutChinh = `<button class="rh-nut" disabled data-tip="Mỗi mục làm tối đa ${REVIEW_MAX_ROUNDS} lượt/ngày">✅ Hết lượt hôm nay</button>`;
+        // ⚠️ Nút BỔ SUNG NỘI DUNG — KHÔNG gọi là "lượt 4".
+        // Lúc em làm, mấy từ này chưa có câu nào để hỏi. Giờ thầy/cô soạn xong rồi.
+        // Đây không phải phần thưởng thêm lượt, mà là trả lại phần em vốn phải được
+        // học hôm nay. Để riêng một nhánh vì lời trên nút phải nói đúng chuyện đó.
+        else if (chuaHoiN) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">📝 Làm nốt ${chuaHoiN} từ vừa có nội dung${phutCua(chuaHoiN * CAU_MOI_TU)}</button>`;
         else if (wrongN) nutChinh = `<button class="btn-green rh-nut" onclick="moMucOn('${k}')">↺ Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
         else nutChinh = `<button class="rh-nut" disabled>✅ Đã đúng hết</button>`;
 
