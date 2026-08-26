@@ -94,18 +94,19 @@ giữa lúc đang làm bài. Đã dính đúng chỗ này với `cancelled`.
 `is_retired` KHÔNG dùng để nói "đã thuộc hoàn toàn". Gộp hai thứ này là bảng thống kê
 không còn phân biệt được em bỏ từ hay em đã thuộc từ.
 
-⚠️ Cột `hoan_tat_bac_5` có từ **V17** — **đã chạy** trên kho thật.
+⚠️ Cột `hoan_tat_bac_5` có từ **V17**, và **V18** dạy hàm ghi biết nó. Cả hai **đã chạy**.
 
-⚠️ **NHƯNG cho tới khi chạy V18 thì cột đó VĨNH VIỄN TRỐNG.** Mọi lượt trả lời của em
-đều đi qua hàm `ghi_luot_tra_loi_v15`, và bản V15 của hàm có danh sách cột CỐ ĐỊNH
-không có cột mới — kho im lặng bỏ qua. Không có thông báo lỗi nào. Hỏi kho bằng:
+⚠️ Bài học phải nhớ: từ lúc V17 chạy tới lúc V18 chạy, cột đó **luôn trống** — mọi lượt
+trả lời đi qua hàm `ghi_luot_tra_loi_v15`, mà bản V15 của hàm có danh sách cột CỐ ĐỊNH
+không có cột mới nên kho im lặng bỏ qua. Không có thông báo lỗi nào. Thêm cột lần sau,
+kiểm bằng đúng câu này:
 
 ```sql
 select position('hoan_tat_bac_5' in prosrc) > 0 as co_luu_dau
   from pg_proc where proname = 'ghi_luot_tra_loi_v15';
 ```
 
-`false` = dấu đang bị bỏ qua. Đây là lý do V18 tồn tại.
+`false` = dấu đang bị bỏ qua. Đo trên kho thật 26/08/2026: trước V18 ra `false`, sau V18 ra `true`.
 Web tự dò (`_coCotHoanTat`): kho chưa có cột thì bỏ cột ra rồi ghi tiếp, mọi thứ còn
 lại của lượt vẫn được lưu.
 
@@ -113,7 +114,7 @@ lại của lượt vẫn được lưu.
 
 | Hàm | Dùng để |
 |---|---|
-| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **17** (V18 chưa chạy) |
+| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **18** |
 | `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng) |
 | `ghi_luot_tra_loi` | bản cũ, giữ cho máy chưa tải lại trang |
 | `lay_hoac_tao_phien_v16` | lấy hoặc tạo phiên học — **chỉ 3 loại phiên thật** |
@@ -165,7 +166,7 @@ Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 | Lượt bài tập/thẻ dở quá 30 ngày | 33 lượt | Không. Em bỏ dở lâu rồi. Cố ý KHÔNG tự huỷ. |
 | Buổi có cả dòng cũ lẫn dòng mới | 209 buổi | Đã sửa được từ V16. Số này sẽ tự giảm dần. |
 | Khoá ghi của kho | `using (true)` cho mọi bảng | Cố ý. PG chốt không làm chống gian lận — xem §6c. |
-| Dấu hoàn tất bậc 5 chưa lưu được | 0 từ có dấu | **CÓ.** Hàm ghi chưa biết cột đó — chạy **V18** là xong. |
+| Dấu hoàn tất bậc 5 | 0 từ có dấu | Không. V18 đã chạy, hàm ghi lưu được rồi. Còn 0 vì chưa em nào tới hạn kiểm tra cuối (23 từ ở bậc 5, 0 từ tới hạn). |
 
 ---
 
@@ -175,10 +176,12 @@ Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 |---|---|
 | V3 → V16 | ✅ đã chạy |
 | `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` | ✅ đã chạy (26/08/2026) |
-| `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ❌ **CHƯA CHẠY** |
+| `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ✅ đã chạy (26/08/2026) |
 
-**Repo có file KHÔNG có nghĩa kho đã chạy nó.** Hỏi `select phien_ban_ghi_luot();`:
-còn 17 là V18 chưa chạy.
+**Không còn file SQL nào phải chạy.**
 
-Trước khi chạy V18, dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc) để soi kho; chạy xong
-dán lại lần nữa và so hai kết quả — số dòng `srs_states` phải Y HỆT.
+⚠️ Nhưng vẫn giữ nếp cũ cho lần sau: **repo có file KHÔNG có nghĩa kho đã chạy nó.**
+Hỏi `select phien_ban_ghi_luot();` trước khi tin bất cứ điều gì.
+
+Đo thật lúc chạy V18 (26/08/2026): trước và sau đều **3657 dòng** `srs_states`, 23 từ
+ở bậc 5, 0 từ tới hạn kiểm tra cuối. V18 không sửa một dòng dữ liệu nào — đúng thiết kế.

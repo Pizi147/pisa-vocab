@@ -182,11 +182,12 @@ Bên phía kho, theo đúng thứ tự:
 - `V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql` — **đã chạy, không đụng lại**
 - `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` — **đã chạy 26/08/2026**.
   Thêm đúng một cột `srs_states.hoan_tat_bac_5`. Không sửa một dòng dữ liệu nào.
-- ⚠️ `V18-MIGRATION-HOAN-TAT-BAC-5.sql` — **CHƯA CHẠY**, đang chờ PG. V17 thêm cột
-  nhưng QUÊN dạy hàm ghi biết cột đó, nên dấu "đã thi xong" bị kho im lặng bỏ qua.
-  V18 thay `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng luật, chỉ thêm việc ghi
-  cột mới. Không sửa dòng dữ liệu nào. Dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc)
-  trước và sau. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+- `V18-MIGRATION-HOAN-TAT-BAC-5.sql` — **đã chạy 26/08/2026**. V17 thêm cột nhưng
+  QUÊN dạy hàm ghi biết cột đó, nên suốt thời gian giữa hai lần chạy, dấu "đã thi xong"
+  bị kho im lặng bỏ qua. V18 thay `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng
+  luật, chỉ thêm việc ghi cột mới. Không sửa dòng dữ liệu nào (đo thật: 3657 → 3657).
+  Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+  **Không còn file SQL nào phải chạy.**
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
   Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
   `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân

@@ -130,11 +130,9 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - Các file `*.sql` ở thư mục gốc — lịch sử migration. **V3 → V17 đã chạy xong** trên
   Supabase. Giữ lại vì bộ phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
   Đừng chạy lại file nào lên kho thật.
-- ⚠️ **`V18-MIGRATION-HOAN-TAT-BAC-5.sql` CHƯA CHẠY.** Đây là file duy nhất còn đang
-  chờ PG dán vào Supabase. Chưa chạy nó thì dấu "đã thi xong bậc 5" không lưu được
-  xuống kho (xem §6a-3octodecies). Hỏi kho: `select phien_ban_ghi_luot();` — còn **17**
-  là chưa chạy. Trước và sau khi chạy đều dán `KIEM-TRA-TRUOC-SAU-V18.sql` (chỉ đọc) để
-  so hai kết quả.
+- `V18-MIGRATION-HOAN-TAT-BAC-5.sql` — **đã chạy 26/08/2026**. **Không còn file SQL
+  nào phải chạy.** Hỏi kho: `select phien_ban_ghi_luot();` → **18**.
+  ⚠️ Vẫn giữ nếp: repo có file KHÔNG có nghĩa kho đã chạy nó. Hỏi kho trước khi tin.
 - Bản đồ kho thật (bảng nào có gì, migration nào đã chạy): `KHO-THAT.md`.
 
 (`TAI-LIEU-CU/` — tài liệu bản V3 — đã xoá 26/08/2026: gần như mọi phần đều sai so với
@@ -1411,9 +1409,10 @@ Mục 4 trước khi chạy chỉ còn liệt kê phiên trùng THẬT, không c
 
 **Không còn file SQL nào phải chạy.** Chuỗi migration dừng ở V16.
 
-### 6a-3quaterdecies. BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI (V17 — CHƯA CHẠY, 26/08/2026)
+### 6a-3quaterdecies. BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI (V17, 26/08/2026)
 
-⚠️ **V17 CHƯA CHẠY trên kho thật.** Repo có file không có nghĩa kho đã chạy nó.
+⚠️ **V17 đã chạy trên kho thật 26/08/2026** — cùng ngày với V18, thứ dạy hàm ghi biết
+cột mới (xem §6a-3octodecies). Repo có file không có nghĩa kho đã chạy nó: luôn hỏi kho.
 Hỏi kho: `select phien_ban_ghi_luot();` → còn **16** là chưa.
 
 **Chuyện của em.** Học từ "cat" từ tháng 3, đúng hết mọi lần, lên tới bậc 5 — bậc cao
