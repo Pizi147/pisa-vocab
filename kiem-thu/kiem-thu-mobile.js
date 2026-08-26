@@ -150,6 +150,18 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         deviceScaleFactor: 2, isMobile: true, hasTouch: true
       });
       await ctx.addInitScript(GIA);
+      // ⚠️ CHẶN MỌI THỨ TẢI TỪ MẠNG NGOÀI.
+      //
+      // Các trang nạp thư viện Supabase từ cdn.jsdelivr.net. `waitUntil: "load"`
+      // chờ CẢ file đó về. Máy CI mạng chậm hoặc bị chặn là chờ đủ 30 giây rồi
+      // ném TimeoutError — cả bộ trình duyệt đỏ trong khi trang chẳng sai gì.
+      // Đã dính thật 26/08/2026.
+      //
+      // Chặn được vì GIA (addInitScript ở trên) đã dựng sẵn window.supabase giả:
+      // phép thử này đo BỐ CỤC và lỗi JS của trang, không đo thư viện của người ta.
+      // Chặn còn làm phép thử ĐÚNG HƠN: không còn cảnh thư viện thật ghi đè bản giả.
+      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+        r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const page = await ctx.newPage();
       const loi = [];
       page.on("pageerror", e => loi.push(String(e.message).slice(0, 120)));
