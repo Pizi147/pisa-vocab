@@ -1757,6 +1757,85 @@ trực tiếp, web vẫn chạy.
 mạng là hàm tự viết) rồi xem trong cache còn lại gì. Soi chữ trong file là không thấy
 gì cả — cả cái bẫy nằm ở hành vi của `fetch`, không nằm ở mặt chữ.
 
+### 6a-3tervicies. MÁY CHIA ĐUÔI MÀ KHÔNG BIẾT TỪ LOẠI (PG báo 27/08/2026)
+
+Bản cũ sinh **mọi** đuôi nghĩ ra được cho **mọi** từ, bất kể danh từ hay động từ.
+Bảy chuyện thật, đo trên chính code đang chạy:
+
+| Em gõ | Từ đang học | Máy chấm | Đúng ra |
+|---|---|---|---|
+| `taked` | take | ĐÚNG | sai — take bất quy tắc, không có `-ed` |
+| `studyed` · `studys` | study | ĐÚNG | sai — phải là `studied` / `studies` |
+| `paniced` | panic | ĐÚNG | sai — phải là `panicked` |
+| `gos` | go | ĐÚNG | sai — phải là `goes` |
+| `believes` | belief | ĐÚNG | sai — đó là dạng của **believe**, một từ khác hẳn |
+| `panicked` | panic | **SAI** | đúng — dạng duy nhất đúng, lại bị chấm sai |
+
+Gốc rễ: máy chia đuôi mà **không biết từ loại**. Luật `f → ves` chỉ đúng cho
+knife/wife/leaf — mà những từ đó đã nằm sẵn trong bảng `IRREG_N`; đem áp cho
+`belief` là đẻ ra `believes`.
+
+**Nay đúng hai luật, không hơn** (`inflectForms` trong `engine3.js`):
+
+1. Từ gốc thì luôn đúng.
+2. **Động từ** → thêm dạng chia hợp lệ (`s/es` · `ed` · `ing` · bất quy tắc).
+   **Danh từ** → thêm số nhiều hợp lệ.
+   **Tính từ / trạng từ** → không sinh đuôi nào.
+   **Không biết từ loại** → chỉ từ gốc.
+
+Ba điều phải nhớ khi đụng lại chỗ này:
+
+- **Bất quy tắc thì KHÔNG kèm dạng có quy tắc.** `IRREG_V.take` đã có `took`/`taken`,
+  nên không sinh `taked` nữa. Đây đúng là chỗ `taked` lọt qua.
+- **Từ nhiều âm tiết nhận CẢ HAI dạng `-ed`** (`visited` và `visitted`, `prefered`
+  và `preferred`): gấp đôi phụ âm hay không là do **trọng âm**, mà trọng âm đoán
+  không nổi. Nhận dư một dạng chỉ làm phép chấm dễ hơn chút; nhận thiếu là chấm SAI
+  một em gõ đúng — hai cái hại đó không cùng cỡ. Từ **một âm tiết** thì chắc chắn
+  gấp đôi (`hop → hopped`), giữ nguyên luật đã chốt ở §6a-3vicies.
+- **`wordsMatch` nay đi MỘT CHIỀU**: `marked` so với **từ gốc trong kho**, không so
+  ngược. Lối "rút gọn về gốc" (`lemmaOf`) đã **xoá hẳn** — chính nó rút `hoped`
+  thành `hop`. Xoá xong nó không còn ai gọi, và phép thử canh code chết bắt ngay.
+
+⚠️ **Đánh đổi PG đã chốt:** từ nào thầy/cô **chưa điền từ loại** thì em phải gõ đúng
+từ gốc (câu điền từ vẫn nhận đúng dạng mà câu đang cần, vì dạng đó lưu sẵn ở `dapAn`).
+Thà bắt gõ đúng còn hơn nhận một từ khác nghĩa.
+
+### 6a-3quatervicies. BA CHỖ NÓI DỐI NHỎ, CÙNG SỬA MỘT ĐỢT (27/08/2026)
+
+Ba chuyện khác nhau nhưng cùng một kiểu: **màn hình nói chắc chắn về thứ nó không
+biết chắc.**
+
+1. **Biểu đồ đọc ba nguồn, chỉ soi hai.** `activitySeries` gộp cờ "đọc đủ chưa" của
+   bảng câu trả lời và ngày rảnh, nhưng **quên dấu "xong phần ôn bắt buộc"**. Dấu đó
+   đọc hụt thì chuỗi ngày học của em tụt xuống hoặc mất hẳn, mà biểu đồ vẫn vẽ như
+   thật — em nhìn tưởng mình đứt chuỗi vì một nhịp wifi. Nay đủ ba nguồn mới dám vẽ,
+   `loiDoc` giữ lỗi của **bất kỳ** nguồn nào, và chỗ vẽ có **nút Thử lại** ngay tại đó.
+   ⚠️ **"Không đọc" khác hẳn "đọc hụt":** xem cả lớp thì web CỐ Ý không hỏi ngày rảnh
+   và dấu flow. Coi đó là đọc hụt là mọi biểu đồ lớp câm vĩnh viễn dù chẳng có gì hỏng.
+
+2. **Cảnh báo "kho thiếu file SQL" ẩn được vĩnh viễn.** Bấm ✕ một cái, hoặc bấm "Đã
+   xử lý hết" một cái, là nó biến mất — trong khi kho vẫn đang lặng lẽ bỏ qua một
+   phần kết quả học của **tất cả** các em. Nay nó nằm trong `KHONG_AN_DUOC`: không vẽ
+   nút ✕, `notiDismiss` từ chối, `markAllNotisDone` chừa ra. Nó chỉ hết khi kho thật
+   sự đủ file. Và khi **hỏi phiên bản không được** (mất mạng, hết quyền) thì nói đúng
+   cái mình biết — *"Không kiểm tra được phiên bản kho"* — chứ không im (PG tưởng đủ)
+   và cũng không kết luận là thiếu (PG đi dán lại migration vô ích).
+
+3. **Chú thích ngày rảnh nói ngược luật.** Nó ghi *"vẫn tính là ngày có học"*, trong
+   khi §6a-3unvicies đã đảo lại: ngày rảnh **không** phải ngày có học, chỗ bảo vệ em
+   nằm ở **chuỗi**. Chú thích sai là dạy PG hiểu sai chính con số PG nhìn để tìm em
+   im ắng.
+
+**Kèm hai phép thử tự nó phải đúng ở mọi máy:**
+
+- Phép thử ngày Việt Nam trước đây so kết quả với **đồng hồ của máy** rồi báo đỏ khi
+  hai cái trùng nhau — nghĩa là chạy trên máy PG (đang ở giờ VN) là **đỏ, dù code
+  không sai gì**. Nay so với giờ UTC lấy thẳng từ chuỗi ISO: đó là hằng số. Đã chạy
+  xanh ở `TZ=UTC`, `TZ=Asia/Ho_Chi_Minh` và `TZ=America/Los_Angeles`.
+- Phép thử âm thanh trước đây **ngủ 1400ms** ba lần, gắn chặt vào mốc 1200ms bên
+  trong `speak()`. Nay chờ **tới khi** nút loa sáng lại và màn hình đã nói ra — nhanh
+  hơn và không đỏ oan trên máy chậm.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.
