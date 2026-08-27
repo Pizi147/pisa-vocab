@@ -293,8 +293,24 @@
     async function _showHomeThat() {
       switchView("home");
       xoaCanhBao("tai-trang-chu");
-      // Không await: trang chủ vẽ xong trước, dữ liệu ôn tập về sau và nằm sẵn.
-      layBuckets().catch(() => {});
+      // ⚠️ ĐỢI TRÌNH DUYỆT RẢNH RỒI MỚI TẢI TRƯỚC GÓI ÔN TẬP.
+      //
+      // "Không await" thôi là chưa đủ: lời gọi vẫn XUẤT PHÁT ngay lập tức, nên gói
+      // ôn tập (câu đọc NẶNG NHẤT của trang em — toàn bộ từ của mọi bộ, kèm nghĩa
+      // và đồng nghĩa) chạy ĐỒNG THỜI với chính những câu đang vẽ trang chủ.
+      // Trình duyệt chỉ mở được vài kết nối song song, nên chúng xếp hàng chờ nhau
+      // và thứ em đang nhìn phải chờ thứ em chưa nhìn.
+      //
+      // Đo được 27/08/2026 trên ảnh PG chụp: hai câu bị kẹt hàng tới 3,5 PHÚT
+      // trong khi mọi câu khác xong dưới 3 giây — đúng dấu hiệu của xếp hàng, chứ
+      // không phải truy vấn nặng.
+      //
+      // Nay đợi trang chủ vẽ xong rồi mới tải trước. Em bấm sang Ôn tập ngay thì
+      // layBuckets() vẫn được gọi ở đó và dùng chung đúng một lượt đi mạng.
+      const khiRanhHS = window.requestIdleCallback
+        ? window.requestIdleCallback.bind(window)
+        : (f => setTimeout(f, 800));     // Safari cũ chưa có requestIdleCallback
+      khiRanhHS(() => { layBuckets().catch(() => {}); }, { timeout: 4000 });
       mySets = await getVisibleSets(student);
       // B6: có deadline (gần nhất trước) → được giao không deadline → công khai
       const grp = { deadline: [], assigned: [], public: [] };

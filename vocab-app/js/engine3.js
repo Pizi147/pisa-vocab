@@ -210,14 +210,29 @@ function chiaLo(ids, coLo = 100) {
 // Chuyện thật cần tránh: bộ 250 từ, em mở ra học. Truy vấn tiến độ nhồi cả 250
 // mã vào URL → máy chủ từ chối → mảng rỗng → web tưởng em CHƯA HỌC TỪ NÀO, dạy
 // lại từ đầu và ghi đè bậc 4 của em thành bậc 0.
+// ⚠️ CÁC LÔ CHẠY SONG SONG, KHÔNG NỐI ĐUÔI NHAU.
+//
+// ĐÂY LÀ CHỖ LÀM WEB CHẬM NHẤT, và nó ẩn kỹ vì nhìn code thì rất hiền.
+// Bản cũ viết `for (const lo of chiaLo(ids)) await ...` — lô thứ hai chỉ xuất
+// phát sau khi lô thứ nhất đã về. Một em có 1.200 từ là 12 lô, mỗi lô một vòng
+// đi-về (cộng thêm một vòng xin phép CORS nữa), nối đuôi nhau.
+//
+// Ảnh PG chụp 27/08/2026 đúng dấu hiệu ấy: 262 lượt gọi, kết thúc sau 6,7 PHÚT
+// — tức khoảng MỘT lượt mỗi 1,5 giây, đều đặn. Không có truy vấn nào nặng cả;
+// chúng chỉ đang XẾP HÀNG. Và hai lượt cuối hàng hiện 5,5 phút.
+//
+// Chạy song song có giới hạn 6: đủ nhanh mà không dội một lúc hàng chục truy vấn
+// vào máy chủ (dội quá tay thì chính máy chủ thành chỗ nghẽn, xem runPooled).
+//
+// ⚠️ VẪN GIỮ NGUYÊN LUẬT "MỘT LÔ HỎNG LÀ HỎNG CẢ": Promise.all trong runPooled
+// ném ngay khi một lô hỏng, nên không có chuyện trả về phần đã lấy như thể đã đủ.
 async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu") {
-  const ra = [];
-  for (const lo of chiaLo(ids)) {
+  const phan = await runPooled(chiaLo(ids), async lo => {
     const kq = await fetchAllCo(() => build(lo));
     if (!kq.complete) throw new Error(mo + ": " + (kq.error || "chưa rõ nguyên nhân"));
-    ra.push(...kq.rows);
-  }
-  return ra;
+    return kq.rows;
+  }, 6);
+  return phan.flat();
 }
 
 // ============================================================
@@ -2883,13 +2898,14 @@ async function napCauHoiChoTu(words) {
   // Hai chuyện này trước đây ra cùng một kết quả: mảng rỗng. Hậu quả: mạng chập
   // chờn một nhịp là CẢ BUỔI ÔN lặng lẽ chuyển sang câu tự sinh, dù PG đã soạn
   // sẵn hàng trăm câu. Em học một buổi khác hẳn ý PG mà không ai biết.
-  const qs = [];
-  for (const lo of chiaLo(ids)) {
+  // Các lô chạy SONG SONG — xem chú thích dài ở docTheoLo. Nối đuôi nhau ở đây là
+  // em ngồi chờ đúng lúc bấm "Làm bài", tức là chỗ khó chịu nhất.
+  const qs = (await runPooled(chiaLo(ids), async lo => {
     const kq = await fetchAllCo(() => sb.from("questions")
       .select("*").in("word_id", lo).eq("is_active", true).order("id"));
     if (!kq.complete) throw new Error("Không tải được kho câu hỏi: " + (kq.error || "chưa rõ"));
-    qs.push(...kq.rows);
-  }
+    return kq.rows;
+  }, 6)).flat();
   const theoTu = {};
   (qs || []).forEach(q => (theoTu[q.word_id] = theoTu[q.word_id] || []).push(q));
   words.forEach(w => { w.questions = theoTu[w.id] || []; });
@@ -3374,12 +3390,11 @@ async function reviewBucketStatus(studentId) {
     // bắt em làm thêm một lượt nữa cho một từ em đã nhớ.
     const ids = modeCoLuotXong.flatMap(m => doneIds[m] || []);
     // strict: danh sách "từ còn sai" quyết định em có phải làm lượt tiếp hay không
-    const atts = [];
-    for (const lo of chiaLo(ids)) {
-      atts.push(...await fetchAllStrict(() => sb.from("question_attempts")
+    // Song song, không nối đuôi — xem chú thích ở docTheoLo.
+    const atts = (await runPooled(chiaLo(ids), lo =>
+      fetchAllStrict(() => sb.from("question_attempts")
         .select("session_id,word_id,result,answered_at").in("session_id", lo)
-        .order("answered_at", { ascending: true }).order("id")));
-    }
+        .order("answered_at", { ascending: true }).order("id")), 6)).flat();
     const modeOf = {}; modeCoLuotXong.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
     const chotDuoc = new Set(modeChotDuoc);
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất

@@ -299,7 +299,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 |---|---|
 | Đọc để ra quyết định — hỏng thì NÉM LỖI | `fetchAllStrict` |
 | Cần tự xử lý phần đọc hụt | `fetchAllCo` |
-| Danh sách mã dài (URL dễ quá dài) | `docTheoLo` · `chiaLo` |
+| Danh sách mã dài (URL dễ quá dài) | `docTheoLo` · `chiaLo` — ⚠️ các lô chạy SONG SONG qua `runPooled` |
 | Đệm 25 giây, xoá ngay khi có lệnh ghi | `cachedFetchAll` |
 | **Lật trang bằng MỐC (không "bỏ qua N dòng")** | `fetchAllCo` tham số `khoa` · `_fetchAllTheoMoc` |
 | **Xin 5000 dòng/lượt, có lưới chống đọc thiếu** | `XIN_MOI_LUOT` · `daDoTran` trong `_fetchAllTheoMoc` |
@@ -381,6 +381,8 @@ Trong `kiem-thu.js`:
 | Em gõ "taked" / "studys" / "paniced" mà vẫn cho đúng | `js/engine3.js` | `checkTyped` — chỉ HAI luật: từ gốc, và đúng chữ trong `**...**` |
 | Biểu đồ vẽ như thật trong khi đọc chưa đủ | `js/engine3.js` | `activitySeries` → `duDuLieu` · `loiDoc` · `loiNgan` |
 | **Web chậm — trang thầy/cô chờ hàng chục giây** | `js/engine3.js` | `docLuotAdmin` · `docSrs` · `XIN_MOI_LUOT` · phép thử "số lượt đi mạng" |
+| **Web chậm — request xếp hàng, mỗi lượt ~1,5 giây** | `js/engine3.js` | `docTheoLo` → `runPooled` · phép thử "ĐỌC theo lô phải chạy SONG SONG" |
+| **Trang quản trị nặng ngay lúc mở** | `admin.html` | chuông chỉ chạy khi bấm — `_chuongDaTai` · `lamMoiChuong` |
 | Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |

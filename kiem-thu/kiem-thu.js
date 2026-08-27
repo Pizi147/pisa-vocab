@@ -805,10 +805,31 @@ HARD.unref && HARD.unref();
   });
 
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
-  check("admin: lúc mở trang KHÔNG gọi thẳng loadNotifications", () => {
+  check("admin: chuông KHÔNG được tự chạy lúc mở trang", () => {
+    // ⚠️ ĐO ĐƯỢC 27/08/2026: MỘT lần chuông chạy tốn 25–29 lượt đi mạng, nhiều hơn
+    // bất kỳ tab nào, vì nó kéo gần như CẢ KHO về trình duyệt (toàn bộ questions,
+    // word_senses, vocab_words, và mọi lượt trả lời đúng từ ngày đầu). Trước đây
+    // nó còn chạy HAI nhịp, tự động, mỗi lần mở trang. PG nghi đúng chỗ này.
+    //
+    // Trần cũ chỉ đòi "đừng chạy ngay, đợi lúc rảnh" — vẫn là 29 lượt, chỉ chậm
+    // hơn vài giây. Nay đòi hẳn: đoạn khởi động KHÔNG được gọi chuông, chấm hết.
     const m = A.src.match(/applyHash\(\);[\s\S]*?<\/script>/);
     if (!m) return "không đọc được đoạn khởi động";
-    return /khiRanh\(/.test(m[0]) ? true : "vẫn tải chuông ngay lúc mở trang";
+    const macode = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
+    return /loadNotifications\(/.test(macode)
+      ? "đoạn khởi động vẫn gọi chuông — mỗi lần mở trang lại tốn 25+ lượt đi mạng"
+      : true;
+  });
+  check("admin: sửa dữ liệu xong KHÔNG được kéo cả kho về chỉ để cập nhật chuông", () => {
+    // Sau mỗi cú duyệt / dời hạn, bản cũ gọi thẳng loadNotifications() — tức là
+    // một cú bấm của PG kéo về 25 lượt nữa. Nay đi qua lamMoiChuong(), chỉ tính
+    // lại NẾU chuông đang có số trên màn hình.
+    if (!/function lamMoiChuong\(\)[\s\S]{0,120}?_chuongDaTai/.test(A.src))
+      return "không còn hàm lamMoiChuong có chốt _chuongDaTai";
+    // ngoài openBell và nút "Thử lại", không chỗ nào được gọi thẳng
+    const goi = (A.src.match(/(?<!function )\bloadNotifications\(/g) || []).length;
+    return goi <= 4 ? true
+      : `còn ${goi} chỗ gọi thẳng loadNotifications — phải đi qua lamMoiChuong()`;
   });
   check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
     const m = A.src.match(/async function loadNotifications[\s\S]*?\n      \]\);/);
@@ -1677,6 +1698,44 @@ HARD.unref && HARD.unref();
     const thua = bien.split(",").map(x => x.trim()).filter(v =>
       v && (m[0].match(new RegExp("\\b" + v + "\\b", "g")) || []).length < 2);
     return thua.length ? "lấy về mà không dùng: " + thua.join(", ") : true;
+  });
+  check("tốc độ: ĐỌC theo lô phải chạy SONG SONG, không nối đuôi nhau", () => {
+    // ⚠️ ĐÂY LÀ LỖI TRỐN KỸ NHẤT CẢ DỰ ÁN, và nó nhìn rất hiền:
+    //        for (const lo of chiaLo(ids)) { ... await ... }
+    // Lô thứ hai chỉ xuất phát sau khi lô thứ nhất đã về. Một em có 1.200 từ là 12
+    // lô, mỗi lô một vòng đi-về (cộng một vòng xin phép CORS nữa), NỐI ĐUÔI NHAU.
+    //
+    // Ảnh PG chụp 27/08/2026 đúng dấu hiệu ấy: 262 lượt gọi, kết thúc sau 6,7 PHÚT
+    // — khoảng MỘT lượt mỗi 1,5 giây, đều đặn. Không truy vấn nào nặng cả; chúng
+    // chỉ đang xếp hàng. Đo lại: mở một bộ 1.200 từ tốn 38 lượt, sâu 12 nhịp chờ.
+    //
+    // LỆNH GHI thì vẫn được phép nối đuôi (ghi song song dễ giẫm khoá của nhau), nên
+    // phép thử chỉ soi những vòng lặp có ĐỌC bên trong.
+    const nguon = fs.readFileSync(path.join(APP, "js", "engine3.js"), "utf8");
+    const than = (khoi) => {
+      // lấy thô 600 ký tự sau chỗ mở vòng lặp — đủ để thấy có đọc hay không
+      return khoi.slice(0, 600);
+    };
+    const xau = [];
+    const re = /for \s*\(const \w+ of chiaLo\(/g;
+    let m;
+    while ((m = re.exec(nguon))) {
+      const khoi = than(nguon.slice(m.index));
+      if (/fetchAllCo\(|fetchAllStrict\(|\.select\(/.test(khoi))
+        xau.push(nguon.slice(0, m.index).split("\n").length);
+    }
+    return xau.length
+      ? `còn vòng lặp ĐỌC theo lô chạy nối đuôi ở engine3.js dòng ${xau.join(", ")} — dùng runPooled`
+      : true;
+  });
+  check("tốc độ: docTheoLo phải dùng runPooled và vẫn NÉM LỖI khi một lô hỏng", () => {
+    const m = A.src.match(/async function docTheoLo\([\s\S]{0,700}?\n\}/);
+    if (!m) return "không đọc được docTheoLo";
+    if (!/runPooled\(/.test(m[0])) return "docTheoLo không còn chạy song song";
+    // ⚠️ Nhanh mà nuốt lỗi thì tệ hơn chậm: một lô hỏng phải làm hỏng cả lượt đọc,
+    // không được trả về phần đã lấy như thể đã đủ.
+    return /throw new Error\(mo/.test(m[0]) ? true
+      : "docTheoLo không còn ném lỗi khi một lô đọc hụt";
   });
   check("tốc độ: phân trang KHÔNG được bắn mò 8 lượt cho bảng chỉ còn 1 trang", () => {
     // ⚠️ ĐO ĐƯỢC 27/08/2026: bản cũ hễ trang đầu đầy là bắn ngay 8 truy vấn song
@@ -4290,12 +4349,18 @@ HARD.unref && HARD.unref();
     await S.win.eval(`layBuckets()`);
     return QCOUNT === 0 ? true : `da co du lieu ma van goi mang ${QCOUNT} luot`;
   });
-  check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và KHÔNG chờ nó", () => {
+  check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và ĐỢI LÚC RẢNH mới nạp", () => {
     // thân thật của showHome nằm ở _showHomeThat (showHome nay chỉ là lưới an toàn)
-    const m = S.src.match(/async function _showHomeThat\(\)[\s\S]{0,400}/);
+    const m = S.src.match(/async function _showHomeThat\(\)[\s\S]{0,1800}/);
     if (!m) return "không đọc được _showHomeThat";
     if (!/layBuckets\(\)/.test(m[0])) return "trang chủ không nạp ngầm — em bấm Ôn tập mới bắt đầu chờ";
-    return /await layBuckets\(\)/.test(m[0]) ? "await mất rồi — trang chủ lại phải chờ" : true;
+    if (/await layBuckets\(\)/.test(m[0])) return "await mất rồi — trang chủ lại phải chờ";
+    // ⚠️ "Không await" THÔI LÀ CHƯA ĐỦ. Lời gọi vẫn xuất phát ngay, nên câu đọc
+    // nặng nhất của trang em chạy đồng thời với chính những câu đang vẽ trang chủ,
+    // và chúng giành kết nối của nhau. Ảnh PG chụp 27/08/2026: hai câu kẹt hàng
+    // 3,5 PHÚT trong khi mọi câu khác xong dưới 3 giây.
+    return /khiRanhHS\([\s\S]{0,80}?layBuckets\(\)/.test(m[0]) ? true
+      : "layBuckets xuất phát ngay — nó giành kết nối với thứ em đang nhìn";
   });
 
   check("học sinh: gõ đồng nghĩa — từ nào trong nhóm cũng được tính đúng", () => {

@@ -2298,6 +2298,63 @@ PG luôn mở nó **sau** Tổng quan nên dùng lại bộ nhớ đệm 25 giâ
 đi mạng với dữ liệu cỡ thật**, không phải số câu truy vấn trên kho giả.
 
 ---
+### 6a-3quindetricies. PG GỌI ĐÚNG TÊN: PR #57 — ĐỌC THEO LÔ NỐI ĐUÔI NHAU
+
+⚠️ **Đây là gốc rễ thật.** Mục 3quattuordetricies ở trên chữa được một phần (số lượt đi
+mạng), nhưng vẫn chưa chạm tới chỗ đau. Chỗ đau là **thứ tự** các lượt ấy.
+
+PG nói hai câu, và cả hai đều đúng:
+
+> *"hình như là sau PR#57"* — đúng. Commit `a3d2484` (21/08) sinh ra `docTheoLo`, vào
+> nhánh chính qua **PR #57, trộn ngày 24/08** — đúng bản deploy PG bảo là chậm.
+>
+> *"cả sáng nay vẫn rất bình thường"* — cũng đúng: nó **nặng dần theo số từ của em**,
+> nên có ngưỡng, và hôm nay thì vượt ngưỡng.
+
+**Code trông rất hiền:**
+
+```js
+for (const lo of chiaLo(ids)) {
+  const kq = await fetchAllCo(() => build(lo));   // ⚠️ lô sau ĐỢI lô trước
+  ...
+}
+```
+
+Một em có 1.200 từ là **12 lô**. Mỗi lô một vòng đi-về, cộng thêm một vòng xin phép
+CORS nữa, **nối đuôi nhau**. Đo lại: mở một bộ 1.200 từ tốn **38 lượt, sâu 12 nhịp chờ**
+(12 lô × 3 bảng: srs_states, question_attempts, flashcard_marks).
+
+**Dấu hiệu trong ảnh PG chụp — học đọc cho quen, vì nó rất đặc trưng:**
+
+| Con số | Nghĩa |
+|---|---|
+| `262 requests · Finish: 6.7 min` | ≈ **một lượt mỗi 1,5 giây, đều đặn** → đang XẾP HÀNG |
+| `DOMContentLoaded: 453 ms` | trang vẽ xong tức thì → **không phải Netlify, không phải file nặng** |
+| hai lượt hiện **5,5 phút** | chúng đứng CUỐI hàng, không phải chúng nặng |
+| `Preflight` mất 3,5 giây | preflight **không đụng vào kho** → không phải truy vấn nặng |
+
+⚠️ **Nhìn cột "Time" mà kết luận truy vấn nặng là sai.** Cột ấy tính cả thời gian NẰM
+CHỜ. Muốn biết truy vấn có nặng không thì nhìn dòng `Preflight`: nó không hỏi kho câu
+nào cả, nên nó lâu bao nhiêu thì đó chính là thời gian xếp hàng.
+
+**Đã sửa:** `docTheoLo` và hai vòng đọc theo lô khác trong `engine3.js` (`napCauHoiChoTu`,
+phần đọc lượt theo phiên) chuyển sang `runPooled(..., 6)` — 12 nhịp chờ còn **2**.
+
+⚠️ **Vòng lặp GHI vẫn để nối đuôi** (bulk assign, bulk publish, dời hạn hàng loạt): ghi
+song song dễ giẫm khoá của nhau, mà chúng cũng không nằm trên đường mở trang.
+
+⚠️ **Và chuông bị chặn hẳn.** PG cũng nghi đúng chỗ này: đo được **25–29 lượt cho MỘT
+lần chuông chạy** — nhiều hơn bất kỳ tab nào, vì nó kéo gần như cả kho về trình duyệt
+(toàn bộ `questions`, `word_senses`, `vocab_words`, và mọi lượt trả lời ĐÚNG từ ngày đầu
+tiên, không có mốc thời gian nào). Trước đây nó chạy **hai nhịp, tự động, mỗi lần mở
+trang quản trị**. Nay chỉ chạy khi PG **bấm vào chuông**. Ô "Việc cần xử lý" ở Tổng quan
+hiện **"—"** cho tới lúc đó — chưa tính thì phải nói là chưa tính, không được hiện số 0.
+
+**Bài học cho người sau:** `for (... of chiaLo(...)) await ...` là một cái bẫy. Nó đọc
+xuôi tai, không có gì "sai", và mọi phép thử đều xanh vì kho giả chỉ có vài dòng nên
+chỉ sinh ĐÚNG MỘT lô. Có phép thử canh rồi — tìm *"ĐỌC theo lô phải chạy SONG SONG"*.
+
+---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
 ```
