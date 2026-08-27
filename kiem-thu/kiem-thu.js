@@ -4739,6 +4739,42 @@ HARD.unref && HARD.unref();
   // ============================================================
   // Đổi cách lật trang là đụng vào ĐƯỜNG ĐỌC của mọi con số quyết định. Nhanh mà đọc
   // sót một dòng thì tệ hơn hẳn chậm: web sẽ nói em chưa học từ đó, và dạy lại từ đầu.
+  check("lật trang bằng mốc: câu nào lật theo cột nào thì PHẢI LẤY VỀ cột đó", () => {
+    // ⚠️ LỖI THẬT, PG GẶP NGAY TRÊN MÀN HÌNH 27/08/2026:
+    //     "Không tải được đầy đủ dữ liệu: Thiếu cột id nên không lật tiếp được trang"
+    // Tôi đổi chín câu đọc sang lối lật trang bằng mốc theo `id`, nhưng ba câu trong
+    // số đó KHÔNG có `id` trong danh sách cột. Trang đầu chạy ngon, hết 1000 dòng là
+    // kẹt — và chỉ lộ ra trên kho THẬT, vì kho giả không đủ 1000 dòng.
+    //
+    // Phép thử "thiếu cột mốc thì báo chưa đủ" ở dưới đã xanh — nó chứng minh cái
+    // CHỐT hoạt động, chứ không chứng minh các chỗ GỌI là đúng. Đây là mục vá đúng
+    // chỗ hở ấy: soi thẳng từng lời gọi, xem hai tham số có khớp nhau không.
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const sot = [];
+    // cachedFetchAll("khoá", () => …select("…")…, QCACHE_TTL, "cot")
+    for (const m of src.matchAll(/cachedFetchAll\(\s*"([^"]+)"\s*,([\s\S]*?)\)\s*,\s*QCACHE_TTL\s*,\s*"([^"]+)"\s*\)/g)) {
+      const [, khoaDem, than, cot] = m;
+      // ⚠️ Bỏ qua khi phần thân trót nuốt sang lời gọi khác — biểu thức tìm kiếm
+      // trải dài nhiều dòng nên rất dễ vắt qua hai lời gọi liền nhau.
+      if (than.includes("cachedFetchAll(")) continue;
+      const sel = than.match(/\.select\(\s*([^)]*?)\s*\)/);
+      if (!sel) { sot.push(`${khoaDem}: không thấy .select()`); continue; }
+      const cols = sel[1];
+      // select("*") lấy hết; biến hằng (SRS_ALL_COLS…) thì tra tiếp bên dưới
+      if (/^["'`]\*["'`]$/.test(cols)) continue;
+      let danh = cols;
+      if (!/["'`]/.test(cols)) {
+        const hang = src.match(new RegExp(cols.trim() + "\\s*=\\s*([^;\\n]+)"));
+        danh = hang ? hang[1] : "";
+        // cotSrs("id", …) — danh sách cột chuẩn, luôn kèm những cột xin thêm
+        if (/cotSrs\(/.test(danh)) danh = danh;
+      }
+      const coCot = new RegExp(`(^|[",'\`\\s(])${cot}([",'\`\\s)]|$)`).test(danh);
+      if (!coCot) sot.push(`"${khoaDem}" lật theo "${cot}" nhưng không lấy cột đó về`);
+    }
+    return sot.length ? sot.join(" · ") : true;
+  });
+
   await check("lật trang bằng mốc: đọc ĐỦ mọi dòng, mỗi dòng đúng MỘT lần", async () => {
     const cu = DB.question_attempts.slice();
     // 2350 dòng = hơn hai trang, và trang cuối lẻ — đúng chỗ dễ sót nhất.

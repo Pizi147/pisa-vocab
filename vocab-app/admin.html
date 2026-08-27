@@ -1030,7 +1030,7 @@
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
-        cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since14).order("id"), QCACHE_TTL, "id"),
+        cachedFetchAll("att:14", () => sb.from("question_attempts").select("id,student_id,result,answered_at").gte("answered_at", since14).order("id"), QCACHE_TTL, "id"),
         cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))
       ]);
       const students0 = sts || [], classes0 = cls || [], sets0 = se || [];
@@ -1247,7 +1247,7 @@
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
         _kemHetCau
-          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
+          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
         cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
@@ -1519,7 +1519,7 @@
         // cột result, nên khi chuông chạy trước thì bảng Lớp & Học sinh nhận dữ
         // liệu không có result và báo "0%" đúng cho MỌI em.
         const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
-          .select("student_id,result,answered_at").gte("answered_at", since).order("id"));
+          .select("id,student_id,result,answered_at").gte("answered_at", since).order("id"));
         const lastOf = {};
         (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
         const quiet = (sts || []).filter(s => s.is_active !== false).map(s => {
@@ -1602,7 +1602,7 @@
         // cột result, nên khi chuông chạy trước thì bảng Lớp & Học sinh nhận dữ
         // liệu không có result và báo "0%" đúng cho MỌI em.
         const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
-          .select("student_id,result,answered_at").gte("answered_at", since).order("id"));
+          .select("id,student_id,result,answered_at").gte("answered_at", since).order("id"));
         const lastOf = {};
         (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
         (sts || []).forEach(s => {
@@ -2436,7 +2436,7 @@
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
-        cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id"), QCACHE_TTL, "id"),
+        cachedFetchAll("att:30", () => sb.from("question_attempts").select("id,student_id,result,answered_at").gte("answered_at", since30).order("id"), QCACHE_TTL, "id"),
         // ⚠️ ĐÃ BỎ "fod:all" KHỎI ĐÂY (27/08/2026) — truy vấn NẶNG NHẤT cả trang.
         //
         // Nó từng cần để tính mức nhớ rồi áp ngưỡng mềm 75%. Nhưng ô "đã thuộc" của
@@ -6090,7 +6090,7 @@
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
-        cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since).order("id"), QCACHE_TTL, "id"),
+        cachedFetchAll("att:14", () => sb.from("question_attempts").select("id,student_id,result,answered_at").gte("answered_at", since).order("id"), QCACHE_TTL, "id"),
         // Lượt ĐẦU NGÀY theo từng từ — cần để tính "mức nhớ" rồi áp ngưỡng mềm
         // 75%. Không có nó thì phải dùng chuẩn chặt (bậc 5 + đủ ngày đúng), vốn
         // mất hàng tháng mới đạt nên ô "đã thuộc" treo mãi ở 0.
@@ -6105,7 +6105,7 @@
         // chủ làm), tải về client thì không ai đọc.
         kemThuoc
           ? cachedFetchAll("fod:all", () => sb.from("question_attempts")
-              .select("student_id,word_id,result")
+              .select("id,student_id,word_id,result")
               .eq("is_first_of_day", true).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
               // ⚠️ Sắp theo id, KHÔNG theo thời gian — để lật trang bằng mốc (xem
               // fetchAllCo). Phải giống hệt chỗ dùng chung khoá "fod:all" ở tab Tiến
@@ -7621,7 +7621,7 @@
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
       const [{ data: q }, atts] = await Promise.all([
         sb.from("questions").select("id,content,exercise_kind,word_id,vocab_words(term)").eq("id", qid).single(),
-        fetchAllStrict(() => sb.from("question_attempts").select("student_id,result,answered_at").eq("question_id", qid).order("id"))
+        fetchAllStrict(() => sb.from("question_attempts").select("id,student_id,result,answered_at").eq("question_id", qid).order("id"))
       ]);
       if (!q) { moPanel("Không tìm thấy", `<p class="muted">Câu hỏi này không còn tồn tại.</p>`); return; }
 
