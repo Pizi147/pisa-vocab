@@ -87,7 +87,7 @@ html.light .dragging { opacity: .35; }
 html.light .btn-ghost, html.light .btn-icon { border-color: var(--border); }
 html.light .badge { color: #3d4761; }
 /* nền sáng dùng xanh/cam ĐẬM → chữ trên nút phải là trắng, không phải màu tối */
-html.light .btn-green, html.light .btn-orange { color: #fff; }
+html.light .btn-green { color: #fff; }
 html.light .choice.correct { background: rgba(10,107,61,.12); }
 html.light .choice.wrong { background: rgba(173,35,56,.12); }
 html.light .match-item.selected { background: rgba(37,99,235,.13); }
@@ -249,7 +249,6 @@ button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; transform:
 .btn-ghost:hover { background: var(--card2); border-color: var(--muted); box-shadow: var(--sh-1); }
 .btn-green { background: var(--green); color: #04231a; }
 .btn-red { background: var(--red); color: #2b0a0a; }
-.btn-orange { background: var(--orange); color: #33230a; }
 .btn-sm { padding: 6px 12px; font-size: .84rem; border-radius: var(--r-sm); }
 .btn-icon {
   padding: 7px 10px; font-size: .95rem; background: transparent;
@@ -364,8 +363,6 @@ html.light .membar span {
 .flashcard .phonetic { color: var(--muted); margin-top: 8px; font-size: 1.05rem; }
 .flashcard .sense { margin: 10px 0; }
 .flashcard .pos { color: var(--accent2); font-style: italic; font-size: .9rem; }
-.answer-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-.answer-row button { flex: 1; min-width: 130px; max-width: 220px; padding: 15px 10px; font-size: 1rem; }
 
 /* Lọc bằng chip thay cho 4 ô select */
 .pg-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 12px; }

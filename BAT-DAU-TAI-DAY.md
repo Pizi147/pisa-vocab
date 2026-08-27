@@ -613,6 +613,22 @@ hash của nhau và báo lỗi giả.
 
 ---
 
+## 4b. SÁU ĐIỀU CHỐT — tra ở đây trước khi tin bất kỳ chỗ nào khác
+
+Sáu dòng này là **nguồn duy nhất đúng**. Chỗ nào trong dự án nói khác thì chỗ đó sai,
+sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* trong `kiem-thu.js`.)
+
+| # | Điều đã chốt | Nghĩa là gì |
+|---|---|---|
+| 1 | **Chấm bài chỉ có HAI luật** | Đúng khi em gõ **từ gốc**, hoặc gõ **đúng nguyên văn chữ nằm trong `**...**`** mà thầy/cô soạn. Máy **không tự đoán** dạng chia, số nhiều hay từ cùng gốc. |
+| 2 | **Flashcard chỉ lật thẻ** | Lật sang mặt sau lần đầu → **+5% mức nhớ, đúng một lần**. Không có nút tự đánh giá, không xếp thứ tự, không đụng lịch ôn. |
+| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Chỉ cộng khi em **làm xong phần ôn bắt buộc** (`xongBatBuoc` → dấu `flow`). Ngày rảnh cũng giữ chuỗi. |
+| 4 | **"Có học" = từ 10 câu ĐÃ LƯU** | `laNgayCoHoc` · `MOC_CAU_CO_HOC`. Em làm 1–9 câu vẫn được ghi nhận nhưng gọi đúng tên: *"mới vào làm vài câu"*. |
+| 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
+| 6 | **Kho đang ở bản 18** | V3 → V18 **đã chạy hết** trên Supabase. Không còn file SQL nào chờ. Vẫn hỏi `select phien_ban_ghi_luot();` trước khi tin. |
+
+---
+
 ## 5. Quy ước làm việc mà PG đã chốt
 
 Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng tự đổi:
@@ -1872,6 +1888,63 @@ biết chắc.**
 - Phép thử âm thanh trước đây **ngủ 1400ms** ba lần, gắn chặt vào mốc 1200ms bên
   trong `speak()`. Nay chờ **tới khi** nút loa sáng lại và màn hình đã nói ra — nhanh
   hơn và không đỏ oan trên máy chậm.
+
+### 6a-3sexvicies. HAI CHỖ "ĐI TIẾP BẰNG MỌI GIÁ" (PG chốt 27/08/2026)
+
+Cùng một kiểu hỏng, ở hai chỗ khác nhau: **màn hình đi tiếp trong khi kho chưa nhận
+được gì.** Em thấy mọi thứ bình thường, còn dưới kho thì không.
+
+**1. Câu thiếu nội dung (`boQuaCauHong`).** Bỏ qua một câu hỏng gồm HAI việc ghi:
+ghi tên từ đang thiếu nội dung, và đẩy vị trí buổi học. Bản cũ:
+
+```js
+await ghiTuHongVaoPhien(...);                  // hỏng thì trả false, không ai xem
+try { await advanceSession(...); }
+catch (e) { curSession.current_index++; }      // hỏng vẫn TỰ TĂNG vị trí
+```
+
+Hai hậu quả thật:
+- Từ hỏng **không được ghi lại** → mục ôn vẫn tính là XONG, thầy/cô không biết còn
+  thiếu nội dung phải bổ sung, và em không bao giờ học từ đó.
+- Máy nhảy sang câu sau còn kho đứng yên. Nặng nhất ở **câu cuối**: em làm hết bài mà
+  buổi không bao giờ đóng → **chuỗi ngày học đứt dù em học đủ**.
+
+Nay hỏng bước nào cũng **đứng yên tại câu đang xem**, băng cảnh báo có nút **Thử lại**,
+không đụng `current_index`, không báo hoàn thành, và khoá bấm lặp trong lúc đang lưu.
+`ghiTuHongVaoPhien` nay **ném lỗi** thay vì trả `false` — trả `false` mà chỗ gọi không
+xem thì lỗi bị nuốt hai lần liền.
+
+**2. Flashcard (`ghiDaXemThe`).** Bản cũ hiện dấu ngay rồi mới ghi; ghi hỏng chỉ có một
+dòng toast đỏ thoáng qua. Em tưởng đã được cộng 5%, mà mức nhớ thì không nhúc nhích.
+Nay **lưu xong mới báo `+5%`**; hỏng thì nói thẳng là **chưa ghi nhận** kèm nút Thử lại,
+và em vẫn xem thẻ bình thường.
+
+⚠️ **Bài học về phép thử, đắt ngang bài học về code.** Phép thử "bước đầu hỏng" ban đầu
+**RỖNG**: nó tiêm lỗi cho cả bảng `study_sessions`, nên bước sau cũng hỏng theo và mục
+đó thật ra chỉ đo bước sau — bẻ code cho bước đầu quay lại nuốt lỗi mà nó **vẫn xanh**.
+Phải thêm `khiCo: "state"` vào bộ tiêm lỗi để làm hỏng **đúng một cột**, tách được hai
+lệnh ghi cùng bảng, thì mục đó mới thật sự đo cái nó nói là đang đo.
+
+### 6a-3septemvicies. FLASHCARD BỎ HẲN BA NÚT TỰ ĐÁNH GIÁ (PG chốt 27/08/2026)
+
+Ba nút **Khó nhớ / Bình thường / Dễ nhớ** (nay đã bỏ hẳn) trước đây bắt em tự chấm mình
+sau **mỗi** thẻ. Em bấm bừa cho xong — nên con số thu về không nói lên điều gì, mà nó
+lại được dùng để **xếp từ "Khó" lên trước** trong bài tập. Một tín hiệu nhiễu điều khiển
+thứ tự học.
+
+Nay flashcard chỉ còn: **lật thẻ · nghe · trước · sau · kết thúc.** Đã bỏ luôn phím
+`1/2/3` và thao tác **vuốt lên**.
+
+Việc duy nhất còn đo là thứ đo được thật: **em đã lật thẻ này chưa.** Lật sang mặt sau
+lần đầu → cộng **5% mức nhớ, đúng một lần**. Lật lại, mở lại bộ, học lại đều không cộng
+thêm — `memoryPercentV3` đọc dấu này như một **công tắc bật/tắt**, không phải điểm cộng dồn.
+
+Không thêm SQL: kho vẫn lưu chữ vào cột `self_rating` (bảng chỉ nhận `hard/normal/easy`,
+web ghi `normal`). Đó chỉ là **chỗ chứa** — mọi giá trị, cũ lẫn mới, nay chỉ có nghĩa
+*"em đã xem thẻ này"*, và **không nơi nào dùng nó để xếp thứ tự** nữa.
+
+Giữ nguyên, không đổi: flashcard **không** cập nhật lịch ôn, **không** tính vào mốc 10
+câu "Có học", **không** cấp chuỗi ngày học.
 
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
