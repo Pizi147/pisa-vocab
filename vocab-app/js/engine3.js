@@ -2010,7 +2010,7 @@ let _coHamPhienV16 = null;
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 19;
+const KHO_CAN_BAN = 20;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2019,6 +2019,7 @@ const KHO_FILE_BAN = {
   17: "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql",
   18: "V18-MIGRATION-HOAN-TAT-BAC-5.sql",
   19: "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql",
+  20: "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql",
 };
 // banKho = số kho vừa trả về, hoặc null khi kho CHƯA CÓ hàm báo bản (cũ hơn V13).
 // Trả null = kho đủ rồi, đừng làm phiền. Ngược lại: { dangO, can, thieu: [tên file] }.

@@ -835,11 +835,17 @@ try {
       on conflict (id) do nothing;
     insert into vocab_sets(id, title) values ('19191919-0000-0000-0000-000000000001', 'Bo V19')
       on conflict (id) do nothing;
+    -- ⚠️ NHIỀU TỪ, đừng chỉ một. Cắm hết vào MỘT từ thì câu lọc theo (em, từ) khớp
+    -- toàn bộ bảng — và lúc đó quét cả bảng MỚI là kế hoạch đúng, chỉ mục không giúp
+    -- gì, phép thử đỏ oan. Đúng cái đã dính ở V19 với cửa sổ thời gian.
     insert into vocab_words(id, set_id, term)
-      values ('19191919-0000-0000-0000-0000000000a1', '19191919-0000-0000-0000-000000000001', 'speed')
+      select ('19191919-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid,
+             '19191919-0000-0000-0000-000000000001', 'speed' || i
+      from generate_series(1, 60) i
       on conflict (id) do nothing;
     insert into question_attempts(student_id, word_id, exercise_kind, result, is_first_of_day, answered_at)
-      select '19191919-1919-1919-1919-191919191919', '19191919-0000-0000-0000-0000000000a1',
+      select '19191919-1919-1919-1919-191919191919',
+             ('19191919-0000-0000-0000-' || lpad(((i % 60) + 1)::text, 12, '0'))::uuid,
              -- ⚠️ is_first_of_day = false cho tất cả: kho có ràng buộc CHỈ MỘT lượt
              -- đầu ngày cho mỗi (em, từ, ngày) — cắm bừa là vi phạm ngay.
              -- ⚠️ TRẢI RA GẦN MỘT NĂM, đừng dồn hết vào 14 ngày. Dồn hết thì cửa sổ
@@ -856,6 +862,35 @@ try {
       !/Seq Scan/i.test(keHoach), keHoach.replace(/\s+/g, " ").slice(0, 200));
 } catch (e) {
   bao("V19 cài được, và kho báo đúng bản 19", false, String(e.stderr || e.stdout || e.message).slice(0, 300));
+}
+
+// ============================================================
+// V20 — BỎ BA CHỈ MỤC TRÙNG
+// ============================================================
+// Bỏ chỉ mục là việc KHÔNG LÙI LẠI ĐƯỢC bằng một cú bấm, nên phải chứng minh hai
+// điều: cái thừa đã đi, và cái thay thế vẫn còn nguyên.
+const V20 = path.join(GOC, "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql");
+try {
+  psql(["-d", "pisa", "-q", "-f", V20]);
+  const ver20 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V20 cài được, và kho báo đúng bản 20", ver20 === "20", "trả về: " + ver20);
+  const coCm = ten => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from pg_indexes where indexname = '${ten}'`]).trim() === "1";
+  for (const t of ["idx_attempts_student_word", "idx_attempts_student_time", "ix_attempt_phien"])
+    bao(`V20: đã bỏ chỉ mục thừa ${t}`, !coCm(t), "vẫn còn trong pg_indexes");
+  for (const t of ["idx_attempts_student_word_time", "ix_attempt_hs_thoigian", "idx_attempts_session"])
+    bao(`V20: GIỮ NGUYÊN chỉ mục thay thế ${t}`, coCm(t), "đã bị bỏ nhầm — mất khả năng tìm nhanh");
+  psql(["-d", "pisa", "-q", "-f", V20]);
+  bao("V20 dán lại lần hai vẫn chạy được", true, "");
+  // Câu tìm theo (em, từ) vẫn phải dùng chỉ mục, không được quay về quét cả bảng.
+  const kh = psql(["-d", "pisa", "-t", "-A", "-c",
+    `explain select * from question_attempts
+       where student_id = '19191919-1919-1919-1919-191919191919'::uuid
+         and word_id = '19191919-0000-0000-0000-000000000007'::uuid`]);
+  bao("V20: bỏ chỉ mục xong, tìm theo (em, từ) VẪN nhanh",
+      !/Seq Scan/i.test(kh), kh.replace(/\s+/g, " ").slice(0, 200));
+} catch (e) {
+  bao("V20 cài được, và kho báo đúng bản 20", false, String(e.stderr || e.stdout || e.message).slice(0, 300));
 }
 
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
