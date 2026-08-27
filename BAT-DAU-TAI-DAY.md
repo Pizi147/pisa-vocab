@@ -1775,7 +1775,11 @@ Gốc rễ: máy chia đuôi mà **không biết từ loại**. Luật `f → ve
 knife/wife/leaf — mà những từ đó đã nằm sẵn trong bảng `IRREG_N`; đem áp cho
 `belief` là đẻ ra `believes`.
 
-**Nay đúng hai luật, không hơn** (`inflectForms` trong `engine3.js`):
+⚠️ **PG CHỐT LẠI CUỐI NGÀY 27/08 — ĐỌC MỤC 6a-3quinvicies BÊN DƯỚI TRƯỚC.** Bản đòi
+từ loại mô tả ở đây **chỉ còn dùng cho phía thầy/cô** (gắn câu vào từ). Việc **chấm bài
+của em** nay đơn giản hơn hẳn: đúng hai luật cứng, không đoán gì cả.
+
+Bản đòi từ loại (`inflectForms` trong `engine3.js`), nay chỉ phục vụ việc gắn câu:
 
 1. Từ gốc thì luôn đúng.
 2. **Động từ** → thêm dạng chia hợp lệ (`s/es` · `ed` · `ing` · bất quy tắc).
@@ -1796,9 +1800,42 @@ Ba điều phải nhớ khi đụng lại chỗ này:
   ngược. Lối "rút gọn về gốc" (`lemmaOf`) đã **xoá hẳn** — chính nó rút `hoped`
   thành `hop`. Xoá xong nó không còn ai gọi, và phép thử canh code chết bắt ngay.
 
-⚠️ **Đánh đổi PG đã chốt:** từ nào thầy/cô **chưa điền từ loại** thì em phải gõ đúng
-từ gốc (câu điền từ vẫn nhận đúng dạng mà câu đang cần, vì dạng đó lưu sẵn ở `dapAn`).
-Thà bắt gõ đúng còn hơn nhận một từ khác nghĩa.
+⚠️ Ở phía thầy/cô, chưa điền từ loại thì máy chỉ nhận đúng từ gốc — dán câu có dạng
+chia sẽ hiện *"chưa gắn được — chọn từ ở ô bên"*, mất một cú bấm. Điền từ loại vào là
+máy tự gắn lại được. Đây là **gợi ý**, thầy/cô nhìn thấy và sửa được ngay.
+
+### 6a-3quinvicies. CHẤM BÀI CHỈ CÓ HAI LUẬT (PG chốt lại 27/08/2026)
+
+⚠️ **MỤC NÀY THAY THẾ phần "chấm bài" của 6a-3tervicies.**
+
+PG nói gọn một câu:
+
+> *"nói chung có 2 luật thôi, 1 là từ gốc, 2 là từ chính xác như trong `**` mà tôi
+> soạn rồi gửi lên"*
+
+Nghĩa là **máy không được đoán gì cả** khi chấm bài. `checkTyped` nay nhận đúng:
+
+1. **Từ gốc** — `item.term`, tức từ vựng em đang học.
+2. **Chữ thầy/cô đã bọc trong `**...**`** — nó nằm sẵn ở `item.dapAn`, không phải đoán.
+
+Không có luật thứ ba. Vì sao bỏ hẳn phần đoán, dù bản đòi từ loại đã chặt hơn nhiều:
+
+- **Đoán khéo tới đâu vẫn là đoán.** `hop → hoped` · `belief → believes` · `take → taked`
+  đều từng lọt. Mỗi lần vá là bịt một lối, và luôn còn lối khác chưa nghĩ ra.
+- **Sai ở chỗ chấm bài thì KHÔNG AI THẤY.** Em bị chấm sai một câu rồi đi tiếp; không
+  có màn hình nào báo. Khác hẳn phía thầy/cô: gắn câu hụt thì hiện ra ngay và sửa được.
+- **PG luôn soạn sẵn dạng chính xác.** Máy đoán thêm là giải một bài không ai có.
+
+Hệ quả phải nhớ:
+
+- Đề hỏi thẳng từ gốc (`gõ từ theo nghĩa`, `nghe → viết`) thì **chỉ** từ gốc là đúng.
+  Em gõ `hopped` cho từ `hop` là SAI — thầy/cô có soạn chữ đó đâu.
+- Câu điền từ có `**panicked**` thì nhận `panicked` (luật 2) **và** `panic` (luật 1).
+  Đây là chỗ giữ lại lời PG chốt 26/08: *"gõ đúng từ gốc là được"*.
+- **Nhóm đồng nghĩa** đã nằm sẵn ở `dapAn` — chúng là chữ thầy/cô gõ ra, tức luật 2.
+  Máy **không** suy ra từ gốc của một từ đồng nghĩa: `assaulted` không kéo theo `assault`.
+- **Không cần điền từ loại nữa để em được chấm đúng.** Từ loại chỉ còn giúp phía
+  thầy/cô gắn câu cho đỡ cú bấm.
 
 ### 6a-3quatervicies. BA CHỖ NÓI DỐI NHỎ, CÙNG SỬA MỘT ĐỢT (27/08/2026)
 

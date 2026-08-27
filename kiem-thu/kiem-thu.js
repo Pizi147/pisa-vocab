@@ -3979,13 +3979,12 @@ HARD.unref && HARD.unref();
       ["corner", "corner", true,  "gõ đúng"],
       ["corner", "  CORNER. ", true, "hoa/thường và dấu chấm cuối không phải lỗi chính tả"],
       ["corner", "corn",   false, "corn là TỪ KHÁC hẳn nghĩa"],
-      // ⚠️ ĐỔI KỲ VỌNG 26/08/2026 — PG chốt lại: "phải gõ đúng chính tả 100%, chỉ
-      // là không cần đúng dạng _ed hay _ing, gõ đúng từ gốc là được". Đây là bài
-      // học TỪ VỰNG, không phải bài chia động từ.
-      // Hai dòng dưới trước đây mong đợi FALSE; nay là dạng chia nên phải TRUE.
-      ["corner", "corners", true,  "corners là dạng số nhiều của corner"],
+      // ⚠️ ĐỔI KỲ VỌNG 27/08/2026 — PG chốt CHỈ CÒN HAI LUẬT: từ gốc, và đúng chữ
+      // trong `**...**` mà thầy/cô soạn. Máy không tự chia đuôi để đoán nữa.
+      // Ở bảng này đề bài hỏi thẳng từ gốc, nên dạng chia KHÔNG phải đáp án.
+      ["corner", "corners", false, "đề hỏi 'corner', 'corners' không phải chữ thầy soạn"],
       ["cover",  "cove",   false, "cove là TỪ KHÁC hẳn nghĩa"],
-      ["cover",  "covered", true,  "covered là dạng chia của cover"],
+      ["cover",  "covered", false, "đề hỏi 'cover', máy không tự chế ra 'covered'"],
       ["adapt",  "adopt",  false, "adopt là từ khác"],
       ["adapt",  "adapter", false, "adapter là từ khác"],
       ["can't",  "cant",   false, "thiếu dấu nháy — cant là từ khác"],
@@ -3994,10 +3993,8 @@ HARD.unref && HARD.unref();
       ["teacher", "teach", false, "teach là từ khác loại"]
     ];
     const loi = [];
-    // Từ loại "noun verb" = rộng nhất, đúng như bảng cũ khi chưa biết từ loại.
-    // Việc "không biết từ loại thì chỉ nhận từ gốc" có phép thử riêng ngay dưới.
     for (const [dap, go, mong, ly] of bo) {
-      const r = S.win.eval(`checkTyped(${JSON.stringify(go)}, ${JSON.stringify({ answer: dap, term: dap, dapAn: [dap], pos: "noun verb" })})`);
+      const r = S.win.eval(`checkTyped(${JSON.stringify(go)}, ${JSON.stringify({ answer: dap, term: dap, dapAn: [dap] })})`);
       if (r !== mong) loi.push(`đáp án "${dap}" · em gõ "${go}" → ${r}, đúng ra ${mong} (${ly})`);
     }
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
@@ -10400,56 +10397,69 @@ HARD.unref && HARD.unref();
     // Luật của PG: em phải gõ ĐÚNG CHÍNH TẢ của chính từ đó, chỉ được miễn phần
     // đuôi chia (-ed, -ing, -s). "hoped" không phải đuôi chia của "hop" — nó là
     // một từ khác. Chấm đúng ở đây là dạy sai chính tả.
-    const it = { answer: "hop", term: "hop", alt: [], dapAn: ["hop"], pos: "v" };
+    const it = { answer: "hop", term: "hop", alt: [], dapAn: ["hop"] };
     const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
     if (g("hop") !== true) return "gõ đúng hẳn mà vẫn bị chấm sai";
-    if (g("hopped") !== true) return "gõ dạng chia đúng của chính từ đó mà bị chấm sai";
     if (g("hoped") === true) return "gõ 'hoped' cho từ 'hop' mà vẫn được tính ĐÚNG";
     if (g("hoping") === true) return "gõ 'hoping' cho từ 'hop' mà vẫn được tính ĐÚNG";
+    // ⚠️ 27/08/2026: cả 'hopped' cũng SAI ở đây. Đề này hỏi thẳng từ gốc 'hop',
+    // và thầy/cô không soạn chữ nào khác — máy không tự chế ra dạng chia nữa.
+    if (g("hopped") === true) return "máy vẫn tự chế ra dạng chia dù thầy/cô không soạn";
     return true;
   });
 
   // ============================================================
-  // BẢY LỖI CHẤM DẠNG TỪ — ĐO Ở ĐÚNG CHỖ EM GÕ  (PG báo 27/08/2026)
+  // CHẤM BÀI CHỈ CÓ HAI LUẬT  (PG chốt 27/08/2026)
   // ============================================================
-  // Đây là đường THẬT của em: gõ vào ô đáp án rồi bấm trả lời. Bảng wordsMatch ở
-  // trên đo cái máy nghĩ; mục này đo cái em nhận được.
-  await check("bài gõ từ: dạng chia BỊA RA phải bị chấm sai, dạng đúng phải được nhận", () => {
-    const go = (term, pos, x) => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${
-      JSON.stringify({ answer: term, term, alt: [], dapAn: [term] })
-        .replace(/}$/, `,"pos":${JSON.stringify(pos)}}`)})`);
+  // 1. Từ gốc thì luôn đúng.
+  // 2. Đúng chữ thầy/cô đã bọc trong `**...**` khi soạn câu thì đúng.
+  // Không có luật thứ ba. Máy KHÔNG tự chia đuôi để đoán nữa — mọi cách đoán đều đã
+  // đẻ ra từ khác hẳn nghĩa (hop→hoped, belief→believes, take→taked), và đoán sai ở
+  // chỗ chấm bài là em bị chấm sai mà không ai biết.
+  await check("bài gõ từ: đúng chữ thầy soạn trong ** thì ĐÚNG, từ gốc cũng ĐÚNG", () => {
+    // Thầy soạn: "The soldiers **panicked** and ran." → đáp án lưu xuống là "panicked",
+    // từ đang học là "panic".
+    const it = { answer: "panicked", term: "panic", alt: [], dapAn: ["panicked"] };
+    const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
+    if (g("panicked") !== true) return "gõ đúng chữ thầy soạn mà bị chấm sai";
+    if (g("panic") !== true) return "gõ đúng TỪ GỐC mà bị chấm sai";
+    if (g("panicking") === true) return "máy tự chế ra 'panicking' — thầy có soạn chữ đó đâu";
+    if (g("paniced") === true) return "nhận cả dạng chia BỊA RA";
+    return true;
+  });
+
+  await check("bài gõ từ: máy KHÔNG tự chế dạng chia cho bất kỳ từ nào", () => {
+    // Bảy chữ dưới đây là bảy kiểu đoán mà bản cũ từng nhận. Nay không kiểu nào
+    // được nhận nữa, vì thầy/cô không soạn chữ nào trong số đó.
     const bo = [
-      // [từ đang học, từ loại, em gõ, mong đợi, chuyện của em]
-      ["take",   "v", "taked",    false, "em bịa quá khứ cho một động từ bất quy tắc"],
-      ["take",   "v", "took",     true,  "quá khứ đúng"],
-      ["take",   "v", "taking",   true,  "dạng ing đúng"],
-      ["study",  "v", "studyed",  false, "quên đổi y → ied"],
-      ["study",  "v", "studys",   false, "quên đổi y → ies"],
-      ["study",  "v", "studied",  true,  "quá khứ đúng"],
-      ["panic",  "v", "paniced",  false, "quên chèn k"],
-      ["panic",  "v", "panicked", true,  "dạng đúng — TRƯỚC ĐÂY BỊ CHẤM SAI"],
-      ["go",     "v", "gos",      false, "ngôi ba của go là goes"],
-      ["go",     "v", "goes",     true,  "ngôi ba đúng"],
-      ["belief", "n", "believes", false, "đó là dạng của BELIEVE, một từ khác hẳn"],
-      ["belief", "n", "beliefs",  true,  "số nhiều đúng"],
-      ["child",  "n", "children", true,  "số nhiều bất quy tắc"]
+      ["take",   "taked"],   ["take",   "taking"],
+      ["study",  "studyed"], ["study",  "studies"],
+      ["panic",  "paniced"], ["go",     "gos"],
+      ["belief", "believes"], ["belief", "beliefs"],
+      ["child",  "childs"],  ["hop",    "hoped"]
     ];
     const loi = [];
-    for (const [term, pos, x, mong, ly] of bo) {
-      const r = go(term, pos, x);
-      if (r !== mong) loi.push(`từ "${term}" · em gõ "${x}" → ${r}, đúng ra ${mong} (${ly})`);
+    for (const [term, x] of bo) {
+      const it = { answer: term, term, alt: [], dapAn: [term] };
+      if (S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`) === true)
+        loi.push(`từ "${term}" · em gõ "${x}" vẫn được tính ĐÚNG`);
     }
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
   });
 
-  await check("bài gõ từ: chưa điền từ loại thì CHỈ từ gốc mới đúng", () => {
-    // Đánh đổi PG chốt: thà bắt em gõ đúng từ gốc còn hơn nhận một từ khác nghĩa.
-    // Câu điền từ vẫn nhận đúng dạng mà CÂU đang cần, vì dạng đó nằm sẵn ở dapAn.
-    const it = { answer: "attacked", term: "attack", alt: [], dapAn: ["attacked"], pos: "" };
+  await check("bài gõ từ: nhóm đồng nghĩa vẫn nhận đủ, và vẫn nhận từ gốc", () => {
+    // Câu này thật sự có mấy đáp án đúng như nhau — hai luật không được làm mất chúng.
+    const it = { answer: "attacked", term: "attack", alt: ["assaulted"],
+                 dapAn: ["attacked", "assaulted"] };
     const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
-    if (g("attacked") !== true) return "gõ đúng dạng câu đang cần mà bị chấm sai";
-    if (g("attack") !== true) return "gõ đúng TỪ GỐC mà bị chấm sai";
-    if (g("attacking") === true) return "chưa biết từ loại mà vẫn nhận dạng chia tự sinh";
+    if (g("attacked") !== true) return "mất đáp án chính";
+    if (g("assaulted") !== true) return "mất từ đồng nghĩa thầy soạn";
+    if (g("attack") !== true) return "gõ từ gốc mà bị chấm sai";
+    if (g("attacks") === true) return "vẫn tự chế ra dạng chia";
+    // ⚠️ "assault" thì SAI, và đúng là phải sai: thầy soạn "assaulted", còn từ đang
+    // học là "attack". Máy không biết từ gốc của một từ đồng nghĩa là gì — đoán ra
+    // được thì cũng là đoán, đúng thứ hai luật này sinh ra để bỏ.
+    if (g("assault") === true) return "máy đoán ra từ gốc của từ đồng nghĩa — đó vẫn là đoán";
     return true;
   });
 
