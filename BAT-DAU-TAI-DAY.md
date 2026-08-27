@@ -2017,6 +2017,61 @@ nguyên chỗ cũ — mà băng cảnh báo sinh ra chính vì em **không** đ�
 ⚠️ Kèm một chỗ tài liệu sai đã lâu: **chuỗi ngày học dùng `duChoChuoi`, KHÔNG phải
 `xongBatBuoc`.** Xem 6b — code vẫn luôn đúng, chỉ có chú thích và tài liệu ghi sai.
 
+### 6a-3tredetricies. "MẤT 30 GIÂY" — GỐC NẰM Ở KHO, KHÔNG Ở CODE (PG báo 27/08/2026)
+
+PG báo lần thứ hai: cả trang em lẫn trang thầy/cô đều **siêu chậm**, trang thầy/cô gần
+**30 giây** cho mọi tab. Và ba dữ kiện làm đổi hẳn chẩn đoán:
+
+- **Bản deploy CŨ từ 24/08 cũng chậm y hệt.** → không phải do code mới.
+- **Mở thẳng file `.html` trên máy cũng chậm.** → không phải Netlify.
+- **"Chưa từng xảy ra trước đây."** → nó nặng dần theo thời gian.
+
+Ba dữ kiện đó chỉ về một chỗ: **kho**. Và nó nặng dần vì **bảng `question_attempts`
+mỗi tuần một dày thêm**.
+
+⚠️ **Bài học cho chính tôi:** đợt trước tôi đo bằng **số lượt đọc** rồi tuyên bố đã
+nhanh hơn. Số lượt đọc giảm thật, nhưng đó **không phải** chỗ đau. Đo sai thứ thì sửa
+đúng cũng vô ích. Ba dữ kiện trên PG đưa ra mới là thứ khoanh được vùng.
+
+**Hai gốc rễ, và chúng nhân với nhau:**
+
+1. **Lọc theo cột KHÔNG CÓ CHỈ MỤC.** Ba câu nặng nhất của trang thầy/cô hỏi về **mọi
+   em**, không lọc theo `student_id`:
+
+   | Khoá đệm | Lọc theo |
+   |---|---|
+   | `att:14` · `att:30` | `answered_at >= …` |
+   | `fod:all` | `is_first_of_day = true` + `answered_at >= …` |
+   | `att:correct` | `result = 'correct'` — **không có lọc thời gian nào cả** |
+
+   Bảng đã có chỉ mục `(student_id, answered_at)` — nhưng chỉ mục đó **chỉ giúp khi có
+   lọc theo `student_id`**. Ba câu trên phải **quét toàn bộ bảng**.
+
+2. **Lật trang bằng "bỏ qua N dòng".** `.range(30000, 30999)` **không** phải nhảy thẳng
+   tới dòng 30000 — PostgreSQL vẫn duyệt rồi vứt đi 30000 dòng đầu. Lật 30 trang là
+   duyệt lại bảng **30 lần**.
+
+   Nhân hai thứ lại: 30 lần quét toàn bộ một bảng đang phình. Đó là 30 giây.
+
+**Đã sửa, hai phía:**
+
+- **Phía web (làm được ngay):** `fetchAllCo` nhận thêm `khoa` để lật trang **bằng mốc** —
+  mỗi trang hỏi "cho tôi những dòng có `id` lớn hơn dòng cuối trang trước". Đó là một cú
+  nhảy trong chỉ mục khoá chính. Tổng công sức cho cả N trang bằng đúng **một** lượt
+  duyệt, thay vì N lượt. Chín câu đọc nặng nhất bên `admin.html` đã bật lối này.
+- **Phía kho (cần PG dán):** `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql` thêm bốn chỉ mục cho
+  đúng những cột đang bị quét. Chỉ thêm chỉ mục, **không sửa một dòng dữ liệu nào**.
+
+⚠️ **Bộ `MIGRATIONS` ở đầu `kiem-thu-sql.js` là danh sách CỐ ĐỊNH, không tự quét thư
+mục.** Thêm file `.sql` mà quên thêm mục ở đó thì file ấy **không bao giờ được chạy
+thử** — đúng cái bẫy của V17. Nên V19 được **cài thật** trên PostgreSQL tạm, rồi **đọc
+lại `pg_indexes`** và **đọc kế hoạch truy vấn** (`explain`) để xem PostgreSQL có thật sự
+dùng chỉ mục không, chứ không chỉ xem chỉ mục có tồn tại.
+
+⚠️ Và dữ liệu cắm để thử phải **trải ra gần một năm**. Dồn hết vào 14 ngày thì cửa sổ 14
+ngày lấy về toàn bộ bảng — lúc đó **quét cả bảng mới là kế hoạch đúng**, chỉ mục không
+giúp gì, và phép thử đỏ oan. Đã dính thật ở lần viết đầu.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.

@@ -301,6 +301,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Cần tự xử lý phần đọc hụt | `fetchAllCo` |
 | Danh sách mã dài (URL dễ quá dài) | `docTheoLo` · `chiaLo` |
 | Đệm 25 giây, xoá ngay khi có lệnh ghi | `cachedFetchAll` |
+| **Lật trang bằng MỐC (không "bỏ qua N dòng")** | `fetchAllCo` tham số `khoa` · `_fetchAllTheoMoc` |
 | Nhớ tạm kết quả của MỘT việc đọc (không chỉ một câu) | `nhoTam` — dùng cho `loadSetBundle` |
 | Bản cũ nuốt lỗi — **cố tình để nổ** | `fetchAll` |
 

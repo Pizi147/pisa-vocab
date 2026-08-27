@@ -3614,7 +3614,9 @@ HARD.unref && HARD.unref();
   await check("quản trị: kho chạy đủ file thì chuông IM", async () => {
     const cuBat = RPC_BAT, cuVer = RPC_VER;
     try {
-      RPC_BAT = true; RPC_VER = 18;
+      // ⚠️ Lấy số bản từ CHÍNH MÃ NGUỒN, đừng cắm cứng. Cắm cứng thì thêm một file
+      // migration mới là phép thử này đỏ oan, và người sửa dễ nới ngưỡng cho qua.
+      RPC_BAT = true; RPC_VER = A.win.eval(`KHO_CAN_BAN`);
       const m = await chuongKho();
       return m.length ? "kho đủ rồi mà vẫn nhắc — lời nhắc sai thì lần sau PG bỏ qua hết" : true;
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
@@ -4730,6 +4732,58 @@ HARD.unref && HARD.unref();
       if (cu === undefined) delete LOI_GHI.study_sessions; else LOI_GHI.study_sessions = cu;
       await S.win.eval(`xoaCanhBao("fc-vitri")`);
     }
+  });
+
+  // ============================================================
+  // LẬT TRANG BẰNG MỐC PHẢI ĐỌC ĐỦ, KHÔNG SÓT KHÔNG LẶP  (PG báo chậm 27/08/2026)
+  // ============================================================
+  // Đổi cách lật trang là đụng vào ĐƯỜNG ĐỌC của mọi con số quyết định. Nhanh mà đọc
+  // sót một dòng thì tệ hơn hẳn chậm: web sẽ nói em chưa học từ đó, và dạy lại từ đầu.
+  await check("lật trang bằng mốc: đọc ĐỦ mọi dòng, mỗi dòng đúng MỘT lần", async () => {
+    const cu = DB.question_attempts.slice();
+    // 2350 dòng = hơn hai trang, và trang cuối lẻ — đúng chỗ dễ sót nhất.
+    DB.question_attempts = Array.from({ length: 2350 }, (_, i) => ({
+      id: "pg" + String(i).padStart(5, "0"), student_id: "sPage", word_id: "w1",
+      result: "correct", answered_at: "2026-08-01T00:00:00Z"
+    }));
+    try {
+      const r = await S.win.eval(`(async function(){
+        const rows = await fetchAllStrict(
+          () => sb.from("question_attempts").select("id").eq("student_id", "sPage").order("id"),
+          1000, "id");
+        const ids = rows.map(x => x.id);
+        return JSON.stringify({ so: ids.length, khac: new Set(ids).size });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.so !== 2350) return `đọc về ${o.so} dòng, đúng ra 2350 — lật trang bằng mốc bị sót`;
+      if (o.khac !== 2350) return `có ${o.so - o.khac} dòng bị đọc hai lần`;
+      return true;
+    } finally { DB.question_attempts = cu; }
+  });
+
+  await check("lật trang bằng mốc: thiếu cột mốc thì BÁO CHƯA ĐỦ, không lặp vô hạn", async () => {
+    // Nếu ai đó quên chọn cột `id` trong select thì không có mốc để đi tiếp. Phải
+    // dừng và nói chưa đủ — im lặng coi như đã hết là đọc thiếu mà tưởng đủ.
+    const cu = DB.question_attempts.slice();
+    DB.question_attempts = Array.from({ length: 1500 }, (_, i) => ({
+      id: "pq" + String(i).padStart(5, "0"), student_id: "sPage2", word_id: "w1",
+      result: "correct", answered_at: "2026-08-01T00:00:00Z"
+    }));
+    try {
+      const r = await Promise.race([
+        S.win.eval(`(async function(){
+          const kq = await fetchAllCo(
+            () => sb.from("question_attempts").select("result").eq("student_id", "sPage2").order("id"),
+            1000, "id");
+          return JSON.stringify({ du: kq.complete, loi: kq.error || "" });
+        })()`),
+        new Promise(r => setTimeout(() => r("TREO"), 5000))
+      ]);
+      if (r === "TREO") return "lặp vô hạn — không thoát ra được";
+      const o = JSON.parse(r);
+      if (o.du !== false) return "thiếu cột mốc mà vẫn báo là đọc đủ";
+      return /id/.test(o.loi) ? true : `không nói rõ thiếu cột nào: "${o.loi}"`;
+    } finally { DB.question_attempts = cu; }
   });
 
   // ============================================================
