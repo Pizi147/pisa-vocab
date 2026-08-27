@@ -172,8 +172,14 @@ chỉ có đúng một phần tử `undefined`, mà **mọi** ô tick đều th�
 → tick một từ thì cả trăm từ của mọi học sinh cùng hiện dấu tick, trong khi thanh dưới vẫn
 ghi "1 từ đang chọn".
 
-Nay gom về hằng `SRS_ALL_COLS`. Có phép thử so bộ cột theo từng khoá, và nó **tra được cả
-hằng** chứ không chỉ chuỗi viết thẳng.
+Nay gom về **một hàm duy nhất** `docSrs()` trong `engine3.js` (trước đó là hằng
+`SRS_ALL_COLS` riêng của trang quản trị — vẫn còn hai bản, vẫn còn cơ hội lệch). Mọi màn
+hình gọi `docSrs()`, không màn hình nào tự viết danh sách cột nữa. Có phép thử so bộ cột
+theo từng khoá, và nó **tra được cả hằng** chứ không chỉ chuỗi viết thẳng.
+
+⚠️ Thêm cột mới thì sửa **hai chỗ**: `cotSrs()` trong `engine3.js` **và** hàm `srs_tat_ca`
+trong `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql`. Lệch nhau là màn hình nhận `undefined` mà
+không có lỗi nào — có phép thử SQL canh đúng chuyện này.
 
 ### 4.4. Không đặt `overflow` lên cha của menu thả xuống
 CSS không cho `overflow-x: auto` đi cùng `overflow-y: visible` — trình duyệt ép cả hai
@@ -2224,6 +2230,74 @@ PG chốt 08/2026: **không làm gì** — học sinh không đủ trình độ 
 cơ. Nếu sau này phần game có phần thưởng thật thì mới cần, và cách duy nhất làm đúng
 là dựng **tài khoản Supabase thật** cho từng em (không phải vá riêng bảng `flow`).
 
+### 6a-3quattuordetricies. ĐẾM SAI THỨ BỐN LẦN, RỒI MỚI ĐẾM ĐÚNG (PG báo 27/08/2026)
+
+Đây là mục quan trọng nhất §6a. **Tôi đoán sai bốn lần liên tiếp** về cùng một chuyện,
+và mỗi lần đều "sửa xong, phép thử xanh" — trong khi PG vẫn ngồi chờ 30 giây.
+
+| Lần | Tôi bảo thủ phạm là | PG phản hồi |
+|---|---|---|
+| 1 | số câu truy vấn quá nhiều | giảm rồi, vẫn chậm |
+| 2 | thiếu chỉ mục (V19) | chạy V19 rồi, vẫn chậm |
+| 3 | máy chủ thư viện jsDelivr | ảnh chụp: thư viện tải **3 mili-giây** |
+| 4 | bảng `question_attempts` phình to | kho chỉ **16 MB** |
+
+**Thứ chấm dứt chuyện đoán mò là ba tấm ảnh bảng mạng của PG.** Dòng cuối cùng ghi:
+`255 requests · 2.2 MB · Finish: 12.60 s`. Web đi hỏi kho **255 lần** cho một lần mở
+trang. Mỗi lần hỏi tốn **hai** vòng mạng (xin phép CORS rồi mới lấy dữ liệu), từ Việt
+Nam sang Supabase mỗi vòng vài trăm mili-giây.
+
+⚠️ **VÌ SAO BỘ PHÉP THỬ KHÔNG BẮT ĐƯỢC — và đây là bài học thật:**
+mọi phép thử tốc độ cũ đếm **số câu truy vấn** trên kho giả, mà kho giả chỉ có vài
+dòng. Ngoài đời PostgREST **cắt cứng 1000 dòng mỗi lượt**, nên **một** câu truy vấn
+trên bảng 12.000 dòng là **mười hai** lượt đi mạng. Phép thử đếm 7 và báo xanh; PG
+chờ 255 lượt. **Đo sai thứ thì sửa đúng cũng vô ích.**
+
+**Đo lại cho đúng** (kiem-thu.js, mục "SỐ LƯỢT ĐI MẠNG", dựng dữ liệu cỡ lớp của PG):
+
+| Trang | trước | sau, kho chưa chạy V21 | sau, đã chạy V21 |
+|---|---|---|---|
+| Tổng quan | 47 | 13 | **6** |
+| Lớp & Học sinh | 46 | 13 | **6** |
+| Tiến độ | 36 | 11 | **4** |
+| Bộ từ vựng | 14 | 7 | 7 |
+| Kho câu hỏi | 3 | 3 | 3 |
+| Trang chủ của em | 36 | 22 | 22 |
+
+⚠️ **Con số này khớp đúng lời PG:** "Tất cả các trang ở admin đều chậm, **ngoại trừ
+trang tiến độ và trang kho câu hỏi**." Đúng hai trang ít lượt nhất. (Tiến độ nhanh vì
+PG luôn mở nó **sau** Tổng quan nên dùng lại bộ nhớ đệm 25 giây.)
+
+**Ba chỗ sửa, theo thứ tự đóng góp:**
+
+1. **V21 — ba hàm tóm tắt trả về MỘT dòng JSON.** Chốt "Max rows" đếm **số dòng**;
+   một hàm trả một dòng chứa cả mảng thì không bị cắt. 12 lượt gộp còn 1.
+   Web chưa chạy V21 vẫn chạy đúng, chỉ chậm — có đường lui, chuông nhắc.
+2. **Bỏ lối bắn mò 8 lượt.** `fetchAllCo` cũ hễ trang đầu đầy là bắn ngay 8 truy vấn
+   song song; phần lớn bảng chỉ còn một trang nữa nên 7 lượt về tay không. Nay tăng
+   dần 1 → 2 → 4 → 8. Riêng trang chủ của em: 18 lượt còn 4.
+3. **Xin 5000 dòng thay vì 1000.** Kèm lưới an toàn `daDoTran`: nhận về ít hơn số xin
+   thì **hỏi thêm đúng một lượt** để phân biệt "hết rồi" với "máy chủ cắt bớt". Không
+   có lưới ấy là đọc thiếu trong im lặng — lỗi tệ nhất của cả dự án.
+
+**Hai lỗi tính SAI bị lộ ra trong lúc sửa** (cả hai đều do chính tôi gây ra):
+
+- **Mức nhớ tính trên 5 lượt NGẪU NHIÊN.** Hôm 27/08 tôi đổi truy vấn `fod:all` sang
+  `.order("id")` để lật trang bằng mốc. Nhưng `id` là uuid — sắp theo `id` là sắp
+  **ngẫu nhiên**. `memoryPercentV3` lấy `.slice(0, 5)` tưởng là "5 lượt gần nhất",
+  thật ra là "5 lượt bất kỳ trong 150 ngày". Ô "đã thuộc" của PG hiện số sai mà không
+  có một dấu hiệu nào. Nay `fod_gan_day` sắp theo `answered_at desc` ngay dưới SQL,
+  còn đường lui sắp lại theo thời gian.
+- **Bí danh trùng tên cột trong `json_agg`.** Bản đầu của `fod_gan_day` đặt bí danh
+  bảng con là `t` trong khi đã có cột cũng tên `t`. PostgreSQL gom **cột** chứ không
+  gom **dòng**, nên hàm trả `[1,2,1,1]` thay vì mảng đối tượng — web nhận rác mà
+  không có lỗi nào. **Phép thử SQL bắt được, và chỉ bắt được vì nó so từng con số
+  chứ không chỉ hỏi "có chạy không".**
+
+**Chốt lại cho người sau:** khi PG nói "chậm", đừng đoán. Con số phải đo là **số lượt
+đi mạng với dữ liệu cỡ thật**, không phải số câu truy vấn trên kho giả.
+
+---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
 ```
@@ -2319,7 +2393,6 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
   chức năng backup riêng của Supabase.
 
 ---
-
 ## 10. Câu mở đầu gợi ý cho session mới
 
 Dán nguyên đoạn này vào Claude ở phiên mới:

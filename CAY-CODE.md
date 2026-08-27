@@ -302,8 +302,21 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Danh sách mã dài (URL dễ quá dài) | `docTheoLo` · `chiaLo` |
 | Đệm 25 giây, xoá ngay khi có lệnh ghi | `cachedFetchAll` |
 | **Lật trang bằng MỐC (không "bỏ qua N dòng")** | `fetchAllCo` tham số `khoa` · `_fetchAllTheoMoc` |
+| **Xin 5000 dòng/lượt, có lưới chống đọc thiếu** | `XIN_MOI_LUOT` · `daDoTran` trong `_fetchAllTheoMoc` |
 | Nhớ tạm kết quả của MỘT việc đọc (không chỉ một câu) | `nhoTam` — dùng cho `loadSetBundle` |
 | Bản cũ nuốt lỗi — **cố tình để nổ** | `fetchAll` |
+
+**Ba hàm tóm tắt của V21** — hỏi kho **một lượt** thay vì hàng chục. Cả ba đều có
+**đường lui** về lối đọc cũ khi kho chưa chạy V21 (`_coHamTomTat`, `_goiTomTat`):
+
+| Cần gì | Hàm phía web | Hàm dưới kho |
+|---|---|---|
+| Lượt trả lời gom theo (em, ngày VN) | `docLuotTheoNgay` · `docLuotAdmin` | `tom_tat_luot_theo_ngay` |
+| Toàn bộ `srs_states` trong một lượt | `docSrs` · `docSrsTatCa` | `srs_tat_ca` |
+| Lượt đầu ngày **gần nhất** của từng từ | `docFodChoMucNho` · `docFodGanDay` · `fodThanhMang` | `fod_gan_day` |
+
+⚠️ Cả trang thầy/cô dùng **một cửa sổ ngày duy nhất** (`ADMIN_NGAY_LUOT` = 30), màn
+hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy không tốn lượt mạng nào.
 
 **Ngày giờ (`common.js`)** — cả web tính theo **giờ Việt Nam (UTC+7 cố định)**:
 `ngayVN` · `todayStr` · `dauNgayVN` · `dauNgayKeTiepVN` · `addDaysStr`.
@@ -367,6 +380,8 @@ Trong `kiem-thu.js`:
 | "hoped" bị gắn nhầm vào từ "hop" | `js/engine3.js` | `inflectForms` (`_isCVC`, `_soAmTiet`) · `wordsMatch` |
 | Em gõ "taked" / "studys" / "paniced" mà vẫn cho đúng | `js/engine3.js` | `checkTyped` — chỉ HAI luật: từ gốc, và đúng chữ trong `**...**` |
 | Biểu đồ vẽ như thật trong khi đọc chưa đủ | `js/engine3.js` | `activitySeries` → `duDuLieu` · `loiDoc` · `loiNgan` |
+| **Web chậm — trang thầy/cô chờ hàng chục giây** | `js/engine3.js` | `docLuotAdmin` · `docSrs` · `XIN_MOI_LUOT` · phép thử "số lượt đi mạng" |
+| Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |
 | Thầy/cô bổ sung nội dung rồi mà em vẫn không vào học được | `hoc-sinh.html` + `js/engine3.js` | `chuaHoiCua`, `demConLai` |

@@ -529,28 +529,10 @@
   <script>
     requireAdmin();
 
-    // ⚠️ BỘ CỘT DÙNG CHUNG CHO KHOÁ ĐỆM "srs:all" — phải là MỘT hằng, không được
-    // gõ lại ở từng chỗ.
-    //
-    // LỖI THẬT ĐÃ GẶP (v83): bốn nơi cùng dùng khoá "srs:all", nhưng bộ đệm chỉ
-    // khoá theo TÊN chứ không theo danh sách cột — nơi nào chạy trước thì bản của
-    // nơi đó được dùng lại cho tất cả. Bốn nơi đều quên cột `id`, nên bảng "từ bị
-    // đẩy lùi" nhận mọi dòng có id = undefined. Ô tick lưu vào Set theo id, thành
-    // ra Set chỉ chứa đúng một phần tử `undefined`, mà MỌI ô tick đều thấy
-    // `has(undefined) === true` → tick một từ thì cả trăm từ của mọi học sinh cùng
-    // hiện dấu tick, trong khi thanh dưới vẫn ghi "1 từ đang chọn".
-    //
-    // `lapses` cũng phải có: xepHangOnTap dùng nó để quyết định từ nào được giữ lại
-    // trong 50 từ. Thiếu thì trang quản trị xếp hạng khác trang học sinh, và hai bên
-    // báo hai danh sách khác nhau cho cùng một em.
-    //
-    // `is_priority` đã bỏ khỏi danh sách này cùng lúc với nút ⭐ (PG chốt 08/2026):
-    // không còn chỗ nào đọc nó nữa. Cột trong CSDL giữ nguyên, chỉ là không dùng.
-    // ⚠️ Danh sách cột gốc nằm ở cotSrs() trong engine3.js — thêm cột mới thì thêm
-    // ở đó, mọi trang cùng nhận. Ở đây chỉ xin thêm mấy cột riêng của trang quản trị.
-    // `hoan_tat_bac_5` đi kèm sẵn trong cotSrs(): thiếu nó là từ em đã thi xong vẫn
-    // bị đếm vào phần "quá hạn" của em bên bảng lớp.
-    const SRS_ALL_COLS = cotSrs("id", "student_id", "recover_stage");
+    // ⚠️ BỘ CỘT DÙNG CHUNG cho srs_states nay nằm trong docSrs() ở engine3.js —
+    // một chỗ khai báo cho cả trang web, không mỗi trang một bản. Lý do đầy đủ
+    // (kể cả lỗi thật v83 "tick một từ, cả trăm từ cùng hiện tick") ghi ngay tại
+    // hàm ấy. Thêm cột mới thì sửa cotSrs() và hàm srs_tat_ca của V21.
 
     let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
@@ -1018,7 +1000,6 @@
       skeleton("ov-pulse", 5, "tile");
       skeleton("ov-nav", 2, "nav");
       const today = todayStr(), d3 = addDaysStr(-3);
-      const since14 = dauNgayVN(addDaysStr(-13));
       // loadConfig chạy SONG SONG với các truy vấn khác, không xếp hàng chờ
       // ĐÃ BỎ hai truy vấn đếm (tổng số từ · tổng số câu đang bật): chúng được
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
@@ -1029,8 +1010,10 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
-        cachedFetchAll("att:14", () => sb.from("question_attempts").select("id,student_id,result,answered_at").gte("answered_at", since14).order("id"), QCACHE_TTL, "id"),
+        docSrs(),
+        // ⚠️ KHÔNG còn kéo hàng chục nghìn dòng lượt trả lời về máy chỉ để ĐẾM.
+        // Kho đếm sẵn theo từng ngày (V21) — xem docLuotTheoNgay trong engine3.js.
+        docLuotAdmin(),
         cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))
       ]);
       const students0 = sts || [], classes0 = cls || [], sets0 = se || [];
@@ -1049,11 +1032,17 @@
         // ai nhìn. Chỗ thật sự hiển thị là bảng Lớp & Học sinh và tab Tiến độ.
         if (denHanRoi(s)) p.due++;
       });
-      (atts || []).forEach(a => {
-        const p = g(a.student_id), d = localDateStr(new Date(a.answered_at));
-        p.t++; if (a.result === "correct") p.c++;
-        if (d === today) { p.tToday++; if (a.result === "correct") p.cToday++; }
-        if (!p.last || a.answered_at > p.last) p.last = a.answered_at;
+      // atts nay là bản ĐÃ GOM THEO NGÀY: mỗi dòng là (một em, một ngày).
+      // ⚠️ p.last từ nay là một NGÀY "YYYY-MM-DD", không còn là thời điểm đầy đủ.
+      // daysSince() và localDateStr() đều nhận đúng chuỗi ngày này (new Date của
+      // chuỗi chỉ có ngày = 0h UTC, cộng 7 giờ vẫn nằm trong cùng ngày ấy).
+      const moc14 = addDaysStr(-13);
+      (atts || []).forEach(r => {
+        if (r.ngay < moc14) return;       // cửa sổ chung 30 ngày, ô này chỉ tính 14
+        const p = g(r.student_id);
+        p.t += r.tong; p.c += r.dung;
+        if (r.ngay === today) { p.tToday += r.tong; p.cToday += r.dung; }
+        if (!p.last || r.ngay > p.last) p.last = r.ngay;
       });
       ovCache = { students: students0, classes: classes0, per, cfg };
 
@@ -1071,8 +1060,8 @@
       const qToday = active.reduce((a, s) => a + (per[s.id]?.tToday || 0), 0);
       const cToday = active.reduce((a, s) => a + (per[s.id]?.cToday || 0), 0);
       const quiet = active.filter(s => {
-        const l = per[s.id]?.last;
-        return !l || localDateStr(new Date(l)) < d3;
+        const l = per[s.id]?.last;      // đã là ngày VN dạng "YYYY-MM-DD"
+        return !l || l < d3;
       }).length;
 
       const tile = (cls, val, lab, sub, onclick, id) =>
@@ -1220,9 +1209,8 @@
     // chuông. Cờ dưới đây nhớ là đã sang nhịp hai chưa, để những lần vẽ lại sau
     // (duyệt từ, dời hạn...) không tụt ngược về nhịp một.
     let _kemHetCau = false;
-    // Cửa sổ ngày cho truy vấn lượt-đầu-ngày ("fod:all"), dùng ở CẢ HAI nơi gọi.
-    // Khai báo ở đây vì loadNotifications là chỗ dùng đầu tiên.
-    const FOD_NGAY = 150;
+    // ⚠️ FOD_NGAY (cửa sổ ngày cho lượt-đầu-ngày) nay khai báo trong engine3.js,
+    // vì docFodChoMucNho ở đó cũng cần. Một chỗ khai báo, không hai.
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
     // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
     async function loadNotifications(tinhCaHetCau) {
@@ -1245,7 +1233,7 @@
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
+        docSrs(),
         _kemHetCau
           ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
@@ -1512,19 +1500,13 @@
 
       // 3b) HỌC SINH IM ẮNG ≥ 5 NGÀY — gộp thành 1 thông báo cho gọn
       try {
-        const since = dauNgayVN(addDaysStr(-29));
-        // ⚠️ PHẢI lấy CÙNG bộ cột với mọi chỗ khác dùng khoá "att:30".
-        // Bộ đệm chỉ khoá theo TÊN, không theo danh sách cột: chỗ nào chạy trước
-        // thì bản của chỗ đó được dùng lại cho tất cả. Trước đây hai chỗ này quên
-        // cột result, nên khi chuông chạy trước thì bảng Lớp & Học sinh nhận dữ
-        // liệu không có result và báo "0%" đúng cho MỌI em.
-        const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
-          .select("id,student_id,result,answered_at").gte("answered_at", since).order("id"));
-        const lastOf = {};
-        (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
+        // Dùng CHUNG một lượt đọc với tab Lớp & Học sinh (docLuotAdmin), nên chuông
+        // không tự bắn thêm lượt mạng nào. lastOf là NGÀY, không phải thời điểm.
+        const recent = await docLuotAdmin();
+        const lastOf = lanCuoiTheoEm(recent);
         const quiet = (sts || []).filter(s => s.is_active !== false).map(s => {
           const l = lastOf[s.id];
-          const d = l ? Math.round((new Date(today + "T00:00") - new Date(localDateStr(new Date(l)) + "T00:00")) / 864e5) : 999;
+          const d = l ? Math.round((new Date(today + "T00:00") - new Date(l + "T00:00")) / 864e5) : 999;
           return { s, d };
         }).filter(x => x.d >= 5).sort((a, b) => b.d - a.d);
         if (quiet.length) {
@@ -1593,21 +1575,13 @@
       // ---- gom dữ liệu có cấu trúc cho Trung tâm xử lý (xử lý ngay tại chỗ) ----
       const quietMap = {};
       try {
-        const since = dauNgayVN(addDaysStr(-29));
-        // cachedFetchAll với ĐÚNG khoá "att:30" ở trên — trước đây chỗ này dùng
-        // fetchAll trơn nên cùng một dải 30 ngày bị tải về hai lần mỗi lần mở trang.
-        // ⚠️ PHẢI lấy CÙNG bộ cột với mọi chỗ khác dùng khoá "att:30".
-        // Bộ đệm chỉ khoá theo TÊN, không theo danh sách cột: chỗ nào chạy trước
-        // thì bản của chỗ đó được dùng lại cho tất cả. Trước đây hai chỗ này quên
-        // cột result, nên khi chuông chạy trước thì bảng Lớp & Học sinh nhận dữ
-        // liệu không có result và báo "0%" đúng cho MỌI em.
-        const recent = await cachedFetchAll("att:30", () => sb.from("question_attempts")
-          .select("id,student_id,result,answered_at").gte("answered_at", since).order("id"));
-        const lastOf = {};
-        (recent || []).forEach(a => { if (!lastOf[a.student_id] || a.answered_at > lastOf[a.student_id]) lastOf[a.student_id] = a.answered_at; });
+        // Dùng CHUNG một lượt đọc với tab Lớp & Học sinh (docLuotAdmin), nên chuông
+        // không tự bắn thêm lượt mạng nào. lastOf là NGÀY, không phải thời điểm.
+        const recent = await docLuotAdmin();
+        const lastOf = lanCuoiTheoEm(recent);
         (sts || []).forEach(s => {
           const l = lastOf[s.id];
-          quietMap[s.id] = l ? Math.round((new Date(today + "T00:00") - new Date(localDateStr(new Date(l)) + "T00:00")) / 864e5) : null;
+          quietMap[s.id] = l ? Math.round((new Date(today + "T00:00") - new Date(l + "T00:00")) / 864e5) : null;
         });
       } catch (e) { }
 
@@ -2425,7 +2399,6 @@
     async function _loadClassesThat() {
       if (!document.querySelector("#cls-cards details")) skeleton("cls-cards", 3, "row");
       const cfg = await loadConfig();
-      const since30 = dauNgayVN(addDaysStr(-29));
       const week = addDaysStr(-6);
       // Đọc phân trang: Supabase cắt cứng 1000 dòng mỗi lần gọi — phải lấy tới
       // hết, nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
@@ -2434,9 +2407,9 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*").order("id")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
+        docSrs(),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
-        cachedFetchAll("att:30", () => sb.from("question_attempts").select("id,student_id,result,answered_at").gte("answered_at", since30).order("id"), QCACHE_TTL, "id"),
+        docLuotAdmin(),
         // ⚠️ ĐÃ BỎ "fod:all" KHỎI ĐÂY (27/08/2026) — truy vấn NẶNG NHẤT cả trang.
         //
         // Nó từng cần để tính mức nhớ rồi áp ngưỡng mềm 75%. Nhưng ô "đã thuộc" của
@@ -2446,7 +2419,8 @@
         // bảng fodTheoTu dựng xong không ai đọc. PG bấm vào "Lớp & Học sinh" là ngồi
         // chờ đúng cái không dùng tới.
         //
-        // Tab Tiến độ vẫn dùng "fod:all" thật (nó cần ngưỡng mềm) — đừng bỏ ở đó.
+        // Tab Tiến độ vẫn cần lượt đầu ngày thật (nó dùng ngưỡng mềm) và đọc qua
+        // docFodChoMucNho — đừng bỏ ở đó.
       ]);
       classes = cls || []; students = sts || [];
       // Các ô chọn này nằm trong POP-UP nên có thể chưa tồn tại — pop-up tự đổ
@@ -2478,11 +2452,13 @@
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
         if (quaHanRoi(s)) g.od++;
       });
-      (atts || []).forEach(a => {
-        const g = G(a.student_id), d = localDateStr(new Date(a.answered_at));
-        g.t30++; g.daysActive.add(d);
-        if (d >= week) { g.t7++; if (a.result === "correct") g.c7++; }
-        if (!g.last || a.answered_at > g.last) g.last = a.answered_at;
+      // atts đã gom theo (em, ngày) — xem docLuotTheoNgay. g.last là NGÀY, không
+      // phải thời điểm; mọi chỗ đọc nó đều đi qua daysSince/localDateStr nên vẫn đúng.
+      (atts || []).forEach(r => {
+        const g = G(r.student_id);
+        g.t30 += r.tong; g.daysActive.add(r.ngay);
+        if (r.ngay >= week) { g.t7 += r.tong; g.c7 += r.dung; }
+        if (!g.last || r.ngay > g.last) g.last = r.ngay;
       });
       const setTitle = id => (sets || []).find(s => s.id === id)?.title || "?";
       // "im ắng N ngày" — nói rõ con số, không chỉ nói im ắng chung chung
@@ -6037,6 +6013,15 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function daysTo(dateStr) { return Math.round((new Date(dateStr + "T00:00") - new Date(todayStr() + "T00:00")) / 864e5); }
+    // Ngày học GẦN NHẤT của từng em, từ bản đã gom theo ngày (docLuotTheoNgay).
+    // Trả về { "mã em": "YYYY-MM-DD" }. Một chỗ tính, ba chỗ dùng.
+    function lanCuoiTheoEm(luot) {
+      const ra = {};
+      (luot || []).forEach(r => {
+        if (!ra[r.student_id] || r.ngay > ra[r.student_id]) ra[r.student_id] = r.ngay;
+      });
+      return ra;
+    }
     function daysSince(iso) { return iso ? Math.round((new Date(todayStr() + "T00:00") - new Date(localDateStr(new Date(iso)) + "T00:00")) / 864e5) : null; }
     function quietLabel(d) {
       if (d === null) return `<span class="badge red">chưa học lần nào</span>`;
@@ -6085,44 +6070,31 @@
     }
     async function _loadProgressDataThat(kemThuoc) {
       pgCfg = await loadConfig();
-      const today = todayStr(), since = dauNgayVN(addDaysStr(-13));
+      const today = todayStr();
       const [cls, sts, srs, atts, fods] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
-        cachedFetchAll("att:14", () => sb.from("question_attempts").select("id,student_id,result,answered_at").gte("answered_at", since).order("id"), QCACHE_TTL, "id"),
+        docSrs(),
+        docLuotAdmin(),
         // Lượt ĐẦU NGÀY theo từng từ — cần để tính "mức nhớ" rồi áp ngưỡng mềm
         // 75%. Không có nó thì phải dùng chuẩn chặt (bậc 5 + đủ ngày đúng), vốn
         // mất hàng tháng mới đạt nên ô "đã thuộc" treo mãi ở 0.
         //
-        // ⚠️ ĐÂY LÀ TRUY VẤN NẶNG NHẤT CẢ TRANG. Trước đây quét TOÀN BỘ lịch sử,
-        // không giới hạn ngày — càng dùng lâu càng chậm, và chậm mãi mãi.
-        // memoryPercentV3 chỉ lấy accuracy_window_reviews lượt GẦN NHẤT của mỗi
-        // từ (mặc định 5), nên mọi dòng cũ hơn cửa sổ đó tải về rồi vứt đi.
-        // FOD_NGAY = 150 ngày: khoảng ôn dài nhất là ~30 ngày nên 150 ngày vẫn
-        // đủ chứa 5 lượt của cả những từ ở bậc cao nhất.
-        // Bỏ luôn cột answered_at khỏi select — chỉ dùng để SẮP XẾP (việc đó máy
-        // chủ làm), tải về client thì không ai đọc.
-        kemThuoc
-          ? cachedFetchAll("fod:all", () => sb.from("question_attempts")
-              .select("id,student_id,word_id,result")
-              .eq("is_first_of_day", true).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
-              // ⚠️ Sắp theo id, KHÔNG theo thời gian — để lật trang bằng mốc (xem
-              // fetchAllCo). Phải giống hệt chỗ dùng chung khoá "fod:all" ở tab Tiến
-              // độ, nếu không chỗ nào chạy trước sẽ đầu độc bộ đệm của chỗ kia.
-              .order("id"), QCACHE_TTL, "id")
-          : Promise.resolve(null)
+        // ⚠️ ĐÂY TỪNG LÀ TRUY VẤN NẶNG NHẤT CẢ TRANG (khoá đệm "fod:all"): mọi lượt
+        // đầu ngày của mọi em trong 150 ngày, tải hết về máy PG rồi chỉ dùng vài lượt
+        // gần nhất của mỗi từ. Nay docFodChoMucNho lo cả hai đường — kho đã chạy V21
+        // thì kho lọc sẵn, chưa chạy thì đọc thô rồi tự cắt. Cả cửa sổ ngày lẫn thứ
+        // tự "gần nhất" đều chốt trong hàm ấy, không rải ra đây nữa.
+        kemThuoc ? docFodChoMucNho(pgCfg) : Promise.resolve(null)
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
       pgStat = { _loaded: true, _coThuoc: !!kemThuoc };
       const g = id => pgStat[id] = pgStat[id] || { learned: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
-      const fodTheoTu = {};
-      (fods || []).forEach(a => {
-        const k = a.student_id + "|" + a.word_id;
-        (fodTheoTu[k] = fodTheoTu[k] || []).push(a.result === "correct");
-      });
+      // docFodChoMucNho đã trả về ĐÚNG hình dạng { "em|từ": [true,false,...] },
+      // với các lượt GẦN NHẤT đứng trước. Xem chú thích của nó trong engine3.js.
+      const fodTheoTu = fods || {};
       (srs || []).forEach(s => {
         const p = g(s.student_id);
         if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
@@ -6140,11 +6112,14 @@
         if (d === 0) p.due++;
         else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; }   // quá hạn cũng là đến hạn
       });
-      (atts || []).forEach(a => {
-        const p = g(a.student_id), d = localDateStr(new Date(a.answered_at));
-        p.t14++;
-        if (d >= w7) { p.t7++; if (a.result === "correct") p.c7++; }
-        if (!p.last || a.answered_at > p.last) p.last = a.answered_at;
+      // atts đã gom theo (em, ngày) — xem docLuotTheoNgay trong engine3.js.
+      const moc14b = addDaysStr(-13);
+      (atts || []).forEach(r => {
+        if (r.ngay < moc14b) return;      // cửa sổ chung 30 ngày, ô này chỉ tính 14
+        const p = g(r.student_id);
+        p.t14 += r.tong;
+        if (r.ngay >= w7) { p.t7 += r.tong; p.c7 += r.dung; }
+        if (!p.last || r.ngay > p.last) p.last = r.ngay;
       });
       renderProgressClasses();
       // Nhịp 2 chạy NGẦM, không await: màn hình đã dùng được rồi.

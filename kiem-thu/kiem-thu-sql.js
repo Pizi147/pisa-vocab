@@ -893,6 +893,157 @@ try {
   bao("V20 cài được, và kho báo đúng bản 20", false, String(e.stderr || e.stdout || e.message).slice(0, 300));
 }
 
+// ============================================================
+// V21 — BA HÀM TÓM TẮT
+// ============================================================
+// ⚠️ Ba hàm này thay cho những câu đọc nặng nhất cả web. Nếu chúng trả về con số
+// KHÁC với cách đọc cũ thì mọi ô số của PG đổi ngay khi chạy migration — và không
+// màn hình nào kêu lên được. Nên ở đây so từng con số với chính SQL thô.
+//
+// ⚠️ ĐẶC BIỆT SOI PHẦN NGÀY. Máy chủ chạy giờ UTC; web quy mọi ngày về giờ Việt
+// Nam. Lượt trả lời lúc 23h ngày 8 (giờ VN) là 16h ngày 8 UTC — cùng ngày; nhưng
+// lượt lúc 00h30 ngày 9 (giờ VN) là 17h30 ngày 8 UTC — KHÁC ngày. Đây đúng chỗ
+// từng làm tám phép thử đỏ oan hồi 23/08.
+const V21 = path.join(GOC, "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql");
+const HS21 = "21212121-2121-2121-2121-212121212121";
+const TU21 = "21212121-0000-0000-0000-00000000000a";
+try {
+  psql(["-d", "pisa", "-q", "-f", V21]);
+  const ver21 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V21 cài được, và kho báo đúng bản 21", ver21 === "21", "trả về: " + ver21);
+  psql(["-d", "pisa", "-q", "-f", V21]);
+  bao("V21 dán lại lần hai vẫn chạy được", true, "");
+
+  // --- dựng dữ liệu có chủ đích: hai lượt cùng ngày VN nhưng KHÁC ngày UTC ---
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS21}';
+    insert into students (id, display_name, username, password_hash)
+      values ('${HS21}', 'KT V21', 'kt_v21', 'x')
+      on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values ('21212121-0000-0000-0000-000000000001', 'KT V21 bo')
+      on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term)
+      values ('${TU21}', '21212121-0000-0000-0000-000000000001', 'v21_mot')
+      on conflict (id) do nothing;
+    insert into question_attempts (student_id, word_id, result, is_first_of_day, exercise_kind, answered_at) values
+      -- 8/8 lúc 23:30 giờ VN  = 8/8 16:30 UTC  → ngày VN 2026-08-08
+      ('${HS21}', '${TU21}', 'correct', true,  'mcq', '2026-08-08T16:30:00Z'),
+      -- 9/8 lúc 00:30 giờ VN  = 8/8 17:30 UTC  → ngày VN 2026-08-09  (KHÁC ngày UTC!)
+      ('${HS21}', '${TU21}', 'wrong',   false, 'mcq', '2026-08-08T17:30:00Z'),
+      ('${HS21}', '${TU21}', 'correct', false, 'mcq', '2026-08-08T18:00:00Z');`]);
+
+  // ⚠️ Dùng json_array_elements chứ KHÔNG dùng json_to_recordset: mảng rỗng làm
+  // json_to_recordset nổ ("must be an array of objects"), và lúc đó phép thử đỏ vì
+  // cách hỏi chứ không phải vì hàm sai — che mất chuyện thật.
+  const luot = (tu, loc) => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ${loc} from json_array_elements(tom_tat_luot_theo_ngay('${tu}')) e
+      where e->>'student_id' = '${HS21}'`]).trim();
+  const ngay = luot("2026-08-01T00:00:00Z",
+    `string_agg((e->>'ngay') || ':' || (e->>'tong') || '/' || (e->>'dung'), ' ' order by e->>'ngay')`);
+  bao("V21: gom lượt theo NGÀY VIỆT NAM, không theo ngày của máy chủ",
+      ngay === "2026-08-08:1/1 2026-08-09:2/1",
+      "trả về: " + ngay + " — mốc nửa đêm bị lệch, mọi ô 'hôm nay' của PG sẽ sai vào buổi tối");
+
+  const tong = luot("2026-08-01T00:00:00Z",
+    `sum((e->>'tong')::int) || '/' || sum((e->>'dung')::int)`);
+  const thoTong = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) || '/' || count(*) filter (where result = 'correct')
+       from question_attempts
+      where student_id = '${HS21}' and answered_at >= '2026-08-01T00:00:00Z'`]).trim();
+  bao("V21: tổng của bản gom KHỚP với đếm thô", tong === thoTong,
+      `hàm nói ${tong}, đếm thẳng ra ${thoTong}`);
+
+  // Cắt ở 17:00 UTC ngày 8/8: bỏ lượt 16:30 (ngày VN 8/8), giữ hai lượt sau
+  // (ngày VN 9/8). Còn đúng MỘT nhóm ngày, và nhóm ấy phải là 2026-08-09.
+  const sauMoc = luot("2026-08-08T17:00:00Z",
+    `string_agg((e->>'ngay') || ':' || (e->>'tong') || '/' || (e->>'dung'), ' ' order by e->>'ngay')`);
+  bao("V21: mốc thời gian có tác dụng thật (không trả về cả lịch sử)",
+      sauMoc === "2026-08-09:2/1", `lọc từ 8/8 17:00 UTC mà ra: ${sauMoc}`);
+
+  // --- srs_tat_ca: đủ dòng, đủ cột ---
+  const soSrs = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select json_array_length(srs_tat_ca())"]).trim();
+  const soThat = psql(["-d", "pisa", "-t", "-A", "-c", "select count(*) from srs_states"]).trim();
+  bao("V21: srs_tat_ca trả ĐỦ số dòng của bảng", soSrs === soThat,
+      `hàm trả ${soSrs} dòng, bảng có ${soThat}`);
+  // ⚠️ Thiếu một cột là màn hình nhận undefined mà KHÔNG có lỗi nào — đúng loại
+  // lỗi "từ đang nợ bị tính là đã học" đã sống sót qua nhiều lần kiểm thử.
+  const cot = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select string_agg(k, ',' order by k) from (select json_object_keys(srs_tat_ca()->0) k) z"]).trim();
+  const canCo = ["auto_qua_han", "correct_days", "hoan_tat_bac_5", "id", "is_retired",
+                 "lapses", "next_review_date", "recover_stage", "self_retired",
+                 "stage", "student_id", "word_id"];
+  const thieu = canCo.filter(c => !cot.split(",").includes(c));
+  bao("V21: srs_tat_ca trả ĐỦ các cột engine3.js cần", thieu.length === 0,
+      "thiếu cột: " + thieu.join(", ") + " (đang có: " + cot + ")");
+  const ngayHen = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select srs_tat_ca()->0->>'next_review_date'"]).trim();
+  bao("V21: next_review_date là chuỗi YYYY-MM-DD như web vẫn nhận",
+      /^\d{4}-\d{2}-\d{2}$/.test(ngayHen), "trả về: " + ngayHen);
+
+  // --- fod_gan_day: đúng nghĩa GẦN NHẤT, không phải bất kỳ ---
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS21}';
+    insert into question_attempts (student_id, word_id, result, is_first_of_day, exercise_kind, answered_at) values
+      ('${HS21}', '${TU21}', 'wrong',   true, 'mcq', '2026-08-01T03:00:00Z'),
+      ('${HS21}', '${TU21}', 'wrong',   true, 'mcq', '2026-08-02T03:00:00Z'),
+      ('${HS21}', '${TU21}', 'correct', true, 'mcq', '2026-08-03T03:00:00Z'),
+      ('${HS21}', '${TU21}', 'correct', true, 'mcq', '2026-08-04T03:00:00Z');`]);
+  const fod = (tu, so, loc) => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ${loc} from json_array_elements(fod_gan_day('${tu}', ${so})) e
+      where e->>'student_id' = '${HS21}'`]).trim();
+  const gan = fod("2026-07-01T00:00:00Z", 2, `(e->>'t') || '/' || (e->>'d')`);
+  // Hai lượt GẦN NHẤT là 3/8 và 4/8 — cả hai đều đúng. Lấy bừa hai lượt bất kỳ
+  // trong bốn lượt thì con số sẽ ra 2/1 hoặc 2/0.
+  bao("V21: fod_gan_day lấy đúng những lượt GẦN NHẤT (không phải bất kỳ)",
+      gan === "2/2", "trả về " + gan + ", phải là 2/2 — sai nghĩa 'gần nhất'");
+  const bo1 = fod("2026-08-04T00:00:00Z", 5, `(e->>'t') || '/' || (e->>'d')`);
+  bao("V21: fod_gan_day tôn trọng mốc ngày", bo1 === "1/1",
+      "lọc từ 4/8 mà ra " + bo1 + ", phải là 1/1");
+  // Lượt KHÔNG phải đầu ngày thì không được tính vào.
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into question_attempts (student_id, word_id, result, is_first_of_day, exercise_kind, answered_at)
+    values ('${HS21}', '${TU21}', 'wrong', false, 'mcq', '2026-08-05T03:00:00Z');`]);
+  const gan2 = fod("2026-07-01T00:00:00Z", 2, `(e->>'t') || '/' || (e->>'d')`);
+  bao("V21: fod_gan_day CHỈ đếm lượt đầu ngày", gan2 === "2/2",
+      "trả về " + gan2 + " — lượt không phải đầu ngày đã lọt vào");
+
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS21}';
+    delete from students where id = '${HS21}';
+    delete from vocab_words where id = '${TU21}';
+    delete from vocab_sets where id = '21212121-0000-0000-0000-000000000001';`]);
+} catch (e) {
+  bao("V21 cài được, và kho báo đúng bản 21", false,
+      String(e.stderr || e.stdout || e.message).slice(0, 400));
+}
+
+// ---- V21 TỪ CHỐI cài khi kho chưa đủ V20 ----
+try {
+  const thu21 = (ten, dung) => {
+    psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+    psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+    psql(["-d", ten, "-q", "-c", dung]);
+    try { psql(["-d", ten, "-q", "-f", V21]); return null; }
+    catch (e) { return String(e.stderr || e.stdout || e.message); }
+    finally { psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]); }
+  };
+  const l1 = thu21("pisa_v21_v19", `
+    create table srs_states (student_id uuid, word_id uuid, stage int, hoan_tat_bac_5 date);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 19 $x$;`);
+  bao("V21 TỪ CHỐI cài khi kho mới ở V19, và NÓI RÕ vì sao",
+      !!l1 && /cần ít nhất 20/.test(l1),
+      l1 ? "báo lỗi nhưng không phải vì canh gác: " + l1.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho mới ở V19");
+  const l2 = thu21("pisa_v21_thieucot", `
+    create table srs_states (student_id uuid, word_id uuid, stage int);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 20 $x$;`);
+  bao("V21 TỪ CHỐI cài khi srs_states chưa có cột hoan_tat_bac_5",
+      !!l2 && /chưa có cột hoan_tat_bac_5/.test(l2),
+      l2 ? "báo lỗi nhưng không phải vì canh gác: " + l2.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho thiếu cột — hàm srs_tat_ca sẽ nổ lúc PG mở trang");
+} catch (e) { bao("V21 TỪ CHỐI cài khi kho chưa đủ V20", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào

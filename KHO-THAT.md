@@ -206,6 +206,7 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ✅ đã chạy (26/08/2026) |
 | `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql` | ✅ đã chạy (27/08/2026) — thêm chỉ mục |
 | `V20-MIGRATION-BO-CHI-MUC-TRUNG.sql` | ❌ **CHƯA CHẠY** — bỏ 3 chỉ mục thừa |
+| `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql` | ❌ **CHƯA CHẠY** — 3 hàm tóm tắt, cắt số lượt đi mạng |
 
 Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·
@@ -213,4 +214,4 @@ Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng đư�
 
 **Repo có file KHÔNG có nghĩa kho đã chạy nó.** Bảng trên là lời kể của người, có thể
 lạc hậu — kho mới là nguồn thật. Hỏi `select phien_ban_ghi_luot();` trước khi tin:
-ra **19** là đã chạy hết; ra **18** nghĩa là V19 còn đang chờ.
+ra **21** là đã chạy hết; ra **19** nghĩa là V20 và V21 còn đang chờ.

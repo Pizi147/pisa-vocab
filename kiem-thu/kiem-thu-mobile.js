@@ -69,7 +69,13 @@ window.supabase = { createClient: () => {
    "contains","order","limit","range","insert","update","delete","upsert","single","maybeSingle"]
     .forEach(m => q[m] = self);
   q.then = r => Promise.resolve({ data: [], count: 0, error: null }).then(r);
-  return { from: () => q };
+  // ⚠️ PHẢI CÓ rpc, KHÔNG ĐƯỢC THIẾU. Bản giả cũ chỉ có from(), nên khi web bắt đầu
+  // gọi hàm tóm tắt của V21 thì sb.rpc là undefined — mọi trang quản trị nổ ngay lúc
+  // nạp, và bộ phép thử này TREO thay vì báo đỏ (đã dính đúng thế 27/08/2026).
+  // Trả về đúng lỗi "chưa có hàm" của PostgREST = dựng lại cảnh kho CHƯA chạy V21,
+  // tức là ĐƯỜNG LUI — đúng thứ cần được kiểm nhiều nhất.
+  return { from: () => q, rpc: () => Promise.resolve({ data: null,
+    error: { code: "PGRST202", message: "Could not find the function" } }) };
 } };
 localStorage.setItem("vocab_admin", "1");
 localStorage.setItem("vocab_student", JSON.stringify({

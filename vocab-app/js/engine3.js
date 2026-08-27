@@ -55,7 +55,7 @@ let V3_CONFIG = null;
 // Nay: fetchAll giữ nguyên hành vi cũ (nhiều chỗ phụ dùng nó, hỏng thì hiện thiếu
 // một chút cũng không chết ai), nhưng thêm fetchAllStrict cho MỌI truy vấn quyết
 // định việc học. Strict thì NÉM LỖI — bắt chỗ gọi phải xử lý, không cho lờ đi.
-async function fetchAllStrict(build, pageSize = 1000, khoa = null) {
+async function fetchAllStrict(build, pageSize = null, khoa = null) {
   const kq = await fetchAllCo(build, pageSize, khoa);
   if (!kq.complete) throw new Error("Không tải được đầy đủ dữ liệu: " + (kq.error || "không rõ nguyên nhân"));
   return kq.rows;
@@ -84,14 +84,34 @@ const TRAN_DONG = 300000;
 // Ở đây là `id` (uuid khoá chính) — sắp theo id thì thứ tự là ngẫu nhiên nhưng
 // TOÀN PHẦN, tức là không bỏ sót và không lặp dòng nào. Với những truy vấn cần
 // đúng thứ tự thời gian thì cứ để nguyên lối cũ.
-async function fetchAllCo(build, pageSize = 1000, khoa = null) {
-  if (khoa) return _fetchAllTheoMoc(build, pageSize, khoa);
+const XIN_MOI_LUOT = 5000;
+async function fetchAllCo(build, pageSize = null, khoa = null) {
+  // pageSize = null nghĩa là "để engine tự chọn". Chỗ gọi nào truyền số cụ thể
+  // (phép thử, hoặc một chỗ cố ý muốn trang nhỏ) thì con số đó được tôn trọng y
+  // nguyên — engine KHÔNG tự nới rộng sau lưng người gọi.
+  if (khoa) return _fetchAllTheoMoc(build, pageSize || XIN_MOI_LUOT, khoa);
+  pageSize = pageSize || 1000;
   const first = await build().range(0, pageSize - 1);
   if (first.error) return { rows: [], complete: false, error: first.error.message };
   const out = first.data || [];
   if (out.length < pageSize) return { rows: out, complete: true, error: null };
-  const BATCH = 8;
-  for (let page = 1; ; page += BATCH) {
+  // ============================================================
+  // LÔ TĂNG DẦN 1 → 2 → 4 → 8, KHÔNG NHẢY THẲNG VÀO 8
+  // ============================================================
+  // ⚠️ ĐO ĐƯỢC 27/08/2026: đây là MỘT TRONG HAI chỗ làm phình số lượt đi mạng.
+  //
+  // Bản cũ: trang đầu đầy thì lập tức bắn 8 truy vấn CÙNG LÚC cho 8 trang sau.
+  // Nhưng phần lớn bảng chỉ còn ĐÚNG MỘT trang nữa. Nghĩa là 7 trong 8 lượt gọi
+  // đó về tay không — và trình duyệt vẫn phải trả đủ tiền cho chúng: mỗi lượt là
+  // một vòng hỏi trước (CORS preflight) rồi một vòng gọi thật.
+  //
+  // Đo thật trên trang chủ của em: hai câu đọc bảng từ tốn 9 lượt mỗi câu (1 + 8)
+  // trong khi chỉ cần 2. Riêng chỗ này là 18 lượt, đúng 1/2 tổng số lượt cả trang.
+  //
+  // Tăng dần thì bảng nhỏ trả giá nhỏ, bảng lớn vẫn đạt đủ 8 luồng song song sau
+  // vài nhịp. Không mất khả năng gì, chỉ bỏ phần bắn mò.
+  let BATCH = 1;
+  for (let page = 1; ; page += BATCH, BATCH = Math.min(8, BATCH * 2)) {
     const reqs = [];
     for (let k = 0; k < BATCH; k++) {
       const from = (page + k) * pageSize;
@@ -117,17 +137,43 @@ async function fetchAllCo(build, pageSize = 1000, khoa = null) {
   }
   return { rows: out, complete: true, error: null };
 }
+// ⚠️ XIN NHIỀU HƠN 1000 DÒNG MỘT LƯỢT — VÀ CÁCH LÀM CHO AN TOÀN.
+//
+// Lật trang bằng mốc thì mỗi trang PHẢI chờ trang trước xong mới biết hỏi tiếp từ
+// đâu — không song song được. Vậy nên số dòng mỗi lượt chính là tốc độ: 12.000
+// dòng chia 1.000 là 13 lượt xếp hàng nối đuôi nhau, mỗi lượt vài trăm mili-giây.
+//
+// Nhưng Supabase có một chốt chặn: Settings → API → "Max rows", mặc định 1000.
+// Xin 5000 mà máy chủ chỉ trả 1000 thì vòng lặp cũ tưởng "ít hơn số xin = đã hết"
+// và DỪNG SỚM — đọc thiếu mà tưởng đủ, đúng loại lỗi tệ nhất của cả dự án.
+//
+// Cách chống: lần ĐẦU TIÊN nhận về ít hơn số xin, KHÔNG kết luận là hết. Ghi lấy
+// con số máy chủ thật sự cho, rồi hỏi thêm một lượt nữa để kiểm chứng:
+//   • lượt kiểm chứng rỗng  → đúng là hết thật, chỉ tốn thêm 1 lượt.
+//   • lượt kiểm chứng có dữ liệu → máy chủ đang cắt, ta đã biết con số thật và
+//     đi tiếp bình thường, không bỏ sót dòng nào.
+// Nghĩa là: PG nâng "Max rows" thì web nhanh gấp mấy lần ngay, không nâng cũng
+// KHÔNG BAO GIỜ đọc thiếu.  (XIN_MOI_LUOT khai báo ngay trên fetchAllCo)
 async function _fetchAllTheoMoc(build, pageSize, khoa) {
   const out = [];
   let moc = null;
+  let xin = pageSize;
+  let daDoTran = false;      // đã một lần nhận về ít hơn số xin
   for (;;) {
     let q = build();
     if (moc !== null) q = q.gt(khoa, moc);
-    const { data, error } = await q.limit(pageSize);
+    const { data, error } = await q.limit(xin);
     if (error) return { rows: out, complete: false, error: error.message };
     const d = data || [];
     out.push(...d);
-    if (d.length < pageSize) break;
+    if (d.length < xin) {
+      // rỗng thì chắc chắn hết — không cần kiểm chứng gì nữa
+      if (!d.length) break;
+      // đã kiểm chứng một lần rồi mà vẫn hụt → lần này là hết thật
+      if (daDoTran) break;
+      daDoTran = true;
+      xin = d.length;         // học lấy trần thật của máy chủ
+    }
     const cuoi = d[d.length - 1] && d[d.length - 1][khoa];
     // Không đọc được mốc thì DỪNG và báo chưa đủ, chứ không lặp vô hạn hoặc
     // im lặng coi như đã hết — đọc thiếu mà tưởng đủ là gốc của mọi lỗi cũ.
@@ -216,7 +262,11 @@ const QCACHE_TTL = 25000;
 function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
-  const p = fetchAllStrict(build, 1000, khoa).catch(e => { _qCache.delete(key); throw e; });
+  // pageSize để null = giao cho fetchAllCo tự chọn. Trước đây ghim cứng 1000 nên
+  // dù đã đổi sang lối lật trang bằng mốc, mỗi lượt vẫn chỉ lấy được 1000 dòng —
+  // 12.000 dòng srs_states là 13 lượt xếp hàng nối đuôi. Đây là các câu đọc NẶNG
+  // NHẤT cả trang thầy/cô, nên chính chỗ ghim cứng này là chỗ đau nhất.
+  const p = fetchAllStrict(build, null, khoa).catch(e => { _qCache.delete(key); throw e; });
   _qCache.set(key, { t: Date.now(), p });
   return p;
 }
@@ -1997,6 +2047,179 @@ let _coHamTaoPhien = null;
 let _coHamPhienV16 = null;
 
 // ============================================================
+// BA HÀM TÓM TẮT CỦA V21 — HỎI MỘT LƯỢT THAY VÌ BA MƯƠI LƯỢT
+// ============================================================
+// ⚠️ ĐÂY LÀ CHỖ SỬA GỐC RỄ CỦA "WEB SIÊU CHẬM" (PG báo 27/08/2026).
+//
+// Đo được bằng máy: trang Tổng quan đi hỏi kho 47 lượt, Lớp & Học sinh 46 lượt.
+// Mỗi lượt từ Việt Nam sang máy chủ Supabase mất hai vòng (xin phép CORS rồi lấy
+// dữ liệu), vài trăm mili-giây một vòng. Nhân lên đúng bằng 30 giây PG ngồi chờ.
+//
+// Vì sao nhiều lượt: PostgREST cắt cứng mỗi lượt tối đa 1000 dòng, mà bảng
+// srs_states của PG có hơn 12.000 dòng. Ba hàm của V21 gói cả mảng vào MỘT dòng
+// JSON nên thoát được chốt ấy — 12 lượt còn 1.
+//
+// ⚠️ KHO CHƯA CHẠY V21 THÌ WEB VẪN PHẢI CHẠY ĐÚNG, chỉ chậm. Mỗi hàm dưới đây đều
+// có đường lui về lối đọc cũ. Chỉ coi là "chưa có hàm" với ĐÚNG mã lỗi PGRST202 —
+// nuốt mọi lỗi rồi lặng lẽ đi đường lui là che mất lỗi thật (hết quyền, sai kiểu).
+let _coHamTomTat = null;       // null = chưa biết · false = kho chưa chạy V21
+
+function _laChuaCoHam(e) {
+  return !!e && (e.code === "PGRST202"
+    || /PGRST202|Could not find the function|does not exist/i.test(e.message || ""));
+}
+// Gọi một hàm tóm tắt. Trả về mảng đã đọc, hoặc null nếu KHO CHƯA CÓ HÀM.
+// Lỗi khác (mạng, quyền) thì NÉM — mấy màn hình này đều dùng dữ liệu để ra quyết
+// định, trả rỗng như thể "không có gì" là kiểu sai tệ nhất của dự án này.
+async function _goiTomTat(ten, args) {
+  if (_coHamTomTat === false) return null;
+  const { data, error } = await sb.rpc(ten, args || {});
+  if (error) {
+    if (_laChuaCoHam(error)) { _coHamTomTat = false; return null; }
+    throw new Error(error.message || String(error));
+  }
+  _coHamTomTat = true;
+  // Hàm trả json_agg nên data đã là mảng. null xảy ra khi bảng rỗng ở kho cũ.
+  return Array.isArray(data) ? data : (data == null ? [] : data);
+}
+
+// Tóm tắt lượt trả lời theo từng ngày, cho MỌI em, từ mốc tuNgay trở đi.
+// Trả về [{ student_id, ngay, tong, dung }] hoặc null nếu kho chưa chạy V21.
+// ⚠️ `ngay` đã là ngày GIỜ VIỆT NAM do kho quy đổi — đừng quy đổi lại lần nữa.
+function docTomTatLuot(tuNgay) {
+  return nhoTam(`tomtat:luot:${tuNgay}`, () => _goiTomTat("tom_tat_luot_theo_ngay", { p_tu: tuNgay }));
+}
+// Toàn bộ srs_states trong MỘT lượt. Trả về đúng những cột web vẫn tự đọc.
+function docSrsTatCa() {
+  return nhoTam("tomtat:srs", () => _goiTomTat("srs_tat_ca"));
+}
+// Lượt ĐẦU NGÀY gần nhất của từng (em, từ): [{ student_id, word_id, t, d }].
+// t = tổng lượt trong cửa sổ, d = số lượt đúng.
+function docFodGanDay(tuNgay, soLuot) {
+  return nhoTam(`tomtat:fod:${tuNgay}:${soLuot}`,
+    () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }));
+}
+// ============================================================
+// MỘT HÌNH DẠNG DUY NHẤT CHO "LƯỢT TRẢ LỜI THEO NGÀY"
+// ============================================================
+// Dù kho đã chạy V21 hay chưa, hàm này LUÔN trả về cùng một thứ:
+//     [{ student_id, ngay: "YYYY-MM-DD" (giờ VN), tong, dung }]
+//
+// ⚠️ Cố ý gộp ở đây chứ không để mỗi màn hình tự rẽ nhánh "có hàm thì thế này,
+// không thì thế kia". Rẽ nhánh ở ba màn hình là ba cơ hội để hai đường đi cho ra
+// hai con số khác nhau, và loại lệch ấy không màn hình nào kêu lên được.
+//
+// Đường lui (kho chưa chạy V21) đọc dòng thô rồi tự gom — chậm y như cũ, nhưng ra
+// đúng con số ấy, nên PG không thấy số liệu nhảy khi chạy migration.
+async function docLuotTheoNgay(khoaDem, tuNgay) {
+  const tomTat = await docTomTatLuot(tuNgay);
+  if (tomTat) return tomTat;
+  const tho = await cachedFetchAll(khoaDem, () => sb.from("question_attempts")
+    .select("id,student_id,result,answered_at").gte("answered_at", tuNgay).order("id"),
+    QCACHE_TTL, "id");
+  const m = new Map();
+  (tho || []).forEach(a => {
+    const ngay = localDateStr(new Date(a.answered_at));
+    const k = a.student_id + "|" + ngay;
+    let o = m.get(k);
+    if (!o) m.set(k, o = { student_id: a.student_id, ngay, tong: 0, dung: 0 });
+    o.tong++;
+    if (a.result === "correct") o.dung++;
+  });
+  return [...m.values()];
+}
+// Toàn bộ srs_states, một hình dạng duy nhất dù kho đã chạy V21 hay chưa.
+//
+// ⚠️ Khoá đệm "srs:all" giữ NGUYÊN TÊN CŨ: nhiều màn hình dùng chung nó, đổi tên
+// là hai màn hình đọc hai bản khác nhau trong cùng 25 giây.
+//
+// ⚠️ BỘ CỘT PHẢI ĐỦ, VÀ ĐÂY LÀ CHỖ DUY NHẤT ĐỊNH NGHĨA NÓ (trước đây trang quản
+// trị tự giữ một bản riêng tên SRS_ALL_COLS). Chuyện thật đã xảy ra (v83): bốn nơi
+// cùng dùng khoá "srs:all" nhưng chọn cột khác nhau; bộ đệm chỉ khoá theo TÊN chứ
+// không theo danh sách cột, nên nơi nào chạy trước thì bản THIẾU CỘT của nơi đó
+// được dùng lại cho tất cả. Bốn nơi đều quên `id` → bảng "từ bị đẩy lùi" nhận mọi
+// dòng có id = undefined → tick một từ là cả trăm từ của mọi em cùng hiện dấu tick.
+//   • `id`            — mọi ô tick, mọi thao tác hàng loạt đều theo id
+//   • `lapses`        — xepHangOnTap dùng để chọn 50 từ; thiếu là trang thầy/cô và
+//                       trang của em xếp hai danh sách khác nhau cho cùng một em
+//   • `hoan_tat_bac_5`— có sẵn trong cotSrs(); thiếu là từ em đã thi xong vẫn bị
+//                       đếm vào phần "quá hạn"
+// ⚠️ Danh sách gốc nằm ở cotSrs() trong file này. Thêm cột mới thì thêm ở ĐÓ, và
+// thêm cả vào hàm srs_tat_ca của V21 — hai bên lệch nhau là màn hình nhận undefined
+// mà không có lỗi nào.
+async function docSrs() {
+  const nhanh = await docSrsTatCa();
+  if (nhanh) return nhanh;
+  return cachedFetchAll("srs:all",
+    () => sb.from("srs_states").select(cotSrs("id", "student_id", "recover_stage")).order("id"),
+    QCACHE_TTL, "id");
+}
+// Cửa sổ ngày cho lượt-đầu-ngày. 150 ngày: khoảng ôn dài nhất là ~30 ngày nên
+// 150 ngày vẫn đủ chứa 5 lượt của cả những từ ở bậc cao nhất.
+const FOD_NGAY = 150;
+// ============================================================
+// LƯỢT ĐẦU NGÀY ĐỂ TÍNH "MỨC NHỚ" — VÀ MỘT LỖI TÍNH SAI ĐƯỢC SỬA Ở ĐÂY
+// ============================================================
+// Trả về { "mã em|mã từ": [true, false, ...] } với lượt GẦN NHẤT ĐỨNG TRƯỚC,
+// đúng thứ tự mà memoryPercentV3 cần (nó lấy .slice(0, accuracy_window_reviews)).
+//
+// ⚠️ ĐÂY LÀ CHỖ SỬA MỘT LỖI TÍNH SAI CÓ THẬT, do chính tôi gây ra ngày 27/08/2026.
+// Hôm đó tôi đổi truy vấn này từ .order("answered_at", desc) sang .order("id") để
+// lật trang bằng mốc. Nhưng id là uuid — sắp theo id là sắp NGẪU NHIÊN. Từ lúc ấy
+// "5 lượt gần nhất" thật ra là "5 lượt bất kỳ trong 150 ngày", nên ô "đã thuộc"
+// của PG hiện con số sai mà không có một dấu hiệu nào. Nay:
+//   • kho đã chạy V21 → hàm fod_gan_day sắp theo answered_at desc ngay dưới SQL,
+//   • kho chưa chạy   → đường lui sắp lại theo thời gian, chấp nhận đọc chậm hơn.
+// Đúng trước, nhanh sau — không đánh đổi ngược lại.
+async function docFodChoMucNho(cfg) {
+  const tuNgay = dauNgayVN(addDaysStr(-FOD_NGAY));
+  const cuaSo = Math.max(1, Number(cfg && cfg.memory_formula && cfg.memory_formula.accuracy_window_reviews) || 5);
+  const gon = await docFodGanDay(tuNgay, cuaSo);
+  const ra = {};
+  if (gon) {
+    gon.forEach(o => { ra[o.student_id + "|" + o.word_id] = fodThanhMang(o); });
+    return ra;
+  }
+  // ĐƯỜNG LUI: sắp theo THỜI GIAN giảm dần — không lật trang bằng mốc được nữa,
+  // và đó là cái giá đúng phải trả để con số không sai.
+  const tho = await cachedFetchAll("fod:all", () => sb.from("question_attempts")
+    .select("student_id,word_id,result,answered_at")
+    .eq("is_first_of_day", true).gte("answered_at", tuNgay)
+    .order("answered_at", { ascending: false }).order("id"));
+  (tho || []).forEach(a => {
+    const k = a.student_id + "|" + a.word_id;
+    const arr = ra[k] = ra[k] || [];
+    if (arr.length < cuaSo) arr.push(a.result === "correct");
+  });
+  return ra;
+}
+// ============================================================
+// MỘT CỬA SỔ NGÀY DUY NHẤT CHO CẢ TRANG THẦY/CÔ
+// ============================================================
+// ⚠️ Trước đây mỗi màn hình tự chọn cửa sổ riêng: Tổng quan 14 ngày, Lớp & Học
+// sinh 30 ngày, biểu đồ 7/14/30 ngày. Mỗi cửa sổ là một khoá đệm khác nhau, nên
+// cùng một lần mở trang PG phải trả tiền cho ba, bốn lượt đọc gần như y hệt nhau.
+//
+// Nay cả trang đọc ĐÚNG MỘT lần, lấy cửa sổ RỘNG NHẤT (30 ngày — bằng mốc dài
+// nhất của biểu đồ, xem ACT_RANGES), rồi màn hình nào cần hẹp hơn thì tự lọc dưới
+// máy. Lọc dưới máy không tốn lượt mạng nào.
+//
+// ⚠️ Thêm một mốc biểu đồ dài hơn 30 ngày thì PHẢI nâng con số này lên theo, không
+// thì biểu đồ vẽ thiếu phần đầu mà không báo gì. Có phép thử canh chuyện đó.
+const ADMIN_NGAY_LUOT = 30;
+function docLuotAdmin() {
+  // Khoá đệm giữ tên "att:30" như cũ để đường lui dùng lại đúng bản đã có.
+  return docLuotTheoNgay("att:30", dauNgayVN(addDaysStr(-(ADMIN_NGAY_LUOT - 1))));
+}
+// Dựng lại mảng kết quả đúng/sai mà memoryPercentV3 chờ nhận, từ hai con số d/t.
+// ⚠️ Công thức chỉ dùng TỈ LỆ đúng trên tổng (xem memoryPercentV3), nên mảng
+// "d cái đúng rồi (t-d) cái sai" cho ra đúng con số như mảng thật.
+function fodThanhMang(o) {
+  const t = Math.max(0, Number(o && o.t) || 0), d = Math.max(0, Math.min(t, Number(o && o.d) || 0));
+  return Array.from({ length: t }, (_, i) => i < d);
+}
+
+// ============================================================
 // KHO ĐÃ CHẠY ĐỦ FILE CHƯA — MÀN HÌNH PHẢI TỰ NÓI RA
 // ============================================================
 // Vì sao có phần này: 26/08/2026 file V18 nằm trong repo cả ngày mà kho chưa chạy.
@@ -2010,7 +2233,7 @@ let _coHamPhienV16 = null;
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 20;
+const KHO_CAN_BAN = 21;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2020,6 +2243,7 @@ const KHO_FILE_BAN = {
   18: "V18-MIGRATION-HOAN-TAT-BAC-5.sql",
   19: "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql",
   20: "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql",
+  21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
 };
 // banKho = số kho vừa trả về, hoặc null khi kho CHƯA CÓ hàm báo bản (cũ hơn V13).
 // Trả null = kho đủ rồi, đừng làm phiền. Ngược lại: { dangO, can, thieu: [tên file] }.
@@ -4465,20 +4689,33 @@ async function activitySeries(studentIds, nDays) {
   // ⚠️ CHIA LÔ khi xem CẢ LỚP. Lớp đông là mấy chục mã nhồi vào một URL; chạm trần
   // thì cả biểu đồ của lớp trống trơn. Gộp cờ "đọc đủ chưa" của mọi lô: một lô hụt
   // là cả biểu đồ phải coi như chưa đủ, không được vẽ như thật.
-  const docMot = lo => fetchAllCo(() => {
-    let q = sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since);
-    q = lo ? q.in("student_id", lo) : q.eq("student_id", studentIds);
-    return q.order("id");
-  });
-  let kqD;
+  // ============================================================
+  // CẢ LỚP thì hỏi bản ĐÃ GOM SẴN; MỘT EM thì vẫn hỏi thẳng
+  // ============================================================
+  // ⚠️ Đây từng là câu đọc tốn lượt mạng nhất tab "Lớp & Học sinh": đo được 22
+  // lượt cho một lần vẽ biểu đồ, vì nó tải từng dòng trả lời của cả lớp về rồi
+  // chỉ để đếm theo ngày. Nay dùng chung đúng một lượt đọc với các ô số ở trên.
+  //
+  // ⚠️ NHƯNG CHỈ CHO TRANG THẦY/CÔ. Bản gom sẵn chứa số liệu của MỌI em; trang của
+  // học sinh (mountActivity("pg-chart", student.id)) truyền vào MỘT mã em, và ở đó
+  // ta vẫn hỏi đúng phần của em ấy — không kéo số liệu cả trường về máy em.
+  let kqD, theoNgay = null;
   if (Array.isArray(studentIds)) {
-    const phan = [];
-    for (const lo of chiaLo(studentIds)) phan.push(await docMot(lo));
-    kqD = { rows: phan.flatMap(p => p.rows),
-            complete: phan.every(p => p.complete),
-            error: (phan.find(p => p.error) || {}).error || null };
+    const cua = new Set(studentIds.map(String));
+    // Cùng MỘT lượt đọc với các ô số của trang (docLuotAdmin). Biểu đồ chỉ vẽ
+    // nDays ngày cuối nên phần thừa được bỏ ngay ở vòng đếm bên dưới.
+    const gom = await docLuotAdmin();
+    theoNgay = (gom || []).filter(r => cua.has(String(r.student_id)));
+    // ⚠️ complete: true ở đây KHÔNG phải là nới lỏng lưới "đọc hụt phải nói ra".
+    // docLuotAdmin NÉM LỖI khi đọc không đủ (cachedFetchAll → fetchAllStrict, và
+    // đường hàm tóm tắt cũng ném), nên tới được dòng này nghĩa là đã đọc đủ. Lỗi
+    // thì cả activitySeries ném, drawActivity bắt và hiện "Chưa tải được biểu đồ" —
+    // chứ không vẽ một biểu đồ thấp hơn sự thật.
+    kqD = { rows: [], complete: true, error: null };
   } else {
-    kqD = await docMot(null);
+    kqD = await fetchAllCo(() => sb.from("question_attempts")
+      .select("student_id,result,answered_at").gte("answered_at", since)
+      .eq("student_id", studentIds).order("id"));
   }
   const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
@@ -4494,10 +4731,16 @@ async function activitySeries(studentIds, nDays) {
   const flowSet = Array.isArray(studentIds) ? null : await layNgayXongFlow(studentIds, days[0]);
   const cnt = {}, cor = {};
   days.forEach(d => { cnt[d] = 0; cor[d] = 0; });
-  (data || []).forEach(a => {
-    const d = localDateStr(new Date(a.answered_at));
-    if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; }
-  });
+  if (theoNgay) {
+    theoNgay.forEach(r => {
+      if (r.ngay in cnt) { cnt[r.ngay] += r.tong; cor[r.ngay] += r.dung; }
+    });
+  } else {
+    (data || []).forEach(a => {
+      const d = localDateStr(new Date(a.answered_at));
+      if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; }
+    });
+  }
   // ⚠️ CẢ BA NGUỒN phải đọc đủ thì con số mới nói được. Bản cũ chỉ soi hai nguồn
   // đầu: dấu flow đọc hụt là chuỗi ngày học của em tụt xuống hoặc mất hẳn, mà biểu
   // đồ vẫn vẽ như thật — em nhìn tưởng mình đứt chuỗi.
