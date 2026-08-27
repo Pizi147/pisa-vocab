@@ -1644,10 +1644,29 @@ HARD.unref && HARD.unref();
   check("tốc độ: truy vấn lượt-đầu-ngày phải CÓ GIỚI HẠN NGÀY", () => {
     // Đây là truy vấn nặng nhất cả trang. Quét toàn bộ lịch sử thì càng dùng lâu
     // càng chậm, và chậm mãi mãi — trong khi memoryPercentV3 chỉ lấy vài lượt gần nhất.
-    const soCho = (A.src.match(/cachedFetchAll\("fod:all"/g) || []).length;
-    const soChan = (A.src.match(/cachedFetchAll\("fod:all"[\s\S]{0,260}?FOD_NGAY/g) || []).length;
-    if (!soCho) return "không còn truy vấn fod:all — kiểm tra lại";
-    return soCho === soChan ? true : `${soCho - soChan}/${soCho} chỗ vẫn quét toàn bộ lịch sử`;
+    // Nay cả hai đường (hàm fod_gan_day của V21 và đường lui đọc dòng thô) đều đi
+    // qua docFodChoMucNho, và cửa sổ ngày tính MỘT lần ở đầu hàm ấy.
+    const m = A.src.match(/async function docFodChoMucNho\(cfg\)[\s\S]{0,1800}?\n\}/);
+    if (!m) return "không tìm thấy docFodChoMucNho";
+    if (!/const tuNgay = dauNgayVN\(addDaysStr\(-FOD_NGAY\)\)/.test(m[0]))
+      return "docFodChoMucNho không còn chốt cửa sổ ngày bằng FOD_NGAY";
+    // và KHÔNG chỗ nào đọc is_first_of_day mà quên chặn ngày
+    const cho = A.src.match(/is_first_of_day[^\n]*\n?[^\n]*/g) || [];
+    const hong = cho.filter(x => /eq\("is_first_of_day"/.test(x) && !/gte\("answered_at"/.test(x));
+    return hong.length ? `${hong.length} chỗ đọc lượt đầu ngày mà không chặn ngày` : true;
+  });
+  check("tốc độ: lượt đầu ngày phải lấy đúng những lượt GẦN NHẤT", () => {
+    // ⚠️ LỖI THẬT, do chính bản sửa tốc độ 27/08/2026 gây ra: đổi sang .order("id")
+    // để lật trang bằng mốc, mà id là uuid — sắp theo id là sắp NGẪU NHIÊN. Từ lúc
+    // đó "5 lượt gần nhất" thành "5 lượt bất kỳ trong 150 ngày", nên ô "đã thuộc"
+    // của PG hiện số sai mà không có dấu hiệu nào. Phép thử này canh cả hai đường.
+    const m = A.src.match(/async function docFodChoMucNho\(cfg\)[\s\S]{0,1800}?\n\}/);
+    if (!m) return "không tìm thấy docFodChoMucNho";
+    if (!/order\("answered_at", \{ ascending: false \}\)/.test(m[0]))
+      return "đường lui không còn sắp theo thời gian — mức nhớ sẽ tính trên lượt ngẫu nhiên";
+    const sql = fs.readFileSync(path.join(__dirname, "..", "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql"), "utf8");
+    return /order by a\.answered_at desc/i.test(sql) ? true
+      : "hàm fod_gan_day trong V21 không sắp theo answered_at desc";
   });
   check("tốc độ: KHÔNG tải dữ liệu rồi không dùng ở màn Tổng quan", () => {
     // Hai truy vấn count:"exact" từng nằm đây, lấy về rồi không ô nào đọc tới —
@@ -1659,12 +1678,32 @@ HARD.unref && HARD.unref();
       v && (m[0].match(new RegExp("\\b" + v + "\\b", "g")) || []).length < 2);
     return thua.length ? "lấy về mà không dùng: " + thua.join(", ") : true;
   });
-  check("tốc độ: phân trang lấy các trang sau theo lô đủ lớn", () => {
+  check("tốc độ: phân trang KHÔNG được bắn mò 8 lượt cho bảng chỉ còn 1 trang", () => {
+    // ⚠️ ĐO ĐƯỢC 27/08/2026: bản cũ hễ trang đầu đầy là bắn ngay 8 truy vấn song
+    // song. Phần lớn bảng chỉ còn một trang nữa, nên 7 lượt về tay không — mà mỗi
+    // lượt vẫn tốn hai vòng mạng (xin phép CORS rồi lấy dữ liệu). Riêng trang chủ
+    // của em mất 18 lượt cho việc lẽ ra chỉ cần 4.
     // A.src đã nhúng sẵn nội dung js/*.js (xem loadPage)
-    const m = A.src.match(/const BATCH = (\d+)/);
+    if (/const BATCH = \d+/.test(A.src)) return "BATCH vẫn là hằng — đã quay lại lối bắn mò";
+    const m = A.src.match(/let BATCH = (\d+);[\s\S]{0,160}?BATCH = Math\.min\((\d+), BATCH \* 2\)/);
+    if (!m) return "không đọc được cách tăng lô của fetchAllCo";
+    const dau = Number(m[1]), tran = Number(m[2]);
+    if (dau !== 1) return `lô đầu là ${dau}, phải là 1 — bảng nhỏ không được trả giá của bảng lớn`;
+    return tran >= 8 && tran <= 12 ? true
+      : `trần lô = ${tran} (nên 8-12: dưới thì chờ nhiều vòng, trên thì nghẽn)`;
+  });
+  check("tốc độ: lật trang bằng mốc phải xin nhiều hơn 1000 dòng một lượt", () => {
+    // Lật trang bằng mốc thì mỗi trang phải chờ trang trước xong — không song song
+    // được — nên số dòng mỗi lượt CHÍNH LÀ tốc độ. 12.000 dòng chia 1.000 là 13
+    // lượt nối đuôi nhau, đúng thứ làm trang thầy/cô mất 30 giây.
+    const m = A.src.match(/const XIN_MOI_LUOT = (\d+)/);
     const n = m ? Number(m[1]) : 0;
-    if (!n) return "không đọc được BATCH của fetchAllCo";
-    return n >= 8 && n <= 12 ? true : `BATCH = ${n} (nên trong khoảng 8-12: dưới thì chờ nhiều vòng, trên thì nghẽn)`;
+    if (!n) return "không còn XIN_MOI_LUOT — đã quay lại xin 1000 dòng một lượt";
+    if (n < 2000) return `XIN_MOI_LUOT = ${n}, quá nhỏ để bớt được lượt nào`;
+    // ⚠️ và phải có lưới an toàn: máy chủ cắt bớt mà ta tưởng là hết thì đọc thiếu
+    // trong im lặng — lỗi tệ nhất của cả dự án.
+    return /daDoTran/.test(A.src) ? true
+      : "xin nhiều hơn 1000 mà KHÔNG có bước kiểm chứng — sẽ đọc thiếu khi máy chủ cắt";
   });
 
   await check("tốc độ: tab Tiến độ vẽ ngay ở nhịp 1, số 'đã thuộc' điền sau", async () => {
@@ -4882,12 +4921,28 @@ HARD.unref && HARD.unref();
     await demDoc(A.win, `loadClasses()`);
     const nang = globalThis.QLOG.filter(t => t === "question_attempts").length;
     globalThis.QLOG = null;
-    return nang <= 1 ? true : `vẫn đọc bảng lượt trả lời ${nang} lần`;
+    // ⚠️ TRẦN LÀ 2, KHÔNG PHẢI 1 — và đây là lý do, để người sau khỏi tưởng là nới lỏng:
+    // đường lui (kho chưa chạy V21) lật trang bằng mốc và xin 5000 dòng một lượt.
+    // Nhận về ít hơn 5000 thì PHẢI hỏi thêm đúng một lượt để phân biệt "hết rồi"
+    // với "máy chủ cắt bớt ở 1000" — xem daDoTran trong fetchAllCo. Kho giả bé nên
+    // luôn rơi vào đúng cảnh ấy: 1 lượt đọc + 1 lượt kiểm chứng.
+    if (nang > 2) return `vẫn đọc bảng lượt trả lời ${nang} lần`;
+    // Và chốt lại bằng mã nguồn: tab này KHÔNG được đụng tới lượt đầu ngày nữa.
+    const m = A.src.match(/async function _loadClassesThat\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không đọc được _loadClassesThat";
+    // Bỏ chú thích trước khi soi: trong hàm này có hẳn một đoạn ⚠️ GIẢI THÍCH vì
+    // sao đã bỏ fod:all. Soi cả chú thích là phép thử đỏ vì đọc đúng lời dặn.
+    const macode = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
+    return /is_first_of_day|fod:all|docFodChoMucNho/.test(macode)
+      ? "tab Lớp & Học sinh lại đọc lượt đầu ngày" : true;
   });
 
   await check("tốc độ: ba tab hay mở nhất của thầy/cô đều dưới ngưỡng", async () => {
-    const bo = [["Tổng quan", `loadOverview()`, 7],
-                ["Lớp & Học sinh", `loadClasses()`, 6],
+    // ⚠️ Con số này đếm SỐ CÂU TRUY VẤN trên kho giả (kho giả nhỏ nên không lật
+    // trang). Nó KHÔNG phải số lượt đi mạng thật — xem phép thử "số lượt đi mạng"
+    // ngay dưới, chỗ đó mới dựng dữ liệu cỡ thật và đếm đúng thứ PG phải chờ.
+    const bo = [["Tổng quan", `loadOverview()`, 8],
+                ["Lớp & Học sinh", `loadClasses()`, 8],
                 ["Bộ từ vựng", `loadSets()`, 6]];
     const loi = [];
     for (const [ten, js, tran] of bo) {
@@ -4895,6 +4950,118 @@ HARD.unref && HARD.unref();
       if (n > tran) loi.push(`${ten} đọc ${n} lượt (trần ${tran})`);
     }
     return loi.length ? loi.join(" · ") : true;
+  });
+
+  // ============================================================
+  // SỐ LƯỢT ĐI MẠNG THẬT — VỚI DỮ LIỆU CỠ LỚP CỦA PG
+  // ============================================================
+  // ⚠️ VÌ SAO PHẢI CÓ RIÊNG PHẦN NÀY, VÀ VÌ SAO MỌI PHÉP THỬ TỐC ĐỘ TRƯỚC ĐÓ ĐỀU
+  // NÓI DỐI: chúng đếm số CÂU TRUY VẤN trên kho giả, mà kho giả chỉ có vài dòng.
+  // Ngoài đời PostgREST cắt mỗi lượt tối đa 1000 dòng, nên MỘT câu truy vấn trên
+  // bảng 12.000 dòng là MƯỜI HAI lượt đi mạng. Bộ phép thử cũ đếm 7 và báo xanh;
+  // PG ngồi chờ 255 lượt và 30 giây. Đo sai thứ thì sửa đúng cũng vô ích.
+  //
+  // Ở đây dựng dữ liệu cỡ THẬT rồi đếm đúng thứ PG phải chờ: số lần đi hỏi kho.
+  // Kho giả phải TÔN TRỌNG .limit()/.range() thì vòng lật trang mới chạy đủ vòng —
+  // makeQuery đã làm đúng thế (xem phần limit/range của nó).
+  await check("số lượt đi mạng: các trang chính KHÔNG được vượt trần", async () => {
+    const cu = {};
+    ["students", "classes", "srs_states", "question_attempts", "vocab_words", "questions",
+     "vocab_sets", "vocab_set_assignments"].forEach(t => cu[t] = DB[t]);
+    const pad = n => String(n).padStart(7, "0");
+    const isoN = n => new Date(Date.now() + n * 864e5).toISOString();
+    const HS = 33, TU = 1200, SRS = 12000, ATT = 20000, BO = 15;
+    try {
+      DB.classes = Array.from({ length: 4 }, (_, i) => ({ id: "c" + pad(i), name: "Lớp " + i, sort_order: i }));
+      DB.students = Array.from({ length: HS }, (_, i) => ({ id: "s" + pad(i), display_name: "HS " + i,
+        username: "u" + i, class_id: "c" + pad(i % 4), is_active: true, sort_order: i }));
+      DB.vocab_sets = Array.from({ length: BO }, (_, i) => ({ id: "set" + pad(i), title: "Bộ " + i,
+        group_id: "g1", is_published: i % 2 === 0, sort_order: i }));
+      DB.vocab_words = Array.from({ length: TU }, (_, i) => ({ id: "w" + pad(i), term: "t" + i,
+        set_id: "set" + pad(i % BO), created_at: isoN(-30) }));
+      DB.questions = Array.from({ length: TU }, (_, i) => ({ id: "q" + pad(i), word_id: "w" + pad(i % TU),
+        kind: "mcq", is_active: true }));
+      DB.srs_states = Array.from({ length: SRS }, (_, i) => ({ id: "r" + pad(i), student_id: "s" + pad(i % HS),
+        word_id: "w" + pad(i % TU), stage: i % 6, next_review_date: isoN(-1).slice(0, 10),
+        is_retired: false, self_retired: false, recover_stage: null, hoan_tat_bac_5: false }));
+      DB.question_attempts = Array.from({ length: ATT }, (_, i) => ({ id: "a" + pad(i),
+        student_id: "s" + pad(i % HS), word_id: "w" + pad(i % TU), question_id: "q" + pad(i % TU),
+        result: i % 3 ? "correct" : "wrong", is_first_of_day: i % 5 === 0,
+        exercise_kind: "mcq", answered_at: isoN(-(i % 14)) }));
+      DB.vocab_set_assignments = Array.from({ length: BO * 2 }, (_, i) => ({ id: "as" + pad(i),
+        set_id: "set" + pad(i % BO), class_id: "c" + pad(i % 4), student_id: null }));
+
+      // ⚠️ TRẦN ĐẶT SÁT SỐ ĐO ĐƯỢC, và đây là số của trường hợp XẤU NHẤT: kho CHƯA
+      // chạy V21 nên mọi thứ đi đường lui. Chạy V21 rồi thì còn khoảng một phần ba.
+      // Nới trần cho dễ thở là làm phép thử này mất hết tác dụng.
+      // Số đo được lúc chốt (kho CHƯA chạy V21): 13 · 13 · 7 · 3 · 11.
+      // Trước bản sửa 27/08/2026 lần lượt là: 47 · 46 · 14 · 3 · 36.
+      const bo = [["Tổng quan", `loadOverview()`, 15],
+                  ["Lớp & Học sinh", `loadClasses()`, 15],
+                  ["Bộ từ vựng", `loadSets()`, 9],
+                  ["Kho câu hỏi", `loadBank()`, 5],
+                  ["Tiến độ", `loadProgress(true)`, 13]];
+      const loi = [], so = [];
+      for (const [ten, js, tran] of bo) {
+        const n = await demDoc(A.win, js);
+        so.push(`${ten} ${n}`);
+        if (n > tran) loi.push(`${ten} đi mạng ${n} lượt (trần ${tran})`);
+      }
+      return loi.length ? loi.join(" · ") : { ok: true, note: so.join(" · ") };
+    } finally {
+      Object.keys(cu).forEach(t => DB[t] = cu[t]);
+      try { A.win.eval(`bustQueryCache()`); } catch {}
+    }
+  });
+
+  // ============================================================
+  // "IM ẮNG BAO NHIÊU NGÀY" — SAU KHI ĐỔI .last TỪ THỜI ĐIỂM SANG NGÀY
+  // ============================================================
+  // ⚠️ ĐÂY LÀ CHỖ NGUY HIỂM NHẤT của đợt sửa tốc độ 27/08/2026. Trước đây stat[].last
+  // là một THỜI ĐIỂM đầy đủ ("2026-08-22T09:15:00Z"); nay kho gom sẵn theo ngày nên
+  // nó là một NGÀY ("2026-08-22"). Hơn chục chỗ đọc nó — nếu phép quy đổi lệch một
+  // ngày thì PG thấy "im ắng 4 ngày" trong khi em nghỉ 5 ngày, và không có lỗi nào
+  // hiện ra để biết. Ở đây dựng đúng cảnh ấy rồi soi con số trên màn hình.
+  await check("im ắng: em nghỉ đúng 5 ngày thì bảng phải ghi 'im ắng 5 ngày'", async () => {
+    const cuA = DB.question_attempts;
+    try {
+      // ⚠️ PHẢI ĐẶT VÀO GIỜ MÀ HAI MÚI GIỜ KHÁC NGÀY NHAU, không thì phép thử RỖNG.
+      // 00h30 sáng giờ VN = 17h30 hôm TRƯỚC theo giờ UTC. Ai đó lỡ dùng ngày UTC
+      // thì con số sẽ ra 6 chứ không phải 5 — và phép thử này bắt được.
+      // (Lần đầu tôi đặt 03:00 UTC: cùng ngày ở cả hai múi, bẻ code mà vẫn xanh.)
+      DB.question_attempts = [{ id: "im1", student_id: "s1", word_id: "w1", question_id: "q1",
+        result: "correct", is_first_of_day: true, exercise_kind: "mcq",
+        answered_at: new Date(ds(-5) + "T00:30:00+07:00").toISOString() }];
+      await A.win.eval(`bustQueryCache()`);
+      await A.win.eval(`loadClasses()`);
+      const t = A.win.document.getElementById("cls-cards").textContent;
+      if (/im ắng 5 ngày/.test(t)) return true;
+      const thay = (t.match(/im ắng \d+ ngày|chưa học lần nào|học hôm nay|học lần cuối[^·]*/) || ["(không thấy nhãn nào)"])[0];
+      return `màn hình ghi "${thay}" trong khi em nghỉ đúng 5 ngày`;
+    } finally {
+      DB.question_attempts = cuA;
+      await A.win.eval(`bustQueryCache()`);
+    }
+  });
+
+  await check("im ắng: em học rạng sáng nay (0h30 giờ VN) phải là 'học hôm nay'", async () => {
+    // ⚠️ 00h30 sáng giờ VN = 17h30 UTC của NGÀY HÔM TRƯỚC. Kho gom theo ngày, nên
+    // nếu hàm SQL (hoặc đường lui) quy ngày theo giờ máy chủ thì ô này sẽ ghi
+    // "im ắng 1 ngày" cho em vừa học rạng sáng nay.
+    const cuA = DB.question_attempts;
+    try {
+      DB.question_attempts = [{ id: "im2", student_id: "s1", word_id: "w1", question_id: "q1",
+        result: "correct", is_first_of_day: true, exercise_kind: "mcq",
+        answered_at: new Date(ds(0) + "T00:30:00+07:00").toISOString() }];
+      await A.win.eval(`bustQueryCache()`);
+      await A.win.eval(`loadClasses()`);
+      const t = A.win.document.getElementById("cls-cards").textContent;
+      return /học hôm nay/.test(t) ? true
+        : `màn hình KHÔNG ghi "học hôm nay" cho em vừa học lúc 23h: ${t.slice(0, 140)}`;
+    } finally {
+      DB.question_attempts = cuA;
+      await A.win.eval(`bustQueryCache()`);
+    }
   });
 
   // ---- ƯỚC LƯỢNG THỜI GIAN BÀI ÔN ----
