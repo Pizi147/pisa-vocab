@@ -177,6 +177,21 @@ function cachedFetchAll(key, build, ttl = QCACHE_TTL) {
   return p;
 }
 function bustQueryCache() { _qCache.clear(); }
+// Nhớ tạm kết quả của MỘT việc đọc bất kỳ (không chỉ một câu truy vấn đơn).
+//
+// ⚠️ Nhớ cả LỜI HỨA đang chạy dở, không chỉ nhớ kết quả: hai màn hình cùng hỏi một
+// thứ trong cùng một khoảnh khắc thì phải dùng CHUNG một lượt đi mạng, chứ không
+// phải cùng thấy "chưa có" rồi cùng bắn đi hai lượt.
+//
+// ⚠️ An toàn vì dùng chung _qCache: mọi lệnh GHI đều gọi bustQueryCache() (xem
+// wrapWrites trong common.js), nên vừa sửa dữ liệu là đệm sạch ngay.
+function nhoTam(key, fn, ttl = QCACHE_TTL) {
+  const hit = _qCache.get(key);
+  if (hit && Date.now() - hit.t < ttl) return hit.p;
+  const p = fn().catch(e => { _qCache.delete(key); throw e; });
+  _qCache.set(key, { t: Date.now(), p });
+  return p;
+}
 
 // Chạy nhiều việc mạng SONG SONG nhưng có trần, để không bắn hàng trăm request cùng lúc.
 // Dùng cho các thao tác hàng loạt mà không gộp được thành một lệnh (vd: lưu thứ tự kéo-thả).
@@ -774,7 +789,19 @@ function normalizeOptions(options, capMode) {
 // ============================================================
 // TẢI DỮ LIỆU 1 BỘ TỪ
 // ============================================================
-async function loadSetBundle(studentId, setId) {
+// ⚠️ MỘT BỘ TỪ, MỘT LƯỢT ĐỌC — DÙNG LẠI CHO CẢ MẤY MÀN LIỀN NHAU.
+//
+// Em mở bộ → xem flashcard → vào bài tập là ba màn nối nhau trong vài giây, mà mỗi
+// màn lại đọc lại đúng bốn bảng ấy từ đầu. Trên mạng di động ở Việt Nam mỗi lượt
+// mất vài trăm mili giây, nên em ngồi nhìn màn hình trắng đếm tới năm giây.
+//
+// Đệm này an toàn vì nằm chung _qCache: MỌI lệnh ghi đều gọi bustQueryCache()
+// (xem wrapWrites trong common.js), nên em vừa trả lời một câu là đệm sạch ngay và
+// lượt sau đọc lại số mới. Nó chỉ gộp những lượt đọc TRÙNG NHAU trong vài giây.
+function loadSetBundle(studentId, setId) {
+  return nhoTam(`bundle:${studentId}:${setId}`, () => _loadSetBundleThat(studentId, setId));
+}
+async function _loadSetBundleThat(studentId, setId) {
   // ⚠️ TOÀN BỘ HÀM NÀY LÀ ĐỌC ĐỂ RA QUYẾT ĐỊNH, KHÔNG PHẢI ĐỌC ĐỂ HIỂN THỊ.
   // Nó quyết định em học từ nào, ở bậc nào, câu nào đã đúng rồi. Đọc hụt một
   // dòng srs là web tưởng từ đó chưa học bao giờ, dạy lại và ghi đè bậc cũ.
@@ -932,12 +959,6 @@ function chonNghiaXoayVong(w, need) {
 // Đếm số dòng khớp điều kiện mà KHÔNG tải dòng nào về (HEAD + count).
 // Dùng cho những con số kiểu "em đã làm tổng cộng bao nhiêu lượt": chính xác
 // tuyệt đối, không phụ thuộc phân trang, và gần như không tốn băng thông.
-async function demDong(build) {
-  const { count, error } = await build();
-  if (error) throw new Error("Không đếm được: " + error.message);
-  return count || 0;
-}
-
 async function getModeStatuses(studentId, setId) {
   // ⚠️ BỎ .limit(300). Một em học một bộ suốt năm học có thể vượt xa 300 lượt, và
   // lúc đó con số "đã làm bao nhiêu lượt" âm thầm bị cắt cụt mà không ai biết.
@@ -960,14 +981,21 @@ async function getModeStatuses(studentId, setId) {
         .order("created_at", { ascending: false }).order("id")),
       fetchAllStrict(() => cua("mode").eq("status", "completed")
         .eq("session_date", today).order("id")),
-      runPooled(modes, m => demDong(() =>
-        cua("id", { count: "exact", head: true }).eq("status", "completed").eq("mode", m)))
+      // ⚠️ MỘT CÂU HỎI CHO CẢ BẢY DẠNG, KHÔNG PHẢI BẢY CÂU.
+      // Bản cũ bắn một câu ĐẾM riêng cho từng dạng bài — bảy lượt đi mạng chỉ để
+      // lấy bảy con số. Em bấm "Chọn dạng bài" là ngồi chờ cả bảy lượt đó xong.
+      // Nay đọc đúng MỘT cột `mode` của những lượt đã xong rồi tự đếm dưới máy:
+      // vẫn chính xác tuyệt đối (fetchAllStrict lật hết trang, không cắt cụt như
+      // .limit cũ), mà chỉ tốn một lượt.
+      fetchAllStrict(() => cua("mode").eq("status", "completed").order("id"))
     ]);
   } catch (e) {
     throw new Error("Không tải được tiến độ bài tập của bộ này: " + (e?.message || e));
   }
+  const demXong = {};
+  (tongXong || []).forEach(r => demXong[r.mode] = (demXong[r.mode] || 0) + 1);
   const st = {};
-  modes.forEach((m, i) => st[m] = { inProgress: null, completedToday: 0, completedTotal: tongXong[i] });
+  modes.forEach(m => st[m] = { inProgress: null, completedToday: 0, completedTotal: demXong[m] || 0 });
   // lượt dở KHÔNG tự hủy, kể cả ngày cũ — giữ nguyên chủ ý cũ
   (dangDo || []).forEach(s => { const m = st[s.mode]; if (m && !m.inProgress) m.inProgress = s; });
   (xongHomNay || []).forEach(s => { const m = st[s.mode]; if (m) m.completedToday++; });
@@ -3288,14 +3316,17 @@ async function getFlashcardStatuses(studentId, setId) {
     [dangDo, tongXong] = await Promise.all([
       fetchAllStrict(() => cua("*").eq("status", "in_progress")
         .order("created_at", { ascending: false }).order("id")),
-      runPooled(modes, m => demDong(() =>
-        cua("id", { count: "exact", head: true }).eq("status", "completed").eq("mode", m)))
+      // Cùng lý do như getModeStatuses: một câu đọc cột `mode` rồi tự đếm, thay cho
+      // một câu ĐẾM riêng cho mỗi chế độ.
+      fetchAllStrict(() => cua("mode").eq("status", "completed").order("id"))
     ]);
   } catch (e) {
     throw new Error("Không tải được tiến độ flashcard: " + (e?.message || e));
   }
+  const demXong = {};
+  (tongXong || []).forEach(r => demXong[r.mode] = (demXong[r.mode] || 0) + 1);
   const st = {};
-  modes.forEach((m, i) => st[m] = { inProgress: null, completedTotal: tongXong[i] });
+  modes.forEach(m => st[m] = { inProgress: null, completedTotal: demXong[m] || 0 });
   (dangDo || []).forEach(s => { const m = st[s.mode]; if (m && !m.inProgress) m.inProgress = s; });
   return st;
 }
@@ -3606,8 +3637,14 @@ function duChoChuoi(k, bk, status)  { return trangThaiMucOn(k, bk, status).duLuo
 // bộ mới mà không hề vào Ôn tập. Chuỗi vì thế không nói lên điều gì, mà phần game
 // sau này lại định thưởng theo nó.
 //
-// Nay một ngày chỉ được tính khi CẢ BA mục đều xongBatBuoc() — cùng đúng cái luật
-// mà giao diện đang dùng, không có luật riêng nào nữa.
+// Nay một ngày được tính khi CẢ BA mục đều ĐỦ LƯỢT — hàm duChoChuoi(), gọi qua
+// xongFlowBatBuoc(). Đây là luật RỘNG HƠN "xong hẳn" (xongBatBuoc): mục quá hạn chỉ
+// cần một lượt là đủ giữ chuỗi, không đòi phải đúng hết.
+//
+// ⚠️ Chú thích cũ ở đây ghi "cả ba mục đều xongBatBuoc()" — SAI, và sai suốt từ lúc
+// tách hai hàm. Code ngay bên dưới vẫn luôn dùng duChoChuoi. Hai con số trả lời hai
+// câu hỏi khác nhau, đừng gộp: xongBatBuoc = "được khen, được chuyển mục";
+// duChoChuoi = "đủ để không đứt chuỗi".
 //
 // ⚠️ KHÔNG tính: flashcard, học bộ mới, câu lẻ, lượt chơi game.
 const NGAY_DOI_LUAT_CHUOI = "2026-08-18";

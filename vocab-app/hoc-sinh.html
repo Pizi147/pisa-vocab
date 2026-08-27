@@ -2083,13 +2083,27 @@
       const truoc = fc.flipped;
       fc.flipped = !fc.flipped;
       fc._anim = true; renderFlashcard(); fc._anim = false;
-      if (!truoc && fc.flipped) ghiDaXemThe();
+      // Chốt lại NGAY từ / lượt / vị trí của cú lật này, đừng để nút Thử lại đọc lại sau.
+      if (!truoc && fc.flipped) ghiDaXemThe(fc.order[fc.index], fc.session, fc.index);
     }
+    // ⚠️ CHUYỂN THẺ MÀ LƯU HỤT THÌ PHẢI NÓI RA. Bản cũ nuốt lỗi (.catch(() => {})):
+    // em lật tới thẻ 30 rồi tắt máy, hôm sau mở lại thấy quay về thẻ 5 mà không hiểu
+    // vì sao — công xem 25 thẻ biến mất, im lặng.
     function fcNav(d) {
       fc.index = Math.max(0, Math.min(fc.order.length - 1, fc.index + d));
       fc.flipped = false;
       renderFlashcard();
-      if (fc.session) saveFlashcardState(fc.session, fc.index, fc.marks).catch(() => {});
+      if (fc.session) luuViTriThe(fc.session, fc.index, { ...fc.marks });
+    }
+    // Ghi vị trí đang xem. Nhớ ĐÚNG phiên và ĐÚNG vị trí lúc bấm, để nút Thử lại sau
+    // này không ghi nhầm sang lượt khác hay thẻ khác.
+    function luuViTriThe(phien, viTri, dau) {
+      saveFlashcardState(phien, viTri, dau)
+        .then(() => xoaCanhBao("fc-vitri"))
+        .catch(e => bangCanhBao("fc-vitri",
+          "Em vẫn xem thẻ được, nhưng máy CHƯA lưu được chỗ em đang xem — mở lại có thể "
+          + "quay về thẻ cũ. Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          () => luuViTriThe(phien, viTri, dau)));
     }
     // Ghi "em đã xem mặt sau của thẻ này".
     //
@@ -2101,27 +2115,42 @@
     // Kho lưu giá trị "normal" cho tương thích với bảng cũ (cột self_rating chỉ nhận
     // hard/normal/easy). Đó chỉ là chỗ chứa — màn hình không còn hiện nó như một lời
     // tự đánh giá nữa, và không nơi nào dùng nó để xếp thứ tự.
-    let _dangGhiDaXem = false;
-    async function ghiDaXemThe() {
+    // ⚠️ KHOÁ THEO TỪNG TỪ, KHÔNG PHẢI MỘT KHOÁ CHUNG.
+    // Một cờ true/false dùng chung cho mọi thẻ là: em lật nhanh thẻ A rồi thẻ B, thẻ A
+    // đang lưu nên thẻ B thấy "đang bận" và quay ra ngay — B không bao giờ được ghi
+    // nhận, mà không có dấu hiệu gì cả.
+    const _dangGhiDaXem = new Set();
+    // ⚠️ NHẬN THAM SỐ RÕ RÀNG, KHÔNG ĐỌC fc.* LÚC CHẠY.
+    // Nút Thử lại có thể được bấm sau khi em đã chuyển thẻ, đã mở lượt mới, hoặc đã
+    // sang bộ khác. Đọc fc.order[fc.index] lúc ấy là ghi nhầm sang từ đang xem.
+    async function ghiDaXemThe(wid, phien, viTri) {
       if (fc.readonly || !fc.session) return;          // chế độ chỉ xem: không ghi gì
-      const wid = fc.order[fc.index];
-      if (fc.marks[wid] || _dangGhiDaXem) return;      // đã ghi rồi thì thôi
-      _dangGhiDaXem = true;
+      if (wid === undefined) { wid = fc.order[fc.index]; phien = fc.session; viTri = fc.index; }
+      const khoa = String(wid);
+      if (fc.marks[wid] || _dangGhiDaXem.has(khoa)) return;   // đã ghi rồi thì thôi
+      _dangGhiDaXem.add(khoa);
       try {
         await Promise.all([
           upsertFlashcardMark(student.id, wid, "normal"),
-          saveFlashcardState(fc.session, fc.index, { ...fc.marks, [wid]: "normal" })
+          saveFlashcardState(phien, viTri, { ...fc.marks, [wid]: "normal" })
         ]);
-        fc.marks[wid] = "normal";
-        xoaCanhBao("fc-daxem");
-        renderFlashcard();
-        toast("Đã ghi nhận — mức nhớ của từ này +5% 🎉");
+        // ⚠️ Chỉ đụng vào màn hình khi vẫn đang ở ĐÚNG lượt đó. Lượt ghi về muộn của
+        // lượt cũ mà đắp dấu lên lượt mới là em thấy thẻ chưa xem tự nhiên thành đã xem.
+        if (fc.session && fc.session.id === (phien && phien.id)) {
+          fc.marks[wid] = "normal";
+          xoaCanhBao("fc-daxem");
+          renderFlashcard();
+        }
+        // ⚠️ KHÔNG báo "+5%" (PG chốt 27/08/2026). Em lật cả chục thẻ một lượt, mỗi
+        // thẻ một lời khen là mười lần bị chắn ngang giữa lúc đang xem. Việc cộng
+        // vẫn diễn ra y hệt, chỉ là làm lặng lẽ. Số hiện ở nhãn "đã xem N/n" và ở
+        // mức nhớ của từ bên trang Tiến độ — muốn biết thì nhìn ở đó.
       } catch (e) {
         bangCanhBao("fc-daxem",
           "Em vẫn xem thẻ được, nhưng máy CHƯA ghi nhận từ này (chưa cộng 5%). "
           + "Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
-          () => ghiDaXemThe());
-      } finally { _dangGhiDaXem = false; }
+          () => ghiDaXemThe(wid, phien, viTri));
+      } finally { _dangGhiDaXem.delete(khoa); }
     }
     async function fcFinish() {
       // ⚠️ Ghi hụt thì KHÔNG được chúc mừng: lượt đó dưới kho vẫn dở dang, em vào
@@ -2257,27 +2286,42 @@
     // Thử lại, và KHÔNG đụng vào current_index. Thà em phải bấm lại một cái còn hơn
     // mất cả buổi học mà không ai hay.
     let _dangBoCauHong = false;
-    async function boQuaCauHong(item) {
+    // ⚠️ NÚT THỬ LẠI PHẢI GẮN VỚI ĐÚNG BUỔI CŨ.
+    //
+    // Băng cảnh báo nằm lại trên màn hình sau khi em đã rời buổi ôn và mở buổi khác.
+    // Bản cũ đọc `curSession` LÚC BẤM, nên bấm Thử lại lúc đó là: ghi tên từ của buổi
+    // cũ vào buổi MỚI, rồi đẩy buổi MỚI nhảy một câu mà em chưa hề trả lời. Nay chốt
+    // buổi ngay lúc gặp câu hỏng và kiểm lại trước khi ghi — buổi đã đổi thì lượt ghi
+    // muộn của buổi cũ bị bỏ đi, chỉ dọn băng cảnh báo.
+    async function boQuaCauHong(item, phien) {
+      const ss = phien || curSession;
       // Khoá bấm lặp: renderQuestion có thể gọi lại trong lúc lượt ghi trước chưa
       // xong, và hai lượt ghi cùng bay đi là hai lần nhảy câu.
       if (_dangBoCauHong) return;
+      // Buổi đã đổi (em thoát ra rồi vào buổi khác) → lượt này không còn nghĩa gì.
+      if (!ss || !curSession || ss.id !== curSession.id) { xoaCanhBao("cau-hong-luu"); return; }
       _dangBoCauHong = true;
       console.warn("Câu hỏng:", item);
       try {
         // Bước 1 — ghi tên từ vào phiên. Bước 2 — đẩy vị trí buổi học.
         // Thứ tự này quan trọng: bước 1 hỏng mà vẫn làm bước 2 là từ hỏng lọt mất.
-        await ghiTuHongVaoPhien(curSession, item.word_id, item.term);
-        await advanceSession(curSession);
+        await ghiTuHongVaoPhien(ss, item.word_id, item.term);
+        // ⚠️ Kiểm LẠI sau lượt đi mạng đầu: em có thể đã rời buổi trong lúc chờ. Đẩy
+        // vị trí lúc đó là làm buổi MỚI tự nhảy câu.
+        if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
+        await advanceSession(ss);
       } catch (e) {
         // ⚠️ KHÔNG tăng current_index, KHÔNG renderQuestion, KHÔNG báo xong.
         bangCanhBao("cau-hong-luu",
           "Có câu bị thiếu nội dung. Em chưa qua được câu này vì máy chưa lưu được — "
           + "bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
-          () => boQuaCauHong(item));
+          () => boQuaCauHong(item, ss));
         return;
       } finally {
         _dangBoCauHong = false;
       }
+      // Ghi xong mà em đã sang buổi khác thì đừng vẽ đè lên màn hình em đang xem.
+      if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
       xoaCanhBao("cau-hong-luu");
       bangCanhBao("cau-hong",
         "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
@@ -2319,7 +2363,7 @@
       // hoàn tất, và từ hỏng lặng lẽ biến khỏi buổi học mà mục vẫn tính là XONG.
       // Nay: đẩy tiến độ THẬT, ghi tên từ vào phiên để mục giữ trạng thái chưa
       // xong, và nói cho em biết.
-      if (!boPhuongAnHopLe(item.options, item.correct)) return boQuaCauHong(item);
+      if (!boPhuongAnHopLe(item.options, item.correct)) return boQuaCauHong(item, curSession);
       let promptHtml;
       // Từ đa nghĩa đã có loại từ ghi ngay trong ngoặc — vậy là đủ, không cần nhắc thêm.
       if (item.kind === "cloze_mc") promptHtml = `<p style="font-size:1.12rem">${esc(item.prompt)}</p><p class="muted">Chọn từ đúng cho chỗ trống:</p>`;

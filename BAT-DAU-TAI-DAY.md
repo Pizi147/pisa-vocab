@@ -622,7 +622,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 |---|---|---|
 | 1 | **Chấm bài chỉ có HAI luật** | Đúng khi em gõ **từ gốc**, hoặc gõ **đúng nguyên văn chữ nằm trong `**...**`** mà thầy/cô soạn. Máy **không tự đoán** dạng chia, số nhiều hay từ cùng gốc. |
 | 2 | **Flashcard chỉ lật thẻ** | Lật sang mặt sau lần đầu → **+5% mức nhớ, đúng một lần**. Không có nút tự đánh giá, không xếp thứ tự, không đụng lịch ôn. |
-| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Chỉ cộng khi em **làm xong phần ôn bắt buộc** (`xongBatBuoc` → dấu `flow`). Ngày rảnh cũng giữ chuỗi. |
+| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi. |
 | 4 | **"Có học" = từ 10 câu ĐÃ LƯU** | `laNgayCoHoc` · `MOC_CAU_CO_HOC`. Em làm 1–9 câu vẫn được ghi nhận nhưng gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **Kho đang ở bản 18** | V3 → V18 **đã chạy hết** trên Supabase. Không còn file SQL nào chờ. Vẫn hỏi `select phien_ban_ghi_luot();` trước khi tin. |
@@ -1946,6 +1946,77 @@ web ghi `normal`). Đó chỉ là **chỗ chứa** — mọi giá trị, cũ l�
 Giữ nguyên, không đổi: flashcard **không** cập nhật lịch ôn, **không** tính vào mốc 10
 câu "Có học", **không** cấp chuỗi ngày học.
 
+### 6a-3duodetricies. WEB CHẬM VÌ ĐỌC THỪA, KHÔNG PHẢI VÌ ĐỌC NHIỀU (PG báo 27/08/2026)
+
+PG: *"bấm vào flashcard phải đợi hơn 5s mới mở lên"*, và cả ba tab của trang thầy/cô
+đều **rất chậm**. Mỗi lượt đi mạng từ điện thoại ở Việt Nam mất vài trăm mili giây, nên
+**số lượt đọc chính là số giây em ngồi nhìn màn hình trắng.** Đếm thử ra thế này:
+
+| Thao tác | Trước | Sau |
+|---|---|---|
+| Chọn dạng bài | **11 lượt** | 3 |
+| Mở flashcard (ngay sau khi mở bộ) | **6 lượt** | 2 |
+| Vào bài tập (ngay sau khi mở bộ) | 4 lượt | 0 |
+| Thẻ ghi nhớ | 3 lượt | 2 |
+| Lớp & Học sinh | 7 lượt, **có cái nặng nhất** | 6, bỏ hẳn cái nặng nhất |
+
+**Ba nguyên nhân, đều là làm việc thừa chứ không phải làm nhiều việc:**
+
+1. **Một câu ĐẾM cho mỗi dạng bài.** `getModeStatuses` bắn bảy câu `count` riêng cho
+   bảy dạng, `getFlashcardStatuses` bắn hai. Nay đọc đúng một cột `mode` của những lượt
+   đã xong rồi tự đếm dưới máy — vẫn chính xác tuyệt đối (`fetchAllStrict` lật hết
+   trang, không cắt cụt), mà chỉ tốn một lượt.
+
+2. **Đọc lại nguyên bộ từ ở mỗi màn.** Em mở bộ → xem flashcard → vào bài tập là ba màn
+   nối nhau trong vài giây, mà mỗi màn gọi `loadSetBundle` đọc lại đúng bốn bảng ấy từ
+   đầu. Nay có `nhoTam` — nhớ cả **lời hứa đang chạy dở**, nên hai màn hỏi cùng lúc cũng
+   dùng chung một lượt đi mạng. An toàn vì nằm chung `_qCache`: mọi lệnh ghi đều gọi
+   `bustQueryCache()` (xem `wrapWrites` trong `common.js`), em vừa trả lời một câu là
+   đệm sạch ngay.
+
+3. ⚠️ **Tab "Lớp & Học sinh" tải truy vấn nặng nhất cả trang rồi VỨT ĐI.** `fod:all` —
+   mọi lượt đầu ngày của mọi em trong 150 ngày — được tải về, dựng thành bảng
+   `fodTheoTu`, rồi **không ai đọc bảng đó**. Nó từng cần để áp ngưỡng mềm 75%, nhưng ô
+   "đã thuộc" của thầy/cô đã chuyển sang chuẩn chặt (bậc 5) vốn chỉ đọc `srs_states`.
+   Lần đổi đó quên gỡ truy vấn đi kèm. PG bấm vào tab là ngồi chờ đúng cái không dùng tới.
+   (Tab **Tiến độ** vẫn dùng `fod:all` thật — nó cần ngưỡng mềm. Đừng bỏ ở đó.)
+
+**Bài học:** chỗ chậm không nằm ở chỗ ai cũng nhìn. Hai trong ba nguyên nhân là **rác
+còn lại sau một lần đổi luật** — đổi cách tính rồi quên gỡ thứ chỉ phục vụ cách tính cũ.
+Nên có bảy phép thử đếm thẳng **số lượt đọc kho cho từng thao tác**, ngưỡng đặt **sát
+số thật**: nới rộng cho dễ thở thì thêm một lượt thừa vẫn lọt, và phép thử thành vô dụng.
+
+### 6a-3undetricies. NÚT "THỬ LẠI" PHẢI NHỚ ĐÚNG VIỆC CỦA NÓ (PG báo 27/08/2026)
+
+Băng cảnh báo **nằm lại trên màn hình** sau khi em đã đi chỗ khác. Nút Thử lại trên đó
+mà đọc "em đang xem gì" **lúc bấm** thì nó làm sai việc — và làm sai lặng lẽ.
+
+**Ba chỗ dính cùng một kiểu:**
+
+1. **Câu hỏng.** `boQuaCauHong` đọc `curSession` lúc bấm. Em thoát buổi ôn quá hạn, mở
+   buổi hôm nay, rồi bấm Thử lại trên băng cũ → ghi tên từ của buổi CŨ vào buổi MỚI, và
+   đẩy buổi MỚI nhảy một câu em **chưa hề trả lời**. Nay chốt buổi ngay lúc gặp câu
+   hỏng, và kiểm lại **sau mỗi lượt đi mạng** (em có thể rời buổi trong lúc chờ).
+
+2. **Một khoá chung cho mọi thẻ.** `_dangGhiDaXem` là một cờ true/false duy nhất. Em lật
+   nhanh thẻ A rồi thẻ B: A đang lưu nên B thấy "đang bận" và quay ra ngay — **B không
+   bao giờ được ghi nhận**, không dấu hiệu gì. Nay khoá theo từng từ (`Set`).
+
+3. **Nút Thử lại của thẻ đọc thẻ đang xem.** A lưu lỗi, em chuyển sang B rồi bấm Thử
+   lại → lưu **B**, còn A vẫn hỏng. Nay `ghiDaXemThe(wid, phien, viTri)` nhận tham số rõ
+   ràng, chốt ngay lúc lật.
+
+**Và một chỗ nuốt lỗi:** `fcNav` lưu vị trí bằng `.catch(() => {})`. Em lật tới thẻ 30
+rồi tắt máy, hôm sau mở lại thấy quay về thẻ 5 mà không hiểu vì sao — công xem 25 thẻ
+biến mất, im lặng. Nay có băng cảnh báo bền vững kèm nút Thử lại.
+
+**Luật rút ra:** một nút Thử lại phải **mang theo đủ việc của nó** (từ nào, lượt nào, vị
+trí nào) từ lúc sinh ra. Đọc trạng thái toàn cục lúc bấm là mặc định rằng em vẫn đứng
+nguyên chỗ cũ — mà băng cảnh báo sinh ra chính vì em **không** đứng nguyên chỗ cũ.
+
+⚠️ Kèm một chỗ tài liệu sai đã lâu: **chuỗi ngày học dùng `duChoChuoi`, KHÔNG phải
+`xongBatBuoc`.** Xem 6b — code vẫn luôn đúng, chỉ có chú thích và tài liệu ghi sai.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.
@@ -1972,9 +2043,13 @@ tập, cất trong `study_sessions.state.review_bucket_snapshot` của phiên `e
 
 ⚠️ **Đọc kỹ mục này trước khi đụng vào chuỗi ngày học hoặc màn hình kết thúc buổi ôn.**
 
-Có đúng **một** hàm trả lời câu hỏi "mục này xong chưa": `xongBatBuoc(k, bk, status)`
-trong `vocab-app/js/engine3.js`. Nút lớn, khối Mục tiêu, lời chúc mừng, chuỗi ngày
-học, độ chính xác cho game — tất cả đều phải hỏi đúng nó.
+Có đúng **một** nguồn trả lời mọi câu hỏi về "mục này xong chưa": `trangThaiMucOn()`
+trong `vocab-app/js/engine3.js`. Nó cho ra **hai** câu trả lời khác nhau, và đừng gộp:
+
+| Hàm | Trả lời câu gì | Dùng ở đâu |
+|---|---|---|
+| `xongBatBuoc(k, bk, status)` | **Xong HẲN chưa?** | nút lớn, khối Mục tiêu, lời chúc mừng, chuyển mục |
+| `duChoChuoi(k, bk, status)` | **Đủ để KHÔNG ĐỨT CHUỖI chưa?** (mục quá hạn: 1 lượt là đủ) | chuỗi ngày học, qua `xongFlowBatBuoc` |
 
 | Mục | Điều kiện xong |
 |---|---|
@@ -1991,8 +2066,12 @@ lại. **Chép hàm này ra chỗ khác là tái phạm.**
 
 #### Chuỗi ngày học
 
-Một ngày chỉ được tính khi **cả ba mục** đều `xongBatBuoc()`. Lúc đó `hoc-sinh.html`
-ghi một dòng `study_sessions kind='flow'`.
+Một ngày được tính khi **cả ba mục** đều `duChoChuoi()` — gọi qua `xongFlowBatBuoc()`.
+Lúc đó `hoc-sinh.html` ghi một dòng `study_sessions kind='flow'`.
+
+⚠️ **KHÔNG phải `xongBatBuoc()`.** Tài liệu này từng ghi thế và ghi sai suốt một thời
+gian dài, trong khi code vẫn luôn dùng `duChoChuoi`. Chuỗi cố ý dễ hơn màn hình khen:
+em làm một lượt mục quá hạn là đủ giữ chuỗi, dù chưa được khen "xong hẳn".
 
 Ba điểm dễ làm sai, đã có test canh:
 
