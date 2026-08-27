@@ -1162,7 +1162,7 @@ function buildChoiceItem(w, mode, allWords) {
     const bo = dungBoPhuongAn(c.answer, nhieu, capMode);
     if (!bo) return null;
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
-             pos: posCuaCauHoi(w, q), prompt, options: bo.options, correct: bo.correct };
+             prompt, options: bo.options, correct: bo.correct };
   }
 
   // Điền từ TỰ GÕ — dùng CHUNG kho câu với cloze_mc, chỉ khác là không cho phương án.
@@ -1179,7 +1179,7 @@ function buildChoiceItem(w, mode, allWords) {
     const de = cheChoTrong(sentence, ans);
     if (!de) return null;                 // không che được → đề sẽ lộ đáp án
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
-             pos: posCuaCauHoi(w, q), prompt: de,
+             prompt: de,
              // dapAn chỉ ghi dạng chia mà câu cần; việc "gõ dạng gốc cũng đúng"
              // nằm ở MỘT CHỖ DUY NHẤT là checkTyped, không rải ra từng dạng bài.
              answer: ans, dapAn: [ans], hint: ans.length, first: ans[0] };
@@ -1252,7 +1252,7 @@ function checkTyped(input, item) {
   if (nhan.includes(a)) return true;
 
   // ============================================================
-  // DẠNG CHIA KHÔNG TÍNH LÀ SAI  (PG chốt 26/08/2026)
+  // CHẤM BÀI CHỈ CÓ HAI LUẬT  (PG chốt 27/08/2026)
   // ============================================================
   // ⚠️ ĐẢO LẠI luật chốt 21/08. Lần trước đòi gõ ĐÚNG dạng chia mà câu đang cần:
   // chỗ trống cần "attacked" mà em gõ "attack" là chấm SAI. PG nay chốt lại:
@@ -1271,20 +1271,21 @@ function checkTyped(input, item) {
   //   từ chối: corner ✗ corn · cover ✗ cove · adapt ✗ adopt · adapt ✗ adapter
   //            can't ✗ cant · teacher ✗ teach
   //
-  // Sáu cặp "từ chối" ở trên chính là những từ khác hẳn nghĩa mà bản code CŨ HƠN
-  // NỮA từng chấm là đúng. Đừng nới thêm quá chỗ này.
+  // ⚠️ VÀ CHỈ THÊM ĐÚNG MỘT THỨ: TỪ GỐC.
   //
-  // ⚠️ SO VỚI TỪ GỐC, KHÔNG SO VỚI ĐÁP ÁN.
-  // Đáp án của câu điền từ là dạng ĐÃ CHIA nằm trong câu ("attacked"). Hỏi "attack
-  // có phải dạng chia của attacked không" là hỏi ngược, và muốn trả lời được thì
-  // phải đoán ngược từ dạng chia về từ gốc — đúng cái lối đã cho "hoped" khớp với
-  // "hop". Nay hỏi xuôi: dạng em gõ có nằm trong các dạng hợp lệ của TỪ ĐANG HỌC
-  // không, theo đúng từ loại của nghĩa đang hỏi (item.pos).
+  // Máy KHÔNG tự chia đuôi để đoán xem em gõ thế có đúng không nữa. Mọi cách đoán
+  // đều đã đẻ ra từ khác hẳn nghĩa: "hop" ra "hoped", "belief" ra "believes",
+  // "take" ra "taked". Đoán khéo tới đâu cũng vẫn là đoán.
   //
-  // item.alt là cả nhóm đồng nghĩa — mỗi từ trong nhóm cũng là một từ gốc, nên
-  // cũng được chia theo cùng từ loại đó.
-  const goc = [item.term, ...(item.alt || [])].filter(Boolean);
-  return goc.some(g => wordsMatch(a, chuanChinhTa(g), item.pos));
+  // PG soạn câu thì đã bọc sẵn dạng chính xác trong `**...**`, và dạng đó nằm ở
+  // item.dapAn rồi — nên nó đã được nhận ở dòng `nhan.includes(a)` bên trên. Việc
+  // duy nhất còn thiếu là cho em gõ TỪ GỐC: câu cần "attacked" mà em gõ "attack"
+  // thì vẫn tính đúng, vì đây là bài học TỪ VỰNG chứ không phải bài chia động từ.
+  //
+  // ⚠️ Chỉ thêm ĐÚNG item.term. Nhóm đồng nghĩa (item.alt) đã nằm sẵn trong item.dapAn
+  // rồi — chúng là chữ THẦY/CÔ GÕ RA, tức là luật 2. Máy không biết "từ gốc" của một
+  // từ đồng nghĩa là gì và cũng không được phép đoán.
+  return chuanChinhTa(item.term) === a;
 }
 
 function buildMatchingItems(pool, mode) {
@@ -4273,21 +4274,19 @@ function nhieuCungDang(w, allWords, dang) {
 // luật "f → ves" chỉ đúng với knife/wife/leaf… và những từ đó đã nằm sẵn trong
 // bảng IRREG_N. Sinh bừa "believes" là nhận một từ khác hẳn nghĩa.
 //
-// ⚠️ Đổi lại: từ nào thầy/cô CHƯA điền từ loại thì em phải gõ đúng từ gốc. Đây là
-// đánh đổi PG đã chốt — thà bắt gõ đúng còn hơn nhận một từ khác nghĩa.
+// ⚠️ CHỖ NÀY CHỈ PHỤC VỤ PHÍA THẦY/CÔ (PG chốt 27/08/2026).
+// Nó trả lời câu "chữ **adapted** thầy vừa dán là của từ nào trong kho?" — một GỢI Ý,
+// và thầy/cô nhìn thấy kết quả rồi sửa được ngay tại chỗ. Đoán hụt thì hiện "chưa gắn
+// được — chọn từ ở ô bên", chỉ tốn một cú bấm.
+//
+// ⚠️ CHẤM BÀI CỦA EM KHÔNG ĐI QUA ĐÂY NỮA. Ở đó đoán sai là em bị chấm sai mà không
+// ai biết, nên chỗ đó chỉ còn hai luật cứng: từ gốc, và đúng chữ trong `**...**` mà
+// thầy/cô đã soạn. Xem checkTyped.
 
 // Gom mọi từ loại của một từ. Từ đa nghĩa như "attack" vừa là danh từ vừa là động
 // từ, nên nhận CẢ "attacks" (số nhiều) lẫn "attacked" (quá khứ) đều đúng.
 function posCuaTu(w) {
   return ((w && w.word_senses) || []).map(se => se && se.part_of_speech).filter(Boolean).join(" ");
-}
-// Từ loại áp cho MỘT câu hỏi. Câu gắn vào một nghĩa cụ thể thì lấy đúng từ loại
-// của nghĩa ấy — câu của nghĩa "attack (n)" thì "attacked" không phải đáp án đúng.
-// Câu cũ chưa gắn nghĩa (sense_id rỗng) thì đành lấy gộp mọi nghĩa của từ: rộng
-// hơn một chút, nhưng vẫn chặt hơn hẳn bản cũ vốn không nhìn từ loại bao giờ.
-function posCuaCauHoi(w, q) {
-  const se = q && q.sense_id && (w.word_senses || []).find(x => x.id === q.sense_id);
-  return se ? (se.part_of_speech || "") : posCuaTu(w);
 }
 // Một ô "từ loại" có thể ghi "verb", "v", "v.", thậm chí "noun/verb". Tách ra rồi
 // quy về mã ngắn bằng chuanPos — đừng đòi thầy/cô gõ đúng một chữ duy nhất.

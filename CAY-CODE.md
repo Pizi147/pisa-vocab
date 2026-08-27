@@ -147,7 +147,8 @@ Chỗ hay phải sửa:
 | Việc | Tìm chữ |
 |---|---|
 | Chấm câu tự gõ (phải đúng chính tả) | `checkTyped` |
-| **Dạng chia nào được chấp nhận — đòi biết TỪ LOẠI** | `inflectForms` · `wordsMatch` · `posCuaTu` · `posCuaCauHoi` |
+| **Chấm bài: đúng HAI luật, máy không tự chia đuôi** | `checkTyped` |
+| Gắn câu thầy dán vào đúng từ (chỉ phía thầy/cô) | `inflectForms` · `wordsMatch` · `posCuaTu` |
 | Chấm cả nhóm đồng nghĩa | `item.alt` trong `checkTyped` |
 | Bỏ qua = trả lời sai | `submitAnswer` · `laTraLoiThat` |
 | Nối từ nhiều vòng | `submitMatchingGroup` |
@@ -357,7 +358,7 @@ Trong `kiem-thu.js`:
 | Từ đã thi xong bậc 5 mà bảng vẫn ghi "quá hạn 40 ngày" | `js/engine3.js` | `overdueDays` · `denHanRoi` · `cotSrs` |
 | Ô "Đã học hôm nay" đếm cả em chỉ bấm một câu | `admin.html` | `studiedToday` → `laNgayCoHoc` |
 | "hoped" bị gắn nhầm vào từ "hop" | `js/engine3.js` | `inflectForms` (`_isCVC`, `_soAmTiet`) · `wordsMatch` |
-| Em gõ "taked" / "studys" / "paniced" mà vẫn cho đúng | `js/engine3.js` | `inflectForms` — nay đòi **từ loại**, xem `posCuaTu` · `posCuaCauHoi` |
+| Em gõ "taked" / "studys" / "paniced" mà vẫn cho đúng | `js/engine3.js` | `checkTyped` — chỉ HAI luật: từ gốc, và đúng chữ trong `**...**` |
 | Biểu đồ vẽ như thật trong khi đọc chưa đủ | `js/engine3.js` | `activitySeries` → `duDuLieu` · `loiDoc` · `loiNgan` |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |
