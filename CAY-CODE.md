@@ -178,6 +178,7 @@ màn hình không thấy gì lạ.
 | Cửa vào bài tập nhắc "học đủ rồi" | `startMode` (chỉ MỘT mốc, dùng `_tuMoiTuan`) |
 | Mục ôn xong chưa — MỘT nguồn duy nhất | `trangThaiMucOn` |
 | Xong HẲN (hiện dấu, chuyển mục, thưởng) | `xongBatBuoc` |
+| ⚠️ Chuỗi ngày học dùng luật RỘNG HƠN, đừng nhầm | `duChoChuoi` → `xongFlowBatBuoc` |
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
 | Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |

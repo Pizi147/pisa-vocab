@@ -3637,8 +3637,14 @@ function duChoChuoi(k, bk, status)  { return trangThaiMucOn(k, bk, status).duLuo
 // bộ mới mà không hề vào Ôn tập. Chuỗi vì thế không nói lên điều gì, mà phần game
 // sau này lại định thưởng theo nó.
 //
-// Nay một ngày chỉ được tính khi CẢ BA mục đều xongBatBuoc() — cùng đúng cái luật
-// mà giao diện đang dùng, không có luật riêng nào nữa.
+// Nay một ngày được tính khi CẢ BA mục đều ĐỦ LƯỢT — hàm duChoChuoi(), gọi qua
+// xongFlowBatBuoc(). Đây là luật RỘNG HƠN "xong hẳn" (xongBatBuoc): mục quá hạn chỉ
+// cần một lượt là đủ giữ chuỗi, không đòi phải đúng hết.
+//
+// ⚠️ Chú thích cũ ở đây ghi "cả ba mục đều xongBatBuoc()" — SAI, và sai suốt từ lúc
+// tách hai hàm. Code ngay bên dưới vẫn luôn dùng duChoChuoi. Hai con số trả lời hai
+// câu hỏi khác nhau, đừng gộp: xongBatBuoc = "được khen, được chuyển mục";
+// duChoChuoi = "đủ để không đứt chuỗi".
 //
 // ⚠️ KHÔNG tính: flashcard, học bộ mới, câu lẻ, lượt chơi game.
 const NGAY_DOI_LUAT_CHUOI = "2026-08-18";

@@ -4610,6 +4610,129 @@ HARD.unref && HARD.unref();
   });
 
   // ============================================================
+  // NÚT "THỬ LẠI" PHẢI NHỚ ĐÚNG VIỆC CỦA NÓ  (PG báo 27/08/2026)
+  // ============================================================
+  // Băng cảnh báo nằm lại trên màn hình sau khi em đã đi chỗ khác. Nút Thử lại trên
+  // đó mà đọc "đang xem gì" LÚC BẤM thì nó làm sai việc: ghi tên từ của buổi cũ vào
+  // buổi mới, hoặc đắp dấu của thẻ A lên thẻ B.
+  await check("thẻ ghi nhớ: mở LƯỢT MỚI hoặc tải lại trang KHÔNG cộng thêm lần nào", async () => {
+    // Kho chỉ giữ MỘT dấu cho mỗi từ (upsert), và mức nhớ đọc dấu đó như một công tắc
+    // bật/tắt — nên dù em học lại bao nhiêu lượt, 5% cũng chỉ cộng đúng một lần.
+    // Phép thử này canh cho điều đó vẫn đúng khi bảng `marks` trong máy bị xoá sạch
+    // (mở lượt mới, hoặc tải lại trang).
+    const truoc = DB.flashcard_marks.length;
+    const r = await S.win.eval(`(async function(){
+      fc.marks = {};
+      const a = fc.order[0];
+      fc.index = 0; fc.flipped = false; fcFlip();                 // lượt 1
+      for (let i = 0; i < 2000 && !fc.marks[a]; i++) await new Promise(r => setTimeout(r, 5));
+      fc.marks = {};                                             // lượt mới / tải lại trang
+      fc.flipped = false; fcFlip();
+      for (let i = 0; i < 2000 && !fc.marks[a]; i++) await new Promise(r => setTimeout(r, 5));
+      return JSON.stringify({ a });
+    })()`);
+    const a = JSON.parse(r).a;
+    const dong = DB.flashcard_marks.filter(m => m.word_id === a && m.student_id === "s1");
+    DB.flashcard_marks.length = truoc;
+    return dong.length <= 1 ? true : `kho có ${dong.length} dấu cho một từ — em được cộng nhiều lần`;
+  });
+
+  await check("thẻ ghi nhớ: lật nhanh A rồi B phải ghi nhận ĐỦ CẢ HAI", async () => {
+    // ⚠️ Một cờ true/false dùng chung cho mọi thẻ là: A đang lưu nên B thấy "đang bận"
+    // rồi quay ra ngay — B không bao giờ được ghi, mà không có dấu hiệu gì cả.
+    const truoc = DB.flashcard_marks.length;
+    const r = await S.win.eval(`(async function(){
+      fc.marks = {};
+      const a = fc.order[0], b = fc.order[1];
+      if (!b) return JSON.stringify({ boQua: "dữ liệu giả chỉ có một thẻ" });
+      fc.index = 0; fc.flipped = false; fcFlip();      // lật A
+      fc.index = 1; fc.flipped = false; fcFlip();      // lật B ngay, không chờ A xong
+      for (let i = 0; i < 2000 && !(fc.marks[a] && fc.marks[b]); i++)
+        await new Promise(r => setTimeout(r, 5));
+      return JSON.stringify({ a, b, dauA: fc.marks[a] || null, dauB: fc.marks[b] || null });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.boQua) return true;
+    if (!o.dauA) return "thẻ A không được ghi nhận";
+    if (!o.dauB) return "thẻ B bị nuốt mất — một khoá chung cho mọi thẻ";
+    for (const w of [o.a, o.b])
+      if (!DB.flashcard_marks.some(m => m.word_id === w && m.student_id === "s1"))
+        return "kho không có dòng cho từ " + w;
+    DB.flashcard_marks.length = truoc;
+    return true;
+  });
+
+  await check("thẻ ghi nhớ: A lưu lỗi, chuyển sang B rồi Thử lại thì lưu ĐÚNG A", async () => {
+    const truoc = DB.flashcard_marks.length;
+    const cu = LOI_GHI.flashcard_marks;
+    LOI_GHI.flashcard_marks = { message: "mạng chập chờn" };
+    let o;
+    try {
+      const r = await S.win.eval(`(async function(){
+        fc.marks = {};
+        const a = fc.order[0], b = fc.order[1];
+        if (!b) return JSON.stringify({ boQua: 1 });
+        fc.index = 0; fc.flipped = false; fcFlip();     // lật A → sẽ lỗi
+        for (let i = 0; i < 2000; i++) {
+          if (document.querySelector('[data-cb="fc-daxem"]')) break;
+          await new Promise(r => setTimeout(r, 5));
+        }
+        return JSON.stringify({ a, b, coBang: !!document.querySelector('[data-cb="fc-daxem"]') });
+      })()`);
+      o = JSON.parse(r);
+      if (o.boQua) return true;
+      if (!o.coBang) return "lưu lỗi mà không hiện băng cảnh báo";
+    } finally {
+      if (cu === undefined) delete LOI_GHI.flashcard_marks; else LOI_GHI.flashcard_marks = cu;
+    }
+    // mạng ổn lại; em đã chuyển sang thẻ B rồi mới bấm Thử lại
+    const r2 = await S.win.eval(`(async function(){
+      fc.index = 1; fc.flipped = false; renderFlashcard();
+      document.querySelector('[data-cb="fc-daxem"] button').click();
+      for (let i = 0; i < 2000 && !fc.marks[${JSON.stringify(o.a)}]; i++)
+        await new Promise(r => setTimeout(r, 5));
+      return JSON.stringify({ dauA: fc.marks[${JSON.stringify(o.a)}] || null,
+                              dauB: fc.marks[${JSON.stringify(o.b)}] || null });
+    })()`);
+    const k = JSON.parse(r2);
+    const coA = DB.flashcard_marks.some(m => m.word_id === o.a && m.student_id === "s1");
+    const coB = DB.flashcard_marks.some(m => m.word_id === o.b && m.student_id === "s1");
+    DB.flashcard_marks.length = truoc;
+    await S.win.eval(`xoaCanhBao("fc-daxem")`);
+    if (!coA || !k.dauA) return "Thử lại KHÔNG lưu thẻ A — việc hỏng vẫn còn nguyên đó";
+    if (coB || k.dauB) return "Thử lại lưu nhầm sang thẻ B, thẻ em đang xem lúc bấm";
+    return true;
+  });
+
+  await check("thẻ ghi nhớ: chuyển thẻ mà chưa lưu được VỊ TRÍ thì phải nói ra", async () => {
+    // ⚠️ Bản cũ nuốt lỗi. Em lật tới thẻ 30 rồi tắt máy, hôm sau mở lại thấy quay về
+    // thẻ 5 mà không hiểu vì sao — công xem 25 thẻ biến mất, im lặng.
+    const cu = LOI_GHI.study_sessions;
+    LOI_GHI.study_sessions = { message: "rớt sóng", chi: "update" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        fc.index = 0;
+        fcNav(1);
+        for (let i = 0; i < 2000; i++) {
+          if (document.querySelector('[data-cb="fc-vitri"]')) break;
+          await new Promise(r => setTimeout(r, 5));
+        }
+        const bang = document.querySelector('[data-cb="fc-vitri"]');
+        return JSON.stringify({ coBang: !!bang, coThuLai: !!(bang && bang.querySelector("button")),
+                                conThe: !!document.getElementById("fc-card") });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.coBang) return "lưu vị trí hỏng mà im lặng — em sẽ bị quay về thẻ cũ";
+      if (!o.coThuLai) return "không có nút Thử lại";
+      if (!o.conThe) return "chặn luôn không cho em xem thẻ nữa";
+      return true;
+    } finally {
+      if (cu === undefined) delete LOI_GHI.study_sessions; else LOI_GHI.study_sessions = cu;
+      await S.win.eval(`xoaCanhBao("fc-vitri")`);
+    }
+  });
+
+  // ============================================================
   // MỖI THAO TÁC ĐƯỢC ĐỌC KHO BAO NHIÊU LƯỢT  (PG báo chậm 27/08/2026)
   // ============================================================
   // PG: "bấm vào flashcard phải đợi hơn 5s mới mở lên". Mỗi lượt đi mạng từ điện
@@ -5052,6 +5175,62 @@ HARD.unref && HARD.unref();
       } finally { delete LOI_GHI.study_sessions; await donCauHong(); }
     });
   }
+
+  await check("câu hỏng: đổi buổi rồi mới bấm Thử lại → KHÔNG đụng vào buổi mới", async () => {
+    // ⚠️ Băng cảnh báo nằm lại trên màn hình sau khi em thoát ra và mở buổi khác.
+    // Bản cũ đọc curSession LÚC BẤM: ghi tên từ của buổi CŨ vào buổi MỚI, rồi đẩy
+    // buổi MỚI nhảy một câu mà em chưa hề trả lời.
+    const ngayX = ngayThu(Date.now());
+    DB.study_sessions = DB.study_sessions.filter(x => x.id !== "ssCu" && x.id !== "ssMoi");
+    DB.study_sessions.push(
+      { id: "ssCu", student_id: "s1", kind: "daily_review", mode: "od1", round_no: 1,
+        status: "in_progress", session_date: ngayX, created_at: new Date().toISOString(),
+        question_order: [{}, {}, {}], current_index: 0, state: { bucket: "od1" } },
+      { id: "ssMoi", student_id: "s1", kind: "daily_review", mode: "today", round_no: 1,
+        status: "in_progress", session_date: ngayX, created_at: new Date().toISOString(),
+        question_order: [{}, {}, {}], current_index: 0, state: { bucket: "today" } });
+    LOI_GHI.study_sessions = { message: "mạng chập chờn", chi: "update" };
+    try {
+      const r1 = await S.win.eval(`(async function(){
+        switchView("session");
+        const hong = { kind:"cloze_mc", word_id:"wCu", term:"declare", prompt:"x ___ y" };
+        const tot  = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
+                       options:["declare","deny","delay","depart"], correct:0 };
+        curSession = { id:"ssCu", question_order:[hong, tot, tot], current_index:0,
+                       mode:"od1", kind:"daily_review", round_no:1, state:{ bucket:"od1" } };
+        renderQuestion();
+        for (let i = 0; i < 2000; i++) {
+          if (document.querySelector('[data-cb="cau-hong-luu"]')) break;
+          await new Promise(r => setTimeout(r, 5));
+        }
+        return JSON.stringify({ coBang: !!document.querySelector('[data-cb="cau-hong-luu"]') });
+      })()`);
+      if (!JSON.parse(r1).coBang) return "chưa dựng được cảnh hỏng để mà thử lại";
+      delete LOI_GHI.study_sessions;                 // mạng ổn lại
+      // em thoát ra, mở BUỔI KHÁC, rồi mới bấm Thử lại trên băng cũ
+      const r2 = await S.win.eval(`(async function(){
+        const tot = { kind:"cloze_mc", word_id:"wm", term:"declare", prompt:"a ___ b",
+                      options:["declare","deny","delay","depart"], correct:0 };
+        curSession = { id:"ssMoi", question_order:[tot, tot, tot], current_index:0,
+                       mode:"today", kind:"daily_review", round_no:1, state:{ bucket:"today" } };
+        const nut = document.querySelector('[data-cb="cau-hong-luu"] button');
+        if (nut) nut.click();
+        await new Promise(r => setTimeout(r, 60));
+        return JSON.stringify({ viTriMay: curSession.current_index });
+      })()`);
+      const o2 = JSON.parse(r2);
+      const moi = DB.study_sessions.find(x => x.id === "ssMoi");
+      if (o2.viTriMay !== 0) return `buổi MỚI tự nhảy sang câu ${o2.viTriMay} vì nút của buổi cũ`;
+      if ((moi.current_index || 0) !== 0) return "kho đẩy vị trí buổi MỚI vì nút của buổi cũ";
+      if ((moi.state?.thieu_noi_dung || []).some(t => t.id === "wCu"))
+        return "ghi từ hỏng của buổi CŨ vào buổi MỚI";
+      return true;
+    } finally {
+      delete LOI_GHI.study_sessions;
+      DB.study_sessions = DB.study_sessions.filter(x => x.id !== "ssCu" && x.id !== "ssMoi");
+      await S.win.eval(`xoaCanhBao("cau-hong-luu"); xoaCanhBao("cau-hong");`);
+    }
+  });
 
   // ---- HỌC XONG BỘ THÌ ĐỪNG CÒN QUÁT "QUÁ HẠN" ----
   check("học xong bộ rồi thì KHÔNG còn nhãn quá hạn", () => {
