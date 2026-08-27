@@ -2429,7 +2429,7 @@
       const week = addDaysStr(-6);
       // Đọc phân trang: Supabase cắt cứng 1000 dòng mỗi lần gọi — phải lấy tới
       // hết, nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
-      const [cls, sts, asg, sets, srs, atts, fods] = await Promise.all([
+      const [cls, sts, asg, sets, srs, atts] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*").order("id")),
@@ -2437,14 +2437,16 @@
         cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
         cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id")),
-        // Lượt ĐẦU NGÀY theo từng từ — cần để tính mức nhớ rồi áp ngưỡng mềm 75%.
-        // ⚠️ Phải giữ ĐÚNG bộ cột như chỗ dùng khoá "fod:all" ở tab Tiến độ, nếu
-        // không chỗ nào chạy trước sẽ đầu độc bộ đệm của chỗ kia (xem phép thử
-        // "cùng một khoá bộ đệm thì PHẢI lấy cùng bộ cột").
-        cachedFetchAll("fod:all", () => sb.from("question_attempts")
-          .select("student_id,word_id,result")
-          .eq("is_first_of_day", true).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
-          .order("answered_at", { ascending: false }).order("id"))
+        // ⚠️ ĐÃ BỎ "fod:all" KHỎI ĐÂY (27/08/2026) — truy vấn NẶNG NHẤT cả trang.
+        //
+        // Nó từng cần để tính mức nhớ rồi áp ngưỡng mềm 75%. Nhưng ô "đã thuộc" của
+        // thầy/cô đã chuyển sang chuẩn CHẶT (bậc 5, xem nhomTuChoGiaoVien ngay dưới),
+        // mà chuẩn chặt chỉ đọc srs_states — không cần một dòng lượt trả lời nào.
+        // Từ lúc đó tab này vẫn tải về hàng chục nghìn dòng rồi VỨT ĐI không dùng:
+        // bảng fodTheoTu dựng xong không ai đọc. PG bấm vào "Lớp & Học sinh" là ngồi
+        // chờ đúng cái không dùng tới.
+        //
+        // Tab Tiến độ vẫn dùng "fod:all" thật (nó cần ngưỡng mềm) — đừng bỏ ở đó.
       ]);
       classes = cls || []; students = sts || [];
       // Các ô chọn này nằm trong POP-UP nên có thể chưa tồn tại — pop-up tự đổ
@@ -2459,11 +2461,6 @@
       const stat = {};
       const G = id => stat[id] = stat[id] || { learned: 0, mastered: 0, due: 0, od: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
-      const fodTheoTu = {};
-      (fods || []).forEach(a => {
-        const k = a.student_id + "|" + a.word_id;
-        (fodTheoTu[k] = fodTheoTu[k] || []).push(a.result === "correct");
-      });
       (srs || []).forEach(s => {
         const g = G(s.student_id);
         if (laDaRetire(s)) { g.retired++; return; }

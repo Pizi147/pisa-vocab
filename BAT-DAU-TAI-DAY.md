@@ -1946,6 +1946,46 @@ web ghi `normal`). Đó chỉ là **chỗ chứa** — mọi giá trị, cũ l�
 Giữ nguyên, không đổi: flashcard **không** cập nhật lịch ôn, **không** tính vào mốc 10
 câu "Có học", **không** cấp chuỗi ngày học.
 
+### 6a-3duodetricies. WEB CHẬM VÌ ĐỌC THỪA, KHÔNG PHẢI VÌ ĐỌC NHIỀU (PG báo 27/08/2026)
+
+PG: *"bấm vào flashcard phải đợi hơn 5s mới mở lên"*, và cả ba tab của trang thầy/cô
+đều **rất chậm**. Mỗi lượt đi mạng từ điện thoại ở Việt Nam mất vài trăm mili giây, nên
+**số lượt đọc chính là số giây em ngồi nhìn màn hình trắng.** Đếm thử ra thế này:
+
+| Thao tác | Trước | Sau |
+|---|---|---|
+| Chọn dạng bài | **11 lượt** | 3 |
+| Mở flashcard (ngay sau khi mở bộ) | **6 lượt** | 2 |
+| Vào bài tập (ngay sau khi mở bộ) | 4 lượt | 0 |
+| Thẻ ghi nhớ | 3 lượt | 2 |
+| Lớp & Học sinh | 7 lượt, **có cái nặng nhất** | 6, bỏ hẳn cái nặng nhất |
+
+**Ba nguyên nhân, đều là làm việc thừa chứ không phải làm nhiều việc:**
+
+1. **Một câu ĐẾM cho mỗi dạng bài.** `getModeStatuses` bắn bảy câu `count` riêng cho
+   bảy dạng, `getFlashcardStatuses` bắn hai. Nay đọc đúng một cột `mode` của những lượt
+   đã xong rồi tự đếm dưới máy — vẫn chính xác tuyệt đối (`fetchAllStrict` lật hết
+   trang, không cắt cụt), mà chỉ tốn một lượt.
+
+2. **Đọc lại nguyên bộ từ ở mỗi màn.** Em mở bộ → xem flashcard → vào bài tập là ba màn
+   nối nhau trong vài giây, mà mỗi màn gọi `loadSetBundle` đọc lại đúng bốn bảng ấy từ
+   đầu. Nay có `nhoTam` — nhớ cả **lời hứa đang chạy dở**, nên hai màn hỏi cùng lúc cũng
+   dùng chung một lượt đi mạng. An toàn vì nằm chung `_qCache`: mọi lệnh ghi đều gọi
+   `bustQueryCache()` (xem `wrapWrites` trong `common.js`), em vừa trả lời một câu là
+   đệm sạch ngay.
+
+3. ⚠️ **Tab "Lớp & Học sinh" tải truy vấn nặng nhất cả trang rồi VỨT ĐI.** `fod:all` —
+   mọi lượt đầu ngày của mọi em trong 150 ngày — được tải về, dựng thành bảng
+   `fodTheoTu`, rồi **không ai đọc bảng đó**. Nó từng cần để áp ngưỡng mềm 75%, nhưng ô
+   "đã thuộc" của thầy/cô đã chuyển sang chuẩn chặt (bậc 5) vốn chỉ đọc `srs_states`.
+   Lần đổi đó quên gỡ truy vấn đi kèm. PG bấm vào tab là ngồi chờ đúng cái không dùng tới.
+   (Tab **Tiến độ** vẫn dùng `fod:all` thật — nó cần ngưỡng mềm. Đừng bỏ ở đó.)
+
+**Bài học:** chỗ chậm không nằm ở chỗ ai cũng nhìn. Hai trong ba nguyên nhân là **rác
+còn lại sau một lần đổi luật** — đổi cách tính rồi quên gỡ thứ chỉ phục vụ cách tính cũ.
+Nên có bảy phép thử đếm thẳng **số lượt đọc kho cho từng thao tác**, ngưỡng đặt **sát
+số thật**: nới rộng cho dễ thở thì thêm một lượt thừa vẫn lọt, và phép thử thành vô dụng.
+
 ### 6a-4. Ảnh chụp mục ôn khi em học bài tập trước
 
 Em chưa xong phần ôn, bấm **"Vẫn học bài tập"**, rồi làm trúng một từ đang đến hạn.

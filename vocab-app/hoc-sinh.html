@@ -2115,7 +2115,10 @@
         fc.marks[wid] = "normal";
         xoaCanhBao("fc-daxem");
         renderFlashcard();
-        toast("Đã ghi nhận — mức nhớ của từ này +5% 🎉");
+        // ⚠️ KHÔNG báo "+5%" (PG chốt 27/08/2026). Em lật cả chục thẻ một lượt, mỗi
+        // thẻ một lời khen là mười lần bị chắn ngang giữa lúc đang xem. Việc cộng
+        // vẫn diễn ra y hệt, chỉ là làm lặng lẽ. Số hiện ở nhãn "đã xem N/n" và ở
+        // mức nhớ của từ bên trang Tiến độ — muốn biết thì nhìn ở đó.
       } catch (e) {
         bangCanhBao("fc-daxem",
           "Em vẫn xem thẻ được, nhưng máy CHƯA ghi nhận từ này (chưa cộng 5%). "

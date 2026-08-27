@@ -300,6 +300,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Cần tự xử lý phần đọc hụt | `fetchAllCo` |
 | Danh sách mã dài (URL dễ quá dài) | `docTheoLo` · `chiaLo` |
 | Đệm 25 giây, xoá ngay khi có lệnh ghi | `cachedFetchAll` |
+| Nhớ tạm kết quả của MỘT việc đọc (không chỉ một câu) | `nhoTam` — dùng cho `loadSetBundle` |
 | Bản cũ nuốt lỗi — **cố tình để nổ** | `fetchAll` |
 
 **Ngày giờ (`common.js`)** — cả web tính theo **giờ Việt Nam (UTC+7 cố định)**:
@@ -408,6 +409,8 @@ Trong `kiem-thu.js`:
 | Tab cũ kéo em về thẻ cũ, hoặc buổi đã xong bị mở lại | `js/engine3.js` | `ghiTienDoPhien` |
 | Em bấm mãi mà câu hỏng không qua được | `hoc-sinh.html` | `boQuaCauHong` — kho chưa ghi được thì đứng yên, có nút Thử lại |
 | Lật thẻ mà không thấy cộng 5% | `hoc-sinh.html` | `ghiDaXemThe` — chỉ khen sau khi kho nhận |
+| Mở flashcard / bài tập phải chờ mấy giây | `js/engine3.js` | `nhoTam` (đệm bộ từ) · `getModeStatuses` · `getFlashcardStatuses` |
+| Trang thầy/cô mở tab nào cũng chậm | `admin.html` | `loadClasses` · `loadOverview` — xem khoá `att:30` · `fod:all` |
 | Em vẫn thấy bản cũ sau khi deploy | `service-worker.js` | `CACHE` |
 
 ---
