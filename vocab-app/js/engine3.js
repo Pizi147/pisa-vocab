@@ -1162,7 +1162,7 @@ function buildChoiceItem(w, mode, allWords) {
     const bo = dungBoPhuongAn(c.answer, nhieu, capMode);
     if (!bo) return null;
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
-             prompt, options: bo.options, correct: bo.correct };
+             pos: posCuaCauHoi(w, q), prompt, options: bo.options, correct: bo.correct };
   }
 
   // Điền từ TỰ GÕ — dùng CHUNG kho câu với cloze_mc, chỉ khác là không cho phương án.
@@ -1179,7 +1179,7 @@ function buildChoiceItem(w, mode, allWords) {
     const de = cheChoTrong(sentence, ans);
     if (!de) return null;                 // không che được → đề sẽ lộ đáp án
     return { word_id: w.id, term: w.term, kind: mode, question_id: q.id, sense_id: q.sense_id || null,
-             prompt: de,
+             pos: posCuaCauHoi(w, q), prompt: de,
              // dapAn chỉ ghi dạng chia mà câu cần; việc "gõ dạng gốc cũng đúng"
              // nằm ở MỘT CHỖ DUY NHẤT là checkTyped, không rải ra từng dạng bài.
              answer: ans, dapAn: [ans], hint: ans.length, first: ans[0] };
@@ -1273,7 +1273,18 @@ function checkTyped(input, item) {
   //
   // Sáu cặp "từ chối" ở trên chính là những từ khác hẳn nghĩa mà bản code CŨ HƠN
   // NỮA từng chấm là đúng. Đừng nới thêm quá chỗ này.
-  return nhan.some(x => wordsMatch(a, x));
+  //
+  // ⚠️ SO VỚI TỪ GỐC, KHÔNG SO VỚI ĐÁP ÁN.
+  // Đáp án của câu điền từ là dạng ĐÃ CHIA nằm trong câu ("attacked"). Hỏi "attack
+  // có phải dạng chia của attacked không" là hỏi ngược, và muốn trả lời được thì
+  // phải đoán ngược từ dạng chia về từ gốc — đúng cái lối đã cho "hoped" khớp với
+  // "hop". Nay hỏi xuôi: dạng em gõ có nằm trong các dạng hợp lệ của TỪ ĐANG HỌC
+  // không, theo đúng từ loại của nghĩa đang hỏi (item.pos).
+  //
+  // item.alt là cả nhóm đồng nghĩa — mỗi từ trong nhóm cũng là một từ gốc, nên
+  // cũng được chia theo cùng từ loại đó.
+  const goc = [item.term, ...(item.alt || [])].filter(Boolean);
+  return goc.some(g => wordsMatch(a, chuanChinhTa(g), item.pos));
 }
 
 function buildMatchingItems(pool, mode) {
@@ -3460,6 +3471,9 @@ async function layNgayRanh(studentId, tuNgay) {
     .eq("student_id", studentId).eq("kind", "visit").gte("session_date", tuNgay).order("session_date"));
   const tap = new Set((kq.rows || []).map(r => String(r.session_date).slice(0, 10)));
   tap.duDuLieu = kq.complete;
+  // ⚠️ Mang theo CẢ LỖI, không chỉ cờ đủ/thiếu. Chỗ vẽ cần nói được HỎNG VÌ GÌ,
+  // không thì màn hình chỉ ghi "chưa tải đủ" và không ai biết phải làm gì tiếp.
+  tap.loiDoc = kq.complete ? null : (kq.error || null);
   return tap;
 }
 
@@ -3787,6 +3801,7 @@ async function layNgayXongFlow(studentId, tuNgay) {
     .eq("student_id", studentId).eq("kind", "flow").gte("session_date", tuNgay).order("session_date"));
   const tap = new Set((kq.rows || []).map(r => String(r.session_date).slice(0, 10)));
   tap.duDuLieu = kq.complete;
+  tap.loiDoc = kq.complete ? null : (kq.error || null);
   return tap;
 }
 
@@ -4186,12 +4201,19 @@ const _themS = w =>
   /(s|x|z|ch|sh)$/.test(w) ? w + "es"
   : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies"
   : /o$/.test(w) ? w + "es" : w + "s";
+// Động từ kết thúc bằng phụ âm + "ic" chèn thêm "k" trước đuôi: panic → panicked,
+// picnic → picnicked, mimic → mimicked. Không có chữ "k" thì "paniced" đọc thành
+// /pəˈnaɪst/ — tiếng Anh thêm "k" đúng để giữ âm /k/. Luật này KHÔNG có ngoại lệ
+// đáng kể, nên viết thẳng thành luật thay vì nhét vào bảng bất quy tắc.
+const _laDuoiIC = w => /[^aeiou]ic$/.test(w);
 const _themEd = w =>
-  /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ied"
+  _laDuoiIC(w) ? w + "ked"
+  : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ied"
   : w.endsWith("e") ? w + "d"
   : _isCVC(w) ? w + w.slice(-1) + "ed" : w + "ed";
 const _themIng = w =>
-  w.endsWith("ie") ? w.slice(0, -2) + "ying"
+  _laDuoiIC(w) ? w + "king"
+  : w.endsWith("ie") ? w.slice(0, -2) + "ying"
   : (w.endsWith("e") && !/(ee|oe|ye)$/.test(w)) ? w.slice(0, -1) + "ing"
   : _isCVC(w) ? w + w.slice(-1) + "ing" : w + "ing";
 
@@ -4230,97 +4252,109 @@ function nhieuCungDang(w, allWords, dang) {
           ...khac.filter(x => !laDongTu(x)).map(x => x.term)].slice(0, LAY);
 }
 
-function inflectForms(word) {
-  const w = String(word).toLowerCase().trim();
-  const set = new Set([w]);
-  const add = x => x && set.add(x);
-  if (IRREG_V[w]) IRREG_V[w].forEach(add);
-  for (const [base, forms] of Object.entries(IRREG_V)) if (forms.includes(w)) { add(base); forms.forEach(add); }
-  if (IRREG_N[w]) add(IRREG_N[w]);
-  for (const [sg, pl] of Object.entries(IRREG_N)) if (pl === w) add(sg);
-  const last = w.slice(-1);
-  // ============================================================
-  // MỘT ÂM TIẾT + CVC → CHỈ SINH DẠNG GẤP ĐÔI PHỤ ÂM
-  // ============================================================
-  // ⚠️ "hop" + "ed" ra "hoped". Nhưng "hoped" là quá khứ của "hope" — một TỪ KHÁC
-  // HẲN NGHĨA. Chuyện thật đã xảy ra: thầy/cô đánh dấu **hoped** trong câu ví dụ,
-  // kho từ không có "hope" nhưng có "hop", nên câu hỏi bị gắn nhầm sang "hop" mà
-  // không ai biết. Và ở bài gõ từ, em gõ "hoped" cho từ "hop" cũng được chấm ĐÚNG.
-  // Cùng cái bẫy: tap/tape · plan/plane · sit/site · pin/pine · rid/ride.
-  //
-  // Động từ một âm tiết kiểu này LUÔN gấp đôi phụ âm (hop→hopped, stop→stopped),
-  // nên bỏ hẳn dạng thường đi là không mất gì.
-  //
-  // Từ NHIỀU âm tiết thì vẫn sinh CẢ HAI như cũ ("prefer" → prefered + preferred):
-  // ở đó gấp đôi hay không là do TRỌNG ÂM, mà trọng âm thì đoán không nổi; bù lại
-  // bỏ một chữ cái của từ nhiều âm tiết hầu như không đẻ ra từ có thật nào.
-  const gapDoi = _isCVC(w) && _soAmTiet(w) === 1;
-  // +s / +es (danh từ số nhiều, động từ ngôi 3)
-  if (/(s|x|z|ch|sh)$/.test(w)) add(w + "es"); else add(w + "s");
-  if (/[^aeiou]y$/.test(w)) add(w.slice(0, -1) + "ies");
-  if (/o$/.test(w)) add(w + "es");
-  if (/f$/.test(w)) add(w.slice(0, -1) + "ves");
-  if (/fe$/.test(w)) add(w.slice(0, -2) + "ves");
-  // +ed (quá khứ / quá khứ phân từ có quy tắc)
-  if (w.endsWith("e")) add(w + "d"); else if (!gapDoi) add(w + "ed");
-  if (/[^aeiou]y$/.test(w)) add(w.slice(0, -1) + "ied");
-  if (_isCVC(w)) add(w + last + "ed");
-  // V-ing (thì tiếp diễn)
-  if (w.endsWith("ie")) add(w.slice(0, -2) + "ying");
-  else if (w.endsWith("e") && !w.endsWith("ee") && !w.endsWith("oe") && !w.endsWith("ye")) add(w.slice(0, -1) + "ing");
-  else if (!gapDoi) add(w + "ing");
-  if (_isCVC(w)) add(w + last + "ing");
-  // ⚠️ KHÔNG SINH DẠNG SO SÁNH (-er / -est) NỮA.
-  //
-  // Đuôi -er/-est chỉ đúng với TÍNH TỪ NGẮN, mà ở đây ta không biết loại từ. Sinh
-  // bừa thì "corn" đẻ ra "corner", "cove" đẻ ra "cover", "adapt" đẻ ra "adapter",
-  // "teach" đẻ ra "teacher" — toàn những TỪ VỰNG KHÁC HẲN NGHĨA. Hậu quả thật:
-  // thầy/cô đánh dấu **corner** trong một câu, kho từ không có "corner" nhưng có
-  // "corn", và câu hỏi đó bị gắn nhầm sang "corn" mà không ai biết.
-  //
-  // Đánh đổi đã cân nhắc: câu ví dụ có dạng so sánh ("bigger") sẽ không tự gán
-  // được từ, thầy/cô chọn tay ở ô bên cạnh — mất một cú bấm. Còn gán nhầm thì
-  // hỏng nội dung âm thầm. Một cú bấm rẻ hơn nhiều.
+// ============================================================
+// CHỈ HAI LUẬT, VÀ PHẢI BIẾT TỪ LOẠI  (PG chốt 27/08/2026)
+// ============================================================
+// Trước đây máy sinh MỌI đuôi có thể nghĩ ra cho mọi từ, bất kể từ đó là danh từ
+// hay động từ. Hậu quả thật, em gõ vào đều được chấm ĐÚNG:
+//   taked (take) · studyed · studys (study) · paniced (panic) · gos (go)
+//   believes (cho từ "belief" — đó là dạng của "believe", một từ khác hẳn)
+// Và ngược lại "panicked" — dạng đúng duy nhất của "panic" — bị chấm SAI.
+//
+// Nay đúng hai luật, không hơn:
+//   1. Từ gốc thì luôn đúng.
+//   2. ĐỘNG TỪ  → thêm các dạng chia hợp lệ (s/es · ed · ing · bất quy tắc).
+//      DANH TỪ  → thêm dạng số nhiều hợp lệ.
+//      Tính từ / trạng từ → KHÔNG sinh đuôi nào (so sánh hơn/nhất đã bỏ từ trước,
+//      xem §6a-3vicies: "corn" đẻ ra "corner" là một từ khác hẳn).
+//      Không biết từ loại → CHỈ từ gốc.
+//
+// ⚠️ Vì sao phải biết từ loại: "belief" là danh từ nên số nhiều là "beliefs";
+// luật "f → ves" chỉ đúng với knife/wife/leaf… và những từ đó đã nằm sẵn trong
+// bảng IRREG_N. Sinh bừa "believes" là nhận một từ khác hẳn nghĩa.
+//
+// ⚠️ Đổi lại: từ nào thầy/cô CHƯA điền từ loại thì em phải gõ đúng từ gốc. Đây là
+// đánh đổi PG đã chốt — thà bắt gõ đúng còn hơn nhận một từ khác nghĩa.
+
+// Gom mọi từ loại của một từ. Từ đa nghĩa như "attack" vừa là danh từ vừa là động
+// từ, nên nhận CẢ "attacks" (số nhiều) lẫn "attacked" (quá khứ) đều đúng.
+function posCuaTu(w) {
+  return ((w && w.word_senses) || []).map(se => se && se.part_of_speech).filter(Boolean).join(" ");
+}
+// Từ loại áp cho MỘT câu hỏi. Câu gắn vào một nghĩa cụ thể thì lấy đúng từ loại
+// của nghĩa ấy — câu của nghĩa "attack (n)" thì "attacked" không phải đáp án đúng.
+// Câu cũ chưa gắn nghĩa (sense_id rỗng) thì đành lấy gộp mọi nghĩa của từ: rộng
+// hơn một chút, nhưng vẫn chặt hơn hẳn bản cũ vốn không nhìn từ loại bao giờ.
+function posCuaCauHoi(w, q) {
+  const se = q && q.sense_id && (w.word_senses || []).find(x => x.id === q.sense_id);
+  return se ? (se.part_of_speech || "") : posCuaTu(w);
+}
+// Một ô "từ loại" có thể ghi "verb", "v", "v.", thậm chí "noun/verb". Tách ra rồi
+// quy về mã ngắn bằng chuanPos — đừng đòi thầy/cô gõ đúng một chữ duy nhất.
+function _cacPos(pos) {
+  const ra = new Set();
+  for (const m of String(pos || "").split(/[^A-Za-z]+/)) {
+    const p = chuanPos(m);
+    if (p) ra.add(p);
+  }
+  return ra;
+}
+// Các dạng "-ed" hợp lệ của một động từ có quy tắc.
+// ⚠️ Từ NHIỀU âm tiết nhận CẢ HAI (visit → visited · prefer → preferred): gấp đôi
+// phụ âm hay không là do TRỌNG ÂM, mà trọng âm thì đoán không nổi. Nhận dư một
+// dạng chỉ làm phép chấm dễ hơn một chút; nhận thiếu là chấm SAI một em gõ đúng —
+// hai cái hại đó không cùng cỡ. Từ MỘT âm tiết thì chắc chắn gấp đôi (hop→hopped),
+// nên chỉ nhận dạng gấp đôi, đúng luật đã chốt ở §6a-3vicies.
+function _dangEd(w) {
+  if (_laDuoiIC(w)) return [w + "ked"];
+  if (/[^aeiou]y$/.test(w)) return [w.slice(0, -1) + "ied"];
+  if (w.endsWith("e")) return [w + "d"];
+  if (_isCVC(w)) return _soAmTiet(w) === 1
+    ? [w + w.slice(-1) + "ed"] : [w + "ed", w + w.slice(-1) + "ed"];
+  return [w + "ed"];
+}
+function _dangIng(w) {
+  if (_laDuoiIC(w)) return [w + "king"];
+  if (w.endsWith("ie")) return [w.slice(0, -2) + "ying"];
+  if (w.endsWith("e") && !/(ee|oe|ye)$/.test(w)) return [w.slice(0, -1) + "ing"];
+  if (_isCVC(w)) return _soAmTiet(w) === 1
+    ? [w + w.slice(-1) + "ing"] : [w + "ing", w + w.slice(-1) + "ing"];
+  return [w + "ing"];
+}
+// Danh sách dạng được chấp nhận cho `word` khi nó mang từ loại `pos`.
+// Không truyền pos = không biết từ loại = chỉ từ gốc.
+function inflectForms(word, pos) {
+  const w = String(word || "").toLowerCase().trim();
+  const set = new Set();
+  if (!w) return set;
+  set.add(w);
+  const loai = _cacPos(pos);
+  if (loai.has("v")) {
+    set.add(_themS(w));
+    _dangIng(w).forEach(x => set.add(x));
+    // ⚠️ Động từ bất quy tắc thì KHÔNG nhận dạng "-ed" có quy tắc nữa: đó chính là
+    // chỗ "taked" lọt qua. Bảng IRREG_V đã ghi đủ took/taken.
+    if (IRREG_V[w]) IRREG_V[w].forEach(x => set.add(x));
+    else _dangEd(w).forEach(x => set.add(x));
+  }
+  if (loai.has("n")) {
+    // Số nhiều bất quy tắc thì CHỈ dạng bất quy tắc — "childs" không phải tiếng Anh.
+    if (IRREG_N[w]) set.add(IRREG_N[w]);
+    else set.add(_themS(w));
+  }
   return set;
 }
-function lemmaOf(word) {
-  const w = String(word).toLowerCase().trim();
-  for (const [base, forms] of Object.entries(IRREG_V)) if (forms.includes(w)) return base;
-  for (const [sg, pl] of Object.entries(IRREG_N)) if (pl === w) return sg;
-  if (w.length > 4) {
-    if (w.endsWith("ies")) return w.slice(0, -3) + "y";
-    if (w.endsWith("ied")) return w.slice(0, -3) + "y";
-    if (w.endsWith("ves")) return w.slice(0, -3) + "f";
-    if (w.endsWith("ing")) return w.slice(0, -3);
-    // ⚠️ Bỏ hai luật cắt "-est" và "-er" — cùng lý do đã ghi ở inflectForms:
-    // "corner" bị rút thành "corn", "cover" thành "cove". Đó là từ khác, không
-    // phải dạng chia.
-    if (w.endsWith("ed")) return w.slice(0, -2);
-    if (w.endsWith("es")) return w.slice(0, -2);
-    if (w.endsWith("s")) return w.slice(0, -1);
-  }
-  return w;
-}
-function wordsMatch(marked, term) {
-  const a = String(marked).toLowerCase().trim(), b = String(term).toLowerCase().trim();
+// `marked` có phải là một dạng hợp lệ của `term` (từ loại `pos`) không?
+// ⚠️ MỘT CHIỀU: term là từ gốc trong kho, marked là chữ em gõ hoặc chữ trong câu.
+// Bản cũ so cả hai chiều rồi còn "rút gọn về gốc" nữa, và chính hai lối đó đã cho
+// "hoped" khớp với "hop". Bỏ hẳn, chỉ còn đúng một lối đi.
+function wordsMatch(marked, term, pos) {
+  const a = String(marked || "").toLowerCase().trim();
+  const b = String(term || "").toLowerCase().trim();
   if (!a || !b) return false;
   if (a === b) return true;
-  if (inflectForms(b).has(a)) return true;   // a là dạng chia của term (phổ biến nhất)
-  if (inflectForms(a).has(b)) return true;   // đối xứng
-  // ⚠️ Rút gọn về gốc CHỈ được dùng khi CẢ HAI đều là DẠNG ĐÃ CHIA.
-  //
-  // lemmaOf chỉ cắt đuôi chứ không biết chữ "e" câm: nó rút "hoped" thành "hop".
-  // Bản cũ đem cái gốc đoán được ấy so thẳng với TỪ NGUYÊN BẢN "hop" nên hai từ
-  // khác hẳn nghĩa vẫn khớp. Đòi cả hai bên đều đã chia thì "hoped ≈ hopes" vẫn
-  // đúng (cùng là dạng của "hope"), còn "hoped ≈ hop" thì không.
-  //
-  // Dạng bất quy tắc (went ≈ go) KHÔNG đi qua đây: nó đã khớp ở hai dòng trên nhờ
-  // bảng IRREG_V.
-  const la = lemmaOf(a), lb = lemmaOf(b);
-  if (la === lb && la !== a && lb !== b) return true;
-  return false;
+  return inflectForms(b, pos).has(a);
 }
-
 // ============================================================
 // BIỂU ĐỒ SVG đơn giản (không cần thư viện ngoài)
 // ============================================================
@@ -4352,6 +4386,10 @@ async function activitySeries(studentIds, nDays) {
   const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
   // khác nhau, gộp lại không còn nghĩa gì) — lúc đó để rỗng.
+  // ⚠️ "KHÔNG ĐỌC" KHÁC HẲN "ĐỌC HỤT".
+  // Xem cả lớp thì web CỐ Ý không đọc ngày rảnh và dấu flow (mỗi em một kiểu, gộp
+  // lại không còn nghĩa). Đó không phải lỗi, nên không được làm biểu đồ lớp câm
+  // vĩnh viễn. Chỉ khi ĐÃ HỎI mà kho trả về thiếu mới là chưa đủ dữ liệu.
   const ranhSet = Array.isArray(studentIds) ? new Set() : await layNgayRanh(studentIds, days[0]);
   // Dấu "hôm nay xong phần ôn bắt buộc" — nguồn DUY NHẤT của chuỗi ngày học.
   // Cả lớp thì không lấy (mỗi em một kiểu), lúc đó để null để chỗ vẽ biết là
@@ -4363,10 +4401,18 @@ async function activitySeries(studentIds, nDays) {
     const d = localDateStr(new Date(a.answered_at));
     if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; }
   });
+  // ⚠️ CẢ BA NGUỒN phải đọc đủ thì con số mới nói được. Bản cũ chỉ soi hai nguồn
+  // đầu: dấu flow đọc hụt là chuỗi ngày học của em tụt xuống hoặc mất hẳn, mà biểu
+  // đồ vẫn vẽ như thật — em nhìn tưởng mình đứt chuỗi.
+  const loiNguon = [kqD.complete ? null : kqD.error,
+                    ranhSet.loiDoc, flowSet && flowSet.loiDoc].find(Boolean) || null;
+  const duBaNguon = kqD.complete
+    && ranhSet.duDuLieu !== false
+    && (!flowSet || flowSet.duDuLieu !== false);
   return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]),
            acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null),
-           duDuLieu: kqD.complete && ranhSet.duDuLieu !== false,
-           loiDoc: kqD.complete ? null : kqD.error,
+           duDuLieu: duBaNguon,
+           loiDoc: duBaNguon ? null : loiNguon,
            // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn
            ranh: days.map(d => ranhSet.has(d) && !cnt[d]),
            // flow[i] = hôm đó em LÀM XONG phần ôn bắt buộc. null = đang xem cả lớp,
@@ -4441,9 +4487,12 @@ async function drawActivity(elId, key) {
   // hoạt động nào" — PG nhìn vào tưởng em bỏ học cả tuần, trong khi em vẫn học
   // đều. Một biểu đồ SAI tệ hơn hẳn một biểu đồ chưa vẽ được.
   if (ser.duDuLieu === false) {
+    // Có NÚT THỬ LẠI. Trước đây chỉ có một dòng chữ, nên gặp lúc mạng chập chờn là
+    // phải tải lại cả trang mới xem được biểu đồ.
     el.innerHTML = actPills(elId, key) + actEmpty("📡",
-      "Chưa tải đủ dữ liệu nên chưa vẽ biểu đồ — vẽ thiếu sẽ nhìn như học ít đi. "
-      + (ser.loiDoc || ""));
+      "<b>Chưa xác định</b> — chưa tải đủ dữ liệu nên chưa vẽ được. Vẽ thiếu sẽ nhìn "
+      + "như em học ít đi. " + esc(loiNgan(ser.loiDoc))
+      + ` <button class="btn-sm" onclick="drawActivity('${elId}','${key}')">Thử lại</button>`);
     return;
   }
   if (!ser.count.some(c => c > 0)) {
@@ -4455,6 +4504,13 @@ async function drawActivity(elId, key) {
 }
 function actEmpty(ico, msg) {
   return `<div class="empty"><span class="e-ico">${ico}</span>${msg}</div>`;
+}
+// Lỗi đọc kho có thể là chuỗi, có thể là đối tượng {message}. Đưa thẳng đối tượng
+// ra màn hình thì em/PG chỉ thấy "[object Object]" — vô nghĩa và làm mất tin tưởng.
+function loiNgan(e) {
+  if (!e) return "";
+  const t = typeof e === "string" ? e : (e.message || e.details || e.hint || "");
+  return String(t).slice(0, 120);
 }
 function chartKpis(series, opts = {}) {
   const n = series.days.length;
@@ -4572,7 +4628,7 @@ function chartSvg(series, opts = {}) {
   // nói dối rằng em có làm bài; chỉ cần đủ để mắt thấy "hôm đó không phải ngày nghỉ".
   const dauRanh = (series.ranh || []).map((r, i) => !r ? "" :
     `<rect class="ch-ranh" x="${x(i) + bw * 0.28}" y="${padT + ih - 4}" width="${bw * 0.44}" height="4" rx="2">
-       <title>Hôm đó không có từ nào cần ôn — vẫn tính là ngày có học</title></rect>`).join("");
+       <title>Hôm đó không có từ nào cần ôn. KHÔNG tính là ngày có học, nhưng cũng không làm đứt chuỗi.</title></rect>`).join("");
   const barNums = wide ? series.count.map((c, i) => !c ? "" :
     `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 5}" text-anchor="middle">${c}</text>`).join("") : "";
 

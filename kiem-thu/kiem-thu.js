@@ -1352,13 +1352,13 @@ HARD.unref && HARD.unref();
     return r.cauLac === 1 && r.map.size === 1 ? true : `lạc: ${r.cauLac}, từ: ${r.map.size}`;
   });
   check("nhập khối: KHÔNG đánh dấu thì tự dò được dạng chia của từ", () => {
-    const r = A.win.eval(`cauTuDongTuBulk("Rebels attacked the base last night.", "attack")`);
+    const r = A.win.eval(`cauTuDongTuBulk("Rebels attacked the base last night.", "attack", "v")`);
     return r && r.answer === "attacked" ? true : JSON.stringify(r);
   });
   check("nhập khối: câu không chứa từ thì trả null chứ không khoét bừa", () =>
-    A.win.eval(`cauTuDongTuBulk("Nothing relevant here.", "attack")`) === null);
+    A.win.eval(`cauTuDongTuBulk("Nothing relevant here.", "attack", "v")`) === null);
   check("nhập khối: nhãn nghĩa (v) bị gỡ khỏi câu đem lưu", () => {
-    const r = A.win.eval(`cauTuDongTuBulk("The army will **attack**(v) at dawn.", "attack")`);
+    const r = A.win.eval(`cauTuDongTuBulk("The army will **attack**(v) at dawn.", "attack", "v")`);
     return r && r.sentence === "The army will attack at dawn." && r.answer === "attack"
       ? true : JSON.stringify(r);
   });
@@ -3232,8 +3232,8 @@ HARD.unref && HARD.unref();
   // vẫn lưu được, và từ đó em học `adapt` nhưng mọi câu đều hỏi `adopt`. Trả lời
   // theo câu thì bị chấm sai, trả lời theo từ mình học cũng sai. Không ai nhìn ra vì
   // hai từ trông gần giống nhau.
-  const thuDanhDau = (marked, term) =>
-    A.win.eval(`danhDauDungTu(${JSON.stringify(marked)}, ${JSON.stringify(term)})`);
+  const thuDanhDau = (marked, term, pos = "v") =>
+    A.win.eval(`danhDauDungTu(${JSON.stringify(marked)}, ${JSON.stringify(term)}, ${JSON.stringify(pos)})`);
   check("adapt / adopt là HAI TỪ KHÁC NHAU, không được coi là một", async () => {
     if (await thuDanhDau("adopt", "adapt")) return "adopt được coi là adapt — so khớp gần đúng, đúng thứ phải tránh";
     if (await thuDanhDau("adapt", "adopt")) return "adapt được coi là adopt";
@@ -3634,16 +3634,74 @@ HARD.unref && HARD.unref();
     } finally { RPC_BAT = cuBat; }
   });
 
-  await check("quản trị: hỏi phiên bản mà MẤT MẠNG thì chuông im, không báo bừa", async () => {
-    // Báo "kho thiếu file" lúc mạng chập chờn là đẩy PG đi dán lại migration một
-    // cách vô ích — và lần sau PG bỏ qua luôn lời nhắc thật.
+  await check("quản trị: hỏi phiên bản mà MẤT MẠNG thì nói 'không kiểm tra được', không kết luận", async () => {
+    // ⚠️ ĐỔI KỲ VỌNG 27/08/2026. Trước đây chuông IM hẳn — nhưng im thì PG tưởng kho
+    // đã đủ file. Nay nói đúng cái mình biết: không kiểm tra được, kèm nút thử lại.
+    // Điều KHÔNG được làm vẫn giữ nguyên: không kết luận là kho thiếu file, vì thế
+    // là đẩy PG đi dán lại migration vô ích rồi lần sau bỏ qua cả lời nhắc thật.
     const cuBat = RPC_BAT, cuVer = RPC_VER, cuLoi = RPC_LOI_VER;
     try {
       RPC_BAT = true; RPC_VER = 15;
       RPC_LOI_VER = { code: "500", message: "TypeError: Failed to fetch" };
       const m = await chuongKho();
-      return m.length ? "mạng hỏng mà lại báo kho thiếu file" : true;
+      if (m.length) return "mạng hỏng mà lại kết luận kho thiếu file";
+      const keys = JSON.parse(A.win.eval(`JSON.stringify(_notis.map(n => n.key))`));
+      if (!keys.includes("khokhonghoi")) return "im lặng luôn — PG tưởng kho đã đủ file";
+      const html = A.win.eval(`(_notis.find(n => n.key === "khokhonghoi") || {}).html || ""`);
+      if (!/Failed to fetch/.test(html)) return "không nói vì sao không kiểm tra được";
+      return true;
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; RPC_LOI_VER = cuLoi; }
+  });
+
+  // ============================================================
+  // CẢNH BÁO KHO THIẾU FILE KHÔNG ĐƯỢC PHÉP ẨN  (PG chốt 27/08/2026)
+  // ============================================================
+  // Mọi việc khác trong chuông đều ẩn vĩnh viễn được, và đúng là nên thế. Việc này
+  // thì không: ẩn đi là màn hình nói dối rằng mọi thứ ổn, trong khi kho đang lặng lẽ
+  // bỏ qua một phần kết quả học của TẤT CẢ các em.
+  await check("quản trị: bấm ✕ KHÔNG ẩn được cảnh báo kho thiếu file", async () => {
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 15;
+      await A.win.eval(`loadNotifications(true)`);
+      const r = A.win.eval(`(function(){
+        const i = _notis.findIndex(n => n.key === "khothieu");
+        if (i < 0) return "khong co muc khothieu";
+        notiDismiss(i);
+        return _notis.some(n => n.key === "khothieu") ? "CON" : "MAT";
+      })()`);
+      if (r !== "CON") return r === "MAT" ? "bấm ✕ là cảnh báo biến mất" : r;
+      // và lần tải sau vẫn phải còn — không được nhớ vào sổ đã ẩn
+      await A.win.eval(`loadNotifications(true)`);
+      const con = A.win.eval(`_notis.some(n => n.key === "khothieu")`);
+      if (!con) return "tải lại lần sau thì cảnh báo mất — sổ 'đã ẩn' vẫn nuốt nó";
+      // nút ✕ cũng không được vẽ ra, để PG khỏi bấm vào chỗ không có tác dụng
+      const coNut = A.win.eval(`(function(){
+        const i = _notis.findIndex(n => n.key === "khothieu");
+        const el = document.querySelectorAll("#bell-body .noti")[i];
+        return !!(el && el.querySelector(".n-x"));
+      })()`);
+      return coNut ? "vẫn vẽ nút ✕ dù bấm không có tác dụng" : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
+  await check("quản trị: 'Đã xử lý hết' cũng KHÔNG cuốn theo cảnh báo kho thiếu file", async () => {
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 15;
+      await A.win.eval(`loadNotifications(true)`);
+      const truoc = A.win.eval(`_notis.length`);
+      if (truoc < 2) return "dữ liệu giả không đủ việc để thử nút dọn hết";
+      A.win.eval(`markAllNotisDone()`);
+      if (!A.win.eval(`_notis.some(n => n.key === "khothieu")`))
+        return "một cú bấm 'Đã xử lý hết' làm biến mất chuyện kho thiếu file ngay tại chỗ";
+      // ⚠️ VÀ PHẢI CÒN Ở LẦN TẢI SAU. Giữ lại trên màn hình lúc này thôi thì chưa đủ:
+      // nếu nút đó đã ghi vào SỔ ĐÃ ẨN, mở lại trang là cảnh báo biến mất vĩnh viễn —
+      // đúng cái hại, chỉ chậm hơn vài phút.
+      await A.win.eval(`loadNotifications(true)`);
+      const con = A.win.eval(`_notis.some(n => n.key === "khothieu")`);
+      return con ? true : "mở lại trang là cảnh báo biến mất — nút 'Đã xử lý hết' đã ghi nó vào sổ đã ẩn";
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
   });
 
   await check("quản trị: máy KHÔNG được tự duyệt cho nghỉ từ em đang CHỜ DUYỆT", async () => {
@@ -3821,13 +3879,27 @@ HARD.unref && HARD.unref();
     const t = sd.getElementById("play-left").textContent;
     return /còn 3 lượt/i.test(t) ? true : `đang ghi: "${t}"`;
   });
-  // ⚠️ Trừ lượt nghe nay là chuyện BẤT ĐỒNG BỘ: chỉ trừ SAU KHI trình duyệt báo đã
-  // bắt đầu đọc. Bấm rồi soi ngay lập tức là soi lúc chưa có gì xảy ra.
+  // ============================================================
+  // CHỜ TỚI KHI CÓ, KHÔNG NGỦ ĐẾM GIỜ
+  // ============================================================
+  // Trừ lượt nghe là chuyện BẤT ĐỒNG BỘ: chỉ trừ SAU KHI trình duyệt báo đã bắt đầu
+  // đọc. Bản cũ ngủ một số giây cố định rồi mới soi. Ngủ ít thì soi lúc chưa có gì
+  // xảy ra (đỏ oan trên máy chậm); ngủ nhiều thì mỗi lần chạy tốn thêm mấy giây mà
+  // vẫn không chắc. Nay hỏi lại liên tục cho tới khi đúng, và chỉ bỏ cuộc ở hạn chót.
+  const choToiKhi = async (dieuKien, hanMs = 5000, moTa = "") => {
+    const het = Date.now() + hanMs;
+    while (Date.now() < het) {
+      if (dieuKien()) return true;
+      await new Promise(r => setTimeout(r, 5));
+    }
+    return moTa ? `quá ${hanMs}ms mà vẫn chưa: ${moTa}` : false;
+  };
+  const chuLuot = () => sd.getElementById("play-left").textContent;
   sd.getElementById("btn-play").click();
-  await new Promise(r => setTimeout(r, 30));
-  await check("học sinh: bấm loa 1 lần → còn 2 lượt", () =>
-    /còn 2 lượt/i.test(sd.getElementById("play-left").textContent)
-      ? true : `đang ghi: "${sd.getElementById("play-left").textContent}"`);
+  await check("học sinh: bấm loa 1 lần → còn 2 lượt", async () => {
+    const r = await choToiKhi(() => /còn 2 lượt/i.test(chuLuot()), 5000);
+    return r === true ? true : `đang ghi: "${chuLuot()}"`;
+  });
 
   await check("máy CHẶN TIẾNG: bấm loa không trừ lượt nào, và có lối ra bằng chữ", async () => {
     // ⚠️ CHUYỆN THẬT CỦA EM, nhất là trên iPhone.
@@ -3837,9 +3909,20 @@ HARD.unref && HARD.unref();
     const truoc = sd.getElementById("play-left").textContent;
     S.win._CHAN_TIENG = true;
     try {
+      // Bấm ba lần như em thật. Sau mỗi lần, CHỜ TỚI KHI màn hình nói ra kết quả —
+      // không ngủ theo mốc 1200ms trong speak(). Ngủ theo mốc đó là phép thử gắn
+      // chặt vào một con số của sản phẩm: đổi mốc là phép thử đỏ oan hoặc xanh giả.
       for (let i = 0; i < 3; i++) {
         sd.getElementById("btn-play").click();
-        await new Promise(r => setTimeout(r, 1400));   // quá mốc chờ 1200ms trong speak()
+        // ⚠️ CHỜ TỚI KHI XONG HẲN, không phải tới khi chữ đổi. Nút loa bị làm mờ ngay
+        // lúc bấm và chỉ sáng lại sau khi biết máy có kêu hay không — nên "nút sáng
+        // lại VÀ màn hình đã nói" mới đúng là lúc lượt bấm này kết thúc. Chỉ soi chữ
+        // thì lần bấm thứ hai thấy chữ của lần thứ nhất và tưởng xong ngay.
+        const r = await choToiKhi(
+          () => !sd.getElementById("btn-play").disabled
+                && /chưa trừ lượt/i.test(sd.getElementById("play-left").textContent),
+          8000);
+        if (r !== true) return "bấm loa xong mà màn hình không nói gì cả — em đứng chờ mãi";
       }
       const sau = sd.getElementById("play-left").textContent;
       if (/hết lượt nghe/i.test(sau))
@@ -3911,8 +3994,10 @@ HARD.unref && HARD.unref();
       ["teacher", "teach", false, "teach là từ khác loại"]
     ];
     const loi = [];
+    // Từ loại "noun verb" = rộng nhất, đúng như bảng cũ khi chưa biết từ loại.
+    // Việc "không biết từ loại thì chỉ nhận từ gốc" có phép thử riêng ngay dưới.
     for (const [dap, go, mong, ly] of bo) {
-      const r = S.win.eval(`checkTyped(${JSON.stringify(go)}, ${JSON.stringify({ answer: dap, term: dap, dapAn: [dap] })})`);
+      const r = S.win.eval(`checkTyped(${JSON.stringify(go)}, ${JSON.stringify({ answer: dap, term: dap, dapAn: [dap], pos: "noun verb" })})`);
       if (r !== mong) loi.push(`đáp án "${dap}" · em gõ "${go}" → ${r}, đúng ra ${mong} (${ly})`);
     }
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
@@ -4068,48 +4153,72 @@ HARD.unref && HARD.unref();
     // so sánh (-er/-est) cho MỌI từ, nên "corn" đẻ ra "corner", "cove" đẻ ra
     // "cover", "teach" đẻ ra "teacher". Kho từ không có "corner" mà có "corn" là
     // câu hỏi bị gắn nhầm sang "corn", âm thầm, không ai biết.
+    // ⚠️ Cột thứ ba là TỪ LOẠI của từ gốc. Từ 27/08/2026 máy phải biết từ loại mới
+    // dám sinh đuôi: danh từ chỉ được thêm số nhiều, động từ mới được chia thì.
     const bo = [
-      ["corn", "corner", false, "corner là từ khác hẳn nghĩa"],
-      ["cove", "cover",  false, "cover là từ khác hẳn nghĩa"],
-      ["adapt", "adapter", false, "adapter là từ khác"],
-      ["teach", "teacher", false, "teacher là danh từ riêng biệt"],
-      ["late", "later",  false, "later là từ khác"],
+      ["corn", "corner", "n", false, "corner là từ khác hẳn nghĩa"],
+      ["cove", "cover",  "n", false, "cover là từ khác hẳn nghĩa"],
+      ["adapt", "adapter", "v", false, "adapter là từ khác"],
+      ["teach", "teacher", "v", false, "teacher là danh từ riêng biệt"],
+      ["late", "later",  "adj", false, "later là từ khác"],
       // ...nhưng dạng chia THẬT của động từ/danh từ thì vẫn phải nhận
-      ["attack", "attacked", true, "quá khứ của chính từ đó"],
-      ["run", "running",   true, "hiện tại tiếp diễn"],
-      ["environment", "environments", true, "số nhiều"],
-      ["study", "studied", true, "quá khứ có đổi y → ied"],
+      ["attack", "attacked", "v", true, "quá khứ của chính từ đó"],
+      ["run", "running",   "v", true, "hiện tại tiếp diễn"],
+      ["environment", "environments", "n", true, "số nhiều"],
+      ["study", "studied", "v", true, "quá khứ có đổi y → ied"],
       // ---- BẪY "CHỮ E CÂM": bỏ chữ e đi là ra một TỪ KHÁC HẲN ----
       // ⚠️ Bốn cặp dưới đây từng khớp nhau. Nghĩa là: thầy/cô đánh dấu **hoped**
       // trong câu ví dụ, kho không có "hope" nhưng có "hop", câu bị gắn sang "hop";
       // và ở bài gõ từ, em gõ "hoped" cho từ "hop" cũng được chấm ĐÚNG.
-      ["hop",  "hoped",  false, "hoped là quá khứ của HOPE, không phải của hop"],
-      ["tap",  "taped",  false, "taped là quá khứ của TAPE (dán băng)"],
-      ["sit",  "sited",  false, "sited là quá khứ của SITE (đặt vị trí)"],
-      ["plan", "planed", false, "planed là quá khứ của PLANE (bào gỗ)"],
-      ["hop",  "hoping", false, "hoping là dạng ing của HOPE"],
+      ["hop",  "hoped",  "v", false, "hoped là quá khứ của HOPE, không phải của hop"],
+      ["tap",  "taped",  "v", false, "taped là quá khứ của TAPE (dán băng)"],
+      ["sit",  "sited",  "v", false, "sited là quá khứ của SITE (đặt vị trí)"],
+      ["plan", "planed", "v", false, "planed là quá khứ của PLANE (bào gỗ)"],
+      ["hop",  "hoping", "v", false, "hoping là dạng ing của HOPE"],
       // ...và dạng chia THẬT của chính chúng vẫn phải nhận
-      ["hop",  "hopped",  true, "một âm tiết CVC thì gấp đôi phụ âm"],
-      ["hope", "hoped",   true, "hoped đúng là quá khứ của hope"],
-      ["tap",  "tapped",  true, "gấp đôi phụ âm"],
-      ["plan", "planned", true, "gấp đôi phụ âm"],
-      ["go",   "went",    true, "bất quy tắc, tra bảng chứ không cắt đuôi"],
-      ["hoped", "hopes",  true, "hai dạng chia của cùng một từ vẫn phải khớp nhau"],
+      ["hop",  "hopped",  "v", true, "một âm tiết CVC thì gấp đôi phụ âm"],
+      ["hope", "hoped",   "v", true, "hoped đúng là quá khứ của hope"],
+      ["tap",  "tapped",  "v", true, "gấp đôi phụ âm"],
+      ["plan", "planned", "v", true, "gấp đôi phụ âm"],
+      ["go",   "went",    "v", true, "bất quy tắc, tra bảng chứ không cắt đuôi"],
+      // ⚠️ ĐỔI KỲ VỌNG 27/08/2026. Trước đây "hoped" khớp "hopes" nhờ một lối
+      // "rút gọn về gốc" — chính lối đó cũng rút "hoped" thành "hop". Nay chỉ so
+      // với TỪ GỐC trong kho, và kho không bao giờ chứa "hoped" làm từ vựng.
+      ["hoped", "hopes", "v", false, "'hoped' không phải từ gốc trong kho, không so với nó"],
+      ["hope",  "hopes", "v", true,  "so với TỪ GỐC thì vẫn khớp như thường"],
       // Từ NHIỀU âm tiết vẫn giữ cả hai dạng: bỏ đi là mất "preferred", "visited"
-      ["prefer", "preferred", true, "nhiều âm tiết, trọng âm cuối → gấp đôi"],
-      ["visit",  "visited",   true, "nhiều âm tiết, KHÔNG gấp đôi"]
+      ["prefer", "preferred", "v", true, "nhiều âm tiết, trọng âm cuối → gấp đôi"],
+      ["visit",  "visited",   "v", true, "nhiều âm tiết, KHÔNG gấp đôi"],
+      // ---- BẢY LỖI PG BÁO 27/08/2026 ----
+      ["take",   "taked",     "v", false, "take bất quy tắc, không có dạng -ed có quy tắc"],
+      ["study",  "studyed",   "v", false, "y phải đổi thành ied"],
+      ["study",  "studys",    "v", false, "y phải đổi thành ies"],
+      ["panic",  "paniced",   "v", false, "đuôi -ic phải chèn k"],
+      ["panic",  "panicked",  "v", true,  "đây mới là dạng đúng, trước đây bị chấm SAI"],
+      ["go",     "gos",       "v", false, "ngôi ba của go là goes"],
+      ["belief", "believes",  "n", false, "believes là dạng của BELIEVE, một từ khác"],
+      ["belief", "beliefs",   "n", true,  "số nhiều đúng của belief"],
+      ["child",  "children",  "n", true,  "số nhiều bất quy tắc"],
+      ["child",  "childs",    "n", false, "childs không phải tiếng Anh"],
+      // ---- TỪ LOẠI QUYẾT ĐỊNH ĐƯỢC SINH ĐUÔI HAY KHÔNG ----
+      ["attack", "attacked",  "n", false, "nghĩa danh từ thì không có quá khứ"],
+      ["attack", "attacks",   "n", true,  "nghĩa danh từ thì có số nhiều"],
+      ["attack", "attacked",  "noun/verb", true, "từ vừa là danh từ vừa là động từ"],
+      ["big",    "bigger",    "adj", false, "tính từ KHÔNG tự sinh đuôi"],
+      ["adapt",  "adapted",   "",  false, "không biết từ loại → chỉ nhận từ gốc"],
+      ["adapt",  "adapt",     "",  true,  "từ gốc thì lúc nào cũng đúng"]
     ];
     const loi = [];
-    for (const [a, b, mong, ly] of bo) {
-      const r = S.win.eval(`wordsMatch(${JSON.stringify(b)}, ${JSON.stringify(a)})`);
-      if (r !== mong) loi.push(`"${b}" ↔ "${a}" → ${r}, đúng ra ${mong} (${ly})`);
+    for (const [a, b, pos, mong, ly] of bo) {
+      const r = S.win.eval(`wordsMatch(${JSON.stringify(b)}, ${JSON.stringify(a)}, ${JSON.stringify(pos)})`);
+      if (r !== mong) loi.push(`"${b}" ↔ "${a}" (${pos || "—"}) → ${r}, đúng ra ${mong} (${ly})`);
     }
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
   });
 
   check("bài gõ từ: nhóm đồng nghĩa vẫn nhận nhiều đáp án, nhưng phải đúng chính tả", () => {
     // Đây KHÔNG phải chấm dễ dãi: câu này thật sự có mấy đáp án đúng như nhau.
-    const it = { answer: "big", term: "big", alt: ["large", "huge"], dapAn: ["big", "large", "huge"] };
+    const it = { answer: "big", term: "big", alt: ["large", "huge"], dapAn: ["big", "large", "huge"], pos: "adj" };
     const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
     if (g("large") !== true || g("huge") !== true) return "gõ từ đồng nghĩa hợp lệ mà bị chấm sai";
     if (g("larg") === true || g("hug") === true) return "gõ thiếu chữ mà vẫn tính đúng";
@@ -7759,10 +7868,67 @@ HARD.unref && HARD.unref();
       const noi = el ? el.textContent : "";
       if (/Không có hoạt động nào/.test(noi))
         return "ghi 'không có hoạt động' trong khi thật ra là đọc hỏng";
-      if (!/Chưa tải/.test(noi))
+      if (!/Chưa xác định/.test(noi))
         return `vẽ biểu đồ như thể đọc đủ: "${noi.slice(0, 120)}"`;
+      // Phải có lối ra ngay tại chỗ. Không có nút thì gặp nhịp mạng chập chờn là
+      // PG phải tải lại cả trang mới xem được biểu đồ.
+      if (!el.querySelector("button[onclick*='drawActivity']"))
+        return "không có nút Thử lại — PG phải tải lại cả trang";
       return true;
     } finally { LOI_DOC.question_attempts = cu; }
+  });
+
+  // ============================================================
+  // BIỂU ĐỒ: BA NGUỒN, THIẾU NGUỒN NÀO CŨNG LÀ CHƯA ĐỦ  (PG chốt 27/08/2026)
+  // ============================================================
+  // Bản cũ chỉ soi hai nguồn: bảng câu trả lời và ngày rảnh. Dấu "xong phần ôn bắt
+  // buộc" đọc hụt thì cờ vẫn báo ĐỦ — biểu đồ vẽ ra như thật, còn chuỗi ngày học
+  // của em thì tụt xuống hoặc mất hẳn. Em nhìn tưởng mình đứt chuỗi vì một nhịp wifi.
+  await check("biểu đồ: dấu 'xong phần ôn' đọc hụt cũng phải coi là CHƯA ĐỦ", async () => {
+    const r = await S.win.eval(`(async function(){
+      const cu = layNgayXongFlow;
+      layNgayXongFlow = async () => {
+        const t = new Set(); t.duDuLieu = false; t.loiDoc = { message: "mang chap chon" }; return t;
+      };
+      try {
+        const ser = await activitySeries("hs1", 7);
+        return JSON.stringify({ du: ser.duDuLieu, loi: (ser.loiDoc || {}).message || ser.loiDoc || "" });
+      } finally { layNgayXongFlow = cu; }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.du !== false) return "đọc hụt dấu 'xong phần ôn' mà vẫn báo là đủ dữ liệu";
+    if (!/mang chap chon/.test(o.loi)) return `không giữ lại lỗi để nói cho PG biết: "${o.loi}"`;
+    return true;
+  });
+
+  await check("biểu đồ: NGÀY RẢNH đọc hụt cũng phải coi là CHƯA ĐỦ", async () => {
+    const r = await S.win.eval(`(async function(){
+      const cu = layNgayRanh;
+      layNgayRanh = async () => {
+        const t = new Set(); t.duDuLieu = false; t.loiDoc = { message: "ngay ranh hong" }; return t;
+      };
+      try {
+        const ser = await activitySeries("hs1", 7);
+        return JSON.stringify({ du: ser.duDuLieu, loi: (ser.loiDoc || {}).message || ser.loiDoc || "" });
+      } finally { layNgayRanh = cu; }
+    })()`);
+    const o = JSON.parse(r);
+    if (o.du !== false) return "đọc hụt ngày rảnh mà vẫn báo là đủ dữ liệu";
+    if (!/ngay ranh hong/.test(o.loi)) return `không giữ lại lỗi: "${o.loi}"`;
+    return true;
+  });
+
+  await check("biểu đồ CẢ LỚP vẫn vẽ được: không đọc KHÁC với đọc hụt", async () => {
+    // Xem cả lớp thì web CỐ Ý không hỏi ngày rảnh và dấu flow. Coi đó là "đọc hụt"
+    // là mọi biểu đồ lớp câm vĩnh viễn, dù chẳng có gì hỏng.
+    const r = await S.win.eval(`(async function(){
+      const ser = await activitySeries(["hs1"], 7);
+      return JSON.stringify({ du: ser.duDuLieu, flow: ser.flow });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.du !== true) return "biểu đồ cả lớp bị coi là chưa đủ dữ liệu dù không có lỗi nào";
+    if (o.flow !== null) return "xem cả lớp mà lại tự bịa ra dấu 'xong phần ôn'";
+    return true;
   });
 
   await check("rớt mạng KHÔNG được cắt chuỗi ngày học của em (PG chốt 21/08)", async () => {
@@ -8270,19 +8436,47 @@ HARD.unref && HARD.unref();
   });
 
   check("một câu làm lúc 01:00 giờ VN phải tính vào ĐÚNG ngày VN đó", () => {
-    // Máy chạy kiểm thử ở UTC: 01:00 ngày 19 giờ VN = 18:00 ngày 18 giờ UTC.
-    // Tính theo giờ máy thì câu này rơi vào ngày 18 — em học đêm bị mất một ngày
-    // chuỗi, còn lượt đầu ngày thì tính nhầm sang hôm trước.
-    const r = S.win.eval(`JSON.stringify({
-      vn: localDateStr(new Date("2026-08-18T18:00:00Z")),
-      may: (function(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")
-        +"-"+String(d.getDate()).padStart(2,"0"); })(new Date("2026-08-18T18:00:00Z"))
-    })`);
-    const o = JSON.parse(r);
-    if (o.vn !== "2026-08-19")
-      return `câu làm lúc 01:00 VN bị tính vào ngày ${o.vn}, đúng ra 2026-08-19`;
-    if (o.may === o.vn)
-      return "máy chạy kiểm thử đang ở múi giờ VN nên phép thử này không chứng minh được gì";
+    // Chuyện của em: em làm bài lúc 1 giờ sáng ngày 19. Tính theo giờ UTC thì câu đó
+    // rơi vào ngày 18 — em học đêm bị mất một ngày chuỗi, và lượt đầu ngày bị tính
+    // nhầm sang hôm trước.
+    //
+    // ⚠️ PHẢI XANH Ở MỌI MÚI GIỜ. Bản cũ so kết quả với ĐỒNG HỒ CỦA MÁY rồi báo đỏ
+    // khi hai cái trùng nhau — nghĩa là chạy trên máy của PG (đang ở giờ VN) là đỏ,
+    // dù code không sai gì. Nay so với giờ UTC lấy thẳng từ chuỗi ISO: đó là hằng
+    // số, không phụ thuộc máy nào cả.
+    const moc = [
+      // [thời điểm UTC, ngày UTC, ngày VN đúng]
+      ["2026-08-18T18:00:00Z", "2026-08-18", "2026-08-19"],  // 01:00 sáng ngày 19 giờ VN
+      ["2026-08-18T16:59:00Z", "2026-08-18", "2026-08-18"],  // 23:59 đêm ngày 18 giờ VN
+      ["2026-08-18T17:00:00Z", "2026-08-18", "2026-08-19"]   // đúng nửa đêm giờ VN
+    ];
+    for (const [iso, ngayUtc, ngayVn] of moc) {
+      const ra = S.win.eval(`localDateStr(new Date(${JSON.stringify(iso)}))`);
+      if (ra !== ngayVn) return `${iso} bị tính vào ngày ${ra}, đúng ra ${ngayVn} (giờ VN)`;
+      // và mốc đầu/cuối phải KHÁC ngày UTC, không thì phép thử chẳng chứng minh gì
+      if (ngayUtc !== ngayVn && ra === ngayUtc)
+        return `${iso} đang tính theo giờ UTC (${ngayUtc}) chứ không phải giờ VN`;
+    }
+    return true;
+  });
+
+  check("biểu đồ: chú thích NGÀY RẢNH nói đúng luật đã chốt", () => {
+    // ⚠️ Chữ này từng nói NGƯỢC với luật. §6a-3unvicies chốt: ngày rảnh KHÔNG phải
+    // ngày có học — ô "Ngày có học" trả lời "hôm đó em có ngồi làm bài không", và
+    // câu trả lời thật là không. Chỗ bảo vệ em nằm ở CHUỖI, không nằm ở ô đó.
+    // Chú thích ghi sai là dạy PG hiểu sai chính con số PG nhìn để tìm em im ắng.
+    const ser = { days: ["2026-08-17", "2026-08-18"], count: [0, 0], correct: [0, 0],
+                  acc: [null, null], ranh: [true, false], flow: [false, false], duDuLieu: true };
+    const html = S.win.eval(`chartBlock(${JSON.stringify(ser)}, { rangeLabel: "2 ngày" })`);
+    const m = String(html).match(/<title>([^<]*)<\/title>/);
+    if (!m) return "không còn chú thích nào cho ngày rảnh";
+    const chu = m[1];
+    if (/vẫn tính là ngày có học/i.test(chu))
+      return `chú thích nói ngược luật: "${chu}"`;
+    if (!/không tính là ngày có học/i.test(chu))
+      return `không nói rõ là KHÔNG tính vào ngày có học: "${chu}"`;
+    if (!/chuỗi/i.test(chu))
+      return `không nói rõ là vẫn giữ được chuỗi: "${chu}"`;
     return true;
   });
 
@@ -10176,15 +10370,15 @@ HARD.unref && HARD.unref();
       const cuBank = bankWords, cuInput = document.getElementById("bk-input").value;
       try {
         // (1) kho CHỈ có "hop" → phải nói KHÔNG TÌM THẤY, không được gắn bừa
-        bankWords = [{ id: "wHop", term: "hop", word_senses: [], questions: [] }];
+        bankWords = [{ id: "wHop", term: "hop", word_senses: [{ id: "sHop", part_of_speech: "v" }], questions: [] }];
         document.getElementById("bk-input").value = "She **hoped** for good news.";
         const ra1 = bankAnalyze();
         if (!ra1 || !ra1.length) return "khong phan tich duoc dong nao";
         if (ra1[0].status !== "not_found")
           return "van gan **hoped** vao tu '" + ((ra1[0].word || {}).term) + "'";
         // (2) có thêm "hope" → phải gắn ĐÚNG vào "hope"
-        bankWords = [{ id: "wHop", term: "hop", word_senses: [], questions: [] },
-                     { id: "wHope", term: "hope", word_senses: [], questions: [] }];
+        bankWords = [{ id: "wHop", term: "hop", word_senses: [{ id: "sHop", part_of_speech: "v" }], questions: [] },
+                     { id: "wHope", term: "hope", word_senses: [{ id: "sHope", part_of_speech: "v" }], questions: [] }];
         const ra2 = bankAnalyze();
         if (ra2[0].status !== "ok") return "co 'hope' trong kho ma khong gan duoc: " + ra2[0].status;
         if (ra2[0].word.term !== "hope") return "gan nham sang '" + ra2[0].word.term + "'";
@@ -10206,12 +10400,56 @@ HARD.unref && HARD.unref();
     // Luật của PG: em phải gõ ĐÚNG CHÍNH TẢ của chính từ đó, chỉ được miễn phần
     // đuôi chia (-ed, -ing, -s). "hoped" không phải đuôi chia của "hop" — nó là
     // một từ khác. Chấm đúng ở đây là dạy sai chính tả.
-    const it = { answer: "hop", term: "hop", alt: [], dapAn: ["hop"] };
+    const it = { answer: "hop", term: "hop", alt: [], dapAn: ["hop"], pos: "v" };
     const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
     if (g("hop") !== true) return "gõ đúng hẳn mà vẫn bị chấm sai";
     if (g("hopped") !== true) return "gõ dạng chia đúng của chính từ đó mà bị chấm sai";
     if (g("hoped") === true) return "gõ 'hoped' cho từ 'hop' mà vẫn được tính ĐÚNG";
     if (g("hoping") === true) return "gõ 'hoping' cho từ 'hop' mà vẫn được tính ĐÚNG";
+    return true;
+  });
+
+  // ============================================================
+  // BẢY LỖI CHẤM DẠNG TỪ — ĐO Ở ĐÚNG CHỖ EM GÕ  (PG báo 27/08/2026)
+  // ============================================================
+  // Đây là đường THẬT của em: gõ vào ô đáp án rồi bấm trả lời. Bảng wordsMatch ở
+  // trên đo cái máy nghĩ; mục này đo cái em nhận được.
+  await check("bài gõ từ: dạng chia BỊA RA phải bị chấm sai, dạng đúng phải được nhận", () => {
+    const go = (term, pos, x) => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${
+      JSON.stringify({ answer: term, term, alt: [], dapAn: [term] })
+        .replace(/}$/, `,"pos":${JSON.stringify(pos)}}`)})`);
+    const bo = [
+      // [từ đang học, từ loại, em gõ, mong đợi, chuyện của em]
+      ["take",   "v", "taked",    false, "em bịa quá khứ cho một động từ bất quy tắc"],
+      ["take",   "v", "took",     true,  "quá khứ đúng"],
+      ["take",   "v", "taking",   true,  "dạng ing đúng"],
+      ["study",  "v", "studyed",  false, "quên đổi y → ied"],
+      ["study",  "v", "studys",   false, "quên đổi y → ies"],
+      ["study",  "v", "studied",  true,  "quá khứ đúng"],
+      ["panic",  "v", "paniced",  false, "quên chèn k"],
+      ["panic",  "v", "panicked", true,  "dạng đúng — TRƯỚC ĐÂY BỊ CHẤM SAI"],
+      ["go",     "v", "gos",      false, "ngôi ba của go là goes"],
+      ["go",     "v", "goes",     true,  "ngôi ba đúng"],
+      ["belief", "n", "believes", false, "đó là dạng của BELIEVE, một từ khác hẳn"],
+      ["belief", "n", "beliefs",  true,  "số nhiều đúng"],
+      ["child",  "n", "children", true,  "số nhiều bất quy tắc"]
+    ];
+    const loi = [];
+    for (const [term, pos, x, mong, ly] of bo) {
+      const r = go(term, pos, x);
+      if (r !== mong) loi.push(`từ "${term}" · em gõ "${x}" → ${r}, đúng ra ${mong} (${ly})`);
+    }
+    return loi.length ? loi.slice(0, 3).join(" · ") : true;
+  });
+
+  await check("bài gõ từ: chưa điền từ loại thì CHỈ từ gốc mới đúng", () => {
+    // Đánh đổi PG chốt: thà bắt em gõ đúng từ gốc còn hơn nhận một từ khác nghĩa.
+    // Câu điền từ vẫn nhận đúng dạng mà CÂU đang cần, vì dạng đó nằm sẵn ở dapAn.
+    const it = { answer: "attacked", term: "attack", alt: [], dapAn: ["attacked"], pos: "" };
+    const g = x => S.win.eval(`checkTyped(${JSON.stringify(x)}, ${JSON.stringify(it)})`);
+    if (g("attacked") !== true) return "gõ đúng dạng câu đang cần mà bị chấm sai";
+    if (g("attack") !== true) return "gõ đúng TỪ GỐC mà bị chấm sai";
+    if (g("attacking") === true) return "chưa biết từ loại mà vẫn nhận dạng chia tự sinh";
     return true;
   });
 
@@ -10578,16 +10816,16 @@ HARD.unref && HARD.unref();
       === "Animals must **adapt** to survive." ? true
       : A.win.eval(`bocTuTrongCau("Animals must adapt to survive.", "adapt")`));
   check("dựng câu: nhận cả DẠNG CHIA của từ (adapted / adapts)", () => {
-    const a = A.win.eval(`bocTuTrongCau("The company adapted quickly.", "adapt")`);
-    const b = A.win.eval(`bocTuTrongCau("She adapts fast.", "adapt")`);
+    const a = A.win.eval(`bocTuTrongCau("The company adapted quickly.", "adapt", "v")`);
+    const b = A.win.eval(`bocTuTrongCau("She adapts fast.", "adapt", "v")`);
     if (a !== "The company **adapted** quickly.") return "quá khứ: " + a;
     if (b !== "She **adapts** fast.") return "ngôi 3: " + b;
     return true;
   });
   check("dựng câu: KHÔNG tìm thấy từ thì trả null, không đánh dấu bừa", () =>
-    A.win.eval(`bocTuTrongCau("Nothing relevant here.", "adapt")`) === null);
+    A.win.eval(`bocTuTrongCau("Nothing relevant here.", "adapt", "v")`) === null);
   check("dựng câu: chỉ bọc lần xuất hiện ĐẦU TIÊN (bankSave đòi đúng 1 từ)", () => {
-    const r = A.win.eval(`bocTuTrongCau("We adapt and then adapt again.", "adapt")`);
+    const r = A.win.eval(`bocTuTrongCau("We adapt and then adapt again.", "adapt", "v")`);
     return (r.match(/\*\*/g) || []).length === 2 ? true : "đánh dấu nhiều chỗ: " + r;
   });
   check("dựng câu: sinh xong KHÔNG tự lưu câu nào vào kho", async () => {

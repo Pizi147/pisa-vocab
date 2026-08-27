@@ -1141,7 +1141,18 @@
       localStorage.setItem(key, JSON.stringify(obj));
     }
     // mục đã ẩn chỉ hiện lại khi tình hình XẤU ĐI (số tăng) hoặc mốc hạn đổi
+    // ============================================================
+    // CÓ NHỮNG VIỆC KHÔNG ĐƯỢC PHÉP ẨN  (PG chốt 27/08/2026)
+    // ============================================================
+    // Chuông cho ẩn vĩnh viễn từng mục — đúng với hầu hết việc, vì đa số là "em này
+    // cần nhắc" và PG tự quyết. Nhưng "kho chưa chạy đủ file SQL" thì khác hẳn: ẩn
+    // nó đi là màn hình nói dối rằng mọi thứ ổn, trong khi kho đang lặng lẽ bỏ qua
+    // một phần kết quả học của TẤT CẢ các em. Đúng cái tai nạn V17 → V18.
+    // Việc này chỉ biến mất khi kho thật sự đã đủ file — không có nút nào tắt được.
+    const KHONG_AN_DUOC = new Set(["khothieu"]);
+    const laKhongAnDuoc = n => KHONG_AN_DUOC.has(String(n && n.key));
     function notiIsHidden(n) {
+      if (laKhongAnDuoc(n)) return false;
       const old = notiLoadStore(NOTI_STORE)[n.key];
       if (old === undefined) return false;
       return typeof n.sig === "number" ? n.sig <= old : n.sig === old;
@@ -1372,9 +1383,16 @@
         const { data: ver, error: eVer } = await sb.rpc("phien_ban_ghi_luot");
         const chuaCo = eVer && (eVer.code === "PGRST202"
           || /Could not find the function|does not exist/i.test(eVer.message || ""));
-        // ⚠️ Lỗi KHÁC (mất mạng, hết quyền) thì IM. Kêu "kho thiếu file" lúc đó là
-        // đẩy PG đi dán lại migration một cách vô ích, và lần sau PG bỏ qua chuông thật.
-        if (chuaCo || !eVer) {
+        // ⚠️ Lỗi KHÁC (mất mạng, hết quyền) KHÔNG được kết luận là kho thiếu file —
+        // đẩy PG đi dán lại migration một cách vô ích, và lần sau PG bỏ qua cả lời
+        // nhắc thật. Nhưng cũng KHÔNG được im: im thì PG tưởng kho đã đủ. Nói đúng
+        // cái mình biết: "không kiểm tra được", kèm nút thử lại.
+        if (eVer && !chuaCo) {
+          push(1, "📡", "khokhonghoi", 1,
+            `<b>Không kiểm tra được phiên bản kho.</b> ${esc(loiNgan(eVer))}
+             <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
+            null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
+        } else if (chuaCo || !eVer) {
           const kt = khoThieuFile(chuaCo ? null : ver);
           if (kt) push(2, "🧩", "khothieu", kt.can,
             `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
@@ -2300,7 +2318,7 @@
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
         <span class="n-txt">${n.html}${n.goLabel ? `<span class="n-go">→ ${esc(n.goLabel)}</span>` : ""}</span>
-        <button class="n-x" title="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">✕</button>
+        ${laKhongAnDuoc(n) ? "" : `<button class="n-x" title="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">✕</button>`}
         ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : ""}
       </div>`;
     }
@@ -2316,6 +2334,9 @@
     }
     function notiDismiss(i) {
       const n = _notis[i]; if (!n) return;
+      // Chặn cả ở đây chứ không chỉ giấu cái nút: bảng lệnh và phím tắt cũng gọi vào.
+      if (laKhongAnDuoc(n))
+        return toast("Việc này không ẩn được — nó tự hết khi kho đã chạy đủ file SQL.", true);
       const st = notiLoadStore(NOTI_STORE); st[n.key] = n.sig; notiSaveStore(NOTI_STORE, st);
       _notis = _notis.filter(x => x.key !== n.key);
       renderNotifications();
@@ -2324,11 +2345,16 @@
     function markAllNotisDone() {
       if (!_notis.length) return;
       const st = notiLoadStore(NOTI_STORE);
-      _notis.forEach(n => st[n.key] = n.sig);
+      // "Đã xử lý hết" cũng KHÔNG được cuốn theo việc không ẩn được — một cú bấm
+      // dọn bàn không thể làm biến mất chuyện kho đang thiếu file.
+      const an = _notis.filter(n => !laKhongAnDuoc(n));
+      an.forEach(n => st[n.key] = n.sig);
       notiSaveStore(NOTI_STORE, st);
-      const k = _notis.length; _notis = [];
+      const giuLai = _notis.filter(laKhongAnDuoc);
+      _notis = giuLai;
       renderNotifications();
-      toast(`Đã ẩn ${k} mục`);
+      toast(giuLai.length ? `Đã ẩn ${an.length} mục — còn ${giuLai.length} việc không ẩn được`
+                          : `Đã ẩn ${an.length} mục`);
     }
     function showDismissedNotis() {
       const hidden = _notisAll.filter(n => notiIsHidden(n));
@@ -4315,11 +4341,16 @@
     // Ưu tiên **đánh dấu** tay; không đánh dấu thì tự dò dạng chia của từ trong
     // câu (wordsMatch nhận ra attacked/attacking/attacks). Không thấy thì trả
     // null để nơi gọi bỏ câu đó lại chứ đừng khoét bừa một chữ nào đó.
-    function cauTuDongTuBulk(cau, term) {
+    // ⚠️ PHẢI BIẾT TỪ LOẠI của nghĩa đang dán câu. Không có nó thì chỉ tìm được
+    // đúng từ gốc trong câu — mà câu ví dụ thật hầu như luôn dùng dạng chia
+    // ("The army will **attack**" vs "They attacked at dawn"). Từ loại lấy ngay ở
+    // cột "từ loại" của chính dòng vừa dán, nên không phải đoán.
+    function cauTuDongTuBulk(cau, term, pos) {
       const m = cau.match(/\*\*(.+?)\*\*/);
       if (m) return { sentence: boNhanNghia(cau), answer: m[1] };
       const tok = cau.match(/[A-Za-z][A-Za-z'-]*/g) || [];
-      const hit = tok.find(x => x.toLowerCase() === term.toLowerCase()) || tok.find(x => wordsMatch(x, term));
+      const hit = tok.find(x => x.toLowerCase() === term.toLowerCase())
+               || tok.find(x => wordsMatch(x, term, pos));
       return hit ? { sentence: cau, answer: hit } : null;
     }
     function previewBulkImport() {
@@ -4331,7 +4362,7 @@
       // nhập xong mới báo thì từ đã vào cơ sở dữ liệu rồi, sửa lại rất phiền.
       let hong = 0;
       [...map.values()].forEach(w => w.senses.forEach(se =>
-        (se.cau || []).forEach(c => { if (!cauTuDongTuBulk(c, w.term)) hong++; })));
+        (se.cau || []).forEach(c => { if (!cauTuDongTuBulk(c, w.term, se.pos)) hong++; })));
       const tongCau = [...map.values()].reduce((s, w) => s + w.senses.reduce((n, se) => n + (se.cau || []).length, 0), 0);
       el.innerHTML = `
         <div class="card" style="margin-top:12px;background:var(--bg2)">
@@ -4348,7 +4379,7 @@
               <td>${esc(se.def)}</td><td class="muted">${esc(se.syn)}</td>
               <td class="muted" style="font-size:.85rem">${esc(se.ex)}</td>
               <td style="font-size:.85rem">${(se.cau || []).map(c => {
-                const q = cauTuDongTuBulk(c, w.term);
+                const q = cauTuDongTuBulk(c, w.term, se.pos);
                 return q ? `<div>${esc(q.sentence.replace(q.answer, "___"))}</div>`
                          : `<div style="color:var(--red)">✖ ${esc(c)}</div>`;
               }).join("") || `<span class="muted">—</span>`}</td></tr>`)).join("")}</tbody>
@@ -4494,7 +4525,7 @@
       items.forEach((it, i) => {
         if (kq.dong[i] && kq.dong[i].trangThai === "chua") return;
         (it.senses || []).forEach(se => (se.cau || []).forEach(c => {
-          const q = cauTuDongTuBulk(c, it.term);
+          const q = cauTuDongTuBulk(c, it.term, se.pos);
           if (q && it._id) qs.push({ word_id: it._id, sense_id: se._id || null, kind: "cloze_mc",
                                      content: { sentence: q.sentence, answer: q.answer, raw: c } });
         }));
@@ -5250,11 +5281,11 @@
       .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")     // mọi kiểu nháy đơn về '
       .replace(/[\u2010-\u2015\u2212]/g, "-")           // mọi kiểu gạch nối về -
       .replace(/\s+/g, " ").trim().toLowerCase();
-    function danhDauDungTu(marked, term) {
+    function danhDauDungTu(marked, term, pos) {
       const a = chuanTuSoSanh(marked), b = chuanTuSoSanh(term);
       if (!a || !b) return false;
       if (a === b) return true;
-      return wordsMatch(a, b);
+      return wordsMatch(a, b, pos);
     }
 
     async function saveEditQ(id) {
@@ -5265,7 +5296,7 @@
       const sentence = boNhanNghia(line);
       // ⚠️ TỪ ĐÁNH DẤU PHẢI ĐÚNG LÀ TỪ CỦA CÂU NÀY. Xem chú thích ở danhDauDungTu.
       const wCua = bankWords.find(x => (x.questions || []).some(q => q.id === id));
-      if (wCua && !danhDauDungTu(marks[0][1], wCua.term))
+      if (wCua && !danhDauDungTu(marks[0][1], wCua.term, posCuaTu(wCua)))
         return toast(`Câu này là của từ “${wCua.term}”, nhưng đang đánh dấu “${marks[0][1]}”. `
           + "Sửa lại cho khớp rồi lưu.", true);
       const { error } = await sb.from("questions").update({ kind, content: { sentence, answer: marks[0][1], raw: line } }).eq("id", id);
@@ -5310,7 +5341,7 @@
         const nhanPos = marks[0][3] || "";     // (v) (n) (adj)…
         const nhanSo  = marks[0][4] || "";     // #1 #2…
         // khớp chính xác trước, sau đó dùng bộ nhận diện dạng chia (wordsMatch)
-        let w = termMap.get(marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term));
+        let w = termMap.get(marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term, posCuaTu(x)));
         if (!w) { out.push({ line, sentence, marked, status: "not_found" }); continue; }
         if (existing.has(sentence.toLowerCase())) { out.push({ line, sentence, marked, word: w, status: "duplicate" }); continue; }
         out.push({ line, sentence, marked, word: w, status: "ok", kind,
@@ -5387,13 +5418,13 @@
     // Bọc từ đích trong câu bằng **...**. Trả null khi không tìm thấy — thà bỏ
     // qua còn hơn đưa thầy/cô một câu đánh dấu sai chỗ rồi phải dò lại từng dòng.
     // CHỈ bọc lần xuất hiện ĐẦU TIÊN vì bankSave đòi đúng một từ được đánh dấu.
-    function bocTuTrongCau(cau, term) {
+    function bocTuTrongCau(cau, term, pos) {
       let thay = null;
       const ra = cau.replace(/[A-Za-z][A-Za-z'-]*/g, t => {
         if (thay) return t;
         // wordsMatch (engine3.js) nhận cả dạng chia: adapted/adapting/adapts…
         const trung = t.toLowerCase() === term.toLowerCase()
-          || (typeof wordsMatch === "function" && wordsMatch(t, term));
+          || (typeof wordsMatch === "function" && wordsMatch(t, term, pos));
         if (!trung) return t;
         thay = t;
         return "**" + t + "**";
@@ -5420,7 +5451,7 @@
           const cau = (se.example_sentence || "").trim();
           if (!cau) return;
           if (daCo.has(cau.toLowerCase())) { trungKho++; return; }   // kho đã có câu này
-          const boc = bocTuTrongCau(cau, w.term);
+          const boc = bocTuTrongCau(cau, w.term, se.part_of_speech || "");
           if (!boc) { khongBoc.push(w.term); return; }
           const khoa = boc.toLowerCase();
           if (daDung.has(khoa)) return;            // hai nghĩa dùng chung một câu ví dụ
@@ -5920,11 +5951,11 @@
         const marked = marks[0][1];
         const sentence = boNhanNghia(line);
         let w = chosen ? bankWords.find(x => x.id === chosen)
-              : bankWords.find(x => x.term.toLowerCase() === marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term));
+              : bankWords.find(x => x.term.toLowerCase() === marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term, posCuaTu(x)));
         if (!w) { fail("❓ Chưa gán được từ — chọn từ ở ô bên"); continue; }
         // ⚠️ Chọn tay ở ô bên cũng phải khớp. Trước đây chỉ cần CHỌN là lưu tuốt:
         // chọn từ `adapt` rồi dán câu đánh dấu `**adopt**` là câu sai vào thẳng kho.
-        if (!danhDauDungTu(marked, w.term)) {
+        if (!danhDauDungTu(marked, w.term, posCuaTu(w))) {
           fail(`✖ Đánh dấu “${marked}” nhưng từ là “${w.term}”`); continue;
         }
         const khoaCau = w.id + "|" + chuoiKhoa(sentence);

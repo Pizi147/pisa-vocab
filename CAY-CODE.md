@@ -147,6 +147,7 @@ Chỗ hay phải sửa:
 | Việc | Tìm chữ |
 |---|---|
 | Chấm câu tự gõ (phải đúng chính tả) | `checkTyped` |
+| **Dạng chia nào được chấp nhận — đòi biết TỪ LOẠI** | `inflectForms` · `wordsMatch` · `posCuaTu` · `posCuaCauHoi` |
 | Chấm cả nhóm đồng nghĩa | `item.alt` trong `checkTyped` |
 | Bỏ qua = trả lời sai | `submitAnswer` · `laTraLoiThat` |
 | Nối từ nhiều vòng | `submitMatchingGroup` |
@@ -258,6 +259,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Việc | Tìm chữ |
 |---|---|
 | Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` · `notiIsHidden` |
+| Việc KHÔNG cho ẩn (kho thiếu file SQL) | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Trung tâm xử lý ngay tại Tổng quan | `TRUNG TÂM XỬ LÝ` |
 | Bảng từ bị đẩy lùi khỏi buổi ôn | `ov-tondong` · `tdBoQua` · `tdDuyetBo` |
 | 3 việc đáng làm nhất | `3 VIỆC ĐÁNG LÀM NHẤT` |
@@ -354,7 +356,10 @@ Trong `kiem-thu.js`:
 | Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (kho lưu được dấu từ V18) |
 | Từ đã thi xong bậc 5 mà bảng vẫn ghi "quá hạn 40 ngày" | `js/engine3.js` | `overdueDays` · `denHanRoi` · `cotSrs` |
 | Ô "Đã học hôm nay" đếm cả em chỉ bấm một câu | `admin.html` | `studiedToday` → `laNgayCoHoc` |
-| "hoped" bị gắn nhầm vào từ "hop" | `js/engine3.js` | `inflectForms` (`gapDoi`, `_soAmTiet`) · `wordsMatch` |
+| "hoped" bị gắn nhầm vào từ "hop" | `js/engine3.js` | `inflectForms` (`_isCVC`, `_soAmTiet`) · `wordsMatch` |
+| Em gõ "taked" / "studys" / "paniced" mà vẫn cho đúng | `js/engine3.js` | `inflectForms` — nay đòi **từ loại**, xem `posCuaTu` · `posCuaCauHoi` |
+| Biểu đồ vẽ như thật trong khi đọc chưa đủ | `js/engine3.js` | `activitySeries` → `duDuLieu` · `loiDoc` · `loiNgan` |
+| Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |
 | Thầy/cô bổ sung nội dung rồi mà em vẫn không vào học được | `hoc-sinh.html` + `js/engine3.js` | `chuaHoiCua`, `demConLai` |
 | Thống kê khoe "đã học" dù em chỉ bấm một câu | `js/engine3.js` | `laNgayCoHoc`, `MOC_CAU_CO_HOC` |
