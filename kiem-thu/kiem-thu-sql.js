@@ -801,6 +801,63 @@ try {
       ra.slice(-400));
 } catch (e) { bao("cài V18 xong thì file soi báo 'đã chạy V18'", false, e.stdout || e.message); }
 
+// ============================================================
+// V19 — CHỈ MỤC CHO NHỮNG CÂU ĐỌC NẶNG
+// ============================================================
+// ⚠️ Bộ MIGRATIONS ở đầu file là danh sách CỐ ĐỊNH, không tự quét thư mục. Thêm một
+// file .sql vào repo mà quên thêm mục ở đây thì file đó KHÔNG BAO GIỜ được chạy thử —
+// y hệt cái bẫy của V17: "xanh hết" mà kho thật thì không. Nên V19 được cài THẬT ở
+// đây rồi ĐỌC LẠI pg_indexes để xem chỉ mục có mặt thật không.
+const V19 = path.join(GOC, "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql");
+try {
+  psql(["-d", "pisa", "-q", "-f", V19]);
+  const ver19 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V19 cài được, và kho báo đúng bản 19", ver19 === "19", "trả về: " + ver19);
+
+  const coCm = ten => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from pg_indexes where indexname = '${ten}'`]).trim() === "1";
+  for (const [ten, viec] of [
+    ["idx_attempts_time", "lọc theo thời gian cho MỌI em (att:14 / att:30)"],
+    ["idx_attempts_fod_time", "lượt đầu ngày trong một khoảng thời gian (fod:all)"],
+    ["idx_attempts_correct_q", "những câu em đã làm đúng (att:correct)"],
+    ["idx_fcmarks_student_word", "dấu thẻ ghi nhớ theo (em, từ)"]
+  ]) bao(`V19: có chỉ mục ${ten} — ${viec}`, coCm(ten), "không thấy trong pg_indexes");
+
+  // Chạy lại lần nữa: migration phải dán lại được mà không hỏng.
+  psql(["-d", "pisa", "-q", "-f", V19]);
+  bao("V19 dán lại lần hai vẫn chạy được", true, "");
+
+  // ⚠️ ĐO THẬT: PostgreSQL có THỰC SỰ dùng chỉ mục không, hay vẫn quét cả bảng?
+  // Chỉ mục tồn tại mà bộ lập kế hoạch bỏ qua thì nó không giúp được gì.
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students(id, display_name, username, password_hash)
+      values ('19191919-1919-1919-1919-191919191919', 'Em V19', 'emv19', 'x')
+      on conflict (id) do nothing;
+    insert into vocab_sets(id, title) values ('19191919-0000-0000-0000-000000000001', 'Bo V19')
+      on conflict (id) do nothing;
+    insert into vocab_words(id, set_id, term)
+      values ('19191919-0000-0000-0000-0000000000a1', '19191919-0000-0000-0000-000000000001', 'speed')
+      on conflict (id) do nothing;
+    insert into question_attempts(student_id, word_id, exercise_kind, result, is_first_of_day, answered_at)
+      select '19191919-1919-1919-1919-191919191919', '19191919-0000-0000-0000-0000000000a1',
+             -- ⚠️ is_first_of_day = false cho tất cả: kho có ràng buộc CHỈ MỘT lượt
+             -- đầu ngày cho mỗi (em, từ, ngày) — cắm bừa là vi phạm ngay.
+             -- ⚠️ TRẢI RA GẦN MỘT NĂM, đừng dồn hết vào 14 ngày. Dồn hết thì cửa sổ
+             -- 14 ngày lấy về TOÀN BỘ bảng, và lúc đó quét cả bảng MỚI là đúng —
+             -- chỉ mục không giúp gì, phép thử đỏ oan. Kho thật của PG là mấy tháng
+             -- dữ liệu, cửa sổ 14 ngày chỉ là một lát mỏng.
+             'daily_review', 'correct', false, now() - (i || ' hours')::interval
+      from generate_series(1, 6000) i;
+    analyze question_attempts;`]);
+  const keHoach = psql(["-d", "pisa", "-t", "-A", "-c",
+    `explain select student_id, result, answered_at from question_attempts
+       where answered_at >= now() - interval '14 days'`]);
+  bao("V19: câu đọc theo thời gian KHÔNG còn quét cả bảng",
+      !/Seq Scan/i.test(keHoach), keHoach.replace(/\s+/g, " ").slice(0, 200));
+} catch (e) {
+  bao("V19 cài được, và kho báo đúng bản 19", false, String(e.stderr || e.stdout || e.message).slice(0, 300));
+}
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào

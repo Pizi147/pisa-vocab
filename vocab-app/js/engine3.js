@@ -55,8 +55,8 @@ let V3_CONFIG = null;
 // Nay: fetchAll giữ nguyên hành vi cũ (nhiều chỗ phụ dùng nó, hỏng thì hiện thiếu
 // một chút cũng không chết ai), nhưng thêm fetchAllStrict cho MỌI truy vấn quyết
 // định việc học. Strict thì NÉM LỖI — bắt chỗ gọi phải xử lý, không cho lờ đi.
-async function fetchAllStrict(build, pageSize = 1000) {
-  const kq = await fetchAllCo(build, pageSize);
+async function fetchAllStrict(build, pageSize = 1000, khoa = null) {
+  const kq = await fetchAllCo(build, pageSize, khoa);
   if (!kq.complete) throw new Error("Không tải được đầy đủ dữ liệu: " + (kq.error || "không rõ nguyên nhân"));
   return kq.rows;
 }
@@ -65,7 +65,27 @@ async function fetchAllStrict(build, pageSize = 1000) {
 // Trần an toàn cho một lượt đọc phân trang. Không phải giới hạn nghiệp vụ — chỉ
 // là chốt chặn để một truy vấn viết nhầm không kéo cả kho về và treo trình duyệt.
 const TRAN_DONG = 300000;
-async function fetchAllCo(build, pageSize = 1000) {
+// ============================================================
+// LẬT TRANG BẰNG MỐC, KHÔNG BẰNG "BỎ QUA N DÒNG"  (PG báo chậm 27/08/2026)
+// ============================================================
+// ⚠️ ĐÂY LÀ GỐC RỄ CỦA CHUYỆN "MỌI THỨ MẤT 30 GIÂY".
+//
+// .range(30000, 30999) không phải là "nhảy thẳng tới dòng 30000". PostgreSQL vẫn
+// phải DUYỆT rồi VỨT ĐI 30000 dòng đầu mới lấy được trang đó. Lật 30 trang là
+// duyệt lại bảng 30 lần — càng nhiều dữ liệu càng chậm theo cấp số nhân, mà bảng
+// question_attempts thì mỗi tuần một dày thêm. Đúng lý do "trước đây không bị".
+//
+// Truyền `khoa` (ví dụ "id") thì đổi sang lối MỐC: mỗi trang hỏi "cho tôi những
+// dòng có id LỚN HƠN dòng cuối trang trước". Đó là một cú nhảy trong chỉ mục khoá
+// chính, không phải một lượt duyệt. Tổng công sức cho cả N trang còn lại bằng ĐÚNG
+// MỘT lượt duyệt bảng, thay vì N lượt.
+//
+// ⚠️ Chỉ dùng được khi truy vấn sắp xếp theo ĐÚNG cột đó và cột đó là DUY NHẤT.
+// Ở đây là `id` (uuid khoá chính) — sắp theo id thì thứ tự là ngẫu nhiên nhưng
+// TOÀN PHẦN, tức là không bỏ sót và không lặp dòng nào. Với những truy vấn cần
+// đúng thứ tự thời gian thì cứ để nguyên lối cũ.
+async function fetchAllCo(build, pageSize = 1000, khoa = null) {
+  if (khoa) return _fetchAllTheoMoc(build, pageSize, khoa);
   const first = await build().range(0, pageSize - 1);
   if (first.error) return { rows: [], complete: false, error: first.error.message };
   const out = first.data || [];
@@ -94,6 +114,28 @@ async function fetchAllCo(build, pageSize = 1000) {
     if (out.length >= TRAN_DONG) return { rows: out, complete: false,
       error: `Dữ liệu vượt ${TRAN_DONG} dòng — chưa đọc hết, không dùng để ra quyết định được` };
     if (stop) break;
+  }
+  return { rows: out, complete: true, error: null };
+}
+async function _fetchAllTheoMoc(build, pageSize, khoa) {
+  const out = [];
+  let moc = null;
+  for (;;) {
+    let q = build();
+    if (moc !== null) q = q.gt(khoa, moc);
+    const { data, error } = await q.limit(pageSize);
+    if (error) return { rows: out, complete: false, error: error.message };
+    const d = data || [];
+    out.push(...d);
+    if (d.length < pageSize) break;
+    const cuoi = d[d.length - 1] && d[d.length - 1][khoa];
+    // Không đọc được mốc thì DỪNG và báo chưa đủ, chứ không lặp vô hạn hoặc
+    // im lặng coi như đã hết — đọc thiếu mà tưởng đủ là gốc của mọi lỗi cũ.
+    if (cuoi === undefined || cuoi === null)
+      return { rows: out, complete: false, error: `Thiếu cột "${khoa}" nên không lật tiếp được trang` };
+    moc = cuoi;
+    if (out.length >= TRAN_DONG) return { rows: out, complete: false,
+      error: `Dữ liệu vượt ${TRAN_DONG} dòng — chưa đọc hết, không dùng để ra quyết định được` };
   }
   return { rows: out, complete: true, error: null };
 }
@@ -169,10 +211,12 @@ const QCACHE_TTL = 25000;
 // một khoá (vd "att:30"). Nếu một chỗ đọc nghiêm còn chỗ khác đọc dễ dãi thì
 // chỗ nào chạy trước sẽ quyết định, và cùng một khoá lúc thì ném lỗi lúc thì
 // trả rỗng — không đoán được.
-function cachedFetchAll(key, build, ttl = QCACHE_TTL) {
+// khoa: tên cột dùng làm MỐC lật trang (xem fetchAllCo). Truy vấn nào sắp theo
+// "id" và có thể trả về hàng chục nghìn dòng thì nên truyền "id".
+function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
-  const p = fetchAllStrict(build).catch(e => { _qCache.delete(key); throw e; });
+  const p = fetchAllStrict(build, 1000, khoa).catch(e => { _qCache.delete(key); throw e; });
   _qCache.set(key, { t: Date.now(), p });
   return p;
 }
@@ -1966,7 +2010,7 @@ let _coHamPhienV16 = null;
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 18;
+const KHO_CAN_BAN = 19;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -1974,6 +2018,7 @@ const KHO_FILE_BAN = {
   16: "V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql",
   17: "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql",
   18: "V18-MIGRATION-HOAN-TAT-BAC-5.sql",
+  19: "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql",
 };
 // banKho = số kho vừa trả về, hoặc null khi kho CHƯA CÓ hàm báo bản (cũ hơn V13).
 // Trả null = kho đủ rồi, đừng làm phiền. Ngược lại: { dangO, can, thieu: [tên file] }.

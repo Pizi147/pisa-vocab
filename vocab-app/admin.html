@@ -1029,8 +1029,8 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
-        cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since14).order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
+        cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since14).order("id"), QCACHE_TTL, "id"),
         cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))
       ]);
       const students0 = sts || [], classes0 = cls || [], sets0 = se || [];
@@ -1245,9 +1245,9 @@
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
         cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
         _kemHetCau
-          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"))
+          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
         cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
@@ -2434,9 +2434,9 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*").order("id")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
-        cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id")),
+        cachedFetchAll("att:30", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since30).order("id"), QCACHE_TTL, "id"),
         // ⚠️ ĐÃ BỎ "fod:all" KHỎI ĐÂY (27/08/2026) — truy vấn NẶNG NHẤT cả trang.
         //
         // Nó từng cần để tính mức nhớ rồi áp ngưỡng mềm 75%. Nhưng ô "đã thuộc" của
@@ -6089,8 +6089,8 @@
       const [cls, sts, srs, atts, fods] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
-        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id")),
-        cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since).order("id")),
+        cachedFetchAll("srs:all", () => sb.from("srs_states").select(SRS_ALL_COLS).order("id"), QCACHE_TTL, "id"),
+        cachedFetchAll("att:14", () => sb.from("question_attempts").select("student_id,result,answered_at").gte("answered_at", since).order("id"), QCACHE_TTL, "id"),
         // Lượt ĐẦU NGÀY theo từng từ — cần để tính "mức nhớ" rồi áp ngưỡng mềm
         // 75%. Không có nó thì phải dùng chuẩn chặt (bậc 5 + đủ ngày đúng), vốn
         // mất hàng tháng mới đạt nên ô "đã thuộc" treo mãi ở 0.
@@ -6107,7 +6107,10 @@
           ? cachedFetchAll("fod:all", () => sb.from("question_attempts")
               .select("student_id,word_id,result")
               .eq("is_first_of_day", true).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
-              .order("answered_at", { ascending: false }).order("id"))
+              // ⚠️ Sắp theo id, KHÔNG theo thời gian — để lật trang bằng mốc (xem
+              // fetchAllCo). Phải giống hệt chỗ dùng chung khoá "fod:all" ở tab Tiến
+              // độ, nếu không chỗ nào chạy trước sẽ đầu độc bộ đệm của chỗ kia.
+              .order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null)
       ]);
       pgClasses = cls || []; pgStudents = sts || [];

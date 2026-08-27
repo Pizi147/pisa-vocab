@@ -13,7 +13,7 @@ chỉ kho thật mới có những dòng đó. Một câu lệnh đếm 10 giây
 ## 0. Hỏi kho, đừng đoán
 
 ```sql
-select phien_ban_ghi_luot();                     -- 18 trên kho thật (V18 đã chạy 26/08/2026)
+select phien_ban_ghi_luot();                     -- 18 trên kho thật (V19 CHƯA chạy)
 select kind, status, count(*) from study_sessions group by 1,2 order by 1,2;
 select indexname from pg_indexes where tablename = 'study_sessions';
 select column_name from information_schema.columns where table_name = 'study_sessions';
@@ -177,7 +177,9 @@ Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 
 ## 8. Migration nào đã chạy trên kho thật
 
-**Tính tới 26/08/2026: KHÔNG CÒN FILE NÀO CHỜ CHẠY.** Kho ở bản **18**.
+⚠️ **27/08/2026: CÓ MỘT FILE ĐANG CHỜ PG CHẠY — `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql`.**
+Kho đang ở bản **18**, file đó đưa lên **19**. Nó chỉ **thêm chỉ mục**, không sửa một
+dòng dữ liệu nào. Chưa chạy thì trang thầy/cô vẫn chậm — xem §6a-3tredetricies.
 
 Bảng dưới đây kể **từng file một**, không gộp thành khoảng. Gộp là chỗ để lọt: thêm một
 file mới vào repo mà quên thêm dòng ở đây thì bảng vẫn "trông đủ". Có phép thử canh —
@@ -202,6 +204,7 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` | ✅ đã chạy (26/08/2026) |
 | `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` | ✅ đã chạy (26/08/2026) |
 | `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ✅ đã chạy (26/08/2026) |
+| `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql` | ❌ **CHƯA CHẠY** — chỉ thêm chỉ mục |
 
 Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·
@@ -209,4 +212,4 @@ Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng đư�
 
 **Repo có file KHÔNG có nghĩa kho đã chạy nó.** Bảng trên là lời kể của người, có thể
 lạc hậu — kho mới là nguồn thật. Hỏi `select phien_ban_ghi_luot();` trước khi tin:
-ra **18** là khớp với bảng này; ra số nhỏ hơn nghĩa là còn file chưa chạy.
+ra **19** là đã chạy hết; ra **18** nghĩa là V19 còn đang chờ.
