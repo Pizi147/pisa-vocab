@@ -2002,23 +2002,22 @@
       const w = fc.words[fc.order[fc.index]];
       const marked = Object.keys(fc.marks).length;
       document.getElementById("fc-label").textContent =
-        `${fc.label} — thẻ ${fc.index + 1}/${n}${fc.readonly ? "" : ` — đã đánh dấu ${marked}/${n}`}`;
+        `${fc.label} — thẻ ${fc.index + 1}/${n}${fc.readonly ? "" : ` — đã xem ${marked}/${n}`}`;
       document.getElementById("fc-bar").style.width = ((fc.index + 1) / n * 100) + "%";
-      const mark = fc.marks[w.id];
-      const ratingRow = fc.readonly ? "" : `
-        <div class="answer-row" style="margin-top:14px">
-          <button class="btn-red" style="${mark === "hard" ? "" : "opacity:.45"}" onclick="fcRate('hard')">😖 Khó nhớ</button>
-          <button class="btn-orange" style="${mark === "normal" ? "" : "opacity:.45"}" onclick="fcRate('normal')">🙂 Bình thường</button>
-          <button class="btn-green" style="${mark === "easy" ? "" : "opacity:.45"}" onclick="fcRate('easy')">😎 Dễ nhớ</button>
-        </div>
-        <p class="muted" style="text-align:center;font-size:.82rem">Đánh dấu = đã học thẻ này trong phiên (đổi lại được).</p>`;
+      // ============================================================
+      // FLASHCARD CHỈ CÒN LẬT THẺ  (PG chốt 27/08/2026)
+      // ============================================================
+      // Ba nút "Khó nhớ / Bình thường / Dễ nhớ" đã bỏ hẳn. Chúng bắt em tự chấm mình
+      // sau MỖI thẻ — em bấm bừa cho xong, và con số thu về không nói lên điều gì.
+      // Việc duy nhất còn giữ lại là thứ đo được thật: em đã LẬT thẻ này chưa.
+      const ratingRow = "";
       // Trên điện thoại, liệt kê phím A/D/W/S là thừa vì không có bàn phím —
       // thay bằng đúng cử chỉ dùng được. (hover: none) là cách dự án vẫn dùng
       // để nhận ra thiết bị chạm (xem @media cùng điều kiện trong style.css).
       const mayCham = window.matchMedia && window.matchMedia("(hover: none)").matches;
       const dongGoiY = mayCham
-        ? `👆 Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật${fc.readonly ? "" : " · <b>vuốt lên</b> = Dễ nhớ"}`
-        : `⌨️ Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe${fc.readonly ? "" : " · <b>1</b> Khó <b>2</b> Bình thường <b>3</b> Dễ"}`;
+        ? `👆 Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật`
+        : `⌨️ Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe`;
       document.getElementById("fc-area").innerHTML = `
         <div class="flashcard ${fc._anim ? "flip-anim" : ""} ${fc.flipped ? "back-side" : ""}" id="fc-card">
           ${fc.flipped
@@ -2071,28 +2070,58 @@
         // nếu không thẻ vừa chuyển xong sẽ bị lật úp ngay lập tức.
         e.preventDefault();
 
-        if (ax > ay) { fcNav(dx < 0 ? 1 : -1); return; }   // vuốt trái = thẻ sau
-        // Vuốt LÊN = "Dễ nhớ". Chỉ khi đang được phép chấm; chế độ xem lại thì thôi.
-        if (dy < 0 && !fc.readonly) fcRate("easy");
+        // Chỉ còn vuốt NGANG để chuyển thẻ. Vuốt lên trước đây chấm "Dễ nhớ" —
+        // đánh giá đã bỏ hẳn nên cử chỉ đó cũng đi theo.
+        if (ax > ay) fcNav(dx < 0 ? 1 : -1);   // vuốt trái = thẻ sau
       });
     }
-    function fcFlip() { fc.flipped = !fc.flipped; fc._anim = true; renderFlashcard(); fc._anim = false; }
+    // ⚠️ LẬT SANG MẶT SAU LẦN ĐẦU = "ĐÃ XEM", và cộng 5% mức nhớ ĐÚNG MỘT LẦN.
+    // Lật lại, mở lại bộ, hay học lại đều không cộng thêm: mức nhớ đọc dấu này như
+    // một cái công tắc bật/tắt (xem memoryPercentV3 — nó nhận đúng true/false), nên
+    // ghi bao nhiêu lần cũng chỉ là một lần cộng.
+    function fcFlip() {
+      const truoc = fc.flipped;
+      fc.flipped = !fc.flipped;
+      fc._anim = true; renderFlashcard(); fc._anim = false;
+      if (!truoc && fc.flipped) ghiDaXemThe();
+    }
     function fcNav(d) {
       fc.index = Math.max(0, Math.min(fc.order.length - 1, fc.index + d));
       fc.flipped = false;
       renderFlashcard();
       if (fc.session) saveFlashcardState(fc.session, fc.index, fc.marks).catch(() => {});
     }
-    async function fcRate(rating) {
+    // Ghi "em đã xem mặt sau của thẻ này".
+    //
+    // ⚠️ CHỈ KHEN SAU KHI KHO ĐÃ NHẬN. Bản cũ hiện dấu ngay rồi mới ghi, ghi hỏng thì
+    // chỉ một dòng toast đỏ thoáng qua — em tưởng đã được cộng, mà mức nhớ thì không
+    // nhúc nhích. Nay lưu xong mới báo "+5%"; hỏng thì nói thẳng là CHƯA ghi nhận và
+    // cho bấm Thử lại, em vẫn xem thẻ bình thường.
+    //
+    // Kho lưu giá trị "normal" cho tương thích với bảng cũ (cột self_rating chỉ nhận
+    // hard/normal/easy). Đó chỉ là chỗ chứa — màn hình không còn hiện nó như một lời
+    // tự đánh giá nữa, và không nơi nào dùng nó để xếp thứ tự.
+    let _dangGhiDaXem = false;
+    async function ghiDaXemThe() {
+      if (fc.readonly || !fc.session) return;          // chế độ chỉ xem: không ghi gì
       const wid = fc.order[fc.index];
-      fc.marks[wid] = rating;
-      renderFlashcard();
+      if (fc.marks[wid] || _dangGhiDaXem) return;      // đã ghi rồi thì thôi
+      _dangGhiDaXem = true;
       try {
         await Promise.all([
-          upsertFlashcardMark(student.id, wid, rating),
-          fc.session ? saveFlashcardState(fc.session, fc.index, fc.marks) : Promise.resolve()
+          upsertFlashcardMark(student.id, wid, "normal"),
+          saveFlashcardState(fc.session, fc.index, { ...fc.marks, [wid]: "normal" })
         ]);
-      } catch (e) { toast("Lỗi lưu: " + e.message, true); }
+        fc.marks[wid] = "normal";
+        xoaCanhBao("fc-daxem");
+        renderFlashcard();
+        toast("Đã ghi nhận — mức nhớ của từ này +5% 🎉");
+      } catch (e) {
+        bangCanhBao("fc-daxem",
+          "Em vẫn xem thẻ được, nhưng máy CHƯA ghi nhận từ này (chưa cộng 5%). "
+          + "Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          () => ghiDaXemThe());
+      } finally { _dangGhiDaXem = false; }
     }
     async function fcFinish() {
       // ⚠️ Ghi hụt thì KHÔNG được chúc mừng: lượt đó dưới kho vẫn dở dang, em vào
@@ -2214,14 +2243,45 @@
           <button onclick="openSet(curSetId)">Xem danh sách từ</button>
         </div>`;
     }
+    // ============================================================
+    // CÂU HỎNG: CHỈ ĐI TIẾP KHI KHO ĐÃ GHI ĐƯỢC CẢ HAI VIỆC
+    // ============================================================
+    // ⚠️ Bản cũ đi tiếp bằng mọi giá. Ghi "từ này thiếu nội dung" hỏng thì nuốt lỗi;
+    // ghi vị trí mới hỏng thì `catch` rồi TỰ TĂNG current_index trong máy. Kết quả
+    // trên máy của em là "đã sang câu sau", còn dưới kho vẫn đứng ở câu cũ:
+    //   • em làm hết bài mà buổi không bao giờ đóng → đứt chuỗi dù học đủ;
+    //   • từ hỏng biến khỏi buổi học, mục vẫn tính là XONG, thầy/cô không biết
+    //     là còn thiếu nội dung phải bổ sung.
+    //
+    // Nay hỏng bước nào cũng ĐỨNG YÊN tại câu đang xem, hiện băng cảnh báo có nút
+    // Thử lại, và KHÔNG đụng vào current_index. Thà em phải bấm lại một cái còn hơn
+    // mất cả buổi học mà không ai hay.
+    let _dangBoCauHong = false;
     async function boQuaCauHong(item) {
-      console.warn("Câu hỏng, bỏ qua:", item);
-      await ghiTuHongVaoPhien(curSession, item.word_id, item.term);
+      // Khoá bấm lặp: renderQuestion có thể gọi lại trong lúc lượt ghi trước chưa
+      // xong, và hai lượt ghi cùng bay đi là hai lần nhảy câu.
+      if (_dangBoCauHong) return;
+      _dangBoCauHong = true;
+      console.warn("Câu hỏng:", item);
+      try {
+        // Bước 1 — ghi tên từ vào phiên. Bước 2 — đẩy vị trí buổi học.
+        // Thứ tự này quan trọng: bước 1 hỏng mà vẫn làm bước 2 là từ hỏng lọt mất.
+        await ghiTuHongVaoPhien(curSession, item.word_id, item.term);
+        await advanceSession(curSession);
+      } catch (e) {
+        // ⚠️ KHÔNG tăng current_index, KHÔNG renderQuestion, KHÔNG báo xong.
+        bangCanhBao("cau-hong-luu",
+          "Có câu bị thiếu nội dung. Em chưa qua được câu này vì máy chưa lưu được — "
+          + "bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          () => boQuaCauHong(item));
+        return;
+      } finally {
+        _dangBoCauHong = false;
+      }
+      xoaCanhBao("cau-hong-luu");
       bangCanhBao("cau-hong",
         "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
         + "Buổi ôn này vẫn chưa tính là xong cho tới khi có nội dung.");
-      try { await advanceSession(curSession); }
-      catch (e) { console.warn("bỏ câu hỏng:", e?.message || e); curSession.current_index++; }
       renderQuestion();
     }
 
@@ -2886,17 +2946,13 @@
       if (document.getElementById("modal-root").innerHTML) return;      // đang mở hộp thoại
       const k = e.key.toLowerCase();
 
-      // FLASHCARD: 1/2/3 mức nhớ · A/D/←/→ chuyển thẻ · W/S/↑/↓ lật
+      // FLASHCARD: A/D/←/→ chuyển thẻ · W/S/↑/↓/Space lật · P nghe.
+      // Phím 1/2/3 (Khó/Bình thường/Dễ) đã bỏ cùng với ba nút đánh giá.
       if (curView === "flashcard" && fc) {
         if (["arrowleft", "a"].includes(k)) { e.preventDefault(); fcNav(-1); return; }
         if (["arrowright", "d"].includes(k)) { e.preventDefault(); fcNav(1); return; }
         if (["arrowup", "arrowdown", "w", "s", " "].includes(k)) { e.preventDefault(); fcFlip(); return; }
         if (k === "p") { e.preventDefault(); speak(fc.words[fc.order[fc.index]].term); return; }
-        if (!fc.readonly && ["1", "2", "3"].includes(k)) {
-          e.preventDefault();
-          fcRate({ "1": "hard", "2": "normal", "3": "easy" }[k]);
-          return;
-        }
       }
       // BÀI TẬP TRẮC NGHIỆM
       if (curView === "session") {

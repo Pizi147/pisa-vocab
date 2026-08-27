@@ -49,7 +49,9 @@ classes, students, student_class_history, vocab_set_groups, vocab_sets, vocab_se
 - Cột thêm dần qua migration: `vocab_sets.sort_order`, `classes.sort_order`, `students.sort_order`, `srs_states.self_retired`.
 
 ## 4. Các quy tắc cốt lõi đã chốt
-- Lịch ôn CHỈ dựa vào "kết quả đầu ngày" của bài tập. Flashcard tự đánh giá không đổi lịch (chỉ +5% mức nhớ 1 lần + xếp thứ tự).
+- Lịch ôn CHỈ dựa vào "kết quả đầu ngày" của bài tập. Flashcard không đổi lịch: lật thẻ
+  sang mặt sau lần đầu chỉ cộng **+5% mức nhớ đúng một lần**, không xếp thứ tự gì cả
+  (ba nút tự đánh giá đã bỏ hẳn 27/08/2026).
 - Câu đã trả lời ĐÚNG không lặp lại; ôn tập được tái dùng câu đúng sau 7 ngày khi hết câu mới.
 - Bài tập bộ từ: 3 lượt/ngày cho dạng dùng kho (điền từ, đồng nghĩa câu). Dạng tự sinh không giới hạn.
 - Ôn tập: theo MỤC — Hôm nay / Quá hạn 1 ngày / Quá hạn 2 ngày; quá hạn ≥3 ngày gộp vào Hôm nay; giới hạn 50 từ/ngày (100 nếu có gộp quá hạn).

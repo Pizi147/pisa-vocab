@@ -555,8 +555,13 @@ function boQuaTinhLaSai(st) {
   return (st?.stage || 0) >= 1 && !st?.auto_qua_han;
 }
 
-// hasFcMark: học sinh đã tự đánh giá từ này trên flashcard (dù chỉ 1 lần)
-// → cộng 1 lần duy nhất một khoản nhỏ (mặc định 5%), không cộng dồn theo số lần đánh giá.
+// hasFcMark: em đã LẬT thẻ ghi nhớ của từ này sang mặt sau (dù chỉ 1 lần)
+// → cộng 1 lần duy nhất một khoản nhỏ (mặc định 5%). Đây là một CÔNG TẮC bật/tắt,
+// không phải điểm cộng dồn: lật lại, mở lại bộ hay học lại đều không cộng thêm.
+//
+// ⚠️ Từ 27/08/2026 flashcard KHÔNG còn ba nút "Khó nhớ / Bình thường / Dễ nhớ".
+// Kho vẫn lưu chữ trong cột `self_rating` (bảng chỉ nhận hard/normal/easy) nhưng đó
+// chỉ là chỗ chứa — mọi giá trị, cũ lẫn mới, nay chỉ có nghĩa "em đã xem thẻ này".
 function memoryPercentV3(cfg, st, firstOfDayResults, hasFcMark) {
   const bonus = hasFcMark ? (cfg.flashcard_first_bonus ?? 5) : 0;
   if (!st || st.stage === 0) return bonus;   // mới chỉ xem flashcard → coi như đã bắt đầu học
@@ -1484,10 +1489,12 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   } else {
     pool = active; // lượt đầu / dạng không giới hạn: đủ toàn bộ từ, mỗi từ 1 lần
   }
-  // Nút ⭐ đã bỏ hẳn (PG chốt 08/2026) nên không còn is_priority ở đây: từ em tự
-  // đánh "Khó" trên flashcard là tín hiệu duy nhất còn lại để xếp lên trước.
-  const rank = w => (w._mark === "hard" ? 0 : 1);
-  pool = shuffle(pool).sort((a, b) => rank(a) - rank(b));
+  // ⚠️ KHÔNG CÒN XẾP TỪ "KHÓ" LÊN TRƯỚC (PG chốt 27/08/2026).
+  // Nút ⭐ đã bỏ từ 08/2026, và nay ba nút "Khó nhớ / Bình thường / Dễ nhớ" trên
+  // flashcard cũng bỏ hẳn — em bấm bừa cho xong nên con số đó không nói lên gì.
+  // Dấu flashcard cũ (hard/normal/easy) từ nay CHỈ có nghĩa "em đã xem thẻ này",
+  // dùng để cộng 5% mức nhớ đúng một lần, KHÔNG dùng để xếp thứ tự nữa.
+  pool = shuffle(pool);
 
   // ⚠️ DỰNG CÂU BẰNG MỘT HÀM, ĐỂ CÒN DỰNG LẠI ĐƯỢC VỚI NGUỒN NHIỄU RỘNG HƠN.
   //
@@ -2110,6 +2117,14 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) 
 // Ghi thêm một từ vào danh sách "thiếu nội dung" của phiên. Nhờ đó mục đó KHÔNG
 // được tính là xong (xem xongBatBuoc) cho tới khi PG bổ sung nội dung.
 // Đọc-sửa-ghi cả cột state để không xoá mất các trường khác trong đó.
+// ⚠️ GHI HỎNG THÌ PHẢI NÉM LỖI, KHÔNG ĐƯỢC TRẢ VỀ false RỒI THÔI.
+//
+// Danh sách "từ đang thiếu nội dung" là thứ giữ cho mục ôn ở trạng thái CHƯA XONG
+// cho tới khi thầy/cô bổ sung. Ghi hụt mà vẫn cho em đi tiếp thì từ hỏng biến khỏi
+// buổi học, mục vẫn tính là xong, và không ai biết là còn thiếu nội dung.
+//
+// Bản cũ chỉ console.warn rồi return false — mà chỗ gọi lại không hề xem giá trị
+// trả về. Nghĩa là lỗi bị nuốt hai lần liền.
 async function ghiTuHongVaoPhien(session, wordId, term) {
   if (!session?.id || !wordId) return false;
   const cu = session.state || {};
@@ -2118,7 +2133,7 @@ async function ghiTuHongVaoPhien(session, wordId, term) {
   ds.push({ id: wordId, term: term || wordId });
   const stateMoi = { ...cu, thieu_noi_dung: ds };
   const { error } = await sb.from("study_sessions").update({ state: stateMoi }).eq("id", session.id);
-  if (error) { console.warn("ghi từ hỏng vào phiên:", error.message); return false; }
+  if (error) throw new Error("Không lưu được danh sách từ thiếu nội dung: " + error.message);
   session.state = stateMoi;
   return true;
 }
@@ -4677,7 +4692,7 @@ function chartSvg(series, opts = {}) {
 }
 
 // đánh dấu mức độ nhớ (không tính vào điểm nhớ — chỉ để xếp thứ tự bài tập)
-// ⚠️ Hứng lỗi cả ba lượt. Dấu tự đánh giá này cộng thêm vào mức nhớ của từ, nên
+// ⚠️ Hứng lỗi cả ba lượt. Dấu "đã xem" này cộng thêm vào mức nhớ của từ, nên
 // ghi hụt mà vẫn im lặng là em bấm "Khó" mà máy không ghi nhận gì.
 async function upsertFlashcardMark(studentId, wordId, rating) {
   const { data, error: eDoc } = await sb.from("flashcard_marks").select("id")

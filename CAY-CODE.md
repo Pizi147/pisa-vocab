@@ -96,7 +96,7 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 | Tiến độ của tôi | biểu đồ 14 ngày, số từ đã thuộc, danh sách từ yếu | `view-progress` |
 | Một bộ từ | danh sách từ trong bộ, nút vào bài | `view-set` |
 | Chọn dạng bài | 7 dạng bài để em tự chọn | `view-modes` |
-| Flashcard | lật thẻ, đánh dấu đã nhớ | `view-fcmodes` · `view-flashcard` |
+| Flashcard | chỉ lật thẻ · nghe · trước/sau · kết thúc | `view-fcmodes` · `view-flashcard` |
 | Ôn tập | ba khối: hôm nay · quá hạn 1 · quá hạn 2 | `view-review-hub` · `view-review-list` |
 | Đang làm bài | đề bài + ô trả lời + phản hồi | `view-session` |
 
@@ -104,6 +104,10 @@ Chỗ hay phải sửa:
 - **thứ tự việc em phải làm** → `THỨ TỰ ƯU TIÊN VIỆC CỦA EM`
 - **em xin bỏ một từ** → `EM XIN CHO NGHỈ MỘT TỪ`
 - **sai rồi thì hiện gì** → `hienPhanHoi` · `traNghiaPhuongAn` · `xemDayDu`
+- **lật thẻ lần đầu = +5% mức nhớ, đúng một lần** → `fcFlip` → `ghiDaXemThe`
+  (⚠️ ba nút "Khó nhớ / Bình thường / Dễ nhớ", phím `1/2/3` và vuốt lên đã **bỏ hẳn**
+  27/08/2026 — đừng dựng lại)
+- **câu thiếu nội dung: chỉ đi tiếp khi kho đã ghi xong** → `boQuaCauHong`
 - **từ vượt trần 50** → `curBuckets.hoanLai`, hiện nhãn "⏳ chờ tới lượt"
   (⚠️ trang học sinh **không có** nút tự dời lịch — đã bỏ ở v85, xem chú thích
   "TỪ QUÁ HẠN QUÁ 3 NGÀY — CHỈ THẦY/CÔ XỬ LÝ" trong `hoc-sinh.html`)
@@ -138,7 +142,7 @@ Chỗ hay phải sửa:
 | Gom đủ 4 phương án, bỏ trùng | `dungBoPhuongAn` · `napNguonNhieu` |
 | Bảy dạng bài và tên gọi của chúng | `MODES_V3` |
 | Nạp câu do thầy/cô soạn | `napCauHoiChoTu` |
-| Từ không dựng nổi câu nào | `ghiTuHongVaoPhien` · `kiemTraLaiThieuNoiDung` |
+| Từ không dựng nổi câu nào | `ghiTuHongVaoPhien` (ghi hụt là **ném lỗi**) · `kiemTraLaiThieuNoiDung` |
 
 ---
 
@@ -402,6 +406,8 @@ Trong `kiem-thu.js`:
 | Em đang làm bài thì rớt sóng, báo lỗi ngay | `js/engine3.js` | `guiLaiNeuRotMang` |
 | Bấm hai lần / hai tab thành hai phiên | `js/engine3.js` + `hoc-sinh.html` | `layHoacTaoPhien` · `moMotLan` |
 | Tab cũ kéo em về thẻ cũ, hoặc buổi đã xong bị mở lại | `js/engine3.js` | `ghiTienDoPhien` |
+| Em bấm mãi mà câu hỏng không qua được | `hoc-sinh.html` | `boQuaCauHong` — kho chưa ghi được thì đứng yên, có nút Thử lại |
+| Lật thẻ mà không thấy cộng 5% | `hoc-sinh.html` | `ghiDaXemThe` — chỉ khen sau khi kho nhận |
 | Em vẫn thấy bản cũ sau khi deploy | `service-worker.js` | `CACHE` |
 
 ---
