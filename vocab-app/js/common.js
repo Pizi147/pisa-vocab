@@ -54,19 +54,34 @@ if (typeof APP_CONFIG === "undefined" || !APP_CONFIG?.SUPABASE_URL) {
 
 const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY);
 
+// Ô ghi tạm dùng khi engine3 muốn biết "câu truy vấn này đụng vào bảng nào".
+// Khai ở đây vì hàm bọc sb.from nằm ngay dưới, mà file này nạp TRƯỚC engine3.
+let _dangSoiBang = null;
+
 // Mọi thao tác GHI đều tự xoá bộ nhớ đệm truy vấn (cachedFetchAll trong engine3),
 // để không bao giờ hiển thị số liệu cũ sau khi vừa sửa dữ liệu.
 // Bọc ở một chỗ duy nhất nên không thể quên chỗ nào.
 (function wrapWrites() {
   const rawFrom = sb.from.bind(sb);
   sb.from = table => {
+    // Đang soi xem một câu truy vấn đụng vào bảng nào (soiBangTrongKhiDoc bên engine3)
+    if (_dangSoiBang) _dangSoiBang.add(table);
     const q = rawFrom(table);
     ["insert", "update", "upsert", "delete"].forEach(m => {
       const orig = q[m];
       if (typeof orig !== "function") return;
       q[m] = (...args) => {
-        if (typeof bustQueryCache === "function") bustQueryCache();
-        xoaCacheBoThay();     // giao/thu bộ xong là danh sách bộ em thấy đổi ngay
+        // ⚠️ XOÁ ĐÚNG BẢNG VỪA GHI, KHÔNG XOÁ SẠCH.
+        //
+        // Đo được 27/08/2026: trang chủ của em GHI hai lần vào study_sessions ngay
+        // trong lúc đang mở. Bản cũ mỗi lệnh ghi xoá SẠCH mọi bộ nhớ đệm, nên tất
+        // cả những gì đọc sau đó phải hỏi lại kho từ đầu — cùng một bảng bị hỏi
+        // tới BA lần trong một lần mở trang. Đó là 46 lượt đi mạng, 2,3 giây.
+        //
+        // Ghi vào study_sessions thì danh sách bộ từ, kho từ, câu hỏi... không hề
+        // đổi. Xoá chúng đi là tự bắt mình đọc lại thứ vẫn còn đúng nguyên.
+        if (typeof bustQueryCache === "function") bustQueryCache(table);
+        xoaCacheBoThay(table);
         return orig.apply(q, args);
       };
     });
@@ -389,7 +404,16 @@ function compareSets(a, b) {
 // Đệm 25 giây, cùng tuổi thọ với cachedFetchAll bên engine3, và xoá ngay khi có
 // thao tác ghi (hàm bọc sb.from ở trên đã gọi xoaCacheBoThay).
 let _boThayCache = null;
-function xoaCacheBoThay() { _boThayCache = null; }
+// Danh sách bộ em NHÌN THẤY chỉ phụ thuộc đúng mấy bảng này. Ghi vào bảng khác
+// (study_sessions, question_attempts, srs_states, flashcard_marks...) thì danh
+// sách ấy không đổi một chữ nào — xoá đi chỉ tổ bắt đọc lại.
+// ⚠️ Gọi KHÔNG kèm tên bảng thì vẫn xoá, để những chỗ gọi tay giữ nguyên ý nghĩa cũ.
+const BANG_ANH_HUONG_BO_THAY = ["vocab_sets", "vocab_set_assignments",
+                                "vocab_set_groups", "classes", "students"];
+function xoaCacheBoThay(bang) {
+  if (bang && !BANG_ANH_HUONG_BO_THAY.includes(bang)) return;
+  _boThayCache = null;
+}
 
 async function getVisibleSets(student) {
   const khoa = student.id + "|" + (student.class_id || "");

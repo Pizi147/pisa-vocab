@@ -281,11 +281,42 @@ function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
   // dù đã đổi sang lối lật trang bằng mốc, mỗi lượt vẫn chỉ lấy được 1000 dòng —
   // 12.000 dòng srs_states là 13 lượt xếp hàng nối đuôi. Đây là các câu đọc NẶNG
   // NHẤT cả trang thầy/cô, nên chính chỗ ghim cứng này là chỗ đau nhất.
-  const p = fetchAllStrict(build, null, khoa).catch(e => { _qCache.delete(key); throw e; });
-  _qCache.set(key, { t: Date.now(), p });
+  const { p: p0, bang } = soiBangTrongKhiDoc(() => fetchAllStrict(build, null, khoa));
+  const p = p0.catch(e => { _qCache.delete(key); throw e; });
+  _qCache.set(key, { t: Date.now(), p, bang });
   return p;
 }
-function bustQueryCache() { _qCache.clear(); }
+// ============================================================
+// XOÁ ĐÚNG THỨ VỪA CŨ ĐI, KHÔNG XOÁ SẠCH
+// ============================================================
+// ⚠️ Đo được 27/08/2026: trang chủ của em GHI hai lần vào study_sessions ngay
+// trong lúc đang mở. Bản cũ mỗi lệnh ghi xoá SẠCH bộ đệm, nên mọi thứ đọc sau đó
+// phải hỏi lại kho — cùng một bảng bị hỏi tới BA lần trong một lần mở trang.
+//
+// Nay mỗi mục trong đệm nhớ luôn NÓ ĐỌC BẢNG NÀO (xem bangCuaTruyVan), và lệnh
+// ghi chỉ xoá những mục có đụng tới bảng vừa ghi.
+//
+// ⚠️ AN TOÀN LÀ MẶC ĐỊNH: gọi bustQueryCache() KHÔNG kèm tên bảng thì vẫn xoá
+// sạch như cũ, và mục nào KHÔNG biết mình đọc bảng gì (nhoTam nhận một hàm bất
+// kỳ, không soi được) cũng luôn bị xoá. Thà đọc lại thừa còn hơn hiện số cũ sau
+// khi vừa sửa dữ liệu — đó là lỗi mà cả dự án này sợ nhất.
+function bustQueryCache(bang) {
+  if (!bang) { _qCache.clear(); return; }
+  for (const [k, v] of _qCache) {
+    if (!v.bang || v.bang.includes(bang)) _qCache.delete(k);
+  }
+}
+// Ghi nhận "câu này đọc bảng nào" NGAY TRONG LÚC ĐỌC THẬT — không chạy thử thêm
+// một lần nào. fetchAllCo gọi build() ngay lập tức (trước cái await đầu tiên), nên
+// mở sổ ghi trước rồi đóng ngay sau là bắt được đúng bảng của chính lượt đọc này.
+// ⚠️ Không dùng cách "chạy thử build()": nó dựng thừa một câu truy vấn nữa, và
+// những chỗ gọi cần tham số (build(lo)) sẽ nổ.
+function soiBangTrongKhiDoc(chay) {
+  const ra = new Set();
+  _dangSoiBang = ra;
+  try { return { p: chay(), bang: ra.size ? [...ra] : null }; }
+  finally { _dangSoiBang = null; }
+}
 // Nhớ tạm kết quả của MỘT việc đọc bất kỳ (không chỉ một câu truy vấn đơn).
 //
 // ⚠️ Nhớ cả LỜI HỨA đang chạy dở, không chỉ nhớ kết quả: hai màn hình cùng hỏi một

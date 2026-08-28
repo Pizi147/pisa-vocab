@@ -2355,6 +2355,57 @@ xuôi tai, không có gì "sai", và mọi phép thử đều xanh vì kho giả
 chỉ sinh ĐÚNG MỘT lô. Có phép thử canh rồi — tìm *"ĐỌC theo lô phải chạy SONG SONG"*.
 
 ---
+### 6a-3sexdetricies. MỐC 2 GIÂY, VÀ VÌ SAO ĐẾM SỐ LƯỢT LÀ ĐO SAI
+
+PG chốt 27/08/2026: *"tốc độ web tất cả các thao tác phải nhanh chóng, dưới khoảng
+2s mỗi thao tác."*
+
+⚠️ **Đếm số lượt đi mạng KHÔNG đủ** — đây là bài học đắt nhất của cả đợt. Bốn mươi
+lượt chạy **song song** thì nhanh hơn hẳn mười lượt **nối đuôi nhau**. Thứ PG phải
+ngồi chờ là **ĐỘ SÂU của chuỗi chờ**, không phải tổng số lượt.
+
+Quy đổi để dễ nhớ: mỗi lượt thật từ VN sang Supabase mất khoảng **250ms** (một vòng
+xin phép CORS + một vòng lấy dữ liệu), nên **2 giây ≈ 8 nhịp chờ**.
+
+**Đo được sau đợt sửa** (kho đã chạy V21, độ trễ giả 25ms/lượt):
+
+| Thao tác | nhịp chờ | ≈ giây thật |
+|---|---|---|
+| Tổng quan | 4,7 | 1,2s |
+| Lớp & Học sinh | 5,1 | 1,3s |
+| Bộ từ vựng | 4,8 | 1,2s |
+| Tiến độ | 2,4 | 0,6s |
+| Trang chủ của em | 5,6 | 1,4s |
+| Ôn tập | 2,3 | 0,6s |
+| Mở một bộ | 1,2 | 0,3s |
+
+**Chỗ sửa thứ ba của đợt này: lệnh ghi xoá SẠCH bộ nhớ đệm.**
+
+Trang chủ của em **ghi hai lần vào `study_sessions`** ngay trong lúc đang mở. Mỗi
+lệnh ghi gọi `bustQueryCache()` + `xoaCacheBoThay()` xoá **toàn bộ** đệm, nên mọi
+thứ đọc sau đó phải hỏi lại kho — cùng một bảng bị hỏi tới **ba lần** trong một lần
+mở trang. Đó là 46 lượt, 2,3 giây.
+
+Nhưng ghi vào `study_sessions` thì danh sách bộ từ, kho từ, câu hỏi... **không đổi
+một chữ nào**. Nay mỗi mục trong đệm nhớ luôn **nó đọc bảng nào**
+(`soiBangTrongKhiDoc`), và lệnh ghi chỉ xoá những mục có đụng tới bảng vừa ghi.
+
+⚠️ **An toàn vẫn là mặc định:** gọi `bustQueryCache()` không kèm tên bảng thì vẫn
+xoá sạch như cũ, và mục nào **không biết** mình đọc bảng gì (`nhoTam` nhận một hàm
+bất kỳ, không soi được) cũng **luôn** bị xoá. Thà đọc lại thừa còn hơn hiện số cũ
+sau khi vừa sửa dữ liệu.
+
+**Hai phép thử bù cho nhau, đừng bỏ cái nào:**
+
+| Phép thử | Bắt được gì | Không bắt được gì |
+|---|---|---|
+| *"ĐỌC theo lô phải chạy SONG SONG"* (soi mã nguồn) | vòng lặp `chiaLo` có `await` đọc bên trong | độ sâu của cả màn hình |
+| *"mốc 2 giây"* (bấm giờ thật) | một lệnh ghi làm mọi thứ phải đọc lại | ca nhiều lô — kho giả không dựng lại được |
+
+⚠️ Đã thử bẻ `docTheoLo` về nối đuôi nhau: mục *"mốc 2 giây"* **vẫn xanh**. Ghi ra
+đây để người sau đừng tin nó quá mức.
+
+---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
 ```
