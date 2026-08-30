@@ -4852,6 +4852,20 @@ HARD.unref && HARD.unref();
   });
 
   await check("thẻ ghi nhớ: A lưu lỗi, chuyển sang B rồi Thử lại thì lưu ĐÚNG A", async () => {
+    // ⚠️ CHỜ CÁC LƯỢT GHI CỦA MỤC TRƯỚC LẮNG XUỐNG RỒI MỚI ĐO.
+    //
+    // Mục này đo "sau khi bấm Thử lại, kho có thêm dấu cho thẻ nào". Các mục
+    // flashcard chạy trước cũng lật thẻ, và ghiDaXemThe KHÔNG được await — lượt ghi
+    // của mục trước có thể về đích ngay trong cửa sổ đo của mục này, thành ra mục
+    // này báo "Thử lại lưu nhầm sang thẻ B" vì một việc nó không hề gây ra.
+    //
+    // Đã đỏ thật khoảng 1/3 số lần chạy 27/08/2026, và soi code thì nút Thử lại giữ
+    // đúng wid của thẻ A — không có đường nào ghi sang B. Tức là lỗi ở CÁCH ĐO,
+    // không phải ở sản phẩm. Một phép thử lúc xanh lúc đỏ thì không ai tin nữa,
+    // nên phải chữa chứ không được để đó.
+    await S.win.eval(`(async function(){
+      for (let i = 0; i < 60; i++) await new Promise(r => setTimeout(r, 5));
+    })()`);
     const truoc = DB.flashcard_marks.length;
     const cu = LOI_GHI.flashcard_marks;
     LOI_GHI.flashcard_marks = { message: "mạng chập chờn" };
@@ -9577,6 +9591,91 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+  // ============================================================
+  // THỨ TỰ LÀ LỜI KHUYÊN, KHÔNG PHẢI CỬA KHOÁ (PG chốt 27/08/2026)
+  // ============================================================
+  // PG: "học sinh bấm vào ôn tập hôm nay thì bị chặn cứng... có thể báo và hướng
+  // học sinh sang đó, nhưng vẫn để cho học sinh option được vào làm phần ôn tập
+  // hôm nay luôn nếu học sinh muốn."
+  await check("ôn tập: em CHỦ ĐỘNG chọn thì được làm mục hôm nay trước", async () => {
+    const cu = { ss: DB.study_sessions, srs: DB.srs_states };
+    try {
+      // Dựng đúng cảnh PG mô tả: em còn nợ mục quá hạn, và bấm vào mục hôm nay.
+      const r = await S.win.eval(`(async function(){
+        const bk = { od2: [{ id: "wA" }], od1: [], today: [{ id: "wB" }] };
+        const st = { inProg: {}, done: {}, wrong: {} };
+        return JSON.stringify({
+          // luật thứ tự KHÔNG đổi: hỏi trơn thì vẫn là "chưa được"
+          luatVanNhuCu: coTheBatDauBucket("today", bk, st).duoc,
+          // mà mục quá hạn thì lúc nào cũng vào thẳng được
+          quaHanLuonVao: coTheBatDauBucket("od2", bk, st).duoc
+        });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.luatVanNhuCu !== false) return "luật thứ tự đã bị nới — web không còn khuyên gì nữa";
+      if (o.quaHanLuonVao !== true) return "mục quá hạn lại bị chặn";
+
+      // ⚠️ PHẦN ĂN TIỀN: gọi KHÔNG kèm cờ thì vẫn bị chặn, gọi KÈM cờ thì đi tiếp.
+      const r2 = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets(student);
+        // ép có nợ ở mục quá hạn để chắc chắn rơi vào nhánh chặn
+        if (!(bk.od2 || []).length) bk.od2 = (bk.today || []).slice(0, 1);
+        if (!(bk.today || []).length) return JSON.stringify({ boQua: "khong co tu hom nay" });
+        const khongCo = await startReviewBucket(student, "today", bk);
+        const coCo    = await startReviewBucket(student, "today", bk, true);
+        return JSON.stringify({
+          khongCoCo_blocked: !!khongCo.blocked,
+          coCo_blocked: !!coCo.blocked,
+          coCo_coPhien: !!(coCo.session || coCo.resumed || coCo.empty || coCo.maxed || coCo.thieuNoiDung)
+        });
+      })()`);
+      const o2 = JSON.parse(r2);
+      if (o2.boQua) return { ok: true, note: o2.boQua };
+      if (!o2.khongCoCo_blocked) return "gọi trơn mà KHÔNG bị chặn — web thôi không khuyên nữa";
+      if (o2.coCo_blocked) return "em đã chủ động chọn mà vẫn bị chặn cứng — đúng lỗi PG báo";
+      if (!o2.coCo_coPhien) return "bỏ qua thứ tự rồi mà không dựng nổi buổi ôn nào";
+      return true;
+    } finally { DB.study_sessions = cu.ss; DB.srs_states = cu.srs; }
+  });
+
+  check("ôn tập: màn hình chặn phải CÓ LỐI ĐI TIẾP, không phải ngõ cụt", () => {
+    // ⚠️ Trước đây màn này chỉ có "làm mục kia" và "quay ra" — em muốn học hôm nay
+    // thì không có đường nào. Nay phải có nút thứ ba, và nút ấy phải truyền cờ.
+    const m = S.src.match(/if \(res\.blocked\)[\s\S]{0,1600}?\n          return;/);
+    if (!m) return "không đọc được màn hình chặn";
+    if (!/moMucOn\('\$\{res\.chan\}'\)/.test(m[0]))
+      return "mất nút dẫn sang mục quá hạn — em không còn được khuyên gì";
+    if (!/moMucOn\('\$\{bucketKey\}', true\)/.test(m[0]))
+      return "không có nút cho em tự chọn làm mục này — vẫn là ngõ cụt";
+    // và phải nói thật cái giá, không giấu
+    return /vẫn còn đó|chưa[\s\S]{0,20}xong|học đủ/.test(m[0])
+      ? true : "không nói cho em biết mục quá hạn vẫn còn nợ";
+  });
+
+  await check("ôn tập: làm hôm nay trước KHÔNG được tính là xong phần bắt buộc", async () => {
+    // ⚠️ ĐÂY LÀ CHỖ NGUY HIỂM NHẤT của thay đổi này. Cho em chọn thứ tự là đúng,
+    // nhưng nếu vì thế mà chuỗi ngày học tính "đã xong" trong khi mục quá hạn còn
+    // nguyên thì em mất bài mà vẫn được khen — tệ hơn hẳn cái chặn cứng ban đầu.
+    const r = await S.win.eval(`(function(){
+      const bk = { od2: [{ id: "wA" }], od1: [], today: [{ id: "wB" }] };
+      // em đã làm xong mục HÔM NAY (1 lượt, không sai câu nào), mục quá hạn còn nguyên
+      const st = { inProg: {}, done: { today: 1 }, wrong: {},
+                   daTraLoi: { today: new Set(["wB"]) } };
+      return JSON.stringify({
+        xongHomNay: xongBatBuoc("today", bk, st),
+        conNoQuaHan: !xongBatBuoc("od2", bk, st),
+        xongCaFlow: xongFlowBatBuoc(bk, st),
+        mucConPhaiLam: mucBatBuocTiepTheo(bk, st)
+      });
+    })()`);
+    const o = JSON.parse(r);
+    if (o.xongHomNay !== true) return "làm xong mục hôm nay mà không tính là xong mục ấy";
+    if (o.conNoQuaHan !== true) return "mục quá hạn tự nhiên hết nợ";
+    if (o.xongCaFlow === true) return "CHUỖI NGÀY HỌC tính là xong trong khi mục quá hạn còn nguyên";
+    if (o.mucConPhaiLam !== "od2") return `còn nợ od2 mà web chỉ sang "${o.mucConPhaiLam}"`;
+    return true;
+  });
+
   check("Trung tâm ôn tập KHÔNG còn giục 'học từ mới ở các bộ'", () => {
     // PG chốt v99: hết việc thì thôi, không khuyến khích học thêm từ mới. Câu này
     // là chỗ duy nhất còn nói ngược, và PG bắt được nó trên ảnh chụp màn hình.
@@ -13389,7 +13488,10 @@ HARD.unref && HARD.unref();
       if (sot.length) return "nút gọi tắt, bỏ qua khoá: " + sot.join(", ");
       // và ba cửa phải THẬT SỰ dùng khoá
       for (const cua of ["moMucOn", "moBaiTap", "moTheGhiNho"]) {
-        const m = hs.match(new RegExp("async function " + cua + "\\([^)]*\\)\\s*\\{[^\\n]*"));
+        // ⚠️ Đọc CẢ THÂN HÀM, không chỉ dòng đầu. Trước đây chỉ soi dòng đầu, nên
+        // hàm nào viết thành nhiều dòng là báo đỏ oan dù vẫn dùng khoá đàng hoàng.
+        const m = hs.match(new RegExp("async function " + cua + "\\([^)]*\\)\\s*\\{[\\s\\S]{0,300}?\\n    \\}"))
+               || hs.match(new RegExp("async function " + cua + "\\([^)]*\\)\\s*\\{[^\\n]*"));
         if (!m) return "không đọc được cửa " + cua;
         if (!/moMotLan\(/.test(m[0])) return cua + " không dùng moMotLan — cửa này không có khoá";
       }

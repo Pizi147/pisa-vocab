@@ -385,6 +385,7 @@ Trong `kiem-thu.js`:
 | **Mở trang mà cùng một bảng bị hỏi 2-3 lần** | `js/common.js` | `wrapWrites` truyền tên bảng · `BANG_ANH_HUONG_BO_THAY` |
 | **Muốn biết một thao tác mất bao lâu** | `kiem-thu/kiem-thu.js` | phép thử "mốc 2 giây" · `TRE_GIA` · `V21_BAT` |
 | **Trang quản trị nặng ngay lúc mở** | `admin.html` | chuông chỉ chạy khi bấm — `_chuongDaTai` · `lamMoiChuong` |
+| **Em bị chặn cứng khi bấm "Ôn tập hôm nay"** | `hoc-sinh.html` + `js/engine3.js` | `moMucOn(k, boQua)` → `startReviewBucket(..., boQuaThuTu)` · nhánh `res.blocked` |
 | Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |

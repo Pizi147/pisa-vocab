@@ -2406,6 +2406,36 @@ sau khi vừa sửa dữ liệu.
 đây để người sau đừng tin nó quá mức.
 
 ---
+### 6a-3septendetricies. THỨ TỰ ÔN LÀ LỜI KHUYÊN, KHÔNG PHẢI CỬA KHOÁ (PG chốt 27/08/2026)
+
+PG báo: *"học sinh bấm vào ôn tập hôm nay thì bị chặn cứng, bắt phải hoàn thành quá hạn
+1/2 ngày trước. Có thể báo và hướng học sinh sang đó, nhưng vẫn để cho học sinh option
+được vào làm phần ôn tập hôm nay luôn nếu học sinh muốn."*
+
+Màn hình cũ là **ngõ cụt**: chỉ có "làm mục kia" và "quay ra". Em muốn học phần hôm nay
+thì không có đường nào.
+
+**Nay:** vẫn khuyên làm mục quá hạn trước (nút xanh, nổi bật, kèm số từ đang nợ), nhưng
+có thêm nút *"Vẫn làm … trước"*. Bấm nút đó thì `moMucOn(k, true)` →
+`startReviewBucket(..., boQuaThuTu = true)` → engine cho đi tiếp.
+
+⚠️ **Ba điều KHÔNG đổi, và đừng nới thêm:**
+
+| Vẫn giữ | Vì sao |
+|---|---|
+| `coTheBatDauBucket` vẫn trả `duoc: false` | nó chỉ trả lời "thứ tự đã đủ chưa". Việc *có cho đi tiếp không* là của `_taoPhienOn`. Giữ hàm thuần một câu hỏi thì gợi ý ngoài giao diện và chốt chặn trong engine dùng chung đúng một luật. |
+| Mặc định `boQuaThuTu = false` | không chỗ nào được bỏ qua thứ tự **lặng lẽ**. Phải là em bấm nút. |
+| `xongFlowBatBuoc` vẫn soi **cả ba** mục | em chỉ được chọn THỨ TỰ, **không được bớt việc**. Làm mục hôm nay trước mà mục quá hạn còn nợ thì hôm nay **chưa** tính là học đủ, chuỗi ngày học chưa cộng. |
+
+⚠️ Điều thứ ba là chỗ nguy hiểm nhất. Cho em chọn thứ tự là đúng; nhưng nếu vì thế mà
+chuỗi ngày học tính "đã xong" trong khi mục quá hạn còn nguyên thì em **mất bài mà vẫn
+được khen** — tệ hơn hẳn cái chặn cứng ban đầu. Có phép thử riêng canh đúng chuyện này
+(*"làm hôm nay trước KHÔNG được tính là xong phần bắt buộc"*), đã bẻ code để chắc nó đỏ.
+
+Màn hình cũng **nói thẳng cái giá**, không giấu: *"mục quá hạn vẫn còn đó, và hôm nay chỉ
+tính là học đủ khi em làm xong cả hai."*
+
+---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
 ```

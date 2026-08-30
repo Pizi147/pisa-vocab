@@ -3461,15 +3461,17 @@ const BUCKET_META = {
 // "đã xong 1 lượt" rồi cùng tạo lượt 2 → hai phiên trùng, và lượt 3 của em biến
 // mất. Lượt bấm sau dùng chung KẾT QUẢ của lượt bấm trước.
 const _dangTaoPhienOn = new Map();
-async function startReviewBucket(student, bucketKey, buckets) {
+// boQuaThuTu = em đã đọc lời khuyên và CHỦ ĐỘNG chọn làm mục này trước.
+// ⚠️ Mặc định false: không chỗ nào được bỏ qua thứ tự một cách lặng lẽ.
+async function startReviewBucket(student, bucketKey, buckets, boQuaThuTu = false) {
   const khoa = student.id + "|" + bucketKey;
   if (_dangTaoPhienOn.has(khoa)) return _dangTaoPhienOn.get(khoa);
-  const p = _taoPhienOn(student, bucketKey, buckets)
+  const p = _taoPhienOn(student, bucketKey, buckets, boQuaThuTu)
     .finally(() => _dangTaoPhienOn.delete(khoa));
   _dangTaoPhienOn.set(khoa, p);
   return p;
 }
-async function _taoPhienOn(student, bucketKey, buckets) {
+async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   const status = await reviewBucketStatus(student.id);
   // Đang làm dở thì cho làm tiếp, kể cả khi thứ tự đã đổi — bài dở phải được làm
   // nốt chứ không bỏ giữa chừng.
@@ -3478,8 +3480,23 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   // ⚠️ TỰ KIỂM TRA THỨ TỰ ở đây, không tin vào nút bên ngoài. Nút chỉ là gợi ý;
   // gọi thẳng hàm này từ cửa sổ Console hoặc mở bằng đường dẫn khác là vượt mặt
   // được hết. Chặn ở tầng engine thì mọi lối vào đều đi qua cùng một luật.
+  // ============================================================
+  // THỨ TỰ LÀ LỜI KHUYÊN, KHÔNG PHẢI CỬA KHOÁ (PG chốt 27/08/2026)
+  // ============================================================
+  // ⚠️ Trước đây đây là NGÕ CỤT: em bấm "Ôn tập hôm nay" mà còn mục quá hạn là bị
+  // chặn cứng, chỉ còn hai đường "làm mục kia" hoặc "quay ra". PG báo đúng: nên
+  // KHUYÊN và CHỈ ĐƯỜNG sang mục quá hạn, nhưng em vẫn phải được quyền chọn làm
+  // mục hôm nay nếu em muốn.
+  //
+  // Nên chỗ này vẫn tính ra "đang bị vướng mục nào", nhưng chỉ dừng lại khi em
+  // CHƯA nói gì. Em bấm nút "Vẫn làm mục này" thì boQuaThuTu = true và đi tiếp.
+  //
+  // ⚠️ VÀ NÓ KHÔNG NỚI LỎNG LUẬT CHUỖI NGÀY HỌC: xongFlowBatBuoc vẫn soi CẢ BA mục,
+  // nên làm mục hôm nay trước KHÔNG làm em "xong phần bắt buộc" khi mục quá hạn còn
+  // nợ. Em chỉ được chọn THỨ TỰ, không được bớt việc.
   const cho = coTheBatDauBucket(bucketKey, buckets, status);
-  if (!cho.duoc) return { blocked: true, chan: cho.chan, lyDo: cho.lyDo };
+  if (!cho.duoc && !boQuaThuTu)
+    return { blocked: true, chan: cho.chan, lyDo: cho.lyDo };
 
   // ⚠️ "TỪ CHƯA HỀ ĐƯỢC HỎI" — durable, không suy từ cờ thiếu nội dung.
   //
@@ -3994,6 +4011,12 @@ function xongToanBoReviewFlow(bk, status) {
 //
 // ⚠️ Phải hỏi ở TẦNG ENGINE, không chỉ ẩn nút ngoài giao diện. Nút chỉ là gợi ý;
 // gọi thẳng hàm từ cửa sổ Console hoặc mở bằng đường dẫn khác là vượt mặt được hết.
+//
+// ⚠️ HÀM NÀY CHỈ TRẢ LỜI "THỨ TỰ ĐÃ ĐỦ CHƯA", KHÔNG QUYẾT ĐỊNH CHẶN HAY KHÔNG.
+// PG chốt 27/08/2026: em vẫn được phép chọn làm mục hôm nay trước, miễn là web nói
+// rõ nên làm mục quá hạn trước. Việc "có cho đi tiếp không" là của _taoPhienOn (nó
+// nhận thêm tuỳ chọn boQuaThuTu). Giữ hàm này thuần một câu hỏi thì cả hai chỗ —
+// gợi ý ngoài giao diện và chốt chặn trong engine — dùng chung đúng một luật.
 function coTheBatDauBucket(k, bk, status) {
   const phaiXongTruoc = { od2: [], od1: ["od2"], today: ["od2", "od1"] }[k] || [];
   const chan = phaiXongTruoc.find(t => (bk[t] || []).length && !xongBatBuoc(t, bk, status));

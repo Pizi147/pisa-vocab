@@ -1180,18 +1180,21 @@
     // ⚠️ MỌI NÚT trên màn hình phải gọi BA CỬA NÀY, không gọi thẳng hàm bên trong.
     // Đây là chỗ duy nhất giữ khoá; gọi tắt qua nó là bấm hai lần lại mở hai phiên.
     // (Hàm bên trong giữ nguyên tên cũ để các phép thử canh luật vẫn soi đúng chỗ.)
-    async function moMucOn(bucketKey)  { return moMotLan("on:"  + (bucketKey || "today"),      () => startReviewUI(bucketKey)); }
+    // boQua = em đã đọc lời khuyên "nên làm mục quá hạn trước" và vẫn chọn mục này.
+    async function moMucOn(bucketKey, boQua) {
+      return moMotLan("on:" + (bucketKey || "today"), () => startReviewUI(bucketKey, boQua));
+    }
     async function moBaiTap(mode)      { return moMotLan("bai:" + curSetId + ":" + mode,        () => startMode(mode)); }
     async function moTheGhiNho(mode)   { return moMotLan("the:" + curSetId + ":" + mode,        () => openFlashcard(mode)); }
 
     // ---------------- ÔN TẬP (theo mục) ----------------
-    async function startReviewUI(bucketKey) {
+    async function startReviewUI(bucketKey, boQuaThuTu) {
       bucketKey = bucketKey || "today";
       switchView("session");
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài ôn tập...</p>`;
       try {
         curBuckets = await layBuckets();
-        const res = await startReviewBucket(student, bucketKey, curBuckets);
+        const res = await startReviewBucket(student, bucketKey, curBuckets, !!boQuaThuTu);
         const box = (icon, title, msg) => {
           document.getElementById("session-area").innerHTML = `
             <div class="card" style="text-align:center;padding:36px">
@@ -1200,16 +1203,32 @@
               <button class="btn-green" onclick="showHome()">Về trang chủ</button>
               <button class="btn-ghost" onclick="openReviewList('${bucketKey}')">📋 Xem lại danh sách từ</button></div>`;
         };
-        // Bị chặn vì làm sai thứ tự (engine tự kiểm, không tin nút bên ngoài)
+        // ⚠️ KHUYÊN, KHÔNG CHẶN CỨNG (PG chốt 27/08/2026).
+        //
+        // Trước đây màn này là NGÕ CỤT: em bấm "Ôn tập hôm nay" mà còn mục quá hạn
+        // là chỉ còn hai đường — làm mục kia, hoặc quay ra. PG báo đúng: nên chỉ
+        // đường sang mục quá hạn, nhưng em vẫn phải được quyền tự chọn.
+        //
+        // Nút xanh (nổi bật) vẫn là lời khuyên đúng: cứu từ sắp quên hẳn trước.
+        // Nút thứ hai để em đi tiếp nếu em muốn — và nó nói thẳng cái giá phải trả,
+        // chứ không giấu: mục quá hạn vẫn còn đó, chuỗi ngày học chưa tính là xong.
         if (res.blocked) {
           const m2 = BUCKET_META[res.chan];
+          const mNay = BUCKET_META[bucketKey];
+          const soChan = (curBuckets[res.chan] || []).length;
           document.getElementById("session-area").innerHTML = `
             <div class="card" style="text-align:center;padding:36px">
-              <h2>📋 Còn việc phải làm trước</h2>
-              <p class="muted">${res.lyDo}. Làm theo đúng thứ tự thì từ quá hạn lâu nhất
-                được cứu trước — đó là những từ em sắp quên hẳn.</p>
+              <h2>💡 Nên làm mục quá hạn trước</h2>
+              <p class="muted">Em còn <b>${soChan} từ</b> ở mục
+                <b>${m2 ? m2.ico + " " + m2.title : res.chan}</b>. Mấy từ đó để càng lâu
+                càng dễ quên hẳn, nên làm trước thì lợi hơn cho em.</p>
               <button class="btn-green" onclick="moMucOn('${res.chan}')">${m2 ? m2.ico + " " + m2.title : "Làm mục đó"} →</button>
-              <button class="btn-ghost" onclick="showReviewHub()">← Về Ôn tập</button></div>`;
+              <button class="btn-ghost" onclick="moMucOn('${bucketKey}', true)">
+                Vẫn làm ${mNay ? mNay.title.toLowerCase() : "mục này"} trước</button>
+              <button class="btn-ghost" onclick="showReviewHub()">← Về Ôn tập</button>
+              <p class="muted" style="font-size:.82rem;margin-top:14px">
+                Chọn cách nào cũng được — nhưng mục quá hạn vẫn còn đó, và hôm nay chỉ
+                tính là <b>học đủ</b> khi em làm xong cả hai.</p></div>`;
           return;
         }
         if (res.empty) return box("🎉", "Mục này không còn từ để ôn", "Em quay lại vào ngày mai nhé.");
