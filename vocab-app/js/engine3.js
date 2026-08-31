@@ -2944,23 +2944,9 @@ async function loadReviewBundle(student) {
     st._quaHanBoGiao = true;
     st._ngayQuaHanBo = d;
   });
-  let correctQDate = {}, todayByWord = {}, fodByWord = {}, senseSeenByWord = {};
   let markSet = new Set();
-  let _giayMoiCau = null;      // tốc độ làm bài của em này, xem uocLuongGiayMoiCau
   if (dueList.length) {
-    const t0 = dauNgayVN(today);
-    const ids = dueList.map(w => w.id);
-    // ⚠️ exercise_kind BẮT BUỘC phải nằm trong select. Thiếu nó thì dòng
-    // normAttemptKind(a.exercise_kind) bên dưới nhận undefined, nên MỌI câu đã
-    // trả lời đúng đều bị xếp chung vào khoá "undefined" thay vì đúng dạng bài.
-    // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
-    // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
-    // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
-    // ⚠️ STRICT + CHIA LÔ. Danh sách ôn tập một ngày dồn có thể vượt 150 từ:
-    // nhồi hết vào URL là máy chủ từ chối, fetchAll cũ trả rỗng và buổi ôn
-    // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
-    const [atts, marks] = await Promise.all([
-      docLichSuOn(student.id, ids),
+    const [marks] = await Promise.all([
       // ⚠️ KHÔNG chia lô theo word_id ở đây — CỐ Ý, và đây là chỗ đắt thật.
       //
       // ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: `ids` là mọi từ đến hạn
@@ -2979,32 +2965,76 @@ async function loadReviewBundle(student) {
       fetchAllStrict(() => sb.from("flashcard_marks").select("id,word_id")
         .eq("student_id", student.id).order("id"), null, "id")
     ]);
-    // atts đã sắp answered_at GIẢM DẦN, nên dòng đầu tiên gặp của mỗi nghĩa là
-    // mốc MỚI NHẤT — dùng cho xoay vòng nghĩa (chonNghiaXoayVong).
-    (atts || []).forEach(a => {
-      // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
-      // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
-      // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
-      if (a.exercise_kind === "game") return;
-      if (a.result === "correct" && a.question_id) {
-        const k = normAttemptKind(a.exercise_kind);
-        const m = correctQDate[k] = correctQDate[k] || {};
-        if (!m[a.question_id]) m[a.question_id] = a.answered_at;
-      }
-      if (a.sense_id) {
-        const m = senseSeenByWord[a.word_id] = senseSeenByWord[a.word_id] || {};
-        if (!m[a.sense_id]) m[a.sense_id] = a.answered_at;
-      }
-      if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
-      if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
-    });
     markSet = new Set((marks || []).map(m => m.word_id));
-    _giayMoiCau = uocLuongGiayMoiCau(atts);
   }
-  const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null,
-    _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [],
-    _senseSeen: senseSeenByWord[w.id] || {} }));
-  return { due, all, correctQDate, giayMoiCau: _giayMoiCau };
+  // ⚠️ KHÔNG có _todayAttempts / _fodResults / _senseSeen ở đây nữa — xem
+  // napLichSuChoTuOn ngay dưới. Chúng được gắn SAU khi đã cắt theo trần 50 từ.
+  const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null }));
+  return { due, all };
+}
+
+// ============================================================
+// LỊCH SỬ TRẢ LỜI — CHỈ ĐỌC CHO NHỮNG TỪ THẬT SỰ VÀO BUỔI HÔM NAY
+// ============================================================
+// ⚠️ ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: bản cũ đọc lịch sử cho MỌI
+// từ đến hạn — em nặng nhất là ~390 từ, cộng từ của các bộ giao quá hạn thành gần
+// 800 mã → chiaLo cắt thành **8 lượt đi mạng**. Mà mỗi ngày em chỉ làm tối đa
+// 3 mục × 50 từ (CAP_ON_TAP). Bảy phần tám lượng dữ liệu ấy tải về rồi bỏ đi.
+//
+// Nay đọc SAU khi đã cắt, cho đúng những từ dùng tới: **2 lượt thay cho 8**.
+//
+// ⚠️ ĐỌC KỸ DANH SÁCH `dsTu` GỒM NHỮNG GÌ — đây là chỗ dễ làm hỏng nhất.
+// Không chỉ là ba mục đã cắt. Phải CỘNG THÊM những từ đã được phục vụ trong các
+// buổi ôn HÔM NAY (`fixed`), vì lượt làm lại (vòng 2-3) lấy từ `buckets.allDue`
+// chứ không lấy từ mục đã cắt — một từ đã trả lời sai ở vòng 1 rồi rời khỏi mục
+// vẫn phải quay lại ở vòng 2, và nó cần đủ lịch sử.
+//
+// Thiếu một từ trong danh sách này thì hậu quả là gì:
+//   • correctQDate thiếu câu của nó  → em bị hỏi lại đúng câu vừa trả lời đúng;
+//   • _senseSeen rỗng                → xoay vòng nghĩa mất trí nhớ, hỏi lại một nghĩa;
+//   • _fodResults rỗng               → mức nhớ hiện thấp hơn sự thật.
+// Cả ba đều KHÔNG nổ lỗi, chỉ âm thầm sai. Vì thế có phép thử riêng canh đúng
+// chuyện "đọc ít đi mà không mất mục nào" (tìm "đọc lịch sử SAU khi cắt" trong
+// kiem-thu.js), và nó so từng khoá với bản đọc đầy đủ.
+//
+// GẮN THẲNG vào chính các đối tượng từ (không dựng bản sao): c2.vao / c1.vao /
+// c0.vao / allDue đều trỏ về cùng những đối tượng ấy, nên gắn một lần là mọi nơi
+// cùng thấy. Dựng bản sao ở đây là allDue giữ bản cũ, thiếu trường, và lỗi chỉ lộ
+// ra ở vòng làm lại.
+async function napLichSuChoTuOn(student, dsTu) {
+  const ra = { correctQDate: {}, giayMoiCau: null };
+  const ids = [...new Set((dsTu || []).map(w => w && w.id).filter(Boolean))];
+  if (!ids.length) return ra;
+  const t0 = dauNgayVN(todayStr());
+  const atts = await docLichSuOn(student.id, ids);
+  const todayByWord = {}, fodByWord = {}, senseSeenByWord = {};
+  // atts đã sắp answered_at GIẢM DẦN, nên dòng đầu tiên gặp của mỗi nghĩa là
+  // mốc MỚI NHẤT — dùng cho xoay vòng nghĩa (chonNghiaXoayVong).
+  (atts || []).forEach(a => {
+    // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
+    // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
+    // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
+    if (a.exercise_kind === "game") return;
+    if (a.result === "correct" && a.question_id) {
+      const k = normAttemptKind(a.exercise_kind);
+      const m = ra.correctQDate[k] = ra.correctQDate[k] || {};
+      if (!m[a.question_id]) m[a.question_id] = a.answered_at;
+    }
+    if (a.sense_id) {
+      const m = senseSeenByWord[a.word_id] = senseSeenByWord[a.word_id] || {};
+      if (!m[a.sense_id]) m[a.sense_id] = a.answered_at;
+    }
+    if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
+    if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
+  });
+  (dsTu || []).forEach(w => {
+    if (!w) return;
+    w._todayAttempts = todayByWord[w.id] || [];
+    w._fodResults = fodByWord[w.id] || [];
+    w._senseSeen = senseSeenByWord[w.id] || {};
+  });
+  ra.giayMoiCau = uocLuongGiayMoiCau(atts);
+  return ra;
 }
 
 // ============================================================
@@ -3214,7 +3244,7 @@ async function loadDueBuckets(student) {
   // cùng buổi. Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ đúng mục.
   const [cfg, b, sessions, phienBaiTap] = await Promise.all([
     loadConfig(),
-    loadReviewBundle(student),       // {due, all, correctQDate}
+    loadReviewBundle(student),       // {due, all} — lịch sử trả lời đọc SAU khi cắt
     // ⚠️ ĐỌC NGHIÊM + THỨ TỰ XÁC ĐỊNH.
     // Đọc hụt = "hôm nay chưa xếp từ nào vào mục nào" → từ nhảy mục giữa buổi.
     // Và phải sắp theo created_at rồi mới tới id: id là UUID NGẪU NHIÊN, nên thứ
@@ -3295,11 +3325,21 @@ async function loadDueBuckets(student) {
   // không giao gì cả — nhưng KHÔNG được ghi ngày rảnh, và đứt chuỗi dù không có
   // lỗi gì. Ngày rảnh phải hỏi coTheLam, không hỏi totalDue.
   const coTheLam = c2.vao.length + c1.vao.length + c0.vao.length;
-  const bk = { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
+  // ============================================================
+  // ĐỌC LỊCH SỬ TRẢ LỜI — ĐÚNG LÚC NÀY, KHÔNG SỚM HƠN
+  // ============================================================
+  // Tới đây mới biết hôm nay em thật sự làm những từ nào, nên tới đây mới đọc.
+  // Xem chú thích dài ở napLichSuChoTuOn để biết vì sao danh sách phải CỘNG THÊM
+  // những từ đã được phục vụ trong buổi hôm nay (`fixed`), không chỉ ba mục đã cắt.
+  const canLichSu = [...c2.vao, ...c1.vao, ...c0.vao];
+  const daCo = new Set(canLichSu.map(w => w.id));
+  withOv.forEach(w => { if (fixed[w.id] && !daCo.has(w.id)) { canLichSu.push(w); daCo.add(w.id); } });
+  const ls = await napLichSuChoTuOn(student, canLichSu);
+  const bk = { all: b.all, correctQDate: ls.correctQDate, allDue: withOv,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
-           giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
+           giayMoiCau: ls.giayMoiCau,         // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
   // ⚠️ CỜ "THIẾU NỘI DUNG" KHÔNG ĐƯỢC ĐÓNG BĂNG CẢ NGÀY.
   //

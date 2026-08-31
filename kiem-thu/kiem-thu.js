@@ -2794,6 +2794,152 @@ HARD.unref && HARD.unref();
   })()`);
   const trongBaiOn = o => new Set([...o.od2, ...o.od1, ...o.today, ...o.hoanLai]);
 
+  // ============================================================
+  // ĐỌC LỊCH SỬ SAU KHI CẮT — ÍT LƯỢT ĐI MẠNG MÀ KHÔNG MẤT MỤC NÀO
+  // ============================================================
+  await check("đọc lịch sử SAU khi cắt: mọi từ vào buổi vẫn có ĐỦ lịch sử như đọc đầy đủ", async () => {
+    // ⚠️ PHÉP THỬ CANH ĐÚNG CHỖ NGUY HIỂM NHẤT CỦA BẢN SỬA 31/08/2026.
+    //
+    // Bản cũ đọc lịch sử trả lời cho MỌI từ đến hạn (~800 mã → 8 lượt đi mạng),
+    // trong khi mỗi ngày em chỉ làm tối đa 3 mục × 50 từ. Nay đọc SAU khi cắt.
+    //
+    // Cái giá nếu làm sai: KHÔNG CÓ LỖI NÀO NỔ RA, chỉ âm thầm sai —
+    //   • correctQDate thiếu câu → em bị hỏi lại đúng câu vừa trả lời đúng;
+    //   • _senseSeen rỗng        → xoay vòng nghĩa mất trí nhớ;
+    //   • _fodResults rỗng       → mức nhớ hiện thấp hơn sự thật.
+    //
+    // Nên mục này KHÔNG soi code. Nó dựng 140 từ đến hạn (thừa sức vượt trần 50),
+    // chạy loadDueBuckets thật, rồi SO TỪNG KHOÁ với bản tự tính từ toàn bộ lịch
+    // sử trong kho. Lệch một khoá là đỏ.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                    q: DB.questions.length, a: DB.question_attempts.length,
+                    set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                    ss: DB.study_sessions.length };
+    const SO_TU = 140;
+    DB.vocab_sets.push({ id: "setLS", title: "Bộ lịch sử", group_id: "g1",
+      is_published: true, sort_order: 96, description: "" });
+    DB.vocab_set_assignments.push({ id: "asgLS", set_id: "setLS", class_id: null,
+      student_id: "sLS", deadline: null, deadline_done: false });
+    let idA = 800000;
+    for (let i = 0; i < SO_TU; i++) {
+      const wid = "wLS" + i;
+      DB.vocab_words.push({ id: wid, term: "ls" + i, set_id: "setLS", created_at: dsRV(-40) });
+      DB.word_senses.push({ id: "dLS" + i, word_id: wid, part_of_speech: "noun",
+        definition: "nghia ls " + i, example_sentence: "Ex " + i + ".", sort_order: 0 });
+      DB.questions.push({ id: "qLS" + i, word_id: wid, kind: "cloze_mc", is_active: true,
+        content: { sentence: "ls" + i + " here.", answer: "ls" + i } });
+      // ⚠️ PHẢI RẢI ĐỦ CẢ BA MỤC. Nếu mọi từ đều rơi vào "hôm nay" thì hai mục quá
+      // hạn rỗng, và một bản sửa quên nạp lịch sử cho chúng vẫn xanh — đã thử bẻ
+      // đúng kiểu ấy và mục này KHÔNG bắt được, nên mới rải ra như dưới đây.
+      //   0..69  → hôm nay (70 từ, thừa trần 50 nên còn sinh ra cả phần hoãn lại)
+      //   70..104 → quá hạn 1 ngày
+      //   105..139 → quá hạn ĐÚNG 2 ngày
+      // ⚠️ Đúng 2, không phải 3: bucketOf xếp _ov >= 3 gộp vào "hôm nay" (hasMerged),
+      // nên để -3 là mục od2 rỗng và cảnh thử mất một mục — đã dính đúng thế.
+      const treNgay = i < 70 ? 0 : i < 105 ? -1 : -2;
+      DB.srs_states.push({ id: "rLS" + i, student_id: "sLS", word_id: wid,
+        stage: (i % 4) + 1, correct_days: 1, lapses: i % 3, is_retired: false,
+        self_retired: false, auto_qua_han: false,
+        next_review_date: dsRV(treNgay), last_result_date: dsRV(-4) });
+      // lịch sử: một lượt ĐÚNG (có question_id + sense_id) và một lượt đầu ngày
+      DB.question_attempts.push({ id: ++idA, student_id: "sLS", word_id: wid,
+        question_id: "qLS" + i, session_id: null, exercise_kind: "cloze_mc",
+        result: "correct", is_first_of_day: false, sense_id: "dLS" + i,
+        answered_at: iso(-3) });
+      DB.question_attempts.push({ id: ++idA, student_id: "sLS", word_id: wid,
+        question_id: null, session_id: null, exercise_kind: "cloze_mc",
+        result: i % 2 ? "correct" : "wrong", is_first_of_day: true, sense_id: null,
+        answered_at: iso(-1) });
+    }
+    const cuVer = RPC_VER;
+    try {
+      // ⚠️ Cột sense_id chỉ có TỪ V15. Để kho giả ở bản mặc định thì docLichSuOn tự
+      // lùi về bản không đọc sense_id, _senseSeen luôn rỗng, và mục này so với một
+      // kỳ vọng không bao giờ đạt được — đỏ oan, mà lại che mất lỗi thật.
+      RPC_VER = 15;
+      await S.win.eval(`_coCotSenseId = null; bustQueryCache();`);
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sLS", class_id: null });
+        const vao = [...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || [])];
+        return JSON.stringify({
+          soVao: vao.length,
+          so: { od2: (bk.od2 || []).length, od1: (bk.od1 || []).length, today: (bk.today || []).length },
+          soHoanLai: (bk.hoanLai || []).length,
+          tu: vao.map(w => ({ id: w.id,
+            fod: w._fodResults || [], nghia: Object.keys(w._senseSeen || {}),
+            homNay: (w._todayAttempts || []).length })),
+          cauDung: Object.keys((bk.correctQDate || {}).cloze_mc || {})
+        });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.soVao) return "không dựng được buổi nào — sai cảnh thử";
+      if (!o.soHoanLai) return "cảnh thử sai: phải có từ bị hoãn thì mới đo được chuyện cắt";
+      // ⚠️ Cảnh thử phải có ĐỦ BA MỤC, không thì bản sửa quên hai mục quá hạn vẫn xanh.
+      if (!o.so.od2 || !o.so.od1 || !o.so.today)
+        return `cảnh thử thiếu mục: od2=${o.so.od2} od1=${o.so.od1} today=${o.so.today}`;
+      // ---- BẢN ĐỐI CHỨNG: tự tính từ TOÀN BỘ lịch sử trong kho ----
+      const loi = [];
+      for (const t of o.tu) {
+        const cua = DB.question_attempts.filter(a => a.student_id === "sLS" && a.word_id === t.id);
+        const fodDung = cua.filter(a => a.is_first_of_day).map(a => a.result === "correct");
+        if (JSON.stringify(t.fod) !== JSON.stringify(fodDung))
+          loi.push(`${t.id}: _fodResults ra ${JSON.stringify(t.fod)}, đáng lẽ ${JSON.stringify(fodDung)}`);
+        const nghiaDung = [...new Set(cua.filter(a => a.sense_id).map(a => a.sense_id))].sort();
+        if (JSON.stringify([...t.nghia].sort()) !== JSON.stringify(nghiaDung))
+          loi.push(`${t.id}: _senseSeen ra ${JSON.stringify(t.nghia)}, đáng lẽ ${JSON.stringify(nghiaDung)}`);
+        if (!o.cauDung.includes("qLS" + t.id.slice(3)))
+          loi.push(`${t.id}: correctQDate thiếu câu đã trả lời ĐÚNG → em sẽ bị hỏi lại`);
+        if (loi.length > 2) break;
+      }
+      return loi.length ? loi.slice(0, 3).join(" · ") : true;
+    } finally {
+      RPC_VER = cuVer;
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.word_senses.length = truoc.d; DB.questions.length = truoc.q;
+      DB.question_attempts.length = truoc.a; DB.vocab_sets.length = truoc.set;
+      DB.vocab_set_assignments.length = truoc.asg; DB.study_sessions.length = truoc.ss;
+      await S.win.eval(`_coCotSenseId = null; bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
+
+  await check("đọc lịch sử SAU khi cắt: TỐN ÍT LƯỢT ĐI MẠNG HƠN HẲN", async () => {
+    // Nếu ai đó "sửa cho an toàn" bằng cách đọc lại cả danh sách đến hạn thì mục
+    // trên vẫn xanh (dữ liệu vẫn đủ) mà cái lợi biến mất. Mục này canh cái lợi.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                    a: DB.question_attempts.length, set: DB.vocab_sets.length,
+                    asg: DB.vocab_set_assignments.length };
+    const SO_TU = 300;                     // 300 mã = 3 lô nếu đọc cả danh sách
+    DB.vocab_sets.push({ id: "setLS2", title: "Bộ đếm lượt", group_id: "g1",
+      is_published: true, sort_order: 95, description: "" });
+    DB.vocab_set_assignments.push({ id: "asgLS2", set_id: "setLS2", class_id: null,
+      student_id: "sLS2", deadline: null, deadline_done: false });
+    for (let i = 0; i < SO_TU; i++) {
+      DB.vocab_words.push({ id: "wL2" + i, term: "l2" + i, set_id: "setLS2", created_at: dsRV(-40) });
+      DB.word_senses.push({ id: "dL2" + i, word_id: "wL2" + i, part_of_speech: "noun",
+        definition: "nghia l2 " + i, sort_order: 0 });
+      DB.srs_states.push({ id: "rL2" + i, student_id: "sLS2", word_id: "wL2" + i,
+        stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: dsRV(0), last_result_date: dsRV(-2) });
+    }
+    try {
+      await S.win.eval(`bustQueryCache()`);
+      QLOG = [];
+      await S.win.eval(`loadDueBuckets({ id: "sLS2", class_id: null })`);
+      const so = QLOG.filter(t => t === "question_attempts").length;
+      QLOG = null;
+      // 300 từ đến hạn, trần 50 → chỉ 50 từ vào buổi = ĐÚNG MỘT lô.
+      // Đọc cả danh sách là 3 lô. Cho dư một lượt cho các đường đọc phụ.
+      return so <= 2 ? true
+        : `đọc lịch sử mất ${so} lượt cho một buổi 50 từ — đang đọc cả danh sách đến hạn`;
+    } finally {
+      QLOG = null;
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.word_senses.length = truoc.d; DB.question_attempts.length = truoc.a;
+      DB.vocab_sets.length = truoc.set; DB.vocab_set_assignments.length = truoc.asg;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
+
   await check("bộ quá hạn: từ PG ĐÃ DUYỆT CHO NGHỈ không bao giờ bị kéo lại (kể cả bậc 0)", async () => {
     // Lỗi thật: truy vấn có `.gt("stage", 0)` nên engine KHÔNG NHÌN THẤY dòng đã
     // duyệt nghỉ ở bậc 0 → tưởng em chưa từng đụng tới từ → bộ quá hạn kéo vào
