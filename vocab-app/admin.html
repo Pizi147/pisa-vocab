@@ -1394,15 +1394,32 @@
             null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
         } else if (chuaCo || !eVer) {
           const kt = khoThieuFile(chuaCo ? null : ver);
-          if (kt) push(2, "🧩", "khothieu", kt.can,
-            `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
-             <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
-             Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
-             ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
-             <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
-             Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
-             không có thông báo lỗi nào.</span>`,
-            null, null);
+          // ⚠️ HỎI ĐƯỢC NHƯNG KHÔNG ĐỌC RA SỐ (kho trả về rỗng, hoặc một giá trị lạ).
+          // Bản cũ coi luôn là "bản 0" rồi bắt PG dán lại cả chồng file. Không biết
+          // thì nói là không biết — cùng một câu với nhánh mất mạng ở trên.
+          if (kt && kt.chuaBiet) {
+            push(1, "📡", "khokhonghoi", 1,
+              `<b>Không đọc được phiên bản kho.</b> Kho có trả lời nhưng không ra con số.
+               <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
+              null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
+          } else if (kt) {
+            // ⚠️ HAI CÂU KHÁC NHAU CHO HAI LOẠI FILE — xem KHO_BAN_CHI_TOC_DO trong
+            // engine3.js. Doạ "mất kết quả học" cho mấy file chỉ-làm-nhanh là nói sai,
+            // và lần sau PG đọc lời nhắc thật cũng bỏ qua.
+            const hauQua = kt.chiTocDo
+              ? `Mấy file này CHỈ làm web chạy nhanh hơn — <b>không mất kết quả học nào</b>.
+                 Chưa dán thì trang thầy/cô và trang của em tải chậm hơn, thế thôi.`
+              : `Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
+                 không có thông báo lỗi nào.`;
+            push(kt.chiTocDo ? 1 : 2, "🧩", "khothieu", kt.can,
+              `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
+               <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
+               Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
+               ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
+               <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
+               ${hauQua}</span>`,
+              null, null);
+          }
         }
       } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
 

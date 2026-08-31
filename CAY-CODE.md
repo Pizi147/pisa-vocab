@@ -384,7 +384,13 @@ Trong `kiem-thu.js`:
 | **Web chậm — request xếp hàng, mỗi lượt ~1,5 giây** | `js/engine3.js` | `docTheoLo` → `runPooled` · phép thử "ĐỌC theo lô phải chạy SONG SONG" |
 | **Mở trang mà cùng một bảng bị hỏi 2-3 lần** | `js/common.js` | `wrapWrites` truyền tên bảng · `BANG_ANH_HUONG_BO_THAY` |
 | **Muốn biết một thao tác mất bao lâu** | `kiem-thu/kiem-thu.js` | phép thử "mốc 2 giây" · `TRE_GIA` · `V21_BAT` |
-| **Trang quản trị nặng ngay lúc mở** | `admin.html` | chuông chỉ chạy khi bấm — `_chuongDaTai` · `lamMoiChuong` |
+| **Trang quản trị nặng ngay lúc mở** | `admin.html` | chuông chạy MỘT nhịp lúc rảnh (`khiRanh`), nhịp hai chỉ khi bấm — `_chuongDaTai` · `lamMoiChuong` |
+| **Ô "Việc cần xử lý" đứng mãi ở "—"** | `admin.html` | `_chuongDaTai` phải bật trong `loadNotifications`, và đoạn khởi động phải gọi nó |
+| **Lượt 2 mở ngay sau lượt 1 báo "hết câu"** | `js/engine3.js` | `xoaGoiCuaEm` — đường ghi `sb.rpc` KHÔNG đi qua `wrapWrites` |
+| **Lật nhanh 20 thẻ, tải lại chỉ thấy "đã xem 1/20"** | `hoc-sinh.html` | `xepHangGhiThe` — mọi lượt ghi của màn thẻ phải xếp hàng một |
+| **Chuỗi ngày học đứt mà không báo gì** | `hoc-sinh.html` | `canhBaoDauNgay` · `ghiDauNgayNghi` — băng dai có nút Thử lại, KHÔNG tự thử lại |
+| **Web nói "thầy/cô chưa soạn nội dung" mà thầy/cô soạn đủ rồi** | `js/engine3.js` + `hoc-sinh.html` | `napNguonNhieu` trả `{ ds, loi }` · `thieuViLoi` (đừng lẫn vào `outOfQ`) · `bangNhieuHong` |
+| **Báo cáo tuần khoe "có học" cho em chỉ bấm 1 câu** | `admin.html` | `soNgayCoHoc` · `soNgayImAng` trong `_weeklyReportThat` |
 | **Em bị chặn cứng khi bấm "Ôn tập hôm nay"** | `hoc-sinh.html` + `js/engine3.js` | `moMucOn(k, boQua)` → `startReviewBucket(..., boQuaThuTu)` · nhánh `res.blocked` |
 | Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
@@ -421,7 +427,9 @@ Trong `kiem-thu.js`:
 
 | Việc | Mở / Chạy | Tìm chữ |
 |---|---|---|
-| Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` — phải ra **18** |
+| Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` rồi so với `KHO_CAN_BAN` trong `engine3.js`. **Đừng cắm số vào tài liệu** — nó lạc hậu ngay sau file V… kế tiếp |
+| Chuông doạ "mất kết quả học" mà file thiếu chỉ là chỉ mục | `js/engine3.js` | `KHO_BAN_CHI_TOC_DO` — V19–V21 chỉ làm web nhanh hơn |
+| Chuông nói "kho ở bản cũ hơn 13" trong khi kho vẫn đủ | `js/engine3.js` | `khoThieuFile` → nhánh `chuaBiet` (đừng đoán khi không đọc ra số) |
 | Dán file SQL xong mà không chắc kho đã nhận | trang thầy/cô → Tổng quan → chuông | `khoThieuFile` — kho thiếu file thì chuông đỏ, gọi đúng tên file |
 | Soi kho trước/sau khi chạy V15 | `KIEM-TRA-TRUOC-SAU-V15.sql` | dán cả file, Run |
 | Màu sắc, cỡ chữ | `css/style.css` | khối biến ở đầu file |

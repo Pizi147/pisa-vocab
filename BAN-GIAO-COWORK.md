@@ -242,12 +242,12 @@ Cách đúng hiện nay: **cứ thử ghi là "đầu ngày"**, nếu CSDL trả
 
 ⚠️ **Đã CỐ Ý BỎ** phương án "thử thách 3 mốc" có cột `trial_stage`/`trial_due`/`trial_blocked_until` và mục ôn riêng: người dùng không muốn thêm bảng/cột, và không muốn học sinh biết mình đang bị kiểm tra. Có test canh chừng để cột `trial_*` không quay lại.
 
-**Hai khái niệm "đã thuộc" — đừng nhầm:**
-| | `isMastered(cfg, st)` | `looksMastered(pct)` |
-|---|---|---|
-| Điều kiện | bậc 5 + đủ số ngày đúng | mức nhớ ≥ **75%** |
-| Dùng ở | lõi SRS, chặn `pct` lên 100% | **chỉ giao diện**: badge 🏆, ô chỉ số, nhãn chữ |
-| Đổi lịch ôn? | — | **KHÔNG** |
+**BA khái niệm "đã thuộc" — đừng nhầm:**
+| | `isMastered(cfg, st)` | `nhomTuChoGiaoVien` → `DA_THUOC` | `looksMastered(pct)` |
+|---|---|---|---|
+| Điều kiện | bậc 5 + đủ số ngày đúng | **bậc 5** | mức nhớ ≥ **75%** |
+| Dùng ở | lõi SRS, chặn `pct` lên 100% | **trang thầy/cô và mọi thống kê** | **chỉ trang của em**: badge 🏆, ô chỉ số, nhãn "Nhớ tốt" |
+| Đổi lịch ôn? | — | KHÔNG | **KHÔNG** |
 
 `looksMastered` **không được xuất hiện** trong `applyFirstOfDay` hay bất kỳ hàm tính lịch nào — có test canh chừng.
 
@@ -563,9 +563,16 @@ không có gì vẽ lại → 5 ô trống vĩnh viễn. Đã bỏ lệnh skelet
 ### M6 · Ngưỡng "đã thuộc" 75%
 Admin đếm bằng `isMastered()` (bậc 5 + đủ ngày đúng — chuẩn CHẶT, mất hàng tháng),
 trong khi học sinh thấy `looksMastered(pct >= 75%)`. Hai bên lệch nhau → ô hiện "0/726".
-Nay admin dùng cùng ngưỡng mềm. `loadProgressData()` lấy thêm `fod:all`
-(lượt `is_first_of_day` theo từ) để tính `memoryPercentV3`.
-⚠️ Đây **chỉ là cách hiển thị** — `applyFirstOfDay` không đổi, từ vẫn tiếp tục
+Lúc ấy đã cho admin dùng cùng ngưỡng mềm.
+
+⚠️ **ĐÃ ĐỔI LẠI, và đây mới là luật đang chạy:** trang thầy/cô quay về chuẩn **CHẶT
+bậc 5** qua `nhomTuChoGiaoVien` — bốn nhóm loại trừ nhau, cộng lại đúng bằng tổng số
+từ. Lý do: một từ bậc 3 mức nhớ 80% trông rất khá, nhưng em mới nhớ nó qua ba mốc
+1-3-7 ngày; bậc 5 nghĩa là còn nhớ sau mốc 30 ngày. PG nhìn bảng để quyết định dạy
+lại hay giao thêm, nên phải thấy con số thật. Mốc mềm 75% nay **chỉ còn ở trang của
+em**, để động viên.
+
+⚠️ Cả hai đều **chỉ là cách hiển thị** — `applyFirstOfDay` không đổi, từ vẫn tiếp tục
 được đưa ra ôn. Có phép thử chặn `looksMastered` lọt vào hàm xếp lịch.
 
 ### M4/M5 · Trung bình thay cho tổng

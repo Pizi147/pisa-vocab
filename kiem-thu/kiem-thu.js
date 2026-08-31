@@ -934,11 +934,16 @@ HARD.unref && HARD.unref();
     // lại NẾU chuông đang có số trên màn hình.
     if (!/function lamMoiChuong\(\)[\s\S]{0,120}?_chuongDaTai/.test(A.src))
       return "không còn hàm lamMoiChuong có chốt _chuongDaTai";
-    // ngoài openBell và nút "Thử lại", không chỗ nào được gọi thẳng
-    // Năm chỗ được phép: khai báo hàm, lưới bắt lỗi bên trong nó, nút "Thử lại",
-    // openBell (nhịp hai), và đoạn khởi động (nhịp một).
-    const goi = (A.src.match(/(?<!function )\bloadNotifications\(/g) || []).length;
-    return goi <= 5 ? true
+    // ⚠️ ĐẾM ĐÚNG THỨ ĐÁNG ĐẾM. Những chỗ nằm trong `ham: "loadNotifications(true)"`
+    // là nút "Thử lại" của chính chuông — PG tự bấm, không phải web tự kéo cả kho về
+    // sau mỗi cú sửa dữ liệu. Trước đây chúng bị đếm chung nên mỗi lần thêm một nút
+    // Thử lại là phải nới trần, và cái trần ấy dần chẳng còn canh gì nữa.
+    const boNutThuLai = A.src.replace(/ham:\s*"loadNotifications\([^"]*\)"/g, 'ham: "…"');
+    // Bốn chỗ được phép: lưới bắt lỗi bên trong chính nó, thân hàm lamMoiChuong,
+    // openBell (nhịp hai), và đoạn khởi động (nhịp một). Dòng khai báo
+    // `function loadNotifications(` không bị đếm.
+    const goi = (boNutThuLai.match(/(?<!function )\bloadNotifications\(/g) || []).length;
+    return goi <= 4 ? true
       : `còn ${goi} chỗ gọi thẳng loadNotifications — phải đi qua lamMoiChuong()`;
   });
   check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
@@ -3962,6 +3967,55 @@ HARD.unref && HARD.unref();
       RPC_BAT = true; RPC_VER = 99;
       const m = await chuongKho();
       return m.length ? "kho mới hơn web mà vẫn kêu thiếu file" : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  });
+
+  await check("quản trị: KHÔNG ĐỌC RA phiên bản kho thì nói 'chưa biết', không đoán bừa", async () => {
+    // ⚠️ LỖI THẬT. Bản cũ tính `Number(banKho) || 0`, nên kho trả về rỗng / một giá
+    // trị lạ cũng thành "bản 0". Chuông tuyên bố chắc nịch "kho đang ở bản cũ hơn 13,
+    // còn 9 file phải dán" — PG dán lại cả chồng file cho một cái kho vốn đã đủ.
+    //
+    // Không biết thì phải nói là không biết. Hai chuyện khác hẳn nhau:
+    //   • hỏi được, kho KHÔNG CÓ hàm báo bản  → biết chắc là cũ hơn V13;
+    //   • hỏi được nhưng KHÔNG ĐỌC RA SỐ      → chưa biết gì cả.
+    const r = A.win.eval(`JSON.stringify({
+      rong:    khoThieuFile(undefined),
+      chuoi:   khoThieuFile("linh tinh"),
+      khongCo: khoThieuFile(null),
+      du:      khoThieuFile(KHO_CAN_BAN)
+    })`);
+    const o = JSON.parse(r);
+    if (!o.rong || !o.rong.chuaBiet) return "kho trả về rỗng mà vẫn kết luận thiếu file";
+    if (!o.chuoi || !o.chuoi.chuaBiet) return "kho trả về một giá trị lạ mà vẫn kết luận thiếu file";
+    if (!o.khongCo || o.khongCo.chuaBiet)
+      return "kho KHÔNG CÓ hàm báo bản là biết chắc cũ hơn 13, không được nói 'chưa biết'";
+    if (o.du !== null) return "kho đã đủ mà vẫn kêu thiếu";
+    return true;
+  });
+
+  await check("quản trị: thiếu V19–V21 thì nói ĐÚNG là chỉ CHẬM, không doạ mất kết quả học", async () => {
+    // ⚠️ V13–V18 đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 — chưa dán là
+    // MẤT kết quả học thật. V19–V21 chỉ là chỉ mục và mấy hàm đếm sẵn: chưa dán thì
+    // web chậm hơn, không mất gì cả.
+    //
+    // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua — mà lời nhắc thật
+    // chính là thứ đã cứu vụ V18 nằm im cả ngày.
+    const cuBat = RPC_BAT, cuVer = RPC_VER;
+    try {
+      RPC_BAT = true; RPC_VER = 18;                 // đã dán tới V18, còn thiếu 19–21
+      const m = await chuongKho();
+      if (!m.length) return "kho ở bản 18 mà chuông im — PG không biết còn thiếu file";
+      const h = m[0];
+      if (/kết quả học của các em bị kho lặng lẽ bỏ qua/.test(h))
+        return "doạ mất kết quả học, trong khi V19–V21 chỉ làm web nhanh hơn";
+      if (!/không mất kết quả học nào/.test(h))
+        return "không nói rõ là không mất gì — PG vẫn sẽ hoảng";
+      // và ngược lại: thiếu V15 thì PHẢI nói thẳng là mất kết quả học
+      RPC_VER = 14;
+      const m2 = await chuongKho();
+      if (!m2.length) return "kho ở bản 14 mà chuông im";
+      return /kết quả học của các em bị kho lặng lẽ bỏ qua/.test(m2[0])
+        ? true : "thiếu V15 mà không nói là mất kết quả học — PG sẽ để đó";
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
   });
 
@@ -12986,15 +13040,41 @@ HARD.unref && HARD.unref();
   });
 
   // ---- "ĐÃ THUỘC" DÙNG CÙNG MỘT NGƯỠNG Ở MỌI NƠI ----
-  check("mọi nơi HIỂN THỊ 'đã thuộc' đều dùng ngưỡng mềm 75%", () => {
-    // PG từng thấy bảng ghi "0/115 đã thuộc" trong khi chính em đó thấy "24/115":
-    // bảng dùng chuẩn chặt (bậc 5), trang em dùng ngưỡng mềm. Hai nơi nói hai đằng.
+  check("không màn hình nào đếm 'đã thuộc' bằng isMastered (bậc 5 + đủ ngày đúng)", () => {
+    // ⚠️ ĐỔI TÊN 28/08/2026. Tên cũ là "mọi nơi HIỂN THỊ 'đã thuộc' đều dùng ngưỡng
+    // mềm 75%" — SAI, và nói ngược hẳn với mục "trang thầy/cô KHÔNG còn chỗ nào dùng
+    // ngưỡng mềm 75%" chạy ngay trước đó. Hai cái tên trái nhau trong cùng một bộ
+    // phép thử là thứ làm người sửa tin nhầm rồi đi sửa đúng cái đang chạy đúng.
+    //
+    // Thứ phép thử này thật sự canh, và vẫn đúng: KHÔNG màn hình nào được đếm
+    // "đã thuộc" bằng `isMastered` — chuẩn ấy đòi bậc 5 CỘNG đủ số ngày đúng, mất
+    // hàng tháng, nên ô sẽ treo ở 0 và PG từng thấy "0/115" trong khi em thấy "24/115".
+    //
+    // Mỗi bên có thước riêng, cố ý (xem §4.5 trong BAT-DAU-TAI-DAY.md):
+    //   • trang của em   → looksMastered (mức nhớ ≥ 75%), để động viên;
+    //   • trang thầy/cô  → nhomTuChoGiaoVien (bậc 5), con số thật để ra quyết định.
     const xau = [];
     for (const [ten, src] of [["admin", A.src], ["học sinh", S.src]]) {
       for (const m of src.matchAll(/if \(isMastered\([^)]*\)\)\s*\w+\.mastered\+\+/g))
         xau.push(`${ten}: ${m[0].slice(0, 50)}`);
     }
     return xau.length ? "còn chỗ đếm 'đã thuộc' bằng chuẩn chặt → " + xau.join(" · ") : true;
+  });
+  check("tài liệu KHÔNG được nói ngưỡng mềm 75% dùng cho cả trang quản trị", () => {
+    // ⚠️ Đúng câu đã nằm sai trong BAT-DAU-TAI-DAY.md §4.5 một thời gian dài, trong
+    // khi mã nguồn đã đổi từ lâu và chính bộ phép thử này canh điều ngược lại. Người
+    // đọc tài liệu rồi đi "sửa" mã cho khớp là hỏng đúng thứ đang chạy đúng.
+    const docFile = t => fs.readFileSync(path.join(__dirname, "..", t), "utf8");
+    const sot = [];
+    for (const t of ["BAT-DAU-TAI-DAY.md", "BAN-GIAO-COWORK.md", "CAY-CODE.md"]) {
+      for (const d of docFile(t).split("\n")) {
+        if (!/looksMastered|75%/.test(d)) continue;
+        if (/KHÔNG|không còn|đã đổi|sai|trước đây|ĐÃ ĐỔI/i.test(d)) continue;   // dòng kể lại chuyện cũ
+        if (/quản trị|thầy\/cô|admin/i.test(d) && /mọi chỗ|cả trang|dùng chung|cùng ngưỡng/i.test(d))
+          sot.push(t + ": " + d.trim().slice(0, 90));
+      }
+    }
+    return sot.length ? sot.join(" · ") : true;
   });
   check("nhưng THUẬT TOÁN vẫn giữ chuẩn chặt (ngưỡng mềm không được lọt vào lịch ôn)", () => {
     // isMastered phải còn nguyên trong engine — ngưỡng mềm chỉ để hiển thị.
@@ -13535,10 +13615,19 @@ HARD.unref && HARD.unref();
         [/10 câu ĐÃ LƯU/i, "'có học' từ 10 câu đã lưu"],
         [/mềm 75%/i, "học sinh dùng mốc mềm 75%"],
         [/bậc 5/i, "giáo viên/hệ thống chỉ công nhận bậc 5"],
-        [/bản 18/i, "kho đang ở bản 18"]
+        // ⚠️ ĐỔI 28/08/2026. Dòng cũ đòi bảng này ghi "kho đang ở bản 18" — tức là
+        // chính phép thử bắt tài liệu phải cắm cứng một con số, và con số ấy sai
+        // ngay hôm sau khi PG dán V19. Nay đòi ngược lại: ĐỪNG đoán, hãy chỉ cách hỏi.
+        [/ĐỪNG ĐOÁN/i, "dặn đừng đoán phiên bản kho"],
+        [/phien_ban_ghi_luot/i, "chỉ cách hỏi kho đang ở bản mấy"],
+        [/chậm hơn/i, "nói rõ thiếu V19–V21 thì chỉ chậm, không mất kết quả học"]
       ];
       const thieu = can.filter(([re]) => !re.test(b)).map(([, ten]) => ten);
-      return thieu.length ? "bảng sáu điều chốt thiếu: " + thieu.join(" · ") : true;
+      if (thieu.length) return "bảng sáu điều chốt thiếu: " + thieu.join(" · ");
+      // và không được quay lại cắm cứng số bản
+      const cam = b.match(/kho\s*(đang\s*)?ở\s*bản\s*\*{0,2}\d+/i);
+      return cam ? `bảng lại cắm cứng số bản của kho ("${cam[0]}") — nó lạc hậu ngay sau file V… kế tiếp`
+                 : true;
     });
 
     check("sáu điều chốt: không tài liệu nào còn kể ba nút đánh giá như thứ đang chạy", () => {

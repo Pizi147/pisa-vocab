@@ -177,9 +177,24 @@ Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 
 ## 8. Migration nào đã chạy trên kho thật
 
-⚠️ **27/08/2026: CÓ MỘT FILE ĐANG CHỜ PG CHẠY — `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql`.**
-Kho đang ở bản **18**, file đó đưa lên **19**. Nó chỉ **thêm chỉ mục**, không sửa một
-dòng dữ liệu nào. Chưa chạy thì trang thầy/cô vẫn chậm — xem §6a-3tredetricies.
+⚠️ **ĐỪNG ĐỌC MỤC NÀY NHƯ MỘT CON SỐ PHIÊN BẢN.** Trước đây đầu mục này có một câu
+kiểu "kho đang ở bản 18, còn file X đang chờ". Câu ấy cũ đi sau mỗi lần PG dán một
+file, và đã có lúc nó nói ngược hẳn với bảng ngay bên dưới. Người đọc sau tin câu ở
+trên, rồi đi dán lại một file đã chạy rồi.
+
+**Muốn biết kho đang ở bản mấy thì HỎI KHO**, đừng đọc ở đây:
+
+```sql
+select phien_ban_ghi_luot();
+```
+
+rồi so với `KHO_CAN_BAN` trong `vocab-app/js/engine3.js`. Chuông bên Quản trị cũng làm
+đúng việc đó mỗi lần mở trang, và gọi tên từng file còn phải dán theo đúng thứ tự.
+
+⚠️ Và nhớ **hai mức hậu quả** (`KHO_BAN_CHI_TOC_DO` trong `engine3.js`): thiếu
+**V13–V18** là **mất kết quả học thật** (chúng đổi cách ghi lượt trả lời, đóng buổi,
+dấu bậc 5); thiếu **V19–V21** thì web chỉ **chậm hơn**, không mất gì — chúng chỉ là
+chỉ mục và hàm đếm sẵn.
 
 Bảng dưới đây kể **từng file một**, không gộp thành khoảng. Gộp là chỗ để lọt: thêm một
 file mới vào repo mà quên thêm dòng ở đây thì bảng vẫn "trông đủ". Có phép thử canh —
@@ -205,13 +220,19 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql` | ✅ đã chạy (26/08/2026) |
 | `V18-MIGRATION-HOAN-TAT-BAC-5.sql` | ✅ đã chạy (26/08/2026) |
 | `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql` | ✅ đã chạy (27/08/2026) — thêm chỉ mục |
-| `V20-MIGRATION-BO-CHI-MUC-TRUNG.sql` | ❌ **CHƯA CHẠY** — bỏ 3 chỉ mục thừa |
-| `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql` | ❌ **CHƯA CHẠY** — 3 hàm tóm tắt, cắt số lượt đi mạng |
+| `V20-MIGRATION-BO-CHI-MUC-TRUNG.sql` | ✅ đã chạy (28/08/2026, PG báo) — bỏ 3 chỉ mục thừa |
+| `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql` | ✅ đã chạy (28/08/2026, PG báo) — 3 hàm tóm tắt, cắt số lượt đi mạng |
 
 Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·
 `KIEM-TRA-TRUOC-SAU-V18.sql` · `TRA-CUU-MOT-TU.sql`.
 
-**Repo có file KHÔNG có nghĩa kho đã chạy nó.** Bảng trên là lời kể của người, có thể
-lạc hậu — kho mới là nguồn thật. Hỏi `select phien_ban_ghi_luot();` trước khi tin:
-ra **21** là đã chạy hết; ra **19** nghĩa là V20 và V21 còn đang chờ.
+**Repo có file KHÔNG có nghĩa kho đã chạy nó.** Bảng trên là **lời kể của người** — nó
+lạc hậu ngay lúc ai đó dán thêm một file mà quên sửa dòng ở đây. **Kho mới là nguồn
+thật.** Hỏi `select phien_ban_ghi_luot();` rồi so với `KHO_CAN_BAN`: bằng nhau là đã
+chạy hết, nhỏ hơn thì chuông bên Quản trị sẽ kể đúng tên những file còn thiếu.
+
+⚠️ Thêm một file `V…` mới thì phải sửa **ba chỗ**: `KHO_CAN_BAN` và `KHO_FILE_BAN`
+trong `engine3.js`, và một dòng trong bảng trên. Nếu file mới chỉ làm web nhanh hơn
+(chỉ mục, hàm đếm sẵn) thì thêm số bản của nó vào `KHO_BAN_CHI_TOC_DO` nữa — không thì
+chuông sẽ doạ PG là sắp mất kết quả học, mà điều đó không đúng.
