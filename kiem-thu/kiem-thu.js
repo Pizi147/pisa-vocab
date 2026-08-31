@@ -1551,6 +1551,39 @@ HARD.unref && HARD.unref();
     } finally { donLopThu("cNg", dsC, dsS, dsA, dsSess); }
   });
 
+  await check("báo cáo tuần: thêm em thì KHÔNG được thêm lượt đi mạng", async () => {
+    // ⚠️ Cách chữa dễ nghĩ nhất cho hai mục trên là: với mỗi em, đọc thêm lịch sử
+    // của em ấy. PG có 33 em — thành 33 lượt đi mạng cho một cái nút. Đó đúng là
+    // thứ vừa phải sửa cả tuần vì web chậm phát điên (§6a-3sexdetricies).
+    //
+    // Phép thử HÀNH VI: chạy báo cáo với 2 em thêm, rồi với 12 em thêm. Số lượt đi
+    // mạng phải Y HỆT NHAU.
+    const dsC = DB.classes.length, dsS = DB.students.length,
+          dsA = DB.question_attempts.length, dsSess = DB.study_sessions.length;
+    const dem = async (soEm) => {
+      DB.classes.length = dsC; DB.students.length = dsS;
+      DB.question_attempts.length = dsA; DB.study_sessions.length = dsSess;
+      dungLopThu("cDem", "Lớp đếm lượt",
+        Array.from({ length: soEm }, (_, i) => ({ id: "sDem" + i, ten: "Em " + i })),
+        Array.from({ length: soEm }, (_, i) => ({ em: "sDem" + i, luc: iso(-1) })),
+        Array.from({ length: soEm }, (_, i) => ({ em: "sDem" + i, ngay: ds(0) })));
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false; loadProgressData()`);
+      await A.win.eval(`bustQueryCache()`);
+      QCOUNT = 0;
+      await A.win.eval(`(async function(){ await weeklyReport(); closeModal(); })()`);
+      return QCOUNT;
+    };
+    try {
+      const it = await dem(2), nhieu = await dem(12);
+      return it === nhieu ? true
+        : `2 em tốn ${it} lượt, 12 em tốn ${nhieu} lượt — báo cáo đang đọc thêm cho từng em`;
+    } finally {
+      DB.classes.length = dsC; DB.students.length = dsS;
+      DB.question_attempts.length = dsA; DB.study_sessions.length = dsSess;
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false; loadProgressData()`);
+    }
+  });
+
   // nhập từ kiểu Excel
   check("admin: đọc được dữ liệu dán từ Excel", () => {
     const r = A.win.eval(`parseBulkText("Từ\\tTừ loại\\tNghĩa\\tĐồng nghĩa\\tVí dụ\\nhappy\\tadj\\tvui\\tglad\\tI am happy.\\nsad | adj | buồn | unhappy | I am sad.")`);

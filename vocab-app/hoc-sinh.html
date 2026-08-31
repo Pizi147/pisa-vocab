@@ -2180,6 +2180,17 @@
     // ⚠️ KHÔNG TỐN THÊM LƯỢT ĐI MẠNG NÀO. Vẫn đúng từng ấy lệnh ghi, chỉ khác là
     // đi nối đuôi nhau thay vì chen nhau. Cũng KHÔNG tự thử lại: hỏng thì hiện
     // bảng cảnh báo có nút Thử lại, đúng luật của PG.
+    //
+    // ⚠️ CÁI GIÁ, nói thẳng ra để người sau khỏi phải tự đoán: nối đuôi nhau thì
+    // lượt sau xuất phát muộn hơn. Em lật 20 thẻ trong đúng 1 giây trên mạng 250ms
+    // thì dấu của thẻ cuối về đích chậm vài giây. Đổi lấy điều đó vì cách cũ
+    // KHÔNG PHẢI "chậm hơn" mà là "mất hẳn" — em lật 20 thẻ, tải lại trang thấy
+    // "đã xem 1/20". Và ngoài đời em đọc mặt sau mỗi thẻ vài giây, nên hàng đợi
+    // luôn kịp rỗng giữa hai lần lật; cảnh 20 thẻ trong 1 giây chỉ có trong phép thử.
+    //
+    // ⚠️ ĐỪNG "chữa" cái giá đó bằng cách cho chạy song song lại, dù chỉ một nhánh:
+    // mọi lượt ghi ở đây đều đụng cùng MỘT cột `state.marks`, và cột ấy bị THAY
+    // nguyên cụm chứ không trộn (xem lay_hoac_tao_phien_v16 / saveFlashcardState).
     let _hangGhiThe = Promise.resolve();
     function xepHangGhiThe(viec) {
       // .then(viec, viec): lượt trước hỏng cũng KHÔNG được chặn lượt sau, nếu không
@@ -2345,11 +2356,11 @@
         const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn);
         nhacEpLich();      // cất ảnh chụp mục ôn hỏng thì hiện băng cảnh báo ngay
         if (res.locked) return renderLocked();
-        if (res.empty) return renderEmpty(res, mode, anhMucOn);
+        if (res.empty) return renderEmpty(res, mode);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
         if (res.outOfQ?.length) toast(`⚠️ ${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
-        bangNhieuHong(res, mode, anhMucOn);
+        bangNhieuHong(res, mode);
         renderQuestion();
       } catch (e) { toast("Lỗi: " + e.message, true); openSet(curSetId); }
     }
@@ -2372,16 +2383,16 @@
     // không biết chỉ cần bấm Thử lại là xong.
     //
     // ⚠️ Băng cảnh báo DAI, có nút Thử lại, và KHÔNG tự bắn lại: mạng đang yếu.
-    function bangNhieuHong(res, mode, anhMucOn) {
+    function bangNhieuHong(res, mode) {
       if (!res.loiNhieu) { xoaCanhBao("nhieu"); return; }
       const so = (res.thieuViLoi || []).length;
       bangCanhBao("nhieu",
         `Chưa tải được lựa chọn cho ${so ? so + " từ" : "một số từ"} — mạng đang chập chờn. `
         + `Đây KHÔNG phải do thầy/cô chưa soạn nội dung. Em cứ làm phần đang có, `
         + `mấy từ kia sẽ quay lại ở lượt sau. (${res.loiNhieu})`,
-        () => startMode(mode, anhMucOn));
+        () => startMode(mode));
     }
-    function renderEmpty(res, mode, anhMucOn) {
+    function renderEmpty(res, mode) {
       // Không dựng nổi câu nào MÀ nguyên nhân là lượt mượn từ làm nhiễu bị rớt mạng
       // → nói đúng nguyên nhân đó, và cho bấm Thử lại ngay tại đây.
       if (res.loiNhieu) {
@@ -2395,10 +2406,10 @@
             <button data-thu-lai>↻ Thử lại</button>
             <button class="btn-ghost" onclick="openModePicker()">Chọn dạng khác</button>
           </div>`;
-        // Gắn tay, không nhét tham số vào chuỗi HTML: `anhMucOn` là một vật thể,
-        // đưa vào onclick là vừa xấu vừa dễ vỡ khi nó có dấu nháy.
+        // Gắn tay, không nhét vào chuỗi HTML: tên dạng bài đi thẳng vào onclick là
+        // vừa xấu vừa dễ vỡ. startMode tự tính lại ảnh chụp mục ôn của nó.
         const nut = document.querySelector("#session-area [data-thu-lai]");
-        if (nut) nut.onclick = () => startMode(mode, anhMucOn);
+        if (nut) nut.onclick = () => startMode(mode);
         return;
       }
       document.getElementById("session-area").innerHTML = `
