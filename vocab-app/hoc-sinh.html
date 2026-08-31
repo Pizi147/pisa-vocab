@@ -505,6 +505,17 @@
     // Nếu chỉ xét curBuckets thì em bấm Ôn tập trong lúc bản ngầm chưa xong sẽ
     // bắn đi một lượt nạp THỨ HAI y hệt, tốn gấp đôi mà chẳng nhanh hơn.
     let _bucketsDangTai = null;
+    // ⚠️ LƯU XONG MỘT CÂU LÀ DANH SÁCH ĐẾN HẠN ĐÃ CŨ.
+    //
+    // curBuckets dựng từ srs_states + lịch sử trả lời; em trả lời đúng một từ là từ
+    // ấy rời khỏi danh sách đến hạn. Từ 31/08/2026 cả trang chủ lẫn màn Ôn tập đều
+    // DÙNG LẠI curBuckets (trước đó mỗi màn tự đọc lại từ đầu, tốn 27 lượt đi mạng
+    // cho đúng một thứ) — nên phải có một chốt nói "số cũ rồi", nếu không em làm
+    // xong bài rồi về trang chủ vẫn thấy nguyên con số cũ.
+    //
+    // ⚠️ Đặt ở ĐÚNG MỘT CHỖ: ngay sau lượt ghi. Rải `curBuckets = null` khắp các màn
+    // hình là sớm muộn quên một màn.
+    function danhDauBucketsCu() { curBuckets = null; }
     function layBuckets() {
       if (curBuckets) return Promise.resolve(curBuckets);
       if (!_bucketsDangTai)
@@ -2675,6 +2686,7 @@
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
       } catch (e) { toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
+      danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
       // nên phải dừng hẳn ở đây chứ không chạy tiếp sang câu sau.
@@ -2840,6 +2852,7 @@
       try {
         kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
       } catch (e) { toast("Lỗi lưu: " + e.message, true); return; }
+      danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);
     }
@@ -2858,6 +2871,7 @@
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
       } catch (e) { toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
+      danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
       // nên phải dừng hẳn ở đây chứ không chạy tiếp sang câu sau.

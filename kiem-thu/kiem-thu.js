@@ -4816,6 +4816,47 @@ HARD.unref && HARD.unref();
     await S.win.eval(`layBuckets()`);
     return QCOUNT === 0 ? true : `da co du lieu ma van goi mang ${QCOUNT} luot`;
   });
+  check("tốc độ: KHÔNG màn hình nào được gọi thẳng loadDueBuckets, phải qua layBuckets", () => {
+    // ⚠️ ĐO ĐƯỢC 31/08/2026: gói ôn tập tốn 27 lượt đi mạng. showReviewHub gọi thẳng
+    // loadDueBuckets nên nó mua lại lần thứ hai đúng thứ trang chủ vừa mua xong —
+    // gần một nửa lưu lượng của cả trang học sinh, cho đúng một cú bấm.
+    //
+    // layBuckets() là cửa duy nhất: nó nhớ cả LỜI HỨA đang chạy dở, nên hai chỗ hỏi
+    // cùng lúc vẫn chỉ tốn một lượt.
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const goi = (sach.match(/(?<!function )\bloadDueBuckets\(/g) || []).length;
+    // Đúng MỘT chỗ được phép: thân hàm layBuckets.
+    if (goi > 1) return `còn ${goi} chỗ gọi thẳng loadDueBuckets — mỗi chỗ là 27 lượt đi mạng nữa`;
+    const m = sach.match(/function layBuckets\(\)[\s\S]{0,500}?\n    \}/);
+    return m && /loadDueBuckets\(/.test(m[0])
+      ? true : "layBuckets không còn gọi loadDueBuckets — sẽ không bao giờ có dữ liệu";
+  });
+
+  await check("dùng lại danh sách đến hạn: nhưng LƯU XONG MỘT CÂU là phải tính lại", async () => {
+    // ⚠️ MẶT TRÁI CỦA VIỆC DÙNG LẠI. Trước 31/08/2026 mỗi màn hình tự đọc lại từ đầu
+    // nên luôn tươi (và tốn 27 lượt). Nay dùng chung một bản trong máy — em làm xong
+    // 12 từ rồi về trang chủ mà vẫn thấy "còn 12 từ" thì đổi lỗi chậm lấy lỗi SAI SỐ,
+    // tệ hơn hẳn.
+    //
+    // Chốt duy nhất: ngay sau lượt ghi câu trả lời. Phép thử này canh đúng chốt ấy.
+    const r = await S.win.eval(`(async function(){
+      curBuckets = { today: [], od1: [], od2: [], all: [], _danhDau: "cu" };
+      danhDauBucketsCu();
+      return curBuckets === null ? "OK" : "van con giu ban cu";
+    })()`);
+    if (r !== "OK") return r;
+    // và nó phải được gọi ở CẢ BA đường ghi câu trả lời của màn hình
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const thieu = [];
+    for (const [ten, re] of [
+      ["gõ từ", /submitAnswer\(student\.id, curSession, item, result\);[\s\S]{0,200}?danhDauBucketsCu\(\)/],
+      ["nối từ", /submitMatchingGroup\(student\.id, curSession, item, perWord\);[\s\S]{0,200}?danhDauBucketsCu\(\)/]
+    ]) if (!re.test(sach)) thieu.push(ten);
+    const so = (sach.match(/danhDauBucketsCu\(\);/g) || []).length;
+    if (so < 3) return `chỉ ${so} đường ghi đánh dấu số cũ — còn đường nào đó để lại số sai`;
+    return thieu.length ? "đường ghi không đánh dấu số cũ: " + thieu.join(", ") : true;
+  });
+
   check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và ĐỢI LÚC RẢNH mới nạp", () => {
     // thân thật của showHome nằm ở _showHomeThat (showHome nay chỉ là lưới an toàn)
     const m = S.src.match(/async function _showHomeThat\(\)[\s\S]{0,1800}/);
