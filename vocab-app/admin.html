@@ -1235,23 +1235,26 @@
     }
     async function _loadNotificationsThat(tinhCaHetCau) {
       if (tinhCaHetCau) _kemHetCau = true;
+      // Nhịp một xong là ô "Việc cần xử lý" đã có số thật để hiện (mục "hết câu"
+      // thuộc nhịp hai, PG bấm mở chuông thì số tự cập nhật thêm).
+      _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
       const [asg, qs, srsAll, catts, words, sts, cls, sets, dsNghia] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
-        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
+        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id"),
         docSrs(),
         _kemHetCau
           ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
-        cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
+        cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id"), QCACHE_TTL, "id"),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
         // Danh sách nghĩa — để biết từ nào ĐA NGHĨA và nghĩa nào chưa có câu riêng
-        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id,definition,part_of_speech").order("id"))
+        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id,definition,part_of_speech").order("id"), QCACHE_TTL, "id")
       ]);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
@@ -8088,9 +8091,23 @@
     // lời ĐÚNG từ ngày đầu tiên (không có mốc thời gian nào) — chỉ để đếm ra vài
     // dòng cảnh báo.
     //
-    // ⚠️ ĐỪNG GỌI LẠI Ở ĐÂY. Muốn chuông có số ngay lúc mở trang thì phải chuyển
-    // phần đếm xuống kho bằng một hàm SQL, KHÔNG phải kéo cả kho lên trình duyệt.
-    // Có phép thử canh chuyện này (tìm "chuông KHÔNG được tự chạy" trong kiem-thu.js).
+    // ⚠️ SỬA LẠI 28/08/2026 — PG báo: "đợi khoảng 1 tiếng nhưng phần Việc cần xử lý
+    // vẫn không load thành công."
+    //
+    // Đúng. Bản trước tôi chặn hẳn chuông, nên ô "Việc cần xử lý" đứng nguyên ở "—"
+    // và khối danh sách bên dưới là mấy ô xám trống — nhìn y như đang tải mãi không
+    // xong. PG không có cách nào biết là phải bấm 🔔.
+    //
+    // Nay NHỊP MỘT tự chạy lại, nhưng khác hẳn bản cũ ở ba điểm:
+    //   • chỉ MỘT nhịp, không phải hai (nhịp hai — quét lịch sử trả lời để tìm em
+    //     "hết câu" — vẫn chỉ chạy khi PG bấm mở chuông),
+    //   • đợi trình duyệt rảnh, tức là sau khi màn hình PG đang nhìn đã vẽ xong,
+    //   • bốn lượt đọc cả bảng của nó đã chuyển sang lật trang bằng mốc.
+    // Đo được: 18 lượt → 14, và không lượt nào nằm trên đường vẽ màn hình đầu.
+    const khiRanh = window.requestIdleCallback
+      ? window.requestIdleCallback.bind(window)
+      : (f => setTimeout(f, 1200));      // Safari cũ chưa có requestIdleCallback
+    khiRanh(() => { loadNotifications(); }, { timeout: 4000 });
   </script>
 </body>
 </html>

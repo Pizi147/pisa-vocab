@@ -325,6 +325,27 @@ function soiBangTrongKhiDoc(chay) {
 //
 // ⚠️ An toàn vì dùng chung _qCache: mọi lệnh GHI đều gọi bustQueryCache() (xem
 // wrapWrites trong common.js), nên vừa sửa dữ liệu là đệm sạch ngay.
+// ============================================================
+// XOÁ ĐÚNG GÓI CỦA MỘT EM Ở MỘT BỘ — KHÔNG XOÁ GÌ THÊM
+// ============================================================
+// ⚠️ LỖI THẬT, PG báo 28/08/2026: "lượt 2 mở ngay không nhận đúng câu sai của lượt 1".
+//
+// Gốc: đường ghi CHÍNH (kho đã chạy V15) ghi bằng sb.rpc(...), mà hàm bọc chống
+// quên xoá đệm ở common.js chỉ bọc sb.from(...). Nên đường ấy KHÔNG xoá đệm lần
+// nào cả. Em làm xong lượt 1, bấm lượt 2 ngay trong 25 giây là gói dữ liệu cũ
+// được dùng lại — máy tưởng em chưa trả lời sai câu nào.
+//
+// ⚠️ VÀ CHỈ XOÁ ĐÚNG GÓI ẤY. Xoá sạch cả bộ đệm thì mọi thứ khác trên màn hình
+// phải đọc lại từ kho, đúng thứ vừa làm web chậm (xem §6a-3sexdetricies).
+function xoaGoiCuaEm(studentId, setId) {
+  if (!studentId) return;
+  const dau = `bundle:${studentId}:`;
+  if (setId) { _qCache.delete(dau + setId); return; }
+  // Buổi ÔN TẬP trải trên nhiều bộ (session.set_id rỗng), nên không biết từ vừa
+  // làm nằm ở bộ nào — xoá mọi gói CỦA CHÍNH EM ẤY. Vẫn không đụng tới gói của
+  // em khác, cũng không đụng tới bất kỳ khoá đệm nào khác.
+  for (const k of [..._qCache.keys()]) if (k.startsWith(dau)) _qCache.delete(k);
+}
 function nhoTam(key, fn, ttl = QCACHE_TTL) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
@@ -2532,6 +2553,8 @@ async function submitAnswer(studentId, session, item, result) {
                                  { nextIndex, done },
                                  maLuot(session.id, session.current_index, item.word_id),
                                  session.current_index, item._sense?.id || item.sense_id || null);
+  // Ghi xong thì gói của em ở bộ này đã cũ — xem chú thích ở xoaGoiCuaEm.
+  xoaGoiCuaEm(studentId, session.set_id);
   if (kq && kq.phienDaTien) {
     // ⚠️ LẤY VỊ TRÍ VÀ TRẠNG THÁI TỪ MÁY CHỦ, KHÔNG TỰ ĐẶT.
     // Kho có thể từ chối đóng buổi (còn ô chưa ghi được). Tự đặt
@@ -2587,6 +2610,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
                                      session.current_index, p.sense_id || null);
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
+      xoaGoiCuaEm(studentId, session.set_id);   // xem chú thích ở xoaGoiCuaEm
       oXongCuoi = kq?.oXong;
     } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
   }

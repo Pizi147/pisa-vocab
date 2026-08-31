@@ -484,6 +484,55 @@ const sbMock = {
     // ============================================================
     // V15 — LẤY-HOẶC-TẠO BUỔI, VÀ ĐÓNG BUỔI THEO Ô CÂU
     // ============================================================
+    // ============================================================
+    // V16 — MỞ PHIÊN NGUYÊN TỬ VÀ GHI TIẾN ĐỘ CHỈ-ĐI-MỘT-CHIỀU
+    // ============================================================
+    // ⚠️ VÌ SAO PHẢI GIẢ LẬP HAI HÀM NÀY (thêm 28/08/2026).
+    //
+    // Kho THẬT của PG đã chạy tới V21, nghĩa là hai hàm này CÓ. Kho giả thì chưa
+    // từng có, nên mọi phép thử đều lùi về đường cũ: mở phiên bằng lệnh chèn
+    // sb.from(...), ghi tiến độ bằng sb.from(...).update(...). Hai lệnh ghi ấy tiện
+    // thể xoá luôn bộ nhớ đệm — nên lỗi "gói dữ liệu cũ của em vẫn được dùng lại"
+    // KHÔNG BAO GIỜ hiện ra trong phép thử, trong khi PG gặp nó hằng ngày.
+    //
+    // Nói cách khác: kho giả không tả đúng kho thật thì phép thử xanh cũng vô nghĩa.
+    if (ten === "lay_hoac_tao_phien_v16" || ten === "cap_nhat_tien_do_phien_v16") {
+      if (RPC_VER < 16) return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+      if (ten === "cap_nhat_tien_do_phien_v16") {
+        const ss = (DB.study_sessions || []).find(x => String(x.id) === String(args.p_session));
+        if (!ss) return { data: null, error: { message: "Không tìm thấy phiên " + args.p_session } };
+        // Đã đóng thì trả nguyên về, KHÔNG ghi gì — chốt chống mở lại buổi đã xong.
+        if (ss.status !== "in_progress") return { data: { ...ss }, error: null };
+        if (args.p_index != null && Number(args.p_index) > Number(ss.current_index || 0))
+          ss.current_index = Number(args.p_index);
+        if (args.p_status === "completed" || args.p_status === "abandoned") ss.status = args.p_status;
+        if (args.p_state) ss.state = { ...(ss.state || {}), ...args.p_state };
+        return { data: { ...ss }, error: null };
+      }
+      if (!["exercise", "flashcard", "daily_review"].includes(args.p_kind))
+        return { data: null, error: { message: 'lay_hoac_tao_phien_v16 chỉ dùng cho phiên học thật, không dùng cho loại "' + args.p_kind + '"' } };
+      const hop = x => String(x.student_id) === String(args.p_student) && x.kind === args.p_kind
+        && x.status === "in_progress"
+        && String(x.set_id || "") === String(args.p_set || "")
+        && String(x.mode || "") === String(args.p_mode || "");
+      const cu16 = (DB.study_sessions || []).find(x => hop(x)
+        && (!args.p_ngay || String(x.session_date) === String(args.p_ngay)));
+      if (cu16) return { data: cu16, error: null };
+      // Có NGÀY thì dọn phiên dở của ngày khác (xem lý do trong file V16).
+      if (args.p_ngay) (DB.study_sessions || []).forEach(x => {
+        if (hop(x) && String(x.session_date) !== String(args.p_ngay)) x.status = "abandoned";
+      });
+      const moi16 = { id: "ss_v16_" + DB.study_sessions.length,
+        student_id: args.p_student, kind: args.p_kind, set_id: args.p_set || null,
+        mode: args.p_mode || null, round_no: args.p_round || 1,
+        session_date: args.p_ngay || ngayThu(Date.now()),
+        question_order: args.p_cau || [], current_index: 0, status: "in_progress",
+        state: args.p_state || {}, created_at: new Date().toISOString() };
+      DB.study_sessions.push(moi16);
+      return { data: moi16, error: null };
+    }
+
     if (ten === "lay_hoac_tao_phien_v15") {
       if (RPC_VER < 15) return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
@@ -849,20 +898,35 @@ HARD.unref && HARD.unref();
   });
 
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
-  check("admin: chuông KHÔNG được tự chạy lúc mở trang", () => {
+  check("admin: chuông chỉ chạy MỘT nhịp lúc mở trang, và phải đợi lúc rảnh", () => {
     // ⚠️ ĐO ĐƯỢC 27/08/2026: MỘT lần chuông chạy tốn 25–29 lượt đi mạng, nhiều hơn
     // bất kỳ tab nào, vì nó kéo gần như CẢ KHO về trình duyệt (toàn bộ questions,
     // word_senses, vocab_words, và mọi lượt trả lời đúng từ ngày đầu). Trước đây
     // nó còn chạy HAI nhịp, tự động, mỗi lần mở trang. PG nghi đúng chỗ này.
     //
-    // Trần cũ chỉ đòi "đừng chạy ngay, đợi lúc rảnh" — vẫn là 29 lượt, chỉ chậm
-    // hơn vài giây. Nay đòi hẳn: đoạn khởi động KHÔNG được gọi chuông, chấm hết.
+    // ⚠️ ĐÃ SỬA HAI LẦN, GHI CẢ HAI RA ĐÂY để người sau khỏi lắc qua lắc lại:
+    //
+    //   • Bản đầu: chạy HAI nhịp, TỰ ĐỘNG, ngay lúc mở trang → 25+29 lượt. Quá đắt.
+    //   • Bản hai (PR #79): chặn hẳn, chỉ chạy khi bấm chuông → PG "đợi 1 tiếng mà
+    //     phần Việc cần xử lý vẫn không load", vì ô đó đứng ở "—" và khối bên dưới
+    //     là mấy ô xám trống, nhìn y như đang tải mãi không xong.
+    //   • Bản này: MỘT nhịp, đợi lúc rảnh. Nhịp hai (quét lịch sử trả lời để tìm em
+    //     "hết câu") vẫn chỉ chạy khi PG bấm mở chuông.
+    //
+    // Nên phép thử canh đúng ba điều đó, không canh "có gọi hay không".
     const m = A.src.match(/applyHash\(\);[\s\S]*?<\/script>/);
     if (!m) return "không đọc được đoạn khởi động";
     const macode = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
-    return /loadNotifications\(/.test(macode)
-      ? "đoạn khởi động vẫn gọi chuông — mỗi lần mở trang lại tốn 25+ lượt đi mạng"
-      : true;
+    if (!/loadNotifications\(/.test(macode))
+      return "đoạn khởi động KHÔNG gọi chuông — ô 'Việc cần xử lý' sẽ đứng ở '—' mãi";
+    if (/loadNotifications\(\s*true\s*\)/.test(macode))
+      return "đoạn khởi động gọi cả NHỊP HAI — đó là lượt quét lịch sử trả lời, quá đắt";
+    if (!/khiRanh\([\s\S]{0,120}?loadNotifications\(/.test(macode))
+      return "chuông xuất phát ngay, không đợi lúc rảnh — nó giành kết nối với màn hình PG đang nhìn";
+    // và nhịp hai phải nằm ở chỗ PG bấm mở chuông
+    const mb = A.src.match(/function openBell\(\)[\s\S]*?\n    \}/);
+    return mb && /loadNotifications\(true\)/.test(mb[0])
+      ? true : "openBell không còn gọi nhịp hai — mục 'hết câu' sẽ không bao giờ được tính";
   });
   check("admin: sửa dữ liệu xong KHÔNG được kéo cả kho về chỉ để cập nhật chuông", () => {
     // Sau mỗi cú duyệt / dời hạn, bản cũ gọi thẳng loadNotifications() — tức là
@@ -871,8 +935,10 @@ HARD.unref && HARD.unref();
     if (!/function lamMoiChuong\(\)[\s\S]{0,120}?_chuongDaTai/.test(A.src))
       return "không còn hàm lamMoiChuong có chốt _chuongDaTai";
     // ngoài openBell và nút "Thử lại", không chỗ nào được gọi thẳng
+    // Năm chỗ được phép: khai báo hàm, lưới bắt lỗi bên trong nó, nút "Thử lại",
+    // openBell (nhịp hai), và đoạn khởi động (nhịp một).
     const goi = (A.src.match(/(?<!function )\bloadNotifications\(/g) || []).length;
-    return goi <= 4 ? true
+    return goi <= 5 ? true
       : `còn ${goi} chỗ gọi thẳng loadNotifications — phải đi qua lamMoiChuong()`;
   });
   check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
@@ -13404,6 +13470,123 @@ HARD.unref && HARD.unref();
         // bucket / retry / ảnh chụp mục ôn, và em tải lại trang thì bài đổi hẳn.
         return o.st && o.st.bucket === "today" ? true : "tạo buổi xong mất state";
       }));
+
+    // ---- LƯỢT 2 MỞ NGAY SAU LƯỢT 1 (lỗi PG báo 28/08/2026) ----
+    // ⚠️ Chạy ở ĐÚNG bản kho của PG (V21), không phải V15: từ V16 trở đi việc mở
+    // phiên và ghi tiến độ cũng đi bằng sb.rpc, nên KHÔNG còn lệnh sb.from nào
+    // tiện tay xoá hộ bộ nhớ đệm. Đó chính là kho mà PG đang dùng.
+    const voiKhoDayDu = async (fn) => {
+      const b = RPC_BAT, v = RPC_VER;
+      RPC_BAT = true; RPC_VER = S.win.eval(`KHO_CAN_BAN`);
+      const dat = `_coHamGhiKhoi = null; _coHamV15 = null; _coHamTaoPhien = null; `
+                + `_coCotMaLuot = null; _coHamPhienV16 = null;`;
+      await S.win.eval(dat);
+      try { return await fn(); }
+      finally { RPC_BAT = b; RPC_VER = v; await S.win.eval(dat); }
+    };
+
+    await check("lượt 2 mở NGAY trong 25 giây phải thấy đúng câu sai của lượt 1", async () =>
+      voiKhoDayDu(async () => {
+        // ⚠️ LỖI THẬT PG BÁO. Em làm xong lượt 1 (sai vài câu), bấm "Làm lượt tiếp
+        // — chỉ câu sai" ngay lập tức thì web báo không còn câu nào.
+        //
+        // Gốc: gói dữ liệu của em ở một bộ (khoá `bundle:em:bộ`) được nhớ tạm 25
+        // giây. Hàm bọc chống-quên-xoá-đệm ở common.js chỉ bọc sb.from(...), mà kho
+        // đã chạy V15 thì đường ghi CHÍNH là sb.rpc("ghi_luot_tra_loi_v15") — nên
+        // gói ấy không bị xoá lần nào. Lượt 2 đọc lại gói cũ, thấy em chưa trả lời
+        // câu nào hôm nay, lọc ra danh sách rỗng.
+        //
+        // ⚠️ VÌ THẾ PHÉP THỬ NÀY BẮT BUỘC CHẠY TRÊN KHO ĐẦY ĐỦ (voiKhoDayDu). Để
+        // mặc định (RPC tắt, hoặc chỉ tới V15) thì việc mở phiên vẫn đi bằng
+        // sb.from và đệm được xoá hộ — phép thử xanh trong khi kho thật vẫn hỏng.
+        const dsW = DB.vocab_words.length, dsS = DB.word_senses.length,
+              dsQ = DB.questions.length, dsSet = DB.vocab_sets.length,
+              dsSess = DB.study_sessions.length,
+              dsA = DB.question_attempts.length, dsR = DB.srs_states.length;
+        DB.vocab_sets.push({ id: "setDem", title: "Bộ thử đệm", group_id: "g1",
+          is_published: true, sort_order: 9, description: "" });
+        DB.vocab_words.push({ id: "wDem", term: "cache", phonetic: null,
+          set_id: "setDem", created_at: iso(-1) });
+        DB.word_senses.push({ id: "dDem", word_id: "wDem", part_of_speech: "noun",
+          definition: "bộ đệm", example_sentence: "A cache of data.", sort_order: 0 });
+        DB.questions.push({ id: "qDem", word_id: "wDem", kind: "cloze_mc", is_active: true,
+          content: { sentence: "A cache of data.", answer: "cache" } });
+        try {
+          await S.win.eval(`bustQueryCache()`);
+          const r = await S.win.eval(`(async function(){
+            const r1 = await startExerciseSession("s1", "setDem", "cloze_mc", null);
+            if (!r1.session) return "LUOT1:" + JSON.stringify(r1);
+            await submitAnswer("s1", r1.session, r1.session.question_order[0], "wrong");
+            // KHÔNG chờ hết 25 giây — đúng cảnh em bấm ngay sau khi làm xong.
+            const r2 = await startExerciseSession("s1", "setDem", "cloze_mc", null);
+            return JSON.stringify({ rong: !!r2.empty, khoa: !!r2.locked,
+              tu: r2.session ? r2.session.question_order.map(x => x.word_id) : [] });
+          })()`);
+          if (/^LUOT1:/.test(r)) return "lượt 1 không mở được — " + r;
+          const o = JSON.parse(r);
+          if (o.khoa) return "lượt 2 bị khoá (hết lượt trong ngày) — sai cảnh thử";
+          if (o.rong)
+            return "lượt 2 báo HẾT CÂU dù em vừa trả lời sai — gói dữ liệu cũ vẫn được dùng lại";
+          if (!o.tu.includes("wDem"))
+            return "lượt 2 thiếu đúng từ em vừa làm sai (" + JSON.stringify(o.tu) + ")";
+          return true;
+        } finally {
+          DB.vocab_words.length = dsW; DB.word_senses.length = dsS;
+          DB.questions.length = dsQ; DB.vocab_sets.length = dsSet;
+          DB.study_sessions.length = dsSess;
+          DB.question_attempts.length = dsA; DB.srs_states.length = dsR;
+          await S.win.eval(`bustQueryCache(); xoaCacheBoThay();`);
+        }
+      }));
+
+    await check("lưu xong CHỈ xoá gói của đúng em ấy ở đúng bộ ấy, không xoá lây", async () =>
+      voiKhoDayDu(async () => {
+        // ⚠️ MẶT KIA CỦA CÙNG MỘT LỖI. Cách sửa dễ nhất là mỗi lần lưu thì xoá sạch
+        // bộ nhớ đệm — và đó đúng là thứ đã làm web chậm phát điên (xem §6a-3sexdetricies):
+        // mọi thứ khác đang hiện trên màn hình phải hỏi lại kho từ đầu.
+        const dsW = DB.vocab_words.length, dsS = DB.word_senses.length,
+              dsQ = DB.questions.length, dsSet = DB.vocab_sets.length,
+              dsSess = DB.study_sessions.length,
+              dsA = DB.question_attempts.length, dsR = DB.srs_states.length;
+        DB.vocab_sets.push({ id: "setDem", title: "Bộ thử đệm", group_id: "g1",
+          is_published: true, sort_order: 9, description: "" });
+        DB.vocab_words.push({ id: "wDem", term: "cache", phonetic: null,
+          set_id: "setDem", created_at: iso(-1) });
+        DB.word_senses.push({ id: "dDem", word_id: "wDem", part_of_speech: "noun",
+          definition: "bộ đệm", example_sentence: "A cache of data.", sort_order: 0 });
+        DB.questions.push({ id: "qDem", word_id: "wDem", kind: "cloze_mc", is_active: true,
+          content: { sentence: "A cache of data.", answer: "cache" } });
+        try {
+          await S.win.eval(`bustQueryCache()`);
+          const r = await S.win.eval(`(async function(){
+            const r1 = await startExerciseSession("s1", "setDem", "cloze_mc", null);
+            if (!r1.session) return "LUOT1:" + JSON.stringify(r1);
+            // Ba mục "người ngoài cuộc" — không liên quan gì tới lượt lưu sắp tới.
+            const moc = { t: Date.now(), p: Promise.resolve("giu"), bang: null };
+            _qCache.set("bundle:s2:setDem", { ...moc });
+            _qCache.set("bundle:s1:setKhac", { ...moc });
+            _qCache.set("students", { t: Date.now(), p: Promise.resolve("giu"), bang: ["students"] });
+            await submitAnswer("s1", r1.session, r1.session.question_order[0], "wrong");
+            return JSON.stringify([..._qCache.keys()]);
+          })()`);
+          if (/^LUOT1:/.test(r)) return "lượt 1 không mở được — " + r;
+          const con = JSON.parse(r);
+          if (con.includes("bundle:s1:setDem"))
+            return "gói của chính em ở chính bộ ấy VẪN CÒN — lượt sau lại đọc số cũ";
+          const mat = ["bundle:s2:setDem", "bundle:s1:setKhac", "students"]
+            .filter(k => !con.includes(k));
+          return mat.length
+            ? "xoá lây sang " + mat.join(", ") + " — mọi thứ đó phải đọc lại từ kho, đúng thứ làm web chậm"
+            : true;
+        } finally {
+          DB.vocab_words.length = dsW; DB.word_senses.length = dsS;
+          DB.questions.length = dsQ; DB.vocab_sets.length = dsSet;
+          DB.study_sessions.length = dsSess;
+          DB.question_attempts.length = dsA; DB.srs_states.length = dsR;
+          await S.win.eval(`bustQueryCache(); xoaCacheBoThay();`);
+        }
+      }));
+
 
     check("V16: CẢ BA loại phiên phải ĐI QUA hàm lấy-hoặc-tạo, không chèn thẳng", () => {
       // ⚠️ ĐỌC CHO ĐÚNG PHÉP THỬ NÀY LÀM GÌ.
