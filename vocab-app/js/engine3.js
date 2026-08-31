@@ -1592,21 +1592,31 @@ function buildMatchingItems(pool, mode) {
 // trong kho làm nhiễu — nhiễu không cần phải là từ em đang học, chỉ cần là từ
 // tiếng Anh có nghĩa để em phải phân biệt.
 //
-// Nạp MỘT LẦN cho mỗi lần mở trang. Đọc hụt thì trả mảng rỗng chứ không ném lỗi:
-// đây là đường dự phòng, hỏng thì tệ nhất là vài từ bị báo "thiếu nội dung" —
-// không được vì nó mà làm chết cả buổi học.
+// Nạp MỘT LẦN cho mỗi lần mở trang. Đọc hụt thì KHÔNG ném lỗi (không được vì một
+// đường dự phòng mà làm chết cả buổi học) — nhưng cũng KHÔNG được im lặng.
+//
+// ⚠️ LỖI THẬT PG BÁO. Bản cũ trả về mảng rỗng và nuốt luôn nguyên nhân. Những từ
+// cần mượn nhiễu vì thế rơi vào danh sách "hết câu / thiếu nội dung", và màn hình
+// nói với em là "thầy/cô chưa soạn nội dung, đã báo giáo viên bổ sung". Sai người:
+// thầy/cô soạn đủ rồi, chỉ là mạng của em vừa rớt một nhịp. PG đi tìm nội dung
+// thiếu không có thật, còn em thì mất buổi học mà tưởng là lỗi của trường.
+//
+// Nay trả về CẢ LÝ DO, và KHÔNG ghi nhớ một lượt đọc hụt (lần sau còn đọc lại được).
 let _nguonNhieu = null;
 async function napNguonNhieu() {
-  if (_nguonNhieu) return _nguonNhieu;
+  if (_nguonNhieu) return { ds: _nguonNhieu, loi: null };
   // ⚠️ .limit(200) ở ĐÂY là hợp lệ, khác hẳn mọi chỗ khác trong web.
   // Đây không phải lượt đọc để RA QUYẾT ĐỊNH (từ nào đến hạn, đã xong chưa...) mà
   // chỉ là "cho tôi xin một nhúm từ bất kỳ làm phương án nhiễu". Lấy 200 hay lấy
   // hết đều cho kết quả học tập như nhau, nên không cần đọc cả kho.
   const { data, error } = await sb.from("vocab_words")
     .select("id,term, word_senses(*, word_synonyms(*))").order("id").limit(200);
-  if (error) { console.warn("nguồn nhiễu dự phòng:", error.message); return []; }
+  if (error) {
+    console.warn("nguồn nhiễu dự phòng:", error.message);
+    return { ds: [], loi: error.message };
+  }
   _nguonNhieu = data || [];
-  return _nguonNhieu;
+  return { ds: _nguonNhieu, loi: null };
 }
 
 async function startExerciseSession(studentId, setId, mode, anhMucOn) {
@@ -1692,7 +1702,10 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   // nội dung" — em không bao giờ học được bộ đó. Nên nếu lượt dựng đầu tiên bỏ sót
   // từ nào, ta đi mượn thêm từ ở các bộ khác làm nhiễu rồi dựng lại cho đúng những
   // từ đó (PG chốt 21/08/2026).
-  let items = [], outOfQ = [];
+  // loiNhieu: mượn từ làm phương án nhiễu KHÔNG THÀNH vì lỗi mạng.
+  // thieuViLoi: những từ chưa dựng nổi câu CHỈ vì lượt mượn ấy hỏng — chúng KHÔNG
+  // được lẫn vào outOfQ, xem chú thích ở napNguonNhieu.
+  let items = [], outOfQ = [], loiNhieu = null, thieuViLoi = [];
   const dungCau = (dsTu, nguonNhieu) => {
     const raItems = [], raThieu = [];
     if (def.perSense) {
@@ -1731,7 +1744,8 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
     if (thieu.length) {
       // Đi mượn từ ở các bộ khác làm phương án nhiễu, rồi dựng lại đúng những từ
       // còn thiếu. Chỉ tốn thêm một vòng mạng, và chỉ khi thật sự cần.
-      const themNhieu = await napNguonNhieu();
+      const { ds: themNhieu, loi } = await napNguonNhieu();
+      if (loi) loiNhieu = loi;
       if (themNhieu.length) {
         const rong = active.concat(themNhieu.filter(x => !active.some(y => y.id === x.id)));
         const lan2 = dungCau(thieu, rong);
@@ -1739,10 +1753,17 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
         thieu = lan2.raThieu;
       }
     }
-    // Vẫn không dựng nổi → thiếu nội dung thật (thiếu nghĩa, thiếu câu trong kho).
-    outOfQ.push(...thieu.map(w => w.term));
+    if (loiNhieu) {
+      // ⚠️ CHƯA BIẾT những từ này có thiếu nội dung hay không — ta còn chưa mượn nổi
+      // từ làm nhiễu để thử dựng câu. Đổ vào outOfQ là vu cho thầy/cô, và tệ hơn: nó
+      // được ghi xuống kho thành cờ "thiếu nội dung" cho chuông bên trang thầy/cô.
+      thieuViLoi = thieu.map(w => w.term);
+    } else {
+      // Vẫn không dựng nổi → thiếu nội dung thật (thiếu nghĩa, thiếu câu trong kho).
+      outOfQ.push(...thieu.map(w => w.term));
+    }
   }
-  if (!items.length) return { empty: true, outOfQ, roundNo };
+  if (!items.length) return { empty: true, outOfQ, roundNo, loiNhieu, thieuViLoi };
 
   const trangThai = (anhMucOn && Object.keys(anhMucOn).length)
     ? { outOfQ, review_bucket_snapshot: anhMucOn } : { outOfQ };
@@ -1752,7 +1773,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const ssV16 = await layHoacTaoPhien({
     student: studentId, kind: "exercise", set: setId, mode,
     round: roundNo, cau: items, state: trangThai });
-  if (ssV16) return { session: ssV16, outOfQ };
+  if (ssV16) return { session: ssV16, outOfQ, loiNhieu, thieuViLoi };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: studentId, set_id: setId, kind: "exercise", mode,
     round_no: roundNo, question_order: items, current_index: 0,
@@ -1760,7 +1781,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
     session_date: todayStr()
   }).select().single();
   if (error) throw error;
-  return { session, outOfQ };
+  return { session, outOfQ, loiNhieu, thieuViLoi };
 }
 
 // ============================================================

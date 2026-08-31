@@ -1461,6 +1461,91 @@ HARD.unref && HARD.unref();
   });
   A.win.eval(`closeModal()`);
 
+  // ---- BÁO CÁO TUẦN: HAI CON SỐ PG COPY THẲNG VÀO TIN NHẮN GỬI PHỤ HUYNH ----
+  //
+  // ⚠️ Dựng một lớp RIÊNG cho mỗi phép thử. Dùng lớp c1 có sẵn thì con số phụ thuộc
+  // vào những gì các mục chạy trước đã ghi thêm cho s1/s2 — phép thử sẽ lúc xanh
+  // lúc đỏ mà không ai hiểu vì sao.
+  const dungLopThu = (idLop, tenLop, ems, luot, nghi) => {
+    DB.classes.push({ id: idLop, name: tenLop, sort_order: 90, level: "5.5" });
+    ems.forEach((e, i) => DB.students.push({ id: e.id, display_name: e.ten, username: e.id,
+      class_id: idLop, is_active: true, sort_order: 90 + i }));
+    let n = 900000 + DB.question_attempts.length;
+    luot.forEach(l => DB.question_attempts.push({ id: ++n, student_id: l.em, session_id: "ssBc",
+      word_id: "w1", question_id: null, exercise_kind: "cloze_mc",
+      result: "correct", is_first_of_day: false, answered_at: l.luc }));
+    (nghi || []).forEach((g, i) => DB.study_sessions.push({ id: idLop + "_nghi" + i,
+      student_id: g.em, kind: "visit", set_id: null, mode: null, round_no: 1,
+      status: "completed", session_date: g.ngay, question_order: [], current_index: 0, state: {} }));
+  };
+  const doBaoCao = () => A.win.eval(`(async function(){
+    bustQueryCache(); pgStat._loaded = false;
+    await loadProgressData();
+    await weeklyReport();
+    const ta = document.getElementById("wr-text");
+    const v = ta ? ta.value : "";
+    closeModal();
+    return v;
+  })()`);
+  const donLopThu = (idLop, dsC, dsS, dsA, dsSess) => {
+    DB.classes.length = dsC; DB.students.length = dsS;
+    DB.question_attempts.length = dsA; DB.study_sessions.length = dsSess;
+  };
+
+  await check("báo cáo tuần: 'có học' phải là NGÀY ĐỦ 10 CÂU, không phải 1 câu cả tuần", async () => {
+    // ⚠️ LỖI THẬT. Bản cũ hỏi `pgOf(s.id).t7` — TỔNG số câu trong 7 ngày. Em mở web,
+    // bấm đúng MỘT câu rồi tắt, cả tuần chỉ thế: báo cáo gửi phụ huynh vẫn ghi em ấy
+    // vào "số em có học". Cả web đã dùng chung mốc 10 câu/ngày (laNgayCoHoc) từ
+    // 26/08/2026, riêng chỗ này bị bỏ quên — mà đây lại là chỗ đi ra ngoài nhà trường.
+    const dsC = DB.classes.length, dsS = DB.students.length,
+          dsA = DB.question_attempts.length, dsSess = DB.study_sessions.length;
+    const homQua = iso(-1);
+    const luot = [{ em: "sBc1", luc: homQua }];                       // đúng 1 câu
+    for (let k = 0; k < 10; k++) luot.push({ em: "sBc2", luc: homQua });  // đủ 10 câu
+    dungLopThu("cBc", "Lớp thử báo cáo",
+      [{ id: "sBc1", ten: "Em Một Câu" }, { id: "sBc2", ten: "Em Mười Câu" }], luot);
+    try {
+      const t = await doBaoCao();
+      const khoi = t.split("━━ Lớp thử báo cáo")[1];
+      if (!khoi) return "báo cáo không có khối của lớp thử";
+      const m = khoi.match(/Số em có học: (\d+)\/(\d+)/);
+      if (!m) return "báo cáo không còn dòng 'Số em có học'";
+      if (m[2] !== "2") return "sĩ số lớp thử ra " + m[2] + ", đáng ra là 2";
+      return m[1] === "1" ? true
+        : `đếm ${m[1]}/2 em có học — em chỉ bấm 1 câu cả tuần vẫn bị tính là có học`;
+    } finally { donLopThu("cBc", dsC, dsS, dsA, dsSess); }
+  });
+
+  await check("báo cáo tuần: NGÀY NGHỈ không được tính là ngày im ắng", async () => {
+    // ⚠️ Ngày nghỉ = hôm đó kho KHÔNG giao gì cho em (dấu kind="visit"). Em mở web ra
+    // và không có việc để làm. Đếm hôm đó vào "im ắng 4 ngày" là trách oan em, ngay
+    // trong tin nhắn gửi về cho gia đình.
+    //
+    // ⚠️ Và cũng KHÔNG được tính ngược lại thành "có học" — em có ngồi làm bài đâu.
+    // Hai em dưới đây học lần cuối cùng một ngày; chỉ khác ở chỗ một em có ngày nghỉ.
+    const dsC = DB.classes.length, dsS = DB.students.length,
+          dsA = DB.question_attempts.length, dsSess = DB.study_sessions.length;
+    dungLopThu("cNg", "Lớp thử ngày nghỉ",
+      [{ id: "sNg1", ten: "Em Có Nghỉ" }, { id: "sNg2", ten: "Em Không Nghỉ" }],
+      [{ em: "sNg1", luc: iso(-4) }, { em: "sNg2", luc: iso(-4) }],
+      // ba ngày gần nhất kho không giao gì cho sNg1 → chỉ còn 1 ngày im ắng thật
+      [{ em: "sNg1", ngay: ds(0) }, { em: "sNg1", ngay: ds(-1) }, { em: "sNg1", ngay: ds(-2) }]);
+    try {
+      const t = await doBaoCao();
+      const khoi = t.split("━━ Lớp thử ngày nghỉ")[1];
+      if (!khoi) return "báo cáo không có khối của lớp thử";
+      const dong = (khoi.split("\n").find(d => d.startsWith("• Cần nhắc học")) || "");
+      if (!dong.includes("Em Không Nghỉ"))
+        return "em im ắng 4 ngày thật mà KHÔNG bị nhắc — phép thử đang đo nhầm chỗ";
+      if (dong.includes("Em Có Nghỉ"))
+        return "gọi tên em vào 'cần nhắc học' cho những ngày kho không giao gì (" + dong.trim() + ")";
+      // và ngày nghỉ cũng không được biến thành "có học"
+      const m = khoi.match(/Số em có học: (\d+)\/(\d+)/);
+      return m && m[1] === "0" ? true
+        : `đếm ${m ? m[1] : "?"} em có học — ngày nghỉ bị tính thành ngày có học`;
+    } finally { donLopThu("cNg", dsC, dsS, dsA, dsSess); }
+  });
+
   // nhập từ kiểu Excel
   check("admin: đọc được dữ liệu dán từ Excel", () => {
     const r = A.win.eval(`parseBulkText("Từ\\tTừ loại\\tNghĩa\\tĐồng nghĩa\\tVí dụ\\nhappy\\tadj\\tvui\\tglad\\tI am happy.\\nsad | adj | buồn | unhappy | I am sad.")`);
@@ -4257,6 +4342,85 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.slice(0, 3).join(" · ") : true;
   });
 
+  // ============================================================
+  // "CHƯA TẢI ĐƯỢC LỰA CHỌN" KHÁC HẲN "THẦY/CÔ CHƯA SOẠN NỘI DUNG"
+  // ============================================================
+  await check("nguồn nhiễu đọc hụt phải TRẢ VỀ LÝ DO, và không nhớ lại lượt đọc hỏng", async () => {
+    // ⚠️ Bản cũ: `return []` — nuốt trọn nguyên nhân. Chỗ gọi không có cách nào
+    // phân biệt "kho không có từ nào" với "mạng vừa rớt", nên nó đoán bừa là
+    // thiếu nội dung.
+    const cu = LOI_DOC.vocab_words;
+    LOI_DOC.vocab_words = { message: "mạng chập chờn" };
+    try {
+      const r = await S.win.eval(`(async function(){
+        _nguonNhieu = null;
+        const a = await napNguonNhieu();
+        return JSON.stringify({ loi: a.loi || null, so: (a.ds || []).length,
+                                daNho: _nguonNhieu !== null });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.loi) return "đọc hụt mà không nói lý do — chỗ gọi sẽ đổ cho thầy/cô chưa soạn bài";
+      if (o.daNho) return "nhớ lại một lượt đọc HỎNG — lần sau không thử lại được nữa";
+      return true;
+    } finally {
+      if (cu === undefined) delete LOI_DOC.vocab_words; else LOI_DOC.vocab_words = cu;
+      await S.win.eval(`_nguonNhieu = null`);
+    }
+  });
+
+  await check("nhiễu tải hỏng: nói 'Chưa tải được lựa chọn — Thử lại', KHÔNG đổ cho thầy/cô", async () => {
+    // ⚠️ LỖI THẬT. Bộ ít từ thì không gom nổi 4 phương án khác nhau, máy phải đi
+    // mượn vài từ ở bộ khác làm nhiễu. Lượt mượn ấy rớt mạng là bản cũ báo:
+    // "Kho câu hỏi mới của các từ trong bộ đã hết... nhắn giáo viên bổ sung câu".
+    // Sai nguyên nhân, sai người, và em không biết chỉ cần bấm Thử lại.
+    const dsW = DB.vocab_words.length, dsS = DB.word_senses.length,
+          dsSet = DB.vocab_sets.length, dsSess = DB.study_sessions.length;
+    // Bộ CHỈ CÓ MỘT TỪ → chắc chắn phải đi mượn nhiễu.
+    DB.vocab_sets.push({ id: "setNh", title: "Bộ một từ", group_id: "g1",
+      is_published: true, sort_order: 9, description: "" });
+    DB.vocab_words.push({ id: "wNh", term: "solitary", phonetic: null,
+      set_id: "setNh", created_at: iso(-1) });
+    DB.word_senses.push({ id: "dNh", word_id: "wNh", part_of_speech: "adj",
+      definition: "đơn độc", example_sentence: "A solitary tree.", sort_order: 0 });
+    try {
+      const r = await S.win.eval(`(async function(){
+        const goc = window.napNguonNhieu;
+        // Đúng cảnh: lượt mượn từ làm nhiễu rớt mạng.
+        window.napNguonNhieu = async () => ({ ds: [], loi: "Failed to fetch" });
+        try {
+          bustQueryCache();
+          const res = await startExerciseSession("s1", "setNh", "meaning_mc", null);
+          switchView("session");
+          renderEmpty(res, "meaning_mc", null);
+          const vung = document.getElementById("session-area");
+          return JSON.stringify({
+            rong: !!res.empty, loiNhieu: res.loiNhieu || null,
+            outOfQ: res.outOfQ || [], thieuViLoi: res.thieuViLoi || [],
+            chu: vung ? vung.textContent : "",
+            coNut: !!(vung && vung.querySelector("[data-thu-lai]"))
+          });
+        } finally { window.napNguonNhieu = goc; }
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.rong) return "cảnh thử sai: bộ một từ mà vẫn dựng được câu";
+      if (!o.loiNhieu) return "không mang theo lý do — màn hình không thể nói đúng chuyện gì đã xảy ra";
+      if (o.outOfQ.length)
+        return "vẫn xếp từ vào danh sách 'hết câu / thiếu nội dung' — đó là cờ báo lên chuông của thầy/cô";
+      if (!o.thieuViLoi.length) return "không nói được từ nào đang kẹt vì lỗi mạng";
+      if (!/Chưa tải được lựa chọn/.test(o.chu))
+        return "màn hình không nói 'Chưa tải được lựa chọn' (" + o.chu.slice(0, 120).replace(/\s+/g, " ") + ")";
+      if (/nhắn giáo viên bổ sung|đã báo giáo viên/.test(o.chu))
+        return "vẫn đổ cho thầy/cô chưa soạn nội dung";
+      if (!o.coNut) return "không có nút Thử lại — em không làm gì được ngoài đóng máy";
+      return true;
+    } finally {
+      DB.vocab_words.length = dsW; DB.word_senses.length = dsS;
+      DB.vocab_sets.length = dsSet; DB.study_sessions.length = dsSess;
+      DB.srs_states = DB.srs_states.filter(x => String(x.word_id) !== "wNh");
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaCanhBao("nhieu"); showHome();`);
+    }
+  });
+
   await check("từ thiếu nội dung: PG bổ sung xong là em học tiếp được NGAY TRONG NGÀY", async () => {
     // Cờ "thiếu nội dung" trước đây bị đóng băng cả ngày như danh sách từ. Nghĩa là
     // PG bổ sung nghĩa xong, em bấm Thử lại vẫn bị chặn tới nửa đêm.
@@ -4917,6 +5081,60 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+  // Chờ HÀNG ĐỢI ghi của màn thẻ rỗng hẳn. Từ khi các lượt ghi xếp hàng một
+  // (xem xepHangGhiThe trong hoc-sinh.html), đếm nhịp đồng hồ không còn đủ:
+  // một lượt có thể đang đứng chờ lượt trước, và nó sẽ về đích ngay giữa cửa sổ
+  // đo của mục sau. Chờ ĐÚNG cái hàng đợi ấy thì không phải đoán nữa.
+  const langHangGhiThe = () => S.win.eval(`(async function(){
+    for (let i = 0; i < 5; i++) {
+      await _hangGhiThe;
+      for (let k = 0; k < 10; k++) await new Promise(r => setTimeout(r, 5));
+    }
+    await _hangGhiThe;
+  })()`);
+
+  await check("thẻ ghi nhớ: lật nhanh A rồi B — TẢI LẠI TRANG vẫn phải thấy đủ cả hai", async () => {
+    // ⚠️ MẶT CÒN LẠI CỦA LỖI TRÊN, VÀ LÀ MẶT EM THẤY.
+    //
+    // Mục ngay trên chỉ canh bảng `flashcard_marks` (mỗi từ một dòng riêng — không
+    // đè nhau được) và biến `fc.marks` trong máy. Cả hai vẫn đúng khi hai lượt ghi
+    // chen nhau. Nhưng thứ em thấy sau khi TẢI LẠI TRANG lại là `state.marks` của
+    // buổi — một CỤM ghi đè nguyên khối:
+    //
+    //   • lượt ghi của A gửi {A}; lượt ghi của B chụp danh sách trước khi A về nên
+    //     gửi {B}; lượt nào về sau thì thắng, cụm kia mất trắng.
+    //
+    // Em lật 20 thẻ, tải lại trang thấy "đã xem 1/20". Đó là lỗi PG báo.
+    await langHangGhiThe();      // đo của mình, không đo của mục trước
+    const truoc = DB.flashcard_marks.length;
+    QCOUNT = 0;
+    const r = await S.win.eval(`(async function(){
+      fc.marks = {};
+      const a = fc.order[0], b = fc.order[1];
+      if (!b) return JSON.stringify({ boQua: 1 });
+      fc.index = 0; fc.flipped = false; fcFlip();      // lật A
+      fc.index = 1; fc.flipped = false; fcFlip();      // lật B NGAY, A chưa lưu xong
+      for (let i = 0; i < 2000 && !(fc.marks[a] && fc.marks[b]); i++)
+        await new Promise(r => setTimeout(r, 5));
+      await _hangGhiThe;
+      return JSON.stringify({ a, b, sid: fc.session && fc.session.id });
+    })()`);
+    const soLuot = QCOUNT;
+    const o = JSON.parse(r);
+    if (o.boQua) return true;
+    const ss = DB.study_sessions.find(x => String(x.id) === String(o.sid));
+    const duoi = (ss && ss.state && ss.state.marks) || {};
+    DB.flashcard_marks.length = truoc;
+    if (!ss) return "không tìm thấy buổi thẻ dưới kho";
+    if (!duoi[o.a] || !duoi[o.b])
+      return "tải lại trang chỉ còn " + JSON.stringify(Object.keys(duoi))
+           + " — lượt ghi sau đè mất lượt trước";
+    // ⚠️ Xếp hàng KHÔNG được đổi lấy thêm lượt đi mạng. Mỗi thẻ đúng 3 lượt:
+    // đọc dấu cũ, ghi dấu, ghi tiến độ buổi. Hai thẻ là 6, không hơn.
+    return soLuot <= 6 ? true
+      : `hai thẻ tốn ${soLuot} lượt đi mạng — trước khi xếp hàng chỉ tốn 6`;
+  });
+
   await check("thẻ ghi nhớ: A lưu lỗi, chuyển sang B rồi Thử lại thì lưu ĐÚNG A", async () => {
     // ⚠️ CHỜ CÁC LƯỢT GHI CỦA MỤC TRƯỚC LẮNG XUỐNG RỒI MỚI ĐO.
     //
@@ -4929,9 +5147,7 @@ HARD.unref && HARD.unref();
     // đúng wid của thẻ A — không có đường nào ghi sang B. Tức là lỗi ở CÁCH ĐO,
     // không phải ở sản phẩm. Một phép thử lúc xanh lúc đỏ thì không ai tin nữa,
     // nên phải chữa chứ không được để đó.
-    await S.win.eval(`(async function(){
-      for (let i = 0; i < 60; i++) await new Promise(r => setTimeout(r, 5));
-    })()`);
+    await langHangGhiThe();
     const truoc = DB.flashcard_marks.length;
     const cu = LOI_GHI.flashcard_marks;
     LOI_GHI.flashcard_marks = { message: "mạng chập chờn" };
@@ -9244,6 +9460,112 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+  await check("ghi dấu ngày học hụt: phải HIỆN BĂNG cảnh báo có nút Thử lại, không im lặng", async () => {
+    // ⚠️ LỖI THẬT. Bản cũ chỉ console.warn. Em không mở bảng điều khiển trình duyệt
+    // bao giờ, nên với em nó im lặng tuyệt đối: chuỗi 30 ngày đứt mà không hiểu vì
+    // sao, và cũng không có cách nào bảo web thử lại.
+    //
+    // Ba điều phải cùng đúng: (1) có băng cảnh báo kèm nút Thử lại; (2) MÀN HÌNH
+    // GIỮ NGUYÊN — dấu ngày là việc phụ, không được làm vỡ màn hình kết quả của em;
+    // (3) KHÔNG TỰ THỬ LẠI — chỉ khi em bấm.
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay;
+      const gocBk = curBuckets, gocWarn = console.warn;
+      console.warn = () => {};
+      window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
+      let lan = 0;
+      window.ghiNgayXongFlow = async () => {
+        lan++;
+        if (lan === 1) throw new Error("Failed to fetch");
+        return true;                       // lần bấm Thử lại thì kho nhận
+      };
+      try {
+        xoaCanhBao("dau-ngay");
+        curBuckets = { od2: [], od1: [], today: [] };
+        const st = { inProg: {}, done: { today: 1 }, wrong: {},
+          doneIds: { today: [1] }, byMode: { today: [1] } };
+        const mh = document.getElementById("view-home");
+        const truocMH = mh ? mh.innerHTML : null;
+        await ghiDauXongFlow(st);
+        const o = document.querySelector('[data-cb="dau-ngay"]');
+        const coNut = !!(o && o.querySelector(".cb-btn"));
+        const giuManHinh = mh ? mh.innerHTML === truocMH : null;
+        // ⚠️ Đợi một quãng KHÔNG bấm gì: nếu web tự thử lại (hẹn giờ, dò mạng định
+        // kỳ, vòng lặp) thì \`lan\` sẽ nhích lên trong quãng này.
+        for (let i = 0; i < 60; i++) await new Promise(r => setTimeout(r, 5));
+        const lanTruocBam = lan;
+        // ⚠️ Bấm Thử lại là băng BIẾN MẤT NGAY (xem bangCanhBao), rồi lượt ghi mới
+        // mới chạy. Nên đừng chờ "băng biến mất" — chờ lượt ghi thật sự chạy xong.
+        if (coNut) o.querySelector(".cb-btn").click();
+        for (let i = 0; i < 400 && lan < 2; i++) await new Promise(r => setTimeout(r, 5));
+        for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 5));
+        return JSON.stringify({ coBang: !!o, coNut, lanTruocBam, lan, giuManHinh,
+          conBang: !!document.querySelector('[data-cb="dau-ngay"]') });
+      } finally {
+        window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc;
+        curBuckets = gocBk; console.warn = gocWarn; xoaCanhBao("dau-ngay");
+      }
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.coBang) return "ghi hụt mà im lặng — em không biết chuỗi ngày học vừa đứt";
+    if (!o.coNut) return "có băng nhưng KHÔNG có nút Thử lại — em không làm gì được";
+    if (o.giuManHinh === false) return "băng cảnh báo làm đổi cả màn hình em đang xem";
+    if (o.lanTruocBam !== 1)
+      return `web tự thử lại ${o.lanTruocBam} lần khi chưa ai bấm — đúng thứ làm mạng yếu càng yếu`;
+    if (o.lan !== 2) return "bấm Thử lại mà không ghi lại";
+    if (o.conBang) return "ghi được rồi mà băng cảnh báo vẫn nằm đó";
+    return true;
+  });
+
+  await check("ghi dấu NGÀY NGHỈ hụt cũng phải nói ra, không nuốt lỗi", async () => {
+    // ⚠️ Bản cũ: ghiNgayRanh(student.id).catch(() => {}) — nuốt trọn. Ngày kho không
+    // giao gì mà dấu ghi hụt thì em vẫn đứt chuỗi, dù em không làm gì sai cả.
+    const r = await S.win.eval(`(async function(){
+      const goc = window.ghiNgayRanh, gocWarn = console.warn;
+      console.warn = () => {};
+      let lan = 0;
+      window.ghiNgayRanh = async () => { lan++; return lan > 1; };   // lần đầu kho từ chối
+      try {
+        xoaCanhBao("dau-ngay");
+        ghiDauNgayNghi();
+        for (let i = 0; i < 400 && !document.querySelector('[data-cb="dau-ngay"]'); i++)
+          await new Promise(r => setTimeout(r, 5));
+        const o = document.querySelector('[data-cb="dau-ngay"]');
+        const coNut = !!(o && o.querySelector(".cb-btn"));
+        for (let i = 0; i < 60; i++) await new Promise(r => setTimeout(r, 5));
+        const lanTruocBam = lan;
+        if (coNut) o.querySelector(".cb-btn").click();
+        for (let i = 0; i < 400 && lan < 2; i++) await new Promise(r => setTimeout(r, 5));
+        for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 5));
+        return JSON.stringify({ coBang: !!o, coNut, lanTruocBam, lan,
+          conBang: !!document.querySelector('[data-cb="dau-ngay"]') });
+      } finally { window.ghiNgayRanh = goc; console.warn = gocWarn; xoaCanhBao("dau-ngay"); }
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.coBang) return "ghi hụt dấu ngày nghỉ mà im lặng — em đứt chuỗi không hiểu vì sao";
+    if (!o.coNut) return "có băng nhưng KHÔNG có nút Thử lại";
+    if (o.lanTruocBam !== 1)
+      return `web tự thử lại ${o.lanTruocBam} lần khi chưa ai bấm`;
+    if (o.lan !== 2) return "bấm Thử lại mà không ghi lại";
+    if (o.conBang) return "bấm Thử lại, kho đã nhận, mà băng vẫn nằm đó";
+    return true;
+  });
+
+  check("dấu ngày học: KHÔNG được tự thử lại theo hẹn giờ hay dò mạng định kỳ", () => {
+    // ⚠️ Cách chữa sai mà dễ nghĩ ra nhất: cứ vài giây lại bắn lại một lượt cho tới
+    // khi được. Mạng của em đang yếu — bắn thêm là làm nó yếu thêm, và đó đúng là
+    // thứ vừa phải sửa cả tuần vì web chậm phát điên. Chỉ thử lại khi em BẤM.
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const m = sach.match(/function canhBaoDauNgay\([\s\S]*?\n    \}/);
+    if (!m) return "không còn hàm canhBaoDauNgay";
+    const g = sach.match(/function ghiDauNgayNghi\(\)[\s\S]*?\n    \}/);
+    if (!g) return "không còn hàm ghiDauNgayNghi";
+    const xau = m[0] + g[0];
+    const toi = ["setInterval", "setTimeout", "navigator.onLine", "addEventListener"]
+      .filter(t => xau.includes(t));
+    return toi.length ? "có vòng tự thử lại / dò mạng: " + toi.join(", ") : true;
+  });
+
   await check("ghi dấu NỔ LỖI cũng không được làm vỡ màn hình kết quả", async () => {
     // Lỗi này do chính việc đổi sang CHỜ sinh ra: trước đây gọi rồi bỏ chạy nền
     // nên lỗi có nổ cũng không ai việc gì, nay lỗi lan thẳng vào renderReviewDone.
@@ -11052,12 +11374,21 @@ HARD.unref && HARD.unref();
     if (!/ghiNgayRanh/.test(sach)) return "trang học sinh không ghi ngày rảnh";
     if (/if \(!bk\.totalDue\) ghiNgayRanh/.test(sach))
       return "vẫn hỏi totalDue — từ 'quá cũ' làm em đứt chuỗi oan";
-    const m = sach.match(/[^\n]*ghiNgayRanh\(student\.id\)[^\n]*/);
-    if (!m) return "không tìm thấy chỗ ghi ngày rảnh";
-    if (!/!bk\.coTheLam/.test(m[0]))
-      return "không hỏi coTheLam — ghi ngày rảnh cả khi em còn từ phải ôn";
-    return /bk\.taiDayDu/.test(m[0])
-      ? true : "ghi ngày rảnh mà không kiểm tra dữ liệu đã tải đủ — rớt mạng là bịa ra ngày học";
+    // ⚠️ Trang chủ nay gọi qua một hàm trung gian (ghiDauNgayNghi — nó lo cả băng
+    // cảnh báo khi ghi hụt), nên đừng bám vào tên ghiNgayRanh ở dòng canh cửa nữa.
+    // Bắt ĐÚNG dòng nào châm ngòi lượt ghi từ màn hình, và đòi nó đủ hai điều kiện.
+    const gh = sach.match(/^.*\bghiDauNgayNghi\(\)\s*;.*$/gm) || [];
+    if (!gh.length) return "trang chủ không còn chỗ nào ghi ngày rảnh";
+    for (const d of gh) {
+      if (!/!bk\.coTheLam/.test(d))
+        return "không hỏi coTheLam — ghi ngày rảnh cả khi em còn từ phải ôn";
+      if (!/bk\.taiDayDu/.test(d))
+        return "ghi ngày rảnh mà không kiểm tra dữ liệu đã tải đủ — rớt mạng là bịa ra ngày học";
+    }
+    // và hàm trung gian ấy phải thật sự ghi
+    const tg = sach.match(/function ghiDauNgayNghi\(\)[\s\S]*?\n    \}/);
+    return tg && /ghiNgayRanh\(student\.id\)/.test(tg[0])
+      ? true : "ghiDauNgayNghi không còn gọi ghiNgayRanh — dấu ngày nghỉ không bao giờ được ghi";
   });
   check("ghi ngày rảnh không được làm hỏng trang khi CHƯA chạy V10", () => {
     const m = S.src.match(/async function ghiNgayRanh\([\s\S]*?\n\}/);

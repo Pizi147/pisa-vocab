@@ -575,16 +575,45 @@
       }
       try {
         const ok = await ghiNgayXongFlow(student.id, soLieu || {});
-        if (!ok) console.warn("Chuỗi ngày học: kho từ chối ghi dấu hôm nay. Sẽ tự thử lại lần mở trang sau.");
-        return ok === true;
+        if (ok === true) { xoaCanhBao("dau-ngay"); return true; }
+        canhBaoDauNgay("kho từ chối ghi dấu", () => ghiDauXongFlow(status));
+        return false;
       } catch (e) {
         // ⚠️ Nuốt lỗi ở ĐÂY chứ không ở chỗ gọi: mất dấu ngày học là mất chuỗi,
         // còn bài em vừa làm thì đã nằm chắc trong kho từ trước rồi. Không được
         // để một lỗi mạng ở bước phụ này làm hỏng màn hình kết quả của em.
-        console.warn("Chuỗi ngày học: lỗi mạng khi ghi dấu hôm nay —", e?.message || e,
-                     "— bài làm KHÔNG mất, sẽ tự thử lại lần mở trang sau.");
+        canhBaoDauNgay(e?.message || e, () => ghiDauXongFlow(status));
         return false;
       }
+    }
+    // ============================================================
+    // GHI DẤU NGÀY HỌC HỎNG THÌ PHẢI NÓI RA — GIỮ NGUYÊN MÀN HÌNH
+    // ============================================================
+    // ⚠️ Bản cũ chỉ console.warn. Em không mở bảng điều khiển của trình duyệt bao
+    // giờ, nên với em nó im lặng tuyệt đối: chuỗi 30 ngày đứt mà không ai biết vì
+    // sao. Nay hiện một băng cảnh báo DAI (không tự tắt) kèm nút Thử lại.
+    //
+    // ⚠️ KHÔNG được đổi màn hình em đang xem. Bài đã lưu xong từ trước, đây chỉ là
+    // dấu ngày — làm vỡ màn hình kết quả vì một việc phụ là đổi lỗi nhỏ lấy lỗi to.
+    //
+    // ⚠️ VÀ KHÔNG TỰ THỬ LẠI. Không hẹn giờ, không dò mạng định kỳ, không vòng lặp.
+    // Chỉ khi em bấm Thử lại, hoặc lần mở trang sau. Mạng đang yếu mà web cứ tự bắn
+    // lại là làm nó yếu thêm, đúng thứ vừa phải sửa cả tuần vì web quá chậm.
+    function canhBaoDauNgay(vi, thuLai) {
+      console.warn("Chuỗi ngày học: chưa ghi được dấu hôm nay —", vi,
+                   "— bài làm KHÔNG mất.");
+      bangCanhBao("dau-ngay",
+        "Bài em làm đã lưu xong rồi. Chỉ có DẤU NGÀY HỌC hôm nay là chưa ghi được — "
+        + "chuỗi ngày học của em có thể bị đứt. Bấm Thử lại khi mạng ổn hơn. ("
+        + (vi || "chưa rõ nguyên nhân") + ")", thuLai);
+    }
+    // Ngày nghỉ: hôm nay kho không giao gì. Dấu này giữ chuỗi ngày học cho em, nên
+    // ghi hụt cũng đứt chuỗi y như trên — cùng một cách xử lý, cùng một băng.
+    function ghiDauNgayNghi() {
+      Promise.resolve(ghiNgayRanh(student.id)).then(ok => {
+        if (ok) { xoaCanhBao("dau-ngay"); return; }
+        canhBaoDauNgay("kho từ chối ghi dấu ngày nghỉ", ghiDauNgayNghi);
+      }, e => canhBaoDauNgay(e?.message || e, ghiDauNgayNghi));
     }
 
     // Chờ ghi dấu nhưng CÓ TRẦN THỜI GIAN.
@@ -1075,7 +1104,9 @@
         // một ngày học không có thật.
         // ⚠️ Chỉ ghi ở đúng nhánh này — nhánh trên là "còn từ phải ôn", ghi ở đó
         // là khen em vì đã mở web rồi tắt đi.
-        if (bk.taiDayDu && !bk.coTheLam) ghiNgayRanh(student.id).catch(() => {});
+        // ⚠️ KHÔNG nuốt lỗi (.catch(() => {})) như bản cũ: ghi hụt là đứt chuỗi
+        // của em mà không ai biết. Xem canhBaoDauNgay.
+        if (bk.taiDayDu && !bk.coTheLam) ghiDauNgayNghi();
         cta.className = "cta-main done";
         // Ôn xong rồi thì việc kế tiếp là BỘ ĐƯỢC GIAO — chỉ thẳng sang đó thay vì
         // nói chung chung "các bộ bên dưới", để em khỏi tự chọn nhầm bộ ngoài.
@@ -2128,17 +2159,45 @@
       fc.index = Math.max(0, Math.min(fc.order.length - 1, fc.index + d));
       fc.flipped = false;
       renderFlashcard();
-      if (fc.session) luuViTriThe(fc.session, fc.index, { ...fc.marks });
+      if (fc.session) luuViTriThe(fc.session, fc.index);
+    }
+    // ============================================================
+    // MỌI LƯỢT GHI CỦA MÀN THẺ PHẢI XẾP HÀNG MỘT
+    // ============================================================
+    // ⚠️ LỖI THẬT. Em lật thẻ A rồi lật ngay thẻ B khi A chưa lưu xong:
+    //
+    //   • lượt ghi của A gửi đi danh sách dấu {A},
+    //   • lượt ghi của B chụp danh sách dấu TRƯỚC khi A kịp về, nên gửi {B},
+    //   • cột `state.marks` dưới kho bị THAY nguyên cụm, không phải trộn thêm.
+    //
+    // Lượt nào về sau thì thắng. Em tải lại trang là mất một trong hai thẻ khỏi
+    // ô "đã xem N/n", dù rõ ràng đã xem cả hai.
+    //
+    // Cách chữa: xếp hàng một. Lượt sau chỉ xuất phát khi lượt trước đã xong, và
+    // danh sách dấu được lấy NGAY LÚC GỬI (bên trong hàng đợi) chứ không chụp
+    // trước — nên nó luôn cộng dồn cái vừa ghi xong.
+    //
+    // ⚠️ KHÔNG TỐN THÊM LƯỢT ĐI MẠNG NÀO. Vẫn đúng từng ấy lệnh ghi, chỉ khác là
+    // đi nối đuôi nhau thay vì chen nhau. Cũng KHÔNG tự thử lại: hỏng thì hiện
+    // bảng cảnh báo có nút Thử lại, đúng luật của PG.
+    let _hangGhiThe = Promise.resolve();
+    function xepHangGhiThe(viec) {
+      // .then(viec, viec): lượt trước hỏng cũng KHÔNG được chặn lượt sau, nếu không
+      // một cú rớt mạng là khoá cứng mọi lượt ghi còn lại của buổi.
+      const ra = _hangGhiThe.then(viec, viec);
+      _hangGhiThe = ra.catch(() => {});
+      return ra;
     }
     // Ghi vị trí đang xem. Nhớ ĐÚNG phiên và ĐÚNG vị trí lúc bấm, để nút Thử lại sau
-    // này không ghi nhầm sang lượt khác hay thẻ khác.
-    function luuViTriThe(phien, viTri, dau) {
-      saveFlashcardState(phien, viTri, dau)
+    // này không ghi nhầm sang lượt khác hay thẻ khác. Riêng DANH SÁCH DẤU thì lấy
+    // lúc gửi — xem chú thích ở xepHangGhiThe.
+    function luuViTriThe(phien, viTri) {
+      xepHangGhiThe(() => saveFlashcardState(phien, viTri, { ...fc.marks }))
         .then(() => xoaCanhBao("fc-vitri"))
         .catch(e => bangCanhBao("fc-vitri",
           "Em vẫn xem thẻ được, nhưng máy CHƯA lưu được chỗ em đang xem — mở lại có thể "
           + "quay về thẻ cũ. Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
-          () => luuViTriThe(phien, viTri, dau)));
+          () => luuViTriThe(phien, viTri)));
     }
     // Ghi "em đã xem mặt sau của thẻ này".
     //
@@ -2165,10 +2224,16 @@
       if (fc.marks[wid] || _dangGhiDaXem.has(khoa)) return;   // đã ghi rồi thì thôi
       _dangGhiDaXem.add(khoa);
       try {
-        await Promise.all([
-          upsertFlashcardMark(student.id, wid, "normal"),
-          saveFlashcardState(phien, viTri, { ...fc.marks, [wid]: "normal" })
-        ]);
+        await xepHangGhiThe(async () => {
+          // Lượt trước vừa xong có thể đã ghi hộ từ này rồi (nút Thử lại bấm hai lần).
+          if (fc.marks[wid]) return;
+          // ⚠️ DỰNG DANH SÁCH DẤU TẠI ĐÂY, không phải lúc xếp hàng: tới lượt mình
+          // thì fc.marks đã có những thẻ vừa lưu xong trước đó, nên lệnh này CỘNG DỒN.
+          await Promise.all([
+            upsertFlashcardMark(student.id, wid, "normal"),
+            saveFlashcardState(phien, viTri, { ...fc.marks, [wid]: "normal" })
+          ]);
+        });
         // ⚠️ Chỉ đụng vào màn hình khi vẫn đang ở ĐÚNG lượt đó. Lượt ghi về muộn của
         // lượt cũ mà đắp dấu lên lượt mới là em thấy thẻ chưa xem tự nhiên thành đã xem.
         if (fc.session && fc.session.id === (phien && phien.id)) {
@@ -2191,7 +2256,8 @@
       // ⚠️ Ghi hụt thì KHÔNG được chúc mừng: lượt đó dưới kho vẫn dở dang, em vào
       // lại sẽ thấy quay về đúng chỗ cũ mà không hiểu vì sao.
       if (fc.session) {
-        try { await saveFlashcardState(fc.session, fc.index, fc.marks, true); }
+        // Xếp hàng nốt: chen ngang là đóng lượt bằng danh sách dấu CŨ, mất thẻ vừa lật.
+        try { await xepHangGhiThe(() => saveFlashcardState(fc.session, fc.index, { ...fc.marks }, true)); }
         catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé: " + e.message, true); }
       }
       toast("Đã hoàn thành lượt flashcard 🎉");
@@ -2279,10 +2345,11 @@
         const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn);
         nhacEpLich();      // cất ảnh chụp mục ôn hỏng thì hiện băng cảnh báo ngay
         if (res.locked) return renderLocked();
-        if (res.empty) return renderEmpty(res);
+        if (res.empty) return renderEmpty(res, mode, anhMucOn);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
         if (res.outOfQ?.length) toast(`⚠️ ${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
+        bangNhieuHong(res, mode, anhMucOn);
         renderQuestion();
       } catch (e) { toast("Lỗi: " + e.message, true); openSet(curSetId); }
     }
@@ -2296,7 +2363,44 @@
           <button onclick="showHome()">Về trang chủ</button>
         </div>`;
     }
-    function renderEmpty(res) {
+    // ============================================================
+    // CHƯA TẢI ĐƯỢC LỰA CHỌN ≠ THẦY/CÔ CHƯA SOẠN NỘI DUNG
+    // ============================================================
+    // ⚠️ LỖI THẬT. Bộ ít từ thì máy phải đi mượn vài từ ở bộ khác làm phương án
+    // nhiễu. Lượt mượn ấy rớt mạng là bản cũ báo "hết câu mới — đã báo giáo viên
+    // bổ sung": nói sai nguyên nhân, đổ lỗi cho người không có lỗi, và em thì
+    // không biết chỉ cần bấm Thử lại là xong.
+    //
+    // ⚠️ Băng cảnh báo DAI, có nút Thử lại, và KHÔNG tự bắn lại: mạng đang yếu.
+    function bangNhieuHong(res, mode, anhMucOn) {
+      if (!res.loiNhieu) { xoaCanhBao("nhieu"); return; }
+      const so = (res.thieuViLoi || []).length;
+      bangCanhBao("nhieu",
+        `Chưa tải được lựa chọn cho ${so ? so + " từ" : "một số từ"} — mạng đang chập chờn. `
+        + `Đây KHÔNG phải do thầy/cô chưa soạn nội dung. Em cứ làm phần đang có, `
+        + `mấy từ kia sẽ quay lại ở lượt sau. (${res.loiNhieu})`,
+        () => startMode(mode, anhMucOn));
+    }
+    function renderEmpty(res, mode, anhMucOn) {
+      // Không dựng nổi câu nào MÀ nguyên nhân là lượt mượn từ làm nhiễu bị rớt mạng
+      // → nói đúng nguyên nhân đó, và cho bấm Thử lại ngay tại đây.
+      if (res.loiNhieu) {
+        xoaCanhBao("nhieu");
+        document.getElementById("session-area").innerHTML = `
+          <div class="card" style="text-align:center;padding:36px">
+            <h2>📶 Chưa tải được lựa chọn</h2>
+            <p class="muted">Mạng đang chập chờn nên máy chưa lấy được đủ phương án cho các câu.
+              Đây <b>không phải</b> do thầy/cô chưa soạn nội dung — em bấm Thử lại khi mạng ổn hơn nhé.</p>
+            <p class="muted" style="font-size:.85rem">${esc(res.loiNhieu)}</p>
+            <button data-thu-lai>↻ Thử lại</button>
+            <button class="btn-ghost" onclick="openModePicker()">Chọn dạng khác</button>
+          </div>`;
+        // Gắn tay, không nhét tham số vào chuỗi HTML: `anhMucOn` là một vật thể,
+        // đưa vào onclick là vừa xấu vừa dễ vỡ khi nó có dấu nháy.
+        const nut = document.querySelector("#session-area [data-thu-lai]");
+        if (nut) nut.onclick = () => startMode(mode, anhMucOn);
+        return;
+      }
       document.getElementById("session-area").innerHTML = `
         <div class="card" style="text-align:center;padding:36px">
           <h2>📭 Không còn bài cho dạng này</h2>
