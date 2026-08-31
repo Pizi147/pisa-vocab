@@ -325,6 +325,27 @@ function soiBangTrongKhiDoc(chay) {
 //
 // ⚠️ An toàn vì dùng chung _qCache: mọi lệnh GHI đều gọi bustQueryCache() (xem
 // wrapWrites trong common.js), nên vừa sửa dữ liệu là đệm sạch ngay.
+// ============================================================
+// XOÁ ĐÚNG GÓI CỦA MỘT EM Ở MỘT BỘ — KHÔNG XOÁ GÌ THÊM
+// ============================================================
+// ⚠️ LỖI THẬT, PG báo 28/08/2026: "lượt 2 mở ngay không nhận đúng câu sai của lượt 1".
+//
+// Gốc: đường ghi CHÍNH (kho đã chạy V15) ghi bằng sb.rpc(...), mà hàm bọc chống
+// quên xoá đệm ở common.js chỉ bọc sb.from(...). Nên đường ấy KHÔNG xoá đệm lần
+// nào cả. Em làm xong lượt 1, bấm lượt 2 ngay trong 25 giây là gói dữ liệu cũ
+// được dùng lại — máy tưởng em chưa trả lời sai câu nào.
+//
+// ⚠️ VÀ CHỈ XOÁ ĐÚNG GÓI ẤY. Xoá sạch cả bộ đệm thì mọi thứ khác trên màn hình
+// phải đọc lại từ kho, đúng thứ vừa làm web chậm (xem §6a-3sexdetricies).
+function xoaGoiCuaEm(studentId, setId) {
+  if (!studentId) return;
+  const dau = `bundle:${studentId}:`;
+  if (setId) { _qCache.delete(dau + setId); return; }
+  // Buổi ÔN TẬP trải trên nhiều bộ (session.set_id rỗng), nên không biết từ vừa
+  // làm nằm ở bộ nào — xoá mọi gói CỦA CHÍNH EM ẤY. Vẫn không đụng tới gói của
+  // em khác, cũng không đụng tới bất kỳ khoá đệm nào khác.
+  for (const k of [..._qCache.keys()]) if (k.startsWith(dau)) _qCache.delete(k);
+}
 function nhoTam(key, fn, ttl = QCACHE_TTL) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
@@ -1571,21 +1592,31 @@ function buildMatchingItems(pool, mode) {
 // trong kho làm nhiễu — nhiễu không cần phải là từ em đang học, chỉ cần là từ
 // tiếng Anh có nghĩa để em phải phân biệt.
 //
-// Nạp MỘT LẦN cho mỗi lần mở trang. Đọc hụt thì trả mảng rỗng chứ không ném lỗi:
-// đây là đường dự phòng, hỏng thì tệ nhất là vài từ bị báo "thiếu nội dung" —
-// không được vì nó mà làm chết cả buổi học.
+// Nạp MỘT LẦN cho mỗi lần mở trang. Đọc hụt thì KHÔNG ném lỗi (không được vì một
+// đường dự phòng mà làm chết cả buổi học) — nhưng cũng KHÔNG được im lặng.
+//
+// ⚠️ LỖI THẬT PG BÁO. Bản cũ trả về mảng rỗng và nuốt luôn nguyên nhân. Những từ
+// cần mượn nhiễu vì thế rơi vào danh sách "hết câu / thiếu nội dung", và màn hình
+// nói với em là "thầy/cô chưa soạn nội dung, đã báo giáo viên bổ sung". Sai người:
+// thầy/cô soạn đủ rồi, chỉ là mạng của em vừa rớt một nhịp. PG đi tìm nội dung
+// thiếu không có thật, còn em thì mất buổi học mà tưởng là lỗi của trường.
+//
+// Nay trả về CẢ LÝ DO, và KHÔNG ghi nhớ một lượt đọc hụt (lần sau còn đọc lại được).
 let _nguonNhieu = null;
 async function napNguonNhieu() {
-  if (_nguonNhieu) return _nguonNhieu;
+  if (_nguonNhieu) return { ds: _nguonNhieu, loi: null };
   // ⚠️ .limit(200) ở ĐÂY là hợp lệ, khác hẳn mọi chỗ khác trong web.
   // Đây không phải lượt đọc để RA QUYẾT ĐỊNH (từ nào đến hạn, đã xong chưa...) mà
   // chỉ là "cho tôi xin một nhúm từ bất kỳ làm phương án nhiễu". Lấy 200 hay lấy
   // hết đều cho kết quả học tập như nhau, nên không cần đọc cả kho.
   const { data, error } = await sb.from("vocab_words")
     .select("id,term, word_senses(*, word_synonyms(*))").order("id").limit(200);
-  if (error) { console.warn("nguồn nhiễu dự phòng:", error.message); return []; }
+  if (error) {
+    console.warn("nguồn nhiễu dự phòng:", error.message);
+    return { ds: [], loi: error.message };
+  }
   _nguonNhieu = data || [];
-  return _nguonNhieu;
+  return { ds: _nguonNhieu, loi: null };
 }
 
 async function startExerciseSession(studentId, setId, mode, anhMucOn) {
@@ -1671,7 +1702,10 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   // nội dung" — em không bao giờ học được bộ đó. Nên nếu lượt dựng đầu tiên bỏ sót
   // từ nào, ta đi mượn thêm từ ở các bộ khác làm nhiễu rồi dựng lại cho đúng những
   // từ đó (PG chốt 21/08/2026).
-  let items = [], outOfQ = [];
+  // loiNhieu: mượn từ làm phương án nhiễu KHÔNG THÀNH vì lỗi mạng.
+  // thieuViLoi: những từ chưa dựng nổi câu CHỈ vì lượt mượn ấy hỏng — chúng KHÔNG
+  // được lẫn vào outOfQ, xem chú thích ở napNguonNhieu.
+  let items = [], outOfQ = [], loiNhieu = null, thieuViLoi = [];
   const dungCau = (dsTu, nguonNhieu) => {
     const raItems = [], raThieu = [];
     if (def.perSense) {
@@ -1710,7 +1744,8 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
     if (thieu.length) {
       // Đi mượn từ ở các bộ khác làm phương án nhiễu, rồi dựng lại đúng những từ
       // còn thiếu. Chỉ tốn thêm một vòng mạng, và chỉ khi thật sự cần.
-      const themNhieu = await napNguonNhieu();
+      const { ds: themNhieu, loi } = await napNguonNhieu();
+      if (loi) loiNhieu = loi;
       if (themNhieu.length) {
         const rong = active.concat(themNhieu.filter(x => !active.some(y => y.id === x.id)));
         const lan2 = dungCau(thieu, rong);
@@ -1718,10 +1753,17 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
         thieu = lan2.raThieu;
       }
     }
-    // Vẫn không dựng nổi → thiếu nội dung thật (thiếu nghĩa, thiếu câu trong kho).
-    outOfQ.push(...thieu.map(w => w.term));
+    if (loiNhieu) {
+      // ⚠️ CHƯA BIẾT những từ này có thiếu nội dung hay không — ta còn chưa mượn nổi
+      // từ làm nhiễu để thử dựng câu. Đổ vào outOfQ là vu cho thầy/cô, và tệ hơn: nó
+      // được ghi xuống kho thành cờ "thiếu nội dung" cho chuông bên trang thầy/cô.
+      thieuViLoi = thieu.map(w => w.term);
+    } else {
+      // Vẫn không dựng nổi → thiếu nội dung thật (thiếu nghĩa, thiếu câu trong kho).
+      outOfQ.push(...thieu.map(w => w.term));
+    }
   }
-  if (!items.length) return { empty: true, outOfQ, roundNo };
+  if (!items.length) return { empty: true, outOfQ, roundNo, loiNhieu, thieuViLoi };
 
   const trangThai = (anhMucOn && Object.keys(anhMucOn).length)
     ? { outOfQ, review_bucket_snapshot: anhMucOn } : { outOfQ };
@@ -1731,7 +1773,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   const ssV16 = await layHoacTaoPhien({
     student: studentId, kind: "exercise", set: setId, mode,
     round: roundNo, cau: items, state: trangThai });
-  if (ssV16) return { session: ssV16, outOfQ };
+  if (ssV16) return { session: ssV16, outOfQ, loiNhieu, thieuViLoi };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: studentId, set_id: setId, kind: "exercise", mode,
     round_no: roundNo, question_order: items, current_index: 0,
@@ -1739,7 +1781,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
     session_date: todayStr()
   }).select().single();
   if (error) throw error;
-  return { session, outOfQ };
+  return { session, outOfQ, loiNhieu, thieuViLoi };
 }
 
 // ============================================================
@@ -2291,18 +2333,42 @@ const KHO_FILE_BAN = {
   20: "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql",
   21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
 };
-// banKho = số kho vừa trả về, hoặc null khi kho CHƯA CÓ hàm báo bản (cũ hơn V13).
-// Trả null = kho đủ rồi, đừng làm phiền. Ngược lại: { dangO, can, thieu: [tên file] }.
+// ============================================================
+// FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
+// ============================================================
+// ⚠️ ĐỪNG DOẠ PG BẰNG MỘT CÂU KHÔNG ĐÚNG. Lời nhắc "chưa dán thì kết quả học của
+// các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (chúng đổi cách ghi lượt
+// trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V21 chỉ là chỉ mục và
+// mấy hàm đếm sẵn — chưa dán thì web CHẬM HƠN, không mất một kết quả học nào.
 //
-// ⚠️ Kho MỚI HƠN web (PG đã dán V19 nhưng chưa kéo bản web mới lên Netlify) cũng trả
+// Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
+// phải nói hai câu khác nhau.
+const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21]);
+
+// banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
+// (tức là cũ hơn V13 — biết chắc, không phải đoán).
+//
+// Trả null = kho đủ rồi, đừng làm phiền.
+// Trả { chuaBiet: true } = KHÔNG BIẾT kho đang ở bản nào.
+// Ngược lại: { dangO, can, thieu: [tên file], chiTocDo }.
+//
+// ⚠️ KHÔNG ĐOÁN BỪA. Bản cũ viết `Number(banKho) || 0`, nên một giá trị không đọc
+// được (undefined, chuỗi rỗng, NaN) cũng biến thành 0 — và chuông tuyên bố chắc nịch
+// "kho đang ở bản cũ hơn 13, còn 9 file phải dán". PG dán lại cả chồng file cho một
+// cái kho vốn đã đủ. Không biết thì phải nói là không biết.
+//
+// ⚠️ Kho MỚI HƠN web (PG đã dán V21 nhưng chưa kéo bản web mới lên Netlify) trả
 // null: lúc đó PG không có việc gì phải làm với kho cả, kêu lên chỉ tổ gây hoang mang.
 function khoThieuFile(banKho) {
+  if (banKho !== null && !Number.isFinite(Number(banKho))) return { chuaBiet: true };
   const dangO = Math.max(0, Math.trunc(Number(banKho) || 0));
   if (dangO >= KHO_CAN_BAN) return null;
-  const thieu = [];
+  const thieu = [], soBan = [];
   for (let v = dangO + 1; v <= KHO_CAN_BAN; v++)
-    if (KHO_FILE_BAN[v]) thieu.push(KHO_FILE_BAN[v]);
-  return { dangO, can: KHO_CAN_BAN, thieu };
+    if (KHO_FILE_BAN[v]) { thieu.push(KHO_FILE_BAN[v]); soBan.push(v); }
+  return { dangO, can: KHO_CAN_BAN, thieu,
+           // Mọi file còn thiếu đều thuộc loại "chỉ làm web nhanh lên"?
+           chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)) };
 }
 
 // ============================================================
@@ -2532,6 +2598,8 @@ async function submitAnswer(studentId, session, item, result) {
                                  { nextIndex, done },
                                  maLuot(session.id, session.current_index, item.word_id),
                                  session.current_index, item._sense?.id || item.sense_id || null);
+  // Ghi xong thì gói của em ở bộ này đã cũ — xem chú thích ở xoaGoiCuaEm.
+  xoaGoiCuaEm(studentId, session.set_id);
   if (kq && kq.phienDaTien) {
     // ⚠️ LẤY VỊ TRÍ VÀ TRẠNG THÁI TỪ MÁY CHỦ, KHÔNG TỰ ĐẶT.
     // Kho có thể từ chối đóng buổi (còn ô chưa ghi được). Tự đặt
@@ -2587,6 +2655,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
                                      session.current_index, p.sense_id || null);
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
+      xoaGoiCuaEm(studentId, session.set_id);   // xem chú thích ở xoaGoiCuaEm
       oXongCuoi = kq?.oXong;
     } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
   }
@@ -4337,9 +4406,13 @@ async function getSetStats(studentId, setIds) {
     // trong các "ngày học đầu" của từng từ.
     const nd = ngayHocDau[s.word_id];
     if (s.stage > 0 && nd && (!g.doneOn || nd > g.doneOn)) g.doneOn = nd;
-    // Ngưỡng MỀM 75%, giống trang Tiến độ của em và bảng bên quản trị. Chuẩn chặt
-    // (bậc 5 + đủ ngày đúng) mất hơn 55 ngày mới đạt nên thẻ bộ từ treo mãi ở 0.
-    // Chỉ đổi cách HIỂN THỊ — lịch ôn vẫn chạy theo isMastered như cũ.
+    // Ngưỡng MỀM 75% — và CHỈ ở đây, vì hàm này chỉ chạy cho TRANG CỦA EM.
+    // ⚠️ Chú thích cũ ghi "giống bảng bên quản trị": KHÔNG CÒN ĐÚNG. Trang thầy/cô
+    // đã chuyển hẳn sang chuẩn chặt bậc 5 (nhomTuChoGiaoVien) — xem chú thích ở
+    // looksMastered. Hai bên cố ý đo bằng hai thước: em cần được động viên, PG cần
+    // con số thật để quyết định dạy lại hay giao thêm.
+    // Chuẩn chặt (bậc 5 + đủ ngày đúng) mất hơn 55 ngày mới đạt nên thẻ bộ từ của
+    // em sẽ treo mãi ở 0. Chỉ đổi cách HIỂN THỊ — lịch ôn vẫn chạy theo isMastered.
     if (looksMastered(memoryPercentV3(cfg, s, fodTheoTu[s.word_id] || [], false))) g.mastered++;
     const d = overdueDays(s);
     if (d === 0) g.due++;

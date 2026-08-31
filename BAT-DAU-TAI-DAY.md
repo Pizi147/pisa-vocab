@@ -185,11 +185,18 @@ không có lỗi nào — có phép thử SQL canh đúng chuyện này.
 CSS không cho `overflow-x: auto` đi cùng `overflow-y: visible` — trình duyệt ép cả hai
 thành `auto`, menu con bị cắt mất và **không có lỗi JS nào để lần ra**.
 
-### 4.5. Ngưỡng "đã thuộc" có HAI loại — đừng trộn
-- `isMastered()` — chuẩn chặt (bậc 5 + đủ ngày đúng). Dùng cho **thuật toán**.
-- `looksMastered(pct >= 75%)` — ngưỡng mềm. Dùng cho **MỌI chỗ hiển thị**, cả trang
-  học sinh lẫn trang quản trị (PG chốt 08/2026: trên 75% coi như đã thuộc).
-  Có phép thử quét cả hai trang để không chỗ nào tụt về chuẩn chặt.
+### 4.5. Ngưỡng "đã thuộc" có BA thước — đừng trộn
+| Thước | Là gì | Ai nhìn |
+|---|---|---|
+| `looksMastered(pct >= 75%)` | mức nhớ ≥ 75% (`MASTERY_SHOW_PCT`) | **CHỈ trang của em** — để động viên. Nhãn hiện ra là *"Nhớ tốt"*. |
+| `nhomTuChoGiaoVien` → `NHOM_TU.DA_THUOC` | **bậc 5** | **Trang thầy/cô và mọi thống kê.** Con số thật để PG quyết định dạy lại hay giao thêm. |
+| `isMastered()` | bậc 5 + đủ số ngày đúng | **Thuật toán** (lịch ôn, SRS). |
+
+⚠️ **Đừng chép câu cũ.** Bản tài liệu trước ghi "`looksMastered` dùng cho MỌI chỗ hiển
+thị, cả trang quản trị" — **sai từ lâu rồi**. Trang thầy/cô đã chuyển hẳn sang bậc 5,
+vì một từ bậc 3 mức nhớ 80% trông rất khá nhưng em mới chỉ nhớ nó qua ba mốc 1-3-7
+ngày; bậc 5 nghĩa là còn nhớ sau mốc 30 ngày. Hai bên **cố ý** đo bằng hai thước.
+Xem chú thích dài ngay trên `nhomTuChoGiaoVien` trong `engine3.js`.
 
 ⚠️ `looksMastered` **không được** lọt vào `applyFirstOfDay` hay bất kỳ chỗ nào tính lịch ôn.
 Có phép thử chặn điều này.
@@ -544,12 +551,18 @@ Em không mất gì: từ quá hạn vẫn tự nổi lên đầu buổi ôn k�
 lịch. Có phép thử quét trang em, chặn mọi nút kiểu đó quay lại.
 
 ### 4.5q. "Đang học" và "đã thuộc" ĐO BẰNG HAI THƯỚC KHÁC NHAU — cố ý
+**Trên trang của em** (và chỉ ở đó):
 - **đang học** = `stage > 0 && stage < 5 && !is_retired` (bậc SRS, chuẩn chặt)
-- **đã thuộc** = `looksMastered(_pct)` tức mức nhớ **≥ 75%** (ngưỡng mềm, xem 4.5)
+- **đã thuộc / Nhớ tốt** = `looksMastered(_pct)` tức mức nhớ **≥ 75%** (ngưỡng mềm, xem 4.5)
 
 Nghĩa là một từ **100% mức nhớ nhưng mới bậc 3 được đếm ở CẢ HAI cùng lúc**. "Đang học"
 chỉ giảm khi từ lên **bậc 5** hoặc bị bỏ khỏi lịch ôn — **không** giảm khi đạt 100%.
 Đây là câu PG đã hỏi; ghi lại để không ai "sửa" nhầm thành một thước duy nhất.
+
+⚠️ **Trang thầy/cô KHÔNG chồng lấn như thế.** Bên đó dùng `nhomTuChoGiaoVien`, bốn
+nhóm loại trừ nhau (đã bỏ · chưa học · đã thuộc = bậc 5 · đang học = bậc 1-4), cộng
+lại đúng bằng tổng số từ. Nên hai trang ra hai con số "đã thuộc" khác nhau là **đúng
+thiết kế**, không phải lỗi cần "sửa cho khớp".
 
 Hệ quả cần biết: `số chưa học = total − mastered − learning` nên **ba con số không cộng
 lại thành tổng** khi có từ vừa "đang học" vừa "đã thuộc". Chỗ hiển thị đã chặn số âm.
@@ -631,7 +644,8 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 | 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi. |
 | 4 | **"Có học" = từ 10 câu ĐÃ LƯU** | `laNgayCoHoc` · `MOC_CAU_CO_HOC`. Em làm 1–9 câu vẫn được ghi nhận nhưng gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
-| 6 | **Kho đang ở bản 18** | V3 → V18 **đã chạy hết** trên Supabase. Không còn file SQL nào chờ. Vẫn hỏi `select phien_ban_ghi_luot();` trước khi tin. |
+| 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
+| 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V21** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
 
 ---
 
@@ -1676,7 +1690,9 @@ select position('hoan_tat_bac_5' in prosrc) > 0
 vào — không chép tay.** Chép tay một hàm 180 dòng là sớm muộn cũng lệch một dòng ở chỗ
 không ai để ý, mà chỗ đó lại là công thức SRS của tất cả các em.
 
-**Kết cục: V18 đã chạy trên kho thật 26/08/2026.** Kho ở bản 18, không còn file nào chờ.
+**Kết cục: V18 đã chạy trên kho thật 26/08/2026.** (Đó là tình trạng **của hôm ấy** —
+đừng đọc dòng này như phiên bản hiện tại của kho. Muốn biết bây giờ kho ở bản mấy thì
+hỏi `select phien_ban_ghi_luot();`, xem KHO-THAT.md §8.)
 
 **Và từ 26/08/2026 web tự canh chuyện này.** Trang thầy/cô hỏi kho "đang ở bản mấy"
 rồi so với bản mà chính bản web đó cần (`KHO_CAN_BAN`). Thiếu là chuông đỏ ngay ở Tổng
@@ -2434,6 +2450,112 @@ chuỗi ngày học tính "đã xong" trong khi mục quá hạn còn nguyên th
 
 Màn hình cũng **nói thẳng cái giá**, không giấu: *"mục quá hạn vẫn còn đó, và hôm nay chỉ
 tính là học đủ khi em làm xong cả hai."*
+
+### 6a-3duodequadragies. CHUÔNG IM QUÁ HOÁ HỎNG (PG báo 28/08/2026)
+
+PG gửi ảnh: *"tôi đã đợi khoảng 1 tiếng nhưng phần 'việc cần xử lý' vẫn không load thành công."*
+
+Đúng, và **do tôi**. Ở §6a-3sexdetricies tôi chặn hẳn chuông để web nhanh lên. Nhưng ô
+"Việc cần xử lý" ở Tổng quan lấy số **từ chính lượt chạy ấy**, nên nó đứng nguyên ở `—`
+và khối bên dưới là mấy ô xám trống — **nhìn y hệt đang tải mãi không xong**. PG không có
+cách nào biết là phải bấm 🔔.
+
+Bài học: *"làm ít lượt đi mạng"* không được đổi bằng *"một ô trên màn hình đứng im mãi
+mãi"*. Nhanh mà trông như hỏng thì vẫn là hỏng.
+
+**Nay:** nhịp một tự chạy lại, nhưng khác bản gốc ở ba điểm — chỉ **một** nhịp (nhịp
+hai, lượt quét toàn bộ lịch sử trả lời để tìm em "hết câu", vẫn chỉ chạy khi bấm chuông),
+**đợi lúc trình duyệt rảnh** nên không giành đường với màn hình PG đang nhìn, và bốn lượt
+đọc-cả-bảng của nó đã chuyển sang lật trang bằng mốc. Đo được: **18 lượt → 14**.
+
+Phép thử cũ tên là *"chuông KHÔNG được tự chạy lúc mở trang"* — đã đổi thành *"chuông chỉ
+chạy MỘT nhịp lúc mở trang, và phải đợi lúc rảnh"*, và canh cả ba điều trên. Đã bẻ code
+ba kiểu để chắc nó đỏ.
+
+---
+### 6a-3undequadragies. HÀM BỌC CHỐNG-QUÊN-XOÁ-ĐỆM CHỈ BỌC MỘT NỬA (PG báo 28/08/2026)
+
+Em làm xong lượt 1, bấm "Làm lượt tiếp — chỉ câu sai" ngay lập tức → web báo **hết câu**.
+
+Gói dữ liệu của em ở một bộ (khoá `bundle:em:bộ`) được nhớ tạm 25 giây. Cả dự án dựa vào
+một lời hứa: *"mọi lệnh GHI đều gọi `bustQueryCache()`"*. Hàm bọc ấy ở `common.js` bọc
+`sb.from(...)`. Nhưng **kho đã chạy V15 trở lên thì đường ghi CHÍNH là `sb.rpc(...)`** —
+nó không đi qua hàm bọc lần nào. Lời hứa đúng với đường cũ, sai với đường đang chạy thật.
+
+Đây là kiểu lỗi khó thấy nhất: không ai viết sai dòng nào cả, chỉ là một cái lưới an toàn
+**không phủ hết** mặt sàn, và phần không phủ lại đúng là phần đang dùng.
+
+**Nay:** lưu xong thì gọi `xoaGoiCuaEm(studentId, setId)` — xoá **đúng một khoá** ấy.
+⚠️ Không xoá sạch cả bộ đệm: đó chính là thứ vừa phải sửa cả tuần vì web chậm phát điên.
+Buổi ÔN trải trên nhiều bộ (`session.set_id` rỗng) nên xoá mọi gói **của riêng em ấy**,
+vẫn không đụng tới gói của em khác.
+
+⚠️ **Và kho giả trong bộ kiểm thử nay có cả hai hàm V16** (mở phiên, ghi tiến độ). Trước
+đó nó không có, nên mọi phép thử đều lùi về đường `sb.from` cũ — đường đó *tiện tay xoá hộ*
+bộ nhớ đệm, và lỗi này **không bao giờ hiện ra trong phép thử** dù PG gặp nó hằng ngày.
+**Kho giả không tả đúng kho thật thì phép thử xanh cũng vô nghĩa.**
+
+---
+### 6a-3quadragies. BỐN CHỖ WEB NÓI SAI SỰ THẬT (28/08/2026)
+
+Bốn lỗi khác nhau, cùng một hình dạng: **web nói một câu không đúng, và không ai biết**.
+
+| Chỗ | Câu web nói | Sự thật |
+|---|---|---|
+| Lật thẻ nhanh A rồi B | "đã xem 1/20" sau khi tải lại trang | em đã xem 20 thẻ; hai lượt ghi chen nhau và `state.marks` bị **thay nguyên cụm** chứ không trộn |
+| Báo cáo tuần gửi phụ huynh | "số em có học: 4/4" | ba em chỉ bấm **một câu** cả tuần. Mốc 10 câu/ngày (`laNgayCoHoc`) đã là luật chung của cả web từ 26/08, riêng chỗ này bị bỏ quên — mà đây lại là chỗ đi ra ngoài nhà trường |
+| Ghi dấu ngày học / ngày nghỉ hụt | *(không nói gì cả)* | chuỗi 30 ngày của em vừa đứt. Chỉ có `console.warn`, mà em không mở bảng điều khiển trình duyệt bao giờ |
+| Mượn từ làm nhiễu bị rớt mạng | "hết câu mới — đã báo giáo viên bổ sung" | thầy/cô soạn đủ rồi. Tệ hơn: nó còn ghi cờ *thiếu nội dung* lên chuông của PG, đẩy PG đi tìm một thứ không tồn tại |
+
+**Cách chữa, và ba thứ KHÔNG được đổi lấy:**
+
+- **Thẻ ghi nhớ** → mọi lượt ghi của màn thẻ **xếp hàng một** (`xepHangGhiThe`), và danh
+  sách dấu được lấy **ngay lúc gửi** chứ không chụp trước. ⚠️ *Không tốn thêm lượt đi
+  mạng nào* — vẫn đúng từng ấy lệnh, chỉ khác là đi nối đuôi thay vì chen nhau (phép thử
+  đếm: 2 thẻ = 6 lượt, y như trước).
+- **Báo cáo tuần** → "có học" = có ít nhất **một ngày làm đủ 10 câu**; **ngày nghỉ**
+  (kho không giao gì) không còn bị tính là "im ắng", và cũng **không** được tính ngược
+  thành "có học" — em có ngồi làm bài đâu. ⚠️ Thêm đúng **một** lượt đọc cho **cả trường**,
+  không phải mỗi em một lượt.
+- **Dấu ngày học / ngày nghỉ** → băng cảnh báo **dai** kèm nút Thử lại, **giữ nguyên màn
+  hình** em đang xem (bài đã lưu xong từ trước; làm vỡ màn hình kết quả vì một việc phụ là
+  đổi lỗi nhỏ lấy lỗi to). ⚠️ **KHÔNG tự thử lại** — không hẹn giờ, không dò mạng định kỳ,
+  không vòng lặp. Mạng đang yếu mà web cứ tự bắn lại là làm nó yếu thêm. Có phép thử soi
+  đúng chuyện đó.
+- **Nguồn nhiễu** → `napNguonNhieu` trả về **cả lý do**, và **không nhớ lại một lượt đọc
+  hụt**. Những từ kẹt vì lỗi mạng đi vào `thieuViLoi`, **không** lẫn vào `outOfQ`. Màn hình
+  nói *"Chưa tải được lựa chọn"* kèm nút Thử lại.
+
+⚠️ Cả bốn đều có phép thử **hành vi** (không soi chữ trong code), và cả bốn đã được bẻ
+code để chắc là chúng đỏ trước khi sửa.
+
+---
+### 6a-3unquadragies. ĐỪNG ĐOÁN KHO ĐANG Ở BẢN MẤY (28/08/2026)
+
+Ba chỗ cùng đoán, và cùng đoán sai theo thời gian:
+
+1. `khoThieuFile` tính `Number(banKho) || 0`. Kho trả về rỗng hay một giá trị lạ cũng
+   thành **bản 0**, và chuông tuyên bố chắc nịch *"kho đang ở bản cũ hơn 13, còn 9 file
+   phải dán"*. PG dán lại cả chồng file cho một cái kho vốn đã đủ. **Không biết thì phải
+   nói là không biết** — nay trả `{ chuaBiet: true }` và chuông nói đúng câu đó.
+2. Lời nhắc thiếu file luôn kèm câu *"chưa dán thì một phần kết quả học của các em bị kho
+   lặng lẽ bỏ qua"*. Đúng với **V13–V18**; **sai hẳn với V19–V21** — chúng chỉ là chỉ mục
+   và hàm đếm sẵn, chưa dán thì web **chậm hơn**, không mất gì. Nay hai loại nói hai câu
+   (`KHO_BAN_CHI_TOC_DO`), và mức cảnh báo cũng hạ từ đỏ xuống vàng.
+3. Tài liệu tự ghi số bản: bảng "sáu điều chốt" ghi *"Kho đang ở bản 18"*, KHO-THAT.md §8
+   mở đầu bằng *"kho đang ở bản 18, V19 đang chờ"* trong khi bảng ngay dưới nó nói V19 đã
+   chạy. **Phép thử còn bắt tài liệu phải ghi con số ấy.** Nay ngược lại: phép thử **cấm**
+   cắm cứng số bản, và đòi tài liệu chỉ cách **hỏi kho** (`select phien_ban_ghi_luot();`).
+
+⚠️ **Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật** — mà lời nhắc thật chính là
+thứ đã cứu vụ V18 nằm im trong repo cả ngày (§6a-3octodecies).
+
+**Cùng dịp, dọn nốt một câu sai đã sống lâu:** §4.5 ghi *"`looksMastered` dùng cho MỌI chỗ
+hiển thị, cả trang học sinh lẫn trang quản trị"*. Mã nguồn đã đổi từ lâu — trang thầy/cô
+dùng chuẩn **chặt bậc 5** (`nhomTuChoGiaoVien`), mốc mềm 75% **chỉ còn ở trang của em**.
+Chính bộ phép thử này có mục *"trang thầy/cô KHÔNG còn chỗ nào dùng ngưỡng mềm 75%"* nói
+ngược lại tài liệu, và một mục khác còn **mang cái tên sai ấy**. Đã sửa cả tài liệu lẫn
+tên phép thử, và thêm một phép thử canh để câu ấy không mọc lại.
 
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào

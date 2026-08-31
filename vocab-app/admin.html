@@ -1235,23 +1235,26 @@
     }
     async function _loadNotificationsThat(tinhCaHetCau) {
       if (tinhCaHetCau) _kemHetCau = true;
+      // Nhịp một xong là ô "Việc cần xử lý" đã có số thật để hiện (mục "hết câu"
+      // thuộc nhịp hai, PG bấm mở chuông thì số tự cập nhật thêm).
+      _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
       const [asg, qs, srsAll, catts, words, sts, cls, sets, dsNghia] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
-        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id")),
+        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id"),
         docSrs(),
         _kemHetCau
           ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
-        cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id")),
+        cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id"), QCACHE_TTL, "id"),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
         // Danh sách nghĩa — để biết từ nào ĐA NGHĨA và nghĩa nào chưa có câu riêng
-        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id,definition,part_of_speech").order("id"))
+        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id,definition,part_of_speech").order("id"), QCACHE_TTL, "id")
       ]);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
@@ -1391,15 +1394,32 @@
             null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
         } else if (chuaCo || !eVer) {
           const kt = khoThieuFile(chuaCo ? null : ver);
-          if (kt) push(2, "🧩", "khothieu", kt.can,
-            `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
-             <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
-             Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
-             ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
-             <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
-             Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
-             không có thông báo lỗi nào.</span>`,
-            null, null);
+          // ⚠️ HỎI ĐƯỢC NHƯNG KHÔNG ĐỌC RA SỐ (kho trả về rỗng, hoặc một giá trị lạ).
+          // Bản cũ coi luôn là "bản 0" rồi bắt PG dán lại cả chồng file. Không biết
+          // thì nói là không biết — cùng một câu với nhánh mất mạng ở trên.
+          if (kt && kt.chuaBiet) {
+            push(1, "📡", "khokhonghoi", 1,
+              `<b>Không đọc được phiên bản kho.</b> Kho có trả lời nhưng không ra con số.
+               <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
+              null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
+          } else if (kt) {
+            // ⚠️ HAI CÂU KHÁC NHAU CHO HAI LOẠI FILE — xem KHO_BAN_CHI_TOC_DO trong
+            // engine3.js. Doạ "mất kết quả học" cho mấy file chỉ-làm-nhanh là nói sai,
+            // và lần sau PG đọc lời nhắc thật cũng bỏ qua.
+            const hauQua = kt.chiTocDo
+              ? `Mấy file này CHỈ làm web chạy nhanh hơn — <b>không mất kết quả học nào</b>.
+                 Chưa dán thì trang thầy/cô và trang của em tải chậm hơn, thế thôi.`
+              : `Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
+                 không có thông báo lỗi nào.`;
+            push(kt.chiTocDo ? 1 : 2, "🧩", "khothieu", kt.can,
+              `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
+               <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
+               Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
+               ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
+               <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
+               ${hauQua}</span>`,
+              null, null);
+          }
         }
       } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
 
@@ -6236,6 +6256,10 @@
     // ============================================================
     // 📋 BÁO CÁO TUẦN — sinh sẵn bản tóm tắt để copy gửi phụ huynh
     // ============================================================
+    // Đọc lùi bao nhiêu ngày để biết ngày nào là NGÀY NGHỈ (kho không giao gì).
+    // 30 ngày là đủ: quá 30 ngày im ắng thì trừ vài ngày nghỉ cũng vẫn là "cần nhắc
+    // học", nên đọc thêm không đổi được kết luận nào — chỉ tốn thời gian của PG.
+    const NGAY_NGHI_TRA = 30;
     async function weeklyReport() {
       try { await _weeklyReportThat(); }
       catch (e) {
@@ -6255,12 +6279,64 @@
       const from = addDaysStr(-6), today = todayStr();
       // ⚠️ STRICT. Đây là bản tóm tắt PG COPY RA GỬI PHỤ HUYNH. Một con số thiếu
       // ở đây đi thẳng vào tin nhắn cho gia đình em — không có cách nào lấy lại.
-      const [words, sets, atts] = await Promise.all([
+      const [words, sets, atts, ngayNghi] = await Promise.all([
         fetchAllStrict(() => sb.from("vocab_words").select("id,term,set_id").order("id")),
         fetchAllStrict(() => sb.from("vocab_sets").select("id,title").order("id")),
-        fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at")
-          .gte("answered_at", dauNgayVN(from)).order("id"))
+        // ⚠️ THÊM student_id VÀ exercise_kind vào ĐÚNG câu đọc đang có — KHÔNG thêm
+        // lượt đi mạng nào. Có student_id mới đếm được "em nào, ngày nào, mấy câu";
+        // có exercise_kind mới loại được lượt chơi game ra khỏi con số đó.
+        fetchAllStrict(() => sb.from("question_attempts")
+          .select("student_id,word_id,result,is_first_of_day,answered_at,exercise_kind")
+          .gte("answered_at", dauNgayVN(from)).order("id")),
+        // ⚠️ MỘT lượt đọc cho CẢ TRƯỜNG, không phải mỗi em một lượt.
+        // Dấu "ngày rảnh" (kind = "visit") là hôm đó kho KHÔNG giao gì cho em. Thiếu
+        // nó thì báo cáo gọi tên em vào mục "cần nhắc học" cho những ngày em không
+        // hề có việc để làm — và bản này PG copy thẳng vào tin nhắn gửi phụ huynh.
+        fetchAllStrict(() => sb.from("study_sessions").select("student_id,session_date")
+          .eq("kind", "visit").gte("session_date", addDaysStr(-NGAY_NGHI_TRA)).order("id"))
       ]);
+      // em -> tập ngày nghỉ
+      const nghiCuaEm = {};
+      (ngayNghi || []).forEach(r => {
+        if (!r.student_id) return;
+        (nghiCuaEm[r.student_id] = nghiCuaEm[r.student_id] || new Set())
+          .add(String(r.session_date).slice(0, 10));
+      });
+      // ============================================================
+      // "CÓ HỌC" TRONG BÁO CÁO = CÓ ÍT NHẤT MỘT NGÀY LƯU ĐỦ 10 CÂU
+      // ============================================================
+      // ⚠️ Bản cũ chỉ hỏi `pgOf(s.id).t7` — TỔNG số câu trong 7 ngày, từ 1 câu trở
+      // lên là "có học". Em mở web, bấm một câu rồi tắt, cả tuần đúng một lần: báo
+      // cáo gửi phụ huynh vẫn ghi em ấy vào "số em có học". Đó là con số nói dối.
+      //
+      // Nay dùng ĐÚNG luật của cả web: laNgayCoHoc() trong engine3.js — mốc 10 câu
+      // đã lưu được xuống kho, tính theo TỪNG NGÀY (giờ Việt Nam), không phải tổng
+      // cả tuần. Cùng một luật với ô "Hôm nay có học" ở Tổng quan và với trang em.
+      const cauTheoNgay = {};
+      (atts || []).forEach(a => {
+        if (!a.student_id || a.exercise_kind === "game") return;
+        const d = ngayVN(new Date(a.answered_at));
+        const cua = cauTheoNgay[a.student_id] = cauTheoNgay[a.student_id] || {};
+        cua[d] = (cua[d] || 0) + 1;
+      });
+      const soNgayCoHoc = id => Object.values(cauTheoNgay[id] || {}).filter(laNgayCoHoc).length;
+      // ============================================================
+      // NGÀY NGHỈ KHÔNG PHẢI NGÀY IM ẮNG
+      // ============================================================
+      // Hôm đó kho không có từ nào cần ôn, em mở web ra và không có việc gì để làm.
+      // Đếm hôm đó vào "im ắng 3 ngày" là trách oan em, ngay trong tin nhắn gửi về
+      // cho gia đình. Cũng KHÔNG được tính ngược lại thành "có học" — em có ngồi
+      // làm bài đâu (xem chú thích dài ở laNgayCoHoc trong engine3.js).
+      const soNgayImAng = s => {
+        const d = daysSince(pgOf(s.id).last);
+        if (d === null || d === 0) return d;          // chưa học lần nào / học hôm nay
+        const nghi = nghiCuaEm[s.id];
+        if (!nghi) return d;
+        let bot = 0;
+        for (let i = 0; i < Math.min(d, NGAY_NGHI_TRA); i++)
+          if (nghi.has(addDaysStr(-i))) bot++;
+        return Math.max(0, d - bot);
+      };
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
       const sName = {}; (sets || []).forEach(s => sName[s.id] = s.title);
       // từ cả trường sai nhiều nhất trong tuần
@@ -6281,13 +6357,14 @@
         const t7 = mem.reduce((a, s) => a + pgOf(s.id).t7, 0);
         const c7 = mem.reduce((a, s) => a + pgOf(s.id).c7, 0);
         const od = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
-        const quiet = mem.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; });
+        const quiet = mem.filter(s => { const d = soNgayImAng(s); return d === null || d >= 3; });
         const weak = mem.filter(s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; });
         lines.push(`━━ ${c.name} (${mem.length} em) ━━`);
         lines.push(`• Tuần này: ${t7} câu · ${t7 ? Math.round(c7 / t7 * 100) : 0}% đúng`);
-        lines.push(`• Số em có học: ${mem.filter(s => pgOf(s.id).t7).length}/${mem.length}`);
+        lines.push(`• Số em có học: ${mem.filter(s => soNgayCoHoc(s.id) > 0).length}/${mem.length} `
+                 + `(có ít nhất một ngày làm đủ ${MOC_CAU_CO_HOC} câu)`);
         if (od) lines.push(`• Từ bị bỏ quên (quá hạn ôn): ${od}`);
-        if (quiet.length) lines.push(`• Cần nhắc học: ${quiet.map(s => `${s.display_name} (${daysSince(pgOf(s.id).last) ?? "chưa học lần nào"}${daysSince(pgOf(s.id).last) !== null ? " ngày" : ""})`).join(", ")}`);
+        if (quiet.length) lines.push(`• Cần nhắc học: ${quiet.map(s => { const d = soNgayImAng(s); return `${s.display_name} (${d ?? "chưa học lần nào"}${d !== null ? " ngày" : ""})`; }).join(", ")}`);
         if (weak.length) lines.push(`• Đang đuối: ${weak.map(s => { const p = pgOf(s.id); return `${s.display_name} (${Math.round(p.c7 / p.t7 * 100)}%)`; }).join(", ")}`);
         lines.push("");
       });
@@ -8088,9 +8165,23 @@
     // lời ĐÚNG từ ngày đầu tiên (không có mốc thời gian nào) — chỉ để đếm ra vài
     // dòng cảnh báo.
     //
-    // ⚠️ ĐỪNG GỌI LẠI Ở ĐÂY. Muốn chuông có số ngay lúc mở trang thì phải chuyển
-    // phần đếm xuống kho bằng một hàm SQL, KHÔNG phải kéo cả kho lên trình duyệt.
-    // Có phép thử canh chuyện này (tìm "chuông KHÔNG được tự chạy" trong kiem-thu.js).
+    // ⚠️ SỬA LẠI 28/08/2026 — PG báo: "đợi khoảng 1 tiếng nhưng phần Việc cần xử lý
+    // vẫn không load thành công."
+    //
+    // Đúng. Bản trước tôi chặn hẳn chuông, nên ô "Việc cần xử lý" đứng nguyên ở "—"
+    // và khối danh sách bên dưới là mấy ô xám trống — nhìn y như đang tải mãi không
+    // xong. PG không có cách nào biết là phải bấm 🔔.
+    //
+    // Nay NHỊP MỘT tự chạy lại, nhưng khác hẳn bản cũ ở ba điểm:
+    //   • chỉ MỘT nhịp, không phải hai (nhịp hai — quét lịch sử trả lời để tìm em
+    //     "hết câu" — vẫn chỉ chạy khi PG bấm mở chuông),
+    //   • đợi trình duyệt rảnh, tức là sau khi màn hình PG đang nhìn đã vẽ xong,
+    //   • bốn lượt đọc cả bảng của nó đã chuyển sang lật trang bằng mốc.
+    // Đo được: 18 lượt → 14, và không lượt nào nằm trên đường vẽ màn hình đầu.
+    const khiRanh = window.requestIdleCallback
+      ? window.requestIdleCallback.bind(window)
+      : (f => setTimeout(f, 1200));      // Safari cũ chưa có requestIdleCallback
+    khiRanh(() => { loadNotifications(); }, { timeout: 4000 });
   </script>
 </body>
 </html>
