@@ -809,8 +809,22 @@
       // ⚠️ _todayWordIds chỉ được gán trong showHome(). Vào THẲNG tab Ôn tập
       // (hoặc mở bằng link) thì nó còn rỗng → ô "đã đụng hôm nay" luôn ra 0.
       // Nên tự nạp ở đây nếu chưa có.
+      // ⚠️ layBuckets(), KHÔNG phải loadDueBuckets() thẳng.
+      //
+      // ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: gói này tốn 27 lượt đi
+      // mạng (8 lô lịch sử trả lời + 8 lô dấu thẻ + 4 trang danh sách từ + ...).
+      // Trang chủ vừa trả tiền cho đúng 27 lượt ấy xong; gọi thẳng loadDueBuckets
+      // ở đây là mua lại lần thứ hai, y hệt, cách nhau vài giây.
+      //
+      // Chú thích ở chỗ nạp ngầm (khiRanhHS) vốn đã hứa "em bấm sang Ôn tập thì
+      // layBuckets() vẫn được gọi ở đó và dùng chung đúng một lượt đi mạng" —
+      // lời hứa đúng, chỉ là màn Ôn tập không gọi layBuckets.
+      //
+      // ⚠️ AN TOÀN VÌ curBuckets ĐƯỢC XOÁ Ở MỌI CHỖ CẦN SỐ MỚI: xong một buổi ôn
+      // (renderReviewDone), bấm Thử lại, hay băng cảnh báo ép lịch. Đừng "phòng xa"
+      // bằng cách đọc lại mỗi lần mở màn hình — đó chính là cái vừa phải sửa.
       const [bkTmp, status, cfg0, act] = await Promise.all([
-        loadDueBuckets(student),
+        layBuckets(),
         reviewBucketStatus(student.id),
         loadConfig(),
         // ⚠️ Không kiểm tra `_homeAct ?` — nó được khởi tạo sẵn bằng một object
@@ -1007,7 +1021,7 @@
       let bkTmp, status, cfg0;
       try {
         [bkTmp, status, cfg0] = await Promise.all([
-          loadDueBuckets(student),
+          layBuckets(),                    // dùng chung với lượt nạp ngầm, xem layBuckets
           reviewBucketStatus(student.id),
           loadConfig()                     // để tính mức nhớ trung bình của từng tab
         ]);
@@ -2944,9 +2958,12 @@
       // Ba việc không phụ thuộc nhau nên hỏi cùng lúc; tính lại danh sách đến hạn
       // và tiến độ từng bộ để con số ở đây là con số SAU buổi vừa làm, không phải
       // con số của lúc em mở web.
+      // curBuckets vừa được xoá ở dòng trên, nên layBuckets() ở đây CHẮC CHẮN đọc
+      // lại từ kho — đúng ý "con số SAU buổi vừa làm". Đi qua cùng một cửa để
+      // không còn đường nào lách được lượt dùng chung.
       const [st, bkSau, statsSau] = await Promise.all([
         reviewBucketStatus(student.id),
-        loadDueBuckets(student),
+        layBuckets(),
         getSetStats(student.id, mySets.map(x => x.id))
       ]);
       capNhatViecTiepTheo(statsSau);

@@ -253,7 +253,35 @@ function makeQuery(table) {
       if (conds.length) rows = rows.filter(r => conds.some(k => hop(r, k)));
       return this;
     },
-    order() { canSelect("order"); return this; },
+    // ============================================================
+    // SẮP XẾP THẬT — KHO GIẢ PHẢI NÓI THẬT VỀ KHO THẬT
+    // ============================================================
+    // ⚠️ Bản cũ: `order() { return this; }` — nhận rồi vứt đi.
+    //
+    // Điều đó làm CẢ MỘT CƠ CHẾ trở nên không kiểm chứng được: lối "lật trang bằng
+    // mốc" (_fetchAllTheoMoc) lấy mã của DÒNG CUỐI trang này làm mốc cho trang sau.
+    // Nếu kho không sắp xếp thì "dòng cuối" không phải mã lớn nhất, và trang sau
+    // lấy lại đúng những dòng vừa lấy — DỮ LIỆU BỊ NHÂN ĐÔI. Trên kho thật
+    // PostgREST luôn sắp, nên lỗi chỉ hiện ra khi có ai đó thêm .order() sai.
+    //
+    // Nay sắp thật, theo ĐÚNG thứ tự gọi (PostgREST cũng vậy: .order("a").order("b")
+    // = sắp theo a rồi mới tới b), và ổn định.
+    order(cot, o) {
+      canSelect("order");
+      if (!cot) return this;
+      const giam = !!(o && o.ascending === false);
+      const cu = rows.map((r, i) => [r, i]);
+      cu.sort((x, y) => {
+        const a = x[0][cot], b = y[0][cot];
+        if (a === b) return x[1] - y[1];                 // ổn định
+        if (a === undefined || a === null) return 1;     // NULL xuống cuối
+        if (b === undefined || b === null) return -1;
+        const d = a < b ? -1 : 1;
+        return giam ? -d : d;
+      });
+      rows = cu.map(x => x[0]);
+      return this;
+    },
     limit(n) { canSelect("limit"); rows = rows.slice(0, n); return this; },
     range(a, b) { canSelect("range"); const keep = rows; rows = keep.slice(a, b + 1); const p = this.then(x => x); rows = keep; return p; },
     single() { canSelect("single"); this._single = 1; return this; },
@@ -2358,6 +2386,45 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "" ? true : r;
   });
+  await check("lật trang bằng MỐC: không bỏ sót, không lấy trùng, kể cả khi dữ liệu xáo trộn", async () => {
+    // ⚠️ CƠ CHẾ NÀY TRƯỚC ĐÂY KHÔNG KIỂM CHỨNG ĐƯỢC. Kho giả nhận .order() rồi vứt
+    // đi, nên nó luôn trả về đúng thứ tự mảng gốc — tình cờ khớp với thứ tự mã.
+    // Lối lật trang bằng mốc lấy mã của DÒNG CUỐI trang này làm mốc cho trang sau;
+    // kho không sắp thì "dòng cuối" không phải mã lớn nhất và trang sau lấy lại
+    // đúng những dòng vừa lấy — dữ liệu NHÂN ĐÔI mà không có lỗi nào hiện ra.
+    //
+    // Nay kho giả sắp thật, nên mục này mới có nghĩa. Dữ liệu cố tình cho vào theo
+    // thứ tự lộn xộn, và trang chỉ 2 dòng để phải lật nhiều lần.
+    const truoc = DB.flashcard_marks.length;
+    const thu = ["m5", "m1", "m9", "m3", "m7", "m2", "m8", "m4", "m6"];
+    thu.forEach((id, i) => DB.flashcard_marks.push(
+      { id, student_id: "sMoc", word_id: "w" + i, self_rating: "normal" }));
+    try {
+      const r = await A.win.eval(`(async function(){
+        const ds = await fetchAllStrict(() => sb.from("flashcard_marks")
+          .select("id,word_id").eq("student_id", "sMoc").order("id"), 2, "id");
+        return JSON.stringify(ds.map(x => x.id));
+      })()`);
+      const ra = JSON.parse(r);
+      const trung = ra.filter((x, i) => ra.indexOf(x) !== i);
+      if (trung.length) return "lấy TRÙNG dòng: " + [...new Set(trung)].join(", ");
+      const thieu = thu.filter(x => !ra.includes(x));
+      if (thieu.length) return "BỎ SÓT dòng: " + thieu.join(", ");
+      const daSap = ra.join(",") === [...thu].sort().join(",");
+      return daSap ? true : "trả về đúng số dòng nhưng sai thứ tự: " + ra.join(",");
+    } finally { DB.flashcard_marks.length = truoc; }
+  });
+
+  check("kho giả PHẢI sắp xếp thật khi có .order() — nếu không, lối mốc thành vô nghĩa", () => {
+    // Chốt cho chính cơ chế trên: ai đó đưa order() về `return this` là mọi phép
+    // thử lật trang bằng mốc lại xanh oan.
+    const m = fs.readFileSync(path.join(__dirname, "kiem-thu.js"), "utf8")
+      .match(/\n    order\(([^)]*)\)\s*\{[\s\S]{0,900}?\n    \},/);
+    if (!m) return "không đọc được hàm order của kho giả";
+    if (!/rows\s*=/.test(m[0])) return "order() không đụng gì tới rows — tức là không sắp xếp";
+    return /sort\(/.test(m[0]) ? true : "order() không gọi sort()";
+  });
+
   check("admin: gọi bustQueryCache() không kèm tên bảng thì vẫn xoá SẠCH", () => {
     const r = A.win.eval(`(function(){
       _qCache.set("a", { t: Date.now(), p: Promise.resolve([]), bang: ["students"] });

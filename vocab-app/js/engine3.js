@@ -226,9 +226,13 @@ function chiaLo(ids, coLo = 100) {
 //
 // ⚠️ VẪN GIỮ NGUYÊN LUẬT "MỘT LÔ HỎNG LÀ HỎNG CẢ": Promise.all trong runPooled
 // ném ngay khi một lô hỏng, nên không có chuyện trả về phần đã lấy như thể đã đủ.
-async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu") {
+// `khoa`: tên cột dùng làm MỐC lật trang (thường là "id"). Truyền vào thì mỗi lô
+// lật trang bằng mốc thay vì bằng "bỏ qua N dòng" — xem §"LẬT TRANG BẰNG MỐC".
+// ⚠️ CHỈ truyền khi truy vấn sắp CHÍNH cột đó và cột đó CÓ trong select. Truy vấn
+// sắp theo answered_at rồi mới tới id thì KHÔNG dùng được, sẽ bỏ sót dòng.
+async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu", khoa = null) {
   const phan = await runPooled(chiaLo(ids), async lo => {
-    const kq = await fetchAllCo(() => build(lo));
+    const kq = await fetchAllCo(() => build(lo), null, khoa);
     if (!kq.complete) throw new Error(mo + ": " + (kq.error || "chưa rõ nguyên nhân"));
     return kq.rows;
   }, 6);
@@ -1010,6 +1014,10 @@ async function _loadSetBundleThat(studentId, setId) {
   if (wordIds.length) {
     const t0 = dauNgayVN(todayStr());
     const [srs, atts, marks] = await Promise.all([
+      // ⚠️ KHÔNG truyền khoá lật trang ở đây — CỐ Ý. Đây là dữ liệu của MỘT bộ, vài
+      // trăm dòng là cùng, tức gọn trong một trang. Lối mốc phải hỏi thêm MỘT lượt
+      // nữa để chắc chắn đã hết (xem daDoTran), nên với bảng nhỏ nó ĐẮT HƠN: 2 lượt
+      // thay vì 1. Chỉ dùng lối mốc cho những câu quét cả bảng.
       docTheoLo(wordIds, lo => sb.from("srs_states").select("*")
         .eq("student_id", studentId).in("word_id", lo).order("id"),
         "Không tải được tiến độ các từ trong bộ"),
@@ -2784,9 +2792,16 @@ async function loadReviewBundle(student) {
     // ⚠️ Trước đây nhồi CẢ setIds vào một URL. Em được giao vài trăm bộ (lớp học
     // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414,
     // fetchAllStrict ném lỗi và trang chủ không mở được. docTheoLo chia lô 100.
+    // ⚠️ LẬT TRANG BẰNG MỐC ("id"), KHÔNG bằng .range().
+    //
+    // Đây là câu ĐỌC NẶNG NHẤT của trang học sinh: mọi từ của mọi bộ em nhìn thấy,
+    // kèm nghĩa và từ đồng nghĩa. Ảnh chụp mạng của PG 31/08/2026 cho thấy đúng
+    // câu này mất 7,5 giây cho một trang. Lối .range(2000, 2999) bắt PostgreSQL
+    // duyệt rồi vứt đi 2.000 dòng đầu mới lấy được trang thứ ba — càng nhiều từ
+    // càng chậm theo cấp số nhân. Lối mốc là một cú nhảy trong chỉ mục khoá chính.
     docTheoLo(setIds, lo => sb.from("vocab_words")
       .select("*, word_senses(*, word_synonyms(*))").in("set_id", lo).order("id"),
-      "Không tải được danh sách từ để dựng buổi ôn"),
+      "Không tải được danh sách từ để dựng buổi ôn", "id"),
     // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
     //
     // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
@@ -2946,9 +2961,23 @@ async function loadReviewBundle(student) {
     // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
     const [atts, marks] = await Promise.all([
       docLichSuOn(student.id, ids),
-      docTheoLo(ids, lo => sb.from("flashcard_marks").select("word_id")
-        .eq("student_id", student.id).in("word_id", lo).order("id"),
-        "Không tải được dấu thẻ ghi nhớ")
+      // ⚠️ KHÔNG chia lô theo word_id ở đây — CỐ Ý, và đây là chỗ đắt thật.
+      //
+      // ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: `ids` là mọi từ đến hạn
+      // của em, khoảng 800 mã → chiaLo cắt thành **8 lượt đi mạng** chỉ để lấy về
+      // một danh sách `word_id`. Mà `.eq("student_id", …)` đã hẹp sẵn: mỗi em mỗi
+      // từ đúng MỘT dòng, và mỗi dòng chỉ có một cột.
+      //
+      // Đọc thẳng cả bảng dấu của em rồi lọc bằng JS: **1 lượt thay cho 8**, dữ
+      // liệu về nhiều hơn vài chục ki-lô-bai nhưng bớt bảy vòng đi-về (mỗi vòng
+      // còn kéo theo một lượt xin phép CORS nữa).
+      //
+      // ⚠️ Cùng lối nghĩ với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm .in(word_id)" ở
+      // getSetStats. Lọc hẹp là tốt khi nó cắt được nhiều dòng; ở đây nó không cắt
+      // được gì mà chỉ băm một lượt đọc thành tám.
+      // `id` phải nằm trong select: lối lật trang bằng MỐC dùng chính cột ấy làm mốc.
+      fetchAllStrict(() => sb.from("flashcard_marks").select("id,word_id")
+        .eq("student_id", student.id).order("id"), null, "id")
     ]);
     // atts đã sắp answered_at GIẢM DẦN, nên dòng đầu tiên gặp của mỗi nghĩa là
     // mốc MỚI NHẤT — dùng cho xoay vòng nghĩa (chonNghiaXoayVong).
@@ -4381,9 +4410,10 @@ async function getSetStats(studentId, setIds) {
   // ⚠️ STRICT. Con số trên thẻ bộ từ KHÔNG chỉ để nhìn: nó là thứ nói với em
   // "bộ này còn 30 từ chưa học → quá hạn". Đọc hụt là em bị đẩy đi học lại từ đã
   // thuộc, hoặc ngược lại tưởng đã xong. Chia lô vì PG có thể giao rất nhiều bộ.
+  // Lật trang bằng mốc — cùng lý do với câu đọc nặng ở loadReviewBundle.
   const words = await docTheoLo(setIds, lo => sb.from("vocab_words")
     .select("id,set_id").in("set_id", lo).order("id"),
-    "Không tải được danh sách từ của các bộ");
+    "Không tải được danh sách từ của các bộ", "id");
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;

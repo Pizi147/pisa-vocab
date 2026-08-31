@@ -2557,6 +2557,103 @@ Chính bộ phép thử này có mục *"trang thầy/cô KHÔNG còn chỗ nào
 ngược lại tài liệu, và một mục khác còn **mang cái tên sai ấy**. Đã sửa cả tài liệu lẫn
 tên phép thử, và thêm một phép thử canh để câu ấy không mọc lại.
 
+### 6a-3duoquadragies. "BAD REQUEST" LÀ URL QUÁ DÀI, VÀ NÓ CÒN LÀM CẢ TRANG CHẬM (PG báo 31/08/2026)
+
+PG gửi hai ảnh. Ảnh cửa sổ: chọn **1.418 từ**, bấm "Bỏ qua 1 tuần" →
+**"Không lưu được: Bad Request"**. Ảnh mạng: trang thầy/cô **124 lượt gọi, xong sau 3 PHÚT**.
+
+Hai ảnh là **một lỗi**.
+
+`.in("id", ids)` được PostgREST dịch thành chuỗi trên URL. 1.418 mã × 37 ký tự
+≈ **52.000 ký tự**, gấp sáu lần trần ~8 KB của cổng Supabase. Máy chủ từ chối trước cả
+khi nhìn tới câu lệnh. Và ảnh mạng cho thấy lượt ghi ấy được **gửi lại nhiều lần**, mỗi
+lần giữ một kết nối **30–46 giây**. Trình duyệt chỉ có khoảng sáu kết nối, nên mọi thứ
+khác trên trang xếp hàng sau nó — kể cả những lượt OPTIONS xin phép CORS, vốn không hề
+đụng tới cơ sở dữ liệu, mà ảnh đo được 20 giây.
+
+⚠️ **`docTheoLo` đã lo phần ĐỌC từ lâu. Phần GHI thì chưa ai lo.** Nay có `ghiTheoLo`,
+và **11 chỗ** đã chuyển sang dùng: tự cho nghỉ · duyệt bỏ từ · Bỏ qua 1 tuần · duyệt bỏ
+hàng loạt · xoá bộ · xoá từ · xoá nghĩa thừa · xoá câu hỏi · giao thêm từ · hai lệnh cập
+nhật hàng loạt ở bảng tiến độ.
+
+⚠️ **Kho giả VỐN ĐÃ mô phỏng trần ấy** (`MAX_IN`) từ lâu — chỉ là chưa mục nào bấm các
+nút ghi hàng loạt với số mã đủ lớn. **Cơ chế có sẵn mà không ai kéo cò.** Bài học lặp
+lại lần thứ ba trong dự án này: một cái lưới an toàn không được thử thì không biết nó
+có phủ tới đâu.
+
+---
+### 6a-3trequadragies. HAI LƯỢT ĐỌC Y HỆT NHAU, CÁCH NHAU VÀI GIÂY (31/08/2026)
+
+Đo trên đúng cỡ dữ liệu của PG (32 em · 3.000 từ · 25 bộ · 30.000 dòng `srs_states`),
+đếm **cả phiên** như DevTools đếm:
+
+| | Trước | Sau |
+|---|---|---|
+| Mở trang học sinh rồi bấm sang Ôn tập | **69 lượt** | **36 lượt** |
+
+69 × ~1,75 (mỗi URL mới còn kèm một lượt OPTIONS) ≈ **121** — đúng con số trên ảnh PG chụp.
+
+**Ba chỗ, cả ba đều là "trả tiền hai lần cho cùng một thứ":**
+
+1. **`showReviewHub` gọi thẳng `loadDueBuckets`** thay vì `layBuckets()`. Gói ôn tập tốn
+   27 lượt (8 lô lịch sử trả lời + 8 lô dấu thẻ + 4 trang danh sách từ + …). Trang chủ
+   vừa trả tiền cho đúng 27 lượt ấy xong. Chú thích ở chỗ nạp ngầm **đã hứa** "em bấm
+   sang Ôn tập thì layBuckets() vẫn được gọi ở đó và dùng chung đúng một lượt đi mạng" —
+   lời hứa đúng, chỉ là màn Ôn tập không gọi `layBuckets`. Nay **cả ba** chỗ đi qua một cửa.
+2. **`flashcard_marks` bị chia lô theo `word_id`.** `ids` là mọi từ đến hạn của em (~800 mã)
+   → **8 lượt** chỉ để lấy về một danh sách `word_id`. Mà `.eq("student_id", …)` đã hẹp
+   sẵn rồi: mỗi em mỗi từ đúng một dòng. Nay đọc thẳng, lọc bằng JS: **1 lượt thay cho 8**.
+   Cùng lối nghĩ với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm `.in(word_id)`" ở `getSetStats`.
+3. **Hai câu quét cả bảng `vocab_words` vẫn lật trang bằng `.range()`.** Ảnh PG: một trang
+   mất **7,5 giây**. `.range(2000, 2999)` bắt PostgreSQL duyệt rồi vứt đi 2.000 dòng đầu.
+   Nay lật bằng **mốc** (`docTheoLo(..., "id")`) — một cú nhảy trong chỉ mục khoá chính.
+
+⚠️ **Lối mốc KHÔNG phải lúc nào cũng tốt hơn.** Nó phải hỏi thêm một lượt nữa để chắc đã
+hết (xem `daDoTran`), nên với bảng nhỏ nó **đắt hơn**: 2 lượt thay vì 1. Chỉ dùng cho
+những câu quét cả bảng. Đã thử áp cho lượt đọc `srs_states` của MỘT bộ và phép thử
+"mở một bộ từ chỉ được đọc kho tối đa 4 lượt" bắt được ngay — đã rút lại.
+
+---
+### 6a-3quattuorquadragies. KHO GIẢ NHẬN `.order()` RỒI VỨT ĐI (31/08/2026)
+
+Sửa xong mục trên thì bốn phép thử đỏ, kiểu "bộ thử phải có 2 từ, đang là 3" — **dữ liệu
+bị nhân đôi**.
+
+Gốc: kho giả viết `order() { return this; }`. Nó nhận lệnh sắp xếp rồi bỏ qua.
+
+Nghĩa là **cả một cơ chế chưa từng được kiểm chứng**: lối lật trang bằng mốc lấy mã của
+DÒNG CUỐI trang này làm mốc cho trang sau. Kho không sắp thì "dòng cuối" không phải mã
+lớn nhất, và trang sau lấy lại đúng những dòng vừa lấy. Trên kho thật PostgREST luôn sắp,
+nên bốn lượt đọc lật-trang-bằng-mốc đã có sẵn trong trang thầy/cô (`questions`,
+`words:min`, `senses:min`, `att:correct`) **chạy đúng do may**, không do được canh.
+
+Nay kho giả sắp thật, theo đúng thứ tự gọi và ổn định. Kèm hai phép thử: một mục đọc dữ
+liệu **cố tình xáo trộn** qua từng trang 2 dòng và đòi không trùng không sót, một mục
+canh chính hàm `order()` của kho giả để không ai đưa nó về `return this` nữa.
+
+⚠️ Đây là **lần thứ hai trong hai ngày** kho giả nói sai về kho thật (lần trước: thiếu
+hai hàm V16, xem §6a-3undequadragies). **Kho giả không tả đúng kho thật thì phép thử xanh
+cũng vô nghĩa** — khi một phép thử đỏ bất ngờ, hãy hỏi "kho giả có đang nói thật không"
+trước khi hỏi "code sai chỗ nào".
+
+---
+### 6a-3quinquadragies. CÒN LẠI GÌ, VÀ VÌ SAO TÔI CHƯA LÀM (31/08/2026)
+
+PG muốn **mọi thứ dưới 5 giây**. Sau các sửa trên, trang học sinh còn **36 lượt** (≈63 kèm
+OPTIONS). Trên đường truyền của PG (đo được ~1,7 giây mỗi vòng đi-về, sáu kết nối song
+song) thì đó vẫn chưa phải 5 giây. **Chưa đạt, và tôi nói thẳng thay vì báo xong.**
+
+Chỗ đắt nhất còn lại, và vì sao tôi **không** tự ý sửa:
+
+> `loadReviewBundle` tải **mọi từ của mọi bộ em nhìn thấy**, kèm nghĩa và từ đồng nghĩa —
+> 3.000 từ, khoảng 2,8 MB — trong khi mỗi buổi ôn chỉ dùng tối đa 50 từ (`CAP_ON_TAP`).
+> Danh sách đầy đủ ấy dùng làm **nguồn phương án nhiễu** (`buckets.all`) và để đếm.
+
+Cắt nó xuống là đụng vào **cách máy ra đề**: phương án nhiễu hẹp lại thì câu hỏi dễ đoán
+hơn, và `example_sentence` trong gói ấy còn được sáu chỗ trên màn hình em dùng để hiện
+"Vd: …". Đây đúng loại thay đổi mà dự án này đã trả giá nhiều lần khi làm vội. Phải hỏi
+PG trước, và phải có phép thử chứng minh chất lượng câu hỏi không đổi.
+
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
