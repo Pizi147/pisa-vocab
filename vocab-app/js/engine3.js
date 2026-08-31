@@ -236,6 +236,39 @@ async function docTheoLo(ids, build, mo = "Không tải được đầy đủ d�
 }
 
 // ============================================================
+// GHI THEO LÔ — CÙNG TRẦN URL ẤY, NHƯNG CHO LỆNH GHI
+// ============================================================
+// ⚠️ LỖI THẬT, PG BÁO 31/08/2026, CÓ ẢNH: bấm "Bỏ qua 1 tuần" cho 1.418 từ →
+// **"Không lưu được: Bad Request"**.
+//
+// docTheoLo lo phần ĐỌC từ lâu rồi. Nhưng mọi lệnh GHI vẫn nhồi thẳng cả danh
+// sách mã vào `.in("id", ids)` — mà PostgREST dịch nó thành chuỗi trên URL y hệt
+// lượt đọc. 1.418 mã × 37 ký tự ≈ **52.000 ký tự**, gấp sáu lần trần ~8 KB của
+// cổng Supabase. Máy chủ từ chối trước cả khi nhìn tới câu lệnh.
+//
+// Và nó không chỉ hỏng một cú bấm: ảnh chụp mạng của PG cho thấy lượt ghi ấy bị
+// gửi lại nhiều lần, mỗi lần giữ một kết nối 30–46 GIÂY. Trình duyệt chỉ có
+// khoảng 6 kết nối, nên MỌI thứ khác trên trang xếp hàng sau nó — cả trang thầy/cô
+// "xong sau 3 phút" phần lớn là vì đúng một cú bấm này.
+//
+// ⚠️ CHẠY SONG SONG CÓ GIỚI HẠN 4, và KHÔNG ném lỗi giữa chừng: mỗi lô là một
+// lệnh ghi độc lập, lô này hỏng không làm lô kia chưa chạy. Ta để tất cả chạy
+// xong rồi báo lỗi ĐẦU TIÊN gặp được — đúng hình dạng { error } mà chỗ gọi vẫn
+// đang chờ, nên chỗ gọi không phải đổi cách kiểm lỗi.
+//
+// ⚠️ VẪN LÀ GHI KHÔNG NGUYÊN KHỐI: một lô hỏng thì các lô kia đã ghi rồi. Đó là
+// sự thật của cách cũ luôn (chỉ khác là cách cũ hỏng CẢ). Chỗ gọi phải báo lỗi
+// cho PG và để PG bấm lại — bấm lại là an toàn vì mọi lệnh ở đây đều ghi đè cùng
+// một giá trị, chạy hai lần cũng ra một kết quả.
+async function ghiTheoLo(ids, build) {
+  const ds = [...new Set((ids || []).map(String))];
+  if (!ds.length) return { error: null };
+  const ra = await runPooled(chiaLo(ds), lo => Promise.resolve(build(lo)), 4);
+  const hong = ra.find(r => r && r.error);
+  return { error: hong ? hong.error : null };
+}
+
+// ============================================================
 // ⚠️ fetchAll ĐÃ BỊ BỎ — CỐ TÌNH ĐỂ LẠI ĐỂ NỔ NGAY
 // ============================================================
 // Bản cũ nuốt lỗi và trả về mảng rỗng. Chính nó là gốc của gần như mọi lỗi

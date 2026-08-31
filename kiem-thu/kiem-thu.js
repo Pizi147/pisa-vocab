@@ -7202,6 +7202,73 @@ HARD.unref && HARD.unref();
       ? true : "nhãn xếp hàng không trấn an rằng từ không bị mất";
   });
 
+  await check("'Bỏ qua 1 tuần' cho HÀNG NGHÌN từ vẫn phải lưu được", async () => {
+    // ⚠️ LỖI THẬT, PG BÁO 31/08/2026, CÓ ẢNH: chọn 1.418 từ, bấm "Bỏ qua 1 tuần"
+    // → **"Không lưu được: Bad Request"**.
+    //
+    // PostgREST dịch `.in("id", ids)` thành chuỗi trên URL. 1.418 mã × 37 ký tự
+    // ≈ 52.000 ký tự, gấp sáu lần trần ~8 KB của cổng Supabase. Máy chủ từ chối
+    // trước cả khi nhìn tới câu lệnh.
+    //
+    // ⚠️ VÌ SAO BỘ PHÉP THỬ NÀY KHÔNG BẮT ĐƯỢC TỪ ĐẦU: kho giả VỐN ĐÃ mô phỏng
+    // trần ấy (MAX_IN) từ lâu — chỉ là chưa mục nào bấm các nút GHI HÀNG LOẠT với
+    // số mã đủ lớn. Cơ chế có sẵn mà không ai kéo cò. Nay kéo.
+    const SO = MAX_IN + 400;              // thừa sức vượt trần, như số thật của PG
+    const truoc = DB.srs_states.length;
+    const ems = [{ sid: "sTD", ten: "Em Thử", bo: [{ tu: [] }] }];
+    for (let i = 0; i < SO; i++) {
+      const id = "rTD" + i;
+      DB.srs_states.push({ id, student_id: "sTD", word_id: "w1", stage: 2, correct_days: 1,
+        lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false,
+        next_review_date: ds(0), last_result_date: ds(-1) });
+      ems[0].bo[0].tu.push({ srsId: id, no: false });
+    }
+    const cf = A.win.confirmBox;
+    try {
+      A.win.confirmBox = async () => true;                 // coi như PG đã đồng ý
+      const r = await A.win.eval(`(async function(){
+        _tonDong = ${JSON.stringify({ ems, tongTu: SO, cap: 50 })};
+        _tdChon.clear();
+        ${JSON.stringify(ems[0].bo[0].tu.map(t => t.srsId))}.forEach(x => _tdChon.add(x));
+        const cu = window.toast, loi = [];
+        window.toast = (t, xau) => { if (xau) loi.push(String(t)); };
+        const cuLam = window.tdLamMoiTaiCho; window.tdLamMoiTaiCho = async () => {};
+        try { await tdBoQua(); } finally { window.toast = cu; window.tdLamMoiTaiCho = cuLam; }
+        return JSON.stringify(loi);
+      })()`);
+      const loi = JSON.parse(r);
+      if (loi.length) return `${SO} từ mà báo lỗi: ${loi[0].slice(0, 90)}`;
+      const daDoi = DB.srs_states.filter(x => x.student_id === "sTD"
+        && x.next_review_date === A.win.eval(`addDaysStr(7)`)).length;
+      return daDoi === SO ? true
+        : `chỉ dời được ${daDoi}/${SO} từ — còn lô nào đó chưa ghi tới`;
+    } finally {
+      A.win.confirmBox = cf;
+      DB.srs_states.length = truoc;
+      await A.win.eval(`_tonDong = { ems: [], tongTu: 0, cap: 50 }; _tdChon.clear(); bustQueryCache();`);
+    }
+  });
+
+  check("mọi lệnh GHI HÀNG LOẠT đều phải chia lô, không nhồi cả danh sách vào URL", () => {
+    // ⚠️ Cùng một cái bẫy, rải khắp trang thầy/cô: xoá bộ, xoá từ, xoá câu, duyệt
+    // bỏ từ, giao thêm từ, cập nhật hàng loạt ở bảng tiến độ... Mỗi chỗ đều có thể
+    // gặp đúng con số làm vỡ URL, và mỗi chỗ đều chỉ hiện "Bad Request".
+    //
+    // Luật: lệnh ghi (update/delete) mà lọc bằng .in() thì danh sách phải là biến
+    // lô (`lo`) do ghiTheoLo cấp — không được là một mảng dựng tại chỗ.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const sot = [];
+    // bắt các đoạn "…update(…)|delete()… .in("cột", <gì đó>)" trên cùng một câu lệnh
+    for (const m of t.matchAll(/\.(update|delete)\s*\([\s\S]{0,400}?\.in\("([a-z_]+)",\s*([^)]+)\)/g)) {
+      const ds = m[3].trim();
+      if (ds === "lo") continue;                     // đã đi qua ghiTheoLo
+      sot.push(`${m[1]}(...).in("${m[2]}", ${ds.slice(0, 40)})`);
+    }
+    return sot.length
+      ? "còn lệnh ghi nhồi cả danh sách mã vào URL: " + sot.slice(0, 3).join(" · ")
+      : true;
+  });
+
   check("nút 'Bỏ qua 1 tuần' phải HỎI LẠI và bỏ qua từ đang nợ", () => {
     // Nút này ghi đè lịch tự động mà không hỏi gì, không để lại dấu vết. Đúng thứ
     // đã làm PG mất công lần ra vì sao một từ vừa trả lời SAI lại hẹn 5 ngày nữa
@@ -7213,13 +7280,20 @@ HARD.unref && HARD.unref();
     // phải là "KHÔNG đồng ý thì DỪNG", không phải chỉ có mặt chữ confirmBox
     if (!/if \(!await confirmBox\(/.test(m))
       return "vẫn dời lịch ngay khi bấm, không hỏi lại — ghi đè lịch tự động trong im lặng";
-    const iHoi = m.indexOf("confirmBox("), iGhi0 = m.indexOf("await sb.from");
+    // ⚠️ Tìm chỗ GHI theo NGHĨA, đừng bám vào một cách viết. Từ 31/08/2026 lệnh này
+    // đi qua ghiTheoLo (chia lô cho URL khỏi vượt trần), nên chuỗi "await sb.from"
+    // không còn nằm ngay trong thân hàm nữa.
+    const viTriGhi = () => {
+      const a = m.indexOf("ghiTheoLo("), b = m.indexOf("await sb.from");
+      return a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    };
+    const iHoi = m.indexOf("confirmBox("), iGhi0 = viTriGhi();
     if (iHoi < 0 || iGhi0 < 0 || iHoi > iGhi0) return "hỏi lại SAU khi đã ghi";
     if (!/GHI ĐÈ/.test(m)) return "hộp hỏi lại không nói rõ là ghi đè lịch tự động";
     // từ đang NỢ phải bị loại khỏi lệnh dời
     if (!/\?\.no\)/.test(m))
       return "không loại từ đang nợ — dời lịch cho chúng vô tác dụng, chỉ làm nhãn ngày nói sai";
-    const iLoc = m.indexOf("const ids = chon.filter"), iGhi = m.indexOf("await sb.from");
+    const iLoc = m.indexOf("const ids = chon.filter"), iGhi = viTriGhi();
     if (iLoc < 0 || iGhi < 0 || iLoc > iGhi) return "lọc từ đang nợ SAU khi đã ghi";
     // và panel phải cung cấp cờ đó
     return /no: !!w\._srs\.auto_qua_han/.test(t)

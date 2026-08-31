@@ -1427,9 +1427,10 @@
         !laDaRetire(r) && !laChoDuyet(r) && r.auto_qua_han
         && r.next_review_date && daysBetweenStr(r.next_review_date, today) > 28);
       if (dsChoNghi.length) {
-        const { error } = await sb.from("srs_states")
-          .update({ is_retired: true, self_retired: false })
-          .in("id", dsChoNghi.map(r => r.id));
+        // ⚠️ CHIA LÔ — xem ghiTheoLo trong engine3.js. Nhồi cả danh sách mã vào một
+        // URL là 400 Bad Request ngay khi số từ lớn, và đây là chỗ dễ lớn nhất.
+        const { error } = await ghiTheoLo(dsChoNghi.map(r => r.id), lo =>
+          sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo));
         if (error) console.warn("tự cho nghỉ:", error.message);
         else {
           bustQueryCache();
@@ -1854,8 +1855,8 @@
       // tưởng đã hạ tải xong, còn các từ đó vẫn tính là em chưa học xong.
       // Ghi CẢ HAI cờ: dòng mới có is_retired = false nên chỉ xoá self_retired là
       // từ đó quay về "học bình thường" chứ không phải "được miễn".
-      const { error } = await sb.from("srs_states")
-        .update({ is_retired: true, self_retired: false }).in("id", rows.map(r => r.id));
+      const { error } = await ghiTheoLo(rows.map(r => r.id), lo =>
+        sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo));
       if (error) return toast("Không duyệt được: " + error.message, true);
       toast(`Đã duyệt ${rows.length} từ cho ${st ? st.s.display_name : "học sinh"}`);
       pgStat._loaded = false; lamMoiChuong();
@@ -2228,8 +2229,11 @@
         note: `Việc này GHI ĐÈ lịch tự động. Từ em vừa trả lời sai đáng lẽ được hẹn lại ngay hôm sau — dời đi là em không gặp lại nó trong một tuần.`
             + (no.length ? `<br><br>⚠️ ${no.length} từ đang NỢ (chưa trả lời lần nào) sẽ KHÔNG bị dời: chúng vào bài ôn mỗi ngày bất kể ngày hẹn, dời chỉ làm nhãn ngày nói sai.` : "")
       })) return;
-      const { error } = await sb.from("srs_states")
-        .update({ next_review_date: addDaysStr(7) }).in("id", ids);
+      // ⚠️ ĐÂY LÀ CÚ BẤM PG BÁO 31/08/2026: 1.418 từ → "Không lưu được: Bad Request".
+      // 1.418 mã × 37 ký tự ≈ 52.000 ký tự URL, gấp sáu lần trần của cổng Supabase.
+      // Xem ghiTheoLo trong engine3.js.
+      const { error } = await ghiTheoLo(ids, lo =>
+        sb.from("srs_states").update({ next_review_date: addDaysStr(7) }).in("id", lo));
       if (error) return toast("Không lưu được: " + error.message, true);
       toast(`Đã dời ${ids.length} từ sang tuần sau`
             + (no.length ? ` · bỏ qua ${no.length} từ đang nợ` : ""));
@@ -2241,8 +2245,8 @@
       if (!ids.length) return toast("Chưa chọn từ nào", true);
       if (!await confirmBox({ title: "🙋 Duyệt bỏ từ",
         message: `Bỏ hẳn <b>${ids.length} từ</b> khỏi lịch ôn của em? Em sẽ không gặp lại các từ này nữa.` })) return;
-      const { error } = await sb.from("srs_states")
-        .update({ is_retired: true, self_retired: false }).in("id", ids);
+      const { error } = await ghiTheoLo(ids, lo =>
+        sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo));
       if (error) return toast("Không bỏ được: " + error.message, true);
       toast(`Đã bỏ ${ids.length} từ`);
       await tdLamMoiTaiCho();
@@ -3549,7 +3553,7 @@
       if (!await confirmBox({ title: "🗑️ Xóa bộ từ vựng?", danger: true, okText: `Xóa ${selectedSets.size} bộ`,
         message: `Sẽ xóa <b>${selectedSets.size} bộ</b> đang chọn.`,
         note: "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
-      { const { error: _e1 } = await sb.from("vocab_sets").delete().in("id", [...selectedSets]);
+      { const { error: _e1 } = await ghiTheoLo([...selectedSets], lo => sb.from("vocab_sets").delete().in("id", lo));
         if (_e1) return toast("Không xóa được: " + _e1.message, true); }
       toast(`Đã xóa ${selectedSets.size} bộ`); selectedSets.clear(); loadSets();
     }
@@ -4589,7 +4593,7 @@
       if (!ids.length) return toast("Chưa chọn từ nào (tick vào ô vuông)", true);
       if (!await confirmBox({ title: "🗑️ Xóa từ đã chọn?", danger: true, okText: `Xóa ${ids.length} từ`,
         message: `Sẽ xóa <b>${ids.length} từ</b> cùng tiến độ học liên quan.` })) return;
-      { const { error: _e2 } = await sb.from("vocab_words").delete().in("id", ids);
+      { const { error: _e2 } = await ghiTheoLo(ids, lo => sb.from("vocab_words").delete().in("id", lo));
         if (_e2) return toast("Không xóa được: " + _e2.message, true); }
       toast(`Đã xóa ${ids.length} từ`); renderWords();
     }
@@ -4834,7 +4838,7 @@
           .select("id").in("sense_id", lo).order("id"),
           "Không đếm được số câu hỏi sẽ mất liên kết");
         matLienKet = cauLienQuan.length;
-        const { error } = await sb.from("word_senses").delete().in("id", thua);
+        const { error } = await ghiTheoLo(thua, lo => sb.from("word_senses").delete().in("id", lo));
         if (error) throw new Error("Không xoá được nghĩa thừa: " + error.message);
       }
       return matLienKet;
@@ -5229,7 +5233,7 @@
       if (bankNeedSel()) return;
       if (!await confirmBox({ title: "🗑️ Xóa câu đã chọn?", danger: true, okText: `Xóa ${bankSelQ.size} câu`,
         message: `Sẽ xóa <b>${bankSelQ.size} câu</b> khỏi kho.` })) return;
-      { const { error: _e4 } = await sb.from("questions").delete().in("id", [...bankSelQ]);
+      { const { error: _e4 } = await ghiTheoLo([...bankSelQ], lo => sb.from("questions").delete().in("id", lo));
         if (_e4) return toast("Không xóa được: " + _e4.message, true); }
       toast(`Đã xóa ${bankSelQ.size} câu`); bankRender();
     }
@@ -6905,9 +6909,9 @@
         if (error) loi = error;
       }
       if (keoLich.length && !loi) {
-        const { error } = await sb.from("srs_states")
+        const { error } = await ghiTheoLo(keoLich, lo => sb.from("srs_states")
           .update({ next_review_date: today, is_retired: false })
-          .eq("student_id", sid).in("word_id", keoLich);
+          .eq("student_id", sid).in("word_id", lo));
         if (error) loi = error;
       }
       if (loi) return toast("Không giao được: " + loi.message, true);
@@ -7475,8 +7479,10 @@
       if (kind === "today") {
         // stage phải >= 1 → tách theo nhóm stage hiện tại, vẫn chỉ vài lệnh
         const zero = states.filter(s => (s.stage || 0) < 1), rest = states.filter(s => (s.stage || 0) >= 1);
-        if (zero.length) kiem(await sb.from("srs_states").update({ next_review_date: todayStr(), stage: 1 }).in("id", zero.map(s => s.id)));
-        if (rest.length) kiem(await sb.from("srs_states").update({ next_review_date: todayStr() }).in("id", rest.map(s => s.id)));
+        if (zero.length) kiem(await ghiTheoLo(zero.map(s => s.id), lo =>
+          sb.from("srs_states").update({ next_review_date: todayStr(), stage: 1 }).in("id", lo)));
+        if (rest.length) kiem(await ghiTheoLo(rest.map(s => s.id), lo =>
+          sb.from("srs_states").update({ next_review_date: todayStr() }).in("id", lo)));
         zero.forEach(s => { s.stage = 1; s.next_review_date = todayStr(); });
         rest.forEach(s => s.next_review_date = todayStr());
       } else {
@@ -7486,7 +7492,8 @@
         const upd = kind === "retire" ? { is_retired: true, self_retired: false }
           : kind === "unretire" ? { is_retired: false, self_retired: false }
           : { stage: 0, next_review_date: todayStr(), correct_days: 0, lapses: 0 };
-        kiem(await sb.from("srs_states").update(upd).in("id", states.map(s => s.id)));   // MỘT lệnh cho tất cả
+        kiem(await ghiTheoLo(states.map(s => s.id), lo =>
+          sb.from("srs_states").update(upd).in("id", lo)));   // chia lô, xem ghiTheoLo
         states.forEach(s => Object.assign(s, upd));
       }
       } catch (e) { return toast("Chưa cập nhật được: " + (e?.message || e), true); }
