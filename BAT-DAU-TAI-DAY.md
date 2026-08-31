@@ -2654,6 +2654,21 @@ hơn, và `example_sentence` trong gói ấy còn được sáu chỗ trên màn
 "Vd: …". Đây đúng loại thay đổi mà dự án này đã trả giá nhiều lần khi làm vội. Phải hỏi
 PG trước, và phải có phép thử chứng minh chất lượng câu hỏi không đổi.
 
+### Ba thứ đã THỬ và ĐO, rồi RÚT LẠI — đừng làm lại
+
+⚠️ **Ghi ra đây vì cả ba đều "nghe rất hợp lý".** Không có phần này thì người sau lại
+làm đúng ba việc ấy, mất một buổi, rồi tự phát hiện ra như tôi.
+
+| Đã thử | Đo được | Vì sao rút |
+|---|---|---|
+| Cho `getSetStats` **dùng chung** lượt đọc từ của `loadReviewBundle` (một hàm, đệm bằng `nhoTam`) | **4,17 MB → 5,63 MB**, số lượt KHÔNG giảm | Hai chỗ gọi chạy SONG SONG, mà trang chủ có ghi (dấu ngày nghỉ / dấu flow) xen vào giữa — mọi lệnh ghi đều xoá sạch mục `nhoTam` (chúng không biết mình đọc bảng nào). Trượt đệm là chỗ nhẹ (`id,set_id`, 0,43 MB) đọc luôn bản NẶNG (1,90 MB). Đắt hơn hẳn. |
+| Cắt bớt cột của câu đọc nặng (bỏ `example_sentence`, `image_url`, `created_at`) rồi nạp riêng cho ~50 từ vào buổi | Tiết kiệm ~0,5 MB **thô** ≈ 0,1 MB sau nén, đổi lấy **+2 lượt đi mạng** | Trên đường truyền của PG một lượt đi-về tốn ~1,7 giây, còn 0,1 MB thì gần như không thấy. **Đổi byte lấy lượt là lỗ.** |
+| Nới `chiaLo` từ 100 lên 150–190 | 8 lô → 6 lô | Ăn gần hết phần dư an toàn của trần URL (~198 mã cho câu đọc lịch sử) để đổi 2 lượt. Không đáng — xem §6a-3duoquadragies. |
+
+⚠️ **Bài học chung: trên đường truyền của PG, SỐ LƯỢT ĐI MẠNG đắt hơn SỐ BYTE rất nhiều.**
+Đo được: 4,17 MB cho 36 lượt. Bớt được 1 MB mà thêm một lượt là lỗ. Mọi ý tưởng "tải nhẹ
+đi" phải kiểm lại bằng câu hỏi: *nó thêm hay bớt bao nhiêu lượt đi-về?*
+
 **Chỗ đắt thứ hai, dễ làm hơn nhưng vẫn phải hỏi:** `docLichSuOn` đọc lịch sử trả lời cho
 **mọi từ đến hạn** (~800 mã → **8 lô**), trong khi mỗi ngày em chỉ học tối đa 3 mục × 50 từ.
 Nếu đọc **sau** khi đã cắt theo `CAP_ON_TAP` thì còn 2 lô. Nhưng `correctQDate` là thứ
@@ -2664,6 +2679,21 @@ thử chứng minh không mục nào của `correctQDate` biến mất.
 ⚠️ **Đừng chữa hai chỗ này bằng cách nới `chiaLo`.** Trần URL ~8 KB cho khoảng **198 mã**
 với câu đọc lịch sử; con số 100 hiện nay là **cố ý để dư một nửa**. Nới lên 150 chỉ bớt
 được 2 lượt mà ăn hết phần dư — không đáng.
+
+### Một nút bấm MIỄN PHÍ mà không phải sửa dòng code nào
+
+Supabase → **Settings → API → "Max rows"**, mặc định **1000**. Nâng lên **5000**:
+
+| | Max rows 1000 | Max rows 5000 |
+|---|---|---|
+| Trang học sinh (cả phiên) | 36 lượt | **32 lượt** |
+| Trang thầy/cô (mở trang) | 22 lượt | **16 lượt** |
+| Riêng chuông nhịp 1 | 20 lượt | **14 lượt** |
+
+⚠️ **An toàn, đã soi từng chỗ:** `docHetTrang` và nhánh không-mốc của `fetchAllCo` đều
+hỏi bằng `.range(0, 999)` nên không đổi gì; chỉ nhánh lật-trang-bằng-mốc (`XIN_MOI_LUOT
+= 5000`) là được lợi, và nó đã có sẵn lưới `daDoTran` để không nhầm "trang ngắn" với
+"hết dữ liệu". Không chỗ nào trong web cắm cứng con số 1000 làm dấu hiệu bị cắt.
 
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
