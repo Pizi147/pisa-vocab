@@ -2654,6 +2654,17 @@ hơn, và `example_sentence` trong gói ấy còn được sáu chỗ trên màn
 "Vd: …". Đây đúng loại thay đổi mà dự án này đã trả giá nhiều lần khi làm vội. Phải hỏi
 PG trước, và phải có phép thử chứng minh chất lượng câu hỏi không đổi.
 
+**Chỗ đắt thứ hai, dễ làm hơn nhưng vẫn phải hỏi:** `docLichSuOn` đọc lịch sử trả lời cho
+**mọi từ đến hạn** (~800 mã → **8 lô**), trong khi mỗi ngày em chỉ học tối đa 3 mục × 50 từ.
+Nếu đọc **sau** khi đã cắt theo `CAP_ON_TAP` thì còn 2 lô. Nhưng `correctQDate` là thứ
+quyết định "câu này em trả lời đúng rồi, đừng hỏi lại" — thiếu một mục là em gặp lại câu
+vừa làm đúng. Phải đổi thứ tự giữa `loadReviewBundle` và `loadDueBuckets`, và phải có phép
+thử chứng minh không mục nào của `correctQDate` biến mất.
+
+⚠️ **Đừng chữa hai chỗ này bằng cách nới `chiaLo`.** Trần URL ~8 KB cho khoảng **198 mã**
+với câu đọc lịch sử; con số 100 hiện nay là **cố ý để dư một nửa**. Nới lên 150 chỉ bớt
+được 2 lượt mà ăn hết phần dư — không đáng.
+
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
