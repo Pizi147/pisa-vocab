@@ -1088,8 +1088,17 @@
         // Ô này phải đếm ĐÚNG thứ mà khối "Việc cần xử lý" bên dưới đang liệt kê.
         // Trước đây nó đếm _notis (thông báo chuông — có thể đã bị ẩn vĩnh viễn),
         // nên hiện "0" ngay cạnh khối ghi "21 học sinh cần chú ý" — mâu thuẫn rõ rệt.
-        tile(acTongViec() ? "orange" : "green", acTongViec(), "🎯 Việc cần xử lý",
-             acTongViec() ? "bấm để xem danh sách" : "không có gì tồn", "cuonToiViecCanXuLy()", "ov-noti-tile");
+        // ⚠️ CHƯA TÍNH THÌ PHẢI NÓI LÀ CHƯA TÍNH, KHÔNG ĐƯỢC HIỆN SỐ 0.
+        // Chuông nay chỉ chạy khi PG bấm vào nó (xem cuối file, mục "CHUÔNG KHÔNG
+        // CÒN TỰ CHẠY"). Ô này lấy số từ chuông, nên lúc chưa bấm là CHƯA BIẾT.
+        // Hiện "0 · không có gì tồn" lúc chưa biết là màn hình nói dối đúng chỗ
+        // đắt nhất — PG nhìn thấy "sạch việc" rồi đóng máy đi về.
+        (_chuongDaTai
+          ? tile(acTongViec() ? "orange" : "green", acTongViec(), "🎯 Việc cần xử lý",
+                 acTongViec() ? "bấm để xem danh sách" : "không có gì tồn",
+                 "cuonToiViecCanXuLy()", "ov-noti-tile")
+          : tile("", "—", "🎯 Việc cần xử lý", "bấm 🔔 trên thanh trên để kiểm tra",
+                 "openBell()", "ov-noti-tile"));
 
       // --- thẻ điều hướng ---
       const clsChips = classes0.map(c => {
@@ -1829,7 +1838,7 @@
         .update({ is_retired: true, self_retired: false }).in("id", rows.map(r => r.id));
       if (error) return toast("Không duyệt được: " + error.message, true);
       toast(`Đã duyệt ${rows.length} từ cho ${st ? st.s.display_name : "học sinh"}`);
-      pgStat._loaded = false; loadNotifications();
+      pgStat._loaded = false; lamMoiChuong();
     }
     // ⚠️ ÉP BẬC 1 TRƯỚC KHI ĐÁNH DẤU XONG (PG chốt 08/2026).
     //
@@ -1914,7 +1923,7 @@
       toast(so ? `Đã đánh dấu xong · ${so} từ chưa học được đưa vào lịch ôn ở bậc 1`
                : "Đã đánh dấu bộ này là xong — thôi nhắc nữa");
       pgStat._loaded = false;
-      loadNotifications();
+      lamMoiChuong();
     }
     async function acExtend(asgId) {
       const d = await promptBox({ title: "📅 Dời hạn nộp", label: "Hạn mới", type: "date",
@@ -1925,7 +1934,7 @@
       const { error } = await sb.from("vocab_set_assignments").update({ deadline: d, deadline_done: false }).eq("id", asgId);
       if (error) return toast("Không dời được hạn: " + error.message, true);
       toast("Đã dời hạn sang " + fmtDate(d));
-      loadNotifications();
+      lamMoiChuong();
       return true;
     }
 
@@ -2134,7 +2143,7 @@
       _tdChon.clear();
       bustQueryCache();
       pgStat._loaded = false;
-      await loadNotifications();        // tính lại _tonDong từ dữ liệu mới
+      await lamMoiChuong();             // tính lại _tonDong — chỉ khi chuông đang có số
       const than = document.querySelector("#panel-root .panel-than");
       if (!than) return;                // panel đã bị đóng trong lúc chờ mạng
       if (!_tonDong.tongTu) { dongPanel(); return toast("Đã xử lý hết — không còn từ nào tồn"); }
@@ -2247,6 +2256,9 @@
         t.className = "tile " + (n ? "orange" : "green");
         t.querySelector(".t-val").textContent = n;
         t.querySelector(".t-sub").textContent = n ? "bấm để xem danh sách" : "không có gì tồn";
+        // Lúc chưa tính, ô này bấm vào là MỞ CHUÔNG. Tính xong rồi thì bấm vào là
+        // cuộn xuống danh sách — đổi lại cho khớp với chữ vừa ghi ở trên.
+        t.setAttribute("onclick", "cuonToiViecCanXuLy()");
       }
     }
     // ============================================================
@@ -2349,6 +2361,11 @@
     function toggleBell() {
       document.getElementById("bell-panel").classList.contains("hidden") ? openBell() : closeBell();
     }
+    // Đã tải chuông lần nào trong phiên này chưa. Dùng để: (a) chỉ tải khi PG thật
+    // sự mở chuông ra xem, (b) sau khi PG sửa dữ liệu thì chỉ tính lại NẾU chuông
+    // đang có số — không thì một cú bấm "duyệt" lại kéo cả kho về lần nữa.
+    let _chuongDaTai = false;
+    function lamMoiChuong() { if (_chuongDaTai) loadNotifications(true); }
     function openBell() {
       document.getElementById("bell-panel").classList.remove("hidden");
       // đánh dấu đã xem tất cả mục đang hiện
@@ -2356,8 +2373,9 @@
       _notis.forEach(n => seen[n.key] = n.sig);
       notiSaveStore(NOTI_SEEN, seen);
       document.getElementById("bell-btn").classList.remove("has-new");
-      // PG đã mở chuông ra xem → giờ mới đáng bỏ công quét lịch sử trả lời để
-      // tính mục "hết câu mới". Nếu nhịp hai đã chạy rồi thì đây chỉ là vẽ lại.
+      // ⚠️ CHỈ ĐẾN LÚC NÀY mới đi hỏi kho. PG mở chuông ra xem là lúc duy nhất
+      // đáng bỏ ra 25 lượt đi mạng — chứ không phải mỗi lần mở trang.
+      _chuongDaTai = true;
       loadNotifications(true);
     }
     function closeBell() { document.getElementById("bell-panel").classList.add("hidden"); }
@@ -7450,7 +7468,7 @@
       if (error) return toast("Không duyệt được: " + error.message, true);
       r._srs.is_retired = true; r._srs.self_retired = false;
       toast("Đã duyệt — từ này được miễn học");
-      renderDetail(); pgStat._loaded = false; loadNotifications();
+      renderDetail(); pgStat._loaded = false; lamMoiChuong();
     }
     async function rejectSelfRetire(wordId) {
       const r = cur.rows.find(x => x.id === wordId);
@@ -7462,7 +7480,7 @@
       if (error) return toast("Không lưu được: " + error.message, true);
       r._srs.is_retired = false; r._srs.self_retired = false;
       toast(`Đã đưa "${r.term}" trở lại danh sách phải học`);
-      renderDetail(); pgStat._loaded = false; loadNotifications();
+      renderDetail(); pgStat._loaded = false; lamMoiChuong();
     }
 
     // ============================================================
@@ -8055,16 +8073,24 @@
     applyHash();
     veChipVuaXem();
 
-    // Chuông KHÔNG chạy cùng lúc với màn hình đầu tiên nữa. Trình duyệt chỉ mở
-    // được vài kết nối song song tới máy chủ; trước đây chuông và Tổng quan cùng
-    // xuất phát nên giành nhau, và Tổng quan — thứ PG thật sự đang nhìn — phải
-    // chờ. Giờ đợi lúc rảnh mới tải, rồi mới tới nhịp hai nặng nhất.
-    const khiRanh = window.requestIdleCallback
-      ? window.requestIdleCallback.bind(window)
-      : (f => setTimeout(f, 1500));      // Safari cũ chưa có requestIdleCallback
-    khiRanh(() => {
-      loadNotifications().then(() => khiRanh(() => loadNotifications(true), { timeout: 10000 }));
-    }, { timeout: 3000 });
+    // ============================================================
+    // ⚠️ CHUÔNG KHÔNG CÒN TỰ CHẠY. ĐÂY LÀ CHỖ SỬA LỚN NHẤT CỦA ĐỢT 27/08/2026.
+    // ============================================================
+    // PG nghi đúng: "từ lúc có chuông tự báo là mọi thứ chậm phát điên."
+    //
+    // Đo được: MỘT lần chuông chạy tốn 25–29 lượt đi mạng — nhiều hơn bất kỳ tab
+    // nào. Và trước đây nó chạy HAI nhịp, TỰ ĐỘNG, MỖI LẦN mở trang quản trị. Cộng
+    // với tab đang xem là hơn 40 lượt, mà mỗi lượt còn kéo theo một vòng xin phép
+    // CORS nữa — đúng bằng con số 204 requests trong ảnh PG chụp.
+    //
+    // Vì sao nó đắt đến thế: chuông đọc gần như CẢ KHO về trình duyệt — toàn bộ
+    // bảng questions, toàn bộ word_senses, toàn bộ vocab_words, và mọi lượt trả
+    // lời ĐÚNG từ ngày đầu tiên (không có mốc thời gian nào) — chỉ để đếm ra vài
+    // dòng cảnh báo.
+    //
+    // ⚠️ ĐỪNG GỌI LẠI Ở ĐÂY. Muốn chuông có số ngay lúc mở trang thì phải chuyển
+    // phần đếm xuống kho bằng một hàm SQL, KHÔNG phải kéo cả kho lên trình duyệt.
+    // Có phép thử canh chuyện này (tìm "chuông KHÔNG được tự chạy" trong kiem-thu.js).
   </script>
 </body>
 </html>

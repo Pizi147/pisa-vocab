@@ -2298,6 +2298,144 @@ PG luôn mở nó **sau** Tổng quan nên dùng lại bộ nhớ đệm 25 giâ
 đi mạng với dữ liệu cỡ thật**, không phải số câu truy vấn trên kho giả.
 
 ---
+### 6a-3quindetricies. PG GỌI ĐÚNG TÊN: PR #57 — ĐỌC THEO LÔ NỐI ĐUÔI NHAU
+
+⚠️ **Đây là gốc rễ thật.** Mục 3quattuordetricies ở trên chữa được một phần (số lượt đi
+mạng), nhưng vẫn chưa chạm tới chỗ đau. Chỗ đau là **thứ tự** các lượt ấy.
+
+PG nói hai câu, và cả hai đều đúng:
+
+> *"hình như là sau PR#57"* — đúng. Commit `a3d2484` (21/08) sinh ra `docTheoLo`, vào
+> nhánh chính qua **PR #57, trộn ngày 24/08** — đúng bản deploy PG bảo là chậm.
+>
+> *"cả sáng nay vẫn rất bình thường"* — cũng đúng: nó **nặng dần theo số từ của em**,
+> nên có ngưỡng, và hôm nay thì vượt ngưỡng.
+
+**Code trông rất hiền:**
+
+```js
+for (const lo of chiaLo(ids)) {
+  const kq = await fetchAllCo(() => build(lo));   // ⚠️ lô sau ĐỢI lô trước
+  ...
+}
+```
+
+Một em có 1.200 từ là **12 lô**. Mỗi lô một vòng đi-về, cộng thêm một vòng xin phép
+CORS nữa, **nối đuôi nhau**. Đo lại: mở một bộ 1.200 từ tốn **38 lượt, sâu 12 nhịp chờ**
+(12 lô × 3 bảng: srs_states, question_attempts, flashcard_marks).
+
+**Dấu hiệu trong ảnh PG chụp — học đọc cho quen, vì nó rất đặc trưng:**
+
+| Con số | Nghĩa |
+|---|---|
+| `262 requests · Finish: 6.7 min` | ≈ **một lượt mỗi 1,5 giây, đều đặn** → đang XẾP HÀNG |
+| `DOMContentLoaded: 453 ms` | trang vẽ xong tức thì → **không phải Netlify, không phải file nặng** |
+| hai lượt hiện **5,5 phút** | chúng đứng CUỐI hàng, không phải chúng nặng |
+| `Preflight` mất 3,5 giây | preflight **không đụng vào kho** → không phải truy vấn nặng |
+
+⚠️ **Nhìn cột "Time" mà kết luận truy vấn nặng là sai.** Cột ấy tính cả thời gian NẰM
+CHỜ. Muốn biết truy vấn có nặng không thì nhìn dòng `Preflight`: nó không hỏi kho câu
+nào cả, nên nó lâu bao nhiêu thì đó chính là thời gian xếp hàng.
+
+**Đã sửa:** `docTheoLo` và hai vòng đọc theo lô khác trong `engine3.js` (`napCauHoiChoTu`,
+phần đọc lượt theo phiên) chuyển sang `runPooled(..., 6)` — 12 nhịp chờ còn **2**.
+
+⚠️ **Vòng lặp GHI vẫn để nối đuôi** (bulk assign, bulk publish, dời hạn hàng loạt): ghi
+song song dễ giẫm khoá của nhau, mà chúng cũng không nằm trên đường mở trang.
+
+⚠️ **Và chuông bị chặn hẳn.** PG cũng nghi đúng chỗ này: đo được **25–29 lượt cho MỘT
+lần chuông chạy** — nhiều hơn bất kỳ tab nào, vì nó kéo gần như cả kho về trình duyệt
+(toàn bộ `questions`, `word_senses`, `vocab_words`, và mọi lượt trả lời ĐÚNG từ ngày đầu
+tiên, không có mốc thời gian nào). Trước đây nó chạy **hai nhịp, tự động, mỗi lần mở
+trang quản trị**. Nay chỉ chạy khi PG **bấm vào chuông**. Ô "Việc cần xử lý" ở Tổng quan
+hiện **"—"** cho tới lúc đó — chưa tính thì phải nói là chưa tính, không được hiện số 0.
+
+**Bài học cho người sau:** `for (... of chiaLo(...)) await ...` là một cái bẫy. Nó đọc
+xuôi tai, không có gì "sai", và mọi phép thử đều xanh vì kho giả chỉ có vài dòng nên
+chỉ sinh ĐÚNG MỘT lô. Có phép thử canh rồi — tìm *"ĐỌC theo lô phải chạy SONG SONG"*.
+
+---
+### 6a-3sexdetricies. MỐC 2 GIÂY, VÀ VÌ SAO ĐẾM SỐ LƯỢT LÀ ĐO SAI
+
+PG chốt 27/08/2026: *"tốc độ web tất cả các thao tác phải nhanh chóng, dưới khoảng
+2s mỗi thao tác."*
+
+⚠️ **Đếm số lượt đi mạng KHÔNG đủ** — đây là bài học đắt nhất của cả đợt. Bốn mươi
+lượt chạy **song song** thì nhanh hơn hẳn mười lượt **nối đuôi nhau**. Thứ PG phải
+ngồi chờ là **ĐỘ SÂU của chuỗi chờ**, không phải tổng số lượt.
+
+Quy đổi để dễ nhớ: mỗi lượt thật từ VN sang Supabase mất khoảng **250ms** (một vòng
+xin phép CORS + một vòng lấy dữ liệu), nên **2 giây ≈ 8 nhịp chờ**.
+
+**Đo được sau đợt sửa** (kho đã chạy V21, độ trễ giả 25ms/lượt):
+
+| Thao tác | nhịp chờ | ≈ giây thật |
+|---|---|---|
+| Tổng quan | 4,7 | 1,2s |
+| Lớp & Học sinh | 5,1 | 1,3s |
+| Bộ từ vựng | 4,8 | 1,2s |
+| Tiến độ | 2,4 | 0,6s |
+| Trang chủ của em | 5,6 | 1,4s |
+| Ôn tập | 2,3 | 0,6s |
+| Mở một bộ | 1,2 | 0,3s |
+
+**Chỗ sửa thứ ba của đợt này: lệnh ghi xoá SẠCH bộ nhớ đệm.**
+
+Trang chủ của em **ghi hai lần vào `study_sessions`** ngay trong lúc đang mở. Mỗi
+lệnh ghi gọi `bustQueryCache()` + `xoaCacheBoThay()` xoá **toàn bộ** đệm, nên mọi
+thứ đọc sau đó phải hỏi lại kho — cùng một bảng bị hỏi tới **ba lần** trong một lần
+mở trang. Đó là 46 lượt, 2,3 giây.
+
+Nhưng ghi vào `study_sessions` thì danh sách bộ từ, kho từ, câu hỏi... **không đổi
+một chữ nào**. Nay mỗi mục trong đệm nhớ luôn **nó đọc bảng nào**
+(`soiBangTrongKhiDoc`), và lệnh ghi chỉ xoá những mục có đụng tới bảng vừa ghi.
+
+⚠️ **An toàn vẫn là mặc định:** gọi `bustQueryCache()` không kèm tên bảng thì vẫn
+xoá sạch như cũ, và mục nào **không biết** mình đọc bảng gì (`nhoTam` nhận một hàm
+bất kỳ, không soi được) cũng **luôn** bị xoá. Thà đọc lại thừa còn hơn hiện số cũ
+sau khi vừa sửa dữ liệu.
+
+**Hai phép thử bù cho nhau, đừng bỏ cái nào:**
+
+| Phép thử | Bắt được gì | Không bắt được gì |
+|---|---|---|
+| *"ĐỌC theo lô phải chạy SONG SONG"* (soi mã nguồn) | vòng lặp `chiaLo` có `await` đọc bên trong | độ sâu của cả màn hình |
+| *"mốc 2 giây"* (bấm giờ thật) | một lệnh ghi làm mọi thứ phải đọc lại | ca nhiều lô — kho giả không dựng lại được |
+
+⚠️ Đã thử bẻ `docTheoLo` về nối đuôi nhau: mục *"mốc 2 giây"* **vẫn xanh**. Ghi ra
+đây để người sau đừng tin nó quá mức.
+
+---
+### 6a-3septendetricies. THỨ TỰ ÔN LÀ LỜI KHUYÊN, KHÔNG PHẢI CỬA KHOÁ (PG chốt 27/08/2026)
+
+PG báo: *"học sinh bấm vào ôn tập hôm nay thì bị chặn cứng, bắt phải hoàn thành quá hạn
+1/2 ngày trước. Có thể báo và hướng học sinh sang đó, nhưng vẫn để cho học sinh option
+được vào làm phần ôn tập hôm nay luôn nếu học sinh muốn."*
+
+Màn hình cũ là **ngõ cụt**: chỉ có "làm mục kia" và "quay ra". Em muốn học phần hôm nay
+thì không có đường nào.
+
+**Nay:** vẫn khuyên làm mục quá hạn trước (nút xanh, nổi bật, kèm số từ đang nợ), nhưng
+có thêm nút *"Vẫn làm … trước"*. Bấm nút đó thì `moMucOn(k, true)` →
+`startReviewBucket(..., boQuaThuTu = true)` → engine cho đi tiếp.
+
+⚠️ **Ba điều KHÔNG đổi, và đừng nới thêm:**
+
+| Vẫn giữ | Vì sao |
+|---|---|
+| `coTheBatDauBucket` vẫn trả `duoc: false` | nó chỉ trả lời "thứ tự đã đủ chưa". Việc *có cho đi tiếp không* là của `_taoPhienOn`. Giữ hàm thuần một câu hỏi thì gợi ý ngoài giao diện và chốt chặn trong engine dùng chung đúng một luật. |
+| Mặc định `boQuaThuTu = false` | không chỗ nào được bỏ qua thứ tự **lặng lẽ**. Phải là em bấm nút. |
+| `xongFlowBatBuoc` vẫn soi **cả ba** mục | em chỉ được chọn THỨ TỰ, **không được bớt việc**. Làm mục hôm nay trước mà mục quá hạn còn nợ thì hôm nay **chưa** tính là học đủ, chuỗi ngày học chưa cộng. |
+
+⚠️ Điều thứ ba là chỗ nguy hiểm nhất. Cho em chọn thứ tự là đúng; nhưng nếu vì thế mà
+chuỗi ngày học tính "đã xong" trong khi mục quá hạn còn nguyên thì em **mất bài mà vẫn
+được khen** — tệ hơn hẳn cái chặn cứng ban đầu. Có phép thử riêng canh đúng chuyện này
+(*"làm hôm nay trước KHÔNG được tính là xong phần bắt buộc"*), đã bẻ code để chắc nó đỏ.
+
+Màn hình cũng **nói thẳng cái giá**, không giấu: *"mục quá hạn vẫn còn đó, và hôm nay chỉ
+tính là học đủ khi em làm xong cả hai."*
+
+---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
 ```

@@ -210,14 +210,29 @@ function chiaLo(ids, coLo = 100) {
 // Chuyện thật cần tránh: bộ 250 từ, em mở ra học. Truy vấn tiến độ nhồi cả 250
 // mã vào URL → máy chủ từ chối → mảng rỗng → web tưởng em CHƯA HỌC TỪ NÀO, dạy
 // lại từ đầu và ghi đè bậc 4 của em thành bậc 0.
+// ⚠️ CÁC LÔ CHẠY SONG SONG, KHÔNG NỐI ĐUÔI NHAU.
+//
+// ĐÂY LÀ CHỖ LÀM WEB CHẬM NHẤT, và nó ẩn kỹ vì nhìn code thì rất hiền.
+// Bản cũ viết `for (const lo of chiaLo(ids)) await ...` — lô thứ hai chỉ xuất
+// phát sau khi lô thứ nhất đã về. Một em có 1.200 từ là 12 lô, mỗi lô một vòng
+// đi-về (cộng thêm một vòng xin phép CORS nữa), nối đuôi nhau.
+//
+// Ảnh PG chụp 27/08/2026 đúng dấu hiệu ấy: 262 lượt gọi, kết thúc sau 6,7 PHÚT
+// — tức khoảng MỘT lượt mỗi 1,5 giây, đều đặn. Không có truy vấn nào nặng cả;
+// chúng chỉ đang XẾP HÀNG. Và hai lượt cuối hàng hiện 5,5 phút.
+//
+// Chạy song song có giới hạn 6: đủ nhanh mà không dội một lúc hàng chục truy vấn
+// vào máy chủ (dội quá tay thì chính máy chủ thành chỗ nghẽn, xem runPooled).
+//
+// ⚠️ VẪN GIỮ NGUYÊN LUẬT "MỘT LÔ HỎNG LÀ HỎNG CẢ": Promise.all trong runPooled
+// ném ngay khi một lô hỏng, nên không có chuyện trả về phần đã lấy như thể đã đủ.
 async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu") {
-  const ra = [];
-  for (const lo of chiaLo(ids)) {
+  const phan = await runPooled(chiaLo(ids), async lo => {
     const kq = await fetchAllCo(() => build(lo));
     if (!kq.complete) throw new Error(mo + ": " + (kq.error || "chưa rõ nguyên nhân"));
-    ra.push(...kq.rows);
-  }
-  return ra;
+    return kq.rows;
+  }, 6);
+  return phan.flat();
 }
 
 // ============================================================
@@ -266,11 +281,42 @@ function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
   // dù đã đổi sang lối lật trang bằng mốc, mỗi lượt vẫn chỉ lấy được 1000 dòng —
   // 12.000 dòng srs_states là 13 lượt xếp hàng nối đuôi. Đây là các câu đọc NẶNG
   // NHẤT cả trang thầy/cô, nên chính chỗ ghim cứng này là chỗ đau nhất.
-  const p = fetchAllStrict(build, null, khoa).catch(e => { _qCache.delete(key); throw e; });
-  _qCache.set(key, { t: Date.now(), p });
+  const { p: p0, bang } = soiBangTrongKhiDoc(() => fetchAllStrict(build, null, khoa));
+  const p = p0.catch(e => { _qCache.delete(key); throw e; });
+  _qCache.set(key, { t: Date.now(), p, bang });
   return p;
 }
-function bustQueryCache() { _qCache.clear(); }
+// ============================================================
+// XOÁ ĐÚNG THỨ VỪA CŨ ĐI, KHÔNG XOÁ SẠCH
+// ============================================================
+// ⚠️ Đo được 27/08/2026: trang chủ của em GHI hai lần vào study_sessions ngay
+// trong lúc đang mở. Bản cũ mỗi lệnh ghi xoá SẠCH bộ đệm, nên mọi thứ đọc sau đó
+// phải hỏi lại kho — cùng một bảng bị hỏi tới BA lần trong một lần mở trang.
+//
+// Nay mỗi mục trong đệm nhớ luôn NÓ ĐỌC BẢNG NÀO (xem bangCuaTruyVan), và lệnh
+// ghi chỉ xoá những mục có đụng tới bảng vừa ghi.
+//
+// ⚠️ AN TOÀN LÀ MẶC ĐỊNH: gọi bustQueryCache() KHÔNG kèm tên bảng thì vẫn xoá
+// sạch như cũ, và mục nào KHÔNG biết mình đọc bảng gì (nhoTam nhận một hàm bất
+// kỳ, không soi được) cũng luôn bị xoá. Thà đọc lại thừa còn hơn hiện số cũ sau
+// khi vừa sửa dữ liệu — đó là lỗi mà cả dự án này sợ nhất.
+function bustQueryCache(bang) {
+  if (!bang) { _qCache.clear(); return; }
+  for (const [k, v] of _qCache) {
+    if (!v.bang || v.bang.includes(bang)) _qCache.delete(k);
+  }
+}
+// Ghi nhận "câu này đọc bảng nào" NGAY TRONG LÚC ĐỌC THẬT — không chạy thử thêm
+// một lần nào. fetchAllCo gọi build() ngay lập tức (trước cái await đầu tiên), nên
+// mở sổ ghi trước rồi đóng ngay sau là bắt được đúng bảng của chính lượt đọc này.
+// ⚠️ Không dùng cách "chạy thử build()": nó dựng thừa một câu truy vấn nữa, và
+// những chỗ gọi cần tham số (build(lo)) sẽ nổ.
+function soiBangTrongKhiDoc(chay) {
+  const ra = new Set();
+  _dangSoiBang = ra;
+  try { return { p: chay(), bang: ra.size ? [...ra] : null }; }
+  finally { _dangSoiBang = null; }
+}
 // Nhớ tạm kết quả của MỘT việc đọc bất kỳ (không chỉ một câu truy vấn đơn).
 //
 // ⚠️ Nhớ cả LỜI HỨA đang chạy dở, không chỉ nhớ kết quả: hai màn hình cùng hỏi một
@@ -2883,13 +2929,14 @@ async function napCauHoiChoTu(words) {
   // Hai chuyện này trước đây ra cùng một kết quả: mảng rỗng. Hậu quả: mạng chập
   // chờn một nhịp là CẢ BUỔI ÔN lặng lẽ chuyển sang câu tự sinh, dù PG đã soạn
   // sẵn hàng trăm câu. Em học một buổi khác hẳn ý PG mà không ai biết.
-  const qs = [];
-  for (const lo of chiaLo(ids)) {
+  // Các lô chạy SONG SONG — xem chú thích dài ở docTheoLo. Nối đuôi nhau ở đây là
+  // em ngồi chờ đúng lúc bấm "Làm bài", tức là chỗ khó chịu nhất.
+  const qs = (await runPooled(chiaLo(ids), async lo => {
     const kq = await fetchAllCo(() => sb.from("questions")
       .select("*").in("word_id", lo).eq("is_active", true).order("id"));
     if (!kq.complete) throw new Error("Không tải được kho câu hỏi: " + (kq.error || "chưa rõ"));
-    qs.push(...kq.rows);
-  }
+    return kq.rows;
+  }, 6)).flat();
   const theoTu = {};
   (qs || []).forEach(q => (theoTu[q.word_id] = theoTu[q.word_id] || []).push(q));
   words.forEach(w => { w.questions = theoTu[w.id] || []; });
@@ -3374,12 +3421,11 @@ async function reviewBucketStatus(studentId) {
     // bắt em làm thêm một lượt nữa cho một từ em đã nhớ.
     const ids = modeCoLuotXong.flatMap(m => doneIds[m] || []);
     // strict: danh sách "từ còn sai" quyết định em có phải làm lượt tiếp hay không
-    const atts = [];
-    for (const lo of chiaLo(ids)) {
-      atts.push(...await fetchAllStrict(() => sb.from("question_attempts")
+    // Song song, không nối đuôi — xem chú thích ở docTheoLo.
+    const atts = (await runPooled(chiaLo(ids), lo =>
+      fetchAllStrict(() => sb.from("question_attempts")
         .select("session_id,word_id,result,answered_at").in("session_id", lo)
-        .order("answered_at", { ascending: true }).order("id")));
-    }
+        .order("answered_at", { ascending: true }).order("id")), 6)).flat();
     const modeOf = {}; modeCoLuotXong.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
     const chotDuoc = new Set(modeChotDuoc);
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
@@ -3415,15 +3461,17 @@ const BUCKET_META = {
 // "đã xong 1 lượt" rồi cùng tạo lượt 2 → hai phiên trùng, và lượt 3 của em biến
 // mất. Lượt bấm sau dùng chung KẾT QUẢ của lượt bấm trước.
 const _dangTaoPhienOn = new Map();
-async function startReviewBucket(student, bucketKey, buckets) {
+// boQuaThuTu = em đã đọc lời khuyên và CHỦ ĐỘNG chọn làm mục này trước.
+// ⚠️ Mặc định false: không chỗ nào được bỏ qua thứ tự một cách lặng lẽ.
+async function startReviewBucket(student, bucketKey, buckets, boQuaThuTu = false) {
   const khoa = student.id + "|" + bucketKey;
   if (_dangTaoPhienOn.has(khoa)) return _dangTaoPhienOn.get(khoa);
-  const p = _taoPhienOn(student, bucketKey, buckets)
+  const p = _taoPhienOn(student, bucketKey, buckets, boQuaThuTu)
     .finally(() => _dangTaoPhienOn.delete(khoa));
   _dangTaoPhienOn.set(khoa, p);
   return p;
 }
-async function _taoPhienOn(student, bucketKey, buckets) {
+async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   const status = await reviewBucketStatus(student.id);
   // Đang làm dở thì cho làm tiếp, kể cả khi thứ tự đã đổi — bài dở phải được làm
   // nốt chứ không bỏ giữa chừng.
@@ -3432,8 +3480,23 @@ async function _taoPhienOn(student, bucketKey, buckets) {
   // ⚠️ TỰ KIỂM TRA THỨ TỰ ở đây, không tin vào nút bên ngoài. Nút chỉ là gợi ý;
   // gọi thẳng hàm này từ cửa sổ Console hoặc mở bằng đường dẫn khác là vượt mặt
   // được hết. Chặn ở tầng engine thì mọi lối vào đều đi qua cùng một luật.
+  // ============================================================
+  // THỨ TỰ LÀ LỜI KHUYÊN, KHÔNG PHẢI CỬA KHOÁ (PG chốt 27/08/2026)
+  // ============================================================
+  // ⚠️ Trước đây đây là NGÕ CỤT: em bấm "Ôn tập hôm nay" mà còn mục quá hạn là bị
+  // chặn cứng, chỉ còn hai đường "làm mục kia" hoặc "quay ra". PG báo đúng: nên
+  // KHUYÊN và CHỈ ĐƯỜNG sang mục quá hạn, nhưng em vẫn phải được quyền chọn làm
+  // mục hôm nay nếu em muốn.
+  //
+  // Nên chỗ này vẫn tính ra "đang bị vướng mục nào", nhưng chỉ dừng lại khi em
+  // CHƯA nói gì. Em bấm nút "Vẫn làm mục này" thì boQuaThuTu = true và đi tiếp.
+  //
+  // ⚠️ VÀ NÓ KHÔNG NỚI LỎNG LUẬT CHUỖI NGÀY HỌC: xongFlowBatBuoc vẫn soi CẢ BA mục,
+  // nên làm mục hôm nay trước KHÔNG làm em "xong phần bắt buộc" khi mục quá hạn còn
+  // nợ. Em chỉ được chọn THỨ TỰ, không được bớt việc.
   const cho = coTheBatDauBucket(bucketKey, buckets, status);
-  if (!cho.duoc) return { blocked: true, chan: cho.chan, lyDo: cho.lyDo };
+  if (!cho.duoc && !boQuaThuTu)
+    return { blocked: true, chan: cho.chan, lyDo: cho.lyDo };
 
   // ⚠️ "TỪ CHƯA HỀ ĐƯỢC HỎI" — durable, không suy từ cờ thiếu nội dung.
   //
@@ -3948,6 +4011,12 @@ function xongToanBoReviewFlow(bk, status) {
 //
 // ⚠️ Phải hỏi ở TẦNG ENGINE, không chỉ ẩn nút ngoài giao diện. Nút chỉ là gợi ý;
 // gọi thẳng hàm từ cửa sổ Console hoặc mở bằng đường dẫn khác là vượt mặt được hết.
+//
+// ⚠️ HÀM NÀY CHỈ TRẢ LỜI "THỨ TỰ ĐÃ ĐỦ CHƯA", KHÔNG QUYẾT ĐỊNH CHẶN HAY KHÔNG.
+// PG chốt 27/08/2026: em vẫn được phép chọn làm mục hôm nay trước, miễn là web nói
+// rõ nên làm mục quá hạn trước. Việc "có cho đi tiếp không" là của _taoPhienOn (nó
+// nhận thêm tuỳ chọn boQuaThuTu). Giữ hàm này thuần một câu hỏi thì cả hai chỗ —
+// gợi ý ngoài giao diện và chốt chặn trong engine — dùng chung đúng một luật.
 function coTheBatDauBucket(k, bk, status) {
   const phaiXongTruoc = { od2: [], od1: ["od2"], today: ["od2", "od1"] }[k] || [];
   const chan = phaiXongTruoc.find(t => (bk[t] || []).length && !xongBatBuoc(t, bk, status));
