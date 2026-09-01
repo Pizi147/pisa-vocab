@@ -514,9 +514,24 @@ const MOC_CAU_CO_HOC = 10;
 // Chỗ BẢO VỆ em vì ngày rảnh nằm ở CHUỖI NGÀY HỌC, không phải ở đây — xem
 // datChuoi() trong chartKpis: chuỗi vẫn cộng cho ngày rảnh, không bị đứt.
 // Hai con số, hai câu hỏi khác nhau.
-function laNgayCoHoc(soCau) {
-  return (soCau || 0) >= MOC_CAU_CO_HOC;
+// ⚠️ MỘT NGOẠI LỆ DUY NHẤT, VÀ PHẢI ĐƯỢC NÓI RA (PG chốt 02/09/2026).
+// Hôm đó kho KHÔNG có từ nào cần ôn, em vẫn vào web, VÀ em đang có ít nhất
+// MOC_TU_DANG_HOC_RANH từ đang học → tính là ngày có học dù em không trả lời câu
+// nào. Lý do PG đưa ra: em đã có một lượng bài thật sự rồi mà web không giao gì
+// thì bắt em chịu mất "ngày học" là bất công.
+//
+// ⚠️ Ngưỡng 20 từ là chỗ CHẶN em mới và em bỏ học: một em chưa học từ nào cũng
+// được ghi "ngày rảnh" y như em chăm — nếu không có ngưỡng thì em chỉ cần mở web
+// mỗi ngày là 7/7 ngày có học mà không hề làm gì.
+//
+// ⚠️ Chỗ nào KHÔNG BIẾT hôm đó có phải ngày rảnh không thì đừng đoán: bỏ trống
+// tham số thứ hai, và luật quay về đúng mốc 10 câu như cũ. Đếm hụt vài ngày là
+// sai về phía AN TOÀN (không khoe em có học khi em không học); đoán bừa thì sai
+// về phía nguy hiểm.
+function laNgayCoHoc(soCau, ngayRanhDuTu) {
+  return (soCau || 0) >= MOC_CAU_CO_HOC || ngayRanhDuTu === true;
 }
+const MOC_TU_DANG_HOC_RANH = 20;
 
 // ============================================================
 // SRS: cập nhật bậc từ "kết quả đầu ngày"
@@ -4088,6 +4103,59 @@ async function demTuMoiTuanNay(studentId) {
 }
 
 // ============================================================
+// NÚT "ƯU TIÊN" — EM TỰ KÉO MỘT TỪ VÀO BUỔI ÔN HÔM NAY  (PG chốt 02/09/2026)
+// ============================================================
+// Em đang đọc danh sách từ, gặp một từ thấy mình chưa chắc, mà lịch hẹn còn 7 ngày
+// nữa. Trước đây không có cách nào học nó sớm hơn ngoài việc chờ.
+//
+// LUẬT, đúng như PG mô tả:
+//   • Đặt hạn ôn về HÔM NAY → từ rơi vào mục "Ôn hôm nay" theo đúng đường cũ.
+//   • Mục "Ôn hôm nay" đã đủ 50 từ (CAP_ON_TAP) thì nó nằm ở danh sách CHỜ và tự
+//     vào buổi gần nhất còn chỗ. Chuyện đó KHÔNG cần code gì thêm — phần vượt trần
+//     vốn đã rơi vào `hoanLai` và tự nổi lên buổi sau (xem loadDueBuckets).
+//   • Từ CHƯA HỌC thì cho lên bậc 1 và coi như đã học.
+//
+// ⚠️ KHÔNG viết luật xếp mục ở đây. Chỗ này chỉ đổi NGÀY HẸN rồi để nguyên cho
+// bucketOf/catHaiNhom quyết định — thêm một đường riêng đưa từ vào mục là dựng ra
+// luật thứ hai cho cùng một câu hỏi, đúng lớp lỗi dự án này đã đi gộp bỏ nhiều lần.
+//
+// ⚠️ CÁI GIÁ, PG ĐÃ BIẾT VÀ CHẤP NHẬN: bấm ưu tiên rồi KHÔNG làm thì hôm sau từ ấy
+// thành "quá hạn" và cộng vào số "từ quá hạn/em" mà thầy/cô nhìn. Đó là hệ quả tự
+// nhiên của việc đặt hạn về hôm nay, giống hệt mọi từ đến hạn khác.
+//
+// ⚠️ BA TRƯỜNG HỢP PHẢI TỪ CHỐI, và phải nói rõ vì sao — nút bấm không ăn mà không
+// giải thích là em bấm mãi rồi nghĩ web hỏng:
+//   • từ đã được cho nghỉ hẳn (is_retired) — em đã xin thôi học từ này;
+//   • từ đã qua kiểm tra cuối bậc 5 — nó không còn nằm trong lịch ôn nào nữa;
+//   • từ vốn đã đến hạn rồi — ưu tiên thêm không đổi gì cả.
+async function uuTienOnTu(studentId, wordId, st) {
+  if (!studentId || !wordId) return { error: "Thiếu thông tin từ cần ưu tiên." };
+  if (laDaRetire(st)) return { error: "Từ này đã được cho nghỉ. Bấm ↩ Học lại trước đã nhé." };
+  if (daHoanTatBac5(st)) return { error: "Từ này em đã thuộc hẳn rồi — không cần ôn nữa." };
+  if (denHanRoi(st)) return { error: "Từ này đã nằm trong phần ôn của em rồi." };
+
+  const sua = { next_review_date: todayStr() };
+  // Từ chưa học bao giờ: lên bậc 1 và coi như đã học, đúng lời PG.
+  // ⚠️ Chỉ đặt bậc khi đang là 0/rỗng. Đặt cứng stage = 1 cho MỌI từ là tụt bậc
+  // một từ em đã lên tới bậc 4 — mất công học của em vì một cú bấm nút.
+  const moi = !st || !st.stage || st.stage < 1;
+  if (moi) sua.stage = 1;
+
+  // Dùng lại đúng đường ghi srs_states như mọi nơi khác: có dòng thì sửa, chưa có
+  // thì thêm. sb.from(...) nên hàm bọc ở common.js tự xoá đệm sau khi ghi.
+  const { data: co, error: eDoc } = await sb.from("srs_states").select("id")
+    .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
+  if (eDoc) return { error: eDoc.message };
+  const { error } = co
+    ? await sb.from("srs_states").update(sua).eq("id", co.id)
+    : await sb.from("srs_states").insert({ student_id: studentId, word_id: wordId, ...sua });
+  if (error) return { error: error.message };
+  // Gói từ của em đang nằm trong đệm — không xoá thì danh sách vẫn hiện lịch cũ.
+  xoaGoiCuaEm(studentId);
+  return { ok: true, moi };
+}
+
+// ============================================================
 // NGÀY RẢNH — vào web mà hôm đó không có từ nào cần ôn (PG chốt 08/2026)
 // ============================================================
 // Em chăm và ít từ thì có ngày lịch ôn trống trơn. Chỉ đếm theo bảng trả lời thì
@@ -5178,7 +5246,10 @@ async function drawActivity(elId, key) {
       actEmpty("📊", st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);
     return;
   }
-  el.innerHTML = actPills(elId, key) + chartBlock(ser, { rangeLabel: r.label });
+  // ⚠️ PHẢI CHUYỂN TIẾP CẢ st.opts. Bản cũ chỉ đưa rangeLabel, nên mọi tuỳ chọn
+  // truyền vào mountActivity (số từ đang học, ô chỉ số thêm của thầy/cô) rơi mất
+  // trên đường và các ô chỉ số vẽ ra thiếu — im lặng, không báo lỗi gì.
+  el.innerHTML = actPills(elId, key) + chartBlock(ser, { ...st.opts, rangeLabel: r.label });
 }
 function actEmpty(ico, msg) {
   return `<div class="empty"><span class="e-ico">${ico}</span>${msg}</div>`;
@@ -5208,39 +5279,64 @@ function chartKpis(series, opts = {}) {
   //
   // ⚠️ Ngày rảnh vẫn tính cho CẢ HAI: web không giao việc thì không phải lỗi của em.
   // ⚠️ KHÔNG truyền ngày rảnh vào đây: ngày rảnh được lo ở datChuoi bên dưới.
-  const coHoc = i => laNgayCoHoc(series.count[i]);
+  // NGOẠI LỆ NGÀY RẢNH — chỉ áp khi biết CHẮC hai điều (xem laNgayCoHoc):
+  //   • hôm đó là ngày rảnh thật (series.ranh[i], đọc từ dấu 'visit' dưới kho), và
+  //   • em đang có đủ MOC_TU_DANG_HOC_RANH từ đang học.
+  //
+  // ⚠️ SỐ TỪ ĐANG HỌC LÀ SỐ CỦA HÔM NAY, không phải của từng ngày trong quá khứ —
+  // kho chỉ giữ bậc HIỆN TẠI của mỗi từ, không giữ lịch sử bậc theo ngày. Nói
+  // thẳng ra đây để không ai tưởng con số này chính xác theo từng ngày. Sai lệch
+  // chỉ theo một chiều và chiều đó vô hại: số từ đang học chỉ tăng dần, nên cùng
+  // lắm là vài ngày rảnh CŨ được tính rộng tay. Muốn chính xác từng ngày thì phải
+  // ghi thêm con số ấy vào dòng 'visit' lúc tạo — một file SQL mới, chưa đáng.
+  //
+  // ⚠️ Xem CẢ LỚP thì không đọc ngày rảnh (ranh rỗng), nên ngoại lệ tự tắt — đúng:
+  // mỗi em một lịch, gộp lại thì "ngày rảnh của lớp" không có nghĩa gì.
+  const duTuDangHoc = (opts.tuDangHoc || 0) >= MOC_TU_DANG_HOC_RANH;
+  const ngayRanh = i => !!series.ranh?.[i];
+  const coHoc = i => laNgayCoHoc(series.count[i], duTuDangHoc && ngayRanh(i));
   const activeDays = series.days.filter((_, i) => coHoc(i)).length;
   const acc = total ? Math.round(corr / total * 100) : 0;
   const avg = activeDays ? Math.round(total / activeDays) : 0;
-  // ⚠️ Xem CẢ LỚP thì không đọc được dấu flow (series.flow = null). Lúc đó phải ghi
-  // "—" chứ TUYỆT ĐỐI không vẽ số 0: 0 nghĩa là "cả lớp đứt chuỗi hết", còn "—"
-  // nghĩa là "chỗ này không biết". Hai chuyện khác hẳn nhau.
+  // ⚠️ Xem CẢ LỚP thì không đọc được dấu flow (series.flow = null). Trước đây chỗ
+  // này vẽ ô "Đạt chuỗi" với dấu "—", chiếm một ô để nói "tôi không biết". PG chốt
+  // 02/09/2026: bỏ hẳn ô ấy khi xem cả lớp, nhường chỗ cho số thầy/cô dùng được.
   const bietChuoi = Array.isArray(series.flow);
   const datChuoi = i => !!(series.flow?.[i] || series.ranh?.[i]);
   // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
   let streak = 0;
   if (bietChuoi)
     for (let i = n - 1; i >= 0; i--) { if (datChuoi(i)) streak++; else if (i === n - 1) continue; else break; }
-  // xu hướng: nửa kỳ sau so với nửa kỳ trước
-  const h = Math.floor(n / 2);
-  const p1 = _sum(series.count.slice(0, h)), p2 = _sum(series.count.slice(h));
-  const noData = p1 === 0 && p2 === 0;
-  const dPct = p1 ? Math.round((p2 - p1) / p1 * 100) : (p2 ? 100 : 0);
-  const trendTxt = noData ? "—" : (dPct >= 0 ? "▲ +" : "▼ ") + dPct + "%";
-  const trendCls = noData ? "" : dPct >= 10 ? " up" : dPct <= -10 ? " down" : "";
   const accCls = acc >= 80 ? " good" : acc >= 60 ? " ok" : total ? " bad" : "";
 
-  const kpi = (val, lab, sub, cls = "") =>
-    `<div class="kpi${cls}"><div class="k-val">${val}</div><div class="k-lab">${lab}</div><div class="k-sub">${sub}</div></div>`;
+  // ============================================================
+  // BỐN Ô, KHÔNG PHẢI SÁU  (PG chốt 02/09/2026)
+  // ============================================================
+  // Bỏ "Câu đã làm" (tổng thô, không nói lên điều gì mà "Câu / ngày học" không nói
+  // rõ hơn) và "Xu hướng" (nửa sau so với nửa đầu kỳ — một con số phần trăm nhảy
+  // loạn khi mẫu nhỏ, ai nhìn cũng phải nghĩ một lúc mới hiểu).
+  //
+  // Và bỏ luôn DÒNG CHỮ NHỎ dưới mỗi ô. Sáu ô × ba dòng chữ là một bức tường chữ
+  // đặt ngay trên biểu đồ. Hai ô có luật cần giải thích thì để icon "?" — em nào
+  // muốn biết thì rê chuột, còn lại nhìn thẳng vào con số.
+  const kpi = (val, lab, cls = "", tip = "") =>
+    `<div class="kpi${cls}"><div class="k-val">${val}</div><div class="k-lab">${lab}`
+    + (tip ? ` <span class="k-hoi" tabindex="0" role="note" data-tip="${esc(tip)}">?</span>` : "")
+    + `</div></div>`;
+  const oChuoi = bietChuoi
+    ? kpi(streak, "Đạt chuỗi", streak >= 3 ? " good" : "",
+          "Số ngày liền nhau em làm xong phần ôn bắt buộc. "
+          + "Ngày kho không có từ nào cần ôn mà em vẫn vào web cũng được tính, nên chuỗi không bị đứt oan.")
+    : "";
   const kpis = `<div class="kpi-row">
-    ${kpi(total, "Câu đã làm", `trong ${opts.rangeLabel || n + " ngày"} qua`)}
-    ${kpi(acc + "%", "Trả lời đúng", `${corr}/${total} câu`, accCls)}
-    ${kpi(activeDays + "/" + n, "Ngày có học", `ngày làm đủ ${MOC_CAU_CO_HOC} câu trở lên`)}
-    ${kpi(bietChuoi ? streak : "—", "Đạt chuỗi",
-          bietChuoi ? (streak >= 3 ? "ngày liền xong phần ôn bắt buộc" : "ngày liền xong phần ôn bắt buộc")
-                    : "chọn một em mới xem được")}
-    ${kpi(avg, "Câu / ngày học", "trung bình ngày có học")}
-    ${kpi(trendTxt, "Xu hướng", `nửa sau so với nửa đầu kỳ`, trendCls)}
+    ${oChuoi}
+    ${kpi(activeDays + "/" + n, "Ngày học", "",
+          `Ngày em làm đủ ${MOC_CAU_CO_HOC} câu trở lên. `
+          + `Ngày kho không có từ nào cần ôn mà em vẫn vào web cũng được tính, `
+          + `miễn là em đang có từ ${MOC_TU_DANG_HOC_RANH} từ đang học trở lên.`)}
+    ${kpi(avg, "Câu / ngày học")}
+    ${kpi(acc + "%", "Tỷ lệ trả lời đúng", accCls)}
+    ${(opts.oThem || []).map(o => kpi(o.val, o.lab, o.cls ? " " + o.cls : "", o.tip || "")).join("")}
   </div>`;
   return kpis;
 }
@@ -5253,105 +5349,172 @@ function _niceStep(max) {
   return p * 10;
 }
 
-// Biểu đồ cột "số câu/ngày" + đường "% đúng"; có trục, lưới và tooltip.
+// ============================================================
+// BIỂU ĐỒ LỊCH SỬ HỌC — HAI Ô CHỒNG NHAU, MỘT TRỤC NGÀY  (PG chốt 02/09/2026)
+// ============================================================
+// ⚠️ VÌ SAO BỎ KIỂU CŨ — đọc trước khi định gộp lại làm một.
+//
+// Bản cũ vẽ CỘT "số câu" theo trục TRÁI và ĐƯỜNG "% đúng" theo trục PHẢI trên
+// cùng một khung. Hai thước đo khác đơn vị nằm chung một khung là lỗi kinh điển
+// của biểu đồ: chỗ đường cắt cột KHÔNG có nghĩa gì cả, nhưng mắt người luôn đọc
+// ra một mối liên hệ. Đổi thang một bên là "câu chuyện" đổi hẳn, mà số liệu y
+// nguyên. Một biểu đồ mà người xem tự tin đọc ra điều sai còn tệ hơn không vẽ.
+//
+// Nay tách thành HAI Ô CHỒNG NHAU dùng CHUNG một trục ngày:
+//   • Ô trên (cao hơn): số câu làm mỗi ngày — vùng tô mượt, nhìn ra nhịp học.
+//   • Ô dưới (thấp hơn): tỷ lệ trả lời đúng — đường mượt, thang cố định 0–100%.
+// Cùng một cột ngày nằm thẳng hàng ở cả hai ô, nên vẫn so sánh được theo chiều
+// dọc — chỉ là không còn ép hai thang vào một khung nữa.
+//
+// ⚠️ MÀU CHỈ LÀ KÊNH PHỤ cho chấm "% đúng". Ở giao diện SÁNG, màu cam (#b45309)
+// và đỏ (#dc2626) của web chỉ cách nhau ΔE 9.9 (mắt thường) và 2.8 (mù màu đỏ-lục)
+// — đo bằng máy, không phải đoán. Nên thứ phân biệt CHÍNH phải là ĐỘ CAO của chấm
+// trên thang 0–100%, có vạch mốc 80% để mắt bám vào. Ai không phân biệt được màu
+// vẫn đọc đúng biểu đồ.
+//
+// ⚠️ KHÔNG ghi số lên MỌI điểm. Ghi hết thì biểu đồ thành cái bảng, mà bảng thì
+// đọc bằng bảng nhanh hơn. Chỉ ghi ngày cao nhất và hôm nay (dưới 10 ngày thì ghi
+// đủ — lúc đó ít số nên vẫn thoáng), còn lại rê chuột là hiện.
+
+// Đường CONG MƯỢT đi qua đúng các điểm (Catmull-Rom đổi sang Bézier bậc ba).
+// ⚠️ PHẢI KẸP điểm điều khiển trong khoảng của hai đầu đoạn. Không kẹp thì đường
+// cong "vọt" quá đà: một ngày 0 câu nằm giữa hai ngày nhiều câu sẽ bị vẽ thành
+// đường võng xuống DƯỚI 0 — biểu đồ nói em làm số câu âm.
+function _duongMuot(pts, cang = 0.5) {
+  if (!pts.length) return "";
+  if (pts.length < 3) return "M" + pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L");
+  let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  const kep = (v, a, b) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || pts[i + 1];
+    const c1x = p1.x + (p2.x - p0.x) / 6 * cang, c2x = p2.x - (p3.x - p1.x) / 6 * cang;
+    const c1y = kep(p1.y + (p2.y - p0.y) / 6 * cang, p1.y, p2.y);
+    const c2y = kep(p2.y - (p3.y - p1.y) / 6 * cang, p1.y, p2.y);
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+// Số thứ tự TUẦN của một ngày (tuần bắt đầu từ thứ Hai). Chỉ dùng để tô nền xen
+// kẽ, nên không cần đúng chuẩn ISO — chỉ cần hai tuần liền nhau ra hai số khác nhau.
+function _tuanThu(ngay) {
+  const t = new Date(ngay + "T00:00:00Z");
+  return Math.floor((t / 864e5 - 4) / 7);   // 01/01/1970 là thứ Năm → lùi 4 ngày
+}
+
 function chartSvg(series, opts = {}) {
-  const W = 880, H = 250, padL = 42, padR = 46, padT = 18, padB = 46;
+  const W = 880, H = 288, padL = 40, padR = 14, padT = 14, padB = 42;
   const n = series.days.length;
-  const iw = W - padL - padR, ih = H - padT - padB;
+  const iw = W - padL - padR;
+  const KHE = 16;                                  // khe giữa hai ô
+  const ihAll = H - padT - padB - KHE;
+  const ih1 = Math.round(ihAll * 0.62), ih2 = ihAll - ih1;
+  const top2 = padT + ih1 + KHE;                   // mép trên của ô dưới
   const bw = iw / n;
   const maxC = Math.max(1, ...series.count);
   const step = _niceStep(maxC);
   const yMax = Math.max(step, Math.ceil(maxC / step) * step);
   const x = i => padL + i * bw;
   const cx = i => padL + i * bw + bw / 2;
-  const yC = v => padT + (1 - v / yMax) * ih;
-  const yA = p => padT + (1 - p) * ih;
+  const yC = v => padT + (1 - v / yMax) * ih1;          // ô trên: số câu
+  const yA = p => top2 + (1 - p) * ih2;                 // ô dưới: % đúng
   const today = todayStr();
 
-  // lưới ngang + nhãn trục trái (số câu) và trục phải (% đúng)
-  let grid = "";
+  // ---- NỀN XEN KẼ TỪNG TUẦN ----
+  // Thay cho "vạch đậm = đầu tuần" của bản cũ. PG chốt: mọi ngày như nhau, không
+  // cần phân biệt đầu/cuối tuần — chỉ cần nhìn ra RANH GIỚI từng tuần. Một dải nền
+  // rất nhạt, tuần chẵn tô tuần lẻ không, là cách nhẹ nhất: mắt thấy nhịp mà không
+  // đọc nó thành dữ liệu (bản cũ tô nền cuối tuần thì đúng lỗi ấy).
+  let nenTuan = "", i0 = 0;
+  for (let i = 1; i <= n; i++) {
+    if (i < n && _tuanThu(series.days[i]) === _tuanThu(series.days[i0])) continue;
+    if (_tuanThu(series.days[i0]) % 2 === 0)
+      nenTuan += `<rect class="ch-tuan" x="${x(i0)}" y="${padT}" width="${bw * (i - i0)}" height="${H - padT - padB}"></rect>`;
+    i0 = i;
+  }
+  const nenHomNay = series.days.map((d, i) => d !== today ? "" :
+    `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${H - padT - padB}"></rect>`).join("");
+
+  // ---- Ô TRÊN: lưới + nhãn trục số câu ----
+  let luoi1 = "";
   for (let v = 0; v <= yMax + 0.001; v += step) {
     const y = yC(v);
-    grid += `<line class="ch-grid" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"></line>
-      <text class="ch-axis" x="${padL - 7}" y="${y + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
+    luoi1 += `<line class="ch-grid" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"></line>`
+      + `<text class="ch-axis" x="${padL - 7}" y="${y + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
   }
-  [0, 50, 100].forEach(p => {
-    grid += `<text class="ch-axis acc" x="${W - padR + 7}" y="${yA(p / 100) + 3.5}">${p}%</text>`;
+  // ---- Ô DƯỚI: chỉ 3 vạch (0 / 80 / 100). Vạch 80% là MỐC "làm tốt" nên vẽ nét
+  // đứt cho khác hẳn hai vạch khung — đó là thứ mắt cần bám vào.
+  let luoi2 = "";
+  [0, 0.8, 1].forEach(p => {
+    const y = yA(p);
+    luoi2 += `<line class="${p === 0.8 ? "ch-moc" : "ch-grid"}" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"></line>`
+      + `<text class="ch-axis" x="${padL - 7}" y="${y + 3.5}" text-anchor="end">${Math.round(p * 100)}%</text>`;
   });
 
-  // Cột hôm nay + VẠCH NGĂN NGÀY/TUẦN.
-  // Bỏ nền xám cuối tuần: nó tô cả một mảng rộng nên mắt đọc thành "khối dữ liệu"
-  // chứ không phải "ranh giới", mà thông tin cuối tuần thì gần như không dùng tới.
-  // Thay bằng vạch dọc: MỜ HẲN giữa từng ngày (chỉ để mắt tách được cột nào của
-  // ngày nào), ĐẬM HƠN ở đầu mỗi tuần (thứ Hai) để nhìn ra nhịp từng tuần.
-  const bg = series.days.map((d, i) => {
-    const nen = d === today
-      ? `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${ih}"></rect>` : "";
-    // vạch nằm ở MÉP TRÁI của ngày, nên bỏ vạch của ngày đầu tiên (trùng trục)
-    const vach = i === 0 ? ""
-      : `<line class="${_dow(d) === 1 ? "ch-vach-tuan" : "ch-vach-ngay"}"
-           x1="${x(i)}" x2="${x(i)}" y1="${padT}" y2="${padT + ih}"></line>`;
-    return nen + vach;
-  }).join("");
-
-  // cột số câu — ít ngày thì cột mập và ghi luôn con số lên đầu cột
-  const wide = n <= 10;
-  const barW = wide ? 0.46 : 0.56, barX = (1 - barW) / 2;
-  const bars = series.count.map((c, i) => {
-    if (!c) return "";
-    const y = yC(c), bh = Math.max(2, padT + ih - y);
-    return `<rect class="ch-bar" x="${x(i) + bw * barX}" y="${y}" width="${bw * barW}" height="${bh}" rx="3"></rect>`;
-  }).join("");
-  // Ngày rảnh: một gạch nhỏ sát đáy thay cho cột. Không vẽ cột giả cao lên — đó là
-  // nói dối rằng em có làm bài; chỉ cần đủ để mắt thấy "hôm đó không phải ngày nghỉ".
+  // ---- Ô TRÊN: vùng tô mượt "số câu mỗi ngày" ----
+  const dsCau = series.count.map((c, i) => ({ x: cx(i), y: yC(c) }));
+  const duongCau = _duongMuot(dsCau);
+  const dayO1 = padT + ih1;
+  const vungCau = duongCau
+    ? `<path class="ch-area" d="${duongCau} L${cx(n - 1).toFixed(1)},${dayO1} L${cx(0).toFixed(1)},${dayO1} Z"></path>`
+    : "";
+  const netCau = duongCau ? `<path class="ch-cau" d="${duongCau}"></path>` : "";
+  // Chấm nhỏ ở mỗi ngày CÓ làm bài — để biết đường đi qua đúng những ngày nào.
+  const chamCau = series.count.map((c, i) => !c ? "" :
+    `<circle class="ch-cham" cx="${cx(i)}" cy="${yC(c)}" r="3"></circle>`).join("");
+  // Ngày rảnh: gạch nhỏ sát đáy ô trên. KHÔNG vẽ cao lên — vẽ cao là nói dối rằng
+  // em có làm bài.
   const dauRanh = (series.ranh || []).map((r, i) => !r ? "" :
-    `<rect class="ch-ranh" x="${x(i) + bw * 0.28}" y="${padT + ih - 4}" width="${bw * 0.44}" height="4" rx="2">
-       <title>Hôm đó không có từ nào cần ôn. KHÔNG tính là ngày có học, nhưng cũng không làm đứt chuỗi.</title></rect>`).join("");
-  const barNums = wide ? series.count.map((c, i) => !c ? "" :
-    `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 5}" text-anchor="middle">${c}</text>`).join("") : "";
+    `<rect class="ch-ranh" x="${x(i) + bw * 0.3}" y="${dayO1 - 4}" width="${bw * 0.4}" height="4" rx="2">
+       <title>Hôm đó kho không có từ nào cần ôn. Chuỗi ngày học của em không bị đứt.</title></rect>`).join("");
+  // Nhãn số: chỉ ngày cao nhất và hôm nay (ít ngày thì ghi đủ, lúc đó vẫn thoáng).
+  const iMax = series.count.indexOf(Math.max(...series.count));
+  const soCau = series.count.map((c, i) => {
+    if (!c) return "";
+    if (!(n <= 10 || i === iMax || series.days[i] === today)) return "";
+    return `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 7}" text-anchor="middle">${c}</text>`;
+  }).join("");
 
-  // đường % đúng — nối các ngày có dữ liệu, ngắt đoạn khi nghỉ
-  let path = "", open = false;
+  // ---- Ô DƯỚI: đường mượt "% đúng", ngắt đoạn ở ngày không học ----
+  let doan = [], khuc = [];
   series.acc.forEach((a, i) => {
-    if (a === null) { open = false; return; }
-    path += (open ? " L" : " M") + cx(i).toFixed(1) + "," + yA(a).toFixed(1);
-    open = true;
+    if (a === null) { if (khuc.length) doan.push(khuc); khuc = []; return; }
+    khuc.push({ x: cx(i), y: yA(a) });
   });
-  const line = path ? `<path class="ch-line" d="${path.trim()}"></path>` : "";
-  const dots = series.acc.map((a, i) => a === null ? "" :
-    `<circle class="ch-dot ${a >= 0.8 ? "good" : a >= 0.6 ? "ok" : "bad"}" cx="${cx(i)}" cy="${yA(a)}" r="3.4"></circle>`).join("");
+  if (khuc.length) doan.push(khuc);
+  const netDung = doan.map(k => k.length === 1
+    ? ""                                            // một điểm lẻ thì chỉ có chấm
+    : `<path class="ch-dung" d="${_duongMuot(k)}"></path>`).join("");
+  const chamDung = series.acc.map((a, i) => a === null ? "" :
+    `<circle class="ch-dot ${a >= 0.8 ? "good" : a >= 0.6 ? "ok" : "bad"}" cx="${cx(i)}" cy="${yA(a)}" r="3.6"></circle>`).join("");
 
-  // Nhãn ngày. MỌI ngày đều có SỐ NGÀY — trước đây cách một ngày mới ghi một nhãn
-  // nên nhìn biểu đồ không biết cột đang xem là ngày nào, phải đếm ô bằng mắt.
-  // Chỉ phần "thứ mấy" mới thưa dần khi nhiều ngày, vì đó là thứ ít cần hơn và
-  // cũng là thứ dài nhất nên dễ chồng chữ.
+  // ---- Nhãn ngày (dùng chung cho cả hai ô) ----
   const everyN = n > 45 ? 7 : n > 24 ? 3 : n > 12 ? 2 : 1;
   const labels = series.days.map((d, i) => {
     const isToday = d === today;
-    // Nhiều ngày quá thì ghi mỗi số ngày, bỏ "/tháng" đi cho khỏi chồng chữ —
-    // trừ ngày mồng 1 và ngày cuối, hai mốc nói cho biết đang ở tháng nào.
     const goc = n > 24 && !isToday && +d.slice(8) !== 1 && i !== n - 1;
     const soNgay = goc ? `${+d.slice(8)}` : `${+d.slice(8)}/${+d.slice(5, 7)}`;
     const thu = (i % everyN === 0 || i === n - 1 || isToday)
-      ? `<text class="ch-dow${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 12}" text-anchor="middle">${isToday ? "hôm nay" : VI_DOW[_dow(d)]}</text>` : "";
-    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 26}" text-anchor="middle">${soNgay}</text>${thu}`;
+      ? `<text class="ch-dow${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 8}" text-anchor="middle">${isToday ? "hôm nay" : VI_DOW[_dow(d)]}</text>` : "";
+    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 22}" text-anchor="middle">${soNgay}</text>${thu}`;
   }).join("");
 
-  // vùng rê chuột từng ngày (tooltip gốc của trình duyệt — chạy được cả trên mobile khi chạm giữ)
+  // Vùng rê chuột phủ CẢ HAI Ô cho một ngày — rê ở đâu cũng ra cùng một chú thích.
   const hits = series.days.map((d, i) => {
     const c = series.count[i], a = series.acc[i];
-    const tip = `${VI_DOW[_dow(d)]} ${fmtDate(d)}\n${c ? `${c} câu · ${series.correct[i]} đúng (${Math.round(a * 100)}%)` : "không học"}`;
-    return `<g class="ch-col"><rect x="${x(i)}" y="${padT}" width="${bw}" height="${ih}" fill="transparent"><title>${esc(tip)}</title></rect></g>`;
+    const tip = `${VI_DOW[_dow(d)]} ${fmtDate(d)}\n`
+      + (c ? `${c} câu · ${series.correct[i]} đúng (${Math.round(a * 100)}%)`
+           : (series.ranh || [])[i] ? "không có từ nào cần ôn" : "không học");
+    return `<g class="ch-col"><rect x="${x(i)}" y="${padT}" width="${bw}" height="${H - padT - padB}" fill="transparent"><title>${esc(tip)}</title></rect></g>`;
   }).join("");
 
   // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
   return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img">
-      ${bg}${grid}${dauRanh}${bars}${barNums}${line}${dots}${labels}${hits}
+      ${nenTuan}${nenHomNay}${luoi1}${luoi2}${dauRanh}${vungCau}${netCau}${chamCau}${soCau}${netDung}${chamDung}${labels}${hits}
     </svg></div>
     <div class="ch-legend">
-      <span><i class="lg-bar"></i> Số câu làm trong ngày <span class="muted">(trục trái)</span></span>
-      <span><i class="lg-line"></i> Tỷ lệ trả lời đúng <span class="muted">(trục phải)</span></span>
-      <span><i class="lg-tuan"></i> Vạch đậm = đầu tuần</span>
+      <span><i class="lg-cau"></i> Ô trên: số câu làm mỗi ngày</span>
+      <span><i class="lg-dung"></i> Ô dưới: tỷ lệ trả lời đúng <span class="muted">(nét đứt = mốc 80%)</span></span>
+      <span><i class="lg-tuan"></i> Nền nhạt xen kẽ = mỗi tuần</span>
     </div>`;
 }
 

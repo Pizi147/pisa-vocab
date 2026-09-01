@@ -68,9 +68,13 @@
     </div>
 
     <button class="btn-icon btn-sm" data-tab="settings" data-tip="Cài đặt — tham số ôn tập, mật khẩu">⚙️</button>
-    <!-- Trên điện thoại chỉ còn biểu tượng ⏻ (xem CSS .dx-chu). Giữ aria-label vì
-         mất chữ là mất luôn tên nút với trình đọc màn hình. -->
-    <button class="btn-ghost btn-sm" data-tip="Thoát khỏi trang quản trị" aria-label="Đăng xuất" onclick="clearAdminSession();location.href='admin-login.html'"><span class="dx-ico">⏻</span><span class="dx-chu">Đăng xuất</span></button>
+    <!-- Trên điện thoại rút còn "Thoát" (xem CSS .dx-chu). Giữ aria-label vì rút
+         chữ là rút luôn tên nút với trình đọc màn hình.
+         ⚠️ KHÔNG DÙNG KÝ TỰ ⏻ (U+23FB) Ở ĐÂY. Đó là ký hiệu kỹ thuật, KHÔNG phải
+         emoji, và rất nhiều font Android không có nó — máy PG hiện ra một Ô VUÔNG
+         RỖNG (ảnh chụp 02/09/2026). Nút quan trọng nhất thanh trên mà không đọc
+         được là chữ gì. Nay dùng CHỮ ở cả hai cỡ màn hình: chữ thì font nào cũng vẽ được. -->
+    <button class="btn-ghost btn-sm" data-tip="Thoát khỏi trang quản trị" aria-label="Đăng xuất" onclick="clearAdminSession();location.href='admin-login.html'"><span class="dx-ngan">Thoát</span><span class="dx-chu">Đăng xuất</span></button>
   </div>
 
   <!-- Ý6: dải "vừa xem" — quay lại chỗ cũ bằng một cú bấm -->
@@ -99,7 +103,19 @@
            lý) — kiểu việc không hợp với một panel thả xuống từ thanh trên. -->
       <div id="ov-tondong"></div>
 
-      <!-- Nhịp học hôm nay: những con số cần nhìn trước tiên -->
+      <!-- ============================================================
+           TRANG TỔNG QUAN CHIA THÀNH BỐN BĂNG CÓ TÊN  (PG chốt 02/09/2026)
+           ============================================================
+           Trước đây trang là một chồng hộp không tên: cảnh báo đỏ, rồi năm ô chỉ
+           số, rồi hàng chip lớp, rồi mới tới hai mục có tiêu đề. Nhìn vào không
+           biết chỗ nào là "việc gấp", chỗ nào là "số liệu để nắm tình hình".
+
+           Nay: (1) cảnh báo gấp — tự nói rõ nên không cần tiêu đề · (2) Nhịp hôm
+           nay · (3) Việc cần xử lý · (4) Lịch sử học. Hai băng giữa mới thêm tiêu
+           đề; hai băng cuối vốn đã có. -->
+      <div class="section-title"><h2>📊 Nhịp hôm nay</h2><span class="line"></span>
+        <span class="muted" style="font-size:.82rem">toàn trường</span></div>
+
       <div class="tiles" id="ov-pulse">
         <div class="tile accent"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
       </div>
@@ -2588,10 +2604,27 @@
         const members = students.filter(s => s.class_id === c.id).sort(sapHS);
         if (c._virtual && !members.length) return "";
         const classSets = (asg || []).filter(a => a.class_id === c.id);
-        const setsHtml = c._virtual ? "" :
-          `<p style="margin:8px 0 4px"><b>Bộ từ đã giao cho lớp:</b> ${classSets.length
-            ? classSets.map(a => `<span class="badge blue">${esc(setTitle(a.set_id))}${a.deadline ? " ⏰" + fmtDate(a.deadline) : ""}</span>`).join(" ")
-            : "<span class='muted'>chưa giao bộ nào</span>"}</p>`;
+        // ============================================================
+        // BỘ ĐÃ GIAO: GẬP LẠI, CHỈ HIỆN CÁI GẦN NHẤT  (PG chốt 02/09/2026)
+        // ============================================================
+        // Lớp CP.FT132 có 7 bộ. Bản cũ trải hết ra thành 7 thẻ, trên điện thoại là
+        // 7 DÒNG đẩy bảng học sinh xuống tận đáy màn hình (ảnh PG chụp). Trên máy
+        // tính chưa vỡ nhưng đang đi đúng hướng đó — mỗi tuần PG giao thêm một bộ.
+        //
+        // Thứ PG thật sự cần liếc qua là bộ MỚI NHẤT; sáu bộ cũ chỉ để tra khi cần.
+        // Nên: một dòng tóm tắt + <details> để mở ra xem đủ.
+        // ⚠️ Sắp theo hạn GIẢM DẦN (mới nhất trước). Bản cũ giữ nguyên thứ tự kho
+        // nên bộ đầu danh sách là bộ giao từ tháng 7 — cái ít liên quan nhất.
+        const boDaGiao = [...classSets].sort((a, b) =>
+          String(b.deadline || "").localeCompare(String(a.deadline || "")));
+        const chipBo = a => `<span class="badge blue">${esc(setTitle(a.set_id))}${a.deadline ? " ⏰" + fmtDate(a.deadline) : ""}</span>`;
+        const setsHtml = c._virtual ? "" : (!boDaGiao.length
+          ? `<p class="lop-bo-trong muted">Chưa giao bộ nào cho lớp này</p>`
+          : boDaGiao.length === 1
+            ? `<p class="lop-bo-mot"><b>Bộ đã giao:</b> ${chipBo(boDaGiao[0])}</p>`
+            : `<details class="lop-bo"><summary><b>${boDaGiao.length} bộ đã giao</b>
+                 <span class="muted">gần nhất:</span> ${chipBo(boDaGiao[0])}</summary>
+               <div class="lop-bo-ds">${boDaGiao.slice(1).map(chipBo).join(" ")}</div></details>`);
         const rows = members.map(s => {
           const g = stat[s.id] || { learned: 0, mastered: 0, due: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
           const p7 = g.t7 ? Math.round(g.c7 / g.t7 * 100) : null;
@@ -3226,7 +3259,7 @@
             return `<span class="badge" data-tip="${nQ} câu hỏi đang bật trong bộ này">${nQ} câu</span>` +
               (thieu ? ` <span class="badge orange" data-tip="${thieu} từ chưa có câu hỏi nào">⚠️ ${thieu} từ thiếu câu</span>` : "");
           })()}
-          <span style="flex:0 0 auto;max-width:300px;overflow:hidden;cursor:pointer" onclick="quickAssign('${s.id}')" title="Bấm để gán nhanh">${asgHtml} ✎</span>
+          <span class="set-giao" onclick="quickAssign('${s.id}')" title="Bấm để gán nhanh">${asgHtml} ✎</span>
           <a href="#" onclick="gotoBankAdd('${s.id}','');return false" title="Cập nhật kho câu hỏi cho bộ này">❓ Câu hỏi</a>
           <a href="#" onclick="cloneSet('${s.id}');return false" title="Nhân bản bộ này">⧉ Nhân bản</a>
           <a href="#" onclick="openSetDetail('${s.id}');return false" title="Mở chi tiết">✏️ Mở</a>
@@ -6492,14 +6525,15 @@
         tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em có làm bài tuần này`) +
         tile(due ? "orange" : "green", tb(due), "🔥 Từ đến hạn ôn",
              due ? `trung bình mỗi em · ${due} cả lớp` : "cả lớp đang theo kịp") +
-        tile(odTot ? "red" : "green", tb(odTot), "🚨 Từ đã quá hạn",
-             odTot ? `trung bình mỗi em · ${odTot} cả lớp` : "không từ nào bị bỏ quên") +
         (pend ? tile("orange", pend, "🙋 Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
         tile("accent", `${thuocTB}/${hocTB}`, "Từ đã thuộc",
              "trung bình mỗi em") +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${tb(t7)} câu/em`) +
-        tile(quiet ? "red" : "green", quiet, "😴 Im ắng ≥ 3 ngày", quiet ? "nên nhắc các em này" : "cả lớp đều đặn 👍");
+        // ⚠️ "Từ đã quá hạn" và "Im ắng ≥ 3 ngày" ĐÃ CHUYỂN xuống hàng chỉ số của
+        // biểu đồ (PG chốt 02/09/2026) — để cả hai chỗ là đúng cái "6 thông tin hơi
+        // dư" mà PG vừa bảo bỏ. Xem mountActivity("pgc-chart") ở cuối hàm này.
+        "";
 
       khoiPhucBoLoc(document.getElementById("pg-view-class"));
       renderClassStudents();
@@ -6509,7 +6543,21 @@
         boYeu.open = false;
         document.getElementById("pgc-sets-body").innerHTML = "";
       }
-      mountActivity("pgc-chart", mem.map(s => s.id), { emptyNoOne: "Lớp này chưa có học sinh." });
+      // NĂM Ô cho thầy/cô (PG chốt 02/09/2026): ba ô chung + hai ô chỉ thầy/cô cần.
+      // Ô "Đạt chuỗi" tự biến mất khi xem cả lớp — mỗi em một chuỗi, gộp lại vô nghĩa.
+      //
+      // ⚠️ Hai ô thêm là con số CỦA HÔM NAY, không đổi theo nút 7/14/30 ngày như ba ô
+      // kia. Khác nhau ở chỗ đó nên phải nói ra trong dấu "?", không thì thầy/cô đổi
+      // sang 30 ngày, thấy hai số đứng yên, rồi tưởng biểu đồ hỏng.
+      mountActivity("pgc-chart", mem.map(s => s.id), {
+        emptyNoOne: "Lớp này chưa có học sinh.",
+        oThem: [
+          { val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
+            tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả lớp đang đều đặn."}` },
+          { val: tb(odTot), lab: "Từ quá hạn/em", cls: odTot ? "bad" : "good",
+            tip: `Trung bình mỗi em đang nợ bao nhiêu từ quá hạn ôn, tính tới hôm nay — không đổi theo khoảng ngày đang chọn. Cả lớp ${odTot} từ${odMaxC ? `, lâu nhất ${odMaxC} ngày` : ""}.` }
+        ]
+      });
     }
 
     // Ý4 + Ý12 cho trang lớp: ô đổi lớp và nút lớp trước/sau.
@@ -7009,7 +7057,9 @@
         tile("", daysSince(p.last) === null ? "—" : daysSince(p.last) === 0 ? "Hôm nay" : daysSince(p.last) + " ngày",
              "Lần học gần nhất", p.retired ? `${p.retired} từ đang tắt` : "&nbsp;");
 
-      mountActivity("dt-chart", s.id);
+      // Xem MỘT em thì đọc được dấu chuỗi, nên hàng chỉ số hiện đủ bốn ô y như
+      // trang của em — hai bên nhìn cùng một con số thì mới nói chuyện được với nhau.
+      mountActivity("dt-chart", s.id, { tuDangHoc: p.learned });
 
       // ⚠️ KHÔNG gọi skeleton("dt-tiles") ở đây. Các ô chỉ số vừa được vẽ xong
       // ngay phía trên bằng dữ liệu có sẵn (pgOf) — gọi skeleton sẽ xoá sạch và
@@ -7360,11 +7410,21 @@
         //              + 1 dòng số liệu nhỏ + thanh %. Chi tiết đầy đủ nằm bên trong.
         const setsHtml = f.sis.map(si => {
           const pctSet = si.rs.length ? Math.round(si.rs.reduce((a, r) => a + r._pct, 0) / si.rs.length) : 0;
-          const detail = `<div class="stat-line" style="margin:0 0 8px">
-            ${si.deadline ? `Hạn nộp ${fmtDate(si.deadline)}${si.dlOver ? ` (đã qua ${Math.max(1, -daysTo(si.deadline))} ngày)` : ""} · ` : ""}
-            ${si.rs.length} từ · ${si.mastered} thuộc · ${si.learning} đang học
-            ${si.ov.due ? ` · ${si.ov.due} đến hạn hôm nay` : ""}${si.ov.od ? ` · ${si.ov.od} quá hạn (lâu nhất ${si.ov.max} ngày)` : ""}
-            ${si.pending ? ` · ${si.pending} chờ duyệt` : ""}${si.alert ? ` · ${si.alert} từ thiếu câu` : ""}</div>`;
+          // ⚠️ DÒNG NÀY CHỈ ĐƯỢC NÓI THỨ DÒNG TIÊU ĐỀ CHƯA NÓI  (PG chốt 02/09/2026).
+          // Bản cũ lặp gần như nguyên văn: tiêu đề đã ghi "0/29 thuộc · 29 đang học"
+          // và badge đã ghi "🔥 3", rồi ngay dưới lại ghi "29 từ · 0 thuộc · 29 đang
+          // học · 3 đến hạn hôm nay". Đúng thứ PG gọi là "quá nhiều thông tin dư
+          // thừa" — và trên điện thoại nó tốn thêm hai dòng cho mỗi bộ.
+          // Còn lại đúng bốn thứ tiêu đề KHÔNG có chỗ để nói: hạn nộp, quá hạn bao
+          // lâu, số từ chờ duyệt, số từ thiếu câu.
+          const bitsChiTiet = [
+            si.deadline ? `Hạn nộp ${fmtDate(si.deadline)}${si.dlOver ? ` (đã qua ${Math.max(1, -daysTo(si.deadline))} ngày)` : ""}` : "",
+            si.ov.od ? `${si.ov.od} quá hạn (lâu nhất ${si.ov.max} ngày)` : "",
+            si.pending ? `${si.pending} chờ duyệt` : "",
+            si.alert ? `${si.alert} từ thiếu câu` : ""
+          ].filter(Boolean);
+          const detail = bitsChiTiet.length
+            ? `<div class="stat-line" style="margin:0 0 8px">${bitsChiTiet.join(" · ")}</div>` : "";
           return `<details class="card" data-key="s:${si.sid}" style="padding:12px 16px;margin:8px 0;background:var(--bg2)${si.dlOver && si.unfinished ? ";border-color:var(--red)" : ""}">
             <summary class="set-sum">
               <input type="checkbox" class="dt-chk" onclick="event.stopPropagation()"

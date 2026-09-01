@@ -393,6 +393,15 @@ Trong `kiem-thu.js`:
 | **Phép thử đỏ kiểu "2 từ mà ra 3"** | `kiem-thu/kiem-thu.js` | kho giả `order()` — nó có sắp xếp thật không? |
 | **Chuông chiếm gần hết lượt mạng của trang thầy/cô** | `js/engine3.js` | `docNoiDungTu` — kho đã dán V22 chưa? |
 | **Dán một file SQL mới xong, trang khác lại chậm đi** | `js/engine3.js` | `_coHamTomTat[ten]` — nhớ theo TỪNG hàm, không phải một cờ chung |
+| **Xong bài ôn lại bị ném về trang chủ** | `hoc-sinh.html` | `nhoDuongLui` · `veChoCu` — và đừng ghi đè khi `curView === "session"` |
+| **Ô "Ngày học" không tính ngày kho không giao gì** | `js/engine3.js` | `laNgayCoHoc(soCau, ngayRanhDuTu)` · `MOC_TU_DANG_HOC_RANH` |
+| **Xem cả lớp mà ô "Đạt chuỗi" ghi "—"** | `js/engine3.js` | `chartKpis` — `bietChuoi` sai thì bỏ hẳn ô, không vẽ "—" |
+| **Biểu đồ vẽ đường võng xuống dưới 0** | `js/engine3.js` | `_duongMuot` — phải KẸP điểm điều khiển trong khoảng hai đầu đoạn |
+| **Muốn thêm ô chỉ số riêng cho thầy/cô** | `js/engine3.js` | `mountActivity(..., { oThem: [...] })` → `chartKpis` |
+| **Em muốn học sớm một từ chưa tới hạn** | `js/engine3.js` | `uuTienOnTu` — chỉ đổi `next_review_date`, KHÔNG đụng luật xếp mục |
+| **Nút trên thanh trên hiện ô vuông rỗng** | `admin.html` | ký hiệu kỹ thuật Unicode (vd `⏻`) — font điện thoại không có, dùng CHỮ |
+| **Dòng bộ từ tràn ngang trên điện thoại** | `css/style.css` | `.assign-row` — `flex-wrap` ở khối `max-width: 720px` |
+| **Danh sách bộ đã giao dài lê thê** | `admin.html` | `lop-bo` — `<details>`, chỉ hiện bộ gần nhất |
 | **Con số trên chuông đổi ngay sau khi dán migration** | `kiem-thu/kiem-thu.js` | phép thử "hai đường phải cho CÙNG MỘT kết quả" |
 | **Lật nhanh 20 thẻ, tải lại chỉ thấy "đã xem 1/20"** | `hoc-sinh.html` | `xepHangGhiThe` — mọi lượt ghi của màn thẻ phải xếp hàng một |
 | **Chuỗi ngày học đứt mà không báo gì** | `hoc-sinh.html` | `canhBaoDauNgay` · `ghiDauNgayNghi` — băng dai có nút Thử lại, KHÔNG tự thử lại |
