@@ -1240,27 +1240,37 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, qs, srsAll, catts, words, sts, cls, sets, dsNghia] = await Promise.all([
+      const [asg, words, srsAll, catts, qs, sts, cls, sets] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
-        cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id"),
+        // ⚠️ MỘT LƯỢT THAY CHO MƯỜI HAI. Trước đây chỗ này quét BA bảng đầy đủ
+        // (questions · vocab_words · word_senses), mỗi bảng 3.000 dòng = 4 lượt vì
+        // PostgREST cắt cứng 1000 dòng — 12 trong 20 lượt của cả cái chuông.
+        // Kho đã chạy V22 thì gói lại còn 1 lượt; chưa chạy thì docNoiDungTu tự lùi
+        // về đúng ba lượt đọc cũ, ra cùng một hình dạng. Xem docNoiDungTu.
+        docNoiDungTu(),
         docSrs(),
         _kemHetCau
           ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
-        cachedFetchAll("words:min", () => sb.from("vocab_words").select("id,term,set_id").order("id"), QCACHE_TTL, "id"),
+        // ⚠️ MÃ TỪNG CÂU chỉ cần ở NHỊP HAI. Mục "em hết câu mới" phải trừ ra đúng
+        // những câu em ĐÃ trả lời đúng, nên nó cần mã từng câu chứ không phải số
+        // đếm. Nhịp một không tính mục đó, nên không đọc.
+        _kemHetCau
+          // ⚠️ Bộ cột phải KHỚP với đường lui trong docNoiDungTu (engine3.js) — bộ
+          // đệm khoá theo TÊN chứ không theo danh sách cột.
+          ? cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id")
+          : Promise.resolve(null),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
-        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        // Danh sách nghĩa — để biết từ nào ĐA NGHĨA và nghĩa nào chưa có câu riêng
-        cachedFetchAll("senses:min", () => sb.from("word_senses").select("id,word_id,definition,part_of_speech").order("id"), QCACHE_TTL, "id")
+        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id"))
       ]);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
-      (dsNghia || []).forEach(d => {
-        demNghia[d.word_id] = (demNghia[d.word_id] || 0) + 1;
-        (nghiaTheoTu[d.word_id] = nghiaTheoTu[d.word_id] || []).push(d);
+      (words || []).forEach(w => {
+        demNghia[w.id] = (w.nghia || []).length;
+        nghiaTheoTu[w.id] = w.nghia || [];
       });
       const srs = (srsAll || []).filter(s => s.stage > 0 && !laDaRetire(s));
       _acClasses = cls || [];
@@ -1476,6 +1486,8 @@
       // 2) học sinh hết / sắp hết câu (chỉ xét từ đang học)
       // qByWord và wName còn dùng ở mục 5 phía dưới nên phải nằm NGOÀI khối if,
       // nếu không mục "từ chưa có câu nào" sẽ chết khi chưa tới nhịp hai.
+      // Chỉ dựng được ở nhịp hai (nhịp một không đọc mã từng câu) — và cũng chỉ
+      // nhịp hai mới cần. Nhịp một hỏi "từ này có câu nào không" thì dùng w.so_cau.
       const qByWord = {}; (qs || []).forEach(q => { if (q.is_active) (qByWord[q.word_id] = qByWord[q.word_id] || []).push(q.id); });
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
       const outByStudent = {};
@@ -1567,10 +1579,10 @@
       // Không gắn thì câu của nghĩa này có thể bị đưa ra để hỏi nghĩa kia —
       // học sinh trả lời đúng theo cách hiểu của mình mà vẫn bị tính sai.
       try {
-        const senseCoCau = new Set((qs || []).filter(q => q.is_active && q.sense_id).map(q => q.sense_id));
+        // co_cau do chính hàm tóm tắt trả về (hoặc đường lui tự tính) — xem docNoiDungTu.
         const thieuTheoBo = {};
-        (dsNghia || []).forEach(d => {
-          if (senseCoCau.has(d.id)) return;
+        (words || []).flatMap(w => w.nghia || []).forEach(d => {
+          if (d.co_cau) return;
           const w = wName[d.word_id];
           if (!w || !demNghia[d.word_id] || demNghia[d.word_id] < 2) return;   // chỉ xét từ ĐA NGHĨA
           // Bỏ qua từ chỉ khác TỪ LOẠI (collapse: "sự sụp đổ" / "sụp đổ") — máy
@@ -1590,7 +1602,9 @@
 
       // 5) từ chưa có câu nào trong kho
       const noQBySet = {};
-      (words || []).forEach(w => { if (!qByWord[w.id]) noQBySet[w.set_id] = (noQBySet[w.set_id] || 0) + 1; });
+      // ⚠️ Hỏi so_cau, KHÔNG hỏi qByWord: nhịp một không đọc mã từng câu nên
+      // qByWord rỗng, và mọi từ sẽ bị đếm là "chưa có câu nào".
+      (words || []).forEach(w => { if (!w.so_cau) noQBySet[w.set_id] = (noQBySet[w.set_id] || 0) + 1; });
       Object.entries(noQBySet).forEach(([sid, n]) =>
         push(0, "📝", "emptyq|" + sid, n,
           `Bộ <b>${esc(sn(sid))}</b> còn ${n} từ chưa có câu nào trong kho

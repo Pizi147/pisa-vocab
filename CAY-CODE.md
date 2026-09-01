@@ -391,6 +391,9 @@ Trong `kiem-thu.js`:
 | **Bấm Ôn tập lại đợi y như lúc mở trang chủ** | `hoc-sinh.html` | `layBuckets()` — đừng gọi thẳng `loadDueBuckets` |
 | **Một câu đọc mất mấy giây, càng nhiều từ càng chậm** | `js/engine3.js` | `docTheoLo(..., "id")` — lật trang bằng MỐC, không bằng `.range()` |
 | **Phép thử đỏ kiểu "2 từ mà ra 3"** | `kiem-thu/kiem-thu.js` | kho giả `order()` — nó có sắp xếp thật không? |
+| **Chuông chiếm gần hết lượt mạng của trang thầy/cô** | `js/engine3.js` | `docNoiDungTu` — kho đã dán V22 chưa? |
+| **Dán một file SQL mới xong, trang khác lại chậm đi** | `js/engine3.js` | `_coHamTomTat[ten]` — nhớ theo TỪNG hàm, không phải một cờ chung |
+| **Con số trên chuông đổi ngay sau khi dán migration** | `kiem-thu/kiem-thu.js` | phép thử "hai đường phải cho CÙNG MỘT kết quả" |
 | **Lật nhanh 20 thẻ, tải lại chỉ thấy "đã xem 1/20"** | `hoc-sinh.html` | `xepHangGhiThe` — mọi lượt ghi của màn thẻ phải xếp hàng một |
 | **Chuỗi ngày học đứt mà không báo gì** | `hoc-sinh.html` | `canhBaoDauNgay` · `ghiDauNgayNghi` — băng dai có nút Thử lại, KHÔNG tự thử lại |
 | **Web nói "thầy/cô chưa soạn nội dung" mà thầy/cô soạn đủ rồi** | `js/engine3.js` + `hoc-sinh.html` | `napNguonNhieu` trả `{ ds, loi }` · `thieuViLoi` (đừng lẫn vào `outOfQ`) · `bangNhieuHong` |

@@ -2191,7 +2191,18 @@ let _coHamPhienV16 = null;
 // ⚠️ KHO CHƯA CHẠY V21 THÌ WEB VẪN PHẢI CHẠY ĐÚNG, chỉ chậm. Mỗi hàm dưới đây đều
 // có đường lui về lối đọc cũ. Chỉ coi là "chưa có hàm" với ĐÚNG mã lỗi PGRST202 —
 // nuốt mọi lỗi rồi lặng lẽ đi đường lui là che mất lỗi thật (hết quyền, sai kiểu).
-let _coHamTomTat = null;       // null = chưa biết · false = kho chưa chạy V21
+// ⚠️ NHỚ THEO TỪNG HÀM, KHÔNG PHẢI MỘT CỜ CHUNG.
+//
+// LỖI THẬT, ĐO ĐƯỢC 31/08/2026 ngay khi thêm V22: một cờ chung nghĩa là hàm nào
+// vắng mặt cũng tắt luôn TẤT CẢ. Kho của PG đang ở V21 — có đủ ba hàm của V21 —
+// nhưng chưa có hàm của V22. Cờ chung latch false ở lần hỏi hàm V22 đầu tiên, và
+// từ đó ba hàm V21 cũng bị bỏ qua: trang Tổng quan nhảy từ 6 lượt lên 96.
+//
+// Nghĩa là thêm một file migration mới sẽ LÀM CHẬM HẲN kho của người chưa kịp dán
+// nó — đúng kiểu hồi quy im lặng, không có lỗi nào nổ ra.
+//
+// Nay mỗi tên hàm nhớ riêng: null = chưa hỏi · false = kho chưa có hàm ẤY.
+const _coHamTomTat = {};
 
 function _laChuaCoHam(e) {
   return !!e && (e.code === "PGRST202"
@@ -2201,13 +2212,13 @@ function _laChuaCoHam(e) {
 // Lỗi khác (mạng, quyền) thì NÉM — mấy màn hình này đều dùng dữ liệu để ra quyết
 // định, trả rỗng như thể "không có gì" là kiểu sai tệ nhất của dự án này.
 async function _goiTomTat(ten, args) {
-  if (_coHamTomTat === false) return null;
+  if (_coHamTomTat[ten] === false) return null;
   const { data, error } = await sb.rpc(ten, args || {});
   if (error) {
-    if (_laChuaCoHam(error)) { _coHamTomTat = false; return null; }
+    if (_laChuaCoHam(error)) { _coHamTomTat[ten] = false; return null; }
     throw new Error(error.message || String(error));
   }
-  _coHamTomTat = true;
+  _coHamTomTat[ten] = true;
   // Hàm trả json_agg nên data đã là mảng. null xảy ra khi bảng rỗng ở kho cũ.
   return Array.isArray(data) ? data : (data == null ? [] : data);
 }
@@ -2228,6 +2239,87 @@ function docFodGanDay(tuNgay, soLuot) {
   return nhoTam(`tomtat:fod:${tuNgay}:${soLuot}`,
     () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }));
 }
+// ============================================================
+// TÓM TẮT NỘI DUNG TỪNG TỪ — MỘT LƯỢT THAY CHO MƯỜI HAI
+// ============================================================
+// Dù kho đã chạy V22 hay chưa, hàm này LUÔN trả về cùng một thứ:
+//
+//   [{ id, set_id, term, so_cau, nghia: [{ id, word_id, definition,
+//                                          part_of_speech, co_cau }] }]
+//
+// ⚠️ ĐO ĐƯỢC 31/08/2026: mở trang thầy/cô tốn 22 lượt đi mạng, và **20 trong 22
+// lượt ấy là của cái chuông**. Chuông quét ba bảng (questions · vocab_words ·
+// word_senses), mỗi bảng 3.000 dòng = 4 lượt vì PostgREST cắt cứng 1000 dòng.
+// Cả ba chỉ để trả lời mấy câu ĐẾM. Hàm V22 trả về MỘT dòng chứa cả mảng, nên
+// thoát hẳn chốt 1000 dòng: 12 lượt còn 1.
+//
+// ⚠️ HÀM SQL CHỈ ĐẾM VÀ GOM, KHÔNG BIẾT LUẬT NGHIỆP VỤ NÀO. Ngưỡng "ít câu quá
+// thì cảnh báo", luật "từ chỉ khác từ loại thì bỏ qua" (kieuDaNghia) — tất cả vẫn
+// nằm nguyên ở JavaScript. Chép luật xuống SQL là mở đường cho hai bản lệch nhau.
+//
+// ⚠️ Đường lui (kho chưa chạy V22) đọc ba bảng rồi tự gom — chậm y như cũ, nhưng
+// ra ĐÚNG hình dạng ấy, nên chuông không đổi một chữ nào khi PG chạy migration.
+// Cố ý gộp ở đây chứ không để chuông tự rẽ nhánh: rẽ nhánh là hai đường đi cho ra
+// hai kết quả khác nhau, mà loại lệch ấy không màn hình nào kêu lên được.
+function docTomTatNoiDungTu() {
+  return nhoTam("tomtat:noidung", () => _goiTomTat("tom_tat_noi_dung_tu"));
+}
+async function docNoiDungTu() {
+  const tomTat = await docTomTatNoiDungTu();
+  if (tomTat) {
+    // Hàm SQL không lặp lại word_id trong từng nghĩa (thừa 36 ký tự × mỗi nghĩa).
+    // Chuông thì cần — gắn lại ở đây, một chỗ duy nhất.
+    //
+    // ⚠️ DỰNG TỪNG TRƯỜNG MỘT, ĐÚNG THỨ TỰ như đường lui bên dưới. Không dùng
+    // `{ ...se, word_id }`: nó đặt word_id xuống CUỐI, nên hai đường ra hai hình
+    // dạng khác nhau dù cùng dữ liệu — và phép thử "hai đường phải cho cùng một
+    // kết quả" bắt được đúng chuyện đó. Giữ một hình dạng duy nhất thì không ai
+    // phải đoán đường nào đang chạy.
+    return (tomTat || []).map(w => ({
+      id: w.id, set_id: w.set_id, term: w.term, so_cau: w.so_cau || 0,
+      nghia: (w.nghia || []).map(se => ({
+        id: se.id, word_id: w.id, definition: se.definition,
+        part_of_speech: se.part_of_speech, co_cau: !!se.co_cau }))
+    }));
+  }
+  const [qs, words, dsNghia] = await Promise.all([
+    // ⚠️ PHẢI CÓ sense_id, và bộ cột phải KHỚP với chỗ đọc "questions" ở nhịp hai
+    // bên admin.html.
+    //
+    // Bỏ sense_id đi thì đường lui không tính được cờ "nghĩa này đã có câu riêng",
+    // nên chuông báo NHẦM là mọi nghĩa đều chưa gắn câu — mà chỉ khi kho CHƯA chạy
+    // V22, tức là đúng lúc không ai ngờ tới. Phép thử "hai đường phải cho cùng một
+    // kết quả" bắt được đúng chuyện này khi tôi lỡ bỏ cột đi.
+    //
+    // Và bộ đệm chỉ khoá theo TÊN, không theo danh sách cột — hai nơi chọn cột khác
+    // nhau thì nơi nào chạy trước sẽ quyết định, nơi kia nhận bản thiếu cột. Đúng
+    // lỗi đã xảy ra ở v83 với khoá "srs:all".
+    cachedFetchAll("questions", () => sb.from("questions")
+      .select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id"),
+    cachedFetchAll("words:min", () => sb.from("vocab_words")
+      .select("id,term,set_id").order("id"), QCACHE_TTL, "id"),
+    cachedFetchAll("senses:min", () => sb.from("word_senses")
+      .select("id,word_id,definition,part_of_speech").order("id"), QCACHE_TTL, "id")
+  ]);
+  const soCau = {}, nghiaCoCau = new Set();
+  (qs || []).forEach(q => {
+    if (!q.is_active) return;
+    soCau[q.word_id] = (soCau[q.word_id] || 0) + 1;
+    if (q.sense_id) nghiaCoCau.add(q.sense_id);
+  });
+  // ⚠️ KHÔNG đọc thêm cột sort_order chỉ để xếp: bộ đệm "senses:min" dùng chung
+  // với chỗ khác, thêm một cột là hai nơi lấy hai bộ cột khác nhau. Thứ tự nghĩa
+  // ở đây chỉ dùng để đếm và soi "nghĩa nào chưa gắn câu" — xếp theo id là đủ
+  // xác định, và không chỗ nào hiện danh sách này ra cho PG đọc theo thứ tự.
+  const nghiaTheo = {};
+  (dsNghia || []).slice().sort((a, z) => String(a.id).localeCompare(String(z.id)))
+    .forEach(d => (nghiaTheo[d.word_id] = nghiaTheo[d.word_id] || []).push({
+      id: d.id, word_id: d.word_id, definition: d.definition,
+      part_of_speech: d.part_of_speech, co_cau: nghiaCoCau.has(d.id) }));
+  return (words || []).map(w => ({ id: w.id, set_id: w.set_id, term: w.term,
+    so_cau: soCau[w.id] || 0, nghia: nghiaTheo[w.id] || [] }));
+}
+
 // ============================================================
 // MỘT HÌNH DẠNG DUY NHẤT CHO "LƯỢT TRẢ LỜI THEO NGÀY"
 // ============================================================
@@ -2362,7 +2454,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 21;
+const KHO_CAN_BAN = 22;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2373,6 +2465,7 @@ const KHO_FILE_BAN = {
   19: "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql",
   20: "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql",
   21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
+  22: "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -2384,7 +2477,7 @@ const KHO_FILE_BAN = {
 //
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
-const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21]);
+const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).

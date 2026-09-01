@@ -449,6 +449,10 @@ let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi ng
 // true = coi như kho ĐÃ chạy V21 (ba hàm tóm tắt). Mặc định false để phép thử cũ
 // chạy trên đường lui — phải biết chắc đường lui còn sống.
 let V21_BAT = false;
+// Cùng lối với V21_BAT, cho hàm tóm tắt NỘI DUNG của V22. Mặc định TẮT để mọi phép
+// thử cũ vẫn chạy trên ĐƯỜNG LUI (ba lượt đọc bảng) — ta cần biết chắc đường lui
+// còn sống, vì kho của PG chưa chạy V22.
+let V22_BAT = false;
 // Phiên bản hàm trên máy chủ:
 //   12 = hàm cũ, bỏ sót recover_stage
 //   13 = đã chạy V13
@@ -470,6 +474,28 @@ const sbMock = {
     // ⚠️ Mặc định TẮT (V21_BAT = false) để mọi phép thử cũ vẫn chạy trên ĐƯỜNG LUI
     // — ta cần biết chắc đường lui còn sống. Phép thử nào cần đường mới thì tự bật.
     // Ngày ở đây quy theo GIỜ VIỆT NAM y như hàm SQL: cộng 7 giờ rồi mới lấy ngày.
+    // ============================================================
+    // V22 — TÓM TẮT NỘI DUNG TỪNG TỪ (chép đúng luật của file V22-...sql)
+    // ============================================================
+    if (ten === "tom_tat_noi_dung_tu") {
+      if (!V22_BAT) return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+      const cauBat = (DB.questions || []).filter(q => q.is_active);
+      const soCau = {}; const nghiaCoCau = new Set();
+      cauBat.forEach(q => {
+        soCau[q.word_id] = (soCau[q.word_id] || 0) + 1;
+        if (q.sense_id) nghiaCoCau.add(q.sense_id);
+      });
+      return { data: (DB.vocab_words || []).map(w => ({
+        id: w.id, set_id: w.set_id, term: w.term,
+        so_cau: soCau[w.id] || 0,
+        nghia: (DB.word_senses || []).filter(d => d.word_id === w.id)
+          .slice().sort((a, z) => (a.sort_order || 0) - (z.sort_order || 0)
+                               || String(a.id).localeCompare(String(z.id)))
+          .map(d => ({ id: d.id, definition: d.definition,
+                       part_of_speech: d.part_of_speech, co_cau: nghiaCoCau.has(d.id) }))
+      })), error: null };
+    }
     if (ten === "tom_tat_luot_theo_ngay" || ten === "srs_tat_ca" || ten === "fod_gan_day") {
       if (!V21_BAT) return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
@@ -956,6 +982,118 @@ HARD.unref && HARD.unref();
     return mb && /loadNotifications\(true\)/.test(mb[0])
       ? true : "openBell không còn gọi nhịp hai — mục 'hết câu' sẽ không bao giờ được tính";
   });
+  await check("V22: hai đường (có hàm / chưa có hàm) phải cho CÙNG MỘT kết quả", async () => {
+    // ⚠️ ĐÂY LÀ PHÉP THỬ QUAN TRỌNG NHẤT CỦA V22.
+    //
+    // Chuông đọc ba bảng để trả lời "từ nào chưa có nghĩa / chưa có câu / nghĩa nào
+    // chưa gắn câu riêng". V22 gộp ba lượt ấy thành một hàm SQL. Nếu hàm và đường
+    // lui cho ra hai kết quả khác nhau thì ngay lúc PG dán file, mọi con số trên
+    // chuông đổi — mà KHÔNG màn hình nào kêu lên được.
+    //
+    // Nên ở đây gọi docNoiDungTu HAI LẦN, một lần với hàm, một lần không, rồi so
+    // từng chữ. Dựng sẵn dữ liệu có đủ các ca: từ đa nghĩa mà một nghĩa chưa gắn
+    // câu, câu ĐÃ TẮT (không được tính), từ chưa có nghĩa nào, từ chưa có câu nào.
+    const truoc = { w: DB.vocab_words.length, d: DB.word_senses.length, q: DB.questions.length,
+                    set: DB.vocab_sets.length };
+    DB.vocab_sets.push({ id: "setV22", title: "Bộ V22", group_id: "g1", is_published: true, sort_order: 94 });
+    DB.vocab_words.push({ id: "wV22a", term: "v22a", set_id: "setV22", created_at: iso(-5) });
+    DB.vocab_words.push({ id: "wV22b", term: "v22b", set_id: "setV22", created_at: iso(-5) });
+    DB.word_senses.push({ id: "dV22a1", word_id: "wV22a", part_of_speech: "noun",
+      definition: "nghia mot", sort_order: 0 });
+    DB.word_senses.push({ id: "dV22a2", word_id: "wV22a", part_of_speech: "verb",
+      definition: "nghia hai", sort_order: 1 });
+    DB.questions.push({ id: "qV22a1", word_id: "wV22a", sense_id: "dV22a1",
+      kind: "cloze_mc", is_active: true, content: {} });
+    // câu ĐÃ TẮT gắn vào nghĩa hai — KHÔNG được tính là "nghĩa đã có câu"
+    DB.questions.push({ id: "qV22a2", word_id: "wV22a", sense_id: "dV22a2",
+      kind: "cloze_mc", is_active: false, content: {} });
+    const cu = V22_BAT;
+    try {
+      const doc = async bat => {
+        V22_BAT = bat;
+        await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+        return A.win.eval(`(async function(){
+          const ds = await docNoiDungTu();
+          return JSON.stringify((ds || []).slice().sort((a, z) => String(a.id).localeCompare(String(z.id))));
+        })()`);
+      };
+      const coHam = await doc(true);
+      const duongLui = await doc(false);
+      if (coHam !== duongLui) {
+        // Chỉ thẳng vào chỗ ĐẦU TIÊN lệch nhau — so hai chuỗi dài bằng mắt là vô ích.
+        let i = 0; while (i < coHam.length && coHam[i] === duongLui[i]) i++;
+        return "hai đường KHÁC NHAU từ ký tự " + i + " — có hàm: …"
+             + coHam.slice(Math.max(0, i - 40), i + 60) + " · đường lui: …"
+             + duongLui.slice(Math.max(0, i - 40), i + 60);
+      }
+      // và kết quả phải ĐÚNG, không chỉ là "giống nhau"
+      const t = JSON.parse(coHam).find(x => x.id === "wV22a");
+      if (!t) return "không thấy từ vừa dựng trong kết quả";
+      if (t.so_cau !== 1) return `so_cau ra ${t.so_cau} — câu ĐÃ TẮT bị đếm vào`;
+      if ((t.nghia || []).length !== 2) return "không gom đủ hai nghĩa";
+      if (t.nghia[0].co_cau !== true || t.nghia[1].co_cau !== false)
+        return "cờ co_cau sai: " + JSON.stringify(t.nghia.map(n => n.co_cau));
+      const r = JSON.parse(coHam).find(x => x.id === "wV22b");
+      if (!r || r.so_cau !== 0 || (r.nghia || []).length !== 0)
+        return "từ chưa có nghĩa/câu nào không ra 0 và mảng rỗng";
+      return true;
+    } finally {
+      V22_BAT = cu;
+      DB.vocab_words.length = truoc.w; DB.word_senses.length = truoc.d;
+      DB.questions.length = truoc.q; DB.vocab_sets.length = truoc.set;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
+
+  await check("thiếu MỘT hàm tóm tắt KHÔNG được tắt luôn những hàm khác", async () => {
+    // ⚠️ LỖI THẬT, TÔI TỰ GÂY RA NGÀY 31/08/2026 khi thêm V22, và đo được ngay:
+    // cờ "kho có hàm tóm tắt không" vốn là MỘT cờ chung. Kho của PG đang ở V21 —
+    // đủ ba hàm V21 — nhưng chưa có hàm V22. Lần hỏi hàm V22 đầu tiên latch cờ
+    // chung thành false, và từ đó ba hàm V21 cũng bị bỏ qua: trang Tổng quan nhảy
+    // từ 6 lượt đi mạng lên 96.
+    //
+    // Nghĩa là mỗi lần thêm một file migration mới, kho của người CHƯA KỊP DÁN nó
+    // sẽ chậm hẳn đi — hồi quy im lặng, không lỗi nào nổ ra. Phép thử này bịt khe.
+    const cu21 = V21_BAT, cu22 = V22_BAT;
+    try {
+      V21_BAT = true; V22_BAT = false;          // đúng tình trạng kho của PG
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+      // hỏi hàm CHƯA CÓ trước — đây là cú làm hỏng cờ chung
+      await A.win.eval(`docNoiDungTu()`);
+      QLOG = [];
+      await A.win.eval(`docSrs()`);
+      const so = QLOG.length; QLOG = null;
+      return so === 0 ? true
+        : `hỏi hàm V22 (chưa có) xong thì hàm V21 cũng bị bỏ qua — docSrs phải đọc thô ${so} lượt`;
+    } finally {
+      V21_BAT = cu21; V22_BAT = cu22; QLOG = null;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+    }
+  });
+
+  await check("V22: kho đã chạy hàm thì chuông tốn ÍT LƯỢT ĐI MẠNG hơn hẳn", async () => {
+    // Nếu ai đó "sửa cho an toàn" bằng cách vẫn đọc ba bảng rồi mới gọi hàm thì mục
+    // trên vẫn xanh mà cái lợi biến mất. Mục này canh cái lợi.
+    const cu = V22_BAT;
+    const dem = async bat => {
+      V22_BAT = bat;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+      QLOG = [];
+      await A.win.eval(`docNoiDungTu()`);
+      const so = QLOG.length; QLOG = null;
+      return so;
+    };
+    try {
+      const coHam = await dem(true), lui = await dem(false);
+      if (lui < 3) return `cảnh thử sai: đường lui chỉ ${lui} lượt, đáng lẽ 3 bảng`;
+      return coHam === 0 ? true
+        : `kho đã có hàm mà vẫn đọc thẳng ${coHam} bảng — không tiết kiệm được gì`;
+    } finally {
+      V22_BAT = cu; QLOG = null;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+    }
+  });
+
   check("admin: sửa dữ liệu xong KHÔNG được kéo cả kho về chỉ để cập nhật chuông", () => {
     // Sau mỗi cú duyệt / dời hạn, bản cũ gọi thẳng loadNotifications() — tức là
     // một cú bấm của PG kéo về 25 lượt nữa. Nay đi qua lamMoiChuong(), chỉ tính
@@ -5916,7 +6054,7 @@ HARD.unref && HARD.unref();
       // rồi nhớ luôn kết quả (_coHamTomTat) — đúng như ngoài đời. Những phép thử
       // chạy trước đã chốt nó thành false, nên bật V21_BAT lên mà không xoá cờ thì
       // mục này vẫn đo trên đường lui và ta canh nhầm thứ.
-      try { A.win.eval(`_coHamTomTat = null`); S.win.eval(`_coHamTomTat = null`); } catch { }
+      try { A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); S.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); } catch { }
       TRE_GIA = TRE;
       const bo = [[A, "Tổng quan", `loadOverview()`],
                   [A, "Lớp & Học sinh", `loadClasses()`],
@@ -5949,7 +6087,7 @@ HARD.unref && HARD.unref();
       // biến riêng (students, classes, pgStat...), nên trả DB về chỗ cũ thôi là
       // chưa đủ — những phép thử chạy sau sẽ đọc phải dữ liệu giả cỡ lớn của mục
       // này và đỏ oan. Đã dính đúng thế khi mới viết mục này.
-      try { A.win.eval(`_coHamTomTat = null`); S.win.eval(`_coHamTomTat = null`); } catch { }
+      try { A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); S.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); } catch { }
       try { A.win.eval(`bustQueryCache()`); S.win.eval(`bustQueryCache()`); } catch { }
       try { await A.win.eval(`loadClasses()`); } catch { }
       try { await A.win.eval(`loadOverview()`); } catch { }

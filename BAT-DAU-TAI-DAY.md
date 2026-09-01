@@ -645,7 +645,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 | 4 | **"Có học" = từ 10 câu ĐÃ LƯU** | `laNgayCoHoc` · `MOC_CAU_CO_HOC`. Em làm 1–9 câu vẫn được ghi nhận nhưng gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
-| 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V21** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
+| 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V22** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
 
 ---
 
@@ -2694,6 +2694,76 @@ Supabase → **Settings → API → "Max rows"**, mặc định **1000**. Nâng 
 hỏi bằng `.range(0, 999)` nên không đổi gì; chỉ nhánh lật-trang-bằng-mốc (`XIN_MOI_LUOT
 = 5000`) là được lợi, và nó đã có sẵn lưới `daDoTran` để không nhầm "trang ngắn" với
 "hết dữ liệu". Không chỗ nào trong web cắm cứng con số 1000 làm dấu hiệu bị cắt.
+
+### 6a-3sexquadragies. HAI VIỆC PG CHỐT "LÀM CẢ HAI" (31/08/2026)
+
+PG hỏi lại một câu rất đúng: *"tôi đã cho sẵn đề rồi mà nhỉ, tại sao lại động vào cách
+ra đề?"* — và tôi đã diễn đạt sai. **Đề là của PG.** Câu hỏi, câu ví dụ, nghĩa: PG soạn
+hết. Thứ máy tự làm chỉ là **3 phương án SAI** trong câu trắc nghiệm, lấy nghĩa của các
+từ khác trong kho làm mồi nhử. Đó là lý do duy nhất trang học sinh phải tải danh sách từ
+của mọi bộ.
+
+**Việc 1 — đọc lịch sử trả lời SAU khi đã cắt trần 50 từ.** Xem §6a-3quinquadragies để
+biết vì sao nó đắt. Kết quả: 8 lượt đi mạng còn 1, trang học sinh 36 → 29.
+
+⚠️ Chỗ nguy hiểm nhất và cách bịt: danh sách nạp lịch sử **không chỉ** là ba mục đã cắt,
+mà cộng thêm những từ đã được phục vụ trong buổi ôn **hôm nay** — vòng làm lại (2-3) lấy
+từ `buckets.allDue` chứ không lấy từ mục đã cắt. Thiếu một từ thì **không có lỗi nào nổ
+ra**, chỉ âm thầm sai. Có phép thử dựng 140 từ rải đủ **cả ba mục**, chạy `loadDueBuckets`
+thật rồi **so từng khoá** với bản tự tính từ toàn bộ lịch sử trong kho.
+
+**Việc 2 — V22: một hàm SQL tóm tắt nội dung cho chuông.**
+
+| | Chưa dán V22 | Đã dán V22 |
+|---|---|---|
+| Mở trang thầy/cô | 23 lượt | **11 lượt** |
+| Riêng chuông nhịp một | 20 lượt | **9 lượt** |
+
+Chuông quét ba bảng (`questions` · `vocab_words` · `word_senses`), mỗi bảng 3.000 dòng =
+4 lượt vì PostgREST cắt cứng 1000 dòng. Cả ba chỉ để trả lời mấy câu **đếm**. Hàm V22
+trả về **một dòng** chứa cả mảng, nên thoát hẳn chốt ấy — đúng mẹo của V21.
+
+⚠️ **Hàm SQL chỉ ĐẾM và GOM, không biết luật nghiệp vụ nào.** Ngưỡng "ít câu quá thì
+cảnh báo", luật "từ chỉ khác từ loại thì bỏ qua" (`kieuDaNghia`) vẫn nằm nguyên ở
+JavaScript. Chép luật xuống SQL là mở đường cho hai bản lệch nhau.
+
+---
+### 6a-3septenquadragies. MỘT CỜ CHUNG CHO NHIỀU HÀM — LỖI TÔI TỰ GÂY RA VÀ TỰ ĐO ĐƯỢC
+
+Thêm V22 xong, đo lại thì trang Tổng quan **nhảy từ 6 lượt lên 96**.
+
+Gốc: `_coHamTomTat` là **một cờ chung** cho mọi hàm tóm tắt. Kho của PG đang ở V21 — có
+đủ ba hàm V21 — nhưng chưa có hàm V22. Lần hỏi hàm V22 đầu tiên latch cờ chung thành
+`false`, và từ đó **ba hàm V21 cũng bị bỏ qua**.
+
+⚠️ **Nghĩa là mỗi lần thêm một file migration mới, kho của người CHƯA KỊP DÁN nó sẽ chậm
+hẳn đi.** Hồi quy im lặng, không lỗi nào nổ ra, và nó đánh đúng vào người dùng đang ở
+trạng thái bình thường nhất. Nay mỗi tên hàm nhớ riêng (`_coHamTomTat[ten]`), kèm phép
+thử: hỏi hàm chưa có xong thì hàm đã có **vẫn phải được dùng**.
+
+⚠️ **Cái giá còn lại, nói thẳng:** kho chưa dán V22 thì mỗi lần mở trang thầy/cô tốn
+**thêm đúng một lượt** để hỏi thăm hàm ấy (22 → 23). Nó biến mất ngay khi PG dán file.
+
+---
+### 6a-3duodequinquagies. PHÉP THỬ "HAI ĐƯỜNG PHẢI CHO CÙNG MỘT KẾT QUẢ" BẮT ĐƯỢC LỖI THẬT
+
+Mọi hàm tóm tắt đều có **hai đường**: kho đã chạy migration thì gọi hàm, chưa chạy thì
+đọc bảng thô. Hai đường cho hai kết quả khác nhau là **con số trên màn hình đổi ngay lúc
+PG dán file**, mà không màn hình nào kêu lên được.
+
+Nên V22 có một phép thử gọi `docNoiDungTu()` **hai lần** — một lần có hàm, một lần không —
+rồi **so từng chữ**. Nó bắt được ngay hai chuyện tôi làm sai:
+
+1. Tôi lỡ bỏ cột `sense_id` khỏi câu đọc của đường lui (để hai chỗ dùng chung khoá đệm
+   `"questions"` có cùng bộ cột). Hậu quả: đường lui không tính được cờ "nghĩa này đã có
+   câu riêng", nên chuông báo **nhầm** là mọi nghĩa đều chưa gắn câu — và chỉ nhầm khi
+   kho **chưa** chạy V22, tức đúng lúc không ai ngờ tới.
+2. Hai đường dựng đối tượng theo **thứ tự trường khác nhau** (`{...se, word_id}` đặt
+   `word_id` xuống cuối). Cùng dữ liệu, khác hình dạng — không sai ngay nhưng là cái bẫy
+   cho người sau. Đã dựng từng trường một, đúng thứ tự, ở cả hai đường.
+
+⚠️ Bài học: với mọi hàm tóm tắt sau này, **phép thử đầu tiên phải là "hai đường cho cùng
+một kết quả"**, không phải "hàm chạy được".
 
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
