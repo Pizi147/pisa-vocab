@@ -222,6 +222,7 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V19-MIGRATION-CHI-MUC-CHO-NHANH.sql` | ✅ đã chạy (27/08/2026) — thêm chỉ mục |
 | `V20-MIGRATION-BO-CHI-MUC-TRUNG.sql` | ✅ đã chạy (28/08/2026, PG báo) — bỏ 3 chỉ mục thừa |
 | `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql` | ✅ đã chạy (28/08/2026, PG báo) — 3 hàm tóm tắt, cắt số lượt đi mạng |
+| `V22-MIGRATION-TOM-TAT-NOI-DUNG.sql` | ❌ **CHƯA CHẠY** — 1 hàm tóm tắt nội dung, chuông 20 lượt còn 9 |
 
 Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·

@@ -645,7 +645,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 | 4 | **"Có học" = từ 10 câu ĐÃ LƯU** | `laNgayCoHoc` · `MOC_CAU_CO_HOC`. Em làm 1–9 câu vẫn được ghi nhận nhưng gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
-| 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V21** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
+| 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V22** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
 
 ---
 
@@ -2556,6 +2556,214 @@ dùng chuẩn **chặt bậc 5** (`nhomTuChoGiaoVien`), mốc mềm 75% **chỉ 
 Chính bộ phép thử này có mục *"trang thầy/cô KHÔNG còn chỗ nào dùng ngưỡng mềm 75%"* nói
 ngược lại tài liệu, và một mục khác còn **mang cái tên sai ấy**. Đã sửa cả tài liệu lẫn
 tên phép thử, và thêm một phép thử canh để câu ấy không mọc lại.
+
+### 6a-3duoquadragies. "BAD REQUEST" LÀ URL QUÁ DÀI, VÀ NÓ CÒN LÀM CẢ TRANG CHẬM (PG báo 31/08/2026)
+
+PG gửi hai ảnh. Ảnh cửa sổ: chọn **1.418 từ**, bấm "Bỏ qua 1 tuần" →
+**"Không lưu được: Bad Request"**. Ảnh mạng: trang thầy/cô **124 lượt gọi, xong sau 3 PHÚT**.
+
+Hai ảnh là **một lỗi**.
+
+`.in("id", ids)` được PostgREST dịch thành chuỗi trên URL. 1.418 mã × 37 ký tự
+≈ **52.000 ký tự**, gấp sáu lần trần ~8 KB của cổng Supabase. Máy chủ từ chối trước cả
+khi nhìn tới câu lệnh. Và ảnh mạng cho thấy lượt ghi ấy được **gửi lại nhiều lần**, mỗi
+lần giữ một kết nối **30–46 giây**. Trình duyệt chỉ có khoảng sáu kết nối, nên mọi thứ
+khác trên trang xếp hàng sau nó — kể cả những lượt OPTIONS xin phép CORS, vốn không hề
+đụng tới cơ sở dữ liệu, mà ảnh đo được 20 giây.
+
+⚠️ **`docTheoLo` đã lo phần ĐỌC từ lâu. Phần GHI thì chưa ai lo.** Nay có `ghiTheoLo`,
+và **11 chỗ** đã chuyển sang dùng: tự cho nghỉ · duyệt bỏ từ · Bỏ qua 1 tuần · duyệt bỏ
+hàng loạt · xoá bộ · xoá từ · xoá nghĩa thừa · xoá câu hỏi · giao thêm từ · hai lệnh cập
+nhật hàng loạt ở bảng tiến độ.
+
+⚠️ **Kho giả VỐN ĐÃ mô phỏng trần ấy** (`MAX_IN`) từ lâu — chỉ là chưa mục nào bấm các
+nút ghi hàng loạt với số mã đủ lớn. **Cơ chế có sẵn mà không ai kéo cò.** Bài học lặp
+lại lần thứ ba trong dự án này: một cái lưới an toàn không được thử thì không biết nó
+có phủ tới đâu.
+
+---
+### 6a-3trequadragies. HAI LƯỢT ĐỌC Y HỆT NHAU, CÁCH NHAU VÀI GIÂY (31/08/2026)
+
+Đo trên đúng cỡ dữ liệu của PG (32 em · 3.000 từ · 25 bộ · 30.000 dòng `srs_states`),
+đếm **cả phiên** như DevTools đếm:
+
+| | Trước | Sau |
+|---|---|---|
+| Mở trang học sinh rồi bấm sang Ôn tập | **69 lượt** | **36 lượt** |
+
+69 × ~1,75 (mỗi URL mới còn kèm một lượt OPTIONS) ≈ **121** — đúng con số trên ảnh PG chụp.
+
+**Ba chỗ, cả ba đều là "trả tiền hai lần cho cùng một thứ":**
+
+1. **`showReviewHub` gọi thẳng `loadDueBuckets`** thay vì `layBuckets()`. Gói ôn tập tốn
+   27 lượt (8 lô lịch sử trả lời + 8 lô dấu thẻ + 4 trang danh sách từ + …). Trang chủ
+   vừa trả tiền cho đúng 27 lượt ấy xong. Chú thích ở chỗ nạp ngầm **đã hứa** "em bấm
+   sang Ôn tập thì layBuckets() vẫn được gọi ở đó và dùng chung đúng một lượt đi mạng" —
+   lời hứa đúng, chỉ là màn Ôn tập không gọi `layBuckets`. Nay **cả ba** chỗ đi qua một cửa.
+2. **`flashcard_marks` bị chia lô theo `word_id`.** `ids` là mọi từ đến hạn của em (~800 mã)
+   → **8 lượt** chỉ để lấy về một danh sách `word_id`. Mà `.eq("student_id", …)` đã hẹp
+   sẵn rồi: mỗi em mỗi từ đúng một dòng. Nay đọc thẳng, lọc bằng JS: **1 lượt thay cho 8**.
+   Cùng lối nghĩ với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm `.in(word_id)`" ở `getSetStats`.
+3. **Hai câu quét cả bảng `vocab_words` vẫn lật trang bằng `.range()`.** Ảnh PG: một trang
+   mất **7,5 giây**. `.range(2000, 2999)` bắt PostgreSQL duyệt rồi vứt đi 2.000 dòng đầu.
+   Nay lật bằng **mốc** (`docTheoLo(..., "id")`) — một cú nhảy trong chỉ mục khoá chính.
+
+⚠️ **Lối mốc KHÔNG phải lúc nào cũng tốt hơn.** Nó phải hỏi thêm một lượt nữa để chắc đã
+hết (xem `daDoTran`), nên với bảng nhỏ nó **đắt hơn**: 2 lượt thay vì 1. Chỉ dùng cho
+những câu quét cả bảng. Đã thử áp cho lượt đọc `srs_states` của MỘT bộ và phép thử
+"mở một bộ từ chỉ được đọc kho tối đa 4 lượt" bắt được ngay — đã rút lại.
+
+---
+### 6a-3quattuorquadragies. KHO GIẢ NHẬN `.order()` RỒI VỨT ĐI (31/08/2026)
+
+Sửa xong mục trên thì bốn phép thử đỏ, kiểu "bộ thử phải có 2 từ, đang là 3" — **dữ liệu
+bị nhân đôi**.
+
+Gốc: kho giả viết `order() { return this; }`. Nó nhận lệnh sắp xếp rồi bỏ qua.
+
+Nghĩa là **cả một cơ chế chưa từng được kiểm chứng**: lối lật trang bằng mốc lấy mã của
+DÒNG CUỐI trang này làm mốc cho trang sau. Kho không sắp thì "dòng cuối" không phải mã
+lớn nhất, và trang sau lấy lại đúng những dòng vừa lấy. Trên kho thật PostgREST luôn sắp,
+nên bốn lượt đọc lật-trang-bằng-mốc đã có sẵn trong trang thầy/cô (`questions`,
+`words:min`, `senses:min`, `att:correct`) **chạy đúng do may**, không do được canh.
+
+Nay kho giả sắp thật, theo đúng thứ tự gọi và ổn định. Kèm hai phép thử: một mục đọc dữ
+liệu **cố tình xáo trộn** qua từng trang 2 dòng và đòi không trùng không sót, một mục
+canh chính hàm `order()` của kho giả để không ai đưa nó về `return this` nữa.
+
+⚠️ Đây là **lần thứ hai trong hai ngày** kho giả nói sai về kho thật (lần trước: thiếu
+hai hàm V16, xem §6a-3undequadragies). **Kho giả không tả đúng kho thật thì phép thử xanh
+cũng vô nghĩa** — khi một phép thử đỏ bất ngờ, hãy hỏi "kho giả có đang nói thật không"
+trước khi hỏi "code sai chỗ nào".
+
+---
+### 6a-3quinquadragies. CÒN LẠI GÌ, VÀ VÌ SAO TÔI CHƯA LÀM (31/08/2026)
+
+PG muốn **mọi thứ dưới 5 giây**. Sau các sửa trên, trang học sinh còn **36 lượt** (≈63 kèm
+OPTIONS). Trên đường truyền của PG (đo được ~1,7 giây mỗi vòng đi-về, sáu kết nối song
+song) thì đó vẫn chưa phải 5 giây. **Chưa đạt, và tôi nói thẳng thay vì báo xong.**
+
+Chỗ đắt nhất còn lại, và vì sao tôi **không** tự ý sửa:
+
+> `loadReviewBundle` tải **mọi từ của mọi bộ em nhìn thấy**, kèm nghĩa và từ đồng nghĩa —
+> 3.000 từ, khoảng 2,8 MB — trong khi mỗi buổi ôn chỉ dùng tối đa 50 từ (`CAP_ON_TAP`).
+> Danh sách đầy đủ ấy dùng làm **nguồn phương án nhiễu** (`buckets.all`) và để đếm.
+
+Cắt nó xuống là đụng vào **cách máy ra đề**: phương án nhiễu hẹp lại thì câu hỏi dễ đoán
+hơn, và `example_sentence` trong gói ấy còn được sáu chỗ trên màn hình em dùng để hiện
+"Vd: …". Đây đúng loại thay đổi mà dự án này đã trả giá nhiều lần khi làm vội. Phải hỏi
+PG trước, và phải có phép thử chứng minh chất lượng câu hỏi không đổi.
+
+### Ba thứ đã THỬ và ĐO, rồi RÚT LẠI — đừng làm lại
+
+⚠️ **Ghi ra đây vì cả ba đều "nghe rất hợp lý".** Không có phần này thì người sau lại
+làm đúng ba việc ấy, mất một buổi, rồi tự phát hiện ra như tôi.
+
+| Đã thử | Đo được | Vì sao rút |
+|---|---|---|
+| Cho `getSetStats` **dùng chung** lượt đọc từ của `loadReviewBundle` (một hàm, đệm bằng `nhoTam`) | **4,17 MB → 5,63 MB**, số lượt KHÔNG giảm | Hai chỗ gọi chạy SONG SONG, mà trang chủ có ghi (dấu ngày nghỉ / dấu flow) xen vào giữa — mọi lệnh ghi đều xoá sạch mục `nhoTam` (chúng không biết mình đọc bảng nào). Trượt đệm là chỗ nhẹ (`id,set_id`, 0,43 MB) đọc luôn bản NẶNG (1,90 MB). Đắt hơn hẳn. |
+| Cắt bớt cột của câu đọc nặng (bỏ `example_sentence`, `image_url`, `created_at`) rồi nạp riêng cho ~50 từ vào buổi | Tiết kiệm ~0,5 MB **thô** ≈ 0,1 MB sau nén, đổi lấy **+2 lượt đi mạng** | Trên đường truyền của PG một lượt đi-về tốn ~1,7 giây, còn 0,1 MB thì gần như không thấy. **Đổi byte lấy lượt là lỗ.** |
+| Nới `chiaLo` từ 100 lên 150–190 | 8 lô → 6 lô | Ăn gần hết phần dư an toàn của trần URL (~198 mã cho câu đọc lịch sử) để đổi 2 lượt. Không đáng — xem §6a-3duoquadragies. |
+
+⚠️ **Bài học chung: trên đường truyền của PG, SỐ LƯỢT ĐI MẠNG đắt hơn SỐ BYTE rất nhiều.**
+Đo được: 4,17 MB cho 36 lượt. Bớt được 1 MB mà thêm một lượt là lỗ. Mọi ý tưởng "tải nhẹ
+đi" phải kiểm lại bằng câu hỏi: *nó thêm hay bớt bao nhiêu lượt đi-về?*
+
+**Chỗ đắt thứ hai, dễ làm hơn nhưng vẫn phải hỏi:** `docLichSuOn` đọc lịch sử trả lời cho
+**mọi từ đến hạn** (~800 mã → **8 lô**), trong khi mỗi ngày em chỉ học tối đa 3 mục × 50 từ.
+Nếu đọc **sau** khi đã cắt theo `CAP_ON_TAP` thì còn 2 lô. Nhưng `correctQDate` là thứ
+quyết định "câu này em trả lời đúng rồi, đừng hỏi lại" — thiếu một mục là em gặp lại câu
+vừa làm đúng. Phải đổi thứ tự giữa `loadReviewBundle` và `loadDueBuckets`, và phải có phép
+thử chứng minh không mục nào của `correctQDate` biến mất.
+
+⚠️ **Đừng chữa hai chỗ này bằng cách nới `chiaLo`.** Trần URL ~8 KB cho khoảng **198 mã**
+với câu đọc lịch sử; con số 100 hiện nay là **cố ý để dư một nửa**. Nới lên 150 chỉ bớt
+được 2 lượt mà ăn hết phần dư — không đáng.
+
+### Một nút bấm MIỄN PHÍ mà không phải sửa dòng code nào
+
+Supabase → **Settings → API → "Max rows"**, mặc định **1000**. Nâng lên **5000**:
+
+| | Max rows 1000 | Max rows 5000 |
+|---|---|---|
+| Trang học sinh (cả phiên) | 36 lượt | **32 lượt** |
+| Trang thầy/cô (mở trang) | 22 lượt | **16 lượt** |
+| Riêng chuông nhịp 1 | 20 lượt | **14 lượt** |
+
+⚠️ **An toàn, đã soi từng chỗ:** `docHetTrang` và nhánh không-mốc của `fetchAllCo` đều
+hỏi bằng `.range(0, 999)` nên không đổi gì; chỉ nhánh lật-trang-bằng-mốc (`XIN_MOI_LUOT
+= 5000`) là được lợi, và nó đã có sẵn lưới `daDoTran` để không nhầm "trang ngắn" với
+"hết dữ liệu". Không chỗ nào trong web cắm cứng con số 1000 làm dấu hiệu bị cắt.
+
+### 6a-3sexquadragies. HAI VIỆC PG CHỐT "LÀM CẢ HAI" (31/08/2026)
+
+PG hỏi lại một câu rất đúng: *"tôi đã cho sẵn đề rồi mà nhỉ, tại sao lại động vào cách
+ra đề?"* — và tôi đã diễn đạt sai. **Đề là của PG.** Câu hỏi, câu ví dụ, nghĩa: PG soạn
+hết. Thứ máy tự làm chỉ là **3 phương án SAI** trong câu trắc nghiệm, lấy nghĩa của các
+từ khác trong kho làm mồi nhử. Đó là lý do duy nhất trang học sinh phải tải danh sách từ
+của mọi bộ.
+
+**Việc 1 — đọc lịch sử trả lời SAU khi đã cắt trần 50 từ.** Xem §6a-3quinquadragies để
+biết vì sao nó đắt. Kết quả: 8 lượt đi mạng còn 1, trang học sinh 36 → 29.
+
+⚠️ Chỗ nguy hiểm nhất và cách bịt: danh sách nạp lịch sử **không chỉ** là ba mục đã cắt,
+mà cộng thêm những từ đã được phục vụ trong buổi ôn **hôm nay** — vòng làm lại (2-3) lấy
+từ `buckets.allDue` chứ không lấy từ mục đã cắt. Thiếu một từ thì **không có lỗi nào nổ
+ra**, chỉ âm thầm sai. Có phép thử dựng 140 từ rải đủ **cả ba mục**, chạy `loadDueBuckets`
+thật rồi **so từng khoá** với bản tự tính từ toàn bộ lịch sử trong kho.
+
+**Việc 2 — V22: một hàm SQL tóm tắt nội dung cho chuông.**
+
+| | Chưa dán V22 | Đã dán V22 |
+|---|---|---|
+| Mở trang thầy/cô | 23 lượt | **11 lượt** |
+| Riêng chuông nhịp một | 20 lượt | **9 lượt** |
+
+Chuông quét ba bảng (`questions` · `vocab_words` · `word_senses`), mỗi bảng 3.000 dòng =
+4 lượt vì PostgREST cắt cứng 1000 dòng. Cả ba chỉ để trả lời mấy câu **đếm**. Hàm V22
+trả về **một dòng** chứa cả mảng, nên thoát hẳn chốt ấy — đúng mẹo của V21.
+
+⚠️ **Hàm SQL chỉ ĐẾM và GOM, không biết luật nghiệp vụ nào.** Ngưỡng "ít câu quá thì
+cảnh báo", luật "từ chỉ khác từ loại thì bỏ qua" (`kieuDaNghia`) vẫn nằm nguyên ở
+JavaScript. Chép luật xuống SQL là mở đường cho hai bản lệch nhau.
+
+---
+### 6a-3septenquadragies. MỘT CỜ CHUNG CHO NHIỀU HÀM — LỖI TÔI TỰ GÂY RA VÀ TỰ ĐO ĐƯỢC
+
+Thêm V22 xong, đo lại thì trang Tổng quan **nhảy từ 6 lượt lên 96**.
+
+Gốc: `_coHamTomTat` là **một cờ chung** cho mọi hàm tóm tắt. Kho của PG đang ở V21 — có
+đủ ba hàm V21 — nhưng chưa có hàm V22. Lần hỏi hàm V22 đầu tiên latch cờ chung thành
+`false`, và từ đó **ba hàm V21 cũng bị bỏ qua**.
+
+⚠️ **Nghĩa là mỗi lần thêm một file migration mới, kho của người CHƯA KỊP DÁN nó sẽ chậm
+hẳn đi.** Hồi quy im lặng, không lỗi nào nổ ra, và nó đánh đúng vào người dùng đang ở
+trạng thái bình thường nhất. Nay mỗi tên hàm nhớ riêng (`_coHamTomTat[ten]`), kèm phép
+thử: hỏi hàm chưa có xong thì hàm đã có **vẫn phải được dùng**.
+
+⚠️ **Cái giá còn lại, nói thẳng:** kho chưa dán V22 thì mỗi lần mở trang thầy/cô tốn
+**thêm đúng một lượt** để hỏi thăm hàm ấy (22 → 23). Nó biến mất ngay khi PG dán file.
+
+---
+### 6a-3duodequinquagies. PHÉP THỬ "HAI ĐƯỜNG PHẢI CHO CÙNG MỘT KẾT QUẢ" BẮT ĐƯỢC LỖI THẬT
+
+Mọi hàm tóm tắt đều có **hai đường**: kho đã chạy migration thì gọi hàm, chưa chạy thì
+đọc bảng thô. Hai đường cho hai kết quả khác nhau là **con số trên màn hình đổi ngay lúc
+PG dán file**, mà không màn hình nào kêu lên được.
+
+Nên V22 có một phép thử gọi `docNoiDungTu()` **hai lần** — một lần có hàm, một lần không —
+rồi **so từng chữ**. Nó bắt được ngay hai chuyện tôi làm sai:
+
+1. Tôi lỡ bỏ cột `sense_id` khỏi câu đọc của đường lui (để hai chỗ dùng chung khoá đệm
+   `"questions"` có cùng bộ cột). Hậu quả: đường lui không tính được cờ "nghĩa này đã có
+   câu riêng", nên chuông báo **nhầm** là mọi nghĩa đều chưa gắn câu — và chỉ nhầm khi
+   kho **chưa** chạy V22, tức đúng lúc không ai ngờ tới.
+2. Hai đường dựng đối tượng theo **thứ tự trường khác nhau** (`{...se, word_id}` đặt
+   `word_id` xuống cuối). Cùng dữ liệu, khác hình dạng — không sai ngay nhưng là cái bẫy
+   cho người sau. Đã dựng từng trường một, đúng thứ tự, ở cả hai đường.
+
+⚠️ Bài học: với mọi hàm tóm tắt sau này, **phép thử đầu tiên phải là "hai đường cho cùng
+một kết quả"**, không phải "hàm chạy được".
 
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào

@@ -1044,6 +1044,126 @@ try {
          : "CÀI TUỐT lên kho thiếu cột — hàm srs_tat_ca sẽ nổ lúc PG mở trang");
 } catch (e) { bao("V21 TỪ CHỐI cài khi kho chưa đủ V20", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// V22 — MỘT HÀM TÓM TẮT NỘI DUNG CHO CHUÔNG
+// ============================================================
+// ⚠️ Hàm này thay cho BA lượt quét cả bảng của chuông (questions · vocab_words ·
+// word_senses). Nó chỉ ĐẾM và GOM, không biết luật nghiệp vụ nào — nhưng nếu đếm
+// sai thì chuông báo sai, và PG đi tìm nội dung thiếu không có thật. Nên ở đây so
+// từng con số với chính SQL thô.
+const V22 = path.join(GOC, "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql");
+const BO22 = "22222222-0000-0000-0000-000000000001";
+const TU22A = "22222222-0000-0000-0000-00000000000a";   // 2 nghĩa, 1 nghĩa có câu
+const TU22B = "22222222-0000-0000-0000-00000000000b";   // 0 nghĩa, 0 câu
+try {
+  psql(["-d", "pisa", "-q", "-f", V22]);
+  const ver22 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V22 cài được, và kho báo đúng bản 22", ver22 === "22", "trả về: " + ver22);
+  psql(["-d", "pisa", "-q", "-f", V22]);
+  bao("V22 dán lại lần hai vẫn chạy được", true, "");
+
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into vocab_sets (id, title) values ('${BO22}', 'KT V22 bo')
+      on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term) values
+      ('${TU22A}', '${BO22}', 'v22_da_nghia'),
+      ('${TU22B}', '${BO22}', 'v22_trong')
+      on conflict (id) do nothing;
+    insert into word_senses (id, word_id, part_of_speech, definition, sort_order) values
+      ('22222222-0000-0000-0000-0000000000a1', '${TU22A}', 'noun', 'nghia mot', 0),
+      ('22222222-0000-0000-0000-0000000000a2', '${TU22A}', 'verb', 'nghia hai', 1)
+      on conflict (id) do nothing;
+    -- MỘT câu đang bật gắn vào nghĩa thứ nhất, MỘT câu ĐÃ TẮT gắn vào nghĩa thứ hai.
+    -- Câu đã tắt KHÔNG được tính, nếu không chuông sẽ im khi đáng lẽ phải kêu.
+    insert into questions (id, word_id, sense_id, kind, is_active, content) values
+      ('22222222-0000-0000-0000-0000000000c1', '${TU22A}', '22222222-0000-0000-0000-0000000000a1',
+       'cloze_mc', true,  '{}'::jsonb),
+      ('22222222-0000-0000-0000-0000000000c2', '${TU22A}', '22222222-0000-0000-0000-0000000000a2',
+       'cloze_mc', false, '{}'::jsonb)
+      on conflict (id) do nothing;`]);
+
+  const oTu = (id, loc) => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ${loc} from json_array_elements(tom_tat_noi_dung_tu()) e where e->>'id' = '${id}'`]).trim();
+
+  // --- đủ số dòng: MỘT phần tử cho MỖI từ trong kho ---
+  const soTu = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select json_array_length(tom_tat_noi_dung_tu())"]).trim();
+  const soThat = psql(["-d", "pisa", "-t", "-A", "-c", "select count(*) from vocab_words"]).trim();
+  bao("V22: trả về ĐÚNG một phần tử cho mỗi từ", soTu === soThat,
+      `hàm trả ${soTu} từ, bảng có ${soThat} — thiếu từ nào là chuông bỏ sót từ ấy`);
+
+  // --- đủ cột engine cần ---
+  const cot22 = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select string_agg(k, ',' order by k) from (select json_object_keys(tom_tat_noi_dung_tu()->0) k) z"]).trim();
+  const can22 = ["id", "nghia", "set_id", "so_cau", "term"];
+  const thieu22 = can22.filter(c => !cot22.split(",").includes(c));
+  bao("V22: trả ĐỦ các cột chuông cần", thieu22.length === 0,
+      "thiếu: " + thieu22.join(", ") + " (đang có: " + cot22 + ")");
+
+  // --- CHỈ đếm câu ĐANG BẬT ---
+  const soCauA = oTu(TU22A, "e->>'so_cau'");
+  bao("V22: so_cau CHỈ đếm câu đang bật, không đếm câu đã tắt", soCauA === "1",
+      `ra ${soCauA}, phải là 1 — câu đã tắt lọt vào thì chuông im khi đáng lẽ phải kêu`);
+  const soCauB = oTu(TU22B, "e->>'so_cau'");
+  bao("V22: từ chưa có câu nào ra so_cau = 0 (không phải null)", soCauB === "0",
+      "ra " + soCauB + " — chuông sẽ không đếm được từ chưa có câu");
+
+  // --- nghĩa: đủ số, đúng thứ tự, đúng cờ co_cau ---
+  const dsNghia22 = oTu(TU22A,
+    `(select string_agg((n->>'definition') || ':' || (n->>'co_cau'), ' ')
+        from json_array_elements(e->'nghia') n)`);
+  bao("V22: gom đủ CẢ HAI nghĩa, đúng thứ tự, và cờ co_cau đúng",
+      dsNghia22 === "nghia mot:true nghia hai:false",
+      `ra "${dsNghia22}" — phải là "nghia mot:true nghia hai:false"; sai cờ này là ` +
+      `chuông báo nhầm "nghĩa chưa gắn câu"`);
+  const nghiaB = oTu(TU22B, "json_array_length(e->'nghia')");
+  bao("V22: từ chưa có nghĩa nào ra mảng RỖNG (không phải null)", nghiaB === "0",
+      "ra " + nghiaB + " — chuông không nhận ra từ chưa có nghĩa");
+
+  // --- tổng số câu đang bật KHỚP với đếm thô ---
+  const tongCau = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select sum((e->>'so_cau')::int) from json_array_elements(tom_tat_noi_dung_tu()) e"]).trim();
+  const thoCau = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from questions where is_active"]).trim();
+  bao("V22: tổng so_cau KHỚP với đếm thẳng trên bảng", tongCau === thoCau,
+      `hàm cộng lại ra ${tongCau}, đếm thẳng ra ${thoCau}`);
+
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from questions where word_id in ('${TU22A}', '${TU22B}');
+    delete from word_senses where word_id in ('${TU22A}', '${TU22B}');
+    delete from vocab_words where id in ('${TU22A}', '${TU22B}');
+    delete from vocab_sets where id = '${BO22}';`]);
+} catch (e) {
+  bao("V22 cài được, và kho báo đúng bản 22", false,
+      String(e.stderr || e.stdout || e.message).slice(0, 400));
+}
+
+// ---- V22 TỪ CHỐI cài khi kho chưa đủ V21 ----
+try {
+  const thu22 = (ten, dung) => {
+    psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+    psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+    psql(["-d", ten, "-q", "-c", dung]);
+    try { psql(["-d", ten, "-q", "-f", V22]); return null; }
+    catch (e) { return String(e.stderr || e.stdout || e.message); }
+    finally { psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]); }
+  };
+  const m1 = thu22("pisa_v22_v20", `
+    create table questions (word_id uuid, sense_id uuid, is_active boolean);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 20 $x$;`);
+  bao("V22 TỪ CHỐI cài khi kho mới ở V20, và NÓI RÕ vì sao",
+      !!m1 && /cần ít nhất 21/.test(m1),
+      m1 ? "báo lỗi nhưng không phải vì canh gác: " + m1.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho mới ở V20");
+  const m2 = thu22("pisa_v22_thieucot", `
+    create table questions (word_id uuid, is_active boolean);
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 21 $x$;`);
+  bao("V22 TỪ CHỐI cài khi questions chưa có cột sense_id",
+      !!m2 && /chưa có cột sense_id/.test(m2),
+      m2 ? "báo lỗi nhưng không phải vì canh gác: " + m2.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho thiếu cột — hàm sẽ nổ lúc PG mở trang");
+} catch (e) { bao("V22 TỪ CHỐI cài khi kho chưa đủ V21", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào

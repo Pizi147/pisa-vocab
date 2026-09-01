@@ -226,13 +226,50 @@ function chiaLo(ids, coLo = 100) {
 //
 // ⚠️ VẪN GIỮ NGUYÊN LUẬT "MỘT LÔ HỎNG LÀ HỎNG CẢ": Promise.all trong runPooled
 // ném ngay khi một lô hỏng, nên không có chuyện trả về phần đã lấy như thể đã đủ.
-async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu") {
+// `khoa`: tên cột dùng làm MỐC lật trang (thường là "id"). Truyền vào thì mỗi lô
+// lật trang bằng mốc thay vì bằng "bỏ qua N dòng" — xem §"LẬT TRANG BẰNG MỐC".
+// ⚠️ CHỈ truyền khi truy vấn sắp CHÍNH cột đó và cột đó CÓ trong select. Truy vấn
+// sắp theo answered_at rồi mới tới id thì KHÔNG dùng được, sẽ bỏ sót dòng.
+async function docTheoLo(ids, build, mo = "Không tải được đầy đủ dữ liệu", khoa = null) {
   const phan = await runPooled(chiaLo(ids), async lo => {
-    const kq = await fetchAllCo(() => build(lo));
+    const kq = await fetchAllCo(() => build(lo), null, khoa);
     if (!kq.complete) throw new Error(mo + ": " + (kq.error || "chưa rõ nguyên nhân"));
     return kq.rows;
   }, 6);
   return phan.flat();
+}
+
+// ============================================================
+// GHI THEO LÔ — CÙNG TRẦN URL ẤY, NHƯNG CHO LỆNH GHI
+// ============================================================
+// ⚠️ LỖI THẬT, PG BÁO 31/08/2026, CÓ ẢNH: bấm "Bỏ qua 1 tuần" cho 1.418 từ →
+// **"Không lưu được: Bad Request"**.
+//
+// docTheoLo lo phần ĐỌC từ lâu rồi. Nhưng mọi lệnh GHI vẫn nhồi thẳng cả danh
+// sách mã vào `.in("id", ids)` — mà PostgREST dịch nó thành chuỗi trên URL y hệt
+// lượt đọc. 1.418 mã × 37 ký tự ≈ **52.000 ký tự**, gấp sáu lần trần ~8 KB của
+// cổng Supabase. Máy chủ từ chối trước cả khi nhìn tới câu lệnh.
+//
+// Và nó không chỉ hỏng một cú bấm: ảnh chụp mạng của PG cho thấy lượt ghi ấy bị
+// gửi lại nhiều lần, mỗi lần giữ một kết nối 30–46 GIÂY. Trình duyệt chỉ có
+// khoảng 6 kết nối, nên MỌI thứ khác trên trang xếp hàng sau nó — cả trang thầy/cô
+// "xong sau 3 phút" phần lớn là vì đúng một cú bấm này.
+//
+// ⚠️ CHẠY SONG SONG CÓ GIỚI HẠN 4, và KHÔNG ném lỗi giữa chừng: mỗi lô là một
+// lệnh ghi độc lập, lô này hỏng không làm lô kia chưa chạy. Ta để tất cả chạy
+// xong rồi báo lỗi ĐẦU TIÊN gặp được — đúng hình dạng { error } mà chỗ gọi vẫn
+// đang chờ, nên chỗ gọi không phải đổi cách kiểm lỗi.
+//
+// ⚠️ VẪN LÀ GHI KHÔNG NGUYÊN KHỐI: một lô hỏng thì các lô kia đã ghi rồi. Đó là
+// sự thật của cách cũ luôn (chỉ khác là cách cũ hỏng CẢ). Chỗ gọi phải báo lỗi
+// cho PG và để PG bấm lại — bấm lại là an toàn vì mọi lệnh ở đây đều ghi đè cùng
+// một giá trị, chạy hai lần cũng ra một kết quả.
+async function ghiTheoLo(ids, build) {
+  const ds = [...new Set((ids || []).map(String))];
+  if (!ds.length) return { error: null };
+  const ra = await runPooled(chiaLo(ds), lo => Promise.resolve(build(lo)), 4);
+  const hong = ra.find(r => r && r.error);
+  return { error: hong ? hong.error : null };
 }
 
 // ============================================================
@@ -977,6 +1014,10 @@ async function _loadSetBundleThat(studentId, setId) {
   if (wordIds.length) {
     const t0 = dauNgayVN(todayStr());
     const [srs, atts, marks] = await Promise.all([
+      // ⚠️ KHÔNG truyền khoá lật trang ở đây — CỐ Ý. Đây là dữ liệu của MỘT bộ, vài
+      // trăm dòng là cùng, tức gọn trong một trang. Lối mốc phải hỏi thêm MỘT lượt
+      // nữa để chắc chắn đã hết (xem daDoTran), nên với bảng nhỏ nó ĐẮT HƠN: 2 lượt
+      // thay vì 1. Chỉ dùng lối mốc cho những câu quét cả bảng.
       docTheoLo(wordIds, lo => sb.from("srs_states").select("*")
         .eq("student_id", studentId).in("word_id", lo).order("id"),
         "Không tải được tiến độ các từ trong bộ"),
@@ -2150,7 +2191,18 @@ let _coHamPhienV16 = null;
 // ⚠️ KHO CHƯA CHẠY V21 THÌ WEB VẪN PHẢI CHẠY ĐÚNG, chỉ chậm. Mỗi hàm dưới đây đều
 // có đường lui về lối đọc cũ. Chỉ coi là "chưa có hàm" với ĐÚNG mã lỗi PGRST202 —
 // nuốt mọi lỗi rồi lặng lẽ đi đường lui là che mất lỗi thật (hết quyền, sai kiểu).
-let _coHamTomTat = null;       // null = chưa biết · false = kho chưa chạy V21
+// ⚠️ NHỚ THEO TỪNG HÀM, KHÔNG PHẢI MỘT CỜ CHUNG.
+//
+// LỖI THẬT, ĐO ĐƯỢC 31/08/2026 ngay khi thêm V22: một cờ chung nghĩa là hàm nào
+// vắng mặt cũng tắt luôn TẤT CẢ. Kho của PG đang ở V21 — có đủ ba hàm của V21 —
+// nhưng chưa có hàm của V22. Cờ chung latch false ở lần hỏi hàm V22 đầu tiên, và
+// từ đó ba hàm V21 cũng bị bỏ qua: trang Tổng quan nhảy từ 6 lượt lên 96.
+//
+// Nghĩa là thêm một file migration mới sẽ LÀM CHẬM HẲN kho của người chưa kịp dán
+// nó — đúng kiểu hồi quy im lặng, không có lỗi nào nổ ra.
+//
+// Nay mỗi tên hàm nhớ riêng: null = chưa hỏi · false = kho chưa có hàm ẤY.
+const _coHamTomTat = {};
 
 function _laChuaCoHam(e) {
   return !!e && (e.code === "PGRST202"
@@ -2160,13 +2212,13 @@ function _laChuaCoHam(e) {
 // Lỗi khác (mạng, quyền) thì NÉM — mấy màn hình này đều dùng dữ liệu để ra quyết
 // định, trả rỗng như thể "không có gì" là kiểu sai tệ nhất của dự án này.
 async function _goiTomTat(ten, args) {
-  if (_coHamTomTat === false) return null;
+  if (_coHamTomTat[ten] === false) return null;
   const { data, error } = await sb.rpc(ten, args || {});
   if (error) {
-    if (_laChuaCoHam(error)) { _coHamTomTat = false; return null; }
+    if (_laChuaCoHam(error)) { _coHamTomTat[ten] = false; return null; }
     throw new Error(error.message || String(error));
   }
-  _coHamTomTat = true;
+  _coHamTomTat[ten] = true;
   // Hàm trả json_agg nên data đã là mảng. null xảy ra khi bảng rỗng ở kho cũ.
   return Array.isArray(data) ? data : (data == null ? [] : data);
 }
@@ -2187,6 +2239,87 @@ function docFodGanDay(tuNgay, soLuot) {
   return nhoTam(`tomtat:fod:${tuNgay}:${soLuot}`,
     () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }));
 }
+// ============================================================
+// TÓM TẮT NỘI DUNG TỪNG TỪ — MỘT LƯỢT THAY CHO MƯỜI HAI
+// ============================================================
+// Dù kho đã chạy V22 hay chưa, hàm này LUÔN trả về cùng một thứ:
+//
+//   [{ id, set_id, term, so_cau, nghia: [{ id, word_id, definition,
+//                                          part_of_speech, co_cau }] }]
+//
+// ⚠️ ĐO ĐƯỢC 31/08/2026: mở trang thầy/cô tốn 22 lượt đi mạng, và **20 trong 22
+// lượt ấy là của cái chuông**. Chuông quét ba bảng (questions · vocab_words ·
+// word_senses), mỗi bảng 3.000 dòng = 4 lượt vì PostgREST cắt cứng 1000 dòng.
+// Cả ba chỉ để trả lời mấy câu ĐẾM. Hàm V22 trả về MỘT dòng chứa cả mảng, nên
+// thoát hẳn chốt 1000 dòng: 12 lượt còn 1.
+//
+// ⚠️ HÀM SQL CHỈ ĐẾM VÀ GOM, KHÔNG BIẾT LUẬT NGHIỆP VỤ NÀO. Ngưỡng "ít câu quá
+// thì cảnh báo", luật "từ chỉ khác từ loại thì bỏ qua" (kieuDaNghia) — tất cả vẫn
+// nằm nguyên ở JavaScript. Chép luật xuống SQL là mở đường cho hai bản lệch nhau.
+//
+// ⚠️ Đường lui (kho chưa chạy V22) đọc ba bảng rồi tự gom — chậm y như cũ, nhưng
+// ra ĐÚNG hình dạng ấy, nên chuông không đổi một chữ nào khi PG chạy migration.
+// Cố ý gộp ở đây chứ không để chuông tự rẽ nhánh: rẽ nhánh là hai đường đi cho ra
+// hai kết quả khác nhau, mà loại lệch ấy không màn hình nào kêu lên được.
+function docTomTatNoiDungTu() {
+  return nhoTam("tomtat:noidung", () => _goiTomTat("tom_tat_noi_dung_tu"));
+}
+async function docNoiDungTu() {
+  const tomTat = await docTomTatNoiDungTu();
+  if (tomTat) {
+    // Hàm SQL không lặp lại word_id trong từng nghĩa (thừa 36 ký tự × mỗi nghĩa).
+    // Chuông thì cần — gắn lại ở đây, một chỗ duy nhất.
+    //
+    // ⚠️ DỰNG TỪNG TRƯỜNG MỘT, ĐÚNG THỨ TỰ như đường lui bên dưới. Không dùng
+    // `{ ...se, word_id }`: nó đặt word_id xuống CUỐI, nên hai đường ra hai hình
+    // dạng khác nhau dù cùng dữ liệu — và phép thử "hai đường phải cho cùng một
+    // kết quả" bắt được đúng chuyện đó. Giữ một hình dạng duy nhất thì không ai
+    // phải đoán đường nào đang chạy.
+    return (tomTat || []).map(w => ({
+      id: w.id, set_id: w.set_id, term: w.term, so_cau: w.so_cau || 0,
+      nghia: (w.nghia || []).map(se => ({
+        id: se.id, word_id: w.id, definition: se.definition,
+        part_of_speech: se.part_of_speech, co_cau: !!se.co_cau }))
+    }));
+  }
+  const [qs, words, dsNghia] = await Promise.all([
+    // ⚠️ PHẢI CÓ sense_id, và bộ cột phải KHỚP với chỗ đọc "questions" ở nhịp hai
+    // bên admin.html.
+    //
+    // Bỏ sense_id đi thì đường lui không tính được cờ "nghĩa này đã có câu riêng",
+    // nên chuông báo NHẦM là mọi nghĩa đều chưa gắn câu — mà chỉ khi kho CHƯA chạy
+    // V22, tức là đúng lúc không ai ngờ tới. Phép thử "hai đường phải cho cùng một
+    // kết quả" bắt được đúng chuyện này khi tôi lỡ bỏ cột đi.
+    //
+    // Và bộ đệm chỉ khoá theo TÊN, không theo danh sách cột — hai nơi chọn cột khác
+    // nhau thì nơi nào chạy trước sẽ quyết định, nơi kia nhận bản thiếu cột. Đúng
+    // lỗi đã xảy ra ở v83 với khoá "srs:all".
+    cachedFetchAll("questions", () => sb.from("questions")
+      .select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id"),
+    cachedFetchAll("words:min", () => sb.from("vocab_words")
+      .select("id,term,set_id").order("id"), QCACHE_TTL, "id"),
+    cachedFetchAll("senses:min", () => sb.from("word_senses")
+      .select("id,word_id,definition,part_of_speech").order("id"), QCACHE_TTL, "id")
+  ]);
+  const soCau = {}, nghiaCoCau = new Set();
+  (qs || []).forEach(q => {
+    if (!q.is_active) return;
+    soCau[q.word_id] = (soCau[q.word_id] || 0) + 1;
+    if (q.sense_id) nghiaCoCau.add(q.sense_id);
+  });
+  // ⚠️ KHÔNG đọc thêm cột sort_order chỉ để xếp: bộ đệm "senses:min" dùng chung
+  // với chỗ khác, thêm một cột là hai nơi lấy hai bộ cột khác nhau. Thứ tự nghĩa
+  // ở đây chỉ dùng để đếm và soi "nghĩa nào chưa gắn câu" — xếp theo id là đủ
+  // xác định, và không chỗ nào hiện danh sách này ra cho PG đọc theo thứ tự.
+  const nghiaTheo = {};
+  (dsNghia || []).slice().sort((a, z) => String(a.id).localeCompare(String(z.id)))
+    .forEach(d => (nghiaTheo[d.word_id] = nghiaTheo[d.word_id] || []).push({
+      id: d.id, word_id: d.word_id, definition: d.definition,
+      part_of_speech: d.part_of_speech, co_cau: nghiaCoCau.has(d.id) }));
+  return (words || []).map(w => ({ id: w.id, set_id: w.set_id, term: w.term,
+    so_cau: soCau[w.id] || 0, nghia: nghiaTheo[w.id] || [] }));
+}
+
 // ============================================================
 // MỘT HÌNH DẠNG DUY NHẤT CHO "LƯỢT TRẢ LỜI THEO NGÀY"
 // ============================================================
@@ -2321,7 +2454,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 21;
+const KHO_CAN_BAN = 22;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2332,6 +2465,7 @@ const KHO_FILE_BAN = {
   19: "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql",
   20: "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql",
   21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
+  22: "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -2343,7 +2477,7 @@ const KHO_FILE_BAN = {
 //
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
-const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21]);
+const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -2751,9 +2885,16 @@ async function loadReviewBundle(student) {
     // ⚠️ Trước đây nhồi CẢ setIds vào một URL. Em được giao vài trăm bộ (lớp học
     // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414,
     // fetchAllStrict ném lỗi và trang chủ không mở được. docTheoLo chia lô 100.
+    // ⚠️ LẬT TRANG BẰNG MỐC ("id"), KHÔNG bằng .range().
+    //
+    // Đây là câu ĐỌC NẶNG NHẤT của trang học sinh: mọi từ của mọi bộ em nhìn thấy,
+    // kèm nghĩa và từ đồng nghĩa. Ảnh chụp mạng của PG 31/08/2026 cho thấy đúng
+    // câu này mất 7,5 giây cho một trang. Lối .range(2000, 2999) bắt PostgreSQL
+    // duyệt rồi vứt đi 2.000 dòng đầu mới lấy được trang thứ ba — càng nhiều từ
+    // càng chậm theo cấp số nhân. Lối mốc là một cú nhảy trong chỉ mục khoá chính.
     docTheoLo(setIds, lo => sb.from("vocab_words")
       .select("*, word_senses(*, word_synonyms(*))").in("set_id", lo).order("id"),
-      "Không tải được danh sách từ để dựng buổi ôn"),
+      "Không tải được danh sách từ để dựng buổi ôn", "id"),
     // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
     //
     // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
@@ -2896,53 +3037,97 @@ async function loadReviewBundle(student) {
     st._quaHanBoGiao = true;
     st._ngayQuaHanBo = d;
   });
-  let correctQDate = {}, todayByWord = {}, fodByWord = {}, senseSeenByWord = {};
   let markSet = new Set();
-  let _giayMoiCau = null;      // tốc độ làm bài của em này, xem uocLuongGiayMoiCau
   if (dueList.length) {
-    const t0 = dauNgayVN(today);
-    const ids = dueList.map(w => w.id);
-    // ⚠️ exercise_kind BẮT BUỘC phải nằm trong select. Thiếu nó thì dòng
-    // normAttemptKind(a.exercise_kind) bên dưới nhận undefined, nên MỌI câu đã
-    // trả lời đúng đều bị xếp chung vào khoá "undefined" thay vì đúng dạng bài.
-    // Hậu quả (đã từng âm thầm xảy ra): correctQDate["cloze_mc"] luôn rỗng nên
-    // (1) em gặp lại y nguyên câu mình vừa làm đúng, và (2) nhánh dùng lại câu
-    // cũ sau 7 ngày không bao giờ chạy vì không tra được ngày làm đúng.
-    // ⚠️ STRICT + CHIA LÔ. Danh sách ôn tập một ngày dồn có thể vượt 150 từ:
-    // nhồi hết vào URL là máy chủ từ chối, fetchAll cũ trả rỗng và buổi ôn
-    // lặng lẽ mất hết câu kho + hỏi lại đúng câu em vừa làm đúng.
-    const [atts, marks] = await Promise.all([
-      docLichSuOn(student.id, ids),
-      docTheoLo(ids, lo => sb.from("flashcard_marks").select("word_id")
-        .eq("student_id", student.id).in("word_id", lo).order("id"),
-        "Không tải được dấu thẻ ghi nhớ")
+    const [marks] = await Promise.all([
+      // ⚠️ KHÔNG chia lô theo word_id ở đây — CỐ Ý, và đây là chỗ đắt thật.
+      //
+      // ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: `ids` là mọi từ đến hạn
+      // của em, khoảng 800 mã → chiaLo cắt thành **8 lượt đi mạng** chỉ để lấy về
+      // một danh sách `word_id`. Mà `.eq("student_id", …)` đã hẹp sẵn: mỗi em mỗi
+      // từ đúng MỘT dòng, và mỗi dòng chỉ có một cột.
+      //
+      // Đọc thẳng cả bảng dấu của em rồi lọc bằng JS: **1 lượt thay cho 8**, dữ
+      // liệu về nhiều hơn vài chục ki-lô-bai nhưng bớt bảy vòng đi-về (mỗi vòng
+      // còn kéo theo một lượt xin phép CORS nữa).
+      //
+      // ⚠️ Cùng lối nghĩ với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm .in(word_id)" ở
+      // getSetStats. Lọc hẹp là tốt khi nó cắt được nhiều dòng; ở đây nó không cắt
+      // được gì mà chỉ băm một lượt đọc thành tám.
+      // `id` phải nằm trong select: lối lật trang bằng MỐC dùng chính cột ấy làm mốc.
+      fetchAllStrict(() => sb.from("flashcard_marks").select("id,word_id")
+        .eq("student_id", student.id).order("id"), null, "id")
     ]);
-    // atts đã sắp answered_at GIẢM DẦN, nên dòng đầu tiên gặp của mỗi nghĩa là
-    // mốc MỚI NHẤT — dùng cho xoay vòng nghĩa (chonNghiaXoayVong).
-    (atts || []).forEach(a => {
-      // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
-      // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
-      // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
-      if (a.exercise_kind === "game") return;
-      if (a.result === "correct" && a.question_id) {
-        const k = normAttemptKind(a.exercise_kind);
-        const m = correctQDate[k] = correctQDate[k] || {};
-        if (!m[a.question_id]) m[a.question_id] = a.answered_at;
-      }
-      if (a.sense_id) {
-        const m = senseSeenByWord[a.word_id] = senseSeenByWord[a.word_id] || {};
-        if (!m[a.sense_id]) m[a.sense_id] = a.answered_at;
-      }
-      if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
-      if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
-    });
     markSet = new Set((marks || []).map(m => m.word_id));
-    _giayMoiCau = uocLuongGiayMoiCau(atts);
   }
-  const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null,
-    _todayAttempts: todayByWord[w.id] || [], _fodResults: fodByWord[w.id] || [],
-    _senseSeen: senseSeenByWord[w.id] || {} }));
-  return { due, all, correctQDate, giayMoiCau: _giayMoiCau };
+  // ⚠️ KHÔNG có _todayAttempts / _fodResults / _senseSeen ở đây nữa — xem
+  // napLichSuChoTuOn ngay dưới. Chúng được gắn SAU khi đã cắt theo trần 50 từ.
+  const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null }));
+  return { due, all };
+}
+
+// ============================================================
+// LỊCH SỬ TRẢ LỜI — CHỈ ĐỌC CHO NHỮNG TỪ THẬT SỰ VÀO BUỔI HÔM NAY
+// ============================================================
+// ⚠️ ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: bản cũ đọc lịch sử cho MỌI
+// từ đến hạn — em nặng nhất là ~390 từ, cộng từ của các bộ giao quá hạn thành gần
+// 800 mã → chiaLo cắt thành **8 lượt đi mạng**. Mà mỗi ngày em chỉ làm tối đa
+// 3 mục × 50 từ (CAP_ON_TAP). Bảy phần tám lượng dữ liệu ấy tải về rồi bỏ đi.
+//
+// Nay đọc SAU khi đã cắt, cho đúng những từ dùng tới: **2 lượt thay cho 8**.
+//
+// ⚠️ ĐỌC KỸ DANH SÁCH `dsTu` GỒM NHỮNG GÌ — đây là chỗ dễ làm hỏng nhất.
+// Không chỉ là ba mục đã cắt. Phải CỘNG THÊM những từ đã được phục vụ trong các
+// buổi ôn HÔM NAY (`fixed`), vì lượt làm lại (vòng 2-3) lấy từ `buckets.allDue`
+// chứ không lấy từ mục đã cắt — một từ đã trả lời sai ở vòng 1 rồi rời khỏi mục
+// vẫn phải quay lại ở vòng 2, và nó cần đủ lịch sử.
+//
+// Thiếu một từ trong danh sách này thì hậu quả là gì:
+//   • correctQDate thiếu câu của nó  → em bị hỏi lại đúng câu vừa trả lời đúng;
+//   • _senseSeen rỗng                → xoay vòng nghĩa mất trí nhớ, hỏi lại một nghĩa;
+//   • _fodResults rỗng               → mức nhớ hiện thấp hơn sự thật.
+// Cả ba đều KHÔNG nổ lỗi, chỉ âm thầm sai. Vì thế có phép thử riêng canh đúng
+// chuyện "đọc ít đi mà không mất mục nào" (tìm "đọc lịch sử SAU khi cắt" trong
+// kiem-thu.js), và nó so từng khoá với bản đọc đầy đủ.
+//
+// GẮN THẲNG vào chính các đối tượng từ (không dựng bản sao): c2.vao / c1.vao /
+// c0.vao / allDue đều trỏ về cùng những đối tượng ấy, nên gắn một lần là mọi nơi
+// cùng thấy. Dựng bản sao ở đây là allDue giữ bản cũ, thiếu trường, và lỗi chỉ lộ
+// ra ở vòng làm lại.
+async function napLichSuChoTuOn(student, dsTu) {
+  const ra = { correctQDate: {}, giayMoiCau: null };
+  const ids = [...new Set((dsTu || []).map(w => w && w.id).filter(Boolean))];
+  if (!ids.length) return ra;
+  const t0 = dauNgayVN(todayStr());
+  const atts = await docLichSuOn(student.id, ids);
+  const todayByWord = {}, fodByWord = {}, senseSeenByWord = {};
+  // atts đã sắp answered_at GIẢM DẦN, nên dòng đầu tiên gặp của mỗi nghĩa là
+  // mốc MỚI NHẤT — dùng cho xoay vòng nghĩa (chonNghiaXoayVong).
+  (atts || []).forEach(a => {
+    // Lượt chơi game không được tính là "đã làm câu này rồi" (cùng lý do đã ghi
+    // ở loadSetBundle). Lọc trong JS chứ không dùng .neq() dưới SQL: dòng cũ có
+    // exercise_kind = NULL sẽ bị điều kiện NULL <> 'game' loại mất oan.
+    if (a.exercise_kind === "game") return;
+    if (a.result === "correct" && a.question_id) {
+      const k = normAttemptKind(a.exercise_kind);
+      const m = ra.correctQDate[k] = ra.correctQDate[k] || {};
+      if (!m[a.question_id]) m[a.question_id] = a.answered_at;
+    }
+    if (a.sense_id) {
+      const m = senseSeenByWord[a.word_id] = senseSeenByWord[a.word_id] || {};
+      if (!m[a.sense_id]) m[a.sense_id] = a.answered_at;
+    }
+    if (a.answered_at >= t0) (todayByWord[a.word_id] = todayByWord[a.word_id] || []).push(a);
+    if (a.is_first_of_day) (fodByWord[a.word_id] = fodByWord[a.word_id] || []).push(a.result === "correct");
+  });
+  (dsTu || []).forEach(w => {
+    if (!w) return;
+    w._todayAttempts = todayByWord[w.id] || [];
+    w._fodResults = fodByWord[w.id] || [];
+    w._senseSeen = senseSeenByWord[w.id] || {};
+  });
+  ra.giayMoiCau = uocLuongGiayMoiCau(atts);
+  return ra;
 }
 
 // ============================================================
@@ -3152,7 +3337,7 @@ async function loadDueBuckets(student) {
   // cùng buổi. Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ đúng mục.
   const [cfg, b, sessions, phienBaiTap] = await Promise.all([
     loadConfig(),
-    loadReviewBundle(student),       // {due, all, correctQDate}
+    loadReviewBundle(student),       // {due, all} — lịch sử trả lời đọc SAU khi cắt
     // ⚠️ ĐỌC NGHIÊM + THỨ TỰ XÁC ĐỊNH.
     // Đọc hụt = "hôm nay chưa xếp từ nào vào mục nào" → từ nhảy mục giữa buổi.
     // Và phải sắp theo created_at rồi mới tới id: id là UUID NGẪU NHIÊN, nên thứ
@@ -3233,11 +3418,21 @@ async function loadDueBuckets(student) {
   // không giao gì cả — nhưng KHÔNG được ghi ngày rảnh, và đứt chuỗi dù không có
   // lỗi gì. Ngày rảnh phải hỏi coTheLam, không hỏi totalDue.
   const coTheLam = c2.vao.length + c1.vao.length + c0.vao.length;
-  const bk = { all: b.all, correctQDate: b.correctQDate, allDue: withOv,
+  // ============================================================
+  // ĐỌC LỊCH SỬ TRẢ LỜI — ĐÚNG LÚC NÀY, KHÔNG SỚM HƠN
+  // ============================================================
+  // Tới đây mới biết hôm nay em thật sự làm những từ nào, nên tới đây mới đọc.
+  // Xem chú thích dài ở napLichSuChoTuOn để biết vì sao danh sách phải CỘNG THÊM
+  // những từ đã được phục vụ trong buổi hôm nay (`fixed`), không chỉ ba mục đã cắt.
+  const canLichSu = [...c2.vao, ...c1.vao, ...c0.vao];
+  const daCo = new Set(canLichSu.map(w => w.id));
+  withOv.forEach(w => { if (fixed[w.id] && !daCo.has(w.id)) { canLichSu.push(w); daCo.add(w.id); } });
+  const ls = await napLichSuChoTuOn(student, canLichSu);
+  const bk = { all: b.all, correctQDate: ls.correctQDate, allDue: withOv,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
-           giayMoiCau: b.giayMoiCau,          // để trang chủ nói "≈ N phút"
+           giayMoiCau: ls.giayMoiCau,         // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
   // ⚠️ CỜ "THIẾU NỘI DUNG" KHÔNG ĐƯỢC ĐÓNG BĂNG CẢ NGÀY.
   //
@@ -4348,9 +4543,10 @@ async function getSetStats(studentId, setIds) {
   // ⚠️ STRICT. Con số trên thẻ bộ từ KHÔNG chỉ để nhìn: nó là thứ nói với em
   // "bộ này còn 30 từ chưa học → quá hạn". Đọc hụt là em bị đẩy đi học lại từ đã
   // thuộc, hoặc ngược lại tưởng đã xong. Chia lô vì PG có thể giao rất nhiều bộ.
+  // Lật trang bằng mốc — cùng lý do với câu đọc nặng ở loadReviewBundle.
   const words = await docTheoLo(setIds, lo => sb.from("vocab_words")
     .select("id,set_id").in("set_id", lo).order("id"),
-    "Không tải được danh sách từ của các bộ");
+    "Không tải được danh sách từ của các bộ", "id");
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;

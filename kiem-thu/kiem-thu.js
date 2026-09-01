@@ -253,7 +253,35 @@ function makeQuery(table) {
       if (conds.length) rows = rows.filter(r => conds.some(k => hop(r, k)));
       return this;
     },
-    order() { canSelect("order"); return this; },
+    // ============================================================
+    // SẮP XẾP THẬT — KHO GIẢ PHẢI NÓI THẬT VỀ KHO THẬT
+    // ============================================================
+    // ⚠️ Bản cũ: `order() { return this; }` — nhận rồi vứt đi.
+    //
+    // Điều đó làm CẢ MỘT CƠ CHẾ trở nên không kiểm chứng được: lối "lật trang bằng
+    // mốc" (_fetchAllTheoMoc) lấy mã của DÒNG CUỐI trang này làm mốc cho trang sau.
+    // Nếu kho không sắp xếp thì "dòng cuối" không phải mã lớn nhất, và trang sau
+    // lấy lại đúng những dòng vừa lấy — DỮ LIỆU BỊ NHÂN ĐÔI. Trên kho thật
+    // PostgREST luôn sắp, nên lỗi chỉ hiện ra khi có ai đó thêm .order() sai.
+    //
+    // Nay sắp thật, theo ĐÚNG thứ tự gọi (PostgREST cũng vậy: .order("a").order("b")
+    // = sắp theo a rồi mới tới b), và ổn định.
+    order(cot, o) {
+      canSelect("order");
+      if (!cot) return this;
+      const giam = !!(o && o.ascending === false);
+      const cu = rows.map((r, i) => [r, i]);
+      cu.sort((x, y) => {
+        const a = x[0][cot], b = y[0][cot];
+        if (a === b) return x[1] - y[1];                 // ổn định
+        if (a === undefined || a === null) return 1;     // NULL xuống cuối
+        if (b === undefined || b === null) return -1;
+        const d = a < b ? -1 : 1;
+        return giam ? -d : d;
+      });
+      rows = cu.map(x => x[0]);
+      return this;
+    },
     limit(n) { canSelect("limit"); rows = rows.slice(0, n); return this; },
     range(a, b) { canSelect("range"); const keep = rows; rows = keep.slice(a, b + 1); const p = this.then(x => x); rows = keep; return p; },
     single() { canSelect("single"); this._single = 1; return this; },
@@ -421,6 +449,10 @@ let RPC_BAT = false;          // true = coi như máy chủ đã có hàm ghi ng
 // true = coi như kho ĐÃ chạy V21 (ba hàm tóm tắt). Mặc định false để phép thử cũ
 // chạy trên đường lui — phải biết chắc đường lui còn sống.
 let V21_BAT = false;
+// Cùng lối với V21_BAT, cho hàm tóm tắt NỘI DUNG của V22. Mặc định TẮT để mọi phép
+// thử cũ vẫn chạy trên ĐƯỜNG LUI (ba lượt đọc bảng) — ta cần biết chắc đường lui
+// còn sống, vì kho của PG chưa chạy V22.
+let V22_BAT = false;
 // Phiên bản hàm trên máy chủ:
 //   12 = hàm cũ, bỏ sót recover_stage
 //   13 = đã chạy V13
@@ -442,6 +474,28 @@ const sbMock = {
     // ⚠️ Mặc định TẮT (V21_BAT = false) để mọi phép thử cũ vẫn chạy trên ĐƯỜNG LUI
     // — ta cần biết chắc đường lui còn sống. Phép thử nào cần đường mới thì tự bật.
     // Ngày ở đây quy theo GIỜ VIỆT NAM y như hàm SQL: cộng 7 giờ rồi mới lấy ngày.
+    // ============================================================
+    // V22 — TÓM TẮT NỘI DUNG TỪNG TỪ (chép đúng luật của file V22-...sql)
+    // ============================================================
+    if (ten === "tom_tat_noi_dung_tu") {
+      if (!V22_BAT) return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+      const cauBat = (DB.questions || []).filter(q => q.is_active);
+      const soCau = {}; const nghiaCoCau = new Set();
+      cauBat.forEach(q => {
+        soCau[q.word_id] = (soCau[q.word_id] || 0) + 1;
+        if (q.sense_id) nghiaCoCau.add(q.sense_id);
+      });
+      return { data: (DB.vocab_words || []).map(w => ({
+        id: w.id, set_id: w.set_id, term: w.term,
+        so_cau: soCau[w.id] || 0,
+        nghia: (DB.word_senses || []).filter(d => d.word_id === w.id)
+          .slice().sort((a, z) => (a.sort_order || 0) - (z.sort_order || 0)
+                               || String(a.id).localeCompare(String(z.id)))
+          .map(d => ({ id: d.id, definition: d.definition,
+                       part_of_speech: d.part_of_speech, co_cau: nghiaCoCau.has(d.id) }))
+      })), error: null };
+    }
     if (ten === "tom_tat_luot_theo_ngay" || ten === "srs_tat_ca" || ten === "fod_gan_day") {
       if (!V21_BAT) return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
@@ -928,6 +982,118 @@ HARD.unref && HARD.unref();
     return mb && /loadNotifications\(true\)/.test(mb[0])
       ? true : "openBell không còn gọi nhịp hai — mục 'hết câu' sẽ không bao giờ được tính";
   });
+  await check("V22: hai đường (có hàm / chưa có hàm) phải cho CÙNG MỘT kết quả", async () => {
+    // ⚠️ ĐÂY LÀ PHÉP THỬ QUAN TRỌNG NHẤT CỦA V22.
+    //
+    // Chuông đọc ba bảng để trả lời "từ nào chưa có nghĩa / chưa có câu / nghĩa nào
+    // chưa gắn câu riêng". V22 gộp ba lượt ấy thành một hàm SQL. Nếu hàm và đường
+    // lui cho ra hai kết quả khác nhau thì ngay lúc PG dán file, mọi con số trên
+    // chuông đổi — mà KHÔNG màn hình nào kêu lên được.
+    //
+    // Nên ở đây gọi docNoiDungTu HAI LẦN, một lần với hàm, một lần không, rồi so
+    // từng chữ. Dựng sẵn dữ liệu có đủ các ca: từ đa nghĩa mà một nghĩa chưa gắn
+    // câu, câu ĐÃ TẮT (không được tính), từ chưa có nghĩa nào, từ chưa có câu nào.
+    const truoc = { w: DB.vocab_words.length, d: DB.word_senses.length, q: DB.questions.length,
+                    set: DB.vocab_sets.length };
+    DB.vocab_sets.push({ id: "setV22", title: "Bộ V22", group_id: "g1", is_published: true, sort_order: 94 });
+    DB.vocab_words.push({ id: "wV22a", term: "v22a", set_id: "setV22", created_at: iso(-5) });
+    DB.vocab_words.push({ id: "wV22b", term: "v22b", set_id: "setV22", created_at: iso(-5) });
+    DB.word_senses.push({ id: "dV22a1", word_id: "wV22a", part_of_speech: "noun",
+      definition: "nghia mot", sort_order: 0 });
+    DB.word_senses.push({ id: "dV22a2", word_id: "wV22a", part_of_speech: "verb",
+      definition: "nghia hai", sort_order: 1 });
+    DB.questions.push({ id: "qV22a1", word_id: "wV22a", sense_id: "dV22a1",
+      kind: "cloze_mc", is_active: true, content: {} });
+    // câu ĐÃ TẮT gắn vào nghĩa hai — KHÔNG được tính là "nghĩa đã có câu"
+    DB.questions.push({ id: "qV22a2", word_id: "wV22a", sense_id: "dV22a2",
+      kind: "cloze_mc", is_active: false, content: {} });
+    const cu = V22_BAT;
+    try {
+      const doc = async bat => {
+        V22_BAT = bat;
+        await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+        return A.win.eval(`(async function(){
+          const ds = await docNoiDungTu();
+          return JSON.stringify((ds || []).slice().sort((a, z) => String(a.id).localeCompare(String(z.id))));
+        })()`);
+      };
+      const coHam = await doc(true);
+      const duongLui = await doc(false);
+      if (coHam !== duongLui) {
+        // Chỉ thẳng vào chỗ ĐẦU TIÊN lệch nhau — so hai chuỗi dài bằng mắt là vô ích.
+        let i = 0; while (i < coHam.length && coHam[i] === duongLui[i]) i++;
+        return "hai đường KHÁC NHAU từ ký tự " + i + " — có hàm: …"
+             + coHam.slice(Math.max(0, i - 40), i + 60) + " · đường lui: …"
+             + duongLui.slice(Math.max(0, i - 40), i + 60);
+      }
+      // và kết quả phải ĐÚNG, không chỉ là "giống nhau"
+      const t = JSON.parse(coHam).find(x => x.id === "wV22a");
+      if (!t) return "không thấy từ vừa dựng trong kết quả";
+      if (t.so_cau !== 1) return `so_cau ra ${t.so_cau} — câu ĐÃ TẮT bị đếm vào`;
+      if ((t.nghia || []).length !== 2) return "không gom đủ hai nghĩa";
+      if (t.nghia[0].co_cau !== true || t.nghia[1].co_cau !== false)
+        return "cờ co_cau sai: " + JSON.stringify(t.nghia.map(n => n.co_cau));
+      const r = JSON.parse(coHam).find(x => x.id === "wV22b");
+      if (!r || r.so_cau !== 0 || (r.nghia || []).length !== 0)
+        return "từ chưa có nghĩa/câu nào không ra 0 và mảng rỗng";
+      return true;
+    } finally {
+      V22_BAT = cu;
+      DB.vocab_words.length = truoc.w; DB.word_senses.length = truoc.d;
+      DB.questions.length = truoc.q; DB.vocab_sets.length = truoc.set;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
+
+  await check("thiếu MỘT hàm tóm tắt KHÔNG được tắt luôn những hàm khác", async () => {
+    // ⚠️ LỖI THẬT, TÔI TỰ GÂY RA NGÀY 31/08/2026 khi thêm V22, và đo được ngay:
+    // cờ "kho có hàm tóm tắt không" vốn là MỘT cờ chung. Kho của PG đang ở V21 —
+    // đủ ba hàm V21 — nhưng chưa có hàm V22. Lần hỏi hàm V22 đầu tiên latch cờ
+    // chung thành false, và từ đó ba hàm V21 cũng bị bỏ qua: trang Tổng quan nhảy
+    // từ 6 lượt đi mạng lên 96.
+    //
+    // Nghĩa là mỗi lần thêm một file migration mới, kho của người CHƯA KỊP DÁN nó
+    // sẽ chậm hẳn đi — hồi quy im lặng, không lỗi nào nổ ra. Phép thử này bịt khe.
+    const cu21 = V21_BAT, cu22 = V22_BAT;
+    try {
+      V21_BAT = true; V22_BAT = false;          // đúng tình trạng kho của PG
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+      // hỏi hàm CHƯA CÓ trước — đây là cú làm hỏng cờ chung
+      await A.win.eval(`docNoiDungTu()`);
+      QLOG = [];
+      await A.win.eval(`docSrs()`);
+      const so = QLOG.length; QLOG = null;
+      return so === 0 ? true
+        : `hỏi hàm V22 (chưa có) xong thì hàm V21 cũng bị bỏ qua — docSrs phải đọc thô ${so} lượt`;
+    } finally {
+      V21_BAT = cu21; V22_BAT = cu22; QLOG = null;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+    }
+  });
+
+  await check("V22: kho đã chạy hàm thì chuông tốn ÍT LƯỢT ĐI MẠNG hơn hẳn", async () => {
+    // Nếu ai đó "sửa cho an toàn" bằng cách vẫn đọc ba bảng rồi mới gọi hàm thì mục
+    // trên vẫn xanh mà cái lợi biến mất. Mục này canh cái lợi.
+    const cu = V22_BAT;
+    const dem = async bat => {
+      V22_BAT = bat;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+      QLOG = [];
+      await A.win.eval(`docNoiDungTu()`);
+      const so = QLOG.length; QLOG = null;
+      return so;
+    };
+    try {
+      const coHam = await dem(true), lui = await dem(false);
+      if (lui < 3) return `cảnh thử sai: đường lui chỉ ${lui} lượt, đáng lẽ 3 bảng`;
+      return coHam === 0 ? true
+        : `kho đã có hàm mà vẫn đọc thẳng ${coHam} bảng — không tiết kiệm được gì`;
+    } finally {
+      V22_BAT = cu; QLOG = null;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+    }
+  });
+
   check("admin: sửa dữ liệu xong KHÔNG được kéo cả kho về chỉ để cập nhật chuông", () => {
     // Sau mỗi cú duyệt / dời hạn, bản cũ gọi thẳng loadNotifications() — tức là
     // một cú bấm của PG kéo về 25 lượt nữa. Nay đi qua lamMoiChuong(), chỉ tính
@@ -2358,6 +2524,45 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "" ? true : r;
   });
+  await check("lật trang bằng MỐC: không bỏ sót, không lấy trùng, kể cả khi dữ liệu xáo trộn", async () => {
+    // ⚠️ CƠ CHẾ NÀY TRƯỚC ĐÂY KHÔNG KIỂM CHỨNG ĐƯỢC. Kho giả nhận .order() rồi vứt
+    // đi, nên nó luôn trả về đúng thứ tự mảng gốc — tình cờ khớp với thứ tự mã.
+    // Lối lật trang bằng mốc lấy mã của DÒNG CUỐI trang này làm mốc cho trang sau;
+    // kho không sắp thì "dòng cuối" không phải mã lớn nhất và trang sau lấy lại
+    // đúng những dòng vừa lấy — dữ liệu NHÂN ĐÔI mà không có lỗi nào hiện ra.
+    //
+    // Nay kho giả sắp thật, nên mục này mới có nghĩa. Dữ liệu cố tình cho vào theo
+    // thứ tự lộn xộn, và trang chỉ 2 dòng để phải lật nhiều lần.
+    const truoc = DB.flashcard_marks.length;
+    const thu = ["m5", "m1", "m9", "m3", "m7", "m2", "m8", "m4", "m6"];
+    thu.forEach((id, i) => DB.flashcard_marks.push(
+      { id, student_id: "sMoc", word_id: "w" + i, self_rating: "normal" }));
+    try {
+      const r = await A.win.eval(`(async function(){
+        const ds = await fetchAllStrict(() => sb.from("flashcard_marks")
+          .select("id,word_id").eq("student_id", "sMoc").order("id"), 2, "id");
+        return JSON.stringify(ds.map(x => x.id));
+      })()`);
+      const ra = JSON.parse(r);
+      const trung = ra.filter((x, i) => ra.indexOf(x) !== i);
+      if (trung.length) return "lấy TRÙNG dòng: " + [...new Set(trung)].join(", ");
+      const thieu = thu.filter(x => !ra.includes(x));
+      if (thieu.length) return "BỎ SÓT dòng: " + thieu.join(", ");
+      const daSap = ra.join(",") === [...thu].sort().join(",");
+      return daSap ? true : "trả về đúng số dòng nhưng sai thứ tự: " + ra.join(",");
+    } finally { DB.flashcard_marks.length = truoc; }
+  });
+
+  check("kho giả PHẢI sắp xếp thật khi có .order() — nếu không, lối mốc thành vô nghĩa", () => {
+    // Chốt cho chính cơ chế trên: ai đó đưa order() về `return this` là mọi phép
+    // thử lật trang bằng mốc lại xanh oan.
+    const m = fs.readFileSync(path.join(__dirname, "kiem-thu.js"), "utf8")
+      .match(/\n    order\(([^)]*)\)\s*\{[\s\S]{0,900}?\n    \},/);
+    if (!m) return "không đọc được hàm order của kho giả";
+    if (!/rows\s*=/.test(m[0])) return "order() không đụng gì tới rows — tức là không sắp xếp";
+    return /sort\(/.test(m[0]) ? true : "order() không gọi sort()";
+  });
+
   check("admin: gọi bustQueryCache() không kèm tên bảng thì vẫn xoá SẠCH", () => {
     const r = A.win.eval(`(function(){
       _qCache.set("a", { t: Date.now(), p: Promise.resolve([]), bang: ["students"] });
@@ -2726,6 +2931,152 @@ HARD.unref && HARD.unref();
                             hoanLai: gom("hoanLai") });
   })()`);
   const trongBaiOn = o => new Set([...o.od2, ...o.od1, ...o.today, ...o.hoanLai]);
+
+  // ============================================================
+  // ĐỌC LỊCH SỬ SAU KHI CẮT — ÍT LƯỢT ĐI MẠNG MÀ KHÔNG MẤT MỤC NÀO
+  // ============================================================
+  await check("đọc lịch sử SAU khi cắt: mọi từ vào buổi vẫn có ĐỦ lịch sử như đọc đầy đủ", async () => {
+    // ⚠️ PHÉP THỬ CANH ĐÚNG CHỖ NGUY HIỂM NHẤT CỦA BẢN SỬA 31/08/2026.
+    //
+    // Bản cũ đọc lịch sử trả lời cho MỌI từ đến hạn (~800 mã → 8 lượt đi mạng),
+    // trong khi mỗi ngày em chỉ làm tối đa 3 mục × 50 từ. Nay đọc SAU khi cắt.
+    //
+    // Cái giá nếu làm sai: KHÔNG CÓ LỖI NÀO NỔ RA, chỉ âm thầm sai —
+    //   • correctQDate thiếu câu → em bị hỏi lại đúng câu vừa trả lời đúng;
+    //   • _senseSeen rỗng        → xoay vòng nghĩa mất trí nhớ;
+    //   • _fodResults rỗng       → mức nhớ hiện thấp hơn sự thật.
+    //
+    // Nên mục này KHÔNG soi code. Nó dựng 140 từ đến hạn (thừa sức vượt trần 50),
+    // chạy loadDueBuckets thật, rồi SO TỪNG KHOÁ với bản tự tính từ toàn bộ lịch
+    // sử trong kho. Lệch một khoá là đỏ.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                    q: DB.questions.length, a: DB.question_attempts.length,
+                    set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                    ss: DB.study_sessions.length };
+    const SO_TU = 140;
+    DB.vocab_sets.push({ id: "setLS", title: "Bộ lịch sử", group_id: "g1",
+      is_published: true, sort_order: 96, description: "" });
+    DB.vocab_set_assignments.push({ id: "asgLS", set_id: "setLS", class_id: null,
+      student_id: "sLS", deadline: null, deadline_done: false });
+    let idA = 800000;
+    for (let i = 0; i < SO_TU; i++) {
+      const wid = "wLS" + i;
+      DB.vocab_words.push({ id: wid, term: "ls" + i, set_id: "setLS", created_at: dsRV(-40) });
+      DB.word_senses.push({ id: "dLS" + i, word_id: wid, part_of_speech: "noun",
+        definition: "nghia ls " + i, example_sentence: "Ex " + i + ".", sort_order: 0 });
+      DB.questions.push({ id: "qLS" + i, word_id: wid, kind: "cloze_mc", is_active: true,
+        content: { sentence: "ls" + i + " here.", answer: "ls" + i } });
+      // ⚠️ PHẢI RẢI ĐỦ CẢ BA MỤC. Nếu mọi từ đều rơi vào "hôm nay" thì hai mục quá
+      // hạn rỗng, và một bản sửa quên nạp lịch sử cho chúng vẫn xanh — đã thử bẻ
+      // đúng kiểu ấy và mục này KHÔNG bắt được, nên mới rải ra như dưới đây.
+      //   0..69  → hôm nay (70 từ, thừa trần 50 nên còn sinh ra cả phần hoãn lại)
+      //   70..104 → quá hạn 1 ngày
+      //   105..139 → quá hạn ĐÚNG 2 ngày
+      // ⚠️ Đúng 2, không phải 3: bucketOf xếp _ov >= 3 gộp vào "hôm nay" (hasMerged),
+      // nên để -3 là mục od2 rỗng và cảnh thử mất một mục — đã dính đúng thế.
+      const treNgay = i < 70 ? 0 : i < 105 ? -1 : -2;
+      DB.srs_states.push({ id: "rLS" + i, student_id: "sLS", word_id: wid,
+        stage: (i % 4) + 1, correct_days: 1, lapses: i % 3, is_retired: false,
+        self_retired: false, auto_qua_han: false,
+        next_review_date: dsRV(treNgay), last_result_date: dsRV(-4) });
+      // lịch sử: một lượt ĐÚNG (có question_id + sense_id) và một lượt đầu ngày
+      DB.question_attempts.push({ id: ++idA, student_id: "sLS", word_id: wid,
+        question_id: "qLS" + i, session_id: null, exercise_kind: "cloze_mc",
+        result: "correct", is_first_of_day: false, sense_id: "dLS" + i,
+        answered_at: iso(-3) });
+      DB.question_attempts.push({ id: ++idA, student_id: "sLS", word_id: wid,
+        question_id: null, session_id: null, exercise_kind: "cloze_mc",
+        result: i % 2 ? "correct" : "wrong", is_first_of_day: true, sense_id: null,
+        answered_at: iso(-1) });
+    }
+    const cuVer = RPC_VER;
+    try {
+      // ⚠️ Cột sense_id chỉ có TỪ V15. Để kho giả ở bản mặc định thì docLichSuOn tự
+      // lùi về bản không đọc sense_id, _senseSeen luôn rỗng, và mục này so với một
+      // kỳ vọng không bao giờ đạt được — đỏ oan, mà lại che mất lỗi thật.
+      RPC_VER = 15;
+      await S.win.eval(`_coCotSenseId = null; bustQueryCache();`);
+      const r = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sLS", class_id: null });
+        const vao = [...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || [])];
+        return JSON.stringify({
+          soVao: vao.length,
+          so: { od2: (bk.od2 || []).length, od1: (bk.od1 || []).length, today: (bk.today || []).length },
+          soHoanLai: (bk.hoanLai || []).length,
+          tu: vao.map(w => ({ id: w.id,
+            fod: w._fodResults || [], nghia: Object.keys(w._senseSeen || {}),
+            homNay: (w._todayAttempts || []).length })),
+          cauDung: Object.keys((bk.correctQDate || {}).cloze_mc || {})
+        });
+      })()`);
+      const o = JSON.parse(r);
+      if (!o.soVao) return "không dựng được buổi nào — sai cảnh thử";
+      if (!o.soHoanLai) return "cảnh thử sai: phải có từ bị hoãn thì mới đo được chuyện cắt";
+      // ⚠️ Cảnh thử phải có ĐỦ BA MỤC, không thì bản sửa quên hai mục quá hạn vẫn xanh.
+      if (!o.so.od2 || !o.so.od1 || !o.so.today)
+        return `cảnh thử thiếu mục: od2=${o.so.od2} od1=${o.so.od1} today=${o.so.today}`;
+      // ---- BẢN ĐỐI CHỨNG: tự tính từ TOÀN BỘ lịch sử trong kho ----
+      const loi = [];
+      for (const t of o.tu) {
+        const cua = DB.question_attempts.filter(a => a.student_id === "sLS" && a.word_id === t.id);
+        const fodDung = cua.filter(a => a.is_first_of_day).map(a => a.result === "correct");
+        if (JSON.stringify(t.fod) !== JSON.stringify(fodDung))
+          loi.push(`${t.id}: _fodResults ra ${JSON.stringify(t.fod)}, đáng lẽ ${JSON.stringify(fodDung)}`);
+        const nghiaDung = [...new Set(cua.filter(a => a.sense_id).map(a => a.sense_id))].sort();
+        if (JSON.stringify([...t.nghia].sort()) !== JSON.stringify(nghiaDung))
+          loi.push(`${t.id}: _senseSeen ra ${JSON.stringify(t.nghia)}, đáng lẽ ${JSON.stringify(nghiaDung)}`);
+        if (!o.cauDung.includes("qLS" + t.id.slice(3)))
+          loi.push(`${t.id}: correctQDate thiếu câu đã trả lời ĐÚNG → em sẽ bị hỏi lại`);
+        if (loi.length > 2) break;
+      }
+      return loi.length ? loi.slice(0, 3).join(" · ") : true;
+    } finally {
+      RPC_VER = cuVer;
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.word_senses.length = truoc.d; DB.questions.length = truoc.q;
+      DB.question_attempts.length = truoc.a; DB.vocab_sets.length = truoc.set;
+      DB.vocab_set_assignments.length = truoc.asg; DB.study_sessions.length = truoc.ss;
+      await S.win.eval(`_coCotSenseId = null; bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
+
+  await check("đọc lịch sử SAU khi cắt: TỐN ÍT LƯỢT ĐI MẠNG HƠN HẲN", async () => {
+    // Nếu ai đó "sửa cho an toàn" bằng cách đọc lại cả danh sách đến hạn thì mục
+    // trên vẫn xanh (dữ liệu vẫn đủ) mà cái lợi biến mất. Mục này canh cái lợi.
+    const truoc = { s: DB.srs_states.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                    a: DB.question_attempts.length, set: DB.vocab_sets.length,
+                    asg: DB.vocab_set_assignments.length };
+    const SO_TU = 300;                     // 300 mã = 3 lô nếu đọc cả danh sách
+    DB.vocab_sets.push({ id: "setLS2", title: "Bộ đếm lượt", group_id: "g1",
+      is_published: true, sort_order: 95, description: "" });
+    DB.vocab_set_assignments.push({ id: "asgLS2", set_id: "setLS2", class_id: null,
+      student_id: "sLS2", deadline: null, deadline_done: false });
+    for (let i = 0; i < SO_TU; i++) {
+      DB.vocab_words.push({ id: "wL2" + i, term: "l2" + i, set_id: "setLS2", created_at: dsRV(-40) });
+      DB.word_senses.push({ id: "dL2" + i, word_id: "wL2" + i, part_of_speech: "noun",
+        definition: "nghia l2 " + i, sort_order: 0 });
+      DB.srs_states.push({ id: "rL2" + i, student_id: "sLS2", word_id: "wL2" + i,
+        stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: dsRV(0), last_result_date: dsRV(-2) });
+    }
+    try {
+      await S.win.eval(`bustQueryCache()`);
+      QLOG = [];
+      await S.win.eval(`loadDueBuckets({ id: "sLS2", class_id: null })`);
+      const so = QLOG.filter(t => t === "question_attempts").length;
+      QLOG = null;
+      // 300 từ đến hạn, trần 50 → chỉ 50 từ vào buổi = ĐÚNG MỘT lô.
+      // Đọc cả danh sách là 3 lô. Cho dư một lượt cho các đường đọc phụ.
+      return so <= 2 ? true
+        : `đọc lịch sử mất ${so} lượt cho một buổi 50 từ — đang đọc cả danh sách đến hạn`;
+    } finally {
+      QLOG = null;
+      DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
+      DB.word_senses.length = truoc.d; DB.question_attempts.length = truoc.a;
+      DB.vocab_sets.length = truoc.set; DB.vocab_set_assignments.length = truoc.asg;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
 
   await check("bộ quá hạn: từ PG ĐÃ DUYỆT CHO NGHỈ không bao giờ bị kéo lại (kể cả bậc 0)", async () => {
     // Lỗi thật: truy vấn có `.gt("stage", 0)` nên engine KHÔNG NHÌN THẤY dòng đã
@@ -4749,6 +5100,47 @@ HARD.unref && HARD.unref();
     await S.win.eval(`layBuckets()`);
     return QCOUNT === 0 ? true : `da co du lieu ma van goi mang ${QCOUNT} luot`;
   });
+  check("tốc độ: KHÔNG màn hình nào được gọi thẳng loadDueBuckets, phải qua layBuckets", () => {
+    // ⚠️ ĐO ĐƯỢC 31/08/2026: gói ôn tập tốn 27 lượt đi mạng. showReviewHub gọi thẳng
+    // loadDueBuckets nên nó mua lại lần thứ hai đúng thứ trang chủ vừa mua xong —
+    // gần một nửa lưu lượng của cả trang học sinh, cho đúng một cú bấm.
+    //
+    // layBuckets() là cửa duy nhất: nó nhớ cả LỜI HỨA đang chạy dở, nên hai chỗ hỏi
+    // cùng lúc vẫn chỉ tốn một lượt.
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const goi = (sach.match(/(?<!function )\bloadDueBuckets\(/g) || []).length;
+    // Đúng MỘT chỗ được phép: thân hàm layBuckets.
+    if (goi > 1) return `còn ${goi} chỗ gọi thẳng loadDueBuckets — mỗi chỗ là 27 lượt đi mạng nữa`;
+    const m = sach.match(/function layBuckets\(\)[\s\S]{0,500}?\n    \}/);
+    return m && /loadDueBuckets\(/.test(m[0])
+      ? true : "layBuckets không còn gọi loadDueBuckets — sẽ không bao giờ có dữ liệu";
+  });
+
+  await check("dùng lại danh sách đến hạn: nhưng LƯU XONG MỘT CÂU là phải tính lại", async () => {
+    // ⚠️ MẶT TRÁI CỦA VIỆC DÙNG LẠI. Trước 31/08/2026 mỗi màn hình tự đọc lại từ đầu
+    // nên luôn tươi (và tốn 27 lượt). Nay dùng chung một bản trong máy — em làm xong
+    // 12 từ rồi về trang chủ mà vẫn thấy "còn 12 từ" thì đổi lỗi chậm lấy lỗi SAI SỐ,
+    // tệ hơn hẳn.
+    //
+    // Chốt duy nhất: ngay sau lượt ghi câu trả lời. Phép thử này canh đúng chốt ấy.
+    const r = await S.win.eval(`(async function(){
+      curBuckets = { today: [], od1: [], od2: [], all: [], _danhDau: "cu" };
+      danhDauBucketsCu();
+      return curBuckets === null ? "OK" : "van con giu ban cu";
+    })()`);
+    if (r !== "OK") return r;
+    // và nó phải được gọi ở CẢ BA đường ghi câu trả lời của màn hình
+    const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
+    const thieu = [];
+    for (const [ten, re] of [
+      ["gõ từ", /submitAnswer\(student\.id, curSession, item, result\);[\s\S]{0,200}?danhDauBucketsCu\(\)/],
+      ["nối từ", /submitMatchingGroup\(student\.id, curSession, item, perWord\);[\s\S]{0,200}?danhDauBucketsCu\(\)/]
+    ]) if (!re.test(sach)) thieu.push(ten);
+    const so = (sach.match(/danhDauBucketsCu\(\);/g) || []).length;
+    if (so < 3) return `chỉ ${so} đường ghi đánh dấu số cũ — còn đường nào đó để lại số sai`;
+    return thieu.length ? "đường ghi không đánh dấu số cũ: " + thieu.join(", ") : true;
+  });
+
   check("tốc độ: trang chủ nạp ngầm dữ liệu ôn tập, và ĐỢI LÚC RẢNH mới nạp", () => {
     // thân thật của showHome nằm ở _showHomeThat (showHome nay chỉ là lưới an toàn)
     const m = S.src.match(/async function _showHomeThat\(\)[\s\S]{0,1800}/);
@@ -5662,7 +6054,7 @@ HARD.unref && HARD.unref();
       // rồi nhớ luôn kết quả (_coHamTomTat) — đúng như ngoài đời. Những phép thử
       // chạy trước đã chốt nó thành false, nên bật V21_BAT lên mà không xoá cờ thì
       // mục này vẫn đo trên đường lui và ta canh nhầm thứ.
-      try { A.win.eval(`_coHamTomTat = null`); S.win.eval(`_coHamTomTat = null`); } catch { }
+      try { A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); S.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); } catch { }
       TRE_GIA = TRE;
       const bo = [[A, "Tổng quan", `loadOverview()`],
                   [A, "Lớp & Học sinh", `loadClasses()`],
@@ -5695,7 +6087,7 @@ HARD.unref && HARD.unref();
       // biến riêng (students, classes, pgStat...), nên trả DB về chỗ cũ thôi là
       // chưa đủ — những phép thử chạy sau sẽ đọc phải dữ liệu giả cỡ lớn của mục
       // này và đỏ oan. Đã dính đúng thế khi mới viết mục này.
-      try { A.win.eval(`_coHamTomTat = null`); S.win.eval(`_coHamTomTat = null`); } catch { }
+      try { A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); S.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); } catch { }
       try { A.win.eval(`bustQueryCache()`); S.win.eval(`bustQueryCache()`); } catch { }
       try { await A.win.eval(`loadClasses()`); } catch { }
       try { await A.win.eval(`loadOverview()`); } catch { }
@@ -7202,6 +7594,73 @@ HARD.unref && HARD.unref();
       ? true : "nhãn xếp hàng không trấn an rằng từ không bị mất";
   });
 
+  await check("'Bỏ qua 1 tuần' cho HÀNG NGHÌN từ vẫn phải lưu được", async () => {
+    // ⚠️ LỖI THẬT, PG BÁO 31/08/2026, CÓ ẢNH: chọn 1.418 từ, bấm "Bỏ qua 1 tuần"
+    // → **"Không lưu được: Bad Request"**.
+    //
+    // PostgREST dịch `.in("id", ids)` thành chuỗi trên URL. 1.418 mã × 37 ký tự
+    // ≈ 52.000 ký tự, gấp sáu lần trần ~8 KB của cổng Supabase. Máy chủ từ chối
+    // trước cả khi nhìn tới câu lệnh.
+    //
+    // ⚠️ VÌ SAO BỘ PHÉP THỬ NÀY KHÔNG BẮT ĐƯỢC TỪ ĐẦU: kho giả VỐN ĐÃ mô phỏng
+    // trần ấy (MAX_IN) từ lâu — chỉ là chưa mục nào bấm các nút GHI HÀNG LOẠT với
+    // số mã đủ lớn. Cơ chế có sẵn mà không ai kéo cò. Nay kéo.
+    const SO = MAX_IN + 400;              // thừa sức vượt trần, như số thật của PG
+    const truoc = DB.srs_states.length;
+    const ems = [{ sid: "sTD", ten: "Em Thử", bo: [{ tu: [] }] }];
+    for (let i = 0; i < SO; i++) {
+      const id = "rTD" + i;
+      DB.srs_states.push({ id, student_id: "sTD", word_id: "w1", stage: 2, correct_days: 1,
+        lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false,
+        next_review_date: ds(0), last_result_date: ds(-1) });
+      ems[0].bo[0].tu.push({ srsId: id, no: false });
+    }
+    const cf = A.win.confirmBox;
+    try {
+      A.win.confirmBox = async () => true;                 // coi như PG đã đồng ý
+      const r = await A.win.eval(`(async function(){
+        _tonDong = ${JSON.stringify({ ems, tongTu: SO, cap: 50 })};
+        _tdChon.clear();
+        ${JSON.stringify(ems[0].bo[0].tu.map(t => t.srsId))}.forEach(x => _tdChon.add(x));
+        const cu = window.toast, loi = [];
+        window.toast = (t, xau) => { if (xau) loi.push(String(t)); };
+        const cuLam = window.tdLamMoiTaiCho; window.tdLamMoiTaiCho = async () => {};
+        try { await tdBoQua(); } finally { window.toast = cu; window.tdLamMoiTaiCho = cuLam; }
+        return JSON.stringify(loi);
+      })()`);
+      const loi = JSON.parse(r);
+      if (loi.length) return `${SO} từ mà báo lỗi: ${loi[0].slice(0, 90)}`;
+      const daDoi = DB.srs_states.filter(x => x.student_id === "sTD"
+        && x.next_review_date === A.win.eval(`addDaysStr(7)`)).length;
+      return daDoi === SO ? true
+        : `chỉ dời được ${daDoi}/${SO} từ — còn lô nào đó chưa ghi tới`;
+    } finally {
+      A.win.confirmBox = cf;
+      DB.srs_states.length = truoc;
+      await A.win.eval(`_tonDong = { ems: [], tongTu: 0, cap: 50 }; _tdChon.clear(); bustQueryCache();`);
+    }
+  });
+
+  check("mọi lệnh GHI HÀNG LOẠT đều phải chia lô, không nhồi cả danh sách vào URL", () => {
+    // ⚠️ Cùng một cái bẫy, rải khắp trang thầy/cô: xoá bộ, xoá từ, xoá câu, duyệt
+    // bỏ từ, giao thêm từ, cập nhật hàng loạt ở bảng tiến độ... Mỗi chỗ đều có thể
+    // gặp đúng con số làm vỡ URL, và mỗi chỗ đều chỉ hiện "Bad Request".
+    //
+    // Luật: lệnh ghi (update/delete) mà lọc bằng .in() thì danh sách phải là biến
+    // lô (`lo`) do ghiTheoLo cấp — không được là một mảng dựng tại chỗ.
+    const t = A.src.replace(/^\s*\/\/.*$/gm, "");
+    const sot = [];
+    // bắt các đoạn "…update(…)|delete()… .in("cột", <gì đó>)" trên cùng một câu lệnh
+    for (const m of t.matchAll(/\.(update|delete)\s*\([\s\S]{0,400}?\.in\("([a-z_]+)",\s*([^)]+)\)/g)) {
+      const ds = m[3].trim();
+      if (ds === "lo") continue;                     // đã đi qua ghiTheoLo
+      sot.push(`${m[1]}(...).in("${m[2]}", ${ds.slice(0, 40)})`);
+    }
+    return sot.length
+      ? "còn lệnh ghi nhồi cả danh sách mã vào URL: " + sot.slice(0, 3).join(" · ")
+      : true;
+  });
+
   check("nút 'Bỏ qua 1 tuần' phải HỎI LẠI và bỏ qua từ đang nợ", () => {
     // Nút này ghi đè lịch tự động mà không hỏi gì, không để lại dấu vết. Đúng thứ
     // đã làm PG mất công lần ra vì sao một từ vừa trả lời SAI lại hẹn 5 ngày nữa
@@ -7213,13 +7672,20 @@ HARD.unref && HARD.unref();
     // phải là "KHÔNG đồng ý thì DỪNG", không phải chỉ có mặt chữ confirmBox
     if (!/if \(!await confirmBox\(/.test(m))
       return "vẫn dời lịch ngay khi bấm, không hỏi lại — ghi đè lịch tự động trong im lặng";
-    const iHoi = m.indexOf("confirmBox("), iGhi0 = m.indexOf("await sb.from");
+    // ⚠️ Tìm chỗ GHI theo NGHĨA, đừng bám vào một cách viết. Từ 31/08/2026 lệnh này
+    // đi qua ghiTheoLo (chia lô cho URL khỏi vượt trần), nên chuỗi "await sb.from"
+    // không còn nằm ngay trong thân hàm nữa.
+    const viTriGhi = () => {
+      const a = m.indexOf("ghiTheoLo("), b = m.indexOf("await sb.from");
+      return a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    };
+    const iHoi = m.indexOf("confirmBox("), iGhi0 = viTriGhi();
     if (iHoi < 0 || iGhi0 < 0 || iHoi > iGhi0) return "hỏi lại SAU khi đã ghi";
     if (!/GHI ĐÈ/.test(m)) return "hộp hỏi lại không nói rõ là ghi đè lịch tự động";
     // từ đang NỢ phải bị loại khỏi lệnh dời
     if (!/\?\.no\)/.test(m))
       return "không loại từ đang nợ — dời lịch cho chúng vô tác dụng, chỉ làm nhãn ngày nói sai";
-    const iLoc = m.indexOf("const ids = chon.filter"), iGhi = m.indexOf("await sb.from");
+    const iLoc = m.indexOf("const ids = chon.filter"), iGhi = viTriGhi();
     if (iLoc < 0 || iGhi < 0 || iLoc > iGhi) return "lọc từ đang nợ SAU khi đã ghi";
     // và panel phải cung cấp cờ đó
     return /no: !!w\._srs\.auto_qua_han/.test(t)
