@@ -2855,6 +2855,76 @@ Nay dùng **chữ** ở cả hai cỡ màn hình ("Thoát" / "Đăng xuất"): c
 > bắt được ngay — đã siết riêng nút ấy lại. **Bài học: đừng dùng ký hiệu kỹ thuật Unicode
 > làm nhãn nút.** Emoji thì được, ký hiệu kỹ thuật thì không.
 
+### 6a-3undevicesimo. LUẬT CHUỖI / NGÀY HỌC — BẢN 4, VÀ MỘT LUẬT CHUNG VỀ GIAO DIỆN
+
+**Chuỗi ngày học nay có NGƯỠNG SỐ TỪ** (PG chốt 02/09/2026). Xong hết phần ôn bắt buộc
+mới là điều kiện *cần*:
+
+| Ngày | Cần bao nhiêu từ đang học |
+|---|---|
+| Ngày 1 | không cần gì — hoạt động học hợp lệ đầu tiên đã tính |
+| Ngày 2–7 (làm quen) | ≥ 15 |
+| Từ ngày 8 | ≥ 20 |
+
+⚠️ **Bảy ngày này KHÔNG phải là miễn ôn tập.** Em vẫn phải xong phần ôn bắt buộc như mọi
+ngày — đây chỉ nới *ngưỡng số từ* cho em mới. Không đủ từ thì em **không bị phạt gì**, chỉ
+là chưa nhận được chuỗi.
+
+⚠️ **Xét lúc GHI, không phải lúc VẼ.** PG chốt: chuỗi những ngày đã qua giữ nguyên. Xét
+lúc vẽ thì mọi ngày cũ bị soi lại bằng số từ của *hôm nay* — vừa sai vừa cướp mất chuỗi
+em đã có. Xem `ghiDauXongFlow` trong `hoc-sinh.html`.
+
+⚠️ **Mốc ngày 1 = ngày em trả lời câu ĐẦU TIÊN**, không phải ngày tạo tài khoản. Kho không
+lưu "ngày từ đầu tiên lên bậc 1" (`srs_states` chỉ có `updated_at`, mà cột đó đổi mỗi lần
+em trả lời). PG chốt dùng ngày trả lời đầu tiên — gần đúng tuyệt đối vì từ lên bậc 1
+chính là nhờ em trả lời nó. Đọc hụt → coi như ngày 1 và cho qua, không chặn oan ai.
+
+**"Ngày học" nay có BA đường vào** (`laNgayCoHoc`): đủ 10 câu · **hoặc đạt chuỗi** · hoặc
+ngày rảnh + ≥20 từ. Đường thứ hai là mới: buổi ôn chỉ 2 từ thì chưa tới 10 câu, xong hết
+việc mà bị ghi "không học" là vô lý.
+
+**LỖI THẬT: "Ngày học" của lớp/trường cộng dồn cả lớp.** Lớp 10 em, mỗi em 1 câu → tổng 10
+câu → ô ghi "có học". Trang Tổng quan vì thế **luôn hiện 14/14**, ngày nào cũng vậy.
+Nay xem cả lớp thì bỏ hẳn ô ấy, thay bằng **"Em có học"** đếm theo *từng em*.
+> ⚠️ **Không tốn thêm lượt mạng nào**: bản gom sẵn (`docLuotAdmin`) vốn đã kèm `student_id`
+> của từng ngày, chỉ là trước đây bị ném đi ngay lúc cộng.
+>
+> ⚠️ Con số ấy **đếm hụt chứ không đếm thừa**: xem cả lớp thì web cố ý không đọc dấu chuỗi
+> và dấu ngày rảnh của từng em (32 em là 64 lượt mạng). Sai về phía an toàn, đúng nguyên
+> tắc của ô này.
+
+**LUẬT CHUNG VỀ GIAO DIỆN — PG nói nguyên văn 02/09/2026:**
+
+> *"khi tôi hoạt động cái gì, thì vẫn phải để tôi ở trạng thái đó, chỉ có thông tin
+> background chạy và thay đổi, chứ màn hình web không được tắt đi, reset hay tải lại làm
+> gì cả, rất bất tiện."*
+
+Nút ⚡ Ưu tiên từng gọi `openSet()` / `showMyProgress()` — hai hàm ấy xoá trắng danh sách,
+hiện "Đang tải...", đọc lại kho. Em đang xem từ thứ 40 thì bị ném về đầu trang. Nay sửa
+dữ liệu trong bộ nhớ rồi thay **đúng một thẻ** (`veLaiMotTu` / `veLaiMotTuTienDo`).
+**Áp cho mọi thao tác về sau, không riêng nút này.**
+
+**Biểu đồ — đời thứ ba.** ① cột (trục trái) + đường % đúng (trục phải) chung một khung →
+chỗ đường cắt cột không có nghĩa gì · ② hai ô chồng nhau, cả hai vẽ bằng đường cong → PG:
+*"xấu điên, khó theo dõi"* (đường cong nối các ngày thành một dòng chảy không có thật, mà
+mỗi ngày là một con số **rời**) · ③ **cột cho số câu + dải màu ba mức cho % đúng, một ô**,
+cao bằng nửa bản trước.
+
+**Chú thích hover tràn ra ngoài + in hoa.** Hai lỗi cùng một khối CSS: `white-space: nowrap`
+làm câu dài thành một dòng dài hơn màn hình; thiếu `text-transform: none` nên chú thích
+nằm trong `.k-lab` (uppercase) bị **hét lên bằng chữ hoa**. Thêm `tipTuLat` trong
+`common.js` tự lật hướng khi nút sát mép — áp cho **mọi trang**, không phải đi đặt tay
+từng nút như trước (và ai cũng quên).
+
+**Flashcard: lật thẻ rồi thoát ngay thì mất thẻ vừa lật.** Lệnh lật đi qua hàng đợi
+`xepHangGhiThe`; lệnh lưu lúc thoát gọi **thẳng** `saveFlashcardState` nên chạy song song.
+Mỗi lệnh ghi cả cụm `marks` một lượt, nên lệnh thoát — chụp `marks` từ *trước* khi lệnh
+lật kịp về — ghi đè mất. Nay xếp vào cùng hàng.
+
+**Điều hướng:** `moTu` gọi thẳng `startReviewUI`, không đi qua `moMucOn`, nên bỏ sót chỗ
+nhớ đường lui — bấm một từ đến hạn ở trang Tiến độ, xong bài bị ném về Trang chủ.
+**Bỏ sót đúng một lối vào là hỏng cả cơ chế.**
+
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 

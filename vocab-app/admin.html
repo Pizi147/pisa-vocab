@@ -1134,7 +1134,18 @@
         </div>`;
 
       // --- biểu đồ toàn hệ thống (có nút chọn 7/14/30/90 ngày) ---
-      mountActivity("ov-chart", active.map(s => s.id), { emptyNoOne: "Chưa có học sinh nào." });
+      // BỐN Ô cho toàn trường (PG chốt 02/09/2026): "Em có học" và "Câu/em/ngày"
+      // do chartKpis tự tính theo TỪNG EM; thêm "Im ắng" vì đó là thứ thầy/cô cần
+      // hành động ngay.
+      //
+      // ⚠️ Ô "Ngày học 14/14" cũ đã bỏ hẳn: nó cộng tổng số câu của CẢ TRƯỜNG rồi
+      // đem so mốc 10 câu, nên ngày nào cũng đủ — con số ấy chưa bao giờ nói được
+      // điều gì. Xem chú thích ở chartKpis.
+      mountActivity("ov-chart", active.map(s => s.id), {
+        emptyNoOne: "Chưa có học sinh nào.",
+        oThem: [{ val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
+                  tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả trường đang đều đặn."}` }]
+      });
     }
     function emptyBox(ico, msg, extra = "") {
       return `<div class="empty"><span class="e-ico">${ico}</span>${msg}${extra ? `<div style="margin-top:10px">${extra}</div>` : ""}</div>`;

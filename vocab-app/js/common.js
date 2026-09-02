@@ -523,3 +523,49 @@ function nutTheoDuLieu(khoa, viec) {
     viec(el, ev);
   });
 }
+
+// ============================================================
+// CHÚ THÍCH TỰ LẬT KHI SÁT MÉP MÀN HÌNH  (PG chốt 02/09/2026)
+// ============================================================
+// ⚠️ LỖI THẬT, PG chụp ảnh 02/09/2026: chú thích của mấy nút nằm sát rìa phải
+// (dấu "?" ở ô chỉ số cuối, nút ⚡ Ưu tiên trong danh sách từ) trườn hẳn ra ngoài
+// màn hình, đọc được đúng nửa câu.
+//
+// Gốc: CSS neo chú thích vào GIỮA nút (left: 50%). Nút ở giữa trang thì đẹp, nút
+// sát mép thì một nửa chú thích rơi ra ngoài. CSS thuần không biết nút đang ở đâu.
+//
+// Trước đây phải tự đặt data-tip-pos="left" cho từng nút — và ai cũng quên, nên
+// cứ thêm nút mới là lại tràn. Nay đo NGAY LÚC RÊ VÀO rồi tự chọn hướng, một lần
+// cho cả trang.
+//
+// ⚠️ Uỷ quyền sự kiện ở cấp document: vẽ lại danh sách bao nhiêu lần cũng không
+// phải gắn lại, và không rò bộ nhớ. Không hẹn giờ, không vòng lặp, không quan sát
+// gì cả — chỉ tính đúng một phép trừ mỗi lần rê chuột vào một nút CÓ chú thích.
+//
+// ⚠️ KHÔNG đụng tới nút nào đã tự đặt sẵn data-tip-pos (vd "down" cho nút trong
+// bảng chật): người viết chỗ đó biết rõ hơn phép đo này.
+function tipTuLat(el) {
+  if (!el) return;
+  // ⚠️ KHÔNG đụng vào nút đã tự chọn hướng. "down" là hướng DỌC (chú thích xuống
+  // dưới, cho nút nằm trong bảng chật) — ghi đè nó bằng "left"/"right" là đưa chú
+  // thích ngược lên trên và che mất chính cái nút. Chỉ tự lật những nút chưa đặt,
+  // hoặc chính lần trước ta đặt.
+  const cu = el.getAttribute("data-tip-pos");
+  if (cu && cu !== "left" && cu !== "right") return;
+  const chu = el.getAttribute("data-tip");
+  if (!chu) return;
+  const o = el.getBoundingClientRect();
+  const giua = o.left + o.width / 2;
+  // Bề ngang chú thích: đúng công thức trong CSS (max-width: min(300px, 78vw)),
+  // ước lượng theo số chữ để chú thích ngắn không bị lật oan.
+  const rong = Math.min(300, innerWidth * 0.78, Math.max(90, chu.length * 6.4));
+  const le = 8;
+  if (giua - rong / 2 < le) el.setAttribute("data-tip-pos", "left");
+  else if (giua + rong / 2 > innerWidth - le) el.setAttribute("data-tip-pos", "right");
+  else el.removeAttribute("data-tip-pos");
+}
+["pointerover", "focusin"].forEach(loai =>
+  document.addEventListener(loai, ev => {
+    const el = ev.target?.closest?.("[data-tip]");
+    if (el) tipTuLat(el);
+  }, true));
