@@ -396,8 +396,13 @@ Trong `kiem-thu.js`:
 | **Xong bài ôn lại bị ném về trang chủ** | `hoc-sinh.html` | `nhoDuongLui` · `veChoCu` — và đừng ghi đè khi `curView === "session"` |
 | **Ô "Ngày học" không tính ngày kho không giao gì** | `js/engine3.js` | `laNgayCoHoc(soCau, ngayRanhDuTu)` · `MOC_TU_DANG_HOC_RANH` |
 | **Xem cả lớp mà ô "Đạt chuỗi" ghi "—"** | `js/engine3.js` | `chartKpis` — `bietChuoi` sai thì bỏ hẳn ô, không vẽ "—" |
-| **Biểu đồ vẽ đường võng xuống dưới 0** | `js/engine3.js` | `_duongMuot` — phải KẸP điểm điều khiển trong khoảng hai đầu đoạn |
+| **Biểu đồ khó đọc, mỗi ngày là một con số rời** | `js/engine3.js` | `chartSvg` — CỘT cho số câu, `ch-dai` (dải ba màu) cho % đúng. Đừng nối các ngày bằng đường cong |
 | **Muốn thêm ô chỉ số riêng cho thầy/cô** | `js/engine3.js` | `mountActivity(..., { oThem: [...] })` → `chartKpis` |
+| **Ô "Ngày học" của lớp luôn đầy (14/14)** | `js/engine3.js` | `emCoHocKy` — đếm theo TỪNG em, đừng cộng tổng cả lớp |
+| **Em xong hết ôn mà không được chuỗi** | `hoc-sinh.html` | `duDieuKienChuoi` — ngưỡng 15 từ (ngày 2-7) / 20 từ (từ ngày 8) |
+| **Bấm một nút mà cả trang tải lại** | `hoc-sinh.html` | `veLaiMotTu` · `veLaiMotTuTienDo` — thay ĐÚNG một dòng |
+| **Chú thích hover tràn ra ngoài / in hoa** | `css/style.css` + `js/common.js` | `[data-tip]::after` (bỏ nowrap, thêm text-transform) · `tipTuLat` |
+| **Lật flashcard rồi thoát ngay thì mất thẻ** | `hoc-sinh.html` | `exitFlashcard` phải đi qua `xepHangGhiThe` |
 | **Em muốn học sớm một từ chưa tới hạn** | `js/engine3.js` | `uuTienOnTu` — chỉ đổi `next_review_date`, KHÔNG đụng luật xếp mục |
 | **Nút trên thanh trên hiện ô vuông rỗng** | `admin.html` | ký hiệu kỹ thuật Unicode (vd `⏻`) — font điện thoại không có, dùng CHỮ |
 | **Dòng bộ từ tràn ngang trên điện thoại** | `css/style.css` | `.assign-row` — `flex-wrap` ở khối `max-width: 720px` |

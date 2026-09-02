@@ -78,7 +78,7 @@ html.light .ch-today { fill: rgba(37,99,235,.13); }
 html.light .ch-col:hover rect { fill: rgba(20,30,70,.07); }
 html.light tr:hover td { background: rgba(20,30,70,.04); }
 html.light .ch-legend .lg-tuan { background: rgba(20,30,70,.05); }
-html.light .ch-area { opacity: .13; }
+html.light .ch-cot { opacity: .75; }
 html.light .ch-dow { opacity: .75; }
 html.light .modal-back { background: rgba(20,28,55,.38); }
 html.light .progress-line { border: 1px solid var(--border); }
@@ -91,7 +91,7 @@ html.light .btn-green { color: #fff; }
 html.light .choice.correct { background: rgba(10,107,61,.12); }
 html.light .choice.wrong { background: rgba(173,35,56,.12); }
 html.light .match-item.selected { background: rgba(37,99,235,.13); }
-html.light .ch-dung { opacity: .5; }
+
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
@@ -720,9 +720,17 @@ html.light .set-card.sc-mine {
 /* ⚠️ PHẢI cho xuống dòng. Ở máy tính hai nút này nằm trong CỘT CUỐI của bảng từ
    (190px). Hai nút vừa khít một hàng, nhưng chỉ cần đổi chữ trên nút dài thêm vài
    ký tự là tràn — cho wrap thì nút dưới vẫn tự căn phải nhờ margin-left:auto. */
-.w-nut { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-top: 8px; }
-.w-nut > button { margin: 0; }
-.w-nut > .w-thuoc { margin-left: auto; color: var(--green); border-color: var(--green); }
+/* ⚠️ HAI Ô BẰNG NHAU, KHÔNG cho xuống dòng (PG chốt 02/09/2026: "cần đúng hàng lối").
+   Bản trước để flex-wrap nên ở cột 190px hai nút xếp chồng lên nhau, so le, mỗi
+   dòng từ một kiểu. Nay chia đôi hàng: nút nào cũng đúng nửa, mọi dòng thẳng nhau.
+   Chỉ có MỘT nút thì nó chiếm trọn hàng — vẫn thẳng với các dòng khác. */
+.w-nut { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+         align-items: center; gap: var(--s-2); margin-top: 8px; }
+.w-nut > button {
+  margin: 0; width: 100%; padding: 6px 4px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.w-nut > .w-thuoc { color: var(--green); border-color: var(--green); }
 .w-nut > .w-uutien { color: var(--orange); border-color: var(--orange); }
 .w-nut > .w-uutien:hover { background: var(--card2); }
 
@@ -819,6 +827,7 @@ html.light .set-card.sc-mine {
   .word-row .w-meta > div { margin-top: 0 !important; }
   .word-row .w-meta > button { margin-top: 0 !important; }
   .word-row .w-nut { width: 100%; }
+  .word-row .w-nut > button { padding: 8px 4px; }
 }
 
 /* animation lật flashcard */
@@ -1183,20 +1192,13 @@ details.card > summary:hover { color: var(--accent); }
    phải ranh giới — bản trước đó tô nền cuối tuần và dính đúng lỗi ấy. */
 .ch-tuan { fill: rgba(255,255,255,.028); }
 .ch-today { fill: rgba(91,140,255,.13); }
-/* Ô TRÊN — số câu mỗi ngày: vùng tô mượt, nét trên đậm hơn để bám mắt */
-.ch-area { fill: var(--accent); opacity: .16; }
-.ch-cau  { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-.ch-cham { fill: var(--accent); }
-/* Ô DƯỚI — tỷ lệ đúng: đường xám trung tính, MÀU nằm ở chấm từng ngày.
-   Đường mà cũng tô màu trạng thái thì cả ô dưới thành một mảng màu, không còn
-   đọc ra ngày nào tốt ngày nào kém. */
-.ch-dung { fill: none; stroke: var(--muted); stroke-width: 1.8; opacity: .55;
-           stroke-linejoin: round; stroke-linecap: round; }
-/* Mốc 80% — nét đứt để khác hẳn hai vạch khung 0% và 100%. Đây là thứ mắt bám vào
-   khi đọc ô dưới, nên nó phải là vạch DUY NHẤT trong ô có kiểu nét riêng. */
-.ch-moc { stroke: var(--green); stroke-width: 1; stroke-dasharray: 4 4; opacity: .5; }
-.ch-dot { stroke: var(--card); stroke-width: 1.5; }
-.ch-dot.good { fill: var(--green); } .ch-dot.ok { fill: var(--orange); } .ch-dot.bad { fill: var(--red); }
+/* CỘT: số câu mỗi ngày. Mỗi ngày một con số RỜI — cột là đúng hình cho nó.
+   Ngày hôm nay đậm hơn để mắt bắt được ngay. */
+.ch-cot { fill: var(--accent); opacity: .62; }
+.ch-cot.nay { opacity: .95; }
+/* DẢI TRẠNG THÁI dưới chân cột: ba mức, KHÔNG phải trục thứ hai.
+   Ngày không làm bài thì để trống — tô xám là bịa ra một mức đúng. */
+.ch-dai.good { fill: var(--green); } .ch-dai.ok { fill: var(--orange); } .ch-dai.bad { fill: var(--red); }
 .ch-num { font-size: 11px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
 .ch-dow { font-size: 10px; fill: var(--muted); opacity: .6; }
@@ -1204,8 +1206,11 @@ details.card > summary:hover { color: var(--accent); }
 .ch-col:hover rect { fill: rgba(255,255,255,.055); }
 .ch-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-top: 10px; }
 .ch-legend i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-.ch-legend .lg-cau { background: var(--accent); opacity: .62; }
-.ch-legend .lg-dung { background: var(--muted); height: 3px; opacity: .6; }
+.ch-legend .lg-cot { background: var(--accent); opacity: .62; }
+.ch-legend .lg-dai { width: 9px; height: 8px; margin-right: 2px; }
+.ch-legend .lg-dai.good { background: var(--green); }
+.ch-legend .lg-dai.ok { background: var(--orange); }
+.ch-legend .lg-dai.bad { background: var(--red); margin-right: 5px; }
 .ch-legend .lg-tuan { background: rgba(255,255,255,.09); width: 16px; height: 12px; border-radius: 2px;
                       border: 1px solid var(--border); }
 
@@ -1534,8 +1539,18 @@ html.light .cta-main.done { color: #fff; }
   z-index: 200; pointer-events: none;
   padding: 6px 10px; border-radius: var(--r-sm);
   background: var(--tip-bg); color: var(--tip-fg);
-  font-size: .78rem; font-weight: 500; line-height: 1.35;
-  white-space: nowrap; box-shadow: var(--sh-2);
+  font-size: .78rem; font-weight: 500; line-height: 1.4;
+  /* ⚠️ KHÔNG nowrap. Chú thích dài (luật chuỗi, luật ngày học) thành MỘT DÒNG dài
+     hơn cả màn hình và trườn hẳn ra ngoài — PG chụp ảnh đúng chỗ này 02/09/2026.
+     max-width để nó bó lại; width: max-content để chú thích NGẮN vẫn ôm sát chữ
+     chứ không phình ra đủ 300px. */
+  white-space: normal; text-align: left;
+  width: max-content; max-width: min(300px, 78vw);
+  /* ⚠️ Và PHẢI gỡ chữ in hoa. Chú thích nằm trong .k-lab (có text-transform:
+     uppercase) nên nó thừa hưởng luôn — cả câu giải thích bị HÉT LÊN BẰNG CHỮ HOA,
+     đúng thứ PG bảo bỏ. Chữ giãn (letter-spacing) cũng vậy. */
+  text-transform: none; letter-spacing: normal;
+  box-shadow: var(--sh-2);
   opacity: 0; visibility: hidden;
   transition: opacity var(--t-fast), transform var(--t-fast), visibility var(--t-fast);
   transition-delay: 0s;
@@ -1554,9 +1569,15 @@ html.light .cta-main.done { color: #fff; }
   opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
   transition-delay: .35s;   /* chờ chút để không nháy loạn khi lướt chuột qua */
 }
-/* nút sát mép trái màn hình thì neo tooltip theo mép trái, khỏi bị cắt */
+/* Nút sát mép màn hình thì neo tooltip theo mép ấy, khỏi bị cắt.
+   `tipTuLat` trong common.js tự gắn thuộc tính này khi rê chuột vào — không phải
+   đi đặt tay cho từng nút nữa (trước đây phải nhớ đặt, và ai cũng quên). */
 [data-tip][data-tip-pos="left"]::after { left: 0; transform: translateX(0) translateY(3px); }
-[data-tip][data-tip-pos="left"]:hover::after { transform: translateX(0) translateY(0); }
+[data-tip][data-tip-pos="left"]:hover::after,
+[data-tip][data-tip-pos="left"]:focus-visible::after { transform: translateX(0) translateY(0); }
+[data-tip][data-tip-pos="right"]::after { left: auto; right: 0; transform: translateX(0) translateY(3px); }
+[data-tip][data-tip-pos="right"]:hover::after,
+[data-tip][data-tip-pos="right"]:focus-visible::after { transform: translateX(0) translateY(0); }
 /* nút trong bảng/hàng chật: cho tooltip xuống dưới thay vì lên trên */
 [data-tip][data-tip-pos="down"]::after { bottom: auto; top: calc(100% + 8px); }
 [data-tip][data-tip-pos="down"]::before {

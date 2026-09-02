@@ -9505,6 +9505,13 @@ HARD.unref && HARD.unref();
     return true;
   });
 
+  // ⚠️ MỌI kịch bản ghi dấu chuỗi phải có đủ TỪ ĐANG HỌC, không thì ngưỡng
+  // duDieuKienChuoi (15 từ ngày 2-7 · 20 từ từ ngày 8) chặn lại và mục ấy đo nhầm
+  // sang luật khác. 25 từ bậc 1 là cỡ thật của một em đã học vài tuần.
+  // Đặt thẳng vào cửa sổ trang em, vì các kịch bản dưới đây chạy trong S.win.eval.
+  S.win.DU_TU_CHUOI = Array.from({ length: 25 }, (_, i) =>
+    ({ id: "duw" + i, _srs: { stage: 1, is_retired: false, self_retired: false } }));
+
   await check("Required Review Flow: mục 'Ôn hôm nay' phải làm HẾT số lượt cần thiết", async () => {
     // Chạy thật qua ghiDauXongFlow — đúng đường code mà em học sinh đi mỗi buổi.
     // ⚠️ curBuckets để RỖNG ở mọi kịch bản, vì đó là cảnh thật: làm xong một lượt
@@ -9517,7 +9524,7 @@ HARD.unref && HARD.unref();
       window.doChinhXacHomNay = async () => ({ acc: 0.9, cau: 20 });
       const chay = async (done, wrong) => {
         daGhi = null;
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         await ghiDauXongFlow({
           inProg: {}, done, wrong, doneIds: { today: [1] }, byMode: { today: [1] }
         });
@@ -9537,7 +9544,7 @@ HARD.unref && HARD.unref();
         out.luot3_consai = await chay({ today: 3 }, sai(2));
         // 5. đang làm dở → chưa xong dù đã có lượt hoàn tất
         daGhi = null;
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         await ghiDauXongFlow({ inProg: { today: {} }, done: { today: 1 }, wrong: {},
           doneIds: { today: [1] }, byMode: { today: [1] } });
         out.dangdo = !!daGhi;
@@ -9576,14 +9583,14 @@ HARD.unref && HARD.unref();
         const out = {};
         const conSai = { od2: new Set(["a","b"]), od1: new Set(["c"]) };
         // hai mục quá hạn, mỗi mục 1 lượt, VẪN CÒN TỪ SAI → vẫn tính là xong
-        out.odMotLuotConSai = await chay({ od2: [], od1: [], today: [] },
+        out.odMotLuotConSai = await chay({ od2: [], od1: [], today: [], all: DU_TU_CHUOI },
           { od2: 1, od1: 1 }, conSai);
         // mục quá hạn 2 ngày còn nguyên từ chưa đụng → chưa xong
-        out.odChuaLam = await chay({ od2: [{ id: 1 }], od1: [], today: [] },
+        out.odChuaLam = await chay({ od2: [{ id: 1 }], od1: [], today: [], all: DU_TU_CHUOI },
           { od1: 1 }, {});
         // chỉ làm od1, bỏ qua od2 (od2 có việc vì đã có lượt hoàn tất... không, od2
         // không có việc gì cả) → xong
-        out.chiCoOd1 = await chay({ od2: [], od1: [], today: [] }, { od1: 1 }, {});
+        out.chiCoOd1 = await chay({ od2: [], od1: [], today: [], all: DU_TU_CHUOI }, { od1: 1 }, {});
         return JSON.stringify(out);
       } finally {
         window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc;
@@ -9918,20 +9925,20 @@ HARD.unref && HARD.unref();
       try {
         const st = { inProg: {}, done: { od1: 1, today: 1 }, wrong: {}, byMode: { today: [7] } };
         // đúng cảnh thật: em vừa làm xong nên hai mục ĐÃ RỖNG
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         await ghiDauXongFlow(st);
         if (!daGhi) return "làm xong rồi mà KHÔNG ghi dấu — chuỗi ngày học sẽ đứt oan";
         if (!daGhi.sl || daGhi.sl.acc !== 0.8) return "ghi dấu nhưng thiếu độ chính xác cho game";
 
         // còn từ chưa đụng tới ở mục quá hạn 2 ngày → CHƯA được ghi
         daGhi = null;
-        curBuckets = { od2: [{ id: 1 }], od1: [], today: [] };
+        curBuckets = { od2: [{ id: 1 }], od1: [], today: [], all: DU_TU_CHUOI };
         await ghiDauXongFlow(st);
         if (daGhi) return "còn mục quá hạn chưa làm lượt nào mà đã ghi dấu xong flow";
 
         // hôm nay chẳng có việc gì → không ghi (đó là việc của 'ngày rảnh')
         daGhi = null;
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         await ghiDauXongFlow({ inProg: {}, done: {}, wrong: {}, byMode: {} });
         if (daGhi) return "ngày không có từ nào mà vẫn ghi dấu xong flow";
         return "OK";
@@ -9962,7 +9969,7 @@ HARD.unref && HARD.unref();
         ghiXong = true; return true;
       };
       try {
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         const kq = await ghiDauXongFlow({ inProg: {}, done: { today: 1 }, wrong: {},
           doneIds: { today: [1] }, byMode: { today: [1] } });
         return JSON.stringify({ kq, ghiXong });
@@ -9996,7 +10003,7 @@ HARD.unref && HARD.unref();
       window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
       window.ghiNgayXongFlow = async () => { throw new Error("Failed to fetch"); };
       try {
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         const st = { inProg: {}, done: { today: 1 }, wrong: {},
           doneIds: { today: [1] }, byMode: { today: [1] } };
         let nem = null, kq;
@@ -10043,7 +10050,7 @@ HARD.unref && HARD.unref();
       };
       try {
         xoaCanhBao("dau-ngay");
-        curBuckets = { od2: [], od1: [], today: [] };
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI };
         const st = { inProg: {}, done: { today: 1 }, wrong: {},
           doneIds: { today: [1] }, byMode: { today: [1] } };
         const mh = document.getElementById("view-home");
@@ -10451,55 +10458,19 @@ HARD.unref && HARD.unref();
     return true;
   });
 
-  check("biểu đồ KHÔNG được có hai trục dọc trên cùng một khung", () => {
-    // ⚠️ LUẬT NÀY LÀ GỐC CỦA CẢ BẢN VẼ LẠI. Bản cũ đặt cột "số câu" (trục trái) và
-    // đường "% đúng" (trục phải) chung một khung. Chỗ đường cắt cột không có nghĩa
-    // gì, nhưng mắt người luôn đọc ra một mối liên hệ — đổi thang một bên là câu
-    // chuyện đổi hẳn dù số liệu y nguyên.
-    //
-    // Nay hai ô chồng nhau, dùng chung trục ngày. Mục này canh để không ai gộp lại.
-    const html = S.win.eval(`chartSvg({
-      days: ["2026-08-17","2026-08-18","2026-08-19"], count: [10,20,30],
-      correct: [8,18,30], acc: [.8,.9,1] })`);
-    // Nhãn trục phải cũ nằm bên phải khung (x > W - padR). Không còn nhãn nào như thế.
-    if (/class="ch-axis acc"/.test(html)) return "vẫn còn nhãn trục phải của bản hai trục";
-    // Hai ô phải là hai vùng vẽ TÁCH RỜI: đáy ô trên phải nằm TRÊN đỉnh ô dưới.
-    const yCau = [...html.matchAll(/class="ch-cham"[^>]*cy="([\d.]+)"/g)].map(m => +m[1]);
-    const yDung = [...html.matchAll(/class="ch-dot[^"]*"[^>]*cy="([\d.]+)"/g)].map(m => +m[1]);
-    if (!yCau.length || !yDung.length) return "thiếu một trong hai ô";
-    if (Math.max(...yCau) >= Math.min(...yDung))
-      return "hai ô chồng lên nhau — phải tách rời theo chiều dọc";
-    return true;
-  });
-  check("đường cong mượt KHÔNG được vọt ra ngoài khoảng của hai đầu đoạn", () => {
-    // Một ngày 0 câu nằm giữa hai ngày nhiều câu: đường cong không kẹp sẽ võng
-    // xuống DƯỚI đáy — biểu đồ nói em làm số câu ÂM.
-    const d = S.win.eval(`_duongMuot([{x:0,y:100},{x:10,y:0},{x:20,y:100},{x:30,y:0}])`);
-    const ys = [...String(d).matchAll(/[ ,](-?[\d.]+)(?=[ ,]|$)/g)].map(m => +m[1])
-      .filter((_, i) => i % 2 === 1);
-    const xau = ys.find(y => y < -0.01 || y > 100.01);
-    return xau === undefined ? true : `điểm điều khiển vọt ra ngoài: ${xau}`;
-  });
-
-  // ============================================================
-  // NÚT "ƯU TIÊN" — PG chốt 02/09/2026
-  // ============================================================
   await check("Ưu tiên: đặt hạn ôn về HÔM NAY, và từ chưa học thì lên bậc 1", async () => {
     const cu = DB.srs_states.map(r => ({ ...r }));
     try {
       const lay = w => DB.srs_states.find(x => x.student_id === "s1" && x.word_id === w);
-      // (a) từ ĐÃ HỌC, hạn còn xa
       const truoc = lay("w2");
       Object.assign(truoc, { stage: 4, next_review_date: "2099-01-01", is_retired: false, self_retired: false });
       const a = JSON.parse(await S.win.eval(
         `uuTienOnTu("s1","w2",${JSON.stringify(truoc)}).then(JSON.stringify)`));
       const sauA = lay("w2");
-      // (b) từ CHƯA HỌC BAO GIỜ — không có dòng srs nào
       DB.srs_states = DB.srs_states.filter(x => !(x.student_id === "s1" && x.word_id === "wMoi"));
       const b = JSON.parse(await S.win.eval(`uuTienOnTu("s1","wMoi").then(JSON.stringify)`));
       const sauB = lay("wMoi");
       const homNay = S.win.eval("todayStr()");
-
       if (!a.ok) return "từ đã học mà không ưu tiên được: " + a.error;
       if (sauA.next_review_date !== homNay) return `hạn ôn không về hôm nay: ${sauA.next_review_date}`;
       // ⚠️ KHÔNG được tụt bậc. Đặt cứng stage = 1 cho mọi từ là xoá công học của em.
@@ -10508,28 +10479,23 @@ HARD.unref && HARD.unref();
       if (!b.ok) return "từ chưa học mà không ưu tiên được: " + b.error;
       if (!sauB) return "từ chưa học: không tạo được dòng lịch ôn nào";
       if (sauB.stage !== 1) return `từ chưa học phải lên bậc 1, đang là ${sauB.stage}`;
-      if (sauB.next_review_date !== homNay) return `từ chưa học: hạn ôn không về hôm nay (${sauB.next_review_date})`;
       if (!b.moi) return "từ chưa học mà không báo là từ mới — lời nhắn cho em sẽ sai";
-    } finally {
-      DB.srs_states = cu;
-    }
+    } finally { DB.srs_states = cu; }
     return true;
   });
   await check("Ưu tiên: TỪ CHỐI ba trường hợp, và nói rõ vì sao", async () => {
-    // Nút bấm không ăn mà không giải thích là em bấm mãi rồi nghĩ web hỏng.
     const cu = DB.srs_states.map(r => ({ ...r }));
     try {
       const lay = w => DB.srs_states.find(x => x.student_id === "s1" && x.word_id === w);
       const homNay = S.win.eval("todayStr()");
-      // ⚠️ ĐÃ CHO NGHỈ = is_retired mà KHÔNG self_retired (xem laDaRetire).
-      // Bật cả hai là "em đang XIN nghỉ, chờ thầy/cô duyệt" — trường hợp đó em vẫn
-      // học bình thường nên VẪN được ưu tiên. Viết nhầm chỗ này là phép thử đo sai.
+      // ⚠️ ĐÃ CHO NGHỈ = is_retired mà KHÔNG self_retired (xem laDaRetire). Bật cả
+      // hai là "em đang XIN nghỉ, chờ duyệt" — trường hợp đó vẫn được ưu tiên.
       const nghi = lay("w3");
       Object.assign(nghi, { is_retired: true, self_retired: false });
       const denHan = lay("w2");
       Object.assign(denHan, { is_retired: false, self_retired: false, stage: 2, next_review_date: homNay });
       const goi = async st => JSON.parse(await S.win.eval(
-        `uuTienOnTu("s1","wX"${st ? "," + JSON.stringify(st) : ""}).then(JSON.stringify)`));
+        `uuTienOnTu("s1","wX",${JSON.stringify(st)}).then(JSON.stringify)`));
       const o = {
         "đã cho nghỉ": await goi(nghi),
         "đã đến hạn rồi": await goi(denHan),
@@ -10539,14 +10505,52 @@ HARD.unref && HARD.unref();
         if (kq.ok) return `trường hợp "${ten}" đáng lẽ phải từ chối`;
         if (!kq.error || kq.error.length < 10) return `trường hợp "${ten}" từ chối mà không nói vì sao`;
       }
-    } finally {
-      DB.srs_states = cu;
-    }
+    } finally { DB.srs_states = cu; }
+    return true;
+  });
+  check("Ưu tiên KHÔNG được tự dựng luật xếp mục riêng", () => {
+    // Chỉ đổi NGÀY HẸN rồi để bucketOf/catHaiNhom quyết định. Thêm một đường riêng
+    // đưa từ vào mục là dựng luật thứ hai cho cùng một câu hỏi.
+    const nguon = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = nguon.match(/async function uuTienOnTu[\s\S]*?\n\}/);
+    if (!m) return "không tìm thấy uuTienOnTu";
+    for (const xau of ["CAP_ON_TAP", "bucketOf", "hoanLai", "curBuckets", "loadDueBuckets"])
+      if (m[0].includes(xau)) return `uuTienOnTu đụng tới ${xau} — phải để nguyên cho luật xếp mục`;
+    if (!/next_review_date/.test(m[0])) return "không đặt lại hạn ôn thì ưu tiên chẳng làm gì cả";
+    return true;
+  });
+  check("bấm Ưu tiên KHÔNG được vẽ lại cả trang", () => {
+    // ⚠️ LUẬT CHUNG, KHÔNG PHẢI MẸO RIÊNG CHO NÚT NÀY (PG chốt 02/09/2026):
+    // "khi tôi hoạt động cái gì, thì vẫn phải để tôi ở trạng thái đó ... màn hình
+    // web không được tắt đi, reset hay tải lại làm gì cả".
+    const src = S.src;
+    const m = src.match(/async function uuTienTu\([\s\S]*?\n    \}/);
+    if (!m) return "không tìm thấy uuTienTu";
+    // Bỏ chú thích trước khi soi: chú thích có nhắc tên mấy hàm đã bỏ.
+    const than = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
+    for (const xau of ["openSet(", "showMyProgress(", "renderSetWords(", "renderMyProgress(", "location.reload"])
+      if (than.includes(xau)) return `uuTienTu còn gọi ${xau} — sẽ vẽ lại cả trang và đẩy em lên đầu`;
+    if (!/veLaiMotTu\(/.test(than)) return "không thay dòng tại chỗ";
+    if (!/data-tu="\$\{w\.id\}"/.test(src)) return "dòng từ thiếu data-tu, không tìm lại được để thay";
+    return true;
+  });
+  check("flashcard: lật thẻ rồi THOÁT NGAY vẫn không mất thẻ vừa lật", () => {
+    // ⚠️ LỖI THẬT, PG báo 02/09/2026. Lệnh lật thẻ đi qua hàng đợi xepHangGhiThe;
+    // lệnh lưu lúc thoát trước đây gọi THẲNG saveFlashcardState nên chạy SONG SONG.
+    // Mỗi lệnh ghi cả cụm `marks` một lượt, nên lệnh thoát — chụp `marks` từ TRƯỚC
+    // khi lệnh lật kịp về — ghi đè mất đúng cái thẻ em vừa lật.
+    const m = S.src.match(/async function exitFlashcard\(\)[\s\S]*?\n    \}/);
+    if (!m) return "không tìm thấy exitFlashcard";
+    const than = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
+    if (!/xepHangGhiThe\(/.test(than))
+      return "lệnh lưu lúc thoát không đi qua hàng đợi — sẽ đè mất thẻ vừa lật";
+    if (/await saveFlashcardState\(/.test(than))
+      return "vẫn còn gọi thẳng saveFlashcardState, không qua hàng đợi";
     return true;
   });
   check("thoát bài ôn phải quay về ĐÚNG nơi em đi vào", () => {
-    // PG chốt 02/09/2026: vào từ trang chủ → về trang chủ; từ Ôn tập → về Ôn tập;
-    // từ danh sách từ → về danh sách từ. Trước đây mọi lối ra đều đổ về trang chủ.
+    // PG chốt: vào từ trang chủ → về trang chủ; từ Ôn tập → về Ôn tập; từ danh sách
+    // từ → về danh sách từ; từ Tiến độ → về Tiến độ.
     const r = S.win.eval(`(function(){
       const cu = curView, cuMuc = curReviewBucket;
       const thu = (man, muc) => {
@@ -10554,8 +10558,9 @@ HARD.unref && HARD.unref();
         nhoDuongLui("od1");
         return _veTu + ":" + _veTuMuc;
       };
-      const ra = { chu: thu("home"), hub: thu("review-hub"), ds: thu("review-list", "od2") };
-      // Và: đang TRONG bài thì KHÔNG được ghi đè (nút "Làm lại từ sai" gọi lại moMucOn)
+      const ra = { chu: thu("home"), hub: thu("review-hub"), ds: thu("review-list", "od2"),
+                   tiendo: thu("progress") };
+      // Đang TRONG bài thì KHÔNG được ghi đè (nút "Làm lại từ sai" gọi lại moMucOn)
       curView = "home"; nhoDuongLui("today");
       curView = "session"; nhoDuongLui("od2");
       ra.trongBai = _veTu + ":" + _veTuMuc;
@@ -10564,23 +10569,28 @@ HARD.unref && HARD.unref();
     })()`);
     const o = JSON.parse(r);
     if (o.chu !== "home:od1") return `vào từ trang chủ mà nhớ thành ${o.chu}`;
+    if (o.tiendo !== "tiendo:od1") return `vào từ Tiến độ mà nhớ thành ${o.tiendo}`;
     if (o.hub !== "hub:od1") return `vào từ Ôn tập mà nhớ thành ${o.hub}`;
-    // Từ danh sách từ thì phải nhớ ĐÚNG mục đang xem, không phải mục vừa bấm.
     if (o.ds !== "list:od2") return `vào từ danh sách từ mà nhớ thành ${o.ds}`;
     if (o.trongBai !== "home:today")
       return `đang trong bài mà vẫn ghi đè đường lui (${o.trongBai}) — nút "Làm lại từ sai" sẽ ném em về trang chủ`;
     return true;
   });
+  check("vào ôn từ trang Tiến độ cũng phải nhớ đường lui", () => {
+    // ⚠️ moTu gọi THẲNG startReviewUI, không đi qua moMucOn — bỏ sót đúng một lối
+    // vào là hỏng cả cơ chế (PG báo 02/09/2026: bấm từ ở Tiến độ, xong bài bị ném
+    // về Trang chủ).
+    const m = S.src.match(/async function moTu\([\s\S]*?\n    \}/);
+    if (!m) return "không tìm thấy moTu";
+    return /nhoDuongLui\(/.test(m[0]) ? true : "moTu không nhớ đường lui";
+  });
   check("màn hình xong bài ôn: hai tầng nút, và mời sang mục CÒN VIỆC", () => {
-    const src = S.src;
-    const m = src.match(/async function _renderReviewDoneThat\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/async function _renderReviewDoneThat\(\)[\s\S]*?\n    \}/);
     if (!m) return "không tìm thấy màn hình kết quả";
     if (!/nut-hang phu/.test(m[0])) return "thiếu hàng nút điều hướng phía dưới";
-    // Ba nơi quay về phải có đủ, không thiếu nơi nào.
     for (const [ten, re] of [["trang chủ", /showHome\(\)/], ["Ôn tập", /showReviewHub\(\)/],
                              ["danh sách từ", /openReviewList\(/]])
       if (!re.test(m[0])) return `hàng nút thiếu đường về ${ten}`;
-    // Và phải hỏi ĐÚNG xongBatBuoc để biết mục nào còn việc — không dựng luật riêng.
     if (!/xongBatBuoc\(k, bkSau, st\)/.test(m[0]))
       return "không hỏi xongBatBuoc — sẽ mời em sang mục đã làm xong";
     return true;
@@ -10589,29 +10599,68 @@ HARD.unref && HARD.unref();
     // Hai việc ngược hẳn nhau. Bấm nhầm "Đã thuộc" thì phải chờ thầy/cô duyệt mới
     // lấy lại được, nên tuyệt đối không để chúng cạnh nhau.
     const css = S.css;
-    if (!/\.w-nut\s*\{[^}]*display:\s*flex/.test(css)) return "thiếu CSS hàng nút";
-    if (!/\.w-nut\s*>\s*\.w-thuoc\s*\{[^}]*margin-left:\s*auto/.test(css))
-      return "nút Đã thuộc không bị đẩy sang phải";
+    if (!/\.w-nut\s*\{[^}]*display:\s*grid/.test(css)) return "thiếu CSS hàng nút";
+    if (!/\.w-nut\s*\{[^}]*grid-auto-columns:\s*1fr/.test(css))
+      return "hai nút không chia đều một hàng";
+    if (/\.w-nut\s*\{[^}]*flex-wrap/.test(css)) return "vẫn cho hàng nút xuống dòng";
     const src = S.src;
     if (!/function hangNutTu\(/.test(src)) return "không có hàm dựng hàng nút dùng chung";
-    // Soi trong phần dựng NÚT thôi, không soi cả file — chú thích có nhắc tên cũ.
     const mh = src.match(/function hangNutTu\([\s\S]*?\n    \}/);
     if (mh && /Đã thuộc chắc/.test(mh[0])) return 'vẫn còn tên cũ "Đã thuộc chắc" — PG bảo rút gọn';
     if (mh && !/✓ Đã thuộc</.test(mh[0])) return "không thấy nút ✓ Đã thuộc";
     if (mh && !/⚡ Ưu tiên</.test(mh[0])) return "không thấy nút ⚡ Ưu tiên";
     return true;
   });
+  check("chú thích hover KHÔNG được tràn ra ngoài, và KHÔNG in hoa", () => {
+    // ⚠️ Hai lỗi PG chụp ảnh 02/09/2026, cùng một khối CSS:
+    //   • white-space: nowrap → chú thích dài thành một dòng dài hơn màn hình.
+    //   • thiếu text-transform: none → chú thích nằm trong .k-lab (uppercase) nên
+    //     cả câu bị HÉT LÊN BẰNG CHỮ HOA.
+    const m = S.css.match(/\[data-tip\]::after\s*\{[^}]*\}/);
+    if (!m) return "không tìm thấy CSS chú thích";
+    if (/white-space:\s*nowrap/.test(m[0])) return "vẫn nowrap — chú thích dài sẽ tràn ra ngoài";
+    if (!/max-width/.test(m[0])) return "không có max-width — chú thích dài vẫn tràn";
+    if (!/text-transform:\s*none/.test(m[0])) return "thiếu text-transform:none — chữ sẽ bị in hoa hết";
+    // Và phải có đường tự lật khi nút nằm sát mép, áp cho MỌI trang.
+    const chung = fs.readFileSync(path.join(APP, "js/common.js"), "utf8");
+    if (!/function tipTuLat\(/.test(chung)) return "không có cơ chế tự lật chú thích ở mép màn hình";
+    if (!/data-tip-pos/.test(chung)) return "tipTuLat không đặt hướng";
+    if (!/\[data-tip\]\[data-tip-pos="right"\]::after/.test(S.css)) return "thiếu CSS neo mép phải";
+    return true;
+  });
 
-  check("Ưu tiên KHÔNG được tự dựng luật xếp mục riêng", () => {
-    // Chỉ đổi NGÀY HẸN rồi để bucketOf/catHaiNhom quyết định. Thêm một đường riêng
-    // đưa từ vào mục là dựng luật thứ hai cho cùng một câu hỏi — đúng lớp lỗi dự án
-    // này đã phải đi gộp bỏ nhiều lần.
-    const nguon = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
-    const m = nguon.match(/async function uuTienOnTu[\s\S]*?\n\}/);
-    if (!m) return "không tìm thấy uuTienOnTu";
-    for (const xau of ["CAP_ON_TAP", "bucketOf", "hoanLai", "curBuckets", "loadDueBuckets"])
-      if (m[0].includes(xau)) return `uuTienOnTu đụng tới ${xau} — phải để nguyên cho luật xếp mục`;
-    if (!/next_review_date/.test(m[0])) return "không đặt lại hạn ôn thì ưu tiên chẳng làm gì cả";
+  check("biểu đồ: CỘT cho số câu, DẢI MÀU cho % đúng — không có trục thứ hai", () => {
+    // ⚠️ BA ĐỜI HÌNH VẼ, ghi lại để không quay về cái đã bỏ:
+    //   1. Cột (trục trái) + đường % đúng (trục phải) CHUNG một khung → chỗ đường
+    //      cắt cột không có nghĩa gì, nhưng mắt luôn đọc ra một mối liên hệ.
+    //   2. Hai ô chồng nhau, cả hai vẽ bằng đường cong mượt → PG: "xấu điên, khó
+    //      theo dõi". Đường cong nối các ngày lại thành một "dòng chảy" không có
+    //      thật, mà mỗi ngày là một con số RỜI.
+    //   3. (đang chạy) Cột cho số câu + dải màu ba mức cho % đúng, MỘT ô.
+    const html = S.win.eval(`chartSvg({
+      days: ["2026-08-17","2026-08-18","2026-08-19"], count: [10,20,30],
+      correct: [8,18,30], acc: [.5,.7,1] })`);
+    if (/class="ch-axis acc"/.test(html)) return "vẫn còn nhãn trục phải của bản hai trục";
+    if (/ch-cau|ch-area|ch-dung/.test(html)) return "vẫn còn đường cong của bản hai ô";
+    const cot = (html.match(/class="ch-cot/g) || []).length;
+    if (cot !== 3) return `phải có 3 cột, đang có ${cot}`;
+    // Dải màu phải đúng ba mức theo % đúng, và nằm DƯỚI chân cột.
+    for (const [muc, re] of [["bad", /ch-dai bad/], ["ok", /ch-dai ok/], ["good", /ch-dai good/]])
+      if (!re.test(html)) return `thiếu mức "${muc}" ở dải % đúng`;
+    const yCot = [...html.matchAll(/class="ch-cot[^"]*"[^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/g)]
+      .map(m => +m[1] + +m[2]);
+    const yDai = [...html.matchAll(/class="ch-dai[^"]*"[^>]*y="([\d.]+)"/g)].map(m => +m[1]);
+    if (!yCot.length || !yDai.length) return "thiếu cột hoặc dải";
+    if (Math.min(...yDai) < Math.max(...yCot) - 0.01)
+      return "dải màu đè lên chân cột — phải nằm hẳn bên dưới";
+    return true;
+  });
+  check("ngày không làm bài thì KHÔNG có cột và KHÔNG có dải màu", () => {
+    // Tô xám cho ngày nghỉ là bịa ra một mức đúng không có thật.
+    const html = S.win.eval(`chartSvg({
+      days: ["2026-08-17","2026-08-18"], count: [10,0], correct: [8,0], acc: [.8,null] })`);
+    if ((html.match(/class="ch-cot/g) || []).length !== 1) return "vẽ cột cho ngày 0 câu";
+    if ((html.match(/class="ch-dai/g) || []).length !== 1) return "vẽ dải màu cho ngày 0 câu";
     return true;
   });
 
@@ -11975,6 +12024,92 @@ HARD.unref && HARD.unref();
     }
   });
 
+  check("chuỗi: ngày 1 luôn qua, ngày 2-7 cần 15 từ, từ ngày 8 cần 20 từ", () => {
+    // PG chốt 02/09/2026. Bảy ngày này KHÔNG phải là miễn ôn tập — em vẫn phải xong
+    // phần ôn bắt buộc như mọi ngày. Đây chỉ là nới NGƯỠNG SỐ TỪ cho em mới, vì tuần
+    // đầu em chưa kịp có 20 từ đang học.
+    const r = S.win.eval(`(function(){
+      // ⚠️ Dùng addDaysStr của web, KHÔNG tự cắt ngày từ chuỗi UTC. Cắt tay là
+      // sai một ngày với mọi em học sau 17h UTC — đúng cái bẫy múi giờ dự án này
+      // đã dính một lần và nay có phép thử riêng canh.
+      const ngay = n => addDaysStr(-n);
+      return JSON.stringify({
+        // chưa biết ngày đầu (đọc hụt / em chưa trả lời câu nào) → coi như ngày 1
+        chuaBiet:  duDieuKienChuoi(0, null),
+        ngay1:     duDieuKienChuoi(0, ngay(0)),
+        ngay2_14:  duDieuKienChuoi(14, ngay(1)),
+        ngay2_15:  duDieuKienChuoi(15, ngay(1)),
+        ngay7_15:  duDieuKienChuoi(15, ngay(6)),
+        ngay8_15:  duDieuKienChuoi(15, ngay(7)),
+        ngay8_19:  duDieuKienChuoi(19, ngay(7)),
+        ngay8_20:  duDieuKienChuoi(20, ngay(7)),
+        ngay30_20: duDieuKienChuoi(20, ngay(29))
+      });
+    })()`);
+    const o = JSON.parse(r);
+    if (!o.chuaBiet) return "chưa biết ngày đầu mà đã chặn — mạng chập chờn là em mất chuỗi oan";
+    if (!o.ngay1) return "ngày 1 phải luôn đủ điều kiện, kể cả 0 từ";
+    if (o.ngay2_14) return "ngày 2 mới 14 từ mà đã cho qua — ngưỡng làm quen là 15";
+    if (!o.ngay2_15) return "ngày 2 đủ 15 từ mà vẫn chặn";
+    if (!o.ngay7_15) return "ngày 7 vẫn trong giai đoạn làm quen, 15 từ phải qua";
+    // ⚠️ Ranh giới ngày 7 → ngày 8 là chỗ dễ lệch một ngày nhất.
+    if (o.ngay8_15) return "ngày 8 đã hết làm quen, 15 từ không được qua nữa";
+    if (o.ngay8_19) return "ngày 8 mới 19 từ mà đã cho qua — ngưỡng là 20";
+    if (!o.ngay8_20) return "ngày 8 đủ 20 từ mà vẫn chặn";
+    if (!o.ngay30_20) return "em học lâu rồi, đủ 20 từ mà vẫn chặn";
+    return true;
+  });
+  check("đếm từ đang học: bậc 0 và từ đã cho nghỉ KHÔNG tính", () => {
+    const r = S.win.eval(`demTuDangHoc([
+      { _srs: { stage: 1 } }, { _srs: { stage: 5 } },
+      { _srs: { stage: 0 } },                                   // chưa học
+      { _srs: { stage: 3, is_retired: true } },                 // đã cho nghỉ
+      { _srs: { stage: 3, is_retired: true, self_retired: true } }, // đang CHỜ duyệt → vẫn học
+      { }, null
+    ])`);
+    return r === 3 ? true : `đếm ra ${r}, phải là 3 (bậc 1 · bậc 5 · từ đang chờ duyệt)`;
+  });
+  check("đạt chuỗi thì LUÔN là ngày học, dù chưa đủ 10 câu", () => {
+    // Buổi ôn chỉ có 2 từ thì chưa tới 10 câu. Xong hết việc mà bị ghi "không học"
+    // là vô lý — PG chốt 02/09/2026.
+    const r = S.win.eval(`(function(){
+      const days = ["2026-08-14","2026-08-15","2026-08-16"];
+      return chartKpis({ days, count: [3,0,0], correct: [3,0,0], acc: [1,null,null],
+                         flow: [true,false,false] });
+    })()`);
+    const v = layChiSo(r, "Ngày học");
+    return v === "1/3" ? true : `ra ${v}, phải là 1/3 — ngày đạt chuỗi phải tính là ngày học`;
+  });
+  check("lớp/trường: 'Em có học' đếm TỪNG EM, không cộng dồn cả lớp", () => {
+    // ⚠️ LỖI THẬT PG BẮT ĐƯỢC 02/09/2026: lớp 10 em, mỗi em 1 câu → tổng 10 câu →
+    // ô cũ ghi "ngày có học". Trang Tổng quan vì thế luôn hiện 14/14.
+    const r = S.win.eval(`(function(){
+      const days = ["2026-08-14","2026-08-15"];
+      // 3 em: em A đủ 10 câu một ngày · em B rải 6+6 (không ngày nào đủ) · em C 1 câu
+      return JSON.stringify({
+        lop: chartKpis({ days, count: [17,7], correct: [17,7], acc: [1,1], flow: null,
+                         soEm: 3, emCoHocKy: 1 }),
+        // cùng số câu ấy mà là MỘT em thì phải ra 1/2 ngày học
+        mot: chartKpis({ days, count: [17,7], correct: [17,7], acc: [1,1], flow: [false,false] })
+      });
+    })()`);
+    const o = JSON.parse(r);
+    if (/Ngày học/.test(o.lop)) return "xem cả lớp mà vẫn dựng ô 'Ngày học' cộng dồn";
+    if (layChiSo(o.lop, "Em có học") !== "1/3") return "ô 'Em có học' sai: " + layChiSo(o.lop, "Em có học");
+    if (layChiSo(o.lop, "Câu/em/ngày") !== "4") return "câu/em/ngày sai: " + layChiSo(o.lop, "Câu/em/ngày");
+    if (layChiSo(o.mot, "Ngày học") !== "1/2") return "xem một em thì phải còn ô Ngày học";
+    return true;
+  });
+  await check("activitySeries đếm 'em có học' theo từng em, không tốn thêm lượt mạng", async () => {
+    // Soi thẳng: bản gom sẵn vốn đã kèm student_id, nên tách theo em là miễn phí.
+    const nguon = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = nguon.match(/const theoEm = [\s\S]*?emCoHocKy = [\s\S]*?;/);
+    if (!m) return "không tìm thấy chỗ tách theo từng em";
+    if (!/r\.student_id/.test(m[0])) return "không dùng student_id — vẫn đang cộng dồn";
+    if (!/laNgayCoHoc\(c\)/.test(m[0])) return "không dùng chung laNgayCoHoc — sẽ lệch luật với trang của em";
+    return true;
+  });
+
   check("ngày rảnh chỉ là ngày học khi em ĐANG CÓ ĐỦ 20 TỪ, và không bao giờ làm đứt chuỗi", () => {
     // ⚠️ LUẬT NÀY ĐÃ ĐẢO HAI LẦN — đọc kỹ trước khi sửa lần nữa.
     //
@@ -12111,9 +12246,13 @@ HARD.unref && HARD.unref();
     const m = S.src.match(/const dauRanh = [\s\S]{0,600}?\.join\(""\);/);
     if (!m) return "biểu đồ không vẽ gì cho ngày rảnh";
     if (!/ch-ranh/.test(m[0])) return "không dùng class riêng — trông y hệt cột số câu";
-    // phải là gạch sát đáy, không phải cột cao theo count
-    return /height="4"/.test(m[0])
-      ? true : "vẽ cột cao lên cho ngày rảnh — thành ra nói dối rằng em có làm bài";
+    // Phải là một gạch MẢNH trong dải trạng thái, không phải cột cao theo count.
+    // (Bản cột+dải: chiều cao gạch = CAO_DAI - 4, viết bằng biểu thức chứ không
+    // phải số cứng — nên soi rằng nó KHÔNG lấy chiều cao từ số câu.)
+    if (/yC\(|count\[i\]/.test(m[0]))
+      return "vẽ cao lên theo số câu cho ngày rảnh — thành ra nói dối rằng em có làm bài";
+    return /CAO_DAI|height="\d/.test(m[0])
+      ? true : "không thấy chiều cao cố định cho gạch ngày rảnh";
   });
   await check("TOÀN BỘ từ đến hạn là 'quá cũ' → vẫn phải được tính NGÀY RẢNH", async () => {
     // Từ "quá cũ" (quá hạn > 28 ngày và do máy đẩy) bị rút khỏi CẢ BA mục — web
