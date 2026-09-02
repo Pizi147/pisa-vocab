@@ -73,12 +73,12 @@ html.light {
   --accent-btn: var(--accent); --accent2-btn: var(--accent2);
 }
 html.light body { background: var(--bg); }
-html.light .ch-vach-ngay { stroke: rgba(20,30,70,.10); }
-html.light .ch-vach-tuan { stroke: rgba(20,30,70,.24); }
+html.light .ch-tuan { fill: rgba(20,30,70,.035); }
 html.light .ch-today { fill: rgba(37,99,235,.13); }
 html.light .ch-col:hover rect { fill: rgba(20,30,70,.07); }
 html.light tr:hover td { background: rgba(20,30,70,.04); }
-html.light .ch-legend .lg-tuan { background: rgba(20,30,70,.35); }
+html.light .ch-legend .lg-tuan { background: rgba(20,30,70,.05); }
+html.light .ch-area { opacity: .13; }
 html.light .ch-dow { opacity: .75; }
 html.light .modal-back { background: rgba(20,28,55,.38); }
 html.light .progress-line { border: 1px solid var(--border); }
@@ -91,7 +91,7 @@ html.light .btn-green { color: #fff; }
 html.light .choice.correct { background: rgba(10,107,61,.12); }
 html.light .choice.wrong { background: rgba(173,35,56,.12); }
 html.light .match-item.selected { background: rgba(37,99,235,.13); }
-html.light .ch-bar { opacity: .75; }
+html.light .ch-dung { opacity: .5; }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
@@ -658,13 +658,18 @@ html.light .set-card.sc-mine {
   display: grid;
   /* Cột TRẠNG THÁI nới 158px → 186px và cột TỪ hẹp bớt: nhãn trạng thái nay dài
      hơn ("📌 ôn hôm nay", "⏳ chờ tới lượt") nên 158px là tràn sang cột nghĩa. */
-  grid-template-columns: minmax(130px, 1.1fr) 186px minmax(150px, 1.5fr) 168px;
+  /* Cột cuối 168px → 190px: nay nó chứa HAI nút (Ưu tiên · Đã thuộc), không phải
+     một. 168px là hai nút luôn phải xuống dòng, tốn thêm một hàng cho mỗi từ. */
+  grid-template-columns: minmax(130px, 1.1fr) 186px minmax(150px, 1.4fr) 190px;
   gap: 4px 14px; padding: 11px 6px; border-bottom: 1px solid var(--border);
   align-items: start;
 }
 .word-row:hover { background: rgba(127,150,220,.055); }
 .word-row .w-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.word-row .w-head .term { font-weight: 700; font-size: 1rem; word-break: break-word; }
+/* Từ vựng là thứ em tìm bằng mắt khi lướt danh sách, nên nó phải là chữ to nhất
+   trong hàng. PG chốt 02/09/2026: "to hơn một chút, đừng quá mạnh" → 1rem → 1.06rem
+   ở máy tính, 1.14rem trên điện thoại (ở đó hàng rộng hơn nên chịu được cỡ lớn hơn). */
+.word-row .w-head .term { font-weight: 700; font-size: 1.06rem; word-break: break-word; }
 .word-row .w-head .ph { color: var(--muted); font-size: .8rem; }
 .word-row .w-state { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; }
 /* ⚠️ LƯỚI CỘT CỐ ĐỊNH + .badge{white-space:nowrap} = nhãn dài TRÀN sang cột bên
@@ -704,6 +709,22 @@ html.light .set-card.sc-mine {
 .bac-chip.b3 { background: color-mix(in srgb, var(--accent2) 20%, transparent);  color: var(--accent2); }
 .bac-chip.b4 { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 .bac-chip.b5 { background: color-mix(in srgb, var(--green) 22%, transparent);  color: var(--green); }
+
+/* ============================================================
+   HÀNG NÚT CỦA MỘT TỪ — HAI ĐẦU, KHÔNG DỒN MỘT CHỖ  (PG chốt 02/09/2026)
+   ============================================================
+   "⚡ Ưu tiên" (đưa từ vào ôn hôm nay) và "✓ Đã thuộc" (xin nghỉ hẳn từ này) là
+   hai việc NGƯỢC HẲN nhau. Để cạnh nhau là mời bấm nhầm, mà bấm nhầm "Đã thuộc"
+   thì phải chờ thầy/cô duyệt mới lấy lại được. Nên đẩy về hai đầu hàng.
+   Chỉ có một nút thì nó vẫn ở đúng bên của mình nhờ margin-left:auto. */
+/* ⚠️ PHẢI cho xuống dòng. Ở máy tính hai nút này nằm trong CỘT CUỐI của bảng từ
+   (190px). Hai nút vừa khít một hàng, nhưng chỉ cần đổi chữ trên nút dài thêm vài
+   ký tự là tràn — cho wrap thì nút dưới vẫn tự căn phải nhờ margin-left:auto. */
+.w-nut { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-top: 8px; }
+.w-nut > button { margin: 0; }
+.w-nut > .w-thuoc { margin-left: auto; color: var(--green); border-color: var(--green); }
+.w-nut > .w-uutien { color: var(--orange); border-color: var(--orange); }
+.w-nut > .w-uutien:hover { background: var(--card2); }
 
 .word-row .w-meta { text-align: right; font-size: .82rem; color: var(--muted); }
 .word-row .w-meta .membar { margin-left: auto; }
@@ -753,7 +774,7 @@ html.light .set-card.sc-mine {
 
 /* dòng tiêu đề cột — cho danh sách đọc như một cái bảng */
 .word-head-row {
-  display: grid; grid-template-columns: minmax(140px, 1.3fr) 158px minmax(150px, 1.5fr) 168px;
+  display: grid; grid-template-columns: minmax(140px, 1.3fr) 158px minmax(150px, 1.4fr) 190px;
   gap: 14px; padding: 6px 6px 8px; border-bottom: 2px solid var(--border);
   font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600;
 }
@@ -766,7 +787,38 @@ html.light .set-card.sc-mine {
   .word-head-row { display: none; }
 }
 @media (max-width: 560px) {
-  .word-row { grid-template-columns: 1fr; gap: 6px; }
+  /* ============================================================
+     ĐIỆN THOẠI: HAI CỘT, KHÔNG PHẢI MỘT  (PG chốt 02/09/2026, kèm ảnh)
+     ============================================================
+     Bản cũ đổ hết về MỘT cột, nên mỗi từ chiếm 5–6 dòng: tên · lịch ôn · trạng
+     thái · nghĩa · đồng nghĩa · ví dụ · thanh mức nhớ · nút. Lướt một bộ 30 từ là
+     cuộn mãi không hết, và mắt không còn bám được vào từ nào cả.
+
+     Nay hàng đầu chia đôi: TỪ bên trái (chữ to nhất), LỊCH ÔN + TRẠNG THÁI dồn
+     sang phải, canh phải. Hai thông tin phụ ấy ngắn nên vừa đúng nửa hàng, và
+     việc chúng nằm cùng một chỗ ở mọi hàng giúp mắt quét dọc rất nhanh.
+     Nghĩa và phần nút vẫn trải hết chiều rộng — đó là thứ cần đọc kỹ. */
+  .word-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .word-row .w-head { grid-column: 1; }
+  .word-row .w-head .term { font-size: 1.14rem; }
+  .word-row .w-state {
+    grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right;
+    max-width: 52vw;
+  }
+  .word-row .w-state .badge { text-align: right; }
+  .word-row .w-body, .word-row .w-meta { grid-column: 1 / -1; }
+  /* Thanh mức nhớ và dòng "ôn tiếp ngày…" nằm chung một hàng cho đỡ tốn chiều cao */
+  .word-row .w-meta { text-align: left; display: flex; flex-wrap: wrap;
+                      align-items: center; gap: 4px 10px; }
+  .word-row .w-meta .membar { margin-left: 0; flex: 1 1 120px; }
+  .word-row .w-meta .stat-line { text-align: right !important; margin-top: 0; }
+  /* Trang thầy/cô dùng CHUNG .word-row nhưng cột phải có thêm chip bậc và nút 📜.
+     Cho cụm thanh mức nhớ chiếm phần co giãn, hai thứ còn lại bám theo sau trên
+     cùng một hàng — thay vì mỗi thứ một dòng như bản cũ. */
+  .word-row .w-bac-bar { flex: 1 1 150px; justify-content: flex-start; }
+  .word-row .w-meta > div { margin-top: 0 !important; }
+  .word-row .w-meta > button { margin-top: 0 !important; }
+  .word-row .w-nut { width: 100%; }
 }
 
 /* animation lật flashcard */
@@ -1098,21 +1150,51 @@ details.card > summary:hover { color: var(--accent); }
 .kpi .k-lab { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 2px; }
 .kpi .k-sub { font-size: .74rem; color: var(--muted); margin-top: 3px; }
 .kpi.good .k-val { color: var(--green); } .kpi.ok .k-val { color: var(--orange); } .kpi.bad .k-val { color: var(--red); }
-.kpi.up .k-val { color: var(--green); }   .kpi.down .k-val { color: var(--red); }
+/* Hai lớp màu "up"/"down" của ô chỉ số đã bỏ cùng ô "Xu hướng"
+   (PG chốt 02/09/2026) — không còn chỗ nào dùng tới hai màu ấy nữa. */
+/* Icon "?" trong nhãn ô chỉ số (PG chốt 02/09/2026).
+   Thay cho dòng chữ giải thích cũ nằm dưới mỗi ô: sáu ô × ba dòng chữ là một bức
+   tường chữ đặt ngay trên biểu đồ. Ai muốn biết thì rê chuột.
+   ⚠️ Phải ĐỦ THẤY nhưng KHÔNG nổi hơn con số — PG dặn đúng câu ấy. Nên: cùng cỡ
+   chữ với nhãn, viền tròn mảnh, chỉ sáng lên khi rê vào.
+   ⚠️ Có tabindex nên bấm Tab cũng đọc được — điện thoại không có "rê chuột",
+   chạm vào là hiện (xem [data-tip]:focus-visible). */
+.kpi .k-hoi {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; margin-left: 3px; vertical-align: baseline;
+  border: 1px solid var(--border); border-radius: 50%;
+  font-size: .62rem; line-height: 1; font-weight: 700; color: var(--muted);
+  cursor: help; user-select: none; transition: color .15s, border-color .15s;
+}
+.kpi .k-hoi:hover, .kpi .k-hoi:focus-visible { color: var(--text); border-color: var(--muted); outline: none; }
 
 /* SVG co giãn đúng tỷ lệ (không kéo bẹt chữ); màn hẹp thì cuộn ngang */
 .ch-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; }
 .ch-svg { width: 100%; height: auto; display: block; max-height: 330px; }
 .ch-grid { stroke: var(--border); stroke-width: 1; }
+/* Một kiểu chữ trục duy nhất. Bản cũ có thêm biến thể xanh cho nhãn trục PHẢI
+   ("% đúng"); bỏ trục phải rồi thì không còn chỗ nào dùng — hai ô nay mỗi ô một
+   trục trái riêng. */
 .ch-axis { font-size: 11px; fill: var(--muted); }
-.ch-axis.acc { fill: var(--green); }
 /* Vạch ngăn ngày: THẬT MỜ — chỉ đủ để mắt tách được cột nào của ngày nào,
    không được cạnh tranh với cột dữ liệu. Vạch tuần đậm hơn hẳn để nhìn ra nhịp. */
-.ch-vach-ngay { stroke: rgba(255,255,255,.055); stroke-width: 1; }
-.ch-vach-tuan { stroke: rgba(255,255,255,.16); stroke-width: 1; }
+/* Nền xen kẽ từng tuần — thay cho "vạch đậm = đầu tuần" của bản cũ.
+   ⚠️ PHẢI RẤT NHẠT. Đậm hơn một chút là mắt đọc dải nền thành DỮ LIỆU chứ không
+   phải ranh giới — bản trước đó tô nền cuối tuần và dính đúng lỗi ấy. */
+.ch-tuan { fill: rgba(255,255,255,.028); }
 .ch-today { fill: rgba(91,140,255,.13); }
-.ch-bar { fill: var(--accent); opacity: .62; }
-.ch-line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: .9; }
+/* Ô TRÊN — số câu mỗi ngày: vùng tô mượt, nét trên đậm hơn để bám mắt */
+.ch-area { fill: var(--accent); opacity: .16; }
+.ch-cau  { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.ch-cham { fill: var(--accent); }
+/* Ô DƯỚI — tỷ lệ đúng: đường xám trung tính, MÀU nằm ở chấm từng ngày.
+   Đường mà cũng tô màu trạng thái thì cả ô dưới thành một mảng màu, không còn
+   đọc ra ngày nào tốt ngày nào kém. */
+.ch-dung { fill: none; stroke: var(--muted); stroke-width: 1.8; opacity: .55;
+           stroke-linejoin: round; stroke-linecap: round; }
+/* Mốc 80% — nét đứt để khác hẳn hai vạch khung 0% và 100%. Đây là thứ mắt bám vào
+   khi đọc ô dưới, nên nó phải là vạch DUY NHẤT trong ô có kiểu nét riêng. */
+.ch-moc { stroke: var(--green); stroke-width: 1; stroke-dasharray: 4 4; opacity: .5; }
 .ch-dot { stroke: var(--card); stroke-width: 1.5; }
 .ch-dot.good { fill: var(--green); } .ch-dot.ok { fill: var(--orange); } .ch-dot.bad { fill: var(--red); }
 .ch-num { font-size: 11px; font-weight: 700; fill: var(--accent); }
@@ -1122,9 +1204,10 @@ details.card > summary:hover { color: var(--accent); }
 .ch-col:hover rect { fill: rgba(255,255,255,.055); }
 .ch-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-top: 10px; }
 .ch-legend i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-.ch-legend .lg-bar { background: var(--accent); opacity: .62; }
-.ch-legend .lg-line { background: var(--green); height: 3px; }
-.ch-legend .lg-tuan { background: rgba(255,255,255,.3); width: 2px; height: 12px; border-radius: 1px; }
+.ch-legend .lg-cau { background: var(--accent); opacity: .62; }
+.ch-legend .lg-dung { background: var(--muted); height: 3px; opacity: .6; }
+.ch-legend .lg-tuan { background: rgba(255,255,255,.09); width: 16px; height: 12px; border-radius: 2px;
+                      border: 1px solid var(--border); }
 
 /* ---------- nút ⓘ giải thích ---------- */
 .info-dot {
@@ -1239,11 +1322,15 @@ details.card > summary:hover { color: var(--accent); }
 .cls-chip .badge { margin: 0; }
 
 /* Hàng đi nhanh ở Tổng quan — thay cho khối "Bắt đầu từ đâu" cũ */
+/* Hàng chip lớp nằm NGAY DƯỚI hàng ô chỉ số, nên nó là phần đuôi của cùng một
+   băng chứ không phải một hộp mới. Bản cũ là một thẻ đầy đủ (nền, viền, đổ bóng)
+   nên nhìn nặng ngang hàng ô chỉ số phía trên và tranh mất sự chú ý.
+   Nay: nền chìm, không đổ bóng, kéo sát lên trên. */
 .ov-quick {
   display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
-  padding: 11px var(--s-4); margin-bottom: var(--s-4);
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--r-md); box-shadow: var(--sh-1);
+  padding: 10px var(--s-4); margin: calc(var(--s-4) * -1 + 4px) 0 var(--s-4);
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r-md);
 }
 .ov-quick .muted { font-size: .84rem; }
 .ov-quick .badge { margin: 0; }
@@ -1728,7 +1815,11 @@ html.light .cta-main.done { color: #fff; }
 /* lối vào trang Ôn tập ở trang chủ (thay khối gập cũ) */
 .rh-loi-vao {
   display: flex; align-items: center; gap: var(--s-3);
-  width: 100%; margin: var(--s-3) 0 0; padding: var(--s-3) var(--s-4);
+  /* ⚠️ PHẢI CÓ CẢ LỀ DƯỚI. Bản cũ chỉ đặt lề TRÊN, nên khối cảnh báo ở trang Tổng
+     quan ("N từ chưa xếp được vào buổi ôn nào") dính sát vào hàng ô chỉ số ngay
+     bên dưới — PG chụp ảnh đúng chỗ này ngày 02/09/2026. Lề trên–dưới bằng nhau
+     thì khối này tách khỏi cả hai phía, ở đâu cũng đúng. */
+  width: 100%; margin: var(--s-3) 0; padding: var(--s-3) var(--s-4);
   background: var(--card); border: 1px solid var(--border);
   border-left: 4px solid var(--border);
   border-radius: var(--r-md); color: var(--text);
@@ -1813,6 +1904,58 @@ html.light .cta-main.done { color: #fff; }
 .lop-dau { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }
 .lop-dau > b { font-size: 1.02rem; }
 .lop-nut { margin-left: auto; display: flex; gap: 6px; }
+
+/* ============================================================
+   BỘ ĐÃ GIAO CHO LỚP — GẬP LẠI  (PG chốt 02/09/2026)
+   ============================================================
+   Lớp 7 bộ thì bản cũ trải 7 thẻ ra, đẩy bảng học sinh xuống tận đáy màn hình
+   điện thoại. Nay chỉ hiện bộ gần nhất; sáu bộ cũ nằm trong phần mở ra. */
+.lop-bo { margin: 8px 0 4px; }
+.lop-bo > summary {
+  cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font-size: .9rem; list-style: revert;
+}
+.lop-bo > summary .muted { font-size: .84rem; }
+.lop-bo .lop-bo-ds { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 2px 16px; }
+.lop-bo-mot, .lop-bo-trong { margin: 8px 0 4px; font-size: .9rem; }
+
+/* Dòng "nơi bộ này được giao" ở tab Bộ từ vựng. Trước đây đặt style thẳng trong
+   HTML (max-width:300px; overflow:hidden) nên trên điện thoại nó CẮT CỤT chữ mà
+   không có cách nào chữa bằng CSS — style trong thẻ luôn thắng. */
+.set-giao { flex: 0 0 auto; max-width: 300px; overflow: hidden; cursor: pointer; }
+
+/* ============================================================
+   RÀ SOÁT GIAO DIỆN ĐIỆN THOẠI  (PG chốt 02/09/2026, kèm 5 ảnh chụp)
+   ============================================================ */
+@media (max-width: 720px) {
+  /* --- 1. DÒNG BỘ TỪ VỰNG BỊ TRÀN NGANG (ảnh 5) ---
+     .assign-row để flex-wrap:nowrap, mà một dòng có tới CHÍN thứ: tay kéo · ô tick
+     · tên bộ · số từ · số câu · nơi giao · 4 đường dẫn. Ở 390px tên bộ bị bóp còn
+     một chữ cái ("C…") và cái đuôi thò hẳn ra ngoài màn hình.
+     Nay cho xuống dòng: hàng 1 là tay kéo + ô tick + tên bộ, phần còn lại tự xếp. */
+  .assign-row { flex-wrap: wrap; gap: 7px 10px; padding: 10px 12px; }
+  .assign-row .who { flex: 1 1 calc(100% - 62px); }
+  .assign-row .who b { white-space: normal; word-break: break-word; }
+  .assign-row .set-giao { max-width: 100%; overflow: visible; }
+  .assign-row a { font-size: .82rem; }
+
+  /* --- 2. NÚT CÔNG CỤ CỦA LỚP BỊ ĐẨY XUỐNG HÀNG RIÊNG (ảnh 6) ---
+     .lop-nut có margin-left:auto, nên khi mấy thẻ cảnh báo xuống dòng thì cụm 4
+     nút rơi xuống một hàng trống của riêng nó — nhìn như bị bỏ quên giữa thẻ.
+     Nay ép nó lên NGANG HÀNG với tên lớp bằng order + một "dấu ngắt dòng" giả,
+     rồi mọi thẻ cảnh báo xuống hàng dưới. Không đụng bố cục máy tính. */
+  .lop-dau > b { order: 0; flex: 1 1 auto; }
+  .lop-dau .lop-nut { order: 1; margin-left: auto; }
+  .lop-dau::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+  .lop-dau > .badge { order: 2; }
+
+  /* --- 3. MŨI TÊN › NẰM MỘT MÌNH MỘT DÒNG (ảnh 7) ---
+     .rowlink cho xuống dòng, nên sau khi cụm thẻ cảnh báo chiếm hết chiều ngang,
+     mũi tên bị đẩy xuống hàng cuối và nằm chơ vơ giữa thẻ.
+     Nay ghim nó vào góc trên bên phải — đúng chỗ mắt tìm nút "đi tiếp". */
+  .rowlink { position: relative; padding-right: 30px; }
+  .rowlink .r-go { position: absolute; right: 11px; top: 11px; }
+}
 
 /* ============ PANEL SẮP XẾP LỚP ============ */
 .sx-ds { display: flex; flex-direction: column; gap: 6px; }
@@ -1978,12 +2121,13 @@ html.light .cta-main.done { color: #fff; }
      một mình nó đẩy cụm nút phải xuống dòng thứ hai. */
   .o-mo-banglenh { width: auto; gap: 0; padding: 6px 9px; }
   .o-mo-banglenh .bl-chu { display: none; }
-  /* Đăng xuất còn mỗi ⏻ — nút này mỗi buổi bấm nhiều lắm một lần, không đáng
-     chiếm chỗ ngang bằng cả một tab. */
+  /* Đăng xuất rút còn "Thoát" — nút này mỗi buổi bấm nhiều lắm một lần, không
+     đáng chiếm chỗ ngang bằng cả một tab. Nhưng vẫn là CHỮ, không phải ký hiệu:
+     bản cũ dùng ⏻ (U+23FB) và font trên máy PG không có nó nên hiện ô vuông rỗng. */
   .topbar .dx-chu { display: none; }
 }
-/* Trên máy tính thì ngược lại: đã có chữ nên biểu tượng ⏻ chỉ tổ lặp nghĩa. */
-@media (min-width: 721px) { .topbar .dx-ico { display: none; } }
+/* Trên máy tính có đủ chỗ cho chữ đầy đủ, nên bỏ bản rút gọn đi. */
+@media (min-width: 721px) { .topbar .dx-ngan { display: none; } }
 
 /* Màn RẤT hẹp (iPhone mini, Galaxy A/S đời cũ — cỡ máy rất nhiều em đang dùng).
    Ở dải này 5 tab vừa đủ tràn, mà tab tràn thì bị cắt bằng "…" (do .topbar nav a
@@ -2000,6 +2144,12 @@ html.light .cta-main.done { color: #fff; }
   .topbar nav { gap: 2px; }
   .topbar nav a { padding: 5px 5px; font-size: .77rem; }
   .topbar button { padding: 5px 8px; font-size: .78rem; }
+  /* ⚠️ Ở 360px cụm nút phải VỪA ĐÚNG một hàng. Đổi nút Đăng xuất từ một ký tự
+     sang chữ "Thoát" (vì ký tự ⏻ hiện ô vuông rỗng trên máy PG) làm hàng nút rộng
+     thêm và thanh trên cao lên 127px — phép thử "thanh trên không quá 120px" bắt
+     được ngay. Siết riêng nút này lại là đủ, không phải siết cả hàng. */
+  .topbar .dx-ngan { font-size: .74rem; }
+  .topbar button:has(.dx-ngan) { padding: 5px 6px; }
 }
 
 /* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn
@@ -2047,6 +2197,44 @@ html.light .cta-main.done { color: #fff; }
 @media (max-width: 560px) {
   .hai-nut-lon { grid-template-columns: 1fr; gap: var(--s-2); }
   .hai-nut-lon > button { padding: 13px 10px; font-size: .95rem; }
+}
+
+/* ============================================================
+   MÀN HÌNH XONG BÀI ÔN — HAI TẦNG NÚT  (PG chốt 02/09/2026)
+   ============================================================
+   Hàng trên = LÀM GÌ TIẾP (làm lại từ sai · sang mục còn dở · flashcard).
+   Hàng dưới = ĐI ĐÂU (trang chủ · Ôn tập · danh sách từ).
+
+   Trước đây cả ba trộn chung một hàng, và đường ra duy nhất là trang chủ. Hai
+   loại việc khác hẳn nhau nằm cạnh nhau thì em phải đọc hết mới biết bấm cái nào.
+
+   Hàng dưới nhạt hơn và chữ nhỏ hơn để mắt rơi vào hàng trên trước — nhưng vẫn
+   đủ rõ, KHÔNG mờ tới mức trông như đã tắt. */
+.nut-hang {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: var(--s-2); margin-top: var(--s-4);
+}
+.nut-hang > button { margin: 0; }
+.nut-hang.phu {
+  margin-top: var(--s-3); padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+.nut-hang.phu > button { font-size: .86rem; padding: 8px 14px; opacity: .82; }
+.nut-hang.phu > button:hover { opacity: 1; }
+/* Nơi em ĐI VÀO được tô đậm hơn hai nơi kia — nhắc rằng web nhớ đường lui. */
+.btn-ghost.dam { border-color: var(--muted); background: var(--card2); }
+.nut-hang.phu > .btn-ghost.dam { opacity: 1; font-weight: 600; }
+
+.man-xong { text-align: center; padding: 32px var(--s-5) 28px; }
+.man-xong .xong-so { margin: 6px 0 10px; }
+.man-xong .xong-ghi { font-size: .82rem; }
+@media (max-width: 560px) {
+  .man-xong { padding: 24px var(--s-4) 22px; }
+  /* Trên điện thoại hàng trên xếp dọc cho dễ bấm; hàng dưới vẫn nằm ngang vì
+     ba nút ngắn, xếp dọc là đẩy khối "xong hết hôm nay" xuống quá sâu. */
+  .nut-hang > button { width: 100%; }
+  .nut-hang.phu { gap: var(--s-1); }
+  .nut-hang.phu > button { width: auto; flex: 1 1 auto; padding: 8px 8px; font-size: .8rem; }
 }
 
 /* Nút phụ trong THẺ bộ từ: rộng và có chữ, nhưng vẫn nhỏ hơn nút "Vào học"

@@ -1237,7 +1237,39 @@
     // Đây là chỗ duy nhất giữ khoá; gọi tắt qua nó là bấm hai lần lại mở hai phiên.
     // (Hàm bên trong giữ nguyên tên cũ để các phép thử canh luật vẫn soi đúng chỗ.)
     // boQua = em đã đọc lời khuyên "nên làm mục quá hạn trước" và vẫn chọn mục này.
+    // ============================================================
+    // ĐƯỜNG LUI — EM VÀO ÔN TẬP TỪ ĐÂU THÌ QUAY VỀ ĐÚNG ĐÓ (PG chốt 02/09/2026)
+    // ============================================================
+    // Trước đây mọi lối ra khỏi bài ôn đều đổ về TRANG CHỦ. Em đang duyệt danh
+    // sách từ của mục "quá hạn 1 ngày", bấm làm bài, xong bị ném về trang chủ và
+    // phải bấm lại ba lần mới quay về đúng chỗ cũ.
+    //
+    // ⚠️ CHỈ GHI NHỚ KHI EM ĐANG Ở MÀN HÌNH THẬT, không phải trong phiên làm bài.
+    // moMucOn còn được gọi từ NGAY TRONG phiên: nút "Làm lại từ sai" ở màn hình
+    // kết quả, và nút "Làm mục quá hạn trước" ở màn hình khuyên. Ghi đè lúc đó là
+    // xoá mất nơi em thật sự đi vào, và em sẽ bị ném về trang chủ y như cũ.
+    let _veTu = "home";              // "home" | "hub" | "list"
+    let _veTuMuc = "today";          // mục nào, để quay lại đúng danh sách từ ấy
+    function nhoDuongLui(bucketKey) {
+      if (curView === "session" || curView === "flashcard") return;   // đang ở trong bài
+      _veTu = curView === "review-list" ? "list" : curView === "review-hub" ? "hub" : "home";
+      if (curView === "review-list") _veTuMuc = curReviewBucket;
+      else _veTuMuc = bucketKey || "today";
+    }
+    // Một cửa duy nhất cho MỌI lối ra khỏi bài ôn: thoát giữa chừng, làm xong,
+    // hay đóng flashcard. Ba lối ra mà ba cách quay về là ba kiểu hành xử khác
+    // nhau cho cùng một động tác — đúng lớp lỗi dự án này đã đi gộp bỏ nhiều lần.
+    function veChoCu() {
+      if (_veTu === "list") return openReviewList(_veTuMuc);
+      if (_veTu === "hub")  return showReviewHub();
+      return showHome();
+    }
+    // Nhãn cho nút "quay về" ở màn hình kết quả — phải nói đúng chỗ em sắp về.
+    function tenChoCu() {
+      return _veTu === "list" ? "← Về danh sách từ" : _veTu === "hub" ? "← Về Ôn tập" : "🏠 Về trang chủ";
+    }
     async function moMucOn(bucketKey, boQua) {
+      nhoDuongLui(bucketKey);
       return moMotLan("on:" + (bucketKey || "today"), () => startReviewUI(bucketKey, boQua));
     }
     async function moBaiTap(mode)      { return moMotLan("bai:" + curSetId + ":" + mode,        () => startMode(mode)); }
@@ -1256,8 +1288,10 @@
             <div class="card" style="text-align:center;padding:36px">
               <h2>${icon} ${title}</h2>
               <p class="muted">${msg}</p>
-              <button class="btn-green" onclick="showHome()">Về trang chủ</button>
-              <button class="btn-ghost" onclick="openReviewList('${bucketKey}')">📋 Xem lại danh sách từ</button></div>`;
+              <div class="nut-hang">
+                <button class="btn-green" onclick="veChoCu()">${tenChoCu()}</button>
+                <button class="btn-ghost" onclick="openReviewList('${bucketKey}')">📋 Xem lại danh sách từ</button>
+              </div></div>`;
         };
         // ⚠️ KHUYÊN, KHÔNG CHẶN CỨNG (PG chốt 27/08/2026).
         //
@@ -1281,7 +1315,7 @@
               <button class="btn-green" onclick="moMucOn('${res.chan}')">${m2 ? m2.ico + " " + m2.title : "Làm mục đó"} →</button>
               <button class="btn-ghost" onclick="moMucOn('${bucketKey}', true)">
                 Vẫn làm ${mNay ? mNay.title.toLowerCase() : "mục này"} trước</button>
-              <button class="btn-ghost" onclick="showReviewHub()">← Về Ôn tập</button>
+              <button class="btn-ghost" onclick="veChoCu()">${tenChoCu()}</button>
               <p class="muted" style="font-size:.82rem;margin-top:14px">
                 Chọn cách nào cũng được — nhưng mục quá hạn vẫn còn đó, và hôm nay chỉ
                 tính là <b>học đủ</b> khi em làm xong cả hai.</p></div>`;
@@ -1300,8 +1334,10 @@
                 <b>${ds}</b>${res.thieuNoiDung.length > 8 ? "…" : ""}.<br>
                 Thầy/cô đã được báo rồi. Bổ sung xong thì em bấm <b>Thử lại</b> là học tiếp được ngay,
                 không phải chờ sang ngày mai.</p>
-              <button class="btn-green" onclick="curBuckets = null; startReviewUI('${bucketKey}')">↻ Thử lại</button>
-              <button class="btn-ghost" onclick="showHome()">Về trang chủ</button></div>`;
+              <div class="nut-hang">
+                <button class="btn-green" onclick="curBuckets = null; startReviewUI('${bucketKey}')">↻ Thử lại</button>
+                <button class="btn-ghost" onclick="veChoCu()">${tenChoCu()}</button>
+              </div></div>`;
           return;
         }
         if (res.allCorrect) return box("✅", "Em đã trả lời đúng hết rồi!",
@@ -1312,7 +1348,7 @@
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
-      } catch (e) { toast("Lỗi: " + e.message, true); showHome(); }
+      } catch (e) { toast("Lỗi: " + e.message, true); veChoCu(); }
     }
     // Danh sách từ CỦA RIÊNG 1 MỤC (hôm nay / quá hạn 1 / quá hạn 2), kèm tiến độ tối giản
     let curReviewBucket = "today";
@@ -1507,13 +1543,7 @@
           <div class="w-meta">
             ${memoryBarHtml(pct)}
             <div class="stat-line" style="text-align:right">${retired ? "" : overdueMeta(st)}</div>
-            <div style="margin-top:6px">${retired
-              ? `<button class="btn-sm btn-ghost" style="margin:0" onclick="restoreWord('${w.id}')">↩ Học lại</button>`
-              : choDuyet
-                // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
-                // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
-                ? `<button class="btn-sm btn-ghost" style="margin:0" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">⏳ Đang chờ giáo viên duyệt</button>`
-                : `<button class="btn-sm btn-ghost" style="margin:0;color:var(--green);border-color:var(--green)" data-nghi="${w.id}" data-nghi-ten="${esc(w.term)}">✓ Đã thuộc chắc</button>`}</div>
+            ${hangNutTu(w.id, w.term, st, retired, choDuyet)}
           </div>
         </div>`;
       }).join("");
@@ -1521,6 +1551,65 @@
         ? WORD_HEAD_S + swBody
         : `<div class="empty"><span class="e-ico">🔍</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ"}</div>`;
     }
+    // ============================================================
+    // HÀNG NÚT CỦA MỘT TỪ — ƯU TIÊN BÊN TRÁI, ĐÃ THUỘC BÊN PHẢI  (PG chốt 02/09/2026)
+    // ============================================================
+    // Hai nút, hai hướng ngược nhau, nên đặt hai đầu cho khỏi bấm nhầm:
+    //   • trái  "⚡ Ưu tiên"  — kéo từ này vào buổi ôn hôm nay
+    //   • phải  "✓ Đã thuộc" — xin thầy/cô cho nghỉ hẳn từ này
+    // (Tên cũ "Đã thuộc chắc" bị PG bảo rút gọn: chữ "chắc" không thêm nghĩa gì mà
+    //  làm nút dài, trên điện thoại là đẩy nút kia xuống dòng.)
+    //
+    // ⚠️ Dùng CHUNG cho danh sách từ của một bộ VÀ danh sách trong Tiến độ. Hai bản
+    // riêng là hai bộ luật ẩn/hiện lệch nhau — đúng chuyện đã xảy ra với nhãn quá hạn.
+    function hangNutTu(id, ten, st, retired, choDuyet) {
+      // Ưu tiên chỉ có nghĩa khi từ CHƯA đến hạn và chưa thuộc hẳn. Hiện một nút
+      // bấm vào là báo lỗi thì thà đừng hiện — em không phải đoán nút nào bấm được.
+      const uuTienDuoc = !retired && !daHoanTatBac5(st) && !denHanRoi(st);
+      const trai = uuTienDuoc
+        ? `<button class="btn-sm btn-ghost w-uutien" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
+             data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ ${CAP_ON_TAP_UI} từ thì nó xếp hàng vào buổi gần nhất còn chỗ.">⚡ Ưu tiên</button>`
+        : "";
+      const phai = retired
+        ? `<button class="btn-sm btn-ghost" onclick="restoreWord('${id}')">↩ Học lại</button>`
+        : choDuyet
+          // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
+          // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
+          ? `<button class="btn-sm btn-ghost" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">⏳ Chờ duyệt</button>`
+          : `<button class="btn-sm btn-ghost w-thuoc" data-nghi="${id}" data-nghi-ten="${esc(ten)}">✓ Đã thuộc</button>`;
+      return `<div class="w-nut">${trai}${phai}</div>`;
+    }
+    // Chỉ để ghi vào chú thích nút — trần thật nằm ở CAP_ON_TAP trong engine3.js.
+    const CAP_ON_TAP_UI = CAP_ON_TAP;
+
+    async function uuTienTu(wordId, ten) {
+      const el = document.querySelector(`[data-uutien="${wordId}"]`);
+      if (el) { el.disabled = true; el.textContent = "⏳ Đang lưu…"; }
+      let kq;
+      try { kq = await uuTienOnTu(student.id, wordId, timSrsCuaTu(wordId)); }
+      catch (e) { kq = { error: e?.message || String(e) }; }
+      if (!kq.ok) {
+        if (el) { el.disabled = false; el.innerHTML = "⚡ Ưu tiên"; }
+        return toast(kq.error || "Chưa ưu tiên được từ này — em thử lại nhé", true);
+      }
+      // Danh sách đến hạn vừa đổi → gói cũ không còn đúng nữa.
+      danhDauBucketsCu();
+      toast(kq.moi
+        ? `Đã đưa "${ten}" vào phần ôn hôm nay (từ mới, bắt đầu từ bậc 1) ⚡`
+        : `Đã đưa "${ten}" vào phần ôn hôm nay ⚡`);
+      // Vẽ lại đúng màn hình em đang xem, để nhãn lịch ôn đổi theo ngay.
+      if (curView === "progress") return showMyProgress();
+      if (curSetId) return openSet(curSetId);
+    }
+    // Tìm bậc hiện tại của một từ trong bất kỳ danh sách nào em đang mở. Trả về
+    // undefined khi chưa biết — uuTienOnTu coi đó là "từ chưa học", đúng ý.
+    function timSrsCuaTu(wordId) {
+      const a = curBundle?.words?.find(w => w.id === wordId);
+      if (a) return a._srs;
+      const b = pgData?.rows?.find(r => r.id === wordId);
+      return b ? b._srs : undefined;
+    }
+
     async function ensureSrs(wordId, extra = {}) {
       // Trả về true/false để nơi gọi biết đã ghi được chưa — nuốt lỗi ở đây
       // nghĩa là tiến độ của em biến mất mà không ai hay.
@@ -1698,6 +1787,7 @@
     nutTheoDuLieu("data-nghi", el => selfRetireWord(el.dataset.nghi, el.dataset.nghiTen));
     nutTheoDuLieu("data-mo-tu", el => moTu(el.dataset.moTu, el.dataset.moTuTen, el.dataset.moTuOn === "1"));
     nutTheoDuLieu("data-thuoc", el => danhDauThuoc(el.dataset.thuoc, el.dataset.thuocTen));
+    nutTheoDuLieu("data-uutien", el => uuTienTu(el.dataset.uutien, el.dataset.uutienTen));
 
     // ---------------- TIẾN ĐỘ CỦA TÔI ----------------
     let pgData = null;
@@ -1765,7 +1855,12 @@
                : act.streak >= 3 ? "giữ nhịp tốt lắm!" : "học mỗi ngày để nối chuỗi");
 
       // --- lịch sử học (7 / 14 / 30 ngày) ---
-      mountActivity("pg-chart", student.id, { emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!" });
+      // `tuDangHoc` quyết định ngày rảnh có được tính là "Ngày học" không
+      // (xem laNgayCoHoc trong engine3.js — PG chốt ngưỡng 20 từ ngày 02/09/2026).
+      mountActivity("pg-chart", student.id, {
+        emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!",
+        tuDangHoc: learned
+      });
     }
 
     // Nhịp học tuần này so với tuần trước. Cố tình chỉ MỘT dòng, không thêm ô
@@ -1876,6 +1971,9 @@
             <span class="wl-bar">${memoryBarHtml(r._pct)}</span>
             <span class="wl-act">
               <button class="btn-icon btn-sm" data-tip="Nghe phát âm" data-doc="${esc(r.term)}">🔊</button>
+              ${!daTat && !daHoanTatBac5(r._srs) && !canOn
+                ? `<button class="btn-icon btn-sm" data-tip="Ưu tiên: đưa từ này vào phần ôn hôm nay"
+                     data-uutien="${r.id}" data-uutien-ten="${esc(r.term)}">⚡</button>` : ""}
               ${daTat
                 ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')">↩</button>`
                 : choDuyetTu
@@ -3025,16 +3123,50 @@
                 : "")
             : `<button class="btn-green" onclick="openSet('${_giaoConViec.boDau}')">📘 Học tiếp bộ được giao — ${_giaoConViec.so} từ</button>`}
         </div>`;
+      // ============================================================
+      // BỐ TRÍ NÚT: HÀNG TRÊN "LÀM GÌ TIẾP", HÀNG DƯỚI "ĐI ĐÂU"  (PG chốt 02/09/2026)
+      // ============================================================
+      // Trước đây ba nút nằm chung một hàng, trộn lẫn việc-phải-làm với đường-đi-ra,
+      // và đường ra duy nhất là trang chủ. Em vừa xong mục "quá hạn 1 ngày" thì thứ
+      // em cần nhất là mục còn lại — mà nó không có nút nào cả, phải tự mò về Ôn tập.
+      //
+      // Nay tách hai tầng rõ ràng:
+      //   • Hàng trên = HÀNH ĐỘNG: làm lại từ sai · sang mục ôn còn dở · xem flashcard
+      //   • Hàng dưới = ĐIỀU HƯỚNG: ba nơi em có thể quay về
+      // Hàng dưới cố tình nhạt hơn để mắt em rơi vào hàng trên trước.
+      //
+      // ⚠️ Chỉ mời sang mục CÒN VIỆC THẬT. Hỏi đúng xongBatBuoc — cùng một luật mà
+      // trang chủ và Trung tâm ôn tập đang hỏi, không dựng luật riêng ở đây.
+      const nutMucKhac = ["od2", "od1", "today"]
+        .filter(k => k !== bucketKey && (bkSau[k] || []).length && !xongBatBuoc(k, bkSau, st))
+        .map(k => {
+          const m = BUCKET_META[k];
+          const n = (bkSau[k] || []).length;
+          // Chỉ MỘT nút xanh trên màn hình. Còn từ sai thì "làm lại" là việc gấp hơn,
+          // nên mục khác lùi xuống mức nhạt hơn — hai nút xanh cạnh nhau là không
+          // nút nào nổi cả.
+          const cls = (wrongN && roundsLeft > 0) ? "btn-ghost dam" : "btn-green";
+          return `<button class="${cls}" onclick="moMucOn('${k}')">${m.ico} ${esc(m.title)} — ${n} từ →</button>`;
+        }).join("");
+      // Nút quay về của CHÍNH nơi em đi vào được tô đậm hơn hai nút kia: đó là chỗ
+      // em nhiều khả năng muốn về nhất, và nó nhắc em rằng web nhớ đường lui.
+      const nutVe = (key, ico, chu, goi) =>
+        `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${ico} ${chu}</button>`;
       document.getElementById("session-area").innerHTML = `
-        <div class="card" style="text-align:center;padding:36px">
+        <div class="card man-xong">
           <h2>${wrongN ? "📋" : "🎉"} Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}</h2>
-          <p>✔ Đúng: <b>${r.correct}</b> &nbsp; ✘ Sai: <b>${r.wrong}</b> &nbsp; ⏭ Bỏ qua: <b>${r.skipped}</b></p>
+          <p class="xong-so">✔ Đúng: <b>${r.correct}</b> &nbsp; ✘ Sai: <b>${r.wrong}</b> &nbsp; ⏭ Bỏ qua: <b>${r.skipped}</b></p>
           <p class="muted">${msg}</p>
-          <p class="muted" style="font-size:.82rem">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
-          <div style="margin-top:12px">
+          <p class="muted xong-ghi">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
+          <div class="nut-hang">
             ${retryBtn}
-            <button class="${retryBtn || khoiXong ? "btn-ghost" : "btn-green"}" onclick="showHome()">Về trang chủ</button>
-            <button class="btn-ghost" onclick="openReviewFlashcards('${bucketKey}')">🃏 Xem flashcard</button>
+            ${nutMucKhac}
+            <button class="${retryBtn || nutMucKhac ? "btn-ghost" : "btn-green"}" onclick="openReviewFlashcards('${bucketKey}')">🃏 Xem flashcard</button>
+          </div>
+          <div class="nut-hang phu">
+            ${nutVe("home", "🏠", "Trang chủ", "showHome()")}
+            ${nutVe("hub", "🔥", "Ôn tập", "showReviewHub()")}
+            ${nutVe("list", "📋", "Danh sách từ", `openReviewList('${bucketKey}')`)}
           </div>
           ${khoiXong}
         </div>
@@ -3071,8 +3203,11 @@
     }
     function confirmExit() {
       toast("Tiến độ đã được lưu — vào lại sẽ tiếp tục đúng câu đang làm");
-      if (curSession?.kind === "daily_review" || !curSetId) showHome();
-      else openSet(curSetId);
+      // Bài ôn hằng ngày: về đúng nơi em đi vào (trang chủ / Ôn tập / danh sách từ).
+      // Bài tập trong một bộ: về đúng bộ ấy — chuyện đó vốn đã đúng, giữ nguyên.
+      if (curSession?.kind === "daily_review") return veChoCu();
+      if (!curSetId) return showHome();
+      openSet(curSetId);
     }
 
     // ---------------- CÁCH HỌC ĐÚNG (4 quy tắc) ----------------

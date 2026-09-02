@@ -2765,6 +2765,96 @@ rồi **so từng chữ**. Nó bắt được ngay hai chuyện tôi làm sai:
 ⚠️ Bài học: với mọi hàm tóm tắt sau này, **phép thử đầu tiên phải là "hai đường cho cùng
 một kết quả"**, không phải "hàm chạy được".
 
+### 6a-3undequinquagies. ĐỢT GIAO DIỆN 02/09/2026 — MƯỜI VIỆC PG GỬI KÈM 9 ẢNH
+
+Đợt này không có gì về tốc độ. Toàn bộ là **giao diện và một luật**. Ghi lại những chỗ
+người sau dễ làm ngược lại.
+
+**1. Đường lui sau bài ôn.** Trước đây mọi lối ra khỏi bài ôn đều đổ về **trang chủ**.
+Em đang duyệt danh sách từ của mục "quá hạn 1 ngày", bấm làm bài, xong bị ném về trang
+chủ và phải bấm ba lần mới quay lại chỗ cũ.
+Nay `nhoDuongLui()` ghi lại nơi em đi vào, `veChoCu()` là **cửa duy nhất** cho mọi lối ra
+(thoát giữa chừng · làm xong · màn hình "hết từ" · lỗi mạng).
+> ⚠️ **Chỉ ghi khi em đang ở màn hình thật.** `moMucOn` còn được gọi từ NGAY TRONG phiên
+> (nút "Làm lại từ sai", nút "Làm mục quá hạn trước"). Ghi đè lúc đó là xoá mất nơi em
+> thật sự đi vào — và em lại bị ném về trang chủ y như cũ. Có phép thử canh đúng chỗ này.
+
+**2. Màn hình xong bài: hai tầng nút.** Hàng trên = **làm gì tiếp** (làm lại từ sai · sang
+mục ôn còn dở · flashcard). Hàng dưới = **đi đâu** (ba nơi quay về). Trước đây trộn chung
+một hàng và không có nút nào sang mục ôn còn lại.
+> Nút mời sang mục khác hỏi đúng `xongBatBuoc` — cùng một luật mà trang chủ và Trung tâm
+> ôn tập đang hỏi. Không dựng luật riêng ở màn hình kết quả.
+
+**3–5. Ô chỉ số: sáu ô còn bốn.** Bỏ "Câu đã làm" (tổng thô) và "Xu hướng" (phần trăm nhảy
+loạn khi mẫu nhỏ). Bỏ luôn **dòng chữ nhỏ dưới mỗi ô** — sáu ô × ba dòng chữ là một bức
+tường chữ đặt ngay trên biểu đồ. Hai ô có luật cần giải thích ("Đạt chuỗi", "Ngày học")
+đổi sang **icon `?`** rê chuột mới hiện.
+Thầy/cô xem **cả lớp** thì ô "Đạt chuỗi" **biến mất hẳn** (trước đây hiện "—", chiếm một ô
+chỉ để nói "tôi không biết"), thay bằng hai ô thầy/cô dùng được: **Em im ắng** và **Từ quá
+hạn/em**. Hai ô ấy tính theo **hôm nay**, không đổi theo nút 7/14/30 ngày — nên bắt buộc
+phải nói ra trong dấu `?`.
+
+**LUẬT ĐỔI — "Ngày học" (PG chốt ngưỡng 20 từ).** Đây là chỗ duy nhất trong đợt này đụng
+tới thuật toán, và nó đã **đảo ba lần**:
+
+| Bản | Luật | Vì sao bỏ |
+|---|---|---|
+| 1 | Ngày rảnh đếm luôn vào "Ngày học" | Em nghỉ hẳn cả tuần mà tuần đó kho không giao gì thì ô này ghi "7/7" — đúng ô thầy/cô nhìn để tìm em im ắng lại là ô nói dối |
+| 2 (26/08) | Ngày rảnh **không bao giờ** là ngày học | Hỏng ở đầu kia: em chăm, đã học 200 từ, hôm đó kho thật sự không có gì để ôn — em vào web rồi vẫn mất "ngày học" |
+| 3 (02/09, đang chạy) | Ngày rảnh **là** ngày học, **nếu** em đang có ≥ **20 từ đang học** | — |
+
+Ngưỡng 20 chặn đúng hai nhóm mà bản 1 khoe nhầm: em mới và em bỏ học. Trước đợt này
+**không hề có ngưỡng nào** — PG tưởng đã ra luật rồi, thực ra chưa; tôi phải nói thẳng
+chuyện đó trước khi sửa.
+> ⚠️ **Số từ đang học là số của HÔM NAY, không phải của từng ngày trong quá khứ.** Kho chỉ
+> giữ bậc hiện tại của mỗi từ, không giữ lịch sử bậc theo ngày. Sai lệch chỉ theo một
+> chiều và vô hại (số từ đang học chỉ tăng dần), nhưng **phải nói ra** — đã ghi thẳng
+> trong chú thích ở `chartKpis`. Muốn chính xác từng ngày thì phải ghi con số ấy vào
+> dòng `visit` lúc tạo, tức là thêm một file SQL. Chưa đáng.
+>
+> ⚠️ `laNgayCoHoc(soCau, ngayRanhDuTu)` là **một hàm duy nhất** cho cả web. Chỗ nào không
+> biết hôm đó có phải ngày rảnh không thì **bỏ trống tham số thứ hai** và luật quay về
+> mốc 10 câu — đếm hụt vài ngày là sai về phía an toàn, đoán bừa mới nguy hiểm.
+
+**7. Biểu đồ: bỏ hai trục, tách thành hai ô.** Bản cũ vẽ **cột "số câu" theo trục trái** và
+**đường "% đúng" theo trục phải** trên cùng một khung. Đó là lỗi kinh điển của biểu đồ:
+chỗ đường cắt cột **không có nghĩa gì cả**, nhưng mắt người luôn đọc ra một mối liên hệ.
+Đổi thang một bên là "câu chuyện" đổi hẳn dù số liệu y nguyên.
+Nay **hai ô chồng nhau dùng chung một trục ngày**: ô trên (cao hơn) là số câu — vùng tô
+mượt; ô dưới là % đúng — đường mượt trên thang cố định 0–100% có vạch mốc 80%.
+> ⚠️ Đường cong mượt **phải kẹp điểm điều khiển** trong khoảng của hai đầu đoạn. Không kẹp
+> thì một ngày 0 câu nằm giữa hai ngày nhiều câu bị vẽ võng xuống **dưới 0** — biểu đồ nói
+> em làm số câu âm. Có phép thử riêng canh đúng chuyện đó.
+>
+> ⚠️ Màu chỉ là **kênh phụ** cho chấm "% đúng". Đo bằng máy (`scripts/validate_palette.js`
+> của bộ hướng dẫn dataviz): ở giao diện **sáng**, cam `#b45309` và đỏ `#dc2626` chỉ cách
+> nhau ΔE **9.9** (mắt thường) và **2.8** (mù màu đỏ-lục). Nên thứ phân biệt CHÍNH phải là
+> **độ cao của chấm** trên thang 0–100%. Ai không phân biệt được màu vẫn đọc đúng.
+
+**Phân biệt tuần — đời thứ ba.** (1) Tô nền xám cuối tuần → mắt đọc mảng nền thành *dữ
+liệu*. (2) Vạch dọc đậm hơn ở thứ Hai → PG bảo bỏ, mọi ngày như nhau. (3) **Nền rất nhạt
+xen kẽ từng tuần** (đang chạy) — có phép thử canh độ mờ ≤ 0.06.
+
+**8. Nút "Ưu tiên".** Em tự kéo một từ vào buổi ôn hôm nay.
+> ⚠️ **KHÔNG viết luật xếp mục ở đó.** `uuTienOnTu` chỉ đổi `next_review_date` về hôm nay
+> rồi để nguyên cho `bucketOf`/`catHaiNhom` quyết định. Trần 50 từ và danh sách chờ đã có
+> sẵn, không cần code gì thêm. Có phép thử soi thẳng mã nguồn, cấm hàm này nhắc tới
+> `CAP_ON_TAP`, `bucketOf`, `hoanLai`, `curBuckets`, `loadDueBuckets`.
+>
+> ⚠️ **Không đặt cứng `stage = 1`.** Chỉ đặt khi bậc đang là 0. Đặt cứng là tụt bậc một từ
+> em đã lên tới bậc 4 — xoá công học của em vì một cú bấm nút. Đã bẻ code để chắc phép thử
+> bắt được.
+>
+> **Cái giá PG đã biết và chấp nhận:** bấm ưu tiên rồi không làm thì hôm sau từ ấy thành
+> "quá hạn" và cộng vào số "từ quá hạn/em" thầy/cô nhìn.
+
+**10. Nút Đăng xuất hiện ô vuông rỗng.** Nút dùng ký tự `⏻` (U+23FB) — **ký hiệu kỹ thuật,
+không phải emoji**. Rất nhiều font Android không có nó nên máy PG vẽ ra một ô vuông rỗng.
+Nay dùng **chữ** ở cả hai cỡ màn hình ("Thoát" / "Đăng xuất"): chữ thì font nào cũng vẽ được.
+> Đổi xong thanh trên cao lên 127px ở khổ 360px và phép thử "thanh trên không quá 120px"
+> bắt được ngay — đã siết riêng nút ấy lại. **Bài học: đừng dùng ký hiệu kỹ thuật Unicode
+> làm nhãn nút.** Emoji thì được, ký hiệu kỹ thuật thì không.
+
 ---
 ## 7. Thuật toán ôn tập — hiểu đúng trước khi đụng vào
 
