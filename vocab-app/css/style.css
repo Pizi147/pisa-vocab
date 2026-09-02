@@ -21,6 +21,12 @@
   --text: #eef1f7; --muted: #98a3b8; --border: #2a3242;
   --accent: #5b8cff; --accent2: #a78bfa; --green: #34d399; --red: #f87171;
   --orange: #fbbf24;
+  /* BỐN MỨC CỦA DẢI TRẠNG THÁI trên biểu đồ: xanh(--green) · vàng · cam · đỏ(--red).
+     ⚠️ ĐÃ ĐO bằng scripts/validate_palette.js của bộ hướng dẫn biểu đồ, không chọn
+     bằng mắt. Bản tối này qua được cả ba phép đo quan trọng (tách màu cho người mù
+     màu, ngưỡng mắt thường, độ tương phản với nền). --orange sẵn có là màu HỔ PHÁCH,
+     nên phải có --st-cam riêng, không thì "vàng" và "cam" là một. */
+  --st-vang: #facc15; --st-cam: #f97316; --st-do: #e11d48;
   --shadow: rgba(0,0,0,.5);
   --on-fill: #fff;            /* chữ nằm trên mảng màu đặc (nút, thanh %) */
   --fill-shadow: 0 1px 3px rgba(0,0,0,.7);
@@ -61,6 +67,12 @@ html.light {
   --text: #0f172a; --muted: #4a5568; --border: #d3dae6;
   --accent: #2563eb; --accent2: #7c3aed; --green: #047857;
   --red: #dc2626; --orange: #b45309;
+  /* Nền sáng: đã dò bằng validate_palette.js để lấy bộ TÁCH XA NHẤT có thể.
+     Cặp khó nhất (cam-đỏ) đo được ΔE 14,6 với mắt mù màu đỏ-lục và 14,8 với mắt
+     thường — vẫn sát mốc an toàn 15, và đó chính là lý do PG bắt in % vào TRONG
+     dải. Màu chỉ để liếc, số mới để đọc. Vàng #eab308 tương phản yếu với nền
+     trắng nên chữ trong dải phải là mực ĐEN (xem .ch-daiso.ok). */
+  --st-vang: #eab308; --st-cam: #ea580c; --st-do: #b91c1c;
   --shadow: rgba(15,35,75,.1);
   --on-fill: #fff;
   --fill-shadow: 0 1px 2px rgba(0,0,0,.35);
@@ -73,12 +85,10 @@ html.light {
   --accent-btn: var(--accent); --accent2-btn: var(--accent2);
 }
 html.light body { background: var(--bg); }
-html.light .ch-tuan { fill: rgba(20,30,70,.035); }
+html.light .ch-tuan { opacity: .9; }
 html.light .ch-today { fill: rgba(37,99,235,.13); }
 html.light .ch-col:hover rect { fill: rgba(20,30,70,.07); }
 html.light tr:hover td { background: rgba(20,30,70,.04); }
-html.light .ch-legend .lg-tuan { background: rgba(20,30,70,.05); }
-html.light .ch-cot { opacity: .75; }
 html.light .ch-dow { opacity: .75; }
 html.light .modal-back { background: rgba(20,28,55,.38); }
 html.light .progress-line { border: 1px solid var(--border); }
@@ -1179,26 +1189,38 @@ details.card > summary:hover { color: var(--accent); }
 
 /* SVG co giãn đúng tỷ lệ (không kéo bẹt chữ); màn hẹp thì cuộn ngang */
 .ch-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; }
-.ch-svg { width: 100%; height: auto; display: block; max-height: 330px; }
+.ch-svg { width: 100%; height: auto; display: block; max-height: 340px; }
 .ch-grid { stroke: var(--border); stroke-width: 1; }
 /* Một kiểu chữ trục duy nhất. Bản cũ có thêm biến thể xanh cho nhãn trục PHẢI
-   ("% đúng"); bỏ trục phải rồi thì không còn chỗ nào dùng — hai ô nay mỗi ô một
-   trục trái riêng. */
+   ("% đúng"); bỏ trục phải rồi thì không còn chỗ nào dùng — nay chỉ còn một trục. */
 .ch-axis { font-size: 11px; fill: var(--muted); }
-/* Vạch ngăn ngày: THẬT MỜ — chỉ đủ để mắt tách được cột nào của ngày nào,
-   không được cạnh tranh với cột dữ liệu. Vạch tuần đậm hơn hẳn để nhìn ra nhịp. */
-/* Nền xen kẽ từng tuần — thay cho "vạch đậm = đầu tuần" của bản cũ.
-   ⚠️ PHẢI RẤT NHẠT. Đậm hơn một chút là mắt đọc dải nền thành DỮ LIỆU chứ không
-   phải ranh giới — bản trước đó tô nền cuối tuần và dính đúng lỗi ấy. */
-.ch-tuan { fill: rgba(255,255,255,.028); }
+/* VẠCH NGĂN TUẦN — thay cho nền xen kẽ của bản trước (PG chốt 02/09/2026).
+   ⚠️ Nền hai tông sáng/tối làm mắt đọc ra "hai loại tuần", một thông tin không có
+   thật. Vạch dọc nói đúng điều cần nói mà không tô màu vào dữ liệu. Đủ rõ để thấy,
+   không đủ đậm để tranh chỗ với đường số liệu. */
+.ch-tuan { stroke: var(--border); stroke-width: 1.5; opacity: .85; }
 .ch-today { fill: rgba(91,140,255,.13); }
-/* CỘT: số câu mỗi ngày. Mỗi ngày một con số RỜI — cột là đúng hình cho nó.
-   Ngày hôm nay đậm hơn để mắt bắt được ngay. */
-.ch-cot { fill: var(--accent); opacity: .62; }
-.ch-cot.nay { opacity: .95; }
-/* DẢI TRẠNG THÁI dưới chân cột: ba mức, KHÔNG phải trục thứ hai.
-   Ngày không làm bài thì để trống — tô xám là bịa ra một mức đúng. */
-.ch-dai.good { fill: var(--green); } .ch-dai.ok { fill: var(--orange); } .ch-dai.bad { fill: var(--red); }
+/* ĐƯỜNG SỐ CÂU + BÓNG ĐỔ dưới đường. Bóng chỉ để mắt bám lấy hình dạng cả kỳ,
+   nên phải RẤT NHẠT — đậm lên là nó thành một khối màu và che mất chính đường. */
+.ch-net { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.ch-nen { fill: var(--accent); opacity: .13; stroke: none; }
+/* CHẤM TỪNG NGÀY — thứ giữ cho đường cong vẫn đọc được theo NGÀY. Bỏ chấm là quay
+   lại đúng bản đường cong trần mà PG đã bác ("khó theo dõi"). */
+.ch-cham { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.ch-cham.nay { fill: var(--accent2); }
+.ch-cham.khong { opacity: .45; }
+/* DẢI TRẠNG THÁI "% ĐÚNG" — BỐN MỨC, KHÔNG phải trục thứ hai.
+   xanh ≥75 · vàng 50-74 · cam 25-49 · đỏ <25
+   ⚠️ MÀU LÀ KÊNH PHỤ. Bốn mức này nằm trên cùng một dải nóng nên mắt mù màu đỏ-lục
+   không tách được cam với đỏ (đã đo: ΔE 11,6, dưới mốc an toàn 15). Con số in
+   TRONG dải mới là kênh đọc chính — xoá nó đi là biểu đồ mất nghĩa với một phần
+   người xem. Ngày không có câu trả lời thì để TRỐNG, không tô, không ghi "0%". */
+.ch-dai.good { fill: var(--green); } .ch-dai.ok { fill: var(--st-vang); }
+.ch-dai.warn { fill: var(--st-cam); } .ch-dai.bad  { fill: var(--st-do); }
+.ch-daiso { font-size: 9.5px; font-weight: 700; fill: var(--on-fill); }
+.ch-dai { stroke: var(--card); stroke-width: 2; }
+/* Nền vàng sáng thì chữ trắng không đọc được — mực đen cho riêng mức ấy. */
+.ch-daiso.ok { fill: #1a1400; }
 .ch-num { font-size: 11px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
 .ch-dow { font-size: 10px; fill: var(--muted); opacity: .6; }
@@ -1206,13 +1228,13 @@ details.card > summary:hover { color: var(--accent); }
 .ch-col:hover rect { fill: rgba(255,255,255,.055); }
 .ch-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-top: 10px; }
 .ch-legend i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-.ch-legend .lg-cot { background: var(--accent); opacity: .62; }
+.ch-legend .lg-net { background: var(--accent); height: 3px; border-radius: 2px; }
 .ch-legend .lg-dai { width: 9px; height: 8px; margin-right: 2px; }
 .ch-legend .lg-dai.good { background: var(--green); }
-.ch-legend .lg-dai.ok { background: var(--orange); }
-.ch-legend .lg-dai.bad { background: var(--red); margin-right: 5px; }
-.ch-legend .lg-tuan { background: rgba(255,255,255,.09); width: 16px; height: 12px; border-radius: 2px;
-                      border: 1px solid var(--border); }
+.ch-legend .lg-dai.ok { background: var(--st-vang); }
+.ch-legend .lg-dai.warn { background: var(--st-cam); }
+.ch-legend .lg-dai.bad { background: var(--st-do); margin-right: 5px; }
+.ch-legend .lg-tuan { background: var(--border); width: 3px; height: 13px; border-radius: 1px; margin-right: 6px; }
 
 /* ---------- nút ⓘ giải thích ---------- */
 .info-dot {

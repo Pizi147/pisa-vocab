@@ -394,12 +394,18 @@ Trong `kiem-thu.js`:
 | **Chuông chiếm gần hết lượt mạng của trang thầy/cô** | `js/engine3.js` | `docNoiDungTu` — kho đã dán V22 chưa? |
 | **Dán một file SQL mới xong, trang khác lại chậm đi** | `js/engine3.js` | `_coHamTomTat[ten]` — nhớ theo TỪNG hàm, không phải một cờ chung |
 | **Xong bài ôn lại bị ném về trang chủ** | `hoc-sinh.html` | `nhoDuongLui` · `veChoCu` — và đừng ghi đè khi `curView === "session"` |
-| **Ô "Ngày học" không tính ngày kho không giao gì** | `js/engine3.js` | `laNgayCoHoc(soCau, ngayRanhDuTu)` · `MOC_TU_DANG_HOC_RANH` |
+| **Ô "Ngày học" không tính ngày kho không giao gì** | `js/engine3.js` | `laNgayCoHoc(soCau, datChuoi, ngayRanhDuTu)` — BA đường vào · `MOC_TU_DANG_HOC` |
 | **Xem cả lớp mà ô "Đạt chuỗi" ghi "—"** | `js/engine3.js` | `chartKpis` — `bietChuoi` sai thì bỏ hẳn ô, không vẽ "—" |
-| **Biểu đồ khó đọc, mỗi ngày là một con số rời** | `js/engine3.js` | `chartSvg` — CỘT cho số câu, `ch-dai` (dải ba màu) cho % đúng. Đừng nối các ngày bằng đường cong |
+| **Biểu đồ khó theo dõi** | `js/engine3.js` | `chartSvg` — ĐƯỜNG mượt có tô bóng + CHẤM từng ngày cho số câu, `ch-dai` (dải BỐN mức, in % bên trong) cho % đúng. Bỏ chấm đi là quay lại bản PG đã bác |
 | **Muốn thêm ô chỉ số riêng cho thầy/cô** | `js/engine3.js` | `mountActivity(..., { oThem: [...] })` → `chartKpis` |
 | **Ô "Ngày học" của lớp luôn đầy (14/14)** | `js/engine3.js` | `emCoHocKy` — đếm theo TỪNG em, đừng cộng tổng cả lớp |
 | **Em xong hết ôn mà không được chuỗi** | `hoc-sinh.html` | `duDieuKienChuoi` — ngưỡng 15 từ (ngày 2-7) / 20 từ (từ ngày 8) |
+| **Số từ đang học luôn ra 0** | `js/engine3.js` + `hoc-sinh.html` | `bk.soTuDangHoc` — engine tính sẵn lúc đọc `srs_states`. ĐỪNG `demTuDangHoc(bk.all)`: `all` không mang `_srs` |
+| **"Từ đang học" ba trang ra ba số** | `js/engine3.js` | `laTuDangHoc` — một định nghĩa duy nhất: bậc ≥1, chưa duyệt nghỉ, chưa xong bậc 5. Chờ duyệt VẪN tính |
+| **Em chưa học gì mà vẫn lên chuỗi 30 ngày** | `js/engine3.js` + `hoc-sinh.html` | `tungHocThat` trong `getStudentActivity` · `bk.daTungTraLoi` — ngày rảnh chỉ GIỮ chuỗi, không MỞ chuỗi |
+| **"Có học"/"Im ắng" mỗi màn hình một kiểu** | `js/engine3.js` + `admin.html` | `docDauNgayAdmin()` — MỘT lượt đọc chung dấu `visit`+`flow` cả trường, dùng ở Tổng quan · biểu đồ · báo cáo tuần |
+| **Bấm ⚡ Ưu tiên mà buổi hôm nay đã đủ 50 từ** | `hoc-sinh.html` | `uuTienTu` — hỏi `hoiTranOnTap` MỘT lần/phiên, rồi đẩy vào `curBuckets.hoanLai`, KHÔNG báo "đã vào ôn hôm nay" |
+| **Bấm hai lần liền tay mở hai buổi ôn** | `hoc-sinh.html` | `moMotLan` — năm cửa: `moMucOn` · `moBaiTap` · `moTheGhiNho` · `moDsOnTap` · `moTheOnTap`. Đừng gọi tắt hàm bên trong |
 | **Bấm một nút mà cả trang tải lại** | `hoc-sinh.html` | `veLaiMotTu` · `veLaiMotTuTienDo` — thay ĐÚNG một dòng |
 | **Chú thích hover tràn ra ngoài / in hoa** | `css/style.css` + `js/common.js` | `[data-tip]::after` (bỏ nowrap, thêm text-transform) · `tipTuLat` |
 | **Lật flashcard rồi thoát ngay thì mất thẻ** | `hoc-sinh.html` | `exitFlashcard` phải đi qua `xepHangGhiThe` |

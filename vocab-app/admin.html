@@ -1021,7 +1021,7 @@
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
       // mạng vứt đi, mà lại là kiểu count:"exact" — máy chủ phải quét đếm cả bảng
       // questions. Muốn hiện lại thì thêm ô hiển thị TRƯỚC, rồi mới nạp số.
-      const [cfg, sts, cls, se, srs, atts, asg] = await Promise.all([
+      const [cfg, sts, cls, se, srs, atts, asg, dauNgay] = await Promise.all([
         loadConfig(),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
@@ -1030,7 +1030,13 @@
         // ⚠️ KHÔNG còn kéo hàng chục nghìn dòng lượt trả lời về máy chỉ để ĐẾM.
         // Kho đếm sẵn theo từng ngày (V21) — xem docLuotTheoNgay trong engine3.js.
         docLuotAdmin(),
-        cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))
+        cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id")),
+        // ⚠️ MỘT LƯỢT ĐỌC CHUNG, KHÔNG PHẢI MỖI Ô MỘT LƯỢT (PG chốt 02/09/2026).
+        // Dấu 'visit' (ngày rảnh) và 'flow' (xong hết phần ôn) của cả trường. Ô
+        // "Đã học hôm nay" và biểu đồ bên dưới đều cần, và báo cáo tuần cũng dùng
+        // lại đúng lượt này — nó vốn đã đọc riêng 'visit' nên tổng số lượt đọc
+        // của trang KHÔNG tăng thêm ở đó. Xem docDauNgayAdmin trong engine3.js.
+        docDauNgayAdmin()
       ]);
       const students0 = sts || [], classes0 = cls || [], sets0 = se || [];
 
@@ -1039,8 +1045,11 @@
       const g = id => per[id] = per[id] || { due: 0, learned: 0, mastered: 0, t: 0, c: 0, tToday: 0, cToday: 0, last: null };
       (srs || []).forEach(s => {
         const p = g(s.student_id);
+        // laTuDangHoc: bậc ≥ 1, chưa được duyệt cho nghỉ, chưa vượt kiểm tra cuối
+        // bậc 5. Đúng một hàm với trang của em và với luật chuỗi (engine3.js) —
+        // trước đây ba chỗ tự viết ba điều kiện hơi khác nhau.
+        if (laTuDangHoc(s)) p.learned++;
         if (laDaRetire(s)) return;   // laDaRetire: từ chờ duyệt vẫn đang học, không được bỏ ra
-        if (s.stage > 0) p.learned++;
         // ĐÃ BỎ phép đếm "đã thuộc" ở đây: không màn hình nào đọc tới nó (per[]
         // chỉ được dùng cho các ô due/tToday/last). Muốn đếm theo ngưỡng mềm 75%
         // thì phải kéo thêm toàn bộ lượt đầu ngày của cả trường — một truy vấn
@@ -1071,7 +1080,16 @@
       // Thầy/cô nhìn đúng ô này để biết ai cần nhắc, nên nó nói dối đúng chỗ
       // đắt nhất. Em làm 1–9 câu vẫn được ghi nhận, nhưng gọi đúng tên ở dòng
       // phụ: "mới vào làm vài câu", không phải "đã học".
-      const studiedToday = active.filter(s => laNgayCoHoc(per[s.id]?.tToday || 0)).length;
+      // ⚠️ ĐỦ BA ĐƯỜNG VÀO, GIỐNG HỆT TRANG CỦA EM. Bản cũ chỉ xét mốc 10 câu, nên
+      // một em xong hết phần ôn (buổi chỉ có 3 từ) hoặc một ngày kho không giao gì
+      // thì trang em ghi "có học" mà ô này ghi "chưa học" — hai màn hình cãi nhau.
+      const flowHomNay = id => !!dauNgay?.flow?.[id]?.has(today);
+      const ranhHomNay = id => !!dauNgay?.visit?.[id]?.has(today);
+      const studiedToday = active.filter(s => {
+        const cau = per[s.id]?.tToday || 0;
+        const duTu = (per[s.id]?.learned || 0) >= MOC_TU_DANG_HOC;
+        return laNgayCoHoc(cau, flowHomNay(s.id), duTu && ranhHomNay(s.id) && !cau);
+      }).length;
       const coVaoLam = active.filter(s => (per[s.id]?.tToday || 0) > 0).length;
       const qToday = active.reduce((a, s) => a + (per[s.id]?.tToday || 0), 0);
       const cToday = active.reduce((a, s) => a + (per[s.id]?.cToday || 0), 0);
@@ -1143,6 +1161,7 @@
       // điều gì. Xem chú thích ở chartKpis.
       mountActivity("ov-chart", active.map(s => s.id), {
         emptyNoOne: "Chưa có học sinh nào.",
+        tuDangHocTheoEm: banDoTuDangHoc(active, per),
         oThem: [{ val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
                   tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả trường đang đều đặn."}` }]
       });
@@ -6197,9 +6216,16 @@
       const fodTheoTu = fods || {};
       (srs || []).forEach(s => {
         const p = g(s.student_id);
+        // ⚠️ ĐẾM "ĐANG HỌC" TRƯỚC MỌI NHÁNH RẼ, và bằng ĐÚNG hàm của cả web.
+        // Bản cũ đếm sau hai dòng `return` bên dưới, nên từ đang CHỜ DUYỆT bị bỏ
+        // ra khỏi p.learned — trái ngay dòng chú thích của chính nó ("chờ duyệt:
+        // VẪN đang học"). Và nó nhận cả từ đã vượt kiểm tra cuối bậc 5, thứ mà
+        // luật chuỗi không tính. Hai lệch ấy làm con số này khác hẳn con số trang
+        // của em, dù cùng gọi là "từ đang học". laTuDangHoc ở engine3.js là một
+        // định nghĩa duy nhất cho cả hai trang.
+        if (laTuDangHoc(s)) p.learned++;
         if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
         if (laDaRetire(s)) { p.retired++; return; }
-        if (s.stage > 0) p.learned++;
         // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
         // học sinh nhìn thấy ở trang của em. Đây CHỈ là cách hiển thị, lịch ôn
         // và thuật toán SM-2 không đổi: từ vẫn tiếp tục được đưa ra ôn.
@@ -6236,6 +6262,15 @@
       return list;
     }
 
+    // { mã em: số từ đang học } — cho đường vào thứ ba của laNgayCoHoc (ngày rảnh
+    // hợp lệ cần ≥ 20 từ đang học). Con số đã có sẵn ở màn hình gọi, không đọc
+    // thêm gì. `kho` là bản gom của chính màn hình ấy: Tổng quan dùng `per`,
+    // trang lớp dùng `pgStat` — hai bản khác nhau nhưng cùng một phép đếm.
+    function banDoTuDangHoc(ds, kho) {
+      const ra = {};
+      (ds || []).forEach(s => ra[s.id] = (kho && kho[s.id] && kho[s.id].learned) || 0);
+      return ra;
+    }
     function renderProgressClasses() {
       const hideEmpty = document.getElementById("pg-hide-empty").checked;
       const active = pgStudents.filter(s => s.is_active !== false);
@@ -6350,20 +6385,20 @@
         fetchAllStrict(() => sb.from("question_attempts")
           .select("student_id,word_id,result,is_first_of_day,answered_at,exercise_kind")
           .gte("answered_at", dauNgayVN(from)).order("id")),
-        // ⚠️ MỘT lượt đọc cho CẢ TRƯỜNG, không phải mỗi em một lượt.
-        // Dấu "ngày rảnh" (kind = "visit") là hôm đó kho KHÔNG giao gì cho em. Thiếu
-        // nó thì báo cáo gọi tên em vào mục "cần nhắc học" cho những ngày em không
-        // hề có việc để làm — và bản này PG copy thẳng vào tin nhắn gửi phụ huynh.
-        fetchAllStrict(() => sb.from("study_sessions").select("student_id,session_date")
-          .eq("kind", "visit").gte("session_date", addDaysStr(-NGAY_NGHI_TRA)).order("id"))
+        // ⚠️ MỘT lượt đọc cho CẢ TRƯỜNG, không phải mỗi em một lượt — và là ĐÚNG
+        // lượt mà Tổng quan/biểu đồ đã đọc, nên mở báo cáo ngay sau đó không tốn
+        // thêm vòng mạng nào (docDauNgayAdmin có đệm chung).
+        //
+        // Dấu "visit" (ngày rảnh) là hôm đó kho KHÔNG giao gì cho em; thiếu nó thì
+        // báo cáo gọi tên em vào "cần nhắc học" cho những ngày em không hề có việc
+        // để làm — mà bản này PG copy thẳng vào tin nhắn gửi phụ huynh.
+        // Dấu "flow" là hôm đó em xong HẾT phần ôn bắt buộc; thiếu nó thì buổi ôn
+        // chỉ có 3 từ (chưa tới 10 câu) bị ghi là "không học".
+        docDauNgayAdmin()
       ]);
-      // em -> tập ngày nghỉ
-      const nghiCuaEm = {};
-      (ngayNghi || []).forEach(r => {
-        if (!r.student_id) return;
-        (nghiCuaEm[r.student_id] = nghiCuaEm[r.student_id] || new Set())
-          .add(String(r.session_date).slice(0, 10));
-      });
+      // em -> tập ngày nghỉ / tập ngày xong hết phần ôn
+      const nghiCuaEm = ngayNghi?.visit || {};
+      const flowCuaEm = ngayNghi?.flow || {};
       // ============================================================
       // "CÓ HỌC" TRONG BÁO CÁO = CÓ ÍT NHẤT MỘT NGÀY LƯU ĐỦ 10 CÂU
       // ============================================================
@@ -6381,7 +6416,20 @@
         const cua = cauTheoNgay[a.student_id] = cauTheoNgay[a.student_id] || {};
         cua[d] = (cua[d] || 0) + 1;
       });
-      const soNgayCoHoc = id => Object.values(cauTheoNgay[id] || {}).filter(laNgayCoHoc).length;
+      // ⚠️ ĐỦ BA ĐƯỜNG VÀO — cùng một luật với trang của em và với Tổng quan.
+      // Bản trước chỉ đếm ngày đủ 10 câu, nên báo cáo gửi phụ huynh có thể ghi
+      // "học 2/7 ngày" cho một em thật ra xong hết phần ôn cả 7 ngày.
+      const soNgayCoHoc = id => {
+        const cau = cauTheoNgay[id] || {};
+        const duTu = (pgOf(id).learned || 0) >= MOC_TU_DANG_HOC;
+        let n = 0;
+        for (let i = 0; i < 7; i++) {
+          const d = addDaysStr(-i);
+          const c = cau[d] || 0;
+          if (laNgayCoHoc(c, !!flowCuaEm[id]?.has(d), duTu && !!nghiCuaEm[id]?.has(d) && !c)) n++;
+        }
+        return n;
+      };
       // ============================================================
       // NGÀY NGHỈ KHÔNG PHẢI NGÀY IM ẮNG
       // ============================================================
@@ -6562,6 +6610,7 @@
       // sang 30 ngày, thấy hai số đứng yên, rồi tưởng biểu đồ hỏng.
       mountActivity("pgc-chart", mem.map(s => s.id), {
         emptyNoOne: "Lớp này chưa có học sinh.",
+        tuDangHocTheoEm: banDoTuDangHoc(mem, pgStat),
         oThem: [
           { val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
             tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả lớp đang đều đặn."}` },
