@@ -1124,8 +1124,11 @@ HARD.unref && HARD.unref();
     // (PG chụp được 03/09/2026, và nó nặng thêm mỗi tháng).
     const mAtt = m[0].match(/cachedFetchAll\("att:correct"[\s\S]{0,600}?\)\n/);
     if (!mAtt) return "không đọc được câu att:correct";
-    if (!/gte\("answered_at"/.test(mAtt[0]))
-      return "att:correct thiếu mốc ngày — sẽ đọc cả đời lịch sử và nặng dần mãi";
+    // ⚠️ PHẢI LÀ mocTaiDungCau, không phải một con số ngày tự đặt. Đó mới là mốc
+    // mà BÀI TẬP CỦA EM dùng để quyết định câu nào còn dùng được; chuông đặt mốc
+    // khác là hai màn hình nói hai điều về cùng một từ (PG bắt được 03/09/2026).
+    if (!/gt\("answered_at",\s*mocTaiDungCau\(/.test(mAtt[0]))
+      return "att:correct không dùng chung mốc mocTaiDungCau với bài tập của em";
     if (!/in\("exercise_kind"/.test(mAtt[0]))
       return "att:correct không lọc dạng bài — kéo về cả những dạng không bao giờ khớp";
     return true;
@@ -10612,6 +10615,116 @@ HARD.unref && HARD.unref();
       : true;
   });
 
+  await check("câu đúng TRƯỚC/SAU mốc dùng lại: chuông và trang em cho CÙNG kết quả", async () => {
+    // ============================================================
+    // ⚠️ HAI MÀN HÌNH, MỘT CÂU HỎI — PHẢI RA CÙNG MỘT ĐÁP ÁN
+    // ============================================================
+    // "Từ này em còn câu nào để làm không?" Chuông thầy/cô và bài tập của em đều
+    // trả lời câu ấy. Trước đây mỗi bên tính một kiểu: bài tập theo mốc
+    // reuse_correct_after_days (câu đúng quá N ngày là dùng lại được), còn chuông
+    // coi MỌI lượt đúng từ trước tới nay là mất hẳn. Nên chuông báo "em hết câu"
+    // trong khi em mở bài ra vẫn có câu để làm.
+    //
+    // Phép thử chạy THẬT cả hai đường, với đúng một từ và đúng một câu hỏi, ở hai
+    // mốc thời gian: vừa làm đúng HÔM QUA, và làm đúng từ RẤT LÂU rồi.
+    const moc = { w: DB.vocab_words.length, d: DB.word_senses.length, q: DB.questions.length,
+                  r: DB.srs_states.length, a: DB.question_attempts.length,
+                  s: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                  st: DB.students.length, c: DB.classes.length };
+    const cfg = await S.win.eval(`loadConfig()`);
+    const nReuse = cfg.reuse_correct_after_days;
+    try {
+      DB.classes.push({ id: "cRe", name: "Lớp thử dùng lại", sort_order: 95, level: "5.5" });
+      DB.students.push({ id: "sRe", display_name: "Em Re", username: "sRe",
+                         class_id: "cRe", is_active: true, sort_order: 95 });
+      DB.vocab_sets.push({ id: "setRe", title: "Bộ thử dùng lại", group_id: "g1",
+                           is_published: false, sort_order: 95, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgRe", set_id: "setRe", class_id: "cRe",
+                                       student_id: null, deadline: null, deadline_done: false });
+      DB.vocab_words.push({ id: "wRe", term: "reuseword", set_id: "setRe", created_at: iso(-60) });
+      DB.word_senses.push({ id: "dRe", word_id: "wRe", part_of_speech: "noun",
+        definition: "nghĩa thử dùng lại", example_sentence: "A reuseword example.", sort_order: 0 });
+      // ĐÚNG MỘT câu hỏi cho từ này — hết câu này là hết thật.
+      DB.questions.push({ id: "qRe", word_id: "wRe", sense_id: "dRe", kind: "cloze_mc",
+        is_active: true, content: { sentence: "This is a reuseword test.", answer: "reuseword" } });
+      DB.srs_states.push({ id: "rRe", student_id: "sRe", word_id: "wRe", stage: 2,
+        correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1) });
+
+      // Đo một kịch bản: đặt lượt đúng cách đây `truoc` ngày rồi hỏi cả hai bên.
+      // ⚠️ PHẢI CHÈN CẢ HAI DẠNG BÀI. Một câu trong kho phục vụ được cả trắc nghiệm
+      // lẫn tự gõ, nên "dùng hết" chỉ đúng khi em đã làm đúng ở CẢ HAI dạng — cả
+      // chuông (Math.max hai dạng) lẫn bài tập (correctQDate theo từng dạng) đều
+      // hiểu như vậy. Chèn một dạng thôi là phép thử đo nhầm một cảnh không tồn tại.
+      const doMot = async (truoc) => {
+        DB.question_attempts.length = moc.a;
+        ["cloze_mc", "cloze_type"].forEach((k, i) =>
+          DB.question_attempts.push({ id: 990000 + i, student_id: "sRe", session_id: null,
+            word_id: "wRe", question_id: "qRe", exercise_kind: k, result: "correct",
+            is_first_of_day: i === 0, answered_at: iso(-truoc) }));
+        await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+        // --- TRANG CỦA EM: câu trong KHO này còn dùng được không? ---
+        // ⚠️ ĐO ĐÚNG THỨ HAI BÊN CÙNG NÓI VỀ. Hai lối đo sai đã thử và loại:
+        //   • "bài ôn có câu nào không" — kho hết thì web vẫn TỰ SINH câu từ nghĩa,
+        //     nên câu trả lời lúc nào cũng là "có".
+        //   • "câu dựng ra có phải câu kho không" — web ƯU TIÊN câu tự sinh hơn câu
+        //     kho cũ, nên câu kho dùng lại được vẫn có thể không được chọn.
+        // Thứ hai bên THẬT SỰ phải thống nhất là: câu này có đang bị chặn không.
+        // Lấy từ chính dữ liệu bài ôn thật (bk.correctQDate — lịch sử web vừa đọc)
+        // và chính hàm mốc chung (mocTaiDungCau), đúng hai nhánh của bankGen.
+        const conCau = await S.win.eval(`(async function(){
+          const bk = await loadDueBuckets({ id: "sRe", class_id: "cRe" });
+          const w = (bk.today || []).concat(bk.od1 || [], bk.od2 || []).find(x => x.id === "wRe");
+          if (!w) return "khong-vao-bai";
+          const cfg = await loadConfig();
+          const cutoff = mocTaiDungCau(cfg);
+          // bankGen: nhánh "chưa đúng bao giờ" (!done) HOẶC nhánh "đúng đã lâu"
+          // (<= cutoff). Còn dùng được ở BẤT KỲ dạng nào là còn bài để làm —
+          // đúng phép Math.max mà chuông dùng.
+          return ["cloze_mc", "cloze_type"].some(k => {
+            const done = (bk.correctQDate && bk.correctQDate[k]) || {};
+            return !done["qRe"] || done["qRe"] <= cutoff;
+          });
+        })()`);
+        // --- CHUÔNG THẦY/CÔ: mục "tạm hết câu mới" có gọi tên em không ---
+        await A.win.eval(`bustQueryCache(); pgStat._loaded = false; _chuongDaTai = false;
+                          for (const k in _coHamTomTat) delete _coHamTomTat[k];`);
+        const chuongBao = await A.win.eval(`(async function(){
+          await loadNotifications(true);
+          // Bản ghi thông báo dùng trường html (xem hàm push trong admin.html),
+          // và khoá của mục này là "noq|<mã em>".
+          return (_notisAll || []).some(n => String(n.key || "") === "noq|sRe");
+        })()`);
+        return { conCau, chuongBao };
+      };
+
+      // (a) vừa làm đúng HÔM QUA → chưa qua mốc → KHÔNG còn câu, chuông PHẢI báo
+      const gan = await doMot(1);
+      if (gan.conCau === "khong-vao-bai") return "từ thử không vào được bài ôn — phép thử đang đo hụt";
+      // (b) làm đúng từ rất lâu → đã qua mốc → CÒN câu dùng lại, chuông KHÔNG được báo
+      const xa = await doMot(nReuse + 30);
+      if (xa.conCau === "khong-vao-bai") return "từ thử không vào được bài ôn — phép thử đang đo hụt";
+
+      if (gan.conCau !== false)
+        return `câu vừa đúng hôm qua (mốc ${nReuse} ngày) mà trang em vẫn coi là dùng được`;
+      if (xa.conCau !== true)
+        return `câu đúng từ ${nReuse + 30} ngày trước mà trang em vẫn không dùng lại được`;
+      // Đây mới là điều PG yêu cầu: HAI BÊN NÓI GIỐNG NHAU ở cả hai mốc.
+      if (gan.chuongBao !== !gan.conCau || xa.chuongBao !== !xa.conCau)
+        return `chuông và trang em lệch nhau — gần mốc: em ${gan.conCau ? "còn" : "hết"} câu / chuông `
+             + `${gan.chuongBao ? "báo hết" : "không báo"} · xa mốc: em ${xa.conCau ? "còn" : "hết"} câu / chuông `
+             + `${xa.chuongBao ? "báo hết" : "không báo"}`;
+      return true;
+    } finally {
+      DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d; DB.questions.length = moc.q;
+      DB.srs_states.length = moc.r; DB.question_attempts.length = moc.a;
+      DB.vocab_sets.length = moc.s; DB.vocab_set_assignments.length = moc.asg;
+      DB.students.length = moc.st; DB.classes.length = moc.c;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false;`);
+    }
+  });
+
   await check("thêm bộ CÔNG KHAI vào kho KHÔNG được làm trang của em nặng thêm", async () => {
     const moc = { s: DB.vocab_sets.length, w: DB.vocab_words.length,
                   d: DB.word_senses.length, y: DB.word_synonyms.length,
@@ -10677,6 +10790,89 @@ HARD.unref && HARD.unref();
       DB.word_senses.length = moc.d; DB.word_synonyms.length = moc.y;
       DB.vocab_set_assignments.length = moc.a; DB.srs_states.length = moc.r;
       DB.classes.pop(); DB.students.pop();
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+    }
+  });
+
+  await check("thêm 100 bộ CŨ ĐÃ HỌC XONG không được làm trang của em nặng thêm", async () => {
+    // ============================================================
+    // ⚠️ LỚP HỌC LÂU NĂM — CẢNH THẬT CỦA PG, KHÔNG PHẢI GIẢ ĐỊNH
+    // ============================================================
+    // Một lớp học vài năm thì có hàng chục, hàng trăm bộ ĐÃ ĐƯỢC GIAO và đã học
+    // xong từ lâu. Bản trước tôi nạp nghĩa + ví dụ + đồng nghĩa cho MỌI bộ từng
+    // được giao, nên mỗi lần em mở trang là kéo về cả kho cũ ấy — không dùng đến
+    // một chữ nào. PG bắt đúng chỗ đó.
+    //
+    // Phép thử chạy THẬT hai lần và đòi ba con số gần như không đổi: số lượt đi
+    // mạng, số dòng từ, và số NGHĨA tải về.
+    const moc = { w: DB.vocab_words.length, d: DB.word_senses.length, y: DB.word_synonyms.length,
+                  r: DB.srs_states.length, s: DB.vocab_sets.length,
+                  asg: DB.vocab_set_assignments.length,
+                  st: DB.students.length, c: DB.classes.length };
+    const doTai = async () => {
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      QCOUNT = 0;
+      const b = await S.win.eval(`loadReviewBundle({ id: "sCu", class_id: "cCu" })`);
+      const luot = QCOUNT;
+      let nghia = 0;
+      (b.all || []).forEach(w => nghia += (w.word_senses || []).length);
+      return { luot, tu: (b.all || []).length, nghia };
+    };
+    try {
+      DB.classes.push({ id: "cCu", name: "Lớp lâu năm", sort_order: 96, level: "5.5" });
+      DB.students.push({ id: "sCu", display_name: "Em lâu năm", username: "sCu",
+                         class_id: "cCu", is_active: true, sort_order: 96 });
+      // Bộ ĐANG học: 10 từ, đến hạn hôm nay.
+      DB.vocab_sets.push({ id: "setNay", title: "Bộ tuần này", group_id: "g1",
+                           is_published: false, sort_order: 96, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgNay", set_id: "setNay", class_id: "cCu",
+                                       student_id: null, deadline: null, deadline_done: false });
+      for (let i = 0; i < 10; i++) {
+        DB.vocab_words.push({ id: "wNay" + i, term: "nay" + i, set_id: "setNay", created_at: iso(-30) });
+        DB.word_senses.push({ id: "dNay" + i, word_id: "wNay" + i, part_of_speech: "noun",
+          definition: "nghia nay " + i, example_sentence: "An example sentence for nay " + i, sort_order: 0 });
+        DB.srs_states.push({ id: "rNay" + i, student_id: "sCu", word_id: "wNay" + i, stage: 2,
+          correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+          auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1) });
+      }
+      const truoc = await doTai();
+      if (!truoc.nghia) return "lần đầu đã không tải nghĩa nào — phép thử đang đo hụt";
+
+      // ---- 100 bộ ĐÃ ĐƯỢC GIAO và ĐÃ HỌC XONG từ lâu ----
+      for (let b = 0; b < 100; b++) {
+        DB.vocab_sets.push({ id: "setCu" + b, title: "Bộ cũ " + b, group_id: "g1",
+                             is_published: false, sort_order: 200 + b, description: "" });
+        DB.vocab_set_assignments.push({ id: "asgCu" + b, set_id: "setCu" + b, class_id: "cCu",
+                                         student_id: null, deadline: null, deadline_done: true });
+        for (let i = 0; i < 10; i++) {
+          const wid = "wCu" + b + "_" + i;
+          DB.vocab_words.push({ id: wid, term: "cu" + b + "x" + i, set_id: "setCu" + b, created_at: iso(-300) });
+          DB.word_senses.push({ id: "dCu" + b + "_" + i, word_id: wid, part_of_speech: "noun",
+            definition: "nghia cu " + b + " " + i,
+            example_sentence: "This is a fairly long example sentence for an old finished word " + i,
+            sort_order: 0 });
+          DB.word_synonyms.push({ id: "yCu" + b + "_" + i, sense_id: "dCu" + b + "_" + i,
+            synonym_text: "syncu" + b + "x" + i, sort_order: 0 });
+          // đã học xong hẳn: bậc 5, hẹn ôn tận sau này
+          DB.srs_states.push({ id: "rCu" + b + "_" + i, student_id: "sCu", word_id: wid, stage: 5,
+            correct_days: 6, lapses: 0, is_retired: false, self_retired: false,
+            auto_qua_han: false, next_review_date: ds(120), last_result_date: ds(-200) });
+        }
+      }
+      const sau = await doTai();
+
+      // Danh mục GỌN được phép dài thêm (em vẫn nhìn thấy các bộ ấy, vẫn phải đếm
+      // được) — nhưng NGHĨA/VÍ DỤ/ĐỒNG NGHĨA thì không, và số lượt đi mạng cũng vậy.
+      if (sau.nghia > truoc.nghia + 40)
+        return `100 bộ cũ đã học xong làm trang em phải tải thêm nghĩa: ${truoc.nghia} → ${sau.nghia}`;
+      if (sau.luot > truoc.luot + 3)
+        return `100 bộ cũ làm số lượt đi mạng nhảy ${truoc.luot} → ${sau.luot}`;
+      return true;
+    } finally {
+      DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d;
+      DB.word_synonyms.length = moc.y; DB.srs_states.length = moc.r;
+      DB.vocab_sets.length = moc.s; DB.vocab_set_assignments.length = moc.asg;
+      DB.students.length = moc.st; DB.classes.length = moc.c;
       await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
     }
   });
