@@ -3002,6 +3002,88 @@ async function docLichSuOn(studentId, ids) {
   }
 }
 
+// ============================================================
+// DANH MỤC TỪ GỌN — VÀ CÂU ĐỌC NẶNG NHẤT CỦA CẢ WEB, ĐÃ SỬA
+// ============================================================
+// ⚠️ ĐỌC HẾT TRƯỚC KHI ĐỊNH GỘP LẠI THÀNH MỘT CÂU "CHO TIỆN".
+//
+// GỐC RỄ CỦA CẢ MỘT THÁNG ĐI TÌM (PG chụp DevTools 03/09/2026):
+// Trang chủ của em từng đọc `vocab_words, word_senses(*), word_synonyms(*)` cho
+// MỌI BỘ EM NHÌN THẤY. Mà "bộ em nhìn thấy" = bộ được giao CỘNG **mọi bộ công
+// khai của cả trường** (xem getVisibleSets). Nghĩa là:
+//
+//   PG soạn thêm một bộ từ và bật công khai  →  TRANG CỦA MỌI EM CHẬM ĐI.
+//
+// Không lần sửa code nào gây ra chuyện đó, nên lần nào đo cũng "không thấy gì",
+// và cứ mỗi tháng web lại chậm thêm một ít. Đo được: 1,90 MB cho một lần mở
+// trang, mất 15,5 giây trên đường truyền của PG — chỉ để có mấy phương án nhiễu.
+//
+// ⚠️ VÌ SAO KHÔNG CHỮA BẰNG CÁCH LỌC BỘ. Em có quyền tự học bộ công khai, nên
+// không thể bỏ bộ công khai ra khỏi danh sách. Cái sai không phải là ĐỌC BỘ NÀO,
+// mà là đọc bao nhiêu THỨ cho mỗi từ.
+//
+// CÁCH CHỮA — hai câu thay cho một:
+//   • docTuGon   : id + term + set_id cho MỌI từ em nhìn thấy. ~85 byte một từ.
+//                  Đủ để đếm, để biết từ thuộc bộ nào, và để làm nhiễu dạng "chọn từ".
+//   • docTuDayDu : nghĩa + ví dụ + đồng nghĩa, CHỈ cho những từ thật sự cần —
+//                  từ em đã đụng tới, và từ trong bộ được giao. Vài trăm, không phải vài nghìn.
+//
+// Cộng lại nhẹ hơn 6-7 lần, và quan trọng hơn: **không phình theo kho từ của trường nữa.**
+// Có phép thử canh đúng điều đó ("thêm bộ công khai KHÔNG được làm trang em nặng thêm").
+const TU_GON_COT = "id,term,set_id";
+// ⚠️ ĐỆM RIÊNG, KHÔNG DÙNG _qCache. Danh mục từ chỉ đổi khi THẦY/CÔ sửa kho từ —
+// em trả lời một câu thì nó không đổi. Mà bustQueryCache() xoá sạch mọi mục
+// không khai báo bảng, nên để trong _qCache là mỗi lượt ghi của em lại bắt trang
+// chủ đọc lại cả danh mục: đo được 8 lượt đi mạng cho thứ lẽ ra chỉ cần 3.
+let _tuGonCache = null;
+const TU_GON_TTL = 5 * 60 * 1000;
+function docTuGon(setIds) {
+  const khoa = (setIds || []).slice().sort().join(",");
+  if (_tuGonCache && _tuGonCache.khoa === khoa && Date.now() - _tuGonCache.t < TU_GON_TTL)
+    return _tuGonCache.p;
+  const p = docTheoLo(setIds, lo => sb.from("vocab_words")
+    .select(TU_GON_COT).in("set_id", lo).order("id"),
+    "Không tải được danh sách từ", "id").catch(e => { _tuGonCache = null; throw e; });
+  _tuGonCache = { khoa, t: Date.now(), p };
+  return p;
+}
+// ⚠️ Thầy/cô SỬA KHO TỪ thì đệm này phải bỏ ngay, không thì em còn thấy danh
+// sách cũ tới 5 phút. Gọi từ đúng chỗ đã lo việc ấy cho danh sách bộ.
+function xoaDemTuGon() { _tuGonCache = null; }
+// Nội dung đầy đủ của một nhúm từ. Chia lô 100 mã một lần cho khỏi vượt độ dài URL.
+// ⚠️ KHÔNG lấy `*`: `created_at` của cả ba bảng và mấy cột không ai đọc cộng lại
+// chiếm gần một phần ba dung lượng. Cột nào màn hình thật sự dùng thì kể tên ra —
+// xem sensesOf() và chỗ vẽ danh sách ôn tập.
+const TU_DAYDU_COT = "id,term,phonetic,set_id,"
+  + "word_senses(id,word_id,definition,example_sentence,part_of_speech,sort_order,"
+  + "word_synonyms(sense_id,synonym_text,sort_order))";
+// ⚠️ LỌC THEO **BỘ**, KHÔNG THEO DANH SÁCH MÃ TỪ. Đã thử lối lọc theo mã từ:
+// một em đến hạn 800 từ là 800 mã UUID, chiaLo cắt thành 10 lô → **20 lượt đi
+// mạng** chỉ để lấy nghĩa. Lọc theo bộ thì cả buổi ôn gói gọn trong 1-2 lượt, vì
+// em chỉ học vài bộ chứ không phải vài trăm.
+// (Cùng một bài học với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm .in(word_id)" ở
+//  getSetStats: lọc hẹp chỉ đáng khi nó cắt được nhiều dòng.)
+function docTuDayDu(setIds, mo) {
+  if (!setIds || !setIds.length) return Promise.resolve([]);
+  return docTheoLo(setIds, lo => sb.from("vocab_words")
+    .select(TU_DAYDU_COT).in("set_id", lo).order("id"), mo, "id");
+}
+// ============================================================
+// TRẠNG THÁI HỌC CỦA MỘT EM — ĐÚNG MỘT LƯỢT ĐỌC CHO CẢ TRANG
+// ============================================================
+// ⚠️ Ba màn hình cùng cần bảng này (trang chủ dựng buổi ôn · thẻ bộ từ · Tiến độ)
+// và trước đây mỗi màn tự đọc một lần với một danh sách cột hơi khác nhau. Đo được
+// 03/09/2026: trang chủ tải srs_states của cùng một em HAI LẦN.
+//
+// ⚠️ `*` chứ không kể tên cột: bảng này mỗi em chỉ vài trăm dòng, mà kể tên cột là
+// đẻ ra đúng cái bẫy "hai nơi hai danh sách cột" vừa phải dọn. cachedFetchAll có
+// khai báo bảng nên em trả lời một câu là đệm tự bỏ — không có chuyện số liệu cũ.
+function docSrsCuaEm(studentId) {
+  return cachedFetchAll("srs:em:" + studentId,
+    () => sb.from("srs_states").select("*").eq("student_id", studentId).order("id"),
+    QCACHE_TTL, "id");
+}
+
 async function loadReviewBundle(student) {
   _canhBaoEpLich = null;      // mỗi lần tải lại là một lần đánh giá mới
   const sets = await getVisibleSets(student);
@@ -3009,28 +3091,18 @@ async function loadReviewBundle(student) {
   if (!setIds.length) return { due: [], all: [], correctQDate: {}, soTuDangHoc: 0, daTungTraLoi: false };
   const today = todayStr();
   const [words, srs] = await Promise.all([
-    // ⚠️ KHÔNG kéo theo questions(*) ở đây. Trang chủ chỉ cần từ + nghĩa + đồng
-    // nghĩa để đếm và làm phương án nhiễu; kho câu hỏi chỉ cần khi em BẤM bắt
-    // đầu làm bài. Trước đây gói này kéo cả kho câu của MỌI bộ em nhìn thấy —
-    // với vài trăm từ và mỗi từ vài câu là hàng nghìn dòng jsonb tải mỗi lần mở
-    // trang, dù phần lớn không bao giờ dùng tới. Câu hỏi giờ nạp riêng, đúng lúc,
-    // và chỉ cho những từ vào bài (xem napCauHoiChoTu).
+    // ⚠️ CHỈ ĐỌC DANH MỤC GỌN Ở ĐÂY (id + term + set_id). Nội dung đầy đủ —
+    // nghĩa, ví dụ, đồng nghĩa — đọc riêng ở dưới và CHỈ cho những từ cần tới.
+    // Đây là chỗ đã làm cả web chậm dần suốt một tháng: xem chú thích dài ở
+    // docTuGon ngay phía trên hàm này. Đừng gộp hai câu lại "cho tiện".
+    //
     // ⚠️ STRICT + CHIA LÔ. Hai truy vấn này quyết định "hôm nay em phải ôn từ nào".
     // Lỗi mạng mà trả rỗng là web báo "không có gì phải ôn", ghi luôn ngày rảnh, và
     // em mất buổi học mà tưởng là mình rảnh thật.
     // ⚠️ Trước đây nhồi CẢ setIds vào một URL. Em được giao vài trăm bộ (lớp học
-    // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414,
-    // fetchAllStrict ném lỗi và trang chủ không mở được. docTheoLo chia lô 100.
-    // ⚠️ LẬT TRANG BẰNG MỐC ("id"), KHÔNG bằng .range().
-    //
-    // Đây là câu ĐỌC NẶNG NHẤT của trang học sinh: mọi từ của mọi bộ em nhìn thấy,
-    // kèm nghĩa và từ đồng nghĩa. Ảnh chụp mạng của PG 31/08/2026 cho thấy đúng
-    // câu này mất 7,5 giây cho một trang. Lối .range(2000, 2999) bắt PostgreSQL
-    // duyệt rồi vứt đi 2.000 dòng đầu mới lấy được trang thứ ba — càng nhiều từ
-    // càng chậm theo cấp số nhân. Lối mốc là một cú nhảy trong chỉ mục khoá chính.
-    docTheoLo(setIds, lo => sb.from("vocab_words")
-      .select("*, word_senses(*, word_synonyms(*))").in("set_id", lo).order("id"),
-      "Không tải được danh sách từ để dựng buổi ôn", "id"),
+    // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414.
+    // docTheoLo chia lô 100, và lật trang bằng MỐC ("id") chứ không bằng .range().
+    docTuGon(setIds),
     // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
     //
     // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
@@ -3044,7 +3116,7 @@ async function loadReviewBundle(student) {
     // Chỉ có MỘT bảng sự thật thì mới không lệch. Việc "từ nào đến hạn" chuyển
     // xuống lọc trong JS ngay dưới đây, đúng y hệt điều kiện SQL cũ.
     // (Số dòng = số từ em đã từng đụng tới, vài trăm — một trang là hết.)
-    fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id"))
+    docSrsCuaEm(student.id)
   ]);
   // srsFull — MỌI dòng, kể cả bậc 0 và đã cho nghỉ. Dùng để HỎI trạng thái.
   const srsFull = {}; (srs || []).forEach(s => srsFull[s.word_id] = s);
@@ -3061,7 +3133,10 @@ async function loadReviewBundle(student) {
   (srs || []).forEach(s => {
     if (!laDaRetire(s) && !daHoanTatBac5(s) && denHanHomNay(s)) srsMap[s.word_id] = s;
   });
-  const all = (words || []).map(w => ({ ...w, word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order) }));
+  // ⚠️ BẢN SAO, không dùng thẳng mảng của bộ đệm: ngay dưới đây web gắn nội dung
+  // đầy đủ vào từng đối tượng, mà mảng gốc còn được getSetStats dùng chung.
+  // word_senses để rỗng cho tới lúc nạp nội dung (xem khối "NẠP NỘI DUNG" bên dưới).
+  const all = (words || []).map(w => ({ ...w, word_senses: [] }));
   let dueList = all.filter(w => srsMap[w.id]);
 
   // ---- BỘ ĐƯỢC GIAO ĐÃ QUÁ HẠN ≥ 1 NGÀY ----
@@ -3173,6 +3248,42 @@ async function loadReviewBundle(student) {
     st._quaHanBoGiao = true;
     st._ngayQuaHanBo = d;
   });
+  // ============================================================
+  // NẠP NỘI DUNG ĐẦY ĐỦ — CHỈ CHO NHỮNG TỪ THẬT SỰ CẦN TỚI
+  // ============================================================
+  // ⚠️ ĐÂY LÀ NỬA SAU CỦA BẢN SỬA GỐC RỄ (xem docTuGon phía trên). Tới đây web đã
+  // biết CHÍNH XÁC từ nào có thể vào bài hôm nay, nên chỉ xin nghĩa/ví dụ/đồng
+  // nghĩa cho đúng những từ ấy — vài trăm, thay vì vài nghìn.
+  //
+  // ⚠️ VÀ THÊM MỘT NHÚM LÀM PHƯƠNG ÁN NHIỄU. Câu trắc nghiệm cần 3 phương án sai
+  // lấy từ nghĩa của các từ KHÁC; nếu chỉ nạp đúng từ đến hạn thì một em chỉ còn
+  // 2 từ phải ôn sẽ không dựng nổi câu nào. Ưu tiên từ CÙNG BỘ với bài đang ôn —
+  // nhiễu cùng chủ đề thì bài khó đúng cách, chứ không phải khó vì lạc đề.
+  // BỘ NÀO CẦN NỘI DUNG: bộ có từ đến hạn, cộng bộ ĐƯỢC GIAO (em sắp học tới).
+  // ⚠️ KHÔNG lấy bộ công khai của cả trường — đó chính là chỗ sai cũ.
+  const boCanND = new Set(dueList.map(w => w.set_id).filter(Boolean));
+  // _via: "personal" | "class" = bộ ĐƯỢC GIAO · "public" = bộ công khai của trường.
+  // Chỉ bộ được giao mới cần sẵn nội dung; bộ công khai đợi em mở ra mới nạp.
+  sets.forEach(s => { if (s._via === "personal" || s._via === "class") boCanND.add(s.id); });
+  // Chưa có bộ nào (em chưa học gì) thì vẫn cần một nhúm từ làm phương án nhiễu,
+  // nếu không câu trắc nghiệm đầu tiên của em dựng không nổi.
+  if (!boCanND.size) (setIds || []).slice(0, 3).forEach(id => boCanND.add(id));
+  // ⚠️ STRICT y như câu cũ: thiếu nghĩa là từ dựng không nổi câu nào và em bị báo
+  // "thầy/cô chưa soạn nội dung" cho từ vốn có nội dung đầy đủ.
+  const noiDung = await docTuDayDu([...boCanND], "Không tải được nội dung từ để dựng buổi ôn");
+  {
+    // Gắn thẳng vào chính các đối tượng trong `all` — dueList/themVao đều trỏ tới
+    // cùng những đối tượng ấy nên không phải ghép lại lần nữa.
+    const theoId = {}; (all || []).forEach(w => theoId[w.id] = w);
+    (noiDung || []).forEach(nd => {
+      const w = theoId[nd.id];
+      if (!w) return;
+      w.phonetic = nd.phonetic ?? w.phonetic ?? null;
+      w.word_senses = (nd.word_senses || []).slice()
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    });
+  }
+
   let markSet = new Set();
   if (dueList.length) {
     const [marks] = await Promise.all([
@@ -4665,6 +4776,13 @@ async function layNgayXongFlow(studentId, tuNgay) {
 }
 
 async function getStudentActivity(studentId, nDays = 91) {
+  // ⚠️ NHỚ LẠI TRONG PHIÊN. Ba màn hình cùng hỏi hàm này (trang chủ · Ôn tập ·
+  // Tiến độ) và mỗi lần là một lượt đọc 91 ngày lịch sử trả lời — đo được 0,53 MB
+  // cho hai lần trên cùng một lần mở trang. Đệm có khai báo bảng nên em vừa trả
+  // lời xong là nó tự bỏ; không có chuyện chuỗi ngày học hiện số cũ.
+  return nhoTam(`hoatdong:${studentId}:${nDays}`, () => _getStudentActivityThat(studentId, nDays));
+}
+async function _getStudentActivityThat(studentId, nDays) {
   const since = new Date(Date.now() - nDays * 864e5).toISOString();
   const tuNgay = localDateStr(new Date(Date.now() - nDays * 864e5));
   // ⚠️ Dấu "xong flow" KHÔNG bị giới hạn nDays: chuỗi 100-500 ngày phải đếm được
@@ -4750,13 +4868,10 @@ async function getSetStats(studentId, setIds) {
   const stats = {};
   setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0, doneOn: null });
   if (!setIds.length) return stats;
-  // ⚠️ STRICT. Con số trên thẻ bộ từ KHÔNG chỉ để nhìn: nó là thứ nói với em
-  // "bộ này còn 30 từ chưa học → quá hạn". Đọc hụt là em bị đẩy đi học lại từ đã
-  // thuộc, hoặc ngược lại tưởng đã xong. Chia lô vì PG có thể giao rất nhiều bộ.
-  // Lật trang bằng mốc — cùng lý do với câu đọc nặng ở loadReviewBundle.
-  const words = await docTheoLo(setIds, lo => sb.from("vocab_words")
-    .select("id,set_id").in("set_id", lo).order("id"),
-    "Không tải được danh sách từ của các bộ", "id");
+  // ⚠️ DÙNG CHUNG danh mục gọn với loadReviewBundle — xem docTuGon.
+  // Trước đây hai hàm này cùng đọc vocab_words trên cùng một trang, mỗi hàm một
+  // bộ cột, nên trang chủ trả tiền HAI LẦN cho cùng một danh sách từ.
+  const words = await docTuGon(setIds);
   const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
   const ids = Object.keys(wordSet);
   if (!ids.length) return stats;
@@ -4777,8 +4892,10 @@ async function getSetStats(studentId, setIds) {
     // nhận undefined → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là
     // ĐÃ HỌC XONG. Thẻ bộ từ báo "xong hết" trong khi bài ôn vẫn ép em học chúng
     // mỗi ngày — hai màn hình nói ngược nhau về cùng một từ.
-    fetchAllStrict(() => sb.from("srs_states").select(cotSrs())
-      .eq("student_id", studentId).order("id")),
+    // ⚠️ DÙNG CHUNG với loadReviewBundle (docSrsCuaEm). Trước đây trang chủ đọc
+    // srs_states của cùng một em HAI LẦN, chỉ khác danh sách cột — hai lượt đi
+    // mạng và hai lần tải cùng một thứ. `*` đã bao trọn cotSrs().
+    docSrsCuaEm(studentId),
     fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
       .order("answered_at", { ascending: false }).order("id"))
@@ -5607,7 +5724,7 @@ function _tuanThu(ngay) {
 // thường). Đó chính là lý do PG bắt IN % NGAY TRONG DẢI: con số là kênh đọc chính,
 // màu chỉ để liếc nhanh. Bỏ con số đi là biểu đồ mất nghĩa với một phần người xem.
 function chartSvg(series, opts = {}) {
-  const W = 880, H = 236, padL = 40, padR = 14, padT = 16, padB = 46;
+  const W = 880, H = 224, padL = 40, padR = 14, padT = 16, padB = 34;
   const n = series.days.length;
   const iw = W - padL - padR;
   const CAO_DAI = 17, KHE_DAI = 7;         // dải "% đúng" — to hẳn lên để in số vào trong
@@ -5688,14 +5805,15 @@ function chartSvg(series, opts = {}) {
   }).join("");
 
   // ---- NHÃN NGÀY ----
-  const everyN = n > 45 ? 7 : n > 24 ? 3 : n > 12 ? 2 : 1;
+  // ⚠️ CHỈ MỘT DÒNG SỐ NGÀY. Bản trước có thêm dòng thứ (T2/T3/CN) và chữ
+  // "hôm nay" bên dưới, nhưng chỗ có chỗ không (chỉ vẽ ở vài ngày cho khỏi chồng
+  // chữ) nên hàng nhãn nhìn lỗ chỗ, lủng củng — PG bắt đúng chỗ đó 03/09/2026.
+  // Ngày hôm nay đã được đánh dấu bằng nền xanh và chữ đậm rồi, không cần chú nữa.
   const labels = series.days.map((d, i) => {
     const isToday = d === today;
     const goc = n > 24 && !isToday && +d.slice(8) !== 1 && i !== n - 1;
     const soNgay = goc ? `${+d.slice(8)}` : `${+d.slice(8)}/${+d.slice(5, 7)}`;
-    const thu = (i % everyN === 0 || i === n - 1 || isToday)
-      ? `<text class="ch-dow${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 8}" text-anchor="middle">${isToday ? "hôm nay" : VI_DOW[_dow(d)]}</text>` : "";
-    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 22}" text-anchor="middle">${soNgay}</text>${thu}`;
+    return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 14}" text-anchor="middle">${soNgay}</text>`;
   }).join("");
 
   // Vùng rê chuột phủ cả đường lẫn dải màu của một ngày.

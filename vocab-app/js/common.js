@@ -410,7 +410,15 @@ let _boThayCache = null;
 // ⚠️ Gọi KHÔNG kèm tên bảng thì vẫn xoá, để những chỗ gọi tay giữ nguyên ý nghĩa cũ.
 const BANG_ANH_HUONG_BO_THAY = ["vocab_sets", "vocab_set_assignments",
                                 "vocab_set_groups", "classes", "students"];
+// Bảng nào đổi thì DANH MỤC TỪ GỌN (engine3) hết hạn. Khác với danh sách BỘ:
+// thầy/cô thêm một từ vào bộ cũ thì danh sách bộ không đổi, nhưng danh mục từ đổi.
+const BANG_ANH_HUONG_DANH_MUC_TU = ["vocab_words", "vocab_sets", "vocab_set_assignments"];
 function xoaCacheBoThay(bang) {
+  // ⚠️ Hai đệm, hai danh sách bảng — đừng gộp. Gộp thì mỗi lần thầy/cô sửa một từ
+  // là danh sách bộ cũng bị đọc lại, thêm một vòng mạng chẳng để làm gì.
+  if (!bang || BANG_ANH_HUONG_DANH_MUC_TU.includes(bang)) {
+    if (typeof xoaDemTuGon === "function") xoaDemTuGon();
+  }
   if (bang && !BANG_ANH_HUONG_BO_THAY.includes(bang)) return;
   _boThayCache = null;
 }
@@ -569,3 +577,4 @@ function tipTuLat(el) {
     const el = ev.target?.closest?.("[data-tip]");
     if (el) tipTuLat(el);
   }, true));
+

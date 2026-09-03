@@ -2953,9 +2953,14 @@ HARD.unref && HARD.unref();
     DB.vocab_set_assignments.push({ id: "asgRV", set_id: "setRV", class_id: null,
       student_id: "sRV", deadline: dsRV(-5), deadline_done: false });
     (dsSrs || []).forEach((r, i) => DB.srs_states.push({ id: "srv" + i, student_id: "sRV", ...r }));
+    // ⚠️ SỬA THẲNG KHO GIẢ thì phải bỏ đệm bằng tay. Trong web thật mọi lệnh ghi
+    // đều đi qua wrapWrites nên đệm tự bỏ; ở đây ta đẩy dòng vào mảng, không có
+    // lệnh ghi nào, nên đệm còn giữ ảnh chụp cũ và phép thử đo nhầm.
+    S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
     return () => {
       DB.srs_states.length = truoc.s; DB.vocab_words.length = truoc.w;
       DB.vocab_sets.length = truoc.set; DB.vocab_set_assignments.length = truoc.asg;
+      S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
     };
   }
   const chayRV = () => S.win.eval(`(async function(){
@@ -5892,6 +5897,31 @@ HARD.unref && HARD.unref();
     const macode = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
     return /is_first_of_day|fod:all|docFodChoMucNho/.test(macode)
       ? "tab Lớp & Học sinh lại đọc lượt đầu ngày" : true;
+  });
+
+  await check("MỖI hàm tóm tắt chỉ được gọi ĐÚNG MỘT LẦN cho một lần mở trang", async () => {
+    // ⚠️ ĐÂY LÀ PHÉP THỬ ĐẮT NHẤT TRONG CẢ BỘ, tính theo giây PG phải ngồi chờ.
+    // Mấy hàm tóm tắt (srs_tat_ca, fod_gan_day, tom_tat_*) mỗi cái quét gần như cả
+    // một bảng. Gọi hai lần là NHÂN ĐÔI thời gian máy chủ, mà máy chủ mới là chỗ
+    // nghẽn thật (PG chụp 03/09/2026: srs_tat_ca chạy hai lần, 12,0s + 11,2s).
+    //
+    // Đệm nhớ theo lời hứa (nhoTam) vốn đã chặn chuyện này — nhưng BẤT KỲ lệnh ghi
+    // nào xen vào giữa cũng xoá đệm, và thế là lượt đọc sau chạy lại từ đầu.
+    const cu21 = V21_BAT, cu22 = V22_BAT;
+    try {
+      V21_BAT = true; V22_BAT = true;
+      A.win.eval("bustQueryCache(); pgStat._loaded = false; _chuongDaTai = false;");
+      RPC_GOI.length = 0;
+      await A.win.eval("loadOverview()"); await wait(400);
+      await A.win.eval("loadNotifications()"); await wait(400);
+      const dem = {};
+      RPC_GOI.forEach(r => { if (/^(srs_tat_ca|fod_gan_day|tom_tat_)/.test(r.ten)) dem[r.ten] = (dem[r.ten] || 0) + 1; });
+      const lap = Object.entries(dem).filter(([, n]) => n > 1);
+      return lap.length
+        ? "gọi lặp: " + lap.map(([t, n]) => `${t} ${n} lần`).join(" · ")
+          + " — mỗi lần là một lượt quét bảng, nhân đôi thời gian máy chủ"
+        : true;
+    } finally { V21_BAT = cu21; V22_BAT = cu22; RPC_GOI.length = 0; }
   });
 
   await check("tốc độ: ba tab hay mở nhất của thầy/cô đều dưới ngưỡng", async () => {
@@ -9363,7 +9393,7 @@ HARD.unref && HARD.unref();
       ? true : "hàng rào đặt sau khi đã bắt đầu ghi";
   });
   check("chuỗi ngày học KHÔNG tính lượt chơi game", () => {
-    const m = S.src.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    const m = S.src.match(/async function _getStudentActivityThat\([\s\S]*?\n\}/);
     if (!m) return "không đọc được getStudentActivity";
     if (!/exercise_kind/.test(m[0])) return "không hề đọc exercise_kind — lượt game sẽ tính là ngày có học";
     // ⚠️ phải lọc trong JS: dòng cũ có exercise_kind = NULL sẽ bị NULL <> 'game' loại oan
@@ -9900,7 +9930,7 @@ HARD.unref && HARD.unref();
     if (/"flow"/.test(gr[0]) || /"flow"/.test(lr[0]))
       return "ngày rảnh bị trộn sang loại 'flow' — hai việc khác nhau, đừng gộp";
     // và getStudentActivity vẫn phải coi ngày rảnh là ngày CÓ HỌC
-    const ga = eng.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    const ga = eng.match(/async function _getStudentActivityThat\([\s\S]*?\n\}/);
     return /ngayRanh\.has\(d\)/.test(ga[0])
       ? true : "ngày rảnh không còn được tính là ngày có học — em nghỉ oan";
   });
@@ -9908,7 +9938,7 @@ HARD.unref && HARD.unref();
   check("chuỗi: KHÔNG tính lại quá khứ, luật mới chỉ áp từ ngày đổi luật", () => {
     // PG chốt "tính mốc mới từ hôm nay trở đi" — một em đang có 14 ngày liền không
     // được sáng mai mở ra thấy còn 2 ngày mà chẳng hiểu vì sao.
-    const m = S.src.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    const m = S.src.match(/async function _getStudentActivityThat\([\s\S]*?\n\}/);
     if (!m) return "không đọc được getStudentActivity";
     if (!/d < NGAY_DOI_LUAT_CHUOI/.test(m[0]))
       return "áp luật mới cho cả quá khứ — chuỗi của em sẽ tụt hẳn sau một đêm";
@@ -9916,7 +9946,7 @@ HARD.unref && HARD.unref();
     return /^\d{4}-\d{2}-\d{2}$/.test(moc) ? true : `mốc đổi luật không hợp lệ: ${moc}`;
   });
   check("dấu 'xong flow' đọc KHÔNG giới hạn ngày (để mốc 100-500 đúng)", () => {
-    const m = S.src.match(/async function getStudentActivity\([\s\S]*?\n\}/);
+    const m = S.src.match(/async function _getStudentActivityThat\([\s\S]*?\n\}/);
     if (!m) return "không đọc được getStudentActivity";
     if (!/layNgayXongFlow\(studentId, "2000-01-01"\)/.test(m[0]))
       return "vẫn giới hạn ngày khi đọc dấu xong flow — mốc 100-500 không bao giờ đạt";
@@ -10490,6 +10520,92 @@ HARD.unref && HARD.unref();
         return `${iso} đang tính theo giờ UTC (${ngayUtc}) chứ không phải giờ VN`;
     }
     return true;
+  });
+
+  // ============================================================
+  // GỐC RỄ CỦA CẢ MỘT THÁNG WEB CHẬM DẦN  (PG chụp DevTools 03/09/2026)
+  // ============================================================
+  // ⚠️ ĐÂY LÀ PHÉP THỬ QUAN TRỌNG NHẤT VỀ TỐC ĐỘ TRONG CẢ BỘ. Đọc kỹ trước khi sửa.
+  //
+  // Trang chủ của em từng đọc nghĩa + ví dụ + đồng nghĩa cho MỌI BỘ EM NHÌN THẤY,
+  // mà "bộ em nhìn thấy" gồm cả **mọi bộ công khai của trường**. Nghĩa là:
+  //
+  //     PG soạn thêm một bộ từ và bật công khai  →  trang của MỌI EM chậm đi.
+  //
+  // Không lần sửa code nào gây ra, nên mỗi lần đo đều "không thấy gì" — mà web thì
+  // cứ mỗi tháng lại chậm thêm. Đo được 1,90 MB một lần mở trang, 15,5 giây trên
+  // đường truyền của PG.
+  //
+  // Phép thử này KHÔNG soi chữ trong mã nguồn. Nó chạy thật hai lần: một lần với
+  // kho từ nhỏ, một lần sau khi thêm một bộ công khai to mà em KHÔNG học, rồi đòi
+  // hai lần phải đọc về NGANG NHAU. Cách duy nhất để lỗi này không quay lại.
+  await check("thêm bộ CÔNG KHAI vào kho KHÔNG được làm trang của em nặng thêm", async () => {
+    const moc = { s: DB.vocab_sets.length, w: DB.vocab_words.length,
+                  d: DB.word_senses.length, y: DB.word_synonyms.length,
+                  a: DB.vocab_set_assignments.length, r: DB.srs_states.length };
+    // Đếm số DÒNG vocab_words mà trang chủ kéo về, kèm số nghĩa đi theo — đó chính
+    // là thứ phình lên. Đếm dòng chứ không đếm byte để phép thử không phụ thuộc
+    // độ dài chữ trong kho giả.
+    const doTai = async () => {
+      xoaDemTuGon0();
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      let nghia = 0;
+      const goc = DB.word_senses;
+      const b = await S.win.eval(`loadReviewBundle({ id: "sPhinh", class_id: "cPhinh" })`);
+      (b.all || []).forEach(w => nghia += (w.word_senses || []).length);
+      return { tu: (b.all || []).length, nghia };
+    };
+    const xoaDemTuGon0 = () => {};
+    try {
+      // ---- em CÓ MỘT bộ được giao, 20 từ ----
+      DB.classes.push({ id: "cPhinh", name: "Lớp thử phình", sort_order: 93, level: "5.5" });
+      DB.students.push({ id: "sPhinh", display_name: "Em phình", username: "sPhinh",
+                         class_id: "cPhinh", is_active: true, sort_order: 93 });
+      DB.vocab_sets.push({ id: "setPhinh", title: "Bộ của em", group_id: "g1",
+                           is_published: false, sort_order: 93, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgPhinh", set_id: "setPhinh", class_id: "cPhinh",
+                                       student_id: null, deadline: null, deadline_done: false });
+      for (let i = 0; i < 20; i++) {
+        DB.vocab_words.push({ id: "wPh" + i, term: "ph" + i, set_id: "setPhinh", created_at: iso(-30) });
+        DB.word_senses.push({ id: "dPh" + i, word_id: "wPh" + i, part_of_speech: "noun",
+          definition: "nghia phinh " + i, example_sentence: "A fairly long example sentence " + i,
+          sort_order: 0 });
+        DB.srs_states.push({ id: "rPh" + i, student_id: "sPhinh", word_id: "wPh" + i, stage: 2,
+          correct_days: 1, lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false,
+          next_review_date: ds(0), last_result_date: ds(-1) });
+      }
+      const truoc = await doTai();
+      if (!truoc.nghia) return "phép thử đang đo nhầm: lần đầu đã không tải nghĩa nào";
+
+      // ---- PG soạn thêm một bộ CÔNG KHAI 300 từ mà em KHÔNG học ----
+      DB.vocab_sets.push({ id: "setKho", title: "Kho công khai của trường", group_id: "g1",
+                           is_published: true, sort_order: 94, description: "" });
+      for (let i = 0; i < 300; i++) {
+        DB.vocab_words.push({ id: "wKho" + i, term: "kho" + i, set_id: "setKho", created_at: iso(-30) });
+        DB.word_senses.push({ id: "dKho" + i, word_id: "wKho" + i, part_of_speech: "noun",
+          definition: "nghia kho " + i,
+          example_sentence: "This is a fairly typical long example sentence for word " + i,
+          sort_order: 0 });
+        DB.word_synonyms.push({ id: "yKho" + i, sense_id: "dKho" + i,
+          synonym_text: "synkho" + i, sort_order: 0 });
+      }
+      const sau = await doTai();
+
+      // Danh mục GỌN thì được phép dài thêm (em vẫn nhìn thấy bộ mới, vẫn phải đếm
+      // được nó) — nhưng NGHĨA/VÍ DỤ/ĐỒNG NGHĨA thì không.
+      // Cho phép nhúm nhiễu nhích lên chút, nhưng không được nhân theo kho.
+      const tran = truoc.nghia + 60;
+      return sau.nghia <= tran ? true
+        : `thêm 300 từ công khai làm trang của em phải tải thêm nghĩa: `
+          + `${truoc.nghia} → ${sau.nghia} (trần ${tran}). `
+          + `Đây đúng là lỗi làm web chậm dần mỗi lần PG soạn thêm bộ từ.`;
+    } finally {
+      DB.vocab_sets.length = moc.s; DB.vocab_words.length = moc.w;
+      DB.word_senses.length = moc.d; DB.word_synonyms.length = moc.y;
+      DB.vocab_set_assignments.length = moc.a; DB.srs_states.length = moc.r;
+      DB.classes.pop(); DB.students.pop();
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+    }
   });
 
   await check("Ưu tiên: đặt hạn ôn về HÔM NAY, và từ chưa học thì lên bậc 1", async () => {

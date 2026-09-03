@@ -1008,6 +1008,96 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await pS.close(); await ctxS.close();
   }
 
+
+  // ============================================================
+  // HÀNG "CHỮ + NÚT" PHẢI XUỐNG DÒNG THEO KHUNG, KHÔNG THEO CỬA SỔ
+  // ============================================================
+  // ⚠️ CẢ BỘ KIỂM THỬ GIAO DIỆN CŨ CHỈ ĐO Ở 360-412px, tức là đo CỬA SỔ hẹp.
+  // Nhưng lỗi PG chụp được 03/09/2026 xảy ra ở cửa sổ rộng 1250px: thẻ "Bộ từ cần
+  // xử lý" nằm trong bố cục hai cột nên KHUNG của nó chỉ rộng ~600px, mà bản vá
+  // cũ lại nằm trong @media (max-width: 620px) — media query đo cửa sổ, không đo
+  // khung, nên nó không bao giờ chạy.
+  //
+  // Phép thử này đặt đúng đoạn HTML thật vào những cái KHUNG hẹp dần và đòi:
+  //   • cột chữ không bị bóp dưới 200px (dưới mức đó là mỗi dòng vài từ),
+  //   • không có gì tràn ra ngoài khung.
+  // Cửa sổ luôn để RỘNG (1280px) để chứng minh nó không phụ thuộc media query.
+  {
+    const ctxK = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctxK.addInitScript(GIA);
+    await ctxK.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const pK = await ctxK.newPage();
+    await pK.goto(goc + "admin.html", { waitUntil: "load" });
+    await pK.waitForTimeout(500);
+
+    // Đúng cấu trúc thẻ trong ảnh PG gửi: 1 dòng chữ dài + 3 nút.
+    const MAU_AC = `
+      <div class="ac-list">
+        <div class="ac-row lv2">
+          <span class="ac-ico">🚨</span>
+          <span class="ac-main"><b>CP.FT130 - SEP W1</b>
+            <span class="muted">giao cho lớp CP.FT130 · quá hạn 4 ngày</span>
+            <span class="ac-issues"><span class="badge red">12 em chưa học hết</span></span></span>
+          <span class="ac-act">
+            <button class="btn-sm" style="margin:0">✅ Đánh dấu đã xong</button>
+            <button class="btn-sm btn-ghost" style="margin:0">📅 Dời hạn</button>
+            <button class="btn-sm btn-ghost" style="margin:0">📚 Mở bộ</button>
+          </span></div>
+      </div>`;
+
+    // Các hàng "chữ + nút" khác trong web — cùng một luật, cùng một cái bẫy.
+    const MAU_GIAO = `
+      <div class="assign-row">
+        <span class="who"><b>Lớp CP.FT130</b> — giao cả lớp, 12 em đang học bộ này</span>
+        <span class="dl">hạn 12/09</span>
+        <label><input type="checkbox"> đã xong</label>
+        <a href="#">Xem chi tiết</a>
+      </div>`;
+    const MAU_TU = `
+      <div class="w-row warn">
+        <span class="wl-dot warn"></span>
+        <button class="wl-main"><span class="wl-term">accelerate</span>
+          <span class="wl-mean">tăng tốc, đẩy nhanh một quá trình nào đó</span></button>
+        <span class="wl-tags"><span class="badge red">🚨 7 ngày</span><span class="badge">3/8</span></span>
+        <span class="wl-bar"><div class="mem-bar"><i style="width:40%"></i></div></span>
+        <span class="wl-act"><button class="btn-icon btn-sm">🔊</button>
+          <button class="btn-icon btn-sm">⚡</button>
+          <button class="btn-icon btn-sm ok">✓</button></span>
+      </div>`;
+    const BO_MAU = [["Bộ từ cần xử lý", MAU_AC, ".ac-main", ".ac-act", ".ac-row"],
+                    ["dòng bộ đã giao", MAU_GIAO, ".who", "a", ".assign-row"],
+                    ["dòng từ ở Tiến độ", MAU_TU, ".wl-main", ".wl-act", ".w-row"]];
+    for (const [ten, MAU, selChu, selNut, selHang] of BO_MAU)
+    for (const rongKhung of [1100, 820, 640, 520, 400, 330]) {
+      const r = await pK.evaluate(({ html, w, sc, sn, sh }) => {
+        const hop = document.createElement("div");
+        hop.style.cssText = `width:${w}px;position:fixed;left:0;top:0;z-index:99999`;
+        hop.innerHTML = html;
+        document.body.appendChild(hop);
+        const chu = hop.querySelector(sc);
+        const nut = hop.querySelector(sn);
+        const hang = hop.querySelector(sh);
+        const kq = {
+          chu: Math.round(chu.getBoundingClientRect().width),
+          tran: Math.round(Math.max(0,
+            (nut.getBoundingClientRect().right) - hang.getBoundingClientRect().right)),
+          // chữ bị bóp tới mức mỗi dòng một từ thì chiều cao khối chữ vọt lên
+          cao: Math.round(chu.getBoundingClientRect().height)
+        };
+        hop.remove();
+        return kq;
+      }, { html: MAU, w: rongKhung, sc: selChu, sn: selNut, sh: selHang });
+
+      // Sàn 200px ở khung rộng; khung hẹp hơn 260px thì đòi ít nhất một nửa khung.
+      const san = Math.min(200, Math.round(rongKhung * 0.45));
+      ghi(`${ten} · khung ${rongKhung}px: cột chữ không bị bóp nát`,
+          r.chu >= san && r.tran <= 1,
+          `cột chữ chỉ còn ${r.chu}px (cần ≥ ${san})` + (r.tran > 1 ? ` · tràn ra ngoài ${r.tran}px` : ""));
+    }
+    await pK.close(); await ctxK.close();
+  }
+
   await browser.close();
   server.close();
 
