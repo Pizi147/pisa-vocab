@@ -3564,6 +3564,28 @@ function needsExtraDrill(w, cfg) {
   return false;
 }
 
+// ============================================================
+// NGƯỠNG MỞ DẠNG BÀI — KHAI BÁO MỘT CHỖ, HAI TRANG CÙNG HỎI
+// ============================================================
+// ⚠️ ĐỪNG CHÉP CON SỐ 75 SANG NƠI KHÁC. Trang thầy/cô cũng phải biết em đã được
+// mở dạng "điền từ tự gõ" cho một từ hay chưa — nếu không, chuông đếm cả những
+// câu em CHƯA ĐƯỢC PHÉP làm và im lặng đúng lúc phải lên tiếng (PG hỏi 03/09/2026).
+// Hai nơi tự tính hai kiểu là đúng loại lệch vừa mất cả buổi để sửa ở việc 1.
+const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75;
+const BAC_GO_NGHIA = 2, BAC_DONG_NGHIA = 3;
+
+// "Từ này em đã được mở dạng ĐIỀN TỪ TỰ GÕ chưa?"
+//
+// ⚠️ hasFcMark: trang của em biết chính xác em đã đánh dấu thẻ ghi nhớ hay chưa.
+// Trang thầy/cô KHÔNG đọc bảng dấu ấy cho cả trường (một lượt đọc nặng chỉ để
+// cộng 5%), nên nó truyền `true` — tức là NGHIÊNG VỀ PHÍA "đã mở".
+// Cố ý: chuông mà đoán nhầm theo hướng "chưa mở" là báo em hết câu trong khi em
+// vẫn còn — đúng thứ vừa sửa xong. Đoán nhầm theo hướng "đã mở" thì cùng lắm là
+// chuông im, y như hôm nay. Không bao giờ được doạ nhầm.
+function moDangTuGo(cfg, srsRow, fodResults, hasFcMark) {
+  return memoryPercentV3(cfg, srsRow, fodResults || [], !!hasFcMark) >= NGUONG_TU_GO;
+}
+
 // Sinh câu ôn cho 1 từ. Mặc định 1 câu/từ; từ cần luyện kỹ thì 2 câu.
 function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
   const cap = maxItems ?? (needsExtraDrill(w, cfg) ? 2 : 1);
@@ -3611,13 +3633,11 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
   // đi đường khác (loadSetBundle) và vẫn cho làm mọi dạng — em muốn luyện dạng
   // nào thì cứ luyện. Hàm này chỉ được gọi từ startReviewBucket;
   // đừng dùng nó cho luồng bài tập tự chọn.
-  const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75;
-  const BAC_GO_NGHIA = 2, BAC_DONG_NGHIA = 3;
   const mucThuoc = memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark);
   const bac = (w._srs && w._srs.stage) || 0;
   const choGoNghia   = bac >= BAC_GO_NGHIA;
   const choDongNghia = bac >= BAC_DONG_NGHIA || mucThuoc >= NGUONG_DONG_NGHIA;
-  const choTuGo      = mucThuoc >= NGUONG_TU_GO;
+  const choTuGo      = moDangTuGo(cfg, w._srs, w._fodResults, w._mark);
 
   const gens = [
     ...shuffle([

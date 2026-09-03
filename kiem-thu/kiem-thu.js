@@ -10783,6 +10783,99 @@ HARD.unref && HARD.unref();
     }
   });
 
+  await check("chuông KHÔNG được đếm dạng TỰ GÕ cho em chưa mở dạng ấy", async () => {
+    // ============================================================
+    // ⚠️ NỬA CÒN LẠI CỦA "HAI MÀN HÌNH, MỘT CÂU HỎI" (PG hỏi 03/09/2026)
+    // ============================================================
+    // Một câu trong kho phục vụ được CẢ trắc nghiệm lẫn tự gõ, nên chuông lấy
+    // Math.max hai dạng: "còn câu ở dạng nào cũng là còn bài". Đúng — NHƯNG chỉ
+    // với những dạng đã MỞ cho em. Dạng "điền từ tự gõ" chỉ mở khi mức nhớ của
+    // từ đó >= 75% (moDangTuGo).
+    //
+    // Em ở bậc thấp, vừa làm đúng câu duy nhất ở TRẮC NGHIỆM hôm qua:
+    //   trang em  → cloze_mc bị chặn, cloze_type CHƯA MỞ  ⇒ hết câu kho
+    //   chuông cũ → cột cloze_type còn nguyên              ⇒ "còn câu", im lặng
+    // Lệch này IM LẶNG chứ không doạ nhầm, nên nó nằm im lâu hơn lỗi ở việc 1.
+    const moc = { w: DB.vocab_words.length, d: DB.word_senses.length, q: DB.questions.length,
+                  r: DB.srs_states.length, a: DB.question_attempts.length,
+                  s: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                  st: DB.students.length, c: DB.classes.length };
+    try {
+      DB.classes.push({ id: "cGo", name: "Lớp thử tự gõ", sort_order: 94, level: "5.5" });
+      DB.students.push({ id: "sGo", display_name: "Em Gõ", username: "sGo",
+                         class_id: "cGo", is_active: true, sort_order: 94 });
+      DB.vocab_sets.push({ id: "setGo", title: "Bộ thử tự gõ", group_id: "g1",
+                           is_published: false, sort_order: 94, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgGo", set_id: "setGo", class_id: "cGo",
+                                       student_id: null, deadline: null, deadline_done: false });
+      DB.vocab_words.push({ id: "wGo", term: "typeword", set_id: "setGo", created_at: iso(-60) });
+      DB.word_senses.push({ id: "dGo", word_id: "wGo", part_of_speech: "noun",
+        definition: "nghĩa thử tự gõ", example_sentence: "A typeword example.", sort_order: 0 });
+      // từ làm nhiễu (câu trắc nghiệm cần đủ 4 phương án)
+      for (let i = 0; i < 6; i++) {
+        DB.vocab_words.push({ id: "wGoN" + i, term: "typenoise" + i, set_id: "setGo", created_at: iso(-60) });
+        DB.word_senses.push({ id: "dGoN" + i, word_id: "wGoN" + i, part_of_speech: "noun",
+          definition: "nghĩa nhiễu gõ " + i, example_sentence: "A typenoise" + i + " example.", sort_order: 0 });
+      }
+      DB.questions.push({ id: "qGo", word_id: "wGo", sense_id: "dGo", kind: "cloze_mc",
+        is_active: true, content: { sentence: "This is a typeword test.", answer: "typeword" } });
+      // ⚠️ BẬC 1, KHÔNG CÓ LƯỢT ĐẦU NGÀY NÀO → mức nhớ 12% (cộng cả 5% thưởng thẻ
+      // ghi nhớ mà chuông rộng tay cho sẵn thì cũng chỉ 17%). Dạng tự gõ CHƯA MỞ.
+      DB.srs_states.push({ id: "rGo", student_id: "sGo", word_id: "wGo", stage: 1,
+        correct_days: 0, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1) });
+      // Làm đúng câu duy nhất ở TRẮC NGHIỆM hôm qua — chưa qua mốc dùng lại.
+      DB.question_attempts.push({ id: 991000, student_id: "sGo", session_id: null,
+        word_id: "wGo", question_id: "qGo", exercise_kind: "cloze_mc", result: "correct",
+        is_first_of_day: false, answered_at: iso(-1) });
+
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      // --- TRANG CỦA EM: đi qua chính hàm chọn câu thật ---
+      const em = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sGo", class_id: "cGo" });
+        const w = (bk.today || []).concat(bk.od1 || [], bk.od2 || []).find(x => x.id === "wGo");
+        if (!w) return "khong-vao-bai";
+        const cfg = await loadConfig();
+        await napCauHoiChoTu([w]);
+        if (!(w.questions || []).some(q => q.id === "qGo")) return "khong-co-kho-cau";
+        // Dựng lại nhiều lần rồi gộp — buildReviewItems xáo trộn thứ tự nguồn câu.
+        let conCau = false, moTuGo = false;
+        for (let i = 0; i < 30; i++)
+          buildReviewItems(w, bk.all, bk.correctQDate, cfg, 20).forEach(it => {
+            if (it.question_id === "qGo") conCau = true;
+            if (it.kind === "cloze_type") moTuGo = true;
+          });
+        return { conCau, moTuGo,
+                 mucNho: memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark) };
+      })()`);
+      if (typeof em === "string") return em + " — phép thử đang đo hụt";
+      // Tự soi: nếu dạng tự gõ lại đang MỞ thì phép thử không đo được thứ nó nói.
+      if (em.moTuGo)
+        return `dạng tự gõ đang MỞ (mức nhớ ${em.mucNho}%) — phép thử cần một em CHƯA mở dạng ấy`;
+      if (em.conCau !== false)
+        return "trang em vẫn còn câu kho — phép thử dựng cảnh sai";
+
+      // --- CHUÔNG THẦY/CÔ ---
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false; _chuongDaTai = false;
+                        for (const k in _coHamTomTat) delete _coHamTomTat[k];`);
+      const chuongBao = await A.win.eval(`(async function(){
+        await loadNotifications(true);
+        return (_notisAll || []).some(n => String(n.key || "") === "noq|sGo");
+      })()`);
+      if (!chuongBao)
+        return "em hết câu kho mà chuông vẫn im — chuông đang đếm cả dạng TỰ GÕ "
+             + `chưa mở cho em (mức nhớ ${em.mucNho}%, ngưỡng 75%)`;
+      return true;
+    } finally {
+      DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d; DB.questions.length = moc.q;
+      DB.srs_states.length = moc.r; DB.question_attempts.length = moc.a;
+      DB.vocab_sets.length = moc.s; DB.vocab_set_assignments.length = moc.asg;
+      DB.students.length = moc.st; DB.classes.length = moc.c;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false;`);
+    }
+  });
+
   await check("thêm bộ CÔNG KHAI vào kho KHÔNG được làm trang của em nặng thêm", async () => {
     const moc = { s: DB.vocab_sets.length, w: DB.vocab_words.length,
                   d: DB.word_senses.length, y: DB.word_synonyms.length,
