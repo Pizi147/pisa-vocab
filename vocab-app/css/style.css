@@ -139,12 +139,29 @@ h3 { font-size: 1.05rem; }
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--border);
   padding: var(--s-3) var(--s-5); display: flex; align-items: center; gap: var(--s-4);
+  flex-wrap: wrap; row-gap: var(--s-2);
   position: sticky; top: 0; z-index: 50;
 }
-/* ⚠️ KHÔNG dùng flex-wrap ở đây. Trước đây thanh này wrap, nên khi nav dài
-   (6 tab + ô tìm + chuông + đổi theme + đăng xuất) thì nút đổi theme bị đẩy
-   hẳn xuống dòng 2 — trông như lỗi vỡ giao diện. Giờ giữ đúng MỘT dòng: nav
-   được phép co lại và cuộn ngang, các nút bên phải không bao giờ rớt xuống. */
+/* ============================================================
+   THANH TRÊN CÙNG — VÌ SAO NAY LẠI CHO XUỐNG DÒNG  (PG chốt 03/09/2026)
+   ============================================================
+   ⚠️ Chú thích cũ ở đây ghi "KHÔNG dùng flex-wrap" vì sợ nút đổi nền bị đẩy
+   xuống dòng 2 lẻ loi. Cách chữa hồi đó là cho các tab CO LẠI (flex: 0 1 auto
+   + overflow hidden) — và nó đẻ ra một lỗi nặng hơn hẳn:
+
+     ở cửa sổ rộng 1230px, các tab co tới mức chỉ còn biểu tượng,
+     và tab "Tiến độ" BIẾN MẤT HẲN — PG chụp được 03/09/2026.
+
+   Mất một lối vào tệ hơn nhiều so với xuống dòng. Nay:
+     • tab KHÔNG được co (flex: 0 0 auto) — chữ nào cũng đọc được hoặc không có,
+     • thanh ĐƯỢC xuống dòng,
+     • và cụm nút bên phải nằm trong MỘT bọc (.tb-phai) nên chúng xuống dòng
+       cùng nhau, không còn cảnh một nút lẻ rớt xuống trông như vỡ.
+   Không media query nào cả: nó đúng ở mọi bề ngang. */
+.topbar .tb-phai {
+  display: flex; align-items: center; gap: var(--s-2);
+  flex: 0 0 auto; margin-left: auto;
+}
 @supports not (backdrop-filter: blur(1px)) { .topbar { background: var(--bg2); } }
 .topbar .brand { font-weight: 800; font-size: 1.05rem; color: var(--text); letter-spacing: -.02em; white-space: nowrap; }
 .topbar nav {
@@ -159,8 +176,9 @@ h3 { font-size: 1.05rem; }
 .topbar nav a {
   padding: 7px 14px; border-radius: var(--r-sm); color: var(--muted);
   font-size: .91rem; font-weight: 500; transition: all var(--t-fast);
-  white-space: nowrap; flex: 0 1 auto; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis;
+  /* ⚠️ 0 0 auto — KHÔNG được co. Cho co là tab bị cắt chữ rồi mất hẳn (xem
+     chú thích dài ở .topbar). Chật thì cả thanh xuống dòng, đó mới là đúng. */
+  white-space: nowrap; flex: 0 0 auto;
 }
 /* menu con thì luôn giữ nguyên chữ, không được co */
 .nav-sub a { flex: none; overflow: visible; }

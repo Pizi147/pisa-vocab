@@ -45,6 +45,10 @@
       <a href="#" data-tab="progress"><span class="nav-ico">📈</span>Tiến độ</a>
     </nav>
     <span class="spacer"></span>
+    <!-- ⚠️ MỘT BỌC CHO CẢ CỤM PHẢI. Thanh trên nay được xuống dòng (xem .topbar
+         trong style.css); không bọc lại thì lúc chật sẽ có đúng một nút lẻ rớt
+         xuống dòng dưới, trông như vỡ. Bọc rồi thì cả cụm cùng xuống. -->
+    <div class="tb-phai">
     <!-- Ý5: ô này chỉ là "cửa" mở bảng lệnh — bấm hoặc ⌘K / Ctrl+K -->
     <button class="o-mo-banglenh" onclick="moBangLenh()" data-tip="Tìm mọi thứ · Ctrl K" aria-label="Tìm hoặc gõ lệnh">
       🔎<span class="bl-chu">Tìm hoặc gõ lệnh</span>
@@ -75,6 +79,7 @@
          RỖNG (ảnh chụp 02/09/2026). Nút quan trọng nhất thanh trên mà không đọc
          được là chữ gì. Nay dùng CHỮ ở cả hai cỡ màn hình: chữ thì font nào cũng vẽ được. -->
     <button class="btn-ghost btn-sm" data-tip="Thoát khỏi trang quản trị" aria-label="Đăng xuất" onclick="clearAdminSession();location.href='admin-login.html'"><span class="dx-ngan">Thoát</span><span class="dx-chu">Đăng xuất</span></button>
+    </div>
   </div>
 
   <!-- Ý6: dải "vừa xem" — quay lại chỗ cũ bằng một cú bấm -->
@@ -1298,7 +1303,30 @@
         docNoiDungTu(),
         docSrs(),
         _kemHetCau
-          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).or("exercise_kind.neq.game,exercise_kind.is.null").order("id"), QCACHE_TTL, "id")
+          // ============================================================
+          // ⚠️ CÂU ĐỌC NẶNG NHẤT CỦA CẢ TRANG THẦY/CÔ — ĐỌC KỸ TRƯỚC KHI SỬA
+          // ============================================================
+          // Nó lấy những câu em ĐÃ TRẢ LỜI ĐÚNG, để trừ ra và biết em còn câu mới
+          // nào chưa làm ("em hết câu mới cho 5 từ").
+          //
+          // Bản cũ KHÔNG CÓ MỐC NGÀY: mọi lượt đúng của MỌI em từ ngày đầu tiên.
+          // Đo được 03/09/2026 với 200.000 lượt: **149 lượt đi mạng · 16,7 giây**
+          // cho MỘT lần mở chuông — và mỗi tháng dùng thêm là nặng thêm một ít.
+          // Đúng con số PG chụp được (199 lượt, hơn một phút).
+          //
+          // ⚠️ VÌ SAO CẮT THEO NGÀY LÀ ĐÚNG chứ không phải chữa cháy: web KHÔNG
+          // vĩnh viễn loại một câu đã trả lời đúng. Lịch ôn vẫn hỏi lại câu cũ sau
+          // vài tuần (correctQDate chỉ tránh hỏi lại TRONG NGÀY). Nên "câu em đã
+          // dùng" vốn đã là một khái niệm GẦN ĐÂY. Câu em làm đúng từ nửa năm
+          // trước, nay gặp lại vẫn là bài mới với em.
+          // FOD_NGAY = 150 ngày, đúng mốc chung cả web đang dùng.
+          // ⚠️ VÀ CHỈ ĐỌC BA DẠNG BÀI CÓ THỂ KHỚP. Phép trừ bên dưới chỉ tra hai
+          // khoá "cloze_mc" và "cloze_type" (xem correctSet · normAttemptKind, mà
+          // normAttemptKind chỉ đổi synonym_mc → cloze_mc). Mọi dạng khác — và cả
+          // dòng cũ có exercise_kind rỗng — được tải về rồi KHÔNG BAO GIỜ khớp với
+          // khoá nào. Bỏ chúng ở máy chủ cho ra kết quả Y HỆT, chỉ là không phải
+          // kéo về nữa. Đây là phép cắt AN TOÀN TUYỆT ĐỐI, không đánh đổi gì.
+          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY))).in("exercise_kind", ["cloze_mc", "cloze_type", "synonym_mc"]).order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
         // ⚠️ MÃ TỪNG CÂU chỉ cần ở NHỊP HAI. Mục "em hết câu mới" phải trừ ra đúng
         // những câu em ĐÃ trả lời đúng, nên nó cần mã từng câu chứ không phải số

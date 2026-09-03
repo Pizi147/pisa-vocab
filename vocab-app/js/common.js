@@ -127,7 +127,10 @@ function toggleTheme() {
 }
 // Tự chèn nút chuyển chủ đề vào thanh trên cùng của mọi trang có .topbar
 function mountThemeButton() {
-  const bar = document.querySelector(".topbar");
+  // ⚠️ Chèn vào CỤM PHẢI (.tb-phai) nếu có. Thanh trên nay được xuống dòng, và
+  // cụm phải là một bọc để mọi nút cùng xuống một lượt — thả nút này ra ngoài
+  // bọc là nó thành cái nút lẻ rớt xuống dòng dưới, đúng thứ vừa phải chữa.
+  const bar = document.querySelector(".topbar .tb-phai") || document.querySelector(".topbar");
   if (!bar || document.getElementById("theme-btn")) return;
   const light = document.documentElement.classList.contains("light");
   const b = document.createElement("button");

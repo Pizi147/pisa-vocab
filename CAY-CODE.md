@@ -381,6 +381,9 @@ Trong `kiem-thu.js`:
 | Em gõ "taked" / "studys" / "paniced" mà vẫn cho đúng | `js/engine3.js` | `checkTyped` — chỉ HAI luật: từ gốc, và đúng chữ trong `**...**` |
 | Biểu đồ vẽ như thật trong khi đọc chưa đủ | `js/engine3.js` | `activitySeries` → `duDuLieu` · `loiDoc` · `loiNgan` |
 | **Web chậm DẦN theo tháng, không lần sửa nào gây ra** | `js/engine3.js` | `docTuGon` / `docTuDayDu` — trang em từng đọc nghĩa+ví dụ+đồng nghĩa cho **mọi bộ CÔNG KHAI của trường**. PG soạn thêm bộ = mọi em chậm đi. Phép thử: "thêm bộ CÔNG KHAI… KHÔNG được làm trang của em nặng thêm" |
+| **Chuông thầy/cô mở mất cả phút** | `admin.html` | `att:correct` — phải có `.gte("answered_at")` VÀ `.in("exercise_kind", [...])`. Không có là đọc cả đời lịch sử đúng của cả trường: đo được 149 lượt · 15,4s |
+| **Cùng một hàm tóm tắt chạy 2-3 lần một lần mở trang** | `js/engine3.js` | `nhoTam(..., bang)` — mục đệm KHÔNG khai báo bảng bị `bustQueryCache(bảng)` xoá oan sau mỗi lượt ghi |
+| **Cửa sổ hẹp lại là MẤT hẳn một tab trên thanh trên** | `css/style.css` | `.topbar` phải `flex-wrap: wrap`, tab phải `flex: 0 0 auto`, cụm nút phải nằm trong `.tb-phai`. Cho tab co là nó bị cắt chữ rồi biến mất |
 | **Web nặng dần theo THÁNG dùng, không ai đụng gì** | `js/engine3.js` | Câu đọc `question_attempts` của MỘT em mà thiếu `.gte("answered_at", …)` — bảng này chỉ có to lên. Mốc chung là `FOD_NGAY` (150 ngày). Phép thử: "mọi lượt đọc lịch sử trả lời của MỘT EM phải có GIỚI HẠN NGÀY" |
 | **Cùng một bảng bị đọc 2 lần trong một lần mở trang** | `js/engine3.js` | `docSrsCuaEm` · `getStudentActivity` (bọc `nhoTam`) — đừng để mỗi màn hình tự đọc một bộ cột riêng |
 | **Đệm bị xoá oan sau mỗi lượt ghi của em** | `js/common.js` | `bustQueryCache` xoá mọi mục KHÔNG khai báo bảng. Dữ liệu chỉ đổi khi thầy/cô sửa (danh mục từ) thì để đệm RIÊNG — xem `_tuGonCache` · `BANG_ANH_HUONG_DANH_MUC_TU` |
