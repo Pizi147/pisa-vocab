@@ -1154,6 +1154,9 @@ async function _loadSetBundleThat(studentId, setId) {
     words: (words || []).map(w => ({
       ...w,
       word_senses: (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order),
+      // Truy vấn ở đầu hàm đã lấy đủ nghĩa + ví dụ + đồng nghĩa, nên đánh dấu để
+      // napNoiDungChoTu khỏi đọc lại khi em bấm ⚡ Ưu tiên ngay trong trang bộ từ.
+      _ndDayDu: true,
       _srs: srsMap[w.id] || null,
       _mark: fcMarks[w.id] || null,
       _todayAttempts: todayByWord[w.id] || [],
@@ -3049,8 +3052,9 @@ async function docLichSuOn(studentId, ids) {
 // CÁCH CHỮA — hai câu thay cho một:
 //   • docTuGon   : id + term + set_id cho MỌI từ em nhìn thấy. ~85 byte một từ.
 //                  Đủ để đếm, để biết từ thuộc bộ nào, và để làm nhiễu dạng "chọn từ".
-//   • docTuDayDu : nghĩa + ví dụ + đồng nghĩa, CHỈ cho những từ thật sự cần —
-//                  từ em đã đụng tới, và từ trong bộ được giao. Vài trăm, không phải vài nghìn.
+//   • docNoiDungTheoTu : nghĩa + ví dụ + đồng nghĩa, CHỈ cho những TỪ thật sự vào
+//                  buổi ôn hôm nay — và chỉ nạp SAU khi đã cắt trần 50 từ mỗi mục
+//                  (xem napNoiDungChoTu). Vài chục, không phải vài nghìn.
 //
 // Cộng lại nhẹ hơn 6-7 lần, và quan trọng hơn: **không phình theo kho từ của trường nữa.**
 // Có phép thử canh đúng điều đó ("thêm bộ công khai KHÔNG được làm trang em nặng thêm").
@@ -3081,16 +3085,69 @@ function xoaDemTuGon() { _tuGonCache = null; }
 const TU_DAYDU_COT = "id,term,phonetic,set_id,"
   + "word_senses(id,word_id,definition,example_sentence,part_of_speech,sort_order,"
   + "word_synonyms(sense_id,synonym_text,sort_order))";
-// ⚠️ LỌC THEO **BỘ**, KHÔNG THEO DANH SÁCH MÃ TỪ. Đã thử lối lọc theo mã từ:
-// một em đến hạn 800 từ là 800 mã UUID, chiaLo cắt thành 10 lô → **20 lượt đi
-// mạng** chỉ để lấy nghĩa. Lọc theo bộ thì cả buổi ôn gói gọn trong 1-2 lượt, vì
-// em chỉ học vài bộ chứ không phải vài trăm.
-// (Cùng một bài học với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm .in(word_id)" ở
-//  getSetStats: lọc hẹp chỉ đáng khi nó cắt được nhiều dòng.)
-function docTuDayDu(setIds, mo) {
-  if (!setIds || !setIds.length) return Promise.resolve([]);
-  return docTheoLo(setIds, lo => sb.from("vocab_words")
-    .select(TU_DAYDU_COT).in("set_id", lo).order("id"), mo, "id");
+// ============================================================
+// LỌC THEO **MÃ TỪ** — VÀ VÌ SAO LÔ Ở ĐÂY LÀ 150 CHỨ KHÔNG PHẢI 100
+// ============================================================
+// Đã đi qua hai lối, cả hai đều có lý do bị bỏ:
+//   • lọc theo BỘ: 1 lượt, nhưng kéo về nghĩa/ví dụ/đồng nghĩa của CẢ BỘ chỉ vì
+//     trong đó có một từ đến hạn — gồm cả từ bị hoãn và từ đã quá cũ.
+//   • lọc theo MÃ TỪ với danh sách CHƯA CẮT: một em đến hạn 800 từ là 800 mã
+//     UUID → 8 lô → **hàng chục lượt đi mạng**. Đó là lối đã đo và đã bỏ.
+// Lối đang chạy là lọc theo mã từ NHƯNG chỉ với danh sách ĐÃ CẮT TRẦN: nhiều
+// nhất 3 mục × 50 từ, cộng nhúm từ đã phục vụ trong ngày và nhúm làm nhiễu.
+//
+// ⚠️ LÔ 150, KHÔNG PHẢI 100 (mặc định của chiaLo). Trần thật của cổng Supabase là
+// ĐỘ DÀI URL (~8 KB), không phải số phần tử: 150 mã UUID ≈ 5,5 KB, cộng danh sách
+// cột ở trên là ~6 KB — còn dư an toàn. Để 100 thì một buổi đủ ba mục (150 từ)
+// bị cắt làm hai lượt, tức là bản sửa này tự làm tăng số lượt tải, đúng thứ PG
+// cấm. Đừng nâng lên 200: 200 mã là ~7,8 KB, sát trần, và lỗi 414 chỉ lộ ra ở
+// đúng em có nhiều từ nhất.
+const LO_MA_TU = 150;
+function docNoiDungTheoTu(wordIds, mo) {
+  if (!wordIds || !wordIds.length) return Promise.resolve([]);
+  return runPooled(chiaLo(wordIds, LO_MA_TU), async lo => {
+    // ⚠️ STRICT: thiếu nghĩa là từ dựng không nổi câu nào và em bị báo "thầy/cô
+    // chưa soạn nội dung" cho từ vốn có nội dung đầy đủ.
+    // ⚠️ KHÔNG truyền khoá lật trang ("id") ở đây — CỐ Ý. Mỗi lô nhiều nhất
+    // LO_MA_TU mã nên trả về nhiều nhất chừng ấy dòng, thừa sức gọn trong một
+    // trang 1000. Lối lật bằng MỐC phải hỏi thêm MỘT lượt nữa để chắc chắn đã hết
+    // (xem fetchAllCo), tức là ĐẮT GẤP ĐÔI ở đúng chỗ không cần tới nó.
+    const kq = await fetchAllCo(() => sb.from("vocab_words")
+      .select(TU_DAYDU_COT).in("id", lo).order("id"));
+    if (!kq.complete) throw new Error((mo || "Không tải được nội dung từ") + ": " + (kq.error || "chưa rõ nguyên nhân"));
+    return kq.rows;
+  }, 6).then(p => p.flat());
+}
+
+// ============================================================
+// NẠP NGHĨA / VÍ DỤ / ĐỒNG NGHĨA ĐÚNG LÚC — anh em song sinh của napCauHoiChoTu
+// ============================================================
+// Gọi với CHÍNH các đối tượng từ đang dùng (không phải mã), và nó gắn nội dung
+// thẳng vào chúng. Truyền được nhiều danh sách một lúc: cùng một từ thường tồn
+// tại ở hai bản sao — một trong bk.all (nguồn phương án nhiễu) và một trong mục
+// ôn — cả hai đều phải có nội dung, và cả hai đi chung MỘT lượt đọc.
+//
+// ⚠️ CỜ _ndDayDu là thứ giữ cho hàm này KHÔNG tốn lượt nào ở luồng chuẩn: từ đã
+// có nội dung rồi thì bỏ qua. Nhờ nó, gọi thêm một lần ở startReviewBucket (để
+// cứu những từ em vừa bấm ⚡ Ưu tiên từ trang Tiến độ, vốn chỉ có nghĩa rút gọn)
+// KHÔNG làm phát sinh lượt đọc nào cho buổi ôn bình thường.
+async function napNoiDungChoTu(...dsNhom) {
+  const theoId = {};
+  dsNhom.flat().forEach(w => {
+    if (w && w.id && !w._ndDayDu) (theoId[w.id] = theoId[w.id] || []).push(w);
+  });
+  const ids = Object.keys(theoId);
+  if (!ids.length) return;
+  const nd = await docNoiDungTheoTu(ids, "Không tải được nội dung từ để dựng buổi ôn");
+  (nd || []).forEach(row => (theoId[row.id] || []).forEach(w => {
+    w.phonetic = row.phonetic ?? w.phonetic ?? null;
+    w.word_senses = (row.word_senses || []).slice()
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  }));
+  // ⚠️ ĐÁNH DẤU CẢ NHỮNG TỪ KHO KHÔNG TRẢ VỀ DÒNG NÀO. Từ thầy/cô chưa soạn nghĩa
+  // là có thật, và nếu không đánh dấu thì mỗi lần đi qua đây lại hỏi kho một lần
+  // nữa cho đúng từ ấy. Đọc đã xong (không ném lỗi) nghĩa là đã biết sự thật.
+  ids.forEach(id => (theoId[id] || []).forEach(w => { w._ndDayDu = true; }));
 }
 // ============================================================
 // TRẠNG THÁI HỌC CỦA MỘT EM — ĐÚNG MỘT LƯỢT ĐỌC CHO CẢ TRANG
@@ -3273,54 +3330,27 @@ async function loadReviewBundle(student) {
     st._ngayQuaHanBo = d;
   });
   // ============================================================
-  // NẠP NỘI DUNG ĐẦY ĐỦ — CHỈ CHO NHỮNG TỪ THẬT SỰ CẦN TỚI
+  // NỘI DUNG ĐẦY ĐỦ KHÔNG NẠP Ở ĐÂY NỮA (PG chốt 03/09/2026)
   // ============================================================
-  // ⚠️ ĐÂY LÀ NỬA SAU CỦA BẢN SỬA GỐC RỄ (xem docTuGon phía trên). Tới đây web đã
-  // biết CHÍNH XÁC từ nào có thể vào bài hôm nay, nên chỉ xin nghĩa/ví dụ/đồng
-  // nghĩa cho đúng những từ ấy — vài trăm, thay vì vài nghìn.
+  // ⚠️ ĐỪNG NẠP LẠI NGHĨA/VÍ DỤ/ĐỒNG NGHĨA TRONG HÀM NÀY. Tới chỗ này web mới chỉ
+  // biết "những từ nào ĐẾN HẠN" — có thể vài trăm, thậm chí gần nghìn với một em
+  // bỏ bê lâu ngày. Nhưng mỗi ngày em chỉ làm được nhiều nhất 3 mục × 50 từ
+  // (CAP_ON_TAP), phần còn lại bị HOÃN sang hôm sau hoặc đã QUÁ CŨ và rút hẳn ra.
+  // Nạp nội dung ở đây là tải về đủ thứ cho những từ hôm nay chắc chắn không đụng tới.
   //
-  // ⚠️ VÀ THÊM MỘT NHÚM LÀM PHƯƠNG ÁN NHIỄU. Câu trắc nghiệm cần 3 phương án sai
-  // lấy từ nghĩa của các từ KHÁC; nếu chỉ nạp đúng từ đến hạn thì một em chỉ còn
-  // 2 từ phải ôn sẽ không dựng nổi câu nào. Ưu tiên từ CÙNG BỘ với bài đang ôn —
-  // nhiễu cùng chủ đề thì bài khó đúng cách, chứ không phải khó vì lạc đề.
-  // ============================================================
-  // BỘ NÀO CẦN NỘI DUNG: CHỈ BỘ CÓ TỪ THẬT SỰ VÀO BÀI HÔM NAY
-  // ============================================================
-  // ⚠️ ĐÃ THU HẸP HAI LẦN, đừng nới ra lần nữa:
+  // Việc nạp chuyển xuống loadDueBuckets, NGAY SAU khi đã chia OD2/OD1/Hôm nay và
+  // cắt trần 50 từ mỗi mục — đúng chỗ đã biết danh sách thật của buổi hôm nay,
+  // và đi chung một nhịp với lượt đọc lịch sử trả lời (napLichSuChoTuOn) vốn cũng
+  // đã dời xuống đó vì đúng lý do này. Xem napNoiDungChoTu.
+  //
+  // Lịch sử của cùng một chỗ này, đừng nới lại lần nào nữa:
   //   bản 1  mọi bộ em NHÌN THẤY (gồm cả kho công khai của trường) → PG soạn thêm
   //          một bộ là trang của mọi em chậm đi.
-  //   bản 2  bộ có từ đến hạn CỘNG mọi bộ TỪNG ĐƯỢC GIAO → vẫn sai: một lớp học
-  //          lâu năm có hàng chục bộ đã hoàn thành từ mấy tháng trước, và trang
-  //          chủ vẫn kéo nghĩa + ví dụ + đồng nghĩa của tất cả chúng mỗi lần mở.
-  //   bản 3  (đang chạy) CHỈ bộ có từ thật sự vào bài ôn hôm nay.
-  //
-  // Bộ được giao mà hôm nay chưa tới hạn thì KHÔNG cần nội dung ở đây: em mở bộ
-  // ấy ra thì loadSetBundle nạp đúng lúc, đúng bộ. Còn bộ giao QUÁ HẠN thì từ của
-  // nó đã nằm sẵn trong dueList (khối "BỘ ĐƯỢC GIAO ĐÃ QUÁ HẠN" ngay phía trên
-  // đẩy chúng vào), nên nó vẫn tự có mặt trong danh sách này.
-  const boCanND = new Set(dueList.map(w => w.set_id).filter(Boolean));
-  // Chưa có từ nào đến hạn thì vẫn cần một nhúm từ làm PHƯƠNG ÁN NHIỄU, nếu không
-  // câu trắc nghiệm đầu tiên của em dựng không nổi. Ưu tiên bộ ĐƯỢC GIAO (đúng
-  // chủ đề em đang học) rồi mới tới bộ khác; lấy nhiều nhất 2 bộ.
-  if (!boCanND.size) {
-    const uu = sets.filter(s => s._via === "personal" || s._via === "class");
-    (uu.length ? uu : sets).slice(0, 2).forEach(s => boCanND.add(s.id));
-  }
-  // ⚠️ STRICT y như câu cũ: thiếu nghĩa là từ dựng không nổi câu nào và em bị báo
-  // "thầy/cô chưa soạn nội dung" cho từ vốn có nội dung đầy đủ.
-  const noiDung = await docTuDayDu([...boCanND], "Không tải được nội dung từ để dựng buổi ôn");
-  {
-    // Gắn thẳng vào chính các đối tượng trong `all` — dueList/themVao đều trỏ tới
-    // cùng những đối tượng ấy nên không phải ghép lại lần nữa.
-    const theoId = {}; (all || []).forEach(w => theoId[w.id] = w);
-    (noiDung || []).forEach(nd => {
-      const w = theoId[nd.id];
-      if (!w) return;
-      w.phonetic = nd.phonetic ?? w.phonetic ?? null;
-      w.word_senses = (nd.word_senses || []).slice()
-        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-    });
-  }
+  //   bản 2  bộ có từ đến hạn CỘNG mọi bộ TỪNG ĐƯỢC GIAO → lớp học lâu năm có hàng
+  //          trăm bộ đã xong từ mấy tháng trước, vẫn kéo về đủ cả.
+  //   bản 3  CHỈ bộ có từ đến hạn — vẫn thừa: kéo cả bộ về vì trong đó có 1 từ,
+  //          và kéo cả những từ bị hoãn/quá cũ.
+  //   bản 4  (đang chạy) đúng những TỪ vào buổi hôm nay, nạp sau khi cắt trần.
 
   let markSet = new Set();
   if (dueList.length) {
@@ -3598,7 +3628,27 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
       ...(choTuGo ? [bankGen("cloze_type", false)] : []),
       ...(choTuGo && choDongNghia ? [autoGen("synonym_type")] : [])
     ]),
-    bankGen("cloze_mc", true)
+    // ============================================================
+    // TÁI DÙNG CÂU CŨ — PHẢI ĐỦ CẢ HAI DẠNG DÙNG KHO (PG chốt 03/09/2026)
+    // ============================================================
+    // Luật "câu đúng quá reuse_correct_after_days ngày là dùng lại được" áp cho
+    // CÂU, không phải cho riêng một dạng bài. Trước đây chỉ có nhánh dùng lại cho
+    // "cloze_mc"; "cloze_type" chỉ có nhánh câu-chưa-đúng-bao-giờ. Hậu quả đúng
+    // cảnh PG mô tả:
+    //
+    //   em làm đúng câu q ở dạng TRẮC NGHIỆM hôm qua  → nhánh mới của cloze_mc bị chặn
+    //                                                  → nhánh dùng lại cũng bị chặn (chưa qua mốc)
+    //   em làm đúng chính câu q ở dạng TỰ GÕ 10 ngày trước → nhánh mới của cloze_type bị chặn
+    //                                                  → mà KHÔNG có nhánh dùng lại để cứu
+    //   ⇒ em không còn câu kho nào, trong khi CHUÔNG thầy/cô (Math.max hai dạng,
+    //     cùng mốc mocTaiDungCau) vẫn đếm là "còn câu". Hai màn hình lệch nhau.
+    //
+    // ⚠️ Hai dạng vẫn giữ LỊCH SỬ RIÊNG: done tra theo correctQDate[k], nên đúng ở
+    // trắc nghiệm không xoá suất của dạng tự gõ và ngược lại. Chỉ có MỐC là chung.
+    // ⚠️ Và vẫn giữ nguyên ĐIỀU KIỆN MỞ dạng tự gõ (choTuGo — mức nhớ >= 75%):
+    // dùng lại câu cũ không phải là lý do để mở sớm một dạng khó cho em chưa sẵn sàng.
+    bankGen("cloze_mc", true),
+    ...(choTuGo ? [bankGen("cloze_type", true)] : [])
   ];
   for (const distinct of [true, false]) {
     for (const g of gens) {
@@ -3745,7 +3795,52 @@ async function loadDueBuckets(student) {
   const canLichSu = [...c2.vao, ...c1.vao, ...c0.vao];
   const daCo = new Set(canLichSu.map(w => w.id));
   withOv.forEach(w => { if (fixed[w.id] && !daCo.has(w.id)) { canLichSu.push(w); daCo.add(w.id); } });
-  const ls = await napLichSuChoTuOn(student, canLichSu);
+  // ============================================================
+  // NẠP NGHĨA / VÍ DỤ / ĐỒNG NGHĨA — CŨNG ĐÚNG LÚC NÀY (PG chốt 03/09/2026)
+  // ============================================================
+  // Cùng một lý do với lịch sử trả lời ngay trên: tới đây mới biết buổi hôm nay
+  // thật sự gồm những từ nào. Danh sách dùng chung luôn `canLichSu` — ba mục đã
+  // cắt trần, cộng những từ đã được phục vụ trong ngày. Từ bị HOÃN (vượt trần) và
+  // từ QUÁ CŨ (đã rút khỏi mọi mục) KHÔNG có mặt, nên nội dung của chúng không bị
+  // kéo về. Chúng có ngày của chúng: hôm nào vào mục thì hôm ấy mới nạp.
+  //
+  // ⚠️ PHẢI NẠP CHO CẢ BẢN SAO TRONG `b.all`. Mỗi từ tồn tại hai bản: một trong
+  // mục ôn (dùng để dựng đề) và một trong b.all (nguồn PHƯƠNG ÁN NHIỄU, và là chỗ
+  // trang em tra ngược nghĩa của từng phương án — xem traNghiaPhuongAn). Nạp thiếu
+  // một bên thì hoặc đề không dựng nổi, hoặc phần giải thích sau mỗi câu trống trơn.
+  // Cả hai đi CHUNG một lượt đọc, không phải hai.
+  const theoIdAll = {}; (b.all || []).forEach(w => theoIdAll[w.id] = w);
+  const canND = canLichSu.slice();
+  // ---- NHÚM LÀM PHƯƠNG ÁN NHIỄU ----
+  // ⚠️ Câu trắc nghiệm cần ĐÚNG 4 phương án, mà 3 phương án sai lấy từ NGHĨA của
+  // các từ KHÁC (xem buildChoiceItem). Một em hôm nay chỉ có 2-3 từ đến hạn thì
+  // nạp đúng 2-3 từ là không dựng nổi câu nào — và màn hình sẽ báo oan "thầy/cô
+  // chưa soạn nội dung".
+  // ⚠️ NHÚM NÀY KHÔNG LẤY TỪ BỊ HOÃN HAY QUÁ CŨ. Lấy từ CHƯA đến hạn, ưu tiên
+  // CÙNG BỘ với bài đang ôn (nhiễu cùng chủ đề thì bài khó đúng cách, chứ không
+  // phải khó vì lạc đề). Trần TOI_THIEU_NHIEU nhỏ nên vẫn gọn trong đúng một lô.
+  // ⚠️ Hôm nay KHÔNG có từ nào phải ôn thì nhúm này cũng rỗng — không nạp sẵn bộ
+  // nào cả. Không có bài thì không cần nhiễu.
+  if (canND.length) {
+    // ⚠️ SỔ RIÊNG, không dùng lại `daCo`. `daCo` là "những từ của BUỔI ÔN hôm nay"
+    // và còn có thể dùng cho việc khác phía dưới; nhúm nhiễu KHÔNG phải bài của em.
+    const daCoND = new Set(daCo);
+    const denHan = new Set(withOv.map(w => w.id));
+    const boDangOn = new Set(canND.map(w => w.set_id).filter(Boolean));
+    const themNhieu = ds => {
+      for (const w of ds) {
+        if (daCoND.size >= TOI_THIEU_NHIEU) return;
+        if (daCoND.has(w.id) || denHan.has(w.id)) continue;
+        daCoND.add(w.id); canND.push(w);
+      }
+    };
+    themNhieu((b.all || []).filter(w => boDangOn.has(w.set_id)));
+    themNhieu(b.all || []);
+  }
+  const [ls] = await Promise.all([
+    napLichSuChoTuOn(student, canLichSu),
+    napNoiDungChoTu(canND, canND.map(w => theoIdAll[w.id]).filter(Boolean))
+  ]);
   const bk = { all: b.all, correctQDate: ls.correctQDate, allDue: withOv,
            soTuDangHoc: b.soTuDangHoc || 0, daTungTraLoi: !!b.daTungTraLoi,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
@@ -3842,6 +3937,17 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
 // không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
 // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
 const CAP_ON_TAP = 50;
+
+// ============================================================
+// NHÚM TỪ TỐI THIỂU PHẢI CÓ NỘI DUNG — ĐỂ CÒN DỰNG NỔI 4 PHƯƠNG ÁN
+// ============================================================
+// Câu trắc nghiệm phải có ĐÚNG 4 phương án (SO_PHUONG_AN), trong đó 3 phương án
+// sai lấy từ NGHĨA của các từ khác. Buổi ôn chỉ có 2-3 từ thì không đủ nguồn —
+// nên khi danh sách buổi hôm nay ngắn hơn con số này, loadDueBuckets nạp thêm
+// nội dung cho vài từ CHƯA đến hạn cùng bộ, chỉ để làm nhiễu.
+// 24 là con số cân giữa hai phía: đủ để 3 phương án sai không lặp đi lặp lại
+// trong cùng một buổi, mà vẫn gọn trong đúng một lô đọc (xem LO_MA_TU).
+const TOI_THIEU_NHIEU = 24;
 
 // Chia 50 suất của buổi "hôm nay" thành HAI NHÓM (PG chốt 08/2026):
 //   A — từ của bộ giao vừa quá hạn trong NGAY_UU_TIEN_BO_GIAO ngày: bài tuần này
@@ -4133,7 +4239,15 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
 
   // Kho câu chỉ nạp ở ĐÂY, cho đúng những từ vào bài — không phải mọi từ em
   // nhìn thấy như trước. Chạy song song với loadConfig cho khỏi xếp hàng.
-  const [cfg] = await Promise.all([loadConfig(), napCauHoiChoTu(words)]);
+  //
+  // ⚠️ napNoiDungChoTu là LƯỚI AN TOÀN, không phải lượt đọc của luồng chuẩn: mọi
+  // từ do loadDueBuckets xếp vào mục đều đã mang sẵn nội dung và cờ _ndDayDu, nên
+  // ở buổi ôn bình thường hàm này tốn ĐÚNG 0 lượt. Nó chỉ thật sự đọc khi có từ
+  // lọt vào bài bằng đường khác — em bấm ⚡ Ưu tiên từ trang Tiến độ, nơi từ chỉ
+  // mang nghĩa rút gọn (không ví dụ, không đồng nghĩa). Không có lưới này thì
+  // đúng từ em vừa ưu tiên lại là từ duy nhất không dựng nổi câu.
+  const [cfg] = await Promise.all([loadConfig(), napCauHoiChoTu(words),
+                                   napNoiDungChoTu(words)]);
   // Lượt làm lại: mỗi từ đúng 1 câu, không nhân đôi cho từ khó nữa
   let items = shuffle(words.flatMap(w =>
     buildReviewItems(w, buckets.all, buckets.correctQDate, cfg, roundNo > 1 ? 1 : undefined)));
