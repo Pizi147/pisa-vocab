@@ -1115,8 +1115,20 @@ HARD.unref && HARD.unref();
   check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
     const m = A.src.match(/async function loadNotifications[\s\S]*?\n      \]\);/);
     if (!m) return "không đọc được loadNotifications";
-    return /_kemHetCau[\s\S]{0,80}?cachedFetchAll\("att:correct"/.test(m[0])
-      ? true : 'att:correct không còn được chặn bởi cờ _kemHetCau';
+    // Nới cửa sổ soi: giữa cờ và câu đọc nay có một khối chú thích dài giải thích
+    // vì sao câu này phải có mốc ngày và chỉ đọc ba dạng bài.
+    if (!/_kemHetCau[\s\S]{0,2200}?cachedFetchAll\("att:correct"/.test(m[0]))
+      return 'att:correct không còn được chặn bởi cờ _kemHetCau';
+    // ⚠️ VÀ PHẢI CÓ HAI PHÉP CẮT. Không có chúng thì câu này đọc cả đời lịch sử
+    // của cả trường: đo được 149 lượt đi mạng · 15,4 giây với 200.000 lượt trả lời
+    // (PG chụp được 03/09/2026, và nó nặng thêm mỗi tháng).
+    const mAtt = m[0].match(/cachedFetchAll\("att:correct"[\s\S]{0,600}?\)\n/);
+    if (!mAtt) return "không đọc được câu att:correct";
+    if (!/gte\("answered_at"/.test(mAtt[0]))
+      return "att:correct thiếu mốc ngày — sẽ đọc cả đời lịch sử và nặng dần mãi";
+    if (!/in\("exercise_kind"/.test(mAtt[0]))
+      return "att:correct không lọc dạng bài — kéo về cả những dạng không bao giờ khớp";
+    return true;
   });
   check("admin: bấm mở chuông thì mới tính mục 'hết câu mới'", () => {
     const m = A.src.match(/function openBell\(\)[\s\S]*?\n    \}/);
@@ -5910,12 +5922,28 @@ HARD.unref && HARD.unref();
     const cu21 = V21_BAT, cu22 = V22_BAT;
     try {
       V21_BAT = true; V22_BAT = true;
+      // ⚠️ PHẢI XOÁ _coHamTomTat. Phép thử chạy trước có thể đã dò ra "kho chưa có
+      // hàm này" và ghim cờ false; từ đó _goiTomTat trả null mà KHÔNG gọi rpc nào,
+      // và phép thử này ĐẠT RỖNG — xanh trong khi chẳng đo được gì.
+      A.win.eval("for (const k in _coHamTomTat) delete _coHamTomTat[k];");
       A.win.eval("bustQueryCache(); pgStat._loaded = false; _chuongDaTai = false;");
       RPC_GOI.length = 0;
       await A.win.eval("loadOverview()"); await wait(400);
+      // ⚠️ CÓ MỘT LƯỢT GHI XEN VÀO GIỮA — đây mới là cảnh thật, và là chỗ bản cũ
+      // hỏng. Trang thầy/cô ghi study_sessions/srs_states suốt trong lúc dùng;
+      // mỗi lượt ghi gọi bustQueryCache(tên bảng), mà mục đệm nào KHÔNG khai báo
+      // bảng thì bị xoá theo — kể cả bản tóm tắt của một bảng chẳng liên quan gì.
+      // Ảnh chụp của PG 03/09/2026: srs_tat_ca chạy hai lần, 8,38s + 2,78s.
+      A.win.eval(`bustQueryCache("study_sessions")`);
       await A.win.eval("loadNotifications()"); await wait(400);
+      A.win.eval(`bustQueryCache("study_sessions")`);
+      await A.win.eval("loadClasses()"); await wait(400);
       const dem = {};
       RPC_GOI.forEach(r => { if (/^(srs_tat_ca|fod_gan_day|tom_tat_)/.test(r.ten)) dem[r.ten] = (dem[r.ten] || 0) + 1; });
+      // ⚠️ KHÔNG ĐO ĐƯỢC GÌ CŨNG LÀ HỎNG. "0 hàm bị gọi lặp" trông y hệt "mọi thứ
+      // đều tốt" nếu không đòi hỏi phải thấy ít nhất một lượt gọi thật.
+      if (!Object.keys(dem).length)
+        return "không ghi được lượt gọi hàm tóm tắt nào — phép thử đang đo hụt, không được coi là đạt";
       const lap = Object.entries(dem).filter(([, n]) => n > 1);
       return lap.length
         ? "gọi lặp: " + lap.map(([t, n]) => `${t} ${n} lần`).join(" · ")
@@ -13079,22 +13107,45 @@ HARD.unref && HARD.unref();
     return /if \(location\.hash === moi\) return/.test(m[0])
       ? true : "thiếu chặn trùng — bấm lại tab cũ sẽ nhồi lịch sử, Back thành vô dụng";
   });
-  check("thanh menu KHÔNG wrap (nút đổi theme không bị đẩy xuống dòng 2)", () => {
+  check("thanh trên xuống dòng CẢ CỤM, và tab không bao giờ bị bóp mất chữ", () => {
+    // ⚠️ LUẬT NÀY ĐÃ ĐẢO, ghi lại để không quay về cái cũ.
+    //
+    // Bản cũ: "thanh trên KHÔNG được wrap" — vì sợ nút đổi nền rớt xuống dòng 2
+    // lẻ loi. Cách giữ một dòng là cho các tab CO LẠI (flex: 0 1 auto + overflow
+    // hidden). Và nó đẻ ra lỗi nặng hơn hẳn: ở cửa sổ rộng 1230px các tab co còn
+    // mỗi biểu tượng, tab "Tiến độ" BIẾN MẤT HẲN (PG chụp 03/09/2026).
+    //
+    // Bản đang chạy: mất một lối vào tệ hơn xuống dòng, nên đổi lại —
+    //   • tab KHÔNG co (flex: 0 0 auto),
+    //   • thanh ĐƯỢC wrap,
+    //   • cụm nút bên phải nằm trong MỘT bọc .tb-phai nên xuống dòng cùng nhau,
+    //     không còn cảnh một nút lẻ rớt xuống (đúng nỗi lo của luật cũ).
+    // Có phép thử ĐO THẬT trong bộ giao diện: "thanh trên 1230px: đủ tab…".
     const css = A.css;
     const m = css.match(/\.topbar \{[\s\S]*?\}/);
     if (!m) return "không tìm thấy .topbar";
-    if (/flex-wrap:\s*wrap/.test(m[0])) return "vẫn còn flex-wrap:wrap → nút sẽ rớt dòng";
-    const n = css.match(/\.topbar nav \{[\s\S]*?\}/);
-    if (n && /flex-wrap:\s*wrap/.test(n[0])) return "nav vẫn wrap";
-    return /\.topbar nav \{[\s\S]*?overflow-x:\s*auto/.test(css)
-      ? true : "nav không cho cuộn ngang → menu dài sẽ đẩy vỡ thanh";
+    if (!/flex-wrap:\s*wrap/.test(m[0]))
+      return "thanh trên không được wrap → tab sẽ bị bóp mất chữ như bản cũ";
+    const a = css.match(/\.topbar nav a \{[\s\S]*?\}/);
+    if (!a) return "không tìm thấy .topbar nav a";
+    if (/flex:\s*0\s+1/.test(a[0]) || /text-overflow/.test(a[0]))
+      return "tab vẫn được phép co / cắt chữ — đây đúng là lỗi làm mất tab Tiến độ";
+    if (!/flex:\s*0\s+0/.test(a[0])) return "tab phải là flex: 0 0 auto";
+    if (!/\.topbar \.tb-phai \{/.test(css))
+      return "thiếu bọc .tb-phai — cụm nút bên phải sẽ rớt dòng lẻ tẻ";
+    const d = A.win.document;
+    if (!d.querySelector(".topbar > .tb-phai"))
+      return "trang quản trị chưa bọc cụm nút bên phải vào .tb-phai";
+    return true;
   });
   check("menu gộp còn 4 tab, Cài đặt thành nút icon", () => {
     const d = A.win.document;
     const tabChinh = [...d.querySelectorAll(".topbar nav > a, .topbar nav > .nav-group")];
     if (tabChinh.length !== 4) return `có ${tabChinh.length} mục cấp 1, đáng lẽ 4`;
     if (!d.querySelector(".nav-group .nav-sub")) return "thiếu menu con cho nhóm Nội dung";
-    const setBtn = d.querySelector('.topbar > [data-tab="settings"]');
+    // Nút Cài đặt nay nằm trong bọc .tb-phai (cụm nút bên phải xuống dòng cùng
+    // nhau — xem .topbar trong style.css). Điều cần canh vẫn là: nó ở NGOÀI nav.
+    const setBtn = d.querySelector('.topbar > [data-tab="settings"], .topbar > .tb-phai > [data-tab="settings"]');
     if (!setBtn) return "Cài đặt chưa thành nút riêng ngoài nav";
     return /btn-icon/.test(setBtn.className) ? true : "nút Cài đặt không phải dạng icon";
   });

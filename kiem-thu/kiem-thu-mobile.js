@@ -1098,6 +1098,48 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await pK.close(); await ctxK.close();
   }
 
+
+  // ============================================================
+  // THANH TRÊN KHÔNG ĐƯỢC NUỐT MẤT MỘT TAB NÀO
+  // ============================================================
+  // ⚠️ PG chụp được 03/09/2026: cửa sổ rộng 1230px mà các tab co lại còn mỗi
+  // biểu tượng, và tab "Tiến độ" BIẾN MẤT HẲN. Mất một lối vào tệ hơn nhiều so
+  // với việc thanh phải xuống hai dòng — mà bản cũ chọn đúng cái tệ hơn, vì nó
+  // để tab co (flex: 0 1 auto) để giữ thanh trong một dòng.
+  //
+  // Đo ở NHIỀU bề ngang, kể cả những bề ngang máy tính mà bộ cũ không hề chạm tới.
+  {
+    for (const rong of [1400, 1230, 1100, 980, 860]) {
+      const ctxN = await browser.newContext({ viewport: { width: rong, height: 700 } });
+      await ctxN.addInitScript(GIA);
+      await ctxN.addInitScript(() => { try { localStorage.setItem("vocab_admin", "1"); } catch {} });
+      await ctxN.route("**://cdn.jsdelivr.net/**", r =>
+        r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const pN = await ctxN.newPage();
+      await pN.goto(goc + "admin.html", { waitUntil: "load" });
+      await pN.waitForTimeout(400);
+      const r = await pN.evaluate(() => {
+        const bar = document.querySelector(".topbar");
+        const tabs = [...document.querySelectorAll(".topbar > nav > a, .topbar > nav > .nav-group > .nav-cha")];
+        const bb = bar.getBoundingClientRect();
+        return {
+          so: tabs.length,
+          hep: tabs.filter(a => a.getBoundingClientRect().width < 60)
+                   .map(a => a.textContent.trim().slice(0, 12)),
+          tran: tabs.filter(a => {
+            const b = a.getBoundingClientRect();
+            return b.right > bb.right + 1 || b.width === 0;
+          }).map(a => a.textContent.trim().slice(0, 12))
+        };
+      });
+      await pN.close(); await ctxN.close();
+      ghi(`thanh trên ${rong}px: đủ tab, không tab nào bị bóp mất chữ`,
+          r.so >= 4 && !r.hep.length && !r.tran.length,
+          `${r.so} tab` + (r.hep.length ? ` · bị bóp còn dưới 60px: ${r.hep.join(", ")}` : "")
+            + (r.tran.length ? ` · tràn/mất hẳn: ${r.tran.join(", ")}` : ""));
+    }
+  }
+
   await browser.close();
   server.close();
 

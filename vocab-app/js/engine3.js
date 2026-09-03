@@ -383,11 +383,17 @@ function xoaGoiCuaEm(studentId, setId) {
   // em khác, cũng không đụng tới bất kỳ khoá đệm nào khác.
   for (const k of [..._qCache.keys()]) if (k.startsWith(dau)) _qCache.delete(k);
 }
-function nhoTam(key, fn, ttl = QCACHE_TTL) {
+// bang: DANH SÁCH BẢNG mà kết quả này phụ thuộc vào.
+// ⚠️ KHÔNG KHAI BÁO LÀ MẤT ĐỆM OAN, và đây là lỗi tốn giây nhiều nhất đã gặp.
+// bustQueryCache(tên bảng) xoá MỌI mục không khai báo bảng — nên chỉ cần trang
+// ghi một dòng study_sessions là bản tóm tắt srs_states cũng bị xoá theo, và lượt
+// đọc sau chạy lại từ đầu. Ảnh chụp của PG 03/09/2026: srs_tat_ca chạy HAI LẦN,
+// 8,38s + 2,78s — mười một giây máy chủ cho một thứ không hề đổi.
+function nhoTam(key, fn, ttl = QCACHE_TTL, bang = null) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
   const p = fn().catch(e => { _qCache.delete(key); throw e; });
-  _qCache.set(key, { t: Date.now(), p });
+  _qCache.set(key, { t: Date.now(), p, bang });
   return p;
 }
 
@@ -2324,17 +2330,20 @@ async function _goiTomTat(ten, args) {
 // Trả về [{ student_id, ngay, tong, dung }] hoặc null nếu kho chưa chạy V21.
 // ⚠️ `ngay` đã là ngày GIỜ VIỆT NAM do kho quy đổi — đừng quy đổi lại lần nữa.
 function docTomTatLuot(tuNgay) {
-  return nhoTam(`tomtat:luot:${tuNgay}`, () => _goiTomTat("tom_tat_luot_theo_ngay", { p_tu: tuNgay }));
+  return nhoTam(`tomtat:luot:${tuNgay}`,
+    () => _goiTomTat("tom_tat_luot_theo_ngay", { p_tu: tuNgay }),
+    QCACHE_TTL, ["question_attempts"]);
 }
 // Toàn bộ srs_states trong MỘT lượt. Trả về đúng những cột web vẫn tự đọc.
 function docSrsTatCa() {
-  return nhoTam("tomtat:srs", () => _goiTomTat("srs_tat_ca"));
+  return nhoTam("tomtat:srs", () => _goiTomTat("srs_tat_ca"), QCACHE_TTL, ["srs_states"]);
 }
 // Lượt ĐẦU NGÀY gần nhất của từng (em, từ): [{ student_id, word_id, t, d }].
 // t = tổng lượt trong cửa sổ, d = số lượt đúng.
 function docFodGanDay(tuNgay, soLuot) {
   return nhoTam(`tomtat:fod:${tuNgay}:${soLuot}`,
-    () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }));
+    () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }),
+    QCACHE_TTL, ["question_attempts"]);
 }
 // ============================================================
 // TÓM TẮT NỘI DUNG TỪNG TỪ — MỘT LƯỢT THAY CHO MƯỜI HAI
@@ -2359,7 +2368,8 @@ function docFodGanDay(tuNgay, soLuot) {
 // Cố ý gộp ở đây chứ không để chuông tự rẽ nhánh: rẽ nhánh là hai đường đi cho ra
 // hai kết quả khác nhau, mà loại lệch ấy không màn hình nào kêu lên được.
 function docTomTatNoiDungTu() {
-  return nhoTam("tomtat:noidung", () => _goiTomTat("tom_tat_noi_dung_tu"));
+  return nhoTam("tomtat:noidung", () => _goiTomTat("tom_tat_noi_dung_tu"),
+    QCACHE_TTL, ["vocab_words", "word_senses", "questions"]);
 }
 async function docNoiDungTu() {
   const tomTat = await docTomTatNoiDungTu();
