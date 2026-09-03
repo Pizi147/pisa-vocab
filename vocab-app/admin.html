@@ -1260,10 +1260,11 @@
         }).join("") : `<p class="muted">Không có em nào — tốt 👍</p>`}`);
     }
 
-    // Mục "hết câu mới" cần quét TOÀN BỘ lịch sử trả lời đúng của cả 33 em —
-    // question_attempts là bảng lớn nhất hệ thống và câu truy vấn đó không có mốc
-    // thời gian nào để chặn. Chạy nó ngay lúc mở trang thì nó chiếm hết kết nối,
-    // và màn Tổng quan phải xếp hàng chờ theo.
+    // Mục "tạm hết câu mới" cần đọc lượt trả lời ĐÚNG của cả trường. Nay câu đó
+    // đã có mốc ngày (mocTaiDungCau — chỉ những lượt đúng còn đang chặn câu),
+    // nên nhẹ hơn hẳn bản cũ vốn quét cả đời lịch sử. Vẫn để ở nhịp hai vì nó là
+    // câu đọc lớn nhất còn lại: chạy ngay lúc mở trang thì màn Tổng quan phải
+    // xếp hàng chờ theo.
     // Vì vậy chuông tải hai nhịp: nhịp đầu bỏ qua mục này (mọi việc khác hiện
     // ngay), nhịp sau mới tính khi trình duyệt rảnh — hoặc ngay khi PG bấm mở
     // chuông. Cờ dưới đây nhớ là đã sang nhịp hai chưa, để những lần vẽ lại sau
@@ -1314,21 +1315,30 @@
           // cho MỘT lần mở chuông — và mỗi tháng dùng thêm là nặng thêm một ít.
           // Đúng con số PG chụp được (199 lượt, hơn một phút).
           //
-          // ⚠️ VÌ SAO CẮT THEO NGÀY LÀ ĐÚNG chứ không phải chữa cháy: web KHÔNG
-          // vĩnh viễn loại một câu đã trả lời đúng. Lịch ôn vẫn hỏi lại câu cũ sau
-          // vài tuần (correctQDate chỉ tránh hỏi lại TRONG NGÀY). Nên "câu em đã
-          // dùng" vốn đã là một khái niệm GẦN ĐÂY. Câu em làm đúng từ nửa năm
-          // trước, nay gặp lại vẫn là bài mới với em.
-          // FOD_NGAY = 150 ngày, đúng mốc chung cả web đang dùng.
+          // ⚠️ MỐC PHẢI LÀ mocTaiDungCau(cfg) — ĐÚNG MỘT LUẬT VỚI BÀI TẬP CỦA EM.
+          //
+          // Luật của web: câu vừa trả lời đúng thì tạm không hỏi lại, quá
+          // reuse_correct_after_days ngày là dùng lại được (xem mocTaiDungCau và
+          // buildReviewItems trong engine3.js). Nên "câu đã dùng hết" chỉ có nghĩa
+          // là "có lượt đúng SAU mốc ấy".
+          //
+          // Bản trước chỗ này đọc MỌI lượt đúng từ ngày đầu tiên, tức là coi một
+          // câu em làm đúng nửa năm trước là mất hẳn. Chuông báo em hết câu trong
+          // khi em mở bài ra vẫn có câu để làm — hai màn hình nói hai điều khác
+          // nhau về cùng một từ. (Bản vá 03/09 của tôi cắt theo 150 ngày cũng
+          // vẫn sai luật, chỉ là sai ít hơn.)
+          //
+          // Dùng .gt chứ không .gte: bài tập coi câu đúng ĐÚNG BẰNG mốc là dùng
+          // lại được (done <= cutoff), nên chuông cũng phải để nó ra ngoài.
           // ⚠️ VÀ CHỈ ĐỌC BA DẠNG BÀI CÓ THỂ KHỚP. Phép trừ bên dưới chỉ tra hai
           // khoá "cloze_mc" và "cloze_type" (xem correctSet · normAttemptKind, mà
           // normAttemptKind chỉ đổi synonym_mc → cloze_mc). Mọi dạng khác — và cả
           // dòng cũ có exercise_kind rỗng — được tải về rồi KHÔNG BAO GIỜ khớp với
           // khoá nào. Bỏ chúng ở máy chủ cho ra kết quả Y HỆT, chỉ là không phải
           // kéo về nữa. Đây là phép cắt AN TOÀN TUYỆT ĐỐI, không đánh đổi gì.
-          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY))).in("exercise_kind", ["cloze_mc", "cloze_type", "synonym_mc"]).order("id"), QCACHE_TTL, "id")
+          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).gt("answered_at", mocTaiDungCau(cfg)).in("exercise_kind", ["cloze_mc", "cloze_type", "synonym_mc"]).order("id"), QCACHE_TTL, "id")
           : Promise.resolve(null),
-        // ⚠️ MÃ TỪNG CÂU chỉ cần ở NHỊP HAI. Mục "em hết câu mới" phải trừ ra đúng
+        // ⚠️ MÃ TỪNG CÂU chỉ cần ở NHỊP HAI. Mục "em tạm hết câu mới" phải trừ ra đúng
         // những câu em ĐÃ trả lời đúng, nên nó cần mã từng câu chứ không phải số
         // đếm. Nhịp một không tính mục đó, nên không đọc.
         _kemHetCau
@@ -1589,13 +1599,19 @@
         if (b.out.length) {
           const setId = wName[b.out[0]]?.set_id;
           push(2, "⚠️", "noq|" + sid, b.out.length,
-            `<b>${esc(stn(sid))}</b> đã <b>hết câu mới</b> cho ${b.out.length} từ (${names(b.out)}) — bộ ${esc(sn(setId))}.`,
+            // ⚠️ NÓI ĐÚNG LUẬT. Không phải "hết câu vĩnh viễn": các câu còn lại em
+            // vừa làm đúng trong reuse_correct_after_days ngày qua nên tạm chưa
+            // được hỏi lại; qua mốc ấy là chúng tự dùng lại được. Nhãn cũ ("đã hết
+            // câu mới") làm PG tưởng phải soạn thêm câu ngay, trong khi chỉ cần đợi.
+            `<b>${esc(stn(sid))}</b> <b>tạm hết câu mới</b> cho ${b.out.length} từ (${names(b.out)}) — bộ ${esc(sn(setId))}. `
+            + `<span class="muted">Các câu còn lại em vừa làm đúng, phải qua ${cfg.reuse_correct_after_days} ngày mới hỏi lại được.</span>`,
             { t: "bank", setId, studentId: sid }, "Bổ sung câu cho bộ này");
         }
         if (b.low.length) {
           const setId = wName[b.low[0]]?.set_id;
           push(1, "🟡", "lowq|" + sid, b.low.length,
-            `<b>${esc(stn(sid))}</b> sắp hết câu cho ${b.low.length} từ (${names(b.low)}).`,
+            `<b>${esc(stn(sid))}</b> sắp hết câu cho ${b.low.length} từ (${names(b.low)}) `
+            + `<span class="muted">— tính theo câu đang dùng được lúc này.</span>`,
             { t: "bank", setId, studentId: sid }, "Bổ sung câu");
         }
       });
@@ -1896,7 +1912,7 @@
           return `<div class="ac-row ${isOut ? "lv1" : "lv0"}">
             <span class="ac-ico">${isOut ? "⚠️" : "📝"}</span>
             <span class="ac-main"><b>${esc(x.title)}</b>
-              <span class="muted">${isOut ? `học sinh đã dùng hết câu cho ${x.n} lượt từ` : `${x.n} từ chưa có câu nào trong kho`}</span></span>
+              <span class="muted">${isOut ? `học sinh tạm hết câu dùng được cho ${x.n} lượt từ` : `${x.n} từ chưa có câu nào trong kho`}</span></span>
             <span class="ac-act">
               <button class="btn-sm" style="margin:0" onclick="gotoBankAdd('${x.setId}','')">➕ Bổ sung câu</button>
               <button class="btn-sm btn-ghost" style="margin:0" onclick="openSetDetail('${x.setId}')">📚 Mở bộ</button>

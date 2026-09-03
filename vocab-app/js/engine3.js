@@ -3003,7 +3003,12 @@ async function docLichSuOn(studentId, ids) {
   //   _todayAttempts → đúng hôm nay
   // Không có mốc thì câu này kéo về cả đời lịch sử của từng từ và nặng dần mãi —
   // đúng loại lỗi làm web chậm dần mà PG bắt được 03/09/2026.
-  const mocNgay = dauNgayVN(addDaysStr(-FOD_NGAY));
+  // ⚠️ Cửa sổ phải phủ CẢ HAI nhu cầu: mức nhớ cần FOD_NGAY, còn correctQDate cần
+  // đủ reuse_correct_after_days (PG chỉnh được con số này ở trang Cài đặt — đặt
+  // 200 ngày thì cửa sổ 150 sẽ cắt mất, và em bị hỏi lại đúng câu vừa làm đúng).
+  const cfgLS = await loadConfig();
+  const soNgay = Math.max(FOD_NGAY, Number(cfgLS?.reuse_correct_after_days) || 0);
+  const mocNgay = dauNgayVN(addDaysStr(-soNgay));
   const doc = () => docTheoLo(ids, lo => sb.from("question_attempts")
       .select(cot()).eq("student_id", studentId).in("word_id", lo)
       .gte("answered_at", mocNgay)
@@ -3278,15 +3283,29 @@ async function loadReviewBundle(student) {
   // lấy từ nghĩa của các từ KHÁC; nếu chỉ nạp đúng từ đến hạn thì một em chỉ còn
   // 2 từ phải ôn sẽ không dựng nổi câu nào. Ưu tiên từ CÙNG BỘ với bài đang ôn —
   // nhiễu cùng chủ đề thì bài khó đúng cách, chứ không phải khó vì lạc đề.
-  // BỘ NÀO CẦN NỘI DUNG: bộ có từ đến hạn, cộng bộ ĐƯỢC GIAO (em sắp học tới).
-  // ⚠️ KHÔNG lấy bộ công khai của cả trường — đó chính là chỗ sai cũ.
+  // ============================================================
+  // BỘ NÀO CẦN NỘI DUNG: CHỈ BỘ CÓ TỪ THẬT SỰ VÀO BÀI HÔM NAY
+  // ============================================================
+  // ⚠️ ĐÃ THU HẸP HAI LẦN, đừng nới ra lần nữa:
+  //   bản 1  mọi bộ em NHÌN THẤY (gồm cả kho công khai của trường) → PG soạn thêm
+  //          một bộ là trang của mọi em chậm đi.
+  //   bản 2  bộ có từ đến hạn CỘNG mọi bộ TỪNG ĐƯỢC GIAO → vẫn sai: một lớp học
+  //          lâu năm có hàng chục bộ đã hoàn thành từ mấy tháng trước, và trang
+  //          chủ vẫn kéo nghĩa + ví dụ + đồng nghĩa của tất cả chúng mỗi lần mở.
+  //   bản 3  (đang chạy) CHỈ bộ có từ thật sự vào bài ôn hôm nay.
+  //
+  // Bộ được giao mà hôm nay chưa tới hạn thì KHÔNG cần nội dung ở đây: em mở bộ
+  // ấy ra thì loadSetBundle nạp đúng lúc, đúng bộ. Còn bộ giao QUÁ HẠN thì từ của
+  // nó đã nằm sẵn trong dueList (khối "BỘ ĐƯỢC GIAO ĐÃ QUÁ HẠN" ngay phía trên
+  // đẩy chúng vào), nên nó vẫn tự có mặt trong danh sách này.
   const boCanND = new Set(dueList.map(w => w.set_id).filter(Boolean));
-  // _via: "personal" | "class" = bộ ĐƯỢC GIAO · "public" = bộ công khai của trường.
-  // Chỉ bộ được giao mới cần sẵn nội dung; bộ công khai đợi em mở ra mới nạp.
-  sets.forEach(s => { if (s._via === "personal" || s._via === "class") boCanND.add(s.id); });
-  // Chưa có bộ nào (em chưa học gì) thì vẫn cần một nhúm từ làm phương án nhiễu,
-  // nếu không câu trắc nghiệm đầu tiên của em dựng không nổi.
-  if (!boCanND.size) (setIds || []).slice(0, 3).forEach(id => boCanND.add(id));
+  // Chưa có từ nào đến hạn thì vẫn cần một nhúm từ làm PHƯƠNG ÁN NHIỄU, nếu không
+  // câu trắc nghiệm đầu tiên của em dựng không nổi. Ưu tiên bộ ĐƯỢC GIAO (đúng
+  // chủ đề em đang học) rồi mới tới bộ khác; lấy nhiều nhất 2 bộ.
+  if (!boCanND.size) {
+    const uu = sets.filter(s => s._via === "personal" || s._via === "class");
+    (uu.length ? uu : sets).slice(0, 2).forEach(s => boCanND.add(s.id));
+  }
   // ⚠️ STRICT y như câu cũ: thiếu nghĩa là từ dựng không nổi câu nào và em bị báo
   // "thầy/cô chưa soạn nội dung" cho từ vốn có nội dung đầy đủ.
   const noiDung = await docTuDayDu([...boCanND], "Không tải được nội dung từ để dựng buổi ôn");
@@ -3476,6 +3495,26 @@ async function napCauHoiChoTu(words) {
   return words;
 }
 
+// ============================================================
+// MỘT MỐC DUY NHẤT CHO "CÂU NÀY CÒN DÙNG ĐƯỢC KHÔNG"  (PG chốt 03/09/2026)
+// ============================================================
+// Luật của web: một câu em vừa trả lời ĐÚNG thì tạm thời không hỏi lại; quá
+// reuse_correct_after_days ngày (mặc định 7) là được dùng lại. Nói cách khác:
+//
+//     câu KHÔNG dùng được  ⇔  có lượt đúng SAU mốc này
+//
+// ⚠️ VÌ SAO PHẢI LÀ MỘT HÀM CHUNG. Chuông thầy/cô ("em hết câu mới cho N từ")
+// và bài tập của học sinh trả lời CÙNG một câu hỏi, nhưng trước đây mỗi bên tự
+// tính một kiểu: bài tập theo đúng mốc này, còn chuông thì coi MỌI lượt đúng từ
+// trước tới nay là "đã dùng". Nên chuông báo em hết câu trong khi em mở bài ra
+// vẫn có câu để làm — hai màn hình nói hai điều về cùng một từ.
+// (Bản 03/09/2026 tôi từng cắt chuông theo 150 ngày cho nhẹ; con số ấy không
+//  dựa trên luật nào cả. Mốc đúng là mốc này, và nó còn hẹp hơn nhiều.)
+function mocTaiDungCau(cfg) {
+  const ngay = Number(cfg && cfg.reuse_correct_after_days);
+  return new Date(Date.now() - (Number.isFinite(ngay) ? ngay : 7) * 864e5).toISOString();
+}
+
 // Mặc định MỖI TỪ 1 CÂU (từ cần luyện kỹ thì 2), dạng đa dạng, KHÔNG dùng nối từ.
 // Nguồn câu: kho chưa-đúng → tự sinh → tái dùng câu đúng cũ (>= reuse_correct_after_days).
 // Từ này có cần LUYỆN KỸ hơn không?
@@ -3499,7 +3538,7 @@ function needsExtraDrill(w, cfg) {
 function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
   const cap = maxItems ?? (needsExtraDrill(w, cfg) ? 2 : 1);
   const usedQ = new Set(), items = [];
-  const cutoff = new Date(Date.now() - cfg.reuse_correct_after_days * 864e5).toISOString();
+  const cutoff = mocTaiDungCau(cfg);
   const bankGen = (k, reuse) => () => {
     const done = (correctQDate && correctQDate[k]) || {};
     let qs = (w.questions || []).filter(q => q.is_active && qKind(q) === bankKindFor(k) && !usedQ.has(q.id) &&
