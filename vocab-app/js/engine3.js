@@ -2986,8 +2986,17 @@ function canhBaoAnhMucOn() { return _canhBaoAnhMucOn; }
 async function docLichSuOn(studentId, ids) {
   const cot = () => "word_id,question_id,exercise_kind,result,answered_at,is_first_of_day"
                   + (_coCotSenseId !== false ? ",sense_id" : "");
+  // ⚠️ CÓ MỐC NGÀY. Bốn thứ hàm này cung cấp đều CHỈ nhìn phần GẦN ĐÂY:
+  //   _fodResults  → mức nhớ, chỉ lấy 5 lượt gần nhất
+  //   _senseSeen   → xoay vòng nghĩa, chỉ nhìn nghĩa vừa hỏi
+  //   correctQDate → tránh hỏi lại câu vừa đúng
+  //   _todayAttempts → đúng hôm nay
+  // Không có mốc thì câu này kéo về cả đời lịch sử của từng từ và nặng dần mãi —
+  // đúng loại lỗi làm web chậm dần mà PG bắt được 03/09/2026.
+  const mocNgay = dauNgayVN(addDaysStr(-FOD_NGAY));
   const doc = () => docTheoLo(ids, lo => sb.from("question_attempts")
       .select(cot()).eq("student_id", studentId).in("word_id", lo)
+      .gte("answered_at", mocNgay)
       .order("answered_at", { ascending: false }).order("id"),
       "Không tải được lịch sử làm bài để dựng buổi ôn");
   try {
@@ -4896,8 +4905,21 @@ async function getSetStats(studentId, setIds) {
     // srs_states của cùng một em HAI LẦN, chỉ khác danh sách cột — hai lượt đi
     // mạng và hai lần tải cùng một thứ. `*` đã bao trọn cotSrs().
     docSrsCuaEm(studentId),
+    // ⚠️ PHẢI CÓ GIỚI HẠN NGÀY. Bản cũ đọc MỌI lượt đầu ngày em từng làm, từ ngày
+    // đầu tiên tới giờ — càng học lâu càng nặng, mỗi tháng thêm một ít mà không
+    // lần sửa nào gây ra. Đúng loại bệnh "web chậm dần" PG bắt được 03/09/2026.
+    //
+    // 150 ngày (FOD_NGAY) là mốc đã có sẵn và đã có lý do: công thức mức nhớ chỉ
+    // nhìn 5 lượt GẦN NHẤT của mỗi từ, mà khoảng ôn dài nhất chỉ ~30 ngày — xem
+    // chú thích ở docFodChoMucNho, đường của trang thầy/cô vốn đã dùng đúng mốc này.
+    // Chỗ này bị bỏ quên, nên hai trang đọc cùng một thứ bằng hai luật khác nhau.
+    //
+    // ⚠️ ĐÁNH ĐỔI, nói thẳng: ô "học xong bộ ngày nào" (doneOn) của một bộ em đã
+    // học xong CÁCH ĐÂY HƠN 150 NGÀY sẽ để trống thay vì hiện ngày. Sai về phía
+    // AN TOÀN (không biết thì không nói), và hạn nộp thì bao giờ cũng gần đây.
     fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
+      .gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
       .order("answered_at", { ascending: false }).order("id"))
   ]);
   const srs = (srsAll || []).filter(s => wordSet[s.word_id]);
@@ -4980,7 +5002,9 @@ async function loadMyProgress(student) {
     docTheoLo(setIds, lo => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
       .in("set_id", lo).order("term").order("id"),
       "Không tải được danh sách từ"),
-    fetchAllStrict(() => sb.from("srs_states").select("*").eq("student_id", student.id).order("id")),
+    // ⚠️ DÙNG CHUNG một lượt đọc với trang chủ (docSrsCuaEm) — em bấm sang Tiến độ
+    // ngay sau khi mở trang thì không phải tải lại bảng ấy lần nữa.
+    docSrsCuaEm(student.id),
     // Loại lượt chơi game: trả lời vội khi chạy đua không phản ánh đúng mức nhớ,
     // tính vào đây sẽ làm tụt oan tỷ lệ đúng và mức thuộc của từ.
     // answered_at lấy thêm để tính nhịp học tuần này so với tuần trước

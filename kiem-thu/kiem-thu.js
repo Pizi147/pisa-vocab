@@ -10539,6 +10539,51 @@ HARD.unref && HARD.unref();
   // Phép thử này KHÔNG soi chữ trong mã nguồn. Nó chạy thật hai lần: một lần với
   // kho từ nhỏ, một lần sau khi thêm một bộ công khai to mà em KHÔNG học, rồi đòi
   // hai lần phải đọc về NGANG NHAU. Cách duy nhất để lỗi này không quay lại.
+  check("mọi lượt đọc lịch sử trả lời của MỘT EM phải có GIỚI HẠN NGÀY", () => {
+    // ============================================================
+    // ĐÂY LÀ PHÉP THỬ CHỐNG "WEB CHẬM DẦN"  (PG chốt 03/09/2026)
+    // ============================================================
+    // ⚠️ Bảng question_attempts CHỈ CÓ TO LÊN. Một câu đọc không có mốc ngày thì
+    // hôm nay nhanh, tháng sau chậm hơn một chút, nửa năm sau thì hết chịu nổi —
+    // mà KHÔNG lần sửa code nào gây ra cả. PG mất cả tháng đi tìm đúng loại lỗi
+    // này, và câu hỏi "sao cứ sửa xong là chậm?" chính là từ đây mà ra.
+    //
+    // Luật: câu nào lọc theo MỘT em (`student_id`) và đọc nhiều dòng thì PHẢI có
+    // .gte("answered_at", …). Câu lọc theo session_id hay word_id cụ thể thì
+    // không cần — chúng vốn đã hẹp và không phình theo thời gian.
+    const nguon = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    // Những chỗ CỐ Ý không có mốc, kèm lý do — thêm vào đây phải kèm lý do thật.
+    const MIEN = [
+      // Tiến độ hiện tổng số lần em đã trả lời từng từ ("3/8") — cắt theo ngày là
+      // lặng lẽ đổi con số em đang nhìn. Chấp nhận, nhưng phải biết là nó có đó.
+      "word_id,result,is_first_of_day,answered_at",
+      // Ngày trả lời câu ĐẦU TIÊN — đúng một dòng (.limit(1)), không phình.
+      "answered_at",
+      // Chi tiết một BỘ: bảng từ hiện tổng số lần em đã trả lời từng từ. Cắt theo
+      // ngày là lặng lẽ đổi con số em đang nhìn, nên để nguyên — nhưng nó CÓ phình
+      // theo thời gian, và nằm đây để lần sau ai đọc cũng biết là biết trước.
+      "word_id,question_id,exercise_kind,result,is_first_of_day,answered_at",
+      ""
+    ];
+    const loi = [];
+    const re = /sb\.from\("question_attempts"\)\s*\n?\s*\.select\(([\s\S]{0,200}?)\)([\s\S]{0,320}?)(?=\n\s*(?:\/\/|\}|\)|const|let|fetchAll|docTheoLo|return))/g;
+    let m;
+    while ((m = re.exec(nguon))) {
+      const cot = (m[1].match(/"([^"]*)"/) || [, ""])[1];
+      const than = m[0];
+      if (!/\.eq\("student_id"/.test(than)) continue;   // không phải đọc theo một em
+      if (/\.limit\(/.test(than) || /maybeSingle|\.single\(/.test(than)) continue;
+      if (/\.eq\("session_id"|\.in\("session_id"/.test(than)) continue;
+      if (/\.gte\("answered_at"|\.lt\("answered_at"/.test(than)) continue;
+      if (MIEN.includes(cot)) continue;
+      loi.push(cot.slice(0, 60));
+    }
+    return loi.length
+      ? "đọc cả đời lịch sử trả lời, không có mốc ngày: " + loi.join(" · ")
+        + " — câu này sẽ nặng dần mãi mãi"
+      : true;
+  });
+
   await check("thêm bộ CÔNG KHAI vào kho KHÔNG được làm trang của em nặng thêm", async () => {
     const moc = { s: DB.vocab_sets.length, w: DB.vocab_words.length,
                   d: DB.word_senses.length, y: DB.word_synonyms.length,
