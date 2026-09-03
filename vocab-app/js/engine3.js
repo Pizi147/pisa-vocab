@@ -560,32 +560,57 @@ function laNgayCoHoc(soCau, datChuoi, ngayRanhDuTu) {
 // cột đó đổi mỗi lần em trả lời). PG chốt 02/09/2026 dùng ngày trả lời đầu tiên —
 // gần đúng tuyệt đối trong thực tế vì từ lên bậc 1 CHÍNH LÀ nhờ em trả lời nó.
 //
-// ⚠️ CHƯA BIẾT NGÀY ĐẦU (đọc hụt, hoặc em chưa trả lời câu nào) thì coi như NGÀY 1
-// và cho qua. Chặn oan một em vì mạng chập chờn là mất chuỗi thật của em.
+// ⚠️ HAI THỨ KHÁC HẲN NHAU, ĐỪNG GỘP (PG chốt 02/09/2026, bản 5):
+//   • null  = ĐỌC HỤT, web chưa biết → coi như ngày 1 và CHO QUA. Chặn oan một em
+//             vì mạng chập chờn là lấy mất chuỗi thật của em.
+//   • false = em CHƯA TỪNG trả lời câu nào → KHÔNG cho qua. Không có ngày 1 thì
+//             không có gì để mở chuỗi; ngày rảnh chỉ được GIỮ chuỗi đã có.
+// Bản 4 gộp cả hai vào null nên mở web mỗi ngày mà không làm câu nào vẫn lên chuỗi.
 const MOC_TU_DANG_HOC = 20;       // từ ngày 8 trở đi
 const MOC_TU_ONBOARDING = 15;     // ngày 2-7
 const NGAY_ONBOARDING = 7;
 function duDieuKienChuoi(soTuDangHoc, ngayDauTien, homNay) {
   const n = soTuDangHoc || 0;
+  if (ngayDauTien === false) return false;             // chưa từng trả lời câu nào
   if (!ngayDauTien) return true;                       // chưa biết → ngày 1
   const thu = daysBetweenStr(ngayDauTien, homNay || todayStr()) + 1;
   if (!(thu > 1)) return true;                         // ngày 1 (hoặc ngày lệch âm)
   return n >= (thu <= NGAY_ONBOARDING ? MOC_TU_ONBOARDING : MOC_TU_DANG_HOC);
 }
-// Đếm từ ĐANG HỌC (bậc 1 trở lên, chưa cho nghỉ) trong một danh sách từ đã có _srs.
+// ============================================================
+// "TỪ ĐANG HỌC" — MỘT ĐỊNH NGHĨA DUY NHẤT  (PG chốt 02/09/2026, bản 5)
+// ============================================================
+// Bậc 1 trở lên, TRỪ hai loại:
+//   • từ PG ĐÃ DUYỆT cho nghỉ (laDaRetire) — em không phải học nữa,
+//   • từ đã VƯỢT kiểm tra cuối bậc 5 (daHoanTatBac5) — học xong hẳn rồi.
+// Từ đang CHỜ PG DUYỆT thì VẪN TÍNH: em vẫn đang học nó, chỉ là có một lời xin
+// đang chờ. laDaRetire() đã lo đúng chỗ này (nó đòi is_retired mà KHÔNG self_retired).
+//
+// ⚠️ NHẬN CẢ HAI HÌNH DẠNG. Có chỗ cầm danh sách TỪ (mỗi từ có ._srs), có chỗ chỉ
+// cầm danh sách DÒNG srs_states. Trước đây hàm chỉ đọc được hình dạng thứ nhất, mà
+// chỗ gọi ở trang học sinh lại đưa vào bk.all — danh sách từ KHÔNG mang _srs. Không
+// nổ lỗi gì cả, chỉ lặng lẽ trả về 0, nên mọi em đều bị coi là "0 từ đang học" và
+// không ai nhận được chuỗi. Nhận cả hai hình dạng thì không tái diễn được nữa.
+function laTuDangHoc(st) {
+  return (st?.stage || 0) >= 1 && !laDaRetire(st) && !daHoanTatBac5(st);
+}
 function demTuDangHoc(ds) {
-  return (ds || []).filter(w => (w?._srs?.stage || 0) >= 1 && !laDaRetire(w?._srs)).length;
+  return (ds || []).filter(x => laTuDangHoc(x?._srs || (x?.word_id ? x : null))).length;
 }
 // Ngày em trả lời câu ĐẦU TIÊN. Một lượt đọc rất nhỏ (đúng 1 dòng), nhớ lại trong
 // phiên nên mỗi lần mở web nhiều lắm hỏi một lần.
-// ⚠️ Đọc hụt thì trả null = "chưa biết", và duDieuKienChuoi sẽ cho qua. Không được
-// ném lỗi lên: mất chuỗi vì một lượt đọc phụ là đúng thứ phải tránh.
+// ⚠️ BA GIÁ TRỊ TRẢ VỀ, KHÔNG PHẢI HAI:
+//   "2026-08-01" — ngày trả lời đầu tiên.
+//   null         — ĐỌC HỤT, chưa biết. duDieuKienChuoi cho qua (không phạt vì mạng).
+//   false        — kho trả lời rõ ràng: em CHƯA CÓ lượt nào. duDieuKienChuoi chặn.
+// Không được ném lỗi lên: mất chuỗi vì một lượt đọc phụ là đúng thứ phải tránh.
 async function ngayHocDauTien(studentId) {
   if (!studentId) return null;
   return nhoTam("ngaydau:" + studentId, async () => {
     const { data, error } = await sb.from("question_attempts").select("answered_at")
       .eq("student_id", studentId).order("answered_at", { ascending: true }).limit(1);
-    if (error || !data || !data.length) return null;
+    if (error) return null;                     // đọc hụt — chưa biết
+    if (!data || !data.length) return false;    // kho nói rõ: chưa có lượt nào
     return localDateStr(new Date(data[0].answered_at));
   }, 60 * 60 * 1000);
 }
@@ -2504,6 +2529,45 @@ function docLuotAdmin() {
   // Khoá đệm giữ tên "att:30" như cũ để đường lui dùng lại đúng bản đã có.
   return docLuotTheoNgay("att:30", dauNgayVN(addDaysStr(-(ADMIN_NGAY_LUOT - 1))));
 }
+// ============================================================
+// DẤU NGÀY CỦA CẢ TRƯỜNG — ĐÚNG MỘT LƯỢT ĐỌC CHUNG  (PG chốt 02/09/2026)
+// ============================================================
+// Vì sao phải có: "Có học" là MỘT luật ba đường vào (xem laNgayCoHoc) — đủ 10 câu,
+// hoặc xong hết phần ôn bắt buộc, hoặc ngày rảnh hợp lệ. Trang của em biết cả ba;
+// trang thầy/cô trước đây chỉ biết đường thứ nhất, vì hai đường kia nằm ở bảng
+// study_sessions mà trang thầy/cô không đọc. Thành ra cùng một em, cùng một ngày,
+// trang em ghi "có học" còn Tổng quan ghi "im ắng" — PG bắt đúng chỗ này.
+//
+// ⚠️ MỘT LƯỢT CHO CẢ TRƯỜNG, KHÔNG PHẢI MỖI EM MỘT LƯỢT. Hỏi riêng từng em là 32
+// em × 2 loại dấu = 64 lượt đi mạng cho một lần mở trang — đúng thứ vừa mất cả
+// tuần để dẹp. Bảng này mỗi em mỗi ngày nhiều lắm 2 dòng, cả trường 30 ngày cũng
+// chỉ cỡ hai nghìn dòng, nhẹ hơn hẳn bảng câu trả lời.
+//
+// ⚠️ GỘP LUÔN CẢ 'visit' LẪN 'flow' VÀO MỘT CÂU. Báo cáo tuần vốn đã đọc riêng
+// 'visit' rồi; nay nó dùng chung hàm này nên KHÔNG phát sinh lượt đọc mới — chỉ là
+// cùng một câu hỏi rộng ra một chút.
+//
+// Trả về: { visit: {mã em: Set ngày}, flow: {mã em: Set ngày} }
+const DAU_NGAY_KEY = "dauNgay:30";
+function docDauNgayAdmin() {
+  return cachedFetchAll(DAU_NGAY_KEY, () => sb.from("study_sessions")
+    // ⚠️ PHẢI LẤY CẢ "id": lối lật trang bằng mốc dùng chính cột ấy làm mốc, thiếu
+    // nó là fetchAllStrict dừng giữa chừng và ném "Thiếu cột id". Mà bảng này CÓ
+    // vượt 1000 dòng thật: 32 em × 31 ngày × 2 loại dấu ≈ 2.000 dòng.
+    .select("id,student_id,session_date,kind")
+    .in("kind", ["visit", "flow"])
+    .gte("session_date", addDaysStr(-ADMIN_NGAY_LUOT)).order("id"), QCACHE_TTL, "id")
+    .then(rows => {
+      const ra = { visit: {}, flow: {} };
+      (rows || []).forEach(r => {
+        const kho = ra[r.kind];
+        if (!kho || !r.student_id) return;
+        (kho[r.student_id] = kho[r.student_id] || new Set())
+          .add(String(r.session_date).slice(0, 10));
+      });
+      return ra;
+    });
+}
 // Dựng lại mảng kết quả đúng/sai mà memoryPercentV3 chờ nhận, từ hai con số d/t.
 // ⚠️ Công thức chỉ dùng TỈ LỆ đúng trên tổng (xem memoryPercentV3), nên mảng
 // "d cái đúng rồi (t-d) cái sai" cho ra đúng con số như mảng thật.
@@ -2942,7 +3006,7 @@ async function loadReviewBundle(student) {
   _canhBaoEpLich = null;      // mỗi lần tải lại là một lần đánh giá mới
   const sets = await getVisibleSets(student);
   const setIds = sets.map(s => s.id);
-  if (!setIds.length) return { due: [], all: [], correctQDate: {} };
+  if (!setIds.length) return { due: [], all: [], correctQDate: {}, soTuDangHoc: 0, daTungTraLoi: false };
   const today = todayStr();
   const [words, srs] = await Promise.all([
     // ⚠️ KHÔNG kéo theo questions(*) ở đây. Trang chủ chỉ cần từ + nghĩa + đồng
@@ -3135,7 +3199,20 @@ async function loadReviewBundle(student) {
   // ⚠️ KHÔNG có _todayAttempts / _fodResults / _senseSeen ở đây nữa — xem
   // napLichSuChoTuOn ngay dưới. Chúng được gắn SAU khi đã cắt theo trần 50 từ.
   const due = dueList.map(w => ({ ...w, _srs: srsMap[w.id], _mark: markSet.has(w.id) || null }));
-  return { due, all };
+  // ============================================================
+  // SỐ TỪ ĐANG HỌC — TÍNH Ở ĐÂY, KHÔNG ĐỂ CHỖ KHÁC TỰ ĐẾM
+  // ============================================================
+  // ⚠️ KHÔNG TỐN THÊM LƯỢT MẠNG NÀO: `srs` là toàn bộ dòng srs_states của em, vừa
+  // đọc xong ở ngay trên. Trước đây trang học sinh tự đếm bằng demTuDangHoc(bk.all)
+  // — mà `all` là danh sách TỪ, không mang _srs — nên luôn ra 0 và không em nào
+  // nhận được chuỗi. Tính một lần ở đúng chỗ có dữ liệu thật thì hết đường sai.
+  //
+  // daTungTraLoi — em đã từng trả lời câu nào chưa. Cũng đọc ra từ đúng mảng ấy:
+  // last_result_date chỉ được ghi khi em trả lời. Dùng để chặn "ngày rảnh mở chuỗi
+  // cho em chưa học bao giờ" (PG chốt 02/09/2026).
+  return { due, all,
+           soTuDangHoc: demTuDangHoc(srs || []),
+           daTungTraLoi: (srs || []).some(x => !!x.last_result_date) };
 }
 
 // ============================================================
@@ -3501,6 +3578,7 @@ async function loadDueBuckets(student) {
   withOv.forEach(w => { if (fixed[w.id] && !daCo.has(w.id)) { canLichSu.push(w); daCo.add(w.id); } });
   const ls = await napLichSuChoTuOn(student, canLichSu);
   const bk = { all: b.all, correctQDate: ls.correctQDate, allDue: withOv,
+           soTuDangHoc: b.soTuDangHoc || 0, daTungTraLoi: !!b.daTungTraLoi,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
@@ -4619,7 +4697,14 @@ async function getStudentActivity(studentId, nDays = 91) {
   // Ngày rảnh đứng ngang hàng với ngày có làm bài khi tính CHUỖI — đó là cả điểm
   // của nó. Nhưng KHÔNG cộng vào byDay: biểu đồ vẫn phải cho thấy hôm đó em không
   // làm câu nào, chỉ là không bị coi là nghỉ.
-  ngayRanh.forEach(d => days.add(d));
+  //
+  // ⚠️ NGÀY RẢNH CHỈ GIỮ CHUỖI, KHÔNG MỞ CHUỖI  (PG chốt 02/09/2026).
+  // Em chưa từng làm bài mà ngày nào cũng mở web thì ngày nào cũng là ngày rảnh —
+  // bản cũ cho em ấy chuỗi 30 ngày mà chưa học một chữ nào. Phải có ÍT NHẤT MỘT
+  // ngày học thật (có làm bài, hoặc có dấu xong-flow) thì ngày rảnh mới được cộng.
+  // ⚠️ Dấu xong-flow đọc từ 2000-01-01 nên nó biết cả quá khứ xa, không chỉ 91 ngày.
+  const tungHocThat = days.size > 0 || ngayFlow.size > 0;
+  if (tungHocThat) ngayRanh.forEach(d => days.add(d));
   ngayFlow.forEach(d => days.add(d));
 
   // ⚠️ LUẬT CHUỖI ĐỔI TỪ NGÀY NGAY_DOI_LUAT_CHUOI, KHÔNG TÍNH LẠI QUÁ KHỨ.
@@ -5143,7 +5228,10 @@ function wordsMatch(marked, term, pos) {
 // BIỂU ĐỒ SVG đơn giản (không cần thư viện ngoài)
 // ============================================================
 // Chuỗi hoạt động N ngày gần nhất: trả về {days:[YYYY-MM-DD], count:[], acc:[0..1|null]}
-async function activitySeries(studentIds, nDays) {
+// tuDangHocTheoEm — { mã em: số từ đang học }. Chỉ cần khi xem CẢ LỚP, để đường
+// vào thứ ba của laNgayCoHoc (ngày rảnh hợp lệ) xét được ngưỡng 20 từ cho TỪNG em.
+// Trang thầy/cô đã có sẵn con số ấy (pgStat[...].learned), không phải đọc thêm gì.
+async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
   const days = [];
   for (let i = nDays - 1; i >= 0; i--) days.push(addDaysStr(-i));
   const since = dauNgayVN(days[0]);
@@ -5162,13 +5250,17 @@ async function activitySeries(studentIds, nDays) {
   // ⚠️ NHƯNG CHỈ CHO TRANG THẦY/CÔ. Bản gom sẵn chứa số liệu của MỌI em; trang của
   // học sinh (mountActivity("pg-chart", student.id)) truyền vào MỘT mã em, và ở đó
   // ta vẫn hỏi đúng phần của em ấy — không kéo số liệu cả trường về máy em.
-  let kqD, theoNgay = null;
+  let kqD, theoNgay = null, dauLop = null;
   if (Array.isArray(studentIds)) {
     const cua = new Set(studentIds.map(String));
     // Cùng MỘT lượt đọc với các ô số của trang (docLuotAdmin). Biểu đồ chỉ vẽ
     // nDays ngày cuối nên phần thừa được bỏ ngay ở vòng đếm bên dưới.
-    const gom = await docLuotAdmin();
+    // ⚠️ Dấu ngày (visit + flow) của CẢ TRƯỜNG cũng đúng MỘT lượt đọc chung
+    // (docDauNgayAdmin) — xem chú thích dài ở hàm đó. Trước đây trang thầy/cô
+    // không đọc dấu này, nên "Có học" ở đây chỉ biết một trong ba đường vào.
+    const [gom, dau] = await Promise.all([docLuotAdmin(), docDauNgayAdmin()]);
     theoNgay = (gom || []).filter(r => cua.has(String(r.student_id)));
+    dauLop = dau;
     // ⚠️ complete: true ở đây KHÔNG phải là nới lỏng lưới "đọc hụt phải nói ra".
     // docLuotAdmin NÉM LỖI khi đọc không đủ (cachedFetchAll → fetchAllStrict, và
     // đường hàm tóm tắt cũng ném), nên tới được dòng này nghĩa là đã đọc đủ. Lỗi
@@ -5223,13 +5315,23 @@ async function activitySeries(studentIds, nDays) {
   const duBaNguon = kqD.complete
     && ranhSet.duDuLieu !== false
     && (!flowSet || flowSet.duDuLieu !== false);
-  // Số em CÓ HỌC trong kỳ: mỗi em phải TỰ đủ mốc 10 câu ở ít nhất một ngày.
-  // ⚠️ Ở đây KHÔNG xét được hai ngoại lệ của laNgayCoHoc (đạt chuỗi · ngày rảnh):
-  // xem cả lớp thì web cố ý không đọc dấu chuỗi và dấu ngày rảnh của từng em (mỗi
-  // em một kiểu, mà đọc cho 32 em là 64 lượt mạng). Nên con số này ĐẾM HỤT chứ
-  // không đếm thừa — sai về phía an toàn, đúng nguyên tắc của ô này.
+  // ============================================================
+  // "EM CÓ HỌC" — ĐÚNG BA ĐƯỜNG VÀO, GIỐNG HỆT TRANG CỦA EM
+  // ============================================================
+  // ⚠️ Bản cũ ở đây chỉ biết đường thứ nhất (đủ 10 câu) và tự nhận là "đếm hụt cho
+  // an toàn". PG bắt đúng chỗ đó: cùng một em, cùng một ngày, trang em ghi "có
+  // học" mà Tổng quan ghi "im ắng" — hai màn hình nói hai điều trái nhau.
+  // Nay cả ba đường đều xét được, vì dấu visit/flow của cả trường đã nằm sẵn trong
+  // MỘT lượt đọc chung (docDauNgayAdmin). Cùng một hàm laNgayCoHoc với trang em.
   const emCoHocKy = theoEm
-    ? Object.values(theoEm).filter(ng => Object.values(ng).some(c => laNgayCoHoc(c))).length
+    ? studentIds.filter(id => {
+        const ng = theoEm[id] || {};
+        const flowEm = dauLop?.flow?.[id], ranhEm = dauLop?.visit?.[id];
+        const duTu = (tuDangHocTheoEm?.[id] || 0) >= MOC_TU_DANG_HOC;
+        return days.some(d => laNgayCoHoc(ng[d] || 0,
+                                          !!flowEm?.has(d),
+                                          duTu && !!ranhEm?.has(d) && !(ng[d] > 0)));
+      }).length
     : null;
   return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]),
            soEm: Array.isArray(studentIds) ? studentIds.length : 0, emCoHocKy,
@@ -5298,7 +5400,10 @@ async function drawActivity(elId, key) {
     return;
   }
   let ser;
-  try { ser = await activitySeries(st.ids, r.days); }
+  // ⚠️ Đưa CẢ bảng "số từ đang học của từng em" xuống. Không có nó thì đường vào
+  // thứ ba của laNgayCoHoc (ngày rảnh hợp lệ) không xét được ngưỡng 20 từ, và ô
+  // "Em có học" của lớp lại lệch với trang của em — đúng lỗi vừa sửa.
+  try { ser = await activitySeries(st.ids, r.days, st.opts.tuDangHocTheoEm || null); }
   catch (e) {
     if (_actState[elId] !== st) return;
     el.innerHTML = actPills(elId, key) + actEmpty("📡", "Chưa tải được biểu đồ — " + (e?.message || e));
@@ -5475,34 +5580,60 @@ function _tuanThu(ngay) {
   return Math.floor((t / 864e5 - 4) / 7);   // 01/01/1970 là thứ Năm → lùi 4 ngày
 }
 
+// ============================================================
+// ĐƯỜNG MƯỢT CÓ TÔ BÓNG + DẢI TRẠNG THÁI 4 MỨC  (PG chốt 02/09/2026, bản 4)
+// ============================================================
+// ⚠️ HÌNH DẠNG NÀY ĐÃ ĐỔI BỐN LẦN. Đọc hết đoạn này trước khi định đổi lần thứ năm.
+//
+//   bản 1  hai trục (cột "số câu" trái + đường "% đúng" phải) → SAI VỀ NGUYÊN TẮC:
+//          chỗ đường cắt cột không có nghĩa gì, mà mắt luôn đọc ra một mối liên hệ.
+//   bản 2  hai ô chồng nhau, đường cong mượt        → PG: "xấu điên, khó theo dõi".
+//   bản 3  cột + dải màu 3 mức                      → đọc được, nhưng PG muốn thấy
+//          NHỊP lên xuống của cả kỳ chứ không phải so từng cặp ngày.
+//   bản 4  (đang chạy) ĐƯỜNG MƯỢT CÓ TÔ BÓNG + dải trạng thái 4 mức có in % bên trong.
+//
+// ⚠️ VÌ SAO BẢN 4 KHÔNG LẶP LẠI LỖI CỦA BẢN 2. Bản 2 chỉ có mỗi đường cong trần:
+// không có mốc nào để bám, nên "hôm kia em làm bao nhiêu câu" phải đoán bằng mắt.
+// Bản này giữ nguyên ba thứ giúp đọc từng ngày — CHẤM tròn ở mỗi ngày, nhãn số ở
+// ngày cao nhất và hôm nay, và lưới ngang — nên vừa thấy nhịp cả kỳ vừa đọc được
+// từng ngày. Bỏ chấm đi là quay lại đúng bản PG đã bác.
+//
+// ⚠️ VẪN LÀ MỘT TRỤC DUY NHẤT (số câu). Dải trạng thái nằm NGOÀI khung vẽ, không
+// có thang riêng, nên không có chuyện "đường cắt cột" vô nghĩa của bản 1.
+//
+// ⚠️ MÀU CHỈ LÀ KÊNH PHỤ, CON SỐ MỚI LÀ CHÍNH. Đã đo bằng scripts/validate_palette.js:
+// bốn mức xanh–vàng–cam–đỏ nằm trên cùng một dải nóng nên người mù màu đỏ-lục
+// KHÔNG tách được cam với đỏ bằng màu (ΔE 11,6 — dưới mốc an toàn 15 của mắt
+// thường). Đó chính là lý do PG bắt IN % NGAY TRONG DẢI: con số là kênh đọc chính,
+// màu chỉ để liếc nhanh. Bỏ con số đi là biểu đồ mất nghĩa với một phần người xem.
 function chartSvg(series, opts = {}) {
-  const W = 880, H = 210, padL = 40, padR = 14, padT = 14, padB = 42;
+  const W = 880, H = 236, padL = 40, padR = 14, padT = 16, padB = 46;
   const n = series.days.length;
   const iw = W - padL - padR;
-  const CAO_DAI = 7, KHE_DAI = 5;          // dải "% đúng" dưới chân cột
+  const CAO_DAI = 17, KHE_DAI = 7;         // dải "% đúng" — to hẳn lên để in số vào trong
   const ih = H - padT - padB - CAO_DAI - KHE_DAI;
   const bw = iw / n;
   const maxC = Math.max(1, ...series.count);
   const step = _niceStep(maxC);
   const yMax = Math.max(step, Math.ceil(maxC / step) * step);
-  const x = i => padL + i * bw;
   const cx = i => padL + i * bw + bw / 2;
+  const x = i => padL + i * bw;
   const yC = v => padT + (1 - v / yMax) * ih;
-  const day = padT + ih;                    // đáy cột
+  const day = padT + ih;                    // đáy khung
   const yDai = day + KHE_DAI;               // mép trên dải % đúng
   const today = todayStr();
 
-  // ---- NỀN XEN KẼ TỪNG TUẦN ----
-  // Rất nhạt: chỉ đủ để mắt thấy ranh giới tuần, không đọc thành dữ liệu.
-  let nenTuan = "", i0 = 0;
-  for (let i = 1; i <= n; i++) {
-    if (i < n && _tuanThu(series.days[i]) === _tuanThu(series.days[i0])) continue;
-    if (_tuanThu(series.days[i0]) % 2 === 0)
-      nenTuan += `<rect class="ch-tuan" x="${x(i0)}" y="${padT}" width="${bw * (i - i0)}" height="${H - padT - padB}"></rect>`;
-    i0 = i;
+  // ---- VẠCH NGĂN TUẦN ----
+  // ⚠️ THAY CHO NỀN XEN KẼ (PG chốt 02/09/2026). Nền hai tông sáng/tối làm mắt đọc
+  // ra "hai loại tuần" — một thông tin không có thật. Một vạch dọc mảnh ở đúng chỗ
+  // sang tuần nói đúng điều cần nói và không tô màu vào dữ liệu.
+  let vachTuan = "";
+  for (let i = 1; i < n; i++) {
+    if (_tuanThu(series.days[i]) === _tuanThu(series.days[i - 1])) continue;
+    vachTuan += `<line class="ch-tuan" x1="${x(i)}" y1="${padT}" x2="${x(i)}" y2="${yDai + CAO_DAI}"></line>`;
   }
   const nenHomNay = series.days.map((d, i) => d !== today ? "" :
-    `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${H - padT - padB}"></rect>`).join("");
+    `<rect class="ch-today" x="${x(i)}" y="${padT}" width="${bw}" height="${day - padT}"></rect>`).join("");
 
   // ---- LƯỚI + NHÃN TRỤC (một trục duy nhất: số câu) ----
   let luoi = "";
@@ -5512,31 +5643,40 @@ function chartSvg(series, opts = {}) {
       + `<text class="ch-axis" x="${padL - 7}" y="${y + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
   }
 
-  // ---- CỘT: SỐ CÂU MỖI NGÀY ----
-  // ⚠️ CỘT, KHÔNG PHẢI ĐƯỜNG. Mỗi ngày là một con số RỜI; nối chúng bằng một
-  // đường cong là vẽ ra một "dòng chảy" không có thật, và mắt đọc độ dốc thành ý
-  // nghĩa. PG nói thẳng bản đường cong "xấu điên, khó theo dõi" (02/09/2026).
-  // Cột cao thấp cạnh nhau thì so hai ngày bất kỳ chỉ bằng một cái liếc.
-  const barW = n <= 10 ? 0.5 : 0.66, barX = (1 - barW) / 2;
-  const cot = series.count.map((c, i) => {
-    if (!c) return "";
-    const y = yC(c), h = Math.max(2, day - y);
-    return `<rect class="ch-cot${series.days[i] === today ? " nay" : ""}" x="${x(i) + bw * barX}" y="${y}"
-      width="${bw * barW}" height="${h}" rx="3"></rect>`;
-  }).join("");
+  // ---- ĐƯỜNG MƯỢT + TÔ BÓNG ----
+  const pts = series.count.map((c, i) => [cx(i), yC(c)]);
+  const duong = _duongMuot(pts, padT, day);
+  const nen = n > 1
+    ? `<path class="ch-nen" d="${duong} L ${pts[n - 1][0].toFixed(1)} ${day} L ${pts[0][0].toFixed(1)} ${day} Z"></path>`
+    : "";
+  const net = n > 1 ? `<path class="ch-net" d="${duong}"></path>` : "";
+  // Chấm ở TỪNG ngày — đây là thứ giữ cho đường cong vẫn đọc được theo ngày.
+  // Ngày không làm câu nào vẫn có chấm (nằm ở mức 0): im lặng bỏ chấm đi thì
+  // đường tụt xuống đáy mà không ai biết đó là một ngày thật hay chỗ đứt dữ liệu.
+  const cham = pts.map((pt, i) =>
+    `<circle class="ch-cham${series.days[i] === today ? " nay" : ""}${series.count[i] ? "" : " khong"}"
+       cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="${series.days[i] === today ? 4.2 : 3.2}"></circle>`).join("");
 
-  // ---- DẢI MÀU "% ĐÚNG" NGAY DƯỚI CHÂN CỘT ----
-  // ⚠️ ĐÂY KHÔNG PHẢI TRỤC THỨ HAI. Nó là một dải TRẠNG THÁI ba mức
-  // (xanh ≥80% · cam ≥60% · đỏ), nằm ngoài khung vẽ của cột nên không có chuyện
-  // "đường cắt cột" vô nghĩa như bản hai trục ngày xưa. Con số chính xác nằm ở
-  // chú thích khi rê vào.
-  // ⚠️ Ngày không làm bài thì để TRỐNG, không tô xám — tô là bịa ra một mức đúng.
-  const dai = series.acc.map((a, i) => a === null ? "" :
-    `<rect class="ch-dai ${a >= 0.8 ? "good" : a >= 0.6 ? "ok" : "bad"}"
-      x="${x(i) + bw * 0.14}" y="${yDai}" width="${bw * 0.72}" height="${CAO_DAI}" rx="2"></rect>`).join("");
-  // Ngày rảnh: một gạch mảnh ở dải, khác hẳn ba màu trạng thái.
+  // ---- DẢI TRẠNG THÁI "% ĐÚNG" — BỐN MỨC, IN SỐ BÊN TRONG ----
+  // xanh ≥75 · vàng 50-74 · cam 25-49 · đỏ <25   (PG chốt 02/09/2026)
+  // ⚠️ NGÀY KHÔNG CÓ CÂU TRẢ LỜI THÌ ĐỂ TRỐNG HẲN, không tô, không ghi "0%".
+  // "Đúng 0%" nghĩa là em làm bài và sai hết — khác hẳn "em chưa làm câu nào".
+  const mucDai = a => a >= 0.75 ? "good" : a >= 0.5 ? "ok" : a >= 0.25 ? "warn" : "bad";
+  const inSo = bw >= 19;          // hẹp quá thì thà không in còn hơn in đè lên nhau
+  const dai = series.acc.map((a, i) => {
+    if (a === null) return "";
+    const pc = Math.round(a * 100);
+    // Khe hở giữa hai mảng do VIỀN cùng màu nền lo (xem .ch-dai trong style.css),
+    // nên ở đây các mảng ăn gần hết bề ngang của ngày — dải đọc thành MỘT dải liền
+    // chứ không thành một hàng nhãn dán rời rạc.
+    const w = bw * 0.98, xr = x(i) + (bw - w) / 2;
+    return `<rect class="ch-dai ${mucDai(a)}" x="${xr}" y="${yDai}" width="${w}" height="${CAO_DAI}" rx="3"></rect>`
+      + (inSo ? `<text class="ch-daiso ${mucDai(a)}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
+           text-anchor="middle">${pc}%</text>` : "");
+  }).join("");
+  // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
   const dauRanh = (series.ranh || []).map((r, i) => !r ? "" :
-    `<rect class="ch-ranh" x="${x(i) + bw * 0.32}" y="${yDai + 2}" width="${bw * 0.36}" height="${CAO_DAI - 4}" rx="1">
+    `<rect class="ch-ranh" x="${x(i) + bw * 0.34}" y="${yDai + 5}" width="${bw * 0.32}" height="${CAO_DAI - 10}" rx="1">
        <title>Hôm đó kho không có từ nào cần ôn. Chuỗi ngày học của em không bị đứt.</title></rect>`).join("");
 
   // ---- NHÃN SỐ: chỉ ngày cao nhất và hôm nay (ít ngày thì ghi đủ) ----
@@ -5544,7 +5684,7 @@ function chartSvg(series, opts = {}) {
   const soCau = series.count.map((c, i) => {
     if (!c) return "";
     if (!(n <= 10 || i === iMax || series.days[i] === today)) return "";
-    return `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 5}" text-anchor="middle">${c}</text>`;
+    return `<text class="ch-num" x="${cx(i)}" y="${yC(c) - 8}" text-anchor="middle">${c}</text>`;
   }).join("");
 
   // ---- NHÃN NGÀY ----
@@ -5558,24 +5698,73 @@ function chartSvg(series, opts = {}) {
     return `<text class="ch-day${isToday ? " today" : ""}" x="${cx(i)}" y="${H - 22}" text-anchor="middle">${soNgay}</text>${thu}`;
   }).join("");
 
-  // Vùng rê chuột phủ cả cột lẫn dải màu của một ngày.
+  // Vùng rê chuột phủ cả đường lẫn dải màu của một ngày.
+  // ⚠️ "CHƯA CÓ CÂU TRẢ LỜI", KHÔNG PHẢI "ĐÚNG 0%" (PG chốt 02/09/2026).
   const hits = series.days.map((d, i) => {
     const c = series.count[i], a = series.acc[i];
     const tip = `${VI_DOW[_dow(d)]} ${fmtDate(d)}\n`
       + (c ? `${c} câu · ${series.correct[i]} đúng (${Math.round(a * 100)}%)`
-           : (series.ranh || [])[i] ? "không có từ nào cần ôn" : "không học");
-    return `<g class="ch-col"><rect x="${x(i)}" y="${padT}" width="${bw}" height="${H - padT - padB}" fill="transparent"><title>${esc(tip)}</title></rect></g>`;
+           : (series.ranh || [])[i] ? "Chưa có câu trả lời — hôm đó kho không có từ nào cần ôn"
+           : "Chưa có câu trả lời");
+    return `<g class="ch-col"><rect x="${x(i)}" y="${padT}" width="${bw}" height="${yDai + CAO_DAI - padT}" fill="transparent"><title>${esc(tip)}</title></rect></g>`;
   }).join("");
 
   // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
   return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img">
-      ${nenTuan}${nenHomNay}${luoi}${cot}${soCau}${dai}${dauRanh}${labels}${hits}
+      ${vachTuan}${nenHomNay}${luoi}${nen}${net}${cham}${soCau}${dai}${dauRanh}${labels}${hits}
     </svg></div>
     <div class="ch-legend">
-      <span><i class="lg-cot"></i> Cột: số câu làm mỗi ngày</span>
-      <span><i class="lg-dai good"></i><i class="lg-dai ok"></i><i class="lg-dai bad"></i> Dải dưới: tỷ lệ đúng (xanh ≥80% · cam ≥60% · đỏ)</span>
-      <span><i class="lg-tuan"></i> Nền nhạt xen kẽ = mỗi tuần</span>
+      <span><i class="lg-net"></i> Đường: số câu làm mỗi ngày</span>
+      <span><i class="lg-dai good"></i><i class="lg-dai ok"></i><i class="lg-dai warn"></i><i class="lg-dai bad"></i>
+        Dải dưới: tỷ lệ đúng — xanh ≥75% · vàng 50-74% · cam 25-49% · đỏ dưới 25%</span>
+      <span><i class="lg-tuan"></i> Vạch dọc = sang tuần mới</span>
     </div>`;
+}
+
+// ============================================================
+// ĐƯỜNG CONG MƯỢT MÀ KHÔNG BỊA RA SỐ LIỆU
+// ============================================================
+// ⚠️ KHÔNG DÙNG Catmull-Rom / Bézier "làm mượt" thông thường. Đã thử: ở dữ liệu
+// lên xuống gấp (0 → 51 → 0 câu, đúng nhịp học thật của các em) đường lượn VỌT
+// QUA đỉnh và TỤT DƯỚI đáy — vẽ ra "60 câu" ở một ngày em làm 51, và "âm mấy câu"
+// ở ngày em nghỉ. Hãm độ căng xuống chỉ làm nhẹ bớt chứ không hết.
+//
+// Nay dùng nội suy Hermite ĐƠN ĐIỆU (Fritsch–Carlson 1980): độ dốc ở mỗi điểm
+// được kẹp lại sao cho đường KHÔNG THỂ vượt ra ngoài khoảng giá trị của hai điểm
+// hai bên. Vẫn mượt, nhưng đỉnh cao nhất của đường luôn đúng bằng ngày cao nhất.
+// Một biểu đồ mà người xem tự tin đọc ra con số sai còn tệ hơn không vẽ.
+function _duongMuot(pts, yMin, yMax) {
+  const n = pts.length;
+  if (!n) return "";
+  const kep = v => Math.max(yMin, Math.min(yMax, v));
+  if (n === 1) return `M ${pts[0][0].toFixed(1)} ${kep(pts[0][1]).toFixed(1)}`;
+
+  // dốc của từng đoạn thẳng nối hai điểm liền nhau
+  const d = [];
+  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+  // dốc tại mỗi điểm = trung bình hai đoạn hai bên
+  const m = [d[0]];
+  for (let i = 1; i < n - 1; i++) m.push((d[i - 1] + d[i]) / 2);
+  m.push(d[n - 2]);
+  // ⚠️ ĐÂY LÀ CHỖ CHẶN VỌT ĐỈNH. Hai đoạn đổi chiều (một lên một xuống) thì điểm
+  // giữa là đỉnh/đáy thật → dốc phải bằng 0. Còn lại kẹp dốc trong 3 lần dốc đoạn.
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i];
+    if (a < 0) m[i] = 0;
+    if (b < 0) m[i + 1] = 0;
+    const t = Math.hypot(a, b);
+    if (t > 3) { m[i] = 3 / t * a * d[i]; m[i + 1] = 3 / t * b * d[i]; }
+  }
+
+  let s = `M ${pts[0][0].toFixed(1)} ${kep(pts[0][1]).toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = pts[i + 1][0] - pts[i][0];
+    const c1x = pts[i][0] + h / 3, c1y = kep(pts[i][1] + m[i] * h / 3);
+    const c2x = pts[i + 1][0] - h / 3, c2y = kep(pts[i + 1][1] - m[i + 1] * h / 3);
+    s += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${pts[i + 1][0].toFixed(1)} ${kep(pts[i + 1][1]).toFixed(1)}`;
+  }
+  return s;
 }
 
 // đánh dấu mức độ nhớ (không tính vào điểm nhớ — chỉ để xếp thứ tự bài tập)

@@ -591,7 +591,12 @@
       // ⚠️ KHÔNG BÁO LỖI, KHÔNG BĂNG CẢNH BÁO. Em không làm gì sai cả: em xong hết
       // việc rồi, chỉ là chưa đủ số từ. Báo đỏ ở đây là phạt em vì một luật em
       // không điều khiển được. Im lặng bỏ qua, hôm nào đủ từ thì tự có chuỗi.
-      const soTuDangHoc = demTuDangHoc(curBuckets?.all);
+      // ⚠️ HỎI bk.soTuDangHoc, ĐỪNG TỰ ĐẾM LẠI. Bản trước viết
+      // demTuDangHoc(curBuckets?.all) — mà `all` là danh sách TỪ, không mang _srs,
+      // nên hàm đếm luôn ra 0 và KHÔNG EM NÀO nhận được chuỗi. Lỗi không nổ ra
+      // tiếng nào, chỉ lặng lẽ chặn hết. Nay engine tính sẵn ngay chỗ nó vừa đọc
+      // srs_states (xem loadReviewBundle), không tốn thêm lượt mạng nào.
+      const soTuDangHoc = curBuckets?.soTuDangHoc ?? 0;
       let ngayDau = null;
       try { ngayDau = await ngayHocDauTien(student.id); }
       catch (e) { console.warn("Chuỗi ngày học: chưa đọc được ngày học đầu tiên —", e?.message || e); }
@@ -822,7 +827,11 @@
         : "Em đã xong hết việc hôm nay. Nghỉ ngơi thôi, mai vào ôn tiếp nhé!";
     }
     function ctaGo() {
-      if (_ctaKey) return startReviewUI(_ctaKey);
+      // ⚠️ moMucOn, KHÔNG gọi thẳng startReviewUI. Đây là nút TO NHẤT của trang chủ,
+      // và trước đây nó là lối duy nhất KHÔNG có khoá chống bấm hai lần — bấm nhanh
+      // hai cái là mở hai phiên ôn. Nó cũng là chỗ nhớ đường lui, nên gọi tắt thì
+      // làm xong bài em bị ném về Trang chủ thay vì quay lại chỗ vừa đứng.
+      if (_ctaKey) return moMucOn(_ctaKey);
       if (_giaoConViec.boDau) return openSet(_giaoConViec.boDau);
       document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -1026,8 +1035,8 @@
           </div>
           <div class="rh-acts">
             ${nutChinh}
-            <button class="btn-ghost rh-nut2" onclick="openReviewFlashcards('${k}')">🃏 Flashcard</button>
-            <button class="btn-ghost rh-nut2" onclick="openReviewList('${k}')">📋 Xem ${w.length} từ</button>
+            <button class="btn-ghost rh-nut2" onclick="moTheOnTap('${k}')">🃏 Flashcard</button>
+            <button class="btn-ghost rh-nut2" onclick="moDsOnTap('${k}')">📋 Xem ${w.length} từ</button>
           </div>
         </section>`;
       }).join("");
@@ -1154,7 +1163,12 @@
         // là khen em vì đã mở web rồi tắt đi.
         // ⚠️ KHÔNG nuốt lỗi (.catch(() => {})) như bản cũ: ghi hụt là đứt chuỗi
         // của em mà không ai biết. Xem canhBaoDauNgay.
-        if (bk.taiDayDu && !bk.coTheLam) ghiDauNgayNghi();
+        // ⚠️ NGÀY RẢNH CHỈ GIỮ CHUỖI ĐÃ CÓ, KHÔNG MỞ CHUỖI TỪ SỐ KHÔNG.
+        // (PG chốt 02/09/2026) Một em chưa từng trả lời câu nào mà mỗi ngày mở web
+        // một lần thì ngày nào cũng "rảnh" — bản trước ghi dấu đủ cả, và em ấy lên
+        // chuỗi 30 ngày mà chưa học một chữ. daTungTraLoi đọc từ srs_states đã tải
+        // sẵn (last_result_date), không tốn thêm lượt mạng nào.
+        if (bk.taiDayDu && !bk.coTheLam && bk.daTungTraLoi) ghiDauNgayNghi();
         cta.className = "cta-main done";
         // Ôn xong rồi thì việc kế tiếp là BỘ ĐƯỢC GIAO — chỉ thẳng sang đó thay vì
         // nói chung chung "các bộ bên dưới", để em khỏi tự chọn nhầm bộ ngoài.
@@ -1319,7 +1333,7 @@
               <p class="muted">${msg}</p>
               <div class="nut-hang">
                 <button class="btn-green" onclick="veChoCu()">${tenChoCu()}</button>
-                <button class="btn-ghost" onclick="openReviewList('${bucketKey}')">📋 Xem lại danh sách từ</button>
+                <button class="btn-ghost" onclick="moDsOnTap('${bucketKey}')">📋 Xem lại danh sách từ</button>
               </div></div>`;
         };
         // ⚠️ KHUYÊN, KHÔNG CHẶN CỨNG (PG chốt 27/08/2026).
@@ -1364,7 +1378,7 @@
                 Thầy/cô đã được báo rồi. Bổ sung xong thì em bấm <b>Thử lại</b> là học tiếp được ngay,
                 không phải chờ sang ngày mai.</p>
               <div class="nut-hang">
-                <button class="btn-green" onclick="curBuckets = null; startReviewUI('${bucketKey}')">↻ Thử lại</button>
+                <button class="btn-green" onclick="curBuckets = null; moMucOn('${bucketKey}')">↻ Thử lại</button>
                 <button class="btn-ghost" onclick="veChoCu()">${tenChoCu()}</button>
               </div></div>`;
           return;
@@ -1409,7 +1423,7 @@
              con số đó rồi, còn lọc bớt danh sách chỉ khiến em tưởng mất từ. -->
         <div class="hai-nut-lon" style="margin-top:6px">
           <button class="btn-green" onclick="moMucOn('${curReviewBucket}')">✏️ Làm bài mục này</button>
-          <button class="btn-ghost" onclick="openReviewFlashcards('${curReviewBucket}')">🃏 Flashcard mục này</button>
+          <button class="btn-ghost" onclick="moTheOnTap('${curReviewBucket}')">🃏 Flashcard mục này</button>
         </div>`;
       renderReviewList();
     }
@@ -1458,6 +1472,15 @@
         : `<div class="empty"><span class="e-ico">✅</span>${onlyWeak ? "Không có từ nào dưới 50% — em đang chắc bài!" : "Mục này không còn từ nào."}</div>`;
     }
     // Flashcard CỦA RIÊNG 1 MỤC — chế độ chỉ xem, không đánh giá, không đổi lịch ôn
+    // ⚠️ Cũng đi qua cửa khoá. Màn này không tạo phiên nào nên bấm hai lần không
+    // đẻ ra hai buổi ôn, nhưng nó CÓ await layBuckets() — hai cú bấm liền tay là
+    // hai lần dựng lại màn hình chồng lên nhau. Một cửa cho mọi lối mở ôn tập.
+    async function moTheOnTap(bucketKey) {
+      return moMotLan("theon:" + (bucketKey || "today"), () => openReviewFlashcards(bucketKey));
+    }
+    async function moDsOnTap(bucketKey) {
+      return moMotLan("dson:" + (bucketKey || "today"), () => openReviewList(bucketKey));
+    }
     async function openReviewFlashcards(bucketKey) {
       const key = bucketKey || "today";
       curBuckets = await layBuckets();
@@ -1605,13 +1628,17 @@
     }
     // Vẽ lại ĐÚNG một dòng tại chỗ. Trả về true nếu thay được — nơi gọi dựa vào đó
     // để biết có cần rơi về cách cũ (vẽ lại cả danh sách) hay không.
-    function veLaiMotTu(wordId) {
+    // vaoHomNay = true  → nhãn "📌 ôn hôm nay"
+    //             = false → nhãn "⏳ chờ tới lượt"  (vượt trần 50 từ)
+    // ⚠️ PHẢI TRUYỀN THẬT. Bản trước luôn gán "ôn hôm nay" cho mọi từ vừa ưu tiên,
+    // kể cả từ thứ 51 — dòng trên màn hình nói một đằng, buổi ôn thật một nẻo.
+    function veLaiMotTu(wordId, vaoHomNay = true) {
       const w = curBundle?.words?.find(x => x.id === wordId);
       const node = document.querySelector(`#set-words [data-tu="${wordId}"]`);
       if (!w || !node || !_swBoiCanh) return false;
       // Cập nhật hai tập "đang trong bài ôn / đang xếp hàng" cho khớp trạng thái mới.
-      _swBoiCanh.oTrongBaiOn.add(wordId);
-      _swBoiCanh.oXepHang.delete(wordId);
+      if (vaoHomNay) { _swBoiCanh.oTrongBaiOn.add(wordId); _swBoiCanh.oXepHang.delete(wordId); }
+      else { _swBoiCanh.oXepHang.add(wordId); _swBoiCanh.oTrongBaiOn.delete(wordId); }
       node.outerHTML = dongTuHtml(w, _swBoiCanh);
       return true;
     }
@@ -1646,8 +1673,37 @@
     // Chỉ để ghi vào chú thích nút — trần thật nằm ở CAP_ON_TAP trong engine3.js.
     const CAP_ON_TAP_UI = CAP_ON_TAP;
 
+    // ============================================================
+    // ⚡ ƯU TIÊN MỘT TỪ — VÀ TRẦN 50 TỪ MỘT BUỔI  (PG chốt 02/09/2026)
+    // ============================================================
+    // ⚠️ BỐN LUẬT, ĐỌC HẾT TRƯỚC KHI SỬA:
+    //
+    //   1. Buổi ôn hôm nay chỉ nhận tối đa CAP_ON_TAP từ. Đủ chỗ thì từ vào ngay;
+    //      hết chỗ thì từ XẾP HÀNG và sẽ tự vào buổi gần nhất còn chỗ.
+    //   2. Hết chỗ thì phải NÓI TRƯỚC KHI GHI, và chỉ nói MỘT LẦN mỗi phiên. Hỏi
+    //      lại ở từ thứ hai, thứ ba... là cằn nhằn, em sẽ bấm bừa cho xong.
+    //   3. TUYỆT ĐỐI KHÔNG báo "đã vào phần ôn hôm nay" khi tổng số không đổi.
+    //      Đây là lỗi PG bắt được: màn hình khoe một việc chưa xảy ra.
+    //   4. KHÔNG TẢI LẠI TRANG. Sửa dữ liệu trong bộ nhớ rồi thay đúng thẻ của từ
+    //      ấy — chỗ cuộn giữ nguyên, không lượt mạng nào, không nháy màn hình.
+    //      (Luật chung PG chốt cho MỌI thao tác, không riêng nút này.)
+    let _daNhacTran = false;      // luật 2 — mỗi phiên nhắc đúng một lần
+    let _chotHoiTran = null;      // hàm chốt của hộp thoại đang mở (xem hoiTranOnTap)
+    function _chotUuTien(ok) { const f = _chotHoiTran; _chotHoiTran = null; closeModal(); if (f) f(ok); }
     async function uuTienTu(wordId, ten) {
       const el = document.querySelector(`[data-uutien="${wordId}"]`);
+      // ---- CÒN CHỖ TRONG BUỔI HÔM NAY KHÔNG? ----
+      // Tính từ gói đã nạp sẵn, không đọc kho. Chưa có gói thì coi như còn chỗ:
+      // thà im còn hơn doạ em bằng một cảnh báo dựng trên số liệu không có.
+      const tran = curBuckets?.cap || CAP_ON_TAP;
+      const daCo = (curBuckets?.today || []).length;
+      const conCho = curBuckets ? tran - daCo : 1;
+      if (conCho <= 0 && !_daNhacTran) {
+        const dong = await hoiTranOnTap(ten, tran);
+        if (!dong) { if (el) { el.disabled = false; el.innerHTML = "⚡ Ưu tiên"; } return; }
+        _daNhacTran = true;
+      }
+
       if (el) { el.disabled = true; el.textContent = "⏳ Đang lưu…"; }
       let kq;
       try { kq = await uuTienOnTu(student.id, wordId, timSrsCuaTu(wordId)); }
@@ -1656,40 +1712,89 @@
         if (el) { el.disabled = false; el.innerHTML = "⚡ Ưu tiên"; }
         return toast(kq.error || "Chưa ưu tiên được từ này — em thử lại nhé", true);
       }
-      // Danh sách đến hạn vừa đổi → gói cũ không còn đúng nữa.
-      danhDauBucketsCu();
-      toast(kq.moi
-        ? `Đã đưa "${ten}" vào phần ôn hôm nay (từ mới, bắt đầu từ bậc 1) ⚡`
-        : `Đã đưa "${ten}" vào phần ôn hôm nay ⚡`);
 
-      // ============================================================
-      // KHÔNG TẢI LẠI TRANG. CHỈ THAY ĐÚNG MỘT DÒNG.  (PG chốt 02/09/2026)
-      // ============================================================
-      // ⚠️ ĐÂY LÀ LUẬT CHUNG, KHÔNG PHẢI MẸO RIÊNG CHO NÚT NÀY.
-      // PG nói nguyên văn: "khi tôi hoạt động cái gì, thì vẫn phải để tôi ở trạng
-      // thái đó, chỉ có thông tin background chạy và thay đổi, chứ màn hình web
-      // không được tắt đi, reset hay tải lại làm gì cả, rất bất tiện."
-      //
-      // Bản trước gọi openSet()/showMyProgress() — hai hàm ấy xoá trắng vùng danh
-      // sách, hiện "Đang tải...", đọc lại kho rồi dựng lại từ đầu. Em đang xem từ
-      // thứ 40 thì bị ném về đầu trang. Một cú bấm nhỏ, cả màn hình giật mình.
-      //
-      // Nay: sửa dữ liệu trong bộ nhớ rồi thay ĐÚNG thẻ của từ ấy. Chỗ cuộn giữ
-      // nguyên, không lượt mạng nào, không nháy màn hình.
-      //
-      // ⚠️ Sửa bộ nhớ theo ĐÚNG những gì uuTienOnTu vừa ghi xuống kho, không nhiều
-      // hơn: hạn ôn về hôm nay, và bậc lên 1 nếu là từ chưa học. Bịa thêm thứ khác
-      // là màn hình nói một đằng, kho một nẻo.
+      // ---- SỬA BỘ NHỚ CHO KHỚP ĐÚNG THỨ VỪA GHI XUỐNG KHO ----
+      // ⚠️ Không bịa thêm gì: hạn ôn về hôm nay, và bậc lên 1 nếu là từ chưa học.
       const st = timSrsCuaTu(wordId);
       if (st) { st.next_review_date = todayStr(); if (kq.moi) st.stage = 1; }
       else {
-        const w = curBundle?.words?.find(x => x.id === wordId)
+        const w0 = curBundle?.words?.find(x => x.id === wordId)
               || pgData?.rows?.find(r => r.id === wordId);
-        if (w) w._srs = { stage: 1, next_review_date: todayStr(), lapses: 0,
-                          is_retired: false, self_retired: false };
+        if (w0) w0._srs = { stage: 1, next_review_date: todayStr(), lapses: 0,
+                            is_retired: false, self_retired: false };
       }
+      // ---- ĐƯA TỪ VÀO ĐÚNG CHỖ CỦA NÓ TRONG GÓI ĐANG MỞ ----
+      // ⚠️ SỬA GÓI TẠI CHỖ, KHÔNG XOÁ GÓI. Bản trước gọi danhDauBucketsCu() (đặt
+      // curBuckets = null), nên mọi con số trên màn hình mất nguồn và màn Ôn tập
+      // phải đọc lại cả gói 27 lượt mạng ở lần mở sau. Sửa tại chỗ thì số đổi ngay,
+      // không tốn lượt nào, và khớp đúng với thứ kho vừa nhận.
+      const vaoHomNay = conCho > 0;
+      const tu = curBundle?.words?.find(x => x.id === wordId)
+             || pgData?.rows?.find(r => r.id === wordId);
+      if (curBuckets && tu && !(curBuckets.today || []).some(x => x.id === wordId)
+                          && !(curBuckets.hoanLai || []).some(x => x.id === wordId)) {
+        const ban = { ...tu, _srs: timSrsCuaTu(wordId), _ov: 0, _raw: 0, _fixed: false };
+        if (vaoHomNay) {
+          (curBuckets.today = curBuckets.today || []).push(ban);
+          // ⚠️ coTheLam là SỐ TỪ làm được hôm nay, KHÔNG phải cờ đúng/sai. Gán
+          // `true` vào đây là làm hỏng kiểu của nó và mọi phép cộng sau đó.
+          curBuckets.coTheLam = (curBuckets.coTheLam || 0) + 1;
+          curBuckets.totalDue = (curBuckets.totalDue || 0) + 1;
+        } else {
+          // Vượt trần: từ nằm ở hàng chờ. totalDue VẪN tăng (nó là tổng số từ đến
+          // hạn, không phải số từ của buổi hôm nay) nhưng buổi hôm nay thì không.
+          (curBuckets.hoanLai = curBuckets.hoanLai || []).push(ban);
+          curBuckets.deferred = (curBuckets.deferred || 0) + 1;
+          curBuckets.totalDue = (curBuckets.totalDue || 0) + 1;
+        }
+      }
+
+      // ---- NÓI ĐÚNG THỨ VỪA XẢY RA (luật 3) ----
+      toast(vaoHomNay
+        ? (kq.moi ? `Đã đưa "${ten}" vào phần ôn hôm nay (từ mới, bắt đầu từ bậc 1) ⚡`
+                  : `Đã đưa "${ten}" vào phần ôn hôm nay ⚡`)
+        : `Buổi hôm nay đã đủ ${tran} từ nên "${ten}" đang XẾP HÀNG — sẽ tự vào buổi ôn gần nhất còn chỗ ⏳`);
+
+      // ---- THAY ĐÚNG MỘT DÒNG, KHÔNG DỰNG LẠI CẢ DANH SÁCH (luật 4) ----
+      capNhatSoTrenManHinh();
       if (curView === "progress") return veLaiMotTuTienDo(wordId);
-      veLaiMotTu(wordId);
+      veLaiMotTu(wordId, vaoHomNay);
+    }
+    // Hộp thoại cảnh báo vượt trần. Trả về Promise<boolean>: em có muốn xếp hàng không.
+    // ⚠️ Nói THẲNG chuyện gì sẽ xảy ra, không doạ và không mập mờ: từ KHÔNG mất,
+    // chỉ là chưa vào được hôm nay. Em cần biết đủ để quyết định, không cần hơn.
+    function hoiTranOnTap(ten, tran) {
+      return new Promise(chot => {
+        _chotHoiTran = chot;
+        // ⚠️ KHÔNG dùng modal() ở đây: nền của nó gọi closeModal() trần, nên em bấm
+        // ra ngoài là hộp biến mất mà lời hứa KHÔNG BAO GIỜ chốt — uuTienTu treo
+        // vĩnh viễn và lần bấm sau ghi đè mất hàm chốt cũ. Nền ở đây chốt "thôi".
+        document.getElementById("modal-root").innerHTML =
+          `<div class="modal-back" onclick="if(event.target===this)_chotUuTien(false)">
+             <div class="modal">` + `<h3>⚡ Buổi ôn hôm nay đã đủ ${tran} từ</h3>
+          <p>Mỗi buổi chỉ lấy tối đa <b>${tran} từ</b> cho vừa sức em. Hôm nay đã đủ rồi,
+             nên <b>"${esc(ten)}"</b> sẽ <b>xếp hàng</b> chứ chưa vào được buổi hôm nay.</p>
+          <p class="muted">Từ không mất đi đâu cả — nó tự vào buổi ôn gần nhất còn chỗ,
+             và càng để lâu càng được xếp lên trước.</p>
+          <button class="btn-green" onclick="_chotUuTien(true)">Vẫn xếp hàng nhé</button>
+          <button class="btn-ghost" onclick="_chotUuTien(false)">Thôi, để sau</button>`
+          + `</div></div>`;
+      });
+    }
+    // Cập nhật các con số ĐANG HIỆN trên màn hình cho khớp gói vừa sửa — không
+    // dựng lại màn hình nào. Chỗ nào không có trên màn hình thì bỏ qua im lặng.
+    function capNhatSoTrenManHinh() {
+      const bk = curBuckets;
+      if (!bk) return;
+      const sub = document.getElementById("rh-sub");
+      if (sub && curView === "review-hub") {
+        const tongTu = ["od2", "od1", "today"].reduce((n, k) => n + (bk[k] || []).length, 0);
+        const daLam = new Set([...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || [])]
+          .filter(w => _todayWordIds.includes(w.id)).map(w => w.id)).size;
+        sub.textContent = tongTu
+          ? `Hôm nay có ${tongTu} từ đến hạn — em đã làm ${daLam} từ`
+          : "Hôm nay không có từ nào đến hạn ôn";
+      }
     }
     // Tìm bậc hiện tại của một từ trong bất kỳ danh sách nào em đang mở. Trả về
     // undefined khi chưa biết — uuTienOnTu coi đó là "từ chưa học", đúng ý.
@@ -1920,7 +2025,10 @@
       // ⚠️ laDaRetire: từ đang CHỜ DUYỆT vẫn đang học nên vẫn phải nằm trong
       // các con số tiến độ của em — bỏ ra là em tưởng mình còn ít việc hơn thật.
       const live = pgData.rows.filter(r => r._mine && !laDaRetire(r._srs));
-      const learned = live.filter(r => (r._srs?.stage || 0) > 0).length;
+      // ⚠️ demTuDangHoc, KHÔNG tự viết lại điều kiện. Bản cũ đếm mọi từ bậc > 0,
+      // kể cả từ đã vượt kiểm tra cuối bậc 5 — nên ô này to hơn con số mà luật
+      // chuỗi dùng, hai chỗ nói hai kiểu về cùng một chữ "đang học".
+      const learned = demTuDangHoc(live);
       // Dùng ngưỡng MỀM 75% để khích lệ (xem looksMastered trong engine3.js)
       const mastered = live.filter(r => looksMastered(r._pct)).length;
       const ovAll = overdueSummary(live.map(r => r._srs));
@@ -2040,7 +2148,13 @@
           // chẳng có từ mình vừa bấm, không hiểu chuyện gì.
           // Một câu hỏi duy nhất, hỏi ở denHanRoi (engine3.js): nó đã gồm sẵn cả
           // "từ đã cho nghỉ" lẫn "từ đã qua kiểm tra cuối bậc 5".
-          const canOn = denHanRoi(r._srs);
+          // ⚠️ ĐẾN HẠN CHƯA CHẮC ĐÃ VÀO ĐƯỢC BUỔI HÔM NAY (PG chốt 02/09/2026).
+          // Mỗi mục chỉ lấy CAP_ON_TAP từ; phần vượt trần nằm ở hàng chờ. Bản trước
+          // vẫn ghi "🔥 cần ôn" và "Bấm để vào ôn từ này ngay" cho cả những từ ấy —
+          // em bấm vào thì rơi vào một buổi ôn KHÔNG có từ mình vừa bấm.
+          // Chỉ hạ cấp khi BIẾT CHẮC từ đang xếp hàng; chưa nạp gói thì để nguyên.
+          const xepHang = !!(curBuckets?.hoanLai || []).some(x => x.id === r.id);
+          const canOn = denHanRoi(r._srs) && !xepHang;
           const daTat = laDaRetire(r._srs);
           const choDuyetTu = laChoDuyet(r._srs);
           return `<div class="w-row ${muc}" data-key="w:${r.id}">
@@ -2051,14 +2165,15 @@
               <span class="wl-mean">${esc(ngan)}</span>
             </button>
             <span class="wl-tags">
-              ${od > 0 ? `<span class="badge red">🚨 ${od} ngày</span>`
+              ${xepHang ? `<span class="badge" title="Buổi ôn hôm nay đã đủ ${curBuckets?.cap || CAP_ON_TAP} từ. Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">⏳ chờ tới lượt</span>`
+                : od > 0 ? `<span class="badge red">🚨 ${od} ngày</span>`
                 : canOn ? `<span class="badge orange">🔥 cần ôn</span>` : ""}
               ${p !== null ? `<span class="badge">${r._agg.correct}/${t}</span>` : ""}
             </span>
             <span class="wl-bar">${memoryBarHtml(r._pct)}</span>
             <span class="wl-act">
               <button class="btn-icon btn-sm" data-tip="Nghe phát âm" data-doc="${esc(r.term)}">🔊</button>
-              ${!daTat && !daHoanTatBac5(r._srs) && !canOn
+              ${!daTat && !daHoanTatBac5(r._srs) && !canOn && !xepHang
                 ? `<button class="btn-icon btn-sm" data-tip="Ưu tiên: đưa từ này vào phần ôn hôm nay"
                      data-uutien="${r.id}" data-uutien-ten="${esc(r.term)}">⚡</button>` : ""}
               ${daTat
@@ -2160,9 +2275,11 @@
         // qua moMucOn — nên trước đây em bấm một từ đến hạn ở trang Tiến độ, làm
         // xong bài thì bị ném về Trang chủ (PG báo 02/09/2026). Bỏ sót đúng một
         // lối vào là hỏng cả cơ chế.
-        nhoDuongLui("today");
+        // ⚠️ moMucOn lo CẢ HAI việc: nhớ đường lui, và khoá chống bấm hai lần.
+        // Bản trước gọi thẳng startReviewUI ở đây nên bấm nhanh hai từ liền là mở
+        // hai phiên ôn — hai lượt đi mạng và hai màn hình vẽ chồng lên nhau.
         toast(`Vào ôn tập — tìm "${term}" trong phần hôm nay nhé`);
-        return startReviewUI("today");
+        return moMucOn("today");
       }
       if (!setId) return toast("Không tìm thấy bộ chứa từ này", true);
       await openSet(setId);
@@ -3269,12 +3386,12 @@
           <div class="nut-hang">
             ${retryBtn}
             ${nutMucKhac}
-            <button class="${retryBtn || nutMucKhac ? "btn-ghost" : "btn-green"}" onclick="openReviewFlashcards('${bucketKey}')">🃏 Xem flashcard</button>
+            <button class="${retryBtn || nutMucKhac ? "btn-ghost" : "btn-green"}" onclick="moTheOnTap('${bucketKey}')">🃏 Xem flashcard</button>
           </div>
           <div class="nut-hang phu">
             ${nutVe("home", "🏠", "Trang chủ", "showHome()")}
             ${nutVe("hub", "🔥", "Ôn tập", "showReviewHub()")}
-            ${nutVe("list", "📋", "Danh sách từ", `openReviewList('${bucketKey}')`)}
+            ${nutVe("list", "📋", "Danh sách từ", `moDsOnTap('${bucketKey}')`)}
           </div>
           ${khoiXong}
         </div>
