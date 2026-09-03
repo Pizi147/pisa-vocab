@@ -89,7 +89,6 @@ html.light .ch-tuan { opacity: .9; }
 html.light .ch-today { fill: rgba(37,99,235,.13); }
 html.light .ch-col:hover rect { fill: rgba(20,30,70,.07); }
 html.light tr:hover td { background: rgba(20,30,70,.04); }
-html.light .ch-dow { opacity: .75; }
 html.light .modal-back { background: rgba(20,28,55,.38); }
 html.light .progress-line { border: 1px solid var(--border); }
 html.light .dragging { opacity: .35; }
@@ -230,11 +229,14 @@ h3 { font-size: 1.05rem; }
 
 /* danh sách đối tượng đã gán — mỗi dòng gọn gàng, không bị díu */
 .assign-row {
-  display: flex; align-items: center; gap: 14px; flex-wrap: nowrap;
+  /* ⚠️ WRAP, không nowrap. `nowrap` cộng với một loạt con `white-space: nowrap`
+     nghĩa là cột chữ .who bị ép co xuống tới 0 khi KHUNG hẹp — dù cửa sổ vẫn rộng.
+     Xem luật chung ở khối "HÀNG CHỮ + NÚT" bên dưới. */
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   padding: 9px 12px; margin: 7px 0; background: var(--bg2);
   border: 1px solid var(--border); border-radius: var(--r-md);
 }
-.assign-row .who { flex: 1 1 auto; min-width: 0; font-size: .92rem; }
+.assign-row .who { flex: 1 1 220px; min-width: 0; font-size: .92rem; }
 .assign-row .who b { white-space: nowrap; }
 .assign-row .dl { white-space: nowrap; font-size: .84rem; color: var(--orange); }
 .assign-row label { white-space: nowrap; font-size: .82rem; display: flex; align-items: center; gap: 4px; }
@@ -395,9 +397,14 @@ html.light .membar span {
    Thứ tự đọc trái→phải: chấm màu · từ + nghĩa · nhãn cảnh báo · thanh % · nút.
    Cả vùng "từ + nghĩa" là một nút bấm — đi thẳng tới ôn tập hoặc bộ chứa nó. */
 .w-row {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto 116px auto;
-  gap: var(--s-3); align-items: center;
+  /* ⚠️ FLEX CÓ WRAP, KHÔNG PHẢI GRID. Bản cũ là lưới 5 cột với cột chữ
+     minmax(0, 1fr): các cột `auto` giữ nguyên bề ngang còn cột chữ co về 0, nên
+     dòng từ vỡ thành mỗi dòng một chữ — đúng bệnh của .ac-row mà PG chụp được
+     03/09/2026. Đặt sàn cho cột chữ thì hết vỡ chữ, nhưng lưới KHÔNG BIẾT XUỐNG
+     DÒNG nên cả hàng tràn ra ngoài khung. Chỉ flex + wrap mới xử được cả hai.
+     Xem luật chung ở khối "HÀNG CHỮ + NÚT" bên dưới. */
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--s-3);
   padding: 8px var(--s-2); border-bottom: 1px solid var(--border);
   border-radius: var(--r-sm); transition: background var(--t-fast);
 }
@@ -419,19 +426,29 @@ html.light .membar span {
      chữ dồn vào GIỮA ô và mỗi dòng lệch một kiểu (trông rất siêu vẹo). */
   justify-content: flex-start;
   background: none; border: none; box-shadow: none; margin: 0; padding: 2px 0;
-  text-align: left; min-width: 0; width: 100%; cursor: pointer; color: var(--text);
+  /* flex: 1 1 200px — chiếm hết chỗ còn lại, nhưng không bao giờ hẹp hơn 200px:
+     hẹp hơn nữa thì các cụm bên phải tự xuống dòng. width:100% cũ ép nó chiếm
+     trọn hàng nên mọi thứ khác luôn bị đẩy xuống dòng, kể cả khi thừa chỗ. */
+  flex: 1 1 200px;
+  /* ⚠️ overflow:hidden BẮT BUỘC. Không có nó thì .wl-mean (nowrap + ellipsis)
+     tràn ra khỏi nút và ĐÈ LÊN các badge bên phải khi khung hẹp — chữ chồng chữ,
+     đọc không ra. Đã thấy thật ở khung 560px. */
+  overflow: hidden;
+  text-align: left; min-width: 0; cursor: pointer; color: var(--text);
 }
 .w-row .wl-main:hover { background: none; transform: none; box-shadow: none; filter: none; }
 .w-row .wl-main:hover .wl-term { color: var(--accent); text-decoration: underline; }
 .w-row .wl-term { font-weight: 600; font-size: .95rem; white-space: nowrap; }
 .w-row .wl-mean {
   color: var(--muted); font-size: .84rem; font-weight: 400;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%;
 }
-.w-row .wl-tags { display: flex; gap: 4px; justify-content: flex-end; }
+.w-row .wl-dot { flex: 0 0 9px; }
+.w-row .wl-tags { display: flex; gap: 4px; justify-content: flex-end; flex: 0 1 auto; flex-wrap: wrap; }
 .w-row .wl-tags .badge { margin: 0; }
-.w-row .wl-bar { min-width: 0; }
-.w-row .wl-act { display: flex; gap: 4px; }
+.w-row .wl-bar { min-width: 0; flex: 0 1 116px; }
+/* margin-left:auto để cụm nút vẫn nằm sát mép phải khi cùng hàng; wrap lo phần còn lại. */
+.w-row .wl-act { display: flex; gap: 4px; flex: 0 0 auto; margin-left: auto; }
 .w-row .wl-act button { margin: 0; padding: 5px 9px; }
 .w-row .wl-act .ok { color: var(--green); border-color: rgba(52,211,153,.4); }
 .w-row .wl-act .ok:hover { background: rgba(52,211,153,.14); }
@@ -442,7 +459,6 @@ html.light .membar span {
 .folder-sum .fd-tags .badge { margin: 0; }
 
 @media (max-width: 720px) {
-  .w-row { grid-template-columns: 10px minmax(0,1fr) auto auto; }
   .w-row .wl-bar { display: none; }          /* màn hẹp: bỏ thanh, giữ nhãn */
   .w-row .wl-main { flex-direction: column; gap: 0; align-items: flex-start; }
 }
@@ -1075,7 +1091,7 @@ details.card > summary:hover { color: var(--accent); }
 .noti.lv1 { border-left-color: var(--orange); }
 .noti.lv0 { border-left-color: var(--muted); }
 .noti .n-ico { flex: 0 0 auto; font-size: 1rem; line-height: 1.3; }
-.noti .n-txt { flex: 1; min-width: 0; }
+.noti .n-txt { flex: 1 1 220px; min-width: 0; }
 .noti .n-go { display: block; margin-top: 4px; color: var(--accent); font-size: .8rem; }
 .noti .n-x {
   flex: 0 0 auto; color: var(--muted); background: transparent; border: none;
@@ -1085,11 +1101,11 @@ details.card > summary:hover { color: var(--accent); }
 /* Nút xử lý DỨT ĐIỂM ngay trong chuông — việc chỉ còn thủ tục (vd hạn nộp mà
    mọi em đã học xong) thì phải đóng được tại đây, bắt đi mở bộ mới tick được
    chính là lý do những mục ấy nằm lại chuông hết tuần này sang tuần khác. */
-.noti .n-act { flex: 0 0 auto; margin: 0; white-space: nowrap; }
+.noti .n-act { flex: 0 1 auto; margin: 0; white-space: nowrap; }
 /* Một nút thì nằm luôn cạnh chữ. NHIỀU nút (mục "em nợ quá nhiều" có 3 cách hạ
    tải) thì xuống hẳn dòng riêng — nhét 3 nút vào cùng hàng với đoạn chữ sẽ bóp
    cột chữ còn vài từ mỗi dòng, trên điện thoại thành một cột chữ dựng đứng. */
-.noti .n-acts { display: flex; gap: 6px; flex: 0 0 auto; }
+.noti .n-acts { display: flex; gap: 6px; flex: 0 1 auto; flex-wrap: wrap; }
 .noti .n-acts.nhieu { flex: 1 0 100%; flex-wrap: wrap; margin-top: 4px; }
 /* ---------- 🆘 BẢNG TỪ BỊ ĐẨY LÙI (Tổng quan) ---------- */
 
@@ -1223,8 +1239,7 @@ details.card > summary:hover { color: var(--accent); }
 .ch-daiso.ok { fill: #1a1400; }
 .ch-num { font-size: 11px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
-.ch-dow { font-size: 10px; fill: var(--muted); opacity: .6; }
-.ch-day.today, .ch-dow.today { fill: var(--accent); font-weight: 700; }
+.ch-day.today { fill: var(--accent); font-weight: 700; }
 .ch-col:hover rect { fill: rgba(255,255,255,.055); }
 .ch-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-top: 10px; }
 .ch-legend i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
@@ -1307,9 +1322,31 @@ details.card > summary:hover { color: var(--accent); }
 .ac-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 8px;
   padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .ac-tools .spacer { flex: 1; }
+/* ============================================================
+   LUẬT CHUNG: HÀNG "CHỮ BÊN TRÁI + NÚT BÊN PHẢI"  (PG chốt 03/09/2026)
+   ============================================================
+   ⚠️ ĐỌC TRƯỚC KHI VIẾT MỘT HÀNG KIỂU NÀY Ở BẤT KỲ ĐÂU.
+
+   Lỗi PG chụp được 03/09/2026: cửa sổ rộng 1250px mà thẻ "Bộ từ cần xử lý" vỡ
+   thành mỗi dòng MỘT TỪ, ba cái nút thì đè lên tiêu đề.
+
+   Nguyên nhân KHÔNG phải màn hình hẹp, mà là:
+     • cụm nút để `flex: 0 0 auto` → không bao giờ chịu co lại,
+     • cột chữ để `min-width: 0`   → co xuống tới 0 để nhường chỗ,
+     • và bản vá cũ nằm trong `@media (max-width: 620px)` — mà media query đo
+       CỬA SỔ, không đo cái KHUNG chứa nó. Thẻ này nằm trong bố cục hai cột nên
+       khung của nó chỉ rộng ~600px ngay cả khi cửa sổ rộng 1250px. Bản vá không
+       bao giờ chạy.
+
+   LUẬT: hàng loại này phải tự xuống dòng theo KHUNG CHỨA, không theo cửa sổ:
+     .hang  { display: flex; flex-wrap: wrap; }
+     .chu   { flex: 1 1 240px; min-width: 0; }     ← số 240 là bề ngang tối thiểu
+     .nut   { flex: 1 1 auto; }                     ← chịu co, và tự xuống dòng
+   Không cần media query nào cả. Có phép thử đo ở nhiều bề ngang khung.
+   ============================================================ */
 .ac-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 460px; overflow-y: auto; }
 .ac-row {
-  display: flex; align-items: flex-start; gap: var(--s-2); padding: 11px 13px;
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); padding: 11px 13px;
   background: var(--bg2); border: 1px solid var(--border);
   border-left: 3px solid var(--border); border-radius: var(--r-md);
   transition: all var(--t-fast);
@@ -1322,14 +1359,10 @@ details.card > summary:hover { color: var(--accent); }
 .ac-row.lv1 { border-left-color: var(--orange); }
 .ac-row.lv0 { border-left-color: var(--muted); }
 .ac-row .ac-ico { flex: 0 0 auto; font-size: 1.05rem; line-height: 1.4; }
-.ac-row .ac-main { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
+.ac-row .ac-main { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
 .ac-row .ac-main .muted { font-size: .8rem; }
 .ac-row .ac-issues { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
-.ac-row .ac-act { flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-@media (max-width: 620px) {
-  .ac-row { flex-wrap: wrap; }
-  .ac-row .ac-act { width: 100%; justify-content: flex-start; }
-}
+.ac-row .ac-act { flex: 1 1 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
 /* ============ CHIP CHỌN LỚP (tab Lớp & Học sinh) ============
    4 lớp × bảng đầy đủ = phải cuộn rất nhiều. Nay chọn lớp ở đây,
