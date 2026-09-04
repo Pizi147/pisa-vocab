@@ -5466,6 +5466,33 @@ HARD.unref && HARD.unref();
       ? "engine vẫn xếp từ đánh dấu 'Khó' lên trước" : true;
   });
 
+  // ============================================================
+  // DỌN BẢNG DẤU THẺ — PHẢI CHỜ HÀNG ĐỢI GHI RỖNG HẲN RỒI MỚI CẮT
+  // ============================================================
+  // ⚠️ ĐÂY LÀ GỐC CỦA CẢ MỘT LOẠI "PHÉP THỬ LÚC XANH LÚC ĐỎ", và nó đã làm CI
+  // của PR #88 đỏ một lần trong khi ĐÚNG commit ấy chạy ở nhánh push lại xanh
+  // (03/09/2026). Cùng mã, hai kết quả — tức là lỗi ở CÁCH ĐO, không ở sản phẩm.
+  //
+  // Mọi lượt ghi của màn thẻ đều XẾP HÀNG MỘT (xepHangGhiThe trong hoc-sinh.html)
+  // và KHÔNG được await ở chỗ gọi. Mục nào cắt `DB.flashcard_marks.length = truoc`
+  // trong khi còn một lượt đang đứng chờ thì lượt ấy về đích SAU cú cắt — dòng nó
+  // ghi nằm lại trong bảng vĩnh viễn. Mục sau đó hỏi "kho có dòng cho thẻ B không"
+  // sẽ thấy có, và báo đỏ vì một việc nó không hề gây ra.
+  //
+  // Vì vậy: mọi mục flashcard có ghi kho đều dọn bằng ĐÚNG hàm này, không tự cắt.
+  // Chờ hàng đợi rồi mới cắt — không đoán bằng số nhịp đồng hồ nữa.
+  const langHangGhiThe = () => S.win.eval(`(async function(){
+    for (let i = 0; i < 5; i++) {
+      await _hangGhiThe;
+      for (let k = 0; k < 10; k++) await new Promise(r => setTimeout(r, 5));
+    }
+    await _hangGhiThe;
+  })()`);
+  const donDauThe = async (truoc) => {
+    await langHangGhiThe();
+    DB.flashcard_marks.length = truoc;
+  };
+
   await check("flashcard: LẬT sang mặt sau lần đầu thì ghi 'đã xem', LẶNG LẼ", async () => {
     const truoc = DB.flashcard_marks.length;
     const r = await S.win.eval(`(async function(){
@@ -5489,7 +5516,7 @@ HARD.unref && HARD.unref();
     // lời tự đánh giá — nhưng vẫn phải nằm trong ba giá trị bảng cho phép.
     if (!["hard", "normal", "easy"].includes(dong[0].self_rating))
       return "ghi một giá trị bảng flashcard_marks không nhận: " + dong[0].self_rating;
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return true;
   });
 
@@ -5508,7 +5535,7 @@ HARD.unref && HARD.unref();
     const o = JSON.parse(r);
     const dong = DB.flashcard_marks.filter(m => m.word_id === o.wid && m.student_id === "s1");
     if (dong.length > 1) return `một từ mà kho có ${dong.length} dòng — em được cộng nhiều lần`;
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return true;
   });
 
@@ -5585,7 +5612,7 @@ HARD.unref && HARD.unref();
     })()`);
     const a = JSON.parse(r).a;
     const dong = DB.flashcard_marks.filter(m => m.word_id === a && m.student_id === "s1");
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return dong.length <= 1 ? true : `kho có ${dong.length} dấu cho một từ — em được cộng nhiều lần`;
   });
 
@@ -5610,21 +5637,9 @@ HARD.unref && HARD.unref();
     for (const w of [o.a, o.b])
       if (!DB.flashcard_marks.some(m => m.word_id === w && m.student_id === "s1"))
         return "kho không có dòng cho từ " + w;
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return true;
   });
-
-  // Chờ HÀNG ĐỢI ghi của màn thẻ rỗng hẳn. Từ khi các lượt ghi xếp hàng một
-  // (xem xepHangGhiThe trong hoc-sinh.html), đếm nhịp đồng hồ không còn đủ:
-  // một lượt có thể đang đứng chờ lượt trước, và nó sẽ về đích ngay giữa cửa sổ
-  // đo của mục sau. Chờ ĐÚNG cái hàng đợi ấy thì không phải đoán nữa.
-  const langHangGhiThe = () => S.win.eval(`(async function(){
-    for (let i = 0; i < 5; i++) {
-      await _hangGhiThe;
-      for (let k = 0; k < 10; k++) await new Promise(r => setTimeout(r, 5));
-    }
-    await _hangGhiThe;
-  })()`);
 
   await check("thẻ ghi nhớ: lật nhanh A rồi B — TẢI LẠI TRANG vẫn phải thấy đủ cả hai", async () => {
     // ⚠️ MẶT CÒN LẠI CỦA LỖI TRÊN, VÀ LÀ MẶT EM THẤY.
@@ -5657,7 +5672,7 @@ HARD.unref && HARD.unref();
     if (o.boQua) return true;
     const ss = DB.study_sessions.find(x => String(x.id) === String(o.sid));
     const duoi = (ss && ss.state && ss.state.marks) || {};
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     if (!ss) return "không tìm thấy buổi thẻ dưới kho";
     if (!duoi[o.a] || !duoi[o.b])
       return "tải lại trang chỉ còn " + JSON.stringify(Object.keys(duoi))
@@ -5704,21 +5719,35 @@ HARD.unref && HARD.unref();
       if (cu === undefined) delete LOI_GHI.flashcard_marks; else LOI_GHI.flashcard_marks = cu;
     }
     // mạng ổn lại; em đã chuyển sang thẻ B rồi mới bấm Thử lại
+    // ============================================================
+    // ⚠️ ĐO ĐÚNG THỨ CÚ BẤM ẤY GÂY RA, KHÔNG ĐO CẢ LỊCH SỬ BẢNG
+    // ============================================================
+    // Câu hỏi của mục này là: "cú bấm Thử lại ghi thẻ NÀO?" Vậy phải so ẢNH TRƯỚC
+    // và ẢNH SAU của cú bấm. Bản cũ hỏi "trong bảng có dòng nào cho thẻ B không"
+    // — hỏi cả quá khứ. Một dòng do mục khác để lại là mục này đỏ, dù cú bấm hoàn
+    // toàn đúng. Đó chính là kiểu đỏ đã xảy ra trên CI của PR #88.
+    const truocBam = DB.flashcard_marks.map(m => m.word_id + "|" + m.student_id);
     const r2 = await S.win.eval(`(async function(){
       fc.index = 1; fc.flipped = false; renderFlashcard();
+      const dauTruoc = Object.keys(fc.marks);
       document.querySelector('[data-cb="fc-daxem"] button').click();
       for (let i = 0; i < 2000 && !fc.marks[${JSON.stringify(o.a)}]; i++)
         await new Promise(r => setTimeout(r, 5));
-      return JSON.stringify({ dauA: fc.marks[${JSON.stringify(o.a)}] || null,
-                              dauB: fc.marks[${JSON.stringify(o.b)}] || null });
+      await _hangGhiThe;            // cú bấm đã đi tới đích thì mới chụp ảnh sau
+      return JSON.stringify({ dauTruoc, dauSau: Object.keys(fc.marks) });
     })()`);
     const k = JSON.parse(r2);
-    const coA = DB.flashcard_marks.some(m => m.word_id === o.a && m.student_id === "s1");
-    const coB = DB.flashcard_marks.some(m => m.word_id === o.b && m.student_id === "s1");
-    DB.flashcard_marks.length = truoc;
+    const themDau = k.dauSau.filter(x => !k.dauTruoc.includes(x));
+    const sauBam = DB.flashcard_marks.map(m => m.word_id + "|" + m.student_id);
+    const themDong = sauBam.filter((x, i) => sauBam.indexOf(x) === i && !truocBam.includes(x));
+    await donDauThe(truoc);
     await S.win.eval(`xoaCanhBao("fc-daxem")`);
-    if (!coA || !k.dauA) return "Thử lại KHÔNG lưu thẻ A — việc hỏng vẫn còn nguyên đó";
-    if (coB || k.dauB) return "Thử lại lưu nhầm sang thẻ B, thẻ em đang xem lúc bấm";
+    if (!themDong.includes(o.a + "|s1") || !themDau.includes(o.a))
+      return "Thử lại KHÔNG lưu thẻ A — việc hỏng vẫn còn nguyên đó"
+           + ` (kho thêm ${JSON.stringify(themDong)}, máy thêm ${JSON.stringify(themDau)})`;
+    if (themDong.includes(o.b + "|s1") || themDau.includes(o.b))
+      return "Thử lại lưu nhầm sang thẻ B, thẻ em đang xem lúc bấm"
+           + ` (kho thêm ${JSON.stringify(themDong)}, máy thêm ${JSON.stringify(themDau)})`;
     return true;
   });
 
@@ -10644,48 +10673,90 @@ HARD.unref && HARD.unref();
       DB.vocab_words.push({ id: "wRe", term: "reuseword", set_id: "setRe", created_at: iso(-60) });
       DB.word_senses.push({ id: "dRe", word_id: "wRe", part_of_speech: "noun",
         definition: "nghĩa thử dùng lại", example_sentence: "A reuseword example.", sort_order: 0 });
+      // ⚠️ PHẢI CÓ TỪ LÀM PHƯƠNG ÁN NHIỄU. Câu trắc nghiệm cần ĐÚNG 4 phương án,
+      // 3 phương án sai lấy từ các TỪ KHÁC. Bộ chỉ có mỗi wRe thì buildChoiceItem
+      // trả về null và phép thử đo nhầm thành "hết câu" ở mọi kịch bản.
+      // Sáu từ này KHÔNG có dòng srs → không đến hạn → không vào mục ôn; chúng chỉ
+      // làm nhiễu (và nhân tiện đo luôn nhánh nạp nhiễu của loadDueBuckets).
+      for (let i = 0; i < 6; i++) {
+        DB.vocab_words.push({ id: "wReN" + i, term: "reusenoise" + i, set_id: "setRe", created_at: iso(-60) });
+        DB.word_senses.push({ id: "dReN" + i, word_id: "wReN" + i, part_of_speech: "noun",
+          definition: "nghĩa nhiễu " + i, example_sentence: "A reusenoise" + i + " example.", sort_order: 0 });
+      }
       // ĐÚNG MỘT câu hỏi cho từ này — hết câu này là hết thật.
       DB.questions.push({ id: "qRe", word_id: "wRe", sense_id: "dRe", kind: "cloze_mc",
         is_active: true, content: { sentence: "This is a reuseword test.", answer: "reuseword" } });
-      DB.srs_states.push({ id: "rRe", student_id: "sRe", word_id: "wRe", stage: 2,
+      // ⚠️ BẬC 4, KHÔNG PHẢI BẬC 2. Dạng "điền từ TỰ GÕ" chỉ mở khi mức nhớ >= 75%
+      // (choTuGo trong buildReviewItems). Bậc 4 + các lượt đầu ngày đều đúng cho
+      // mức nhớ 88% — đủ mở. Để bậc 2 thì cả nhánh cloze_type không bao giờ chạy
+      // và phép thử đo một cảnh không tồn tại.
+      DB.srs_states.push({ id: "rRe", student_id: "sRe", word_id: "wRe", stage: 4,
         correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
         auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1) });
 
-      // Đo một kịch bản: đặt lượt đúng cách đây `truoc` ngày rồi hỏi cả hai bên.
-      // ⚠️ PHẢI CHÈN CẢ HAI DẠNG BÀI. Một câu trong kho phục vụ được cả trắc nghiệm
-      // lẫn tự gõ, nên "dùng hết" chỉ đúng khi em đã làm đúng ở CẢ HAI dạng — cả
-      // chuông (Math.max hai dạng) lẫn bài tập (correctQDate theo từng dạng) đều
-      // hiểu như vậy. Chèn một dạng thôi là phép thử đo nhầm một cảnh không tồn tại.
-      const doMot = async (truoc) => {
+      // Đo một kịch bản: đặt lượt đúng của TỪNG DẠNG ở mốc riêng rồi hỏi cả hai bên.
+      // ⚠️ HAI DẠNG, HAI MỐC RIÊNG. Một câu trong kho phục vụ được cả trắc nghiệm
+      // lẫn tự gõ, và mỗi dạng giữ LỊCH SỬ RIÊNG. Cảnh PG chỉ đích danh là:
+      // một dạng vừa làm hôm qua, dạng còn lại đã quá hạn dùng lại — lúc ấy câu
+      // vẫn còn dùng được, và chuông phải nói đúng như thế.
+      // `null` = dạng ấy CHƯA từng làm đúng lần nào.
+      const doMot = async (truocMC, truocTY) => {
         DB.question_attempts.length = moc.a;
-        ["cloze_mc", "cloze_type"].forEach((k, i) =>
+        // ---- NỀN CỐ ĐỊNH: đủ để MỨC NHỚ đạt 88% ở mọi kịch bản ----
+        // ⚠️ Dạng "điền từ tự gõ" chỉ mở khi mức nhớ >= 75% (choTuGo). Mức nhớ tính
+        // từ các lượt ĐẦU NGÀY, nên phải có sẵn vài lượt đúng — nếu không, bậc 4
+        // chỉ ra 48% và cả nhánh cloze_type không bao giờ chạy.
+        // ⚠️ question_id = null: chúng KHÔNG được chặn câu nào (correctQDate chỉ
+        // nhận dòng có mã câu) và chuông cũng bỏ qua (.not question_id is null).
+        // Nhờ vậy mức nhớ giữ nguyên ở mọi kịch bản, chỉ có mốc chặn là thay đổi.
+        for (let i = 0; i < 3; i++)
+          DB.question_attempts.push({ id: 989900 + i, student_id: "sRe", session_id: null,
+            word_id: "wRe", question_id: null, exercise_kind: "meaning_mc", result: "correct",
+            is_first_of_day: true, answered_at: iso(-2 - i) });
+        [["cloze_mc", truocMC], ["cloze_type", truocTY]].forEach(([k, tr], i) => {
+          if (tr == null) return;
           DB.question_attempts.push({ id: 990000 + i, student_id: "sRe", session_id: null,
             word_id: "wRe", question_id: "qRe", exercise_kind: k, result: "correct",
-            is_first_of_day: i === 0, answered_at: iso(-truoc) }));
+            is_first_of_day: false, answered_at: iso(-tr) });
+        });
         await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
         // --- TRANG CỦA EM: câu trong KHO này còn dùng được không? ---
-        // ⚠️ ĐO ĐÚNG THỨ HAI BÊN CÙNG NÓI VỀ. Hai lối đo sai đã thử và loại:
+        // ⚠️ ĐI QUA ĐÚNG HÀM CHỌN CÂU THẬT (buildReviewItems), KHÔNG tự tính lại
+        // mốc trong phép thử. Tính lại mốc ở đây là phép thử tự viết lại luật rồi
+        // tự chấm mình đúng — bỏ hẳn nhánh dùng lại của một dạng nó vẫn xanh.
+        // Ba lối đo sai đã thử và loại:
         //   • "bài ôn có câu nào không" — kho hết thì web vẫn TỰ SINH câu từ nghĩa,
         //     nên câu trả lời lúc nào cũng là "có".
-        //   • "câu dựng ra có phải câu kho không" — web ƯU TIÊN câu tự sinh hơn câu
-        //     kho cũ, nên câu kho dùng lại được vẫn có thể không được chọn.
-        // Thứ hai bên THẬT SỰ phải thống nhất là: câu này có đang bị chặn không.
-        // Lấy từ chính dữ liệu bài ôn thật (bk.correctQDate — lịch sử web vừa đọc)
-        // và chính hàm mốc chung (mocTaiDungCau), đúng hai nhánh của bankGen.
+        //   • "câu dựng ra có phải câu kho không" với cap mặc định (1 câu/từ) — web
+        //     có thể chọn câu tự sinh trước, câu kho dùng được vẫn không xuất hiện.
+        //   • tự so done[q] với mốc trong phép thử — không chạm vào code thật.
+        // Lối đúng: xin cap LỚN để mọi nguồn câu đều có suất, rồi hỏi "câu kho qRe
+        // có được dựng thành đề không". Đó chính là câu hỏi chuông đang trả lời.
         const conCau = await S.win.eval(`(async function(){
           const bk = await loadDueBuckets({ id: "sRe", class_id: "cRe" });
           const w = (bk.today || []).concat(bk.od1 || [], bk.od2 || []).find(x => x.id === "wRe");
           if (!w) return "khong-vao-bai";
           const cfg = await loadConfig();
-          const cutoff = mocTaiDungCau(cfg);
-          // bankGen: nhánh "chưa đúng bao giờ" (!done) HOẶC nhánh "đúng đã lâu"
-          // (<= cutoff). Còn dùng được ở BẤT KỲ dạng nào là còn bài để làm —
-          // đúng phép Math.max mà chuông dùng.
-          return ["cloze_mc", "cloze_type"].some(k => {
-            const done = (bk.correctQDate && bk.correctQDate[k]) || {};
-            return !done["qRe"] || done["qRe"] <= cutoff;
-          });
+          await napCauHoiChoTu([w]);
+          if (!(w.questions || []).some(q => q.id === "qRe")) return "khong-co-kho-cau";
+          // ⚠️ DỰNG LẠI NHIỀU LẦN, KHÔNG PHẢI MỘT. buildReviewItems XÁO TRỘN thứ tự
+          // các nguồn câu, và từ thử chỉ có ĐÚNG MỘT câu trong kho: dạng nào bốc
+          // được trước thì dạng kia hết phần (usedQ). Hỏi một lần là câu trả lời
+          // phụ thuộc may rủi — phép thử sẽ lúc xanh lúc đỏ mà code không đổi gì.
+          // Hỏi 30 lần rồi gộp lại thì câu hỏi trở về đúng thứ cần biết: "câu kho
+          // này CÓ ĐƯỢC PHÉP dùng không", chứ không phải "lần này web bốc trúng chưa".
+          let dung = false; const dang = new Set();
+          for (let i = 0; i < 30; i++) {
+            const items = buildReviewItems(w, bk.all, bk.correctQDate, cfg, 20);
+            items.forEach(it => { dang.add(it.kind); if (it.question_id === "qRe") dung = true; });
+          }
+          return { dung, dang: [...dang],
+                   soi: JSON.stringify({ soTuNhieu: (bk.all || []).length,
+                     mucNho: memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark),
+                     bac: w._srs && w._srs.stage,
+                     daDung: JSON.stringify(bk.correctQDate) }) };
         })()`);
+        if (typeof conCau === "string") return { conCau, chuongBao: null };
         // --- CHUÔNG THẦY/CÔ: mục "tạm hết câu mới" có gọi tên em không ---
         await A.win.eval(`bustQueryCache(); pgStat._loaded = false; _chuongDaTai = false;
                           for (const k in _coHamTomTat) delete _coHamTomTat[k];`);
@@ -10695,25 +10766,134 @@ HARD.unref && HARD.unref();
           // và khoá của mục này là "noq|<mã em>".
           return (_notisAll || []).some(n => String(n.key || "") === "noq|sRe");
         })()`);
-        return { conCau, chuongBao };
+        return { conCau: conCau.dung, dang: conCau.dang, soi: conCau.soi, chuongBao };
       };
 
-      // (a) vừa làm đúng HÔM QUA → chưa qua mốc → KHÔNG còn câu, chuông PHẢI báo
-      const gan = await doMot(1);
-      if (gan.conCau === "khong-vao-bai") return "từ thử không vào được bài ôn — phép thử đang đo hụt";
-      // (b) làm đúng từ rất lâu → đã qua mốc → CÒN câu dùng lại, chuông KHÔNG được báo
-      const xa = await doMot(nReuse + 30);
-      if (xa.conCau === "khong-vao-bai") return "từ thử không vào được bài ôn — phép thử đang đo hụt";
+      // (0) TỰ SOI PHÉP THỬ: chưa làm đúng lần nào thì phải dựng được câu kho, và
+      // dạng TỰ GÕ phải nằm trong số các dạng dựng ra. Không có hai điều này thì
+      // mọi kết quả bên dưới đều vô nghĩa (đúng cái bẫy "xanh mà không đo gì cả").
+      const chuaLam = await doMot(null, null);
+      if (chuaLam.conCau === "khong-vao-bai") return "từ thử không vào được bài ôn — phép thử đang đo hụt";
+      if (chuaLam.conCau === "khong-co-kho-cau") return "không nạp được kho câu cho từ thử";
+      if (chuaLam.conCau !== true) return "chưa làm đúng lần nào mà câu kho đã không dùng được — phép thử hỏng · "
+        + (chuaLam.dang || []).join(",") + " · " + chuaLam.soi;
+      if (!(chuaLam.dang || []).includes("cloze_type"))
+        return "dạng TỰ GÕ chưa mở cho từ thử (" + (chuaLam.dang || []).join(",")
+             + ") — nhánh cloze_type không được đo, phép thử vô nghĩa · " + chuaLam.soi;
 
-      if (gan.conCau !== false)
-        return `câu vừa đúng hôm qua (mốc ${nReuse} ngày) mà trang em vẫn coi là dùng được`;
-      if (xa.conCau !== true)
-        return `câu đúng từ ${nReuse + 30} ngày trước mà trang em vẫn không dùng lại được`;
-      // Đây mới là điều PG yêu cầu: HAI BÊN NÓI GIỐNG NHAU ở cả hai mốc.
-      if (gan.chuongBao !== !gan.conCau || xa.chuongBao !== !xa.conCau)
-        return `chuông và trang em lệch nhau — gần mốc: em ${gan.conCau ? "còn" : "hết"} câu / chuông `
-             + `${gan.chuongBao ? "báo hết" : "không báo"} · xa mốc: em ${xa.conCau ? "còn" : "hết"} câu / chuông `
-             + `${xa.chuongBao ? "báo hết" : "không báo"}`;
+      // Bốn kịch bản. Hai cái đầu là hai dạng cùng mốc; hai cái sau là cảnh PG
+      // chỉ đích danh — một dạng vừa làm hôm qua, dạng còn lại đã quá hạn.
+      const xa = nReuse + 30;
+      const canh = [
+        { ten: "cả hai dạng vừa đúng HÔM QUA",          mc: 1,  ty: 1,  con: false },
+        { ten: "cả hai dạng đúng từ rất lâu",            mc: xa, ty: xa, con: true  },
+        { ten: "trắc nghiệm hôm qua · tự gõ đã quá hạn", mc: 1,  ty: xa, con: true  },
+        { ten: "tự gõ hôm qua · trắc nghiệm đã quá hạn", mc: xa, ty: 1,  con: true  }
+      ];
+      for (const c of canh) {
+        const r = await doMot(c.mc, c.ty);
+        if (typeof r.conCau === "string") return `${c.ten}: ${r.conCau} — phép thử đang đo hụt`;
+        if (r.conCau !== c.con)
+          return `${c.ten} (mốc ${nReuse} ngày): trang em cho ra "${r.conCau ? "còn" : "hết"} câu", `
+               + `đúng ra phải là "${c.con ? "còn" : "hết"} câu". Dạng dựng được: ${(r.dang || []).join(",") || "không dạng nào"}`;
+        // Đây mới là điều PG yêu cầu: HAI BÊN NÓI GIỐNG NHAU ở mọi mốc.
+        if (r.chuongBao !== !r.conCau)
+          return `${c.ten}: chuông và trang em lệch nhau — em ${r.conCau ? "còn" : "hết"} câu / `
+               + `chuông ${r.chuongBao ? "báo hết" : "không báo"}`;
+      }
+      return true;
+    } finally {
+      DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d; DB.questions.length = moc.q;
+      DB.srs_states.length = moc.r; DB.question_attempts.length = moc.a;
+      DB.vocab_sets.length = moc.s; DB.vocab_set_assignments.length = moc.asg;
+      DB.students.length = moc.st; DB.classes.length = moc.c;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false;`);
+    }
+  });
+
+  await check("chuông KHÔNG được đếm dạng TỰ GÕ cho em chưa mở dạng ấy", async () => {
+    // ============================================================
+    // ⚠️ NỬA CÒN LẠI CỦA "HAI MÀN HÌNH, MỘT CÂU HỎI" (PG hỏi 03/09/2026)
+    // ============================================================
+    // Một câu trong kho phục vụ được CẢ trắc nghiệm lẫn tự gõ, nên chuông lấy
+    // Math.max hai dạng: "còn câu ở dạng nào cũng là còn bài". Đúng — NHƯNG chỉ
+    // với những dạng đã MỞ cho em. Dạng "điền từ tự gõ" chỉ mở khi mức nhớ của
+    // từ đó >= 75% (moDangTuGo).
+    //
+    // Em ở bậc thấp, vừa làm đúng câu duy nhất ở TRẮC NGHIỆM hôm qua:
+    //   trang em  → cloze_mc bị chặn, cloze_type CHƯA MỞ  ⇒ hết câu kho
+    //   chuông cũ → cột cloze_type còn nguyên              ⇒ "còn câu", im lặng
+    // Lệch này IM LẶNG chứ không doạ nhầm, nên nó nằm im lâu hơn lỗi ở việc 1.
+    const moc = { w: DB.vocab_words.length, d: DB.word_senses.length, q: DB.questions.length,
+                  r: DB.srs_states.length, a: DB.question_attempts.length,
+                  s: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                  st: DB.students.length, c: DB.classes.length };
+    try {
+      DB.classes.push({ id: "cGo", name: "Lớp thử tự gõ", sort_order: 94, level: "5.5" });
+      DB.students.push({ id: "sGo", display_name: "Em Gõ", username: "sGo",
+                         class_id: "cGo", is_active: true, sort_order: 94 });
+      DB.vocab_sets.push({ id: "setGo", title: "Bộ thử tự gõ", group_id: "g1",
+                           is_published: false, sort_order: 94, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgGo", set_id: "setGo", class_id: "cGo",
+                                       student_id: null, deadline: null, deadline_done: false });
+      DB.vocab_words.push({ id: "wGo", term: "typeword", set_id: "setGo", created_at: iso(-60) });
+      DB.word_senses.push({ id: "dGo", word_id: "wGo", part_of_speech: "noun",
+        definition: "nghĩa thử tự gõ", example_sentence: "A typeword example.", sort_order: 0 });
+      // từ làm nhiễu (câu trắc nghiệm cần đủ 4 phương án)
+      for (let i = 0; i < 6; i++) {
+        DB.vocab_words.push({ id: "wGoN" + i, term: "typenoise" + i, set_id: "setGo", created_at: iso(-60) });
+        DB.word_senses.push({ id: "dGoN" + i, word_id: "wGoN" + i, part_of_speech: "noun",
+          definition: "nghĩa nhiễu gõ " + i, example_sentence: "A typenoise" + i + " example.", sort_order: 0 });
+      }
+      DB.questions.push({ id: "qGo", word_id: "wGo", sense_id: "dGo", kind: "cloze_mc",
+        is_active: true, content: { sentence: "This is a typeword test.", answer: "typeword" } });
+      // ⚠️ BẬC 1, KHÔNG CÓ LƯỢT ĐẦU NGÀY NÀO → mức nhớ 12% (cộng cả 5% thưởng thẻ
+      // ghi nhớ mà chuông rộng tay cho sẵn thì cũng chỉ 17%). Dạng tự gõ CHƯA MỞ.
+      DB.srs_states.push({ id: "rGo", student_id: "sGo", word_id: "wGo", stage: 1,
+        correct_days: 0, lapses: 0, is_retired: false, self_retired: false,
+        auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1) });
+      // Làm đúng câu duy nhất ở TRẮC NGHIỆM hôm qua — chưa qua mốc dùng lại.
+      DB.question_attempts.push({ id: 991000, student_id: "sGo", session_id: null,
+        word_id: "wGo", question_id: "qGo", exercise_kind: "cloze_mc", result: "correct",
+        is_first_of_day: false, answered_at: iso(-1) });
+
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      // --- TRANG CỦA EM: đi qua chính hàm chọn câu thật ---
+      const em = await S.win.eval(`(async function(){
+        const bk = await loadDueBuckets({ id: "sGo", class_id: "cGo" });
+        const w = (bk.today || []).concat(bk.od1 || [], bk.od2 || []).find(x => x.id === "wGo");
+        if (!w) return "khong-vao-bai";
+        const cfg = await loadConfig();
+        await napCauHoiChoTu([w]);
+        if (!(w.questions || []).some(q => q.id === "qGo")) return "khong-co-kho-cau";
+        // Dựng lại nhiều lần rồi gộp — buildReviewItems xáo trộn thứ tự nguồn câu.
+        let conCau = false, moTuGo = false;
+        for (let i = 0; i < 30; i++)
+          buildReviewItems(w, bk.all, bk.correctQDate, cfg, 20).forEach(it => {
+            if (it.question_id === "qGo") conCau = true;
+            if (it.kind === "cloze_type") moTuGo = true;
+          });
+        return { conCau, moTuGo,
+                 mucNho: memoryPercentV3(cfg, w._srs, w._fodResults || [], !!w._mark) };
+      })()`);
+      if (typeof em === "string") return em + " — phép thử đang đo hụt";
+      // Tự soi: nếu dạng tự gõ lại đang MỞ thì phép thử không đo được thứ nó nói.
+      if (em.moTuGo)
+        return `dạng tự gõ đang MỞ (mức nhớ ${em.mucNho}%) — phép thử cần một em CHƯA mở dạng ấy`;
+      if (em.conCau !== false)
+        return "trang em vẫn còn câu kho — phép thử dựng cảnh sai";
+
+      // --- CHUÔNG THẦY/CÔ ---
+      await A.win.eval(`bustQueryCache(); pgStat._loaded = false; _chuongDaTai = false;
+                        for (const k in _coHamTomTat) delete _coHamTomTat[k];`);
+      const chuongBao = await A.win.eval(`(async function(){
+        await loadNotifications(true);
+        return (_notisAll || []).some(n => String(n.key || "") === "noq|sGo");
+      })()`);
+      if (!chuongBao)
+        return "em hết câu kho mà chuông vẫn im — chuông đang đếm cả dạng TỰ GÕ "
+             + `chưa mở cho em (mức nhớ ${em.mucNho}%, ngưỡng 75%)`;
       return true;
     } finally {
       DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d; DB.questions.length = moc.q;
@@ -10737,7 +10917,10 @@ HARD.unref && HARD.unref();
       await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
       let nghia = 0;
       const goc = DB.word_senses;
-      const b = await S.win.eval(`loadReviewBundle({ id: "sPhinh", class_id: "cPhinh" })`);
+      // ⚠️ ĐO QUA loadDueBuckets, KHÔNG PHẢI loadReviewBundle. Nội dung nay chỉ nạp
+      // SAU khi đã chia mục và cắt trần 50 từ (PG chốt 03/09/2026), nên đo ở
+      // loadReviewBundle là đo một nửa đường và luôn ra 0 nghĩa.
+      const b = await S.win.eval(`loadDueBuckets({ id: "sPhinh", class_id: "cPhinh" })`);
       (b.all || []).forEach(w => nghia += (w.word_senses || []).length);
       return { tu: (b.all || []).length, nghia };
     };
@@ -10812,7 +10995,8 @@ HARD.unref && HARD.unref();
     const doTai = async () => {
       await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
       QCOUNT = 0;
-      const b = await S.win.eval(`loadReviewBundle({ id: "sCu", class_id: "cCu" })`);
+      // ⚠️ QUA loadDueBuckets — xem lý do ở phép thử "thêm bộ CÔNG KHAI" ngay trên.
+      const b = await S.win.eval(`loadDueBuckets({ id: "sCu", class_id: "cCu" })`);
       const luot = QCOUNT;
       let nghia = 0;
       (b.all || []).forEach(w => nghia += (w.word_senses || []).length);
@@ -10873,6 +11057,93 @@ HARD.unref && HARD.unref();
       DB.word_synonyms.length = moc.y; DB.srs_states.length = moc.r;
       DB.vocab_sets.length = moc.s; DB.vocab_set_assignments.length = moc.asg;
       DB.students.length = moc.st; DB.classes.length = moc.c;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+    }
+  });
+
+  await check("nội dung chỉ tải SAU khi cắt trần 50 từ — từ bị hoãn và từ quá cũ thì KHÔNG", async () => {
+    // ============================================================
+    // ⚠️ THỨ TỰ MỚI LÀ THỨ ĐANG ĐO, KHÔNG PHẢI SỐ BYTE
+    // ============================================================
+    // Luật PG chốt 03/09/2026: chia mục OD2/OD1/Hôm nay và cắt trần 50 từ TRƯỚC,
+    // rồi mới xin nghĩa + ví dụ + đồng nghĩa — và chỉ xin cho những từ thật sự
+    // vào buổi hôm nay.
+    //
+    // Nạp trước khi cắt thì phép thử "thêm bộ cũ" vẫn xanh (số bộ không đổi mà),
+    // nhưng một em bỏ bê lâu ngày, đến hạn 300 từ, vẫn phải kéo về nội dung của
+    // cả 300 trong khi hôm nay chỉ làm được 50. Ở đây đo thẳng vào chỗ ấy:
+    //   • từ vào mục      → PHẢI có nghĩa
+    //   • từ bị HOÃN      → PHẢI rỗng
+    //   • từ QUÁ CŨ       → PHẢI rỗng
+    // và tất cả gói trong ĐÚNG MỘT lượt đọc nội dung, không phải mỗi từ một lượt.
+    const moc = { w: DB.vocab_words.length, d: DB.word_senses.length, r: DB.srs_states.length,
+                  s: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                  st: DB.students.length, c: DB.classes.length };
+    try {
+      DB.classes.push({ id: "cTran", name: "Lớp thử trần", sort_order: 97, level: "5.5" });
+      DB.students.push({ id: "sTran", display_name: "Em trần", username: "sTran",
+                         class_id: "cTran", is_active: true, sort_order: 97 });
+      DB.vocab_sets.push({ id: "setTran", title: "Bộ thử trần", group_id: "g1",
+                           is_published: false, sort_order: 97, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgTran", set_id: "setTran", class_id: "cTran",
+                                       student_id: null, deadline: null, deadline_done: false });
+      const themTu = (id, ngayHen, quaCu) => {
+        DB.vocab_words.push({ id, term: id, set_id: "setTran", created_at: iso(-60) });
+        DB.word_senses.push({ id: "d" + id, word_id: id, part_of_speech: "noun",
+          definition: "nghia cua " + id, example_sentence: "An example sentence for " + id + ".",
+          sort_order: 0 });
+        DB.srs_states.push({ id: "r" + id, student_id: "sTran", word_id: id, stage: 2,
+          correct_days: 1, lapses: 0, is_retired: false, self_retired: false,
+          auto_qua_han: !!quaCu, next_review_date: ngayHen, last_result_date: ds(-1) });
+      };
+      // 70 từ đến hạn HÔM NAY → trần 50, dư 20 phải bị hoãn.
+      for (let i = 0; i < 70; i++) themTu("wTr" + i, ds(0), false);
+      // 5 từ quá hạn 40 ngày và do web tự ép lịch → "quá cũ", rút khỏi mọi mục.
+      for (let i = 0; i < 5; i++) themTu("wCu" + i, ds(-40), true);
+
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+      globalThis.QLOG = [];
+      const bk = await S.win.eval(`loadDueBuckets({ id: "sTran", class_id: "cTran" })`);
+      const doTu = QLOG.filter(t => t === "vocab_words").length;
+      QLOG = null;
+
+      if ((bk.today || []).length !== 50)
+        return `mục hôm nay phải đúng 50 từ (trần), đang có ${(bk.today || []).length}`;
+      if ((bk.hoanLai || []).length !== 20)
+        return `phải hoãn 20 từ, đang hoãn ${(bk.hoanLai || []).length}`;
+      if ((bk.quaCu || []).length !== 5)
+        return `phải có 5 từ quá cũ, đang có ${(bk.quaCu || []).length}`;
+
+      const coNghia = w => ((w.word_senses || []).length > 0);
+      const thieu = (bk.today || []).filter(w => !coNghia(w));
+      if (thieu.length)
+        return `${thieu.length} từ ĐÃ vào mục ôn mà không có nghĩa — em sẽ bị báo oan "thầy/cô chưa soạn nội dung"`;
+      const thuaHoan = (bk.hoanLai || []).filter(coNghia);
+      if (thuaHoan.length)
+        return `${thuaHoan.length} từ BỊ HOÃN vẫn được tải nghĩa — hôm nay không đụng tới chúng`;
+      const thuaCu = (bk.quaCu || []).filter(coNghia);
+      if (thuaCu.length)
+        return `${thuaCu.length} từ QUÁ CŨ vẫn được tải nghĩa — chúng đã rút khỏi mọi mục`;
+
+      // Bản sao trong bk.all (nguồn phương án nhiễu) cũng phải theo đúng luật ấy.
+      const soCoNghia = (bk.all || []).filter(coNghia).length;
+      if (soCoNghia !== 50)
+        return `đúng 50 từ vào buổi hôm nay mà kho nhiễu lại có nghĩa cho ${soCoNghia} từ`;
+
+      // ⚠️ VÀ KHÔNG ĐƯỢC BĂM THÀNH MỖI TỪ MỘT LƯỢT. Đây là lối sai đã đo và đã bỏ:
+      // 50 mã UUID nhồi từng cái một là 50 vòng đi-về, mỗi vòng còn kéo theo một
+      // lượt xin phép CORS. Danh mục gọn 1 lượt + nội dung 1 lượt = 2.
+      // Đúng 3: danh mục gọn 2 lượt (lối lật bằng MỐC phải hỏi thêm một lượt để
+      // chắc chắn đã hết) + nội dung 1 lượt. Băm theo từng từ thì con số này là 50.
+      if (doTu > 3)
+        return `đọc bảng vocab_words ${doTu} lượt cho một lần mở trang — nội dung phải gói trong ĐÚNG MỘT lô`;
+      return true;
+    } finally {
+      DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d;
+      DB.srs_states.length = moc.r; DB.vocab_sets.length = moc.s;
+      DB.vocab_set_assignments.length = moc.asg;
+      DB.students.length = moc.st; DB.classes.length = moc.c;
+      globalThis.QLOG = null;
       await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
     }
   });

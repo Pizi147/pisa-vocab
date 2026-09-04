@@ -1292,7 +1292,7 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, words, srsAll, catts, qs, sts, cls, sets] = await Promise.all([
+      const [asg, words, srsAll, catts, qs, sts, cls, sets, fods] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
@@ -1348,7 +1348,23 @@
           : Promise.resolve(null),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
-        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id"))
+        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
+        // ⚠️ DÙNG CHUNG VỚI MÀN TỔNG QUAN, KHÔNG PHẢI LƯỢT ĐỌC RIÊNG.
+        // loadProgressData gọi ĐÚNG hàm này ngay khi PG mở trang, và nó có bộ đệm
+        // (khoá "tomtat:fod:…" khai báo bảng question_attempts). Chuông quét sâu
+        // chạy SAU đó — lúc rảnh, hoặc khi PG bấm mở chuông — nên tới nơi thì dữ
+        // liệu đã nằm sẵn trong đệm.
+        //
+        // ĐO ĐƯỢC 03/09/2026, đúng cảnh PG dùng (mở trang rồi mở chuông, không xoá
+        // đệm ở giữa):  kho chưa chạy V21: 28 → 28 lượt · 1,64s → 1,64s
+        //               kho đã chạy V21+V22: 21 → 21 lượt · 1,88s → 1,81s
+        // Tức là KHÔNG TỐN THÊM LƯỢT NÀO. (Đo riêng mỗi mình cái chuông với đệm
+        // trống thì +1 lượt ~0,05s — nhưng đó không phải cảnh có thật, vì Tổng quan
+        // luôn chạy trước.)
+        //
+        // Cần để biết em ĐÃ ĐƯỢC MỞ dạng "điền từ tự gõ" cho từng từ hay chưa —
+        // xem phép trừ "tạm hết câu mới" bên dưới.
+        _kemHetCau ? docFodChoMucNho(cfg) : Promise.resolve(null)
       ]);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
@@ -1584,10 +1600,22 @@
       (srs || []).forEach(s => {
         const qids = qByWord[s.word_id];
         if (!qids || !qids.length) return;
-        // còn câu ở dạng nào cũng là còn bài để làm → lấy giá trị LỚN NHẤT
-        const remain = Math.max(
-          qids.filter(qid => !correctSet.has(`${s.student_id}|cloze_mc|${qid}`)).length,
-          qids.filter(qid => !correctSet.has(`${s.student_id}|cloze_type|${qid}`)).length);
+        const conO = k => qids.filter(qid => !correctSet.has(`${s.student_id}|${k}|${qid}`)).length;
+        // ============================================================
+        // ⚠️ CHỈ ĐẾM DẠNG EM THẬT SỰ ĐƯỢC LÀM (PG hỏi 03/09/2026)
+        // ============================================================
+        // Một câu trong kho phục vụ được CẢ trắc nghiệm lẫn tự gõ, nên "còn câu ở
+        // dạng nào cũng là còn bài" — ĐÚNG, nhưng chỉ với những dạng đã MỞ cho em.
+        // Dạng "điền từ tự gõ" chỉ mở khi mức nhớ của từ đó >= 75% (moDangTuGo).
+        // Bản cũ cộng luôn cột tự gõ cho MỌI em, kể cả em chưa tới ngưỡng — nên
+        // với em ấy chuông thấy "còn câu" trong khi em mở bài ra không có câu kho
+        // nào để làm. Lệch này im lặng (chuông không kêu) chứ không doạ nhầm, nên
+        // nó nằm im lâu; giờ vá nốt.
+        //
+        // fods == null (kho chưa chạy V21 và đường lui cũng hụt) → GIỮ NGUYÊN cách
+        // cũ. Thà im còn hơn báo bừa dựa trên dữ liệu không có.
+        const moTuGo = !fods || moDangTuGo(cfg, s, fods[s.student_id + "|" + s.word_id] || [], true);
+        const remain = moTuGo ? Math.max(conO("cloze_mc"), conO("cloze_type")) : conO("cloze_mc");
         const b = outByStudent[s.student_id] = outByStudent[s.student_id] || { out: [], low: [] };
         if (remain === 0) b.out.push(s.word_id);
         else if (remain <= cfg.low_question_warning) b.low.push(s.word_id);
@@ -7237,11 +7265,16 @@
         ["cloze_mc", "cloze_type"].forEach(k => {
           qstat[k] = { total: bankQs.length, used: bankQs.filter(q => (correctQ[k] || new Set()).has(q.id)).length };
         });
-        // còn câu ở BẤT KỲ dạng nào cũng là còn bài để làm
-        const remain = Math.max(qstat.cloze_mc.total - qstat.cloze_mc.used,
-                                qstat.cloze_type.total - qstat.cloze_type.used);
-        const hasBank = qstat.cloze_mc.total > 0;
         const fc = markSet.has(w.id);
+        // Còn câu ở bất kỳ dạng nào cũng là còn bài — nhưng CHỈ TÍNH DẠNG ĐÃ MỞ,
+        // đúng một luật với chuông và với bài tập của em (xem moDangTuGo).
+        // ⚠️ Ở màn hình này số liệu là CHÍNH XÁC: gg.fod và dấu thẻ ghi nhớ đều đã
+        // đọc sẵn cho đúng em này, nên truyền dấu thật chứ không đoán như chuông.
+        const remain = moDangTuGo(cfg, st, gg.fod, fc)
+          ? Math.max(qstat.cloze_mc.total - qstat.cloze_mc.used,
+                     qstat.cloze_type.total - qstat.cloze_type.used)
+          : qstat.cloze_mc.total - qstat.cloze_mc.used;
+        const hasBank = qstat.cloze_mc.total > 0;
         return { ...w, _srs: st, _agg: gg, _qstat: qstat, _fc: fc,
                  _pct: memoryPercentV3(cfg, st, gg.fod, fc),
                  _noq: hasBank && remain === 0, _lowq: hasBank && remain > 0 && remain <= cfg.low_question_warning };
