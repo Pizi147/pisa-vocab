@@ -2348,6 +2348,82 @@ function docFodGanDay(tuNgay, soLuot) {
     () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }),
     QCACHE_TTL, ["question_attempts"]);
 }
+// ============================================================
+// "EM CÒN CÂU NÀO CHƯA LÀM ĐÚNG GẦN ĐÂY?" — CÂU ĐỌC NẶNG NHẤT CỦA CẢ WEB
+// ============================================================
+// ⚠️ ĐO ĐƯỢC 04/09/2026 trên đúng cỡ dữ liệu của PG (32 em · 3.000 từ · 200.000
+// lượt trả lời), và đây là con số lớn nhất còn lại của cả dự án:
+//
+//   question_attempts (id, student_id, question_id, exercise_kind)
+//       →  3,78 MB · 14 lượt, MỖI LẦN PG mở chuông
+//
+// Ảnh DevTools của PG: 2,3 MB mất 54 giây — đường truyền tới kho chỉ ~0,3 Mbps.
+// Ở tốc độ ấy riêng câu này là gần MỘT PHÚT RƯỠI. Số LƯỢT đã cắt xong từ đợt
+// trước (149 → 14); thứ còn lại là DUNG LƯỢNG, mà dung lượng thì chỉ có một cách
+// chữa: bảo kho đếm hộ.
+//
+// Chuông chỉ cần MỘT CON SỐ cho mỗi (em, từ, dạng bài): bao nhiêu câu đang bật
+// của từ đó em đã làm đúng sau mốc. Kho đã chạy V23 thì trả đúng con số ấy.
+//
+// ⚠️ CÁCH GỘP DẠNG BÀI DỰNG TỪ CHÍNH normAttemptKind, rồi mới gửi xuống kho.
+// Luật ở lại JavaScript, kho chỉ áp cái bảng nó được đưa — không có bản thứ hai
+// nằm dưới kho để lệch nhau. Thêm một dạng bài dùng kho câu thì sửa ĐÚNG ở đây.
+const DANG_DUNG_KHO = ["cloze_mc", "cloze_type", "synonym_mc"];
+function gopDangKho() {
+  const g = {};
+  DANG_DUNG_KHO.forEach(k => { const n = normAttemptKind(k); (g[n] = g[n] || []).push(k); });
+  return g;
+}
+function docCauDungGanDay(moc) {
+  return nhoTam(`tomtat:caudung:${moc}`,
+    () => _goiTomTat("cau_dung_gan_day", { p_tu: moc, p_gop: gopDangKho() }),
+    QCACHE_TTL, ["question_attempts"]);
+}
+// Trả về một đối tượng có ĐÚNG MỘT phép hỏi:
+//   daDung(mã em, mã từ, dạng bài) → số câu ĐANG BẬT của từ ấy em đã làm đúng
+// rồi trong cửa sổ mốc. Chỗ gọi trừ nó khỏi SỐ CÂU của từ (so_cau, V22 trả sẵn).
+// Hai đường cho ra CÙNG một con số; chỉ khác giá phải trả.
+async function docSoCauDaDung(cfg) {
+  const moc = mocTaiDungCau(cfg);
+  const gon = await docCauDungGanDay(moc);
+  if (gon) {
+    const m = new Map();
+    (gon || []).forEach(r => m.set(r.s + "|" + r.w + "|" + r.k, r.n));
+    // Kho đã lọc theo is_active và word_id nên con số này không bao giờ vượt quá
+    // số câu đang bật của từ — nhưng vẫn kẹp lại, thà thiếu còn hơn ra số âm.
+    return { gon: true,
+             daDung: (sid, wid, k) => m.get(sid + "|" + wid + "|" + k) || 0 };
+  }
+  // ĐƯỜNG LUI — kho chưa chạy V23. Đọc thô rồi tự đếm, y hệt hành vi cũ.
+  // ⚠️ HAI PHÉP CẮT PHẢI GIỮ NGUYÊN:
+  //   • .gt("answered_at", mocTaiDungCau) — cùng một luật với bài tập của em;
+  //     bỏ nó là đọc cả đời lịch sử (đã đo: 149 lượt · 16,7 giây).
+  //   • .in("exercise_kind", DANG_DUNG_KHO) — mọi dạng khác tải về rồi không bao
+  //     giờ khớp khoá nào. Cắt ở máy chủ cho ra kết quả Y HỆT.
+  // ⚠️ ĐƯỜNG LUI CÒN PHẢI TỰ ĐỌC MÃ TỪNG CÂU. Đường nhanh chỉ cần SỐ câu (đã có
+  // sẵn trong so_cau của V22), nên chỗ gọi không đưa mã câu xuống nữa — nhờ vậy
+  // kho chạy đủ V22+V23 thì bảng questions KHÔNG bị đọc lần nào (đo được: bớt
+  // 0,54 MB · 4 lượt). Đường lui thì bắt buộc phải có mã để trừ ra.
+  // ⚠️ Bộ cột phải KHỚP với đường lui trong docNoiDungTu — bộ đệm khoá theo TÊN
+  // "questions" chứ không theo danh sách cột, nên hai nơi lệch cột là nơi nào
+  // chạy trước thì bản thiếu cột của nơi đó được dùng lại cho cả hai.
+  const [rows, qs] = await Promise.all([
+    cachedFetchAll("att:correct", () => sb.from("question_attempts")
+      .select("id,student_id,question_id,exercise_kind").eq("result", "correct")
+      .not("question_id", "is", null).gt("answered_at", moc)
+      .in("exercise_kind", DANG_DUNG_KHO).order("id"), QCACHE_TTL, "id"),
+    cachedFetchAll("questions", () => sb.from("questions")
+      .select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id")
+  ]);
+  const theoTu = {};
+  (qs || []).forEach(q => { if (q.is_active) (theoTu[q.word_id] = theoTu[q.word_id] || []).push(q.id); });
+  const bo = new Set((rows || []).map(a =>
+    `${a.student_id}|${normAttemptKind(a.exercise_kind)}|${a.question_id}`));
+  return { gon: false,
+           daDung: (sid, wid, k) =>
+             (theoTu[wid] || []).filter(qid => bo.has(`${sid}|${k}|${qid}`)).length };
+}
+
 // Danh mục từ cho TRANG CHỦ CỦA MỘT EM (V23). Trả về
 //   { dem: [{set_id, so_tu}], cua_em: [{id, set_id, term}] }
 // hoặc null nếu kho chưa chạy V23.

@@ -500,6 +500,30 @@ const sbMock = {
     // ============================================================
     // V23 — DANH MỤC TỪ CỦA MỘT EM (chép đúng luật của file V23-...sql)
     // ============================================================
+    if (ten === "cau_dung_gan_day") {
+      if (!V23_BAT) return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+      // chép đúng luật của hàm SQL: chỉ câu ĐANG BẬT, đúng từ ấy, và
+      // count(distinct question_id) SAU khi gộp dạng theo bảng p_gop.
+      const bat = new Map();
+      (DB.questions || []).forEach(q => { if (q.is_active) bat.set(String(q.id), String(q.word_id)); });
+      const gom = new Map();
+      (DB.question_attempts || []).forEach(a => {
+        if (a.result !== "correct" || !a.question_id) return;
+        if (!(a.answered_at > args.p_tu)) return;
+        if (bat.get(String(a.question_id)) !== String(a.word_id)) return;
+        Object.entries(args.p_gop || {}).forEach(([k, ds]) => {
+          if (!ds.includes(a.exercise_kind)) return;
+          const key = a.student_id + "|" + a.word_id + "|" + k;
+          if (!gom.has(key)) gom.set(key, new Set());
+          gom.get(key).add(String(a.question_id));
+        });
+      });
+      return { data: [...gom.entries()].map(([key, bo]) => {
+        const [s0, w0, k0] = key.split("|");
+        return { s: s0, w: w0, k: k0, n: bo.size };
+      }), error: null };
+    }
     if (ten === "tom_tat_tu_cua_em") {
       if (!V23_BAT) return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
@@ -1134,21 +1158,35 @@ HARD.unref && HARD.unref();
     const m = A.src.match(/async function loadNotifications[\s\S]*?\n      \]\);/);
     if (!m) return "không đọc được loadNotifications";
     // Nới cửa sổ soi: giữa cờ và câu đọc nay có một khối chú thích dài giải thích
-    // vì sao câu này phải có mốc ngày và chỉ đọc ba dạng bài.
-    if (!/_kemHetCau[\s\S]{0,2200}?cachedFetchAll\("att:correct"/.test(m[0]))
-      return 'att:correct không còn được chặn bởi cờ _kemHetCau';
-    // ⚠️ VÀ PHẢI CÓ HAI PHÉP CẮT. Không có chúng thì câu này đọc cả đời lịch sử
-    // của cả trường: đo được 149 lượt đi mạng · 15,4 giây với 200.000 lượt trả lời
+    // vì sao câu này nặng và vì sao có hai đường.
+    // ⚠️ Câu đọc đã chuyển sang docSoCauDaDung (engine3.js) — nhưng CỜ CHẶN vẫn
+    // phải nằm ở đây: nhịp một tuyệt đối không được đụng vào nó.
+    if (!/_kemHetCau[\s\S]{0,2400}?docSoCauDaDung\(/.test(m[0]))
+      return 'câu đọc "em còn câu nào" không còn được chặn bởi cờ _kemHetCau';
+    // ⚠️ VÀ ĐƯỜNG LUI PHẢI CÓ ĐỦ HAI PHÉP CẮT. Không có chúng thì nó đọc cả đời
+    // lịch sử của cả trường: đo được 149 lượt · 15,4 giây với 200.000 lượt trả lời
     // (PG chụp được 03/09/2026, và nó nặng thêm mỗi tháng).
-    const mAtt = m[0].match(/cachedFetchAll\("att:correct"[\s\S]{0,600}?\)\n/);
-    if (!mAtt) return "không đọc được câu att:correct";
+    // ⚠️ Đọc file tại chỗ: hằng ENG dùng chung được khai báo mãi phía dưới, đọc
+    // sớm là vướng vùng chết của `const` và cả bộ kiểm thử nổ ngay từ mục này.
+    const EG = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const mDoc = EG.match(/async function docSoCauDaDung[\s\S]*?\n\}/);
+    if (!mDoc) return "không đọc được docSoCauDaDung trong engine3.js";
+    // ⚠️ CẮT THEO ĐỘ DÀI, đừng cắt tới dấu ")" đầu tiên: câu đọc nay xuống dòng
+    // nhiều lần, mà `sb.from("question_attempts")` đã có sẵn một ")" ở cuối dòng
+    // đầu — cắt ở đó là soi hụt hai phép cắt nằm ở các dòng sau.
+    const iAtt = mDoc[0].indexOf('cachedFetchAll("att:correct"');
+    if (iAtt < 0) return "đường lui không còn câu att:correct";
+    const mAtt = [mDoc[0].slice(iAtt, iAtt + 600)];
     // ⚠️ PHẢI LÀ mocTaiDungCau, không phải một con số ngày tự đặt. Đó mới là mốc
     // mà BÀI TẬP CỦA EM dùng để quyết định câu nào còn dùng được; chuông đặt mốc
     // khác là hai màn hình nói hai điều về cùng một từ (PG bắt được 03/09/2026).
-    if (!/gt\("answered_at",\s*mocTaiDungCau\(/.test(mAtt[0]))
-      return "att:correct không dùng chung mốc mocTaiDungCau với bài tập của em";
+    if (!/mocTaiDungCau\(cfg\)/.test(mDoc[0]) || !/gt\("answered_at",\s*moc\)/.test(mAtt[0]))
+      return "đường lui không dùng chung mốc mocTaiDungCau với bài tập của em";
     if (!/in\("exercise_kind"/.test(mAtt[0]))
-      return "att:correct không lọc dạng bài — kéo về cả những dạng không bao giờ khớp";
+      return "đường lui không lọc dạng bài — kéo về cả những dạng không bao giờ khớp";
+    // ⚠️ VÀ ĐƯỜNG NHANH PHẢI DỰNG BẢNG GỘP TỪ CHÍNH normAttemptKind, không chép tay.
+    if (!/normAttemptKind\(k\)/.test(EG.match(/function gopDangKho[\s\S]*?\n\}/)?.[0] || ""))
+      return "gopDangKho không dựng từ normAttemptKind — hai bản luật gộp sẽ lệch nhau";
     return true;
   });
   check("admin: bấm mở chuông thì mới tính mục 'hết câu mới'", () => {

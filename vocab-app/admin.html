@@ -1292,7 +1292,7 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, words, srsAll, catts, qs, sts, cls, sets, fods] = await Promise.all([
+      const [asg, words, srsAll, dungKho, sts, cls, sets, fods] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
@@ -1307,44 +1307,16 @@
           // ============================================================
           // ⚠️ CÂU ĐỌC NẶNG NHẤT CỦA CẢ TRANG THẦY/CÔ — ĐỌC KỸ TRƯỚC KHI SỬA
           // ============================================================
-          // Nó lấy những câu em ĐÃ TRẢ LỜI ĐÚNG, để trừ ra và biết em còn câu mới
-          // nào chưa làm ("em hết câu mới cho 5 từ").
+          // Nó trả lời "em còn câu mới nào chưa làm không". Toàn bộ phần nặng nhọc
+          // nay nằm trong docSoCauDaDung (engine3.js) — đọc chú thích dài ở đó.
           //
-          // Bản cũ KHÔNG CÓ MỐC NGÀY: mọi lượt đúng của MỌI em từ ngày đầu tiên.
-          // Đo được 03/09/2026 với 200.000 lượt: **149 lượt đi mạng · 16,7 giây**
-          // cho MỘT lần mở chuông — và mỗi tháng dùng thêm là nặng thêm một ít.
-          // Đúng con số PG chụp được (199 lượt, hơn một phút).
+          // Tóm tắt: kho ĐÃ CHẠY V23 thì hỏi kho đếm hộ, trả về đúng một con số cho
+          // mỗi (em, từ, dạng bài). Chưa chạy thì đọc thô như cũ, có đủ hai phép cắt
+          // (mốc mocTaiDungCau và ba dạng bài). Hai đường cho ra cùng kết quả.
           //
-          // ⚠️ MỐC PHẢI LÀ mocTaiDungCau(cfg) — ĐÚNG MỘT LUẬT VỚI BÀI TẬP CỦA EM.
-          //
-          // Luật của web: câu vừa trả lời đúng thì tạm không hỏi lại, quá
-          // reuse_correct_after_days ngày là dùng lại được (xem mocTaiDungCau và
-          // buildReviewItems trong engine3.js). Nên "câu đã dùng hết" chỉ có nghĩa
-          // là "có lượt đúng SAU mốc ấy".
-          //
-          // Bản trước chỗ này đọc MỌI lượt đúng từ ngày đầu tiên, tức là coi một
-          // câu em làm đúng nửa năm trước là mất hẳn. Chuông báo em hết câu trong
-          // khi em mở bài ra vẫn có câu để làm — hai màn hình nói hai điều khác
-          // nhau về cùng một từ. (Bản vá 03/09 của tôi cắt theo 150 ngày cũng
-          // vẫn sai luật, chỉ là sai ít hơn.)
-          //
-          // Dùng .gt chứ không .gte: bài tập coi câu đúng ĐÚNG BẰNG mốc là dùng
-          // lại được (done <= cutoff), nên chuông cũng phải để nó ra ngoài.
-          // ⚠️ VÀ CHỈ ĐỌC BA DẠNG BÀI CÓ THỂ KHỚP. Phép trừ bên dưới chỉ tra hai
-          // khoá "cloze_mc" và "cloze_type" (xem correctSet · normAttemptKind, mà
-          // normAttemptKind chỉ đổi synonym_mc → cloze_mc). Mọi dạng khác — và cả
-          // dòng cũ có exercise_kind rỗng — được tải về rồi KHÔNG BAO GIỜ khớp với
-          // khoá nào. Bỏ chúng ở máy chủ cho ra kết quả Y HỆT, chỉ là không phải
-          // kéo về nữa. Đây là phép cắt AN TOÀN TUYỆT ĐỐI, không đánh đổi gì.
-          ? cachedFetchAll("att:correct", () => sb.from("question_attempts").select("id,student_id,question_id,exercise_kind").eq("result", "correct").not("question_id", "is", null).gt("answered_at", mocTaiDungCau(cfg)).in("exercise_kind", ["cloze_mc", "cloze_type", "synonym_mc"]).order("id"), QCACHE_TTL, "id")
-          : Promise.resolve(null),
-        // ⚠️ MÃ TỪNG CÂU chỉ cần ở NHỊP HAI. Mục "em tạm hết câu mới" phải trừ ra đúng
-        // những câu em ĐÃ trả lời đúng, nên nó cần mã từng câu chứ không phải số
-        // đếm. Nhịp một không tính mục đó, nên không đọc.
-        _kemHetCau
-          // ⚠️ Bộ cột phải KHỚP với đường lui trong docNoiDungTu (engine3.js) — bộ
-          // đệm khoá theo TÊN chứ không theo danh sách cột.
-          ? cachedFetchAll("questions", () => sb.from("questions").select("id,word_id,sense_id,is_active").order("id"), QCACHE_TTL, "id")
+          // ĐO 04/09/2026 với 200.000 lượt: đường thô là 3,78 MB · 14 lượt cho MỘT
+          // lần mở chuông — trên đường truyền của PG là gần một phút rưỡi ngồi chờ.
+          ? docSoCauDaDung(cfg)
           : Promise.resolve(null),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
@@ -1584,21 +1556,22 @@
       });
 
       // 2) học sinh hết / sắp hết câu (chỉ xét từ đang học)
-      // qByWord và wName còn dùng ở mục 5 phía dưới nên phải nằm NGOÀI khối if,
-      // nếu không mục "từ chưa có câu nào" sẽ chết khi chưa tới nhịp hai.
-      // Chỉ dựng được ở nhịp hai (nhịp một không đọc mã từng câu) — và cũng chỉ
-      // nhịp hai mới cần. Nhịp một hỏi "từ này có câu nào không" thì dùng w.so_cau.
-      const qByWord = {}; (qs || []).forEach(q => { if (q.is_active) (qByWord[q.word_id] = qByWord[q.word_id] || []).push(q.id); });
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
+      // ⚠️ CHỈ CẦN SỐ CÂU, KHÔNG CẦN MÃ TỪNG CÂU (đổi 04/09/2026).
+      // Phép trừ bên dưới nay là "số câu của từ TRỪ số câu em đã dùng hết", và cả
+      // hai vế đều là con số: so_cau do V22 trả sẵn cùng danh sách từ, còn vế kia
+      // do docSoCauDaDung trả về. Nhờ vậy chuông KHÔNG phải đọc bảng questions nữa
+      // — đo được 04/09/2026 với 3.000 từ: bớt 0,54 MB và 4 lượt đi mạng.
+      // (Đường lui — kho chưa chạy V23 — vẫn cần mã câu, và nó tự đọc lấy.)
+      const soCauCua = wid => (wName[wid] && wName[wid].so_cau) || 0;
       const outByStudent = {};
-      // catts === null nghĩa là đang ở nhịp một, chưa quét lịch sử trả lời.
+      // dungKho === null nghĩa là đang ở nhịp một, chưa quét lịch sử trả lời.
       // Bỏ qua hẳn mục này, đừng tính bằng dữ liệu rỗng — sẽ báo nhầm "cả lớp
       // hết câu" vì không có lượt đúng nào để trừ ra.
-      if (catts) {
+      if (dungKho) {
       // tách theo DẠNG BÀI: đúng ở trắc nghiệm không tính là đã dùng cho dạng tự gõ
-      const correctSet = new Set(catts.map(a => `${a.student_id}|${normAttemptKind(a.exercise_kind)}|${a.question_id}`));
-      const conOCua = (s, k) => (qByWord[s.word_id] || [])
-        .filter(qid => !correctSet.has(`${s.student_id}|${k}|${qid}`)).length;
+      const conOCua = (s, k) =>
+        Math.max(0, soCauCua(s.word_id) - dungKho.daDung(s.student_id, s.word_id, k));
       const fodCua = s => (fods && fods[s.student_id + "|" + s.word_id]) || [];
       // ============================================================
       // DẤU THẺ GHI NHỚ THẬT — ĐỌC CHO ĐÚNG NHỮNG (EM, TỪ) CẦN TỚI
@@ -1617,15 +1590,14 @@
       // Lọc bằng hai điều kiện đó rồi mới đọc: thường ra danh sách RỖNG → không
       // tốn lượt mạng nào. Có thì cũng chỉ vài chục từ, đọc gọn trong một lô.
       const canHoiDau = (srs || []).filter(s =>
-        (qByWord[s.word_id] || []).length
+        soCauCua(s.word_id)
         && conOCua(s, "cloze_mc") === 0 && conOCua(s, "cloze_type") > 0
         && dauTheCoTheDoiY(cfg, s, fodCua(s)));
       const dauThat = canHoiDau.length
         ? await docDauTheTheoTu(canHoiDau.map(s => s.word_id))
         : new Set();
       (srs || []).forEach(s => {
-        const qids = qByWord[s.word_id];
-        if (!qids || !qids.length) return;
+        if (!soCauCua(s.word_id)) return;
         // ============================================================
         // ⚠️ CHỈ ĐẾM DẠNG EM THẬT SỰ ĐƯỢC LÀM (PG hỏi 03/09/2026)
         // ============================================================
@@ -1743,8 +1715,8 @@
 
       // 5) từ chưa có câu nào trong kho
       const noQBySet = {};
-      // ⚠️ Hỏi so_cau, KHÔNG hỏi qByWord: nhịp một không đọc mã từng câu nên
-      // qByWord rỗng, và mọi từ sẽ bị đếm là "chưa có câu nào".
+      // ⚠️ Hỏi so_cau — con số do V22 trả sẵn. Chuông không còn đọc mã từng câu
+      // ở bất kỳ nhịp nào (xem soCauCua phía trên).
       (words || []).forEach(w => { if (!w.so_cau) noQBySet[w.set_id] = (noQBySet[w.set_id] || 0) + 1; });
       Object.entries(noQBySet).forEach(([sid, n]) =>
         push(0, "📝", "emptyq|" + sid, n,
