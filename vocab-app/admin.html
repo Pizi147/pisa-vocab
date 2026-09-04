@@ -1597,10 +1597,35 @@
       if (catts) {
       // tách theo DẠNG BÀI: đúng ở trắc nghiệm không tính là đã dùng cho dạng tự gõ
       const correctSet = new Set(catts.map(a => `${a.student_id}|${normAttemptKind(a.exercise_kind)}|${a.question_id}`));
+      const conOCua = (s, k) => (qByWord[s.word_id] || [])
+        .filter(qid => !correctSet.has(`${s.student_id}|${k}|${qid}`)).length;
+      const fodCua = s => (fods && fods[s.student_id + "|" + s.word_id]) || [];
+      // ============================================================
+      // DẤU THẺ GHI NHỚ THẬT — ĐỌC CHO ĐÚNG NHỮNG (EM, TỪ) CẦN TỚI
+      // ============================================================
+      // ⚠️ BẢN TRƯỚC MẶC ĐỊNH MỌI EM ĐÃ LẬT THẺ (truyền hasFcMark = true) cho gọn.
+      // PG bắt đúng chỗ đó 04/09/2026: chuông phải hỏi mức nhớ THẬT + dấu THẬT,
+      // giống hệt trang của em, chứ không đoán rộng tay.
+      //
+      // Nhưng đọc bảng dấu của CẢ TRƯỜNG chỉ để cộng 5% thì lại quá đắt. May là
+      // dấu ấy chỉ đổi được kết quả trong đúng hai điều kiện CÙNG LÚC:
+      //   1. mức nhớ đang nằm sát dưới ngưỡng, đủ để 5% đẩy qua (dauTheCoTheDoiY), VÀ
+      //   2. dạng trắc nghiệm đã hết câu mà dạng tự gõ thì chưa —
+      //      còn câu ở trắc nghiệm thì remain > 0 dù có mở tự gõ hay không;
+      //      hết cả hai thì remain = 0 dù có mở hay không. Cả hai trường hợp ấy
+      //      dấu thẻ KHÔNG đổi được gì.
+      // Lọc bằng hai điều kiện đó rồi mới đọc: thường ra danh sách RỖNG → không
+      // tốn lượt mạng nào. Có thì cũng chỉ vài chục từ, đọc gọn trong một lô.
+      const canHoiDau = (srs || []).filter(s =>
+        (qByWord[s.word_id] || []).length
+        && conOCua(s, "cloze_mc") === 0 && conOCua(s, "cloze_type") > 0
+        && dauTheCoTheDoiY(cfg, s, fodCua(s)));
+      const dauThat = canHoiDau.length
+        ? await docDauTheTheoTu(canHoiDau.map(s => s.word_id))
+        : new Set();
       (srs || []).forEach(s => {
         const qids = qByWord[s.word_id];
         if (!qids || !qids.length) return;
-        const conO = k => qids.filter(qid => !correctSet.has(`${s.student_id}|${k}|${qid}`)).length;
         // ============================================================
         // ⚠️ CHỈ ĐẾM DẠNG EM THẬT SỰ ĐƯỢC LÀM (PG hỏi 03/09/2026)
         // ============================================================
@@ -1609,13 +1634,11 @@
         // Dạng "điền từ tự gõ" chỉ mở khi mức nhớ của từ đó >= 75% (moDangTuGo).
         // Bản cũ cộng luôn cột tự gõ cho MỌI em, kể cả em chưa tới ngưỡng — nên
         // với em ấy chuông thấy "còn câu" trong khi em mở bài ra không có câu kho
-        // nào để làm. Lệch này im lặng (chuông không kêu) chứ không doạ nhầm, nên
-        // nó nằm im lâu; giờ vá nốt.
-        //
-        // fods == null (kho chưa chạy V21 và đường lui cũng hụt) → GIỮ NGUYÊN cách
-        // cũ. Thà im còn hơn báo bừa dựa trên dữ liệu không có.
-        const moTuGo = !fods || moDangTuGo(cfg, s, fods[s.student_id + "|" + s.word_id] || [], true);
-        const remain = moTuGo ? Math.max(conO("cloze_mc"), conO("cloze_type")) : conO("cloze_mc");
+        // nào để làm.
+        const moTuGo = moDangTuGo(cfg, s, fodCua(s),
+                                  dauThat.has(s.student_id + "|" + s.word_id));
+        const remain = moTuGo ? Math.max(conOCua(s, "cloze_mc"), conOCua(s, "cloze_type"))
+                              : conOCua(s, "cloze_mc");
         const b = outByStudent[s.student_id] = outByStudent[s.student_id] || { out: [], low: [] };
         if (remain === 0) b.out.push(s.word_id);
         else if (remain <= cfg.low_question_warning) b.low.push(s.word_id);

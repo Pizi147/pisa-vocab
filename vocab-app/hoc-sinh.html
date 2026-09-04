@@ -328,7 +328,7 @@
       grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline) || compareSets(a, b));
       const today = todayStr(), soon = addDaysStr(3);
       const [setStats, act] = await Promise.all([
-        getSetStats(student.id, mySets.map(s => s.id)),
+        getSetStats(student.id, mySets.map(s => s.id), mySets),
         getStudentActivity(student.id),
         napTuMoiTuan()          // nạp mốc 45/60 cùng lúc, không nối tiếp cho chậm trang
       ]);
@@ -3305,7 +3305,7 @@
       const [st, bkSau, statsSau] = await Promise.all([
         reviewBucketStatus(student.id),
         layBuckets(),
-        getSetStats(student.id, mySets.map(x => x.id))
+        getSetStats(student.id, mySets.map(x => x.id), mySets)
       ]);
       capNhatViecTiepTheo(statsSau);
       _rvStatus = st;
