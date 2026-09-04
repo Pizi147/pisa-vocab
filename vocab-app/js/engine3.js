@@ -2348,6 +2348,17 @@ function docFodGanDay(tuNgay, soLuot) {
     () => _goiTomTat("fod_gan_day", { p_tu: tuNgay, p_so: soLuot }),
     QCACHE_TTL, ["question_attempts"]);
 }
+// Danh mục từ cho TRANG CHỦ CỦA MỘT EM (V23). Trả về
+//   { dem: [{set_id, so_tu}], cua_em: [{id, set_id, term}] }
+// hoặc null nếu kho chưa chạy V23.
+// ⚠️ Khai báo CẢ HAI bảng nó đọc: thầy/cô thêm từ (vocab_words) hoặc em trả lời
+// một câu làm sinh dòng srs mới (srs_states) thì đệm phải bỏ ngay.
+function docTomTatTuCuaEm(studentId) {
+  return nhoTam(`tomtat:tucuaem:${studentId}`,
+    () => _goiTomTat("tom_tat_tu_cua_em", { p_student: studentId }),
+    QCACHE_TTL, ["vocab_words", "srs_states"]);
+}
+
 // ============================================================
 // TÓM TẮT NỘI DUNG TỪNG TỪ — MỘT LƯỢT THAY CHO MƯỜI HAI
 // ============================================================
@@ -2603,7 +2614,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 22;
+const KHO_CAN_BAN = 23;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2615,6 +2626,7 @@ const KHO_FILE_BAN = {
   20: "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql",
   21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
   22: "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql",
+  23: "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -2626,7 +2638,7 @@ const KHO_FILE_BAN = {
 //
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
-const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22]);
+const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -3065,19 +3077,77 @@ const TU_GON_COT = "id,term,set_id";
 // chủ đọc lại cả danh mục: đo được 8 lượt đi mạng cho thứ lẽ ra chỉ cần 3.
 let _tuGonCache = null;
 const TU_GON_TTL = 5 * 60 * 1000;
+// Đọc thẳng, KHÔNG đệm — dùng cho những nhúm bộ nhỏ và đổi theo từng lần gọi.
+function docTuGonTheoBo(setIds) {
+  if (!setIds || !setIds.length) return Promise.resolve([]);
+  return docTheoLo(setIds, lo => sb.from("vocab_words")
+    .select(TU_GON_COT).in("set_id", lo).order("id"),
+    "Không tải được danh sách từ", "id");
+}
 function docTuGon(setIds) {
   const khoa = (setIds || []).slice().sort().join(",");
   if (_tuGonCache && _tuGonCache.khoa === khoa && Date.now() - _tuGonCache.t < TU_GON_TTL)
     return _tuGonCache.p;
-  const p = docTheoLo(setIds, lo => sb.from("vocab_words")
-    .select(TU_GON_COT).in("set_id", lo).order("id"),
-    "Không tải được danh sách từ", "id").catch(e => { _tuGonCache = null; throw e; });
+  const p = docTuGonTheoBo(setIds).catch(e => { _tuGonCache = null; throw e; });
   _tuGonCache = { khoa, t: Date.now(), p };
   return p;
 }
 // ⚠️ Thầy/cô SỬA KHO TỪ thì đệm này phải bỏ ngay, không thì em còn thấy danh
 // sách cũ tới 5 phút. Gọi từ đúng chỗ đã lo việc ấy cho danh sách bộ.
-function xoaDemTuGon() { _tuGonCache = null; }
+function xoaDemTuGon() { _tuGonCache = null; _dmTrangChu = null; }
+
+// ============================================================
+// DANH MỤC TỪ CỦA TRANG CHỦ — MỘT LƯỢT ĐỌC, HAI MÀN HÌNH DÙNG CHUNG
+// ============================================================
+// ⚠️ ĐỌC HẾT TRƯỚC KHI SỬA. Danh mục này phục vụ HAI việc khác hẳn nhau, và đó là
+// lý do không thể chỉ "cắt bớt cho nhẹ":
+//
+//   1. DỰNG BÀI ÔN (loadReviewBundle) — chỉ cần từ em thật sự đang học và từ của
+//      bài đang tới hạn.
+//   2. THẺ BỘ TỪ (getSetStats) — cần TỔNG SỐ TỪ của MỌI bộ, kể cả bộ đã học xong
+//      từ năm ngoái và bộ công khai em chưa đụng tới. Thiếu con số ấy thì thẻ hiện
+//      "0 từ · 0%" — đúng lỗi đã ghi trong chú thích ở getSetStats.
+//
+// Kho ĐÃ CHẠY V23 thì hỏi một hàm tóm tắt: nó trả CON SỐ cho việc 2 và chỉ những
+// TỪ CỦA EM cho việc 1, gói trong một dòng. Cộng thêm một lượt đọc nhỏ cho các bộ
+// ĐANG CÓ HẠN (bài tuần này / bài quá hạn) — vì trong đó có những từ em chưa đụng
+// tới bao giờ nên không có dòng srs nào, mà bài ôn vẫn phải kéo chúng vào.
+//
+// Kho CHƯA CHẠY V23 thì đi đúng đường cũ (đọc cả danh mục). Không nhanh hơn, nhưng
+// cũng không hỏng gì — và không có màn hình nào đổi hành vi.
+//
+// Đo được 04/09/2026 (32 em · 3.000 từ · 25 bộ, em nặng nhất):
+//   chưa V23: 3.000 dòng · 0,23 MB · 2 lượt
+//   đã  V23: ~940 dòng · 0,08 MB · 1 lượt  — và KHÔNG phình theo kho của trường.
+let _dmTrangChu = null;
+function docDanhMucTrangChu(student, sets) {
+  const setIds = (sets || []).map(s => s.id);
+  const boHan  = (sets || []).filter(s => s._deadline).map(s => s.id);
+  const khoa = student.id + "|" + setIds.slice().sort().join(",") + "|" + boHan.slice().sort().join(",");
+  if (_dmTrangChu && _dmTrangChu.khoa === khoa && Date.now() - _dmTrangChu.t < TU_GON_TTL)
+    return _dmTrangChu.p;
+  const p = _docDanhMucThat(student, setIds, boHan).catch(e => { _dmTrangChu = null; throw e; });
+  _dmTrangChu = { khoa, t: Date.now(), p };
+  return p;
+}
+async function _docDanhMucThat(student, setIds, boHan) {
+  if (!setIds.length) return { tu: [], dem: {}, dayDu: true };
+  const [tt, tuBo] = await Promise.all([
+    docTomTatTuCuaEm(student.id),
+    boHan.length ? docTuGonTheoBo(boHan) : Promise.resolve([])
+  ]);
+  // ĐƯỜNG LUI — kho chưa chạy V23. Y hệt hành vi cũ, không thiếu một từ nào.
+  if (!tt || !tt.dem) {
+    const tu = await docTuGon(setIds);
+    const dem = {}; (tu || []).forEach(w => { dem[w.set_id] = (dem[w.set_id] || 0) + 1; });
+    return { tu: tu || [], dem, dayDu: true };
+  }
+  const theoId = {};
+  (tt.cua_em || []).forEach(w => { theoId[w.id] = w; });
+  (tuBo || []).forEach(w => { theoId[w.id] = w; });
+  const dem = {}; (tt.dem || []).forEach(d => { dem[d.set_id] = d.so_tu; });
+  return { tu: Object.values(theoId), dem, dayDu: false };
+}
 // Nội dung đầy đủ của một nhúm từ. Chia lô 100 mã một lần cho khỏi vượt độ dài URL.
 // ⚠️ KHÔNG lấy `*`: `created_at` của cả ba bảng và mấy cột không ai đọc cộng lại
 // chiếm gần một phần ba dung lượng. Cột nào màn hình thật sự dùng thì kể tên ra —
@@ -3171,7 +3241,7 @@ async function loadReviewBundle(student) {
   const setIds = sets.map(s => s.id);
   if (!setIds.length) return { due: [], all: [], correctQDate: {}, soTuDangHoc: 0, daTungTraLoi: false };
   const today = todayStr();
-  const [words, srs] = await Promise.all([
+  const [dm, srs] = await Promise.all([
     // ⚠️ CHỈ ĐỌC DANH MỤC GỌN Ở ĐÂY (id + term + set_id). Nội dung đầy đủ —
     // nghĩa, ví dụ, đồng nghĩa — đọc riêng ở dưới và CHỈ cho những từ cần tới.
     // Đây là chỗ đã làm cả web chậm dần suốt một tháng: xem chú thích dài ở
@@ -3183,7 +3253,10 @@ async function loadReviewBundle(student) {
     // ⚠️ Trước đây nhồi CẢ setIds vào một URL. Em được giao vài trăm bộ (lớp học
     // lâu năm, hoặc bộ công khai toàn trường) là URL vượt trần, máy chủ trả 414.
     // docTheoLo chia lô 100, và lật trang bằng MỐC ("id") chứ không bằng .range().
-    docTuGon(setIds),
+    // ⚠️ VÀ CHỈ NHỮNG TỪ CẦN TỚI. Kho đã chạy V23 thì đây là "từ em đã đụng tới +
+    // từ của bài đang có hạn", chứ không phải mọi từ của mọi bộ em nhìn thấy —
+    // xem chú thích dài ở docDanhMucTrangChu. Chưa chạy V23 thì y như cũ.
+    docDanhMucTrangChu(student, sets),
     // ⚠️ TẢI TOÀN BỘ TRẠNG THÁI CỦA EM, KHÔNG LỌC GÌ DƯỚI SQL.
     //
     // Trước đây truy vấn này có `.gt("stage", 0)` và lọc theo ngày hẹn. Nghe thì
@@ -3217,7 +3290,30 @@ async function loadReviewBundle(student) {
   // ⚠️ BẢN SAO, không dùng thẳng mảng của bộ đệm: ngay dưới đây web gắn nội dung
   // đầy đủ vào từng đối tượng, mà mảng gốc còn được getSetStats dùng chung.
   // word_senses để rỗng cho tới lúc nạp nội dung (xem khối "NẠP NỘI DUNG" bên dưới).
-  const all = (words || []).map(w => ({ ...w, word_senses: [] }));
+  // ============================================================
+  // BÀI ÔN CHỈ DÙNG TỪ CÒN ĐANG HỌC — THẺ BỘ TỪ MỚI DÙNG ĐỦ CẢ
+  // ============================================================
+  // ⚠️ HAI MÀN HÌNH, HAI NHU CẦU KHÁC NHAU, ĐỌC CHUNG MỘT LƯỢT (docDanhMucTrangChu).
+  // Thẻ bộ từ cần CẢ từ đã thuộc hẳn — không có chúng thì bộ em học xong năm ngoái
+  // hiện "0 đã thuộc". Bài ôn thì ngược lại: từ đã qua kiểm tra cuối bậc 5 và từ
+  // PG đã duyệt cho nghỉ KHÔNG BAO GIỜ quay lại, nên giữ chúng trong danh sách này
+  // chỉ tổ làm mọi vòng lặp dựng bài dài ra.
+  // ⚠️ GIỮ từ đang CHỜ DUYỆT (self_retired): em vẫn đang học chúng.
+  // ⚠️ GIỮ từ của bộ ĐANG CÓ HẠN dù chưa có dòng srs nào — đó là bài em đang nợ,
+  // khối "BỘ ĐƯỢC GIAO ĐÃ QUÁ HẠN" bên dưới phải nhìn thấy chúng.
+  //
+  // ⚠️ CHỈ LỌC TRÊN ĐƯỜNG V23. Đường lui (dayDu) trả về CẢ danh mục, và những từ
+  // "thừa" ấy chính là NGUỒN PHƯƠNG ÁN NHIỄU của mọi câu trắc nghiệm. Lọc luôn ở
+  // đó là bóp nguồn nhiễu xuống còn vài từ và bài không dựng nổi câu nào — đã thử
+  // và hai phép thử đỏ ngay ("em được giao RẤT NHIỀU bộ", "câu đúng TRƯỚC/SAU mốc").
+  // Đường lui phải giữ Y NGUYÊN hành vi cũ, không đổi một ly.
+  const boConHan = new Set(sets.filter(s => s._deadline).map(s => s.id));
+  const conDungCho = new Set((srs || [])
+    .filter(st => !laDaRetire(st) && !daHoanTatBac5(st))
+    .map(st => st.word_id));
+  const all = (dm.tu || [])
+    .filter(w => dm.dayDu || conDungCho.has(w.id) || boConHan.has(w.set_id))
+    .map(w => ({ ...w, word_senses: [] }));
   let dueList = all.filter(w => srsMap[w.id]);
 
   // ---- BỘ ĐƯỢC GIAO ĐÃ QUÁ HẠN ≥ 1 NGÀY ----
@@ -3351,6 +3447,24 @@ async function loadReviewBundle(student) {
   //   bản 3  CHỈ bộ có từ đến hạn — vẫn thừa: kéo cả bộ về vì trong đó có 1 từ,
   //          và kéo cả những từ bị hoãn/quá cũ.
   //   bản 4  (đang chạy) đúng những TỪ vào buổi hôm nay, nạp sau khi cắt trần.
+
+  // ============================================================
+  // LƯỚI AN TOÀN: PHẢI CÒN ĐỦ TỪ ĐỂ LÀM PHƯƠNG ÁN NHIỄU
+  // ============================================================
+  // ⚠️ Câu trắc nghiệm cần ĐÚNG 4 phương án, ba phương án sai lấy từ các TỪ KHÁC
+  // (nhieuCungDang · allSensesOf). Danh mục hẹp có thể mỏng tới mức không dựng nổi
+  // câu nào: em mới học, chỉ mới đụng 3 từ, và cả ba đều đến hạn hôm nay.
+  // Lúc ấy đọc thêm ĐÚNG những bộ đang có bài — vài chục từ, một lượt, và chỉ
+  // trong đúng cảnh hiếm ấy. Không bao giờ chạy ở đường lui (dayDu = cả danh mục).
+  if (!dm.dayDu && dueList.length && all.length < TOI_THIEU_NHIEU) {
+    const boThieu = [...new Set(dueList.map(w => w.set_id).filter(Boolean))];
+    const daCoId = new Set(all.map(w => w.id));
+    (await docTuGonTheoBo(boThieu)).forEach(w => {
+      if (daCoId.has(w.id)) return;
+      daCoId.add(w.id);
+      all.push({ ...w, word_senses: [] });
+    });
+  }
 
   let markSet = new Set();
   if (dueList.length) {
@@ -3575,15 +3689,41 @@ const NGUONG_DONG_NGHIA = 60, NGUONG_TU_GO = 75;
 const BAC_GO_NGHIA = 2, BAC_DONG_NGHIA = 3;
 
 // "Từ này em đã được mở dạng ĐIỀN TỪ TỰ GÕ chưa?"
-//
-// ⚠️ hasFcMark: trang của em biết chính xác em đã đánh dấu thẻ ghi nhớ hay chưa.
-// Trang thầy/cô KHÔNG đọc bảng dấu ấy cho cả trường (một lượt đọc nặng chỉ để
-// cộng 5%), nên nó truyền `true` — tức là NGHIÊNG VỀ PHÍA "đã mở".
-// Cố ý: chuông mà đoán nhầm theo hướng "chưa mở" là báo em hết câu trong khi em
-// vẫn còn — đúng thứ vừa sửa xong. Đoán nhầm theo hướng "đã mở" thì cùng lắm là
-// chuông im, y như hôm nay. Không bao giờ được doạ nhầm.
+// MỘT hàm cho cả ba màn hình: bài tập của em, chuông thầy/cô, bảng từ từng em.
 function moDangTuGo(cfg, srsRow, fodResults, hasFcMark) {
   return memoryPercentV3(cfg, srsRow, fodResults || [], !!hasFcMark) >= NGUONG_TU_GO;
+}
+
+// ============================================================
+// DẤU THẺ GHI NHỚ CÓ ĐỔI ĐƯỢC CÂU TRẢ LỜI KHÔNG?
+// ============================================================
+// ⚠️ ĐỌC TRƯỚC KHI ĐỊNH "CHO NHANH" BẰNG CÁCH TRUYỀN THẲNG true/false.
+//
+// Dấu thẻ ghi nhớ cộng đúng flashcard_first_bonus (mặc định 5%) vào mức nhớ. Nó
+// chỉ ĐỔI ĐƯỢC kết quả của moDangTuGo trong một dải rất hẹp — ngay dưới ngưỡng
+// 75%, đủ gần để 5% ấy đẩy qua. Ngoài dải đó, có dấu hay không cũng ra một đáp án.
+//
+// Nhờ vậy trang thầy/cô KHÔNG phải đọc bảng dấu của cả trường: chỉ cần đọc dấu
+// cho đúng những (em, từ) rơi vào dải này — thường là không có cái nào.
+//
+// ⚠️ TÍNH BẰNG CHÍNH memoryPercentV3, KHÔNG tự cộng trừ 5. Công thức có cắt trần
+// 100 và có luật "chưa thuộc thì tối đa 99"; viết tay lại là hai bản lệch nhau.
+// Bản trước tôi đoán bừa hasFcMark = true cho mọi em — PG bắt đúng chỗ đó.
+function dauTheCoTheDoiY(cfg, srsRow, fodResults) {
+  const fod = fodResults || [];
+  return !moDangTuGo(cfg, srsRow, fod, false) && moDangTuGo(cfg, srsRow, fod, true);
+}
+
+// Dấu thẻ ghi nhớ của MỘT NHÚM TỪ, cho MỌI em — trả về Set("em|từ").
+// ⚠️ Lọc theo TỪ chứ không theo từng em: một truy vấn chia lô cho cả nhúm, không
+// phải mỗi em một lượt. Nhúm này do dauTheCoTheDoiY lọc ra nên rất nhỏ.
+async function docDauTheTheoTu(wordIds) {
+  const ids = [...new Set((wordIds || []).filter(Boolean))];
+  if (!ids.length) return new Set();
+  const rows = await docTheoLo(ids, lo => sb.from("flashcard_marks")
+    .select("id,student_id,word_id").in("word_id", lo).order("id"),
+    "Không tải được dấu thẻ ghi nhớ", "id");
+  return new Set((rows || []).map(m => m.student_id + "|" + m.word_id));
 }
 
 // Sinh câu ôn cho 1 từ. Mặc định 1 câu/từ; từ cần luyện kỹ thì 2 câu.
@@ -5056,17 +5196,24 @@ async function _getStudentActivityThat(studentId, nDays) {
 //  - unfinished = số từ CHƯA HỌC XONG. Từ học sinh tự tắt mà CHƯA được giáo viên
 //    duyệt (self_retired = true) vẫn bị tính là chưa xong — đúng yêu cầu:
 //    bộ giao có hạn mà quá hạn chưa học thì vẫn phải học, trừ khi đã được duyệt.
-async function getSetStats(studentId, setIds) {
+async function getSetStats(studentId, setIds, sets) {
   const stats = {};
   setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0, doneOn: null });
   if (!setIds.length) return stats;
   // ⚠️ DÙNG CHUNG danh mục gọn với loadReviewBundle — xem docTuGon.
   // Trước đây hai hàm này cùng đọc vocab_words trên cùng một trang, mỗi hàm một
   // bộ cột, nên trang chủ trả tiền HAI LẦN cho cùng một danh sách từ.
-  const words = await docTuGon(setIds);
-  const wordSet = {}; (words || []).forEach(w => { wordSet[w.id] = w.set_id; if (stats[w.set_id]) stats[w.set_id].total++; });
-  const ids = Object.keys(wordSet);
-  if (!ids.length) return stats;
+  // ⚠️ DÙNG CHUNG danh mục với loadReviewBundle (docDanhMucTrangChu) — một lượt
+  // đọc cho cả hai màn hình. `sets` là mảng bộ ĐẦY ĐỦ (có _deadline); chỗ gọi cũ
+  // chỉ đưa danh sách mã thì vẫn chạy, chỉ là không dùng chung được đệm.
+  const dm = await docDanhMucTrangChu({ id: studentId },
+                                      sets || setIds.map(id => ({ id })));
+  const words = dm.tu || [];
+  // ⚠️ TỔNG SỐ TỪ lấy từ `dem` chứ KHÔNG đếm danh sách. Khi kho đã chạy V23,
+  // danh sách chỉ còn từ CỦA EM — đếm nó thì bộ em chưa đụng tới hiện "0 từ",
+  // đúng lỗi mà chú thích dài phía trên hàm này cảnh báo.
+  const wordSet = {}; words.forEach(w => { wordSet[w.id] = w.set_id; });
+  setIds.forEach(id => { if (stats[id]) stats[id].total = dm.dem[id] || 0; });
   // ⚠️ TUYỆT ĐỐI KHÔNG lọc thêm .in("word_id", ids) ở hai truy vấn dưới.
   //
   // LỖI THẬT ĐÃ GẶP (08/2026): ids ở đây là MỌI từ trong MỌI bộ em nhìn thấy —
@@ -5146,8 +5293,17 @@ async function getSetStats(studentId, setIds) {
     if (d === 0) g.due++;
     else if (d > 0) { g.due++; g.overdue++; if (d > g.maxOverdue) g.maxOverdue = d; }
   });
-  // từ chưa có dòng srs_states nào = chưa đụng tới → cũng là chưa học xong
-  (words || []).forEach(w => { if (!seen.has(w.id) && stats[w.set_id]) stats[w.set_id].unfinished++; });
+  // Từ chưa có dòng srs_states nào = chưa đụng tới → cũng là chưa học xong.
+  // ⚠️ TÍNH BẰNG PHÉP TRỪ, không duyệt danh sách từ: khi kho đã chạy V23 thì danh
+  // sách chỉ còn từ của em, nên duyệt nó sẽ đếm ra 0 và mọi bộ chưa học đều báo
+  // "đã xong". Tổng số từ trừ đi số từ em đã đụng tới mới là con số đúng, và nó
+  // đúng ở CẢ HAI đường (có V23 hay chưa).
+  const daDung = {};
+  seen.forEach(id => { const sid = wordSet[id]; if (sid && stats[sid]) daDung[sid] = (daDung[sid] || 0) + 1; });
+  setIds.forEach(id => {
+    const g = stats[id];
+    if (g) g.unfinished += Math.max(0, (g.total || 0) - (daDung[id] || 0));
+  });
   return stats;
 }
 
