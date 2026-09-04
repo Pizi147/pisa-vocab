@@ -5466,6 +5466,33 @@ HARD.unref && HARD.unref();
       ? "engine vẫn xếp từ đánh dấu 'Khó' lên trước" : true;
   });
 
+  // ============================================================
+  // DỌN BẢNG DẤU THẺ — PHẢI CHỜ HÀNG ĐỢI GHI RỖNG HẲN RỒI MỚI CẮT
+  // ============================================================
+  // ⚠️ ĐÂY LÀ GỐC CỦA CẢ MỘT LOẠI "PHÉP THỬ LÚC XANH LÚC ĐỎ", và nó đã làm CI
+  // của PR #88 đỏ một lần trong khi ĐÚNG commit ấy chạy ở nhánh push lại xanh
+  // (03/09/2026). Cùng mã, hai kết quả — tức là lỗi ở CÁCH ĐO, không ở sản phẩm.
+  //
+  // Mọi lượt ghi của màn thẻ đều XẾP HÀNG MỘT (xepHangGhiThe trong hoc-sinh.html)
+  // và KHÔNG được await ở chỗ gọi. Mục nào cắt `DB.flashcard_marks.length = truoc`
+  // trong khi còn một lượt đang đứng chờ thì lượt ấy về đích SAU cú cắt — dòng nó
+  // ghi nằm lại trong bảng vĩnh viễn. Mục sau đó hỏi "kho có dòng cho thẻ B không"
+  // sẽ thấy có, và báo đỏ vì một việc nó không hề gây ra.
+  //
+  // Vì vậy: mọi mục flashcard có ghi kho đều dọn bằng ĐÚNG hàm này, không tự cắt.
+  // Chờ hàng đợi rồi mới cắt — không đoán bằng số nhịp đồng hồ nữa.
+  const langHangGhiThe = () => S.win.eval(`(async function(){
+    for (let i = 0; i < 5; i++) {
+      await _hangGhiThe;
+      for (let k = 0; k < 10; k++) await new Promise(r => setTimeout(r, 5));
+    }
+    await _hangGhiThe;
+  })()`);
+  const donDauThe = async (truoc) => {
+    await langHangGhiThe();
+    DB.flashcard_marks.length = truoc;
+  };
+
   await check("flashcard: LẬT sang mặt sau lần đầu thì ghi 'đã xem', LẶNG LẼ", async () => {
     const truoc = DB.flashcard_marks.length;
     const r = await S.win.eval(`(async function(){
@@ -5489,7 +5516,7 @@ HARD.unref && HARD.unref();
     // lời tự đánh giá — nhưng vẫn phải nằm trong ba giá trị bảng cho phép.
     if (!["hard", "normal", "easy"].includes(dong[0].self_rating))
       return "ghi một giá trị bảng flashcard_marks không nhận: " + dong[0].self_rating;
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return true;
   });
 
@@ -5508,7 +5535,7 @@ HARD.unref && HARD.unref();
     const o = JSON.parse(r);
     const dong = DB.flashcard_marks.filter(m => m.word_id === o.wid && m.student_id === "s1");
     if (dong.length > 1) return `một từ mà kho có ${dong.length} dòng — em được cộng nhiều lần`;
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return true;
   });
 
@@ -5585,7 +5612,7 @@ HARD.unref && HARD.unref();
     })()`);
     const a = JSON.parse(r).a;
     const dong = DB.flashcard_marks.filter(m => m.word_id === a && m.student_id === "s1");
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return dong.length <= 1 ? true : `kho có ${dong.length} dấu cho một từ — em được cộng nhiều lần`;
   });
 
@@ -5610,21 +5637,9 @@ HARD.unref && HARD.unref();
     for (const w of [o.a, o.b])
       if (!DB.flashcard_marks.some(m => m.word_id === w && m.student_id === "s1"))
         return "kho không có dòng cho từ " + w;
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     return true;
   });
-
-  // Chờ HÀNG ĐỢI ghi của màn thẻ rỗng hẳn. Từ khi các lượt ghi xếp hàng một
-  // (xem xepHangGhiThe trong hoc-sinh.html), đếm nhịp đồng hồ không còn đủ:
-  // một lượt có thể đang đứng chờ lượt trước, và nó sẽ về đích ngay giữa cửa sổ
-  // đo của mục sau. Chờ ĐÚNG cái hàng đợi ấy thì không phải đoán nữa.
-  const langHangGhiThe = () => S.win.eval(`(async function(){
-    for (let i = 0; i < 5; i++) {
-      await _hangGhiThe;
-      for (let k = 0; k < 10; k++) await new Promise(r => setTimeout(r, 5));
-    }
-    await _hangGhiThe;
-  })()`);
 
   await check("thẻ ghi nhớ: lật nhanh A rồi B — TẢI LẠI TRANG vẫn phải thấy đủ cả hai", async () => {
     // ⚠️ MẶT CÒN LẠI CỦA LỖI TRÊN, VÀ LÀ MẶT EM THẤY.
@@ -5657,7 +5672,7 @@ HARD.unref && HARD.unref();
     if (o.boQua) return true;
     const ss = DB.study_sessions.find(x => String(x.id) === String(o.sid));
     const duoi = (ss && ss.state && ss.state.marks) || {};
-    DB.flashcard_marks.length = truoc;
+    await donDauThe(truoc);
     if (!ss) return "không tìm thấy buổi thẻ dưới kho";
     if (!duoi[o.a] || !duoi[o.b])
       return "tải lại trang chỉ còn " + JSON.stringify(Object.keys(duoi))
@@ -5704,21 +5719,35 @@ HARD.unref && HARD.unref();
       if (cu === undefined) delete LOI_GHI.flashcard_marks; else LOI_GHI.flashcard_marks = cu;
     }
     // mạng ổn lại; em đã chuyển sang thẻ B rồi mới bấm Thử lại
+    // ============================================================
+    // ⚠️ ĐO ĐÚNG THỨ CÚ BẤM ẤY GÂY RA, KHÔNG ĐO CẢ LỊCH SỬ BẢNG
+    // ============================================================
+    // Câu hỏi của mục này là: "cú bấm Thử lại ghi thẻ NÀO?" Vậy phải so ẢNH TRƯỚC
+    // và ẢNH SAU của cú bấm. Bản cũ hỏi "trong bảng có dòng nào cho thẻ B không"
+    // — hỏi cả quá khứ. Một dòng do mục khác để lại là mục này đỏ, dù cú bấm hoàn
+    // toàn đúng. Đó chính là kiểu đỏ đã xảy ra trên CI của PR #88.
+    const truocBam = DB.flashcard_marks.map(m => m.word_id + "|" + m.student_id);
     const r2 = await S.win.eval(`(async function(){
       fc.index = 1; fc.flipped = false; renderFlashcard();
+      const dauTruoc = Object.keys(fc.marks);
       document.querySelector('[data-cb="fc-daxem"] button').click();
       for (let i = 0; i < 2000 && !fc.marks[${JSON.stringify(o.a)}]; i++)
         await new Promise(r => setTimeout(r, 5));
-      return JSON.stringify({ dauA: fc.marks[${JSON.stringify(o.a)}] || null,
-                              dauB: fc.marks[${JSON.stringify(o.b)}] || null });
+      await _hangGhiThe;            // cú bấm đã đi tới đích thì mới chụp ảnh sau
+      return JSON.stringify({ dauTruoc, dauSau: Object.keys(fc.marks) });
     })()`);
     const k = JSON.parse(r2);
-    const coA = DB.flashcard_marks.some(m => m.word_id === o.a && m.student_id === "s1");
-    const coB = DB.flashcard_marks.some(m => m.word_id === o.b && m.student_id === "s1");
-    DB.flashcard_marks.length = truoc;
+    const themDau = k.dauSau.filter(x => !k.dauTruoc.includes(x));
+    const sauBam = DB.flashcard_marks.map(m => m.word_id + "|" + m.student_id);
+    const themDong = sauBam.filter((x, i) => sauBam.indexOf(x) === i && !truocBam.includes(x));
+    await donDauThe(truoc);
     await S.win.eval(`xoaCanhBao("fc-daxem")`);
-    if (!coA || !k.dauA) return "Thử lại KHÔNG lưu thẻ A — việc hỏng vẫn còn nguyên đó";
-    if (coB || k.dauB) return "Thử lại lưu nhầm sang thẻ B, thẻ em đang xem lúc bấm";
+    if (!themDong.includes(o.a + "|s1") || !themDau.includes(o.a))
+      return "Thử lại KHÔNG lưu thẻ A — việc hỏng vẫn còn nguyên đó"
+           + ` (kho thêm ${JSON.stringify(themDong)}, máy thêm ${JSON.stringify(themDau)})`;
+    if (themDong.includes(o.b + "|s1") || themDau.includes(o.b))
+      return "Thử lại lưu nhầm sang thẻ B, thẻ em đang xem lúc bấm"
+           + ` (kho thêm ${JSON.stringify(themDong)}, máy thêm ${JSON.stringify(themDau)})`;
     return true;
   });
 
