@@ -53,6 +53,9 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu.js              logic (jsdom) — chạy code thật của cả hai trang
 │   ├── kiem-thu-sql.js          dựng PostgreSQL tạm rồi chạy toàn bộ migration
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
+│   ├── do-toc-do.js           ★ CỖ MÁY ĐO — dựng đúng cỡ dữ liệu của PG rồi đếm
+│   │                            LƯỢT + BYTE + GIÂY. Không phải phép thử, không
+│   │                            chạy trong test:ci. Dùng để so TRƯỚC/SAU khi tối ưu
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
 ├── *.sql                        lịch sử migration — V3 → V18 ĐÃ CHẠY HẾT (26/08/2026)
@@ -397,7 +400,7 @@ Trong `kiem-thu.js`:
 | **Tắt/bật một câu xong, chuông vẫn hiện số như chưa tắt** | `js/engine3.js` | `docCauDungGanDay` — `nhoTam(..., ["question_attempts", "questions"])`. Hàm SQL join `questions` để lọc câu đang bật, nên khai thiếu bảng là giữ kết quả cũ tới hết TTL |
 | **Cắt danh mục cho nhẹ thì THẺ BỘ TỪ mất số liệu** | `V23-…sql` · `js/engine3.js` | `tom_tat_tu_cua_em(p_student, p_tu_fod)` trả `dem` + `cua_em` + `cu`; `getSetStats` dựng lại số từ phần `cu`. Ranh giới an toàn: từ còn lượt ĐẦU NGÀY trong cửa sổ `FOD_NGAY` phải giữ CHI TIẾT, vì mức nhớ và "học xong ngày nào" đọc từ chính lịch sử ấy |
 | **Đổ lỗi cho V21 khi trang thầy/cô nặng — ĐÃ SOI, KHÔNG PHẢI NÓ** | `V21-…sql` | `srs_tat_ca()` trả về **đúng 12 cột y hệt** `SRS_COT_CO_BAN` mà đường lui vẫn tự đọc — không thêm một chữ nào, chỉ gộp 12-30 lượt thành 1. Con số ~10 MB là **kích thước thật của bảng `srs_states`** (30.000 dòng), có hay không có V21 cũng thế. Câu hỏi đúng là: vì sao trang thầy/cô cần tiến độ của **mọi em** chỉ để vẽ 4 ô Tổng quan — đúng loại việc V23 đã gỡ cho trang của em |
-| **Đo byte xong tưởng đó là số trên đường truyền** | cỗ máy đo `do-that.js` | Nó đếm `JSON.stringify(...)` tức là **CHƯA NÉN**. Supabase bật gzip, JSON lặp lại nén được nhiều lần. Dùng để so TRƯỚC/SAU thì đúng; đọc như số tuyệt đối thì sai. Số thật chỉ có trong tab Network của PG |
+| **Đo byte xong tưởng đó là số trên đường truyền** | `kiem-thu/do-toc-do.js` | Nó đếm `JSON.stringify(...)` tức là **CHƯA NÉN**. Supabase bật gzip, JSON lặp lại nén được nhiều lần. Dùng để so TRƯỚC/SAU thì đúng; đọc như số tuyệt đối thì sai. Số thật chỉ có trong tab Network của PG |
 | **Cùng một hàm tóm tắt chạy 2-3 lần một lần mở trang** | `js/engine3.js` | `nhoTam(..., bang)` — mục đệm KHÔNG khai báo bảng bị `bustQueryCache(bảng)` xoá oan sau mỗi lượt ghi |
 | **Cửa sổ hẹp lại là MẤT hẳn một tab trên thanh trên** | `css/style.css` | `.topbar` phải `flex-wrap: wrap`, tab phải `flex: 0 0 auto`, cụm nút phải nằm trong `.tb-phai`. Cho tab co là nó bị cắt chữ rồi biến mất |
 | **Web nặng dần theo THÁNG dùng, không ai đụng gì** | `js/engine3.js` | Câu đọc `question_attempts` của MỘT em mà thiếu `.gte("answered_at", …)` — bảng này chỉ có to lên. Mốc chung là `FOD_NGAY` (150 ngày). Phép thử: "mọi lượt đọc lịch sử trả lời của MỘT EM phải có GIỚI HẠN NGÀY" |
