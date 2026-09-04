@@ -1164,6 +1164,286 @@ try {
          : "CÀI TUỐT lên kho thiếu cột — hàm sẽ nổ lúc PG mở trang");
 } catch (e) { bao("V22 TỪ CHỐI cài khi kho chưa đủ V21", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// V23 — DANH MỤC TỪ CỦA MỘT EM + ĐẾM CÂU EM ĐÃ LÀM ĐÚNG
+// ============================================================
+// ⚠️ VÌ SAO PHẢI CÓ BỘ NÀY, KHI ĐÃ CÓ BẢN GIẢ BẰNG JAVASCRIPT
+// Kho giả trong kiem-thu.js là do CHÍNH TÔI viết lại luật của hàm SQL. Nó chứng
+// minh được JavaScript dùng đúng thứ hàm trả về, nhưng KHÔNG chứng minh được hàm
+// SQL thật trả về đúng thứ ấy — hai bản lệch nhau thì cả hai phép thử vẫn xanh.
+// Đúng cái bẫy đã dính ở V17. Nên ở đây chạy hàm THẬT trên Postgres THẬT.
+//
+// Hai hàm này gánh hai câu đọc nặng nhất của cả web (0,23 MB + 3,78 MB mỗi lần
+// mở trang). Sai một con số là thẻ bộ từ hiện sai hoặc chuông báo nhầm — nên mọi
+// con số ở đây đều được đối chiếu với SQL THÔ viết độc lập, không tin hàm.
+const V23  = path.join(GOC, "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql");
+const BO23  = "23232323-0000-0000-0000-000000000001";   // bộ em đang học
+const BO23C = "23232323-0000-0000-0000-000000000002";   // bộ cũ, đã xong hết
+const HS23  = "23232323-0000-0000-0000-00000000aaaa";   // em chính
+const HS23B = "23232323-0000-0000-0000-00000000bbbb";   // em khác — không được lẫn
+const T23 = n => `23232323-0000-0000-0000-0000000000${n}`;   // mã từ
+const Q23 = n => `23232323-0000-0000-0000-0000000000c${n}`;    // mã câu hỏi
+// Mốc cửa sổ lượt đầu ngày. Cố định để phép thử không đổi kết quả theo ngày chạy.
+const FOD23 = "2026-08-01T00:00:00Z";
+// Mốc "câu đúng quá N ngày là dùng lại được" — JavaScript tính rồi truyền xuống.
+const TU23 = "2026-08-10T00:00:00Z";
+// Bảng gộp dạng bài, đúng thứ engine3.js dựng từ normAttemptKind.
+const GOP23 = '{"cloze_mc":["cloze_mc","synonym_mc"],"cloze_type":["cloze_type"]}';
+try {
+  // ---- (1) cài được sau V22, dán lại được, báo đúng bản 23 ----
+  psql(["-d", "pisa", "-q", "-f", V23]);
+  const ver23 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V23 cài được sau V22, và kho báo đúng bản 23", ver23 === "23", "trả về: " + ver23);
+  psql(["-d", "pisa", "-q", "-f", V23]);
+  const ver23b = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V23 dán lại lần hai vẫn chạy được và vẫn báo bản 23", ver23b === "23", "trả về: " + ver23b);
+
+  // ---- dựng dữ liệu: NĂM cảnh khác nhau, mỗi cảnh một từ ----
+  //   t1  đang học (bậc 2)                                  → phải có CHI TIẾT
+  //   t2  em xin nghỉ, PG chưa duyệt (self_retired)          → phải có CHI TIẾT
+  //   t3  PG đã duyệt cho nghỉ hẳn (is_retired, không tự xin)→ chỉ ĐẾM
+  //   t4  hoàn tất bậc 5 NHƯNG còn lượt đầu ngày trong cửa sổ→ phải có CHI TIẾT
+  //   t5  hoàn tất bậc 5 và nằm im (lượt đầu ngày đã quá cũ) → chỉ ĐẾM
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students (id, display_name, username, password_hash) values
+      ('${HS23}',  'KT V23 chinh', 'kt_v23_a', 'x'),
+      ('${HS23B}', 'KT V23 khac',  'kt_v23_b', 'x')
+      on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values
+      ('${BO23}',  'KT V23 bo dang hoc'),
+      ('${BO23C}', 'KT V23 bo cu')
+      on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term) values
+      ('${T23("a1")}', '${BO23}', 'v23_dang_hoc'),
+      ('${T23("a2")}', '${BO23}', 'v23_cho_duyet'),
+      ('${T23("a3")}', '${BO23}', 'v23_da_nghi'),
+      ('${T23("a4")}', '${BO23}', 'v23_vua_xong'),
+      ('${T23("a5")}', '${BO23}', 'v23_nam_im')
+      on conflict (id) do nothing;
+    delete from srs_states       where student_id in ('${HS23}', '${HS23B}');
+    delete from question_attempts where student_id in ('${HS23}', '${HS23B}');
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses,
+                            is_retired, self_retired, auto_qua_han, hoan_tat_bac_5) values
+      ('${HS23}', '${T23("a1")}', 2, 1, 0, false, false, false, null),
+      ('${HS23}', '${T23("a2")}', 3, 2, 0, true,  true,  false, null),
+      ('${HS23}', '${T23("a3")}', 1, 0, 0, true,  false, false, null),
+      ('${HS23}', '${T23("a4")}', 5, 9, 0, false, false, false, date '2026-08-20'),
+      ('${HS23}', '${T23("a5")}', 5, 9, 0, false, false, true,  date '2026-06-01');
+    -- EM KHÁC cũng có dòng srs ở CHÍNH NHỮNG TỪ ẤY — không được lẫn sang nhau.
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses,
+                            is_retired, self_retired, auto_qua_han, hoan_tat_bac_5) values
+      ('${HS23B}', '${T23("a1")}', 4, 5, 0, false, false, false, null),
+      ('${HS23B}', '${T23("a5")}', 1, 0, 0, false, false, false, null);
+    insert into question_attempts (student_id, word_id, result, is_first_of_day, exercise_kind, answered_at) values
+      -- t4: lượt đầu ngày SAU mốc cửa sổ → phải giữ chi tiết dù đã hoàn tất bậc 5
+      ('${HS23}', '${T23("a4")}', 'correct', true, 'meaning_mc', '2026-08-15T03:00:00Z'),
+      -- t5: lượt đầu ngày TRƯỚC mốc → đã nằm im, chỉ cần đếm
+      ('${HS23}', '${T23("a5")}', 'correct', true, 'meaning_mc', '2026-05-01T03:00:00Z');`]);
+
+  const dm = (hs, loc) => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ${loc} from (select tom_tat_tu_cua_em('${hs}', '${FOD23}') j) z`]).trim();
+  const dsChiTiet = hs => dm(hs,
+    `(select string_agg(e->>'term', ',' order by e->>'term')
+        from json_array_elements(j->'cua_em') e where e->>'set_id' = '${BO23}')`);
+
+  // ---- (2) đúng NĂM cảnh: ai giữ chi tiết, ai chỉ đếm ----
+  const ct = dsChiTiet(HS23);
+  bao("V23: giữ CHI TIẾT cho từ đang học · chờ duyệt · vừa xong còn lượt gần đây",
+      ct === "v23_cho_duyet,v23_dang_hoc,v23_vua_xong",
+      `trả về "${ct}" — phải là "v23_cho_duyet,v23_dang_hoc,v23_vua_xong". `
+      + `Thiếu từ vừa xong là mất set_id của nó, và số "đã thuộc" của bộ tụt xuống; `
+      + `thừa từ đã nằm im là danh mục phình lại như cũ.`);
+
+  const dsGom = dm(HS23,
+    `(select string_agg((e->>'stage') || ':' || (e->>'rt') || (e->>'sr') || (e->>'xong')
+                        || ':' || (e->>'n'), ' ' order by e->>'stage')
+        from json_array_elements(j->'cu') e where e->>'set_id' = '${BO23}')`);
+  bao("V23: từ đã nằm im chỉ còn SỐ ĐẾM, kèm đủ cờ thô để JavaScript áp luật",
+      dsGom === "1:truefalsefalse:1 5:falsefalsetrue:1",
+      `trả về "${dsGom}" — phải là "1:truefalsefalse:1 5:falsefalsetrue:1" `
+      + `(t3 đã duyệt nghỉ ở bậc 1, t5 hoàn tất bậc 5)`);
+
+  // ---- (3) TÁCH ĐÚNG GIỮA CÁC EM ----
+  const ctB = dsChiTiet(HS23B);
+  bao("V23: em khác chỉ thấy từ CỦA MÌNH, không thấy từ của em bên cạnh",
+      ctB === "v23_dang_hoc,v23_nam_im",
+      `em thứ hai nhận được "${ctB}" — phải là "v23_dang_hoc,v23_nam_im"`);
+  // Cùng một từ, hai em, hai trạng thái khác nhau: t5 của em A đã hoàn tất bậc 5
+  // (chỉ đếm), của em B thì đang học (phải có chi tiết). Lẫn sang nhau là hai em
+  // nhìn thấy tiến độ của người khác.
+  const gomB = dm(HS23B, "json_array_length(j->'cu')");
+  bao("V23: em khác chưa xong từ nào thì phần GOM của em ấy RỖNG", gomB === "0",
+      `ra ${gomB} nhóm — trạng thái của em này đang lẫn sang em kia`);
+
+  // ---- (4) 'dem' đếm ĐÚNG số từ của mỗi bộ, không phụ thuộc em nào ----
+  const demBo = hs => dm(hs,
+    `(select e->>'so_tu' from json_array_elements(j->'dem') e where e->>'set_id' = '${BO23}')`);
+  const demThat = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from vocab_words where set_id = '${BO23}'`]).trim();
+  bao("V23: 'dem' khớp với đếm thẳng trên bảng, và giống nhau ở mọi em",
+      demBo(HS23) === demThat && demBo(HS23B) === demThat,
+      `hàm ra ${demBo(HS23)} / ${demBo(HS23B)}, đếm thẳng ra ${demThat} — `
+      + `sai chỗ này là thẻ bộ từ hiện "0 từ"`);
+
+  // ---- (5) THÊM 1.000 TỪ ĐÃ XONG: chi tiết KHÔNG dài thêm, số liệu KHÔNG đổi ----
+  // Đây là chính điều PG dặn: "không được giảm dung lượng bằng cách làm mất số liệu".
+  const truocCT = dm(HS23, "json_array_length(j->'cua_em')");
+  const truocCu = dm(HS23, "json_array_length(j->'cu')");
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into vocab_words (id, set_id, term)
+      select ('23232323-1111-0000-0000-' || lpad(g::text, 12, '0'))::uuid, '${BO23C}', 'v23_cu_' || g
+        from generate_series(1, 1000) g
+      on conflict (id) do nothing;
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses,
+                            is_retired, self_retired, auto_qua_han, hoan_tat_bac_5)
+      select '${HS23}', ('23232323-1111-0000-0000-' || lpad(g::text, 12, '0'))::uuid,
+             5, 9, 0, false, false, false, date '2026-06-01'
+        from generate_series(1, 1000) g
+      on conflict do nothing;`]);
+  const sauCT = dm(HS23, "json_array_length(j->'cua_em')");
+  const sauCu = dm(HS23, "json_array_length(j->'cu')");
+  bao("V23: thêm 1.000 từ ĐÃ XONG mà phần chi tiết KHÔNG dài thêm một dòng",
+      sauCT === truocCT,
+      `trước ${truocCT} dòng, sau ${sauCT} dòng — danh mục vẫn phình theo số từ cũ, `
+      + `đúng thứ V23 sinh ra để cắt`);
+  bao("V23: 1.000 từ ấy gom lại thành ĐÚNG MỘT nhóm đếm",
+      Number(sauCu) - Number(truocCu) === 1,
+      `phần gom tăng ${Number(sauCu) - Number(truocCu)} dòng — phải đúng 1 `
+      + `(cùng bộ, cùng bậc, cùng cờ thì phải nằm chung một nhóm)`);
+  // Số liệu KHÔNG được mất: chi tiết + gom cộng lại phải bằng đúng số dòng srs của em.
+  const tongTra = dm(HS23,
+    `(select json_array_length(j->'cua_em')
+            + coalesce((select sum((e->>'n')::int) from json_array_elements(j->'cu') e), 0))`);
+  const tongSrs = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from srs_states s join vocab_words w on w.id = s.word_id
+      where s.student_id = '${HS23}'`]).trim();
+  bao("V23: chi tiết + gom cộng lại ĐÚNG BẰNG số từ em có, không mất từ nào",
+      tongTra === tongSrs,
+      `hàm trả về ${tongTra} từ, kho có ${tongSrs} — đang làm mất số liệu`);
+  const demCu = dm(HS23,
+    `(select e->>'so_tu' from json_array_elements(j->'dem') e where e->>'set_id' = '${BO23C}')`);
+  bao("V23: thẻ của bộ cũ vẫn biết nó có 1.000 từ (không hiện 0)", demCu === "1000",
+      `ra ${demCu} — cắt danh mục xong là thẻ bộ cũ mất số liệu`);
+
+  // ---- (6) cau_dung_gan_day: chỉ ĐÚNG · ĐANG BẬT · SAU MỐC · ĐÚNG TỪ ----
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from questions where word_id in ('${T23("a1")}', '${T23("a2")}');
+    insert into questions (id, word_id, kind, is_active, content) values
+      ('${Q23("1")}', '${T23("a1")}', 'cloze_mc', true,  '{}'::jsonb),
+      ('${Q23("2")}', '${T23("a1")}', 'cloze_mc', false, '{}'::jsonb),
+      ('${Q23("3")}', '${T23("a2")}', 'cloze_mc', true,  '{}'::jsonb);
+    delete from question_attempts where student_id in ('${HS23}', '${HS23B}');
+    insert into question_attempts (student_id, word_id, question_id, result, is_first_of_day,
+                                   exercise_kind, answered_at) values
+      -- ĐƯỢC TÍNH:
+      ('${HS23}', '${T23("a1")}', '${Q23("1")}', 'correct', false, 'cloze_mc',   '2026-08-20T03:00:00Z'),
+      -- cùng CÂU ẤY, làm lại lần nữa → vẫn chỉ là MỘT câu đã dùng (distinct)
+      ('${HS23}', '${T23("a1")}', '${Q23("1")}', 'correct', false, 'cloze_mc',   '2026-08-21T03:00:00Z'),
+      -- synonym_mc phải GỘP vào cloze_mc (normAttemptKind), vẫn cùng câu ấy → vẫn 1
+      ('${HS23}', '${T23("a1")}', '${Q23("1")}', 'correct', false, 'synonym_mc', '2026-08-22T03:00:00Z'),
+      -- cùng câu nhưng dạng TỰ GÕ → nhóm RIÊNG, không cộng chung
+      ('${HS23}', '${T23("a1")}', '${Q23("1")}', 'correct', false, 'cloze_type', '2026-08-22T04:00:00Z'),
+      -- KHÔNG ĐƯỢC TÍNH:
+      ('${HS23}', '${T23("a1")}', '${Q23("2")}', 'correct', false, 'cloze_mc',   '2026-08-23T03:00:00Z'),  -- câu ĐÃ TẮT
+      ('${HS23}', '${T23("a1")}', '${Q23("1")}', 'wrong',   false, 'cloze_mc',   '2026-08-24T03:00:00Z'),  -- làm SAI
+      ('${HS23}', '${T23("a1")}', '${Q23("1")}', 'correct', false, 'cloze_mc',   '2026-08-01T03:00:00Z'),  -- TRƯỚC mốc
+      ('${HS23}', '${T23("a1")}', '${Q23("3")}', 'correct', false, 'cloze_mc',   '2026-08-25T03:00:00Z'),  -- câu của TỪ KHÁC
+      ('${HS23}', '${T23("a1")}', null,          'correct', false, 'cloze_mc',   '2026-08-26T03:00:00Z'),  -- không có mã câu
+      -- em KHÁC: phải ra dòng riêng, không cộng vào em này
+      ('${HS23B}', '${T23("a1")}', '${Q23("1")}', 'correct', false, 'cloze_mc',  '2026-08-20T03:00:00Z');`]);
+
+  const cdgd = loc => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ${loc} from (select cau_dung_gan_day('${TU23}', '${GOP23}'::json) j) z`]).trim();
+  const bang = cdgd(
+    `(select string_agg((e->>'s') || '|' || (e->>'w') || '|' || (e->>'k') || '=' || (e->>'n'), ' '
+                        order by (e->>'s'), (e->>'k'))
+        from json_array_elements(j) e
+       where (e->>'w') in ('${T23("a1")}', '${T23("a2")}'))`);
+  const mong = `${HS23}|${T23("a1")}|cloze_mc=1 ${HS23}|${T23("a1")}|cloze_type=1 `
+             + `${HS23B}|${T23("a1")}|cloze_mc=1`;
+  bao("V23: cau_dung_gan_day chỉ đếm câu ĐÚNG · ĐANG BẬT · SAU MỐC · ĐÚNG TỪ",
+      bang === mong,
+      `trả về:\n      ${bang}\n    phải là:\n      ${mong}\n    `
+      + `(cùng một câu làm đúng ba lần vẫn là 1; synonym_mc gộp vào cloze_mc; `
+      + `cloze_type đếm riêng; câu đã tắt / làm sai / trước mốc / lệch từ đều bị loại)`);
+
+  // ---- (7) đối chiếu với SQL THÔ viết ĐỘC LẬP (không tin hàm) ----
+  // Đây là bản "đường lui" của JavaScript viết lại bằng SQL: đọc lượt trả lời thô,
+  // tự lọc, tự gộp dạng, tự đếm. Hai lối phải ra CÙNG một con số.
+  const tho = psql(["-d", "pisa", "-t", "-A", "-c", `
+    select string_agg(x.s || '|' || x.w || '|' || x.k || '=' || x.n, ' ' order by x.s, x.k)
+      from (
+        select a.student_id::text s, a.word_id::text w,
+               case when a.exercise_kind in ('cloze_mc','synonym_mc') then 'cloze_mc'
+                    when a.exercise_kind = 'cloze_type' then 'cloze_type' end k,
+               count(distinct a.question_id)::int n
+          from question_attempts a
+          join questions q on q.id = a.question_id
+         where a.result = 'correct' and q.is_active and q.word_id = a.word_id
+           and a.answered_at > timestamptz '${TU23}'
+           and a.exercise_kind in ('cloze_mc','synonym_mc','cloze_type')
+           and a.word_id in ('${T23("a1")}', '${T23("a2")}')
+         group by 1, 2, 3
+      ) x`]).trim();
+  bao("V23: cau_dung_gan_day khớp từng con số với SQL thô viết độc lập",
+      bang === tho, `hàm ra "${bang}", SQL thô ra "${tho}"`);
+
+  // ---- (8) TẮT MỘT CÂU LÀ ĐỔI NGAY, trong cùng một phiên ----
+  // ⚠️ PG bắt 04/09/2026: tắt một câu xong, chuông vẫn hiện số như chưa tắt.
+  // Bên JavaScript đã sửa (docCauDungGanDay khai báo nó đọc cả bảng questions).
+  // Ở đây kiểm phía kho: cùng MỘT phiên, sửa xong hỏi lại là phải ra số mới —
+  // hàm khai `stable` mà lỡ thành `immutable` thì Postgres được phép giữ số cũ.
+  const doiNgay = psql(["-d", "pisa", "-t", "-A", "-c", `
+    select 'truoc=' || coalesce((select e->>'n' from json_array_elements(
+             cau_dung_gan_day('${TU23}', '${GOP23}'::json)) e
+             where e->>'s' = '${HS23}' and e->>'w' = '${T23("a1")}' and e->>'k' = 'cloze_mc'), 'khong');
+    update questions set is_active = false where id = '${Q23("1")}';
+    select 'sau=' || coalesce((select e->>'n' from json_array_elements(
+             cau_dung_gan_day('${TU23}', '${GOP23}'::json)) e
+             where e->>'s' = '${HS23}' and e->>'w' = '${T23("a1")}' and e->>'k' = 'cloze_mc'), 'khong');
+    update questions set is_active = true where id = '${Q23("1")}';`]).trim().split("\n").map(x => x.trim())
+      // psql in kèm nhãn lệnh ("UPDATE 1") giữa hai kết quả select — bỏ đi.
+      .filter(x => x && !/^[A-Z]+ \d+$/.test(x)).join(" ");
+  bao("V23: tắt một câu là con số đổi NGAY trong cùng phiên, không giữ bản cũ",
+      doiNgay === "truoc=1 sau=khong",
+      `ra "${doiNgay}" — phải là "truoc=1 sau=khong"`);
+
+  // ---- dọn ----
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id in ('${HS23}', '${HS23B}');
+    delete from srs_states       where student_id in ('${HS23}', '${HS23B}');
+    delete from questions        where word_id in ('${T23("a1")}', '${T23("a2")}');
+    delete from vocab_words      where set_id in ('${BO23}', '${BO23C}');
+    delete from vocab_sets       where id in ('${BO23}', '${BO23C}');
+    delete from students         where id in ('${HS23}', '${HS23B}');`]);
+} catch (e) {
+  bao("V23 cài được sau V22, và kho báo đúng bản 23", false,
+      String(e.stderr || e.stdout || e.message).slice(0, 500));
+}
+
+// ---- V23 TỪ CHỐI cài khi kho chưa đủ V22 ----
+try {
+  const thu23 = (ten, dung) => {
+    psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+    psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+    psql(["-d", ten, "-q", "-c", dung]);
+    try { psql(["-d", ten, "-q", "-f", V23]); return null; }
+    catch (e) { return String(e.stderr || e.stdout || e.message); }
+    finally { psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]); }
+  };
+  const n1 = thu23("pisa_v23_v21", `
+    create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 21 $x$;`);
+  bao("V23 TỪ CHỐI cài khi kho mới ở V21, và NÓI RÕ vì sao",
+      !!n1 && /cần ít nhất 22/.test(n1),
+      n1 ? "báo lỗi nhưng không phải vì canh gác: " + n1.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho mới ở V21");
+  const n2 = thu23("pisa_v23_trong", "select 1;");
+  bao("V23 TỪ CHỐI cài lên kho chưa có phien_ban_ghi_luot()",
+      !!n2 && /chưa có hàm phien_ban_ghi_luot/.test(n2),
+      n2 ? "báo lỗi nhưng không phải vì canh gác: " + n2.trim().split("\n").slice(-2).join(" ")
+         : "CÀI TUỐT lên kho trống");
+} catch (e) { bao("V23 TỪ CHỐI cài khi kho chưa đủ V22", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào

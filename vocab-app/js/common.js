@@ -89,6 +89,45 @@ let _dangSoiBang = null;
   };
 })();
 
+// ============================================================
+// LỆNH GHI QUA RPC CŨNG PHẢI XOÁ ĐỆM — wrapWrites KHÔNG với tới chúng
+// ============================================================
+// ⚠️ LỖI THẬT, PG bắt 04/09/2026: em học một từ lần đầu (hoặc bấm ⚡ Ưu tiên, hoặc
+// PG duyệt cho nghỉ) mà số liệu trên màn hình không đổi, phải F5 mới thấy.
+//
+// Gốc: đường ghi CHÍNH đi bằng sb.rpc(...), mà wrapWrites phía trên chỉ bọc
+// sb.from(...). Nên mọi lượt ghi qua RPC KHÔNG xoá đệm lần nào — bản tóm tắt
+// srs_states và danh mục từ của em giữ nguyên số cũ tới hết TTL.
+// (Trước đây chỉ có xoaGoiCuaEm vá tay đúng một chỗ, xem chú thích của nó.)
+//
+// ⚠️ CHỈ KỂ HÀM CÓ GHI. Ba hàm tóm tắt V21/V22/V23 chỉ đọc — cho chúng vào đây là
+// mỗi lần hỏi tóm tắt lại tự xoá đệm của chính mình, đọc lại vô tận.
+// ⚠️ THÊM MỘT HÀM RPC CÓ GHI THÌ PHẢI THÊM MỘT DÒNG Ở ĐÂY. Có phép thử canh.
+const RPC_GHI_BANG = {
+  ghi_luot_tra_loi_v15:       ["question_attempts", "srs_states", "study_sessions"],
+  ghi_luot_tra_loi:           ["question_attempts", "srs_states", "study_sessions"],
+  lay_hoac_tao_phien_v16:     ["study_sessions"],
+  lay_hoac_tao_phien_v15:     ["study_sessions"],
+  lay_hoac_tao_phien_on:      ["study_sessions"],
+  cap_nhat_tien_do_phien_v16: ["study_sessions"],
+  luu_tu_va_nghia:            ["vocab_words", "word_senses", "word_synonyms", "questions"],
+  luu_tu_va_nghia_v17:        ["vocab_words", "word_senses", "word_synonyms", "questions"]
+};
+(function wrapRpc() {
+  const rawRpc = sb.rpc.bind(sb);
+  sb.rpc = (ten, args) => {
+    const bangs = RPC_GHI_BANG[ten];
+    // ⚠️ XOÁ HẸP (chỉ mục đã khai báo bảng), KHÔNG dùng bustQueryCache.
+    // Xoá rộng là cuốn theo cả `bundle:<em>:<bộ>` — mỗi câu trả lời của một em
+    // kéo lại gói bài của mọi em, mọi bộ. Gói ấy đã có xoaGoiCuaEm lo riêng.
+    if (bangs) bangs.forEach(b => {
+      if (typeof bustQueryCacheKhaiBao === "function") bustQueryCacheKhaiBao(b);
+      xoaCacheBoThay(b);
+    });
+    return rawRpc(ten, args);
+  };
+})();
+
 async function sha256(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -416,11 +455,22 @@ const BANG_ANH_HUONG_BO_THAY = ["vocab_sets", "vocab_set_assignments",
 // Bảng nào đổi thì DANH MỤC TỪ GỌN (engine3) hết hạn. Khác với danh sách BỘ:
 // thầy/cô thêm một từ vào bộ cũ thì danh sách bộ không đổi, nhưng danh mục từ đổi.
 const BANG_ANH_HUONG_DANH_MUC_TU = ["vocab_words", "vocab_sets", "vocab_set_assignments"];
+// ⚠️ DANH MỤC TỪ CỦA MỘT EM (_dmTrangChu) PHỤ THUỘC THÊM srs_states.
+// Kho đã chạy V23 thì danh mục ấy là "mọi từ EM có dòng srs_states" — nên em học
+// một từ lần đầu, bấm ⚡ Ưu tiên, hoàn tất bậc 5, xin nghỉ, PG duyệt nghỉ hay
+// khôi phục... đều làm nó cũ ngay. Thiếu bảng này là số liệu đứng im tới 5 phút
+// và PG phải F5 mới thấy (PG bắt 04/09/2026).
+// ⚠️ KHÔNG gộp vào danh sách trên: danh mục GỌN (_tuGonCache) chỉ đổi khi thầy/cô
+// sửa kho từ — em trả lời một câu thì nó không đổi, xoá nó là đọc lại thừa.
+const BANG_ANH_HUONG_DANH_MUC_EM = BANG_ANH_HUONG_DANH_MUC_TU.concat(["srs_states"]);
 function xoaCacheBoThay(bang) {
-  // ⚠️ Hai đệm, hai danh sách bảng — đừng gộp. Gộp thì mỗi lần thầy/cô sửa một từ
+  // ⚠️ Ba đệm, ba danh sách bảng — đừng gộp. Gộp thì mỗi lần thầy/cô sửa một từ
   // là danh sách bộ cũng bị đọc lại, thêm một vòng mạng chẳng để làm gì.
   if (!bang || BANG_ANH_HUONG_DANH_MUC_TU.includes(bang)) {
     if (typeof xoaDemTuGon === "function") xoaDemTuGon();
+  }
+  if (!bang || BANG_ANH_HUONG_DANH_MUC_EM.includes(bang)) {
+    if (typeof xoaDemDanhMucEm === "function") xoaDemDanhMucEm();
   }
   if (bang && !BANG_ANH_HUONG_BO_THAY.includes(bang)) return;
   _boThayCache = null;

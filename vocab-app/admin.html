@@ -7241,13 +7241,27 @@
       ]);
       const srsMap = {}; (srs || []).forEach(x => srsMap[x.word_id] = x);
       const markSet = new Set((marks || []).map(m => m.word_id));
+      // ============================================================
+      // ⚠️ "CÂU ĐÃ DÙNG" PHẢI CÓ MỐC NGÀY — Y NHƯ HAI MÀN HÌNH KIA
+      // ============================================================
+      // Luật của web: câu vừa trả lời ĐÚNG thì tạm không hỏi lại, quá
+      // reuse_correct_after_days ngày là DÙNG LẠI ĐƯỢC (xem mocTaiDungCau).
+      // Bảng này trước đây coi MỌI lượt đúng từ ngày đầu tiên là "đã dùng", nên
+      // một câu em làm đúng 10 ngày trước hiện "đã dùng 3/3 câu" ở đây trong khi
+      // bài tập của em và chuông đều tính là còn dùng được. Ba màn hình, ba câu
+      // trả lời khác nhau cho cùng một từ (PG bắt 04/09/2026).
+      // Chuẩn hoá dạng bài (normAttemptKind) và lọc câu ĐANG BẬT thì bảng này vốn
+      // đã làm đúng — chỉ thiếu mỗi mốc ngày.
+      const mocDungLai = mocTaiDungCau(cfg);
       const agg = {}, correctQ = {};   // { dạng bài: Set(question_id đã đúng) }
       (atts || []).forEach(a => {
         const gg = agg[a.word_id] = agg[a.word_id] || { correct: 0, wrong: 0, skipped: 0, total: 0, fod: [], last: null };
         gg[a.result]++; gg.total++;
         if (a.is_first_of_day) gg.fod.push(a.result === "correct");
         if (!gg.last || a.answered_at > gg.last) gg.last = a.answered_at;
-        if (a.result === "correct" && a.question_id) {
+        // ⚠️ `>` chứ không `>=`: bài tập coi câu đúng ĐÚNG BẰNG mốc là dùng lại
+        // được (done <= cutoff), nên bảng này cũng phải để nó ra ngoài.
+        if (a.result === "correct" && a.question_id && a.answered_at > mocDungLai) {
           const k = normAttemptKind(a.exercise_kind);
           (correctQ[k] = correctQ[k] || new Set()).add(a.question_id);
         }

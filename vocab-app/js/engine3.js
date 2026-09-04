@@ -343,6 +343,23 @@ function bustQueryCache(bang) {
     if (!v.bang || v.bang.includes(bang)) _qCache.delete(k);
   }
 }
+// ============================================================
+// XOÁ HẸP: CHỈ NHỮNG MỤC ĐÃ KHAI BÁO ĐÚNG BẢNG ẤY
+// ============================================================
+// ⚠️ KHÁC bustQueryCache ở đúng một điểm, và điểm ấy quan trọng: hàm trên còn xoá
+// cả những mục KHÔNG khai báo bảng ("thà đọc lại thừa còn hơn hiện số cũ"). Cách
+// đó đúng cho lệnh ghi qua sb.from — nhưng SAI cho lệnh ghi qua RPC của buổi học:
+// mục không khai báo bảng nặng nhất chính là `bundle:<em>:<bộ>`, và xoá nó là mỗi
+// câu trả lời của em kéo lại cả gói bài của mọi em, mọi bộ. Đúng thứ xoaGoiCuaEm
+// sinh ra để tránh, và đã có phép thử canh ("lưu xong CHỈ xoá gói của đúng em ấy").
+//
+// Nên đường RPC dùng hàm này, rồi TỰ gọi xoaGoiCuaEm cho đúng gói của mình.
+function bustQueryCacheKhaiBao(bang) {
+  if (!bang) return;
+  for (const [k, v] of _qCache) {
+    if (v.bang && v.bang.includes(bang)) _qCache.delete(k);
+  }
+}
 // Ghi nhận "câu này đọc bảng nào" NGAY TRONG LÚC ĐỌC THẬT — không chạy thử thêm
 // một lần nào. fetchAllCo gọi build() ngay lập tức (trước cái await đầu tiên), nên
 // mở sổ ghi trước rồi đóng ngay sau là bắt được đúng bảng của chính lượt đọc này.
@@ -2374,10 +2391,14 @@ function gopDangKho() {
   DANG_DUNG_KHO.forEach(k => { const n = normAttemptKind(k); (g[n] = g[n] || []).push(k); });
   return g;
 }
+// ⚠️ KHAI BÁO CẢ HAI BẢNG NÓ ĐỌC. Hàm SQL join questions để chỉ đếm câu ĐANG BẬT,
+// nên thầy/cô bật/tắt hay sửa một câu là con số này cũ ngay. Khai báo thiếu
+// `questions` thì đệm giữ kết quả cũ tới hết TTL, và PG tắt một câu xong nhìn
+// chuông vẫn thấy số như chưa tắt (PG bắt 04/09/2026).
 function docCauDungGanDay(moc) {
   return nhoTam(`tomtat:caudung:${moc}`,
     () => _goiTomTat("cau_dung_gan_day", { p_tu: moc, p_gop: gopDangKho() }),
-    QCACHE_TTL, ["question_attempts"]);
+    QCACHE_TTL, ["question_attempts", "questions"]);
 }
 // Trả về một đối tượng có ĐÚNG MỘT phép hỏi:
 //   daDung(mã em, mã từ, dạng bài) → số câu ĐANG BẬT của từ ấy em đã làm đúng
@@ -2429,10 +2450,16 @@ async function docSoCauDaDung(cfg) {
 // hoặc null nếu kho chưa chạy V23.
 // ⚠️ Khai báo CẢ HAI bảng nó đọc: thầy/cô thêm từ (vocab_words) hoặc em trả lời
 // một câu làm sinh dòng srs mới (srs_states) thì đệm phải bỏ ngay.
+// ⚠️ p_tu_fod PHẢI LÀ ĐÚNG cửa sổ mà getSetStats dùng để đọc lượt đầu ngày.
+// Lệch một ngày là có từ rơi vào nhóm "gọn" trong khi lịch sử của nó vẫn còn ảnh
+// hưởng tới mức nhớ — và số "đã thuộc" của bộ ấy tụt xuống không ai hiểu vì sao.
+// Một chỗ tính, hai nơi dùng: mocFodTrangEm().
+function mocFodTrangEm() { return dauNgayVN(addDaysStr(-FOD_NGAY)); }
 function docTomTatTuCuaEm(studentId) {
-  return nhoTam(`tomtat:tucuaem:${studentId}`,
-    () => _goiTomTat("tom_tat_tu_cua_em", { p_student: studentId }),
-    QCACHE_TTL, ["vocab_words", "srs_states"]);
+  const moc = mocFodTrangEm();
+  return nhoTam(`tomtat:tucuaem:${studentId}:${moc}`,
+    () => _goiTomTat("tom_tat_tu_cua_em", { p_student: studentId, p_tu_fod: moc }),
+    QCACHE_TTL, ["vocab_words", "srs_states", "question_attempts"]);
 }
 
 // ============================================================
@@ -3170,7 +3197,10 @@ function docTuGon(setIds) {
 }
 // ⚠️ Thầy/cô SỬA KHO TỪ thì đệm này phải bỏ ngay, không thì em còn thấy danh
 // sách cũ tới 5 phút. Gọi từ đúng chỗ đã lo việc ấy cho danh sách bộ.
-function xoaDemTuGon() { _tuGonCache = null; _dmTrangChu = null; }
+function xoaDemTuGon() { _tuGonCache = null; xoaDemDanhMucEm(); }
+// ⚠️ Đệm RIÊNG cho danh mục từ CỦA MỘT EM. Nó phụ thuộc srs_states nên phải xoá
+// được độc lập — xem BANG_ANH_HUONG_DANH_MUC_EM trong common.js.
+function xoaDemDanhMucEm() { _dmTrangChu = null; }
 
 // ============================================================
 // DANH MỤC TỪ CỦA TRANG CHỦ — MỘT LƯỢT ĐỌC, HAI MÀN HÌNH DÙNG CHUNG
@@ -3216,13 +3246,16 @@ async function _docDanhMucThat(student, setIds, boHan) {
   if (!tt || !tt.dem) {
     const tu = await docTuGon(setIds);
     const dem = {}; (tu || []).forEach(w => { dem[w.set_id] = (dem[w.set_id] || 0) + 1; });
-    return { tu: tu || [], dem, dayDu: true };
+    return { tu: tu || [], dem, cu: [], dayDu: true };
   }
   const theoId = {};
   (tt.cua_em || []).forEach(w => { theoId[w.id] = w; });
   (tuBo || []).forEach(w => { theoId[w.id] = w; });
   const dem = {}; (tt.dem || []).forEach(d => { dem[d.set_id] = d.so_tu; });
-  return { tu: Object.values(theoId), dem, dayDu: false };
+  // `cu` — những từ đã nằm im (hoàn tất bậc 5 / đã duyệt cho nghỉ, và không còn
+  // lượt đầu ngày nào trong cửa sổ). Chỉ có SỐ ĐẾM theo bộ; getSetStats dựng lại
+  // đúng từng con số từ chúng, xem chú thích ở đó.
+  return { tu: Object.values(theoId), dem, cu: tt.cu || [], dayDu: false };
 }
 // Nội dung đầy đủ của một nhúm từ. Chia lô 100 mã một lần cho khỏi vượt độ dài URL.
 // ⚠️ KHÔNG lấy `*`: `created_at` của cả ba bảng và mấy cột không ai đọc cộng lại
@@ -5325,7 +5358,7 @@ async function getSetStats(studentId, setIds, sets) {
     // AN TOÀN (không biết thì không nói), và hạn nộp thì bao giờ cũng gần đây.
     fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,answered_at")
       .eq("student_id", studentId).eq("is_first_of_day", true)
-      .gte("answered_at", dauNgayVN(addDaysStr(-FOD_NGAY)))
+      .gte("answered_at", mocFodTrangEm())
       .order("answered_at", { ascending: false }).order("id"))
   ]);
   const srs = (srsAll || []).filter(s => wordSet[s.word_id]);
@@ -5369,13 +5402,52 @@ async function getSetStats(studentId, setIds, sets) {
     if (d === 0) g.due++;
     else if (d > 0) { g.due++; g.overdue++; if (d > g.maxOverdue) g.maxOverdue = d; }
   });
+  const daDung = {};
+  seen.forEach(id => { const sid = wordSet[id]; if (sid && stats[sid]) daDung[sid] = (daDung[sid] || 0) + 1; });
+  // ============================================================
+  // NHÓM "GỌN": TỪ ĐÃ NẰM IM — DỰNG LẠI ĐÚNG TỪNG CON SỐ TỪ SỐ ĐẾM
+  // ============================================================
+  // ⚠️ ĐÂY LÀ CHỖ DỄ LÀM MẤT SỐ LIỆU NHẤT CỦA CẢ BẢN SỬA. Đọc hết trước khi đụng.
+  //
+  // Kho đã chạy V23 thì những từ đã hoàn tất bậc 5 / đã được duyệt cho nghỉ VÀ
+  // không còn lượt đầu ngày nào trong cửa sổ KHÔNG về dưới dạng danh sách nữa —
+  // chỉ về dưới dạng SỐ ĐẾM, nhóm theo (bộ, bậc, mấy cái cờ).
+  //
+  // Vì sao dựng lại được ĐÚNG: mọi nhánh trong vòng lặp phía trên, với những từ
+  // này, chỉ phụ thuộc vào đúng mấy trường ấy —
+  //   • isWordDoneForDeadline  → chờ duyệt / đã nghỉ / auto_qua_han / bậc
+  //   • laChoDuyet · laDaRetire → self_retired · is_retired
+  //   • learned                → bậc > 0
+  //   • mastered               → mức nhớ, mà LỊCH SỬ RỖNG (đó là định nghĩa của
+  //                              nhóm này) nên mức nhớ chỉ còn phụ thuộc BẬC
+  //   • doneOn                 → đọc từ lượt đầu ngày; rỗng → vốn đã để trống
+  //   • due / overdue          → overdueDays trả null cho CẢ HAI loại từ này
+  // Nên truyền một dòng srs GIẢ mang đúng mấy trường ấy là ra y hệt.
+  //
+  // ⚠️ GIỮ NGUYÊN THỨ TỰ NHÁNH như vòng lặp trên. Đảo "chờ duyệt" xuống sau "đã
+  // nghỉ" là dữ liệu cũ (is_retired = true + self_retired = true) bị đếm nhầm sang
+  // nhóm đã nghỉ — đúng cái bẫy đã ghi trong isWordDoneForDeadline.
+  (dm.cu || []).forEach(g => {
+    const st = stats[g.set_id];
+    if (!st || !g.n) return;
+    const gia = { stage: g.stage, is_retired: !!g.rt, self_retired: !!g.sr,
+                  auto_qua_han: !!g.auto, next_review_date: null,
+                  [COT_HOAN_TAT]: g.xong ? "cu" : null };
+    daDung[g.set_id] = (daDung[g.set_id] || 0) + g.n;
+    if (!isWordDoneForDeadline(gia)) st.unfinished += g.n;
+    if (laChoDuyet(gia)) { st.pending += g.n; return; }
+    if (laDaRetire(gia)) return;
+    if (gia.stage > 0) st.learned += g.n;
+    // Lịch sử rỗng — truyền thẳng mảng rỗng cho thấy rõ điều đó.
+    if (looksMastered(memoryPercentV3(cfg, gia, [], false))) st.mastered += g.n;
+  });
+
   // Từ chưa có dòng srs_states nào = chưa đụng tới → cũng là chưa học xong.
   // ⚠️ TÍNH BẰNG PHÉP TRỪ, không duyệt danh sách từ: khi kho đã chạy V23 thì danh
   // sách chỉ còn từ của em, nên duyệt nó sẽ đếm ra 0 và mọi bộ chưa học đều báo
   // "đã xong". Tổng số từ trừ đi số từ em đã đụng tới mới là con số đúng, và nó
   // đúng ở CẢ HAI đường (có V23 hay chưa).
-  const daDung = {};
-  seen.forEach(id => { const sid = wordSet[id]; if (sid && stats[sid]) daDung[sid] = (daDung[sid] || 0) + 1; });
+
   setIds.forEach(id => {
     const g = stats[id];
     if (g) g.unfinished += Math.max(0, (g.total || 0) - (daDung[id] || 0));
