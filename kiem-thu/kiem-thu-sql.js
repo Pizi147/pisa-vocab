@@ -1128,6 +1128,37 @@ try {
   bao("V22: tổng so_cau KHỚP với đếm thẳng trên bảng", tongCau === thoCau,
       `hàm cộng lại ra ${tongCau}, đếm thẳng ra ${thoCau}`);
 
+  // ============================================================
+  // MÀN "NỘI DUNG" ĐI NHỜ so_cau — LỜI HỨA NÀY CHỈ POSTGRES MỚI KIỂM ĐƯỢC
+  // ============================================================
+  // Từ 05/09/2026 danh sách bộ không tự đọc `vocab_words + questions` nữa mà đi
+  // nhờ so_cau của V22 (xem docSoCauTheoTu trong engine3.js). Đường lui của nó —
+  // dùng khi chuông chưa tải gì — vẫn đếm bằng luật cũ của JavaScript:
+  //     (w.questions || []).filter(q => q.is_active !== false).length
+  //
+  // Hai luật ấy CHỈ khớp nhau khi is_active không bao giờ NULL: SQL đếm
+  // `where is_active` (NULL bị loại), JavaScript đếm `!== false` (NULL được tính).
+  // Kho giả bằng JavaScript không biết gì về NOT NULL, nên nó KHÔNG kiểm được điều
+  // này — đúng loại khe mà bộ SQL sinh ra để bịt.
+  const nullDuoc = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select is_nullable from information_schema.columns
+      where table_name = 'questions' and column_name = 'is_active'`]).trim();
+  bao("V22: questions.is_active phải NOT NULL — hai đường đếm câu mới khớp",
+      nullDuoc === "NO",
+      `is_nullable = ${nullDuoc}. Cột cho phép NULL thì so_cau (SQL, bỏ NULL) và `
+      + `đường lui của màn Nội dung (JavaScript, tính NULL là đang bật) đếm ra HAI `
+      + `con số khác nhau — danh sách bộ đổi số tuỳ theo chuông đã tải hay chưa.`);
+
+  // Và đối chiếu thẳng hai luật trên CHÍNH bảng questions của kho.
+  const theoSql = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from questions where is_active"]).trim();
+  const theoJs = psql(["-d", "pisa", "-t", "-A", "-c",
+    "select count(*) from questions where is_active is distinct from false"]).trim();
+  bao("V22: 'đang bật' theo SQL và theo luật JavaScript ra CÙNG một số",
+      theoSql === theoJs,
+      `where is_active ra ${theoSql}, còn 'khác false' ra ${theoJs} — `
+      + `chênh nhau đúng bằng số dòng is_active NULL`);
+
   psql(["-d", "pisa", "-q", "-c", `
     delete from questions where word_id in ('${TU22A}', '${TU22B}');
     delete from word_senses where word_id in ('${TU22A}', '${TU22B}');

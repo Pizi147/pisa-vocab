@@ -1157,6 +1157,92 @@ HARD.unref && HARD.unref();
     }
   });
 
+  await check("danh sách bộ: ba con số GIỐNG HỆT dù đi nhờ chuông hay tự đọc", async () => {
+    // ⚠️ ĐÂY LÀ CHỖ DỄ LÀM MẤT SỐ LIỆU CỦA BẢN SỬA 05/09/2026.
+    //
+    // Màn "Nội dung" trước đây kéo MỌI từ của cả trường KÈM MỌI CÂU HỎI về máy PG
+    // chỉ để đếm ba con số cho mỗi bộ. Ảnh DevTools của PG (bản chạy thật): câu ấy
+    // mất 644 ms + 279 ms — hai dòng nặng nhất cả trang, nặng hơn cả srs_tat_ca.
+    // Nay nó ĐI NHỜ bản tóm tắt V22 mà chuông đã tải sẵn (docSoCauTheoTu).
+    //
+    // Đi nhờ và tự đọc là HAI đường. Hai đường ra hai con số thì danh sách bộ của
+    // PG đổi số mà không màn hình nào kêu lên được — nên phải so từng chữ.
+    const truoc = { w: DB.vocab_words.length, q: DB.questions.length, set: DB.vocab_sets.length };
+    DB.vocab_sets.push({ id: "setSC", title: "Bộ đếm câu", group_id: "g1", is_published: true, sort_order: 93 });
+    DB.vocab_words.push({ id: "wSCa", term: "sca", set_id: "setSC", created_at: iso(-5) });
+    DB.vocab_words.push({ id: "wSCb", term: "scb", set_id: "setSC", created_at: iso(-5) });
+    DB.questions.push({ id: "qSCa1", word_id: "wSCa", kind: "cloze_mc", is_active: true, content: {} });
+    // câu ĐÃ TẮT — KHÔNG được đếm, và cả hai đường phải cùng không đếm
+    DB.questions.push({ id: "qSCa2", word_id: "wSCa", kind: "cloze_mc", is_active: false, content: {} });
+    const cu = V22_BAT;
+    try {
+      const doc = async chuongTaiTruoc => {
+        V22_BAT = true;
+        await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+        // chuông chạy lúc mở trang → bản tóm tắt V22 nằm sẵn trong đệm
+        if (chuongTaiTruoc) await A.win.eval(`docNoiDungTu()`);
+        return A.win.eval(`(async function(){
+          const ds = await docSoCauTheoTu();
+          const cnt = {}, cau = {}, noq = {};
+          (ds || []).forEach(w => {
+            cnt[w.set_id] = (cnt[w.set_id] || 0) + 1;
+            cau[w.set_id] = (cau[w.set_id] || 0) + (w.so_cau || 0);
+            if (!w.so_cau) noq[w.set_id] = (noq[w.set_id] || 0) + 1;
+          });
+          return JSON.stringify({ cnt, cau, noq });
+        })()`);
+      };
+      const diNho = await doc(true), tuDoc = await doc(false);
+      if (diNho !== tuDoc)
+        return "hai đường KHÁC NHAU — đi nhờ chuông: " + diNho + " · tự đọc: " + tuDoc;
+      const k = JSON.parse(diNho);
+      if (k.cnt.setSC !== 2) return "số TỪ của bộ ra " + k.cnt.setSC + ", đáng lẽ 2";
+      if (k.cau.setSC !== 1) return "số CÂU ĐANG BẬT ra " + k.cau.setSC + " — câu đã TẮT bị đếm vào";
+      if (k.noq.setSC !== 1) return "số từ CHƯA CÓ CÂU ra " + k.noq.setSC + ", đáng lẽ 1";
+      return true;
+    } finally {
+      V22_BAT = cu;
+      DB.vocab_words.length = truoc.w; DB.questions.length = truoc.q; DB.vocab_sets.length = truoc.set;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache(); xoaCacheBoThay();`);
+    }
+  });
+
+  await check("danh sách bộ: chuông đã tải rồi thì KHÔNG đọc lại vocab_words", async () => {
+    // Mục trên canh SỐ ĐÚNG. Mục này canh CÁI LỢI: ai đó "sửa cho chắc" bằng cách
+    // vẫn đọc bảng rồi mới đi nhờ thì mục trên vẫn xanh mà 644 ms kia quay lại.
+    //
+    // ⚠️ VÀ CANH CẢ CHIỀU NGƯỢC LẠI. Bản đầu của tôi gọi thẳng docNoiDungTu(), nên
+    // kho CHƯA chạy V22 thì màn này đi từ 1 lượt lên 3 (đường lui đọc ba bảng) —
+    // phép thử trần-6-lượt bắt được. Nên ở đây đòi ĐÚNG MỘT lượt cho đường tự đọc:
+    // đi nhờ được thì không tốn gì, không được thì cũng không đắt hơn bản cũ.
+    const cu = V22_BAT;
+    try {
+      V22_BAT = true;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+      await A.win.eval(`docNoiDungTu()`);          // chuông chạy lúc mở trang
+      QLOG = [];
+      await A.win.eval(`docSoCauTheoTu()`);
+      const khiDiNho = QLOG.slice(); QLOG = null;
+
+      V22_BAT = false;                              // kho chưa chạy V22
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+      QLOG = [];
+      await A.win.eval(`docSoCauTheoTu()`);
+      const khiTuDoc = QLOG.slice(); QLOG = null;
+
+      if (khiDiNho.length)
+        return "chuông đã tải sẵn mà vẫn đọc " + khiDiNho.length + " bảng ("
+             + khiDiNho.join(", ") + ") — cái lợi 644 ms đã mất";
+      if (khiTuDoc.length !== 1)
+        return "đường tự đọc phải ĐÚNG MỘT lượt như bản cũ, đang là "
+             + khiTuDoc.length + " (" + khiTuDoc.join(", ") + ")";
+      return true;
+    } finally {
+      V22_BAT = cu; QLOG = null;
+      await A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache();`);
+    }
+  });
+
   check("admin: sửa dữ liệu xong KHÔNG được kéo cả kho về chỉ để cập nhật chuông", () => {
     // Sau mỗi cú duyệt / dời hạn, bản cũ gọi thẳng loadNotifications() — tức là
     // một cú bấm của PG kéo về 25 lượt nữa. Nay đi qua lamMoiChuong(), chỉ tính
