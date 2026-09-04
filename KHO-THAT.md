@@ -223,7 +223,7 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V20-MIGRATION-BO-CHI-MUC-TRUNG.sql` | ✅ đã chạy (28/08/2026, PG báo) — bỏ 3 chỉ mục thừa |
 | `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql` | ✅ đã chạy (28/08/2026, PG báo) — 3 hàm tóm tắt, cắt số lượt đi mạng |
 | `V22-MIGRATION-TOM-TAT-NOI-DUNG.sql` | ❌ **CHƯA CHẠY** — 1 hàm tóm tắt nội dung, chuông 20 lượt còn 9 |
-| `V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql` | ❌ **CHƯA CHẠY** — 2 hàm tóm tắt: danh mục từ của em, và số câu đã dùng cho chuông. Cắt gần hết dung lượng của cả hai trang |
+| `V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql` | ❌ **CHƯA CHẠY** — 2 hàm tóm tắt: danh mục từ của em, và số câu đã dùng cho chuông. Cắt gần hết dung lượng của cả hai trang. ⚠️ File đã được SỬA sau lần soạn đầu: `tom_tat_tu_cua_em` nay nhận **hai** tham số và trả thêm phần `cu`. Ai đã lỡ dán bản cũ thì **dán lại cả file** — nó tự bỏ hàm một tham số, chạy lại bao nhiêu lần cũng được |
 
 Năm file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·

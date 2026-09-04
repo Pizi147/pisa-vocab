@@ -527,15 +527,36 @@ const sbMock = {
     if (ten === "tom_tat_tu_cua_em") {
       if (!V23_BAT) return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
+      // chép đúng luật của hàm SQL: chi tiết cho từ CÒN CẦN (chưa hoàn tất bậc 5,
+      // chưa bị duyệt cho nghỉ) HOẶC còn lượt đầu ngày sau p_tu_fod; phần còn lại
+      // chỉ trả SỐ ĐẾM nhóm theo (bộ, bậc, cờ).
+      const cuaEm = (DB.srs_states || []).filter(r => String(r.student_id) === String(args.p_student));
+      const boCuaTu = {}; (DB.vocab_words || []).forEach(w => boCuaTu[String(w.id)] = w.set_id);
+      const moi = new Set((DB.question_attempts || [])
+        .filter(a => String(a.student_id) === String(args.p_student)
+                  && a.is_first_of_day && a.answered_at >= args.p_tu_fod)
+        .map(a => String(a.word_id)));
       const dem = new Map();
       (DB.vocab_words || []).forEach(w => dem.set(w.set_id, (dem.get(w.set_id) || 0) + 1));
-      const cuaEm = new Set((DB.srs_states || [])
-        .filter(r => String(r.student_id) === String(args.p_student))
-        .map(r => String(r.word_id)));
+      const chiTiet = new Set(), gom = new Map();
+      cuaEm.forEach(r => {
+        const rt = !!r.is_retired, sr = !!r.self_retired, xong = !!r.hoan_tat_bac_5;
+        const nghiHan = xong || (rt && !sr);
+        if (!nghiHan || moi.has(String(r.word_id))) { chiTiet.add(String(r.word_id)); return; }
+        const setId = boCuaTu[String(r.word_id)];
+        if (setId === undefined) return;
+        const k = [setId, r.stage || 0, rt, sr, xong, !!r.auto_qua_han].join("|");
+        gom.set(k, (gom.get(k) || 0) + 1);
+      });
       return { data: {
         dem: [...dem.entries()].map(([set_id, so_tu]) => ({ set_id, so_tu })),
-        cua_em: (DB.vocab_words || []).filter(w => cuaEm.has(String(w.id)))
-          .map(w => ({ id: w.id, set_id: w.set_id, term: w.term }))
+        cua_em: (DB.vocab_words || []).filter(w => chiTiet.has(String(w.id)))
+          .map(w => ({ id: w.id, set_id: w.set_id, term: w.term })),
+        cu: [...gom.entries()].map(([k, n]) => {
+          const [set_id, stage, rt, sr, xong, auto] = k.split("|");
+          return { set_id, stage: +stage, rt: rt === "true", sr: sr === "true",
+                   xong: xong === "true", auto: auto === "true", n };
+        })
       }, error: null };
     }
     if (ten === "tom_tat_luot_theo_ngay" || ten === "srs_tat_ca" || ten === "fod_gan_day") {
@@ -10715,9 +10736,9 @@ HARD.unref && HARD.unref();
       : true;
   });
 
-  await check("câu đúng TRƯỚC/SAU mốc dùng lại: chuông và trang em cho CÙNG kết quả", async () => {
+  await check("câu đúng TRƯỚC/SAU mốc dùng lại: bài tập, chuông và BẢNG CHI TIẾT cho CÙNG kết quả", async () => {
     // ============================================================
-    // ⚠️ HAI MÀN HÌNH, MỘT CÂU HỎI — PHẢI RA CÙNG MỘT ĐÁP ÁN
+    // ⚠️ BA MÀN HÌNH, MỘT CÂU HỎI — PHẢI RA CÙNG MỘT ĐÁP ÁN
     // ============================================================
     // "Từ này em còn câu nào để làm không?" Chuông thầy/cô và bài tập của em đều
     // trả lời câu ấy. Trước đây mỗi bên tính một kiểu: bài tập theo mốc
@@ -10837,7 +10858,20 @@ HARD.unref && HARD.unref();
           // và khoá của mục này là "noq|<mã em>".
           return (_notisAll || []).some(n => String(n.key || "") === "noq|sRe");
         })()`);
-        return { conCau: conCau.dung, dang: conCau.dang, soi: conCau.soi, chuongBao };
+        // --- BẢNG CHI TIẾT CỦA THẦY/CÔ: dòng từ này báo "hết câu" hay "còn câu" ---
+        // ⚠️ MÀN HÌNH THỨ BA, PG bắt 04/09/2026. Bảng này vốn coi MỌI lượt đúng từ
+        // ngày đầu tiên là "đã dùng", nên một câu em làm đúng 10 ngày trước hiện
+        // "đã dùng 1/1 câu" ở đây trong khi bài tập của em và chuông đều tính là
+        // còn dùng được. Ba màn hình phải cho ĐÚNG MỘT câu trả lời.
+        const bang = await A.win.eval(`(async function(){
+          await openStudentProgress("sRe");
+          if (!cur || !cur.student || cur.student.id !== "sRe") return "khong-mo-duoc-bang";
+          const r = (cur.rows || []).find(x => x.id === "wRe");
+          if (!r) return "khong-thay-dong-tu";
+          // _noq = "hết câu" (xem chỗ dựng rows trong admin.html)
+          return { con: !r._noq, mc: r._qstat.cloze_mc.used, ty: r._qstat.cloze_type.used };
+        })()`);
+        return { conCau: conCau.dung, dang: conCau.dang, soi: conCau.soi, chuongBao, bang };
       };
 
       // (0) TỰ SOI PHÉP THỬ: chưa làm đúng lần nào thì phải dựng được câu kho, và
@@ -10871,6 +10905,12 @@ HARD.unref && HARD.unref();
         if (r.chuongBao !== !r.conCau)
           return `${c.ten}: chuông và trang em lệch nhau — em ${r.conCau ? "còn" : "hết"} câu / `
                + `chuông ${r.chuongBao ? "báo hết" : "không báo"}`;
+        if (typeof r.bang === "string")
+          return `${c.ten}: không đọc được bảng chi tiết của thầy/cô (${r.bang})`;
+        if (r.bang.con !== r.conCau)
+          return `${c.ten}: BẢNG CHI TIẾT của thầy/cô lệch — em ${r.conCau ? "còn" : "hết"} câu / `
+               + `bảng ghi "${r.bang.con ? "còn" : "hết"} câu" (đã dùng: trắc nghiệm ${r.bang.mc}, tự gõ ${r.bang.ty}). `
+               + `Thiếu mốc reuse_correct_after_days ở admin.html thì câu đúng từ lâu vẫn bị tính là đã dùng.`;
       }
       return true;
     } finally {
@@ -11246,6 +11286,110 @@ HARD.unref && HARD.unref();
     }
   });
 
+  await check("V23 gom từ đã nằm im: MỌI con số của thẻ bộ từ phải Y HỆT", async () => {
+    // ============================================================
+    // ⚠️ PHÉP THỬ QUAN TRỌNG NHẤT CỦA BẢN SỬA NÀY (PG dặn 04/09/2026)
+    // ============================================================
+    // "Không được giảm dung lượng bằng cách làm mất số liệu."
+    // V23 nay KHÔNG trả chi tiết cho từ đã hoàn tất bậc 5 / đã được duyệt cho nghỉ
+    // mà nằm im — chỉ trả SỐ ĐẾM theo bộ. getSetStats phải dựng lại được ĐÚNG TỪNG
+    // CON SỐ từ mấy số đếm ấy.
+    //
+    // Cách canh chắc chắn nhất: chạy getSetStats HAI LẦN trên CÙNG một dữ liệu —
+    // một lần kho chưa có V23 (đường lui, đọc chi tiết từng từ), một lần đã có —
+    // rồi so TỪNG TRƯỜNG của TỪNG BỘ. Lệch một con số là đỏ.
+    //
+    // Dữ liệu cố ý trộn đủ mọi trạng thái, gồm cả hai cái bẫy:
+    //   • từ vừa hoàn tất bậc 5 NHƯNG còn lượt đầu ngày trong cửa sổ → phải vẫn
+    //     nằm ở phần CHI TIẾT, nếu không "đã thuộc" và "học xong ngày nào" đổi;
+    //   • dữ liệu cũ is_retired = true + self_retired = true (đang chờ duyệt) →
+    //     phải tính là CHỜ DUYỆT, không phải đã nghỉ.
+    const cuV23 = V23_BAT;
+    const moc = { w: DB.vocab_words.length, d: DB.word_senses.length,
+                  r: DB.srs_states.length, a: DB.question_attempts.length,
+                  s: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length,
+                  st: DB.students.length, c: DB.classes.length };
+    try {
+      DB.classes.push({ id: "cGom", name: "Lớp thử gom", sort_order: 91, level: "5.5" });
+      DB.students.push({ id: "sGom", display_name: "Em Gom", username: "sGom",
+                         class_id: "cGom", is_active: true, sort_order: 91 });
+      // ba bộ để chắc chắn số đếm không lẫn giữa các bộ
+      ["A", "B", "C"].forEach((b, bi) => {
+        DB.vocab_sets.push({ id: "setGom" + b, title: "Bộ gom " + b, group_id: "g1",
+                             is_published: false, sort_order: 91 + bi, description: "" });
+        DB.vocab_set_assignments.push({ id: "asgGom" + b, set_id: "setGom" + b, class_id: "cGom",
+                                         student_id: null, deadline: null, deadline_done: false });
+      });
+      let n = 0;
+      const themTu = (bo, srs, fodGanDay) => {
+        const id = "wGom" + (n++);
+        DB.vocab_words.push({ id, term: "gom" + id, set_id: "setGom" + bo, created_at: iso(-300) });
+        DB.word_senses.push({ id: "d" + id, word_id: id, part_of_speech: "noun",
+          definition: "nghia " + id, example_sentence: "An example for " + id + ".", sort_order: 0 });
+        if (srs) DB.srs_states.push({ id: "r" + id, student_id: "sGom", word_id: id,
+          correct_days: 2, lapses: 0, is_retired: false, self_retired: false,
+          auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1), ...srs });
+        // lượt ĐẦU NGÀY: trong cửa sổ (gần đây) hay ngoài cửa sổ (rất lâu rồi)
+        if (fodGanDay !== null)
+          DB.question_attempts.push({ id: 993000 + n, student_id: "sGom", session_id: null,
+            word_id: id, question_id: null, exercise_kind: "meaning_mc", result: "correct",
+            is_first_of_day: true, answered_at: iso(fodGanDay) });
+      };
+      // --- bộ A: đủ mọi trạng thái CÒN SỐNG ---
+      themTu("A", { stage: 3 }, -2);                                    // đang học
+      themTu("A", { stage: 0 }, -3);                                    // mới lật thẻ
+      themTu("A", { stage: 2, is_retired: true, self_retired: true }, -4);  // chờ duyệt (dữ liệu cũ)
+      themTu("A", { stage: 1, auto_qua_han: true }, null);              // máy ép bậc 1
+      themTu("A", null, null);                                          // chưa đụng tới
+      // --- bộ B: đã hoàn tất / đã nghỉ, NẰM IM (ngoài cửa sổ) → vào nhóm gọn ---
+      for (let i = 0; i < 7; i++) themTu("B", { stage: 5, hoan_tat_bac_5: ds(-200) }, -400);
+      for (let i = 0; i < 3; i++) themTu("B", { stage: 4, is_retired: true }, -400);
+      for (let i = 0; i < 2; i++) themTu("B", { stage: 5, hoan_tat_bac_5: ds(-200),
+                                                self_retired: true, is_retired: true }, -400);
+      // --- bộ C: đã hoàn tất NHƯNG CÒN lượt đầu ngày gần đây → PHẢI ở chi tiết ---
+      for (let i = 0; i < 4; i++) themTu("C", { stage: 5, hoan_tat_bac_5: ds(-5) }, -3);
+      for (let i = 0; i < 2; i++) themTu("C", { stage: 3 }, -1);
+
+      const doMot = async (bat) => {
+        V23_BAT = bat;
+        await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();
+                          for (const k in _coHamTomTat) delete _coHamTomTat[k];`);
+        return JSON.parse(await S.win.eval(`(async function(){
+          const em = { id: "sGom", class_id: "cGom" };
+          const bo = await getVisibleSets(em);
+          const st = await getSetStats("sGom", bo.map(x => x.id), bo);
+          const ra = {};
+          ["setGomA", "setGomB", "setGomC"].forEach(k => ra[k] = st[k]);
+          return JSON.stringify(ra);
+        })()`));
+      };
+
+      const khong = await doMot(false);   // đường lui: đọc chi tiết từng từ
+      const co    = await doMot(true);    // V23: chi tiết + số đếm
+
+      // Tự soi: cảnh phải có thật, không thì phép thử chẳng đo gì.
+      if (!khong.setGomB || khong.setGomB.total !== 12)
+        return `dựng cảnh sai: bộ B phải có 12 từ, đang có ${khong.setGomB && khong.setGomB.total}`;
+      if (!(khong.setGomB.learned > 0) || !(khong.setGomA.pending > 0))
+        return "dựng cảnh sai: bộ B phải có từ đã học, bộ A phải có từ chờ duyệt";
+
+      for (const bo of ["setGomA", "setGomB", "setGomC"])
+        for (const truong of ["total", "mastered", "learned", "due", "overdue",
+                              "maxOverdue", "pending", "unfinished", "doneOn"])
+          if (JSON.stringify(khong[bo][truong]) !== JSON.stringify(co[bo][truong]))
+            return `${bo}.${truong} LỆCH: chưa V23 = ${JSON.stringify(khong[bo][truong])}, `
+                 + `đã V23 = ${JSON.stringify(co[bo][truong])} — bản gom đang làm mất số liệu`;
+      return true;
+    } finally {
+      V23_BAT = cuV23;
+      DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d;
+      DB.srs_states.length = moc.r; DB.question_attempts.length = moc.a;
+      DB.vocab_sets.length = moc.s; DB.vocab_set_assignments.length = moc.asg;
+      DB.students.length = moc.st; DB.classes.length = moc.c;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+    }
+  });
+
   await check("kho ĐÃ CHẠY V23: thêm 500 bộ cũ đã xong KHÔNG làm nặng trang của em", async () => {
     // ============================================================
     // ⚠️ PG YÊU CẦU 04/09/2026 — VÀ ĐÂY LÀ PHÉP THỬ CANH ĐÚNG NÓ
@@ -11376,6 +11520,88 @@ HARD.unref && HARD.unref();
       DB.vocab_set_assignments.length = moc.asg;
       DB.students.length = moc.st; DB.classes.length = moc.c;
       await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+    }
+  });
+
+  await check("ghi xong là số liệu đổi NGAY — kể cả lệnh ghi đi bằng RPC", async () => {
+    // ============================================================
+    // ⚠️ LỖI THẬT, PG bắt 04/09/2026: "phải F5 mới thấy số đổi"
+    // ============================================================
+    // Em học một từ lần đầu, bấm ⚡ Ưu tiên, hoàn tất bậc 5, xin nghỉ, PG duyệt
+    // cho nghỉ hay khôi phục... đều làm DANH MỤC TỪ CỦA EM (_dmTrangChu) và bản
+    // tóm tắt V23 cũ đi. Nhưng:
+    //   • đường ghi CHÍNH của buổi học đi bằng sb.rpc(...), mà hàm bọc chống quên
+    //     xoá đệm ở common.js chỉ bọc sb.from(...) → RPC không xoá gì cả;
+    //   • và _dmTrangChu trước đây không hề nghe ngóng bảng srs_states.
+    // Kết quả: số liệu đứng im tới hết TTL, em bấm xong nhìn màn hình không đổi.
+    //
+    // Phép thử đo BỐN đệm cùng lúc, ở BA lối ghi khác nhau:
+    //   dm       = danh mục từ của em (_dmTrangChu)
+    //   tucuaem  = bản tóm tắt V23 tom_tat_tu_cua_em
+    //   caudung  = bản tóm tắt V23 cau_dung_gan_day  (mục 4 của PG)
+    //   goi      = gói bài `bundle:<em>:<bộ>` — thứ KHÔNG ĐƯỢC xoá lây, vì xoá nó
+    //              là mỗi câu trả lời kéo lại cả gói bài của mọi em, mọi bộ.
+    const cuV23 = V23_BAT;
+    try {
+      V23_BAT = true;
+      const kq = await S.win.eval(`(async function(){
+        // ⚠️ PHẢI XOÁ _coHamTomTat: các mục chạy trước chạy với V23 TẮT nên đã nhớ
+        // "máy chủ không có hàm này", và bật cờ lên cũng không ai hỏi lại.
+        for (const k in _coHamTomTat) delete _coHamTomTat[k];
+        const em = { id: "s1", class_id: "c1" };
+        const bo = await getVisibleSets(em);
+        const cfg = await loadConfig();
+        const nap = async () => {
+          bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();
+          await getSetStats("s1", bo.map(x => x.id), bo);       // nạp _dmTrangChu + tomtat:tucuaem
+          await docCauDungGanDay(mocTaiDungCau(cfg));            // nạp tomtat:caudung
+          // gói bài của MỘT EM KHÁC, MỘT BỘ KHÁC — không lệnh ghi nào ở đây được đụng vào
+          _qCache.set("bundle:sKhac:setKhac", { t: Date.now(), p: Promise.resolve([]), bang: null });
+        };
+        const soi = () => ({
+          dm: _dmTrangChu !== null,
+          tucuaem: [..._qCache.keys()].some(k => k.startsWith("tomtat:tucuaem:")),
+          caudung: [..._qCache.keys()].some(k => k.startsWith("tomtat:caudung:")),
+          goi: _qCache.has("bundle:sKhac:setKhac")
+        });
+        const doMot = async (chay) => {
+          await nap();
+          const truoc = soi();
+          try { await chay(); } catch (e) {}
+          return { truoc, sau: soi() };
+        };
+        return {
+          // (1) đường ghi CHÍNH của buổi học — đi bằng RPC
+          rpc: await doMot(() => sb.rpc("ghi_luot_tra_loi_v15", { p_student_id: "s1" })),
+          // (2) ⚡ Ưu tiên / cho nghỉ / duyệt nghỉ / khôi phục — đi bằng sb.from
+          srs: await doMot(() => sb.from("srs_states").update({ stage: 1 }).eq("id", "__khong_co__")),
+          // (3) thầy/cô bật/tắt/sửa một câu hỏi — mục 4 của PG
+          cau: await doMot(() => sb.from("questions").update({ is_active: false }).eq("id", "__khong_co__"))
+        };
+      })()`);
+
+      // Tự soi phép thử trước: nạp không lên thì mọi so sánh bên dưới đều vô nghĩa.
+      for (const [ten, r] of Object.entries(kq)) {
+        for (const d of ["dm", "tucuaem", "caudung", "goi"])
+          if (!r.truoc[d]) return `phép thử hỏng: nạp xong mà đệm "${d}" vẫn rỗng ở lối ghi "${ten}"`;
+      }
+      // (1) RPC: ba đệm số liệu phải sạch, gói bài phải CÒN.
+      if (kq.rpc.sau.dm) return "ghi qua RPC xong, DANH MỤC TỪ CỦA EM vẫn là bản cũ — em phải F5 mới thấy số đổi";
+      if (kq.rpc.sau.tucuaem) return "ghi qua RPC xong, bản tóm tắt V23 (tom_tat_tu_cua_em) vẫn là bản cũ";
+      if (kq.rpc.sau.caudung) return "ghi qua RPC xong, bản tóm tắt V23 (cau_dung_gan_day) vẫn là bản cũ";
+      if (!kq.rpc.sau.goi) return "ghi qua RPC xoá LÂY cả gói bài của em khác — mỗi câu trả lời kéo lại gói của mọi em";
+      // (2) sửa thẳng srs_states: danh mục và tóm tắt V23 phải sạch.
+      if (kq.srs.sau.dm) return "sửa srs_states (⚡ Ưu tiên / cho nghỉ / khôi phục) xong, danh mục từ của em vẫn là bản cũ";
+      if (kq.srs.sau.tucuaem) return "sửa srs_states xong, bản tóm tắt V23 vẫn là bản cũ";
+      // (3) bật/tắt/sửa câu hỏi: bản đếm câu đã dùng phải sạch (mục 4).
+      if (kq.cau.sau.caudung)
+        return "bật/tắt/sửa một câu hỏi xong, số CÂU CÒN DÙNG ĐƯỢC vẫn giữ kết quả cũ tới hết TTL — "
+             + "docCauDungGanDay phải khai báo nó đọc CẢ bảng questions";
+      return true;
+    } finally {
+      V23_BAT = cuV23;
+      await S.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();
+                        for (const k in _coHamTomTat) delete _coHamTomTat[k];`);
     }
   });
 
