@@ -3293,8 +3293,37 @@
       const [se, gr, wo, asg, cls, sts] = await Promise.all([
         fetchAllStrict(() => sb.from("vocab_sets").select("*").order("sort_order").order("id")),
         fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id")),
-        // lấy kèm câu hỏi để đếm "bộ này đã có bao nhiêu câu" ngay trên danh sách
-        fetchAllStrict(() => sb.from("vocab_words").select("id,set_id,questions(id,is_active)").order("id")),
+        // ============================================================
+        // ⚠️ CÂU ĐỌC NẶNG NHẤT CẢ TRANG THẦY/CÔ — ĐÃ GỠ, ĐỪNG DỰNG LẠI
+        // ============================================================
+        // Bản cũ ở đây là:
+        //     sb.from("vocab_words").select("id,set_id,questions(id,is_active)")
+        // tức là kéo MỌI từ của cả trường KÈM MỌI CÂU HỎI của từng từ về máy PG,
+        // rồi chỉ để đếm ra đúng BA con số cho mỗi bộ (bao nhiêu từ · bao nhiêu
+        // câu đang bật · bao nhiêu từ chưa có câu nào).
+        //
+        // Ảnh DevTools của PG (bản đang chạy thật, 05/09/2026): câu này mất
+        // **644 ms + 279 ms** — nặng hơn cả srs_tat_ca (503 ms) và là hai dòng
+        // đứng đầu bảng. Nó cũng vượt trần 1000 dòng nên phải chia nhiều lượt.
+        //
+        // Mà V22 ĐÃ đếm sẵn đúng con số ấy rồi: docNoiDungTu() trả về so_cau cho
+        // từng từ, kèm set_id. Cái chuông vốn đã gọi nó lúc mở trang, nên ở đây
+        // thường là một cú CHẠM BỘ ĐỆM — không tốn lượt mạng nào.
+        //
+        // ⚠️ Hai đường của docNoiDungTu (có V22 và chưa có V22) đều đếm câu bằng
+        // ĐÚNG một luật: chỉ câu đang bật. Cột questions.is_active là NOT NULL
+        // DEFAULT TRUE (DATABASE-setup.sql), nên nó khớp từng dòng với phép lọc
+        // `is_active !== false` mà bản cũ dùng — không lệch một câu nào.
+        //
+        // ⚠️ Đệm của nó khai báo đủ ba bảng (vocab_words · word_senses ·
+        // questions), nên PG thêm từ hay thêm câu là đệm tự bỏ ngay: số trên
+        // danh sách bộ không bao giờ cũ hơn thao tác vừa làm.
+        //
+        // ⚠️ VÀ KHO CHƯA CHẠY V22 THÌ VẪN ĐÚNG MỘT LƯỢT như cũ — docSoCauTheoTu
+        // giữ nguyên câu đọc cũ làm đường lui. Đừng đổi sang docNoiDungTu() cho
+        // "gọn": đường lui của hàm ấy là BA lượt, và phép thử số-lượt-đi-mạng
+        // đỏ ngay.
+        docSoCauTheoTu(),
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("id,set_id,class_id,student_id,deadline").order("id")),
         fetchAllStrict(() => sb.from("classes").select("id,name").order("id")),
         fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("id"))
@@ -3308,7 +3337,8 @@
       setsQCnt = {}; setsNoQ = {};
       (wo || []).forEach(w => {
         setsCnt[w.set_id] = (setsCnt[w.set_id] || 0) + 1;
-        const nQ = (w.questions || []).filter(q => q.is_active !== false).length;
+        // so_cau = số câu ĐANG BẬT của từ này, do kho (hoặc đường lui) đếm sẵn.
+        const nQ = w.so_cau || 0;
         setsQCnt[w.set_id] = (setsQCnt[w.set_id] || 0) + nQ;
         if (!nQ) setsNoQ[w.set_id] = (setsNoQ[w.set_id] || 0) + 1;
       });

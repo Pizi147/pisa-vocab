@@ -414,6 +414,23 @@ function nhoTam(key, fn, ttl = QCACHE_TTL, bang = null) {
   return p;
 }
 
+// ============================================================
+// DÙNG LẠI THỨ ĐÃ CÓ SẴN — VÀ TUYỆT ĐỐI KHÔNG TỰ ĐI TẢI
+// ============================================================
+// Trả về lời hứa đang nằm trong đệm nếu còn hạn, KHÔNG thì trả null. Khác nhoTam
+// ở đúng một điểm, mà điểm ấy là tất cả: nhoTam THIẾU thì đi hỏi kho, hàm này
+// THIẾU thì chịu.
+//
+// Dùng khi một màn hình có sẵn đường đọc rẻ của riêng nó, và chỉ muốn ĐI NHỜ khi
+// màn hình khác đã tải sẵn thứ nặng hơn nhưng dùng được. Đi nhờ được thì không
+// tốn lượt nào; không được thì đi đường của mình, cũng không tốn thêm lượt nào.
+// Cái sai là ở giữa: tự đi hỏi "kho có hàm ấy không" rồi hỏi hụt — mất đúng một
+// lượt đi mạng ngay trên đường vẽ màn hình. Xem docSoCauTheoTu.
+function nhoTamCoSan(key, ttl = QCACHE_TTL) {
+  const hit = _qCache.get(key);
+  return hit && Date.now() - hit.t < ttl ? hit.p : null;
+}
+
 // Chạy nhiều việc mạng SONG SONG nhưng có trần, để không bắn hàng trăm request cùng lúc.
 // Dùng cho các thao tác hàng loạt mà không gộp được thành một lệnh (vd: lưu thứ tự kéo-thả).
 async function runPooled(items, worker, limit = 10) {
@@ -2487,6 +2504,55 @@ function docTomTatTuCuaEm(studentId) {
 function docTomTatNoiDungTu() {
   return nhoTam("tomtat:noidung", () => _goiTomTat("tom_tat_noi_dung_tu"),
     QCACHE_TTL, ["vocab_words", "word_senses", "questions"]);
+}
+// ============================================================
+// SỐ CÂU ĐANG BẬT CỦA TỪNG TỪ — CHO DANH SÁCH BỘ TỪ
+// ============================================================
+// Trả về MỘT hình dạng duy nhất: [{ set_id, so_cau }], mỗi từ một phần tử.
+// Màn "Nội dung" chỉ cần chừng ấy để đếm ba con số của mỗi bộ: bao nhiêu từ ·
+// bao nhiêu câu đang bật · bao nhiêu từ chưa có câu nào.
+//
+// ⚠️ VÌ SAO KHÔNG GỌI THẲNG docNoiDungTu(). Kho ĐÃ chạy V22 thì hai hàm như nhau
+// (và chuông đã tải sẵn, nên đây là chạm bộ đệm). Nhưng kho CHƯA chạy V22 thì
+// đường lui của docNoiDungTu là BA lượt đọc (questions · vocab_words ·
+// word_senses) — ở đúng màn này thì đắt hơn câu đọc cũ vốn chỉ một lượt. Phép thử
+// "số lượt đi mạng: các trang chính KHÔNG được vượt trần" bắt đúng chỗ đó khi tôi
+// lỡ gọi thẳng. Một lượt vẫn hơn ba.
+//
+// ⚠️ GỘP HAI ĐƯỜNG Ở ĐÂY, không để màn hình tự rẽ nhánh — giống hệt lý do đã ghi
+// ở docNoiDungTu: rẽ nhánh là hai đường cho ra hai con số, mà loại lệch ấy không
+// màn hình nào kêu lên được.
+//
+// ⚠️ questions.is_active là NOT NULL DEFAULT TRUE (DATABASE-setup.sql), nên phép
+// lọc `is_active !== false` của đường lui khớp từng câu với `where q.is_active`
+// mà V22 dùng — hai đường đếm ra cùng một số.
+async function docSoCauTheoTu() {
+  // ⚠️ ĐI NHỜ, KHÔNG TỰ ĐI TẢI. Chỉ dùng bản tóm tắt V22 khi chuông ĐÃ tải nó về
+  // rồi — lúc ấy đây là chạm bộ đệm, không tốn lượt mạng nào.
+  //
+  // ⚠️ KHÔNG được gọi thẳng docTomTatNoiDungTu()/docNoiDungTu() ở đây. Kho chưa
+  // chạy V22 (hoặc chưa ai dò) thì lời gọi ấy tốn thêm ĐÚNG MỘT lượt đi mạng chỉ
+  // để nhận về "không có hàm này", ngay trên đường vẽ màn hình. Phép thử "tốc độ:
+  // ba tab hay mở nhất của thầy/cô đều dưới ngưỡng" (trần 6 lượt cho Bộ từ vựng)
+  // đã bắt tôi đúng hai lần ở chỗ này — một lần vì gọi thẳng docNoiDungTu (11
+  // lượt), một lần vì tin vào cờ _coHamTomTat vốn có thể cũ (7 lượt).
+  const coSan = nhoTamCoSan("tomtat:noidung");
+  if (coSan) {
+    const tt = await coSan;
+    if (tt) return tt.map(w => ({ set_id: w.set_id, so_cau: w.so_cau || 0 }));
+  }
+  // ĐƯỜNG CỦA CHÍNH MÀN NÀY — chuông chưa tải gì thì đọc lấy. Đúng một lượt,
+  // y hệt bản cũ, nên không màn hình nào chậm đi so với trước.
+  // ⚠️ Khoá đệm RIÊNG ("words:cau"), không dùng lại "words:min": hai nơi hai bộ
+  // cột mà chung một khoá là bẫy đã làm hỏng bảng tick ở v83.
+  // ⚠️ KHÔNG truyền khoá lật trang ("id") — CỐ Ý, và bản cũ cũng không truyền.
+  // Lối lật bằng MỐC phải hỏi thêm MỘT lượt nữa để chắc chắn đã hết (xem
+  // fetchAllCo), tức là ĐẮT GẤP ĐÔI ở đúng màn này. Tôi đã lỡ truyền "id" và
+  // phép thử trần-6-lượt đỏ ngay — đó là lần thứ ba nó bắt được trong một buổi.
+  const wo = await cachedFetchAll("words:cau", () => sb.from("vocab_words")
+    .select("id,set_id,questions(id,is_active)").order("id"), QCACHE_TTL);
+  return (wo || []).map(w => ({ set_id: w.set_id,
+    so_cau: (w.questions || []).filter(q => q.is_active !== false).length }));
 }
 async function docNoiDungTu() {
   const tomTat = await docTomTatNoiDungTu();
