@@ -4180,10 +4180,17 @@
     //   ph   → tra được
     //   null → CHẮC CHẮN không có trong từ điển (404) — đừng thử lại nữa
     //   undefined → hỏng tạm thời (429 / 5xx / mất mạng) — thử lại được
-    async function fetchPhonetic(term) {
-      const url = "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(term.trim().toLowerCase());
+    // Nguồn chính (dictionaryapi.dev) có lúc sập hẳn: trả 522 sau ~20 giây cho cả
+    // từ bình thường như "attack" → 3 lần thử = 1 phút chờ rồi vẫn hỏng. Nên: (1) mỗi
+    // lần hỏi có HẠN CHỜ, (2) nguồn chính hỏng thì hỏi Wiktionary lấy IPA.
+    const PH_HAN_CHO = 6000;
+    async function layJson(url) {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), PH_HAN_CHO);
+      try { return await fetch(url, { signal: ac.signal }); } finally { clearTimeout(t); }
+    }
+    async function phoneticDictApi(term) {
       try {
-        const res = await fetch(url);
+        const res = await layJson("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(term));
         if (res.status === 404) return null;                 // thật sự không có
         if (!res.ok) return undefined;                       // 429/5xx → thử lại sau
         const data = await res.json();
@@ -4192,7 +4199,27 @@
           for (const p of entry.phonetics || []) if (p.text && p.text.trim()) return p.text.trim();
         }
         return null;                                         // có mục từ nhưng không kèm phiên âm
-      } catch { return undefined; }                          // mất mạng
+      } catch { return undefined; }                          // mất mạng / quá hạn chờ
+    }
+    async function phoneticWiktionary(term) {
+      try {
+        const res = await layJson("https://en.wiktionary.org/w/api.php?action=parse&prop=wikitext&format=json&origin=*&page=" +
+          encodeURIComponent(term.replace(/ /g, "_")));
+        if (res.status === 404) return null;
+        if (!res.ok) return undefined;
+        const data = await res.json();
+        if (data.error) return data.error.code === "missingtitle" ? null : undefined;
+        const m = /\{\{IPA\|en\|(\/[^\/|}]+\/)/.exec(data.parse.wikitext["*"]);
+        return m ? m[1] : null;
+      } catch { return undefined; }
+    }
+    async function fetchPhonetic(term) {
+      term = term.trim().toLowerCase();
+      const a = await phoneticDictApi(term);
+      if (a) return a;
+      const b = await phoneticWiktionary(term);
+      if (b) return b;
+      return a === null && b === null ? null : undefined;    // cả hai chắc chắn không có mới là null
     }
     // ⚠️ data-sense MANG THEO MÃ CỦA NGHĨA (rỗng nếu là nghĩa mới thêm).
     //
