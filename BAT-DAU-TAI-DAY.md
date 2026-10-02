@@ -3027,7 +3027,7 @@ Dán nguyên đoạn này vào Claude ở phiên mới:
 
 ```
 Đây là dự án PISA Vocab đang làm dở — web học từ vựng IELTS.
-(Nếu làm trên máy: C:\Users\Admin\Downloads\Pisa Vocab.
+(Nếu làm trên máy: D:\Github\Pisa-vocab.
  Nếu làm trên web thì kho Pizi147/pisa-vocab tự gắn sẵn, không cần chỉ folder.)
 
 Đọc theo thứ tự này, ĐỪNG đọc hết mọi thứ rồi mới bắt đầu:

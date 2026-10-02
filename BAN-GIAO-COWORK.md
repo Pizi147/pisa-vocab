@@ -13,7 +13,7 @@ Dán nội dung này (hoặc đính kèm file) vào tin nhắn ĐẦU TIÊN củ
 Website học từ vựng tiếng Anh theo Spaced Repetition (SM-2 tùy biến), gồm Trang học sinh + Trang quản trị, dữ liệu lưu trên Supabase, deploy trên Netlify.
 
 ## 2. Vị trí file (QUAN TRỌNG)
-Toàn bộ mã nguồn nằm trong thư mục: `Downloads\Pisa Vocab\`
+Toàn bộ mã nguồn nằm trong thư mục: `D:\Github\Pisa-vocab\`
 - `vocab-app\` — website:
   - `dang-nhap.html` (đăng nhập + đăng ký HS), `hoc-sinh.html` (toàn bộ phần học sinh), `admin-login.html`, `admin.html` (Tổng quan/Lớp&HS/Bộ từ/Kho câu/**Tiến độ**/Cài đặt), `admin-progress.html` (**chỉ còn là trang chuyển hướng** — tiến độ đã gộp vào tab trong admin.html)
   - `js/config.js` (URL + anon key Supabase), `js/common.js` (hàm chung + chủ đề sáng/tối), `js/engine3.js` (**bộ não**: SRS, phiên học, chọn câu, buckets ôn tập, morphology, biểu đồ)

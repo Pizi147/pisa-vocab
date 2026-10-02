@@ -59,7 +59,7 @@ cho dễ nhớ. Cách đổi trên máy bạn:
 1. **File → Add local repository** (hoặc `Ctrl + O`)
 2. Bấm **Choose…** rồi trỏ tới:
    ```
-   C:\Users\Admin\Downloads\Pisa Vocab
+   D:\Github\Pisa-vocab
    ```
 3. Bấm **Add repository**
 
@@ -94,7 +94,7 @@ Hãy hiểu như thế này:
 
 | | Nằm ở đâu | Ai cập nhật |
 |---|---|---|
-| File trên máy | `C:\Users\Admin\Downloads\Pisa Vocab` | Tôi sửa trực tiếp — **tự động** |
+| File trên máy | `D:\Github\Pisa-vocab` | Tôi sửa trực tiếp — **tự động** |
 | Bản lưu trên GitHub | github.com/…/pisa-vocab | **Bạn phải bấm** |
 
 ## Ba bước, làm sau mỗi buổi làm việc
@@ -212,5 +212,5 @@ xuyên thì lúc cần lùi lại càng ít mất công.
 | **`Unable to merge unrelated histories`** | Lịch sử trên máy và trên GitHub khác nhau (thường do đã sửa lịch sử sau khi publish). Xem mục "Khi hai bên lệch nhau" bên dưới. |
 | `'git' is not recognized` khi gõ cmd | Bình thường — dùng GitHub Desktop thì không cần gõ lệnh nữa |
 | Không thấy nút **Publish repository** | Bạn đang ở repo khác. Bấm ô chọn repo góc trên trái, chọn `Pisa Vocab` |
-| **Add local repository** báo "not a git repository" | Chọn nhầm thư mục. Phải trỏ đúng `C:\Users\Admin\Downloads\Pisa Vocab` |
+| **Add local repository** báo "not a git repository" | Chọn nhầm thư mục. Phải trỏ đúng `D:\Github\Pisa-vocab` |
 | Push báo lỗi xác thực | File → Options → Accounts → Sign out rồi Sign in lại |
