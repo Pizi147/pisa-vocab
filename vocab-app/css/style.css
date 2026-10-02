@@ -1335,7 +1335,7 @@ details.card > summary:hover { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 
 /* ---------- Trung tâm xử lý (Tổng quan) ---------- */
-.ac-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); align-items: start; }
+.ac-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); align-items: start; }
 .ac-grid > details { margin: 0; }
 .ac-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 8px;
   padding-bottom: 10px; border-bottom: 1px solid var(--border); }
