@@ -53,6 +53,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu.js              logic (jsdom) — chạy code thật của cả hai trang
 │   ├── kiem-thu-sql.js          dựng PostgreSQL tạm rồi chạy toàn bộ migration
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
+│   ├── chup-man-hinh.js         chụp ảnh sáng/tối × m360/m390/d1366 để xem bằng mắt (không phải phép thử)
 │   ├── do-toc-do.js           ★ CỖ MÁY ĐO — dựng đúng cỡ dữ liệu của PG rồi đếm
 │   │                            LƯỢT + BYTE + GIÂY. Không phải phép thử, không
 │   │                            chạy trong test:ci. Dùng để so TRƯỚC/SAU khi tối ưu
@@ -338,9 +339,9 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
-`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`).
+`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatThemeColor` (đồng bộ hai thẻ `<meta name="theme-color">` #FFF6E5 / #2A2631 với chế độ đang hiệu lực) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`).
 
-**CSS (`css/style.css`)** — biến màu ở đầu file, sau đó chia khối theo màn:
+**CSS (`css/style.css`)** — hệ token "Pop sticker" ở đầu file (:root = tối Mực đêm, `html.light` = sáng kem; mỗi màu viết hai dòng hex rồi `oklch()`, phép thử tương phản đọc dòng hex): bề mặt `--bg/--card/--bg2/--noi`, mực `--ink`, khối màu `--sun/--blue/--mint/--coral/--amber` + `--on-*`, viền `--vien`, bóng đặc `--sticker-1/2`, bo `--r-*`, font `--font-tieu-de` (Baloo 2) / `--font-chu` (Lexend). Khối riêng: `body.trang-hs` (áo trang học sinh), `body.dang-lam-bai` (đang làm bài: ẩn điều hướng), `#khoi-hom-nay` (khối "Hôm nay"), `#bay-ngay` (bảy ngày tới, dữ liệu từ `phanLoaiBayNgay`), `#tai-khoan` (thẻ tài khoản). Sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn
 tập · dòng học sinh trong lớp. ⚠️ Ba lưới cột cố định phải sửa kèm khi thêm ô:
 `.stu-row` · `.gt-dong` · `.set-sum`.
