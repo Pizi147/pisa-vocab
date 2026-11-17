@@ -20,3 +20,6 @@ desktop.ini
 *.log
 *.tmp
 ~$*
+
+# Bản phác thiết kế tạm (visual companion)
+.superpowers/
