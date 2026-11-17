@@ -17217,6 +17217,59 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // --- Task 5.1: ôn tập (hub + danh sách) ---
+  // Dựng bằng hàm thật với ba mục giả: od2 1 từ, od1 RỖNG, hôm nay 1 từ.
+  await check("pop: khối ôn trống không có bóng sticker · danh sách ôn dùng dòng từ chung", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = { lay: layBuckets, rbs: reviewBucketStatus, gsa: getStudentActivity, ha: _homeAct }, loi = [];
+      const mkw = (id, st) => ({ id, term: "w" + id, phonetic: "/w/", _srs: st, _fodResults: [], _todayAttempts: [],
+        word_senses: [{ part_of_speech: "n", definition: "nghĩa " + id, example_sentence: "", word_synonyms: [] }] });
+      const bk = { od2: [mkw("a", { stage: 1, correct_days: 0 })], od1: [],
+                   today: [mkw("c", { stage: 2, correct_days: 1 })], hoanLai: [], cap: 50 };
+      layBuckets = async () => bk;
+      reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {} });
+      getStudentActivity = async () => ({ todayWords: 0, todayWordIds: [] });
+      _homeAct = { todayWordIds: [] };
+      const emo = el => (el.outerHTML.match(/\\p{Extended_Pictographic}/u) || [])[0];
+      try {
+        await showReviewHub();
+        const hub = document.getElementById("view-review-hub");
+        const trong = [...hub.querySelectorAll("#rh-khoi .rh-box.trong")];
+        if (trong.length !== 1) loi.push(trong.length + " khối trống, đúng ra 1");
+        else {
+          if (!/Không có từ nào/.test(trong[0].textContent)) loi.push("khối trống thiếu chữ 'Không có từ nào'");
+          if (trong[0].querySelector("button")) loi.push("khối trống còn nút");
+        }
+        hub.querySelectorAll("#rh-khoi .rh-box .rh-ico").forEach(i => { if (!i.querySelector("svg")) loi.push("ô biểu tượng không phải SVG"); });
+        const cta = hub.querySelector("#rh-tong .cta-main");
+        if (!cta || !cta.querySelector("svg")) loi.push("nút lớn thiếu biểu tượng SVG");
+        hub.querySelectorAll("#rh-khoi .rh-box:not(.trong)").forEach(b => {
+          if (!b.querySelector(".rh-acts .rh-nut.btn-ink")) loi.push("khối có việc: nút chính không phải .btn-ink");
+        });
+        if (emo(hub)) loi.push("hub còn emoji " + emo(hub));
+        await openReviewList("od2");
+        const ds = document.getElementById("view-review-list");
+        const dong = [...ds.querySelectorAll("#review-list-body .word-row")];
+        if (dong.length !== 1) loi.push(dong.length + " dòng từ, đúng ra 1");
+        else {
+          if (!dong[0].querySelector(".w-bac.bac-chip")) loi.push("dòng từ thiếu ô bậc I–V");
+          const doc = dong[0].querySelector(".nut-doc[data-doc]");
+          if (!doc || !doc.querySelector("svg")) loi.push("nút nghe không phải nút biểu tượng mang data-doc");
+        }
+        const head = document.getElementById("rl-head");
+        if (head.querySelectorAll(".rv-stat").length !== 4) loi.push("đầu danh sách không đủ 4 ô số");
+        const oc = [...head.querySelectorAll("button")].map(b => b.getAttribute("onclick") || "");
+        if (!oc.some(x => /moMucOn\\('od2'\\)/.test(x)) || !oc.some(x => /moTheOnTap\\('od2'\\)/.test(x))) loi.push("đầu danh sách mất nút Làm bài / Flashcard");
+        if (emo(ds)) loi.push("danh sách còn emoji " + emo(ds));
+      } finally {
+        layBuckets = goc.lay; reviewBucketStatus = goc.rbs; getStudentActivity = goc.gsa; _homeAct = goc.ha;
+        curBuckets = null; switchView("home");
+      }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

@@ -1312,6 +1312,49 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)];
       });
       ghi(`pop: flashcard @${rong}px — thẻ không tràn, cao ≥55% khung, hàng 4 nút ≥48px dính đáy`, !fcq.length, fcq.join(" · "));
+
+      // ---- Task 5.1: Ôn tập — khối có việc tô đặc + bóng, khối trống phẳng; danh sách không tràn ----
+      const on = await p.evaluate(async () => {
+        const loi = [], dt = innerWidth < 768;
+        const goc = { lay: layBuckets, rbs: reviewBucketStatus, gsa: getStudentActivity };
+        const mkw = (id, t) => ({ id, term: t, phonetic: "/" + t + "/", _srs: { stage: 2, correct_days: 1 }, _fodResults: [], _todayAttempts: [],
+          word_senses: [{ part_of_speech: "noun", definition: "nạn phá rừng chặt cây trên diện rộng để lấy đất canh tác", example_sentence: "Deforestation destroys habitats.", word_synonyms: [{ synonym_text: "clearing" }] }] });
+        const bk = { od2: [mkw("a", "deforestation"), mkw("b", "internationalization")], od1: [], today: [mkw("c", "habitat")], hoanLai: [], cap: 50 };
+        layBuckets = async () => bk;
+        reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {} });
+        getStudentActivity = async () => ({ todayWords: 0, todayWordIds: [] });
+        try {
+          await showReviewHub();
+          const card = getComputedStyle(document.body).getPropertyValue("--card");
+          document.querySelectorAll("#rh-khoi .rh-box").forEach(b => {
+            const s = getComputedStyle(b), trong = b.classList.contains("trong");
+            if (trong && s.boxShadow !== "none") loi.push("khối trống còn bóng");
+            if (!trong && s.boxShadow === "none") loi.push("khối có việc không có bóng sticker");
+            if (!trong && s.backgroundColor === getComputedStyle(document.querySelector(".card") || document.body).backgroundColor) loi.push("khối có việc không tô màu đặc");
+            if (b.getBoundingClientRect().right > innerWidth + 1) loi.push("khối tràn ngang");
+          });
+          if (dt) document.querySelectorAll("#view-review-hub button").forEach(b => {
+            const h = b.getBoundingClientRect().height;
+            if (h && h < 44) loi.push(`nút "${b.textContent.trim().slice(0, 16)}" cao ${Math.round(h)}px`);
+          });
+          if (document.documentElement.scrollWidth > innerWidth + 1) {
+            const ra = [...document.querySelectorAll("body *")].filter(el => el.getBoundingClientRect().right > innerWidth + 1);
+            loi.push("hub tràn ngang: " + ra.slice(0, 3).map(el => el.tagName.toLowerCase() + "." + [...el.classList].join(".")).join(", "));
+          }
+          await openReviewList("od2");
+          document.querySelectorAll("#review-list-body .word-row, #rl-head").forEach(r => {
+            if (r.getBoundingClientRect().right > innerWidth + 1) loi.push("danh sách: phần tử tràn");
+          });
+          if (dt) document.querySelectorAll("#rl-head button").forEach(b => {
+            if (b.getBoundingClientRect().height < 44) loi.push("nút đầu danh sách < 44px");
+          });
+          if (document.documentElement.scrollWidth > innerWidth + 1) loi.push("danh sách tràn ngang");
+        } finally {
+          layBuckets = goc.lay; reviewBucketStatus = goc.rbs; getStudentActivity = goc.gsa; curBuckets = null; switchView("home");
+        }
+        return [...new Set(loi)];
+      });
+      ghi(`pop: ôn tập @${rong}px — khối có việc tô đặc có bóng, khối trống phẳng, nút ≥44px, không tràn`, !on.length, on.join(" · "));
     }
     await ctx.close();
   }
