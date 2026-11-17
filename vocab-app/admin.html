@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quản trị — PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0f1220">
+  <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
   <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
@@ -1150,7 +1151,7 @@
 
       document.getElementById("ov-nav").innerHTML = `
         <div class="ov-quick">
-          <span class="muted">📈 Xem tiến độ lớp:</span>
+          <span class="muted">${icon("chart")} Xem tiến độ lớp:</span>
           ${clsChips}
           ${unassigned ? `<span class="spacer" style="flex:1"></span>
             <button class="btn-sm btn-ghost" style="margin:0" onclick="showTab('sets')">${icon("book")} ${unassigned} bộ chưa gán</button>` : ""}
@@ -2074,7 +2075,7 @@
       lamMoiChuong();
     }
     async function acExtend(asgId) {
-      const d = await promptBox({ title: "📅 Dời hạn nộp", label: "Hạn mới", type: "date",
+      const d = await promptBox({ title: "Dời hạn nộp", label: "Hạn mới", type: "date",
         value: addDaysStr(7), note: "Học sinh sẽ thấy hạn mới ngay lập tức." });
       if (!d) return;
       // Hứng lỗi vì đây là câu PG tin nhất: báo "đã dời hạn sang 22/08" mà thật ra
@@ -2370,7 +2371,7 @@
     async function tdDuyetBo() {
       const ids = [..._tdChon];
       if (!ids.length) return toast("Chưa chọn từ nào", true);
-      if (!await confirmBox({ title: "🙋 Duyệt bỏ từ",
+      if (!await confirmBox({ title: "Duyệt bỏ từ",
         message: `Bỏ hẳn <b>${ids.length} từ</b> khỏi lịch ôn của em? Em sẽ không gặp lại các từ này nữa.` })) return;
       const { error } = await ghiTheoLo(ids, lo =>
         sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo));
@@ -2433,7 +2434,7 @@
       if (!top.length) { el.innerHTML = ""; return; }
       el.innerHTML = `
         <div class="top3">
-          <div class="top3-dau">🎯 Nên làm trước</div>
+          <div class="top3-dau">${icon("target")} Nên làm trước</div>
           ${top.map(({ n, i }) => `
             <button class="top3-viec lv${n.lv}" onclick="notiGo(${i})">
               <span class="t3-ico">${n.ico}</span>
@@ -2941,7 +2942,7 @@
 
     async function setClassLevel(id) {
       const c = classes.find(x => x.id === id);
-      const lv = await promptBox({ title: "🎯 Level IELTS của lớp", label: "Level mặc định (4.0 – 7.5)",
+      const lv = await promptBox({ title: "Level IELTS của lớp", label: "Level mặc định (4.0 – 7.5)",
         value: c.level || "", placeholder: "vd: 5.5", note: "Để trống rồi bấm Lưu để xóa level.", allowEmpty: true });
       if (lv === null) return;
       const { error } = await sb.from("classes").update({ level: lv || null }).eq("id", id);
@@ -2994,7 +2995,7 @@
         <button onclick="closeMenuHS();editStudent('${id}')">${icon("pencil")} Sửa thông tin</button>
         <button onclick="closeMenuHS();resetPw('${id}')">${icon("key")} Đặt lại mật khẩu</button>
         <button onclick="closeMenuHS();updStudent('${id}',{is_active:${!s.is_active}});setTimeout(loadClasses,300)">
-          ${s.is_active ? "🔒 Khóa tài khoản" : "🔓 Mở khóa tài khoản"}</button>
+          ${s.is_active ? icon("lock") + " Khóa tài khoản" : icon("lock") + " Mở khóa tài khoản"}</button>
         <button onclick="closeMenuHS();showClassHistory('${id}')">${icon("history")} Lịch sử chuyển lớp</button>
         <div class="ctx-sep"></div>
         <button class="ctx-danger" onclick="closeMenuHS();delStudent('${id}')">${icon("trash")} Xóa học sinh</button>`;
@@ -3101,7 +3102,7 @@
     }
     async function renameClass(id) {
       const c = classes.find(x => x.id === id);
-      const name = await promptBox({ title: "✏️ Đổi tên lớp", label: "Tên lớp", value: c.name });
+      const name = await promptBox({ title: "Đổi tên lớp", label: "Tên lớp", value: c.name });
       if (!name || name === c.name) return;
       const cu = c.name;
       c.name = name;                                    // sửa trong bộ nhớ
@@ -3113,7 +3114,7 @@
       });
     }
     async function delClass(id) {
-      if (!await confirmBox({ title: "🗑️ Xóa lớp?", danger: true, okText: "Xóa lớp",
+      if (!await confirmBox({ title: "Xóa lớp?", danger: true, okText: "Xóa lớp",
         message: "Học sinh trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa." })) return;
       const khoi = document.querySelector(`[data-class-wrap="${id}"]`);
       const cha = khoi?.parentNode, ke = khoi?.nextSibling;
@@ -3158,7 +3159,7 @@
     }
     async function resetPw(id) {
       const s = students.find(x => x.id === id);
-      const p = await promptBox({ title: "🔑 Đặt lại mật khẩu",
+      const p = await promptBox({ title: "Đặt lại mật khẩu",
         message: `Cho học sinh <b>${esc(s?.display_name || "")}</b> (${esc(s?.username || "")})`,
         label: "Mật khẩu mới (ít nhất 4 ký tự)", placeholder: "vd: abc123", okText: "Đổi mật khẩu" });
       if (!p) return;
@@ -3213,7 +3214,7 @@
     }
     async function delStudent(id) {
       const s = students.find(x => x.id === id);
-      if (!await confirmBox({ title: "🗑️ Xóa học sinh?", danger: true, okText: "Xóa học sinh",
+      if (!await confirmBox({ title: "Xóa học sinh?", danger: true, okText: "Xóa học sinh",
         message: `Xóa <b>${esc(s.display_name)}</b> khỏi hệ thống.`,
         note: "Toàn bộ tiến độ học của em này sẽ mất vĩnh viễn, không khôi phục được." })) return;
       const { error: _dS } = await sb.from("students").delete().eq("id", id);
@@ -3631,7 +3632,7 @@
       const cn = id => classes.find(c => c.id === id)?.name || "?";
       const sn = id => students.find(x => x.id === id)?.display_name || "?";
       const cur = targets.map(a => `<div class="assign-row">
-          <span class="who">${a.class_id ? "🏫 " + esc(cn(a.class_id)) : "👤 " + esc(sn(a.student_id))}</span>
+          <span class="who">${a.class_id ? icon("users") + " " + esc(cn(a.class_id)) : icon("user") + " " + esc(sn(a.student_id))}</span>
           <a href="#" style="color:var(--red)" onclick="qaRemove('${a.id}','${setId}');return false">✕ bỏ gán</a></div>`).join("") || "<p class='muted'>Chưa gán cho ai</p>";
       modal(`<h3>${icon("target")} Gán nhanh: ${esc(s.title)}</h3>
         <div style="margin-bottom:10px">${s.is_published
@@ -3724,7 +3725,7 @@
     }
     async function bulkDeleteSets() {
       if (needSel()) return;
-      if (!await confirmBox({ title: "🗑️ Xóa bộ từ vựng?", danger: true, okText: `Xóa ${selectedSets.size} bộ`,
+      if (!await confirmBox({ title: "Xóa bộ từ vựng?", danger: true, okText: `Xóa ${selectedSets.size} bộ`,
         message: `Sẽ xóa <b>${selectedSets.size} bộ</b> đang chọn.`,
         note: "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
       { const { error: _e1 } = await ghiTheoLo([...selectedSets], lo => sb.from("vocab_sets").delete().in("id", lo));
@@ -3797,7 +3798,7 @@
       closeModal(); toast("Đã tạo bộ (đang giới hạn — mở bộ để thêm từ & gán)"); loadSets();
     }
     async function delSet(id) {
-      if (!await confirmBox({ title: "🗑️ Xóa bộ từ vựng?", danger: true, okText: "Xóa bộ",
+      if (!await confirmBox({ title: "Xóa bộ từ vựng?", danger: true, okText: "Xóa bộ",
         message: "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
       const { error: _dB } = await sb.from("vocab_sets").delete().eq("id", id);
       if (_dB) return toast("Không xóa được bộ từ: " + _dB.message, true);
@@ -3905,7 +3906,7 @@
     }
     async function renameGroup(id) {
       const g = groups.find(x => x.id === id);
-      const name = await promptBox({ title: "✏️ Đổi tên nhóm", label: "Tên nhóm", value: g?.name || "" });
+      const name = await promptBox({ title: "Đổi tên nhóm", label: "Tên nhóm", value: g?.name || "" });
       if (name && name.trim()) {
         const { error } = await sb.from("vocab_set_groups").update({ name: name.trim() }).eq("id", id);
         if (error) return toast("Chưa đổi được tên nhóm: " + error.message, true);
@@ -3913,7 +3914,7 @@
       }
     }
     async function delGroup(id) {
-      if (!await confirmBox({ title: "🗑️ Xóa nhóm?", danger: true, okText: "Xóa nhóm",
+      if (!await confirmBox({ title: "Xóa nhóm?", danger: true, okText: "Xóa nhóm",
         message: "Các bộ từ trong nhóm <b>không bị xóa</b>, chỉ mất phân loại và chuyển về mục Chưa phân loại." })) return;
       const { error: _dN } = await sb.from("vocab_set_groups").delete().eq("id", id);
       if (_dN) return toast("Không xóa được nhóm: " + _dN.message, true);
@@ -4491,7 +4492,7 @@
       const senses = readSenseRows(document.getElementById("nw-senses"));
       if (!senses.length) return toast("Nhập ít nhất 1 nghĩa", true);
       if (curWords.some(w => w.term.toLowerCase() === term.toLowerCase()) &&
-          !await confirmBox({ title: "⚠️ Từ đã có trong bộ",
+          !await confirmBox({ title: "Từ đã có trong bộ",
             message: `Từ <b>${esc(term)}</b> đã tồn tại trong bộ này.`, okText: "Vẫn thêm" })) return;
       const manualPhon = document.getElementById("nw-phonetic").value.trim();
       try {
@@ -4711,7 +4712,7 @@
       const soCu = soDoc("tu");
       const dangTiep = !!(soCu && soCu.setId === curSetId && soCu.text === text);
       const dups = [...map.keys()].filter(k => curWords.some(w => w.term.toLowerCase() === k));
-      if (!dangTiep && dups.length && !await confirmBox({ title: "⚠️ Có từ bị trùng", okText: "Vẫn nhập tất cả",
+      if (!dangTiep && dups.length && !await confirmBox({ title: "Có từ bị trùng", okText: "Vẫn nhập tất cả",
         message: `<b>${dups.length} từ</b> đã có trong bộ: ${esc(dups.slice(0, 8).join(", "))}${dups.length > 8 ? "…" : ""}
           <br><span class="muted">Từ trùng sẽ KHÔNG bị ghi đè — web chỉ thêm nghĩa nào bộ chưa có.</span>` })) return;
       // giữ nguyên mảng items để đọc lại _id (từ) và _id (nghĩa) sau khi lưu xong
@@ -4783,7 +4784,7 @@
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
     }
     async function delWord(id) {
-      if (!await confirmBox({ title: "🗑️ Xóa từ này?", danger: true, okText: "Xóa từ",
+      if (!await confirmBox({ title: "Xóa từ này?", danger: true, okText: "Xóa từ",
         message: "Tiến độ học của từ này ở mọi học sinh cũng sẽ mất." })) return;
       const { error: _dT } = await sb.from("vocab_words").delete().eq("id", id);
       if (_dT) return toast("Không xóa được từ: " + _dT.message, true);
@@ -4792,7 +4793,7 @@
     async function bulkDelete() {
       const ids = [...document.querySelectorAll(".wchk:checked")].map(c => c.value);
       if (!ids.length) return toast("Chưa chọn từ nào (tick vào ô vuông)", true);
-      if (!await confirmBox({ title: "🗑️ Xóa từ đã chọn?", danger: true, okText: `Xóa ${ids.length} từ`,
+      if (!await confirmBox({ title: "Xóa từ đã chọn?", danger: true, okText: `Xóa ${ids.length} từ`,
         message: `Sẽ xóa <b>${ids.length} từ</b> cùng tiến độ học liên quan.` })) return;
       { const { error: _e2 } = await ghiTheoLo(ids, lo => sb.from("vocab_words").delete().in("id", lo));
         if (_e2) return toast("Không xóa được: " + _e2.message, true); }
@@ -5432,7 +5433,7 @@
     function bankNeedSel() { if (!bankSelQ.size) { toast("Chưa chọn câu nào", true); return true; } return false; }
     async function bankBulkDelete() {
       if (bankNeedSel()) return;
-      if (!await confirmBox({ title: "🗑️ Xóa câu đã chọn?", danger: true, okText: `Xóa ${bankSelQ.size} câu`,
+      if (!await confirmBox({ title: "Xóa câu đã chọn?", danger: true, okText: `Xóa ${bankSelQ.size} câu`,
         message: `Sẽ xóa <b>${bankSelQ.size} câu</b> khỏi kho.` })) return;
       { const { error: _e4 } = await ghiTheoLo([...bankSelQ], lo => sb.from("questions").delete().in("id", lo));
         if (_e4) return toast("Không xóa được: " + _e4.message, true); }
@@ -5452,7 +5453,7 @@
     // Hiện chỉ còn MỘT dạng dùng kho câu (Điền từ trắc nghiệm) nên không cần đổi dạng nữa.
     async function delBankQ(id) {
       const q = bankWords.flatMap(w => w.questions || []).find(x => x.id === id);
-      if (!await confirmBox({ title: "🗑️ Xóa câu này?", danger: true, okText: "Xóa câu",
+      if (!await confirmBox({ title: "Xóa câu này?", danger: true, okText: "Xóa câu",
         message: q?.content?.sentence ? `<i>“${esc(q.content.sentence)}”</i>` : "Câu này sẽ bị xóa khỏi kho." })) return;
       { const { error: _e5 } = await sb.from("questions").delete().eq("id", id);
         if (_e5) return toast("Không xóa được: " + _e5.message, true); }
