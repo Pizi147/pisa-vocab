@@ -91,7 +91,9 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 ### Nhánh 1 — EM VÀO HỌC  (`vocab-app/hoc-sinh.html`)
 
 Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id="view-…">`.
-Đổi màn bằng `showView(...)`.
+Đổi màn bằng `switchView(...)` (vào `session`/`flashcard` thì bật `body.dang-lam-bai` — ẩn thanh đáy).
+
+**Khung (Pop sticker 11/2026):** `<body class="trang-hs">`; `.topbar nav` (3 tab) dính ĐÁY màn hình khi < 768px, nằm trên khi rộng hơn; menu tài khoản `<details id="tai-khoan">` chứa `#whoami` · Đổi mật khẩu · `#theme-btn` · Đăng xuất.
 
 | Màn | Em thấy gì | Khối |
 |---|---|---|
@@ -328,7 +330,7 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
-`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng).
+`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`).
 
 **CSS (`css/style.css`)** — biến màu ở đầu file, sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn

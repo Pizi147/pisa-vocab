@@ -251,6 +251,12 @@ function mountThemeButton() {
   capNhatNutMau();
 }
 document.addEventListener("DOMContentLoaded", mountThemeButton);
+// HTML tĩnh không gọi được icon(): đánh dấu <span data-ic="tên"> rồi thay bằng SVG
+// ở đây — một bộ nét duy nhất cho cả HTML tĩnh lẫn template JS.
+function veBieuTuongTinh(goc = document) {
+  goc.querySelectorAll("span[data-ic]").forEach(el => { el.outerHTML = icon(el.dataset.ic); });
+}
+document.addEventListener("DOMContentLoaded", () => veBieuTuongTinh());
 
 // ---------- Tiện ích ----------
 function esc(s) {

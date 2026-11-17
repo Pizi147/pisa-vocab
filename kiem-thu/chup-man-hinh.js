@@ -19,6 +19,7 @@ const OUT = path.resolve(process.argv[2] || path.join(__dirname, "anh-chup"));
 const MAN = [
   ["dang-nhap", "dang-nhap.html", null],
   ["trang-chu", "hoc-sinh.html", null],
+  ["menu-tai-khoan", "hoc-sinh.html", "document.getElementById('tai-khoan').open = true"],
   ["chi-tiet-bo", "hoc-sinh.html", "openSet('set1')"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],

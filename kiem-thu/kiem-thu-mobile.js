@@ -1039,6 +1039,39 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await ctx.close();
   }
 
+  // ============================================================
+  // POP STICKER — THANH ĐÁY TRANG HỌC SINH (Task 2.1)
+  // ============================================================
+  // Điện thoại: 3 tab dính đáy, đủ to để ngón cái chạm, và phần cuối trang không
+  // bị thanh che (container chừa đệm đáy ≥ chiều cao thanh). Máy tính: thanh nằm trên.
+  for (const [rong, cao] of [[360, 740], [390, 844], [1366, 768]]) {
+    const dt = rong < 768;
+    const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const kq = await p.evaluate(() => {
+      const nav = document.querySelector(".topbar nav"), r = nav.getBoundingClientRect();
+      const tab = [...nav.querySelectorAll("a")].map(a => a.getBoundingClientRect());
+      const dem = parseFloat(getComputedStyle(document.querySelector(".container")).paddingBottom);
+      return { fixed: getComputedStyle(nav).position === "fixed", day: Math.abs(r.bottom - innerHeight),
+               cao: r.height, dem, nho: tab.filter(t => t.height < 44 || t.width < 64).length, so: tab.length };
+    });
+    if (dt) {
+      ghi(`pop: thanh đáy @${rong}px — dính đáy màn hình`, kq.fixed && kq.day <= 1,
+          `fixed:${kq.fixed} lệch đáy ${Math.round(kq.day)}px`);
+      ghi(`pop: thanh đáy @${rong}px — 3 tab đủ to để chạm (≥44×64)`, kq.so === 3 && !kq.nho, `${kq.nho}/${kq.so} tab nhỏ`);
+      ghi(`pop: thanh đáy @${rong}px — không che cuối trang`, kq.dem >= kq.cao,
+          `đệm đáy ${kq.dem}px < thanh ${Math.round(kq.cao)}px`);
+    } else {
+      ghi(`pop: thanh đáy @${rong}px — máy tính để thanh ở trên`, !kq.fixed, "nav đang fixed");
+    }
+    await ctx.close();
+  }
+
 
   // ============================================================
   // HÀNG "CHỮ + NÚT" PHẢI XUỐNG DÒNG THEO KHUNG, KHÔNG THEO CỬA SỔ

@@ -16880,6 +16880,28 @@ HARD.unref && HARD.unref();
     const bad = m.filter(f => /\p{Extended_Pictographic}/u.test(f.replace(/^\s*\/\/.*$/gm, "")));
     return m.length === 3 && !bad.length ? true : "còn emoji trong " + bad.map(f => f.slice(9, 30)).join(", ");
   });
+  // --- Task 2.1: khung trang học sinh ---
+  check("pop: menu tài khoản chứa đổi mật khẩu, đổi màu, đăng xuất", () => {
+    const d = S.win.document, tk = d.getElementById("tai-khoan");
+    if (!tk || tk.tagName !== "DETAILS") return "thiếu <details id=tai-khoan>";
+    const t = tk.innerHTML;
+    return /openChangePw/.test(t) && /clearStudentSession/.test(t) && tk.querySelector("#theme-btn") && tk.querySelector("#whoami") ? true : "thiếu nút";
+  });
+  check("pop: vào bài thì ẩn thanh điều hướng, ra thì hiện", () => {
+    const w = S.win, cu = w.eval("curView");
+    w.switchView("session"); const a = w.document.body.classList.contains("dang-lam-bai");
+    w.switchView("flashcard"); const f = w.document.body.classList.contains("dang-lam-bai");
+    w.switchView("home"); const b = w.document.body.classList.contains("dang-lam-bai");
+    w.switchView(cu);
+    return a && f && !b ? true : `session:${a} flashcard:${f} home:${b}`;
+  });
+  check("pop: thanh điều hướng học sinh dùng biểu tượng SVG, không emoji", () => {
+    const d = S.win.document;
+    if (!d.body.classList.contains("trang-hs")) return "body thiếu class trang-hs";
+    const nav = ["nav-home", "nav-review", "nav-progress"].map(id => d.getElementById(id));
+    const xau = nav.filter(a => !a || !a.querySelector("svg.ic") || /\p{Extended_Pictographic}/u.test(a.textContent));
+    return xau.length ? "tab chưa đổi: " + xau.map(a => a && a.id).join(", ") : true;
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

@@ -13,28 +13,35 @@
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="trang-hs">
+  <!-- KHUNG POP STICKER (11/2026): điện thoại < 768px thì <nav> dính ĐÁY màn hình
+       (ngón cái với tới), máy tính thì nằm trên như cũ — cùng một markup, CSS lo.
+       Biểu tượng [data-ic] do common.js (veBieuTuongTinh) chèn bằng icon(). -->
   <div class="topbar">
-    <span class="brand">📚 PISA <span class="brand-accent">Vocab</span></span>
+    <span class="brand"><span data-ic="book"></span> PISA <span class="brand-accent">Vocab</span></span>
     <nav>
-      <a href="#" id="nav-home" class="active">🏠 Trang chủ</a>
-      <a href="#" id="nav-review">🔥 Ôn tập</a>
-      <a href="#" id="nav-progress">📈 Tiến độ của tôi</a>
+      <a href="#" id="nav-home" class="active"><span data-ic="home"></span><span>Trang chủ</span></a>
+      <a href="#" id="nav-review"><span data-ic="flame"></span><span>Ôn tập</span></a>
+      <a href="#" id="nav-progress"><span data-ic="chart"></span><span>Tiến độ</span></a>
     </nav>
     <span class="spacer"></span>
-    <!-- ⚠️ Cùng lý do với trang quản trị: thanh trên được xuống dòng, nên cụm
-         bên phải phải nằm trong MỘT bọc để chúng xuống cùng nhau. -->
-    <div class="tb-phai">
-    <span class="muted" id="whoami"></span>
+    <!-- MỘT nút tài khoản mở menu nhỏ (spec §5 Khung chung). <details> tự lo
+         đóng/mở, bàn phím và trình đọc màn hình — không cần JS.
+         ⚠️ .tb-phai vẫn là bọc cụm nút: mountThemeButton gắn #theme-btn vào đó. -->
+    <details id="tai-khoan" class="tai-khoan">
+      <summary aria-label="Tài khoản" title="Tài khoản"><span data-ic="user"></span></summary>
+      <div class="tb-phai">
+        <span class="muted" id="whoami"></span>
 
-    <!-- Đã BỎ chuông nhắc việc ở trang học sinh.
-         Lý do: trang chủ của em đã có nút lớn "Ôn tập hôm nay" + vòng tròn mục
-         tiêu + trang Ôn tập 3 khối — chuông chỉ lặp lại đúng thông tin đó,
-         lại còn báo cả bài dở từ nhiều tuần trước và bấm vào không đi đâu cả. -->
+        <!-- Đã BỎ chuông nhắc việc ở trang học sinh.
+             Lý do: trang chủ của em đã có nút lớn "Ôn tập hôm nay" + vòng tròn mục
+             tiêu + trang Ôn tập 3 khối — chuông chỉ lặp lại đúng thông tin đó,
+             lại còn báo cả bài dở từ nhiều tuần trước và bấm vào không đi đâu cả. -->
 
-    <button class="btn-ghost btn-sm" onclick="openChangePw()">🔑 Đổi mật khẩu</button>
-    <button class="btn-ghost btn-sm" onclick="clearStudentSession();location.href='dang-nhap.html'">Đăng xuất</button>
-    </div>
+        <button class="btn-ghost btn-sm" onclick="openChangePw()"><span data-ic="key"></span>Đổi mật khẩu</button>
+        <button class="btn-ghost btn-sm nut-dang-xuat" onclick="clearStudentSession();location.href='dang-nhap.html'"><span data-ic="logout"></span>Đăng xuất</button>
+      </div>
+    </details>
   </div>
 
   <div class="container">
@@ -236,6 +243,10 @@
       curView = name;
       ["home","set","modes","session","fcmodes","flashcard","review-hub","review-list","progress"].forEach(v =>
         document.getElementById("view-" + v).classList.toggle("hidden", v !== name));
+      // Trong bài làm / flashcard: ẩn thanh điều hướng (spec §5) — chỉ còn nút
+      // thoát + tiến độ câu, khỏi chạm nhầm tab giữa bài.
+      document.body.classList.toggle("dang-lam-bai", name === "session" || name === "flashcard");
+      document.getElementById("tai-khoan")?.removeAttribute("open");
       document.getElementById("nav-home").classList.toggle("active", ["home","set","modes","session","fcmodes","flashcard"].includes(name));
       document.getElementById("nav-progress").classList.toggle("active", name === "progress");
       // "Ôn tập" sáng cho cả trang tổng quan lẫn danh sách từ của một mục
