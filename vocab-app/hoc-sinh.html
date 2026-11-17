@@ -90,7 +90,7 @@
 
         <div class="home-phai">
           <div class="section-title"><h2>Bộ từ vựng của em</h2><span class="line"></span></div>
-          <div id="sets-list" class="muted">Đang tải...</div>
+          <div id="sets-list"><p class="muted">Đang tải...</p></div>
         </div>
       </div>
     </div>
@@ -322,6 +322,93 @@
         if (d) d.textContent = "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên";
       }
     }
+    // THẺ BỘ TỪ ở trang chủ (Pop sticker 11/2026). Thứ tự trong thẻ:
+    //   tên bộ → nhãn (hạn nộp + MỘT nhãn trạng thái nặng nhất) → thanh "đã học/tổng"
+    //   → một dòng chữ nhỏ gom số phụ + nguồn giao → hàng nút.
+    // Tách khỏi _showHomeThat để phép thử bố cục vẽ được thẻ thật với tên dài.
+    function theBoHtml(s, st, today) {
+        st = st || { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 };
+        // doneSet = đã THUỘC hết (mờ thẻ đi vì không còn việc gì);
+        // st.unfinished === 0 chỉ nghĩa là đã HỌC hết → xong bài giao, nhưng vẫn phải ôn tiếp.
+        const doneSet = st.total > 0 && st.mastered >= st.total;
+        // Bộ có hạn ĐÃ QUA mà còn từ chưa học → vẫn phải học, không được coi là xong
+        const dlOver = s._deadline && s._deadline < today;
+        const stillDue = dlOver && st.unfinished > 0;
+        const lateDays = dlOver ? Math.max(1, daysBetweenStr(s._deadline, today)) : 0;
+        const notStarted = st.total > 0 && st.learned === 0;
+        const sum = { total: st.total, mastered: st.mastered, learning: st.learned - st.mastered,
+                      due: st.due - st.overdue, od: st.overdue, odMax: st.maxOverdue,
+                      pending: 0, alert: 0, deadline: s._deadline || null, doneOn: st.doneOn || null,
+                      dlOver, dlLate: lateDays, unfinished: st.unfinished };
+        // MỘT nhãn nặng nhất; các trạng thái phụ gom vào dòng chữ nhỏ
+        const mainBadge = notStarted && !dlOver && !st.due
+          ? `<span class="badge blue">${icon("sparkles")} Bộ mới — chưa học từ nào</span>`
+          : setSummaryBadge(sum);
+        // Bộ GIAO RIÊNG được làm nổi hơn hẳn: bóng đổ xanh (.sc-mine) + chữ "Giao
+        // riêng cho em". Bộ giao cho lớp nhẹ hơn một bậc. Bộ chung để trung tính.
+        const mine = s._via === "personal";
+        const viaTag = mine ? `<span class="sc-via personal">${icon("user")} Giao riêng cho em</span>`
+          : s._via === "class" ? `<span class="sc-via class">${icon("users")} Giao cho lớp</span>` : "";
+        // HẠN NỘP luôn hiện ngay dưới tên bộ, không bị nhãn khác che mất
+        const left = s._deadline ? daysBetweenStr(today, s._deadline) : null;
+        // ⚠️ Nhãn hạn bị bỏ trong HAI trường hợp:
+        //  1. Nhãn chính đã nói về quá hạn rồi ("Trễ hạn N ngày · còn M từ chưa
+        //     học") — hiện cả hai là hai badge đỏ gần y hệt nhau nằm cạnh nhau.
+        //  2. Em đã HỌC XONG bộ. Lúc đó chẳng còn việc gì để làm, mà vẫn quát
+        //     "Quá hạn 1 ngày" ngay cạnh "Đã học xong bộ" thì vừa mâu thuẫn vừa
+        //     làm em tưởng mình đang nợ bài.
+        const xongBo = st.total > 0 && st.unfinished === 0;
+        const dlTag = !s._deadline || xongBo || (dlOver && st.unfinished > 0) ? ""
+          // lịch = trễ HẠN NỘP (khác hẳn "ngủ" = bỏ quên ôn) — dùng đúng bộ biểu tượng
+          // với trang quản trị, để thầy/cô và em nói cùng một thứ tiếng.
+          : dlOver ? `<span class="badge red">${icon("calendar")} Trễ hạn ${lateDays} ngày</span>`
+          : left === 0 ? `<span class="badge orange">${icon("clock")} Hạn hôm nay</span>`
+          : left === 1 ? `<span class="badge orange">${icon("clock")} Hạn ngày mai</span>`
+          : left <= 3 ? `<span class="badge orange">${icon("clock")} Còn ${left} ngày</span>`
+          : `<span class="badge">${icon("clock")} ${fmtDate(s._deadline)}</span>`;
+        // Số từ em đã động vào là thứ em nhìn đầu tiên để biết còn nợ bao nhiêu —
+        // nay là THANH + số "đã học/tổng". CHỈ 100% mới được xanh: đụng 29/30 vẫn là
+        // chưa xong, tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
+        const daHoc = st.total - st.unfinished;
+        const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
+        const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
+        // ⚠️ CHỮ PHẢI NÓI ĐÚNG THỨ ĐANG LÀ VẤN ĐỀ (PG chốt 08/2026).
+        //
+        // Bản cũ luôn ghi "N/M từ đang học" và tô đỏ khi N nhỏ. Nhưng "0/27 từ
+        // đang học" tô đỏ là tự mâu thuẫn: đỏ nghĩa là "có chuyện", mà chữ
+        // lại nói về việc đang học — trong khi chuyện thật là 27 từ CHƯA HỌC.
+        //
+        // Nay chọn chữ theo đúng tình trạng:
+        //   chưa đụng từ nào  → "27 từ chưa học"        (đỏ)
+        //   học dở            → "5 đang học · 21 chưa học" (đỏ/cam theo tỷ lệ)
+        //   đụng hết rồi      → "26 từ đang học"        (xanh)
+        // Dùng đúng bộ chữ của trang quản trị (chưa học · đang học · đã thuộc) để
+        // thầy/cô và em không đọc ra hai thứ khác nhau từ cùng một con số.
+        const chuaHoc = st.total - daHoc;
+        const chuBadge = !daHoc ? `${st.total} từ chưa học`
+          : chuaHoc ? `${daHoc} đang học · ${chuaHoc} chưa học`
+          : `${st.total} từ đang học`;
+        const soLieu = st.total
+          ? `<span class="sc-daHoc ${mauHoc}">${chuBadge}</span> · <b>${st.mastered}</b> đã thuộc`
+          : "chưa có từ nào";
+        const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",
+                     stillDue ? "sc-late" : ""].filter(Boolean).join(" ");
+        return `<div class="card ${cls}">
+          <h3 class="sc-title">${esc(s.title)}</h3>
+          ${dlTag || mainBadge ? `<div class="sc-tags">${dlTag}${mainBadge}</div>` : ""}
+          <div class="sc-bar" title="Đã học ${daHoc}/${st.total} từ">
+            <span class="sc-thanh"><span class="sc-thanh-o ${mauHoc}" style="width:${tlHoc}%"></span></span>
+            <b>${daHoc}/${st.total}</b></div>
+          <div class="sc-stat">${soLieu}${st.pending ? ` · ${st.pending} chờ duyệt` : ""}${viaTag ? ` · ${viaTag}` : ""}</div>
+          <div class="sc-acts">
+            <button class="btn-sun" onclick="openSet('${s.id}')">${doneSet ? "Xem lại" : notStarted ? "Bắt đầu học" : "Vào học"} ${icon("next")}</button>
+            <!-- Có CHỮ chứ không chỉ mỗi biểu tượng: hai icon trần khiến em phải
+                 đoán, mà trên điện thoại lại không có tooltip để rê chuột xem. -->
+            <button class="btn-ghost sc-phu" onclick="quickFlashcard('${s.id}')">${icon("cards")} Flashcard</button>
+            <button class="btn-ghost sc-phu" onclick="quickExercise('${s.id}')">${icon("pencil")} Bài tập</button>
+          </div></div>`;
+    }
+
     async function _showHomeThat() {
       switchView("home");
       xoaCanhBao("tai-trang-chu");
@@ -390,95 +477,12 @@
       grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline)
         || hangHoc(a) - hangHoc(b) || compareSets(a, b));
 
-      const card = s => {
-        const st = setStats[s.id] || { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 };
-        // doneSet = đã THUỘC hết (mờ thẻ đi vì không còn việc gì);
-        // st.unfinished === 0 chỉ nghĩa là đã HỌC hết → xong bài giao, nhưng vẫn phải ôn tiếp.
-        const doneSet = st.total > 0 && st.mastered >= st.total;
-        // Bộ có hạn ĐÃ QUA mà còn từ chưa học → vẫn phải học, không được coi là xong
-        const dlOver = s._deadline && s._deadline < today;
-        const stillDue = dlOver && st.unfinished > 0;
-        const lateDays = dlOver ? Math.max(1, daysBetweenStr(s._deadline, today)) : 0;
-        const pct = st.total ? Math.round(st.mastered / st.total * 100) : 0;
-        const notStarted = st.total > 0 && st.learned === 0;
-        const sum = { total: st.total, mastered: st.mastered, learning: st.learned - st.mastered,
-                      due: st.due - st.overdue, od: st.overdue, odMax: st.maxOverdue,
-                      pending: 0, alert: 0, deadline: s._deadline || null, doneOn: st.doneOn || null,
-                      dlOver, dlLate: lateDays, unfinished: st.unfinished };
-        // MỘT nhãn nặng nhất; các trạng thái phụ gom vào dòng chữ nhỏ
-        const mainBadge = notStarted && !dlOver && !st.due
-          ? '<span class="badge blue">✨ Bộ mới — chưa học từ nào</span>'
-          : setSummaryBadge(sum);
-        // Bộ GIAO RIÊNG được làm nổi hơn hẳn: viền nhấn + dải màu bên trái + huy
-        // hiệu 👤. Bộ giao cho lớp nhẹ hơn một bậc. Bộ chung để trung tính.
-        const mine = s._via === "personal";
-        const viaTag = mine ? `<span class="sc-via personal">👤 Giao riêng cho em</span>`
-          : s._via === "class" ? `<span class="sc-via class">👥 Giao cho lớp</span>` : "";
-        // HẠN NỘP luôn hiện ngay cạnh tên bộ, không bị nhãn khác che mất
-        const left = s._deadline ? daysBetweenStr(today, s._deadline) : null;
-        // ⚠️ Nhãn hạn bị bỏ trong HAI trường hợp:
-        //  1. Nhãn chính đã nói về quá hạn rồi ("🚨 Quá hạn N ngày · còn M từ chưa
-        //     học") — hiện cả hai là hai badge đỏ gần y hệt nhau nằm cạnh nhau.
-        //  2. Em đã HỌC XONG bộ. Lúc đó chẳng còn việc gì để làm, mà vẫn quát
-        //     "Quá hạn 1 ngày" ngay cạnh "Đã học xong bộ" thì vừa mâu thuẫn vừa
-        //     làm em tưởng mình đang nợ bài.
-        const xongBo = st.total > 0 && st.unfinished === 0;
-        const dlTag = !s._deadline || xongBo || (dlOver && st.unfinished > 0) ? ""
-          // 🗓️ = trễ HẠN NỘP (khác hẳn 💤 bỏ quên ôn) — dùng đúng bộ icon với
-          // trang quản trị, để thầy/cô và em nói cùng một thứ tiếng.
-          : dlOver ? `<span class="badge red">🗓️ Trễ hạn ${lateDays} ngày</span>`
-          : left === 0 ? `<span class="badge orange">⏰ Hạn hôm nay</span>`
-          : left === 1 ? `<span class="badge orange">⏰ Hạn ngày mai</span>`
-          : left <= 3 ? `<span class="badge orange">⏰ Còn ${left} ngày</span>`
-          : `<span class="badge">⏰ ${fmtDate(s._deadline)}</span>`;
-        // Một dòng số liệu duy nhất, ngắn gọn — bỏ hết chữ thừa
-        // Số từ em đã động vào là thứ em nhìn đầu tiên để biết còn nợ bao nhiêu —
-        // cho hẳn thành badge có màu. CHỈ 100% mới được xanh: đụng 29/30 vẫn là
-        // chưa xong, tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
-        const daHoc = st.total - st.unfinished;
-        const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
-        const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
-        // ⚠️ BADGE PHẢI NÓI ĐÚNG THỨ ĐANG LÀ VẤN ĐỀ (PG chốt 08/2026).
-        //
-        // Bản cũ luôn ghi "N/M từ đang học" và tô đỏ khi N nhỏ. Nhưng "0/27 từ
-        // đang học" tô đỏ là tự mâu thuẫn: badge đỏ nghĩa là "có chuyện", mà chữ
-        // lại nói về việc đang học — trong khi chuyện thật là 27 từ CHƯA HỌC.
-        //
-        // Nay chọn chữ theo đúng tình trạng:
-        //   chưa đụng từ nào  → "27 từ chưa học"        (đỏ)
-        //   học dở            → "5 đang học · 21 chưa học" (đỏ/cam theo tỷ lệ)
-        //   đụng hết rồi      → "26 từ đang học"        (xanh)
-        // Dùng đúng bộ chữ của trang quản trị (chưa học · đang học · đã thuộc) để
-        // thầy/cô và em không đọc ra hai thứ khác nhau từ cùng một con số.
-        const chuaHoc = st.total - daHoc;
-        const chuBadge = !daHoc ? `${st.total} từ chưa học`
-          : chuaHoc ? `${daHoc} đang học · ${chuaHoc} chưa học`
-          : `${st.total} từ đang học`;
-        const soLieu = st.total
-          ? `<span class="badge ${mauHoc} sc-daHoc">${chuBadge}</span>
-             <span class="muted">· <b>${st.mastered}</b> đã thuộc</span>`
-          : "chưa có từ nào";
-        const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",
-                     stillDue ? "sc-late" : ""].filter(Boolean).join(" ");
-        return `<div class="card ${cls}">
-          <div class="sc-top">
-            <h3 class="sc-title">${esc(s.title)}</h3>
-            ${viaTag}
-          </div>
-          ${dlTag || mainBadge ? `<div class="sc-tags">${dlTag}${mainBadge}</div>` : ""}
-          <div class="sc-stat">${soLieu}${st.pending ? ` · ${st.pending} chờ duyệt` : ""}</div>
-          ${st.total ? `<div class="sc-bar">${memoryBarHtml(pct)}</div>` : ""}
-          <div class="sc-acts">
-            <button class="btn-sm" onclick="openSet('${s.id}')">${doneSet ? "Xem lại" : notStarted ? "Bắt đầu học" : "Vào học"} →</button>
-            <!-- Có CHỮ chứ không chỉ mỗi biểu tượng: hai icon trần khiến em phải
-                 đoán, mà trên điện thoại lại không có tooltip để rê chuột xem. -->
-            <button class="btn-sm btn-ghost sc-phu" onclick="quickFlashcard('${s.id}')">🃏 Flashcard</button>
-            <button class="btn-sm btn-ghost sc-phu" onclick="quickExercise('${s.id}')">✏️ Bài tập</button>
-          </div></div>`;
-      };
+      const card = s => theBoHtml(s, setStats[s.id], today);
+      // Nhóm: có hạn → được giao → bộ chung theo thư mục (thứ tự KHÔNG đổi)
+      const nhom = (ic, ten) => `<h3 class="nhom-bo">${icon(ic)} ${ten}</h3>`;
       let html = "";
-      if (grp.deadline.length) html += `<h3 style="margin:14px 0 10px">📅 Có thời hạn</h3><div class="grid cols2">${grp.deadline.map(card).join("")}</div>`;
-      if (grp.assigned.length) html += `<h3 style="margin:14px 0 10px">📌 Được giao</h3><div class="grid cols2">${grp.assigned.map(card).join("")}</div>`;
+      if (grp.deadline.length) html += `${nhom("calendar", "Có thời hạn")}<div class="grid cols2">${grp.deadline.map(card).join("")}</div>`;
+      if (grp.assigned.length) html += `${nhom("users", "Được giao")}<div class="grid cols2">${grp.assigned.map(card).join("")}</div>`;
       // Bộ công khai: phân theo folder (nhóm); bộ chưa có nhóm → "Bộ khác"
       if (grp.public.length) {
         const folders = {}, folderPos = {};
@@ -492,12 +496,12 @@
         const names = Object.keys(folders).filter(n => n !== "__other")
           .sort((a, b) => folderPos[a] - folderPos[b] || a.localeCompare(b, "vi", { numeric: true }));
         if (folders.__other) names.push("__other"); // "Bộ khác" luôn ở cuối
-        html += `<h3 style="margin:18px 0 6px">📚 Bộ chung của trường</h3>`;
+        html += nhom("book", "Bộ chung của trường");
         for (const name of names) {
-          const title = name === "__other" ? "📦 Bộ khác" : "📂 " + esc(name);
-          html += `<details class="card" style="padding:14px 20px">
-            <summary style="cursor:pointer"><b>${title}</b> <span class="badge">${folders[name].length} bộ</span></summary>
-            <div class="grid cols2" style="margin-top:12px">${folders[name].map(card).join("")}</div>
+          const title = name === "__other" ? "Bộ khác" : esc(name);
+          html += `<details class="thu-muc-bo">
+            <summary>${icon("book")}<b>${title}</b> <span class="badge">${folders[name].length} bộ</span></summary>
+            <div class="grid cols2">${folders[name].map(card).join("")}</div>
           </details>`;
         }
       }

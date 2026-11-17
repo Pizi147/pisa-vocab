@@ -1090,6 +1090,27 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           k.khoi <= k.day && k.cta <= k.day && k.ctaCao >= 44,
           `khối đáy ${Math.round(k.khoi)} · nút đáy ${Math.round(k.cta)} (cao ${Math.round(k.ctaCao)}) · thanh đáy bắt đầu ${Math.round(k.day)}`);
       ghi(`pop: trang chủ @${rong}px — dải 7 ngày không tràn ngang`, !k.tran, "tràn");
+      // ---- Task 2.4: thẻ bộ với tên dài + nhãn dài (Review Focus 1) ----
+      const t = await p.evaluate(() => {
+        const s = { id: "x", title: "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu",
+                    _deadline: addDaysStr(-12), _via: "personal" };
+        const st = { total: 30, mastered: 0, learned: 9, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 21 };
+        const bo = document.createElement("div");
+        bo.className = "grid cols2"; bo.innerHTML = theBoHtml(s, st, todayStr());
+        document.getElementById("sets-list").appendChild(bo);
+        const the = bo.querySelector(".set-card"), r = the.getBoundingClientRect(), loi = [];
+        the.querySelectorAll("*").forEach(el => {
+          const e = el.getBoundingClientRect();
+          if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) loi.push((el.className.baseVal ?? el.className) + " tràn khung");
+        });
+        const acts = the.querySelector(".sc-acts").getBoundingClientRect();
+        the.querySelectorAll(".badge").forEach(b => { if (b.getBoundingClientRect().bottom > acts.top + 1) loi.push("nhãn đè nút"); });
+        the.querySelectorAll(".sc-acts button").forEach(b => { if (b.getBoundingClientRect().height < 44) loi.push("nút thấp " + Math.round(b.getBoundingClientRect().height)); });
+        if (!/Trễ hạn/.test(the.textContent)) loi.push("thiếu nhãn trễ hạn");
+        bo.remove();
+        return [...new Set(loi)].slice(0, 4);
+      });
+      ghi(`pop: thẻ bộ @${rong}px — tên dài + nhãn dài không tràn, nhãn không đè nút, nút ≥ 44px`, !t.length, t.join(" · "));
     }
     await ctx.close();
   }

@@ -349,6 +349,8 @@ button:disabled, button:disabled:active {
 .btn-green { background: var(--mint); color: var(--on-mint); }
 /* nút ĐEN to — việc chính nằm trên khối vàng (trang chủ). Chữ vàng trên mực. */
 .btn-ink { background: #17130B; color: var(--sun); }
+/* nút VÀNG — việc chính trên thẻ trắng (Vào học) */
+.btn-sun { background: var(--sun); color: var(--on-sun); }
 .btn-red { background: var(--coral); color: var(--on-coral); }
 .btn-sm { padding: 5px 12px; font-size: .86rem; border-radius: var(--r-sm); border-width: 2px; }
 .btn-icon {
@@ -747,44 +749,65 @@ html.light .type-box input.bad { background: rgba(160,21,40,.12); }
 html.light .dup-block.nghiem { background: rgba(160,21,40,.05); }
 html.light .dup-row.here { background: rgba(34,69,159,.09); }
 
-/* ============ THẺ BỘ TỪ VỰNG (trang chủ học sinh) ============
-   Gọn theo chiều dọc, mọi thẻ cao bằng nhau, nút hành động luôn nằm đáy.
-   Bộ GIAO RIÊNG được làm nổi rõ hơn bộ giao cho lớp và bộ chung. */
+/* ============ THẺ BỘ TỪ VỰNG (trang chủ học sinh) — POP STICKER 11/2026 ============
+   Tên → nhãn → thanh "đã học/tổng" → một dòng chữ nhỏ → hàng nút (luôn nằm đáy).
+   Bộ GIAO RIÊNG nổi hơn: bóng đổ màu xanh thay cho mực. */
 .set-card {
-  margin-bottom: 0; padding: 16px 18px;
-  display: flex; flex-direction: column; gap: 8px;
-  border-left: 4px solid transparent; transition: .16s;
+  margin-bottom: 0; padding: var(--s-4); min-width: 0;
+  display: flex; flex-direction: column; gap: var(--s-2);
+  transition: transform var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
 }
-.set-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 14px var(--shadow); }
-/* giao riêng cho em: dải màu tím + nền hơi nhấn */
-.set-card.sc-mine {
-  border-left-color: var(--accent2);
-  background: linear-gradient(100deg, rgba(167,139,250,.09), transparent 60%), var(--card); background: linear-gradient(100deg in oklch, rgba(167,139,250,.09), transparent 60%), var(--card);
-}
-.set-card.sc-late { border-color: var(--red); border-left-color: var(--red); }
-.set-card.sc-done { opacity: .58; }
+.set-card:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+.set-card.sc-mine { box-shadow: 3px 3px 0 var(--blue); }
+.set-card.sc-mine:hover { box-shadow: 4px 4px 0 var(--blue); }
+/* hạn đã qua mà còn từ chưa học: mép trái san hô dày */
+.set-card.sc-late { border-left: 8px solid var(--coral); }
+.set-card.sc-done { opacity: .6; }
 .set-card.sc-done:hover { opacity: 1; }
-
-.set-card .sc-top { display: flex; align-items: flex-start; gap: 8px; }
 .set-card .sc-title {
-  flex: 1; margin: 0; font-size: 1.02rem; line-height: 1.35;
+  margin: 0; font-size: 1.12rem; line-height: 1.25; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.set-card .sc-via {
-  flex: 0 0 auto; font-size: .72rem; font-weight: 700; white-space: nowrap;
-  padding: 3px 9px; border-radius: var(--r-full);
+.set-card .sc-tags { display: flex; gap: var(--s-1); flex-wrap: wrap; }
+.set-card .sc-tags .badge { margin: 0; white-space: normal; max-width: 100%; }
+/* thanh "đã học/tổng": CHỈ 100% mới xanh (màu đặt trong theBoHtml) */
+.set-card .sc-bar { display: flex; align-items: center; gap: var(--s-2); margin-top: auto; padding-top: var(--s-1); }
+.sc-thanh {
+  flex: 1; height: 14px; border: var(--vien); border-radius: var(--r-full);
+  background: var(--bg2); overflow: hidden;
 }
-.set-card .sc-via.personal { background: rgba(167,139,250,.2); color: var(--accent2); border: 1px solid var(--accent2); }
-.set-card .sc-via.class    { background: var(--bg2); color: var(--muted); border: 1px solid var(--border); }
-.set-card .sc-tags { display: flex; gap: 5px; flex-wrap: wrap; }
-.set-card .sc-stat { font-size: .83rem; color: var(--muted); }
-.set-card .sc-bar { margin-top: auto; padding-top: 4px; }
-.set-card .sc-acts { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
-.set-card .sc-acts button { margin: 0; }
-.set-card .sc-acts .btn-sm:first-child { flex: 1; }
-html.light .set-card.sc-mine {
-  background: linear-gradient(100deg, rgba(90,47,189,.09), transparent 60%), var(--card); background: linear-gradient(100deg in oklch, rgba(90,47,189,.09), transparent 60%), var(--card);
+.sc-thanh-o { display: block; height: 100%; transition: width .3s var(--ease); }
+.sc-thanh-o.green  { background: var(--mint); }
+.sc-thanh-o.orange { background: var(--amber); }
+.sc-thanh-o.red    { background: var(--coral); }
+.set-card .sc-bar b { font-family: var(--font-tieu-de); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.set-card .sc-stat { font-size: .84rem; color: var(--muted); line-height: 1.5; }
+.sc-daHoc { font-weight: 700; }
+.sc-daHoc.green  { color: var(--green); }
+.sc-daHoc.orange { color: var(--orange); }
+.sc-daHoc.red    { color: var(--red); }
+.set-card .sc-via { white-space: nowrap; }
+.set-card .sc-via.personal { color: var(--accent); font-weight: 700; }
+.set-card .sc-via.class { color: var(--muted); }
+.sc-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-1); }
+.sc-acts > button { margin: 0; min-height: 44px; padding: 8px 14px; }
+.sc-acts > .btn-sun { flex: 1 1 auto; }
+.sc-acts > .sc-phu { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 560px) {
+  /* Điện thoại: "Vào học" chiếm cả hàng, hai nút phụ chia đôi hàng dưới */
+  .sc-acts > .btn-sun { flex-basis: 100%; }
+  .sc-acts > .sc-phu { flex: 1 1 calc(50% - var(--s-1)); }
 }
+/* tiêu đề nhóm (Có thời hạn · Được giao · Bộ chung) và thư mục bộ chung */
+.nhom-bo { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-5) 0 var(--s-3); font-size: 1.08rem; }
+#sets-list > .nhom-bo:first-child { margin-top: 0; }
+.thu-muc-bo {
+  background: var(--card); border: var(--vien); border-radius: var(--r-lg);
+  box-shadow: var(--sticker-1); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-3);
+}
+.thu-muc-bo > summary { cursor: pointer; display: flex; align-items: center; gap: var(--s-2); min-height: 36px; }
+.thu-muc-bo > summary .badge { margin: 0; }
+.thu-muc-bo > .grid { margin-top: var(--s-3); }
 
 /* ============ HÀNG TỪ VỰNG — LƯỚI 4 CỘT ============
    Từ | Trạng thái | Kết quả | Mức thuộc
@@ -2390,13 +2413,6 @@ html.light .cta-main.done { color: #fff; }
   .nut-hang.phu > button { width: auto; flex: 1 1 auto; padding: 8px 8px; font-size: .8rem; }
 }
 
-/* Nút phụ trong THẺ bộ từ: rộng và có chữ, nhưng vẫn nhỏ hơn nút "Vào học"
-   để không tranh mất chỗ của việc chính. */
-.sc-acts .sc-phu { flex: 0 0 auto; white-space: nowrap; }
-@media (max-width: 560px) {
-  .sc-acts { flex-wrap: wrap; }
-  .sc-acts .sc-phu { flex: 1 1 calc(50% - var(--s-2)); }
-}
 
 /* CSS Grid xếp thẻ vào cột cố định, nên hàng cuối thiếu thẻ là bị dồn sang trái
    (5 thẻ trên 3 cột → hàng cuối 2 thẻ lệch hẳn về bên trái, nhìn như vỡ).
@@ -2417,20 +2433,12 @@ html.light .cta-main.done { color: #fff; }
   .mode-grid > .mode-card { flex: 1 1 calc(50% - 10px); min-width: 140px; max-width: none; }
 }
 
-/* Nút trong THẺ bộ từ: nới cho dễ chạm. Đo bằng Chromium ở cỡ điện thoại thì
-   chúng chỉ cao 31-33px — ngón tay bấm hay trượt. Nới lên ~40px, vẫn để nút
-   "Vào học" chiếm phần lớn chiều ngang nên thứ tự ưu tiên không đổi. */
-.sc-acts > button { padding: 10px 14px; min-height: 40px; }
-.sc-acts > button:first-child { flex: 1 1 auto; font-weight: 700; }
 
 /* Hai badge hạn phải nằm gọn trong cột của mình, không được lấn sang cột % */
 .stu-han { display: flex; gap: 6px; justify-content: flex-end; align-items: center;
            min-width: 0; overflow: hidden; }
 .stu-han .badge { margin: 0; white-space: nowrap; }
 
-/* Badge "N/30 từ đã học" trên thẻ bộ: to hơn badge thường vì đây là con số em
-   nhìn đầu tiên để biết còn nợ bao nhiêu. */
-.sc-daHoc { font-size: .88rem; padding: 5px 12px; margin: 0 4px 0 0; }
 
 /* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai */
 .xem-du { text-align: left; margin: 12px auto 0; max-width: 560px; padding: 14px 18px; }

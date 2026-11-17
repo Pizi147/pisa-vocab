@@ -16974,6 +16974,24 @@ HARD.unref && HARD.unref();
     const n = S.win.document.querySelector("#view-home .page-head .nut-cach-hoc");
     return n && n.querySelector("svg.ic") && n.getAttribute("aria-label") && !n.textContent.trim() ? true : "nút chưa đổi";
   });
+  // --- Task 2.4: thẻ bộ từ ---
+  check("pop: thẻ bộ có đúng một thanh tiến độ và số đã học/tổng", () => {
+    const the = [...S.win.document.querySelectorAll("#sets-list .set-card")];
+    if (!the.length) return "không có thẻ bộ nào để soi";
+    const xau = the.filter(t => t.querySelectorAll(".sc-bar").length !== 1 || !/\d+\/\d+/.test(t.querySelector(".sc-bar").textContent));
+    return xau.length ? `${xau.length}/${the.length} thẻ sai` : true;
+  });
+  check("pop: thanh thẻ bộ — chỉ 100% mới xanh", () => {
+    const f = (daHoc, tong) => S.win.theBoHtml({ id: "x", title: "X", _via: "class" },
+      { total: tong, mastered: 0, learned: daHoc, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: tong - daHoc }, S.win.todayStr());
+    const mau = h => (h.match(/class="sc-thanh-o (\w+)"/) || [])[1];
+    const r = [mau(f(29, 30)), mau(f(30, 30)), mau(f(3, 30))];
+    return r.join() === "orange,green,red" ? true : r.join();
+  });
+  check("pop: thẻ bộ không còn emoji làm biểu tượng", () => {
+    const h = S.win.document.getElementById("sets-list").innerHTML;
+    return /\p{Extended_Pictographic}/u.test(h) ? "còn emoji: " + (h.match(/\p{Extended_Pictographic}/u) || [])[0] : true;
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
