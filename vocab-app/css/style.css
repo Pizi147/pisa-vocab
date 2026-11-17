@@ -1206,12 +1206,12 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
 .login-hero .brand-accent { background: none; -webkit-text-fill-color: currentColor; color: var(--accent); }
 .login-hero p { margin: 0; font-size: .95rem; }
 .the-dn { padding: var(--s-5); box-shadow: var(--sticker-2); border-width: 3px; }
-.the-dn > h3 {
+.the-dn > h2 {
   --ic-net: var(--ic-800);
   display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s-2);
   font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.25rem;
 }
-.the-dn > h3 .ic { width: 24px; height: 24px; flex: none; }
+.the-dn > h2 .ic { width: 24px; height: 24px; flex: none; }
 .the-dn label { display: block; margin: var(--s-3) 0 0; color: var(--text); font-weight: 600; font-size: .92rem; }
 .the-dn label:first-of-type { margin-top: 0; }
 .the-dn input, .the-dn select { min-height: 48px; font-size: 16px; margin: 6px 0 0; }
@@ -1725,7 +1725,7 @@ html.light .cta-main.done { color: #fff; }
 
 /* ---------- hộp thoại thay confirm()/prompt() của trình duyệt ---------- */
 #dlg-root .modal-back { z-index: 300; animation: fadeIn .14s ease both; }
-.modal.dlg { max-width: 460px; animation: dlgIn .18s cubic-bezier(.2,.9,.3,1.2) both; }
+.modal.dlg { max-width: 460px; animation: dlgIn .18s var(--ease) both; }  /* Pop sticker: bỏ easing nảy */
 @media (max-width: 767px) { .modal.dlg { animation: modalSheet .24s var(--ease) both; } }
 @keyframes dlgIn { from { transform: translateY(10px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 .modal.dlg h3 { margin-bottom: 10px; }
