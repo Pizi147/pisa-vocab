@@ -17109,6 +17109,48 @@ HARD.unref && HARD.unref();
     return /câu \d/.test(nhan) ? "nhãn còn lặp 'câu i/N': " + nhan : true;
   });
 
+  // --- Task 4.2: các dạng câu + vùng trả lời ---
+  await check("pop: phản hồi sai có nút Tiếp", async () => {
+    popCauTN();
+    const out = await S.win.eval(`(async function(){
+      const item = curSession.question_order[0], goc = renderQuestion;
+      let ve = 0; renderQuestion = () => { ve++; };
+      try {
+        await answer(item, 2);                         // chọn sai
+        const ph = document.querySelector("#answer-zone .phan-hoi");
+        if (!ph) return "không có .phan-hoi trong #answer-zone";
+        if (!ph.classList.contains("sai")) return ".phan-hoi thiếu class sai (thẻ sticker san hô)";
+        const nut = ph.querySelector("button#btn-next");
+        if (!nut || !nut.classList.contains("btn-ink")) return "thiếu nút Tiếp .btn-ink trong phản hồi";
+        nut.click();
+        return ve === 1 ? "OK" : "bấm Tiếp không sang câu kế (" + ve + ")";
+      } finally { renderQuestion = goc; answering = false; }
+    })()`);
+    return out === "OK" ? true : out;
+  });
+  check("pop: các màn làm bài không dùng emoji làm biểu tượng", () => {
+    const w = S.win, d = w.document, loi = [];
+    const soi = ten => {
+      const h = d.getElementById("session-area").innerHTML.replace(/<p class="muted"[^>]*>Không có từ nào[^<]*<\/p>/, "");
+      const m = h.match(/\p{Extended_Pictographic}/u);
+      if (m) loi.push(ten + ": " + m[0]);
+    };
+    w.eval(`switchView("session")`);
+    popCauTN(); soi("trắc nghiệm");
+    w.eval(`curSession = { id:"sess-pg", question_order:[{ kind:"cloze_type", word_id:"pw1", term:"habitat", answer:"habitat",
+      prompt:"Pandas lose their ______.", hint:7, first:"h" }], current_index:0, mode:"cloze_type", kind:"exercise", round_no:1 }; renderQuestion();`);
+    soi("gõ");
+    w.eval(`curSession = { id:"sess-pn", question_order:[{ kind:"listen_type", word_id:"pw1", term:"habitat", answer:"habitat", say:"habitat",
+      meaning:"môi trường sống", hint:7, first:"h" }], current_index:0, mode:"listen_type", kind:"exercise", round_no:1 }; renderQuestion();`);
+    soi("nghe");
+    w.eval(`renderLocked()`); soi("hết lượt");
+    w.eval(`renderEmpty({ outOfQ: [] }, "cloze_mc")`); soi("không còn bài");
+    w.eval(`renderEmpty({ loiNhieu: "mạng" }, "cloze_mc")`); soi("chưa tải lựa chọn");
+    w.eval(`manChuaTaiDu(new Error("x"), () => {})`); soi("chưa tải kết quả");
+    w.eval(`document.getElementById("session-area").innerHTML = ""; curSession = null; switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
