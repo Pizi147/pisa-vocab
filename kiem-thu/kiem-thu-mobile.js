@@ -1039,6 +1039,82 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await ctx.close();
   }
 
+  // ============================================================
+  // POP STICKER — THANH ĐÁY TRANG HỌC SINH (Task 2.1)
+  // ============================================================
+  // Điện thoại: 3 tab dính đáy, đủ to để ngón cái chạm, và phần cuối trang không
+  // bị thanh che (container chừa đệm đáy ≥ chiều cao thanh). Máy tính: thanh nằm trên.
+  for (const [rong, cao] of [[360, 740], [390, 844], [1366, 768]]) {
+    const dt = rong < 768;
+    const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const kq = await p.evaluate(() => {
+      const nav = document.querySelector(".topbar nav"), r = nav.getBoundingClientRect();
+      const tab = [...nav.querySelectorAll("a")].map(a => a.getBoundingClientRect());
+      const dem = parseFloat(getComputedStyle(document.querySelector(".container")).paddingBottom);
+      return { fixed: getComputedStyle(nav).position === "fixed", day: Math.abs(r.bottom - innerHeight),
+               cao: r.height, dem, nho: tab.filter(t => t.height < 44 || t.width < 64).length, so: tab.length };
+    });
+    if (dt) {
+      ghi(`pop: thanh đáy @${rong}px — dính đáy màn hình`, kq.fixed && kq.day <= 1,
+          `fixed:${kq.fixed} lệch đáy ${Math.round(kq.day)}px`);
+      ghi(`pop: thanh đáy @${rong}px — 3 tab đủ to để chạm (≥44×64)`, kq.so === 3 && !kq.nho, `${kq.nho}/${kq.so} tab nhỏ`);
+      ghi(`pop: thanh đáy @${rong}px — không che cuối trang`, kq.dem >= kq.cao,
+          `đệm đáy ${kq.dem}px < thanh ${Math.round(kq.cao)}px`);
+    } else {
+      ghi(`pop: thanh đáy @${rong}px — máy tính để thanh ở trên`, !kq.fixed, "nav đang fixed");
+      // tooltip (::after) của nút ⓘ sát mép phải từng đẩy trang rộng 1402px — phần
+      // tử giả không nằm trong querySelectorAll nên phải đo scrollWidth cả trang
+      const sw = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ghi(`pop: trang chủ @${rong}px — không tràn ngang`, sw <= 1, `thừa ${sw}px`);
+    }
+    // ---- Task 2.3: khối "việc hôm nay" thấy ngay, không phải cuộn ----
+    // Kho giả trả rỗng nên vòng tròn bị ẩn; vẽ nó bằng chính hàm của trang với số
+    // mẫu (24 từ, đã làm 10, 3 mục) + chuỗi 7 ngày, rồi đo.
+    if (dt) {
+      const k = await p.evaluate(() => {
+        _homeAct = Object.assign({}, _homeAct, { streak: 7, duDuLieu: true, ngayChuoi: [], ngayRanh: new Set(), byDay: {} });
+        veDauTrangChu(); veMucTieu({ need: 24, doneW: 10, soMuc: 3 });
+        const day = document.querySelector(".topbar nav").getBoundingClientRect().top;
+        const r = id => document.getElementById(id).getBoundingClientRect();
+        const b = document.getElementById("bay-ngay");
+        return { khoi: r("khoi-hom-nay").bottom, cta: r("cta-main").bottom, ctaCao: r("cta-main").height, day,
+                 tran: b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth + 1 };
+      });
+      ghi(`pop: trang chủ @${rong}px — khối hôm nay + nút thấy ngay, không bị thanh đáy che`,
+          k.khoi <= k.day && k.cta <= k.day && k.ctaCao >= 44,
+          `khối đáy ${Math.round(k.khoi)} · nút đáy ${Math.round(k.cta)} (cao ${Math.round(k.ctaCao)}) · thanh đáy bắt đầu ${Math.round(k.day)}`);
+      ghi(`pop: trang chủ @${rong}px — dải 7 ngày không tràn ngang`, !k.tran, "tràn");
+      // ---- Task 2.4: thẻ bộ với tên dài + nhãn dài (Review Focus 1) ----
+      const t = await p.evaluate(() => {
+        const s = { id: "x", title: "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu",
+                    _deadline: addDaysStr(-12), _via: "personal" };
+        const st = { total: 30, mastered: 0, learned: 9, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 21 };
+        const bo = document.createElement("div");
+        bo.className = "grid cols2"; bo.innerHTML = theBoHtml(s, st, todayStr());
+        document.getElementById("sets-list").appendChild(bo);
+        const the = bo.querySelector(".set-card"), r = the.getBoundingClientRect(), loi = [];
+        the.querySelectorAll("*").forEach(el => {
+          const e = el.getBoundingClientRect();
+          if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) loi.push((el.className.baseVal ?? el.className) + " tràn khung");
+        });
+        const acts = the.querySelector(".sc-acts").getBoundingClientRect();
+        the.querySelectorAll(".badge").forEach(b => { if (b.getBoundingClientRect().bottom > acts.top + 1) loi.push("nhãn đè nút"); });
+        the.querySelectorAll(".sc-acts button").forEach(b => { if (b.getBoundingClientRect().height < 44) loi.push("nút thấp " + Math.round(b.getBoundingClientRect().height)); });
+        if (!/Trễ hạn/.test(the.textContent)) loi.push("thiếu nhãn trễ hạn");
+        bo.remove();
+        return [...new Set(loi)].slice(0, 4);
+      });
+      ghi(`pop: thẻ bộ @${rong}px — tên dài + nhãn dài không tràn, nhãn không đè nút, nút ≥ 44px`, !t.length, t.join(" · "));
+    }
+    await ctx.close();
+  }
+
 
   // ============================================================
   // HÀNG "CHỮ + NÚT" PHẢI XUỐNG DÒNG THEO KHUNG, KHÔNG THEO CỬA SỔ

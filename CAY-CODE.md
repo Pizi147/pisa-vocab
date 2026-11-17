@@ -91,11 +91,15 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 ### Nhánh 1 — EM VÀO HỌC  (`vocab-app/hoc-sinh.html`)
 
 Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id="view-…">`.
-Đổi màn bằng `showView(...)`.
+Đổi màn bằng `switchView(...)` (vào `session`/`flashcard` thì bật `body.dang-lam-bai` — ẩn thanh đáy).
+
+**Khung (Pop sticker 11/2026):** `<body class="trang-hs">`; `.topbar nav` (3 tab) dính ĐÁY màn hình khi < 768px, nằm trên khi rộng hơn; menu tài khoản `<details id="tai-khoan">` chứa `#whoami` · Đổi mật khẩu · `#theme-btn` · Đăng xuất.
 
 | Màn | Em thấy gì | Khối |
 |---|---|---|
-| Trang chủ | ba mục ôn hôm nay, các bộ được giao, vòng tròn mục tiêu | `view-home` |
+| Trang chủ | lời chào + chip chuỗi, khối vàng "việc hôm nay" (vòng tròn + nút đen), dải 7 ngày, các bộ được giao | `view-home` |
+
+**Trang chủ (Pop sticker 11/2026):** `#khoi-hom-nay` chứa `#goal-card` (vẽ bằng `veMucTieu({ need, doneW, soMuc })`) và `#cta-main` (vẽ trong `renderReviewBuckets`). `veDauTrangChu()` vẽ chip `#chip-chuoi` (chuỗi `null` → "—") và dải `#bay-ngay` từ `_homeAct` qua `phanLoaiBayNgay(act, homNay)` (`engine3.js`) — tô theo `act.ngayChuoi` (đúng tập ngày `getStudentActivity` dùng đếm chuỗi), KHÔNG theo `byDay`. Máy tính ≥ 1024px: `.home-luoi` hai cột. Thẻ bộ: `theBoHtml(s, st, today)` (tên → nhãn → thanh `.sc-bar` "đã học/tổng", chỉ 100% mới xanh → dòng `.sc-stat` → `.sc-acts`).
 | Tiến độ của tôi | biểu đồ 14 ngày, số từ đã thuộc, danh sách từ yếu | `view-progress` |
 | Một bộ từ | danh sách từ trong bộ, nút vào bài | `view-set` |
 | Chọn dạng bài | 7 dạng bài để em tự chọn | `view-modes` |
@@ -328,7 +332,7 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
-`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng).
+`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`).
 
 **CSS (`css/style.css`)** — biến màu ở đầu file, sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn

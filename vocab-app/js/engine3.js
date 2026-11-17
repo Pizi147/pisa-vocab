@@ -5364,7 +5364,30 @@ async function _getStudentActivityThat(studentId, nDays) {
            bestStreak: duDuLieu ? best : null,
            duDuLieu, todayCount,
            todayWords: todayWords.size, todayWordIds: [...todayWords],
-           byDay, ngayRanh, week: { total: t7, correct: c7 } };
+           byDay, ngayRanh, week: { total: t7, correct: c7 },
+           // Đúng tập ngày vừa dùng đếm chuỗi (đã qua lọc ngayHocThucSu) — dải 7 ngày
+           // ở trang chủ tô theo nó, KHÔNG theo byDay, để dải và chip chuỗi không
+           // bao giờ nói ngược nhau (spec Pop sticker §5 Trang chủ, mục 3).
+           ngayChuoi: [...days] };
+}
+
+// Dải 7 ngày ở trang chủ: 7 ô cũ → mới, ô cuối là hôm nay (homNay "YYYY-MM-DD",
+// giờ Việt Nam). loai:
+//   "hoc"      ngày được tính vào chuỗi (có học / xong flow)
+//   "ranh"     ngày rảnh được tính (web không giao việc gì, em cũng không làm câu nào)
+//   "nay"      hôm nay, CHƯA được tính — vẫn còn kịp
+//   "bo"       ngày không được tính
+//   "chua-doc" đọc hụt dữ liệu — ⚠️ null ≠ 0: KHÔNG được vẽ thành ngày bỏ
+function phanLoaiBayNgay(act, homNay) {
+  const chuoi = new Set(act.ngayChuoi || []), ranh = act.ngayRanh || new Set(), byDay = act.byDay || {};
+  const moc = Date.parse(homNay + "T00:00:00+07:00");
+  return Array.from({ length: 7 }, (_, i) => {
+    const ngay = ngayVN(new Date(moc - (6 - i) * 864e5)), laNay = ngay === homNay;
+    const loai = act.duDuLieu === false ? "chua-doc"
+      : chuoi.has(ngay) ? (ranh.has(ngay) && !byDay[ngay] ? "ranh" : "hoc")
+      : laNay ? "nay" : "bo";
+    return { ngay, loai, homNay: laNay };
+  });
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
