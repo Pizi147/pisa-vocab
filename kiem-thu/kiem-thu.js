@@ -16803,6 +16803,16 @@ HARD.unref && HARD.unref();
     don();
   }
 
+  // ===== GIAO DIỆN POP STICKER =====
+  // Phép thử của kế hoạch docs/superpowers/plans/2026-11-17-giao-dien-pop-sticker.md
+  check("pop: chế độ màu — đã lưu thì theo lưu, chưa lưu thì theo máy", () => {
+    const f = S.win.chonCheDoMau;
+    if (typeof f !== "function") return "thiếu chonCheDoMau";
+    const ca = [[null,true,"dark"],[null,false,"light"],["light",true,"light"],["dark",false,"dark"]];
+    const sai = ca.filter(([l,m,k]) => f(l,m) !== k);
+    return sai.length ? "sai: " + JSON.stringify(sai) : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

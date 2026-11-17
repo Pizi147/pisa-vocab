@@ -1008,6 +1008,37 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await pS.close(); await ctxS.close();
   }
 
+  // ============================================================
+  // POP STICKER — CHẾ ĐỘ MÀU THEO ĐIỆN THOẠI (kế hoạch 17/11/2026, Task 1.2)
+  // ============================================================
+  // Em chưa từng bấm nút đổi màu thì web theo cài đặt máy. Đo ở 360px vì đây là
+  // cỡ dễ vỡ nhất, và đổi chế độ không được làm thứ gì thò khỏi mép phải.
+  for (const [cs, mongToi] of [["dark", true], ["light", false]]) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 },
+      isMobile: true, hasTouch: true, colorScheme: cs });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    const kq = await p.evaluate(() => {
+      const w = document.documentElement.clientWidth, ra = [];
+      document.querySelectorAll("body *").forEach(el => {
+        const s = getComputedStyle(el);
+        if (s.display === "none" || s.visibility === "hidden" || s.position === "fixed") return;
+        const r = el.getBoundingClientRect();
+        if (r.width && r.height && r.right > w + 1) ra.push(el.tagName.toLowerCase() + (el.id ? "#" + el.id : ""));
+      });
+      return { toi: !document.documentElement.classList.contains("light"), thoRa: [...new Set(ra)].slice(0, 5) };
+    });
+    ghi(`pop: máy ${mongToi ? "tối → web tối" : "sáng → web sáng"}`, kq.toi === mongToi,
+        kq.toi === mongToi ? "" : `web đang ${kq.toi ? "tối" : "sáng"}`);
+    ghi(`pop: máy ${mongToi ? "tối" : "sáng"} @360px — không phần tử nào thò khỏi mép phải`,
+        kq.thoRa.length === 0, kq.thoRa.join(" · "));
+    await ctx.close();
+  }
+
 
   // ============================================================
   // HÀNG "CHỮ + NÚT" PHẢI XUỐNG DÒNG THEO KHUNG, KHÔNG THEO CỬA SỔ

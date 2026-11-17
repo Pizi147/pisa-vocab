@@ -153,16 +153,39 @@ function requireAdmin() {
 
 // ---------- Chủ đề sáng / tối ----------
 // Áp dụng NGAY khi file được nạp để tránh chớp màu khi tải trang.
+// Cơ chế lớp: :root = tối, html.light = sáng.
+// ⚠️ Luật PG chốt 17/11/2026: em ĐÃ từng bấm nút đổi (vocab_theme = "light"/"dark")
+// thì giữ đúng lựa chọn đó; CHƯA từng chọn thì theo cài đặt máy.
+function chonCheDoMau(daLuu, mayToi) {
+  if (daLuu === "light" || daLuu === "dark") return daLuu;
+  return mayToi ? "dark" : "light";
+}
 (function applySavedTheme() {
-  try {
-    if (localStorage.getItem("vocab_theme") === "light") document.documentElement.classList.add("light");
-  } catch {}
+  let daLuu = null;
+  try { daLuu = localStorage.getItem("vocab_theme"); } catch {}
+  // jsdom và trình duyệt rất cũ không có matchMedia → coi là máy sáng, không ném lỗi
+  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const ap = () => document.documentElement.classList.toggle("light",
+    chonCheDoMau(daLuu, !!(mq && mq.matches)) === "light");
+  ap();
+  // Chưa chọn thì đổi theo máy ngay khi máy đổi (vd điện thoại tự tối lúc 18h).
+  // Bấm nút rồi thì toggleTheme ghi vocab_theme và lựa chọn đó thắng.
+  if (mq && mq.addEventListener) mq.addEventListener("change", () => {
+    try { daLuu = localStorage.getItem("vocab_theme"); } catch {}
+    ap(); capNhatNutMau();
+  });
 })();
 function toggleTheme() {
   const light = document.documentElement.classList.toggle("light");
   try { localStorage.setItem("vocab_theme", light ? "light" : "dark"); } catch {}
+  capNhatNutMau();
+}
+function capNhatNutMau() {
   const b = document.getElementById("theme-btn");
-  if (b) { b.textContent = light ? "🌙" : "☀️"; b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng"; }
+  if (!b) return;
+  const light = document.documentElement.classList.contains("light");
+  b.textContent = light ? "🌙" : "☀️";
+  b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng";
 }
 // Tự chèn nút chuyển chủ đề vào thanh trên cùng của mọi trang có .topbar
 function mountThemeButton() {
@@ -171,14 +194,12 @@ function mountThemeButton() {
   // bọc là nó thành cái nút lẻ rớt xuống dòng dưới, đúng thứ vừa phải chữa.
   const bar = document.querySelector(".topbar .tb-phai") || document.querySelector(".topbar");
   if (!bar || document.getElementById("theme-btn")) return;
-  const light = document.documentElement.classList.contains("light");
   const b = document.createElement("button");
   b.id = "theme-btn"; b.className = "btn-ghost btn-sm";
   b.style.cssText = "padding:7px 11px;margin:0";
-  b.textContent = light ? "🌙" : "☀️";
-  b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng";
   b.onclick = toggleTheme;
   bar.appendChild(b);
+  capNhatNutMau();
 }
 document.addEventListener("DOMContentLoaded", mountThemeButton);
 
