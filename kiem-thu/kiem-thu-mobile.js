@@ -694,6 +694,60 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         (bk.w.some(x => x < 90) ? `bề ngang chỉ ${bk.w.join(" / ")}px — bị bóp mất chữ` : "")
         + (bk.tran ? " · trang tràn ngang" : ""));
 
+    // ---- Pop sticker 11/2026 (Phase 6): hàng nhóm bộ từ ở tab Bộ từ ----
+    // Tên nhóm + badge + 3 nút biểu tượng là MỘT hàng flex; ở 360px cụm nút thò khỏi
+    // mép phải khiến cả trang kéo ngang (chụp ảnh 06/2026 mới thấy, jsdom không đo được).
+    const fd = await page.evaluate(() => {
+      const o = document.createElement("div");
+      o.innerHTML = `
+        <details class="card" style="padding:14px 20px" data-folder-wrap="g1" open>
+          <summary style="cursor:pointer;display:flex;align-items:center;gap:10px">
+            <span class="draghandle">⠿</span>
+            <input type="checkbox" title="Chọn cả nhóm">
+            <b>CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường</b> <span class="badge">12 bộ</span>
+            <span style="margin-left:auto;display:flex;gap:6px">
+              <button class="btn-icon btn-sm" aria-label="a">${icon("home")}</button>
+              <button class="btn-icon btn-sm" aria-label="b">${icon("pencil")}</button>
+              <button class="btn-icon btn-sm" aria-label="c">${icon("trash")}</button></span>
+          </summary></details>`;
+      (document.querySelector(".container") || document.body).appendChild(o);
+      const w = document.documentElement.clientWidth;
+      const nut = [...o.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+      const thoMep = nut.some(r => r.right > w + 1);
+      const thap = nut.some(r => r.height < 24 || r.width < 24);
+      const tran = document.documentElement.scrollWidth > w + 1;
+      o.remove();
+      return { thoMep, thap, tran };
+    });
+    ghi(`pop: quản trị — hàng nhóm bộ từ không tràn ở ${rong}px, nút không thấp hơn 24px`,
+        !fd.thoMep && !fd.thap && !fd.tran,
+        (fd.thoMep ? "cụm nút thò khỏi mép phải · " : "") + (fd.thap ? "nút nhỏ hơn 24px · " : "") + (fd.tran ? "trang tràn ngang" : ""));
+
+    // ---- Pop sticker 11/2026 (Phase 6): bảng học sinh trong lớp ----
+    // Sáu cột bị ép vào ~330px: tên học sinh rớt thành MỖI TỪ MỘT DÒNG, đầu cột gãy chữ.
+    // Nay bảng rộng tối thiểu và cuộn ngang TRONG khung; trang không được tràn.
+    const hs = await page.evaluate(() => {
+      const o = document.createElement("div");
+      o.innerHTML = `
+        <div class="card" data-class-wrap="c1"><div class="tablewrap"><table>
+          <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
+          <tbody><tr><td><b>Nguyễn Thị Thuỳ Trang</b><div class="muted">trang01</div></td>
+            <td><span class="muted">(ẩn)</span></td><td><select style="max-width:75px"><option>5.5</option></select></td>
+            <td><b>2/13</b> từ đã thuộc</td><td><b>16</b> câu · <span class="badge green">75%</span></td>
+            <td><button class="btn-sm btn-ghost">Tiến độ</button></td></tr></tbody></table></div></div>`;
+      (document.querySelector(".container") || document.body).appendChild(o);
+      const w = document.documentElement.clientWidth;
+      const ten = o.querySelector("td b").getBoundingClientRect();
+      const khung = o.querySelector(".tablewrap");
+      const tran = document.documentElement.scrollWidth > w + 1;
+      const cuonDuoc = khung.scrollWidth > khung.clientWidth;
+      o.remove();
+      return { cao: Math.round(ten.height), rong: Math.round(ten.width), tran, cuonDuoc };
+    });
+    ghi(`pop: quản trị — bảng học sinh trong lớp không tràn ở ${rong}px, tên không bị bẻ từng chữ`,
+        hs.rong >= 120 && hs.cao <= 50 && !hs.tran && hs.cuonDuoc,
+        `tên rộng ${hs.rong}px cao ${hs.cao}px` + (hs.tran ? " · trang tràn ngang" : "") + (hs.cuonDuoc ? "" : " · bảng không cuộn được trong khung"));
+
     // ---- Bảng "từ quá hạn quá 3 ngày" (panel trượt) ----
     // Dựng thẳng markup TRONG panel rồi ĐO, vì Supabase giả trả rỗng nên không có
     // dữ liệu thật. Thứ hay vỡ ở đây là CSS: bảng lồng ba tầng (em → bộ → từ) nằm

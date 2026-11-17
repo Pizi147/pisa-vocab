@@ -43,11 +43,19 @@ const MAN = [
   ["ket-qua", "hoc-sinh.html", "phienGia('chon').then(() => { curSession.current_index = 9; return renderDone(); })"],
   ["flashcard-truoc", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning'))"],
   ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
-  ["quan-tri", "admin.html", null]
+  ["quan-tri", "admin.html", null],
+  // Quản trị (Phase 6): chuyển tab bằng showTab có sẵn trong admin.html
+  ["quan-tri-lop", "admin.html", "showTab('classes')"],
+  ["quan-tri-bo", "admin.html", "showTab('sets')"],
+  ["quan-tri-kho", "admin.html", "showTab('bank')"],
+  ["quan-tri-tien-do", "admin.html", "showTab('progress')"],
+  ["quan-tri-cai-dat", "admin.html", "showTab('settings')"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
-const MAY = [["m390", 390, 844, true], ["d1366", 1366, 860, false]];
+const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["d1366", 1366, 860, false]];
+// m360 chỉ cho các màn quản trị (Phase 6); học sinh đã có m390.
+const CO_M360 = ten => ten.startsWith("quan-tri");
 const CHE_DO = [["sang", "light"], ["toi", "dark"]];
 
 // Chạy TRONG trình duyệt trước mọi script của trang.
@@ -201,8 +209,9 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   const exe = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
   const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
   fs.mkdirSync(OUT, { recursive: true });
-  let loi = 0;
+  let loi = 0, nAnh = 0;
   for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN_CHUP) {
+    if (may === "m360" && !CO_M360(ten)) continue;
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1,
       isMobile: dt, hasTouch: dt, colorScheme: theme });
     await ctx.addInitScript(GIA(theme));
@@ -213,11 +222,26 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     await p.goto(goc + trang, { waitUntil: "load" }).catch(e => errs.push(String(e)));
     await p.waitForTimeout(1200);
     if (js) { await p.evaluate(js).catch(e => errs.push(String(e))); await p.waitForTimeout(1200); }
-    const file = `${may}-${cd}-${ten}.png`;
+    // Quản trị trên điện thoại: đo tràn ngang + nút thấp < 24px (Phase 6) — in ra để sửa tay
+    if (dt && ten.startsWith("quan-tri") && cd === "sang") {
+      const d = await p.evaluate(W => {
+        const ten = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : "");
+        const thay = e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+          return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !e.closest("[hidden],.hidden,details:not([open]) > :not(summary)"); };
+        const tran = [...document.querySelectorAll("body *")].filter(e => thay(e) && e.getBoundingClientRect().right > W + 1 && !e.closest(".nav-sub, .tip, [data-tip]::after"))
+          .filter(e => { let a = e.parentElement; while (a && a !== document.body) { const o = getComputedStyle(a).overflowX; if (o === "auto" || o === "scroll" || o === "hidden") return false; a = a.parentElement; } return true; })
+          .slice(0, 6).map(e => ten(e) + " r=" + Math.round(e.getBoundingClientRect().right));
+        const thap = [...document.querySelectorAll("button, input:not([type=checkbox]):not([type=radio]), select, summary, .btn-icon")].filter(e => thay(e) && e.getBoundingClientRect().height < 24)
+          .slice(0, 6).map(e => ten(e) + " h=" + Math.round(e.getBoundingClientRect().height));
+        return { ngang: document.documentElement.scrollWidth - W, tran, thap };
+      }, w).catch(e => ({ loi: String(e) }));
+      if (d.loi || d.ngang > 0 || d.tran.length || d.thap.length) console.log("  ⚠", may, ten, JSON.stringify(d));
+    }
+    const file = `${may}-${cd}-${ten}.png`; nAnh++;
     await p.screenshot({ path: path.join(OUT, file), fullPage: true });
     if (errs.length) { loi++; console.log("  ✗", file, errs.slice(0, 2).join(" | ")); }
     await ctx.close();
   }
   await browser.close(); server.close();
-  console.log(`Đã chụp ${MAY.length * CHE_DO.length * MAN_CHUP.length} ảnh vào ${OUT}` + (loi ? ` · ${loi} màn có lỗi JS` : ""));
+  console.log(`Đã chụp ${nAnh} ảnh vào ${OUT}` + (loi ? ` · ${loi} màn có lỗi JS` : ""));
 })();
