@@ -222,6 +222,21 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     await p.goto(goc + trang, { waitUntil: "load" }).catch(e => errs.push(String(e)));
     await p.waitForTimeout(1200);
     if (js) { await p.evaluate(js).catch(e => errs.push(String(e))); await p.waitForTimeout(1200); }
+    // Quản trị trên điện thoại: đo tràn ngang + nút thấp < 24px (Phase 6) — in ra để sửa tay
+    if (dt && ten.startsWith("quan-tri") && cd === "sang") {
+      const d = await p.evaluate(W => {
+        const ten = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : "");
+        const thay = e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+          return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !e.closest("[hidden],.hidden,details:not([open]) > :not(summary)"); };
+        const tran = [...document.querySelectorAll("body *")].filter(e => thay(e) && e.getBoundingClientRect().right > W + 1 && !e.closest(".nav-sub, .tip, [data-tip]::after"))
+          .filter(e => { let a = e.parentElement; while (a && a !== document.body) { const o = getComputedStyle(a).overflowX; if (o === "auto" || o === "scroll" || o === "hidden") return false; a = a.parentElement; } return true; })
+          .slice(0, 6).map(e => ten(e) + " r=" + Math.round(e.getBoundingClientRect().right));
+        const thap = [...document.querySelectorAll("button, input:not([type=checkbox]):not([type=radio]), select, summary, .btn-icon")].filter(e => thay(e) && e.getBoundingClientRect().height < 24)
+          .slice(0, 6).map(e => ten(e) + " h=" + Math.round(e.getBoundingClientRect().height));
+        return { ngang: document.documentElement.scrollWidth - W, tran, thap };
+      }, w).catch(e => ({ loi: String(e) }));
+      if (d.loi || d.ngang > 0 || d.tran.length || d.thap.length) console.log("  ⚠", may, ten, JSON.stringify(d));
+    }
     const file = `${may}-${cd}-${ten}.png`; nAnh++;
     await p.screenshot({ path: path.join(OUT, file), fullPage: true });
     if (errs.length) { loi++; console.log("  ✗", file, errs.slice(0, 2).join(" | ")); }

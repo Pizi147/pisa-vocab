@@ -3386,3 +3386,18 @@ body:not(.trang-hs) .act-pills { border: 2px solid var(--border); }
 body:not(.trang-hs) .act-pills button.active { background: var(--sun); color: var(--on-sun); box-shadow: none; }
 /* dòng link / chip gợi ý: là dòng, không bóng khi rê chuột */
 body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shadow: none; }
+
+/* --- Quản trị trên điện thoại (Phase 6, Task 6.2) --- */
+/* Hàng nhóm bộ từ: tên + số bộ + 3 nút là một hàng flex KHÔNG xuống dòng → ở 360px
+   cụm nút thò khỏi mép phải (trang kéo ngang được). Cho phép xuống dòng; cụm nút
+   (margin-left:auto) rớt xuống dòng dưới, vẫn nằm bên phải. */
+[data-folder-wrap] > summary { flex-wrap: wrap; row-gap: var(--s-2); }
+[data-folder-wrap] > summary > b { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  /* Bảng học sinh trong lớp: 6 cột bị ép vào 330px nên tên rớt thành MỖI TỪ MỘT
+     DÒNG và đầu cột gãy chữ. Cho bảng rộng tối thiểu + cuộn ngang trong khung
+     (không mờ mép — đây là bảng), cột tên giữ đủ rộng để đọc. */
+  [data-class-wrap] .tablewrap > table { min-width: 680px; }
+  [data-class-wrap] .tablewrap th, [data-class-wrap] .tablewrap td { white-space: nowrap; }
+  [data-class-wrap] .tablewrap td:first-child { white-space: normal; min-width: 170px; }
+}
