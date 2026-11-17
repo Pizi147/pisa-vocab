@@ -1166,7 +1166,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           // hai nút bằng nhau, cùng hàng (luật PG "đúng hàng lối")
           const n = [...r.querySelectorAll(".w-nut > button")].map(x => x.getBoundingClientRect());
           if (n.length === 2 && (Math.abs(n[0].width - n[1].width) > 1 || Math.abs(n[0].top - n[1].top) > 1)) loi.push("hai nút lệch");
-          n.forEach(x => { if (x.height < 40) loi.push("nút thấp " + Math.round(x.height)); });
+          // Pop sticker 11/2026: sàn 36px (không phải 40) — dòng từ điện thoại phải gọn ≤ 170px;
+          // vẫn trên sàn 34px chung của dự án ("khối nút/lưới dạng bài không vỡ").
+          n.forEach(x => { if (x.height < 36) loi.push("nút thấp " + Math.round(x.height)); });
           r.querySelectorAll(".w-nut > button").forEach(x => { if (x.scrollWidth > x.clientWidth + 1) loi.push("chữ nút bị cắt: " + x.textContent.trim()); });
           r.querySelectorAll("*").forEach(el => { const e = el.getBoundingClientRect(); if (e.width && e.right > w + 1) loi.push((el.className.baseVal ?? el.className) + " tràn"); });
         });
@@ -1179,6 +1181,37 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)].slice(0, 4);
       });
       ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật`, !dt2.length, dt2.join(" · "));
+      // ---- Dòng từ GỌN trên điện thoại: một dòng mẫu đủ thông tin ≤ 170px ----
+      // Bộ 29 từ mà mỗi từ ~250px là cuộn 7 màn hình. Dòng mẫu có ĐỦ: từ + loa +
+      // phiên âm, ô bậc, nhãn lịch ôn + nhãn trạng thái, nghĩa, câu ví dụ, thanh %
+      // + lịch ôn, hai nút. Nhãn trạng thái nằm một hàng ngang bên trái; góc phải chỉ
+      // còn ô bậc.
+      if (rong === 390) {
+        const cao = await p.evaluate(async () => {
+          switchView("set");
+          const cfg = await loadConfig();
+          const w = { id: "m", term: "sustainable", phonetic: "/səˈsteɪnəbl/", _fodResults: [false, true], _mark: null,
+            _srs: { stage: 2, next_review_date: addDaysStr(3), interval_days: 3 },
+            word_senses: [{ part_of_speech: "adj", definition: "bền vững", example_sentence: "The sustainable matters.", word_synonyms: [] }] };
+          const khung = document.getElementById("set-words");
+          khung.innerHTML = dongTuHtml(w, { cfg, oTrongBaiOn: new Set(["m"]), oXepHang: new Set() });
+          const r = khung.querySelector(".word-row"), loi = [];
+          const h = Math.round(r.getBoundingClientRect().height);
+          const bac = r.querySelector(".w-bac").getBoundingClientRect(), st = r.querySelector(".w-state").getBoundingClientRect();
+          const term = r.querySelector(".term").getBoundingClientRect(), ph = r.querySelector(".ph").getBoundingClientRect();
+          if (st.left > term.left + 1) loi.push("nhãn trạng thái không nằm bên trái");
+          const nhan = [...r.querySelectorAll(".w-state .badge")].map(b => b.getBoundingClientRect());
+          if (nhan.length >= 2 && Math.abs(nhan[0].top - nhan[1].top) > 2) loi.push("nhãn trạng thái xếp dọc");
+          if (st.top < bac.bottom - 1 && st.right > bac.left) loi.push("nhãn đè cột ô bậc");
+          if (ph.top > term.bottom - 2) loi.push("phiên âm rơi xuống dòng dù vừa");
+          // khi đỏ: in chiều cao từng phần để biết cắt chỗ nào
+          const phan = [".w-head", ".w-state", ".w-body", ".w-meta", ".w-nut"].map(s => s + " " + Math.round(r.querySelector(s).getBoundingClientRect().height)).join(" ");
+          khung.innerHTML = ""; switchView("home");
+          return { h, loi, phan };
+        });
+        ghi(`pop: dòng từ @390px — một từ đầy đủ ≤ 170px, nhãn một hàng bên trái`, cao.h <= 170 && !cao.loi.length,
+            `cao ${cao.h}px (${cao.phan}) ` + cao.loi.join(" · "));
+      }
       // ---- Task 3.3: lưới dạng bài — MỘT cột < 768px, HAI cột từ 768px; thẻ khoá không bóng ----
       const mg = await p.evaluate(() => {
         switchView("modes");
