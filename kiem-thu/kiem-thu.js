@@ -1571,7 +1571,8 @@ HARD.unref && HARD.unref();
     const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
     const fn = src.slice(src.indexOf("function renderDupPanel"), src.indexOf("async function dupDelete"));
     // trong panel chỉ được gọi "Bộ đang mở", không in tên bộ hiện tại ra
-    return /📍 Bộ đang mở/.test(fn) ? true : "thiếu nhãn 'Bộ đang mở'";
+    // Pop sticker 11/2026: nhãn nay đi kèm biểu tượng SVG pin thay vì emoji 📍 — luật (chỉ nhãn, không tên bộ) giữ nguyên.
+    return /icon\("pin"\)\} Bộ đang mở/.test(fn) ? true : "thiếu nhãn 'Bộ đang mở'";
   });
   check("rà trùng: xoá được từ ở CẢ bộ đang mở lẫn bộ khác", () => {
     // bung hết các dòng từ ra rồi mới đếm nút
@@ -8894,7 +8895,7 @@ HARD.unref && HARD.unref();
     // PG 20/08/2026: phần này chiếm gần nửa màn hình. Rút gọn thì dễ tiện tay xoá
     // luôn một chỉ dẫn — nhất là dòng ">" (câu luyện tập), thứ khó đoán nhất.
     const t = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
-    const i = t.indexOf("📥 Nhập hàng loạt");
+    const i = t.indexOf("Nhập hàng loạt</b>"); // Pop sticker 11/2026: emoji 📥 → biểu tượng SVG
     if (i < 0) return "không tìm thấy ô Nhập hàng loạt";
     const doan = t.slice(i, t.indexOf('id="bulk-input"', i));
     if (/<div class="card"/.test(doan))
@@ -15452,8 +15453,9 @@ HARD.unref && HARD.unref();
     if (/folder-2cot/.test(src)) return "lại chia 2 cột — dòng bộ sẽ tràn/đè chữ";
     if (/grid-template-columns:\s*1fr 1fr/.test(A.css.match(/\.khu-folder[\s\S]{0,200}/)?.[0] || ""))
       return "khu folder bị ép thành lưới 2 cột";
-    if (!/khu\("🏫 Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
-    if (!/khu\("📚 Kho chung"/.test(src)) return "thiếu khu Kho chung";
+    // Pop sticker 11/2026: tiêu đề khu nay mở bằng biểu tượng SVG (icon("home") / icon("book")) thay emoji 🏫 📚.
+    if (!/khu\(icon\("home"\) \+ " Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
+    if (!/khu\(icon\("book"\) \+ " Kho chung"/.test(src)) return "thiếu khu Kho chung";
     return /\.khu-dau/.test(A.css) ? true : "thiếu CSS tiêu đề khu";
   });
   check("folder: đổi loại tay được, báo rõ khi chưa chạy SQL", () => {
@@ -17363,6 +17365,18 @@ HARD.unref && HARD.unref();
       const e = body.replace(/<!--[\s\S]*?-->/g, "").match(/\p{Extended_Pictographic}/u);
       if (e) loi.push(`${f}: còn emoji ${e[0]}`);
     }
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- Task 6.1: quản trị ---
+  check("pop: thanh menu quản trị không dùng emoji làm biểu tượng tab/nút/tiêu đề", () => {
+    const d = A.win.document, loi = [];
+    const emo = el => (el.textContent.match(/\p{Extended_Pictographic}/u) || [])[0];
+    d.querySelectorAll(".topbar nav a, .nav-cha, .bell-btn, .topbar .btn-icon, .o-mo-banglenh, h1, .section-title h2").forEach(el => {
+      if (emo(el)) loi.push(`"${el.textContent.trim().slice(0, 18)}" còn ${emo(el)}`);
+    });
+    d.querySelectorAll(".topbar nav .nav-ico").forEach(el => { if (!el.querySelector("svg")) loi.push("tab thiếu biểu tượng SVG: " + el.parentNode.textContent.trim().slice(0, 14)); });
+    if (d.querySelector("[data-ic]")) loi.push("còn <span data-ic> chưa thay bằng SVG");
     return loi.length ? loi.join(" · ") : true;
   });
 

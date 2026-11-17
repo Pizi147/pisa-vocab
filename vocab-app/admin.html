@@ -15,7 +15,7 @@
 </head>
 <body>
   <div class="topbar">
-    <span class="brand">🧑‍🏫 PISA <span class="brand-accent">Vocab</span> <span class="brand-sub">Quản trị</span></span>
+    <span class="brand"><span data-ic="book"></span> PISA <span class="brand-accent">Vocab</span> <span class="brand-sub">Quản trị</span></span>
     <!-- 4 tab chính. "Nội dung" gộp Bộ từ + Kho câu hỏi (hai thứ luôn đi cùng
          nhau: soạn từ xong là soạn câu). Cài đặt chuyển thành nút ⚙️ ở góc phải
          vì mỗi tháng chỉ mở vài lần. Rê chuột vào tab có nhánh con thì hiện
@@ -29,20 +29,20 @@
          đồ, 📚 với ✏️ đều là nội dung) — chính chữ mới nói ra tab nào là tab nào,
          nên trên điện thoại bỏ biểu tượng là bỏ đúng phần gây rối mà không mất nghĩa. -->
     <nav>
-      <a href="#" data-tab="overview" class="active"><span class="nav-ico">📊</span>Tổng quan</a>
-      <a href="#" data-tab="classes"><span class="nav-ico">👥</span><span class="nav-dai">Lớp &amp; Học sinh</span><span class="nav-ngan">Lớp &amp; HS</span></a>
+      <a href="#" data-tab="overview" class="active"><span class="nav-ico"><span data-ic="chart"></span></span>Tổng quan</a>
+      <a href="#" data-tab="classes"><span class="nav-ico"><span data-ic="users"></span></span><span class="nav-dai">Lớp &amp; Học sinh</span><span class="nav-ngan">Lớp &amp; HS</span></a>
       <!-- Tab cha KHÔNG có data-tab: bấm vào nó chỉ bật/tắt menu con, không nhảy
            thẳng vào Bộ từ. Nếu để data-tab thì bấm là chuyển trang ngay và menu
            chưa kịp thấy — đúng lỗi "bấm vào không hiện gì mà vào thẳng nội dung". -->
       <span class="nav-group" id="nhom-noi-dung">
         <button type="button" class="nav-cha" aria-haspopup="true" aria-expanded="false"
-                onclick="bapMenuNoiDung(event)">📚 Nội dung <span class="nav-caret">▾</span></button>
+                onclick="bapMenuNoiDung(event)"><span data-ic="book"></span> Nội dung <span class="nav-caret">▾</span></button>
         <span class="nav-sub" role="menu">
-          <a href="#" data-tab="sets" role="menuitem"><span class="nav-ico">📚</span><span class="nav-dai">Bộ từ vựng</span><span class="nav-ngan">Bộ từ</span></a>
-          <a href="#" data-tab="bank" role="menuitem"><span class="nav-ico">✏️</span><span class="nav-dai">Kho câu hỏi</span><span class="nav-ngan">Câu hỏi</span></a>
+          <a href="#" data-tab="sets" role="menuitem"><span class="nav-ico"><span data-ic="book"></span></span><span class="nav-dai">Bộ từ vựng</span><span class="nav-ngan">Bộ từ</span></a>
+          <a href="#" data-tab="bank" role="menuitem"><span class="nav-ico"><span data-ic="pencil"></span></span><span class="nav-dai">Kho câu hỏi</span><span class="nav-ngan">Câu hỏi</span></a>
         </span>
       </span>
-      <a href="#" data-tab="progress"><span class="nav-ico">📈</span>Tiến độ</a>
+      <a href="#" data-tab="progress"><span class="nav-ico"><span data-ic="chart"></span></span>Tiến độ</a>
     </nav>
     <span class="spacer"></span>
     <!-- ⚠️ MỘT BỌC CHO CẢ CỤM PHẢI. Thanh trên nay được xuống dòng (xem .topbar
@@ -51,16 +51,16 @@
     <div class="tb-phai">
     <!-- Ý5: ô này chỉ là "cửa" mở bảng lệnh — bấm hoặc ⌘K / Ctrl+K -->
     <button class="o-mo-banglenh" onclick="moBangLenh()" data-tip="Tìm mọi thứ · Ctrl K" aria-label="Tìm hoặc gõ lệnh">
-      🔎<span class="bl-chu">Tìm hoặc gõ lệnh</span>
+      <span data-ic="search"></span><span class="bl-chu">Tìm hoặc gõ lệnh</span>
       <kbd class="phim-tat">Ctrl K</kbd>
     </button>
 
     <!-- 🔔 Trung tâm thông báo -->
     <div class="bell-wrap" id="bell-wrap">
-      <button class="bell-btn" id="bell-btn" title="Việc cần xử lý" onclick="toggleBell()">🔔<span class="bell-count hidden" id="bell-count">0</span></button>
+      <button class="bell-btn" id="bell-btn" title="Việc cần xử lý" onclick="toggleBell()"><span data-ic="bell"></span><span class="bell-count hidden" id="bell-count">0</span></button>
       <div class="bell-panel hidden" id="bell-panel">
         <div class="bp-head">
-          <b>🔔 Việc cần xử lý</b>
+          <b><span data-ic="bell"></span> Việc cần xử lý</b>
           <span class="spacer" style="flex:1"></span>
           <button class="btn-sm btn-ghost" style="margin:0" onclick="markAllNotisDone()" title="Ẩn hết — chỉ hiện lại khi có việc mới">✓ Đã xử lý hết</button>
         </div>
@@ -71,7 +71,7 @@
       </div>
     </div>
 
-    <button class="btn-icon btn-sm" data-tab="settings" data-tip="Cài đặt — tham số ôn tập, mật khẩu">⚙️</button>
+    <button aria-label="Cài đặt — tham số ôn tập, mật khẩu" class="btn-icon btn-sm" data-tab="settings" data-tip="Cài đặt — tham số ôn tập, mật khẩu"><span data-ic="settings"></span></button>
     <!-- Trên điện thoại rút còn "Thoát" (xem CSS .dx-chu). Giữ aria-label vì rút
          chữ là rút luôn tên nút với trình đọc màn hình.
          ⚠️ KHÔNG DÙNG KÝ TỰ ⏻ (U+23FB) Ở ĐÂY. Đó là ký hiệu kỹ thuật, KHÔNG phải
@@ -92,7 +92,7 @@
         <h1>Tổng quan</h1>
         <span class="sub" id="ov-today"></span>
         <span class="spacer" style="flex:1"></span>
-        <button class="btn-ghost btn-sm" onclick="weeklyReport()">📋 Báo cáo tuần</button>
+        <button class="btn-ghost btn-sm" onclick="weeklyReport()"><span data-ic="clipboard"></span> Báo cáo tuần</button>
       </div>
 
       <!-- 3 việc đáng làm nhất. Chuông và Trung tâm xử lý bên dưới liệt kê ĐỦ mọi
@@ -118,7 +118,7 @@
            Nay: (1) cảnh báo gấp — tự nói rõ nên không cần tiêu đề · (2) Nhịp hôm
            nay · (3) Việc cần xử lý · (4) Lịch sử học. Hai băng giữa mới thêm tiêu
            đề; hai băng cuối vốn đã có. -->
-      <div class="section-title"><h2>📊 Nhịp hôm nay</h2><span class="line"></span>
+      <div class="section-title"><h2><span data-ic="chart"></span> Nhịp hôm nay</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem">toàn trường</span></div>
 
       <div class="tiles" id="ov-pulse">
@@ -131,12 +131,12 @@
       <div id="ov-nav"></div>
 
       <!-- 🎯 Trung tâm xử lý: xử lý được NGAY tại đây, không phải đi lòng vòng -->
-      <div class="section-title"><h2>🎯 Việc cần xử lý</h2><span class="line"></span>
+      <div class="section-title"><h2><span data-ic="target"></span> Việc cần xử lý</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem" id="ac-sum"></span></div>
       <div id="action-center"><div class="sk sk-row"></div><div class="sk sk-row"></div></div>
 
       <!-- Hoạt động toàn hệ thống -->
-      <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span>
+      <div class="section-title"><h2><span data-ic="chart"></span> Lịch sử học</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem">toàn bộ học sinh</span></div>
       <div class="card"><div id="ov-chart" class="muted">Đang tải...</div></div>
 
@@ -147,7 +147,7 @@
       <!-- CẤP 1: tổng quan theo lớp -->
       <div id="pg-view-classes">
         <div class="page-head">
-          <h1>📈 Tiến độ</h1>
+          <h1><span data-ic="chart"></span> Tiến độ</h1>
           <span class="sub">Chọn một lớp để xem chi tiết từng học sinh</span>
         </div>
         <!-- Đã bỏ nhánh riêng "Theo bộ từ". Câu hỏi "bộ nào cả lớp đuối" chỉ có
@@ -161,7 +161,7 @@
         <div class="section-title"><h2>Theo lớp</h2><span class="line"></span>
           <select id="pg-cls-sort" class="nho-loc" onchange="renderProgressClasses()" style="max-width:220px;margin:0">
             <option value="order">Thứ tự đã sắp xếp</option>
-            <option value="overdue">🚨 Nhiều từ quá hạn nhất</option>
+            <option value="overdue">Nhiều từ quá hạn nhất</option>
             <option value="quiet">Nhiều em im ắng nhất</option>
             <option value="acc">Tỷ lệ đúng thấp nhất</option>
           </select>
@@ -174,7 +174,7 @@
       <!-- Hộp chứa kết quả khi đi thẳng từ trang chi tiết bộ sang (không qua lớp).
            Ô sắp xếp để ẩn vì mặc định "bộ yếu nhất lên đầu" đã đúng ý cần xem. -->
       <div id="pg-view-sets" class="hidden">
-        <div class="page-head"><h1>📚 Bộ từ đang đuối</h1>
+        <div class="page-head"><h1><span data-ic="book"></span> Bộ từ đang đuối</h1>
           <span class="sub">Tính trên toàn bộ học sinh</span></div>
         <select id="ps-sort" class="hidden"><option value="weak" selected>weak</option></select>
         <div id="ps-list"></div>
@@ -208,7 +208,7 @@
           <span class="sub" id="pgc-sub"></span>
         </div>
         <div class="tiles" id="pgc-tiles"></div>
-        <div class="section-title"><h2>📊 Lịch sử học của lớp</h2><span class="line"></span></div>
+        <div class="section-title"><h2><span data-ic="chart"></span> Lịch sử học của lớp</h2><span class="line"></span></div>
         <div class="card"><div id="pgc-chart" class="muted">Đang tải...</div></div>
         <div class="section-title"><h2>Học sinh</h2><span class="line"></span>
           <!-- Mặc định "Im ắng lâu nhất": mở lớp ra là thấy ngay em nào cần nhắc,
@@ -227,7 +227,7 @@
              khác hẳn câu hỏi "em nào lười" ở trên. Để dạng gập vì truy vấn khá nặng:
              chỉ tính khi giáo viên thật sự mở ra xem. -->
         <details class="card pgc-sets" id="pgc-sets" ontoggle="moKhoiBoTuYeu()" style="margin-top:var(--s-5)">
-          <summary><b>📚 Bộ từ cả lớp đang đuối</b>
+          <summary><b><span data-ic="book"></span> Bộ từ cả lớp đang đuối</b>
             <span class="muted" style="font-weight:400"> — xem bộ nào quá khó, từ nào cần dạy lại</span></summary>
           <div id="pgc-sets-body" style="margin-top:var(--s-3)"></div>
         </details>
@@ -244,16 +244,16 @@
                được. Nút này dựng lại đúng màn hình em đang nhìn, bằng CHÍNH các hàm
                trang học sinh chạy, nên không có chuyện hai bên nói khác nhau. -->
           <button class="btn-ghost btn-sm" style="margin:0" onclick="xemNhuHocSinh()"
-                  data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy">👁 Xem với tư cách học sinh</button>
+                  data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy"><span data-ic="eye"></span> Xem với tư cách học sinh</button>
         </div>
         <div class="tiles" id="dt-tiles"></div>
-        <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span></div>
+        <div class="section-title"><h2><span data-ic="chart"></span> Lịch sử học</h2><span class="line"></span></div>
         <div class="card"><div id="dt-chart" class="muted">Đang tải...</div></div>
 
-        <div class="section-title"><h2>📝 Từng từ của em</h2><span class="line"></span>
+        <div class="section-title"><h2><span data-ic="pencil"></span> Từng từ của em</h2><span class="line"></span>
           <span class="muted" style="font-size:.82rem" id="dt-count-hint"></span>
           <!-- Mục 7: nút to rõ, không phải icon nhỏ -->
-          <button class="btn-sm" style="margin:0" onclick="moPanelGiaoTu()">➕ Giao thêm từ</button></div>
+          <button class="btn-sm" style="margin:0" onclick="moPanelGiaoTu()"><span data-ic="plus"></span> Giao thêm từ</button></div>
 
         <div class="card">
           <div class="toolbar">
@@ -264,19 +264,19 @@
             <div class="field" style="flex:1 1 200px"><label>Bộ từ vựng</label><select id="dt-set" onchange="renderDetail()"></select></div>
             <div class="field" style="flex:1 1 160px"><label>Trạng thái</label><select id="dt-status" class="nho-loc" onchange="renderDetail()">
               <option value="">Tất cả</option>
-              <option value="overdue">🚨 Đã quá hạn (bỏ quên)</option>
-              <option value="due">🔥 Đến hạn ôn hôm nay</option>
-              <option value="pending">🙋 Chờ duyệt "đã thuộc"</option>
+              <option value="overdue">Đã quá hạn (bỏ quên)</option>
+              <option value="due">Đến hạn ôn hôm nay</option>
+              <option value="pending">Chờ duyệt "đã thuộc"</option>
               <option value="new">Chưa học</option>
               <option value="learning">Đang học / ôn</option>
               <option value="mastered">Đã thuộc</option>
               <option value="retired">Đã tắt</option>
-              <option value="noq">⚠️ Hết / sắp hết câu</option>
+              <option value="noq">Hết / sắp hết câu</option>
             </select></div>
             <div class="field" style="flex:1 1 180px"><label>Sắp xếp</label><select id="dt-sort" onchange="renderDetail()">
               <option value="abc">Từ A → Z</option>
               <option value="mem_asc">% thuộc thấp → cao (cần chú ý)</option>
-              <option value="overdue">🚨 Quá hạn lâu nhất lên đầu</option>
+              <option value="overdue">Quá hạn lâu nhất lên đầu</option>
               <option value="mem_desc">% thuộc cao → thấp</option>
               <option value="acc_asc">Tỷ lệ đúng thấp → cao</option>
               <option value="acc_desc">Tỷ lệ đúng cao → thấp</option>
@@ -297,10 +297,10 @@
         <div class="card bulk-bar hidden" id="word-bulk-bar">
           <b>Đã chọn: <span id="sel-count">0</span> từ</b>
           <span class="spacer" style="flex:1"></span>
-          <button class="btn-sm btn-ghost" onclick="bulkAction('today')">🔥 Ôn hôm nay</button>
-          <button class="btn-sm btn-ghost" onclick="bulkSchedule()">📅 Hẹn ngày ôn</button>
-          <button class="btn-sm btn-ghost" onclick="bulkAction('retire')">🚫 Tắt từ</button>
-          <button class="btn-sm btn-ghost" onclick="bulkAction('unretire')">▶ Bật lại</button>
+          <button class="btn-sm btn-ghost" onclick="bulkAction('today')"><span data-ic="flame"></span> Ôn hôm nay</button>
+          <button class="btn-sm btn-ghost" onclick="bulkSchedule()"><span data-ic="calendar"></span> Hẹn ngày ôn</button>
+          <button class="btn-sm btn-ghost" onclick="bulkAction('retire')"><span data-ic="ban"></span> Tắt từ</button>
+          <button class="btn-sm btn-ghost" onclick="bulkAction('unretire')"><span data-ic="play"></span> Bật lại</button>
           <button class="btn-sm btn-red" onclick="bulkAction('reset')">↺ Reset tiến độ</button>
           <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" onclick="boChonHet()">✕</button>
         </div>
@@ -322,8 +322,8 @@
       <!-- Việc HIẾM (thêm lớp, thêm học sinh) không chiếm chỗ vĩnh viễn nữa:
            chuyển thành 2 nút nhỏ, bấm mới mở pop-up. -->
       <div class="page-actions">
-        <button onclick="popThemLop()">➕ Thêm lớp</button>
-        <button class="btn-ghost" onclick="popThemHocSinh()">➕ Thêm học sinh</button>
+        <button onclick="popThemLop()"><span data-ic="plus"></span> Thêm lớp</button>
+        <button class="btn-ghost" onclick="popThemHocSinh()"><span data-ic="plus"></span> Thêm học sinh</button>
       </div>
       <!-- Chọn lớp bằng chip: 4 lớp × bảng đầy đủ = phải cuộn rất nhiều.
            Nay bấm lớp nào chỉ hiện lớp đó, chip có badge cảnh báo sẵn. -->
@@ -336,19 +336,19 @@
       <div class="page-head"><h1>Bộ từ vựng</h1>
 </div>
       <div class="page-actions">
-        <button onclick="popTaoBo()">➕ Tạo bộ từ mới</button>
-        <button class="btn-ghost" onclick="popTaoNhom()">📂 Tạo nhóm mới</button>
+        <button onclick="popTaoBo()"><span data-ic="plus"></span> Tạo bộ từ mới</button>
+        <button class="btn-ghost" onclick="popTaoNhom()"><span data-ic="folder"></span> Tạo nhóm mới</button>
       </div>
       <!-- thanh thao tác hàng loạt -->
       <div class="card bulk-bar hidden" id="set-bulk-bar">
         <b>Đã chọn: <span id="set-sel-count">0</span> bộ</b>
         <span class="spacer" style="flex:1"></span>
         <select id="set-bulk-group" style="max-width:220px;margin:0"></select>
-        <button class="btn-sm btn-ghost" onclick="bulkSetGroup()">📂 Xếp vào nhóm</button>
-        <button class="btn-sm btn-ghost" onclick="bulkAssignSets()">🎯 Gán cho lớp/HS</button>
-        <button class="btn-sm btn-ghost" onclick="bulkPublish(true)">🌐 Công khai</button>
-        <button class="btn-sm btn-ghost" onclick="bulkPublish(false)">🔒 Giới hạn</button>
-        <button class="btn-sm btn-red" onclick="bulkDeleteSets()">🗑️ Xóa</button>
+        <button class="btn-sm btn-ghost" onclick="bulkSetGroup()"><span data-ic="folder"></span> Xếp vào nhóm</button>
+        <button class="btn-sm btn-ghost" onclick="bulkAssignSets()"><span data-ic="target"></span> Gán cho lớp/HS</button>
+        <button class="btn-sm btn-ghost" onclick="bulkPublish(true)"><span data-ic="globe"></span> Công khai</button>
+        <button class="btn-sm btn-ghost" onclick="bulkPublish(false)"><span data-ic="lock"></span> Giới hạn</button>
+        <button class="btn-sm btn-red" onclick="bulkDeleteSets()"><span data-ic="trash"></span> Xóa</button>
       </div>
 
       <div id="sets-groups"></div>
@@ -365,12 +365,12 @@
         <!-- Ý12: nhảy sang bộ khác ngay tại đây -->
         <select id="sd-doi-bo" onchange="if(this.value)openSetDetail(this.value)"
                 data-tip="Chuyển nhanh sang bộ khác" style="max-width:230px;margin:0"></select>
-        <button class="btn-ghost btn-sm" onclick="gotoBankAdd(curSetId,'')">❓ Kho câu hỏi của bộ này →</button>
+        <button class="btn-ghost btn-sm" onclick="gotoBankAdd(curSetId,'')"><span data-ic="help"></span> Kho câu hỏi của bộ này →</button>
         <button class="btn-ghost btn-sm" onclick="cloneSet(curSetId)">⧉ Nhân bản bộ này</button>
-        <button class="btn-ghost btn-sm" onclick="openSetProgressFromDetail()">📈 Cả lớp làm bộ này ra sao?</button>
+        <button class="btn-ghost btn-sm" onclick="openSetProgressFromDetail()"><span data-ic="chart"></span> Cả lớp làm bộ này ra sao?</button>
       </div>
       <details class="card">
-        <summary style="cursor:pointer"><b>⚙️ Cài đặt bộ</b> <span class="muted" style="font-size:.85rem">nhóm, mô tả</span></summary>
+        <summary style="cursor:pointer"><b><span data-ic="settings"></span> Cài đặt bộ</b> <span class="muted" style="font-size:.85rem">nhóm, mô tả</span></summary>
         <div class="field-row" style="margin-top:12px">
           <div class="field"><label>Nhóm</label><select id="sd-group" onchange="saveSetGroup()"></select></div>
           <div class="field wide"><label>Mô tả</label><input id="sd-desc"></div>
@@ -378,7 +378,7 @@
         </div>
       </details>
       <details class="card" open>
-        <summary style="cursor:pointer"><b>🎯 Ai được học bộ này?</b></summary>
+        <summary style="cursor:pointer"><b><span data-ic="target"></span> Ai được học bộ này?</b></summary>
         <div id="sd-publish" style="margin:14px 0"></div>
         <div class="field-row" style="border-top:1px solid var(--border);padding-top:14px">
           <div class="field"><label>Gán cho lớp</label><select id="sd-asg-class"></select></div>
@@ -390,7 +390,7 @@
       </details>
 
       <details class="card">
-        <summary style="cursor:pointer"><b>➕ Thêm từ mới</b> <span class="muted" style="font-size:.85rem">nhập từng từ, nhiều nghĩa</span></summary>
+        <summary style="cursor:pointer"><b><span data-ic="plus"></span> Thêm từ mới</b> <span class="muted" style="font-size:.85rem">nhập từng từ, nhiều nghĩa</span></summary>
         <div class="grid cols2" style="margin-top:12px">
           <div><label>Từ</label><input id="nw-term" placeholder="vd: environment"></div>
           <div><label>Phiên âm <span class="muted">(để trống sẽ tự điền)</span></label><input id="nw-phonetic" placeholder="vd: /ɪnˈvaɪrənmənt/"></div>
@@ -401,21 +401,21 @@
       </details>
 
       <details class="card">
-        <summary style="cursor:pointer"><b>📥 Nhập hàng loạt</b> <span class="muted" style="font-size:.85rem">dán hàng trăm dòng một lúc</span></summary>
+        <summary style="cursor:pointer"><b><span data-ic="download"></span> Nhập hàng loạt</b> <span class="muted" style="font-size:.85rem">dán hàng trăm dòng một lúc</span></summary>
         <!-- Gộp 3 thẻ hướng dẫn thành một danh sách gọn (PG 20/08/2026): phần này
              chiếm gần nửa màn hình mà chỉ để đọc một lần, đẩy ô dán xuống dưới nếp gấp. -->
         <ul class="muted" style="margin:10px 0;padding-left:20px;font-size:.83rem;line-height:1.7">
-          <li>📋 <b>Dán từ Excel / Sheets</b> — bôi đen ô rồi Ctrl+C. Cột theo thứ tự
+          <li><span data-ic="clipboard"></span> <b>Dán từ Excel / Sheets</b> — bôi đen ô rồi Ctrl+C. Cột theo thứ tự
             <code>Từ · Từ loại · Nghĩa · Đồng nghĩa · Ví dụ</code>, dòng tiêu đề tự bỏ qua.</li>
-          <li>✍️ <b>Gõ tay</b> — <code>từ | từ loại | nghĩa | đồng nghĩa (phẩy) | ví dụ</code></li>
-          <li>➕ <b>Kèm câu luyện tập</b> — dòng bắt đầu bằng <code>&gt;</code> là câu của <b>nghĩa ngay phía trên</b>.
+          <li><span data-ic="pencil"></span> <b>Gõ tay</b> — <code>từ | từ loại | nghĩa | đồng nghĩa (phẩy) | ví dụ</code></li>
+          <li><span data-ic="plus"></span> <b>Kèm câu luyện tập</b> — dòng bắt đầu bằng <code>&gt;</code> là câu của <b>nghĩa ngay phía trên</b>.
             Bọc chỗ trống trong <code>**...**</code>; không bọc thì tự dò dạng chia của từ.</li>
           <li>Một từ nhiều nghĩa → lặp lại từ ở nhiều dòng. Phiên âm tự điền sau khi nhập.</li>
         </ul>
         <div id="bulk-so"></div>
         <textarea id="bulk-input" placeholder="Dán từ Excel:&#10;environment&#9;noun&#9;môi trường&#9;surroundings, habitat&#9;We must protect the environment.&#10;&#10;Hoặc gõ tay:&#10;environment | noun | môi trường | surroundings, habitat | We must protect the environment.&#10;&#10;Kèm câu luyện tập cho từng nghĩa:&#10;attack | n | cuộc tấn công | assault | The attack failed.&#10;&gt; The **attack** on the city failed completely.&#10;attack | v | tấn công | assail | They attacked at dawn.&#10;&gt; The army will **attack** at dawn."></textarea>
         <button onclick="bulkImport()">Nhập</button>
-        <button class="btn-ghost" onclick="previewBulkImport()">👁 Xem trước</button>
+        <button class="btn-ghost" onclick="previewBulkImport()"><span data-ic="eye"></span> Xem trước</button>
         <div id="bulk-preview"></div>
       </details>
 
@@ -423,9 +423,9 @@
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <h3 style="margin:0">Danh sách từ (<span id="sd-count">0</span>)</h3>
           <span class="spacer" style="flex:1"></span>
-          <button class="btn-ghost btn-sm" onclick="autoFillPhonetics()" title="Lấy phiên âm IPA tự động từ từ điển miễn phí cho các từ còn thiếu">🔉 Tự điền phiên âm</button>
-          <button class="btn-ghost btn-sm" onclick="checkDuplicates()">🔍 Rà soát trùng lặp</button>
-          <button class="btn-red btn-sm" onclick="bulkDelete()">🗑️ Xóa mục đã chọn</button>
+          <button class="btn-ghost btn-sm" onclick="autoFillPhonetics()" title="Lấy phiên âm IPA tự động từ từ điển miễn phí cho các từ còn thiếu"><span data-ic="volume"></span> Tự điền phiên âm</button>
+          <button class="btn-ghost btn-sm" onclick="checkDuplicates()"><span data-ic="search"></span> Rà soát trùng lặp</button>
+          <button class="btn-red btn-sm" onclick="bulkDelete()"><span data-ic="trash"></span> Xóa mục đã chọn</button>
         </div>
         <div id="phon-progress" class="muted" style="margin-top:6px"></div>
         <div class="tablewrap"><table>
@@ -439,10 +439,10 @@
     <div id="tab-bank" class="hidden">
       <!-- Ý10: breadcrumb khớp cấu trúc menu (Nội dung › Kho câu hỏi) -->
       <div class="crumbs">
-        <a href="#" onclick="showTab('sets');return false">📚 Nội dung</a>
-        <span class="sep">›</span><span class="cur">✏️ Kho câu hỏi</span>
+        <a href="#" onclick="showTab('sets');return false"><span data-ic="book"></span> Nội dung</a>
+        <span class="sep">›</span><span class="cur"><span data-ic="pencil"></span> Kho câu hỏi</span>
       </div>
-      <h1>✏️ Kho câu hỏi</h1>
+      <h1><span data-ic="pencil"></span> Kho câu hỏi</h1>
       <p class="muted">Dán câu văn thật, bọc từ cần luyện trong <code>**...**</code> — hệ thống TỰ nhận diện từ và gán vào đúng từ trong bộ. Dòng nào có từ không thuộc bộ sẽ bị báo lỗi, không được lưu.
         <br>Một câu dùng được cho <b>cả hai dạng điền từ</b> (trắc nghiệm và tự gõ) — không phải soạn riêng.</p>
       <div class="card">
@@ -455,11 +455,11 @@
         <div id="bk-so"></div>
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive.&#10;&#10;Từ nhiều nghĩa — đánh dấu luôn nghĩa, khỏi gắn lại sau:&#10;The army will **attack**(v) at dawn.&#10;The **attack**(n) failed completely.&#10;Hai nghĩa cùng từ loại thì dùng số: **bank**#2"></textarea>
-        <button class="btn-ghost" onclick="dungCauTuViDu()">✨ Dựng câu từ ví dụ sẵn có</button>
-        <button class="btn-ghost" onclick="panelDaNghia()">🔀 Từ đa nghĩa · gắn nghĩa</button>
-        <button class="btn-ghost" onclick="panelCauToi()">🚩 Câu hay bị sai</button>
-        <button class="btn-ghost" onclick="bankPreview()">👁 Phân tích & xem trước</button>
-        <button onclick="bankSave()">💾 Lưu các câu hợp lệ</button>
+        <button class="btn-ghost" onclick="dungCauTuViDu()"><span data-ic="sparkles"></span> Dựng câu từ ví dụ sẵn có</button>
+        <button class="btn-ghost" onclick="panelDaNghia()"><span data-ic="shuffle"></span> Từ đa nghĩa · gắn nghĩa</button>
+        <button class="btn-ghost" onclick="panelCauToi()"><span data-ic="flag"></span> Câu hay bị sai</button>
+        <button class="btn-ghost" onclick="bankPreview()"><span data-ic="eye"></span> Phân tích & xem trước</button>
+        <button onclick="bankSave()"><span data-ic="save"></span> Lưu các câu hợp lệ</button>
         <div id="bk-preview" style="margin-top:10px"></div>
       </div>
       <div id="bk-words"></div>
@@ -472,9 +472,9 @@
 
       <div class="card">
         <div class="toolbar" style="margin-bottom:6px">
-          <h3 style="margin:0">⚙️ Tham số Spaced Repetition</h3>
+          <h3 style="margin:0"><span data-ic="settings"></span> Tham số Spaced Repetition</h3>
           <span class="spacer"></span>
-          <button class="btn-sm btn-ghost" onclick="toggleAllHelp()" id="cfg-help-btn">💡 Hiện giải thích tất cả</button>
+          <button class="btn-sm btn-ghost" onclick="toggleAllHelp()" id="cfg-help-btn"><span data-ic="bulb"></span> Hiện giải thích tất cả</button>
           <button class="btn-sm btn-ghost" onclick="resetSrsDefaults()">↺ Về mặc định</button>
         </div>
         <p class="muted" style="margin-top:0">Bấm dấu <b>ⓘ</b> cạnh mỗi ô để xem cơ chế hoạt động. Giá trị mặc định ghi trong ngoặc.</p>
@@ -517,17 +517,17 @@
 
           <div class="cfg-item"><label>Cảnh báo khi còn ≤ N câu (2)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lowq" type="number" min="0" max="10">
-            <div class="cfg-help">Khi một học sinh chỉ còn ≤ N câu chưa từng trả lời đúng cho một từ, hệ thống đẩy thông báo <b>"sắp hết câu"</b> lên chuông 🔔 để bạn kịp bổ sung kho câu.</div></div>
+            <div class="cfg-help">Khi một học sinh chỉ còn ≤ N câu chưa từng trả lời đúng cho một từ, hệ thống đẩy thông báo <b>"sắp hết câu"</b> lên chuông thông báo để bạn kịp bổ sung kho câu.</div></div>
 
           <div class="cfg-item"><label>% cộng 1 lần khi đánh giá flashcard (5)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-fcbonus" type="number" min="0" max="20">
             <div class="cfg-help">Học sinh tự đánh giá trên flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần đánh giá đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
-        <button onclick="saveSrsConfig()">💾 Lưu tham số</button>
+        <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu tham số</button>
       </div>
 
       <div class="card narrow" style="max-width:460px">
-        <h3>🔑 Đổi mật khẩu admin</h3>
+        <h3><span data-ic="key"></span> Đổi mật khẩu admin</h3>
         <label>Mật khẩu hiện tại</label><input id="pw-old" type="password">
         <label>Mật khẩu mới</label><input id="pw-new" type="password">
         <label>Nhập lại mật khẩu mới</label><input id="pw-new2" type="password">
@@ -600,16 +600,16 @@
 
     // Các lệnh gõ tắt. Gõ ">" trong ô tìm để xem hết.
     const LENH_TAT = [
-      { nhan: "Tạo bộ từ mới",        icon: "➕", chay: () => popTaoBo() },
-      { nhan: "Tạo nhóm (thư mục)",   icon: "📂", chay: () => popTaoNhom() },
-      { nhan: "Thêm lớp",             icon: "🏫", chay: () => popThemLop() },
-      { nhan: "Thêm học sinh",        icon: "👤", chay: () => popThemHocSinh() },
-      { nhan: "Rà soát từ trùng lặp", icon: "🔍", chay: () => { showTab("sets"); setTimeout(checkDuplicates, 200); } },
-      { nhan: "Xem tổng quan",        icon: "📊", chay: () => showTab("overview") },
-      { nhan: "Xem tiến độ",          icon: "📈", chay: () => loadProgress() },
-      { nhan: "Kho câu hỏi",          icon: "✏️", chay: () => showTab("bank") },
-      { nhan: "Cài đặt",              icon: "⚙️", chay: () => showTab("settings") },
-      { nhan: "Đổi sáng / tối",       icon: "🌓", chay: () => toggleTheme?.() }
+      { nhan: "Tạo bộ từ mới",        icon: icon("plus"), chay: () => popTaoBo() },
+      { nhan: "Tạo nhóm (thư mục)",   icon: icon("folder"), chay: () => popTaoNhom() },
+      { nhan: "Thêm lớp",             icon: icon("home"), chay: () => popThemLop() },
+      { nhan: "Thêm học sinh",        icon: icon("user"), chay: () => popThemHocSinh() },
+      { nhan: "Rà soát từ trùng lặp", icon: icon("search"), chay: () => { showTab("sets"); setTimeout(checkDuplicates, 200); } },
+      { nhan: "Xem tổng quan",        icon: icon("chart"), chay: () => showTab("overview") },
+      { nhan: "Xem tiến độ",          icon: icon("chart"), chay: () => loadProgress() },
+      { nhan: "Kho câu hỏi",          icon: icon("pencil"), chay: () => showTab("bank") },
+      { nhan: "Cài đặt",              icon: icon("settings"), chay: () => showTab("settings") },
+      { nhan: "Đổi sáng / tối",       icon: icon("sun"), chay: () => toggleTheme?.() }
     ];
 
     // ---- Ý6: nhớ những chỗ vừa xem ----
@@ -636,7 +636,7 @@
       if (!el) return;
       const ds = docVuaXem();
       if (!ds.length) { el.innerHTML = ""; return; }
-      const bieuTuong = { hs: "👤", bo: "📚", lop: "🏫" };
+      const bieuTuong = { hs: icon("user"), bo: icon("book"), lop: icon("home") };
       el.innerHTML = `<span class="vx-nhan">Vừa xem</span>` + ds.slice(0, 6).map(x =>
         `<button class="vx-chip" onclick="moMucVuaXem('${x.loai}','${x.id}')">${bieuTuong[x.loai] || "•"} ${esc(x.ten)}</button>`
       ).join("");
@@ -685,7 +685,7 @@
           .forEach(l => kq.push({ icon: l.icon, ten: l.nhan, phu: "lệnh", chay: l.chay }));
       } else if (!q) {
         // chưa gõ gì: gợi ý những chỗ vừa xem
-        const bt = { hs: "👤", bo: "📚", lop: "🏫" };
+        const bt = { hs: icon("user"), bo: icon("book"), lop: icon("home") };
         docVuaXem().slice(0, 6).forEach(x =>
           kq.push({ icon: bt[x.loai] || "•", ten: x.ten, phu: "vừa xem",
                     chay: () => moMucVuaXem(x.loai, x.id) }));
@@ -696,7 +696,7 @@
         const t = q.toLowerCase();
         const hsKhop = ix.students.filter(s => (s.display_name + " " + s.username).toLowerCase().includes(t));
         hsKhop.slice(0, 5).forEach(s => kq.push({
-          icon: "👤", ten: s.display_name, phu: ix.cn(s.class_id) || "học sinh",
+          icon: icon("user"), ten: s.display_name, phu: ix.cn(s.class_id) || "học sinh",
           chay: () => openStudentProgress(s.id) }));
 
         // LÀM VIỆC LUÔN, không chỉ điều hướng. Trước đây bảng lệnh chỉ đưa tới
@@ -709,7 +709,7 @@
           const s = hsKhop[0], ten = s.display_name;
           // Cả ba việc đều cần trang chi tiết của em mở trước (chúng đọc cur.student),
           // nên phải await openStudentProgress rồi mới gọi.
-          kq.push({ icon: "➕", ten: `Giao thêm từ cho ${ten}`, phu: "việc",
+          kq.push({ icon: icon("plus"), ten: `Giao thêm từ cho ${ten}`, phu: "việc",
             chay: async () => { await openStudentProgress(s.id); await moPanelGiaoTu(); } });
           kq.push({ icon: "👁", ten: `Xem với tư cách ${ten}`, phu: "việc",
             chay: async () => { await openStudentProgress(s.id); await xemNhuHocSinh(); } });
@@ -718,10 +718,10 @@
         }
         ix.classes.filter(c => c.name.toLowerCase().includes(t))
           .slice(0, 3).forEach(c => kq.push({
-            icon: "🏫", ten: c.name, phu: "lớp", chay: () => openClassProgress(c.id) }));
+            icon: icon("home"), ten: c.name, phu: "lớp", chay: () => openClassProgress(c.id) }));
         ix.sets.filter(s => s.title.toLowerCase().includes(t))
           .slice(0, 5).forEach(s => kq.push({
-            icon: "📚", ten: s.title, phu: "bộ từ", chay: () => openSetDetail(s.id) }));
+            icon: icon("book"), ten: s.title, phu: "bộ từ", chay: () => openSetDetail(s.id) }));
         // TỪ VỰNG: khớp đầu từ trước cho đúng ý người tìm
         const tu = ix.words.filter(w => (w.term || "").toLowerCase().includes(t))
           .sort((a, b) => (a.term.toLowerCase().startsWith(t) ? 0 : 1) - (b.term.toLowerCase().startsWith(t) ? 0 : 1))
@@ -1109,19 +1109,19 @@
       document.getElementById("ov-pulse").innerHTML =
         // TRUNG BÌNH MỖI EM (xem tbMoiEm) — tổng vẫn ghi ở dòng phụ để thầy/cô
         // vẫn nắm được quy mô, nhưng con số to phải là thứ so sánh được.
-        tile(dueTotal ? "orange" : "green", tbMoiEm(dueTotal, active.length), "🔥 Từ đến hạn ôn",
+        tile(dueTotal ? "orange" : "green", tbMoiEm(dueTotal, active.length), icon("flame") + " Từ đến hạn ôn",
              dueTotal ? `trung bình mỗi em · ${dueTotal} từ ở ${dueStudents} em` : "không ai bị dồn bài",
              "showTab('progress')") +
         // Ý13: mỗi ô chỉ số là một LỐI VÀO có sẵn bộ lọc, không bắt tự đi tìm.
-        tile(studiedToday ? "green" : "", `${studiedToday}/${active.length}`, "✅ Đã học hôm nay",
+        tile(studiedToday ? "green" : "", `${studiedToday}/${active.length}`, icon("check") + " Đã học hôm nay",
              `từ ${MOC_CAU_CO_HOC} câu trở lên`
                + (coVaoLam > studiedToday ? ` · ${coVaoLam - studiedToday} em mới vào làm vài câu` : "")
                + (active.length - coVaoLam ? ` · ${active.length - coVaoLam} em chưa vào — bấm để xem` : ""),
              "moDsHocSinh('chua-hoc-hom-nay')") +
-        tile("accent", tbMoiEm(qToday, active.length), "📝 Câu làm hôm nay",
+        tile("accent", tbMoiEm(qToday, active.length), icon("pencil") + " Câu làm hôm nay",
              qToday ? `trung bình mỗi em · ${Math.round(cToday / qToday * 100)}% đúng · ${qToday} câu cả trường`
                     : "chưa có lượt nào") +
-        tile(quiet ? "red" : "green", quiet, "😴 Im ắng ≥ 3 ngày",
+        tile(quiet ? "red" : "green", quiet, icon("sleep") + " Im ắng ≥ 3 ngày",
              quiet ? "bấm để xem đúng các em này" : "cả lớp đều đặn 👍",
              "moDsHocSinh('im-ang')") +
         // Ô này phải đếm ĐÚNG thứ mà khối "Việc cần xử lý" bên dưới đang liệt kê.
@@ -1133,10 +1133,10 @@
         // Hiện "0 · không có gì tồn" lúc chưa biết là màn hình nói dối đúng chỗ
         // đắt nhất — PG nhìn thấy "sạch việc" rồi đóng máy đi về.
         (_chuongDaTai
-          ? tile(acTongViec() ? "orange" : "green", acTongViec(), "🎯 Việc cần xử lý",
+          ? tile(acTongViec() ? "orange" : "green", acTongViec(), icon("target") + " Việc cần xử lý",
                  acTongViec() ? "bấm để xem danh sách" : "không có gì tồn",
                  "cuonToiViecCanXuLy()", "ov-noti-tile")
-          : tile("", "—", "🎯 Việc cần xử lý", "bấm 🔔 trên thanh trên để kiểm tra",
+          : tile("", "—", icon("target") + " Việc cần xử lý", "bấm 🔔 trên thanh trên để kiểm tra",
                  "openBell()", "ov-noti-tile"));
 
       // --- thẻ điều hướng ---
@@ -1153,7 +1153,7 @@
           <span class="muted">📈 Xem tiến độ lớp:</span>
           ${clsChips}
           ${unassigned ? `<span class="spacer" style="flex:1"></span>
-            <button class="btn-sm btn-ghost" style="margin:0" onclick="showTab('sets')">📚 ${unassigned} bộ chưa gán</button>` : ""}
+            <button class="btn-sm btn-ghost" style="margin:0" onclick="showTab('sets')">${icon("book")} ${unassigned} bộ chưa gán</button>` : ""}
         </div>`;
 
       // --- biểu đồ toàn hệ thống (có nút chọn 7/14/30/90 ngày) ---
@@ -1385,7 +1385,7 @@
         if (a.deadline < today) {
           if (debtors.length) {
             const who = debtors.slice(0, 3).map(x => `${esc(x.s.display_name)} (${x.n} từ)`).join(", ");
-            push(2, "🚨", "dl|" + a.id, debtors.length,
+            push(2, icon("alert"), "dl|" + a.id, debtors.length,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} <b>quá hạn ${late} ngày</b> mà
                <b>${debtors.length} em chưa học hết từ</b>: ${who}${debtors.length > 3 ? "…" : ""}.
                <span class="muted">Các em này vẫn phải hoàn thành.</span>`,
@@ -1394,14 +1394,14 @@
             // Mọi em đã học xong → không còn việc dạy học nào cả, chỉ còn thủ tục
             // tick "đã xong". Cho tick NGAY TẠI CHUÔNG, vì bắt PG đi mở bộ rồi mò
             // đúng dòng giao bài chính là lý do những mục này nằm lại mãi.
-            push(0, "✅", "dlok|" + a.id, 0,
+            push(0, icon("check"), "dlok|" + a.id, 0,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} quá hạn ${late} ngày nhưng
                <b>mọi em đều đã học hết từ</b> — coi như hoàn thành.`,
               { t: "set", setId: a.set_id }, "Mở bộ từ",
               { nhan: "✔ Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
           }
         } else if (a.deadline <= addDaysStr(3)) {
-          push(1, "⏰", "dl|" + a.id, a.deadline,
+          push(1, icon("clock"), "dl|" + a.id, a.deadline,
             `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} sắp đến hạn (${fmtDate(a.deadline)})
              — còn <b>${debtors.length}/${members.length} em</b> chưa học hết từ.`,
             { t: "set", setId: a.set_id }, "Mở bộ từ");
@@ -1447,7 +1447,7 @@
       const tuTrong = (words || []).filter(w => !demNghia[w.id]);
       if (tuTrong.length) {
         const ten = tuTrong.slice(0, 5).map(w => esc(w.term)).join(", ");
-        push(2, "📄", "tutrong", tuTrong.length,
+        push(2, icon("clipboard"), "tutrong", tuTrong.length,
           `<b>${tuTrong.length} từ chưa có nghĩa nào</b>: ${ten}${tuTrong.length > 5 ? "…" : ""}.
            Những từ này không dựng được câu hỏi, nên buổi ôn có chúng sẽ <b>không được tính là xong</b>
            cho tới khi thêm nghĩa. <span class="muted">Mở bộ từ, bấm sửa từ và thêm ít nhất một nghĩa.</span>`,
@@ -1470,7 +1470,7 @@
         // nhắc thật. Nhưng cũng KHÔNG được im: im thì PG tưởng kho đã đủ. Nói đúng
         // cái mình biết: "không kiểm tra được", kèm nút thử lại.
         if (eVer && !chuaCo) {
-          push(1, "📡", "khokhonghoi", 1,
+          push(1, icon("alert"), "khokhonghoi", 1,
             `<b>Không kiểm tra được phiên bản kho.</b> ${esc(loiNgan(eVer))}
              <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
             null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
@@ -1480,7 +1480,7 @@
           // Bản cũ coi luôn là "bản 0" rồi bắt PG dán lại cả chồng file. Không biết
           // thì nói là không biết — cùng một câu với nhánh mất mạng ở trên.
           if (kt && kt.chuaBiet) {
-            push(1, "📡", "khokhonghoi", 1,
+            push(1, icon("alert"), "khokhonghoi", 1,
               `<b>Không đọc được phiên bản kho.</b> Kho có trả lời nhưng không ra con số.
                <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
               null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
@@ -1493,7 +1493,7 @@
                  Chưa dán thì trang thầy/cô và trang của em tải chậm hơn, thế thôi.`
               : `Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
                  không có thông báo lỗi nào.`;
-            push(kt.chiTocDo ? 1 : 2, "🧩", "khothieu", kt.can,
+            push(kt.chiTocDo ? 1 : 2, icon("info"), "khothieu", kt.can,
               `<b>Kho Supabase chưa chạy đủ file.</b> Kho đang ở
                <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
                Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
@@ -1517,7 +1517,7 @@
         else {
           bustQueryCache();
           const soEm = new Set(dsChoNghi.map(r => r.student_id)).size;
-          push(1, "🛑", "chonghi|" + today, dsChoNghi.length,
+          push(1, icon("ban"), "chonghi|" + today, dsChoNghi.length,
             `Đã cho nghỉ <b>${dsChoNghi.length} từ</b> của <b>${soEm} em</b> — quá 4 tuần mà em chưa
              trả lời câu nào. <span class="muted">Mở Tiến độ của em, lọc "đã bỏ" để cho học lại.</span>`,
             { t: "action", block: "hs" }, "Xem danh sách học sinh");
@@ -1535,7 +1535,7 @@
       _tonDong = tinhTonDong(srsAll, sts, words, sets, asg);
       veTonDong();
       if (_tonDong.tongTu) {
-        push(2, "🆘", "tondong", _tonDong.tongTu,
+        push(2, icon("alert"), "tondong", _tonDong.tongTu,
           `<b>${_tonDong.tongTu} từ</b> của <b>${_tonDong.ems.length} em</b> bị đẩy lùi khỏi buổi ôn
            (mỗi buổi tối đa ${_tonDong.cap} từ).
            <span class="muted">Chúng không mất đi, nhưng cũng không tự hết.</span>`,
@@ -1549,7 +1549,7 @@
         // cùng một em, cùng một chuyện, mà dòng này lại đề nghị việc nhẹ hơn — để
         // cả hai chỉ làm chuông dài ra và khiến PG tưởng có hai việc phải làm.
         if (quaTai.has(sid)) return;
-        push(2, "⏳", "longov|" + sid, g.n,
+        push(2, icon("clock"), "longov|" + sid, g.n,
           `<b>${esc(stn(sid))}</b> có <b>${g.n} từ quá hạn ôn từ 7 ngày trở lên</b> (lâu nhất ${g.max} ngày):
            ${g.words.map(id => esc((words || []).find(w => w.id === id)?.term || "?")).join(", ")}…`,
           { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ bị bỏ quên");
@@ -1621,7 +1621,7 @@
       Object.entries(outByStudent).forEach(([sid, b]) => {
         if (b.out.length) {
           const setId = wName[b.out[0]]?.set_id;
-          push(2, "⚠️", "noq|" + sid, b.out.length,
+          push(2, icon("alert"), "noq|" + sid, b.out.length,
             // ⚠️ NÓI ĐÚNG LUẬT. Không phải "hết câu vĩnh viễn": các câu còn lại em
             // vừa làm đúng trong reuse_correct_after_days ngày qua nên tạm chưa
             // được hỏi lại; qua mốc ấy là chúng tự dùng lại được. Nhãn cũ ("đã hết
@@ -1632,7 +1632,7 @@
         }
         if (b.low.length) {
           const setId = wName[b.low[0]]?.set_id;
-          push(1, "🟡", "lowq|" + sid, b.low.length,
+          push(1, icon("alert"), "lowq|" + sid, b.low.length,
             `<b>${esc(stn(sid))}</b> sắp hết câu cho ${b.low.length} từ (${names(b.low)}) `
             + `<span class="muted">— tính theo câu đang dùng được lúc này.</span>`,
             { t: "bank", setId, studentId: sid }, "Bổ sung câu");
@@ -1647,7 +1647,7 @@
         const days = Math.round((new Date(today + "T00:00") - new Date(s.session_date + "T00:00")) / 864e5);
         // sig = 1 (cố định): vẫn là ĐÚNG buổi học dở đó, để nguyên ngày làm sig thì
         // mỗi sáng nó lại tự hiện lại dù PG đã xem và quyết định rồi.
-        push(2, "⏳", "stale|" + s.student_id + "|" + s.session_date, 1,
+        push(2, icon("clock"), "stale|" + s.student_id + "|" + s.session_date, 1,
           `<b>${esc(stn(s.student_id))}</b> bỏ dở bài Ôn tập từ ${fmtDate(s.session_date)} — <b>${days} ngày</b> chưa xong
            (mới ${s.current_index}/${(s.question_order || []).length} câu).`,
           { t: "student", studentId: s.student_id }, "Xem tiến độ của em");
@@ -1666,7 +1666,7 @@
         }).filter(x => x.d >= 5).sort((a, b) => b.d - a.d);
         if (quiet.length) {
           const who = quiet.slice(0, 4).map(x => `${esc(x.s.display_name)} (${x.d >= 999 ? "chưa học lần nào" : x.d + " ngày"})`).join(", ");
-          push(2, "😴", "quiet5", quiet.length,
+          push(2, icon("sleep"), "quiet5", quiet.length,
             `<b>${quiet.length} em</b> đã <b>từ 5 ngày trở lên</b> chưa vào học: ${who}${quiet.length > 4 ? "…" : ""}`,
             { t: "action", block: "hs" }, "Mở Trung tâm xử lý — xem cả danh sách");
         }
@@ -1677,13 +1677,13 @@
         const byStu = {};
         (srsAll || []).forEach(r => { if (laChoDuyet(r)) (byStu[r.student_id] = byStu[r.student_id] || []).push(r.word_id); });
         Object.entries(byStu).forEach(([sid, wids]) =>
-          push(2, "🙋", "self|" + sid, wids.length,
+          push(2, icon("check"), "self|" + sid, wids.length,
             `<b>${esc(stn(sid))}</b> xin bỏ <b>${wids.length} từ</b> vì "đã thuộc, không cần học" (${names(wids)}).
              <span class="muted">Chưa duyệt thì các từ này vẫn tính là <b>chưa học xong</b>.</span>`,
             { t: "student", studentId: sid, filter: "pending" }, "Duyệt hoặc bắt học lại"));
         // gom lại 1 dòng để bấm ra Trung tâm xử lý, duyệt hàng loạt cho nhanh
         const nPend = Object.keys(byStu).length;
-        if (nPend > 1) push(2, "🗂️", "pendall", nPend,
+        if (nPend > 1) push(2, icon("folder"), "pendall", nPend,
           `<b>${nPend} em</b> đang có từ xin bỏ chờ duyệt.`,
           { t: "action", block: "hs" }, "Duyệt nhanh tại Trung tâm xử lý");
       } catch (e) { /* chưa chạy V3-MIGRATION-4 — bỏ qua */ }
@@ -1705,7 +1705,7 @@
         });
         Object.entries(thieuTheoBo).forEach(([setId, tu]) => {
           const rieng = [...new Set(tu)];
-          push(1, "🔀", "sense|" + setId, rieng.length,
+          push(1, icon("shuffle"), "sense|" + setId, rieng.length,
             `Bộ <b>${esc(sn(setId))}</b> có <b>${rieng.length} từ nhiều nghĩa</b> còn nghĩa chưa gắn câu riêng
              (${names(rieng.map(t => (words || []).find(w => w.term === t)?.id).filter(Boolean))}).
              <span class="muted">Câu chưa gắn nghĩa có thể bị hỏi sai nghĩa.</span>`,
@@ -1719,7 +1719,7 @@
       // ở bất kỳ nhịp nào (xem soCauCua phía trên).
       (words || []).forEach(w => { if (!w.so_cau) noQBySet[w.set_id] = (noQBySet[w.set_id] || 0) + 1; });
       Object.entries(noQBySet).forEach(([sid, n]) =>
-        push(0, "📝", "emptyq|" + sid, n,
+        push(0, icon("pencil"), "emptyq|" + sid, n,
           `Bộ <b>${esc(sn(sid))}</b> còn ${n} từ chưa có câu nào trong kho
            <span class="muted">(học sinh vẫn học được bằng dạng tự sinh)</span>.`,
           { t: "bank", setId: sid }, "Thêm câu cho bộ này"));
@@ -1818,7 +1818,7 @@
     // em im ắng. Bấm mở lớp mới hiện tên từng em. Tránh đổ hàng chục tên ra màn hình chính.
     function acStudentsBlock() {
       const list = _ac.students;
-      if (!list.length) return `<details class="card" data-key="ac:hs"><summary style="cursor:pointer"><b>👥 Học sinh</b>
+      if (!list.length) return `<details class="card" data-key="ac:hs"><summary style="cursor:pointer"><b>${icon("users")} Học sinh</b>
         <span class="badge green">không có em nào cần chú ý</span></summary></details>`;
       const urgent = list.filter(x => x.lv >= 2).length;
 
@@ -1842,8 +1842,8 @@
         const cname = cid === "__none" ? "Chưa xếp lớp" : cnOf(cid);
         // dòng tóm tắt: bao nhiêu / bao nhiêu em im ắng trên 2 ngày
         const sum = quiet
-          ? `<span class="badge ${quiet / total >= .5 ? "red" : "orange"}">😴 ${quiet}/${total} em không làm bài trên ${QUIET_DAYS} ngày</span>`
-          : `<span class="badge green">😴 0/${total} em im ắng</span>`;
+          ? `<span class="badge ${quiet / total >= .5 ? "red" : "orange"}">${icon("sleep")} ${quiet}/${total} em không làm bài trên ${QUIET_DAYS} ngày</span>`
+          : `<span class="badge green">${icon("sleep")} 0/${total} em im ắng</span>`;
         return `<details class="card ac-class" data-key="ac:hs:${esc(cid)}" style="padding:12px 16px;margin:8px 0;background:var(--bg2)">
           <summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <b>${esc(cname)}</b>
@@ -1862,7 +1862,7 @@
 
       return `<details class="card" data-key="ac:hs" open>
         <summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <b>👥 Học sinh cần chú ý</b>
+          <b>${icon("users")} Học sinh cần chú ý</b>
           <span class="badge ${urgent ? "red" : "orange"}">${list.length} em</span>
           ${urgent ? `<span class="badge red">${urgent} gấp</span>` : ""}
           <span class="badge">${cids.length} lớp</span>
@@ -1888,8 +1888,8 @@
             `<span class="badge ${i.lv >= 2 ? "red" : "orange"}">${esc(i.txt)}</span>`).join("")}</span>
         </span>
         <span class="ac-act">
-          ${x.pending ? `<button class="btn-sm" style="margin:0" onclick="acApproveAll('${x.s.id}')">✅ Duyệt ${x.pending} từ</button>` : ""}
-          <button class="btn-sm btn-ghost" style="margin:0" onclick="openStudentProgress('${x.s.id}')">📈 Tiến độ</button>
+          ${x.pending ? `<button class="btn-sm" style="margin:0" onclick="acApproveAll('${x.s.id}')">${icon("check")} Duyệt ${x.pending} từ</button>` : ""}
+          <button class="btn-sm btn-ghost" style="margin:0" onclick="openStudentProgress('${x.s.id}')">${icon("chart")} Tiến độ</button>
         </span></div>`;
     }
 
@@ -1906,12 +1906,12 @@
 
     function acSetsBlock() {
       const list = _ac.sets;
-      if (!list.length) return `<details class="card" data-key="ac:bo"><summary style="cursor:pointer"><b>📚 Bộ từ</b>
+      if (!list.length) return `<details class="card" data-key="ac:bo"><summary style="cursor:pointer"><b>${icon("book")} Bộ từ</b>
         <span class="badge green">không có bộ nào cần xử lý</span></summary></details>`;
       const urgent = list.filter(x => x.lv >= 2).length;
       return `<details class="card" data-key="ac:bo" open>
         <summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <b>📚 Bộ từ cần xử lý</b>
+          <b>${icon("book")} Bộ từ cần xử lý</b>
           <span class="badge ${urgent ? "red" : "orange"}">${list.length} việc</span>
           ${urgent ? `<span class="badge red">${urgent} gấp</span>` : ""}
         </summary>
@@ -1919,26 +1919,26 @@
           if (x.kind === "deadline") {
             const who = x.debtors.slice(0, 3).map(d => `${esc(d.s.display_name)} (${d.n})`).join(", ");
             return `<div class="ac-row ${x.debtors.length ? "lv2" : "lv1"}">
-              <span class="ac-ico">${x.debtors.length ? "🚨" : "✅"}</span>
+              <span class="ac-ico">${icon(x.debtors.length ? "alert" : "check")}</span>
               <span class="ac-main"><b>${esc(x.title)}</b>
                 <span class="muted">giao cho ${esc(x.target)} · quá hạn ${x.late} ngày</span>
                 <span class="ac-issues">${x.debtors.length
                   ? `<span class="badge red">${x.debtors.length} em chưa học hết</span><span class="muted" style="font-size:.8rem">${who}${x.debtors.length > 3 ? "…" : ""}</span>`
                   : `<span class="badge green">mọi em đã học xong</span>`}</span></span>
               <span class="ac-act">
-                <button class="btn-sm ${x.debtors.length ? "btn-ghost" : ""}" style="margin:0" onclick="acDeadlineDone('${x.asgId}')">✅ Đánh dấu đã xong</button>
-                <button class="btn-sm btn-ghost" style="margin:0" onclick="acExtend('${x.asgId}')">📅 Dời hạn</button>
-                <button class="btn-sm btn-ghost" style="margin:0" onclick="openSetDetail('${x.setId}')">📚 Mở bộ</button>
+                <button class="btn-sm ${x.debtors.length ? "btn-ghost" : ""}" style="margin:0" onclick="acDeadlineDone('${x.asgId}')">${icon("check")} Đánh dấu đã xong</button>
+                <button class="btn-sm btn-ghost" style="margin:0" onclick="acExtend('${x.asgId}')">${icon("calendar")} Dời hạn</button>
+                <button class="btn-sm btn-ghost" style="margin:0" onclick="openSetDetail('${x.setId}')">${icon("book")} Mở bộ</button>
               </span></div>`;
           }
           const isOut = x.kind === "outq";
           return `<div class="ac-row ${isOut ? "lv1" : "lv0"}">
-            <span class="ac-ico">${isOut ? "⚠️" : "📝"}</span>
+            <span class="ac-ico">${icon(isOut ? "alert" : "pencil")}</span>
             <span class="ac-main"><b>${esc(x.title)}</b>
               <span class="muted">${isOut ? `học sinh tạm hết câu dùng được cho ${x.n} lượt từ` : `${x.n} từ chưa có câu nào trong kho`}</span></span>
             <span class="ac-act">
-              <button class="btn-sm" style="margin:0" onclick="gotoBankAdd('${x.setId}','')">➕ Bổ sung câu</button>
-              <button class="btn-sm btn-ghost" style="margin:0" onclick="openSetDetail('${x.setId}')">📚 Mở bộ</button>
+              <button class="btn-sm" style="margin:0" onclick="gotoBankAdd('${x.setId}','')">${icon("plus")} Bổ sung câu</button>
+              <button class="btn-sm btn-ghost" style="margin:0" onclick="openSetDetail('${x.setId}')">${icon("book")} Mở bộ</button>
             </span></div>`;
         }).join("")}</div></details>`;
     }
@@ -2162,7 +2162,7 @@
       if (!tongTu) { el.innerHTML = ""; return; }
       el.innerHTML = `
         <button class="rh-loi-vao od2" id="td-loivao" onclick="moBangTonDong()">
-          <span class="rlv-ico">🕒</span>
+          <span class="rlv-ico">${icon("clock")}</span>
           <span class="rlv-txt"><b>${tongTu} từ chưa xếp được vào buổi ôn nào</b>
             <span class="muted">${ems.length} em · mỗi buổi ôn chỉ nhận tối đa ${cap} từ — bấm để xử lý</span></span>
           <span class="rlv-go">›</span>
@@ -2209,7 +2209,7 @@
                     ${bacChipHtml({ stage: t.bac, recover_stage: t.hoi })}
                     <span class="td-mot-tu">${esc(t.term)}</span></label>`).join("")}</div>
                 ${b.asgId
-                  ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">📅 Dời hạn bộ này</button>`
+                  ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">${icon("calendar")} Dời hạn bộ này</button>`
                   // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến
                   // PG tưởng giao diện lỗi hoặc đi tìm nút ở chỗ khác.
                   : `<div class="muted td-han" style="font-size:.8rem">Bộ này không có hạn nộp đang mở — không có gì để dời.</div>`}
@@ -2218,8 +2218,8 @@
         <div class="td-cong-cu hidden">
           <b>0 từ đang chọn</b>
           <span class="n-acts nhieu">
-            <button class="btn-sm n-act" onclick="tdBoQua()">⏭ Bỏ qua 1 tuần</button>
-            <button class="btn-sm n-act" onclick="tdDuyetBo()">🙋 Duyệt bỏ từ</button>
+            <button class="btn-sm n-act" onclick="tdBoQua()">${icon("skip")} Bỏ qua 1 tuần</button>
+            <button class="btn-sm n-act" onclick="tdDuyetBo()">${icon("check")} Duyệt bỏ từ</button>
             <button class="btn-sm btn-ghost n-act" onclick="tdBoChon()">Bỏ chọn</button>
           </span>
         </div>
@@ -2495,7 +2495,7 @@
     }
     function showDismissedNotis() {
       const hidden = _notisAll.filter(n => notiIsHidden(n));
-      modal(`<h3>🗂️ Các mục đã ẩn (${hidden.length})</h3>
+      modal(`<h3>${icon("folder")} Các mục đã ẩn (${hidden.length})</h3>
         <p class="muted">Đây là những việc bạn đã đánh dấu xử lý. Bấm "Hiện lại" nếu muốn theo dõi tiếp.</p>
         ${hidden.map((n, i) => `<div class="noti lv${n.lv}" style="cursor:default">
             <span class="n-ico">${n.ico}</span><span class="n-txt">${n.html}</span>
@@ -2714,7 +2714,7 @@
         // nên bộ đầu danh sách là bộ giao từ tháng 7 — cái ít liên quan nhất.
         const boDaGiao = [...classSets].sort((a, b) =>
           String(b.deadline || "").localeCompare(String(a.deadline || "")));
-        const chipBo = a => `<span class="badge blue">${esc(setTitle(a.set_id))}${a.deadline ? " ⏰" + fmtDate(a.deadline) : ""}</span>`;
+        const chipBo = a => `<span class="badge blue">${esc(setTitle(a.set_id))}${a.deadline ? " " + icon("clock") + fmtDate(a.deadline) : ""}</span>`;
         const setsHtml = c._virtual ? "" : (!boDaGiao.length
           ? `<p class="lop-bo-trong muted">Chưa giao bộ nào cho lớp này</p>`
           : boDaGiao.length === 1
@@ -2741,7 +2741,7 @@
             <td style="white-space:nowrap">
               <!-- Việc THƯỜNG XUYÊN nhất (xem tiến độ) có nhãn chữ rõ ràng.
                    5 việc hiếm gom vào menu ••• để bảng không còn 6 icon phải đoán. -->
-              <button class="btn-sm btn-ghost" onclick="openStudentProgress('${s.id}')">📈 Tiến độ</button>
+              <button class="btn-sm btn-ghost" onclick="openStudentProgress('${s.id}')">${icon("chart")} Tiến độ</button>
               <button class="btn-icon btn-sm" data-tip="Việc khác" onclick="menuHocSinh(event,'${s.id}')">•••</button></td></tr>`;
         }).join("");
         // tóm tắt lớp: nói rõ số ngày im ắng, không chỉ "im ắng"
@@ -2763,16 +2763,16 @@
             ${c.level ? `<span class="badge">Level ${esc(c.level)}</span>` : ""}
             <!-- Bỏ "% đúng": nó không cho biết việc cần làm. Thay bằng thứ thật sự
                  cần biết ngay — mấy em im ắng và cả lớp đang nợ bao nhiêu từ. -->
-            ${quiet3.length ? `<span class="badge ${quiet7.length ? "red" : "orange"}" data-tip="${quiet7.length ? `${quiet7.length} em nghỉ từ 7 ngày` : `${quiet3.length} em nghỉ từ 3 ngày`}">😴 ${quiet3.length} em im ắng</span>` : `<span class="badge green">cả lớp đều đặn</span>`}
+            ${quiet3.length ? `<span class="badge ${quiet7.length ? "red" : "orange"}" data-tip="${quiet7.length ? `${quiet7.length} em nghỉ từ 7 ngày` : `${quiet3.length} em nghỉ từ 3 ngày`}">${icon("sleep")} ${quiet3.length} em im ắng</span>` : `<span class="badge green">cả lớp đều đặn</span>`}
             <!-- TRUNG BÌNH MỖI EM, không phải tổng của lớp: lớp 20 em luôn có
                  tổng lớn hơn lớp 5 em dù từng em học tốt hơn. Tổng để ở tooltip. -->
-            ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">🚨 ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
-            ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Trung bình mỗi em · cả lớp ${clsDue - clsOd} từ đến hạn hôm nay">🔥 ${tbMoiEm(clsDue - clsOd, act.length)} từ đến hạn/em</span>` : ""}
+            ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">${icon("alert")} ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
+            ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Trung bình mỗi em · cả lớp ${clsDue - clsOd} từ đến hạn hôm nay">${icon("flame")} ${tbMoiEm(clsDue - clsOd, act.length)} từ đến hạn/em</span>` : ""}
             ${c._virtual ? "" : `<span class="lop-nut">
-              <button class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">📈</button>
-              <button class="btn-icon btn-sm" data-tip="Sửa tên lớp" onclick="renameClass('${c.id}')">✏️</button>
-              <button class="btn-icon btn-sm" data-tip="Đặt level cho lớp" onclick="setClassLevel('${c.id}')">🎯</button>
-              <button class="btn-icon btn-sm" data-tip="Xóa lớp" onclick="delClass('${c.id}')">🗑️</button></span>`}
+              <button aria-label="Xem tiến độ lớp" class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")}</button>
+              <button aria-label="Sửa tên lớp" class="btn-icon btn-sm" data-tip="Sửa tên lớp" onclick="renameClass('${c.id}')">${icon("pencil")}</button>
+              <button aria-label="Đặt level cho lớp" class="btn-icon btn-sm" data-tip="Đặt level cho lớp" onclick="setClassLevel('${c.id}')">${icon("target")}</button>
+              <button aria-label="Xóa lớp" class="btn-icon btn-sm" data-tip="Xóa lớp" onclick="delClass('${c.id}')">${icon("trash")}</button></span>`}
           </div>
           ${setsHtml}
           <!-- M3: chọn cách sắp xếp danh sách học sinh. "Thứ tự tự sắp" giữ
@@ -2819,7 +2819,7 @@
             </div>`).join("") || `<p class="muted">Chưa có lớp nào.</p>`}
         </div>
         <div class="panel-muc" style="margin-top:var(--s-4)">
-          <button class="btn-green" style="width:100%" onclick="luuThuTuLop()">✅ Lưu thứ tự</button>
+          <button class="btn-green" style="width:100%" onclick="luuThuTuLop()">${icon("check")} Lưu thứ tự</button>
         </div>`;
     }
     function doiChoLop(i, huong) {
@@ -2990,14 +2990,14 @@
       m.id = "hs-menu"; m.className = "ctx-menu";
       m.innerHTML = `
         <div class="ctx-head">${esc(s.display_name)}</div>
-        <button onclick="closeMenuHS();giaoTuChoEm('${id}')">➕ Giao thêm từ</button>
-        <button onclick="closeMenuHS();editStudent('${id}')">📝 Sửa thông tin</button>
-        <button onclick="closeMenuHS();resetPw('${id}')">🔑 Đặt lại mật khẩu</button>
+        <button onclick="closeMenuHS();giaoTuChoEm('${id}')">${icon("plus")} Giao thêm từ</button>
+        <button onclick="closeMenuHS();editStudent('${id}')">${icon("pencil")} Sửa thông tin</button>
+        <button onclick="closeMenuHS();resetPw('${id}')">${icon("key")} Đặt lại mật khẩu</button>
         <button onclick="closeMenuHS();updStudent('${id}',{is_active:${!s.is_active}});setTimeout(loadClasses,300)">
           ${s.is_active ? "🔒 Khóa tài khoản" : "🔓 Mở khóa tài khoản"}</button>
-        <button onclick="closeMenuHS();showClassHistory('${id}')">📜 Lịch sử chuyển lớp</button>
+        <button onclick="closeMenuHS();showClassHistory('${id}')">${icon("history")} Lịch sử chuyển lớp</button>
         <div class="ctx-sep"></div>
-        <button class="ctx-danger" onclick="closeMenuHS();delStudent('${id}')">🗑️ Xóa học sinh</button>`;
+        <button class="ctx-danger" onclick="closeMenuHS();delStudent('${id}')">${icon("trash")} Xóa học sinh</button>`;
       document.body.appendChild(m);
       // đặt menu ngay dưới nút, tự lật lên nếu sát đáy màn hình
       const r = ev.currentTarget.getBoundingClientRect();
@@ -3035,7 +3035,7 @@
     }
 
     function popThemLop() {
-      modal(`<h3>➕ Thêm lớp mới</h3>
+      modal(`<h3>${icon("plus")} Thêm lớp mới</h3>
         <label>Tên lớp</label><input id="cls-name" placeholder="vd: Lớp 8A1" autofocus>
         <label>Mô tả <span class="muted">(không bắt buộc)</span></label><input id="cls-desc">
         <label>Level IELTS mặc định</label><select id="cls-level"></select>
@@ -3048,7 +3048,7 @@
     }
 
     function popThemHocSinh() {
-      modal(`<h3>➕ Thêm học sinh</h3>
+      modal(`<h3>${icon("plus")} Thêm học sinh</h3>
         <div class="pop-grid">
           <div><label>Tên đăng nhập</label><input id="st-username" placeholder="vd: an.nguyen"></div>
           <div><label>Tên hiển thị</label><input id="st-name" placeholder="vd: Nguyễn Văn An"></div>
@@ -3065,7 +3065,7 @@
     }
 
     function popTaoBo() {
-      modal(`<h3>➕ Tạo bộ từ mới</h3>
+      modal(`<h3>${icon("plus")} Tạo bộ từ mới</h3>
         <label>Tên bộ</label><input id="set-title" placeholder="vd: IELTS Environment">
         <label>Mô tả <span class="muted">(không bắt buộc)</span></label><input id="set-desc">
         <label>Xếp vào nhóm</label><select id="set-group"></select>
@@ -3078,7 +3078,7 @@
     }
 
     function popTaoNhom() {
-      modal(`<h3>📂 Tạo nhóm mới</h3>
+      modal(`<h3>${icon("folder")} Tạo nhóm mới</h3>
         <p class="muted" style="margin-top:0">Nhóm dùng để gom các bộ từ cùng trình độ hoặc cùng chủ đề.</p>
         <label>Tên nhóm</label><input id="grp-name" placeholder="vd: IELTS 4.0-5.0">
         <div class="pop-actions">
@@ -3168,7 +3168,7 @@
       // mà cũ là gì thì không ai còn nhớ.
       const { error } = await sb.from("students").update({ password_hash: await sha256(p), password_plain: p }).eq("id", id);
       if (error) return toast("Chưa đổi được mật khẩu: " + error.message, true);
-      modal(`<h3>🔑 Đã đổi mật khẩu</h3>
+      modal(`<h3>${icon("key")} Đã đổi mật khẩu</h3>
         <p>Mật khẩu mới của <b>${esc(s?.display_name || "")}</b> (tên đăng nhập <code>${esc(s?.username || "")}</code>) là:</p>
         <p style="font-size:1.5rem;font-weight:700;letter-spacing:1px;text-align:center;padding:14px;background:var(--bg2);border-radius:10px">${esc(p)}</p>
         <p class="muted">Nhớ báo lại cho em. Sau khi đóng cửa sổ này, mật khẩu sẽ được ẩn trong bảng — bấm vào ô để hiện lại.</p>
@@ -3180,7 +3180,7 @@
     function editStudent(id) {
       const s = students.find(x => x.id === id);
       if (!s) return;
-      modal(`<h3>📝 Sửa thông tin học sinh</h3>
+      modal(`<h3>${icon("pencil")} Sửa thông tin học sinh</h3>
         <label>Tên đăng nhập (không đổi được)</label>
         <input value="${esc(s.username)}" disabled style="opacity:.6">
         <label>Tên hiển thị</label><input id="es-name" value="${esc(s.display_name)}">
@@ -3190,7 +3190,7 @@
         </div>
         <label>Đặt mật khẩu mới (để trống nếu không đổi)</label><input id="es-pass" type="text" placeholder="••••">
         <label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="es-active" ${s.is_active ? "checked" : ""}> Tài khoản đang hoạt động</label>
-        <div style="margin-top:12px"><button onclick="saveEditStudent('${id}')">💾 Lưu</button>
+        <div style="margin-top:12px"><button onclick="saveEditStudent('${id}')">${icon("save")} Lưu</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button></div>`);
     }
     async function saveEditStudent(id) {
@@ -3223,7 +3223,7 @@
     async function showClassHistory(id) {
       const { data } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
       const nm = cid => classes.find(c => c.id === cid)?.name || "(chưa xếp)";
-      modal(`<h3>📜 Lịch sử chuyển lớp</h3>${(data || []).map(h =>
+      modal(`<h3>${icon("history")} Lịch sử chuyển lớp</h3>${(data || []).map(h =>
         `<p>${new Date(h.changed_at).toLocaleDateString("vi-VN")}: ${esc(nm(h.old_class_id))} → <b>${esc(nm(h.new_class_id))}</b></p>`).join("") || "<p class='muted'>Chưa có lần chuyển lớp nào</p>"}
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
     }
@@ -3364,10 +3364,10 @@
       const setRow = s => {
         const targets = setsAsg[s.id] || [];
         const asgHtml = s.is_published
-          ? '<span class="badge green">🌐 Công khai toàn trường</span>'
+          ? `<span class="badge green">${icon("globe")} Công khai toàn trường</span>`
           : targets.length
-            ? targets.slice(0, 4).map(a => `<span class="badge blue">${a.class_id ? "🏫 " + esc(cn(a.class_id)) : "👤 " + esc(sn(a.student_id))}</span>`).join(" ") + (targets.length > 4 ? ` <span class="badge">+${targets.length - 4}</span>` : "")
-            : '<span class="badge orange">🔒 Chưa gán cho ai</span>';
+            ? targets.slice(0, 4).map(a => `<span class="badge blue">${a.class_id ? icon("home") + " " + esc(cn(a.class_id)) : icon("user") + " " + esc(sn(a.student_id))}</span>`).join(" ") + (targets.length > 4 ? ` <span class="badge">+${targets.length - 4}</span>` : "")
+            : `<span class="badge orange">${icon("lock")} Chưa gán cho ai</span>`;
         return `<div class="assign-row" style="gap:12px" data-set="${s.id}" ondragover="allowDrop(event)" ondrop="dropOnSet(event,this)">
           <span class="draghandle" draggable="true" ondragstart="dragStartSet(event,this.closest('[data-set]'))" title="Kéo để sắp xếp">⠿</span>
           <input type="checkbox" class="setchk" value="${s.id}" ${selectedSets.has(s.id) ? "checked" : ""} onchange="toggleSetSel('${s.id}',this.checked)">
@@ -3384,13 +3384,13 @@
             if (!setsCnt[s.id]) return "";                       // bộ rỗng thì thôi
             if (!nQ) return `<span class="badge red" data-tip="Chưa có câu hỏi nào — học sinh chưa học được bộ này">❗ chưa có câu hỏi</span>`;
             return `<span class="badge" data-tip="${nQ} câu hỏi đang bật trong bộ này">${nQ} câu</span>` +
-              (thieu ? ` <span class="badge orange" data-tip="${thieu} từ chưa có câu hỏi nào">⚠️ ${thieu} từ thiếu câu</span>` : "");
+              (thieu ? ` <span class="badge orange" data-tip="${thieu} từ chưa có câu hỏi nào">${icon("alert")} ${thieu} từ thiếu câu</span>` : "");
           })()}
           <span class="set-giao" onclick="quickAssign('${s.id}')" title="Bấm để gán nhanh">${asgHtml} ✎</span>
-          <a href="#" onclick="gotoBankAdd('${s.id}','');return false" title="Cập nhật kho câu hỏi cho bộ này">❓ Câu hỏi</a>
+          <a href="#" onclick="gotoBankAdd('${s.id}','');return false" title="Cập nhật kho câu hỏi cho bộ này">${icon("help")} Câu hỏi</a>
           <a href="#" onclick="cloneSet('${s.id}');return false" title="Nhân bản bộ này">⧉ Nhân bản</a>
-          <a href="#" onclick="openSetDetail('${s.id}');return false" title="Mở chi tiết">✏️ Mở</a>
-          <a href="#" onclick="delSet('${s.id}');return false" style="color:var(--red)">🗑️</a>
+          <a href="#" onclick="openSetDetail('${s.id}');return false" title="Mở chi tiết">${icon("pencil")} Mở</a>
+          <a href="#" onclick="delSet('${s.id}');return false" style="color:var(--red)">${icon("trash")}</a>
         </div>`;
       };
       const prevOpenF = new Set([...document.querySelectorAll("#sets-groups details[open]")].map(d => d.dataset.folderWrap));
@@ -3401,9 +3401,9 @@
         const doiSang = b.loai === "lop" ? "chung" : "lop";
         const folderTools = b.g._virtual ? "" :
           `<button class="btn-icon btn-sm" data-tip="Chuyển sang ${doiSang === "lop" ? "Theo lớp" : "Kho chung"}"
-             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}','${doiSang}')">${doiSang === "lop" ? "🏫" : "📚"}</button>
-           <button class="btn-icon btn-sm" data-tip="Đổi tên nhóm" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')">✏️</button>
-           <button class="btn-icon btn-sm" data-tip="Xóa nhóm" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')">🗑️</button>`;
+             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}','${doiSang}')">${icon(doiSang === "lop" ? "home" : "book")}</button>
+           <button aria-label="Đổi tên nhóm" class="btn-icon btn-sm" data-tip="Đổi tên nhóm" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')">${icon("pencil")}</button>
+           <button aria-label="Xóa nhóm" class="btn-icon btn-sm" data-tip="Xóa nhóm" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')">${icon("trash")}</button>`;
         const dragFolder = b.g._virtual ? "" :
           `<span class="draghandle" draggable="true" ondragstart="dragStartFolder(event,this.closest('details'))" title="Kéo để sắp xếp nhóm">⠿</span>`;
         return `<details class="card" style="padding:14px 20px" data-folder-wrap="${gid || "__other"}" ${openAttr}
@@ -3433,8 +3433,8 @@
         </div>` : "";
 
       document.getElementById("sets-groups").innerHTML =
-        khu("🏫 Theo lớp", "giao riêng cho từng lớp", hienThi.filter(b => b.loai === "lop")) +
-        khu("📚 Kho chung", "công khai toàn trường", hienThi.filter(b => b.loai === "chung"))
+        khu(icon("home") + " Theo lớp", "giao riêng cho từng lớp", hienThi.filter(b => b.loai === "lop")) +
+        khu(icon("book") + " Kho chung", "công khai toàn trường", hienThi.filter(b => b.loai === "chung"))
         || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
       updateSetSelCount();
     }
@@ -3633,10 +3633,10 @@
       const cur = targets.map(a => `<div class="assign-row">
           <span class="who">${a.class_id ? "🏫 " + esc(cn(a.class_id)) : "👤 " + esc(sn(a.student_id))}</span>
           <a href="#" style="color:var(--red)" onclick="qaRemove('${a.id}','${setId}');return false">✕ bỏ gán</a></div>`).join("") || "<p class='muted'>Chưa gán cho ai</p>";
-      modal(`<h3>🎯 Gán nhanh: ${esc(s.title)}</h3>
+      modal(`<h3>${icon("target")} Gán nhanh: ${esc(s.title)}</h3>
         <div style="margin-bottom:10px">${s.is_published
-          ? `<span class="badge green">🌐 Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',false)">Chuyển sang giới hạn</button>`
-          : `<span class="badge orange">🔒 Giới hạn</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',true)">Công khai toàn trường</button>`}</div>
+          ? `<span class="badge green">${icon("globe")} Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',false)">Chuyển sang giới hạn</button>`
+          : `<span class="badge orange">${icon("lock")} Giới hạn</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',true)">Công khai toàn trường</button>`}</div>
         <div class="field-row">
           <div class="field"><label>Gán cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
           <div class="field"><label>Hoặc học sinh</label><select id="qa-student"></select></div>
@@ -3735,7 +3735,7 @@
       if (needSel()) return;
       const clsOpts = classes.map(c => `<option value="c:${c.id}">🏫 ${esc(c.name)}</option>`).join("");
       const stOpts = students.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("");
-      modal(`<h3>🎯 Gán ${selectedSets.size} bộ đã chọn</h3>
+      modal(`<h3>${icon("target")} Gán ${selectedSets.size} bộ đã chọn</h3>
         <label>Chọn 1 hoặc nhiều lớp / học sinh (giữ Ctrl để chọn nhiều)</label>
         <select id="ba-targets" multiple size="10" style="height:auto">${clsOpts}${stOpts}</select>
         <label>Deadline chung (tùy chọn)</label><input type="date" id="ba-deadline">
@@ -3927,7 +3927,7 @@
       const tenNhom = (nhom.find(g => g.id === s.group_id) || {}).name;
       const cr = document.getElementById("sd-crumb");
       if (cr) cr.innerHTML =
-        `<a href="#" onclick="showTab('sets');return false">📚 Bộ từ vựng</a><span class="sep">›</span>` +
+        `<a href="#" onclick="showTab('sets');return false">${icon("book")} Bộ từ vựng</a><span class="sep">›</span>` +
         (tenNhom ? `<span class="cur">${esc(tenNhom)}</span><span class="sep">›</span>` : "") +
         `<span class="cur">${esc(s.title)}</span>`;
 
@@ -4046,7 +4046,7 @@
         <div class="assign-row">
           <span class="who">${a.class_id ? "🏫 <b>" + esc(cn(a.class_id) || "?") + "</b> <span class='muted'>(cả lớp)</span>"
                                           : "👤 <b>" + esc(sn(a.student_id) || "?") + "</b> <span class='muted'>(cá nhân)</span>"}</span>
-          <span class="dl">${a.deadline ? "⏰ Hạn: " + fmtDate(a.deadline) : "<span class='muted'>không có hạn</span>"}</span>
+          <span class="dl">${a.deadline ? icon("clock") + " Hạn: " + fmtDate(a.deadline) : "<span class='muted'>không có hạn</span>"}</span>
           ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="danhDauXongHan('${a.id}', this)"> đã xong</label>` : ""}
           <a href="#" onclick="delAssignment('${a.id}');return false" style="color:var(--red)">✕ bỏ gán</a>
         </div>`).join("") || "<p class='muted'>Chưa gán cho ai — bộ này hiện chỉ hiện với học sinh nếu ở chế độ công khai.</p>";
@@ -4115,9 +4115,9 @@
           <td class="muted" style="white-space:nowrap">${w.phonetic ? esc(w.phonetic) : '<span style="opacity:.5">—</span>'}</td>
           <td>${senses.map(se => `<div><span class="pos" style="color:var(--accent2);font-style:italic">${esc(se.part_of_speech || "")}</span> ${esc(se.definition)}</div>`).join("")}</td>
           <td class="muted">${senses.flatMap(se => (se.word_synonyms || []).map(sy => sy.synonym_text)).join(", ")}</td>
-          <td style="white-space:nowrap"><button class="btn-icon btn-sm" data-tip="Câu bài tập" onclick="gotoBank('${w.id}')">✏️</button>
-              <button class="btn-icon btn-sm" data-tip="Sửa từ" onclick="editWord('${w.id}')">🛠️</button>
-              <button class="btn-icon btn-sm" data-tip="Xóa từ" onclick="delWord('${w.id}')">🗑️</button></td></tr>`;
+          <td style="white-space:nowrap"><button aria-label="Câu bài tập" class="btn-icon btn-sm" data-tip="Câu bài tập" onclick="gotoBank('${w.id}')">${icon("pencil")}</button>
+              <button aria-label="Sửa từ" class="btn-icon btn-sm" data-tip="Sửa từ" onclick="editWord('${w.id}')">${icon("wrench")}</button>
+              <button aria-label="Xóa từ" class="btn-icon btn-sm" data-tip="Xóa từ" onclick="delWord('${w.id}')">${icon("trash")}</button></td></tr>`;
       }).join("") || `<tr><td colspan="6" class="muted">Chưa có từ nào</td></tr>`;
     }
     // Lấp phiên âm cho 1 danh sách từ [{id,term}]; progEl (tùy chọn) để hiện tiến trình
@@ -4652,12 +4652,12 @@
       if (!so || so.setId !== curSetId) { el.innerHTML = ""; return; }
       el.innerHTML = `
         <div class="card" style="border-color:var(--orange);background:var(--bg2)">
-          <b>📌 Lần nhập lúc ${esc(soGio(so))} còn dở</b>
+          <b>${icon("pin")} Lần nhập lúc ${esc(soGio(so))} còn dở</b>
           <span class="badge orange">${so.xong.length}/${so.tong} từ đã vào kho</span>
           <p class="muted" style="margin:6px 0">Phần chưa lưu vẫn được giữ lại. Bấm "Nhập tiếp"
             là web chỉ ghi phần còn thiếu, không ghi lại phần đã có.</p>
-          <button class="btn-sm" onclick="soNhapTiep()">▶ Nhập tiếp phần thiếu</button>
-          <button class="btn-sm btn-ghost" onclick="soDoiChieu()">🔍 Đối chiếu với kho</button>
+          <button class="btn-sm" onclick="soNhapTiep()">${icon("play")} Nhập tiếp phần thiếu</button>
+          <button class="btn-sm btn-ghost" onclick="soDoiChieu()">${icon("search")} Đối chiếu với kho</button>
           <button class="btn-sm btn-ghost" onclick="soBo()">✕ Bỏ sổ này</button>
         </div>`;
     }
@@ -4801,13 +4801,13 @@
     function editWord(id) {
       const w = curWords.find(x => x.id === id);
       const senses = (w.word_senses || []).sort((a, b) => a.sort_order - b.sort_order);
-      modal(`<h3>🛠️ Sửa từ</h3>
+      modal(`<h3>${icon("wrench")} Sửa từ</h3>
         <label>Từ</label><input id="ew-term" value="${esc(w.term)}">
         <label>Phiên âm</label><input id="ew-phonetic" value="${esc(w.phonetic || "")}">
         <div id="ew-senses">${senses.map(se => senseRowHtml(se, (se.word_synonyms || []).map(s => s.synonym_text).join(", "))).join("")}</div>
         <button class="btn-ghost btn-sm" onclick="document.getElementById('ew-senses').insertAdjacentHTML('beforeend', senseRowHtml())">+ Thêm nghĩa</button>
         <p class="muted">Lưu ý: bấm Lưu sẽ thay toàn bộ nghĩa cũ bằng nội dung trong khung này.</p>
-        <button onclick="saveEditWord('${id}')">💾 Lưu</button>
+        <button onclick="saveEditWord('${id}')">${icon("save")} Lưu</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
     }
     // ============================================================
@@ -5066,7 +5066,7 @@
       catch (e) {
         console.warn("checkDuplicates:", e?.message || e);
         _dupData = null;
-        modal(`<h3>🔍 Rà soát trùng lặp</h3>
+        modal(`<h3>${icon("search")} Rà soát trùng lặp</h3>
           <p class="muted">Chưa đọc đủ dữ liệu nên <b>chưa quét được</b>.
           Bảng này có nút xoá từ, và số "bao nhiêu em đã học" mà sai thì PG dễ xoá
           nhầm mất tiến độ của các em — nên thà chưa hiện.</p>
@@ -5077,7 +5077,7 @@
     }
     async function _checkDuplicatesThat() {
       if (!curSetId) return toast("Hãy mở một bộ từ trước", true);
-      modal(`<h3>🔍 Rà soát trùng lặp</h3><p class="muted">Đang quét toàn bộ kho từ...</p>`);
+      modal(`<h3>${icon("search")} Rà soát trùng lặp</h3><p class="muted">Đang quét toàn bộ kho từ...</p>`);
 
       const [all, groups] = await Promise.all([
         fetchAllStrict(() => sb.from("vocab_words")
@@ -5151,23 +5151,23 @@
           </summary>
           <div class="dup-body">
             <div class="dup-row here">
-              <span class="dup-where"><b>📍 Bộ đang mở</b>
+              <span class="dup-where"><b>${icon("pin")} Bộ đang mở</b>
                 ${nHoc ? `<span class="badge orange" title="Xoá sẽ mất tiến độ của ${nHoc} học sinh">${nHoc} HS đã học</span>`
                        : `<span class="badge">chưa ai học</span>`}</span>
-              <button class="btn-sm btn-red" data-xoa-trung="${m.idTrongBoNay}" data-xoa-ten="${esc(m.term)}" data-xoa-trong-bo="1">🗑️ Xoá khỏi bộ này</button>
+              <button class="btn-sm btn-red" data-xoa-trung="${m.idTrongBoNay}" data-xoa-ten="${esc(m.term)}" data-xoa-trong-bo="1">${icon("trash")} Xoá khỏi bộ này</button>
             </div>
             ${dsBo.map(b => {
               const n = soHoc[b.wordId] || 0;
               const cung = m.cungNhom.some(x => x.wordId === b.wordId);
               return `<div class="dup-row">
                 <span class="dup-where">
-                  ${cung ? `<span class="badge red" title="Cùng thư mục với bộ đang mở">⚠️ cùng thư mục</span>` : ""}
+                  ${cung ? `<span class="badge red" title="Cùng thư mục với bộ đang mở">${icon("alert")} cùng thư mục</span>` : ""}
                   <b>${esc(b.tenBo)}</b>
                   <span class="muted">📂 ${esc(b.tenNhom)}</span>
                   ${n ? `<span class="badge orange" title="Xoá sẽ mất tiến độ của ${n} học sinh">${n} HS đã học</span>`
                       : `<span class="badge">chưa ai học</span>`}
                 </span>
-                <button class="btn-sm btn-red" data-xoa-trung="${b.wordId}" data-xoa-ten="${esc(m.term)}" data-xoa-trong-bo="0">🗑️ Xoá khỏi bộ này</button>
+                <button class="btn-sm btn-red" data-xoa-trung="${b.wordId}" data-xoa-ten="${esc(m.term)}" data-xoa-trong-bo="0">${icon("trash")} Xoá khỏi bộ này</button>
               </div>`;
             }).join("")}
           </div></details>`;
@@ -5176,7 +5176,7 @@
       const khoiNghiem = cungThuMuc.length ? `
         <div class="dup-block nghiem">
           <div class="dup-head">
-            <b>⚠️ Trùng ngay trong thư mục "${esc(tenNhomHienTai)}"</b>
+            <b>${icon("alert")} Trùng ngay trong thư mục "${esc(tenNhomHienTai)}"</b>
             <span class="badge red">${cungThuMuc.length} từ</span>
           </div>
           <p class="muted" style="margin:2px 0 10px;font-size:.84rem">
@@ -5195,7 +5195,7 @@
         </details>` : "";
 
       const trong = !cungThuMuc.length && !khacThuMuc.length;
-      modal(`<h3>🔍 Rà soát trùng lặp</h3>
+      modal(`<h3>${icon("search")} Rà soát trùng lặp</h3>
         ${trong
           ? `<div class="empty"><span class="e-ico">👍</span>Không có từ nào của bộ này bị trùng ở nơi khác.</div>`
           : `<p class="muted" style="margin-top:0">Tìm thấy <b>${cungThuMuc.length + khacThuMuc.length}</b> từ xuất hiện ở nhiều bộ.</p>
@@ -5324,9 +5324,9 @@
         <div class="card bulk-bar hidden" id="bank-bulk-bar">
           <b>Đã chọn: <span id="bkq-count">0</span> câu</b>
           <span class="spacer" style="flex:1"></span>
-          <button class="btn-sm btn-ghost" onclick="bankBulkActive(false)">⏸ Tắt</button>
-          <button class="btn-sm btn-ghost" onclick="bankBulkActive(true)">▶ Bật</button>
-          <button class="btn-sm btn-red" onclick="bankBulkDelete()">🗑️ Xóa đã chọn</button>
+          <button class="btn-sm btn-ghost" onclick="bankBulkActive(false)">${icon("pause")} Tắt</button>
+          <button class="btn-sm btn-ghost" onclick="bankBulkActive(true)">${icon("play")} Bật</button>
+          <button class="btn-sm btn-red" onclick="bankBulkDelete()">${icon("trash")} Xóa đã chọn</button>
           <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" onclick="bankSelectAll(false);document.getElementById('bkq-all').checked=false">✕</button>
         </div>` : "";
       container.innerHTML = toolbar + bankWords.map(w => {
@@ -5345,15 +5345,15 @@
         const qRows = (w.questions || []).map(q => `
           <div class="assign-row" style="margin:6px 0;${q.is_active ? "" : "opacity:.4"}">
             <input type="checkbox" class="bkqchk" value="${q.id}" data-word="${w.id}" onchange="bankToggleQ('${q.id}',this.checked)">
-            ${studentId && usedQ.has(q.id) ? '<span class="badge green">✔ đã đúng</span>' : ""}
+            ${studentId && usedQ.has(q.id) ? `<span class="badge green">${icon("check")} đã đúng</span>` : ""}
             <span style="flex:1">${esc(q.content?.sentence || "")}</span>
             <!-- Ý3: đường NGƯỢC — từ một câu hỏi xem ai đang sai nó.
                  Câu bị sai 80% thường là câu tồi, không phải học sinh kém. -->
-            <a href="#" onclick="moPanelCauHoi('${q.id}','${w.id}');return false" title="Ai đang sai câu này?">👥</a>
-            <a href="#" onclick="lamThuCau('${q.id}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">▶️</a>
-            <a href="#" onclick="bankEditQ('${q.id}');return false" title="Sửa câu này">✏️</a>
-            <a href="#" data-bat-tat="${q.id}" data-bat="${q.is_active ? 0 : 1}" title="${q.is_active ? "Tạm tắt" : "Bật lại"}">${q.is_active ? "⏸" : "▶"}</a>
-            <a href="#" style="color:var(--red)" onclick="delBankQ('${q.id}');return false" title="Xóa câu này">🗑️</a>
+            <a href="#" onclick="moPanelCauHoi('${q.id}','${w.id}');return false" title="Ai đang sai câu này?">${icon("users")}</a>
+            <a href="#" onclick="lamThuCau('${q.id}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">${icon("play")}</a>
+            <a href="#" onclick="bankEditQ('${q.id}');return false" title="Sửa câu này">${icon("pencil")}</a>
+            <a href="#" data-bat-tat="${q.id}" data-bat="${q.is_active ? 0 : 1}" title="${q.is_active ? "Tạm tắt" : "Bật lại"}">${q.is_active ? icon("pause") : icon("play")}</a>
+            <a href="#" style="color:var(--red)" onclick="delBankQ('${q.id}');return false" title="Xóa câu này">${icon("trash")}</a>
           </div>`).join("") || "<p class='muted'>Chưa có câu nào — dán câu ở khung trên.</p>";
         const wq = (w.questions || []).length;
         return `<details class="card" data-key="bw:${w.id}" style="padding:14px 20px" ${wq && wq <= 8 ? "open" : ""}>
@@ -5461,7 +5461,7 @@
     async function bankEditQ(id) {
       const q = bankWords.flatMap(w => w.questions || []).find(x => x.id === id);
       if (!q) return;
-      modal(`<h3>✏️ Sửa câu hỏi</h3>
+      modal(`<h3>${icon("pencil")} Sửa câu hỏi</h3>
         <label>Câu (bọc từ cần luyện trong **...**)</label>
         <textarea id="eq-line" style="min-height:80px">${esc(q.content?.raw || q.content?.sentence || "")}</textarea>
         <button onclick="saveEditQ('${id}')">Lưu</button>
@@ -5774,7 +5774,7 @@
           <thead><tr><th class="gn-cau">Câu</th>${cot}<th>dùng chung</th></tr></thead>
           <tbody>${hang}</tbody>
         </table></div>
-        <div class="gn-luu"><button onclick="luuBangGanNghia('${w.id}')">💾 Lưu ${qs.length} câu của "${esc(w.term)}"</button></div>
+        <div class="gn-luu"><button onclick="luuBangGanNghia('${w.id}')">${icon("save")} Lưu ${qs.length} câu của "${esc(w.term)}"</button></div>
       </div>`;
     }
 
@@ -5866,7 +5866,7 @@
             : `<span class="badge">${ds.length} nghĩa</span>`}
           ${!qs.length ? `<span class="badge red">chưa có câu nào</span>`
             : chuaGan ? `<span class="badge orange" data-tip="Câu chưa gắn nghĩa nào — có thể bị đưa ra cho bất kỳ nghĩa nào của từ">${chuaGan}/${qs.length} câu chưa gắn nghĩa</span>`
-            : `<span class="badge green">✔ ${qs.length} câu đã gắn đủ</span>`}
+            : `<span class="badge green">${icon("check")} ${qs.length} câu đã gắn đủ</span>`}
         </button>
         <div class="dn-than hidden"></div>
       </div>`;
@@ -5878,7 +5878,7 @@
       return `
         <p class="muted">Câu "dùng chung" là câu chưa gắn nghĩa — nó có thể bị đưa ra cho
           <b>bất kỳ nghĩa nào</b> của từ. Bấm vào một từ để bung bảng rồi tick nghĩa cho từng câu.</p>
-        ${conLai ? `<button onclick="dnXepThu()">🤖 Máy xếp thử ${conLai} câu còn lại</button>` : ""}
+        ${conLai ? `<button onclick="dnXepThu()">${icon("sparkles")} Máy xếp thử ${conLai} câu còn lại</button>` : ""}
         <div id="dn-auto"></div>
         ${ds.map(dnDong).join("") || `<p class="muted">Bộ này không có từ nào nhiều nghĩa.</p>`}`;
     }
@@ -6018,9 +6018,9 @@
                 <td><span class="badge ${x.pct >= 80 ? "red" : "orange"}">${x.pct}% sai</span></td>
                 <td class="muted">${x.tong}</td>
                 <td style="white-space:nowrap">
-                  <a href="#" onclick="lamThuCau('${x.qid}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">▶️</a>
-                  <a href="#" onclick="bankEditQ('${x.qid}');return false" title="Sửa câu này">✏️</a>
-                  <a href="#" style="color:var(--red)" onclick="delBankQ('${x.qid}');return false" title="Xóa câu này">🗑️</a>
+                  <a href="#" onclick="lamThuCau('${x.qid}','${w.id}');return false" title="Làm thử đúng như học sinh thấy">${icon("play")}</a>
+                  <a href="#" onclick="bankEditQ('${x.qid}');return false" title="Sửa câu này">${icon("pencil")}</a>
+                  <a href="#" style="color:var(--red)" onclick="delBankQ('${x.qid}');return false" title="Xóa câu này">${icon("trash")}</a>
                 </td></tr>`;
             }).join("")}</tbody></table></div>`;
 
@@ -6098,12 +6098,12 @@
       if (!so || so.setId !== sid) { el.innerHTML = ""; return; }
       el.innerHTML = `
         <div class="card" style="border-color:var(--orange);background:var(--bg2)">
-          <b>📌 Lần lưu câu lúc ${esc(soGio(so))} còn dở</b>
+          <b>${icon("pin")} Lần lưu câu lúc ${esc(soGio(so))} còn dở</b>
           <span class="badge orange">${so.xong.length + (so.daCo || 0)}/${so.tong} câu đã vào kho</span>
           <p class="muted" style="margin:6px 0">Phần chưa lưu vẫn được giữ lại. Bấm "Lưu tiếp"
             là web chỉ ghi câu còn thiếu — câu đã vào kho không bị ghi lần hai.</p>
-          <button class="btn-sm" onclick="soCauLuuTiep()">▶ Lưu tiếp phần thiếu</button>
-          <button class="btn-sm btn-ghost" onclick="soCauDoiChieu()">🔍 Đối chiếu với kho</button>
+          <button class="btn-sm" onclick="soCauLuuTiep()">${icon("play")} Lưu tiếp phần thiếu</button>
+          <button class="btn-sm btn-ghost" onclick="soCauDoiChieu()">${icon("search")} Đối chiếu với kho</button>
           <button class="btn-sm btn-ghost" onclick="soCauBo()">✕ Bỏ sổ này</button>
         </div>`;
     }
@@ -6413,15 +6413,15 @@
       const dueTot = sum(p => p.due), odTotHT = sum(p => p.od);
       document.getElementById("pg-alltiles").innerHTML =
         tile("", active.length, "Học sinh", `${pgClasses.length} lớp`) +
-        tile(dueTot ? "orange" : "green", tbHT(dueTot), "🔥 Từ đến hạn ôn",
+        tile(dueTot ? "orange" : "green", tbHT(dueTot), icon("flame") + " Từ đến hạn ôn",
              dueTot ? `trung bình mỗi em · ${dueTot} toàn hệ thống` : "không ai tồn bài") +
-        tile(odTotHT ? "red" : "green", tbHT(odTotHT), "🚨 Từ đã quá hạn",
+        tile(odTotHT ? "red" : "green", tbHT(odTotHT), icon("alert") + " Từ đã quá hạn",
              odTotHT ? `trung bình mỗi em · ${odTotHT} toàn hệ thống` : "không từ nào bị bỏ quên") +
         tile(pctThuoc >= 60 ? "green" : pctThuoc >= 30 ? "orange" : "accent", pctThuoc + "%", "Mức thuộc trung bình",
              `${pgStat._coThuoc ? tbHT(tongThuoc) : "…"}/${tbHT(tongHoc)} từ mỗi em`) +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", t7 ? `${tbHT(t7)} câu/em` : "chưa có lượt nào") +
-        tile(quiet ? "red" : "green", quiet, "😴 Im ắng ≥ 3 ngày", quiet ? "cần nhắc học" : "cả trường đều đặn 👍");
+        tile(quiet ? "red" : "green", quiet, icon("sleep") + " Im ắng ≥ 3 ngày", quiet ? "cần nhắc học" : "cả trường đều đặn 👍");
 
       // gom số liệu từng lớp trước, để còn sắp xếp
       const sortMode = document.getElementById("pg-cls-sort")?.value || "order";
@@ -6461,12 +6461,12 @@
           <span class="r-main"><b>${esc(c.name)}</b>
             <span class="muted">${mem.length} học sinh · trung bình ${tb(mastered)}/${tb(learned)} từ đã thuộc</span></span>
           <span class="r-side">
-            ${due ? `<span class="badge orange" data-tip="${due} từ cộng dồn cả lớp">🔥 ${tb(due)} từ đến hạn/em</span>` : `<span class="badge green">không tồn bài</span>`}
-            ${odTot ? `<span class="badge red" data-tip="${odTot} từ cả lớp · lâu nhất ${odMaxC} ngày">🚨 ${tb(odTot)} quá hạn/em</span>` : ""}
+            ${due ? `<span class="badge orange" data-tip="${due} từ cộng dồn cả lớp">${icon("flame")} ${tb(due)} từ đến hạn/em</span>` : `<span class="badge green">không tồn bài</span>`}
+            ${odTot ? `<span class="badge red" data-tip="${odTot} từ cả lớp · lâu nhất ${odMaxC} ngày">${icon("alert")} ${tb(odTot)} quá hạn/em</span>` : ""}
             ${accBadge(s7, sc7)}
             <span class="badge" data-tip="${s7} câu cả lớp trong 7 ngày">${tb(s7)} câu/em · 7 ngày</span>
             ${q ? `<span class="badge red">${q} em im ắng</span>` : ""}
-            ${pend ? `<span class="badge orange">🙋 ${pend} từ chờ duyệt</span>` : ""}
+            ${pend ? `<span class="badge orange">${icon("check")} ${pend} từ chờ duyệt</span>` : ""}
           </span>
           <span class="r-go">›</span></button>`;
       }).join("");
@@ -6485,7 +6485,7 @@
       try { await _weeklyReportThat(); }
       catch (e) {
         console.warn("weeklyReport:", e?.message || e);
-        modal(`<h3>📋 Báo cáo tuần</h3>
+        modal(`<h3>${icon("clipboard")} Báo cáo tuần</h3>
           <p class="muted">Chưa đọc đủ dữ liệu nên <b>chưa dựng được báo cáo</b>.
           Bản này PG copy ra gửi phụ huynh, nên một con số thiếu là đi thẳng vào
           tin nhắn cho gia đình em — thà chưa có còn hơn có mà sai.</p>
@@ -6608,10 +6608,10 @@
         lines.push("", "→ Gợi ý: nên dạy lại các từ này trên lớp.");
       }
       const text = lines.join("\n");
-      modal(`<h3>📋 Báo cáo tuần</h3>
+      modal(`<h3>${icon("clipboard")} Báo cáo tuần</h3>
         <p class="muted">Sinh từ dữ liệu 7 ngày gần nhất. Bấm Sao chép rồi dán vào Zalo / email.</p>
         <textarea id="wr-text" style="min-height:340px;font-family:ui-monospace,Consolas,monospace;font-size:.85rem">${esc(text)}</textarea>
-        <button onclick="copyReport()">📋 Sao chép</button>
+        <button onclick="copyReport()">${icon("clipboard")} Sao chép</button>
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
     }
     function copyReport() {
@@ -6662,8 +6662,8 @@
           return `<button class="rowlink" onclick="openStudentProgress('${s.id}')">
             <span class="r-main"><b>${esc(s.display_name)}</b><span class="muted">${esc(cn(s.class_id))}</span></span>
             <span class="r-side">
-              ${p.od ? `<span class="badge red">🚨 ${p.od} quá hạn</span>` : ""}
-              ${p.pending ? `<span class="badge orange">🙋 ${p.pending} chờ duyệt</span>` : ""}
+              ${p.od ? `<span class="badge red">${icon("alert")} ${p.od} quá hạn</span>` : ""}
+              ${p.pending ? `<span class="badge orange">${icon("check")} ${p.pending} chờ duyệt</span>` : ""}
               ${accBadge(p.t7, p.c7)}${quietLabel(daysSince(p.last))}
             </span><span class="r-go">›</span></button>`;
         }).join("")}</div>`;
@@ -6682,7 +6682,7 @@
       setHash("progress/class/" + (classId || "none"));
       pgShow("class");
       document.getElementById("pg-crumb-class").innerHTML =
-        `<a href="#" onclick="loadProgress();return false">📈 Tiến độ</a><span class="sep">›</span><span class="cur">${esc(c.name)}</span>`;
+        `<a href="#" onclick="loadProgress();return false">${icon("chart")} Tiến độ</a><span class="sep">›</span><span class="cur">${esc(c.name)}</span>`;
       document.getElementById("pgc-name").textContent = c.name;
       ghiVuaXem({ loai: "lop", id: classId || "none", ten: c.name });
       veDauTrangLop(c, classId);
@@ -6706,9 +6706,9 @@
       const thuocTB = pgStat._coThuoc ? tb(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0)) : "…";
       document.getElementById("pgc-tiles").innerHTML =
         tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em có làm bài tuần này`) +
-        tile(due ? "orange" : "green", tb(due), "🔥 Từ đến hạn ôn",
+        tile(due ? "orange" : "green", tb(due), icon("flame") + " Từ đến hạn ôn",
              due ? `trung bình mỗi em · ${due} cả lớp` : "cả lớp đang theo kịp") +
-        (pend ? tile("orange", pend, "🙋 Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
+        (pend ? tile("orange", pend, icon("check") + " Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
         tile("accent", `${thuocTB}/${hocTB}`, "Từ đã thuộc",
              "trung bình mỗi em") +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
@@ -6814,8 +6814,8 @@
                p.due đã BAO GỒM cả từ quá hạn, nên phải trừ ra để hai số không
                cộng chồng lên nhau khi đọc. -->
           <span class="stu-han">
-            ${p.due - p.od > 0 ? `<span class="badge orange" data-tip="${p.due - p.od} từ đến hạn ôn hôm nay" data-tip-pos="down">🔥 ${p.due - p.od}</span>` : ""}
-            ${p.od ? `<span class="badge red" data-tip="${p.od} từ đã quá hạn · lâu nhất ${p.odMax} ngày" data-tip-pos="down">🚨 ${p.od}</span>` : ""}
+            ${p.due - p.od > 0 ? `<span class="badge orange" data-tip="${p.due - p.od} từ đến hạn ôn hôm nay" data-tip-pos="down">${icon("flame")} ${p.due - p.od}</span>` : ""}
+            ${p.od ? `<span class="badge red" data-tip="${p.od} từ đã quá hạn · lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${p.od}</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
           <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được
@@ -6893,7 +6893,7 @@
         const conLai = ["od2", "od1", "today"].reduce((n, k) => n + (bk[k] || []).length, 0);
         const uoc = uocLuongPhut(conLai * CAU_MOI_TU, bk.giayMoiCau);
         const nutLon = conLai
-          ? `<div class="vnh-nut"><b>✏️ Ôn tập hôm nay — ${conLai} từ${uoc ? ` · ${uoc}` : ""}</b></div>`
+          ? `<div class="vnh-nut"><b>${icon("pencil")} Ôn tập hôm nay — ${conLai} từ${uoc ? ` · ${uoc}` : ""}</b></div>`
           : `<div class="vnh-nut vnh-xong"><b>🎉 Hôm nay em ôn xong rồi!</b></div>`;
 
         // ---- Ba mục ôn ----
@@ -7176,7 +7176,7 @@
         if (d === null) return;
         if (d === 0) denHan++; else if (d === 1) tre1++; else tre2++;
       });
-      return (denHan ? `<span class="badge orange" data-tip="${denHan} từ đến hạn ôn hôm nay">🔥 ${denHan}</span>` : "")
+      return (denHan ? `<span class="badge orange" data-tip="${denHan} từ đến hạn ôn hôm nay">${icon("flame")} ${denHan}</span>` : "")
            + (tre1 ? `<span class="badge orange" data-tip="${tre1} từ quá hạn 1 ngày">🟠 ${tre1}</span>` : "")
            + (tre2 ? `<span class="badge red" data-tip="${tre2} từ quá hạn từ 2 ngày trở lên">🔴 ${tre2}</span>` : "");
     }
@@ -7191,7 +7191,7 @@
         const el = document.getElementById("dt-body");
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:24px">
-            <h3>📡 Chưa tải đủ tiến độ của em này</h3>
+            <h3>${icon("alert")} Chưa tải đủ tiến độ của em này</h3>
             <p class="muted">Số liệu thiếu ở màn hình này dễ dẫn tới kết luận sai
               (nhắn phụ huynh, giao lại bài em đang học dở), nên chưa hiện.</p>
             <p class="muted" style="font-size:.85rem">${esc(e?.message || String(e))}</p>
@@ -7213,7 +7213,7 @@
       pgShow("student");
       const cname = pgClasses.find(c => c.id === s.class_id)?.name || "Chưa xếp lớp";
       document.getElementById("pg-crumb-student").innerHTML =
-        `<a href="#" onclick="loadProgress();return false">📈 Tiến độ</a><span class="sep">›</span>
+        `<a href="#" onclick="loadProgress();return false">${icon("chart")} Tiến độ</a><span class="sep">›</span>
          <a href="#" onclick="openClassProgress(${s.class_id ? `'${s.class_id}'` : "null"});return false">${esc(cname)}</a>
          <span class="sep">›</span><span class="cur">${esc(s.display_name)}</span>`;
       document.getElementById("dt-name").textContent = s.display_name;
@@ -7230,9 +7230,9 @@
       const tile = (cls, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("dt-tiles").innerHTML =
-        tile(p.due ? "orange" : "green", p.due, "🔥 Từ đến hạn ôn", p.due ? "hôm nay em cần ôn" : "không tồn bài") +
-        tile(p.od ? "red" : "green", p.od, "🚨 Từ đã quá hạn", p.od ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") +
-        (p.pending ? tile("orange", p.pending, "🙋 Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
+        tile(p.due ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn", p.due ? "hôm nay em cần ôn" : "không tồn bài") +
+        tile(p.od ? "red" : "green", p.od, icon("alert") + " Từ đã quá hạn", p.od ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") +
+        (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
         tile("accent", `${thuocHT(p.mastered)}/${p.learned}`, "Từ đã thuộc",
               pgStat._coThuoc ? `còn ${p.learned - p.mastered} từ đang học` : "đang tính…") +
         tile(p.t7 && p.c7 / p.t7 >= .8 ? "green" : p.t7 ? "orange" : "", p.t7 ? Math.round(p.c7 / p.t7 * 100) + "%" : "—",
@@ -7397,8 +7397,8 @@
              ${st?.auto_qua_han ? 'title="Máy tự đưa vào ôn vì bộ giao đã quá hạn — em chưa trả lời câu nào"' : ""}
              >${stageLabel(st, r._fc)}</span>`;
       const state = retired
-        ? `<span class="badge">✅ đã duyệt bỏ</span>`
-        : (pending ? `<span class="badge orange" title="Em xin cho nghỉ từ này — trong lúc chờ, em vẫn phải học nó bình thường">🙋 chờ duyệt</span>` : "") + nhanHoc;
+        ? `<span class="badge">${icon("check")} đã duyệt bỏ</span>`
+        : (pending ? `<span class="badge orange" title="Em xin cho nghỉ từ này — trong lúc chờ, em vẫn phải học nó bình thường">${icon("check")} chờ duyệt</span>` : "") + nhanHoc;
 
       return `<div class="word-row" style="${retired ? "opacity:.62" : ""}">
         <div class="w-head">
@@ -7417,7 +7417,7 @@
           ${acc === null
             ? `<span class="badge">chưa làm bài</span>`
             : `<span class="badge ${acc >= 80 ? "green" : acc >= 60 ? "orange" : "red"}">${acc}% đúng</span>`}
-          ${r._noq ? '<span class="badge red">⚠️ hết câu</span>' : r._lowq ? '<span class="badge orange">⚠️ sắp hết câu</span>' : ""}
+          ${r._noq ? `<span class="badge red">${icon("alert")} hết câu</span>` : r._lowq ? `<span class="badge orange">${icon("alert")} sắp hết câu</span>` : ""}
           <div class="stat-line" title="Đúng ${r._agg.correct} · Sai ${r._agg.wrong} · Bỏ qua ${r._agg.skipped} · Làm thêm ngoài lượt đầu ngày ${retries}">
             ${t ? `<b>${r._agg.correct}/${t}</b> câu đúng${r._agg.skipped ? ` · ${r._agg.skipped} bỏ qua` : ""}${retries ? ` · ${retries} luyện thêm` : ""}`
                 : "chưa có lượt trả lời nào"}
@@ -7425,14 +7425,14 @@
           <div class="stat-line" title="${esc(qTip)}">${qTot ? `kho câu: còn <b>${qLeft}</b>/${qTot} câu mới` : "kho câu: chưa có câu nào"}</div>
           ${pending ? `<div style="margin-top:7px">
             <span class="muted" style="font-size:.8rem">Em xin miễn học từ này. Chưa duyệt thì vẫn tính là <b>chưa học xong</b>.</span><br>
-            <button class="btn-sm" style="margin-top:4px" onclick="approveSelfRetire('${r.id}')">✅ Duyệt</button>
-            <button class="btn-sm btn-ghost" onclick="rejectSelfRetire('${r.id}')">↩ Bắt học lại</button></div>` : ""}
+            <button class="btn-sm" style="margin-top:4px" onclick="approveSelfRetire('${r.id}')">${icon("check")} Duyệt</button>
+            <button class="btn-sm btn-ghost" onclick="rejectSelfRetire('${r.id}')">${icon("undo")} Bắt học lại</button></div>` : ""}
         </div>
 
         <div class="w-meta">
           <div class="w-bac-bar">${bacChipHtml(st)}${memoryBarHtml(r._pct)}</div>
           <div style="margin-top:5px">${overdueMeta(st)}</div>
-          <button class="btn-icon btn-sm" style="margin-top:5px" data-tip="Lịch sử ôn của từ này" data-lich-su="${r.id}" data-lich-su-ten="${esc(r.term)}">📜</button>
+          <button aria-label="Lịch sử ôn của từ này" class="btn-icon btn-sm" style="margin-top:5px" data-tip="Lịch sử ôn của từ này" data-lich-su="${r.id}" data-lich-su-ten="${esc(r.term)}">${icon("history")}</button>
         </div>
       </div>`;
     }
@@ -7593,7 +7593,7 @@
         if (!daBoRows.length) return "";
         const tenBo = id => setMeta[id]?.title || "";
         return `<details class="card khu-da-bo" data-key="dabo" style="margin-top:var(--s-5)">
-          <summary><b>🚫 Từ đã duyệt cho bỏ học</b>
+          <summary><b>${icon("ban")} Từ đã duyệt cho bỏ học</b>
             <span class="badge">${daBoRows.length}</span>
             <span class="muted" style="font-weight:400;font-size:.84rem"> — khôi phục là từ tự về đúng bộ cũ</span>
           </summary>
@@ -7602,7 +7602,7 @@
               <div class="db-dong">
                 <span class="db-tu"><b>${esc(r.term)}</b>
                   <span class="muted">${esc(tenBo(r.set_id))}</span></span>
-                <button class="btn-sm btn-ghost" onclick="khoiPhucTuDaBo('${r.id}')">↩ Cho học lại</button>
+                <button class="btn-sm btn-ghost" onclick="khoiPhucTuDaBo('${r.id}')">${icon("undo")} Cho học lại</button>
               </div>`).join("")}
           </div>
         </details>`;
@@ -7651,9 +7651,9 @@
               onchange="chonThuMuc('${f.sis.map(x => x.sid).join(",")}', this.checked)"
               ${f.sis.length && f.sis.every(si => si.rs.length && si.rs.every(r => selected.has(r.id))) ? "checked" : ""}
               title="Chọn/bỏ chọn cả thư mục này">
-            <b>📂 ${esc(f.name)}</b>
+            <b>${icon("folder")} ${esc(f.name)}</b>
             ${todo ? `<span class="badge orange" title="${f.pending ? `${f.pending} từ chờ duyệt` : ""}${f.pending && f.alert ? " · " : ""}${f.alert ? `${f.alert} từ thiếu câu` : ""}">❗ ${todo} việc cần xử lý</span>` : ""}
-            ${f.od ? `<span class="badge red">💤 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">🔥 ${fDue} đến hạn</span>` : ""}
+            ${f.od ? `<span class="badge red">💤 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">${icon("flame")} ${fDue} đến hạn</span>` : ""}
             <span class="stat-line" style="margin:0">${f.sis.length} bộ · ${f.sis.reduce((a, s) => a + s.rs.length, 0)} từ</span></summary>
           <div style="margin-top:8px">${setsHtml}</div></details>`;
       }).join("") + khuDaBo();
@@ -7780,7 +7780,7 @@
     }
     function bulkSchedule() {
       if (!selected.size) return toast("Chưa chọn từ nào", true);
-      modal(`<h3>📅 Hẹn ngày ôn cho ${selected.size} từ</h3>
+      modal(`<h3>${icon("calendar")} Hẹn ngày ôn cho ${selected.size} từ</h3>
         <label>Các từ sẽ vào mục "Cần ôn hôm nay" của học sinh vào ngày:</label>
         <input type="date" id="sch-date" min="${todayStr()}" style="max-width:220px">
         <br><button onclick="doBulkSchedule()">Lưu</button>
@@ -7923,9 +7923,9 @@
               <div class="t-sub">${qTot > qBat ? `${qTot - qBat} câu đang tắt` : "câu đang bật"}</div></div>
           </div>
           ${pct !== null && pct < 50 && (tongDung + tongSai) >= 6
-            ? `<div class="panel-canh-bao">⚠️ Cả lớp cùng sai từ này. Nhiều khả năng <b>câu hỏi có vấn đề</b> chứ không phải các em kém — nên xem lại kho câu.</div>` : ""}
+            ? `<div class="panel-canh-bao">${icon("alert")} Cả lớp cùng sai từ này. Nhiều khả năng <b>câu hỏi có vấn đề</b> chứ không phải các em kém — nên xem lại kho câu.</div>` : ""}
           <!-- Ý2: sang thẳng kho câu hỏi của ĐÚNG từ này -->
-          <button class="btn-sm" style="margin-top:8px" data-kho-cau="${w.set_id}" data-kho-cau-ten="${esc(w.term)}">✏️ Sửa câu hỏi của từ này</button>
+          <button class="btn-sm" style="margin-top:8px" data-kho-cau="${w.set_id}" data-kho-cau-ten="${esc(w.term)}">${icon("pencil")} Sửa câu hỏi của từ này</button>
         </div>
 
         <div class="panel-muc">
@@ -8005,10 +8005,10 @@
             <div class="tile"><div class="t-lab">Số em đã gặp</div><div class="t-val">${ds.length}</div>
               <div class="t-sub">${tSai} lượt sai</div></div>
           </div>
-          ${nghiNgo ? `<div class="panel-canh-bao">⚠️ Hơn nửa số em sai câu này. Nên đọc lại xem câu có <b>tối nghĩa, sai đáp án, hoặc nhiều đáp án đúng</b> không.</div>` : ""}
+          ${nghiNgo ? `<div class="panel-canh-bao">${icon("alert")} Hơn nửa số em sai câu này. Nên đọc lại xem câu có <b>tối nghĩa, sai đáp án, hoặc nhiều đáp án đúng</b> không.</div>` : ""}
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-sm" onclick="dongPanel();bankEditQ('${qid}')">✏️ Sửa câu này</button>
-            <button class="btn-sm btn-ghost" onclick="moPanelTu('${wordId}')">📖 Xem cả từ</button>
+            <button class="btn-sm" onclick="dongPanel();bankEditQ('${qid}')">${icon("pencil")} Sửa câu này</button>
+            <button class="btn-sm btn-ghost" onclick="moPanelTu('${wordId}')">${icon("book")} Xem cả từ</button>
           </div>
         </div>
 
@@ -8069,7 +8069,7 @@
         .order("answered_at", { ascending: false }).limit(80);
       const KV = { cloze_mc: "Điền từ (TN)", cloze_type: "Điền từ (tự gõ)", synonym_mc: "Điền từ (câu cũ)", meaning_mc: "TN nghĩa",
                    synonym_pick_mc: "TN đồng nghĩa", matching_meaning: "Nối nghĩa", matching_synonym: "Nối đồng nghĩa" };
-      modal(`<h3>📜 Lịch sử: ${esc(term)}</h3>
+      modal(`<h3>${icon("history")} Lịch sử: ${esc(term)}</h3>
         <p class="muted">Chỉ lượt <b>đầu ngày</b> mới ảnh hưởng tới lịch ôn.</p>
         ${(data || []).map(l =>
         `<div class="assign-row" style="font-size:.87rem">
@@ -8205,7 +8205,7 @@
       psEl.innerHTML = Object.entries(byFolder).map(([f, items]) => `
         <details class="card" data-key="pf:${esc(f)}" open>
           <summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <b>📂 ${esc(f)}</b><span class="badge">${items.length} bộ</span></summary>
+            <b>${icon("folder")} ${esc(f)}</b><span class="badge">${items.length} bộ</span></summary>
           <div style="margin-top:8px">${items.map(x => {
             const p = x.acc === null ? null : Math.round(x.acc * 100);
             return `<button class="rowlink" onclick="openSetProgressDetail('${x.set.id}')">
@@ -8215,7 +8215,7 @@
                 ${x.avgPct === null ? `<span class="badge">chưa ai học</span>`
                   : `<span class="badge ${x.avgPct >= 70 ? "green" : x.avgPct >= 40 ? "orange" : "red"}">TB thuộc ${x.avgPct}%</span>`}
                 ${p === null ? "" : `<span class="badge ${p >= 80 ? "green" : p >= 60 ? "orange" : "red"}">${p}% đúng</span>`}
-                ${x.due ? `<span class="badge orange">🔥 ${x.due} lượt đến hạn</span>` : ""}
+                ${x.due ? `<span class="badge orange">${icon("flame")} ${x.due} lượt đến hạn</span>` : ""}
                 <span class="badge green">${x.mastered} lượt đã thuộc</span>
               </span><span class="r-go">›</span></button>`;
           }).join("")}</div></details>`).join("") ||
@@ -8232,10 +8232,10 @@
       // Đường quay lui phải về đúng chỗ vừa đi ra: nếu xuất phát từ một lớp thì
       // về lớp đó, không phải về trang tiến độ tổng.
       document.getElementById("ps-crumb").innerHTML = psData.classId
-        ? `<a href="#" onclick="loadProgress();return false">📈 Tiến độ</a><span class="sep">›</span>
+        ? `<a href="#" onclick="loadProgress();return false">${icon("chart")} Tiến độ</a><span class="sep">›</span>
            <a href="#" onclick="openClassProgress('${psData.classId}');return false">${esc(cname)}</a>
            <span class="sep">›</span><span class="cur">${esc(x.set.title)}</span>`
-        : `<a href="#" onclick="loadProgress();return false">📈 Tiến độ</a><span class="sep">›</span><span class="cur">${esc(x.set.title)}</span>`;
+        : `<a href="#" onclick="loadProgress();return false">${icon("chart")} Tiến độ</a><span class="sep">›</span><span class="cur">${esc(x.set.title)}</span>`;
       document.getElementById("psd-name").textContent = x.set.title;
       document.getElementById("psd-sub").textContent = `${cname} · ${psData.nStudents} học sinh · ${x.nWords} từ`;
       const tile = (cls, val, lab, sub) =>
@@ -8248,8 +8248,8 @@
              x.avgPct === null ? "—" : x.avgPct + "%", "Mức thuộc trung bình", "của cả nhóm đang xem") +
         tile(p === null ? "" : p >= 80 ? "green" : p >= 60 ? "orange" : "red", p === null ? "—" : p + "%",
              "Tỷ lệ trả lời đúng", `${x.ok}/${x.ok + x.no + x.sk} câu`) +
-        tile(weak ? "red" : "green", weak, "⚠️ Từ cả lớp yếu", "dưới 50% mức thuộc") +
-        tile(x.due ? "orange" : "green", x.due, "🔥 Lượt đến hạn", "cộng dồn mọi học sinh");
+        tile(weak ? "red" : "green", weak, icon("alert") + " Từ cả lớp yếu", "dưới 50% mức thuộc") +
+        tile(x.due ? "orange" : "green", x.due, icon("flame") + " Lượt đến hạn", "cộng dồn mọi học sinh");
       renderSetDetailWords();
     }
     function renderSetDetailWords() {
@@ -8275,9 +8275,9 @@
             ${p.w.phonetic ? `<span class="ph">${esc(p.w.phonetic)}</span>` : ""}
           </div>
           <div class="w-state">
-            ${reteach ? `<span class="badge red">⚠️ nên dạy lại</span>` : ""}
+            ${reteach ? `<span class="badge red">${icon("alert")} nên dạy lại</span>` : ""}
             ${p.learners ? `<span class="badge">${p.learners} em đang học</span>` : `<span class="badge orange">chưa ai học</span>`}
-            ${p.due ? `<span class="badge orange">🔥 ${p.due} em đến hạn</span>` : ""}
+            ${p.due ? `<span class="badge orange">${icon("flame")} ${p.due} em đến hạn</span>` : ""}
           </div>
           <div class="w-body">
             ${acc !== null ? `<span class="badge ${acc >= 80 ? "green" : acc >= 60 ? "orange" : "red"}">${acc}% đúng</span>` : `<span class="badge">chưa có lượt nào</span>`}
