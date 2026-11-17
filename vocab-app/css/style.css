@@ -154,9 +154,6 @@ html.light tr:hover td { background: rgb(23 19 11 / .04); }
 html.light .modal-back { background: rgb(23 19 11 / .4); }
 html.light .progress-line { border: 1px solid var(--border); }
 html.light .dragging { opacity: .35; }
-html.light .choice.correct { background: rgba(10,107,61,.12); }
-html.light .choice.wrong { background: rgba(173,35,56,.12); }
-html.light .match-item.selected { background: rgba(37,99,235,.13); }
 
 * { box-sizing: border-box; }
 body {
@@ -457,29 +454,6 @@ tbody tr:last-child td { border-bottom: none; }
   text-shadow: 0 0 3px var(--bg2), 0 0 3px var(--bg2), 0 0 2px var(--bg2);
 }
 
-/* flashcard */
-.flashcard {
-  background: var(--card);
-  border: 1px solid var(--border); border-radius: var(--r-lg); min-height: 300px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: var(--s-6); cursor: pointer; user-select: none;
-  margin-bottom: var(--s-4); box-shadow: var(--sh-2);
-  /* Nhường toàn bộ cử chỉ chạm TRÊN THẺ cho JS xử lý (vuốt chuyển thẻ, vuốt lên
-     chấm "Dễ nhớ"). Không có dòng này thì vuốt dọc bị trình duyệt hiểu là cuộn
-     trang và cử chỉ không bao giờ tới nơi. Chỉ chặn trong phạm vi thẻ — thẻ cao
-     300px nên phần còn lại của trang vẫn cuộn bình thường. */
-  touch-action: none;
-  transition: transform var(--t-base), box-shadow var(--t-base);
-}
-.flashcard:hover { transform: translateY(-2px); box-shadow: var(--sh-3); }
-.flashcard:active { transform: translateY(0) scale(.995); }
-/* mặt sau tô nhạt màu nhấn để biết đã lật */
-.flashcard.back-side { background: linear-gradient(160deg, rgba(91,140,255,.1), var(--card)); background: linear-gradient(160deg in oklch, rgba(91,140,255,.1), var(--card)); }
-.flashcard .term { font-size: 2.4rem; font-weight: 800; letter-spacing: -.02em; }
-.flashcard .phonetic { color: var(--muted); margin-top: 8px; font-size: 1.05rem; }
-.flashcard .sense { margin: 10px 0; }
-.flashcard .pos { color: var(--accent2); font-style: italic; font-size: .9rem; }
-
 /* Lọc bằng chip thay cho 4 ô select */
 .pg-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 12px; }
 .pg-chips .spacer { flex: 1; }
@@ -566,81 +540,6 @@ tbody tr:last-child td { border-bottom: none; }
   .w-row .wl-bar { display: none; }          /* màn hẹp: bỏ thanh, giữ nhãn */
   .w-row .wl-main { flex-direction: column; gap: 0; align-items: flex-start; }
 }
-
-/* Từ đang hỏi + loại từ trong ngoặc: attack (v.) */
-.q-term { font-size: 1.7rem; text-align: center; margin: 4px 0 6px; line-height: 1.35; }
-.choices { display: grid; gap: 12px; }
-.choice {
-  background: var(--card); border: 1.5px solid var(--border); border-radius: var(--r-md);
-  padding: 15px 18px; cursor: pointer; text-align: left; color: var(--text);
-  font-size: .98rem; font-weight: 500; box-shadow: var(--sh-1);
-  transition: all var(--t-fast);
-}
-.choice:hover:not(:disabled) {
-  border-color: var(--accent); background: var(--card2);
-  transform: translateX(3px); box-shadow: var(--sh-2);
-}
-/* Trả lời xong: các phương án KHÔNG liên quan mờ đi để mắt khỏi phải lọc, nhưng
-   vẫn đọc được nghĩa của chúng (0.4 của button:disabled thì mờ quá, không đọc nổi). */
-.choice:disabled { cursor: default; transform: none; opacity: .5; }
-/* Phương án em CHỌN SAI phải còn rõ — em cần thấy mình đã nhầm sang từ nào. */
-.choice.wrong { border-color: var(--red); background: rgba(248,113,113,.12); opacity: .9; }
-/* Đáp án ĐÚNG thì tuyệt đối KHÔNG mờ, và phải bật hẳn lên khỏi ba dòng còn lại:
-   viền dày hơn, có quầng sáng, chữ đậm. Đây là dòng duy nhất cần nhớ. */
-.choice.correct {
-  border-color: var(--green); background: rgba(52,211,153,.16);
-  opacity: 1; border-width: 2.5px; font-weight: 700;
-  box-shadow: 0 0 0 3px rgba(52,211,153,.18);
-}
-.choice.correct .ch-nghia { color: var(--text); }
-/* Nghĩa của TỪNG phương án, hiện sau khi trả lời sai. Chỉ nói nghĩa của đáp án
-   đúng thì em vẫn không biết vì sao ba phương án kia sai. */
-.ch-nghia { display: block; margin-top: 4px; font-size: .84rem; font-weight: 400;
-  color: var(--muted); line-height: 1.4; }
-/* Phản hồi THAY vào vùng thao tác (#answer-zone) chứ không chèn thêm chỗ nào —
-   nhờ vậy đề bài và các phương án phía trên không bị đẩy đi đâu cả. */
-.phan-hoi { text-align: center; }
-.phan-hoi > p:first-child { margin-top: 0; }
-
-/* nghe → viết lại */
-.listen-card { text-align: center; padding: 30px 20px; }
-.listen-btn {
-  width: 96px; height: 96px; border-radius: 50%; font-size: 2.4rem; margin: 0 0 12px;
-  background: linear-gradient(140deg, var(--accent), var(--accent2)); background: linear-gradient(140deg in oklch, var(--accent), var(--accent2)); color: #fff; border: none;
-  box-shadow: 0 6px 22px rgba(91,140,255,.32);
-}
-.listen-btn:hover:not(:disabled) { transform: scale(1.06); filter: brightness(1.08); }
-.listen-btn:disabled { opacity: .4; box-shadow: none; }
-.listen-hint { margin: 10px 0 0; font-size: 1.02rem; }
-
-/* điền từ tự gõ */
-.type-box { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
-.type-box input {
-  flex: 1 1 240px; margin: 0; font-size: 1.15rem; padding: 14px 16px;
-  text-align: center; letter-spacing: .5px;
-}
-.type-box input:focus { border-color: var(--accent); outline: none; }
-.type-box input.ok { border-color: var(--green); background: rgba(52,211,153,.12); }
-.type-box input.bad { border-color: var(--red); background: rgba(248,113,113,.12); }
-html.light .type-box input.ok { background: rgba(5,96,58,.12); }
-html.light .type-box input.bad { background: rgba(160,21,40,.12); }
-.type-box button { margin: 0; flex: 0 0 auto; padding: 14px 22px; }
-@media (max-width: 520px) { .type-box button { flex: 1 1 100%; } }
-
-/* nối từ */
-.match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.match-item {
-  background: var(--card); border: 1.5px solid var(--border); border-radius: var(--r-md);
-  padding: 13px 15px; cursor: pointer; font-size: .93rem; font-weight: 500;
-  box-shadow: var(--sh-1); transition: all var(--t-fast);
-}
-.match-item:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--sh-2); }
-.match-item.selected {
-  border-color: var(--accent); background: rgba(91,140,255,.15);
-  box-shadow: 0 0 0 3px var(--ring);
-}
-.match-item.matched { opacity: .35; pointer-events: none; border-color: var(--green); }
-.match-item.shake { border-color: var(--red); }
 
 /* HỘP THOẠI — lớp nổi bậc 3 (--noi), viền mực + bóng đặc lớn */
 .modal-back {
@@ -1088,7 +987,6 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
   to   { transform: rotateY(0deg);  opacity: 1; }
 }
 .flashcard.flip-anim { animation: fc-flip-in .28s ease-out; }
-.flashcard.back-side { background: linear-gradient(145deg, #232b4d, #1d2238); background: linear-gradient(145deg in oklch, #232b4d, #1d2238); border-color: var(--accent); }
 
 /* thống kê nhỏ trên trang chủ */
 
@@ -1148,15 +1046,6 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
   transition: opacity var(--t-base), transform var(--t-base);
 }
 #save-hint.show { opacity: 1; transform: none; }
-
-/* phím tắt bàn phím hiển thị trên nút */
-.keycap {
-  display: inline-block; min-width: 18px; text-align: center;
-  padding: 1px 6px; margin: 0 2px; border-radius: 6px;
-  background: var(--bg2); border: 1px solid var(--border);
-  font-size: .78rem; font-weight: 700; color: var(--accent);
-}
-.choice .keycap { margin-right: 6px; }
 
 /* ============ MENU ••• (bấm nút ba chấm) ============
    Gom các việc hiếm lại, mỗi việc có NHÃN CHỮ rõ ràng thay vì bắt đoán icon. */
@@ -1761,8 +1650,6 @@ html.light .cta-main.done { color: #fff; }
 .pw-cell:hover { border-color: var(--accent); color: var(--accent); }
 
 @media (max-width: 640px) {
-  .match-grid { grid-template-columns: 1fr; }
-  .flashcard .term { font-size: 1.7rem; }
   .container { padding: 16px 14px 60px; }
   .card { padding: 15px; }
   .tile .t-val { font-size: 1.5rem; }
@@ -2522,11 +2409,29 @@ html.light .cta-main.done { color: #fff; }
 .btn-ghost.dam { border-color: var(--muted); background: var(--card2); }
 .nut-hang.phu > .btn-ghost.dam { opacity: 1; font-weight: 600; }
 
-.man-xong { text-align: center; padding: 32px var(--s-5) 28px; }
-.man-xong .xong-so { margin: 6px 0 10px; }
+/* Pop sticker 11/2026: thẻ kết quả lớn, số đúng/sai chữ to trên khối màu */
+.man-xong { text-align: center; padding: var(--s-6) var(--s-5) var(--s-5); border-width: 3px; box-shadow: var(--sticker-2); }
+.man-xong h2 {
+  font-family: var(--font-tieu-de); font-weight: 800; line-height: 1.1;
+  font-size: clamp(1.8rem, 7vw, 2.3rem); margin: 0 0 var(--s-4); text-wrap: balance;
+}
+.kq-so { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin: 0 0 var(--s-4); }
+.kq-o {
+  padding: var(--s-3) var(--s-2); border: var(--vien); border-radius: var(--r-md); box-shadow: var(--sticker-1);
+  background: var(--card2); color: var(--text);
+}
+.kq-o b {
+  display: block; font-family: var(--font-tieu-de); font-weight: 800; font-size: 2.6rem;
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+.kq-o span { font-size: .85rem; font-weight: 600; }
+.kq-o.dung { background: var(--mint); color: var(--on-mint); }
+.kq-o.sai { background: var(--coral); color: var(--on-coral); }
+.kq-o.bo { background: var(--card2); color: var(--text); }
+.man-xong .nut-hang > button { min-height: 48px; }
 .man-xong .xong-ghi { font-size: .82rem; }
 @media (max-width: 560px) {
-  .man-xong { padding: 24px var(--s-4) 22px; }
+  .man-xong { padding: var(--s-5) var(--s-4); }
   /* Trên điện thoại hàng trên xếp dọc cho dễ bấm; hàng dưới vẫn nằm ngang vì
      ba nút ngắn, xếp dọc là đẩy khối "xong hết hôm nay" xuống quá sâu. */
   .nut-hang > button { width: 100%; }
@@ -2542,14 +2447,6 @@ html.light .cta-main.done { color: #fff; }
            min-width: 0; overflow: hidden; }
 .stu-han .badge { margin: 0; white-space: nowrap; }
 
-
-/* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai */
-.xem-du { text-align: left; margin: 12px auto 0; max-width: 560px; padding: 14px 18px; }
-.xem-du .xd-tu { font-weight: 800; font-size: 1.1rem; margin-bottom: 2px; }
-/* Từ đúng đứng ngay đầu khối và ĐỔI MÀU cho nổi — thế là đủ, không cần thêm
-   một dòng "Đáp án đúng: ..." phía trên nói lại đúng chữ này. */
-.xem-du .xd-dung { color: var(--green); font-size: 1.35rem; margin-bottom: 4px; }
-.xem-du .xd-goc { color: var(--muted); font-size: .8rem; font-weight: 500; }
 
 /* Ô chọn nghĩa chỉ hiện ở dòng của từ đa nghĩa, nên phải gọn để không đẩy
    ô nhập câu xuống dòng dưới. */
@@ -2934,4 +2831,304 @@ html.light .cta-main.done { color: #fff; }
   .home-trai { position: sticky; top: 88px; }
   .home-phai .section-title { margin-top: 0; }
   .dau-trang-chu #home-greet { font-size: 2.2rem; }
+}
+
+/* ============================================================
+   MÀN LÀM BÀI + FLASHCARD — POP STICKER (Phase 4, 11/2026)
+   ============================================================
+   Hàng đầu dùng chung .bai-dau: nút ✕ tròn · thanh tiến độ dày 14px · "i/N".
+   Đường dẫn #crumb ẩn trong bài (spec §5: chỉ còn ✕ + thanh + số câu) — setCrumb
+   vẫn chạy như cũ, chỉ không hiện. */
+body.dang-lam-bai #crumb { display: none; }
+.bai-dau { display: flex; align-items: center; gap: var(--s-3); }
+.bai-dau .nut-thoat {
+  flex: 0 0 auto; width: 46px; height: 46px; padding: 0; margin: 0;
+  border-radius: var(--r-full); display: grid; place-items: center;
+}
+.bai-dau .nut-thoat .ic { width: 22px; height: 22px; }
+/* "html" đứng đầu để thắng html.light .progress-line (viền mảnh 1px) */
+html .bai-dau .progress-line {
+  flex: 1 1 auto; height: 14px; margin: 0;
+  background: var(--bg2); border: 2.5px solid var(--ink);
+}
+.bai-dau .progress-line div { background: var(--blue); border-radius: 0; }
+.bai-dem {
+  flex: 0 0 auto; min-width: 3ch; text-align: right;
+  font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.1rem;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.bai-nhan {
+  margin: var(--s-3) 0 var(--s-3); font-size: .78rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.bai-nhan:empty { display: none; }
+
+/* Bài + flashcard không cần rộng cả màn máy tính: dòng phương án dài 1300px khó đọc */
+#view-session, #view-flashcard { max-width: 720px; margin-inline: auto; }
+
+/* PHÍM TẮT hiện trên nút — ô vuông viền mực. Trong nút màu thì ăn màu chữ của nút. */
+.keycap {
+  display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; padding: 0 5px;
+  border: 2px solid var(--ink); border-radius: 6px; background: var(--bg2); color: var(--text);
+  font-family: var(--font-tieu-de); font-size: .78rem; font-weight: 800; line-height: 1;
+}
+button .keycap { background: transparent; border-color: currentColor; color: inherit; }
+
+/* ---------- ĐỀ BÀI: thẻ trắng to giữa màn ---------- */
+.the-de {
+  text-align: center; padding: var(--s-5) var(--s-4); margin-bottom: var(--s-4);
+  border-width: 3px; box-shadow: var(--sticker-2);
+}
+/* Từ đang hỏi + loại từ trong ngoặc: attack (v.) */
+.q-term {
+  font-family: var(--font-tieu-de); font-weight: 800; letter-spacing: -.01em;
+  font-size: clamp(2rem, 8.5vw, 2.6rem); line-height: 1.08; margin: 0 0 var(--s-2);
+  overflow-wrap: anywhere; text-wrap: balance;
+}
+.de-cau { font-size: 1.15rem; line-height: 1.7; margin: 0 0 var(--s-2); text-wrap: pretty; }
+.de-phu { margin: 0; font-size: .9rem; font-weight: 600; color: var(--muted); }
+
+/* ---------- PHƯƠNG ÁN: nút to cả chiều ngang, ô số phím bên trái ---------- */
+.choices { display: grid; gap: var(--s-3); }
+.choice {
+  --ic-net: var(--ic-600);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start;
+  column-gap: var(--s-3); width: 100%; min-height: 56px; margin: 0;
+  padding: 8px var(--s-4) 8px 8px;
+  background: var(--card); color: var(--text); text-align: left;
+  border: var(--vien); border-radius: var(--r-md); box-shadow: var(--sticker-1);
+  font-size: 1.02rem; font-weight: 600; line-height: 1.35;
+}
+.choice:hover:not(:disabled) { background: var(--card2); filter: none; }
+/* bo trong = bo ngoài (14) − đệm (8) */
+.choice .keycap {
+  grid-row: 1 / span 2; width: 34px; height: 34px; font-size: 1rem;
+  border-radius: calc(var(--r-md) - 8px); background: var(--bg); border-color: var(--ink); color: var(--text);
+}
+.choice .ch-chu { overflow-wrap: anywhere; }
+/* Nghĩa của TỪNG phương án, hiện sau khi trả lời sai. Chỉ nói nghĩa của đáp án
+   đúng thì em vẫn không biết vì sao ba phương án kia sai. */
+.ch-nghia { grid-column: 2; display: block; margin-top: 2px; font-size: .86rem; font-weight: 400;
+  color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+/* Trả lời xong: các phương án KHÔNG liên quan mờ đi để mắt khỏi phải lọc, nhưng
+   vẫn đọc được nghĩa của chúng (0.45 của button:disabled thì mờ quá, không đọc nổi). */
+.choice:disabled { cursor: default; opacity: .5; box-shadow: none; transform: none; filter: none; }
+/* Phương án em CHỌN SAI phải còn rõ — em cần thấy mình đã nhầm sang từ nào.
+   Đáp án ĐÚNG thì tuyệt đối KHÔNG mờ và bật hẳn lên khỏi ba dòng còn lại: khối
+   bạc hà còn nguyên bóng sticker, chữ đậm. Đây là dòng duy nhất cần nhớ.
+   (Hai luật này đứng SAU .choice:disabled cùng độ ưu tiên nên thắng nó.) */
+.choice.wrong { opacity: 1; background: var(--no-bg); color: var(--no-fg); box-shadow: var(--sticker-1); }
+.choice.correct { opacity: 1; background: var(--ok-bg); color: var(--ok-fg); box-shadow: var(--sticker-1); font-weight: 700; }
+.choice.correct .keycap, .choice.wrong .keycap { background: transparent; border-color: currentColor; color: inherit; }
+.choice.correct .ch-nghia, .choice.wrong .ch-nghia { color: inherit; }
+
+/* ---------- VÙNG TRẢ LỜI (#answer-zone) ----------
+   Trước khi trả lời: nút Bỏ qua (+ mẹo phím trên máy tính). Ô nhập của dạng gõ cũng
+   nằm ở đây. Sau khi trả lời: phản hồi THAY vào vùng này (hienPhanHoi) — không chèn
+   chỗ nào khác, nên đề bài và các phương án phía trên đứng yên tuyệt đối. */
+#answer-zone { margin-top: var(--s-4); text-align: center; }
+.nut-bo-qua { min-height: 44px; margin: 0; font-size: .92rem; }
+.nut-bo-qua .nho { font-weight: 500; color: var(--muted); }
+.meo-phim { --ic-net: var(--ic-500); margin: var(--s-2) 0 0; font-size: .8rem; color: var(--muted); }
+@media (hover: none), (max-width: 767px) { .meo-phim { display: none; } }
+
+/* Phản hồi sai: thẻ sticker san hô, nút Tiếp đen cả chiều ngang ở cuối thẻ */
+.phan-hoi { text-align: left; }
+.phan-hoi.sai {
+  --muted: color-mix(in srgb, var(--no-fg) 78%, var(--no-bg));
+  --muted: color-mix(in oklch, var(--no-fg) 78%, var(--no-bg));
+  background: var(--no-bg); color: var(--no-fg);
+  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  padding: var(--s-3);
+}
+.ph-tieu-de {
+  margin: 0 0 var(--s-2); padding: 2px var(--s-1) 0;
+  font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.35rem; line-height: 1.1;
+}
+.ph-go { margin: var(--s-2) var(--s-1) 0; font-size: .92rem; }
+/* bo trong = bo ngoài (20) − đệm (12) */
+.phan-hoi #btn-next {
+  width: 100%; min-height: 52px; margin: var(--s-3) 0 0; font-size: 1.08rem;
+  border-radius: calc(var(--r-lg) - var(--s-3));
+}
+.ph-dem { margin: var(--s-2) 0 0; font-size: .8rem; text-align: center; color: var(--muted); }
+
+/* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai (dạng gõ) */
+.xem-du { text-align: left; padding: 0 var(--s-1); }
+/* Từ đúng đứng ngay đầu khối và ĐỔI MÀU cho nổi — thế là đủ, không cần thêm
+   một dòng "Đáp án đúng: ..." phía trên nói lại đúng chữ này. */
+.xem-du .xd-tu {
+  display: block; margin: 0 0 var(--s-2); padding: 6px 12px;
+  border: var(--vien); border-radius: calc(var(--r-lg) - var(--s-3));
+  font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.5rem; line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.xem-du .xd-dung { background: var(--mint); color: var(--on-mint); }
+.xem-du .xd-dung .muted, .xem-du .xd-goc {
+  color: inherit; opacity: .78; font-family: var(--font-chu); font-size: .85rem; font-weight: 500;
+}
+.xem-du .xd-ghi { font-size: .82rem; color: var(--muted); margin: 0 0 var(--s-1); }
+.xem-du .sense-line { margin: 2px 0; }
+
+/* ---------- DẠNG GÕ: ô nhập + nút Kiểm tra cùng một hàng ---------- */
+.type-box { display: flex; gap: var(--s-2); align-items: stretch; }
+.type-box input {
+  flex: 1 1 auto; min-width: 0; margin: 0; min-height: 54px;
+  font-size: 1.15rem; padding: 10px 14px; text-align: center; letter-spacing: .3px;
+  background: var(--card); color: var(--text); border: var(--vien); border-radius: var(--r-md);
+}
+/* chữ gõ giữ 1.15rem (≥16px: iPhone không tự phóng to); riêng dòng gợi ý nhỏ hơn cho vừa ô hẹp */
+.type-box input::placeholder { font-size: .9rem; }
+.type-box input.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.type-box input.bad { background: var(--no-bg); color: var(--no-fg); }
+.type-box button { flex: 0 0 auto; margin: 0; min-height: 54px; padding: 0 var(--s-4); font-size: 1rem; }
+.go-duoi {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-1) var(--s-3); flex-wrap: wrap; margin-top: var(--s-2);
+}
+.go-goi-y { --ic-net: var(--ic-700); font-size: .88rem; color: var(--muted); text-align: left; min-width: 0; }
+.go-goi-y a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; }
+.go-ghi { --ic-net: var(--ic-500); margin: var(--s-1) 0 0; font-size: .78rem; color: var(--muted); }
+
+/* ---------- NGHE → VIẾT LẠI ---------- */
+.listen-card { padding: var(--s-5) var(--s-4); }
+.listen-btn {
+  --ic-net: var(--ic-700);
+  width: 96px; height: 96px; padding: 0; margin: 0 auto var(--s-3); display: grid; place-items: center;
+  border-radius: var(--r-full); border: 3px solid var(--ink); box-shadow: var(--sticker-2);
+  background: var(--blue); color: var(--on-blue);
+}
+.listen-btn .ic { width: 44px; height: 44px; }
+.listen-btn:disabled { opacity: .45; box-shadow: none; }
+.listen-hint { margin: var(--s-2) 0 0; font-size: 1.02rem; }
+
+/* ---------- NỐI TỪ: hai cột cạnh nhau cả trên điện thoại ---------- */
+.noi-huong { text-align: center; margin: 0 0 var(--s-3); }
+.match-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); }
+.match-grid > div { display: grid; gap: var(--s-2); align-content: start; }
+.match-item {
+  display: flex; align-items: center; min-height: 52px; padding: 10px 12px;
+  background: var(--card); color: var(--text); border: var(--vien); border-radius: var(--r-md);
+  box-shadow: var(--sticker-1); font-size: .95rem; font-weight: 600; line-height: 1.3;
+  cursor: pointer; overflow-wrap: anywhere; user-select: none;
+  transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), opacity var(--t-base);
+}
+.match-item:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.match-item.selected { background: var(--blue); color: var(--on-blue); }
+.match-item.matched { background: var(--ok-bg); color: var(--ok-fg); opacity: .55; box-shadow: none; pointer-events: none; }
+.match-item.shake { background: var(--no-bg); color: var(--no-fg); animation: noi-lac .3s var(--ease); }
+@keyframes noi-lac { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+/* ---------- MÀN THÔNG BÁO trong bài: hết lượt · không còn bài · chưa tải được ---------- */
+.the-bao { text-align: center; padding: var(--s-6) var(--s-5); }
+.the-bao h2 { font-family: var(--font-tieu-de); font-size: 1.6rem; line-height: 1.15; margin: var(--s-3) 0 var(--s-2); }
+.bao-ico {
+  --ic-net: var(--ic-700);
+  display: inline-grid; place-items: center; width: 64px; height: 64px;
+  border-radius: var(--r-full); border: var(--vien); box-shadow: var(--sticker-1);
+  background: var(--sun); color: var(--on-sun);
+}
+.bao-ico .ic { width: 30px; height: 30px; }
+.bao-ds { display: inline-block; text-align: left; margin: 0 auto; padding-left: 1.2em; line-height: 1.7; }
+.bao-loi { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.the-bao .nut-hang > button { min-height: 48px; }
+
+/* ---------- ĐIỆN THOẠI: vùng trả lời DÍNH ĐÁY ----------
+   Màn bài là một cột cao bằng khung nhìn; #answer-zone đẩy xuống đáy (margin-top:
+   auto) và dính đáy khi cuộn (sticky) — ngón cái bấm liền, bàn phím ảo không đẩy ô
+   nhập khuất. Nền vùng kéo dài sang hai mép bằng bóng + clip-path, KHÔNG dùng lề âm
+   (lề âm đổi theo đệm của khung, dễ thò ra ngoài). */
+@media (max-width: 767px) {
+  /* đủ chừa bóng sticker của thẻ cuối; nền vùng dính đáy tự phủ phần này */
+  body.dang-lam-bai .container { padding-bottom: var(--s-4); }
+  #view-session:not(.hidden) {
+    --dau-hs: 88px;   /* đầu trang học sinh (logo + nút tài khoản) ~72px + đệm đáy 16px */
+    display: flex; flex-direction: column;
+    min-height: calc(100vh - var(--dau-hs, 88px));
+    min-height: calc(100dvh - var(--dau-hs, 88px));
+  }
+  #session-area { flex: 1 1 auto; display: flex; flex-direction: column; }
+  #answer-zone {
+    position: sticky; bottom: 0; z-index: 5; margin-top: auto;
+    padding: var(--s-3) 0 calc(var(--s-3) + env(safe-area-inset-bottom));
+    background: var(--bg);
+    box-shadow: 0 -2px 0 var(--border), 0 0 0 100vmax var(--bg);
+    clip-path: inset(-2px -100vmax -100vmax);
+  }
+  /* khoảng thở giữa phương án cuối và vùng trả lời khi nó còn ở chỗ của mình */
+  #session-area > .choices, #session-area > .the-de { margin-bottom: var(--s-4); }
+  .keycap { display: none; }
+  .choice .keycap { display: inline-grid; }
+  .the-bao { padding: var(--s-5) var(--s-4); }
+}
+
+/* ---------- FLASHCARD: thẻ to trong xấp bài ----------
+   .fc-xap::before = lớp thẻ XANH phía sau lệch 6px → cảm giác bộ bài. Mặt trước
+   nền vàng chữ mực, mặt sau nền thẻ. */
+.fc-xap { position: relative; margin: var(--s-2) 6px var(--s-4) 0; }
+.fc-xap::before {
+  content: ""; position: absolute; inset: 6px -6px -6px 6px;
+  background: var(--blue); border: 3px solid var(--ink); border-radius: var(--r-lg);
+  box-shadow: var(--sticker-2);
+}
+.flashcard {
+  position: relative; background: var(--card); color: var(--text);
+  border: 3px solid var(--ink); border-radius: var(--r-lg); min-height: 340px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: var(--s-6) var(--s-5); cursor: pointer; user-select: none;
+  /* Nhường toàn bộ cử chỉ chạm TRÊN THẺ cho JS xử lý (vuốt chuyển thẻ). Không có
+     dòng này thì vuốt ngang bị trình duyệt hiểu là cuộn/lùi trang và cử chỉ không
+     bao giờ tới nơi. Chỉ chặn trong phạm vi thẻ — phần còn lại vẫn cuộn bình thường. */
+  touch-action: none;
+}
+.flashcard:active { transform: translate(2px, 2px); }
+/* mặt TRƯỚC: khối vàng; chữ phụ pha từ mực trên vàng (chữ phụ chuẩn không đọc nổi trên vàng) */
+.flashcard:not(.back-side) {
+  --muted: color-mix(in srgb, var(--on-sun) 72%, var(--sun));
+  --muted: color-mix(in oklch, var(--on-sun) 72%, var(--sun));
+  background: var(--sun); color: var(--on-sun);
+}
+.flashcard .term {
+  font-family: var(--font-tieu-de); font-weight: 800; letter-spacing: -.01em;
+  font-size: clamp(2.3rem, 11vw, 3.2rem); line-height: 1.05; overflow-wrap: anywhere; text-wrap: balance;
+}
+.flashcard .phonetic { color: var(--muted); margin-top: var(--s-2); font-size: 1.05rem; }
+.fc-truoc { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+.fc-cham { margin: var(--s-5) 0 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.fc-sau { width: 100%; max-width: 34rem; text-align: left; }
+.fc-sau .term { font-size: 1.6rem; text-align: center; margin-bottom: var(--s-3); }
+.flashcard .sense { margin: var(--s-2) 0; line-height: 1.5; }
+.flashcard .pos { color: var(--accent2); font-style: italic; font-size: .9rem; }
+.fc-goi-y { --ic-net: var(--ic-500); text-align: center; font-size: .8rem; color: var(--muted); margin: 0 0 var(--s-3); }
+.fc-xong { display: flex; width: 100%; min-height: 52px; margin: 0 0 var(--s-3); font-size: 1.05rem; }
+#view-flashcard .bai-dau .progress-line div { background: var(--sun); }
+
+/* Hàng bốn nút: Trước · Nghe · Lật · Sau */
+.fc-nut { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.fc-nut > button { margin: 0; min-height: 52px; padding: 8px 6px; gap: 6px; font-size: .95rem; }
+.fc-nut > button .ic { width: 20px; height: 20px; }
+
+@media (max-width: 767px) {
+  /* Điện thoại: thẻ gần cả màn, hàng nút DÍNH ĐÁY cho ngón cái; biểu tượng trên,
+     chữ dưới (bốn nút vừa 360px). Phím tắt vô nghĩa khi không có bàn phím → ẩn. */
+  .flashcard { min-height: 55vh; min-height: 55dvh; padding: var(--s-5) var(--s-4); }
+  .fc-nut {
+    position: sticky; bottom: 0; z-index: 5;
+    padding: var(--s-2) 0 calc(var(--s-2) + env(safe-area-inset-bottom));
+    background: var(--bg);
+    box-shadow: 0 -2px 0 var(--border), 0 0 0 100vmax var(--bg);
+    clip-path: inset(-2px -100vmax -100vmax);
+  }
+  .fc-nut > button { flex-direction: column; gap: 2px; min-height: 56px; font-size: .85rem; }
+  .fc-nut > button .ic { order: -1; }   /* "Sau ›": biểu tượng vẫn nằm trên chữ như ba nút kia */
+  /* như màn làm bài: cột cao bằng khung nhìn, hàng nút đẩy xuống đáy */
+  #view-flashcard:not(.hidden) {
+    --dau-hs: 88px;
+    display: flex; flex-direction: column;
+    min-height: calc(100vh - var(--dau-hs, 88px));
+    min-height: calc(100dvh - var(--dau-hs, 88px));
+  }
+  #fc-area { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .fc-nut { margin-top: auto; }
+  .fc-goi-y { margin-bottom: var(--s-2); }
 }

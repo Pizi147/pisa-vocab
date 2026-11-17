@@ -17080,6 +17080,143 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // --- Task 4.1: khung màn làm bài ---
+  // Dựng một câu trắc nghiệm qua đúng hàm vẽ thật (như phép thử "sai câu trắc nghiệm").
+  const popCauTN = (kind = "exercise", mode = "meaning_mc") => S.win.eval(`(function(){
+    switchView("session");
+    const mk = (id, term, def) => ({ id, term, phonetic:"/" + term + "/", word_senses:[
+      { id:"s"+id, part_of_speech:"n", definition:def, word_synonyms:[] }] });
+    curBundle = { all: [mk("pw1","habitat","môi trường sống"), mk("pw2","drought","hạn hán"),
+                       mk("pw3","emission","khí thải"), mk("pw4","pollution","sự ô nhiễm")] };
+    const item = { kind:"meaning_mc", word_id:"pw1", term:"habitat", question_id:"pq1", prompt:"habitat (n.)",
+                   options:["môi trường sống","hạn hán","khí thải","sự ô nhiễm"], correct:0 };
+    curSession = { id:"sess-pop", question_order:[item, item], current_index:0, mode:${JSON.stringify(mode)},
+                   kind:${JSON.stringify(kind)}, round_no:1 };
+    renderQuestion();
+    return item;
+  })()`);
+  check("pop: màn làm bài — nút thoát tròn gọi confirmExit, đếm câu i/N", () => {
+    popCauTN();
+    const d = S.win.document, vs = d.getElementById("view-session");
+    const dau = vs.querySelector(".bai-dau"), x = dau && dau.querySelector(".nut-thoat");
+    if (!x || !/^confirmExit\(\)$/.test(x.getAttribute("onclick") || "")) return "thiếu .bai-dau .nut-thoat gọi confirmExit()";
+    if (!/Thoát/.test(x.getAttribute("aria-label") || "") || !x.querySelector("svg")) return "nút thoát thiếu aria-label / biểu tượng";
+    if (!dau.contains(d.getElementById("session-bar"))) return "thanh tiến độ không nằm ở hàng đầu";
+    const dem = d.getElementById("bai-dem");
+    if (!dem || dem.textContent.trim() !== "1/2") return "#bai-dem: " + (dem && dem.textContent);
+    const nhan = d.getElementById("session-label").textContent;
+    if (/\p{Extended_Pictographic}/u.test(nhan)) return "nhãn còn emoji: " + nhan;
+    return /câu \d/.test(nhan) ? "nhãn còn lặp 'câu i/N': " + nhan : true;
+  });
+
+  // --- Task 4.2: các dạng câu + vùng trả lời ---
+  await check("pop: phản hồi sai có nút Tiếp", async () => {
+    popCauTN();
+    const out = await S.win.eval(`(async function(){
+      const item = curSession.question_order[0], goc = renderQuestion;
+      let ve = 0; renderQuestion = () => { ve++; };
+      try {
+        await answer(item, 2);                         // chọn sai
+        const ph = document.querySelector("#answer-zone .phan-hoi");
+        if (!ph) return "không có .phan-hoi trong #answer-zone";
+        if (!ph.classList.contains("sai")) return ".phan-hoi thiếu class sai (thẻ sticker san hô)";
+        const nut = ph.querySelector("button#btn-next");
+        if (!nut || !nut.classList.contains("btn-ink")) return "thiếu nút Tiếp .btn-ink trong phản hồi";
+        nut.click();
+        return ve === 1 ? "OK" : "bấm Tiếp không sang câu kế (" + ve + ")";
+      } finally { renderQuestion = goc; answering = false; }
+    })()`);
+    return out === "OK" ? true : out;
+  });
+  check("pop: các màn làm bài không dùng emoji làm biểu tượng", () => {
+    const w = S.win, d = w.document, loi = [];
+    const soi = ten => {
+      const h = d.getElementById("session-area").innerHTML.replace(/<p class="muted"[^>]*>Không có từ nào[^<]*<\/p>/, "");
+      const m = h.match(/\p{Extended_Pictographic}/u);
+      if (m) loi.push(ten + ": " + m[0]);
+    };
+    w.eval(`switchView("session")`);
+    popCauTN(); soi("trắc nghiệm");
+    w.eval(`curSession = { id:"sess-pg", question_order:[{ kind:"cloze_type", word_id:"pw1", term:"habitat", answer:"habitat",
+      prompt:"Pandas lose their ______.", hint:7, first:"h" }], current_index:0, mode:"cloze_type", kind:"exercise", round_no:1 }; renderQuestion();`);
+    soi("gõ");
+    w.eval(`curSession = { id:"sess-pn", question_order:[{ kind:"listen_type", word_id:"pw1", term:"habitat", answer:"habitat", say:"habitat",
+      meaning:"môi trường sống", hint:7, first:"h" }], current_index:0, mode:"listen_type", kind:"exercise", round_no:1 }; renderQuestion();`);
+    soi("nghe");
+    w.eval(`renderLocked()`); soi("hết lượt");
+    w.eval(`renderEmpty({ outOfQ: [] }, "cloze_mc")`); soi("không còn bài");
+    w.eval(`renderEmpty({ loiNhieu: "mạng" }, "cloze_mc")`); soi("chưa tải lựa chọn");
+    w.eval(`manChuaTaiDu(new Error("x"), () => {})`); soi("chưa tải kết quả");
+    w.eval(`document.getElementById("session-area").innerHTML = ""; curSession = null; switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- Task 4.3: màn kết quả ---
+  await check("pop: màn kết quả không emoji làm biểu tượng nút", async () => {
+    // Chạy THẬT hai màn kết quả (bài tập trong bộ + bài ôn) trên kho giả. Lượt ghi
+    // dấu ngày học được thay bằng bản giả để phép thử không đụng chuỗi của em s1.
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = ghiDauXongFlow, gocWW = sessionWrongWords, loi = [];
+      ghiDauXongFlow = async () => true;
+      // có từ sai → hiện cả khối "đọc lại từ chưa đúng" (có nút nghe)
+      sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "/h/", word_senses: [
+        { part_of_speech: "n", definition: "môi trường sống", example_sentence: "", word_synonyms: [] }] }];
+      const soi = ten => {
+        const a = document.getElementById("session-area");
+        if (!a.querySelector(".man-xong")) return loi.push(ten + ": không có .man-xong");
+        a.querySelectorAll("button").forEach(b => {
+          const t = b.textContent.trim();
+          if (/^\\p{Extended_Pictographic}/u.test(t) || /^[↺↻]/.test(t)) loi.push(ten + ": nút '" + t.slice(0, 24) + "'");
+        });
+        if (!a.querySelector(".kq-o.dung b") || !a.querySelector(".kq-o.sai b")) loi.push(ten + ": thiếu ô số đúng/sai");
+        if (!a.querySelector(".btn-sun")) loi.push(ten + ": không có nút chính .btn-sun");
+      };
+      try {
+        switchView("session"); curSetId = "set1";
+        curSession = { id: "ss-kq", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1, 2], current_index: 2 };
+        await renderDone(); soi("bài tập");
+        if (document.getElementById("bai-dem").textContent !== "2/2") loi.push("bài tập: #bai-dem không về 2/2");
+        curSession = { id: "ss-kq2", kind: "daily_review", mode: "today", round_no: 1, question_order: [1], current_index: 1 };
+        await renderDone(); await new Promise(r => setTimeout(r, 50)); soi("bài ôn");
+      } finally {
+        ghiDauXongFlow = gocGhi; sessionWrongWords = gocWW; curSession = null;
+        document.getElementById("session-area").innerHTML = ""; switchView("home");
+      }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // --- Task 4.4: flashcard ---
+  await check("pop: flashcard đủ 4 nút và nút nghe mang data-doc", async () => {
+    await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+    await wait(300);
+    const d = S.win.document, v = d.getElementById("view-flashcard"), loi = [];
+    const x = v.querySelector(".bai-dau .nut-thoat");
+    if (!x || x.getAttribute("onclick") !== "exitFlashcard()" || !x.querySelector("svg") || !x.getAttribute("aria-label"))
+      loi.push("thiếu nút thoát tròn gọi exitFlashcard()");
+    if (!v.querySelector(".bai-dau #fc-bar")) loi.push("thanh tiến độ không ở hàng đầu");
+    const dem = d.getElementById("fc-dem");
+    if (!dem || !/^\d+\/\d+$/.test(dem.textContent.trim())) loi.push("#fc-dem: " + (dem && dem.textContent));
+    const nut = [...d.querySelectorAll("#fc-area .fc-nut > button")];
+    const mong = [["fcNav(-1)", "Trước"], [null, "Nghe"], ["fcFlip()", "Lật"], ["fcNav(1)", "Sau"]];
+    if (nut.length !== 4) loi.push(nut.length + " nút, đúng ra 4");
+    else mong.forEach(([oc, chu], i) => {
+      const b = nut[i];
+      if (oc ? b.getAttribute("onclick") !== oc : !b.dataset.doc) loi.push(chu + ": sai hành động");
+      if (!b.textContent.includes(chu) || !b.querySelector("svg")) loi.push(chu + ": thiếu chữ / biểu tượng");
+    });
+    if (!d.querySelector("#fc-area .fc-xap #fc-card.flashcard")) loi.push("thẻ không nằm trong xấp .fc-xap");
+    // thẻ cuối: có nút "Kết thúc lượt"
+    S.win.eval(`fc.index = fc.order.length - 1; fc.flipped = false; renderFlashcard();`);
+    const ket = [...d.querySelectorAll("#fc-area button")].find(b => /Kết thúc lượt/.test(b.textContent));
+    if (!ket || ket.getAttribute("onclick") !== "fcFinish()") loi.push("thẻ cuối thiếu nút Kết thúc lượt");
+    const h = v.outerHTML;
+    if (/\p{Extended_Pictographic}/u.test(h)) loi.push("còn emoji: " + h.match(/\p{Extended_Pictographic}/u)[0]);
+    S.win.eval(`fc.index = 0; renderFlashcard(); switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

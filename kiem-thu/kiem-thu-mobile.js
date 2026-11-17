@@ -1231,6 +1231,87 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)];
       });
       ghi(`pop: thẻ dạng bài @${rong}px — một cột trên điện thoại, hai cột máy tính, thẻ khoá không bóng`, !mg.length, mg.join(" · "));
+
+      // ---- Task 4.2: câu trắc nghiệm đã trả lời SAI + câu gõ — vùng trả lời dính đáy ----
+      // Dựng bằng đúng hàm vẽ thật (renderQuestion → answer). renderQuestion bị chặn
+      // sau lần vẽ đầu để trạng thái "vừa trả lời sai" đứng yên mà đo.
+      const lb = await p.evaluate(async () => {
+        const loi = [], dt = innerWidth < 768;
+        const mk = (id, t, d) => ({ id, term: t, phonetic: "", word_senses: [{ id: "s" + id, part_of_speech: "n", definition: d, word_synonyms: [] }] });
+        const goc = renderQuestion;
+        curBundle = { all: [mk("a1", "deforestation", "nạn phá rừng chặt cây trên diện rộng"), mk("a2", "pollution", "sự ô nhiễm"),
+                            mk("a3", "emission", "khí thải"), mk("a4", "drought", "hạn hán kéo dài")] };
+        const it = { kind: "meaning_mc", word_id: "a1", term: "deforestation", prompt: "deforestation (noun)", question_id: null,
+                     options: ["sự ô nhiễm", "nạn phá rừng chặt cây trên diện rộng", "khí thải", "hạn hán kéo dài"], correct: 1 };
+        curSession = { id: "ss-do", question_order: Array(12).fill(it), current_index: 3, mode: "meaning_mc", kind: "exercise", round_no: 1 };
+        switchView("session"); renderQuestion(); renderQuestion = () => {};
+        try {
+          const ch = [...document.querySelectorAll(".choice")];
+          ch.forEach((c, i) => { if (c.getBoundingClientRect().height < 48) loi.push(`phương án ${i + 1} cao ${Math.round(c.getBoundingClientRect().height)}px`); });
+          await answer(it, 0);
+          const z = document.getElementById("answer-zone");
+          if (!z || !z.querySelector(".phan-hoi")) loi.push("không có phản hồi trong #answer-zone");
+          else {
+            if (dt && getComputedStyle(z).position !== "sticky") loi.push("#answer-zone không sticky");
+            const nut = z.querySelector("#btn-next");
+            if (!nut || nut.getBoundingClientRect().height < 44) loi.push("nút Tiếp thấp / thiếu");
+            scrollTo(0, document.documentElement.scrollHeight);
+            await new Promise(r => setTimeout(r, 60));
+            const cuoi = [...document.querySelectorAll(".choice")].pop().getBoundingClientRect();
+            if (cuoi.bottom > z.getBoundingClientRect().top + 1) loi.push("phương án cuối bị vùng trả lời che");
+            if (z.getBoundingClientRect().bottom > innerHeight + 1) loi.push("vùng trả lời thò khỏi đáy màn hình");
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) loi.push("tràn ngang");
+          if (window._reviewProceed) window._reviewProceed();   // dừng đồng hồ 5s (renderQuestion đang bị chặn)
+          // câu gõ: ô nhập nằm TRONG vùng dính đáy
+          answering = false;
+          const go = { kind: "cloze_type", word_id: "a1", term: "deforestation", question_id: null, answer: "deforestation",
+                       prompt: "Large-scale ______ destroys the habitat of many animals.", hint: 13, first: "d" };
+          curSession = { id: "ss-go", question_order: [go], current_index: 0, mode: "cloze_type", kind: "exercise", round_no: 1 };
+          goc();
+          const z2 = document.getElementById("answer-zone"), inp = document.getElementById("type-input");
+          if (!z2 || !inp || !z2.contains(inp)) loi.push("#type-input không nằm trong #answer-zone");
+          else if (dt && getComputedStyle(z2).position !== "sticky") loi.push("vùng gõ không sticky");
+          if (inp && parseFloat(getComputedStyle(inp).fontSize) < 16) loi.push("ô nhập chữ < 16px (iPhone tự phóng to)");
+          const nop = document.getElementById("btn-check");
+          if (nop && nop.getBoundingClientRect().height < 44) loi.push("nút Kiểm tra thấp");
+        } finally {
+          renderQuestion = goc; answering = false; curSession = null;
+          document.getElementById("session-area").innerHTML = ""; switchView("home");
+        }
+        return [...new Set(loi)];
+      });
+      ghi(`pop: làm bài @${rong}px — phương án ≥48px, phản hồi sai + ô gõ trong vùng trả lời dính đáy, không che phương án`, !lb.length, lb.join(" · "));
+
+      // ---- Task 4.4: flashcard — thẻ to, hàng 4 nút dính đáy trong khung nhìn ----
+      const fcq = await p.evaluate(async () => {
+        const loi = [], dt = innerWidth < 768;
+        const ws = ["renewable", "deforestation", "habitat"].map((t, i) => ({ id: "f" + i, term: t, phonetic: "/" + t + "/",
+          word_senses: [{ part_of_speech: "adj", definition: "có thể tái tạo được, không bao giờ cạn", example_sentence: "Solar power is " + t + ".", word_synonyms: [] }] }));
+        openFlashcardView({ words: ws, mode: "meaning", label: "Flashcard: Nghĩa — lượt 1", backTo: () => switchView("home") });
+        try {
+          for (const lat of [false, true]) {
+            if (lat) fcFlip();
+            const card = document.getElementById("fc-card").getBoundingClientRect();
+            const hang = document.querySelector(".fc-nut"), nut = [...hang.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+            const mat = lat ? "mặt sau" : "mặt trước";
+            if (card.right > innerWidth + 1 || card.left < -1) loi.push(mat + ": thẻ tràn ngang");
+            if (dt && card.height < innerHeight * 0.55 - 1) loi.push(`${mat}: thẻ cao ${Math.round(card.height)}px < 55% khung`);
+            if (nut.length !== 4) loi.push(nut.length + " nút");
+            nut.forEach((r, i) => { if (r.height < 48) loi.push(`nút ${i + 1} cao ${Math.round(r.height)}px`); if (r.right > innerWidth + 1) loi.push(`nút ${i + 1} tràn`); });
+            if (dt) {
+              if (getComputedStyle(hang).position !== "sticky") loi.push("hàng nút không sticky");
+              scrollTo(0, 0); await new Promise(r => setTimeout(r, 40));
+              const h = hang.getBoundingClientRect();
+              if (h.bottom > innerHeight + 1 || h.top < 0) loi.push(`${mat}: hàng nút ngoài khung nhìn (${Math.round(h.top)}–${Math.round(h.bottom)})`);
+              if ([...hang.querySelectorAll(".keycap")].some(k => getComputedStyle(k).display !== "none")) loi.push("keycap còn hiện trên điện thoại");
+            }
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) loi.push("tràn ngang");
+        } finally { switchView("home"); }
+        return [...new Set(loi)];
+      });
+      ghi(`pop: flashcard @${rong}px — thẻ không tràn, cao ≥55% khung, hàng 4 nút ≥48px dính đáy`, !fcq.length, fcq.join(" · "));
     }
     await ctx.close();
   }
