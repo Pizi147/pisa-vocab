@@ -3039,12 +3039,13 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
    nhập khuất. Nền vùng kéo dài sang hai mép bằng bóng + clip-path, KHÔNG dùng lề âm
    (lề âm đổi theo đệm của khung, dễ thò ra ngoài). */
 @media (max-width: 767px) {
-  body.dang-lam-bai .container { padding-bottom: 0; }
+  /* đủ chừa bóng sticker của thẻ cuối; nền vùng dính đáy tự phủ phần này */
+  body.dang-lam-bai .container { padding-bottom: var(--s-4); }
   #view-session:not(.hidden) {
-    --dau-hs: 72px;   /* cao phần đầu trang học sinh (logo + nút tài khoản) trên điện thoại */
+    --dau-hs: 88px;   /* đầu trang học sinh (logo + nút tài khoản) ~72px + đệm đáy 16px */
     display: flex; flex-direction: column;
-    min-height: calc(100vh - var(--dau-hs, 72px));
-    min-height: calc(100dvh - var(--dau-hs, 72px));
+    min-height: calc(100vh - var(--dau-hs, 88px));
+    min-height: calc(100dvh - var(--dau-hs, 88px));
   }
   #session-area { flex: 1 1 auto; display: flex; flex-direction: column; }
   #answer-zone {
@@ -3122,10 +3123,10 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   .fc-nut > button .ic { order: -1; }   /* "Sau ›": biểu tượng vẫn nằm trên chữ như ba nút kia */
   /* như màn làm bài: cột cao bằng khung nhìn, hàng nút đẩy xuống đáy */
   #view-flashcard:not(.hidden) {
-    --dau-hs: 72px;
+    --dau-hs: 88px;
     display: flex; flex-direction: column;
-    min-height: calc(100vh - var(--dau-hs, 72px));
-    min-height: calc(100dvh - var(--dau-hs, 72px));
+    min-height: calc(100vh - var(--dau-hs, 88px));
+    min-height: calc(100dvh - var(--dau-hs, 88px));
   }
   #fc-area { flex: 1 1 auto; display: flex; flex-direction: column; }
   .fc-nut { margin-top: auto; }
