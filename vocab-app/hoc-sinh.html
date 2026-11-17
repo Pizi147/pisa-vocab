@@ -157,9 +157,11 @@
 
     <!-- ============ CHỌN DẠNG BÀI ============ -->
     <div id="view-modes" class="hidden">
-      <button class="btn-ghost btn-sm" onclick="openSet(curSetId)">← Quay lại</button>
+      <div class="dau-bo">
+        <button class="btn-ghost nut-ve" onclick="openSet(curSetId)" aria-label="Quay lại bộ từ"><span data-ic="back"></span></button>
+      </div>
       <div class="picker-head">
-        <h1>✏️ Chọn dạng bài tập</h1>
+        <h1>Chọn dạng bài tập</h1>
         <p class="muted" id="rounds-info"></p>
       </div>
       <div id="mode-buttons"></div>
@@ -167,9 +169,11 @@
 
     <!-- ============ CHỌN CHẾ ĐỘ FLASHCARD ============ -->
     <div id="view-fcmodes" class="hidden">
-      <button class="btn-ghost btn-sm" onclick="openSet(curSetId)">← Quay lại</button>
+      <div class="dau-bo">
+        <button class="btn-ghost nut-ve" onclick="openSet(curSetId)" aria-label="Quay lại bộ từ"><span data-ic="back"></span></button>
+      </div>
       <div class="picker-head">
-        <h1>🃏 Chọn chế độ Flashcard</h1>
+        <h1>Chọn chế độ Flashcard</h1>
         <p class="muted">Tiến độ mỗi chế độ lưu riêng — thoát ra vào lại vẫn đúng chỗ cũ.</p>
       </div>
       <div id="fc-mode-buttons"></div>
@@ -2045,7 +2049,7 @@
         const ms = statuses[k];
         let status, locked = false;
         if (ms.inProgress) {
-          status = `<span class="badge orange">⏸ đang dở — câu ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`;
+          status = `<span class="badge orange">${icon("pause")} đang dở — câu ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`;
         } else if (m.limited) {
           locked = ms.completedToday >= cfg.max_rounds_per_day;
           status = locked
@@ -2057,7 +2061,7 @@
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
         return `<button class="mode-card${UU_TIEN.includes(k) ? " primary" : ""}${locked ? " locked" : ""}" onclick="moBaiTap('${k}')">
-          <span class="m-ico">${m.icon}</span>
+          <span class="m-ico">${icon(m.icon)}</span>
           <span class="m-name">${esc(m.label)}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
           <span class="m-status">${status}</span>${cancel}</button>`;
@@ -2076,8 +2080,8 @@
           <div class="mode-grid ${items.length >= 3 ? "g3" : "g2"}">${items.map(card).join("")}</div>
         </div>`;
       document.getElementById("mode-buttons").innerHTML =
-        sec("⭐ Nên làm trước", "em tự viết ra từ — sát đề thi nhất", lay(UU_TIEN)) +
-        sec("🎯 Các dạng khác", "luyện thêm cho nhớ lâu", lay(KHAC));
+        sec(icon("sparkles") + " Nên làm trước", "em tự viết ra từ — sát đề thi nhất", lay(UU_TIEN)) +
+        sec(icon("list") + " Các dạng khác", "luyện thêm cho nhớ lâu", lay(KHAC));
     }
     async function cancelRound(sessionId, mode) {
       if (!await confirmBox({ title: "Hủy lượt đang làm dở?", danger: true, okText: "Hủy lượt",
@@ -2464,10 +2468,10 @@
         Object.entries(FC_MODES).map(([k, m]) => {
           const ms = statuses[k];
           const status = ms.inProgress
-            ? `<span class="badge orange">⏸ đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
+            ? `<span class="badge orange">${icon("pause")} đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
             : `<span class="badge">đã xem ${ms.completedTotal} lượt</span>`;
           return `<button class="mode-card primary" onclick="moTheGhiNho('${k}')">
-            <span class="m-ico">${m.icon}</span>
+            <span class="m-ico">${icon(m.icon)}</span>
             <span class="m-name">${esc(m.label)}</span>
             <span class="m-desc">${esc(m.desc || "")}</span>
             <span class="m-status">${status}</span></button>`;

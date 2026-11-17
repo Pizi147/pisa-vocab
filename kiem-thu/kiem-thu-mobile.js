@@ -1179,6 +1179,25 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)].slice(0, 4);
       });
       ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật`, !dt2.length, dt2.join(" · "));
+      // ---- Task 3.3: lưới dạng bài — MỘT cột < 768px, HAI cột từ 768px; thẻ khoá không bóng ----
+      const mg = await p.evaluate(() => {
+        switchView("modes");
+        const o = document.getElementById("mode-buttons");
+        o.innerHTML = `<div class="mode-sec"><div class="mode-grid g3">${Array.from({ length: 5 }, (_, i) => `
+          <button class="mode-card${i === 4 ? " locked" : ""}"><span class="m-ico">${icon("pencil")}</span>
+            <span class="m-name">Gõ từ theo đồng nghĩa</span>
+            <span class="m-desc">Nhìn từ cùng nghĩa, em tự viết ra từ</span>
+            <span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span></button>`).join("")}</div></div>`;
+        const the = [...o.querySelectorAll(".mode-card")], r = the.map(x => x.getBoundingClientRect());
+        const cot = new Set(r.map(x => Math.round(x.left))).size, loi = [];
+        const mong = innerWidth < 768 ? 1 : 2;
+        if (cot !== mong) loi.push(`${cot} cột, đúng ra ${mong}`);
+        if (getComputedStyle(the[4]).boxShadow !== "none") loi.push("thẻ khoá vẫn có bóng");
+        r.forEach(x => { if (x.right > document.documentElement.clientWidth + 1) loi.push("thẻ tràn"); if (x.height < 44) loi.push("thẻ thấp"); });
+        o.innerHTML = ""; switchView("home");
+        return [...new Set(loi)];
+      });
+      ghi(`pop: thẻ dạng bài @${rong}px — một cột trên điện thoại, hai cột máy tính, thẻ khoá không bóng`, !mg.length, mg.join(" · "));
     }
     await ctx.close();
   }

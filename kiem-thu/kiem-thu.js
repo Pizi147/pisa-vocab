@@ -5522,8 +5522,11 @@ HARD.unref && HARD.unref();
     return Math.abs(i - j) === 1 ? true : "hai dạng đồng nghĩa bị tách rời: " + names.join(" / ");
   });
   check("học sinh: mỗi dạng bài có icon riêng", () => {
-    const ic = [...sd.querySelectorAll("#mode-buttons .m-ico")].map(e => e.textContent.trim());
-    return ic.length === 9 && new Set(ic).size === 9 ? true : `${ic.length} icon: ${ic.join(" ")}`;
+    // Pop sticker 11/2026: biểu tượng là SVG (icon()), không còn chữ emoji — so
+    // nội dung SVG thay vì textContent; ý "9 dạng, 9 biểu tượng khác nhau" giữ nguyên.
+    const ic = [...sd.querySelectorAll("#mode-buttons .m-ico")].map(e => e.innerHTML.trim());
+    return ic.length === 9 && new Set(ic).size === 9 && ic.every(x => /<svg/.test(x))
+      ? true : `${ic.length} icon, ${new Set(ic).size} khác nhau`;
   });
   check("học sinh: mỗi dạng có mô tả ngắn", () =>
     [...sd.querySelectorAll("#mode-buttons .m-desc")].every(e => e.textContent.trim().length > 5));
@@ -17059,6 +17062,22 @@ HARD.unref && HARD.unref();
   check("pop: dòng từ không dùng emoji làm biểu tượng", () => {
     const h = S.win.document.getElementById("set-words").innerHTML;
     return /\p{Extended_Pictographic}/u.test(h) ? "còn emoji: " + (h.match(/\p{Extended_Pictographic}/u) || [])[0] : true;
+  });
+
+  // --- Task 3.3: chọn dạng bài / chế độ flashcard ---
+  await check("pop: thẻ dạng bài không dùng emoji làm biểu tượng", async () => {
+    const d = S.win.document, loi = [];
+    for (const [mo, id, view] of [["openModePicker()", "mode-buttons", "view-modes"], ["openFlashcardPicker()", "fc-mode-buttons", "view-fcmodes"]]) {
+      await S.win.eval(mo); await wait(300);
+      const ic = [...d.querySelectorAll(`#${id} .m-ico`)];
+      if (!ic.length) loi.push(id + " không có thẻ");
+      if (ic.some(e => /\p{Extended_Pictographic}/u.test(e.textContent) || !e.querySelector("svg"))) loi.push(id + ": .m-ico còn emoji / thiếu svg");
+      const h = d.getElementById(view).outerHTML;
+      if (/\p{Extended_Pictographic}/u.test(h)) loi.push(view + " còn emoji: " + h.match(/\p{Extended_Pictographic}/u)[0]);
+      const ve = d.querySelector(`#${view} .nut-ve`);
+      if (!ve || !/openSet\(curSetId\)/.test(ve.getAttribute("onclick") || "") || !ve.getAttribute("aria-label")) loi.push(view + " thiếu nút về tròn");
+    }
+    return loi.length ? loi.join(" · ") : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

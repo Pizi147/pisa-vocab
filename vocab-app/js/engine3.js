@@ -482,39 +482,40 @@ function bankKindFor(mode) { return mode === "cloze_type" ? "cloze_mc" : mode; }
 // không có nghĩa là viết ra được, nên câu đó vẫn dùng lại được ở dạng tự gõ.
 function normAttemptKind(k) { return k === "synonym_mc" ? "cloze_mc" : k; }
 
+// icon = TÊN biểu tượng SVG trong ICON (common.js), vẽ bằng icon() — không phải emoji (Pop sticker 11/2026)
 // limited = áp dụng giới hạn 3 lượt/ngày (dạng dùng kho câu)
 // type: choice (trắc nghiệm) | matching (nối)
 // group: "cloze" = điền từ vào câu (xếp lên đầu) · "other" = các dạng còn lại
 const MODES_V3 = {
-  cloze_mc:         { label: "Điền từ vào câu", icon: "🧩", group: "cloze",
+  cloze_mc:         { label: "Điền từ vào câu", icon: "list", group: "cloze",
                       desc: "Chọn 1 trong 4 phương án cho chỗ trống",
                       bank: true,  limited: true,  type: "choice"   },
-  cloze_type:       { label: "Điền từ — tự gõ", icon: "⌨️", group: "cloze",
+  cloze_type:       { label: "Điền từ — tự gõ", icon: "keyboard", group: "cloze",
                       desc: "Không có gợi ý, em tự viết ra từ",
                       bank: true,  limited: true,  type: "typing"   },
   // ĐÃ BỎ (29/07/2026): synonym_mc "Đồng nghĩa theo câu" — xem V4-MIGRATION-1.sql.
   // perSense: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu, kèm loại từ.
   // "uu-tien" = nhóm trên cùng: những dạng bắt em TỰ NHỚ RA MẶT CHỮ, sát đề thi
   // nhất. "other" = luyện thêm cho nhớ lâu. Xem openModePicker để biết cách xếp.
-  meaning_type:     { label: "Gõ từ theo nghĩa", icon: "✍️", group: "cloze",
+  meaning_type:     { label: "Gõ từ theo nghĩa", icon: "pencil", group: "cloze",
                       desc: "Nhìn nghĩa tiếng Việt, em tự viết ra từ",
                       bank: false, limited: false, type: "typing", perSense: true },
-  listen_type:      { label: "Nghe rồi viết", icon: "🎧", group: "cloze",
+  listen_type:      { label: "Nghe rồi viết", icon: "headphones", group: "cloze",
                       desc: "Máy đọc từ, em viết lại — luyện nghe",
                       bank: false, limited: false, type: "listen"   },
-  synonym_type:     { label: "Gõ từ theo đồng nghĩa", icon: "🔁", group: "other",
+  synonym_type:     { label: "Gõ từ theo đồng nghĩa", icon: "repeat", group: "other",
                       desc: "Nhìn từ cùng nghĩa, em tự viết ra từ",
                       bank: false, limited: false, type: "typing", perSense: true },
-  meaning_mc:       { label: "Chọn nghĩa đúng", icon: "💡", group: "other",
+  meaning_mc:       { label: "Chọn nghĩa đúng", icon: "bulb", group: "other",
                       desc: "Nhìn từ, chọn nghĩa tiếng Việt",
                       bank: false, limited: false, type: "choice", perSense: true },
-  synonym_pick_mc:  { label: "Chọn từ đồng nghĩa", icon: "🔀", group: "other",
+  synonym_pick_mc:  { label: "Chọn từ đồng nghĩa", icon: "shuffle", group: "other",
                       desc: "Nhìn từ, chọn từ cùng nghĩa",
                       bank: false, limited: false, type: "choice", perSense: true },
-  matching_meaning: { label: "Nối từ — nghĩa", icon: "🔗", group: "other",
+  matching_meaning: { label: "Nối từ — nghĩa", icon: "link", group: "other",
                       desc: "Kéo ghép cặp từ với nghĩa",
                       bank: false, limited: false, type: "matching" },
-  matching_synonym: { label: "Nối từ — đồng nghĩa", icon: "🧲", group: "other",
+  matching_synonym: { label: "Nối từ — đồng nghĩa", icon: "magnet", group: "other",
                       desc: "Kéo ghép cặp từ với từ đồng nghĩa",
                       bank: false, limited: false, type: "matching" }
 };
@@ -4665,8 +4666,8 @@ async function sessionWrongWords(studentId, sessionId) {
 // mode: meaning (nghĩa) | synonym (đồng nghĩa) | example (ví dụ)
 // ============================================================
 const FC_MODES = {
-  meaning: { label: "Nghĩa của từ", icon: "📖", desc: "Mặt sau là nghĩa tiếng Việt kèm câu ví dụ" },
-  synonym: { label: "Từ đồng nghĩa", icon: "🔀", desc: "Mặt sau là các từ cùng nghĩa" }
+  meaning: { label: "Nghĩa của từ", icon: "book", desc: "Mặt sau là nghĩa tiếng Việt kèm câu ví dụ" },
+  synonym: { label: "Từ đồng nghĩa", icon: "shuffle", desc: "Mặt sau là các từ cùng nghĩa" }
 };
 
 // ⚠️ ĐỌC NGHIÊM: hàm này cho biết em có lượt flashcard đang dở không. Đọc hụt mà

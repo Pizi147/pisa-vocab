@@ -1614,58 +1614,55 @@ details.card > summary:hover { color: var(--accent); }
 /* vòng tròn mục tiêu hôm nay: xem khối "TRANG CHỦ — POP STICKER" cuối file */
 
 /* ---------- màn chọn dạng bài / chế độ flashcard ---------- */
-.picker-head { text-align: center; margin: 26px auto 22px; max-width: 640px; }
-.picker-head h1 { margin: 0 0 6px; }
+/* ============================================================
+   CHỌN DẠNG BÀI / CHẾ ĐỘ FLASHCARD — POP STICKER 11/2026 (spec §5)
+   ============================================================
+   Mỗi dạng = một THẺ STICKER to: ô biểu tượng · tên · mô tả ngắn · trạng thái lượt.
+   MỘT cột trên điện thoại (thẻ ngang, đọc như danh sách), HAI cột từ 768px.
+   Thứ tự nhóm/thẻ do openModePicker quyết — CSS không xếp lại. */
+.picker-head { margin: var(--s-3) 0 var(--s-5); max-width: 640px; }
+.picker-head h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 6vw, 2.3rem); line-height: 1.08; text-wrap: balance; }
 .picker-head p { margin: 0; }
 
-.mode-sec { margin-bottom: 30px; }
+.mode-sec { margin-bottom: var(--s-6); }
 .mode-sec-title {
-  display: flex; align-items: baseline; justify-content: center; gap: 10px;
-  flex-wrap: wrap; margin-bottom: 14px; text-align: center;
+  display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; margin-bottom: var(--s-3);
 }
-.mode-sec-title b { font-size: 1.05rem; }
-.mode-sec-title .muted { font-size: .82rem; }
+.mode-sec-title b { font-family: var(--font-tieu-de); font-size: 1.2rem; display: inline-flex; align-items: center; gap: 6px; }
+.mode-sec-title .muted { font-size: .85rem; }
 
-/* Số cột CỐ ĐỊNH để hàng cuối luôn cân giữa (5 thẻ → 3 trên, 2 dưới),
-   thay vì auto-fit lấp đầy rồi bỏ lại 1 thẻ lẻ dính bên trái. */
-.mode-grid { display: grid; gap: 16px; justify-content: center; margin: 0 auto; }
-.mode-grid.g2 { grid-template-columns: repeat(2, minmax(200px, 250px)); }
-.mode-grid.g3 { grid-template-columns: repeat(3, minmax(190px, 240px)); }
-@media (max-width: 860px) {
-  .mode-grid.g3 { grid-template-columns: repeat(2, minmax(180px, 250px)); }
+.mode-grid, .mode-grid.g2, .mode-grid.g3 {
+  display: grid; grid-template-columns: 1fr; gap: var(--s-3); margin: 0;
 }
-@media (max-width: 560px) {
-  .mode-grid.g2, .mode-grid.g3 { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
-}
-/* thẻ lẻ cuối cùng khi xếp 2 cột → cho nằm giữa cho cân */
-@media (max-width: 860px) {
-  .mode-grid.g3 > .mode-card:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: min(100%, 250px); }
+@media (min-width: 768px) {
+  .mode-grid, .mode-grid.g2, .mode-grid.g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
 }
 .mode-card {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  gap: 5px; margin: 0; padding: 24px 18px 20px; border-radius: var(--r-lg);
-  background: var(--card); border: 1px solid var(--border); color: var(--text);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas:
+    "ico name" "ico desc" "ico status" "ico cancel";
+  align-content: start; justify-items: start; gap: 2px 14px;
+  margin: 0; padding: 16px 16px 16px 14px; text-align: left; width: 100%;
+  background: var(--card); color: var(--text);
+  border: var(--vien); border-radius: var(--r-lg); box-shadow: var(--sticker-1);
 }
-.mode-card { box-shadow: var(--sh-1); transition: all var(--t-base); }
-.mode-card:hover { border-color: var(--accent); transform: translateY(-4px);
-  box-shadow: var(--sh-3); filter: none; }
-.mode-card.primary { border-color: var(--accent);
-  background: linear-gradient(160deg, rgba(91,140,255,.13), var(--card)); background: linear-gradient(160deg in oklch, rgba(91,140,255,.13), var(--card)); }
-html.light .mode-card.primary { background: linear-gradient(160deg, rgba(37,99,235,.10), var(--card)); background: linear-gradient(160deg in oklch, rgba(37,99,235,.10), var(--card)); }
-.mode-card.locked { opacity: .55; }
-.mode-card.locked:hover { transform: none; box-shadow: none; }
-
-.mode-card .m-name { font-weight: 700; font-size: 1.02rem; margin-top: 6px; }
-.mode-card .m-desc { font-size: .81rem; color: var(--muted); line-height: 1.45; min-height: 2.4em; }
-.mode-card .m-status { margin-top: 8px; }
+.mode-card:hover { filter: none; background: var(--card); }
+.mode-card .m-ico {
+  grid-area: ico; align-self: start; width: 48px; height: 48px; display: grid; place-items: center;
+  border: var(--vien); border-radius: calc(var(--r-lg) - 6px); background: var(--bg2); color: var(--text);
+}
+.mode-card .m-ico .ic { width: 24px; height: 24px; }
+/* nhóm "nên làm trước": ô biểu tượng vàng — điểm nhấn chính của bảng màu */
+.mode-card.primary .m-ico { background: var(--sun); color: var(--on-sun); }
+.mode-card .m-name { grid-area: name; font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.15rem; line-height: 1.2; }
+.mode-card .m-desc { grid-area: desc; font-size: .9rem; font-weight: 400; color: var(--muted); line-height: 1.45; }
+.mode-card .m-status { grid-area: status; margin-top: 6px; }
 .mode-card .m-status .badge { margin: 0; }
-.mode-card .m-cancel { color: var(--red); font-size: .78rem; margin-top: 8px; }
-@media (max-width: 520px) {
-  .mode-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .mode-card { padding: 18px 12px 16px; }
-  .mode-card .m-ico { font-size: 1.9rem; }
-  .mode-card .m-desc { min-height: 0; }
-}
+.mode-card .m-cancel { grid-area: cancel; color: var(--red); font-size: .85rem; margin-top: 6px; }
+/* hết lượt hôm nay: phẳng xuống — nền rãnh, chữ phụ, KHÔNG bóng (không mời bấm) */
+.mode-card.locked { background: var(--bg2); color: var(--muted); box-shadow: none; }
+.mode-card.locked .m-name { color: var(--muted); }
+.mode-card.locked .m-ico { background: var(--bg2); color: var(--muted); }
+.mode-card.locked:active { transform: none; box-shadow: none; }
 
 /* ---------- nút hành động chính của học sinh ---------- */
 .cta-main {
@@ -2516,24 +2513,6 @@ html.light .cta-main.done { color: #fff; }
 }
 
 
-/* CSS Grid xếp thẻ vào cột cố định, nên hàng cuối thiếu thẻ là bị dồn sang trái
-   (5 thẻ trên 3 cột → hàng cuối 2 thẻ lệch hẳn về bên trái, nhìn như vỡ).
-   Chuyển sang flex-wrap: mỗi hàng tự căn giữa, kể cả hàng cuối lẻ thẻ.
-   Đặt CUỐI FILE để đè lên phần .mode-grid khai báo phía trên. */
-.mode-grid, .mode-grid.g2, .mode-grid.g3 {
-  display: flex; flex-wrap: wrap; justify-content: center;
-  gap: 16px; grid-template-columns: none;
-}
-.mode-grid > .mode-card { flex: 0 1 240px; max-width: 260px; }
-/* thẻ lẻ cuối hàng không cần luật riêng nữa — flex tự căn giữa */
-.mode-grid.g3 > .mode-card:last-child:nth-child(odd) { grid-column: auto; width: auto; }
-
-@media (max-width: 560px) {
-  /* Màn hẹp: hai thẻ một hàng, chia đều phần còn lại. Không để thẻ co xuống
-     dưới ~140px vì tên dạng bài sẽ bị bẻ đôi thành hai dòng khó đọc. */
-  .mode-grid { gap: 10px; }
-  .mode-grid > .mode-card { flex: 1 1 calc(50% - 10px); min-width: 140px; max-width: none; }
-}
 
 
 /* Hai badge hạn phải nằm gọn trong cột của mình, không được lấn sang cột % */
