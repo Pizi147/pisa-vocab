@@ -165,8 +165,11 @@ function chonCheDoMau(daLuu, mayToi) {
   try { daLuu = localStorage.getItem("vocab_theme"); } catch {}
   // jsdom và trình duyệt rất cũ không có matchMedia → coi là máy sáng, không ném lỗi
   const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  const ap = () => document.documentElement.classList.toggle("light",
-    chonCheDoMau(daLuu, !!(mq && mq.matches)) === "light");
+  const ap = () => {
+    document.documentElement.classList.toggle("light",
+      chonCheDoMau(daLuu, !!(mq && mq.matches)) === "light");
+    capNhatThemeColor();
+  };
   ap();
   // Chưa chọn thì đổi theo máy ngay khi máy đổi (vd điện thoại tự tối lúc 18h).
   // Bấm nút rồi thì toggleTheme ghi vocab_theme và lựa chọn đó thắng.
@@ -175,9 +178,16 @@ function chonCheDoMau(daLuu, mayToi) {
     ap(); capNhatNutMau();
   });
 })();
+// Thanh trình duyệt trên điện thoại: hai thẻ theme-color theo máy (HTML), nhưng em
+// tự đổi chế độ thì ép CẢ HAI về màu đang hiệu lực để thanh đổi theo nút.
+function capNhatThemeColor() {
+  const mau = document.documentElement.classList.contains("light") ? "#FFF6E5" : "#2A2631";
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", mau));
+}
 function toggleTheme() {
   const light = document.documentElement.classList.toggle("light");
   try { localStorage.setItem("vocab_theme", light ? "light" : "dark"); } catch {}
+  capNhatThemeColor();
   capNhatNutMau();
 }
 // Nút sáng/tối chứa SẴN cả hai biểu tượng trong .ic-doi; đổi chế độ chỉ bật/tắt
