@@ -107,7 +107,7 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 
 **Trang chủ (Pop sticker 11/2026):** `#khoi-hom-nay` chứa `#goal-card` (vẽ bằng `veMucTieu({ need, doneW, soMuc })`) và `#cta-main` (vẽ trong `renderReviewBuckets`). `veDauTrangChu()` vẽ chip `#chip-chuoi` (chuỗi `null` → "—") và dải `#bay-ngay` từ `_homeAct` qua `phanLoaiBayNgay(act, homNay)` (`engine3.js`) — tô theo `act.ngayChuoi` (đúng tập ngày `getStudentActivity` dùng đếm chuỗi), KHÔNG theo `byDay`. Máy tính ≥ 1024px: `.home-luoi` hai cột. Thẻ bộ: `theBoHtml(s, st, today)` (tên → nhãn → thanh `.sc-bar` "đã học/tổng", chỉ 100% mới xanh → dòng `.sc-stat` → `.sc-acts`).
 
-**Chi tiết bộ (Pop sticker 11/2026):** đầu màn `.dau-bo` = nút về tròn `.nut-ve` + nhãn hạn `#set-han` (`nhanHanHtml(s, st, today)` — dùng CHUNG với `theBoHtml`); `#set-tien-do` vẽ bằng `veTienDoBo(st)` từ `soLieuBo(words, cfg)` (tính trên gói bộ đã nạp, đúng luật `getSetStats`); `.hai-nut-lon` = Flashcard · Bài tập, hai nút bằng nhau cùng một hàng.
+**Chi tiết bộ (Pop sticker 11/2026):** đầu màn `.dau-bo` = nút về tròn `.nut-ve` + nhãn hạn `#set-han` (`nhanHanHtml(s, st, today)` — dùng CHUNG với `theBoHtml`); `#set-tien-do` vẽ bằng `veTienDoBo(st)` từ `soLieuBo(words, cfg)` (tính trên gói bộ đã nạp, đúng luật `getSetStats`); `.hai-nut-lon` = Flashcard · Bài tập, hai nút bằng nhau cùng một hàng. Dòng từ `dongTuHtml`: ô bậc nhớ `.bac-chip.w-bac` (I–V, vuông 34px, năm màu cùng độ sáng L) là một ô lưới riêng — máy tính ở đầu cột Mức thuộc, điện thoại ở góc phải ngang tên từ (CSS `#set-words`, không đụng bảng của thầy/cô). Chữ nút Ưu tiên ở một chỗ: hằng `NUT_UU_TIEN` (`icon("zap")`).
 
 Chỗ hay phải sửa:
 - **thứ tự việc em phải làm** → `THỨ TỰ ƯU TIÊN VIỆC CỦA EM`

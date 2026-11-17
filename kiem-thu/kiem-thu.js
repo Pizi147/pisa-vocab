@@ -7893,10 +7893,12 @@ HARD.unref && HARD.unref();
     if (!/\["od2", "od1", "today"\]/.test(m[0]))
       return "chỉ đọc một mục, bỏ sót hai mục quá hạn";
     // và phải THẬT SỰ hiện ba nhãn khác nhau
-    const kh = sach.match(/\$\{retired \? '<span class="badge">🚫 đã bỏ học[\s\S]{0,900}/);
+    // Pop sticker 11/2026: emoji 🚫 📌 ⏳ trên nhãn thay bằng icon() — dò theo CHỮ
+    // của nhãn; ý nghĩa (ba nhãn khác nhau + trấn an "không mất") giữ nguyên.
+    const kh = sach.match(/\$\{retired \? `<span class="badge">\$\{icon\("x"\)\} đã bỏ học[\s\S]{0,900}/);
     if (!kh) return "không đọc được cột trạng thái của trang bộ từ";
-    for (const [dau, y] of [["📌 ôn hôm nay", "làm được ngay"],
-                            ["⏳ chờ tới lượt", "vượt trần, sẽ vào buổi sau"]])
+    for (const [dau, y] of [["} ôn hôm nay", "làm được ngay"],
+                            ["} chờ tới lượt", "vượt trần, sẽ vào buổi sau"]])
       if (!kh[0].includes(dau)) return `thiếu nhãn "${dau}" (${y})`;
     // nhãn "xếp hàng" phải nói rõ là KHÔNG MẤT, nếu không em tưởng từ bị bỏ rơi
     return /không mất đi đâu/.test(kh[0])
@@ -12240,8 +12242,10 @@ HARD.unref && HARD.unref();
     if (!/function hangNutTu\(/.test(src)) return "không có hàm dựng hàng nút dùng chung";
     const mh = src.match(/function hangNutTu\([\s\S]*?\n    \}/);
     if (mh && /Đã thuộc chắc/.test(mh[0])) return 'vẫn còn tên cũ "Đã thuộc chắc" — PG bảo rút gọn';
-    if (mh && !/✓ Đã thuộc</.test(mh[0])) return "không thấy nút ✓ Đã thuộc";
-    if (mh && !/⚡ Ưu tiên</.test(mh[0])) return "không thấy nút ⚡ Ưu tiên";
+    // Pop sticker 11/2026: ✓ / ⚡ trên nút thay bằng icon("check") / NUT_UU_TIEN (icon("zap")).
+    if (mh && !/\} Đã thuộc</.test(mh[0])) return "không thấy nút Đã thuộc";
+    if (mh && !mh[0].includes("${NUT_UU_TIEN}<")) return "không thấy nút Ưu tiên";
+    if (!src.includes('NUT_UU_TIEN = icon("zap") + " Ưu tiên"')) return "chữ nút Ưu tiên không còn là 'Ưu tiên'";
     return true;
   });
   check("chú thích hover KHÔNG được tràn ra ngoài, và KHÔNG in hoa", () => {
@@ -17035,6 +17039,25 @@ HARD.unref && HARD.unref();
   check("pop: đầu màn chi tiết bộ không dùng emoji làm biểu tượng", () => {
     const vs = S.win.document.getElementById("view-set");
     const h = [...vs.children].filter(e => e.id !== "set-words").map(e => e.outerHTML).join("");
+    return /\p{Extended_Pictographic}/u.test(h) ? "còn emoji: " + (h.match(/\p{Extended_Pictographic}/u) || [])[0] : true;
+  });
+
+  // --- Task 3.2: dòng từ + ô bậc nhớ I–V ---
+  await check("pop: mỗi dòng từ có đúng một ô bậc nhớ I–V khớp bậc thật", async () => {
+    await S.win.eval(`openSet("set1")`);
+    const d = S.win.document, rows = [...d.querySelectorAll("#set-words .word-row")];
+    if (!rows.length) return "không có dòng từ";
+    const LA = ["–", "I", "II", "III", "IV", "V"];
+    const xau = rows.filter(r => {
+      const c = r.querySelectorAll(".bac-chip");
+      const w = S.win.eval("curBundle").words.find(x => x.id === r.dataset.tu);
+      const bac = Math.max(0, Math.min(5, w?._srs?.stage ?? 0));
+      return c.length !== 1 || c[0].textContent.trim() !== LA[bac] || !c[0].classList.contains("b" + bac);
+    });
+    return xau.length ? `${xau.length}/${rows.length} dòng sai ô bậc` : true;
+  });
+  check("pop: dòng từ không dùng emoji làm biểu tượng", () => {
+    const h = S.win.document.getElementById("set-words").innerHTML;
     return /\p{Extended_Pictographic}/u.test(h) ? "còn emoji: " + (h.match(/\p{Extended_Pictographic}/u) || [])[0] : true;
   });
 

@@ -989,6 +989,77 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
   .word-row .w-nut > button { padding: 8px 4px; }
 }
 
+/* ============================================================
+   DÒNG TỪ Ở CHI TIẾT BỘ — POP STICKER 11/2026
+   ============================================================
+   Chỉ áp trong #set-words: trang thầy/cô và danh sách Ôn tập cũng dùng .word-row
+   nhưng có bộ ô khác (phase sau). Ô BẬC NHỚ .w-bac là một ô lưới riêng nên đặt
+   được hai chỗ mà không phải dựng hai bản HTML:
+     • máy tính (bảng 4 cột Từ · Trạng thái · Nghĩa · Mức thuộc): đầu cột Mức thuộc
+     • điện thoại: góc phải hàng đầu, ngang tên từ; nhãn trạng thái vẫn DỒN PHẢI
+       ngay dưới nó (PG chốt 02/09/2026 — hai thông tin phụ ở cùng một chỗ mọi
+       hàng để mắt quét dọc), nghĩa + thanh + hai nút trải hết bề ngang. */
+#set-words { padding: var(--s-2) var(--s-4); }
+/* Cột cuối 190px → 224px: hai nút nay có biểu tượng + chữ, 190px cắt cụt "Đã
+   thuộc". Tiêu đề cột dùng CHUNG một khuôn cột với dòng để thẳng cột (bản cũ hai
+   khuôn khác nhau nên "TRẠNG THÁI" lệch khỏi cột nhãn ~50px). */
+#set-words .word-row, #set-words .word-head-row {
+  grid-template-columns: minmax(130px, 1.1fr) 186px minmax(150px, 1.4fr) 224px;
+}
+#set-words .word-row {
+  grid-template-areas: "head state body bac" "head state body meta";
+  grid-template-rows: auto 1fr;
+  /* ngăn cách dòng: nét đứt mảnh (viền alpha — luật UI chung), không phải viền sticker */
+  border-bottom: 2px dashed var(--border); padding: 14px 4px;
+}
+#set-words .word-row:last-child { border-bottom: 0; }
+#set-words .word-row:hover { background: none; }
+#set-words .w-head  { grid-area: head; }
+#set-words .w-state { grid-area: state; }
+#set-words .w-body  { grid-area: body; }
+#set-words .w-meta  { grid-area: meta; }
+#set-words .w-bac   { grid-area: bac; justify-self: end; }
+#set-words .w-head .term { font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.25rem; line-height: 1.15; }
+#set-words .nut-doc {
+  margin: 0 0 0 4px; width: 34px; height: 34px; padding: 0; vertical-align: middle;
+  display: inline-grid; place-items: center; border-radius: var(--r-full);
+}
+#set-words .nut-doc .ic { width: 18px; height: 18px; }
+/* Ô bậc: vuông 34px, viền mực, chữ La Mã Baloo. Năm màu CÙNG độ sáng L 80%
+   (luật UI chung: ô bậc và nhãn trạng thái cùng L) — khác nhau ở sắc độ, còn chữ
+   I–V luôn in trong ô nên không dựa vào màu. Chữ mực trên cả năm nền ≥ 9:1 ở cả
+   sáng lẫn tối (nền ô không đổi theo chế độ). */
+.bac-chip.w-bac {
+  width: 34px; height: 34px; min-width: 34px; padding: 0; flex: 0 0 auto;
+  display: grid; place-items: center; box-sizing: border-box;
+  border: var(--vien); border-radius: var(--r-sm); box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-tieu-de); font-size: .95rem; font-weight: 800; line-height: 1;
+  color: var(--on-sun); letter-spacing: 0;
+}
+.bac-chip.w-bac.b0 { background: var(--bg2); color: var(--muted); border-color: var(--ink); }
+.bac-chip.w-bac.b1 { background: #FDA19E; background: oklch(80% 0.11 22); }
+.bac-chip.w-bac.b2 { background: #FBA962; background: oklch(80% 0.13 60); }
+.bac-chip.w-bac.b3 { background: #DCBB50; background: oklch(80% 0.13 92); }
+.bac-chip.w-bac.b4 { background: #A2BCFF; background: oklch(80% 0.10 268); }
+.bac-chip.w-bac.b5 { background: #72D699; background: oklch(80% 0.13 155); }
+#set-words .w-nut > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#set-words .w-nut .ic { width: 16px; height: 16px; flex: 0 0 auto; }
+@media (max-width: 900px) {
+  #set-words .word-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "head bac" "head state" "body body" "meta meta";
+    grid-template-rows: auto auto;
+    gap: 6px 12px;
+  }
+  #set-words .w-state { align-items: flex-end; text-align: right; max-width: 52vw; }
+  #set-words .w-state .badge { text-align: right; }
+  #set-words .w-meta { text-align: left; }
+}
+@media (max-width: 560px) {
+  #set-words { padding: var(--s-1) var(--s-3); }
+  #set-words .w-head .term { font-size: 1.2rem; }
+}
+
 /* animation lật flashcard */
 @keyframes fc-flip-in {
   from { transform: rotateY(90deg); opacity: .3; }

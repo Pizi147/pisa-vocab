@@ -1140,6 +1140,46 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       });
       ghi(`pop: chi tiết bộ @${rong}px — tên dài không tràn, hai nút lớn bằng nhau cùng hàng`, !cb.length, cb.join(" · "));
     }
+    {
+      // ---- Task 3.2: dòng từ THẬT (dongTuHtml) — ô bậc nhớ vuông, không bị bóp ----
+      const dt2 = await p.evaluate(async () => {
+        switchView("set");
+        const cfg = await loadConfig();
+        const tu = (id, term, stage, nghia) => ({ id, term, phonetic: "/" + term + "/", _fodResults: [], _mark: null,
+          _srs: stage == null ? null : { stage, next_review_date: addDaysStr(-2), interval_days: 3 },
+          word_senses: [{ part_of_speech: "adj", definition: nghia, example_sentence: "It is " + term + ".", word_synonyms: [{ synonym_text: "durable" }] }] });
+        const ws = [tu("a", "environmentally friendly", 4, "thân thiện với môi trường, không gây hại cho thiên nhiên"),
+                    tu("b", "sustainable", 1, "bền vững"), tu("c", "habitat", null, "môi trường sống")];
+        const bc = { cfg, oTrongBaiOn: new Set(["a"]), oXepHang: new Set(["b"]) };
+        const khung = document.getElementById("set-words");
+        khung.innerHTML = ws.map(w => dongTuHtml(w, bc)).join("");
+        const w = document.documentElement.clientWidth, loi = [];
+        khung.querySelectorAll(".word-row").forEach(r => {
+          const c = r.querySelectorAll(".bac-chip");
+          if (c.length !== 1) { loi.push(`${c.length} ô bậc`); return; }
+          const b = c[0].getBoundingClientRect(), rr = r.getBoundingClientRect();
+          if (Math.abs(b.width - b.height) > 1 || b.width < 30) loi.push(`ô bậc ${Math.round(b.width)}×${Math.round(b.height)}`);
+          // ô bậc nằm bên PHẢI, ngang hàng với chữ của từ
+          const term = r.querySelector(".term").getBoundingClientRect();
+          if (b.left < term.right - 1 || b.top > term.bottom) loi.push("ô bậc không nằm bên phải từ");
+          if (b.right > rr.right + 1) loi.push("ô bậc thò khỏi dòng");
+          // hai nút bằng nhau, cùng hàng (luật PG "đúng hàng lối")
+          const n = [...r.querySelectorAll(".w-nut > button")].map(x => x.getBoundingClientRect());
+          if (n.length === 2 && (Math.abs(n[0].width - n[1].width) > 1 || Math.abs(n[0].top - n[1].top) > 1)) loi.push("hai nút lệch");
+          n.forEach(x => { if (x.height < 40) loi.push("nút thấp " + Math.round(x.height)); });
+          r.querySelectorAll(".w-nut > button").forEach(x => { if (x.scrollWidth > x.clientWidth + 1) loi.push("chữ nút bị cắt: " + x.textContent.trim()); });
+          r.querySelectorAll("*").forEach(el => { const e = el.getBoundingClientRect(); if (e.width && e.right > w + 1) loi.push((el.className.baseVal ?? el.className) + " tràn"); });
+        });
+        // máy tính: tiêu đề cột phải thẳng cột với ô bên dưới
+        const hd = document.createElement("div"); hd.innerHTML = WORD_HEAD_S; khung.prepend(hd.firstElementChild);
+        const r0 = khung.querySelector(".word-row"), h0 = khung.querySelector(".word-head-row");
+        if (getComputedStyle(h0).display !== "none" && Math.abs(h0.children[1].getBoundingClientRect().left - r0.querySelector(".w-state").getBoundingClientRect().left) > 2)
+          loi.push("tiêu đề cột Trạng thái lệch cột");
+        khung.innerHTML = ""; switchView("home");
+        return [...new Set(loi)].slice(0, 4);
+      });
+      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật`, !dt2.length, dt2.join(" · "));
+    }
     await ctx.close();
   }
 

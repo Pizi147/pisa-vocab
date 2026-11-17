@@ -1704,20 +1704,27 @@
         // laChoDuyet = em mới xin, VẪN PHẢI HỌC như thường.
         const choDuyet = laChoDuyet(st);
         const retired = laDaRetire(st);
+        // Ô BẬC NHỚ I–V (Pop sticker 11/2026): ô vuông màu bên phải dòng, bậc thấp
+        // san hô → bậc 5 bạc hà. Số La Mã để không lẫn với số "58%" của thanh mức nhớ
+        // ngay dưới. (Trang thầy/cô ghi "3/5" — PG chốt 08/2026 cho bảng của thầy/cô.)
+        const bac = Math.max(0, Math.min(5, st?.stage ?? 0));
+        const tipBac = bac === 0 ? "Chưa học — chưa vào lịch ôn"
+          : `Bậc nhớ ${bac}/5${st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : ""}`;
         return `<div class="word-row" data-tu="${w.id}" style="${retired ? "opacity:.55" : ""}">
           <div class="w-head">
             <span class="term">${esc(w.term)}
-              <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" data-doc="${esc(w.term)}">🔊</button>
+              <button class="btn-icon btn-sm nut-doc" data-tip="Nghe phát âm" aria-label="Nghe phát âm" data-doc="${esc(w.term)}">${icon("volume")}</button>
               </span>
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
+          <span class="bac-chip w-bac b${bac}" title="${esc(tipBac)}" aria-label="${esc(tipBac)}">${["–", "I", "II", "III", "IV", "V"][bac]}</span>
           <div class="w-state">
-            ${retired ? '<span class="badge">🚫 đã bỏ học</span>'
-              : (choDuyet ? '<span class="badge orange">⏳ chờ thầy/cô duyệt</span> ' : "")
+            ${retired ? `<span class="badge">${icon("x")} đã bỏ học</span>`
+              : (choDuyet ? `<span class="badge orange">${icon("clock")} chờ thầy/cô duyệt</span> ` : "")
                 + (oTrongBaiOn.has(w.id)
-                    ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">📌 ôn hôm nay</span>`
+                    ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`
                     : oXepHang.has(w.id)
-                      ? `<span class="badge" title="Mỗi mục chỉ lấy tối đa ${curBuckets?.cap || 50} từ một buổi cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">⏳ chờ tới lượt</span>`
+                      ? `<span class="badge" title="Mỗi mục chỉ lấy tối đa ${curBuckets?.cap || 50} từ một buổi cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
                       : overdueBadge(st))
                 + `<span class="badge ${looksMastered(pct) ? "green" : ""}">${stageLabel(st, !!w._mark, pct)}</span>`}
           </div>
@@ -1758,8 +1765,8 @@
     // HÀNG NÚT CỦA MỘT TỪ — ƯU TIÊN BÊN TRÁI, ĐÃ THUỘC BÊN PHẢI  (PG chốt 02/09/2026)
     // ============================================================
     // Hai nút, hai hướng ngược nhau, nên đặt hai đầu cho khỏi bấm nhầm:
-    //   • trái  "⚡ Ưu tiên"  — kéo từ này vào buổi ôn hôm nay
-    //   • phải  "✓ Đã thuộc" — xin thầy/cô cho nghỉ hẳn từ này
+    //   • trái  "Ưu tiên" (tia sét)  — kéo từ này vào buổi ôn hôm nay
+    //   • phải  "Đã thuộc" (dấu tick) — xin thầy/cô cho nghỉ hẳn từ này
     // (Tên cũ "Đã thuộc chắc" bị PG bảo rút gọn: chữ "chắc" không thêm nghĩa gì mà
     //  làm nút dài, trên điện thoại là đẩy nút kia xuống dòng.)
     //
@@ -1771,17 +1778,20 @@
       const uuTienDuoc = !retired && !daHoanTatBac5(st) && !denHanRoi(st);
       const trai = uuTienDuoc
         ? `<button class="btn-sm btn-ghost w-uutien" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
-             data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ ${CAP_ON_TAP_UI} từ thì nó xếp hàng vào buổi gần nhất còn chỗ.">⚡ Ưu tiên</button>`
+             data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ ${CAP_ON_TAP_UI} từ thì nó xếp hàng vào buổi gần nhất còn chỗ.">${NUT_UU_TIEN}</button>`
         : "";
       const phai = retired
-        ? `<button class="btn-sm btn-ghost" onclick="restoreWord('${id}')">↩ Học lại</button>`
+        ? `<button class="btn-sm btn-ghost" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
         : choDuyet
           // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
           // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
-          ? `<button class="btn-sm btn-ghost" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">⏳ Chờ duyệt</button>`
-          : `<button class="btn-sm btn-ghost w-thuoc" data-nghi="${id}" data-nghi-ten="${esc(ten)}">✓ Đã thuộc</button>`;
+          ? `<button class="btn-sm btn-ghost" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
+          : `<button class="btn-sm btn-ghost w-thuoc" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Đã thuộc</button>`;
       return `<div class="w-nut">${trai}${phai}</div>`;
     }
+    // Chữ của nút Ưu tiên — dùng ở hàng nút VÀ chỗ trả nút về sau khi huỷ/lỗi, để
+    // hai chỗ không bao giờ lệch nhau (Pop sticker 11/2026: biểu tượng SVG thay ⚡).
+    const NUT_UU_TIEN = icon("zap") + " Ưu tiên";
     // Chỉ để ghi vào chú thích nút — trần thật nằm ở CAP_ON_TAP trong engine3.js.
     const CAP_ON_TAP_UI = CAP_ON_TAP;
 
@@ -1812,16 +1822,16 @@
       const conCho = curBuckets ? tran - daCo : 1;
       if (conCho <= 0 && !_daNhacTran) {
         const dong = await hoiTranOnTap(ten, tran);
-        if (!dong) { if (el) { el.disabled = false; el.innerHTML = "⚡ Ưu tiên"; } return; }
+        if (!dong) { if (el) { el.disabled = false; el.innerHTML = NUT_UU_TIEN; } return; }
         _daNhacTran = true;
       }
 
-      if (el) { el.disabled = true; el.textContent = "⏳ Đang lưu…"; }
+      if (el) { el.disabled = true; el.textContent = "Đang lưu…"; }
       let kq;
       try { kq = await uuTienOnTu(student.id, wordId, timSrsCuaTu(wordId)); }
       catch (e) { kq = { error: e?.message || String(e) }; }
       if (!kq.ok) {
-        if (el) { el.disabled = false; el.innerHTML = "⚡ Ưu tiên"; }
+        if (el) { el.disabled = false; el.innerHTML = NUT_UU_TIEN; }
         return toast(kq.error || "Chưa ưu tiên được từ này — em thử lại nhé", true);
       }
 
