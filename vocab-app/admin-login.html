@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Giáo viên — PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0f1220">
+  <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
   <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
@@ -14,18 +15,20 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="container narrow">
+  <!-- Pop sticker 11/2026: cùng khuôn với dang-nhap.html (khối logo, thẻ form,
+       nhãn hiển thị gắn for, nút vàng). id #password / #loginBtn giữ nguyên. -->
+  <div class="container narrow trang-dn">
     <div class="login-hero">
-      <div class="logo">🧑‍🏫</div>
+      <div class="logo"><span data-ic="key"></span></div>
       <h1>Trang quản trị</h1>
-      <p class="muted">Dành cho giáo viên</p>
+      <p class="muted">PISA Vocab · dành cho giáo viên</p>
     </div>
-    <div class="card">
-      <label>Mật khẩu admin</label>
-      <input id="password" type="password" placeholder="••••••••">
-      <button id="loginBtn" style="width:100%">Đăng nhập</button>
+    <div class="card the-dn">
+      <label for="password">Mật khẩu admin</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
+      <button id="loginBtn" class="btn-sun nut-dn">Đăng nhập</button>
     </div>
-    <p style="text-align:center"><a href="dang-nhap.html" class="muted">← Trang học sinh</a></p>
+    <p class="dn-chan"><a href="dang-nhap.html"><span data-ic="back"></span> Trang học sinh</a></p>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>

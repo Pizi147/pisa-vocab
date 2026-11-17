@@ -53,6 +53,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu.js              logic (jsdom) — chạy code thật của cả hai trang
 │   ├── kiem-thu-sql.js          dựng PostgreSQL tạm rồi chạy toàn bộ migration
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
+│   ├── chup-man-hinh.js         chụp ảnh sáng/tối × m360/m390/d1366 để xem bằng mắt (không phải phép thử)
 │   ├── do-toc-do.js           ★ CỖ MÁY ĐO — dựng đúng cỡ dữ liệu của PG rồi đếm
 │   │                            LƯỢT + BYTE + GIÂY. Không phải phép thử, không
 │   │                            chạy trong test:ci. Dùng để so TRƯỚC/SAU khi tối ưu
@@ -91,17 +92,27 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 ### Nhánh 1 — EM VÀO HỌC  (`vocab-app/hoc-sinh.html`)
 
 Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id="view-…">`.
-Đổi màn bằng `showView(...)`.
+Đổi màn bằng `switchView(...)` (vào `session`/`flashcard` thì bật `body.dang-lam-bai` — ẩn thanh đáy).
+
+**Khung (Pop sticker 11/2026):** `<body class="trang-hs">`; `.topbar nav` (3 tab) dính ĐÁY màn hình khi < 768px, nằm trên khi rộng hơn; menu tài khoản `<details id="tai-khoan">` chứa `#whoami` · Đổi mật khẩu · `#theme-btn` · Đăng xuất.
 
 | Màn | Em thấy gì | Khối |
 |---|---|---|
-| Trang chủ | ba mục ôn hôm nay, các bộ được giao, vòng tròn mục tiêu | `view-home` |
+| Trang chủ | lời chào + chip chuỗi, khối vàng "việc hôm nay" (vòng tròn + nút đen), dải 7 ngày, các bộ được giao | `view-home` |
 | Tiến độ của tôi | biểu đồ 14 ngày, số từ đã thuộc, danh sách từ yếu | `view-progress` |
 | Một bộ từ | danh sách từ trong bộ, nút vào bài | `view-set` |
 | Chọn dạng bài | 7 dạng bài để em tự chọn | `view-modes` |
 | Flashcard | chỉ lật thẻ · nghe · trước/sau · kết thúc | `view-fcmodes` · `view-flashcard` |
 | Ôn tập | ba khối: hôm nay · quá hạn 1 · quá hạn 2 | `view-review-hub` · `view-review-list` |
 | Đang làm bài | đề bài + ô trả lời + phản hồi | `view-session` |
+
+**Trang chủ (Pop sticker 11/2026):** `#khoi-hom-nay` chứa `#goal-card` (vẽ bằng `veMucTieu({ need, doneW, soMuc })`) và `#cta-main` (vẽ trong `renderReviewBuckets`). `veDauTrangChu()` vẽ chip `#chip-chuoi` (chuỗi `null` → "—") và dải `#bay-ngay` từ `_homeAct` qua `phanLoaiBayNgay(act, homNay)` (`engine3.js`) — tô theo `act.ngayChuoi` (đúng tập ngày `getStudentActivity` dùng đếm chuỗi), KHÔNG theo `byDay`. Máy tính ≥ 1024px: `.home-luoi` hai cột. Thẻ bộ: `theBoHtml(s, st, today)` (tên → nhãn → thanh `.sc-bar` "đã học/tổng", chỉ 100% mới xanh → dòng `.sc-stat` → `.sc-acts`).
+
+**Chi tiết bộ (Pop sticker 11/2026):** đầu màn `.dau-bo` = nút về tròn `.nut-ve` + nhãn hạn `#set-han` (`nhanHanHtml(s, st, today)` — dùng CHUNG với `theBoHtml`); `#set-tien-do` vẽ bằng `veTienDoBo(st)` từ `soLieuBo(words, cfg)` (tính trên gói bộ đã nạp, đúng luật `getSetStats`); `.hai-nut-lon` = Flashcard · Bài tập, hai nút bằng nhau cùng một hàng. Dòng từ `dongTuHtml`: ô bậc nhớ `.bac-chip.w-bac` (I–V, vuông 34px, năm màu cùng độ sáng L) là một ô lưới riêng — máy tính ở đầu cột Mức thuộc, điện thoại ở góc phải ngang tên từ (CSS `#set-words`, không đụng bảng của thầy/cô). Chữ nút Ưu tiên ở một chỗ: hằng `NUT_UU_TIEN` (`icon("zap")`). Chọn dạng bài / chế độ flashcard: `.mode-card` là thẻ sticker (ô biểu tượng · tên · mô tả · trạng thái), một cột < 768px, hai cột từ 768px; `MODES_V3[k].icon` / `FC_MODES[k].icon` (engine3.js) nay là TÊN biểu tượng trong `ICON`, vẽ bằng `icon()`.
+
+**Làm bài (Pop sticker 11/2026):** hàng đầu `.bai-dau` = nút ✕ tròn `.nut-thoat` (`confirmExit()`) + thanh `#session-bar` + số câu `#bai-dem` "i/N"; `#session-label` là dòng chữ nhỏ in hoa (dạng bài · lượt). Đề trong `.card.the-de` (`.q-term` / `.de-cau` + `.de-phu`); phương án `.choice` = `.keycap` + `.ch-chu` (+ `.ch-nghia` chèn khi sai). Mọi dạng gõ/nghe dựng vùng trả lời bằng `vungGoHtml(item, goiY, ghiChu)` (giữ id `#type-input` `#btn-check` `#type-hint` `#btn-hint` `#btn-skip`). Phản hồi sai: `hienPhanHoi(html, "sai")` → thẻ `.phan-hoi.sai` THAY vào `#answer-zone`, nút Tiếp + đồng hồ 5s từ `nutTiepHtml()`. Điện thoại < 768px: `#answer-zone` dính đáy (`position: sticky`). Màn hết lượt / không còn bài / chưa tải được: `.card.the-bao`. Màn kết quả (`_renderDoneThat`, `_renderReviewDoneThat`): thẻ `.man-xong`, ba ô số `kqSoHtml(r)` (đúng bạc hà · sai san hô · bỏ qua), MỘT nút chính `.btn-sun` (`nextSetBtn(chinh)` thành nút chính khi không còn lượt để làm tiếp); nút mục ôn dùng `ICON_MUC_ON` thay emoji của `BUCKET_META.ico`. Flashcard (`renderFlashcard`): cùng hàng đầu `.bai-dau` (nút thoát gọi `exitFlashcard()`, số thẻ `#fc-dem`); thẻ `#fc-card.flashcard` trong xấp `.fc-xap` (`::before` = thẻ xanh phía sau), mặt trước vàng, mặt sau trắng; hàng bốn nút `.fc-nut` Trước · Nghe (`data-doc`) · Lật · Sau, dính đáy < 768px; "Kết thúc lượt" (`.fc-xong`, `fcFinish()`) chỉ ở thẻ cuối.
+
+**Ôn tập · Tiến độ · hộp thoại (Pop sticker 11/2026, phase 5):** trang Ôn tập (`showReviewHub`) vẽ ba `.rh-box` — có việc = khối màu đặc `.od2/.od1/.today` (san hô/cam/vàng, chữ mực, 4 ô `.rv-stat` thẳng trên nền khối, nút chính `.rh-nut.btn-ink`, hai nút phụ `.rh-nut2`), trống = `.rh-box.trong` (nền rãnh, không bóng, không nút); biểu tượng mục lấy `ICON_MUC_ON` (đầu script). Danh sách ôn (`openReviewList` / `renderReviewList`): đầu `#rl-head` là CÙNG khối màu của mục, dòng từ cùng khuôn chi tiết bộ (ô bậc `.w-bac`, `.nut-doc`) — CSS dòng từ áp cho `:is(#set-words, #review-list-body)`. Tiến độ: `#pg-tiles` ba sticker `.tile.mint/.sun/.coral`; chip `#pg-chips .chip` viên thuốc (đang chọn `.on` = xanh); ô tìm `#pg-search` trong nhãn `.chip-tim` (kính lúp SVG). Hộp thoại (`.modal`, `confirmBox` → `.modal.dlg`): nền `--noi`, viền 3px, hàng nút `.dlg-actions` (nút chính `.btn-sun`); < 768px là tấm trượt bám đáy rộng hết màn. Toast `#toast`: viên thuốc mực chữ vàng. Băng `bangCanhBao` (common.js): khối vàng, `.cb-btn.btn-ink` Thử lại, `.cb-x` biểu tượng — vẫn THAY chứ không chồng theo `data-cb`.
 
 Chỗ hay phải sửa:
 - **thứ tự việc em phải làm** → `THỨ TỰ ƯU TIÊN VIỆC CỦA EM`
@@ -328,9 +339,9 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
-`bangCanhBao` · `toggleTheme`.
+`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatThemeColor` (đồng bộ hai thẻ `<meta name="theme-color">` #FFF6E5 / #2A2631 với chế độ đang hiệu lực) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`).
 
-**CSS (`css/style.css`)** — biến màu ở đầu file, sau đó chia khối theo màn:
+**CSS (`css/style.css`)** — hệ token "Pop sticker" ở đầu file (:root = tối Mực đêm, `html.light` = sáng kem; mỗi màu viết hai dòng hex rồi `oklch()`, phép thử tương phản đọc dòng hex): bề mặt `--bg/--card/--bg2/--noi`, mực `--ink`, khối màu `--sun/--blue/--mint/--coral/--amber` + `--on-*`, viền `--vien`, bóng đặc `--sticker-1/2`, bo `--r-*`, font `--font-tieu-de` (Baloo 2) / `--font-chu` (Lexend). Khối riêng: `.trang-hs` (class trên body) (áo trang học sinh), `body.dang-lam-bai` (đang làm bài: ẩn điều hướng), `#khoi-hom-nay` (khối "Hôm nay"), `#bay-ngay` (bảy ngày tới, dữ liệu từ `phanLoaiBayNgay`), `#tai-khoan` (thẻ tài khoản). Sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn
 tập · dòng học sinh trong lớp. ⚠️ Ba lưới cột cố định phải sửa kèm khi thêm ô:
 `.stu-row` · `.gt-dong` · `.set-sum`.

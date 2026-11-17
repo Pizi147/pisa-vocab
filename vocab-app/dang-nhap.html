@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đăng nhập — PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0f1220">
+  <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
   <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
@@ -14,41 +15,45 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="container narrow">
+  <!-- Pop sticker 11/2026: khối logo (ô vuông vàng + chữ Baloo), thẻ form sticker,
+       ô nhập có NHÃN HIỂN THỊ gắn for (không chỉ placeholder), nút vàng cả chiều
+       ngang. Mọi id script bên dưới dùng giữ nguyên. Biểu tượng [data-ic] do
+       common.js (veBieuTuongTinh) chèn. -->
+  <div class="container narrow trang-dn">
     <div class="login-hero">
-      <div class="logo">📚</div>
-      <h1>PISA <span class="brand-accent">VOCAB</span></h1>
+      <div class="logo"><span data-ic="book"></span></div>
+      <h1>PISA <span class="brand-accent">Vocab</span></h1>
       <p class="muted">Đăng nhập dành cho học sinh</p>
     </div>
-    <div class="card" id="box-login">
-      <label>Tên đăng nhập</label>
-      <input id="username" autocomplete="username" placeholder="vd: an.nguyen">
-      <label>Mật khẩu</label>
+    <div class="card the-dn" id="box-login">
+      <label for="username">Tên đăng nhập</label>
+      <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="vd: an.nguyen">
+      <label for="password">Mật khẩu</label>
       <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
-      <button id="loginBtn" style="width:100%">Đăng nhập</button>
-      <p class="muted" style="text-align:center;margin-top:12px">
+      <button id="loginBtn" class="btn-sun nut-dn">Đăng nhập</button>
+      <p class="muted dn-phu">
         Chưa có tài khoản? <a href="#" onclick="showBox('reg');return false">Đăng ký tại đây</a><br>
         Quên mật khẩu? Nhắn thầy/cô để được đặt lại.
       </p>
     </div>
 
-    <div class="card hidden" id="box-reg">
-      <h3>📝 Đăng ký tài khoản học sinh</h3>
-      <label>Tên đăng nhập (không dấu, không cách — vd: an.nguyen)</label>
-      <input id="reg-username" autocomplete="off">
-      <label>Tên hiển thị (họ tên đầy đủ)</label>
+    <div class="card the-dn hidden" id="box-reg">
+      <h2><span data-ic="user"></span> Đăng ký tài khoản học sinh</h2>
+      <label for="reg-username">Tên đăng nhập (không dấu, không cách — vd: an.nguyen)</label>
+      <input id="reg-username" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="reg-name">Tên hiển thị (họ tên đầy đủ)</label>
       <input id="reg-name" placeholder="vd: Nguyễn Văn An">
-      <label>Lớp của em</label>
+      <label for="reg-class">Lớp của em</label>
       <select id="reg-class"><option value="">— Chưa biết / để thầy cô xếp sau —</option></select>
-      <label>Mật khẩu (ít nhất 4 ký tự)</label>
-      <input id="reg-pass" type="password">
-      <label>Nhập lại mật khẩu</label>
-      <input id="reg-pass2" type="password">
-      <button id="regBtn" style="width:100%">Tạo tài khoản</button>
-      <p class="muted" style="text-align:center;margin-top:10px"><a href="#" onclick="showBox('login');return false">← Quay lại đăng nhập</a></p>
+      <label for="reg-pass">Mật khẩu (ít nhất 4 ký tự)</label>
+      <input id="reg-pass" type="password" autocomplete="new-password">
+      <label for="reg-pass2">Nhập lại mật khẩu</label>
+      <input id="reg-pass2" type="password" autocomplete="new-password">
+      <button id="regBtn" class="btn-sun nut-dn">Tạo tài khoản</button>
+      <p class="muted dn-phu"><a href="#" onclick="showBox('login');return false"><span data-ic="back"></span> Quay lại đăng nhập</a></p>
     </div>
 
-    <p style="text-align:center"><a href="admin-login.html" class="muted">Trang dành cho giáo viên →</a></p>
+    <p class="dn-chan"><a href="admin-login.html">Trang dành cho giáo viên <span data-ic="next"></span></a></p>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

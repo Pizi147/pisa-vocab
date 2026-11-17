@@ -482,39 +482,40 @@ function bankKindFor(mode) { return mode === "cloze_type" ? "cloze_mc" : mode; }
 // không có nghĩa là viết ra được, nên câu đó vẫn dùng lại được ở dạng tự gõ.
 function normAttemptKind(k) { return k === "synonym_mc" ? "cloze_mc" : k; }
 
+// icon = TÊN biểu tượng SVG trong ICON (common.js), vẽ bằng icon() — không phải emoji (Pop sticker 11/2026)
 // limited = áp dụng giới hạn 3 lượt/ngày (dạng dùng kho câu)
 // type: choice (trắc nghiệm) | matching (nối)
 // group: "cloze" = điền từ vào câu (xếp lên đầu) · "other" = các dạng còn lại
 const MODES_V3 = {
-  cloze_mc:         { label: "Điền từ vào câu", icon: "🧩", group: "cloze",
+  cloze_mc:         { label: "Điền từ vào câu", icon: "list", group: "cloze",
                       desc: "Chọn 1 trong 4 phương án cho chỗ trống",
                       bank: true,  limited: true,  type: "choice"   },
-  cloze_type:       { label: "Điền từ — tự gõ", icon: "⌨️", group: "cloze",
+  cloze_type:       { label: "Điền từ — tự gõ", icon: "keyboard", group: "cloze",
                       desc: "Không có gợi ý, em tự viết ra từ",
                       bank: true,  limited: true,  type: "typing"   },
   // ĐÃ BỎ (29/07/2026): synonym_mc "Đồng nghĩa theo câu" — xem V4-MIGRATION-1.sql.
   // perSense: từ đa nghĩa được bung thành nhiều câu, mỗi nghĩa 1 câu, kèm loại từ.
   // "uu-tien" = nhóm trên cùng: những dạng bắt em TỰ NHỚ RA MẶT CHỮ, sát đề thi
   // nhất. "other" = luyện thêm cho nhớ lâu. Xem openModePicker để biết cách xếp.
-  meaning_type:     { label: "Gõ từ theo nghĩa", icon: "✍️", group: "cloze",
+  meaning_type:     { label: "Gõ từ theo nghĩa", icon: "pencil", group: "cloze",
                       desc: "Nhìn nghĩa tiếng Việt, em tự viết ra từ",
                       bank: false, limited: false, type: "typing", perSense: true },
-  listen_type:      { label: "Nghe rồi viết", icon: "🎧", group: "cloze",
+  listen_type:      { label: "Nghe rồi viết", icon: "headphones", group: "cloze",
                       desc: "Máy đọc từ, em viết lại — luyện nghe",
                       bank: false, limited: false, type: "listen"   },
-  synonym_type:     { label: "Gõ từ theo đồng nghĩa", icon: "🔁", group: "other",
+  synonym_type:     { label: "Gõ từ theo đồng nghĩa", icon: "repeat", group: "other",
                       desc: "Nhìn từ cùng nghĩa, em tự viết ra từ",
                       bank: false, limited: false, type: "typing", perSense: true },
-  meaning_mc:       { label: "Chọn nghĩa đúng", icon: "💡", group: "other",
+  meaning_mc:       { label: "Chọn nghĩa đúng", icon: "bulb", group: "other",
                       desc: "Nhìn từ, chọn nghĩa tiếng Việt",
                       bank: false, limited: false, type: "choice", perSense: true },
-  synonym_pick_mc:  { label: "Chọn từ đồng nghĩa", icon: "🔀", group: "other",
+  synonym_pick_mc:  { label: "Chọn từ đồng nghĩa", icon: "shuffle", group: "other",
                       desc: "Nhìn từ, chọn từ cùng nghĩa",
                       bank: false, limited: false, type: "choice", perSense: true },
-  matching_meaning: { label: "Nối từ — nghĩa", icon: "🔗", group: "other",
+  matching_meaning: { label: "Nối từ — nghĩa", icon: "link", group: "other",
                       desc: "Kéo ghép cặp từ với nghĩa",
                       bank: false, limited: false, type: "matching" },
-  matching_synonym: { label: "Nối từ — đồng nghĩa", icon: "🧲", group: "other",
+  matching_synonym: { label: "Nối từ — đồng nghĩa", icon: "magnet", group: "other",
                       desc: "Kéo ghép cặp từ với từ đồng nghĩa",
                       bank: false, limited: false, type: "matching" }
 };
@@ -956,12 +957,12 @@ function overdueBadge(st, opts = {}) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
     if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
     // Đã qua lần kiểm tra cuối của bậc 5 → nói thẳng là xong hẳn. Không được rơi
-    // xuống nhánh "🗓 N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
+    // xuống nhánh "[lịch] N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
     // nhãn sẽ hứa một buổi ôn KHÔNG BAO GIỜ tới.
-    if (daHoanTatBac5(st)) return `<span class="badge green">✅ đã thuộc hẳn</span>`;
+    if (daHoanTatBac5(st)) return `<span class="badge green">${icon("check")} đã thuộc hẳn</span>`;
     // ⚠️ TỪ ĐANG NỢ (auto_qua_han) KHÔNG ĐƯỢC HỨA MỘT NGÀY Ở TƯƠNG LAI.
     //
-    // PG bắt được ngày 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện "🗓 6 ngày nữa
+    // PG bắt được ngày 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện "[lịch] 6 ngày nữa
     // ôn" trong khi CHÍNH LÚC ĐÓ chúng đang nằm trong mục Ôn hôm nay. Nhãn nói
     // ngược hẳn sự thật.
     //
@@ -969,14 +970,14 @@ function overdueBadge(st, opts = {}) {
     // next_review_date, ngày nào cũng vậy, cho tới khi em trả lời hoặc PG cho
     // nghỉ (xem _quaHanBoGiao). Ngày hẹn lưu trong kho vì thế vô nghĩa với chúng
     // — em chưa từng trả lời câu nào nên chưa có gì để mà hẹn.
-    if (st.auto_qua_han) return `<span class="badge orange">🔥 cần học sớm</span>`;
+    if (st.auto_qua_han) return `<span class="badge orange">${icon("flame")} cần học sớm</span>`;
     const left = daysBetweenStr(todayStr(), st.next_review_date);
-    return `<span class="badge">🗓 ${left} ngày nữa ôn</span>`;
+    return `<span class="badge">${icon("calendar")} ${left} ngày nữa ôn</span>`;
   }
-  if (d === 0) return `<span class="badge orange">🔥 đến hạn hôm nay</span>`;
-  if (d >= 7) return `<span class="badge red">🚨 quá hạn ${d} ngày</span>`;
-  if (d >= 3) return `<span class="badge red">⚠️ quá hạn ${d} ngày</span>`;
-  return `<span class="badge orange">⚠️ quá hạn ${d} ngày</span>`;
+  if (d === 0) return `<span class="badge orange">${icon("flame")} đến hạn hôm nay</span>`;
+  if (d >= 7) return `<span class="badge red">${icon("alert")} quá hạn ${d} ngày</span>`;
+  if (d >= 3) return `<span class="badge red">${icon("alert")} quá hạn ${d} ngày</span>`;
+  return `<span class="badge orange">${icon("alert")} quá hạn ${d} ngày</span>`;
 }
 // Bản RẤT GỌN cho cột phải — không lặp lại nhãn đã có ở cột Trạng thái,
 // chỉ cho biết MỐC NGÀY (lẽ ra ôn / sẽ ôn), vì mức độ trễ đã có badge lo.
@@ -1018,16 +1019,17 @@ function setSummaryBadge(i, opt = {}) {
   //
   // Chuỗi if/else dưới đây trả về nhãn ĐẦU TIÊN khớp, mà "đến hạn ôn" đứng trước
   // "đã học xong bộ". Hậu quả PG gặp thật: em Tùng học đủ từ của CẢ HAI bộ, nhưng
-  // bộ AUG W2 (không còn từ tới lịch ôn) ghi "✅ Đã học xong bộ", còn bộ AUG W3
-  // (9 từ tới lịch ôn hôm nay) chỉ ghi "🔥 9 từ đến hạn hôm nay" — nhìn vào tưởng
+  // bộ AUG W2 (không còn từ tới lịch ôn) ghi "[tick] Đã học xong bộ", còn bộ AUG W3
+  // (9 từ tới lịch ôn hôm nay) chỉ ghi "[lửa] 9 từ đến hạn hôm nay" — nhìn vào tưởng
   // bộ W3 em chưa học xong.
   //
   // Học xong bộ là chuyện ĐÃ RỒI (em đã đụng hết từ), còn đến hạn ôn là việc của
   // hôm nay. Hai thứ khác nhau nên phải hiện cả hai, không được cái này che cái kia.
   //
   // Dấu tick kèm SỐ (PG chốt 08/2026), và tách hẳn hai trường hợp bằng MÀU:
-  //   ✅ xanh  — xong bộ và CHẮC CHẮN không trễ hạn
-  //   ☑️ cam   — xong bộ nhưng hạn đã trôi qua, không dám khẳng định là đúng hạn
+  //   [tick] xanh — xong bộ và CHẮC CHẮN không trễ hạn
+  //   [tick] cam  — xong bộ nhưng hạn đã trôi qua, không dám khẳng định là đúng hạn
+  //   (Pop sticker 11/2026: cùng biểu tượng check, phân biệt bằng MÀU + title như trước)
   //
   // Chỉ tô xanh khi thật sự chắc: bộ không có hạn, hoặc hạn còn chưa tới, hoặc
   // biết ngày em học nốt từ cuối (doneOn) và ngày đó không quá hạn. Trang quản trị
@@ -1040,35 +1042,35 @@ function setSummaryBadge(i, opt = {}) {
   const chacDungHan = !i.deadline || !i.dlOver || (i.doneOn && i.doneOn <= i.deadline);
   const xong = i.total && !i.unfinished
     ? (chacDungHan
-        ? `<span class="badge green" title="Đã học hết ${i.total} từ trong bộ, không trễ hạn">✅ ${i.total}/${i.total}</span> `
-        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">☑️ ${i.total}/${i.total}</span> `)
+        ? `<span class="badge green" title="Đã học hết ${i.total} từ trong bộ, không trễ hạn">${icon("check")} ${i.total}/${i.total}</span> `
+        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">${icon("check")} ${i.total}/${i.total}</span> `)
     : "";
   if (i.dlOver && i.unfinished)
     // ⚠️ HAI LOẠI "QUÁ HẠN" KHÁC NHAU, PHẢI NHÌN RA NGAY.
     //
-    //   🗓️ TRỄ HẠN NỘP  — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
-    //   💤 BỎ QUÊN ÔN    — từ đã tới ngày ôn theo lịch mà em không vào làm.
+    //   [lịch] calendar TRỄ HẠN NỘP — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
+    //   [ngủ]  sleep    BỎ QUÊN ÔN  — từ đã tới ngày ôn theo lịch mà em không vào làm.
     //
-    // Trước đây cả hai cùng icon 🚨 và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
+    // Trước đây cả hai cùng icon cảnh báo và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
     // PG phải đọc hết mới phân biệt được. Nay khác hẳn ICON và chữ khác nhau ngay
     // TỪ ĐẦU ("Trễ hạn…" / "Bỏ quên…"), nên liếc qua là biết.
-    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">🗓️ Trễ hạn ${i.dlLate}n · ${i.unfinished} chưa học</span>`;
+    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate}n · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">💤 Bỏ quên ${i.od} từ · ${i.odMax}n</span>`;
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">${icon("sleep")} Bỏ quên ${i.od} từ · ${i.odMax}n</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
-    return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">⏰ ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
+    return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">${icon("clock")} ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
   }
   if (i.due && !opt.gonHan)
-    return xong + `<span class="badge orange">🔥 ${i.due} từ đến hạn hôm nay</span>`;
+    return xong + `<span class="badge orange">${icon("flame")} ${i.due} từ đến hạn hôm nay</span>`;
   if (i.total && i.mastered >= i.total)
-    return `<span class="badge green">✅ Đã thuộc cả bộ</span>`;
+    return `<span class="badge green">${icon("check")} Đã thuộc cả bộ</span>`;
   // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết.
   // Dùng lại đúng cái chip ở trên, không dựng nhãn thứ hai: hai chỗ tự viết chữ
   // riêng là hai chỗ sẽ lệch nhau khi ai đó sửa một bên.
   if (xong) return xong.trim();
   if (i.deadline)
-    return `<span class="badge">⏰ ${fmtDate(i.deadline)}</span>`;
+    return `<span class="badge">${icon("clock")} ${fmtDate(i.deadline)}</span>`;
   return "";
 }
 // Các việc giáo viên phải tự tay xử lý — gói thành 1 nhãn ngắn, chi tiết ở tooltip
@@ -1078,7 +1080,7 @@ function setBlockerBadge(i) {
   if (i.alert) parts.push(`${i.alert} từ thiếu câu`);
   if (!parts.length) return "";
   const n = (i.pending || 0) + (i.alert || 0);
-  return `<span class="badge orange" title="${esc(parts.join(" · "))}">❗ ${n} việc cần xử lý</span>`;
+  return `<span class="badge orange" title="${esc(parts.join(" · "))}">${icon("alert")} ${n} việc cần xử lý</span>`;
 }
 // Dòng số liệu nhỏ, không dùng badge — mắt lướt qua chứ không phải đọc
 function setSummaryStats(i) {
@@ -4664,8 +4666,8 @@ async function sessionWrongWords(studentId, sessionId) {
 // mode: meaning (nghĩa) | synonym (đồng nghĩa) | example (ví dụ)
 // ============================================================
 const FC_MODES = {
-  meaning: { label: "Nghĩa của từ", icon: "📖", desc: "Mặt sau là nghĩa tiếng Việt kèm câu ví dụ" },
-  synonym: { label: "Từ đồng nghĩa", icon: "🔀", desc: "Mặt sau là các từ cùng nghĩa" }
+  meaning: { label: "Nghĩa của từ", icon: "book", desc: "Mặt sau là nghĩa tiếng Việt kèm câu ví dụ" },
+  synonym: { label: "Từ đồng nghĩa", icon: "shuffle", desc: "Mặt sau là các từ cùng nghĩa" }
 };
 
 // ⚠️ ĐỌC NGHIÊM: hàm này cho biết em có lượt flashcard đang dở không. Đọc hụt mà
@@ -5363,7 +5365,30 @@ async function _getStudentActivityThat(studentId, nDays) {
            bestStreak: duDuLieu ? best : null,
            duDuLieu, todayCount,
            todayWords: todayWords.size, todayWordIds: [...todayWords],
-           byDay, ngayRanh, week: { total: t7, correct: c7 } };
+           byDay, ngayRanh, week: { total: t7, correct: c7 },
+           // Đúng tập ngày vừa dùng đếm chuỗi (đã qua lọc ngayHocThucSu) — dải 7 ngày
+           // ở trang chủ tô theo nó, KHÔNG theo byDay, để dải và chip chuỗi không
+           // bao giờ nói ngược nhau (spec Pop sticker §5 Trang chủ, mục 3).
+           ngayChuoi: [...days] };
+}
+
+// Dải 7 ngày ở trang chủ: 7 ô cũ → mới, ô cuối là hôm nay (homNay "YYYY-MM-DD",
+// giờ Việt Nam). loai:
+//   "hoc"      ngày được tính vào chuỗi (có học / xong flow)
+//   "ranh"     ngày rảnh được tính (web không giao việc gì, em cũng không làm câu nào)
+//   "nay"      hôm nay, CHƯA được tính — vẫn còn kịp
+//   "bo"       ngày không được tính
+//   "chua-doc" đọc hụt dữ liệu — ⚠️ null ≠ 0: KHÔNG được vẽ thành ngày bỏ
+function phanLoaiBayNgay(act, homNay) {
+  const chuoi = new Set(act.ngayChuoi || []), ranh = act.ngayRanh || new Set(), byDay = act.byDay || {};
+  const moc = Date.parse(homNay + "T00:00:00+07:00");
+  return Array.from({ length: 7 }, (_, i) => {
+    const ngay = ngayVN(new Date(moc - (6 - i) * 864e5)), laNay = ngay === homNay;
+    const loai = act.duDuLieu === false ? "chua-doc"
+      : chuoi.has(ngay) ? (ranh.has(ngay) && !byDay[ngay] ? "ranh" : "hoc")
+      : laNay ? "nay" : "bo";
+    return { ngay, loai, homNay: laNay };
+  });
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
