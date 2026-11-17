@@ -21,6 +21,8 @@ const MAN = [
   ["trang-chu", "hoc-sinh.html", null],
   ["menu-tai-khoan", "hoc-sinh.html", "document.getElementById('tai-khoan').open = true"],
   ["chi-tiet-bo", "hoc-sinh.html", "openSet('set1')"],
+  ["chon-dang-bai", "hoc-sinh.html", "openSet('set1').then(() => openModePicker())"],
+  ["chon-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcardPicker())"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
   ["quan-tri", "admin.html", null]

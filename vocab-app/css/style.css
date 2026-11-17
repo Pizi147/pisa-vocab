@@ -2367,12 +2367,43 @@ html.light .cta-main.done { color: #fff; }
    giờ ép ô tìm bé lại tới mức không gõ nổi. */
 .hang-tim { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0 0 14px; }
 .hang-tim #set-search { flex: 1 1 220px; max-width: 380px; margin: 0; }
-.hang-tim .nut-tro-giup { flex: 0 0 auto; margin: 0 0 0 auto; font-size: .9rem; padding: 9px 14px; }
-.hai-nut-lon { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: 10px 0 18px; }
-.hai-nut-lon > button { width: 100%; margin: 0; padding: 14px 12px; font-size: 1rem; }
+.hang-tim .nut-tro-giup { flex: 0 0 auto; margin: 0 0 0 auto; font-size: .9rem; padding: 9px 14px; min-height: 44px; }
+/* ============ CHI TIẾT BỘ — ĐẦU MÀN (Pop sticker 11/2026) ============
+   nút về tròn ←  ·  nhãn hạn bên phải  /  tên bộ to  /  mô tả  /  MỘT thanh tiến độ
+   /  hai nút lớn BẰNG NHAU, cùng một hàng kể cả ở 360px (chữ ngắn nên vừa). */
+.dau-bo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.nut-ve {
+  flex: 0 0 auto; width: 46px; height: 46px; padding: 0; margin: 0;
+  border-radius: var(--r-full); display: grid; place-items: center;
+}
+.nut-ve .ic { width: 22px; height: 22px; }
+.set-han { display: flex; justify-content: flex-end; min-width: 0; }
+.set-han .badge { margin: 0; white-space: normal; text-align: right; }
+.set-title {
+  font-size: clamp(1.7rem, 6vw, 2.3rem); line-height: 1.08; margin: var(--s-3) 0 var(--s-1);
+  overflow-wrap: anywhere; text-wrap: balance;
+}
+#view-set #set-desc { margin: 0 0 var(--s-3); }
+#view-set #set-desc:empty { display: none; }
+.set-tien-do { margin: var(--s-2) 0 0; }
+.set-tien-do:empty { display: none; }
+.set-tien-do .std-chu { font-size: .9rem; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.set-tien-do .std-chu span { color: var(--muted); }
+.set-tien-do .sc-thanh { display: block; }
+.hai-nut-lon { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: var(--s-4) 0 var(--s-5); }
+.hai-nut-lon > button {
+  width: 100%; margin: 0; padding: 14px 12px; min-height: 52px; font-size: 1.05rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+}
 @media (max-width: 560px) {
-  .hai-nut-lon { grid-template-columns: 1fr; gap: var(--s-2); }
-  .hai-nut-lon > button { padding: 13px 10px; font-size: .95rem; }
+  /* Điện thoại: nút ⓘ chỉ còn biểu tượng (có aria-label) để ĐỨNG CÙNG HÀNG với ô
+     tìm — luật PG 08/2026; để chữ thì nó rơi xuống dòng riêng ở 360–390px. */
+  .hang-tim { flex-wrap: nowrap; }
+  .hang-tim #set-search { flex: 1 1 auto; min-width: 0; }
+  .hang-tim .nut-tro-giup { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; }
+  .hang-tim .nut-tro-giup .nut-chu { display: none; }
+  .hai-nut-lon { gap: var(--s-3); }
+  .hai-nut-lon > button { padding: 12px 8px; font-size: 1rem; }
 }
 
 /* ============================================================

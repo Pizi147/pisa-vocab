@@ -1111,6 +1111,34 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)].slice(0, 4);
       });
       ghi(`pop: thẻ bộ @${rong}px — tên dài + nhãn dài không tràn, nhãn không đè nút, nút ≥ 44px`, !t.length, t.join(" · "));
+      // ---- Task 3.1: đầu màn chi tiết bộ — tên dài, nhãn hạn, hai nút lớn bằng nhau ----
+      const cb = await p.evaluate(() => {
+        switchView("set");
+        document.getElementById("set-title").textContent = "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu";
+        document.getElementById("set-han").innerHTML = nhanHanHtml({ _deadline: addDaysStr(-12) }, { total: 30, unfinished: 21 }, todayStr());
+        veTienDoBo({ total: 30, unfinished: 21, mastered: 4 });
+        const vs = document.getElementById("view-set"), w = document.documentElement.clientWidth, loi = [];
+        vs.querySelectorAll("*").forEach(el => {
+          const e = el.getBoundingClientRect();
+          if (e.width && (e.right > w + 1 || e.left < -1)) loi.push((el.className.baseVal ?? el.className ?? el.tagName) + " tràn");
+        });
+        const [a, b] = [...vs.querySelectorAll(".hai-nut-lon > button")].map(x => x.getBoundingClientRect());
+        if (Math.abs(a.width - b.width) > 1) loi.push(`hai nút lệch ${Math.round(a.width)}/${Math.round(b.width)}`);
+        if (Math.abs(a.top - b.top) > 1) loi.push("hai nút không cùng hàng");
+        if (a.height < 44 || b.height < 44) loi.push("nút thấp");
+        const ve = vs.querySelector(".nut-ve").getBoundingClientRect();
+        if (ve.width < 44 || Math.abs(ve.width - ve.height) > 1) loi.push(`nút về ${Math.round(ve.width)}×${Math.round(ve.height)}`);
+        const han = document.getElementById("set-han").getBoundingClientRect();
+        if (han.width && han.top > ve.bottom) loi.push("nhãn hạn rơi xuống dưới nút về");
+        // luật PG 08/2026: ô tìm + nút ⓘ CÙNG MỘT HÀNG (spec §5)
+        const ot = document.getElementById("set-search").getBoundingClientRect();
+        const ng = vs.querySelector(".nut-tro-giup").getBoundingClientRect();
+        if (ng.top >= ot.bottom - 1) loi.push("nút ⓘ rơi xuống dòng dưới ô tìm");
+        if (document.documentElement.scrollWidth > w + 1) loi.push("trang tràn ngang");
+        switchView("home");
+        return [...new Set(loi)].slice(0, 4);
+      });
+      ghi(`pop: chi tiết bộ @${rong}px — tên dài không tràn, hai nút lớn bằng nhau cùng hàng`, !cb.length, cb.join(" · "));
     }
     await ctx.close();
   }
