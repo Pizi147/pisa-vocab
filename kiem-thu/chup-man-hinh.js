@@ -19,6 +19,8 @@ const OUT = path.resolve(process.argv[2] || path.join(__dirname, "anh-chup"));
 
 const MAN = [
   ["dang-nhap", "dang-nhap.html", null],
+  ["dang-ky", "dang-nhap.html", "showBox('reg')"],
+  ["dang-nhap-gv", "admin-login.html", null],
   ["trang-chu", "hoc-sinh.html", null],
   ["menu-tai-khoan", "hoc-sinh.html", "document.getElementById('tai-khoan').open = true"],
   ["chi-tiet-bo", "hoc-sinh.html", "openSet('set1')"],
@@ -171,7 +173,9 @@ window.APP_CONFIG = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: 
 window.supabase = { createClient: () => ({ from: tu,
   rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
   auth: { getSession: async () => ({ data: { session: null } }) } }) };
-localStorage.setItem("vocab_admin", "1");
+// trang đăng nhập giáo viên có phiên quản trị là tự chuyển sang admin.html
+if (!location.pathname.endsWith("admin-login.html")) localStorage.setItem("vocab_admin", "1");
+else localStorage.removeItem("vocab_admin");
 localStorage.setItem("vocab_guide_seen_s1", "1");
 localStorage.setItem("vocab_theme", ${JSON.stringify(theme)});
 if (!location.pathname.endsWith("dang-nhap.html"))

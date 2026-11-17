@@ -1184,19 +1184,48 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
   border-left: 1px solid var(--border);
 }
 
-/* ============ MÀN ĐĂNG NHẬP ============ */
-.login-hero { text-align: center; margin: var(--s-7) 0 var(--s-5); }
+/* ============ MÀN ĐĂNG NHẬP — POP STICKER 11/2026 ============
+   Khối logo (ô vuông vàng viền mực + tên Baloo), thẻ form sticker, nhãn HIỂN THỊ
+   phía trên từng ô (không chỉ placeholder), ô nhập ≥ 48px chữ 16px (iPhone không
+   tự phóng to), nút vàng cả chiều ngang. Dùng chung dang-nhap.html + admin-login.html. */
+.trang-dn { padding-top: var(--s-6); }
+.login-hero { text-align: center; margin: var(--s-5) 0 var(--s-5); }
 .login-hero .logo {
-  font-size: 2.6rem; line-height: 1; margin-bottom: var(--s-3);
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 76px; height: 76px; border-radius: var(--r-lg);
-  background: linear-gradient(140deg, rgba(91,140,255,.18), rgba(167,139,250,.12)); background: linear-gradient(140deg in oklch, rgba(91,140,255,.18), rgba(167,139,250,.12));
-  border: 1px solid var(--border); box-shadow: var(--sh-2);
+  --ic-net: var(--ic-700);
+  display: inline-grid; place-items: center; width: 72px; height: 72px; margin-bottom: var(--s-3);
+  background: var(--sun); color: var(--on-sun);
+  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  transform: rotate(-4deg);
 }
+.login-hero .logo .ic { width: 38px; height: 38px; }
 .login-hero h1 {
-  font-size: 2.1rem; font-weight: 800; letter-spacing: -.03em; margin: 0 0 var(--s-2);
+  font-family: var(--font-tieu-de); font-size: 2.3rem; font-weight: 800;
+  letter-spacing: -.01em; line-height: 1.05; margin: 0 0 var(--s-1);
 }
-.login-hero p { margin: 0; }
+/* tên trên trang đăng nhập: chữ màu đặc, không tô dải màu vào chữ */
+.login-hero .brand-accent { background: none; -webkit-text-fill-color: currentColor; color: var(--accent); }
+.login-hero p { margin: 0; font-size: .95rem; }
+.the-dn { padding: var(--s-5); box-shadow: var(--sticker-2); border-width: 3px; }
+.the-dn > h3 {
+  --ic-net: var(--ic-800);
+  display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s-2);
+  font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.25rem;
+}
+.the-dn > h3 .ic { width: 24px; height: 24px; flex: none; }
+.the-dn label { display: block; margin: var(--s-3) 0 0; color: var(--text); font-weight: 600; font-size: .92rem; }
+.the-dn label:first-of-type { margin-top: 0; }
+.the-dn input, .the-dn select { min-height: 48px; font-size: 16px; margin: 6px 0 0; }
+.the-dn .nut-dn {
+  width: 100%; min-height: 52px; margin: var(--s-5) 0 0;
+  font-family: var(--font-tieu-de); font-size: 1.15rem; font-weight: 800;
+  border-width: 3px; border-radius: calc(var(--r-lg) - 8px);
+}
+.dn-phu { text-align: center; margin: var(--s-4) 0 0; font-size: .88rem; line-height: 1.6; }
+.dn-phu a, .dn-chan a { --ic-net: var(--ic-600); display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.dn-phu .ic, .dn-chan .ic { width: 16px; height: 16px; }
+.dn-chan { text-align: center; margin: var(--s-5) 0 var(--s-4); }
+.dn-chan a { color: var(--muted); min-height: 44px; }
+.dn-chan a:hover { color: var(--accent); }
 
 /* ---------- chuyển cảnh & tinh chỉnh chung ---------- */
 button, .btn, .badge, .chip, .card, .topbar nav a, .tile, details > summary {

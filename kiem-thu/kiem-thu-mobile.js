@@ -1040,6 +1040,57 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   }
 
   // ============================================================
+  // POP STICKER — HAI TRANG ĐĂNG NHẬP (Task 5.4)
+  // ============================================================
+  // ⚠️ GIA có sẵn phiên học sinh + quản trị nên mở thẳng hai trang này là bị đẩy
+  // sang hoc-sinh.html / admin.html. Ở đây XOÁ phiên trước khi trang chạy, để đo
+  // đúng màn hình đăng nhập em và thầy/cô thật sự thấy.
+  for (const [rong, cao] of [[360, 740], [375, 667], [390, 844], [412, 915], [1366, 768]]) {
+    const dt = rong < 768;
+    const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
+    await ctx.addInitScript(GIA);
+    await ctx.addInitScript(() => { localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); });
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    for (const trang of ["dang-nhap.html", "admin-login.html"]) {
+      const p = await ctx.newPage();
+      const loiJs = []; p.on("pageerror", e => loiJs.push(String(e.message).slice(0, 100)));
+      await p.goto(goc + trang, { waitUntil: "load" });
+      await p.waitForTimeout(300);
+      const kq = await p.evaluate(() => {
+        const loi = [];
+        if (!/dang-nhap|admin-login/.test(location.pathname)) return ["bị chuyển trang sang " + location.pathname];
+        if (document.documentElement.scrollWidth > innerWidth + 1) loi.push("tràn ngang");
+        const hien = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+        document.querySelectorAll("input, select").forEach(i => {
+          if (!hien(i)) return;
+          const r = i.getBoundingClientRect();
+          if (r.height < 44) loi.push(`#${i.id} cao ${Math.round(r.height)}px`);
+          if (r.right > innerWidth + 1) loi.push(`#${i.id} tràn`);
+          const nhan = i.labels && i.labels[0];
+          if (!nhan || !hien(nhan)) loi.push(`#${i.id} không có nhãn hiển thị`);
+          if (parseFloat(getComputedStyle(i).fontSize) < 16) loi.push(`#${i.id} chữ < 16px`);
+        });
+        const b = document.getElementById("loginBtn"), the = b && b.closest(".the-dn");
+        if (!b || !the) loi.push("thiếu nút Đăng nhập trong thẻ .the-dn");
+        else {
+          const rb = b.getBoundingClientRect(), rt = the.getBoundingClientRect();
+          if (rb.height < 48) loi.push(`nút Đăng nhập cao ${Math.round(rb.height)}px`);
+          if (rb.width < rt.width - 2 * parseFloat(getComputedStyle(the).paddingLeft) - 8) loi.push("nút Đăng nhập không trải cả chiều ngang");
+          if (rt.right > innerWidth + 1) loi.push("thẻ form tràn");
+        }
+        const logo = document.querySelector(".login-hero .logo");
+        if (!logo || !logo.querySelector("svg")) loi.push("ô logo thiếu biểu tượng SVG");
+        return loi;
+      });
+      if (loiJs.length) kq.push("lỗi JS: " + loiJs[0]);
+      ghi(`pop: ${trang} @${rong}px — nhãn hiển thị, ô ≥44px chữ 16px, nút vàng cả chiều ngang, không tràn`, !kq.length, kq.join(" · "));
+      await p.close();
+    }
+    await ctx.close();
+  }
+
+  // ============================================================
   // POP STICKER — THANH ĐÁY TRANG HỌC SINH (Task 2.1)
   // ============================================================
   // Điện thoại: 3 tab dính đáy, đủ to để ngón cái chạm, và phần cuối trang không

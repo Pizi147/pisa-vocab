@@ -17342,6 +17342,30 @@ HARD.unref && HARD.unref();
     return loi.length ? [...new Set(loi)].join(" · ") : true;
   });
 
+  // --- Task 5.4: hai trang đăng nhập ---
+  check("pop: trang đăng nhập — giữ mọi id script dùng, ô nhập có nhãn hiển thị, nút vàng, không emoji", () => {
+    const loi = [];
+    const can = {
+      "dang-nhap.html": ["box-login", "username", "password", "loginBtn", "box-reg", "reg-username", "reg-name", "reg-class", "reg-pass", "reg-pass2", "regBtn"],
+      "admin-login.html": ["password", "loginBtn"]
+    };
+    for (const [f, ids] of Object.entries(can)) {
+      const t = fs.readFileSync(path.join(APP, f), "utf8");
+      const body = t.slice(t.indexOf("<body"), t.indexOf("<script src"));
+      ids.forEach(id => { if (!new RegExp(`id="${id}"`).test(body)) loi.push(`${f}: mất #${id}`); });
+      // mỗi ô nhập / ô chọn có <label for> trỏ đúng nó (không chỉ placeholder)
+      (body.match(/<(input|select)\b[^>]*>/g) || []).forEach(tag => {
+        const id = (tag.match(/id="([^"]+)"/) || [])[1];
+        if (!id || !new RegExp(`<label[^>]*for="${id}"`).test(body)) loi.push(`${f}: ô #${id} thiếu nhãn for`);
+      });
+      if (!/id="loginBtn"[^>]*class="[^"]*btn-sun|class="[^"]*btn-sun[^"]*"[^>]*id="loginBtn"/.test(body)) loi.push(f + ": nút Đăng nhập không phải .btn-sun");
+      if (!/class="[^"]*logo[^"]*"[^>]*>\s*<span data-ic="/.test(body)) loi.push(f + ": ô logo không phải biểu tượng SVG");
+      const e = body.replace(/<!--[\s\S]*?-->/g, "").match(/\p{Extended_Pictographic}/u);
+      if (e) loi.push(`${f}: còn emoji ${e[0]}`);
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
