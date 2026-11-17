@@ -1,0 +1,173 @@
+// ============================================================
+// CHỤP MÀN HÌNH — xem giao diện bằng mắt, không phải phép thử
+// ============================================================
+// Mở từng màn bằng Chromium thật với một Supabase giả CÓ DỮ LIỆU (khác
+// kiem-thu-mobile.js: bên đó kho giả trả rỗng để đo khung), rồi chụp ở điện
+// thoại 390px và máy tính 1366px, cả sáng lẫn tối.
+//
+//   node kiem-thu/chup-man-hinh.js [thu-muc-ra=kiem-thu/anh-chup]
+//
+// Ảnh: <may>-<che-do>-<man>.png, may ∈ {m390, d1366}, che-do ∈ {sang, toi}.
+// Thêm màn: thêm một dòng vào MAN = [ten, trang, jsSauKhiNap].
+// Dữ liệu giả dựng theo đúng hình dạng bảng DB ở đầu kiem-thu.js
+// (vocab_sets.title, word_senses.part_of_speech/definition, srs_states.stage…).
+const fs = require("fs"), path = require("path"), http = require("http");
+const { chromium } = require("playwright-core");
+const APP = path.join(__dirname, "..", "vocab-app");
+const OUT = path.resolve(process.argv[2] || path.join(__dirname, "anh-chup"));
+
+const MAN = [
+  ["dang-nhap", "dang-nhap.html", null],
+  ["trang-chu", "hoc-sinh.html", null],
+  ["chi-tiet-bo", "hoc-sinh.html", "openSet('set1')"],
+  ["on-tap", "hoc-sinh.html", "showReviewHub()"],
+  ["tien-do", "hoc-sinh.html", "showMyProgress()"],
+  ["quan-tri", "admin.html", null]
+];
+const MAY = [["m390", 390, 844, true], ["d1366", 1366, 860, false]];
+const CHE_DO = [["sang", "light"], ["toi", "dark"]];
+
+// Chạy TRONG trình duyệt trước mọi script của trang.
+const GIA = theme => `(() => {
+const LECH_VN = 7 * 3600e3;
+const ds = n => new Date(Date.now() + LECH_VN + n * 864e5).toISOString().slice(0, 10);
+const iso = n => new Date(Date.now() + n * 864e5).toISOString();
+const TU = [
+  ["sustainable","adj","bền vững"],["pollution","noun","sự ô nhiễm"],["habitat","noun","môi trường sống"],
+  ["emission","noun","khí thải"],["conserve","verb","bảo tồn"],["drought","noun","hạn hán"],
+  ["renewable","adj","có thể tái tạo"],["deforestation","noun","nạn phá rừng"]];
+const DB = {
+  classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
+  students: [
+    { id: "s1", display_name: "Nguyễn Thị Thuỳ Trang", username: "trang01", class_id: "c1", is_active: true, level: "5.5", sort_order: 0 },
+    { id: "s2", display_name: "Trần Bảo Ngọc", username: "ngoc02", class_id: "c1", is_active: true, level: null, sort_order: 1 }],
+  vocab_set_groups: [{ id: "g1", name: "IELTS", sort_order: 0 }, { id: "g2", name: "PISA", sort_order: 1 }],
+  vocab_sets: [
+    { id: "set1", title: "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu", group_id: "g1", is_published: true, sort_order: 0, description: "Từ vựng chủ đề môi trường" },
+    { id: "set2", title: "Unit 4 — Technology", group_id: "g1", is_published: true, sort_order: 1, description: "Công nghệ & đổi mới" },
+    { id: "set3", title: "PISA Reading 1", group_id: "g2", is_published: true, sort_order: 2, description: "" }],
+  vocab_words: [], word_senses: [], word_synonyms: [], questions: [], srs_states: [],
+  question_attempts: [], flashcard_marks: [], study_sessions: [], app_config: [],
+  vocab_set_assignments: [
+    { id: "a1", set_id: "set1", class_id: "c1", student_id: null, deadline: ds(-3), deadline_done: false },
+    { id: "a2", set_id: "set2", class_id: "c1", student_id: null, deadline: ds(2), deadline_done: false }],
+  admin_settings: [{ id: 1, password_hash: "x" }]
+};
+let n = 0;
+["set1","set2","set3"].forEach(sid => TU.forEach(([t, p, d]) => {
+  const id = "w" + (++n);
+  DB.vocab_words.push({ id, term: t, phonetic: "/" + t + "/", set_id: sid, created_at: iso(-30) });
+  DB.word_senses.push({ id: "d" + n, word_id: id, part_of_speech: p, definition: d, example_sentence: "The " + t + " matters.", sort_order: 0 });
+  DB.questions.push({ id: "q" + n, word_id: id, kind: "cloze_mc", is_active: true, content: { sentence: "We talk about " + t + " today.", answer: t } });
+}));
+DB.vocab_words.slice(0, 14).forEach((w, i) => DB.srs_states.push({ id: "r" + i, student_id: "s1", word_id: w.id,
+  stage: (i % 5) + 1, correct_days: (i % 5) + 1, lapses: i % 3 ? 0 : 1, is_retired: i === 13, self_retired: false,
+  next_review_date: ds((i % 4) - 2), last_result_date: ds(-(i % 3) - 1), is_priority: i === 2 }));
+for (let d = 0; d < 30; d++) if (d % 4) for (let k = 0; k < 4; k++)
+  DB.question_attempts.push({ id: d * 10 + k, student_id: d % 5 ? "s1" : "s2", session_id: "x", word_id: DB.vocab_words[k].id,
+    question_id: null, exercise_kind: "cloze_mc", result: k === 3 ? "wrong" : "correct", is_first_of_day: k === 0, answered_at: iso(-d) });
+for (let d = 1; d < 6; d++) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
+
+const cot = (c, k) => new RegExp("(^|[,\\\\s(])" + k + "\\\\(").test(c);
+function noi(t, r, c) {
+  const o = { ...r }, tim = (b, id) => DB[b].find(x => x.id === id) || null;
+  if (t === "vocab_sets" && cot(c, "vocab_set_groups")) o.vocab_set_groups = tim("vocab_set_groups", o.group_id);
+  if (t === "vocab_set_assignments" && cot(c, "vocab_sets")) {
+    const s = tim("vocab_sets", o.set_id); o.vocab_sets = s && { ...s, vocab_set_groups: tim("vocab_set_groups", s.group_id) }; }
+  if (t === "vocab_words") {
+    if (cot(c, "word_senses")) o.word_senses = DB.word_senses.filter(d => d.word_id === o.id)
+      .map(d => ({ ...d, word_synonyms: DB.word_synonyms.filter(y => y.sense_id === d.id) }));
+    if (cot(c, "questions")) o.questions = DB.questions.filter(q => q.word_id === o.id);
+    if (cot(c, "vocab_sets")) o.vocab_sets = tim("vocab_sets", o.set_id);
+  }
+  if (o.word_id && cot(c, "vocab_words")) {
+    const w = tim("vocab_words", o.word_id);
+    o.vocab_words = w && noi("vocab_words", w, c.slice(c.indexOf("vocab_words(")));
+  }
+  return o;
+}
+function tu(t) {
+  let rows = (DB[t] || []).slice(), c = "*", one = 0, opts = {}, ghi = null;
+  const loc = f => { rows = rows.filter(f); return q; };
+  const so = (op, a, b) => a == null ? false : op === "eq" ? String(a) === String(b) : op === "neq" ? String(a) !== String(b)
+    : op === "lt" ? a < b : op === "lte" ? a <= b : op === "gt" ? a > b : a >= b;
+  const q = {
+    select(x, o) { c = x || "*"; opts = o || {}; return q; },
+    eq: (k, v) => loc(r => so("eq", r[k], v)), neq: (k, v) => loc(r => so("neq", r[k], v)),
+    gt: (k, v) => loc(r => so("gt", r[k], v)), gte: (k, v) => loc(r => so("gte", r[k], v)),
+    lt: (k, v) => loc(r => so("lt", r[k], v)), lte: (k, v) => loc(r => so("lte", r[k], v)),
+    in: (k, a) => { const s = new Set((a || []).map(String)); return loc(r => s.has(String(r[k]))); },
+    is: (k, v) => loc(r => v === null ? r[k] == null : r[k] === v),
+    not: (k, op, v) => op === "is" && v === null ? loc(r => r[k] != null) : q,
+    or(e) {
+      const dk = String(e).split(",").map(s => s.trim().match(/^(\\w+)\\.(eq|neq|lte|gte|lt|gt|is)\\.(.*)$/)).filter(Boolean);
+      return dk.length ? loc(r => dk.some(([, k, op, v]) => op === "is" ? r[k] == null : so(op, r[k], v))) : q;
+    },
+    filter: () => q, match: () => q, contains: () => q, ilike: () => q, like: () => q, textSearch: () => q,
+    order(k, o) { const g = o && o.ascending === false ? -1 : 1;
+      rows.sort((a, b) => a[k] === b[k] ? 0 : a[k] == null ? 1 : b[k] == null ? -1 : (a[k] < b[k] ? -g : g)); return q; },
+    limit: k => { rows = rows.slice(0, k); return q; },
+    range: (a, b) => { rows = rows.slice(a, b + 1); return q; },
+    single: () => { one = 1; return q; }, maybeSingle: () => { one = 2; return q; },
+    // ghi: không lưu gì, chỉ trả lại dòng như kho thật trả về
+    insert: v => { ghi = [].concat(v); return q; }, upsert: v => { ghi = [].concat(v); return q; },
+    update: v => { ghi = rows.map(r => ({ ...r, ...v })); return q; }, delete: () => { ghi = rows; return q; },
+    then(res, rej) {
+      const ra = (ghi || rows).map(r => noi(t, r, c));
+      const data = opts.head ? null : one ? (ra[0] || null) : ra;
+      return Promise.resolve({ data, count: ra.length, error: null }).then(res, rej);
+    }
+  };
+  return q;
+}
+window.APP_CONFIG = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "x" };
+// rpc trả "chưa có hàm" = đường lui (đọc bảng trực tiếp), như kiem-thu-mobile.js
+window.supabase = { createClient: () => ({ from: tu,
+  rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
+  auth: { getSession: async () => ({ data: { session: null } }) } }) };
+localStorage.setItem("vocab_admin", "1");
+localStorage.setItem("vocab_guide_seen_s1", "1");
+localStorage.setItem("vocab_theme", ${JSON.stringify(theme)});
+if (!location.pathname.endsWith("dang-nhap.html"))
+  localStorage.setItem("vocab_student", JSON.stringify({ id: "s1", display_name: "Nguyễn Thị Thuỳ Trang", class_id: "c1" }));
+})();`;
+
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+               ".png": "image/png", ".webmanifest": "application/json" };
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    const p = path.join(APP, decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, ""));
+    // js/config.js chứa khoá thật, không có trên GitHub — trả file rỗng (y như kiem-thu-mobile.js)
+    if (p === path.join(APP, "js", "config.js")) {
+      res.writeHead(200, { "Content-Type": "text/javascript" }); return res.end("");
+    }
+    if (!p.startsWith(APP) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": MIME[path.extname(p)] || "application/octet-stream" });
+    fs.createReadStream(p).pipe(res);
+  });
+  await new Promise(r => server.listen(0, r));
+  const goc = "http://127.0.0.1:" + server.address().port + "/";
+  const exe = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+  fs.mkdirSync(OUT, { recursive: true });
+  let loi = 0;
+  for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1,
+      isMobile: dt, hasTouch: dt, colorScheme: theme });
+    await ctx.addInitScript(GIA(theme));
+    // thư viện Supabase thật trên CDN: chặn, đã có bản giả ở trên
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+    const p = await ctx.newPage();
+    const errs = []; p.on("pageerror", e => errs.push(e.message));
+    await p.goto(goc + trang, { waitUntil: "load" }).catch(e => errs.push(String(e)));
+    await p.waitForTimeout(1200);
+    if (js) { await p.evaluate(js).catch(e => errs.push(String(e))); await p.waitForTimeout(1200); }
+    const file = `${may}-${cd}-${ten}.png`;
+    await p.screenshot({ path: path.join(OUT, file), fullPage: true });
+    if (errs.length) { loi++; console.log("  ✗", file, errs.slice(0, 2).join(" | ")); }
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(`Đã chụp ${MAY.length * CHE_DO.length * MAN.length} ảnh vào ${OUT}` + (loi ? ` · ${loi} màn có lỗi JS` : ""));
+})();
