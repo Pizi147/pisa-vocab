@@ -355,6 +355,24 @@ button:disabled, button:disabled:active {
 }
 .btn-icon:hover { background: var(--card2); filter: none; }
 
+/* BIỂU TƯỢNG SVG (icon() trong common.js) — cao theo cỡ chữ, nét theo độ đậm
+   chữ của vùng chứa: vùng chứa đặt --ic-net (nút/badge/tab đã đặt sẵn), không
+   đặt thì lấy nét 500. */
+.ic {
+  width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none;
+  stroke-width: var(--ic-net, var(--ic-500));
+}
+.topbar nav a, .nav-cha { --ic-net: var(--ic-700); }
+/* ĐỔI BIỂU TƯỢNG có blur: .ic-doi chứa hai .ic chồng lên nhau, cái mang .tat
+   mờ đi + nhoè 4px + thu nhỏ; giảm chuyển động thì đổi tức thì (khối
+   prefers-reduced-motion phía dưới tắt transition). */
+.ic-doi { display: inline-grid; vertical-align: -0.2em; }
+.ic-doi > .ic {
+  grid-area: 1 / 1; vertical-align: 0;
+  transition: opacity .18s var(--ease), filter .18s var(--ease), transform .18s var(--ease);
+}
+.ic-doi > .ic.tat { opacity: 0; filter: blur(4px); transform: scale(.8); }
+
 /* Ô NHẬP — viền mực dày; đang gõ thì nổi lên thành sticker (thêm bóng đặc) */
 input, select, textarea {
   width: 100%; background: var(--bg2); color: var(--text); border: var(--vien);

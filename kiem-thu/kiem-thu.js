@@ -9130,10 +9130,13 @@ HARD.unref && HARD.unref();
     // phân biệt được hai chuyện hoàn toàn khác nhau: TRỄ HẠN NỘP vs BỎ QUÊN ÔN.
     const han = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 20, deadline: "2026-01-01", dlOver: true, dlLate: 1 })`);
     const bq  = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 5, od: 19, odMax: 3 })`);
-    const ico = h => (h.match(/>([^\w\s<][^\s<]*)/) || [])[1] || "";
-    if (ico(han) === ico(bq)) return `hai badge vẫn cùng icon (${ico(han)})`;
-    if (!/🗓️/.test(han)) return "badge trễ hạn nộp không dùng icon lịch 🗓️";
-    if (!/💤/.test(bq)) return "badge bỏ quên ôn không dùng icon 💤";
+    // Pop sticker 11/2026: emoji 🗓️/💤 đổi thành biểu tượng SVG icon("calendar") /
+    // icon("sleep") (bỏ emoji làm biểu tượng). Luật giữ nguyên: hai badge KHÁC icon,
+    // trễ hạn = lịch, bỏ quên = ngủ. Chỉ đổi cách nhận ra icon: so khối <svg>.
+    const ico = h => (h.match(/<svg[\s\S]*?<\/svg>/) || [])[0] || "";
+    if (!ico(han) || ico(han) === ico(bq)) return "hai badge vẫn cùng icon (hoặc thiếu icon)";
+    if (!han.includes(S.win.icon("calendar"))) return "badge trễ hạn nộp không dùng icon lịch (calendar)";
+    if (!bq.includes(S.win.icon("sleep"))) return "badge bỏ quên ôn không dùng icon ngủ (sleep)";
     // và chữ phải khác nhau NGAY TỪ ĐẦU, không phải giữa câu
     const chu = h => (h.replace(/<[^>]+>/g, "").trim().split(/\s+/).slice(1, 3).join(" "));
     if (chu(han) === chu(bq)) return "hai badge mở đầu bằng cùng một cụm chữ";
@@ -16865,6 +16868,18 @@ HARD.unref && HARD.unref();
   });
   check("pop: có vòng tiêu điểm và tắt chuyển động khi máy yêu cầu", () =>
     /:focus-visible\s*\{[^}]*outline:\s*[23]px solid/.test(S.css) && /prefers-reduced-motion:\s*reduce/.test(S.css) ? true : "thiếu");
+  check("pop: icon() trả svg ẩn với trình đọc màn hình", () => {
+    const h = S.win.icon("home");
+    return /^<svg[^>]*class="ic[^"]*"[^>]*aria-hidden="true"/.test(h) && S.win.icon("khong-co") === "" ? true : h.slice(0, 80);
+  });
+  check("pop: icon() không ghi cứng stroke-width", () => !/stroke-width/.test(S.win.icon("home")) || "còn stroke-width cứng");
+  check("pop: nhãn dùng chung không còn emoji làm biểu tượng", () => {
+    const src = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = src.match(/function (overdueBadge|setSummaryBadge|setBlockerBadge)\([\s\S]*?\n\}/g) || [];
+    // bỏ dòng chú thích: dấu ⚠️ đánh dấu LUẬT trong chú thích phải giữ (không phải biểu tượng giao diện)
+    const bad = m.filter(f => /\p{Extended_Pictographic}/u.test(f.replace(/^\s*\/\/.*$/gm, "")));
+    return m.length === 3 && !bad.length ? true : "còn emoji trong " + bad.map(f => f.slice(9, 30)).join(", ");
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
