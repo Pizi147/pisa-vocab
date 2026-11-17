@@ -48,34 +48,51 @@
     <div id="crumb" class="muted" style="margin-bottom:10px"></div>
     <!-- ============ TRANG CHỦ ============ -->
     <div id="view-home">
-      <!-- Nút 🧭 nằm TRONG .page-head (vốn đã là flex-wrap) và bị đẩy sang phải
-           bằng margin-left:auto — không tạo hàng mới nên không đẩy gì xuống.
-           Máy hẹp thì nó tự rơi xuống dòng dưới, vẫn bên phải. -->
-      <div class="page-head"><h1 id="home-greet">Chào em</h1><span class="sub" id="home-date"></span>
-        <button class="btn-ghost nut-cach-hoc" onclick="hopCachHocDung()"
-          data-tip="4 quy tắc học cho đúng">🧭 Cách học đúng</button></div>
+      <!-- ĐẦU TRANG (Pop sticker): lời chào nhỏ + tên to + chip chuỗi ngày + nút ⓘ.
+           ⚠️ Nút "Cách học đúng" nằm TRONG .page-head (flex-wrap) và được đẩy sang
+           phải bằng margin-left:auto — không tạo hàng mới nên không đẩy gì xuống. -->
+      <div class="page-head dau-trang-chu">
+        <div class="dtc-ten">
+          <p class="chao"><span class="chao-loi">Chào em</span> <span id="home-date"></span></p>
+          <h1 id="home-greet">Chào em</h1>
+        </div>
+        <span id="chip-chuoi" class="chip-chuoi hidden"></span>
+        <button class="btn-ghost nut-cach-hoc" onclick="hopCachHocDung()" aria-label="Cách học đúng"
+          data-tip="4 quy tắc học cho đúng" data-tip-pos="right"><span data-ic="info"></span></button>
+      </div>
 
-      <!-- Mục tiêu hôm nay (đã gộp các chỉ số quan trọng nhất) -->
-      <div class="card goal-card" id="goal-card" style="display:none"></div>
+      <!-- Máy tính ≥ 1024px: hai cột — trái việc hôm nay, phải các bộ từ. -->
+      <div class="home-luoi">
+        <div class="home-trai">
+          <!-- KHỐI VÀNG "VIỆC HÔM NAY": vòng tròn mục tiêu + nút to nhất trang.
+               (gộp #goal-card và #cta-main cũ — id giữ nguyên, nhiều chỗ ghi vào) -->
+          <section id="khoi-hom-nay" class="khoi-hom-nay">
+            <div class="goal-card" id="goal-card" style="display:none"></div>
+            <button class="cta-main hidden" id="cta-main" onclick="ctaGo()"></button>
+          </section>
 
-      <!-- Nút to nhất trang: vào thẳng việc cần làm hôm nay -->
-      <button class="cta-main hidden" id="cta-main" onclick="ctaGo()"></button>
+          <!-- 7 ngày gần nhất, tô theo ĐÚNG luật đếm chuỗi (phanLoaiBayNgay) -->
+          <div id="bay-ngay" class="bay-ngay" aria-label="7 ngày gần nhất"></div>
 
-      <!-- Chi tiết từng mục đã chuyển hẳn sang tab "Ôn tập" (trang tổng quan 3
-           khối). Ở đây chỉ để một lối vào gọn, khỏi lặp nội dung ở hai nơi rồi
-           số liệu hai bên lại đá nhau. -->
-      <button class="rh-loi-vao hidden" id="due-details" onclick="showReviewHub()">
-        <span class="rlv-ico">🔥</span>
-        <span class="rlv-txt"><b>Chi tiết từng mục ôn tập</b>
-          <span class="muted" id="due-sum-line"></span></span>
-        <span class="rlv-go">›</span>
-      </button>
-      <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
-      <div id="due-summary" class="hidden"></div>
-      <div id="due-actions" class="hidden"></div>
+          <!-- Chi tiết từng mục đã chuyển hẳn sang tab "Ôn tập" (trang tổng quan 3
+               khối). Ở đây chỉ để một lối vào gọn, khỏi lặp nội dung ở hai nơi rồi
+               số liệu hai bên lại đá nhau. -->
+          <button class="rh-loi-vao hidden" id="due-details" onclick="showReviewHub()">
+            <span class="rlv-ico"><span data-ic="flame"></span></span>
+            <span class="rlv-txt"><b>Chi tiết từng mục ôn tập</b>
+              <span class="muted" id="due-sum-line"></span></span>
+            <span class="rlv-go"><span data-ic="next"></span></span>
+          </button>
+          <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
+          <div id="due-summary" class="hidden"></div>
+          <div id="due-actions" class="hidden"></div>
+        </div>
 
-      <div class="section-title"><h2>📚 Bộ từ vựng của em</h2><span class="line"></span></div>
-      <div id="sets-list" class="muted">Đang tải...</div>
+        <div class="home-phai">
+          <div class="section-title"><h2>Bộ từ vựng của em</h2><span class="line"></span></div>
+          <div id="sets-list" class="muted">Đang tải...</div>
+        </div>
+      </div>
     </div>
 
     <!-- ============ TIẾN ĐỘ CỦA TÔI ============ -->
@@ -300,7 +317,7 @@
           "Chưa tải được dữ liệu học tập — chưa chắc em đã xong bài hôm nay đâu nhé. "
           + "Mạng ổn hơn thì bấm Thử lại.", () => showHome());
         const el = document.getElementById("home-greet");
-        if (el) el.textContent = "Chào em";
+        if (el) el.textContent = student.display_name;
         const d = document.getElementById("home-date");
         if (d) d.textContent = "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên";
       }
@@ -343,14 +360,16 @@
         getStudentActivity(student.id),
         napTuMoiTuan()          // nạp mốc 45/60 cùng lúc, không nối tiếp cho chậm trang
       ]);
-      // lời chào + ô chỉ số nhanh
+      // lời chào nhỏ + tên to (Pop sticker: tên là thứ to nhất đầu trang)
       const hr = new Date().getHours();
-      document.getElementById("home-greet").textContent =
-        (hr < 11 ? "Chào buổi sáng, " : hr < 18 ? "Chào buổi chiều, " : "Chào buổi tối, ") + student.display_name;
-      document.getElementById("home-date").textContent = "Hôm nay, " + fmtDate(today);
+      document.querySelector("#view-home .chao-loi").textContent =
+        hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+      document.getElementById("home-greet").textContent = student.display_name;
+      document.getElementById("home-date").textContent = "· " + fmtDate(today);
       _todayWords = act.todayWords || 0;
       _todayWordIds = act.todayWordIds || [];
       _homeAct = act;   // để khối Mục tiêu dùng lại (chuỗi ngày, % đúng...)
+      veDauTrangChu();
 
       // ---- BỘ ĐANG HỌC DỞ LÊN TRƯỚC ----
       // Trong mỗi nhóm, ưu tiên: bộ đã đụng vào nhưng CHƯA thuộc hết → bộ chưa
@@ -551,6 +570,31 @@
     }
 
     let _homeAct = { streak: null, bestStreak: null, duDuLieu: false, todayCount: 0, week: { total: 0, correct: 0 } };
+
+    // ĐẦU TRANG CHỦ: chip chuỗi ngày + dải 7 ngày, cùng vẽ từ _homeAct.
+    function veDauTrangChu() {
+      const a = _homeAct, chip = document.getElementById("chip-chuoi");
+      // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện "—", không
+      // bao giờ hiện 0 — em tưởng mất sạch chuỗi vì một nhịp wifi.
+      chip.classList.remove("hidden");
+      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất" : "Số ngày học liên tiếp";
+      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : a.streak}</b> ngày`;
+      // ⚠️ Ô "có học" tô theo ĐÚNG tập ngày đếm chuỗi (ngayChuoi), không theo
+      // byDay > 0 — nếu không dải có thể xanh liền trong khi chip nói đã đứt.
+      // Đọc hụt (duDuLieu === false) thì cả dải là "chưa đọc được", không vẽ thành ngày bỏ.
+      const ds7 = phanLoaiBayNgay(a, todayStr());
+      const THU = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+      const NOI = { hoc: "Có học — tính vào chuỗi", ranh: "Ngày rảnh — web không giao việc, chuỗi vẫn giữ",
+                    bo: "Không tính vào chuỗi", nay: "Hôm nay — xong phần ôn bắt buộc là giữ chuỗi",
+                    "chua-doc": "Chưa đọc được dữ liệu — chuỗi của em không bị mất" };
+      const chuaDoc = ds7[0].loai === "chua-doc", coRanh = ds7.some(x => x.loai === "ranh");
+      document.getElementById("bay-ngay").innerHTML = `<div class="bay-ngay-o">${ds7.map(x => `
+        <div class="ngay" data-loai="${x.loai}" data-hom-nay="${x.homNay ? 1 : 0}" title="${NOI[x.loai]}">
+          <i>${x.loai === "hoc" || x.loai === "ranh" ? icon("check") : ""}</i>
+          <span>${x.homNay ? "Nay" : THU[new Date(x.ngay + "T00:00:00Z").getUTCDay()]}</span></div>`).join("")}</div>`
+        + (chuaDoc ? `<p class="bay-ngay-chu">${NOI["chua-doc"]}</p>`
+          : coRanh ? `<p class="bay-ngay-chu">Ô nhạt = ngày rảnh, vẫn tính vào chuỗi</p>` : "");
+    }
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
     // _tuMoiTuan đếm số từ em đã học lên bậc 1 kể từ thứ Hai. Nạp một lần lúc mở
@@ -1096,10 +1140,10 @@
         actions.innerHTML = "";
         const cta0 = document.getElementById("cta-main");
         if (cta0) {
-          cta0.className = "cta-main";
-          cta0.innerHTML = `<span class="c-ico">📡</span>
+          cta0.className = "cta-main btn-ink";
+          cta0.innerHTML = `<span class="c-ico">${icon("alert")}</span>
             <span class="c-txt"><b>Không tải được dữ liệu</b><span>Bấm để thử lại</span></span>
-            <span class="c-go">↻</span>`;
+            <span class="c-go">${icon("refresh")}</span>`;
           cta0.onclick = () => showHome();
         }
         return;
@@ -1149,7 +1193,7 @@
       if (urgent) {
         const m = BUCKET_META[urgent], ip = status.inProg[urgent], doneN = status.done[urgent] || 0;
         _ctaKey = urgent;
-        cta.className = "cta-main " + m.cls;
+        cta.className = "cta-main btn-ink " + m.cls;
         // Nhãn nút nói TỔNG số từ còn lại, dòng phụ mới nói sẽ bắt đầu từ mục nào
         // "18 từ" chưa trả lời được câu em thực sự thắc mắc: làm bây giờ có kịp
         // không? Nên kèm luôn thời gian ước lượng, tính theo tốc độ làm bài của
@@ -1157,11 +1201,11 @@
         const conCau = ip ? ip.question_order.length - ip.current_index : 0;
         const uoc = ip ? uocLuongPhut(conCau, bk.giayMoiCau)
                        : uocLuongPhut(dem.cau, bk.giayMoiCau);
-        cta.innerHTML = `<span class="c-ico">${ip ? "▶" : doneN ? "↺" : "✏️"}</span>
+        cta.innerHTML = `<span class="c-ico">${icon(ip ? "next" : doneN ? "refresh" : "pencil")}</span>
           <span class="c-txt"><b>${ip ? "Làm tiếp bài đang dở" : `Ôn tập hôm nay — ${tongConLai} từ`}${uoc && !ip ? ` · ${uoc}` : ""}</b>
             <span>${ip ? `${m.title} · còn ${conCau} câu${uoc ? ` · ${uoc}` : ""}`
                        : `Bắt đầu từ mục "${m.title}"`}</span></span>
-          <span class="c-go">›</span>`;
+          <span class="c-go">${icon("next")}</span>`;
       } else {
         _ctaKey = null;
         // NGÀY RẢNH: hôm nay web không giao việc bắt buộc nào. Ghi lại để chuỗi
@@ -1184,20 +1228,20 @@
         // chuỗi 30 ngày mà chưa học một chữ. daTungTraLoi đọc từ srs_states đã tải
         // sẵn (last_result_date), không tốn thêm lượt mạng nào.
         if (bk.taiDayDu && !bk.coTheLam && bk.daTungTraLoi) ghiDauNgayNghi();
-        cta.className = "cta-main done";
         // Ôn xong rồi thì việc kế tiếp là BỘ ĐƯỢC GIAO — chỉ thẳng sang đó thay vì
         // nói chung chung "các bộ bên dưới", để em khỏi tự chọn nhầm bộ ngoài.
-        cta.className = "cta-main done" + (_giaoConViec.so ? " co-viec" : "");
+        // (Còn việc → vẫn là nút đen; hết việc → dòng chữ khen, không giả làm nút.)
+        cta.className = "cta-main done" + (_giaoConViec.so ? " co-viec btn-ink" : "");
         cta.innerHTML = _giaoConViec.so
-          ? `<span class="c-ico">📘</span>
+          ? `<span class="c-ico">${icon("book")}</span>
              <span class="c-txt"><b>Xong ôn tập hôm nay! Còn ${_giaoConViec.so} từ trong bộ được giao</b>
-               <span>Bấm để tới bộ được giao</span></span><span class="c-go">›</span>`
+               <span>Bấm để tới bộ được giao</span></span><span class="c-go">${icon("next")}</span>`
           // ⚠️ Dòng phụ phải lấy từ xongThiLamGi() chứ không tự viết chữ riêng.
           // Bản cũ ghi cứng "Học từ mới ở các bộ bên dưới nhé" — trái hẳn luật PG
           // chốt ở v99 (hết việc thì thôi, không giục học thêm từ mới), và PG bắt
           // được đúng câu này trên ảnh chụp trang chủ.
-          : `<span class="c-ico">🎉</span>
-             <span class="c-txt"><b>Hôm nay em ôn xong rồi!</b>
+          : `<span class="c-ico">${icon("check")}</span>
+             <span class="c-txt"><b>Hôm nay em ôn xong rồi! 🎉</b>
                <span>${xongThiLamGi().replace(/<[^>]+>/g, "")}</span></span>`;
       }
 
@@ -1212,30 +1256,7 @@
       // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
-      const gc = document.getElementById("goal-card");
-      if (need || _todayWords) {
-        const pctG = need ? Math.min(100, Math.round(doneW / need * 100)) : 100;
-        const R = 38, C = 2 * Math.PI * R;
-        const finished = need > 0 && doneW >= need;
-        gc.style.display = "";
-        gc.innerHTML = `
-          <div class="goal-ring ${finished ? "done" : ""}">
-            <svg viewBox="0 0 92 92">
-              <circle class="g-bg" cx="46" cy="46" r="${R}"></circle>
-              <circle class="g-fg" cx="46" cy="46" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pctG / 100)}"></circle>
-            </svg>
-            <div class="g-num"><b>${need ? `${doneW}/${need}` : doneW}</b><span>${need ? "từ" : "từ đã ôn"}</span></div>
-          </div>
-          <div class="goal-text">
-            <h3>${finished ? "🎉 Xong mục tiêu hôm nay!" : need ? "🎯 Mục tiêu hôm nay" : "👍 Hôm nay không có từ đến hạn"}</h3>
-            <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMucConViec} mục ôn tập</b> nữa là xong hôm nay.`}</p>
-            <div class="goal-chips">
-              <span title="${_homeAct.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất" : "Số ngày học liên tiếp"}">⚡ <b>${_homeAct.streak == null ? "—" : _homeAct.streak}</b> ngày liền</span>
-              <span title="Số câu đã làm hôm nay">✏️ <b>${_homeAct.todayCount}</b> câu</span>
-              <span title="Tỷ lệ trả lời đúng trong 7 ngày qua">🎯 <b>${_homeAct.week.total ? Math.round(_homeAct.week.correct / _homeAct.week.total * 100) + "%" : "—"}</b> đúng</span>
-            </div>
-          </div>`;
-      } else gc.style.display = "none";
+      veMucTieu({ need, doneW, soMuc: soMucConViec });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
@@ -1255,6 +1276,31 @@
         : "không còn từ nào";
       if (cont) cont.innerHTML = "";
       if (actions) actions.innerHTML = "";
+    }
+
+    // VÒNG TRÒN MỤC TIÊU trong khối vàng: need = số từ đến hạn hôm nay (3 mục),
+    // doneW = số từ trong đó em đã làm, soMuc = số mục ôn còn từ.
+    // Tách riêng để phép thử bố cục vẽ được bằng chính hàm này với số mẫu.
+    function veMucTieu({ need, doneW, soMuc }) {
+      const gc = document.getElementById("goal-card");
+      if (!need && !_todayWords) { gc.style.display = "none"; return; }
+      const pctG = need ? Math.min(100, Math.round(doneW / need * 100)) : 100;
+      const R = 34, C = 2 * Math.PI * R;
+      const finished = need > 0 && doneW >= need;
+      gc.style.display = "";
+      gc.innerHTML = `
+        <div class="goal-ring ${finished ? "done" : ""}">
+          <svg viewBox="0 0 84 84" aria-hidden="true">
+            <circle class="g-bg" cx="42" cy="42" r="${R}"></circle>
+            <circle class="g-fg" cx="42" cy="42" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pctG / 100)}"></circle>
+          </svg>
+          <div class="g-num">${need ? `<b>${pctG}%</b>` : icon("check")}</div>
+        </div>
+        <div class="goal-text">
+          <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay! 🎉" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
+          <p class="goal-so">${need ? `${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
+          <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.`}</p>
+        </div>`;
     }
 
     // ---------------- TỪ QUÁ HẠN QUÁ 3 NGÀY — CHỈ THẦY/CÔ XỬ LÝ ----------------

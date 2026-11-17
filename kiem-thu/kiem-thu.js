@@ -16902,6 +16902,78 @@ HARD.unref && HARD.unref();
     const xau = nav.filter(a => !a || !a.querySelector("svg.ic") || /\p{Extended_Pictographic}/u.test(a.textContent));
     return xau.length ? "tab chưa đổi: " + xau.map(a => a && a.id).join(", ") : true;
   });
+  // --- Task 2.2: dải 7 ngày — dữ liệu ---
+  check("pop: dải 7 ngày khớp luật chuỗi", () => {
+    const f = S.win.phanLoaiBayNgay, H = ds(0);
+    if (typeof f !== "function") return "thiếu phanLoaiBayNgay";
+    const act = { duDuLieu: true, ngayChuoi: [ds(-1), ds(-3)], ngayRanh: new Set([ds(-3)]),
+                  byDay: { [ds(-1)]: 5, [ds(-2)]: 9 } };
+    const r = f(act, H), loai = r.map(x => x.loai).join(",");
+    // ds(-2) có làm câu nhưng KHÔNG trong ngayChuoi (sau mốc đổi luật, chưa xong flow) → "bo", không được xanh
+    const mong = ["bo","bo","bo","ranh","bo","hoc","nay"].join(",");
+    if (r.length !== 7 || !r[6].homNay || r[6].ngay !== H || r[0].ngay !== ds(-6)) return "sai độ dài / ngày / hôm nay";
+    return loai === mong ? true : loai;
+  });
+  check("pop: dải 7 ngày khi chưa đọc được dữ liệu", () => {
+    const r = S.win.phanLoaiBayNgay({ duDuLieu: false, ngayChuoi: [], ngayRanh: new Set(), byDay: {} }, ds(0));
+    return r.length === 7 && r.every(x => x.loai === "chua-doc") ? true : r.map(x => x.loai).join(",");
+  });
+  check("pop: hôm nay đã tính chuỗi thì là 'hoc'", () =>
+    S.win.phanLoaiBayNgay({ duDuLieu: true, ngayChuoi: [ds(0)], ngayRanh: new Set(), byDay: { [ds(0)]: 3 } }, ds(0))[6].loai === "hoc");
+  await check("pop: getStudentActivity trả ngayChuoi — đúng tập ngày đếm chuỗi", async () => {
+    // Em có dấu xong-flow 3 ngày liền (hôm qua → 3 hôm trước) và làm câu hôm -5
+    // nhưng KHÔNG xong flow (sau mốc đổi luật) → ngày -5 không được vào ngayChuoi.
+    const moc = { s: DB.students.length, sess: DB.study_sessions.length, a: DB.question_attempts.length };
+    try {
+      DB.students.push({ id: "ePop", display_name: "Em dải 7 ngày", username: "ePop",
+                         class_id: null, is_active: true, sort_order: 82 });
+      [1, 2, 3].forEach(i => DB.study_sessions.push({ id: "ssPop" + i, student_id: "ePop", kind: "flow",
+        set_id: null, mode: null, round_no: 1, status: "completed",
+        session_date: ds(-i), question_order: [], current_index: 0, state: {} }));
+      DB.question_attempts.push({ id: 990001, student_id: "ePop", session_id: null, word_id: "w1",
+        question_id: null, exercise_kind: "cloze_mc", result: "correct", is_first_of_day: true,
+        answered_at: new Date(Date.now() - 5 * 864e5).toISOString() });
+      await S.win.eval(`bustQueryCache()`);
+      // gọi thẳng bản thật: ở cuối bộ thử, getStudentActivity đã bị một phép thử Ôn tập thay bằng bản giả
+      const o = JSON.parse(await S.win.eval(`_getStudentActivityThat("ePop", 91).then(a => JSON.stringify({ s: a.streak, n: a.ngayChuoi, b: a.byDay }))`));
+      if (!Array.isArray(o.n)) return "thiếu ngayChuoi";
+      if (o.s !== 3) return "dữ liệu dựng sẵn phải ra chuỗi 3, ra " + o.s;
+      const can = [ds(-1), ds(-2), ds(-3)].filter(d => !o.n.includes(d));
+      if (can.length) return "ngayChuoi thiếu ngày trong chuỗi: " + can.join(",");
+      if (!o.b[ds(-5)]) return "dữ liệu dựng sẵn thiếu lượt làm hôm -5";
+      return o.n.includes(ds(-5)) ? "ngày chỉ làm câu (chưa xong flow) lọt vào ngayChuoi" : true;
+    } finally {
+      DB.students.length = moc.s; DB.study_sessions.length = moc.sess; DB.question_attempts.length = moc.a;
+      await S.win.eval(`bustQueryCache()`);
+    }
+  });
+  // --- Task 2.3: khối "việc hôm nay" + dải 7 ngày ---
+  await check("pop: trang chủ có khối hôm nay chứa vòng tròn và nút", async () => {
+    await S.win.showHome();
+    const d = S.win.document, k = d.getElementById("khoi-hom-nay");
+    return k && k.contains(d.getElementById("goal-card")) && k.contains(d.getElementById("cta-main")) ? true : "thiếu khối";
+  });
+  check("pop: dải 7 ngày vẽ đủ 7 ô, ô cuối là hôm nay", () => {
+    const o = [...S.win.document.querySelectorAll("#bay-ngay .ngay")];
+    const hop = new Set(["hoc","ranh","bo","nay","chua-doc"]);
+    return o.length === 7 && o.every(x => hop.has(x.dataset.loai)) && o[6].dataset.homNay === "1" ? true : o.map(x => x.dataset.loai).join(",");
+  });
+  check("pop: chip chuỗi hiện — khi chưa biết, không hiện 0", () => {
+    const w = S.win, cu = w.eval("_homeAct");
+    try {
+      w.eval(`_homeAct = Object.assign({}, _homeAct, { streak: null, duDuLieu: false }); veDauTrangChu();`);
+      const chip = w.document.getElementById("chip-chuoi"), o = [...w.document.querySelectorAll("#bay-ngay .ngay")];
+      if (!chip || !chip.querySelector("svg.ic")) return "thiếu chip chuỗi có biểu tượng lửa";
+      if (!/—/.test(chip.textContent) || /\b0\b/.test(chip.textContent)) return "chip: " + chip.textContent.trim();
+      if (!o.every(x => x.dataset.loai === "chua-doc" && /không bị mất/.test(x.title))) return "dải 7 ngày vẽ thành ngày trống khi chưa đọc được";
+      w.eval(`_homeAct = Object.assign({}, _homeAct, { streak: 4, duDuLieu: true }); veDauTrangChu();`);
+      return /\b4\b/.test(chip.textContent) ? true : "chip không hiện số chuỗi: " + chip.textContent.trim();
+    } finally { w._homeActCu = cu; w.eval("_homeAct = _homeActCu; veDauTrangChu();"); }
+  });
+  check("pop: nút Cách học đúng thành nút biểu tượng cạnh lời chào", () => {
+    const n = S.win.document.querySelector("#view-home .page-head .nut-cach-hoc");
+    return n && n.querySelector("svg.ic") && n.getAttribute("aria-label") && !n.textContent.trim() ? true : "nút chưa đổi";
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

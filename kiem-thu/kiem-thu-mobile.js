@@ -1068,6 +1068,28 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           `đệm đáy ${kq.dem}px < thanh ${Math.round(kq.cao)}px`);
     } else {
       ghi(`pop: thanh đáy @${rong}px — máy tính để thanh ở trên`, !kq.fixed, "nav đang fixed");
+      // tooltip (::after) của nút ⓘ sát mép phải từng đẩy trang rộng 1402px — phần
+      // tử giả không nằm trong querySelectorAll nên phải đo scrollWidth cả trang
+      const sw = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ghi(`pop: trang chủ @${rong}px — không tràn ngang`, sw <= 1, `thừa ${sw}px`);
+    }
+    // ---- Task 2.3: khối "việc hôm nay" thấy ngay, không phải cuộn ----
+    // Kho giả trả rỗng nên vòng tròn bị ẩn; vẽ nó bằng chính hàm của trang với số
+    // mẫu (24 từ, đã làm 10, 3 mục) + chuỗi 7 ngày, rồi đo.
+    if (dt) {
+      const k = await p.evaluate(() => {
+        _homeAct = Object.assign({}, _homeAct, { streak: 7, duDuLieu: true, ngayChuoi: [], ngayRanh: new Set(), byDay: {} });
+        veDauTrangChu(); veMucTieu({ need: 24, doneW: 10, soMuc: 3 });
+        const day = document.querySelector(".topbar nav").getBoundingClientRect().top;
+        const r = id => document.getElementById(id).getBoundingClientRect();
+        const b = document.getElementById("bay-ngay");
+        return { khoi: r("khoi-hom-nay").bottom, cta: r("cta-main").bottom, ctaCao: r("cta-main").height, day,
+                 tran: b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth + 1 };
+      });
+      ghi(`pop: trang chủ @${rong}px — khối hôm nay + nút thấy ngay, không bị thanh đáy che`,
+          k.khoi <= k.day && k.cta <= k.day && k.ctaCao >= 44,
+          `khối đáy ${Math.round(k.khoi)} · nút đáy ${Math.round(k.cta)} (cao ${Math.round(k.ctaCao)}) · thanh đáy bắt đầu ${Math.round(k.day)}`);
+      ghi(`pop: trang chủ @${rong}px — dải 7 ngày không tràn ngang`, !k.tran, "tràn");
     }
     await ctx.close();
   }

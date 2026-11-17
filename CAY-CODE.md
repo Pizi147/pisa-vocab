@@ -97,7 +97,9 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 
 | Màn | Em thấy gì | Khối |
 |---|---|---|
-| Trang chủ | ba mục ôn hôm nay, các bộ được giao, vòng tròn mục tiêu | `view-home` |
+| Trang chủ | lời chào + chip chuỗi, khối vàng "việc hôm nay" (vòng tròn + nút đen), dải 7 ngày, các bộ được giao | `view-home` |
+
+**Trang chủ (Pop sticker 11/2026):** `#khoi-hom-nay` chứa `#goal-card` (vẽ bằng `veMucTieu({ need, doneW, soMuc })`) và `#cta-main` (vẽ trong `renderReviewBuckets`). `veDauTrangChu()` vẽ chip `#chip-chuoi` (chuỗi `null` → "—") và dải `#bay-ngay` từ `_homeAct` qua `phanLoaiBayNgay(act, homNay)` (`engine3.js`) — tô theo `act.ngayChuoi` (đúng tập ngày `getStudentActivity` dùng đếm chuỗi), KHÔNG theo `byDay`. Máy tính ≥ 1024px: `.home-luoi` hai cột.
 | Tiến độ của tôi | biểu đồ 14 ngày, số từ đã thuộc, danh sách từ yếu | `view-progress` |
 | Một bộ từ | danh sách từ trong bộ, nút vào bài | `view-set` |
 | Chọn dạng bài | 7 dạng bài để em tự chọn | `view-modes` |
