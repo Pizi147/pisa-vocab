@@ -3414,38 +3414,60 @@
       const r = await sessionResults(student.id, curSession.id);
       const statuses = await getModeStatuses(student.id, curSetId);
       const ms = statuses[curSession.mode];
-      let nextBtn = "";
+      let nextBtn = "", coNutLuot = false;
       if (def.limited) {
         const canRetry = (r.wrong + r.skipped) > 0 && ms.completedToday < cfg.max_rounds_per_day;
+        coNutLuot = canRetry;
         nextBtn = canRetry
-          ? `<button class="btn-green" onclick="moBaiTap(curSession.mode)">Làm lượt tiếp (chỉ câu sai/bỏ qua) — lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</button>`
+          ? `<button class="btn-sun" onclick="moBaiTap(curSession.mode)">${icon("repeat")} Làm lượt tiếp (chỉ câu sai/bỏ qua) — lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</button>`
           : (r.wrong + r.skipped) > 0
             ? `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn giáo viên cấp thêm lượt.</p>` : "";
       } else {
-        nextBtn = `<button class="btn-green" onclick="moBaiTap(curSession.mode)">Bắt đầu lượt mới (xáo trộn lại toàn bộ từ)</button>`;
+        coNutLuot = true;
+        nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)">${icon("shuffle")} Bắt đầu lượt mới (xáo trộn lại toàn bộ từ)</button>`;
       }
+      // Pop sticker 11/2026: thẻ kết quả lớn — số đúng / sai / bỏ qua chữ to trên
+      // ba khối (bạc hà · san hô · trung tính). MỘT nút chính vàng: làm lượt tiếp nếu
+      // còn lượt, không thì "học bộ tiếp theo". Hàng dưới nhạt hơn = đi đâu.
       document.getElementById("session-area").innerHTML = `
-        <div class="card" style="text-align:center;padding:36px">
-          <h2>🎉 Xong lượt ${curSession.round_no}${def.limited ? "/" + cfg.max_rounds_per_day : ""}!</h2>
-          <p>✔ Đúng: <b>${r.correct}</b> &nbsp; ✘ Sai: <b>${r.wrong}</b> &nbsp; ⏭ Bỏ qua: <b>${r.skipped}</b></p>
-          ${nextBtn}
-          <br><button class="btn-ghost" onclick="openModePicker()">Chọn dạng khác</button>
-          <button class="btn-ghost" onclick="openSet(curSetId)">Xem danh sách từ</button>
-          ${nextSetBtn()}
+        <div class="card man-xong">
+          <h2>Xong lượt ${curSession.round_no}${def.limited ? "/" + cfg.max_rounds_per_day : ""}! 🎉</h2>
+          ${kqSoHtml(r)}
+          <div class="nut-hang">
+            ${nextBtn}
+            ${nextSetBtn(!coNutLuot)}
+          </div>
+          <div class="nut-hang phu">
+            <button class="btn-ghost" onclick="openModePicker()">${icon("list")} Chọn dạng khác</button>
+            <button class="btn-ghost" onclick="openSet(curSetId)">${icon("book")} Xem danh sách từ</button>
+          </div>
         </div>`;
+      document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
       resetSessionCounters();
     }
+    // Ba ô số của màn kết quả: đúng (bạc hà) · sai (san hô) · bỏ qua (trung tính).
+    function kqSoHtml(r) {
+      return `<div class="kq-so">
+        <div class="kq-o dung"><b>${r.correct}</b><span>đúng</span></div>
+        <div class="kq-o sai"><b>${r.wrong}</b><span>sai</span></div>
+        <div class="kq-o bo"><b>${r.skipped}</b><span>bỏ qua</span></div>
+      </div>`;
+    }
     // gợi ý bộ kế tiếp (chưa thuộc hết) để học liền mạch
-    function nextSetBtn() {
+    // chinh = true: đây là nút chính của màn (không còn lượt nào để làm tiếp).
+    function nextSetBtn(chinh) {
       const idx = mySets.findIndex(s => s.id === curSetId);
       const next = mySets.slice(idx + 1).concat(mySets.slice(0, idx)).find(s => s.id !== curSetId);
       if (!next) return "";
-      return `<button class="btn-green" onclick="openSet('${next.id}')">Học bộ tiếp theo: ${esc(next.title)} →</button>`;
+      return `<button class="${chinh ? "btn-sun" : "btn-ghost dam"}" onclick="openSet('${next.id}')">Học bộ tiếp theo: ${esc(next.title)} ${icon("next")}</button>`;
     }
     async function renderReviewDone() {
       try { await _renderReviewDoneThat(); }
       catch (e) { console.warn("renderReviewDone:", e?.message || e); manChuaTaiDu(e, renderReviewDone); }
     }
+    // Biểu tượng của ba mục ôn trên nút màn kết quả (BUCKET_META.ico là emoji —
+    // màn khác còn dùng; nút ở đây theo luật "không emoji làm biểu tượng").
+    const ICON_MUC_ON = { od2: "alert", od1: "clock", today: "flame" };
     async function _renderReviewDoneThat() {
       const r = await sessionResults(student.id, curSession.id);
       const bucketKey = curSession.mode || "today";
@@ -3488,7 +3510,7 @@
       const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
       const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
       const retryBtn = (wrongN && roundsLeft > 0)
-        ? `<button class="btn-green" onclick="moMucOn('${bucketKey}')">↺ Làm lại ${wrongN} từ sai (còn ${roundsLeft} lượt)</button>`
+        ? `<button class="btn-sun" onclick="moMucOn('${bucketKey}')">${icon("refresh")} Làm lại ${wrongN} từ sai (còn ${roundsLeft} lượt)</button>`
         : "";
       const msg = !wrongN
         ? "Em trả lời đúng hết rồi — quá tốt 👏"
@@ -3501,13 +3523,13 @@
       // phiền. Đây là một khối nằm ngay trong màn hình kết quả, có đúng MỘT nút.
       const khoiXong = conPhaiOn ? "" : `
         <div class="xong-hom-nay huong-dan">
-          <b>🎉 Xong hết ôn tập hôm nay!</b>
+          <b>Xong hết ôn tập hôm nay! 🎉</b>
           <p>${xongThiLamGi()}</p>
           ${_tuMoiTuan >= MOC_TU_MOI_2 || !_giaoConViec.boDau
             ? (_boOnLai
-                ? `<button class="btn-green" onclick="openSet('${_boOnLai}')">🃏 Ôn lại bộ cũ cho chắc</button>`
+                ? `<button class="btn-green" onclick="openSet('${_boOnLai}')">${icon("cards")} Ôn lại bộ cũ cho chắc</button>`
                 : "")
-            : `<button class="btn-green" onclick="openSet('${_giaoConViec.boDau}')">📘 Học tiếp bộ được giao — ${_giaoConViec.so} từ</button>`}
+            : `<button class="btn-green" onclick="openSet('${_giaoConViec.boDau}')">${icon("book")} Học tiếp bộ được giao — ${_giaoConViec.so} từ</button>`}
         </div>`;
       // ============================================================
       // BỐ TRÍ NÚT: HÀNG TRÊN "LÀM GÌ TIẾP", HÀNG DƯỚI "ĐI ĐÂU"  (PG chốt 02/09/2026)
@@ -3528,35 +3550,36 @@
         .map(k => {
           const m = BUCKET_META[k];
           const n = (bkSau[k] || []).length;
-          // Chỉ MỘT nút xanh trên màn hình. Còn từ sai thì "làm lại" là việc gấp hơn,
-          // nên mục khác lùi xuống mức nhạt hơn — hai nút xanh cạnh nhau là không
-          // nút nào nổi cả.
-          const cls = (wrongN && roundsLeft > 0) ? "btn-ghost dam" : "btn-green";
-          return `<button class="${cls}" onclick="moMucOn('${k}')">${m.ico} ${esc(m.title)} — ${n} từ →</button>`;
+          // Chỉ MỘT nút chính (vàng) trên màn hình. Còn từ sai thì "làm lại" là việc
+          // gấp hơn, nên mục khác lùi xuống mức nhạt hơn — hai nút chính cạnh nhau là
+          // không nút nào nổi cả.
+          const cls = (wrongN && roundsLeft > 0) ? "btn-ghost dam" : "btn-sun";
+          return `<button class="${cls}" onclick="moMucOn('${k}')">${icon(ICON_MUC_ON[k])} ${esc(m.title)} — ${n} từ ${icon("next")}</button>`;
         }).join("");
       // Nút quay về của CHÍNH nơi em đi vào được tô đậm hơn hai nút kia: đó là chỗ
       // em nhiều khả năng muốn về nhất, và nó nhắc em rằng web nhớ đường lui.
       const nutVe = (key, ico, chu, goi) =>
-        `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${ico} ${chu}</button>`;
+        `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${icon(ico)} ${chu}</button>`;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
-          <h2>${wrongN ? "📋" : "🎉"} Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}</h2>
-          <p class="xong-so">✔ Đúng: <b>${r.correct}</b> &nbsp; ✘ Sai: <b>${r.wrong}</b> &nbsp; ⏭ Bỏ qua: <b>${r.skipped}</b></p>
+          <h2>Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}${wrongN ? "" : " 🎉"}</h2>
+          ${kqSoHtml(r)}
           <p class="muted">${msg}</p>
           <p class="muted xong-ghi">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
           <div class="nut-hang">
             ${retryBtn}
             ${nutMucKhac}
-            <button class="${retryBtn || nutMucKhac ? "btn-ghost" : "btn-green"}" onclick="moTheOnTap('${bucketKey}')">🃏 Xem flashcard</button>
+            <button class="${retryBtn || nutMucKhac ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>
           </div>
           <div class="nut-hang phu">
-            ${nutVe("home", "🏠", "Trang chủ", "showHome()")}
-            ${nutVe("hub", "🔥", "Ôn tập", "showReviewHub()")}
-            ${nutVe("list", "📋", "Danh sách từ", `moDsOnTap('${bucketKey}')`)}
+            ${nutVe("home", "home", "Trang chủ", "showHome()")}
+            ${nutVe("hub", "flame", "Ôn tập", "showReviewHub()")}
+            ${nutVe("list", "list", "Danh sách từ", `moDsOnTap('${bucketKey}')`)}
           </div>
           ${khoiXong}
         </div>
         <div id="recap"></div>`;
+      document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
       renderRecap(curSession.id);
       resetSessionCounters();
     }
@@ -3568,7 +3591,7 @@
       const words = await sessionWrongWords(student.id, sessionId);
       if (!words.length) return;
       el.innerHTML = `
-        <div class="section-title"><h2>📖 Đọc lại ${words.length} từ em chưa đúng</h2><span class="line"></span></div>
+        <div class="section-title"><h2>${icon("book")} Đọc lại ${words.length} từ em chưa đúng</h2><span class="line"></span></div>
         <div class="card">${words.map(w => {
           const senses = (w.word_senses || []).map(se => {
             const syns = (se.word_synonyms || []).map(sy => `<span class="badge blue">${esc(sy.synonym_text)}</span>`).join(" ");
@@ -3580,7 +3603,7 @@
           return `<div class="word-row" style="grid-template-columns:minmax(140px,1fr) 1fr">
             <div class="w-head">
               <span class="term">${esc(w.term)}
-                <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" data-doc="${esc(w.term)}">🔊</button></span>
+                <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" aria-label="Nghe phát âm" data-doc="${esc(w.term)}">${icon("volume")}</button></span>
               ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
             </div>
             <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>

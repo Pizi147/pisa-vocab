@@ -17151,6 +17151,42 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // --- Task 4.3: màn kết quả ---
+  await check("pop: màn kết quả không emoji làm biểu tượng nút", async () => {
+    // Chạy THẬT hai màn kết quả (bài tập trong bộ + bài ôn) trên kho giả. Lượt ghi
+    // dấu ngày học được thay bằng bản giả để phép thử không đụng chuỗi của em s1.
+    const r = await S.win.eval(`(async function(){
+      const gocGhi = ghiDauXongFlow, gocWW = sessionWrongWords, loi = [];
+      ghiDauXongFlow = async () => true;
+      // có từ sai → hiện cả khối "đọc lại từ chưa đúng" (có nút nghe)
+      sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "/h/", word_senses: [
+        { part_of_speech: "n", definition: "môi trường sống", example_sentence: "", word_synonyms: [] }] }];
+      const soi = ten => {
+        const a = document.getElementById("session-area");
+        if (!a.querySelector(".man-xong")) return loi.push(ten + ": không có .man-xong");
+        a.querySelectorAll("button").forEach(b => {
+          const t = b.textContent.trim();
+          if (/^\\p{Extended_Pictographic}/u.test(t) || /^[↺↻]/.test(t)) loi.push(ten + ": nút '" + t.slice(0, 24) + "'");
+        });
+        if (!a.querySelector(".kq-o.dung b") || !a.querySelector(".kq-o.sai b")) loi.push(ten + ": thiếu ô số đúng/sai");
+        if (!a.querySelector(".btn-sun")) loi.push(ten + ": không có nút chính .btn-sun");
+      };
+      try {
+        switchView("session"); curSetId = "set1";
+        curSession = { id: "ss-kq", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1, 2], current_index: 2 };
+        await renderDone(); soi("bài tập");
+        if (document.getElementById("bai-dem").textContent !== "2/2") loi.push("bài tập: #bai-dem không về 2/2");
+        curSession = { id: "ss-kq2", kind: "daily_review", mode: "today", round_no: 1, question_order: [1], current_index: 1 };
+        await renderDone(); await new Promise(r => setTimeout(r, 50)); soi("bài ôn");
+      } finally {
+        ghiDauXongFlow = gocGhi; sessionWrongWords = gocWW; curSession = null;
+        document.getElementById("session-area").innerHTML = ""; switchView("home");
+      }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

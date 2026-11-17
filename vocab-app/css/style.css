@@ -2434,11 +2434,29 @@ html.light .cta-main.done { color: #fff; }
 .btn-ghost.dam { border-color: var(--muted); background: var(--card2); }
 .nut-hang.phu > .btn-ghost.dam { opacity: 1; font-weight: 600; }
 
-.man-xong { text-align: center; padding: 32px var(--s-5) 28px; }
-.man-xong .xong-so { margin: 6px 0 10px; }
+/* Pop sticker 11/2026: thẻ kết quả lớn, số đúng/sai chữ to trên khối màu */
+.man-xong { text-align: center; padding: var(--s-6) var(--s-5) var(--s-5); border-width: 3px; box-shadow: var(--sticker-2); }
+.man-xong h2 {
+  font-family: var(--font-tieu-de); font-weight: 800; line-height: 1.1;
+  font-size: clamp(1.8rem, 7vw, 2.3rem); margin: 0 0 var(--s-4); text-wrap: balance;
+}
+.kq-so { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin: 0 0 var(--s-4); }
+.kq-o {
+  padding: var(--s-3) var(--s-2); border: var(--vien); border-radius: var(--r-md); box-shadow: var(--sticker-1);
+  background: var(--card2); color: var(--text);
+}
+.kq-o b {
+  display: block; font-family: var(--font-tieu-de); font-weight: 800; font-size: 2.6rem;
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+.kq-o span { font-size: .85rem; font-weight: 600; }
+.kq-o.dung { background: var(--mint); color: var(--on-mint); }
+.kq-o.sai { background: var(--coral); color: var(--on-coral); }
+.kq-o.bo { background: var(--card2); color: var(--text); }
+.man-xong .nut-hang > button { min-height: 48px; }
 .man-xong .xong-ghi { font-size: .82rem; }
 @media (max-width: 560px) {
-  .man-xong { padding: 24px var(--s-4) 22px; }
+  .man-xong { padding: var(--s-5) var(--s-4); }
   /* Trên điện thoại hàng trên xếp dọc cho dễ bấm; hàng dưới vẫn nằm ngang vì
      ba nút ngắn, xếp dọc là đẩy khối "xong hết hôm nay" xuống quá sâu. */
   .nut-hang > button { width: 100%; }
