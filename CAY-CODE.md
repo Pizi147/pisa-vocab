@@ -328,7 +328,7 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
-`bangCanhBao` · `toggleTheme`.
+`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng).
 
 **CSS (`css/style.css`)** — biến màu ở đầu file, sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn

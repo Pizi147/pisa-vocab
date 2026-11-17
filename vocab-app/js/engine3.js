@@ -956,12 +956,12 @@ function overdueBadge(st, opts = {}) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
     if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
     // Đã qua lần kiểm tra cuối của bậc 5 → nói thẳng là xong hẳn. Không được rơi
-    // xuống nhánh "🗓 N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
+    // xuống nhánh "[lịch] N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
     // nhãn sẽ hứa một buổi ôn KHÔNG BAO GIỜ tới.
-    if (daHoanTatBac5(st)) return `<span class="badge green">✅ đã thuộc hẳn</span>`;
+    if (daHoanTatBac5(st)) return `<span class="badge green">${icon("check")} đã thuộc hẳn</span>`;
     // ⚠️ TỪ ĐANG NỢ (auto_qua_han) KHÔNG ĐƯỢC HỨA MỘT NGÀY Ở TƯƠNG LAI.
     //
-    // PG bắt được ngày 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện "🗓 6 ngày nữa
+    // PG bắt được ngày 19/08/2026: các từ "nợ từ bộ trễ hạn" hiện "[lịch] 6 ngày nữa
     // ôn" trong khi CHÍNH LÚC ĐÓ chúng đang nằm trong mục Ôn hôm nay. Nhãn nói
     // ngược hẳn sự thật.
     //
@@ -969,14 +969,14 @@ function overdueBadge(st, opts = {}) {
     // next_review_date, ngày nào cũng vậy, cho tới khi em trả lời hoặc PG cho
     // nghỉ (xem _quaHanBoGiao). Ngày hẹn lưu trong kho vì thế vô nghĩa với chúng
     // — em chưa từng trả lời câu nào nên chưa có gì để mà hẹn.
-    if (st.auto_qua_han) return `<span class="badge orange">🔥 cần học sớm</span>`;
+    if (st.auto_qua_han) return `<span class="badge orange">${icon("flame")} cần học sớm</span>`;
     const left = daysBetweenStr(todayStr(), st.next_review_date);
-    return `<span class="badge">🗓 ${left} ngày nữa ôn</span>`;
+    return `<span class="badge">${icon("calendar")} ${left} ngày nữa ôn</span>`;
   }
-  if (d === 0) return `<span class="badge orange">🔥 đến hạn hôm nay</span>`;
-  if (d >= 7) return `<span class="badge red">🚨 quá hạn ${d} ngày</span>`;
-  if (d >= 3) return `<span class="badge red">⚠️ quá hạn ${d} ngày</span>`;
-  return `<span class="badge orange">⚠️ quá hạn ${d} ngày</span>`;
+  if (d === 0) return `<span class="badge orange">${icon("flame")} đến hạn hôm nay</span>`;
+  if (d >= 7) return `<span class="badge red">${icon("alert")} quá hạn ${d} ngày</span>`;
+  if (d >= 3) return `<span class="badge red">${icon("alert")} quá hạn ${d} ngày</span>`;
+  return `<span class="badge orange">${icon("alert")} quá hạn ${d} ngày</span>`;
 }
 // Bản RẤT GỌN cho cột phải — không lặp lại nhãn đã có ở cột Trạng thái,
 // chỉ cho biết MỐC NGÀY (lẽ ra ôn / sẽ ôn), vì mức độ trễ đã có badge lo.
@@ -1018,16 +1018,17 @@ function setSummaryBadge(i, opt = {}) {
   //
   // Chuỗi if/else dưới đây trả về nhãn ĐẦU TIÊN khớp, mà "đến hạn ôn" đứng trước
   // "đã học xong bộ". Hậu quả PG gặp thật: em Tùng học đủ từ của CẢ HAI bộ, nhưng
-  // bộ AUG W2 (không còn từ tới lịch ôn) ghi "✅ Đã học xong bộ", còn bộ AUG W3
-  // (9 từ tới lịch ôn hôm nay) chỉ ghi "🔥 9 từ đến hạn hôm nay" — nhìn vào tưởng
+  // bộ AUG W2 (không còn từ tới lịch ôn) ghi "[tick] Đã học xong bộ", còn bộ AUG W3
+  // (9 từ tới lịch ôn hôm nay) chỉ ghi "[lửa] 9 từ đến hạn hôm nay" — nhìn vào tưởng
   // bộ W3 em chưa học xong.
   //
   // Học xong bộ là chuyện ĐÃ RỒI (em đã đụng hết từ), còn đến hạn ôn là việc của
   // hôm nay. Hai thứ khác nhau nên phải hiện cả hai, không được cái này che cái kia.
   //
   // Dấu tick kèm SỐ (PG chốt 08/2026), và tách hẳn hai trường hợp bằng MÀU:
-  //   ✅ xanh  — xong bộ và CHẮC CHẮN không trễ hạn
-  //   ☑️ cam   — xong bộ nhưng hạn đã trôi qua, không dám khẳng định là đúng hạn
+  //   [tick] xanh — xong bộ và CHẮC CHẮN không trễ hạn
+  //   [tick] cam  — xong bộ nhưng hạn đã trôi qua, không dám khẳng định là đúng hạn
+  //   (Pop sticker 11/2026: cùng biểu tượng check, phân biệt bằng MÀU + title như trước)
   //
   // Chỉ tô xanh khi thật sự chắc: bộ không có hạn, hoặc hạn còn chưa tới, hoặc
   // biết ngày em học nốt từ cuối (doneOn) và ngày đó không quá hạn. Trang quản trị
@@ -1040,35 +1041,35 @@ function setSummaryBadge(i, opt = {}) {
   const chacDungHan = !i.deadline || !i.dlOver || (i.doneOn && i.doneOn <= i.deadline);
   const xong = i.total && !i.unfinished
     ? (chacDungHan
-        ? `<span class="badge green" title="Đã học hết ${i.total} từ trong bộ, không trễ hạn">✅ ${i.total}/${i.total}</span> `
-        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">☑️ ${i.total}/${i.total}</span> `)
+        ? `<span class="badge green" title="Đã học hết ${i.total} từ trong bộ, không trễ hạn">${icon("check")} ${i.total}/${i.total}</span> `
+        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">${icon("check")} ${i.total}/${i.total}</span> `)
     : "";
   if (i.dlOver && i.unfinished)
     // ⚠️ HAI LOẠI "QUÁ HẠN" KHÁC NHAU, PHẢI NHÌN RA NGAY.
     //
-    //   🗓️ TRỄ HẠN NỘP  — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
-    //   💤 BỎ QUÊN ÔN    — từ đã tới ngày ôn theo lịch mà em không vào làm.
+    //   [lịch] calendar TRỄ HẠN NỘP — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
+    //   [ngủ]  sleep    BỎ QUÊN ÔN  — từ đã tới ngày ôn theo lịch mà em không vào làm.
     //
-    // Trước đây cả hai cùng icon 🚨 và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
+    // Trước đây cả hai cùng icon cảnh báo và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
     // PG phải đọc hết mới phân biệt được. Nay khác hẳn ICON và chữ khác nhau ngay
     // TỪ ĐẦU ("Trễ hạn…" / "Bỏ quên…"), nên liếc qua là biết.
-    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">🗓️ Trễ hạn ${i.dlLate}n · ${i.unfinished} chưa học</span>`;
+    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate}n · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">💤 Bỏ quên ${i.od} từ · ${i.odMax}n</span>`;
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">${icon("sleep")} Bỏ quên ${i.od} từ · ${i.odMax}n</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
-    return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">⏰ ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
+    return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">${icon("clock")} ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
   }
   if (i.due && !opt.gonHan)
-    return xong + `<span class="badge orange">🔥 ${i.due} từ đến hạn hôm nay</span>`;
+    return xong + `<span class="badge orange">${icon("flame")} ${i.due} từ đến hạn hôm nay</span>`;
   if (i.total && i.mastered >= i.total)
-    return `<span class="badge green">✅ Đã thuộc cả bộ</span>`;
+    return `<span class="badge green">${icon("check")} Đã thuộc cả bộ</span>`;
   // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết.
   // Dùng lại đúng cái chip ở trên, không dựng nhãn thứ hai: hai chỗ tự viết chữ
   // riêng là hai chỗ sẽ lệch nhau khi ai đó sửa một bên.
   if (xong) return xong.trim();
   if (i.deadline)
-    return `<span class="badge">⏰ ${fmtDate(i.deadline)}</span>`;
+    return `<span class="badge">${icon("clock")} ${fmtDate(i.deadline)}</span>`;
   return "";
 }
 // Các việc giáo viên phải tự tay xử lý — gói thành 1 nhãn ngắn, chi tiết ở tooltip
@@ -1078,7 +1079,7 @@ function setBlockerBadge(i) {
   if (i.alert) parts.push(`${i.alert} từ thiếu câu`);
   if (!parts.length) return "";
   const n = (i.pending || 0) + (i.alert || 0);
-  return `<span class="badge orange" title="${esc(parts.join(" · "))}">❗ ${n} việc cần xử lý</span>`;
+  return `<span class="badge orange" title="${esc(parts.join(" · "))}">${icon("alert")} ${n} việc cần xử lý</span>`;
 }
 // Dòng số liệu nhỏ, không dùng badge — mắt lướt qua chứ không phải đọc
 function setSummaryStats(i) {

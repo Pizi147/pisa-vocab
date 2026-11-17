@@ -153,16 +153,87 @@ function requireAdmin() {
 
 // ---------- Chủ đề sáng / tối ----------
 // Áp dụng NGAY khi file được nạp để tránh chớp màu khi tải trang.
+// Cơ chế lớp: :root = tối, html.light = sáng.
+// ⚠️ Luật PG chốt 17/11/2026: em ĐÃ từng bấm nút đổi (vocab_theme = "light"/"dark")
+// thì giữ đúng lựa chọn đó; CHƯA từng chọn thì theo cài đặt máy.
+function chonCheDoMau(daLuu, mayToi) {
+  if (daLuu === "light" || daLuu === "dark") return daLuu;
+  return mayToi ? "dark" : "light";
+}
 (function applySavedTheme() {
-  try {
-    if (localStorage.getItem("vocab_theme") === "light") document.documentElement.classList.add("light");
-  } catch {}
+  let daLuu = null;
+  try { daLuu = localStorage.getItem("vocab_theme"); } catch {}
+  // jsdom và trình duyệt rất cũ không có matchMedia → coi là máy sáng, không ném lỗi
+  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const ap = () => document.documentElement.classList.toggle("light",
+    chonCheDoMau(daLuu, !!(mq && mq.matches)) === "light");
+  ap();
+  // Chưa chọn thì đổi theo máy ngay khi máy đổi (vd điện thoại tự tối lúc 18h).
+  // Bấm nút rồi thì toggleTheme ghi vocab_theme và lựa chọn đó thắng.
+  if (mq && mq.addEventListener) mq.addEventListener("change", () => {
+    try { daLuu = localStorage.getItem("vocab_theme"); } catch {}
+    ap(); capNhatNutMau();
+  });
 })();
 function toggleTheme() {
   const light = document.documentElement.classList.toggle("light");
   try { localStorage.setItem("vocab_theme", light ? "light" : "dark"); } catch {}
+  capNhatNutMau();
+}
+// Nút sáng/tối chứa SẴN cả hai biểu tượng trong .ic-doi; đổi chế độ chỉ bật/tắt
+// lớp .tat để biểu tượng cũ mờ dần (blur) và cái mới hiện lên (style.css).
+function capNhatNutMau() {
   const b = document.getElementById("theme-btn");
-  if (b) { b.textContent = light ? "🌙" : "☀️"; b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng"; }
+  if (!b) return;
+  const light = document.documentElement.classList.contains("light");
+  const sun = b.querySelector(".ic-sun"), moon = b.querySelector(".ic-moon");
+  if (sun) sun.classList.toggle("tat", light);     // nền tối: hiện mặt trời (bấm để sáng)
+  if (moon) moon.classList.toggle("tat", !light);  // nền sáng: hiện mặt trăng (bấm để tối)
+  b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng";
+  b.setAttribute("aria-label", b.title);
+}
+
+// ============================================================
+// BIỂU TƯỢNG SVG DÙNG CHUNG (Pop sticker 11/2026)
+// ============================================================
+// Thay emoji làm biểu tượng (nút, nhãn, tab). Emoji chỉ còn trong CÂU CHỮ cảm xúc.
+// Nét vẽ kiểu Lucide trên lưới 24, bo tròn, màu = currentColor.
+// ⚠️ KHÔNG ghi stroke-width trong SVG: độ dày nét lấy từ CSS (--ic-net) theo độ
+// đậm chữ cạnh nó — chữ 700 thì nét 2.5, chữ 400 thì nét 1.75 (luật UI chung).
+const ICON = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
+  flame: '<path d="M12 22c4 0 7-2.7 7-6.8 0-3.2-2-5.6-3.6-7.4-.4 1.8-1.4 3-2.9 3.6C12.9 7.6 11.3 4.6 9 2c.2 3.2-1.4 5.2-2.9 7C4.9 10.5 5 12.6 5 15.2 5 19.3 8 22 12 22Z"/>',
+  chart: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  volume: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  alert: '<path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  calendar: '<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/>',
+  sleep: '<path d="M3 10h6l-6 8h6"/><path d="M13 4h7l-7 8h7"/>',
+  sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  cards: '<rect x="2.5" y="6" width="13" height="16" rx="2"/><path d="M7 2h12.5a2 2 0 0 1 2 2v14"/>',
+  pencil: '<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5 17 11"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>'
+};
+// aria-hidden: biểu tượng chỉ để liếc; nghĩa luôn nằm ở chữ bên cạnh (hoặc aria-label của nút).
+function icon(ten, cls = "") {
+  const ve = ICON[ten];
+  if (!ve) { console.warn("icon(): không có biểu tượng tên", ten); return ""; }
+  return `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ve}</svg>`;
 }
 // Tự chèn nút chuyển chủ đề vào thanh trên cùng của mọi trang có .topbar
 function mountThemeButton() {
@@ -171,14 +242,13 @@ function mountThemeButton() {
   // bọc là nó thành cái nút lẻ rớt xuống dòng dưới, đúng thứ vừa phải chữa.
   const bar = document.querySelector(".topbar .tb-phai") || document.querySelector(".topbar");
   if (!bar || document.getElementById("theme-btn")) return;
-  const light = document.documentElement.classList.contains("light");
   const b = document.createElement("button");
   b.id = "theme-btn"; b.className = "btn-ghost btn-sm";
   b.style.cssText = "padding:7px 11px;margin:0";
-  b.textContent = light ? "🌙" : "☀️";
-  b.title = light ? "Chuyển sang nền tối" : "Chuyển sang nền sáng";
+  b.innerHTML = `<span class="ic-doi">${icon("sun", "ic-sun")}${icon("moon", "ic-moon")}</span>`;
   b.onclick = toggleTheme;
   bar.appendChild(b);
+  capNhatNutMau();
 }
 document.addEventListener("DOMContentLoaded", mountThemeButton);
 

@@ -1,102 +1,159 @@
-/* Font Be Vietnam Pro — hiển thị tiếng Việt rất đẹp, dấu không bị đè lên chữ.
-   Tải từ Google Fonts; nếu mạng chặn thì tự rơi về font hệ thống, web vẫn chạy. */
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+/* Font Pop sticker (17/11/2026): tiêu đề Baloo 2 (tròn mập), chữ thường Lexend.
+   Cả hai đủ dấu tiếng Việt. display=swap: mạng chặn thì rơi về font hệ thống,
+   web vẫn đọc được. Thay Be Vietnam Pro. */
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Lexend:wght@400;500;600;700&display=swap');
 
 /* =====================================================================
-   HỆ THỐNG THIẾT KẾ  (v33 — 06/08/2026)
+   HỆ THỐNG THIẾT KẾ "POP STICKER"  (17/11/2026 — spec "giao diện Pop sticker" trong
+   docs/superpowers/specs, PG đã duyệt)
    ---------------------------------------------------------------------
-   Nguyên tắc: mọi thứ dùng biến ở đây, KHÔNG viết số đo trực tiếp.
-   Muốn đổi cảm giác toàn web thì chỉ sửa khối này.
+   Khối màu đặc như sticker dán: VIỀN MỰC DÀY + BÓNG ĐẶC LỆCH, không làm mờ.
+   Cơ chế lớp: :root = tối "Mực đêm", html.light = sáng (kem). Chọn chế độ ở
+   applySavedTheme (common.js): đã bấm đổi thì theo đó, chưa thì theo máy.
 
-   Bo góc chỉ có 3 mức (trước đây có 6 mức lộn xộn 6/8/10/12/14px):
-     --r-sm  nút nhỏ, badge        --r-md  nút, ô nhập, dòng
-     --r-lg  thẻ, hộp thoại        --r-full  hình viên thuốc
+   ⚠️ MỖI TOKEN MÀU VIẾT HAI DÒNG: hex trước, oklch() sau. Máy cũ không hiểu
+   oklch thì bỏ dòng sau và giữ hex. Phép thử tương phản (kiem-thu.js, "pop:")
+   đọc dòng HEX — sửa màu thì sửa CẢ HAI dòng cho khớp.
+   ⚠️ --border là ĐƯỜNG KẺ MẢNH (bảng, phân cách) nên dùng alpha. Viền sticker
+   dày quanh khối thì dùng --ink đặc — đó là phong cách, không phải sót.
 
-   Đổ bóng tăng dần theo độ "nổi" của thành phần: --sh-1 tới --sh-3.
+   Bo góc: --r-sm 10 · --r-md 14 · --r-lg 20 · --r-full viên thuốc.
+   Bo lồng nhau: bo trong = calc(bo ngoài − khoảng đệm).
+   Bóng: --sticker-1 (3px, nút/thẻ nhỏ) · --sticker-2 (5px, khối lớn).
    ===================================================================== */
 :root {
   color-scheme: dark;
-  /* --- nền tối: xanh đen trung tính, bớt tím so với bản cũ --- */
-  --bg: #0d1017; --bg2: #151a24; --card: #1a202c; --card2: #232a38;
-  --text: #eef1f7; --muted: #98a3b8; --border: #2a3242;
-  --accent: #5b8cff; --accent2: #a78bfa; --green: #34d399; --red: #f87171;
-  --orange: #fbbf24;
-  /* BỐN MỨC CỦA DẢI TRẠNG THÁI trên biểu đồ: xanh(--green) · vàng · cam · đỏ(--red).
-     ⚠️ ĐÃ ĐO bằng scripts/validate_palette.js của bộ hướng dẫn biểu đồ, không chọn
-     bằng mắt. Bản tối này qua được cả ba phép đo quan trọng (tách màu cho người mù
-     màu, ngưỡng mắt thường, độ tương phản với nền). --orange sẵn có là màu HỔ PHÁCH,
-     nên phải có --st-cam riêng, không thì "vàng" và "cam" là một. */
-  --st-vang: #facc15; --st-cam: #f97316; --st-do: #e11d48;
-  --shadow: rgba(0,0,0,.5);
-  --on-fill: #fff;            /* chữ nằm trên mảng màu đặc (nút, thanh %) */
-  --fill-shadow: 0 1px 3px rgba(0,0,0,.7);
-  /* tooltip nút icon — nền tối thì tooltip SÁNG mới nổi lên rõ */
-  --tip-bg: #e8edf7; --tip-fg: #16203a;
+  /* --- ba bậc bề mặt tối: trang → thẻ → lớp nổi (hộp thoại, menu) --- */
+  --bg: #2A2631;    --bg: oklch(27.8% 0.021 301.6);
+  --card: #353040;  --card: oklch(32.1% 0.029 299.1);
+  --bg2: #433D4E;   --bg2: oklch(37.3% 0.030 301.1);    /* rãnh, ô nhập, ô trống */
+  --card2: #3E3849; --card2: oklch(35.4% 0.030 301.0);  /* nút phụ, vùng nổi nhẹ */
+  --noi: #433D4E;   --noi: oklch(37.3% 0.030 301.1);    /* lớp nổi: bậc 3 sáng nhất */
+  --text: #F4EDE0;  --text: oklch(94.8% 0.019 83.1);
+  --muted: #B9B0C4; --muted: oklch(77.1% 0.030 305.9);
+  --border: rgb(244 237 224 / 0.12);
+  --ink: #131017;   --ink: oklch(18.0% 0.015 304.4);    /* viền + bóng sticker */
+
+  /* --- khối màu: giữ độ rực gốc ở cả hai chế độ --- */
+  --sun: #FFD43B;   --sun: oklch(88.3% 0.165 92.2);
+  /* ⚠️ #4869F2, không phải #4C6EF5 của spec: đo bằng công thức WCAG thì chữ
+     trắng trên #4C6EF5 chỉ 4.32:1 (spec ghi nhầm 4.56). #4869F2 = cùng sắc, tối
+     hơn một chút, đạt 4.59:1. */
+  --blue: #4869F2;  --blue: oklch(57.6% 0.209 268.7);
+  --mint: #3BC97E;  --mint: oklch(74.3% 0.162 155.4);
+  --coral: #FF6B6B; --coral: oklch(71.2% 0.181 22.8);
+  --amber: #FF9F43; --amber: oklch(78.5% 0.154 60.7);  /* quá hạn 1 ngày */
+  /* chữ trên khối: mực trên vàng/bạc hà/san hô/cam, trắng trên xanh (4.59:1) */
+  --on-sun: #17130B;   --on-sun: oklch(18.9% 0.017 84.3);
+  --on-mint: #17130B;  --on-mint: oklch(18.9% 0.017 84.3);
+  --on-coral: #17130B; --on-coral: oklch(18.9% 0.017 84.3);
+  --on-amber: #17130B; --on-amber: oklch(18.9% 0.017 84.3);
+  --on-blue: #FFFFFF;  --on-blue: oklch(100% 0 0);
+
+  /* --- chữ màu (link, trạng thái) — khối xanh #4C6EF5 KHÔNG đủ tương phản khi
+     làm CHỮ trên nền mận, nên chữ nhấn dùng xanh nhạt riêng --- */
+  --accent: #9DB0FF;  --accent: oklch(77.3% 0.115 273.1);
+  --accent2: #B9A6FF; --accent2: oklch(77.5% 0.126 293.0);
+  --accent-btn: var(--blue); --accent2-btn: var(--blue);
+  --green: #3BC97E;   --green: oklch(74.3% 0.162 155.4);
+  --red: #FF6B6B;     --red: oklch(71.2% 0.181 22.8);
+  --orange: #FFB648;  --orange: oklch(82.6% 0.148 73.8);
+  /* ô đáp án đúng / sai (và khung phản hồi sai) */
+  --ok-bg: #24503B; --ok-bg: oklch(39.3% 0.061 161.0);
+  --ok-fg: #B6F5D2; --ok-fg: oklch(91.8% 0.079 160.0);
+  --no-bg: #5B2B33; --no-bg: oklch(35.6% 0.071 10.8);
+  --no-fg: #FFC2C2; --no-fg: oklch(86.9% 0.070 18.6);
+
+  /* BỐN MỨC CỦA DẢI TRẠNG THÁI trên biểu đồ: xanh(--green) · vàng · cam · đỏ.
+     ⚠️ ĐÃ ĐO bằng scripts/validate_palette.js (skill dataviz) trên mặt thẻ
+     #353040, không chọn bằng mắt — 17/11/2026:
+       #3BC97E,#FFD43B,#FF922B,#F03E6E → CVD tệ nhất vàng↔xanh ΔE 11.5 (protan),
+       mắt thường tệ nhất cam↔vàng ΔE 15.6, tương phản cả 4 ≥ 3:1.
+     Băng độ sáng "FAIL" là CỐ Ý: dải khác L để người mù màu phân biệt (spec §4).
+     Màu chỉ để liếc — số % luôn in TRONG dải. */
+  --st-vang: #FFD43B; --st-vang: oklch(88.3% 0.165 92.2);
+  --st-cam: #FF922B;  --st-cam: oklch(76.2% 0.169 57.8);
+  --st-do: #F03E6E;   --st-do: oklch(64.1% 0.214 10.1);
+
+  --on-fill: #FFFFFF;          /* chữ trên mảng màu đặc mặc định (nút xanh) */
+  --fill-shadow: none;         /* Pop sticker: chữ trên khối không đổ bóng */
+  --shadow: rgb(19 16 23 / 0.5);
+  --tip-bg: #F4EDE0; --tip-fg: #17130B;   /* tooltip: nền tối thì tooltip SÁNG */
+
+  /* --- sticker --- */
+  --sticker-1: 3px 3px 0 var(--ink);
+  --sticker-2: 5px 5px 0 var(--ink);
+  --vien: 2.5px solid var(--ink);   /* viền sticker chuẩn */
+
+  /* --- nét icon theo độ đậm chữ (400 → 800) --- */
+  --ic-400: 1.75; --ic-500: 2; --ic-600: 2.25; --ic-700: 2.5; --ic-800: 2.75;
+
+  /* --- chữ --- */
+  --font-tieu-de: "Baloo 2", "Lexend", system-ui, sans-serif;
+  --font-chu: "Lexend", "Segoe UI", system-ui, -apple-system, sans-serif;
 
   /* --- bo góc --- */
-  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-full: 999px;
+  --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-full: 999px;
   --radius: var(--r-lg);      /* tên cũ, giữ để mã cũ không vỡ */
 
-  /* --- đổ bóng: nhẹ và nhiều lớp, trông mềm hơn bóng đơn --- */
-  --sh-1: 0 1px 2px rgba(0,0,0,.3);
-  --sh-2: 0 2px 4px rgba(0,0,0,.3), 0 4px 12px rgba(0,0,0,.25);
-  --sh-3: 0 8px 24px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.3);
+  /* --- bóng mềm cũ: chỉ còn cho chỗ chưa làm lại (các phase sau dọn dần) --- */
+  --sh-1: 0 1px 2px rgb(0 0 0 / .3);
+  --sh-2: 0 2px 4px rgb(0 0 0 / .3), 0 4px 12px rgb(0 0 0 / .25);
+  --sh-3: 0 8px 24px rgb(0 0 0 / .4), 0 2px 8px rgb(0 0 0 / .3);
 
   /* --- khoảng cách: bội số của 4px cho đều mắt --- */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px;
   --s-5: 24px; --s-6: 32px; --s-7: 48px;
 
-  /* --- chuyển động: nhanh, nhẹ, không gây khó chịu --- */
-  --ease: cubic-bezier(.4, 0, .2, 1);
-  --t-fast: .12s var(--ease);
-  --t-base: .18s var(--ease);
-  --ring: rgba(91,140,255,.25);   /* quầng sáng quanh ô đang gõ */
-  /* Nền NÚT phải đậm hơn --accent thì chữ trắng mới đọc được (đạt 4.6:1).
-     --accent giữ nguyên độ sáng vì nó dùng cho CHỮ và VIỀN trên nền tối. */
-  --accent-btn: #3b6fe0; --accent2-btn: #7c5ce8;
+  /* --- chuyển động: nhấn nút thì khối "lún" vào bóng, 150–200ms --- */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-fast: .15s var(--ease);
+  --t-base: .2s var(--ease);
+  --ring: rgb(157 176 255 / .3);
 }
-/* --- NỀN SÁNG: trắng ngà ấm, KHÔNG chói.
-   Quan trọng: --bg2 (ô nhập, thanh nền) phải KHÁC --card, nếu trùng
-   thì ô nhập/thanh % biến mất trên thẻ. --- */
+/* --- NỀN SÁNG "kem": chỉ khai lại token KHÁC bản tối; còn lại kế thừa :root. --- */
 html.light {
   color-scheme: light;
-  --bg: #eef1f6;      /* nền trang — xám xanh rất nhạt */
-  --card: #ffffff;    /* thẻ — trắng, nổi rõ nhờ đổ bóng chứ không nhờ độ sáng */
-  --bg2: #f2f5fa;     /* ô nhập / nền chìm bên trong thẻ */
-  --card2: #e4e9f2;   /* nút phụ, vùng nổi */
-  --text: #0f172a; --muted: #4a5568; --border: #d3dae6;
-  --accent: #2563eb; --accent2: #7c3aed; --green: #047857;
-  --red: #dc2626; --orange: #b45309;
-  /* Nền sáng: đã dò bằng validate_palette.js để lấy bộ TÁCH XA NHẤT có thể.
-     Cặp khó nhất (cam-đỏ) đo được ΔE 14,6 với mắt mù màu đỏ-lục và 14,8 với mắt
-     thường — vẫn sát mốc an toàn 15, và đó chính là lý do PG bắt in % vào TRONG
-     dải. Màu chỉ để liếc, số mới để đọc. Vàng #eab308 tương phản yếu với nền
-     trắng nên chữ trong dải phải là mực ĐEN (xem .ch-daiso.ok). */
-  --st-vang: #eab308; --st-cam: #ea580c; --st-do: #b91c1c;
-  --shadow: rgba(15,35,75,.1);
-  --on-fill: #fff;
-  --fill-shadow: 0 1px 2px rgba(0,0,0,.35);
-  /* nền sáng thì tooltip TỐI mới nổi */
-  --tip-bg: #1e293b; --tip-fg: #f4f7fd;
-  --sh-1: 0 1px 2px rgba(15,35,75,.06);
-  --sh-2: 0 1px 3px rgba(15,35,75,.08), 0 4px 12px rgba(15,35,75,.06);
-  --sh-3: 0 8px 28px rgba(15,35,75,.12), 0 2px 8px rgba(15,35,75,.08);
-  --ring: rgba(37,99,235,.18);
-  --accent-btn: var(--accent); --accent2-btn: var(--accent2);
+  --bg: #FFF6E5;    --bg: oklch(97.6% 0.024 83.4);
+  --card: #FFFFFF;  --card: oklch(100% 0 0);
+  --bg2: #FBEFD9;   --bg2: oklch(95.6% 0.032 82.8);
+  --card2: #F6ECD8; --card2: oklch(94.6% 0.029 84.6);
+  --noi: #FFFFFF;   --noi: oklch(100% 0 0);
+  --text: #17130B;  --text: oklch(18.9% 0.017 84.3);
+  --muted: #5E5546; --muted: oklch(45.4% 0.026 80.5);
+  --border: rgb(23 19 11 / 0.12);
+  --ink: #17130B;   --ink: oklch(18.9% 0.017 84.3);
+  --accent: #3B5BDB;  --accent: oklch(52.6% 0.199 268.0);
+  --accent2: #6741D9; --accent2: oklch(51.2% 0.218 287.5);
+  --green: #0B7A45;   --green: oklch(51.0% 0.123 154.8);
+  --red: #C92A2A;     --red: oklch(54.6% 0.195 26.6);
+  --orange: #9C4F00;  --orange: oklch(51.2% 0.127 55.2);
+  --ok-bg: #C8F5DC; --ok-bg: oklch(93.2% 0.057 160.7);
+  --ok-fg: #0D3B24; --ok-fg: oklch(31.5% 0.064 157.2);
+  --no-bg: #FFD6D6; --no-bg: oklch(91.1% 0.046 18.0);
+  --no-fg: #5C1111; --no-fg: oklch(31.4% 0.107 26.0);
+  /* Dải trạng thái nền sáng — validate_palette.js trên mặt thẻ #FFFFFF, 17/11/2026:
+       #0B7A45,#E8A400,#E8590C,#B3123B → băng độ sáng, độ rực, CVD (tệ nhất
+       cam↔vàng ΔE 11.7 deutan), mắt thường (16.7) đều ĐẠT. Vàng chỉ 2.16:1 với
+       nền trắng → bắt buộc in số trong dải bằng chữ MỰC (xem .ch-daiso.ok). */
+  --st-vang: #E8A400; --st-vang: oklch(76.4% 0.159 78.8);
+  --st-cam: #E8590C;  --st-cam: oklch(64.4% 0.192 41.7);
+  --st-do: #B3123B;   --st-do: oklch(49.3% 0.189 15.9);
+  --shadow: rgb(23 19 11 / 0.15);
+  --tip-bg: #17130B; --tip-fg: #FFF6E5;   /* nền sáng thì tooltip TỐI */
+  --sh-1: 0 1px 2px rgb(23 19 11 / .06);
+  --sh-2: 0 1px 3px rgb(23 19 11 / .08), 0 4px 12px rgb(23 19 11 / .06);
+  --sh-3: 0 8px 28px rgb(23 19 11 / .12), 0 2px 8px rgb(23 19 11 / .08);
+  --ring: rgb(59 91 219 / .22);
 }
 html.light body { background: var(--bg); }
 html.light .ch-tuan { opacity: .9; }
-html.light .ch-today { fill: rgba(37,99,235,.13); }
-html.light .ch-col:hover rect { fill: rgba(20,30,70,.07); }
-html.light tr:hover td { background: rgba(20,30,70,.04); }
-html.light .modal-back { background: rgba(20,28,55,.38); }
+html.light .ch-today { fill: rgb(59 91 219 / .13); }
+html.light .ch-col:hover rect { fill: rgb(23 19 11 / .07); }
+html.light tr:hover td { background: rgb(23 19 11 / .04); }
+html.light .modal-back { background: rgb(23 19 11 / .4); }
 html.light .progress-line { border: 1px solid var(--border); }
 html.light .dragging { opacity: .35; }
-/* nút phụ trên nền sáng cần viền rõ hơn để không "chìm" */
-html.light .btn-ghost, html.light .btn-icon { border-color: var(--border); }
-html.light .badge { color: #3d4761; }
-/* nền sáng dùng xanh/cam ĐẬM → chữ trên nút phải là trắng, không phải màu tối */
-html.light .btn-green { color: #fff; }
 html.light .choice.correct { background: rgba(10,107,61,.12); }
 html.light .choice.wrong { background: rgba(173,35,56,.12); }
 html.light .match-item.selected { background: rgba(37,99,235,.13); }
@@ -104,31 +161,39 @@ html.light .match-item.selected { background: rgba(37,99,235,.13); }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font-family: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
-  min-height: 100vh;
+  font-family: var(--font-chu); font-size: 16px;   /* chữ thân ≥ 16px trên điện thoại */
+  min-height: 100vh; min-height: 100dvh;
   -webkit-font-smoothing: antialiased;   /* chữ mảnh và mượt hơn trên màn Retina */
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.55;
+  caret-color: var(--accent);
 }
-a { color: var(--accent); text-decoration: none; transition: color var(--t-fast); }
-a:hover { color: var(--accent2); }
-/* Tiêu đề: chữ đậm hơn và bó sát hơn để tạo phân cấp rõ ràng */
-h1, h2, h3 { margin: 0 0 var(--s-3); font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
-h1 { font-size: 1.6rem; font-weight: 800; }
-h2 { font-size: 1.22rem; }
-h3 { font-size: 1.05rem; }
+/* Phần trình duyệt tự vẽ cũng phải mang màu của web: bôi đen chữ = khối vàng */
+::selection { background: var(--sun); color: var(--on-sun); }
+a { color: var(--accent); text-decoration: none; text-underline-offset: .2em; transition: color var(--t-fast); }
+a:hover { color: var(--accent2); text-decoration: underline; }
+/* Tiêu đề: Baloo 2 tròn mập — nét Pop sticker */
+h1, h2, h3 {
+  margin: 0 0 var(--s-3); font-family: var(--font-tieu-de); font-weight: 700;
+  line-height: 1.2; letter-spacing: -.01em; text-wrap: balance;
+}
+h1 { font-size: 1.75rem; font-weight: 800; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.12rem; }
 .muted { color: var(--muted); font-size: .89rem; }
 .container { max-width: 1440px; margin: 0 auto; padding: var(--s-5) var(--s-5) var(--s-7); }
+td, .membar span { font-variant-numeric: tabular-nums; }
 
 /* Thanh cuộn mảnh, hợp tông — thanh mặc định của Windows rất thô */
-* { scrollbar-width: thin; scrollbar-color: var(--card2) transparent; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
 *::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { background: var(--card2); border-radius: var(--r-full); border: 2px solid transparent; background-clip: content-box; }
-*::-webkit-scrollbar-thumb:hover { background: var(--border); background-clip: content-box; }
+*::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 45%, transparent); border-radius: var(--r-full); border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: content-box; }
 
-/* Viền sáng khi dùng phím Tab — cần cho người không dùng chuột */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+/* VÒNG TIÊU ĐIỂM khi dùng phím Tab — dày 3px, cách 3px ngoài viền mực nên
+   thấy rõ trên nút sticker ở CẢ HAI chế độ (accent đạt ≥ 4.5:1 với nền). */
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: var(--r-sm); }
 .narrow { max-width: 460px; }
 .container.narrow { max-width: 460px; }
 
@@ -229,11 +294,11 @@ h3 { font-size: 1.05rem; }
 /* mục đang mở trong menu con cũng phải sáng lên */
 .nav-sub a.active { background: var(--accent-btn); color: var(--on-fill); }
 
-/* thẻ — nổi bằng ĐỔ BÓNG chứ không bằng viền đậm, trông nhẹ và hiện đại hơn */
+/* THẺ — sticker: viền mực dày + bóng đặc lệch, bo to */
 .card {
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: var(--card); border: var(--vien); border-radius: var(--r-lg);
   padding: var(--s-5); margin-bottom: var(--s-4);
-  box-shadow: var(--sh-1);
+  box-shadow: var(--sticker-1);
 }
 .grid { display: grid; gap: 18px; }
 .grid.cols2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
@@ -261,59 +326,83 @@ h3 { font-size: 1.05rem; }
 .assign-row a { white-space: nowrap; font-size: .84rem; }
 .stat { text-align: center; padding: 18px 10px; }
 
-/* NÚT — có phản hồi rõ khi rê chuột và khi bấm, tạo cảm giác "chạm được" */
+/* NÚT — khối sticker. Nhấn thì khối "lún" vào bóng: dịch 2px xuống phải, bóng
+   ngắn còn 1px. Chỉ transform + box-shadow đổi, KHÔNG đổi kích thước hay lề, nên
+   nhấn nút không làm nhảy bố cục xung quanh. */
 button, .btn {
-  background: var(--accent-btn); color: var(--on-fill); border: none; border-radius: var(--r-md);
-  padding: 10px 18px; font-size: .92rem; font-weight: 600; cursor: pointer;
+  --ic-net: var(--ic-700);
+  background: var(--accent-btn); color: var(--on-blue);
+  border: var(--vien); border-radius: var(--r-md);
+  padding: 9px 18px; font-size: .95rem; font-weight: 700; cursor: pointer;
   margin: var(--s-1) var(--s-2) var(--s-1) 0;
   font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  line-height: 1.4; box-shadow: var(--sh-1);
+  line-height: 1.4; box-shadow: var(--sticker-1);
   transition: transform var(--t-fast), box-shadow var(--t-fast), filter var(--t-fast), background var(--t-fast);
 }
-button:hover, .btn:hover { filter: brightness(1.08); box-shadow: var(--sh-2); transform: translateY(-1px); }
-button:active, .btn:active { transform: translateY(0); box-shadow: var(--sh-1); filter: brightness(.96); }
-button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; transform: none; filter: none; }
-.btn-ghost {
-  background: transparent; color: var(--text); border: 1px solid var(--border); box-shadow: none;
+button:hover, .btn:hover { filter: brightness(1.06); }
+button:active, .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+button:disabled, button:disabled:active {
+  opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; filter: none;
 }
-.btn-ghost:hover { background: var(--card2); border-color: var(--muted); box-shadow: var(--sh-1); }
-.btn-green { background: var(--green); color: #04231a; }
-.btn-red { background: var(--red); color: #2b0a0a; }
-.btn-sm { padding: 6px 12px; font-size: .84rem; border-radius: var(--r-sm); }
+.btn-ghost { background: var(--card); color: var(--text); }
+.btn-ghost:hover { background: var(--card2); filter: none; }
+.btn-green { background: var(--mint); color: var(--on-mint); }
+.btn-red { background: var(--coral); color: var(--on-coral); }
+.btn-sm { padding: 5px 12px; font-size: .86rem; border-radius: var(--r-sm); border-width: 2px; }
 .btn-icon {
-  padding: 7px 10px; font-size: .95rem; background: transparent;
-  border: 1px solid var(--border); color: var(--text); box-shadow: none;
+  padding: 6px 10px; font-size: .95rem; background: var(--card);
+  color: var(--text); border-width: 2px;
 }
-.btn-icon:hover { background: var(--card2); box-shadow: none; }
+.btn-icon:hover { background: var(--card2); filter: none; }
 
-/* Ô NHẬP — viền sáng lên khi đang gõ, có quầng nhẹ để biết đang ở đâu */
-input, select, textarea {
-  width: 100%; background: var(--bg2); color: var(--text); border: 1px solid var(--border);
-  border-radius: var(--r-md); padding: 10px 13px; font-size: .93rem; font-family: inherit;
-  margin: var(--s-1) 0 var(--s-3);
-  transition: border-color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
+/* BIỂU TƯỢNG SVG (icon() trong common.js) — cao theo cỡ chữ, nét theo độ đậm
+   chữ của vùng chứa: vùng chứa đặt --ic-net (nút/badge/tab đã đặt sẵn), không
+   đặt thì lấy nét 500. */
+.ic {
+  width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none;
+  stroke-width: var(--ic-net, var(--ic-500));
 }
-input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+.topbar nav a, .nav-cha { --ic-net: var(--ic-700); }
+/* ĐỔI BIỂU TƯỢNG có blur: .ic-doi chứa hai .ic chồng lên nhau, cái mang .tat
+   mờ đi + nhoè 4px + thu nhỏ; giảm chuyển động thì đổi tức thì (khối
+   prefers-reduced-motion phía dưới tắt transition). */
+.ic-doi { display: inline-grid; vertical-align: -0.2em; }
+.ic-doi > .ic {
+  grid-area: 1 / 1; vertical-align: 0;
+  transition: opacity .18s var(--ease), filter .18s var(--ease), transform .18s var(--ease);
+}
+.ic-doi > .ic.tat { opacity: 0; filter: blur(4px); transform: scale(.8); }
+
+/* Ô NHẬP — viền mực dày; đang gõ thì nổi lên thành sticker (thêm bóng đặc) */
+input, select, textarea {
+  width: 100%; background: var(--bg2); color: var(--text); border: var(--vien);
+  border-radius: var(--r-md); padding: 10px 13px; font-size: 1rem; font-family: inherit;
+  margin: var(--s-1) 0 var(--s-3);
+  transition: box-shadow var(--t-fast), background var(--t-fast);
+}
 input:focus, select:focus, textarea:focus {
-  outline: none; border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--ring);
+  outline: none; box-shadow: var(--sticker-1);
   background: var(--card);
 }
-input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
+/* ô nhập không có vòng tiêu điểm riêng: bóng sticker ở trên đã là dấu hiệu,
+   nhưng bàn phím vẫn cần thấy rõ → giữ outline khi tới bằng phím Tab */
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 textarea { min-height: 110px; resize: vertical; line-height: 1.6; }
 label { font-size: .88rem; color: var(--muted); }
-/* ô tick tùy biến — to, bo góc, có màu nhấn, canh giữa dòng */
+/* ô tick tùy biến — to, bo góc, viền mực, tick vàng-trên-xanh */
 input[type="checkbox"] {
   appearance: none; -webkit-appearance: none;
-  width: 20px; height: 20px; flex: 0 0 20px; margin: 0 4px 0 0; padding: 0;
-  border: 2px solid var(--border); border-radius: 6px; background: var(--bg2);
-  cursor: pointer; position: relative; vertical-align: middle; transition: all .15s;
+  width: 22px; height: 22px; flex: 0 0 22px; margin: 0 4px 0 0; padding: 0;
+  border: 2px solid var(--ink); border-radius: 6px; background: var(--card);
+  cursor: pointer; position: relative; vertical-align: middle; box-shadow: none;
+  transition: background var(--t-fast);
 }
-input[type="checkbox"]:hover { border-color: var(--accent); }
-input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:focus { box-shadow: none; }
+input[type="checkbox"]:checked { background: var(--blue); }
 input[type="checkbox"]:checked::after {
-  content: "✓"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 13px; font-weight: 900;
+  content: ""; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px;
+  border: solid var(--on-blue); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
 }
 
 /* BẢNG — tiêu đề cột dính khi cuộn, hàng sáng lên khi rê chuột */
@@ -331,44 +420,37 @@ tbody tr:hover td { background: var(--bg2); }
 tbody tr:last-child td { border-bottom: none; }
 .tablewrap { overflow-x: auto; border-radius: var(--r-md); border: 1px solid var(--border); }
 
-/* HUY HIỆU — viên thuốc nhỏ, có NỀN TÔ theo loại để nhận ra bằng màu */
+/* HUY HIỆU — viên thuốc viền mực 2px, KHÔNG bóng (nhỏ và dày đặc).
+   Nền nhạt pha từ màu trạng thái + chữ màu trạng thái: các cặp đã đạt 4.5:1
+   trên --card ở cả hai chế độ (phép thử "pop: mọi cặp chữ/nền"). */
 .badge {
+  --ic-net: var(--ic-600);
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 10px; border-radius: var(--r-full); font-size: .76rem; font-weight: 600;
-  background: var(--card2); border: 1px solid var(--border); color: var(--muted);
+  padding: 2px 10px; border-radius: var(--r-full); font-size: .78rem; font-weight: 600;
+  background: var(--card); border: 2px solid var(--ink); color: var(--text);
   margin: 2px 4px 2px 0; white-space: nowrap; line-height: 1.5;
 }
-.badge.green  { color: var(--green);  border-color: rgba(52,211,153,.4);  background: rgba(52,211,153,.12); }
-.badge.red    { color: var(--red);    border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.12); }
-.badge.orange { color: var(--orange); border-color: rgba(251,191,36,.4);  background: rgba(251,191,36,.12); }
-.badge.blue   { color: var(--accent); border-color: rgba(91,140,255,.4);  background: rgba(91,140,255,.12); }
-/* nền sáng: tô đậm hơn + viền rõ hơn để tương phản tốt khi chiếu máy chiếu */
-html.light .badge        { background: #dfe6f2; border-color: #93a2be; color: #262f45; }
-html.light .badge.green  { background: #d3efdf; border-color: #2f8a5f; color: var(--green); }
-html.light .badge.red    { background: #fadde2; border-color: #b8485c; color: var(--red); }
-html.light .badge.orange { background: #fbecd2; border-color: #b0842b; color: var(--orange); }
-html.light .badge.blue   { background: #d9e4fa; border-color: #4f6fc4; color: var(--accent); }
+.badge.green  { color: var(--green);  background: color-mix(in srgb, var(--mint) 16%, var(--card)); }
+.badge.red    { color: var(--red);    background: color-mix(in srgb, var(--coral) 16%, var(--card)); }
+.badge.orange { color: var(--orange); background: color-mix(in srgb, var(--amber) 16%, var(--card)); }
+.badge.blue   { color: var(--accent); background: color-mix(in srgb, var(--blue) 14%, var(--card)); }
 
-/* thanh % mức độ nhớ */
+/* thanh % mức độ nhớ — rãnh viền mực, phần tô màu khối */
 .membar {
-  position: relative; background: var(--bg2); border: 1px solid var(--border);
+  position: relative; background: var(--bg2); border: var(--vien);
   border-radius: var(--r-full); height: 20px; min-width: 120px; overflow: hidden;
 }
 .membar-fill { height: 100%; border-radius: var(--r-full); transition: width .3s; }
-.membar-fill.low { background: var(--red); }
-.membar-fill.mid { background: var(--orange); }
-.membar-fill.good { background: var(--accent); }
-.membar-fill.done { background: var(--green); }
-/* Chữ % đè lên CẢ phần đã tô lẫn phần trống của thanh → dùng quầng sáng
-   ngược màu để luôn đọc được ở mọi mức %, trên cả nền tối lẫn nền sáng. */
+.membar-fill.low { background: var(--coral); }
+.membar-fill.mid { background: var(--sun); }
+.membar-fill.good { background: var(--blue); }
+.membar-fill.done { background: var(--mint); }
+/* Chữ % đè lên CẢ phần đã tô lẫn phần trống của thanh → dùng quầng ngược màu
+   để luôn đọc được ở mọi mức %, trên cả nền tối lẫn nền sáng. */
 .membar span {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: .72rem; font-weight: 800; color: #fff;
-  text-shadow: 0 0 3px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.9);
-}
-html.light .membar span {
-  color: #131b30;
-  text-shadow: 0 0 3px rgba(255,255,255,.98), 0 0 3px rgba(255,255,255,.98), 0 0 5px rgba(255,255,255,.9);
+  font-size: .72rem; font-weight: 800; color: var(--text);
+  text-shadow: 0 0 3px var(--bg2), 0 0 3px var(--bg2), 0 0 2px var(--bg2);
 }
 
 /* flashcard */
@@ -388,7 +470,7 @@ html.light .membar span {
 .flashcard:hover { transform: translateY(-2px); box-shadow: var(--sh-3); }
 .flashcard:active { transform: translateY(0) scale(.995); }
 /* mặt sau tô nhạt màu nhấn để biết đã lật */
-.flashcard.back-side { background: linear-gradient(160deg, rgba(91,140,255,.1), var(--card)); }
+.flashcard.back-side { background: linear-gradient(160deg, rgba(91,140,255,.1), var(--card)); background: linear-gradient(160deg in oklch, rgba(91,140,255,.1), var(--card)); }
 .flashcard .term { font-size: 2.4rem; font-weight: 800; letter-spacing: -.02em; }
 .flashcard .phonetic { color: var(--muted); margin-top: 8px; font-size: 1.05rem; }
 .flashcard .sense { margin: 10px 0; }
@@ -520,7 +602,7 @@ html.light .membar span {
 .listen-card { text-align: center; padding: 30px 20px; }
 .listen-btn {
   width: 96px; height: 96px; border-radius: 50%; font-size: 2.4rem; margin: 0 0 12px;
-  background: linear-gradient(140deg, var(--accent), var(--accent2)); color: #fff; border: none;
+  background: linear-gradient(140deg, var(--accent), var(--accent2)); background: linear-gradient(140deg in oklch, var(--accent), var(--accent2)); color: #fff; border: none;
   box-shadow: 0 6px 22px rgba(91,140,255,.32);
 }
 .listen-btn:hover:not(:disabled) { transform: scale(1.06); filter: brightness(1.08); }
@@ -556,52 +638,60 @@ html.light .type-box input.bad { background: rgba(160,21,40,.12); }
 .match-item.matched { opacity: .35; pointer-events: none; border-color: var(--green); }
 .match-item.shake { border-color: var(--red); }
 
-/* HỘP THOẠI — nền sau mờ đi, hộp trượt lên nhẹ khi mở */
+/* HỘP THOẠI — lớp nổi bậc 3 (--noi), viền mực + bóng đặc lớn */
 .modal-back {
-  position: fixed; inset: 0; background: rgba(5,8,15,.65); display: flex;
+  position: fixed; inset: 0; background: rgb(19 16 23 / .6); display: flex;
   align-items: center; justify-content: center; z-index: 100; padding: var(--s-4);
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   animation: modalFade .16s var(--ease);
 }
 .modal {
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
-  padding: var(--s-5); max-width: 640px; width: 100%; max-height: 88vh; overflow-y: auto;
-  box-shadow: var(--sh-3);
+  background: var(--noi); border: var(--vien); border-radius: var(--r-lg);
+  padding: var(--s-5); max-width: 640px; width: 100%; max-height: 88vh; max-height: 88dvh; overflow-y: auto;
+  box-shadow: var(--sticker-2);
   animation: modalUp .2s var(--ease);
 }
 .modal > h3:first-child { margin-top: 0; }
 @keyframes modalFade { from { opacity: 0 } to { opacity: 1 } }
-@keyframes modalUp { from { opacity: 0; transform: translateY(12px) scale(.985) } to { opacity: 1; transform: none } }
+@keyframes modalUp { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
 .hidden { display: none !important; }
 
-/* THÔNG BÁO NỔI */
+/* THÔNG BÁO NỔI — sticker nhỏ; báo lỗi thì thành khối san hô */
 #toast {
   position: fixed; bottom: var(--s-5); left: 50%; transform: translateX(-50%) translateY(80px);
-  background: var(--card); color: var(--text);
-  border: 1px solid var(--border); border-left: 3px solid var(--accent);
-  padding: var(--s-3) var(--s-5); border-radius: var(--r-md); font-size: .92rem; font-weight: 500;
+  background: var(--noi); color: var(--text); border: var(--vien);
+  padding: var(--s-3) var(--s-5); border-radius: var(--r-md); font-size: .95rem; font-weight: 600;
   opacity: 0; transition: opacity var(--t-base), transform var(--t-base);
-  z-index: 200; max-width: 90vw; box-shadow: var(--sh-3);
+  z-index: 200; max-width: 90vw; box-shadow: var(--sticker-1);
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-#toast.err { border-left-color: var(--red); }
+#toast.err { background: var(--coral); color: var(--on-coral); }
 
-/* BĂNG CẢNH BÁO BỀN VỮNG — nằm trên cùng, không tự biến mất như toast */
+/* BĂNG CẢNH BÁO BỀN VỮNG — khối vàng dính đầu trang, không tự biến mất như toast */
 #bang-canh-bao { position: sticky; top: 0; z-index: 190; }
 #bang-canh-bao .cb-item {
   display: flex; align-items: center; gap: var(--s-3);
-  background: var(--card); color: var(--text);
-  border-bottom: 1px solid var(--border); border-left: 4px solid var(--orange, #e08a3c);
-  padding: var(--s-3) var(--s-4); font-size: .88rem; line-height: 1.45;
+  background: var(--sun); color: var(--on-sun);
+  border-bottom: var(--vien);
+  padding: var(--s-3) var(--s-4); font-size: .9rem; font-weight: 500; line-height: 1.45;
 }
 /* chữ được phép xuống dòng, hai nút thì không co lại */
 #bang-canh-bao .cb-txt { flex: 1 1 auto; min-width: 0; }
 #bang-canh-bao .cb-btn, #bang-canh-bao .cb-x {
-  flex: 0 0 auto; background: var(--bg2); color: var(--text);
-  border: 1px solid var(--border); border-radius: var(--r-sm);
-  padding: 4px 10px; font-size: .82rem; cursor: pointer;
+  flex: 0 0 auto; margin: 0; background: var(--card); color: var(--text);
+  border: 2px solid var(--ink); border-radius: var(--r-sm); box-shadow: none;
+  padding: 4px 10px; font-size: .84rem; cursor: pointer;
 }
 #bang-canh-bao .cb-x { padding: 4px 8px; }
+
+/* GIẢM CHUYỂN ĐỘNG — máy yêu cầu thì tắt dịch chuyển và hiệu ứng; nút vẫn đổi
+   bóng khi nhấn để có phản hồi, chỉ không "lún" */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+  button:active, .btn:active { transform: none; }
+}
 
 /* THANH TIẾN TRÌNH — có ánh sáng chạy nhẹ để biết đang tiến triển */
 .progress-line {
@@ -609,7 +699,7 @@ html.light .type-box input.bad { background: rgba(160,21,40,.12); }
   margin-bottom: var(--s-4); overflow: hidden;
 }
 .progress-line div {
-  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); background: linear-gradient(90deg in oklch, var(--accent), var(--accent2));
   height: 100%; border-radius: var(--r-full);
   transition: width .45s var(--ease);
 }
@@ -617,7 +707,7 @@ html.light .type-box input.bad { background: rgba(160,21,40,.12); }
 /* ============ PANEL RÀ SOÁT TRÙNG LẶP (Quản trị) ============
    Hai khối: trùng CÙNG THƯ MỤC (đỏ, mở sẵn) và trùng khác thư mục (gập lại).
    Mỗi từ là một dòng bấm mở ra, bên trong liệt kê từng nơi kèm nút xoá riêng. */
-.dup-wrap { max-height: 60vh; overflow-y: auto; margin: 10px 0 14px; }
+.dup-wrap { max-height: 60vh; max-height: 60dvh; overflow-y: auto; margin: 10px 0 14px; }
 .dup-block { margin-bottom: 14px; }
 .dup-block.nghiem {
   border: 1px solid rgba(248,113,113,.35); border-radius: var(--r-md);
@@ -667,7 +757,7 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
 /* giao riêng cho em: dải màu tím + nền hơi nhấn */
 .set-card.sc-mine {
   border-left-color: var(--accent2);
-  background: linear-gradient(100deg, rgba(167,139,250,.09), transparent 60%), var(--card);
+  background: linear-gradient(100deg, rgba(167,139,250,.09), transparent 60%), var(--card); background: linear-gradient(100deg in oklch, rgba(167,139,250,.09), transparent 60%), var(--card);
 }
 .set-card.sc-late { border-color: var(--red); border-left-color: var(--red); }
 .set-card.sc-done { opacity: .58; }
@@ -691,7 +781,7 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
 .set-card .sc-acts button { margin: 0; }
 .set-card .sc-acts .btn-sm:first-child { flex: 1; }
 html.light .set-card.sc-mine {
-  background: linear-gradient(100deg, rgba(90,47,189,.09), transparent 60%), var(--card);
+  background: linear-gradient(100deg, rgba(90,47,189,.09), transparent 60%), var(--card); background: linear-gradient(100deg in oklch, rgba(90,47,189,.09), transparent 60%), var(--card);
 }
 
 /* ============ HÀNG TỪ VỰNG — LƯỚI 4 CỘT ============
@@ -880,7 +970,7 @@ html.light .set-card.sc-mine {
   to   { transform: rotateY(0deg);  opacity: 1; }
 }
 .flashcard.flip-anim { animation: fc-flip-in .28s ease-out; }
-.flashcard.back-side { background: linear-gradient(145deg, #232b4d, #1d2238); border-color: var(--accent); }
+.flashcard.back-side { background: linear-gradient(145deg, #232b4d, #1d2238); background: linear-gradient(145deg in oklch, #232b4d, #1d2238); border-color: var(--accent); }
 
 /* thống kê nhỏ trên trang chủ */
 
@@ -904,7 +994,7 @@ html.light .set-card.sc-mine {
    Trước đây chỉ tô sáng cả khối nên người dùng phải đoán vị trí. */
 .drop-line {
   height: 3px; margin: 2px 0; border-radius: var(--r-full);
-  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); background: linear-gradient(90deg in oklch, var(--accent), var(--accent2));
   box-shadow: 0 0 8px rgba(91,140,255,.6);
   position: relative; pointer-events: none;
 }
@@ -1015,7 +1105,7 @@ html.light .set-card.sc-mine {
 
 /* Chữ "VOCAB" tô màu nhấn để tên có điểm nhìn, không phẳng lì */
 .brand-accent {
-  background: linear-gradient(100deg, var(--accent), var(--accent2));
+  background: linear-gradient(100deg, var(--accent), var(--accent2)); background: linear-gradient(100deg in oklch, var(--accent), var(--accent2));
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: var(--accent);
   font-weight: 800;
@@ -1033,7 +1123,7 @@ html.light .set-card.sc-mine {
   font-size: 2.6rem; line-height: 1; margin-bottom: var(--s-3);
   display: inline-flex; align-items: center; justify-content: center;
   width: 76px; height: 76px; border-radius: var(--r-lg);
-  background: linear-gradient(140deg, rgba(91,140,255,.18), rgba(167,139,250,.12));
+  background: linear-gradient(140deg, rgba(91,140,255,.18), rgba(167,139,250,.12)); background: linear-gradient(140deg in oklch, rgba(91,140,255,.18), rgba(167,139,250,.12));
   border: 1px solid var(--border); box-shadow: var(--sh-2);
 }
 .login-hero h1 {
@@ -1088,7 +1178,7 @@ details.card > summary:hover { color: var(--accent); }
 }
 .bell-panel {
   position: absolute; top: 46px; right: 0; width: min(430px, calc(100vw - 32px));
-  max-height: min(560px, 74vh); overflow: auto; z-index: 80;
+  max-height: min(560px, 74vh); max-height: min(560px, 74dvh); overflow: auto; z-index: 80;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
   box-shadow: 0 18px 44px rgba(0,0,0,.5); padding: 0;
 }
@@ -1323,7 +1413,7 @@ details.card > summary:hover { color: var(--accent); }
 
 /* ---------- khung chờ (skeleton) — trang không bị trắng khi đang tải ---------- */
 .sk {
-  background: linear-gradient(100deg, var(--bg2) 30%, var(--card2) 50%, var(--bg2) 70%);
+  background: linear-gradient(100deg, var(--bg2) 30%, var(--card2) 50%, var(--bg2) 70%); background: linear-gradient(100deg in oklch, var(--bg2) 30%, var(--card2) 50%, var(--bg2) 70%);
   background-size: 240% 100%; border-radius: var(--r-md); border: 1px solid var(--border);
   animation: skShine 1.15s linear infinite;
 }
@@ -1495,8 +1585,8 @@ details.card > summary:hover { color: var(--accent); }
 .mode-card:hover { border-color: var(--accent); transform: translateY(-4px);
   box-shadow: var(--sh-3); filter: none; }
 .mode-card.primary { border-color: var(--accent);
-  background: linear-gradient(160deg, rgba(91,140,255,.13), var(--card)); }
-html.light .mode-card.primary { background: linear-gradient(160deg, rgba(37,99,235,.10), var(--card)); }
+  background: linear-gradient(160deg, rgba(91,140,255,.13), var(--card)); background: linear-gradient(160deg in oklch, rgba(91,140,255,.13), var(--card)); }
+html.light .mode-card.primary { background: linear-gradient(160deg, rgba(37,99,235,.10), var(--card)); background: linear-gradient(160deg in oklch, rgba(37,99,235,.10), var(--card)); }
 .mode-card.locked { opacity: .55; }
 .mode-card.locked:hover { transform: none; box-shadow: none; }
 
@@ -1516,7 +1606,7 @@ html.light .mode-card.primary { background: linear-gradient(160deg, rgba(37,99,2
 .cta-main {
   display: flex; align-items: center; gap: var(--s-3); width: 100%; text-align: left;
   padding: 18px 22px; margin: 0 0 18px; border-radius: var(--r-lg); border: none;
-  background: linear-gradient(120deg, var(--accent-btn), var(--accent2-btn)); color: #fff;
+  background: linear-gradient(120deg, var(--accent-btn), var(--accent2-btn)); background: linear-gradient(120deg in oklch, var(--accent-btn), var(--accent2-btn)); color: #fff;
   box-shadow: 0 4px 16px rgba(59,111,224,.35), var(--sh-2);
   transition: transform var(--t-base), box-shadow var(--t-base), filter var(--t-base);
 }
@@ -1527,9 +1617,9 @@ html.light .mode-card.primary { background: linear-gradient(160deg, rgba(37,99,2
 .cta-main .c-txt b { font-size: 1.12rem; }
 .cta-main .c-txt span { font-size: .86rem; opacity: .88; }
 .cta-main .c-go { font-size: 1.6rem; opacity: .8; flex: 0 0 auto; }
-.cta-main.od2 { background: linear-gradient(120deg, var(--red), #c2456a); box-shadow: 0 6px 20px rgba(248,113,113,.28); }
-.cta-main.od1 { background: linear-gradient(120deg, var(--orange), #e08a2e); color: #3a2200; box-shadow: 0 6px 20px rgba(251,191,36,.26); }
-.cta-main.done { background: linear-gradient(120deg, var(--green), #2aa86a); color: #06220f; box-shadow: 0 6px 20px rgba(52,211,153,.24); cursor: default; }
+.cta-main.od2 { background: linear-gradient(120deg, var(--red), #c2456a); background: linear-gradient(120deg in oklch, var(--red), #c2456a); box-shadow: 0 6px 20px rgba(248,113,113,.28); }
+.cta-main.od1 { background: linear-gradient(120deg, var(--orange), #e08a2e); background: linear-gradient(120deg in oklch, var(--orange), #e08a2e); color: #3a2200; box-shadow: 0 6px 20px rgba(251,191,36,.26); }
+.cta-main.done { background: linear-gradient(120deg, var(--green), #2aa86a); background: linear-gradient(120deg in oklch, var(--green), #2aa86a); color: #06220f; box-shadow: 0 6px 20px rgba(52,211,153,.24); cursor: default; }
 .cta-main.done:hover { transform: none; }
 html.light .cta-main.od1 { color: #fff; }
 html.light .cta-main.done { color: #fff; }
@@ -1812,7 +1902,7 @@ html.light .cta-main.done { color: #fff; }
   position: fixed; inset: 0; z-index: 200;
   background: rgba(0,0,0,.42);
   display: flex; justify-content: center; align-items: flex-start;
-  padding-top: 12vh;
+  padding-top: 12vh; padding-top: 12dvh;
   animation: blIn .14s var(--ease);
 }
 @keyframes blIn { from { opacity: 0 } to { opacity: 1 } }
@@ -1821,7 +1911,7 @@ html.light .cta-main.done { color: #fff; }
   background: var(--bg2); border: 1px solid var(--border);
   border-radius: var(--r-lg); box-shadow: var(--sh-3);
   overflow: hidden; display: flex; flex-direction: column;
-  max-height: 70vh;
+  max-height: 70vh; max-height: 70dvh;
 }
 .bl-o {
   width: 100%; margin: 0; padding: var(--s-4);
@@ -1938,7 +2028,7 @@ html.light .cta-main.done { color: #fff; }
 }
 
 /* ============ PANEL GIAO THÊM TỪ ============ */
-.gt-ds { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border);
+.gt-ds { max-height: 46vh; max-height: 46dvh; overflow-y: auto; border: 1px solid var(--border);
   border-radius: var(--r-md); padding: var(--s-2); background: var(--bg2); }
 .gt-dong {
   display: grid; grid-template-columns: 18px minmax(90px, 1fr) minmax(0, 1.5fr) 140px 62px;
@@ -2096,7 +2186,7 @@ html.light .cta-main.done { color: #fff; }
    học sinh (nút lớn, 3 mục) chứ không theo kiểu bảng số liệu — PG mở ra là đối
    chiếu được ngay với ảnh chụp màn hình em gửi. */
 .vnh-nut {
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  background: linear-gradient(135deg, var(--accent), var(--accent2)); background: linear-gradient(135deg in oklch, var(--accent), var(--accent2));
   color: #fff; border-radius: var(--r-md); padding: 16px 18px; text-align: center;
 }
 .vnh-nut.vnh-xong { background: var(--bg2); color: var(--text); border: 1px solid var(--border); }

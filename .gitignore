@@ -23,3 +23,6 @@ desktop.ini
 
 # Bản phác thiết kế tạm (visual companion)
 .superpowers/
+
+# Ảnh chụp màn hình (node kiem-thu/chup-man-hinh.js)
+kiem-thu/anh-chup/

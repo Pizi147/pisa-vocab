@@ -9130,10 +9130,13 @@ HARD.unref && HARD.unref();
     // phân biệt được hai chuyện hoàn toàn khác nhau: TRỄ HẠN NỘP vs BỎ QUÊN ÔN.
     const han = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 20, deadline: "2026-01-01", dlOver: true, dlLate: 1 })`);
     const bq  = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 5, od: 19, odMax: 3 })`);
-    const ico = h => (h.match(/>([^\w\s<][^\s<]*)/) || [])[1] || "";
-    if (ico(han) === ico(bq)) return `hai badge vẫn cùng icon (${ico(han)})`;
-    if (!/🗓️/.test(han)) return "badge trễ hạn nộp không dùng icon lịch 🗓️";
-    if (!/💤/.test(bq)) return "badge bỏ quên ôn không dùng icon 💤";
+    // Pop sticker 11/2026: emoji 🗓️/💤 đổi thành biểu tượng SVG icon("calendar") /
+    // icon("sleep") (bỏ emoji làm biểu tượng). Luật giữ nguyên: hai badge KHÁC icon,
+    // trễ hạn = lịch, bỏ quên = ngủ. Chỉ đổi cách nhận ra icon: so khối <svg>.
+    const ico = h => (h.match(/<svg[\s\S]*?<\/svg>/) || [])[0] || "";
+    if (!ico(han) || ico(han) === ico(bq)) return "hai badge vẫn cùng icon (hoặc thiếu icon)";
+    if (!han.includes(S.win.icon("calendar"))) return "badge trễ hạn nộp không dùng icon lịch (calendar)";
+    if (!bq.includes(S.win.icon("sleep"))) return "badge bỏ quên ôn không dùng icon ngủ (sleep)";
     // và chữ phải khác nhau NGAY TỪ ĐẦU, không phải giữa câu
     const chu = h => (h.replace(/<[^>]+>/g, "").trim().split(/\s+/).slice(1, 3).join(" "));
     if (chu(han) === chu(bq)) return "hai badge mở đầu bằng cùng một cụm chữ";
@@ -16802,6 +16805,81 @@ HARD.unref && HARD.unref();
 
     don();
   }
+
+  // ===== GIAO DIỆN POP STICKER =====
+  // Phép thử của kế hoạch docs/superpowers/plans/2026-11-17-giao-dien-pop-sticker.md
+  check("pop: chế độ màu — đã lưu thì theo lưu, chưa lưu thì theo máy", () => {
+    const f = S.win.chonCheDoMau;
+    if (typeof f !== "function") return "thiếu chonCheDoMau";
+    const ca = [[null,true,"dark"],[null,false,"light"],["light",true,"light"],["dark",false,"dark"]];
+    const sai = ca.filter(([l,m,k]) => f(l,m) !== k);
+    return sai.length ? "sai: " + JSON.stringify(sai) : true;
+  });
+
+  // Đọc token màu từ hai khối :root (tối) và html.light (sáng). Mỗi token viết
+  // dòng HEX trước rồi mới tới dòng oklch() — phép thử đọc dòng ĐẦU (hex).
+  const popKhoi = sel => (S.css.match(new RegExp(sel.replace(/[.]/g, "\\.") + "\\s*\\{([^}]*)\\}")) || [])[1] || "";
+  const popGt = (k, ten) => ((k.match(new RegExp(ten + "\\s*:\\s*([^;]+);")) || [])[1] || "").trim().toUpperCase();
+  check("pop: token sáng/tối đúng giá trị spec", () => {
+    const toi = popKhoi(":root"), sang = popKhoi("html.light");
+    const can = [[toi,"--bg","#2A2631"],[toi,"--ink","#131017"],[toi,"--card","#353040"],[toi,"--text","#F4EDE0"],
+                 [sang,"--bg","#FFF6E5"],[sang,"--ink","#17130B"],[sang,"--card","#FFFFFF"]];
+    const sai = can.filter(([k,t,v]) => popGt(k,t) !== v).map(([,t,v]) => t + "≠" + v);
+    return sai.length ? sai.join(", ") : true;
+  });
+  check("pop: mọi cặp chữ/nền ≥ 4.5:1 ở cả hai chế độ", () => {
+    const toi = popKhoi(":root"), sang = popKhoi("html.light");
+    // html.light chỉ khai lại token khác bản tối; thiếu thì kế thừa :root. var(--x) thì lần theo.
+    const doc = (che, ten, sau = 0) => {
+      let v = (che === "sang" && popGt(sang, ten)) || popGt(toi, ten);
+      const m = v.match(/^VAR\((--[\w-]+)\)$/i);
+      if (m && sau < 5) return doc(che, m[1].toLowerCase(), sau + 1);
+      return /^#[0-9A-F]{6}$/.test(v) ? v : null;
+    };
+    const L = hex => {
+      const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map(x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","on-sun/sun","on-blue/blue",
+                 "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card"];
+    const loi = [];
+    for (const che of ["toi", "sang"]) for (const c of cap) {
+      const [a, b] = c.split("/").map(x => doc(che, "--" + x));
+      if (!a || !b) { loi.push(`${che} ${c}: thiếu hex`); continue; }
+      const r = ti(a, b);
+      if (r < 4.5) loi.push(`${che} ${c} ${r.toFixed(2)}`);
+    }
+    return loi.length ? loi.join("; ") : true;
+  });
+  check("pop: font Baloo 2 + Lexend, bỏ Be Vietnam Pro", () =>
+    /family=Baloo\+2/.test(S.css) && /family=Lexend/.test(S.css) && !/Be\+Vietnam\+Pro/.test(S.css) ? true : "font chưa đổi");
+  check("pop: luật UI chung trong CSS", () => {
+    const css = S.css, loi = [];
+    // mỗi dòng có vh phải có dòng dvh đi kèm trong cùng khối
+    const vh = (css.match(/[^d]\b\d+vh\b/g) || []).length, dvh = (css.match(/\d+dvh\b/g) || []).length;
+    if (dvh < vh) loi.push(`vh ${vh} chỗ, dvh ${dvh} chỗ`);
+    const grad = (css.match(/(linear|conic|radial)-gradient\(/g) || []).length, ok = (css.match(/gradient\([^)]*in oklch/g) || []).length;
+    if (ok * 2 < grad) loi.push(`gradient có in oklch: ${ok}/${grad}`);
+    if (!/--border:\s*rgb\([^)]*\/\s*0?\.\d+\)/.test(css)) loi.push("--border chưa là alpha");
+    if (!/oklch\(/.test(css)) loi.push("chưa có token oklch");
+    return loi.length ? loi.join("; ") : true;
+  });
+  check("pop: có vòng tiêu điểm và tắt chuyển động khi máy yêu cầu", () =>
+    /:focus-visible\s*\{[^}]*outline:\s*[23]px solid/.test(S.css) && /prefers-reduced-motion:\s*reduce/.test(S.css) ? true : "thiếu");
+  check("pop: icon() trả svg ẩn với trình đọc màn hình", () => {
+    const h = S.win.icon("home");
+    return /^<svg[^>]*class="ic[^"]*"[^>]*aria-hidden="true"/.test(h) && S.win.icon("khong-co") === "" ? true : h.slice(0, 80);
+  });
+  check("pop: icon() không ghi cứng stroke-width", () => !/stroke-width/.test(S.win.icon("home")) || "còn stroke-width cứng");
+  check("pop: nhãn dùng chung không còn emoji làm biểu tượng", () => {
+    const src = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const m = src.match(/function (overdueBadge|setSummaryBadge|setBlockerBadge)\([\s\S]*?\n\}/g) || [];
+    // bỏ dòng chú thích: dấu ⚠️ đánh dấu LUẬT trong chú thích phải giữ (không phải biểu tượng giao diện)
+    const bad = m.filter(f => /\p{Extended_Pictographic}/u.test(f.replace(/^\s*\/\/.*$/gm, "")));
+    return m.length === 3 && !bad.length ? true : "còn emoji trong " + bad.map(f => f.slice(9, 30)).join(", ");
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
