@@ -2935,3 +2935,33 @@ html.light .cta-main.done { color: #fff; }
   .home-phai .section-title { margin-top: 0; }
   .dau-trang-chu #home-greet { font-size: 2.2rem; }
 }
+
+/* ============================================================
+   MÀN LÀM BÀI + FLASHCARD — POP STICKER (Phase 4, 11/2026)
+   ============================================================
+   Hàng đầu dùng chung .bai-dau: nút ✕ tròn · thanh tiến độ dày 14px · "i/N".
+   Đường dẫn #crumb ẩn trong bài (spec §5: chỉ còn ✕ + thanh + số câu) — setCrumb
+   vẫn chạy như cũ, chỉ không hiện. */
+body.dang-lam-bai #crumb { display: none; }
+.bai-dau { display: flex; align-items: center; gap: var(--s-3); }
+.bai-dau .nut-thoat {
+  flex: 0 0 auto; width: 46px; height: 46px; padding: 0; margin: 0;
+  border-radius: var(--r-full); display: grid; place-items: center;
+}
+.bai-dau .nut-thoat .ic { width: 22px; height: 22px; }
+/* "html" đứng đầu để thắng html.light .progress-line (viền mảnh 1px) */
+html .bai-dau .progress-line {
+  flex: 1 1 auto; height: 14px; margin: 0;
+  background: var(--bg2); border: 2.5px solid var(--ink);
+}
+.bai-dau .progress-line div { background: var(--blue); border-radius: 0; }
+.bai-dem {
+  flex: 0 0 auto; min-width: 3ch; text-align: right;
+  font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.1rem;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.bai-nhan {
+  margin: var(--s-3) 0 var(--s-3); font-size: .78rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.bai-nhan:empty { display: none; }

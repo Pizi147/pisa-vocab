@@ -9,6 +9,7 @@
 //
 // Ảnh: <may>-<che-do>-<man>.png, may ∈ {m390, d1366}, che-do ∈ {sang, toi}.
 // Thêm màn: thêm một dòng vào MAN = [ten, trang, jsSauKhiNap].
+// Chỉ chụp vài màn: CHI="lam-bai,flashcard" (khớp đầu tên màn).
 // Dữ liệu giả dựng theo đúng hình dạng bảng DB ở đầu kiem-thu.js
 // (vocab_sets.title, word_senses.part_of_speech/definition, srs_states.stage…).
 const fs = require("fs"), path = require("path"), http = require("http");
@@ -25,8 +26,21 @@ const MAN = [
   ["chon-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcardPicker())"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
+  // Màn làm bài: Supabase giả không giữ dòng ghi nên không mở phiên thật được —
+  // dựng curSession sẵn rồi gọi đúng hàm vẽ (xem PHIEN bên dưới).
+  ["lam-bai-sai", "hoc-sinh.html", "phienGia('chon').then(it => answer(it, 2))"],
+  ["lam-bai-dung", "hoc-sinh.html", "phienGia('chon').then(it => answer(it, 0))"],
+  ["lam-bai-go", "hoc-sinh.html", "phienGia('go')"],
+  ["lam-bai-go-sai", "hoc-sinh.html", "phienGia('go').then(it => answerTyped(it, 'habbitat'))"],
+  ["lam-bai-nghe", "hoc-sinh.html", "phienGia('nghe')"],
+  ["lam-bai-noi", "hoc-sinh.html", "phienGia('noi').then(() => document.querySelector('#m-left .match-item').click())"],
+  ["ket-qua", "hoc-sinh.html", "phienGia('chon').then(() => { curSession.current_index = 9; return renderDone(); })"],
+  ["flashcard-truoc", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning'))"],
+  ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
   ["quan-tri", "admin.html", null]
 ];
+const CHI = (process.env.CHI || "").split(",").filter(Boolean);
+const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
 const MAY = [["m390", 390, 844, true], ["d1366", 1366, 860, false]];
 const CHE_DO = [["sang", "light"], ["toi", "dark"]];
 
@@ -123,6 +137,31 @@ function tu(t) {
   };
   return q;
 }
+// Dựng một phiên làm bài giả rồi vẽ câu đầu bằng hàm thật. renderQuestion bị
+// chặn sau lần vẽ đầu để ảnh chụp giữ đúng trạng thái vừa trả lời (đúng chuyển
+// câu sau 0,7s, sai sau 5s).
+window.phienGia = async loai => {
+  await openSet("set1");
+  // bài trong bộ: gói bộ chỉ có .words; phản hồi sai tra nghĩa ở .all (như bài ôn)
+  const w = curBundle.all = curBundle.all || curBundle.words, tu = t => w.find(x => x.term === t);
+  const h = tu("habitat");
+  const item = {
+    chon: { kind: "meaning_mc", word_id: h.id, term: "habitat", prompt: "habitat (noun)", question_id: null,
+            options: ["môi trường sống", "hạn hán", "khí thải", "sự ô nhiễm"], correct: 0 },
+    go: { kind: "cloze_type", word_id: h.id, term: "habitat", question_id: null, answer: "habitat",
+          prompt: "Pandas are losing their natural ______ because of farming.", hint: 7, first: "h" },
+    nghe: { kind: "listen_type", word_id: h.id, term: "habitat", answer: "habitat", say: "habitat",
+            meaning: "môi trường sống", phonetic: "/habitat/", hint: 7, first: "h" },
+    noi: { kind: "matching_meaning", group: ["habitat", "drought", "emission", "conserve"].map((t, i) => {
+            const x = tu(t); return { word_id: x.id, sense_id: x.word_senses[0].id, term: t, right: x.word_senses[0].definition }; }) }
+  }[loai];
+  const mode = { chon: "meaning_mc", go: "cloze_type", nghe: "listen_type", noi: "matching_meaning" }[loai];
+  curSession = { id: "ss-anh", question_order: Array(12).fill(item), current_index: 3, mode, kind: "exercise", round_no: 1 };
+  switchView("session");
+  renderQuestion();
+  const goc = renderQuestion; renderQuestion = () => {}; window._renderQuestionGoc = goc;
+  return item;
+};
 window.APP_CONFIG = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "x" };
 // rpc trả "chưa có hàm" = đường lui (đọc bảng trực tiếp), như kiem-thu-mobile.js
 window.supabase = { createClient: () => ({ from: tu,
@@ -155,7 +194,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
   fs.mkdirSync(OUT, { recursive: true });
   let loi = 0;
-  for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN) {
+  for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN_CHUP) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1,
       isMobile: dt, hasTouch: dt, colorScheme: theme });
     await ctx.addInitScript(GIA(theme));
@@ -172,5 +211,5 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     await ctx.close();
   }
   await browser.close(); server.close();
-  console.log(`Đã chụp ${MAY.length * CHE_DO.length * MAN.length} ảnh vào ${OUT}` + (loi ? ` · ${loi} màn có lỗi JS` : ""));
+  console.log(`Đã chụp ${MAY.length * CHE_DO.length * MAN_CHUP.length} ảnh vào ${OUT}` + (loi ? ` · ${loi} màn có lỗi JS` : ""));
 })();

@@ -209,10 +209,16 @@
     </div>
 
     <!-- ============ PHIÊN BÀI TẬP ============ -->
+    <!-- Pop sticker 11/2026: hàng đầu chỉ còn ✕ · thanh tiến độ dày · "i/N" (spec §5).
+         Chữ "tiến độ được lưu" chuyển vào title/aria-label + lời báo của confirmExit. -->
     <div id="view-session" class="hidden">
-      <button class="btn-ghost btn-sm" onclick="confirmExit()">✕ Thoát (tiến độ được lưu)</button>
-      <p class="muted" id="session-label" style="margin:10px 0 6px"></p>
-      <div class="progress-line"><div id="session-bar" style="width:0%"></div></div>
+      <div class="bai-dau">
+        <button class="btn-ghost nut-thoat" onclick="confirmExit()" aria-label="Thoát — tiến độ được lưu"
+          title="Thoát — tiến độ được lưu"><span data-ic="x"></span></button>
+        <div class="progress-line"><div id="session-bar" style="width:0%"></div></div>
+        <span class="bai-dem" id="bai-dem"></span>
+      </div>
+      <p class="bai-nhan" id="session-label"></p>
       <div id="session-area"></div>
     </div>
   </div>
@@ -2959,13 +2965,15 @@
       if (i >= items.length) return renderDone();
       const item = items[i];
       const isReview = curSession.kind === "daily_review";
-      const REVIEW_LABEL = { today: "🔥 Ôn tập hôm nay", od1: "🟠 Ôn tập quá hạn 1 ngày", od2: "🔴 Ôn tập quá hạn 2 ngày" };
-      const def = isReview ? { label: REVIEW_LABEL[curSession.mode] || "🔥 Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
+      // Pop sticker 11/2026: nhãn là dòng chữ nhỏ in hoa dưới hàng đầu — không emoji
+      // (luật "không emoji làm nhãn"); số câu "i/N" đã nằm ở #bai-dem cạnh thanh.
+      const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
+      const def = isReview ? { label: REVIEW_LABEL[curSession.mode] || "Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
       const roundLabel = isReview
-        ? (curSession.round_no > 1 ? `làm lại lượt ${curSession.round_no}/${REVIEW_MAX_ROUNDS} — ` : "")
-        : (def.limited ? `lượt ${curSession.round_no}/3 — ` : `lượt ${curSession.round_no} — `);
-      document.getElementById("session-label").textContent =
-        `${def.label || ""} — ${roundLabel}câu ${i + 1}/${items.length}`;
+        ? (curSession.round_no > 1 ? ` · làm lại lượt ${curSession.round_no}/${REVIEW_MAX_ROUNDS}` : "")
+        : (def.limited ? ` · lượt ${curSession.round_no}/3` : ` · lượt ${curSession.round_no}`);
+      document.getElementById("session-label").textContent = `${def.label || ""}${roundLabel}`;
+      document.getElementById("bai-dem").textContent = `${i + 1}/${items.length}`;
       document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
       // ⚠️ CHỌN MÀN HÌNH THEO item.kind, KHÔNG theo dạng bài của cả phiên.
       // Bài Ôn tập trộn nhiều dạng trong CÙNG một phiên (từ bậc 2+ có "gõ từ theo

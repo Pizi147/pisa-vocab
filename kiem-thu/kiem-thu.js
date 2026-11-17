@@ -17080,6 +17080,35 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // --- Task 4.1: khung màn làm bài ---
+  // Dựng một câu trắc nghiệm qua đúng hàm vẽ thật (như phép thử "sai câu trắc nghiệm").
+  const popCauTN = (kind = "exercise", mode = "meaning_mc") => S.win.eval(`(function(){
+    switchView("session");
+    const mk = (id, term, def) => ({ id, term, phonetic:"/" + term + "/", word_senses:[
+      { id:"s"+id, part_of_speech:"n", definition:def, word_synonyms:[] }] });
+    curBundle = { all: [mk("pw1","habitat","môi trường sống"), mk("pw2","drought","hạn hán"),
+                       mk("pw3","emission","khí thải"), mk("pw4","pollution","sự ô nhiễm")] };
+    const item = { kind:"meaning_mc", word_id:"pw1", term:"habitat", question_id:"pq1", prompt:"habitat (n.)",
+                   options:["môi trường sống","hạn hán","khí thải","sự ô nhiễm"], correct:0 };
+    curSession = { id:"sess-pop", question_order:[item, item], current_index:0, mode:${JSON.stringify(mode)},
+                   kind:${JSON.stringify(kind)}, round_no:1 };
+    renderQuestion();
+    return item;
+  })()`);
+  check("pop: màn làm bài — nút thoát tròn gọi confirmExit, đếm câu i/N", () => {
+    popCauTN();
+    const d = S.win.document, vs = d.getElementById("view-session");
+    const dau = vs.querySelector(".bai-dau"), x = dau && dau.querySelector(".nut-thoat");
+    if (!x || !/^confirmExit\(\)$/.test(x.getAttribute("onclick") || "")) return "thiếu .bai-dau .nut-thoat gọi confirmExit()";
+    if (!/Thoát/.test(x.getAttribute("aria-label") || "") || !x.querySelector("svg")) return "nút thoát thiếu aria-label / biểu tượng";
+    if (!dau.contains(d.getElementById("session-bar"))) return "thanh tiến độ không nằm ở hàng đầu";
+    const dem = d.getElementById("bai-dem");
+    if (!dem || dem.textContent.trim() !== "1/2") return "#bai-dem: " + (dem && dem.textContent);
+    const nhan = d.getElementById("session-label").textContent;
+    if (/\p{Extended_Pictographic}/u.test(nhan)) return "nhãn còn emoji: " + nhan;
+    return /câu \d/.test(nhan) ? "nhãn còn lặp 'câu i/N': " + nhan : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
