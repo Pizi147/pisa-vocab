@@ -1171,11 +1171,9 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
   .bulk-bar .btn-sm { font-size: .8rem; padding: 5px 9px; }
 }
 
-/* Chữ "VOCAB" tô màu nhấn để tên có điểm nhìn, không phẳng lì */
+/* Chữ "Vocab" tô màu nhấn (màu đặc — Pop sticker 11/2026 bỏ chữ chuyển sắc) */
 .brand-accent {
-  background: linear-gradient(100deg, var(--accent), var(--accent2)); background: linear-gradient(100deg in oklch, var(--accent), var(--accent2));
-  -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent; color: var(--accent);
+  color: var(--accent);
   font-weight: 800;
 }
 /* chữ phụ sau tên (vd "Quản trị") — nhỏ và mờ hơn để không tranh chỗ */
@@ -1270,7 +1268,7 @@ details.card > summary:hover { color: var(--accent); }
 .bell-btn.has-new { border-color: var(--orange); }
 .bell-count {
   position: absolute; top: -7px; right: -7px; min-width: 19px; height: 19px; padding: 0 5px;
-  background: var(--red); color: #fff; border-radius: var(--r-full); font-size: .7rem; font-weight: 700;
+  background: var(--coral); color: var(--on-coral); border-radius: var(--r-full); font-size: .7rem; font-weight: 700;
   display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg2);
 }
 .bell-panel {
