@@ -3569,9 +3569,12 @@ HARD.unref && HARD.unref();
       if (!dXong || !dCon) return "không vẽ ra hai dòng từ để so";
       // Từ CÒN NỢ phải hiện "🚨 40 ngày" và chấm đỏ — nếu không thì màn hình đang
       // hỏng vì lý do khác và phép thử sẽ xanh oan.
-      if (!/🚨/.test(dCon.textContent) || !dCon.querySelector(".wl-dot.bad"))
+      // Pop sticker 11/2026: nhãn bỏ quên đổi 🚨 → biểu tượng SVG; canh nhãn
+      // .badge.red "N ngày" thay vì tìm emoji (cùng ý nghĩa).
+      const boQuen = x => [...x.querySelectorAll(".badge.red")].some(b => /\d+ ngày/.test(b.textContent));
+      if (!boQuen(dCon) || !dCon.querySelector(".wl-dot.bad"))
         return "từ chưa thi xong mà không hiện nhãn bỏ quên — màn hình đang sai chỗ khác";
-      if (/🚨/.test(dXong.textContent))
+      if (boQuen(dXong))
         return "từ đã thi xong VẪN bị ghi bỏ quên N ngày: " + dXong.textContent.trim().slice(0, 120);
       if (/cần ôn/.test(dXong.textContent))
         return "vẫn giục em ôn một từ đã xong hẳn: " + dXong.textContent.trim().slice(0, 120);
@@ -13180,7 +13183,8 @@ HARD.unref && HARD.unref();
     // Không nói rõ thì em đọc bước này rồi tưởng cả ngày cứ Flashcard xong là làm
     // Bài tập, bỏ qua luôn phần Ôn tập hàng ngày ở bước trước.
     const src = S.src;
-    const i = src.indexOf("🃏 Flashcard</b> một lượt");
+    // Pop sticker 11/2026: hướng dẫn bỏ emoji 🃏 trước chữ Flashcard — neo theo chữ.
+    const i = src.indexOf("Flashcard</b> một lượt");
     if (i < 0) return "không tìm thấy câu hướng dẫn Flashcard → Bài tập";
     const quanh = src.slice(i - 400, i + 700);
     if (!/trong một bộ|trong bộ|Bên trong|bên trong một bộ/i.test(quanh))
@@ -17214,6 +17218,151 @@ HARD.unref && HARD.unref();
     const h = v.outerHTML;
     if (/\p{Extended_Pictographic}/u.test(h)) loi.push("còn emoji: " + h.match(/\p{Extended_Pictographic}/u)[0]);
     S.win.eval(`fc.index = 0; renderFlashcard(); switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- Task 5.1: ôn tập (hub + danh sách) ---
+  // Dựng bằng hàm thật với ba mục giả: od2 1 từ, od1 RỖNG, hôm nay 1 từ.
+  await check("pop: khối ôn trống không có bóng sticker · danh sách ôn dùng dòng từ chung", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = { lay: layBuckets, rbs: reviewBucketStatus, gsa: getStudentActivity, ha: _homeAct }, loi = [];
+      const mkw = (id, st) => ({ id, term: "w" + id, phonetic: "/w/", _srs: st, _fodResults: [], _todayAttempts: [],
+        word_senses: [{ part_of_speech: "n", definition: "nghĩa " + id, example_sentence: "", word_synonyms: [] }] });
+      const bk = { od2: [mkw("a", { stage: 1, correct_days: 0 })], od1: [],
+                   today: [mkw("c", { stage: 2, correct_days: 1 })], hoanLai: [], cap: 50 };
+      layBuckets = async () => bk;
+      reviewBucketStatus = async () => ({ inProg: {}, done: {}, wrong: {} });
+      getStudentActivity = async () => ({ todayWords: 0, todayWordIds: [] });
+      _homeAct = { todayWordIds: [] };
+      const emo = el => (el.outerHTML.match(/\\p{Extended_Pictographic}/u) || [])[0];
+      try {
+        await showReviewHub();
+        const hub = document.getElementById("view-review-hub");
+        const trong = [...hub.querySelectorAll("#rh-khoi .rh-box.trong")];
+        if (trong.length !== 1) loi.push(trong.length + " khối trống, đúng ra 1");
+        else {
+          if (!/Không có từ nào/.test(trong[0].textContent)) loi.push("khối trống thiếu chữ 'Không có từ nào'");
+          if (trong[0].querySelector("button")) loi.push("khối trống còn nút");
+        }
+        hub.querySelectorAll("#rh-khoi .rh-box .rh-ico").forEach(i => { if (!i.querySelector("svg")) loi.push("ô biểu tượng không phải SVG"); });
+        const cta = hub.querySelector("#rh-tong .cta-main");
+        if (!cta || !cta.querySelector("svg")) loi.push("nút lớn thiếu biểu tượng SVG");
+        hub.querySelectorAll("#rh-khoi .rh-box:not(.trong)").forEach(b => {
+          if (!b.querySelector(".rh-acts .rh-nut.btn-ink")) loi.push("khối có việc: nút chính không phải .btn-ink");
+        });
+        if (emo(hub)) loi.push("hub còn emoji " + emo(hub));
+        await openReviewList("od2");
+        const ds = document.getElementById("view-review-list");
+        const dong = [...ds.querySelectorAll("#review-list-body .word-row")];
+        if (dong.length !== 1) loi.push(dong.length + " dòng từ, đúng ra 1");
+        else {
+          if (!dong[0].querySelector(".w-bac.bac-chip")) loi.push("dòng từ thiếu ô bậc I–V");
+          const doc = dong[0].querySelector(".nut-doc[data-doc]");
+          if (!doc || !doc.querySelector("svg")) loi.push("nút nghe không phải nút biểu tượng mang data-doc");
+        }
+        const head = document.getElementById("rl-head");
+        if (head.querySelectorAll(".rv-stat").length !== 4) loi.push("đầu danh sách không đủ 4 ô số");
+        const oc = [...head.querySelectorAll("button")].map(b => b.getAttribute("onclick") || "");
+        if (!oc.some(x => /moMucOn\\('od2'\\)/.test(x)) || !oc.some(x => /moTheOnTap\\('od2'\\)/.test(x))) loi.push("đầu danh sách mất nút Làm bài / Flashcard");
+        if (emo(ds)) loi.push("danh sách còn emoji " + emo(ds));
+      } finally {
+        layBuckets = goc.lay; reviewBucketStatus = goc.rbs; getStudentActivity = goc.gsa; _homeAct = goc.ha;
+        curBuckets = null; switchView("home");
+      }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // --- Task 5.2: Tiến độ ---
+  await check("pop: Tiến độ — 3 ô sticker màu, chip có biểu tượng, ô tìm có kính lúp, không emoji làm nhãn", async () => {
+    await S.win.eval("showMyProgress()"); await wait(200);
+    const d = S.win.document, v = d.getElementById("view-progress"), loi = [];
+    const tiles = [...v.querySelectorAll("#pg-tiles .tile")];
+    const mau = ["mint", "sun", "coral"];
+    if (tiles.length !== 3) loi.push(tiles.length + " ô");
+    tiles.forEach((t, i) => {
+      if (!t.classList.contains(mau[i])) loi.push(`ô ${i + 1} không phải khối ${mau[i]}`);
+      if (!t.querySelector(".t-lab svg")) loi.push(`ô ${i + 1} nhãn thiếu biểu tượng SVG`);
+    });
+    v.querySelectorAll("#pg-chips .chip[data-f]:not([data-f=''])").forEach(c => {
+      if (!c.querySelector("svg")) loi.push(`chip "${c.textContent.trim()}" thiếu biểu tượng`);
+    });
+    const tim = d.getElementById("pg-search");
+    if (/\p{Extended_Pictographic}/u.test(tim.placeholder)) loi.push("ô tìm còn emoji trong placeholder");
+    if (!tim.closest("label")?.querySelector("svg")) loi.push("ô tìm thiếu biểu tượng kính lúp");
+    const nhan = [...v.querySelectorAll("h1, h2, #pg-tiles, #pg-chips, #pg-body button, #pg-body .badge, summary")];
+    const e = nhan.map(x => (x.outerHTML.match(/\p{Extended_Pictographic}/u) || [])[0]).find(Boolean);
+    if (e) loi.push("còn emoji làm nhãn/nút: " + e);
+    S.win.eval(`switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- Task 5.3: hộp thoại, hướng dẫn, thông báo, băng cảnh báo ---
+  await check("pop: hộp thoại + hướng dẫn + băng cảnh báo — tiêu đề/nút không emoji, biểu tượng SVG", async () => {
+    const w = S.win, d = w.document, loi = [];
+    const emo = el => ((el && el.outerHTML) || "").match(/\p{Extended_Pictographic}|[🧭ⓘ→←✕]/u);
+    const soi = (ten, coIcon) => {
+      const m = d.querySelector("#modal-root .modal");
+      if (!m) return loi.push(ten + ": không mở hộp");
+      const h = m.querySelector("h3");
+      if (emo(h)) loi.push(`${ten}: tiêu đề còn "${emo(h)[0]}"`);
+      if (coIcon && !(h && h.querySelector("svg"))) loi.push(ten + ": tiêu đề thiếu biểu tượng SVG");
+      m.querySelectorAll("button").forEach(b => { if (emo(b)) loi.push(`${ten}: nút "${b.textContent.trim().slice(0, 20)}"`); });
+    };
+    w.eval("openChangePw()"); soi("đổi mật khẩu", true);
+    ["cp-old", "cp-new", "cp-new2"].forEach(id => {
+      const i = d.getElementById(id);
+      if (!i || !i.labels || !i.labels.length) loi.push("đổi mật khẩu: ô #" + id + " không có nhãn gắn for");
+    });
+    w.eval("closeModal(); helpMemory()"); soi("cách học hiệu quả", true);
+    w.eval("closeModal(); hopCachHocDung()"); soi("cách học đúng", true);
+    const muted = d.querySelector("#modal-root .modal .muted");
+    if (emo(muted)) loi.push("cách học đúng: dòng nhắc còn emoji");
+    for (let i = 0; i < w.eval("BUOC_HUONG_DAN.length"); i++) {
+      w.eval(`veBuocHuongDan(${i}, "pop-thu")`); soi("hướng dẫn bước " + i, true);
+    }
+    w.eval("closeModal()");
+    w.eval(`hoiTranOnTap("habitat", 50)`); soi("trần 50 từ", true); w.eval("_chotUuTien(false)");
+    // hộp khuyến nghị 45/60 từ: không chờ 3 giây — chỉ soi rồi đóng
+    const pHop = w.eval(`hopKhuyenNghi({ tieuDe: "T", loi: "L", nutOk: "Ok", nutTiep: "Tiếp" })`);
+    if (!d.querySelector("#modal-root .modal .btn-sun[data-ok]")) loi.push("khuyến nghị: nút chính không phải .btn-sun");
+    d.querySelector("#modal-root [data-tiep]").disabled = false; d.querySelector("#modal-root [data-tiep]").click(); await pHop;
+    // băng cảnh báo: thay chứ không chồng (luật cũ) + áo mới
+    w.eval(`bangCanhBao("pop-kt", "Chưa lưu được", () => {}); bangCanhBao("pop-kt", "Chưa lưu được lần hai", () => {})`);
+    const o = d.querySelectorAll('[data-cb="pop-kt"]');
+    if (o.length !== 1) loi.push(o.length + " băng (phải thay, không chồng)");
+    else {
+      if (!o[0].querySelector(".cb-txt svg")) loi.push("băng: thiếu biểu tượng SVG");
+      if (emo(o[0])) loi.push("băng: còn emoji/ký tự " + emo(o[0])[0]);
+      if (!o[0].querySelector(".cb-btn.btn-ink")) loi.push("băng: nút Thử lại không phải .btn-ink");
+      if (!o[0].querySelector(".cb-x svg")) loi.push("băng: nút đóng không phải biểu tượng");
+    }
+    w.eval(`xoaCanhBao("pop-kt")`);
+    return loi.length ? [...new Set(loi)].join(" · ") : true;
+  });
+
+  // --- Task 5.4: hai trang đăng nhập ---
+  check("pop: trang đăng nhập — giữ mọi id script dùng, ô nhập có nhãn hiển thị, nút vàng, không emoji", () => {
+    const loi = [];
+    const can = {
+      "dang-nhap.html": ["box-login", "username", "password", "loginBtn", "box-reg", "reg-username", "reg-name", "reg-class", "reg-pass", "reg-pass2", "regBtn"],
+      "admin-login.html": ["password", "loginBtn"]
+    };
+    for (const [f, ids] of Object.entries(can)) {
+      const t = fs.readFileSync(path.join(APP, f), "utf8");
+      const body = t.slice(t.indexOf("<body"), t.indexOf("<script src"));
+      ids.forEach(id => { if (!new RegExp(`id="${id}"`).test(body)) loi.push(`${f}: mất #${id}`); });
+      // mỗi ô nhập / ô chọn có <label for> trỏ đúng nó (không chỉ placeholder)
+      (body.match(/<(input|select)\b[^>]*>/g) || []).forEach(tag => {
+        const id = (tag.match(/id="([^"]+)"/) || [])[1];
+        if (!id || !new RegExp(`<label[^>]*for="${id}"`).test(body)) loi.push(`${f}: ô #${id} thiếu nhãn for`);
+      });
+      if (!/id="loginBtn"[^>]*class="[^"]*btn-sun|class="[^"]*btn-sun[^"]*"[^>]*id="loginBtn"/.test(body)) loi.push(f + ": nút Đăng nhập không phải .btn-sun");
+      if (!/class="[^"]*logo[^"]*"[^>]*>\s*<span data-ic="/.test(body)) loi.push(f + ": ô logo không phải biểu tượng SVG");
+      const e = body.replace(/<!--[\s\S]*?-->/g, "").match(/\p{Extended_Pictographic}/u);
+      if (e) loi.push(`${f}: còn emoji ${e[0]}`);
+    }
     return loi.length ? loi.join(" · ") : true;
   });
 
