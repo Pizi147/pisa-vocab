@@ -17187,6 +17187,36 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  // --- Task 4.4: flashcard ---
+  await check("pop: flashcard đủ 4 nút và nút nghe mang data-doc", async () => {
+    await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+    await wait(300);
+    const d = S.win.document, v = d.getElementById("view-flashcard"), loi = [];
+    const x = v.querySelector(".bai-dau .nut-thoat");
+    if (!x || x.getAttribute("onclick") !== "exitFlashcard()" || !x.querySelector("svg") || !x.getAttribute("aria-label"))
+      loi.push("thiếu nút thoát tròn gọi exitFlashcard()");
+    if (!v.querySelector(".bai-dau #fc-bar")) loi.push("thanh tiến độ không ở hàng đầu");
+    const dem = d.getElementById("fc-dem");
+    if (!dem || !/^\d+\/\d+$/.test(dem.textContent.trim())) loi.push("#fc-dem: " + (dem && dem.textContent));
+    const nut = [...d.querySelectorAll("#fc-area .fc-nut > button")];
+    const mong = [["fcNav(-1)", "Trước"], [null, "Nghe"], ["fcFlip()", "Lật"], ["fcNav(1)", "Sau"]];
+    if (nut.length !== 4) loi.push(nut.length + " nút, đúng ra 4");
+    else mong.forEach(([oc, chu], i) => {
+      const b = nut[i];
+      if (oc ? b.getAttribute("onclick") !== oc : !b.dataset.doc) loi.push(chu + ": sai hành động");
+      if (!b.textContent.includes(chu) || !b.querySelector("svg")) loi.push(chu + ": thiếu chữ / biểu tượng");
+    });
+    if (!d.querySelector("#fc-area .fc-xap #fc-card.flashcard")) loi.push("thẻ không nằm trong xấp .fc-xap");
+    // thẻ cuối: có nút "Kết thúc lượt"
+    S.win.eval(`fc.index = fc.order.length - 1; fc.flipped = false; renderFlashcard();`);
+    const ket = [...d.querySelectorAll("#fc-area button")].find(b => /Kết thúc lượt/.test(b.textContent));
+    if (!ket || ket.getAttribute("onclick") !== "fcFinish()") loi.push("thẻ cuối thiếu nút Kết thúc lượt");
+    const h = v.outerHTML;
+    if (/\p{Extended_Pictographic}/u.test(h)) loi.push("còn emoji: " + h.match(/\p{Extended_Pictographic}/u)[0]);
+    S.win.eval(`fc.index = 0; renderFlashcard(); switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

@@ -1282,6 +1282,36 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)];
       });
       ghi(`pop: làm bài @${rong}px — phương án ≥48px, phản hồi sai + ô gõ trong vùng trả lời dính đáy, không che phương án`, !lb.length, lb.join(" · "));
+
+      // ---- Task 4.4: flashcard — thẻ to, hàng 4 nút dính đáy trong khung nhìn ----
+      const fcq = await p.evaluate(async () => {
+        const loi = [], dt = innerWidth < 768;
+        const ws = ["renewable", "deforestation", "habitat"].map((t, i) => ({ id: "f" + i, term: t, phonetic: "/" + t + "/",
+          word_senses: [{ part_of_speech: "adj", definition: "có thể tái tạo được, không bao giờ cạn", example_sentence: "Solar power is " + t + ".", word_synonyms: [] }] }));
+        openFlashcardView({ words: ws, mode: "meaning", label: "Flashcard: Nghĩa — lượt 1", backTo: () => switchView("home") });
+        try {
+          for (const lat of [false, true]) {
+            if (lat) fcFlip();
+            const card = document.getElementById("fc-card").getBoundingClientRect();
+            const hang = document.querySelector(".fc-nut"), nut = [...hang.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+            const mat = lat ? "mặt sau" : "mặt trước";
+            if (card.right > innerWidth + 1 || card.left < -1) loi.push(mat + ": thẻ tràn ngang");
+            if (dt && card.height < innerHeight * 0.55 - 1) loi.push(`${mat}: thẻ cao ${Math.round(card.height)}px < 55% khung`);
+            if (nut.length !== 4) loi.push(nut.length + " nút");
+            nut.forEach((r, i) => { if (r.height < 48) loi.push(`nút ${i + 1} cao ${Math.round(r.height)}px`); if (r.right > innerWidth + 1) loi.push(`nút ${i + 1} tràn`); });
+            if (dt) {
+              if (getComputedStyle(hang).position !== "sticky") loi.push("hàng nút không sticky");
+              scrollTo(0, 0); await new Promise(r => setTimeout(r, 40));
+              const h = hang.getBoundingClientRect();
+              if (h.bottom > innerHeight + 1 || h.top < 0) loi.push(`${mat}: hàng nút ngoài khung nhìn (${Math.round(h.top)}–${Math.round(h.bottom)})`);
+              if ([...hang.querySelectorAll(".keycap")].some(k => getComputedStyle(k).display !== "none")) loi.push("keycap còn hiện trên điện thoại");
+            }
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) loi.push("tràn ngang");
+        } finally { switchView("home"); }
+        return [...new Set(loi)];
+      });
+      ghi(`pop: flashcard @${rong}px — thẻ không tràn, cao ≥55% khung, hàng 4 nút ≥48px dính đáy`, !fcq.length, fcq.join(" · "));
     }
     await ctx.close();
   }

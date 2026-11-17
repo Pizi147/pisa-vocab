@@ -454,29 +454,6 @@ tbody tr:last-child td { border-bottom: none; }
   text-shadow: 0 0 3px var(--bg2), 0 0 3px var(--bg2), 0 0 2px var(--bg2);
 }
 
-/* flashcard */
-.flashcard {
-  background: var(--card);
-  border: 1px solid var(--border); border-radius: var(--r-lg); min-height: 300px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: var(--s-6); cursor: pointer; user-select: none;
-  margin-bottom: var(--s-4); box-shadow: var(--sh-2);
-  /* Nhường toàn bộ cử chỉ chạm TRÊN THẺ cho JS xử lý (vuốt chuyển thẻ, vuốt lên
-     chấm "Dễ nhớ"). Không có dòng này thì vuốt dọc bị trình duyệt hiểu là cuộn
-     trang và cử chỉ không bao giờ tới nơi. Chỉ chặn trong phạm vi thẻ — thẻ cao
-     300px nên phần còn lại của trang vẫn cuộn bình thường. */
-  touch-action: none;
-  transition: transform var(--t-base), box-shadow var(--t-base);
-}
-.flashcard:hover { transform: translateY(-2px); box-shadow: var(--sh-3); }
-.flashcard:active { transform: translateY(0) scale(.995); }
-/* mặt sau tô nhạt màu nhấn để biết đã lật */
-.flashcard.back-side { background: linear-gradient(160deg, rgba(91,140,255,.1), var(--card)); background: linear-gradient(160deg in oklch, rgba(91,140,255,.1), var(--card)); }
-.flashcard .term { font-size: 2.4rem; font-weight: 800; letter-spacing: -.02em; }
-.flashcard .phonetic { color: var(--muted); margin-top: 8px; font-size: 1.05rem; }
-.flashcard .sense { margin: 10px 0; }
-.flashcard .pos { color: var(--accent2); font-style: italic; font-size: .9rem; }
-
 /* Lọc bằng chip thay cho 4 ô select */
 .pg-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 12px; }
 .pg-chips .spacer { flex: 1; }
@@ -1010,7 +987,6 @@ html.light .dup-row.here { background: rgba(34,69,159,.09); }
   to   { transform: rotateY(0deg);  opacity: 1; }
 }
 .flashcard.flip-anim { animation: fc-flip-in .28s ease-out; }
-.flashcard.back-side { background: linear-gradient(145deg, #232b4d, #1d2238); background: linear-gradient(145deg in oklch, #232b4d, #1d2238); border-color: var(--accent); }
 
 /* thống kê nhỏ trên trang chủ */
 
@@ -1674,7 +1650,6 @@ html.light .cta-main.done { color: #fff; }
 .pw-cell:hover { border-color: var(--accent); color: var(--accent); }
 
 @media (max-width: 640px) {
-  .flashcard .term { font-size: 1.7rem; }
   .container { padding: 16px 14px 60px; }
   .card { padding: 15px; }
   .tile .t-val { font-size: 1.5rem; }
@@ -3084,4 +3059,75 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   .keycap { display: none; }
   .choice .keycap { display: inline-grid; }
   .the-bao { padding: var(--s-5) var(--s-4); }
+}
+
+/* ---------- FLASHCARD: thẻ to trong xấp bài ----------
+   .fc-xap::before = lớp thẻ XANH phía sau lệch 6px → cảm giác bộ bài. Mặt trước
+   nền vàng chữ mực, mặt sau nền thẻ. */
+.fc-xap { position: relative; margin: var(--s-2) 6px var(--s-4) 0; }
+.fc-xap::before {
+  content: ""; position: absolute; inset: 6px -6px -6px 6px;
+  background: var(--blue); border: 3px solid var(--ink); border-radius: var(--r-lg);
+  box-shadow: var(--sticker-2);
+}
+.flashcard {
+  position: relative; background: var(--card); color: var(--text);
+  border: 3px solid var(--ink); border-radius: var(--r-lg); min-height: 340px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: var(--s-6) var(--s-5); cursor: pointer; user-select: none;
+  /* Nhường toàn bộ cử chỉ chạm TRÊN THẺ cho JS xử lý (vuốt chuyển thẻ). Không có
+     dòng này thì vuốt ngang bị trình duyệt hiểu là cuộn/lùi trang và cử chỉ không
+     bao giờ tới nơi. Chỉ chặn trong phạm vi thẻ — phần còn lại vẫn cuộn bình thường. */
+  touch-action: none;
+}
+.flashcard:active { transform: translate(2px, 2px); }
+/* mặt TRƯỚC: khối vàng; chữ phụ pha từ mực trên vàng (chữ phụ chuẩn không đọc nổi trên vàng) */
+.flashcard:not(.back-side) {
+  --muted: color-mix(in srgb, var(--on-sun) 72%, var(--sun));
+  --muted: color-mix(in oklch, var(--on-sun) 72%, var(--sun));
+  background: var(--sun); color: var(--on-sun);
+}
+.flashcard .term {
+  font-family: var(--font-tieu-de); font-weight: 800; letter-spacing: -.01em;
+  font-size: clamp(2.3rem, 11vw, 3.2rem); line-height: 1.05; overflow-wrap: anywhere; text-wrap: balance;
+}
+.flashcard .phonetic { color: var(--muted); margin-top: var(--s-2); font-size: 1.05rem; }
+.fc-truoc { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+.fc-cham { margin: var(--s-5) 0 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.fc-sau { width: 100%; max-width: 34rem; text-align: left; }
+.fc-sau .term { font-size: 1.6rem; text-align: center; margin-bottom: var(--s-3); }
+.flashcard .sense { margin: var(--s-2) 0; line-height: 1.5; }
+.flashcard .pos { color: var(--accent2); font-style: italic; font-size: .9rem; }
+.fc-goi-y { --ic-net: var(--ic-500); text-align: center; font-size: .8rem; color: var(--muted); margin: 0 0 var(--s-3); }
+.fc-xong { display: flex; width: 100%; min-height: 52px; margin: 0 0 var(--s-3); font-size: 1.05rem; }
+#view-flashcard .bai-dau .progress-line div { background: var(--sun); }
+
+/* Hàng bốn nút: Trước · Nghe · Lật · Sau */
+.fc-nut { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.fc-nut > button { margin: 0; min-height: 52px; padding: 8px 6px; gap: 6px; font-size: .95rem; }
+.fc-nut > button .ic { width: 20px; height: 20px; }
+
+@media (max-width: 767px) {
+  /* Điện thoại: thẻ gần cả màn, hàng nút DÍNH ĐÁY cho ngón cái; biểu tượng trên,
+     chữ dưới (bốn nút vừa 360px). Phím tắt vô nghĩa khi không có bàn phím → ẩn. */
+  .flashcard { min-height: 55vh; min-height: 55dvh; padding: var(--s-5) var(--s-4); }
+  .fc-nut {
+    position: sticky; bottom: 0; z-index: 5;
+    padding: var(--s-2) 0 calc(var(--s-2) + env(safe-area-inset-bottom));
+    background: var(--bg);
+    box-shadow: 0 -2px 0 var(--border), 0 0 0 100vmax var(--bg);
+    clip-path: inset(-2px -100vmax -100vmax);
+  }
+  .fc-nut > button { flex-direction: column; gap: 2px; min-height: 56px; font-size: .85rem; }
+  .fc-nut > button .ic { order: -1; }   /* "Sau ›": biểu tượng vẫn nằm trên chữ như ba nút kia */
+  /* như màn làm bài: cột cao bằng khung nhìn, hàng nút đẩy xuống đáy */
+  #view-flashcard:not(.hidden) {
+    --dau-hs: 72px;
+    display: flex; flex-direction: column;
+    min-height: calc(100vh - var(--dau-hs, 72px));
+    min-height: calc(100dvh - var(--dau-hs, 72px));
+  }
+  #fc-area { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .fc-nut { margin-top: auto; }
+  .fc-goi-y { margin-bottom: var(--s-2); }
 }

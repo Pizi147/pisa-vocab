@@ -180,10 +180,15 @@
     </div>
 
     <!-- ============ PHIÊN FLASHCARD ============ -->
+    <!-- Pop sticker 11/2026: cùng hàng đầu .bai-dau với màn làm bài (✕ · thanh · "i/N") -->
     <div id="view-flashcard" class="hidden">
-      <button class="btn-ghost btn-sm" onclick="exitFlashcard()">✕ Thoát (tiến độ được lưu)</button>
-      <p class="muted" id="fc-label" style="margin:10px 0 6px"></p>
-      <div class="progress-line"><div id="fc-bar" style="width:0%"></div></div>
+      <div class="bai-dau">
+        <button class="btn-ghost nut-thoat" onclick="exitFlashcard()" aria-label="Thoát — tiến độ được lưu"
+          title="Thoát — tiến độ được lưu"><span data-ic="x"></span></button>
+        <div class="progress-line"><div id="fc-bar" style="width:0%"></div></div>
+        <span class="bai-dem" id="fc-dem"></span>
+      </div>
+      <p class="bai-nhan" id="fc-label"></p>
       <div id="fc-area"></div>
     </div>
 
@@ -2539,8 +2544,10 @@
       const n = fc.order.length;
       const w = fc.words[fc.order[fc.index]];
       const marked = Object.keys(fc.marks).length;
+      // số thẻ "i/N" nằm ở #fc-dem cạnh thanh; nhãn chỉ còn chế độ · lượt · đã xem
       document.getElementById("fc-label").textContent =
-        `${fc.label} — thẻ ${fc.index + 1}/${n}${fc.readonly ? "" : ` — đã xem ${marked}/${n}`}`;
+        `${fc.label}${fc.readonly ? "" : ` · đã xem ${marked}/${n}`}`;
+      document.getElementById("fc-dem").textContent = `${fc.index + 1}/${n}`;
       document.getElementById("fc-bar").style.width = ((fc.index + 1) / n * 100) + "%";
       // ============================================================
       // FLASHCARD CHỈ CÒN LẬT THẺ  (PG chốt 27/08/2026)
@@ -2554,25 +2561,31 @@
       // để nhận ra thiết bị chạm (xem @media cùng điều kiện trong style.css).
       const mayCham = window.matchMedia && window.matchMedia("(hover: none)").matches;
       const dongGoiY = mayCham
-        ? `👆 Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật`
-        : `⌨️ Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe`;
+        ? `Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật`
+        : `${icon("keyboard")} Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe`;
+      // Pop sticker 11/2026: thẻ to trong xấp .fc-xap (lớp thẻ xanh phía sau tạo cảm
+      // giác bộ bài) — mặt trước nền vàng, mặt sau nền trắng. Giữ ĐÚNG bốn nút
+      // Trước · Nghe · Lật · Sau (chữ ngắn + biểu tượng); trên điện thoại hàng nút
+      // dính đáy cho ngón cái. Nút "Kết thúc lượt" chỉ ở thẻ cuối, nằm trên hàng nút.
       document.getElementById("fc-area").innerHTML = `
-        <div class="flashcard ${fc._anim ? "flip-anim" : ""} ${fc.flipped ? "back-side" : ""}" id="fc-card">
-          ${fc.flipped
-            ? `<div><div class="term" style="font-size:1.4rem">${esc(w.term)}</div>${fcBack(w)}</div>`
-            : `<div><div class="term">${esc(w.term)}</div>
-               ${w.phonetic ? `<div class="phonetic">${esc(w.phonetic)}</div>` : ""}
-               <p class="muted" style="margin-top:20px">(bấm vào thẻ để lật)</p></div>`}
+        <div class="fc-xap">
+          <div class="flashcard ${fc._anim ? "flip-anim" : ""} ${fc.flipped ? "back-side" : ""}" id="fc-card">
+            ${fc.flipped
+              ? `<div class="fc-sau"><div class="term">${esc(w.term)}</div>${fcBack(w)}</div>`
+              : `<div class="fc-truoc"><div class="term">${esc(w.term)}</div>
+                 ${w.phonetic ? `<div class="phonetic">${esc(w.phonetic)}</div>` : ""}
+                 <p class="fc-cham">chạm vào thẻ để lật</p></div>`}
+          </div>
         </div>
-        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
-          <button class="btn-ghost" onclick="fcNav(-1)" ${fc.index === 0 ? "disabled" : ""}>‹ Trước <span class="keycap">A</span></button>
-          <button class="btn-ghost" data-doc="${esc(w.term)}" title="Nghe phát âm">🔊 Nghe <span class="keycap">P</span></button>
-          <button class="btn-ghost" onclick="fcFlip()">↺ Lật thẻ <span class="keycap">W/S</span></button>
-          <button class="btn-ghost" onclick="fcNav(1)" ${fc.index === n - 1 ? "disabled" : ""}><span class="keycap">D</span> Sau ›</button>
-        </div>
-        <div class="muted" style="text-align:center;font-size:.8rem;margin-top:6px">${dongGoiY}</div>
+        <p class="fc-goi-y">${dongGoiY}</p>
         ${ratingRow}
-        ${!fc.readonly && fc.index === n - 1 ? `<div style="text-align:center;margin-top:12px"><button class="btn-green" onclick="fcFinish()">✅ Kết thúc lượt flashcard</button></div>` : ""}`;
+        ${!fc.readonly && fc.index === n - 1 ? `<button class="btn-sun fc-xong" onclick="fcFinish()">${icon("check")} Kết thúc lượt flashcard</button>` : ""}
+        <div class="fc-nut">
+          <button class="btn-ghost" onclick="fcNav(-1)" ${fc.index === 0 ? "disabled" : ""}>${icon("back")}<span>Trước</span> <span class="keycap">A</span></button>
+          <button class="btn-ghost" data-doc="${esc(w.term)}" title="Nghe phát âm">${icon("volume")}<span>Nghe</span> <span class="keycap">P</span></button>
+          <button onclick="fcFlip()">${icon("repeat")}<span>Lật</span> <span class="keycap">W/S</span></button>
+          <button class="btn-ghost" onclick="fcNav(1)" ${fc.index === n - 1 ? "disabled" : ""}><span>Sau</span>${icon("next")} <span class="keycap">D</span></button>
+        </div>`;
       const card = document.getElementById("fc-card");
       card.onclick = fcFlip;
       ganCuChiCham(card);
