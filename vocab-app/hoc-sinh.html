@@ -255,12 +255,14 @@
     function openChangePw() {
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">
-          <h3>🔑 Đổi mật khẩu</h3>
-          <label>Mật khẩu hiện tại</label><input id="cp-old" type="password">
-          <label>Mật khẩu mới (ít nhất 4 ký tự)</label><input id="cp-new" type="password">
-          <label>Nhập lại mật khẩu mới</label><input id="cp-new2" type="password">
-          <button onclick="doChangePw()">Đổi mật khẩu</button>
-          <button class="btn-ghost" onclick="closeModal()">Hủy</button>
+          <h3>${icon("key")} Đổi mật khẩu</h3>
+          <label for="cp-old">Mật khẩu hiện tại</label><input id="cp-old" type="password" autocomplete="current-password">
+          <label for="cp-new">Mật khẩu mới (ít nhất 4 ký tự)</label><input id="cp-new" type="password" autocomplete="new-password">
+          <label for="cp-new2">Nhập lại mật khẩu mới</label><input id="cp-new2" type="password" autocomplete="new-password">
+          <div class="dlg-actions">
+            <button class="btn-ghost" onclick="closeModal()">Hủy</button>
+            <button class="btn-sun" onclick="doChangePw()">Đổi mật khẩu</button>
+          </div>
         </div></div>`;
     }
     // Hộp thoại dùng chung (giống bên Quản trị) — bấm ra ngoài để đóng
@@ -284,9 +286,9 @@
         .update({ password_hash: await sha256(n1), password_plain: n1 }).eq("id", student.id);
       if (loiMK) return toast("Không đổi được mật khẩu: " + loiMK.message, true);
       closeModal();
-      toast("✔ Đã đổi mật khẩu");
+      toast("Đã đổi mật khẩu");
     }
-    document.getElementById("whoami").textContent = "👋 " + student.display_name;
+    document.getElementById("whoami").textContent = student.display_name;
     document.getElementById("nav-home").onclick = e => { e.preventDefault(); showHome(); };
     let mySets = [], curSetId = null, curBundle = null, curSession = null;
 
@@ -802,11 +804,11 @@
         const xong = v => { root.innerHTML = ""; clearInterval(dem); resolve(v); };
         root.innerHTML = `
           <div class="modal-back"><div class="modal huong-dan">
-            <h3>${tieuDe}</h3>
+            <h3>${icon("alert")} ${tieuDe}</h3>
             <p style="font-size:1rem;line-height:1.6">${loi}</p>
             <div class="dlg-actions">
               <button data-tiep class="btn-ghost" disabled>${nutTiep}</button>
-              <button data-ok class="btn-green" disabled>${nutOk}</button>
+              <button data-ok class="btn-sun" disabled>${nutOk}</button>
             </div>
             <p class="muted" data-dem style="text-align:right;font-size:.8rem;margin:8px 0 0">Đọc kỹ nhé — còn 3 giây…</p>
           </div></div>`;
@@ -836,7 +838,7 @@
         _daNhac.add(moc);
         const manh = moc === MOC_TU_MOI_2;
         const veOn = await hopKhuyenNghi({
-          tieuDe: manh ? "🛑 Học nhiều quá rồi" : "📚 Tuần này học đủ rồi",
+          tieuDe: manh ? "Học nhiều quá rồi" : "Tuần này học đủ rồi",
           loi: manh
             ? `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b>. Học thêm nữa sẽ không hiệu quả và làm phần ôn tập dày lên rất nhiều. Ôn lại từ cũ cho chắc đã nhé.`
             : `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> rồi. Không nên học thêm nữa. Ôn lại từ cũ cho chắc đã nhé.`,
@@ -1179,7 +1181,7 @@
         console.warn("Không tải được dữ liệu ôn tập —", e?.message || e);
         cont.innerHTML = `
           <section class="rh-box">
-            <div class="rh-dau"><span class="rh-ico">📡</span>
+            <div class="rh-dau"><span class="rh-ico">${icon("alert")}</span>
               <div><h3>Không tải được dữ liệu</h3>
                 <p class="muted">Có thể mạng đang chập chờn. Bài làm của em <b>không mất gì</b> —
                   bấm thử lại nhé.</p></div></div>
@@ -1418,7 +1420,7 @@
       return _veTu === "list" ? "← Về danh sách từ"
            : _veTu === "hub" ? "← Về Ôn tập"
            : _veTu === "tiendo" ? "← Về Tiến độ"
-           : "🏠 Về trang chủ";
+           : "Về trang chủ";
     }
     async function moMucOn(bucketKey, boQua) {
       nhoDuongLui(bucketKey);
@@ -1435,14 +1437,15 @@
       try {
         curBuckets = await layBuckets();
         const res = await startReviewBucket(student, bucketKey, curBuckets, !!boQuaThuTu);
-        const box = (icon, title, msg) => {
+        // Pop sticker 11/2026: tham số đổi tên icon → ico để gọi được hàm icon() bên trong.
+        const box = (ico, title, msg) => {
           document.getElementById("session-area").innerHTML = `
             <div class="card" style="text-align:center;padding:36px">
-              <h2>${icon} ${title}</h2>
+              <h2>${ico} ${title}</h2>
               <p class="muted">${msg}</p>
               <div class="nut-hang">
                 <button class="btn-green" onclick="veChoCu()">${tenChoCu()}</button>
-                <button class="btn-ghost" onclick="moDsOnTap('${bucketKey}')">📋 Xem lại danh sách từ</button>
+                <button class="btn-ghost" onclick="moDsOnTap('${bucketKey}')">${icon("list")} Xem lại danh sách từ</button>
               </div></div>`;
         };
         // ⚠️ KHUYÊN, KHÔNG CHẶN CỨNG (PG chốt 27/08/2026).
@@ -1460,7 +1463,7 @@
           const soChan = (curBuckets[res.chan] || []).length;
           document.getElementById("session-area").innerHTML = `
             <div class="card" style="text-align:center;padding:36px">
-              <h2>💡 Nên làm mục quá hạn trước</h2>
+              <h2>${icon("bulb")} Nên làm mục quá hạn trước</h2>
               <p class="muted">Em còn <b>${soChan} từ</b> ở mục
                 <b>${m2 ? m2.title : res.chan}</b>. Mấy từ đó để càng lâu
                 càng dễ quên hẳn, nên làm trước thì lợi hơn cho em.</p>
@@ -1473,7 +1476,7 @@
                 tính là <b>học đủ</b> khi em làm xong cả hai.</p></div>`;
           return;
         }
-        if (res.empty) return box("🎉", "Mục này không còn từ để ôn", "Em quay lại vào ngày mai nhé.");
+        if (res.empty) return box(icon("check"), "Mục này không còn từ để ôn", "Em quay lại vào ngày mai nhé.");
         // ⚠️ CÒN TỪ CHƯA CÓ NỘI DUNG thì tuyệt đối không được báo "đúng hết rồi".
         // Em chưa hề trả lời những từ đó lần nào — lúc đó web không dựng nổi câu
         // để hỏi. Nói "đúng hết" là nói sai, và những từ đó biến mất khỏi buổi học.
@@ -1481,20 +1484,20 @@
           const ds = res.thieuNoiDung.slice(0, 8).map(t => esc(t)).join(", ");
           document.getElementById("session-area").innerHTML = `
             <div class="card" style="text-align:center;padding:32px">
-              <h2>📄 Còn ${res.thieuNoiDung.length} từ chưa có nội dung</h2>
+              <h2>${icon("info")} Còn ${res.thieuNoiDung.length} từ chưa có nội dung</h2>
               <p class="muted">Mấy từ này chưa đủ dữ liệu để ra câu hỏi, nên em chưa làm được:
                 <b>${ds}</b>${res.thieuNoiDung.length > 8 ? "…" : ""}.<br>
                 Thầy/cô đã được báo rồi. Bổ sung xong thì em bấm <b>Thử lại</b> là học tiếp được ngay,
                 không phải chờ sang ngày mai.</p>
               <div class="nut-hang">
-                <button class="btn-green" onclick="curBuckets = null; moMucOn('${bucketKey}')">↻ Thử lại</button>
+                <button class="btn-green" onclick="curBuckets = null; moMucOn('${bucketKey}')">${icon("refresh")} Thử lại</button>
                 <button class="btn-ghost" onclick="veChoCu()">${tenChoCu()}</button>
               </div></div>`;
           return;
         }
-        if (res.allCorrect) return box("✅", "Em đã trả lời đúng hết rồi!",
+        if (res.allCorrect) return box(icon("check"), "Em đã trả lời đúng hết rồi!",
           "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé 👏");
-        if (res.maxed) return box("⏳", `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
+        if (res.maxed) return box(icon("clock"), `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
@@ -1627,7 +1630,7 @@
         const el = document.getElementById("set-words");
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:28px">
-            <h3>📡 Chưa tải được bộ từ này</h3>
+            <h3>${icon("alert")} Chưa tải được bộ từ này</h3>
             <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
               hiện thiếu vài từ còn dễ nhầm hơn. Mạng ổn hơn thì em bấm thử lại nhé.</p>
             <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
@@ -1916,9 +1919,9 @@
 
       // ---- NÓI ĐÚNG THỨ VỪA XẢY RA (luật 3) ----
       toast(vaoHomNay
-        ? (kq.moi ? `Đã đưa "${ten}" vào phần ôn hôm nay (từ mới, bắt đầu từ bậc 1) ⚡`
-                  : `Đã đưa "${ten}" vào phần ôn hôm nay ⚡`)
-        : `Buổi hôm nay đã đủ ${tran} từ nên "${ten}" đang XẾP HÀNG — sẽ tự vào buổi ôn gần nhất còn chỗ ⏳`);
+        ? (kq.moi ? `Đã đưa "${ten}" vào phần ôn hôm nay (từ mới, bắt đầu từ bậc 1)`
+                  : `Đã đưa "${ten}" vào phần ôn hôm nay`)
+        : `Buổi hôm nay đã đủ ${tran} từ nên "${ten}" đang XẾP HÀNG — sẽ tự vào buổi ôn gần nhất còn chỗ`);
 
       // ---- THAY ĐÚNG MỘT DÒNG, KHÔNG DỰNG LẠI CẢ DANH SÁCH (luật 4) ----
       capNhatSoTrenManHinh();
@@ -1936,13 +1939,15 @@
         // vĩnh viễn và lần bấm sau ghi đè mất hàm chốt cũ. Nền ở đây chốt "thôi".
         document.getElementById("modal-root").innerHTML =
           `<div class="modal-back" onclick="if(event.target===this)_chotUuTien(false)">
-             <div class="modal">` + `<h3>⚡ Buổi ôn hôm nay đã đủ ${tran} từ</h3>
+             <div class="modal">` + `<h3>${icon("zap")} Buổi ôn hôm nay đã đủ ${tran} từ</h3>
           <p>Mỗi buổi chỉ lấy tối đa <b>${tran} từ</b> cho vừa sức em. Hôm nay đã đủ rồi,
              nên <b>"${esc(ten)}"</b> sẽ <b>xếp hàng</b> chứ chưa vào được buổi hôm nay.</p>
           <p class="muted">Từ không mất đi đâu cả — nó tự vào buổi ôn gần nhất còn chỗ,
              và càng để lâu càng được xếp lên trước.</p>
-          <button class="btn-green" onclick="_chotUuTien(true)">Vẫn xếp hàng nhé</button>
-          <button class="btn-ghost" onclick="_chotUuTien(false)">Thôi, để sau</button>`
+          <div class="dlg-actions">
+            <button class="btn-ghost" onclick="_chotUuTien(false)">Thôi, để sau</button>
+            <button class="btn-sun" onclick="_chotUuTien(true)">Vẫn xếp hàng nhé</button>
+          </div>`
           + `</div></div>`;
       });
     }
@@ -2006,7 +2011,7 @@
       // ⚠️ Ghi hụt thì KHÔNG được báo thành công. Báo "đã gửi" mà kho không nhận
       // là em yên tâm chờ mãi một yêu cầu chưa bao giờ tồn tại.
       if (!ok) { toast("Chưa gửi được — mạng đang chập chờn, em thử lại nhé", true); return false; }
-      toast(`🙋 Đã gửi yêu cầu cho thầy/cô về từ "${term}". Trong lúc chờ, em vẫn học từ này bình thường nhé`);
+      toast(`Đã gửi yêu cầu cho thầy/cô về từ "${term}". Trong lúc chờ, em vẫn học từ này bình thường nhé`);
       await napLai();
       return true;
     }
@@ -2029,11 +2034,11 @@
     function helpMemory() {
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
-          <h3>ⓘ Cách học hiệu quả</h3>
+          <h3>${icon("info")} Cách học hiệu quả</h3>
           <p><b>Làm theo thứ tự:</b> Flashcard → Bài tập → từ đã làm bài tập sẽ vào phần <b>Ôn tập</b> những ngày sau.</p>
           <p><b>Bài tập và Ôn tập đều cập nhật lịch ôn</b> — đúng ngay lần đầu trong ngày thì từ được đẩy xa hơn: 1 → 3 → 7 → 14 → 30 ngày; sai thì mai gặp lại. <b>Flashcard thì không</b>, nó chỉ để em làm quen mặt chữ trước.</p>
           <p><b>Ngày có học</b> = hôm đó em trả lời <b>từ 10 câu trở lên</b> (sai cũng tính). <b>Chuỗi ngày học</b> chặt hơn: phải làm <b>xong phần ôn bắt buộc</b>. <b>Thanh %</b> chỉ lên 100% khi em đúng qua nhiều ngày khác nhau.</p>
-          <button onclick="closeModal()">Đã hiểu</button>
+          <div class="dlg-actions"><button class="btn-sun" onclick="closeModal()">Đã hiểu</button></div>
         </div></div>`;
     }
     // Phát âm bằng giọng đọc sẵn của trình duyệt (Web Speech API — miễn phí, không cần cài gì)
@@ -2160,7 +2165,7 @@
         const el = document.getElementById("pg-body");
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:28px">
-            <h3>📡 Chưa tải được tiến độ</h3>
+            <h3>${icon("alert")} Chưa tải được tiến độ</h3>
             <p class="muted">Web chưa đọc đủ dữ liệu học tập của em. Hiện số liệu thiếu
               ở đây sẽ làm em tưởng mình quên bài, nên thà chưa hiện còn hơn.
               <b>Tiến độ của em không mất gì cả.</b></p>
@@ -2835,7 +2840,7 @@
           // trước", FALSE khi bấm nút phụ "Vẫn học bài tập". Đặt tên cho đúng việc,
           // gọi là `tiep` thì đọc ngược nghĩa và rất dễ sửa sai về sau.
           const diOnTruoc = await hopKhuyenNghi({
-            tieuDe: "📋 Em còn ôn tập chưa xong",
+            tieuDe: "Em còn ôn tập chưa xong",
             loi: `Hôm nay em còn mục <b>${m2 ? m2.title : "ôn tập"}</b> chưa làm xong. `
                + `Ôn tập là những từ em <b>sắp quên</b> — học từ mới trước thì từ cũ rơi mất, `
                + `càng học càng thấy như không nhớ được gì.`,
@@ -2869,7 +2874,7 @@
       // Nay dùng CHÍNH con số của mốc tuần (_tuMoiTuan), tính bằng đúng một luật:
       // từ mới là từ đi TỪ BẬC 0 LÊN BẬC 1 (xem chuaVaoBac1 trong engine3).
       if (_tuMoiTuan >= MOC_TU_MOI_1 && !await confirmBox({
-        title: "📚 Tuần này học đủ rồi", okText: "Vẫn học thêm", cancelText: "Để ôn lại đã",
+        title: "Tuần này học đủ rồi", okText: "Vẫn học thêm", cancelText: "Để ôn lại đã",
         message: `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> rồi.`,
         note: "Học quá nhiều từ mới rất dễ quên. Ôn lại từ cũ cho chắc đã, tuần sau học tiếp sẽ hiệu quả hơn."
       })) { openModePicker(); return; }
@@ -2882,7 +2887,7 @@
         if (res.empty) return renderEmpty(res, mode);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
-        if (res.outOfQ?.length) toast(`⚠️ ${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
+        if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
         bangNhieuHong(res, mode);
         renderQuestion();
       } catch (e) { toast("Lỗi: " + e.message, true); openSet(curSetId); }
@@ -3682,11 +3687,11 @@
     function hopCachHocDung() {
       document.getElementById("modal-root").innerHTML = `
         <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
-          <h3>🧭 Cách học đúng</h3>
+          <h3>${icon("info")} Cách học đúng</h3>
           <div class="quy-tac">${QUY_TAC_HOC.map((t, i) =>
             `<span class="so">${i + 1}</span><span class="noi">${t}</span>`).join("")}</div>
-          <p class="muted" style="margin-top:14px">⚠️ Web không gửi thông báo — em tự nhớ vào học nhé.</p>
-          <button onclick="closeModal()">Đã hiểu</button>
+          <p class="muted" style="margin-top:14px">${icon("alert")} Web không gửi thông báo — em tự nhớ vào học nhé.</p>
+          <div class="dlg-actions"><button class="btn-sun" onclick="closeModal()">Đã hiểu</button></div>
         </div></div>`;
     }
 
@@ -3704,26 +3709,26 @@
     // ngày là ôn tập, nhưng hôm nay em chưa học từ nào nên chưa có gì để ôn. Không
     // nói ra thì em mở trang chủ, thấy mục Ôn tập trống trơn và tưởng web hỏng.
     const BUOC_HUONG_DAN = [
-      { ico: "👋", tieu: "Chào em!",
+      { ico: "sparkles", tieu: "Chào em!",
         noi: `<p>Đây là <b>hướng dẫn học tập</b> của PISA Vocab. Em <span class="nhan-manh">đọc kỹ từng bước</span> nhé — chỉ mất 1 phút, nhưng học đúng cách thì nhớ lâu hơn rất nhiều.</p>
-              <p class="muted">Bấm <b>Tiếp →</b> để sang bước sau.</p>` },
-      { ico: "📅", tieu: "Bước 1 — Mỗi ngày vào Ôn tập trước",
-        noi: `<p>Việc <b>đầu tiên</b> mỗi ngày là mở mục <b>🔥 Ôn tập</b> và làm cho hết. Đây là những từ em <span class="nhan-manh">sắp quên</span> — ôn đúng ngày thì nhớ được rất lâu.</p>
-              <p class="muted">⚠️ <b>Hôm nay em chưa có gì để ôn</b> — vì chưa học từ nào cả. Học xong bài hôm nay thì <b>ngày mai</b> mục Ôn tập mới có từ.</p>` },
-      { ico: "📘", tieu: "Bước 2 — Học bộ từ được giao",
+              <p class="muted">Bấm <b>Tiếp</b> để sang bước sau.</p>` },
+      { ico: "calendar", tieu: "Bước 1 — Mỗi ngày vào Ôn tập trước",
+        noi: `<p>Việc <b>đầu tiên</b> mỗi ngày là mở mục <b>Ôn tập</b> và làm cho hết. Đây là những từ em <span class="nhan-manh">sắp quên</span> — ôn đúng ngày thì nhớ được rất lâu.</p>
+              <p class="muted">${icon("alert")} <b>Hôm nay em chưa có gì để ôn</b> — vì chưa học từ nào cả. Học xong bài hôm nay thì <b>ngày mai</b> mục Ôn tập mới có từ.</p>` },
+      { ico: "book", tieu: "Bước 2 — Học bộ từ được giao",
         noi: `<p><span class="nhan-manh">Hôm nay em bắt đầu từ đây</span> — vì chưa có gì để ôn, đây chính là việc đầu tiên của em.</p>
               <p>Từ ngày mai, ôn xong mới tới bước này. Mỗi tuần em cần <b>học xong bộ được giao</b> trước hạn.</p>
-              <p><b>Trong một bộ</b> thì làm theo thứ tự: xem <b>🃏 Flashcard</b> một lượt cho quen mặt chữ, rồi làm <b>✏️ Bài tập</b>.</p>
+              <p><b>Trong một bộ</b> thì làm theo thứ tự: xem <b>Flashcard</b> một lượt cho quen mặt chữ, rồi làm <b>Bài tập</b>.</p>
               <p class="muted">Chỉ <b>Bài tập</b> mới được tính là đã học từ và đưa từ vào lịch ôn.</p>
-              <p class="muted">⚠️ Đây là thứ tự <b>bên trong một bộ</b>, không phải thứ tự của cả ngày.
+              <p class="muted">${icon("alert")} Đây là thứ tự <b>bên trong một bộ</b>, không phải thứ tự của cả ngày.
                 Việc đầu tiên mỗi ngày vẫn là <b>Ôn tập</b> ở Bước 1 — không được bỏ qua.</p>` },
-      { ico: "🔁", tieu: "Bước 3 — Còn thời gian thì ôn lại bộ cũ",
+      { ico: "repeat", tieu: "Bước 3 — Còn thời gian thì ôn lại bộ cũ",
         noi: `<p>Xong hai việc trên mà vẫn còn sức, hãy <b>ôn lại bộ đã giao trước đó</b> — chứ không phải học thêm bộ mới.</p>
               <p><span class="nhan-manh">Ôn lại từ cũ có ích hơn học thêm từ mới</span> rất nhiều.</p>` },
-      { ico: "🛑", tieu: "Bước 4 — Đừng học quá nhiều",
+      { ico: "alert", tieu: "Bước 4 — Đừng học quá nhiều",
         noi: `<p><span class="nhan-manh">Mỗi tuần</span> em chỉ nên học <b>tối đa 45 từ mới</b>.</p>
               <p>Học dồn một lúc thì tuần sau phần ôn tập phình lên rất to, mà nhớ thì chẳng nhớ được bao nhiêu. Chậm mà đều luôn thắng.</p>
-              <p class="muted">⚠️ Web không gửi thông báo — em tự nhớ vào học mỗi ngày nhé.</p>` }
+              <p class="muted">${icon("alert")} Web không gửi thông báo — em tự nhớ vào học mỗi ngày nhé.</p>` }
     ];
     function veBuocHuongDan(i, key) {
       const b = BUOC_HUONG_DAN[i], cuoi = i === BUOC_HUONG_DAN.length - 1;
@@ -3731,12 +3736,12 @@
         <div class="modal-back"><div class="modal huong-dan hd-buoc">
           <div class="hd-cham">${BUOC_HUONG_DAN.map((_, k) =>
             `<span class="${k === i ? "nay" : k < i ? "roi" : ""}"></span>`).join("")}</div>
-          <h3>${b.ico} ${b.tieu}</h3>
+          <h3>${icon(b.ico)} ${b.tieu}</h3>
           <div class="hd-noi">${b.noi}</div>
           <div class="hd-nut">
-            ${i ? `<button class="btn-ghost" onclick="veBuocHuongDan(${i - 1}, '${key}')">← Quay lại</button>` : ""}
-            <button class="btn-green" onclick="${cuoi ? `xongHuongDan('${key}')` : `veBuocHuongDan(${i + 1}, '${key}')`}">${
-              cuoi ? "Bắt đầu học 🚀" : "Tiếp →"}</button>
+            ${i ? `<button class="btn-ghost" onclick="veBuocHuongDan(${i - 1}, '${key}')">${icon("back")} Quay lại</button>` : ""}
+            <button class="btn-sun" onclick="${cuoi ? `xongHuongDan('${key}')` : `veBuocHuongDan(${i + 1}, '${key}')`}">${
+              cuoi ? "Bắt đầu học" : `Tiếp ${icon("next")}`}</button>
           </div>
         </div></div>`;
     }

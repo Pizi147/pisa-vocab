@@ -339,7 +339,7 @@ function confirmBox(opts) {
           ${o.note ? `<p class="muted" style="margin-top:10px">${o.note}</p>` : ""}
           <div class="dlg-actions">
             ${o._noCancel ? "" : `<button class="btn-ghost" data-no>${o.cancelText || "Hủy"}</button>`}
-            <button class="${o.danger ? "btn-red" : ""}" data-yes>${o.okText || "Đồng ý"}</button>
+            <button class="${o.danger ? "btn-red" : "btn-sun"}" data-yes>${o.okText || "Đồng ý"}</button>
           </div>
         </div></div>`;
     root.querySelector("[data-yes]").onclick = () => done(true);
@@ -491,9 +491,10 @@ function bangCanhBao(id, text, thuLai) {
     o.setAttribute("aria-live", "polite");
     boc.appendChild(o);
   }
-  o.innerHTML = `<span class="cb-txt">⚠️ ${esc(text)}</span>`
-    + (thuLai ? `<button class="cb-btn" type="button">Thử lại</button>` : "")
-    + `<button class="cb-x" type="button" aria-label="Đóng">✕</button>`;
+  // Pop sticker 11/2026: biểu tượng SVG thay ⚠️/✕; nút Thử lại là nút đen .btn-ink.
+  o.innerHTML = `<span class="cb-txt">${icon("alert")}<span>${esc(text)}</span></span>`
+    + (thuLai ? `<button class="cb-btn btn-ink" type="button">${icon("refresh")} Thử lại</button>` : "")
+    + `<button class="cb-x" type="button" aria-label="Đóng">${icon("x")}</button>`;
   if (thuLai) o.querySelector(".cb-btn").onclick = () => { xoaCanhBao(id); thuLai(); };
   o.querySelector(".cb-x").onclick = () => xoaCanhBao(id);
 }

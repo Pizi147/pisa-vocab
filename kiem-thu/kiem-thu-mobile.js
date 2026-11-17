@@ -1381,6 +1381,54 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)];
       });
       ghi(`pop: ô chỉ số Tiến độ @${rong}px không tràn — một hàng ≥412px, 2 + 1 ở 360px, chip ≥44px`, !td.length, td.join(" · "));
+
+      // ---- Task 5.3: hộp thoại — điện thoại: tấm trượt bám đáy, rộng hết màn; máy tính: giữa, ≤ 520px ----
+      const hop = await p.evaluate(async () => {
+        const loi = [], dt = innerWidth < 768, cho = () => new Promise(r => setTimeout(r, 450));
+        const doHop = ten => {
+          const m = [...document.querySelectorAll(".modal")].pop();
+          if (!m) return loi.push(ten + ": không có .modal");
+          const r = m.getBoundingClientRect(), s = getComputedStyle(m);
+          if (dt) {
+            if (Math.abs(r.bottom - innerHeight) > 1) loi.push(`${ten}: không bám đáy (đáy ${Math.round(r.bottom)}/${innerHeight})`);
+            if (r.left > 1 || r.right < innerWidth - 1) loi.push(`${ten}: không rộng hết màn (${Math.round(r.left)}–${Math.round(r.right)})`);
+            if (parseFloat(s.borderTopLeftRadius) < 10 || parseFloat(s.borderBottomLeftRadius) > 0) loi.push(ten + ": bo góc không phải hai góc trên");
+          } else {
+            if (r.width > 521) loi.push(`${ten}: rộng ${Math.round(r.width)}px > 520`);
+            if (Math.abs(r.left - (innerWidth - r.right)) > 2) loi.push(ten + ": không nằm giữa");
+          }
+          if (r.top < 0 || r.bottom > innerHeight + 1) loi.push(ten + ": thò khỏi khung nhìn");
+          if (s.backgroundColor !== getComputedStyle(document.documentElement).getPropertyValue("--noi").trim() && s.backgroundColor === getComputedStyle(document.body).backgroundColor)
+            loi.push(ten + ": nền trùng nền trang (không phải lớp nổi)");
+          m.querySelectorAll("button").forEach(b => {
+            if (dt && b.getBoundingClientRect().height < 44) loi.push(`${ten}: nút "${b.textContent.trim().slice(0, 14)}" < 44px`);
+          });
+        };
+        try {
+          openChangePw(); await cho(); doHop("đổi mật khẩu"); closeModal();
+          const pr = confirmBox({ title: "Thoát bài?", message: "Tiến độ đã được lưu." }); await cho(); doHop("xác nhận");
+          document.querySelector("#dlg-root [data-no]").click(); await pr;
+          // toast: viên thuốc mực, chữ vàng
+          toast("Đã lưu"); await cho();
+          const t = document.getElementById("toast"), tr = t.getBoundingClientRect(), ts = getComputedStyle(t);
+          if (parseFloat(ts.borderTopLeftRadius) < tr.height / 2 - 1) loi.push("toast không phải viên thuốc");
+          const mau = document.createElement("i"); mau.style.color = "var(--sun)"; document.body.appendChild(mau);
+          if (ts.color !== getComputedStyle(mau).color) loi.push("toast chữ không vàng: " + ts.color);
+          mau.remove();
+          if (tr.right > innerWidth + 1 || tr.left < -1) loi.push("toast tràn ngang");
+          // băng cảnh báo: nút Thử lại ≥ 44px trên điện thoại, không tràn
+          bangCanhBao("pop-do", "Chưa lưu được tiến độ — mạng đang chập chờn, em bấm thử lại nhé", () => {});
+          const o = document.querySelector('[data-cb="pop-do"]');
+          o.querySelectorAll("button").forEach(b => {
+            const r = b.getBoundingClientRect();
+            if (dt && r.height < 44) loi.push(`băng: nút cao ${Math.round(r.height)}px`);
+            if (r.right > innerWidth + 1) loi.push("băng: nút tràn");
+          });
+          xoaCanhBao("pop-do");
+        } finally { closeModal(); }
+        return [...new Set(loi)];
+      });
+      ghi(`pop: hộp thoại @${rong}px — ${rong < 768 ? "bám đáy, rộng hết màn" : "giữa màn ≤ 520px"}; toast viên thuốc; nút ≥44px`, !hop.length, hop.join(" · "));
     }
     await ctx.close();
   }

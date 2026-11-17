@@ -27,6 +27,9 @@ const MAN = [
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
+  ["hop-thoai", "hoc-sinh.html", "openChangePw()"],
+  ["huong-dan", "hoc-sinh.html", "veBuocHuongDan(2, 'x')"],
+  ["bang-canh-bao", "hoc-sinh.html", "bangCanhBao('anh', 'Chưa lưu được tiến độ — mạng đang chập chờn. Bài làm của em vẫn ở đây, bấm thử lại nhé.', () => {}); toast('Đã đưa \"habitat\" vào phần ôn hôm nay')"],
   // Màn làm bài: Supabase giả không giữ dòng ghi nên không mở phiên thật được —
   // dựng curSession sẵn rồi gọi đúng hàm vẽ (xem PHIEN bên dưới).
   ["lam-bai-sai", "hoc-sinh.html", "phienGia('chon').then(it => answer(it, 2))"],

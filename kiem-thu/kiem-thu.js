@@ -13183,7 +13183,8 @@ HARD.unref && HARD.unref();
     // Không nói rõ thì em đọc bước này rồi tưởng cả ngày cứ Flashcard xong là làm
     // Bài tập, bỏ qua luôn phần Ôn tập hàng ngày ở bước trước.
     const src = S.src;
-    const i = src.indexOf("🃏 Flashcard</b> một lượt");
+    // Pop sticker 11/2026: hướng dẫn bỏ emoji 🃏 trước chữ Flashcard — neo theo chữ.
+    const i = src.indexOf("Flashcard</b> một lượt");
     if (i < 0) return "không tìm thấy câu hướng dẫn Flashcard → Bài tập";
     const quanh = src.slice(i - 400, i + 700);
     if (!/trong một bộ|trong bộ|Bên trong|bên trong một bộ/i.test(quanh))
@@ -17295,6 +17296,50 @@ HARD.unref && HARD.unref();
     if (e) loi.push("còn emoji làm nhãn/nút: " + e);
     S.win.eval(`switchView("home")`);
     return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- Task 5.3: hộp thoại, hướng dẫn, thông báo, băng cảnh báo ---
+  await check("pop: hộp thoại + hướng dẫn + băng cảnh báo — tiêu đề/nút không emoji, biểu tượng SVG", async () => {
+    const w = S.win, d = w.document, loi = [];
+    const emo = el => ((el && el.outerHTML) || "").match(/\p{Extended_Pictographic}|[🧭ⓘ→←✕]/u);
+    const soi = (ten, coIcon) => {
+      const m = d.querySelector("#modal-root .modal");
+      if (!m) return loi.push(ten + ": không mở hộp");
+      const h = m.querySelector("h3");
+      if (emo(h)) loi.push(`${ten}: tiêu đề còn "${emo(h)[0]}"`);
+      if (coIcon && !(h && h.querySelector("svg"))) loi.push(ten + ": tiêu đề thiếu biểu tượng SVG");
+      m.querySelectorAll("button").forEach(b => { if (emo(b)) loi.push(`${ten}: nút "${b.textContent.trim().slice(0, 20)}"`); });
+    };
+    w.eval("openChangePw()"); soi("đổi mật khẩu", true);
+    ["cp-old", "cp-new", "cp-new2"].forEach(id => {
+      const i = d.getElementById(id);
+      if (!i || !i.labels || !i.labels.length) loi.push("đổi mật khẩu: ô #" + id + " không có nhãn gắn for");
+    });
+    w.eval("closeModal(); helpMemory()"); soi("cách học hiệu quả", true);
+    w.eval("closeModal(); hopCachHocDung()"); soi("cách học đúng", true);
+    const muted = d.querySelector("#modal-root .modal .muted");
+    if (emo(muted)) loi.push("cách học đúng: dòng nhắc còn emoji");
+    for (let i = 0; i < w.eval("BUOC_HUONG_DAN.length"); i++) {
+      w.eval(`veBuocHuongDan(${i}, "pop-thu")`); soi("hướng dẫn bước " + i, true);
+    }
+    w.eval("closeModal()");
+    w.eval(`hoiTranOnTap("habitat", 50)`); soi("trần 50 từ", true); w.eval("_chotUuTien(false)");
+    // hộp khuyến nghị 45/60 từ: không chờ 3 giây — chỉ soi rồi đóng
+    const pHop = w.eval(`hopKhuyenNghi({ tieuDe: "T", loi: "L", nutOk: "Ok", nutTiep: "Tiếp" })`);
+    if (!d.querySelector("#modal-root .modal .btn-sun[data-ok]")) loi.push("khuyến nghị: nút chính không phải .btn-sun");
+    d.querySelector("#modal-root [data-tiep]").disabled = false; d.querySelector("#modal-root [data-tiep]").click(); await pHop;
+    // băng cảnh báo: thay chứ không chồng (luật cũ) + áo mới
+    w.eval(`bangCanhBao("pop-kt", "Chưa lưu được", () => {}); bangCanhBao("pop-kt", "Chưa lưu được lần hai", () => {})`);
+    const o = d.querySelectorAll('[data-cb="pop-kt"]');
+    if (o.length !== 1) loi.push(o.length + " băng (phải thay, không chồng)");
+    else {
+      if (!o[0].querySelector(".cb-txt svg")) loi.push("băng: thiếu biểu tượng SVG");
+      if (emo(o[0])) loi.push("băng: còn emoji/ký tự " + emo(o[0])[0]);
+      if (!o[0].querySelector(".cb-btn.btn-ink")) loi.push("băng: nút Thử lại không phải .btn-ink");
+      if (!o[0].querySelector(".cb-x svg")) loi.push("băng: nút đóng không phải biểu tượng");
+    }
+    w.eval(`xoaCanhBao("pop-kt")`);
+    return loi.length ? [...new Set(loi)].join(" · ") : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
