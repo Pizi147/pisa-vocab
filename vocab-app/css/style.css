@@ -457,19 +457,31 @@ tbody tr:last-child td { border-bottom: none; }
 /* Lọc bằng chip thay cho 4 ô select */
 .pg-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 12px; }
 .pg-chips .spacer { flex: 1; }
+/* Pop sticker 11/2026: chip = viên thuốc viền mực, đang chọn nền xanh chữ trắng.
+   Cao ≥ 44px trên điện thoại (ngón tay chạm). */
 .pg-chips .chip {
-  margin: 0; padding: 7px 15px; border-radius: var(--r-full); cursor: pointer;
-  background: var(--card); color: var(--text); border: 1px solid var(--border);
-  font-size: .88rem; font-weight: 600; transition: .15s;
+  --ic-net: var(--ic-600);
+  margin: 0; min-height: 44px; padding: 6px 16px; border-radius: var(--r-full); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--card); color: var(--text); border: var(--vien); box-shadow: var(--sticker-1);
+  font-size: .9rem; font-weight: 600;
 }
-.pg-chips .chip { box-shadow: none; transition: all var(--t-fast); }
-.pg-chips .chip:hover { border-color: var(--accent); background: var(--card2); transform: none; box-shadow: var(--sh-1); }
-.pg-chips .chip.on { background: var(--accent-btn); border-color: var(--accent-btn); color: #fff; }
-.chip-search {
-  flex: 0 1 190px; padding: 7px 14px; border-radius: var(--r-full);
-  border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: .88rem;
+.pg-chips .chip .ic { width: 17px; height: 17px; flex: none; }
+.pg-chips .chip:hover { background: var(--card2); filter: none; }
+.pg-chips .chip.on { background: var(--blue); color: var(--on-blue); }
+/* ô tìm: kính lúp SVG nằm trong nhãn bọc ô (không emoji trong placeholder) */
+.chip-tim {
+  position: relative; flex: 0 1 220px; min-width: 150px; margin: 0;
+  display: flex; align-items: center; color: var(--muted);
 }
-.chip-search:focus { border-color: var(--accent); outline: none; }
+.chip-tim > .ic { position: absolute; left: 14px; width: 18px; height: 18px; pointer-events: none; }
+.chip-tim .chip-search {
+  width: 100%; min-height: 44px; margin: 0; padding: 8px 14px 8px 40px;
+  border-radius: var(--r-full); border: var(--vien); background: var(--card);
+  color: var(--text); font-size: 16px; box-shadow: none;
+}
+.chip-tim .chip-search:focus { outline: 3px solid var(--ring); outline-offset: 1px; }
+@media (max-width: 560px) { .chip-tim { flex: 1 1 100%; } }
 
 /* MỘT TỪ = MỘT DÒNG, KHÔNG cần bấm mở.
    Thứ tự đọc trái→phải: chấm màu · từ + nghĩa · nhãn cảnh báo · thanh % · nút.
@@ -1330,7 +1342,7 @@ details.card > summary:hover { color: var(--accent); }
    thật. Vạch dọc nói đúng điều cần nói mà không tô màu vào dữ liệu. Đủ rõ để thấy,
    không đủ đậm để tranh chỗ với đường số liệu. */
 .ch-tuan { stroke: var(--border); stroke-width: 1.5; opacity: .85; }
-.ch-today { fill: rgba(91,140,255,.13); }
+.ch-today { fill: rgb(157 176 255 / .13); }
 /* ĐƯỜNG SỐ CÂU + BÓNG ĐỔ dưới đường. Bóng chỉ để mắt bám lấy hình dạng cả kỳ,
    nên phải RẤT NHẠT — đậm lên là nó thành một khối màu và che mất chính đường. */
 .ch-net { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
@@ -1352,6 +1364,14 @@ details.card > summary:hover { color: var(--accent); }
 .ch-dai { stroke: var(--card); stroke-width: 2; }
 /* Nền vàng sáng thì chữ trắng không đọc được — mực đen cho riêng mức ấy. */
 .ch-daiso.ok { fill: #1a1400; }
+/* Pop sticker 11/2026 — đo WCAG trên đúng giá trị token (chữ trong dải là kênh
+   đọc CHÍNH, phải ≥ 4.5:1):
+     tối: xanh #3BC97E trắng 2.1 / mực 8.7 · cam #FF922B 2.2 / 8.3 · đỏ #F03E6E 3.7 / 5.0
+          → cả bốn mức chữ MỰC.
+     sáng: xanh #0B7A45 trắng 5.4 · đỏ #B3123B trắng 6.9 → giữ trắng;
+           cam #E8590C trắng 3.6 / mực 5.2 → mực. */
+.ch-daiso { fill: #17130B; }
+html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .ch-num { font-size: 11px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
 .ch-day.today { fill: var(--accent); font-weight: 700; }
@@ -2275,16 +2295,47 @@ html.light .cta-main.done { color: #fff; }
 
 /* Một dòng, không phải ô chỉ số: trang đã có 3 ô rồi, thêm nữa là loãng.
    Màu chỉ để nhận ra xu hướng trong nửa giây, không phải để khen chê. */
+/* Pop sticker 11/2026: thẻ viền mực mảnh, chấm màu đầu dòng thay viền trái dày. */
 .nhip {
+  display: flex; align-items: baseline; gap: 10px;
   padding: 10px 14px; margin: 0 0 var(--s-3);
-  background: var(--bg2); border: 1px solid var(--border);
-  border-left: 3px solid var(--muted); border-radius: var(--r-sm);
-  font-size: .92rem;
+  background: var(--card); border: 2px solid var(--ink); border-radius: var(--r-md);
+  font-size: .95rem; line-height: 1.45;
 }
-.nhip.len   { border-left-color: var(--green); }
-.nhip.deu   { border-left-color: var(--accent); }
-.nhip.xuong { border-left-color: var(--orange); }
-.nhip.moi   { border-left-color: var(--accent2); }
+.nhip::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%;
+  border: 2px solid var(--ink); background: var(--muted); transform: translateY(1px); }
+.nhip.len::before   { background: var(--mint); }
+.nhip.deu::before   { background: var(--blue); }
+.nhip.xuong::before { background: var(--amber); }
+.nhip.moi::before   { background: var(--sun); }
+
+/* BA Ô CHỈ SỐ TIẾN ĐỘ — sticker màu đặc, chữ mực (Pop sticker 11/2026).
+   Ba ô một hàng ≥ 412px; 360–411px: hai ô trên, ô thứ ba trải cả hàng dưới.
+   Chỉ áp trong #pg-tiles: .tile còn dùng ở trang thầy/cô (phase 6). */
+#pg-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+#pg-tiles .tile {
+  --ic-net: var(--ic-700);
+  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  padding: var(--s-3) var(--s-4); min-width: 0;
+}
+#pg-tiles .tile:hover { transform: none; box-shadow: var(--sticker-2); }
+#pg-tiles .tile.mint  { background: var(--mint);  color: var(--on-mint); }
+#pg-tiles .tile.sun   { background: var(--sun);   color: var(--on-sun); }
+#pg-tiles .tile.coral { background: var(--coral); color: var(--on-coral); }
+#pg-tiles .t-lab {
+  display: flex; align-items: center; gap: 6px; color: inherit;
+  font-weight: 700; font-size: .78rem; letter-spacing: .04em;
+}
+#pg-tiles .t-lab .ic { width: 17px; height: 17px; flex: none; }
+#pg-tiles .t-val {
+  color: inherit; font-family: var(--font-tieu-de); font-weight: 800;
+  font-size: 2.2rem; line-height: 1.05; margin-top: 6px; font-variant-numeric: tabular-nums;
+}
+#pg-tiles .t-sub { color: inherit; opacity: .85; font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 411px) {
+  #pg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #pg-tiles .tile:last-child { grid-column: 1 / -1; }
+}
 
 /* Cố ý nhìn giống màn làm bài của học sinh, không giống bảng quản trị: mục đích
    là để thầy/cô thấy ĐÚNG thứ em sẽ thấy chứ không phải bản tóm tắt. */

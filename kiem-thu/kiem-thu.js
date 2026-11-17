@@ -3569,9 +3569,12 @@ HARD.unref && HARD.unref();
       if (!dXong || !dCon) return "không vẽ ra hai dòng từ để so";
       // Từ CÒN NỢ phải hiện "🚨 40 ngày" và chấm đỏ — nếu không thì màn hình đang
       // hỏng vì lý do khác và phép thử sẽ xanh oan.
-      if (!/🚨/.test(dCon.textContent) || !dCon.querySelector(".wl-dot.bad"))
+      // Pop sticker 11/2026: nhãn bỏ quên đổi 🚨 → biểu tượng SVG; canh nhãn
+      // .badge.red "N ngày" thay vì tìm emoji (cùng ý nghĩa).
+      const boQuen = x => [...x.querySelectorAll(".badge.red")].some(b => /\d+ ngày/.test(b.textContent));
+      if (!boQuen(dCon) || !dCon.querySelector(".wl-dot.bad"))
         return "từ chưa thi xong mà không hiện nhãn bỏ quên — màn hình đang sai chỗ khác";
-      if (/🚨/.test(dXong.textContent))
+      if (boQuen(dXong))
         return "từ đã thi xong VẪN bị ghi bỏ quên N ngày: " + dXong.textContent.trim().slice(0, 120);
       if (/cần ôn/.test(dXong.textContent))
         return "vẫn giục em ôn một từ đã xong hẳn: " + dXong.textContent.trim().slice(0, 120);
@@ -17268,6 +17271,30 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : "OK";
     })()`);
     return r === "OK" ? true : r;
+  });
+
+  // --- Task 5.2: Tiến độ ---
+  await check("pop: Tiến độ — 3 ô sticker màu, chip có biểu tượng, ô tìm có kính lúp, không emoji làm nhãn", async () => {
+    await S.win.eval("showMyProgress()"); await wait(200);
+    const d = S.win.document, v = d.getElementById("view-progress"), loi = [];
+    const tiles = [...v.querySelectorAll("#pg-tiles .tile")];
+    const mau = ["mint", "sun", "coral"];
+    if (tiles.length !== 3) loi.push(tiles.length + " ô");
+    tiles.forEach((t, i) => {
+      if (!t.classList.contains(mau[i])) loi.push(`ô ${i + 1} không phải khối ${mau[i]}`);
+      if (!t.querySelector(".t-lab svg")) loi.push(`ô ${i + 1} nhãn thiếu biểu tượng SVG`);
+    });
+    v.querySelectorAll("#pg-chips .chip[data-f]:not([data-f=''])").forEach(c => {
+      if (!c.querySelector("svg")) loi.push(`chip "${c.textContent.trim()}" thiếu biểu tượng`);
+    });
+    const tim = d.getElementById("pg-search");
+    if (/\p{Extended_Pictographic}/u.test(tim.placeholder)) loi.push("ô tìm còn emoji trong placeholder");
+    if (!tim.closest("label")?.querySelector("svg")) loi.push("ô tìm thiếu biểu tượng kính lúp");
+    const nhan = [...v.querySelectorAll("h1, h2, #pg-tiles, #pg-chips, #pg-body button, #pg-body .badge, summary")];
+    const e = nhan.map(x => (x.outerHTML.match(/\p{Extended_Pictographic}/u) || [])[0]).find(Boolean);
+    if (e) loi.push("còn emoji làm nhãn/nút: " + e);
+    S.win.eval(`switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

@@ -97,7 +97,7 @@
 
     <!-- ============ TIẾN ĐỘ CỦA TÔI ============ -->
     <div id="view-progress" class="hidden">
-      <div class="page-head"><h1>📈 Tiến độ của tôi</h1>
+      <div class="page-head"><h1>Tiến độ của tôi</h1>
         <span class="sub">Nhìn nhanh mình đang ở đâu, từ nào cần chú ý</span></div>
 
       <!-- Nhịp học: trang này vốn chỉ nói em ĐANG Ở ĐÂU. Dòng này nói em đang đi
@@ -105,7 +105,7 @@
       <div id="pg-nhip"></div>
       <div class="tiles" id="pg-tiles"></div>
 
-      <div class="section-title"><h2>📊 Lịch sử học</h2><span class="line"></span>
+      <div class="section-title"><h2>Lịch sử học</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem">chọn khoảng thời gian muốn xem</span></div>
       <div class="card"><div id="pg-chart" class="muted">Đang tải...</div></div>
 
@@ -116,11 +116,14 @@
            đọc hiểu "sắp xếp theo % thuộc tăng dần" nữa. Mặc định đã xếp từ yếu lên trước. -->
       <div class="pg-chips" id="pg-chips" onclick="if(event.target.classList.contains('chip'))pgChip(event.target)">
         <button class="chip on"    data-f="">Tất cả</button>
-        <button class="chip"       data-f="due">🔥 Cần ôn</button>
-        <button class="chip"       data-f="weak">⚠️ Còn yếu</button>
-        <button class="chip"       data-f="mastered">🏆 Đã thuộc</button>
+        <button class="chip"       data-f="due"><span data-ic="flame"></span> Cần ôn</button>
+        <button class="chip"       data-f="weak"><span data-ic="alert"></span> Còn yếu</button>
+        <button class="chip"       data-f="mastered"><span data-ic="trophy"></span> Đã thuộc</button>
         <span class="spacer"></span>
-        <input id="pg-search" class="chip-search" placeholder="🔍 tìm từ..." oninput="renderMyProgress()" onclick="event.stopPropagation()">
+        <!-- Pop sticker 11/2026: kính lúp là biểu tượng SVG trong nhãn bọc ô (không
+             còn emoji trong placeholder); aria-label vì chữ gợi ý không phải nhãn. -->
+        <label class="chip-tim" onclick="event.stopPropagation()"><span data-ic="search"></span>
+          <input id="pg-search" class="chip-search" placeholder="tìm từ..." aria-label="Tìm từ" oninput="renderMyProgress()"></label>
       </div>
       <div id="pg-body" class="muted">Đang tải...</div>
     </div>
@@ -2199,18 +2202,20 @@
       const act = await getStudentActivity(student.id);
       veNhipHoc(pgData.nhip);
 
-      const tile = (cls, val, lab, sub) =>
-        `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
+      // Pop sticker 11/2026: ba sticker màu cố định — đã thuộc bạc hà · cần ôn vàng ·
+      // chuỗi san hô (chữ mực). Màu theo Ô, không theo con số: số nói tình trạng.
+      const tile = (cls, ic, val, lab, sub) =>
+        `<div class="tile ${cls}"><div class="t-lab">${icon(ic)}${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("pg-tiles").innerHTML =
-        tile("accent", `${mastered}/${live.length}`, "🏆 Từ đã thuộc",
+        tile("mint", "trophy", `${mastered}/${live.length}`, "Từ đã thuộc",
              `${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
-        tile(due ? "orange" : "green", due, "🔥 Cần ôn hôm nay",
+        tile("sun", "flame", due, "Cần ôn hôm nay",
              due ? (ovAll.od ? `trong đó ${ovAll.od} từ bỏ quên` : "vào mục Ôn tập nhé")
                  : "em đã ôn hết rồi 🎉") +
         // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện số 0 ở
         // đây là nói dối em rằng em vừa mất chuỗi vì mạng chập chờn.
-        tile(act.streak == null ? "" : act.streak >= 3 ? "green" : "",
-             act.streak == null ? "—" : act.streak, "⚡ Chuỗi ngày học",
+        tile("coral", "zap",
+             act.streak == null ? "—" : act.streak, "Chuỗi ngày học",
              act.streak == null ? "chưa tải được — chuỗi của em không mất đâu"
                : act.streak >= 3 ? "giữ nhịp tốt lắm!" : "học mỗi ngày để nối chuỗi");
 
@@ -2236,10 +2241,10 @@
       const lech = tuanNay - tuanTruoc;
       let cls, chu;
       if (!tuanTruoc)      { cls = "moi";  chu = `Tuần này em học <b>${tuanNay} từ</b> — tuần đầu tiên, cứ giữ nhịp này nhé.`; }
-      else if (lech > 0)   { cls = "len";  chu = `Tuần này em học <b>${tuanNay} từ</b>, nhiều hơn tuần trước <b>${lech} từ</b>. 📈`; }
+      else if (lech > 0)   { cls = "len";  chu = `Tuần này em học <b>${tuanNay} từ</b>, nhiều hơn tuần trước <b>${lech} từ</b>.`; }
       else if (lech === 0) { cls = "deu";  chu = `Tuần này em học <b>${tuanNay} từ</b>, đúng bằng tuần trước — nhịp rất đều.`; }
       else                 { cls = "xuong"; chu = `Tuần này em học <b>${tuanNay} từ</b>, ít hơn tuần trước <b>${-lech} từ</b>.`; }
-      el.innerHTML = `<div class="nhip ${cls}">${chu}</div>`;
+      el.innerHTML = `<div class="nhip ${cls}"><span>${chu}</span></div>`;
     }
 
     // Bộ lọc bằng nút chip — mặc định "Tất cả"
@@ -2327,22 +2332,22 @@
               <span class="wl-mean">${esc(ngan)}</span>
             </button>
             <span class="wl-tags">
-              ${xepHang ? `<span class="badge" title="Buổi ôn hôm nay đã đủ ${curBuckets?.cap || CAP_ON_TAP} từ. Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">⏳ chờ tới lượt</span>`
-                : od > 0 ? `<span class="badge red">🚨 ${od} ngày</span>`
-                : canOn ? `<span class="badge orange">🔥 cần ôn</span>` : ""}
+              ${xepHang ? `<span class="badge" title="Buổi ôn hôm nay đã đủ ${curBuckets?.cap || CAP_ON_TAP} từ. Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
+                : od > 0 ? `<span class="badge red">${icon("alert")} ${od} ngày</span>`
+                : canOn ? `<span class="badge orange">${icon("flame")} cần ôn</span>` : ""}
               ${p !== null ? `<span class="badge">${r._agg.correct}/${t}</span>` : ""}
             </span>
             <span class="wl-bar">${memoryBarHtml(r._pct)}</span>
             <span class="wl-act">
-              <button class="btn-icon btn-sm" data-tip="Nghe phát âm" data-doc="${esc(r.term)}">🔊</button>
+              <button class="btn-icon btn-sm" data-tip="Nghe phát âm" aria-label="Nghe phát âm" data-doc="${esc(r.term)}">${icon("volume")}</button>
               ${!daTat && !daHoanTatBac5(r._srs) && !canOn && !xepHang
                 ? `<button class="btn-icon btn-sm" data-tip="Ưu tiên: đưa từ này vào phần ôn hôm nay"
-                     data-uutien="${r.id}" data-uutien-ten="${esc(r.term)}">⚡</button>` : ""}
+                     data-uutien="${r.id}" data-uutien-ten="${esc(r.term)}" aria-label="Ưu tiên">${icon("zap")}</button>` : ""}
               ${daTat
-                ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')">↩</button>`
+                ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')" aria-label="Học lại từ này">${icon("refresh")}</button>`
                 : choDuyetTu
-                  ? `<button class="btn-icon btn-sm" disabled data-tip="Đang chờ thầy/cô duyệt — trong lúc chờ em vẫn học từ này bình thường">⏳</button>`
-                  : `<button class="btn-icon btn-sm ok" data-tip="Xin thầy/cô cho nghỉ từ này" data-thuoc="${r.id}" data-thuoc-ten="${esc(r.term)}">✓</button>`}
+                  ? `<button class="btn-icon btn-sm" disabled data-tip="Đang chờ thầy/cô duyệt — trong lúc chờ em vẫn học từ này bình thường" aria-label="Đang chờ thầy/cô duyệt">${icon("clock")}</button>`
+                  : `<button class="btn-icon btn-sm ok" data-tip="Xin thầy/cô cho nghỉ từ này" data-thuoc="${r.id}" data-thuoc-ten="${esc(r.term)}" aria-label="Xin cho nghỉ từ này">${icon("check")}</button>`}
             </span>
           </div>`;
       }
@@ -2365,14 +2370,14 @@
         // Tiêu đề bộ chỉ giữ 3 thứ: tên · số từ đã thuộc · thanh mức nhớ.
         // Hạn nộp chỉ hiện khi thật sự có, các con số còn lại đã có ở ô chỉ số phía trên.
         const dlBadge = dl
-          ? `<span class="badge ${dlOver ? "red" : "orange"}">📅 ${dlOver ? `quá hạn ${sum.dlLate} ngày` : `còn ${daysBetweenStr(today, dl)} ngày`}</span>`
+          ? `<span class="badge ${dlOver ? "red" : "orange"}">${icon("calendar")} ${dlOver ? `quá hạn ${sum.dlLate} ngày` : `còn ${daysBetweenStr(today, dl)} ngày`}</span>`
           : "";
         // BỘ gập lại, chỉ THƯ MỤC mở sẵn: tiêu đề bộ đã có đủ badge tóm tắt
         // (bỏ quên / yếu / đã thuộc / thanh %), mở hết ra thì trang quá dài.
         return `<details class="card" data-key="s:${sid}" style="padding:14px 20px;margin:8px 0;background:var(--bg2)">
           <summary class="set-sum">
             <b class="s-name">${esc(setName[sid] || "?")}</b>
-            <span class="s-alert">${dlBadge}${ov.od ? `<span class="badge red">🚨 ${ov.od} bỏ quên</span>` : ""}${weakN ? `<span class="badge orange">⚠️ ${weakN} yếu</span>` : ""}</span>
+            <span class="s-alert">${dlBadge}${ov.od ? `<span class="badge red">${icon("alert")} ${ov.od} bỏ quên</span>` : ""}${weakN ? `<span class="badge orange">${icon("bulb")} ${weakN} yếu</span>` : ""}</span>
             <span class="s-stat">${mastered}/${rows.length} từ đã thuộc</span>
             <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
           <div style="margin-top:8px">${inner}</div></details>`;
@@ -2400,7 +2405,7 @@
         const blocks = byFolder[fname].map(([sid, rows]) => setBlock(sid, rows)).join("");
         // nếu đang lọc 1 bộ cụ thể thì không cần bọc folder
         if (fSet) return blocks;
-        const title = fname === "__other" ? "📦 Bộ khác" : "📂 " + esc(fname);
+        const title = fname === "__other" ? "Bộ khác" : esc(fname);
         const setCount = byFolder[fname].length;
         // Badge GỌN ở tiêu đề thư mục: gộp số liệu của mọi bộ bên trong, để
         // nhìn lướt là biết thư mục nào đang có vấn đề mà không phải mở ra.
@@ -2409,8 +2414,8 @@
         const yeuF = moiTu.filter(r => r._pct < 50).length;
         const thuocF = moiTu.filter(r => looksMastered(r._pct)).length;
         const nhan = [
-          ovF.od ? `<span class="badge red">🚨 ${ovF.od}</span>` : "",
-          yeuF ? `<span class="badge orange">⚠️ ${yeuF}</span>` : "",
+          ovF.od ? `<span class="badge red">${icon("alert")} ${ovF.od}</span>` : "",
+          yeuF ? `<span class="badge orange">${icon("bulb")} ${yeuF}</span>` : "",
           `<span class="badge ${thuocF === moiTu.length ? "green" : ""}">${thuocF}/${moiTu.length} thuộc</span>`
         ].join("");
         return `<details class="card" data-key="f:${esc(fname)}" open>

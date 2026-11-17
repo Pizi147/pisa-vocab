@@ -1044,7 +1044,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // ============================================================
   // Điện thoại: 3 tab dính đáy, đủ to để ngón cái chạm, và phần cuối trang không
   // bị thanh che (container chừa đệm đáy ≥ chiều cao thanh). Máy tính: thanh nằm trên.
-  for (const [rong, cao] of [[360, 740], [390, 844], [1366, 768]]) {
+  // Pop sticker 11/2026: thêm 412px (mốc "một hàng ba ô" của Tiến độ, Task 5.2)
+  for (const [rong, cao] of [[360, 740], [390, 844], [412, 915], [1366, 768]]) {
     const dt = rong < 768;
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
     await ctx.addInitScript(GIA);
@@ -1355,6 +1356,31 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)];
       });
       ghi(`pop: ôn tập @${rong}px — khối có việc tô đặc có bóng, khối trống phẳng, nút ≥44px, không tràn`, !on.length, on.join(" · "));
+
+      // ---- Task 5.2: Tiến độ — ô chỉ số: một hàng ≥ 412px, 2 + 1 ở 360px, không tràn ----
+      const td = await p.evaluate(async () => {
+        const loi = [];
+        // kho giả bên này trả rỗng → dựng 3 ô bằng đúng markup hàm vẽ thật sinh ra
+        await showMyProgress().catch(() => {});
+        const tiles = [...document.querySelectorAll("#pg-tiles .tile")];
+        if (tiles.length !== 3) loi.push(tiles.length + " ô");
+        const r = tiles.map(t => t.getBoundingClientRect());
+        r.forEach((x, i) => { if (x.right > innerWidth + 1 || x.left < -1) loi.push(`ô ${i + 1} tràn`); });
+        tiles.forEach((t, i) => { if (t.scrollWidth > t.clientWidth + 1) loi.push(`ô ${i + 1} chữ tràn khỏi ô`); });
+        if (r.length === 3) {
+          const hang = new Set(r.map(x => Math.round(x.top))).size;
+          if (innerWidth >= 412 && hang !== 1) loi.push(`${hang} hàng ô ở ${innerWidth}px (đúng ra 1)`);
+          if (innerWidth < 412 && hang !== 2) loi.push(`${hang} hàng ô ở ${innerWidth}px (đúng ra 2 + 1)`);
+        }
+        if (innerWidth < 768) document.querySelectorAll("#pg-chips .chip, #pg-search").forEach(c => {
+          const h = c.getBoundingClientRect().height;
+          if (h && h < 44) loi.push(`chip/ô tìm cao ${Math.round(h)}px`);
+        });
+        if (document.documentElement.scrollWidth > innerWidth + 1) loi.push("trang tràn ngang");
+        switchView("home");
+        return [...new Set(loi)];
+      });
+      ghi(`pop: ô chỉ số Tiến độ @${rong}px không tràn — một hàng ≥412px, 2 + 1 ở 360px, chip ≥44px`, !td.length, td.join(" · "));
     }
     await ctx.close();
   }
