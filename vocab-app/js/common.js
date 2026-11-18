@@ -359,12 +359,28 @@ function shuffle(arr) {
 // đóng xong trả focus về nút đã mở hộp. Không dùng <dialog>/showModal: phải đổi cả chục
 // nơi dựng hộp và jsdom của bộ phép thử chưa chạy được showModal.
 let _dlgSo = 0;
+// Chỗ focus cuối cùng NGOÀI hộp thoại = nút đã mở hộp. Không đọc activeElement lúc hộp hiện:
+// giuHopThoai chạy từ MutationObserver, lúc đó hàm mở hộp (popThemLop…) đã focus ô nhập
+// TRONG hộp rồi — trả focus về ô nhập vừa bị gỡ là rơi xuống <body>.
+let _focusNgoaiHop = null;
+document.addEventListener("focusin", e => {
+  if (e.target && e.target.closest && !e.target.closest(".modal-back")) _focusNgoaiHop = e.target;
+});
 function giuHopThoai(boc) {
   if (!boc || boc._gt) return;
   boc._gt = true;
-  boc._opener = document.activeElement;
+  const a = document.activeElement;
+  boc._opener = a && a.closest && !a.closest(".modal-back") && a !== document.body ? a : _focusNgoaiHop;
   const hop = boc.querySelector(".modal");
   if (!hop) return;
+  // Hộp mở mà focus còn ở ngoài (modal() không tự focus) → đưa vào: ô nhập đầu, không có thì
+  // nút chính (không phải nút ghost "Quay lại/Hủy"), cuối cùng mới tới thứ bấm được đầu tiên.
+  if (!hop.contains(document.activeElement)) {
+    const dich = hop.querySelector("input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled)")
+      || hop.querySelector("button:not(.btn-ghost):not(:disabled)")
+      || hop.querySelector(_DLG_DUNG_DUOC);
+    if (dich) dich.focus({ preventScroll: true });
+  }
   if (!hop.hasAttribute("role")) hop.setAttribute("role", "dialog");
   hop.setAttribute("aria-modal", "true");
   const tieuDe = hop.querySelector("h1, h2, h3");
@@ -402,7 +418,12 @@ if (typeof MutationObserver === "function") {
       if (!laBoc(n)) return;
       const o = n._opener, a = document.activeElement;
       // chỉ trả focus khi nó đang mồ côi (nút đã đóng hộp bị gỡ → focus về body)
-      if (o && o.isConnected && o.focus && (!a || a === document.body || !a.isConnected)) o.focus({ preventScroll: true });
+      if (o && o.isConnected && o.focus && (!a || a === document.body || !a.isConnected)) {
+        o.focus({ preventScroll: true });
+        // nút mở hộp nằm trong menu vừa đóng (vd "Đổi mật khẩu" trong menu tài khoản) thì
+        // không nhận focus được → về nút mở menu đó
+        if (document.activeElement !== o) o.closest("details")?.querySelector("summary")?.focus({ preventScroll: true });
+      }
     });
     d.addedNodes.forEach(n => { if (laBoc(n)) giuHopThoai(n); });
   })).observe(document.documentElement, { childList: true, subtree: true });

@@ -646,6 +646,9 @@ tbody tr:last-child td { border-bottom: none; }
   background: var(--den-co-dinh); color: var(--sun); border: 2.5px solid var(--ink);
   padding: 10px 20px; border-radius: var(--r-full); font-size: .95rem; font-weight: 600; line-height: 1.35;
   opacity: 0; transition: opacity var(--t-base), transform var(--t-base);
+  /* sửa lỗi đợt 2: toast ẩn (opacity 0) vẫn đậu trên thanh tab dưới và NUỐT cú chạm —
+     toast không có gì để bấm, nên không bao giờ nhận chạm */
+  pointer-events: none;
   z-index: 200; max-width: min(90vw, 560px); width: max-content; text-align: center; box-shadow: var(--sticker-1);
 }
 @media (max-width: 767px) {
@@ -2297,6 +2300,8 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 }
 .lop-bo > summary .muted { font-size: .84rem; }
 .lop-bo .lop-bo-ds { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 2px 16px; }
+/* sửa lỗi đợt 2: tên bộ dài không xuống dòng, chạy quá mép thẻ ở 360px */
+.lop-bo .badge, .lop-bo-mot .badge { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .lop-bo-mot, .lop-bo-trong { margin: 8px 0 4px; font-size: .9rem; }
 
 /* Dòng "nơi bộ này được giao" ở tab Bộ từ vựng. Trước đây đặt style thẳng trong
@@ -3399,6 +3404,12 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
        vùng dính đáy KHÔNG được nuốt cả màn — trần nửa khung nhìn, dài hơn thì cuộn
        bên trong, đề bài phía trên luôn còn chỗ. */
     max-height: 50vh; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain;
+  }
+  /* sửa lỗi đợt 2: khung nhìn thấp (bàn phím ảo mở ở chế độ gõ, xoay ngang) — vùng dính
+     đáy che mất dòng đề và nút "Tiếp" phải cuộn trong hộp. Thấp vậy thì thả về dòng chảy
+     thường: đề, ô nhập, phản hồi, nút xếp nối nhau, cuộn trang là thấy hết. */
+  @media (max-height: 480px) {
+    #answer-zone { position: static; max-height: none; overflow: visible; }
   }
   /* khoảng thở giữa phương án cuối và vùng trả lời khi nó còn ở chỗ của mình */
   #session-area > .choices, #session-area > .the-de { margin-bottom: var(--s-4); }

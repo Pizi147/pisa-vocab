@@ -75,7 +75,7 @@
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>
-    if (getStudentSession()) location.href = "hoc-sinh.html";
+    if (getStudentSession()) location.replace("hoc-sinh.html");
     // Lỗi hiện NGAY DƯỚI nút (role=alert, ô sai có aria-invalid, focus nhảy tới ô sai) chứ không
     // chỉ toast 3 giây. Dùng chung cho đăng nhập (dn-loi) và đăng ký (reg-loi).
     function baoLoi(idLoi, msg, ...oSai) {
@@ -102,7 +102,7 @@
         if (!st) return baoLoi("dn-loi", "Sai tên đăng nhập hoặc mật khẩu", "username", "password");
         if (!st.is_active) return baoLoi("dn-loi", "Tài khoản đang bị khóa — hỏi thầy/cô nhé", "username");
         setStudentSession({ id: st.id, username: st.username, display_name: st.display_name, class_id: st.class_id, level: st.level });
-        location.href = "hoc-sinh.html";
+        location.replace("hoc-sinh.html");
       } catch (e) {
         baoLoi("dn-loi", "Lỗi kết nối: " + e.message);
       } finally {
@@ -119,6 +119,8 @@
       document.getElementById("box-login").classList.toggle("hidden", which !== "login");
       document.getElementById("box-reg").classList.toggle("hidden", which !== "reg");
       if (which === "reg") loadClassOptions();
+      // nút vừa bấm nằm trong hộp vừa ẩn → focus rơi xuống <body>; đưa vào ô đầu của hộp mới
+      document.getElementById(which === "reg" ? "reg-username" : "username").focus({ preventScroll: true });
     }
     let classesLoaded = false;
     async function loadClassOptions() {
@@ -150,7 +152,7 @@
           ...(error.message.includes("duplicate") ? ["reg-username"] : []));
         setStudentSession({ id: data.id, username: data.username, display_name: data.display_name, class_id: data.class_id, level: data.level });
         toast("🎉 Tạo tài khoản thành công!");
-        setTimeout(() => location.href = "hoc-sinh.html", 700);
+        setTimeout(() => location.replace("hoc-sinh.html"), 700);
       } catch (e) { baoLoi("reg-loi", "Lỗi: " + e.message); }
       finally { btn.disabled = false; btn.textContent = "Tạo tài khoản"; }
     }

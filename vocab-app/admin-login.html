@@ -46,7 +46,7 @@
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>
-    if (isAdmin()) location.href = "admin.html";
+    if (isAdmin()) location.replace("admin.html");
     // Lỗi hiện NGAY DƯỚI nút (role=alert, ô sai có aria-invalid) chứ không chỉ toast 3 giây.
     function baoLoi(msg, ...oSai) {
       document.getElementById("dn-loi").textContent = msg || "";
@@ -66,7 +66,7 @@
         if (error) throw error;
         if (data.password_hash !== hash) return baoLoi("Sai mật khẩu", "password");
         setAdminSession();
-        location.href = "admin.html";
+        location.replace("admin.html");
       } catch (e) { baoLoi("Lỗi: " + e.message); }
       finally { btn.disabled = false; }
     }
