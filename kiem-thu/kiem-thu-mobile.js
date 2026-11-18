@@ -1670,6 +1670,147 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
   }
 
+  // ============================================================
+  // POP STICKER ĐỢT 2 — PHASE A: ĐO MÀU TÍNH TOÁN THẬT TRONG CHROME (18/11/2026)
+  // ============================================================
+  // Phép thử cũ chỉ đọc cặp token PHẲNG trong CSS (--red trên --card). Huy hiệu và chip bậc lại
+  // dùng color-mix(): nền là màu PHA, chữ là màu pha — không đọc được từ nguồn. Ở đây dựng phần
+  // tử thật, hỏi Chrome màu đã tính, ghép nền lên các lớp cha rồi đo tỉ lệ WCAG, cả sáng lẫn tối,
+  // trên nền thẻ và nền trang. Cũng đo viền ô nhập/nút ghost (WCAG 1.4.11 ≥ 3:1).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    const kq = await p.evaluate(() => {
+      const st = document.createElement("style"); st.textContent = "*{transition:none!important;animation:none!important}";
+      document.head.appendChild(st);
+      const so = s => {
+        let m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        m = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+        if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        return null;
+      };
+      const tren = (fg, bg) => [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+      const nen = el => {
+        const ch = []; for (let e = el; e; e = e.parentElement) { const c = so(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) ch.push(c); }
+        let b = [255, 255, 255]; for (let i = ch.length - 1; i >= 0; i--) b = tren(ch[i], b); return b;
+      };
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const the = document.createElement("div"); the.className = "card"; the.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
+      const hopNoi = document.createElement("div"); hopNoi.className = "modal"; hopNoi.style.cssText = "position:fixed;left:0;top:300px;width:300px;z-index:9";
+      const mauChu = ["badge green", "badge red", "badge orange", "badge blue", "bac-chip b1", "bac-chip b2", "bac-chip b3", "bac-chip b4", "bac-chip b5"];
+      const mau = mauChu.map(c => `<span class="${c}">Chữ</span>`).join("") + '<input class="o-thu"><button class="btn-ghost nut-thu">ghost</button>';
+      the.innerHTML = mau; hopNoi.innerHTML = '<input class="o-thu"><button class="btn-ghost nut-thu">ghost</button>';
+      document.body.append(the, hopNoi);
+      const trong = document.createElement("div"); trong.style.cssText = "position:fixed;left:0;top:500px;width:300px;z-index:9";
+      trong.innerHTML = mauChu.map(c => `<span class="${c}">Chữ</span>`).join("") + '<input class="o-thu"><button class="btn-ghost nut-thu">ghost</button>';
+      document.body.append(trong);
+      const loi = [], dem = { chu: 0, vien: 0 }, thapNhat = {};
+      for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        for (const [ten, goc] of [["thẻ", the], ["nền trang", trong]]) {
+          goc.querySelectorAll(".badge, .bac-chip").forEach(el => {
+            const f = so(getComputedStyle(el).color), b = nen(el);
+            if (!f || !b) { loi.push(`${che} ${ten} .${el.className}: không đọc được màu`); return; }
+            const t = ti(tren(f, b), b); dem.chu++;
+            const k = che + " " + el.className.replace(/ /g, "."); thapNhat[k] = Math.min(thapNhat[k] || 99, t);
+            if (t < 4.5) loi.push(`${che} ${ten} .${el.className.replace(/ /g, ".")} ${t.toFixed(2)}:1`);
+          });
+        }
+        for (const [ten, goc] of [["thẻ", the], ["lớp nổi", hopNoi], ["nền trang", trong]]) {
+          goc.querySelectorAll(".o-thu, .nut-thu").forEach(el => {
+            const vien = so(getComputedStyle(el).borderTopColor), b = nen(goc);
+            if (!vien) { loi.push(`${che} viền ${el.className} trên ${ten}: không đọc được màu (${getComputedStyle(el).borderTopColor})`); return; }
+            const t = ti(tren(vien, b), b); dem.vien++;
+            if (t < 3) loi.push(`${che} viền ${el.className} trên ${ten} ${t.toFixed(2)}:1 (<3)`);
+          });
+        }
+      }
+      document.documentElement.classList.remove("light");
+      return { loi, dem };
+    });
+    ghi("pop đợt 2: huy hiệu + chip bậc đo màu TÍNH TOÁN thật (color-mix) ≥ 4.5:1, viền ô nhập/nút ghost ≥ 3:1, sáng+tối",
+        !kq.loi.length && kq.dem.chu >= 36 && kq.dem.vien >= 12,
+        kq.loi.slice(0, 6).join(" · ") + (kq.dem.chu < 36 || kq.dem.vien < 12 ? ` · mới đo ${kq.dem.chu} chữ / ${kq.dem.vien} viền` : ""));
+
+    // vòng focus 3px thật, nhấn nút lún translate(2px,2px) thật, chỗ giữ icon tĩnh
+    const kq2 = await p.evaluate(async () => {
+      const loi = [];
+      const b = document.createElement("button"); b.className = "btn-ghost"; b.textContent = "thử"; b.id = "tmp-nut";
+      b.style.cssText = "position:fixed;left:20px;top:20px;z-index:99";
+      document.body.appendChild(b);
+      const sp = document.createElement("span"); sp.setAttribute("data-ic", "book"); sp.style.cssText = "position:fixed;left:100px;top:20px;font-size:20px";
+      document.body.appendChild(sp);
+      const rs = sp.getBoundingClientRect();
+      if (Math.abs(rs.width - 23) > 1 || Math.abs(rs.height - 23) > 1) loi.push(`span[data-ic] rỗng cao ${rs.height}px rộng ${rs.width}px (cần 1.15em = 23px)`);
+      sp.remove();
+      return { loi, vi: b.getBoundingClientRect().toJSON() };
+    });
+    await p.keyboard.press("Shift");           // có thao tác bàn phím → focus() lập trình tính là focus-visible
+    const ring = await p.evaluate(() => { const b = document.getElementById("tmp-nut"); b.focus(); const s = getComputedStyle(b); return { w: s.outlineWidth, st: s.outlineStyle, off: s.outlineOffset }; });
+    if (ring.w !== "3px" || ring.st !== "solid") kq2.loi.push(`vòng focus ${ring.w} ${ring.st} (cần 3px solid — khối :focus-visible 2px cũ còn đè)`);
+    await p.evaluate(() => document.getElementById("tmp-nut").blur());
+    await p.close(); await ctx.close();
+    // nhấn nút: đo ở khung máy tính — chuột thật mới bật :active (cảm ứng giả lập của điện thoại thì không)
+    const ctxD = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+    await ctxD.addInitScript(GIA);
+    await ctxD.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const pD = await ctxD.newPage();
+    await pD.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await pD.waitForTimeout(400);
+    const vi = await pD.evaluate(() => {
+      const b = document.createElement("button"); b.className = "btn-ghost"; b.textContent = "thử"; b.id = "tmp-nut";
+      b.style.cssText = "position:fixed;left:20px;top:20px;z-index:99999"; document.body.appendChild(b);   // trên cả hộp hướng dẫn lần đầu
+      return b.getBoundingClientRect().toJSON();
+    });
+    await pD.mouse.move(vi.x + 10, vi.y + 10);
+    await pD.mouse.down(); await pD.waitForTimeout(350);
+    const lun = await pD.evaluate(() => getComputedStyle(document.getElementById("tmp-nut")).transform);
+    await pD.mouse.up();
+    if (lun !== "matrix(1, 0, 0, 1, 2, 2)") kq2.loi.push("nhấn nút không 'lún' translate(2px,2px): " + lun);
+    await pD.close(); await ctxD.close();
+    ghi("pop đợt 2: vòng focus 3px có hiệu lực, nhấn nút lún translate(2px,2px), span[data-ic] giữ chỗ 1.15em", !kq2.loi.length, kq2.loi.join(" · "));
+  }
+
+  // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
+  for (const [trang, ten] of [["dang-nhap.html", "đăng nhập học sinh"], ["admin-login.html", "đăng nhập quản trị"]]) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.addInitScript(() => { localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); });
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + trang, { waitUntil: "load" });
+    await p.waitForTimeout(300);
+    const loi = [];
+    const dau = trang === "dang-nhap.html" ? "#username" : "#password";
+    await p.focus(dau);
+    await p.keyboard.press("Enter");        // để trống → phải báo lỗi tại chỗ (chứng tỏ Enter ở ô ĐẦU cũng gửi form)
+    await p.waitForTimeout(150);
+    const r1 = await p.evaluate(() => {
+      const e = document.getElementById("dn-loi"), b = document.getElementById("loginBtn"), rb = b.getBoundingClientRect(), re = e.getBoundingClientRect();
+      return { chu: e.textContent.trim(), role: e.getAttribute("role"), hien: re.height > 0, duoiNut: re.top >= rb.bottom - 1,
+               invalid: [...document.querySelectorAll("[aria-invalid=true]")].map(i => i.id) };
+    });
+    if (!r1.chu) loi.push("Enter ở ô đầu không gửi form / không báo lỗi tại chỗ");
+    if (r1.role !== "alert") loi.push("vùng lỗi không phải role=alert");
+    if (!r1.hien || !r1.duoiNut) loi.push("lỗi không hiện ngay dưới nút");
+    if (!r1.invalid.length) loi.push("ô sai không có aria-invalid");
+    await p.keyboard.type("a");              // gõ lại → lỗi tự xoá
+    await p.waitForTimeout(100);
+    const r2 = await p.evaluate(() => ({ chu: document.getElementById("dn-loi").textContent.trim(), inv: document.querySelectorAll("[aria-invalid=true]").length }));
+    if (r2.chu || r2.inv) loi.push("gõ lại mà lỗi/aria-invalid không xoá");
+    ghi(`pop đợt 2: ${ten} — <form>: Enter báo lỗi tại chỗ (role=alert, dưới nút, aria-invalid), gõ lại thì xoá`, !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
   await browser.close();
   server.close();
 
