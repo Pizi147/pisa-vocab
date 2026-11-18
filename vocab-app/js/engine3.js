@@ -6362,9 +6362,9 @@ function chartSvg(series, opts = {}) {
       + `<text class="ch-axis" x="${padL - 7}" y="${y + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
   }
 
-  // ---- ĐƯỜNG MƯỢT + TÔ BÓNG ----
+  // ---- ĐƯỜNG (đoạn thẳng nối các ngày) + TÔ BÓNG ----
   const pts = series.count.map((c, i) => [cx(i), yC(c)]);
-  const duong = _duongMuot(pts, padT, day);
+  const duong = _duongGap(pts, padT, day);
   const nen = n > 1
     ? `<path class="ch-nen" d="${duong} L ${pts[n - 1][0].toFixed(1)} ${day} L ${pts[0][0].toFixed(1)} ${day} Z"></path>`
     : "";
@@ -6442,49 +6442,16 @@ function chartSvg(series, opts = {}) {
 }
 
 // ============================================================
-// ĐƯỜNG CONG MƯỢT MÀ KHÔNG BỊA RA SỐ LIỆU
+// ĐƯỜNG NỐI CÁC NGÀY — ĐOẠN THẲNG, KHÔNG LƯỢN  (Pop sticker đợt 2, 18/11/2026)
 // ============================================================
-// ⚠️ KHÔNG DÙNG Catmull-Rom / Bézier "làm mượt" thông thường. Đã thử: ở dữ liệu
-// lên xuống gấp (0 → 51 → 0 câu, đúng nhịp học thật của các em) đường lượn VỌT
-// QUA đỉnh và TỤT DƯỚI đáy — vẽ ra "60 câu" ở một ngày em làm 51, và "âm mấy câu"
-// ở ngày em nghỉ. Hãm độ căng xuống chỉ làm nhẹ bớt chứ không hết.
-//
-// Nay dùng nội suy Hermite ĐƠN ĐIỆU (Fritsch–Carlson 1980): độ dốc ở mỗi điểm
-// được kẹp lại sao cho đường KHÔNG THỂ vượt ra ngoài khoảng giá trị của hai điểm
-// hai bên. Vẫn mượt, nhưng đỉnh cao nhất của đường luôn đúng bằng ngày cao nhất.
-// Một biểu đồ mà người xem tự tin đọc ra con số sai còn tệ hơn không vẽ.
-function _duongMuot(pts, yMin, yMax) {
-  const n = pts.length;
-  if (!n) return "";
+// Trước đây là đường cong Hermite đơn điệu (đã chặn được vọt đỉnh). Critique 18/11:
+// số câu mỗi ngày là số RỜI — đường cong mượt giữa ngày 0 câu và ngày 4 câu vẽ ra một
+// "ngọn đồi" như thể em học dần lên rồi dần xuống trong ngày, thứ không có thật. Đoạn
+// thẳng nối chấm nói đúng: ngày này N câu, ngày sau M câu. Đoạn thẳng nằm trọn giữa hai
+// chấm nên không bao giờ vọt khỏi khung (phép thử "không vọt ra ngoài khung" vẫn canh).
+function _duongGap(pts, yMin, yMax) {
   const kep = v => Math.max(yMin, Math.min(yMax, v));
-  if (n === 1) return `M ${pts[0][0].toFixed(1)} ${kep(pts[0][1]).toFixed(1)}`;
-
-  // dốc của từng đoạn thẳng nối hai điểm liền nhau
-  const d = [];
-  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
-  // dốc tại mỗi điểm = trung bình hai đoạn hai bên
-  const m = [d[0]];
-  for (let i = 1; i < n - 1; i++) m.push((d[i - 1] + d[i]) / 2);
-  m.push(d[n - 2]);
-  // ⚠️ ĐÂY LÀ CHỖ CHẶN VỌT ĐỈNH. Hai đoạn đổi chiều (một lên một xuống) thì điểm
-  // giữa là đỉnh/đáy thật → dốc phải bằng 0. Còn lại kẹp dốc trong 3 lần dốc đoạn.
-  for (let i = 0; i < n - 1; i++) {
-    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
-    const a = m[i] / d[i], b = m[i + 1] / d[i];
-    if (a < 0) m[i] = 0;
-    if (b < 0) m[i + 1] = 0;
-    const t = Math.hypot(a, b);
-    if (t > 3) { m[i] = 3 / t * a * d[i]; m[i + 1] = 3 / t * b * d[i]; }
-  }
-
-  let s = `M ${pts[0][0].toFixed(1)} ${kep(pts[0][1]).toFixed(1)}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = pts[i + 1][0] - pts[i][0];
-    const c1x = pts[i][0] + h / 3, c1y = kep(pts[i][1] + m[i] * h / 3);
-    const c2x = pts[i + 1][0] - h / 3, c2y = kep(pts[i + 1][1] - m[i + 1] * h / 3);
-    s += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${pts[i + 1][0].toFixed(1)} ${kep(pts[i + 1][1]).toFixed(1)}`;
-  }
-  return s;
+  return pts.map((p, i) => `${i ? "L" : "M"} ${p[0].toFixed(1)} ${kep(p[1]).toFixed(1)}`).join(" ");
 }
 
 // đánh dấu mức độ nhớ (không tính vào điểm nhớ — chỉ để xếp thứ tự bài tập)

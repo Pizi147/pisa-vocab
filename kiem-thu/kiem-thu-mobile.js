@@ -1205,6 +1205,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         bo.className = "grid cols2"; bo.innerHTML = theBoHtml(s, st, todayStr());
         document.getElementById("sets-list").appendChild(bo);
         const the = bo.querySelector(".set-card"), r = the.getBoundingClientRect(), loi = [];
+        // đợt 2: thẻ không rộng hơn khung danh sách (bóng sticker 3px được nằm trong lề trang)
+        const khung = document.getElementById("sets-list").getBoundingClientRect();
+        if (r.right > khung.right + 1) loi.push(`thẻ thò ${Math.round(r.right - khung.right)}px khỏi khung`);
         the.querySelectorAll("*").forEach(el => {
           const e = el.getBoundingClientRect();
           if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) loi.push((el.className.baseVal ?? el.className) + " tràn khung");
@@ -1270,11 +1273,19 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (b.left < term.right - 1 || b.top > term.bottom) loi.push("ô bậc không nằm bên phải từ");
           if (b.right > rr.right + 1) loi.push("ô bậc thò khỏi dòng");
           // hai nút bằng nhau, cùng hàng (luật PG "đúng hàng lối")
+          // Pop sticker đợt 2: LUÔN hai ô bằng nhau (thiếu nút Ưu tiên thì ô trống giữ chỗ),
+          // cách nhau ≥ 16px (hai việc ngược nhau), nút ≥ 40px (sàn cũ 36px — đợt 2 bỏ thanh %
+          // và nhãn trùng nên dòng vẫn ≤ 170px, xem phép thử dưới)
+          const o = [...r.querySelectorAll(".w-nut > *")].map(x => x.getBoundingClientRect());
+          if (o.length !== 2) loi.push(o.length + " ô nút");
+          else {
+            if (Math.abs(o[0].width - o[1].width) > 1 || Math.abs(o[0].top - o[1].top) > 1) loi.push("hai ô nút lệch");
+            if (o[1].left - o[0].right < 15.5) loi.push(`hai nút cách ${Math.round(o[1].left - o[0].right)}px`);
+          }
           const n = [...r.querySelectorAll(".w-nut > button")].map(x => x.getBoundingClientRect());
-          if (n.length === 2 && (Math.abs(n[0].width - n[1].width) > 1 || Math.abs(n[0].top - n[1].top) > 1)) loi.push("hai nút lệch");
-          // Pop sticker 11/2026: sàn 36px (không phải 40) — dòng từ điện thoại phải gọn ≤ 170px;
-          // vẫn trên sàn 34px chung của dự án ("khối nút/lưới dạng bài không vỡ").
-          n.forEach(x => { if (x.height < 36) loi.push("nút thấp " + Math.round(x.height)); });
+          n.forEach(x => { if (x.height < 40) loi.push("nút thấp " + Math.round(x.height)); });
+          const doc = r.querySelector(".nut-doc").getBoundingClientRect();
+          if (doc.width < 40 || doc.height < 40) loi.push(`nút nghe ${Math.round(doc.width)}×${Math.round(doc.height)}`);
           r.querySelectorAll(".w-nut > button").forEach(x => { if (x.scrollWidth > x.clientWidth + 1) loi.push("chữ nút bị cắt: " + x.textContent.trim()); });
           r.querySelectorAll("*").forEach(el => { const e = el.getBoundingClientRect(); if (e.width && e.right > w + 1) loi.push((el.className.baseVal ?? el.className) + " tràn"); });
         });
@@ -1286,13 +1297,14 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         khung.innerHTML = ""; switchView("home");
         return [...new Set(loi)].slice(0, 4);
       });
-      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật`, !dt2.length, dt2.join(" · "));
+      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật; luôn 2 ô nút bằng nhau cách ≥16px, nút + nút nghe ≥ 40px`, !dt2.length, dt2.join(" · "));
       // ---- Dòng từ GỌN trên điện thoại: một dòng mẫu đủ thông tin ≤ 170px ----
       // Bộ 29 từ mà mỗi từ ~250px là cuộn 7 màn hình. Dòng mẫu có ĐỦ: từ + loa +
       // phiên âm, ô bậc, nhãn lịch ôn + nhãn trạng thái, nghĩa, câu ví dụ, thanh %
       // + lịch ôn, hai nút. Nhãn trạng thái nằm một hàng ngang bên trái; góc phải chỉ
       // còn ô bậc.
-      if (rong === 390) {
+      // Pop sticker đợt 2: đo thêm ở 360px (máy nhỏ nhất — chỗ dòng cao nhất)
+      if (rong === 360 || rong === 390) {
         const cao = await p.evaluate(async () => {
           switchView("set");
           const cfg = await loadConfig();
@@ -1315,7 +1327,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           khung.innerHTML = ""; switchView("home");
           return { h, loi, phan };
         });
-        ghi(`pop: dòng từ @390px — một từ đầy đủ ≤ 170px, nhãn một hàng bên trái`, cao.h <= 170 && !cao.loi.length,
+        ghi(`pop: dòng từ @${rong}px — một từ đầy đủ ≤ 170px, nhãn một hàng bên trái`, cao.h <= 170 && !cao.loi.length,
             `cao ${cao.h}px (${cao.phan}) ` + cao.loi.join(" · "));
       }
       // ---- Task 3.3: lưới dạng bài — MỘT cột < 768px, HAI cột từ 768px; thẻ khoá không bóng ----
@@ -1486,6 +1498,28 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return [...new Set(loi)];
       });
       ghi(`pop: ô chỉ số Tiến độ @${rong}px không tràn — một hàng ≥412px, 2 + 1 ở 360px, chip ≥44px`, !td.length, td.join(" · "));
+
+      // ---- Pop sticker đợt 2: nút nhỏ ở Tiến độ ≥ 40px, cách nhau ≥ 8px; bộ lọc khoảng thời gian ≥ 40px ----
+      const nutTd = await p.evaluate(async () => {
+        const loi = [];
+        await showMyProgress().catch(() => {});
+        // kho giả rỗng → vẽ MỘT dòng từ bằng đúng hàm của trang (_dongTienDo gán trong renderMyProgress)
+        const r = { id: "t1", set_id: "s", term: "accelerate", _pct: 40, _fc: null,
+                    _agg: { correct: 3, wrong: 5, skipped: 0 }, _srs: { stage: 2, next_review_date: addDaysStr(3) },
+                    word_senses: [{ definition: "tăng tốc, đẩy nhanh" }] };
+        const body = document.getElementById("pg-body");
+        body.innerHTML = _dongTienDo(r);
+        const nut = [...body.querySelectorAll(".wl-act button")].map(b => b.getBoundingClientRect());
+        if (nut.length < 2) loi.push(nut.length + " nút");
+        nut.forEach(b => { if (b.width < 40 || b.height < 40) loi.push(`nút ${Math.round(b.width)}×${Math.round(b.height)}`); });
+        for (let i = 1; i < nut.length; i++) if (nut[i].left - nut[i - 1].right < 7.5) loi.push(`hai nút cách ${Math.round(nut[i].left - nut[i - 1].right)}px`);
+        body.querySelectorAll(".wl-act button").forEach(b => { if (!b.getAttribute("aria-label")) loi.push("nút biểu tượng thiếu aria-label"); });
+        const pill = [...document.querySelectorAll("#pg-chart .act-pills button")];
+        pill.forEach(b => { const h = b.getBoundingClientRect().height; if (h && h < 40) loi.push(`bộ lọc thời gian cao ${Math.round(h)}px`); });
+        body.innerHTML = ""; switchView("home");
+        return [...new Set(loi)];
+      });
+      ghi(`pop đợt 2: Tiến độ @${rong}px — nút dòng từ ≥ 40×40, cách ≥ 8px, có aria-label; bộ lọc thời gian ≥ 40px`, !nutTd.length, nutTd.join(" · "));
 
       // ---- Task 5.3: hộp thoại — điện thoại: tấm trượt bám đáy, rộng hết màn; máy tính: giữa, ≤ 520px ----
       const hop = await p.evaluate(async () => {
