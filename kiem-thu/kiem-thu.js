@@ -3052,8 +3052,9 @@ HARD.unref && HARD.unref();
     const m = S.src.match(/const conLaiTuCua = k =>[\s\S]*?\n      \};/);
     if (!m) return "không đọc được conLaiTuCua";
     if (!/new Set\(/.test(m[0])) return "không đếm TỪ RIÊNG BIỆT — một từ nhiều câu sẽ bị đếm nhiều lần";
-    return /\$\{o\(conLaiTu, "TỪ CẦN LÀM"/.test(S.src)
-      ? true : 'ô "TỪ CẦN LÀM" vẫn lấy số câu';
+    // Pop sticker đợt 2: hub thôi dùng ô chỉ số — số "N từ cần làm" nằm trên MỘT dòng (.rh-so)
+    return /class="rh-so">\$\{conLaiTu\}<\/b> từ cần làm/.test(S.src)
+      ? true : 'dòng "N từ cần làm" vẫn lấy số câu';
   });
   check("ép bậc 1: từ chưa học của bộ giao quá hạn phải được GHI THẬT xuống CSDL", () => {
     // Dòng tạm trong bộ nhớ không đủ: PG bấm "✅ Đã xong — thôi nhắc" là bộ rời khỏi
@@ -15158,7 +15159,7 @@ HARD.unref && HARD.unref();
   });
   // Gộp 3 phép kiểm vào MỘT kịch bản tuần tự: chúng dùng chung một cửa sổ jsdom,
   // chạy song song thì hai cái sau đọc DOM trước khi dữ liệu giả kịp bơm vào.
-  check("trang Ôn tập: đủ 3 khối · mỗi khối 4 ô + 3 nút · số liệu khớp nhau", async () => {
+  check("trang Ôn tập: đủ 3 khối · mỗi khối một dòng số + một nút · số liệu khớp nhau", async () => {
     const w = S.win, d = S.win.document;
     // od2 có 2 từ, od1 có 1 từ, today RỖNG → tổng cần làm = 3
     w.eval(`
@@ -15184,14 +15185,16 @@ HARD.unref && HARD.unref();
     const mo = d.querySelectorAll("#rh-khoi .rh-box.trong").length;
     if (mo !== 1) return `${mo} khối được làm mờ, đáng lẽ 1 (mục "hôm nay" đang rỗng)`;
 
-    // (2) mỗi khối còn từ phải có đủ 4 ô chỉ số và 3 nút
+    // (2) Pop sticker đợt 2 (critique: hub là bảng số): mỗi khối còn từ = MỘT dòng số
+    // (.rh-so) + MỘT nút + liên kết "Xem chi tiết" (4 chỉ số + Flashcard nằm ở danh sách)
     const boxCo = [...d.querySelectorAll("#rh-khoi .rh-box:not(.trong)")];
     if (boxCo.length !== 2) return `${boxCo.length} khối có từ, đáng lẽ 2`;
     for (const b of boxCo) {
-      const so = b.querySelectorAll(".rv-stat").length;
-      if (so !== 4) return `một khối có ${so} ô chỉ số, đáng lẽ 4`;
-      const nut = b.querySelectorAll(".rh-acts button").length;
-      if (nut !== 3) return `một khối có ${nut} nút, đáng lẽ 3`;
+      if (b.querySelectorAll(".rv-stat").length) return "khối vẫn còn ô chỉ số";
+      if (b.querySelectorAll(".rh-so").length !== 1) return "khối thiếu dòng số .rh-so";
+      const nut = b.querySelectorAll("button").length;
+      if (nut !== 1) return `một khối có ${nut} nút, đáng lẽ 1`;
+      if (!/moDsOnTap\(/.test(b.querySelector("a.rh-xem")?.getAttribute("onclick") || "")) return "khối thiếu liên kết Xem chi tiết";
     }
 
     // (3) nút lớn và tổng các khối phải ra CÙNG một con số
@@ -15199,9 +15202,8 @@ HARD.unref && HARD.unref();
     if (!nutLon) return "thiếu nút lớn ở đầu trang";
     const m = nutLon.textContent.match(/(\d+)\s*từ/);
     if (!m) return `nút lớn không nói số từ: "${nutLon.textContent.trim().slice(0, 50)}"`;
-    const tong = boxCo.map(b => [...b.querySelectorAll(".rv-stat")]
-        .find(x => /TỪ CẦN LÀM/.test(x.textContent)))
-      .reduce((a, x) => a + (+x.querySelector(".rv-val").textContent || 0), 0);
+    const tong = boxCo.map(b => b.querySelector(".rh-so"))
+      .reduce((a, x) => a + (+x.textContent || 0), 0);
     if (+m[1] !== tong) return `nút ghi ${m[1]} từ nhưng cộng các khối ra ${tong} → hai số đá nhau`;
     if (tong !== 3) return `tổng ra ${tong}, đáng lẽ 3 (2 từ od2 + 1 từ od1)`;
 
@@ -15229,8 +15231,7 @@ HARD.unref && HARD.unref();
     const kBs = [...d.querySelectorAll("#rh-khoi .rh-box:not(.trong)")]
       .find(x => /Quá hạn 2 ngày/.test(x.textContent));
     if (!kBs) return "mất khối 'Quá hạn 2 ngày' sau khi dựng lại";
-    const oTu = [...kBs.querySelectorAll(".rv-stat")].find(x => /TỪ CẦN LÀM/.test(x.textContent));
-    const soTu = +oTu.querySelector(".rv-val").textContent;
+    const soTu = +kBs.querySelector(".rh-so").textContent;
     if (soTu < 1) return "ghi 0 TỪ CẦN LÀM trong khi từ 'b' chưa hề được hỏi";
     const nutBs = kBs.querySelector(".rh-nut");
     if (!nutBs) return "không có nút chính";
@@ -17294,9 +17295,91 @@ HARD.unref && HARD.unref();
       const c = r.querySelectorAll(".bac-chip");
       const w = S.win.eval("curBundle").words.find(x => x.id === r.dataset.tu);
       const bac = Math.max(0, Math.min(5, w?._srs?.stage ?? 0));
-      return c.length !== 1 || c[0].textContent.trim() !== LA[bac] || !c[0].classList.contains("b" + bac);
+      // Pop sticker đợt 2: ô bậc có thêm chữ ẩn .sr-only — chữ La Mã nằm trong span aria-hidden
+      const chu = (c[0]?.querySelector("[aria-hidden]") || c[0])?.textContent.trim();
+      return c.length !== 1 || chu !== LA[bac] || !c[0].classList.contains("b" + bac)
+        || !c[0].querySelector(".sr-only");
     });
     return xau.length ? `${xau.length}/${rows.length} dòng sai ô bậc` : true;
+  });
+  // --- Pop sticker đợt 2 (Phase C): dòng từ một tín hiệu trạng thái, luôn đủ hai ô nút ---
+  check("pop đợt 2: dòng từ — không nhãn bậc bằng chữ, không thanh %, không trùng chữ 'Đã thuộc', luôn 2 ô nút", () => {
+    const d = S.win.document, rows = [...d.querySelectorAll("#set-words .word-row")], loi = [];
+    if (!rows.length) return "không có dòng từ";
+    rows.forEach(r => {
+      if (r.querySelector(".membar")) loi.push("còn thanh %");
+      const nhan = [...r.querySelectorAll(".w-state .badge")].map(b => b.textContent.trim());
+      if (nhan.length > 1) loi.push("nhiều hơn một nhãn: " + nhan.join(" | "));
+      const nut = [...r.querySelectorAll(".w-nut > *")];
+      if (nut.length !== 2) loi.push(nut.length + " ô nút");
+      const chuNut = nut.map(x => x.textContent.trim().toLowerCase()).filter(Boolean);
+      if (nhan.some(n => chuNut.some(c => c && n.toLowerCase().includes(c)))) loi.push("nhãn trùng chữ với nút: " + nhan.join(" | "));
+    });
+    return loi.length ? [...new Set(loi)].slice(0, 3).join(" · ") : true;
+  });
+  // --- NÚT BACK (Android/trình duyệt): quay về màn trước, không thoát web ---
+  await check("pop đợt 2: nút Back quay về đúng màn trước; trong bài làm thì đi qua confirmExit", async () => {
+    const w = S.win, loi = [];
+    const cho = () => new Promise(r => setTimeout(r, 120));
+    const goc = { ce: w.confirmExit, ef: w.exitFlashcard };
+    try {
+      await w.eval("showHome()"); await cho();
+      w.eval("showMyProgress()"); await cho();
+      w.eval("showReviewHub()"); await cho();
+      if (w.eval("curView") !== "review-hub") loi.push("không vào được Ôn tập");
+      w.history.back(); await cho();
+      if (w.eval("curView") !== "progress") loi.push("Back từ Ôn tập về " + w.eval("curView") + ", đúng ra progress");
+      w.history.back(); await cho();
+      if (w.eval("curView") !== "home") loi.push("Back lần hai về " + w.eval("curView") + ", đúng ra home");
+      // trong bài làm: Back = lối thoát có sẵn (lưu tiến độ, về chỗ cũ), không tự đổi màn
+      w.eval(`window._goiThoat = 0; confirmExit = () => { _goiThoat++; switchView("home"); };
+              exitFlashcard = async () => { _goiThoat += 10; switchView("home"); };`);
+      w.eval(`openSet("set1")`); await cho();
+      w.eval(`switchView("session")`); await cho();
+      w.history.back(); await cho();
+      if (w.eval("_goiThoat") !== 1) loi.push("Back trong bài làm không gọi confirmExit (" + w.eval("_goiThoat") + ")");
+      w.eval(`switchView("flashcard")`); await cho();
+      w.history.back(); await cho();
+      if (w.eval("_goiThoat") !== 11) loi.push("Back trong flashcard không gọi exitFlashcard");
+      // đang mở hộp thoại: Back đóng hộp, màn đứng yên
+      w.eval(`showMyProgress()`); await cho();
+      w.eval(`openChangePw()`); await cho();
+      w.history.back(); await cho();
+      if (w.document.querySelector(".modal-back")) loi.push("Back không đóng hộp thoại");
+      if (w.eval("curView") !== "progress") loi.push("Back lúc mở hộp làm đổi màn sang " + w.eval("curView"));
+    } finally {
+      w.confirmExit = goc.ce; w.exitFlashcard = goc.ef;
+      w.eval(`closeModal(); switchView("home")`);
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
+  // --- Ô TÌM: đợi ngừng gõ rồi mới vẽ; lượt vẽ cũ về sau không đè lượt mới ---
+  await check("pop đợt 2: ô tìm từ — gõ liền 5 phím chỉ vẽ lại 1 lần (~150ms)", async () => {
+    const w = S.win, d = w.document;
+    await w.eval(`openSet("set1")`); await wait(150);
+    const goc = w.renderSetWords;
+    w.eval(`window._soLanVe = 0; window._veCu = renderSetWords; renderSetWords = () => { _soLanVe++; }`);
+    try {
+      const o = d.getElementById("set-search");
+      for (const c of ["h", "ha", "hab", "habi", "habit"]) { o.value = c; o.dispatchEvent(new w.Event("input")); }
+      const ngay = w.eval("_soLanVe");
+      await wait(300);
+      const sau = w.eval("_soLanVe");
+      return ngay === 0 && sau === 1 ? true : `vẽ ${ngay} lần ngay khi gõ, ${sau} lần sau khi ngừng (đúng ra 0 rồi 1)`;
+    } finally { w.renderSetWords = goc; d.getElementById("set-search").value = ""; }
+  });
+  await check("pop đợt 2: renderSetWords — lượt vẽ CŨ về sau không đè kết quả mới", async () => {
+    const w = S.win, d = w.document;
+    const goc = w.loadConfig, o = d.getElementById("set-search");
+    try {
+      // lượt 1 (chữ không khớp gì) chờ cấu hình lâu; lượt 2 (ô rỗng) về ngay
+      w.eval(`window._cfgGoc = loadConfig; loadConfig = () => new Promise(r => setTimeout(() => r(_cfgGoc()), 120));`);
+      o.value = "zzzkhongco"; const p1 = w.renderSetWords();
+      w.eval(`loadConfig = _cfgGoc;`);
+      o.value = ""; await w.renderSetWords(); await p1;
+      const n = d.querySelectorAll("#set-words .word-row").length;
+      return n > 0 ? true : "lượt cũ (không khớp) về sau đã xoá sạch danh sách";
+    } finally { w.loadConfig = goc; o.value = ""; }
   });
   check("pop: dòng từ không dùng emoji làm biểu tượng", () => {
     const h = S.win.document.getElementById("set-words").innerHTML;
@@ -17683,7 +17766,7 @@ HARD.unref && HARD.unref();
     await S.win.eval("showMyProgress()"); await wait(200);
     const d = S.win.document, v = d.getElementById("view-progress"), loi = [];
     const tiles = [...v.querySelectorAll("#pg-tiles .tile")];
-    const mau = ["mint", "sun", "coral"];
+    const mau = ["mint", "sun", "blue"];   // Pop sticker đợt 2: chuỗi ngày thôi san hô (san hô = sai/quá hạn)
     if (tiles.length !== 3) loi.push(tiles.length + " ô");
     tiles.forEach((t, i) => {
       if (!t.classList.contains(mau[i])) loi.push(`ô ${i + 1} không phải khối ${mau[i]}`);

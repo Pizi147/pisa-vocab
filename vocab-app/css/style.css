@@ -313,7 +313,8 @@ td, .membar span { font-variant-numeric: tabular-nums; }
   box-shadow: var(--sticker-1);
 }
 .grid { display: grid; gap: 18px; }
-.grid.cols2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+/* đợt 2: min(…, 100%) — ở 360px khung chỉ còn 332px mà cột đòi 340px, thẻ bộ thò ra 8px */
+.grid.cols2 { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
 .grid.cols3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
 /* hàng field co giãn — thay cho grid khi cần các ô nằm ngang thoáng */
 .field-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
@@ -559,8 +560,9 @@ tbody tr:last-child td { border-bottom: none; }
 .w-row .wl-tags .badge { margin: 0; }
 .w-row .wl-bar { min-width: 0; flex: 0 1 116px; }
 /* margin-left:auto để cụm nút vẫn nằm sát mép phải khi cùng hàng; wrap lo phần còn lại. */
-.w-row .wl-act { display: flex; gap: 4px; flex: 0 0 auto; margin-left: auto; }
-.w-row .wl-act button { margin: 0; padding: 5px 9px; }
+/* đợt 2: nút biểu tượng ≥ 40×40 (ngón tay), cách nhau 8px (trước ~33px, cách 4px) */
+.w-row .wl-act { display: flex; gap: var(--s-2); flex: 0 0 auto; margin-left: auto; }
+.w-row .wl-act button { margin: 0; padding: 0; min-width: 40px; min-height: 40px; display: inline-grid; place-items: center; }
 .w-row .wl-act .ok { color: var(--green); border-color: color-mix(in srgb, var(--mint) 40%, transparent); }
 .w-row .wl-act .ok:hover { background: color-mix(in srgb, var(--mint) 14%, transparent); }
 
@@ -600,6 +602,11 @@ tbody tr:last-child td { border-bottom: none; }
 .modal > h3 .ic { flex: none; width: 26px; height: 26px; }
 .modal label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: .9rem; }
 .modal input { font-size: 16px; }
+/* Hộp đổi mật khẩu (đợt 2): cùng chất liệu thẻ đăng nhập — viền mực 3px, nhãn chữ chính,
+   ô nhập ≥ 48px */
+.modal.hop-mk { border-width: 3px; }
+.modal.hop-mk label { color: var(--text); }
+.modal.hop-mk input { min-height: 48px; margin-top: 6px; }
 /* hàng nút cuối hộp: nút chính bên phải; điện thoại thì xếp dọc, nút chính trên cùng */
 .modal .dlg-actions {
   display: flex; gap: var(--s-2); justify-content: flex-end; flex-wrap: wrap;
@@ -626,6 +633,11 @@ tbody tr:last-child td { border-bottom: none; }
   .modal .dlg-actions button { width: 100%; }
 }
 .hidden { display: none !important; }
+/* Chữ chỉ cho trình đọc màn hình (đợt 2): ô bậc I–V, dải 7 ngày — nghĩa đang nằm ở màu/hình. */
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
 
 /* THÔNG BÁO NỔI — viên thuốc mực chữ vàng (Pop sticker 11/2026); báo lỗi thì
    thành khối san hô. Điện thoại: nằm TRÊN thanh đáy (72px + vùng an toàn). */
@@ -773,11 +785,13 @@ tbody tr:last-child td { border-bottom: none; }
 .set-card .sc-via.class { color: var(--muted); }
 .sc-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-1); }
 .sc-acts > button { margin: 0; min-height: 44px; padding: 8px 14px; }
-.sc-acts > .btn-sun { flex: 1 1 auto; }
-.sc-acts > .sc-phu { flex: 0 0 auto; white-space: nowrap; }
+.sc-acts > .sc-vao { flex: 1 1 auto; font-weight: 800; }
+/* hai nút phụ phẳng (không bóng) — nhỏ tiếng hơn "Vào học" */
+.sc-acts > .sc-phu { flex: 0 0 auto; white-space: nowrap; box-shadow: none; font-weight: 600; }
+.sc-acts > .sc-phu:active { box-shadow: none; }
 @media (max-width: 560px) {
   /* Điện thoại: "Vào học" chiếm cả hàng, hai nút phụ chia đôi hàng dưới */
-  .sc-acts > .btn-sun { flex-basis: 100%; }
+  .sc-acts > .sc-vao { flex-basis: 100%; }
   .sc-acts > .sc-phu { flex: 1 1 calc(50% - var(--s-1)); }
 }
 /* tiêu đề nhóm (Có thời hạn · Được giao · Bộ chung) và thư mục bộ chung */
@@ -873,9 +887,22 @@ tbody tr:last-child td { border-bottom: none; }
   margin: 0; width: 100%; padding: 6px 4px; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis;
 }
-.w-nut > .w-thuoc { color: var(--green); border-color: var(--green); }
-.w-nut > .w-uutien { color: var(--orange); border-color: var(--orange); }
-.w-nut > .w-uutien:hover { background: var(--card2); }
+/* Pop sticker đợt 2 (critique): hai nút là việc PHỤ của dòng từ — ghost nhỏ, phẳng (không
+   bóng sticker), viền nhạt. "Đã thuộc" chữ phụ: trước là viền + chữ xanh đậm, nút nổi nhất
+   cả danh sách trong khi nó là nút ít dùng nhất và khó lấy lại nhất.
+   Hai ô cách nhau 16px (bấm nhầm hai việc ngược nhau); thiếu nút thì .w-nut-trong giữ ô. */
+.w-nut { column-gap: var(--s-4); }
+.w-nut > button {
+  background: transparent; box-shadow: none; font-weight: 600;
+  border-color: color-mix(in srgb, var(--edge) 55%, transparent);
+}
+.w-nut > button:active { box-shadow: none; }
+.w-nut > .w-thuoc { color: var(--muted); }
+.w-nut > .w-uutien { color: var(--orange); }
+.w-nut > .w-uutien:hover, .w-nut > .w-thuoc:hover { background: var(--card2); }
+.w-nut > .w-nut-trong { align-self: stretch; }   /* ô giữ chỗ cao bằng nút bên cạnh */
+/* mốc ngày chữ nhỏ cạnh nhãn lịch (cumNgayHtml) — cùng cụm, một hàng */
+.w-moc { color: var(--muted); font-size: .8rem; line-height: 1.3; }
 
 .word-row .w-meta { text-align: right; font-size: .82rem; color: var(--muted); }
 .word-row .w-meta .membar { margin-left: auto; }
@@ -900,7 +927,9 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .set-sum::before { margin-right: 0; }
 .set-sum .dt-chk { margin: 0; }
-.set-sum .s-name { min-width: 0; word-break: break-word; }
+.set-sum .s-name { min-width: 0; word-break: break-word;
+  /* đợt 2: tên bộ dài kẹp 2 dòng (bộ thật dài tới 3 dòng ở 390px); đủ tên ở title */
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* ⚠️ Cụm badge của MỘT bộ: căn giữa theo chiều dọc và cùng chiều cao.
    Trước đây badge cao thấp khác nhau (chip bậc, dấu tick, "🔥 16") xếp cạnh nhau
    nên nhìn siêu vẹo. align-items:center + line-height chung làm chúng thẳng hàng.
@@ -927,7 +956,7 @@ tbody tr:last-child td { border-bottom: none; }
 .word-head-row {
   display: grid; grid-template-columns: minmax(140px, 1.3fr) 158px minmax(150px, 1.4fr) 190px;
   gap: 14px; padding: 6px 6px 8px; border-bottom: 2px solid var(--border);
-  font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600;
+  font-size: .8rem; color: var(--muted); font-weight: 700;   /* đợt 2: không chữ hoa */
 }
 .word-head-row span:last-child { text-align: right; }
 @media (max-width: 900px) {
@@ -1012,7 +1041,7 @@ tbody tr:last-child td { border-bottom: none; }
 :is(#set-words, #review-list-body) .w-bac   { grid-area: bac; justify-self: end; }
 :is(#set-words, #review-list-body) .w-head .term { font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.25rem; line-height: 1.15; }
 :is(#set-words, #review-list-body) .nut-doc {
-  margin: 0 0 0 4px; width: 34px; height: 34px; padding: 0; vertical-align: middle;
+  margin: 0 0 0 4px; width: 40px; height: 40px; padding: 0; vertical-align: middle;
   display: inline-grid; place-items: center; border-radius: var(--r-full);
 }
 :is(#set-words, #review-list-body) .nut-doc .ic { width: 18px; height: 18px; }
@@ -1045,8 +1074,8 @@ tbody tr:last-child td { border-bottom: none; }
   :is(#set-words, #review-list-body) .w-bac { align-self: start; }
   /* từ + loa + phiên âm trên một dòng; phiên âm xuống dòng khi không vừa */
   :is(#set-words, #review-list-body) .w-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 8px; }
-  :is(#set-words, #review-list-body) .nut-doc { width: 26px; height: 26px; }
-  :is(#set-words, #review-list-body) .nut-doc .ic { width: 16px; height: 16px; }
+  /* đợt 2: nút nghe 26 → 40px (ngón tay; vẫn trong trần 170px/dòng — phép thử @360 + @390) */
+  :is(#set-words, #review-list-body) .nut-doc { width: 40px; height: 40px; margin-left: 2px; }
   /* nhãn: một hàng ngang bên trái, xuống dòng được — không còn xếp dọc */
   :is(#set-words, #review-list-body) .w-state {
     flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 6px;
@@ -1060,7 +1089,7 @@ tbody tr:last-child td { border-bottom: none; }
   :is(#set-words, #review-list-body) .w-meta .stat-line { line-height: 1.25; }
   :is(#set-words, #review-list-body) .w-meta { text-align: left; }
   :is(#set-words, #review-list-body) .w-nut { margin-top: 2px; }
-  :is(#set-words, #review-list-body) .w-nut > button { min-height: 36px; padding-top: 2px; padding-bottom: 2px; }
+  :is(#set-words, #review-list-body) .w-nut > button { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
 }
 @media (max-width: 560px) {
   :is(#set-words, #review-list-body) { padding: var(--s-1) var(--s-3); }
@@ -1381,7 +1410,7 @@ details.card > summary:hover { color: var(--accent); }
   transition: transform var(--t-fast), box-shadow var(--t-fast);
 }
 .tile:hover { transform: translateY(-2px); box-shadow: var(--sh-2); }
-.tile .t-lab { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; }
+.tile .t-lab { color: var(--muted); font-size: .82rem; }   /* đợt 2: không chữ hoa, ≥ .8rem */
 .tile .t-val { font-size: 1.9rem; font-weight: 800; line-height: 1.15; margin-top: 4px; }
 .tile .t-sub { color: var(--muted); font-size: .78rem; margin-top: 2px; }
 .tile.accent .t-val { color: var(--accent); }
@@ -1405,6 +1434,7 @@ details.card > summary:hover { color: var(--accent); }
 .act-pills button {
   background: transparent; color: var(--muted); border: none; margin: 0;
   padding: 6px 14px; border-radius: var(--r-sm); font-size: .85rem;
+  min-height: 40px;   /* đợt 2: bộ lọc khoảng thời gian 31px → 40px */
 }
 .act-pills button:hover { color: var(--text); background: var(--card2); filter: none; }
 .act-pills button { box-shadow: none; transition: all var(--t-fast); }
@@ -1414,7 +1444,7 @@ details.card > summary:hover { color: var(--accent); }
 .kpi-row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); margin-bottom: 14px; }
 .kpi { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 13px; }
 .kpi .k-val { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
-.kpi .k-lab { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 2px; }
+.kpi .k-lab { font-size: .8rem; color: var(--muted); margin-top: 2px; }   /* đợt 2: không chữ hoa, ≥ .8rem */
 .kpi.good .k-val { color: var(--green); } .kpi.ok .k-val { color: var(--orange); } .kpi.bad .k-val { color: var(--red); }
 /* Hai lớp màu "up"/"down" của ô chỉ số đã bỏ cùng ô "Xu hướng"
    (PG chốt 02/09/2026) — không còn chỗ nào dùng tới hai màu ấy nữa. */
@@ -1727,11 +1757,8 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   border-radius: var(--r-md); padding: 11px 13px;
 }
 .rv-stat .rv-val { font-size: 1.5rem; font-weight: 800; line-height: 1.15; }
-.rv-stat .rv-lab { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 3px; }
-.rv-stat .rv-sub { font-size: .74rem; color: var(--muted); margin-top: 2px; }
-.rv-stat.hot  .rv-val { color: var(--red); }
-.rv-stat.warn .rv-val { color: var(--orange); }
-.rv-stat.ok   .rv-val { color: var(--green); }
+.rv-stat .rv-lab { font-size: .8rem; color: var(--muted); margin-top: 3px; line-height: 1.3; }   /* đợt 2: ≥ .8rem, không chữ hoa */
+.rv-stat .rv-sub { font-size: .8rem; color: var(--muted); margin-top: 2px; }
 
 /* ---------- hộp thoại thay confirm()/prompt() của trình duyệt ---------- */
 #dlg-root .modal-back { z-index: 300; animation: fadeIn .14s ease both; }
@@ -2095,8 +2122,20 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   font-family: var(--font-tieu-de); font-size: 1.9rem; font-weight: 800; line-height: 1;
   color: inherit; font-variant-numeric: tabular-nums;
 }
-.rh-box .rv-stat .rv-lab { color: inherit; font-weight: 700; opacity: .8; letter-spacing: .04em; }
+.rh-box .rv-stat .rv-lab { color: inherit; font-weight: 700; opacity: .85; }
 .rh-box .rv-stat .rv-sub { color: inherit; opacity: .8; }
+/* đợt 2: một dòng số dưới tên mục ("4 từ cần làm · trên tổng 6 từ · lượt 2/3") */
+.rh-dau .rh-dong { font-size: .95rem; }
+.rh-dong .rh-so { font-family: var(--font-tieu-de); font-size: 1.2rem; font-weight: 800; }
+/* "Xem chi tiết" là LIÊN KẾT chữ, không phải nút thứ hai — khối chỉ có một nút */
+.rh-xem {
+  --ic-net: var(--ic-700);
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 44px; margin-top: var(--s-1);
+  color: inherit; font-weight: 700; font-size: .92rem;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.rh-xem .ic { width: 16px; height: 16px; flex: none; }
 .rh-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .rh-acts > button {
   --ic-net: var(--ic-700);
@@ -2412,10 +2451,10 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 #pg-tiles .tile:hover { transform: none; box-shadow: var(--sticker-2); }
 #pg-tiles .tile.mint  { background: var(--mint);  color: var(--on-mint); }
 #pg-tiles .tile.sun   { background: var(--sun);   color: var(--on-sun); }
-#pg-tiles .tile.coral { background: var(--coral); color: var(--on-coral); }
+#pg-tiles .tile.blue  { background: var(--blue);  color: var(--on-blue); }   /* chuỗi ngày (đợt 2: thôi san hô) */
 #pg-tiles .t-lab {
   display: flex; align-items: center; gap: 6px; color: inherit;
-  font-weight: 700; font-size: .78rem; letter-spacing: .04em;
+  font-weight: 700; font-size: .85rem;
 }
 #pg-tiles .t-lab .ic { width: 17px; height: 17px; flex: none; }
 #pg-tiles .t-val {
@@ -2792,7 +2831,11 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
    có một hai cụm gạch chân thì cả khối trông như một rừng link, mắt không còn
    biết dừng ở đâu — nhấn mạnh mọi thứ tức là không nhấn mạnh gì cả.
    Cũng không tô nền cả cụm, vì lý do y hệt. */
-.huong-dan b, .huong-dan strong { color: var(--accent); }
+/* Đợt 2 (critique): chữ đậm XANH trông như liên kết — em bấm thử mà không có gì xảy ra.
+   Nay: nền sáng → mực đậm 800 (đủ nổi trên trắng); nền tối (chỗ PG thấy <b> chìm) → vàng
+   nắng, rõ trên mận xám mà không ai đọc nhầm thành liên kết. */
+.huong-dan b, .huong-dan strong { color: var(--sun); font-weight: 800; }
+html.light .huong-dan b, html.light .huong-dan strong { color: var(--text); }
 /* Câu chốt của mỗi mục: nhấn bằng màu khác hẳn để phân biệt với nhấn mạnh thường */
 .huong-dan .nhan-manh { color: var(--green); }
 .huong-dan p { line-height: 1.65; }
@@ -2936,7 +2979,9 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .tai-khoan .tb-phai button:hover { background: var(--card2); }
 /* nút sáng/tối do common.js gắn vào cuối bọc — đưa lên giữa và cho thêm chữ */
 .tai-khoan #theme-btn { order: 1; }
-.tai-khoan #theme-btn::after { content: "Đổi sáng / tối"; }
+/* đợt 2: chữ nói đúng việc nút sẽ làm theo chế độ ĐANG dùng (trước: "Đổi sáng / tối" mập mờ) */
+.tai-khoan #theme-btn::after { content: "Đổi sang nền sáng"; }
+html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 .tai-khoan .nut-dang-xuat { order: 2; }
 
 @media (max-width: 767px) {
@@ -2977,6 +3022,8 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .dau-trang-chu { align-items: flex-start; flex-wrap: nowrap; gap: var(--s-2); margin: 0 0 var(--s-4); }
 .dtc-ten { flex: 1 1 auto; min-width: 0; }
 .dau-trang-chu .chao { margin: 0; color: var(--muted); font-size: .92rem; }
+/* đợt 2: ngày không bị bẻ đôi ("· 18/11/" | "2026") — xuống dòng thì xuống cả cụm */
+#home-date { white-space: nowrap; }
 .dau-trang-chu .chao-loi { font-weight: 600; }
 .dau-trang-chu #home-greet {
   font-size: 1.8rem; line-height: 1.08; margin: 2px 0 0; overflow-wrap: anywhere;
@@ -2988,7 +3035,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   background: var(--card); border: var(--vien); box-shadow: var(--sticker-1);
   font-size: .9rem; font-weight: 700; white-space: nowrap;
 }
-.chip-chuoi .ic { color: var(--red); }
+.chip-chuoi .ic { color: var(--accent); }   /* đợt 2: chuỗi ngày = xanh dương; san hô chỉ cho sai/quá hạn */
 /* nút ⓘ "Cách học đúng" ở trang chủ: nút tròn biểu tượng (chữ nằm ở aria-label) */
 #view-home .page-head .nut-cach-hoc {
   width: 44px; height: 44px; padding: 0; margin: 0; flex: none;
@@ -3076,6 +3123,10 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 }
 .bay-ngay .ngay[data-hom-nay="1"] span { color: var(--text); font-weight: 800; }
 .bay-ngay-chu { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+.bay-ngay-chu .ic { width: 14px; height: 14px; vertical-align: -2px; }
+/* chú thích ô bậc I–V (một lần trên đầu danh sách từ) */
+.chu-bac { margin: 0 0 var(--s-2); font-size: .82rem; color: var(--muted); }
+.chu-bac b { color: var(--text); }
 
 .home-phai .section-title { margin-top: var(--s-5); }
 .home-phai .section-title h2 { font-size: 1.3rem; }
