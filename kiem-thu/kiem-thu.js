@@ -4962,7 +4962,11 @@ HARD.unref && HARD.unref();
     // neo đầu dòng: html.light .choice.correct{...} cũng khớp nếu không neo
     const mo = A.css.match(/^\.choice:disabled\s*\{[^}]*\}/m);
     const dung = A.css.match(/^\.choice\.correct\s*\{[^}]*\}/m);
-    if (!mo || !/opacity/.test(mo[0])) return "không làm mờ phương án nào — mắt phải tự lọc";
+    // Pop sticker đợt 2: "mờ" nay bằng MÀU CHỮ PHỤ (--muted), không opacity — opacity .5
+    // làm nghĩa của phương án chỉ còn 2.3–2.7:1. Ý phép thử giữ nguyên: phương án không
+    // liên quan PHẢI lùi xuống; độ tương phản thật đo trong kiem-thu-mobile.js.
+    if (!mo || !/color:\s*var\(--muted\)/.test(mo[0])) return "không làm mờ phương án nào — mắt phải tự lọc";
+    if (/opacity:\s*0?\.\d/.test(mo[0])) return "phương án mờ còn dùng opacity < 1 — nghĩa dưới 4.5:1";
     if (!dung || !/opacity:\s*1/.test(dung[0])) return "đáp án đúng cũng bị làm mờ theo";
     return /box-shadow|border-width/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại";
   });
@@ -5587,8 +5591,12 @@ HARD.unref && HARD.unref();
     return "ok";
   })()`);
 
-  check("flashcard: thẻ có touch-action:none để vuốt dọc không bị hiểu là cuộn trang", () =>
-    /\.flashcard\s*\{[^}]*touch-action:\s*none/s.test(S.css) ? true : "thiếu touch-action trong .flashcard");
+  // Pop sticker đợt 2: ĐỔI KỲ VỌNG theo plan (Phase B mục 3), không nới lỏng. `none` chặn
+  // cả cuộn dọc lẫn phóng to hai ngón trên thẻ gần cả màn — em kẹt. Nay chỉ vuốt NGANG
+  // thuộc về JS (pan-y: trình duyệt lo cuộn dọc, pinch-zoom: phóng to); vuốt ngang vẫn
+  // chuyển thẻ — hai phép thử vuốt ngay dưới + phép đo trên Chrome thật canh việc đó.
+  check("flashcard: thẻ touch-action pan-y pinch-zoom — vuốt ngang cho JS, cuộn dọc + phóng to vẫn được", () =>
+    /\.flashcard\s*\{[^}]*touch-action:\s*pan-y pinch-zoom/s.test(S.css) ? true : "touch-action của .flashcard không phải pan-y pinch-zoom");
 
   check("flashcard: vuốt sang TRÁI chuyển sang thẻ sau", () => {
     const truoc = S.win.eval("fc.index");
@@ -17446,6 +17454,175 @@ HARD.unref && HARD.unref();
     if (/\p{Extended_Pictographic}/u.test(h)) loi.push("còn emoji: " + h.match(/\p{Extended_Pictographic}/u)[0]);
     S.win.eval(`fc.index = 0; renderFlashcard(); switchView("home")`);
     return loi.length ? loi.join(" · ") : true;
+  });
+
+  // ============================================================
+  // POP STICKER ĐỢT 2 — PHASE B: làm bài · flashcard · màn kết thúc
+  // ============================================================
+  await check("pop đợt 2: trắc nghiệm — ✓/✗ trên ô phím, 'Đúng rồi!' + đọc 'Đúng', sai đọc đáp án, Bỏ qua ẩn, focus đúng chỗ", async () => {
+    popCauTN();
+    const r = await S.win.eval(`(async function(){
+      const goc = renderQuestion, loi = [], loa = document.getElementById("bai-loa");
+      if (!loa || loa.getAttribute("role") !== "status" || loa.getAttribute("aria-live") !== "polite")
+        loi.push("#bai-loa không phải vùng live polite có sẵn trong trang");
+      try {
+        renderQuestion = () => {};
+        const item = curSession.question_order[0];
+        if (document.activeElement !== document.querySelector(".choice")) loi.push("vẽ câu xong không focus phương án đầu");
+        // ĐÚNG
+        await answer(item, 0);
+        if (!document.querySelectorAll(".choice")[0].querySelector(".keycap svg")) loi.push("đúng: ô phím không đổi thành ✓");
+        const ph = document.querySelector("#answer-zone .phan-hoi.dung");
+        if (!ph || !/Đúng rồi!/.test(ph.textContent)) loi.push("đúng: thiếu 'Đúng rồi!' trong #answer-zone");
+        if (loa.textContent !== "Đúng") loi.push("đúng: lời đọc '" + loa.textContent + "'");
+        if (document.querySelector("#btn-skip:not(.hidden)")) loi.push("đúng: Bỏ qua vẫn hiện");
+        await new Promise(r2 => setTimeout(r2, 760));       // lượt tự sang câu (~0,7s) chạy xong
+        // SAI
+        answering = false; curSession.current_index = 0; goc();   // lượt ghi đã đẩy vị trí — quay về câu đầu
+        if (loa.textContent) loi.push("câu mới không xoá lời đọc cũ");
+        await answer(item, 2);
+        const ch = document.querySelectorAll(".choice");
+        if (!ch[0].querySelector(".keycap svg") || !ch[2].querySelector(".keycap svg")) loi.push("sai: ô phím đúng/sai thiếu ✓/✗");
+        if (ch[1].querySelector(".keycap svg")) loi.push("phương án không liên quan cũng bị gắn dấu");
+        if (!/^Chưa đúng — đáp án: môi trường sống$/.test(loa.textContent)) loi.push("sai: lời đọc '" + loa.textContent + "'");
+        if (document.querySelector("#btn-skip:not(.hidden)")) loi.push("sai: Bỏ qua vẫn hiện");
+        if (document.activeElement !== document.getElementById("btn-next")) loi.push("sai: focus không ở nút Tiếp");
+        if (window._reviewProceed) window._reviewProceed();
+        // BỎ QUA
+        answering = false; curSession.current_index = 0; goc();   // lượt ghi đã đẩy vị trí — quay về câu đầu
+        await answer(item, -1);
+        if (!/^Đã bỏ qua — đáp án: môi trường sống$/.test(loa.textContent)) loi.push("bỏ qua: lời đọc '" + loa.textContent + "'");
+        if (window._reviewProceed) window._reviewProceed();
+      } finally { renderQuestion = goc; answering = false; }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  await check("pop đợt 2: đồng hồ 5s sau câu sai DỪNG HẲN khi em chạm / cuộn / bấm phím / focus (WCAG 2.2.1)", async () => {
+    popCauTN();
+    const r = await S.win.eval(`(async function(){
+      const goc = renderQuestion, loi = [], si = window.setInterval, ci = window.clearInterval, ids = new Set();
+      let ve = 0;
+      window.setInterval = (f, t) => { const id = si(f, t); ids.add(id); return id; };
+      window.clearInterval = id => { ids.delete(id); ci(id); };
+      try {
+        renderQuestion = () => { ve++; };
+        const item = curSession.question_order[0];
+        for (const [ten, ev] of [["chạm", () => new Event("pointerdown", { bubbles: true })],
+                                 ["cuộn", () => new Event("wheel", { bubbles: true })],
+                                 ["phím", () => new KeyboardEvent("keydown", { key: "Tab", bubbles: true })],
+                                 ["focus", () => new FocusEvent("focusin", { bubbles: true })]]) {
+          answering = false; curSession.current_index = 0; goc();   // lượt ghi đã đẩy vị trí — quay về câu đầu
+          await answer(item, 2);
+          if (ids.size !== 1) { loi.push(ten + ": sai mà không bật đồng hồ"); continue; }
+          // focus do MÁY đặt vào nút Tiếp không được tính là em chạm
+          if (!document.getElementById("cd")) loi.push(ten + ": vừa hiện phản hồi đồng hồ đã tự dừng");
+          document.querySelector(".the-de").dispatchEvent(ev());
+          if (ids.size) loi.push(ten + ": đồng hồ vẫn chạy");
+          if (answering) loi.push(ten + ": dừng mà answering vẫn true — thoát ra thì bài sau bấm không ăn");
+          const dem = document.querySelector(".ph-dem");
+          if (!dem || /Tự chuyển/.test(dem.textContent) || !/bấm Tiếp/.test(dem.textContent)) loi.push(ten + ": chữ đếm ngược không đổi thành lời nhắc bấm Tiếp");
+        }
+        await new Promise(r2 => setTimeout(r2, 1100));
+        if (ve) loi.push("đã dừng mà vẫn tự sang câu");
+        document.getElementById("btn-next").click();
+        if (ve !== 1) loi.push("bấm Tiếp sau khi dừng không sang câu (" + ve + ")");
+      } finally {
+        window.setInterval = si; window.clearInterval = ci; renderQuestion = goc; answering = false;
+      }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  await check("pop đợt 2: switchView đưa focus vào h1 của màn mới (tabindex=-1)", () => {
+    const loi = [];
+    for (const v of ["progress", "review-hub", "home"]) {
+      S.win.eval(`switchView(${JSON.stringify(v)})`);
+      const h = S.win.document.querySelector(`#view-${v} h1`), a = S.win.document.activeElement;
+      if (a !== h || h.getAttribute("tabindex") !== "-1") loi.push(v + ": focus ở " + (a && a.tagName));
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  await check("pop đợt 2: flashcard — focus vào Lật, giữ focus nút vừa bấm, Space trên nút không lật, nhãn không lặp phân số", async () => {
+    await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+    await wait(300);
+    const r = S.win.eval(`(function(){
+      const loi = [], nut = () => [...document.querySelectorAll("#fc-area .fc-nut > button")];
+      try {
+        if (document.activeElement !== nut()[2]) loi.push("mở flashcard: focus không ở nút Lật");
+        nut()[3].focus(); fcNav(1);
+        if (document.activeElement !== nut()[3]) loi.push("bấm Sau xong focus không còn ở nút Sau");
+        const f = fc.flipped;
+        nut()[3].dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+        if (fc.flipped !== f) loi.push("Space trên nút Sau lại lật thẻ");
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+        if (fc.flipped === f) loi.push("Space ngoài nút không còn lật thẻ");
+        const nhan = document.getElementById("fc-label").textContent;
+        if (/\\d+\\/\\d+/.test(nhan)) loi.push("nhãn còn phân số trùng với i/N: " + nhan);
+        if (/^Flashcard:/.test(nhan)) loi.push("nhãn còn chữ 'Flashcard:' thừa");
+      } finally { fc.index = 0; fc.flipped = false; renderFlashcard(); switchView("home"); }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  await check("pop đợt 2: màn kết thúc — chúc mừng ĐẦU thẻ trước mọi nút + chuỗi ngày, ≤3 nút hiện, 🎉 chỉ khi không sai, dòng từ chưa đúng, 0/0/0 có lời", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = { sr: sessionResults, sww: sessionWrongWords, gd: ghiDauXongFlow, xb: xongBatBuoc, gsa: getStudentActivity }, loi = [];
+      const the = () => document.querySelector("#session-area .man-xong");
+      const hien = () => [...the().querySelectorAll("button")].filter(b => !b.closest("details:not([open])"));
+      const vui = () => /🎉/.test(the().querySelector("h2").textContent);
+      try {
+        sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "", word_senses: [] }];
+        ghiDauXongFlow = async () => true;
+        switchView("session"); curSetId = "set1";
+        const bai = { id: "ss-b1", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1], current_index: 1 };
+        sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1 });
+        curSession = { ...bai }; await renderDone(); await new Promise(r2 => setTimeout(r2, 30));
+        if (vui()) loi.push("bài tập sai 2 bỏ 1 vẫn 🎉");
+        if (hien().length > 3) loi.push("bài tập: " + hien().length + " nút hiện");
+        if (!the().querySelector("details.xong-them .nut-hang.phu")) loi.push("bài tập: nút đi đâu không gom vào 'Đi đâu khác'");
+        const ds = document.getElementById("ds-sai");
+        if (!ds || ds.classList.contains("hidden") || !/habitat/.test(ds.textContent)) loi.push("bài tập: thiếu dòng từ chưa đúng");
+        sessionResults = async () => ({ correct: 10, wrong: 0, skipped: 0 });
+        curSession = { ...bai }; await renderDone();
+        if (!vui()) loi.push("bài tập đúng hết mà không 🎉");
+        sessionResults = async () => ({ correct: 0, wrong: 0, skipped: 0 });
+        curSession = { ...bai }; await renderDone();
+        if (vui()) loi.push("0/0/0 mà 🎉");
+        if (!/chưa có câu nào được chấm/.test(the().textContent)) loi.push("0/0/0 không có lời giải thích");
+        // bài ôn XONG HẾT hôm nay
+        xongBatBuoc = () => true;
+        getStudentActivity = async () => ({ streak: 6 });
+        sessionResults = async () => ({ correct: 5, wrong: 0, skipped: 0 });
+        const on = { id: "ss-b2", kind: "daily_review", mode: "today", round_no: 1, question_order: [1], current_index: 1 };
+        curSession = { ...on }; await renderDone(); await new Promise(r2 => setTimeout(r2, 30));
+        const khoi = the().querySelector(".xong-hom-nay");
+        if (!khoi) loi.push("bài ôn xong hết: không có khối chúc mừng");
+        else {
+          if (khoi !== the().firstElementChild) loi.push("khối chúc mừng không đứng đầu thẻ kết quả");
+          const nutKhac = [...the().querySelectorAll("button, summary")].filter(b => !khoi.contains(b));
+          if (nutKhac.some(b => khoi.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING))
+            loi.push("có nút đứng TRƯỚC khối chúc mừng");
+          if (!/\\b6\\b/.test((khoi.querySelector(".xong-chuoi") || {}).textContent || "")) loi.push("khối chúc mừng thiếu số ngày chuỗi");
+        }
+        if (hien().length > 3) loi.push("bài ôn: " + hien().length + " nút hiện");
+        for (const ten of ["showHome()", "showReviewHub()"])
+          if (![...the().querySelectorAll("details.xong-them button")].some(b => b.getAttribute("onclick") === ten)) loi.push("'Đi đâu khác' thiếu " + ten);
+        // chuỗi đọc hụt: KHÔNG hiện dòng chuỗi (null ≠ 0)
+        getStudentActivity = async () => ({ streak: null });
+        curSession = { ...on }; await renderDone();
+        if (the().querySelector(".xong-chuoi")) loi.push("chuỗi đọc hụt (null) mà vẫn hiện dòng chuỗi");
+      } finally {
+        sessionResults = goc.sr; sessionWrongWords = goc.sww; ghiDauXongFlow = goc.gd; xongBatBuoc = goc.xb; getStudentActivity = goc.gsa;
+        curSession = null; document.getElementById("session-area").innerHTML = ""; switchView("home");
+      }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
   });
 
   // --- Task 5.1: ôn tập (hub + danh sách) ---
