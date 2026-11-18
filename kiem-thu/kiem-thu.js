@@ -17369,6 +17369,15 @@ HARD.unref && HARD.unref();
   });
 
   // --- Task 6.1: quản trị ---
+  // Pop sticker đợt 2 (Phase D): bàn phím + tiêu đề + menu
+  check("pop đợt 2: quản trị — role=button có tabindex, không role=menu, h1 không rỗng", () => {
+    const d = A.win.document, loi = [];
+    d.querySelectorAll("[role=button]").forEach(el => { if (el.tagName !== "BUTTON" && el.tabIndex < 0) loi.push("thiếu tabindex: " + el.className); });
+    d.querySelectorAll(".info-dot").forEach(el => { if (el.getAttribute("role") !== "button" || el.tabIndex !== 0) loi.push("info-dot không bấm bằng phím được"); });
+    if (d.querySelector("[role=menu],[role=menuitem]")) loi.push("còn role=menu không có phím mũi tên");
+    d.querySelectorAll("h1").forEach(h => { if (!h.textContent.trim()) loi.push("h1 rỗng #" + h.id); });
+    return loi.length ? loi.join("; ") : true;
+  });
   check("pop: thanh menu quản trị không dùng emoji làm biểu tượng tab/nút/tiêu đề", () => {
     const d = A.win.document, loi = [];
     const emo = el => (el.textContent.match(/\p{Extended_Pictographic}/u) || [])[0];

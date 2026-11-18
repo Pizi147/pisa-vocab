@@ -2230,7 +2230,10 @@ html.light .cta-main.done { color: #fff; }
 /* tiêu đề lớp — thay cho <summary> gập/mở đã bỏ */
 .lop-dau { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }
 .lop-dau > b { font-size: 1.02rem; }
-.lop-nut { margin-left: auto; display: flex; gap: 6px; }
+.lop-nut { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+/* Pop sticker đợt 2 (Phase D): nút có chữ; nút Xóa tách xa nút Sửa, chữ màu nguy hiểm */
+.lop-nut .nut-xoa, .folder-nut .nut-xoa { margin-left: var(--s-4, 16px); color: var(--red); }
+.folder-nut { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
 /* ============================================================
    BỘ ĐÃ GIAO CHO LỚP — GẬP LẠI  (PG chốt 02/09/2026)
@@ -2272,8 +2275,9 @@ html.light .cta-main.done { color: #fff; }
      Nay ép nó lên NGANG HÀNG với tên lớp bằng order + một "dấu ngắt dòng" giả,
      rồi mọi thẻ cảnh báo xuống hàng dưới. Không đụng bố cục máy tính. */
   .lop-dau > b { order: 0; flex: 1 1 auto; }
-  .lop-dau .lop-nut { order: 1; margin-left: auto; }
-  .lop-dau::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
+  /* đợt 2: nút có chữ nên cả cụm xuống hàng riêng dưới tên lớp, xếp từ trái */
+  .lop-dau .lop-nut { order: 1; margin-left: 0; flex-basis: 100%; }
+  .lop-dau::after { content: none; }
   .lop-dau > .badge { order: 2; }
 
   /* --- 3. MŨI TÊN › NẰM MỘT MÌNH MỘT DÒNG (ảnh 7) ---
@@ -3391,6 +3395,8 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
    (margin-left:auto) rớt xuống dòng dưới, vẫn nằm bên phải. */
 [data-folder-wrap] > summary { flex-wrap: wrap; row-gap: var(--s-2); }
 [data-folder-wrap] > summary > b { min-width: 0; overflow-wrap: anywhere; }
+/* gợi ý cuộn ngang: chỉ hiện ở điện thoại (xem khối @media bên dưới) */
+.cuon-goi-y { display: none; }
 @media (max-width: 560px) {
   /* Bảng học sinh trong lớp: 6 cột bị ép vào 330px nên tên rớt thành MỖI TỪ MỘT
      DÒNG và đầu cột gãy chữ. Cho bảng rộng tối thiểu + cuộn ngang trong khung
@@ -3398,4 +3404,35 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
   [data-class-wrap] .tablewrap > table { min-width: 680px; }
   [data-class-wrap] .tablewrap th, [data-class-wrap] .tablewrap td { white-space: nowrap; }
   [data-class-wrap] .tablewrap td:first-child { white-space: normal; min-width: 170px; }
+  /* Pop sticker đợt 2 (Phase D): gợi ý còn cột phải cuộn. Bóng mép chỉ hiện ở phía còn
+     nội dung (khung nền local che bóng khi đã cuộn tới mép) + một dòng chữ gợi ý. */
+  [data-class-wrap] .tablewrap {
+    --bong: color-mix(in srgb, var(--ink) 28%, transparent);
+    background:
+      linear-gradient(in oklch to right, var(--card) 30%, transparent) left / 28px 100% no-repeat local,
+      linear-gradient(in oklch to left, var(--card) 30%, transparent) right / 28px 100% no-repeat local,
+      linear-gradient(in oklch to right, var(--bong), transparent) left / 14px 100% no-repeat scroll,
+      linear-gradient(in oklch to left, var(--bong), transparent) right / 14px 100% no-repeat scroll;
+  }
+  .cuon-goi-y { display: block; margin: 8px 0 0; font-size: .8rem; }
+}
+
+/* =====================================================================
+   QUẢN TRỊ — đợt 2 (Phase D): tiêu đề phụ, hàng nút Kho câu hỏi, ô KPI lẻ, nút nhỏ
+   ===================================================================== */
+.h-nho { font-size: 1.12rem; }
+/* Kho câu hỏi: "Lưu" là việc chính, đứng đầu hàng nút và to hơn các nút ghost */
+.bk-nut { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.bk-nut > button { margin: 0; }
+.bk-nut > button:first-child { order: -1; padding-left: var(--s-5, 20px); padding-right: var(--s-5, 20px); }
+@media (max-width: 560px) {
+  /* ô KPI thứ lẻ cuối hàng trải hết bề ngang thay vì nằm lẻ; nhãn không viết hoa nên ít xuống dòng */
+  #ov-pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #ov-pulse > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #ov-pulse .t-lab { text-transform: none; letter-spacing: 0; font-size: .8rem; }
+  /* nút nhỏ của quản trị ≥36px để chạm được bằng ngón tay */
+  body:not(.trang-hs) .btn-sm, body:not(.trang-hs) .btn-icon { min-height: 36px; }
+  body:not(.trang-hs) .info-dot { width: 26px; height: 26px; font-size: .8rem; }
+  .bk-nut > button { flex: 1 1 auto; }
+  .bk-nut > button:first-child { flex-basis: 100%; }
 }
