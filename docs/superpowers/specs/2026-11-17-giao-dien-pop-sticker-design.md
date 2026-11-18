@@ -141,12 +141,12 @@ dùng trong **câu chữ** khi nó là cảm xúc (🎉 khi xong bài), không l
 |---|---|
 | Bo góc lồng nhau | bo trong = bo ngoài − khoảng đệm (`calc(var(--r-lg) - <đệm>)`): nút trong khối vàng, ô số phím trong nút đáp án, thẻ trong hộp thoại |
 | Viền alpha | mọi **đường kẻ mảnh** (bảng, phân cách, viền nhạt) dùng `rgb(23 19 11 / 0.12)` (sáng) / `rgb(244 237 224 / 0.12)` (tối). **Ngoại lệ có chủ ý:** viền sticker dày quanh khối giữ màu mực đặc — đó là phong cách |
-| Bảng màu OKLCH | mọi token màu viết `oklch()`, đứng sau một dòng hex dự phòng (máy cũ không hiểu oklch thì vẫn có màu). Ô bậc I–V và nhãn trạng thái cùng độ sáng L; riêng dải 4 mức biểu đồ **cố ý** khác L để người mù màu phân biệt |
+| Bảng màu OKLCH | *(đợt 2, 18/11/2026 — sửa lại)* token màu (custom property) chỉ khai **một dòng hex**: custom property không bị trình duyệt kiểm lúc đọc CSS nên dòng `oklch()` đứng sau luôn thắng và máy cũ mất sạch màu; sRGB và oklch cho cùng giá trị nên bỏ dòng oklch. `oklch()` chỉ dùng ở property thật có dòng hex dự phòng đứng trước (ô bậc I–V, gradient `in oklch`). Ô bậc I–V và nhãn trạng thái cùng độ sáng L; riêng dải 4 mức biểu đồ **cố ý** khác L để người mù màu phân biệt |
 | Gradient `in oklch` | mọi gradient (`linear-gradient(90deg in oklch, …)`), có dòng dự phòng không `in oklch` đứng trước |
 | Nét icon theo độ đậm chữ | `stroke-width` lấy từ biến theo độ đậm chữ cạnh nó: 400→1.75 · 500→2 · 600→2.25 · 700→2.5 · 800→2.75 |
 | Carousel mờ mép | hiện chưa có carousel; bảng/biểu đồ cuộn ngang **không** làm mờ mép (che số). Nếu sau này có hàng cuộn kiểu carousel: `mask: linear-gradient(90deg, transparent, black 15% 85%, transparent)` |
 | Đổi icon có blur | nút sáng/tối, nút Ưu tiên: icon cũ mờ dần + `filter: blur(4px)`; giảm chuyển động thì đổi tức thì |
-| Dark mode: bề mặt sáng dần | ba bậc nền tối: trang `#2A2631` → thẻ `#353040` → lớp nổi (hộp thoại, menu, thả xuống) `#433D4E`. Bóng mực vẫn giữ làm nét sticker nhưng không là cách duy nhất thể hiện chiều sâu |
+| Dark mode: bề mặt sáng dần | ba bậc nền tối: trang `#2A2631` → thẻ `#353040` → lớp nổi (hộp thoại, menu, thả xuống) `#484252` *(đợt 2: trước là `#433D4E`, trùng rãnh/ô nhập)*. Viền **ô nhập và nút ghost** ở chế độ tối là `#9A91A8` (token `--edge`, ≥ 3:1 với nền/thẻ/lớp nổi — mực `#131017` chỉ 1.27:1 nên không đủ); bóng sticker vẫn mực đặc. Bóng mực vẫn giữ làm nét sticker nhưng không là cách duy nhất thể hiện chiều sâu |
 | `100dvh` | thay mọi `vh` (có dòng `vh` dự phòng đứng trước) |
 | Ảnh nền trắng `multiply` | hiện không có ảnh sản phẩm; ghi để dùng khi có |
 

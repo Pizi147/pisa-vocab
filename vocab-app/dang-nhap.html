@@ -7,10 +7,19 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
+  <!-- Chống chớp tối: <head> chạy trước khi vẽ nên đặt html.light NGAY (cùng luật với
+       chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
+       đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
+  <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
   <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <!-- Font: Baloo 2 (tiêu đề) + Lexend (chữ thường, 400..800 vì có chỗ dùng 800). preconnect
+       trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700..800&family=Lexend:wght@400..800&display=swap" rel="stylesheet">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -26,11 +35,14 @@
       <p class="muted">Đăng nhập dành cho học sinh</p>
     </div>
     <div class="card the-dn" id="box-login">
-      <label for="username">Tên đăng nhập</label>
-      <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="vd: an.nguyen">
-      <label for="password">Mật khẩu</label>
-      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
-      <button id="loginBtn" class="btn-sun nut-dn">Đăng nhập</button>
+      <form id="form-login" novalidate>
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="vd: an.nguyen" aria-describedby="dn-loi">
+        <label for="password">Mật khẩu</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Mật khẩu của em" aria-describedby="dn-loi">
+        <button id="loginBtn" type="submit" class="btn-sun nut-dn">Đăng nhập</button>
+        <p id="dn-loi" class="dn-loi" role="alert"></p>
+      </form>
       <p class="muted dn-phu">
         Chưa có tài khoản? <a href="#" onclick="showBox('reg');return false">Đăng ký tại đây</a><br>
         Quên mật khẩu? Nhắn thầy/cô để được đặt lại.
@@ -39,32 +51,47 @@
 
     <div class="card the-dn hidden" id="box-reg">
       <h2><span data-ic="user"></span> Đăng ký tài khoản học sinh</h2>
-      <label for="reg-username">Tên đăng nhập (không dấu, không cách — vd: an.nguyen)</label>
-      <input id="reg-username" autocomplete="off" autocapitalize="none" spellcheck="false">
-      <label for="reg-name">Tên hiển thị (họ tên đầy đủ)</label>
-      <input id="reg-name" placeholder="vd: Nguyễn Văn An">
-      <label for="reg-class">Lớp của em</label>
-      <select id="reg-class"><option value="">— Chưa biết / để thầy cô xếp sau —</option></select>
-      <label for="reg-pass">Mật khẩu (ít nhất 4 ký tự)</label>
-      <input id="reg-pass" type="password" autocomplete="new-password">
-      <label for="reg-pass2">Nhập lại mật khẩu</label>
-      <input id="reg-pass2" type="password" autocomplete="new-password">
-      <button id="regBtn" class="btn-sun nut-dn">Tạo tài khoản</button>
+      <form id="form-reg" novalidate>
+        <label for="reg-username">Tên đăng nhập (không dấu, không cách — vd: an.nguyen)</label>
+        <input id="reg-username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="reg-loi">
+        <label for="reg-name">Tên hiển thị (họ tên đầy đủ)</label>
+        <input id="reg-name" placeholder="vd: Nguyễn Văn An" aria-describedby="reg-loi">
+        <label for="reg-class">Lớp của em</label>
+        <select id="reg-class"><option value="">— Chưa biết / để thầy cô xếp sau —</option></select>
+        <label for="reg-pass">Mật khẩu (ít nhất 4 ký tự)</label>
+        <input id="reg-pass" type="password" autocomplete="new-password" aria-describedby="reg-loi">
+        <label for="reg-pass2">Nhập lại mật khẩu</label>
+        <input id="reg-pass2" type="password" autocomplete="new-password" aria-describedby="reg-loi">
+        <button id="regBtn" type="submit" class="btn-sun nut-dn">Tạo tài khoản</button>
+        <p id="reg-loi" class="dn-loi" role="alert"></p>
+      </form>
       <p class="muted dn-phu"><a href="#" onclick="showBox('login');return false"><span data-ic="back"></span> Quay lại đăng nhập</a></p>
     </div>
 
     <p class="dn-chan"><a href="admin-login.html">Trang dành cho giáo viên <span data-ic="next"></span></a></p>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>
     if (getStudentSession()) location.href = "hoc-sinh.html";
+    // Lỗi hiện NGAY DƯỚI nút (role=alert, ô sai có aria-invalid, focus nhảy tới ô sai) chứ không
+    // chỉ toast 3 giây. Dùng chung cho đăng nhập (dn-loi) và đăng ký (reg-loi).
+    function baoLoi(idLoi, msg, ...oSai) {
+      const p = document.getElementById(idLoi);
+      p.textContent = msg || "";
+      p.closest("form").querySelectorAll("[aria-invalid]").forEach(i => i.removeAttribute("aria-invalid"));
+      oSai.forEach(id => document.getElementById(id).setAttribute("aria-invalid", "true"));
+      if (msg && oSai[0]) document.getElementById(oSai[0]).focus();
+    }
     async function doLogin() {
+      baoLoi("dn-loi", "");
       const u = document.getElementById("username").value.trim();
       const p = document.getElementById("password").value;
-      if (!u || !p) return toast("Nhập đủ tên đăng nhập và mật khẩu nhé", true);
+      if (!u || !p) return baoLoi("dn-loi",
+        !u && !p ? "Nhập đủ tên đăng nhập và mật khẩu nhé" : !u ? "Nhập tên đăng nhập nhé" : "Nhập mật khẩu nhé",
+        ...(!u ? ["username"] : []), ...(!p ? ["password"] : []));
       const btn = document.getElementById("loginBtn");
       btn.disabled = true; btn.textContent = "Đang kiểm tra...";
       try {
@@ -72,18 +99,20 @@
         const { data: st, error } = await sb.from("students").select("*")
           .eq("username", u).eq("password_hash", hash).maybeSingle();
         if (error) throw error;
-        if (!st) return toast("Sai tên đăng nhập hoặc mật khẩu", true);
-        if (!st.is_active) return toast("Tài khoản đang bị khóa — hỏi thầy/cô nhé", true);
+        if (!st) return baoLoi("dn-loi", "Sai tên đăng nhập hoặc mật khẩu", "username", "password");
+        if (!st.is_active) return baoLoi("dn-loi", "Tài khoản đang bị khóa — hỏi thầy/cô nhé", "username");
         setStudentSession({ id: st.id, username: st.username, display_name: st.display_name, class_id: st.class_id, level: st.level });
         location.href = "hoc-sinh.html";
       } catch (e) {
-        toast("Lỗi kết nối: " + e.message, true);
+        baoLoi("dn-loi", "Lỗi kết nối: " + e.message);
       } finally {
         btn.disabled = false; btn.textContent = "Đăng nhập";
       }
     }
-    document.getElementById("loginBtn").onclick = doLogin;
-    document.getElementById("password").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+    // <form>: Enter ở ô nào cũng gửi; nút là type=submit (không gắn thêm onclick kẻo chạy hai lần)
+    const formDn = document.getElementById("form-login");
+    formDn.addEventListener("submit", e => { e.preventDefault(); doLogin(); });
+    formDn.addEventListener("input", () => baoLoi("dn-loi", ""));
 
     // ---------- Đăng ký ----------
     function showBox(which) {
@@ -105,25 +134,29 @@
       const display_name = document.getElementById("reg-name").value.trim();
       const p1 = document.getElementById("reg-pass").value, p2 = document.getElementById("reg-pass2").value;
       const class_id = document.getElementById("reg-class").value || null;
-      if (!username || !display_name || !p1) return toast("Nhập đủ các ô nhé", true);
-      if (!/^[a-z0-9._-]{3,}$/.test(username)) return toast("Tên đăng nhập chỉ gồm chữ thường, số, dấu . _ - (từ 3 ký tự)", true);
-      if (p1.length < 4) return toast("Mật khẩu cần ít nhất 4 ký tự", true);
-      if (p1 !== p2) return toast("Hai ô mật khẩu chưa khớp", true);
+      baoLoi("reg-loi", "");
+      if (!username || !display_name || !p1) return baoLoi("reg-loi", "Nhập đủ các ô nhé",
+        ...(!username ? ["reg-username"] : []), ...(!display_name ? ["reg-name"] : []), ...(!p1 ? ["reg-pass"] : []));
+      if (!/^[a-z0-9._-]{3,}$/.test(username)) return baoLoi("reg-loi", "Tên đăng nhập chỉ gồm chữ thường, số, dấu . _ - (từ 3 ký tự)", "reg-username");
+      if (p1.length < 4) return baoLoi("reg-loi", "Mật khẩu cần ít nhất 4 ký tự", "reg-pass");
+      if (p1 !== p2) return baoLoi("reg-loi", "Hai ô mật khẩu chưa khớp", "reg-pass2");
       const btn = document.getElementById("regBtn");
       btn.disabled = true; btn.textContent = "Đang tạo...";
       try {
         const { data, error } = await sb.from("students").insert({
           username, display_name, password_hash: await sha256(p1), password_plain: p1, class_id
         }).select().single();
-        if (error) return toast(error.message.includes("duplicate") ? "Tên đăng nhập này đã có người dùng — chọn tên khác nhé" : error.message, true);
+        if (error) return baoLoi("reg-loi", error.message.includes("duplicate") ? "Tên đăng nhập này đã có người dùng — chọn tên khác nhé" : error.message,
+          ...(error.message.includes("duplicate") ? ["reg-username"] : []));
         setStudentSession({ id: data.id, username: data.username, display_name: data.display_name, class_id: data.class_id, level: data.level });
         toast("🎉 Tạo tài khoản thành công!");
         setTimeout(() => location.href = "hoc-sinh.html", 700);
-      } catch (e) { toast("Lỗi: " + e.message, true); }
+      } catch (e) { baoLoi("reg-loi", "Lỗi: " + e.message); }
       finally { btn.disabled = false; btn.textContent = "Tạo tài khoản"; }
     }
-    document.getElementById("regBtn").onclick = doRegister;
-    document.getElementById("reg-pass2").addEventListener("keydown", e => { if (e.key === "Enter") doRegister(); });
+    const formReg = document.getElementById("form-reg");
+    formReg.addEventListener("submit", e => { e.preventDefault(); doRegister(); });
+    formReg.addEventListener("input", () => baoLoi("reg-loi", ""));
   </script>
 </body>
 </html>

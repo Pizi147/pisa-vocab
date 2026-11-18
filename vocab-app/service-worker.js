@@ -1,7 +1,7 @@
 // Service Worker — cache vỏ ứng dụng để cài đặt (PWA) và mở nhanh/offline phần giao diện.
 // Lưu ý: dữ liệu (học sinh, từ vựng) vẫn cần mạng vì lưu trên Supabase.
 // Tăng số này mỗi lần deploy để trình duyệt bỏ bản cache cũ và lấy giao diện mới.
-const CACHE = "vocab-shell-v170";
+const CACHE = "vocab-shell-v171";
 const SHELL = [
   "dang-nhap.html", "hoc-sinh.html", "admin-login.html", "admin.html", "admin-progress.html", "index.html",
   "css/style.css", "js/config.js", "js/common.js", "js/engine3.js",
@@ -12,7 +12,11 @@ const SHELL = [
 // ba file js/*.js phía sau chỉ chạy sau khi nó tải xong. Để ngoài cache thì mỗi
 // lần mở web đều phải đi ra Internet lấy lại, và mất mạng là web không khởi động
 // nổi dù vỏ đã nằm sẵn trong máy. Vì vậy cache luôn.
-const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+// ⚠️ GHIM PHIÊN BẢN CHÍNH XÁC, cùng số với thẻ <script> ở dang-nhap / admin-login / hoc-sinh /
+// admin (.html). Trước đây "@2" là phiên bản trôi: cache giữ bản cũ còn trang đã tải bản mới
+// (hoặc ngược lại), và mỗi lần thư viện ra bản mới là một lần đổi hành vi không ai kiểm.
+// Muốn nâng cấp: đổi số ở CẢ 5 CHỖ này + tăng CACHE (có phép thử canh khớp số).
+const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0";
 
 self.addEventListener("install", e => {
   // ⚠️ KHÔNG được nuốt lỗi của bước cache VỎ ỨNG DỤNG.
@@ -73,8 +77,14 @@ self.addEventListener("fetch", e => {
 
   // Thư viện CDN: lấy thẳng từ cache, khỏi ra mạng. Bản đã cache do bước install
   // tải về nên luôn khớp với phiên bản vỏ hiện tại.
+  // Chưa có trong cache (install không tải được) thì ra mạng lấy rồi GHI cache — chỉ khi res.ok,
+  // để một lần CDN trả 404/429 không bị lưu thành "thư viện". Thẻ <script> gọi kiểu no-cors cho
+  // ra phản hồi opaque (ok=false, không cache được) nên tự gọi lại bằng cors.
   if (req.url.startsWith(CDN)) {
-    e.respondWith(caches.match(req).then(r => r || fetch(req)));
+    e.respondWith(caches.match(req).then(r => r || fetch(req.url, { mode: "cors" }).then(res => {
+      if (res && res.ok) { const ban = res.clone(); caches.open(CACHE).then(c => c.put(req.url, ban)).catch(() => {}); }
+      return res;
+    })));
     return;
   }
   // Mọi thứ khác không cùng thư mục (Supabase...) để mạng lo, không đụng vào.

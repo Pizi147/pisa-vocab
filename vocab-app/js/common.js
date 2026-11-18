@@ -350,6 +350,64 @@ function shuffle(arr) {
 // ============================================================
 // Hộp thoại gốc của trình duyệt xấu, không theo màu giao diện và chặn cả trang.
 // Ba hàm dưới trả về Promise nên dùng y hệt: `if (!await confirmBox(...)) return;`
+// ------------------------------------------------------------
+// NGỮ NGHĨA + BÀN PHÍM CHO MỌI HỘP THOẠI (.modal-back) — Pop sticker đợt 2, 18/11/2026
+// ------------------------------------------------------------
+// Một chỗ lo cho CẢ hộp trong common.js (confirmBox/choiceBox/promptBox) lẫn modal() ở
+// hoc-sinh.html / admin.html (chúng dựng .modal-back bằng innerHTML): role="dialog",
+// aria-modal, aria-labelledby trỏ vào tiêu đề, Tab xoay vòng TRONG hộp, Esc = bấm ra ngoài,
+// đóng xong trả focus về nút đã mở hộp. Không dùng <dialog>/showModal: phải đổi cả chục
+// nơi dựng hộp và jsdom của bộ phép thử chưa chạy được showModal.
+let _dlgSo = 0;
+function giuHopThoai(boc) {
+  if (!boc || boc._gt) return;
+  boc._gt = true;
+  boc._opener = document.activeElement;
+  const hop = boc.querySelector(".modal");
+  if (!hop) return;
+  if (!hop.hasAttribute("role")) hop.setAttribute("role", "dialog");
+  hop.setAttribute("aria-modal", "true");
+  const tieuDe = hop.querySelector("h1, h2, h3");
+  if (tieuDe && !hop.hasAttribute("aria-labelledby")) {
+    if (!tieuDe.id) tieuDe.id = "dlg-tieu-de-" + (++_dlgSo);
+    hop.setAttribute("aria-labelledby", tieuDe.id);
+  }
+}
+const _DLG_DUNG_DUOC = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex]:not([tabindex="-1"])';
+document.addEventListener("keydown", e => {
+  const bocs = document.querySelectorAll(".modal-back");
+  const boc = bocs[bocs.length - 1];            // hộp trên cùng
+  if (!boc) return;
+  if (e.key === "Escape" && !boc.hasAttribute("data-dlg") && !e.defaultPrevented) {
+    // hộp dựng bằng modal(): Esc làm đúng việc "bấm ra ngoài" của chính hộp đó (đóng, hoặc
+    // gọi hàm riêng như _chotUuTien(false)); hộp không có lối bấm-ra-ngoài thì Esc không đóng.
+    boc.click();
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const hop = boc.querySelector(".modal") || boc;
+  const ds = [...hop.querySelectorAll(_DLG_DUNG_DUOC)];
+  if (!ds.length) { e.preventDefault(); return; }
+  const dau = ds[0], cuoi = ds[ds.length - 1], a = document.activeElement;
+  if (!hop.contains(a)) { e.preventDefault(); dau.focus(); }
+  else if (e.shiftKey && a === dau) { e.preventDefault(); cuoi.focus(); }
+  else if (!e.shiftKey && a === cuoi) { e.preventDefault(); dau.focus(); }
+});
+if (typeof MutationObserver === "function") {
+  // chỉ nhìn các nút con TRỰC TIẾP vừa thêm/bớt (innerHTML = "<div class='modal-back'>…") —
+  // không quét sâu nên không tốn máy khi admin vẽ lại cả bảng lớn.
+  const laBoc = n => n && n.nodeType === 1 && n.classList.contains("modal-back");
+  new MutationObserver(ds => ds.forEach(d => {
+    d.removedNodes.forEach(n => {
+      if (!laBoc(n)) return;
+      const o = n._opener, a = document.activeElement;
+      // chỉ trả focus khi nó đang mồ côi (nút đã đóng hộp bị gỡ → focus về body)
+      if (o && o.isConnected && o.focus && (!a || a === document.body || !a.isConnected)) o.focus({ preventScroll: true });
+    });
+    d.addedNodes.forEach(n => { if (laBoc(n)) giuHopThoai(n); });
+  })).observe(document.documentElement, { childList: true, subtree: true });
+}
+
 function _dlgRoot() {
   let r = document.getElementById("dlg-root");
   if (!r) { r = document.createElement("div"); r.id = "dlg-root"; document.body.appendChild(r); }
@@ -361,7 +419,12 @@ function confirmBox(opts) {
   return new Promise(resolve => {
     const root = _dlgRoot();
     const done = v => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); resolve(v); };
-    const onKey = e => { if (e.key === "Escape") done(false); if (e.key === "Enter") done(true); };
+    // Pop sticker đợt 2: Enter chỉ xác nhận khi KHÔNG đang đứng trên một nút. Trước đây Enter
+    // lúc focus ở "Hủy" vẫn thành "Đồng ý" (11 hộp xoá ở admin) — nút tự lo Enter của nó.
+    const onKey = e => {
+      if (e.key === "Escape") done(false);
+      if (e.key === "Enter" && !(e.target && e.target.closest && e.target.closest("button"))) done(true);
+    };
     root.innerHTML = `
       <div class="modal-back" data-dlg>
         <div class="modal dlg">
@@ -373,6 +436,7 @@ function confirmBox(opts) {
             <button class="${o.danger ? "btn-red" : "btn-sun"}" data-yes>${o.okText || "Đồng ý"}</button>
           </div>
         </div></div>`;
+    giuHopThoai(root.querySelector(".modal-back"));   // ngữ nghĩa + bẫy focus (đồng bộ, khỏi chờ MutationObserver)
     root.querySelector("[data-yes]").onclick = () => done(true);
     root.querySelector("[data-no]")?.addEventListener("click", () => done(false));
     root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(false); };
@@ -414,6 +478,7 @@ function choiceBox(opts) {
             <button class="btn-ghost" data-no style="width:100%">${o.cancelText || "Hủy"}</button>
           </div>
         </div></div>`;
+    giuHopThoai(root.querySelector(".modal-back"));
     root.querySelectorAll("[data-choice]").forEach(b =>
       b.addEventListener("click", () => done(ds[Number(b.getAttribute("data-choice"))].value)));
     root.querySelector("[data-no]").addEventListener("click", () => done(null));
@@ -432,7 +497,10 @@ function promptBox(opts) {
     const val = () => root.querySelector("#dlg-input").value;
     const onKey = e => {
       if (e.key === "Escape") done(null);
-      if (e.key === "Enter" && o.type !== "textarea") { const v = val().trim(); if (v) done(v); }
+      // đang đứng trên nút (vd "Hủy") thì để nút tự xử Enter, đừng lưu hộ
+      if (e.key === "Enter" && o.type !== "textarea" && !(e.target && e.target.closest && e.target.closest("button"))) {
+        const v = val().trim(); if (v) done(v);
+      }
     };
     root.innerHTML = `
       <div class="modal-back" data-dlg>
@@ -450,6 +518,7 @@ function promptBox(opts) {
             <button data-yes>${o.okText || "Lưu"}</button>
           </div>
         </div></div>`;
+    giuHopThoai(root.querySelector(".modal-back"));
     root.querySelector("[data-yes]").onclick = () => { const v = val(); done(o.allowEmpty ? v : (v.trim() ? v.trim() : null)); };
     root.querySelector("[data-no]").onclick = () => done(null);
     root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(null); };
@@ -485,9 +554,24 @@ function restoreOpen(root, snap) {
   if (snap.y > 4) requestAnimationFrame(() => window.scrollTo({ top: snap.y }));
 }
 
-function toast(msg, isErr) {
+// ⚠️ Vùng báo cho trình đọc màn hình PHẢI có sẵn trong trang TRƯỚC khi chữ đổi, nếu không thông
+// báo đầu tiên bị nuốt — nên #toast được tạo lúc nạp trang (taoToast), không đợi lần gọi đầu.
+// Đợt 2 (18/11/2026): thông báo thường role=status (đọc lịch sự, không ngắt lời), báo LỖI
+// role=alert (đọc ngay).
+function taoToast() {
   let t = document.getElementById("toast");
-  if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
+  if (!t && document.body) {
+    t = document.createElement("div"); t.id = "toast";
+    t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); t.setAttribute("aria-atomic", "true");
+    document.body.appendChild(t);
+  }
+  return t;
+}
+document.addEventListener("DOMContentLoaded", taoToast);
+function toast(msg, isErr) {
+  const t = taoToast();
+  t.setAttribute("role", isErr ? "alert" : "status");
+  t.setAttribute("aria-live", isErr ? "assertive" : "polite");
   t.textContent = msg;
   t.className = "show" + (isErr ? " err" : "");
   clearTimeout(t._h);
@@ -517,9 +601,10 @@ function bangCanhBao(id, text, thuLai) {
     o = document.createElement("div");
     o.className = "cb-item";
     o.setAttribute("data-cb", id);
-    // aria-live: trình đọc màn hình đọc lên khi nội dung đổi, không cần em nhìn thấy
-    o.setAttribute("role", "status");
-    o.setAttribute("aria-live", "polite");
+    // aria-live: trình đọc màn hình đọc lên khi nội dung đổi, không cần em nhìn thấy.
+    // Đợt 2: đây là báo SỰ CỐ (chưa lưu được…) nên role=alert chứ không phải status.
+    o.setAttribute("role", "alert");
+    o.setAttribute("aria-live", "assertive");
     boc.appendChild(o);
   }
   // Pop sticker 11/2026: biểu tượng SVG thay ⚠️/✕; nút Thử lại là nút đen .btn-ink.

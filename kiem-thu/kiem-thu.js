@@ -1348,14 +1348,16 @@ HARD.unref && HARD.unref();
   });
 
   // ---- v35: lưới dòng từ, lọc 2 cấp, kéo-thả ----
-  check("CSS: mũi tên ▸ KHÔNG chèn vào lưới của .w-lite (làm vỡ cột)", () => {
+  check("CSS: mũi tên ▸ KHÔNG chèn vào lưới của summary tự dựng lưới (.dup-item, .tai-khoan)", () => {
     const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
     const m = css.match(/(details[^{]*)\s*>\s*summary::before\s*\{/);
     if (!m) return "không thấy quy tắc mũi tên";
-    // summary của .w-lite là CSS grid → ::before sẽ thành một Ô LƯỚI nữa
-    // và đẩy lệch hết các cột. Bắt buộc phải loại trừ.
-    return /:not\(\.w-lite\)/.test(m[1])
-      ? true : "thiếu :not(.w-lite) — dòng từ sẽ bị vỡ layout";
+    // summary dạng CSS grid → ::before sẽ thành một Ô LƯỚI nữa và đẩy lệch hết các cột.
+    // Bắt buộc phải loại trừ.
+    // Pop sticker đợt 2: bỏ :not(.w-lite) — class này KHÔNG còn trang nào dùng (grep hoc-sinh/admin/js
+    // đều 0), nên chỉ canh hai summary lưới còn sống.
+    return /:not\(\.dup-item\)/.test(m[1]) && /:not\(\.tai-khoan\)/.test(m[1])
+      ? true : "thiếu :not(.dup-item) hoặc :not(.tai-khoan) — dòng sẽ bị vỡ layout";
   });
   check("admin: bộ lọc chi tiết học sinh có 2 cấp thư mục → bộ", () => {
     if (!ad.getElementById("dt-folder")) return "thiếu ô chọn thư mục";
@@ -1501,13 +1503,26 @@ HARD.unref && HARD.unref();
     });
     return `lệch ${mo} mở / ${dong} đóng${dong_loi ? ` — thừa dấu đóng quanh dòng ${dong_loi}` : ""}`;
   });
-  check("CSS: font Be Vietnam Pro nạp ở ĐẦU file (@import phải đứng đầu)", () => {
-    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
-    const iImport = css.indexOf("@import");
-    if (iImport < 0) return "không thấy @import font";
-    // trước @import chỉ được có chú thích và khoảng trắng, không được có quy tắc CSS
-    const truoc = css.slice(0, iImport).replace(/\/\*[\s\S]*?\*\//g, "").trim();
-    return truoc === "" ? true : "@import nằm sau quy tắc khác → trình duyệt sẽ BỎ QUA font";
+  // Pop sticker đợt 2: font nạp bằng <link> trong <head> từng trang (preconnect + stylesheet),
+  // KHÔNG còn @import trong style.css (@import chỉ bắt đầu tải sau khi style.css về xong).
+  check("font: style.css KHÔNG @import; 4 trang nạp font bằng <link> preconnect + stylesheet display=swap", () => {
+    const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    if (/@import/.test(css)) return "style.css còn @import";
+    const loi = [];
+    for (const f of ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html"]) {
+      const h = fs.readFileSync(path.join(APP, f), "utf8"), head = h.slice(0, h.indexOf("</head>"));
+      if (!/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/.test(head)) loi.push(f + ": thiếu preconnect googleapis");
+      if (!/<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/.test(head)) loi.push(f + ": thiếu preconnect gstatic crossorigin");
+      const lk = (head.match(/<link[^>]*href="(https:\/\/fonts\.googleapis\.com\/css2[^"]*)"[^>]*rel="stylesheet"[^>]*>/) || [])[1] || "";
+      if (!/family=Baloo\+2:wght@700\.\.800/.test(lk)) loi.push(f + ": thiếu Baloo 2 700..800");
+      if (!/family=Lexend:wght@400\.\.800/.test(lk)) loi.push(f + ": thiếu Lexend 400..800 (có chỗ dùng 800)");
+      if (!/display=swap/.test(lk)) loi.push(f + ": thiếu display=swap");
+      if (/Be\+Vietnam/.test(lk)) loi.push(f + ": còn Be Vietnam Pro");
+      // font phải được khai TRƯỚC style.css để trình duyệt bắt đầu tải sớm nhất
+      if (head.indexOf("fonts.googleapis.com") > head.indexOf('href="css/style.css"') && head.includes('href="css/style.css"'))
+        loi.push(f + ": link font nằm SAU style.css");
+    }
+    return loi.length ? loi.join(" · ") : true;
   });
   check("CSS: bo góc dùng thang thống nhất, không rải rác nhiều giá trị lẻ", () => {
     const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8");
@@ -16104,6 +16119,9 @@ HARD.unref && HARD.unref();
     const GOC = path.join(__dirname, "..");
     const swSrc = fs.readFileSync(path.join(GOC, "vocab-app/service-worker.js"), "utf8");
     const laCdn = u => String(u).includes("cdn.jsdelivr.net");
+    // Pop sticker đợt 2: thư viện đã GHIM phiên bản chính xác (không còn "@2") — đọc URL từ chính
+    // service-worker.js để phép thử không lệch số khi PG nâng cấp.
+    const URL_CDN = (swSrc.match(/const CDN = "([^"]+)"/) || [])[1];
 
     // Dựng một trình duyệt tí hon: cache là một Map, mạng là hàm mình tự viết.
     const chayCai = async (traLoiCdn) => {
@@ -16138,7 +16156,7 @@ HARD.unref && HARD.unref();
     // Máy em xin thư viện Supabase → service worker trả về cái gì?
     const xinThuVien = async (tay) => {
       let ra = null;
-      const req = { method: "GET", url: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", mode: "cors" };
+      const req = { method: "GET", url: URL_CDN, mode: "cors" };
       tay.fetch({ request: req, respondWith: p => { ra = p; }, waitUntil: () => {} });
       return ra ? await ra : null;
     };
@@ -16156,12 +16174,44 @@ HARD.unref && HARD.unref();
 
     await check("service worker: CDN 429 rồi thì lần mở sau vẫn ra MẠNG lấy được thư viện", async () => {
       // Đây mới là điều em thấy: web vẫn mở lên được.
-      const { tay } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
+      const { tay, ctx } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
+      // Pop sticker đợt 2: SW nay gọi fetch bằng CHUỖI URL (mode cors) để ghi cache được, nên mô phỏng
+      // "lần mở sau mạng đã khoẻ lại" phải nói rõ — bản cũ chỉ đúng nhờ mock không nhận ra Request là CDN.
+      ctx.fetch = async () => ({ ok: true, status: 200, _la: "mang", clone() { return this; } });
       const ra = await xinThuVien(tay);
       if (!ra) return "không trả lời gì cho yêu cầu thư viện";
       if (ra._la === "trang-loi-429") return "trả về TRANG LỖI 429 thay cho thư viện — web không khởi động nổi";
       if (!ra.ok) return "trả về câu trả lời hỏng: " + JSON.stringify(ra);
       return true;
+    });
+
+    await check("service worker: thư viện ghim phiên bản CHÍNH XÁC, cùng số với <script> ở 4 trang", () => {
+      const ver = (URL_CDN || "").match(/supabase-js@(\d+\.\d+\.\d+)$/);
+      if (!ver) return "CDN trong service-worker.js không ghim x.y.z: " + URL_CDN;
+      const loi = [];
+      for (const f of ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html"]) {
+        const h = fs.readFileSync(path.join(GOC, "vocab-app", f), "utf8");
+        const m = h.match(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"]+)"/);
+        if (!m) loi.push(f + ": mất thẻ script supabase");
+        else if (m[1] !== URL_CDN) loi.push(f + ": " + m[1] + " ≠ " + URL_CDN);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+
+    await check("service worker: thư viện chưa có trong cache + mạng lành thì GHI cache (res.ok); mạng 429 thì không", async () => {
+      // cài khi CDN đang 429 (cache trống) → lần mở sau mạng khoẻ lại → phải tự ghi cache.
+      const khoe = { ok: true, status: 200, _la: "thu-vien-that", clone() { return this; } };
+      const { kho, tay, ctx } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
+      ctx.fetch = async () => khoe;
+      const ra = await xinThuVien(tay);
+      await new Promise(rr => setTimeout(rr, 10));
+      if (!ra || ra._la !== "thu-vien-that") return "không ra mạng lấy được thư viện";
+      if (!kho.has(URL_CDN)) return "mạng lành mà không ghi cache";
+      kho.clear();
+      ctx.fetch = async () => ({ ok: false, status: 429, _la: "trang-loi-429", clone() { return this; } });
+      await xinThuVien(tay);
+      await new Promise(rr => setTimeout(rr, 10));
+      return kho.size === 0 ? true : "đã cache trang lỗi 429 dưới tên thư viện";
     });
 
     await check("service worker: CDN lành lặn thì VẪN phải cache (không bỏ luôn việc offline)", async () => {
@@ -16857,7 +16907,7 @@ HARD.unref && HARD.unref();
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
     const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","on-sun/sun","on-blue/blue",
+    const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","text/noi","muted/noi","accent/noi","on-sun/sun","on-blue/blue",
                  "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card"];
     const loi = [];
     for (const che of ["toi", "sang"]) for (const c of cap) {
@@ -16868,8 +16918,11 @@ HARD.unref && HARD.unref();
     }
     return loi.length ? loi.join("; ") : true;
   });
-  check("pop: font Baloo 2 + Lexend, bỏ Be Vietnam Pro", () =>
-    /family=Baloo\+2/.test(S.css) && /family=Lexend/.test(S.css) && !/Be\+Vietnam\+Pro/.test(S.css) ? true : "font chưa đổi");
+  // Pop sticker đợt 2: font nạp ở <head> từng trang, không còn trong style.css (xem check "font:" ở trên)
+  check("pop: font Baloo 2 + Lexend nạp ở <head>, bỏ Be Vietnam Pro", () => {
+    const h = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
+    return /family=Baloo\+2/.test(h) && /family=Lexend/.test(h) && !/Be\+Vietnam\+Pro/.test(h + S.css) ? true : "font chưa đổi";
+  });
   check("pop: luật UI chung trong CSS", () => {
     const css = S.css, loi = [];
     // mỗi dòng có vh phải có dòng dvh đi kèm trong cùng khối
@@ -16878,11 +16931,183 @@ HARD.unref && HARD.unref();
     const grad = (css.match(/(linear|conic|radial)-gradient\(/g) || []).length, ok = (css.match(/gradient\([^)]*in oklch/g) || []).length;
     if (ok * 2 < grad) loi.push(`gradient có in oklch: ${ok}/${grad}`);
     if (!/--border:\s*rgb\([^)]*\/\s*0?\.\d+\)/.test(css)) loi.push("--border chưa là alpha");
-    if (!/oklch\(/.test(css)) loi.push("chưa có token oklch");
+    // đợt 2: token (custom property) chỉ còn hex; oklch() chỉ ở property thật có dòng hex dự phòng
+    if (!/oklch\(/.test(css)) loi.push("không còn oklch() nào (ô bậc / gradient)");
     return loi.length ? loi.join("; ") : true;
   });
   check("pop: có vòng tiêu điểm và tắt chuyển động khi máy yêu cầu", () =>
     /:focus-visible\s*\{[^}]*outline:\s*[23]px solid/.test(S.css) && /prefers-reduced-motion:\s*reduce/.test(S.css) ? true : "thiếu");
+  // ============================================================
+  // POP STICKER ĐỢT 2 — PHASE A: NỀN KỸ THUẬT CHUNG (18/11/2026)
+  // ============================================================
+  const tick2 = (ms = 15) => new Promise(rr => setTimeout(rr, ms));
+  const docApp = f => fs.readFileSync(path.join(APP, f), "utf8");
+  const TRANG_A = ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html"];
+  const hexL = hex => {
+    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const hexTi = (a, b) => { const x = hexL(a), y = hexL(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const hexToken = (che, ten, sau = 0) => {
+    const v = (che === "sang" && popGt(popKhoi("html.light"), ten)) || popGt(popKhoi(":root"), ten);
+    const m = v.match(/^VAR\((--[\w-]+)\)$/i);
+    if (m && sau < 5) return hexToken(che, m[1].toLowerCase(), sau + 1);
+    return /^#[0-9A-F]{6}$/.test(v) ? v : null;
+  };
+  check("pop đợt 2: token màu KHÔNG khai hai lần (dòng oklch đứng sau làm hex dự phòng chết)", () => {
+    const loi = [];
+    for (const sel of [":root", "html.light"]) {
+      const dem = {};
+      [...popKhoi(sel).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--[\w-]+)\s*:/g)].forEach(m => dem[m[1]] = (dem[m[1]] || 0) + 1);
+      Object.entries(dem).filter(([, n]) => n > 1).forEach(([t]) => loi.push(sel + " " + t));
+    }
+    // cùng custom property khai ở hai dòng LIỀN NHAU ở bất kỳ đâu (vd --muted ở khối phản hồi sai)
+    (S.css.match(/^\s*(--[\w-]+):[^;]*;\s*\n\s*\1:[^;]*;/gm) || []).forEach(x => loi.push("khai liền hai dòng: " + x.trim().slice(0, 40)));
+    if (/--[\w-]+:\s*oklch\(/.test(S.css)) loi.push("còn token khai bằng oklch()");
+    return loi.length ? loi.join("; ") : true;
+  });
+  check("pop đợt 2: --edge (viền ô nhập / nút ghost) ≥ 3:1 với nền, thẻ, lớp nổi, ô nhập; --noi ≠ --bg2", () => {
+    const loi = [];
+    for (const che of ["toi", "sang"]) for (const n of ["bg", "card", "noi", "bg2"]) {
+      const a = hexToken(che, "--edge"), b = hexToken(che, "--" + n);
+      if (!a || !b) { loi.push(che + " edge/" + n + ": thiếu hex"); continue; }
+      const t = hexTi(a, b);
+      if (t < 3) loi.push(che + " edge/" + n + " " + t.toFixed(2));
+    }
+    if (hexToken("toi", "--noi") === hexToken("toi", "--bg2")) loi.push("tối: --noi trùng --bg2");
+    return loi.length ? loi.join("; ") : true;
+  });
+  check("pop đợt 2: không còn khối CSS cũ đè nhấn nút translate(2px,2px) và vòng focus 3px", () => {
+    const css = S.css, loi = [];
+    if (/button:active, \.btn:active \{ transform: translateY\(1px\)/.test(css)) loi.push("còn translateY(1px)");
+    if ((css.match(/^:focus-visible\s*\{/gm) || []).length !== 1) loi.push(":focus-visible gốc khai ≠ 1 lần");
+    if (/chip-search:focus \{[^}]*--ring/.test(css)) loi.push(".chip-search:focus còn override --ring");
+    if (!/#khoi-hom-nay :focus-visible \{ outline-color: var\(--ink\)/.test(css)) loi.push("thiếu vòng mực trong #khoi-hom-nay");
+    if (!/span\[data-ic\]\s*\{[^}]*width: 1\.15em; height: 1\.15em/.test(css)) loi.push("thiếu chỗ giữ span[data-ic]");
+    return loi.length ? loi.join("; ") : true;
+  });
+  check("pop đợt 2: chống chớp tối — script ở <head> trước style.css, cùng luật chonCheDoMau", () => {
+    const loi = [], chon = S.win.chonCheDoMau, vm2 = require("vm");
+    for (const f of TRANG_A) {
+      const h = docApp(f), head = h.slice(0, h.indexOf("</head>"));
+      const m = head.match(/<script>(try\{var t=localStorage\.getItem\("vocab_theme"\)[^<]*)<\/script>/);
+      if (!m) { loi.push(f + ": thiếu script chống chớp"); continue; }
+      if (head.indexOf(m[0]) > head.indexOf('href="css/style.css"')) loi.push(f + ": script nằm SAU style.css");
+      for (const [luu, toi] of [[null, true], [null, false], ["light", true], ["dark", false], ["rac", true]]) {
+        let sang = null;
+        vm2.runInNewContext(m[1], {
+          localStorage: { getItem: () => luu }, matchMedia: () => ({ matches: toi }),
+          document: { documentElement: { classList: { toggle: (c, on) => { sang = on; } } } }
+        });
+        if (sang !== (chon(luu, toi) === "light")) loi.push(`${f}: luu=${luu} máy tối=${toi} → light=${sang}`);
+      }
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
+  check("pop đợt 2: manifest tách icon any / maskable (không còn 'any maskable' dồn một mục)", () => {
+    const mf = JSON.parse(docApp("manifest.webmanifest")), ds = mf.icons || [];
+    if (ds.some(i => /\s/.test(i.purpose || ""))) return "còn purpose gộp: " + ds.filter(i => /\s/.test(i.purpose)).map(i => i.purpose)[0];
+    const c = p => ds.filter(i => i.purpose === p).map(i => i.sizes).sort().join(",");
+    return c("any") === "192x192,512x512" && c("maskable") === "192x192,512x512" ? true : "any=" + c("any") + " maskable=" + c("maskable");
+  });
+  check("pop đợt 2: hai trang đăng nhập dùng <form> (Enter ở ô nào cũng gửi), lỗi tại chỗ role=alert, placeholder không phải dấu chấm", () => {
+    const loi = [];
+    for (const f of ["dang-nhap.html", "admin-login.html"]) {
+      const h = docApp(f), body = h.slice(h.indexOf("<body"));
+      const fm = body.match(/<form id="form-login"[^>]*>[\s\S]*?<\/form>/);
+      if (!fm) { loi.push(f + ": thiếu <form id=form-login>"); continue; }
+      if (!/id="password"/.test(fm[0])) loi.push(f + ": #password ngoài form");
+      if (!/<button id="loginBtn" type="submit"/.test(fm[0])) loi.push(f + ": #loginBtn không phải type=submit trong form");
+      if (!/<p id="dn-loi" class="dn-loi" role="alert"><\/p>/.test(fm[0])) loi.push(f + ": thiếu vùng lỗi role=alert");
+      if (/••••/.test(h)) loi.push(f + ": placeholder còn ••••");
+      if (/getElementById\("loginBtn"\)\.onclick/.test(h)) loi.push(f + ": còn onclick trên nút (chạy hai lần cùng submit)");
+      if (!/aria-invalid/.test(h)) loi.push(f + ": chưa đặt aria-invalid");
+    }
+    const dk = docApp("dang-nhap.html");
+    if (!/<form id="form-reg"/.test(dk)) loi.push("dang-nhap.html: thiếu form đăng ký");
+    return loi.length ? loi.join(" · ") : true;
+  });
+  await check("pop đợt 2: confirmBox — Enter khi đang focus 'Hủy' KHÔNG xác nhận; Enter ngoài nút thì xác nhận", async () => {
+    const w = S.win, d = w.document;
+    const bam = (el, key) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    let kq = "chua";
+    const p = w.confirmBox({ title: "Xoá thử?", message: "chắc chưa" }).then(v => { kq = v; });
+    const no = d.querySelector("#dlg-root [data-no]");
+    if (!no) return "không thấy nút Hủy";
+    no.focus(); bam(no, "Enter"); await tick2();
+    if (kq !== "chua") return "Enter trên nút Hủy đã đóng hộp, kết quả " + kq;
+    const yes = d.querySelector("#dlg-root [data-yes]"); bam(yes, "Enter"); await tick2();
+    if (kq !== "chua") return "Enter trên nút Đồng ý bị xử lý ở document (nút tự lo Enter của nó): " + kq;
+    bam(d.body, "Enter"); await p;
+    return kq === true ? true : "Enter ngoài nút không xác nhận (kq=" + kq + ")";
+  });
+  await check("pop đợt 2: promptBox — Enter khi đang focus 'Hủy' không lưu", async () => {
+    const w = S.win, d = w.document;
+    const bam = (el, key) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    let kq = "chua";
+    const p = w.promptBox({ title: "Tên thử", value: "abc" }).then(v => { kq = v; });
+    const no = d.querySelector("#dlg-root [data-no]");
+    no.focus(); bam(no, "Enter"); await tick2();
+    if (kq !== "chua") return "Enter trên Hủy đã đóng hộp, kq=" + kq;
+    bam(d.querySelector("#dlg-input"), "Enter"); await p;
+    return kq === "abc" ? true : "Enter trong ô nhập không lưu (kq=" + kq + ")";
+  });
+  await check("pop đợt 2: hộp thoại — role=dialog, aria-modal, aria-labelledby, Tab giữ trong hộp, Esc đóng, trả focus", async () => {
+    const w = S.win, d = w.document, loi = [];
+    const mo = d.createElement("button"); mo.id = "tmp-mo-hop"; mo.textContent = "mở"; d.body.appendChild(mo); mo.focus();
+    const p = w.confirmBox({ title: "Tiêu đề thử", message: "x" });
+    const hop = d.querySelector("#dlg-root .modal");
+    if (!hop) return "không dựng hộp";
+    if (hop.getAttribute("role") !== "dialog") loi.push("thiếu role=dialog");
+    if (hop.getAttribute("aria-modal") !== "true") loi.push("thiếu aria-modal=true");
+    const tt = d.getElementById(hop.getAttribute("aria-labelledby") || "_");
+    if (!tt || tt.textContent.trim() !== "Tiêu đề thử") loi.push("aria-labelledby không trỏ vào tiêu đề");
+    await tick2(60);
+    const bt = [...hop.querySelectorAll("button")];
+    bt[bt.length - 1].focus();
+    const tab = new w.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    bt[bt.length - 1].dispatchEvent(tab);
+    if (!tab.defaultPrevented || d.activeElement !== bt[0]) loi.push("Tab ở nút cuối không quay về nút đầu");
+    const sTab = new w.KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    bt[0].dispatchEvent(sTab);
+    if (!sTab.defaultPrevented || d.activeElement !== bt[bt.length - 1]) loi.push("Shift+Tab ở nút đầu không quay về nút cuối");
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const v = await p; await tick2();
+    if (v !== false) loi.push("Esc không trả false: " + v);
+    if (d.activeElement !== mo) loi.push("đóng hộp không trả focus về nút đã mở (đang ở " + (d.activeElement && (d.activeElement.id || d.activeElement.tagName)) + ")");
+    mo.remove();
+    return loi.length ? loi.join(" · ") : true;
+  });
+  await check("pop đợt 2: modal() của trang — cùng ngữ nghĩa; Esc làm đúng việc 'bấm ra ngoài'", async () => {
+    const w = S.win, d = w.document, loi = [];
+    w.modal("<h3>Hộp dựng bằng modal()</h3><p>nội dung</p><button id='tmp-trong'>ok</button>");
+    await tick2();
+    const hop = d.querySelector("#modal-root .modal");
+    if (!hop) return "không dựng hộp";
+    if (hop.getAttribute("role") !== "dialog" || hop.getAttribute("aria-modal") !== "true") loi.push("thiếu role=dialog/aria-modal");
+    const tt = d.getElementById(hop.getAttribute("aria-labelledby") || "_");
+    if (!tt || !/modal\(\)/.test(tt.textContent)) loi.push("aria-labelledby không trỏ vào tiêu đề");
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await tick2();
+    if (d.querySelector("#modal-root .modal")) loi.push("Esc không đóng hộp");
+    return loi.length ? loi.join(" · ") : true;
+  });
+  check("pop đợt 2: #toast tạo sẵn lúc nạp trang, role=status; lỗi thì role=alert; băng cảnh báo role=alert", () => {
+    const w = S.win, d = w.document, loi = [];
+    if (!/addEventListener\("DOMContentLoaded", taoToast\)/.test(docApp("js/common.js"))) loi.push("#toast không được tạo lúc nạp trang");
+    w.toast("thường");
+    let t = d.getElementById("toast");
+    if (!t || t.getAttribute("role") !== "status" || t.getAttribute("aria-live") !== "polite") loi.push("toast thường không phải role=status polite");
+    w.toast("lỗi", true);
+    t = d.getElementById("toast");
+    if (t.getAttribute("role") !== "alert" || t.getAttribute("aria-live") !== "assertive") loi.push("toast lỗi không phải role=alert");
+    w.bangCanhBao("thu-a", "sự cố thử");
+    const cb = d.querySelector('#bang-canh-bao [data-cb="thu-a"]');
+    if (!cb || cb.getAttribute("role") !== "alert") loi.push("băng cảnh báo không phải role=alert");
+    w.xoaCanhBao("thu-a");
+    return loi.length ? loi.join(" · ") : true;
+  });
   check("pop: icon() trả svg ẩn với trình đọc màn hình", () => {
     const h = S.win.icon("home");
     return /^<svg[^>]*class="ic[^"]*"[^>]*aria-hidden="true"/.test(h) && S.win.icon("khong-co") === "" ? true : h.slice(0, 80);

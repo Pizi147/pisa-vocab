@@ -7,10 +7,19 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
+  <!-- Chống chớp tối: <head> chạy trước khi vẽ nên đặt html.light NGAY (cùng luật với
+       chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
+       đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
+  <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
   <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <!-- Font: Baloo 2 (tiêu đề) + Lexend (chữ thường, 400..800 vì có chỗ dùng 800). preconnect
+       trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700..800&family=Lexend:wght@400..800&display=swap" rel="stylesheet">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -24,34 +33,47 @@
       <p class="muted">PISA Vocab · dành cho giáo viên</p>
     </div>
     <div class="card the-dn">
-      <label for="password">Mật khẩu admin</label>
-      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
-      <button id="loginBtn" class="btn-sun nut-dn">Đăng nhập</button>
+      <form id="form-login" novalidate>
+        <label for="password">Mật khẩu admin</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Mật khẩu quản trị" aria-describedby="dn-loi">
+        <button id="loginBtn" type="submit" class="btn-sun nut-dn">Đăng nhập</button>
+        <p id="dn-loi" class="dn-loi" role="alert"></p>
+      </form>
     </div>
     <p class="dn-chan"><a href="dang-nhap.html"><span data-ic="back"></span> Trang học sinh</a></p>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>
     if (isAdmin()) location.href = "admin.html";
+    // Lỗi hiện NGAY DƯỚI nút (role=alert, ô sai có aria-invalid) chứ không chỉ toast 3 giây.
+    function baoLoi(msg, ...oSai) {
+      document.getElementById("dn-loi").textContent = msg || "";
+      document.querySelectorAll("#form-login [aria-invalid]").forEach(i => i.removeAttribute("aria-invalid"));
+      oSai.forEach(id => document.getElementById(id).setAttribute("aria-invalid", "true"));
+      if (msg && oSai[0]) document.getElementById(oSai[0]).focus();
+    }
     async function doLogin() {
+      baoLoi("");
       const p = document.getElementById("password").value;
-      if (!p) return toast("Nhập mật khẩu nhé", true);
+      if (!p) return baoLoi("Nhập mật khẩu nhé", "password");
       const btn = document.getElementById("loginBtn");
       btn.disabled = true;
       try {
         const hash = await sha256(p);
         const { data, error } = await sb.from("admin_settings").select("password_hash").eq("id", 1).single();
         if (error) throw error;
-        if (data.password_hash !== hash) return toast("Sai mật khẩu", true);
+        if (data.password_hash !== hash) return baoLoi("Sai mật khẩu", "password");
         setAdminSession();
         location.href = "admin.html";
-      } catch (e) { toast("Lỗi: " + e.message, true); }
+      } catch (e) { baoLoi("Lỗi: " + e.message); }
       finally { btn.disabled = false; }
     }
-    document.getElementById("loginBtn").onclick = doLogin;
-    document.getElementById("password").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+    // <form>: Enter ở ô nào cũng gửi, nút là type=submit (không gắn thêm onclick kẻo chạy hai lần)
+    const formDn = document.getElementById("form-login");
+    formDn.addEventListener("submit", e => { e.preventDefault(); doLogin(); });
+    formDn.addEventListener("input", () => baoLoi(""));
   </script>
 </body>
 </html>
