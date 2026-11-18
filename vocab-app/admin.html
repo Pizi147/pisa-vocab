@@ -7,10 +7,19 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
+  <!-- Chống chớp tối: <head> chạy trước khi vẽ nên đặt html.light NGAY (cùng luật với
+       chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
+       đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
+  <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
   <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <!-- Font: Baloo 2 (tiêu đề) + Lexend (chữ thường, 400..800 vì có chỗ dùng 800). preconnect
+       trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700..800&family=Lexend:wght@400..800&display=swap" rel="stylesheet">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -38,9 +47,9 @@
       <span class="nav-group" id="nhom-noi-dung">
         <button type="button" class="nav-cha" aria-haspopup="true" aria-expanded="false"
                 onclick="bapMenuNoiDung(event)"><span data-ic="book"></span> Nội dung <span class="nav-caret">▾</span></button>
-        <span class="nav-sub" role="menu">
-          <a href="#" data-tab="sets" role="menuitem"><span class="nav-ico"><span data-ic="book"></span></span><span class="nav-dai">Bộ từ vựng</span><span class="nav-ngan">Bộ từ</span></a>
-          <a href="#" data-tab="bank" role="menuitem"><span class="nav-ico"><span data-ic="pencil"></span></span><span class="nav-dai">Kho câu hỏi</span><span class="nav-ngan">Câu hỏi</span></a>
+        <span class="nav-sub">
+          <a href="#" data-tab="sets"><span class="nav-ico"><span data-ic="book"></span></span><span class="nav-dai">Bộ từ vựng</span><span class="nav-ngan">Bộ từ</span></a>
+          <a href="#" data-tab="bank"><span class="nav-ico"><span data-ic="pencil"></span></span><span class="nav-dai">Kho câu hỏi</span><span class="nav-ngan">Câu hỏi</span></a>
         </span>
       </span>
       <a href="#" data-tab="progress"><span class="nav-ico"><span data-ic="chart"></span></span>Tiến độ</a>
@@ -184,7 +193,7 @@
       <!-- CẤP 2b: chi tiết 1 bộ — từ nào cả lớp yếu nhất -->
       <div id="pg-view-setdetail" class="hidden">
         <div class="crumbs" id="ps-crumb"></div>
-        <div class="page-head"><h1 id="psd-name"></h1><span class="sub" id="psd-sub"></span></div>
+        <div class="page-head"><h1 id="psd-name">Bộ từ</h1><span class="sub" id="psd-sub"></span></div>
         <div class="tiles" id="psd-tiles"></div>
         <div class="section-title"><h2>Từng từ — xếp theo mức độ khó với cả lớp</h2><span class="line"></span>
           <select id="psd-sort" class="nho-loc" onchange="renderSetDetailWords()" style="max-width:230px;margin:0">
@@ -239,7 +248,7 @@
         <div class="crumbs" id="pg-crumb-student"></div>
         <!-- Ý4: chấm 20 em thì không phải Back-tìm-bấm 20 lần. -->
         <div class="dieu-huong-ke" id="dt-nav"></div>
-        <div class="page-head"><h1 id="dt-name"></h1><span class="sub" id="dt-sub"></span>
+        <div class="page-head"><h1 id="dt-name">Học sinh</h1><span class="sub" id="dt-sub"></span>
           <span class="spacer" style="flex:1"></span>
           <!-- Khi em nhắn "con không thấy bộ từ nào" thì bảng chỉ số không trả lời
                được. Nút này dựng lại đúng màn hình em đang nhìn, bằng CHÍNH các hàm
@@ -362,7 +371,7 @@
       <!-- Ý4: bộ trước / bộ sau, khỏi quay ra danh sách -->
       <div class="dieu-huong-ke" id="sd-nav"></div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px">
-        <h1 id="sd-title" class="sua-tai-cho" data-tip="Bấm đúp để đổi tên bộ" style="margin:0" ondblclick="suaTaiCho(this)"></h1>
+        <h1 id="sd-title" class="sua-tai-cho" data-tip="Bấm đúp để đổi tên bộ" style="margin:0" ondblclick="suaTaiCho(this)">Bộ từ</h1>
         <!-- Ý12: nhảy sang bộ khác ngay tại đây -->
         <select id="sd-doi-bo" onchange="if(this.value)openSetDetail(this.value)"
                 data-tip="Chuyển nhanh sang bộ khác" style="max-width:230px;margin:0"></select>
@@ -422,7 +431,7 @@
 
       <div class="card">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <h3 style="margin:0">Danh sách từ (<span id="sd-count">0</span>)</h3>
+          <h2 class="h-nho" style="margin:0">Danh sách từ (<span id="sd-count">0</span>)</h2>
           <span class="spacer" style="flex:1"></span>
           <button class="btn-ghost btn-sm" onclick="autoFillPhonetics()" title="Lấy phiên âm IPA tự động từ từ điển miễn phí cho các từ còn thiếu"><span data-ic="volume"></span> Tự điền phiên âm</button>
           <button class="btn-ghost btn-sm" onclick="checkDuplicates()"><span data-ic="search"></span> Rà soát trùng lặp</button>
@@ -456,11 +465,13 @@
         <div id="bk-so"></div>
         <label>Câu văn (mỗi dòng 1 câu, có **từ** đánh dấu — dán được hàng trăm dòng)</label>
         <textarea id="bk-input" placeholder="The company tried to **adapt** to the new market.&#10;Animals must **adapt** or they will not survive.&#10;&#10;Từ nhiều nghĩa — đánh dấu luôn nghĩa, khỏi gắn lại sau:&#10;The army will **attack**(v) at dawn.&#10;The **attack**(n) failed completely.&#10;Hai nghĩa cùng từ loại thì dùng số: **bank**#2"></textarea>
+        <div class="bk-nut">
+  <button onclick="bankSave()"><span data-ic="save"></span> Lưu các câu hợp lệ</button>
         <button class="btn-ghost" onclick="dungCauTuViDu()"><span data-ic="sparkles"></span> Dựng câu từ ví dụ sẵn có</button>
         <button class="btn-ghost" onclick="panelDaNghia()"><span data-ic="shuffle"></span> Từ đa nghĩa · gắn nghĩa</button>
         <button class="btn-ghost" onclick="panelCauToi()"><span data-ic="flag"></span> Câu hay bị sai</button>
         <button class="btn-ghost" onclick="bankPreview()"><span data-ic="eye"></span> Phân tích & xem trước</button>
-        <button onclick="bankSave()"><span data-ic="save"></span> Lưu các câu hợp lệ</button>
+        </div>
         <div id="bk-preview" style="margin-top:10px"></div>
       </div>
       <div id="bk-words"></div>
@@ -473,54 +484,54 @@
 
       <div class="card">
         <div class="toolbar" style="margin-bottom:6px">
-          <h3 style="margin:0"><span data-ic="settings"></span> Tham số Spaced Repetition</h3>
+          <h2 class="h-nho" style="margin:0"><span data-ic="settings"></span> Tham số Spaced Repetition</h2>
           <span class="spacer"></span>
           <button class="btn-sm btn-ghost" onclick="toggleAllHelp()" id="cfg-help-btn"><span data-ic="bulb"></span> Hiện giải thích tất cả</button>
           <button class="btn-sm btn-ghost" onclick="resetSrsDefaults()">↺ Về mặc định</button>
         </div>
         <p class="muted" style="margin-top:0">Bấm dấu <b>ⓘ</b> cạnh mỗi ô để xem cơ chế hoạt động. Giá trị mặc định ghi trong ngoặc.</p>
         <div class="grid cols3" id="cfg-fields">
-          <div class="cfg-item"><label>Khoảng ôn 5 bậc (ngày)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Khoảng ôn 5 bậc (ngày)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-intervals">
             <div class="cfg-help">Mặc định <b>1,3,7,14,30</b>. Đúng ở <b>lượt đầu trong ngày</b> → lên 1 bậc, hẹn ôn sau đúng số ngày của bậc mới.
               <br><br><b>Sai thì tụt TẠM 1 bậc</b> và hẹn lại <b>ngay hôm sau</b>. Mỗi lần đúng leo lại <b>1 bậc</b>, tới khi về bậc cũ.
               <br>Ví dụ: bậc 5 → sai → 4 → sai → 3 → đúng → 4 → đúng → 5.
               <br><br>Số lớn hơn = ôn thưa hơn.</div></div>
 
-          <div class="cfg-item"><label>Số lượt bài tập / bộ / ngày (3)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Số lượt bài tập / bộ / ngày (3)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-rounds" type="number" min="1" max="10">
             <div class="cfg-help">Giới hạn số lượt làm bài trong ngày cho <b>các dạng lấy câu từ kho</b> (Điền từ, Đồng nghĩa theo câu) — vì kho câu có hạn. Các dạng tự sinh (trắc nghiệm nghĩa, nối từ...) <b>không bị giới hạn</b>. Chỉ <b>lượt đầu tiên trong ngày</b> mới ảnh hưởng lịch ôn; các lượt sau chỉ để luyện thêm.</div></div>
 
-          <div class="cfg-item"><label>Số ngày-đúng để "Đã thuộc" (4)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Số ngày-đúng để "Đã thuộc" (4)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-mastery" type="number" min="1" max="20">
             <div class="cfg-help">Một từ chỉ được gắn nhãn <b>Đã thuộc</b> khi vừa đạt bậc 5, vừa có đủ số <b>ngày trả lời đúng</b> này. Ví dụ để 4: học sinh phải đúng ở lần đầu ngày trong 4 ngày khác nhau. Đặt cao hơn = tiêu chuẩn chặt hơn, số "đã thuộc" trên báo cáo sẽ giảm.
             <br><br><b>Lưu ý:</b> "Đã thuộc" <b>không</b> phải điều kiện để hoàn thành bộ từ có deadline. Bộ giao được coi là xong khi học sinh đã <b>học</b> hết các từ — mỗi từ chỉ cần <b>trả lời</b> ít nhất 1 lần ở lượt đầu ngày, đúng hay sai đều được (em có cố gắng thì được ghi nhận). Bấm <b>Bỏ qua</b> thì <b>không</b> tính, nên không thể lướt bỏ qua cả bộ cho xong hạn. Cố ý không đòi "đã thuộc" vì đạt bậc 5 cần hàng tháng, không deadline nào đạt nổi.</div></div>
 
-          <div class="cfg-item"><label>Hệ số rút ngắn khi hay quên (0.7)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Hệ số rút ngắn khi hay quên (0.7)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lapsefactor" type="number" step="0.05" min="0.1" max="1">
             <div class="cfg-help">Với từ bị xếp là "hay quên", khoảng ôn bị nhân với hệ số này. Ví dụ 0.7: bậc lẽ ra ôn sau 30 ngày sẽ rút còn 21 ngày. Số càng nhỏ = ôn càng gấp. Để 1 nghĩa là không rút ngắn.</div></div>
 
-          <div class="cfg-item"><label>Số lần quên để tính "hay quên" (2)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Số lần quên để tính "hay quên" (2)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lapseth" type="number" min="1" max="10">
             <div class="cfg-help">Mỗi lần học sinh sai một từ <b>đang ở bậc 2 trở lên</b> được ghi là 1 lần quên. Đạt tới ngưỡng này thì từ bị coi là "hay quên" và áp dụng hệ số rút ngắn ở trên.</div></div>
 
-          <div class="cfg-item"><label>Tái dùng câu đã đúng sau (ngày) (7)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Tái dùng câu đã đúng sau (ngày) (7)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-reuse" type="number" min="1" max="60">
             <div class="cfg-help">Câu học sinh đã trả lời đúng sẽ không xuất hiện lại. Nhưng khi <b>hết câu mới</b> trong buổi ôn, hệ thống được phép dùng lại câu đã đúng nếu đã qua đủ số ngày này. Đặt nhỏ = đỡ hết câu nhưng lặp nhiều; đặt lớn = đa dạng hơn nhưng cần kho câu dày.</div></div>
 
-          <div class="cfg-item"><label>Trọng số bậc trong % nhớ (60)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Trọng số bậc trong % nhớ (60)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-stagew" type="number" min="0" max="100">
             <div class="cfg-help">Thanh <b>% thuộc</b> của mỗi từ = (trọng số bậc × bậc/5) + (trọng số chính xác × tỷ lệ đúng gần đây) + thưởng flashcard. Phần này thưởng cho <b>độ bền trí nhớ</b> — từ càng lên bậc cao càng nhiều điểm. Nên để tổng hai trọng số bằng 100.</div></div>
 
-          <div class="cfg-item"><label>Trọng số độ chính xác (40)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Trọng số độ chính xác (40)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-accw" type="number" min="0" max="100">
             <div class="cfg-help">Phần còn lại của <b>% thuộc</b>, thưởng cho việc <b>trả lời đúng</b> trong 10 lần-đầu-ngày gần nhất. Tăng số này = % thuộc phản ánh phong độ hiện tại nhiều hơn; giảm = phản ánh thâm niên học từ nhiều hơn.</div></div>
 
-          <div class="cfg-item"><label>Cảnh báo khi còn ≤ N câu (2)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Cảnh báo khi còn ≤ N câu (2)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lowq" type="number" min="0" max="10">
             <div class="cfg-help">Khi một học sinh chỉ còn ≤ N câu chưa từng trả lời đúng cho một từ, hệ thống đẩy thông báo <b>"sắp hết câu"</b> lên chuông thông báo để bạn kịp bổ sung kho câu.</div></div>
 
-          <div class="cfg-item"><label>% cộng 1 lần khi đánh giá flashcard (5)<i class="info-dot" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>% cộng 1 lần khi đánh giá flashcard (5)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-fcbonus" type="number" min="0" max="20">
             <div class="cfg-help">Học sinh tự đánh giá trên flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần đánh giá đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
@@ -528,7 +539,7 @@
       </div>
 
       <div class="card narrow" style="max-width:460px">
-        <h3><span data-ic="key"></span> Đổi mật khẩu admin</h3>
+        <h2 class="h-nho"><span data-ic="key"></span> Đổi mật khẩu admin</h2>
         <label>Mật khẩu hiện tại</label><input id="pw-old" type="password">
         <label>Mật khẩu mới</label><input id="pw-new" type="password">
         <label>Nhập lại mật khẩu mới</label><input id="pw-new2" type="password">
@@ -544,7 +555,7 @@
        để người dùng biết máy vẫn đang ghi mà KHÔNG phải đứng đợi. -->
   <div id="save-hint"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script src="js/engine3.js"></script>
@@ -833,6 +844,15 @@
       if (!e.target.closest?.("#nhom-noi-dung")) dongMenuNoiDung();
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape") dongMenuNoiDung(); });
+    // Pop sticker đợt 2: phần tử role="button" không phải <button> (info-dot, .tile, .noti,
+    // .pw-cell, .set-giao, .term-link) bấm được bằng Enter / Space như nút thật.
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const el = e.target;
+      if (el?.getAttribute?.("role") !== "button" || el.tagName === "BUTTON") return;
+      e.preventDefault();
+      el.click();
+    });
 
     function showTab(name, opts = {}) {
       if (!opts.noHash && name !== "setdetail") setHash(name === "overview" ? "" : name);
@@ -1105,7 +1125,7 @@
       }).length;
 
       const tile = (cls, val, lab, sub, onclick, id) =>
-        `<div class="tile ${cls}" ${id ? `id="${id}"` : ""} ${onclick ? `style="cursor:pointer" onclick="${onclick}"` : ""}>
+        `<div class="tile ${cls}" ${id ? `id="${id}"` : ""} ${onclick ? `role="button" tabindex="0" style="cursor:pointer" onclick="${onclick}"` : ""}>
           <div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("ov-pulse").innerHTML =
         // TRUNG BÌNH MỖI EM (xem tbMoiEm) — tổng vẫn ghi ở dòng phụ để thầy/cô
@@ -1364,7 +1384,8 @@
       // hôm nay PG ẩn đi thì mai nó lại nhảy ra, dù chẳng có gì xấu đi. Chuông
       // vì thế cứ đầy lại, đúng thứ PG kêu là "tích tụ việc quá lâu".
       // Đo bằng SỐ EM CÒN NỢ thì chỉ có thêm em chậm mới đáng gọi PG lần nữa.
-      const push = (lv, ico, key, sig, html, go, goLabel, act) => A.push({ lv, ico, key, sig, html, go, goLabel, act });
+      // ngan = bản một dòng cho chuông + "Nên làm trước"; html đầy đủ mở ra ở hộp "Xem".
+      const push = (lv, ico, key, sig, html, go, goLabel, act, ngan) => A.push({ lv, ico, key, sig, html, go, goLabel, act, ngan });
 
       // ---- ai còn NỢ bộ nào: từ chưa thuộc, hoặc tự tắt mà chưa được duyệt ----
       const wordsOfSet = {}; (words || []).forEach(w => (wordsOfSet[w.set_id] = wordsOfSet[w.set_id] || []).push(w.id));
@@ -1501,7 +1522,8 @@
                ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
                <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
                ${hauQua}</span>`,
-              null, null);
+              { t: "kho" }, "Xem danh sách file", null,
+              `<b>Còn ${kt.thieu.length} file SQL cần dán.</b>`);
           }
         }
       } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
@@ -2438,7 +2460,7 @@
           ${top.map(({ n, i }) => `
             <button class="top3-viec lv${n.lv}" onclick="notiGo(${i})">
               <span class="t3-ico">${n.ico}</span>
-              <span class="t3-txt">${n.html}</span>
+              <span class="t3-txt">${n.ngan || n.html}</span>
               <span class="t3-go">${n.goLabel ? esc(n.goLabel) : "Xem"} ›</span>
             </button>`).join("")}
         </div>`;
@@ -2455,7 +2477,7 @@
         `<button class="btn-sm n-act" onclick="event.stopPropagation();${a.ham}">${esc(a.nhan)}</button>`).join("");
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
-        <span class="n-txt">${n.html}${n.goLabel ? `<span class="n-go">→ ${esc(n.goLabel)}</span>` : ""}</span>
+        <span class="n-txt" ${n.go ? `role="button" tabindex="0"` : ""}>${n.ngan || n.html}${n.goLabel ? `<span class="n-go">→ ${esc(n.goLabel)}</span>` : ""}</span>
         ${laKhongAnDuoc(n) ? "" : `<button class="n-x" title="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">✕</button>`}
         ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : ""}
       </div>`;
@@ -2465,6 +2487,8 @@
       closeBell();
       const g = n.go || {};
       if (g.t === "action") return acFocus(g.block);
+      if (g.t === "kho") return modal(`<h3>${icon("info")} Kho chưa chạy đủ file</h3><p>${n.html}</p>
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       if (g.t === "bank") gotoBankAdd(g.setId, g.studentId || "");
       else if (g.t === "student") openStudentProgress(g.studentId, g.filter);
       else if (g.t === "set") openSetDetail(g.setId);
@@ -2730,7 +2754,7 @@
             <td><span class="draghandle" draggable="true" ondragstart="dragStartStudent(event,this.closest('tr'))" title="Kéo để sắp xếp / chuyển sang lớp khác">⠿</span>
               <a href="#" onclick="openStudentProgress('${s.id}');return false" title="Xem tiến độ chi tiết"><b>${esc(s.display_name)}</b></a>
               <div class="muted" style="font-size:.8rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div></td>
-            <td><span class="pw-cell muted" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
+            <td><span class="pw-cell muted" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
                 data-pw="${esc(s.password_plain || "")}">${s.password_plain ? "••••••" : "<i>(ẩn)</i>"}</span></td>
             <td><select style="max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
             <td><b>${g.mastered}/${g.learned}</b> từ đã thuộc
@@ -2770,10 +2794,10 @@
             ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">${icon("alert")} ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
             ${clsDue - clsOd > 0 ? `<span class="badge orange" data-tip="Trung bình mỗi em · cả lớp ${clsDue - clsOd} từ đến hạn hôm nay">${icon("flame")} ${tbMoiEm(clsDue - clsOd, act.length)} từ đến hạn/em</span>` : ""}
             ${c._virtual ? "" : `<span class="lop-nut">
-              <button aria-label="Xem tiến độ lớp" class="btn-icon btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")}</button>
-              <button aria-label="Sửa tên lớp" class="btn-icon btn-sm" data-tip="Sửa tên lớp" onclick="renameClass('${c.id}')">${icon("pencil")}</button>
-              <button aria-label="Đặt level cho lớp" class="btn-icon btn-sm" data-tip="Đặt level cho lớp" onclick="setClassLevel('${c.id}')">${icon("target")}</button>
-              <button aria-label="Xóa lớp" class="btn-icon btn-sm" data-tip="Xóa lớp" onclick="delClass('${c.id}')">${icon("trash")}</button></span>`}
+              <button class="btn-ghost btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")} Tiến độ</button>
+              <button class="btn-ghost btn-sm" data-tip="Sửa tên lớp" onclick="renameClass('${c.id}')">${icon("pencil")} Sửa tên</button>
+              <button class="btn-ghost btn-sm" data-tip="Đặt level cho lớp" onclick="setClassLevel('${c.id}')">${icon("target")} Level</button>
+              <button class="btn-ghost btn-sm nut-xoa" data-tip="Xóa lớp" onclick="delClass('${c.id}')">${icon("trash")} Xóa lớp</button></span>`}
           </div>
           ${setsHtml}
           <!-- M3: chọn cách sắp xếp danh sách học sinh. "Thứ tự tự sắp" giữ
@@ -2786,6 +2810,7 @@
                 .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
+          <p class="cuon-goi-y muted">Vuốt ngang để xem đủ các cột →</p>
           <div class="tablewrap" style="margin-top:8px"><table>
             <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
             <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
@@ -3387,11 +3412,11 @@
             return `<span class="badge" data-tip="${nQ} câu hỏi đang bật trong bộ này">${nQ} câu</span>` +
               (thieu ? ` <span class="badge orange" data-tip="${thieu} từ chưa có câu hỏi nào">${icon("alert")} ${thieu} từ thiếu câu</span>` : "");
           })()}
-          <span class="set-giao" onclick="quickAssign('${s.id}')" title="Bấm để gán nhanh">${asgHtml} ✎</span>
+          <span class="set-giao" role="button" tabindex="0" onclick="quickAssign('${s.id}')" title="Bấm để gán nhanh">${asgHtml} ✎</span>
           <a href="#" onclick="gotoBankAdd('${s.id}','');return false" title="Cập nhật kho câu hỏi cho bộ này">${icon("help")} Câu hỏi</a>
           <a href="#" onclick="cloneSet('${s.id}');return false" title="Nhân bản bộ này">⧉ Nhân bản</a>
           <a href="#" onclick="openSetDetail('${s.id}');return false" title="Mở chi tiết">${icon("pencil")} Mở</a>
-          <a href="#" onclick="delSet('${s.id}');return false" style="color:var(--red)">${icon("trash")}</a>
+          <a href="#" onclick="delSet('${s.id}');return false" style="color:var(--red)">${icon("trash")} Xóa</a>
         </div>`;
       };
       const prevOpenF = new Set([...document.querySelectorAll("#sets-groups details[open]")].map(d => d.dataset.folderWrap));
@@ -3401,10 +3426,10 @@
         const openAttr = prevOpenF.has(gid || "__other") ? "open" : "";
         const doiSang = b.loai === "lop" ? "chung" : "lop";
         const folderTools = b.g._virtual ? "" :
-          `<button class="btn-icon btn-sm" data-tip="Chuyển sang ${doiSang === "lop" ? "Theo lớp" : "Kho chung"}"
-             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}','${doiSang}')">${icon(doiSang === "lop" ? "home" : "book")}</button>
-           <button aria-label="Đổi tên nhóm" class="btn-icon btn-sm" data-tip="Đổi tên nhóm" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')">${icon("pencil")}</button>
-           <button aria-label="Xóa nhóm" class="btn-icon btn-sm" data-tip="Xóa nhóm" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')">${icon("trash")}</button>`;
+          `<button class="btn-ghost btn-sm" data-tip="Chuyển sang ${doiSang === "lop" ? "Theo lớp" : "Kho chung"}"
+             onclick="event.preventDefault();event.stopPropagation();doiLoaiFolder('${gid}','${doiSang}')">${icon(doiSang === "lop" ? "home" : "book")} ${doiSang === "lop" ? "Sang Theo lớp" : "Sang Kho chung"}</button>
+           <button class="btn-ghost btn-sm" data-tip="Đổi tên nhóm" onclick="event.preventDefault();event.stopPropagation();renameGroup('${gid}')">${icon("pencil")} Đổi tên</button>
+           <button class="btn-ghost btn-sm nut-xoa" data-tip="Xóa nhóm" onclick="event.preventDefault();event.stopPropagation();delGroup('${gid}')">${icon("trash")} Xóa nhóm</button>`;
         const dragFolder = b.g._virtual ? "" :
           `<span class="draghandle" draggable="true" ondragstart="dragStartFolder(event,this.closest('details'))" title="Kéo để sắp xếp nhóm">⠿</span>`;
         return `<details class="card" style="padding:14px 20px" data-folder-wrap="${gid || "__other"}" ${openAttr}
@@ -3413,7 +3438,7 @@
             ${dragFolder}
             <input type="checkbox" onclick="event.stopPropagation()" onchange="toggleGroupSel(this,'${gid}')" title="Chọn cả nhóm">
             <b>${esc(b.g.name)}</b> <span class="badge">${b.items.length} bộ</span>
-            <span style="margin-left:auto;display:flex;gap:6px">${folderTools}</span>
+            <span class="folder-nut">${folderTools}</span>
           </summary>
           <div class="folder-body" data-folder="${gid}" style="margin-top:10px;min-height:14px"
             ondragover="allowDropBody(event)" ondrop="dropOnFolderBody(event,this)">
@@ -7407,7 +7432,7 @@
             <input type="checkbox" ${selected.has(r.id) ? "checked" : ""} onchange="toggleSel('${r.id}', this.checked)">
             <!-- Ý1: bấm vào TÊN TỪ mở panel chi tiết từ đó (nghĩa, câu hỏi, ai đang yếu).
                  Không rời trang nên không mất chỗ đang xem. -->
-            <span class="term term-link" data-tip="Xem chi tiết từ này" onclick="event.preventDefault();event.stopPropagation();moPanelTu('${r.id}')"
+            <span class="term term-link" role="button" tabindex="0" data-tip="Xem chi tiết từ này" onclick="event.preventDefault();event.stopPropagation();moPanelTu('${r.id}')"
                   >${esc(r.term)}</span></label>
           ${r.phonetic ? `<span class="ph">${esc(r.phonetic)}</span>` : ""}
         </div>

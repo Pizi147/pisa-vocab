@@ -19,6 +19,7 @@ const OUT = path.resolve(process.argv[2] || path.join(__dirname, "anh-chup"));
 
 const MAN = [
   ["dang-nhap", "dang-nhap.html", null],
+  ["dang-nhap-loi", "dang-nhap.html", "document.getElementById('username').value = 'trang01'; document.getElementById('form-login').requestSubmit()"],
   ["dang-ky", "dang-nhap.html", "showBox('reg')"],
   ["dang-nhap-gv", "admin-login.html", null],
   ["trang-chu", "hoc-sinh.html", null],
@@ -30,6 +31,8 @@ const MAN = [
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
   ["hop-thoai", "hoc-sinh.html", "openChangePw()"],
+  // Pop sticker đợt 2: hộp xác nhận dựng bằng confirmBox (common.js) — role=dialog, focus vào nút chính
+  ["hop-xac-nhan", "hoc-sinh.html", "confirmBox({ title: 'Xoá bộ từ này?', message: 'Bộ <b>Unit 4 — Technology</b> sẽ mất cùng 12 từ trong đó.', note: 'Không khôi phục được.', danger: true, okText: 'Xoá' }); 0"],   // '; 0': evaluate đợi Promise của hộp (không bao giờ xong)
   ["huong-dan", "hoc-sinh.html", "veBuocHuongDan(2, 'x')"],
   ["bang-canh-bao", "hoc-sinh.html", "bangCanhBao('anh', 'Chưa lưu được tiến độ — mạng đang chập chờn. Bài làm của em vẫn ở đây, bấm thử lại nhé.', () => {}); toast('Đã đưa \"habitat\" vào phần ôn hôm nay')"],
   // Màn làm bài: Supabase giả không giữ dòng ghi nên không mở phiên thật được —
@@ -41,6 +44,10 @@ const MAN = [
   ["lam-bai-nghe", "hoc-sinh.html", "phienGia('nghe')"],
   ["lam-bai-noi", "hoc-sinh.html", "phienGia('noi').then(() => document.querySelector('#m-left .match-item').click())"],
   ["ket-qua", "hoc-sinh.html", "phienGia('chon').then(() => { curSession.current_index = 9; return renderDone(); })"],
+  // Pop sticker đợt 2: màn kết thúc có số thật (kho giả không giữ lượt trả lời nên
+  // thay hai hàm đọc kết quả) — bài tập còn câu sai, và bài ôn xong hết hôm nay.
+  ["xong-bai", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1 }); sessionWrongWords = async () => curBundle.all.slice(0, 3); curSession.current_index = 12; return renderDone(); })"],
+  ["xong-on-tap", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 11, wrong: 1, skipped: 0 }); sessionWrongWords = async () => curBundle.all.slice(2, 3); ghiDauXongFlow = async () => true; xongBatBuoc = () => true; Object.assign(curSession, { kind: 'daily_review', mode: 'od1', current_index: 12 }); return renderDone(); })"],
   ["flashcard-truoc", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning'))"],
   ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
   ["quan-tri", "admin.html", null],
@@ -53,9 +60,10 @@ const MAN = [
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
-const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["d1366", 1366, 860, false]];
+const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["d1366", 1366, 860, false]]
+  .filter(([m]) => !process.env.MAY || process.env.MAY.split(",").includes(m));   // MAY=m360,m390: bỏ máy tính cho nhanh
 // m360 chỉ cho các màn quản trị (Phase 6); học sinh đã có m390.
-const CO_M360 = ten => ten.startsWith("quan-tri");
+const CO_M360 = ten => ten.startsWith("quan-tri") || process.env.M360 === "1";   // M360=1: chụp cả màn học sinh ở 360px (đợt 2)
 const CHE_DO = [["sang", "light"], ["toi", "dark"]];
 
 // Chạy TRONG trình duyệt trước mọi script của trang.
