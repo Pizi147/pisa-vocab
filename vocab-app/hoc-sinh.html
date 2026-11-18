@@ -162,7 +162,7 @@
            Ô tìm co giãn, nút bị ghim sang mép phải bằng margin-left:auto. -->
       <div class="hang-tim">
         <input id="set-search" placeholder="Tìm từ, nghĩa, đồng nghĩa..." aria-label="Tìm từ trong bộ" oninput="goTre(renderSetWords)">
-        <button class="btn-ghost nut-tro-giup" onclick="helpMemory()" aria-label="Cách học hiệu quả"
+        <button class="btn-ghost nut-tro-giup" onclick="helpMemory()" aria-label="Cách học hiệu quả" data-tip-pos="right"
           data-tip="Cách chấm điểm và lịch ôn hoạt động thế nào?"><span data-ic="info"></span><span class="nut-chu"> Cách học hiệu quả</span></button>
       </div>
       <!-- Đợt 2: chú thích ô bậc I–V MỘT lần, không lặp ở từng dòng -->
@@ -341,7 +341,11 @@
     // Back = Esc (đóng hộp theo đúng luật của hộp đó), màn hình đứng yên.
     let _dangLui = false;
     const trangThaiMan = v => ({ v, set: curSetId, muc: curReviewBucket });
-    const cungMan = (s, v) => s && s.v === v && s.set === curSetId && s.muc === curReviewBucket;
+    // chỉ so bộ với màn của bộ, so mục ôn với danh sách mục ôn — màn khác mang theo set/muc
+    // cũ (vd Trang chủ sau khi tải lại) mà so luôn thì Back phải bấm hai lần mới đi.
+    const cungMan = (s, v) => s && s.v === v
+      && (!["set", "modes", "fcmodes"].includes(v) || s.set === curSetId)
+      && (v !== "review-list" || s.muc === curReviewBucket);
     function ghiLichSu(name) {
       if (_dangLui || cungMan(history.state, name)) return;
       // mục ĐẦU TIÊN thay thế chứ không thêm: đứng ở Trang chủ bấm Back vẫn thoát web như thường
@@ -3188,8 +3192,11 @@
         </div>`;
       document.querySelectorAll(".choice").forEach((btn, j) => btn.onclick = () => answer(item, j));
       document.getElementById("btn-skip").onclick = () => answer(item, -1);
-      // Pop sticker đợt 2: focus vào phương án đầu (Tab đi tiếp xuống các phương án)
-      document.querySelector(".choice").focus({ preventScroll: true });
+      // Focus vào THẺ ĐỀ, không vào phương án: focus sẵn ở phương án 1 thì một cú Enter/Space
+      // vội (quen tay "Tiếp") là trả lời luôn câu chưa đọc — mà lượt đầu trong ngày tính vào
+      // lịch ôn. Tab từ thẻ đề đi tiếp xuống phương án 1.
+      const theDe = document.querySelector("#session-area .the-de");
+      theDe.tabIndex = -1; theDe.focus({ preventScroll: true });
     }
 
     // ----- NGHE → VIẾT LẠI (máy đọc, em gõ lại; không lộ mặt chữ) -----
@@ -3666,6 +3673,7 @@
         <div id="recap"></div>`;
       document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
       if (sai) renderRecap(curSession.id);
+      focusManXong();
       resetSessionCounters();
     }
     // Ba ô số của màn kết quả: đúng (bạc hà) · sai (san hô) · bỏ qua (trung tính).
@@ -3828,6 +3836,7 @@
         <div id="recap"></div>`;
       document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
       renderRecap(curSession.id);
+      focusManXong();
       resetSessionCounters();
     }
 
@@ -3963,6 +3972,13 @@
       veBuocHuongDan(0, key);
     }
 
+    // Màn kết thúc thay cả vùng bài (nút vừa bấm bị gỡ) → focus rơi xuống <body>. Đưa về
+    // đầu thẻ kết quả (khối chúc mừng nằm trên cùng) để Tab / trình đọc màn hình bắt đầu từ đó.
+    function focusManXong() {
+      const the = document.querySelector("#session-area .man-xong");
+      if (the) { the.tabIndex = -1; the.focus({ preventScroll: true }); }
+    }
+    function laFocusBanPhim(el) { try { return el.matches(":focus-visible"); } catch (_) { return true; } }
     // ---------------- PHÍM TẮT BÀN PHÍM ----------------
     document.addEventListener("keydown", e => {
       const tag = (document.activeElement?.tagName || "").toLowerCase();
@@ -3977,7 +3993,9 @@
         if (["arrowright", "d"].includes(k)) { e.preventDefault(); fcNav(1); return; }
         // Pop sticker đợt 2: Space trên một NÚT là bấm nút đó (Trước / Sau / Nghe…),
         // không phải lật thẻ — để trình duyệt tự lo, đừng nuốt.
-        if (k === " " && e.target.closest && e.target.closest("button, a, summary")) return;
+        // Chỉ khi nút đó được tới bằng BÀN PHÍM (:focus-visible) — bấm chuột/chạm Trước/Sau/Nghe
+        // rồi gõ Space thì vẫn là lật thẻ như dòng gợi ý nói.
+        if (k === " " && e.target.closest && e.target.closest("button, a, summary") && laFocusBanPhim(e.target)) return;
         if (["arrowup", "arrowdown", "w", "s", " "].includes(k)) { e.preventDefault(); fcFlip(); return; }
         if (k === "p") { e.preventDefault(); speak(fc.words[fc.order[fc.index]].term); return; }
       }

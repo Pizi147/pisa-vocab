@@ -17088,6 +17088,48 @@ HARD.unref && HARD.unref();
     mo.remove();
     return loi.length ? loi.join(" · ") : true;
   });
+  // ---- SỬA LỖI SAU ĐỢT 2 (19/11/2026) ----
+  await check("sửa lỗi đợt 2: hộp mở bằng hàm TỰ focus ô nhập (popThemLop…) — đóng xong focus về NÚT MỞ, không rơi xuống body", async () => {
+    const w = S.win, d = w.document;
+    const mo = d.createElement("button"); mo.textContent = "mở"; d.body.appendChild(mo); mo.focus();
+    // y như popThemLop: dựng hộp rồi focus ngay ô nhập trong hộp, TRƯỚC khi MutationObserver chạy
+    w.modal("<h3>Thêm lớp</h3><input id='tmp-o'><button class='btn-ghost' onclick='closeModal()'>Hủy</button>");
+    d.getElementById("tmp-o").focus();
+    await tick2();
+    d.getElementById("tmp-o").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await tick2();
+    const ok = d.activeElement === mo;
+    const dang = d.activeElement && (d.activeElement.id || d.activeElement.tagName);
+    mo.remove(); if (d.querySelector("#modal-root .modal-back")) w.closeModal();
+    return ok ? true : "focus đang ở " + dang;
+  });
+  await check("sửa lỗi đợt 2: modal() không tự focus → hộp tự đưa focus vào ô nhập đầu", async () => {
+    const w = S.win, d = w.document;
+    const mo = d.createElement("button"); d.body.appendChild(mo); mo.focus();
+    w.modal("<h3>Đổi mật khẩu</h3><input id='tmp-o2'><button>Lưu</button>");
+    await tick2();
+    const ok = d.activeElement === d.getElementById("tmp-o2");
+    w.closeModal(); mo.remove();
+    return ok ? true : "focus không vào hộp";
+  });
+  check("sửa lỗi đợt 2: toast ẩn KHÔNG nhận chạm (đậu trên thanh tab dưới)", () => {
+    const m = S.css.match(/#toast\s*\{[^}]*\}/);
+    return m && /pointer-events:\s*none/.test(m[0]) ? true : "#toast thiếu pointer-events:none";
+  });
+  check("sửa lỗi đợt 2: khung nhìn thấp (bàn phím ảo) thì vùng trả lời không dính đáy", () =>
+    /@media \(max-height: 480px\)\s*\{\s*#answer-zone\s*\{[^}]*position:\s*static/.test(S.css) ? true : "thiếu luật max-height cho #answer-zone");
+  check("sửa lỗi đợt 2: Back — màn không thuộc bộ/mục ôn không so set/muc (khỏi phải Back hai lần)", () => {
+    const w = S.win;
+    const cu = { set: w.eval("curSetId"), muc: w.eval("curReviewBucket") };
+    w.eval("curSetId = null; curReviewBucket = 'today'");
+    const loi = [];
+    if (!w.eval(`cungMan({ v: "home", set: "set1", muc: "od2" }, "home")`)) loi.push("home mang set cũ bị coi là màn khác");
+    if (!w.eval(`cungMan({ v: "review-hub", set: null, muc: "od2" }, "review-hub")`)) loi.push("hub mang muc cũ bị coi là màn khác");
+    if (w.eval(`cungMan({ v: "review-list", set: null, muc: "od2" }, "review-list")`)) loi.push("danh sách mục khác lại bị coi là cùng màn");
+    if (w.eval(`cungMan({ v: "set", set: "set9", muc: "today" }, "set")`)) loi.push("bộ khác lại bị coi là cùng màn");
+    w.eval(`curSetId = ${JSON.stringify(cu.set)}; curReviewBucket = ${JSON.stringify(cu.muc)}`);
+    return loi.length ? loi.join(" · ") : true;
+  });
   await check("pop đợt 2: modal() của trang — cùng ngữ nghĩa; Esc làm đúng việc 'bấm ra ngoài'", async () => {
     const w = S.win, d = w.document, loi = [];
     w.modal("<h3>Hộp dựng bằng modal()</h3><p>nội dung</p><button id='tmp-trong'>ok</button>");
@@ -17551,7 +17593,10 @@ HARD.unref && HARD.unref();
       try {
         renderQuestion = () => {};
         const item = curSession.question_order[0];
-        if (document.activeElement !== document.querySelector(".choice")) loi.push("vẽ câu xong không focus phương án đầu");
+        // Sửa lỗi đợt 2: focus vào THẺ ĐỀ, KHÔNG vào phương án 1 — focus sẵn ở phương án thì một
+        // cú Enter/Space vội là trả lời luôn câu chưa đọc (lượt đầu tính vào lịch ôn).
+        if (document.activeElement !== document.querySelector("#session-area .the-de")) loi.push("vẽ câu xong không focus thẻ đề");
+        if (document.activeElement.classList.contains("choice")) loi.push("focus nằm trên một phương án — Enter/Space vội sẽ trả lời hộ");
         // ĐÚNG
         await answer(item, 0);
         if (!document.querySelectorAll(".choice")[0].querySelector(".keycap svg")) loi.push("đúng: ô phím không đổi thành ✓");

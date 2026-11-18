@@ -867,6 +867,13 @@
       // Tab cha "Nội dung" là <button> không có data-tab → tô sáng riêng
       document.querySelector(".nav-cha")?.classList.toggle("active", thuocNhomNoiDung(name));
       dongMenuNoiDung();
+      // sửa lỗi đợt 2: nút vừa bấm nằm trong tab vừa ẩn → focus rơi xuống <body>. Chỉ khi focus
+      // đã mất mới kéo về tiêu đề tab mới — không giật focus khỏi ô nhập / thanh điều hướng.
+      const dangF = document.activeElement;
+      if (!dangF || dangF === document.body || dangF.closest(".hidden")) {
+        const h1 = document.querySelector("#tab-" + name + " h1");
+        if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+      }
       document.querySelectorAll(".topbar > [data-tab]").forEach(b =>
         b.classList.toggle("active", b.dataset.tab === name));
       // Thanh thao tác nổi thuộc về tab nào thì chỉ được sống trong tab đó.
