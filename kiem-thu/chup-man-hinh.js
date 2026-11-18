@@ -44,6 +44,10 @@ const MAN = [
   ["lam-bai-nghe", "hoc-sinh.html", "phienGia('nghe')"],
   ["lam-bai-noi", "hoc-sinh.html", "phienGia('noi').then(() => document.querySelector('#m-left .match-item').click())"],
   ["ket-qua", "hoc-sinh.html", "phienGia('chon').then(() => { curSession.current_index = 9; return renderDone(); })"],
+  // Pop sticker đợt 2: màn kết thúc có số thật (kho giả không giữ lượt trả lời nên
+  // thay hai hàm đọc kết quả) — bài tập còn câu sai, và bài ôn xong hết hôm nay.
+  ["xong-bai", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1 }); sessionWrongWords = async () => curBundle.all.slice(0, 3); curSession.current_index = 12; return renderDone(); })"],
+  ["xong-on-tap", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 11, wrong: 1, skipped: 0 }); sessionWrongWords = async () => curBundle.all.slice(2, 3); ghiDauXongFlow = async () => true; xongBatBuoc = () => true; Object.assign(curSession, { kind: 'daily_review', mode: 'od1', current_index: 12 }); return renderDone(); })"],
   ["flashcard-truoc", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning'))"],
   ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
   ["quan-tri", "admin.html", null],
