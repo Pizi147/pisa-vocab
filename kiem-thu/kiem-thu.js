@@ -2856,7 +2856,12 @@ HARD.unref && HARD.unref();
           vachTuan: svg.querySelectorAll("line.ch-tuan").length,
           conNenCuoiTuan: svg.querySelectorAll("rect.ch-weekend").length,
           conNenTuan: svg.querySelectorAll("rect.ch-tuan").length,
-          conVach: svg.querySelectorAll("line.ch-vach-ngay, line.ch-vach-tuan").length
+          conVach: svg.querySelectorAll("line.ch-vach-ngay, line.ch-vach-tuan").length,
+          // số chỗ sang tuần ĐÚNG = số ngày thứ Hai trong các cột (trừ cột đầu) — tính bằng getUTCDay,
+          // độc lập với _tuanThu đang bị thử. Phép thử cũ đòi "ít nhất 1 vạch" nên đỏ đúng ngày Chủ
+          // nhật: biểu đồ 7 ngày khi đó là trọn thứ Hai → Chủ nhật, KHÔNG có chỗ nào sang tuần.
+          canCo: ((n) => Array.from({ length: n }, (_, k) => addDaysStr(-(n - 1 - k)))
+            .filter((d, k) => k > 0 && new Date(d + "T00:00:00Z").getUTCDay() === 1).length)(svg.querySelectorAll("g.ch-col").length)
         };
       } finally { h.remove(); }
     })()`);
@@ -2866,9 +2871,8 @@ HARD.unref && HARD.unref();
     if (r.conNenCuoiTuan) return "vẫn còn tô nền xám cuối tuần";
     if (r.conNenTuan) return "vẫn còn tô nền xen kẽ từng tuần — PG đã bảo đổi sang vạch";
     if (r.conVach) return "vẫn còn vạch ngăn 'đầu tuần' kiểu cũ";
-    // 14 ngày trải qua 2–3 tuần → 1 hoặc 2 chỗ sang tuần.
-    if (!r.vachTuan) return "không có vạch nào ngăn tuần";
-    if (r.vachTuan > 2) return `vẽ ${r.vachTuan} vạch trong 14 ngày — nhiều nhất là 2 chỗ sang tuần`;
+    // Đúng một vạch ở mỗi chỗ sang tuần — không thiếu, không thừa.
+    if (r.vachTuan !== r.canCo) return `vẽ ${r.vachTuan} vạch ngăn tuần, đáng lẽ ${r.canCo} (số thứ Hai trong ${r.soNgay} cột, trừ cột đầu)`;
     return true;
   });
   check("vạch ngăn tuần phải MẢNH, không được tranh chỗ với đường số liệu", () => {
