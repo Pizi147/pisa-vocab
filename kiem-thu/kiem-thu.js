@@ -18505,6 +18505,25 @@ HARD.unref && HARD.unref();
       } finally { nutMo.remove(); A.win.eval(`dongPanel()`); }
       return loi.length ? loi.join(" · ") : true;
     });
+    await check("rà soát 2 K2b: bảng lệnh ⌘K — Tab ở mục cuối vòng về ô tìm, không lọt ra trang phía sau", async () => {
+      const d = A.win.document;
+      try {
+        A.win.eval(`moBangLenh(">")`); await wait(60);
+        const hop = d.querySelector(".bl-hop");
+        if (!hop) return "không mở được bảng lệnh";
+        const ds = [...hop.querySelectorAll("button, input")];
+        const cuoi = ds[ds.length - 1]; cuoi.focus();
+        cuoi.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        return hop.contains(d.activeElement) && d.activeElement !== cuoi ? true : "Tab ở mục cuối không vòng lại trong bảng lệnh";
+      } finally { A.win.eval(`dongBangLenh()`); }
+    });
+    await check("rà soát 2 K4: đóng panel rồi mở panel khác ngay (< 180ms) — panel mới không bị dọn mất", async () => {
+      try {
+        A.win.eval(`moPanel("Một", "<p>một</p>"); dongPanel(); moPanel("Hai", "<p id='pn-hai'>hai</p>")`);
+        await wait(260);
+        return A.win.document.getElementById("pn-hai") ? true : "panel 'Hai' biến mất — hẹn giờ dọn của lần đóng trước xoá nhầm";
+      } finally { A.win.eval(`dongPanel()`); await wait(200); }
+    });
     await check("rà soát 2 K3: chip lớp ở Tổng quan ('Lớp 8A1 · N đến hạn') tới được bằng bàn phím", async () => {
       await A.win.eval(`loadOverview()`); await wait(80);
       const chip = [...A.win.document.querySelectorAll("#ov-nav span.badge[onclick]")];

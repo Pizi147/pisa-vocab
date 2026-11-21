@@ -1009,7 +1009,8 @@
       if (!b) return;
       b.classList.remove("hien");
       _panelDangMo = null;
-      setTimeout(() => { document.getElementById("panel-root").innerHTML = ""; }, 180);
+      // chỉ dọn nếu chưa có panel mới mở trong 180ms chờ hiệu ứng — không thì dọn nhầm panel mới
+      setTimeout(() => { if (!_panelDangMo) document.getElementById("panel-root").innerHTML = ""; }, 180);
       if (_panelTraVe?.isConnected) _panelTraVe.focus({ preventScroll: true });
       _panelTraVe = null;
     }
@@ -1019,10 +1020,10 @@
       if (document.querySelector(".panel-back")) { dongPanel(); return; }
       if (document.querySelector(".modal-back")) closeModal();
     });
-    // Tab không lọt ra trang phía sau panel trượt (hộp modal() đã có bẫy riêng ở common.js)
+    // Tab không lọt ra trang phía sau bảng lệnh / panel trượt (hộp modal() đã có bẫy riêng ở common.js)
     document.addEventListener("keydown", e => {
       if (e.key !== "Tab" || document.querySelector(".modal-back")) return;
-      const hop = document.querySelector(".panel-back .panel-truot");
+      const hop = document.querySelector(".bl-hop") || document.querySelector(".panel-back .panel-truot");
       if (!hop) return;
       const ds = [...hop.querySelectorAll(_DLG_DUNG_DUOC)];
       if (!ds.length) return;
