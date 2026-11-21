@@ -87,7 +87,9 @@
     }
     async function doLogin() {
       baoLoi("dn-loi", "");
-      const u = document.getElementById("username").value.trim();
+      // Chữ thường: tài khoản nào cũng lưu chữ thường (đăng ký + thầy thêm đều ép), mà so khớp
+      // thì tuyệt đối — em gõ hoa đầu tên (điện thoại hay tự viết hoa) sẽ bị báo "sai tên".
+      const u = document.getElementById("username").value.trim().toLowerCase();
       const p = document.getElementById("password").value;
       if (!u || !p) return baoLoi("dn-loi",
         !u && !p ? "Nhập đủ tên đăng nhập và mật khẩu nhé" : !u ? "Nhập tên đăng nhập nhé" : "Nhập mật khẩu nhé",
@@ -125,7 +127,12 @@
     let classesLoaded = false;
     async function loadClassOptions() {
       if (classesLoaded) return;
-      const { data } = await sb.from("classes").select("id,name").order("name");
+      const { data, error } = await sb.from("classes").select("id,name").order("name");
+      // ⚠️ Đọc hụt thì BÁO và KHÔNG đặt classesLoaded = true (V9 rà soát 21/11). Bản cũ nuốt
+      // lỗi: ô Lớp chỉ còn "Chưa biết", em tạo tài khoản không lớp rồi không thấy bộ giao cho lớp.
+      if (error) return baoLoi("reg-loi", "Chưa tải được danh sách lớp (" + error.message
+        + "). Bấm \"Quay lại đăng nhập\" rồi mở lại để thử lại, hoặc cứ tạo — thầy cô sẽ xếp lớp sau.");
+      baoLoi("reg-loi", "");
       document.getElementById("reg-class").innerHTML =
         `<option value="">— Chưa biết / để thầy cô xếp sau —</option>` +
         (data || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");

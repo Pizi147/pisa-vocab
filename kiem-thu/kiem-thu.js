@@ -17919,6 +17919,172 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // ============================================================
+  // ĐỢT SỬA RÀ SOÁT 21/11 — QUẢN TRỊ
+  // (V2, V6, V7, V8, V9, L2 nhãn, L5 — docs/ra-soat/2026-11-21-ra-soat-toan-web.md)
+  // ============================================================
+  // ---- V2: mạng hỏng thì ba chỗ phải báo, không được hiện "0 từ"/ô trống ----
+  const cbCo = id => !!A.win.document.querySelector(`[data-cb="${id}"]`);
+  await check("rà soát V2: Chi tiết bộ — mạng hỏng thì báo + Thử lại, không ném lỗi ra ngoài", async () => {
+    const cu = LOI_DOC.vocab_sets, e0 = A.errs.length;
+    LOI_DOC.vocab_sets = { message: "mạng chập chờn" };
+    try {
+      await A.win.eval(`openSetDetail("set1")`);
+      await wait(50);
+      if (!cbCo("chi-tiet-bo")) return "không có băng cảnh báo — PG thấy 'Bộ từ / 0 từ' và tưởng mất hết từ";
+      if (!A.win.document.querySelector('[data-cb="chi-tiet-bo"] .cb-btn')) return "thiếu nút Thử lại";
+      if (A.errs.length > e0) return "lỗi bay ra ngoài: " + A.errs[A.errs.length - 1].slice(0, 120);
+      return true;
+    } finally { LOI_DOC.vocab_sets = cu; A.win.eval(`xoaCanhBao("chi-tiet-bo")`); }
+  });
+  await check("rà soát V2: Kho câu hỏi — mạng hỏng thì báo, không ném lỗi", async () => {
+    const cu = LOI_DOC.vocab_sets, e0 = A.errs.length;
+    LOI_DOC.vocab_sets = { message: "mạng chập chờn" };
+    try {
+      await A.win.eval(`loadBank()`);
+      if (!cbCo("kho-cau-hoi")) return "không có băng cảnh báo";
+      if (A.errs.length > e0) return "lỗi bay ra ngoài: " + A.errs[A.errs.length - 1].slice(0, 120);
+      return true;
+    } finally { LOI_DOC.vocab_sets = cu; A.win.eval(`xoaCanhBao("kho-cau-hoi")`); }
+  });
+  await check("rà soát V2: Cài đặt — mạng hỏng thì báo, không để ô trống như thật", async () => {
+    const cu = LOI_DOC.app_config, e0 = A.errs.length;
+    LOI_DOC.app_config = { message: "mạng chập chờn" };
+    try {
+      await A.win.eval(`loadSrsConfig()`);
+      if (!cbCo("cai-dat")) return "không có băng cảnh báo";
+      if (A.errs.length > e0) return "lỗi bay ra ngoài: " + A.errs[A.errs.length - 1].slice(0, 120);
+      return true;
+    } finally { LOI_DOC.app_config = cu; A.win.eval(`xoaCanhBao("cai-dat")`); }
+  });
+
+  // ---- V7: Cài đặt — 0 hợp lệ, ô trống không lưu rỗng, tổng trọng số = 100 ----
+  const cfgDat = (kv) => A.win.eval(`(function(kv){ Object.entries(kv).forEach(([id,v]) => document.getElementById(id).value = v); })(${JSON.stringify(kv)})`);
+  const cfgGiaTri = key => (DB.app_config.find(r => r.key === key) || {}).value;
+  const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-mastery": "4", "cfg-lapsefactor": "0.7",
+    "cfg-lapseth": "2", "cfg-reuse": "7", "cfg-stagew": "60", "cfg-accw": "40", "cfg-lowq": "2", "cfg-fcbonus": "5" };
+  const loiDuoi = id => { const o = A.win.document.getElementById(id); const n = o && o.nextElementSibling;
+    return n && n.classList.contains("cfg-loi") ? n.textContent.trim() : ""; };
+  await check("rà soát V7: gõ 0 vào 'Trọng số bậc' (0 + 100) thì LƯU 0, không thành 60", async () => {
+    const goc = JSON.stringify(DB.app_config);
+    try {
+      await cfgDat({ ...CFG_OK, "cfg-stagew": "0", "cfg-accw": "100", "cfg-fcbonus": "0" });
+      await A.win.eval(`saveSrsConfig()`);
+      const mf = cfgGiaTri("memory_formula");
+      if (!mf || mf.stage_weight !== 0) return "stage_weight = " + (mf && mf.stage_weight) + " (đáng lẽ 0)";
+      if (cfgGiaTri("flashcard_first_bonus") !== 0) return "thưởng flashcard 0 bị đổi thành " + cfgGiaTri("flashcard_first_bonus");
+      return true;
+    } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); }
+  });
+  await check("rà soát V7: ô 'Cảnh báo khi còn ≤ N câu' để trống → KHÔNG lưu, báo ngay dưới ô", async () => {
+    const goc = JSON.stringify(DB.app_config);
+    try {
+      await cfgDat({ ...CFG_OK, "cfg-lowq": "" });
+      await A.win.eval(`saveSrsConfig()`);
+      const v = cfgGiaTri("low_question_warning");
+      if (v !== undefined && !Number.isFinite(v)) return "đã lưu giá trị hỏng: " + JSON.stringify(v);
+      if (v !== undefined) return "ô trống mà vẫn lưu " + v;
+      if (!loiDuoi("cfg-lowq")) return "không báo lỗi dưới ô";
+      return true;
+    } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); }
+  });
+  await check("rà soát V7: trọng số 30 + 30 ≠ 100 → KHÔNG lưu, lỗi nằm dưới ô (không alert); 60 + 40 lưu được", async () => {
+    const goc = JSON.stringify(DB.app_config);
+    const al = A.win.alert; let alertGoi = 0; A.win.alert = () => { alertGoi++; };
+    try {
+      await cfgDat({ ...CFG_OK, "cfg-stagew": "30", "cfg-accw": "30" });
+      await A.win.eval(`saveSrsConfig()`);
+      if (cfgGiaTri("memory_formula") && cfgGiaTri("memory_formula").stage_weight === 30) return "đã lưu 30 + 30";
+      if (!/100/.test(loiDuoi("cfg-accw"))) return "không có lỗi 'phải bằng 100' dưới ô: «" + loiDuoi("cfg-accw") + "»";
+      if (alertGoi) return "dùng alert";
+      await cfgDat(CFG_OK);
+      await A.win.eval(`saveSrsConfig()`);
+      if (loiDuoi("cfg-accw")) return "lỗi cũ không tự xoá khi nhập lại đúng";
+      const mf = cfgGiaTri("memory_formula");
+      if (!mf || mf.stage_weight !== 60 || mf.accuracy_weight !== 40) return "60 + 40 không lưu được";
+      return true;
+    } finally { A.win.alert = al; DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); }
+  });
+
+  // ---- V8: đổi tên bộ có nút ✎ có nhãn, không chỉ bấm đúp ----
+  await check("rà soát V8: Chi tiết bộ có nút ✎ 'Đổi tên' — bấm vào là ô sửa tên mở ra", async () => {
+    await A.win.eval(`openSetDetail("set1")`);
+    await wait(80);
+    const d = A.win.document, nut = d.getElementById("sd-sua-ten");
+    if (!nut) return "không có nút #sd-sua-ten";
+    if (nut.tagName !== "BUTTON") return "không phải <button> — bàn phím không tới được";
+    if (!/đổi tên|sửa tên/i.test(nut.getAttribute("aria-label") || "")) return "thiếu nhãn (aria-label)";
+    nut.click();
+    if (!d.querySelector("#sd-title input.o-sua-tai-cho")) return "bấm nút mà ô sửa tên không mở";
+    d.querySelector("#sd-title input.o-sua-tai-cho").dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return true;
+  });
+
+  // ---- L2: nhãn Cài đặt — flashcard đã bỏ đánh giá ----
+  check("rà soát L2: nhãn cfg-fcbonus không còn nói 'đánh giá flashcard'", () => {
+    const lb = A.win.document.getElementById("cfg-fcbonus").closest(".cfg-item").querySelector("label").textContent;
+    if (/đánh giá/i.test(lb)) return "nhãn còn chữ 'đánh giá': " + lb.trim();
+    if (!/lật/i.test(lb)) return "nhãn chưa nói 'lật thẻ': " + lb.trim();
+    return true;
+  });
+
+  // ---- L5: chữ <option> đủ ngắn để không bị cắt ở 360px ----
+  // (jsdom không đo được bề ngang; mốc 16 ký tự lấy từ ô rộng ~220px ở 360px trừ mũi tên.)
+  check("rà soát L5: ô chọn sắp xếp (Lớp & HS, Tiến độ) có chữ ≤ 16 ký tự", () => {
+    const d = A.win.document, loi = [];
+    const opt = [...d.querySelectorAll("#pg-cls-sort option")].map(o => o.textContent.trim());
+    const hs = (A.src.match(/\[\["tu","([^"]+)"\],\["quiet","([^"]+)"\],\s*\["od","([^"]+)"\],\["acc","([^"]+)"\],\["name","([^"]+)"\]\]/) || []).slice(1);
+    if (!opt.length) loi.push("không thấy #pg-cls-sort");
+    if (hs.length !== 5) loi.push("không đọc được danh sách #hs-sort");
+    [...opt, ...hs].forEach(t => { if (t.length > 16) loi.push(`"${t}" dài ${t.length}`); });
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // ---- V6: tên đăng nhập luôn chữ thường — thầy thêm, em gõ ----
+  await check("rà soát V6: thầy thêm học sinh 'Trang01' → kho lưu 'trang01'", async () => {
+    const n0 = DB.students.length;
+    try {
+      await A.win.eval(`popThemHocSinh()`);
+      await cfgDat({ "st-username": "  Trang01 ", "st-name": "Em Trang", "st-pass": "abc123" });
+      await A.win.eval(`(async()=>{ const g = window.sha256; window.sha256 = async x => "HASH_" + x;
+        try { await addStudent(); } finally { window.sha256 = g; } })()`);
+      const moi = DB.students.find(s => s.display_name === "Em Trang");
+      if (!moi) return "không thêm được học sinh";
+      if (moi.username !== "trang01") return `kho lưu «${moi.username}» — em gõ trang01 sẽ bị báo sai tên`;
+      return true;
+    } finally { DB.students.length = n0; await A.win.eval(`closeModal && closeModal()`); }
+  });
+  const DN = loadPage("dang-nhap.html");   // location.replace của jsdom chỉ in cảnh báo, không sao
+  await wait(150);
+  DN.win.sha256 = async x => "HASH_" + x;
+  await check("rà soát V6: đăng nhập gõ 'Trang01' vẫn vào được tài khoản 'trang01'", async () => {
+    DB.students.push({ id: "sV6", display_name: "Em V6", username: "trang01", password_hash: "HASH_abc123", is_active: true, class_id: "c1" });
+    try {
+      DN.win.localStorage.removeItem("vocab_student");
+      DN.win.document.getElementById("username").value = "Trang01";
+      DN.win.document.getElementById("password").value = "abc123";
+      await DN.win.eval(`doLogin()`);
+      const ss = JSON.parse(DN.win.localStorage.getItem("vocab_student") || "null");
+      if (!ss || ss.id !== "sV6") return "không đăng nhập được: " + DN.win.document.getElementById("dn-loi").textContent;
+      return true;
+    } finally { DB.students.splice(DB.students.findIndex(s => s.id === "sV6"), 1); DN.win.localStorage.removeItem("vocab_student"); }
+  });
+
+  // ---- V9: đăng ký — danh sách lớp hỏng thì báo và cho thử lại ----
+  await check("rà soát V9: mở form đăng ký khi mạng hỏng → báo lỗi; mở lại khi mạng tốt thì có danh sách lớp", async () => {
+    const cu = LOI_DOC.classes;
+    LOI_DOC.classes = { message: "mạng chập chờn" };
+    try {
+      await DN.win.eval(`loadClassOptions()`);
+      if (!DN.win.document.getElementById("reg-loi").textContent.trim()) return "không báo gì — em tạo tài khoản không lớp mà không biết";
+    } finally { LOI_DOC.classes = cu; }
+    await DN.win.eval(`loadClassOptions()`);
+    const ds = [...DN.win.document.querySelectorAll("#reg-class option")].map(o => o.textContent);
+    if (!ds.some(t => /8A1/.test(t))) return "mạng tốt lại rồi mà không nạp lại danh sách lớp (classesLoaded kẹt true)";
+    if (DN.win.document.getElementById("reg-loi").textContent.trim()) return "lỗi cũ không tự xoá";
+    return true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
