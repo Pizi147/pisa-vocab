@@ -1937,6 +1937,45 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await p.close(); await ctx.close();
   }
 
+  // tab đang chọn mang màu của khu (trang chủ vàng · ôn tập cam · tiến độ tím), điện thoại (thanh dưới) + máy tính (thanh trên)
+  {
+    const loi = [], dem = { tab: 0 };
+    for (const rong of [390, 1366]) {
+      const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+        r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      await p.addStyleTag({ content: "*{transition:none!important;animation:none!important}" });
+      for (const [id, tok] of [["nav-home", "--sun"], ["nav-review", "--amber"], ["nav-progress", "--tim"]]) {
+        await p.evaluate(i => document.getElementById(i).click(), id); await p.waitForTimeout(300);   // hộp hướng dẫn lần đầu chặn chuột thật
+        for (const che of ["toi", "sang"]) {
+          const r = await p.evaluate(([id, tok, che]) => {
+            document.documentElement.classList.toggle("light", che === "sang");
+            const so = s => { const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/); return m ? [+m[1], +m[2], +m[3]] : null; };
+            const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+            const a = document.getElementById(id), cs = getComputedStyle(a);
+            const t = document.createElement("div"); t.style.background = `var(${tok})`; document.body.appendChild(t);
+            const mong = getComputedStyle(t).backgroundColor; t.remove();
+            const b = so(cs.backgroundColor), f = so(cs.color);
+            const x = L(b), y = L(f);
+            return { act: a.classList.contains("active"), nen: cs.backgroundColor, mong, ti: (Math.max(x, y) + .05) / (Math.min(x, y) + .05) };
+          }, [id, tok, che]);
+          dem.tab++;
+          if (!r.act) loi.push(`${rong}px ${che} ${id}: bấm mà không thành 'active'`);
+          else if (r.nen !== r.mong) loi.push(`${rong}px ${che} ${id}: nền ${r.nen}, cần ${tok} = ${r.mong}`);
+          if (r.ti < 4.5) loi.push(`${rong}px ${che} ${id}: chữ ${r.ti.toFixed(2)}:1`);
+        }
+      }
+      await p.evaluate(() => document.documentElement.classList.remove("light"));
+      await p.close(); await ctx.close();
+    }
+    ghi("màu khu: tab đang chọn mang màu khu (trang chủ vàng · ôn tập cam · tiến độ tím), chữ ≥ 4.5, 390px + 1366px, sáng+tối",
+        !loi.length && dem.tab === 12, loi.slice(0, 6).join(" · ") + ` · đo ${dem.tab} tab`);
+  }
+
   // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
   for (const [trang, ten] of [["dang-nhap.html", "đăng nhập học sinh"], ["admin-login.html", "đăng nhập quản trị"]]) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });

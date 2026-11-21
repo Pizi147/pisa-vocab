@@ -2964,6 +2964,12 @@ html.light .huong-dan b, html.light .huong-dan strong { color: var(--text); }
    <nav> dính ĐÁY (ngón cái với tới), đầu trang chỉ còn logo + nút tài khoản. */
 .trang-hs .topbar nav a { border: 2.5px solid transparent; }
 .trang-hs .topbar nav a.active { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); background: var(--blue); color: var(--on-blue); }
+/* tab đang chọn mang màu của KHU: Trang chủ vàng · Ôn tập cam · Tiến độ tím */
+.trang-hs .topbar nav #nav-home.active { background: var(--sun); color: var(--on-sun); }
+.trang-hs .topbar nav #nav-review.active { background: var(--amber); color: var(--on-amber); }
+.trang-hs .topbar nav #nav-progress.active { background: var(--tim); color: var(--on-tim); }
+/* chip lọc đang chọn (chỉ trang học sinh — quản trị giữ xanh) */
+.trang-hs .pg-chips .chip.on { background: var(--tim); color: var(--on-tim); }
 .trang-hs .topbar .brand { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-tieu-de); font-size: 1.15rem; }
 
 /* MENU TÀI KHOẢN — <details>: một nút tròn, bấm mở thẻ nổi (lớp bậc 3 --noi) */
@@ -3172,7 +3178,9 @@ body.dang-lam-bai #crumb { display: none; }
 /* Pop sticker đợt 2: trong phiên ẩn logo + nút tài khoản (spec §5: chỉ ✕ + tiến độ).
    Máy tính vẫn có hàng tab để thoát, nhưng KHÔNG tô "Trang chủ" như đang ở đó. */
 body.dang-lam-bai .topbar .brand, body.dang-lam-bai #tai-khoan { display: none; }
-body.dang-lam-bai .topbar nav a.active {
+body.dang-lam-bai .topbar nav a.active,
+body.dang-lam-bai .topbar nav #nav-home.active, body.dang-lam-bai .topbar nav #nav-review.active,
+body.dang-lam-bai .topbar nav #nav-progress.active {   /* có #id để thắng màu khu */
   background: transparent; color: var(--muted); font-weight: 500;
   border-color: transparent; box-shadow: none;
 }
