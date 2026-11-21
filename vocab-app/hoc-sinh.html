@@ -3327,13 +3327,16 @@
       const input = document.getElementById("type-input");
       if (input) { input.disabled = true; input.classList.add(ok ? "ok" : "bad"); }
       const btn = document.getElementById("btn-check"); if (btn) btn.disabled = true;
-      const boQua = document.getElementById("btn-skip");
-      // đã trả lời thì "Bỏ qua" hết nghĩa; lưu hụt (catch) thì hiện lại — còn đường đi tiếp
-      if (boQua) boQua.classList.add("hidden");
+      // đã trả lời thì "Bỏ qua" hết nghĩa — kể cả khi lưu hụt (xem hienLuuLai)
+      document.getElementById("btn-skip")?.classList.add("hidden");
+      return luuTypedRoiBao(item, typed, ok, skipped, result);
+    }
+    async function luuTypedRoiBao(item, typed, ok, skipped, result) {
+      answering = true;
       let kqGhi;
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
-      } catch (e) { boQua?.classList.remove("hidden"); toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
+      } catch (e) { answering = false; return hienLuuLai(e, () => luuTypedRoiBao(item, typed, ok, skipped, result)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
@@ -3391,6 +3394,28 @@
       if (zone) zone.replaceChildren(box);
       else document.getElementById("session-area").appendChild(box);
       return box;
+    }
+
+    // ============================================================
+    // LƯU HỤT MỘT CÂU → NÚT "LƯU LẠI" (rà soát 21/11, N1 + N2)
+    // ============================================================
+    // Bản cũ hiện lại nút "Bỏ qua (tính là chưa nhớ)" — nút DUY NHẤT còn bấm được,
+    // trong khi đáp án đã tô xanh. Em bấm nó là câu vừa làm ĐÚNG bị ghi thành bỏ
+    // qua = SAI (§6a-3bis). Nối từ thì còn tệ hơn: ô nào cũng đã xanh, không còn gì
+    // để bấm. Nay: một nút gửi lại ĐÚNG kết quả em đã làm. Gửi lại an toàn vì có số
+    // biên nhận (idem_key) — kho chỉ nhận một lần (§6a-3nonies).
+    // ⚠️ KHÔNG mở khoá phương án / ô nhập: đáp án đã lộ, chọn lại là gian.
+    function hienLuuLai(e, thuLai) {
+      loaKetQua("Chưa lưu được câu này");
+      const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>
+        <p class="ph-dem">${esc(e?.message || String(e))}</p>
+        <p class="ph-dem">Bài của em vẫn còn đây — mạng ổn hơn thì bấm Lưu lại.</p>
+        <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Lưu lại</button>`, "sai");
+      const nut = box.querySelector("#btn-luu-lai");
+      // gỡ khung đi trước khi gửi: nối từ không có #answer-zone nên khung nối vào cuối,
+      // để nguyên thì mỗi lần hụt lại chồng thêm một khung
+      nut.onclick = () => { box.remove(); thuLai(); };
+      nut.focus({ preventScroll: true });
     }
 
     // Nút "Tiếp" + đồng hồ 5 giây của phản hồi sai — dùng chung cho trắc nghiệm và gõ.
@@ -3551,7 +3576,7 @@
       let kqNoi;
       try {
         kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
-      } catch (e) { toast("Lỗi lưu: " + e.message, true); return; }
+      } catch (e) { return hienLuuLai(e, () => finishMatching(item, mistakes)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);
@@ -3570,13 +3595,16 @@
         if (k === item.correct) { b.classList.add("correct"); if (o) o.innerHTML = icon("check"); }
         else if (k === j) { b.classList.add("wrong"); if (o) o.innerHTML = icon("x"); }
       });
-      const boQua = document.getElementById("btn-skip");
-      // đã trả lời thì "Bỏ qua" hết nghĩa; lưu hụt (catch) thì hiện lại — còn đường đi tiếp
-      if (boQua) boQua.classList.add("hidden");
+      // đã trả lời thì "Bỏ qua" hết nghĩa — kể cả khi lưu hụt (xem hienLuuLai)
+      document.getElementById("btn-skip")?.classList.add("hidden");
+      return luuChonRoiBao(item, j, ok, result);
+    }
+    async function luuChonRoiBao(item, j, ok, result) {
+      answering = true;
       let kqGhi;
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
-      } catch (e) { boQua?.classList.remove("hidden"); toast("Lỗi lưu — thử lại: " + e.message, true); answering = false; return; }
+      } catch (e) { answering = false; return hienLuuLai(e, () => luuChonRoiBao(item, j, ok, result)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,

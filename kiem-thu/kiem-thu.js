@@ -17919,6 +17919,114 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // ============================================================
+  // ĐỢT SỬA RÀ SOÁT 21/11 — HỌC SINH
+  // ============================================================
+  // N1/N2: lưu hụt thì phải có nút "Lưu lại" ghi ĐÚNG kết quả cũ — không ép em
+  // bấm "Bỏ qua" (bỏ qua = sai, §6a-3bis), không bắt nối lại cả nhóm.
+  {
+    const rotMang = { message: "Failed to fetch" };      // không mã lỗi = dạng mạng → tự gửi lại rồi mới báo
+    const dem = (sid, tu) => DB.question_attempts.slice(tu).filter(a => a.session_id === sid);   // chỉ dòng MỚI của phép thử này
+    const cho = ms => new Promise(r => setTimeout(r, ms));
+
+    await check("rà soát 21/11 N1: trắc nghiệm lưu hụt → nút 'Lưu lại' ghi đúng câu ĐÚNG, không ép Bỏ qua", async () => {
+      popCauTN();
+      const truoc = DB.question_attempts.length, cu = LOI_GHI.question_attempts, loi = [];
+      try {
+        S.win.eval(`_choGuiLai = [0,0,0]; window._goc_rq = renderQuestion; renderQuestion = () => {};`);
+        LOI_GHI.question_attempts = rotMang;
+        await S.win.eval(`answer(curSession.question_order[0], 0)`);
+        const d = S.win.document;
+        const nut = d.getElementById("btn-luu-lai");
+        if (!nut) loi.push("lưu hụt mà không có nút 'Lưu lại'");
+        if (d.querySelector("#btn-skip:not(.hidden)")) loi.push("lưu hụt lại hiện 'Bỏ qua' — bấm là ghi SAI cho câu đúng");
+        if ([...d.querySelectorAll(".choice")].some(b => !b.disabled)) loi.push("mở khoá phương án — đáp án đã lộ");
+        LOI_GHI.question_attempts = cu;              // mạng về
+        if (nut) { nut.click(); await cho(80); }
+        const ghi = dem("sess-pop", truoc);
+        if (ghi.length !== 1 || ghi[0].result !== "correct") loi.push("Lưu lại ghi " + JSON.stringify(ghi.map(a => a.result)) + ", đáng lẽ đúng một 'correct'");
+        if (!d.querySelector("#answer-zone .phan-hoi.dung")) loi.push("lưu được rồi mà không báo 'Đúng rồi!'");
+        await cho(760);
+      } finally {
+        LOI_GHI.question_attempts = cu;
+        S.win.eval(`renderQuestion = window._goc_rq; answering = false; _choGuiLai = [400,1200,3000];`);
+        DB.question_attempts.splice(truoc);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+
+    await check("rà soát 21/11 N1: tự gõ lưu hụt → 'Lưu lại' ghi đúng câu sai, ô nhập vẫn khoá", async () => {
+      const truoc = DB.question_attempts.length, cu = LOI_GHI.question_attempts, loi = [];
+      try {
+        S.win.eval(`(function(){
+          switchView("session");
+          curBundle = { all: [{ id:"w9", term:"pouch", phonetic:"/paʊtʃ/", word_senses:[
+            { id:"p1", part_of_speech:"n", definition:"túi nhỏ", word_synonyms:[] }] }] };
+          const item = { kind:"cloze_type", word_id:"w9", term:"pouch", question_id:"q9",
+                         prompt:"She kept her coins in a small ______.", answer:"pouch", hint:5, first:"p" };
+          curSession = { id:"sess-go-n1", question_order:[item], current_index:0, mode:"cloze_type", kind:"exercise", round_no:1 };
+          renderQuestion();
+          _choGuiLai = [0,0,0]; window._goc_rq = renderQuestion; renderQuestion = () => {};
+        })()`);
+        LOI_GHI.question_attempts = rotMang;
+        await S.win.eval(`answerTyped(curSession.question_order[0], "purse")`);
+        const d = S.win.document, nut = d.getElementById("btn-luu-lai");
+        if (!nut) loi.push("lưu hụt mà không có nút 'Lưu lại'");
+        if (d.querySelector("#btn-skip:not(.hidden)")) loi.push("lưu hụt lại hiện 'Bỏ qua'");
+        const o = d.getElementById("type-input");
+        if (o && !o.disabled) loi.push("mở khoá ô nhập");
+        LOI_GHI.question_attempts = cu;
+        if (nut) { nut.click(); await cho(80); }
+        const ghi = dem("sess-go-n1", truoc);
+        if (ghi.length !== 1 || ghi[0].result !== "wrong") loi.push("Lưu lại ghi " + JSON.stringify(ghi.map(a => a.result)) + ", đáng lẽ đúng một 'wrong'");
+        if (!d.querySelector("#answer-zone #btn-next")) loi.push("lưu được rồi mà không hiện phản hồi sai + nút Tiếp");
+      } finally {
+        LOI_GHI.question_attempts = cu;
+        S.win.eval(`if (window._reviewProceed) window._reviewProceed(); renderQuestion = window._goc_rq; answering = false; _choGuiLai = [400,1200,3000];`);
+        DB.question_attempts.splice(truoc);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+
+    await check("rà soát 21/11 N2: nối từ lưu hụt ở cặp cuối → nút 'Lưu lại' ghi đủ, giữ nguyên chỗ sai", async () => {
+      const truoc = DB.question_attempts.length, cu = LOI_GHI.question_attempts, loi = [];
+      try {
+        S.win.eval(`(function(){
+          switchView("session");
+          const item = { kind:"matching_meaning", group:[
+            { word_id:"mw1", sense_id:"ms1", term:"adapt", right:"thích nghi" },
+            { word_id:"mw2", sense_id:"ms2", term:"deplete", right:"cạn kiệt" }] };
+          curSession = { id:"sess-noi-n2", question_order:[item, item], current_index:0, mode:"matching_meaning", kind:"exercise", round_no:1 };
+          renderQuestion();
+          _choGuiLai = [0,0,0]; window._goc_rq = renderQuestion; window._ve = 0; renderQuestion = () => { window._ve++; };
+        })()`);
+        LOI_GHI.question_attempts = rotMang;
+        // nối sai mw1 một lần rồi nối đúng cả hai
+        await S.win.eval(`(async function(){
+          const o = (cot, id) => document.querySelector("#m-" + cot + " .match-item[data-id='" + id + "']");
+          o("left","ms1").click(); o("right","ms2").click();
+          await new Promise(r => setTimeout(r, 520));
+          o("left","ms1").click(); o("right","ms1").click();
+          o("left","ms2").click(); o("right","ms2").click();
+          await new Promise(r => setTimeout(r, 60));
+        })()`);
+        const d = S.win.document, nut = d.getElementById("btn-luu-lai");
+        if (!nut) loi.push("lưu hụt mà không còn nút nào để bấm");
+        LOI_GHI.question_attempts = cu;
+        if (nut) { nut.click(); await cho(700); }
+        const ghi = dem("sess-noi-n2", truoc).map(a => a.word_id + ":" + a.result).sort();
+        if (JSON.stringify(ghi) !== JSON.stringify(["mw1:wrong", "mw2:wrong"]))
+          loi.push("Lưu lại ghi " + JSON.stringify(ghi) + " — đáng lẽ giữ chỗ nối sai của cả hai từ");
+        if (S.win.eval("window._ve") !== 1) loi.push("lưu được rồi mà không sang câu sau");
+      } finally {
+        LOI_GHI.question_attempts = cu;
+        S.win.eval(`renderQuestion = window._goc_rq; _choGuiLai = [400,1200,3000];`);
+        DB.question_attempts.splice(truoc);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
