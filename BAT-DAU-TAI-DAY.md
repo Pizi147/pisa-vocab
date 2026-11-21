@@ -2961,6 +2961,33 @@ một chuỗi lỗi vì việc này.
 
 ---
 
+### 6a-rà-soát. ĐỢT RÀ SOÁT + SỬA TOÀN WEB 21/11/2026
+
+Báo cáo gốc: `docs/ra-soat/2026-11-21-ra-soat-toan-web.md` (3 nặng · 9 vừa · 5 nhẹ). Đã sửa hết
+trừ **N3 bảo mật** (PG gác lại — xem §9b). Luật rút ra, đừng làm ngược:
+- **Lưu hụt một câu = nút "Lưu lại", KHÔNG BAO GIỜ là "Bỏ qua".** Bỏ qua = sai (§6a-3bis), nên ép
+  em bấm Bỏ qua là ghi sai câu em làm đúng. Gửi lại an toàn nhờ `idem_key` (§6a-3nonies). Không mở
+  khoá phương án — đáp án đã lộ.
+- **Màn nào có "Đang tải..." thì phải có đường lui** (`taiMan`: băng cảnh báo + Thử lại), như
+  `showHome` / `showMyProgress` / `openSet`. Bên quản trị cũng vậy: đọc hụt thì băng + "đừng sửa gì
+  lúc này", vì màn trống làm PG tưởng mất dữ liệu rồi nhập lại.
+- **F5 mở lại đúng màn** qua bảng `MO` (`moManLucVao`). Bài làm/flashcard thì về Trang chủ.
+- **Đang làm bài, tab trên cùng đi qua lối thoát** (`quaLoiThoat`) — máy tính vẫn giữ hàng tab.
+- **Tên đăng nhập luôn chữ thường.** Kho thật (21/11) không có tài khoản chữ hoa nên không cần đổi dữ liệu.
+- **Cài đặt SRS:** không còn `|| mặc định` — số 0 hợp lệ, ô trống là lỗi; hai trọng số cộng = 100.
+
+**Rà soát đợt 2** (`docs/ra-soat/2026-11-21-ra-soat-dot-2.md`, 0 nặng · 6 vừa · 10 nhẹ — đã sửa hết):
+- **Lệnh ghi hai bước: bước đổi quyền thấy của bộ (công khai → giới hạn) để SAU bước chính.** Bản cũ
+  của giao hàng loạt tắt công khai trước, rớt mạng ở bước giao là cả trường mất bộ.
+- **Đọc hụt không bao giờ được vẽ thành "chưa có"**, kể cả trong hộp/panel nhỏ ("Em chưa làm câu nào" khi
+  thật ra là chưa tải được).
+- **`[data-tip]::after` lúc ẩn có `max-width: 0`** — đừng đặt lại max-width ở luật gốc, không thì chú
+  thích ẩn làm trang cuộn ngang.
+- Chữ đỏ nền tối `--red` = `#FF9494` (≥ 4.5 trên mọi bậc nền); `--coral` vẫn là màu KHỐI.
+
+Màu cũng đổi cùng đợt: **mỗi khu một màu** — `docs/superpowers/specs/2026-11-21-mau-moi-khu-mot-mau-design.md`.
+
+---
 ## 9. Việc còn có thể làm tiếp
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
@@ -3019,6 +3046,12 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
   Đừng dựng lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
   chức năng backup riêng của Supabase.
+- **Bảo mật — PG CHỐT GÁC LẠI (21/11/2026).** Kho thật: RLS bật nhưng luật của `students`,
+  `admin_settings`, `srs_states` đều là `public · ALL · true`; quyền thầy/cô chỉ là cờ
+  `vocab_admin` trong trình duyệt; mật khẩu em lưu chữ thường ở `password_plain`. PG: "web nội bộ
+  dùng cho vui, khi nào cần thì tính sau". **Đừng tự sửa, đừng nhắc lại mỗi phiên.** Khi PG muốn
+  làm: Mức 1 = bỏ `password_plain` + kiểm mật khẩu bằng hàm SQL + cấm anon đọc cột mật khẩu;
+  Mức 2 = thêm Supabase Auth cho thầy/cô + luật RLS. Chi tiết: `docs/ra-soat/2026-11-21-ra-soat-toan-web.md` mục N3.
 
 ---
 ## 10. Câu mở đầu gợi ý cho session mới

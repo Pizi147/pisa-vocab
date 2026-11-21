@@ -30,14 +30,15 @@
   color-scheme: dark;
   /* --- ba bậc bề mặt tối: trang → thẻ → lớp nổi (hộp thoại, menu) --- */
   --bg: #2A2631;
-  --card: #353040;
+  --card: #34303D;
   --bg2: #433D4E;    /* rãnh, ô nhập, ô trống */
   --card2: #3E3849;  /* nút phụ, vùng nổi nhẹ */
   --noi: #484252;    /* lớp nổi: bậc 3 sáng nhất (đợt 2: tách khỏi --bg2 #433D4E; muted/accent trên nó vẫn ≥ 4.5) */
   --text: #F4EDE0;
   --muted: #B9B0C4;
   --border: rgb(244 237 224 / 0.12);
-  --ink: #131017;    /* viền + bóng sticker */
+  --ink: #0A080D;    /* bóng sticker (tối: đen sâu hơn để bóng thấy được trên nền mận) */
+  --vien-mau: #6E6580;   /* viền sticker: tối dùng tím xám sáng ≥ 2.5:1 trên nền (mực #0A080D chỉ ~1.3:1); sáng = mực */
   /* viền của Ô NHẬP và NÚT GHOST: mực #131017 trên nền mận chỉ 1.27:1 → ô nhập gần như
      vô hình (WCAG 1.4.11 cần ≥ 3:1). Tối dùng tím xám sáng (≥ 3:1 với nền, thẻ, lớp nổi);
      sáng vẫn là mực. Bóng sticker vẫn mực đặc. */
@@ -45,20 +46,24 @@
   --den-co-dinh: #17130B;   /* nền nút đen / toast: ĐEN ở cả hai chế độ (không theo --ink) */
 
   /* --- khối màu: giữ độ rực gốc ở cả hai chế độ --- */
-  --sun: #FFD43B;
+  --sun: #F2C94C;    /* tối: dịu hơn cho mảng lớn (nút nhỏ dùng #FFD43B riêng) */
   /* ⚠️ #4869F2, không phải #4C6EF5 của spec: đo bằng công thức WCAG thì chữ
      trắng trên #4C6EF5 chỉ 4.32:1 (spec ghi nhầm 4.56). #4869F2 = cùng sắc, tối
      hơn một chút, đạt 4.59:1. */
-  --blue: #4869F2;
-  --mint: #3BC97E;
-  --coral: #FF6B6B;
-  --amber: #FF9F43;  /* quá hạn 1 ngày */
+  --blue: #5B78F0;
+  --mint: #34B572;
+  --coral: #F07A7A;
+  --amber: #F09A4A;  /* quá hạn 1 ngày */
+  /* màu KHU (mỗi khu một màu): đậm = nút chính/tab đang chọn, nhạt = nền khối */
+  --tim: #9F86F5;
+  --vang-nhat: #4A4331; --cam-nhat: #4D3A30; --tim-nhat: #40375A; --xanh-nhat: #333B5E;
+  --on-tim: #17130B;
   /* chữ trên khối: mực trên vàng/bạc hà/san hô/cam, trắng trên xanh (4.59:1) */
   --on-sun: #17130B;
   --on-mint: #17130B;
   --on-coral: #17130B;
   --on-amber: #17130B;
-  --on-blue: #FFFFFF;
+  --on-blue: #17130B;   /* tối: --blue #5B78F0 chỉ 3.9:1 với chữ trắng → chữ mực 4.75:1 (sáng giữ trắng, xem html.light) */
 
   /* --- chữ màu (link, trạng thái) — khối xanh #4C6EF5 KHÔNG đủ tương phản khi
      làm CHỮ trên nền mận, nên chữ nhấn dùng xanh nhạt riêng --- */
@@ -66,7 +71,7 @@
   --accent2: #B9A6FF;
   --accent-btn: var(--blue); --accent2-btn: var(--blue);
   --green: #3BC97E;
-  --red: #FF6B6B;
+  --red: #FF9494;   /* chữ đỏ (Xóa, trạng thái): #FF6B6B chỉ 3.48:1 trên lớp nổi --noi → #FF9494 ≥ 4.56 trên mọi bậc nền tối (rà soát 2 · T1) */
   --orange: #FFB648;
   /* ô đáp án đúng / sai (và khung phản hồi sai) */
   --ok-bg: #24503B;
@@ -85,7 +90,7 @@
   --st-cam: #FF922B;
   --st-do: #F03E6E;
 
-  --on-fill: #FFFFFF;          /* chữ trên mảng màu đặc mặc định (nút xanh) */
+  --on-fill: #17130B;          /* chữ trên mảng màu đặc mặc định (nút xanh); tối dùng mực vì --blue tối sáng hơn */
   --fill-shadow: none;         /* Pop sticker: chữ trên khối không đổ bóng */
   --shadow: rgb(19 16 23 / 0.5);
   --tip-bg: #F4EDE0; --tip-fg: #17130B;   /* tooltip: nền tối thì tooltip SÁNG */
@@ -93,7 +98,7 @@
   /* --- sticker --- */
   --sticker-1: 3px 3px 0 var(--ink);
   --sticker-2: 5px 5px 0 var(--ink);
-  --vien: 2.5px solid var(--ink);   /* viền sticker chuẩn */
+  --vien: 2.5px solid var(--vien-mau);   /* viền sticker chuẩn */
   --vien-ui: 2.5px solid var(--edge);   /* viền ô nhập / nút ghost (đủ tương phản ở chế độ tối) */
 
   /* --- nét icon theo độ đậm chữ (400 → 800) --- */
@@ -134,6 +139,11 @@ html.light {
   --muted: #5E5546;
   --border: rgb(23 19 11 / 0.12);
   --ink: #17130B;
+  --vien-mau: var(--ink);
+  /* sáng giữ nguyên bộ màu gốc (:root đã đổi sang bản tối dịu) */
+  --sun: #FFD43B; --blue: #4869F2; --mint: #3BC97E; --coral: #FF6B6B; --amber: #FF9F43;
+  --tim: #9775FA; --on-blue: #FFFFFF; --on-fill: #FFFFFF;
+  --vang-nhat: #FFF0B3; --cam-nhat: #FFE2C4; --tim-nhat: #E5DBFF; --xanh-nhat: #D6DEFF;
   --edge: #17130B;
   --accent: #3B5BDB;
   --accent2: #6741D9;
@@ -447,9 +457,12 @@ tbody tr:last-child td { border-bottom: none; }
   --ic-net: var(--ic-600);
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 10px; border-radius: var(--r-full); font-size: .78rem; font-weight: 600;
-  background: var(--card); border: 2px solid var(--ink); color: var(--text);
+  background: var(--card); border: 2px solid var(--vien-mau); color: var(--text);
   margin: 2px 4px 2px 0; white-space: nowrap; line-height: 1.5;
 }
+/* nhãn là CÂU BÁO dài (vd xem trước nhập hàng loạt) chứ không phải chip: cho xuống dòng, không thì
+   ở 360px nó trườn ra ngoài thẻ */
+.badge.dai { white-space: normal; max-width: 100%; }
 /* Đợt 2: chữ = màu trạng thái pha 35% màu chữ chính (tối → sáng hơn, sáng → đậm hơn) để
    mọi cặp ≥ 4.5:1 trên nền pha THẬT (red tối trước đây 3.67). Dòng đầu là dự phòng cho máy
    chưa có color-mix. Phép thử đo màu tính toán trong Chrome (kiem-thu-mobile.js). */
@@ -588,7 +601,7 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .modal {
   --dem-hop: 20px;
-  background: var(--noi); color: var(--text); border: 3px solid var(--ink); border-radius: var(--r-lg);
+  background: var(--noi); color: var(--text); border: 3px solid var(--vien-mau); border-radius: var(--r-lg);
   padding: var(--dem-hop); max-width: 520px; width: 100%; max-height: 88vh; max-height: 88dvh; overflow-y: auto;
   box-shadow: var(--sticker-2);
   animation: modalUp .2s var(--ease);
@@ -643,7 +656,7 @@ tbody tr:last-child td { border-bottom: none; }
    thành khối san hô. Điện thoại: nằm TRÊN thanh đáy (72px + vùng an toàn). */
 #toast {
   position: fixed; bottom: var(--s-5); left: 50%; transform: translateX(-50%) translateY(80px);
-  background: var(--den-co-dinh); color: var(--sun); border: 2.5px solid var(--ink);
+  background: var(--den-co-dinh); color: var(--sun); border: 2.5px solid var(--vien-mau);
   padding: 10px 20px; border-radius: var(--r-full); font-size: .95rem; font-weight: 600; line-height: 1.35;
   opacity: 0; transition: opacity var(--t-base), transform var(--t-base);
   /* sửa lỗi đợt 2: toast ẩn (opacity 0) vẫn đậu trên thanh tab dưới và NUỐT cú chạm —
@@ -665,7 +678,7 @@ tbody tr:last-child td { border-bottom: none; }
   --ic-net: var(--ic-700);
   display: flex; align-items: center; gap: var(--s-2);
   background: var(--sun); color: var(--on-sun);
-  border-bottom: 3px solid var(--ink);
+  border-bottom: 3px solid var(--vien-mau);
   padding: var(--s-2) var(--s-4); font-size: .92rem; font-weight: 600; line-height: 1.45;
 }
 /* chữ được phép xuống dòng, hai nút thì không co lại */
@@ -674,7 +687,7 @@ tbody tr:last-child td { border-bottom: none; }
 #bang-canh-bao .cb-btn, #bang-canh-bao .cb-x {
   flex: 0 0 auto; margin: 0; min-height: 44px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border: 2.5px solid var(--ink); border-radius: var(--r-sm); box-shadow: var(--sticker-1);
+  border: 2.5px solid var(--vien-mau); border-radius: var(--r-sm); box-shadow: var(--sticker-1);
   padding: 6px 14px; font-size: .88rem;
 }
 #bang-canh-bao .cb-btn .ic { width: 16px; height: 16px; }
@@ -792,6 +805,9 @@ tbody tr:last-child td { border-bottom: none; }
 /* hai nút phụ phẳng (không bóng) — nhỏ tiếng hơn "Vào học" */
 .sc-acts > .sc-phu { flex: 0 0 auto; white-space: nowrap; box-shadow: none; font-weight: 600; }
 .sc-acts > .sc-phu:active { box-shadow: none; }
+/* nút phụ trên thẻ bộ mang màu khu của nó: Flashcard = xanh nhạt, Bài tập = tím nhạt */
+.set-card .sc-phu[onclick^="quickFlashcard"] { background: var(--xanh-nhat); }
+.set-card .sc-phu[onclick^="quickExercise"] { background: var(--tim-nhat); }
 @media (max-width: 560px) {
   /* Điện thoại: "Vào học" chiếm cả hàng, hai nút phụ chia đôi hàng dưới */
   .sc-acts > .sc-vao { flex-basis: 100%; }
@@ -1248,7 +1264,7 @@ tbody tr:last-child td { border-bottom: none; }
   --ic-net: var(--ic-700);
   display: inline-grid; place-items: center; width: 72px; height: 72px; margin-bottom: var(--s-3);
   background: var(--sun); color: var(--on-sun);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
   transform: rotate(-4deg);
 }
 .login-hero .logo .ic { width: 38px; height: 38px; }
@@ -1278,7 +1294,7 @@ tbody tr:last-child td { border-bottom: none; }
 .dn-loi {
   margin: var(--s-3) 0 0; padding: var(--s-2) var(--s-3); font-size: .92rem; font-weight: 600; line-height: 1.45;
   background: var(--no-bg); color: var(--no-fg);
-  border: 2.5px solid var(--ink); border-radius: calc(var(--r-lg) - 8px);
+  border: 2.5px solid var(--vien-mau); border-radius: calc(var(--r-lg) - 8px);
 }
 .dn-loi:empty { display: none; }
 input[aria-invalid="true"] { border-color: var(--red); }
@@ -1315,7 +1331,10 @@ details.card > summary:hover { color: var(--accent); }
 .page-head .sub { color: var(--muted); font-size: .9rem; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .toolbar .spacer { flex: 1; }
-.section-title { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; }
+/* wrap: ở 360px tiêu đề + ô chọn + nhãn không đủ một hàng — không cho xuống dòng thì ô chọn bị bóp
+   còn ~50px, chữ "Đã sắp xếp" mất nửa (rà soát đợt 2). Ô chọn giữ nguyên bề ngang, phần thừa xuống dòng. */
+.section-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 26px 0 12px; }
+.section-title > select { flex-shrink: 0; }
 .section-title h2 { margin: 0; font-size: 1.1rem; }
 .section-title .line { flex: 1; height: 1px; background: var(--border); }
 
@@ -1816,15 +1835,19 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
      max-width để nó bó lại; width: max-content để chú thích NGẮN vẫn ôm sát chữ
      chứ không phình ra đủ 300px. */
   white-space: normal; text-align: left;
-  width: max-content; max-width: min(300px, 78vw);
+  width: max-content;   /* max-width: chỉ đặt lúc HIỆN, xem dưới */
   /* ⚠️ Và PHẢI gỡ chữ in hoa. Chú thích nằm trong .k-lab (có text-transform:
      uppercase) nên nó thừa hưởng luôn — cả câu giải thích bị HÉT LÊN BẰNG CHỮ HOA,
      đúng thứ PG bảo bỏ. Chữ giãn (letter-spacing) cũng vậy. */
   text-transform: none; letter-spacing: normal;
   box-shadow: var(--sh-2);
   opacity: 0; visibility: hidden;
-  transition: opacity var(--t-fast), transform var(--t-fast), visibility var(--t-fast);
-  transition-delay: 0s;
+  /* ⚠️ Chú thích ẨN vẫn chiếm chỗ: nút sát mép phải có chú thích dài 280px → cả trang cuộn ngang
+     vài chục px ở máy có chuột (rà soát đợt 2: Tiến độ của em @1366px tràn 18px). Lúc ẩn bóp
+     max-width về 0; chỉ bóp SAU khi mờ xong (trễ --t-fast) để chữ không co rúm lúc đang mờ dần. */
+  max-width: 0;
+  transition: opacity var(--t-fast), transform var(--t-fast), visibility var(--t-fast), max-width 0s var(--t-fast);
+  transition-delay: 0s, 0s, 0s, var(--t-fast);
 }
 /* mũi tên nhỏ chỉ xuống nút */
 [data-tip]::before {
@@ -1840,6 +1863,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
   transition-delay: .35s;   /* chờ chút để không nháy loạn khi lướt chuột qua */
 }
+[data-tip]:hover::after, [data-tip]:focus-visible::after { max-width: min(300px, 78vw); }
 /* Nút sát mép màn hình thì neo tooltip theo mép ấy, khỏi bị cắt.
    `tipTuLat` trong common.js tự gắn thuộc tính này khi rê chuột vào — không phải
    đi đặt tay cho từng nút nữa (trước đây phải nhớ đặt, và ai cũng quên). */
@@ -2082,7 +2106,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .rh-box {
   --dem: 14px;
   background: var(--card); color: var(--text);
-  border: 3px solid var(--ink); border-radius: var(--r-lg);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg);
   padding: var(--dem); box-shadow: var(--sticker-2);
 }
 .rh-box.od2   { background: var(--coral); color: var(--on-coral); }
@@ -2096,7 +2120,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .rh-ico {
   --ic-net: var(--ic-700);
   flex: none; width: 44px; height: 44px; display: grid; place-items: center;
-  background: var(--card); color: var(--text); border: 2.5px solid var(--ink);
+  background: var(--card); color: var(--text); border: 2.5px solid var(--vien-mau);
   border-radius: calc(var(--r-lg) - var(--dem));
 }
 .rh-ico .ic { width: 24px; height: 24px; }
@@ -2108,7 +2132,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .rh-box.trong .rh-dau h3 { color: var(--text); }
 .rh-dau .badge {
   flex: none; margin: 0; background: var(--card); color: var(--text);
-  border: 2px solid var(--ink); font-weight: 700;
+  border: 2px solid var(--vien-mau); font-weight: 700;
 }
 /* 4 con số nằm thẳng trên nền khối (không thẻ trong thẻ): 2×2, phân cách mảnh */
 .rh-box .rv-stats {
@@ -2172,7 +2196,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   --ic-net: var(--ic-700);
   display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px;
   margin: 0; padding: var(--s-3) var(--s-4); text-align: left;
-  border: 3px solid var(--ink); border-radius: var(--r-lg);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg);
   background: var(--den-co-dinh); color: var(--sun); box-shadow: var(--sticker-2); filter: none;
 }
 #rh-tong .cta-main:hover { transform: none; box-shadow: var(--sticker-2); filter: brightness(1.25); }
@@ -2203,7 +2227,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
      bên dưới — PG chụp ảnh đúng chỗ này ngày 02/09/2026. Lề trên–dưới bằng nhau
      thì khối này tách khỏi cả hai phía, ở đâu cũng đúng. */
   width: 100%; margin: var(--s-3) 0; padding: var(--s-3) var(--s-4);
-  background: var(--card); border: var(--vien); border-left-width: 8px;
+  background: var(--cam-nhat); border: var(--vien); border-left-width: 8px;
   border-radius: var(--r-md); color: var(--text); box-shadow: var(--sticker-1);
   text-align: left; justify-content: flex-start; font-weight: 400;
 }
@@ -2249,7 +2273,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 }
 .gt-tab:hover { background: var(--card2); color: var(--text); }
 .gt-tab.active { background: var(--accent-btn); color: var(--on-fill); border-color: var(--accent); font-weight: 600; }
-.gt-tab.active .badge { background: rgba(255,255,255,.22); color: var(--on-fill); border-color: transparent; }
+.gt-tab.active .badge { background: var(--card); color: var(--text); border-color: transparent; }   /* trắng 22% đè lên nút xanh chỉ 3.16:1 (rà soát 2 · T2) */
 .gt-tab .badge { margin: 0; font-size: .74rem; }
 .gt-nhac { font-size: .84rem; line-height: 1.5; margin: 0 0 var(--s-3); }
 .gt-thanh { display: flex; align-items: center; gap: var(--s-2); margin-bottom: 8px; flex-wrap: wrap; font-size: .88rem; }
@@ -2278,7 +2302,8 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums;
   padding: 1px 6px; border-radius: var(--r-full); background: var(--bg2);
 }
-.cls-chip.active .cc-so { background: rgba(255,255,255,.2); color: var(--on-fill); }
+/* (bỏ luật chữ trắng cho .cc-so ở chip đang chọn: sót từ thời chip chọn tô đặc màu — nay chip chọn
+   nền --card2, chữ trắng trên nền gần trắng chỉ còn 1.34:1, số em biến mất) */
 
 /* tiêu đề lớp — thay cho <summary> gập/mở đã bỏ */
 .lop-dau { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }
@@ -2434,11 +2459,11 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 .nhip {
   display: flex; align-items: baseline; gap: 10px;
   padding: 10px 14px; margin: 0 0 var(--s-3);
-  background: var(--card); border: 2px solid var(--ink); border-radius: var(--r-md);
+  background: var(--card); border: 2px solid var(--vien-mau); border-radius: var(--r-md);
   font-size: .95rem; line-height: 1.45;
 }
 .nhip::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%;
-  border: 2px solid var(--ink); background: var(--muted); transform: translateY(1px); }
+  border: 2px solid var(--vien-mau); background: var(--muted); transform: translateY(1px); }
 .nhip.len::before   { background: var(--mint); }
 .nhip.deu::before   { background: var(--blue); }
 .nhip.xuong::before { background: var(--amber); }
@@ -2450,7 +2475,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 #pg-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
 #pg-tiles .tile {
   --ic-net: var(--ic-700);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
   padding: var(--s-3) var(--s-4); min-width: 0;
 }
 #pg-tiles .tile:hover { transform: none; box-shadow: var(--sticker-2); }
@@ -2888,7 +2913,7 @@ html.light .huong-dan b, html.light .huong-dan strong { color: var(--text); }
 .man-xong .xong-hom-nay {
   margin: 0 auto var(--s-5); max-width: none; padding: var(--s-4);
   background: var(--mint); color: var(--on-mint);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
 }
 .man-xong .xong-hom-nay b { color: inherit; }
 .man-xong .xong-hom-nay > b {
@@ -2899,7 +2924,7 @@ html.light .huong-dan b, html.light .huong-dan strong { color: var(--text); }
 .xong-chuoi {
   --ic-net: var(--ic-700);
   display: inline-flex; align-items: center; gap: 6px; margin: var(--s-2) 0 0 !important;
-  padding: 4px 12px; border: 2px solid var(--ink); border-radius: var(--r-full);
+  padding: 4px 12px; border: 2px solid var(--vien-mau); border-radius: var(--r-full);
   background: var(--sun); color: var(--on-sun); font-weight: 600;
 }
 .man-xong .xong-hom-nay > button { width: 100%; min-height: 48px; }
@@ -2951,6 +2976,12 @@ html.light .huong-dan b, html.light .huong-dan strong { color: var(--text); }
    <nav> dính ĐÁY (ngón cái với tới), đầu trang chỉ còn logo + nút tài khoản. */
 .trang-hs .topbar nav a { border: 2.5px solid transparent; }
 .trang-hs .topbar nav a.active { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); background: var(--blue); color: var(--on-blue); }
+/* tab đang chọn mang màu của KHU: Trang chủ vàng · Ôn tập cam · Tiến độ tím */
+.trang-hs .topbar nav #nav-home.active { background: var(--sun); color: var(--on-sun); }
+.trang-hs .topbar nav #nav-review.active { background: var(--amber); color: var(--on-amber); }
+.trang-hs .topbar nav #nav-progress.active { background: var(--tim); color: var(--on-tim); }
+/* chip lọc đang chọn (chỉ trang học sinh — quản trị giữ xanh) */
+.trang-hs .pg-chips .chip.on { background: var(--tim); color: var(--on-tim); }
 .trang-hs .topbar .brand { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-tieu-de); font-size: 1.15rem; }
 
 /* MENU TÀI KHOẢN — <details>: một nút tròn, bấm mở thẻ nổi (lớp bậc 3 --noi) */
@@ -3001,7 +3032,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
     width: auto; order: 0; justify-content: space-around; gap: var(--s-1);
     padding: var(--s-2) var(--s-2) calc(var(--s-2) + env(safe-area-inset-bottom));
-    background: var(--card); border-top: 3px solid var(--ink);
+    background: var(--card); border-top: 3px solid var(--vien-mau);
   }
   .trang-hs .topbar nav a {
     flex-direction: column; justify-content: center; gap: 2px;
@@ -3050,8 +3081,8 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 /* KHỐI VÀNG "VIỆC HÔM NAY" — viền 3px + bóng lớn. Đệm 12px nên mọi thứ bo bên
    trong = bo ngoài − 12px (luật bo góc lồng nhau). */
 .khoi-hom-nay {
-  background: var(--sun); color: var(--on-sun);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  background: var(--vang-nhat); color: var(--text);   /* khu Trang chủ: vàng NHẠT; vàng đậm dành cho nút chính */
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
   padding: var(--s-3); margin: 0 0 var(--s-4);
 }
 /* trước lượt vẽ đầu tiên (hoặc khi trang chủ đọc hỏng hẳn) chưa có gì để hiện */
@@ -3059,12 +3090,13 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 .goal-card { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-1) var(--s-1) var(--s-3); }
 .goal-ring {
   flex: none; position: relative; width: 92px; height: 92px;
-  border: 3px solid var(--on-sun); border-radius: 50%;
+  border: 3px solid var(--text); border-radius: 50%;
 }
 .goal-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .goal-ring .g-bg { fill: none; stroke: rgb(23 19 11 / 0.14); stroke-width: 12; }
+html:not(.light) .goal-ring .g-bg { stroke: rgb(244 237 224 / 0.16); }
 .goal-ring .g-fg {
-  fill: none; stroke: var(--on-sun); stroke-width: 12;
+  fill: none; stroke: var(--text); stroke-width: 12;
   transition: stroke-dashoffset .6s var(--ease);
 }
 .goal-ring .g-num {
@@ -3086,9 +3118,11 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
   --ic-net: var(--ic-700);
   display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 52px;
   margin: 0; padding: var(--s-3) var(--s-4); text-align: left;
-  border: 2.5px solid var(--ink); border-radius: calc(var(--r-lg) - var(--s-3));
+  border: 2.5px solid var(--vien-mau); border-radius: calc(var(--r-lg) - var(--s-3));
   background: var(--den-co-dinh); color: var(--sun); box-shadow: var(--sticker-1); filter: none;
 }
+/* tối: nút nhỏ được rực (mảng lớn mới cần dịu) — vàng rực + chữ mực, khác hẳn khối vàng tối */
+html:not(.light) #khoi-hom-nay .cta-main { background: #FFD43B; color: #17130B; box-shadow: 3px 3px 0 var(--ink); }
 #khoi-hom-nay .cta-main:hover { transform: none; box-shadow: var(--sticker-1); filter: brightness(1.25); }
 #khoi-hom-nay .cta-main:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 #khoi-hom-nay .cta-main .c-ico, #khoi-hom-nay .cta-main .c-go { font-size: 1.3rem; display: grid; }
@@ -3096,8 +3130,8 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 #khoi-hom-nay .cta-main .c-txt span { font-size: .82rem; opacity: .85; }
 /* xong hết việc: không giả làm nút — một dòng khen nằm trên nền vàng */
 #khoi-hom-nay .cta-main.done:not(.co-viec) {
-  background: transparent; color: var(--on-sun); box-shadow: none; cursor: default;
-  border: 2px dashed rgb(23 19 11 / 0.35);
+  background: transparent; color: var(--text); box-shadow: none; cursor: default;
+  border: 2px dashed color-mix(in srgb, currentColor 35%, transparent);
 }
 #khoi-hom-nay .cta-main.done:not(.co-viec):active { transform: none; }
 /* vòng tròn bị ẩn (không có từ đến hạn) thì khối chỉ còn nút, bỏ khoảng trên */
@@ -3111,14 +3145,13 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 .bay-ngay .ngay i {
   --ic-net: var(--ic-800);
   display: grid; place-items: center; height: 32px; margin-bottom: 3px;
-  border: 2px solid var(--ink); border-radius: var(--r-sm);
-  background: var(--bg2); color: var(--on-mint); font-size: .95rem;
+  border: 2px solid var(--vien-mau); border-radius: var(--r-sm);
+  background: var(--bg2); color: var(--text); font-size: .95rem;
 }
-.bay-ngay .ngay[data-loai="hoc"] i { background: var(--mint); }
+.bay-ngay .ngay[data-loai="hoc"] i { background: var(--vang-nhat); }   /* xanh lá chỉ nói đúng/sai, không nói "đã học" */
 .bay-ngay .ngay[data-loai="ranh"] i {
-  background: color-mix(in srgb, var(--mint) 38%, var(--card));
-  background: color-mix(in oklch, var(--mint) 38%, var(--card));
-  color: color-mix(in srgb, var(--on-mint) 55%, transparent);
+  background: var(--card);
+  color: color-mix(in srgb, var(--text) 45%, transparent);
 }
 .bay-ngay .ngay[data-loai="nay"] i { background: var(--sun); }
 .bay-ngay .ngay[data-loai="chua-doc"] i {
@@ -3157,7 +3190,9 @@ body.dang-lam-bai #crumb { display: none; }
 /* Pop sticker đợt 2: trong phiên ẩn logo + nút tài khoản (spec §5: chỉ ✕ + tiến độ).
    Máy tính vẫn có hàng tab để thoát, nhưng KHÔNG tô "Trang chủ" như đang ở đó. */
 body.dang-lam-bai .topbar .brand, body.dang-lam-bai #tai-khoan { display: none; }
-body.dang-lam-bai .topbar nav a.active {
+body.dang-lam-bai .topbar nav a.active,
+body.dang-lam-bai .topbar nav #nav-home.active, body.dang-lam-bai .topbar nav #nav-review.active,
+body.dang-lam-bai .topbar nav #nav-progress.active {   /* có #id để thắng màu khu */
   background: transparent; color: var(--muted); font-weight: 500;
   border-color: transparent; box-shadow: none;
 }
@@ -3172,7 +3207,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 /* "html" đứng đầu để thắng html.light .progress-line (viền mảnh 1px) */
 html .bai-dau .progress-line {
   flex: 1 1 auto; height: 14px; margin: 0;
-  background: var(--bg2); border: 2.5px solid var(--ink);
+  background: var(--bg2); border: 2.5px solid var(--vien-mau);
 }
 .bai-dau .progress-line div { background: var(--blue); border-radius: 0; }
 .bai-dem {
@@ -3192,7 +3227,7 @@ html .bai-dau .progress-line {
 /* PHÍM TẮT hiện trên nút — ô vuông viền mực. Trong nút màu thì ăn màu chữ của nút. */
 .keycap {
   display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; padding: 0 5px;
-  border: 2px solid var(--ink); border-radius: 6px; background: var(--bg2); color: var(--text);
+  border: 2px solid var(--vien-mau); border-radius: 6px; background: var(--bg2); color: var(--text);
   font-family: var(--font-tieu-de); font-size: .78rem; font-weight: 800; line-height: 1;
 }
 button .keycap { background: transparent; border-color: currentColor; color: inherit; }
@@ -3271,7 +3306,7 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
    sang câu). Cùng khung với thẻ sai cho đúng/sai có trọng lượng ngang nhau. */
 .phan-hoi.dung {
   background: var(--mint); color: var(--on-mint);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
   padding: var(--s-3); text-align: center;
 }
 .phan-hoi.dung .ph-tieu-de { margin: 0; display: inline-flex; align-items: center; gap: var(--s-2); --ic-net: var(--ic-800); }
@@ -3284,9 +3319,17 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
 .phan-hoi.sai {
   --muted: color-mix(in srgb, var(--no-fg) 78%, var(--no-bg));
   background: var(--no-bg); color: var(--no-fg);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
   padding: var(--s-3);
 }
+/* Lưu hụt (rà soát 21/11): khung VÀNG NHẠT, không phải san hô — em không làm sai gì,
+   chỉ là mạng chưa gửi được. Nút "Lưu lại" đen là thứ duy nhất cần bấm. */
+.phan-hoi.luu {
+  background: var(--vang-nhat); color: var(--text);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  padding: var(--s-3);
+}
+.phan-hoi.luu #btn-luu-lai { width: 100%; min-height: 52px; margin: var(--s-3) 0 0; border-radius: calc(var(--r-lg) - var(--s-3)); }
 .ph-tieu-de {
   margin: 0 0 var(--s-2); padding: 2px var(--s-1) 0;
   font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.35rem; line-height: 1.1;
@@ -3341,7 +3384,7 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
 .listen-btn {
   --ic-net: var(--ic-700);
   width: 96px; height: 96px; padding: 0; margin: 0 auto var(--s-3); display: grid; place-items: center;
-  border-radius: var(--r-full); border: 3px solid var(--ink); box-shadow: var(--sticker-2);
+  border-radius: var(--r-full); border: 3px solid var(--vien-mau); box-shadow: var(--sticker-2);
   background: var(--blue); color: var(--on-blue);
 }
 .listen-btn .ic { width: 44px; height: 44px; }
@@ -3357,6 +3400,8 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   background: var(--card); color: var(--text); border: var(--vien); border-radius: var(--r-md);
   box-shadow: var(--sticker-1); font-size: .95rem; font-weight: 600; line-height: 1.3;
   cursor: pointer; overflow-wrap: anywhere; user-select: none;
+  /* là <button> (V4): gỡ kiểu nút chung — chữ căn trái, rộng hết cột, không lề */
+  width: 100%; margin: 0; justify-content: flex-start; text-align: left;
   transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), opacity var(--t-base);
 }
 .match-item:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
@@ -3424,12 +3469,12 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
 .fc-xap { position: relative; margin: var(--s-2) 6px var(--s-4) 0; }
 .fc-xap::before {
   content: ""; position: absolute; inset: 6px -6px -6px 6px;
-  background: var(--blue); border: 3px solid var(--ink); border-radius: var(--r-lg);
+  background: var(--blue); border: 3px solid var(--vien-mau); border-radius: var(--r-lg);
   box-shadow: var(--sticker-2);
 }
 .flashcard {
   position: relative; background: var(--card); color: var(--text);
-  border: 3px solid var(--ink); border-radius: var(--r-lg); min-height: 340px;
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); min-height: 340px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: var(--s-6) var(--s-5); cursor: pointer; user-select: none;
   /* Vuốt NGANG trên thẻ thuộc về JS (chuyển thẻ — ganCuChiCham); vuốt DỌC vẫn cuộn
@@ -3578,3 +3623,11 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
   .bk-nut > button { flex: 1 1 auto; }
   .bk-nut > button:first-child { flex-basis: 100%; }
 }
+
+/* Cài đặt quản trị: lỗi hiện NGAY DƯỚI ô nhập (role=alert), cùng kiểu .dn-loi. Nằm hàng 3 của
+   lưới con; phần giải thích (nếu đang bung) tụt xuống hàng 4 để không đè lên lỗi. */
+.cfg-loi {
+  grid-row: 3; margin: 4px 0 0; padding: 4px 8px; font-size: .85rem; font-weight: 600; line-height: 1.4;
+  background: var(--no-bg); color: var(--no-fg); border-radius: var(--r-sm);
+}
+.cfg-loi ~ .cfg-help { grid-row: 4; }

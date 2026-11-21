@@ -170,10 +170,10 @@
         <div id="pg-quick-result"></div>
         <div class="section-title"><h2>Theo lớp</h2><span class="line"></span>
           <select id="pg-cls-sort" class="nho-loc" onchange="renderProgressClasses()" style="max-width:220px;margin:0">
-            <option value="order">Thứ tự đã sắp xếp</option>
-            <option value="overdue">Nhiều từ quá hạn nhất</option>
-            <option value="quiet">Nhiều em im ắng nhất</option>
-            <option value="acc">Tỷ lệ đúng thấp nhất</option>
+            <option value="order">Đã sắp xếp</option>
+            <option value="overdue">Quá hạn nhiều</option>
+            <option value="quiet">Em im ắng nhiều</option>
+            <option value="acc">Tỷ lệ đúng thấp</option>
           </select>
           <label class="muted" style="display:flex;align-items:center;gap:6px;font-size:.84rem;white-space:nowrap">
             <input type="checkbox" id="pg-hide-empty" class="nho-loc" onchange="renderProgressClasses()"> Ẩn lớp chưa hoạt động</label>
@@ -312,7 +312,7 @@
           <button class="btn-sm btn-ghost" onclick="bulkAction('retire')"><span data-ic="ban"></span> Tắt từ</button>
           <button class="btn-sm btn-ghost" onclick="bulkAction('unretire')"><span data-ic="play"></span> Bật lại</button>
           <button class="btn-sm btn-red" onclick="bulkAction('reset')">↺ Reset tiến độ</button>
-          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" onclick="boChonHet()">✕</button>
+          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" onclick="boChonHet()">✕</button>
         </div>
 
         <div id="dt-body"></div>
@@ -372,6 +372,9 @@
       <div class="dieu-huong-ke" id="sd-nav"></div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px">
         <h1 id="sd-title" class="sua-tai-cho" data-tip="Bấm đúp để đổi tên bộ" style="margin:0" ondblclick="suaTaiCho(this)">Bộ từ</h1>
+        <!-- Bấm đúp không tới được bằng bàn phím, trên điện thoại hay bị hiểu là phóng to → thêm nút có nhãn -->
+        <button id="sd-sua-ten" type="button" class="btn-ghost btn-sm" aria-label="Đổi tên bộ" style="margin:0"
+                onclick="suaTaiCho(document.getElementById('sd-title'))"><span data-ic="pencil"></span> Đổi tên</button>
         <!-- Ý12: nhảy sang bộ khác ngay tại đây -->
         <select id="sd-doi-bo" onchange="if(this.value)openSetDetail(this.value)"
                 data-tip="Chuyển nhanh sang bộ khác" style="max-width:230px;margin:0"></select>
@@ -531,9 +534,9 @@
             <input id="cfg-lowq" type="number" min="0" max="10">
             <div class="cfg-help">Khi một học sinh chỉ còn ≤ N câu chưa từng trả lời đúng cho một từ, hệ thống đẩy thông báo <b>"sắp hết câu"</b> lên chuông thông báo để bạn kịp bổ sung kho câu.</div></div>
 
-          <div class="cfg-item"><label>% cộng 1 lần khi đánh giá flashcard (5)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>% cộng 1 lần khi lật thẻ flashcard lần đầu (5)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-fcbonus" type="number" min="0" max="20">
-            <div class="cfg-help">Học sinh tự đánh giá trên flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần đánh giá đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
+            <div class="cfg-help">Học sinh lật thẻ flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần lật thẻ đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
         <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu tham số</button>
       </div>
@@ -979,8 +982,11 @@
     // không mất vị trí cuộn. Dùng cho mọi thao tác "xem nhanh rồi quay lại".
     // ============================================================
     let _panelDangMo = null;
+    // Nút đã mở panel — đóng panel thì trả focus về đó, không thì người dùng bàn phím rơi về đầu trang.
+    let _panelTraVe = null;
     function moPanel(tieuDe, noiDung, opts = {}) {
       const goc = document.getElementById("panel-root");
+      if (!goc.contains(document.activeElement)) _panelTraVe = document.activeElement;
       goc.innerHTML = `
         <div class="panel-back" onclick="if(event.target===this)dongPanel()">
           <aside class="panel-truot${opts.rong ? " rong" : ""}" role="dialog" aria-label="${esc(tieuDe)}">
@@ -988,26 +994,43 @@
               <b>${tieuDe}</b>
               <span class="spacer" style="flex:1"></span>
               ${opts.nutPhu || ""}
-              <button class="btn-icon btn-sm" data-tip="Đóng (Esc)" onclick="dongPanel()">✕</button>
+              <button class="btn-icon btn-sm" data-tip="Đóng (Esc)" aria-label="Đóng" onclick="dongPanel()">✕</button>
             </header>
             <div class="panel-than" id="panel-than">${noiDung}</div>
           </aside>
         </div>`;
       _panelDangMo = opts.khoa || true;
       requestAnimationFrame(() => goc.querySelector(".panel-back")?.classList.add("hien"));
+      // focus vào nút ✕: không thì Enter mở panel xong, Tab vẫn đi tiếp ở trang phía sau lớp phủ
+      goc.querySelector(".panel-dau button[aria-label='Đóng']")?.focus({ preventScroll: true });
     }
     function dongPanel() {
       const b = document.querySelector(".panel-back");
       if (!b) return;
       b.classList.remove("hien");
       _panelDangMo = null;
-      setTimeout(() => { document.getElementById("panel-root").innerHTML = ""; }, 180);
+      // chỉ dọn nếu chưa có panel mới mở trong 180ms chờ hiệu ứng — không thì dọn nhầm panel mới
+      setTimeout(() => { if (!_panelDangMo) document.getElementById("panel-root").innerHTML = ""; }, 180);
+      if (_panelTraVe?.isConnected) _panelTraVe.focus({ preventScroll: true });
+      _panelTraVe = null;
     }
     // Esc đóng panel trước, rồi mới tới pop-up — đóng đúng lớp trên cùng
     document.addEventListener("keydown", e => {
       if (e.key !== "Escape") return;
       if (document.querySelector(".panel-back")) { dongPanel(); return; }
       if (document.querySelector(".modal-back")) closeModal();
+    });
+    // Tab không lọt ra trang phía sau bảng lệnh / panel trượt (hộp modal() đã có bẫy riêng ở common.js)
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Tab" || document.querySelector(".modal-back")) return;
+      const hop = document.querySelector(".bl-hop") || document.querySelector(".panel-back .panel-truot");
+      if (!hop) return;
+      const ds = [...hop.querySelectorAll(_DLG_DUNG_DUOC)];
+      if (!ds.length) return;
+      const dau = ds[0], cuoi = ds[ds.length - 1], a = document.activeElement;
+      if (!hop.contains(a)) { e.preventDefault(); dau.focus(); }
+      else if (e.shiftKey && a === dau) { e.preventDefault(); cuoi.focus(); }
+      else if (!e.shiftKey && a === cuoi) { e.preventDefault(); dau.focus(); }
     });
     // Ý4 — mũi tên ← → lật sang em trước/sau khi đang xem chi tiết một em.
     // Bỏ qua khi đang gõ trong ô nhập, không thì cướp phím của người dùng.
@@ -1171,7 +1194,7 @@
       const clsChips = classes0.map(c => {
         const mem = students0.filter(s => s.class_id === c.id);
         const d = mem.reduce((a, s) => a + (per[s.id]?.due || 0), 0);
-        return `<span class="badge ${d ? "orange" : "blue"}" style="cursor:pointer"
+        return `<span class="badge ${d ? "orange" : "blue"}" style="cursor:pointer" role="button" tabindex="0"
           onclick="event.stopPropagation();openClassProgress('${c.id}')">${esc(c.name)}${d ? ` · ${d} đến hạn` : ""}</span>`;
       }).join("") || `<span class="muted" style="font-size:.84rem">Chưa có lớp nào</span>`;
       const unassigned = sets0.filter(s => !s.is_published && !(asg || []).some(a => a.set_id === s.id)).length;
@@ -2763,7 +2786,7 @@
               <div class="muted" style="font-size:.8rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div></td>
             <td><span class="pw-cell muted" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
                 data-pw="${esc(s.password_plain || "")}">${s.password_plain ? "••••••" : "<i>(ẩn)</i>"}</span></td>
-            <td><select style="max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
+            <td><select style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
             <td><b>${g.mastered}/${g.learned}</b> từ đã thuộc
               <div class="muted" style="font-size:.78rem">${g.due ? `🔥 ${g.due} đến hạn` : "không tồn bài"}${g.retired ? ` · ${g.retired} đã tắt` : ""}</div></td>
             <td>${g.t7
@@ -2774,7 +2797,7 @@
               <!-- Việc THƯỜNG XUYÊN nhất (xem tiến độ) có nhãn chữ rõ ràng.
                    5 việc hiếm gom vào menu ••• để bảng không còn 6 icon phải đoán. -->
               <button class="btn-sm btn-ghost" onclick="openStudentProgress('${s.id}')">${icon("chart")} Tiến độ</button>
-              <button class="btn-icon btn-sm" data-tip="Việc khác" onclick="menuHocSinh(event,'${s.id}')">•••</button></td></tr>`;
+              <button class="btn-icon btn-sm" data-tip="Việc khác" aria-label="Việc khác" onclick="menuHocSinh(event,'${s.id}')">•••</button></td></tr>`;
         }).join("");
         // tóm tắt lớp: nói rõ số ngày im ắng, không chỉ "im ắng"
         const act = members.filter(s => s.is_active !== false);
@@ -2812,8 +2835,8 @@
           <div class="hs-sapxep">
             <label class="muted">Sắp xếp</label>
             <select id="hs-sort" onchange="doiSapXepHS(this.value)">
-              ${[["tu","Thứ tự tự sắp (kéo-thả)"],["quiet","Im ắng lâu nhất"],
-                 ["od","Nợ nhiều từ nhất"],["acc","Tỷ lệ đúng thấp nhất"],["name","Tên A → Z"]]
+              ${[["tu","Tự sắp (kéo-thả)"],["quiet","Im ắng lâu nhất"],
+                 ["od","Nợ nhiều từ nhất"],["acc","Tỷ lệ đúng thấp"],["name","Tên A → Z"]]
                 .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
@@ -2847,8 +2870,8 @@
             <div class="sx-dong">
               <span class="sx-stt">${i + 1}</span>
               <span class="sx-ten"><b>${esc(c.name)}</b></span>
-              <button class="btn-icon btn-sm" data-tip="Lên trên" ${i === 0 ? "disabled" : ""} onclick="doiChoLop(${i}, -1)">▲</button>
-              <button class="btn-icon btn-sm" data-tip="Xuống dưới" ${i === _tuLop.length - 1 ? "disabled" : ""} onclick="doiChoLop(${i}, 1)">▼</button>
+              <button class="btn-icon btn-sm" data-tip="Lên trên" aria-label="Lên trên" ${i === 0 ? "disabled" : ""} onclick="doiChoLop(${i}, -1)">▲</button>
+              <button class="btn-icon btn-sm" data-tip="Xuống dưới" aria-label="Xuống dưới" ${i === _tuLop.length - 1 ? "disabled" : ""} onclick="doiChoLop(${i}, 1)">▼</button>
             </div>`).join("") || `<p class="muted">Chưa có lớp nào.</p>`}
         </div>
         <div class="panel-muc" style="margin-top:var(--s-4)">
@@ -3163,7 +3186,9 @@
 
     // ============ HỌC SINH (thao tác — hiển thị nằm trong thẻ lớp) ============
     async function addStudent() {
-      const username = document.getElementById("st-username").value.trim();
+      // Luôn chữ thường: em tự đăng ký cũng bị ép thường, và trang đăng nhập đổi tên gõ vào
+      // sang thường rồi so khớp tuyệt đối. Thầy lưu "Trang01" thì em gõ trang01 bị báo sai tên.
+      const username = document.getElementById("st-username").value.trim().toLowerCase();
       const display_name = document.getElementById("st-name").value.trim();
       const pass = document.getElementById("st-pass").value;
       if (!username || !display_name || !pass) return toast("Nhập đủ tên đăng nhập, tên hiển thị, mật khẩu", true);
@@ -3254,7 +3279,10 @@
       loadClasses();
     }
     async function showClassHistory(id) {
-      const { data } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
+      const { data, error } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
+      if (error) return modal(`<h3>${icon("history")} Lịch sử chuyển lớp</h3>
+        <p class="muted">Chưa tải được — mạng đang chập chờn: ${esc(error.message)}</p>
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       const nm = cid => classes.find(c => c.id === cid)?.name || "(chưa xếp)";
       modal(`<h3>${icon("history")} Lịch sử chuyển lớp</h3>${(data || []).map(h =>
         `<p>${new Date(h.changed_at).toLocaleDateString("vi-VN")}: ${esc(nm(h.old_class_id))} → <b>${esc(nm(h.new_class_id))}</b></p>`).join("") || "<p class='muted'>Chưa có lần chuyển lớp nào</p>"}
@@ -3781,12 +3809,6 @@
       if (!opts.length) return toast("Chọn ít nhất 1 lớp/học sinh", true);
       const deadline = document.getElementById("ba-deadline").value || null;
       const setIds = [...selectedSets];
-      // ⚠️ Kiểm lỗi. Bỏ qua chỗ này là bộ vẫn CÔNG KHAI trong khi PG tưởng đã
-      // chuyển sang chế độ giao riêng — cả trường nhìn thấy bài của một lớp.
-      for (const lo of chiaLo(setIds)) {
-        const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
-        if (eP) return toast("Chưa chuyển được bộ sang chế độ giao riêng: " + eP.message, true);
-      }
       const rows = [];
       setIds.forEach(sid => opts.forEach(o => {
         const [t, id] = o.split(":");
@@ -3811,6 +3833,13 @@
         const { error } = await sb.from("vocab_set_assignments").insert(fresh);
         if (error) return toast("Lỗi khi gán: " + error.message, true);
         ok = fresh.length;
+      }
+      // ⚠️ Giới hạn bộ SAU KHI đã giao xong (như qaAdd). Bản cũ tắt công khai TRƯỚC:
+      // rớt mạng ở bước giao là bộ đã ẩn với cả trường mà chưa lớp nào được giao —
+      // mọi em mất bộ đó. Kiểm lỗi: bỏ qua là bộ vẫn công khai mà PG tưởng đã giao riêng.
+      for (const lo of chiaLo(setIds)) {
+        const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
+        if (eP) { loadSets(); return toast(`Đã gán ${ok} lượt, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: ` + eP.message, true); }
       }
       closeModal();
       toast(`Đã gán ${ok} lượt${dup ? ` (${dup} lượt đã tồn tại, bỏ qua)` : ""}`);
@@ -3989,14 +4018,29 @@
       // Ghi hash kèm id để Back quay lại danh sách bộ, và để copy link gửi được.
       showTab("setdetail", { noHash: true });
       setHash("sets/" + id);
-      const [{ data: s }, cls, sts, gr] = await Promise.all([
-        sb.from("vocab_sets").select("*").eq("id", id).single(),
-        // ⚠️ STRICT. Ba biến này là NGUỒN mà cả trang đọc theo — rỗng là danh
-        // sách "giao cho lớp nào" trống trơn, PG không giao được cho ai.
-        fetchAllStrict(() => sb.from("classes").select("*").order("name").order("id")),
-        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
-        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
-      ]);
+      // ⚠️ ĐỌC HỤT THÌ BÁO + CHO THỬ LẠI, KHÔNG ĐỂ LỖI BAY RA NGOÀI. Bản cũ lấy
+      // `{ data: s }` mà không đọc `error`: mạng chớp là màn hình dừng ở tiêu đề
+      // "Bộ từ", "Danh sách từ (0)" — PG tưởng bộ mất hết từ và đi nhập lại.
+      let s, cls, sts, gr;
+      try {
+        const r = await Promise.all([
+          sb.from("vocab_sets").select("*").eq("id", id).single(),
+          // ⚠️ STRICT. Ba biến này là NGUỒN mà cả trang đọc theo — rỗng là danh
+          // sách "giao cho lớp nào" trống trơn, PG không giao được cho ai.
+          fetchAllStrict(() => sb.from("classes").select("*").order("name").order("id")),
+          fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
+          fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
+        ]);
+        if (r[0].error || !r[0].data) throw new Error(r[0].error?.message || "không thấy bộ này");
+        [{ data: s }, cls, sts, gr] = r;
+      } catch (e) {
+        console.warn("openSetDetail:", e?.message || e);
+        bangCanhBao("chi-tiet-bo",
+          "Chưa tải được bộ từ này — đừng sửa gì lúc này, dữ liệu trên màn hình chưa đủ. ("
+          + (e?.message || e) + ")", () => openSetDetail(id));
+        return;
+      }
+      xoaCanhBao("chi-tiet-bo");
       classes = cls || []; students = sts || []; groups = gr || [];
       const oTen = document.getElementById("sd-title");
       oTen.textContent = s.title;
@@ -4617,8 +4661,8 @@
         <div class="card" style="margin-top:12px;background:var(--bg2)">
           <b>Xem trước:</b> <span class="badge green">${map.size} từ hợp lệ</span>
           ${tongCau ? `<span class="badge blue">${tongCau} câu luyện tập</span>` : ""}
-          ${hong ? `<span class="badge red">${hong} câu không tìm ra chỗ trống — bọc từ trong **...**</span>` : ""}
-          ${cauLac ? `<span class="badge red">${cauLac} dòng &gt; đứng trước mọi từ, sẽ bỏ qua</span>` : ""}
+          ${hong ? `<span class="badge red dai">${hong} câu không tìm ra chỗ trống — bọc từ trong **...**</span>` : ""}
+          ${cauLac ? `<span class="badge red dai">${cauLac} dòng &gt; đứng trước mọi từ, sẽ bỏ qua</span>` : ""}
           ${bad ? `<span class="badge red">${bad} dòng thiếu cột, sẽ bỏ qua</span>` : ""}
           ${skippedHeader ? `<span class="badge">đã bỏ dòng tiêu đề</span>` : ""}
           <div class="tablewrap" style="margin-top:10px"><table>
@@ -5289,11 +5333,22 @@
 
     let bankSets = [];
     async function loadBank() {
-      const [se, sts, gr] = await Promise.all([
-        fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
-        fetchAllStrict(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
-        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
-      ]);
+      // ⚠️ Đọc hụt thì báo + Thử lại và GIỮ danh sách cũ (V2 rà soát 21/11): bản cũ
+      // để lỗi bay ra ngoài, Kho câu hỏi trống trơn mà không một lời.
+      let se, sts, gr;
+      try {
+        [se, sts, gr] = await Promise.all([
+          fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
+          fetchAllStrict(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
+          fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
+        ]);
+      } catch (e) {
+        console.warn("loadBank:", e?.message || e);
+        bangCanhBao("kho-cau-hoi", "Chưa tải được danh sách bộ/học sinh cho Kho câu hỏi. ("
+          + (e?.message || e) + ")", () => loadBank());
+        return;
+      }
+      xoaCanhBao("kho-cau-hoi");
       bankSets = se || [];
       document.getElementById("bk-group").innerHTML = `<option value="">Tất cả nhóm</option>` +
         (gr || []).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("") +
@@ -5360,7 +5415,7 @@
           <button class="btn-sm btn-ghost" onclick="bankBulkActive(false)">${icon("pause")} Tắt</button>
           <button class="btn-sm btn-ghost" onclick="bankBulkActive(true)">${icon("play")} Bật</button>
           <button class="btn-sm btn-red" onclick="bankBulkDelete()">${icon("trash")} Xóa đã chọn</button>
-          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" onclick="bankSelectAll(false);document.getElementById('bkq-all').checked=false">✕</button>
+          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" onclick="bankSelectAll(false);document.getElementById('bkq-all').checked=false">✕</button>
         </div>` : "";
       container.innerHTML = toolbar + bankWords.map(w => {
         const qs = (w.questions || []).filter(q => q.is_active);
@@ -6971,8 +7026,11 @@
       // ---- (A) TỪ EM ĐANG HỌC MÀ YẾU ----
       // Đây mới là thứ đáng ưu tiên: em đã gặp từ này rồi nhưng chưa nhớ nổi.
       // Giao lại (đẩy về hạn hôm nay) hiệu quả hơn nhiều so với chồng thêm từ mới.
-      const cfg = await loadConfig();
-      const [srsEm, attEm] = await Promise.all([
+      const thuLai = () => moPanelGiaoTu();
+      let cfg, srsEm, attEm;
+      try {
+      cfg = await loadConfig();
+      [srsEm, attEm] = await Promise.all([
         // ⚠️ STRICT. Panel này để PG GIAO THÊM TỪ. Đọc hụt là từ em đang học dở
         // không hiện ra "đã có", PG giao lại và em phải học lại từ đầu.
         fetchAllStrict(() => sb.from("srs_states")
@@ -6982,6 +7040,7 @@
           .select("word_id,result,is_first_of_day,answered_at")
           .eq("student_id", s.id).order("answered_at", { ascending: false }).order("id"))
       ]);
+      } catch (e) { return panelDocHut(`➕ Giao thêm từ · ${esc(s.display_name)}`, e, thuLai); }
       const fodEm = {};
       (attEm || []).forEach(a => {
         if (a.is_first_of_day) (fodEm[a.word_id] = fodEm[a.word_id] || []).push(a.result === "correct");
@@ -7001,10 +7060,13 @@
       let tuMoi = [];
       if (dsBo.length) {
         const ids = dsBo.map(x => x.id);
-        const tu = await docTheoLo(ids, lo => sb.from("vocab_words")
-          .select("id,term,set_id,word_senses(definition,sort_order)")
-          .in("set_id", lo).order("term").order("id"),
-          "Không tải được danh sách từ để giao");
+        let tu;
+        try {
+          tu = await docTheoLo(ids, lo => sb.from("vocab_words")
+            .select("id,term,set_id,word_senses(definition,sort_order)")
+            .in("set_id", lo).order("term").order("id"),
+            "Không tải được danh sách từ để giao");
+        } catch (e) { return panelDocHut(`➕ Giao thêm từ · ${esc(s.display_name)}`, e, thuLai); }
         tuMoi = tu.map(w => ({ ...w, _yeu: false, _pct: null }));
       }
 
@@ -7823,7 +7885,12 @@
       const d = document.getElementById("sch-date").value;
       if (!d) return toast("Chọn ngày", true);
       const n = selected.size;
-      const states = await ensureStates([...selected]);
+      // Hứng lỗi như bulkAction: ensureStates NÉM khi rớt mạng — để lỗi bay ra ngoài là
+      // PG bấm Lưu mà không thấy gì, tưởng đã hẹn.
+      let states;
+      try { states = await ensureStates([...selected]); }
+      catch (e) { return toast(e?.message || String(e), true); }
+      if (states.length < n) return toast(`Chỉ chuẩn bị được ${states.length}/${n} từ — thử lại nhé`, true);
       const zero = states.filter(s => (s.stage || 0) < 1), rest = states.filter(s => (s.stage || 0) >= 1);
       // ⚠️ Kiểm .error TRƯỚC KHI đổi trạng thái trong máy và báo thành công. Bỏ qua
       // là: kho chối, nhưng máy vẫn tô "đã hẹn bậc 1" và PG đọc thấy đã xong — mấy
@@ -7884,10 +7951,19 @@
     //   • kho câu hỏi của nó ra sao? (→ nút sang Kho câu hỏi)
     //   • CÒN EM NÀO cũng đang yếu từ này? (→ bấm sang thẳng em đó)
     // ============================================================
+    // Panel trượt đọc hụt: thay "Đang tải..." bằng lời báo + Thử lại. Không có thì
+    // panel quay mãi và PG không biết là mạng hỏng hay từ này chẳng em nào học.
+    function panelDocHut(tieuDe, e, thuLai) {
+      moPanel(tieuDe, `<p class="muted">Chưa tải được — mạng đang chập chờn: ${esc(e?.message || String(e))}</p>
+        <button id="btn-thu-lai-panel">↻ Thử lại</button>`);
+      document.getElementById("btn-thu-lai-panel").onclick = thuLai;
+    }
     async function moPanelTu(wordId) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
       const today = todayStr();
-      const [{ data: w }, srs, atts] = await Promise.all([
+      let w, eW, srs, atts;
+      try {
+      [{ data: w, error: eW }, srs, atts] = await Promise.all([
         sb.from("vocab_words")
           .select("id,term,phonetic,set_id,vocab_sets(id,title),word_senses(definition,part_of_speech,sort_order),questions(id,is_active)")
           .eq("id", wordId).single(),
@@ -7896,6 +7972,9 @@
         fetchAllStrict(() => sb.from("srs_states").select(cotSrs("student_id")).eq("word_id", wordId).order("id")),
         fetchAllStrict(() => sb.from("question_attempts").select("student_id,result,is_first_of_day").eq("word_id", wordId).order("id"))
       ]);
+      // PGRST116 = không có dòng nào (từ đã xoá) — lỗi khác là mạng, đừng nói "không còn tồn tại"
+      if (eW && eW.code !== "PGRST116") throw new Error(eW.message);
+      } catch (e) { return panelDocHut("Chi tiết từ", e, () => moPanelTu(wordId)); }
       if (!w) { moPanel("Không tìm thấy", `<p class="muted">Từ này không còn tồn tại.</p>`); return; }
 
       // gom số liệu theo từng học sinh để biết ai đang yếu
@@ -8006,10 +8085,14 @@
     // Mục đích chẩn đoán: nếu phần lớn cùng sai thì lỗi nằm ở CÂU HỎI.
     async function moPanelCauHoi(qid, wordId) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
-      const [{ data: q }, atts] = await Promise.all([
-        sb.from("questions").select("id,content,exercise_kind,word_id,vocab_words(term)").eq("id", qid).single(),
-        fetchAllStrict(() => sb.from("question_attempts").select("id,student_id,result,answered_at").eq("question_id", qid).order("id"))
-      ]);
+      let q, eQ, atts;
+      try {
+        [{ data: q, error: eQ }, atts] = await Promise.all([
+          sb.from("questions").select("id,content,exercise_kind,word_id,vocab_words(term)").eq("id", qid).single(),
+          fetchAllStrict(() => sb.from("question_attempts").select("id,student_id,result,answered_at").eq("question_id", qid).order("id"))
+        ]);
+        if (eQ && eQ.code !== "PGRST116") throw new Error(eQ.message);
+      } catch (e) { return panelDocHut("Ai đang sai câu này", e, () => moPanelCauHoi(qid, wordId)); }
       if (!q) { moPanel("Không tìm thấy", `<p class="muted">Câu hỏi này không còn tồn tại.</p>`); return; }
 
       const theoEm = {};
@@ -8097,9 +8180,13 @@
     }
 
     async function showHistory(wordId, term) {
-      const { data } = await sb.from("question_attempts").select("*")
+      const { data, error } = await sb.from("question_attempts").select("*")
         .eq("student_id", cur.student.id).eq("word_id", wordId)
         .order("answered_at", { ascending: false }).limit(80);
+      // Đọc hụt mà vẽ "Em chưa làm câu nào" là nói dối — PG tưởng em chưa từng gặp từ này.
+      if (error) return modal(`<h3>${icon("history")} Lịch sử: ${esc(term)}</h3>
+        <p class="muted">Chưa tải được — mạng đang chập chờn: ${esc(error.message)}</p>
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       const KV = { cloze_mc: "Điền từ (TN)", cloze_type: "Điền từ (tự gõ)", synonym_mc: "Điền từ (câu cũ)", meaning_mc: "TN nghĩa",
                    synonym_pick_mc: "TN đồng nghĩa", matching_meaning: "Nối nghĩa", matching_synonym: "Nối đồng nghĩa" };
       modal(`<h3>${icon("history")} Lịch sử: ${esc(term)}</h3>
@@ -8328,7 +8415,16 @@
     // ============ CÀI ĐẶT: THAM SỐ SRS ============
     async function loadSrsConfig() {
       V3_CONFIG = null; // đọc mới từ DB
-      const cfg = await loadConfig();
+      // ⚠️ Đọc hụt thì báo, đừng để các ô trống trơn trông như "chưa cài gì": PG bấm
+      // Lưu là ghi đè tham số thật bằng ô trống (V2 rà soát 21/11).
+      let cfg;
+      try { cfg = await loadConfig(); }
+      catch (e) {
+        bangCanhBao("cai-dat", "Chưa tải được tham số hiện tại — đừng bấm Lưu lúc này. ("
+          + (e?.message || e) + ")", () => loadSrsConfig());
+        return;
+      }
+      xoaCanhBao("cai-dat");
       document.getElementById("cfg-intervals").value = (cfg.srs_intervals || []).join(",");
       document.getElementById("cfg-rounds").value = cfg.max_rounds_per_day;
       document.getElementById("cfg-mastery").value = cfg.mastery_min_correct_days;
@@ -8343,19 +8439,42 @@
     async function saveSrsConfig() {
       const ivs = document.getElementById("cfg-intervals").value.split(",").map(x => parseInt(x.trim())).filter(n => n > 0);
       if (ivs.length !== 5) return toast("Khoảng ôn phải gồm đúng 5 số, cách nhau dấu phẩy (vd 1,3,7,14,30)", true);
-      const cfg = await loadConfig();
+      let cfg;
+      try { cfg = await loadConfig(); }
+      catch (e) { return toast("Chưa đọc được cấu hình hiện tại nên không dám ghi đè: " + (e?.message || e), true); }
+      // ⚠️ KHÔNG DÙNG `|| mặc định` / `?? mặc định`. `parseInt(...) || 60` biến số 0
+      // PG gõ thành 60 (ô cho phép min=0 mà không đặt được 0), còn `parseInt("") ?? 2`
+      // ra NaN (NaN không phải null) rồi lưu thành rỗng — cảnh báo "sắp hết câu" tắt
+      // lặng lẽ. Ô trống/không phải số thì BÁO NGAY DƯỚI Ô chứ không tự đoán.
+      document.querySelectorAll("#cfg-fields .cfg-loi").forEach(o => o.remove());
+      document.querySelectorAll("#cfg-fields [aria-invalid]").forEach(o => o.removeAttribute("aria-invalid"));
+      const loiO = (id, msg) => {
+        const o = document.getElementById(id), p = document.createElement("p");
+        p.className = "cfg-loi"; p.setAttribute("role", "alert"); p.textContent = msg;
+        o.after(p); o.setAttribute("aria-invalid", "true"); o.focus();
+      };
+      const so = (id, doc = parseInt) => doc(document.getElementById(id).value);
+      const v = { rounds: so("cfg-rounds"), mastery: so("cfg-mastery"), lapsefactor: so("cfg-lapsefactor", parseFloat),
+        lapseth: so("cfg-lapseth"), reuse: so("cfg-reuse"), stagew: so("cfg-stagew"), accw: so("cfg-accw"),
+        lowq: so("cfg-lowq"), fcbonus: so("cfg-fcbonus") };
+      for (const [k, id] of [["rounds","cfg-rounds"],["mastery","cfg-mastery"],["lapsefactor","cfg-lapsefactor"],
+          ["lapseth","cfg-lapseth"],["reuse","cfg-reuse"],["stagew","cfg-stagew"],["accw","cfg-accw"],
+          ["lowq","cfg-lowq"],["fcbonus","cfg-fcbonus"]])
+        if (!Number.isFinite(v[k]) || v[k] < 0) return loiO(id, "Nhập một số (0 trở lên), đừng để trống.");
+      // Hai trọng số là hai nửa của 100%. Cộng khác 100 thì mức nhớ tối đa không tới
+      // 100% — vd 30 + 30 = 60 → không em nào lên được "Nhớ tốt" (75%).
+      if (v.stagew + v.accw !== 100)
+        return loiO("cfg-accw", `Hai trọng số phải cộng đúng 100 (đang là ${v.stagew} + ${v.accw} = ${v.stagew + v.accw}).`);
       const entries = {
         srs_intervals: ivs,
-        max_rounds_per_day: parseInt(document.getElementById("cfg-rounds").value) || 3,
-        mastery_min_correct_days: parseInt(document.getElementById("cfg-mastery").value) || 4,
-        lapse_interval_factor: parseFloat(document.getElementById("cfg-lapsefactor").value) || 0.7,
-        lapse_threshold: parseInt(document.getElementById("cfg-lapseth").value) || 2,
-        reuse_correct_after_days: parseInt(document.getElementById("cfg-reuse").value) || 7,
-        memory_formula: { ...cfg.memory_formula,
-          stage_weight: parseInt(document.getElementById("cfg-stagew").value) || 60,
-          accuracy_weight: parseInt(document.getElementById("cfg-accw").value) || 40 },
-        low_question_warning: parseInt(document.getElementById("cfg-lowq").value) ?? 2,
-        flashcard_first_bonus: parseInt(document.getElementById("cfg-fcbonus").value) ?? 5
+        max_rounds_per_day: v.rounds,
+        mastery_min_correct_days: v.mastery,
+        lapse_interval_factor: v.lapsefactor,
+        lapse_threshold: v.lapseth,
+        reuse_correct_after_days: v.reuse,
+        memory_formula: { ...cfg.memory_formula, stage_weight: v.stagew, accuracy_weight: v.accw },
+        low_question_warning: v.lowq,
+        flashcard_first_bonus: v.fcbonus
       };
       // ⚠️ KIỂM TRA GIÁ TRỊ TRƯỚC KHI GHI. Khoảng ôn phải tăng dần và dương; ghi
       // nhầm một dãy như 3,1,7 là mọi từ bậc 2 bị hẹn GẦN hơn bậc 1 — lịch ôn của

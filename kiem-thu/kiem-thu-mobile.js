@@ -1773,6 +1773,39 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         !kq.loi.length && kq.dem.chu >= 36 && kq.dem.vien >= 12,
         kq.loi.slice(0, 6).join(" · ") + (kq.dem.chu < 36 || kq.dem.vien < 12 ? ` · mới đo ${kq.dem.chu} chữ / ${kq.dem.vien} viền` : ""));
 
+    // RÀ SOÁT 2 · T1/T2 (21/11): chữ ĐỎ dùng thẳng var(--red) (nút Xóa, ✕ bỏ gán, .ctx-danger), chữ
+    // .muted và số trên tab đang chọn của panel Giao thêm từ — đo trên MỌI bậc nền (trang, thẻ,
+    // nút phụ, rãnh, lớp nổi), cả sáng lẫn tối. Spec màu đã duyệt đòi chữ ≥ 4.5:1.
+    const kqT = await p.evaluate(() => {
+      const so = s => { const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        const n = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+))?\s*\)$/);
+        return n ? [n[1] * 255, n[2] * 255, n[3] * 255, n[4] === undefined ? 1 : +n[4]] : null; };
+      const tren = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3]));
+      const nen = el => { const ch = []; for (let e = el; e; e = e.parentElement) { const c = so(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) ch.push(c); }
+        let b = [255, 255, 255]; for (let i = ch.length - 1; i >= 0; i--) b = tren(ch[i], b); return b; };
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const goc = document.createElement("div"); goc.style.cssText = "position:fixed;left:0;top:0;width:340px;z-index:9;background:var(--bg)";
+      goc.innerHTML = ["--bg", "--card", "--card2", "--bg2", "--noi"].map(v =>
+        `<div style="background:var(${v})" data-nen="${v}"><a style="color:var(--red)">Xóa</a> <span class="muted">mờ</span></div>`).join("")
+        + '<button class="gt-tab active"><span class="badge">12</span></button>';
+      document.body.appendChild(goc);
+      const loi = []; let dem = 0;
+      for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        goc.querySelectorAll("a, .muted, .gt-tab .badge").forEach(el => {
+          const f = so(getComputedStyle(el).color), b = nen(el); if (!f) return loi.push("không đọc được màu");
+          const t = ti(tren(f, b), b); dem++;
+          if (t < 4.5) loi.push(`${che} ${el.tagName === "A" ? "chữ đỏ" : el.className} trên ${el.closest("[data-nen]")?.dataset.nen || "tab chọn"} ${t.toFixed(2)}:1`);
+        });
+      }
+      document.documentElement.classList.remove("light"); goc.remove();
+      return { loi, dem };
+    });
+    ghi("rà soát 2 T1/T2: chữ đỏ, chữ mờ, số trên tab chọn ≥ 4.5:1 trên mọi bậc nền, sáng+tối",
+        !kqT.loi.length && kqT.dem === 22, kqT.loi.slice(0, 6).join(" · ") + (kqT.dem !== 22 ? ` · đo ${kqT.dem}/22` : ""));
+
     // vòng focus 3px thật, nhấn nút lún translate(2px,2px) thật, chỗ giữ icon tĩnh
     const kq2 = await p.evaluate(async () => {
       const loi = [];
@@ -1811,6 +1844,169 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     if (lun !== "matrix(1, 0, 0, 1, 2, 2)") kq2.loi.push("nhấn nút không 'lún' translate(2px,2px): " + lun);
     await pD.close(); await ctxD.close();
     ghi("pop đợt 2: vòng focus 3px có hiệu lực, nhấn nút lún translate(2px,2px), span[data-ic] giữ chỗ 1.15em", !kq2.loi.length, kq2.loi.join(" · "));
+  }
+
+  // ============================================================
+  // MÀU "MỖI KHU MỘT MÀU" (21/11/2026) — viền nền tối thấy được, chữ trên nền nhạt đọc được
+  // ============================================================
+  // Đo màu TÍNH TOÁN trong Chrome (không tin mắt: bản dựng thử từng bị nền tối tối đi ~16% mà nhìn không ra).
+  // Token chưa khai → nền trong suốt → bị bắt (đếm nền có alpha > 0).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    const kq = await p.evaluate(() => {
+      const st = document.createElement("style"); st.textContent = "*{transition:none!important;animation:none!important}";
+      document.head.appendChild(st);
+      const so = s => {
+        let m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        m = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+        if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        return null;
+      };
+      const tren = (fg, bg) => [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const nenTrang = () => so(getComputedStyle(document.body).backgroundColor);
+      const g = document.createElement("div"); g.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
+      g.innerHTML = '<div class="card" id="m-the">thẻ</div>'
+        + ["vang-nhat", "cam-nhat", "tim-nhat", "xanh-nhat"].map(k => `<div class="m-nen" style="background:var(--${k})"><b style="color:var(--text)">Chữ</b><span style="color:var(--muted)">phụ</span></div>`).join("")
+        + '<div class="m-nen" style="background:var(--tim);color:var(--on-tim)"><b style="color:var(--on-tim)">Chữ</b><span style="color:var(--on-tim)">phụ</span></div>';
+      document.body.appendChild(g);
+      const loi = [], dem = { chu: 0, vien: 0 };
+      for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        const bn = nenTrang();
+        if (che === "toi") {
+          const v = so(getComputedStyle(g.querySelector("#m-the")).borderTopColor);
+          if (!v) loi.push("không đọc được viền .card"); else {
+            const t = ti(tren(v, bn), bn); dem.vien++;
+            if (t < 2.5) loi.push(`tối viền .card trên nền trang ${t.toFixed(2)}:1 (<2.5)`);
+          }
+        }
+        g.querySelectorAll(".m-nen").forEach((n, i) => {
+          const b = so(getComputedStyle(n).backgroundColor);
+          if (!b || b[3] < 1) { loi.push(`${che} nền #${i}: token chưa khai`); return; }
+          n.querySelectorAll("b, span").forEach(c => {
+            const f = so(getComputedStyle(c).color); dem.chu++;
+            const t = ti(tren(f, b), b);
+            if (t < 4.5) loi.push(`${che} nền #${i} <${c.tagName.toLowerCase()}> ${t.toFixed(2)}:1`);
+          });
+        });
+      }
+      document.documentElement.classList.remove("light"); g.remove();
+      return { loi, dem };
+    });
+    ghi("màu khu: viền khối tối ≥ 2.5:1, chữ trên nền nhạt ≥ 4.5:1, sáng+tối",
+        !kq.loi.length && kq.dem.chu === 20 && kq.dem.vien === 1,
+        kq.loi.slice(0, 8).join(" · ") + ` · đo ${kq.dem.chu} chữ / ${kq.dem.vien} viền`);
+    await p.close(); await ctx.close();
+  }
+
+  // trang chủ thật: nút chính khác hẳn khối chứa nó (PG báo "Ôn tập hôm nay" bị chìm), ô ngày bỏ xanh lá
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    const kq = await p.evaluate(() => {
+      const st = document.createElement("style"); st.textContent = "*{transition:none!important;animation:none!important}";
+      document.head.appendChild(st);
+      const so = s => {
+        let m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        m = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+        if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        return null;
+      };
+      const tren = (fg, bg) => [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+      const nen = el => {
+        const ch = []; for (let e = el; e; e = e.parentElement) { const c = so(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) ch.push(c); }
+        let b = [255, 255, 255]; for (let i = ch.length - 1; i >= 0; i--) b = tren(ch[i], b); return b;
+      };
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const loi = [], dem = { khoi: 0, chu: 0, o: 0 };
+      const cta = document.querySelector("#khoi-hom-nay .cta-main"), khoi = document.querySelector("#khoi-hom-nay");
+      const o = document.createElement("div"); o.className = "bay-ngay"; o.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
+      o.innerHTML = '<div class="bay-ngay-o">' + ["hoc", "ranh"].map(k => `<div class="ngay" data-loai="${k}"><span>T2</span><i>x</i></div>`).join("") + "</div>";
+      document.body.appendChild(o);
+      const mint = document.createElement("div"); mint.style.background = "var(--mint)"; document.body.appendChild(mint);
+      if (!cta || !khoi) loi.push("không thấy #khoi-hom-nay .cta-main");
+      else for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        const coDone = cta.classList.contains("done"), coViec = cta.classList.contains("co-viec");
+        cta.classList.remove("done");   // phép đo 1 luôn ở trạng thái "còn việc", dù trang đang ở trạng thái nào
+        const bk = nen(khoi), bc = so(getComputedStyle(cta).backgroundColor), fc = so(getComputedStyle(cta).color);
+        const t1 = ti(bc, bk); dem.khoi++;
+        if (bc[3] < 1 || t1 < 3) loi.push(`${che} nút chính / khối hôm nay ${t1.toFixed(2)}:1 (<3)`);
+        const t2 = ti(fc, bc); dem.chu++;
+        if (t2 < 4.5) loi.push(`${che} chữ nút chính ${t2.toFixed(2)}:1`);
+        cta.classList.add("done"); cta.classList.remove("co-viec");
+        const t3 = ti(so(getComputedStyle(cta).color), bk); dem.chu++;
+        if (t3 < 4.5) loi.push(`${che} chữ 'xong hết' trên khối ${t3.toFixed(2)}:1`);
+        cta.classList.toggle("done", coDone); cta.classList.toggle("co-viec", coViec);
+        const hoc = getComputedStyle(o.querySelector('[data-loai="hoc"] i')).backgroundColor,
+              ranh = getComputedStyle(o.querySelector('[data-loai="ranh"] i')).backgroundColor,
+              mi = getComputedStyle(mint).backgroundColor; dem.o++;
+        if (hoc === mi) loi.push(`${che} ô 'có học' vẫn là xanh lá`);
+        if (ranh === mi) loi.push(`${che} ô 'ngày rảnh' vẫn là xanh lá`);
+        if (hoc === ranh) loi.push(`${che} ô 'có học' trùng ô 'ngày rảnh'`);
+      }
+      document.documentElement.classList.remove("light"); o.remove(); mint.remove();
+      return { loi, dem };
+    });
+    ghi("màu khu: trang chủ — nút chính khác hẳn khối (≥3:1), chữ ≥ 4.5, ô ngày không xanh lá, sáng+tối",
+        !kq.loi.length && kq.dem.khoi === 2 && kq.dem.chu === 4 && kq.dem.o === 2,
+        kq.loi.join(" · ") + ` · đo ${JSON.stringify(kq.dem)}`);
+    await p.close(); await ctx.close();
+  }
+
+  // tab đang chọn mang màu của khu (trang chủ vàng · ôn tập cam · tiến độ tím), điện thoại (thanh dưới) + máy tính (thanh trên)
+  {
+    const loi = [], dem = { tab: 0 };
+    for (const rong of [390, 1366]) {
+      const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+        r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      await p.addStyleTag({ content: "*{transition:none!important;animation:none!important}" });
+      for (const [id, tok] of [["nav-home", "--sun"], ["nav-review", "--amber"], ["nav-progress", "--tim"]]) {
+        await p.evaluate(i => document.getElementById(i).click(), id); await p.waitForTimeout(300);   // hộp hướng dẫn lần đầu chặn chuột thật
+        for (const che of ["toi", "sang"]) {
+          const r = await p.evaluate(([id, tok, che]) => {
+            document.documentElement.classList.toggle("light", che === "sang");
+            const so = s => { const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/); return m ? [+m[1], +m[2], +m[3]] : null; };
+            const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+            const a = document.getElementById(id), cs = getComputedStyle(a);
+            const t = document.createElement("div"); t.style.background = `var(${tok})`; document.body.appendChild(t);
+            const mong = getComputedStyle(t).backgroundColor; t.remove();
+            const b = so(cs.backgroundColor), f = so(cs.color);
+            const x = L(b), y = L(f);
+            return { act: a.classList.contains("active"), nen: cs.backgroundColor, mong, ti: (Math.max(x, y) + .05) / (Math.min(x, y) + .05) };
+          }, [id, tok, che]);
+          dem.tab++;
+          if (!r.act) loi.push(`${rong}px ${che} ${id}: bấm mà không thành 'active'`);
+          else if (r.nen !== r.mong) loi.push(`${rong}px ${che} ${id}: nền ${r.nen}, cần ${tok} = ${r.mong}`);
+          if (r.ti < 4.5) loi.push(`${rong}px ${che} ${id}: chữ ${r.ti.toFixed(2)}:1`);
+        }
+      }
+      await p.evaluate(() => document.documentElement.classList.remove("light"));
+      await p.close(); await ctx.close();
+    }
+    ghi("màu khu: tab đang chọn mang màu khu (trang chủ vàng · ôn tập cam · tiến độ tím), chữ ≥ 4.5, 390px + 1366px, sáng+tối",
+        !loi.length && dem.tab === 12, loi.slice(0, 6).join(" · ") + ` · đo ${dem.tab} tab`);
   }
 
   // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
@@ -1994,6 +2190,105 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     if (d.home !== "rgba(0, 0, 0, 0)") loi.push("'Trang chủ' vẫn tô như đang chọn: " + d.home);
     if (d.homeNgoai === "rgba(0, 0, 0, 0)") loi.push("ngoài phiên 'Trang chủ' mất tô (sửa quá tay)");
     ghi("pop đợt 2: phiên làm bài @1280px — ẩn logo + tài khoản, giữ tab nhưng không tô 'Trang chủ'", !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
+  // ============================================================
+  // ĐỢT RÀ SOÁT 2 — 21/11 (docs/ra-soat/2026-11-21-ra-soat-dot-2.md) — quản trị @360px
+  // ============================================================
+  // Kho giả CÓ DỮ LIỆU (bỏ qua bộ lọc — chỉ cần đủ dòng để vẽ), vì kho rỗng ở GIA
+  // không vẽ ra bảng học sinh / chip lớp nên không đo được.
+  {
+    const KHO = { classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
+      students: [{ id: "s1", display_name: "Nguyễn Thị Thuỳ Trang", username: "trang01", class_id: "c1", is_active: true, level: "5.5", sort_order: 0 },
+                 { id: "s2", display_name: "Trần Bảo Ngọc", username: "ngoc02", class_id: "c1", is_active: true, level: null, sort_order: 1 }] };
+    const GIA_CO = `window.supabase = { createClient: () => {
+      const KHO = ${JSON.stringify(KHO)};
+      const tu = t => { const q = {}; const self = () => q;
+        ["select","eq","neq","in","is","not","gte","lte","gt","lt","or","filter","match","contains","order","limit",
+         "range","insert","update","delete","upsert","single","maybeSingle"].forEach(m => q[m] = self);
+        q.then = r => Promise.resolve({ data: (KHO[t] || []).map(x => ({ ...x })), count: (KHO[t] || []).length, error: null }).then(r);
+        return q; };
+      return { from: tu, rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) };
+    } };`;
+    // chữ đang chọn trong <select> có lọt vừa phần ruột (trừ đệm + mũi tên) không
+    const DO_SELECT = `s => { const cs = getComputedStyle(s), cv = document.createElement("canvas").getContext("2d"); cv.font = cs.font;
+      const chu = cv.measureText(s.selectedOptions[0].textContent.trim()).width;
+      return { chu: Math.round(chu), ruot: Math.round(s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) }; }`;
+    for (const theme of ["light", "dark"]) {
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: theme });
+      await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
+      await ctx.addInitScript(`localStorage.setItem("vocab_theme", "${theme}")`);
+      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "admin.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      if (theme === "light") {
+        // ô Level của từng em trong bảng Lớp & HS: trước đây bị bóp còn 41px, "5.5" mất chữ
+        await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+        const lv = await p.evaluate(`[...document.querySelectorAll("#cls-cards td select")].map(${DO_SELECT})`);
+        const hong = lv.filter(x => x.chu > x.ruot + 1);
+        ghi("rà soát 2 B2: ô Level trong bảng học sinh @360px đọc được đủ chữ", lv.length > 0 && !hong.length,
+            !lv.length ? "không thấy ô Level nào (kho giả không vẽ bảng?)" : hong.map(x => `chữ ${x.chu}px > ruột ${x.ruot}px`).join(" · "));
+        // ô sắp xếp "Theo lớp" ở Tiến độ: bị nhãn "Ẩn lớp chưa hoạt động" bóp còn ~53px
+        await p.evaluate(() => showTab("progress")); await p.waitForTimeout(500);
+        const so = await p.evaluate(`(${DO_SELECT})(document.getElementById("pg-cls-sort"))`);
+        const ngang = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        ghi("rà soát 2 B3: ô sắp xếp 'Theo lớp' (Tiến độ) @360px không cắt chữ, không tràn", so.chu <= so.ruot + 1 && ngang <= 0,
+            `chữ ${so.chu}px · ruột ${so.ruot}px · tràn ngang ${ngang}px`);
+        // xem trước nhập hàng loạt: nhãn đỏ dài không được tràn khỏi thẻ
+        await p.evaluate(() => { showTab("setdetail", { noLoad: true });
+          document.getElementById("bulk-input").value = "zebra | noun | ngựa vằn\n> | câu không có chỗ trống nào cả\nhỏng";
+          previewBulkImport(); });
+        await p.waitForTimeout(200);
+        const bd = await p.evaluate(() => [...document.querySelectorAll(".badge")].filter(b => b.offsetParent)
+          .map(b => { const the = b.closest(".card") || document.body; return { t: b.textContent.trim().slice(0, 30), r: Math.round(b.getBoundingClientRect().right), max: Math.round(the.getBoundingClientRect().right) }; })
+          .filter(x => x.r > x.max + 1));
+        ghi("rà soát 2 B4: xem trước nhập hàng loạt @360px — nhãn dài xuống dòng, không tràn khỏi thẻ", !bd.length,
+            bd.map(x => `«${x.t}» r=${x.r} > ${x.max}`).join(" · "));
+      }
+      // số em trên chip lớp ĐANG CHỌN: chữ trắng trên nền gần trắng (1.34:1) — sót từ thời chip chọn tô đặc
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+      const cr = await p.evaluate(() => {
+        const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const rgba = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+        const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+        const tron = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
+        const chip = document.querySelector(".cls-chip.active") || document.querySelector(".cls-chip");
+        if (!chip) return null;
+        chip.classList.add("active");
+        const so = chip.querySelector(".cc-so"); if (!so) return null;
+        const lop = []; for (let a = so; a; a = a.parentElement) { const c = rgba(getComputedStyle(a).backgroundColor); if (c[3] > 0) lop.push(c); if (c[3] >= .99) break; }
+        let bg = [255, 255, 255]; for (let i = lop.length - 1; i >= 0; i--) bg = tron(lop[i], bg);
+        const fg = tron(rgba(getComputedStyle(so).color), bg), L1 = lum(fg), L2 = lum(bg);
+        return +((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05)).toFixed(2);
+      });
+      ghi(`rà soát 2 C1: số em trên chip lớp đang chọn đọc được (≥ 4.5:1) — nền ${theme === "light" ? "sáng" : "tối"}`, cr != null && cr >= 4.5,
+          cr == null ? "không thấy chip lớp" : "tương phản " + cr);
+      await p.close(); await ctx.close();
+    }
+  }
+  // Chú thích (data-tip) ĐANG ẨN không được làm trang cuộn ngang ở máy có chuột: nút sát mép phải
+  // có chú thích dài → Tiến độ của em @1366px từng tràn 18px. Lúc rê chuột vẫn phải hiện đủ rộng.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const d = await p.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", `<button id="tip-mep" style="position:absolute;right:4px;top:120px"
+        data-tip="Dựng lại trang chủ đúng như em đang thấy, gồm cả phần ôn hôm nay và các bộ được giao">↻</button>`);
+      return document.documentElement.scrollWidth - innerWidth;
+    });
+    await p.hover("#tip-mep"); await p.waitForTimeout(700);
+    const hien = await p.evaluate(() => { const cs = getComputedStyle(document.getElementById("tip-mep"), "::after");
+      return { w: parseFloat(cs.width), op: +cs.opacity }; });
+    const loi = [];
+    if (d > 0) loi.push(`chú thích đang ẩn làm trang tràn ngang ${d}px`);
+    if (!(hien.op > 0.9 && hien.w > 150)) loi.push(`rê chuột mà chú thích không hiện đủ rộng (rộng ${hien.w}px, mờ ${hien.op})`);
+    ghi("rà soát 2 B1: chú thích ẩn không làm trang cuộn ngang @1366px; rê chuột vẫn hiện đủ", !loi.length, loi.join(" · "));
     await p.close(); await ctx.close();
   }
 
