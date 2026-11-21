@@ -3310,6 +3310,14 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
   padding: var(--s-3);
 }
+/* Lưu hụt (rà soát 21/11): khung VÀNG NHẠT, không phải san hô — em không làm sai gì,
+   chỉ là mạng chưa gửi được. Nút "Lưu lại" đen là thứ duy nhất cần bấm. */
+.phan-hoi.luu {
+  background: var(--vang-nhat); color: var(--text);
+  border: 3px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: var(--sticker-2);
+  padding: var(--s-3);
+}
+.phan-hoi.luu #btn-luu-lai { width: 100%; min-height: 52px; margin: var(--s-3) 0 0; border-radius: calc(var(--r-lg) - var(--s-3)); }
 .ph-tieu-de {
   margin: 0 0 var(--s-2); padding: 2px var(--s-1) 0;
   font-family: var(--font-tieu-de); font-weight: 800; font-size: 1.35rem; line-height: 1.1;

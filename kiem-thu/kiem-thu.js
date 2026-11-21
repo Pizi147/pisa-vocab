@@ -18107,6 +18107,9 @@ HARD.unref && HARD.unref();
         if (!nut) loi.push("lưu hụt mà không có nút 'Lưu lại'");
         if (d.querySelector("#btn-skip:not(.hidden)")) loi.push("lưu hụt lại hiện 'Bỏ qua' — bấm là ghi SAI cho câu đúng");
         if ([...d.querySelectorAll(".choice")].some(b => !b.disabled)) loi.push("mở khoá phương án — đáp án đã lộ");
+        // khung lưu hụt KHÔNG được mặc áo "sai" (san hô) — em tưởng mình trả lời sai
+        const khung = nut?.closest(".phan-hoi");
+        if (khung && (!khung.classList.contains("luu") || khung.classList.contains("sai"))) loi.push("khung 'Chưa lưu được' dùng kiểu 'sai' thay vì 'luu'");
         LOI_GHI.question_attempts = cu;              // mạng về
         if (nut) { nut.click(); await cho(80); }
         const ghi = dem("sess-pop", truoc);
