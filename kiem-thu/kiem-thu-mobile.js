@@ -1813,6 +1813,68 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     ghi("pop đợt 2: vòng focus 3px có hiệu lực, nhấn nút lún translate(2px,2px), span[data-ic] giữ chỗ 1.15em", !kq2.loi.length, kq2.loi.join(" · "));
   }
 
+  // ============================================================
+  // MÀU "MỖI KHU MỘT MÀU" (21/11/2026) — viền nền tối thấy được, chữ trên nền nhạt đọc được
+  // ============================================================
+  // Đo màu TÍNH TOÁN trong Chrome (không tin mắt: bản dựng thử từng bị nền tối tối đi ~16% mà nhìn không ra).
+  // Token chưa khai → nền trong suốt → bị bắt (đếm nền có alpha > 0).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    const kq = await p.evaluate(() => {
+      const st = document.createElement("style"); st.textContent = "*{transition:none!important;animation:none!important}";
+      document.head.appendChild(st);
+      const so = s => {
+        let m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        m = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+        if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        return null;
+      };
+      const tren = (fg, bg) => [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const nenTrang = () => so(getComputedStyle(document.body).backgroundColor);
+      const g = document.createElement("div"); g.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
+      g.innerHTML = '<div class="card" id="m-the">thẻ</div>'
+        + ["vang-nhat", "cam-nhat", "tim-nhat", "xanh-nhat"].map(k => `<div class="m-nen" style="background:var(--${k})"><b style="color:var(--text)">Chữ</b><span style="color:var(--muted)">phụ</span></div>`).join("")
+        + '<div class="m-nen" style="background:var(--tim);color:var(--on-tim)"><b style="color:var(--on-tim)">Chữ</b><span style="color:var(--on-tim)">phụ</span></div>';
+      document.body.appendChild(g);
+      const loi = [], dem = { chu: 0, vien: 0 };
+      for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        const bn = nenTrang();
+        if (che === "toi") {
+          const v = so(getComputedStyle(g.querySelector("#m-the")).borderTopColor);
+          if (!v) loi.push("không đọc được viền .card"); else {
+            const t = ti(tren(v, bn), bn); dem.vien++;
+            if (t < 2.5) loi.push(`tối viền .card trên nền trang ${t.toFixed(2)}:1 (<2.5)`);
+          }
+        }
+        g.querySelectorAll(".m-nen").forEach((n, i) => {
+          const b = so(getComputedStyle(n).backgroundColor);
+          if (!b || b[3] < 1) { loi.push(`${che} nền #${i}: token chưa khai`); return; }
+          n.querySelectorAll("b, span").forEach(c => {
+            const f = so(getComputedStyle(c).color); dem.chu++;
+            const t = ti(tren(f, b), b);
+            if (t < 4.5) loi.push(`${che} nền #${i} <${c.tagName.toLowerCase()}> ${t.toFixed(2)}:1`);
+          });
+        });
+      }
+      document.documentElement.classList.remove("light"); g.remove();
+      return { loi, dem };
+    });
+    ghi("màu khu: viền khối tối ≥ 2.5:1, chữ trên nền nhạt ≥ 4.5:1, sáng+tối",
+        !kq.loi.length && kq.dem.chu === 20 && kq.dem.vien === 1,
+        kq.loi.slice(0, 8).join(" · ") + ` · đo ${kq.dem.chu} chữ / ${kq.dem.vien} viền`);
+    await p.close(); await ctx.close();
+  }
+
   // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
   for (const [trang, ten] of [["dang-nhap.html", "đăng nhập học sinh"], ["admin-login.html", "đăng nhập quản trị"]]) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });

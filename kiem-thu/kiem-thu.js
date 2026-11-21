@@ -16896,7 +16896,7 @@ HARD.unref && HARD.unref();
   const popGt = (k, ten) => ((k.match(new RegExp(ten + "\\s*:\\s*([^;]+);")) || [])[1] || "").trim().toUpperCase();
   check("pop: token sáng/tối đúng giá trị spec", () => {
     const toi = popKhoi(":root"), sang = popKhoi("html.light");
-    const can = [[toi,"--bg","#2A2631"],[toi,"--ink","#131017"],[toi,"--card","#353040"],[toi,"--text","#F4EDE0"],
+    const can = [[toi,"--bg","#2A2631"],[toi,"--ink","#0A080D"],[toi,"--card","#34303D"],[toi,"--text","#F4EDE0"],
                  [sang,"--bg","#FFF6E5"],[sang,"--ink","#17130B"],[sang,"--card","#FFFFFF"]];
     const sai = can.filter(([k,t,v]) => popGt(k,t) !== v).map(([,t,v]) => t + "≠" + v);
     return sai.length ? sai.join(", ") : true;
