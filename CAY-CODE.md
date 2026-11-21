@@ -114,6 +114,8 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 
 **Ôn tập · Tiến độ · hộp thoại (Pop sticker 11/2026, phase 5):** trang Ôn tập (`showReviewHub`) vẽ ba `.rh-box` — có việc = khối màu đặc `.od2/.od1/.today` (san hô/cam/vàng, chữ mực, 4 ô `.rv-stat` thẳng trên nền khối, nút chính `.rh-nut.btn-ink`, hai nút phụ `.rh-nut2`), trống = `.rh-box.trong` (nền rãnh, không bóng, không nút); biểu tượng mục lấy `ICON_MUC_ON` (đầu script). Danh sách ôn (`openReviewList` / `renderReviewList`): đầu `#rl-head` là CÙNG khối màu của mục, dòng từ cùng khuôn chi tiết bộ (ô bậc `.w-bac`, `.nut-doc`) — CSS dòng từ áp cho `:is(#set-words, #review-list-body)`. Tiến độ: `#pg-tiles` ba sticker `.tile.mint/.sun/.coral`; chip `#pg-chips .chip` viên thuốc (đang chọn `.on` = xanh); ô tìm `#pg-search` trong nhãn `.chip-tim` (kính lúp SVG). Hộp thoại (`.modal`, `confirmBox` → `.modal.dlg`): nền `--noi`, viền 3px, hàng nút `.dlg-actions` (nút chính `.btn-sun`); < 768px là tấm trượt bám đáy rộng hết màn. Toast `#toast`: viên thuốc mực chữ vàng. Băng `bangCanhBao` (common.js): khối vàng, `.cb-btn.btn-ink` Thử lại, `.cb-x` biểu tượng — vẫn THAY chứ không chồng theo `data-cb`.
 
+**Rớt mạng · F5 · tab giữa bài (rà soát 21/11/2026):** lưu hụt một câu → `hienLuuLai(e, thửLại)` hiện nút `#btn-luu-lai` gửi lại ĐÚNG kết quả cũ (`luuChonRoiBao` / `luuTypedRoiBao`; nối từ gọi lại `finishMatching`) — KHÔNG BAO GIỜ hiện lại "Bỏ qua". Màn nào có "Đang tải..." bọc bằng `taiMan` (băng cảnh báo + Thử lại): `showReviewHub` → `_showReviewHubThat`, `openModePicker` → `_openModePickerThat`, `openFlashcardPicker` → `_openFlashcardPickerThat`, `openFlashcard` → `_openFlashcardThat`. F5 mở lại đúng màn: `moManLucVao` đọc `history.state` qua bảng `MO` (dùng chung với Back) — thêm màn mở lại được thì thêm vào `MO`. Đang làm bài/flashcard mà bấm tab trên cùng → `quaLoiThoat` (đi qua lối thoát như ✕). Nối từ: `.match-item` là `<button>` có `aria-pressed`. Chế độ flashcard trống: `theCuaCheDo` (engine3.js).
+
 Chỗ hay phải sửa:
 - **thứ tự việc em phải làm** → `THỨ TỰ ƯU TIÊN VIỆC CỦA EM`
 - **em xin bỏ một từ** → `EM XIN CHO NGHỈ MỘT TỪ`
@@ -235,6 +237,8 @@ nửa chừng**. Toàn bộ nhánh này đã được làm cho "ghi tới đâu 
 | Danh sách bộ từ | `tab-sets` | tạo bộ, xếp vào thư mục, nhân bản |
 | Chi tiết một bộ | `tab-setdetail` | thêm từ, sửa từ, nhập hàng loạt |
 | Kho câu hỏi | `tab-bank` | dán câu, gắn nghĩa, soát câu tồi |
+
+Đọc hụt ở Chi tiết bộ / Kho câu hỏi / Cài đặt → băng `bangCanhBao` id `chi-tiet-bo` / `kho-cau-hoi` / `cai-dat` + Thử lại (rà soát 21/11). Đổi tên bộ: nút `#sd-sua-ten` hoặc bấm đúp `#sd-title` → `suaTaiCho`. Cài đặt SRS (`saveSrsConfig`): ô trống/không phải số báo ngay dưới ô (`.cfg-loi`), không tự điền mặc định; hai trọng số phải cộng đúng 100. Tên đăng nhập LUÔN chữ thường (`addStudent`, trang đăng nhập, đăng ký).
 
 **Nhập hàng loạt (dán từ Excel):**
 

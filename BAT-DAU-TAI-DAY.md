@@ -2961,6 +2961,24 @@ một chuỗi lỗi vì việc này.
 
 ---
 
+### 6a-rà-soát. ĐỢT RÀ SOÁT + SỬA TOÀN WEB 21/11/2026
+
+Báo cáo gốc: `docs/ra-soat/2026-11-21-ra-soat-toan-web.md` (3 nặng · 9 vừa · 5 nhẹ). Đã sửa hết
+trừ **N3 bảo mật** (PG gác lại — xem §9b). Luật rút ra, đừng làm ngược:
+- **Lưu hụt một câu = nút "Lưu lại", KHÔNG BAO GIỜ là "Bỏ qua".** Bỏ qua = sai (§6a-3bis), nên ép
+  em bấm Bỏ qua là ghi sai câu em làm đúng. Gửi lại an toàn nhờ `idem_key` (§6a-3nonies). Không mở
+  khoá phương án — đáp án đã lộ.
+- **Màn nào có "Đang tải..." thì phải có đường lui** (`taiMan`: băng cảnh báo + Thử lại), như
+  `showHome` / `showMyProgress` / `openSet`. Bên quản trị cũng vậy: đọc hụt thì băng + "đừng sửa gì
+  lúc này", vì màn trống làm PG tưởng mất dữ liệu rồi nhập lại.
+- **F5 mở lại đúng màn** qua bảng `MO` (`moManLucVao`). Bài làm/flashcard thì về Trang chủ.
+- **Đang làm bài, tab trên cùng đi qua lối thoát** (`quaLoiThoat`) — máy tính vẫn giữ hàng tab.
+- **Tên đăng nhập luôn chữ thường.** Kho thật (21/11) không có tài khoản chữ hoa nên không cần đổi dữ liệu.
+- **Cài đặt SRS:** không còn `|| mặc định` — số 0 hợp lệ, ô trống là lỗi; hai trọng số cộng = 100.
+
+Màu cũng đổi cùng đợt: **mỗi khu một màu** — `docs/superpowers/specs/2026-11-21-mau-moi-khu-mot-mau-design.md`.
+
+---
 ## 9. Việc còn có thể làm tiếp
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
