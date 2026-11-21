@@ -3601,3 +3601,11 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
   .bk-nut > button { flex: 1 1 auto; }
   .bk-nut > button:first-child { flex-basis: 100%; }
 }
+
+/* Cài đặt quản trị: lỗi hiện NGAY DƯỚI ô nhập (role=alert), cùng kiểu .dn-loi. Nằm hàng 3 của
+   lưới con; phần giải thích (nếu đang bung) tụt xuống hàng 4 để không đè lên lỗi. */
+.cfg-loi {
+  grid-row: 3; margin: 4px 0 0; padding: 4px 8px; font-size: .85rem; font-weight: 600; line-height: 1.4;
+  background: var(--no-bg); color: var(--no-fg); border-radius: var(--r-sm);
+}
+.cfg-loi ~ .cfg-help { grid-row: 4; }

@@ -170,10 +170,10 @@
         <div id="pg-quick-result"></div>
         <div class="section-title"><h2>Theo lớp</h2><span class="line"></span>
           <select id="pg-cls-sort" class="nho-loc" onchange="renderProgressClasses()" style="max-width:220px;margin:0">
-            <option value="order">Thứ tự đã sắp xếp</option>
-            <option value="overdue">Nhiều từ quá hạn nhất</option>
-            <option value="quiet">Nhiều em im ắng nhất</option>
-            <option value="acc">Tỷ lệ đúng thấp nhất</option>
+            <option value="order">Đã sắp xếp</option>
+            <option value="overdue">Quá hạn nhiều</option>
+            <option value="quiet">Em im ắng nhiều</option>
+            <option value="acc">Tỷ lệ đúng thấp</option>
           </select>
           <label class="muted" style="display:flex;align-items:center;gap:6px;font-size:.84rem;white-space:nowrap">
             <input type="checkbox" id="pg-hide-empty" class="nho-loc" onchange="renderProgressClasses()"> Ẩn lớp chưa hoạt động</label>
@@ -372,6 +372,9 @@
       <div class="dieu-huong-ke" id="sd-nav"></div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px">
         <h1 id="sd-title" class="sua-tai-cho" data-tip="Bấm đúp để đổi tên bộ" style="margin:0" ondblclick="suaTaiCho(this)">Bộ từ</h1>
+        <!-- Bấm đúp không tới được bằng bàn phím, trên điện thoại hay bị hiểu là phóng to → thêm nút có nhãn -->
+        <button id="sd-sua-ten" type="button" class="btn-ghost btn-sm" aria-label="Đổi tên bộ" style="margin:0"
+                onclick="suaTaiCho(document.getElementById('sd-title'))"><span data-ic="pencil"></span> Đổi tên</button>
         <!-- Ý12: nhảy sang bộ khác ngay tại đây -->
         <select id="sd-doi-bo" onchange="if(this.value)openSetDetail(this.value)"
                 data-tip="Chuyển nhanh sang bộ khác" style="max-width:230px;margin:0"></select>
@@ -531,7 +534,7 @@
             <input id="cfg-lowq" type="number" min="0" max="10">
             <div class="cfg-help">Khi một học sinh chỉ còn ≤ N câu chưa từng trả lời đúng cho một từ, hệ thống đẩy thông báo <b>"sắp hết câu"</b> lên chuông thông báo để bạn kịp bổ sung kho câu.</div></div>
 
-          <div class="cfg-item"><label>% cộng 1 lần khi đánh giá flashcard (5)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>% cộng 1 lần khi lật thẻ flashcard lần đầu (5)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-fcbonus" type="number" min="0" max="20">
             <div class="cfg-help">Học sinh tự đánh giá trên flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần đánh giá đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
@@ -2812,8 +2815,8 @@
           <div class="hs-sapxep">
             <label class="muted">Sắp xếp</label>
             <select id="hs-sort" onchange="doiSapXepHS(this.value)">
-              ${[["tu","Thứ tự tự sắp (kéo-thả)"],["quiet","Im ắng lâu nhất"],
-                 ["od","Nợ nhiều từ nhất"],["acc","Tỷ lệ đúng thấp nhất"],["name","Tên A → Z"]]
+              ${[["tu","Tự sắp (kéo-thả)"],["quiet","Im ắng lâu nhất"],
+                 ["od","Nợ nhiều từ nhất"],["acc","Tỷ lệ đúng thấp"],["name","Tên A → Z"]]
                 .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
@@ -3163,7 +3166,9 @@
 
     // ============ HỌC SINH (thao tác — hiển thị nằm trong thẻ lớp) ============
     async function addStudent() {
-      const username = document.getElementById("st-username").value.trim();
+      // Luôn chữ thường: em tự đăng ký cũng bị ép thường, và trang đăng nhập đổi tên gõ vào
+      // sang thường rồi so khớp tuyệt đối. Thầy lưu "Trang01" thì em gõ trang01 bị báo sai tên.
+      const username = document.getElementById("st-username").value.trim().toLowerCase();
       const display_name = document.getElementById("st-name").value.trim();
       const pass = document.getElementById("st-pass").value;
       if (!username || !display_name || !pass) return toast("Nhập đủ tên đăng nhập, tên hiển thị, mật khẩu", true);
@@ -3989,14 +3994,29 @@
       // Ghi hash kèm id để Back quay lại danh sách bộ, và để copy link gửi được.
       showTab("setdetail", { noHash: true });
       setHash("sets/" + id);
-      const [{ data: s }, cls, sts, gr] = await Promise.all([
-        sb.from("vocab_sets").select("*").eq("id", id).single(),
-        // ⚠️ STRICT. Ba biến này là NGUỒN mà cả trang đọc theo — rỗng là danh
-        // sách "giao cho lớp nào" trống trơn, PG không giao được cho ai.
-        fetchAllStrict(() => sb.from("classes").select("*").order("name").order("id")),
-        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
-        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
-      ]);
+      // ⚠️ ĐỌC HỤT THÌ BÁO + CHO THỬ LẠI, KHÔNG ĐỂ LỖI BAY RA NGOÀI. Bản cũ lấy
+      // `{ data: s }` mà không đọc `error`: mạng chớp là màn hình dừng ở tiêu đề
+      // "Bộ từ", "Danh sách từ (0)" — PG tưởng bộ mất hết từ và đi nhập lại.
+      let s, cls, sts, gr;
+      try {
+        const r = await Promise.all([
+          sb.from("vocab_sets").select("*").eq("id", id).single(),
+          // ⚠️ STRICT. Ba biến này là NGUỒN mà cả trang đọc theo — rỗng là danh
+          // sách "giao cho lớp nào" trống trơn, PG không giao được cho ai.
+          fetchAllStrict(() => sb.from("classes").select("*").order("name").order("id")),
+          fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
+          fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
+        ]);
+        if (r[0].error || !r[0].data) throw new Error(r[0].error?.message || "không thấy bộ này");
+        [{ data: s }, cls, sts, gr] = r;
+      } catch (e) {
+        console.warn("openSetDetail:", e?.message || e);
+        bangCanhBao("chi-tiet-bo",
+          "Chưa tải được bộ từ này — đừng sửa gì lúc này, dữ liệu trên màn hình chưa đủ. ("
+          + (e?.message || e) + ")", () => openSetDetail(id));
+        return;
+      }
+      xoaCanhBao("chi-tiet-bo");
       classes = cls || []; students = sts || []; groups = gr || [];
       const oTen = document.getElementById("sd-title");
       oTen.textContent = s.title;
@@ -5289,11 +5309,22 @@
 
     let bankSets = [];
     async function loadBank() {
-      const [se, sts, gr] = await Promise.all([
-        fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
-        fetchAllStrict(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
-        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
-      ]);
+      // ⚠️ Đọc hụt thì báo + Thử lại và GIỮ danh sách cũ (V2 rà soát 21/11): bản cũ
+      // để lỗi bay ra ngoài, Kho câu hỏi trống trơn mà không một lời.
+      let se, sts, gr;
+      try {
+        [se, sts, gr] = await Promise.all([
+          fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
+          fetchAllStrict(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
+          fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
+        ]);
+      } catch (e) {
+        console.warn("loadBank:", e?.message || e);
+        bangCanhBao("kho-cau-hoi", "Chưa tải được danh sách bộ/học sinh cho Kho câu hỏi. ("
+          + (e?.message || e) + ")", () => loadBank());
+        return;
+      }
+      xoaCanhBao("kho-cau-hoi");
       bankSets = se || [];
       document.getElementById("bk-group").innerHTML = `<option value="">Tất cả nhóm</option>` +
         (gr || []).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("") +
@@ -8328,7 +8359,16 @@
     // ============ CÀI ĐẶT: THAM SỐ SRS ============
     async function loadSrsConfig() {
       V3_CONFIG = null; // đọc mới từ DB
-      const cfg = await loadConfig();
+      // ⚠️ Đọc hụt thì báo, đừng để các ô trống trơn trông như "chưa cài gì": PG bấm
+      // Lưu là ghi đè tham số thật bằng ô trống (V2 rà soát 21/11).
+      let cfg;
+      try { cfg = await loadConfig(); }
+      catch (e) {
+        bangCanhBao("cai-dat", "Chưa tải được tham số hiện tại — đừng bấm Lưu lúc này. ("
+          + (e?.message || e) + ")", () => loadSrsConfig());
+        return;
+      }
+      xoaCanhBao("cai-dat");
       document.getElementById("cfg-intervals").value = (cfg.srs_intervals || []).join(",");
       document.getElementById("cfg-rounds").value = cfg.max_rounds_per_day;
       document.getElementById("cfg-mastery").value = cfg.mastery_min_correct_days;
@@ -8343,19 +8383,42 @@
     async function saveSrsConfig() {
       const ivs = document.getElementById("cfg-intervals").value.split(",").map(x => parseInt(x.trim())).filter(n => n > 0);
       if (ivs.length !== 5) return toast("Khoảng ôn phải gồm đúng 5 số, cách nhau dấu phẩy (vd 1,3,7,14,30)", true);
-      const cfg = await loadConfig();
+      let cfg;
+      try { cfg = await loadConfig(); }
+      catch (e) { return toast("Chưa đọc được cấu hình hiện tại nên không dám ghi đè: " + (e?.message || e), true); }
+      // ⚠️ KHÔNG DÙNG `|| mặc định` / `?? mặc định`. `parseInt(...) || 60` biến số 0
+      // PG gõ thành 60 (ô cho phép min=0 mà không đặt được 0), còn `parseInt("") ?? 2`
+      // ra NaN (NaN không phải null) rồi lưu thành rỗng — cảnh báo "sắp hết câu" tắt
+      // lặng lẽ. Ô trống/không phải số thì BÁO NGAY DƯỚI Ô chứ không tự đoán.
+      document.querySelectorAll("#cfg-fields .cfg-loi").forEach(o => o.remove());
+      document.querySelectorAll("#cfg-fields [aria-invalid]").forEach(o => o.removeAttribute("aria-invalid"));
+      const loiO = (id, msg) => {
+        const o = document.getElementById(id), p = document.createElement("p");
+        p.className = "cfg-loi"; p.setAttribute("role", "alert"); p.textContent = msg;
+        o.after(p); o.setAttribute("aria-invalid", "true"); o.focus();
+      };
+      const so = (id, doc = parseInt) => doc(document.getElementById(id).value);
+      const v = { rounds: so("cfg-rounds"), mastery: so("cfg-mastery"), lapsefactor: so("cfg-lapsefactor", parseFloat),
+        lapseth: so("cfg-lapseth"), reuse: so("cfg-reuse"), stagew: so("cfg-stagew"), accw: so("cfg-accw"),
+        lowq: so("cfg-lowq"), fcbonus: so("cfg-fcbonus") };
+      for (const [k, id] of [["rounds","cfg-rounds"],["mastery","cfg-mastery"],["lapsefactor","cfg-lapsefactor"],
+          ["lapseth","cfg-lapseth"],["reuse","cfg-reuse"],["stagew","cfg-stagew"],["accw","cfg-accw"],
+          ["lowq","cfg-lowq"],["fcbonus","cfg-fcbonus"]])
+        if (!Number.isFinite(v[k]) || v[k] < 0) return loiO(id, "Nhập một số (0 trở lên), đừng để trống.");
+      // Hai trọng số là hai nửa của 100%. Cộng khác 100 thì mức nhớ tối đa không tới
+      // 100% — vd 30 + 30 = 60 → không em nào lên được "Nhớ tốt" (75%).
+      if (v.stagew + v.accw !== 100)
+        return loiO("cfg-accw", `Hai trọng số phải cộng đúng 100 (đang là ${v.stagew} + ${v.accw} = ${v.stagew + v.accw}).`);
       const entries = {
         srs_intervals: ivs,
-        max_rounds_per_day: parseInt(document.getElementById("cfg-rounds").value) || 3,
-        mastery_min_correct_days: parseInt(document.getElementById("cfg-mastery").value) || 4,
-        lapse_interval_factor: parseFloat(document.getElementById("cfg-lapsefactor").value) || 0.7,
-        lapse_threshold: parseInt(document.getElementById("cfg-lapseth").value) || 2,
-        reuse_correct_after_days: parseInt(document.getElementById("cfg-reuse").value) || 7,
-        memory_formula: { ...cfg.memory_formula,
-          stage_weight: parseInt(document.getElementById("cfg-stagew").value) || 60,
-          accuracy_weight: parseInt(document.getElementById("cfg-accw").value) || 40 },
-        low_question_warning: parseInt(document.getElementById("cfg-lowq").value) ?? 2,
-        flashcard_first_bonus: parseInt(document.getElementById("cfg-fcbonus").value) ?? 5
+        max_rounds_per_day: v.rounds,
+        mastery_min_correct_days: v.mastery,
+        lapse_interval_factor: v.lapsefactor,
+        lapse_threshold: v.lapseth,
+        reuse_correct_after_days: v.reuse,
+        memory_formula: { ...cfg.memory_formula, stage_weight: v.stagew, accuracy_weight: v.accw },
+        low_question_warning: v.lowq,
+        flashcard_first_bonus: v.fcbonus
       };
       // ⚠️ KIỂM TRA GIÁ TRỊ TRƯỚC KHI GHI. Khoảng ôn phải tăng dần và dương; ghi
       // nhầm một dãy như 3,1,7 là mọi từ bậc 2 bị hẹn GẦN hơn bậc 1 — lịch ôn của
