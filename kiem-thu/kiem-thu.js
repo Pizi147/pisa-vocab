@@ -15266,7 +15266,7 @@ HARD.unref && HARD.unref();
   check("vào thẳng tab Ôn tập vẫn tính đúng 'đã đụng hôm nay'", () => {
     // _todayWordIds chỉ được gán trong showHome(); nếu showReviewHub không tự
     // nạp thì ô này luôn ra 0 dù em đã làm bài.
-    const m = S.src.match(/async function showReviewHub[\s\S]*?const bk = curBuckets;/);
+    const m = S.src.match(/async function _showReviewHubThat[\s\S]*?const bk = curBuckets;/);
     if (!m) return "không đọc được showReviewHub";
     if (!/getStudentActivity/.test(m[0])) return "không tự nạp hoạt động → 'đã đụng hôm nay' luôn 0";
     return /_homeAct\?\.todayWordIds/.test(m[0])
@@ -18026,6 +18026,121 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : true;
     });
   }
+
+  // V1: mạng hỏng → các màn có "Đang tải..." phải báo lỗi + Thử lại, không đứng im
+  await check("rà soát 21/11 V1: mạng hỏng → Ôn tập / Chọn dạng / Flashcard báo lỗi + Thử lại, không 'Đang tải...' mãi", async () => {
+    const cu = { ...LOI_DOC }, loi = [];
+    S.errs.length = 0;
+    try {
+      Object.keys(DB).forEach(t => LOI_DOC[t] = { message: "Failed to fetch" });
+      const thu = [
+        // ⚠️ vài phép thử cũ thay hẳn reviewBucketStatus/loadDueBuckets bằng hàm giả KHÔNG đọc kho
+        // (nên LOI_DOC không chạm tới) — tự cho layBuckets hỏng, rồi trả lại như cũ
+        ["Ôn tập", `(async function(){ const g = layBuckets; layBuckets = () => Promise.reject(new TypeError("Failed to fetch"));
+                     try { await showReviewHub(); } finally { layBuckets = g; } })()`, "rh-khoi"],
+        ["Chọn dạng bài", "openModePicker()", "mode-buttons"],
+        ["Chọn Flashcard", "openFlashcardPicker()", "fc-mode-buttons"],
+        ["nút nhanh Bài tập", "quickExercise(curSetId)", "mode-buttons"],
+        ["nút nhanh Flashcard", "quickFlashcard(curSetId)", "fc-mode-buttons"],
+        ["chế độ flashcard", "moTheGhiNho('meaning')", null]
+      ];
+      for (const [ten, goi, o] of thu) {
+        S.win.eval(`_qCache.clear(); curBuckets = null; curSetId = curSetId || "bo-v1"; mySets = mySets.length ? mySets : [{ id: "bo-v1", title: "Bộ V1" }];
+                    document.querySelectorAll("#bang-canh-bao [data-cb]").forEach(x => x.remove());`);
+        let nem = null;
+        try { await S.win.eval(goi); } catch (e) { nem = e.message; }
+        await wait(20);
+        const d = S.win.document;
+        if (nem) loi.push(ten + ": lỗi bay ra ngoài (" + nem + ")");
+        if (!d.querySelector("#bang-canh-bao .cb-item .cb-btn")) loi.push(ten + ": không băng cảnh báo + Thử lại");
+        if (o && /Đang tải/.test(d.getElementById(o).textContent)) loi.push(ten + ": vẫn 'Đang tải...'");
+      }
+      if (S.errs.length) loi.push("lỗi JS: " + S.errs[0].slice(0, 120));
+    } finally {
+      Object.keys(LOI_DOC).forEach(k => delete LOI_DOC[k]); Object.assign(LOI_DOC, cu);
+      S.win.eval(`_qCache.clear(); curBuckets = null; document.querySelectorAll("#bang-canh-bao [data-cb]").forEach(x => x.remove()); switchView("home")`);
+      S.errs.length = 0;
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // V3: F5 mở lại đúng màn trong history.state, trừ bài làm / flashcard
+  await check("rà soát 21/11 V3: F5 mở lại đúng màn đang đứng (bộ, Tiến độ, Ôn tập); bài làm / bộ lạ thì về Trang chủ", async () => {
+    const loi = [];
+    const boId = S.win.eval(`(mySets[0] || {}).id`);
+    if (!boId) return "kho giả không có bộ nào để thử";
+    const thu = [
+      [{ v: "progress" }, "progress"],
+      [{ v: "review-hub" }, "review-hub"],
+      [{ v: "set", set: boId }, "set"],
+      [{ v: "modes", set: boId }, "modes"],
+      [{ v: "session", set: boId }, "home"],
+      [{ v: "flashcard", set: boId }, "home"],
+      [{ v: "set", set: "bo-khong-con-giao" }, "home"],
+      [null, "home"]
+    ];
+    for (const [st, mong] of thu) {
+      S.win.eval(`switchView("home"); history.replaceState(${JSON.stringify(st)}, "")`);
+      await S.win.eval(`moManLucVao()`);
+      await wait(30);
+      const v = S.win.eval("curView");
+      if (v !== mong) loi.push(JSON.stringify(st) + " → " + v + ", đáng lẽ " + mong);
+    }
+    S.win.eval(`switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // V4: Nối từ bấm được bằng bàn phím, trình đọc màn hình biết ô nào đang chọn
+  check("rà soát 21/11 V4: ô Nối từ là <button>, có aria-pressed, ô đã nối thì khoá", () => {
+    const loi = [];
+    S.win.eval(`(function(){
+      switchView("session");
+      const item = { kind:"matching_meaning", group:[
+        { word_id:"kw1", sense_id:"ks1", term:"adapt", right:"thích nghi" },
+        { word_id:"kw2", sense_id:"ks2", term:"deplete", right:"cạn kiệt" }] };
+      curSession = { id:null, question_order:[item, item], current_index:0, mode:"matching_meaning", kind:"exercise", round_no:1 };
+      renderQuestion();
+    })()`);
+    const d = S.win.document, o = [...d.querySelectorAll(".match-item")];
+    if (o.length !== 4) return "không vẽ được 4 ô";
+    if (o.some(x => x.tagName !== "BUTTON" || x.type !== "button")) loi.push("ô không phải <button type=button> — Tab không tới");
+    if (o.some(x => x.getAttribute("aria-pressed") !== "false")) loi.push("ô thiếu aria-pressed=false lúc đầu");
+    const t = d.querySelector("#m-left .match-item[data-id='ks1']"), p = d.querySelector("#m-right .match-item[data-id='ks1']");
+    t.click();
+    if (t.getAttribute("aria-pressed") !== "true") loi.push("ô đang chọn không báo aria-pressed=true");
+    t.click();
+    if (t.getAttribute("aria-pressed") !== "false") loi.push("bỏ chọn mà aria-pressed vẫn true");
+    t.click(); p.click();
+    if (!t.disabled || !p.disabled) loi.push("cặp đã nối vẫn bấm được bằng phím");
+    if (t.getAttribute("aria-pressed") !== "false") loi.push("ô đã nối vẫn aria-pressed=true");
+    S.win.eval(`switchView("home")`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // V5: đổi mật khẩu khi mạng hỏng phải nói ra, không đứng im
+  await check("rà soát 21/11 V5: đổi mật khẩu lúc mạng hỏng → báo lỗi, không nổ JS", async () => {
+    const cu = LOI_DOC.students;
+    S.errs.length = 0;
+    try {
+      LOI_DOC.students = { message: "Failed to fetch" };
+      const r = await S.win.eval(`(async function(){
+        const goc = toast; let chu = null;
+        toast = (m, e) => { chu = (e ? "ERR:" : "") + m; };
+        openChangePw();
+        document.getElementById("cp-old").value = "1234";
+        document.getElementById("cp-new").value = "5678";
+        document.getElementById("cp-new2").value = "5678";
+        let nem = null;
+        try { await doChangePw(); } catch (e) { nem = e.message; }
+        toast = goc; closeModal();
+        return JSON.stringify({ chu, nem });
+      })()`);
+      const o = JSON.parse(r);
+      if (o.nem) return "nổ JS: " + o.nem + " — em bấm mà không thấy gì";
+      if (!o.chu || !/^ERR:/.test(o.chu)) return "không báo lỗi gì cho em";
+      return true;
+    } finally { LOI_DOC.students = cu; if (cu === undefined) delete LOI_DOC.students; S.errs.length = 0; }
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

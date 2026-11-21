@@ -295,7 +295,10 @@
       if (!oldP || !n1) return toast("Nhập đủ các ô nhé", true);
       if (n1.length < 4) return toast("Mật khẩu mới cần ít nhất 4 ký tự", true);
       if (n1 !== n2) return toast("Hai ô mật khẩu mới chưa khớp", true);
-      const { data } = await sb.from("students").select("password_hash").eq("id", student.id).single();
+      // ⚠️ ĐỌC hỏng cũng phải bắt (chép changeAdminPw): rớt mạng là data null, hàm nổ
+      // ở data.password_hash và em bấm mà không thấy gì.
+      const { data, error: eDoc } = await sb.from("students").select("password_hash").eq("id", student.id).single();
+      if (eDoc || !data) return toast("Chưa đọc được mật khẩu hiện tại: " + (eDoc?.message || "không có dữ liệu"), true);
       if (data.password_hash !== await sha256(oldP)) return toast("Mật khẩu hiện tại không đúng", true);
       // ⚠️ PHẢI kiểm tra lỗi. Không kiểm thì mất mạng vẫn báo "đã đổi", em đóng
       // máy rồi lần sau đăng nhập bằng mật khẩu mới → không vào được.
@@ -365,12 +368,14 @@
       // mục của bài làm / flashcard (không vào lại được bằng Back), hoặc trùng đúng màn
       // đang đứng (thoát bài bằng ✕ ghi thêm một mục y hệt) → lùi tiếp một bước
       if (s.v === "session" || s.v === "flashcard" || cungMan(s, curView)) return history.back();
-      const MO = { home: showHome, set: () => openSet(s.set), modes: openModePicker, fcmodes: openFlashcardPicker,
-                   "review-hub": showReviewHub, "review-list": () => openReviewList(s.muc), progress: showMyProgress };
       _dangLui = true;
-      try { if (s.set) curSetId = s.set; (MO[s.v] || showHome)(); }   // mọi hàm mở màn gọi switchView NGAY (trước await)
+      try { if (s.set) curSetId = s.set; (MO[s.v] || showHome)(s); }   // mọi hàm mở màn gọi switchView NGAY (trước await)
       finally { _dangLui = false; }
     });
+    // Bảng mở lại một màn từ history.state — dùng cho Back VÀ cho F5 (moManLucVao).
+    // Không có session/flashcard: bài làm phải vào lại qua đúng nút (khoá moMotLan, lượt dở).
+    const MO = { home: showHome, set: s => openSet(s.set), modes: openModePicker, fcmodes: openFlashcardPicker,
+                 "review-hub": showReviewHub, "review-list": s => openReviewList(s.muc), progress: showMyProgress };
     // breadcrumb: luôn cho biết đang ở đâu
     function setCrumb(name) {
       const el = document.getElementById("crumb");
@@ -1039,7 +1044,24 @@
     // ⚠️ Dùng lại đúng công thức của trang chủ (conLai / tbNho / yeuN) để hai
     // trang không bao giờ hiện hai con số đá nhau.
     // ============================================================
-    async function showReviewHub() {
+    // ============================================================
+    // LƯỚI AN TOÀN CHO CÁC MÀN "ĐANG TẢI..." (rà soát 21/11, V1)
+    // ============================================================
+    // Mọi lượt đọc ra quyết định đều NÉM LỖI khi hụt (chủ ý — engine3.js). Màn nào
+    // không hứng thì lỗi bay mất, em nhìn "Đang tải..." mãi, không biết bấm gì.
+    // Chép đúng mẫu của showHome: băng cảnh báo + Thử lại. elId = chỗ đang ghi
+    // "Đang tải..." (null nếu màn chưa kịp mở, vd bấm một chế độ flashcard).
+    async function taiMan(khoa, elId, viec, thuLai) {
+      try { await viec(); xoaCanhBao(khoa); }
+      catch (e) {
+        console.warn(khoa + ":", e?.message || e);
+        const el = elId && document.getElementById(elId);
+        if (el) el.innerHTML = `<p class="muted">Chưa tải được — bấm Thử lại ở băng phía trên.</p>`;
+        bangCanhBao(khoa, "Chưa tải được dữ liệu — mạng ổn hơn thì bấm Thử lại.", thuLai);
+      }
+    }
+    function showReviewHub() { return taiMan("tai-on-tap", "rh-khoi", _showReviewHubThat, showReviewHub); }
+    async function _showReviewHubThat() {
       switchView("review-hub");
       document.getElementById("rh-khoi").innerHTML = `<p class="muted">Đang tải...</p>`;
       document.getElementById("rh-tong").innerHTML = "";
@@ -2184,7 +2206,8 @@
     }
 
     // ---------------- CHỌN DẠNG BÀI (tiến độ riêng từng dạng) ----------------
-    async function openModePicker() {
+    function openModePicker() { return taiMan("tai-dang-bai", "mode-buttons", _openModePickerThat, openModePicker); }
+    async function _openModePickerThat() {
       switchView("modes");
       document.getElementById("mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
       const cfg = await loadConfig();
@@ -2242,8 +2265,9 @@
       toast("Đã hủy lượt làm dở");
       openModePicker();
     }
-    async function quickExercise(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student); openModePicker(); }
-    async function quickFlashcard(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student); openFlashcardPicker(); }
+    // mySets chỉ để hiện tên bộ ở đường dẫn — đọc hụt thì vẫn mở màn, màn tự báo lỗi + Thử lại
+    async function quickExercise(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student).catch(() => mySets); return openModePicker(); }
+    async function quickFlashcard(setId) { curSetId = setId; mySets = mySets.length ? mySets : await getVisibleSets(student).catch(() => mySets); return openFlashcardPicker(); }
 
     // ============================================================
     // NÚT MANG DỮ LIỆU — gắn MỘT LẦN cho cả trang
@@ -2612,7 +2636,8 @@
     // ---------------- FLASHCARD ----------------
     let fc = null; // {session|null, order:[word_id], words:{id:word}, index, marks, flipped, readonly, mode, backTo, label}
 
-    async function openFlashcardPicker() {
+    function openFlashcardPicker() { return taiMan("tai-chon-the", "fc-mode-buttons", _openFlashcardPickerThat, openFlashcardPicker); }
+    async function _openFlashcardPickerThat() {
       switchView("fcmodes");
       document.getElementById("fc-mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
       const statuses = await getFlashcardStatuses(student.id, curSetId);
@@ -2630,7 +2655,8 @@
         }).join("") + `</div>`;
     }
 
-    async function openFlashcard(mode) {
+    function openFlashcard(mode) { return taiMan("tai-the", null, () => _openFlashcardThat(mode), () => moTheGhiNho(mode)); }
+    async function _openFlashcardThat(mode) {
       const res = await startFlashcardSession(student.id, curSetId, mode);
       if (res.empty) return toast(mode === "synonym" ? "Bộ này chưa có từ đồng nghĩa" : "Bộ này chưa có dữ liệu cho chế độ này", true);
       const bundle = await loadSetBundle(student.id, curSetId);
@@ -3536,29 +3562,35 @@
       const right = shuffle(item.group.map((p, i) => ({ id: pk(p, i), text: p.right })));
       let sel = null, matched = 0;
       const mistakes = {}; // khoá nghĩa -> có nối sai lần nào không
+      // <button> (rà soát 21/11, V4): <div onclick> thì Tab không tới, trình đọc màn
+      // hình không biết bấm được. aria-pressed nói ô nào đang chọn (không chỉ bằng màu).
+      const o = x => `<button type="button" class="match-item" data-id="${x.id}" aria-pressed="false">${esc(x.text)}</button>`;
+      const chon = (el, co) => { el.classList.toggle("selected", co); el.setAttribute("aria-pressed", co); };
       document.getElementById("session-area").innerHTML = `
         <p class="de-phu noi-huong">${item.kind === "matching_synonym" ? "Nối từ với TỪ ĐỒNG NGHĨA đúng" : "Nối từ với NGHĨA đúng"}</p>
         <div class="match-grid">
-          <div id="m-left">${left.map(x => `<div class="match-item" data-id="${x.id}">${esc(x.text)}</div>`).join("")}</div>
-          <div id="m-right">${right.map(x => `<div class="match-item" data-id="${x.id}">${esc(x.text)}</div>`).join("")}</div>
+          <div id="m-left">${left.map(o).join("")}</div>
+          <div id="m-right">${right.map(o).join("")}</div>
         </div>`;
       const itemsEls = document.querySelectorAll(".match-item");
       itemsEls.forEach(el => el.onclick = () => {
         const side = el.parentElement.id;
-        if (sel && sel.el === el) { el.classList.remove("selected"); sel = null; return; }
+        if (sel && sel.el === el) { chon(el, false); sel = null; return; }
         if (!sel || sel.side === side) {
-          itemsEls.forEach(x => { if (x.parentElement.id === side) x.classList.remove("selected"); });
-          el.classList.add("selected"); sel = { el, side, id: el.dataset.id }; return;
+          itemsEls.forEach(x => { if (x.parentElement.id === side) chon(x, false); });
+          chon(el, true); sel = { el, side, id: el.dataset.id }; return;
         }
         if (sel.id === el.dataset.id) {
           sel.el.classList.add("matched"); el.classList.add("matched");
-          sel.el.classList.remove("selected"); matched++; sel = null;
+          // đã nối thì khoá — pointer-events:none chỉ chặn chuột, phím vẫn bấm được
+          sel.el.disabled = el.disabled = true;
+          chon(sel.el, false); matched++; sel = null;
           if (matched === item.group.length) finishMatching(item, mistakes);
         } else {
           mistakes[sel.id] = true; mistakes[el.dataset.id] = true;
           el.classList.add("shake"); sel.el.classList.add("shake");
           const a = sel.el; sel = null;
-          setTimeout(() => { el.classList.remove("shake"); a.classList.remove("shake"); a.classList.remove("selected"); }, 500);
+          setTimeout(() => { el.classList.remove("shake"); a.classList.remove("shake"); chon(a, false); }, 500);
         }
       });
     }
@@ -4044,7 +4076,26 @@
       }
     });
 
-    showHome().then(maybeShowGuide);
+    // F5 (rà soát 21/11, V3): trình duyệt giữ history.state của màn đang đứng.
+    // Bản cũ luôn về Trang chủ, mà Back ngay sau đó lại nhảy về màn cũ — lịch sử
+    // còn nhưng trang không đọc. Nay mở lại đúng màn đó. Bài làm / flashcard thì
+    // về Trang chủ (không có trong MO). Bộ không còn được giao nữa cũng về Trang chủ.
+    async function moManLucVao() {
+      const s = history.state;
+      if (!s || s.v === "home" || !MO[s.v]) return showHome().then(maybeShowGuide);
+      // màn khác cũng mang set cũ theo (trangThaiMan) — chỉ ba màn của bộ mới cần nó
+      if (["set", "modes", "fcmodes"].includes(s.v)) {
+        // mySets: tên bộ ở đường dẫn + chặn bộ thầy/cô đã bỏ giao
+        mySets = await getVisibleSets(student).catch(() => []);
+        if (!mySets.some(x => x.id === s.set)) return showHome().then(maybeShowGuide);
+        curSetId = s.set;
+      }
+      if (s.muc) curReviewBucket = s.muc;
+      _dangLui = true;            // đang đứng đúng mục lịch sử này rồi — đừng ghi thêm
+      try { return MO[s.v](s); }
+      finally { _dangLui = false; }
+    }
+    moManLucVao();
   </script>
 </body>
 </html>
