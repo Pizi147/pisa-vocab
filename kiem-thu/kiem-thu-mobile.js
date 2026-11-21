@@ -1875,6 +1875,68 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await p.close(); await ctx.close();
   }
 
+  // trang chủ thật: nút chính khác hẳn khối chứa nó (PG báo "Ôn tập hôm nay" bị chìm), ô ngày bỏ xanh lá
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    const kq = await p.evaluate(() => {
+      const st = document.createElement("style"); st.textContent = "*{transition:none!important;animation:none!important}";
+      document.head.appendChild(st);
+      const so = s => {
+        let m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        m = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+        if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        return null;
+      };
+      const tren = (fg, bg) => [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+      const nen = el => {
+        const ch = []; for (let e = el; e; e = e.parentElement) { const c = so(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) ch.push(c); }
+        let b = [255, 255, 255]; for (let i = ch.length - 1; i >= 0; i--) b = tren(ch[i], b); return b;
+      };
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const loi = [], dem = { khoi: 0, chu: 0, o: 0 };
+      const cta = document.querySelector("#khoi-hom-nay .cta-main"), khoi = document.querySelector("#khoi-hom-nay");
+      const o = document.createElement("div"); o.className = "bay-ngay"; o.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
+      o.innerHTML = '<div class="bay-ngay-o">' + ["hoc", "ranh"].map(k => `<div class="ngay" data-loai="${k}"><span>T2</span><i>x</i></div>`).join("") + "</div>";
+      document.body.appendChild(o);
+      const mint = document.createElement("div"); mint.style.background = "var(--mint)"; document.body.appendChild(mint);
+      if (!cta || !khoi) loi.push("không thấy #khoi-hom-nay .cta-main");
+      else for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        const coDone = cta.classList.contains("done"), coViec = cta.classList.contains("co-viec");
+        cta.classList.remove("done");   // phép đo 1 luôn ở trạng thái "còn việc", dù trang đang ở trạng thái nào
+        const bk = nen(khoi), bc = so(getComputedStyle(cta).backgroundColor), fc = so(getComputedStyle(cta).color);
+        const t1 = ti(bc, bk); dem.khoi++;
+        if (bc[3] < 1 || t1 < 3) loi.push(`${che} nút chính / khối hôm nay ${t1.toFixed(2)}:1 (<3)`);
+        const t2 = ti(fc, bc); dem.chu++;
+        if (t2 < 4.5) loi.push(`${che} chữ nút chính ${t2.toFixed(2)}:1`);
+        cta.classList.add("done"); cta.classList.remove("co-viec");
+        const t3 = ti(so(getComputedStyle(cta).color), bk); dem.chu++;
+        if (t3 < 4.5) loi.push(`${che} chữ 'xong hết' trên khối ${t3.toFixed(2)}:1`);
+        cta.classList.toggle("done", coDone); cta.classList.toggle("co-viec", coViec);
+        const hoc = getComputedStyle(o.querySelector('[data-loai="hoc"] i')).backgroundColor,
+              ranh = getComputedStyle(o.querySelector('[data-loai="ranh"] i')).backgroundColor,
+              mi = getComputedStyle(mint).backgroundColor; dem.o++;
+        if (hoc === mi) loi.push(`${che} ô 'có học' vẫn là xanh lá`);
+        if (ranh === mi) loi.push(`${che} ô 'ngày rảnh' vẫn là xanh lá`);
+        if (hoc === ranh) loi.push(`${che} ô 'có học' trùng ô 'ngày rảnh'`);
+      }
+      document.documentElement.classList.remove("light"); o.remove(); mint.remove();
+      return { loi, dem };
+    });
+    ghi("màu khu: trang chủ — nút chính khác hẳn khối (≥3:1), chữ ≥ 4.5, ô ngày không xanh lá, sáng+tối",
+        !kq.loi.length && kq.dem.khoi === 2 && kq.dem.chu === 4 && kq.dem.o === 2,
+        kq.loi.join(" · ") + ` · đo ${JSON.stringify(kq.dem)}`);
+    await p.close(); await ctx.close();
+  }
+
   // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
   for (const [trang, ten] of [["dang-nhap.html", "đăng nhập học sinh"], ["admin-login.html", "đăng nhập quản trị"]]) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
