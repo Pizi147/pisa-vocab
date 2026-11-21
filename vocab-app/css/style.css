@@ -3380,6 +3380,8 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   background: var(--card); color: var(--text); border: var(--vien); border-radius: var(--r-md);
   box-shadow: var(--sticker-1); font-size: .95rem; font-weight: 600; line-height: 1.3;
   cursor: pointer; overflow-wrap: anywhere; user-select: none;
+  /* là <button> (V4): gỡ kiểu nút chung — chữ căn trái, rộng hết cột, không lề */
+  width: 100%; margin: 0; justify-content: flex-start; text-align: left;
   transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), opacity var(--t-base);
 }
 .match-item:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }

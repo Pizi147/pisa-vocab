@@ -20,7 +20,7 @@ const V3_DEFAULTS = {
   reuse_correct_after_days: 7,
   memory_formula: { stage_weight: 60, accuracy_weight: 40, accuracy_window_reviews: 10, lapse_penalty: 5, lapse_window_days: 30 },
   low_question_warning: 2,
-  flashcard_first_bonus: 5,  // % cộng 1 lần duy nhất khi HS đánh giá flashcard lần đầu
+  flashcard_first_bonus: 5,  // % cộng 1 lần duy nhất khi HS lật thẻ lần đầu
   mastery_show_pct: 75       // mức nhớ >= bao nhiêu % thì KHEN "đã thuộc"
   // (v82 từng thêm overload_word_warning — đã bỏ ở v83. Ngưỡng cảnh báo nay
   //  chính là trần 50 từ mỗi buổi, xem CAP_ON_TAP: một tham số cho một luật,
@@ -513,10 +513,10 @@ const MODES_V3 = {
                       desc: "Nhìn từ, chọn từ cùng nghĩa",
                       bank: false, limited: false, type: "choice", perSense: true },
   matching_meaning: { label: "Nối từ — nghĩa", icon: "link", group: "other",
-                      desc: "Kéo ghép cặp từ với nghĩa",
+                      desc: "Chạm ghép cặp từ với nghĩa",
                       bank: false, limited: false, type: "matching" },
   matching_synonym: { label: "Nối từ — đồng nghĩa", icon: "magnet", group: "other",
-                      desc: "Kéo ghép cặp từ với từ đồng nghĩa",
+                      desc: "Chạm ghép cặp từ với từ đồng nghĩa",
                       bank: false, limited: false, type: "matching" }
 };
 
@@ -4698,13 +4698,18 @@ async function getFlashcardStatuses(studentId, setId) {
   return st;
 }
 
+// Những thẻ một chế độ flashcard có thể xem. MỘT luật cho cả lúc mở lượt lẫn màn
+// chọn chế độ (rà soát 21/11, L3) — hai nơi tự tính là sớm muộn nói khác nhau.
+// ⚠️ laDaRetire: từ đang chờ duyệt VẪN được đưa vào bài tập trong bộ.
+function theCuaCheDo(words, mode) {
+  const pool = words.filter(w => !laDaRetire(w._srs));
+  return mode === "synonym" ? pool.filter(w => v3SynsOf(w).length) : pool;
+}
 async function startFlashcardSession(studentId, setId, mode) {
   const statuses = await getFlashcardStatuses(studentId, setId);
   if (statuses[mode].inProgress) return { session: statuses[mode].inProgress, resumed: true };
   const bundle = await loadSetBundle(studentId, setId);
-  // ⚠️ laDaRetire: từ đang chờ duyệt VẪN được đưa vào bài tập trong bộ.
-  let pool = bundle.words.filter(w => !laDaRetire(w._srs));
-  if (mode === "synonym") pool = pool.filter(w => v3SynsOf(w).length);
+  const pool = theCuaCheDo(bundle.words, mode);
   if (!pool.length) return { empty: true };
   const order = shuffle(pool).map(w => ({ word_id: w.id }));
   // ⚠️ Đoạn trên ĐỌC xem có phiên dở không, rồi mới CHÈN. Hai tab cùng đọc thấy
