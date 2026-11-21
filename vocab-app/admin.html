@@ -3259,7 +3259,10 @@
       loadClasses();
     }
     async function showClassHistory(id) {
-      const { data } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
+      const { data, error } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
+      if (error) return modal(`<h3>${icon("history")} Lịch sử chuyển lớp</h3>
+        <p class="muted">Chưa tải được — mạng đang chập chờn: ${esc(error.message)}</p>
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       const nm = cid => classes.find(c => c.id === cid)?.name || "(chưa xếp)";
       modal(`<h3>${icon("history")} Lịch sử chuyển lớp</h3>${(data || []).map(h =>
         `<p>${new Date(h.changed_at).toLocaleDateString("vi-VN")}: ${esc(nm(h.old_class_id))} → <b>${esc(nm(h.new_class_id))}</b></p>`).join("") || "<p class='muted'>Chưa có lần chuyển lớp nào</p>"}
@@ -3786,12 +3789,6 @@
       if (!opts.length) return toast("Chọn ít nhất 1 lớp/học sinh", true);
       const deadline = document.getElementById("ba-deadline").value || null;
       const setIds = [...selectedSets];
-      // ⚠️ Kiểm lỗi. Bỏ qua chỗ này là bộ vẫn CÔNG KHAI trong khi PG tưởng đã
-      // chuyển sang chế độ giao riêng — cả trường nhìn thấy bài của một lớp.
-      for (const lo of chiaLo(setIds)) {
-        const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
-        if (eP) return toast("Chưa chuyển được bộ sang chế độ giao riêng: " + eP.message, true);
-      }
       const rows = [];
       setIds.forEach(sid => opts.forEach(o => {
         const [t, id] = o.split(":");
@@ -3816,6 +3813,13 @@
         const { error } = await sb.from("vocab_set_assignments").insert(fresh);
         if (error) return toast("Lỗi khi gán: " + error.message, true);
         ok = fresh.length;
+      }
+      // ⚠️ Giới hạn bộ SAU KHI đã giao xong (như qaAdd). Bản cũ tắt công khai TRƯỚC:
+      // rớt mạng ở bước giao là bộ đã ẩn với cả trường mà chưa lớp nào được giao —
+      // mọi em mất bộ đó. Kiểm lỗi: bỏ qua là bộ vẫn công khai mà PG tưởng đã giao riêng.
+      for (const lo of chiaLo(setIds)) {
+        const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
+        if (eP) { loadSets(); return toast(`Đã gán ${ok} lượt, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: ` + eP.message, true); }
       }
       closeModal();
       toast(`Đã gán ${ok} lượt${dup ? ` (${dup} lượt đã tồn tại, bỏ qua)` : ""}`);
@@ -7002,8 +7006,11 @@
       // ---- (A) TỪ EM ĐANG HỌC MÀ YẾU ----
       // Đây mới là thứ đáng ưu tiên: em đã gặp từ này rồi nhưng chưa nhớ nổi.
       // Giao lại (đẩy về hạn hôm nay) hiệu quả hơn nhiều so với chồng thêm từ mới.
-      const cfg = await loadConfig();
-      const [srsEm, attEm] = await Promise.all([
+      const thuLai = () => moPanelGiaoTu();
+      let cfg, srsEm, attEm;
+      try {
+      cfg = await loadConfig();
+      [srsEm, attEm] = await Promise.all([
         // ⚠️ STRICT. Panel này để PG GIAO THÊM TỪ. Đọc hụt là từ em đang học dở
         // không hiện ra "đã có", PG giao lại và em phải học lại từ đầu.
         fetchAllStrict(() => sb.from("srs_states")
@@ -7013,6 +7020,7 @@
           .select("word_id,result,is_first_of_day,answered_at")
           .eq("student_id", s.id).order("answered_at", { ascending: false }).order("id"))
       ]);
+      } catch (e) { return panelDocHut(`➕ Giao thêm từ · ${esc(s.display_name)}`, e, thuLai); }
       const fodEm = {};
       (attEm || []).forEach(a => {
         if (a.is_first_of_day) (fodEm[a.word_id] = fodEm[a.word_id] || []).push(a.result === "correct");
@@ -7032,10 +7040,13 @@
       let tuMoi = [];
       if (dsBo.length) {
         const ids = dsBo.map(x => x.id);
-        const tu = await docTheoLo(ids, lo => sb.from("vocab_words")
-          .select("id,term,set_id,word_senses(definition,sort_order)")
-          .in("set_id", lo).order("term").order("id"),
-          "Không tải được danh sách từ để giao");
+        let tu;
+        try {
+          tu = await docTheoLo(ids, lo => sb.from("vocab_words")
+            .select("id,term,set_id,word_senses(definition,sort_order)")
+            .in("set_id", lo).order("term").order("id"),
+            "Không tải được danh sách từ để giao");
+        } catch (e) { return panelDocHut(`➕ Giao thêm từ · ${esc(s.display_name)}`, e, thuLai); }
         tuMoi = tu.map(w => ({ ...w, _yeu: false, _pct: null }));
       }
 
@@ -7854,7 +7865,12 @@
       const d = document.getElementById("sch-date").value;
       if (!d) return toast("Chọn ngày", true);
       const n = selected.size;
-      const states = await ensureStates([...selected]);
+      // Hứng lỗi như bulkAction: ensureStates NÉM khi rớt mạng — để lỗi bay ra ngoài là
+      // PG bấm Lưu mà không thấy gì, tưởng đã hẹn.
+      let states;
+      try { states = await ensureStates([...selected]); }
+      catch (e) { return toast(e?.message || String(e), true); }
+      if (states.length < n) return toast(`Chỉ chuẩn bị được ${states.length}/${n} từ — thử lại nhé`, true);
       const zero = states.filter(s => (s.stage || 0) < 1), rest = states.filter(s => (s.stage || 0) >= 1);
       // ⚠️ Kiểm .error TRƯỚC KHI đổi trạng thái trong máy và báo thành công. Bỏ qua
       // là: kho chối, nhưng máy vẫn tô "đã hẹn bậc 1" và PG đọc thấy đã xong — mấy
@@ -7915,10 +7931,19 @@
     //   • kho câu hỏi của nó ra sao? (→ nút sang Kho câu hỏi)
     //   • CÒN EM NÀO cũng đang yếu từ này? (→ bấm sang thẳng em đó)
     // ============================================================
+    // Panel trượt đọc hụt: thay "Đang tải..." bằng lời báo + Thử lại. Không có thì
+    // panel quay mãi và PG không biết là mạng hỏng hay từ này chẳng em nào học.
+    function panelDocHut(tieuDe, e, thuLai) {
+      moPanel(tieuDe, `<p class="muted">Chưa tải được — mạng đang chập chờn: ${esc(e?.message || String(e))}</p>
+        <button id="btn-thu-lai-panel">↻ Thử lại</button>`);
+      document.getElementById("btn-thu-lai-panel").onclick = thuLai;
+    }
     async function moPanelTu(wordId) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
       const today = todayStr();
-      const [{ data: w }, srs, atts] = await Promise.all([
+      let w, eW, srs, atts;
+      try {
+      [{ data: w, error: eW }, srs, atts] = await Promise.all([
         sb.from("vocab_words")
           .select("id,term,phonetic,set_id,vocab_sets(id,title),word_senses(definition,part_of_speech,sort_order),questions(id,is_active)")
           .eq("id", wordId).single(),
@@ -7927,6 +7952,9 @@
         fetchAllStrict(() => sb.from("srs_states").select(cotSrs("student_id")).eq("word_id", wordId).order("id")),
         fetchAllStrict(() => sb.from("question_attempts").select("student_id,result,is_first_of_day").eq("word_id", wordId).order("id"))
       ]);
+      // PGRST116 = không có dòng nào (từ đã xoá) — lỗi khác là mạng, đừng nói "không còn tồn tại"
+      if (eW && eW.code !== "PGRST116") throw new Error(eW.message);
+      } catch (e) { return panelDocHut("Chi tiết từ", e, () => moPanelTu(wordId)); }
       if (!w) { moPanel("Không tìm thấy", `<p class="muted">Từ này không còn tồn tại.</p>`); return; }
 
       // gom số liệu theo từng học sinh để biết ai đang yếu
@@ -8037,10 +8065,14 @@
     // Mục đích chẩn đoán: nếu phần lớn cùng sai thì lỗi nằm ở CÂU HỎI.
     async function moPanelCauHoi(qid, wordId) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
-      const [{ data: q }, atts] = await Promise.all([
-        sb.from("questions").select("id,content,exercise_kind,word_id,vocab_words(term)").eq("id", qid).single(),
-        fetchAllStrict(() => sb.from("question_attempts").select("id,student_id,result,answered_at").eq("question_id", qid).order("id"))
-      ]);
+      let q, eQ, atts;
+      try {
+        [{ data: q, error: eQ }, atts] = await Promise.all([
+          sb.from("questions").select("id,content,exercise_kind,word_id,vocab_words(term)").eq("id", qid).single(),
+          fetchAllStrict(() => sb.from("question_attempts").select("id,student_id,result,answered_at").eq("question_id", qid).order("id"))
+        ]);
+        if (eQ && eQ.code !== "PGRST116") throw new Error(eQ.message);
+      } catch (e) { return panelDocHut("Ai đang sai câu này", e, () => moPanelCauHoi(qid, wordId)); }
       if (!q) { moPanel("Không tìm thấy", `<p class="muted">Câu hỏi này không còn tồn tại.</p>`); return; }
 
       const theoEm = {};
@@ -8128,9 +8160,13 @@
     }
 
     async function showHistory(wordId, term) {
-      const { data } = await sb.from("question_attempts").select("*")
+      const { data, error } = await sb.from("question_attempts").select("*")
         .eq("student_id", cur.student.id).eq("word_id", wordId)
         .order("answered_at", { ascending: false }).limit(80);
+      // Đọc hụt mà vẽ "Em chưa làm câu nào" là nói dối — PG tưởng em chưa từng gặp từ này.
+      if (error) return modal(`<h3>${icon("history")} Lịch sử: ${esc(term)}</h3>
+        <p class="muted">Chưa tải được — mạng đang chập chờn: ${esc(error.message)}</p>
+        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       const KV = { cloze_mc: "Điền từ (TN)", cloze_type: "Điền từ (tự gõ)", synonym_mc: "Điền từ (câu cũ)", meaning_mc: "TN nghĩa",
                    synonym_pick_mc: "TN đồng nghĩa", matching_meaning: "Nối nghĩa", matching_synonym: "Nối đồng nghĩa" };
       modal(`<h3>${icon("history")} Lịch sử: ${esc(term)}</h3>

@@ -18371,6 +18371,109 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  // ============================================================
+  // ĐỢT RÀ SOÁT 2 — 21/11
+  // (docs/ra-soat/2026-11-21-ra-soat-dot-2.md) — rớt mạng ở lệnh ghi/đọc bên quản trị
+  // ============================================================
+  {
+    const MANG = { message: "TypeError: Failed to fetch" };
+    // Bắt toast + tự bấm "Đồng ý" ở hộp xác nhận cho phép thử chạy một mạch.
+    const batToast = () => {
+      const w = A.win, g = { t: w.toast, cb: w.confirmBox }, ds = [];
+      w.toast = (m, loi) => ds.push({ m: String(m), loi: !!loi });
+      w.confirmBox = async () => true;
+      return { ds, tra: () => { w.toast = g.t; w.confirmBox = g.cb; } };
+    };
+
+    await check("rà soát 2 G1: Giao hàng loạt rớt mạng lúc ghi lượt giao → bộ KHÔNG bị tắt công khai", async () => {
+      const truoc = DB.vocab_sets.find(s => s.id === "set3").is_published;
+      const nGiao = DB.vocab_set_assignments.length, tt = batToast();
+      try {
+        await A.win.eval(`loadSets().then(() => { selectedSets.clear(); selectedSets.add("set3"); bulkAssignSets();
+          document.getElementById("ba-targets").options[0].selected = true; })`);
+        LOI_GHI.vocab_set_assignments = MANG;
+        await A.win.eval(`doBulkAssign()`);
+        const sau = DB.vocab_sets.find(s => s.id === "set3").is_published;
+        if (DB.vocab_set_assignments.length !== nGiao) return "kho đã có lượt giao mới dù lệnh ghi hỏng?";
+        if (sau !== truoc) return "bộ đang công khai bị chuyển sang giới hạn mà chưa giao được cho ai — cả trường mất bộ này";
+        if (!tt.ds.some(t => t.loi)) return "không báo lỗi";
+        return true;
+      } finally {
+        delete LOI_GHI.vocab_set_assignments; tt.tra();
+        DB.vocab_sets.find(s => s.id === "set3").is_published = truoc;
+        DB.vocab_set_assignments.length = nGiao;
+        await A.win.eval(`selectedSets.clear(); closeModal()`);
+      }
+    });
+
+    await check("rà soát 2 G2: Hẹn ngày ôn rớt mạng (từ chưa có dòng tiến độ) → báo lỗi, không ném lỗi ra ngoài, cửa sổ còn mở", async () => {
+      const tt = batToast(), e0 = A.errs.length, nSrs = DB.srs_states.length;
+      try {
+        await A.win.eval(`openStudentProgress("s1")`);
+        await wait(100);
+        const wid = A.win.eval(`(cur.rows.find(x => !x._srs) || {}).id`);
+        if (!wid) return "dựng sai: s1 không có từ nào chưa học — " + A.win.eval(`JSON.stringify(cur.rows.map(x => x.id))`);
+        await A.win.eval(`selected.clear(); selected.add(${JSON.stringify(wid)}); bulkSchedule();
+          document.getElementById("sch-date").value = todayStr();`);
+        LOI_GHI.srs_states = MANG;
+        let nem = "";
+        try { await A.win.eval(`doBulkSchedule()`); } catch (e) { nem = e.message; }
+        await wait(30);
+        if (nem || A.errs.length > e0) return "lỗi bay ra ngoài, PG bấm Lưu mà không thấy gì: " + (nem || A.errs[A.errs.length - 1]).slice(0, 100);
+        if (!tt.ds.some(t => t.loi)) return "không báo lỗi";
+        if (tt.ds.some(t => !t.loi && /Đã hẹn/.test(t.m))) return "báo 'Đã hẹn' dù kho chối";
+        if (!A.win.document.getElementById("sch-date")) return "cửa sổ đóng mất — PG phải chọn lại ngày";
+        return true;
+      } finally {
+        delete LOI_GHI.srs_states; tt.tra(); DB.srs_states.length = nSrs;
+        await A.win.eval(`selected.clear(); closeModal()`);
+      }
+    });
+
+    // Panel trượt đọc hụt: trước đây đứng "Đang tải..." mãi, lỗi bay ra ngoài.
+    for (const [ten, goi] of [["moPanelTu", `moPanelTu("w1")`], ["moPanelCauHoi", `moPanelCauHoi("q1", "w1")`],
+                              ["moPanelGiaoTu", `moPanelGiaoTu()`]]) {
+      await check(`rà soát 2 D1: ${ten} — mạng hỏng thì panel báo lỗi + Thử lại, không quay 'Đang tải...' mãi`, async () => {
+        const e0 = A.errs.length; let nem = "";
+        try {
+          await A.win.eval(`openStudentProgress("s1")`);
+          await wait(80);
+          Object.keys(DB).forEach(t => LOI_DOC[t] = MANG);
+          try { await A.win.eval(goi); } catch (e) { nem = e.message; }
+          await wait(30);
+          const than = A.win.document.getElementById("panel-than");
+          if (nem || A.errs.length > e0) return "lỗi bay ra ngoài: " + (nem || A.errs[A.errs.length - 1]).slice(0, 100);
+          if (!than) return "panel không mở";
+          if (/Đang tải|Đang lấy/.test(than.textContent)) return "panel vẫn 'Đang tải...'";
+          const nut = than.querySelector("button");
+          if (!nut || !/Thử lại/.test(nut.textContent)) return "thiếu nút Thử lại";
+          Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]);
+          nut.click(); await wait(120);
+          if (/Chưa tải được/.test(A.win.document.getElementById("panel-than").textContent)) return "bấm Thử lại khi mạng tốt mà vẫn báo lỗi";
+          return true;
+        } finally { Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]); A.win.eval(`dongPanel()`); }
+      });
+    }
+
+    // Đọc hụt mà hiện "chưa có gì" là nói dối: PG tưởng em chưa làm từ này bao giờ.
+    for (const [ten, chuanBi, goi, sai] of [
+      ["showHistory", `openStudentProgress("s1")`, `showHistory("w1", "adapt")`, /chưa làm câu nào/],
+      ["showClassHistory", null, `showClassHistory("s1")`, /Chưa có lần chuyển lớp/]]) {
+      await check(`rà soát 2 D2: ${ten} — mạng hỏng thì báo 'chưa tải được', không nói 'chưa có'`, async () => {
+        try {
+          if (chuanBi) { await A.win.eval(chuanBi); await wait(80); }
+          [...Object.keys(DB), "student_class_history"].forEach(t => LOI_DOC[t] = MANG);   // bảng này không có trong kho giả
+          await A.win.eval(goi);
+          const md = A.win.document.querySelector("#modal-root .modal");
+          if (!md) return "không mở cửa sổ";
+          if (sai.test(md.textContent)) return "nói dối: " + md.textContent.replace(/\s+/g, " ").trim().slice(0, 80);
+          if (!/Chưa tải được/.test(md.textContent)) return "không báo chưa tải được";
+          return true;
+        } finally { Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]); A.win.eval(`closeModal()`); }
+      });
+    }
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
