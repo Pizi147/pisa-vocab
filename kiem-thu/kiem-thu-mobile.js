@@ -1773,6 +1773,39 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         !kq.loi.length && kq.dem.chu >= 36 && kq.dem.vien >= 12,
         kq.loi.slice(0, 6).join(" · ") + (kq.dem.chu < 36 || kq.dem.vien < 12 ? ` · mới đo ${kq.dem.chu} chữ / ${kq.dem.vien} viền` : ""));
 
+    // RÀ SOÁT 2 · T1/T2 (21/11): chữ ĐỎ dùng thẳng var(--red) (nút Xóa, ✕ bỏ gán, .ctx-danger), chữ
+    // .muted và số trên tab đang chọn của panel Giao thêm từ — đo trên MỌI bậc nền (trang, thẻ,
+    // nút phụ, rãnh, lớp nổi), cả sáng lẫn tối. Spec màu đã duyệt đòi chữ ≥ 4.5:1.
+    const kqT = await p.evaluate(() => {
+      const so = s => { const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+        if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4])];
+        const n = s.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([\d.]+))?\s*\)$/);
+        return n ? [n[1] * 255, n[2] * 255, n[3] * 255, n[4] === undefined ? 1 : +n[4]] : null; };
+      const tren = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3]));
+      const nen = el => { const ch = []; for (let e = el; e; e = e.parentElement) { const c = so(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) ch.push(c); }
+        let b = [255, 255, 255]; for (let i = ch.length - 1; i >= 0; i--) b = tren(ch[i], b); return b; };
+      const L = c => { const k = c.map(v => v / 255).map(x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+      const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const goc = document.createElement("div"); goc.style.cssText = "position:fixed;left:0;top:0;width:340px;z-index:9;background:var(--bg)";
+      goc.innerHTML = ["--bg", "--card", "--card2", "--bg2", "--noi"].map(v =>
+        `<div style="background:var(${v})" data-nen="${v}"><a style="color:var(--red)">Xóa</a> <span class="muted">mờ</span></div>`).join("")
+        + '<button class="gt-tab active"><span class="badge">12</span></button>';
+      document.body.appendChild(goc);
+      const loi = []; let dem = 0;
+      for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        goc.querySelectorAll("a, .muted, .gt-tab .badge").forEach(el => {
+          const f = so(getComputedStyle(el).color), b = nen(el); if (!f) return loi.push("không đọc được màu");
+          const t = ti(tren(f, b), b); dem++;
+          if (t < 4.5) loi.push(`${che} ${el.tagName === "A" ? "chữ đỏ" : el.className} trên ${el.closest("[data-nen]")?.dataset.nen || "tab chọn"} ${t.toFixed(2)}:1`);
+        });
+      }
+      document.documentElement.classList.remove("light"); goc.remove();
+      return { loi, dem };
+    });
+    ghi("rà soát 2 T1/T2: chữ đỏ, chữ mờ, số trên tab chọn ≥ 4.5:1 trên mọi bậc nền, sáng+tối",
+        !kqT.loi.length && kqT.dem === 22, kqT.loi.slice(0, 6).join(" · ") + (kqT.dem !== 22 ? ` · đo ${kqT.dem}/22` : ""));
+
     // vòng focus 3px thật, nhấn nút lún translate(2px,2px) thật, chỗ giữ icon tĩnh
     const kq2 = await p.evaluate(async () => {
       const loi = [];

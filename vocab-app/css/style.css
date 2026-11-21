@@ -71,7 +71,7 @@
   --accent2: #B9A6FF;
   --accent-btn: var(--blue); --accent2-btn: var(--blue);
   --green: #3BC97E;
-  --red: #FF6B6B;
+  --red: #FF9494;   /* chữ đỏ (Xóa, trạng thái): #FF6B6B chỉ 3.48:1 trên lớp nổi --noi → #FF9494 ≥ 4.56 trên mọi bậc nền tối (rà soát 2 · T1) */
   --orange: #FFB648;
   /* ô đáp án đúng / sai (và khung phản hồi sai) */
   --ok-bg: #24503B;
@@ -2273,7 +2273,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
 }
 .gt-tab:hover { background: var(--card2); color: var(--text); }
 .gt-tab.active { background: var(--accent-btn); color: var(--on-fill); border-color: var(--accent); font-weight: 600; }
-.gt-tab.active .badge { background: rgba(255,255,255,.22); color: var(--on-fill); border-color: transparent; }
+.gt-tab.active .badge { background: var(--card); color: var(--text); border-color: transparent; }   /* trắng 22% đè lên nút xanh chỉ 3.16:1 (rà soát 2 · T2) */
 .gt-tab .badge { margin: 0; font-size: .74rem; }
 .gt-nhac { font-size: .84rem; line-height: 1.5; margin: 0 0 var(--s-3); }
 .gt-thanh { display: flex; align-items: center; gap: var(--s-2); margin-bottom: 8px; flex-wrap: wrap; font-size: .88rem; }

@@ -238,7 +238,7 @@ nửa chừng**. Toàn bộ nhánh này đã được làm cho "ghi tới đâu 
 | Chi tiết một bộ | `tab-setdetail` | thêm từ, sửa từ, nhập hàng loạt |
 | Kho câu hỏi | `tab-bank` | dán câu, gắn nghĩa, soát câu tồi |
 
-Đọc hụt ở Chi tiết bộ / Kho câu hỏi / Cài đặt → băng `bangCanhBao` id `chi-tiet-bo` / `kho-cau-hoi` / `cai-dat` + Thử lại (rà soát 21/11). Đổi tên bộ: nút `#sd-sua-ten` hoặc bấm đúp `#sd-title` → `suaTaiCho`. Cài đặt SRS (`saveSrsConfig`): ô trống/không phải số báo ngay dưới ô (`.cfg-loi`), không tự điền mặc định; hai trọng số phải cộng đúng 100. Tên đăng nhập LUÔN chữ thường (`addStudent`, trang đăng nhập, đăng ký).
+Panel trượt (`moPanel` / `dongPanel`): đọc hụt trong `moPanelTu` / `moPanelCauHoi` / `moPanelGiaoTu` → `panelDocHut` (lời báo + Thử lại); mở panel thì focus vào nút ✕, Tab bị giữ trong panel và bảng lệnh ⌘K (bẫy Tab đặt ngay dưới `dongPanel`), đóng thì trả focus về nút đã mở (rà soát đợt 2). Đọc hụt ở Chi tiết bộ / Kho câu hỏi / Cài đặt → băng `bangCanhBao` id `chi-tiet-bo` / `kho-cau-hoi` / `cai-dat` + Thử lại (rà soát 21/11). Đổi tên bộ: nút `#sd-sua-ten` hoặc bấm đúp `#sd-title` → `suaTaiCho`. Cài đặt SRS (`saveSrsConfig`): ô trống/không phải số báo ngay dưới ô (`.cfg-loi`), không tự điền mặc định; hai trọng số phải cộng đúng 100. Tên đăng nhập LUÔN chữ thường (`addStudent`, trang đăng nhập, đăng ký).
 
 **Nhập hàng loạt (dán từ Excel):**
 

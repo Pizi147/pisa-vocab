@@ -2976,6 +2976,15 @@ trừ **N3 bảo mật** (PG gác lại — xem §9b). Luật rút ra, đừng l
 - **Tên đăng nhập luôn chữ thường.** Kho thật (21/11) không có tài khoản chữ hoa nên không cần đổi dữ liệu.
 - **Cài đặt SRS:** không còn `|| mặc định` — số 0 hợp lệ, ô trống là lỗi; hai trọng số cộng = 100.
 
+**Rà soát đợt 2** (`docs/ra-soat/2026-11-21-ra-soat-dot-2.md`, 0 nặng · 6 vừa · 10 nhẹ — đã sửa hết):
+- **Lệnh ghi hai bước: bước đổi quyền thấy của bộ (công khai → giới hạn) để SAU bước chính.** Bản cũ
+  của giao hàng loạt tắt công khai trước, rớt mạng ở bước giao là cả trường mất bộ.
+- **Đọc hụt không bao giờ được vẽ thành "chưa có"**, kể cả trong hộp/panel nhỏ ("Em chưa làm câu nào" khi
+  thật ra là chưa tải được).
+- **`[data-tip]::after` lúc ẩn có `max-width: 0`** — đừng đặt lại max-width ở luật gốc, không thì chú
+  thích ẩn làm trang cuộn ngang.
+- Chữ đỏ nền tối `--red` = `#FF9494` (≥ 4.5 trên mọi bậc nền); `--coral` vẫn là màu KHỐI.
+
 Màu cũng đổi cùng đợt: **mỗi khu một màu** — `docs/superpowers/specs/2026-11-21-mau-moi-khu-mot-mau-design.md`.
 
 ---
