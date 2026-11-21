@@ -2160,6 +2160,105 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await p.close(); await ctx.close();
   }
 
+  // ============================================================
+  // ĐỢT RÀ SOÁT 2 — 21/11 (docs/ra-soat/2026-11-21-ra-soat-dot-2.md) — quản trị @360px
+  // ============================================================
+  // Kho giả CÓ DỮ LIỆU (bỏ qua bộ lọc — chỉ cần đủ dòng để vẽ), vì kho rỗng ở GIA
+  // không vẽ ra bảng học sinh / chip lớp nên không đo được.
+  {
+    const KHO = { classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
+      students: [{ id: "s1", display_name: "Nguyễn Thị Thuỳ Trang", username: "trang01", class_id: "c1", is_active: true, level: "5.5", sort_order: 0 },
+                 { id: "s2", display_name: "Trần Bảo Ngọc", username: "ngoc02", class_id: "c1", is_active: true, level: null, sort_order: 1 }] };
+    const GIA_CO = `window.supabase = { createClient: () => {
+      const KHO = ${JSON.stringify(KHO)};
+      const tu = t => { const q = {}; const self = () => q;
+        ["select","eq","neq","in","is","not","gte","lte","gt","lt","or","filter","match","contains","order","limit",
+         "range","insert","update","delete","upsert","single","maybeSingle"].forEach(m => q[m] = self);
+        q.then = r => Promise.resolve({ data: (KHO[t] || []).map(x => ({ ...x })), count: (KHO[t] || []).length, error: null }).then(r);
+        return q; };
+      return { from: tu, rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) };
+    } };`;
+    // chữ đang chọn trong <select> có lọt vừa phần ruột (trừ đệm + mũi tên) không
+    const DO_SELECT = `s => { const cs = getComputedStyle(s), cv = document.createElement("canvas").getContext("2d"); cv.font = cs.font;
+      const chu = cv.measureText(s.selectedOptions[0].textContent.trim()).width;
+      return { chu: Math.round(chu), ruot: Math.round(s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) }; }`;
+    for (const theme of ["light", "dark"]) {
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: theme });
+      await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
+      await ctx.addInitScript(`localStorage.setItem("vocab_theme", "${theme}")`);
+      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "admin.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      if (theme === "light") {
+        // ô Level của từng em trong bảng Lớp & HS: trước đây bị bóp còn 41px, "5.5" mất chữ
+        await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+        const lv = await p.evaluate(`[...document.querySelectorAll("#cls-cards td select")].map(${DO_SELECT})`);
+        const hong = lv.filter(x => x.chu > x.ruot + 1);
+        ghi("rà soát 2 B2: ô Level trong bảng học sinh @360px đọc được đủ chữ", lv.length > 0 && !hong.length,
+            !lv.length ? "không thấy ô Level nào (kho giả không vẽ bảng?)" : hong.map(x => `chữ ${x.chu}px > ruột ${x.ruot}px`).join(" · "));
+        // ô sắp xếp "Theo lớp" ở Tiến độ: bị nhãn "Ẩn lớp chưa hoạt động" bóp còn ~53px
+        await p.evaluate(() => showTab("progress")); await p.waitForTimeout(500);
+        const so = await p.evaluate(`(${DO_SELECT})(document.getElementById("pg-cls-sort"))`);
+        const ngang = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        ghi("rà soát 2 B3: ô sắp xếp 'Theo lớp' (Tiến độ) @360px không cắt chữ, không tràn", so.chu <= so.ruot + 1 && ngang <= 0,
+            `chữ ${so.chu}px · ruột ${so.ruot}px · tràn ngang ${ngang}px`);
+        // xem trước nhập hàng loạt: nhãn đỏ dài không được tràn khỏi thẻ
+        await p.evaluate(() => { showTab("setdetail", { noLoad: true });
+          document.getElementById("bulk-input").value = "zebra | noun | ngựa vằn\n> | câu không có chỗ trống nào cả\nhỏng";
+          previewBulkImport(); });
+        await p.waitForTimeout(200);
+        const bd = await p.evaluate(() => [...document.querySelectorAll(".badge")].filter(b => b.offsetParent)
+          .map(b => { const the = b.closest(".card") || document.body; return { t: b.textContent.trim().slice(0, 30), r: Math.round(b.getBoundingClientRect().right), max: Math.round(the.getBoundingClientRect().right) }; })
+          .filter(x => x.r > x.max + 1));
+        ghi("rà soát 2 B4: xem trước nhập hàng loạt @360px — nhãn dài xuống dòng, không tràn khỏi thẻ", !bd.length,
+            bd.map(x => `«${x.t}» r=${x.r} > ${x.max}`).join(" · "));
+      }
+      // số em trên chip lớp ĐANG CHỌN: chữ trắng trên nền gần trắng (1.34:1) — sót từ thời chip chọn tô đặc
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+      const cr = await p.evaluate(() => {
+        const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const rgba = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+        const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+        const tron = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
+        const chip = document.querySelector(".cls-chip.active") || document.querySelector(".cls-chip");
+        if (!chip) return null;
+        chip.classList.add("active");
+        const so = chip.querySelector(".cc-so"); if (!so) return null;
+        const lop = []; for (let a = so; a; a = a.parentElement) { const c = rgba(getComputedStyle(a).backgroundColor); if (c[3] > 0) lop.push(c); if (c[3] >= .99) break; }
+        let bg = [255, 255, 255]; for (let i = lop.length - 1; i >= 0; i--) bg = tron(lop[i], bg);
+        const fg = tron(rgba(getComputedStyle(so).color), bg), L1 = lum(fg), L2 = lum(bg);
+        return +((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05)).toFixed(2);
+      });
+      ghi(`rà soát 2 C1: số em trên chip lớp đang chọn đọc được (≥ 4.5:1) — nền ${theme === "light" ? "sáng" : "tối"}`, cr != null && cr >= 4.5,
+          cr == null ? "không thấy chip lớp" : "tương phản " + cr);
+      await p.close(); await ctx.close();
+    }
+  }
+  // Chú thích (data-tip) ĐANG ẨN không được làm trang cuộn ngang ở máy có chuột: nút sát mép phải
+  // có chú thích dài → Tiến độ của em @1366px từng tràn 18px. Lúc rê chuột vẫn phải hiện đủ rộng.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const d = await p.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", `<button id="tip-mep" style="position:absolute;right:4px;top:120px"
+        data-tip="Dựng lại trang chủ đúng như em đang thấy, gồm cả phần ôn hôm nay và các bộ được giao">↻</button>`);
+      return document.documentElement.scrollWidth - innerWidth;
+    });
+    await p.hover("#tip-mep"); await p.waitForTimeout(700);
+    const hien = await p.evaluate(() => { const cs = getComputedStyle(document.getElementById("tip-mep"), "::after");
+      return { w: parseFloat(cs.width), op: +cs.opacity }; });
+    const loi = [];
+    if (d > 0) loi.push(`chú thích đang ẩn làm trang tràn ngang ${d}px`);
+    if (!(hien.op > 0.9 && hien.w > 150)) loi.push(`rê chuột mà chú thích không hiện đủ rộng (rộng ${hien.w}px, mờ ${hien.op})`);
+    ghi("rà soát 2 B1: chú thích ẩn không làm trang cuộn ngang @1366px; rê chuột vẫn hiện đủ", !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
   await browser.close();
   server.close();
 

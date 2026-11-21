@@ -2766,7 +2766,7 @@
               <div class="muted" style="font-size:.8rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div></td>
             <td><span class="pw-cell muted" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
                 data-pw="${esc(s.password_plain || "")}">${s.password_plain ? "••••••" : "<i>(ẩn)</i>"}</span></td>
-            <td><select style="max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
+            <td><select style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
             <td><b>${g.mastered}/${g.learned}</b> từ đã thuộc
               <div class="muted" style="font-size:.78rem">${g.due ? `🔥 ${g.due} đến hạn` : "không tồn bài"}${g.retired ? ` · ${g.retired} đã tắt` : ""}</div></td>
             <td>${g.t7
@@ -4641,8 +4641,8 @@
         <div class="card" style="margin-top:12px;background:var(--bg2)">
           <b>Xem trước:</b> <span class="badge green">${map.size} từ hợp lệ</span>
           ${tongCau ? `<span class="badge blue">${tongCau} câu luyện tập</span>` : ""}
-          ${hong ? `<span class="badge red">${hong} câu không tìm ra chỗ trống — bọc từ trong **...**</span>` : ""}
-          ${cauLac ? `<span class="badge red">${cauLac} dòng &gt; đứng trước mọi từ, sẽ bỏ qua</span>` : ""}
+          ${hong ? `<span class="badge red dai">${hong} câu không tìm ra chỗ trống — bọc từ trong **...**</span>` : ""}
+          ${cauLac ? `<span class="badge red dai">${cauLac} dòng &gt; đứng trước mọi từ, sẽ bỏ qua</span>` : ""}
           ${bad ? `<span class="badge red">${bad} dòng thiếu cột, sẽ bỏ qua</span>` : ""}
           ${skippedHeader ? `<span class="badge">đã bỏ dòng tiêu đề</span>` : ""}
           <div class="tablewrap" style="margin-top:10px"><table>
