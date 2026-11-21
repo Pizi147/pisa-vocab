@@ -460,6 +460,9 @@ tbody tr:last-child td { border-bottom: none; }
   background: var(--card); border: 2px solid var(--vien-mau); color: var(--text);
   margin: 2px 4px 2px 0; white-space: nowrap; line-height: 1.5;
 }
+/* nhãn là CÂU BÁO dài (vd xem trước nhập hàng loạt) chứ không phải chip: cho xuống dòng, không thì
+   ở 360px nó trườn ra ngoài thẻ */
+.badge.dai { white-space: normal; max-width: 100%; }
 /* Đợt 2: chữ = màu trạng thái pha 35% màu chữ chính (tối → sáng hơn, sáng → đậm hơn) để
    mọi cặp ≥ 4.5:1 trên nền pha THẬT (red tối trước đây 3.67). Dòng đầu là dự phòng cho máy
    chưa có color-mix. Phép thử đo màu tính toán trong Chrome (kiem-thu-mobile.js). */
@@ -1328,7 +1331,10 @@ details.card > summary:hover { color: var(--accent); }
 .page-head .sub { color: var(--muted); font-size: .9rem; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .toolbar .spacer { flex: 1; }
-.section-title { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; }
+/* wrap: ở 360px tiêu đề + ô chọn + nhãn không đủ một hàng — không cho xuống dòng thì ô chọn bị bóp
+   còn ~50px, chữ "Đã sắp xếp" mất nửa (rà soát đợt 2). Ô chọn giữ nguyên bề ngang, phần thừa xuống dòng. */
+.section-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 26px 0 12px; }
+.section-title > select { flex-shrink: 0; }
 .section-title h2 { margin: 0; font-size: 1.1rem; }
 .section-title .line { flex: 1; height: 1px; background: var(--border); }
 
@@ -1829,15 +1835,19 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
      max-width để nó bó lại; width: max-content để chú thích NGẮN vẫn ôm sát chữ
      chứ không phình ra đủ 300px. */
   white-space: normal; text-align: left;
-  width: max-content; max-width: min(300px, 78vw);
+  width: max-content;   /* max-width: chỉ đặt lúc HIỆN, xem dưới */
   /* ⚠️ Và PHẢI gỡ chữ in hoa. Chú thích nằm trong .k-lab (có text-transform:
      uppercase) nên nó thừa hưởng luôn — cả câu giải thích bị HÉT LÊN BẰNG CHỮ HOA,
      đúng thứ PG bảo bỏ. Chữ giãn (letter-spacing) cũng vậy. */
   text-transform: none; letter-spacing: normal;
   box-shadow: var(--sh-2);
   opacity: 0; visibility: hidden;
-  transition: opacity var(--t-fast), transform var(--t-fast), visibility var(--t-fast);
-  transition-delay: 0s;
+  /* ⚠️ Chú thích ẨN vẫn chiếm chỗ: nút sát mép phải có chú thích dài 280px → cả trang cuộn ngang
+     vài chục px ở máy có chuột (rà soát đợt 2: Tiến độ của em @1366px tràn 18px). Lúc ẩn bóp
+     max-width về 0; chỉ bóp SAU khi mờ xong (trễ --t-fast) để chữ không co rúm lúc đang mờ dần. */
+  max-width: 0;
+  transition: opacity var(--t-fast), transform var(--t-fast), visibility var(--t-fast), max-width 0s var(--t-fast);
+  transition-delay: 0s, 0s, 0s, var(--t-fast);
 }
 /* mũi tên nhỏ chỉ xuống nút */
 [data-tip]::before {
@@ -1853,6 +1863,7 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
   transition-delay: .35s;   /* chờ chút để không nháy loạn khi lướt chuột qua */
 }
+[data-tip]:hover::after, [data-tip]:focus-visible::after { max-width: min(300px, 78vw); }
 /* Nút sát mép màn hình thì neo tooltip theo mép ấy, khỏi bị cắt.
    `tipTuLat` trong common.js tự gắn thuộc tính này khi rê chuột vào — không phải
    đi đặt tay cho từng nút nữa (trước đây phải nhớ đặt, và ai cũng quên). */
@@ -2291,7 +2302,8 @@ html.light .ch-daiso.good, html.light .ch-daiso.bad { fill: #FFFFFF; }
   font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums;
   padding: 1px 6px; border-radius: var(--r-full); background: var(--bg2);
 }
-.cls-chip.active .cc-so { background: rgba(255,255,255,.2); color: var(--on-fill); }
+/* (bỏ luật chữ trắng cho .cc-so ở chip đang chọn: sót từ thời chip chọn tô đặc màu — nay chip chọn
+   nền --card2, chữ trắng trên nền gần trắng chỉ còn 1.34:1, số em biến mất) */
 
 /* tiêu đề lớp — thay cho <summary> gập/mở đã bỏ */
 .lop-dau { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }

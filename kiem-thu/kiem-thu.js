@@ -18374,6 +18374,168 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  // ============================================================
+  // ĐỢT RÀ SOÁT 2 — 21/11
+  // (docs/ra-soat/2026-11-21-ra-soat-dot-2.md) — rớt mạng ở lệnh ghi/đọc bên quản trị
+  // ============================================================
+  {
+    const MANG = { message: "TypeError: Failed to fetch" };
+    // Bắt toast + tự bấm "Đồng ý" ở hộp xác nhận cho phép thử chạy một mạch.
+    const batToast = () => {
+      const w = A.win, g = { t: w.toast, cb: w.confirmBox }, ds = [];
+      w.toast = (m, loi) => ds.push({ m: String(m), loi: !!loi });
+      w.confirmBox = async () => true;
+      return { ds, tra: () => { w.toast = g.t; w.confirmBox = g.cb; } };
+    };
+
+    await check("rà soát 2 G1: Giao hàng loạt rớt mạng lúc ghi lượt giao → bộ KHÔNG bị tắt công khai", async () => {
+      const truoc = DB.vocab_sets.find(s => s.id === "set3").is_published;
+      const nGiao = DB.vocab_set_assignments.length, tt = batToast();
+      try {
+        await A.win.eval(`loadSets().then(() => { selectedSets.clear(); selectedSets.add("set3"); bulkAssignSets();
+          document.getElementById("ba-targets").options[0].selected = true; })`);
+        LOI_GHI.vocab_set_assignments = MANG;
+        await A.win.eval(`doBulkAssign()`);
+        const sau = DB.vocab_sets.find(s => s.id === "set3").is_published;
+        if (DB.vocab_set_assignments.length !== nGiao) return "kho đã có lượt giao mới dù lệnh ghi hỏng?";
+        if (sau !== truoc) return "bộ đang công khai bị chuyển sang giới hạn mà chưa giao được cho ai — cả trường mất bộ này";
+        if (!tt.ds.some(t => t.loi)) return "không báo lỗi";
+        return true;
+      } finally {
+        delete LOI_GHI.vocab_set_assignments; tt.tra();
+        DB.vocab_sets.find(s => s.id === "set3").is_published = truoc;
+        DB.vocab_set_assignments.length = nGiao;
+        await A.win.eval(`selectedSets.clear(); closeModal()`);
+      }
+    });
+
+    await check("rà soát 2 G2: Hẹn ngày ôn rớt mạng (từ chưa có dòng tiến độ) → báo lỗi, không ném lỗi ra ngoài, cửa sổ còn mở", async () => {
+      const tt = batToast(), e0 = A.errs.length, nSrs = DB.srs_states.length;
+      try {
+        await A.win.eval(`openStudentProgress("s1")`);
+        await wait(100);
+        const wid = A.win.eval(`(cur.rows.find(x => !x._srs) || {}).id`);
+        if (!wid) return "dựng sai: s1 không có từ nào chưa học — " + A.win.eval(`JSON.stringify(cur.rows.map(x => x.id))`);
+        await A.win.eval(`selected.clear(); selected.add(${JSON.stringify(wid)}); bulkSchedule();
+          document.getElementById("sch-date").value = todayStr();`);
+        LOI_GHI.srs_states = MANG;
+        let nem = "";
+        try { await A.win.eval(`doBulkSchedule()`); } catch (e) { nem = e.message; }
+        await wait(30);
+        if (nem || A.errs.length > e0) return "lỗi bay ra ngoài, PG bấm Lưu mà không thấy gì: " + (nem || A.errs[A.errs.length - 1]).slice(0, 100);
+        if (!tt.ds.some(t => t.loi)) return "không báo lỗi";
+        if (tt.ds.some(t => !t.loi && /Đã hẹn/.test(t.m))) return "báo 'Đã hẹn' dù kho chối";
+        if (!A.win.document.getElementById("sch-date")) return "cửa sổ đóng mất — PG phải chọn lại ngày";
+        return true;
+      } finally {
+        delete LOI_GHI.srs_states; tt.tra(); DB.srs_states.length = nSrs;
+        await A.win.eval(`selected.clear(); closeModal()`);
+      }
+    });
+
+    // Panel trượt đọc hụt: trước đây đứng "Đang tải..." mãi, lỗi bay ra ngoài.
+    for (const [ten, goi] of [["moPanelTu", `moPanelTu("w1")`], ["moPanelCauHoi", `moPanelCauHoi("q1", "w1")`],
+                              ["moPanelGiaoTu", `moPanelGiaoTu()`]]) {
+      await check(`rà soát 2 D1: ${ten} — mạng hỏng thì panel báo lỗi + Thử lại, không quay 'Đang tải...' mãi`, async () => {
+        const e0 = A.errs.length; let nem = "";
+        try {
+          await A.win.eval(`openStudentProgress("s1")`);
+          await wait(80);
+          Object.keys(DB).forEach(t => LOI_DOC[t] = MANG);
+          try { await A.win.eval(goi); } catch (e) { nem = e.message; }
+          await wait(30);
+          const than = A.win.document.getElementById("panel-than");
+          if (nem || A.errs.length > e0) return "lỗi bay ra ngoài: " + (nem || A.errs[A.errs.length - 1]).slice(0, 100);
+          if (!than) return "panel không mở";
+          if (/Đang tải|Đang lấy/.test(than.textContent)) return "panel vẫn 'Đang tải...'";
+          const nut = than.querySelector("button");
+          if (!nut || !/Thử lại/.test(nut.textContent)) return "thiếu nút Thử lại";
+          Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]);
+          nut.click(); await wait(120);
+          if (/Chưa tải được/.test(A.win.document.getElementById("panel-than").textContent)) return "bấm Thử lại khi mạng tốt mà vẫn báo lỗi";
+          return true;
+        } finally { Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]); A.win.eval(`dongPanel()`); }
+      });
+    }
+
+    // Đọc hụt mà hiện "chưa có gì" là nói dối: PG tưởng em chưa làm từ này bao giờ.
+    for (const [ten, chuanBi, goi, sai] of [
+      ["showHistory", `openStudentProgress("s1")`, `showHistory("w1", "adapt")`, /chưa làm câu nào/],
+      ["showClassHistory", null, `showClassHistory("s1")`, /Chưa có lần chuyển lớp/]]) {
+      await check(`rà soát 2 D2: ${ten} — mạng hỏng thì báo 'chưa tải được', không nói 'chưa có'`, async () => {
+        try {
+          if (chuanBi) { await A.win.eval(chuanBi); await wait(80); }
+          [...Object.keys(DB), "student_class_history"].forEach(t => LOI_DOC[t] = MANG);   // bảng này không có trong kho giả
+          await A.win.eval(goi);
+          const md = A.win.document.querySelector("#modal-root .modal");
+          if (!md) return "không mở cửa sổ";
+          if (sai.test(md.textContent)) return "nói dối: " + md.textContent.replace(/\s+/g, " ").trim().slice(0, 80);
+          if (!/Chưa tải được/.test(md.textContent)) return "không báo chưa tải được";
+          return true;
+        } finally { Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]); A.win.eval(`closeModal()`); }
+      });
+    }
+    // ---- Bàn phím + trình đọc màn hình bên quản trị ----
+    // Nút chỉ có ký hiệu (✕ ▲ ▼ •••) mà không có aria-label: trình đọc màn hình đọc "nhân", "tam giác"...
+    // data-tip KHÔNG phải tên đọc được — nó chỉ là chú thích CSS.
+    check("rà soát 2 K1: nút chỉ có ký hiệu (✕ ▲ ▼ •••) bên quản trị đều có aria-label", () => {
+      // quét đúng admin.html (A.src đã nội tuyến cả common.js, trong đó có ví dụ ở chú thích)
+      const goc = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+      const re = /<button\b([^>]*)>([^<]*)<\/button>/g, loi = []; let m;
+      while ((m = re.exec(goc))) {
+        const chu = m[2].replace(/\$\{[^}]*\}/g, "X").trim();
+        if (/[\p{L}\p{N}]/u.test(chu) || /aria-label/.test(m[1])) continue;
+        if (/title="/.test(m[1])) continue;                        // title là tên đọc được
+        loi.push(`«${chu}» ${(m[1].match(/data-tip="([^"]*)"/) || [])[1] || m[1].trim().slice(0, 40)}`);
+      }
+      return loi.length ? loi.slice(0, 8).join(" · ") : true;
+    });
+    await check("rà soát 2 K2: panel trượt — mở thì focus vào trong, Tab không lọt ra trang sau, đóng thì trả focus về nút đã bấm", async () => {
+      const d = A.win.document, loi = [];
+      const nutMo = d.createElement("button"); nutMo.textContent = "mở"; d.body.appendChild(nutMo); nutMo.focus();
+      try {
+        A.win.eval(`moPanel("Thử", '<button id="pt-1">một</button><button id="pt-2">hai</button>')`);
+        await wait(40);
+        const pn = d.querySelector("#panel-root .panel-truot");
+        if (!pn.contains(d.activeElement)) loi.push("mở panel mà focus vẫn ở trang phía sau");
+        const dong = pn.querySelector(".panel-dau button");
+        if (!/đóng/i.test(dong.getAttribute("aria-label") || "")) loi.push("nút ✕ thiếu aria-label 'Đóng'");
+        d.getElementById("pt-2").focus();
+        d.getElementById("pt-2").dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        if (d.activeElement !== pn.querySelector("button")) loi.push("Tab ở nút cuối không vòng về nút đầu của panel (lọt ra trang phía sau)");
+        A.win.eval(`dongPanel()`); await wait(250);
+        if (d.activeElement !== nutMo) loi.push("đóng panel mà focus không về nút đã mở nó");
+      } finally { nutMo.remove(); A.win.eval(`dongPanel()`); }
+      return loi.length ? loi.join(" · ") : true;
+    });
+    await check("rà soát 2 K2b: bảng lệnh ⌘K — Tab ở mục cuối vòng về ô tìm, không lọt ra trang phía sau", async () => {
+      const d = A.win.document;
+      try {
+        A.win.eval(`moBangLenh(">")`); await wait(60);
+        const hop = d.querySelector(".bl-hop");
+        if (!hop) return "không mở được bảng lệnh";
+        const ds = [...hop.querySelectorAll("button, input")];
+        const cuoi = ds[ds.length - 1]; cuoi.focus();
+        cuoi.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        return hop.contains(d.activeElement) && d.activeElement !== cuoi ? true : "Tab ở mục cuối không vòng lại trong bảng lệnh";
+      } finally { A.win.eval(`dongBangLenh()`); }
+    });
+    await check("rà soát 2 K4: đóng panel rồi mở panel khác ngay (< 180ms) — panel mới không bị dọn mất", async () => {
+      try {
+        A.win.eval(`moPanel("Một", "<p>một</p>"); dongPanel(); moPanel("Hai", "<p id='pn-hai'>hai</p>")`);
+        await wait(260);
+        return A.win.document.getElementById("pn-hai") ? true : "panel 'Hai' biến mất — hẹn giờ dọn của lần đóng trước xoá nhầm";
+      } finally { A.win.eval(`dongPanel()`); await wait(200); }
+    });
+    await check("rà soát 2 K3: chip lớp ở Tổng quan ('Lớp 8A1 · N đến hạn') tới được bằng bàn phím", async () => {
+      await A.win.eval(`loadOverview()`); await wait(80);
+      const chip = [...A.win.document.querySelectorAll("#ov-nav span.badge[onclick]")];
+      if (!chip.length) return "không thấy chip lớp nào ở Tổng quan";
+      const hong = chip.filter(c => c.getAttribute("role") !== "button" || c.tabIndex < 0);
+      return hong.length ? `${hong.length} chip không có role=button + tabindex` : true;
+    });
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
