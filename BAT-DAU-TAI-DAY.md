@@ -3019,6 +3019,12 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
   Đừng dựng lại.
 - **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
   chức năng backup riêng của Supabase.
+- **Bảo mật — PG CHỐT GÁC LẠI (21/11/2026).** Kho thật: RLS bật nhưng luật của `students`,
+  `admin_settings`, `srs_states` đều là `public · ALL · true`; quyền thầy/cô chỉ là cờ
+  `vocab_admin` trong trình duyệt; mật khẩu em lưu chữ thường ở `password_plain`. PG: "web nội bộ
+  dùng cho vui, khi nào cần thì tính sau". **Đừng tự sửa, đừng nhắc lại mỗi phiên.** Khi PG muốn
+  làm: Mức 1 = bỏ `password_plain` + kiểm mật khẩu bằng hàm SQL + cấm anon đọc cột mật khẩu;
+  Mức 2 = thêm Supabase Auth cho thầy/cô + luật RLS. Chi tiết: `docs/ra-soat/2026-11-21-ra-soat-toan-web.md` mục N3.
 
 ---
 ## 10. Câu mở đầu gợi ý cho session mới
