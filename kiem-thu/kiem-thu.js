@@ -18472,6 +18472,46 @@ HARD.unref && HARD.unref();
         } finally { Object.keys(LOI_DOC).forEach(t => delete LOI_DOC[t]); A.win.eval(`closeModal()`); }
       });
     }
+    // ---- Bàn phím + trình đọc màn hình bên quản trị ----
+    // Nút chỉ có ký hiệu (✕ ▲ ▼ •••) mà không có aria-label: trình đọc màn hình đọc "nhân", "tam giác"...
+    // data-tip KHÔNG phải tên đọc được — nó chỉ là chú thích CSS.
+    check("rà soát 2 K1: nút chỉ có ký hiệu (✕ ▲ ▼ •••) bên quản trị đều có aria-label", () => {
+      // quét đúng admin.html (A.src đã nội tuyến cả common.js, trong đó có ví dụ ở chú thích)
+      const goc = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+      const re = /<button\b([^>]*)>([^<]*)<\/button>/g, loi = []; let m;
+      while ((m = re.exec(goc))) {
+        const chu = m[2].replace(/\$\{[^}]*\}/g, "X").trim();
+        if (/[\p{L}\p{N}]/u.test(chu) || /aria-label/.test(m[1])) continue;
+        if (/title="/.test(m[1])) continue;                        // title là tên đọc được
+        loi.push(`«${chu}» ${(m[1].match(/data-tip="([^"]*)"/) || [])[1] || m[1].trim().slice(0, 40)}`);
+      }
+      return loi.length ? loi.slice(0, 8).join(" · ") : true;
+    });
+    await check("rà soát 2 K2: panel trượt — mở thì focus vào trong, Tab không lọt ra trang sau, đóng thì trả focus về nút đã bấm", async () => {
+      const d = A.win.document, loi = [];
+      const nutMo = d.createElement("button"); nutMo.textContent = "mở"; d.body.appendChild(nutMo); nutMo.focus();
+      try {
+        A.win.eval(`moPanel("Thử", '<button id="pt-1">một</button><button id="pt-2">hai</button>')`);
+        await wait(40);
+        const pn = d.querySelector("#panel-root .panel-truot");
+        if (!pn.contains(d.activeElement)) loi.push("mở panel mà focus vẫn ở trang phía sau");
+        const dong = pn.querySelector(".panel-dau button");
+        if (!/đóng/i.test(dong.getAttribute("aria-label") || "")) loi.push("nút ✕ thiếu aria-label 'Đóng'");
+        d.getElementById("pt-2").focus();
+        d.getElementById("pt-2").dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        if (d.activeElement !== pn.querySelector("button")) loi.push("Tab ở nút cuối không vòng về nút đầu của panel (lọt ra trang phía sau)");
+        A.win.eval(`dongPanel()`); await wait(250);
+        if (d.activeElement !== nutMo) loi.push("đóng panel mà focus không về nút đã mở nó");
+      } finally { nutMo.remove(); A.win.eval(`dongPanel()`); }
+      return loi.length ? loi.join(" · ") : true;
+    });
+    await check("rà soát 2 K3: chip lớp ở Tổng quan ('Lớp 8A1 · N đến hạn') tới được bằng bàn phím", async () => {
+      await A.win.eval(`loadOverview()`); await wait(80);
+      const chip = [...A.win.document.querySelectorAll("#ov-nav span.badge[onclick]")];
+      if (!chip.length) return "không thấy chip lớp nào ở Tổng quan";
+      const hong = chip.filter(c => c.getAttribute("role") !== "button" || c.tabIndex < 0);
+      return hong.length ? `${hong.length} chip không có role=button + tabindex` : true;
+    });
   }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

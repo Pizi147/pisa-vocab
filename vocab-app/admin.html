@@ -312,7 +312,7 @@
           <button class="btn-sm btn-ghost" onclick="bulkAction('retire')"><span data-ic="ban"></span> Tắt từ</button>
           <button class="btn-sm btn-ghost" onclick="bulkAction('unretire')"><span data-ic="play"></span> Bật lại</button>
           <button class="btn-sm btn-red" onclick="bulkAction('reset')">↺ Reset tiến độ</button>
-          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" onclick="boChonHet()">✕</button>
+          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" onclick="boChonHet()">✕</button>
         </div>
 
         <div id="dt-body"></div>
@@ -982,8 +982,11 @@
     // không mất vị trí cuộn. Dùng cho mọi thao tác "xem nhanh rồi quay lại".
     // ============================================================
     let _panelDangMo = null;
+    // Nút đã mở panel — đóng panel thì trả focus về đó, không thì người dùng bàn phím rơi về đầu trang.
+    let _panelTraVe = null;
     function moPanel(tieuDe, noiDung, opts = {}) {
       const goc = document.getElementById("panel-root");
+      if (!goc.contains(document.activeElement)) _panelTraVe = document.activeElement;
       goc.innerHTML = `
         <div class="panel-back" onclick="if(event.target===this)dongPanel()">
           <aside class="panel-truot${opts.rong ? " rong" : ""}" role="dialog" aria-label="${esc(tieuDe)}">
@@ -991,13 +994,15 @@
               <b>${tieuDe}</b>
               <span class="spacer" style="flex:1"></span>
               ${opts.nutPhu || ""}
-              <button class="btn-icon btn-sm" data-tip="Đóng (Esc)" onclick="dongPanel()">✕</button>
+              <button class="btn-icon btn-sm" data-tip="Đóng (Esc)" aria-label="Đóng" onclick="dongPanel()">✕</button>
             </header>
             <div class="panel-than" id="panel-than">${noiDung}</div>
           </aside>
         </div>`;
       _panelDangMo = opts.khoa || true;
       requestAnimationFrame(() => goc.querySelector(".panel-back")?.classList.add("hien"));
+      // focus vào nút ✕: không thì Enter mở panel xong, Tab vẫn đi tiếp ở trang phía sau lớp phủ
+      goc.querySelector(".panel-dau button[aria-label='Đóng']")?.focus({ preventScroll: true });
     }
     function dongPanel() {
       const b = document.querySelector(".panel-back");
@@ -1005,12 +1010,26 @@
       b.classList.remove("hien");
       _panelDangMo = null;
       setTimeout(() => { document.getElementById("panel-root").innerHTML = ""; }, 180);
+      if (_panelTraVe?.isConnected) _panelTraVe.focus({ preventScroll: true });
+      _panelTraVe = null;
     }
     // Esc đóng panel trước, rồi mới tới pop-up — đóng đúng lớp trên cùng
     document.addEventListener("keydown", e => {
       if (e.key !== "Escape") return;
       if (document.querySelector(".panel-back")) { dongPanel(); return; }
       if (document.querySelector(".modal-back")) closeModal();
+    });
+    // Tab không lọt ra trang phía sau panel trượt (hộp modal() đã có bẫy riêng ở common.js)
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Tab" || document.querySelector(".modal-back")) return;
+      const hop = document.querySelector(".panel-back .panel-truot");
+      if (!hop) return;
+      const ds = [...hop.querySelectorAll(_DLG_DUNG_DUOC)];
+      if (!ds.length) return;
+      const dau = ds[0], cuoi = ds[ds.length - 1], a = document.activeElement;
+      if (!hop.contains(a)) { e.preventDefault(); dau.focus(); }
+      else if (e.shiftKey && a === dau) { e.preventDefault(); cuoi.focus(); }
+      else if (!e.shiftKey && a === cuoi) { e.preventDefault(); dau.focus(); }
     });
     // Ý4 — mũi tên ← → lật sang em trước/sau khi đang xem chi tiết một em.
     // Bỏ qua khi đang gõ trong ô nhập, không thì cướp phím của người dùng.
@@ -1174,7 +1193,7 @@
       const clsChips = classes0.map(c => {
         const mem = students0.filter(s => s.class_id === c.id);
         const d = mem.reduce((a, s) => a + (per[s.id]?.due || 0), 0);
-        return `<span class="badge ${d ? "orange" : "blue"}" style="cursor:pointer"
+        return `<span class="badge ${d ? "orange" : "blue"}" style="cursor:pointer" role="button" tabindex="0"
           onclick="event.stopPropagation();openClassProgress('${c.id}')">${esc(c.name)}${d ? ` · ${d} đến hạn` : ""}</span>`;
       }).join("") || `<span class="muted" style="font-size:.84rem">Chưa có lớp nào</span>`;
       const unassigned = sets0.filter(s => !s.is_published && !(asg || []).some(a => a.set_id === s.id)).length;
@@ -2777,7 +2796,7 @@
               <!-- Việc THƯỜNG XUYÊN nhất (xem tiến độ) có nhãn chữ rõ ràng.
                    5 việc hiếm gom vào menu ••• để bảng không còn 6 icon phải đoán. -->
               <button class="btn-sm btn-ghost" onclick="openStudentProgress('${s.id}')">${icon("chart")} Tiến độ</button>
-              <button class="btn-icon btn-sm" data-tip="Việc khác" onclick="menuHocSinh(event,'${s.id}')">•••</button></td></tr>`;
+              <button class="btn-icon btn-sm" data-tip="Việc khác" aria-label="Việc khác" onclick="menuHocSinh(event,'${s.id}')">•••</button></td></tr>`;
         }).join("");
         // tóm tắt lớp: nói rõ số ngày im ắng, không chỉ "im ắng"
         const act = members.filter(s => s.is_active !== false);
@@ -2850,8 +2869,8 @@
             <div class="sx-dong">
               <span class="sx-stt">${i + 1}</span>
               <span class="sx-ten"><b>${esc(c.name)}</b></span>
-              <button class="btn-icon btn-sm" data-tip="Lên trên" ${i === 0 ? "disabled" : ""} onclick="doiChoLop(${i}, -1)">▲</button>
-              <button class="btn-icon btn-sm" data-tip="Xuống dưới" ${i === _tuLop.length - 1 ? "disabled" : ""} onclick="doiChoLop(${i}, 1)">▼</button>
+              <button class="btn-icon btn-sm" data-tip="Lên trên" aria-label="Lên trên" ${i === 0 ? "disabled" : ""} onclick="doiChoLop(${i}, -1)">▲</button>
+              <button class="btn-icon btn-sm" data-tip="Xuống dưới" aria-label="Xuống dưới" ${i === _tuLop.length - 1 ? "disabled" : ""} onclick="doiChoLop(${i}, 1)">▼</button>
             </div>`).join("") || `<p class="muted">Chưa có lớp nào.</p>`}
         </div>
         <div class="panel-muc" style="margin-top:var(--s-4)">
@@ -5395,7 +5414,7 @@
           <button class="btn-sm btn-ghost" onclick="bankBulkActive(false)">${icon("pause")} Tắt</button>
           <button class="btn-sm btn-ghost" onclick="bankBulkActive(true)">${icon("play")} Bật</button>
           <button class="btn-sm btn-red" onclick="bankBulkDelete()">${icon("trash")} Xóa đã chọn</button>
-          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" onclick="bankSelectAll(false);document.getElementById('bkq-all').checked=false">✕</button>
+          <button class="btn-icon btn-sm" data-tip="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" onclick="bankSelectAll(false);document.getElementById('bkq-all').checked=false">✕</button>
         </div>` : "";
       container.innerHTML = toolbar + bankWords.map(w => {
         const qs = (w.questions || []).filter(q => q.is_active);
