@@ -309,7 +309,11 @@
       toast("Đã đổi mật khẩu");
     }
     document.getElementById("whoami").textContent = student.display_name;
-    document.getElementById("nav-home").onclick = e => { e.preventDefault(); showHome(); };
+    // L4 (rà soát 21/11): máy tính vẫn thấy hàng tab trong bài. Bấm tab phải đi qua
+    // ĐÚNG lối thoát của ✕ / Back — flashcard còn phải lưu thẻ vừa lật trước khi rời.
+    const quaLoiThoat = () => curView === "session" ? (confirmExit(), true)
+                            : curView === "flashcard" ? (exitFlashcard(), true) : false;
+    document.getElementById("nav-home").onclick = e => { e.preventDefault(); if (!quaLoiThoat()) showHome(); };
     let mySets = [], curSetId = null, curBundle = null, curSession = null;
 
     let curView = "home";
@@ -417,9 +421,9 @@
         tk.open = false; tk.querySelector("summary").focus();
       }
     });
-    document.getElementById("nav-progress").onclick = e => { e.preventDefault(); showMyProgress(); };
+    document.getElementById("nav-progress").onclick = e => { e.preventDefault(); if (!quaLoiThoat()) showMyProgress(); };
     // "Ôn tập" mở TRANG TỔNG QUAN 3 khối, không nhảy thẳng vào một mục.
-    document.getElementById("nav-review").onclick = e => { e.preventDefault(); showReviewHub(); };
+    document.getElementById("nav-review").onclick = e => { e.preventDefault(); if (!quaLoiThoat()) showReviewHub(); };
 
     // ---------------- TRANG CHỦ ----------------
     // ⚠️ LƯỚI AN TOÀN CỦA TRANG CHỦ.
@@ -2640,14 +2644,21 @@
     async function _openFlashcardPickerThat() {
       switchView("fcmodes");
       document.getElementById("fc-mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
-      const statuses = await getFlashcardStatuses(student.id, curSetId);
+      // L3 chỉ ĐI NHỜ gói bộ đã có sẵn trong đệm (vào từ màn bộ là có) — tự đi tải là thêm
+      // 4 lượt đọc cho màn này (phép thử tốc độ canh). Không có sẵn thì thôi, bấm vào vẫn báo.
+      const goi = nhoTamCoSan(`bundle:${student.id}:${curSetId}`);
+      const [statuses, bundle] = await Promise.all([getFlashcardStatuses(student.id, curSetId), goi && goi.catch(() => null)]);
       document.getElementById("fc-mode-buttons").innerHTML = `<div class="mode-grid g2">` +
         Object.entries(FC_MODES).map(([k, m]) => {
           const ms = statuses[k];
+          // L3: bộ chưa có thẻ cho chế độ này thì nói NGAY, đừng để em bấm rồi mới báo.
+          // Vẫn để bấm được (toast nói lý do) — nút disabled thì bàn phím không tới, không đọc được vì sao.
+          const trong = !!bundle && !ms.inProgress && !theCuaCheDo(bundle.words, k).length;
           const status = ms.inProgress
             ? `<span class="badge orange">${icon("pause")} đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
+            : trong ? `<span class="badge">chưa có dữ liệu</span>`
             : `<span class="badge">đã xem ${ms.completedTotal} lượt</span>`;
-          return `<button class="mode-card primary" onclick="moTheGhiNho('${k}')">
+          return `<button class="mode-card primary${trong ? " locked" : ""}"${trong ? ` aria-disabled="true"` : ""} onclick="moTheGhiNho('${k}')">
             <span class="m-ico">${icon(m.icon)}</span>
             <span class="m-name">${esc(m.label)}</span>
             <span class="m-desc">${esc(m.desc || "")}</span>

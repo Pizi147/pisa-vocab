@@ -18142,6 +18142,69 @@ HARD.unref && HARD.unref();
     } finally { LOI_DOC.students = cu; if (cu === undefined) delete LOI_DOC.students; S.errs.length = 0; }
   });
 
+
+  // L1 + L2: lời mô tả phải nói đúng thao tác thật
+  check("rà soát 21/11 L1/L2: Nối từ ghi 'Chạm' (không 'Kéo'); thưởng flashcard ghi 'lật thẻ' (không 'đánh giá')", () => {
+    const loi = [];
+    ["matching_meaning", "matching_synonym"].forEach(k => {
+      const ds = S.win.eval(`MODES_V3.${k}.desc`);
+      if (/Kéo/i.test(ds) || !/Chạm/.test(ds)) loi.push(k + ": '" + ds + "'");
+    });
+    const eg = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8").split("\n").find(l => /^\s*flashcard_first_bonus:/.test(l)) || "";
+    if (/đánh giá/.test(eg) || !/lật thẻ/.test(eg)) loi.push("chú thích flashcard_first_bonus: " + eg.trim());
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // L3: bộ chưa có đồng nghĩa → thẻ "Từ đồng nghĩa" phải trông khoá + nói lý do NGAY
+  await check("rà soát 21/11 L3: Chọn Flashcard — bộ chưa có đồng nghĩa thì 'Từ đồng nghĩa' mờ + nhãn chưa có dữ liệu", async () => {
+    const r = await S.win.eval(`(async function(){
+      const g = { st: getFlashcardStatuses }, loi = [], kh = "bundle:" + student.id + ":" + curSetId;
+      try {
+        getFlashcardStatuses = async () => ({ meaning: { inProgress: null, completedTotal: 0 }, synonym: { inProgress: null, completedTotal: 0 } });
+        const w = (id, syn) => ({ id, term: id, _srs: null, word_senses: [{ id: "se" + id, definition: "nghĩa", word_synonyms: syn ? [{ synonym_text: "x" }] : [] }] });
+        for (const [coDN, ten] of [[false, "không"], [true, "có"]]) {
+          // màn chỉ đi nhờ gói bộ CÓ SẴN trong đệm (vào từ màn bộ) — đặt sẵn vào đệm
+          _qCache.set(kh, { t: Date.now(), p: Promise.resolve({ words: [w("l3a", coDN), w("l3b", false)] }) });
+          await openFlashcardPicker();
+          const the = [...document.querySelectorAll("#fc-mode-buttons .mode-card")];
+          const dn = the.find(b => /đồng nghĩa/i.test(b.textContent)), ng = the.find(b => /Nghĩa của từ/.test(b.textContent));
+          if (!dn || !ng) { loi.push("không vẽ đủ 2 chế độ"); break; }
+          const khoa = dn.classList.contains("locked") && dn.getAttribute("aria-disabled") === "true" && /chưa có/.test(dn.textContent);
+          if (!coDN && !khoa) loi.push("bộ KHÔNG có đồng nghĩa mà thẻ vẫn trông bấm được");
+          if (coDN && (dn.classList.contains("locked") || /chưa có/.test(dn.textContent))) loi.push("bộ CÓ đồng nghĩa mà thẻ bị khoá");
+          if (ng.classList.contains("locked")) loi.push("thẻ Nghĩa bị khoá oan");
+        }
+        // không có gói trong đệm → không tự đi tải (phép thử tốc độ), cũng không khoá oan
+        _qCache.delete(kh);
+        await openFlashcardPicker();
+        if (document.querySelector("#fc-mode-buttons .mode-card.locked")) loi.push("không có gói trong đệm mà vẫn khoá");
+      } finally { getFlashcardStatuses = g.st; _qCache.delete(kh); switchView("home"); }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // L4: máy tính còn hàng tab trong bài — bấm tab phải đi qua ĐÚNG lối thoát có lưu
+  check("rà soát 21/11 L4: đang làm bài / xem flashcard, bấm tab Trang chủ/Ôn tập/Tiến độ = đi qua lối thoát (confirmExit / exitFlashcard)", () => {
+    const r = S.win.eval(`(function(){
+      const g = { ce: confirmExit, ef: exitFlashcard }, loi = [];
+      let dem = { ce: 0, ef: 0 };
+      try {
+        confirmExit = () => { dem.ce++; }; exitFlashcard = () => { dem.ef++; };
+        for (const id of ["nav-home", "nav-review", "nav-progress"]) {
+          for (const [man, k] of [["session", "ce"], ["flashcard", "ef"]]) {
+            switchView(man); const truoc = dem[k];
+            document.getElementById(id).click();
+            if (dem[k] !== truoc + 1) loi.push(man + " · " + id + ": không đi qua lối thoát");
+            if (curView !== man) loi.push(man + " · " + id + ": rời bài thẳng sang " + curView);
+          }
+        }
+      } finally { confirmExit = g.ce; exitFlashcard = g.ef; switchView("home"); }
+      return loi.length ? loi.join(" · ") : "OK";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
