@@ -1,5 +1,7 @@
 # Màu "mỗi khu một màu" (phương án D + sửa nền tối B) — 21/11/2026
 
+> **Đã làm** (nhánh `claude/mau-khu-mot-mau`, cache v173). Người làm tự quyết: nền tối `--on-blue`/`--on-fill` đổi sang chữ mực `#17130B` (chữ trắng trên `--blue` tối `#5B78F0` chỉ 3,9:1); `html.light` khai lại `--sun/--blue/--mint/--coral/--amber` gốc vì `:root` đã đổi; luật "không tô tab Trang chủ khi đang làm bài" thêm `#id` để thắng màu khu.
+
 PG duyệt phương án sau khi xem ảnh so sánh 4 phương án trên trang chủ thật
 (hiện tại · A+B · C · D). Bản dựng thử (CSS đè, không đụng code) nằm ở scratchpad phiên này.
 
