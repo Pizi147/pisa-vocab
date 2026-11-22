@@ -181,7 +181,7 @@ function chonCheDoMau(daLuu, mayToi) {
 // Thanh trình duyệt trên điện thoại: hai thẻ theme-color theo máy (HTML), nhưng em
 // tự đổi chế độ thì ép CẢ HAI về màu đang hiệu lực để thanh đổi theo nút.
 function capNhatThemeColor() {
-  const mau = document.documentElement.classList.contains("light") ? "#FFF6E5" : "#2A2631";
+  const mau = document.documentElement.classList.contains("light") ? "#F3F0E8" : "#1C1B19";
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", mau));
 }
 function toggleTheme() {
