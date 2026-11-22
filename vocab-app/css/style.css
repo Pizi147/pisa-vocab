@@ -697,6 +697,10 @@ tbody tr:last-child td { border-bottom: none; }
   padding: 6px 14px; font-size: .88rem;
 }
 #bang-canh-bao .cb-btn .ic { width: 16px; height: 16px; }
+/* "Thử lại" là nút ghost viền + chữ màu nhấn, không tô nền: băng nằm đè lên màn đã có nút
+   đậm của nó (vd "Ôn tập hôm nay") — luật mỗi màn MỘT nút nền màu nhấn. */
+#bang-canh-bao .cb-btn, #bang-canh-bao .cb-btn.btn-ink { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+#bang-canh-bao .cb-btn:hover { background: var(--card2); filter: none; }
 #bang-canh-bao .cb-x { width: 44px; padding: 0; background: transparent; color: var(--text); border: 1px solid var(--edge); }
 #bang-canh-bao .cb-x .ic { width: 18px; height: 18px; }
 
@@ -1509,7 +1513,7 @@ details.card > summary:hover { color: var(--accent); }
    thật. Vạch dọc nói đúng điều cần nói mà không tô màu vào dữ liệu. Đủ rõ để thấy,
    không đủ đậm để tranh chỗ với đường số liệu. */
 .ch-tuan { stroke: var(--border); stroke-width: 1.5; opacity: .85; }
-.ch-today { fill: rgb(157 176 255 / .13); }
+.ch-today { fill: rgb(227 160 124 / .1); }   /* cột hôm nay: màu nhấn rất nhạt (tối) — sáng khai lại ở đầu file */
 /* ĐƯỜNG SỐ CÂU + BÓNG ĐỔ dưới đường. Bóng chỉ để mắt bám lấy hình dạng cả kỳ,
    nên phải RẤT NHẠT — đậm lên là nó thành một khối màu và che mất chính đường. */
 .ch-net { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
