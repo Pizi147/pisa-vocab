@@ -1,0 +1,36 @@
+# ============================================================
+# SAO LƯU DỮ LIỆU SUPABASE HẰNG TUẦN
+# ============================================================
+# Kết quả đẩy lên ARTIFACT (giữ 90 ngày), KHÔNG commit vào repo: dữ liệu có mật khẩu
+# học sinh, để trong lịch sử git là lộ vĩnh viễn kể cả sau khi xoá file.
+name: Sao lưu dữ liệu
+
+on:
+  schedule:
+    # 15:17 UTC Chủ nhật = 22:17 Chủ nhật giờ Việt Nam (đêm, không ai đang học).
+    - cron: "17 15 * * 0"
+  workflow_dispatch:
+
+jobs:
+  sao-luu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: "package.json"
+      - name: Đọc mọi bảng từ Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: node kiem-thu/sao-luu.js sao-luu
+      # if: always() — bảng nào lỗi thì bước trên đỏ, nhưng các bảng đã lưu được vẫn phải
+      # có để tải về, thà sao lưu thiếu còn hơn không có gì.
+      - name: Tải bản sao lưu lên (giữ 90 ngày)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sao-luu-${{ github.run_id }}
+          path: sao-luu/
+          retention-days: 90
+          if-no-files-found: ignore
