@@ -1,0 +1,15 @@
+body{margin:0}
+.tb{display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--card)}
+.tb b{font-size:1.05rem}.tb nav{display:flex;gap:4px;flex:1}.tb nav a{padding:6px 12px;border-radius:8px;color:var(--muted);font-size:.95rem}
+.tb nav a.on{background:color-mix(in srgb,var(--accent-btn) 14%,var(--card));color:var(--accent);font-weight:600}
+.tb .tim{border:1px solid var(--edge);border-radius:8px;padding:6px 12px;color:var(--muted);font-size:.9rem;width:200px}
+.tb .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--vien-mau);position:relative}
+.tb .ic i{position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;font-style:normal;font-size:.7rem;border-radius:9px;padding:0 5px}
+main{max-width:1120px;margin:0 auto;padding:24px}
+h1{font-size:1.6rem;margin:0 0 4px}.tom{color:var(--muted);font-size:1.02rem;margin:0 0 20px}.tom b{color:var(--text)}
+h2{font-size:1.1rem;margin:28px 0 10px;display:flex;align-items:baseline;gap:10px}h2 small{color:var(--muted);font-weight:400;font-size:.88rem}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.do{background:var(--red)}.vang{background:var(--orange)}.xanh{background:var(--green)}.xam{background:var(--muted);opacity:.5}
+.btn{border:1px solid var(--edge);background:transparent;color:var(--text);border-radius:8px;padding:6px 14px;font:inherit;font-size:.9rem}
+.mo{color:var(--muted);font-size:.9rem}
+@media(max-width:600px){.tb nav,.tb .tim{display:none}main{padding:16px}}

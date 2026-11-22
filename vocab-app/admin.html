@@ -76,19 +76,26 @@
         </div>
         <div class="bp-body" id="bell-body"><p class="muted" style="padding:10px">Đang kiểm tra...</p></div>
         <div style="padding:0 12px 12px">
-          <a href="#" onclick="showDismissedNotis();return false" class="muted" style="font-size:.8rem">Xem lại các mục đã ẩn (<span id="bell-hidden-n">0</span>)</a>
+          <a href="#" onclick="showDismissedNotis();return false" class="muted" style="font-size:.82rem">Xem lại các mục đã ẩn (<span id="bell-hidden-n">0</span>)</a>
         </div>
       </div>
     </div>
 
-    <button aria-label="Cài đặt — tham số ôn tập, mật khẩu" class="btn-icon btn-sm" data-tab="settings" data-tip="Cài đặt — tham số ôn tập, mật khẩu"><span data-ic="settings"></span></button>
-    <!-- Trên điện thoại rút còn "Thoát" (xem CSS .dx-chu). Giữ aria-label vì rút
-         chữ là rút luôn tên nút với trình đọc màn hình.
-         ⚠️ KHÔNG DÙNG KÝ TỰ ⏻ (U+23FB) Ở ĐÂY. Đó là ký hiệu kỹ thuật, KHÔNG phải
-         emoji, và rất nhiều font Android không có nó — máy PG hiện ra một Ô VUÔNG
-         RỖNG (ảnh chụp 02/09/2026). Nút quan trọng nhất thanh trên mà không đọc
-         được là chữ gì. Nay dùng CHỮ ở cả hai cỡ màn hình: chữ thì font nào cũng vẽ được. -->
-    <button class="btn-ghost btn-sm" data-tip="Thoát khỏi trang quản trị" aria-label="Đăng xuất" onclick="clearAdminSession();location.href='admin-login.html'"><span class="dx-ngan">Thoát</span><span class="dx-chu">Đăng xuất</span></button>
+    <!-- MENU TÀI KHOẢN (22/11/2026): thanh trên chỉ còn 3 điều khiển ngoài tab —
+         tìm · chuông · tài khoản. Cài đặt (mỗi tháng mở vài lần), đổi nền, đăng
+         xuất vào đây: cùng một kiểu <details class="tai-khoan"> với trang của em.
+         Nút đổi nền viết SẴN id="theme-btn" để mountThemeButton (common.js) khỏi
+         gắn thêm một nút ra ngoài thanh.
+         ⚠️ Đăng xuất dùng CHỮ, không dùng ký tự ⏻ (U+23FB): nhiều font Android
+         không có nó — máy PG hiện ô vuông rỗng (ảnh chụp 02/09/2026). -->
+    <details id="tai-khoan" class="tai-khoan">
+      <summary aria-label="Tài khoản" title="Tài khoản"><span data-ic="user"></span></summary>
+      <div class="tb-phai">
+        <button class="btn-ghost btn-sm" data-tab="settings"><span data-ic="settings"></span>Cài đặt</button>
+        <button id="theme-btn" class="btn-ghost btn-sm" onclick="toggleTheme()"><span class="ic-doi"></span></button>
+        <button class="btn-ghost btn-sm nut-dang-xuat" onclick="clearAdminSession();location.href='admin-login.html'"><span data-ic="logout"></span>Đăng xuất</button>
+      </div>
+    </details>
     </div>
   </div>
 
@@ -100,40 +107,44 @@
     <div id="tab-overview">
       <div class="page-head">
         <h1>Tổng quan</h1>
-        <span class="sub" id="ov-today"></span>
         <span class="spacer" style="flex:1"></span>
         <button class="btn-ghost btn-sm" onclick="weeklyReport()"><span data-ic="clipboard"></span> Báo cáo tuần</button>
       </div>
-
       <!-- ============================================================
-           MỘT DANH SÁCH VIỆC  (Giấy & Mực bước 3, 22/11/2026)
+           BẢNG TIN (PG chốt 22/11/2026 — spec 2026-11-22-tong-quan-va-chuyen-dong)
            ============================================================
-           Trước đây Tổng quan có BA chỗ cùng nói "việc cần làm": khối "Nên làm
-           trước" (3 việc của chuông), lối vào "từ bị đẩy lùi", và "Việc cần xử lý"
-           (hai thẻ Học sinh / Bộ từ, mỗi thẻ lại lồng thẻ lớp bên trong). Cùng một
-           bộ quá hạn hiện hai lần, ba kiểu khung khác nhau — PG: "quá tải, chóng mặt".
-           Nay là MỘT danh sách, mỗi dòng: chấm mức (màu + chữ) · một câu · một nút;
-           việc phụ vào menu •••. Danh sách đầy đủ vẫn nằm ở chuông 🔔. -->
-      <div class="section-title"><h2>Việc cần làm</h2><span class="line"></span>
-        <span class="muted" style="font-size:.82rem" id="ac-sum">đang kiểm tra…</span></div>
-      <div class="viec-ds"><div class="viec-trong" id="action-center"><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
+           Thứ tự PG chốt, ĐỪNG đảo: dòng tóm tắt → 3 ô số → Việc cần làm (gập sẵn)
+           → thẻ từng lớp → Lịch sử học (gập sẵn). PG: "thứ cần chú ý, thứ cần làm
+           lên đầu". Trước đây 4 ô số ngang hàng trung tính + hàng chip lớp phẳng:
+           nhìn không biết số nào đáng lo, lớp nào đang đuối. -->
+      <p class="ov-tomtat" id="ov-today"></p>
 
-      <!-- Nhịp hôm nay: số để nắm tình hình, không phải việc — nên đứng SAU danh
-           sách việc và để trung tính (không tô màu), mắt khỏi bị kéo đi. -->
-      <div class="section-title"><h2>Nhịp hôm nay</h2><span class="line"></span>
-        <span class="muted" style="font-size:.82rem">toàn trường</span></div>
-
-      <div class="tiles" id="ov-pulse">
+      <!-- 3 ô to. CHỈ ô đáng lo mới có màu (xem veOChuY / NGUONG_QUA_HAN_TB);
+           ô bình thường số màu chữ — màu là để kéo mắt, tô hết thì hết kéo. -->
+      <div class="tiles ov-so3" id="ov-pulse">
         <div class="tile"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
       </div>
 
-      <!-- Hàng chip lớp: đi nhanh tới tiến độ từng lớp, kèm số từ đến hạn. -->
-      <div id="ov-nav"></div>
+      <!-- MỘT DANH SÁCH VIỆC (Giấy & Mực bước 3) nay GẬP SẴN: dòng tiêu đề đã nói
+           đủ "mấy việc, mấy gấp, gấp là gì" — mở ra mới thấy từng dòng. Không nhớ
+           trạng thái mở/gập: mỗi lần vào là một lần đọc dòng tóm tắt, đó là ý PG.
+           Danh sách đầy đủ vẫn nằm ở chuông 🔔. -->
+      <details class="ov-viec" id="ov-viec">
+        <summary><h2>Việc cần làm</h2><span class="ov-viec-tom" id="ac-sum">đang kiểm tra…</span></summary>
+        <div class="viec-ds"><div class="viec-trong" id="action-center"><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
+      </details>
 
-      <!-- Hoạt động toàn hệ thống -->
-      <div class="section-title"><h2>Lịch sử học</h2><span class="line"></span>
-        <span class="muted" style="font-size:.82rem">toàn bộ học sinh</span></div>
-      <div class="card"><div id="ov-chart" class="muted">Đang tải...</div></div>
+      <!-- Thẻ từng lớp: lớp có em cần chú ý lên trước. Cả thẻ là một lối vào
+           tiến độ lớp (openClassProgress) — thay hàng chip lớp phẳng cũ. -->
+      <div class="section-title"><h2>Các lớp</h2><span class="line"></span>
+        <span class="muted" id="ov-lop-phu">bấm vào lớp để xem từng em</span></div>
+      <div class="ov-lop" id="ov-lop"></div>
+
+      <!-- Lịch sử học: để xem lại xu hướng, không phải việc hằng ngày → gập sẵn. -->
+      <details class="ov-lichsu" id="ov-lichsu">
+        <summary><h2>Lịch sử học</h2><span class="muted">toàn bộ học sinh · bấm để mở</span></summary>
+        <div class="card"><div id="ov-chart" class="muted">Đang tải...</div></div>
+      </details>
 
     </div>
 
@@ -632,7 +643,11 @@
       { nhan: "Xem tiến độ",          icon: icon("chart"), chay: () => loadProgress() },
       { nhan: "Kho câu hỏi",          icon: icon("pencil"), chay: () => showTab("bank") },
       { nhan: "Cài đặt",              icon: icon("settings"), chay: () => showTab("settings") },
-      { nhan: "Đổi sáng / tối",       icon: icon("sun"), chay: () => toggleTheme?.() }
+      { nhan: "Đổi sáng / tối",       icon: icon("sun"), chay: () => toggleTheme?.() },
+      // Hai danh sách em này trước nằm ở ô "Im ắng ≥ 3 ngày" / "Đã học hôm nay"
+      // của Tổng quan. Ô im ắng đã gộp vào "Em cần chú ý" (22/11) — giữ lối vào ở đây.
+      { nhan: "Em im ắng từ 3 ngày",  icon: icon("sleep"), chay: () => moDsHocSinh('im-ang') },
+      { nhan: "Em chưa vào làm bài hôm nay", icon: icon("users"), chay: () => moDsHocSinh('chua-hoc-hom-nay') }
     ];
 
     // ---- Ý6: nhớ những chỗ vừa xem ----
@@ -900,6 +915,22 @@
         bank: loadBank, progress: loadProgress, settings: loadSrsConfig })[name]?.();
     }
     document.querySelectorAll("[data-tab]").forEach(a => a.onclick = e => { e.preventDefault(); showTab(a.dataset.tab); });
+    // Menu tài khoản: vẽ biểu tượng nút đổi nền (HTML tĩnh không gọi được icon()
+    // kèm lớp ic-sun/ic-moon), đóng khi bấm ra ngoài / bấm một mục / Esc — cùng
+    // cách trang của em làm với #tai-khoan.
+    (() => {
+      const tk = document.getElementById("tai-khoan");
+      const doi = tk?.querySelector("#theme-btn .ic-doi");
+      if (doi) { doi.innerHTML = icon("sun", "ic-sun") + icon("moon", "ic-moon"); capNhatNutMau(); }
+      document.addEventListener("click", e => {
+        if (tk?.open && (!tk.contains(e.target) || e.target.closest(".tb-phai button"))) tk.open = false;
+      });
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && tk?.open && !document.querySelector(".modal-back")) {
+          tk.open = false; tk.querySelector("summary").focus();
+        }
+      });
+    })();
 
     function modal(html) {
       document.getElementById("modal-root").innerHTML =
@@ -1075,11 +1106,11 @@
       xoaCanhBao("tong-quan");
     }
     async function _loadOverviewThat() {
-      document.getElementById("ov-today").textContent =
-        "Hôm nay, " + fmtDate(todayStr());
-      skeleton("ov-pulse", 4, "tile");
-      skeleton("ov-nav", 2, "nav");
-      const today = todayStr(), d3 = addDaysStr(-3);
+      skeleton("ov-pulse", 3, "tile");
+      skeleton("ov-lop", 2, "nav");
+      // homQua / tuan: hai mốc cho "hôm qua x%" (ô 1) và "% đúng tuần này" (thẻ lớp).
+      // tuan = 7 ngày gồm hôm nay — ĐÚNG mốc `week` của bảng Lớp & Học sinh.
+      const today = todayStr(), d3 = addDaysStr(-3), homQua = addDaysStr(-1), tuan = addDaysStr(-6);
       // loadConfig chạy SONG SONG với các truy vấn khác, không xếp hàng chờ
       // ĐÃ BỎ hai truy vấn đếm (tổng số từ · tổng số câu đang bật): chúng được
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
@@ -1106,7 +1137,7 @@
 
       // --- gom theo học sinh ---
       const per = {};
-      const g = id => per[id] = per[id] || { due: 0, learned: 0, mastered: 0, t: 0, c: 0, tToday: 0, cToday: 0, last: null };
+      const g = id => per[id] = per[id] || { due: 0, od: 0, learned: 0, mastered: 0, t: 0, c: 0, tToday: 0, cToday: 0, tQua: 0, t7: 0, c7: 0, last: null };
       (srs || []).forEach(s => {
         const p = g(s.student_id);
         // laTuDangHoc: bậc ≥ 1, chưa được duyệt cho nghỉ, chưa vượt kiểm tra cuối
@@ -1120,6 +1151,8 @@
         // rất nặng nằm ngay trên đường vẽ màn hình đầu tiên, để lấy con số không
         // ai nhìn. Chỗ thật sự hiển thị là bảng Lớp & Học sinh và tab Tiến độ.
         if (denHanRoi(s)) p.due++;
+        // od = ĐÃ QUÁ hạn (quaHanRoi) — cùng hàm với cột "quá hạn" ở Lớp & Học sinh.
+        if (quaHanRoi(s)) p.od++;
       });
       // atts nay là bản ĐÃ GOM THEO NGÀY: mỗi dòng là (một em, một ngày).
       // ⚠️ p.last từ nay là một NGÀY "YYYY-MM-DD", không còn là thời điểm đầy đủ.
@@ -1131,9 +1164,10 @@
         const p = g(r.student_id);
         p.t += r.tong; p.c += r.dung;
         if (r.ngay === today) { p.tToday += r.tong; p.cToday += r.dung; }
+        if (r.ngay === homQua) p.tQua += r.tong;
+        if (r.ngay >= tuan) { p.t7 += r.tong; p.c7 += r.dung; }
         if (!p.last || r.ngay > p.last) p.last = r.ngay;
       });
-      ovCache = { students: students0, classes: classes0, per, cfg };
 
       const active = students0.filter(s => s.is_active !== false);
       const dueTotal = active.reduce((a, s) => a + (per[s.id]?.due || 0), 0);
@@ -1147,13 +1181,16 @@
       // ⚠️ ĐỦ BA ĐƯỜNG VÀO, GIỐNG HỆT TRANG CỦA EM. Bản cũ chỉ xét mốc 10 câu, nên
       // một em xong hết phần ôn (buổi chỉ có 3 từ) hoặc một ngày kho không giao gì
       // thì trang em ghi "có học" mà ô này ghi "chưa học" — hai màn hình cãi nhau.
-      const flowHomNay = id => !!dauNgay?.flow?.[id]?.has(today);
-      const ranhHomNay = id => !!dauNgay?.visit?.[id]?.has(today);
-      const studiedToday = active.filter(s => {
-        const cau = per[s.id]?.tToday || 0;
-        const duTu = (per[s.id]?.learned || 0) >= MOC_TU_DANG_HOC;
-        return laNgayCoHoc(cau, flowHomNay(s.id), duTu && ranhHomNay(s.id) && !cau);
-      }).length;
+      // coHocNgay: một hàm cho cả HÔM NAY lẫn HÔM QUA (ô 1 ghi "hôm qua x%"),
+      // để hai con số đặt cạnh nhau đo bằng đúng một thước.
+      const coHocNgay = (id, ngay) => {
+        const cau = ngay === today ? (per[id]?.tToday || 0) : (per[id]?.tQua || 0);
+        const duTu = (per[id]?.learned || 0) >= MOC_TU_DANG_HOC;
+        return laNgayCoHoc(cau, !!dauNgay?.flow?.[id]?.has(ngay), duTu && !!dauNgay?.visit?.[id]?.has(ngay) && !cau);
+      };
+      const daHoc = new Set(active.filter(s => coHocNgay(s.id, today)).map(s => s.id));
+      const studiedToday = daHoc.size;
+      const studiedYest = active.filter(s => coHocNgay(s.id, homQua)).length;
       const coVaoLam = active.filter(s => (per[s.id]?.tToday || 0) > 0).length;
       const qToday = active.reduce((a, s) => a + (per[s.id]?.tToday || 0), 0);
       const cToday = active.reduce((a, s) => a + (per[s.id]?.cToday || 0), 0);
@@ -1162,47 +1199,25 @@
         return !l || l < d3;
       }).length;
 
-      // Ô số TRUNG TÍNH (Giấy & Mực bước 3): không tô màu theo tốt/xấu, không
-      // biểu tượng — màu đỏ/cam để dành cho danh sách việc phía trên. Bốn ô nằm
-      // trên một hàng; ô "Việc cần xử lý" cũ đã bỏ vì danh sách việc tự ghi số.
-      const tile = (val, lab, sub, onclick) =>
-        `<div class="tile" ${onclick ? `role="button" tabindex="0" style="cursor:pointer" onclick="${onclick}"` : ""}>
-          <div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
-      document.getElementById("ov-pulse").innerHTML =
-        // TRUNG BÌNH MỖI EM (xem tbMoiEm) — tổng vẫn ghi ở dòng phụ để thầy/cô
-        // vẫn nắm được quy mô, nhưng con số to phải là thứ so sánh được.
-        tile(tbMoiEm(dueTotal, active.length), "Từ đến hạn ôn",
-             dueTotal ? `trung bình mỗi em · ${dueTotal} từ ở ${dueStudents} em` : "không ai bị dồn bài",
-             "showTab('progress')") +
-        // Ý13: mỗi ô chỉ số là một LỐI VÀO có sẵn bộ lọc, không bắt tự đi tìm.
-        tile(`${studiedToday}/${active.length}`, "Đã học hôm nay",
-             `từ ${MOC_CAU_CO_HOC} câu trở lên`
-               + (coVaoLam > studiedToday ? ` · ${coVaoLam - studiedToday} em mới vào làm vài câu` : "")
-               + (active.length - coVaoLam ? ` · ${active.length - coVaoLam} em chưa vào — bấm để xem` : ""),
-             "moDsHocSinh('chua-hoc-hom-nay')") +
-        tile(tbMoiEm(qToday, active.length), "Câu làm hôm nay",
-             qToday ? `trung bình mỗi em · ${Math.round(cToday / qToday * 100)}% đúng · ${qToday} câu cả trường`
-                    : "chưa có lượt nào") +
-        tile(quiet, "Im ắng ≥ 3 ngày",
-             quiet ? "bấm để xem đúng các em này" : "cả trường đều đặn",
-             "moDsHocSinh('im-ang')");
-
-      // --- thẻ điều hướng ---
-      const clsChips = classes0.map(c => {
-        const mem = students0.filter(s => s.class_id === c.id);
-        const d = mem.reduce((a, s) => a + (per[s.id]?.due || 0), 0);
-        return `<span class="badge" style="cursor:pointer" role="button" tabindex="0"
-          onclick="event.stopPropagation();openClassProgress('${c.id}')">${esc(c.name)}${d ? ` · ${d} đến hạn` : ""}</span>`;
-      }).join("") || `<span class="muted" style="font-size:.84rem">Chưa có lớp nào</span>`;
+      const odTotal = active.reduce((a, s) => a + (per[s.id]?.od || 0), 0);
+      // --- thẻ lớp: số của từng lớp, cùng nguồn per[] ở trên ---
+      const lop = classes0.map(c => {
+        const mem = active.filter(s => s.class_id === c.id);
+        const t7 = mem.reduce((a, s) => a + (per[s.id]?.t7 || 0), 0);
+        const c7 = mem.reduce((a, s) => a + (per[s.id]?.c7 || 0), 0);
+        return { id: c.id, name: c.name, si: mem.length,
+          hoc: mem.filter(s => daHoc.has(s.id)).length,
+          pct: t7 ? Math.round(c7 / t7 * 100) : null,
+          od: mem.reduce((a, s) => a + (per[s.id]?.od || 0), 0) };
+      });
+      ovCache = { students: students0, classes: classes0, per, cfg,
+        tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
+               od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
+      veBangTin();
       const unassigned = sets0.filter(s => !s.is_published && !(asg || []).some(a => a.set_id === s.id)).length;
-
-      document.getElementById("ov-nav").innerHTML = `
-        <div class="ov-quick">
-          <span class="muted">Xem tiến độ lớp:</span>
-          ${clsChips}
-          ${unassigned ? `<span class="spacer" style="flex:1"></span>
-            <button class="btn-sm btn-ghost" style="margin:0" onclick="showTab('sets')">${icon("book")} ${unassigned} bộ chưa gán</button>` : ""}
-        </div>`;
+      // lối vào "bộ chưa gán" cũ (ở hàng chip lớp) — giữ, đặt cạnh tiêu đề Các lớp
+      document.getElementById("ov-lop-phu").innerHTML = "bấm vào lớp để xem từng em"
+        + (unassigned ? ` · <a href="#" onclick="showTab('sets');return false">${unassigned} bộ chưa gán</a>` : "");
 
       // --- biểu đồ toàn hệ thống (có nút chọn 7/14/30/90 ngày) ---
       // BỐN Ô cho toàn trường (PG chốt 02/09/2026): "Em có học" và "Câu/em/ngày"
@@ -1219,6 +1234,88 @@
                   tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả trường đang đều đặn."}` }]
       });
     }
+    // ============================================================
+    // BẢNG TIN TỔNG QUAN (22/11/2026): dòng tóm tắt · 3 ô số · thẻ lớp
+    // ============================================================
+    // Vẽ từ HAI nguồn đã có, không tính lại theo cách khác:
+    //   • ovCache (loadOverview)      — đã học hôm nay, quá hạn, % đúng tuần;
+    //   • _ac (loadNotifications)     — em cần chú ý + lý do, số việc.
+    // Hai nguồn về lúc khác nhau, nên ai về sau cũng gọi lại veBangTin(); phần
+    // nào chưa có số thì ghi "…" chứ KHÔNG ghi 0 (0 em cần chú ý là nói dối).
+    //
+    // Ô "Từ quá hạn" chỉ tô cam khi TRUNG BÌNH mỗi em từ mốc này trở lên. Vì sao
+    // 3: dưới 3 từ/em là mức một buổi ôn tự dọn được; từ 3 trở lên là cả lớp bắt
+    // đầu dồn bài — đáng để thầy/cô nhìn. (Tự chọn 22/11; đổi ở đây là đủ.)
+    const NGUONG_QUA_HAN_TB = 3;
+    const THU_VN = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+    let _acTong = null;   // số việc ở danh sách việc — renderActionCenter ghi vào
+
+    // Em cần chú ý của từng lớp, lấy thẳng từ _ac.students (đúng danh sách ở
+    // "Việc cần làm"). Mỗi em kèm lý do đầu tiên — lý do nặng nhất đứng trước.
+    function chuYTheoLop() {
+      const m = {};
+      _ac.students.forEach(x => (m[x.s.class_id || "__none"] = m[x.s.class_id || "__none"] || []).push(x));
+      return m;
+    }
+
+    function veBangTin() {
+      if (!ovCache?.tom) return;
+      const T = ovCache.tom, san = _acSan, nChuY = san ? _ac.students.length : null;
+      const ngay = new Date(todayStr() + "T00:00");
+      const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+      // (1) dòng tóm tắt — số đậm, chữ thường
+      const phan = [`${THU_VN[ngay.getDay()]} ${ngay.getDate()}/${ngay.getMonth() + 1}`,
+        `<b>${T.hoc}/${T.soEm} em</b> đã học hôm nay`];
+      if (san) phan.push(`<b>${nChuY} em</b> cần chú ý`);
+      if (_acTong !== null) phan.push(`<b>${_acTong} việc</b> cần làm`);
+      document.getElementById("ov-today").innerHTML = phan.join(" · ");
+
+      // (2) ba ô to. Lớp màu (red/orange) CHỈ gắn cho ô đáng lo.
+      const tile = (val, lab, sub, mau, onclick, tip) =>
+        `<div class="tile${mau ? " " + mau : ""}" ${onclick ? `role="button" tabindex="0" style="cursor:pointer" onclick="${onclick}"` : ""}${tip ? ` data-tip="${tip}"` : ""}>
+          <div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
+      const tbOd = T.soEm ? T.od / T.soEm : 0;
+      document.getElementById("ov-pulse").innerHTML =
+        // "Đã học" = laNgayCoHoc (đủ 10 câu / xong phần ôn / ngày rảnh) — giữ nguyên
+        // mốc cũ; chi tiết "mới vào làm vài câu / chưa vào" để ở dòng gợi ý khi rê.
+        tile(`${pct(T.hoc, T.soEm)}%`, "Em đã học hôm nay",
+             `${T.hoc}/${T.soEm} em · hôm qua ${pct(T.homQua, T.soEm)}%`, "",
+             "moDsHocSinh('chua-hoc-hom-nay')",
+             `Từ ${MOC_CAU_CO_HOC} câu trở lên, hoặc xong hết phần ôn`
+               + (T.coVaoLam > T.hoc ? ` · ${T.coVaoLam - T.hoc} em mới vào làm vài câu` : "")
+               + (T.soEm - T.coVaoLam ? ` · ${T.soEm - T.coVaoLam} em chưa vào — bấm để xem` : "")) +
+        tile(san ? nChuY : "…", "Em cần chú ý",
+             san ? (nChuY ? "im ≥ 3 ngày hoặc nợ nhiều từ — bấm để xem" : "không em nào") : "đang kiểm tra…",
+             nChuY ? "red" : "", nChuY ? "acFocus('hs')" : "") +
+        tile(T.od, "Từ quá hạn",
+             T.od ? `trung bình ${tbMoiEm(T.od, T.soEm)} từ/em` : "không ai bị dồn bài",
+             tbOd >= NGUONG_QUA_HAN_TB ? "orange" : "", "showTab('progress')");
+
+      // (3) thẻ từng lớp
+      const el = document.getElementById("ov-lop");
+      if (!ovCache.lop.length) { el.innerHTML = `<p class="muted">Chưa có lớp nào.</p>`; return; }
+      const chuY = san ? chuYTheoLop() : {};
+      const ds = ovCache.lop.map((c, i) => ({ c, i, em: chuY[c.id] || [] }))
+        // lớp có em cần chú ý lên trước; còn lại giữ thứ tự lớp PG đã sắp (sort ổn định)
+        .sort((a, z) => (z.em.length ? 1 : 0) - (a.em.length ? 1 : 0) || a.i - z.i);
+      el.innerHTML = ds.map(({ c, em }) => {
+        const gap = em.some(x => x.lv >= 2);
+        const den = !san ? `<span class="ov-den"><i class="xam"></i>đang kiểm tra…</span>`
+          : em.length ? `<span class="ov-den ${gap ? "do" : "cam"}"><i></i>${em.length} em cần chú ý</span>`
+          : `<span class="ov-den xanh"><i></i>Ổn</span>`;
+        const ten = em.slice(0, 2).map(x => `<b>${esc(x.s.display_name)}</b> (${esc(x.issues[0].txt)})`).join(", ");
+        const chu = !san ? "" : em.length ? `Cần chú ý: ${ten}${em.length > 2 ? `, +${em.length - 2} em` : ""}` : "Không em nào cần chú ý";
+        return `<a class="ov-the" href="#progress/class/${c.id}" data-lop="${c.id}" onclick="openClassProgress('${c.id}');return false">
+          <span class="ov-the-dau"><b>${esc(c.name)}</b>${den}</span>
+          <span class="ov-the-so">
+            <span><b>${c.hoc}/${c.si}</b>đã học hôm nay</span>
+            <span><b>${c.pct === null ? "—" : c.pct + "%"}</b>đúng tuần này</span>
+            <span><b>${c.od}</b>từ quá hạn</span></span>
+          <span class="ov-the-thanh" aria-hidden="true"><i style="width:${pct(c.hoc, c.si)}%"></i></span>
+          ${chu ? `<span class="ov-the-chuy">${chu}</span>` : ""}</a>`;
+      }).join("");
+    }
+
     function emptyBox(ico, msg, extra = "") {
       return `<div class="empty"><span class="e-ico">${ico}</span>${msg}${extra ? `<div style="margin-top:10px">${extra}</div>` : ""}</div>`;
     }
@@ -1874,10 +1971,16 @@
       acClassRows().forEach(r => dongs.push(r));
 
       const tong = dongs.length;
+      _acTong = tong;
       const sumEl = document.getElementById("ac-sum");
-      if (sumEl) sumEl.textContent = tong ? `${tong} việc` + (nS ? ` · ${nS} học sinh cần chú ý` : "") : "";
+      const hop = document.getElementById("ov-viec");
+      // Không có việc → một dòng, KHÔNG gập (class "rong" tắt mũi tên + chặn bấm mở).
+      if (hop) hop.classList.toggle("rong", !tong);
       if (!tong) {
+        if (hop) hop.open = false;
+        if (sumEl) sumEl.innerHTML = `${icon("check")} Không có việc nào cần làm`;
         el.innerHTML = `<p class="viec-rong">${icon("check")} Không có việc nào cần xử lý. Mọi thứ đang chạy tốt.</p>`;
+        veBangTin();
         return;
       }
       const snap = snapOpen(el);
@@ -1886,6 +1989,15 @@
         + (conLai.length > 3
           ? `<p class="viec-them"><button class="btn-sm btn-ghost" onclick="event.stopPropagation();openBell()">${icon("bell")} Còn ${conLai.length - 3} việc nhỏ hơn trong chuông</button></p>` : "");
       restoreOpen(el, snap);
+      // Dòng tiêu đề khi gập: "4 việc — 2 gấp: <câu 1>; <câu 2>". Lấy CHÍNH câu của
+      // dòng đã vẽ (đọc chữ từ DOM), nên tiêu đề không thể nói khác danh sách.
+      const gap = [...el.querySelectorAll(".cham-muc.lv2")].map(m => m.closest(".ac-row")).filter(Boolean)
+        .filter(r => !r.closest(".ac-list"))   // dòng từng em nằm trong dòng lớp — chỉ tính dòng ngoài cùng
+        .map(r => (r.querySelector(".ac-main")?.textContent || "").replace(/\s+/g, " ").trim()
+          .split(/ — | \(|: \d| · /)[0].slice(0, 48));
+      if (sumEl) sumEl.innerHTML = `<b>${tong} việc</b>`
+        + (gap.length ? ` — <span class="ov-gap">${gap.length} gấp</span><span class="ov-gap-cau">: ${esc(gap.slice(0, 2).join(" · "))}${gap.length > 2 ? "…" : ""}</span>` : "");
+      veBangTin();
     }
 
     // Dòng lấy từ chuông: nút chính = đi tới đúng chỗ xử lý (notiGo — cùng hàm
@@ -2060,6 +2172,9 @@
       setTimeout(() => {
         // Bảng "từ bị đẩy lùi" là panel trượt, không phải một dòng để cuộn tới.
         if (block === "tondong") return moBangTonDong();
+        // Việc cần làm nay gập sẵn — phải mở hộp ngoài trước, không thì cuộn tới chỗ ẩn.
+        const hop = document.getElementById("ov-viec");
+        if (hop && !hop.classList.contains("rong")) hop.open = true;
         const d = document.querySelector(`#action-center [data-khoi="${block || "hs"}"]`);
         if (!d) return;
         if (d.tagName === "DETAILS") d.open = true;
@@ -2317,7 +2432,7 @@
                   ? `<button class="btn-sm btn-ghost td-han" onclick="acExtend('${b.asgId}')">${icon("calendar")} Dời hạn bộ này</button>`
                   // Nói rõ VÌ SAO không có nút, thay vì để một khoảng trống khiến
                   // PG tưởng giao diện lỗi hoặc đi tìm nút ở chỗ khác.
-                  : `<div class="muted td-han" style="font-size:.8rem">Bộ này không có hạn nộp đang mở — không có gì để dời.</div>`}
+                  : `<div class="muted td-han" style="font-size:.82rem">Bộ này không có hạn nộp đang mở — không có gì để dời.</div>`}
               </div>`).join("")}
           </details>`).join("")}
         <div class="td-cong-cu hidden">
@@ -2704,11 +2819,11 @@
       };
       const quietCell = id => {
         const d = quietOf(id);
-        if (d === null) return `<span class="badge red">chưa học lần nào</span><div class="muted" style="font-size:.76rem">trong 30 ngày qua</div>`;
+        if (d === null) return `<span class="badge red">chưa học lần nào</span><div class="muted" style="font-size:.82rem">trong 30 ngày qua</div>`;
         if (d === 0) return `<span class="badge green">học hôm nay</span>`;
-        if (d === 1) return `<span class="badge">im ắng 1 ngày</span><div class="muted" style="font-size:.76rem">học lần cuối hôm qua</div>`;
+        if (d === 1) return `<span class="badge">im ắng 1 ngày</span><div class="muted" style="font-size:.82rem">học lần cuối hôm qua</div>`;
         return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}">im ắng ${d} ngày</span>
-                <div class="muted" style="font-size:.76rem">lần cuối ${fmtDate(localDateStr(new Date(stat[id].last)))}</div>`;
+                <div class="muted" style="font-size:.82rem">lần cuối ${fmtDate(localDateStr(new Date(stat[id].last)))}</div>`;
       };
 
       const prevOpen = new Set([...document.querySelectorAll("#cls-cards details[open]")].map(d => d.dataset.classWrap));
@@ -2794,12 +2909,12 @@
           return `<tr style="${s.is_active ? "" : "opacity:.5"}" data-stu="${s.id}" ondragover="allowDrop(event)" ondrop="dropOnStudent(event,this)">
             <td><span class="draghandle" draggable="true" ondragstart="dragStartStudent(event,this.closest('tr'))" title="Kéo để sắp xếp / chuyển sang lớp khác">⠿</span>
               <a href="#" onclick="openStudentProgress('${s.id}');return false" title="Xem tiến độ chi tiết"><b>${esc(s.display_name)}</b></a>
-              <div class="muted" style="font-size:.8rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div></td>
+              <div class="muted" style="font-size:.82rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div></td>
             <td><span class="pw-cell muted" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
                 data-pw="${esc(s.password_plain || "")}">${s.password_plain ? "••••••" : "<i>(ẩn)</i>"}</span></td>
             <td><select style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
             <td><b>${g.mastered}/${g.learned}</b> từ đã thuộc
-              <div class="muted" style="font-size:.78rem">${g.due ? `${g.due} đến hạn` : "không tồn bài"}${g.retired ? ` · ${g.retired} đã tắt` : ""}</div></td>
+              <div class="muted" style="font-size:.82rem">${g.due ? `${g.due} đến hạn` : "không tồn bài"}${g.retired ? ` · ${g.retired} đã tắt` : ""}</div></td>
             <td>${g.t7
               ? `<b>${g.t7}</b> câu · <span class="badge ${p7 >= 80 ? "green" : p7 >= 60 ? "orange" : "red"}">${p7}%</span>`
               : `<span class="badge red">0 câu tuần này</span>`}
@@ -7148,7 +7263,7 @@
           <input type="checkbox" ${_giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
           <span class="gt-tu"><b>${esc(w.term)}</b></span>
           <span class="muted gt-ngh">${esc(ngh) || "—"}</span>
-          <span class="muted gt-bo-ten">${esc(tenBo(w.set_id))}${laYeu && w._hen ? `<br><span style="font-size:.72rem">hẹn ${fmtDate(w._hen)}</span>` : ""}</span>
+          <span class="muted gt-bo-ten">${esc(tenBo(w.set_id))}${laYeu && w._hen ? `<br><span style="font-size:.82rem">hẹn ${fmtDate(w._hen)}</span>` : ""}</span>
           <span class="gt-muc">${p === null ? "" :
             `<span class="badge ${p >= 50 ? "orange" : "red"}">${p}%</span>`}</span>
         </label>`;
@@ -7549,7 +7664,7 @@
           </div>
           <div class="stat-line" title="${esc(qTip)}">${qTot ? `kho câu: còn <b>${qLeft}</b>/${qTot} câu mới` : "kho câu: chưa có câu nào"}</div>
           ${pending ? `<div style="margin-top:7px">
-            <span class="muted" style="font-size:.8rem">Em xin miễn học từ này. Chưa duyệt thì vẫn tính là <b>chưa học xong</b>.</span><br>
+            <span class="muted" style="font-size:.82rem">Em xin miễn học từ này. Chưa duyệt thì vẫn tính là <b>chưa học xong</b>.</span><br>
             <button class="btn-sm" style="margin-top:4px" onclick="approveSelfRetire('${r.id}')">${icon("check")} Duyệt</button>
             <button class="btn-sm btn-ghost" onclick="rejectSelfRetire('${r.id}')">${icon("undo")} Bắt học lại</button></div>` : ""}
         </div>
@@ -8226,7 +8341,7 @@
            <span class="who">${new Date(l.answered_at).toLocaleString("vi-VN")}</span>
            <span class="badge">${KV[l.exercise_kind] || l.exercise_kind}</span>
            ${l.result === "correct" ? '<span class="badge green">Đúng</span>' : l.result === "wrong" ? '<span class="badge red">Sai</span>' : '<span class="badge">Bỏ qua</span>'}
-           ${l.is_first_of_day ? '<span class="badge blue">đầu ngày</span>' : '<span class="muted" style="font-size:.8rem">luyện thêm</span>'}
+           ${l.is_first_of_day ? '<span class="badge blue">đầu ngày</span>' : '<span class="muted" style="font-size:.82rem">luyện thêm</span>'}
          </div>`).join("") || "<p class='muted'>Em chưa làm câu nào cho từ này.</p>"}
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
     }

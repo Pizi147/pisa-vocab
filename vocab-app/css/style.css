@@ -736,7 +736,7 @@ tbody tr:last-child td { border-bottom: none; }
 .progress-line div {
   background: linear-gradient(90deg, var(--accent), var(--accent2)); background: linear-gradient(90deg in oklch, var(--accent), var(--accent2));
   height: 100%; border-radius: var(--r-full);
-  transition: width .45s var(--ease);
+  transition: width .24s ease-out;   /* ≤250ms: tiến độ chạy mượt mà không chậm */
 }
 
 /* ============ PANEL RÀ SOÁT TRÙNG LẶP (Quản trị) ============
@@ -1123,12 +1123,9 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
   :is(#set-words, #review-list-body) .w-head .term { font-size: 1.2rem; }
 }
 
-/* animation lật flashcard */
-@keyframes fc-flip-in {
-  from { transform: rotateY(90deg); opacity: .3; }
-  to   { transform: rotateY(0deg);  opacity: 1; }
-}
-.flashcard.flip-anim { animation: fc-flip-in .28s ease-out; }
+/* animation lật flashcard: chỉ mờ-hiện (crossfade) — KHÔNG xoay 3D (PG từng chóng mặt, 22/11) */
+@keyframes fc-flip-in { from { opacity: 0; } to { opacity: 1; } }
+.flashcard.flip-anim { animation: fc-flip-in .18s ease-out; }
 
 /* thống kê nhỏ trên trang chủ */
 
@@ -1432,7 +1429,7 @@ details.card > summary:hover { color: var(--accent); }
 .noti.seen { opacity: .45; }
 .noti.seen:hover { opacity: .8; }
 
-/* .tiles phải có margin-bottom, không thì khối ngay dưới (vd dải .ov-quick)
+/* .tiles phải có margin-bottom, không thì khối ngay dưới (vd khối Việc cần làm)
    dính sát vào, trông như hai thanh đè lên nhau. */
 .tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   margin-bottom: var(--s-4); }
@@ -1695,26 +1692,23 @@ details.card > summary:hover { color: var(--accent); }
   .ac-class .ac-list .ac-row { padding-left: var(--s-4); }
 }
 
-/* Nhịp hôm nay (Tổng quan) + hàng số đầu tab Tiến độ: ô số TRUNG TÍNH trên một
-   hàng, ngăn bằng vạch mảnh 1px (bóng inset, không phải viền trạng thái) — không thẻ */
-#ov-pulse { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+/* Hàng số đầu tab Tiến độ: ô số TRUNG TÍNH trên một hàng, ngăn bằng vạch mảnh 1px
+   (bóng inset, không phải viền trạng thái) — không thẻ. (3 ô Tổng quan: xem "BẢNG TIN".) */
 #pg-alltiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
-:is(#ov-pulse, #pg-alltiles) .tile {
+#pg-alltiles .tile {
   background: none; border: 0; border-radius: 0; padding: var(--s-1) var(--s-4);
   box-shadow: inset 1px 0 0 var(--border);
 }
-:is(#ov-pulse, #pg-alltiles) .tile:first-child { box-shadow: none; padding-left: 0; }
-#ov-pulse .tile[role="button"]:hover .t-val { color: var(--accent); }
-#ov-pulse .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:is(#ov-pulse, #pg-alltiles) .sk-tile { margin: 0 var(--s-2); }
+#pg-alltiles .tile:first-child { box-shadow: none; padding-left: 0; }
+#pg-alltiles .sk-tile { margin: 0 var(--s-2); }
 @media (max-width: 1100px) {
   #pg-alltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s-4); }
   #pg-alltiles .tile:nth-child(3n+1) { box-shadow: none; padding-left: 0; }
 }
 @media (max-width: 720px) {
-  :is(#ov-pulse, #pg-alltiles) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-4); }
-  :is(#ov-pulse, #pg-alltiles) .tile { box-shadow: inset 1px 0 0 var(--border); padding-left: var(--s-4); }
-  :is(#ov-pulse, #pg-alltiles) .tile:nth-child(odd) { box-shadow: none; padding-left: 0; }
+  #pg-alltiles { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-4); }
+  #pg-alltiles .tile { box-shadow: inset 1px 0 0 var(--border); padding-left: var(--s-4); }
+  #pg-alltiles .tile:nth-child(odd) { box-shadow: none; padding-left: 0; }
 }
 .rowlink .r-so { font-size: .84rem; }
 
@@ -1734,19 +1728,6 @@ details.card > summary:hover { color: var(--accent); }
 .cls-chip b { font-size: .93rem; }
 .cls-chip .muted { font-size: .78rem; }
 .cls-chip .badge { margin: 0; }
-
-/* Hàng đi nhanh ở Tổng quan — thay cho khối "Bắt đầu từ đâu" cũ */
-/* Hàng chip lớp nằm NGAY DƯỚI hàng ô chỉ số, nên nó là phần đuôi của cùng một
-   băng chứ không phải một hộp mới. Bản cũ là một thẻ đầy đủ (nền, viền, đổ bóng)
-   nên nhìn nặng ngang hàng ô chỉ số phía trên và tranh mất sự chú ý.
-   Nay: nền chìm, không đổ bóng, kéo sát lên trên. */
-.ov-quick {
-  display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
-  padding: var(--s-3) 0 0; margin: 0 0 var(--s-4);
-  border-top: 1px solid var(--border);
-}
-.ov-quick .muted { font-size: .84rem; }
-.ov-quick .badge { margin: 0; }
 
 /* ---------- chip lọc nhanh ---------- */
 .quickchips { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 14px; align-items: center; }
@@ -1780,11 +1761,11 @@ details.card > summary:hover { color: var(--accent); }
 .mode-sec-title b { font-family: var(--font-tieu-de); font-size: 1.2rem; display: inline-flex; align-items: center; gap: 6px; }
 .mode-sec-title .muted { font-size: .85rem; }
 
-.mode-grid, .mode-grid.g2, .mode-grid.g3 {
+.mode-grid, .mode-grid.g2 {
   display: grid; grid-template-columns: 1fr; gap: var(--s-3); margin: 0;
 }
 @media (min-width: 768px) {
-  .mode-grid, .mode-grid.g2, .mode-grid.g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+  .mode-grid, .mode-grid.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
 }
 .mode-card {
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas:
@@ -2613,13 +2594,8 @@ details.card > summary:hover { color: var(--accent); }
      một mình nó đẩy cụm nút phải xuống dòng thứ hai. */
   .o-mo-banglenh { width: auto; gap: 0; padding: 6px 9px; }
   .o-mo-banglenh .bl-chu { display: none; }
-  /* Đăng xuất rút còn "Thoát" — nút này mỗi buổi bấm nhiều lắm một lần, không
-     đáng chiếm chỗ ngang bằng cả một tab. Nhưng vẫn là CHỮ, không phải ký hiệu:
-     bản cũ dùng ⏻ (U+23FB) và font trên máy PG không có nó nên hiện ô vuông rỗng. */
-  .topbar .dx-chu { display: none; }
+  /* (Nút Đăng xuất "Thoát/Đăng xuất" đã vào menu tài khoản 22/11 — bỏ luật rút chữ.) */
 }
-/* Trên máy tính có đủ chỗ cho chữ đầy đủ, nên bỏ bản rút gọn đi. */
-@media (min-width: 721px) { .topbar .dx-ngan { display: none; } }
 
 /* Màn RẤT hẹp (iPhone mini, Galaxy A/S đời cũ — cỡ máy rất nhiều em đang dùng).
    Ở dải này 5 tab vừa đủ tràn, mà tab tràn thì bị cắt bằng "…" (do .topbar nav a
@@ -2636,12 +2612,6 @@ details.card > summary:hover { color: var(--accent); }
   .topbar nav { gap: 2px; }
   .topbar nav a { padding: 5px 5px; font-size: .77rem; }
   .topbar button { padding: 5px 8px; font-size: .78rem; }
-  /* ⚠️ Ở 360px cụm nút phải VỪA ĐÚNG một hàng. Đổi nút Đăng xuất từ một ký tự
-     sang chữ "Thoát" (vì ký tự ⏻ hiện ô vuông rỗng trên máy PG) làm hàng nút rộng
-     thêm và thanh trên cao lên 127px — phép thử "thanh trên không quá 120px" bắt
-     được ngay. Siết riêng nút này lại là đủ, không phải siết cả hàng. */
-  .topbar .dx-ngan { font-size: .74rem; }
-  .topbar button:has(.dx-ngan) { padding: 5px 6px; }
 }
 
 /* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn
@@ -3422,8 +3392,8 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   color: var(--text); border-color: var(--accent);
 }
 .match-item.matched { background: var(--ok-bg); color: var(--ok-fg); opacity: .55; box-shadow: none; pointer-events: none; }
-.match-item.shake { background: var(--no-bg); color: var(--no-fg); animation: noi-lac .3s var(--ease); }
-@keyframes noi-lac { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+/* nối sai: chỉ đổi màu, KHÔNG rung — PG từng bị chóng mặt (spec chuyển động 22/11: không nảy, không rung) */
+.match-item.shake { background: var(--no-bg); color: var(--no-fg); }
 
 /* ---------- MÀN THÔNG BÁO trong bài: hết lượt · không còn bài · chưa tải được ---------- */
 .the-bao { text-align: center; padding: var(--s-6) var(--s-5); }
@@ -3624,9 +3594,6 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 .bk-nut > button:first-child { order: -1; padding-left: var(--s-5, 20px); padding-right: var(--s-5, 20px); }
 @media (max-width: 560px) {
   /* ô KPI thứ lẻ cuối hàng trải hết bề ngang thay vì nằm lẻ; nhãn không viết hoa nên ít xuống dòng */
-  #ov-pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #ov-pulse > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  #ov-pulse .t-lab { text-transform: none; letter-spacing: 0; font-size: .8rem; }
   /* nút nhỏ của quản trị ≥36px để chạm được bằng ngón tay */
   body:not(.trang-hs) .btn-sm, body:not(.trang-hs) .btn-icon { min-height: 36px; }
   body:not(.trang-hs) .info-dot { width: 26px; height: 26px; font-size: .8rem; }
@@ -3656,3 +3623,169 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 body:not(.trang-hs) .kpi-row { gap: 0; }
 body:not(.trang-hs) .kpi { background: none; border: 0; border-radius: 0; padding: 2px var(--s-4); box-shadow: inset 1px 0 0 var(--border); }
 body:not(.trang-hs) .kpi:first-child { box-shadow: none; padding-left: 0; }
+
+/* ============ TRANG EM GỌN + CHUYỂN ĐỘNG — 22/11/2026 ============ */
+
+/* --- Chọn dạng bài: MỘT thẻ nổi "nên làm trước" + các dạng còn lại là dòng gọn ---
+   Vì sao: 9 thẻ cao ngang nhau thì em không biết bắt đầu từ đâu. Chỉ thẻ nổi có viền nhấn
+   + nút chính; dòng gọn không bóng, không nút nền màu (luật: một nút nền nhấn mỗi màn). */
+.mode-card.noi {
+  grid-template-areas: "ico name" "ico desc" "ico status" "nut nut" "cancel cancel";
+  border: 1px solid var(--accent); background: var(--card2);
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+.mode-card.noi .m-nut { grid-area: nut; width: 100%; margin: var(--s-3) 0 0; min-height: 48px; }
+.mode-card.noi .m-cancel { justify-self: start; }
+.mode-ds { display: grid; gap: var(--s-2); margin: 0; }
+.mode-dong {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "ico name status" "ico desc status" "ico cancel cancel";
+  align-items: center; justify-items: start; gap: 0 var(--s-3);
+  margin: 0; padding: var(--s-3); width: 100%; min-height: 56px; text-align: left;
+  background: var(--card); color: var(--text); border: var(--vien); border-radius: var(--r-md); box-shadow: none;
+}
+.mode-dong:hover { filter: none; background: var(--card); border-color: var(--edge); }
+.mode-dong .m-ico { grid-area: ico; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--bg2); color: var(--text); }
+.mode-dong .m-ico .ic { width: 20px; height: 20px; }
+.mode-dong .m-name { grid-area: name; font-weight: 650; font-size: 1rem; line-height: 1.25; }
+.mode-dong .m-desc { grid-area: desc; font-size: .85rem; font-weight: 400; color: var(--muted); line-height: 1.4;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* MỘT dòng mô tả */
+.mode-dong .m-status { grid-area: status; justify-self: end; margin: 0; }
+.mode-dong .m-status .badge { margin: 0; white-space: nowrap; font-size: .75rem; padding: 2px 8px; }
+.mode-dong .m-cancel { grid-area: cancel; color: var(--red); font-size: .85rem; margin-top: 4px; }
+.mode-dong.locked, .mode-dong.locked:hover { background: var(--bg2); color: var(--muted); border-color: transparent; }
+.mode-dong.locked .m-name { color: var(--muted); }
+.mode-dong.locked .m-ico { background: var(--bg); color: var(--muted); }
+
+/* --- Màn kết thúc: chữ nút ngắn, giải thích dài thành dòng phụ ngay trong nút --- */
+.nut-chu, .nut-phu { display: block; }
+.nut-phu { margin-top: 2px; font-size: .8rem; font-weight: 400; line-height: 1.3; }
+.nut-hang > button:has(.nut-phu) { flex-direction: column; justify-content: center; text-align: center; padding-top: var(--s-2); padding-bottom: var(--s-2); }
+
+/* --- Màn gõ: ô trả lời nằm NGAY DƯỚI thẻ đề (điện thoại) ---
+   Luật cũ (Pop sticker) dính #answer-zone xuống đáy để ngón cái bấm trắc nghiệm liền và bàn
+   phím không che. Với dạng GÕ thì ngược lại: ô nhập cách đề nửa màn, mắt phải nhảy xa, mà bàn
+   phím ảo mở lên lại ĐÈ đúng chỗ dính đáy. Để ô nhập ở dòng chảy thường, ngay dưới đề (đầu
+   trang): bàn phím mở không che được vì ô nằm trên cao; trình duyệt tự cuộn tới ô khi focus.
+   Trắc nghiệm KHÔNG đổi — nó không có bàn phím, dính đáy vẫn tốt cho ngón cái. */
+@media (max-width: 767px) {
+  #answer-zone.vung-go {
+    position: static; margin-top: var(--s-3); padding: 0; max-height: none; overflow: visible;
+    background: transparent; box-shadow: none; clip-path: none;
+  }
+}
+
+/* --- Chuyển động tối thiểu (PG từng chóng mặt) ---
+   Chỉ 4 chuyện, đều ≤180ms, ease-out, chạy MỘT lần, không nảy/rung/lặp:
+   ✓ đúng hiện · màn mới mờ-hiện · thanh tiến độ (ở trên) · flashcard crossfade (ở trên). */
+@keyframes tick-hien { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+.phan-hoi.dung .ph-tieu-de .ic, .choice.correct .keycap .ic { animation: tick-hien .16s ease-out both; }
+@keyframes man-vao { from { opacity: 0; } to { opacity: 1; } }
+body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both; }
+/* Máy xin giảm chuyển động → TẮT hẳn các hiệu ứng mới (luật chung ở trên chỉ rút ngắn còn .01ms) */
+@media (prefers-reduced-motion: reduce) {
+  .phan-hoi.dung .ph-tieu-de .ic, .choice.correct .keycap .ic,
+  body.trang-hs [id^="view-"]:not(.hidden), .flashcard.flip-anim { animation: none; }
+  .progress-line div { transition: none; }
+}
+
+/* =====================================================================
+   TỔNG QUAN "BẢNG TIN" (22/11/2026 — spec 2026-11-22-tong-quan-va-chuyen-dong)
+   ---------------------------------------------------------------------
+   Thứ tự: dòng tóm tắt → 3 ô to → Việc cần làm (gập) → thẻ lớp → Lịch sử (gập).
+   Màu CHỈ ở chỗ đáng lo (ô đỏ/cam, đèn lớp); mọi thứ khác là mực trên giấy.
+   ===================================================================== */
+.ov-tomtat { margin: -6px 0 var(--s-5); color: var(--muted); font-size: 1.02rem; }
+.ov-tomtat b { color: var(--text); font-weight: 600; }
+/* 3 ô to: mỗi ô một tấm giấy riêng (không phải dải chia vạch như Tiến độ) */
+#ov-pulse.ov-so3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-5); }
+#ov-pulse .tile { border: var(--vien); border-radius: var(--r-md); padding: var(--s-4) var(--s-5); }
+#ov-pulse .t-lab { font-size: .95rem; }
+#ov-pulse .t-val { font-size: 2.2rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#ov-pulse .t-sub { font-size: .85rem; margin-top: var(--s-1); }
+#ov-pulse .tile[role="button"]:hover { border-color: var(--edge); }
+#ov-pulse .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Hộp gập dùng chung cho "Việc cần làm" và "Lịch sử học": tiêu đề h2 nằm TRONG
+   summary nên cả dòng là chỗ bấm; mũi tên ▸ là luật details chung. */
+:is(.ov-viec, .ov-lichsu) > summary {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-1) var(--s-3);
+  cursor: pointer; padding: var(--s-3) 0;
+}
+:is(.ov-viec, .ov-lichsu) > summary h2 { margin: 0; font-size: 1.1rem; }
+:is(.ov-viec, .ov-lichsu) > summary:hover h2 { color: var(--accent); }
+:is(.ov-viec, .ov-lichsu) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+.ov-viec { margin: 0 0 var(--s-2); }
+.ov-viec-tom { color: var(--muted); font-size: .95rem; min-width: 0; }
+.ov-viec-tom b { color: var(--text); font-weight: 600; }
+.ov-viec-tom .ov-gap { color: var(--red); font-weight: 600; }
+.ov-viec-tom .ic { vertical-align: -2px; color: var(--green); }
+.ov-viec[open] .ov-gap-cau { display: none; }   /* mở ra thì danh sách đã nói đủ — bỏ câu tóm tắt lặp */
+/* Không có việc: một dòng, KHÔNG gập — bỏ mũi tên, chặn bấm mở */
+.ov-viec.rong > summary { cursor: default; pointer-events: none; }
+.ov-viec.rong > summary::before { content: none; }
+.ov-viec.rong > summary h2 { display: none; }
+.ov-lichsu { margin-top: var(--s-5); }
+.ov-lichsu > summary .muted { font-size: .9rem; }
+
+/* Thẻ từng lớp: cả thẻ là MỘT liên kết tới tiến độ lớp */
+.ov-lop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+@media (max-width: 767px) { .ov-lop { grid-template-columns: 1fr; } }
+.ov-the {
+  display: flex; flex-direction: column; gap: var(--s-2); min-width: 0;
+  padding: var(--s-4) var(--s-5); background: var(--card); border: var(--vien); border-radius: var(--r-lg);
+  color: var(--text); transition: border-color var(--t-fast), background var(--t-fast);
+}
+.ov-the:hover { text-decoration: none; color: var(--text); border-color: var(--edge); background: var(--card2); }
+.ov-the:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ov-the-dau { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.ov-the-dau > b { flex: 1 1 auto; min-width: 0; font-size: 1.15rem; font-weight: 650; overflow-wrap: anywhere; }
+.ov-den { display: inline-flex; align-items: center; gap: 7px; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.ov-den i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.ov-den i.xam { opacity: .5; }
+.ov-den.do { color: var(--red); }
+.ov-den.cam { color: var(--orange); }
+.ov-den.xanh { color: var(--green); }
+.ov-the-so { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
+.ov-the-so > span { color: var(--muted); font-size: .88rem; }
+.ov-the-so b { display: block; color: var(--text); font-size: 1.5rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ov-the-thanh { display: block; height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; }
+.ov-the-thanh i { display: block; height: 100%; background: var(--accent); opacity: .75; }
+.ov-the-chuy { padding-top: var(--s-2); border-top: 1px solid var(--border); color: var(--muted); font-size: .92rem; }
+.ov-the-chuy b { color: var(--text); font-weight: 600; }
+
+@media (max-width: 600px) {
+  #ov-pulse.ov-so3 { gap: var(--s-2); }
+  #ov-pulse .tile { padding: var(--s-3); }
+  #ov-pulse .t-val { font-size: 1.6rem; }
+  #ov-pulse .t-lab { font-size: .85rem; line-height: 1.3; }
+  #ov-pulse .t-sub { display: none; }   /* dòng tóm tắt phía trên đã nói "9/33 em" */
+  .ov-the { padding: var(--s-4); }
+  #ov-pulse .t-lab { text-wrap: balance; }
+  /* 3 số của thẻ lớp luôn MỘT hàng (bản đầu rớt số thứ ba xuống dòng ở 360px) */
+  .ov-the-so { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+  .ov-the-so b { font-size: 1.3rem; }
+}
+/* nút tài khoản quản trị: cùng cỡ với chuông, không to hơn cả cụm */
+body:not(.trang-hs) .tai-khoan > summary { width: 40px; height: 40px; font-size: 1rem; }
+
+/* =====================================================================
+   CHỮ QUẢN TRỊ TO LÊN (22/11/2026 — spec Tổng quan bảng tin)
+   ---------------------------------------------------------------------
+   PG: trang thầy "chữ quá nhỏ (12–13px)". Mốc mới cho MỌI tab quản trị:
+   chữ thân 16px (body sẵn có), bảng/danh sách ≥ 14px, nhãn phụ ≥ 13px.
+   Các luật dưới đây chỉ NÂNG những chỗ đang nhỏ hơn mốc ở trang thầy; trang em
+   (body.trang-hs) giữ nguyên. Phép thử đo thật: kiem-thu-mobile.js "cỡ chữ quản trị".
+   Cố ý KHÔNG nâng: số đếm trên chuông, phím tắt "Ctrl K", nút ⓘ, chữ % trong thanh
+   mức nhớ, nhãn trục biểu đồ SVG — đó là dấu hiệu/hình, không phải chữ để đọc.
+   ===================================================================== */
+body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-em-tick, .bac-chip,
+  .stat-line, .set-sum .s-stat, .word-head-row, .ctx-menu .ctx-head, .bulk-bar .btn-sm, .noti .n-go,
+  .td-mot .bac-chip, .tile .t-sub, .kpi .k-lab, .ch-legend, .cfg-help, .cham-muc, .cls-chip .muted,
+  .stu-meta, .stu-han .badge, .stu-flag .badge, .ke-dem, .bl-phu, .bl-chan, .vx-nhan, .vx-chip,
+  .set-mota, .gt-tu .muted, .gt-bo-ten, .gt-dong .badge, .gt-tab .badge, .gt-dau, .cc-so, .sx-stt,
+  .db-tu .muted, .vnh-dong .muted, .topbar nav a, .nut-hang.phu > button, .dn-mui, .cuon-goi-y) {
+  font-size: .82rem;   /* 13.1px */
+}
+body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
+body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .875rem; }   /* 14px */

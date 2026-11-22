@@ -3026,7 +3026,40 @@ Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` can
   vào menu, đừng thêm nút thứ hai. Menu không có `role=menu` (phép thử a11y đợt 2), nhưng có ↑↓ / Esc.
 - Tối đa 2 nhãn màu mỗi dòng; số liệu khác viết chữ mờ nối bằng " · ".
 
+**Tổng quan "bảng tin" + chữ quản trị to (22/11/2026, spec `2026-11-22-tong-quan-va-chuyen-dong-design.md`,
+phép thử `bảng tin:` ở cả `kiem-thu.js` lẫn `kiem-thu-mobile.js`):**
+- **Thứ tự PG chốt, đừng đảo:** dòng tóm tắt → 3 ô to (*Em đã học hôm nay* % · *Em cần chú ý* · *Từ quá hạn*)
+  → **Việc cần làm GẬP SẴN** (`<details id="ov-viec">` bọc nguyên `#action-center`; tiêu đề "N việc — M gấp:
+  …" đọc chữ từ chính các dòng đã vẽ) → **thẻ từng lớp** (cả thẻ là `<a>` → `openClassProgress`; lớp có em
+  cần chú ý lên trước) → Lịch sử học gập sẵn. Đã bỏ "Nhịp hôm nay" 4 ô và hàng chip lớp phẳng.
+- **Số lấy đúng nguồn cũ, không tính lại:** đã học = `laNgayCoHoc` (cả hôm qua cũng hàm đó); quá hạn =
+  `quaHanRoi` (như cột Lớp & HS); % đúng tuần = 7 ngày gồm hôm nay (như `week` ở Lớp & HS); **em cần chú ý =
+  `_ac.students`** (đúng danh sách ở Việc cần làm, đến SAU `loadOverview` → `veBangTin` vẽ lại, chưa có thì "…").
+- **Chỉ ô đáng lo có màu:** cần chú ý > 0 → đỏ; quá hạn trung bình ≥ `NGUONG_QUA_HAN_TB` (3 từ/em, tự chọn) → cam.
+- **Không nhớ trạng thái mở/gập** (tự quyết): mỗi lần vào là đọc lại dòng tóm tắt. Chuông → `acFocus` tự mở hộp.
+- **Thanh trên = tìm · chuông · tài khoản.** Cài đặt, đổi nền, Đăng xuất nằm trong `#tai-khoan` (cùng kiểu
+  trang em). Lối vào cũ "em im ắng / chưa vào hôm nay" nay ở bảng lệnh ⌘K (+ ô 1 vẫn bấm được).
+- **Chữ quản trị:** nhãn phụ ≥ 13px, bảng/danh sách ≥ 14px trên mọi tab — khối "CHỮ QUẢN TRỊ TO LÊN" cuối
+  `style.css` + mọi `font-size` inline < .82rem trong `admin.html` đã nâng lên .82rem. Thêm chữ nhỏ mới cho
+  trang thầy → phép thử đo cỡ chữ thật sẽ báo đỏ. Dò tay: `CO_CHU=1 node kiem-thu/chup-man-hinh.js <thư mục>`.
+
 ---
+### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
+
+Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).
+- **Màn GÕ từ:** `#answer-zone` có thêm class `vung-go` → trên điện thoại **không dính đáy**, nằm ngay
+  dưới thẻ đề. Vì sao đổi luật cũ: gõ thì bàn phím ảo mở lên đè đúng chỗ dính đáy, và ô cách đề nửa màn.
+  Ô ở trên cao thì bàn phím không che. **Trắc nghiệm KHÔNG đổi** (vẫn dính đáy cho ngón cái, không có bàn phím).
+- **Chọn dạng bài:** chỉ MỘT thẻ nổi (`.mode-card.noi`, viền nhấn + nút "Làm dạng này"/"Làm tiếp") = dạng đang dở,
+  không thì dạng đầu còn lượt trong 4 dạng "tự viết ra từ". Mọi dạng còn lại là dòng gọn `.mode-dong`
+  (tên · mô tả MỘT dòng · trạng thái lượt). Màn Flashcard chưa đổi.
+- **Màn kết thúc:** nút ngắn + dòng phụ trong nút (`.nut-chu` / `.nut-phu`): "Làm lượt mới", "Làm lượt tiếp",
+  "Làm lại N từ sai", "Học bộ tiếp theo".
+- **Chuyển động (PG từng chóng mặt — đừng thêm):** ✓ đúng scale .8→1 + mờ-hiện 160ms; màn mới mờ-hiện 120ms;
+  thanh tiến độ `width` 240ms; flashcard lật = mờ-hiện 180ms, KHÔNG xoay 3D. Ease-out, chạy một lần.
+  `prefers-reduced-motion: reduce` tắt hẳn các hiệu ứng này. Khối CSS cuối `style.css`
+  ("TRANG EM GỌN + CHUYỂN ĐỘNG"); phép thử `// TRANG EM GỌN + CHUYỂN ĐỘNG` trong `kiem-thu-mobile.js`.
+
 ## 9. Việc còn có thể làm tiếp
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
