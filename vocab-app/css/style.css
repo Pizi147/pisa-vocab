@@ -3809,3 +3809,34 @@ body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-
 }
 body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
 body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .875rem; }   /* 14px */
+
+/* =====================================================================
+   BÁO CÁO IN ĐƯỢC (admin.html: inBaoCaoEm / inBaoCaoLop)
+   ---------------------------------------------------------------------
+   Hệ Giấy & Mực nhưng nền TRẮNG, mực ĐEN: in ra giấy không được ăn theo giao diện
+   tối/sáng của màn hình (mực nền đen tốn mực, chữ xám nhạt in ra không đọc được).
+   Vì thế ở đây KHÔNG dùng biến màu — cố ý ghi cứng. Chỉ khi <body> có .dang-in mới ẩn
+   cả trang: bấm Ctrl+P bình thường vẫn in trang hiện tại như cũ.
+   ===================================================================== */
+#in-bao-cao { display: none; }
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body.dang-in { background: #fff !important; color: #000 !important; }
+  body.dang-in > *:not(#in-bao-cao) { display: none !important; }   /* thanh điều hướng, nút, chuông, toast… */
+  body.dang-in #in-bao-cao { display: block; font-size: 11pt; line-height: 1.5; color: #000; }
+  #in-bao-cao .in-trang { break-after: page; page-break-after: always; break-inside: avoid; }
+  #in-bao-cao .in-trang:last-child { break-after: auto; page-break-after: auto; }
+  #in-bao-cao h1 { font-size: 22pt; font-weight: 700; margin: 2mm 0 1mm; letter-spacing: -.01em; }
+  #in-bao-cao h2 { font-size: 12pt; font-weight: 650; margin: 8mm 0 2mm; padding-bottom: 1mm; border-bottom: 1px solid #000; }
+  #in-bao-cao .in-nhan { font-size: 9pt; letter-spacing: .06em; text-transform: uppercase; margin: 0; }
+  #in-bao-cao .in-phu { color: #333; margin: 0; }
+  #in-bao-cao .in-luoi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-top: 8mm; }
+  #in-bao-cao .in-o { border: 1px solid #000; padding: 3mm 4mm; }
+  #in-bao-cao .in-o b { display: block; font-size: 20pt; font-weight: 650; line-height: 1.1; }
+  #in-bao-cao .in-o span { font-size: 10pt; color: #333; }
+  #in-bao-cao .in-yeu { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 8mm; }
+  #in-bao-cao .in-yeu li { display: flex; justify-content: space-between; border-bottom: 1px solid #bbb; padding: 1mm 0; break-inside: avoid; }
+  #in-bao-cao .in-yeu li span { color: #333; }
+  #in-bao-cao .in-nx { margin: 0; }
+  #in-bao-cao .in-chan { margin-top: 12mm; font-size: 9pt; color: #333; }
+}

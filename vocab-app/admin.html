@@ -215,6 +215,8 @@
           <select id="pgc-doi-lop" onchange="openClassProgress(this.value === 'none' ? null : this.value)"
                   data-tip="Chuyển nhanh sang lớp khác" style="max-width:210px;margin:0"></select>
           <span class="sub" id="pgc-sub"></span>
+          <select id="in-ky-lop" class="nho-loc" aria-label="Khoảng thời gian của báo cáo" style="max-width:110px;margin:0"><option value="7">7 ngày</option><option value="30">30 ngày</option></select>
+          <button class="btn-ghost btn-sm" style="margin:0" onclick="inBaoCaoLop()" data-tip="Mỗi em một trang A4">In báo cáo cả lớp</button>
         </div>
         <div class="tiles" id="pgc-tiles"></div>
         <div class="section-title"><h2><span data-ic="chart"></span> Lịch sử học của lớp</h2><span class="line"></span></div>
@@ -254,6 +256,8 @@
                trang học sinh chạy, nên không có chuyện hai bên nói khác nhau. -->
           <button class="btn-ghost btn-sm" style="margin:0" onclick="xemNhuHocSinh()"
                   data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy"><span data-ic="eye"></span> Xem với tư cách học sinh</button>
+          <select id="in-ky-hs" class="nho-loc" aria-label="Khoảng thời gian của báo cáo" style="max-width:110px;margin:0"><option value="7">7 ngày</option><option value="30">30 ngày</option></select>
+          <button class="btn-ghost btn-sm" style="margin:0" onclick="inBaoCaoEm()" data-tip="In báo cáo 1 trang A4 (chọn Lưu thành PDF ở hộp in nếu cần file)">In báo cáo</button>
         </div>
         <div class="tiles" id="dt-tiles"></div>
         <div class="section-title"><h2>Lịch sử học</h2><span class="line"></span></div>
@@ -7598,6 +7602,111 @@
       });
       cur = { student: s, sets: visSets, rows, cfg };
       renderDetail();
+    }
+
+    // ============================================================
+    // IN BÁO CÁO HỌC SINH (A4, một em một trang)
+    // ============================================================
+    // Vì sao window.print() chứ không thư viện PDF: người dùng chọn "Lưu thành PDF" ở hộp
+    // in là có file, và không phải gánh thêm thư viện.
+    //
+    // ⚠️ SỐ LIỆU KHÔNG TÍNH THEO CÁCH MỚI. Đã thuộc / đang học lấy từ pgOf (§4.5q, chuẩn
+    // thầy/cô: bậc 5). Ngày học / câu / % đúng / chuỗi lấy từ activitySeries và áp ĐÚNG
+    // luật của chartKpis (laNgayCoHoc, dấu flow/visit) — nên khớp với biểu đồ trên màn
+    // hình. Phép thử `báo cáo in:` so từng số với ô trên màn hình.
+    const IN_NGAY_TUY_CHON = [7, 30];
+    const IN_TOI_DA_TU_YEU = 10;
+    const inKy = id => { const v = +(document.getElementById(id)?.value); return IN_NGAY_TUY_CHON.includes(v) ? v : 7; };
+
+    async function duLieuBaoCao(dsEm, soNgay) {
+      // Cần số "đã thuộc" (nhịp 2). Thiếu thì in "…" ra giấy — không được.
+      if (!pgStat._coThuoc) await loadProgressData(true);
+      if (!pgStat._coThuoc) throw new Error("Chưa tải đủ số liệu từ đã thuộc");
+      const [srsAll, fods] = await Promise.all([docSrs(), docFodChoMucNho(pgCfg)]);
+      const sum = a => a.reduce((x, y) => x + y, 0);
+      const ra = await runPooled(dsEm, async s => {
+        const p = pgOf(s.id);
+        const ser = await activitySeries(s.id, soNgay);
+        // Biểu đồ đọc hụt thì không in: số thấp hơn thật làm em ngoan bị chê oan.
+        if (ser.duDuLieu === false) throw new Error(`Chưa tải đủ dữ liệu của ${s.display_name}: ${loiNgan(ser.loiDoc)}`);
+        const duTu = p.learned >= MOC_TU_DANG_HOC;
+        const coHoc = i => laNgayCoHoc(ser.count[i], !!ser.flow?.[i], duTu && !!ser.ranh?.[i]);
+        const datChuoi = i => !!(ser.flow?.[i] || ser.ranh?.[i]);
+        let chuoi = 0;
+        for (let i = ser.days.length - 1; i >= 0; i--) { if (datChuoi(i)) chuoi++; else if (i === ser.days.length - 1) continue; else break; }
+        const cau = sum(ser.count), dung = sum(ser.correct);
+        // Từ yếu = từ đang học còn dưới ngưỡng "đã thuộc mềm", thấp nhất trước, nợ lâu nhất xếp trên khi hoà.
+        const yeu = (srsAll || []).filter(x => x.student_id === s.id && laTuDangHoc(x))
+          .map(x => ({ wid: x.word_id, pct: memoryPercentV3(pgCfg, x, fods?.[s.id + "|" + x.word_id] || [], false), od: overdueDays(x) ?? -1 }))
+          .filter(x => !looksMastered(x.pct))
+          .sort((a, b) => a.pct - b.pct || b.od - a.od).slice(0, IN_TOI_DA_TU_YEU);
+        return { s, soNgay, tu: ser.days[0], den: ser.days[ser.days.length - 1], ngayHoc: ser.days.filter((_, i) => coHoc(i)).length,
+          cau, pct: cau ? Math.round(dung / cau * 100) : 0, chuoi, bietChuoi: Array.isArray(ser.flow),
+          thuoc: p.mastered, dangHoc: Math.max(0, p.learned - p.mastered), quaHan: p.od, yeu };
+      }, 4);
+      const ids = [...new Set(ra.flatMap(d => d.yeu.map(y => y.wid)))];
+      const ten = {};
+      if (ids.length) (await docTheoLo(ids, lo => sb.from("vocab_words").select("id,term").in("id", lo).order("id"),
+        "Không tải được tên từ")).forEach(w => ten[w.id] = w.term);
+      ra.forEach(d => d.yeu.forEach(y => y.term = ten[y.wid] || "?"));
+      return ra;
+    }
+    // Nhận xét tự sinh: ngắn, đúng sự thật, chỉ dựa vào đúng các con số đã in.
+    function nhanXetBaoCao(d) {
+      if (!d.cau) return `Em chưa làm câu nào trong ${d.soNgay} ngày qua. Cần nhắc em vào học đều.`;
+      const ra = [d.ngayHoc / d.soNgay >= .6 ? `Em học đều (${d.ngayHoc}/${d.soNgay} ngày có học).`
+        : d.ngayHoc ? `Em học chưa đều (${d.ngayHoc}/${d.soNgay} ngày có học).`
+        : `Em chưa có ngày nào làm đủ ${MOC_CAU_CO_HOC} câu.`];
+      ra.push(d.pct >= 80 ? `Làm đúng tốt (${d.pct}%).` : d.pct >= 60 ? `Tỷ lệ đúng ${d.pct}%, cần ôn kỹ hơn.` : `Tỷ lệ đúng thấp (${d.pct}%), nên ôn lại các từ yếu.`);
+      if (d.quaHan) ra.push(`Đang nợ ${d.quaHan} từ quá hạn ôn.`);
+      if (d.yeu.length) ra.push(`Nên ôn lại trước: ${d.yeu.slice(0, 3).map(y => y.term).join(", ")}.`);
+      return ra.join(" ");
+    }
+    function trangBaoCaoHtml(d, tenLop) {
+      const o = (k, v, lab) => `<div class="in-o" data-k="${k}"><b>${v}</b><span>${lab}</span></div>`;
+      const dm = x => fmtDate(x).slice(0, 5);
+      return `<section class="in-trang">
+        <p class="in-nhan">PISA Vocab · Báo cáo học từ vựng</p>
+        <h1>${esc(d.s.display_name)}</h1>
+        <p class="in-phu">${esc(tenLop)}${d.s.level ? " · Level " + esc(d.s.level) : ""} · ${d.soNgay} ngày gần nhất (${dm(d.tu)} – ${dm(d.den)})</p>
+        <div class="in-luoi">
+          ${o("ngay-hoc", `${d.ngayHoc}/${d.soNgay}`, "ngày có học")}
+          ${o("cau", d.cau, "câu đã làm")}
+          ${o("pct", d.cau ? d.pct + "%" : "—", "trả lời đúng")}
+          ${o("thuoc", d.thuoc, "từ đã thuộc")}
+          ${o("dang-hoc", d.dangHoc, "từ đang học")}
+          ${o("chuoi", d.bietChuoi ? d.chuoi : "—", "ngày liên tiếp")}
+        </div>
+        <h2>Từ còn yếu</h2>
+        ${d.yeu.length ? `<ol class="in-yeu">${d.yeu.map(y => `<li><b>${esc(y.term)}</b><span>nhớ ${y.pct}%</span></li>`).join("")}</ol>`
+                       : `<p class="in-phu">Chưa có từ yếu.</p>`}
+        <h2>Nhận xét</h2>
+        <p class="in-nx">${esc(nhanXetBaoCao(d))}</p>
+        <p class="in-chan">In ngày ${fmtDate(todayStr())}</p>
+      </section>`;
+    }
+    // Dựng vào #in-bao-cao (ẩn trên màn hình) rồi mới in. Tách khỏi window.print để phép thử đo được.
+    async function dungBaoCao(dsEm, soNgay) {
+      const du = await duLieuBaoCao(dsEm, soNgay);
+      let el = document.getElementById("in-bao-cao");
+      if (!el) { el = document.createElement("div"); el.id = "in-bao-cao"; document.body.appendChild(el); }
+      const lop = s => pgClasses.find(c => c.id === s.class_id)?.name || "Chưa xếp lớp";
+      el.innerHTML = du.map(d => trangBaoCaoHtml(d, lop(d.s))).join("");
+      return el;
+    }
+    async function inBaoCao(dsEm, soNgay) {
+      if (!dsEm.length) { toast("Không có học sinh nào để in", true); return; }
+      toast("Đang chuẩn bị báo cáo…");
+      try { await dungBaoCao(dsEm, soNgay); }
+      catch (e) { toast("Chưa in được: " + (e?.message || e), true); return; }
+      document.body.classList.add("dang-in");
+      window.addEventListener("afterprint", () => document.body.classList.remove("dang-in"), { once: true });
+      window.print();
+    }
+    function inBaoCaoEm() { if (cur?.student) inBaoCao([cur.student], inKy("in-ky-hs")); }
+    function inBaoCaoLop() {
+      const c = pgGroups().find(x => (x.id || null) === (pgClassId || null));
+      if (c) inBaoCao(c._members.filter(s => s.is_active !== false), inKy("in-ky-lop"));
     }
 
     function accOf(r) { const t = r._agg.correct + r._agg.wrong + r._agg.skipped; return t ? r._agg.correct / t : -1; }
