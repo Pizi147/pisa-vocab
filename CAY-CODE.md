@@ -275,7 +275,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 
 | Màn | Khối HTML | Việc |
 |---|---|---|
-| Tổng quan | `tab-overview` | chỉ số, chuông, việc cần xử lý |
+| Tổng quan | `tab-overview` | MỘT danh sách việc, ô số "Nhịp hôm nay", lịch sử học |
 | Lớp & Học sinh | `tab-classes` | danh sách em, đổi mật khẩu, nhắc em |
 | Tiến độ | `tab-progress` | lớp → em → từng từ, và nhánh "theo bộ từ" |
 | Cài đặt | `tab-settings` | 10 tham số của thuật toán |
@@ -284,9 +284,9 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 |---|---|
 | Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` · `notiIsHidden` |
 | Việc KHÔNG cho ẩn (kho thiếu file SQL) | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
-| Trung tâm xử lý ngay tại Tổng quan | `TRUNG TÂM XỬ LÝ` |
-| Bảng từ bị đẩy lùi khỏi buổi ôn | `ov-tondong` · `tdBoQua` · `tdDuyetBo` |
-| 3 việc đáng làm nhất | `3 VIỆC ĐÁNG LÀM NHẤT` |
+| Danh sách việc ở Tổng quan (gộp "Nên làm trước" + "Việc cần xử lý", Giấy & Mực bước 3) | `TRUNG TÂM XỬ LÝ` · `renderActionCenter` · `viecDong` / `chamMuc` (chấm mức chữ+màu) · `acSetRow` · `acClassRows` / `acStudentRow` · `viecChuong` (tối đa 3 việc chuông) · `viecDaCoDong` (không lặp việc đã có dòng) |
+| Bảng từ bị đẩy lùi khỏi buổi ôn | dòng `#ov-tondong` (`tonDongDong` / `veTonDong`) → panel · `tdBoQua` · `tdDuyetBo` |
+| Menu ••• của mọi dòng quản trị | `nutMenu(khoá, tiêu đề, việc)` → `moMenuDat` → `moMenu` (dựng động, ↑↓ Esc) · `moMenuTinh` (menu viết sẵn trong HTML: Chi tiết bộ, Kho câu hỏi) · `menuHocSinh` (dòng em ở Lớp & HS) |
 | Trung bình mỗi em (không dùng tổng) | `TRUNG BÌNH MỖI EM` |
 | Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
 | Tiến độ theo bộ từ | `loadSetProgress` |
@@ -348,7 +348,7 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 **CSS (`css/style.css`)** — hệ token **"Giấy & Mực"** ở đầu file (22/11/2026, thay Pop sticker + "mỗi khu một màu"; tóm tắt cho người: `DESIGN.md` ở gốc repo). `:root` = tối "than ấm", `html.light` = sáng "giấy"; mỗi token MỘT dòng hex (phép thử tương phản đọc dòng hex): bề mặt `--bg/--card/--bg2/--card2/--noi`, chữ `--text/--muted`, kẻ mảnh `--border`, viền thẻ `--vien-mau` (alpha), viền ô nhập + nút ghost `--edge` (≥ 3:1), **màu nhấn duy nhất** `--accent` (chữ) / `--accent-btn` + `--on-fill` (nút chính), chữ trạng thái `--green/--red/--orange` (+ `--chu-reu/--chu-cham` cho nhãn bậc b3/b4), nền nhạt `--ok-bg/--no-bg`, dải biểu đồ `--st-xanh/--st-vang/--st-cam/--st-do`, bóng lớp nổi `--bong-noi`, viền `--vien`/`--vien-ui` (1px), bo `--r-*` (8/12/16), font `--font-chu` = `--font-tieu-de` = Lexend. Tên khối cũ `--sun --mint --coral --amber --blue --tim --vang-nhat…` CÒN GIỮ nhưng chỉ là sắc rất nhạt — không tô khối lớn. Luật có phép thử canh (`giấy & mực:` trong cả hai bộ): không bóng lệch cứng, mỗi màn ≤ 1 nút nền màu nhấn, tab đang chọn một kiểu cho mọi khu, chữ ≥ 4.5:1 trên mọi bậc nền, không font 800/Baloo. Khối riêng: `.trang-hs` (class trên body) (áo trang học sinh), `body.dang-lam-bai` (đang làm bài: ẩn điều hướng), `#khoi-hom-nay` (khối "Hôm nay"), `#tai-khoan` (thẻ tài khoản). Sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn
 tập · dòng học sinh trong lớp. ⚠️ Ba lưới cột cố định phải sửa kèm khi thêm ô:
-`.stu-row` · `.gt-dong` · `.set-sum`.
+`.stu-row` · `.gt-dong` · `.set-sum`. Quản trị (Giấy & Mực bước 3): `.viec-ds` / `.ac-row` / `.cham-muc` (danh sách việc Tổng quan), `#ov-pulse` + `#pg-alltiles` (ô số trung tính một hàng), `.menu-tinh` (menu ••• viết sẵn), `body:not(.trang-hs) .kpi` (ô số trong thẻ biểu đồ, không nền).
 
 ---
 

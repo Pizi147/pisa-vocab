@@ -1600,20 +1600,20 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await pK.goto(goc + "admin.html", { waitUntil: "load" });
     await pK.waitForTimeout(500);
 
-    // Đúng cấu trúc thẻ trong ảnh PG gửi: 1 dòng chữ dài + 3 nút.
+    // Đúng cấu trúc DÒNG VIỆC hiện nay (Giấy & Mực bước 3, 22/11/2026): chấm mức ·
+    // một câu dài · một nút + •••. Bản cũ là thẻ 3 nút trong ảnh PG gửi 03/09 — luật
+    // "chữ trái + nút phải tự xuống dòng theo khung" vẫn y nguyên, chỉ đổi mẫu cho khớp.
     const MAU_AC = `
-      <div class="ac-list">
-        <div class="ac-row lv2">
-          <span class="ac-ico">🚨</span>
-          <span class="ac-main"><b>CP.FT130 - SEP W1</b>
-            <span class="muted">giao cho lớp CP.FT130 · quá hạn 4 ngày</span>
-            <span class="ac-issues"><span class="badge red">12 em chưa học hết</span></span></span>
+      <div class="viec-ds"><div class="viec-trong">
+        <div class="ac-row" data-khoi="bo">
+          <span class="cham-muc lv2"><i></i>Gấp</span>
+          <span class="ac-main"><b>CP.FT130 - SEP W1</b> quá hạn 4 ngày — 12 em chưa học hết
+            <span class="muted">(Trang (8), Ngọc (5), Minh (3)…) · giao cho lớp CP.FT130</span></span>
           <span class="ac-act">
-            <button class="btn-sm" style="margin:0">✅ Đánh dấu đã xong</button>
-            <button class="btn-sm btn-ghost" style="margin:0">📅 Dời hạn</button>
-            <button class="btn-sm btn-ghost" style="margin:0">📚 Mở bộ</button>
+            <button class="btn-sm btn-ghost">Dời hạn</button>
+            <button class="btn-icon btn-sm nut-menu">•••</button>
           </span></div>
-      </div>`;
+      </div></div>`;
 
     // Các hàng "chữ + nút" khác trong web — cùng một luật, cùng một cái bẫy.
     const MAU_GIAO = `

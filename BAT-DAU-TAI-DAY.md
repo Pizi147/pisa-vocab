@@ -382,7 +382,7 @@ mà thao tác lại nằm ở nơi khác: hai chỗ cho một ý định.
 
 | Màn | Hành động tại dòng | |
 |---|---|---|
-| Bộ từ vựng → dòng bộ | ❓Câu hỏi · ⧉Nhân bản · ✏️Mở · 🗑️ · ✎gán | ổn |
+| Bộ từ vựng → dòng bộ | Mở · ✎gán · ••• (Câu hỏi · Nhân bản · Xóa) | ổn (gọn lại 22/11) |
 | Chi tiết bộ → dòng từ | sửa · xoá · sang kho câu | ổn |
 | Lớp & Học sinh → dòng em | menu riêng · đổi mật khẩu · mở tiến độ | ổn |
 | Kho câu hỏi → dòng câu | 👥 ▶️ ✏️ ⏸ 🗑️ | ổn |
@@ -3013,6 +3013,18 @@ Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` can
 - Tên khối cũ `--sun --mint --coral…` còn trong CSS nhưng chỉ là sắc rất nhạt — đừng tô khối lớn.
 - `--edge` lệch spec một chút (tối `#827C72`, sáng `#857E72`) vì giá trị trong spec chỉ 2,9:1 trên
   lớp nổi / ô nhập.
+
+**Bước 3 — làm gọn trang thầy (22/11/2026, phép thử `giấy & mực b3:` + `danh sách việc:`):**
+- **Tổng quan = MỘT danh sách việc.** "Nên làm trước", lối vào "từ bị đẩy lùi" và hai thẻ "Học sinh /
+  Bộ từ cần xử lý" gộp làm một (`renderActionCenter`). Mỗi dòng: chấm mức bằng CHỮ (Gấp / Nên làm / Khi
+  rảnh) · một câu · một nút; việc phụ vào •••. Học sinh vẫn gom theo lớp (dòng gập). Việc của chuông
+  chỉ thêm khi chưa có dòng riêng (`viecDaCoDong`), tối đa 3 — còn lại mở chuông. Đã bỏ ô "Việc cần xử
+  lý" (trùng danh sách) và ô tick chọn học sinh (không còn nút nào dùng tới từ khi gỡ "soạn tin nhắc").
+- **Ô số trung tính** (Nhịp hôm nay, đầu tab Tiến độ): không tô màu tốt/xấu — màu để dành cho việc.
+- **Hàng nút dài → một nút chính + •••** (`nutMenu` / `moMenuTinh`): đầu lớp, đầu nhóm bộ, dòng bộ,
+  đầu Chi tiết bộ, công cụ danh sách từ, Kho câu hỏi. Thêm việc mới vào dòng đã có nút chính → cho
+  vào menu, đừng thêm nút thứ hai. Menu không có `role=menu` (phép thử a11y đợt 2), nhưng có ↑↓ / Esc.
+- Tối đa 2 nhãn màu mỗi dòng; số liệu khác viết chữ mờ nối bằng " · ".
 
 ---
 ## 9. Việc còn có thể làm tiếp
