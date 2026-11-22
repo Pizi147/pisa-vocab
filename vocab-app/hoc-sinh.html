@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <!-- iPhone/iPad KHÔNG đọc icon trong manifest — thiếu dòng này, biểu tượng trên màn hình chính chỉ là ảnh chụp mờ của trang. -->
+  <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
   <!-- Chống chớp tối: <head> chạy trước khi vẽ nên đặt html.light NGAY (cùng luật với
@@ -48,6 +50,7 @@
              tiêu + trang Ôn tập 3 khối — chuông chỉ lặp lại đúng thông tin đó,
              lại còn báo cả bài dở từ nhiều tuần trước và bấm vào không đi đâu cả. -->
 
+        <button class="btn-ghost btn-sm hidden" id="menu-cai" onclick="caiTuMenu()"><span data-ic="download"></span>Cài vào màn hình</button>
         <button class="btn-ghost btn-sm" onclick="openChangePw()"><span data-ic="key"></span>Đổi mật khẩu</button>
         <button class="btn-ghost btn-sm nut-dang-xuat" onclick="clearStudentSession();location.href='dang-nhap.html'"><span data-ic="logout"></span>Đăng xuất</button>
       </div>
@@ -81,6 +84,11 @@
             <div class="goal-card" id="goal-card" style="display:none"></div>
             <button class="cta-main hidden" id="cta-main" onclick="ctaGo()"></button>
           </section>
+
+          <!-- LỜI MỜI CÀI VÀO MÀN HÌNH. Đặt SAU khối Hôm nay (nút chính đứng đầu, lời mời không
+               tranh chỗ) và nằm TRONG #view-home nên tự biến mất khi em vào làm bài. Ẩn sẵn;
+               khối script "CÀI VÀO MÀN HÌNH" ở cuối trang quyết định hiện hay không. -->
+          <aside id="moi-cai" class="moi-cai hidden" aria-label="Cài web vào màn hình"></aside>
 
           <!-- Chi tiết từng mục đã chuyển hẳn sang tab "Ôn tập" (trang tổng quan 3
                khối). Ở đây chỉ để một lối vào gọn, khỏi lặp nội dung ở hai nơi rồi
@@ -4085,6 +4093,72 @@
       try { return MO[s.v](s); }
       finally { _dangLui = false; }
     }
+
+    // ================= CÀI VÀO MÀN HÌNH =================
+    // Vì sao: em mở web từ màn hình chính như một ứng dụng thì vào học nhanh hơn, không phải
+    // gõ lại địa chỉ. Android/Chrome cho phép hỏi cài bằng prompt(); iPhone thì KHÔNG có prompt
+    // nên chỉ chỉ đường bằng chữ + hình.
+    const KHOA_TAT_CAI = "vocab_tat_moi_cai";
+    let _hoiCai = null;   // sự kiện beforeinstallprompt giữ lại để gọi prompt() khi em bấm
+    // Đang chạy như ứng dụng rồi thì không còn gì để mời (iOS dùng navigator.standalone).
+    const daChayUngDung = () => (typeof matchMedia === "function" && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    // iPhone/iPad Safari (iPad mới giả làm Mac nên xét thêm cảm ứng). Chrome/Firefox trên iOS
+    // không cài được ở máy cũ → không mời, khỏi chỉ đường sai.
+    const laSafariIOS = () => {
+      const ua = navigator.userAgent;
+      const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      return iOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    };
+    const daTatMoiCai = () => { try { return localStorage.getItem(KHOA_TAT_CAI) === "1"; } catch { return false; } };
+    const coTheCai = () => !daChayUngDung() && (!!_hoiCai || laSafariIOS());
+    // Hình vẽ tay (không emoji): ô vuông có mũi tên lên = Chia sẻ; ô vuông có dấu + = Thêm vào MH chính.
+    const SVG_CHIA_SE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M7 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    const SVG_THEM_MH = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+    const huongDanIOSHtml = () => `<ol class="cai-buoc">
+      <li><span class="so">1</span><span>Bấm nút <b>Chia sẻ</b> ${SVG_CHIA_SE} ở thanh dưới của Safari.</span></li>
+      <li><span class="so">2</span><span>Chọn <b>Thêm vào MH chính</b> ${SVG_THEM_MH}.</span></li></ol>`;
+
+    function veMoiCai() {
+      const moi = document.getElementById("moi-cai"), mn = document.getElementById("menu-cai");
+      const duoc = coTheCai();
+      if (mn) mn.classList.toggle("hidden", !duoc);
+      if (!moi) return;
+      if (!duoc || daTatMoiCai()) { moi.classList.add("hidden"); moi.innerHTML = ""; return; }
+      // ghi lại nội dung mỗi lần: trạng thái (có prompt / iPhone) có thể đổi sau khi trang đã vẽ
+      moi.innerHTML = _hoiCai
+        ? `<p class="cai-chu">Cài web lên màn hình để mở nhanh như một ứng dụng.</p>
+           <button class="btn-ghost btn-sm cai-nut" onclick="caiNgay()">${icon("download")}Cài vào màn hình</button>`
+        : `<p class="cai-chu">Cài web lên màn hình iPhone để mở nhanh:</p>${huongDanIOSHtml()}`;
+      moi.insertAdjacentHTML("beforeend",
+        `<button class="cai-tat" onclick="tatMoiCai()" aria-label="Tắt lời mời này" title="Tắt">${icon("x")}</button>`);
+      moi.classList.remove("hidden");
+    }
+    function tatMoiCai() {
+      // nhớ lựa chọn của em; localStorage có thể bị chặn (duyệt riêng tư) → vẫn ẩn trong lần này
+      try { localStorage.setItem(KHOA_TAT_CAI, "1"); } catch {}
+      const moi = document.getElementById("moi-cai");
+      if (moi) { moi.classList.add("hidden"); moi.innerHTML = ""; }
+    }
+    async function caiNgay() {
+      const sk = _hoiCai; if (!sk) return;
+      _hoiCai = null;               // mỗi sự kiện chỉ gọi prompt() được MỘT lần
+      try { sk.prompt(); await sk.userChoice; } catch {}
+      veMoiCai();
+    }
+    // Mục trong menu tài khoản: mở lại dù em đã tắt lời mời.
+    function caiTuMenu() {
+      document.getElementById("tai-khoan")?.removeAttribute("open");
+      if (_hoiCai) return caiNgay();
+      document.getElementById("modal-root").innerHTML = `
+        <div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal huong-dan">
+          <h3>${icon("download")} Cài vào màn hình</h3>${huongDanIOSHtml()}
+          <div class="dlg-actions"><button class="btn-ghost" onclick="closeModal()">Đóng</button></div>
+        </div></div>`;
+    }
+    // Chrome gọi sự kiện này khi web đủ điều kiện cài. preventDefault: tự mình mời, không để thanh mặc định bật bất ngờ.
+    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _hoiCai = e; veMoiCai(); });
+    window.addEventListener("appinstalled", () => { _hoiCai = null; veMoiCai(); });
+    veMoiCai();
     moManLucVao();
   </script>
 </body>
