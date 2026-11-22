@@ -1619,12 +1619,6 @@ details.card > summary:hover { color: var(--accent); }
 .sk-chart { height: 220px; }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 
-/* ---------- Trung tâm xử lý (Tổng quan) ---------- */
-.ac-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); align-items: start; }
-.ac-grid > details { margin: 0; }
-.ac-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 8px;
-  padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.ac-tools .spacer { flex: 1; }
 /* ============================================================
    LUẬT CHUNG: HÀNG "CHỮ BÊN TRÁI + NÚT BÊN PHẢI"  (PG chốt 03/09/2026)
    ============================================================
@@ -1647,25 +1641,84 @@ details.card > summary:hover { color: var(--accent); }
      .nut   { flex: 1 1 auto; }                     ← chịu co, và tự xuống dòng
    Không cần media query nào cả. Có phép thử đo ở nhiều bề ngang khung.
    ============================================================ */
-.ac-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 460px; overflow-y: auto; }
-.ac-row {
-  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); padding: 11px 13px;
-  background: var(--bg2); border: 1px solid transparent; border-radius: var(--r-md);
-  transition: all var(--t-fast);
+/* ---------- DANH SÁCH VIỆC ở Tổng quan (Giấy & Mực bước 3) ----------
+   MỘT mặt giấy, các dòng ngăn nhau bằng vạch mảnh — không thẻ lồng thẻ.
+   Vạch dưới của dòng cuối bị giấu nhờ margin-bottom: -1px + overflow: hidden
+   (dòng nằm trong nhiều lớp bọc khác nhau nên :last-child không bắt được). */
+.viec-ds {
+  background: var(--card); border: 1px solid var(--vien-mau); border-radius: var(--r-lg);
+  overflow: hidden;
 }
-.ac-row:hover { background: var(--card2); border-color: var(--muted); }
-/* Khối 1 lớp trong Trung tâm xử lý — thu gọn, bấm mới bung danh sách em */
-.ac-class > summary { font-size: .95rem; }
-.ac-class .ac-list { max-height: 320px; }
-/* mức nói bằng màu biểu tượng đầu dòng, không thanh trái dày */
-.ac-row.lv2 .ac-ico { color: var(--red); }
-.ac-row.lv1 .ac-ico { color: var(--orange); }
-.ac-row.lv0 .ac-ico { color: var(--muted); }
-.ac-row .ac-ico { flex: 0 0 auto; font-size: 1.05rem; line-height: 1.4; }
-.ac-row .ac-main { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
-.ac-row .ac-main .muted { font-size: .8rem; }
-.ac-row .ac-issues { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
-.ac-row .ac-act { flex: 1 1 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.viec-trong { margin-bottom: -1px; }
+.viec-trong > .sk { margin: var(--s-3) var(--s-4); }
+.ac-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--border);
+}
+.ac-row .ac-main { flex: 1 1 240px; min-width: 0; font-size: .92rem; line-height: 1.5; }
+.ac-row .ac-main .muted { font-size: .84rem; }
+.ac-row .ac-issues { display: block; color: var(--muted); font-size: .84rem; }
+.ac-row .ac-act { flex: 1 1 auto; display: flex; gap: var(--s-2); flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.ac-row .ac-act button { margin: 0; }
+/* Chấm mức: CHỮ + chấm màu, bề ngang cố định để các câu thẳng cột */
+.cham-muc {
+  flex: 0 0 5.2rem; display: inline-flex; align-items: center; gap: 7px;
+  font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.cham-muc i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.cham-muc.lv2 { color: var(--red); }
+.cham-muc.lv2 i { background: var(--red); }
+.cham-muc.lv1 { color: var(--orange); }
+.cham-muc.lv1 i { background: var(--orange); }
+/* Lớp: cả dòng tóm tắt là chỗ bấm mở; "Xem N em" chỉ là nhãn trông như nút */
+.ac-class > summary { cursor: pointer; list-style: none; }
+.ac-class > summary::-webkit-details-marker { display: none; }
+.ac-class > summary:hover { background: var(--card2); }
+.ac-class > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#action-center .ac-class > summary::before { content: none; }   /* đã có "▾" ở nhãn bên phải */
+.ac-class[open] > summary .nut-gia::after { content: "▴"; }
+.ac-class > summary .nut-gia::after { content: "▾"; }
+.nut-gia {
+  display: inline-flex; align-items: center; gap: 6px; pointer-events: none;
+  border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 5px 12px;
+  font-size: .86rem; font-weight: 600; color: var(--text);
+}
+/* Học sinh trong lớp: thụt vào, nền chìm một bậc — vẫn là dòng, không phải thẻ */
+.ac-class .ac-list { background: var(--bg2); max-height: 420px; overflow-y: auto; }
+.ac-class .ac-list .ac-row { padding-left: calc(var(--s-4) + 1.2rem); }
+.viec-rong { margin: 0; padding: var(--s-4); color: var(--muted); border-bottom: 1px solid var(--border); }
+.viec-them { margin: 0; padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); }
+.viec-them button { margin: 0; }
+@media (max-width: 480px) {
+  .ac-row { padding: var(--s-3); }
+  .cham-muc { flex-basis: auto; }
+  .ac-row .ac-main { flex-basis: 100%; }
+  .ac-class .ac-list .ac-row { padding-left: var(--s-4); }
+}
+
+/* Nhịp hôm nay (Tổng quan) + hàng số đầu tab Tiến độ: ô số TRUNG TÍNH trên một
+   hàng, ngăn bằng vạch mảnh 1px (bóng inset, không phải viền trạng thái) — không thẻ */
+#ov-pulse { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+#pg-alltiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+:is(#ov-pulse, #pg-alltiles) .tile {
+  background: none; border: 0; border-radius: 0; padding: var(--s-1) var(--s-4);
+  box-shadow: inset 1px 0 0 var(--border);
+}
+:is(#ov-pulse, #pg-alltiles) .tile:first-child { box-shadow: none; padding-left: 0; }
+#ov-pulse .tile[role="button"]:hover .t-val { color: var(--accent); }
+#ov-pulse .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(#ov-pulse, #pg-alltiles) .sk-tile { margin: 0 var(--s-2); }
+@media (max-width: 1100px) {
+  #pg-alltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s-4); }
+  #pg-alltiles .tile:nth-child(3n+1) { box-shadow: none; padding-left: 0; }
+}
+@media (max-width: 720px) {
+  :is(#ov-pulse, #pg-alltiles) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-4); }
+  :is(#ov-pulse, #pg-alltiles) .tile { box-shadow: inset 1px 0 0 var(--border); padding-left: var(--s-4); }
+  :is(#ov-pulse, #pg-alltiles) .tile:nth-child(odd) { box-shadow: none; padding-left: 0; }
+}
+.rowlink .r-so { font-size: .84rem; }
 
 /* ============ CHIP CHỌN LỚP (tab Lớp & Học sinh) ============
    4 lớp × bảng đầy đủ = phải cuộn rất nhiều. Nay chọn lớp ở đây,
@@ -1691,9 +1744,8 @@ details.card > summary:hover { color: var(--accent); }
    Nay: nền chìm, không đổ bóng, kéo sát lên trên. */
 .ov-quick {
   display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
-  padding: 10px var(--s-4); margin: calc(var(--s-4) * -1 + 4px) 0 var(--s-4);
-  background: var(--bg2); border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  padding: var(--s-3) 0 0; margin: 0 0 var(--s-4);
+  border-top: 1px solid var(--border);
 }
 .ov-quick .muted { font-size: .84rem; }
 .ov-quick .badge { margin: 0; }
@@ -2326,8 +2378,10 @@ details.card > summary:hover { color: var(--accent); }
 .lop-dau { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }
 .lop-dau > b { font-size: 1.02rem; }
 .lop-nut { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
-/* Pop sticker đợt 2 (Phase D): nút có chữ; nút Xóa tách xa nút Sửa, chữ màu nguy hiểm */
-.lop-nut .nut-xoa, .folder-nut .nut-xoa { margin-left: var(--s-4, 16px); color: var(--red); }
+.lop-nut button { margin: 0; }
+/* Giấy & Mực bước 3: level · "đến hạn" là chữ mờ, không thành thêm chip */
+.lop-phu { font-size: .84rem; }
+.set-dem { font-size: .84rem; white-space: nowrap; }
 .folder-nut { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
 /* ============================================================
@@ -2372,10 +2426,11 @@ details.card > summary:hover { color: var(--accent); }
      Nay ép nó lên NGANG HÀNG với tên lớp bằng order + một "dấu ngắt dòng" giả,
      rồi mọi thẻ cảnh báo xuống hàng dưới. Không đụng bố cục máy tính. */
   .lop-dau > b { order: 0; flex: 1 1 auto; }
-  /* đợt 2: nút có chữ nên cả cụm xuống hàng riêng dưới tên lớp, xếp từ trái */
-  .lop-dau .lop-nut { order: 1; margin-left: 0; flex-basis: 100%; }
+  /* Giấy & Mực bước 3: cụm chỉ còn "Tiến độ" + ••• nên đứng ngang tên lớp */
+  .lop-dau .lop-nut { order: 1; margin-left: auto; }
   .lop-dau::after { content: none; }
   .lop-dau > .badge { order: 2; }
+  .lop-dau > .lop-phu { order: 3; flex-basis: 100%; }
 
   /* --- 3. MŨI TÊN › NẰM MỘT MÌNH MỘT DÒNG (ảnh 7) ---
      .rowlink cho xuống dòng, nên sau khi cụm thẻ cảnh báo chiếm hết chiều ngang,
@@ -2447,28 +2502,6 @@ details.card > summary:hover { color: var(--accent); }
   background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
 }
 .vnh-dong .muted { font-size: .8rem; white-space: nowrap; }
-
-/* Cố ý KHÔNG dùng khung thẻ như các khối khác: đây là chỗ mắt phải dừng lại
-   đầu tiên, nên để viền màu bên trái và nền nhạt cho nổi khỏi phần còn lại. */
-.top3 { margin: 0 0 var(--s-4); display: flex; flex-direction: column; gap: 6px; }
-.top3-dau { font-size: .82rem; font-weight: 600; color: var(--muted); }
-.top3-viec {
-  display: flex; align-items: center; gap: var(--s-3); width: 100%; margin: 0;
-  padding: 11px 14px; text-align: left; font-weight: 400; font-size: .92rem;
-  background: var(--card); color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm); cursor: pointer;
-}
-.top3-viec:hover { background: var(--bg2); }
-.top3-viec.lv2 .t3-ico { color: var(--red); }
-.top3-viec.lv1 .t3-ico { color: var(--orange); }
-.t3-ico { font-size: 1.1rem; flex: none; }
-.t3-txt { flex: 1; min-width: 0; }
-.t3-go { flex: none; font-size: .82rem; color: var(--accent); font-weight: 600; }
-@media (max-width: 560px) {
-  .top3-viec { flex-wrap: wrap; }
-  .t3-go { width: 100%; text-align: right; }
-}
 
 /* Một dòng, không phải ô chỉ số: trang đã có 3 ô rồi, thêm nữa là loãng.
    Màu chỉ để nhận ra xu hướng trong nửa giây, không phải để khen chê. */
@@ -3649,3 +3682,18 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
   background: var(--no-bg); color: var(--no-fg); border-radius: var(--r-sm);
 }
 .cfg-loi ~ .cfg-help { grid-row: 4; }
+
+/* ============ MENU ••• VIẾT SẴN TRONG HTML (Quản trị · Giấy & Mực bước 3) ============
+   Chi tiết bộ / Kho câu hỏi: menu nằm ngay sau nút, thả xuống tại chỗ (absolute)
+   thay vì fixed như menu dựng bằng moMenu. ⚠️ Cha của nó không được overflow (4.4). */
+.menu-tinh { position: relative; display: inline-flex; }
+.nut-menu { flex: none; letter-spacing: .04em; }   /* nút ••• — dùng ở mọi dòng có menu */
+.menu-tinh .menu-tinh-ds { position: absolute; right: 0; top: calc(100% + 4px); animation: none; }
+.bk-nut .menu-tinh .menu-tinh-ds { right: auto; left: 0; }
+
+/* Quản trị (Giấy & Mực bước 3): ô số của "Lịch sử học" nằm TRONG thẻ biểu đồ —
+   bỏ nền ô để không thành thẻ lồng thẻ; ngăn nhau bằng vạch mảnh như "Nhịp hôm nay".
+   Chỉ trang quản trị (trang học sinh có class trang-hs, bước 2 lo riêng). */
+body:not(.trang-hs) .kpi-row { gap: 0; }
+body:not(.trang-hs) .kpi { background: none; border: 0; border-radius: 0; padding: 2px var(--s-4); box-shadow: inset 1px 0 0 var(--border); }
+body:not(.trang-hs) .kpi:first-child { box-shadow: none; padding-left: 0; }
