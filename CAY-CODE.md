@@ -57,6 +57,8 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── do-toc-do.js           ★ CỖ MÁY ĐO — dựng đúng cỡ dữ liệu của PG rồi đếm
 │   │                            LƯỢT + BYTE + GIÂY. Không phải phép thử, không
 │   │                            chạy trong test:ci. Dùng để so TRƯỚC/SAU khi tối ưu
+│   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)
+│   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
 ├── *.sql                        lịch sử migration — V3 → V18 ĐÃ CHẠY HẾT (26/08/2026)
@@ -300,6 +302,8 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
 | Chuông tự báo kho chưa chạy đủ file .sql | `khothieu` (đi qua `khoThieuFile`) |
+| In báo cáo từng em (A4) / cả lớp (mỗi em một trang) | `IN BÁO CÁO HỌC SINH` · `duLieuBaoCao` · `trangBaoCaoHtml` · `dungBaoCao` · `inBaoCaoEm` / `inBaoCaoLop` · CSS `BÁO CÁO IN ĐƯỢC` (`#in-bao-cao`, `body.dang-in`) |
+| Chuông gọn: nhóm Gấp / Nên làm / Khi rảnh, 1 câu + 1 hành động | `notiNhomHtml` · `notiHtml` · CSS `CHUÔNG THÔNG BÁO GỌN` |
 
 ---
 

@@ -1027,6 +1027,42 @@ HARD.unref && HARD.unref();
   check("danh sách việc: không thẻ lồng thẻ (không .card bên trong danh sách)", () =>
     ad.querySelector("#action-center .card") ? "còn .card trong danh sách việc" : true);
 
+  // NÂNG CẤP 22/11 — QUẢN TRỊ · chuông gọn: nhóm theo mức, 1 câu + 1 hành động, không emoji, có trạng thái rỗng
+  check("chuông: nhóm theo mức bằng chữ (Gấp → Nên làm → Khi rảnh), số dòng khớp, thứ tự khớp chỉ số _notis", () => {
+    const ten = [...ad.querySelectorAll("#bell-body .noti-nhom b")].map(e => e.textContent);
+    const thuTu = ["Gấp", "Nên làm", "Khi rảnh"].filter(t => ten.includes(t));
+    if (ten.join() !== thuTu.join()) return "sai thứ tự nhóm: " + ten.join();
+    const dem = [...ad.querySelectorAll("#bell-body .noti-nhom span")].reduce((a, e) => a + +e.textContent, 0);
+    const dong = ad.querySelectorAll("#bell-body .noti").length;
+    if (!dong) return "dữ liệu giả không có việc nào trong chuông";
+    if (dem !== dong) return `đầu nhóm ghi ${dem} nhưng có ${dong} dòng`;
+    const lv = [...ad.querySelectorAll("#bell-body .noti")].map((e, i) => +(e.className.match(/lv(\d)/) || [])[1] === A.win.eval(`_notis[${i}].lv`));
+    return lv.every(Boolean) ? true : "dòng thứ i không ứng với _notis[i] — notiGo sẽ mở nhầm việc";
+  });
+  check("chuông: không emoji/ký hiệu rời, mỗi dòng ≤ 1 hành động riêng + nút ẩn, không nhãn badge", () => {
+    const loi = [];
+    const txt = ad.getElementById("bell-body").textContent + ad.querySelector(".bp-head").textContent;
+    const m = txt.match(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B50\u2B06\u23F0\u21BB\u2192]/u);
+    if (m) loi.push("còn ký hiệu rời: " + m[0]);
+    ad.querySelectorAll("#bell-body .noti").forEach(r => {
+      const nut = r.querySelectorAll(".n-acts:not(.nhieu) .n-act").length;
+      if (nut > 1) loi.push(nut + " nút trong một dòng");
+      if (r.querySelector(".n-go")) loi.push("còn n-go");
+      if (r.querySelectorAll(".badge").length > 2) loi.push("quá 2 nhãn");
+      if (r.querySelector(".n-ico svg") === null) loi.push("biểu tượng không phải icon()");
+    });
+    return loi.length ? [...new Set(loi)].join(" · ") : true;
+  });
+  check("chuông: hết việc thì có trạng thái rỗng (biểu tượng + câu), rồi vẽ lại đúng như cũ", () => {
+    const giu = A.win.eval(`_notis`);
+    try {
+      A.win.eval(`_notis = []; renderNotifications()`);
+      const e = ad.querySelector("#bell-body .bp-empty");
+      if (!e || !/Không có việc nào/.test(e.textContent)) return "không có trạng thái rỗng";
+      return e.querySelector("svg") ? true : "trạng thái rỗng không dùng icon()";
+    } finally { A.win.eval(`_notis = ${JSON.stringify(giu.map(n => n.key))}.map(k => _notisAll.find(n => n.key === k)).filter(Boolean); renderNotifications()`); }
+  });
+
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
   check("admin: chuông chỉ chạy MỘT nhịp lúc mở trang, và phải đợi lúc rảnh", () => {
     // ⚠️ ĐO ĐƯỢC 27/08/2026: MỘT lần chuông chạy tốn 25–29 lượt đi mạng, nhiều hơn
@@ -1740,6 +1776,37 @@ HARD.unref && HARD.unref();
   await wait(500);
   check("admin: mở tiến độ 1 học sinh", () => A.errs.length ? A.errs[0] && false : true);
   check("admin: danh sách từ có nội dung", () => ad.getElementById("dt-body").textContent.length > 20);
+
+  // ============================================================
+  // NÂNG CẤP 22/11 — QUẢN TRỊ · báo cáo in được
+  // ============================================================
+  check("báo cáo in: đủ mục, số KHỚP màn hình, không có nút (một em)", async () => {
+    await A.win.eval(`drawActivity("dt-chart","7")`); await wait(300);
+    const kpi = lab => [...ad.querySelectorAll("#dt-chart .kpi")].find(e => e.querySelector(".k-lab").textContent.includes(lab))
+      ?.querySelector(".k-val").textContent.trim();
+    const o = await A.win.eval(`dungBaoCao([pgStudents.find(x => x.id === "s1")], 7)`);
+    const v = k => o.querySelector(`[data-k="${k}"] b`)?.textContent.trim();
+    if (o.querySelectorAll(".in-trang").length !== 1) return "một em phải đúng một trang";
+    const thieu = ["ngay-hoc", "cau", "pct", "thuoc", "dang-hoc", "chuoi"].filter(k => v(k) === undefined);
+    if (thieu.length) return "thiếu ô: " + thieu.join(", ");
+    if (!o.querySelector("h1")?.textContent.includes("Nguyễn Văn An")) return "thiếu tên em";
+    if (!/Lớp 8A1/.test(o.textContent) || !/7 ngày/.test(o.textContent)) return "thiếu lớp / khoảng thời gian";
+    if (!o.querySelector(".in-nx")?.textContent.trim()) return "thiếu nhận xét";
+    if (o.querySelectorAll(".in-yeu li").length > 10) return "quá 10 từ yếu";
+    if (o.querySelector("button, a, input, select")) return "bản in có nút/liên kết";
+    if (v("ngay-hoc") !== kpi("Ngày học")) return `ngày học in ${v("ngay-hoc")} ≠ màn hình ${kpi("Ngày học")}`;
+    const accMH = kpi("Tỷ lệ trả lời đúng");
+    if (v("pct") !== accMH && !(accMH === "0%" && v("pct") === "—")) return `% đúng in ${v("pct")} ≠ màn hình ${accMH}`;
+    const chuoiMH = kpi("Đạt chuỗi");
+    if (chuoiMH !== undefined && v("chuoi") !== chuoiMH) return `chuỗi in ${v("chuoi")} ≠ màn hình ${chuoiMH}`;
+    const tile = [...ad.querySelectorAll("#dt-tiles .tile")].find(t => t.textContent.includes("Từ đã thuộc"))?.querySelector(".t-val").textContent.trim();
+    return tile === `${v("thuoc")}/${+v("thuoc") + +v("dang-hoc")}` ? true : `đã thuộc/đang học in ${v("thuoc")}+${v("dang-hoc")} ≠ ô màn hình ${tile}`;
+  });
+  check("báo cáo in: cả lớp = mỗi em một trang", async () => {
+    const n = await A.win.eval(`(async () => { const ds = pgStudents.filter(s => s.class_id === "c1" && s.is_active !== false);
+      const o = await dungBaoCao(ds, 30); return [ds.length, o.querySelectorAll(".in-trang").length]; })()`);
+    return n[0] > 1 && n[0] === n[1] ? true : `${n[0]} em nhưng ${n[1]} trang`;
+  });
   // Bẫy 4.3, đã nổ thật ở v79 → v82: ô tick "chọn cả bộ" được chèn vào
   // <summary class="set-sum"> mà không nới grid-template-columns, nên lưới còn 5
   // cột cho 6 ô và thanh % rớt xuống hàng dưới. Không lỗi JS, không tràn ngang —

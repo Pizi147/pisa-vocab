@@ -3046,6 +3046,22 @@ phép thử `bảng tin:` ở cả `kiem-thu.js` lẫn `kiem-thu-mobile.js`):**
   trang thầy → phép thử đo cỡ chữ thật sẽ báo đỏ. Dò tay: `CO_CHU=1 node kiem-thu/chup-man-hinh.js <thư mục>`.
 
 ---
+### 6a-quan-tri-22-11. NÂNG CẤP QUẢN TRỊ 22/11/2026 (sao lưu · báo cáo in · chuông)
+
+- **Báo cáo in** (`IN BÁO CÁO HỌC SINH` trong admin.html): nút ở màn tiến độ một em và một lớp, chọn 7 / 30 ngày,
+  rồi `window.print()` — không thư viện PDF (người dùng chọn "Lưu thành PDF" ở hộp in). Số KHÔNG tính theo cách
+  mới: đã thuộc / đang học = `pgOf` (bậc 5, §4.5q); ngày học · câu · % đúng · chuỗi = `activitySeries` + đúng luật
+  `chartKpis` (viết lại 8 dòng vì `engine3.js` ngoài phạm vi; phép thử `báo cáo in:` so từng số với ô trên màn hình —
+  nếu sửa luật ở `chartKpis` thì sửa cả `duLieuBaoCao`). Đọc hụt thì KHÔNG in (báo lỗi), không in số thấp giả.
+  **Từ yếu** = từ đang học có mức nhớ < 50% (`IN_NGUONG_YEU`, tự chọn), tối đa 10; cố ý không dùng ngưỡng mềm 75%.
+  Bản in dựng vào `#in-bao-cao` (ẩn trên màn), chỉ khi `body.dang-in` mới ẩn cả trang; nền trắng chữ đen ghi cứng.
+  Phép thử Chromium emulate print + đếm trang PDF (mỗi em đúng 1 trang A4).
+- **Chuông gọn**: nhóm theo mức (Gấp / Nên làm / Khi rảnh) bằng chữ; mỗi dòng một câu + một hành động (nút "đi tới"
+  hoặc nút riêng của việc); đoạn `.muted` phụ ẩn khỏi chuông (chi tiết ở màn đích / hộp "Xem"); không emoji;
+  có trạng thái rỗng. ⚠️ Chỉ số `i` trong `notiGo(i)` / `notiDismiss(i)` = chỉ số trong `_notis` (đã xếp mức nặng
+  trước) — đừng xếp lại danh sách khi vẽ.
+- **Sao lưu**: xem §9b.
+
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 
 Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).
@@ -3118,8 +3134,11 @@ thanh điều hướng. **Web chính không bị đụng một dòng nào cho t�
   Xem `khoThieuFile` · §6a-3octodecies.
 - ~~**Phím tắt** (`g p` = tiến độ, `j/k` lên xuống dòng)~~ — **PG bỏ hẳn 26/08/2026.**
   Đừng dựng lại.
-- **Backup dữ liệu Supabase** — GitHub chỉ lưu mã nguồn. Dữ liệu học sinh cần dùng
-  chức năng backup riêng của Supabase.
+- ~~Backup dữ liệu Supabase~~ — **xong 22/11/2026**: `.github/workflows/sao-luu.yml` chạy mỗi tối Chủ nhật
+  (và chạy tay được), gọi `kiem-thu/sao-luu.js`, đẩy lên **artifact giữ 90 ngày** — KHÔNG commit dữ liệu vào
+  repo (có mật khẩu em). PG phải tự thêm 2 secret `SUPABASE_URL`, `SUPABASE_KEY` — xem `HUONG-DAN-SAO-LUU.md`.
+  Thêm bảng mới vào kho thì thêm vào `BANG` trong `sao-luu.js` (phép thử so với file migration, quên là đỏ).
+  Chưa có công cụ khôi phục tự động, chỉ có hướng dẫn tay.
 - **Bảo mật — PG CHỐT GÁC LẠI (21/11/2026).** Kho thật: RLS bật nhưng luật của `students`,
   `admin_settings`, `srs_states` đều là `public · ALL · true`; quyền thầy/cô chỉ là cờ
   `vocab_admin` trong trình duyệt; mật khẩu em lưu chữ thường ở `password_plain`. PG: "web nội bộ
