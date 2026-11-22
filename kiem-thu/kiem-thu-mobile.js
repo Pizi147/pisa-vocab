@@ -1383,7 +1383,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           goc();
           const z2 = document.getElementById("answer-zone"), inp = document.getElementById("type-input");
           if (!z2 || !inp || !z2.contains(inp)) loi.push("#type-input không nằm trong #answer-zone");
-          else if (dt && getComputedStyle(z2).position !== "sticky") loi.push("vùng gõ không sticky");
+          else if (dt && getComputedStyle(z2).position === "sticky") loi.push("vùng gõ còn dính đáy (22/11: dạng gõ nằm ngay dưới thẻ đề)");
           if (inp && parseFloat(getComputedStyle(inp).fontSize) < 16) loi.push("ô nhập chữ < 16px (iPhone tự phóng to)");
           const nop = document.getElementById("btn-check");
           if (nop && nop.getBoundingClientRect().height < 44) loi.push("nút Kiểm tra thấp");
@@ -1393,7 +1393,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         }
         return [...new Set(loi)];
       });
-      ghi(`pop: làm bài @${rong}px — phương án ≥48px, phản hồi sai + ô gõ trong vùng trả lời dính đáy, không che phương án`, !lb.length, lb.join(" · "));
+      ghi(`pop: làm bài @${rong}px — phương án ≥48px, phản hồi sai dính đáy + ô gõ trong vùng trả lời (không dính đáy), không che phương án`, !lb.length, lb.join(" · "));
 
       // ---- Task 4.4: flashcard — thẻ to, hàng 4 nút dính đáy trong khung nhìn ----
       const fcq = await p.evaluate(async () => {
@@ -2236,6 +2236,121 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     if (idx !== 1) loiFC.push(`vuốt trái thật không sang thẻ sau (index ${idx})`);
     await p.evaluate(() => switchView("home"));
     ghi("pop đợt 2: flashcard touch-action pan-y pinch-zoom — vuốt ngang thật (CDP) vẫn chuyển thẻ @360px", !loiFC.length, loiFC.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
+  // ============================================================
+  // TRANG EM GỌN + CHUYỂN ĐỘNG — 22/11
+  // ============================================================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    await p.evaluate(() => closeModal());
+    // 1) ô gõ nằm SÁT thẻ đề khi bàn phím đóng; bàn phím mở (khung nhìn thấp) vẫn không bị che
+    const dungGo = () => p.evaluate(async () => {
+      const go = { kind: "cloze_type", word_id: "a1", term: "deforestation", question_id: null, answer: "deforestation",
+                   prompt: "Large-scale ______ destroys the habitat of many animals.", hint: 13, first: "d" };
+      curSession = { id: "ss-g", question_order: [go], current_index: 0, mode: "cloze_type", kind: "exercise", round_no: 1 };
+      switchView("session"); renderQuestion();
+      await new Promise(r => setTimeout(r, 400));
+      const z = document.getElementById("answer-zone"), de = document.querySelector("#session-area .the-de, #session-area .card");
+      return { gap: z.getBoundingClientRect().top - de.getBoundingClientRect().bottom, pos: getComputedStyle(z).position };
+    });
+    const g = await dungGo(), loiGo = [];
+    if (g.pos === "sticky") loiGo.push("vùng gõ còn sticky");
+    if (!(g.gap >= 0 && g.gap <= 48)) loiGo.push(`ô gõ cách thẻ đề ${Math.round(g.gap)}px (phải ≤48)`);
+    // bàn phím ảo thường ăn ~45% chiều cao: thu khung nhìn rồi focus ô nhập, ô phải còn nằm trọn trong khung
+    await p.setViewportSize({ width: 390, height: 440 });
+    await p.waitForTimeout(150);
+    const kb = await p.evaluate(() => {
+      const inp = document.getElementById("type-input"), nut = document.getElementById("btn-check");
+      inp.focus(); inp.scrollIntoView({ block: "nearest" });
+      const r = inp.getBoundingClientRect(), n = nut.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, nutBottom: n.bottom, cao: innerHeight };
+    });
+    if (kb.top < 0 || kb.bottom > kb.cao || kb.nutBottom > kb.cao) loiGo.push(`bàn phím mở: ô gõ bị che (${Math.round(kb.top)}–${Math.round(kb.bottom)} / ${kb.cao}px)`);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.evaluate(() => { document.getElementById("session-area").innerHTML = ""; curSession = null; switchView("home"); });
+    ghi("trang em 22/11: dạng GÕ — ô trả lời sát thẻ đề (≤48px) khi bàn phím đóng, không bị che khi khung nhìn thấp @390px", !loiGo.length, loiGo.join(" · "));
+
+    // 2) chọn dạng bài: đúng một thẻ nổi, 8 dòng gọn, không tràn ngang, dòng cao ≥44px
+    const dm = await p.evaluate(() => {
+      const loi = [];
+      const dang = (k, extra) => Object.assign({ inProgress: null, completedToday: 0, completedTotal: 0 }, extra || {});
+      switchView("modes");
+      const o = document.getElementById("mode-buttons");
+      const mk = (cls, i) => `<button class="${cls}"><span class="m-ico">${icon("pencil")}</span><span class="m-name">Dạng ${i}</span>
+        <span class="m-desc">Mô tả một dòng cho dạng ${i}</span><span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span></button>`;
+      o.innerHTML = `<div class="mode-sec"><div class="mode-card primary noi"><span class="m-ico">${icon("pencil")}</span><span class="m-name">Nổi</span>
+        <span class="m-desc">mô tả</span><span class="m-status"><span class="badge">lượt 1/3</span></span><button class="btn-sun m-nut">Làm dạng này</button></div></div>
+        <div class="mode-sec"><div class="mode-ds">${Array.from({ length: 8 }, (_, i) => mk("mode-dong" + (i === 7 ? " locked" : ""), i)).join("")}</div></div>`;
+      const dong = [...o.querySelectorAll(".mode-dong")].map(e => e.getBoundingClientRect());
+      const noi = o.querySelector(".noi").getBoundingClientRect();
+      if (dong.some(r => r.height < 44)) loi.push("dòng gọn thấp hơn 44px");
+      if (dong.some(r => r.height >= noi.height)) loi.push("dòng gọn không gọn hơn thẻ nổi");
+      if ([...dong, noi].some(r => r.right > document.documentElement.clientWidth + 1)) loi.push("tràn ngang");
+      if (getComputedStyle(o.querySelector(".noi")).borderTopColor === getComputedStyle(o.querySelector(".mode-dong")).borderTopColor)
+        loi.push("thẻ nổi không có viền nhấn khác dòng gọn");
+      if (o.querySelectorAll(".btn-sun").length !== 1) loi.push("nhiều hơn một nút chính");
+      o.innerHTML = ""; switchView("home");
+      return loi;
+    });
+    ghi("trang em 22/11: chọn dạng bài — thẻ nổi có viền nhấn + nút chính, dòng gọn ≥44px thấp hơn thẻ nổi, không tràn @390px", !dm.length, dm.join(" · "));
+
+    // 3) chuyển động: thời lượng ≤250ms, flashcard không 3D, ✓ scale .8→1 + fade, tắt hết khi reduced-motion
+    const doCD = () => p.evaluate(() => {
+      const loi = [], ms = v => Math.max(0, ...String(v).split(",").map(x => x.trim().endsWith("ms") ? parseFloat(x) : parseFloat(x) * 1000));
+      // flashcard: mở thẻ và lật; keyframe + thẻ KHÔNG được có rotate/perspective/preserve-3d
+      const ws = ["renewable"].map((t, i) => ({ id: "m" + i, term: t, phonetic: "", word_senses: [{ part_of_speech: "adj", definition: "x", example_sentence: "", word_synonyms: [] }] }));
+      openFlashcardView({ words: ws, mode: "meaning", label: "t", backTo: () => switchView("home") });
+      fc._anim = true; renderFlashcard();
+      const th = document.getElementById("fc-card"), cs = getComputedStyle(th);
+      if (cs.transform !== "none" || cs.transformStyle === "preserve-3d" || cs.perspective !== "none") loi.push("flashcard có transform/3D: " + cs.transform);
+      const nhan = [];
+      for (const sh of document.styleSheets) {
+        let rs; try { rs = sh.cssRules; } catch { continue; }   // sheet khác nguồn (font) không đọc được — bỏ qua
+        for (const r of rs) if (r.type === CSSRule.KEYFRAMES_RULE && r.name === "fc-flip-in") nhan.push(r.cssText);
+      }
+      if (!nhan.length || /rotate|perspective|3d/i.test(nhan.join(""))) loi.push("keyframe lật thẻ còn xoay/3D");
+      const dur = { fc: ms(cs.animationDuration), bar: ms(getComputedStyle(document.querySelector(".progress-line div")).transitionDuration) };
+      const man = document.getElementById("view-flashcard");
+      dur.man = ms(getComputedStyle(man).animationDuration);
+      const tick = (() => { const i = document.createElement("span"); i.className = "ic"; const w = document.createElement("div"); w.className = "phan-hoi dung";
+        const t = document.createElement("p"); t.className = "ph-tieu-de"; t.appendChild(i); w.appendChild(t); document.body.appendChild(w);
+        const d = ms(getComputedStyle(i).animationDuration), n = getComputedStyle(i).animationName; w.remove(); return { d, n }; })();
+      dur.tick = tick.d;
+      return { loi, dur, tickTen: tick.n, animThe: cs.animationName, animMan: getComputedStyle(man).animationName,
+               barTr: getComputedStyle(document.querySelector(".progress-line div")).transitionProperty };
+    });
+    const cd = await doCD(), loiCD = [...cd.loi];
+    for (const [k, v] of Object.entries(cd.dur)) if (v > 250) loiCD.push(`${k} ${v}ms > 250ms`);
+    if (cd.dur.tick > 180 || cd.dur.fc > 180) loiCD.push("✓ hoặc lật thẻ > 180ms");
+    if (cd.dur.man !== 120) loiCD.push("màn mới phải fade 120ms, đang " + cd.dur.man);
+    if (cd.tickTen !== "tick-hien") loiCD.push("✓ đúng chưa có animation tick-hien");
+    if (cd.animThe === "none") loiCD.push("flashcard lật không có crossfade");
+    ghi("trang em 22/11: chuyển động ≤250ms — ✓ ≤180ms, flashcard crossfade không 3D, màn mới 120ms, thanh tiến độ width ≤250ms", !loiCD.length, loiCD.join(" · "));
+    // reduced-motion: mọi animation + transition mới phải tắt hẳn
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    const rm = await p.evaluate(() => {
+      const loi = [], th = document.getElementById("fc-card");
+      const i = document.createElement("span"); i.className = "ic"; const w = document.createElement("div"); w.className = "phan-hoi dung";
+      const t = document.createElement("p"); t.className = "ph-tieu-de"; t.appendChild(i); w.appendChild(t); document.body.appendChild(w);
+      if (getComputedStyle(th).animationName !== "none") loi.push("flashcard còn animation");
+      if (getComputedStyle(document.getElementById("view-flashcard")).animationName !== "none") loi.push("màn mới còn animation");
+      if (getComputedStyle(i).animationName !== "none") loi.push("✓ còn animation");
+      const tr = parseFloat(getComputedStyle(document.querySelector(".progress-line div")).transitionDuration);
+      if (tr > 0.001) loi.push("thanh tiến độ còn transition " + tr + "s");
+      w.remove();
+      return loi;
+    });
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.evaluate(() => switchView("home"));
+    ghi("trang em 22/11: reduced-motion tắt mọi animation/transition mới (✓, màn mới, flashcard, thanh tiến độ)", !rm.length, rm.join(" · "));
     await p.close(); await ctx.close();
   }
   // máy tính: trong phiên ẩn logo + nút tài khoản, "Trang chủ" không tô như đang chọn

@@ -2180,7 +2180,8 @@
       document.getElementById("rounds-info").textContent =
         "Mỗi dạng có tiến độ riêng — em đổi qua lại thoải mái, lượt đang làm dở luôn được giữ.";
 
-      const card = ([k, m]) => {
+      // Một dạng = dữ liệu dùng chung; `noi` = thẻ nổi (có nút chính), còn lại là dòng gọn.
+      const dang = ([k, m], noi) => {
         const ms = statuses[k];
         let status, locked = false;
         if (ms.inProgress) {
@@ -2195,28 +2196,39 @@
         }
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
-        return `<button class="mode-card${UU_TIEN.includes(k) ? " primary" : ""}${locked ? " locked" : ""}" onclick="moBaiTap('${k}')">
+        const ruot = `
           <span class="m-ico">${icon(m.icon)}</span>
           <span class="m-name">${esc(m.label)}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
-          <span class="m-status">${status}</span>${cancel}</button>`;
+          <span class="m-status">${status}</span>${cancel}`;
+        // Thẻ nổi là <div> (trong có nút thật) — bọc cả thẻ bằng <button> thì không lồng được nút chính.
+        if (noi) return { k, locked, html: `<div class="mode-card primary noi">${ruot}
+          <button class="btn-sun m-nut" onclick="moBaiTap('${k}')">${ms.inProgress ? "Làm tiếp" : "Làm dạng này"}</button></div>` };
+        return { k, locked, html: `<button class="mode-dong${locked ? " locked" : ""}" onclick="moBaiTap('${k}')">${ruot}</button>` };
       };
       // THỨ TỰ CỐ ĐỊNH, không để phụ thuộc thứ tự khai báo trong MODES_V3.
-      // Nhóm trên = 4 dạng bắt em TỰ NHỚ RA MẶT CHỮ (sát đề thi nhất) — đây là
-      // thứ nên khuyên em làm trước. Nhóm dưới = luyện thêm; hai dạng ĐỒNG NGHĨA
-      // xếp sát nhau, hai dạng NỐI xếp sát nhau, để mắt không phải nhảy qua lại.
+      // "Nên làm trước" = 4 dạng bắt em TỰ NHỚ RA MẶT CHỮ (sát đề thi nhất). Nhưng chỉ MỘT dạng
+      // được nổi: dạng đầu danh sách còn lượt (ưu tiên dạng đang dở — làm tiếp trước, khỏi bỏ
+      // dở). Ba dạng còn lại + nhóm "luyện thêm" thành dòng gọn; hai dạng ĐỒNG NGHĨA xếp sát
+      // nhau, hai dạng NỐI xếp sát nhau.
       const UU_TIEN = ["cloze_mc", "cloze_type", "meaning_type", "listen_type"];
       const KHAC    = ["meaning_mc", "synonym_pick_mc", "synonym_type",
                        "matching_meaning", "matching_synonym"];
       const lay = ds => ds.filter(k => MODES_V3[k]).map(k => [k, MODES_V3[k]]);
-      const sec = (title, hint, items) => !items.length ? "" : `
+      const uu = lay(UU_TIEN);
+      const conLuot = ([k, m]) => !(m.limited && !statuses[k].inProgress && statuses[k].completedToday >= cfg.max_rounds_per_day);
+      const noiKey = (uu.find(([k]) => statuses[k].inProgress) || uu.find(conLuot) || [])[0];
+      const dongGon = [...uu.filter(([k]) => k !== noiKey), ...lay(KHAC)];
+      const sec = (title, hint, noiHtml) => !noiHtml ? "" : `
         <div class="mode-sec">
           <div class="mode-sec-title"><b>${title}</b><span class="muted">${hint}</span></div>
-          <div class="mode-grid ${items.length >= 3 ? "g3" : "g2"}">${items.map(card).join("")}</div>
+          ${noiHtml}
         </div>`;
       document.getElementById("mode-buttons").innerHTML =
-        sec(icon("sparkles") + " Nên làm trước", "em tự viết ra từ — sát đề thi nhất", lay(UU_TIEN)) +
-        sec(icon("list") + " Các dạng khác", "luyện thêm cho nhớ lâu", lay(KHAC));
+        sec(icon("sparkles") + " Nên làm trước", "em tự viết ra từ — sát đề thi nhất",
+            noiKey ? dang(uu.find(([k]) => k === noiKey), true).html : "") +
+        sec(icon("list") + " Các dạng khác", "luyện thêm cho nhớ lâu",
+            dongGon.length ? `<div class="mode-ds">${dongGon.map(x => dang(x, false).html).join("")}</div>` : "");
     }
     async function cancelRound(sessionId, mode) {
       if (!await confirmBox({ title: "Hủy lượt đang làm dở?", danger: true, okText: "Hủy lượt",
@@ -3272,7 +3284,7 @@
     // câu dài bị cắt giữa chữ ("…từ em ngh…"). Lời dặn dài để ở ghiChu bên dưới.
     function vungGoHtml(item, goiY, ghiChu) {
       return `
-        <div id="answer-zone">
+        <div id="answer-zone" class="vung-go">
           <div class="type-box">
             <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
                    placeholder="${goiY}">
@@ -3681,12 +3693,12 @@
         const canRetry = sai > 0 && ms.completedToday < cfg.max_rounds_per_day;
         coNutLuot = canRetry;
         if (canRetry)
-          nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)">${icon("repeat")} Làm lượt tiếp (chỉ câu sai/bỏ qua) — lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</button>`;
+          nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt tiếp</span><span class="nut-phu">Chỉ câu sai/bỏ qua · lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</span></button>`;
         else if (sai > 0)
           hetLuot = `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn giáo viên cấp thêm lượt.</p>`;
       } else {
         coNutLuot = true;
-        nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)">${icon("shuffle")} Bắt đầu lượt mới (xáo trộn lại toàn bộ từ)</button>`;
+        nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt mới</span><span class="nut-phu">Xáo trộn lại toàn bộ từ</span></button>`;
       }
       // Pop sticker 11/2026: thẻ kết quả lớn — số đúng / sai / bỏ qua chữ to trên
       // ba khối (bạc hà · san hô · trung tính). MỘT nút chính vàng: làm lượt tiếp nếu
@@ -3743,7 +3755,7 @@
       const idx = mySets.findIndex(s => s.id === curSetId);
       const next = mySets.slice(idx + 1).concat(mySets.slice(0, idx)).find(s => s.id !== curSetId);
       if (!next) return "";
-      return `<button class="${chinh ? "btn-sun" : "btn-ghost dam"}" onclick="openSet('${next.id}')">Học bộ tiếp theo: ${esc(next.title)} ${icon("next")}</button>`;
+      return `<button class="${chinh ? "btn-sun" : "btn-ghost dam"}" onclick="openSet('${next.id}')"><span class="nut-chu">Học bộ tiếp theo</span><span class="nut-phu">${esc(next.title)}</span></button>`;
     }
     async function renderReviewDone() {
       try { await _renderReviewDoneThat(); }
@@ -3796,7 +3808,7 @@
       const wrongN = st.wrong[bucketKey] ? st.wrong[bucketKey].size : 0;
       const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
       const retryBtn = (wrongN && roundsLeft > 0)
-        ? `<button class="btn-sun" onclick="moMucOn('${bucketKey}')">${icon("refresh")} Làm lại ${wrongN} từ sai (còn ${roundsLeft} lượt)</button>`
+        ? `<button class="btn-sun" onclick="moMucOn('${bucketKey}')"><span class="nut-chu">Làm lại ${wrongN} từ sai</span><span class="nut-phu">Còn ${roundsLeft} lượt hôm nay</span></button>`
         : "";
       const tong = r.correct + r.wrong + r.skipped;
       const msg = !tong ? ""
