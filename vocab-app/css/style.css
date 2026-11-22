@@ -3809,3 +3809,28 @@ body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-
 }
 body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
 body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .875rem; }   /* 14px */
+
+/* =====================================================================
+   CÀI VÀO MÀN HÌNH (22/11/2026 — nâng cấp trang em)
+   Lời mời nhỏ dưới khối Hôm nay: viền mảnh, KHÔNG nền màu, nút là ghost (nút đậm duy nhất của
+   trang chủ vẫn là "Ôn tập hôm nay"). Không bo-nhồi-bo: nó đứng riêng, không nằm trong thẻ khác.
+   ===================================================================== */
+.moi-cai {
+  position: relative; margin: 0 0 var(--s-4); padding: var(--s-3) 52px var(--s-3) var(--s-4);
+  border: 1px solid var(--vien-mau); border-radius: var(--r-md); color: var(--text);
+}
+.moi-cai.hidden { display: none; }
+.moi-cai .cai-chu { margin: 0 0 var(--s-2); font-size: .92rem; line-height: 1.45; text-wrap: balance; }
+.moi-cai .cai-nut { min-height: 44px; }
+.moi-cai .cai-tat {   /* chạm ≥44px ở góc phải; chỉ là dấu ✕ mảnh */
+  position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: 0; background: transparent; color: var(--muted);
+  box-shadow: none; border-radius: var(--r-full);
+}
+.cai-buoc { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); font-size: .92rem; line-height: 1.45; }
+.cai-buoc li { display: flex; gap: var(--s-2); align-items: flex-start; }
+.cai-buoc .so {
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-full);
+  border: 1px solid var(--edge); font-size: .8rem; font-weight: 650;
+}
+.cai-buoc .ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin: 0 2px; color: var(--accent); }

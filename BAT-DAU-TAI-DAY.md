@@ -3062,6 +3062,11 @@ Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nh
   `prefers-reduced-motion: reduce` tắt hẳn các hiệu ứng này. Khối CSS cuối `style.css`
   ("TRANG EM GỌN + CHUYỂN ĐỘNG"); phép thử `// TRANG EM GỌN + CHUYỂN ĐỘNG` trong `kiem-thu-mobile.js`.
 
+**Cài vào màn hình (22/11/2026):** trang chủ em có một khung nhỏ dưới khối "Hôm nay" mời cài web lên màn hình
+(Android: nút gọi hộp cài của Chrome; iPhone Safari: hướng dẫn 2 bước "Chia sẻ → Thêm vào MH chính").
+Em bấm ✕ thì không hiện lại (nhớ trong máy em); muốn mở lại có mục "Cài vào màn hình" trong menu hình người.
+Ẩn khi đã cài / đang làm bài. Chi tiết mã: `CAY-CODE.md` nhánh 1. Thử tay trên điện thoại thật: `CHECKLIST-CHAY-THU.md` §3b.
+
 ## 9. Việc còn có thể làm tiếp
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:

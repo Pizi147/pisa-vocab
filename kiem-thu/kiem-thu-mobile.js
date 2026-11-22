@@ -2584,6 +2584,117 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await p.close(); await ctx.close();
   }
 
+  // ============================================================
+  // NÂNG CẤP 22/11 — HỌC SINH: cài vào màn hình
+  // ============================================================
+  {
+    const SU_KIEN = `window.__gia = () => { const e = new Event("beforeinstallprompt", { cancelable: true });
+      e.prompt = () => { window.__daPrompt = (window.__daPrompt || 0) + 1; }; e.userChoice = Promise.resolve({ outcome: "dismissed" });
+      window.dispatchEvent(e); };`;
+    // ctx dựng mới mỗi ca để localStorage không dây sang ca khác
+    const mo = async (opts, init) => {
+      const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, opts || {}));
+      await ctx.addInitScript(GIA); await ctx.addInitScript(SU_KIEN); if (init) await ctx.addInitScript(init);
+      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" }); await p.waitForTimeout(400);
+      await p.evaluate(() => closeModal());
+      return { ctx, p };
+    };
+    const thay = (p, id) => p.evaluate(i => { const e = document.getElementById(i); return !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none"; }, id);
+
+    // 1) Android: chưa có sự kiện thì ẩn; có sự kiện thì hiện, nút ghost, không tràn; bấm nút gọi prompt() một lần
+    { const { ctx, p } = await mo(), loi = [];
+      if (await thay(p, "moi-cai")) loi.push("hiện khi chưa có beforeinstallprompt");
+      if (await thay(p, "menu-cai")) loi.push("mục menu hiện khi chưa cài được");
+      await p.evaluate(() => window.__gia()); await p.waitForTimeout(100);
+      if (!(await thay(p, "moi-cai"))) loi.push("không hiện sau beforeinstallprompt");
+      const kq = await p.evaluate(() => { const m = document.getElementById("moi-cai"), n = m.querySelector(".cai-nut"), r = m.getBoundingClientRect();
+        return { ghost: n.classList.contains("btn-ghost"), nenDam: m.querySelectorAll(".btn-sun,.btn-ink,.cta-main").length, tran: r.right > document.documentElement.clientWidth + 1,
+          cao: Math.min(n.getBoundingClientRect().height, m.querySelector(".cai-tat").getBoundingClientRect().height),
+          duoiHomNay: m.getBoundingClientRect().top >= document.getElementById("khoi-hom-nay").getBoundingClientRect().top };
+      });
+      if (!kq.ghost) loi.push("nút không phải ghost"); if (kq.nenDam) loi.push("có nút đậm thứ hai"); if (kq.tran) loi.push("tràn ngang");
+      if (kq.cao < 43.5) loi.push("vùng chạm < 44px: " + kq.cao);
+      if (!(await thay(p, "menu-cai"))) loi.push("mục menu không hiện");
+      await p.evaluate(() => document.querySelector("#moi-cai .cai-nut").click()); await p.waitForTimeout(150);
+      const n = await p.evaluate(() => window.__daPrompt || 0);
+      if (n !== 1) loi.push("prompt() gọi " + n + " lần");
+      if (await thay(p, "moi-cai")) loi.push("còn hiện sau khi đã bấm cài");
+      ghi("nâng cấp 22/11 HS: Android — lời mời hiện khi có beforeinstallprompt, nút ghost ≥44px, không tràn, bấm gọi prompt() đúng 1 lần @390px", !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close(); }
+
+    // 2) bấm tắt → tải lại không hiện nữa; mục menu vẫn mở lại được
+    { const { ctx, p } = await mo(), loi = [];
+      await p.evaluate(() => window.__gia()); await p.waitForTimeout(100);
+      await p.evaluate(() => document.querySelector("#moi-cai .cai-tat").click());
+      if (await thay(p, "moi-cai")) loi.push("bấm tắt mà vẫn hiện");
+      await p.reload({ waitUntil: "load" }); await p.waitForTimeout(400);
+      await p.evaluate(() => { closeModal(); window.__gia(); }); await p.waitForTimeout(100);
+      if (await thay(p, "moi-cai")) loi.push("hiện lại sau khi tải lại");
+      if (!(await thay(p, "menu-cai"))) loi.push("mục menu biến mất sau khi tắt lời mời");
+      await p.evaluate(() => caiTuMenu()); await p.waitForTimeout(100);
+      if ((await p.evaluate(() => window.__daPrompt || 0)) !== 1) loi.push("mục menu không gọi prompt()");
+      ghi("nâng cấp 22/11 HS: bấm tắt thì tải lại không hiện lại; mục menu 'Cài vào màn hình' vẫn dùng được", !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close(); }
+
+    // 3) localStorage bị chặn: không nổ, lời mời vẫn hiện và tắt được trong lần này
+    { const { ctx, p } = await mo(), loi = [];
+      const loiTrang = []; p.on("pageerror", e => loiTrang.push(e.message));
+      // chặn SAU khi trang đã nạp: phần còn lại của web (đăng nhập…) không thuộc phạm vi phép thử này
+      await p.evaluate(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("chặn"); } }));
+      await p.evaluate(() => window.__gia()); await p.waitForTimeout(100);
+      if (!(await thay(p, "moi-cai"))) loi.push("không hiện khi localStorage bị chặn");
+      await p.evaluate(() => document.querySelector("#moi-cai .cai-tat").click());
+      if (await thay(p, "moi-cai")) loi.push("không tắt được khi localStorage bị chặn");
+      if (loiTrang.length) loi.push("lỗi trang: " + loiTrang[0]);
+      ghi("nâng cấp 22/11 HS: localStorage bị chặn — lời mời không gây lỗi, vẫn tắt được", !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close(); }
+
+    // 4) đã chạy dạng ứng dụng (standalone) → ẩn hẳn cả lời mời lẫn mục menu
+    { const { ctx, p } = await mo({}, `const mm = matchMedia.bind(window); window.matchMedia = q => /display-mode:\\s*standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q);`), loi = [];
+      await p.evaluate(() => window.__gia()); await p.waitForTimeout(100);
+      if (await thay(p, "moi-cai")) loi.push("lời mời hiện khi đã standalone");
+      if (await thay(p, "menu-cai")) loi.push("mục menu hiện khi đã standalone");
+      ghi("nâng cấp 22/11 HS: đang chạy ở chế độ ứng dụng (standalone) → không lời mời, không mục menu", !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close(); }
+
+    // 5) iPhone Safari: hướng dẫn 2 bước có hình, không emoji; Safari khác / đã cài thì không hiện
+    { const UA_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+      const { ctx, p } = await mo({ userAgent: UA_IOS }), loi = [];
+      if (!(await thay(p, "moi-cai"))) loi.push("iPhone Safari không thấy hướng dẫn");
+      const h = await p.evaluate(() => { const m = document.getElementById("moi-cai");
+        return { buoc: m.querySelectorAll(".cai-buoc li").length, svg: m.querySelectorAll(".cai-buoc svg").length, txt: m.textContent,
+          tran: m.getBoundingClientRect().right > document.documentElement.clientWidth + 1 }; });
+      if (h.buoc !== 2) loi.push("số bước " + h.buoc); if (h.svg < 2) loi.push("thiếu hình vẽ Chia sẻ/Thêm");
+      if (!/Chia sẻ/.test(h.txt) || !/Thêm vào MH chính/.test(h.txt)) loi.push("thiếu chữ hướng dẫn");
+      if (/[\u{1F300}-\u{1FAFF}⬆➕]/u.test(h.txt)) loi.push("có emoji"); if (h.tran) loi.push("tràn ngang");
+      await p.evaluate(() => document.querySelector("#moi-cai .cai-tat").click());
+      if (await thay(p, "moi-cai")) loi.push("tắt rồi vẫn hiện");
+      await p.evaluate(() => { document.getElementById("tai-khoan").open = true; document.getElementById("menu-cai").click(); }); await p.waitForTimeout(100);
+      if (!(await p.evaluate(() => !!document.querySelector("#modal-root .cai-buoc")))) loi.push("mục menu không mở hướng dẫn");
+      await p.close(); await ctx.close();
+      const ch = await mo({ userAgent: UA_IOS.replace("Version/17.4 Mobile", "CriOS/120 Mobile") });   // Chrome trên iOS
+      if (await thay(ch.p, "moi-cai")) loi.push("hiện trên Chrome iOS (không phải Safari)");
+      await ch.p.close(); await ch.ctx.close();
+      const dc = await mo({ userAgent: UA_IOS }, `Object.defineProperty(navigator, "standalone", { value: true });`);
+      if (await thay(dc.p, "moi-cai")) loi.push("hiện khi iOS đã thêm vào MH chính");
+      await dc.p.close(); await dc.ctx.close();
+      ghi("nâng cấp 22/11 HS: iPhone Safari — hướng dẫn 2 bước có hình SVG, tắt được, menu mở lại; Chrome iOS / đã cài thì không hiện", !loi.length, loi.join(" · ")); }
+
+    // 6) không xuất hiện khi làm bài / flashcard
+    { const { ctx, p } = await mo(), loi = [];
+      await p.evaluate(() => window.__gia()); await p.waitForTimeout(100);
+      if (!(await thay(p, "moi-cai"))) loi.push("tiền đề: lời mời chưa hiện ở trang chủ");
+      for (const v of ["session", "flashcard"]) {
+        await p.evaluate(x => switchView(x), v); await p.waitForTimeout(100);
+        if (await thay(p, "moi-cai")) loi.push("hiện ở màn " + v);
+        if (await p.evaluate(() => { const t = document.getElementById("tai-khoan"); return !!t && t.offsetParent !== null; })) loi.push("menu tài khoản hiện ở màn " + v);
+      }
+      ghi("nâng cấp 22/11 HS: lời mời và mục cài không xuất hiện trong lúc làm bài / flashcard", !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close(); }
+  }
+
   await browser.close();
   server.close();
 
