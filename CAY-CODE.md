@@ -102,6 +102,8 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); nút kết thúc có `.nut-chu/.nut-phu`
 (`nextSetBtn`, `renderDone`, retryBtn); chuyển động ở khối cuối `style.css` (`tick-hien`, `man-vao`, `fc-flip-in` chỉ opacity). Xem BAT-DAU-TAI-DAY §6a-trang-em-gon.
 
+**22/11 — cài vào màn hình:** `#moi-cai` (lời mời dưới khối Hôm nay, trong `#view-home` nên tự mất khi vào bài) + mục `#menu-cai` trong menu tài khoản. Khối script cuối `hoc-sinh.html` "CÀI VÀO MÀN HÌNH": `veMoiCai` · `tatMoiCai` (nhớ `vocab_tat_moi_cai`, có try/catch) · `caiNgay` (gọi `prompt()` một lần) · `caiTuMenu` · `huongDanIOSHtml` (2 bước, SVG tự vẽ). Android = sự kiện `beforeinstallprompt`; iPhone = chỉ Safari, chưa `navigator.standalone`; ẩn khi `display-mode: standalone`. `<link rel="apple-touch-icon">` ở `hoc-sinh.html` + `dang-nhap.html`. CSS: khối cuối `style.css` "CÀI VÀO MÀN HÌNH". Phép thử: `// NÂNG CẤP 22/11 — HỌC SINH` ở `kiem-thu.js` (manifest/head) và `kiem-thu-mobile.js` (6 ca). Danh sách thử tay: `CHECKLIST-CHAY-THU.md` §3b. Muốn sửa chữ lời mời → `veMoiCai`.
+
 | Màn | Em thấy gì | Khối |
 |---|---|---|
 | Trang chủ | lời chào + chip chuỗi, khối "Hôm nay" (số từ + một câu + nút chính), lối vào Ôn tập, các bộ được giao | `view-home` |

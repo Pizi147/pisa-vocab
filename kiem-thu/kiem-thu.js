@@ -17157,6 +17157,24 @@ HARD.unref && HARD.unref();
     const c = p => ds.filter(i => i.purpose === p).map(i => i.sizes).sort().join(",");
     return c("any") === "192x192,512x512" && c("maskable") === "192x192,512x512" ? true : "any=" + c("any") + " maskable=" + c("maskable");
   });
+  // NÂNG CẤP 22/11 — HỌC SINH
+  check("nâng cấp 22/11 HS: manifest đủ trường cài đặt (tên, start_url, standalone, màu Giấy & Mực, icon 192/512 có thật) + trang em có <link manifest> và apple-touch-icon", () => {
+    const loi = [], mf = JSON.parse(docApp("manifest.webmanifest")), fs = require("fs"), pa = require("path");
+    for (const k of ["name", "short_name", "start_url", "display", "background_color", "theme_color"]) if (!mf[k]) loi.push("thiếu " + k);
+    if (mf.display !== "standalone") loi.push("display=" + mf.display);
+    if (!/^#F3F0E8$/i.test(mf.background_color || "") || !/^#F3F0E8$/i.test(mf.theme_color || "")) loi.push("màu chưa theo Giấy & Mực");
+    for (const sz of ["192x192", "512x512"]) {
+      const i = (mf.icons || []).find(x => x.sizes === sz && x.type === "image/png");
+      if (!i) loi.push("thiếu icon " + sz);
+      else if (!fs.existsSync(pa.join(__dirname, "..", "vocab-app", i.src))) loi.push("file icon không có: " + i.src);
+    }
+    for (const f of ["hoc-sinh.html", "dang-nhap.html"]) {
+      const h = docApp(f);
+      if (!/<link rel="manifest" href="manifest\.webmanifest">/.test(h)) loi.push(f + ": thiếu link manifest");
+      if (!/<link rel="apple-touch-icon" href="icon-192\.png">/.test(h)) loi.push(f + ": thiếu apple-touch-icon");
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
   check("pop đợt 2: hai trang đăng nhập dùng <form> (Enter ở ô nào cũng gửi), lỗi tại chỗ role=alert, placeholder không phải dấu chấm", () => {
     const loi = [];
     for (const f of ["dang-nhap.html", "admin-login.html"]) {
