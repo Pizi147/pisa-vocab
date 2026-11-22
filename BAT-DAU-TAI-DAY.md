@@ -3029,14 +3029,16 @@ Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` can
 **Tổng quan "bảng tin" + chữ quản trị to (22/11/2026, spec `2026-11-22-tong-quan-va-chuyen-dong-design.md`,
 phép thử `bảng tin:` ở cả `kiem-thu.js` lẫn `kiem-thu-mobile.js`):**
 - **Thứ tự PG chốt, đừng đảo:** dòng tóm tắt → 3 ô to (*Em đã học hôm nay* % · *Em cần chú ý* · *Từ quá hạn*)
-  → **Việc cần làm GẬP SẴN** (`<details id="ov-viec">` bọc nguyên `#action-center`; tiêu đề "N việc — M gấp:
-  …" đọc chữ từ chính các dòng đã vẽ) → **thẻ từng lớp** (cả thẻ là `<a>` → `openClassProgress`; lớp có em
+  → **thẻ Việc cần làm** (`<section id="ov-viec">` bọc nguyên `#action-center`; PG lượt 2: "nổi trội hơn,
+  không để mỗi 1 dòng text expandable" → nền nhạt theo mức nặng nhất `co-gap`/`co-nen`/`rong`, chip "N việc ·
+  M gấp", LUÔN hiện sẵn 3 việc nặng nhất thành dòng thật, dòng thứ 4+ ẩn bằng CSS `#action-center:not(.mo-het)
+  > :nth-child(n+4)` tới khi bấm "Xem cả N việc" — `VIEC_HIEN_SAN` / `bamXemHetViec`) → **thẻ từng lớp** (cả thẻ là `<a>` → `openClassProgress`; lớp có em
   cần chú ý lên trước) → Lịch sử học gập sẵn. Đã bỏ "Nhịp hôm nay" 4 ô và hàng chip lớp phẳng.
 - **Số lấy đúng nguồn cũ, không tính lại:** đã học = `laNgayCoHoc` (cả hôm qua cũng hàm đó); quá hạn =
   `quaHanRoi` (như cột Lớp & HS); % đúng tuần = 7 ngày gồm hôm nay (như `week` ở Lớp & HS); **em cần chú ý =
   `_ac.students`** (đúng danh sách ở Việc cần làm, đến SAU `loadOverview` → `veBangTin` vẽ lại, chưa có thì "…").
 - **Chỉ ô đáng lo có màu:** cần chú ý > 0 → đỏ; quá hạn trung bình ≥ `NGUONG_QUA_HAN_TB` (3 từ/em, tự chọn) → cam.
-- **Không nhớ trạng thái mở/gập** (tự quyết): mỗi lần vào là đọc lại dòng tóm tắt. Chuông → `acFocus` tự mở hộp.
+- "Xem cả N việc" nhớ trong phiên (vẽ lại không tự gập), không nhớ qua lần tải trang. Chuông → `acFocus` tự mở hết.
 - **Thanh trên = tìm · chuông · tài khoản.** Cài đặt, đổi nền, Đăng xuất nằm trong `#tai-khoan` (cùng kiểu
   trang em). Lối vào cũ "em im ắng / chưa vào hôm nay" nay ở bảng lệnh ⌘K (+ ô 1 vẫn bấm được).
 - **Chữ quản trị:** nhãn phụ ≥ 13px, bảng/danh sách ≥ 14px trên mọi tab — khối "CHỮ QUẢN TRỊ TO LÊN" cuối
