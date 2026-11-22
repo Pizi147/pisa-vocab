@@ -234,20 +234,17 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           thu.innerHTML = `
             <div class="hai-nut-lon">
               <button class="btn-green">🃏 Flashcard</button><button>✏️ Bài tập</button></div>
+            <!-- GIẤY & MỰC BƯỚC 2 — HỌC SINH: thẻ bộ mới (tối đa 2 nhãn · hàng đáy thanh + MỘT nút);
+                 trước dựng .sc-stat + .sc-acts 3 nút — đã bỏ khỏi thẻ. Nhãn dài nhất giữ để đo 360px. -->
             <div class="card set-card sc-mine">
-              <div class="sc-top"><h3 class="sc-title">CP.FT130 - AUG W1</h3>
-                <span class="sc-via class">👥 Giao cho lớp</span></div>
-              <div class="sc-tags"><span class="badge red">💤 Bỏ quên 5 từ · 12n</span></div>
-              <!-- ⚠️ Badge dài nhất của thẻ bộ từ v104: "5 đang học · 21 chưa học".
-                   Dài hơn hẳn "5/26 từ đang học" cũ nên phải đo lại, nhất là ở
-                   360px nơi mỗi thẻ chỉ rộng bằng màn hình. -->
-              <p class="sc-stat"><span class="badge red sc-daHoc">5 đang học · 21 chưa học</span>
-                <span class="muted">· <b>0</b> đã thuộc</span></p>
+              <h3 class="sc-title">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</h3>
+              <div class="sc-tags"><span class="badge red">Trễ hạn 12 ngày · 21 từ chưa học</span>
+                <span class="badge red">Bỏ quên 5 từ · 12n</span></div>
+              <div class="sc-day">
+                <div class="sc-bar"><span class="sc-thanh"><span class="sc-thanh-o red" style="width:19%"></span></span>
+                  <b>129/130</b></div>
+                <button class="btn-ghost sc-vao">Bắt đầu học ›</button></div>
             </div>
-            <div class="sc-acts">
-              <button class="btn-sm">Vào học →</button>
-              <button class="btn-sm btn-ghost sc-phu">🃏 Flashcard</button>
-              <button class="btn-sm btn-ghost sc-phu">✏️ Bài tập</button></div>
             <div class="mode-grid g3">${Array.from({ length: 5 }, (_, i) => `
               <button class="mode-card"><span class="m-ico">✍️</span>
                 <span class="m-name">Gõ từ theo đồng nghĩa</span>
@@ -401,25 +398,16 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           const gc = document.getElementById("goal-card");
           const cta = document.getElementById("cta-main");
           if (!gc || !cta) return { loi: "thiếu goal-card hoặc cta-main" };
-          gc.style.display = "";
-          gc.innerHTML = `
-            <div class="goal-ring"><svg viewBox="0 0 92 92">
-              <circle class="g-bg" cx="46" cy="46" r="38"></circle>
-              <circle class="g-fg" cx="46" cy="46" r="38"></circle></svg>
-              <div class="g-num"><b>12/80</b><span>từ</span></div></div>
-            <div class="goal-text">
-              <h3>🎯 Mục tiêu hôm nay</h3>
-              <p class="goal-big">Còn <b>68 từ</b> trong <b>2 mục ôn tập</b> nữa là xong hôm nay.</p>
-              <div class="goal-chips"><span>⚡ <b>14</b> ngày liền</span>
-                <span>✏️ <b>132</b> câu</span><span>🎯 <b>86%</b> đúng</span></div>
-            </div>`;
+          // GIẤY & MỰC BƯỚC 2 — HỌC SINH: trước dựng tay vòng tròn % + chip emoji rồi đo "vòng
+          // tròn không bị bóp méo". Vòng tròn đã bỏ → vẽ bằng CHÍNH veMucTieu với số mẫu, đo tràn.
+          _todayWords = 0; veMucTieu({ need: 80, doneW: 12, soMuc: 2 });
           cta.classList.remove("hidden");
           cta.className = "cta-main done co-viec";
           cta.innerHTML = `<span class="c-ico">📘</span>
             <span class="c-txt"><b>Xong ôn tập hôm nay! Còn 24 từ trong bộ được giao</b>
               <span>Bấm để tới bộ được giao</span></span><span class="c-go">›</span>`;
           const w = document.documentElement.clientWidth, ra = [];
-          [gc, cta, ...gc.querySelectorAll(".goal-ring, .goal-text, .goal-chips span"),
+          [gc, cta, ...gc.querySelectorAll(".goal-text, .goal-text p"),
            ...cta.querySelectorAll(".c-txt, .c-txt b")].forEach(el => {
             const r = el.getBoundingClientRect();
             if (r.width && (r.right > w + 1 || r.left < -1))
@@ -427,9 +415,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           });
           const rc = cta.getBoundingClientRect();
           if (rc.height < 44) ra.push(`nút lớn cao ${Math.round(rc.height)}px, khó chạm`);
-          // vòng tròn không được bị bóp méo thành hình bầu dục
-          const rr = gc.querySelector(".goal-ring").getBoundingClientRect();
-          if (Math.abs(rr.width - rr.height) > 4) ra.push("vòng tròn tiến độ bị bóp méo");
+          if (gc.querySelector(".goal-ring, svg")) ra.push("còn vòng tròn %");
           const tran = document.documentElement.scrollWidth > w + 1;
           gc.innerHTML = ""; gc.style.display = "none";
           cta.innerHTML = ""; cta.className = "cta-main hidden";
@@ -1188,14 +1174,16 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         veDauTrangChu(); veMucTieu({ need: 24, doneW: 10, soMuc: 3 });
         const day = document.querySelector(".topbar nav").getBoundingClientRect().top;
         const r = id => document.getElementById(id).getBoundingClientRect();
-        const b = document.getElementById("bay-ngay");
+        // GIẤY & MỰC BƯỚC 2 — HỌC SINH: dải 7 ngày đã bỏ → phép "dải 7 ngày không tràn ngang"
+        // viết lại thành "khối Hôm nay không tràn ngang" (khối giờ là thứ duy nhất trên đầu trang).
+        const kh = document.getElementById("khoi-hom-nay");
         return { khoi: r("khoi-hom-nay").bottom, cta: r("cta-main").bottom, ctaCao: r("cta-main").height, day,
-                 tran: b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth + 1 };
+                 tran: kh.scrollWidth > kh.clientWidth + 1 || kh.getBoundingClientRect().right > innerWidth + 1 };
       });
       ghi(`pop: trang chủ @${rong}px — khối hôm nay + nút thấy ngay, không bị thanh đáy che`,
           k.khoi <= k.day && k.cta <= k.day && k.ctaCao >= 44,
           `khối đáy ${Math.round(k.khoi)} · nút đáy ${Math.round(k.cta)} (cao ${Math.round(k.ctaCao)}) · thanh đáy bắt đầu ${Math.round(k.day)}`);
-      ghi(`pop: trang chủ @${rong}px — dải 7 ngày không tràn ngang`, !k.tran, "tràn");
+      ghi(`giấy & mực bước 2: trang chủ @${rong}px — khối Hôm nay không tràn ngang`, !k.tran, "tràn");
       // ---- Task 2.4: thẻ bộ với tên dài + nhãn dài (Review Focus 1) ----
       const t = await p.evaluate(() => {
         const s = { id: "x", title: "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu",
@@ -1212,14 +1200,20 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           const e = el.getBoundingClientRect();
           if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) loi.push((el.className.baseVal ?? el.className) + " tràn khung");
         });
-        const acts = the.querySelector(".sc-acts").getBoundingClientRect();
-        the.querySelectorAll(".badge").forEach(b => { if (b.getBoundingClientRect().bottom > acts.top + 1) loi.push("nhãn đè nút"); });
-        the.querySelectorAll(".sc-acts button").forEach(b => { if (b.getBoundingClientRect().height < 44) loi.push("nút thấp " + Math.round(b.getBoundingClientRect().height)); });
+        // GIẤY & MỰC BƯỚC 2: hàng nút .sc-acts (3 nút) → hàng đáy .sc-day (thanh + MỘT nút "Vào học"
+        // bên phải). Luật giữ: nhãn không đè hàng đáy, nút ≥ 44px; thêm: nút nằm PHẢI thanh, cùng hàng.
+        const day = the.querySelector(".sc-day").getBoundingClientRect();
+        the.querySelectorAll(".badge").forEach(b => { if (b.getBoundingClientRect().bottom > day.top + 1) loi.push("nhãn đè nút"); });
+        const nut = the.querySelectorAll(".sc-day button");
+        if (nut.length !== 1) loi.push(nut.length + " nút ở hàng đáy");
+        nut.forEach(b => { if (b.getBoundingClientRect().height < 44) loi.push("nút thấp " + Math.round(b.getBoundingClientRect().height)); });
+        const bar = the.querySelector(".sc-bar").getBoundingClientRect(), n0 = nut[0]?.getBoundingClientRect();
+        if (n0 && (n0.left < bar.right - 1 || n0.top > bar.bottom || n0.bottom < bar.top)) loi.push("nút không nằm bên phải thanh");
         if (!/Trễ hạn/.test(the.textContent)) loi.push("thiếu nhãn trễ hạn");
         bo.remove();
         return [...new Set(loi)].slice(0, 4);
       });
-      ghi(`pop: thẻ bộ @${rong}px — tên dài + nhãn dài không tràn, nhãn không đè nút, nút ≥ 44px`, !t.length, t.join(" · "));
+      ghi(`giấy & mực bước 2: thẻ bộ @${rong}px — tên dài + nhãn dài không tràn, nhãn không đè nút, MỘT nút ≥ 44px bên phải thanh`, !t.length, t.join(" · "));
       // ---- Task 3.1: đầu màn chi tiết bộ — tên dài, nhãn hạn, hai nút lớn bằng nhau ----
       const cb = await p.evaluate(() => {
         switchView("set");
@@ -1954,10 +1948,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
       const loi = [], dem = { khoi: 0, chu: 0, o: 0 };
       const cta = document.querySelector("#khoi-hom-nay .cta-main"), khoi = document.querySelector("#khoi-hom-nay");
-      const o = document.createElement("div"); o.className = "bay-ngay"; o.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
-      o.innerHTML = '<div class="bay-ngay-o">' + ["hoc", "ranh"].map(k => `<div class="ngay" data-loai="${k}"><span>T2</span><i>x</i></div>`).join("") + "</div>";
-      document.body.appendChild(o);
-      const mint = document.createElement("div"); mint.style.background = "var(--mint)"; document.body.appendChild(mint);
+      // GIẤY & MỰC BƯỚC 2 — HỌC SINH: phần "ô ngày không xanh lá / có học ≠ ngày rảnh" canh dải 7
+      // ngày — dải đã bỏ, nên thay bằng: trang chủ KHÔNG còn dải 7 ngày (đếm vào dem.o mỗi chế độ).
       if (!cta || !khoi) loi.push("không thấy #khoi-hom-nay .cta-main");
       else for (const che of ["toi", "sang"]) {
         document.documentElement.classList.toggle("light", che === "sang");
@@ -1972,17 +1964,13 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         const t3 = ti(so(getComputedStyle(cta).color), bk); dem.chu++;
         if (t3 < 4.5) loi.push(`${che} chữ 'xong hết' trên khối ${t3.toFixed(2)}:1`);
         cta.classList.toggle("done", coDone); cta.classList.toggle("co-viec", coViec);
-        const hoc = getComputedStyle(o.querySelector('[data-loai="hoc"] i')).backgroundColor,
-              ranh = getComputedStyle(o.querySelector('[data-loai="ranh"] i')).backgroundColor,
-              mi = getComputedStyle(mint).backgroundColor; dem.o++;
-        if (hoc === mi) loi.push(`${che} ô 'có học' vẫn là xanh lá`);
-        if (ranh === mi) loi.push(`${che} ô 'ngày rảnh' vẫn là xanh lá`);
-        if (hoc === ranh) loi.push(`${che} ô 'có học' trùng ô 'ngày rảnh'`);
+        dem.o++;
+        if (document.querySelector("#bay-ngay, .bay-ngay .ngay")) loi.push(`${che} trang chủ còn dải 7 ngày`);
       }
-      document.documentElement.classList.remove("light"); o.remove(); mint.remove();
+      document.documentElement.classList.remove("light");
       return { loi, dem };
     });
-    ghi("giấy & mực: trang chủ — nút chính khác hẳn khối (≥3:1), chữ ≥ 4.5, ô ngày không xanh lá, sáng+tối",
+    ghi("giấy & mực: trang chủ — nút chính khác hẳn khối (≥3:1), chữ ≥ 4.5, không còn dải 7 ngày (bước 2), sáng+tối",
         !kq.loi.length && kq.dem.khoi === 2 && kq.dem.chu === 4 && kq.dem.o === 2,
         kq.loi.join(" · ") + ` · đo ${JSON.stringify(kq.dem)}`);
     await p.close(); await ctx.close();
