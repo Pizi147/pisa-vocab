@@ -16577,9 +16577,10 @@ HARD.unref && HARD.unref();
   {
     const GOC = path.join(__dirname, "..");
     const TRANG = ["admin.html", "hoc-sinh.html", "dang-nhap.html", "admin-login.html",
-                   "index.html", "admin-progress.html"];
+                   "index.html", "admin-progress.html", "game-thu.html"];
     const MA = [...TRANG.map(t => "vocab-app/" + t),
-                "vocab-app/js/engine3.js", "vocab-app/js/common.js", "vocab-app/service-worker.js"];
+                "vocab-app/js/engine3.js", "vocab-app/js/common.js", "vocab-app/service-worker.js",
+                "vocab-app/js/game-rules.js", "vocab-app/js/game-du-lieu.js"];
     const doc = t => fs.readFileSync(path.join(GOC, t), "utf8");
     // Bỏ những DÒNG chỉ có chú thích. Cách thô nhưng an toàn: bóc chú thích bằng
     // biểu thức thì một dấu /* trong chuỗi cũng nuốt mất cả trăm dòng mã thật.
@@ -19013,6 +19014,169 @@ HARD.unref && HARD.unref();
         return /bộ chưa gán/.test(W.eval("_loadOverviewThat.toString()")) ? true : "mất lối 'bộ chưa gán'";
       });
     }
+  }
+
+  // ============================================================
+  // GAME NHÁP — 22/11 (BAT-DAU-TAI-DAY §9a: bốn lớp cách ly)
+  // ============================================================
+  {
+    const GR_DUONG = path.join(APP, "js", "game-rules.js");
+    const GR = require(GR_DUONG);
+    const L = GR.LUAT;
+    const nguonGR = fs.readFileSync(GR_DUONG, "utf8").replace(/^\s*\/\/.*$/gm, "");
+    check("game nháp: game-rules.js THUẦN — chạy trong Node, không đụng window/document/fetch/sb/localStorage", () => {
+      const xau = ["window", "document", "fetch", "sb.", "localStorage", "XMLHttpRequest", "navigator"].filter(t => nguonGR.includes(t));
+      if (xau.length) return "còn đụng: " + xau.join(", ");
+      return ["tinhXP", "capDo", "huyHieuDatDuoc", "moPhongLop", "lichSuXP"].every(f => typeof GR[f] === "function") && L.ghiChu.includes("BẢN NHÁP")
+        ? true : "thiếu hàm hoặc thiếu ghi chú BẢN NHÁP trong LUAT";
+    });
+    check("game nháp: tinhXP đúng ví dụ tay, KHÔNG BAO GIỜ thưởng bỏ qua (kể cả khi PG đổi số)", () => {
+      const t = (result, f, k) => GR.tinhXP({ result, is_first_of_day: f, exercise_kind: k || "cloze_mc" });
+      const sai = [];
+      if (t("correct", true) !== 10) sai.push("đúng lượt đầu ≠ 10");
+      if (t("correct", false) !== 2) sai.push("đúng lượt sau ≠ 2");
+      if (t("wrong", true) !== 1 || t("wrong", false) !== 0) sai.push("sai ≠ 1/0");
+      if (!(t("correct", true) > t("correct", false))) sai.push("đúng lượt đầu không hơn lượt sau");
+      if (t("skipped", true) || t("skipped", false)) sai.push("bỏ qua có XP");
+      if (t("correct", true, "game") || t("correct", true, "flashcard")) sai.push("lượt game/flashcard có XP");
+      const doi = JSON.parse(JSON.stringify(L)); Object.keys(doi.xpMoiCau).forEach(k => doi.xpMoiCau[k] = 99);
+      if (GR.tinhXP({ result: "skipped", is_first_of_day: true }, doi)) sai.push("đổi mọi số thành 99 thì bỏ qua có XP");
+      return sai.length ? sai.join("; ") : true;
+    });
+    check("game nháp: capDo đúng đường cong (200 → +300 → +400…), cấp tối đa, ô nhập 0 không treo", () => {
+      const c = x => GR.capDo(x);
+      const sai = [];
+      const e = (x, cap, xpCap, xpCapSau, con) => { const r = c(x);
+        if (r.cap !== cap || r.xpCap !== xpCap || r.xpCapSau !== xpCapSau || r.con !== con) sai.push(`${x}XP → ${JSON.stringify(r)}`); };
+      e(0, 1, 0, 200, 200); e(199, 1, 0, 200, 1); e(200, 2, 200, 500, 300); e(3045, 7, 2700, 3500, 455);
+      const toiDa = GR.capDo(1e9, { ...L, cap: { ...L.cap, capToiDa: 3 } });
+      if (toiDa.cap !== 3 || toiDa.xpCapSau !== null) sai.push("cấp tối đa: " + JSON.stringify(toiDa));
+      const khong = GR.capDo(10, { ...L, cap: { xpLenCap2: 0, themMoiCap: 0, capToiDa: 50 } });
+      if (khong.cap !== 11) sai.push("XP/cấp = 0 phải ép thành 1: " + JSON.stringify(khong));
+      return sai.length ? sai.join("; ") : true;
+    });
+    // Dữ liệu một em dựng tay: 2 ngày xong ôn liền nhau + 1 ngày cày 40 câu không xong ôn.
+    const lp = (ngay, result, f, n) => Array.from({ length: n }, () => ({ ngay, result, is_first_of_day: f, exercise_kind: "cloze_mc" }));
+    const emTay = {
+      luot: [...lp("2026-11-01", "correct", true, 5), ...lp("2026-11-01", "skipped", false, 50),
+             ...lp("2026-11-02", "correct", true, 3), ...lp("2026-11-05", "correct", true, 40)],
+      ngayXongOn: ["2026-11-01", "2026-11-02"],
+      ngayChuoi: ["2026-11-01", "2026-11-02", "2026-11-03"],   // 03 = ngày rảnh: giữ chuỗi, không thưởng
+      ngayCoHoc: ["2026-11-01", "2026-11-02", "2026-11-05"], soTuDaThuoc: 0
+    };
+    check("game nháp: lichSuXP — trần câu/ngày, thưởng xong ôn + chuỗi CHỈ ngày xong ôn, 'chơi lại' cắt từ ngày", () => {
+      const r = GR.lichSuXP(emTay), m = Object.fromEntries(r.map(x => [x.ngay, x]));
+      const sai = [];
+      if (m["2026-11-01"]?.xp !== 50 + 30 + 5) sai.push("01/11: " + JSON.stringify(m["2026-11-01"]));
+      if (m["2026-11-02"]?.xp !== 30 + 30 + 10) sai.push("02/11 (chuỗi 2): " + JSON.stringify(m["2026-11-02"]));
+      if (m["2026-11-03"]) sai.push("ngày rảnh 03/11 lại có XP");
+      if (m["2026-11-05"]?.xp !== 250) sai.push("05/11 phải chạm trần 250: " + JSON.stringify(m["2026-11-05"]));
+      if (r[r.length - 1].luy !== 405 || r[r.length - 1].cap !== 2) sai.push("tổng ≠ 405 / cấp 2");
+      const lai = GR.lichSuXP({ ...emTay, tinhTu: "2026-11-02" });
+      if (lai[0]?.ngay !== "2026-11-02" || lai[0].xpChuoi !== 5) sai.push("chơi lại từ 02/11: " + JSON.stringify(lai[0]));
+      return sai.length ? sai.join("; ") : true;
+    });
+    check("game nháp: huyHieuDatDuoc đúng ví dụ tay (ngày đạt, chuỗi, chính xác, bậc 5, cấp)", () => {
+      const h = Object.fromEntries(GR.huyHieuDatDuoc({ soTuDaThuoc: 50 }, emTay).map(x => [x.ma, x.ngay]));
+      const mong = { "buoc-dau": "2026-11-01", "xong-bai": "2026-11-01", "chinh-xac": "2026-11-05", "thuoc-50": null };
+      const sai = Object.entries(mong).filter(([k, v]) => !(k in h) || h[k] !== v).map(([k, v]) => `${k} mong ${v}, được ${h[k]}`);
+      ["nep-hoc", "chuoi-7", "chuoi-30", "cap-5"].forEach(k => { if (k in h) sai.push(k + " đạt oan"); });
+      if (GR.huyHieuDatDuoc({ soTuDaThuoc: 49 }, emTay).some(x => x.ma === "thuoc-50")) sai.push("49 từ bậc 5 vẫn đạt 50");
+      const ch = GR.huyHieuDatDuoc({}, { ...emTay, ngayChuoi: Array.from({ length: 7 }, (_, i) => `2026-11-1${i}`) });
+      if ((ch.find(x => x.ma === "chuoi-7") || {}).ngay !== "2026-11-16") sai.push("chuỗi 7 không đạt đúng ngày thứ 7");
+      return sai.length ? sai.join("; ") : true;
+    });
+
+    // --- mô phỏng: bản sao lưu giả, đi QUA NGUYÊN engine3 trong jsdom như máy thật ---
+    check("game nháp: máy mô phỏng chạy trên bản sao lưu giả ra đúng số (cấp, tuần đầu, huy hiệu, nấc)", async () => {
+      const os = require("os");
+      const ra = fs.mkdtempSync(path.join(os.tmpdir(), "game-"));
+      try {
+        const ngay = n => ngayThu(Date.now() + n * 864e5);
+        const luc = n => ngay(n) + "T03:00:00.000Z";   // 10h sáng giờ VN: không lệch ngày
+        const qa = [], ss = [], srs = []; let k = 0;
+        const them = (s, n, result, f) => qa.push({ id: "q" + String(k++).padStart(5, "0"), student_id: s, word_id: "w" + k,
+          result, is_first_of_day: f, answered_at: luc(n), exercise_kind: "cloze_mc" });
+        // Em A: 10 ngày liền, mỗi ngày 30 đúng-đầu + 5 sai-đầu + 10 đúng-sau + 20 bỏ qua (=325 → trần 250) + xong ôn
+        for (let n = -10; n <= -1; n++) {
+          for (let i = 0; i < 30; i++) them("a", n, "correct", true);
+          for (let i = 0; i < 5; i++) them("a", n, "wrong", true);
+          for (let i = 0; i < 10; i++) them("a", n, "correct", false);
+          for (let i = 0; i < 20; i++) them("a", n, "skipped", false);
+          ss.push({ id: "f" + (n + 20), student_id: "a", kind: "flow", session_date: ngay(n) });
+        }
+        // Em B: 2 ngày × 5 câu đúng (chưa tới 10 câu = chưa phải ngày có học), không xong ôn
+        for (const n of [-5, -3]) for (let i = 0; i < 5; i++) them("b", n, "correct", true);
+        for (let i = 0; i < 60; i++) srs.push({ id: "s" + i, student_id: "a", word_id: "w" + i, stage: 5, is_retired: false, self_retired: false });
+        for (let i = 0; i < 99; i++) them("z", -2, "correct", true);   // em đã nghỉ: không được tính
+        const ghi = (t, d) => fs.writeFileSync(path.join(ra, t + ".json"), JSON.stringify(d));
+        ghi("students", [{ id: "a", display_name: "Em A", is_active: true, sort_order: 0 }, { id: "b", display_name: "Em B", is_active: true, sort_order: 1 },
+          { id: "c", display_name: "Em C", is_active: true, sort_order: 2 }, { id: "z", display_name: "Nghỉ", is_active: false, sort_order: 3 }]);
+        ghi("question_attempts", qa); ghi("study_sessions", ss); ghi("srs_states", srs);
+        const { chayMoPhong } = require("./mo-phong-game.js");
+        const kq = await chayMoPhong(ra);
+        const sai = [];
+        const e = (ten, duoc, mong) => { if (JSON.stringify(duoc) !== JSON.stringify(mong)) sai.push(`${ten}: ${JSON.stringify(duoc)} ≠ ${JSON.stringify(mong)}`); };
+        e("số em", [kq.soEm, kq.soEmCoHoc], [3, 2]);
+        e("cấp cao/thấp/trung vị", [kq.capCaoNhat, kq.capThapNhat, kq.capTrungVi], [7, 1, 4]);
+        e("tuần đầu / không lên", [kq.lenCapTuanDau, kq.khongLenCap], [1, 1]);
+        e("XP em A", kq.em.find(x => x.ten === "Em A").tongXP, 10 * 280 + 245);
+        const hh = Object.fromEntries(kq.huyHieu.map(h => [h.ma, h.soEm]));
+        e("huy hiệu", hh, { "buoc-dau": 1, "xong-bai": 1, "nep-hoc": 1, "chuoi-7": 1, "chuoi-30": 0, "chinh-xac": 0, "thuoc-50": 1, "cap-5": 1 });
+        e("ngày mỗi nấc", kq.ngayTBMoiNac.map(n => n.ngayTB), [1, 2, 4, 5, 7, 9]);
+        return sai.length ? sai.join("; ") : true;
+      } finally { fs.rmSync(ra, { recursive: true, force: true }); }
+    });
+
+    // --- lớp 1 + lớp 3: trang riêng không link, không ghi kho, một cửa lưu ---
+    const GT = fs.readFileSync(path.join(APP, "game-thu.html"), "utf8");
+    check("game nháp: game-thu.html không có link nào trỏ tới, không vào cache, có noindex", () => {
+      // Link thật = href/src/action, hoặc tên file trong ngoặc (danh sách cache, location.href).
+      // Chú thích nhắc tên trang thì không sao.
+      const coLink = fs.readdirSync(APP, { recursive: true }).map(String)
+        .filter(f => /\.(html|js|webmanifest|css)$/.test(f) && !/game-thu\.html$/.test(f))
+        .filter(f => /(href|src|action)\s*=\s*["'][^"']*game-thu|["'`]\/?game-thu(\.html)?["'`?#]/.test(fs.readFileSync(path.join(APP, f), "utf8")));
+      if (coLink.length) return "có file nhắc tới game-thu: " + coLink.join(", ");
+      if (!/<meta name="robots" content="noindex/.test(GT)) return "thiếu noindex";
+      return /serviceWorker/.test(GT) ? "game-thu.html tự đăng ký service worker" : true;
+    });
+    check("game nháp: file game KHÔNG có lệnh ghi Supabase nào; localStorage chỉ qua docHoSo/ghiHoSo", () => {
+      const ma = [GT, fs.readFileSync(path.join(APP, "js/game-du-lieu.js"), "utf8"), fs.readFileSync(GR_DUONG, "utf8")].join("\n");
+      const ghi = ma.match(/\.(insert|update|upsert|delete|rpc)\s*\(/g);
+      if (ghi) return "có lệnh ghi: " + ghi.join(", ");
+      const ls = (GT.replace(/localStorage\.getItem\("vocab_theme"\)/, "").match(/localStorage\.\w+/g) || []);
+      // Dòng đọc "vocab_theme" ở <head> là của chung mọi trang (chọn nền), không phải hồ sơ game.
+      const ngoaiCua = GT.replace(/function docHoSo[\s\S]*?\n  }\n  function ghiHoSo[\s\S]*?\n  }\n/, "")
+        .replace(/localStorage\.getItem\("vocab_theme"\)/, "").match(/localStorage\.(get|set|remove)Item/g);
+      if (ngoaiCua) return "localStorage dùng ngoài hai cửa: " + ngoaiCua.length + " chỗ";
+      return ls.length === 2 && /function docHoSo[\s\S]*?try[\s\S]*?function ghiHoSo[\s\S]*?try/.test(GT) ? true : "hai cửa thiếu try/catch hoặc sai số chỗ: " + ls.join(",");
+    });
+    check("game nháp: trang thử chạy trong DOM giả — hiện cấp, huy hiệu, mô phỏng; bấm hết nút KHÔNG ghi gì vào kho", async () => {
+      const truoc = JSON.stringify(DB), rpc0 = RPC_GOI.length;
+      const G = loadPage("game-thu.html");
+      await wait(300);
+      const d = G.win.document;
+      d.getElementById("gm-tai-lop").click();
+      await wait(300);
+      const o = d.querySelector('#gm-luat input[data-p="cap.xpLenCap2"]');
+      o.value = "1"; o.dispatchEvent(new G.win.Event("input", { bubbles: true }));
+      d.getElementById("gm-ca-cu").click();
+      const sai = [];
+      if (G.errs.length) sai.push("lỗi: " + G.errs.slice(0, 2).join(" | "));
+      if (!/^Cấp \d+$/.test(d.getElementById("gm-cap").textContent)) sai.push("không hiện cấp: " + d.getElementById("gm-cap").textContent);
+      if (d.querySelectorAll("#gm-huy li").length !== L.huyHieu.length) sai.push("thiếu ô huy hiệu");
+      if (d.getElementById("gm-mo-phong").classList.contains("hidden")) sai.push("thầy/cô không thấy khu mô phỏng");
+      if (!d.querySelector("#gm-kq .gm-tom")) sai.push("mô phỏng không ra kết quả");
+      if (!G.win.localStorage.getItem("game_thu_ho_so:s1")) sai.push("không ghi hồ sơ máy qua ghiHoSo");
+      if (JSON.stringify(DB) !== truoc || RPC_GOI.length !== rpc0) sai.push("KHO GIẢ BỊ GHI");
+      return sai.length ? sai.join("; ") : true;
+    });
+    check("game nháp: khu mô phỏng chỉ mở khi isAdmin() (học sinh thường không thấy)", () => {
+      if (!/id="gm-mo-phong" class="hidden"/.test(GT)) return "khu mô phỏng không ẩn sẵn";
+      const mo = GT.match(/classList\.remove\("hidden"\)/g) || [];
+      return /thay = isAdmin\(\)/.test(GT) && /if \(thay\) \{ document\.getElementById\("gm-mo-phong"\)\.classList\.remove/.test(GT)
+        ? true : "khu mô phỏng không gắn với isAdmin() (" + mo.length + " chỗ mở)";
+    });
   }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
