@@ -130,7 +130,12 @@
            trạng thái mở/gập: mỗi lần vào là một lần đọc dòng tóm tắt, đó là ý PG.
            Danh sách đầy đủ vẫn nằm ở chuông 🔔. -->
       <details class="ov-viec" id="ov-viec">
-        <summary><h2>Việc cần làm</h2><span class="ov-viec-tom" id="ac-sum">đang kiểm tra…</span></summary>
+        <!-- PG 22/11: "nổi trội hơn, không để mỗi một dòng chữ bấm mở" → cả hộp là MỘT tấm
+             thẻ: biểu tượng · tiêu đề + tóm tắt · nhãn "Xem việc" bên phải (trông như nút,
+             cả dòng là chỗ bấm). Có việc Gấp thì thẻ ửng đỏ nhẹ (class co-gap). -->
+        <summary><span class="ov-viec-ic" id="ov-viec-ic" aria-hidden="true"></span>
+          <span class="ov-viec-chu"><h2>Việc cần làm</h2><span class="ov-viec-tom" id="ac-sum">đang kiểm tra…</span></span>
+          <span class="nut-gia ov-viec-nut"><span class="khi-dong">Xem việc</span><span class="khi-mo">Thu gọn</span></span></summary>
         <div class="viec-ds"><div class="viec-trong" id="action-center"><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
       </details>
 
@@ -1976,8 +1981,10 @@
       const hop = document.getElementById("ov-viec");
       // Không có việc → một dòng, KHÔNG gập (class "rong" tắt mũi tên + chặn bấm mở).
       if (hop) hop.classList.toggle("rong", !tong);
+      const ic = document.getElementById("ov-viec-ic");
       if (!tong) {
-        if (hop) hop.open = false;
+        if (hop) { hop.open = false; hop.classList.remove("co-gap"); }
+        if (ic) ic.innerHTML = icon("check");
         if (sumEl) sumEl.innerHTML = `${icon("check")} Không có việc nào cần làm`;
         el.innerHTML = `<p class="viec-rong">${icon("check")} Không có việc nào cần xử lý. Mọi thứ đang chạy tốt.</p>`;
         veBangTin();
@@ -1995,6 +2002,8 @@
         .filter(r => !r.closest(".ac-list"))   // dòng từng em nằm trong dòng lớp — chỉ tính dòng ngoài cùng
         .map(r => (r.querySelector(".ac-main")?.textContent || "").replace(/\s+/g, " ").trim()
           .split(/ — | \(|: \d| · /)[0].slice(0, 48));
+      if (hop) hop.classList.toggle("co-gap", gap.length > 0);
+      if (ic) ic.innerHTML = icon(gap.length ? "alert" : "clipboard");
       if (sumEl) sumEl.innerHTML = `<b>${tong} việc</b>`
         + (gap.length ? ` — <span class="ov-gap">${gap.length} gấp</span><span class="ov-gap-cau">: ${esc(gap.slice(0, 2).join(" · "))}${gap.length > 2 ? "…" : ""}</span>` : "");
       veBangTin();

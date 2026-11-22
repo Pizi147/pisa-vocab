@@ -18783,6 +18783,15 @@ HARD.unref && HARD.unref();
         if (!/\d+ việc cần làm/.test(d.getElementById("ov-today").textContent)) return "dòng tóm tắt thiếu số việc";
         return d.getElementById("ov-today").textContent.includes(`${n} việc`) ? true : "dòng tóm tắt lệch số việc với tiêu đề";
       });
+      // PG 22/11 (lượt 2): "nổi trội hơn, không để mỗi một dòng chữ bấm mở".
+      check("bảng tin: Việc cần làm là THẺ nổi — biểu tượng, nhãn 'Xem việc', ửng đỏ khi có việc gấp", () => {
+        const hop = d.getElementById("ov-viec"), sm = hop.querySelector(":scope > summary");
+        if (!sm.querySelector(".ov-viec-ic svg")) return "thiếu biểu tượng";
+        if (!/Xem việc/.test(sm.querySelector(".ov-viec-nut")?.textContent || "")) return "thiếu nhãn 'Xem việc'";
+        const gap = [...d.querySelectorAll("#action-center .cham-muc.lv2")].filter(m => !m.closest(".ac-list")).length;
+        if (!!gap !== hop.classList.contains("co-gap")) return `có ${gap} việc gấp mà co-gap = ${hop.classList.contains("co-gap")}`;
+        return /\.ov-viec \{[^}]*border:/.test(fs.readFileSync(path.join(APP, "css", "style.css"), "utf8")) ? true : "hộp không có khung thẻ";
+      });
       check("bảng tin: không có việc → một dòng 'Không có việc nào cần làm', không gập", () => {
         const r = W.eval(`(function(){
           const luu = { ac: _ac, notis: _notis, td: _tonDong.tongTu };
