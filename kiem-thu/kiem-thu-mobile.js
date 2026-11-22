@@ -2135,7 +2135,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         tk.open = true;
         const menu = [...tk.querySelectorAll(".tb-phai button")].filter(hien).map(b => (b.textContent || "").trim() || b.getAttribute("aria-label") || "");
         tk.open = false;
-        const gap = ["ov-viec", "ov-lichsu"].filter(id => document.getElementById(id)?.open);
+        const gap = ["ov-lichsu"].filter(id => document.getElementById(id)?.open);
+        // Việc cần làm: thẻ không gập, nhưng chỉ HIỆN tối đa 3 dòng việc tới khi bấm "Xem cả N việc"
+        const dongHien = [...document.querySelectorAll("#action-center > :not(.viec-xem-het):not(.viec-them)")].filter(hien).length;
+        if (dongHien > 3) gap.push(`hiện ${dongHien} dòng việc (tối đa 3)`);
         return { dk: dk.map(e => e.getAttribute("aria-label") || e.textContent.trim().slice(0, 14)), menu, gap };
       });
       if (tb.dk.length > 3) loiTb.push(`${rong}px: ${tb.dk.length} điều khiển (${tb.dk.join(" · ")})`);
@@ -2148,7 +2151,39 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         !loiChu.length && soChu > 300, loiChu.slice(0, 4).join(" · ") + ` · đo ${soChu} chữ`);
     ghi("bảng tin: thanh trên ≤ 3 điều khiển ngoài tab; menu tài khoản có Cài đặt · đổi nền · Đăng xuất (390/1366px)",
         !loiTb.length, loiTb.join(" · "));
-    ghi("bảng tin: Việc cần làm + Lịch sử học GẬP SẴN khi vào Tổng quan (390/1366px)", !loiGap.length, loiGap.join(" · "));
+    ghi("bảng tin: Lịch sử học gập sẵn, Việc cần làm hiện ≤ 3 dòng khi vào Tổng quan (390/1366px)", !loiGap.length, loiGap.join(" · "));
+  }
+  // Thẻ Việc cần làm: nền nhạt theo mức (đỏ / cam / xanh) — chữ thường, chữ phụ, chữ mức Gấp/Nên làm
+  // và chữ trong nút ghost vẫn ≥ 4.5:1 trên đúng nền thẻ trình duyệt tính ra, cả sáng lẫn tối.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(500);
+    await p.evaluate(DOC_MAU);
+    const loi = await p.evaluate(() => {
+      const so = window.__so, ti = window.__ti, tren = window.__tren, out = [];
+      const hop = document.getElementById("ov-viec");
+      for (const che of ["toi", "sang"]) {
+        document.documentElement.classList.toggle("light", che === "sang");
+        for (const muc of ["co-gap", "co-nen", "rong"]) {
+          ["co-gap", "co-nen", "rong"].forEach(c => hop.classList.toggle(c, c === muc));
+          const nen = so(getComputedStyle(hop).backgroundColor);
+          const CHU = { "chữ": "var(--text)", "chữ phụ": "var(--muted)", "Gấp": "var(--red)", "Nên làm": "var(--orange)", "Ổn": "var(--green)" };
+          for (const [ten, v] of Object.entries(CHU)) {
+            const c = so(window.__mau("color", v));
+            const r = ti(tren(c, nen), nen);
+            if (r < 4.5) out.push(`${che} ${muc} ${ten} ${r.toFixed(2)}`);
+          }
+        }
+      }
+      document.documentElement.classList.remove("light");
+      return out;
+    });
+    ghi("bảng tin: thẻ Việc cần làm — chữ / chữ phụ / chữ mức ≥ 4.5:1 trên nền đỏ·cam·xanh nhạt, sáng+tối", !loi.length, loi.join(" · "));
+    await ctx.close();
   }
 
   // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
