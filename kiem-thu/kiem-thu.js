@@ -979,40 +979,51 @@ HARD.unref && HARD.unref();
   await wait(400);
   check("admin: Trung tâm xử lý hiện ra", () => ad.getElementById("action-center").textContent.trim().length > 10);
 
-  // ---- 3 VIỆC ĐÁNG LÀM NHẤT ----
-  check("admin: Tổng quan có khối 'Nên làm trước', tối đa 3 việc", () => {
-    const box = ad.querySelector("#ov-top3 .top3");
-    if (!box) return A.win.eval(`_notis.length`) ? "có việc cần xử lý mà không thấy khối" : true;
-    const n = box.querySelectorAll(".top3-viec").length;
-    return n >= 1 && n <= 3 ? true : `hiện ${n} việc`;
+  // ---- MỘT DANH SÁCH VIỆC (Giấy & Mực bước 3 — thay khối "Nên làm trước") ----
+  // Viết lại 22/11/2026: khối #ov-top3 đã gộp vào danh sách việc #action-center.
+  // Vẫn canh đúng ba luật cũ của nó, chỉ đổi chỗ tìm: (1) việc lấy từ chuông tối
+  // đa 3, (2) lấy từ ĐÚNG danh sách chuông, (3) bấm là gọi notiGo như chuông.
+  const dongChuong = () => [...ad.querySelectorAll("#action-center .ac-row[data-noti]")];
+  check("danh sách việc: việc lấy từ chuông tối đa 3 dòng", () => {
+    const n = dongChuong().length;
+    return n <= 3 ? true : `hiện ${n} việc của chuông`;
   });
-  check("admin: 3 việc đó lấy từ ĐÚNG danh sách của chuông (không thể lệch nhau)", () => {
-    const viec = [...ad.querySelectorAll("#ov-top3 .top3-viec")];
-    if (!viec.length) return true;
+  check("danh sách việc: dòng của chuông lấy từ ĐÚNG danh sách chuông (không thể lệch nhau)", () => {
     const chuong = [...ad.querySelectorAll("#bell-body .noti")].map(x => x.textContent.replace(/\s+/g, " ").trim());
-    const thieu = viec.map(v => v.querySelector(".t3-txt").textContent.replace(/\s+/g, " ").trim())
+    const thieu = dongChuong().map(v => v.querySelector(".ac-main").textContent.replace(/\s+/g, " ").trim())
       .filter(t => !chuong.some(c => c.includes(t.slice(0, 40))));
     return thieu.length ? "có việc không nằm trong danh sách chuông: " + thieu[0].slice(0, 60) : true;
   });
-  check("admin: việc nặng nhất đứng đầu (xếp theo mức rồi tới độ lớn)", () => {
-    const r = A.win.eval(`(function(){
-      const top = _notis.map((n,i)=>({n,i}))
-        .sort((a,z)=>(z.n.lv-a.n.lv)||((z.n.sig||0)-(a.n.sig||0))).slice(0,3);
-      for (let i=1;i<top.length;i++){
-        const a=top[i-1].n, b=top[i].n;
-        if (a.lv < b.lv) return "sai thu tu muc";
-        if (a.lv === b.lv && (a.sig||0) < (b.sig||0)) return "sai thu tu do lon";
-      }
-      return "OK";
-    })()`);
-    return r === "OK" ? true : r;
+  check("danh sách việc: việc nặng đứng trên (mức Gấp → Nên làm → Khi rảnh)", () => {
+    const muc = [...ad.querySelectorAll("#action-center > .ac-row .cham-muc, #action-center > details > summary .cham-muc, #action-center > #ov-tondong .cham-muc")]
+      .map(e => +((e.className.match(/lv(\d)/) || [])[1]));
+    for (let i = 1; i < muc.length; i++) if (muc[i] > muc[i - 1]) return "sai thứ tự mức: " + muc.join(",");
+    return muc.length ? true : "danh sách trống";
   });
-  check("admin: bấm một việc trong khối phải đi tới đúng chỗ xử lý", () => {
-    const v = ad.querySelector("#ov-top3 .top3-viec");
+  check("danh sách việc: bấm nút chính của dòng chuông đi tới đúng chỗ xử lý (notiGo)", () => {
+    const v = ad.querySelector("#action-center .ac-row[data-noti] .ac-act > button[data-noti]");
     if (!v) return true;
     return /notiGo\(\d+\)/.test(v.getAttribute("onclick") || "")
       ? true : "nút không gọi notiGo — sẽ bấm ra chỗ khác với chuông";
   });
+  check("danh sách việc: việc chuông đã có dòng riêng thì KHÔNG lặp lại", () => {
+    // bản cũ hiện cùng một bộ quá hạn hai lần (khối "Nên làm trước" + thẻ "Bộ từ")
+    const lap = dongChuong().map(v => A.win.eval(`_notis[${v.dataset.noti}].key`)).filter(k => /^(dl|dlok|emptyq|noq|self)\|/.test(k));
+    return lap.length ? "lặp: " + lap.join(", ") : true;
+  });
+  check("danh sách việc: mỗi dòng có chấm mức bằng CHỮ, tối đa 1 nút + menu ••• , ≤ 2 nhãn", () => {
+    const loi = [];
+    ad.querySelectorAll("#action-center .ac-row").forEach(r => {
+      const m = r.querySelector(".cham-muc");
+      if (!m || !/Gấp|Nên làm|Khi rảnh/.test(m.textContent)) loi.push("thiếu chữ mức");
+      const nut = [...r.querySelectorAll(".ac-act > button")].filter(b => !b.classList.contains("nut-menu"));
+      if (nut.length > 1) loi.push(`${nut.length} nút: ${r.textContent.trim().slice(0, 30)}`);
+      if (r.querySelectorAll(".badge").length > 2) loi.push("quá 2 nhãn");
+    });
+    return loi.length ? loi.slice(0, 3).join(" · ") : true;
+  });
+  check("danh sách việc: không thẻ lồng thẻ (không .card bên trong danh sách)", () =>
+    ad.querySelector("#action-center .card") ? "còn .card trong danh sách việc" : true);
 
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
   check("admin: chuông chỉ chạy MỘT nhịp lúc mở trang, và phải đợi lúc rảnh", () => {
@@ -1308,11 +1319,18 @@ HARD.unref && HARD.unref();
     const khongDem = m[0].match(/(?<!cached)fetchAll\(\(\) => sb\.from\("question_attempts"\)\s*\n?\s*\.select\("student_id,answered_at"\)/g);
     return khongDem ? `còn ${khongDem.length} chỗ tải 30 ngày không qua bộ đệm` : true;
   });
-  check("admin: có khối Học sinh cần chú ý", () => !!ad.querySelector('#action-center details[data-key="ac:hs"]'));
-  check("admin: có khối Bộ từ cần xử lý", () => !!ad.querySelector('#action-center details[data-key="ac:bo"]'));
-  check("admin: bộ quá hạn có nút xử lý tại chỗ", () => {
-    const t = ad.getElementById("action-center").textContent;
-    return /Đánh dấu đã xong/.test(t) && /Dời hạn/.test(t);
+  // Viết lại 22/11/2026 (Giấy & Mực bước 3): hai thẻ "Học sinh" / "Bộ từ" nay là
+  // các DÒNG trong một danh sách, đánh dấu bằng data-khoi (chuông trỏ tới bằng nó).
+  check("admin: danh sách việc có dòng lớp (học sinh cần chú ý)", () => !!ad.querySelector('#action-center details.ac-class[data-khoi="hs"]'));
+  check("admin: danh sách việc có dòng bộ từ cần xử lý", () => !!ad.querySelector('#action-center [data-khoi="bo"]'));
+  check("admin: bộ quá hạn xử lý được tại dòng — 1 nút chính, việc kia trong menu •••", () => {
+    const r = [...ad.querySelectorAll('#action-center [data-khoi="bo"]')].find(x => /quá hạn/.test(x.textContent));
+    if (!r) return "không thấy dòng bộ quá hạn";
+    const chinh = r.querySelector(".ac-act > button:not(.nut-menu)").textContent;
+    const menu = r.querySelector(".nut-menu").getAttribute("onclick").match(/moMenuDat\(event,'([^']+)'\)/)[1];
+    const phu = A.win.eval(`JSON.stringify(_menuDat[${JSON.stringify(menu)}].muc.map(m => m[1]))`);
+    const ca = chinh + phu;
+    return /Đánh dấu đã xong/.test(ca) && /Dời hạn/.test(ca) && /Mở bộ/.test(phu) ? true : `thiếu việc: ${ca}`;
   });
   check("admin: học sinh chờ duyệt có nút Duyệt hàng loạt", () =>
     /Duyệt \d+ từ/.test(ad.getElementById("action-center").textContent));
@@ -1632,7 +1650,7 @@ HARD.unref && HARD.unref();
     return o.c1 === 2 ? true : `sĩ số lớp c1 tính ra ${o.c1}, đáng lẽ 2`;
   });
   check("admin: tên lớp chỉ hiện 1 lần ở tiêu đề, không lặp ở từng em", () => {
-    const row = ad.querySelector("#action-center .ac-row .ac-main .muted");
+    const row = ad.querySelector("#action-center .ac-class .ac-list .ac-row .ac-main .muted");
     return row && !/Lớp 8A1/.test(row.textContent)
       ? true : `dòng em vẫn lặp tên lớp: ${row && row.textContent}`;
   });
@@ -1644,9 +1662,12 @@ HARD.unref && HARD.unref();
       if (sach.includes(t)) return `vẫn còn dấu vết "${t}"`;
     return /Soạn tin nhắc|📣/.test(sach) ? "vẫn còn nút soạn tin nhắc học" : true;
   });
-  // vẫn phải giữ được danh sách tick chọn học sinh (dùng cho việc khác)
-  check("admin: có danh sách học sinh tick chọn được",
-    () => ad.querySelectorAll("#action-center .ac-pick").length > 0);
+  // Viết lại 22/11/2026: ô tick chọn học sinh ở đây đã BỎ — từ khi gỡ "soạn tin
+  // nhắc học" (phép ngay trên) không còn nút nào dùng tới lựa chọn đó, nên tick
+  // vào không có hậu quả gì: một điều khiển nói dối. Canh nó không mọc lại.
+  check("admin: không còn ô tick chọn học sinh mà không có việc gì để làm",
+    () => ad.querySelectorAll("#action-center .ac-pick").length || /function acPick\(/.test(A.src)
+      ? "còn ô tick / hàm acPick" : true);
   // đánh dấu deadline xong ngay tại chỗ
   A.errs.length = 0;
   const srsTruoc = DB.srs_states.length;
@@ -16031,9 +16052,6 @@ HARD.unref && HARD.unref();
         if (co.has(m[1])) continue;
         // id tạo động (element.id = "...") thì hợp lệ
         if (new RegExp(`\\.id\\s*=\\s*"${m[1]}"`).test(T.src)) continue;
-        // id truyền vào hàm dựng HTML: tile(..., "ov-noti-tile")
-        if (new RegExp(`id \\? \`id="\\$\\{id\\}"\``).test(T.src)
-            && new RegExp(`"${m[1]}"\\s*\\)`).test(T.src)) continue;
         xau.push(`${ten}: #${m[1]}`);
       }
     }
@@ -16045,7 +16063,7 @@ HARD.unref && HARD.unref();
     // → pop-up mất nền mờ mà không có lỗi nào để lần ra.
     const coCss = new Set([...A.css.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]));
     // các class chỉ làm móc cho JS, cố ý không có CSS
-    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk", "ac-pick",
+    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk",
                            "bk-inc", "bk-line", "bk-word", "hidden"]);
     const xau = [];
     for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
@@ -17949,6 +17967,118 @@ HARD.unref && HARD.unref();
     if (d.querySelector("[data-ic]")) loi.push("còn <span data-ic> chưa thay bằng SVG");
     return loi.length ? loi.join(" · ") : true;
   });
+
+  // ============================================================
+  // GIẤY & MỰC BƯỚC 3 — QUẢN TRỊ  (làm gọn bố cục, 22/11/2026)
+  // ============================================================
+  // Luật: hàng nút dài → MỘT nút chính + menu •••. "Gọn" là dời vào menu, KHÔNG
+  // xoá tính năng — nên mỗi phép dưới đây đòi việc cũ vẫn TỚI ĐƯỢC (nằm ở nút
+  // trên dòng hoặc trong menu của dòng), và menu đi được bằng bàn phím.
+  {
+    const D = () => A.win.document;
+    // mọi lệnh tới được từ một vùng: onclick của nút/đường dẫn + việc trong menu •••
+    const lenhCua = vung => {
+      const t = [...vung.querySelectorAll("[onclick]")].map(e => e.getAttribute("onclick")).join("\n");
+      const khoa = [...t.matchAll(/moMenuDat\(event,'([^']+)'\)/g)].map(m => m[1]);
+      return t + "\n" + khoa.map(k => A.win.eval(`JSON.stringify((_menuDat[${JSON.stringify(k)}]||{}).muc||[])`)).join("\n");
+    };
+    const thieuLenh = (vung, ds) => ds.filter(h => !lenhCua(vung).includes(h + "("));
+
+    await A.win.eval(`showTab("classes")`); await wait(400);
+    await check("giấy & mực b3: Lớp & HS — đầu lớp 1 nút có nhãn + •••, mọi việc cũ vẫn tới được", async () => {
+      const dau = D().querySelector("#cls-cards .card:not(.hidden) .lop-dau");
+      if (!dau) return "không thấy đầu lớp";
+      const nut = [...dau.querySelectorAll(".lop-nut > button")].filter(b => !b.classList.contains("nut-menu"));
+      if (nut.length !== 1) return `${nut.length} nút có nhãn`;
+      if (!dau.querySelector(".nut-menu")) return "thiếu nút •••";
+      if (dau.querySelectorAll(".badge").length > 2) return "quá 2 nhãn màu ở đầu lớp";
+      const thieu = thieuLenh(dau, ["openClassProgress", "renameClass", "setClassLevel", "delClass"]);
+      return thieu.length ? "mất việc: " + thieu.join(", ") : true;
+    });
+
+    await A.win.eval(`showTab("sets")`); await wait(400);
+    await check("giấy & mực b3: Bộ từ — đầu nhóm và dòng bộ chỉ còn 1 việc chính + •••, đủ việc cũ", async () => {
+      const nhom = D().querySelector('#sets-groups details[data-folder-wrap]:not([data-folder-wrap="__other"])');
+      if (!nhom) return "không thấy nhóm";
+      const tom = nhom.querySelector("summary");
+      if (tom.querySelectorAll("button:not(.nut-menu)").length) return "đầu nhóm còn nút có nhãn";
+      const thieuN = thieuLenh(tom, ["doiLoaiFolder", "renameGroup", "delGroup"]);
+      if (thieuN.length) return "nhóm mất việc: " + thieuN.join(", ");
+      const dong = D().querySelector("#sets-groups .assign-row[data-set]");
+      if (!dong) return "không thấy dòng bộ";
+      if (dong.querySelectorAll(":scope > a").length !== 1) return `dòng bộ có ${dong.querySelectorAll(":scope > a").length} đường dẫn`;
+      const thieuB = thieuLenh(dong, ["openSetDetail", "gotoBankAdd", "cloneSet", "delSet", "quickAssign"]);
+      return thieuB.length ? "dòng bộ mất việc: " + thieuB.join(", ") : true;
+    });
+
+    await check("giấy & mực b3: menu ••• đi được bằng bàn phím — focus việc đầu, ↓ đi, Esc đóng và trả focus", async () => {
+      const nut = D().querySelector("#sets-groups .assign-row[data-set] .nut-menu");
+      nut.focus(); nut.click();
+      const m = D().getElementById("hs-menu");
+      if (!m) return "bấm ••• mà không mở menu";
+      if (nut.getAttribute("aria-expanded") !== "true") return "nút ••• không báo aria-expanded=true";
+      const bs = [...m.querySelectorAll("button")];
+      if (D().activeElement !== bs[0]) return "focus không vào việc đầu tiên";
+      m.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      if (D().activeElement !== bs[1]) return "↓ không sang việc kế";
+      m.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (D().getElementById("hs-menu")) return "Esc không đóng menu";
+      if (D().activeElement !== nut) return "đóng menu mà focus không về nút •••";
+      return nut.getAttribute("aria-expanded") === "false" ? true : "đóng rồi vẫn aria-expanded=true";
+    });
+
+    await A.win.eval(`openSetDetail("set1")`); await wait(250);
+    await check("giấy & mực b3: Chi tiết bộ — 1 nút chính + •••; đổi tên / nhân bản / cả lớp ra sao nằm trong menu", async () => {
+      const tab = D().getElementById("tab-setdetail");
+      const ds = D().getElementById("sd-sua-ten").closest(".menu-tinh-ds");
+      if (!ds) return "#sd-sua-ten không nằm trong menu •••";
+      const thieu = ["suaTaiCho", "cloneSet", "openSetProgressFromDetail", "gotoBankAdd", "autoFillPhonetics", "checkDuplicates", "bulkDelete"]
+        .filter(h => !tab.innerHTML.includes(h + "("));
+      if (thieu.length) return "mất việc: " + thieu.join(", ");
+      const nut = ds.previousElementSibling;
+      nut.click();
+      if (ds.classList.contains("hidden")) return "bấm ••• mà menu không mở";
+      if (D().activeElement !== ds.querySelector("button")) return "focus không vào việc đầu";
+      ds.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (!ds.classList.contains("hidden")) return "Esc không đóng";
+      return D().activeElement === nut ? true : "focus không về nút •••";
+    });
+
+    await A.win.eval(`showTab("bank")`); await wait(250);
+    check("giấy & mực b3: Kho câu hỏi — Lưu + Xem trước, ba công cụ hiếm vào menu", () => {
+      const hang = D().querySelector("#tab-bank .bk-nut");
+      const loNgoai = [...hang.querySelectorAll(":scope > button")];
+      if (loNgoai.length > 2) return `${loNgoai.length} nút ngoài menu`;
+      const thieu = ["bankSave", "bankPreview", "dungCauTuViDu", "panelDaNghia", "panelCauToi"].filter(h => !hang.innerHTML.includes(h + "("));
+      return thieu.length ? "mất việc: " + thieu.join(", ") : true;
+    });
+    check("giấy & mực b3: mỗi màn quản trị tối đa 1 nút nền màu nhấn ngoài menu", () => {
+      const loi = [];
+      for (const id of ["tab-bank", "tab-setdetail", "tab-classes", "tab-sets", "tab-overview"]) {
+        const n = [...D().querySelectorAll(`#${id} button`)].filter(b => !b.closest(".menu-tinh-ds, .hidden, details:not([open]), .bulk-bar")
+          && !/btn-(ghost|icon|red|green|sm)|nut-menu|cls-chip|qchip|rowlink/.test(b.className) && !b.closest("summary")).length;
+        if (n > 1) loi.push(`${id}: ${n}`);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+
+    await A.win.eval(`showTab("progress")`); await wait(400);
+    check("giấy & mực b3: Tiến độ — chip lọc nhanh dùng icon() SVG, không emoji", () => {
+      const chip = [...D().querySelectorAll("#pg-quick .qchip")];
+      const emo = chip.find(c => /\p{Extended_Pictographic}/u.test(c.textContent));
+      if (emo) return "còn emoji: " + emo.textContent.trim();
+      return chip.every(c => c.querySelector("svg")) ? true : "chip thiếu biểu tượng SVG";
+    });
+    check("giấy & mực b3: ô số Tổng quan + Tiến độ trung tính (không tô màu tốt/xấu)", () => {
+      const to = [...D().querySelectorAll("#ov-pulse .tile, #pg-alltiles .tile")].filter(t => /\b(green|orange|red|accent)\b/.test(t.className));
+      return to.length ? `${to.length} ô còn tô màu` : true;
+    });
+    check("giấy & mực b3: dòng lớp ở Tiến độ tối đa 2 nhãn màu", () => {
+      const loi = [...D().querySelectorAll("#pg-class-list .rowlink")].filter(r => r.querySelectorAll(".badge").length > 2);
+      return loi.length ? `${loi.length} dòng quá 2 nhãn` : true;
+    });
+    await A.win.eval(`showTab("overview")`); await wait(200);
+  }
 
   // ============================================================
   // ĐỢT SỬA RÀ SOÁT 21/11 — QUẢN TRỊ
