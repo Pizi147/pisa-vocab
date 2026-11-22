@@ -7774,6 +7774,15 @@ HARD.unref && HARD.unref();
     return /justify-content:\s*flex-start/.test(kh)
       ? true : "thiếu justify-content:flex-start — chữ sẽ căn giữa, trông siêu vẹo";
   });
+  // GIẤY & MỰC BƯỚC 2 — HỌC SINH: Tiến độ của em — thư mục là MỘT thẻ, bộ bên trong là dòng
+  // phẳng (trước: thẻ xám lồng trong thẻ); mỗi dòng bộ / tiêu đề thư mục tối đa 2 nhãn.
+  check("giấy & mực bước 2: Tiến độ em — không thẻ lồng thẻ, tối đa 2 nhãn mỗi dòng", () => {
+    const body = sd.querySelector("#pg-body");
+    if (!body || !body.querySelector('details[data-key^="s:"]')) return "không có dòng bộ để soi";
+    if (body.querySelector(".card .card")) return "còn thẻ lồng trong thẻ";
+    const nhieu = [...body.querySelectorAll(".s-alert, .fd-tags")].filter(x => x.querySelectorAll(".badge").length > 2);
+    return nhieu.length ? `${nhieu.length} dòng quá 2 nhãn` : true;
+  });
   check("HS tiến độ: thư mục có badge cảnh báo gọn", () => {
     const fd = sd.querySelector("#pg-body .folder-sum .fd-tags");
     return fd || !sd.querySelector("#pg-body .folder-sum")
@@ -17224,24 +17233,8 @@ HARD.unref && HARD.unref();
     const xau = nav.filter(a => !a || !a.querySelector("svg.ic") || /\p{Extended_Pictographic}/u.test(a.textContent));
     return xau.length ? "tab chưa đổi: " + xau.map(a => a && a.id).join(", ") : true;
   });
-  // --- Task 2.2: dải 7 ngày — dữ liệu ---
-  check("pop: dải 7 ngày khớp luật chuỗi", () => {
-    const f = S.win.phanLoaiBayNgay, H = ds(0);
-    if (typeof f !== "function") return "thiếu phanLoaiBayNgay";
-    const act = { duDuLieu: true, ngayChuoi: [ds(-1), ds(-3)], ngayRanh: new Set([ds(-3)]),
-                  byDay: { [ds(-1)]: 5, [ds(-2)]: 9 } };
-    const r = f(act, H), loai = r.map(x => x.loai).join(",");
-    // ds(-2) có làm câu nhưng KHÔNG trong ngayChuoi (sau mốc đổi luật, chưa xong flow) → "bo", không được xanh
-    const mong = ["bo","bo","bo","ranh","bo","hoc","nay"].join(",");
-    if (r.length !== 7 || !r[6].homNay || r[6].ngay !== H || r[0].ngay !== ds(-6)) return "sai độ dài / ngày / hôm nay";
-    return loai === mong ? true : loai;
-  });
-  check("pop: dải 7 ngày khi chưa đọc được dữ liệu", () => {
-    const r = S.win.phanLoaiBayNgay({ duDuLieu: false, ngayChuoi: [], ngayRanh: new Set(), byDay: {} }, ds(0));
-    return r.length === 7 && r.every(x => x.loai === "chua-doc") ? true : r.map(x => x.loai).join(",");
-  });
-  check("pop: hôm nay đã tính chuỗi thì là 'hoc'", () =>
-    S.win.phanLoaiBayNgay({ duDuLieu: true, ngayChuoi: [ds(0)], ngayRanh: new Set(), byDay: { [ds(0)]: 3 } }, ds(0))[6].loai === "hoc");
+  // --- Task 2.2 (dải 7 ngày — dữ liệu): ba phép thử phanLoaiBayNgay đã viết lại thành
+  // phép "giấy & mực bước 2: không còn dải 7 ngày" bên dưới — hàm đã xoá cùng dải.
   await check("pop: getStudentActivity trả ngayChuoi — đúng tập ngày đếm chuỗi", async () => {
     // Em có dấu xong-flow 3 ngày liền (hôm qua → 3 hôm trước) và làm câu hôm -5
     // nhưng KHÔNG xong flow (sau mốc đổi luật) → ngày -5 không được vào ngayChuoi.
@@ -17269,28 +17262,64 @@ HARD.unref && HARD.unref();
       await S.win.eval(`bustQueryCache()`);
     }
   });
-  // --- Task 2.3: khối "việc hôm nay" + dải 7 ngày ---
-  await check("pop: trang chủ có khối hôm nay chứa vòng tròn và nút", async () => {
+  // ============================================================
+  // GIẤY & MỰC BƯỚC 2 — HỌC SINH (22/11/2026): làm gọn bố cục.
+  // Viết lại từ các phép Pop sticker canh thứ nay CỐ Ý bỏ:
+  //   "khối hôm nay chứa vòng tròn và nút"        → khối hôm nay = số + một câu + nút, KHÔNG vòng tròn
+  //   "dải 7 ngày vẽ đủ 7 ô" + 3 phép phanLoaiBayNgay → không còn dải 7 ngày, chuỗi chỉ ở chip
+  //   "chip chuỗi hiện — khi chưa biết, không hiện 0" → giữ nguyên luật, bỏ phần soi ô của dải
+  //   (thẻ bộ: xem phép "thẻ bộ một nút" bên dưới; màn kết thúc: 🎉 → biểu tượng sparkles)
+  // ============================================================
+  await check("giấy & mực bước 2: khối Hôm nay = số từ + một câu + nút chính, không vòng tròn %", async () => {
     await S.win.showHome();
     const d = S.win.document, k = d.getElementById("khoi-hom-nay");
-    return k && k.contains(d.getElementById("goal-card")) && k.contains(d.getElementById("cta-main")) ? true : "thiếu khối";
+    if (!k || !k.contains(d.getElementById("goal-card")) || !k.contains(d.getElementById("cta-main"))) return "thiếu khối";
+    S.win.veMucTieu({ need: 10, doneW: 3, soMuc: 2 });
+    const gc = d.getElementById("goal-card");
+    if (gc.querySelector(".goal-ring, svg, circle")) return "còn vòng tròn %";
+    if (!/3\/10 từ/.test(gc.querySelector(".goal-so")?.textContent || "")) return "thiếu số: " + gc.textContent.trim();
+    return gc.querySelectorAll(".goal-big").length === 1 ? true : "phải đúng một câu";
   });
-  check("pop: dải 7 ngày vẽ đủ 7 ô, ô cuối là hôm nay", () => {
-    const o = [...S.win.document.querySelectorAll("#bay-ngay .ngay")];
-    const hop = new Set(["hoc","ranh","bo","nay","chua-doc"]);
-    return o.length === 7 && o.every(x => hop.has(x.dataset.loai)) && o[6].dataset.homNay === "1" ? true : o.map(x => x.dataset.loai).join(",");
+  check("giấy & mực bước 2: không còn dải 7 ô ngày — chuỗi ngày chỉ ở chip đầu trang", () => {
+    const d = S.win.document;
+    if (d.getElementById("bay-ngay") || d.querySelector(".bay-ngay")) return "còn dải 7 ngày";
+    if (typeof S.win.phanLoaiBayNgay !== "undefined") return "còn hàm phanLoaiBayNgay không ai dùng";
+    return d.getElementById("chip-chuoi") ? true : "mất chip chuỗi";
   });
-  check("pop: chip chuỗi hiện — khi chưa biết, không hiện 0", () => {
+  check("giấy & mực bước 2: chip chuỗi — khi chưa biết hiện —, không hiện 0", () => {
     const w = S.win, cu = w.eval("_homeAct");
     try {
       w.eval(`_homeAct = Object.assign({}, _homeAct, { streak: null, duDuLieu: false }); veDauTrangChu();`);
-      const chip = w.document.getElementById("chip-chuoi"), o = [...w.document.querySelectorAll("#bay-ngay .ngay")];
+      const chip = w.document.getElementById("chip-chuoi");
       if (!chip || !chip.querySelector("svg.ic")) return "thiếu chip chuỗi có biểu tượng lửa";
       if (!/—/.test(chip.textContent) || /\b0\b/.test(chip.textContent)) return "chip: " + chip.textContent.trim();
-      if (!o.every(x => x.dataset.loai === "chua-doc" && /không bị mất/.test(x.title))) return "dải 7 ngày vẽ thành ngày trống khi chưa đọc được";
+      if (!/không bị mất/i.test(chip.title)) return "chip đọc hụt thiếu lời 'chuỗi không bị mất'";
       w.eval(`_homeAct = Object.assign({}, _homeAct, { streak: 4, duDuLieu: true }); veDauTrangChu();`);
       return /\b4\b/.test(chip.textContent) ? true : "chip không hiện số chuỗi: " + chip.textContent.trim();
     } finally { w._homeActCu = cu; w.eval("_homeAct = _homeActCu; veDauTrangChu();"); }
+  });
+  check("giấy & mực bước 2: thẻ bộ — tối đa 2 nhãn, MỘT nút Vào học, cả thẻ bấm được, không dòng .sc-stat", () => {
+    const today = S.win.todayStr(), loi = [];
+    // bộ giao riêng, trễ hạn, còn từ bỏ quên → trước đây có thể ra 3 thứ (hạn · trạng thái · giao riêng)
+    const ca = [
+      [{ id: "a", title: "A", _via: "personal", _deadline: S.win.addDaysStr(2) },
+       { total: 8, mastered: 0, learned: 6, due: 4, overdue: 4, maxOverdue: 2, pending: 1, unfinished: 2 }],
+      [{ id: "b", title: "B", _via: "class" },
+       { total: 8, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 8 }]
+    ];
+    for (const [s, st] of ca) {
+      const o = S.win.document.createElement("div"); o.innerHTML = S.win.theBoHtml(s, st, today);
+      const the = o.firstElementChild;
+      if (the.querySelectorAll(".sc-tags .badge").length > 2) loi.push(s.id + ": quá 2 nhãn");
+      const nut = the.querySelectorAll("button");
+      if (nut.length !== 1 || !nut[0].classList.contains("btn-ghost") || !nut[0].classList.contains("sc-vao")) loi.push(s.id + ": phải đúng một nút Vào học ghost");
+      if (!/openSet\('/.test(the.getAttribute("onclick") || "")) loi.push(s.id + ": thẻ không bấm được để vào bộ");
+      if (nut[0] && nut[0].getAttribute("onclick")) loi.push(s.id + ": nút có onclick riêng → bấm một lần mở bộ hai lần");
+      if (the.querySelector(".sc-stat, .sc-phu")) loi.push(s.id + ": còn dòng .sc-stat / nút phụ");
+      // số phụ không mất: nằm trong chữ đọc màn hình của thanh
+      if (!/chưa học/.test(the.querySelector(".sc-bar .sr-only")?.textContent || "")) loi.push(s.id + ": mất số đang học/chưa học");
+    }
+    return loi.length ? loi.join(" · ") : true;
   });
   check("pop: nút Cách học đúng thành nút biểu tượng cạnh lời chào", () => {
     const n = S.win.document.querySelector("#view-home .page-head .nut-cach-hoc");
@@ -17733,7 +17762,8 @@ HARD.unref && HARD.unref();
       const goc = { sr: sessionResults, sww: sessionWrongWords, gd: ghiDauXongFlow, xb: xongBatBuoc, gsa: getStudentActivity }, loi = [];
       const the = () => document.querySelector("#session-area .man-xong");
       const hien = () => [...the().querySelectorAll("button")].filter(b => !b.closest("details:not([open])"));
-      const vui = () => /🎉/.test(the().querySelector("h2").textContent);
+      // Giấy & Mực bước 2: 🎉 thay bằng biểu tượng sparkles (icon()) — luật "chỉ khi không sai" giữ nguyên
+      const vui = () => !!the().querySelector("h2 svg.ic");
       try {
         sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "", word_senses: [] }];
         ghiDauXongFlow = async () => true;
@@ -18240,8 +18270,8 @@ HARD.unref && HARD.unref();
                      try { await showReviewHub(); } finally { layBuckets = g; } })()`, "rh-khoi"],
         ["Chọn dạng bài", "openModePicker()", "mode-buttons"],
         ["Chọn Flashcard", "openFlashcardPicker()", "fc-mode-buttons"],
-        ["nút nhanh Bài tập", "quickExercise(curSetId)", "mode-buttons"],
-        ["nút nhanh Flashcard", "quickFlashcard(curSetId)", "fc-mode-buttons"],
+        // (hai dòng "nút nhanh Bài tập / Flashcard" đã bỏ ở Giấy & Mực bước 2: hai nút rời khỏi
+        //  thẻ bộ, hàm quickExercise/quickFlashcard xoá theo; đường vào còn lại chính là hai dòng trên)
         ["chế độ flashcard", "moTheGhiNho('meaning')", null]
       ];
       for (const [ten, goi, o] of thu) {

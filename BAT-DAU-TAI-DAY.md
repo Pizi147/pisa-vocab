@@ -2996,6 +2996,13 @@ tóm ở **`DESIGN.md`**, sự thật sản phẩm ở **`PRODUCT.md`** (cả ha
 chỉ đổi HÌNH THỨC mọi trang; bước 2–3 (làm gọn bố cục: bỏ vòng tròn, bỏ dải 7 ngày, gom danh
 sách việc quản trị, menu •••) làm sau.
 
+**Bước 2 — trang học sinh (đã làm 22/11/2026):** trang chủ bỏ vòng tròn % và dải 7 ô ngày (chuỗi
+chỉ ở chip `#chip-chuoi`; hàm `phanLoaiBayNgay` xoá theo); thẻ bộ = tên · tối đa 2 nhãn · thanh +
+"6/8" · MỘT nút "Vào học" ghost bên phải, cả thẻ bấm được (4.5m); Flashcard / Bài tập chỉ còn ở màn
+chi tiết bộ. Tiến độ em: thư mục một thẻ, bộ bên trong là dòng phẳng, tối đa 2 nhãn/dòng. Emoji
+trang học sinh → `icon()` hoặc bỏ. Phép thử canh luật mới: `giấy & mực bước 2:`. Thêm thứ gì lên
+thẻ bộ / dòng bộ → vẫn giữ **tối đa 2 nhãn, 1 nút**.
+
 Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` canh):
 - **Không bóng lệch cứng** (`3px 3px 0`) ở đâu cả; bóng mềm `--bong-noi` CHỈ cho lớp nổi.
 - **Viền 1px**; ô nhập / nút ghost viền `--edge` ≥ 3:1. Không `border-left` dày làm dấu trạng thái.

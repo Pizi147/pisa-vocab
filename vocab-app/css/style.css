@@ -585,6 +585,15 @@ tbody tr:last-child td { border-bottom: none; }
 .folder-sum { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; cursor: pointer; }
 .folder-sum .fd-tags { margin-left: auto; display: flex; gap: 4px; }
 .folder-sum .fd-tags .badge { margin: 0; }
+/* Tiến độ của em (Giấy & Mực bước 2): thư mục là MỘT thẻ, bộ bên trong là dòng phẳng kẻ
+   mảnh — không thẻ xám lồng trong thẻ. Chỉ trang học sinh (#pg-body); bảng của thầy/cô
+   (#dt-body) giữ nguyên. */
+#pg-body .fd-so { font-size: .85rem; }
+#pg-body .pg-ds-bo { margin-top: var(--s-2); }
+#pg-body .pg-bo { padding: var(--s-3) 0; border-top: 1px solid var(--border); }
+#pg-body .pg-bo:last-child { padding-bottom: 0; }
+#pg-body .pg-bo > summary { cursor: pointer; }
+#pg-body .pg-bo > div { margin-top: var(--s-2); }
 
 @media (max-width: 720px) {
   .w-row .wl-bar { display: none; }          /* màn hẹp: bỏ thanh, giữ nhãn */
@@ -770,11 +779,12 @@ tbody tr:last-child td { border-bottom: none; }
 }
 
 /* ============ THẺ BỘ TỪ VỰNG (trang chủ học sinh) ============
-   Tên → nhãn → thanh "đã học/tổng" → một dòng chữ nhỏ → hàng nút (luôn nằm đáy).
+   Tên → tối đa 2 nhãn → hàng đáy: thanh "đã học/tổng" + MỘT nút "Vào học" bên phải.
+   Cả thẻ bấm được (onclick trên thẻ) — Giấy & Mực bước 2.
    Giấy & Mực: thẻ phẳng, rê chuột thì viền đậm lên; bộ giao riêng / trễ hạn nói bằng
    NHÃN (đã có trong thẻ), không bằng bóng màu hay thanh trái dày. */
 .set-card {
-  margin-bottom: 0; padding: var(--s-4); min-width: 0;
+  margin-bottom: 0; padding: var(--s-4); min-width: 0; cursor: pointer;
   display: flex; flex-direction: column; gap: var(--s-2);
   transition: border-color var(--t-fast), opacity var(--t-fast);
 }
@@ -791,7 +801,8 @@ tbody tr:last-child td { border-bottom: none; }
 .set-card .sc-tags { display: flex; gap: var(--s-1); flex-wrap: wrap; }
 .set-card .sc-tags .badge { margin: 0; white-space: normal; max-width: 100%; }
 /* thanh "đã học/tổng": CHỈ 100% mới xanh (màu đặt trong theBoHtml) */
-.set-card .sc-bar { display: flex; align-items: center; gap: var(--s-2); margin-top: auto; padding-top: var(--s-1); }
+.set-card .sc-day { display: flex; align-items: center; gap: var(--s-3); margin-top: auto; padding-top: var(--s-1); }
+.set-card .sc-bar { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--s-2); }
 /* thanh mảnh 8px, không viền (Giấy & Mực) — phần tô theo màu chữ trạng thái */
 .sc-thanh {
   flex: 1; height: 8px; border-radius: var(--r-full);
@@ -802,24 +813,8 @@ tbody tr:last-child td { border-bottom: none; }
 .sc-thanh-o.orange { background: var(--orange); }
 .sc-thanh-o.red    { background: var(--red); }
 .set-card .sc-bar b { font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.set-card .sc-stat { font-size: .84rem; color: var(--muted); line-height: 1.5; }
-.sc-daHoc { font-weight: 700; }
-.sc-daHoc.green  { color: var(--green); }
-.sc-daHoc.orange { color: var(--orange); }
-.sc-daHoc.red    { color: var(--red); }
-.set-card .sc-via { white-space: nowrap; }
 .set-card .sc-via.personal { color: var(--accent); font-weight: 700; }
-.set-card .sc-via.class { color: var(--muted); }
-.sc-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-1); }
-.sc-acts > button { margin: 0; min-height: 44px; padding: 8px 14px; }
-.sc-acts > .sc-vao { flex: 1 1 auto; font-weight: 600; }
-/* hai nút phụ — ghost như "Vào học"; nhỏ tiếng hơn nhờ chữ thường */
-.sc-acts > .sc-phu { flex: 0 0 auto; white-space: nowrap; font-weight: 500; }
-@media (max-width: 560px) {
-  /* Điện thoại: "Vào học" chiếm cả hàng, hai nút phụ chia đôi hàng dưới */
-  .sc-acts > .sc-vao { flex-basis: 100%; }
-  .sc-acts > .sc-phu { flex: 1 1 calc(50% - var(--s-1)); }
-}
+.set-card .sc-vao { flex: none; margin: 0; min-height: 44px; padding: 8px 14px; font-weight: 600; white-space: nowrap; }
 /* tiêu đề nhóm (Có thời hạn · Được giao · Bộ chung) và thư mục bộ chung */
 .nhom-bo { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-5) 0 var(--s-3); font-size: 1.08rem; }
 #sets-list > .nhom-bo:first-child { margin-top: 0; }
@@ -1483,6 +1478,9 @@ details.card > summary:hover { color: var(--accent); }
 .kpi .k-val { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
 .kpi .k-lab { font-size: .8rem; color: var(--muted); margin-top: 2px; }   /* đợt 2: không chữ hoa, ≥ .8rem */
 .kpi.good .k-val { color: var(--green); } .kpi.ok .k-val { color: var(--orange); } .kpi.bad .k-val { color: var(--red); }
+/* Tiến độ của em (Giấy & Mực bước 2): bốn ô số trong thẻ "Lịch sử học" thôi là ô xám
+   lồng trong thẻ — chỉ còn số + nhãn trên nền thẻ. Trang thầy/cô giữ ô xám. */
+#view-progress .kpi { background: transparent; border: 0; border-radius: 0; padding: 4px 0; }
 /* Hai lớp màu "up"/"down" của ô chỉ số đã bỏ cùng ô "Xu hướng"
    (PG chốt 02/09/2026) — không còn chỗ nào dùng tới hai màu ấy nữa. */
 /* Icon "?" trong nhãn ô chỉ số (PG chốt 02/09/2026).
@@ -3108,21 +3106,8 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 }
 /* trước lượt vẽ đầu tiên (hoặc khi trang chủ đọc hỏng hẳn) chưa có gì để hiện */
 .khoi-hom-nay:has(> #cta-main.hidden) { display: none; }
-.goal-card { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-1) var(--s-1) var(--s-3); }
-.goal-ring {
-  flex: none; position: relative; width: 92px; height: 92px;
-}
-.goal-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.goal-ring .g-bg { fill: none; stroke: var(--bg2); stroke-width: 9; }
-.goal-ring .g-fg {
-  fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round;
-  transition: stroke-dashoffset .6s var(--ease);
-}
-.goal-ring .g-num {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  font-family: var(--font-tieu-de); font-size: 1.3rem; --ic-net: var(--ic-800);
-}
-.goal-ring .g-num b { font-weight: 650; }
+/* Giấy & Mực bước 2: không còn vòng tròn % — chỉ nhãn · số · một câu */
+.goal-card { padding: var(--s-1) var(--s-1) var(--s-3); }
 .goal-text { flex: 1 1 auto; min-width: 0; }
 .goal-text p { margin: 0; }
 .goal-nhan { font-weight: 600; font-size: .92rem; }
@@ -3151,35 +3136,9 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
   border: 1px dashed var(--edge);
 }
 #khoi-hom-nay .cta-main.done:not(.co-viec):active { transform: none; }
-/* vòng tròn bị ẩn (không có từ đến hạn) thì khối chỉ còn nút, bỏ khoảng trên */
+/* phần số bị ẩn (không có từ đến hạn) thì khối chỉ còn nút, bỏ khoảng trên */
 .goal-card[style*="none"] + .cta-main { margin-top: 0; }
 
-/* DẢI 7 NGÀY — tô theo luật chuỗi: có học = bạc hà, ngày rảnh = bạc hà nhạt,
-   bỏ = rãnh trống, hôm nay = vàng, chưa đọc được = gạch chéo (KHÔNG phải ô trống). */
-.bay-ngay { margin: 0 0 var(--s-4); }
-.bay-ngay-o { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.bay-ngay .ngay { text-align: center; font-size: .75rem; font-weight: 600; color: var(--muted); }
-.bay-ngay .ngay i {
-  --ic-net: var(--ic-800);
-  display: grid; place-items: center; height: 32px; margin-bottom: 3px;
-  border: 1px solid transparent; border-radius: var(--r-sm);
-  background: var(--bg2); color: var(--text); font-size: .95rem;
-}
-/* có học = màu nhấn nhạt (xanh lá chỉ nói đúng/sai, không nói "đã học") */
-.bay-ngay .ngay[data-loai="hoc"] i { background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--accent); }
-.bay-ngay .ngay[data-loai="ranh"] i {
-  background: var(--card); border-color: var(--vien-mau);
-  color: var(--muted);
-}
-.bay-ngay .ngay[data-loai="nay"] i { background: var(--card); border-color: var(--accent); color: var(--accent); }
-.bay-ngay .ngay[data-loai="chua-doc"] i {
-  border-style: dashed; opacity: .75;
-  background: linear-gradient(135deg, transparent 44%, var(--muted) 44% 56%, transparent 56%), var(--bg2);
-  background: linear-gradient(135deg in oklch, transparent 44%, var(--muted) 44% 56%, transparent 56%), var(--bg2);
-}
-.bay-ngay .ngay[data-hom-nay="1"] span { color: var(--text); font-weight: 700; }
-.bay-ngay-chu { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
-.bay-ngay-chu .ic { width: 14px; height: 14px; vertical-align: -2px; }
 /* chú thích ô bậc I–V (một lần trên đầu danh sách từ) */
 .chu-bac { margin: 0 0 var(--s-2); font-size: .82rem; color: var(--muted); }
 .chu-bac b { color: var(--text); }
@@ -3187,7 +3146,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 .home-phai .section-title { margin-top: var(--s-5); }
 .home-phai .section-title h2 { font-size: 1.3rem; }
 
-/* Máy tính: trái = việc hôm nay + 7 ngày + lối vào Ôn tập; phải = các bộ từ */
+/* Máy tính: trái = việc hôm nay + lối vào Ôn tập; phải = các bộ từ */
 @media (min-width: 1024px) {
   .home-luoi {
     display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
