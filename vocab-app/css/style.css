@@ -1432,7 +1432,7 @@ details.card > summary:hover { color: var(--accent); }
 .noti.seen { opacity: .45; }
 .noti.seen:hover { opacity: .8; }
 
-/* .tiles phải có margin-bottom, không thì khối ngay dưới (vd dải .ov-quick)
+/* .tiles phải có margin-bottom, không thì khối ngay dưới (vd khối Việc cần làm)
    dính sát vào, trông như hai thanh đè lên nhau. */
 .tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   margin-bottom: var(--s-4); }
@@ -1695,26 +1695,23 @@ details.card > summary:hover { color: var(--accent); }
   .ac-class .ac-list .ac-row { padding-left: var(--s-4); }
 }
 
-/* Nhịp hôm nay (Tổng quan) + hàng số đầu tab Tiến độ: ô số TRUNG TÍNH trên một
-   hàng, ngăn bằng vạch mảnh 1px (bóng inset, không phải viền trạng thái) — không thẻ */
-#ov-pulse { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+/* Hàng số đầu tab Tiến độ: ô số TRUNG TÍNH trên một hàng, ngăn bằng vạch mảnh 1px
+   (bóng inset, không phải viền trạng thái) — không thẻ. (3 ô Tổng quan: xem "BẢNG TIN".) */
 #pg-alltiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
-:is(#ov-pulse, #pg-alltiles) .tile {
+#pg-alltiles .tile {
   background: none; border: 0; border-radius: 0; padding: var(--s-1) var(--s-4);
   box-shadow: inset 1px 0 0 var(--border);
 }
-:is(#ov-pulse, #pg-alltiles) .tile:first-child { box-shadow: none; padding-left: 0; }
-#ov-pulse .tile[role="button"]:hover .t-val { color: var(--accent); }
-#ov-pulse .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:is(#ov-pulse, #pg-alltiles) .sk-tile { margin: 0 var(--s-2); }
+#pg-alltiles .tile:first-child { box-shadow: none; padding-left: 0; }
+#pg-alltiles .sk-tile { margin: 0 var(--s-2); }
 @media (max-width: 1100px) {
   #pg-alltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s-4); }
   #pg-alltiles .tile:nth-child(3n+1) { box-shadow: none; padding-left: 0; }
 }
 @media (max-width: 720px) {
-  :is(#ov-pulse, #pg-alltiles) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-4); }
-  :is(#ov-pulse, #pg-alltiles) .tile { box-shadow: inset 1px 0 0 var(--border); padding-left: var(--s-4); }
-  :is(#ov-pulse, #pg-alltiles) .tile:nth-child(odd) { box-shadow: none; padding-left: 0; }
+  #pg-alltiles { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-4); }
+  #pg-alltiles .tile { box-shadow: inset 1px 0 0 var(--border); padding-left: var(--s-4); }
+  #pg-alltiles .tile:nth-child(odd) { box-shadow: none; padding-left: 0; }
 }
 .rowlink .r-so { font-size: .84rem; }
 
@@ -1734,19 +1731,6 @@ details.card > summary:hover { color: var(--accent); }
 .cls-chip b { font-size: .93rem; }
 .cls-chip .muted { font-size: .78rem; }
 .cls-chip .badge { margin: 0; }
-
-/* Hàng đi nhanh ở Tổng quan — thay cho khối "Bắt đầu từ đâu" cũ */
-/* Hàng chip lớp nằm NGAY DƯỚI hàng ô chỉ số, nên nó là phần đuôi của cùng một
-   băng chứ không phải một hộp mới. Bản cũ là một thẻ đầy đủ (nền, viền, đổ bóng)
-   nên nhìn nặng ngang hàng ô chỉ số phía trên và tranh mất sự chú ý.
-   Nay: nền chìm, không đổ bóng, kéo sát lên trên. */
-.ov-quick {
-  display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
-  padding: var(--s-3) 0 0; margin: 0 0 var(--s-4);
-  border-top: 1px solid var(--border);
-}
-.ov-quick .muted { font-size: .84rem; }
-.ov-quick .badge { margin: 0; }
 
 /* ---------- chip lọc nhanh ---------- */
 .quickchips { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 14px; align-items: center; }
@@ -2613,13 +2597,8 @@ details.card > summary:hover { color: var(--accent); }
      một mình nó đẩy cụm nút phải xuống dòng thứ hai. */
   .o-mo-banglenh { width: auto; gap: 0; padding: 6px 9px; }
   .o-mo-banglenh .bl-chu { display: none; }
-  /* Đăng xuất rút còn "Thoát" — nút này mỗi buổi bấm nhiều lắm một lần, không
-     đáng chiếm chỗ ngang bằng cả một tab. Nhưng vẫn là CHỮ, không phải ký hiệu:
-     bản cũ dùng ⏻ (U+23FB) và font trên máy PG không có nó nên hiện ô vuông rỗng. */
-  .topbar .dx-chu { display: none; }
+  /* (Nút Đăng xuất "Thoát/Đăng xuất" đã vào menu tài khoản 22/11 — bỏ luật rút chữ.) */
 }
-/* Trên máy tính có đủ chỗ cho chữ đầy đủ, nên bỏ bản rút gọn đi. */
-@media (min-width: 721px) { .topbar .dx-ngan { display: none; } }
 
 /* Màn RẤT hẹp (iPhone mini, Galaxy A/S đời cũ — cỡ máy rất nhiều em đang dùng).
    Ở dải này 5 tab vừa đủ tràn, mà tab tràn thì bị cắt bằng "…" (do .topbar nav a
@@ -2636,12 +2615,6 @@ details.card > summary:hover { color: var(--accent); }
   .topbar nav { gap: 2px; }
   .topbar nav a { padding: 5px 5px; font-size: .77rem; }
   .topbar button { padding: 5px 8px; font-size: .78rem; }
-  /* ⚠️ Ở 360px cụm nút phải VỪA ĐÚNG một hàng. Đổi nút Đăng xuất từ một ký tự
-     sang chữ "Thoát" (vì ký tự ⏻ hiện ô vuông rỗng trên máy PG) làm hàng nút rộng
-     thêm và thanh trên cao lên 127px — phép thử "thanh trên không quá 120px" bắt
-     được ngay. Siết riêng nút này lại là đủ, không phải siết cả hàng. */
-  .topbar .dx-ngan { font-size: .74rem; }
-  .topbar button:has(.dx-ngan) { padding: 5px 6px; }
 }
 
 /* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn
@@ -3624,9 +3597,6 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 .bk-nut > button:first-child { order: -1; padding-left: var(--s-5, 20px); padding-right: var(--s-5, 20px); }
 @media (max-width: 560px) {
   /* ô KPI thứ lẻ cuối hàng trải hết bề ngang thay vì nằm lẻ; nhãn không viết hoa nên ít xuống dòng */
-  #ov-pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #ov-pulse > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  #ov-pulse .t-lab { text-transform: none; letter-spacing: 0; font-size: .8rem; }
   /* nút nhỏ của quản trị ≥36px để chạm được bằng ngón tay */
   body:not(.trang-hs) .btn-sm, body:not(.trang-hs) .btn-icon { min-height: 36px; }
   body:not(.trang-hs) .info-dot { width: 26px; height: 26px; font-size: .8rem; }
@@ -3656,3 +3626,104 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 body:not(.trang-hs) .kpi-row { gap: 0; }
 body:not(.trang-hs) .kpi { background: none; border: 0; border-radius: 0; padding: 2px var(--s-4); box-shadow: inset 1px 0 0 var(--border); }
 body:not(.trang-hs) .kpi:first-child { box-shadow: none; padding-left: 0; }
+
+/* =====================================================================
+   TỔNG QUAN "BẢNG TIN" (22/11/2026 — spec 2026-11-22-tong-quan-va-chuyen-dong)
+   ---------------------------------------------------------------------
+   Thứ tự: dòng tóm tắt → 3 ô to → Việc cần làm (gập) → thẻ lớp → Lịch sử (gập).
+   Màu CHỈ ở chỗ đáng lo (ô đỏ/cam, đèn lớp); mọi thứ khác là mực trên giấy.
+   ===================================================================== */
+.ov-tomtat { margin: -6px 0 var(--s-5); color: var(--muted); font-size: 1.02rem; }
+.ov-tomtat b { color: var(--text); font-weight: 600; }
+/* 3 ô to: mỗi ô một tấm giấy riêng (không phải dải chia vạch như Tiến độ) */
+#ov-pulse.ov-so3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-5); }
+#ov-pulse .tile { border: var(--vien); border-radius: var(--r-md); padding: var(--s-4) var(--s-5); }
+#ov-pulse .t-lab { font-size: .95rem; }
+#ov-pulse .t-val { font-size: 2.2rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#ov-pulse .t-sub { font-size: .85rem; margin-top: var(--s-1); }
+#ov-pulse .tile[role="button"]:hover { border-color: var(--edge); }
+#ov-pulse .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Hộp gập dùng chung cho "Việc cần làm" và "Lịch sử học": tiêu đề h2 nằm TRONG
+   summary nên cả dòng là chỗ bấm; mũi tên ▸ là luật details chung. */
+:is(.ov-viec, .ov-lichsu) > summary {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-1) var(--s-3);
+  cursor: pointer; padding: var(--s-3) 0;
+}
+:is(.ov-viec, .ov-lichsu) > summary h2 { margin: 0; font-size: 1.1rem; }
+:is(.ov-viec, .ov-lichsu) > summary:hover h2 { color: var(--accent); }
+:is(.ov-viec, .ov-lichsu) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+.ov-viec { margin: 0 0 var(--s-2); }
+.ov-viec-tom { color: var(--muted); font-size: .95rem; min-width: 0; }
+.ov-viec-tom b { color: var(--text); font-weight: 600; }
+.ov-viec-tom .ov-gap { color: var(--red); font-weight: 600; }
+.ov-viec-tom .ic { vertical-align: -2px; color: var(--green); }
+.ov-viec[open] .ov-gap-cau { display: none; }   /* mở ra thì danh sách đã nói đủ — bỏ câu tóm tắt lặp */
+/* Không có việc: một dòng, KHÔNG gập — bỏ mũi tên, chặn bấm mở */
+.ov-viec.rong > summary { cursor: default; pointer-events: none; }
+.ov-viec.rong > summary::before { content: none; }
+.ov-viec.rong > summary h2 { display: none; }
+.ov-lichsu { margin-top: var(--s-5); }
+.ov-lichsu > summary .muted { font-size: .9rem; }
+
+/* Thẻ từng lớp: cả thẻ là MỘT liên kết tới tiến độ lớp */
+.ov-lop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+@media (max-width: 767px) { .ov-lop { grid-template-columns: 1fr; } }
+.ov-the {
+  display: flex; flex-direction: column; gap: var(--s-2); min-width: 0;
+  padding: var(--s-4) var(--s-5); background: var(--card); border: var(--vien); border-radius: var(--r-lg);
+  color: var(--text); transition: border-color var(--t-fast), background var(--t-fast);
+}
+.ov-the:hover { text-decoration: none; color: var(--text); border-color: var(--edge); background: var(--card2); }
+.ov-the:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ov-the-dau { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.ov-the-dau > b { flex: 1 1 auto; min-width: 0; font-size: 1.15rem; font-weight: 650; overflow-wrap: anywhere; }
+.ov-den { display: inline-flex; align-items: center; gap: 7px; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.ov-den i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.ov-den i.xam { opacity: .5; }
+.ov-den.do { color: var(--red); }
+.ov-den.cam { color: var(--orange); }
+.ov-den.xanh { color: var(--green); }
+.ov-the-so { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
+.ov-the-so > span { color: var(--muted); font-size: .88rem; }
+.ov-the-so b { display: block; color: var(--text); font-size: 1.5rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ov-the-thanh { display: block; height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; }
+.ov-the-thanh i { display: block; height: 100%; background: var(--accent); opacity: .75; }
+.ov-the-chuy { padding-top: var(--s-2); border-top: 1px solid var(--border); color: var(--muted); font-size: .92rem; }
+.ov-the-chuy b { color: var(--text); font-weight: 600; }
+
+@media (max-width: 600px) {
+  #ov-pulse.ov-so3 { gap: var(--s-2); }
+  #ov-pulse .tile { padding: var(--s-3); }
+  #ov-pulse .t-val { font-size: 1.6rem; }
+  #ov-pulse .t-lab { font-size: .85rem; line-height: 1.3; }
+  #ov-pulse .t-sub { display: none; }   /* dòng tóm tắt phía trên đã nói "9/33 em" */
+  .ov-the { padding: var(--s-4); }
+  #ov-pulse .t-lab { text-wrap: balance; }
+  /* 3 số của thẻ lớp luôn MỘT hàng (bản đầu rớt số thứ ba xuống dòng ở 360px) */
+  .ov-the-so { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+  .ov-the-so b { font-size: 1.3rem; }
+}
+/* nút tài khoản quản trị: cùng cỡ với chuông, không to hơn cả cụm */
+body:not(.trang-hs) .tai-khoan > summary { width: 40px; height: 40px; font-size: 1rem; }
+
+/* =====================================================================
+   CHỮ QUẢN TRỊ TO LÊN (22/11/2026 — spec Tổng quan bảng tin)
+   ---------------------------------------------------------------------
+   PG: trang thầy "chữ quá nhỏ (12–13px)". Mốc mới cho MỌI tab quản trị:
+   chữ thân 16px (body sẵn có), bảng/danh sách ≥ 14px, nhãn phụ ≥ 13px.
+   Các luật dưới đây chỉ NÂNG những chỗ đang nhỏ hơn mốc ở trang thầy; trang em
+   (body.trang-hs) giữ nguyên. Phép thử đo thật: kiem-thu-mobile.js "cỡ chữ quản trị".
+   Cố ý KHÔNG nâng: số đếm trên chuông, phím tắt "Ctrl K", nút ⓘ, chữ % trong thanh
+   mức nhớ, nhãn trục biểu đồ SVG — đó là dấu hiệu/hình, không phải chữ để đọc.
+   ===================================================================== */
+body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-em-tick, .bac-chip,
+  .stat-line, .set-sum .s-stat, .word-head-row, .ctx-menu .ctx-head, .bulk-bar .btn-sm, .noti .n-go,
+  .td-mot .bac-chip, .tile .t-sub, .kpi .k-lab, .ch-legend, .cfg-help, .cham-muc, .cls-chip .muted,
+  .stu-meta, .stu-han .badge, .stu-flag .badge, .ke-dem, .bl-phu, .bl-chan, .vx-nhan, .vx-chip,
+  .set-mota, .gt-tu .muted, .gt-bo-ten, .gt-dong .badge, .gt-tab .badge, .gt-dau, .cc-so, .sx-stt,
+  .db-tu .muted, .vnh-dong .muted, .topbar nav a, .nut-hang.phu > button, .dn-mui, .cuon-goi-y) {
+  font-size: .82rem;   /* 13.1px */
+}
+body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
+body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .875rem; }   /* 14px */
