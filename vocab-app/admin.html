@@ -125,19 +125,17 @@
         <div class="tile"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
       </div>
 
-      <!-- MỘT DANH SÁCH VIỆC (Giấy & Mực bước 3) nay GẬP SẴN: dòng tiêu đề đã nói
-           đủ "mấy việc, mấy gấp, gấp là gì" — mở ra mới thấy từng dòng. Không nhớ
-           trạng thái mở/gập: mỗi lần vào là một lần đọc dòng tóm tắt, đó là ý PG.
-           Danh sách đầy đủ vẫn nằm ở chuông 🔔. -->
-      <details class="ov-viec" id="ov-viec">
-        <!-- PG 22/11: "nổi trội hơn, không để mỗi một dòng chữ bấm mở" → cả hộp là MỘT tấm
-             thẻ: biểu tượng · tiêu đề + tóm tắt · nhãn "Xem việc" bên phải (trông như nút,
-             cả dòng là chỗ bấm). Có việc Gấp thì thẻ ửng đỏ nhẹ (class co-gap). -->
-        <summary><span class="ov-viec-ic" id="ov-viec-ic" aria-hidden="true"></span>
-          <span class="ov-viec-chu"><h2>Việc cần làm</h2><span class="ov-viec-tom" id="ac-sum">đang kiểm tra…</span></span>
-          <span class="nut-gia ov-viec-nut"><span class="khi-dong">Xem việc</span><span class="khi-mo">Thu gọn</span></span></summary>
-        <div class="viec-ds"><div class="viec-trong" id="action-center"><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
-      </details>
+      <!-- VIỆC CẦN LÀM = MỘT THẺ NỔI (PG 22/11: "nổi trội hơn, không để mỗi một dòng chữ
+           bấm mở"). Nền nhạt theo mức nặng nhất (co-gap đỏ / co-nen cam / rong xanh), luôn
+           hiện sẵn ≤ 3 việc nặng nhất thành DÒNG THẬT (chấm mức · câu · nút · •••); phần còn
+           lại sau nút "Xem cả N việc" (aria-expanded). Bên trong vẫn là danh sách
+           #action-center của Giấy & Mực bước 3 — giữ nguyên chức năng; danh sách đầy đủ
+           cả việc nhỏ vẫn ở chuông 🔔. -->
+      <section class="ov-viec" id="ov-viec" aria-labelledby="ov-viec-tieu">
+        <div class="ov-viec-dau"><span class="ov-viec-ic" id="ov-viec-ic" aria-hidden="true"></span>
+          <h2 id="ov-viec-tieu">Việc cần làm</h2><span class="ov-viec-tom" id="ac-sum">đang kiểm tra…</span></div>
+        <div class="viec-trong" id="action-center"><div class="sk sk-row"></div><div class="sk sk-row"></div></div>
+      </section>
 
       <!-- Thẻ từng lớp: lớp có em cần chú ý lên trước. Cả thẻ là một lối vào
            tiến độ lớp (openClassProgress) — thay hàng chip lớp phẳng cũ. -->
@@ -1979,34 +1977,39 @@
       _acTong = tong;
       const sumEl = document.getElementById("ac-sum");
       const hop = document.getElementById("ov-viec");
-      // Không có việc → một dòng, KHÔNG gập (class "rong" tắt mũi tên + chặn bấm mở).
-      if (hop) hop.classList.toggle("rong", !tong);
       const ic = document.getElementById("ov-viec-ic");
+      // Mức nặng nhất quyết định nền thẻ: có Gấp → đỏ nhạt; chỉ Nên làm → cam nhạt; không việc → xanh nhạt.
+      const nGap = dongs.filter(x => x.lv >= 2).length;
+      const nang = !tong ? "rong" : nGap ? "co-gap" : dongs.some(x => x.lv === 1) ? "co-nen" : "";
+      if (hop) ["rong", "co-gap", "co-nen"].forEach(c => hop.classList.toggle(c, c === nang));
+      if (ic) ic.innerHTML = icon(!tong ? "check" : nGap ? "alert" : "clipboard");
       if (!tong) {
-        if (hop) { hop.open = false; hop.classList.remove("co-gap"); }
-        if (ic) ic.innerHTML = icon("check");
-        if (sumEl) sumEl.innerHTML = `${icon("check")} Không có việc nào cần làm`;
-        el.innerHTML = `<p class="viec-rong">${icon("check")} Không có việc nào cần xử lý. Mọi thứ đang chạy tốt.</p>`;
+        if (sumEl) sumEl.textContent = "Không có việc nào cần làm";
+        el.innerHTML = "";
         veBangTin();
         return;
       }
+      if (sumEl) sumEl.innerHTML = `<b class="ov-viec-so">${tong} việc</b>` + (nGap ? ` <span class="ov-gap">${nGap} gấp</span>` : "");
       const snap = snapOpen(el);
       dongs.sort((a, z) => z.lv - a.lv);   // sort của JS giữ nguyên thứ tự khi bằng nhau
+      // Dòng thứ 4 trở đi ẩn bằng CSS (#action-center:not(.mo-het)) — các dòng vẫn là con
+      // TRỰC TIẾP của #action-center như cũ, nên mọi chỗ trỏ tới dòng (chuông, phép thử) không đổi.
       el.innerHTML = dongs.map(d => d.html).join("")
+        + (tong > VIEC_HIEN_SAN
+          ? `<p class="viec-xem-het"><button class="btn-sm btn-ghost" aria-expanded="${_viecMoHet}" onclick="bamXemHetViec()"><span class="khi-dong">Xem cả ${tong} việc ▾</span><span class="khi-mo">Thu gọn ▴</span></button></p>` : "")
         + (conLai.length > 3
           ? `<p class="viec-them"><button class="btn-sm btn-ghost" onclick="event.stopPropagation();openBell()">${icon("bell")} Còn ${conLai.length - 3} việc nhỏ hơn trong chuông</button></p>` : "");
+      el.classList.toggle("mo-het", _viecMoHet);
       restoreOpen(el, snap);
-      // Dòng tiêu đề khi gập: "4 việc — 2 gấp: <câu 1>; <câu 2>". Lấy CHÍNH câu của
-      // dòng đã vẽ (đọc chữ từ DOM), nên tiêu đề không thể nói khác danh sách.
-      const gap = [...el.querySelectorAll(".cham-muc.lv2")].map(m => m.closest(".ac-row")).filter(Boolean)
-        .filter(r => !r.closest(".ac-list"))   // dòng từng em nằm trong dòng lớp — chỉ tính dòng ngoài cùng
-        .map(r => (r.querySelector(".ac-main")?.textContent || "").replace(/\s+/g, " ").trim()
-          .split(/ — | \(|: \d| · /)[0].slice(0, 48));
-      if (hop) hop.classList.toggle("co-gap", gap.length > 0);
-      if (ic) ic.innerHTML = icon(gap.length ? "alert" : "clipboard");
-      if (sumEl) sumEl.innerHTML = `<b>${tong} việc</b>`
-        + (gap.length ? ` — <span class="ov-gap">${gap.length} gấp</span><span class="ov-gap-cau">: ${esc(gap.slice(0, 2).join(" · "))}${gap.length > 2 ? "…" : ""}</span>` : "");
       veBangTin();
+    }
+    const VIEC_HIEN_SAN = 3;   // số việc nặng nhất luôn hiện sẵn — đổi số này thì sửa cả luật :nth-child(n+4) trong style.css
+    let _viecMoHet = false;    // nhớ trong phiên: vẽ lại danh sách (chuông về sau) không tự gập lại
+    function bamXemHetViec(mo = !_viecMoHet) {
+      _viecMoHet = mo;
+      const el = document.getElementById("action-center");
+      el?.classList.toggle("mo-het", mo);
+      el?.querySelector(".viec-xem-het button")?.setAttribute("aria-expanded", String(mo));
     }
 
     // Dòng lấy từ chuông: nút chính = đi tới đúng chỗ xử lý (notiGo — cùng hàm
@@ -2181,9 +2184,8 @@
       setTimeout(() => {
         // Bảng "từ bị đẩy lùi" là panel trượt, không phải một dòng để cuộn tới.
         if (block === "tondong") return moBangTonDong();
-        // Việc cần làm nay gập sẵn — phải mở hộp ngoài trước, không thì cuộn tới chỗ ẩn.
-        const hop = document.getElementById("ov-viec");
-        if (hop && !hop.classList.contains("rong")) hop.open = true;
+        // Dòng cần tới có thể nằm sau "Xem cả N việc" (đang ẩn) — mở hết trước khi cuộn.
+        bamXemHetViec(true);
         const d = document.querySelector(`#action-center [data-khoi="${block || "hs"}"]`);
         if (!d) return;
         if (d.tagName === "DETAILS") d.open = true;

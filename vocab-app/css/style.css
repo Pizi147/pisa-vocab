@@ -1638,12 +1638,8 @@ details.card > summary:hover { color: var(--accent); }
    ============================================================ */
 /* ---------- DANH SÁCH VIỆC ở Tổng quan (Giấy & Mực bước 3) ----------
    MỘT mặt giấy, các dòng ngăn nhau bằng vạch mảnh — không thẻ lồng thẻ.
-   Vạch dưới của dòng cuối bị giấu nhờ margin-bottom: -1px + overflow: hidden
-   (dòng nằm trong nhiều lớp bọc khác nhau nên :last-child không bắt được). */
-.viec-ds {
-  background: var(--card); border: 1px solid var(--vien-mau); border-radius: var(--r-lg);
-  overflow: hidden;
-}
+   Vạch dưới của dòng cuối bị giấu nhờ margin-bottom: -1px + overflow: hidden của thẻ
+   #ov-viec (dòng nằm trong nhiều lớp bọc khác nhau nên :last-child không bắt được). */
 .viec-trong { margin-bottom: -1px; }
 .viec-trong > .sk { margin: var(--s-3) var(--s-4); }
 .ac-row {
@@ -1682,7 +1678,6 @@ details.card > summary:hover { color: var(--accent); }
 /* Học sinh trong lớp: thụt vào, nền chìm một bậc — vẫn là dòng, không phải thẻ */
 .ac-class .ac-list { background: var(--bg2); max-height: 420px; overflow-y: auto; }
 .ac-class .ac-list .ac-row { padding-left: calc(var(--s-4) + 1.2rem); }
-.viec-rong { margin: 0; padding: var(--s-4); color: var(--muted); border-bottom: 1px solid var(--border); }
 .viec-them { margin: 0; padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); }
 .viec-them button { margin: 0; }
 @media (max-width: 480px) {
@@ -3708,57 +3703,48 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 
 /* Hộp gập dùng chung cho "Việc cần làm" và "Lịch sử học": tiêu đề h2 nằm TRONG
    summary nên cả dòng là chỗ bấm; mũi tên ▸ là luật details chung. */
-:is(.ov-viec, .ov-lichsu) > summary {
+.ov-lichsu > summary {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-1) var(--s-3);
   cursor: pointer; padding: var(--s-3) 0;
 }
-:is(.ov-viec, .ov-lichsu) > summary h2 { margin: 0; font-size: 1.1rem; }
+.ov-lichsu > summary h2 { margin: 0; font-size: 1.1rem; }
 .ov-lichsu > summary:hover h2 { color: var(--accent); }
-:is(.ov-viec, .ov-lichsu) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+.ov-lichsu > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
 
-/* Việc cần làm = MỘT tấm thẻ nổi (PG 22/11: "nổi trội hơn, không chỉ một dòng chữ").
-   Gập: biểu tượng · tiêu đề + tóm tắt · nhãn "Xem việc". Mở: danh sách nằm LIỀN trong
-   cùng tấm (bỏ khung riêng của .viec-ds — không thẻ lồng thẻ). */
+/* VIỆC CẦN LÀM = MỘT THẺ NỔI (PG 22/11). Nền nhạt theo mức nặng nhất, viền 1px cùng sắc;
+   các dòng việc nằm thẳng trên nền thẻ (không thẻ lồng thẻ). Dòng thứ 4 trở đi ẩn tới khi
+   bấm "Xem cả N việc". Tương phản chữ trên ba nền này có phép thử đo (kiem-thu-mobile). */
 .ov-viec {
-  margin: 0 0 var(--s-2); background: var(--card); border: var(--vien); border-radius: var(--r-lg);
-  overflow: hidden; transition: border-color var(--t-fast);
+  --nen-viec: var(--card);
+  margin: 0 0 var(--s-2); background: var(--nen-viec); border: var(--vien); border-radius: var(--r-lg); overflow: hidden;
 }
-.ov-viec.co-gap {
-  border-color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--card));
-  background: color-mix(in srgb, var(--red) 5%, var(--card));
-}
-.ov-viec > summary { align-items: center; flex-wrap: nowrap; gap: var(--s-3); padding: var(--s-4) var(--s-5); }
-#ov-viec > summary::before { content: none; }   /* nhãn "Xem việc ▾" đã nói là bấm được; #id để thắng luật ▸ chung của details */
-.ov-viec > summary:hover { background: var(--card2); background: color-mix(in srgb, var(--text) 4%, transparent); }
-.ov-viec > summary:focus-visible { outline-offset: -2px; border-radius: var(--r-lg); }
+.ov-viec.co-gap { --nen-viec: color-mix(in srgb, var(--no-bg) 55%, var(--card)); border-color: color-mix(in srgb, var(--red) 40%, var(--card)); }
+.ov-viec.co-nen { --nen-viec: color-mix(in srgb, var(--orange) 9%, var(--card)); border-color: color-mix(in srgb, var(--orange) 40%, var(--card)); }
+.ov-viec.rong   { --nen-viec: color-mix(in srgb, var(--ok-bg) 55%, var(--card)); border-color: color-mix(in srgb, var(--green) 35%, var(--card)); }
+.ov-viec-dau { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-4) var(--s-5); }
+.ov-viec-dau h2 { margin: 0; font-size: 1.2rem; }
 .ov-viec-ic {
-  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-full);
-  background: var(--bg2); color: var(--muted);
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-full);
+  background: var(--card); color: var(--muted);
 }
 .ov-viec-ic .ic { width: 20px; height: 20px; }
-.ov-viec.co-gap .ov-viec-ic { background: color-mix(in srgb, var(--red) 14%, var(--card)); color: var(--red); }
+.ov-viec.co-gap .ov-viec-ic { color: var(--red); }
+.ov-viec.co-nen .ov-viec-ic { color: var(--orange); }
 .ov-viec.rong .ov-viec-ic { color: var(--green); }
-.ov-viec-chu { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ov-viec-tom { color: var(--muted); font-size: 1rem; min-width: 0; }
-.ov-viec-tom b { color: var(--text); font-weight: 600; }
-.ov-viec-tom .ov-gap { color: var(--red); font-weight: 600; }
-.ov-viec-tom .ic { vertical-align: -2px; color: var(--green); }
-.ov-viec[open] .ov-gap-cau { display: none; }   /* mở ra thì danh sách đã nói đủ — bỏ câu tóm tắt lặp */
-.ov-viec-nut { flex: none; background: var(--card); }
-.ov-viec-nut::after { content: "▾"; }
-.ov-viec[open] .ov-viec-nut::after { content: "▴"; }
-.ov-viec .khi-mo, .ov-viec[open] .khi-dong { display: none; }
-.ov-viec[open] .khi-mo { display: inline; }
-.ov-viec .viec-ds { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: var(--card); }
-/* Không có việc: một dòng, KHÔNG gập — bỏ nhãn, chặn bấm mở */
-.ov-viec.rong > summary { cursor: default; pointer-events: none; }
-.ov-viec.rong .ov-viec-nut, .ov-viec.rong h2 { display: none; }
-@media (max-width: 600px) {
-  /* điện thoại: chữ chiếm cả bề ngang cạnh biểu tượng, nhãn "Xem việc" xuống dòng dưới */
-  .ov-viec > summary { flex-wrap: wrap; padding: var(--s-4); row-gap: var(--s-3); }
-  .ov-viec-chu { flex-basis: calc(100% - 56px); }
-  .ov-viec-nut { margin-left: 52px; }
-}
+.ov-viec-tom { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text); font-size: 1rem; }
+/* chip số việc to rõ */
+.ov-viec-so { padding: 2px 10px; border-radius: var(--r-full); background: var(--card); border: var(--vien); font-weight: 650; }
+.ov-viec-tom .ov-gap { color: var(--red); font-weight: 650; }
+.ov-viec.rong .ov-viec-dau h2 { display: none; }   /* rỗng: một dòng "Không có việc nào cần làm" là đủ */
+.ov-viec #action-center { border-top: 1px solid var(--border); }
+.ov-viec.rong #action-center { display: none; }
+.ov-viec .ac-row, .ov-viec .viec-them, .ov-viec .viec-xem-het { background: transparent; }
+#action-center:not(.mo-het) > :nth-child(n+4):not(.viec-xem-het):not(.viec-them) { display: none; }
+#action-center .khi-mo, #action-center.mo-het .khi-dong { display: none; }
+#action-center.mo-het .khi-mo { display: inline; }
+.viec-xem-het { margin: 0; padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); }
+.viec-xem-het button { margin: 0; }
+@media (max-width: 600px) { .ov-viec-dau { padding: var(--s-4); } }
 .ov-lichsu { margin-top: var(--s-5); }
 .ov-lichsu > summary .muted { font-size: .9rem; }
 
