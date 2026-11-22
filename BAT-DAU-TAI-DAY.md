@@ -3129,6 +3129,21 @@ mốc lên cấp, điều kiện từng huy hiệu) thì dựng theo **bốn l�
 Chỉ khi PG chốt xong cân bằng mới: tạo bảng Supabase → đổi ruột hai hàm lưu → gắn tab vào
 thanh điều hướng. **Web chính không bị đụng một dòng nào cho tới bước cuối cùng đó.**
 
+**BẢN NHÁP ĐÃ DỰNG (22/11/2026, nhánh `claude/game-nhap`)** — PG cho làm trước khi có bảng
+luật riêng, để chỉnh ngay trong trang thử. Luật hiện tại là **đề xuất**, PG đổi số thoải mái.
+Hướng dẫn cho PG: `HUONG-DAN-GAME-NHAP.md`.
+
+| Lớp | File | Ghi chú |
+|---|---|---|
+| 1 | `vocab-app/game-thu.html` | noindex, không link, KHÔNG trong danh sách cache SW, không đăng ký SW |
+| 2 | `vocab-app/js/game-rules.js` | `LUAT` = mọi con số. Bỏ qua **luôn 0 XP**, cố ý không để thành số chỉnh được |
+| 2b | `vocab-app/js/game-du-lieu.js` | dựng dữ liệu một em bằng **đúng** `getStudentActivity().ngayChuoi`, `layNgayXongFlow`, `laNgayCoHoc`, `demNhomTu` — game không tự định nghĩa chuỗi/ngày học/đã thuộc |
+| 3 | `docHoSo`/`ghiHoSo` trong `game-thu.html` | localStorage chỉ giữ `tinhTu` (chơi lại) + `daXem` (báo "Mới đạt"). XP luôn tính lại từ `question_attempts` |
+| 4 | `kiem-thu/mo-phong-game.js` + khu "Mô phỏng" (chỉ `isAdmin()`) | Node nạp nguyên common.js + engine3.js vào jsdom với kho giả đọc bản sao lưu → cùng đường mã với trang |
+
+⚠️ Bước chốt (bảng Supabase → đổi ruột `docHoSo`/`ghiHoSo` → gắn tab) **CHƯA làm**. Phép thử: khối
+`// GAME NHÁP — 22/11` trong `kiem-thu.js`.
+
 ### 9b. Việc PG đã nêu mà chưa làm
 
 - ~~Gọn lại bố cục MOBILE của trang quản trị~~ — **xong ở v82** (xem 4.5n).

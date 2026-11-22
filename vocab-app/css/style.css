@@ -3882,3 +3882,73 @@ body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .
   border: 1px solid var(--edge); font-size: .8rem; font-weight: 650;
 }
 .cai-buoc .ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin: 0 2px; color: var(--accent); }
+
+/* =====================================================================
+   GAME NHÁP (22/11/2026 — BAT-DAU-TAI-DAY §9a) — CHỈ cho vocab-app/game-thu.html
+   Mọi lớp đều có tiền tố gm và chỉ trang thử dùng: web chính không đụng tới.
+   Dịu mắt theo yêu cầu PG (từng bị chóng mặt): không pháo hoa, không rung, không nhấp
+   nháy; chuyển động duy nhất là thanh cấp chạy 200ms, máy xin giảm chuyển động thì tắt
+   (khối prefers-reduced-motion chung ở trên đã lo).
+   ===================================================================== */
+.trang-game .gm-khung { max-width: 1080px; }
+.gm-nhan {
+  font-size: .78rem; font-weight: 600; color: var(--muted);
+  padding: 2px 10px; border: 1px solid var(--vien-mau); border-radius: var(--r-full); white-space: nowrap;
+}
+.trang-game .tb-phai .btn { margin: 0; }
+.gm-ghi-chu, .gm-loi {
+  display: flex; gap: var(--s-2); align-items: flex-start; margin: 0 0 var(--s-4);
+  padding: var(--s-2) var(--s-3); border: 1px solid var(--vien-mau); border-radius: var(--r-md);
+  font-size: .86rem; line-height: 1.45; color: var(--muted);
+}
+.gm-ghi-chu .ic { flex: none; width: 1.1em; height: 1.1em; margin-top: .15em; }
+.gm-loi { background: var(--no-bg); color: var(--no-fg); border-color: transparent; }
+
+.gm-the-cap { max-width: 640px; }
+.gm-xp { margin: 0 0 var(--s-3); color: var(--muted); font-weight: 600; }
+.gm-so { font-size: 2.1rem; font-weight: 650; line-height: 1.05; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.gm-thanh { height: 10px; margin-bottom: var(--s-2); }
+.gm-thanh div { transition: width .2s var(--ease); }
+.gm-con { margin: 0; }
+
+.gm-huy {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+.gm-huy-o {
+  display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3);
+  border: 1px solid var(--vien-mau); border-radius: var(--r-md); min-width: 0;
+}
+.gm-huy-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--bg2); color: var(--muted); }
+.gm-huy-ic .ic { width: 18px; height: 18px; }
+.gm-huy-o.dat .gm-huy-ic { color: var(--accent); }
+.gm-huy-chu { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: .9rem; line-height: 1.35; }
+.gm-huy-chu span { color: var(--muted); font-size: .82rem; }
+.gm-huy-o:not(.dat) .gm-huy-chu b { color: var(--muted); font-weight: 600; }
+.gm-huy-tt { flex: none; font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.gm-huy-o.dat .gm-huy-tt { color: var(--green); }
+
+.trang-game table td { font-variant-numeric: tabular-nums; }
+.gm-bang td:not(:first-child), .gm-bang th:not(:first-child) { text-align: right; }
+.gm-bang th { white-space: nowrap; }
+.gm-choi-lai { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-5); }
+.gm-choi-lai button { margin: 0; }
+
+.gm-mp-giai { margin: 0 0 var(--s-4); max-width: 68ch; }
+.gm-mp-luoi { display: grid; gap: var(--s-4); }
+@media (min-width: 1024px) { .gm-mp-luoi { grid-template-columns: 1fr 340px; align-items: start; } }
+@media (min-width: 1024px) { .gm-luat { position: sticky; top: 72px; max-height: calc(100dvh - 88px); overflow-y: auto; } }
+.gm-luat { margin: 0; padding: var(--s-4); }
+.gm-luat fieldset { border: 0; margin: 0 0 var(--s-4); padding: 0; min-width: 0; }
+.gm-luat legend { font-weight: 650; font-size: .92rem; padding: 0; margin-bottom: var(--s-2); color: var(--text); }
+.gm-o { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin: 0 0 6px; color: var(--text); }
+.gm-o span { min-width: 0; }
+.gm-o input { width: 96px; flex: none; margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.gm-mp-kq > button { margin: 0 0 var(--s-4); }
+.gm-mp-kq h3 { margin: var(--s-5) 0 var(--s-2); font-size: 1rem; }
+.gm-tom { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-2); margin: 0 0 var(--s-2); }
+.gm-tom div { padding: var(--s-3); border: 1px solid var(--vien-mau); border-radius: var(--r-md); }
+.gm-tom dt { font-size: .8rem; color: var(--muted); }
+.gm-tom dd { margin: 2px 0 0; font-size: 1.35rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* 390px: sáu cột số phải vừa khung, khỏi cuộn ngang bảng XP */
+@media (max-width: 480px) { .gm-bang th, .gm-bang td { padding: 10px 6px; font-size: .84rem; } }

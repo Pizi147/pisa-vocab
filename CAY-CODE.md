@@ -41,9 +41,12 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── admin.html               TOÀN BỘ trang quản trị (HTML + JS trong cùng file)
 │   ├── admin-progress.html      chỉ là trang chuyển hướng, không còn nội dung
 │   ├── index.html               trang vào, đẩy sang đăng nhập
+│   ├── game-thu.html            GAME NHÁP — trang thử KHÔNG có link, gõ thẳng địa chỉ (§9a, HUONG-DAN-GAME-NHAP.md)
 │   ├── js/
 │   │   ├── engine3.js         ★ BỘ NÃO — luật ôn tập, ra đề, chấm, ghi kết quả
 │   │   ├── common.js            dùng chung hai trang: đăng nhập, ngày giờ, hộp thoại
+│   │   ├── game-rules.js        GAME NHÁP — luật thuần (LUAT, tinhXP, capDo, huyHieuDatDuoc, moPhongLop), chạy cả trong Node
+│   │   ├── game-du-lieu.js      GAME NHÁP — đọc dữ liệu một em/cả lớp (CHỈ ĐỌC) bằng hàm engine3
 │   │   └── config.js          ⚠️ KHOÁ SUPABASE — bị chặn khỏi GitHub, chỉ có trên máy PG
 │   ├── css/style.css            toàn bộ giao diện
 │   ├── service-worker.js      ⚠️ TĂNG SỐ CACHE mỗi lần sửa, không thì em vẫn thấy bản cũ
@@ -59,6 +62,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   │                            chạy trong test:ci. Dùng để so TRƯỚC/SAU khi tối ưu
 │   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)
 │   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
+│   ├── mo-phong-game.js       GAME NHÁP — chạy luật game trên bản sao lưu, in cân bằng cả lớp (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
 ├── *.sql                        lịch sử migration — V3 → V18 ĐÃ CHẠY HẾT (26/08/2026)
@@ -377,6 +381,8 @@ Trong `kiem-thu.js`:
 - **Tiêm lỗi mạng** — `LOI_DOC[bảng]` (đọc hỏng) · `LOI_GHI[bảng]` (ghi hỏng),
   kèm `chi: "insert"` để chỉ một loại lệnh hỏng và `bo: n` để cho qua n lượt đầu.
 - **Ngày giả** — `ngayThu(ms)` quy về giờ Việt Nam. ⚠️ Đừng tự cắt chuỗi UTC.
+- **Game nháp** — khối `// GAME NHÁP — 22/11`: luật thuần, ví dụ tay, mô phỏng trên
+  bản sao lưu giả, không link trỏ tới `game-thu.html`, không lệnh ghi Supabase.
 - **Canh code chết** — có phép thử quét mọi hàm/hằng/class CSS khai báo mà không
   ai gọi. Thêm một hàm rồi quên gọi là báo đỏ ngay, không để nó nằm lại nhiều tháng.
 
@@ -552,4 +558,5 @@ Trong `kiem-thu.js`:
 | `HUONG-DAN-BACKUP-GITHUB.md` | backup bằng GitHub Desktop |
 | `CHECKLIST-CHAY-THU.md` | việc kiểm tra tay trước khi deploy |
 | `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` | 10 tham số ở tab Cài đặt (viết cho PG đọc) |
-| `PROMPT-THIET-KE-GAME.md` | phần game — chưa làm, chờ bảng luật của PG |
+| `PROMPT-THIET-KE-GAME.md` | phần game — đề bài thiết kế gốc |
+| `HUONG-DAN-GAME-NHAP.md` | game nháp: mở trang thử ở đâu, bảng luật nháp, chạy mô phỏng, các bước khi chốt |
