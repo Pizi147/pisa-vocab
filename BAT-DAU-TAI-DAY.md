@@ -117,6 +117,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 (Cột "Dòng" bỏ trống có chủ ý: số dòng đổi mỗi lần sửa, ghi vào là sai ngay hôm sau.)
 
 **Tài liệu kèm theo:**
+- `PRODUCT.md` / `DESIGN.md` — sự thật sản phẩm / hệ giao diện **Giấy & Mực** (22/11/2026).
 - `CAY-CODE.md` — **bản đồ tìm đường**: 10 nhánh chia theo VIỆC, mỗi việc nằm ở file nào,
   tìm chữ gì. ⚠️ Sửa xong việc gì cũng phải cập nhật lại file này — có phép thử canh
   mọi tên hàm nhắc trong đó đều có thật.
@@ -381,7 +382,7 @@ mà thao tác lại nằm ở nơi khác: hai chỗ cho một ý định.
 
 | Màn | Hành động tại dòng | |
 |---|---|---|
-| Bộ từ vựng → dòng bộ | ❓Câu hỏi · ⧉Nhân bản · ✏️Mở · 🗑️ · ✎gán | ổn |
+| Bộ từ vựng → dòng bộ | Mở · ✎gán · ••• (Câu hỏi · Nhân bản · Xóa) | ổn (gọn lại 22/11) |
 | Chi tiết bộ → dòng từ | sửa · xoá · sang kho câu | ổn |
 | Lớp & Học sinh → dòng em | menu riêng · đổi mật khẩu · mở tiến độ | ổn |
 | Kho câu hỏi → dòng câu | 👥 ▶️ ✏️ ⏸ 🗑️ | ổn |
@@ -2983,9 +2984,47 @@ trừ **N3 bảo mật** (PG gác lại — xem §9b). Luật rút ra, đừng l
   thật ra là chưa tải được).
 - **`[data-tip]::after` lúc ẩn có `max-width: 0`** — đừng đặt lại max-width ở luật gốc, không thì chú
   thích ẩn làm trang cuộn ngang.
-- Chữ đỏ nền tối `--red` = `#FF9494` (≥ 4.5 trên mọi bậc nền); `--coral` vẫn là màu KHỐI.
+- Chữ đỏ nền tối `--red` ≥ 4.5 trên mọi bậc nền (Giấy & Mực: `#E8958B`; `--coral` nay chỉ là sắc nhạt).
 
-Màu cũng đổi cùng đợt: **mỗi khu một màu** — `docs/superpowers/specs/2026-11-21-mau-moi-khu-mot-mau-design.md`.
+Màu cũng đổi cùng đợt: **mỗi khu một màu** — `docs/superpowers/specs/2026-11-21-mau-moi-khu-mot-mau-design.md`. *(Đã thay bởi Giấy & Mực 22/11/2026 — xem mục dưới.)*
+
+### 6a-giấy-mực. GIAO DIỆN "GIẤY & MỰC" (22/11/2026) — thay Pop sticker
+
+PG: *"mọi thứ màu mè, khó nhìn, lóa mắt và chóng mặt — ở tất cả mọi màn"*. PG chọn phương án A
+(`docs/superpowers/specs/2026-11-22-giao-dien-giay-muc-design.md`), giao toàn quyền. Hệ hình thức
+tóm ở **`DESIGN.md`**, sự thật sản phẩm ở **`PRODUCT.md`** (cả hai ở gốc repo). Bước 1 (đã làm)
+chỉ đổi HÌNH THỨC mọi trang; bước 2–3 (làm gọn bố cục: bỏ vòng tròn, bỏ dải 7 ngày, gom danh
+sách việc quản trị, menu •••) làm sau.
+
+**Bước 2 — trang học sinh (đã làm 22/11/2026):** trang chủ bỏ vòng tròn % và dải 7 ô ngày (chuỗi
+chỉ ở chip `#chip-chuoi`; hàm `phanLoaiBayNgay` xoá theo); thẻ bộ = tên · tối đa 2 nhãn · thanh +
+"6/8" · MỘT nút "Vào học" ghost bên phải, cả thẻ bấm được (4.5m); Flashcard / Bài tập chỉ còn ở màn
+chi tiết bộ. Tiến độ em: thư mục một thẻ, bộ bên trong là dòng phẳng, tối đa 2 nhãn/dòng. Emoji
+trang học sinh → `icon()` hoặc bỏ. Phép thử canh luật mới: `giấy & mực bước 2:`. Thêm thứ gì lên
+thẻ bộ / dòng bộ → vẫn giữ **tối đa 2 nhãn, 1 nút**.
+
+Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` canh):
+- **Không bóng lệch cứng** (`3px 3px 0`) ở đâu cả; bóng mềm `--bong-noi` CHỈ cho lớp nổi.
+- **Viền 1px**; ô nhập / nút ghost viền `--edge` ≥ 3:1. Không `border-left` dày làm dấu trạng thái.
+- **Một màu nhấn** (đất nung `--accent` / `--accent-btn`); **mỗi màn tối đa một nút nền màu nhấn**,
+  còn lại `.btn-ghost`. Thêm nút mới ở màn đã có nút chính → cho nó `class="btn-ghost"`.
+- Tab đang chọn: một kiểu cho mọi khu (nền nhấn 14% + chữ nhấn). Không còn "mỗi khu một màu".
+- **Một font Lexend** 400..700, không 800, không Baloo 2.
+- Tên khối cũ `--sun --mint --coral…` còn trong CSS nhưng chỉ là sắc rất nhạt — đừng tô khối lớn.
+- `--edge` lệch spec một chút (tối `#827C72`, sáng `#857E72`) vì giá trị trong spec chỉ 2,9:1 trên
+  lớp nổi / ô nhập.
+
+**Bước 3 — làm gọn trang thầy (22/11/2026, phép thử `giấy & mực b3:` + `danh sách việc:`):**
+- **Tổng quan = MỘT danh sách việc.** "Nên làm trước", lối vào "từ bị đẩy lùi" và hai thẻ "Học sinh /
+  Bộ từ cần xử lý" gộp làm một (`renderActionCenter`). Mỗi dòng: chấm mức bằng CHỮ (Gấp / Nên làm / Khi
+  rảnh) · một câu · một nút; việc phụ vào •••. Học sinh vẫn gom theo lớp (dòng gập). Việc của chuông
+  chỉ thêm khi chưa có dòng riêng (`viecDaCoDong`), tối đa 3 — còn lại mở chuông. Đã bỏ ô "Việc cần xử
+  lý" (trùng danh sách) và ô tick chọn học sinh (không còn nút nào dùng tới từ khi gỡ "soạn tin nhắc").
+- **Ô số trung tính** (Nhịp hôm nay, đầu tab Tiến độ): không tô màu tốt/xấu — màu để dành cho việc.
+- **Hàng nút dài → một nút chính + •••** (`nutMenu` / `moMenuTinh`): đầu lớp, đầu nhóm bộ, dòng bộ,
+  đầu Chi tiết bộ, công cụ danh sách từ, Kho câu hỏi. Thêm việc mới vào dòng đã có nút chính → cho
+  vào menu, đừng thêm nút thứ hai. Menu không có `role=menu` (phép thử a11y đợt 2), nhưng có ↑↓ / Esc.
+- Tối đa 2 nhãn màu mỗi dòng; số liệu khác viết chữ mờ nối bằng " · ".
 
 ---
 ## 9. Việc còn có thể làm tiếp

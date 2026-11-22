@@ -979,40 +979,51 @@ HARD.unref && HARD.unref();
   await wait(400);
   check("admin: Trung tâm xử lý hiện ra", () => ad.getElementById("action-center").textContent.trim().length > 10);
 
-  // ---- 3 VIỆC ĐÁNG LÀM NHẤT ----
-  check("admin: Tổng quan có khối 'Nên làm trước', tối đa 3 việc", () => {
-    const box = ad.querySelector("#ov-top3 .top3");
-    if (!box) return A.win.eval(`_notis.length`) ? "có việc cần xử lý mà không thấy khối" : true;
-    const n = box.querySelectorAll(".top3-viec").length;
-    return n >= 1 && n <= 3 ? true : `hiện ${n} việc`;
+  // ---- MỘT DANH SÁCH VIỆC (Giấy & Mực bước 3 — thay khối "Nên làm trước") ----
+  // Viết lại 22/11/2026: khối #ov-top3 đã gộp vào danh sách việc #action-center.
+  // Vẫn canh đúng ba luật cũ của nó, chỉ đổi chỗ tìm: (1) việc lấy từ chuông tối
+  // đa 3, (2) lấy từ ĐÚNG danh sách chuông, (3) bấm là gọi notiGo như chuông.
+  const dongChuong = () => [...ad.querySelectorAll("#action-center .ac-row[data-noti]")];
+  check("danh sách việc: việc lấy từ chuông tối đa 3 dòng", () => {
+    const n = dongChuong().length;
+    return n <= 3 ? true : `hiện ${n} việc của chuông`;
   });
-  check("admin: 3 việc đó lấy từ ĐÚNG danh sách của chuông (không thể lệch nhau)", () => {
-    const viec = [...ad.querySelectorAll("#ov-top3 .top3-viec")];
-    if (!viec.length) return true;
+  check("danh sách việc: dòng của chuông lấy từ ĐÚNG danh sách chuông (không thể lệch nhau)", () => {
     const chuong = [...ad.querySelectorAll("#bell-body .noti")].map(x => x.textContent.replace(/\s+/g, " ").trim());
-    const thieu = viec.map(v => v.querySelector(".t3-txt").textContent.replace(/\s+/g, " ").trim())
+    const thieu = dongChuong().map(v => v.querySelector(".ac-main").textContent.replace(/\s+/g, " ").trim())
       .filter(t => !chuong.some(c => c.includes(t.slice(0, 40))));
     return thieu.length ? "có việc không nằm trong danh sách chuông: " + thieu[0].slice(0, 60) : true;
   });
-  check("admin: việc nặng nhất đứng đầu (xếp theo mức rồi tới độ lớn)", () => {
-    const r = A.win.eval(`(function(){
-      const top = _notis.map((n,i)=>({n,i}))
-        .sort((a,z)=>(z.n.lv-a.n.lv)||((z.n.sig||0)-(a.n.sig||0))).slice(0,3);
-      for (let i=1;i<top.length;i++){
-        const a=top[i-1].n, b=top[i].n;
-        if (a.lv < b.lv) return "sai thu tu muc";
-        if (a.lv === b.lv && (a.sig||0) < (b.sig||0)) return "sai thu tu do lon";
-      }
-      return "OK";
-    })()`);
-    return r === "OK" ? true : r;
+  check("danh sách việc: việc nặng đứng trên (mức Gấp → Nên làm → Khi rảnh)", () => {
+    const muc = [...ad.querySelectorAll("#action-center > .ac-row .cham-muc, #action-center > details > summary .cham-muc, #action-center > #ov-tondong .cham-muc")]
+      .map(e => +((e.className.match(/lv(\d)/) || [])[1]));
+    for (let i = 1; i < muc.length; i++) if (muc[i] > muc[i - 1]) return "sai thứ tự mức: " + muc.join(",");
+    return muc.length ? true : "danh sách trống";
   });
-  check("admin: bấm một việc trong khối phải đi tới đúng chỗ xử lý", () => {
-    const v = ad.querySelector("#ov-top3 .top3-viec");
+  check("danh sách việc: bấm nút chính của dòng chuông đi tới đúng chỗ xử lý (notiGo)", () => {
+    const v = ad.querySelector("#action-center .ac-row[data-noti] .ac-act > button[data-noti]");
     if (!v) return true;
     return /notiGo\(\d+\)/.test(v.getAttribute("onclick") || "")
       ? true : "nút không gọi notiGo — sẽ bấm ra chỗ khác với chuông";
   });
+  check("danh sách việc: việc chuông đã có dòng riêng thì KHÔNG lặp lại", () => {
+    // bản cũ hiện cùng một bộ quá hạn hai lần (khối "Nên làm trước" + thẻ "Bộ từ")
+    const lap = dongChuong().map(v => A.win.eval(`_notis[${v.dataset.noti}].key`)).filter(k => /^(dl|dlok|emptyq|noq|self)\|/.test(k));
+    return lap.length ? "lặp: " + lap.join(", ") : true;
+  });
+  check("danh sách việc: mỗi dòng có chấm mức bằng CHỮ, tối đa 1 nút + menu ••• , ≤ 2 nhãn", () => {
+    const loi = [];
+    ad.querySelectorAll("#action-center .ac-row").forEach(r => {
+      const m = r.querySelector(".cham-muc");
+      if (!m || !/Gấp|Nên làm|Khi rảnh/.test(m.textContent)) loi.push("thiếu chữ mức");
+      const nut = [...r.querySelectorAll(".ac-act > button")].filter(b => !b.classList.contains("nut-menu"));
+      if (nut.length > 1) loi.push(`${nut.length} nút: ${r.textContent.trim().slice(0, 30)}`);
+      if (r.querySelectorAll(".badge").length > 2) loi.push("quá 2 nhãn");
+    });
+    return loi.length ? loi.slice(0, 3).join(" · ") : true;
+  });
+  check("danh sách việc: không thẻ lồng thẻ (không .card bên trong danh sách)", () =>
+    ad.querySelector("#action-center .card") ? "còn .card trong danh sách việc" : true);
 
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
   check("admin: chuông chỉ chạy MỘT nhịp lúc mở trang, và phải đợi lúc rảnh", () => {
@@ -1308,11 +1319,18 @@ HARD.unref && HARD.unref();
     const khongDem = m[0].match(/(?<!cached)fetchAll\(\(\) => sb\.from\("question_attempts"\)\s*\n?\s*\.select\("student_id,answered_at"\)/g);
     return khongDem ? `còn ${khongDem.length} chỗ tải 30 ngày không qua bộ đệm` : true;
   });
-  check("admin: có khối Học sinh cần chú ý", () => !!ad.querySelector('#action-center details[data-key="ac:hs"]'));
-  check("admin: có khối Bộ từ cần xử lý", () => !!ad.querySelector('#action-center details[data-key="ac:bo"]'));
-  check("admin: bộ quá hạn có nút xử lý tại chỗ", () => {
-    const t = ad.getElementById("action-center").textContent;
-    return /Đánh dấu đã xong/.test(t) && /Dời hạn/.test(t);
+  // Viết lại 22/11/2026 (Giấy & Mực bước 3): hai thẻ "Học sinh" / "Bộ từ" nay là
+  // các DÒNG trong một danh sách, đánh dấu bằng data-khoi (chuông trỏ tới bằng nó).
+  check("admin: danh sách việc có dòng lớp (học sinh cần chú ý)", () => !!ad.querySelector('#action-center details.ac-class[data-khoi="hs"]'));
+  check("admin: danh sách việc có dòng bộ từ cần xử lý", () => !!ad.querySelector('#action-center [data-khoi="bo"]'));
+  check("admin: bộ quá hạn xử lý được tại dòng — 1 nút chính, việc kia trong menu •••", () => {
+    const r = [...ad.querySelectorAll('#action-center [data-khoi="bo"]')].find(x => /quá hạn/.test(x.textContent));
+    if (!r) return "không thấy dòng bộ quá hạn";
+    const chinh = r.querySelector(".ac-act > button:not(.nut-menu)").textContent;
+    const menu = r.querySelector(".nut-menu").getAttribute("onclick").match(/moMenuDat\(event,'([^']+)'\)/)[1];
+    const phu = A.win.eval(`JSON.stringify(_menuDat[${JSON.stringify(menu)}].muc.map(m => m[1]))`);
+    const ca = chinh + phu;
+    return /Đánh dấu đã xong/.test(ca) && /Dời hạn/.test(ca) && /Mở bộ/.test(phu) ? true : `thiếu việc: ${ca}`;
   });
   check("admin: học sinh chờ duyệt có nút Duyệt hàng loạt", () =>
     /Duyệt \d+ từ/.test(ad.getElementById("action-center").textContent));
@@ -1503,8 +1521,10 @@ HARD.unref && HARD.unref();
     });
     return `lệch ${mo} mở / ${dong} đóng${dong_loi ? ` — thừa dấu đóng quanh dòng ${dong_loi}` : ""}`;
   });
-  // Pop sticker đợt 2: font nạp bằng <link> trong <head> từng trang (preconnect + stylesheet),
-  // KHÔNG còn @import trong style.css (@import chỉ bắt đầu tải sau khi style.css về xong).
+  // Font nạp bằng <link> trong <head> từng trang (preconnect + stylesheet), KHÔNG @import trong
+  // style.css (@import chỉ bắt đầu tải sau khi style.css về xong).
+  // Giấy & Mực 22/11/2026: VIẾT LẠI kỳ vọng font — MỘT font Lexend 400..700, không Baloo 2
+  // (Pop sticker cũ đòi Baloo 2 700..800 + Lexend ..800). Phần preconnect/swap/thứ tự giữ nguyên.
   check("font: style.css KHÔNG @import; 4 trang nạp font bằng <link> preconnect + stylesheet display=swap", () => {
     const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     if (/@import/.test(css)) return "style.css còn @import";
@@ -1514,8 +1534,8 @@ HARD.unref && HARD.unref();
       if (!/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/.test(head)) loi.push(f + ": thiếu preconnect googleapis");
       if (!/<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/.test(head)) loi.push(f + ": thiếu preconnect gstatic crossorigin");
       const lk = (head.match(/<link[^>]*href="(https:\/\/fonts\.googleapis\.com\/css2[^"]*)"[^>]*rel="stylesheet"[^>]*>/) || [])[1] || "";
-      if (!/family=Baloo\+2:wght@700\.\.800/.test(lk)) loi.push(f + ": thiếu Baloo 2 700..800");
-      if (!/family=Lexend:wght@400\.\.800/.test(lk)) loi.push(f + ": thiếu Lexend 400..800 (có chỗ dùng 800)");
+      if (/Baloo/.test(head.replace(/<!--[\s\S]*?-->/g, ""))) loi.push(f + ": còn nạp Baloo 2 (Giấy & Mực chỉ một font)");
+      if (!/family=Lexend:wght@400\.\.700/.test(lk)) loi.push(f + ": thiếu Lexend 400..700");
       if (!/display=swap/.test(lk)) loi.push(f + ": thiếu display=swap");
       if (/Be\+Vietnam/.test(lk)) loi.push(f + ": còn Be Vietnam Pro");
       // font phải được khai TRƯỚC style.css để trình duyệt bắt đầu tải sớm nhất
@@ -1630,7 +1650,7 @@ HARD.unref && HARD.unref();
     return o.c1 === 2 ? true : `sĩ số lớp c1 tính ra ${o.c1}, đáng lẽ 2`;
   });
   check("admin: tên lớp chỉ hiện 1 lần ở tiêu đề, không lặp ở từng em", () => {
-    const row = ad.querySelector("#action-center .ac-row .ac-main .muted");
+    const row = ad.querySelector("#action-center .ac-class .ac-list .ac-row .ac-main .muted");
     return row && !/Lớp 8A1/.test(row.textContent)
       ? true : `dòng em vẫn lặp tên lớp: ${row && row.textContent}`;
   });
@@ -1642,9 +1662,12 @@ HARD.unref && HARD.unref();
       if (sach.includes(t)) return `vẫn còn dấu vết "${t}"`;
     return /Soạn tin nhắc|📣/.test(sach) ? "vẫn còn nút soạn tin nhắc học" : true;
   });
-  // vẫn phải giữ được danh sách tick chọn học sinh (dùng cho việc khác)
-  check("admin: có danh sách học sinh tick chọn được",
-    () => ad.querySelectorAll("#action-center .ac-pick").length > 0);
+  // Viết lại 22/11/2026: ô tick chọn học sinh ở đây đã BỎ — từ khi gỡ "soạn tin
+  // nhắc học" (phép ngay trên) không còn nút nào dùng tới lựa chọn đó, nên tick
+  // vào không có hậu quả gì: một điều khiển nói dối. Canh nó không mọc lại.
+  check("admin: không còn ô tick chọn học sinh mà không có việc gì để làm",
+    () => ad.querySelectorAll("#action-center .ac-pick").length || /function acPick\(/.test(A.src)
+      ? "còn ô tick / hàm acPick" : true);
   // đánh dấu deadline xong ngay tại chỗ
   A.errs.length = 0;
   const srsTruoc = DB.srs_states.length;
@@ -4973,7 +4996,9 @@ HARD.unref && HARD.unref();
     if (!mo || !/color:\s*var\(--muted\)/.test(mo[0])) return "không làm mờ phương án nào — mắt phải tự lọc";
     if (/opacity:\s*0?\.\d/.test(mo[0])) return "phương án mờ còn dùng opacity < 1 — nghĩa dưới 4.5:1";
     if (!dung || !/opacity:\s*1/.test(dung[0])) return "đáp án đúng cũng bị làm mờ theo";
-    return /box-shadow|border-width/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại";
+    // Giấy & Mực 22/11: không còn bóng sticker để "nổi" — đáp án đúng nổi bằng VIỀN XANH trạng
+    // thái (cộng nền xanh nhạt + ✓). Trước đây regex chấp nhận cả "box-shadow: none" (rỗng nghĩa).
+    return /border-color:\s*var\(--green\)/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại (thiếu viền xanh)";
   });
   check("bài gõ từ: KHÔNG còn hỏi 'ý em là ...?' (PG chốt 21/08/2026)", () => {
     // ⚠️ ĐỔI KỲ VỌNG, KHÔNG PHẢI NỚI LỎNG. Hộp hỏi lại cho em BIẾT đáp án rồi mới
@@ -7769,6 +7794,15 @@ HARD.unref && HARD.unref();
     // chữ dồn vào giữa ô và mỗi dòng lệch một kiểu
     return /justify-content:\s*flex-start/.test(kh)
       ? true : "thiếu justify-content:flex-start — chữ sẽ căn giữa, trông siêu vẹo";
+  });
+  // GIẤY & MỰC BƯỚC 2 — HỌC SINH: Tiến độ của em — thư mục là MỘT thẻ, bộ bên trong là dòng
+  // phẳng (trước: thẻ xám lồng trong thẻ); mỗi dòng bộ / tiêu đề thư mục tối đa 2 nhãn.
+  check("giấy & mực bước 2: Tiến độ em — không thẻ lồng thẻ, tối đa 2 nhãn mỗi dòng", () => {
+    const body = sd.querySelector("#pg-body");
+    if (!body || !body.querySelector('details[data-key^="s:"]')) return "không có dòng bộ để soi";
+    if (body.querySelector(".card .card")) return "còn thẻ lồng trong thẻ";
+    const nhieu = [...body.querySelectorAll(".s-alert, .fd-tags")].filter(x => x.querySelectorAll(".badge").length > 2);
+    return nhieu.length ? `${nhieu.length} dòng quá 2 nhãn` : true;
   });
   check("HS tiến độ: thư mục có badge cảnh báo gọn", () => {
     const fd = sd.querySelector("#pg-body .folder-sum .fd-tags");
@@ -16027,9 +16061,6 @@ HARD.unref && HARD.unref();
         if (co.has(m[1])) continue;
         // id tạo động (element.id = "...") thì hợp lệ
         if (new RegExp(`\\.id\\s*=\\s*"${m[1]}"`).test(T.src)) continue;
-        // id truyền vào hàm dựng HTML: tile(..., "ov-noti-tile")
-        if (new RegExp(`id \\? \`id="\\$\\{id\\}"\``).test(T.src)
-            && new RegExp(`"${m[1]}"\\s*\\)`).test(T.src)) continue;
         xau.push(`${ten}: #${m[1]}`);
       }
     }
@@ -16041,7 +16072,7 @@ HARD.unref && HARD.unref();
     // → pop-up mất nền mờ mà không có lỗi nào để lần ra.
     const coCss = new Set([...A.css.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]));
     // các class chỉ làm móc cho JS, cố ý không có CSS
-    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk", "ac-pick",
+    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk",
                            "bk-inc", "bk-line", "bk-word", "hidden"]);
     const xau = [];
     for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
@@ -16884,8 +16915,10 @@ HARD.unref && HARD.unref();
     don();
   }
 
-  // ===== GIAO DIỆN POP STICKER =====
-  // Phép thử của kế hoạch docs/superpowers/plans/2026-11-17-giao-dien-pop-sticker.md
+  // ===== GIAO DIỆN (Pop sticker 17/11 → GIẤY & MỰC 22/11/2026) =====
+  // Phép thử "pop:" canh CHỨC NĂNG vẫn giữ tên cũ. Phép nào canh HÌNH THỨC sticker đã viết lại
+  // thành luật Giấy & Mực tương ứng (tên "giấy & mực:"), theo spec
+  // docs/superpowers/specs/2026-11-22-giao-dien-giay-muc-design.md — không xoá cho xanh.
   check("pop: chế độ màu — đã lưu thì theo lưu, chưa lưu thì theo máy", () => {
     const f = S.win.chonCheDoMau;
     if (typeof f !== "function") return "thiếu chonCheDoMau";
@@ -16898,10 +16931,13 @@ HARD.unref && HARD.unref();
   // dòng HEX trước rồi mới tới dòng oklch() — phép thử đọc dòng ĐẦU (hex).
   const popKhoi = sel => (S.css.match(new RegExp(sel.replace(/[.]/g, "\\.") + "\\s*\\{([^}]*)\\}")) || [])[1] || "";
   const popGt = (k, ten) => ((k.match(new RegExp(ten + "\\s*:\\s*([^;]+);")) || [])[1] || "").trim().toUpperCase();
-  check("pop: token sáng/tối đúng giá trị spec", () => {
+  // Viết lại 22/11: đòi bộ token Giấy & Mực (bảng "Hệ màu" của spec) thay bộ Mực đêm / kem.
+  check("giấy & mực: token sáng/tối đúng giá trị spec", () => {
     const toi = popKhoi(":root"), sang = popKhoi("html.light");
-    const can = [[toi,"--bg","#2A2631"],[toi,"--ink","#0A080D"],[toi,"--card","#34303D"],[toi,"--text","#F4EDE0"],
-                 [sang,"--bg","#FFF6E5"],[sang,"--ink","#17130B"],[sang,"--card","#FFFFFF"]];
+    const can = [[toi,"--bg","#1C1B19"],[toi,"--card","#242320"],[toi,"--bg2","#2D2B28"],[toi,"--noi","#302E2B"],
+                 [toi,"--text","#E6E1D8"],[toi,"--muted","#A49E93"],[toi,"--accent","#E3A07C"],[toi,"--accent-btn","#D98A62"],
+                 [sang,"--bg","#F3F0E8"],[sang,"--card","#FBF9F4"],[sang,"--bg2","#ECE8DF"],[sang,"--noi","#FDFCF8"],
+                 [sang,"--text","#2A2723"],[sang,"--muted","#6B655B"],[sang,"--accent","#9C4426"],[sang,"--accent-btn","#9C4426"]];
     const sai = can.filter(([k,t,v]) => popGt(k,t) !== v).map(([,t,v]) => t + "≠" + v);
     return sai.length ? sai.join(", ") : true;
   });
@@ -16920,8 +16956,11 @@ HARD.unref && HARD.unref();
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
     const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // Giấy & Mực: thêm chữ phụ/nhấn trên ô nhập (--bg2) và chữ trên nút chính (on-fill/accent-btn);
+    // on-sun/sun… vẫn đo (tên khối cũ nay là sắc nhạt, chữ trên chúng = --text).
     const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","text/noi","muted/noi","accent/noi","on-sun/sun","on-blue/blue",
-                 "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card"];
+                 "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card",
+                 "muted/bg2","accent/bg2","text/bg2","on-fill/accent-btn","green/bg","red/bg","orange/bg"];
     const loi = [];
     for (const che of ["toi", "sang"]) for (const c of cap) {
       const [a, b] = c.split("/").map(x => doc(che, "--" + x));
@@ -16931,10 +16970,19 @@ HARD.unref && HARD.unref();
     }
     return loi.length ? loi.join("; ") : true;
   });
-  // Pop sticker đợt 2: font nạp ở <head> từng trang, không còn trong style.css (xem check "font:" ở trên)
-  check("pop: font Baloo 2 + Lexend nạp ở <head>, bỏ Be Vietnam Pro", () => {
-    const h = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
-    return /family=Baloo\+2/.test(h) && /family=Lexend/.test(h) && !/Be\+Vietnam\+Pro/.test(h + S.css) ? true : "font chưa đổi";
+  // Viết lại 22/11 (trước: "font Baloo 2 + Lexend nạp ở <head>"): Giấy & Mực chỉ MỘT font và
+  // không độ đậm 800 — chữ Baloo 2 tròn mập đậm 800 khắp nơi là một trong năm gốc "chóng mặt".
+  check("giấy & mực: một font Lexend — không Baloo 2 / Be Vietnam Pro, không font-weight 800", () => {
+    const css = S.css.replace(/\/\*[\s\S]*?\*\//g, ""), loi = [];
+    const h = ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html"].map(f => fs.readFileSync(path.join(APP, f), "utf8")).join("\n");
+    if (/Baloo/.test(css + h.replace(/<!--[\s\S]*?-->/g, ""))) loi.push("còn Baloo");
+    if (/Be\+Vietnam|Be Vietnam/.test(css + h)) loi.push("còn Be Vietnam Pro");
+    if (!/family=Lexend/.test(h)) loi.push("không nạp Lexend");
+    const tieuDe = (css.match(/--font-tieu-de:\s*([^;]+);/) || [])[1] || "";
+    if (!/var\(--font-chu\)|Lexend/.test(tieuDe)) loi.push("--font-tieu-de không phải Lexend: " + tieuDe);
+    const d800 = (css.match(/font-weight:\s*(800|900)\b/g) || []).length;
+    if (d800) loi.push(d800 + " chỗ font-weight 800/900");
+    return loi.length ? loi.join("; ") : true;
   });
   check("pop: luật UI chung trong CSS", () => {
     const css = S.css, loi = [];
@@ -16991,12 +17039,18 @@ HARD.unref && HARD.unref();
     if (hexToken("toi", "--noi") === hexToken("toi", "--bg2")) loi.push("tối: --noi trùng --bg2");
     return loi.length ? loi.join("; ") : true;
   });
-  check("pop đợt 2: không còn khối CSS cũ đè nhấn nút translate(2px,2px) và vòng focus 3px", () => {
-    const css = S.css, loi = [];
-    if (/button:active, \.btn:active \{ transform: translateY\(1px\)/.test(css)) loi.push("còn translateY(1px)");
+  // Viết lại 22/11 (trước: đòi nhấn nút "lún" translate(2px,2px) và vòng MỰC trong khối vàng):
+  // Giấy & Mực nhấn chỉ nhích xuống ≤ 1px — không lệch chéo; khối vàng đã bỏ nên vòng focus
+  // màu nhấn đủ tương phản ở mọi nơi, không khối nào được đổi màu vòng riêng.
+  check("giấy & mực: nhấn nút không lệch chéo, vòng focus một kiểu màu nhấn ở mọi nơi", () => {
+    const css = S.css.replace(/\/\*[\s\S]*?\*\//g, ""), loi = [];
+    const cheo = css.match(/transform:\s*translate\(\s*-?[1-9][\d.]*px\s*,\s*-?[1-9][\d.]*px\s*\)/g);
+    if (cheo) loi.push("còn nhấn lệch chéo: " + cheo[0]);
+    if (!/button:active, \.btn:active \{ transform: translateY\(1px\)/.test(css)) loi.push("nút chung thiếu phản hồi nhấn translateY(1px)");
     if ((css.match(/^:focus-visible\s*\{/gm) || []).length !== 1) loi.push(":focus-visible gốc khai ≠ 1 lần");
+    if (!/^:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--accent\)/m.test(css)) loi.push("vòng focus gốc không phải 3px màu nhấn");
+    if (/:focus-visible\s*\{\s*outline-color:/.test(css)) loi.push("còn khối đổi màu vòng focus riêng");
     if (/chip-search:focus \{[^}]*--ring/.test(css)) loi.push(".chip-search:focus còn override --ring");
-    if (!/#khoi-hom-nay :focus-visible \{ outline-color: var\(--ink\)/.test(css)) loi.push("thiếu vòng mực trong #khoi-hom-nay");
     if (!/span\[data-ic\]\s*\{[^}]*width: 1\.15em; height: 1\.15em/.test(css)) loi.push("thiếu chỗ giữ span[data-ic]");
     return loi.length ? loi.join("; ") : true;
   });
@@ -17197,24 +17251,8 @@ HARD.unref && HARD.unref();
     const xau = nav.filter(a => !a || !a.querySelector("svg.ic") || /\p{Extended_Pictographic}/u.test(a.textContent));
     return xau.length ? "tab chưa đổi: " + xau.map(a => a && a.id).join(", ") : true;
   });
-  // --- Task 2.2: dải 7 ngày — dữ liệu ---
-  check("pop: dải 7 ngày khớp luật chuỗi", () => {
-    const f = S.win.phanLoaiBayNgay, H = ds(0);
-    if (typeof f !== "function") return "thiếu phanLoaiBayNgay";
-    const act = { duDuLieu: true, ngayChuoi: [ds(-1), ds(-3)], ngayRanh: new Set([ds(-3)]),
-                  byDay: { [ds(-1)]: 5, [ds(-2)]: 9 } };
-    const r = f(act, H), loai = r.map(x => x.loai).join(",");
-    // ds(-2) có làm câu nhưng KHÔNG trong ngayChuoi (sau mốc đổi luật, chưa xong flow) → "bo", không được xanh
-    const mong = ["bo","bo","bo","ranh","bo","hoc","nay"].join(",");
-    if (r.length !== 7 || !r[6].homNay || r[6].ngay !== H || r[0].ngay !== ds(-6)) return "sai độ dài / ngày / hôm nay";
-    return loai === mong ? true : loai;
-  });
-  check("pop: dải 7 ngày khi chưa đọc được dữ liệu", () => {
-    const r = S.win.phanLoaiBayNgay({ duDuLieu: false, ngayChuoi: [], ngayRanh: new Set(), byDay: {} }, ds(0));
-    return r.length === 7 && r.every(x => x.loai === "chua-doc") ? true : r.map(x => x.loai).join(",");
-  });
-  check("pop: hôm nay đã tính chuỗi thì là 'hoc'", () =>
-    S.win.phanLoaiBayNgay({ duDuLieu: true, ngayChuoi: [ds(0)], ngayRanh: new Set(), byDay: { [ds(0)]: 3 } }, ds(0))[6].loai === "hoc");
+  // --- Task 2.2 (dải 7 ngày — dữ liệu): ba phép thử phanLoaiBayNgay đã viết lại thành
+  // phép "giấy & mực bước 2: không còn dải 7 ngày" bên dưới — hàm đã xoá cùng dải.
   await check("pop: getStudentActivity trả ngayChuoi — đúng tập ngày đếm chuỗi", async () => {
     // Em có dấu xong-flow 3 ngày liền (hôm qua → 3 hôm trước) và làm câu hôm -5
     // nhưng KHÔNG xong flow (sau mốc đổi luật) → ngày -5 không được vào ngayChuoi.
@@ -17242,28 +17280,64 @@ HARD.unref && HARD.unref();
       await S.win.eval(`bustQueryCache()`);
     }
   });
-  // --- Task 2.3: khối "việc hôm nay" + dải 7 ngày ---
-  await check("pop: trang chủ có khối hôm nay chứa vòng tròn và nút", async () => {
+  // ============================================================
+  // GIẤY & MỰC BƯỚC 2 — HỌC SINH (22/11/2026): làm gọn bố cục.
+  // Viết lại từ các phép Pop sticker canh thứ nay CỐ Ý bỏ:
+  //   "khối hôm nay chứa vòng tròn và nút"        → khối hôm nay = số + một câu + nút, KHÔNG vòng tròn
+  //   "dải 7 ngày vẽ đủ 7 ô" + 3 phép phanLoaiBayNgay → không còn dải 7 ngày, chuỗi chỉ ở chip
+  //   "chip chuỗi hiện — khi chưa biết, không hiện 0" → giữ nguyên luật, bỏ phần soi ô của dải
+  //   (thẻ bộ: xem phép "thẻ bộ một nút" bên dưới; màn kết thúc: 🎉 → biểu tượng sparkles)
+  // ============================================================
+  await check("giấy & mực bước 2: khối Hôm nay = số từ + một câu + nút chính, không vòng tròn %", async () => {
     await S.win.showHome();
     const d = S.win.document, k = d.getElementById("khoi-hom-nay");
-    return k && k.contains(d.getElementById("goal-card")) && k.contains(d.getElementById("cta-main")) ? true : "thiếu khối";
+    if (!k || !k.contains(d.getElementById("goal-card")) || !k.contains(d.getElementById("cta-main"))) return "thiếu khối";
+    S.win.veMucTieu({ need: 10, doneW: 3, soMuc: 2 });
+    const gc = d.getElementById("goal-card");
+    if (gc.querySelector(".goal-ring, svg, circle")) return "còn vòng tròn %";
+    if (!/3\/10 từ/.test(gc.querySelector(".goal-so")?.textContent || "")) return "thiếu số: " + gc.textContent.trim();
+    return gc.querySelectorAll(".goal-big").length === 1 ? true : "phải đúng một câu";
   });
-  check("pop: dải 7 ngày vẽ đủ 7 ô, ô cuối là hôm nay", () => {
-    const o = [...S.win.document.querySelectorAll("#bay-ngay .ngay")];
-    const hop = new Set(["hoc","ranh","bo","nay","chua-doc"]);
-    return o.length === 7 && o.every(x => hop.has(x.dataset.loai)) && o[6].dataset.homNay === "1" ? true : o.map(x => x.dataset.loai).join(",");
+  check("giấy & mực bước 2: không còn dải 7 ô ngày — chuỗi ngày chỉ ở chip đầu trang", () => {
+    const d = S.win.document;
+    if (d.getElementById("bay-ngay") || d.querySelector(".bay-ngay")) return "còn dải 7 ngày";
+    if (typeof S.win.phanLoaiBayNgay !== "undefined") return "còn hàm phanLoaiBayNgay không ai dùng";
+    return d.getElementById("chip-chuoi") ? true : "mất chip chuỗi";
   });
-  check("pop: chip chuỗi hiện — khi chưa biết, không hiện 0", () => {
+  check("giấy & mực bước 2: chip chuỗi — khi chưa biết hiện —, không hiện 0", () => {
     const w = S.win, cu = w.eval("_homeAct");
     try {
       w.eval(`_homeAct = Object.assign({}, _homeAct, { streak: null, duDuLieu: false }); veDauTrangChu();`);
-      const chip = w.document.getElementById("chip-chuoi"), o = [...w.document.querySelectorAll("#bay-ngay .ngay")];
+      const chip = w.document.getElementById("chip-chuoi");
       if (!chip || !chip.querySelector("svg.ic")) return "thiếu chip chuỗi có biểu tượng lửa";
       if (!/—/.test(chip.textContent) || /\b0\b/.test(chip.textContent)) return "chip: " + chip.textContent.trim();
-      if (!o.every(x => x.dataset.loai === "chua-doc" && /không bị mất/.test(x.title))) return "dải 7 ngày vẽ thành ngày trống khi chưa đọc được";
+      if (!/không bị mất/i.test(chip.title)) return "chip đọc hụt thiếu lời 'chuỗi không bị mất'";
       w.eval(`_homeAct = Object.assign({}, _homeAct, { streak: 4, duDuLieu: true }); veDauTrangChu();`);
       return /\b4\b/.test(chip.textContent) ? true : "chip không hiện số chuỗi: " + chip.textContent.trim();
     } finally { w._homeActCu = cu; w.eval("_homeAct = _homeActCu; veDauTrangChu();"); }
+  });
+  check("giấy & mực bước 2: thẻ bộ — tối đa 2 nhãn, MỘT nút Vào học, cả thẻ bấm được, không dòng .sc-stat", () => {
+    const today = S.win.todayStr(), loi = [];
+    // bộ giao riêng, trễ hạn, còn từ bỏ quên → trước đây có thể ra 3 thứ (hạn · trạng thái · giao riêng)
+    const ca = [
+      [{ id: "a", title: "A", _via: "personal", _deadline: S.win.addDaysStr(2) },
+       { total: 8, mastered: 0, learned: 6, due: 4, overdue: 4, maxOverdue: 2, pending: 1, unfinished: 2 }],
+      [{ id: "b", title: "B", _via: "class" },
+       { total: 8, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 8 }]
+    ];
+    for (const [s, st] of ca) {
+      const o = S.win.document.createElement("div"); o.innerHTML = S.win.theBoHtml(s, st, today);
+      const the = o.firstElementChild;
+      if (the.querySelectorAll(".sc-tags .badge").length > 2) loi.push(s.id + ": quá 2 nhãn");
+      const nut = the.querySelectorAll("button");
+      if (nut.length !== 1 || !nut[0].classList.contains("btn-ghost") || !nut[0].classList.contains("sc-vao")) loi.push(s.id + ": phải đúng một nút Vào học ghost");
+      if (!/openSet\('/.test(the.getAttribute("onclick") || "")) loi.push(s.id + ": thẻ không bấm được để vào bộ");
+      if (nut[0] && nut[0].getAttribute("onclick")) loi.push(s.id + ": nút có onclick riêng → bấm một lần mở bộ hai lần");
+      if (the.querySelector(".sc-stat, .sc-phu")) loi.push(s.id + ": còn dòng .sc-stat / nút phụ");
+      // số phụ không mất: nằm trong chữ đọc màn hình của thanh
+      if (!/chưa học/.test(the.querySelector(".sc-bar .sr-only")?.textContent || "")) loi.push(s.id + ": mất số đang học/chưa học");
+    }
+    return loi.length ? loi.join(" · ") : true;
   });
   check("pop: nút Cách học đúng thành nút biểu tượng cạnh lời chào", () => {
     const n = S.win.document.querySelector("#view-home .page-head .nut-cach-hoc");
@@ -17706,7 +17780,8 @@ HARD.unref && HARD.unref();
       const goc = { sr: sessionResults, sww: sessionWrongWords, gd: ghiDauXongFlow, xb: xongBatBuoc, gsa: getStudentActivity }, loi = [];
       const the = () => document.querySelector("#session-area .man-xong");
       const hien = () => [...the().querySelectorAll("button")].filter(b => !b.closest("details:not([open])"));
-      const vui = () => /🎉/.test(the().querySelector("h2").textContent);
+      // Giấy & Mực bước 2: 🎉 thay bằng biểu tượng sparkles (icon()) — luật "chỉ khi không sai" giữ nguyên
+      const vui = () => !!the().querySelector("h2 svg.ic");
       try {
         sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "", word_senses: [] }];
         ghiDauXongFlow = async () => true;
@@ -17759,7 +17834,7 @@ HARD.unref && HARD.unref();
 
   // --- Task 5.1: ôn tập (hub + danh sách) ---
   // Dựng bằng hàm thật với ba mục giả: od2 1 từ, od1 RỖNG, hôm nay 1 từ.
-  await check("pop: khối ôn trống không có bóng sticker · danh sách ôn dùng dòng từ chung", async () => {
+  await check("pop: khối ôn trống có chữ, không nút · danh sách ôn dùng dòng từ chung", async () => {
     const r = await S.win.eval(`(async function(){
       const goc = { lay: layBuckets, rbs: reviewBucketStatus, gsa: getStudentActivity, ha: _homeAct }, loi = [];
       const mkw = (id, st) => ({ id, term: "w" + id, phonetic: "/w/", _srs: st, _fodResults: [], _todayAttempts: [],
@@ -17811,7 +17886,7 @@ HARD.unref && HARD.unref();
   });
 
   // --- Task 5.2: Tiến độ ---
-  await check("pop: Tiến độ — 3 ô sticker màu, chip có biểu tượng, ô tìm có kính lúp, không emoji làm nhãn", async () => {
+  await check("pop: Tiến độ — 3 ô chỉ số (đã thuộc · cần ôn · chuỗi), chip có biểu tượng, ô tìm có kính lúp, không emoji làm nhãn", async () => {
     await S.win.eval("showMyProgress()"); await wait(200);
     const d = S.win.document, v = d.getElementById("view-progress"), loi = [];
     const tiles = [...v.querySelectorAll("#pg-tiles .tile")];
@@ -17879,7 +17954,7 @@ HARD.unref && HARD.unref();
   });
 
   // --- Task 5.4: hai trang đăng nhập ---
-  check("pop: trang đăng nhập — giữ mọi id script dùng, ô nhập có nhãn hiển thị, nút vàng, không emoji", () => {
+  check("pop: trang đăng nhập — giữ mọi id script dùng, ô nhập có nhãn hiển thị, nút chính (.btn-sun), không emoji", () => {
     const loi = [];
     const can = {
       "dang-nhap.html": ["box-login", "username", "password", "loginBtn", "box-reg", "reg-username", "reg-name", "reg-class", "reg-pass", "reg-pass2", "regBtn"],
@@ -17922,6 +17997,118 @@ HARD.unref && HARD.unref();
     if (d.querySelector("[data-ic]")) loi.push("còn <span data-ic> chưa thay bằng SVG");
     return loi.length ? loi.join(" · ") : true;
   });
+
+  // ============================================================
+  // GIẤY & MỰC BƯỚC 3 — QUẢN TRỊ  (làm gọn bố cục, 22/11/2026)
+  // ============================================================
+  // Luật: hàng nút dài → MỘT nút chính + menu •••. "Gọn" là dời vào menu, KHÔNG
+  // xoá tính năng — nên mỗi phép dưới đây đòi việc cũ vẫn TỚI ĐƯỢC (nằm ở nút
+  // trên dòng hoặc trong menu của dòng), và menu đi được bằng bàn phím.
+  {
+    const D = () => A.win.document;
+    // mọi lệnh tới được từ một vùng: onclick của nút/đường dẫn + việc trong menu •••
+    const lenhCua = vung => {
+      const t = [...vung.querySelectorAll("[onclick]")].map(e => e.getAttribute("onclick")).join("\n");
+      const khoa = [...t.matchAll(/moMenuDat\(event,'([^']+)'\)/g)].map(m => m[1]);
+      return t + "\n" + khoa.map(k => A.win.eval(`JSON.stringify((_menuDat[${JSON.stringify(k)}]||{}).muc||[])`)).join("\n");
+    };
+    const thieuLenh = (vung, ds) => ds.filter(h => !lenhCua(vung).includes(h + "("));
+
+    await A.win.eval(`showTab("classes")`); await wait(400);
+    await check("giấy & mực b3: Lớp & HS — đầu lớp 1 nút có nhãn + •••, mọi việc cũ vẫn tới được", async () => {
+      const dau = D().querySelector("#cls-cards .card:not(.hidden) .lop-dau");
+      if (!dau) return "không thấy đầu lớp";
+      const nut = [...dau.querySelectorAll(".lop-nut > button")].filter(b => !b.classList.contains("nut-menu"));
+      if (nut.length !== 1) return `${nut.length} nút có nhãn`;
+      if (!dau.querySelector(".nut-menu")) return "thiếu nút •••";
+      if (dau.querySelectorAll(".badge").length > 2) return "quá 2 nhãn màu ở đầu lớp";
+      const thieu = thieuLenh(dau, ["openClassProgress", "renameClass", "setClassLevel", "delClass"]);
+      return thieu.length ? "mất việc: " + thieu.join(", ") : true;
+    });
+
+    await A.win.eval(`showTab("sets")`); await wait(400);
+    await check("giấy & mực b3: Bộ từ — đầu nhóm và dòng bộ chỉ còn 1 việc chính + •••, đủ việc cũ", async () => {
+      const nhom = D().querySelector('#sets-groups details[data-folder-wrap]:not([data-folder-wrap="__other"])');
+      if (!nhom) return "không thấy nhóm";
+      const tom = nhom.querySelector("summary");
+      if (tom.querySelectorAll("button:not(.nut-menu)").length) return "đầu nhóm còn nút có nhãn";
+      const thieuN = thieuLenh(tom, ["doiLoaiFolder", "renameGroup", "delGroup"]);
+      if (thieuN.length) return "nhóm mất việc: " + thieuN.join(", ");
+      const dong = D().querySelector("#sets-groups .assign-row[data-set]");
+      if (!dong) return "không thấy dòng bộ";
+      if (dong.querySelectorAll(":scope > a").length !== 1) return `dòng bộ có ${dong.querySelectorAll(":scope > a").length} đường dẫn`;
+      const thieuB = thieuLenh(dong, ["openSetDetail", "gotoBankAdd", "cloneSet", "delSet", "quickAssign"]);
+      return thieuB.length ? "dòng bộ mất việc: " + thieuB.join(", ") : true;
+    });
+
+    await check("giấy & mực b3: menu ••• đi được bằng bàn phím — focus việc đầu, ↓ đi, Esc đóng và trả focus", async () => {
+      const nut = D().querySelector("#sets-groups .assign-row[data-set] .nut-menu");
+      nut.focus(); nut.click();
+      const m = D().getElementById("hs-menu");
+      if (!m) return "bấm ••• mà không mở menu";
+      if (nut.getAttribute("aria-expanded") !== "true") return "nút ••• không báo aria-expanded=true";
+      const bs = [...m.querySelectorAll("button")];
+      if (D().activeElement !== bs[0]) return "focus không vào việc đầu tiên";
+      m.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      if (D().activeElement !== bs[1]) return "↓ không sang việc kế";
+      m.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (D().getElementById("hs-menu")) return "Esc không đóng menu";
+      if (D().activeElement !== nut) return "đóng menu mà focus không về nút •••";
+      return nut.getAttribute("aria-expanded") === "false" ? true : "đóng rồi vẫn aria-expanded=true";
+    });
+
+    await A.win.eval(`openSetDetail("set1")`); await wait(250);
+    await check("giấy & mực b3: Chi tiết bộ — 1 nút chính + •••; đổi tên / nhân bản / cả lớp ra sao nằm trong menu", async () => {
+      const tab = D().getElementById("tab-setdetail");
+      const ds = D().getElementById("sd-sua-ten").closest(".menu-tinh-ds");
+      if (!ds) return "#sd-sua-ten không nằm trong menu •••";
+      const thieu = ["suaTaiCho", "cloneSet", "openSetProgressFromDetail", "gotoBankAdd", "autoFillPhonetics", "checkDuplicates", "bulkDelete"]
+        .filter(h => !tab.innerHTML.includes(h + "("));
+      if (thieu.length) return "mất việc: " + thieu.join(", ");
+      const nut = ds.previousElementSibling;
+      nut.click();
+      if (ds.classList.contains("hidden")) return "bấm ••• mà menu không mở";
+      if (D().activeElement !== ds.querySelector("button")) return "focus không vào việc đầu";
+      ds.dispatchEvent(new A.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (!ds.classList.contains("hidden")) return "Esc không đóng";
+      return D().activeElement === nut ? true : "focus không về nút •••";
+    });
+
+    await A.win.eval(`showTab("bank")`); await wait(250);
+    check("giấy & mực b3: Kho câu hỏi — Lưu + Xem trước, ba công cụ hiếm vào menu", () => {
+      const hang = D().querySelector("#tab-bank .bk-nut");
+      const loNgoai = [...hang.querySelectorAll(":scope > button")];
+      if (loNgoai.length > 2) return `${loNgoai.length} nút ngoài menu`;
+      const thieu = ["bankSave", "bankPreview", "dungCauTuViDu", "panelDaNghia", "panelCauToi"].filter(h => !hang.innerHTML.includes(h + "("));
+      return thieu.length ? "mất việc: " + thieu.join(", ") : true;
+    });
+    check("giấy & mực b3: mỗi màn quản trị tối đa 1 nút nền màu nhấn ngoài menu", () => {
+      const loi = [];
+      for (const id of ["tab-bank", "tab-setdetail", "tab-classes", "tab-sets", "tab-overview"]) {
+        const n = [...D().querySelectorAll(`#${id} button`)].filter(b => !b.closest(".menu-tinh-ds, .hidden, details:not([open]), .bulk-bar")
+          && !/btn-(ghost|icon|red|green|sm)|nut-menu|cls-chip|qchip|rowlink/.test(b.className) && !b.closest("summary")).length;
+        if (n > 1) loi.push(`${id}: ${n}`);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+
+    await A.win.eval(`showTab("progress")`); await wait(400);
+    check("giấy & mực b3: Tiến độ — chip lọc nhanh dùng icon() SVG, không emoji", () => {
+      const chip = [...D().querySelectorAll("#pg-quick .qchip")];
+      const emo = chip.find(c => /\p{Extended_Pictographic}/u.test(c.textContent));
+      if (emo) return "còn emoji: " + emo.textContent.trim();
+      return chip.every(c => c.querySelector("svg")) ? true : "chip thiếu biểu tượng SVG";
+    });
+    check("giấy & mực b3: ô số Tổng quan + Tiến độ trung tính (không tô màu tốt/xấu)", () => {
+      const to = [...D().querySelectorAll("#ov-pulse .tile, #pg-alltiles .tile")].filter(t => /\b(green|orange|red|accent)\b/.test(t.className));
+      return to.length ? `${to.length} ô còn tô màu` : true;
+    });
+    check("giấy & mực b3: dòng lớp ở Tiến độ tối đa 2 nhãn màu", () => {
+      const loi = [...D().querySelectorAll("#pg-class-list .rowlink")].filter(r => r.querySelectorAll(".badge").length > 2);
+      return loi.length ? `${loi.length} dòng quá 2 nhãn` : true;
+    });
+    await A.win.eval(`showTab("overview")`); await wait(200);
+  }
 
   // ============================================================
   // ĐỢT SỬA RÀ SOÁT 21/11 — QUẢN TRỊ
@@ -18213,8 +18400,8 @@ HARD.unref && HARD.unref();
                      try { await showReviewHub(); } finally { layBuckets = g; } })()`, "rh-khoi"],
         ["Chọn dạng bài", "openModePicker()", "mode-buttons"],
         ["Chọn Flashcard", "openFlashcardPicker()", "fc-mode-buttons"],
-        ["nút nhanh Bài tập", "quickExercise(curSetId)", "mode-buttons"],
-        ["nút nhanh Flashcard", "quickFlashcard(curSetId)", "fc-mode-buttons"],
+        // (hai dòng "nút nhanh Bài tập / Flashcard" đã bỏ ở Giấy & Mực bước 2: hai nút rời khỏi
+        //  thẻ bộ, hàm quickExercise/quickFlashcard xoá theo; đường vào còn lại chính là hai dòng trên)
         ["chế độ flashcard", "moTheGhiNho('meaning')", null]
       ];
       for (const [ten, goi, o] of thu) {
