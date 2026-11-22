@@ -7616,6 +7616,8 @@
     // hình. Phép thử `báo cáo in:` so từng số với ô trên màn hình.
     const IN_NGAY_TUY_CHON = [7, 30];
     const IN_TOI_DA_TU_YEU = 10;
+    // Mức nhớ dưới 50% mới gọi là yếu. Cố ý KHÔNG dùng ngưỡng mềm 75% (trang thầy/cô chỉ công nhận chuẩn chặt, §4b-5).
+    const IN_NGUONG_YEU = 50;
     const inKy = id => { const v = +(document.getElementById(id)?.value); return IN_NGAY_TUY_CHON.includes(v) ? v : 7; };
 
     async function duLieuBaoCao(dsEm, soNgay) {
@@ -7635,10 +7637,10 @@
         let chuoi = 0;
         for (let i = ser.days.length - 1; i >= 0; i--) { if (datChuoi(i)) chuoi++; else if (i === ser.days.length - 1) continue; else break; }
         const cau = sum(ser.count), dung = sum(ser.correct);
-        // Từ yếu = từ đang học còn dưới ngưỡng "đã thuộc mềm", thấp nhất trước, nợ lâu nhất xếp trên khi hoà.
+        // Từ yếu = từ đang học có mức nhớ dưới IN_NGUONG_YEU, thấp nhất trước, nợ lâu nhất xếp trên khi hoà.
         const yeu = (srsAll || []).filter(x => x.student_id === s.id && laTuDangHoc(x))
           .map(x => ({ wid: x.word_id, pct: memoryPercentV3(pgCfg, x, fods?.[s.id + "|" + x.word_id] || [], false), od: overdueDays(x) ?? -1 }))
-          .filter(x => !looksMastered(x.pct))
+          .filter(x => x.pct < IN_NGUONG_YEU)
           .sort((a, b) => a.pct - b.pct || b.od - a.od).slice(0, IN_TOI_DA_TU_YEU);
         return { s, soNgay, tu: ser.days[0], den: ser.days[ser.days.length - 1], ngayHoc: ser.days.filter((_, i) => coHoc(i)).length,
           cau, pct: cau ? Math.round(dung / cau * 100) : 0, chuoi, bietChuoi: Array.isArray(ser.flow),

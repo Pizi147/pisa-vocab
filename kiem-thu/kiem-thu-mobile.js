@@ -2584,6 +2584,45 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await p.close(); await ctx.close();
   }
 
+  // NÂNG CẤP 22/11 — QUẢN TRỊ · bản in báo cáo (emulate media print)
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    // Dựng 2 em bằng đúng hàm trang bản in; một em có 10 từ yếu (trang dài nhất vẫn phải gọn 1 trang A4).
+    await p.evaluate(() => {
+      const yeu = Array.from({ length: 10 }, (_, i) => ({ term: "vocabulary" + i, pct: 20 + i }));
+      const dl = (ten, y) => ({ s: { display_name: ten, level: "5.5" }, soNgay: 7, tu: "2026-11-16", den: "2026-11-22", ngayHoc: 5,
+        cau: 120, pct: 83, chuoi: 4, bietChuoi: true, thuoc: 12, dangHoc: 30, quaHan: 2, yeu: y });
+      document.body.insertAdjacentHTML("beforeend", `<div id="in-bao-cao">${trangBaoCaoHtml(dl("Em Một", yeu), "Lớp thử")}${trangBaoCaoHtml(dl("Em Hai", []), "Lớp thử")}</div>`);
+      document.body.classList.add("dang-in");
+    });
+    await p.emulateMedia({ media: "print" });
+    const r = await p.evaluate(() => {
+      const thay = [...document.querySelectorAll("body *")].filter(e => !e.closest("#in-bao-cao") && !e.matches("script, style, link, meta, title, head *")
+        && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().height > 0);
+      const bc = document.getElementById("in-bao-cao");
+      return { thay: thay.slice(0, 3).map(e => e.tagName + "." + e.className), nen: getComputedStyle(document.body).backgroundColor,
+        mau: getComputedStyle(bc).color, nut: bc.querySelectorAll("button, a, select, input").length, trang: bc.querySelectorAll(".in-trang").length,
+        ngat: getComputedStyle(bc.querySelector(".in-trang")).breakAfter, du: ["ngay-hoc", "cau", "pct", "thuoc", "dang-hoc", "chuoi"].every(k => bc.querySelector(`[data-k="${k}"]`)),
+        muc: [...bc.querySelector(".in-trang").querySelectorAll("h2")].map(h => h.textContent), nx: !!bc.querySelector(".in-nx").textContent.trim() };
+    });
+    const pdf = await p.pdf({ preferCSSPageSize: true });
+    const soTrang = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+    const loi = [];
+    if (r.thay.length) loi.push("còn phần tử ngoài bản in hiện ra: " + r.thay.join(", "));
+    if (r.nen !== "rgb(255, 255, 255)" || r.mau !== "rgb(0, 0, 0)") loi.push(`nền ${r.nen} / chữ ${r.mau} (phải trắng/đen)`);
+    if (r.nut) loi.push("bản in có nút/liên kết/ô chọn");
+    if (r.trang !== 2 || r.ngat !== "page") loi.push(`2 em phải 2 trang có ngắt trang (đang ${r.trang} trang, break-after=${r.ngat})`);
+    if (!r.du || !r.nx || r.muc.join() !== "Từ còn yếu,Nhận xét") loi.push("thiếu mục: " + r.muc.join());
+    if (soTrang !== 2) loi.push(`PDF ra ${soTrang} trang A4 thay vì 2 (mỗi em đúng một trang)`);
+    ghi("báo cáo in: emulate print — chỉ còn bản báo cáo, nền trắng/chữ đen, đủ mục, mỗi em đúng một trang A4", !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
   await browser.close();
   server.close();
 

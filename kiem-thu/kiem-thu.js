@@ -1740,6 +1740,37 @@ HARD.unref && HARD.unref();
   await wait(500);
   check("admin: mở tiến độ 1 học sinh", () => A.errs.length ? A.errs[0] && false : true);
   check("admin: danh sách từ có nội dung", () => ad.getElementById("dt-body").textContent.length > 20);
+
+  // ============================================================
+  // NÂNG CẤP 22/11 — QUẢN TRỊ · báo cáo in được
+  // ============================================================
+  check("báo cáo in: đủ mục, số KHỚP màn hình, không có nút (một em)", async () => {
+    await A.win.eval(`drawActivity("dt-chart","7")`); await wait(300);
+    const kpi = lab => [...ad.querySelectorAll("#dt-chart .kpi")].find(e => e.querySelector(".k-lab").textContent.includes(lab))
+      ?.querySelector(".k-val").textContent.trim();
+    const o = await A.win.eval(`dungBaoCao([pgStudents.find(x => x.id === "s1")], 7)`);
+    const v = k => o.querySelector(`[data-k="${k}"] b`)?.textContent.trim();
+    if (o.querySelectorAll(".in-trang").length !== 1) return "một em phải đúng một trang";
+    const thieu = ["ngay-hoc", "cau", "pct", "thuoc", "dang-hoc", "chuoi"].filter(k => v(k) === undefined);
+    if (thieu.length) return "thiếu ô: " + thieu.join(", ");
+    if (!o.querySelector("h1")?.textContent.includes("Nguyễn Văn An")) return "thiếu tên em";
+    if (!/Lớp 8A1/.test(o.textContent) || !/7 ngày/.test(o.textContent)) return "thiếu lớp / khoảng thời gian";
+    if (!o.querySelector(".in-nx")?.textContent.trim()) return "thiếu nhận xét";
+    if (o.querySelectorAll(".in-yeu li").length > 10) return "quá 10 từ yếu";
+    if (o.querySelector("button, a, input, select")) return "bản in có nút/liên kết";
+    if (v("ngay-hoc") !== kpi("Ngày học")) return `ngày học in ${v("ngay-hoc")} ≠ màn hình ${kpi("Ngày học")}`;
+    const accMH = kpi("Tỷ lệ trả lời đúng");
+    if (v("pct") !== accMH && !(accMH === "0%" && v("pct") === "—")) return `% đúng in ${v("pct")} ≠ màn hình ${accMH}`;
+    const chuoiMH = kpi("Đạt chuỗi");
+    if (chuoiMH !== undefined && v("chuoi") !== chuoiMH) return `chuỗi in ${v("chuoi")} ≠ màn hình ${chuoiMH}`;
+    const tile = [...ad.querySelectorAll("#dt-tiles .tile")].find(t => t.textContent.includes("Từ đã thuộc"))?.querySelector(".t-val").textContent.trim();
+    return tile === `${v("thuoc")}/${+v("thuoc") + +v("dang-hoc")}` ? true : `đã thuộc/đang học in ${v("thuoc")}+${v("dang-hoc")} ≠ ô màn hình ${tile}`;
+  });
+  check("báo cáo in: cả lớp = mỗi em một trang", async () => {
+    const n = await A.win.eval(`(async () => { const ds = pgStudents.filter(s => s.class_id === "c1" && s.is_active !== false);
+      const o = await dungBaoCao(ds, 30); return [ds.length, o.querySelectorAll(".in-trang").length]; })()`);
+    return n[0] > 1 && n[0] === n[1] ? true : `${n[0]} em nhưng ${n[1]} trang`;
+  });
   // Bẫy 4.3, đã nổ thật ở v79 → v82: ô tick "chọn cả bộ" được chèn vào
   // <summary class="set-sum"> mà không nới grid-template-columns, nên lưới còn 5
   // cột cho 6 ô và thanh % rớt xuống hàng dưới. Không lỗi JS, không tràn ngang —
