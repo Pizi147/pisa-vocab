@@ -1027,6 +1027,42 @@ HARD.unref && HARD.unref();
   check("danh sách việc: không thẻ lồng thẻ (không .card bên trong danh sách)", () =>
     ad.querySelector("#action-center .card") ? "còn .card trong danh sách việc" : true);
 
+  // NÂNG CẤP 22/11 — QUẢN TRỊ · chuông gọn: nhóm theo mức, 1 câu + 1 hành động, không emoji, có trạng thái rỗng
+  check("chuông: nhóm theo mức bằng chữ (Gấp → Nên làm → Khi rảnh), số dòng khớp, thứ tự khớp chỉ số _notis", () => {
+    const ten = [...ad.querySelectorAll("#bell-body .noti-nhom b")].map(e => e.textContent);
+    const thuTu = ["Gấp", "Nên làm", "Khi rảnh"].filter(t => ten.includes(t));
+    if (ten.join() !== thuTu.join()) return "sai thứ tự nhóm: " + ten.join();
+    const dem = [...ad.querySelectorAll("#bell-body .noti-nhom span")].reduce((a, e) => a + +e.textContent, 0);
+    const dong = ad.querySelectorAll("#bell-body .noti").length;
+    if (!dong) return "dữ liệu giả không có việc nào trong chuông";
+    if (dem !== dong) return `đầu nhóm ghi ${dem} nhưng có ${dong} dòng`;
+    const lv = [...ad.querySelectorAll("#bell-body .noti")].map((e, i) => +(e.className.match(/lv(\d)/) || [])[1] === A.win.eval(`_notis[${i}].lv`));
+    return lv.every(Boolean) ? true : "dòng thứ i không ứng với _notis[i] — notiGo sẽ mở nhầm việc";
+  });
+  check("chuông: không emoji/ký hiệu rời, mỗi dòng ≤ 1 hành động riêng + nút ẩn, không nhãn badge", () => {
+    const loi = [];
+    const txt = ad.getElementById("bell-body").textContent + ad.querySelector(".bp-head").textContent;
+    const m = txt.match(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2B50\u2B06\u23F0\u21BB\u2192]/u);
+    if (m) loi.push("còn ký hiệu rời: " + m[0]);
+    ad.querySelectorAll("#bell-body .noti").forEach(r => {
+      const nut = r.querySelectorAll(".n-acts:not(.nhieu) .n-act").length;
+      if (nut > 1) loi.push(nut + " nút trong một dòng");
+      if (r.querySelector(".n-go")) loi.push("còn n-go");
+      if (r.querySelectorAll(".badge").length > 2) loi.push("quá 2 nhãn");
+      if (r.querySelector(".n-ico svg") === null) loi.push("biểu tượng không phải icon()");
+    });
+    return loi.length ? [...new Set(loi)].join(" · ") : true;
+  });
+  check("chuông: hết việc thì có trạng thái rỗng (biểu tượng + câu), rồi vẽ lại đúng như cũ", () => {
+    const giu = A.win.eval(`_notis`);
+    try {
+      A.win.eval(`_notis = []; renderNotifications()`);
+      const e = ad.querySelector("#bell-body .bp-empty");
+      if (!e || !/Không có việc nào/.test(e.textContent)) return "không có trạng thái rỗng";
+      return e.querySelector("svg") ? true : "trạng thái rỗng không dùng icon()";
+    } finally { A.win.eval(`_notis = ${JSON.stringify(giu.map(n => n.key))}.map(k => _notisAll.find(n => n.key === k)).filter(Boolean); renderNotifications()`); }
+  });
+
   // ---- CHUÔNG TẢI HAI NHỊP, KHÔNG GIÀNH KẾT NỐI VỚI MÀN TỔNG QUAN ----
   check("admin: chuông chỉ chạy MỘT nhịp lúc mở trang, và phải đợi lúc rảnh", () => {
     // ⚠️ ĐO ĐƯỢC 27/08/2026: MỘT lần chuông chạy tốn 25–29 lượt đi mạng, nhiều hơn

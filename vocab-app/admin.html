@@ -72,7 +72,7 @@
         <div class="bp-head">
           <b><span data-ic="bell"></span> Việc cần xử lý</b>
           <span class="spacer" style="flex:1"></span>
-          <button class="btn-sm btn-ghost" style="margin:0" onclick="markAllNotisDone()" title="Ẩn hết — chỉ hiện lại khi có việc mới">✓ Đã xử lý hết</button>
+          <button class="btn-sm btn-ghost" style="margin:0" onclick="markAllNotisDone()" title="Ẩn hết — chỉ hiện lại khi có việc mới"><span data-ic="check"></span> Đã xử lý hết</button>
         </div>
         <div class="bp-body" id="bell-body"><p class="muted" style="padding:10px">Đang kiểm tra...</p></div>
         <div style="padding:0 12px 12px">
@@ -1538,7 +1538,7 @@
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} quá hạn ${late} ngày nhưng
                <b>mọi em đều đã học hết từ</b> — coi như hoàn thành.`,
               { t: "set", setId: a.set_id }, "Mở bộ từ",
-              { nhan: "✔ Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
+              { nhan: "Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
           }
         } else if (a.deadline <= addDaysStr(3)) {
           push(1, icon("clock"), "dl|" + a.id, a.deadline,
@@ -1613,7 +1613,7 @@
           push(1, icon("alert"), "khokhonghoi", 1,
             `<b>Không kiểm tra được phiên bản kho.</b> ${esc(loiNgan(eVer))}
              <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
-            null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
+            null, null, { nhan: "Thử lại", ham: "loadNotifications(true)" });
         } else if (chuaCo || !eVer) {
           const kt = khoThieuFile(chuaCo ? null : ver);
           // ⚠️ HỎI ĐƯỢC NHƯNG KHÔNG ĐỌC RA SỐ (kho trả về rỗng, hoặc một giá trị lạ).
@@ -1623,7 +1623,7 @@
             push(1, icon("alert"), "khokhonghoi", 1,
               `<b>Không đọc được phiên bản kho.</b> Kho có trả lời nhưng không ra con số.
                <span class="muted">Chưa biết kho đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
-              null, null, { nhan: "↻ Thử lại", ham: "loadNotifications(true)" });
+              null, null, { nhan: "Thử lại", ham: "loadNotifications(true)" });
           } else if (kt) {
             // ⚠️ HAI CÂU KHÁC NHAU CHO HAI LOẠI FILE — xem KHO_BAN_CHI_TOC_DO trong
             // engine3.js. Doạ "mất kết quả học" cho mấy file chỉ-làm-nhanh là nói sai,
@@ -2628,15 +2628,26 @@
       document.getElementById("bell-hidden-n").textContent = hidden;
 
       document.getElementById("bell-body").innerHTML = _notis.length
-        ? _notis.map((n, i) => notiHtml(n, i)).join("")
-        : `<div class="bp-empty">✅ Không có việc nào cần xử lý.<br>
-            <span style="font-size:.82rem">Mục đã ẩn sẽ tự hiện lại nếu tình hình xấu đi.</span></div>`;
+        ? notiNhomHtml()
+        : `<div class="bp-empty">${icon("check")}<b>Không có việc nào cần xử lý.</b>
+            <span>Mục đã ẩn sẽ tự hiện lại nếu tình hình xấu đi.</span></div>`;
 
       // Dòng việc của chuông ở Tổng quan vẽ cùng danh sách việc (renderActionCenter
       // tự chờ tới khi _ac tính xong, nên gọi ở đây không vẽ ra "không có việc" giả).
       renderActionCenter();
     }
 
+    // Chuông nhóm theo MỨC bằng chữ (Gấp / Nên làm / Khi rảnh) — cùng tên với Việc cần làm
+    // ở Tổng quan. _notis đã xếp mức nặng trước (A.sort) nên thứ tự trên màn hình = thứ tự
+    // chỉ số i; notiGo / notiDismiss dựa vào chỉ số đó nên TUYỆT ĐỐI không xếp lại ở đây.
+    const NOTI_MUC = [[2, "Gấp"], [1, "Nên làm"], [0, "Khi rảnh"]];
+    function notiNhomHtml() {
+      return NOTI_MUC.map(([lv, ten]) => {
+        const ds = _notis.map((n, i) => [n, i]).filter(([n]) => n.lv === lv);
+        return ds.length ? `<div class="noti-nhom lv${lv}"><b>${ten}</b><span>${ds.length}</span></div>`
+          + ds.map(([n, i]) => notiHtml(n, i)).join("") : "";
+      }).join("");
+    }
     function notiHtml(n, i) {
       // act nhận CẢ một nút lẫn một mảng nút. Mục "em nợ quá nhiều" cần 3 cách xử
       // lý khác nhau (nới hạn · hạ tải · chỉ đường vào nhỏ nhất) mà không cách nào
@@ -2644,13 +2655,17 @@
       const acts = n.act ? [].concat(n.act) : [];
       // Nhiều nút thì xuống hẳn dòng riêng (.nhieu): nhét 3 nút cạnh đoạn chữ sẽ
       // bóp cột chữ còn vài từ mỗi dòng, trên điện thoại thành một cột chữ dựng đứng.
+      // Một hành động chính mỗi dòng: việc có nút riêng thì dùng nút ấy, không thì nút "đi tới"
+      // (notiGo). Chữ nút không có ký hiệu rời (✔ ↻) — chúng không phải biểu tượng của hệ giao diện.
       const nutHtml = acts.map(a =>
-        `<button class="btn-sm n-act" onclick="event.stopPropagation();${a.ham}">${esc(a.nhan)}</button>`).join("");
+        `<button class="btn-sm n-act" onclick="event.stopPropagation();${a.ham}">${esc(String(a.nhan).replace(/^[✔✓↻]\s*/, ""))}</button>`).join("");
+      const nutDi = !acts.length && n.go && n.goLabel
+        ? `<span class="n-acts"><button class="btn-sm btn-ghost n-act" onclick="event.stopPropagation();notiGo(${i})">${esc(n.goLabel)}</button></span>` : "";
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
-        <span class="n-txt" ${n.go ? `role="button" tabindex="0"` : ""}>${n.ngan || n.html}${n.goLabel ? `<span class="n-go">→ ${esc(n.goLabel)}</span>` : ""}</span>
-        ${laKhongAnDuoc(n) ? "" : `<button class="n-x" title="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">✕</button>`}
-        ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : ""}
+        <span class="n-txt" ${n.go ? `role="button" tabindex="0"` : ""}>${n.ngan || n.html}</span>
+        ${laKhongAnDuoc(n) ? "" : `<button class="n-x" title="Đã xử lý — ẩn mục này" aria-label="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">${icon("x")}</button>`}
+        ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : nutDi}
       </div>`;
     }
     function notiGo(i) {

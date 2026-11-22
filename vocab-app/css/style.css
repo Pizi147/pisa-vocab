@@ -1382,7 +1382,6 @@ details.card > summary:hover { color: var(--accent); }
 .noti.lv0 .n-ico { color: var(--muted); }
 .noti .n-ico { flex: 0 0 auto; font-size: 1rem; line-height: 1.3; }
 .noti .n-txt { flex: 1 1 220px; min-width: 0; }
-.noti .n-go { display: block; margin-top: 4px; color: var(--accent); font-size: .8rem; }
 .noti .n-x {
   flex: 0 0 auto; color: var(--muted); background: transparent; border: none;
   padding: 2px 5px; margin: 0; font-size: .95rem; border-radius: 6px; cursor: pointer;
@@ -3800,7 +3799,7 @@ body:not(.trang-hs) .tai-khoan > summary { width: 40px; height: 40px; font-size:
    mức nhớ, nhãn trục biểu đồ SVG — đó là dấu hiệu/hình, không phải chữ để đọc.
    ===================================================================== */
 body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-em-tick, .bac-chip,
-  .stat-line, .set-sum .s-stat, .word-head-row, .ctx-menu .ctx-head, .bulk-bar .btn-sm, .noti .n-go,
+  .stat-line, .set-sum .s-stat, .word-head-row, .ctx-menu .ctx-head, .bulk-bar .btn-sm,
   .td-mot .bac-chip, .tile .t-sub, .kpi .k-lab, .ch-legend, .cfg-help, .cham-muc, .cls-chip .muted,
   .stu-meta, .stu-han .badge, .stu-flag .badge, .ke-dem, .bl-phu, .bl-chan, .vx-nhan, .vx-chip,
   .set-mota, .gt-tu .muted, .gt-bo-ten, .gt-dong .badge, .gt-tab .badge, .gt-dau, .cc-so, .sx-stt,
@@ -3840,3 +3839,21 @@ body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .
   #in-bao-cao .in-nx { margin: 0; }
   #in-bao-cao .in-chan { margin-top: 12mm; font-size: 9pt; color: #333; }
 }
+
+/* =====================================================================
+   CHUÔNG THÔNG BÁO GỌN (22/11/2026) — Giấy & Mực + luật làm gọn
+   ---------------------------------------------------------------------
+   Mỗi dòng: MỘT câu + MỘT hành động. Đoạn giải thích phụ (.muted) trong câu ẩn khỏi chuông
+   — chi tiết nằm ở màn đích / hộp "Xem" của việc (notiGo), nhồi vào chuông là thành
+   bức tường chữ. Nhóm theo mức bằng CHỮ, không bằng màu nền/viền dày.
+   ===================================================================== */
+.noti-nhom { display: flex; align-items: baseline; gap: 8px; margin: 14px 4px 2px; font-size: .82rem; color: var(--muted); }
+.noti-nhom:first-child { margin-top: 4px; }
+.noti-nhom b { font-weight: 650; color: var(--text); letter-spacing: .02em; }
+.noti-nhom.lv2 b { color: var(--red); }
+.bell-panel .noti .n-txt .muted { display: none; }
+.bell-panel .noti .n-x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }
+.bell-panel .noti .n-acts { flex: 1 0 100%; margin-top: 2px; }
+.bp-empty .ic { display: block; margin: 0 auto 8px; width: 22px; height: 22px; color: var(--muted); }
+.bp-empty b { display: block; color: var(--text); font-weight: 600; }
+.bp-empty span { display: block; margin-top: 4px; font-size: .82rem; }
