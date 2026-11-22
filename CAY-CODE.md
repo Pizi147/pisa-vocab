@@ -96,6 +96,10 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 
 **Khung (bố cục Pop sticker 11/2026 · hình thức Giấy & Mực 22/11/2026):** `<body class="trang-hs">`; `.topbar nav` (3 tab) dính ĐÁY màn hình khi < 768px, nằm trên khi rộng hơn; menu tài khoản `<details id="tai-khoan">` chứa `#whoami` · Đổi mật khẩu · `#theme-btn` · Đăng xuất.
 
+**22/11 — trang em gọn + chuyển động:** dạng GÕ dùng `#answer-zone.vung-go` (không dính đáy); `_openModePickerThat`
+dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); nút kết thúc có `.nut-chu/.nut-phu`
+(`nextSetBtn`, `renderDone`, retryBtn); chuyển động ở khối cuối `style.css` (`tick-hien`, `man-vao`, `fc-flip-in` chỉ opacity). Xem BAT-DAU-TAI-DAY §6a-trang-em-gon.
+
 | Màn | Em thấy gì | Khối |
 |---|---|---|
 | Trang chủ | lời chào + chip chuỗi, khối "Hôm nay" (số từ + một câu + nút chính), lối vào Ôn tập, các bộ được giao | `view-home` |

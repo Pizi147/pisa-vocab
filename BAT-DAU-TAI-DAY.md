@@ -3027,6 +3027,22 @@ Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` can
 - Tối đa 2 nhãn màu mỗi dòng; số liệu khác viết chữ mờ nối bằng " · ".
 
 ---
+### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
+
+Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).
+- **Màn GÕ từ:** `#answer-zone` có thêm class `vung-go` → trên điện thoại **không dính đáy**, nằm ngay
+  dưới thẻ đề. Vì sao đổi luật cũ: gõ thì bàn phím ảo mở lên đè đúng chỗ dính đáy, và ô cách đề nửa màn.
+  Ô ở trên cao thì bàn phím không che. **Trắc nghiệm KHÔNG đổi** (vẫn dính đáy cho ngón cái, không có bàn phím).
+- **Chọn dạng bài:** chỉ MỘT thẻ nổi (`.mode-card.noi`, viền nhấn + nút "Làm dạng này"/"Làm tiếp") = dạng đang dở,
+  không thì dạng đầu còn lượt trong 4 dạng "tự viết ra từ". Mọi dạng còn lại là dòng gọn `.mode-dong`
+  (tên · mô tả MỘT dòng · trạng thái lượt). Màn Flashcard chưa đổi.
+- **Màn kết thúc:** nút ngắn + dòng phụ trong nút (`.nut-chu` / `.nut-phu`): "Làm lượt mới", "Làm lượt tiếp",
+  "Làm lại N từ sai", "Học bộ tiếp theo".
+- **Chuyển động (PG từng chóng mặt — đừng thêm):** ✓ đúng scale .8→1 + mờ-hiện 160ms; màn mới mờ-hiện 120ms;
+  thanh tiến độ `width` 240ms; flashcard lật = mờ-hiện 180ms, KHÔNG xoay 3D. Ease-out, chạy một lần.
+  `prefers-reduced-motion: reduce` tắt hẳn các hiệu ứng này. Khối CSS cuối `style.css`
+  ("TRANG EM GỌN + CHUYỂN ĐỘNG"); phép thử `// TRANG EM GỌN + CHUYỂN ĐỘNG` trong `kiem-thu-mobile.js`.
+
 ## 9. Việc còn có thể làm tiếp
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
