@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
   <!-- Chống chớp tối: <head> chạy trước khi vẽ nên đặt html.light NGAY (cùng luật với
        chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
        đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
@@ -15,11 +15,11 @@
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <!-- Font: Baloo 2 (tiêu đề) + Lexend (chữ thường, 400..800 vì có chỗ dùng 800). preconnect
+  <!-- Font: MỘT font Lexend 400..700 (Giấy & Mực 22/11/2026 bỏ Baloo 2 và độ đậm 800). preconnect
        trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700..800&family=Lexend:wght@400..800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -3871,15 +3871,18 @@
       //
       // ⚠️ Chỉ mời sang mục CÒN VIỆC THẬT. Hỏi đúng xongBatBuoc — cùng một luật mà
       // trang chủ và Trung tâm ôn tập đang hỏi, không dựng luật riêng ở đây.
+      // Khối chúc mừng có nút riêng → nút đó là nút chính của màn (Giấy & Mực: mỗi màn MỘT nút đậm).
+      const khoiCoNut = /<button/.test(khoiXong) ? 1 : 0;
+      const nutLamLai = khoiCoNut ? retryBtn.replace('class="btn-sun"', 'class="btn-ghost dam"') : retryBtn;
       const nutMucKhac = ["od2", "od1", "today"]
         .filter(k => k !== bucketKey && (bkSau[k] || []).length && !xongBatBuoc(k, bkSau, st))
-        .map(k => {
+        .map((k, i) => {
           const m = BUCKET_META[k];
           const n = (bkSau[k] || []).length;
-          // Chỉ MỘT nút chính (vàng) trên màn hình. Còn từ sai thì "làm lại" là việc
-          // gấp hơn, nên mục khác lùi xuống mức nhạt hơn — hai nút chính cạnh nhau là
-          // không nút nào nổi cả.
-          const cls = (wrongN && roundsLeft > 0) ? "btn-ghost dam" : "btn-sun";
+          // Chỉ MỘT nút chính trên màn hình. Còn từ sai thì "làm lại" là việc gấp hơn,
+          // nên mục khác lùi xuống mức nhạt hơn — hai nút chính cạnh nhau là không nút
+          // nào nổi cả. Còn HAI mục khác thì chỉ mục gấp hơn (đứng trước) là nút chính.
+          const cls = (wrongN && roundsLeft > 0) || khoiCoNut || i > 0 ? "btn-ghost dam" : "btn-sun";
           return `<button class="${cls}" onclick="moMucOn('${k}')">${icon(ICON_MUC_ON[k])} ${esc(m.title)} — ${n} từ ${icon("next")}</button>`;
         });
       // Nút quay về của CHÍNH nơi em đi vào được tô đậm hơn hai nút kia: đó là chỗ
@@ -3888,8 +3891,7 @@
         `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${icon(ico)} ${chu}</button>`;
       // Pop sticker đợt 2: thứ tự = chúc mừng (nếu xong hết) → số đúng/sai → từ chưa
       // đúng → tối đa 3 nút (tính cả nút trong khối chúc mừng) → "Đi đâu khác".
-      const nutFc = `<button class="${retryBtn || nutMucKhac.length ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>`;
-      const khoiCoNut = /<button/.test(khoiXong) ? 1 : 0;
+      const nutFc = `<button class="${retryBtn || nutMucKhac.length || khoiCoNut ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>`;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
           ${khoiXong}
@@ -3898,7 +3900,7 @@
           ${msg ? `<p class="muted">${msg}</p>` : ""}
           <p class="ds-sai hidden" id="ds-sai"></p>
           <p class="muted xong-ghi">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
-          ${nutXongHtml([retryBtn, ...nutMucKhac, nutFc], `<div class="nut-hang phu">
+          ${nutXongHtml([nutLamLai, ...nutMucKhac, nutFc], `<div class="nut-hang phu">
             ${nutVe("home", "home", "Trang chủ", "showHome()")}
             ${nutVe("hub", "flame", "Ôn tập", "showReviewHub()")}
             ${nutVe("list", "list", "Danh sách từ", `moDsOnTap('${bucketKey}')`)}

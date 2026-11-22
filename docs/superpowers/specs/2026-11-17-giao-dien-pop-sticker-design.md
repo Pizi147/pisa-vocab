@@ -1,5 +1,8 @@
 # Làm lại giao diện PISA Vocab — phong cách "Pop sticker"
 
+> **ĐÃ THAY bởi Giấy & Mực 22/11/2026** — xem `docs/superpowers/specs/2026-11-22-giao-dien-giay-muc-design.md`
+> và `DESIGN.md`. Giữ file này làm lịch sử; đừng làm theo phần hình thức ở dưới.
+
 Ngày: 17/11/2026 · Trạng thái: PG đã duyệt (cách 2, phong cách A, tối "Mực đêm" nền mận xám, mặc định theo điện thoại)
 
 ## 1. Vì sao làm

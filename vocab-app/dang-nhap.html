@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đăng nhập — PISA Vocab</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#2A2631" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
   <!-- Chống chớp tối: <head> chạy trước khi vẽ nên đặt html.light NGAY (cùng luật với
        chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
        đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
@@ -15,17 +15,17 @@
        và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
        tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <!-- Font: Baloo 2 (tiêu đề) + Lexend (chữ thường, 400..800 vì có chỗ dùng 800). preconnect
+  <!-- Font: MỘT font Lexend 400..700 (Giấy & Mực 22/11/2026 bỏ Baloo 2 và độ đậm 800). preconnect
        trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700..800&family=Lexend:wght@400..800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- Pop sticker 11/2026: khối logo (ô vuông vàng + chữ Baloo), thẻ form sticker,
-       ô nhập có NHÃN HIỂN THỊ gắn for (không chỉ placeholder), nút vàng cả chiều
+  <!-- Giấy & Mực 22/11/2026: dấu hiệu nhỏ màu nhấn nhạt + một thẻ form trên nền giấy,
+       ô nhập có NHÃN HIỂN THỊ gắn for (không chỉ placeholder), nút chính cả chiều
        ngang. Mọi id script bên dưới dùng giữ nguyên. Biểu tượng [data-ic] do
        common.js (veBieuTuongTinh) chèn. -->
   <div class="container narrow trang-dn">
