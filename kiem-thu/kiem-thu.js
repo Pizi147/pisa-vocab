@@ -18769,19 +18769,56 @@ HARD.unref && HARD.unref();
         const t = d.getElementById("ov-today").textContent;
         return /^(Chủ nhật|Thứ (hai|ba|tư|năm|sáu|bảy)) \d+\/\d+ · \d+\/\d+ em đã học hôm nay · \d+ em cần chú ý · \d+ việc cần làm$/.test(t.trim()) ? true : "dòng tóm tắt: " + t;
       });
-      check("bảng tin: Việc cần làm GẬP SẴN, tiêu đề có số việc + số gấp, giữ nguyên danh sách #action-center", () => {
-        const hop = d.getElementById("ov-viec");
-        if (hop.tagName !== "DETAILS") return "không phải <details>";
-        if (hop.open) return "đang mở sẵn — phải gập";
-        if (!hop.contains(d.getElementById("action-center"))) return "#action-center không nằm trong hộp gập";
-        const tom = d.getElementById("ac-sum").textContent;
-        const n = W.eval("_acTong");
-        if (!new RegExp(`^${n} việc`).test(tom)) return `tiêu đề "${tom}" không khớp ${n} việc`;
-        // số gấp = số dòng ngoài cùng mức Gấp đang vẽ trong danh sách
-        const gap = [...d.querySelectorAll("#action-center .cham-muc.lv2")].filter(m => !m.closest(".ac-list")).length;
-        if (gap && !new RegExp(`— ${gap} gấp: .+`).test(tom)) return `có ${gap} việc gấp mà tiêu đề: "${tom}"`;
-        if (!/\d+ việc cần làm/.test(d.getElementById("ov-today").textContent)) return "dòng tóm tắt thiếu số việc";
-        return d.getElementById("ov-today").textContent.includes(`${n} việc`) ? true : "dòng tóm tắt lệch số việc với tiêu đề";
+      // Viết lại 22/11 (PG lượt 2: "nổi trội hơn, không để mỗi một dòng chữ bấm mở"):
+      // không còn gập cả hộp — luôn hiện sẵn ≤ 3 việc nặng nhất, còn lại sau "Xem cả N việc".
+      check("bảng tin: Việc cần làm hiện sẵn ≤ 3 việc nặng nhất, còn lại sau nút 'Xem cả N việc'", () => {
+        const r = W.eval(`(function(){
+          const luu = _ac.sets;
+          try {
+            // thêm 4 bộ thiếu câu (mức Khi rảnh) → chắc chắn quá 3 việc
+            _ac = { ..._ac, sets: luu.concat([1,2,3,4].map(i => ({ setId: "x" + i, title: "Bộ thêm " + i, kind: "noq", n: 2, lv: 0 }))) };
+            _viecMoHet = false; renderActionCenter();
+            const el = document.getElementById("action-center");
+            const dong = [...el.children].filter(c => !c.matches(".viec-xem-het, .viec-them"));
+            const lv = dong.map(c => +((c.querySelector(".cham-muc")?.className.match(/lv(\\d)/) || [])[1]));
+            const nut = el.querySelector(".viec-xem-het button");
+            const out = { n: dong.length, tong: _acTong, lv, nut: nut && nut.textContent, aria: nut && nut.getAttribute("aria-expanded"), mo: el.classList.contains("mo-het"),
+                          tom: document.getElementById("ac-sum").textContent, hopTag: document.getElementById("ov-viec").tagName };
+            nut && nut.click();
+            out.sauBam = { mo: el.classList.contains("mo-het"), aria: el.querySelector(".viec-xem-het button").getAttribute("aria-expanded") };
+            renderActionCenter();   // vẽ lại (chuông về sau) KHÔNG tự gập lại
+            out.veLai = el.classList.contains("mo-het");
+            return out;
+          } finally { _ac = { ..._ac, sets: luu }; _viecMoHet = false; renderActionCenter(); }
+        })()`);
+        if (r.hopTag === "DETAILS") return "cả hộp vẫn là một dòng gập";
+        if (r.n !== r.tong) return `vẽ ${r.n} dòng, đếm ${r.tong} việc`;
+        for (let i = 1; i < r.lv.length; i++) if (r.lv[i] > r.lv[i - 1]) return "việc nặng không đứng đầu: " + r.lv.join(",");
+        if (r.nut !== `Xem cả ${r.tong} việc ▾Thu gọn ▴`) return "nút: " + r.nut;
+        if (r.aria !== "false" || r.mo) return "chưa bấm mà đã mở hết";
+        if (!r.sauBam.mo || r.sauBam.aria !== "true") return "bấm 'Xem cả' không mở / aria-expanded không đổi";
+        if (!r.veLai) return "vẽ lại danh sách thì tự gập lại";
+        if (!new RegExp(`^${r.tong} việc`).test(r.tom.trim())) return "chip số việc: " + r.tom;
+        // luật ẩn dòng thứ 4 trở đi phải có trong CSS (đo hiển thị thật ở kiem-thu-mobile.js)
+        return /#action-center:not\(\.mo-het\) > :nth-child\(n\+4\)/.test(fs.readFileSync(path.join(APP, "css", "style.css"), "utf8")) ? true : "thiếu luật ẩn dòng thứ 4+";
+      });
+      check("bảng tin: thẻ Việc cần làm có nền theo mức nặng nhất (Gấp → co-gap · Nên làm → co-nen · rỗng → rong)", () => {
+        const r = W.eval(`(function(){
+          const luu = { ac: _ac, notis: _notis, td: _tonDong.tongTu };
+          const lop = () => ["co-gap", "co-nen", "rong"].filter(c => document.getElementById("ov-viec").classList.contains(c)).join(",");
+          try {
+            const out = {};
+            _notis = []; _tonDong.tongTu = 0;
+            _ac = { students: [], sets: [{ setId: "a", title: "A", kind: "deadline", asgId: "z", target: "lớp X", late: 2, debtors: [{ s: { display_name: "Em" }, n: 1 }], lv: 2 }] }; renderActionCenter(); out.gap = lop();
+            _ac = { students: [], sets: [{ setId: "a", title: "A", kind: "outq", n: 2, lv: 1 }] }; renderActionCenter(); out.nen = lop();
+            _ac = { students: [], sets: [{ setId: "a", title: "A", kind: "noq", n: 2, lv: 0 }] }; renderActionCenter(); out.nhe = lop();
+            _ac = { students: [], sets: [] }; renderActionCenter(); out.rong = lop();
+            out.ic = !!document.querySelector("#ov-viec .ov-viec-ic svg");
+            return out;
+          } finally { _ac = luu.ac; _notis = luu.notis; _tonDong.tongTu = luu.td; renderActionCenter(); }
+        })()`);
+        if (r.gap !== "co-gap" || r.nen !== "co-nen" || r.nhe !== "" || r.rong !== "rong") return JSON.stringify(r);
+        return r.ic ? true : "thiếu biểu tượng ở đầu thẻ";
       });
       check("bảng tin: không có việc → một dòng 'Không có việc nào cần làm', không gập", () => {
         const r = W.eval(`(function(){
@@ -18798,9 +18835,9 @@ HARD.unref && HARD.unref();
         if (r.chu !== "Không có việc nào cần làm") return "chữ: " + r.chu;
         return /0 việc cần làm/.test(r.tom) ? true : "dòng tóm tắt: " + r.tom;
       });
-      check("bảng tin: acFocus (từ chuông) mở hộp Việc cần làm trước khi cuộn tới", () => {
+      check("bảng tin: acFocus (từ chuông) mở hết danh sách việc trước khi cuộn tới", () => {
         const src = W.eval("acFocus.toString()");
-        return /ov-viec[\s\S]*open = true[\s\S]*#action-center/.test(src) ? true : "acFocus không mở #ov-viec";
+        return /bamXemHetViec\(true\)[\s\S]*#action-center/.test(src) ? true : "acFocus không mở hết danh sách";
       });
 
       await check("bảng tin: thẻ lớp đúng số, lớp có em cần chú ý lên trước, bấm mở đúng lớp", async () => {
