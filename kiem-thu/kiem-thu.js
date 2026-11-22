@@ -5559,12 +5559,15 @@ HARD.unref && HARD.unref();
   await wait(500);
   check("học sinh: mở màn chọn dạng bài", () => S.errs.length ? S.errs[0] && false : true);
   check("học sinh: có 2 nhóm dạng bài", () => sd.querySelectorAll("#mode-buttons .mode-sec").length === 2);
-  check("học sinh: nhóm ĐẦU đúng 4 dạng 'nên làm trước', đúng thứ tự", () => {
-    // PG chốt 08/2026: nhóm trên là các dạng bắt em TỰ VIẾT RA MẶT CHỮ.
+  // TRANG EM GỌN + CHUYỂN ĐỘNG — 22/11: nhóm đầu chỉ còn MỘT thẻ nổi (dạng đầu còn lượt trong 4 dạng
+  // "tự viết ra từ"); ba dạng kia + 5 dạng luyện thêm thành 8 dòng gọn ở nhóm dưới.
+  check("học sinh: nhóm đầu có ĐÚNG MỘT thẻ nổi, là dạng 'nên làm trước' đầu tiên, có nút chính", () => {
     const first = sd.querySelector("#mode-buttons .mode-sec");
-    const names = [...first.querySelectorAll(".m-name")].map(e => e.textContent.trim());
-    const can = ["Điền từ vào câu", "Điền từ — tự gõ", "Gõ từ theo nghĩa", "Nghe rồi viết"];
-    return JSON.stringify(names) === JSON.stringify(can) ? true : names.join(" / ");
+    const noi = first.querySelectorAll(".mode-card.noi");
+    if (noi.length !== 1 || first.querySelectorAll(".mode-card").length !== 1) return "số thẻ nổi: " + noi.length;
+    const ten = noi[0].querySelector(".m-name").textContent.trim();
+    if (ten !== "Điền từ vào câu") return ten;
+    return noi[0].querySelector("button.btn-sun.m-nut") ? true : "thẻ nổi không có nút chính";
   });
   check("học sinh: hai dạng ĐỒNG NGHĨA phải nằm sát nhau ở nhóm dưới", () => {
     const secs = sd.querySelectorAll("#mode-buttons .mode-sec");
@@ -5583,14 +5586,13 @@ HARD.unref && HARD.unref();
   });
   check("học sinh: mỗi dạng có mô tả ngắn", () =>
     [...sd.querySelectorAll("#mode-buttons .m-desc")].every(e => e.textContent.trim().length > 5));
-  check("học sinh: nhóm 'nên làm trước' đủ 4 thẻ", () => {
-    const g = sd.querySelectorAll("#mode-buttons .mode-grid")[0];
-    return g.children.length === 4 ? true : `${g.className} · ${g.children.length} thẻ`;
+  check("học sinh: 'các dạng khác' = 8 dòng gọn (3 dạng tự viết còn lại + 5 dạng luyện thêm), không thẻ cao", () => {
+    const g = sd.querySelector("#mode-buttons .mode-ds");
+    return g && g.children.length === 8 && [...g.children].every(e => e.classList.contains("mode-dong") && !e.classList.contains("noi"))
+      ? true : `${g && g.children.length} dòng`;
   });
-  check("học sinh: nhóm 'các dạng khác' xếp 3 cột (3 trên, 2 dưới)", () => {
-    const g = sd.querySelectorAll("#mode-buttons .mode-grid")[1];
-    return g.classList.contains("g3") && g.children.length === 5 ? true : `${g.className} · ${g.children.length} thẻ`;
-  });
+  check("học sinh: chọn dạng — toàn màn chỉ MỘT nút nền nhấn (btn-sun)", () =>
+    sd.querySelectorAll("#mode-buttons .btn-sun").length === 1 ? true : sd.querySelectorAll("#mode-buttons .btn-sun").length);
   // flashcard picker
   S.errs.length = 0;
   await S.win.eval(`openFlashcardPicker()`);

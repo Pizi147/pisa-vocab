@@ -736,7 +736,7 @@ tbody tr:last-child td { border-bottom: none; }
 .progress-line div {
   background: linear-gradient(90deg, var(--accent), var(--accent2)); background: linear-gradient(90deg in oklch, var(--accent), var(--accent2));
   height: 100%; border-radius: var(--r-full);
-  transition: width .45s var(--ease);
+  transition: width .24s ease-out;   /* ≤250ms: tiến độ chạy mượt mà không chậm */
 }
 
 /* ============ PANEL RÀ SOÁT TRÙNG LẶP (Quản trị) ============
@@ -1123,12 +1123,9 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
   :is(#set-words, #review-list-body) .w-head .term { font-size: 1.2rem; }
 }
 
-/* animation lật flashcard */
-@keyframes fc-flip-in {
-  from { transform: rotateY(90deg); opacity: .3; }
-  to   { transform: rotateY(0deg);  opacity: 1; }
-}
-.flashcard.flip-anim { animation: fc-flip-in .28s ease-out; }
+/* animation lật flashcard: chỉ mờ-hiện (crossfade) — KHÔNG xoay 3D (PG từng chóng mặt, 22/11) */
+@keyframes fc-flip-in { from { opacity: 0; } to { opacity: 1; } }
+.flashcard.flip-anim { animation: fc-flip-in .18s ease-out; }
 
 /* thống kê nhỏ trên trang chủ */
 
@@ -1780,11 +1777,11 @@ details.card > summary:hover { color: var(--accent); }
 .mode-sec-title b { font-family: var(--font-tieu-de); font-size: 1.2rem; display: inline-flex; align-items: center; gap: 6px; }
 .mode-sec-title .muted { font-size: .85rem; }
 
-.mode-grid, .mode-grid.g2, .mode-grid.g3 {
+.mode-grid, .mode-grid.g2 {
   display: grid; grid-template-columns: 1fr; gap: var(--s-3); margin: 0;
 }
 @media (min-width: 768px) {
-  .mode-grid, .mode-grid.g2, .mode-grid.g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+  .mode-grid, .mode-grid.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
 }
 .mode-card {
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas:
@@ -3656,3 +3653,68 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 body:not(.trang-hs) .kpi-row { gap: 0; }
 body:not(.trang-hs) .kpi { background: none; border: 0; border-radius: 0; padding: 2px var(--s-4); box-shadow: inset 1px 0 0 var(--border); }
 body:not(.trang-hs) .kpi:first-child { box-shadow: none; padding-left: 0; }
+
+/* ============ TRANG EM GỌN + CHUYỂN ĐỘNG — 22/11/2026 ============ */
+
+/* --- Chọn dạng bài: MỘT thẻ nổi "nên làm trước" + các dạng còn lại là dòng gọn ---
+   Vì sao: 9 thẻ cao ngang nhau thì em không biết bắt đầu từ đâu. Chỉ thẻ nổi có viền nhấn
+   + nút chính; dòng gọn không bóng, không nút nền màu (luật: một nút nền nhấn mỗi màn). */
+.mode-card.noi {
+  grid-template-areas: "ico name" "ico desc" "ico status" "nut nut" "cancel cancel";
+  border: 1px solid var(--accent); background: var(--card2);
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+.mode-card.noi .m-nut { grid-area: nut; width: 100%; margin: var(--s-3) 0 0; min-height: 48px; }
+.mode-card.noi .m-cancel { justify-self: start; }
+.mode-ds { display: grid; gap: var(--s-2); margin: 0; }
+.mode-dong {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "ico name status" "ico desc status" "ico cancel cancel";
+  align-items: center; justify-items: start; gap: 0 var(--s-3);
+  margin: 0; padding: var(--s-3); width: 100%; min-height: 56px; text-align: left;
+  background: var(--card); color: var(--text); border: var(--vien); border-radius: var(--r-md); box-shadow: none;
+}
+.mode-dong:hover { filter: none; background: var(--card); border-color: var(--edge); }
+.mode-dong .m-ico { grid-area: ico; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--bg2); color: var(--text); }
+.mode-dong .m-ico .ic { width: 20px; height: 20px; }
+.mode-dong .m-name { grid-area: name; font-weight: 650; font-size: 1rem; line-height: 1.25; }
+.mode-dong .m-desc { grid-area: desc; font-size: .85rem; font-weight: 400; color: var(--muted); line-height: 1.4;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* MỘT dòng mô tả */
+.mode-dong .m-status { grid-area: status; justify-self: end; margin: 0; }
+.mode-dong .m-status .badge { margin: 0; white-space: nowrap; font-size: .75rem; padding: 2px 8px; }
+.mode-dong .m-cancel { grid-area: cancel; color: var(--red); font-size: .85rem; margin-top: 4px; }
+.mode-dong.locked, .mode-dong.locked:hover { background: var(--bg2); color: var(--muted); border-color: transparent; }
+.mode-dong.locked .m-name { color: var(--muted); }
+.mode-dong.locked .m-ico { background: var(--bg); color: var(--muted); }
+
+/* --- Màn kết thúc: chữ nút ngắn, giải thích dài thành dòng phụ ngay trong nút --- */
+.nut-chu, .nut-phu { display: block; }
+.nut-phu { margin-top: 2px; font-size: .8rem; font-weight: 400; line-height: 1.3; }
+.nut-hang > button:has(.nut-phu) { flex-direction: column; justify-content: center; text-align: center; padding-top: var(--s-2); padding-bottom: var(--s-2); }
+
+/* --- Màn gõ: ô trả lời nằm NGAY DƯỚI thẻ đề (điện thoại) ---
+   Luật cũ (Pop sticker) dính #answer-zone xuống đáy để ngón cái bấm trắc nghiệm liền và bàn
+   phím không che. Với dạng GÕ thì ngược lại: ô nhập cách đề nửa màn, mắt phải nhảy xa, mà bàn
+   phím ảo mở lên lại ĐÈ đúng chỗ dính đáy. Để ô nhập ở dòng chảy thường, ngay dưới đề (đầu
+   trang): bàn phím mở không che được vì ô nằm trên cao; trình duyệt tự cuộn tới ô khi focus.
+   Trắc nghiệm KHÔNG đổi — nó không có bàn phím, dính đáy vẫn tốt cho ngón cái. */
+@media (max-width: 767px) {
+  #answer-zone.vung-go {
+    position: static; margin-top: var(--s-3); padding: 0; max-height: none; overflow: visible;
+    background: transparent; box-shadow: none; clip-path: none;
+  }
+}
+
+/* --- Chuyển động tối thiểu (PG từng chóng mặt) ---
+   Chỉ 4 chuyện, đều ≤180ms, ease-out, chạy MỘT lần, không nảy/rung/lặp:
+   ✓ đúng hiện · màn mới mờ-hiện · thanh tiến độ (ở trên) · flashcard crossfade (ở trên). */
+@keyframes tick-hien { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+.phan-hoi.dung .ph-tieu-de .ic, .choice.correct .keycap .ic { animation: tick-hien .16s ease-out both; }
+@keyframes man-vao { from { opacity: 0; } to { opacity: 1; } }
+body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both; }
+/* Máy xin giảm chuyển động → TẮT hẳn các hiệu ứng mới (luật chung ở trên chỉ rút ngắn còn .01ms) */
+@media (prefers-reduced-motion: reduce) {
+  .phan-hoi.dung .ph-tieu-de .ic, .choice.correct .keycap .ic,
+  body.trang-hs [id^="view-"]:not(.hidden), .flashcard.flip-anim { animation: none; }
+  .progress-line div { transition: none; }
+}
