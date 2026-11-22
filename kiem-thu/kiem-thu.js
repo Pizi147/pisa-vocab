@@ -943,9 +943,11 @@ HARD.unref && HARD.unref();
     // 4 nút mini "Lớp & HS / Bộ từ / Kho câu / Cài đặt" trùng y hệt thanh menu
     return /class="navmini"/.test(src) ? "vẫn còn hàng nút trùng lặp" : true;
   });
-  check("admin: Tổng quan có hàng chip đi nhanh tới tiến độ lớp", () => {
-    const q = ad.querySelector("#ov-nav .ov-quick");
-    return q && !/NaN|undefined/.test(q.textContent) ? true : "thiếu hàng chip lớp";
+  // Viết lại 22/11/2026: hàng chip lớp phẳng (#ov-nav) đã thay bằng thẻ từng lớp (#ov-lop).
+  check("admin: Tổng quan có thẻ từng lớp đi tới tiến độ lớp", () => {
+    const the = ad.querySelectorAll("#ov-lop a.ov-the[data-lop]");
+    if (!the.length) return "thiếu thẻ lớp";
+    return /NaN|undefined/.test(ad.getElementById("ov-lop").textContent) ? "thẻ lớp có NaN/undefined" : true;
   });
   check("admin: tab Lớp & HS chọn lớp bằng chip, chỉ hiện 1 lớp", () => {
     const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
@@ -14316,16 +14318,19 @@ HARD.unref && HARD.unref();
       return "trang quản trị chưa bọc cụm nút bên phải vào .tb-phai";
     return true;
   });
-  check("menu gộp còn 4 tab, Cài đặt thành nút icon", () => {
+  // Viết lại 22/11/2026: Cài đặt / đổi nền / đăng xuất vào MENU TÀI KHOẢN — thanh trên
+  // chỉ còn tìm · chuông · tài khoản. Điều cần canh vẫn là: Cài đặt ở NGOÀI nav, tới được.
+  check("menu gộp còn 4 tab, Cài đặt nằm trong menu tài khoản", () => {
     const d = A.win.document;
     const tabChinh = [...d.querySelectorAll(".topbar nav > a, .topbar nav > .nav-group")];
     if (tabChinh.length !== 4) return `có ${tabChinh.length} mục cấp 1, đáng lẽ 4`;
     if (!d.querySelector(".nav-group .nav-sub")) return "thiếu menu con cho nhóm Nội dung";
     // Nút Cài đặt nay nằm trong bọc .tb-phai (cụm nút bên phải xuống dòng cùng
     // nhau — xem .topbar trong style.css). Điều cần canh vẫn là: nó ở NGOÀI nav.
-    const setBtn = d.querySelector('.topbar > [data-tab="settings"], .topbar > .tb-phai > [data-tab="settings"]');
-    if (!setBtn) return "Cài đặt chưa thành nút riêng ngoài nav";
-    return /btn-icon/.test(setBtn.className) ? true : "nút Cài đặt không phải dạng icon";
+    const setBtn = d.querySelector('.topbar .tai-khoan [data-tab="settings"]');
+    if (!setBtn) return "Cài đặt chưa nằm trong menu tài khoản";
+    if (setBtn.closest("nav")) return "Cài đặt lọt vào nav";
+    return /Cài đặt/.test(setBtn.textContent) ? true : "mục Cài đặt trong menu không có chữ";
   });
   check("tab cha 'Nội dung' sáng cho CẢ Bộ từ lẫn Kho câu hỏi", () => {
     const d = A.win.document;
@@ -15795,18 +15800,21 @@ HARD.unref && HARD.unref();
     if (w.eval(`tbMoiEm(5, 0)`) !== 0) return "chia cho 0 em phải ra 0";
     return true;
   });
-  check("Tổng quan: ô 'Từ đến hạn ôn' hiện TRUNG BÌNH mỗi em, không phải tổng", () => {
-    const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Từ đến hạn ôn/.test(t.textContent));
-    if (!o) return "không thấy ô Từ đến hạn ôn";
+  // Viết lại 22/11/2026 (bảng tin): ô "Từ đến hạn ôn" → "Từ quá hạn" (tổng to, TRUNG BÌNH
+  // mỗi em ở dòng phụ — spec); ô "Câu làm hôm nay" đã bỏ (spec chỉ giữ 3 ô).
+  check("Tổng quan: ô 'Từ quá hạn' ghi tổng, dòng phụ nói TRUNG BÌNH mỗi em", () => {
+    const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Từ quá hạn/.test(t.textContent));
+    if (!o) return "không thấy ô Từ quá hạn";
     const phu = o.querySelector(".t-sub").textContent;
-    if (!/trung bình mỗi em|không ai bị dồn/.test(phu)) return "dòng phụ không nói rõ là trung bình: " + phu;
-    return true;
+    if (!/trung bình (<1|\d+) từ\/em|không ai bị dồn/.test(phu)) return "dòng phụ không nói rõ là trung bình: " + phu;
+    return /^\d+$/.test(o.querySelector(".t-val").textContent.trim()) ? true : "số to không phải tổng";
   });
-  check("Tổng quan: ô 'Câu làm hôm nay' cũng là trung bình mỗi em", () => {
-    const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Câu làm hôm nay/.test(t.textContent));
-    if (!o) return "không thấy ô Câu làm hôm nay";
+  check("Tổng quan: ô 'Em đã học hôm nay' số to là %, dòng phụ x/y em · hôm qua", () => {
+    const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Em đã học hôm nay/.test(t.textContent));
+    if (!o) return "không thấy ô Em đã học hôm nay";
+    if (!/^\d+%$/.test(o.querySelector(".t-val").textContent.trim())) return "số to: " + o.querySelector(".t-val").textContent;
     const phu = o.querySelector(".t-sub").textContent;
-    return /trung bình mỗi em|chưa có lượt nào/.test(phu) ? true : "dòng phụ: " + phu;
+    return /^\d+\/\d+ em · hôm qua \d+%$/.test(phu.trim()) ? true : "dòng phụ: " + phu;
   });
   await check("CÓ HỌC nói giống nhau ở BỐN màn hình: trang em · Tổng quan · biểu đồ · báo cáo tuần", async () => {
     // ⚠️ LỖI PG BÁO 02/09/2026: "Có học / Im ắng phải giống nhau ở mọi màn hình".
@@ -15850,9 +15858,10 @@ HARD.unref && HARD.unref();
       await A.win.eval("loadOverview()"); await wait(500);
 
       // --- 1) Ô "Đã học hôm nay" ở Tổng quan ---
-      const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Đã học hôm nay/.test(t.textContent));
-      if (!o) return "không thấy ô Đã học hôm nay";
-      const tuSo = +(o.querySelector(".t-val").textContent.split("/")[0]);
+      // (22/11: số to nay là %, "x/y em" nằm ở dòng phụ)
+      const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Em đã học hôm nay/.test(t.textContent));
+      if (!o) return "không thấy ô Em đã học hôm nay";
+      const tuSo = +((o.querySelector(".t-sub").textContent.match(/(\d+)\/\d+ em/) || [])[1]);
 
       // --- 2) Biểu đồ Tổng quan: ô "Em có học" ---
       const kpi = [...ad.querySelectorAll("#ov-chart .kpi")].find(k => /Em có học/.test(k.textContent));
@@ -15910,14 +15919,15 @@ HARD.unref && HARD.unref();
           is_first_of_day: k === 0, answered_at: iso(0) });
       A.win.eval("bustQueryCache()");
       await A.win.eval("loadOverview()"); await wait(400);
-      const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Đã học hôm nay/.test(t.textContent));
-      if (!o) return "không thấy ô Đã học hôm nay";
-      const so = o.querySelector(".t-val").textContent.trim();
+      // (22/11: "x/y em" ở dòng phụ; chi tiết "mới vào làm vài câu" + mốc ở data-tip)
+      const o = [...ad.querySelectorAll("#ov-pulse .tile")].find(t => /Em đã học hôm nay/.test(t.textContent));
+      if (!o) return "không thấy ô Em đã học hôm nay";
+      const so = (o.querySelector(".t-sub").textContent.match(/\d+\/\d+/) || [""])[0];
       if (so !== "1/2") return `đếm ra ${so} — luật cũ (từ 1 câu trở lên) cho ra 2/2`;
-      const phu = o.querySelector(".t-sub").textContent;
+      const phu = o.dataset.tip || "";
       // Em làm 3 câu KHÔNG bị xoá sổ, chỉ gọi đúng tên ở dòng phụ.
       if (!/mới vào làm vài câu/.test(phu)) return "không nhắc tới em mới làm vài câu: " + phu;
-      if (!new RegExp("từ 10 câu trở lên").test(phu)) return "dòng phụ không nói rõ mốc: " + phu;
+      if (!/Từ 10 câu trở lên/.test(phu)) return "gợi ý không nói rõ mốc: " + phu;
       return true;
     } finally {
       DB.question_attempts.length = truocA;
@@ -18101,8 +18111,10 @@ HARD.unref && HARD.unref();
       if (emo) return "còn emoji: " + emo.textContent.trim();
       return chip.every(c => c.querySelector("svg")) ? true : "chip thiếu biểu tượng SVG";
     });
-    check("giấy & mực b3: ô số Tổng quan + Tiến độ trung tính (không tô màu tốt/xấu)", () => {
-      const to = [...D().querySelectorAll("#ov-pulse .tile, #pg-alltiles .tile")].filter(t => /\b(green|orange|red|accent)\b/.test(t.className));
+    // Viết lại 22/11/2026: Tổng quan nay CHỈ tô ô đáng lo (đỏ/cam) — xem khối
+    // "TỔNG QUAN BẢNG TIN" — nên ở đây chỉ còn canh hàng số của Tiến độ.
+    check("giấy & mực b3: ô số Tiến độ trung tính (không tô màu tốt/xấu)", () => {
+      const to = [...D().querySelectorAll("#pg-alltiles .tile")].filter(t => /\b(green|orange|red|accent)\b/.test(t.className));
       return to.length ? `${to.length} ô còn tô màu` : true;
     });
     check("giấy & mực b3: dòng lớp ở Tiến độ tối đa 2 nhãn màu", () => {
@@ -18720,13 +18732,165 @@ HARD.unref && HARD.unref();
         return A.win.document.getElementById("pn-hai") ? true : "panel 'Hai' biến mất — hẹn giờ dọn của lần đóng trước xoá nhầm";
       } finally { A.win.eval(`dongPanel()`); await wait(200); }
     });
-    await check("rà soát 2 K3: chip lớp ở Tổng quan ('Lớp 8A1 · N đến hạn') tới được bằng bàn phím", async () => {
+    // Viết lại 22/11/2026: chip lớp đã thành thẻ lớp — thẻ là <a href> thật nên Tab/Enter đi được.
+    await check("rà soát 2 K3: thẻ lớp ở Tổng quan tới được bằng bàn phím", async () => {
       await A.win.eval(`loadOverview()`); await wait(80);
-      const chip = [...A.win.document.querySelectorAll("#ov-nav span.badge[onclick]")];
-      if (!chip.length) return "không thấy chip lớp nào ở Tổng quan";
-      const hong = chip.filter(c => c.getAttribute("role") !== "button" || c.tabIndex < 0);
-      return hong.length ? `${hong.length} chip không có role=button + tabindex` : true;
+      const the = [...A.win.document.querySelectorAll("#ov-lop .ov-the")];
+      if (!the.length) return "không thấy thẻ lớp nào ở Tổng quan";
+      const hong = the.filter(c => c.tagName !== "A" || !c.getAttribute("href"));
+      return hong.length ? `${hong.length} thẻ không phải liên kết có href` : true;
     });
+
+    // =====================================================================
+    // TỔNG QUAN BẢNG TIN — 22/11
+    // =====================================================================
+    // PG chốt thứ tự: dòng tóm tắt → 3 ô số → Việc cần làm (GẬP SẴN) → thẻ từng
+    // lớp → Lịch sử học (gập). Chỉ ô đáng lo có màu. Chữ quản trị to (đo thật ở
+    // kiem-thu-mobile.js). Thanh trên: tìm · chuông · tài khoản.
+    {
+      const W = A.win, d = W.document;
+      W.eval("bustQueryCache(); pgStat._loaded = false;");
+      await W.eval(`showTab("overview")`);
+      await W.eval("Promise.all([loadOverview(), loadNotifications()])"); await wait(300);
+
+      check("bảng tin: thứ tự khối đúng như PG chốt", () => {
+        const ids = ["ov-today", "ov-pulse", "ov-viec", "ov-lop", "ov-lichsu"];
+        const el = ids.map(id => d.getElementById(id));
+        const thieu = ids.filter((id, i) => !el[i]); if (thieu.length) return "thiếu " + thieu.join(", ");
+        if (el.some(e => !e.closest("#tab-overview"))) return "có khối nằm ngoài tab Tổng quan";
+        for (let i = 1; i < el.length; i++)
+          if (!(el[i - 1].compareDocumentPosition(el[i]) & W.Node.DOCUMENT_POSITION_FOLLOWING))
+            return `${ids[i - 1]} không đứng trước ${ids[i]}`;
+        // khối trùng ý đã bỏ: "Nhịp hôm nay" 4 ô + hàng chip lớp phẳng
+        if (d.getElementById("ov-nav") || /Nhịp hôm nay/.test(d.getElementById("tab-overview").textContent)) return "còn khối cũ trùng ý";
+        return d.querySelectorAll("#ov-pulse > .tile").length === 3 ? true : "không đúng 3 ô số";
+      });
+      check("bảng tin: dòng tóm tắt có ngày + đã học + cần chú ý + số việc", () => {
+        const t = d.getElementById("ov-today").textContent;
+        return /^(Chủ nhật|Thứ (hai|ba|tư|năm|sáu|bảy)) \d+\/\d+ · \d+\/\d+ em đã học hôm nay · \d+ em cần chú ý · \d+ việc cần làm$/.test(t.trim()) ? true : "dòng tóm tắt: " + t;
+      });
+      check("bảng tin: Việc cần làm GẬP SẴN, tiêu đề có số việc + số gấp, giữ nguyên danh sách #action-center", () => {
+        const hop = d.getElementById("ov-viec");
+        if (hop.tagName !== "DETAILS") return "không phải <details>";
+        if (hop.open) return "đang mở sẵn — phải gập";
+        if (!hop.contains(d.getElementById("action-center"))) return "#action-center không nằm trong hộp gập";
+        const tom = d.getElementById("ac-sum").textContent;
+        const n = W.eval("_acTong");
+        if (!new RegExp(`^${n} việc`).test(tom)) return `tiêu đề "${tom}" không khớp ${n} việc`;
+        // số gấp = số dòng ngoài cùng mức Gấp đang vẽ trong danh sách
+        const gap = [...d.querySelectorAll("#action-center .cham-muc.lv2")].filter(m => !m.closest(".ac-list")).length;
+        if (gap && !new RegExp(`— ${gap} gấp: .+`).test(tom)) return `có ${gap} việc gấp mà tiêu đề: "${tom}"`;
+        if (!/\d+ việc cần làm/.test(d.getElementById("ov-today").textContent)) return "dòng tóm tắt thiếu số việc";
+        return d.getElementById("ov-today").textContent.includes(`${n} việc`) ? true : "dòng tóm tắt lệch số việc với tiêu đề";
+      });
+      check("bảng tin: không có việc → một dòng 'Không có việc nào cần làm', không gập", () => {
+        const r = W.eval(`(function(){
+          const luu = { ac: _ac, notis: _notis, td: _tonDong.tongTu };
+          try {
+            _ac = { students: [], sets: [] }; _notis = []; _tonDong.tongTu = 0; renderActionCenter();
+            const hop = document.getElementById("ov-viec");
+            return { rong: hop.classList.contains("rong"), open: hop.open,
+                     chu: document.getElementById("ac-sum").textContent.trim(),
+                     tom: document.getElementById("ov-today").textContent };
+          } finally { _ac = luu.ac; _notis = luu.notis; _tonDong.tongTu = luu.td; renderActionCenter(); }
+        })()`);
+        if (!r.rong || r.open) return "hộp vẫn gập/mở được khi không có việc";
+        if (r.chu !== "Không có việc nào cần làm") return "chữ: " + r.chu;
+        return /0 việc cần làm/.test(r.tom) ? true : "dòng tóm tắt: " + r.tom;
+      });
+      check("bảng tin: acFocus (từ chuông) mở hộp Việc cần làm trước khi cuộn tới", () => {
+        const src = W.eval("acFocus.toString()");
+        return /ov-viec[\s\S]*open = true[\s\S]*#action-center/.test(src) ? true : "acFocus không mở #ov-viec";
+      });
+
+      await check("bảng tin: thẻ lớp đúng số, lớp có em cần chú ý lên trước, bấm mở đúng lớp", async () => {
+        const moc = { c: DB.classes.length, s: DB.students.length, a: DB.question_attempts.length };
+        try {
+          // c0 xếp TRƯỚC c1 theo thứ tự PG sắp, nhưng cả lớp đều ổn (em c0 học đủ 12 câu hôm nay);
+          // c1 thêm một em chưa học lần nào → có em cần chú ý → thẻ c1 phải lên trước.
+          // unshift + tên "7A" (< "8A1"): đứng đầu dù kho giả xếp theo sort_order hay theo tên
+          DB.classes.unshift({ id: "c0", name: "Lớp 7A Ổn", sort_order: -1 });
+          DB.students.push({ id: "sOn", display_name: "Em Đều", username: "deu", class_id: "c0", is_active: true, sort_order: 0 },
+                           { id: "sIm", display_name: "Em Im", username: "im", class_id: "c1", is_active: true, sort_order: 9 });
+          for (let k = 0; k < 12; k++)
+            DB.question_attempts.push({ id: "bt" + k, student_id: "sOn", session_id: null, word_id: "w1", question_id: null,
+              exercise_kind: "meaning_mc", result: k < 9 ? "correct" : "wrong", is_first_of_day: k === 0, answered_at: iso(0) });
+          W.eval("bustQueryCache(); pgStat._loaded = false;");
+          await W.eval("Promise.all([loadOverview(), loadNotifications()])"); await wait(300);
+          const the = [...d.querySelectorAll("#ov-lop .ov-the")];
+          const thu = the.map(t => t.dataset.lop);
+          if (thu.indexOf("c1") < 0 || thu.indexOf("c0") < 0) return "thiếu thẻ: " + thu.join(",");
+          if (W.eval("ovCache.lop[0].id") !== "c0") return "dựng sai: Lớp 7A Ổn phải đứng đầu thứ tự PG sắp";
+          if (thu.indexOf("c1") > thu.indexOf("c0")) return "lớp có em cần chú ý không lên trước: " + thu.join(",");
+          const c0 = the.find(t => t.dataset.lop === "c0"), c1 = the.find(t => t.dataset.lop === "c1");
+          const so = t => [...t.querySelectorAll(".ov-the-so b")].map(b => b.textContent.trim());
+          if (so(c0).join("|") !== "1/1|75%|0") return "số thẻ Lớp Ổn: " + so(c0).join(" · ") + " (đáng ra 1/1 · 75% · 0)";
+          if (!/Ổn/.test(c0.querySelector(".ov-den").textContent)) return "đèn Lớp Ổn không ghi Ổn";
+          // thẻ c1: sĩ số + quá hạn khớp đúng nguồn (quaHanRoi) và danh sách em cần chú ý (_ac)
+          const si = DB.students.filter(x => x.class_id === "c1" && x.is_active !== false);
+          const od = W.eval(`(async()=>{ const r = await docSrs(); return r.filter(x => ${JSON.stringify(si.map(x => x.id))}.includes(x.student_id) && !laDaRetire(x) && quaHanRoi(x)).length; })()`);
+          const odSo = await od;
+          const [hoc, , q] = so(c1);
+          if (hoc.split("/")[1] !== String(si.length)) return `sĩ số thẻ c1 ${hoc}, đáng ra /${si.length}`;
+          if (q !== String(odSo)) return `quá hạn thẻ c1 ${q}, đáng ra ${odSo}`;
+          const nChuY = W.eval(`_ac.students.filter(x => x.s.class_id === "c1").length`);
+          if (!new RegExp(`^${nChuY} em cần chú ý$`).test(c1.querySelector(".ov-den").textContent.trim())) return "đèn c1: " + c1.querySelector(".ov-den").textContent;
+          if (!/Cần chú ý: .*Em Im \(chưa học lần nào/.test(c1.querySelector(".ov-the-chuy").textContent)) return "dòng cần chú ý c1: " + c1.querySelector(".ov-the-chuy").textContent;
+          if (nChuY > 2 && !/\+\d+ em$/.test(c1.querySelector(".ov-the-chuy").textContent.trim())) return "quá 2 em mà không ghi +N em";
+          // bấm cả thẻ → màn tiến độ đúng lớp
+          c0.click(); await wait(400);
+          if (W.eval("pgClassId") !== "c0") return "bấm thẻ Lớp 7A Ổn mà mở lớp " + W.eval("pgClassId");
+          return /progress\/class\/c0/.test(W.location.hash) ? true : "hash: " + W.location.hash;
+        } finally {
+          if (DB.classes[0]?.id === "c0") DB.classes.shift();
+          DB.classes.length = moc.c; DB.students.length = moc.s; DB.question_attempts.length = moc.a;
+          W.eval("bustQueryCache(); pgStat._loaded = false;");
+          await W.eval(`showTab("overview")`);
+          await W.eval("Promise.all([loadOverview(), loadNotifications()])"); await wait(300);
+        }
+      });
+
+      check("bảng tin: CHỈ ô đáng lo có màu (cần chú ý > 0 → đỏ; quá hạn ≥ ngưỡng → cam)", () => {
+        const r = W.eval(`(function(){
+          const luu = { ac: _ac, od: ovCache.tom.od };
+          const mau = () => [...document.querySelectorAll("#ov-pulse > .tile")].map(t => (t.className.match(/\\b(red|orange|green|accent)\\b/) || [""])[0]);
+          try {
+            const out = {};
+            _ac = { students: [], sets: luu.ac.sets }; ovCache.tom.od = 0; veBangTin(); out.binhThuong = mau();
+            _ac = luu.ac; ovCache.tom.od = ovCache.tom.soEm * NGUONG_QUA_HAN_TB; veBangTin(); out.lo = mau();
+            ovCache.tom.od = Math.max(0, ovCache.tom.soEm * NGUONG_QUA_HAN_TB - 1); veBangTin(); out.duoiNguong = mau()[2];
+            out.coChuY = _ac.students.length;
+            return out;
+          } finally { _ac = luu.ac; ovCache.tom.od = luu.od; veBangTin(); }
+        })()`);
+        if (r.binhThuong.some(Boolean)) return "lúc bình thường vẫn tô: " + r.binhThuong.join(",");
+        if (r.lo[0]) return "ô 'Em đã học' bị tô màu";
+        if (r.coChuY && r.lo[1] !== "red") return "có em cần chú ý mà ô 2 không đỏ";
+        if (r.lo[2] !== "orange") return "quá hạn trung bình ≥ ngưỡng mà ô 3 không cam";
+        return r.duoiNguong ? "dưới ngưỡng mà ô 3 vẫn tô " + r.duoiNguong : true;
+      });
+
+      check("bảng tin: thanh trên chỉ ≤ 3 điều khiển ngoài tab; Cài đặt · đổi nền · đăng xuất ở menu tài khoản", () => {
+        const tb = d.querySelector(".topbar");
+        const dk = [...tb.querySelectorAll("button, summary, a, input, select")]
+          .filter(e => !e.closest("nav, .bell-panel") && !e.closest(".tai-khoan > .tb-phai"));
+        if (dk.length > 3) return `${dk.length} điều khiển: ` + dk.map(e => e.getAttribute("aria-label") || e.textContent.trim().slice(0, 12)).join(" · ");
+        const menu = tb.querySelector(".tai-khoan > .tb-phai");
+        if (!menu) return "thiếu menu tài khoản";
+        const thieu = [['[data-tab="settings"]', "Cài đặt"], ["#theme-btn", "đổi nền"], ['[onclick*="clearAdminSession"]', "đăng xuất"]]
+          .filter(([q]) => !menu.querySelector(q)).map(([, t]) => t);
+        if (thieu.length) return "menu thiếu: " + thieu.join(", ");
+        // nút đổi nền chỉ có MỘT (mountThemeButton không gắn thêm nút ra ngoài)
+        return d.querySelectorAll("#theme-btn").length === 1 ? true : "có hai nút đổi nền";
+      });
+      check("bảng tin: các lối vào cũ vẫn tới được (im ắng · chưa vào hôm nay · bộ chưa gán · báo cáo tuần)", () => {
+        const lenh = W.eval("LENH_TAT.map(l => l.chay.toString()).join(' ')");
+        if (!/moDsHocSinh\('im-ang'\)/.test(lenh)) return "bảng lệnh mất lối 'em im ắng'";
+        if (!/moDsHocSinh\('chua-hoc-hom-nay'\)/.test(d.getElementById("ov-pulse").innerHTML)) return "ô 1 mất lối 'chưa vào hôm nay'";
+        if (!/weeklyReport\(\)/.test(d.getElementById("tab-overview").innerHTML)) return "mất nút Báo cáo tuần";
+        return /bộ chưa gán/.test(W.eval("_loadOverviewThat.toString()")) ? true : "mất lối 'bộ chưa gán'";
+      });
+    }
   }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

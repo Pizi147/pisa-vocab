@@ -52,6 +52,8 @@ const MAN = [
   ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
   ["quan-tri", "admin.html", null],
   // Quản trị (Phase 6): chuyển tab bằng showTab có sẵn trong admin.html
+  ["quan-tri-menu", "admin.html", "document.getElementById('tai-khoan').open = true"],
+  ["quan-tri-mo", "admin.html", "document.getElementById('ov-viec').open = true; document.getElementById('ov-lichsu').open = true"],
   ["quan-tri-lop", "admin.html", "showTab('classes')"],
   ["quan-tri-bo", "admin.html", "showTab('sets')"],
   ["quan-tri-kho", "admin.html", "showTab('bank')"],
@@ -244,6 +246,22 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
         return { ngang: document.documentElement.scrollWidth - W, tran, thap };
       }, w).catch(e => ({ loi: String(e) }));
       if (d.loi || d.ngang > 0 || d.tran.length || d.thap.length) console.log("  ⚠", may, ten, JSON.stringify(d));
+    }
+    // CO_CHU=1: in mọi chữ quản trị nhỏ hơn mốc 22/11 (nhãn ≥13px, bảng/danh sách ≥14px)
+    // — công cụ dò để sửa tay; phép thử thật nằm ở kiem-thu-mobile.js.
+    if (process.env.CO_CHU === "1" && ten.startsWith("quan-tri") && cd === "sang") {
+      const nho = await p.evaluate(() => {
+        const out = new Set();
+        for (const el of document.querySelectorAll("body *")) {
+          if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+          if (!r.width || !r.height || cs.visibility === "hidden" || el.closest(".hidden,[hidden],details:not([open]) > :not(summary)")) continue;
+          const fs = parseFloat(cs.fontSize), bang = el.matches("td, th, .ac-main, .rowlink");
+          if (fs < (bang ? 14 : 13)) out.add(`${el.tagName.toLowerCase()}.${[...el.classList].join(".")} ${fs}px "${el.textContent.trim().slice(0, 24)}"`);
+        }
+        return [...out].slice(0, 40);
+      });
+      if (nho.length) console.log("  chữ nhỏ", may, ten, "\n    " + nho.join("\n    "));
     }
     const file = `${may}-${cd}-${ten}.png`; nAnh++;
     await p.screenshot({ path: path.join(OUT, file), fullPage: true });

@@ -2083,6 +2083,74 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         !loiNut.length, loiNut.slice(0, 4).join(" · "));
   }
 
+  // =====================================================================
+  // TỔNG QUAN BẢNG TIN — 22/11
+  // =====================================================================
+  // (1) Chữ quản trị to lên trên MỌI tab: nhãn phụ ≥ 13px, chữ bảng/danh sách
+  //     (td, th, .ac-main, .rowlink) ≥ 14px. Đo cỡ chữ THẬT trình duyệt tính ra.
+  //     Không tính: số đếm chuông, phím tắt, nút ⓘ, mũi tên ▾, chữ SVG biểu đồ,
+  //     chữ % trong thanh mức nhớ — dấu hiệu/hình, không phải chữ để đọc.
+  // (2) Thanh trên: đang HIỆN tối đa 3 điều khiển ngoài tab (tìm · chuông · tài
+  //     khoản); mở menu tài khoản thấy Cài đặt · đổi nền · Đăng xuất.
+  // (3) Tổng quan: Việc cần làm + Lịch sử học gập sẵn.
+  {
+    const TAB = [null, "classes", "sets", "bank", "progress", "settings"];
+    const loiChu = [], loiTb = [], loiGap = [];
+    let soChu = 0;
+    for (const rong of [390, 1366]) {
+      const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+        r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "admin.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      await p.evaluate(() => document.querySelectorAll(".modal-back").forEach(m => m.remove()));
+      for (const tab of TAB) {
+        if (tab) { await p.evaluate(t => { try { showTab(t); } catch (_) {} }, tab); await p.waitForTimeout(400); }
+        const r = await p.evaluate(() => {
+          const BO = ".bell-count, .phim-tat, .info-dot, .nav-caret, svg, .membar span";
+          const nho = []; let n = 0;
+          for (const el of document.querySelectorAll("body *")) {
+            if (![...el.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) continue;
+            if (el.closest(BO)) continue;
+            const b = el.getBoundingClientRect(), cs = getComputedStyle(el);
+            if (!b.width || !b.height || cs.visibility === "hidden" || el.closest(".hidden, [hidden]")) continue;
+            n++;
+            const co = parseFloat(cs.fontSize), san = el.matches("td, th, .ac-main, .rowlink") ? 14 : 13;
+            if (co < san - 0.05) nho.push(`${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/)[0] : ""} ${co.toFixed(1)}px "${el.textContent.trim().slice(0, 18)}"`);
+          }
+          return { nho: [...new Set(nho)].slice(0, 4), n };
+        });
+        soChu += r.n;
+        if (r.nho.length) loiChu.push(`${rong}px ${tab || "overview"}: ${r.nho.join(" | ")}`);
+      }
+      // (2) thanh trên — đếm điều khiển ĐANG HIỆN ngoài nav và ngoài menu/khung nổi
+      await p.evaluate(() => showTab("overview")); await p.waitForTimeout(300);
+      const tb = await p.evaluate(() => {
+        const hien = e => { const b = e.getBoundingClientRect(); const s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
+        const dk = [...document.querySelectorAll(".topbar button, .topbar summary, .topbar a, .topbar input")]
+          .filter(e => hien(e) && !e.closest("nav, .bell-panel, .tai-khoan > .tb-phai"));
+        const tk = document.getElementById("tai-khoan");
+        tk.open = true;
+        const menu = [...tk.querySelectorAll(".tb-phai button")].filter(hien).map(b => (b.textContent || "").trim() || b.getAttribute("aria-label") || "");
+        tk.open = false;
+        const gap = ["ov-viec", "ov-lichsu"].filter(id => document.getElementById(id)?.open);
+        return { dk: dk.map(e => e.getAttribute("aria-label") || e.textContent.trim().slice(0, 14)), menu, gap };
+      });
+      if (tb.dk.length > 3) loiTb.push(`${rong}px: ${tb.dk.length} điều khiển (${tb.dk.join(" · ")})`);
+      if (!(tb.menu.length === 3 && /Cài đặt/.test(tb.menu[0]) && /nền/i.test(tb.menu[1]) && /Đăng xuất/.test(tb.menu[2])))
+        loiTb.push(`${rong}px: menu tài khoản hiện [${tb.menu.join(" · ")}]`);
+      if (tb.gap.length) loiGap.push(`${rong}px: ${tb.gap.join(", ")} đang mở sẵn`);
+      await p.close(); await ctx.close();
+    }
+    ghi("bảng tin: cỡ chữ quản trị — nhãn ≥ 13px, bảng/danh sách ≥ 14px, 6 tab × 390/1366px",
+        !loiChu.length && soChu > 300, loiChu.slice(0, 4).join(" · ") + ` · đo ${soChu} chữ`);
+    ghi("bảng tin: thanh trên ≤ 3 điều khiển ngoài tab; menu tài khoản có Cài đặt · đổi nền · Đăng xuất (390/1366px)",
+        !loiTb.length, loiTb.join(" · "));
+    ghi("bảng tin: Việc cần làm + Lịch sử học GẬP SẴN khi vào Tổng quan (390/1366px)", !loiGap.length, loiGap.join(" · "));
+  }
+
   // đăng nhập: Enter ở ô TÊN (không chỉ ô mật khẩu) gửi form; lỗi hiện tại chỗ, role=alert, aria-invalid
   for (const [trang, ten] of [["dang-nhap.html", "đăng nhập học sinh"], ["admin-login.html", "đăng nhập quản trị"]]) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
