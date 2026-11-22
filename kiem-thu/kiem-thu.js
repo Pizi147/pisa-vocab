@@ -1503,8 +1503,10 @@ HARD.unref && HARD.unref();
     });
     return `lệch ${mo} mở / ${dong} đóng${dong_loi ? ` — thừa dấu đóng quanh dòng ${dong_loi}` : ""}`;
   });
-  // Pop sticker đợt 2: font nạp bằng <link> trong <head> từng trang (preconnect + stylesheet),
-  // KHÔNG còn @import trong style.css (@import chỉ bắt đầu tải sau khi style.css về xong).
+  // Font nạp bằng <link> trong <head> từng trang (preconnect + stylesheet), KHÔNG @import trong
+  // style.css (@import chỉ bắt đầu tải sau khi style.css về xong).
+  // Giấy & Mực 22/11/2026: VIẾT LẠI kỳ vọng font — MỘT font Lexend 400..700, không Baloo 2
+  // (Pop sticker cũ đòi Baloo 2 700..800 + Lexend ..800). Phần preconnect/swap/thứ tự giữ nguyên.
   check("font: style.css KHÔNG @import; 4 trang nạp font bằng <link> preconnect + stylesheet display=swap", () => {
     const css = fs.readFileSync(path.join(APP, "css/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     if (/@import/.test(css)) return "style.css còn @import";
@@ -1514,8 +1516,8 @@ HARD.unref && HARD.unref();
       if (!/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">/.test(head)) loi.push(f + ": thiếu preconnect googleapis");
       if (!/<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/.test(head)) loi.push(f + ": thiếu preconnect gstatic crossorigin");
       const lk = (head.match(/<link[^>]*href="(https:\/\/fonts\.googleapis\.com\/css2[^"]*)"[^>]*rel="stylesheet"[^>]*>/) || [])[1] || "";
-      if (!/family=Baloo\+2:wght@700\.\.800/.test(lk)) loi.push(f + ": thiếu Baloo 2 700..800");
-      if (!/family=Lexend:wght@400\.\.800/.test(lk)) loi.push(f + ": thiếu Lexend 400..800 (có chỗ dùng 800)");
+      if (/Baloo/.test(head.replace(/<!--[\s\S]*?-->/g, ""))) loi.push(f + ": còn nạp Baloo 2 (Giấy & Mực chỉ một font)");
+      if (!/family=Lexend:wght@400\.\.700/.test(lk)) loi.push(f + ": thiếu Lexend 400..700");
       if (!/display=swap/.test(lk)) loi.push(f + ": thiếu display=swap");
       if (/Be\+Vietnam/.test(lk)) loi.push(f + ": còn Be Vietnam Pro");
       // font phải được khai TRƯỚC style.css để trình duyệt bắt đầu tải sớm nhất
@@ -4973,7 +4975,9 @@ HARD.unref && HARD.unref();
     if (!mo || !/color:\s*var\(--muted\)/.test(mo[0])) return "không làm mờ phương án nào — mắt phải tự lọc";
     if (/opacity:\s*0?\.\d/.test(mo[0])) return "phương án mờ còn dùng opacity < 1 — nghĩa dưới 4.5:1";
     if (!dung || !/opacity:\s*1/.test(dung[0])) return "đáp án đúng cũng bị làm mờ theo";
-    return /box-shadow|border-width/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại";
+    // Giấy & Mực 22/11: không còn bóng sticker để "nổi" — đáp án đúng nổi bằng VIỀN XANH trạng
+    // thái (cộng nền xanh nhạt + ✓). Trước đây regex chấp nhận cả "box-shadow: none" (rỗng nghĩa).
+    return /border-color:\s*var\(--green\)/.test(dung[0]) ? true : "đáp án đúng chưa nổi hẳn khỏi ba dòng còn lại (thiếu viền xanh)";
   });
   check("bài gõ từ: KHÔNG còn hỏi 'ý em là ...?' (PG chốt 21/08/2026)", () => {
     // ⚠️ ĐỔI KỲ VỌNG, KHÔNG PHẢI NỚI LỎNG. Hộp hỏi lại cho em BIẾT đáp án rồi mới
@@ -16884,8 +16888,10 @@ HARD.unref && HARD.unref();
     don();
   }
 
-  // ===== GIAO DIỆN POP STICKER =====
-  // Phép thử của kế hoạch docs/superpowers/plans/2026-11-17-giao-dien-pop-sticker.md
+  // ===== GIAO DIỆN (Pop sticker 17/11 → GIẤY & MỰC 22/11/2026) =====
+  // Phép thử "pop:" canh CHỨC NĂNG vẫn giữ tên cũ. Phép nào canh HÌNH THỨC sticker đã viết lại
+  // thành luật Giấy & Mực tương ứng (tên "giấy & mực:"), theo spec
+  // docs/superpowers/specs/2026-11-22-giao-dien-giay-muc-design.md — không xoá cho xanh.
   check("pop: chế độ màu — đã lưu thì theo lưu, chưa lưu thì theo máy", () => {
     const f = S.win.chonCheDoMau;
     if (typeof f !== "function") return "thiếu chonCheDoMau";
@@ -16898,10 +16904,13 @@ HARD.unref && HARD.unref();
   // dòng HEX trước rồi mới tới dòng oklch() — phép thử đọc dòng ĐẦU (hex).
   const popKhoi = sel => (S.css.match(new RegExp(sel.replace(/[.]/g, "\\.") + "\\s*\\{([^}]*)\\}")) || [])[1] || "";
   const popGt = (k, ten) => ((k.match(new RegExp(ten + "\\s*:\\s*([^;]+);")) || [])[1] || "").trim().toUpperCase();
-  check("pop: token sáng/tối đúng giá trị spec", () => {
+  // Viết lại 22/11: đòi bộ token Giấy & Mực (bảng "Hệ màu" của spec) thay bộ Mực đêm / kem.
+  check("giấy & mực: token sáng/tối đúng giá trị spec", () => {
     const toi = popKhoi(":root"), sang = popKhoi("html.light");
-    const can = [[toi,"--bg","#2A2631"],[toi,"--ink","#0A080D"],[toi,"--card","#34303D"],[toi,"--text","#F4EDE0"],
-                 [sang,"--bg","#FFF6E5"],[sang,"--ink","#17130B"],[sang,"--card","#FFFFFF"]];
+    const can = [[toi,"--bg","#1C1B19"],[toi,"--card","#242320"],[toi,"--bg2","#2D2B28"],[toi,"--noi","#302E2B"],
+                 [toi,"--text","#E6E1D8"],[toi,"--muted","#A49E93"],[toi,"--accent","#E3A07C"],[toi,"--accent-btn","#D98A62"],
+                 [sang,"--bg","#F3F0E8"],[sang,"--card","#FBF9F4"],[sang,"--bg2","#ECE8DF"],[sang,"--noi","#FDFCF8"],
+                 [sang,"--text","#2A2723"],[sang,"--muted","#6B655B"],[sang,"--accent","#9C4426"],[sang,"--accent-btn","#9C4426"]];
     const sai = can.filter(([k,t,v]) => popGt(k,t) !== v).map(([,t,v]) => t + "≠" + v);
     return sai.length ? sai.join(", ") : true;
   });
@@ -16920,8 +16929,11 @@ HARD.unref && HARD.unref();
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
     const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // Giấy & Mực: thêm chữ phụ/nhấn trên ô nhập (--bg2) và chữ trên nút chính (on-fill/accent-btn);
+    // on-sun/sun… vẫn đo (tên khối cũ nay là sắc nhạt, chữ trên chúng = --text).
     const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","text/noi","muted/noi","accent/noi","on-sun/sun","on-blue/blue",
-                 "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card"];
+                 "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card",
+                 "muted/bg2","accent/bg2","text/bg2","on-fill/accent-btn","green/bg","red/bg","orange/bg"];
     const loi = [];
     for (const che of ["toi", "sang"]) for (const c of cap) {
       const [a, b] = c.split("/").map(x => doc(che, "--" + x));
@@ -16931,10 +16943,19 @@ HARD.unref && HARD.unref();
     }
     return loi.length ? loi.join("; ") : true;
   });
-  // Pop sticker đợt 2: font nạp ở <head> từng trang, không còn trong style.css (xem check "font:" ở trên)
-  check("pop: font Baloo 2 + Lexend nạp ở <head>, bỏ Be Vietnam Pro", () => {
-    const h = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
-    return /family=Baloo\+2/.test(h) && /family=Lexend/.test(h) && !/Be\+Vietnam\+Pro/.test(h + S.css) ? true : "font chưa đổi";
+  // Viết lại 22/11 (trước: "font Baloo 2 + Lexend nạp ở <head>"): Giấy & Mực chỉ MỘT font và
+  // không độ đậm 800 — chữ Baloo 2 tròn mập đậm 800 khắp nơi là một trong năm gốc "chóng mặt".
+  check("giấy & mực: một font Lexend — không Baloo 2 / Be Vietnam Pro, không font-weight 800", () => {
+    const css = S.css.replace(/\/\*[\s\S]*?\*\//g, ""), loi = [];
+    const h = ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html"].map(f => fs.readFileSync(path.join(APP, f), "utf8")).join("\n");
+    if (/Baloo/.test(css + h.replace(/<!--[\s\S]*?-->/g, ""))) loi.push("còn Baloo");
+    if (/Be\+Vietnam|Be Vietnam/.test(css + h)) loi.push("còn Be Vietnam Pro");
+    if (!/family=Lexend/.test(h)) loi.push("không nạp Lexend");
+    const tieuDe = (css.match(/--font-tieu-de:\s*([^;]+);/) || [])[1] || "";
+    if (!/var\(--font-chu\)|Lexend/.test(tieuDe)) loi.push("--font-tieu-de không phải Lexend: " + tieuDe);
+    const d800 = (css.match(/font-weight:\s*(800|900)\b/g) || []).length;
+    if (d800) loi.push(d800 + " chỗ font-weight 800/900");
+    return loi.length ? loi.join("; ") : true;
   });
   check("pop: luật UI chung trong CSS", () => {
     const css = S.css, loi = [];
@@ -16991,12 +17012,18 @@ HARD.unref && HARD.unref();
     if (hexToken("toi", "--noi") === hexToken("toi", "--bg2")) loi.push("tối: --noi trùng --bg2");
     return loi.length ? loi.join("; ") : true;
   });
-  check("pop đợt 2: không còn khối CSS cũ đè nhấn nút translate(2px,2px) và vòng focus 3px", () => {
-    const css = S.css, loi = [];
-    if (/button:active, \.btn:active \{ transform: translateY\(1px\)/.test(css)) loi.push("còn translateY(1px)");
+  // Viết lại 22/11 (trước: đòi nhấn nút "lún" translate(2px,2px) và vòng MỰC trong khối vàng):
+  // Giấy & Mực nhấn chỉ nhích xuống ≤ 1px — không lệch chéo; khối vàng đã bỏ nên vòng focus
+  // màu nhấn đủ tương phản ở mọi nơi, không khối nào được đổi màu vòng riêng.
+  check("giấy & mực: nhấn nút không lệch chéo, vòng focus một kiểu màu nhấn ở mọi nơi", () => {
+    const css = S.css.replace(/\/\*[\s\S]*?\*\//g, ""), loi = [];
+    const cheo = css.match(/transform:\s*translate\(\s*-?[1-9][\d.]*px\s*,\s*-?[1-9][\d.]*px\s*\)/g);
+    if (cheo) loi.push("còn nhấn lệch chéo: " + cheo[0]);
+    if (!/button:active, \.btn:active \{ transform: translateY\(1px\)/.test(css)) loi.push("nút chung thiếu phản hồi nhấn translateY(1px)");
     if ((css.match(/^:focus-visible\s*\{/gm) || []).length !== 1) loi.push(":focus-visible gốc khai ≠ 1 lần");
+    if (!/^:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--accent\)/m.test(css)) loi.push("vòng focus gốc không phải 3px màu nhấn");
+    if (/:focus-visible\s*\{\s*outline-color:/.test(css)) loi.push("còn khối đổi màu vòng focus riêng");
     if (/chip-search:focus \{[^}]*--ring/.test(css)) loi.push(".chip-search:focus còn override --ring");
-    if (!/#khoi-hom-nay :focus-visible \{ outline-color: var\(--ink\)/.test(css)) loi.push("thiếu vòng mực trong #khoi-hom-nay");
     if (!/span\[data-ic\]\s*\{[^}]*width: 1\.15em; height: 1\.15em/.test(css)) loi.push("thiếu chỗ giữ span[data-ic]");
     return loi.length ? loi.join("; ") : true;
   });
@@ -17759,7 +17786,7 @@ HARD.unref && HARD.unref();
 
   // --- Task 5.1: ôn tập (hub + danh sách) ---
   // Dựng bằng hàm thật với ba mục giả: od2 1 từ, od1 RỖNG, hôm nay 1 từ.
-  await check("pop: khối ôn trống không có bóng sticker · danh sách ôn dùng dòng từ chung", async () => {
+  await check("pop: khối ôn trống có chữ, không nút · danh sách ôn dùng dòng từ chung", async () => {
     const r = await S.win.eval(`(async function(){
       const goc = { lay: layBuckets, rbs: reviewBucketStatus, gsa: getStudentActivity, ha: _homeAct }, loi = [];
       const mkw = (id, st) => ({ id, term: "w" + id, phonetic: "/w/", _srs: st, _fodResults: [], _todayAttempts: [],
@@ -17811,7 +17838,7 @@ HARD.unref && HARD.unref();
   });
 
   // --- Task 5.2: Tiến độ ---
-  await check("pop: Tiến độ — 3 ô sticker màu, chip có biểu tượng, ô tìm có kính lúp, không emoji làm nhãn", async () => {
+  await check("pop: Tiến độ — 3 ô chỉ số (đã thuộc · cần ôn · chuỗi), chip có biểu tượng, ô tìm có kính lúp, không emoji làm nhãn", async () => {
     await S.win.eval("showMyProgress()"); await wait(200);
     const d = S.win.document, v = d.getElementById("view-progress"), loi = [];
     const tiles = [...v.querySelectorAll("#pg-tiles .tile")];
@@ -17879,7 +17906,7 @@ HARD.unref && HARD.unref();
   });
 
   // --- Task 5.4: hai trang đăng nhập ---
-  check("pop: trang đăng nhập — giữ mọi id script dùng, ô nhập có nhãn hiển thị, nút vàng, không emoji", () => {
+  check("pop: trang đăng nhập — giữ mọi id script dùng, ô nhập có nhãn hiển thị, nút chính (.btn-sun), không emoji", () => {
     const loi = [];
     const can = {
       "dang-nhap.html": ["box-login", "username", "password", "loginBtn", "box-reg", "reg-username", "reg-name", "reg-class", "reg-pass", "reg-pass2", "regBtn"],
