@@ -50,6 +50,9 @@ const MAN = [
   ["xong-on-tap", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 11, wrong: 1, skipped: 0 }); sessionWrongWords = async () => curBundle.all.slice(2, 3); ghiDauXongFlow = async () => true; xongBatBuoc = () => true; Object.assign(curSession, { kind: 'daily_review', mode: 'od1', current_index: 12 }); return renderDone(); })"],
   ["flashcard-truoc", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning'))"],
   ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
+  // GAME NHÁP (§9a): trang thử riêng, mô phỏng chạy trên kho giả của file này
+  ["game-thu", "game-thu.html", null],
+  ["game-thu-mo-phong", "game-thu.html", "document.getElementById('gm-tai-lop').click(); 0"],
   ["quan-tri", "admin.html", null],
   // Quản trị (Phase 6): chuyển tab bằng showTab có sẵn trong admin.html
   ["quan-tri-menu", "admin.html", "document.getElementById('tai-khoan').open = true"],

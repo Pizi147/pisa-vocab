@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- GAME NHÁP (BAT-DAU-TAI-DAY §9a, lớp 1): trang thử, KHÔNG có link nào trỏ tới,
+       KHÔNG nằm trong cache service worker, không cho máy tìm kiếm ghi nhận. Chỉ mở bằng
+       cách gõ thẳng địa chỉ. Xem HUONG-DAN-GAME-NHAP.md. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Bản thử game — PISA Vocab</title>
+  <meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
+  <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="trang-game">
+  <div class="topbar">
+    <span class="brand"><span data-ic="book"></span> PISA <span class="brand-accent">Vocab</span></span>
+    <span class="gm-nhan">Bản thử game</span>
+    <span class="spacer"></span>
+    <div class="tb-phai"><a class="btn-ghost btn-sm btn" href="hoc-sinh.html"><span data-ic="back"></span>Về trang học</a></div>
+  </div>
+
+  <main class="container gm-khung">
+    <p class="gm-ghi-chu" role="note"><span data-ic="info"></span>
+      Trang thử: luật là bản nháp, số liệu chỉ lưu trên máy này, không ghi gì vào kho.</p>
+    <p id="gm-loi" class="gm-loi hidden" role="alert"></p>
+
+    <!-- ============ PHẦN CỦA EM ============ -->
+    <section id="gm-em" class="hidden" aria-labelledby="gm-cap">
+      <div class="page-head"><h1 id="gm-cap">Đang tải…</h1><span class="sub" id="gm-ten"></span></div>
+      <div class="card gm-the-cap">
+        <p class="gm-xp"><span class="gm-so" id="gm-xp">—</span> <span>XP</span></p>
+        <div class="progress-line gm-thanh" id="gm-thanh" role="progressbar" aria-label="Tiến tới cấp sau"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div style="width:0"></div></div>
+        <p class="muted gm-con" id="gm-con"></p>
+      </div>
+
+      <div class="section-title"><h2>Huy hiệu</h2><span class="line"></span><span class="muted" id="gm-dem-huy"></span></div>
+      <ul class="gm-huy" id="gm-huy"></ul>
+
+      <div class="section-title"><h2>XP gần đây</h2><span class="line"></span></div>
+      <div class="tablewrap"><table class="gm-bang">
+        <thead><tr><th>Ngày</th><th>Câu</th><th>Xong ôn</th><th>Chuỗi</th><th>Cộng</th><th>Cấp</th></tr></thead>
+        <tbody id="gm-lich-su"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+      </table></div>
+
+      <div class="gm-choi-lai">
+        <button class="btn-ghost" id="gm-reset" type="button"><span data-ic="undo"></span>Chơi lại từ đầu</button>
+        <span class="muted" id="gm-tinh-tu"></span>
+        <button class="btn-ghost btn-sm hidden" id="gm-ca-cu" type="button">Tính cả lịch sử cũ</button>
+      </div>
+    </section>
+
+    <!-- ============ MÔ PHỎNG (chỉ thầy/cô) ============ -->
+    <section id="gm-mo-phong" class="hidden" aria-labelledby="gm-mp-tieu-de">
+      <div class="section-title"><h2 id="gm-mp-tieu-de">Mô phỏng cả lớp</h2><span class="line"></span></div>
+      <p class="muted gm-mp-giai">Đổi một con số là kết quả tính lại ngay trên lịch sử thật của các em.
+        Số chỉ đổi tạm trên trang này, tải lại là về bảng luật nháp.</p>
+      <div class="gm-mp-luoi">
+        <!-- Kết quả đứng TRƯỚC ô luật: điện thoại thấy nút tải ngay, không phải cuộn qua 20 ô. -->
+        <div class="gm-mp-kq">
+          <button id="gm-tai-lop" type="button"><span data-ic="refresh"></span>Tải dữ liệu lớp</button>
+          <div id="gm-kq" aria-live="polite"></div>
+        </div>
+        <form id="gm-luat" class="card gm-luat" onsubmit="return false" aria-label="Bảng luật nháp"></form>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/engine3.js"></script>
+  <script src="js/game-rules.js"></script>
+  <script src="js/game-du-lieu.js"></script>
+  <script>
+  // ============================================================
+  // LỚP 3 — LƯU TẠM Ở MÁY: ĐÚNG MỘT CỬA
+  // ============================================================
+  // Lúc chốt game chỉ đổi RUỘT hai hàm này sang bảng Supabase; mọi chỗ khác giữ nguyên.
+  // XP/cấp/huy hiệu KHÔNG lưu ở đây — luôn tính lại từ lịch sử trả lời thật, nên xoá
+  // trình duyệt cũng không mất gì. Chỉ lưu hai thứ máy không tự biết:
+  //   tinhTu = "chơi lại từ đầu" từ ngày nào · daXem = cấp/huy hiệu em đã thấy (để báo "mới").
+  const KHOA_HO_SO = "game_thu_ho_so:";
+  function docHoSo(idEm) {
+    try { return JSON.parse(localStorage.getItem(KHOA_HO_SO + idEm)) || {}; } catch { return {}; }
+  }
+  function ghiHoSo(idEm, hoSo) {
+    try { localStorage.setItem(KHOA_HO_SO + idEm, JSON.stringify(hoSo)); return true; } catch { return false; }
+  }
+
+  // Luật đang dùng trên trang: bản sao của LUAT để ô nhập tạm của PG đổi mà file gốc không đổi.
+  let luatThu = JSON.parse(JSON.stringify(LUAT));
+  let duLieuEm = null, duLieuLop = null;
+  const so = n => Number(n || 0).toLocaleString("vi-VN");
+  const ngayNgan = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "";
+
+  function baoLoi(e) {
+    const el = document.getElementById("gm-loi");
+    el.textContent = e ? String(e.message || e) : ""; el.classList.toggle("hidden", !e);
+  }
+
+  // ---------- PHẦN CỦA EM ----------
+  function veEm() {
+    if (!duLieuEm) return;
+    const hs = docHoSo(duLieuEm.id);
+    const em = { ...duLieuEm, tinhTu: hs.tinhTu || null };
+    const ls = lichSuXP(em, luatThu), tong = ls.length ? ls[ls.length - 1].luy : 0, c = capDo(tong, luatThu);
+    const dat = huyHieuDatDuoc(em, em, luatThu), daXem = new Set(hs.daXem?.huyHieu || []);
+    const dauTien = !hs.daXem;   // lần đầu mở: không gắn "mới" cho cả loạt huy hiệu cũ
+    document.getElementById("gm-cap").textContent = "Cấp " + c.cap;
+    document.getElementById("gm-ten").textContent = duLieuEm.ten;
+    document.getElementById("gm-xp").textContent = so(tong);
+    const pt = c.xpCapSau ? Math.round((tong - c.xpCap) / (c.xpCapSau - c.xpCap) * 100) : 100;
+    const thanh = document.getElementById("gm-thanh");
+    thanh.firstElementChild.style.width = pt + "%"; thanh.setAttribute("aria-valuenow", pt);
+    document.getElementById("gm-con").textContent = c.xpCapSau
+      ? `Còn ${so(c.con)} XP tới cấp ${c.cap + 1}` : "Đã ở cấp cao nhất của bản nháp";
+
+    const maDat = new Map(dat.map(h => [h.ma, h]));
+    document.getElementById("gm-dem-huy").textContent = `${dat.length}/${luatThu.huyHieu.length}`;
+    document.getElementById("gm-huy").innerHTML = luatThu.huyHieu.map(h => {
+      const d = maDat.get(h.ma), moi = d && !dauTien && !daXem.has(h.ma);
+      return `<li class="gm-huy-o${d ? " dat" : ""}">
+        <span class="gm-huy-ic">${icon(d ? "trophy" : "lock")}</span>
+        <span class="gm-huy-chu"><b>${esc(h.ten)}</b><span>${esc(h.moTa)}</span></span>
+        <span class="gm-huy-tt">${d ? (moi ? "Mới đạt" : d.ngay ? "Đạt " + ngayNgan(d.ngay) : "Đã đạt") : "Chưa đạt"}</span>
+      </li>`;
+    }).join("");
+
+    const gan = ls.slice(-14).reverse();
+    document.getElementById("gm-lich-su").innerHTML = gan.length ? gan.map(r =>
+      `<tr><td>${ngayNgan(r.ngay)}</td><td>${so(r.xpCau)}</td><td>${r.xpOn ? "+" + so(r.xpOn) : "—"}</td>
+       <td>${r.xpChuoi ? "+" + so(r.xpChuoi) : "—"}</td><td><b>+${so(r.xp)}</b></td><td>${r.cap}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="muted">${hs.tinhTu ? "Chưa có XP từ lúc chơi lại." : "Chưa có lượt trả lời nào."}</td></tr>`;
+
+    document.getElementById("gm-tinh-tu").textContent = hs.tinhTu ? "Đang tính từ " + fmtDate(hs.tinhTu) : "";
+    document.getElementById("gm-ca-cu").classList.toggle("hidden", !hs.tinhTu);
+    ghiHoSo(duLieuEm.id, { ...hs, daXem: { cap: c.cap, huyHieu: dat.map(h => h.ma) } });
+  }
+
+  document.getElementById("gm-reset").onclick = async () => {
+    const ok = await confirmBox({ title: "Chơi lại từ đầu?",
+      message: "XP, cấp và huy hiệu tính lại từ hôm nay. Bài đã làm vẫn còn nguyên, chỉ trang thử này đếm lại.",
+      okText: "Chơi lại" });
+    if (!ok) return;
+    ghiHoSo(duLieuEm.id, { tinhTu: todayStr(), daXem: { cap: 1, huyHieu: [] } });
+    veEm();
+  };
+  document.getElementById("gm-ca-cu").onclick = () => {
+    const hs = docHoSo(duLieuEm.id); delete hs.tinhTu; ghiHoSo(duLieuEm.id, hs); veEm();
+  };
+
+  // ---------- MÔ PHỎNG (thầy/cô) ----------
+  // Mỗi ô = một đường dẫn trong LUAT. Huy hiệu sinh ô theo chính danh sách trong LUAT.
+  function oLuat() {
+    const o = [
+      ["XP mỗi câu", [["xpMoiCau.dungLuotDau", "Đúng lượt đầu"], ["xpMoiCau.dungLuotSau", "Đúng lượt sau"],
+        ["xpMoiCau.saiLuotDau", "Sai lượt đầu"], ["xpMoiCau.saiLuotSau", "Sai lượt sau"], ["tranXPCauMoiNgay", "Trần XP câu / ngày"]]],
+      ["Thưởng ngày", [["thuongXongOnHomNay", "Xong ôn hôm nay"], ["chuoi.xpMoiNgay", "Chuỗi: XP mỗi ngày"],
+        ["chuoi.toiDaNgay", "Chuỗi: tính tối đa (ngày)"]]],
+      ["Cấp", [["cap.xpLenCap2", "XP lên cấp 2"], ["cap.themMoiCap", "Mỗi cấp thêm"], ["cap.capToiDa", "Cấp tối đa"]]],
+      ["Huy hiệu (ngưỡng)", luatThu.huyHieu.flatMap((h, i) => [[`huyHieu.${i}.nguong`, h.ten]]
+        .concat(h.toiThieu != null ? [[`huyHieu.${i}.toiThieu`, h.ten + ": số câu tối thiểu"]] : []))]
+    ];
+    const lay = p => p.split(".").reduce((x, k) => x?.[k], luatThu);
+    return o.map(([nhom, ds]) => `<fieldset><legend>${esc(nhom)}</legend>${ds.map(([p, ten]) =>
+      `<label class="gm-o"><span>${esc(ten)}</span><input type="number" inputmode="decimal" step="any" data-p="${p}" value="${lay(p)}"></label>`
+    ).join("")}</fieldset>`).join("") +
+      `<button type="button" class="btn-ghost btn-sm" id="gm-luat-goc"><span data-ic="undo"></span>Về luật nháp</button>`;
+  }
+  function veOLuat() {
+    const f = document.getElementById("gm-luat");
+    f.innerHTML = oLuat();
+    document.getElementById("gm-luat-goc").onclick = () => { luatThu = JSON.parse(JSON.stringify(LUAT)); veOLuat(); tinhLai(); };
+  }
+  document.getElementById("gm-luat").addEventListener("input", e => {
+    const p = e.target.dataset?.p; if (!p) return;
+    const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return;   // ô đang trống: giữ số cũ
+    const k = p.split("."), cuoi = k.pop();
+    k.reduce((x, kk) => x[kk], luatThu)[cuoi] = v;
+    tinhLai();
+  });
+
+  function tinhLai() {
+    veEm();
+    if (!duLieuLop) return;
+    const t0 = performance.now(), kq = moPhongLop(duLieuLop, luatThu), ms = Math.round(performance.now() - t0);
+    const dong = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
+    document.getElementById("gm-kq").innerHTML = `
+      <dl class="gm-tom">
+        ${dong("Em có XP", `${kq.soEmCoHoc}/${kq.soEm}`)}
+        ${dong("Cấp cao nhất", kq.capCaoNhat ?? "—")}
+        ${dong("Cấp trung vị", kq.capTrungVi ?? "—")}
+        ${dong("Cấp thấp nhất", kq.capThapNhat ?? "—")}
+        ${dong("Lên cấp tuần đầu", kq.lenCapTuanDau + " em")}
+        ${dong("Không lên cấp nào", kq.khongLenCap + " em")}
+      </dl>
+      <p class="muted gm-mp-giai">Tính lại trong ${ms} ms.</p>
+      <h3>Mỗi huy hiệu</h3>
+      <div class="tablewrap"><table><thead><tr><th>Huy hiệu</th><th>Số em đạt</th></tr></thead><tbody>
+        ${kq.huyHieu.map(h => `<tr><td>${esc(h.ten)}</td><td>${h.soEm}</td></tr>`).join("")}</tbody></table></div>
+      <h3>Mỗi nấc cấp</h3>
+      <div class="tablewrap"><table><thead><tr><th>Cấp</th><th>Số em chạm</th><th>Trung bình sau</th></tr></thead><tbody>
+        ${kq.ngayTBMoiNac.map(n => `<tr><td>${n.cap}</td><td>${n.soEm}</td><td>${n.ngayTB} ngày</td></tr>`).join("") ||
+          `<tr><td colspan="3" class="muted">Chưa em nào lên cấp 2.</td></tr>`}</tbody></table></div>
+      <h3>Từng em</h3>
+      <div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>XP</th><th>Cấp</th><th>Huy hiệu</th></tr></thead><tbody>
+        ${kq.em.slice().sort((a, b) => b.tongXP - a.tongXP).map(x =>
+          `<tr><td>${esc(x.ten)}</td><td>${so(x.tongXP)}</td><td>${x.cap}</td><td>${x.huyHieu.length}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  document.getElementById("gm-tai-lop").onclick = async e => {
+    const nut = e.currentTarget; nut.disabled = true;
+    document.getElementById("gm-kq").innerHTML = `<p class="muted">Đang đọc lịch sử cả lớp…</p>`;
+    try { duLieuLop = await docDuLieuGameLop(); baoLoi(null); tinhLai(); nut.lastChild.textContent = "Tải lại dữ liệu lớp"; }
+    catch (err) { baoLoi(err); document.getElementById("gm-kq").innerHTML = ""; }
+    finally { nut.disabled = false; }
+  };
+
+  // ---------- KHỞI ĐỘNG ----------
+  (async () => {
+    const hs = getStudentSession(), thay = isAdmin();
+    if (!hs && !thay) { requireStudent(); return; }   // giống trang em: chưa đăng nhập thì về cửa đăng nhập
+    if (thay) { document.getElementById("gm-mo-phong").classList.remove("hidden"); veOLuat(); }
+    if (!hs) return;
+    document.getElementById("gm-em").classList.remove("hidden");
+    try { duLieuEm = await docDuLieuGameEm(hs); baoLoi(null); veEm(); }
+    catch (err) { baoLoi(err); document.getElementById("gm-cap").textContent = "Chưa tải được"; }
+  })();
+  </script>
+</body>
+</html>
