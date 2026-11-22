@@ -3419,8 +3419,8 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   color: var(--text); border-color: var(--accent);
 }
 .match-item.matched { background: var(--ok-bg); color: var(--ok-fg); opacity: .55; box-shadow: none; pointer-events: none; }
-.match-item.shake { background: var(--no-bg); color: var(--no-fg); animation: noi-lac .3s var(--ease); }
-@keyframes noi-lac { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+/* nối sai: chỉ đổi màu, KHÔNG rung — PG từng bị chóng mặt (spec chuyển động 22/11: không nảy, không rung) */
+.match-item.shake { background: var(--no-bg); color: var(--no-fg); }
 
 /* ---------- MÀN THÔNG BÁO trong bài: hết lượt · không còn bài · chưa tải được ---------- */
 .the-bao { text-align: center; padding: var(--s-6) var(--s-5); }
