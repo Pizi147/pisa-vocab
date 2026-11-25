@@ -527,16 +527,13 @@
             <div class="cfg-help">Mặc định <b>1,3,7,14,30</b>. Đúng ở <b>lượt đầu trong ngày</b> → lên 1 bậc, hẹn ôn sau đúng số ngày của bậc mới.
               <br><br><b>Sai thì tụt TẠM 1 bậc</b> và hẹn lại <b>ngay hôm sau</b>. Mỗi lần đúng leo lại <b>1 bậc</b>, tới khi về bậc cũ.
               <br>Ví dụ: bậc 5 → sai → 4 → sai → 3 → đúng → 4 → đúng → 5.
-              <br><br>Số lớn hơn = ôn thưa hơn.</div></div>
+              <br><br>Số lớn hơn = ôn thưa hơn.
+              <br><br><b>"Đã thuộc"</b> (bảng thầy/cô) = từ lên <b>bậc 5</b>. "Đã thuộc" <b>không</b> phải điều kiện để hoàn thành bộ từ có deadline. Bộ giao được coi là xong khi học sinh đã <b>học</b> hết các từ — mỗi từ chỉ cần <b>trả lời</b> ít nhất 1 lần ở lượt đầu ngày, đúng hay sai đều được. Bấm <b>Bỏ qua</b> thì <b>không</b> tính, nên không thể lướt bỏ qua cả bộ cho xong hạn.</div></div>
 
           <div class="cfg-item"><label>Số lượt bài tập / bộ / ngày (3)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-rounds" type="number" min="1" max="10">
-            <div class="cfg-help">Giới hạn số lượt làm bài trong ngày cho <b>các dạng lấy câu từ kho</b> (Điền từ, Đồng nghĩa theo câu) — vì kho câu có hạn. Các dạng tự sinh (trắc nghiệm nghĩa, nối từ...) <b>không bị giới hạn</b>. Chỉ <b>lượt đầu tiên trong ngày</b> mới ảnh hưởng lịch ôn; các lượt sau chỉ để luyện thêm.</div></div>
-
-          <div class="cfg-item"><label>Số ngày-đúng để "Đã thuộc" (4)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
-            <input id="cfg-mastery" type="number" min="1" max="20">
-            <div class="cfg-help">Một từ chỉ được gắn nhãn <b>Đã thuộc</b> khi vừa đạt bậc 5, vừa có đủ số <b>ngày trả lời đúng</b> này. Ví dụ để 4: học sinh phải đúng ở lần đầu ngày trong 4 ngày khác nhau. Đặt cao hơn = tiêu chuẩn chặt hơn, số "đã thuộc" trên báo cáo sẽ giảm.
-            <br><br><b>Lưu ý:</b> "Đã thuộc" <b>không</b> phải điều kiện để hoàn thành bộ từ có deadline. Bộ giao được coi là xong khi học sinh đã <b>học</b> hết các từ — mỗi từ chỉ cần <b>trả lời</b> ít nhất 1 lần ở lượt đầu ngày, đúng hay sai đều được (em có cố gắng thì được ghi nhận). Bấm <b>Bỏ qua</b> thì <b>không</b> tính, nên không thể lướt bỏ qua cả bộ cho xong hạn. Cố ý không đòi "đã thuộc" vì đạt bậc 5 cần hàng tháng, không deadline nào đạt nổi.</div></div>
+            <div class="cfg-help">Giới hạn số lượt làm <b>bài tập trong bộ</b> mỗi ngày cho <b>các dạng lấy câu từ kho</b> (Điền từ vào câu, Điền từ — tự gõ) — vì kho câu có hạn. Các dạng tự sinh (trắc nghiệm nghĩa, nối từ...) <b>không bị giới hạn</b>. <b>Không áp cho buổi Ôn tập</b>: buổi ôn luôn tối đa 3 lượt. Chỉ <b>lượt đầu tiên trong ngày</b> mới ảnh hưởng lịch ôn; các lượt sau chỉ để luyện thêm.
+            <br><br><b>Lưu ý chung khi đổi tham số:</b> khoảng ôn mới chỉ áp cho <b>lần hẹn sau</b> — từ đang có ngày hẹn giữ nguyên ngày cũ. Đổi trọng số thì % thuộc của <b>cả trường</b> đổi ngay, kéo theo số "Nhớ tốt" và việc mở dạng tự gõ cho từng từ.</div></div>
 
           <div class="cfg-item"><label>Hệ số rút ngắn khi hay quên (0.7)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lapsefactor" type="number" step="0.05" min="0.1" max="1">
@@ -550,11 +547,11 @@
             <input id="cfg-reuse" type="number" min="1" max="60">
             <div class="cfg-help">Câu học sinh đã trả lời đúng sẽ không xuất hiện lại. Nhưng khi <b>hết câu mới</b> trong buổi ôn, hệ thống được phép dùng lại câu đã đúng nếu đã qua đủ số ngày này. Đặt nhỏ = đỡ hết câu nhưng lặp nhiều; đặt lớn = đa dạng hơn nhưng cần kho câu dày.</div></div>
 
-          <div class="cfg-item"><label>Trọng số bậc trong % nhớ (60)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Trọng số bậc trong % nhớ (70)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-stagew" type="number" min="0" max="100">
             <div class="cfg-help">Thanh <b>% thuộc</b> của mỗi từ = (trọng số bậc × bậc/5) + (trọng số chính xác × tỷ lệ đúng gần đây) + thưởng flashcard. Phần này thưởng cho <b>độ bền trí nhớ</b> — từ càng lên bậc cao càng nhiều điểm. Nên để tổng hai trọng số bằng 100.</div></div>
 
-          <div class="cfg-item"><label>Trọng số độ chính xác (40)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Trọng số độ chính xác (30)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-accw" type="number" min="0" max="100">
             <div class="cfg-help">Phần còn lại của <b>% thuộc</b>, thưởng cho việc <b>trả lời đúng</b> trong 10 lần-đầu-ngày gần nhất. Tăng số này = % thuộc phản ánh phong độ hiện tại nhiều hơn; giảm = phản ánh thâm niên học từ nhiều hơn.</div></div>
 
@@ -1195,7 +1192,9 @@
       const coHocNgay = (id, ngay) => {
         const cau = ngay === today ? (per[id]?.tToday || 0) : (per[id]?.tQua || 0);
         const duTu = (per[id]?.learned || 0) >= MOC_TU_DANG_HOC;
-        return laNgayCoHoc(cau, !!dauNgay?.flow?.[id]?.has(ngay), duTu && !!dauNgay?.visit?.[id]?.has(ngay) && !cau);
+        // ⚠️ KHÔNG thêm `&& !cau`: ngày rảnh làm 5 câu mà thành "không học" còn 0 câu thành
+        // "có học" là vô lý, và trang em không có điều kiện đó (rà soát 25/11, V1).
+        return laNgayCoHoc(cau, !!dauNgay?.flow?.[id]?.has(ngay), duTu && !!dauNgay?.visit?.[id]?.has(ngay));
       };
       const daHoc = new Set(active.filter(s => coHocNgay(s.id, today)).map(s => s.id));
       const studiedToday = daHoc.size;
@@ -2820,7 +2819,9 @@
       (srs || []).forEach(s => {
         const g = G(s.student_id);
         if (laDaRetire(s)) { g.retired++; return; }
-        if (s.stage > 0) g.learned++;
+        // Mẫu số của "x/y từ đã thuộc" = đã thuộc + đang học của thầy/cô — KHÔNG phải
+        // stage > 0 (gồm cả từ máy đẩy em chưa trả lời câu nào). Rà soát 25/11, V3.
+        { const nh = nhomTuChoGiaoVien(s); if (nh === NHOM_TU.DA_THUOC || nh === NHOM_TU.DANG_HOC) g.learned++; }
         // NGƯỠNG MỀM (mức nhớ >= 75%), giống hệt con số em nhìn thấy ở trang của
         // mình và ở tab Tiến độ. Trước đây chỗ này dùng chuẩn CHẶT (bậc 5 + đủ
         // ngày đúng, mất hơn 55 ngày mới đạt) nên bảng luôn ghi "0/115 đã thuộc"
@@ -6590,7 +6591,7 @@
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
       pgStat = { _loaded: true, _coThuoc: !!kemThuoc };
-      const g = id => pgStat[id] = pgStat[id] || { learned: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
+      const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
       // docFodChoMucNho đã trả về ĐÚNG hình dạng { "em|từ": [true,false,...] },
@@ -6606,6 +6607,11 @@
         // của em, dù cùng gọi là "từ đang học". laTuDangHoc ở engine3.js là một
         // định nghĩa duy nhất cho cả hai trang.
         if (laTuDangHoc(s)) p.learned++;
+        // daVao = MẪU SỐ của "x/y từ đã thuộc": đúng hai nhóm thầy/cô (đã thuộc + đang
+        // học). Dùng p.learned làm mẫu thì từ đã qua kiểm tra cuối bậc 5 nằm ở tử mà
+        // không nằm ở mẫu → "60/40 từ đã thuộc" (rà soát 25/11, V3). p.learned giữ cho
+        // ngưỡng 20 từ của luật chuỗi/ngày học.
+        { const nh = nhomTuChoGiaoVien(s); if (nh === NHOM_TU.DA_THUOC || nh === NHOM_TU.DANG_HOC) p.daVao++; }
         if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
         if (laDaRetire(s)) { p.retired++; return; }
         // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
@@ -6635,7 +6641,7 @@
     }
     // Hiện "…" khi nhịp 2 chưa xong. Đừng hiện 0 — xem lời giải thích ở loadProgressData.
     const thuocHT = n => pgStat._coThuoc ? n : "…";
-    function pgOf(id) { return pgStat[id] || { learned: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
+    function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
     // nhãn quá hạn dùng chung cho các dòng lớp / học sinh
     function pgGroups() {
       const list = pgClasses.map(c => ({ ...c, _members: pgStudents.filter(s => s.class_id === c.id) }));
@@ -6668,7 +6674,7 @@
       // đây chỉ khiến hai trang trông như mâu thuẫn nhau.
       const nHS = active.length || 1;
       const tbHT = x => Math.round(x / nHS);
-      const tongHoc = sum(p => p.learned), tongThuoc = sum(p => p.mastered);
+      const tongHoc = sum(p => p.daVao), tongThuoc = sum(p => p.mastered);
       const pctThuoc = tongHoc ? Math.round(tongThuoc / tongHoc * 100) : 0;
       const dueTot = sum(p => p.due), odTotHT = sum(p => p.od);
       document.getElementById("pg-alltiles").innerHTML =
@@ -6709,7 +6715,7 @@
         const odTot = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
         const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
         const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
-        const learned = mem.reduce((a, s) => a + pgOf(s.id).learned, 0);
+        const learned = mem.reduce((a, s) => a + pgOf(s.id).daVao, 0);
         const mastered = thuocHT(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0));
         const q = act.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; }).length;
         if (hideEmpty && !s7) return "";
@@ -6813,7 +6819,7 @@
         for (let i = 0; i < 7; i++) {
           const d = addDaysStr(-i);
           const c = cau[d] || 0;
-          if (laNgayCoHoc(c, !!flowCuaEm[id]?.has(d), duTu && !!nghiCuaEm[id]?.has(d) && !c)) n++;
+          if (laNgayCoHoc(c, !!flowCuaEm[id]?.has(d), duTu && !!nghiCuaEm[id]?.has(d))) n++;
         }
         return n;
       };
@@ -6967,7 +6973,7 @@
       // của cả lớp không nói lên điều gì — 32 từ/em mới cho biết mức độ nặng nhẹ.
       const n = mem.length || 1;
       const tb = x => Math.round(x / n);
-      const hocTB = tb(mem.reduce((a, s) => a + pgOf(s.id).learned, 0));
+      const hocTB = tb(mem.reduce((a, s) => a + pgOf(s.id).daVao, 0));
       const thuocTB = pgStat._coThuoc ? tb(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0)) : "…";
       document.getElementById("pgc-tiles").innerHTML =
         tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em có làm bài tuần này`) +
@@ -7049,7 +7055,7 @@
           if (dB === null) return 1;
           return dB - dA || a.display_name.localeCompare(b.display_name);
         },
-        learned: (a, b) => pgOf(b.id).learned - pgOf(a.id).learned
+        learned: (a, b) => pgOf(b.id).daVao - pgOf(a.id).daVao
       }[sort] || ((a, b) => a.display_name.localeCompare(b.display_name)));
 
       // DÒNG HỌC SINH — trọng tâm là CON NGƯỜI, không phải bảng số.
@@ -7066,7 +7072,7 @@
           : ngay === 0 ? "học hôm nay"
           : ngay === 1 ? "học hôm qua"
           : `im ắng ${ngay} ngày`;
-        const pct = p.learned ? Math.round(p.mastered / p.learned * 100) : 0;
+        const pct = p.daVao ? Math.round(p.mastered / p.daVao * 100) : 0;
         const canNhac = ngay === null || ngay >= 3;
         return `<button class="stu-row" onclick="openStudentProgress('${s.id}')" ${s.is_active === false ? 'style="opacity:.5"' : ""}>
           <span class="stu-dot ${mau}"></span>
@@ -7087,9 +7093,9 @@
                MỘT con số phần trăm, mà thứ PG cần biết là "thuộc bao nhiêu trên
                đang học bao nhiêu" — 3/25 và 30/250 cùng ra 12%, nhìn thanh bar
                không phân biệt nổi. Màu vẫn theo đúng thang cũ. -->
-          <span class="stu-bar" data-tip="${thuocHT(p.mastered)} từ đã thuộc trên ${p.learned} từ đang học (${pct}%)" data-tip-pos="down">
-            <span class="badge ${pct >= 60 ? "green" : pct >= 30 ? "orange" : p.learned ? "red" : ""}">
-              ${thuocHT(p.mastered)}/${p.learned} thuộc</span>
+          <span class="stu-bar" data-tip="${thuocHT(p.mastered)} từ đã thuộc trên ${p.daVao} từ em đã học (${pct}%)" data-tip-pos="down">
+            <span class="badge ${pct >= 60 ? "green" : pct >= 30 ? "orange" : p.daVao ? "red" : ""}">
+              ${thuocHT(p.mastered)}/${p.daVao} thuộc</span>
           </span>
           ${canNhac ? '<span class="badge red stu-flag">cần nhắc</span>' : '<span class="stu-flag"></span>'}
           <span class="r-go">›</span></button>`;
@@ -7505,8 +7511,8 @@
         tile(p.due ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn", p.due ? "hôm nay em cần ôn" : "không tồn bài") +
         tile(p.od ? "red" : "green", p.od, icon("alert") + " Từ đã quá hạn", p.od ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
-        tile("accent", `${thuocHT(p.mastered)}/${p.learned}`, "Từ đã thuộc",
-              pgStat._coThuoc ? `còn ${p.learned - p.mastered} từ đang học` : "đang tính…") +
+        tile("accent", `${thuocHT(p.mastered)}/${p.daVao}`, "Từ đã thuộc",
+              pgStat._coThuoc ? `còn ${p.daVao - p.mastered} từ đang học` : "đang tính…") +
         tile(p.t7 && p.c7 / p.t7 >= .8 ? "green" : p.t7 ? "orange" : "", p.t7 ? Math.round(p.c7 / p.t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
         tile("", p.t14, "Câu / 14 ngày", "tổng lượt trả lời") +
@@ -7661,7 +7667,7 @@
           .sort((a, b) => a.pct - b.pct || b.od - a.od).slice(0, IN_TOI_DA_TU_YEU);
         return { s, soNgay, tu: ser.days[0], den: ser.days[ser.days.length - 1], ngayHoc: ser.days.filter((_, i) => coHoc(i)).length,
           cau, pct: cau ? Math.round(dung / cau * 100) : 0, chuoi, bietChuoi: Array.isArray(ser.flow),
-          thuoc: p.mastered, dangHoc: Math.max(0, p.learned - p.mastered), quaHan: p.od, yeu };
+          thuoc: p.mastered, dangHoc: Math.max(0, p.daVao - p.mastered), quaHan: p.od, yeu };
       }, 4);
       const ids = [...new Set(ra.flatMap(d => d.yeu.map(y => y.wid)))];
       const ten = {};
@@ -8711,7 +8717,6 @@
       xoaCanhBao("cai-dat");
       document.getElementById("cfg-intervals").value = (cfg.srs_intervals || []).join(",");
       document.getElementById("cfg-rounds").value = cfg.max_rounds_per_day;
-      document.getElementById("cfg-mastery").value = cfg.mastery_min_correct_days;
       document.getElementById("cfg-lapsefactor").value = cfg.lapse_interval_factor;
       document.getElementById("cfg-lapseth").value = cfg.lapse_threshold;
       document.getElementById("cfg-reuse").value = cfg.reuse_correct_after_days;
@@ -8738,10 +8743,10 @@
         o.after(p); o.setAttribute("aria-invalid", "true"); o.focus();
       };
       const so = (id, doc = parseInt) => doc(document.getElementById(id).value);
-      const v = { rounds: so("cfg-rounds"), mastery: so("cfg-mastery"), lapsefactor: so("cfg-lapsefactor", parseFloat),
+      const v = { rounds: so("cfg-rounds"), lapsefactor: so("cfg-lapsefactor", parseFloat),
         lapseth: so("cfg-lapseth"), reuse: so("cfg-reuse"), stagew: so("cfg-stagew"), accw: so("cfg-accw"),
         lowq: so("cfg-lowq"), fcbonus: so("cfg-fcbonus") };
-      for (const [k, id] of [["rounds","cfg-rounds"],["mastery","cfg-mastery"],["lapsefactor","cfg-lapsefactor"],
+      for (const [k, id] of [["rounds","cfg-rounds"],["lapsefactor","cfg-lapsefactor"],
           ["lapseth","cfg-lapseth"],["reuse","cfg-reuse"],["stagew","cfg-stagew"],["accw","cfg-accw"],
           ["lowq","cfg-lowq"],["fcbonus","cfg-fcbonus"]])
         if (!Number.isFinite(v[k]) || v[k] < 0) return loiO(id, "Nhập một số (0 trở lên), đừng để trống.");
@@ -8752,7 +8757,6 @@
       const entries = {
         srs_intervals: ivs,
         max_rounds_per_day: v.rounds,
-        mastery_min_correct_days: v.mastery,
         lapse_interval_factor: v.lapsefactor,
         lapse_threshold: v.lapseth,
         reuse_correct_after_days: v.reuse,
@@ -8806,12 +8810,11 @@
     }
     async function resetSrsDefaults() {
       if (!await confirmBox({ title: "↺ Về giá trị mặc định?", okText: "Điền mặc định",
-        message: "Khoảng ôn 1,3,7,14,30 · 3 lượt/ngày · 4 ngày-đúng · hệ số 0.7 · ngưỡng 2 · tái dùng 7 ngày · trọng số 60/40 · cảnh báo ≤2 câu · thưởng 5%",
+        message: "Khoảng ôn 1,3,7,14,30 · 3 lượt/ngày · hệ số 0.7 · ngưỡng 2 · tái dùng 7 ngày · trọng số 70/30 · cảnh báo ≤2 câu · thưởng 5%",
         note: "Chỉ điền vào ô, bạn vẫn phải bấm 💾 Lưu tham số để áp dụng." })) return;
       const d = V3_DEFAULTS;
       document.getElementById("cfg-intervals").value = d.srs_intervals.join(",");
       document.getElementById("cfg-rounds").value = d.max_rounds_per_day;
-      document.getElementById("cfg-mastery").value = d.mastery_min_correct_days;
       document.getElementById("cfg-lapsefactor").value = d.lapse_interval_factor;
       document.getElementById("cfg-lapseth").value = d.lapse_threshold;
       document.getElementById("cfg-reuse").value = d.reuse_correct_after_days;

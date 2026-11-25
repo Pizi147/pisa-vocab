@@ -3016,11 +3016,14 @@ HARD.unref && HARD.unref();
     })()`);
     return r === "OK" ? true : r;
   });
-  check("xếp hạng: YẾU NHẤT trước, quá hạn lâu chỉ để phân xử hoà", () => {
+  check("xếp hạng: YẾU NHẤT trước, nhưng chờ lâu thì YẾU THÊM (không đói suất mãi)", () => {
     const r = A.win.eval(`(function(){
       const yeu = { id: "yeu", _ov: 1,  _fixed: false, _srs: { stage: 1, lapses: 0 } };
-      const khoe = { id: "khoe", _ov: 30, _fixed: false, _srs: { stage: 4, lapses: 0 } };
-      if (xepHangOnTap(yeu, khoe) >= 0) return "tu khoe quá hạn lâu van duoc xep truoc tu yeu";
+      const khoe = { id: "khoe", _ov: 10, _fixed: false, _srs: { stage: 4, lapses: 0 } };
+      if (xepHangOnTap(yeu, khoe) >= 0) return "tu khoe moi qua han 10 ngay van duoc xep truoc tu yeu";
+      // rà soát 25/11 N2: chờ 30 ngày = yếu thêm 4 nấc → từ bậc 4 phải được vào trước
+      const choLau = { id: "choLau", _ov: 30, _fixed: false, _srs: { stage: 4, lapses: 0 } };
+      if (xepHangOnTap(choLau, yeu) >= 0) return "tu bac 4 cho 30 ngay van dung sau tu bac 1 moi den han — doi suat mai";
       // cùng độ khó thì mới xét quá hạn lâu hơn
       const a = { id: "a", _ov: 3,  _fixed: false, _srs: { stage: 2, lapses: 0 } };
       const b = { id: "b", _ov: 10, _fixed: false, _srs: { stage: 2, lapses: 0 } };
@@ -10539,8 +10542,10 @@ HARD.unref && HARD.unref();
     // ⚠️ Bản cũ: ghiNgayRanh(student.id).catch(() => {}) — nuốt trọn. Ngày kho không
     // giao gì mà dấu ghi hụt thì em vẫn đứt chuỗi, dù em không làm gì sai cả.
     const r = await S.win.eval(`(async function(){
-      const goc = window.ghiNgayRanh, gocWarn = console.warn;
+      const goc = window.ghiNgayRanh, gocWarn = console.warn, gocDk = window.duDieuKienChuoi;
       console.warn = () => {};
+      // phép thử này đo việc BÁO LỖI, không đo ngưỡng từ đang học (rà soát 25/11 V7)
+      window.duDieuKienChuoi = () => true;
       let lan = 0;
       window.ghiNgayRanh = async () => { lan++; return lan > 1; };   // lần đầu kho từ chối
       try {
@@ -10557,7 +10562,7 @@ HARD.unref && HARD.unref();
         for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 5));
         return JSON.stringify({ coBang: !!o, coNut, lanTruocBam, lan,
           conBang: !!document.querySelector('[data-cb="dau-ngay"]') });
-      } finally { window.ghiNgayRanh = goc; console.warn = gocWarn; xoaCanhBao("dau-ngay"); }
+      } finally { window.ghiNgayRanh = goc; console.warn = gocWarn; window.duDieuKienChuoi = gocDk; xoaCanhBao("dau-ngay"); }
     })()`);
     const o = JSON.parse(r);
     if (!o.coBang) return "ghi hụt dấu ngày nghỉ mà im lặng — em đứt chuỗi không hiểu vì sao";
@@ -11166,7 +11171,7 @@ HARD.unref && HARD.unref();
     //
     // Phép thử dựng đúng cảnh ấy, và chỉ đổi MỘT thứ giữa hai lần đo: có/không
     // có dòng flashcard_marks. Mọi thứ khác giữ nguyên.
-    //   bậc 5 · 4 lượt đầu ngày (1 đúng / 4)  → mức nhớ 70% khi KHÔNG có dấu
+    //   bậc 5 · 4 lượt đầu ngày (0 đúng / 4)  → mức nhớ 70% khi KHÔNG có dấu
     //                                          → mức nhớ 75% khi CÓ dấu
     // Kèm luôn cảnh "chỉ còn câu tự gõ": câu kho duy nhất đã làm đúng ở TRẮC
     // NGHIỆM hôm qua, nên chỉ còn suất ở dạng tự gõ. Nhờ vậy việc "tự gõ đã mở
@@ -11198,9 +11203,9 @@ HARD.unref && HARD.unref();
       DB.srs_states.push({ id: "rDau", student_id: "sDau", word_id: "wDau", stage: 5,
         correct_days: 3, lapses: 0, is_retired: false, self_retired: false, hoan_tat_bac_5: false,
         auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-1) });
-      // 4 lượt ĐẦU NGÀY, đúng 1 → tỷ lệ 25% → 60 + 40×0,25 = 70%.
-      // question_id = null: không chặn câu nào, và chuông cũng bỏ qua chúng.
-      [true, false, false, false].forEach((dung, i) =>
+      // 4 lượt ĐẦU NGÀY, sai cả 4 → tỷ lệ 0% → 70 + 30×0 = 70% (trọng số mặc định 70/30
+      // từ rà soát 25/11 L4). question_id = null: không chặn câu nào, chuông cũng bỏ qua.
+      [false, false, false, false].forEach((dung, i) =>
         DB.question_attempts.push({ id: 992000 + i, student_id: "sDau", session_id: null,
           word_id: "wDau", question_id: null, exercise_kind: "meaning_mc",
           result: dung ? "correct" : "wrong", is_first_of_day: true, answered_at: iso(-2 - i) }));
@@ -11925,7 +11930,7 @@ HARD.unref && HARD.unref();
     }
   });
 
-  await check("Ưu tiên: đặt hạn ôn về HÔM NAY, và từ chưa học thì lên bậc 1", async () => {
+  await check("Ưu tiên: đặt hạn ôn về HÔM NAY, và từ CHƯA HỌC bị từ chối (rà soát 25/11 N1)", async () => {
     const cu = DB.srs_states.map(r => ({ ...r }));
     try {
       const lay = w => DB.srs_states.find(x => x.student_id === "s1" && x.word_id === w);
@@ -11942,11 +11947,11 @@ HARD.unref && HARD.unref();
       if (sauA.next_review_date !== homNay) return `hạn ôn không về hôm nay: ${sauA.next_review_date}`;
       // ⚠️ KHÔNG được tụt bậc. Đặt cứng stage = 1 cho mọi từ là xoá công học của em.
       if (sauA.stage !== 4) return `ưu tiên làm TỤT BẬC từ 4 xuống ${sauA.stage}`;
-      if (a.moi) return "từ đã học mà báo là từ mới";
-      if (!b.ok) return "từ chưa học mà không ưu tiên được: " + b.error;
-      if (!sauB) return "từ chưa học: không tạo được dòng lịch ôn nào";
-      if (sauB.stage !== 1) return `từ chưa học phải lên bậc 1, đang là ${sauB.stage}`;
-      if (!b.moi) return "từ chưa học mà không báo là từ mới — lời nhắn cho em sẽ sai";
+      // ⚠️ Từ chưa học KHÔNG được thành bậc 1: bộ có hạn sẽ tính "đã học xong" mà em
+      // chưa trả lời câu nào (isWordDoneForDeadline).
+      if (b.ok) return "từ chưa học mà vẫn ưu tiên được — bộ có hạn sẽ 'xong' mà em không trả lời câu nào";
+      if (!b.error || b.error.length < 10) return "từ chối từ chưa học mà không nói vì sao";
+      if (sauB) return "từ chưa học: vẫn tạo dòng lịch ôn";
     } finally { DB.srs_states = cu; }
     return true;
   });
@@ -11973,6 +11978,13 @@ HARD.unref && HARD.unref();
         if (!kq.error || kq.error.length < 10) return `trường hợp "${ten}" từ chối mà không nói vì sao`;
       }
     } finally { DB.srs_states = cu; }
+    return true;
+  });
+  check("Ưu tiên: từ CHƯA HỌC không có nút ⚡ (rà soát 25/11 N1)", () => {
+    const chua = S.win.eval(`hangNutTu("wX", "x", undefined, false, false)`);
+    const hoc = S.win.eval(`hangNutTu("wX", "x", { stage: 2, next_review_date: "2099-01-01" }, false, false)`);
+    if (/data-uutien=/.test(chua)) return "từ chưa học vẫn hiện nút Ưu tiên";
+    if (!/data-uutien=/.test(hoc)) return "từ đã học (chưa tới hạn) mất nút Ưu tiên";
     return true;
   });
   check("Ưu tiên KHÔNG được tự dựng luật xếp mục riêng", () => {
@@ -12320,7 +12332,7 @@ HARD.unref && HARD.unref();
       const than = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
       if (/demTuDangHoc\(\s*curBuckets/.test(than))
         return "vẫn tự đếm từ bk.all — danh sách đó không mang _srs, sẽ luôn ra 0";
-      if (!/curBuckets\?\.soTuDangHoc|curBuckets\.soTuDangHoc/.test(than))
+      if (!/(curBuckets|bkNgay)\?\.soTuDangHoc|curBuckets\.soTuDangHoc/.test(than))
         return "không hỏi bk.soTuDangHoc thì lấy số từ đang học ở đâu ra";
       return true;
     });
@@ -14434,9 +14446,9 @@ HARD.unref && HARD.unref();
       // _coThuoc: số "đã thuộc" nạp chậm; chưa nạp xong thì badge ghi "…" thay vì
       // bịa số 0. Bật lên để phép kiểm dưới soi được con số thật.
       pgStat = { _loaded:true, _coThuoc:true,
-        x:{last:null,   learned:10, mastered:2, t7:0, c7:0, due:0, od:0, odMax:0, pending:0},
-        y:{last:tru(5), learned:10, mastered:5, t7:4, c7:3, due:1, od:0, odMax:0, pending:0},
-        z:{last:tru(0), learned:10, mastered:9, t7:9, c7:9, due:0, od:0, odMax:0, pending:0}};
+        x:{last:null,   learned:10, daVao:10, mastered:2, t7:0, c7:0, due:0, od:0, odMax:0, pending:0},
+        y:{last:tru(5), learned:10, daVao:10, mastered:5, t7:4, c7:3, due:1, od:0, odMax:0, pending:0},
+        z:{last:tru(0), learned:10, daVao:10, mastered:9, t7:9, c7:9, due:0, od:0, odMax:0, pending:0}};
       pgClassId = "c1";
       document.getElementById("pgc-sort").value = "quiet";
       renderClassStudents();
@@ -14532,8 +14544,8 @@ HARD.unref && HARD.unref();
       // _coThuoc: số "đã thuộc" nạp chậm; chưa nạp xong thì badge ghi "…" thay vì
       // bịa số 0. Bật lên để phép kiểm soi đúng con số thật.
       pgStat={_loaded:true, _coThuoc:true,
-        a:{last:null,   learned:10,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0},
-        b:{last:tru(0), learned:10,mastered:8,t7:5,c7:5,due:0,od:0,odMax:0,pending:0}};
+        a:{last:null,   learned:10, daVao:10,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0},
+        b:{last:tru(0), learned:10, daVao:10,mastered:8,t7:5,c7:5,due:0,od:0,odMax:0,pending:0}};
       pgClassId="c1"; renderClassStudents();`);
     const rows = [...d.querySelectorAll("#pgc-students .stu-row")];
     if (rows.length !== 2) return `vẽ ra ${rows.length} dòng, đáng lẽ 2`;
@@ -15432,7 +15444,7 @@ HARD.unref && HARD.unref();
     const w = A.win, d = A.win.document;
     w.eval(`pgStudents=[{id:"z1",display_name:"A",class_id:"cX",is_active:true}];
       pgClasses=[{id:"cX",name:"Lớp X"}];
-      pgStat={_loaded:true, z1:{last:null,learned:10,mastered:3,t7:2,c7:1,due:5,od:2,odMax:4,pending:0,pctSum:0,pctN:0}};
+      pgStat={_loaded:true, z1:{last:null,learned:10, daVao:10,mastered:3,t7:2,c7:1,due:5,od:2,odMax:4,pending:0,pctSum:0,pctN:0}};
       pgClassId="cX"; renderClassStudents();`);
     const row = d.querySelector("#pgc-students .stu-row");
     if (!row) return "không vẽ được dòng";
@@ -16193,7 +16205,7 @@ HARD.unref && HARD.unref();
     const hien = v => !d.getElementById("pg-view-" + v).classList.contains("hidden");
     w.eval(`pgStudents=[{id:"s1",display_name:"An",class_id:"c1",is_active:true}];
       pgClasses=[{id:"c1",name:"Lớp A"}];
-      pgStat={_loaded:true,s1:{last:null,learned:5,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0}};`);
+      pgStat={_loaded:true,s1:{last:null,learned:5, daVao:5,mastered:1,t7:0,c7:0,due:0,od:0,odMax:0,pending:0}};`);
     w.location.hash = ""; await cho(40);
 
     await w.eval("loadProgress()"); await cho(40);
@@ -17468,7 +17480,7 @@ HARD.unref && HARD.unref();
       return "thiếu nút về tròn (icon + aria-label + showHome)";
     const td = vs.querySelector("#set-tien-do");
     if (!td || td.querySelectorAll(".sc-thanh").length !== 1) return "thiếu thanh tiến độ";
-    if (!/\d+\/\d+ từ đã học · \d+ đã thuộc/.test(td.textContent)) return "chữ thanh: " + td.textContent.trim();
+    if (!/\d+\/\d+ từ đã học · \d+ nhớ tốt/.test(td.textContent)) return "chữ thanh: " + td.textContent.trim();
     const nut = [...vs.querySelectorAll(".hai-nut-lon > button")].map(b => b.getAttribute("onclick"));
     return nut.join("|") === "openFlashcardPicker()|openModePicker()" ? true : nut.join("|");
   });
@@ -18252,7 +18264,7 @@ HARD.unref && HARD.unref();
   // ---- V7: Cài đặt — 0 hợp lệ, ô trống không lưu rỗng, tổng trọng số = 100 ----
   const cfgDat = (kv) => A.win.eval(`(function(kv){ Object.entries(kv).forEach(([id,v]) => document.getElementById(id).value = v); })(${JSON.stringify(kv)})`);
   const cfgGiaTri = key => (DB.app_config.find(r => r.key === key) || {}).value;
-  const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-mastery": "4", "cfg-lapsefactor": "0.7",
+  const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefactor": "0.7",
     "cfg-lapseth": "2", "cfg-reuse": "7", "cfg-stagew": "60", "cfg-accw": "40", "cfg-lowq": "2", "cfg-fcbonus": "5" };
   const loiDuoi = id => { const o = A.win.document.getElementById(id); const n = o && o.nextElementSibling;
     return n && n.classList.contains("cfg-loi") ? n.textContent.trim() : ""; };
@@ -19067,20 +19079,24 @@ HARD.unref && HARD.unref();
     check("game nháp: lichSuXP — trần câu/ngày, thưởng xong ôn + chuỗi CHỈ ngày xong ôn, 'chơi lại' cắt từ ngày", () => {
       const r = GR.lichSuXP(emTay), m = Object.fromEntries(r.map(x => [x.ngay, x]));
       const sai = [];
-      if (m["2026-11-01"]?.xp !== 50 + 30 + 5) sai.push("01/11: " + JSON.stringify(m["2026-11-01"]));
-      if (m["2026-11-02"]?.xp !== 30 + 30 + 10) sai.push("02/11 (chuỗi 2): " + JSON.stringify(m["2026-11-02"]));
+      // Số theo LUAT rà soát 25/11 (V11): trần câu 100/ngày, xong ôn +100.
+      if (m["2026-11-01"]?.xp !== 50 + 100 + 5) sai.push("01/11: " + JSON.stringify(m["2026-11-01"]));
+      if (m["2026-11-02"]?.xp !== 30 + 100 + 10) sai.push("02/11 (chuỗi 2): " + JSON.stringify(m["2026-11-02"]));
       if (m["2026-11-03"]) sai.push("ngày rảnh 03/11 lại có XP");
-      if (m["2026-11-05"]?.xp !== 250) sai.push("05/11 phải chạm trần 250: " + JSON.stringify(m["2026-11-05"]));
-      if (r[r.length - 1].luy !== 405 || r[r.length - 1].cap !== 2) sai.push("tổng ≠ 405 / cấp 2");
+      if (m["2026-11-05"]?.xp !== 100) sai.push("05/11 phải chạm trần 100: " + JSON.stringify(m["2026-11-05"]));
+      if (r[r.length - 1].luy !== 395 || r[r.length - 1].cap !== 2) sai.push("tổng ≠ 395 / cấp 2");
       const lai = GR.lichSuXP({ ...emTay, tinhTu: "2026-11-02" });
       if (lai[0]?.ngay !== "2026-11-02" || lai[0].xpChuoi !== 5) sai.push("chơi lại từ 02/11: " + JSON.stringify(lai[0]));
       return sai.length ? sai.join("; ") : true;
     });
     check("game nháp: huyHieuDatDuoc đúng ví dụ tay (ngày đạt, chuỗi, chính xác, bậc 5, cấp)", () => {
       const h = Object.fromEntries(GR.huyHieuDatDuoc({ soTuDaThuoc: 50 }, emTay).map(x => [x.ma, x.ngay]));
-      const mong = { "buoc-dau": "2026-11-01", "xong-bai": "2026-11-01", "chinh-xac": "2026-11-05", "thuoc-50": null };
+      const mong = { "buoc-dau": "2026-11-01", "xong-bai": "2026-11-01", "thuoc-50": null };
       const sai = Object.entries(mong).filter(([k, v]) => !(k in h) || h[k] !== v).map(([k, v]) => `${k} mong ${v}, được ${h[k]}`);
-      ["nep-hoc", "chuoi-7", "chuoi-30", "cap-5"].forEach(k => { if (k in h) sai.push(k + " đạt oan"); });
+      // 05/11: 40 câu đúng nhưng KHÔNG xong ôn → "Tay chắc" không được tính (rà soát 25/11 L10)
+      ["nep-hoc", "chuoi-7", "chuoi-30", "cap-5", "chinh-xac"].forEach(k => { if (k in h) sai.push(k + " đạt oan"); });
+      const cx = GR.huyHieuDatDuoc({}, { ...emTay, ngayXongOn: [...emTay.ngayXongOn, "2026-11-05"] });
+      if ((cx.find(x => x.ma === "chinh-xac") || {}).ngay !== "2026-11-05") sai.push("ngày xong ôn + 40/40 đúng mà không đạt Tay chắc");
       if (GR.huyHieuDatDuoc({ soTuDaThuoc: 49 }, emTay).some(x => x.ma === "thuoc-50")) sai.push("49 từ bậc 5 vẫn đạt 50");
       const ch = GR.huyHieuDatDuoc({}, { ...emTay, ngayChuoi: Array.from({ length: 7 }, (_, i) => `2026-11-1${i}`) });
       if ((ch.find(x => x.ma === "chuoi-7") || {}).ngay !== "2026-11-16") sai.push("chuỗi 7 không đạt đúng ngày thứ 7");
@@ -19097,7 +19113,7 @@ HARD.unref && HARD.unref();
         const qa = [], ss = [], srs = []; let k = 0;
         const them = (s, n, result, f) => qa.push({ id: "q" + String(k++).padStart(5, "0"), student_id: s, word_id: "w" + k,
           result, is_first_of_day: f, answered_at: luc(n), exercise_kind: "cloze_mc" });
-        // Em A: 10 ngày liền, mỗi ngày 30 đúng-đầu + 5 sai-đầu + 10 đúng-sau + 20 bỏ qua (=325 → trần 250) + xong ôn
+        // Em A: 10 ngày liền, mỗi ngày 30 đúng-đầu + 5 sai-đầu + 10 đúng-sau + 20 bỏ qua (=325 → trần 100) + xong ôn
         for (let n = -10; n <= -1; n++) {
           for (let i = 0; i < 30; i++) them("a", n, "correct", true);
           for (let i = 0; i < 5; i++) them("a", n, "wrong", true);
@@ -19118,12 +19134,12 @@ HARD.unref && HARD.unref();
         const sai = [];
         const e = (ten, duoc, mong) => { if (JSON.stringify(duoc) !== JSON.stringify(mong)) sai.push(`${ten}: ${JSON.stringify(duoc)} ≠ ${JSON.stringify(mong)}`); };
         e("số em", [kq.soEm, kq.soEmCoHoc], [3, 2]);
-        e("cấp cao/thấp/trung vị", [kq.capCaoNhat, kq.capThapNhat, kq.capTrungVi], [7, 1, 4]);
+        e("cấp cao/thấp/trung vị", [kq.capCaoNhat, kq.capThapNhat, kq.capTrungVi], [6, 1, 3.5]);
         e("tuần đầu / không lên", [kq.lenCapTuanDau, kq.khongLenCap], [1, 1]);
-        e("XP em A", kq.em.find(x => x.ten === "Em A").tongXP, 10 * 280 + 245);
+        e("XP em A", kq.em.find(x => x.ten === "Em A").tongXP, 10 * (100 + 100) + 245);
         const hh = Object.fromEntries(kq.huyHieu.map(h => [h.ma, h.soEm]));
         e("huy hiệu", hh, { "buoc-dau": 1, "xong-bai": 1, "nep-hoc": 1, "chuoi-7": 1, "chuoi-30": 0, "chinh-xac": 0, "thuoc-50": 1, "cap-5": 1 });
-        e("ngày mỗi nấc", kq.ngayTBMoiNac.map(n => n.ngayTB), [1, 2, 4, 5, 7, 9]);
+        e("ngày mỗi nấc", kq.ngayTBMoiNac.map(n => n.ngayTB), [1, 3, 5, 7, 9]);
         return sai.length ? sai.join("; ") : true;
       } finally { fs.rmSync(ra, { recursive: true, force: true }); }
     });
@@ -19178,6 +19194,59 @@ HARD.unref && HARD.unref();
         ? true : "khu mô phỏng không gắn với isAdmin() (" + mo.length + " chỗ mở)";
     });
   }
+
+  // ============================================================
+  // RÀ SOÁT LUẬT HỌC 25/11 — docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md
+  // ============================================================
+  check("rà soát luật 25/11 N3: đúng mà CHƯA tới hạn → giữ ngày hẹn; tới hạn → lên bậc như cũ", () => {
+    const r = JSON.parse(A.win.eval(`JSON.stringify((function(){
+      const xa = addDaysStr(7);
+      const som = applyFirstOfDay(V3_DEFAULTS, { stage: 4, lapses: 0, correct_days: 4, next_review_date: xa }, true);
+      const dung = applyFirstOfDay(V3_DEFAULTS, { stage: 4, lapses: 0, correct_days: 4, next_review_date: todayStr() }, true);
+      const moi = applyFirstOfDay(V3_DEFAULTS, { stage: 0, lapses: 0, correct_days: 0, next_review_date: xa }, true);
+      const tut = applyFirstOfDay(V3_DEFAULTS, { stage: 3, recover_stage: 5, lapses: 1, correct_days: 4, next_review_date: xa }, true);
+      return { xa, som, dung, moi, tut, h1: addDaysStr(1), h14: addDaysStr(14), h7: addDaysStr(7) };
+    })())`));
+    if (r.som.stage !== 4 || r.som.next_review_date !== r.xa) return "luyện sớm vẫn dời hạn: " + JSON.stringify(r.som);
+    if (r.dung.stage !== 5) return "tới hạn mà không lên bậc";
+    if (r.moi.stage !== 1 || r.moi.next_review_date !== r.h1) return "từ mới không vào lịch ôn đúng: " + JSON.stringify(r.moi);
+    if (r.tut.stage !== 4 || r.tut.next_review_date === r.xa) return "từ đang tụt tạm phải đặt lại hạn: " + JSON.stringify(r.tut);
+    return true;
+  });
+  check("rà soát luật 25/11 V4 + V9: từ máy đẩy không 'đang học'; từ CHỜ DUYỆT không bị rút sau 28 ngày", () => {
+    if (A.win.eval(`laTuDangHoc({ stage: 1, auto_qua_han: true })`)) return "từ máy đẩy (chưa trả lời) vẫn tính là đang học";
+    if (!A.win.eval(`laTuDangHoc({ stage: 2 })`)) return "từ bậc 2 bình thường mất 'đang học'";
+    if (A.win.eval(`daQuaCu({ _ov: 30, _srs: { stage: 1, auto_qua_han: true, self_retired: true, is_retired: true } })`))
+      return "từ chờ duyệt bị rút khỏi bài ôn — quản trị lại không cho nghỉ, từ lơ lửng";
+    if (!A.win.eval(`daQuaCu({ _ov: 30, _srs: { stage: 1, auto_qua_han: true } })`)) return "luật 28 ngày không còn chạy";
+    return true;
+  });
+  check("rà soát luật 25/11 V10: Tồn đọng bên quản trị đếm từ máy đẩy 1-2 ngày trước như trang em", () => {
+    const n = A.win.eval(`chiaTuTheoTran([
+      { word_id: "A0", stage: 1, auto_qua_han: true, next_review_date: todayStr() },
+      { word_id: "A1", stage: 1, auto_qua_han: true, next_review_date: addDaysStr(-1) },
+      { word_id: "A2", stage: 1, auto_qua_han: true, next_review_date: addDaysStr(-2) }],
+      todayStr(), { A0: 2, A1: 2, A2: 2 }).tong`);
+    return n === 3 ? true : "chỉ tính " + n + "/3 từ của bộ quá hạn";
+  });
+  check("rà soát luật 25/11 L5: kiểm tra cuối bậc 5 chỉ ra dạng TỰ GÕ khi dựng được", () => {
+    const r = A.win.eval(`(function(){
+      const se = (id, d, sy) => [{ id, part_of_speech: "verb", definition: d, example_sentence: "", word_synonyms: [{ synonym_text: sy }] }];
+      const wk = { id: "wk", term: "adapt", set_id: "s", word_senses: se("d", "thích nghi", "adjust"), questions: [],
+        _srs: { stage: 5, next_review_date: todayStr(), lapses: 0 }, _fodResults: [true, true, true] };
+      const all = [wk, ...["a","b","c","d"].map(x => ({ id: x, term: "t" + x, set_id: "s", word_senses: se("d" + x, "nghĩa " + x, "s" + x) }))];
+      const kinds = new Set();
+      for (let i = 0; i < 40; i++) buildReviewItems(wk, all, {}, V3_DEFAULTS).forEach(it => kinds.add(it.kind));
+      return [...kinds].join(",");
+    })()`);
+    return r && r.split(",").every(k => /_type$/.test(k)) ? true : "kiểm tra cuối còn ra: " + r;
+  });
+  check("rà soát luật 25/11 V1: 'ngày rảnh' không còn điều kiện '0 câu' ở Tổng quan / báo cáo tuần / lớp", () => {
+    const src = fs.readFileSync(path.join(APP, "admin.html"), "utf8") + fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const hong = src.split("\n").filter(d => /laNgayCoHoc\(/.test(d) || /ranhEm\?\.has/.test(d))
+      .filter(d => /&& !cau\)|&& !c\)\)|!\(ng\[d\] > 0\)/.test(d));
+    return hong.length ? "còn: " + hong.map(d => d.trim()).join(" | ") : true;
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

@@ -29,8 +29,12 @@ async function docDuLieuGameEm(em) {
       (kqA.error || kqS.error || flow.loiDoc || "mạng chập chờn") + ". Tải lại trang để thử lại.");
   const byDay = hd.byDay || {};
   // Ngày xong ôn mà không có câu nào (buổi ôn rỗng) vẫn có thể là ngày có học — hỏi đúng hàm.
-  const ngayCoHoc = [...new Set([...Object.keys(byDay), ...flow])]
-    .filter(d => laNgayCoHoc(byDay[d] || 0, flow.has(d))).sort();
+  // ĐỦ BA ĐƯỜNG như trang em (chartKpis): đường ngày rảnh cần ≥ MOC_TU_DANG_HOC từ đang
+  // học — số của HÔM NAY, cùng cách xấp xỉ với chartKpis (rà soát 25/11, V12).
+  const ranh = hd.ngayRanh || new Set();
+  const duTu = demTuDangHoc(kqS.rows) >= MOC_TU_DANG_HOC;
+  const ngayCoHoc = [...new Set([...Object.keys(byDay), ...flow, ...ranh])]
+    .filter(d => laNgayCoHoc(byDay[d] || 0, flow.has(d), duTu && ranh.has(d))).sort();
   return {
     id, ten: em.display_name || em.username || id,
     luot: kqA.rows.map(a => ({ ...a, ngay: localDateStr(new Date(a.answered_at)) })),

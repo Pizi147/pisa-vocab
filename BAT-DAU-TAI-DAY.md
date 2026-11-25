@@ -504,6 +504,17 @@ giữ ưu tiên vô thời hạn), cũng không neo vào ngày giao (trước h�
 ngược lại, và điều đó sai kể từ khi có luật ép bậc 1: với từ bị ép, "số ngày quá hạn" chỉ
 nói bài được giao lâu chưa, không nói em sắp quên tới đâu.
 
+⚠️ **NHƯNG TUỔI CHỜ CŨNG ĐƯỢC TÍNH** (rà soát 25/11, N2): `doKhoOnTap` = bậc − số lần quên
+(tối đa 3) − **⌊số ngày quá hạn / 7⌋**. Không có vế cuối thì em nợ nhiều có từ bậc 4 chờ
+**30/30 ngày** vẫn không vào buổi nào (mỗi ngày ≥ 50 từ bậc 1–2 chen trước) — trái với chính
+lời hứa "phần vượt trần tự dồn sang buổi kế tiếp". Nay từ bậc 4 chờ lâu nhất khoảng 3–4 tuần.
+Nhóm A vẫn đứng trước, nên nợ cũ già không chen được bài tuần này.
+
+⚠️ `chiaTuTheoTran` (bảng Tồn đọng quản trị) cũng đưa **mọi từ chưa xong của bộ quá hạn** vào
+mục hôm nay, đúng như `_quaHanBoGiao` của `bucketOf` — trước đây bỏ sót từ máy đẩy 1–2 ngày trước.
+Còn hai chỗ nó vẫn là **ước lượng**: không tính trần của hai mục quá hạn, và không thấy từ của
+bộ quá hạn mà em chưa mở web lần nào (chưa có dòng srs).
+
 ⚠️ **Ô "TỪ CẦN LÀM" đếm TỪ, không đếm CÂU**, và tử số với mẫu số phải **cùng nguồn**
 (`conLaiTuCua` / `tongTuCua`). Trộn nguồn ra `100 TỪ CẦN LÀM · trên tổng 50 từ`.
 
@@ -529,7 +540,7 @@ có hạn **mãi mãi hiện quá hạn** dù em đã học hết.
 — chạy lại bao nhiêu lần cũng không đụng vào tiến độ sẵn có. **Không ghi** `last_result_date`
 hay `updated_at`: đó là bịa lịch sử học.
 
-Nhãn hiển thị: `stageLabel` trả **"⏳ chưa học"** cho từ mang cờ — đổi CHỮ trong badge sẵn
+Nhãn hiển thị: `stageLabel` trả **"⏳ nợ từ bộ trễ hạn"** cho từ mang cờ — đổi CHỮ trong badge sẵn
 có, không thêm badge thứ hai (dòng từ đã chật).
 
 ### 4.5r3. TỰ CHO NGHỈ sau 4 tuần (`NGAY_CHO_NGHI = 28`)
@@ -537,7 +548,12 @@ Từ mang cờ `auto_qua_han` (em **chưa từng trả lời**) mà quá hạn h
 **quản trị** ghi `is_retired = true` rồi báo lên chuông.
 
 ⚠️ Ghi từ trang quản trị chứ không từ trang học sinh: đây là quyết định của thầy/cô, PG
-phải nhìn thấy nó xảy ra. Khôi phục bằng `khoiPhucTuDaBo` ở màn Tiến độ.
+phải nhìn thấy nó xảy ra. Khôi phục bằng `khoiPhucTuDaBo` ở màn Tiến độ — và nút **"Học lại"**
+trên trang em (`restoreWord`) cũng làm đúng như thế: **đặt hạn về hôm nay**. Giữ hạn cũ thì từ
+vẫn "quá cũ", rút khỏi bài ôn ngay và bị cho nghỉ lại (rà soát 25/11, N4).
+
+⚠️ **Không rút từ đang CHỜ DUYỆT** (`daQuaCu` có `!laChoDuyet`): quản trị không tự cho nghỉ
+chúng, nên rút ở engine là từ lơ lửng — không học, không nghỉ.
 
 ⚠️ **Chỉ đụng từ CHƯA TỪNG trả lời.** Từ em đã học rồi thì dù quá hạn bao lâu cũng không
 được cho nghỉ — đó là vốn em đã bỏ công, bỏ đi là mất thật. Có phép thử canh.
@@ -553,8 +569,10 @@ lịch. Có phép thử quét trang em, chặn mọi nút kiểu đó quay lại
 
 ### 4.5q. "Đang học" và "đã thuộc" ĐO BẰNG HAI THƯỚC KHÁC NHAU — cố ý
 **Trên trang của em** (và chỉ ở đó):
-- **đang học** = `stage > 0 && stage < 5 && !is_retired` (bậc SRS, chuẩn chặt)
-- **đã thuộc / Nhớ tốt** = `looksMastered(_pct)` tức mức nhớ **≥ 75%** (ngưỡng mềm, xem 4.5)
+- **đang học** = `laTuDangHoc` — bậc ≥ 1, **không** phải từ máy đẩy (`auto_qua_han`), chưa được
+  duyệt cho nghỉ, chưa qua kiểm tra cuối bậc 5. Đây cũng là số dùng cho ngưỡng chuỗi 15/20 từ.
+- **Nhớ tốt** = `looksMastered(_pctNho)` tức mức nhớ **≥ 75%**, KHÔNG cộng 5% thẻ (ngưỡng mềm, xem 4.5).
+  Mọi chữ trên trang em đều là "Nhớ tốt"; nút **"Đã thuộc"** ở trang em là **xin nghỉ từ**, chuyện khác.
 
 Nghĩa là một từ **100% mức nhớ nhưng mới bậc 3 được đếm ở CẢ HAI cùng lúc**. "Đang học"
 chỉ giảm khi từ lên **bậc 5** hoặc bị bỏ khỏi lịch ôn — **không** giảm khi đạt 100%.
@@ -642,8 +660,8 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 |---|---|---|
 | 1 | **Chấm bài chỉ có HAI luật** | Đúng khi em gõ **từ gốc**, hoặc gõ **đúng nguyên văn chữ nằm trong `**...**`** mà thầy/cô soạn. Máy **không tự đoán** dạng chia, số nhiều hay từ cùng gốc. |
 | 2 | **Flashcard chỉ lật thẻ** | Lật sang mặt sau lần đầu → **+5% mức nhớ, đúng một lần**. Không có nút tự đánh giá, không xếp thứ tự, không đụng lịch ôn. |
-| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi. |
-| 4 | **"Có học" = từ 10 câu ĐÃ LƯU** | `laNgayCoHoc` · `MOC_CAU_CO_HOC`. Em làm 1–9 câu vẫn được ghi nhận nhưng gọi đúng tên: *"mới vào làm vài câu"*. |
+| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi. **Cả hai dấu (`flow` và ngày rảnh) đều cần đủ từ đang học** (`duDieuKienChuoi`: ngày 1 không cần · ngày 2–7 ≥ 15 · từ ngày 8 ≥ 20). Buổi ôn vắt qua nửa đêm ghi dấu cho **ngày của buổi**. |
+| 4 | **"Có học" — ba đường** (bản 4, 02/09) | `laNgayCoHoc`: **10 câu ĐÃ LƯU** (`MOC_CAU_CO_HOC`) · **hoặc** đạt chuỗi hôm đó · **hoặc** ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào). Em làm 1–9 câu mà không có hai đường kia thì gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
 | 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V22** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
@@ -1481,12 +1499,10 @@ thì bị chen mất chỗ.
 `idem_key` (V14) và `sense_id`: gửi thử, thấy báo thiếu cột thì nhớ lại và gửi tiếp
 không kèm cột đó. Mọi thứ còn lại của lượt (bậc, ngày ôn kế tiếp) vẫn được lưu.
 
-**Ngưỡng "đã thuộc" GIỮ NGUYÊN, không đổi.** Prompt đợt này đề nghị đổi trang thầy/cô
-sang chuẩn chặt (bậc 5), nhưng đó là **đảo lại đúng quyết định PG đã chốt** sau khi
-gặp cảnh thật: bảng ghi "0/115 đã thuộc" trong khi chính em đó thấy "24/115" — hai nơi
-nói hai đằng. Có phép thử canh (`mọi nơi HIỂN THỊ 'đã thuộc' đều dùng ngưỡng mềm 75%`).
-Thứ đã làm là chốt cho chắc: **nhãn 75% không được đụng vào bậc hay lịch ôn** — có
-phép thử riêng canh chuyện đó.
+**Ngưỡng "đã thuộc": đọc §4b-5, đừng đọc đoạn cũ ở đây.** Đoạn này từng ghi "trang thầy/cô
+dùng ngưỡng mềm 75%" — **đã lỗi thời**: trang thầy/cô và mọi thống kê dùng **bậc 5**, trang
+em dùng mốc mềm 75% và gọi là **"Nhớ tốt"**. Điều vẫn đúng: **nhãn 75% không được đụng vào
+bậc hay lịch ôn** — có phép thử riêng canh chuyện đó.
 
 **Bẫy phụ, bắt được nhờ chính phép thử của kho:** tôi viết
 `new Date().toISOString().slice(0,10)` để lấy "hôm nay" trong một phép thử. Đó là ngày
@@ -2942,8 +2958,21 @@ Khoảng:       1   3   7   14  30   (ngày)
 > Index dùng múi giờ `Asia/Ho_Chi_Minh`, không phải UTC — dùng UTC thì em nào học
 > trước 7h sáng sẽ bị mất kết quả đầu ngày.
 
-**Ba mức ôn** ở trang học sinh: quá hạn ≥2 ngày (đỏ) · quá hạn 1 ngày (cam) · đến hạn hôm nay.
-Mỗi mức tối đa 3 lượt/ngày (`REVIEW_MAX_ROUNDS`).
+**Ba mức ôn** ở trang học sinh: quá hạn **đúng 2 ngày** (đỏ) · quá hạn 1 ngày (cam) · hôm nay
+(gồm cả từ quá hạn ≥ 3 ngày và từ của bộ giao quá hạn). Mục quá hạn chỉ cần 1 lượt; mục hôm nay
+tối đa 3 lượt/ngày (`REVIEW_MAX_ROUNDS`).
+
+**Luyện sớm KHÔNG dời hạn** (rà soát 25/11, N3). Đúng ở lượt đầu ngày mà từ **chưa tới hạn**
+(thường là bài tập trong bộ) → bậc giữ nguyên **và ngày hẹn giữ nguyên**. Bản cũ đặt lại hạn =
+hôm nay + khoảng của bậc hiện tại, nên em luyện bộ cũ mỗi tuần thì từ bậc 4 kẹt bậc 4 mãi.
+Sai thì vẫn tụt và hẹn mai như cũ. Từ đang tụt tạm vẫn đặt lại hạn.
+
+**Kiểm tra cuối bậc 5 ưu tiên dạng tự gõ** (rà soát 25/11, L5): qua lần này là nghỉ vĩnh viễn,
+nên `buildReviewItems` thử các dạng gõ trước, chỉ rơi xuống trắc nghiệm khi không dựng nổi câu gõ.
+
+**Mức nhớ mặc định 70/30** (bậc/độ chính xác — trước 60/40): bậc 3 đúng hết = 72% (chưa "Nhớ
+tốt"), bậc 4 = 86%. ⚠️ Kho thật có thể đang lưu 60/40 trong `app_config` — mặc định chỉ dùng khi
+chưa lưu gì. Muốn áp: Cài đặt → "↺ Về mặc định" → Lưu.
 
 ---
 
@@ -2961,6 +2990,38 @@ Repo: **github.com/Pizi147/pisa-vocab** (Private). Xem `HUONG-DAN-BACKUP-GITHUB.
 một chuỗi lỗi vì việc này.
 
 ---
+
+### 6a-luật-25-11. RÀ SOÁT LUẬT HỌC 25/11/2026 — PG CHO SỬA "THEO KHUYẾN NGHỊ"
+
+Báo cáo đầy đủ (số liệu, cách tái hiện): `docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md`. Phép thử:
+khối `RÀ SOÁT LUẬT HỌC 25/11` cuối `kiem-thu.js`. **Đã đổi luật** — đừng "sửa lại cho giống cũ":
+
+| # | Luật mới | Chỗ |
+|---|---|---|
+| N1 | ⚡ Ưu tiên **từ chối từ chưa học** (nút không hiện). Bản 02/09 cho lên bậc 1 "coi như đã học" → bộ có hạn "xong" mà em không trả lời câu nào | `uuTienOnTu`, `hangNutTu` |
+| N2 | Xếp yếu nhất trước **có tính tuổi chờ** (7 ngày = một nấc) | `doKhoOnTap` · §4.5r |
+| N3 | Đúng mà **chưa tới hạn** → giữ nguyên ngày hẹn | `applyFirstOfDay` · §7 |
+| N4 | "Học lại" trên trang em đặt hạn về hôm nay | `restoreWord`, `restoreWordProgress` · §4.5r3 |
+| V1 | Ngày rảnh + ≥ 20 từ là "có học" **dù làm thêm câu nào** (bỏ `&& !cau` ở Tổng quan / báo cáo tuần / lớp) | `admin.html`, `activitySeries` |
+| V3 | Mẫu số "x/y từ đã thuộc" = đã thuộc + đang học (`p.daVao`); `p.learned` chỉ còn cho ngưỡng 20 từ | `admin.html` |
+| V4 | `laTuDangHoc` **trừ từ máy đẩy** | `engine3.js` · §4.5q |
+| V5/V6 | Trang em: mọi chữ ≥ 75% là **"Nhớ tốt"**, chip lọc cùng thước với ô; đếm không cộng 5% thẻ (`_pctNho`) | `hoc-sinh.html`, `stageLabel` |
+| V7 | Dấu ngày rảnh cũng chịu ngưỡng 15/20 từ như dấu `flow` | `ghiDauNgayNghi` · §4b-3 |
+| V8 | Buổi ôn vắt qua nửa đêm ghi dấu cho **ngày của buổi** | `_renderReviewDoneThat`, `ghiDauXongFlow(status, buoi)` |
+| V9 | `daQuaCu` không rút từ đang chờ duyệt | `engine3.js` |
+| V10 | `chiaTuTheoTran` đưa từ chưa xong của bộ quá hạn vào mục hôm nay | `engine3.js` |
+| V11/V12/L10 | Game nháp: trần câu 100, xong ôn +100; "ngày có học" đủ 3 đường; "Tay chắc" chỉ ngày xong ôn; huy hiệu "50 từ thuộc hẳn" | `game-rules.js`, `game-du-lieu.js`, `HUONG-DAN-GAME-NHAP.md` |
+| L1/L2/L7 | Cài đặt: **bỏ ô "Số ngày-đúng để Đã thuộc"** (không làm gì; giá trị cũ trong kho vẫn để yên); sửa lời giải thích "Số lượt"; thêm dòng cảnh báo đổi tham số giữa chừng | `admin.html` |
+| L4 | Mặc định mức nhớ **70/30** (chỉ áp khi kho chưa lưu — kho thật phải bấm "Về mặc định" rồi Lưu) | `V3_DEFAULTS` |
+| L5 | Kiểm tra cuối bậc 5 ưu tiên dạng tự gõ | `buildReviewItems` |
+| L8/L9 | Sửa tài liệu tự mâu thuẫn (§4b-4, §7, 4.5q, 4.5r2, 6a-3quaterdecies) và lời hướng dẫn cho em | — |
+
+**CHƯA LÀM, và vì sao:**
+- **V2** (từ "Giao thêm từ" học trong bài tập bị đếm là từ mới sau khi tải lại trang) — sửa đúng
+  cần một cột mới trong `question_attempts` + sửa hàm ghi V18 (file V24). Hậu quả hiện nay chỉ là
+  hộp nhắc 45/60 hỏi oan; N1 đã bịt một nửa nguồn (⚡).
+- **L3** ("hay quên" hết hạn sau 30 ngày) — cần đọc thêm lịch sử mỗi lần ghi câu, hoặc một cột mới.
+- **L6** (trần tổng mỗi ngày) — đụng tới thứ tự ưu tiên giữa ba mục và nhóm A; cần PG chốt cách chia.
 
 ### 6a-rà-soát. ĐỢT RÀ SOÁT + SỬA TOÀN WEB 21/11/2026
 

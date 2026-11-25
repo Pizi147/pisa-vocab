@@ -9,6 +9,19 @@ mâu thuẫn nhau, và luật nào cho kết quả vô lý với học sinh th�
 - Điều PG đã chốt có lý do ghi trong tài liệu **không** tính là lỗi. Chỗ nào điều chốt cho
   kết quả vô lý mà tài liệu chưa lường thì ghi **"đề xuất xem lại"**.
 
+## Cập nhật 25/11 (chiều) — PG: "ok theo khuyến nghị"
+
+Đã sửa theo khuyến nghị: **N1 · N2 · N3 · N4 · V1 · V3 · V4 · V5 · V6 · V7 · V8 · V9 · V10 · V11 · V12 · L1 · L2 · L4 · L5 ·
+L7 · L8 · L9 · L10** (L11 hết theo V7). Tóm tắt luật mới: `BAT-DAU-TAI-DAY.md` mục **6a-luật-25-11**.
+
+Hai chỗ chọn giữa hai phương án:
+- **V7** — chọn "ngày rảnh cũng chịu ngưỡng 15/20 từ" thay vì "ngày xong bài dưới ngưỡng vẫn giữ chuỗi": phương án sau để em
+  3 từ có chuỗi 100 ngày bằng 3 câu/ngày, đúng thứ PG chốt ngưỡng để chặn (02/09).
+- **N1** — chọn "không cho ⚡ từ chưa học" (đơn giản, không phải đoán dòng nào là "chưa trả lời").
+
+**Chưa làm:** V2 (cần cột mới + file SQL V24), L3 (cần cột mới hoặc thêm lượt đọc mỗi câu), L6 (cần PG chốt cách chia trần
+tổng giữa ba mục và nhóm A). L4: mặc định đã là 70/30 nhưng kho thật có thể đang lưu 60/40 — vào Cài đặt bấm "↺ Về mặc định" rồi Lưu.
+
 ## Bảng tóm tắt
 
 | # | Mức | Luật | Chuyện gì xảy ra với học sinh | Cần PG quyết? |
