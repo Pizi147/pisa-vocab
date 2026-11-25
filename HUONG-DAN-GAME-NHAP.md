@@ -28,13 +28,13 @@ Nút **"Tính cả lịch sử cũ"** để quay về đếm toàn bộ.
 | Sai ở lần đầu | 1 | vẫn có công ngồi làm |
 | Sai ở lượt làm lại | 0 | bấm bừa cho nhanh không ra điểm |
 | **Bỏ qua** | **0 — luôn luôn** | không đổi được, để bấm "bỏ qua" liên tục không thành cách cày điểm |
-| Trần XP từ câu trả lời mỗi ngày | 250 | ngồi cày 300 câu một hôm không bằng làm đều 7 hôm |
+| Trần XP từ câu trả lời mỗi ngày | 100 | ngồi cày 300 câu một hôm không bằng làm đều 7 hôm (bản đầu 250 — rà soát 25/11 hạ xuống, xem dưới) |
 
 ### Thưởng theo ngày
 
 | Thưởng | XP |
 |---|---|
-| **Xong phần ôn bắt buộc hôm nay** (đúng luật chuỗi ngày đang dùng) | +30 |
+| **Xong phần ôn bắt buộc hôm nay** (đúng luật chuỗi ngày đang dùng) | +100 |
 | **Chuỗi ngày**: cộng thêm vào ngày xong ôn, 5 × số ngày liên tiếp | +5 … tối đa +35 (từ ngày thứ 7) |
 
 Ngày rảnh vẫn giữ chuỗi như web chính, nhưng không có XP (hôm đó em không làm gì).
@@ -49,19 +49,23 @@ Ngày rảnh vẫn giữ chuỗi như web chính, nhưng không có XP (hôm đ�
 | 4 → 5 | 500 | 1.400 |
 | mỗi cấp sau | thêm 100 so với cấp trước | … tối đa cấp 50 |
 
-Một em chăm (khoảng 30 câu đúng lần đầu + xong ôn mỗi ngày) lên chừng **cấp 7 sau 10 ngày**.
+Một em chăm (khoảng 30 câu đúng lần đầu + xong ôn mỗi ngày) lên chừng **cấp 6 sau 10 ngày**.
+
+⚠️ **Vì sao trần câu 100 và xong ôn +100 (rà soát 25/11):** bản đầu (250 / +30) thì XP câu là 79% XP tối đa
+một ngày — em bỏ phần ôn bắt buộc, vào bộ đã thuộc làm 25 câu dễ vẫn được 250/315. Nay cày câu mà không ôn
+chỉ được 100/235. PG vẫn đổi số thoải mái, rồi chạy máy mô phỏng xem hậu quả.
 
 ### Huy hiệu
 
 | Huy hiệu | Điều kiện |
 |---|---|
-| Bước đầu | có 1 ngày học (từ 10 câu — đúng mốc "có học" của web) |
+| Bước đầu | có 1 ngày học — đúng luật "có học" của web (10 câu · hoặc xong ôn · hoặc ngày rảnh khi có ≥ 20 từ đang học) |
 | Xong bài | xong phần ôn bắt buộc 1 ngày |
 | Nếp học | xong phần ôn bắt buộc 10 ngày |
 | Một tuần liền | chuỗi 7 ngày học |
 | Một tháng liền | chuỗi 30 ngày học |
-| Tay chắc | một ngày đúng ≥ 90% câu lần đầu (ít nhất 20 câu) |
-| 50 từ đã thuộc | 50 từ lên **bậc 5** (thước của trang thầy/cô) |
+| Tay chắc | một ngày **xong ôn** và đúng ≥ 90% câu lần đầu (ít nhất 20 câu) |
+| 50 từ thuộc hẳn | 50 từ lên **bậc 5** (thước của trang thầy/cô — trang em gọi ≥ 75% là "Nhớ tốt") |
 | Cấp 5 | đạt cấp 5 |
 
 ## 3. Đổi số và xem hậu quả cho cả lớp
