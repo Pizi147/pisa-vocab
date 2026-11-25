@@ -9,7 +9,7 @@
 // vào những thứ đó, đã tính bằng ĐÚNG hàm của engine3.js:
 //   • ngayChuoi   = getStudentActivity(...).ngayChuoi   (tập ngày dùng đếm chuỗi, §4b-3)
 //   • ngayXongOn  = layNgayXongFlow(...)                 (dấu flow = xong ôn hôm nay)
-//   • ngayCoHoc   = những ngày laNgayCoHoc(byDay[d], cóFlow) đúng   (§4b-4)
+//   • ngayCoHoc   = những ngày laNgayCoHoc(byDay[d], cóFlow, rảnh+đủ từ) đúng (§4b-4)
 //   • soTuDaThuoc = demNhomTu(srs).da_thuoc              (bậc 5, §4b-5)
 //   • luot[i].ngay = localDateStr(answered_at)           (ngày Việt Nam)
 // Tự đếm lại ở đây là có hai luật cho một khái niệm — đúng cái bẫy §6a đã ghi.
@@ -31,8 +31,11 @@ const LUAT = {
     saiLuotDau: 1,     // sai lần đầu: vẫn có công ngồi làm
     saiLuotSau: 0      // sai lượt sau: 0, để bấm bừa cho nhanh không ra điểm
   },
-  tranXPCauMoiNgay: 250,     // XP từ câu trả lời, tối đa mỗi ngày
-  thuongXongOnHomNay: 30,    // ngày có dấu flow (xong phần ôn bắt buộc)
+  // ⚠️ Rà soát 25/11 (V11): bản đầu 250 / 30 → XP câu là 79% XP tối đa một ngày, em bỏ
+  // phần ôn bắt buộc làm 25 câu dễ ở bộ đã thuộc vẫn ăn 250/315. Nay câu tối đa 100,
+  // xong ôn 100 → cày câu không ôn chỉ còn 100/235.
+  tranXPCauMoiNgay: 100,     // XP từ câu trả lời, tối đa mỗi ngày
+  thuongXongOnHomNay: 100,   // ngày có dấu flow (xong phần ôn bắt buộc)
   chuoi: {
     xpMoiNgay: 5,            // cộng thêm vào ngày xong ôn: 5 × số ngày liên tiếp…
     toiDaNgay: 7             // …tính tối đa 7 ngày (tức tối đa +35/ngày)
@@ -44,14 +47,14 @@ const LUAT = {
   },
   // loai: soNgayCoHoc · soNgayXongOn · chuoi · ngayChinhXac · tuDaThuoc · cap
   huyHieu: [
-    { ma: "buoc-dau",   ten: "Bước đầu",       loai: "soNgayCoHoc", nguong: 1,  moTa: "Có 1 ngày học (từ 10 câu)" },
+    { ma: "buoc-dau",   ten: "Bước đầu",       loai: "soNgayCoHoc", nguong: 1,  moTa: "Có 1 ngày học" },
     { ma: "xong-bai",   ten: "Xong bài",       loai: "soNgayXongOn", nguong: 1, moTa: "Xong phần ôn bắt buộc 1 ngày" },
     { ma: "nep-hoc",    ten: "Nếp học",        loai: "soNgayXongOn", nguong: 10, moTa: "Xong phần ôn bắt buộc 10 ngày" },
     { ma: "chuoi-7",    ten: "Một tuần liền",  loai: "chuoi", nguong: 7,  moTa: "Chuỗi 7 ngày học" },
     { ma: "chuoi-30",   ten: "Một tháng liền", loai: "chuoi", nguong: 30, moTa: "Chuỗi 30 ngày học" },
     { ma: "chinh-xac",  ten: "Tay chắc",       loai: "ngayChinhXac", nguong: 0.9, toiThieu: 20,
-      moTa: "Một ngày đúng ≥ 90% câu lượt đầu (ít nhất 20 câu)" },
-    { ma: "thuoc-50",   ten: "50 từ đã thuộc", loai: "tuDaThuoc", nguong: 50, moTa: "50 từ lên bậc 5" },
+      moTa: "Một ngày xong ôn và đúng ≥ 90% câu lượt đầu (ít nhất 20 câu)" },
+    { ma: "thuoc-50",   ten: "50 từ thuộc hẳn", loai: "tuDaThuoc", nguong: 50, moTa: "50 từ lên bậc 5" },
     { ma: "cap-5",      ten: "Cấp 5",          loai: "cap", nguong: 5, moTa: "Đạt cấp 5" }
   ]
 };
@@ -147,7 +150,9 @@ function huyHieuDatDuoc(hoSo, lichSu, luat = LUAT) {
         const t = theoNgay[a.ngay] || (theoNgay[a.ngay] = { n: 0, dung: 0 });
         t.n++; if (a.result === "correct") t.dung++;
       });
-      ngay = Object.keys(theoNgay).sort().find(d =>
+      // Chỉ ngày XONG ÔN mới tính — không thì 20 câu trắc nghiệm ở bộ đã thuộc là đạt (rà soát 25/11, L10).
+      const xongOn = _tap(e.ngayXongOn);
+      ngay = Object.keys(theoNgay).sort().find(d => xongOn.has(d) &&
         theoNgay[d].n >= (h.toiThieu || 1) && theoNgay[d].dung / theoNgay[d].n >= h.nguong) || null;
     } else if (h.loai === "cap") ngay = (xp.find(r => r.cap >= h.nguong) || {}).ngay || null;
     else if (h.loai === "tuDaThuoc") { if ((hoSo?.soTuDaThuoc || 0) >= h.nguong) out.push({ ma: h.ma, ngay: null }); continue; }
