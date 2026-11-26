@@ -41,10 +41,12 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── admin.html               TOÀN BỘ trang quản trị (HTML + JS trong cùng file)
 │   ├── admin-progress.html      chỉ là trang chuyển hướng, không còn nội dung
 │   ├── index.html               trang vào, đẩy sang đăng nhập
+│   ├── doan-tu.html             ĐOÁN TỪ TRÊN TRÁN — trò chơi cả lớp, CHỈ ĐỌC từ + nghĩa (HUONG-DAN-DOAN-TU.md)
 │   ├── game-thu.html            GAME NHÁP — trang thử KHÔNG có link, gõ thẳng địa chỉ (§9a, HUONG-DAN-GAME-NHAP.md)
 │   ├── js/
 │   │   ├── engine3.js         ★ BỘ NÃO — luật ôn tập, ra đề, chấm, ghi kết quả
 │   │   ├── common.js            dùng chung hai trang: đăng nhập, ngày giờ, hộp thoại
+│   │   ├── doan-tu.js           ĐOÁN TỪ — nhận gập/ngửa (taoBoNhanDien, trucZ), dựng lượt (taoLuotDoan), đồng hồ, kết quả
 │   │   ├── game-rules.js        GAME NHÁP — luật thuần (LUAT, tinhXP, capDo, huyHieuDatDuoc, moPhongLop), chạy cả trong Node
 │   │   ├── game-du-lieu.js      GAME NHÁP — đọc dữ liệu một em/cả lớp (CHỈ ĐỌC) bằng hàm engine3
 │   │   └── config.js          ⚠️ KHOÁ SUPABASE — bị chặn khỏi GitHub, chỉ có trên máy PG
@@ -383,6 +385,9 @@ Trong `kiem-thu.js`:
 - **Ngày giả** — `ngayThu(ms)` quy về giờ Việt Nam. ⚠️ Đừng tự cắt chuỗi UTC.
 - **Game nháp** — khối `// GAME NHÁP — 22/11`: luật thuần, ví dụ tay, mô phỏng trên
   bản sao lưu giả, không link trỏ tới `game-thu.html`, không lệnh ghi Supabase.
+- **Đoán từ trên trán** — khối `// ĐOÁN TỪ TRÊN TRÁN — 26/11` (kiem-thu.js: giả lập nghiêng máy,
+  không nhận lặp, chế độ Anh/Việt/trộn, nút tay, xin quyền iPhone trong cú bấm, không lệnh ghi;
+  kiem-thu-mobile.js: 390 dọc + 844×390 ngang không tràn).
 - **Canh code chết** — có phép thử quét mọi hàm/hằng/class CSS khai báo mà không
   ai gọi. Thêm một hàm rồi quên gọi là báo đỏ ngay, không để nó nằm lại nhiều tháng.
 

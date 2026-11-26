@@ -2734,6 +2734,51 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await p.close(); await ctx.close(); }
   }
 
+  // ============================================================
+  // ĐOÁN TỪ TRÊN TRÁN — 26/11: 390 dọc + 844×390 ngang không tràn
+  // ============================================================
+  // Kho giả ở đây rỗng nên dựng sẵn một lượt (nghĩa tiếng Việt DÀI nhất có thể gặp)
+  // rồi gọi đúng hàm đếm ngược của trang. Đo: trang không tràn ngang, chữ từ nằm gọn
+  // trong ô (không cắt mép), hai nút Đúng / Bỏ qua nằm trọn trong màn hình.
+  for (const [w, h] of [[390, 844], [844, 390]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    const p = await ctx.newPage(), loiJs = [];
+    p.on("pageerror", e => loiJs.push(e.message));
+    await p.goto(goc + "doan-tu.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const loi = [];
+    const do1 = () => p.evaluate(W => {
+      const r = id => document.getElementById(id).getBoundingClientRect();
+      const ra = [];
+      if (document.documentElement.scrollWidth > W + 1) ra.push("tràn ngang " + document.documentElement.scrollWidth);
+      const choi = !document.getElementById("dt-choi").classList.contains("hidden");
+      if (choi) {
+        const chu = document.getElementById("dt-chu"), o = r("dt-o-chu"), c = r("dt-chu");
+        if (chu.scrollWidth > chu.clientWidth + 1) ra.push("chữ tràn ngang ô");
+        if (c.top < o.top - 1 || c.bottom > o.bottom + 1) ra.push("chữ ra ngoài ô " + Math.round(c.top) + "–" + Math.round(c.bottom) + " / " + Math.round(o.top) + "–" + Math.round(o.bottom));
+        if (parseFloat(getComputedStyle(chu).fontSize) < 32) ra.push("chữ quá nhỏ " + getComputedStyle(chu).fontSize);
+        for (const id of ["dt-nut-dung", "dt-nut-bo", "dt-dung-lai"]) {
+          const b = r(id);
+          if (b.bottom > innerHeight + 1 || b.right > innerWidth + 1 || b.height < 44 && id !== "dt-dung-lai") ra.push(id + " lệch/thấp");
+        }
+      }
+      return ra;
+    }, w);
+    loi.push(...(await do1()).map(x => "màn chọn: " + x));
+    for (const hien of ["deforestation", "sự suy giảm nghiêm trọng của đa dạng sinh học"]) {
+      await p.evaluate(x => { luot = { the: [{ term: "t", nghia: x, hien: x }], i: 0, dung: [], bo: [], het: 0, cheDo: "vi", giay: 60, tenBo: "Bộ" };
+        camBien = "tu-choi"; demNguoc(); }, hien);
+      await p.waitForTimeout(3300);
+      loi.push(...(await do1()).map(x => "«" + hien.slice(0, 12) + "»: " + x));
+      await p.evaluate(() => ketThuc());
+    }
+    loi.push(...(await do1()).map(x => "kết quả: " + x));
+    if (loiJs.length) loi.push("lỗi JS: " + loiJs[0]);
+    ghi(`đoán từ ${w}×${h}: màn chọn / đang chơi / kết quả không tràn, chữ gọn trong ô`, !loi.length, loi.join(" · "));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
 
