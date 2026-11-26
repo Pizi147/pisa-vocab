@@ -3144,6 +3144,14 @@ Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nh
 Em bấm ✕ thì không hiện lại (nhớ trong máy em); muốn mở lại có mục "Cài vào màn hình" trong menu hình người.
 Ẩn khi đã cài / đang làm bài. Chi tiết mã: `CAY-CODE.md` nhánh 1. Thử tay trên điện thoại thật: `CHECKLIST-CHAY-THU.md` §3b.
 
+**Đoán từ trên trán (26/11/2026):** trò chơi cả lớp — một em áp máy lên trán, lớp gợi ý; gập máy = Đúng,
+ngửa = Bỏ qua. Trang riêng `vocab-app/doan-tu.html` + `js/doan-tu.js`, lối vào ở menu tài khoản trang em
+và trang thầy (`doan-tu.html?thay` = chọn mọi bộ). **CHỈ ĐỌC** từ + nghĩa đầu tiên, không ghi gì vào kho
+(phép thử canh). Nhận động tác bằng `trucZ` = cos(beta)·cos(gamma) — không đọc thẳng beta/gamma vì chúng
+nhảy dấu khi máy nằm ngang. Ngưỡng ở `NGUONG_NGHIENG` (40° vào, 20° về thẳng, giữ 250ms, khoá 1 giây) —
+**chưa đo trên máy thật**. iPhone: `requestPermission()` phải gọi trước mọi `await` trong cú bấm Bắt đầu.
+Spec `docs/superpowers/specs/2026-11-26-doan-tu-tren-tran-design.md`, hướng dẫn PG `HUONG-DAN-DOAN-TU.md`.
+
 ## 9. Việc còn có thể làm tiếp
 
 Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
