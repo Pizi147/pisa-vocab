@@ -16324,7 +16324,7 @@ HARD.unref && HARD.unref();
       const ver = (URL_CDN || "").match(/supabase-js@(\d+\.\d+\.\d+)$/);
       if (!ver) return "CDN trong service-worker.js không ghim x.y.z: " + URL_CDN;
       const loi = [];
-      for (const f of ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html"]) {
+      for (const f of ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html", "doan-tu.html"]) {
         const h = fs.readFileSync(path.join(GOC, "vocab-app", f), "utf8");
         const m = h.match(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"]+)"/);
         if (!m) loi.push(f + ": mất thẻ script supabase");
@@ -16589,10 +16589,10 @@ HARD.unref && HARD.unref();
   {
     const GOC = path.join(__dirname, "..");
     const TRANG = ["admin.html", "hoc-sinh.html", "dang-nhap.html", "admin-login.html",
-                   "index.html", "admin-progress.html", "game-thu.html"];
+                   "index.html", "admin-progress.html", "game-thu.html", "doan-tu.html"];
     const MA = [...TRANG.map(t => "vocab-app/" + t),
                 "vocab-app/js/engine3.js", "vocab-app/js/common.js", "vocab-app/service-worker.js",
-                "vocab-app/js/game-rules.js", "vocab-app/js/game-du-lieu.js"];
+                "vocab-app/js/game-rules.js", "vocab-app/js/game-du-lieu.js", "vocab-app/js/doan-tu.js"];
     const doc = t => fs.readFileSync(path.join(GOC, t), "utf8");
     // Bỏ những DÒNG chỉ có chú thích. Cách thô nhưng an toàn: bóc chú thích bằng
     // biểu thức thì một dấu /* trong chuỗi cũng nuốt mất cả trăm dòng mã thật.
@@ -19192,6 +19192,122 @@ HARD.unref && HARD.unref();
       const mo = GT.match(/classList\.remove\("hidden"\)/g) || [];
       return /thay = isAdmin\(\)/.test(GT) && /if \(thay\) \{ document\.getElementById\("gm-mo-phong"\)\.classList\.remove/.test(GT)
         ? true : "khu mô phỏng không gắn với isAdmin() (" + mo.length + " chỗ mở)";
+    });
+  }
+
+  // ============================================================
+  // ĐOÁN TỪ TRÊN TRÁN — 26/11
+  // ============================================================
+  // Trò chơi cả lớp (spec 2026-11-26-doan-tu-tren-tran-design.md): CHỈ ĐỌC kho.
+  {
+    const DT_JS = fs.readFileSync(path.join(APP, "js/doan-tu.js"), "utf8");
+    const DT_HTML = fs.readFileSync(path.join(APP, "doan-tu.html"), "utf8");
+    // Giả lập một lúc giữ máy ở một tư thế: bắn deviceorientation mỗi 40ms như máy thật.
+    const giuMay = async (G, beta, gamma, ms) => {
+      for (let t = 0; t < ms; t += 40) {
+        const e = new G.win.Event("deviceorientation"); e.beta = beta; e.gamma = gamma;
+        G.win.dispatchEvent(e); await wait(40);
+      }
+    };
+    const DT = loadPage("doan-tu.html");   // trang riêng để gọi thẳng các hàm thuần của trò chơi
+    await wait(300);
+    const THANG = [0, 90], UP = [180, 30], NGUA = [0, 30];   // [beta, gamma]: đứng · úp xuống · ngửa lên
+
+    check("đoán từ: file trò chơi KHÔNG có lệnh ghi kho, không localStorage riêng", () => {
+      const ma = DT_JS + DT_HTML;
+      const ghi = ma.match(/\.(insert|update|upsert|delete|rpc)\s*\(/g);
+      if (ghi) return "có lệnh ghi: " + ghi.join(", ");
+      const ls = DT_HTML.replace(/localStorage\.getItem\("vocab_theme"\)/, "").match(/localStorage/g) || [];
+      return ls.length || /localStorage/.test(DT_JS) ? "trò chơi tự lưu vào máy" : true;
+    });
+    check("đoán từ: lối vào có ở menu tài khoản trang em + trang thầy (?thay)", () => {
+      const hs = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8"), ad = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+      const menu = h => (h.match(/<details id="tai-khoan"[\s\S]*?<\/details>/) || [""])[0];
+      if (!/href="doan-tu\.html"[^>]*>[\s\S]{0,60}Chơi đoán từ/.test(menu(hs))) return "trang em thiếu mục Chơi đoán từ trong menu tài khoản";
+      if (!/href="doan-tu\.html\?thay"[^>]*>[\s\S]{0,60}Chơi đoán từ/.test(menu(ad))) return "trang thầy thiếu nút Chơi đoán từ";
+      return true;
+    });
+    check("đoán từ: nhận gập/ngửa — đúng MỘT lần mỗi động tác, giữ nguyên không nhận lặp, phải về thẳng", () => {
+      const r = DT.win.eval(`(function(){
+        const n = taoBoNhanDien(), ra = []; let t = 0;
+        const giu = (b, g, ms) => { for (let k = 0; k < ms; k += 20) { const x = n(b, g, t); if (x) ra.push(t + ":" + x); t += 20; } };
+        giu(180, 30, 600);           // máy úp sẵn lúc bắt đầu: chưa thẳng lần nào → không nhận
+        giu(0, 90, 200); giu(180, 30, 2000);   // thẳng rồi úp, GIỮ 2 giây: chỉ một "dung"
+        giu(0, 90, 100); giu(0, 30, 400);      // thẳng lại, nhưng còn trong 1 giây khoá → không nhận
+        giu(0, 90, 600); giu(0, 30, 400);      // hết khoá: ngửa → "bo"
+        giu(0, 90, 300); giu(180, 30, 120);    // úp thoáng 120ms (cười gật đầu): chưa đủ giữ → không nhận
+        giu(-180, -89, 200); giu(0, 88, 300);  // gamma nhảy dấu quanh ±90 (iPhone): vẫn là thẳng
+        return ra.map(x => x.split(":")[1]).join(",");
+      })()`);
+      return r === "dung,bo" ? true : "nhận ra: " + r;
+    });
+    check("đoán từ: chế độ Anh / Việt / Trộn; không lặp từ trong lượt", () => {
+      const r = DT.win.eval(`(function(){
+        const tu = Array.from({ length: 40 }, (_, i) => ({ term: "w" + i, word_senses: [{ definition: "n" + i, sort_order: 1 }, { definition: "dau" + i, sort_order: 0 }] }))
+          .concat([{ term: "W0 ", word_senses: [] }, { term: "trong", word_senses: [] }]);
+        const en = taoLuotDoan(tu, "en"), vi = taoLuotDoan(tu, "vi"), tr = taoLuotDoan(tu, "tron");
+        return { n: en.length, trung: new Set(en.map(x => x.term.toLowerCase())).size,
+          en: en.every(x => x.hien === x.term), vi: vi.every(x => x.hien === (x.nghia || x.term)),
+          nghiaDau: vi.find(x => x.term === "w3").nghia,
+          tronAnh: tr.filter(x => x.hien === x.term).length, tronViet: tr.filter(x => x.hien === x.nghia).length };
+      })()`);
+      if (r.n !== 41 || r.trung !== 41) return "lặp/sót từ: " + JSON.stringify(r);
+      if (!r.en || !r.vi) return "chế độ Anh/Việt hiện sai";
+      if (r.nghiaDau !== "dau3") return "không lấy nghĩa ĐẦU (sort_order): " + r.nghiaDau;
+      return r.tronAnh > 3 && r.tronViet > 3 ? true : "trộn không trộn: " + JSON.stringify(r);
+    });
+    await check("đoán từ: chơi thật trong DOM giả — iPhone xin quyền TRONG cú bấm, nghiêng/nút, hết giờ ra đúng số, kho không bị ghi", async () => {
+      const truoc = JSON.stringify(DB), rpc0 = RPC_GOI.length;
+      const G = loadPage("doan-tu.html");
+      await wait(300);
+      const d = G.win.document, sai = [];
+      if (d.querySelectorAll("#dt-bo option").length < 2) sai.push("không liệt kê bộ của em");
+      if (d.getElementById("dt-bat-dau").disabled) sai.push("nút Bắt đầu chưa bật sau khi đọc từ");
+      let xin = 0;
+      G.win.DeviceOrientationEvent = { requestPermission: () => { xin++; return Promise.resolve("granted"); } };
+      d.getElementById("dt-bat-dau").click();
+      if (xin !== 1) sai.push("requestPermission không gọi NGAY trong cú bấm (gọi " + xin + " lần)");
+      await wait(3400);   // đếm ngược 3-2-1
+      const chu = () => d.getElementById("dt-chu").textContent, l = () => G.win.eval("luot");
+      if (d.getElementById("dt-choi").classList.contains("hidden")) sai.push("không vào màn chơi");
+      if (chu() !== l().the[0].hien) sai.push("không hiện từ đầu tiên: " + chu());
+      await giuMay(G, ...THANG, 200); await giuMay(G, ...UP, 1400);
+      if (l().dung.length !== 1) sai.push("úp giữ 1,4 giây: nhận " + l().dung.length + " lần đúng (phải 1)");
+      await giuMay(G, ...THANG, 300); await giuMay(G, ...NGUA, 600);
+      if (l().bo.length !== 1) sai.push("ngửa: " + l().bo.length + " lần bỏ qua (phải 1)");
+      await wait(800);
+      d.getElementById("dt-nut-dung").click(); d.getElementById("dt-nut-dung").click();   // bấm đúp: chỉ tính một
+      await wait(800);
+      if (l().dung.length !== 2) sai.push("nút Đúng (bấm đúp) tính " + l().dung.length);
+      const daQua = [...l().dung, ...l().bo].map(x => x.term);
+      if (new Set(daQua).size !== daQua.length) sai.push("lặp từ trong lượt: " + daQua.join(","));
+      G.win.eval("luot.het = Date.now() - 1");
+      await wait(400);
+      if (d.getElementById("dt-ket").classList.contains("hidden")) sai.push("hết giờ không ra màn kết quả");
+      if (d.getElementById("dt-ket-so").textContent !== "Đúng 2 từ") sai.push("kết quả: " + d.getElementById("dt-ket-so").textContent);
+      if (d.querySelectorAll("#dt-ds-dung li").length !== 2 || d.querySelectorAll("#dt-ds-bo li").length !== 1) sai.push("danh sách đúng/bỏ qua sai số");
+      if (G.errs.length) sai.push("lỗi: " + G.errs.slice(0, 2).join(" | "));
+      if (JSON.stringify(DB) !== truoc || RPC_GOI.length !== rpc0) sai.push("KHO GIẢ BỊ GHI");
+      return sai.length ? sai.join("; ") : true;
+    });
+    await check("đoán từ: máy KHÔNG có cảm biến (im lặng / không có hẳn) → nhắc bấm nút, nút tay vẫn chạy", async () => {
+      const chay = async (boHan) => {
+        const G = loadPage("doan-tu.html");
+        await wait(300);
+        // boHan: trình duyệt không có DeviceOrientationEvent. Không thì: có nhưng không bắn số nào.
+        if (boHan) G.win.DeviceOrientationEvent = undefined;
+        const d = G.win.document;
+        d.getElementById("dt-bat-dau").click();
+        await wait(3400 + 1600);
+        const goiY = d.getElementById("dt-goi-y").textContent;
+        d.getElementById("dt-nut-bo").click();
+        await wait(50);
+        const bo = G.win.eval("luot.bo.length"), ten = boHan ? "không có hẳn" : "im lặng";
+        if (!/bấm nút Đúng \/ Bỏ qua/.test(goiY)) return ten + ": không nhắc bấm nút '" + goiY + "'";
+        return bo === 1 ? (G.errs.length ? "lỗi: " + G.errs[0] : null) : ten + ": nút Bỏ qua không tính";
+      };
+      const [a, b] = await Promise.all([chay(false), chay(true)]);
+      return a || b || true;
     });
   }
 

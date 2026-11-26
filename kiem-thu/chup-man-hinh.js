@@ -53,6 +53,14 @@ const MAN = [
   // GAME NHÁP (§9a): trang thử riêng, mô phỏng chạy trên kho giả của file này
   ["game-thu", "game-thu.html", null],
   ["game-thu-mo-phong", "game-thu.html", "document.getElementById('gm-tai-lop').click(); 0"],
+  // ĐOÁN TỪ TRÊN TRÁN (26/11): màn chọn, đang chơi (chữ to + nền "đúng"), kết quả.
+  // Màn chơi chụp thêm ở n844 (điện thoại xoay ngang 844×390) — đó là cách chơi thật.
+  ["doan-tu", "doan-tu.html", null],
+  ["doan-tu-dem", "doan-tu.html", "document.getElementById('dt-bat-dau').click(); 0"],
+  ["doan-tu-choi", "doan-tu.html", "document.getElementById('dt-bat-dau').click(); new Promise(r => setTimeout(r, 3300))"],
+  ["doan-tu-choi-viet", "doan-tu.html", "document.querySelector('input[name=dt-hien][value=vi]').checked = true; document.getElementById('dt-bat-dau').click(); new Promise(r => setTimeout(r, 3300))"],
+  ["doan-tu-dung", "doan-tu.html", "document.getElementById('dt-bat-dau').click(); new Promise(r => setTimeout(r, 3300)).then(() => { setTimeout(() => document.getElementById('dt-nut-dung').click(), 800); })"],
+  ["doan-tu-ket", "doan-tu.html", "document.getElementById('dt-bat-dau').click(); const b = id => () => { document.getElementById(id).click(); return new Promise(r => setTimeout(r, 800)); }; new Promise(r => setTimeout(r, 3300)).then(b('dt-nut-dung')).then(b('dt-nut-dung')).then(b('dt-nut-bo')).then(b('dt-nut-dung')).then(b('dt-dung-lai'))"],
   ["quan-tri", "admin.html", null],
   // Quản trị (Phase 6): chuyển tab bằng showTab có sẵn trong admin.html
   ["quan-tri-menu", "admin.html", "document.getElementById('tai-khoan').open = true"],
@@ -66,7 +74,7 @@ const MAN = [
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
-const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["d1366", 1366, 860, false]]
+const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["n844", 844, 390, true], ["d1366", 1366, 860, false]]
   .filter(([m]) => !process.env.MAY || process.env.MAY.split(",").includes(m));   // MAY=m360,m390: bỏ máy tính cho nhanh
 // m360 chỉ cho các màn quản trị (Phase 6); học sinh đã có m390.
 const CO_M360 = ten => ten.startsWith("quan-tri") || process.env.M360 === "1";   // M360=1: chụp cả màn học sinh ở 360px (đợt 2)
@@ -226,6 +234,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   let loi = 0, nAnh = 0;
   for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN_CHUP) {
     if (may === "m360" && !CO_M360(ten)) continue;
+    if (may === "n844" && !ten.startsWith("doan-tu")) continue;   // máy xoay ngang: chỉ trò đoán từ
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1,
       isMobile: dt, hasTouch: dt, colorScheme: theme });
     await ctx.addInitScript(GIA(theme));
