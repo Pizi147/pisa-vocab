@@ -4495,7 +4495,9 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
     });
   }
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
-  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi };
+  // daQuaNgay: đang hỏi về một NGÀY ĐÃ QUA (buổi ôn vắt qua nửa đêm — V8). Lượt 2-3
+  // của ngày đó không còn mở được nữa, nên trangThaiMucOn nới "đủ lượt" — xem ở đó.
+  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, daQuaNgay: ngay < todayStr() };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 
@@ -5058,7 +5060,13 @@ function trangThaiMucOn(k, bk, status) {
   // ⚠️ MỤC QUÁ HẠN: xét số lượt TRƯỚC, KHÔNG xét "đang làm dở".
   // Lỗi cũ: hỏi inProg trước. Em xong lượt 1 rồi tự nguyện mở thêm lượt PHỤ để
   // luyện — vừa mở ra là phần bắt buộc bị THU HỒI. Em bị phạt vì chăm hơn mức cần.
-  ra.duLuot = k !== "today"
+  // ⚠️ NGÀY ĐÃ QUA thì mục "hôm nay" cũng chỉ cần MỘT lượt (PG báo 09/12/2026).
+  // Em học 23:40 → 00:20: lượt 1 xong sau 0h, còn từ sai. Lượt 2 phải mở cho NGÀY
+  // CỦA BUỔI, mà engine chỉ mở lượt cho hôm nay — không ai làm được nữa. Đòi lượt 2
+  // là luật V8 ("ghi dấu cho ngày của buổi") không bao giờ thành, em thức khuya
+  // học đủ mà chuỗi đứng ở 1 (mô phỏng 21 ngày: mo-phong-hs-keu.js QUA_DEM=1).
+  // Từ sai KHÔNG mất: đã hẹn ôn lại ngày mai theo lịch. Hôm nay thì vẫn giữ luật cũ.
+  ra.duLuot = (k !== "today" || (status && status.daQuaNgay))
     ? soLuotXong >= 1
     : (!dangDo && (soLuotXong >= REVIEW_MAX_ROUNDS || (soLuotXong >= 1 && !conSai.size)));
 
@@ -6071,8 +6079,14 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
            acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null),
            duDuLieu: duBaNguon,
            loiDoc: duBaNguon ? null : loiNguon,
-           // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn
-           ranh: days.map(d => ranhSet.has(d) && !cnt[d]),
+           // ranh[i] = hôm đó em có vào web nhưng KHÔNG có từ nào cần ôn (dấu 'visit').
+           // ⚠️ KHÔNG kèm "&& 0 câu" (PG báo 09/12/2026). Bản cũ đòi 0 câu: hôm rảnh
+           // mà em vào học BỘ MỚI thì ô "Đạt chuỗi" ở biểu đồ cắt chuỗi, còn trang chủ
+           // (getStudentActivity) vẫn cộng — hai con số chuỗi cho cùng một em, em chăm
+           // hơn lại bị phạt. Luật §4b-3 + rà soát 25/11 V1: ngày rảnh giữ chuỗi, và
+           // là ngày học khi đủ 20 từ, DÙ hôm đó làm thêm câu nào. Riêng gạch "ngày
+           // rảnh" trên biểu đồ chỉ vẽ cho ngày 0 câu — xem dauRanh trong chartSvg.
+           ranh: days.map(d => ranhSet.has(d)),
            // flow[i] = hôm đó em LÀM XONG phần ôn bắt buộc. null = đang xem cả lớp,
            // không đọc được, chỗ vẽ phải nói "—" chứ không được vẽ số 0.
            flow: flowSet ? days.map(d => flowSet.has(d)) : null };
@@ -6408,7 +6422,9 @@ function chartSvg(series, opts = {}) {
            text-anchor="middle">${pc}%</text>` : "");
   }).join("");
   // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
-  const dauRanh = (series.ranh || []).map((r, i) => !r ? "" :
+  // ⚠️ Chỉ ngày 0 câu: ngày rảnh mà em có làm câu thì dải đã có ô màu % đúng rồi.
+  const ranhKhongCau = (series.ranh || []).map((r, i) => !!r && !series.count[i]);
+  const dauRanh = ranhKhongCau.map((r, i) => !r ? "" :
     `<rect class="ch-ranh" x="${x(i) + bw * 0.34}" y="${yDai + 5}" width="${bw * 0.32}" height="${CAO_DAI - 10}" rx="1">
        <title>Hôm đó kho không có từ nào cần ôn. Chuỗi ngày học của em không bị đứt.</title></rect>`).join("");
 

@@ -7,7 +7,7 @@
 - Nền: 1 lỗi sẵn (KHO-THAT §8 chưa kể SOI-HOC-SINH-KEU.sql) → đã thêm vào danh sách file chỉ đọc.
 
 ## Đang làm
-- A. mô phỏng em chăm 21 ngày bằng engine3.js thật.
+- Chạy lại mô phỏng QUA_DEM sau khi sửa; viết đề xuất cho PG; sửa chữ nhãn vượt trần.
 
 ## Còn lại
 - B. soi đường học không lưu lượt; C. phép thử đỏ → sửa; D. đề xuất cho PG; báo điều phối.
@@ -22,3 +22,12 @@
   em có làm câu thì ô "Đạt chuỗi" KHÔNG tính, trong khi chuỗi trang chủ (getStudentActivity) tính.
   Trái §4b-3 + rà soát 25/11 V1. Chưa viết phép thử.
 - SOI-HOC-SINH-KEU.sql đếm phiên flashcard vào "buoi_mo" → "mở buổi mà 0 câu = web ghi hụt" sai với thẻ.
+
+## Đã sửa (commit sau mục này)
+1. `activitySeries`: `ranh` bỏ điều kiện "0 câu" → ô "Đạt chuỗi" biểu đồ = chuỗi trang chủ. Gạch ngày rảnh
+   chỉ vẽ cho ngày 0 câu (`ranhKhongCau`). Phép thử: "ngày rảnh có làm câu: chuỗi biểu đồ = chuỗi trang chủ".
+2. Buổi ôn vắt qua 0h: `reviewBucketStatus` trả `daQuaNgay`; `trangThaiMucOn` cho ngày đã qua: mục hôm nay
+   1 lượt là đủ. Phép thử: "buổi ôn vắt qua nửa đêm có câu sai: vẫn ghi dấu chuỗi cho ngày của buổi".
+   Mô phỏng trước sửa: GIO=23:40 QUA_DEM=1 → chuỗi trang chủ = 1 suốt 21 ngày.
+3. Kho giả kiem-thu.js: lượt đầu ngày so theo ngày VN (trước cắt UTC → sai trước 7h sáng).
+4. SOI-HOC-SINH-KEU.sql: tách buổi thẻ (buoi_the, the_lat), thêm ma_em/username (lộ tài khoản trùng tên).

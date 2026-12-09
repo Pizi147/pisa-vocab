@@ -61,6 +61,10 @@ const SO_NGAY = Number(process.env.SO_NGAY || 21);
 const KB = process.env.KB || "mot-lan";                            // mot-lan | dan
 const TU_MOI_BO = Number(process.env.TU_MOI_BO || 30);
 const TI_LE_SAI = Number(process.env.TI_LE_SAI || 10);             // % câu sai ở lượt 1
+const THU_TU = process.env.THU_TU || "on-truoc";                   // on-truoc | moi-truoc
+const GIO = (process.env.GIO || "19:30").split(":").map(Number);   // giờ VN em học
+const QUA_DEM = process.env.QUA_DEM === "1";                       // buổi ôn vắt qua nửa đêm
+const BO_HOC_MOI = new Set((process.env.BO_HOC_MOI || "").split(",").filter(Boolean)); // bỏ học mới tuần này (vd W2)
 Object.keys(DB).forEach(k => { if (Array.isArray(DB[k])) DB[k].length = 0; });
 DB.classes.push({ id: "c1", name: "Lớp A", sort_order: 0, level: "5.5" });
 DB.students.push({ id: "s1", display_name: "Em Chăm", username: "cham", class_id: "c1", is_active: true, sort_order: 0 });
@@ -91,7 +95,7 @@ const traLoi = (wid, ngay, vong) => vong > 1 ? "correct" : (bam(wid + ngay) % 10
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function moTrang() {
   const P = M.loadPage("hoc-sinh.html");
-  await wait(250);
+  await wait(400);
   return P;
 }
 async function lam(P, js) {
@@ -108,22 +112,51 @@ const MA_LAM_PHIEN = `
         await submitMatchingGroup(student.id, ss, it, kq);
       } else await submitAnswer(student.id, ss, it, window.__TRA(it.word_id, ngay, vong));
       n++;
+      // QUA_DEM: buổi ôn bắt đầu trước 0h, làm được nửa thì đồng hồ sang ngày mới
+      if (window.__QUA_DEM && !window.__daNhay && n === Math.floor(ss.question_order.length / 2)) {
+        window.__daNhay = true; window.__NHAY();
+      }
       if (n > 500) throw new Error("vòng lặp không dừng");
     }
+    if (window.__GO) window.__GO.push({ id: ss.id, st: ss.status, idx: ss.current_index, len: ss.question_order.length, n, ngay: ss.session_date });
     return n;
   }`;
+
+async function hocBoMoi(P, ngay) {
+    let hocMoi = 0;
+    const boDangGiao = BO.filter(b => b.giao <= ngay && ngay <= b.han);
+    const ngayTrongTuan = (thuCua(ngay) + 6) % 7;   // 0 = thứ Hai
+    for (const b of boDangGiao) {
+      if (BO_HOC_MOI.has(b.setId)) continue;
+      if (KB === "mot-lan" && ngayTrongTuan !== 0) continue;
+      if (KB === "dan" && ngayTrongTuan > 2) continue;
+      const r = await lam(P, `${MA_LAM_PHIEN}
+        const ngay = todayStr();
+        const x = await startExerciseSession(student.id, "${b.setId}", "meaning_mc");
+        if (!x || !x.session) return { loi: Object.keys(x || {}) };
+        ${KB === "dan" ? `x.session.question_order = x.session.question_order; ` : ""}
+        const n = await lamPhien(x.session, ngay, 1);
+        return { n };`);
+      hocMoi += r.n || 0;
+    }
+    return hocMoi;
+}
 
 (async () => {
   const bang = [];
   let homQua = null;
   for (let i = 0; i < SO_NGAY; i++) {
     const ngay = congNgay(NGAY_DAU, i);
-    datGio(ngay);
+    datGio(ngay, GIO[0], GIO[1]);
     // PG giao bộ tuần mới đúng thứ Hai
     BO.filter(b => b.giao === ngay).forEach(b => DB.vocab_set_assignments.push(b.asg));
     const P = await moTrang();
     P.win.__TRA = traLoi;
+    P.win.__QUA_DEM = QUA_DEM;
+    P.win.__NHAY = () => { LECH += 40 * 60e3; };
+    if (process.env.GO) P.win.__GO = [];
     const truocCau = DB.question_attempts.length;
+    let hocMoi = THU_TU === "moi-truoc" ? await hocBoMoi(P, ngay) : 0;
     // ---- 1. ÔN BẮT BUỘC: làm HẾT cả ba mục, mỗi mục làm tới khi engine nói thôi ----
     const kq = await lam(P, `${MA_LAM_PHIEN}
       const ngay = todayStr();
@@ -139,9 +172,16 @@ const MA_LAM_PHIEN = `
           const r = await startReviewBucket(student, k, bk, true);
           if (!r.session) { luot[k] = (luot[k] || "") + (r.allCorrect ? "" : r.maxed ? "" : r.empty ? "" : "[" + Object.keys(r).join(",") + "]"); break; }
           const vong = r.roundNo || r.session.round_no || 1;
+          const bkTruoc = bk;
           const n = await lamPhien(r.session, ngay, vong);
           luot[k] = (luot[k] || "") + "L" + vong + ":" + n + " ";
           curBuckets = null; bk = await loadDueBuckets(student);
+          // y như _renderReviewDoneThat SAU MỖI LƯỢT: buổi vắt qua nửa đêm thì ghi
+          // dấu cho NGÀY CỦA BUỔI bằng danh sách mục của buổi (V8), không thì hôm nay
+          const ngayBuoi = String(r.session.session_date || "").slice(0, 10);
+          if (ngayBuoi && ngayBuoi < todayStr())
+            await reviewBucketStatus(student.id, ngayBuoi).then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi, bk: bkTruoc }));
+          else { curBuckets = bk; await ghiDauXongFlow(await reviewBucketStatus(student.id)); }
         }
       }
       // y như _renderReviewDoneThat: tính lại rồi ghi dấu chuỗi
@@ -155,24 +195,18 @@ const MA_LAM_PHIEN = `
       return { dau, luot, daGhi, xongFlow: xongFlowBatBuoc(bkGD, st), muc, ngayDau,
                duDK: duDieuKienChuoi(bk.soTuDangHoc, ngayDau, ngay), soTuDangHocSau: bk.soTuDangHoc };
     `);
-    // ---- 2. HỌC BỘ MỚI (sau khi ôn) ----
-    let hocMoi = 0;
-    const boDangGiao = BO.filter(b => b.giao <= ngay && ngay <= b.han);
-    const ngayTrongTuan = (thuCua(ngay) + 6) % 7;   // 0 = thứ Hai
-    for (const b of boDangGiao) {
-      if (KB === "mot-lan" && ngayTrongTuan !== 0) continue;
-      if (KB === "dan" && ngayTrongTuan > 2) continue;
-      const r = await lam(P, `${MA_LAM_PHIEN}
-        const ngay = todayStr();
-        const x = await startExerciseSession(student.id, "${b.setId}", "meaning_mc");
-        if (!x || !x.session) return { loi: Object.keys(x || {}) };
-        ${KB === "dan" ? `x.session.question_order = x.session.question_order; ` : ""}
-        const n = await lamPhien(x.session, ngay, 1);
-        return { n };`);
-      hocMoi += r.n || 0;
-    }
+    if (THU_TU !== "moi-truoc") hocMoi = await hocBoMoi(P, ngay);
+    const hienThi = await lam(P, `
+      bustQueryCache && bustQueryCache();
+      const act = await getStudentActivity(student.id);
+      const ser = await activitySeries(student.id, 30);
+      const html = chartKpis(ser, { tuDangHoc: ${kq.soTuDangHocSau} });
+      const m = html.match(/k-val">(\\d+)<\\/div><div class="k-lab">Đạt chuỗi/);
+      const mh = html.match(/k-val">(\\d+)\\/(\\d+)<\\/div><div class="k-lab">Ngày học/);
+      return { chuoiTrangChu: act.streak, chuoiBieuDo: m ? +m[1] : null, ngayHoc: mh ? mh[1] : null };`);
     const cauLuu = DB.question_attempts.length - truocCau;
     const flow = DB.study_sessions.some(s => s.kind === "flow" && String(s.session_date) === ngay);
+    const visit = DB.study_sessions.some(s => s.kind === "visit" && String(s.session_date) === ngay);
     // nguồn của "quá hạn" hôm nay: từ đâu ra?
     const nguon = { vuotTran: 0, khac: 0 };
     if (homQua) [...kq.dau.od1, ...kq.dau.od2].forEach(id => homQua.hoanLai.includes(id) ? nguon.vuotTran++ : nguon.khac++);
@@ -182,15 +216,21 @@ const MA_LAM_PHIEN = `
       quaHanTuDau: homQua ? `${nguon.vuotTran} vượt trần hôm qua / ${nguon.khac} khác` : "-",
       luot: Object.entries(kq.luot).map(([k, v]) => k + " " + v.trim()).join(" | "),
       hocMoi, cauLuu, tuDangHoc: kq.dau.soTuDangHoc,
-      xongFlow: kq.xongFlow, duDK: kq.duDK, flow,
-      vi: flow ? "" : (kq.xongFlow !== true ? "mục chưa đủ lượt: " + JSON.stringify(kq.muc) : !kq.duDK ? `chưa đủ từ đang học (${kq.dau.soTuDangHoc})` : "ghi hụt") });
+      xongFlow: kq.xongFlow, duDK: kq.duDK, flow, visit, ...hienThi,
+      vi: flow ? "" : visit ? "ngày rảnh (visit)" : (kq.xongFlow !== true ? "mục chưa đủ lượt: " + JSON.stringify(kq.muc) : !kq.duDK ? `chưa đủ từ đang học (${kq.dau.soTuDangHoc})` : "ghi hụt") });
     homQua = kq.dau;
+    if (P.win.__GO) console.log("GO", ngay, JSON.stringify(P.win.__GO));
     P.win.close();
   }
-  console.log(`\nKỊCH BẢN: ${KB} · ${TU_MOI_BO} từ/bộ · sai ${TI_LE_SAI}% lượt 1 · từ ${NGAY_DAU}, ${SO_NGAY} ngày\n`);
+  bang.forEach(r => {
+    r.flow = DB.study_sessions.some(s => s.kind === "flow" && String(s.session_date) === r.ngay);
+    r.visit = DB.study_sessions.some(s => s.kind === "visit" && String(s.session_date) === r.ngay);
+    if (r.flow) r.vi = "";
+  });
+  console.log(`\nKỊCH BẢN:${QUA_DEM ? " QUA ĐÊM ·" : ""} ${KB} · ${THU_TU} · ${GIO.join(":")}${BO_HOC_MOI.size ? " · bỏ học mới " + [...BO_HOC_MOI] : ""} · ${TU_MOI_BO} từ/bộ · sai ${TI_LE_SAI}% lượt 1 · từ ${NGAY_DAU}, ${SO_NGAY} ngày\n`);
   console.table(bang.map(r => ({ ngày: r.ngay.slice(5) + " " + r.thu, "QH2": r.od2, "QH1": r.od1, "hôm nay": r.homNay,
     "(nợ)": r.trongDoNo, "vượt trần": r.vuotTranHoan, "QH từ đâu": r.quaHanTuDau, "học mới": r.hocMoi,
-    "câu lưu": r.cauLuu, "từ đang học": r.tuDangHoc, "chuỗi": r.flow ? "✔" : "✘", "vì sao không": r.vi })));
+    "câu lưu": r.cauLuu, "từ đang học": r.tuDangHoc, "dấu": r.flow ? "flow" : r.visit ? "visit" : "✘", "chuỗi trang chủ": r.chuoiTrangChu, "chuỗi biểu đồ": r.chuoiBieuDo, "ngày học": r.ngayHoc, "vì sao không": r.vi.slice(0, 60) })));
   bang.forEach(r => console.log(r.ngay, r.luot));
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
