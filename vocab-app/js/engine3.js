@@ -4505,7 +4505,9 @@ const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = c
 // cũng dựng lại đúng màn hình học sinh — hai bản chữ riêng thì sớm muộn cũng lệch.
 const BUCKET_META = {
   od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
-  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Làm nốt cho khỏi dồn." },
+  // note mục quá hạn nói rõ NGUỒN: có cả từ vượt trần 50 của hôm qua — em làm hết mà
+  // vẫn gặp mục này là chuyện bình thường, không phải bị phạt (PG báo 09/12/2026).
+  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc vượt trần 50 từ/buổi của hôm qua. Làm nốt cho khỏi dồn." },
   today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
 };
 

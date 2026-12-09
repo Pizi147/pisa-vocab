@@ -196,6 +196,10 @@ async function hocBoMoi(P, ngay) {
                duDK: duDieuKienChuoi(bk.soTuDangHoc, ngayDau, ngay), soTuDangHocSau: bk.soTuDangHoc };
     `);
     if (THU_TU !== "moi-truoc") hocMoi = await hocBoMoi(P, ngay);
+    // học xong thì em quay về trang chủ — y như bấm nút "Về trang chủ" (trang tự vá dấu
+    // chuỗi, ghi ngày rảnh nếu hết việc)
+    await lam(P, `curBuckets = null; bustQueryCache && bustQueryCache(); await showHome(); return 1;`);
+    await wait(300);
     const hienThi = await lam(P, `
       bustQueryCache && bustQueryCache();
       const act = await getStudentActivity(student.id);

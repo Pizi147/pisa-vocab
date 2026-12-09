@@ -660,7 +660,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 |---|---|---|
 | 1 | **Chấm bài chỉ có HAI luật** | Đúng khi em gõ **từ gốc**, hoặc gõ **đúng nguyên văn chữ nằm trong `**...**`** mà thầy/cô soạn. Máy **không tự đoán** dạng chia, số nhiều hay từ cùng gốc. |
 | 2 | **Flashcard chỉ lật thẻ** | Lật sang mặt sau lần đầu → **+5% mức nhớ, đúng một lần**. Không có nút tự đánh giá, không xếp thứ tự, không đụng lịch ôn. |
-| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi. **Cả hai dấu (`flow` và ngày rảnh) đều cần đủ từ đang học** (`duDieuKienChuoi`: ngày 1 không cần · ngày 2–7 ≥ 15 · từ ngày 8 ≥ 20). Buổi ôn vắt qua nửa đêm ghi dấu cho **ngày của buổi**. |
+| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi (**dù hôm đó em làm thêm câu nào**). **Cả hai dấu (`flow` và ngày rảnh) đều cần đủ từ đang học** (`duDieuKienChuoi`: ngày 1 không cần · ngày 2–7 ≥ 15 · từ ngày 8 ≥ 20). Buổi ôn vắt qua nửa đêm ghi dấu cho **ngày của buổi** — ngày đã qua thì mục hôm nay **1 lượt là đủ** (lượt 2 không còn mở được; `daQuaNgay`, 09/12/2026). |
 | 4 | **"Có học" — ba đường** (bản 4, 02/09) | `laNgayCoHoc`: **10 câu ĐÃ LƯU** (`MOC_CAU_CO_HOC`) · **hoặc** đạt chuỗi hôm đó · **hoặc** ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào). Em làm 1–9 câu mà không có hai đường kia thì gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
@@ -2990,6 +2990,19 @@ Repo: **github.com/Pizi147/pisa-vocab** (Private). Xem `HUONG-DAN-BACKUP-GITHUB.
 một chuỗi lỗi vì việc này.
 
 ---
+
+### 6a-hs-keu-09-12. "EM CÓ HỌC MÀ KHÔNG CÓ CHUỖI" — MÔ PHỎNG 21 NGÀY (09/12/2026)
+
+Báo cáo + bảng số: `docs/superpowers/specs/2026-12-09-logic-hs-keu.md`. Công cụ: `kiem-thu/mo-phong-hs-keu.js`
+(chạy ĐÚNG code trang em trên kho giả của kiem-thu.js, đồng hồ giả; KHÔNG nằm trong `npm test`).
+
+| Gốc | Đã sửa ở | Phép thử |
+|---|---|---|
+| Biểu đồ một em (`activitySeries`) chỉ coi ngày rảnh khi **0 câu** → ô "Đạt chuỗi" cắt chuỗi, trang chủ thì không | `ranh: ranhSet.has(d)`; gạch rảnh chỉ vẽ ngày 0 câu (`ranhKhongCau`) | "ngày rảnh có làm câu: chuỗi biểu đồ = chuỗi trang chủ" |
+| Buổi ôn **vắt qua 0h** có câu sai → lượt 2 của hôm qua không mở được → mất chuỗi hôm qua (em học 23:40–00:20: chuỗi kẹt ở 1 suốt 21 ngày) | `reviewBucketStatus` trả `daQuaNgay`; `trangThaiMucOn` ngày đã qua: mục hôm nay 1 lượt là đủ | "buổi ôn vắt qua nửa đêm có câu sai…" |
+| Lời "xong rồi" không nhắc phần vượt trần 50 → hôm sau "Quá hạn 1 ngày" làm em tưởng bỏ sót | `xongThiLamGi` thêm câu xếp hàng; `BUCKET_META.od1.note` | "ôn xong mà còn từ vượt trần 50…" |
+
+⚠️ Trần 50/mục **giữ nguyên** (luật). Đề xuất đổi luật: xem báo cáo, chờ PG chọn.
 
 ### 6a-luật-25-11. RÀ SOÁT LUẬT HỌC 25/11/2026 — PG CHO SỬA "THEO KHUYẾN NGHỊ"
 

@@ -9714,6 +9714,24 @@ HARD.unref && HARD.unref();
     return /Nghỉ ngơi|mai vào ôn tiếp/.test(m[0])
       ? true : "hết việc mà không có câu kết — em không biết dừng ở đâu";
   });
+  check("ôn xong mà còn từ vượt trần 50: lời 'xong' phải nói mai chúng vào mục Quá hạn (PG báo 09/12)", () => {
+    // Em làm hết 50 từ, thấy "xong rồi", hôm sau gặp "Quá hạn 1 ngày: 12 từ" và tưởng
+    // mình bỏ sót. Luật trần giữ nguyên — chỉ phải NÓI RA ngay lúc khen xong.
+    const o = JSON.parse(S.win.eval(`(function(){
+      const cu = curBuckets;
+      try {
+        curBuckets = { od2: [], od1: [], today: [], deferred: 12, cap: 50 };
+        const co = xongThiLamGi();
+        curBuckets = { od2: [], od1: [], today: [], deferred: 0, cap: 50 };
+        const khong = xongThiLamGi();
+        return JSON.stringify({ co, khong });
+      } finally { curBuckets = cu; }
+    })()`));
+    if (!/12 từ/.test(o.co) || !/Quá hạn/.test(o.co) || !/không phải em bỏ sót/.test(o.co))
+      return "còn 12 từ vượt trần mà lời 'xong' không nói gì: " + o.co;
+    if (/xếp hàng/.test(o.khong)) return "không có từ vượt trần mà vẫn nói chuyện xếp hàng";
+    return true;
+  });
   check("bộ 'ôn lại' chỉ lấy trong BỘ ĐƯỢC GIAO, không lấy bộ chung của trường", () => {
     const m = S.src.match(/function capNhatViecTiepTheo\([\s\S]*?\n    \}/);
     if (!m) return "không có capNhatViecTiepTheo";
