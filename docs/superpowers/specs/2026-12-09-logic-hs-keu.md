@@ -89,3 +89,13 @@ mà chưa đủ ngưỡng thì không có chuỗi và **không thấy lời nào
 
 **4.4. Sửa #2 là cách hiểu luật V8** ("ghi dấu cho ngày của buổi"): ngày đã qua thì mục hôm nay 1 lượt là đủ.
 Nếu PG muốn chặt hơn (bắt làm lượt 2 cho hôm qua sau 0h) thì phải cho mở phiên ôn của ngày cũ — phức tạp hơn nhiều.
+
+## 5. PG đã quyết (qua điều phối, 09/12/2026)
+
+Lời PG (nguyên văn, mục 4.1): "giữ luật và thêm giải thích ok, nhưng cần phải tính streak thế nào cho hợp lý, còn nếu không xử lý được việc đó, thì cho giới hạn từ mỗi ngày lên 100".
+4.2 giữ im lặng (các em đều ≥ 20 từ) · 4.3 giữ · 4.4 đồng ý.
+
+→ Streak đã hợp lý với trần 50 (mô phỏng: em làm hết thì đủ chuỗi mọi ngày, kể cả ngày vượt trần) nên
+KHÔNG nâng trần lên 100. Lời hứa được canh bằng phép thử `kiem-thu.js`: "vượt trần 50: hôm đó vẫn có
+chuỗi; hôm sau phần dư ở Quá hạn 1 ngày, 1 lượt là đủ" (62 từ đến hạn, hai ngày liền, `loadDueBuckets`
+thật). Đã thử bắt phần xếp hàng vào điều kiện chuỗi → phép thử đỏ, rồi trả lại.
