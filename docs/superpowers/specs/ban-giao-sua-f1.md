@@ -12,7 +12,7 @@
 - chup-man-hinh.js dùng ganGiaiNghia; ảnh m390/d1366 sáng+tối màn sai: đủ nghĩa.
 
 ## Còn lại
-- npm test cuối · push · send_message điều phối
+- XONG: npm test 4 bộ 0 lỗi (999·156·255·8) · đã push · đã báo điều phối
 
 ## Lệnh kiểm
 - `node kiem-thu/kiem-thu.js` (logic) · `REQUIRE_SQL=1 node kiem-thu/kiem-thu-sql.js` · cuối: `npm test`
