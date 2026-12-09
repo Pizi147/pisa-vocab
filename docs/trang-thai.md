@@ -16,7 +16,7 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
 - Hà Phương từng buổi: 22/11 bỏ ở 34/79 (34 câu trong 21:48–21:50, 3 bỏ qua); 04/12 bỏ ở 61/83 (22:36–22:47, 11 bỏ qua), 0 câu sau 0h → em tự dừng, KHÔNG phải lỗi web, KHÔNG liên quan 0h. Đợt HS kêu XONG.
 - PG 09/12: "học sinh làm thường xuyên luôn ấy chứ"
-- SOI-CA-TRUONG (16 em active): KHÔNG em nào có ngày mở bài mà web nuốt câu (chỉ 'trần hữu đạt' 1 ngày, nghi mở rồi thoát). Phát hiện: Trần Hữu Đạt có 2 TÀI KHOẢN ('trần hữu đạt' + 'Trần Hữu Đạt'). Học mà 0 chuỗi: Đỗ Thế Hưng 3/0, Trần Hữu Đạt 2/0, Phương Anh 4/1 → đã gửi PG câu soi từng ngày (scratchpad hai-em.sql).
+- SOI-CA-TRUONG (16 em active): KHÔNG em nào có ngày mở bài mà web nuốt câu (chỉ 'trần hữu đạt' 1 ngày, nghi mở rồi thoát). Phát hiện: Trần Hữu Đạt có 2 TÀI KHOẢN ('trần hữu đạt' + 'Trần Hữu Đạt'). Học mà 0 chuỗi: Đỗ Thế Hưng 3/0, Trần Hữu Đạt 2/0, Phương Anh 4/1 → soi từng ngày: Đạt (dat.tran) 04/12 làm 233 câu CHỈ bài trong bộ, 08/12 ôn dở; Thế Hưng 25–26/11 chỉ bài trong bộ, 04/12 ôn xong 1 buổi 33 câu + 17 câu ngày 05/12 không có buổi (nghi buổi 04/12 vắt qua 0h — đúng lỗi (b) đã sửa PR #105). Kết luận: em làm BÀI TRONG BỘ nhiều nhưng không xong ÔN TẬP → không chuỗi (đúng luật). Hỏi PG: có tính chuỗi cho bài trong bộ không / thêm lời nói rõ.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
