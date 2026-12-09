@@ -3421,6 +3421,20 @@ function docSrsCuaEm(studentId) {
     QCACHE_TTL, "id");
 }
 
+// Dòng srs "máy ép" cho một từ CHƯA HỌC XONG của bộ quá hạn: bậc 1, hẹn hôm nay, cờ nợ.
+// MỘT chỗ dựng cho trang em (loadReviewBundle) và bảng Tồn đọng của thầy (tinhTonDong —
+// ở đó chỉ để ĐẾM, không ghi kho): em vắng chưa mở web thì kho chưa có dòng, thầy vẫn
+// phải thấy đúng con số em sẽ thấy (R1#5).
+// ⚠️ Dòng có sẵn thì DÙNG LẠI CHÍNH NÓ, không dựng dòng mới đè lên: dựng mới là xoá mất
+// cờ chờ duyệt, xoá mất số ngày đúng, xoá mất số lần sai đã có.
+function dongEpNo(cu, studentId, wordId, today) {
+  if (!cu)
+    return { word_id: wordId, student_id: studentId, stage: 1, correct_days: 0,
+             lapses: 0, is_retired: false, self_retired: false,
+             next_review_date: today, last_result_date: null,
+             auto_qua_han: true, _tam: true };
+  return (cu.stage || 0) === 0 ? { ...cu, stage: 1, next_review_date: today, auto_qua_han: true } : cu;
+}
 async function loadReviewBundle(student) {
   _canhBaoEpLich = null;      // mỗi lần tải lại là một lần đánh giá mới
   const sets = await getVisibleSets(student);
@@ -3584,17 +3598,7 @@ async function loadReviewBundle(student) {
         + "nhưng nếu tải lại trang thì danh sách có thể đổi. Thử lại khi mạng ổn hơn nhé.";
     }
     themVao.forEach(w => {
-      const cu = srsFull[w.id];
-      if (!cu)
-        srsMap[w.id] = { word_id: w.id, student_id: student.id, stage: 1, correct_days: 0,
-                         lapses: 0, is_retired: false, self_retired: false,
-                         next_review_date: today, last_result_date: null,
-                         auto_qua_han: true, _tam: true };
-      // ⚠️ Dòng có sẵn thì DÙNG LẠI CHÍNH NÓ, không dựng dòng mới đè lên: dựng mới
-      // là xoá mất cờ chờ duyệt, xoá mất số ngày đúng, xoá mất số lần sai đã có.
-      else srsMap[w.id] = (cu.stage || 0) === 0
-        ? { ...cu, stage: 1, next_review_date: today, auto_qua_han: true }
-        : cu;
+      srsMap[w.id] = dongEpNo(srsFull[w.id], student.id, w.id, today);
       srsMap[w.id]._quaHanBoGiao = true;
       srsMap[w.id]._ngayQuaHanBo = hanBo[w.set_id];
     });

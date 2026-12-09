@@ -2362,7 +2362,15 @@
             if (hanTheoTu[w.id] == null || d < hanTheoTu[w.id]) hanTheoTu[w.id] = d;
           });
         });
-        const { hoanLai, cap } = chiaTuTheoTran(theoEm[st.id] || [], today, hanTheoTu);
+        // Từ của bộ quá hạn mà em CHƯA MỞ WEB từ lúc quá hạn thì kho chưa có dòng (máy chỉ
+        // ép bậc 1 khi em mở web) → bảng này từng đếm thiếu: thầy "tồn 0", em mở ra 50 + 2
+        // chờ (R1#5). Dựng dòng TẠM đúng như trang em (dongEpNo) — chỉ để đếm, không ghi kho.
+        // Bộ lọc đúng như themVao: bỏ từ đã duyệt nghỉ / đã học xong.
+        const dongEm = (theoEm[st.id] || []).map(r => hanTheoTu[r.word_id] != null
+          && !laDaRetire(r) && !isWordDoneForDeadline(r) ? dongEpNo(r, st.id, r.word_id, today) : r);
+        const coDong = new Set(dongEm.map(r => r.word_id));
+        Object.keys(hanTheoTu).forEach(wid => { if (!coDong.has(wid)) dongEm.push(dongEpNo(null, st.id, wid, today)); });
+        const { hoanLai, cap } = chiaTuTheoTran(dongEm, today, hanTheoTu);
         if (!hoanLai.length) return;
         // Gom theo BỘ: PG xử lý theo bộ chứ không theo từng từ lẻ — dời hạn là dời
         // hạn cả bộ, và nhìn "bộ AUG W2 còn 30 từ" mới quyết được, chứ nhìn 63 tên
@@ -2442,8 +2450,10 @@
                 </label>
                 <div class="td-tu">${b.tu.map(t => `
                   <label class="td-mot" title="quá hạn ${t.ov} ngày">
-                    <input type="checkbox" data-srs="${t.srsId}"
-                      onchange="tdTick('${t.srsId}', this.checked)">
+                    ${t.srsId ? `<input type="checkbox" data-srs="${t.srsId}"
+                      onchange="tdTick('${t.srsId}', this.checked)">`
+                      // dòng tạm (em chưa mở web): chưa có lịch ôn để dời/bỏ từng từ — dùng "Dời hạn bộ này"
+                      : `<input type="checkbox" disabled title="Em chưa mở web từ khi bộ quá hạn — dùng Dời hạn bộ này">`}
                     ${bacChipHtml({ stage: t.bac, recover_stage: t.hoi })}
                     <span class="td-mot-tu">${esc(t.term)}</span></label>`).join("")}</div>
                 ${b.asgId
@@ -2478,7 +2488,7 @@
     function tdTickBo(sid, setId, on) {
       const em = _tonDong.ems.find(e => e.sid === sid);
       if (!em) return;
-      (em.bo.find(b => b.setId === setId)?.tu || [])
+      (em.bo.find(b => b.setId === setId)?.tu || []).filter(t => t.srsId)
         .forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId));
       tdDongBoO();
     }
@@ -2486,7 +2496,7 @@
     function tdTickEm(sid, on) {
       const em = _tonDong.ems.find(e => e.sid === sid);
       if (!em) return;
-      em.bo.forEach(b => b.tu.forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId)));
+      em.bo.forEach(b => b.tu.filter(t => t.srsId).forEach(t => on ? _tdChon.add(t.srsId) : _tdChon.delete(t.srsId)));
       tdDongBoO();
     }
     function tdBoChon() { _tdChon.clear(); tdDongBoO(); }
@@ -2501,11 +2511,12 @@
       _tonDong.ems.forEach(e => {
         e.bo.forEach(b => {
           const o = document.querySelector(`#ac-tondong input[data-bo="${e.sid}|${b.setId}"]`);
-          if (o) o.checked = b.tu.length > 0 && b.tu.every(t => _tdChon.has(t.srsId));
+          const coDong = b.tu.filter(t => t.srsId);
+          if (o) o.checked = coDong.length > 0 && coDong.every(t => _tdChon.has(t.srsId));
         });
         const oe = document.querySelector(`#ac-tondong input[data-em="${e.sid}"]`);
         if (oe) {
-          const tat = e.bo.flatMap(b => b.tu);
+          const tat = e.bo.flatMap(b => b.tu).filter(t => t.srsId);
           oe.checked = tat.length > 0 && tat.every(t => _tdChon.has(t.srsId));
           // vài từ được chọn nhưng chưa hết → ô ở trạng thái lửng, nhìn là biết
           oe.indeterminate = !oe.checked && tat.some(t => _tdChon.has(t.srsId));

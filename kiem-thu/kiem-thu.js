@@ -19603,6 +19603,25 @@ HARD.unref && HARD.unref();
     } finally { don(); }
   });
 
+  await check("F2 · R1#5: em vắng chưa mở web — bảng Tồn đọng của thầy đếm ĐÚNG như em sẽ thấy", async () => {
+    // Bộ 60 từ quá hạn 3 ngày, em chưa mở web từ lúc quá hạn → chưa có dòng srs nào
+    // (máy chỉ ép bậc 1 khi em mở web). Em mở ra: 50 hôm nay + 10 chờ tới lượt.
+    const don = dungEmF("sF6", 60, -3);
+    try {
+      DB.students.push({ id: "sF6", display_name: "Em vắng F6", class_id: null, is_active: true });
+      const thay = FA.win.eval(`JSON.stringify(tinhTonDong(${JSON.stringify(DB.srs_states)},
+        ${JSON.stringify(DB.students.filter(x => x.id === "sF6"))}, ${JSON.stringify(DB.vocab_words)},
+        ${JSON.stringify(DB.vocab_sets)}, ${JSON.stringify(DB.vocab_set_assignments)}))`);
+      const t = JSON.parse(thay).ems.find(e => e.sid === "sF6");
+      if (DB.srs_states.some(x => x.student_id === "sF6")) return "bảng của thầy GHI kho — chỉ được đếm";
+      const em = await chayF("sF6");
+      if (em.hoanLai.length !== 10) return `dựng sai cảnh: em thấy ${em.hoanLai.length} chờ tới lượt`;
+      if (!t) return `thầy thấy tồn đọng 0, em mở ra ${em.today.length} hôm nay + ${em.hoanLai.length} chờ`;
+      if (t.n !== em.hoanLai.length) return `thầy đếm ${t.n} từ chờ, em thấy ${em.hoanLai.length}`;
+      return true;
+    } finally { DB.students.splice(DB.students.findIndex(x => x.id === "sF6"), 1); don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
