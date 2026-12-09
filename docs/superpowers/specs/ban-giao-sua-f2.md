@@ -1,0 +1,19 @@
+# Bàn giao — đợt sửa F2 (số liệu hai trang) — 09/12/2026
+
+- Nhánh: `claude/sua-f2-so-lieu` (từ 1b8f9bf). KHÔNG PR, KHÔNG tăng CACHE.
+- Điều phối: session_01QgWEDBgF91BxUx7KXDZPvA. Song song: F1 (phía học sinh: nghĩa khi sai, loadSetBundle, ghi lượt Bỏ qua, conThieuCua) — tránh.
+- Phép thử mới: khối riêng `// SỬA F2 — SỐ LIỆU HAI TRANG` trong `kiem-thu/kiem-thu.js`.
+
+## Việc (mỗi lỗi: thử đỏ → sửa một chỗ dùng chung → xanh)
+| # | Lỗi | Trạng thái |
+|---|---|---|
+| 1 | R2#2 chuỗi biểu đồ/bản in đếm trong khung → lấy từ getStudentActivity | chưa |
+| 2 | R2#3 "cần ôn/bỏ quên" đếm phần chờ tới lượt | chưa |
+| 3 | R2#9 chuỗi >91 ngày bị cắt (layNgayRanh) | chưa |
+| 4 | R2#10 im ắng/lần học gần nhất không trừ ngày rảnh | chưa |
+| 5 | R1#3 từ nợ sau "Đã xong"/dời hạn rơi QH1/QH2 | chưa |
+| 6 | R1#5 tinhTonDong thiếu từ bộ quá hạn chưa có dòng srs | chưa |
+| 7 | R3#11 KHO-THAT §0/§4 chữ cũ | chưa |
+
+## Lệnh kiểm
+`cd kiem-thu && npm ci && cd .. && npm test` · nhanh: `node kiem-thu/kiem-thu.js`
