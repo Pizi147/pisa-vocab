@@ -20,5 +20,6 @@
 
 ## Đang ở đâu (cập nhật trước lượt kiểm dài)
 - 7/7 lỗi xong, mỗi lỗi một phép thử `F2 · …` (khối "SỬA F2" cuối kiem-thu.js, nạp trang sạch F/FA riêng). CAY-CODE.md đã cập nhật.
-- Đang chạy: `npm test` (4 bộ) rồi `chup-man-hinh.js` (Tiến độ em + trang một em của thầy).
+- `npm test` 4 bộ 0 lỗi (logic 1002 · sql 154 · mobile 255 · sao lưu 8); ảnh `CHI=tien-do,quan-tri-mot-em MAY=d1366,m390` đã xem sáng + tối (thêm màn `quan-tri-mot-em` vào chup-man-hinh.js).
+- Nhãn "bỏ quên" trên THẺ BỘ (trang em + dòng bộ trang thầy) vẫn đếm thô — ngoài phạm vi "ô số".
 - Còn lại (ghi cho điều phối): tab Lớp & HS chưa trừ ngày rảnh (thêm docDauNgayAdmin = 9 lượt > trần 8); Tổng quan "quá hạn/em" + báo cáo tuần "Đang nợ" vẫn đếm cả phần chờ tới lượt.

@@ -6642,7 +6642,7 @@
         }
         const d = overdueDays(s);
         if (d === 0) p.due++;
-        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; (p.odDs = p.odDs || []).push(d); }   // quá hạn cũng là đến hạn
+        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; if (!s.auto_qua_han) (p.odDs = p.odDs || []).push(d); }   // quá hạn cũng là đến hạn · từ nợ không bao giờ là "chờ tới lượt" (choToiLuot)
       });
       // atts đã gom theo (em, ngày) — xem docLuotTheoNgay trong engine3.js.
       const moc14b = addDaysStr(-13);
@@ -6673,7 +6673,7 @@
       const homNay = giu(todayStr());
       let n = 0;
       while (n < NGAY_NGHI_TRA && giu(addDaysStr(-(n + 1)))) n++;
-      const odCho = homNay ? p.od : (p.odDs || []).filter(d => d <= n).length;
+      const odCho = (p.odDs || []).filter(d => homNay || d <= n).length;
       return { homNay, odCho };
     }
     // Số ngày im ắng (đã trừ ngày rảnh) của một em trên trang Tiến độ — xem soNgayImAng.
