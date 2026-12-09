@@ -2,7 +2,7 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#105. Cache v183.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#106. Cache v183.
 - Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
   · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
@@ -14,7 +14,7 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   → Mô phỏng: phần vượt trần KHÔNG làm mất chuỗi (bộ 50 từ sai 20%: chuỗi 20/21, ngày 1 rảnh). Giữ 50. Giao session con thêm phép thử canh điều này.
 - 4.2: "thì học sinh của tôi trong các trường hợp kia là vẫn đủ 20 từ đổ lên mà?" → đúng (Hồng Anh 235, Hà Phương 193 từ) — ngưỡng không phải nguyên nhân; giữ im lặng.
 - 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
-- Hà Phương từng buổi: 22/11 od1 bỏ ở 34/79; 04/12 today mở 22:36 bỏ ở 61/83 (abandoned khi mở lại 05/12 20:45). Session con điều tra: làm tiếp qua 0h KHÔNG reload thì ghi được; chỉ khi tải lại/mở lại/khoá máy sau 0h thì dongPhienOnCu đóng buổi dở → mất chuỗi ngày đó. Phương án: A giữ · B cho làm tiếp buổi dở tới ~03:00 · C dòng nhắc sau 23:30. Chờ giờ câu cuối (gio-cau.sql) rồi hỏi PG. Phép thử trần 50 đã gộp vào nhánh điều phối (chưa PR).
+- Hà Phương từng buổi: 22/11 od1 bỏ ở 34/79; 04/12 today mở 22:36 bỏ ở 61/83 (abandoned khi mở lại 05/12 20:45). Session con điều tra: làm tiếp qua 0h KHÔNG reload thì ghi được; chỉ khi tải lại/mở lại/khoá máy sau 0h thì dongPhienOnCu đóng buổi dở → mất chuỗi ngày đó. Phương án: A giữ · B cho làm tiếp buổi dở tới ~03:00 · C dòng nhắc sau 23:30. Chờ giờ câu cuối (gio-cau.sql) rồi hỏi PG. Phép thử trần 50 đã merge (PR #106).
 - PG 09/12: "học sinh làm thường xuyên luôn ấy chứ"
 - Còn mở: SOI-CA-TRUONG.sql — chưa có kết quả.
 
