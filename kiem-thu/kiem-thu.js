@@ -821,7 +821,7 @@ function boCotThat(bieuThuc, win) {
   return undefined;
 }
 
-function loadPage(file) {
+function loadPage(file, hs) {
   let html = fs.readFileSync(path.join(APP, file), "utf8");
   html = html.replace(/<script[^>]*src="https?:\/\/[^"]*"[^>]*><\/script>/g, "");   // bỏ CDN
   html = html.replace(/<script[^>]*src="(js\/[^"]+)"[^>]*><\/script>/g, (_, p) => {
@@ -861,7 +861,7 @@ function loadPage(file) {
       Object.defineProperty(win.navigator, "clipboard", { value: { writeText: () => Promise.resolve() }, configurable: true });
       win.HTMLElement.prototype.scrollIntoView = () => {};
       win.localStorage.setItem("vocab_admin", "1");
-      win.localStorage.setItem("vocab_student", JSON.stringify({ id: "s1", display_name: "Nguyễn Văn An", class_id: "c1" }));
+      win.localStorage.setItem("vocab_student", JSON.stringify(hs || { id: "s1", display_name: "Nguyễn Văn An", class_id: "c1" }));
       win.addEventListener("error", e => errs.push("window.error: " + (e.error?.stack || e.message)));
       win.addEventListener("unhandledrejection", e => errs.push("promise: " + (e.reason?.stack || e.reason)));
       win.console.error = (...a) => errs.push("console.error: " + a.join(" "));
@@ -19541,6 +19541,121 @@ HARD.unref && HARD.unref();
       .filter(d => /&& !cau\)|&& !c\)\)|!\(ng\[d\] > 0\)/.test(d));
     return hong.length ? "còn: " + hong.map(d => d.trim()).join(" | ") : true;
   });
+
+  // ============================================================
+  // SỬA F1 (09/12/2026) — lỗi thật của trang em, chạy theo LUỒNG THẬT
+  // ============================================================
+  // ⚠️ Mỗi phép thử dựng MỘT EM RIÊNG (sF1) trên một trang riêng, rồi cắt kho giả về
+  // đúng độ dài cũ. Không dựng tay curBundle / item: phép thử §4.5g cũ làm thế nên
+  // xanh suốt ba tháng trong khi em sai câu nào cũng không thấy nghĩa (R3#1).
+  const khoF1 = async (tu, fn) => {
+    const moc = Object.fromEntries(Object.keys(DB).filter(k => Array.isArray(DB[k])).map(k => [k, DB[k].length]));
+    const cu = { RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT };
+    RPC_BAT = true; RPC_VER = 23; V21_BAT = V22_BAT = V23_BAT = true;    // kho thật đang ở V23
+    let P = null;
+    try {
+      DB.classes.push({ id: "cF1", name: "Lớp F1", sort_order: 97, level: "5.5" });
+      DB.students.push({ id: "sF1", display_name: "Em F1", username: "sF1", class_id: "cF1", is_active: true, sort_order: 97 });
+      DB.vocab_sets.push({ id: "setF1", title: "Bộ F1", group_id: "g1", is_published: false, sort_order: 97, description: "" });
+      DB.vocab_set_assignments.push({ id: "asgF1", set_id: "setF1", class_id: "cF1", student_id: null, deadline: null, deadline_done: false });
+      tu.forEach(([id, term, pos, def, cau, dapAn, bac, hen = 0]) => {
+        DB.vocab_words.push({ id, term, phonetic: null, set_id: "setF1", created_at: iso(-60) });
+        DB.word_senses.push({ id: "d" + id, word_id: id, part_of_speech: pos, definition: def, example_sentence: "", sort_order: 0 });
+        DB.word_synonyms.push({ id: "y" + id, sense_id: "d" + id, synonym_text: "dn" + id, sort_order: 0 });
+        if (cau) DB.questions.push({ id: "q" + id, word_id: id, sense_id: "d" + id, kind: "cloze_mc", is_active: true,
+                                     content: { sentence: cau, answer: dapAn } });
+        if (bac) DB.srs_states.push({ id: "r" + id, student_id: "sF1", word_id: id, stage: bac, correct_days: bac,
+          lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false, recover_stage: null,
+          next_review_date: ds(hen), last_result_date: ds(-3) });
+      });
+      P = loadPage("hoc-sinh.html", { id: "sF1", display_name: "Em F1", class_id: "cF1" });
+      await wait(400);
+      return await fn(P);
+    } finally {
+      if (P) P.win.close();
+      Object.entries(moc).forEach(([k, n]) => { DB[k].length = n; });
+      ({ RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT } = cu);
+    }
+  };
+  // Trả lời SAI mọi câu của một phiên bằng answer()/answerTyped() thật, đếm nghĩa hiện ra.
+  const SAI_HET_F1 = `async function saiHet(ss) {
+      const out = []; const goc = renderQuestion;
+      curSession = ss; switchView("session");
+      for (let i = 0; i < ss.question_order.length; i++) {
+        const it = ss.question_order[i];
+        if (it.group) continue;
+        ss.current_index = i; renderQuestion();
+        if (it.options) {
+          await answer(it, (it.correct + 1) % it.options.length);
+          const nut = [...document.querySelectorAll(".choice")];
+          out.push({ kind: it.kind, co: nut.filter(b => (b.querySelector(".ch-nghia")?.textContent || "").trim()).length,
+                     tong: nut.length, pa: nut.map(b => b.textContent.trim()).join(" | ") });
+        } else {
+          await answerTyped(it, "zzzz");
+          out.push({ kind: it.kind, dong: document.querySelectorAll("#answer-zone .sense-line").length });
+        }
+        renderQuestion = () => {}; if (window._reviewProceed) window._reviewProceed(); renderQuestion = goc;
+        answering = false;
+      }
+      return out;
+    }`;
+  const TU_F1 = [["f1a", "attack", "verb", "tấn công", "The army attacked the city.", "attacked", 1],
+    ["f1b", "defend", "verb", "phòng thủ", "They defend the city.", "defend", 1],
+    ["f1c", "retreat", "verb", "rút lui", "Troops retreat now.", "retreat", 1],
+    ["f1d", "hide", "verb", "trốn", "They hide well.", "hide", 1],
+    ["f1e", "corner", "noun", "góc", "A corner of the room.", "corner", 1],
+    // bậc 5 tới hạn = kiểm tra cuối → web ưu tiên dạng TỰ GÕ: chắc chắn có một câu gõ
+    ["f1f", "arid", "adjective", "khô cằn", "An arid land.", "arid", 5],
+    // đang học nhưng CHƯA tới hạn: buổi ôn chỉ có chúng ở danh mục gọn (chưa nạp nghĩa)
+    // → làm phương án nhiễu thì phải được nạp nghĩa
+    ["f1g", "adapt", "verb", "thích nghi", "Animals adapt fast.", "adapt", 3, 10],
+    ["f1h", "reduce", "verb", "giảm", "They reduce costs.", "reduce", 3, 10],
+    // loadDueBuckets chỉ nạp nghĩa cho nhúm 24 từ (TOI_THIEU_NHIEU) → cần danh mục lớn hơn
+    // thế thì mới có phương án nhiễu "gọn" thật như ở kho của thầy
+    ...Array.from({ length: 60 }, (_, i) => ["f1n" + i, "noise" + i + "x", "noun", "nghĩa nhiễu " + i, null, null, 3, 10])];
+  const xetSaiHet = (ds_, nhan) => {
+    const loi = [];
+    ds_.forEach(x => {
+      if (x.tong != null && x.co !== x.tong) loi.push(`${nhan} ${x.kind}: ${x.co}/${x.tong} phương án có nghĩa (${x.pa})`);
+      if (x.dong != null && !x.dong) loi.push(`${nhan} ${x.kind}: gõ sai mà 0 dòng nghĩa`);
+    });
+    return loi;
+  };
+
+  await check("F1 · R3#1 §4.5g: sai câu ÔN TẬP (luồng thật) → nghĩa đủ 4 phương án, dạng gõ có dòng nghĩa", () => khoF1(TU_F1, async P => {
+    const r = JSON.parse(await P.win.eval(`(async function(){ ${SAI_HET_F1}
+      curBuckets = null; const bk = await layBuckets();
+      const muc = ["od2", "od1", "today"].find(k => (bk[k] || []).length);
+      if (!muc) return JSON.stringify({ loi: "không có mục ôn nào" });
+      const r = await startReviewBucket(student, muc, bk, true);
+      if (!r || !r.session) return JSON.stringify({ loi: "không mở được buổi ôn: " + JSON.stringify(r) });
+      return JSON.stringify({ ds: await saiHet(r.session) });
+    })()`));
+    if (r.loi) return r.loi;
+    if (!r.ds.some(x => x.tong != null)) return "buổi ôn không có câu trắc nghiệm nào để thử";
+    if (!r.ds.some(x => x.dong != null)) return "buổi ôn không có câu gõ nào để thử";
+    const loi = xetSaiHet(r.ds, "ôn");
+    return loi.length ? loi.join(" ;; ") : true;
+  }));
+
+  await check("F1 · R3#1 §4.5g: sai BÀI TẬP trong bộ (điền từ dạng chia · gõ nghĩa) → vẫn đủ nghĩa", () => khoF1(TU_F1, async P => {
+    const r = JSON.parse(await P.win.eval(`(async function(){ ${SAI_HET_F1}
+      const out = [];
+      for (const dang of ["cloze_mc", "meaning_mc", "meaning_type"]) {
+        curBundle = await loadSetBundle(student.id, "setF1");
+        const x = await startExerciseSession(student.id, "setF1", dang);
+        if (!x || !x.session) return JSON.stringify({ loi: dang + ": không mở được bài tập " + JSON.stringify(x) });
+        out.push(...await saiHet(x.session));
+      }
+      return JSON.stringify({ ds: out });
+    })()`));
+    if (r.loi) return r.loi;
+    // phương án "attacked" (dạng chia, đúng chữ trong câu) cũng phải có nghĩa
+    const coChia = r.ds.some(x => /attacked/i.test(x.pa || ""));
+    if (!coChia) return "không có câu điền từ nào mang phương án dạng chia — phép thử không đo được";
+    const loi = xetSaiHet(r.ds, "bài tập");
+    return loi.length ? loi.join(" ;; ") : true;
+  }));
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
