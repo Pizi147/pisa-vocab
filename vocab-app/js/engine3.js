@@ -4100,6 +4100,11 @@ async function loadDueBuckets(student) {
     // Từ thuộc bộ giao ĐÃ QUÁ HẠN: luôn vào "Ôn hôm nay", kể cả từ chưa học bao
     // giờ (chưa tới hạn theo lịch SRS). Đây là việc em đang nợ, phải làm ngay.
     if (w._srs?._quaHanBoGiao) return "today";
+    // Từ NỢ (máy ép, em chưa trả lời) cũng ở "hôm nay" kể cả khi bộ đã thôi quá hạn
+    // (thầy bấm "Đã xong — thôi nhắc" / dời hạn). Không có dòng này nó xếp theo ngày
+    // máy ép: hôm sau rơi "Quá hạn 1", hôm sau nữa "Quá hạn 2" — trái 6a-3b (R1#3).
+    // `_raw >= 0` giữ tác dụng nút "bỏ qua 1 tuần" (hẹn ở tương lai) của thầy.
+    if (laTuNoHomNay(w)) return "today";
     if (w._raw < 0) return null;                     // chưa tới hạn → chưa vào mục nào
     return w._ov === 2 ? "od2" : w._ov === 1 ? "od1" : "today";
   };
@@ -4356,6 +4361,9 @@ const laBaiVuaGiao = w => {
 const NGAY_CHO_NGHI = 28;
 // ⚠️ TRỪ từ đang CHỜ DUYỆT: quản trị không tự cho nghỉ chúng (chỉ thầy/cô duyệt), nên
 // rút ở đây là từ lơ lửng — không học, không nghỉ (rà soát 25/11, V9).
+// Từ nợ (auto_qua_han) đã tới hẹn: luôn thuộc "Ôn hôm nay" — MỘT luật cho bucketOf
+// (trang em) và chiaTuTheoTran (trang thầy), để hai trang không lệch nhau (R1#3).
+const laTuNoHomNay = w => !!w._srs?.auto_qua_han && w._raw >= 0;
 const daQuaCu = w => (w._ov ?? 0) > NGAY_CHO_NGHI && !!w._srs?.auto_qua_han && !laChoDuyet(w._srs);
 
 // ⚠️ PHẢI nhận `cap` chứ không dùng cứng CAP_ON_TAP. Bản cũ dùng cứng, nên
@@ -4415,7 +4423,7 @@ function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
   const conLai = co.filter(w => !daQuaCu(w));
   // Từ của bộ giao QUÁ HẠN mà em chưa học xong luôn vào "hôm nay" — đúng như
   // `_quaHanBoGiao` trong bucketOf (rà soát 25/11, V10: trước đây bỏ sót từ máy đẩy 1-2 ngày trước).
-  const noBo = w => w._srs._ngayQuaHanBo != null && !isWordDoneForDeadline(w._srs);
+  const noBo = w => (w._srs._ngayQuaHanBo != null && !isWordDoneForDeadline(w._srs)) || laTuNoHomNay(w);
   const homNay = conLai.filter(w => noBo(w) || (w._raw >= 0 && (w._ov === 0 || w._ov >= 3))).sort(xepHangOnTap);
   const kq = catHaiNhom(homNay, cap);
   return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };

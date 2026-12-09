@@ -19542,6 +19542,67 @@ HARD.unref && HARD.unref();
     return hong.length ? "còn: " + hong.map(d => d.trim()).join(" | ") : true;
   });
 
+  // ============================================================
+  // SỬA F2 — SỐ LIỆU HAI TRANG (09/12/2026)
+  // docs/ra-soat/2026-12-09-ra-soat-chuoi-so-lieu.md (R2) · -lich-on.md (R1) · -cham-phien.md (R3)
+  // Khối riêng để dễ gộp với đợt F1 chạy song song.
+  // ============================================================
+  // Chờ mọi phép thử async phía trên xong hẳn: chúng sửa chung kho giả rồi cắt lại
+  // (`DB.x.length = truoc`) — chạy chồng là dòng của khối này bị cắt mất giữa chừng.
+  await Promise.all(pending);
+  // Trang SẠCH riêng cho khối này: S/A phía trên đã bị nhiều phép thử ghi đè hàm
+  // (vd loadDueBuckets, getStudentActivity giả) và không trả lại.
+  const F = loadPage("hoc-sinh.html"), FA = loadPage("admin.html");
+  await wait(400);
+  const boDem = () => F.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+  const chayF = id => F.win.eval(`(async function(){
+    const bk = await loadDueBuckets({ id: ${JSON.stringify(id)}, class_id: null });
+    const gom = k => (bk[k] || []).map(w => w.id);
+    return JSON.stringify({ od2: gom("od2"), od1: gom("od1"), today: gom("today"), hoanLai: gom("hoanLai") });
+  })()`).then(JSON.parse);
+  // Dựng một em + một bộ N từ giao riêng, hạn `han` (số ngày so với hôm nay). Trả hàm dọn.
+  function dungEmF(id, soTu, han, dsSrs = []) {
+    const truoc = {}; ["srs_states", "vocab_words", "vocab_sets", "vocab_set_assignments", "study_sessions", "question_attempts"]
+      .forEach(k => truoc[k] = DB[k].length);
+    DB.vocab_sets.push({ id: "set" + id, title: "Bộ " + id, group_id: "g1", is_published: true, sort_order: 90, description: "" });
+    for (let i = 1; i <= soTu; i++)
+      DB.vocab_words.push({ id: id + "w" + i, term: id + "t" + i, set_id: "set" + id, created_at: dsRV(-30) });
+    DB.vocab_set_assignments.push({ id: "asg" + id, set_id: "set" + id, class_id: null,
+      student_id: id, deadline: han == null ? null : dsRV(han), deadline_done: false });
+    dsSrs.forEach((r, i) => DB.srs_states.push({ id: id + "srs" + i, student_id: id, ...r }));
+    boDem();
+    return () => { Object.entries(truoc).forEach(([k, n]) => DB[k].length = n); boDem(); };
+  }
+
+  await check("F2 · R1#3: thầy bấm 'Đã xong'/dời hạn — từ nợ chưa trả lời vẫn ở Ôn hôm nay, không rơi Quá hạn 1/2", async () => {
+    // Em mở web lúc bộ quá hạn → máy ép bậc 1 + cờ nợ. Thầy bấm "Đã xong — thôi nhắc":
+    // bộ thôi quá hạn. Luật 6a-3b: từ nợ vẫn ở "hôm nay" mỗi ngày tới khi em trả lời.
+    const don = dungEmF("sF3", 7, -5);
+    try {
+      await chayF("sF3");
+      const cua = () => DB.srs_states.filter(x => x.student_id === "sF3");
+      if (cua().length !== 7) return `máy chỉ ép ${cua().length}/7 từ — dựng sai cảnh`;
+      DB.vocab_set_assignments.find(a => a.id === "asgsF3").deadline_done = true;
+      const loi = [];
+      for (const lui of [1, 2]) {
+        // hẹn của dòng ép = ngày máy ép; lùi 1/2 ngày = em mở lại web hôm sau / hôm sau nữa
+        cua().forEach(x => { x.next_review_date = dsRV(-lui); });
+        boDem();
+        const o = await chayF("sF3");
+        if (o.od1.length || o.od2.length) loi.push(`+${lui} ngày: ${o.od1.length} từ ở QH1, ${o.od2.length} từ ở QH2`);
+        if (o.today.length + o.hoanLai.length !== 7) loi.push(`+${lui} ngày: hôm nay chỉ có ${o.today.length}/7`);
+        const tong = FA.win.eval(`chiaTuTheoTran(${JSON.stringify(cua())}, todayStr()).tong`);
+        if (tong !== 7) loi.push(`+${lui} ngày: trang thầy đếm hôm nay ${tong}/7`);
+      }
+      // nút "bỏ qua 1 tuần" của thầy (hẹn ở tương lai) vẫn phải có tác dụng
+      cua().forEach(x => { x.next_review_date = dsRV(7); });
+      boDem();
+      const o = await chayF("sF3");
+      if (o.today.length + o.od1.length + o.od2.length + o.hoanLai.length) loi.push("hẹn tuần sau mà từ vẫn bị kéo vào bài ôn");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

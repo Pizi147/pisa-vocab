@@ -11,7 +11,7 @@
 | 2 | R2#3 "cần ôn/bỏ quên" đếm phần chờ tới lượt | chưa |
 | 3 | R2#9 chuỗi >91 ngày bị cắt (layNgayRanh) | chưa |
 | 4 | R2#10 im ắng/lần học gần nhất không trừ ngày rảnh | chưa |
-| 5 | R1#3 từ nợ sau "Đã xong"/dời hạn rơi QH1/QH2 | chưa |
+| 5 | R1#3 từ nợ sau "Đã xong"/dời hạn rơi QH1/QH2 | XONG — `laTuNoHomNay` (engine3) dùng ở bucketOf + chiaTuTheoTran |
 | 6 | R1#5 tinhTonDong thiếu từ bộ quá hạn chưa có dòng srs | chưa |
 | 7 | R3#11 KHO-THAT §0/§4 chữ cũ | chưa |
 
