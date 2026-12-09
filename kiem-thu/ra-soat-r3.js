@@ -341,6 +341,39 @@ const KQ = {};
     return dem;`);
   P.win.close();
 
+  // ------------------------------------------------------------
+  // J. Buổi ôn bắt đầu 23:50, làm được nửa thì qua 0h, em TẢI LẠI TRANG rồi bấm Ôn tập.
+  //    Buổi của hôm qua ra sao, hôm qua có dấu chuỗi không?
+  // ------------------------------------------------------------
+  const tu20 = tu40.slice(0, 20);
+  khoSach(tu20);
+  tu20.forEach(([id]) => DB.srs_states.push({ id: "st" + id, student_id: "s1", word_id: id, stage: 2,
+    next_review_date: HOM_NAY, correct_days: 3, lapses: 0, last_result_date: congNgay(HOM_NAY, -3), auto_qua_han: false,
+    is_retired: false, self_retired: false, recover_stage: null }));
+  DB.question_attempts.push({ id: 9e6, student_id: "s1", word_id: "u0", result: "correct", is_first_of_day: true,
+    exercise_kind: "meaning_mc", answered_at: congNgay(HOM_NAY, -20) + "T12:00:00Z" });
+  datGio(HOM_NAY, 23, 50);
+  P = await moTrang();
+  KQ.J = { truoc0h: await lam(P, `
+    curBuckets = null; const bk = await layBuckets();
+    const r = await startReviewBucket(student, "today", bk, true);
+    const ss = r.session; const nua = Math.floor(ss.question_order.length / 2);
+    while (ss.current_index < nua)
+      await submitAnswer(student.id, ss, ss.question_order[ss.current_index], "correct");
+    return { id: ss.id, ngay: ss.session_date, daLam: ss.current_index, tong: ss.question_order.length };`) };
+  P.win.close();
+  datGio(congNgay(HOM_NAY, 1), 0, 5);
+  P = await moTrang();               // tải lại trang sau 0h
+  KQ.J.sau0h = await lam(P, `
+    curBuckets = null; const bk = await layBuckets();
+    const r = await startReviewBucket(student, "today", bk, true);
+    return { moi: r.session ? { ngay: r.session.session_date, cau: r.session.question_order.length } : Object.keys(r) };`);
+  P.win.close();
+  const cu = DB.study_sessions.find(s => s.id === KQ.J.truoc0h.id);
+  KQ.J.buoiHomQua = cu && cu.status;
+  KQ.J.dauChuoiHomQua = DB.study_sessions.some(s => s.kind === "flow" && String(s.session_date) === HOM_NAY);
+  datGio(HOM_NAY, 19, 30);
+
   console.log(JSON.stringify(KQ, null, 2));
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

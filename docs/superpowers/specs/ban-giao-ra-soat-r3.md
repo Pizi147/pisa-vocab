@@ -10,5 +10,8 @@
 - Phát hiện chính: A2 sai câu → 0/4 phương án có nghĩa (danhDauBucketsCu xoá curBuckets trước khi tra);
   H bài tập trong bộ coi câu đúng là dùng hết VĨNH VIỄN (trái mốc 7 ngày).
 
+- Báo cáo xong: 11 mục (2 lỗi nặng · 1 luật nặng · 4 vừa · 4 nhẹ), bằng chứng mục A–J của ra-soat-r3.js.
+- Sau khi thêm tệp: npm run test:logic vẫn 995/995.
+
 ## Còn lại
-- Viết báo cáo · commit · push · send_message điều phối.
+- Chờ PG chọn phương án (mục 3, 4, 6, 7, 8, 9) qua điều phối. Không sửa code ở nhánh này.
