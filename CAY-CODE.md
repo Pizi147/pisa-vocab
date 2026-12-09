@@ -65,6 +65,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)
 │   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
 │   ├── mo-phong-game.js       GAME NHÁP — chạy luật game trên bản sao lưu, in cân bằng cả lớp (không phải phép thử)
+│   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
 ├── *.sql                        lịch sử migration — V3 → V18 ĐÃ CHẠY HẾT (26/08/2026)

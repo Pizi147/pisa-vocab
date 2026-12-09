@@ -3,7 +3,7 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#104. Cache v182.
-- Session con: "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · Opus high · nhánh claude/sua-logic-hs-keu
+- Session con (XONG, chờ archive): "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · Opus high · nhánh claude/sua-logic-hs-keu
   · việc: mô phỏng em chăm 14–21 ngày, tìm gốc 3 lời kêu, sửa lỗi thật (phép thử đỏ trước), luật → đề xuất cho PG · ban-giao: docs/superpowers/specs/ban-giao-logic-hs-keu.md
 
 ## Hàng chạy kiểm
