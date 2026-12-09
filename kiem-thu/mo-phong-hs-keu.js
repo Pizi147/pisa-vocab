@@ -30,15 +30,12 @@ if (cat < 0) throw new Error("không tìm thấy mốc cắt trong kiem-thu.js")
 const lib = goc.slice(0, cat)
   .replace("beforeParse(win) {", "beforeParse(win) { if (globalThis.__HOOK) globalThis.__HOOK(win);")
   + "\nreturn { DB, loadPage, dat(k, v) { eval(k + ' = v'); } };";
-// ⚠️ KHO GIẢ LỆCH KHO THẬT (rà soát R1 09/12): conThieuCua của kiem-thu.js chép luật
-// phien_con_thieu bản V15, THIẾU vế `tu_dong_cu` của V16 (dòng trả lời không có số ô —
-// vd "Bỏ qua" từ nợ bộ trễ hạn — vẫn tính là ô đó đã làm). Kho thật đang V23 nên có vế
-// này. Không vá thì buổi ôn có từ nợ bị bỏ qua KẸT "đang làm" mãi trong mô phỏng.
-// KHO_GIA_V15=1 để thấy lại lỗi của kho giả.
-const lib2 = process.env.KHO_GIA_V15 === "1" ? lib : lib.replace(
-  "if (con.length) thieu.push({ o: i2, tu: con });",
-  "const con2 = con.filter(w2 => !DB.question_attempts.some(a2 => String(a2.session_id) === String(sid) && a2.item_index == null && String(a2.word_id) === String(w2))); if (con2.length) thieu.push({ o: i2, tu: con2 });");
-if (lib2 === lib && process.env.KHO_GIA_V15 !== "1") throw new Error("không vá được conThieuCua — kiem-thu.js đã đổi?");
+// Kho giả của kiem-thu.js đã có vế `tu_dong_cu` của V16 (sửa F1, 09/12 — trước đó nó chép
+// bản V15 và buổi ôn có từ nợ bị Bỏ qua KẸT "đang làm" mãi trong mô phỏng).
+// KHO_GIA_V15=1 tắt vế đó để thấy lại cảnh kho V15.
+const lib2 = process.env.KHO_GIA_V15 === "1"
+  ? lib.replace("const tuDongCu = new Set(RPC_VER >= 16 ?", "const tuDongCu = new Set(false ?") : lib;
+if (process.env.KHO_GIA_V15 === "1" && lib2 === lib) throw new Error("không tắt được vế V16 của conThieuCua — kiem-thu.js đã đổi?");
 const M = new Function("require", "__dirname", lib2)(require, __dirname);
 const DB = M.DB;
 // Kho thật đang ở V23 → bật đủ mọi hàm (đường mới), đừng thử trên đường lui.

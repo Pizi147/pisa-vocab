@@ -677,7 +677,7 @@ const sbMock = {
     if (ten !== "ghi_luot_tra_loi" && ten !== "ghi_luot_tra_loi_v15")
       return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
     const laV15 = ten === "ghi_luot_tra_loi_v15";
-    // "Buổi này còn thiếu ô nào" — chép đúng luật của hàm phien_con_thieu trong V15:
+    // "Buổi này còn thiếu ô nào" — chép đúng luật của hàm phien_con_thieu (V15, + vế V16):
     // ô thường xong khi có dòng đúng chỉ số; ô nối từ xong khi ĐỦ mọi từ của nhóm.
     const conThieuCua = (sid) => {
       const ss2 = DB.study_sessions.find(x => String(x.id) === String(sid));
@@ -691,12 +691,18 @@ const sbMock = {
         return { thieu: [], coO: false,
                  xong: !ss2.question_order.length || daTL2 >= ss2.question_order.length };
       }
+      // ⚠️ V16 (tu_dong_cu): dòng KHÔNG có số ô của chính buổi này vẫn tính là từ ấy đã
+      // làm — đó là loại dòng web ghi khi em Bỏ qua từ nợ bộ trễ hạn / từ bậc 0. Thiếu vế
+      // này kho giả kẹt buổi "đang làm" còn kho thật thì không (rà soát R1#8 · R2#1, 09/12).
+      const tuDongCu = new Set(RPC_VER >= 16 ? DB.question_attempts
+        .filter(a2 => String(a2.session_id) === String(sid) && a2.item_index == null)
+        .map(a2 => String(a2.word_id)) : []);
       const thieu = [];
       ss2.question_order.forEach((it2, i2) => {
         const can = Array.isArray(it2.group)
           ? [...new Set(it2.group.map(g => g.word_id).filter(Boolean))]
           : (it2.word_id ? [it2.word_id] : []);
-        const con = can.filter(w2 => !DB.question_attempts.some(a2 =>
+        const con = can.filter(w2 => !tuDongCu.has(String(w2)) && !DB.question_attempts.some(a2 =>
           String(a2.session_id) === String(sid) && Number(a2.item_index) === i2
           && String(a2.word_id) === String(w2)));
         if (con.length) thieu.push({ o: i2, tu: con });
@@ -19684,6 +19690,39 @@ HARD.unref && HARD.unref();
         return JSON.stringify(x.empty ? "empty" : x.locked ? "locked" : x.session.question_order.length);
       })()`));
       if (r !== mongDoi) loi.push(`đúng cách đây ${tuoi} ngày (mốc ${nReuse}): ra ${r}, đúng ra ${mongDoi}`);
+    }
+    return loi.length ? loi.join(" ;; ") : true;
+  }));
+
+  await check("F1 · R1#8/R2#1: kho giả khớp V16 — Bỏ qua từ nợ / từ bậc 0 rồi làm hết thì buổi ĐÓNG", () => khoF1([
+    ["f1a", "attack", "verb", "tấn công", null, null, 2],
+    ["f1b", "defend", "verb", "phòng thủ", null, null, 2]], async P => {
+    // Kho THẬT (V16+) đã đóng được buổi này — phép thử SQL "F1 · R2#1" chứng minh trên
+    // Postgres. Kho giả chép bản V15 nên kẹt "đang làm" → mọi mô phỏng chuỗi mất ngày oan.
+    // Thứ tự gây hỏng: câu CUỐI là từ thường (kho phân xử), từ Bỏ qua đứng trước.
+    // Ghi bằng submitAnswer thật; phiên dựng sẵn chỉ để cố định thứ tự câu.
+    DB.vocab_words.push({ id: "f1no", term: "owed", phonetic: null, set_id: "setF1", created_at: iso(-60) });
+    DB.vocab_words.push({ id: "f1x0", term: "unseen", phonetic: null, set_id: "setF1", created_at: iso(-60) });
+    DB.srs_states.push({ id: "rf1no", student_id: "sF1", word_id: "f1no", stage: 1, correct_days: 0, lapses: 0,
+      is_retired: false, self_retired: false, auto_qua_han: true, next_review_date: ds(-2), last_result_date: null });
+    const loi = [];
+    for (const [ten, kind, set, mode, tuBoQua] of [["buổi ôn · từ nợ bộ trễ hạn", "daily_review", null, "od2", "f1no"],
+                                                   ["bài tập · từ bậc 0", "exercise", "setF1", "meaning_mc", "f1x0"]]) {
+      const sid = "ssF1_" + kind;
+      DB.study_sessions.push({ id: sid, student_id: "sF1", kind, set_id: set, mode, round_no: 1, session_date: ds(0),
+        question_order: [{ word_id: tuBoQua, kind: "meaning_mc", question_id: null },
+                         { word_id: "f1a", kind: "meaning_mc", question_id: null }],
+        current_index: 0, status: "in_progress", state: {}, created_at: iso(0) });
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        const ss = { ...DB_PHIEN("${sid}") };
+        await submitAnswer(student.id, ss, ss.question_order[0], "skipped");
+        const kq = await submitAnswer(student.id, ss, ss.question_order[1], "correct");
+        return JSON.stringify({ done: kq.done, conThieu: kq.conThieu });
+      })()`));
+      const st = DB.study_sessions.find(x => x.id === sid).status;
+      const dongBoQua = DB.question_attempts.find(a => a.session_id === sid && a.word_id === tuBoQua);
+      if (!dongBoQua || dongBoQua.item_index != null) loi.push(`${ten}: dòng Bỏ qua không còn là dòng không số ô — cảnh thử đã đổi`);
+      if (!r.done || st !== "completed") loi.push(`${ten}: làm hết mà buổi ${st} (done=${r.done}, thiếu ${JSON.stringify(r.conThieu)})`);
     }
     return loi.length ? loi.join(" ;; ") : true;
   }));
