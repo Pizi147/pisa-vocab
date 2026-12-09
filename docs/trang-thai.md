@@ -24,6 +24,11 @@ Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diệ
 
 ## Lời PG chưa ghi chỗ khác
 - 09/12: "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm (CLAUDE.md, .claude/).
+- 09/12 (kèm 3 ảnh trang thầy: biểu đồ 1 tháng 4/30 ngày học, trống từ 19/11; bộ NOV W3/W4 toàn "chưa làm bài", "nợ từ bộ trễ hạn"):
+  "Kiểm tra lại giúp tôi các vấn đề liên quan đến logic của bài, có nhiều học sinh kêu như sau:
+  1. Đã có học nhưng ghi là không có hoạt động gì cả, rất khó hiểu, và oan cho học sinh
+  2. Ngoài ra, hệ thống tính streak đang không rõ ràng, học sinh đã làm hết ôn tập hôm nay + quá hạn nhưng không có streak? Ngoài ra số lượng từ hơi buồn cười lúc thì ghi là 50 từ ôn tập hôm nay nhưng hôm sau lại có thêm mười mấy từ quá hạn? trong khi học sinh luôn luôn làm chăm chỉ và làm hết? Xem lại và sửa lại ngay"
+  → ĐANG ĐIỀU TRA (điều phối tự làm bước tìm gốc).
 
 ## Tra nhanh (grep, đừng đọc cả tệp)
 | Cần | Lệnh |
