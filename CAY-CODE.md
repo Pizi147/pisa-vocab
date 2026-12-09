@@ -158,7 +158,8 @@ Chỗ hay phải sửa:
 | **"Từ này còn nợ ôn không?" — MỘT chỗ trả lời** | `denHanRoi` · `quaHanRoi` (đều đi qua `overdueDays`) |
 | Từ đã thi xong bậc 5 → hết nợ vĩnh viễn | `daHoanTatBac5` (kiểm trong chính `overdueDays`) |
 | Bộ cột đọc `srs_states` — MỘT chỗ liệt kê | `cotSrs` · `SRS_COT_CO_BAN` |
-| Bộ giao quá hạn → ép từ chưa học lên bậc 1 | `loadReviewBundle` |
+| Bộ giao quá hạn → ép từ chưa học lên bậc 1 | `loadReviewBundle` · dòng ép dựng ở MỘT chỗ `dongEpNo` (bảng Tồn đọng của thầy dùng lại để đếm em chưa mở web) |
+| Từ nợ (`auto_qua_han`) luôn ở "Ôn hôm nay", kể cả sau "Đã xong"/dời hạn | `laTuNoHomNay` (dùng ở `bucketOf` + `chiaTuTheoTran`) |
 | Máy tự cho nghỉ sau 4 tuần | `NGAY_CHO_NGHI` |
 | Ảnh chụp mục ôn (để tải lại trang không đổi mục) | `review_bucket_snapshot` |
 
@@ -308,6 +309,8 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
 | Tiến độ theo bộ từ | `loadSetProgress` |
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
+| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần. Tab Lớp & HS chưa trừ (trần lượt mạng) |
+| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | trang thầy `choToiLuot` (dấu flow/visit, `pgStat._flow`) · trang em ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
 | Chuông tự báo kho chưa chạy đủ file .sql | `khothieu` (đi qua `khoThieuFile`) |
@@ -488,7 +491,8 @@ Trong `kiem-thu.js`:
 | **Lật nhanh 20 thẻ, tải lại chỉ thấy "đã xem 1/20"** | `hoc-sinh.html` | `xepHangGhiThe` — mọi lượt ghi của màn thẻ phải xếp hàng một |
 | **Chuỗi ngày học đứt mà không báo gì** | `hoc-sinh.html` | `canhBaoDauNgay` · `ghiDauNgayNghi` — băng dai có nút Thử lại, KHÔNG tự thử lại |
 | **Web nói "thầy/cô chưa soạn nội dung" mà thầy/cô soạn đủ rồi** | `js/engine3.js` + `hoc-sinh.html` | `napNguonNhieu` trả `{ ds, loi }` · `thieuViLoi` (đừng lẫn vào `outOfQ`) · `bangNhieuHong` |
-| **Báo cáo tuần khoe "có học" cho em chỉ bấm 1 câu** | `admin.html` | `soNgayCoHoc` · `soNgayImAng` trong `_weeklyReportThat` |
+| **Báo cáo tuần khoe "có học" cho em chỉ bấm 1 câu** | `admin.html` | `soNgayCoHoc` trong `_weeklyReportThat` · im ắng: `soNgayImAng` (engine3.js) |
+| **Ô "Đạt chuỗi" biểu đồ/bản in khác chip trang chủ** | `js/engine3.js` + `admin.html` | `drawActivity` truyền `chuoi` (từ `getStudentActivity`) vào `chartKpis` · `duLieuBaoCao` dùng `act.streak` |
 | **Em bị chặn cứng khi bấm "Ôn tập hôm nay"** | `hoc-sinh.html` + `js/engine3.js` | `moMucOn(k, boQua)` → `startReviewBucket(..., boQuaThuTu)` · nhánh `res.blocked` |
 | Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |

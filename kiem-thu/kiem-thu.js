@@ -19727,6 +19727,243 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" ;; ") : true;
   }));
 
+  // ============================================================
+  // SỬA F2 — SỐ LIỆU HAI TRANG (09/12/2026)
+  // docs/ra-soat/2026-12-09-ra-soat-chuoi-so-lieu.md (R2) · -lich-on.md (R1) · -cham-phien.md (R3)
+  // Khối riêng để dễ gộp với đợt F1 chạy song song.
+  // ============================================================
+  // Chờ mọi phép thử async phía trên xong hẳn: chúng sửa chung kho giả rồi cắt lại
+  // (`DB.x.length = truoc`) — chạy chồng là dòng của khối này bị cắt mất giữa chừng.
+  await Promise.all(pending);
+  // Trang SẠCH riêng cho khối này: S/A phía trên đã bị nhiều phép thử ghi đè hàm
+  // (vd loadDueBuckets, getStudentActivity giả) và không trả lại.
+  const F = loadPage("hoc-sinh.html"), FA = loadPage("admin.html");
+  await wait(400);
+  const boDem = () => F.win.eval(`bustQueryCache(); xoaCacheBoThay(); xoaDemTuGon();`);
+  const chayF = id => F.win.eval(`(async function(){
+    const bk = await loadDueBuckets({ id: ${JSON.stringify(id)}, class_id: null });
+    const gom = k => (bk[k] || []).map(w => w.id);
+    return JSON.stringify({ od2: gom("od2"), od1: gom("od1"), today: gom("today"), hoanLai: gom("hoanLai") });
+  })()`).then(JSON.parse);
+  // Dựng một em + một bộ N từ giao riêng, hạn `han` (số ngày so với hôm nay). Trả hàm dọn.
+  function dungEmF(id, soTu, han, dsSrs = []) {
+    const truoc = {}; ["srs_states", "vocab_words", "vocab_sets", "vocab_set_assignments", "study_sessions", "question_attempts"]
+      .forEach(k => truoc[k] = DB[k].length);
+    DB.vocab_sets.push({ id: "set" + id, title: "Bộ " + id, group_id: "g1", is_published: true, sort_order: 90, description: "" });
+    for (let i = 1; i <= soTu; i++)
+      DB.vocab_words.push({ id: id + "w" + i, term: id + "t" + i, set_id: "set" + id, created_at: dsRV(-30) });
+    DB.vocab_set_assignments.push({ id: "asg" + id, set_id: "set" + id, class_id: null,
+      student_id: id, deadline: han == null ? null : dsRV(han), deadline_done: false });
+    dsSrs.forEach((r, i) => DB.srs_states.push({ id: id + "srs" + i, student_id: id, ...r }));
+    boDem();
+    return () => { Object.entries(truoc).forEach(([k, n]) => DB[k].length = n); boDem(); };
+  }
+
+  await check("F2 · R1#3: thầy bấm 'Đã xong'/dời hạn — từ nợ chưa trả lời vẫn ở Ôn hôm nay, không rơi Quá hạn 1/2", async () => {
+    // Em mở web lúc bộ quá hạn → máy ép bậc 1 + cờ nợ. Thầy bấm "Đã xong — thôi nhắc":
+    // bộ thôi quá hạn. Luật 6a-3b: từ nợ vẫn ở "hôm nay" mỗi ngày tới khi em trả lời.
+    const don = dungEmF("sF3", 7, -5);
+    try {
+      await chayF("sF3");
+      const cua = () => DB.srs_states.filter(x => x.student_id === "sF3");
+      if (cua().length !== 7) return `máy chỉ ép ${cua().length}/7 từ — dựng sai cảnh`;
+      DB.vocab_set_assignments.find(a => a.id === "asgsF3").deadline_done = true;
+      const loi = [];
+      for (const lui of [1, 2]) {
+        // hẹn của dòng ép = ngày máy ép; lùi 1/2 ngày = em mở lại web hôm sau / hôm sau nữa
+        cua().forEach(x => { x.next_review_date = dsRV(-lui); });
+        boDem();
+        const o = await chayF("sF3");
+        if (o.od1.length || o.od2.length) loi.push(`+${lui} ngày: ${o.od1.length} từ ở QH1, ${o.od2.length} từ ở QH2`);
+        if (o.today.length + o.hoanLai.length !== 7) loi.push(`+${lui} ngày: hôm nay chỉ có ${o.today.length}/7`);
+        const tong = FA.win.eval(`chiaTuTheoTran(${JSON.stringify(cua())}, todayStr()).tong`);
+        if (tong !== 7) loi.push(`+${lui} ngày: trang thầy đếm hôm nay ${tong}/7`);
+      }
+      // nút "bỏ qua 1 tuần" của thầy (hẹn ở tương lai) vẫn phải có tác dụng
+      cua().forEach(x => { x.next_review_date = dsRV(7); });
+      boDem();
+      const o = await chayF("sF3");
+      if (o.today.length + o.od1.length + o.od2.length + o.hoanLai.length) loi.push("hẹn tuần sau mà từ vẫn bị kéo vào bài ôn");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
+  await check("F2 · R1#5: em vắng chưa mở web — bảng Tồn đọng của thầy đếm ĐÚNG như em sẽ thấy", async () => {
+    // Bộ 60 từ quá hạn 3 ngày, em chưa mở web từ lúc quá hạn → chưa có dòng srs nào
+    // (máy chỉ ép bậc 1 khi em mở web). Em mở ra: 50 hôm nay + 10 chờ tới lượt.
+    const don = dungEmF("sF6", 60, -3);
+    try {
+      DB.students.push({ id: "sF6", display_name: "Em vắng F6", class_id: null, is_active: true });
+      const thay = FA.win.eval(`JSON.stringify(tinhTonDong(${JSON.stringify(DB.srs_states)},
+        ${JSON.stringify(DB.students.filter(x => x.id === "sF6"))}, ${JSON.stringify(DB.vocab_words)},
+        ${JSON.stringify(DB.vocab_sets)}, ${JSON.stringify(DB.vocab_set_assignments)}))`);
+      const t = JSON.parse(thay).ems.find(e => e.sid === "sF6");
+      if (DB.srs_states.some(x => x.student_id === "sF6")) return "bảng của thầy GHI kho — chỉ được đếm";
+      const em = await chayF("sF6");
+      if (em.hoanLai.length !== 10) return `dựng sai cảnh: em thấy ${em.hoanLai.length} chờ tới lượt`;
+      if (!t) return `thầy thấy tồn đọng 0, em mở ra ${em.today.length} hôm nay + ${em.hoanLai.length} chờ`;
+      if (t.n !== em.hoanLai.length) return `thầy đếm ${t.n} từ chờ, em thấy ${em.hoanLai.length}`;
+      return true;
+    } finally { DB.students.splice(DB.students.findIndex(x => x.id === "sF6"), 1); don(); }
+  });
+
+  // Dấu ngày (flow/visit) cho một em, `kieu(i)` cho ngày lùi i. Trả hàm dọn.
+  function dauNgayF(id, soNgay, kieu) {
+    const n0 = DB.study_sessions.length;
+    for (let i = 0; i < soNgay; i++) {
+      const k = kieu(i); if (!k) continue;
+      DB.study_sessions.push({ id: id + "d" + i, student_id: id, kind: k, status: "in_progress", session_date: dsRV(-i) });
+    }
+    const bo = () => { F.win.eval("bustQueryCache()"); FA.win.eval("bustQueryCache()"); };
+    bo();
+    return () => { DB.study_sessions.length = n0; bo(); };
+  }
+  await check("F2 · R2#9: chuỗi 120 ngày (có ngày rảnh xen) KHÔNG bị cắt còn ~94", async () => {
+    // Ngày rảnh từng chỉ đọc 91 ngày gần nhất, còn dấu flow đọc từ đầu → ngày rảnh cũ
+    // hơn 91 ngày biến mất, chuỗi đứt ở đó.
+    const don = dauNgayF("sF9", 120, i => i % 7 === 3 ? "visit" : "flow");
+    try {
+      const st = await F.win.eval(`getStudentActivity("sF9").then(a => a.streak)`);
+      return st === 120 ? true : `chuỗi thật 120 ngày, trang chủ ra ${st}`;
+    } finally { don(); }
+  });
+  await check("F2 · R2#2: ô 'Đạt chuỗi' của biểu đồ (7/14 ngày) và bản in = chuỗi trang chủ", async () => {
+    // Em giữ chuỗi 21 ngày. Biểu đồ 14 ngày từng ghi 14, khung 7 ngày + bản in gửi
+    // phụ huynh ghi 7 — vì đếm trong khung đang xem thay vì hỏi getStudentActivity.
+    const don = dauNgayF("sF2", 21, () => "flow");
+    const nS = DB.students.length;
+    DB.students.push({ id: "sF2", display_name: "Em chuỗi F2", username: "sF2", class_id: "c1", is_active: true });
+    try {
+      FA.win.eval(`bustQueryCache(); document.body.insertAdjacentHTML("beforeend", '<div id="f2-chart"></div>')`);
+      const that = await FA.win.eval(`getStudentActivity("sF2").then(a => a.streak)`);
+      if (that !== 21) return `dựng sai cảnh: getStudentActivity ra ${that}`;
+      const loi = [];
+      for (const k of ["7", "14"]) {
+        await FA.win.eval(`mountActivity("f2-chart", "sF2", { tuDangHoc: 30, key: "${k}" })`);
+        const v = layChiSo(FA.win.document.getElementById("f2-chart").innerHTML, "Đạt chuỗi");
+        if (v !== "21") loi.push(`biểu đồ ${k} ngày ghi ${v}`);
+      }
+      // trang em: ô "Chuỗi ngày học" và biểu đồ ngay dưới cùng một số
+      F.win.eval(`document.body.insertAdjacentHTML("beforeend", '<div id="f2-chart"></div>')`);
+      await F.win.eval(`mountActivity("f2-chart", "sF2", { tuDangHoc: 30, key: "14" })`);
+      const vEm = layChiSo(F.win.document.getElementById("f2-chart").innerHTML, "Đạt chuỗi");
+      if (vEm !== "21") loi.push(`trang em: biểu đồ ghi ${vEm}`);
+      await FA.win.eval(`loadProgressData(true)`);
+      const o = await FA.win.eval(`dungBaoCao([pgStudents.find(x => x.id === "sF2")], 7)`);
+      const vIn = o.querySelector('[data-k="chuoi"] b')?.textContent.trim();
+      if (vIn !== "21") loi.push(`bản in 7 ngày ghi ${vIn}`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { DB.students.length = nS; don(); }
+  });
+
+  await check("F2 · R2#10: em nghỉ đúng những ngày rảnh — Tổng quan / Tiến độ KHÔNG gọi là im ắng (như báo cáo tuần)", async () => {
+    // Em làm bài 4 ngày trước, ba ngày sau đó đều là ngày rảnh (kho không giao gì).
+    // Báo cáo tuần trừ ngày rảnh → không im ắng; Tổng quan + Tiến độ từng không trừ
+    // → "Em im ắng" cùng một em, hai màn nói hai điều.
+    const nS = DB.students.length, nA = DB.question_attempts.length;
+    DB.students.push({ id: "sF4", display_name: "Em rảnh F4", username: "sF4", class_id: "c1", is_active: true });
+    const luc = new Date(Date.parse(dsRV(-4) + "T12:00:00Z")).toISOString();
+    for (let k = 0; k < 12; k++)
+      DB.question_attempts.push({ id: "f4a" + k, student_id: "sF4", session_id: "x", word_id: "w1", question_id: null,
+        exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    const don = dauNgayF("sF4", 4, i => i >= 1 && i <= 3 ? "visit" : null);
+    const imAng = async () => {
+      FA.win.eval("bustQueryCache()");
+      await FA.win.eval("_loadOverviewThat()");
+      await FA.win.eval("loadProgressData()");
+      const tq = FA.win.eval("ovCache.tom.quiet");
+      const td = +[...FA.win.document.querySelectorAll("#pg-alltiles .tile")]
+        .find(t => /Im ắng/.test(t.textContent)).querySelector(".t-val").textContent;
+      const dsIm = await FA.win.eval(`moDsHocSinh("im-ang").then(() => document.body.innerHTML.includes("Em rảnh F4"))`);
+      return { tq, td, dsIm };
+    };
+    try {
+      const co = await imAng();
+      // bỏ ngày rảnh đi → em im ắng thật: mọi ô phải tăng đúng 1
+      DB.study_sessions = DB.study_sessions.filter(x => x.student_id !== "sF4");
+      const khong = await imAng();
+      const loi = [];
+      if (khong.tq !== co.tq + 1) loi.push(`Tổng quan 'Em im ắng': có ngày rảnh ${co.tq}, không có ${khong.tq}`);
+      if (khong.td !== co.td + 1) loi.push(`Tiến độ 'Im ắng ≥ 3 ngày': có ngày rảnh ${co.td}, không có ${khong.td}`);
+      if (co.dsIm) loi.push("danh sách 'Im ắng từ 3 ngày' vẫn gọi tên em nghỉ đúng ngày rảnh");
+      if (!khong.dsIm) loi.push("dựng sai cảnh: bỏ ngày rảnh mà em không vào danh sách im ắng");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      DB.students.length = nS; DB.question_attempts.length = nA; don();
+      FA.win.eval("bustQueryCache()");
+    }
+  });
+  check("F2 · R3#11: KHO-THAT.md §0/§4 không cắm cứng số bản kho (trái §8)", () => {
+    const kho = fs.readFileSync(path.join(APP, "..", "KHO-THAT.md"), "utf8");
+    const cu = kho.split("\n").filter(d => /phien_ban_ghi_luot/.test(d) && /\b1\d\b|V19 CHƯA/.test(d));
+    return cu.length ? "còn: " + cu.map(d => d.trim()).join(" | ") : true;
+  });
+
+  await check("F2 · R2#3: phần 'chờ tới lượt' (vượt trần 50) KHÔNG bị gọi là 'cần ôn hôm nay' / 'bỏ quên'", async () => {
+    // 62 từ đến hạn, trần 50. Hôm nay em làm hết 50 từ (có dấu flow) — 12 từ còn lại
+    // em không làm được hôm nay. Trang Tiến độ của em từng ghi "Cần ôn hôm nay 12 — vào
+    // mục Ôn tập nhé", trang thầy "hôm nay em cần ôn"; sáng hôm sau gọi chúng là "bỏ quên".
+    const id = "sF23", luc = new Date().toISOString(), nS = DB.students.length;
+    const tu = i => id + "w" + i;
+    const mucDau = (homNay) => {
+      // homNay=true: tối nay vừa xong ôn · false: sáng hôm sau (đã xong ôn HÔM QUA)
+      const lam = homNay ? dsRV(0) : dsRV(-1);
+      const srs = [];
+      for (let i = 1; i <= 62; i++) srs.push(i <= 50
+        ? { word_id: tu(i), stage: 3, correct_days: 3, lapses: 0, is_retired: false, self_retired: false,
+            next_review_date: dsRV(homNay ? 3 : 2), last_result_date: lam }
+        // 12 từ chờ là từ MẠNH nhất (máy xếp yếu trước rồi mới cắt trần)
+        : { word_id: tu(i), stage: 4, correct_days: 5, lapses: 0, is_retired: false, self_retired: false,
+            next_review_date: lam, last_result_date: dsRV(-9) });
+      const don = dungEmF(id, 62, null, srs);
+      DB.study_sessions.push({ id: id + "flow", student_id: id, kind: "flow", status: "in_progress", session_date: lam });
+      if (homNay) {
+        DB.study_sessions.push({ id: id + "on", student_id: id, kind: "daily_review", mode: "today", status: "completed",
+          session_date: lam, current_index: 50, created_at: luc, state: {},
+          question_order: Array.from({ length: 50 }, (_, k) => ({ word_id: tu(k + 1) })) });
+        for (let i = 1; i <= 50; i++)
+          DB.question_attempts.push({ id: id + "a" + i, student_id: id, session_id: id + "on", word_id: tu(i), question_id: null,
+            exercise_kind: "meaning_mc", result: "correct", is_first_of_day: true, answered_at: luc });
+      }
+      F.win.eval("bustQueryCache(); curBuckets = null;"); FA.win.eval("bustQueryCache()");
+      return don;
+    };
+    const xem = async () => {
+      await F.win.eval("_showMyProgressThat()");
+      const oEm = [...F.win.document.querySelectorAll("#pg-tiles .tile")].find(t => /Cần ôn/.test(t.textContent));
+      await FA.win.eval("loadProgressData()");
+      await FA.win.eval(`openStudentProgress("${id}")`);
+      const tThay = [...FA.win.document.querySelectorAll("#dt-tiles .tile")];
+      const o = re => tThay.find(t => re.test(t.textContent));
+      return { em: oEm?.textContent.replace(/\s+/g, " ").trim(), denHan: o(/đến hạn/)?.textContent.replace(/\s+/g, " ").trim(),
+               quaHan: o(/quá hạn/), };
+    };
+    // không lớp: lớp c1 của bộ dữ liệu mẫu có bộ quá hạn, sẽ kéo thêm từ nợ vào cảnh
+    const svCu = JSON.parse(F.win.eval("JSON.stringify([student.id, student.class_id ?? null])"));
+    DB.students.push({ id, display_name: "Em trần F23", username: id, class_id: null, is_active: true });
+    F.win.eval(`student.id = "${id}"; student.class_id = null;`);
+    const loi = [];
+    try {
+      let don = mucDau(true);
+      try {
+        const v = await xem();
+        if (/Ôn tập nhé/.test(v.em) || !/chờ tới lượt/.test(v.em)) loi.push(`tối nay, trang em: "${v.em}"`);
+        if (/hôm nay em cần ôn/.test(v.denHan) || !/chờ tới lượt/.test(v.denHan)) loi.push(`tối nay, trang thầy: "${v.denHan}"`);
+      } finally { don(); }
+      don = mucDau(false);
+      try {
+        const v = await xem();
+        if (/bỏ quên/.test(v.em)) loi.push(`sáng mai, trang em: "${v.em}"`);
+        const qh = v.quaHan?.textContent.replace(/\s+/g, " ").trim();
+        if (/\bred\b/.test(v.quaHan?.className || "") || !/chờ tới lượt/.test(qh)) loi.push(`sáng mai, trang thầy ô quá hạn đỏ/thiếu 'chờ tới lượt': "${qh}"`);
+      } finally { don(); }
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      F.win.eval(`student.id = ${JSON.stringify(svCu[0])}; student.class_id = ${JSON.stringify(svCu[1])}; curBuckets = null; bustQueryCache();`);
+      DB.students.length = nS;
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

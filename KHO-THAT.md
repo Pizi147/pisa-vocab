@@ -13,7 +13,7 @@ chỉ kho thật mới có những dòng đó. Một câu lệnh đếm 10 giây
 ## 0. Hỏi kho, đừng đoán
 
 ```sql
-select phien_ban_ghi_luot();                     -- 18 trên kho thật (V19 CHƯA chạy)
+select phien_ban_ghi_luot();                     -- so với KHO_CAN_BAN trong engine3.js (đừng chép số vào đây, §8)
 select kind, status, count(*) from study_sessions group by 1,2 order by 1,2;
 select indexname from pg_indexes where tablename = 'study_sessions';
 select column_name from information_schema.columns where table_name = 'study_sessions';
@@ -119,7 +119,7 @@ chờ tới lượt.
 
 | Hàm | Dùng để |
 |---|---|
-| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào → **18** (V18 đã chạy 26/08/2026) |
+| `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào — **hỏi kho**, đừng tin số chép tay (danh sách đã chạy: §8) |
 | `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng — ruột là bản V18, chữ ký giữ nguyên của V15) |
 | `ghi_luot_tra_loi` | bản cũ, giữ cho máy chưa tải lại trang |
 | `lay_hoac_tao_phien_v16` | lấy hoặc tạo phiên học — **chỉ 3 loại phiên thật** |

@@ -70,6 +70,7 @@ const MAN = [
   ["quan-tri-bo", "admin.html", "showTab('sets')"],
   ["quan-tri-kho", "admin.html", "showTab('bank')"],
   ["quan-tri-tien-do", "admin.html", "showTab('progress')"],
+  ["quan-tri-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
   ["quan-tri-cai-dat", "admin.html", "showTab('settings')"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
