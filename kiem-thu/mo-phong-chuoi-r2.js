@@ -8,7 +8,7 @@
 //   R2=chuan     node kiem-thu/mo-phong-chuoi-r2.js   — em chăm, làm hết mỗi ngày
 //   R2=chi-bo    … ngày 8–14 em CHỈ làm bài trong bộ (~230 câu/ngày), không vào Ôn tập
 //   R2=bo-qua    … ngày 8–14 em vào Ôn tập nhưng bấm "Bỏ qua" mọi câu
-//   R2=do-dang   … ngày 10 và 17 em ôn được 61 câu rồi bỏ dở
+//   R2=do-dang   … thứ Sáu (ngày 12, 19) em ôn được 30/~55 câu rồi bỏ dở
 //   R2=vang      … vắng ngày 10, 11 rồi quay lại
 //   R2=the       … ngày 8–14 em chỉ mở web (lật thẻ = 0 câu lưu)
 //   R2=khuya     … học 22:00; ngày thường xong ôn rồi học bộ mới lúc 00:30
@@ -87,9 +87,11 @@ function keHoach(i) {
   const tuan2 = i >= 7 && i <= 13;
   if (R2 === "chi-bo" && tuan2) Object.assign(k, { on: "khong", chiBo: 230 });
   if (R2 === "bo-qua" && tuan2) k.tra = "bo-qua";
-  if (R2 === "do-dang" && (i === 9 || i === 16)) k.on = 61;
+  if (R2 === "do-dang" && (i === 11 || i === 18)) k.on = 30;   // thứ Sáu: buổi ôn ~55 câu, em dừng ở câu 30
   if (R2 === "vang" && (i === 9 || i === 10)) k.mo = false;
   if (R2 === "the" && tuan2) Object.assign(k, { on: "khong", hocMoi: false });
+  // em bỏ bộ W2 (không học), hết hạn → máy đẩy 30 từ "nợ"; từ ngày 15 em vào ôn và bấm Bỏ qua mọi câu
+  if (R2 === "no-bo-qua") { k.hocMoi = i < 7; if (i >= 14) k.tra = "bo-qua"; }
   if (R2 === "khuya") Object.assign(k, { gio: [22, 0], sauNuaDem: true });
   return k;
 }
@@ -147,7 +149,24 @@ async function trangThay(ngay) {
   return o;
 }
 
+// R2=dai: chuỗi dài hơn 91 ngày có xen ngày rảnh — trang chủ đếm được bao nhiêu?
+async function chuoiDai() {
+  datGio("2026-12-09", 20, 0);
+  const today = "2026-12-09";
+  for (let i = 0; i < 120; i++) {
+    const d = congNgay(today, -i);
+    DB.study_sessions.push({ id: "x" + i, student_id: "s1", kind: i % 7 === 3 ? "visit" : "flow", session_date: d, status: "completed", state: {}, created_at: d + "T12:00:00Z" });
+  }
+  DB.question_attempts.push({ id: 1, student_id: "s1", word_id: "W1w0", result: "correct", answered_at: congNgay(today, -1) + "T12:00:00Z", exercise_kind: "review", is_first_of_day: true });
+  const P = M.loadPage("hoc-sinh.html"); await wait(400);
+  const r = await lam(P, `bustQueryCache && bustQueryCache();
+    const a = await getStudentActivity(student.id); const g = await getStudentActivity(student.id, 3650);
+    return { trangChu: a.streak, best: a.bestStreak, game3650: g.streak };`);
+  console.log("120 ngày liền (flow + ngày rảnh mỗi tuần):", JSON.stringify(r));
+  process.exit(0);
+}
 (async () => {
+  if (R2 === "dai") return chuoiDai();
   const bang = [], thay = [];
   for (let i = 0; i < SO_NGAY; i++) {
     const ngay = congNgay(NGAY_DAU, i), kh = keHoach(i);
@@ -217,6 +236,7 @@ async function trangThay(ngay) {
       "câu ôn": onCau, "câu bộ": hocMoi, "câu lưu": DB.question_attempts.length - truoc,
       "buổi xong": `${buoi.filter(s => s.status === "completed").length}/${buoi.length}`,
       "dấu": flow ? "flow" : visit ? "visit" : "✘",
+      "từ nợ": DB.srs_states.filter(x => x.student_id === "s1" && x.auto_qua_han).length,
       "chuỗi TC": ht.chuoi, "chuỗi BĐ14": ht.chuoi14, "ngày học/14": ht.ngayHoc14 });
     if (process.env.TILES) console.log(ngay, ht.tiles.join(" | "), " || BĐ:", ht.bd.join(" "));
     if (ADMIN) thay.push({ ngay, ...(await trangThay(ngay)) });
