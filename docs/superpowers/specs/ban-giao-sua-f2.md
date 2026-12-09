@@ -10,10 +10,10 @@
 | 1 | R2#2 chuỗi biểu đồ/bản in | XONG — drawActivity truyền `opts.chuoi` (getStudentActivity) vào chartKpis; duLieuBaoCao dùng act.streak |
 | 2 | R2#3 "cần ôn/bỏ quên" đếm phần chờ tới lượt | chưa |
 | 3 | R2#9 chuỗi >91 ngày | XONG — layNgayRanh(…, "2000-01-01") trong _getStudentActivityThat |
-| 4 | R2#10 im ắng/lần học gần nhất không trừ ngày rảnh | chưa |
+| 4 | R2#10 im ắng | XONG — `soNgayImAng`/`laImAng` (engine3) cho Tổng quan (ô + Em cần chú ý) · Tiến độ (`imAngCua`, pgStat._nghi) · báo cáo tuần; ô "Lần làm bài gần nhất". CÒN: tab Lớp & HS chưa trừ (thêm lượt đọc = vượt trần 8 lượt) |
 | 5 | R1#3 từ nợ sau "Đã xong"/dời hạn rơi QH1/QH2 | XONG — `laTuNoHomNay` (engine3) dùng ở bucketOf + chiaTuTheoTran |
 | 6 | R1#5 tinhTonDong thiếu từ bộ quá hạn chưa có dòng srs | XONG — `dongEpNo` (engine3) dùng ở loadReviewBundle + tinhTonDong; ô tick dòng tạm bị khoá |
-| 7 | R3#11 KHO-THAT §0/§4 chữ cũ | chưa |
+| 7 | R3#11 KHO-THAT §0/§4 | XONG — bỏ số bản, chỉ cách hỏi kho + phép thử |
 
 ## Lệnh kiểm
 `cd kiem-thu && npm ci && cd .. && npm test` · nhanh: `node kiem-thu/kiem-thu.js`

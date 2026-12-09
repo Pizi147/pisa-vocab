@@ -19671,6 +19671,49 @@ HARD.unref && HARD.unref();
     } finally { DB.students.length = nS; don(); }
   });
 
+  await check("F2 · R2#10: em nghỉ đúng những ngày rảnh — Tổng quan / Tiến độ KHÔNG gọi là im ắng (như báo cáo tuần)", async () => {
+    // Em làm bài 4 ngày trước, ba ngày sau đó đều là ngày rảnh (kho không giao gì).
+    // Báo cáo tuần trừ ngày rảnh → không im ắng; Tổng quan + Tiến độ từng không trừ
+    // → "Em im ắng" cùng một em, hai màn nói hai điều.
+    const nS = DB.students.length, nA = DB.question_attempts.length;
+    DB.students.push({ id: "sF4", display_name: "Em rảnh F4", username: "sF4", class_id: "c1", is_active: true });
+    const luc = new Date(Date.parse(dsRV(-4) + "T12:00:00Z")).toISOString();
+    for (let k = 0; k < 12; k++)
+      DB.question_attempts.push({ id: "f4a" + k, student_id: "sF4", session_id: "x", word_id: "w1", question_id: null,
+        exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    const don = dauNgayF("sF4", 4, i => i >= 1 && i <= 3 ? "visit" : null);
+    const imAng = async () => {
+      FA.win.eval("bustQueryCache()");
+      await FA.win.eval("_loadOverviewThat()");
+      await FA.win.eval("loadProgressData()");
+      const tq = FA.win.eval("ovCache.tom.quiet");
+      const td = +[...FA.win.document.querySelectorAll("#pg-alltiles .tile")]
+        .find(t => /Im ắng/.test(t.textContent)).querySelector(".t-val").textContent;
+      const dsIm = await FA.win.eval(`moDsHocSinh("im-ang").then(() => document.body.innerHTML.includes("Em rảnh F4"))`);
+      return { tq, td, dsIm };
+    };
+    try {
+      const co = await imAng();
+      // bỏ ngày rảnh đi → em im ắng thật: mọi ô phải tăng đúng 1
+      DB.study_sessions = DB.study_sessions.filter(x => x.student_id !== "sF4");
+      const khong = await imAng();
+      const loi = [];
+      if (khong.tq !== co.tq + 1) loi.push(`Tổng quan 'Em im ắng': có ngày rảnh ${co.tq}, không có ${khong.tq}`);
+      if (khong.td !== co.td + 1) loi.push(`Tiến độ 'Im ắng ≥ 3 ngày': có ngày rảnh ${co.td}, không có ${khong.td}`);
+      if (co.dsIm) loi.push("danh sách 'Im ắng từ 3 ngày' vẫn gọi tên em nghỉ đúng ngày rảnh");
+      if (!khong.dsIm) loi.push("dựng sai cảnh: bỏ ngày rảnh mà em không vào danh sách im ắng");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      DB.students.length = nS; DB.question_attempts.length = nA; don();
+      FA.win.eval("bustQueryCache()");
+    }
+  });
+  check("F2 · R3#11: KHO-THAT.md §0/§4 không cắm cứng số bản kho (trái §8)", () => {
+    const kho = fs.readFileSync(path.join(APP, "..", "KHO-THAT.md"), "utf8");
+    const cu = kho.split("\n").filter(d => /phien_ban_ghi_luot/.test(d) && /\b1\d\b|V19 CHƯA/.test(d));
+    return cu.length ? "còn: " + cu.map(d => d.trim()).join(" | ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

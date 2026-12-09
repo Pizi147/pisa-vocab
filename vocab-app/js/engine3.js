@@ -576,6 +576,26 @@ const MOC_CAU_CO_HOC = 10;
 // số, luật quay về mốc 10 câu. Đếm hụt vài ngày là sai về phía AN TOÀN (không khoe
 // em có học khi em không học); đoán bừa mới nguy hiểm. Trang lớp/trường rơi đúng
 // vào diện này — xem chú thích ở activitySeries.
+// ============================================================
+// "IM ẮNG N NGÀY" — MỘT CÁCH ĐẾM CHO MỌI MÀN CỦA THẦY/CÔ  (R2#10, 09/12/2026)
+// ============================================================
+// Số ngày từ lần làm bài gần nhất (`last` = "YYYY-MM-DD"), TRỪ những ngày rảnh (kho
+// không giao gì — `nghi` là Set ngày 'visit' của em). Đếm hôm đó vào "im ắng" là trách
+// oan em. Trước đây chỉ báo cáo tuần trừ; Tổng quan / Tiến độ không trừ → cùng một em,
+// hai màn nói hai điều. null = chưa làm bài lần nào (trong cửa sổ đã đọc).
+// Đọc lùi tối đa NGAY_NGHI_TRA ngày: quá 30 ngày thì trừ vài ngày rảnh vẫn là "cần nhắc".
+const NGAY_NGHI_TRA = 30;
+function soNgayImAng(last, nghi) {
+  if (!last) return null;
+  const d = daysBetweenStr(String(last).slice(0, 10), todayStr());
+  if (d <= 0 || !nghi) return d;
+  let bot = 0;
+  for (let i = 0; i < Math.min(d, NGAY_NGHI_TRA); i++) if (nghi.has(addDaysStr(-i))) bot++;
+  return Math.max(0, d - bot);
+}
+// Ngưỡng "im ắng" của thầy/cô: chưa làm bài lần nào, hoặc ≥ 3 ngày phải học mà không làm.
+const laImAng = d => d === null || d >= 3;
+
 function laNgayCoHoc(soCau, datChuoi, ngayRanhDuTu) {
   return datChuoi === true || ngayRanhDuTu === true || (soCau || 0) >= MOC_CAU_CO_HOC;
 }

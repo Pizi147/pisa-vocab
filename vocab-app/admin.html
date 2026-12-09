@@ -1118,7 +1118,7 @@
       skeleton("ov-lop", 2, "nav");
       // homQua / tuan: hai mốc cho "hôm qua x%" (ô 1) và "% đúng tuần này" (thẻ lớp).
       // tuan = 7 ngày gồm hôm nay — ĐÚNG mốc `week` của bảng Lớp & Học sinh.
-      const today = todayStr(), d3 = addDaysStr(-3), homQua = addDaysStr(-1), tuan = addDaysStr(-6);
+      const today = todayStr(), homQua = addDaysStr(-1), tuan = addDaysStr(-6);
       // loadConfig chạy SONG SONG với các truy vấn khác, không xếp hàng chờ
       // ĐÃ BỎ hai truy vấn đếm (tổng số từ · tổng số câu đang bật): chúng được
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
@@ -1204,10 +1204,8 @@
       const coVaoLam = active.filter(s => (per[s.id]?.tToday || 0) > 0).length;
       const qToday = active.reduce((a, s) => a + (per[s.id]?.tToday || 0), 0);
       const cToday = active.reduce((a, s) => a + (per[s.id]?.cToday || 0), 0);
-      const quiet = active.filter(s => {
-        const l = per[s.id]?.last;      // đã là ngày VN dạng "YYYY-MM-DD"
-        return !l || l < d3;
-      }).length;
+      // CÙNG cách đếm với Tiến độ + báo cáo tuần: trừ ngày rảnh (soNgayImAng, R2#10).
+      const quiet = active.filter(s => laImAng(soNgayImAng(per[s.id]?.last, dauNgay?.visit?.[s.id]))).length;
 
       const odTotal = active.reduce((a, s) => a + (per[s.id]?.od || 0), 0);
       // --- thẻ lớp: số của từng lớp, cùng nguồn per[] ở trên ---
@@ -1374,8 +1372,8 @@
 
       let ds, tieuDe, moTa;
       if (loai === "im-ang") {
-        ds = active.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; })
-                   .sort((a, b) => (daysSince(pgOf(b.id).last) ?? 1e9) - (daysSince(pgOf(a.id).last) ?? 1e9));
+        ds = active.filter(s => laImAng(imAngCua(s.id)))
+                   .sort((a, b) => (imAngCua(b.id) ?? 1e9) - (imAngCua(a.id) ?? 1e9));
         tieuDe = "😴 Im ắng từ 3 ngày";
         moTa = "Xếp em nghỉ lâu nhất lên đầu.";
       } else {
@@ -1874,15 +1872,17 @@
       renderNotifications();
 
       // ---- gom dữ liệu có cấu trúc cho Trung tâm xử lý (xử lý ngay tại chỗ) ----
-      const quietMap = {};
+      const quietMap = {}, lanCuoiMap = {};
       try {
         // Dùng CHUNG một lượt đọc với tab Lớp & Học sinh (docLuotAdmin), nên chuông
         // không tự bắn thêm lượt mạng nào. lastOf là NGÀY, không phải thời điểm.
-        const recent = await docLuotAdmin();
+        // + dấu ngày rảnh (cùng lượt đệm với Tổng quan) để "im ắng" trừ ngày rảnh (R2#10).
+        const [recent, dauNgay] = await Promise.all([docLuotAdmin(), docDauNgayAdmin()]);
         const lastOf = lanCuoiTheoEm(recent);
         (sts || []).forEach(s => {
           const l = lastOf[s.id];
-          quietMap[s.id] = l ? Math.round((new Date(today + "T00:00") - new Date(l + "T00:00")) / 864e5) : null;
+          quietMap[s.id] = soNgayImAng(l, dauNgay?.visit?.[s.id]);
+          lanCuoiMap[s.id] = l ? daysBetweenStr(l, today) : null;
         });
       } catch (e) { }
 
@@ -1903,7 +1903,7 @@
         if (odBy[s.id]) issues.push({ k: "od", txt: `${odBy[s.id]} từ quá hạn ≥3 ngày`, lv: 2 });
         if (pendBy[s.id]) issues.push({ k: "pending", txt: `${pendBy[s.id]} từ xin bỏ, chờ duyệt`, lv: 2 });
         if (noqBy[s.id]) issues.push({ k: "noq", txt: `hết câu cho ${noqBy[s.id]} từ`, lv: 1 });
-        return { s, issues, quiet: q, pending: pendBy[s.id] || 0, lv: Math.max(0, ...issues.map(i => i.lv)) };
+        return { s, issues, quiet: q, lanCuoi: lanCuoiMap[s.id] ?? null, pending: pendBy[s.id] || 0, lv: Math.max(0, ...issues.map(i => i.lv)) };
       }).filter(x => x.issues.length).sort((a, b) => b.lv - a.lv || (b.quiet ?? 999) - (a.quiet ?? 999));
 
       // bộ từ có vấn đề
@@ -2069,7 +2069,8 @@
     }
 
     function acStudentRow(x) {
-      const q = x.quiet;
+      // "lần cuối" = ngày làm bài thật (không trừ ngày rảnh); x.quiet đã trừ, chỉ dùng cho ngưỡng.
+      const q = x.lanCuoi;
       const lanCuoi = q === null ? "chưa học lần nào" : q === 0 ? "học hôm nay" : `lần cuối ${q} ngày trước`;
       // Vấn đề viết thành CHỮ nối nhau, không thành một hàng chip (tối đa 2 nhãn/dòng).
       const cau = `<b>${esc(x.s.display_name)}</b> <span class="muted">${lanCuoi}</span>
@@ -2815,6 +2816,8 @@
         //
         // Tab Tiến độ vẫn cần lượt đầu ngày thật (nó dùng ngưỡng mềm) và đọc qua
         // docFodChoMucNho — đừng bỏ ở đó.
+        // shortcut: tab này chưa trừ ngày rảnh khi đếm "im ắng ≥ 7" (soNgayImAng cần thêm
+        // docDauNgayAdmin = vượt trần 8 lượt của phép thử tốc độ); làm khi gom lượt đọc được.
       ]);
       classes = cls || []; students = sts || [];
       // Các ô chọn này nằm trong POP-UP nên có thể chưa tồn tại — pop-up tự đổ
@@ -2905,10 +2908,9 @@
       const kieuSapHS = _kieuSapHS;
       const sapHS = (a, b) => {
         const ga = stat[a.id] || {}, gb = stat[b.id] || {};
-        const ngay = g => g.last ? Math.round((new Date(today + "T00:00") - new Date(localDateStr(new Date(g.last)) + "T00:00")) / 864e5) : null;
         switch (kieuSapHS) {
           case "quiet": {
-            const da = ngay(ga), db = ngay(gb);
+            const da = soNgayImAng(ga.last), db = soNgayImAng(gb.last);
             if (da === null && db === null) return a.display_name.localeCompare(b.display_name);
             if (da === null) return -1;
             if (db === null) return 1;
@@ -6586,7 +6588,7 @@
     async function _loadProgressDataThat(kemThuoc) {
       pgCfg = await loadConfig();
       const today = todayStr();
-      const [cls, sts, srs, atts, fods] = await Promise.all([
+      const [cls, sts, srs, atts, fods, dauNgay] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         docSrs(),
@@ -6600,10 +6602,13 @@
         // gần nhất của mỗi từ. Nay docFodChoMucNho lo cả hai đường — kho đã chạy V21
         // thì kho lọc sẵn, chưa chạy thì đọc thô rồi tự cắt. Cả cửa sổ ngày lẫn thứ
         // tự "gần nhất" đều chốt trong hàm ấy, không rải ra đây nữa.
-        kemThuoc ? docFodChoMucNho(pgCfg) : Promise.resolve(null)
+        kemThuoc ? docFodChoMucNho(pgCfg) : Promise.resolve(null),
+        // ngày rảnh từng em — để "im ắng" trừ ngày rảnh như báo cáo tuần (imAngCua).
+        // Cùng lượt đọc có đệm với Tổng quan, không thêm vòng mạng khi đã mở Tổng quan.
+        docDauNgayAdmin()
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
-      pgStat = { _loaded: true, _coThuoc: !!kemThuoc };
+      pgStat = { _loaded: true, _coThuoc: !!kemThuoc, _nghi: dauNgay?.visit || {} };
       const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
@@ -6654,6 +6659,8 @@
     }
     // Hiện "…" khi nhịp 2 chưa xong. Đừng hiện 0 — xem lời giải thích ở loadProgressData.
     const thuocHT = n => pgStat._coThuoc ? n : "…";
+    // Số ngày im ắng (đã trừ ngày rảnh) của một em trên trang Tiến độ — xem soNgayImAng.
+    const imAngCua = id => soNgayImAng(pgOf(id).last, pgStat._nghi?.[id]);
     function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
     // nhãn quá hạn dùng chung cho các dòng lớp / học sinh
     function pgGroups() {
@@ -6681,7 +6688,7 @@
       // không tô màu tốt/xấu, không biểu tượng; chỗ cần hành động nằm ở dòng lớp.
       const tile = (val, lab, sub) =>
         `<div class="tile"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
-      const quiet = active.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; }).length;
+      const quiet = active.filter(s => laImAng(imAngCua(s.id))).length;
       // TRUNG BÌNH MỖI EM, giống các trang khác. Ô "đã thuộc" hiện theo % thay vì
       // "320/1213" — con số tuyệt đối đó đã có ở trang Tổng quan rồi, lặp lại ở
       // đây chỉ khiến hai trang trông như mâu thuẫn nhau.
@@ -6710,7 +6717,7 @@
         const t7 = mem.reduce((x, s) => x + pgOf(s.id).t7, 0);
         const c7 = mem.reduce((x, s) => x + pgOf(s.id).c7, 0);
         return { c, _od: mem.reduce((x, s) => x + pgOf(s.id).od, 0),
-                 _quiet: a.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; }).length,
+                 _quiet: a.filter(s => laImAng(imAngCua(s.id))).length,
                  _acc: t7 ? c7 / t7 : 2 };
       }).sort({
         overdue: (x, y) => y._od - x._od,
@@ -6730,7 +6737,7 @@
         const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
         const learned = mem.reduce((a, s) => a + pgOf(s.id).daVao, 0);
         const mastered = thuocHT(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0));
-        const q = act.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; }).length;
+        const q = act.filter(s => laImAng(imAngCua(s.id))).length;
         if (hideEmpty && !s7) return "";
         // Số TRUNG BÌNH MỖI EM, không phải tổng cộng dồn — so sánh giữa các lớp
         // mới có nghĩa (lớp 20 em và lớp 5 em không thể so bằng tổng).
@@ -6759,10 +6766,7 @@
     // ============================================================
     // 📋 BÁO CÁO TUẦN — sinh sẵn bản tóm tắt để copy gửi phụ huynh
     // ============================================================
-    // Đọc lùi bao nhiêu ngày để biết ngày nào là NGÀY NGHỈ (kho không giao gì).
-    // 30 ngày là đủ: quá 30 ngày im ắng thì trừ vài ngày nghỉ cũng vẫn là "cần nhắc
-    // học", nên đọc thêm không đổi được kết luận nào — chỉ tốn thời gian của PG.
-    const NGAY_NGHI_TRA = 30;
+    // Số ngày lùi để trừ ngày nghỉ (NGAY_NGHI_TRA) nay nằm cạnh soNgayImAng trong engine3.js.
     async function weeklyReport() {
       try { await _weeklyReportThat(); }
       catch (e) {
@@ -6843,16 +6847,8 @@
       // Đếm hôm đó vào "im ắng 3 ngày" là trách oan em, ngay trong tin nhắn gửi về
       // cho gia đình. Cũng KHÔNG được tính ngược lại thành "có học" — em có ngồi
       // làm bài đâu (xem chú thích dài ở laNgayCoHoc trong engine3.js).
-      const soNgayImAng = s => {
-        const d = daysSince(pgOf(s.id).last);
-        if (d === null || d === 0) return d;          // chưa học lần nào / học hôm nay
-        const nghi = nghiCuaEm[s.id];
-        if (!nghi) return d;
-        let bot = 0;
-        for (let i = 0; i < Math.min(d, NGAY_NGHI_TRA); i++)
-          if (nghi.has(addDaysStr(-i))) bot++;
-        return Math.max(0, d - bot);
-      };
+      // Cách đếm nay dùng CHUNG cho mọi màn của thầy/cô: soNgayImAng (engine3.js).
+      const imAngEm = s => soNgayImAng(pgOf(s.id).last, nghiCuaEm[s.id]);
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
       const sName = {}; (sets || []).forEach(s => sName[s.id] = s.title);
       // từ cả trường sai nhiều nhất trong tuần
@@ -6873,14 +6869,14 @@
         const t7 = mem.reduce((a, s) => a + pgOf(s.id).t7, 0);
         const c7 = mem.reduce((a, s) => a + pgOf(s.id).c7, 0);
         const od = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
-        const quiet = mem.filter(s => { const d = soNgayImAng(s); return d === null || d >= 3; });
+        const quiet = mem.filter(s => laImAng(imAngEm(s)));
         const weak = mem.filter(s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; });
         lines.push(`━━ ${c.name} (${mem.length} em) ━━`);
         lines.push(`• Tuần này: ${t7} câu · ${t7 ? Math.round(c7 / t7 * 100) : 0}% đúng`);
         lines.push(`• Số em có học: ${mem.filter(s => soNgayCoHoc(s.id) > 0).length}/${mem.length} `
                  + `(có ít nhất một ngày làm đủ ${MOC_CAU_CO_HOC} câu)`);
         if (od) lines.push(`• Từ bị bỏ quên (quá hạn ôn): ${od}`);
-        if (quiet.length) lines.push(`• Cần nhắc học: ${quiet.map(s => { const d = soNgayImAng(s); return `${s.display_name} (${d ?? "chưa học lần nào"}${d !== null ? " ngày" : ""})`; }).join(", ")}`);
+        if (quiet.length) lines.push(`• Cần nhắc học: ${quiet.map(s => { const d = imAngEm(s); return `${s.display_name} (${d ?? "chưa học lần nào"}${d !== null ? " ngày" : ""})`; }).join(", ")}`);
         if (weak.length) lines.push(`• Đang đuối: ${weak.map(s => { const p = pgOf(s.id); return `${s.display_name} (${Math.round(p.c7 / p.t7 * 100)}%)`; }).join(", ")}`);
         lines.push("");
       });
@@ -6910,7 +6906,7 @@
     let _quickKey = null;
     const QUICK = {
       remind: { ico: "sleep", label: "Em cần nhắc học", desc: "im ắng từ 3 ngày trở lên",
-        test: s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; } },
+        test: s => laImAng(imAngCua(s.id)) },
       weak: { ico: "chart", label: "Em đang đuối", desc: "tỷ lệ đúng 7 ngày dưới 60%",
         test: s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; } },
       overdue: { ico: "alert", label: "Em bỏ quên nhiều từ", desc: "có từ đã quá hạn ôn",
@@ -6935,7 +6931,7 @@
       const q = QUICK[_quickKey];
       const cn = id => pgClasses.find(c => c.id === id)?.name || "Chưa xếp lớp";
       const list = pgStudents.filter(s => s.is_active !== false && q.test(s))
-        .sort((a, b) => (daysSince(pgOf(b.id).last) ?? 999) - (daysSince(pgOf(a.id).last) ?? 999));
+        .sort((a, b) => (imAngCua(b.id) ?? 999) - (imAngCua(a.id) ?? 999));
       box.innerHTML = `<div class="card" style="border-color:var(--accent)">
         <div class="toolbar" style="margin-bottom:8px">
           <b>${q.label} — ${list.length} em</b><span class="muted">(${q.desc})</span>
@@ -6978,7 +6974,7 @@
       const due = mem.reduce((a, s) => a + pgOf(s.id).due, 0);
       const tile = (cls, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
-      const quiet = mem.filter(s => { const d = daysSince(pgOf(s.id).last); return d === null || d >= 3; }).length;
+      const quiet = mem.filter(s => laImAng(imAngCua(s.id))).length;
       const odTot = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
       const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
       const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
@@ -7062,7 +7058,7 @@
         // Em CHƯA HỌC BUỔI NÀO phải đứng đầu — đó là ca đáng lo nhất.
         // ⚠️ Không viết Infinity - Infinity (ra NaN, sort loạn). So sánh trước, trừ sau.
         quiet: (a, b) => {
-          const dA = daysSince(pgOf(a.id).last), dB = daysSince(pgOf(b.id).last);
+          const dA = imAngCua(a.id), dB = imAngCua(b.id);
           if (dA === null && dB === null) return a.display_name.localeCompare(b.display_name);
           if (dA === null) return -1;
           if (dB === null) return 1;
@@ -7530,7 +7526,7 @@
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
         tile("", p.t14, "Câu / 14 ngày", "tổng lượt trả lời") +
         tile("", daysSince(p.last) === null ? "—" : daysSince(p.last) === 0 ? "Hôm nay" : daysSince(p.last) + " ngày",
-             "Lần học gần nhất", p.retired ? `${p.retired} từ đang tắt` : "&nbsp;");
+             "Lần làm bài gần nhất", p.retired ? `${p.retired} từ đang tắt` : "&nbsp;");
 
       // Xem MỘT em thì đọc được dấu chuỗi, nên hàng chỉ số hiện đủ bốn ô y như
       // trang của em — hai bên nhìn cùng một con số thì mới nói chuyện được với nhau.
