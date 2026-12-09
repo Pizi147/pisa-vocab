@@ -16,6 +16,10 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 "Rà soát lại thật kĩ một lần nữa xem luật, logic đã hợp lý hay chưa, có gì cần sửa có gì cần nâng cấp hay không"
 - Chia 3 khu, 3 session con CHỈ RÀ + BÁO CÁO (không sửa code), báo cáo vào docs/ra-soat/2026-12-09-*.md:
   R1 lịch ôn (SRS, trần, xếp hàng, hạn bộ, ép bậc, cho nghỉ) · R2 chuỗi/ngày học/số liệu hai trang · R3 chấm bài/phiên/ghi dữ liệu/SQL.
+  R1 session_01QgWEDDu86gdFffYRRV3LVd · nhánh claude/ra-soat-r1-lich-on
+  R2 session_01QgWEDCdxW2kegXBLeJuGUV · nhánh claude/ra-soat-r2-chuoi
+  R3 session_01QgWEDAjfkVQ7P59jXah3aF · nhánh claude/ra-soat-r3-cham-phien
+  (giao 18:09 UTC, Opus high; session cũ "PVA Logic — HS kêu" session_01QgWEDE2SPabqcBMHMBrdVj đã xong, chưa archive)
 - Sau khi đủ 3 báo cáo: điều phối gộp → hỏi PG → giao sửa.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
