@@ -5345,7 +5345,6 @@ async function getStudentActivity(studentId, nDays = 91) {
 }
 async function _getStudentActivityThat(studentId, nDays) {
   const since = new Date(Date.now() - nDays * 864e5).toISOString();
-  const tuNgay = localDateStr(new Date(Date.now() - nDays * 864e5));
   // ⚠️ Dấu "xong flow" KHÔNG bị giới hạn nDays: chuỗi 100-500 ngày phải đếm được
   // đủ. Đọc được vì bảng này mỗi em mỗi ngày đúng một dòng — cả năm cũng chỉ vài
   // trăm dòng, khác hẳn bảng câu trả lời (vài chục nghìn dòng mỗi em).
@@ -5353,7 +5352,9 @@ async function _getStudentActivityThat(studentId, nDays) {
     fetchAllCo(() => sb.from("question_attempts").select("word_id,result,answered_at,exercise_kind")
       .eq("student_id", studentId).gte("answered_at", since)
       .order("answered_at", { ascending: false }).order("id")),
-    layNgayRanh(studentId, tuNgay),
+    // Ngày rảnh cũng đọc TỪ ĐẦU như dấu flow (mỗi ngày ≤ 1 dòng, cả năm vài trăm dòng):
+    // đọc 91 ngày thì chuỗi dài hơn đứt ở ngày rảnh cũ nhất — thật 120 hiện 94 (R2#9).
+    layNgayRanh(studentId, "2000-01-01"),
     layNgayXongFlow(studentId, "2000-01-01")
   ]);
   // Đọc hụt bất kỳ nguồn nào là KHÔNG được phép nói ra một con số chuỗi.
@@ -6164,7 +6165,19 @@ async function drawActivity(elId, key) {
   // ⚠️ Đưa CẢ bảng "số từ đang học của từng em" xuống. Không có nó thì đường vào
   // thứ ba của laNgayCoHoc (ngày rảnh hợp lệ) không xét được ngưỡng 20 từ, và ô
   // "Em có học" của lớp lại lệch với trang của em — đúng lỗi vừa sửa.
-  try { ser = await activitySeries(st.ids, r.days, st.opts.tuDangHocTheoEm || null); }
+  // ⚠️ XEM MỘT EM: ô "Đạt chuỗi" lấy từ getStudentActivity — CÙNG nguồn với chip trang
+  // chủ / ô "Chuỗi ngày học". Đếm trong khung 7/14 ngày thì em chuỗi 21 hiện 7 hoặc 14,
+  // ngay dưới ô ghi 21 (R2#2). Có đệm nên trang em không tốn thêm lượt mạng.
+  const motEm = !Array.isArray(st.ids);
+  let chuoi;
+  try {
+    let act;
+    [ser, act] = await Promise.all([
+      activitySeries(st.ids, r.days, st.opts.tuDangHocTheoEm || null),
+      motEm ? getStudentActivity(st.ids).catch(() => null) : null]);
+    // null = chưa đọc đủ → ô ghi "—", KHÔNG lùi về đếm trong khung (số nhỏ hơn sự thật)
+    if (motEm) chuoi = act && act.streak != null ? act.streak : null;
+  }
   catch (e) {
     if (_actState[elId] !== st) return;
     el.innerHTML = actPills(elId, key) + actEmpty("📡", "Chưa tải được biểu đồ — " + (e?.message || e));
@@ -6189,14 +6202,14 @@ async function drawActivity(elId, key) {
   // nên "Em im ắng" và "Từ quá hạn/em" biến mất luôn, đúng lúc thầy/cô cần chúng
   // nhất: cả lớp im ắng cả tuần thì đó chính là kỳ không có câu nào.
   if (!ser.count.some(c => c > 0)) {
-    el.innerHTML = actPills(elId, key) + chartKpis(ser, { ...st.opts, rangeLabel: r.label })
+    el.innerHTML = actPills(elId, key) + chartKpis(ser, { ...st.opts, rangeLabel: r.label, chuoi })
       + actEmpty("📊", st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);
     return;
   }
   // ⚠️ PHẢI CHUYỂN TIẾP CẢ st.opts. Bản cũ chỉ đưa rangeLabel, nên mọi tuỳ chọn
   // truyền vào mountActivity (số từ đang học, ô chỉ số thêm của thầy/cô) rơi mất
   // trên đường và các ô chỉ số vẽ ra thiếu — im lặng, không báo lỗi gì.
-  el.innerHTML = actPills(elId, key) + chartBlock(ser, { ...st.opts, rangeLabel: r.label });
+  el.innerHTML = actPills(elId, key) + chartBlock(ser, { ...st.opts, rangeLabel: r.label, chuoi });
 }
 function actEmpty(ico, msg) {
   return `<div class="empty"><span class="e-ico">${ico}</span>${msg}</div>`;
@@ -6263,6 +6276,8 @@ function chartKpis(series, opts = {}) {
   let streak = 0;
   if (bietChuoi)
     for (let i = n - 1; i >= 0; i--) { if (datChuoi(i)) streak++; else if (i === n - 1) continue; else break; }
+  // opts.chuoi (từ getStudentActivity) thắng số đếm trong khung — xem drawActivity.
+  const chuoiHien = opts.chuoi !== undefined ? opts.chuoi : streak;
   const accCls = acc >= 80 ? " good" : acc >= 60 ? " ok" : total ? " bad" : "";
 
   // ⚠️ BỎ DÒNG CHỮ NHỎ dưới mỗi ô (PG chốt): sáu ô × ba dòng chữ là một bức tường
@@ -6287,7 +6302,7 @@ function chartKpis(series, opts = {}) {
       + kpi(series.soEm ? Math.round(total / series.soEm / n) : 0, "Câu/em/ngày", "",
             `Trung bình mỗi em làm bao nhiêu câu một ngày. Cả kỳ ${total} câu của ${series.soEm} em trong ${n} ngày.`)
     // ---- MỘT EM ----
-    : (bietChuoi ? kpi(streak, "Đạt chuỗi", streak >= 3 ? " good" : "", tipChuoi) : "")
+    : (bietChuoi ? kpi(chuoiHien ?? "—", "Đạt chuỗi", chuoiHien >= 3 ? " good" : "", tipChuoi) : "")
       + kpi(activeDays + "/" + n, "Ngày học", "", tipNgayHoc)
       + kpi(avg, "Câu / ngày học");
 

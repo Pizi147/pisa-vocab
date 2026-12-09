@@ -7647,9 +7647,9 @@
     // in là có file, và không phải gánh thêm thư viện.
     //
     // ⚠️ SỐ LIỆU KHÔNG TÍNH THEO CÁCH MỚI. Đã thuộc / đang học lấy từ pgOf (§4.5q, chuẩn
-    // thầy/cô: bậc 5). Ngày học / câu / % đúng / chuỗi lấy từ activitySeries và áp ĐÚNG
-    // luật của chartKpis (laNgayCoHoc, dấu flow/visit) — nên khớp với biểu đồ trên màn
-    // hình. Phép thử `báo cáo in:` so từng số với ô trên màn hình.
+    // thầy/cô: bậc 5). Ngày học / câu / % đúng lấy từ activitySeries và áp ĐÚNG luật
+    // của chartKpis (laNgayCoHoc, dấu flow/visit); chuỗi lấy từ getStudentActivity như
+    // biểu đồ — nên khớp với màn hình. Phép thử `báo cáo in:` so từng số với ô trên màn hình.
     const IN_NGAY_TUY_CHON = [7, 30];
     const IN_TOI_DA_TU_YEU = 10;
     // Mức nhớ dưới 50% mới gọi là yếu. Cố ý KHÔNG dùng ngưỡng mềm 75% (trang thầy/cô chỉ công nhận chuẩn chặt, §4b-5).
@@ -7664,14 +7664,15 @@
       const sum = a => a.reduce((x, y) => x + y, 0);
       const ra = await runPooled(dsEm, async s => {
         const p = pgOf(s.id);
-        const ser = await activitySeries(s.id, soNgay);
+        const [ser, act] = await Promise.all([activitySeries(s.id, soNgay), getStudentActivity(s.id)]);
         // Biểu đồ đọc hụt thì không in: số thấp hơn thật làm em ngoan bị chê oan.
         if (ser.duDuLieu === false) throw new Error(`Chưa tải đủ dữ liệu của ${s.display_name}: ${loiNgan(ser.loiDoc)}`);
+        if (act.streak == null) throw new Error(`Chưa tải đủ chuỗi ngày học của ${s.display_name}`);
         const duTu = p.learned >= MOC_TU_DANG_HOC;
         const coHoc = i => laNgayCoHoc(ser.count[i], !!ser.flow?.[i], duTu && !!ser.ranh?.[i]);
-        const datChuoi = i => !!(ser.flow?.[i] || ser.ranh?.[i]);
-        let chuoi = 0;
-        for (let i = ser.days.length - 1; i >= 0; i--) { if (datChuoi(i)) chuoi++; else if (i === ser.days.length - 1) continue; else break; }
+        // Chuỗi = CÙNG nguồn trang em (getStudentActivity). Đếm trong khung 7 ngày thì em
+        // chuỗi 21 in ra "7" gửi phụ huynh (R2#2).
+        const chuoi = act.streak;
         const cau = sum(ser.count), dung = sum(ser.correct);
         // Từ yếu = từ đang học có mức nhớ dưới IN_NGUONG_YEU, thấp nhất trước, nợ lâu nhất xếp trên khi hoà.
         const yeu = (srsAll || []).filter(x => x.student_id === s.id && laTuDangHoc(x))

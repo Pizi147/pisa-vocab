@@ -19622,6 +19622,55 @@ HARD.unref && HARD.unref();
     } finally { DB.students.splice(DB.students.findIndex(x => x.id === "sF6"), 1); don(); }
   });
 
+  // Dấu ngày (flow/visit) cho một em, `kieu(i)` cho ngày lùi i. Trả hàm dọn.
+  function dauNgayF(id, soNgay, kieu) {
+    const n0 = DB.study_sessions.length;
+    for (let i = 0; i < soNgay; i++) {
+      const k = kieu(i); if (!k) continue;
+      DB.study_sessions.push({ id: id + "d" + i, student_id: id, kind: k, status: "in_progress", session_date: dsRV(-i) });
+    }
+    const bo = () => { F.win.eval("bustQueryCache()"); FA.win.eval("bustQueryCache()"); };
+    bo();
+    return () => { DB.study_sessions.length = n0; bo(); };
+  }
+  await check("F2 · R2#9: chuỗi 120 ngày (có ngày rảnh xen) KHÔNG bị cắt còn ~94", async () => {
+    // Ngày rảnh từng chỉ đọc 91 ngày gần nhất, còn dấu flow đọc từ đầu → ngày rảnh cũ
+    // hơn 91 ngày biến mất, chuỗi đứt ở đó.
+    const don = dauNgayF("sF9", 120, i => i % 7 === 3 ? "visit" : "flow");
+    try {
+      const st = await F.win.eval(`getStudentActivity("sF9").then(a => a.streak)`);
+      return st === 120 ? true : `chuỗi thật 120 ngày, trang chủ ra ${st}`;
+    } finally { don(); }
+  });
+  await check("F2 · R2#2: ô 'Đạt chuỗi' của biểu đồ (7/14 ngày) và bản in = chuỗi trang chủ", async () => {
+    // Em giữ chuỗi 21 ngày. Biểu đồ 14 ngày từng ghi 14, khung 7 ngày + bản in gửi
+    // phụ huynh ghi 7 — vì đếm trong khung đang xem thay vì hỏi getStudentActivity.
+    const don = dauNgayF("sF2", 21, () => "flow");
+    const nS = DB.students.length;
+    DB.students.push({ id: "sF2", display_name: "Em chuỗi F2", username: "sF2", class_id: "c1", is_active: true });
+    try {
+      FA.win.eval(`bustQueryCache(); document.body.insertAdjacentHTML("beforeend", '<div id="f2-chart"></div>')`);
+      const that = await FA.win.eval(`getStudentActivity("sF2").then(a => a.streak)`);
+      if (that !== 21) return `dựng sai cảnh: getStudentActivity ra ${that}`;
+      const loi = [];
+      for (const k of ["7", "14"]) {
+        await FA.win.eval(`mountActivity("f2-chart", "sF2", { tuDangHoc: 30, key: "${k}" })`);
+        const v = layChiSo(FA.win.document.getElementById("f2-chart").innerHTML, "Đạt chuỗi");
+        if (v !== "21") loi.push(`biểu đồ ${k} ngày ghi ${v}`);
+      }
+      // trang em: ô "Chuỗi ngày học" và biểu đồ ngay dưới cùng một số
+      F.win.eval(`document.body.insertAdjacentHTML("beforeend", '<div id="f2-chart"></div>')`);
+      await F.win.eval(`mountActivity("f2-chart", "sF2", { tuDangHoc: 30, key: "14" })`);
+      const vEm = layChiSo(F.win.document.getElementById("f2-chart").innerHTML, "Đạt chuỗi");
+      if (vEm !== "21") loi.push(`trang em: biểu đồ ghi ${vEm}`);
+      await FA.win.eval(`loadProgressData(true)`);
+      const o = await FA.win.eval(`dungBaoCao([pgStudents.find(x => x.id === "sF2")], 7)`);
+      const vIn = o.querySelector('[data-k="chuoi"] b')?.textContent.trim();
+      if (vIn !== "21") loi.push(`bản in 7 ngày ghi ${vIn}`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { DB.students.length = nS; don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
