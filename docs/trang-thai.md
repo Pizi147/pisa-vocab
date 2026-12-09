@@ -1,0 +1,41 @@
+# Trạng thái — session điều phối "PVA Plan"
+Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+
+## Session
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#104. Cache v182.
+- Session con đang chạy: (không có)
+
+## Hàng chạy kiểm
+- (trống) · Nền 09/12: `npm test` 4 bộ đều 0 lỗi (989 · 153 · 255 · 8).
+
+## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
+1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
+2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
+3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
+4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
+5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
+
+## Đợt kế tiếp (ứng viên, chờ PG chọn)
+- Luật V2 (đếm từ mới khi "Giao thêm từ" — cột + SQL V24) · L3 (hạn "hay quên") · L6 (trần tổng/ngày).
+  Nguồn: docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md
+
+## Không làm / gác lại (đừng nhắc)
+Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
+
+## Lời PG chưa ghi chỗ khác
+- 09/12: "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm (CLAUDE.md, .claude/).
+
+## Tra nhanh (grep, đừng đọc cả tệp)
+| Cần | Lệnh |
+|---|---|
+| Mục lục BAT-DAU | `grep -n "^#" BAT-DAU-TAI-DAY.md` |
+| Chín điều phải biết | `grep -n "^### 4\." BAT-DAU-TAI-DAY.md` |
+| Sáu điều chốt | `grep -n -A16 "^## 4b" BAT-DAU-TAI-DAY.md` |
+| Các mục 6a mới nhất | `grep -n "^### 6a" BAT-DAU-TAI-DAY.md \| tail -8` |
+| Bản đồ code | `grep -n "^#" CAY-CODE.md` |
+| Kho thật (bảng, cột hợp lệ) | `grep -n "^## " KHO-THAT.md` |
+| Hệ giao diện | `grep -n "^#" DESIGN.md` |
+| Luật học chưa làm | `grep -n "V2\|L3\|L6" docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md` |
+| Cache hiện tại | `grep -n "CACHE" vocab-app/service-worker.js \| head -3` |
+| Đặc tả các đợt | `ls docs/superpowers/specs/` |
+| PR mở | `gh api repos/Pizi147/pisa-vocab/pulls --jq '.[].title'` |
