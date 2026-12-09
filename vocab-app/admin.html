@@ -6608,7 +6608,7 @@
         docDauNgayAdmin()
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
-      pgStat = { _loaded: true, _coThuoc: !!kemThuoc, _nghi: dauNgay?.visit || {} };
+      pgStat = { _loaded: true, _coThuoc: !!kemThuoc, _nghi: dauNgay?.visit || {}, _flow: dauNgay?.flow || {} };
       const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
@@ -6642,7 +6642,7 @@
         }
         const d = overdueDays(s);
         if (d === 0) p.due++;
-        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; }   // quá hạn cũng là đến hạn
+        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; (p.odDs = p.odDs || []).push(d); }   // quá hạn cũng là đến hạn
       });
       // atts đã gom theo (em, ngày) — xem docLuotTheoNgay trong engine3.js.
       const moc14b = addDaysStr(-13);
@@ -6659,6 +6659,23 @@
     }
     // Hiện "…" khi nhịp 2 chưa xong. Đừng hiện 0 — xem lời giải thích ở loadProgressData.
     const thuocHT = n => pgStat._coThuoc ? n : "…";
+    // ============================================================
+    // "CHỜ TỚI LƯỢT" ≠ "CẦN ÔN" / "BỎ QUÊN"  (R2#3, 09/12/2026)
+    // ============================================================
+    // Em giữ chuỗi (dấu flow / ngày rảnh) mọi ngày kể từ hạn của một từ mà từ vẫn còn
+    // đến hạn → em đã làm HẾT phần được giao, từ đó là phần vượt trần 50 (bk.hoanLai bên
+    // trang em). Không tính lại luật trần ở đây — chỉ đọc dấu ngày, nguồn chung với chuỗi.
+    // homNay: hôm nay đã giữ chuỗi → mọi từ còn đến hạn đều đang chờ tới lượt.
+    // odCho: số từ quá hạn nằm trong phần chờ (quá hạn d ngày, em giữ chuỗi d ngày liền tới hôm qua).
+    function choToiLuot(id) {
+      const p = pgOf(id), flow = pgStat._flow?.[id], nghi = pgStat._nghi?.[id];
+      const giu = d => !!(flow?.has(d) || nghi?.has(d));
+      const homNay = giu(todayStr());
+      let n = 0;
+      while (n < NGAY_NGHI_TRA && giu(addDaysStr(-(n + 1)))) n++;
+      const odCho = homNay ? p.od : (p.odDs || []).filter(d => d <= n).length;
+      return { homNay, odCho };
+    }
     // Số ngày im ắng (đã trừ ngày rảnh) của một em trên trang Tiến độ — xem soNgayImAng.
     const imAngCua = id => soNgayImAng(pgOf(id).last, pgStat._nghi?.[id]);
     function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
@@ -7516,9 +7533,14 @@
       const p = pgOf(s.id);
       const tile = (cls, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
+      // Phần chờ tới lượt (vượt trần 50) KHÔNG tô cam/đỏ, không gọi "cần ôn"/"bỏ quên" — xem choToiLuot.
+      const cho = choToiLuot(s.id), quen = p.od - cho.odCho;
       document.getElementById("dt-tiles").innerHTML =
-        tile(p.due ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn", p.due ? "hôm nay em cần ôn" : "không tồn bài") +
-        tile(p.od ? "red" : "green", p.od, icon("alert") + " Từ đã quá hạn", p.od ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") +
+        tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
+             !p.due ? "không tồn bài" : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
+        tile(quen ? "red" : "green", p.od, icon("alert") + " Từ đã quá hạn",
+             quen ? `lâu nhất ${p.odMax} ngày` + (cho.odCho ? ` · ${cho.odCho} từ chờ tới lượt` : "")
+             : p.od ? `${p.od} từ chờ tới lượt — em không bỏ quên` : "em không bỏ quên từ nào") +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
         tile("accent", `${thuocHT(p.mastered)}/${p.daVao}`, "Từ đã thuộc",
               pgStat._coThuoc ? `còn ${p.daVao - p.mastered} từ đang học` : "đang tính…") +
@@ -7677,7 +7699,7 @@
           .sort((a, b) => a.pct - b.pct || b.od - a.od).slice(0, IN_TOI_DA_TU_YEU);
         return { s, soNgay, tu: ser.days[0], den: ser.days[ser.days.length - 1], ngayHoc: ser.days.filter((_, i) => coHoc(i)).length,
           cau, pct: cau ? Math.round(dung / cau * 100) : 0, chuoi, bietChuoi: Array.isArray(ser.flow),
-          thuoc: p.mastered, dangHoc: Math.max(0, p.daVao - p.mastered), quaHan: p.od, yeu };
+          thuoc: p.mastered, dangHoc: Math.max(0, p.daVao - p.mastered), quaHan: p.od - choToiLuot(s.id).odCho, yeu };
       }, 4);
       const ids = [...new Set(ra.flatMap(d => d.yeu.map(y => y.wid)))];
       const ten = {};

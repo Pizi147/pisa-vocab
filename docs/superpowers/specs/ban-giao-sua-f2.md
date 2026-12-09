@@ -8,7 +8,7 @@
 | # | Lỗi | Trạng thái |
 |---|---|---|
 | 1 | R2#2 chuỗi biểu đồ/bản in | XONG — drawActivity truyền `opts.chuoi` (getStudentActivity) vào chartKpis; duLieuBaoCao dùng act.streak |
-| 2 | R2#3 "cần ôn/bỏ quên" đếm phần chờ tới lượt | chưa |
+| 2 | R2#3 chờ tới lượt | XONG — trang em: ô Cần ôn = demConLaiTong(layBuckets) + bk.hoanLai; trang thầy: `choToiLuot` (dấu flow/visit) cho ô đến hạn/quá hạn + bản in. CÒN: Tổng quan "quá hạn/em", báo cáo tuần "Đang nợ" vẫn đếm thô |
 | 3 | R2#9 chuỗi >91 ngày | XONG — layNgayRanh(…, "2000-01-01") trong _getStudentActivityThat |
 | 4 | R2#10 im ắng | XONG — `soNgayImAng`/`laImAng` (engine3) cho Tổng quan (ô + Em cần chú ý) · Tiến độ (`imAngCua`, pgStat._nghi) · báo cáo tuần; ô "Lần làm bài gần nhất". CÒN: tab Lớp & HS chưa trừ (thêm lượt đọc = vượt trần 8 lượt) |
 | 5 | R1#3 từ nợ sau "Đã xong"/dời hạn rơi QH1/QH2 | XONG — `laTuNoHomNay` (engine3) dùng ở bucketOf + chiaTuTheoTran |

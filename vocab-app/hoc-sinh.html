@@ -2336,10 +2336,22 @@
       const learned = demTuDangHoc(live);
       // Dùng ngưỡng MỀM 75% để khích lệ (xem looksMastered trong engine3.js)
       const mastered = live.filter(r => looksMastered(r._pctNho)).length;
-      const ovAll = overdueSummary(live.map(r => r._srs));
-      const due = ovAll.due + ovAll.od;
       const weak = live.filter(r => isStudied(r) && r._pct < 50).length;
       const act = await getStudentActivity(student.id);
+      // "CẦN ÔN HÔM NAY" = phần em CÒN làm được hôm nay — CÙNG hàm với nút lớn trang chủ
+      // (demConLaiTong trên curBuckets, có đệm). Phần vượt trần 50 (bk.hoanLai) là "chờ
+      // tới lượt": em vào Ôn tập cũng không làm được, gọi nó "cần ôn" / "bỏ quên" là trách
+      // oan em vừa làm hết bài (R2#3). Đọc hụt → "—", không đoán.
+      let canOn = null, cho = 0, odCon = 0;
+      try {
+        const [bkOn, stOn] = await Promise.all([layBuckets(), reviewBucketStatus(student.id)]);
+        canOn = demConLaiTong(bkOn, stOn).tu;
+        cho = (bkOn.hoanLai || []).length;
+        odCon = demConLai("od1", bkOn, stOn).tu + demConLai("od2", bkOn, stOn).tu;
+      } catch (e) { console.warn("ô Cần ôn hôm nay:", e?.message || e); }
+      // Hôm qua em đã giữ chuỗi → từ quá hạn hôm nay là phần chờ tới lượt hôm qua, không phải "bỏ quên".
+      const homQuaDu = (act.ngayChuoi || []).includes(addDaysStr(-1));
+      const phuCho = cho ? ` · ${cho} từ chờ tới lượt` : "";
       veNhipHoc(pgData.nhip);
 
       // Pop sticker 11/2026: ba sticker màu cố định — đã thuộc bạc hà · cần ôn vàng ·
@@ -2349,9 +2361,10 @@
       document.getElementById("pg-tiles").innerHTML =
         tile("mint", "trophy", `${mastered}/${live.length}`, "Từ nhớ tốt",
              `${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
-        tile("sun", "flame", due, "Cần ôn hôm nay",
-             due ? (ovAll.od ? `trong đó ${ovAll.od} từ bỏ quên` : "vào mục Ôn tập nhé")
-                 : "em đã ôn hết rồi") +
+        tile("sun", "flame", canOn ?? "—", "Cần ôn hôm nay",
+             canOn == null ? "chưa tải được — thử mở lại trang"
+             : canOn ? (odCon ? `trong đó ${odCon} từ ${homQuaDu ? "quá hạn" : "bỏ quên"}` : "vào mục Ôn tập nhé") + phuCho
+             : cho ? `xong phần hôm nay${phuCho}` : "em đã ôn hết rồi") +
         // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện số 0 ở
         // đây là nói dối em rằng em vừa mất chuỗi vì mạng chập chờn.
         tile("blue", "zap",

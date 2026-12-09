@@ -19714,6 +19714,71 @@ HARD.unref && HARD.unref();
     return cu.length ? "còn: " + cu.map(d => d.trim()).join(" | ") : true;
   });
 
+  await check("F2 · R2#3: phần 'chờ tới lượt' (vượt trần 50) KHÔNG bị gọi là 'cần ôn hôm nay' / 'bỏ quên'", async () => {
+    // 62 từ đến hạn, trần 50. Hôm nay em làm hết 50 từ (có dấu flow) — 12 từ còn lại
+    // em không làm được hôm nay. Trang Tiến độ của em từng ghi "Cần ôn hôm nay 12 — vào
+    // mục Ôn tập nhé", trang thầy "hôm nay em cần ôn"; sáng hôm sau gọi chúng là "bỏ quên".
+    const id = "sF23", luc = new Date().toISOString(), nS = DB.students.length;
+    const tu = i => id + "w" + i;
+    const mucDau = (homNay) => {
+      // homNay=true: tối nay vừa xong ôn · false: sáng hôm sau (đã xong ôn HÔM QUA)
+      const lam = homNay ? dsRV(0) : dsRV(-1);
+      const srs = [];
+      for (let i = 1; i <= 62; i++) srs.push(i <= 50
+        ? { word_id: tu(i), stage: 3, correct_days: 3, lapses: 0, is_retired: false, self_retired: false,
+            next_review_date: dsRV(homNay ? 3 : 2), last_result_date: lam }
+        // 12 từ chờ là từ MẠNH nhất (máy xếp yếu trước rồi mới cắt trần)
+        : { word_id: tu(i), stage: 4, correct_days: 5, lapses: 0, is_retired: false, self_retired: false,
+            next_review_date: lam, last_result_date: dsRV(-9) });
+      const don = dungEmF(id, 62, null, srs);
+      DB.study_sessions.push({ id: id + "flow", student_id: id, kind: "flow", status: "in_progress", session_date: lam });
+      if (homNay) {
+        DB.study_sessions.push({ id: id + "on", student_id: id, kind: "daily_review", mode: "today", status: "completed",
+          session_date: lam, current_index: 50, created_at: luc, state: {},
+          question_order: Array.from({ length: 50 }, (_, k) => ({ word_id: tu(k + 1) })) });
+        for (let i = 1; i <= 50; i++)
+          DB.question_attempts.push({ id: id + "a" + i, student_id: id, session_id: id + "on", word_id: tu(i), question_id: null,
+            exercise_kind: "meaning_mc", result: "correct", is_first_of_day: true, answered_at: luc });
+      }
+      F.win.eval("bustQueryCache(); curBuckets = null;"); FA.win.eval("bustQueryCache()");
+      return don;
+    };
+    const xem = async () => {
+      await F.win.eval("_showMyProgressThat()");
+      const oEm = [...F.win.document.querySelectorAll("#pg-tiles .tile")].find(t => /Cần ôn/.test(t.textContent));
+      await FA.win.eval("loadProgressData()");
+      await FA.win.eval(`openStudentProgress("${id}")`);
+      const tThay = [...FA.win.document.querySelectorAll("#dt-tiles .tile")];
+      const o = re => tThay.find(t => re.test(t.textContent));
+      return { em: oEm?.textContent.replace(/\s+/g, " ").trim(), denHan: o(/đến hạn/)?.textContent.replace(/\s+/g, " ").trim(),
+               quaHan: o(/quá hạn/), };
+    };
+    // không lớp: lớp c1 của bộ dữ liệu mẫu có bộ quá hạn, sẽ kéo thêm từ nợ vào cảnh
+    const svCu = JSON.parse(F.win.eval("JSON.stringify([student.id, student.class_id ?? null])"));
+    DB.students.push({ id, display_name: "Em trần F23", username: id, class_id: null, is_active: true });
+    F.win.eval(`student.id = "${id}"; student.class_id = null;`);
+    const loi = [];
+    try {
+      let don = mucDau(true);
+      try {
+        const v = await xem();
+        if (/Ôn tập nhé/.test(v.em) || !/chờ tới lượt/.test(v.em)) loi.push(`tối nay, trang em: "${v.em}"`);
+        if (/hôm nay em cần ôn/.test(v.denHan) || !/chờ tới lượt/.test(v.denHan)) loi.push(`tối nay, trang thầy: "${v.denHan}"`);
+      } finally { don(); }
+      don = mucDau(false);
+      try {
+        const v = await xem();
+        if (/bỏ quên/.test(v.em)) loi.push(`sáng mai, trang em: "${v.em}"`);
+        const qh = v.quaHan?.textContent.replace(/\s+/g, " ").trim();
+        if (/\bred\b/.test(v.quaHan?.className || "") || !/chờ tới lượt/.test(qh)) loi.push(`sáng mai, trang thầy ô quá hạn đỏ/thiếu 'chờ tới lượt': "${qh}"`);
+      } finally { don(); }
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      F.win.eval(`student.id = ${JSON.stringify(svCu[0])}; student.class_id = ${JSON.stringify(svCu[1])}; curBuckets = null; bustQueryCache();`);
+      DB.students.length = nS;
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
