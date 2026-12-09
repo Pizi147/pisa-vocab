@@ -3,7 +3,8 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#104. Cache v182.
-- Session con đang chạy: (không có)
+- Session con: "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · Opus high · nhánh claude/sua-logic-hs-keu
+  · việc: mô phỏng em chăm 14–21 ngày, tìm gốc 3 lời kêu, sửa lỗi thật (phép thử đỏ trước), luật → đề xuất cho PG · ban-giao: docs/superpowers/specs/ban-giao-logic-hs-keu.md
 
 ## Hàng chạy kiểm
 - (trống) · Nền 09/12: `npm test` 4 bộ đều 0 lỗi (989 · 153 · 255 · 8).
@@ -28,7 +29,7 @@ Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diệ
   "Kiểm tra lại giúp tôi các vấn đề liên quan đến logic của bài, có nhiều học sinh kêu như sau:
   1. Đã có học nhưng ghi là không có hoạt động gì cả, rất khó hiểu, và oan cho học sinh
   2. Ngoài ra, hệ thống tính streak đang không rõ ràng, học sinh đã làm hết ôn tập hôm nay + quá hạn nhưng không có streak? Ngoài ra số lượng từ hơi buồn cười lúc thì ghi là 50 từ ôn tập hôm nay nhưng hôm sau lại có thêm mười mấy từ quá hạn? trong khi học sinh luôn luôn làm chăm chỉ và làm hết? Xem lại và sửa lại ngay"
-  → ĐANG ĐIỀU TRA (điều phối tự làm bước tìm gốc).
+  → Đã giao session con (09/12 ~10:47 UTC). Chờ PG chạy SOI-HOC-SINH-KEU.sql (chỉ đọc) cho 1–2 em kêu → chuyển kết quả cho session con.
 
 ## Tra nhanh (grep, đừng đọc cả tệp)
 | Cần | Lệnh |
