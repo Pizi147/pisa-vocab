@@ -2,12 +2,19 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#104. Cache v182.
-- Session con (XONG, chờ archive): "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · Opus high · nhánh claude/sua-logic-hs-keu
-  · việc: mô phỏng em chăm 14–21 ngày, tìm gốc 3 lời kêu, sửa lỗi thật (phép thử đỏ trước), luật → đề xuất cho PG · ban-giao: docs/superpowers/specs/ban-giao-logic-hs-keu.md
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#105. Cache v183.
+- Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
+  · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
 ## Hàng chạy kiểm
-- (trống) · Nền 09/12: `npm test` 4 bộ đều 0 lỗi (989 · 153 · 255 · 8).
+- (trống) · Sau PR #105: `npm test` 993 · 154 · 255 · 8 — 0 lỗi.
+
+## Chờ PG quyết — đợt HS kêu (docs/superpowers/specs/2026-12-09-logic-hs-keu.md §4)
+- 4.1 Trần 50/mục → dư thành "Quá hạn 1 ngày": A giữ + chữ (đã làm) · B dư vẫn ở "Hôm nay" · C nút làm thêm trong ngày.
+- 4.2 Ngưỡng 15/20 từ đang học cho chuỗi: A im lặng · B dòng chữ mờ "em đang có N".
+- 4.3 Thẻ không tính ngày học: A giữ (đã thêm chữ) · B biểu đồ hiện số thẻ đã lật.
+- 4.4 Xác nhận cách hiểu: buổi ôn qua 0h → ngày đã qua chỉ cần 1 lượt (đã gộp).
+- Hỏi em Hà Phương 04/12 có bỏ dở không; câu soi từng buổi + SOI-CA-TRUONG.sql (chưa có kết quả).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
