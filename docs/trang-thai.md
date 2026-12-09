@@ -29,7 +29,7 @@ Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diệ
   "Kiểm tra lại giúp tôi các vấn đề liên quan đến logic của bài, có nhiều học sinh kêu như sau:
   1. Đã có học nhưng ghi là không có hoạt động gì cả, rất khó hiểu, và oan cho học sinh
   2. Ngoài ra, hệ thống tính streak đang không rõ ràng, học sinh đã làm hết ôn tập hôm nay + quá hạn nhưng không có streak? Ngoài ra số lượng từ hơi buồn cười lúc thì ghi là 50 từ ôn tập hôm nay nhưng hôm sau lại có thêm mười mấy từ quá hạn? trong khi học sinh luôn luôn làm chăm chỉ và làm hết? Xem lại và sửa lại ngay"
-  → Đã giao session con (09/12 ~10:47 UTC). Kết quả kho thật em Do Hong Anh: 19/11–07/12 không mở buổi nào; 08/12 chỉ 1 buổi flashcard (0 câu) → web không mất bài, em chỉ lật thẻ. Đã chuyển cho session con. Chờ PG chạy SOI-CA-TRUONG.sql (cả trường).
+  → Đã giao session con (09/12 ~10:47 UTC). Kết quả kho thật em Do Hong Anh: 19/11–07/12 không mở buổi nào; 08/12 chỉ 1 buổi flashcard (0 câu) → web không mất bài, em chỉ lật thẻ. Đã chuyển cho session con. Em Đinh Hà Phương (chăm): đạt chuỗi mọi ngày học trừ 04/12 và 22/11 — mỗi ngày có 1 buổi ôn không đóng → nghi lỗi 'buổi không đóng'. Đã chuyển; chờ PG chạy câu soi từng buổi (scratchpad phien-do.sql, đã gửi PG) + SOI-CA-TRUONG.sql.
 
 ## Tra nhanh (grep, đừng đọc cả tệp)
 | Cần | Lệnh |
