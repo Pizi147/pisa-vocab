@@ -9,12 +9,12 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Hàng chạy kiểm
 - (trống) · Sau PR #105: `npm test` 993 · 154 · 255 · 8 — 0 lỗi.
 
-## Chờ PG quyết — đợt HS kêu (docs/superpowers/specs/2026-12-09-logic-hs-keu.md §4)
-- 4.1 Trần 50/mục → dư thành "Quá hạn 1 ngày": A giữ + chữ (đã làm) · B dư vẫn ở "Hôm nay" · C nút làm thêm trong ngày.
-- 4.2 Ngưỡng 15/20 từ đang học cho chuỗi: A im lặng · B dòng chữ mờ "em đang có N".
-- 4.3 Thẻ không tính ngày học: A giữ (đã thêm chữ) · B biểu đồ hiện số thẻ đã lật.
-- 4.4 Xác nhận cách hiểu: buổi ôn qua 0h → ngày đã qua chỉ cần 1 lượt (đã gộp).
-- Hỏi em Hà Phương 04/12 có bỏ dở không; câu soi từng buổi + SOI-CA-TRUONG.sql (chưa có kết quả).
+## Đợt HS kêu — PG đã trả lời 09/12 (nguyên văn)
+- 4.1: "giữ luật và thêm giải thích ok, nhưng cần phải tính streak thế nào cho hợp lý, còn nếu không xử lý được việc đó, thì cho giới hạn từ mỗi ngày lên 100"
+  → Mô phỏng: phần vượt trần KHÔNG làm mất chuỗi (bộ 50 từ sai 20%: chuỗi 20/21, ngày 1 rảnh). Giữ 50. Giao session con thêm phép thử canh điều này.
+- 4.2: "thì học sinh của tôi trong các trường hợp kia là vẫn đủ 20 từ đổ lên mà?" → đúng (Hồng Anh 235, Hà Phương 193 từ) — ngưỡng không phải nguyên nhân; giữ im lặng.
+- 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
+- Còn mở: em Hà Phương 04/12 (câu soi từng buổi) + SOI-CA-TRUONG.sql — chưa có kết quả.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
