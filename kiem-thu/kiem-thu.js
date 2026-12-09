@@ -17574,6 +17574,18 @@ HARD.unref && HARD.unref();
     if (!/3\/10 từ/.test(gc.querySelector(".goal-so")?.textContent || "")) return "thiếu số: " + gc.textContent.trim();
     return gc.querySelectorAll(".goal-big").length === 1 ? true : "phải đúng một câu";
   });
+  // PG chọn A (09/12/2026): em làm 233 câu BÀI TRONG BỘ mà chuỗi vẫn 0 — luật giữ
+  // (chuỗi = xong Ôn tập), nhưng phải NÓI RA ngay trong khối Hôm nay, lúc còn việc.
+  await check("khối Hôm nay: còn ôn tập thì nói 'chuỗi tính khi xong Ôn tập, bài trong bộ chưa tính'; xong rồi thì thôi", async () => {
+    const d = S.win.document;
+    S.win.veMucTieu({ need: 10, doneW: 3, soMuc: 2 });
+    const dong = d.querySelector("#goal-card .goal-chuoi");
+    if (!dong) return "thiếu dòng nói luật chuỗi khi còn việc ôn";
+    if (!/chuỗi/i.test(dong.textContent) || !/Ôn tập/.test(dong.textContent) || !/bài trong bộ/i.test(dong.textContent))
+      return "lời chưa đủ ý: " + dong.textContent.trim();
+    S.win.veMucTieu({ need: 10, doneW: 10, soMuc: 0 });
+    return d.querySelector("#goal-card .goal-chuoi") ? "xong rồi mà vẫn nhắc luật chuỗi" : true;
+  });
   check("giấy & mực bước 2: không còn dải 7 ô ngày — chuỗi ngày chỉ ở chip đầu trang", () => {
     const d = S.win.document;
     if (d.getElementById("bay-ngay") || d.querySelector(".bay-ngay")) return "còn dải 7 ngày";
