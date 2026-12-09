@@ -20,7 +20,8 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   R2 session_01QgWEDCdxW2kegXBLeJuGUV · nhánh claude/ra-soat-r2-chuoi
   R3 session_01QgWEDAjfkVQ7P59jXah3aF · nhánh claude/ra-soat-r3-cham-phien
   (giao 18:09 UTC, Opus high; session cũ "PVA Logic — HS kêu" session_01QgWEDE2SPabqcBMHMBrdVj đã xong, chưa archive)
-- R2 XONG 18:21 (bbeaa1b, docs/ra-soat/2026-12-09-ra-soat-chuoi-so-lieu.md): nặng nhất = LỖI Bỏ qua từ nợ/bậc 0 thiếu item_index → buổi không đóng → mất chuỗi (engine3.js:2172). Chờ R1, R3.
+- R2 XONG 18:21 (bbeaa1b, docs/ra-soat/2026-12-09-ra-soat-chuoi-so-lieu.md): nặng nhất = LỖI Bỏ qua từ nợ/bậc 0 thiếu item_index → buổi không đóng → mất chuỗi (engine3.js:2172). 
+- R3 XONG 18:24 (27902c7, docs/ra-soat/2026-12-09-ra-soat-cham-phien.md): LỖI nặng — sai câu không hiện nghĩa 4 phương án (curBuckets bị xoá trước khi tra); câu điền từ trong bộ hết vĩnh viễn (trái mốc 7 ngày). Chờ R1.
 - Sau khi đủ 3 báo cáo: điều phối gộp → hỏi PG → giao sửa.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
