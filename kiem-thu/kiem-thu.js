@@ -732,7 +732,11 @@ const sbMock = {
     const ngay = ngayThu(Date.now());
     const daCo = DB.question_attempts.some(a => String(a.student_id) === String(args.p_student)
       && String(a.word_id) === String(args.p_word) && a.is_first_of_day === true
-      && String(a.answered_at || "").slice(0, 10) === ngay);
+      // ⚠️ Ngày GIỜ VN của lượt cũ, y như chỉ mục uniq_attempt_first_of_day (V6).
+      // Bản cũ cắt chuỗi UTC: từ 00:00 tới 07:00 giờ VN lượt sáng nay mang ngày UTC
+      // hôm qua → kho giả cho lượt 2-3 cũng là "đầu ngày" và nâng bậc lần nữa —
+      // mô phỏng em học buổi sáng (mo-phong-hs-keu.js) ra số sai vì chính kho giả.
+      && a.answered_at && ngayThu(Date.parse(a.answered_at)) === ngay);
     const dau = !daCo;
     DB.question_attempts.push({ id: "rpc" + DB.question_attempts.length,
       student_id: args.p_student, word_id: args.p_word, question_id: args.p_question,
@@ -9710,6 +9714,33 @@ HARD.unref && HARD.unref();
     return /Nghỉ ngơi|mai vào ôn tiếp/.test(m[0])
       ? true : "hết việc mà không có câu kết — em không biết dừng ở đâu";
   });
+  check("ôn xong mà còn từ vượt trần 50: lời 'xong' phải nói mai chúng vào mục Quá hạn (PG báo 09/12)", () => {
+    // Em làm hết 50 từ, thấy "xong rồi", hôm sau gặp "Quá hạn 1 ngày: 12 từ" và tưởng
+    // mình bỏ sót. Luật trần giữ nguyên — chỉ phải NÓI RA ngay lúc khen xong.
+    const o = JSON.parse(S.win.eval(`(function(){
+      const cu = curBuckets;
+      try {
+        curBuckets = { od2: [], od1: [], today: [], deferred: 12, cap: 50 };
+        const co = xongThiLamGi();
+        curBuckets = { od2: [], od1: [], today: [], deferred: 0, cap: 50 };
+        const khong = xongThiLamGi();
+        return JSON.stringify({ co, khong });
+      } finally { curBuckets = cu; }
+    })()`));
+    if (!/12 từ/.test(o.co) || !/Quá hạn/.test(o.co) || !/không phải em bỏ sót/.test(o.co))
+      return "còn 12 từ vượt trần mà lời 'xong' không nói gì: " + o.co;
+    if (/xếp hàng/.test(o.khong)) return "không có từ vượt trần mà vẫn nói chuyện xếp hàng";
+    return true;
+  });
+  check("thẻ ghi nhớ nói rõ 'chưa tính là ngày học' ở cửa vào VÀ lúc xem xong (PG báo 09/12)", () => {
+    // Số liệu thật 09/12: em chỉ lật thẻ suốt 3 tuần, 0 câu lưu — trang thầy ghi "chưa làm
+    // bài", em kêu "có học mà ghi không". Luật giữ (§4b-2), nhưng em phải được nói trước.
+    const cua = S.src.match(/<h1>Chọn chế độ Flashcard<\/h1>[\s\S]{0,600}?<\/p>/);
+    if (!cua || !/chưa tính là ngày học/.test(cua[0])) return "màn chọn thẻ không nói thẻ chưa tính là ngày học";
+    const xong = S.src.match(/async function fcFinish\(\)[\s\S]*?\n    \}/);
+    if (!xong || !/chưa tính là ngày học/.test(xong[0])) return "xem xong thẻ vẫn chúc 'hoàn thành' trơn — em tưởng đã học xong ngày";
+    return true;
+  });
   check("bộ 'ôn lại' chỉ lấy trong BỘ ĐƯỢC GIAO, không lấy bộ chung của trường", () => {
     const m = S.src.match(/function capNhatViecTiepTheo\([\s\S]*?\n    \}/);
     if (!m) return "không có capNhatViecTiepTheo";
@@ -13994,6 +14025,92 @@ HARD.unref && HARD.unref();
     if (c2 !== "4") return `em mới học 19 từ thì ngày rảnh vẫn phải giữ chuỗi — ra ${c2}`;
     if (c3 !== "1") return `không có ngày rảnh thì chuỗi phải đứt còn 1, đang ra ${c3}`;
     return true;
+  });
+  // ============================================================
+  // NGÀY RẢNH MÀ EM VẪN LÀM CÂU → BIỂU ĐỒ KHÔNG ĐƯỢC CẮT CHUỖI  (PG báo 09/12/2026)
+  // ============================================================
+  // Chuyện thật: hôm đó kho không có từ nào phải ôn (web ghi dấu ngày rảnh lúc em
+  // mở trang), rồi em vào học bộ mới được giao — làm 12 câu. Trang chủ đếm chuỗi
+  // (getStudentActivity) vẫn cộng ngày ấy; nhưng ô "Đạt chuỗi" trên biểu đồ (trang
+  // Tiến độ của em và trang thầy xem một em) bỏ ngày ấy vì activitySeries chỉ coi
+  // là ngày rảnh khi "0 câu". Hai màn hình hai con số chuỗi; em chăm hơn (học thêm)
+  // lại bị cắt chuỗi. Luật §4b-3 + rà soát 25/11 V1: ngày rảnh giữ chuỗi DÙ làm câu.
+  // ============================================================
+  // BUỔI ÔN VẮT QUA NỬA ĐÊM MÀ CÓ CÂU SAI → VẪN PHẢI GIỮ CHUỖI CỦA NGÀY BUỔI  (PG báo 09/12/2026)
+  // ============================================================
+  // Mô phỏng 21 ngày (kiem-thu/mo-phong-hs-keu.js, GIO=23:40 QUA_DEM=1): em học
+  // 23:40 → 00:20 mỗi tối, làm HẾT mọi mục, sai ~10% lượt 1. Luật V8 (rà soát 25/11)
+  // hứa ghi dấu cho NGÀY CỦA BUỔI — nhưng mục "hôm nay" đòi làm lượt 2 cho từ sai,
+  // mà qua 0h thì engine chỉ mở lượt cho NGÀY MỚI: lượt 2 của hôm qua không bao giờ
+  // mở được nữa. Kết quả: chuỗi trang chủ đứng ở 1 suốt 21 ngày dù em không bỏ việc nào.
+  // Ngày đã qua thì "đủ lượt" = đã xong ít nhất một lượt (y như mục quá hạn): em đã
+  // làm hết phần còn làm được. Từ sai vẫn ôn lại hôm sau theo lịch, không mất gì.
+  await check("buổi ôn vắt qua nửa đêm có câu sai: vẫn ghi dấu chuỗi cho ngày của buổi", async () => {
+    const cuA = DB.question_attempts.slice(), cuS = DB.study_sessions.slice();
+    const D = "2026-01-15";   // ngày xa mọi dữ liệu mẫu, chắc chắn < hôm nay
+    try {
+      DB.study_sessions.push({ id: "qdT1", student_id: "s1", kind: "daily_review", mode: "today",
+        round_no: 1, status: "completed", session_date: D, created_at: "2026-01-15T16:40:00Z",
+        question_order: [{ word_id: "w1" }, { word_id: "w2" }], current_index: 2, state: { bucket: "today" } });
+      DB.question_attempts.push(
+        { id: "qdA1", student_id: "s1", session_id: "qdT1", word_id: "w1", result: "correct",
+          exercise_kind: "cloze_mc", is_first_of_day: true, answered_at: "2026-01-15T16:55:00Z" },   // 23:55 VN
+        { id: "qdA2", student_id: "s1", session_id: "qdT1", word_id: "w2", result: "wrong",
+          exercise_kind: "cloze_mc", is_first_of_day: true, answered_at: "2026-01-15T17:05:00Z" });  // 00:05 VN hôm sau
+      const ok = await S.win.eval(`(async function(){
+        bustQueryCache();
+        const stCu = await reviewBucketStatus(student.id, "${D}");
+        return ghiDauXongFlow(stCu, { ngay: "${D}",
+          bk: { od2: [], od1: [], today: [{ id: "w1" }, { id: "w2" }], soTuDangHoc: 25 } });
+      })()`);
+      const co = DB.study_sessions.some(x => x.kind === "flow" && x.student_id === "s1" && String(x.session_date) === D);
+      if (!co) return `làm xong lượt 1 của buổi ${D} (vắt qua 0h, sai 1 từ) mà KHÔNG có dấu chuỗi cho ngày đó (ghiDauXongFlow → ${ok}) — lượt 2 của ngày đã qua không ai mở được`;
+      // ⚠️ Không nới cho HÔM NAY: hôm nay còn làm được lượt 2 thì vẫn phải làm.
+      const homNay = await S.win.eval(`(function(){
+        const st = { done: { today: 1 }, inProg: {}, wrong: { today: new Set(["w2"]) }, daTraLoi: { today: new Set(["w1","w2"]) } };
+        return duChoChuoi("today", { today: [{ id: "w1" }, { id: "w2" }] }, st);
+      })()`);
+      if (homNay !== false) return "nới luật cả cho HÔM NAY — còn từ sai mà chưa làm lượt 2 vẫn được chuỗi";
+      return true;
+    } finally {
+      DB.question_attempts.length = 0; cuA.forEach(x => DB.question_attempts.push(x));
+      DB.study_sessions.length = 0; cuS.forEach(x => DB.study_sessions.push(x));
+    }
+  });
+  await check("ngày rảnh có làm câu: chuỗi biểu đồ = chuỗi trang chủ, không cắt", async () => {
+    const cuA = DB.question_attempts.slice(), cuS = DB.study_sessions.slice();
+    try {
+      const r = await S.win.eval(`(async function(){ return JSON.stringify({ h: addDaysStr(0), q1: addDaysStr(-1), q2: addDaysStr(-2), q3: addDaysStr(-3) }); })()`);
+      const d = JSON.parse(r);
+      const luc = ngay => new Date(Date.parse(ngay + "T12:00:00Z")).toISOString();   // 19h giờ VN
+      const them = (ngay, n) => { for (let k = 0; k < n; k++)
+        DB.question_attempts.push({ id: "rc" + DB.question_attempts.length, student_id: "sRanhCau",
+          session_id: "x", word_id: "w1", question_id: null, exercise_kind: "meaning_mc",
+          result: "correct", is_first_of_day: k === 0, answered_at: luc(ngay) }); };
+      // hôm kia-1: xong ôn (flow) · hôm kia + hôm qua: ngày rảnh MÀ có học bộ mới · hôm nay: xong ôn
+      DB.study_sessions.push({ id: "rcF3", student_id: "sRanhCau", kind: "flow", status: "in_progress", session_date: d.q3 });
+      DB.study_sessions.push({ id: "rcV2", student_id: "sRanhCau", kind: "visit", status: "in_progress", session_date: d.q2 });
+      DB.study_sessions.push({ id: "rcV1", student_id: "sRanhCau", kind: "visit", status: "in_progress", session_date: d.q1 });
+      DB.study_sessions.push({ id: "rcF0", student_id: "sRanhCau", kind: "flow", status: "in_progress", session_date: d.h });
+      them(d.q3, 8); them(d.q2, 12); them(d.q1, 4); them(d.h, 6);
+      const o = JSON.parse(await S.win.eval(`(async function(){
+        bustQueryCache();
+        const act = await getStudentActivity("sRanhCau");
+        const ser = await activitySeries("sRanhCau", 7);
+        return JSON.stringify({ trangChu: act.streak, html: chartKpis(ser, { tuDangHoc: 30 }), svg: chartSvg(ser, {}) });
+      })()`));
+      const bd = layChiSo(o.html, "Đạt chuỗi");
+      if (o.trangChu !== 4) return `trang chủ phải đếm 4 ngày liền, đang ra ${o.trangChu}`;
+      if (bd !== "4") return `biểu đồ ra chuỗi ${bd}, trang chủ ra ${o.trangChu} — ngày rảnh có làm câu bị cắt khỏi chuỗi`;
+      // ngày rảnh + đủ 20 từ là ngày học, kể cả hôm chỉ làm 4 câu (V1)
+      if (layChiSo(o.html, "Ngày học") !== "4/7") return `ô Ngày học ra ${layChiSo(o.html, "Ngày học")}, phải 4/7`;
+      // gạch "ngày rảnh" ở dải % đúng chỉ vẽ cho ngày KHÔNG có câu — không đè lên ô màu
+      if (/ch-ranh/.test(o.svg)) return "vẽ gạch ngày rảnh đè lên ngày đã có câu trả lời";
+      return true;
+    } finally {
+      DB.question_attempts.length = 0; cuA.forEach(x => DB.question_attempts.push(x));
+      DB.study_sessions.length = 0; cuS.forEach(x => DB.study_sessions.push(x));
+    }
   });
   check("chưa đủ 10 câu thì CHƯA tính là ngày có học", () => {
     // Em mở web bấm vài câu rồi tắt. Trước đây một câu cũng khoe "đã học", nên

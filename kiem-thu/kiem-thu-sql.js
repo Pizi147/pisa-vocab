@@ -1571,6 +1571,17 @@ try {
       !/CHƯA CHẠY V15/.test(raSau), raSau.slice(-400));
 } catch (e) { bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được", false, e.stdout || e.stderr || e.message); }
 
+// SOI-HOC-SINH-KEU.sql (09/12/2026) — PG dán vào kho THẬT khi em kêu "có học mà ghi
+// không". Sai một tên cột là PG nhận về lỗi đỏ đúng lúc cần số liệu; đụng dữ liệu là
+// không thể chấp nhận. Chạy trên kho đủ migration, đếm dòng trước/sau.
+try {
+  const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
+    "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions) || '/' || (select count(*) from flashcard_marks)"]).trim();
+  const truoc = dem();
+  psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "SOI-HOC-SINH-KEU.sql")]);
+  bao("SOI-HOC-SINH-KEU.sql chạy được và KHÔNG sửa một dòng nào", truoc === dem(), `trước ${truoc} · sau ${dem()}`);
+} catch (e) { bao("SOI-HOC-SINH-KEU.sql chạy được", false, e.stdout || e.stderr || e.message); }
+
 // ============================================================
 // HAI TAB CHẠY CÙNG LÚC — PHẢI CHỈ RA MỘT BUỔI ÔN
 // ============================================================
