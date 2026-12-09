@@ -2,7 +2,7 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#105. Cache v183.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#107. Cache v184.
 - Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
   · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
@@ -14,9 +14,9 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   → Mô phỏng: phần vượt trần KHÔNG làm mất chuỗi (bộ 50 từ sai 20%: chuỗi 20/21, ngày 1 rảnh). Giữ 50. Giao session con thêm phép thử canh điều này.
 - 4.2: "thì học sinh của tôi trong các trường hợp kia là vẫn đủ 20 từ đổ lên mà?" → đúng (Hồng Anh 235, Hà Phương 193 từ) — ngưỡng không phải nguyên nhân; giữ im lặng.
 - 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
-- Hà Phương từng buổi: 22/11 od1 bỏ ở 34/79; 04/12 today mở 22:36 bỏ ở 61/83 (abandoned khi mở lại 05/12 20:45). Session con điều tra: làm tiếp qua 0h KHÔNG reload thì ghi được; chỉ khi tải lại/mở lại/khoá máy sau 0h thì dongPhienOnCu đóng buổi dở → mất chuỗi ngày đó. Phương án: A giữ · B cho làm tiếp buổi dở tới ~03:00 · C dòng nhắc sau 23:30. Chờ giờ câu cuối (gio-cau.sql) rồi hỏi PG. Phép thử trần 50 đã gộp vào nhánh điều phối (chưa PR).
+- Hà Phương từng buổi: 22/11 bỏ ở 34/79 (34 câu trong 21:48–21:50, 3 bỏ qua); 04/12 bỏ ở 61/83 (22:36–22:47, 11 bỏ qua), 0 câu sau 0h → em tự dừng, KHÔNG phải lỗi web, KHÔNG liên quan 0h. Đợt HS kêu XONG.
 - PG 09/12: "học sinh làm thường xuyên luôn ấy chứ"
-- Còn mở: SOI-CA-TRUONG.sql — chưa có kết quả.
+- SOI-CA-TRUONG (16 em active): KHÔNG em nào có ngày mở bài mà web nuốt câu (chỉ 'trần hữu đạt' 1 ngày, nghi mở rồi thoát). Phát hiện: Trần Hữu Đạt có 2 TÀI KHOẢN ('trần hữu đạt' + 'Trần Hữu Đạt'). Học mà 0 chuỗi: Đỗ Thế Hưng 3/0, Trần Hữu Đạt 2/0, Phương Anh 4/1 → soi từng ngày: Đạt (dat.tran) 04/12 làm 233 câu CHỈ bài trong bộ, 08/12 ôn dở; Thế Hưng 25–26/11 chỉ bài trong bộ, 04/12 ôn xong 1 buổi 33 câu + 17 câu ngày 05/12 không có buổi (nghi buổi 04/12 vắt qua 0h — đúng lỗi (b) đã sửa PR #105). Kết luận: em làm BÀI TRONG BỘ nhiều nhưng không xong ÔN TẬP → không chuỗi (đúng luật). PG 09/12 chọn: "A" (giữ luật, thêm dòng nhỏ cạnh chuỗi: chuỗi tính khi xong Ôn tập, bài trong bộ chưa tính) → đã làm (PR #107, dòng mờ trong khối "Ôn hôm nay").
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).

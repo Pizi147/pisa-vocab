@@ -3112,6 +3112,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 .goal-so small { font-size: 1.15rem; }
 .goal-big { font-size: .86rem; line-height: 1.45; margin-top: 4px !important; }
 .goal-big b { font-weight: 700; }
+.goal-chuoi { font-size: .8rem; line-height: 1.4; margin-top: 6px !important; }
 
 /* NÚT CHÍNH "Ôn tập hôm nay" (#cta-main) — nút đậm duy nhất của trang chủ. Viết bằng
    #id để thắng .cta-main chung. */
