@@ -14045,6 +14045,55 @@ HARD.unref && HARD.unref();
   // mở được nữa. Kết quả: chuỗi trang chủ đứng ở 1 suốt 21 ngày dù em không bỏ việc nào.
   // Ngày đã qua thì "đủ lượt" = đã xong ít nhất một lượt (y như mục quá hạn): em đã
   // làm hết phần còn làm được. Từ sai vẫn ôn lại hôm sau theo lịch, không mất gì.
+  // ============================================================
+  // LỜI HỨA VỚI PG 09/12/2026: PHẦN VƯỢT TRẦN 50 KHÔNG BAO GIỜ CHẶN CHUỖI
+  // ============================================================
+  // PG chốt giữ trần 50/mục, NHƯNG "cần phải tính streak thế nào cho hợp lý". Mô phỏng
+  // 21 ngày: thứ Sáu 79 từ đến hạn → 29 xếp hàng → thứ Bảy "Quá hạn 1 ngày: 29". Em
+  // làm hết phần web giao thì hôm đó PHẢI có chuỗi; hôm sau phần dư nằm ở mục Quá hạn
+  // 1 ngày và 1 lượt là đủ chuỗi. Ai đưa phần xếp hàng (bk.hoanLai/deferred) vào điều
+  // kiện chuỗi là phép thử này đỏ — em bị phạt vì chính trần của web.
+  await check("vượt trần 50: hôm đó vẫn có chuỗi; hôm sau phần dư ở Quá hạn 1 ngày, 1 lượt là đủ", async () => {
+    const truoc = { w: DB.vocab_words.length, s: DB.vocab_sets.length, r: DB.srs_states.length };
+    const ds = n => ngayThu(Date.now() + n * 864e5);
+    DB.vocab_sets.push({ id: "setTran", title: "Bộ vượt trần", group_id: "g1", is_published: true, sort_order: 97, description: "" });
+    for (let i = 0; i < 62; i++) {
+      DB.vocab_words.push({ id: "wTr" + i, term: "tran" + i, set_id: "setTran", created_at: "2026-01-01T00:00:00Z" });
+      DB.srs_states.push({ id: "rTr" + i, student_id: "sTran", word_id: "wTr" + i, stage: 2, correct_days: 1, lapses: 0,
+        is_retired: false, self_retired: false, auto_qua_han: false, next_review_date: ds(0), last_result_date: ds(-3) });
+    }
+    const goi = st => S.win.eval(`(async function(){
+      bustQueryCache();
+      const bk = await loadDueBuckets({ id: "sTran", class_id: null });
+      const st = ${st};
+      const tap = k => new Set((bk[k] || []).map(w => w.id));
+      ["od2","od1","today"].forEach(k => { if (st.done[k]) st.daTraLoi[k] = tap(k); });
+      return JSON.stringify({ od1: [...tap("od1")], today: [...tap("today")], hoanLai: bk.hoanLai.map(w => w.id),
+                              chuoi: xongFlowBatBuoc(bk, st) });
+    })()`);
+    try {
+      // NGÀY 1: 62 từ đến hạn → 50 vào buổi, 12 xếp hàng. Em làm hết 50, đúng hết.
+      const d1 = JSON.parse(await goi(`({ done: { today: 1 }, inProg: {}, wrong: {}, daTraLoi: {} })`));
+      if (d1.today.length !== 50 || d1.hoanLai.length !== 12)
+        return `ngày 1 phải là 50 vào buổi + 12 xếp hàng, đang ${d1.today.length} + ${d1.hoanLai.length}`;
+      if (d1.chuoi !== true) return "em làm HẾT 50 từ web giao mà không có chuỗi — phần vượt trần đang chặn chuỗi";
+      // NGÀY 2 (dựng lại đúng trạng thái kho sáng hôm sau): 50 từ đã ôn dời ra tương lai,
+      // 12 từ xếp hàng GIỮ NGUYÊN ngày hẹn (§4.5r) nên nay quá hạn 1 ngày.
+      const daOn = new Set(d1.today);
+      DB.srs_states.filter(r => r.student_id === "sTran").forEach(r => {
+        r.last_result_date = ds(-1);
+        r.next_review_date = daOn.has(r.word_id) ? ds(2) : ds(-1);
+      });
+      const d2 = JSON.parse(await goi(`({ done: { od1: 1 }, inProg: {}, wrong: { od1: new Set(["wTr0","wTr1"]) }, daTraLoi: {} })`));
+      const du = d1.hoanLai.slice().sort().join(), od1 = d2.od1.slice().sort().join();
+      if (od1 !== du) return `hôm sau phần xếp hàng phải nằm ở "Quá hạn 1 ngày": cần [${du}] · đang [${od1}]`;
+      if (d2.today.length) return `hôm sau mục hôm nay phải trống, đang có ${d2.today.length} từ`;
+      if (d2.chuoi !== true) return "hôm sau làm 1 lượt mục Quá hạn 1 ngày (còn từ sai) mà không có chuỗi";
+      return true;
+    } finally {
+      DB.vocab_words.length = truoc.w; DB.vocab_sets.length = truoc.s; DB.srs_states.length = truoc.r;
+    }
+  });
   await check("buổi ôn vắt qua nửa đêm có câu sai: vẫn ghi dấu chuỗi cho ngày của buổi", async () => {
     const cuA = DB.question_attempts.slice(), cuS = DB.study_sessions.slice();
     const D = "2026-01-15";   // ngày xa mọi dữ liệu mẫu, chắc chắn < hôm nay
