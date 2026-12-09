@@ -19657,6 +19657,37 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" ;; ") : true;
   }));
 
+  await check("F1 · R3#2: bài tập trong bộ — câu điền từ đúng quá mốc 7 ngày được DÙNG LẠI, chưa quá thì chưa", () => khoF1(TU_F1.slice(0, 5), async P => {
+    // Luồng thật: em làm ĐÚNG hết lượt điền từ, rồi thời gian trôi (dời lượt trả lời và
+    // ngày phiên về quá khứ), em mở lại đúng dạng ấy.
+    const lamDungHet = () => P.win.eval(`(async function(){
+      const x = await startExerciseSession(student.id, "setF1", "cloze_mc");
+      const ss = x.session;
+      while (ss.status !== "completed" && ss.current_index < ss.question_order.length)
+        await submitAnswer(student.id, ss, ss.question_order[ss.current_index], "correct");
+      return ss.question_order.length;
+    })()`);
+    const loi = [];
+    const n = await lamDungHet();
+    if (n !== 5) return "lượt đầu không đủ 5 câu: " + n;
+    const cfg = await P.win.eval(`loadConfig()`);
+    const nReuse = cfg.reuse_correct_after_days;
+    let lui = 0;
+    for (const [tuoi, mongDoi] of [[nReuse - 4, "empty"], [nReuse + 3, 5]]) {
+      const d = tuoi - lui; lui = tuoi;
+      DB.question_attempts.filter(a => a.student_id === "sF1").forEach(a => {
+        a.answered_at = new Date(Date.parse(a.answered_at) - d * 864e5).toISOString(); });
+      DB.study_sessions.filter(x => x.student_id === "sF1").forEach(x => { x.session_date = ds(-tuoi); });
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        bustQueryCache(); xoaCacheBoThay();
+        const x = await startExerciseSession(student.id, "setF1", "cloze_mc");
+        return JSON.stringify(x.empty ? "empty" : x.locked ? "locked" : x.session.question_order.length);
+      })()`));
+      if (r !== mongDoi) loi.push(`đúng cách đây ${tuoi} ngày (mốc ${nReuse}): ra ${r}, đúng ra ${mongDoi}`);
+    }
+    return loi.length ? loi.join(" ;; ") : true;
+  }));
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

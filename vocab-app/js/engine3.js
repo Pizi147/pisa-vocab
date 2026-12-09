@@ -1186,8 +1186,14 @@ async function _loadSetBundleThat(studentId, setId) {
     ]);
     (srs || []).forEach(s => srsMap[s.word_id] = s);
     (marks || []).forEach(m => fcMarks[m.word_id] = m.self_rating);
+    // ⚠️ CÂU ĐÚNG CHỈ TẠM NGHỈ, QUÁ MỐC LÀ DÙNG LẠI (luật 03/09, mocTaiDungCau) — cùng mốc
+    // với buổi ôn, chuông và bảng chi tiết của thầy/cô. Bản cũ chặn MỌI lượt đúng từ trước
+    // tới nay: câu điền từ làm đúng một lần là dạng ấy của bộ hết bài VĨNH VIỄN, em thấy
+    // "đã báo giáo viên" mà chuông thầy đếm 0 (rà soát R3#2, 09/12/2026).
+    // `>` chứ không `>=`: đúng BẰNG mốc là dùng lại được, như buildReviewItems.
+    const mocDungLai = mocTaiDungCau(await loadConfig());
     (atts || []).forEach(a => {
-      if (a.result === "correct" && a.question_id) {
+      if (a.result === "correct" && a.question_id && a.answered_at > mocDungLai) {
         const k = normAttemptKind(a.exercise_kind);
         (correctQ[k] = correctQ[k] || new Set()).add(a.question_id);
       }
