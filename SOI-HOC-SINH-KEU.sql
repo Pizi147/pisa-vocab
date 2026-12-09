@@ -1,16 +1,3 @@
--- ============================================================
--- SOI-HOC-SINH-KEU.sql — CHỈ ĐỌC, không sửa gì trong kho.
--- Dùng khi em kêu "em có học mà web ghi không có hoạt động".
---
--- Cách dùng: Supabase → SQL Editor → dán CẢ file → Run.
--- Đổi tên em ở dòng có chữ  'TEN_EM'  (gõ một phần tên cũng được).
--- Chụp màn hình kết quả gửi lại.
---
--- Vì sao: biểu đồ của thầy đếm số CÂU TRẢ LỜI đã lưu. Bảng dưới đặt cạnh nhau
--- ba thứ của từng ngày: em có MỞ BUỔI HỌC không · có CÂU TRẢ LỜI nào được LƯU
--- không · có được dấu CHUỖI không. Mở buổi mà 0 câu lưu = web ghi hụt (lỗi
--- của web, không phải em lười). Không mở buổi nào = em chưa vào học hôm đó.
--- ============================================================
 with em as (
   select id, display_name from students
   where display_name ilike '%' || 'TEN_EM' || '%'
