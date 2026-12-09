@@ -30,7 +30,16 @@ if (cat < 0) throw new Error("không tìm thấy mốc cắt trong kiem-thu.js")
 const lib = goc.slice(0, cat)
   .replace("beforeParse(win) {", "beforeParse(win) { if (globalThis.__HOOK) globalThis.__HOOK(win);")
   + "\nreturn { DB, loadPage, dat(k, v) { eval(k + ' = v'); } };";
-const M = new Function("require", "__dirname", lib)(require, __dirname);
+// ⚠️ KHO GIẢ LỆCH KHO THẬT (rà soát R1 09/12): conThieuCua của kiem-thu.js chép luật
+// phien_con_thieu bản V15, THIẾU vế `tu_dong_cu` của V16 (dòng trả lời không có số ô —
+// vd "Bỏ qua" từ nợ bộ trễ hạn — vẫn tính là ô đó đã làm). Kho thật đang V23 nên có vế
+// này. Không vá thì buổi ôn có từ nợ bị bỏ qua KẸT "đang làm" mãi trong mô phỏng.
+// KHO_GIA_V15=1 để thấy lại lỗi của kho giả.
+const lib2 = process.env.KHO_GIA_V15 === "1" ? lib : lib.replace(
+  "if (con.length) thieu.push({ o: i2, tu: con });",
+  "const con2 = con.filter(w2 => !DB.question_attempts.some(a2 => String(a2.session_id) === String(sid) && a2.item_index == null && String(a2.word_id) === String(w2))); if (con2.length) thieu.push({ o: i2, tu: con2 });");
+if (lib2 === lib && process.env.KHO_GIA_V15 !== "1") throw new Error("không vá được conThieuCua — kiem-thu.js đã đổi?");
+const M = new Function("require", "__dirname", lib2)(require, __dirname);
 const DB = M.DB;
 // Kho thật đang ở V23 → bật đủ mọi hàm (đường mới), đừng thử trên đường lui.
 M.dat("RPC_BAT", true); M.dat("RPC_VER", 23);
@@ -64,6 +73,13 @@ const TI_LE_SAI = Number(process.env.TI_LE_SAI || 10);             // % câu sai
 const THU_TU = process.env.THU_TU || "on-truoc";                   // on-truoc | moi-truoc
 const GIO = (process.env.GIO || "19:30").split(":").map(Number);   // giờ VN em học
 const QUA_DEM = process.env.QUA_DEM === "1";                       // buổi ôn vắt qua nửa đêm
+// VANG="8-17": em không mở web các ngày thứ 8..17 (đếm từ 0) — kịch bản "vắng 10 ngày rồi quay lại"
+const VANG = (process.env.VANG || "").split("-").map(Number);
+const vang = i => VANG.length === 2 && i >= VANG[0] && i <= VANG[1];
+// CHI_BT=1: em chỉ làm BÀI TẬP TRONG BỘ (mọi bộ đang thấy, 1 lượt nghĩa/ngày), không mở Ôn tập
+const CHI_BT = process.env.CHI_BT === "1";
+// BT_MOI_NGAY=1: làm HẾT ôn rồi MỖI NGÀY làm thêm 1 lượt bài tập mọi bộ đã giao (em chăm "cày")
+const BT_MOI_NGAY = CHI_BT || process.env.BT_MOI_NGAY === "1";
 const BO_HOC_MOI = new Set((process.env.BO_HOC_MOI || "").split(",").filter(Boolean)); // bỏ học mới tuần này (vd W2)
 Object.keys(DB).forEach(k => { if (Array.isArray(DB[k])) DB[k].length = 0; });
 DB.classes.push({ id: "c1", name: "Lớp A", sort_order: 0, level: "5.5" });
@@ -130,15 +146,17 @@ const MA_LAM_PHIEN = `
 
 async function hocBoMoi(P, ngay) {
     let hocMoi = 0;
-    const boDangGiao = BO.filter(b => b.giao <= ngay && ngay <= b.han);
+    const boDangGiao = BO.filter(b => b.giao <= ngay && (BT_MOI_NGAY || ngay <= b.han));
     const ngayTrongTuan = (thuCua(ngay) + 6) % 7;   // 0 = thứ Hai
     for (const b of boDangGiao) {
       if (BO_HOC_MOI.has(b.setId)) continue;
-      if (KB === "mot-lan" && ngayTrongTuan !== 0) continue;
+      if (KB === "mot-lan" && ngayTrongTuan !== 0 && !BT_MOI_NGAY) continue;
       if (KB === "dan" && ngayTrongTuan > 2) continue;
       const r = await lam(P, `${MA_LAM_PHIEN}
         const ngay = todayStr();
-        const x = await startExerciseSession(student.id, "${b.setId}", "meaning_mc");
+        ${CHI_BT ? `const bkA = await loadDueBuckets(student); const stA = await reviewBucketStatus(student.id);
+        const anh = xongToanBoReviewFlow(bkA, stA) ? undefined : chupAnhMucOn(bkA);` : "const anh = undefined;"}
+        const x = await startExerciseSession(student.id, "${b.setId}", "meaning_mc", anh);
         if (!x || !x.session) return { loi: Object.keys(x || {}) };
         ${KB === "dan" ? `x.session.question_order = x.session.question_order; ` : ""}
         const n = await lamPhien(x.session, ngay, 1);
@@ -148,6 +166,13 @@ async function hocBoMoi(P, ngay) {
     return hocMoi;
 }
 
+function demSrs(ngay) {
+  const r = DB.srs_states.filter(x => x.student_id === "s1");
+  const bac = [0,0,0,0,0,0]; r.forEach(x => bac[Math.min(5, x.stage || 0)]++);
+  return { bac: bac.join("/"), hayQuen: r.filter(x => (x.lapses || 0) >= 2).length,
+           no: r.filter(x => x.auto_qua_han).length, xongB5: r.filter(x => x.hoan_tat_bac_5).length,
+           tutTam: r.filter(x => x.recover_stage).length };
+}
 (async () => {
   const bang = [];
   let homQua = null;
@@ -156,6 +181,10 @@ async function hocBoMoi(P, ngay) {
     datGio(ngay, GIO[0], GIO[1]);
     // PG giao bộ tuần mới đúng thứ Hai
     BO.filter(b => b.giao === ngay).forEach(b => DB.vocab_set_assignments.push(b.asg));
+    if (vang(i)) { bang.push({ ngay, thu: ["CN","T2","T3","T4","T5","T6","T7"][thuCua(ngay)], vangMat: true, ...demSrs(ngay) }); continue; }
+    // ADMIN: trang thầy ước lượng "hôm nay / tồn đọng" của em bằng chiaTuTheoTran (đúng như
+    // tinhTonDong bên admin.html) — trên dòng srs TRƯỚC khi em mở web hôm nay (thầy xem buổi sáng)
+    const srsTruocMo = JSON.parse(JSON.stringify(DB.srs_states.filter(x => x.student_id === "s1")));
     const P = await moTrang();
     P.win.__TRA = traLoi;
     P.win.__QUA_DEM = QUA_DEM;
@@ -164,7 +193,12 @@ async function hocBoMoi(P, ngay) {
     const truocCau = DB.question_attempts.length;
     let hocMoi = THU_TU === "moi-truoc" ? await hocBoMoi(P, ngay) : 0;
     // ---- 1. ÔN BẮT BUỘC: làm HẾT cả ba mục, mỗi mục làm tới khi engine nói thôi ----
-    const kq = await lam(P, `${MA_LAM_PHIEN}
+    const kq = CHI_BT ? await lam(P, `
+      bustQueryCache && bustQueryCache();
+      const bk = await loadDueBuckets(student);
+      return { dau: { od2: bk.od2.map(w => w.id), od1: bk.od1.map(w => w.id), today: bk.today.map(w => w.id),
+               hoanLai: bk.hoanLai.map(w => w.id), quaCu: bk.quaCu.length, auto: 0, soTuDangHoc: bk.soTuDangHoc },
+               luot: {}, xongFlow: false, duDK: true, soTuDangHocSau: bk.soTuDangHoc };`) : await lam(P, `${MA_LAM_PHIEN}
       const ngay = todayStr();
       bustQueryCache && bustQueryCache();
       let bk = await loadDueBuckets(student);
@@ -201,6 +235,14 @@ async function hocBoMoi(P, ngay) {
       return { dau, luot, daGhi, xongFlow: xongFlowBatBuoc(bkGD, st), muc, ngayDau,
                duDK: duDieuKienChuoi(bk.soTuDangHoc, ngayDau, ngay), soTuDangHocSau: bk.soTuDangHoc };
     `);
+    const hanTheoTu = {};
+    BO.filter(b => b.giao <= ngay && b.han < ngay).forEach(b => {
+      const d = Math.round((RealDate.parse(ngay) - RealDate.parse(b.han)) / 864e5);
+      DB.vocab_words.filter(w => w.set_id === b.setId).forEach(w => { if (hanTheoTu[w.id] == null || d < hanTheoTu[w.id]) hanTheoTu[w.id] = d; });
+    });
+    const thay = await lam(P, `const h = ${JSON.stringify(hanTheoTu)};
+      const a = chiaTuTheoTran(${JSON.stringify(srsTruocMo)}, todayStr(), h);
+      return { homNay: a.vao.length, tonDong: a.hoanLai.length };`);
     if (THU_TU !== "moi-truoc") hocMoi = await hocBoMoi(P, ngay);
     // học xong thì em quay về trang chủ — y như bấm nút "Về trang chủ" (trang tự vá dấu
     // chuỗi, ghi ngày rảnh nếu hết việc)
@@ -215,6 +257,10 @@ async function hocBoMoi(P, ngay) {
       const mh = html.match(/k-val">(\\d+)\\/(\\d+)<\\/div><div class="k-lab">Ngày học/);
       return { chuoiTrangChu: act.streak, chuoiBieuDo: m ? +m[1] : null, ngayHoc: mh ? mh[1] : null };`);
     const cauLuu = DB.question_attempts.length - truocCau;
+    const cauOn = cauLuu - hocMoi;
+    const moi = DB.question_attempts.slice(truocCau), fod = moi.filter(a => a.is_first_of_day);
+    const dungDau = fod.length ? Math.round(100 * fod.filter(a => a.result === "correct").length / fod.length) + "%/" + fod.length : "-";
+    const dungTatCa = moi.length ? Math.round(100 * moi.filter(a => a.result === "correct").length / moi.length) + "%" : "-";
     const flow = DB.study_sessions.some(s => s.kind === "flow" && String(s.session_date) === ngay);
     const visit = DB.study_sessions.some(s => s.kind === "visit" && String(s.session_date) === ngay);
     // nguồn của "quá hạn" hôm nay: từ đâu ra?
@@ -225,14 +271,14 @@ async function hocBoMoi(P, ngay) {
       trongDoNo: kq.dau.auto, vuotTranHoan: kq.dau.hoanLai.length,
       quaHanTuDau: homQua ? `${nguon.vuotTran} vượt trần hôm qua / ${nguon.khac} khác` : "-",
       luot: Object.entries(kq.luot).map(([k, v]) => k + " " + v.trim()).join(" | "),
-      hocMoi, cauLuu, tuDangHoc: kq.dau.soTuDangHoc,
+      hocMoi, cauLuu, cauOn, thay, dungDau, dungTatCa, tuDangHoc: kq.dau.soTuDangHoc, quaCu: kq.dau.quaCu, ...demSrs(ngay),
       xongFlow: kq.xongFlow, duDK: kq.duDK, flow, visit, ...hienThi,
       vi: flow ? "" : visit ? "ngày rảnh (visit)" : (kq.xongFlow !== true ? "mục chưa đủ lượt: " + JSON.stringify(kq.muc) : !kq.duDK ? `chưa đủ từ đang học (${kq.dau.soTuDangHoc})` : "ghi hụt") });
     homQua = kq.dau;
     if (P.win.__GO) console.log("GO", ngay, JSON.stringify(P.win.__GO));
     P.win.close();
   }
-  bang.forEach(r => {
+  bang.forEach(r => { if (r.vangMat) { r.vi = "VẮNG"; r.luot = ""; return; }
     r.flow = DB.study_sessions.some(s => s.kind === "flow" && String(s.session_date) === r.ngay);
     r.visit = DB.study_sessions.some(s => s.kind === "visit" && String(s.session_date) === r.ngay);
     if (r.flow) r.vi = "";
@@ -240,6 +286,16 @@ async function hocBoMoi(P, ngay) {
     r.buoi = `${buoi.filter(s => s.status === "completed").length}/${buoi.length}`;
   });
   console.log(`\nKỊCH BẢN:${QUA_DEM ? " QUA ĐÊM ·" : ""} ${KB} · ${THU_TU} · ${GIO.join(":")}${BO_HOC_MOI.size ? " · bỏ học mới " + [...BO_HOC_MOI] : ""} · ${TU_MOI_BO} từ/bộ · sai ${TI_LE_SAI}% lượt 1 · từ ${NGAY_DAU}, ${SO_NGAY} ngày\n`);
+  if (process.env.DEBUG_TU) process.env.DEBUG_TU.split(",").forEach(id => {
+    console.log(id, JSON.stringify(DB.srs_states.find(x => x.word_id === id)));
+    console.log("  " + DB.question_attempts.filter(a => a.word_id === id && a.is_first_of_day).map(a => String(a.answered_at).slice(5,10) + (a.result === "correct" ? "✓" : a.result === "skipped" ? "s" : "✗")).join(" "));
+  });
+  if (process.env.GON) { console.log(`\nKỊCH BẢN: ${process.env.TEN || ""} · ${TU_MOI_BO} từ/bộ · sai ${TI_LE_SAI}% lượt 1, ${TI_LE_SAI_LAI}% lượt 2-3, bỏ qua ${TI_LE_BO_QUA}% · vắng ${VANG.join("-") || "không"} · chỉ BT ${CHI_BT}`);
+    console.table(bang.map(r => r.vangMat ? { ngày: r.ngay.slice(5) + " " + r.thu, "QH2": "VẮNG", "bậc 0/1/2/3/4/5": r.bac, "hay quên": r.hayQuen, "nợ": r.no } : ({ ngày: r.ngay.slice(5) + " " + r.thu, "QH2": r.od2, "QH1": r.od1, "hôm nay": r.homNay,
+      "vượt trần": r.vuotTranHoan, "quá cũ": r.quaCu, "câu ôn": r.cauOn, "câu BT": r.hocMoi, "đúng lượt đầu": r.dungDau, "đúng mọi câu": r.dungTatCa, "buổi": r.buoi, "lượt": r.luot.replace(/od2 |od1 |today /g, "").slice(0, 30),
+      "bậc 0/1/2/3/4/5": r.bac, "hay quên": r.hayQuen, "nợ": r.no, "tụt tạm": r.tutTam, "đang học": r.tuDangHoc, "dấu": r.flow ? "flow" : r.visit ? "visit" : "✘", "chuỗi": r.chuoiTrangChu })));
+    if (process.env.KQ_JSON) fs.writeFileSync(process.env.KQ_JSON, JSON.stringify(bang, null, 1));
+    process.exit(0); }
   console.table(bang.map(r => ({ ngày: r.ngay.slice(5) + " " + r.thu, "QH2": r.od2, "QH1": r.od1, "hôm nay": r.homNay,
     "(nợ)": r.trongDoNo, "vượt trần": r.vuotTranHoan, "QH từ đâu": r.quaHanTuDau, "học mới": r.hocMoi,
     "câu lưu": r.cauLuu, "buổi xong": r.buoi, "từ đang học": r.tuDangHoc, "dấu": r.flow ? "flow" : r.visit ? "visit" : "✘", "chuỗi trang chủ": r.chuoiTrangChu, "chuỗi biểu đồ": r.chuoiBieuDo, "ngày học": r.ngayHoc, "vì sao không": r.vi.slice(0, 60) })));
