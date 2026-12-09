@@ -22,7 +22,10 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   (giao 18:09 UTC, Opus high; session cũ "PVA Logic — HS kêu" session_01QgWEDE2SPabqcBMHMBrdVj đã xong, chưa archive)
 - R2 XONG 18:21 (bbeaa1b, docs/ra-soat/2026-12-09-ra-soat-chuoi-so-lieu.md): nặng nhất = LỖI Bỏ qua từ nợ/bậc 0 thiếu item_index → buổi không đóng → mất chuỗi (engine3.js:2172). 
 - R3 XONG 18:24 (27902c7, docs/ra-soat/2026-12-09-ra-soat-cham-phien.md): LỖI nặng — sai câu không hiện nghĩa 4 phương án (curBuckets bị xoá trước khi tra); câu điền từ trong bộ hết vĩnh viễn (trái mốc 7 ngày). Chờ R1.
-- Sau khi đủ 3 báo cáo: điều phối gộp → hỏi PG → giao sửa.
+- R1 XONG 18:29 (65d59a7). Cả 3 nhánh rà đã gộp vào nhánh điều phối (chỉ docs + mô phỏng).
+- SỬA NGAY (lỗi rõ): F1 phía em = R3#1 nghĩa 4 phương án khi sai · R3#2 câu điền từ trong bộ hết vĩnh viễn · R2#1 Bỏ qua từ nợ → buổi không đóng (XÁC MINH trên SQL thật — R1#8 nói chỉ kho giả) · R1#8 kho giả.
+  F2 số liệu/thầy = R2#2 chuỗi ô≠biểu đồ · R2#3 phần chờ tới lượt bị gọi "cần ôn/bỏ quên" · R2#9 chuỗi >91 ngày · R2#10 im ắng không trừ ngày rảnh · R1#3 "Đã xong—thôi nhắc" đẩy từ nợ vào QH1/QH2 · R1#5 Tồn đọng thiếu từ chưa có dòng srs · R3#11 KHO-THAT.
+- HỎI PG: Bỏ qua bừa vẫn chuỗi (R2#5/R3#3/R3#4) · luyện BT sớm sai tụt bậc (R1#1) · em yếu quá tải tuần 9–10 (R1#2, L3) · học qua 0h tải lại (R3#6) · nâng cấp R2#7 chip, R2#8/R3#5 cờ làm vội, R1#4 rải hẹn, R2#12 trùng tên.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
