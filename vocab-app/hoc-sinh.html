@@ -3540,14 +3540,15 @@
     }
     function ghiNghiaVaoPhuongAn(item) {
       document.querySelectorAll(".choice").forEach((b, k) => {
-        const g = traNghiaPhuongAn((item.options || [])[k]);
+        // nghiaPA gắn sẵn lúc dựng buổi (ganGiaiNghia); tra lại chỉ cho câu cũ còn dở trong phiên
+        const g = item.nghiaPA ? item.nghiaPA[k] : traNghiaPhuongAn((item.options || [])[k]);
         if (g) b.insertAdjacentHTML("beforeend", `<span class="ch-nghia">${esc(g)}</span>`);
       });
     }
 
     function xemDayDu(item) {
       const kho = (curBundle && curBundle.all) || (curBuckets && curBuckets.all) || [];
-      const w = kho.find(x => x.id === item.word_id) || {};
+      const w = item.tuDayDu || kho.find(x => x.id === item.word_id) || {};   // tuDayDu: xem ganGiaiNghia
       const senses = w.word_senses || [];
       // Từ đúng ĐỨNG NGAY ĐẦU khối và đổi màu cho nổi — thế là đủ, không cần thêm
       // một dòng "Đáp án đúng: ..." phía trên nói lại đúng chữ đó.

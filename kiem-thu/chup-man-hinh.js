@@ -178,8 +178,7 @@ function tu(t) {
 // câu sau 0,7s, sai sau 5s).
 window.phienGia = async loai => {
   await openSet("set1");
-  // bài trong bộ: gói bộ chỉ có .words; phản hồi sai tra nghĩa ở .all (như bài ôn)
-  const w = curBundle.all = curBundle.all || curBundle.words, tu = t => w.find(x => x.term === t);
+  const w = curBundle.words, tu = t => w.find(x => x.term === t);
   const h = tu("habitat");
   const item = {
     chon: { kind: "meaning_mc", word_id: h.id, term: "habitat", prompt: "habitat (noun)", question_id: null,
@@ -191,6 +190,8 @@ window.phienGia = async loai => {
     noi: { kind: "matching_meaning", group: ["habitat", "drought", "emission", "conserve"].map((t, i) => {
             const x = tu(t); return { word_id: x.id, sense_id: x.word_senses[0].id, term: t, right: x.word_senses[0].definition }; }) }
   }[loai];
+  // nghĩa phương án / thẻ xem đủ gắn vào câu như lúc web dựng buổi thật
+  await ganGiaiNghia([item], w);
   const mode = { chon: "meaning_mc", go: "cloze_type", nghe: "listen_type", noi: "matching_meaning" }[loai];
   curSession = { id: "ss-anh", question_order: Array(12).fill(item), current_index: 3, mode, kind: "exercise", round_no: 1 };
   switchView("session");

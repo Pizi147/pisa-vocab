@@ -134,7 +134,7 @@ dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); n
 Chỗ hay phải sửa:
 - **thứ tự việc em phải làm** → `THỨ TỰ ƯU TIÊN VIỆC CỦA EM`
 - **em xin bỏ một từ** → `EM XIN CHO NGHỈ MỘT TỪ`
-- **sai rồi thì hiện gì** → `hienPhanHoi` · `traNghiaPhuongAn` · `xemDayDu`
+- **sai rồi thì hiện gì** → `hienPhanHoi` · `xemDayDu` · nghĩa các phương án gắn sẵn vào câu lúc dựng buổi: `ganGiaiNghia` (engine3.js) — `traNghiaPhuongAn` chỉ còn cho câu cũ dở trong phiên
 - **lật thẻ lần đầu = +5% mức nhớ, đúng một lần** → `fcFlip` → `ghiDaXemThe`
   (⚠️ ba nút "Khó nhớ / Bình thường / Dễ nhớ", phím `1/2/3` và vuốt lên đã **bỏ hẳn**
   27/08/2026 — đừng dựng lại)

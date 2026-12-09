@@ -298,6 +298,14 @@ dạng trắc nghiệm có ba kiểu phương án khác nhau:
 
 Dạng **tự gõ** không có phương án nên vẫn dùng thẻ `xemDayDu`.
 
+⚠️ **Nghĩa gắn vào CÂU lúc dựng buổi, không tra lúc em trả lời** (sửa 09/12/2026, rà soát R3#1).
+Tra lúc trả lời thì nguồn đã rỗng: `curBuckets` bị `danhDauBucketsCu()` xoá ngay sau khi lưu,
+gói bài tập không có `.all`, danh mục buổi ôn là bản gọn `word_senses: []` — ba tháng liền em sai
+câu nào cũng không thấy nghĩa mà phép thử (dựng tay dữ liệu) vẫn xanh. Nay `ganGiaiNghia` ghi
+`nghiaPA` (mỗi phương án một chuỗi, kể cả phương án dạng chia "attacked") và `tuDayDu` (dạng gõ)
+vào câu trong `startReviewBucket` / `startExerciseSession`, nạp nghĩa từ nhiễu ở danh mục gọn
+một lượt. Phép thử "F1 · R3#1" chạy theo luồng thật.
+
 ⚠️ **Phản hồi phải THAY vào `#answer-zone`, tuyệt đối không chèn thêm ở đâu.**
 Đã thử hai cách sai và PG bác cả hai:
 1. nối vào **cuối trang** → em phải cuộn xuống mới thấy, mà chỉ có 5 giây;

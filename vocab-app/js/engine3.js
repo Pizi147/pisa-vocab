@@ -1186,8 +1186,14 @@ async function _loadSetBundleThat(studentId, setId) {
     ]);
     (srs || []).forEach(s => srsMap[s.word_id] = s);
     (marks || []).forEach(m => fcMarks[m.word_id] = m.self_rating);
+    // ⚠️ CÂU ĐÚNG CHỈ TẠM NGHỈ, QUÁ MỐC LÀ DÙNG LẠI (luật 03/09, mocTaiDungCau) — cùng mốc
+    // với buổi ôn, chuông và bảng chi tiết của thầy/cô. Bản cũ chặn MỌI lượt đúng từ trước
+    // tới nay: câu điền từ làm đúng một lần là dạng ấy của bộ hết bài VĨNH VIỄN, em thấy
+    // "đã báo giáo viên" mà chuông thầy đếm 0 (rà soát R3#2, 09/12/2026).
+    // `>` chứ không `>=`: đúng BẰNG mốc là dùng lại được, như buildReviewItems.
+    const mocDungLai = mocTaiDungCau(await loadConfig());
     (atts || []).forEach(a => {
-      if (a.result === "correct" && a.question_id) {
+      if (a.result === "correct" && a.question_id && a.answered_at > mocDungLai) {
         const k = normAttemptKind(a.exercise_kind);
         (correctQ[k] = correctQ[k] || new Set()).add(a.question_id);
       }
@@ -1574,6 +1580,74 @@ function buildChoiceItem(w, mode, allWords) {
   return null;   // dạng khác đã bị bỏ
 }
 
+// ============================================================
+// SAI CÂU THÌ GIẢI NGHĨA CẢ BỐN PHƯƠNG ÁN (§4.5g) — GẮN SẴN VÀO CÂU LÚC DỰNG BUỔI
+// ============================================================
+// ⚠️ Bản cũ tra nghĩa LÚC EM TRẢ LỜI SAI, trong curBundle.all / curBuckets.all — và cả
+// hai đều rỗng đúng lúc ấy: gói bài tập không có .all, curBuckets bị danhDauBucketsCu()
+// xoá ngay sau khi lưu, còn danh mục buổi ôn là bản gọn (word_senses: []). Hậu quả: mọi
+// câu sai, ôn lẫn bài tập, không hiện một dòng nghĩa nào (rà soát R3#1, 09/12/2026).
+// Nay: lúc dựng buổi đã có đủ từ nguồn → ghi CHUỖI nghĩa vào chính câu (nghiaPA cho các
+// phương án, tuDayDu cho dạng gõ). Câu được cất trong phiên nên mở lại trang vẫn còn.
+// Lỗi mạng khi nạp nghĩa của từ nhiễu KHÔNG được chặn buổi học: thiếu thì để trống.
+async function ganGiaiNghia(items, kho) {
+  const chuan = x => String(x || "").trim().toLowerCase().replace(/[.,;:!?]+$/, "");
+  const theoMa = new Map(), theoMat = new Map();
+  for (const w of kho || []) {
+    if (!w || !w.id) continue;
+    const cu = theoMa.get(w.id);
+    if (!cu || (!(cu.word_senses || []).length && (w.word_senses || []).length)) theoMa.set(w.id, w);
+    const t = chuan(w.term);
+    // phương án điền từ hay ở dạng chia ("attacked") chứ không phải từ gốc
+    for (const m of [t, ...["s", "ed", "ing"].map(d => chiaTheoDang(t, d))])
+      if (m && !theoMat.has(m)) theoMat.set(m, w);
+  }
+  // Từ nhiễu của buổi ôn đến từ danh mục gọn (chưa có nghĩa) → nạp đúng những từ ấy, một lượt.
+  const canNap = new Set();
+  for (const it of items) for (const o of it.options || []) {
+    const w = theoMat.get(chuan(o));
+    if (w && !w._ndDayDu && !(w.word_senses || []).length) canNap.add(w);
+  }
+  if (canNap.size) {
+    try { await napNoiDungChoTu([...canNap]); }
+    catch (e) { console.warn("Chưa nạp được nghĩa phương án nhiễu —", e?.message || e); }
+  }
+  const theoNghia = new Map(), theoDN = new Map();
+  for (const w of kho || []) for (const se of (w && w.word_senses) || []) {
+    const d = chuan(se.definition);
+    if (d && !theoNghia.has(d)) theoNghia.set(d, w);
+    for (const sy of se.word_synonyms || []) {
+      const t = chuan(sy.synonym_text);
+      if (t && !theoDN.has(t)) theoDN.set(t, { w, se });
+    }
+  }
+  const nhan = se => `${se.part_of_speech ? `(${se.part_of_speech}) ` : ""}${se.definition || ""}`.trim();
+  const moTa = w => (w.word_senses || []).map(nhan).filter(Boolean).join(" · ");
+  for (const it of items) {
+    if (it.options) {
+      // Ba kiểu phương án: TỪ (điền từ) → mọi nghĩa · NGHĨA → từ mang nghĩa ấy ·
+      // ĐỒNG NGHĨA → đồng nghĩa với từ nào.
+      it.nghiaPA = it.options.map((o, k) => {
+        const t = chuan(o);
+        // đáp án điền từ có thể chia bất quy tắc ("went") → lấy thẳng từ đang hỏi
+        const w = it.kind === "cloze_mc" && k === it.correct ? theoMa.get(it.word_id) : theoMat.get(t);
+        if (w) return moTa(w);
+        const n = theoNghia.get(t);
+        if (n) return n.term;
+        const d = theoDN.get(t);
+        return d ? `≈ ${d.w.term}${d.se.definition ? ` · ${d.se.definition}` : ""}` : "";
+      });
+    } else if (!it.group) {
+      const w = theoMa.get(it.word_id);
+      if (w) it.tuDayDu = { term: w.term, phonetic: w.phonetic || "",
+        word_senses: (w.word_senses || []).map(se => ({ part_of_speech: se.part_of_speech || "",
+          definition: se.definition || "",
+          word_synonyms: (se.word_synonyms || []).map(sy => ({ synonym_text: sy.synonym_text })) })) };
+    }
+  }
+  return items;
+}
+
 // So khớp câu trả lời tự gõ: bỏ qua hoa/thường, khoảng trắng thừa và dấu câu.
 // Chấp nhận cả dạng gốc của từ (vd câu cần "adapted", em gõ "adapt" → vẫn tính đúng)
 // vì mục tiêu là nhớ TỪ, không phải bắt bẻ ngữ pháp.
@@ -1956,6 +2030,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
     }
   }
   if (!items.length) return { empty: true, outOfQ, roundNo, loiNhieu, thieuViLoi };
+  await ganGiaiNghia(items, active.concat(_nguonNhieu || []));
 
   const trangThai = (anhMucOn && Object.keys(anhMucOn).length)
     ? { outOfQ, review_bucket_snapshot: anhMucOn } : { outOfQ };
@@ -4639,6 +4714,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
     return thieuNoiDung.length
       ? { thieuNoiDung: thieuNoiDung.map(t => t.term), rounds: doneRounds }
       : { empty: true, thieuNoiDung };
+  await ganGiaiNghia(items, words.concat(buckets.all || []));
   // Hỏi lại lần cuối ngay trước khi ghi: tab kia có thể vừa tạo phiên trong lúc ta
   // dựng câu hỏi (dựng câu mất vài trăm ms). Dùng lại phiên của nó thay vì đẻ thêm.
   const lai = await reviewBucketStatus(student.id);
