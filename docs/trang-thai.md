@@ -14,7 +14,7 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   → Mô phỏng: phần vượt trần KHÔNG làm mất chuỗi (bộ 50 từ sai 20%: chuỗi 20/21, ngày 1 rảnh). Giữ 50. Giao session con thêm phép thử canh điều này.
 - 4.2: "thì học sinh của tôi trong các trường hợp kia là vẫn đủ 20 từ đổ lên mà?" → đúng (Hồng Anh 235, Hà Phương 193 từ) — ngưỡng không phải nguyên nhân; giữ im lặng.
 - 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
-- Hà Phương từng buổi: 22/11 od1 bỏ ở 34/79; 04/12 today mở 22:36 bỏ ở 61/83 (abandoned khi mở lại 05/12 20:45). Nghi dừng đúng lúc qua 0h → đã giao session con điều tra; chờ PG chạy câu giờ câu (scratchpad gio-cau.sql).
+- Hà Phương từng buổi: 22/11 od1 bỏ ở 34/79; 04/12 today mở 22:36 bỏ ở 61/83 (abandoned khi mở lại 05/12 20:45). Session con điều tra: làm tiếp qua 0h KHÔNG reload thì ghi được; chỉ khi tải lại/mở lại/khoá máy sau 0h thì dongPhienOnCu đóng buổi dở → mất chuỗi ngày đó. Phương án: A giữ · B cho làm tiếp buổi dở tới ~03:00 · C dòng nhắc sau 23:30. Chờ giờ câu cuối (gio-cau.sql) rồi hỏi PG. Phép thử trần 50 đã gộp vào nhánh điều phối (chưa PR).
 - PG 09/12: "học sinh làm thường xuyên luôn ấy chứ"
 - Còn mở: SOI-CA-TRUONG.sql — chưa có kết quả.
 
