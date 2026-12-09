@@ -244,5 +244,8 @@ async function chuoiDai() {
   console.log(`\nR2=${R2} · ${TU_MOI_BO} từ/bộ · sai ${TI_LE_SAI}% lượt 1\n`);
   console.table(bang);
   if (ADMIN) thay.forEach(t => console.log(JSON.stringify(t)));
+  if (process.env.SOI_NGAY) DB.study_sessions.filter(x => x.kind === "daily_review" && String(x.session_date) === process.env.SOI_NGAY)
+    .forEach(x => console.log("PHIÊN", x.mode, x.status, "câu", x.current_index + "/" + (x.question_order || []).length, "lượt", x.round_no ?? x.state?.round_no,
+      "câu cuối:", JSON.stringify((x.question_order || []).slice(-1)[0]), "đã trả lời:", DB.question_attempts.filter(a => a.session_id === x.id).length));
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
