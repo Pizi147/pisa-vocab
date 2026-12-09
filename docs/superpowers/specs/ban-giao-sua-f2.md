@@ -17,3 +17,8 @@
 
 ## Lệnh kiểm
 `cd kiem-thu && npm ci && cd .. && npm test` · nhanh: `node kiem-thu/kiem-thu.js`
+
+## Đang ở đâu (cập nhật trước lượt kiểm dài)
+- 7/7 lỗi xong, mỗi lỗi một phép thử `F2 · …` (khối "SỬA F2" cuối kiem-thu.js, nạp trang sạch F/FA riêng). CAY-CODE.md đã cập nhật.
+- Đang chạy: `npm test` (4 bộ) rồi `chup-man-hinh.js` (Tiến độ em + trang một em của thầy).
+- Còn lại (ghi cho điều phối): tab Lớp & HS chưa trừ ngày rảnh (thêm docDauNgayAdmin = 9 lượt > trần 8); Tổng quan "quá hạn/em" + báo cáo tuần "Đang nợ" vẫn đếm cả phần chờ tới lượt.
