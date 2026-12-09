@@ -9,14 +9,14 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Hàng chạy kiểm
 - (trống) · Sau PR #105: `npm test` 993 · 154 · 255 · 8 — 0 lỗi.
 
-## Đợt HS kêu — PG đã trả lời 09/12 (nguyên văn)
-- 4.1: "giữ luật và thêm giải thích ok, nhưng cần phải tính streak thế nào cho hợp lý, còn nếu không xử lý được việc đó, thì cho giới hạn từ mỗi ngày lên 100"
-  → Mô phỏng: phần vượt trần KHÔNG làm mất chuỗi (bộ 50 từ sai 20%: chuỗi 20/21, ngày 1 rảnh). Giữ 50. Giao session con thêm phép thử canh điều này.
-- 4.2: "thì học sinh của tôi trong các trường hợp kia là vẫn đủ 20 từ đổ lên mà?" → đúng (Hồng Anh 235, Hà Phương 193 từ) — ngưỡng không phải nguyên nhân; giữ im lặng.
-- 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
-- Hà Phương từng buổi: 22/11 bỏ ở 34/79 (34 câu trong 21:48–21:50, 3 bỏ qua); 04/12 bỏ ở 61/83 (22:36–22:47, 11 bỏ qua), 0 câu sau 0h → em tự dừng, KHÔNG phải lỗi web, KHÔNG liên quan 0h. Đợt HS kêu XONG.
-- PG 09/12: "học sinh làm thường xuyên luôn ấy chứ"
-- SOI-CA-TRUONG (16 em active): KHÔNG em nào có ngày mở bài mà web nuốt câu (chỉ 'trần hữu đạt' 1 ngày, nghi mở rồi thoát). Phát hiện: Trần Hữu Đạt có 2 TÀI KHOẢN ('trần hữu đạt' + 'Trần Hữu Đạt'). Học mà 0 chuỗi: Đỗ Thế Hưng 3/0, Trần Hữu Đạt 2/0, Phương Anh 4/1 → soi từng ngày: Đạt (dat.tran) 04/12 làm 233 câu CHỈ bài trong bộ, 08/12 ôn dở; Thế Hưng 25–26/11 chỉ bài trong bộ, 04/12 ôn xong 1 buổi 33 câu + 17 câu ngày 05/12 không có buổi (nghi buổi 04/12 vắt qua 0h — đúng lỗi (b) đã sửa PR #105). Kết luận: em làm BÀI TRONG BỘ nhiều nhưng không xong ÔN TẬP → không chuỗi (đúng luật). PG 09/12 chọn: "A" (giữ luật, thêm dòng nhỏ cạnh chuỗi: chuỗi tính khi xong Ôn tập, bài trong bộ chưa tính) → đã làm (PR #107, dòng mờ trong khối "Ôn hôm nay").
+## Đợt HS kêu — XONG (PR #105–#107). Chi tiết: docs/superpowers/specs/2026-12-09-logic-hs-keu.md
+- Phát hiện kèm: Trần Hữu Đạt có 2 tài khoản (khoá `trandat1234`) — đã nhắc PG.
+
+## Đợt RÀ SOÁT LUẬT 09/12 — lời PG nguyên văn
+"Rà soát lại thật kĩ một lần nữa xem luật, logic đã hợp lý hay chưa, có gì cần sửa có gì cần nâng cấp hay không"
+- Chia 3 khu, 3 session con CHỈ RÀ + BÁO CÁO (không sửa code), báo cáo vào docs/ra-soat/2026-12-09-*.md:
+  R1 lịch ôn (SRS, trần, xếp hàng, hạn bộ, ép bậc, cho nghỉ) · R2 chuỗi/ngày học/số liệu hai trang · R3 chấm bài/phiên/ghi dữ liệu/SQL.
+- Sau khi đủ 3 báo cáo: điều phối gộp → hỏi PG → giao sửa.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
