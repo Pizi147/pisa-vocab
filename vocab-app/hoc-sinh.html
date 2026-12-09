@@ -199,7 +199,9 @@
       </div>
       <div class="picker-head">
         <h1>Chọn chế độ Flashcard</h1>
-        <p class="muted">Tiến độ mỗi chế độ lưu riêng — thoát ra vào lại vẫn đúng chỗ cũ.</p>
+        <!-- ⚠️ Nói ngay từ cửa vào (PG báo 09/12/2026): em chỉ lật thẻ cả tuần rồi tưởng đã học,
+             trong khi thẻ không bao giờ sinh câu trả lời (§4b-2) — trang thầy ghi "chưa làm bài". -->
+        <p class="muted">Thẻ chỉ để xem, <b>chưa tính là ngày học</b> — xem xong nhớ làm <b>Bài tập</b> để lưu kết quả. Tiến độ mỗi chế độ lưu riêng, thoát ra vào lại vẫn đúng chỗ cũ.</p>
       </div>
       <div id="fc-mode-buttons"></div>
     </div>
@@ -2957,7 +2959,8 @@
         try { await xepHangGhiThe(() => saveFlashcardState(fc.session, fc.index, { ...fc.marks }, true)); }
         catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé: " + e.message, true); }
       }
-      toast("Đã hoàn thành lượt flashcard");
+      // Lời chúc "hoàn thành" trơn từng làm em tưởng đã học xong ngày (PG báo 09/12/2026).
+      toast("Đã xem xong thẻ. Thẻ chưa tính là ngày học — làm Bài tập để lưu kết quả nhé!");
       fc.backTo();
     }
     async function exitFlashcard() {

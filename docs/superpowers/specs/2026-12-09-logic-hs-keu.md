@@ -37,6 +37,10 @@ T6 04/12 dồn 27 → T7 QH1 27. Chuỗi vẫn đủ 20/21 (ngày 1 là ngày r�
 **C. Học 23:40 → 00:20 (vắt qua nửa đêm)** — TRƯỚC khi sửa: **chuỗi trang chủ = 1 suốt 21 ngày**,
 ngày nào có lượt 1 vắt qua 0h mà còn câu sai thì mất dấu ngày đó. SAU khi sửa: dấu chuỗi đủ 20/21 ngày.
 
+**E. Em yếu: bộ 50 từ, sai 50% lượt 1, sai 40% lượt 2–3, 10% bấm Bỏ qua** — 21 ngày, mọi buổi ôn
+đều đóng (vd 25/11: 6/6 buổi, 02/12: 6/6), không buổi nào kẹt "đang làm", chuỗi đủ 21/21. Vượt trần:
+24/11 dồn 15, 01/12 dồn 27 → hôm sau "Quá hạn 1 ngày" 15 / 27.
+
 **D. Học 06:30 sáng** — chuỗi đủ; trước đó kho giả của bộ thử tính sai "lượt đầu ngày" theo giờ UTC
 (chỉ kho giả, kho thật đúng) — đã sửa kho giả.
 
@@ -59,6 +63,11 @@ nào cũng ghi câu trả lời, ghi hụt thì báo lỗi và không cho sang c
 câu trả lời, đều do luật đã chốt: **thẻ ghi nhớ** (§4b-2) và **Đoán từ trên trán** (trò chơi cả lớp, chỉ đọc).
 Dòng "lẽ ra ôn 27/11 / 08/12" là ngày máy ép bậc 1 (em mở web hoặc thầy bấm "Đã xong — thôi nhắc"),
 không chứng minh em có trả lời.
+**Số liệu thật (PG dán SOI, em Đỗ Hồng Anh — chính em trong ảnh):** 19/11 → 07/12 không mở buổi nào;
+08/12 một buổi **thẻ ghi nhớ**, 0 câu. ⇒ Web không làm mất bài: em chỉ lật thẻ. Đã sửa CHỮ (luật giữ):
+màn chọn thẻ và lúc xem xong thẻ nay nói **"Thẻ chỉ để xem, chưa tính là ngày học — làm Bài tập để lưu
+kết quả"** (trước đây chúc "Đã hoàn thành lượt flashcard" trơn → em tưởng đã học xong). Phép thử canh.
+
 → Không có lỗi code nào giải thích được 0 lượt trong 3 tuần. Cần số liệu thật: PG dán
 `SOI-HOC-SINH-KEU.sql` (bản mới) với tên em đó. Xem cột: `ma_em` (hai dòng cùng tên = hai tài khoản),
 `buoi_the`/`the_lat` (em chỉ lật thẻ), `buoi_mo` > 0 mà `cau_luu` = 0 (web ghi hụt thật).

@@ -90,7 +90,13 @@ for (let b = 0; b < Math.ceil(SO_NGAY / 7); b++) {
 }
 // sai có kiểm soát: cùng (từ, ngày) thì luôn cùng kết quả — chạy lại ra y hệt
 function bam(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-const traLoi = (wid, ngay, vong) => vong > 1 ? "correct" : (bam(wid + ngay) % 100 < TI_LE_SAI ? "wrong" : "correct");
+// TI_LE_SAI_LAI: % sai ở lượt 2-3 · TI_LE_BO_QUA: % bấm "Bỏ qua" (lấy trong phần sai)
+const TI_LE_SAI_LAI = Number(process.env.TI_LE_SAI_LAI || 0), TI_LE_BO_QUA = Number(process.env.TI_LE_BO_QUA || 0);
+const traLoi = (wid, ngay, vong) => {
+  const h = bam(wid + ngay + vong) % 100;
+  if (h >= (vong > 1 ? TI_LE_SAI_LAI : TI_LE_SAI)) return "correct";
+  return h < TI_LE_BO_QUA ? "skipped" : "wrong";
+};
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function moTrang() {
@@ -230,11 +236,13 @@ async function hocBoMoi(P, ngay) {
     r.flow = DB.study_sessions.some(s => s.kind === "flow" && String(s.session_date) === r.ngay);
     r.visit = DB.study_sessions.some(s => s.kind === "visit" && String(s.session_date) === r.ngay);
     if (r.flow) r.vi = "";
+    const buoi = DB.study_sessions.filter(s => s.kind === "daily_review" && String(s.session_date) === r.ngay);
+    r.buoi = `${buoi.filter(s => s.status === "completed").length}/${buoi.length}`;
   });
   console.log(`\nKỊCH BẢN:${QUA_DEM ? " QUA ĐÊM ·" : ""} ${KB} · ${THU_TU} · ${GIO.join(":")}${BO_HOC_MOI.size ? " · bỏ học mới " + [...BO_HOC_MOI] : ""} · ${TU_MOI_BO} từ/bộ · sai ${TI_LE_SAI}% lượt 1 · từ ${NGAY_DAU}, ${SO_NGAY} ngày\n`);
   console.table(bang.map(r => ({ ngày: r.ngay.slice(5) + " " + r.thu, "QH2": r.od2, "QH1": r.od1, "hôm nay": r.homNay,
     "(nợ)": r.trongDoNo, "vượt trần": r.vuotTranHoan, "QH từ đâu": r.quaHanTuDau, "học mới": r.hocMoi,
-    "câu lưu": r.cauLuu, "từ đang học": r.tuDangHoc, "dấu": r.flow ? "flow" : r.visit ? "visit" : "✘", "chuỗi trang chủ": r.chuoiTrangChu, "chuỗi biểu đồ": r.chuoiBieuDo, "ngày học": r.ngayHoc, "vì sao không": r.vi.slice(0, 60) })));
+    "câu lưu": r.cauLuu, "buổi xong": r.buoi, "từ đang học": r.tuDangHoc, "dấu": r.flow ? "flow" : r.visit ? "visit" : "✘", "chuỗi trang chủ": r.chuoiTrangChu, "chuỗi biểu đồ": r.chuoiBieuDo, "ngày học": r.ngayHoc, "vì sao không": r.vi.slice(0, 60) })));
   bang.forEach(r => console.log(r.ngay, r.luot));
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

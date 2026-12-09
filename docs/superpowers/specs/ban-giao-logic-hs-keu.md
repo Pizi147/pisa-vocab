@@ -7,10 +7,10 @@
 - Nền: 1 lỗi sẵn (KHO-THAT §8 chưa kể SOI-HOC-SINH-KEU.sql) → đã thêm vào danh sách file chỉ đọc.
 
 ## Đang làm
-- Chạy lại mô phỏng QUA_DEM sau khi sửa; viết đề xuất cho PG; sửa chữ nhãn vượt trần.
+- Chạy đủ `npm test` (logic 992/992, SQL 154/154 đã xanh), chụp màn hình, push, báo điều phối.
 
 ## Còn lại
-- B. soi đường học không lưu lượt; C. phép thử đỏ → sửa; D. đề xuất cho PG; báo điều phối.
+- Chờ PG chọn phương án ở báo cáo `2026-12-09-logic-hs-keu.md` §4; chờ kết quả SOI-HOC-SINH-KEU.sql thật.
 
 ## Nhật ký (cập nhật 09/12)
 - Đã có `kiem-thu/mo-phong-hs-keu.js` (công cụ, không nằm trong npm test): cắt phần khai báo kho giả
@@ -31,3 +31,6 @@
    Mô phỏng trước sửa: GIO=23:40 QUA_DEM=1 → chuỗi trang chủ = 1 suốt 21 ngày.
 3. Kho giả kiem-thu.js: lượt đầu ngày so theo ngày VN (trước cắt UTC → sai trước 7h sáng).
 4. SOI-HOC-SINH-KEU.sql: tách buổi thẻ (buoi_the, the_lat), thêm ma_em/username (lộ tài khoản trùng tên).
+5. Lời 'xong' (`xongThiLamGi`) + ghi chú mục od1 nói rõ phần vượt trần 50 (luật giữ nguyên).
+6. Báo cáo + đề xuất: `docs/superpowers/specs/2026-12-09-logic-hs-keu.md`; BAT-DAU §4b-3 + mục 6a-hs-keu-09-12; CAY-CODE.
+7. Chữ thẻ ghi nhớ: 'Thẻ chỉ để xem, chưa tính là ngày học' (màn chọn thẻ + fcFinish). Mô phỏng sai 50%: không buổi nào kẹt.

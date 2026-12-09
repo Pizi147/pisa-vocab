@@ -3001,6 +3001,7 @@ Báo cáo + bảng số: `docs/superpowers/specs/2026-12-09-logic-hs-keu.md`. C�
 | Biểu đồ một em (`activitySeries`) chỉ coi ngày rảnh khi **0 câu** → ô "Đạt chuỗi" cắt chuỗi, trang chủ thì không | `ranh: ranhSet.has(d)`; gạch rảnh chỉ vẽ ngày 0 câu (`ranhKhongCau`) | "ngày rảnh có làm câu: chuỗi biểu đồ = chuỗi trang chủ" |
 | Buổi ôn **vắt qua 0h** có câu sai → lượt 2 của hôm qua không mở được → mất chuỗi hôm qua (em học 23:40–00:20: chuỗi kẹt ở 1 suốt 21 ngày) | `reviewBucketStatus` trả `daQuaNgay`; `trangThaiMucOn` ngày đã qua: mục hôm nay 1 lượt là đủ | "buổi ôn vắt qua nửa đêm có câu sai…" |
 | Lời "xong rồi" không nhắc phần vượt trần 50 → hôm sau "Quá hạn 1 ngày" làm em tưởng bỏ sót | `xongThiLamGi` thêm câu xếp hàng; `BUCKET_META.od1.note` | "ôn xong mà còn từ vượt trần 50…" |
+| Em chỉ LẬT THẺ cả 3 tuần (số liệu thật em Hồng Anh), thẻ chúc "hoàn thành" → em tưởng đã học; trang thầy "chưa làm bài" | chữ ở màn chọn thẻ + `fcFinish`: "chưa tính là ngày học" (luật §4b-2 giữ) | "thẻ ghi nhớ nói rõ 'chưa tính là ngày học'…" |
 
 ⚠️ Trần 50/mục **giữ nguyên** (luật). Đề xuất đổi luật: xem báo cáo, chờ PG chọn.
 

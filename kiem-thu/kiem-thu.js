@@ -9732,6 +9732,15 @@ HARD.unref && HARD.unref();
     if (/xếp hàng/.test(o.khong)) return "không có từ vượt trần mà vẫn nói chuyện xếp hàng";
     return true;
   });
+  check("thẻ ghi nhớ nói rõ 'chưa tính là ngày học' ở cửa vào VÀ lúc xem xong (PG báo 09/12)", () => {
+    // Số liệu thật 09/12: em chỉ lật thẻ suốt 3 tuần, 0 câu lưu — trang thầy ghi "chưa làm
+    // bài", em kêu "có học mà ghi không". Luật giữ (§4b-2), nhưng em phải được nói trước.
+    const cua = S.src.match(/<h1>Chọn chế độ Flashcard<\/h1>[\s\S]{0,600}?<\/p>/);
+    if (!cua || !/chưa tính là ngày học/.test(cua[0])) return "màn chọn thẻ không nói thẻ chưa tính là ngày học";
+    const xong = S.src.match(/async function fcFinish\(\)[\s\S]*?\n    \}/);
+    if (!xong || !/chưa tính là ngày học/.test(xong[0])) return "xem xong thẻ vẫn chúc 'hoàn thành' trơn — em tưởng đã học xong ngày";
+    return true;
+  });
   check("bộ 'ôn lại' chỉ lấy trong BỘ ĐƯỢC GIAO, không lấy bộ chung của trường", () => {
     const m = S.src.match(/function capNhatViecTiepTheo\([\s\S]*?\n    \}/);
     if (!m) return "không có capNhatViecTiepTheo";
