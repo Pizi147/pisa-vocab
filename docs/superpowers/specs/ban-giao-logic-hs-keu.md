@@ -6,8 +6,9 @@
 ## Đã xong
 - Nền: 1 lỗi sẵn (KHO-THAT §8 chưa kể SOI-HOC-SINH-KEU.sql) → đã thêm vào danh sách file chỉ đọc.
 
-## Đang làm
-- Chạy đủ `npm test` (logic 992/992, SQL 154/154 đã xanh), chụp màn hình, push, báo điều phối.
+## Trạng thái: XONG phần việc code (09/12)
+- npm test: logic 993/993 · SQL 154/154 · mobile 255/255 · sao lưu 8/8. Ảnh chụp sáng/tối đã xem.
+- Đã push, đã báo điều phối. Không PR, không tăng CACHE.
 
 ## Còn lại
 - Chờ PG chọn phương án ở báo cáo `2026-12-09-logic-hs-keu.md` §4; chờ kết quả SOI-HOC-SINH-KEU.sql thật.
