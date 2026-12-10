@@ -1758,6 +1758,8 @@
       document.getElementById("set-tien-do").innerHTML = "";
       curBundle = await loadSetBundle(student.id, setId);
       const st = soLieuBo(curBundle.words, await loadConfig());
+      // bộ 0 từ: không có gì để học → ẩn hai nút vào học (dòng giải thích nằm ở renderSetWords)
+      document.querySelector("#view-set .hai-nut-lon").classList.toggle("hidden", !curBundle.words.length);
       document.getElementById("set-han").innerHTML = s ? nhanHanHtml(s, st, todayStr()) : "";
       veTienDoBo(st);
       renderSetWords();
@@ -1839,7 +1841,7 @@
       const swBody = words.map(w => dongTuHtml(w, _swBoiCanh)).join("");
       document.getElementById("set-words").innerHTML = swBody
         ? WORD_HEAD_S + swBody
-        : `<div class="empty"><span class="e-ico">${icon("search")}</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ"}</div>`;
+        : `<div class="empty"><span class="e-ico">${icon("search")}</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ — thầy cô sẽ thêm sau."}</div>`;
     }
     let _swBoiCanh = null;
     // ============================================================

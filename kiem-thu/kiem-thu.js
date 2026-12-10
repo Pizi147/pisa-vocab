@@ -20372,6 +20372,29 @@ HARD.unref && HARD.unref();
     } finally { globalThis.QLOG = null; }
   });
 
+  // ============================================================
+  // ĐỀ XUẤT B (10/12/2026) — phía em: bộ 0 từ, câu lỗi tiếng Việt, khung chờ, tên bộ, chi tiết bộ gọn
+  // ============================================================
+  await check("ĐỀ XUẤT B1: bộ 0 từ — không mời Flashcard/Bài tập, chỉ một dòng 'thầy cô sẽ thêm sau'", async () => {
+    const goc = DB.vocab_words.slice();
+    try {
+      DB.vocab_words = goc.filter(w => w.set_id !== "set1");
+      await S.win.eval(`_qCache.clear(); xoaGoiCuaEm(student.id, "set1"); openSet("set1")`);
+      const d = S.win.document, loi = [];
+      const nut = d.querySelector("#view-set .hai-nut-lon");
+      if (nut && !nut.hidden && !nut.classList.contains("hidden"))
+        loi.push("vẫn hiện hàng nút Flashcard/Bài tập");
+      if (!/Bộ này chưa có từ — thầy cô sẽ thêm sau\./.test(d.getElementById("set-words").textContent))
+        loi.push("thiếu dòng 'Bộ này chưa có từ — thầy cô sẽ thêm sau.'");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      DB.vocab_words = goc;
+      await S.win.eval(`_qCache.clear(); xoaGoiCuaEm(student.id, "set1"); openSet("set1")`);
+      const nut = S.win.document.querySelector("#view-set .hai-nut-lon");
+      if (nut && (nut.hidden || nut.classList.contains("hidden"))) throw new Error("bộ có từ trở lại mà nút vẫn ẩn");
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
