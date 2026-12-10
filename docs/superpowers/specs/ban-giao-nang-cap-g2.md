@@ -8,11 +8,11 @@
 ## Việc
 | # | Việc | Trạng thái |
 |---|---|---|
-| 1 | L3 "hay quên" chỉ tính 30 ngày + V24 | đang làm |
-| 2 | Cờ "làm vội" trang thầy | chưa |
-| 3 | Cảnh báo trùng tên | chưa |
-| 4a | Lớp & HS im ắng trừ ngày rảnh (≤ 8 lượt) | chưa |
-| 4b | quá hạn/em · Đang nợ · nhãn bỏ quên trừ phần chờ | chưa |
+| 1 | L3 "hay quên" chỉ tính 30 ngày + V24 | XONG — `soLanQuen` (engine3) đọc cột `lan_quen_cuoi`; khoá vắng = kho chưa V24 → luật cũ. V24 + `HUONG-DAN-CHAY-V24.md`. `KHO_BAN_DOI_LUAT` cho chuông |
+| 2 | Cờ "làm vội" trang thầy | XONG — `dauLamVoi` (admin): 7 ngày ≥20 câu, trung vị <3s & đúng <50%, hoặc bỏ qua ≥30%. Ô "Nhịp làm bài" trang một em |
+| 3 | Cảnh báo trùng tên | XONG — `khoaTenHS` (admin), dòng "trùng tên với …" ở Lớp & HS |
+| 4a | Lớp & HS im ắng trừ ngày rảnh (≤ 8 lượt) | XONG — bỏ lượt `sets:min` (tên bộ nhúng vào `asg:all`), thêm `docDauNgayAdmin` → vẫn 8 |
+| 4b | quá hạn/em · Đang nợ · nhãn bỏ quên trừ phần chờ | XONG — `mocChoToiLuot`/`laChoToiLuot`/`overdueSummary(states, moc)` (engine3); Tổng quan, Lớp & HS, Tiến độ, báo cáo tuần chữ, thẻ bộ hai trang. (Bản in "Đang nợ" F2 đã trừ) |
 
 ## Lệnh kiểm
 `cd kiem-thu && npm ci && cd .. && npm test` · nhanh: `node kiem-thu/kiem-thu.js`

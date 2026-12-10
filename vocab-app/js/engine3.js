@@ -1039,15 +1039,39 @@ function overdueMeta(st) {
 }
 
 // Gom mức quá hạn của nhiều từ → dùng cho tiêu đề bộ / lớp / học sinh
-function overdueSummary(states) {
-  let due = 0, od = 0, max = 0;
+// moc (tuỳ chọn, xem mocChoToiLuot): từ quá hạn thuộc phần "chờ tới lượt" đếm vào `cho`,
+// KHÔNG vào `od` — nhãn "bỏ quên" chỉ nói từ em thật sự bỏ (G2 · R2#3).
+function overdueSummary(states, moc) {
+  let due = 0, od = 0, max = 0, cho = 0;
   states.forEach(st => {
     const d = overdueDays(st);
     if (d === null) return;
-    if (d === 0) due++; else { od++; if (d > max) max = d; }
+    if (d === 0) due++;
+    else if (laChoToiLuot(st, moc)) cho++;
+    else { od++; if (d > max) max = d; }
   });
-  return { due, od, max };
+  return { due, od, max, cho };
 }
+// ============================================================
+// "CHỜ TỚI LƯỢT" ≠ "BỎ QUÊN" — MỘT MỐC CHUNG CHO MỌI Ô/NHÃN  (R2#3 · F2 · G2 10/12/2026)
+// ============================================================
+// Em giữ chuỗi (dấu flow / ngày rảnh) mọi ngày kể từ hạn của một từ mà từ vẫn còn đến
+// hạn → em đã làm HẾT phần được giao, từ đó là phần vượt trần 50 (bk.hoanLai bên trang
+// em). Không tính lại luật trần — chỉ đọc dấu ngày, nguồn chung với chuỗi.
+//   giu(ngay)  → em giữ chuỗi ngày đó chưa (trang thầy: flow/visit · trang em: ngayChuoi)
+//   homNay     → hôm nay đã giữ → mọi từ còn đến hạn đều đang chờ tới lượt
+//   n          → số ngày giữ liền tới hôm qua; từ quá hạn d ≤ n ngày là phần chờ
+// Từ nợ (auto_qua_han, bộ trễ hạn) KHÔNG BAO GIỜ là "chờ tới lượt".
+function mocChoToiLuot(giu) {
+  const homNay = !!giu(todayStr());
+  let n = 0;
+  while (n < NGAY_NGHI_TRA && giu(addDaysStr(-(n + 1)))) n++;
+  return { homNay, n };
+}
+const laOdCho = (d, moc) => !!moc && d > 0 && (moc.homNay || d <= moc.n);
+function laChoToiLuot(st, moc) { return !!st && !st.auto_qua_han && laOdCho(overdueDays(st), moc); }
+// Dấu ngày bên trang thầy (docDauNgayAdmin) → hàm giu cho mocChoToiLuot.
+const giuTheoDau = (flow, nghi) => d => !!(flow?.has(d) || nghi?.has(d));
 // ============================================================
 // TÓM TẮT 1 BỘ TỪ — gom mọi cảnh báo thành ĐÚNG MỘT nhãn
 // (cái nghiêm trọng nhất) + một dòng số liệu nhỏ. Chi tiết đầy đủ

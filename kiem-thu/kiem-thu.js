@@ -20085,6 +20085,61 @@ HARD.unref && HARD.unref();
     } finally { don(); DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
   });
 
+  await check("G2 · F2 còn lại: phần 'chờ tới lượt' KHÔNG vào 'quá hạn/em' (Tổng quan, Lớp & HS, Tiến độ), báo cáo tuần, nhãn 'bỏ quên' thẻ bộ hai trang", async () => {
+    // Sáng nay: hôm qua em làm hết 50 từ (có dấu flow), 12 từ mạnh nhất vượt trần → quá hạn 1 ngày.
+    // Đó là phần chờ tới lượt, không phải em bỏ quên. Đối chứng: bỏ dấu flow → 12 từ thành bỏ quên thật.
+    const id = "sG2c", nS = DB.students.length, tu = i => id + "w" + i;
+    const srs = [];
+    for (let i = 1; i <= 62; i++) srs.push(i <= 50
+      ? { word_id: tu(i), stage: 3, correct_days: 3, lapses: 0, is_retired: false, self_retired: false,
+          next_review_date: dsRV(2), last_result_date: dsRV(-1) }
+      : { word_id: tu(i), stage: 4, correct_days: 5, lapses: 0, is_retired: false, self_retired: false,
+          next_review_date: dsRV(-1), last_result_date: dsRV(-9) });
+    DB.students.push({ id, display_name: "Em chờ G2", username: id, class_id: null, is_active: true });
+    const don = dungEmF(id, 62, null, srs);
+    const svCu = JSON.parse(F.win.eval("JSON.stringify([student.id, student.class_id ?? null])"));
+    F.win.eval(`student.id = "${id}"; student.class_id = null;`);
+    const xem = async () => {
+      F.win.eval("bustQueryCache(); curBuckets = null;"); FA.win.eval("bustQueryCache()");
+      await FA.win.eval("_loadOverviewThat()");
+      const tq = FA.win.eval("ovCache.tom.od");
+      await FA.win.eval("loadClasses()");
+      const lop = FA.win.document.querySelector('#cls-cards [data-class-wrap="__none"] .lop-dau')?.textContent.replace(/\s+/g, " ") || "";
+      await FA.win.eval("loadProgressData()");
+      const td = FA.win.document.querySelector("#pg-alltiles")?.textContent.replace(/\s+/g, " ") || "";
+      await FA.win.eval("weeklyReport()");
+      const bc = FA.win.document.getElementById("wr-text")?.value || "";
+      FA.win.eval("closeModal && closeModal()");
+      await FA.win.eval(`openStudentProgress("${id}")`);
+      const the = FA.win.document.getElementById("dt-body")?.textContent || "";
+      await F.win.eval("_showMyProgressThat()");
+      const em = F.win.document.getElementById("pg-body")?.textContent || "";
+      return { tq, lop, td, bc, the, em };
+    };
+    try {
+      const cuoiLop = h => (h.match(/Chưa xếp lớp[^\n]*\n[\s\S]*?(?=━━|$)/) || [""])[0];
+      DB.study_sessions.push({ id: id + "flow", student_id: id, kind: "flow", status: "in_progress", session_date: dsRV(-1) });
+      const co = await xem();
+      DB.study_sessions = DB.study_sessions.filter(x => x.id !== id + "flow");
+      const khong = await xem();
+      const loi = [];
+      if (khong.tq - co.tq !== 12) loi.push(`Tổng quan 'Từ quá hạn': có flow ${co.tq}, không flow ${khong.tq} (phải chênh 12)`);
+      if (!/quá hạn\/em/.test(khong.lop)) loi.push("dựng sai cảnh: Lớp & HS không flow mà không có 'quá hạn/em'");
+      else if (/quá hạn\/em/.test(co.lop)) loi.push(`Lớp & HS vẫn ghi quá hạn/em khi em chỉ chờ tới lượt: "${co.lop.slice(0, 120)}"`);
+      if (co.td === khong.td) loi.push("Tiến độ ô 'Từ đã quá hạn' không đổi khi bỏ dấu flow — vẫn đếm phần chờ");
+      const soBq = h => +((cuoiLop(h).match(/Từ bị bỏ quên \(quá hạn ôn\): (\d+)/) || [0, 0])[1]);
+      if (soBq(khong.bc) - soBq(co.bc) !== 12) loi.push(`báo cáo tuần 'Từ bị bỏ quên': có flow ${soBq(co.bc)}, không flow ${soBq(khong.bc)} (phải chênh 12)`);
+      if (/Bỏ quên 12/.test(co.the)) loi.push("thẻ bộ trang thầy vẫn 'Bỏ quên 12 từ'");
+      if (!/Bỏ quên 12/.test(khong.the)) loi.push("dựng sai cảnh: thẻ bộ trang thầy không flow thiếu 'Bỏ quên 12'");
+      if (/12 bỏ quên/.test(co.em)) loi.push("thẻ bộ trang em vẫn '12 bỏ quên'");
+      if (!/12 bỏ quên/.test(khong.em)) loi.push("dựng sai cảnh: thẻ bộ trang em không flow thiếu '12 bỏ quên'");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      F.win.eval(`student.id = ${JSON.stringify(svCu[0])}; student.class_id = ${JSON.stringify(svCu[1])}; curBuckets = null; bustQueryCache();`);
+      DB.students.length = nS; don(); FA.win.eval("bustQueryCache()");
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

@@ -1160,7 +1160,7 @@
         // ai nhìn. Chỗ thật sự hiển thị là bảng Lớp & Học sinh và tab Tiến độ.
         if (denHanRoi(s)) p.due++;
         // od = ĐÃ QUÁ hạn (quaHanRoi) — cùng hàm với cột "quá hạn" ở Lớp & Học sinh.
-        if (quaHanRoi(s)) p.od++;
+        if (quaHanRoi(s)) { p.od++; if (!s.auto_qua_han) (p.odDs = p.odDs || []).push(overdueDays(s)); }
       });
       // atts nay là bản ĐÃ GOM THEO NGÀY: mỗi dòng là (một em, một ngày).
       // ⚠️ p.last từ nay là một NGÀY "YYYY-MM-DD", không còn là thời điểm đầy đủ.
@@ -1207,7 +1207,12 @@
       // CÙNG cách đếm với Tiến độ + báo cáo tuần: trừ ngày rảnh (soNgayImAng, R2#10).
       const quiet = active.filter(s => laImAng(soNgayImAng(per[s.id]?.last, dauNgay?.visit?.[s.id]))).length;
 
-      const odTotal = active.reduce((a, s) => a + (per[s.id]?.od || 0), 0);
+      // Trừ phần "chờ tới lượt" (vượt trần 50, em đã giữ chuỗi) — cùng mốc với Tiến độ (G2).
+      const odThat = id => {
+        const moc = mocChoToiLuot(giuTheoDau(dauNgay?.flow?.[id], dauNgay?.visit?.[id]));
+        return (per[id]?.od || 0) - (per[id]?.odDs || []).filter(d => laOdCho(d, moc)).length;
+      };
+      const odTotal = active.reduce((a, s) => a + odThat(s.id), 0);
       // --- thẻ lớp: số của từng lớp, cùng nguồn per[] ở trên ---
       const lop = classes0.map(c => {
         const mem = active.filter(s => s.class_id === c.id);
@@ -1216,7 +1221,7 @@
         return { id: c.id, name: c.name, si: mem.length,
           hoc: mem.filter(s => daHoc.has(s.id)).length,
           pct: t7 ? Math.round(c7 / t7 * 100) : null,
-          od: mem.reduce((a, s) => a + (per[s.id]?.od || 0), 0) };
+          od: mem.reduce((a, s) => a + odThat(s.id), 0) };
       });
       ovCache = { students: students0, classes: classes0, per, cfg,
         tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
@@ -2857,7 +2862,7 @@
         if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) g.mastered++;
         if (denHanRoi(s)) g.due++;
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
-        if (quaHanRoi(s)) g.od++;
+        if (quaHanRoi(s)) { g.od++; if (!s.auto_qua_han) (g.odDs = g.odDs || []).push(overdueDays(s)); }
       });
       // atts đã gom theo (em, ngày) — xem docLuotTheoNgay. g.last là NGÀY, không
       // phải thời điểm; mọi chỗ đọc nó đều đi qua daysSince/localDateStr nên vẫn đúng.
@@ -2866,6 +2871,11 @@
         g.t30 += r.tong; g.daysActive.add(r.ngay);
         if (r.ngay >= week) { g.t7 += r.tong; g.c7 += r.dung; }
         if (!g.last || r.ngay > g.last) g.last = r.ngay;
+      });
+      // "quá hạn/em" trừ phần chờ tới lượt — cùng mốc với Tổng quan / Tiến độ (G2).
+      Object.entries(stat).forEach(([id, g]) => {
+        const moc = mocChoToiLuot(giuTheoDau(dauNgay?.flow?.[id], dauNgay?.visit?.[id]));
+        g.od -= (g.odDs || []).filter(d => laOdCho(d, moc)).length;
       });
       // "im ắng N ngày" — nói rõ con số; TRỪ ngày rảnh như mọi màn khác (soNgayImAng).
       // null = chưa học lần nào trong 30 ngày.
@@ -6676,15 +6686,13 @@
     // trang em). Không tính lại luật trần ở đây — chỉ đọc dấu ngày, nguồn chung với chuỗi.
     // homNay: hôm nay đã giữ chuỗi → mọi từ còn đến hạn đều đang chờ tới lượt.
     // odCho: số từ quá hạn nằm trong phần chờ (quá hạn d ngày, em giữ chuỗi d ngày liền tới hôm qua).
+    // Mốc chung ở engine3 (mocChoToiLuot) — Tổng quan, báo cáo tuần, nhãn thẻ bộ dùng cùng.
     function choToiLuot(id) {
-      const p = pgOf(id), flow = pgStat._flow?.[id], nghi = pgStat._nghi?.[id];
-      const giu = d => !!(flow?.has(d) || nghi?.has(d));
-      const homNay = giu(todayStr());
-      let n = 0;
-      while (n < NGAY_NGHI_TRA && giu(addDaysStr(-(n + 1)))) n++;
-      const odCho = (p.odDs || []).filter(d => homNay || d <= n).length;
-      return { homNay, odCho };
+      const moc = mocChoToiLuot(giuTheoDau(pgStat._flow?.[id], pgStat._nghi?.[id]));
+      return { homNay: moc.homNay, odCho: (pgOf(id).odDs || []).filter(d => laOdCho(d, moc)).length, moc };
     }
+    // Số từ em THẬT SỰ bỏ quên (quá hạn trừ phần chờ tới lượt).
+    const odThatCua = id => pgOf(id).od - choToiLuot(id).odCho;
     // Số ngày im ắng (đã trừ ngày rảnh) của một em trên trang Tiến độ — xem soNgayImAng.
     const imAngCua = id => soNgayImAng(pgOf(id).last, pgStat._nghi?.[id]);
     function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
@@ -6722,7 +6730,7 @@
       const tbHT = x => Math.round(x / nHS);
       const tongHoc = sum(p => p.daVao), tongThuoc = sum(p => p.mastered);
       const pctThuoc = tongHoc ? Math.round(tongThuoc / tongHoc * 100) : 0;
-      const dueTot = sum(p => p.due), odTotHT = sum(p => p.od);
+      const dueTot = sum(p => p.due), odTotHT = active.reduce((a, s) => a + odThatCua(s.id), 0);
       document.getElementById("pg-alltiles").innerHTML =
         tile(active.length, "Học sinh", `${pgClasses.length} lớp`) +
         tile(tbHT(dueTot), "Từ đến hạn ôn",
@@ -6894,7 +6902,7 @@
         if (!mem.length) return;
         const t7 = mem.reduce((a, s) => a + pgOf(s.id).t7, 0);
         const c7 = mem.reduce((a, s) => a + pgOf(s.id).c7, 0);
-        const od = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
+        const od = mem.reduce((a, s) => a + odThatCua(s.id), 0);
         const quiet = mem.filter(s => laImAng(imAngEm(s)));
         const weak = mem.filter(s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; });
         lines.push(`━━ ${c.name} (${mem.length} em) ━━`);
@@ -7735,7 +7743,7 @@
           .sort((a, b) => a.pct - b.pct || b.od - a.od).slice(0, IN_TOI_DA_TU_YEU);
         return { s, soNgay, tu: ser.days[0], den: ser.days[ser.days.length - 1], ngayHoc: ser.days.filter((_, i) => coHoc(i)).length,
           cau, pct: cau ? Math.round(dung / cau * 100) : 0, chuoi, bietChuoi: Array.isArray(ser.flow),
-          thuoc: p.mastered, dangHoc: Math.max(0, p.daVao - p.mastered), quaHan: p.od - choToiLuot(s.id).odCho, yeu };
+          thuoc: p.mastered, dangHoc: Math.max(0, p.daVao - p.mastered), quaHan: odThatCua(s.id), yeu };
       }, 4);
       const ids = [...new Set(ra.flatMap(d => d.yeu.map(y => y.wid)))];
       const ten = {};
@@ -7995,8 +8003,8 @@
       rows.forEach(r => (bySet[r.set_id] = bySet[r.set_id] || []).push(r));
       const setInfos = Object.entries(bySet).map(([sid, rs]) => {
         const meta = setMeta[sid] || {};
-        const ov = overdueSummary(rs.map(r => r._srs));
-        const due = ov.due + ov.od;
+        const ov = overdueSummary(rs.map(r => r._srs), choToiLuot(cur.student.id).moc);
+        const due = ov.due + ov.od + ov.cho;
         // ⚠️ BA NHÓM PHẢI RỜI NHAU VÀ CỘNG LẠI BẰNG TỔNG.
         //
         // Trước v92: "đang học" = bậc 1-4, "đã thuộc" = mức nhớ ≥75%, còn "chưa học"
