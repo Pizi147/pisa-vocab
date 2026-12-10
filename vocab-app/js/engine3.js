@@ -596,6 +596,9 @@ function soNgayImAng(last, nghi) {
 // Ngưỡng "im ắng" của thầy/cô: chưa làm bài lần nào, hoặc ≥ 3 ngày phải học mà không làm.
 const laImAng = d => d === null || d >= 3;
 
+// Câu tính cho mốc 10 câu = câu TRẢ LỜI THẬT (đúng/sai), không tính Bỏ qua (G1, 10/12/2026 · R3#4).
+// Nhận dòng gom theo ngày { tong, bo_qua }. Kho chưa trả cột bo_qua thì coi là 0 (luật cũ).
+const cauTinhNgayHoc = r => Math.max(0, (r?.tong || 0) - (r?.bo_qua || 0));
 function laNgayCoHoc(soCau, datChuoi, ngayRanhDuTu) {
   return datChuoi === true || ngayRanhDuTu === true || (soCau || 0) >= MOC_CAU_CO_HOC;
 }
@@ -681,6 +684,34 @@ async function ngayHocDauTien(studentId) {
 // ============================================================
 // SRS: cập nhật bậc từ "kết quả đầu ngày"
 // ============================================================
+// ============================================================
+// RẢI NGÀY HẸN ±1 NGÀY  (G1, 10/12/2026 · R1#4)
+// ============================================================
+// Khoảng 1-3-7-14 làm mọi bộ học thứ Hai dồn ôn vào thứ Sáu. Từ bậc 3 trở lên lệch
+// -1/0/+1 ngày theo MÃ TỪ: cố định, tải lại vẫn y hệt, không ngẫu nhiên.
+// KHÔNG rải: bậc 1–2 (khoảng ngắn, lệch 1 ngày là lệch nhiều), từ nợ (máy đẩy) và từ
+// đang tụt tạm (recover_stage) — những từ đó phải gặp đúng hẹn.
+function lechNgayHen(st) {
+  if (!st?.word_id || (st.stage || 0) < 3 || st.auto_qua_han || st.recover_stage) return 0;
+  let h = 0;
+  for (const c of String(st.word_id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % 3 - 1;
+}
+// ============================================================
+// "HAY QUÊN" CHỈ TÍNH 30 NGÀY GẦN NHẤT  (L3 · PG "Nâng cấp hết đi" 10/12/2026)
+// ============================================================
+// Trước đây `lapses` chỉ tăng: sai 2 lần năm ngoái là mãi ôn dày hơn (×0.7, 2 câu/từ)
+// → em yếu tuần 9–10 có 59% số từ "hay quên", khối lượng gấp 3–4 (rà soát R1#2).
+// Nay: cột `lan_quen_cuoi` (V24) = ngày quên gần nhất; quá `lapse_window_days` (30)
+// thì coi như 0 lần, lần quên kế tiếp đếm lại từ 1.
+// ⚠️ Kho CHƯA chạy V24: dòng srs (đọc `*`) không có khoá này → giữ luật cũ, không lỗi.
+const COT_QUEN = "lan_quen_cuoi";
+function soLanQuen(st, cfg = V3_DEFAULTS) {
+  const n = (st && st.lapses) || 0;
+  if (!n || !(COT_QUEN in st)) return n;
+  const han = cfg.memory_formula?.lapse_window_days ?? 30;
+  return st[COT_QUEN] && String(st[COT_QUEN]).slice(0, 10) >= addDaysStr(-han) ? n : 0;
+}
 function nextIntervalDays(cfg, stage, lapses) {
   const iv = cfg.srs_intervals[Math.max(0, Math.min(stage, 5) - 1)] || 1;
   return lapses >= cfg.lapse_threshold ? Math.max(1, Math.round(iv * cfg.lapse_interval_factor)) : iv;
@@ -736,10 +767,16 @@ function applyFirstOfDay(cfg, st, isCorrect) {
     // bậc: em luyện bộ cũ mỗi tuần thì từ bậc 4 kẹt bậc 4 mãi, bậc 5 không bao giờ tới
     // kiểm tra cuối. Từ đang tụt tạm (recover) hay chưa có ngày hẹn thì vẫn đặt như cũ.
     const chuaToiHan = !tungTut && (st.stage || 0) >= 1 && st.next_review_date && today < st.next_review_date;
-    if (!chuaToiHan) s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, s.lapses));
+    if (!chuaToiHan) s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, soLanQuen(s, cfg)) + lechNgayHen(s));
+  } else if (!tungTut && (st.stage || 0) >= 1 && st.next_review_date && today < st.next_review_date) {
+    // ⚠️ SAI MÀ CHƯA TỚI HẠN (luyện sớm trong bài tập) → KHÔNG ĐỔI LỊCH ÔN (G1, 10/12/2026 · R1#1).
+    // Đối xứng với nhánh đúng ở trên: không tụt bậc, không cộng lapses ("hay quên"), giữ ngày hẹn.
+    // Câu trả lời vẫn lưu, % đúng vẫn tính. Tới hạn thì lịch ôn tự hỏi lại.
+    // Từ đã tới hạn / quá hạn / đang tụt tạm thì vẫn luật cũ (nhánh dưới).
   } else {
     if (s.stage >= 2) {
-      s.lapses = (s.lapses || 0) + 1;
+      s.lapses = soLanQuen(st, cfg) + 1;          // lần quên cũ quá 30 ngày: đếm lại từ 1
+      if (COT_QUEN in st) s[COT_QUEN] = today;
       // chỉ đặt mốc ở lần tụt ĐẦU của đợt — xem chú thích ở trên
       if (!s.recover_stage) s.recover_stage = s.stage;
       s.stage = Math.max(1, s.stage - 1);
@@ -1023,15 +1060,39 @@ function overdueMeta(st) {
 }
 
 // Gom mức quá hạn của nhiều từ → dùng cho tiêu đề bộ / lớp / học sinh
-function overdueSummary(states) {
-  let due = 0, od = 0, max = 0;
+// moc (tuỳ chọn, xem mocChoToiLuot): từ quá hạn thuộc phần "chờ tới lượt" đếm vào `cho`,
+// KHÔNG vào `od` — nhãn "bỏ quên" chỉ nói từ em thật sự bỏ (G2 · R2#3).
+function overdueSummary(states, moc) {
+  let due = 0, od = 0, max = 0, cho = 0;
   states.forEach(st => {
     const d = overdueDays(st);
     if (d === null) return;
-    if (d === 0) due++; else { od++; if (d > max) max = d; }
+    if (d === 0) due++;
+    else if (laChoToiLuot(st, moc)) cho++;
+    else { od++; if (d > max) max = d; }
   });
-  return { due, od, max };
+  return { due, od, max, cho };
 }
+// ============================================================
+// "CHỜ TỚI LƯỢT" ≠ "BỎ QUÊN" — MỘT MỐC CHUNG CHO MỌI Ô/NHÃN  (R2#3 · F2 · G2 10/12/2026)
+// ============================================================
+// Em giữ chuỗi (dấu flow / ngày rảnh) mọi ngày kể từ hạn của một từ mà từ vẫn còn đến
+// hạn → em đã làm HẾT phần được giao, từ đó là phần vượt trần 50 (bk.hoanLai bên trang
+// em). Không tính lại luật trần — chỉ đọc dấu ngày, nguồn chung với chuỗi.
+//   giu(ngay)  → em giữ chuỗi ngày đó chưa (trang thầy: flow/visit · trang em: ngayChuoi)
+//   homNay     → hôm nay đã giữ → mọi từ còn đến hạn đều đang chờ tới lượt
+//   n          → số ngày giữ liền tới hôm qua; từ quá hạn d ≤ n ngày là phần chờ
+// Từ nợ (auto_qua_han, bộ trễ hạn) KHÔNG BAO GIỜ là "chờ tới lượt".
+function mocChoToiLuot(giu) {
+  const homNay = !!giu(todayStr());
+  let n = 0;
+  while (n < NGAY_NGHI_TRA && giu(addDaysStr(-(n + 1)))) n++;
+  return { homNay, n };
+}
+const laOdCho = (d, moc) => !!moc && d > 0 && (moc.homNay || d <= moc.n);
+function laChoToiLuot(st, moc) { return !!st && !st.auto_qua_han && laOdCho(overdueDays(st), moc); }
+// Dấu ngày bên trang thầy (docDauNgayAdmin) → hàm giu cho mocChoToiLuot.
+const giuTheoDau = (flow, nghi) => d => !!(flow?.has(d) || nghi?.has(d));
 // ============================================================
 // TÓM TẮT 1 BỘ TỪ — gom mọi cảnh báo thành ĐÚNG MỘT nhãn
 // (cái nghiêm trọng nhất) + một dòng số liệu nhỏ. Chi tiết đầy đủ
@@ -2107,6 +2168,8 @@ function dungSrsMoi(upd) {
   //
   // Và KHÔNG gửi `null` khi chưa có dấu: null sẽ XOÁ dấu đã ghi của lần trước.
   if (_coCotHoanTat !== false && upd[COT_HOAN_TAT]) ra[COT_HOAN_TAT] = upd[COT_HOAN_TAT];
+  // Chỉ có khoá khi kho đã có cột (V24) — xem soLanQuen.
+  if (COT_QUEN in upd) ra[COT_QUEN] = upd[COT_QUEN] ?? null;
   return ra;
 }
 
@@ -2739,9 +2802,10 @@ async function docLuotTheoNgay(khoaDem, tuNgay) {
     const ngay = localDateStr(new Date(a.answered_at));
     const k = a.student_id + "|" + ngay;
     let o = m.get(k);
-    if (!o) m.set(k, o = { student_id: a.student_id, ngay, tong: 0, dung: 0 });
+    if (!o) m.set(k, o = { student_id: a.student_id, ngay, tong: 0, dung: 0, bo_qua: 0 });
     o.tong++;
     if (a.result === "correct") o.dung++;
+    if (a.result === "skipped") o.bo_qua++;
   });
   return [...m.values()];
 }
@@ -2889,7 +2953,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 23;
+const KHO_CAN_BAN = 24;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2902,6 +2966,7 @@ const KHO_FILE_BAN = {
   21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
   22: "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql",
   23: "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql",
+  24: "V24-MIGRATION-HAY-QUEN-30-NGAY.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -2914,6 +2979,8 @@ const KHO_FILE_BAN = {
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
 const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23]);
+// Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn).
+const KHO_BAN_DOI_LUAT = new Set([24]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -2938,7 +3005,9 @@ function khoThieuFile(banKho) {
     if (KHO_FILE_BAN[v]) { thieu.push(KHO_FILE_BAN[v]); soBan.push(v); }
   return { dangO, can: KHO_CAN_BAN, thieu,
            // Mọi file còn thiếu đều thuộc loại "chỉ làm web nhanh lên"?
-           chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)) };
+           chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)),
+           chiLuat: soBan.some(v => KHO_BAN_DOI_LUAT.has(v))
+             && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v) || KHO_BAN_DOI_LUAT.has(v)) };
 }
 
 // ============================================================
@@ -3954,7 +4023,7 @@ function mocTaiDungCau(cfg) {
 // Nút ⭐ đã bỏ hẳn (PG chốt 08/2026): số câu giờ chỉ do KẾT QUẢ LÀM BÀI quyết định,
 // không do em tự chọn nữa. Em bấm sao vào 30 từ là mỗi buổi phình lên gấp đôi.
 function needsExtraDrill(w, cfg) {
-  if ((w._srs?.lapses || 0) >= (cfg.lapse_threshold ?? 2)) return true;
+  if (soLanQuen(w._srs, cfg) >= (cfg.lapse_threshold ?? 2)) return true;
   const fod = w._fodResults || [];
   if (fod.length >= 3) {
     const recent = fod.slice(0, 6);
@@ -4419,7 +4488,7 @@ const TOI_THIEU_NHIEU = 24;
 // ⚠️ TUỔI CHỜ CŨNG TÍNH (rà soát 25/11, N2): cứ quá hạn thêm 7 ngày là "yếu" thêm một
 // nấc. Không có vế này thì em nợ nhiều có từ bậc 4 chờ mãi không tới lượt — mỗi ngày
 // lại có ≥ 50 từ bậc 1-2 chen trước. Nay từ bậc 4 chờ lâu nhất khoảng 3-4 tuần.
-const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0)
+const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, soLanQuen(w._srs))
                       - Math.floor((w._ov ?? 0) / 7);
 
 // Thứ tự: đã cố định trong phiên hôm nay → YẾU NHẤT (có tính tuổi chờ) → quá hạn lâu hơn.
@@ -4540,7 +4609,7 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
   const data = await fetchAllStrict(() => sb.from("study_sessions").select("*")
     .eq("student_id", studentId).eq("kind", "daily_review").eq("session_date", ngay)
     .order("created_at", { ascending: false }).order("id"));
-  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {}, daTraLoi = {};
+  const inProg = {}, done = {}, byMode = {}, doneIds = {}, thieu = {}, daTraLoi = {}, luotBoQua = {};
   (data || []).forEach(s => {
     // Từ không dựng nổi câu nào trong các lượt hôm nay — mục còn những từ này thì
     // chưa được tính là xong (xem xongBatBuoc).
@@ -4587,13 +4656,20 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
     const modeOf = {}; modeCoLuotXong.forEach(m => (doneIds[m] || []).forEach(id => modeOf[id] = m));
     const chotDuoc = new Set(modeChotDuoc);
     const last = {};   // "<mode>|<word_id>" -> kết quả mới nhất
+    const demLuot = {};  // session_id -> [số câu, số Bỏ qua]
     (atts || []).forEach(a => {
       const m = modeOf[a.session_id]; if (!m) return;
+      const dl = demLuot[a.session_id] = demLuot[a.session_id] || [0, 0];
+      dl[0]++; if (a.result === "skipped") dl[1]++;
       // Từ nào em ĐÃ THẬT SỰ trả lời trong một lượt hoàn tất. Dùng để biết từ nào
       // CHƯA HỀ được hỏi (thường là từ lúc đó chưa có nội dung, hoặc bị rơi khỏi
       // danh sách câu vì không dựng nổi item).
       (daTraLoi[m] = daTraLoi[m] || new Set()).add(a.word_id);
       if (chotDuoc.has(m)) last[m + "|" + a.word_id] = a.result;
+    });
+    // Lượt hoàn tất mà ≥ TI_LE_BO_QUA_LUOT câu là Bỏ qua → không tính cho chuỗi (trangThaiMucOn).
+    Object.entries(demLuot).forEach(([sid, [n, bq]]) => {
+      if (bq >= n * TI_LE_BO_QUA_LUOT) luotBoQua[modeOf[sid]] = (luotBoQua[modeOf[sid]] || 0) + 1;
     });
     Object.entries(last).forEach(([k, r]) => {
       if (r === "correct") return;
@@ -4604,9 +4680,11 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
   // daQuaNgay: đang hỏi về một NGÀY ĐÃ QUA (buổi ôn vắt qua nửa đêm — V8). Lượt 2-3
   // của ngày đó không còn mở được nữa, nên trangThaiMucOn nới "đủ lượt" — xem ở đó.
-  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, daQuaNgay: ngay < todayStr() };
+  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, daQuaNgay: ngay < todayStr() };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
+// Một lượt có từ 80% câu Bỏ qua trở lên = "bấm Bỏ qua cả lượt" — không tính cho chuỗi (G1 · R2#5, R3#3).
+const TI_LE_BO_QUA_LUOT = 0.8;
 
 // Nhãn 3 mục ôn tập. Để ở đây (không để trong hoc-sinh.html) vì trang quản trị
 // cũng dựng lại đúng màn hình học sinh — hai bản chữ riêng thì sớm muộn cũng lệch.
@@ -5176,9 +5254,16 @@ function trangThaiMucOn(k, bk, status) {
   // là luật V8 ("ghi dấu cho ngày của buổi") không bao giờ thành, em thức khuya
   // học đủ mà chuỗi đứng ở 1 (mô phỏng 21 ngày: mo-phong-hs-keu.js QUA_DEM=1).
   // Từ sai KHÔNG mất: đã hẹn ôn lại ngày mai theo lịch. Hôm nay thì vẫn giữ luật cũ.
-  ra.duLuot = (k !== "today" || (status && status.daQuaNgay))
+  const duLuotCu = (k !== "today" || (status && status.daQuaNgay))
     ? soLuotXong >= 1
     : (!dangDo && (soLuotXong >= REVIEW_MAX_ROUNDS || (soLuotXong >= 1 && !conSai.size)));
+  // ⚠️ BẤM BỎ QUA CẢ LƯỢT KHÔNG GIỮ CHUỖI (G1, 10/12/2026 · R2#5, R3#3): phải có ít nhất một
+  // lượt hoàn tất mà dưới 80% câu là Bỏ qua. Em vẫn được bỏ qua từng câu khó.
+  // Mục chưa đủ thì em mở được lượt tiếp (từ Bỏ qua = từ sai). Hết 3 lượt thì vẫn cho "xong"
+  // để em không kẹt ở mục đó — chỉ là hôm nay không có chuỗi.
+  ra.soLuotThat = soLuotXong - ((status && status.luotBoQua && status.luotBoQua[k]) || 0);
+  ra.duLuot = duLuotCu && ra.soLuotThat >= 1;
+  const qua = ra.duLuot || (duLuotCu && soLuotXong >= REVIEW_MAX_ROUNDS);
 
   // ---- XONG HẲN ----
   // Đủ lượt CHƯA ĐỦ: mọi từ bắt buộc phải thật sự được hỏi.
@@ -5189,7 +5274,7 @@ function trangThaiMucOn(k, bk, status) {
   // chặn cứng, không học tiếp được. Thà lùi về luật cũ còn hơn nhốt em.
   // reviewBucketStatus LUÔN trả về daTraLoi (có phép thử canh riêng).
   const bietDaHoiGi = !!(status && status.daTraLoi);
-  ra.xong = ra.duLuot && (!bietDaHoiGi || !ra.chuaHoi.length);
+  ra.xong = qua && (!bietDaHoiGi || !ra.chuaHoi.length);
   return ra;
 }
 
@@ -5356,6 +5441,32 @@ function xongFlowBatBuoc(bk, status) {
   return coViec.every(k => duChoChuoi(k, bk, status));
 }
 
+// ============================================================
+// "HÔM NAY CÒN THIẾU GÌ ĐỂ GIỮ CHUỖI"  (G1, 10/12/2026 · R2#7)
+// ============================================================
+// Một câu ngắn cho khối Hôm nay. daCo = hôm nay đã nằm trong chuỗi (getStudentActivity
+// .ngayChuoi có hôm nay). Luật lấy từ xongFlowBatBuoc / trangThaiMucOn, không tự suy.
+function loiGiuChuoi(bk, status, daCo) {
+  if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
+  // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
+  const gd = {};
+  ["od2", "od1", "today"].forEach(k => {
+    const w = (bk && bk[k]) || [];
+    gd[k] = w.length ? w : ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k] ? [1] : []);
+  });
+  bk = { ...bk, ...gd };
+  const xong = xongFlowBatBuoc(bk, status);
+  if (xong === null) return "Hôm nay không có bài ôn — chuỗi vẫn giữ nguyên.";
+  if (xong) return "Em đã xong phần ôn hôm nay.";
+  const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
+  const tu = coViec.reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
+  const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
+  const them = boQua ? " Lượt bấm Bỏ qua gần hết không được tính." : "";
+  if (tu > 0) return `Ôn xong ${tu} từ này là giữ được chuỗi hôm nay.` + them;
+  return boQua ? "Hôm nay chưa giữ được chuỗi: lượt ôn toàn bấm Bỏ qua không được tính."
+               : "Làm xong phần ôn hôm nay để giữ chuỗi." + them;
+}
+
 // ĐỘ CHÍNH XÁC BUỔI ÔN HÔM NAY — chỉ để dành cho game, KHÔNG hiện ra ở đâu.
 //
 // ⚠️ Khác hẳn con số "% đúng" đang hiện: chỗ này đếm MỌI câu được chấm trong các
@@ -5466,7 +5577,8 @@ async function _getStudentActivityThat(studentId, nDays) {
     if (a.exercise_kind === "game") return;
     const d = localDateStr(new Date(a.answered_at));
     days.add(d);
-    byDay[d] = (byDay[d] || 0) + 1;
+    // byDay chỉ dùng cho mốc 10 câu (laNgayCoHoc) → không đếm Bỏ qua (R3#4)
+    if (a.result !== "skipped") byDay[d] = (byDay[d] || 0) + 1;
     if (d === today) { todayCount++; if (a.word_id) todayWords.add(a.word_id); }
     if (a.answered_at >= week) { t7++; if (a.result === "correct") c7++; }
   });
@@ -6136,8 +6248,8 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
   // Cả lớp thì không lấy (mỗi em một kiểu), lúc đó để null để chỗ vẽ biết là
   // KHÔNG BIẾT chứ không phải "không em nào đạt".
   const flowSet = Array.isArray(studentIds) ? null : await layNgayXongFlow(studentIds, days[0]);
-  const cnt = {}, cor = {};
-  days.forEach(d => { cnt[d] = 0; cor[d] = 0; });
+  const cnt = {}, cor = {}, hoc = {};   // hoc = câu trả lời thật, cho mốc 10 câu (R3#4)
+  days.forEach(d => { cnt[d] = 0; cor[d] = 0; hoc[d] = 0; });
   // ⚠️ ĐẾM THEO TỪNG EM, KHÔNG CỘNG DỒN (PG bắt được lỗi này 02/09/2026).
   // Bản cũ chỉ giữ TỔNG số câu mỗi ngày, rồi đem tổng ấy so mốc 10 câu để nói
   // "ngày có học" — lớp 10 em mỗi em 1 câu cũng thành "có học". Trang Tổng quan
@@ -6149,14 +6261,14 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
   if (theoNgay) {
     theoNgay.forEach(r => {
       if (!(r.ngay in cnt)) return;
-      cnt[r.ngay] += r.tong; cor[r.ngay] += r.dung;
+      cnt[r.ngay] += r.tong; cor[r.ngay] += r.dung; hoc[r.ngay] += cauTinhNgayHoc(r);
       const e = theoEm[r.student_id] || (theoEm[r.student_id] = {});
-      e[r.ngay] = (e[r.ngay] || 0) + r.tong;
+      e[r.ngay] = (e[r.ngay] || 0) + cauTinhNgayHoc(r);
     });
   } else {
     (data || []).forEach(a => {
       const d = localDateStr(new Date(a.answered_at));
-      if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; }
+      if (d in cnt) { cnt[d]++; if (a.result === "correct") cor[d]++; if (a.result !== "skipped") hoc[d]++; }
     });
   }
   // ⚠️ CẢ BA NGUỒN phải đọc đủ thì con số mới nói được. Bản cũ chỉ soi hai nguồn
@@ -6186,6 +6298,7 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
       }).length
     : null;
   return { days, count: days.map(d => cnt[d]), correct: days.map(d => cor[d]),
+           hoc: days.map(d => hoc[d]),
            soEm: Array.isArray(studentIds) ? studentIds.length : 0, emCoHocKy,
            acc: days.map(d => cnt[d] ? cor[d] / cnt[d] : null),
            duDuLieu: duBaNguon,
@@ -6362,7 +6475,7 @@ function chartKpis(series, opts = {}) {
   // chỉ theo một chiều và chiều đó vô hại: số từ đang học chỉ tăng dần, nên cùng
   // lắm là vài ngày rảnh CŨ được tính rộng tay.
   const duTuDangHoc = (opts.tuDangHoc || 0) >= MOC_TU_DANG_HOC;
-  const coHoc = i => laNgayCoHoc(series.count[i], !!series.flow?.[i],
+  const coHoc = i => laNgayCoHoc((series.hoc || series.count)[i], !!series.flow?.[i],
                                  duTuDangHoc && !!series.ranh?.[i]);
   const activeDays = series.days.filter((_, i) => coHoc(i)).length;
   const acc = total ? Math.round(corr / total * 100) : 0;

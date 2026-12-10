@@ -1475,6 +1475,94 @@ try {
          : "CÀI TUỐT lên kho trống");
 } catch (e) { bao("V23 TỪ CHỐI cài khi kho chưa đủ V22", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// V24 — "HAY QUÊN" CHỈ TÍNH 30 NGÀY (L3, nâng cấp G2 10/12/2026)
+// ============================================================
+// Cột lan_quen_cuoi + điền sẵn từ lượt đầu ngày sai/bỏ qua + hàm ghi lượt biết cột.
+// JavaScript (soLanQuen) đọc cột này; kho chưa có cột thì web giữ luật cũ.
+const V24 = path.join(GOC, "V24-MIGRATION-HAY-QUEN-30-NGAY.sql");
+const HS24 = "24242424-0000-0000-0000-00000000aaaa";
+const BO24 = "24242424-0000-0000-0000-000000000001";
+const T24 = n => `24242424-0000-0000-0000-0000000000a${n}`;
+try {
+  const v24txt = fs.readFileSync(V24, "utf8");
+  bao("V24 không có dòng chú thích (trình soạn SQL của Supabase báo lỗi)", !/--/.test(v24txt),
+      "còn chú thích: " + (v24txt.split("\n").find(d => /--/.test(d)) || "").trim());
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students (id, display_name, username, password_hash) values ('${HS24}', 'KT V24', 'kt_v24', 'x')
+      on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values ('${BO24}', 'KT V24 bo') on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term) values
+      ('${T24(1)}', '${BO24}', 'v24_quen_cu'), ('${T24(2)}', '${BO24}', 'v24_chua_quen'),
+      ('${T24(3)}', '${BO24}', 'v24_ghi')
+      on conflict (id) do nothing;
+    delete from srs_states where student_id = '${HS24}';
+    delete from question_attempts where student_id = '${HS24}';
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses) values
+      ('${HS24}', '${T24(1)}', 3, 4, 2), ('${HS24}', '${T24(2)}', 3, 4, 0), ('${HS24}', '${T24(3)}', 3, 4, 2);
+    insert into question_attempts (student_id, word_id, result, is_first_of_day, exercise_kind, answered_at) values
+      ('${HS24}', '${T24(1)}', 'wrong',   true,  'meaning_mc', '2026-09-01T03:00:00Z'),
+      ('${HS24}', '${T24(1)}', 'skipped', true,  'meaning_mc', '2026-09-20T18:00:00Z'),
+      ('${HS24}', '${T24(1)}', 'wrong',   false, 'meaning_mc', '2026-10-05T03:00:00Z'),
+      ('${HS24}', '${T24(1)}', 'correct', true,  'meaning_mc', '2026-10-06T03:00:00Z'),
+      ('${HS24}', '${T24(2)}', 'wrong',   true,  'meaning_mc', '2026-10-01T03:00:00Z');`]);
+  psql(["-d", "pisa", "-q", "-f", V24]);
+  psql(["-d", "pisa", "-q", "-f", V24]);
+  const ver24 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V24 cài được sau V23, dán lại lần hai vẫn chạy, kho báo bản 24", ver24 === "24", "trả về: " + ver24);
+  const quen = tu => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select coalesce(lan_quen_cuoi::text, '(trống)') from srs_states where student_id = '${HS24}' and word_id = '${tu}'`]).trim();
+  // lượt đầu ngày sai/bỏ qua gần nhất, theo GIỜ VN (18:00Z 20/09 = 01:00 21/09 VN);
+  // lượt thường (không đầu ngày) không tính; từ lapses = 0 không điền.
+  bao("V24 điền sẵn ngày quên gần nhất (giờ VN, chỉ lượt đầu ngày, chỉ từ có lapses)",
+      quen(T24(1)) === "2026-09-21" && quen(T24(2)) === "(trống)",
+      `từ quên: ${quen(T24(1))} (phải 2026-09-21) · từ lapses 0: ${quen(T24(2))}`);
+  const ghi24 = srs => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ghi_luot_tra_loi_v15('${HS24}'::uuid, null, '${T24(3)}'::uuid, null,
+       'daily_review', 'wrong', '${srs}'::jsonb, null, false, null, null, null)`]);
+  ghi24(`{"stage":2,"next_review_date":"2026-12-11","correct_days":4,"lapses":1,"lan_quen_cuoi":"2026-12-10"}`);
+  const sau1 = quen(T24(3));
+  psql(["-d", "pisa", "-q", "-c", `delete from question_attempts where student_id = '${HS24}' and word_id = '${T24(3)}'`]);
+  ghi24(`{"stage":2,"next_review_date":"2026-12-12","correct_days":4,"lapses":1}`);
+  const sau2 = quen(T24(3));
+  bao("V24: hàm ghi lượt LƯU lan_quen_cuoi, và web cũ (không gửi khoá) không xoá nó",
+      sau1 === "2026-12-10" && sau2 === "2026-12-10", `ghi có khoá: ${sau1} · ghi không khoá: ${sau2}`);
+  // bo_qua: mốc "10 câu = có học" (G1) trừ câu Bỏ qua — kho phải đếm đúng theo NGÀY GIỜ VN.
+  const gom24 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select string_agg(e->>'ngay' || ':' || (e->>'tong') || '/' || (e->>'dung') || '/' || (e->>'bo_qua'), ' ' order by e->>'ngay')
+       from json_array_elements(tom_tat_luot_theo_ngay('2026-08-01T00:00:00Z')) e
+      where e->>'student_id' = '${HS24}' and e->>'ngay' < '2026-11-01'`]).trim();
+  bao("V24: tom_tat_luot_theo_ngay trả thêm bo_qua (số câu Bỏ qua mỗi ngày, giờ VN)",
+      gom24 === "2026-09-01:1/0/0 2026-09-21:1/0/1 2026-10-01:1/0/0 2026-10-05:1/0/0 2026-10-06:1/1/0",
+      "ra: " + gom24);
+  const srs24 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select e->>'lan_quen_cuoi' from json_array_elements(srs_tat_ca()) e
+      where e->>'student_id' = '${HS24}' and e->>'word_id' = '${T24(1)}'`]).trim();
+  bao("V24: srs_tat_ca trả lan_quen_cuoi (trang thầy xếp hàng cùng luật 30 ngày với trang em)",
+      srs24 === "2026-09-21", "ra: " + srs24);
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS24}';
+    delete from srs_states where student_id = '${HS24}';
+    delete from vocab_words where set_id = '${BO24}';
+    delete from vocab_sets where id = '${BO24}';
+    delete from students where id = '${HS24}';`]);
+} catch (e) {
+  bao("V24 cài được sau V23, dán lại lần hai vẫn chạy, kho báo bản 24", false,
+      String(e.stderr || e.stdout || e.message).slice(0, 500));
+}
+try {
+  const ten = "pisa_v24_v22";
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+  psql(["-d", ten, "-q", "-c",
+    `create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 22 $x$;`]);
+  let n = null;
+  try { psql(["-d", ten, "-q", "-f", V24]); } catch (e) { n = String(e.stderr || e.stdout || e.message); }
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  bao("V24 TỪ CHỐI cài khi kho mới ở V22, và NÓI RÕ vì sao", !!n && /cần ít nhất 23/.test(n),
+      n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V22");
+} catch (e) { bao("V24 TỪ CHỐI cài khi kho chưa đủ V23", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào

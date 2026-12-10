@@ -121,7 +121,7 @@ dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); n
 | Ôn tập | ba khối: hôm nay · quá hạn 1 · quá hạn 2 | `view-review-hub` · `view-review-list` |
 | Đang làm bài | đề bài + ô trả lời + phản hồi | `view-session` |
 
-**Trang chủ (bố cục Giấy & Mực bước 2, 22/11/2026):** `#khoi-hom-nay` chứa `#goal-card` (vẽ bằng `veMucTieu({ need, doneW, soMuc })`: nhãn · số "X/Y từ" · một câu — KHÔNG còn vòng tròn %) và `#cta-main` (vẽ trong `renderReviewBuckets`). `veDauTrangChu()` chỉ vẽ chip `#chip-chuoi` (chuỗi `null` → "—", title "chuỗi KHÔNG bị mất"). Dải 7 ô ngày `#bay-ngay` + hàm `phanLoaiBayNgay` đã BỎ ở bước 2 (chip đã nói chuỗi; dải nói lại lần hai). Máy tính ≥ 1024px: `.home-luoi` hai cột. Thẻ bộ: `theBoHtml(s, st, today)` = tên → tối đa 2 nhãn `.sc-tags` (hạn · trạng thái nặng nhất · "Giao riêng cho em" nếu còn chỗ) → hàng đáy `.sc-day` = thanh `.sc-bar` "đã học/tổng" (chỉ 100% mới xanh; số đang học/chưa học/đã thuộc nằm trong title + `.sr-only`) + MỘT nút ghost `.sc-vao` bên phải. Cả thẻ có `onclick="openSet(…)"`, nút KHÔNG có onclick riêng (cú bấm nổi lên thẻ → mở một lần). Flashcard / Bài tập chỉ còn ở màn chi tiết bộ (`.hai-nut-lon`).
+**Trang chủ (bố cục Giấy & Mực bước 2, 22/11/2026):** `#khoi-hom-nay` chứa `#goal-card` (vẽ bằng `veMucTieu({ need, doneW, soMuc, chuoi })` — `chuoi` = `loiGiuChuoi(...)`: nhãn · số "X/Y từ" · một câu — KHÔNG còn vòng tròn %) và `#cta-main` (vẽ trong `renderReviewBuckets`). `veDauTrangChu()` chỉ vẽ chip `#chip-chuoi` (chuỗi `null` → "—", title "chuỗi KHÔNG bị mất"). Dải 7 ô ngày `#bay-ngay` + hàm `phanLoaiBayNgay` đã BỎ ở bước 2 (chip đã nói chuỗi; dải nói lại lần hai). Máy tính ≥ 1024px: `.home-luoi` hai cột. Thẻ bộ: `theBoHtml(s, st, today)` = tên → tối đa 2 nhãn `.sc-tags` (hạn · trạng thái nặng nhất · "Giao riêng cho em" nếu còn chỗ) → hàng đáy `.sc-day` = thanh `.sc-bar` "đã học/tổng" (chỉ 100% mới xanh; số đang học/chưa học/đã thuộc nằm trong title + `.sr-only`) + MỘT nút ghost `.sc-vao` bên phải. Cả thẻ có `onclick="openSet(…)"`, nút KHÔNG có onclick riêng (cú bấm nổi lên thẻ → mở một lần). Flashcard / Bài tập chỉ còn ở màn chi tiết bộ (`.hai-nut-lon`).
 
 **Chi tiết bộ (bố cục Pop sticker 11/2026 · hình thức Giấy & Mực 22/11/2026):** đầu màn `.dau-bo` = nút về tròn `.nut-ve` + nhãn hạn `#set-han` (`nhanHanHtml(s, st, today)` — dùng CHUNG với `theBoHtml`); `#set-tien-do` vẽ bằng `veTienDoBo(st)` từ `soLieuBo(words, cfg)` (tính trên gói bộ đã nạp, đúng luật `getSetStats`); `.hai-nut-lon` = Flashcard · Bài tập, hai nút bằng nhau cùng một hàng. Dòng từ `dongTuHtml`: ô bậc nhớ `.bac-chip.w-bac` (I–V, vuông 34px, năm màu cùng độ sáng L) là một ô lưới riêng — máy tính ở đầu cột Mức thuộc, điện thoại ở góc phải ngang tên từ (CSS `#set-words`, không đụng bảng của thầy/cô). Chữ nút Ưu tiên ở một chỗ: hằng `NUT_UU_TIEN` (`icon("zap")`). Chọn dạng bài / chế độ flashcard: `.mode-card` là thẻ sticker (ô biểu tượng · tên · mô tả · trạng thái), một cột < 768px, hai cột từ 768px; `MODES_V3[k].icon` / `FC_MODES[k].icon` (engine3.js) nay là TÊN biểu tượng trong `ICON`, vẽ bằng `icon()`.
 
@@ -212,6 +212,10 @@ màn hình không thấy gì lạ.
 | Xong HẲN (hiện dấu, chuyển mục, thưởng) | `xongBatBuoc` |
 | ⚠️ Chuỗi ngày học dùng luật RỘNG HƠN, đừng nhầm | `duChoChuoi` → `xongFlowBatBuoc` |
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
+| Lượt ≥ 80% Bỏ qua không tính chuỗi (G1) | `luotBoQua` · `TI_LE_BO_QUA_LUOT` · `soLuotThat` |
+| Câu "còn thiếu gì để giữ chuỗi" (khối Hôm nay) | `loiGiuChuoi` → `veMucTieu({ chuoi })` |
+| Mốc 10 câu không đếm Bỏ qua | `cauTinhNgayHoc` · `activitySeries().hoc` · `byDay` |
+| Sai khi luyện sớm không đổi lịch · rải ngày hẹn ±1 | `applyFirstOfDay` · `lechNgayHen` |
 | Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
 | Đóng phiên ôn dở của ngày cũ | `dongPhienOnCu` |
 | **Web tự biết kho còn thiếu file .sql nào** | `khoThieuFile` · `KHO_CAN_BAN` · `KHO_FILE_BAN` |
@@ -309,8 +313,11 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
 | Tiến độ theo bộ từ | `loadSetProgress` |
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
-| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần. Tab Lớp & HS chưa trừ (trần lượt mạng) |
-| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | trang thầy `choToiLuot` (dấu flow/visit, `pgStat._flow`) · trang em ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
+| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
+| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | mốc chung `mocChoToiLuot` · `laChoToiLuot` · `overdueSummary(states, moc)` (engine3) · trang thầy `choToiLuot`/`odThatCua` (Tiến độ, báo cáo tuần, bản in, thẻ bộ), `odThat` (Tổng quan), Lớp & HS · trang em `_mocChoEm` (thẻ bộ) + ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
+| "Hay quên" chỉ tính 30 ngày (L3, V24) | `soLanQuen` (engine3) đọc `lan_quen_cuoi`; dùng ở `applyFirstOfDay`, `needsExtraDrill`, `doKhoOnTap`; `dungSrsMoi` gửi cột khi kho có. Kho chưa V24 → luật cũ |
+| Cờ "làm vội" | `dauLamVoi` · `LAM_VOI` (admin.html) → ô "Nhịp làm bài" trang một em |
+| Trùng tên hai tài khoản | `khoaTenHS` (admin.html) → dòng "trùng tên với …" ở Lớp & HS |
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
 | Chuông tự báo kho chưa chạy đủ file .sql | `khothieu` (đi qua `khoThieuFile`) |

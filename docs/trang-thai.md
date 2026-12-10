@@ -2,7 +2,7 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#107. Cache v185 trên nhánh.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#108. Cache v185.
 - Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
   · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
@@ -34,7 +34,10 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Hiểu là: làm cả 4 nâng cấp + theo lời khuyên cho 3 luật (đã báo PG, PG phản đối thì sửa lại).
   G1 phía em: Bỏ qua ≥80% không tính chuỗi, mốc 10 câu chỉ đếm câu thật · luyện BT sớm (từ chưa tới hạn) không đụng lịch/“hay quên” · chip chuỗi nói rõ còn thiếu gì · rải hẹn ±1 ngày.
   G2 thầy + SQL: L3 "hay quên" chỉ tính 30 ngày (SQL V24) · cờ "làm vội" · cảnh báo trùng tên · phần F2 để lại (Lớp&HS im ắng trừ ngày rảnh; quá hạn/Đang nợ/bỏ quên trừ phần chờ).
-- KẸT: push bị chặn (bộ lọc tự động) → session con chưa lấy được code F1+F2. Chờ PG cho phép push.
+- PG cho phép push → PR #108 (F1+F2, v185) ĐÃ MERGE 10/12.
+- Giao 15:24 UTC (Opus, từ main): G1 session_01QgWEDBx7sU4ioUoHQXnFAq nhánh claude/nang-cap-g1-phia-em · G2 session_01QgWEDCE9HgweQdC3td29tH nhánh claude/nang-cap-g2-trang-thay. F1/F2/R1/R2/R3 xong, chưa archive.
+- G1 XONG 15:40 (f4d33f1), điều phối đã rà + gộp (sửa câu chuỗi gọn hơn). npm test 1011·156·255·8. Hở: SQL tom_tat_luot_theo_ngay thiếu cột bo_qua → đã giao G2 làm trong V24. Chờ G2 rồi PR chung, CACHE v186.
+- G2 báo xong 15:59 (eeabdf3); điều phối đã gộp G2 vào nhánh (gỡ xung đột applyFirstOfDay: soLanQuen + lechNgayHen), npm test 1018·161·255·8. NHƯNG G2 đang làm tiếp: V24 thêm bo_qua + srs_tat_ca trả lan_quen_cuoi, soi 'mốc 2 giây' 8.2/8. G2 lần 2 (904bc5e) đã gộp. CACHE v186. npm test 1018·163·255·8. PR G1+G2. PG phải chạy V24 (HUONG-DAN-CHAY-V24.md).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
