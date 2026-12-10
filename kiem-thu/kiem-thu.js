@@ -15583,7 +15583,10 @@ HARD.unref && HARD.unref();
     if (/skeleton\("dt-tiles"/.test(code))
       return "vẫn gọi skeleton('dt-tiles') sau khi đã vẽ → 5 ô trống mãi mãi";
     // và phải THỰC SỰ có lệnh vẽ số liệu vào dt-tiles
+    // U2: ô số tách ra veOSoEm (để nhịp 2 vẽ lại) — chấp nhận cả lệnh gọi hàm ấy
+    const ve = A.src.match(/function veOSoEm[\s\S]*?\n    \}/);
     return /getElementById\("dt-tiles"\)\.innerHTML/.test(code)
+      || /veOSoEm\(s\)/.test(code) && ve && /getElementById\("dt-tiles"\)\.innerHTML/.test(ve[0])
       ? true : "không thấy chỗ nào vẽ số liệu vào dt-tiles";
   });
   check("M-thêm — .tiles có margin-bottom (không đè lên khối dưới)", () => {

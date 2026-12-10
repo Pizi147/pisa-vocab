@@ -6679,14 +6679,14 @@
         if (!p.last || r.ngay > p.last) p.last = r.ngay;
       });
       renderProgressClasses();
+      // Nhịp 2 chạy NGẦM, không await: màn hình đã dùng được rồi.
+      if (!kemThuoc) setTimeout(() => loadProgressData(true), 0);
       if (kemThuoc) {   // nhịp 2 xong: vẽ lại ô "Từ đã thuộc" của màn đang mở
         const mo = v => !document.getElementById("pg-view-" + v).classList.contains("hidden");
         if (mo("student") && _oSoEm) veOSoEm(_oSoEm);
         const lop = mo("class") && pgGroups().find(x => (x.id || null) === (pgClassId || null));
         if (lop) { veOSoLop(lop._members); renderClassStudents(); }   // cột "…/20 thuộc" của từng em cũng vậy
       }
-      // Nhịp 2 chạy NGẦM, không await: màn hình đã dùng được rồi.
-      if (!kemThuoc) setTimeout(() => loadProgressData(true), 0);
     }
     // Hiện "…" khi nhịp 2 chưa xong. Đừng hiện 0 — xem lời giải thích ở loadProgressData.
     const thuocHT = n => pgStat._coThuoc ? n : "…";
@@ -7027,6 +7027,8 @@
     // Ô số của một em — nhịp 2 vẽ lại khi xong (xem veOSoLop).
     let _oSoEm = null;
     function veOSoEm(s) {
+      // vẽ lại cùng em (nhịp 2) thì giữ ô "Nhịp làm bài" đã chèn sau
+      const nhip = _oSoEm && _oSoEm.id === s.id ? document.querySelector("#dt-tiles .o-nhip")?.outerHTML || "" : "";
       _oSoEm = s;
       const p = pgOf(s.id);
       const tile = (cls, val, lab, sub) =>
@@ -7046,7 +7048,7 @@
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
         tile("", p.t14, "Câu / 14 ngày", "tổng lượt trả lời") +
         tile("", daysSince(p.last) === null ? "—" : daysSince(p.last) === 0 ? "Hôm nay" : daysSince(p.last) === 1 ? "Hôm qua" : daysSince(p.last) + " ngày trước",
-             "Lần làm bài gần nhất", p.retired ? `${p.retired} từ đang tắt` : "&nbsp;");
+             "Lần làm bài gần nhất", p.retired ? `${p.retired} từ đang tắt` : "&nbsp;") + nhip;
     }
     // ---------- CẤP 2: chi tiết 1 lớp ----------
     async function openClassProgress(classId) {
@@ -7541,7 +7543,7 @@
         if (d === null) return;
         if (d === 0) denHan++; else if (d === 1) tre1++; else tre2++;
       });
-      // Nói bằng CHỮ (U2): trước đây chỉ "🟠 2 · 🔴 2", nghĩa nằm trong tooltip — điện thoại không rê chuột được.
+      // Nói bằng CHỮ (U2): trước đây chỉ chấm màu + số, nghĩa nằm trong tooltip — điện thoại không rê chuột được.
       return (denHan ? `<span class="badge orange" data-tip="${denHan} từ đến hạn ôn hôm nay">${icon("flame")} ${denHan} hôm nay</span>` : "")
            + (tre1 ? `<span class="badge orange" data-tip="${tre1} từ quá hạn 1 ngày">${tre1} trễ 1 ngày</span>` : "")
            + (tre2 ? `<span class="badge red" data-tip="${tre2} từ quá hạn từ 2 ngày trở lên">${icon("alert")} ${tre2} trễ ≥2 ngày</span>` : "");
@@ -7675,8 +7677,10 @@
       const srsMap = {}; (srs || []).forEach(x => srsMap[x.word_id] = x);
       const markSet = new Set((marks || []).map(m => m.word_id));
       const lv = dauLamVoi(atts);
+      const tile = (cls, val, lab, sub) =>
+        `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       if (lv) document.getElementById("dt-tiles").insertAdjacentHTML("beforeend",
-        tile(lv.voi ? "orange" : "", lv.giay == null ? "—" : `≈ ${Math.round(lv.giay)} giây`,
+        tile("o-nhip " + (lv.voi ? "orange" : ""), lv.giay == null ? "—" : `≈ ${Math.round(lv.giay)} giây`,
              icon("clock") + " Nhịp làm bài",
              (lv.voi ? "có dấu làm vội · " : "") + `bỏ qua ${Math.round(lv.boQua * 100)}% · 7 ngày`));
       // ============================================================
