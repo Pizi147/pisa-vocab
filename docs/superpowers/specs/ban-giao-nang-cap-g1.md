@@ -13,5 +13,10 @@
 - Phép thử: khối `NÂNG CẤP G1` trong kiem-thu.js (5 phép, đã thấy ĐỎ trên code main).
 - Sửa phép cũ "BỎ QUA từ ĐÃ HỌC": dữ liệu đổi hẹn 2099 → hôm nay (luật mới cố ý không đổi lịch từ chưa tới hạn).
 
+- npm test: 4 bộ 0 lỗi (logic 1011 · sql 156 · mobile 255 · sao lưu 8). Ảnh trang chủ m390/d1366 sáng+tối đã xem.
+
+## Còn lại
+- Cột `bo_qua` cho `tom_tat_luot_theo_ngay` (SQL — việc của G2/điều phối). JS đã sẵn `cauTinhNgayHoc`.
+
 ## Lệnh kiểm
 `npm test` · `CHI=hoc-sinh MAY=d1366,m390 node kiem-thu/chup-man-hinh.js`
