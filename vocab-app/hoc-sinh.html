@@ -3426,7 +3426,7 @@
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>
           <p class="ph-go"><b>${esc(dapAn)}</b></p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, 650);
+        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
         return;
       }
       loaKetQua(`${skipped ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
@@ -3640,7 +3640,8 @@
           chon(sel.el, false); matched++; sel = null;
           if (matched === item.group.length) finishMatching(item, mistakes);
         } else {
-          mistakes[sel.id] = true; mistakes[el.dataset.id] = true;
+          // Chỉ ô em chọn TRƯỚC (từ em đang cố nối) bị tính sai — đề xuất 15, PG duyệt 10/12/2026.
+          mistakes[sel.id] = true;
           el.classList.add("shake"); sel.el.classList.add("shake");
           const a = sel.el; sel = null;
           setTimeout(() => { el.classList.remove("shake"); a.classList.remove("shake"); chon(a, false); }, 500);
@@ -3667,6 +3668,8 @@
       setTimeout(renderQuestion, 600);
     }
     let answering = false;
+    // Câu ĐÚNG: chờ bấy nhiêu rồi sang câu kế (trắc nghiệm + gõ). Đề xuất 13, PG duyệt 10/12/2026: 0,7 → 0,4 giây.
+    const CHO_SAU_DUNG_MS = 400;
     async function answer(item, j) {
       if (answering) return;
       answering = true;
@@ -3699,7 +3702,7 @@
       if (ok) {
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, 700);
+        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
       } else {
         loaKetQua(`${j === -1 ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ

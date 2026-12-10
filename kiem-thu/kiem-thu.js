@@ -18677,8 +18677,9 @@ HARD.unref && HARD.unref();
         LOI_GHI.question_attempts = cu;
         if (nut) { nut.click(); await cho(700); }
         const ghi = dem("sess-noi-n2", truoc).map(a => a.word_id + ":" + a.result).sort();
-        if (JSON.stringify(ghi) !== JSON.stringify(["mw1:wrong", "mw2:wrong"]))
-          loi.push("Lưu lại ghi " + JSON.stringify(ghi) + " — đáng lẽ giữ chỗ nối sai của cả hai từ");
+        // ĐỀ XUẤT C4 (10/12/2026): nhầm một lần chỉ tính sai từ em chọn TRƯỚC (mw1)
+        if (JSON.stringify(ghi) !== JSON.stringify(["mw1:wrong", "mw2:correct"]))
+          loi.push("Lưu lại ghi " + JSON.stringify(ghi) + " — đáng lẽ giữ chỗ nối sai của từ em chọn trước");
         if (S.win.eval("window._ve") !== 1) loi.push("lưu được rồi mà không sang câu sau");
       } finally {
         LOI_GHI.question_attempts = cu;
@@ -20371,6 +20372,69 @@ HARD.unref && HARD.unref();
       return sauSua === 2 ? true : `kho từ bị sửa mà không đọc lại (${sauSua} lượt, đúng: 2)`;
     } finally { globalThis.QLOG = null; }
   });
+
+  // ============================================================
+  // ĐỀ XUẤT C — LUẬT HỌC (10/12/2026). docs/superpowers/plans/2026-12-10-de-xuat-dot-10-12.md
+  // Đề xuất 13 (C1), 14 (C2), 17 (C3), 15 (C4). Chạy theo LUỒNG THẬT trên em riêng (khoF1).
+  // ============================================================
+  await Promise.all(pending);
+  await check("ĐỀ XUẤT C1: câu ĐÚNG sang câu kế sau 0,4 giây (trắc nghiệm + gõ); câu SAI vẫn chờ Tiếp", () => khoF1(TU_F1, async P => {
+    const r = JSON.parse(await P.win.eval(`(async function(){
+      curBuckets = null; const bk = await layBuckets();
+      const muc = ["od2", "od1", "today"].find(k => (bk[k] || []).length);
+      const x = await startReviewBucket(student, muc, bk, true);
+      if (!x || !x.session) return JSON.stringify({ loi: "không mở được buổi ôn" });
+      const ss = x.session, goc = renderQuestion, out = {};
+      curSession = ss; switchView("session");
+      const cho = async (i, fn) => {
+        ss.current_index = i; renderQuestion();
+        let t1 = null; renderQuestion = () => { t1 = performance.now(); };
+        await fn(ss.question_order[i]); const t0 = performance.now();
+        while (t1 == null && performance.now() - t0 < 1200) await new Promise(r => setTimeout(r, 5));
+        renderQuestion = goc; answering = false;
+        return t1 == null ? null : Math.round(t1 - t0);
+      };
+      const q = ss.question_order, iMc = q.findIndex(it => it.options && !it.group),
+            iGo = q.findIndex(it => !it.options && !it.group),
+            iSai = q.findIndex((it, k) => k !== iMc && it.options && !it.group);
+      if (iMc < 0 || iGo < 0 || iSai < 0) return JSON.stringify({ loi: "buổi ôn thiếu câu trắc nghiệm / câu gõ" });
+      out.mc = await cho(iMc, it => answer(it, it.correct));
+      out.go = await cho(iGo, it => answerTyped(it, it.answer || it.term));
+      out.goOk = !!document.querySelector("#session-area .ph-tieu-de") && /Đúng/.test(document.body.textContent);
+      out.sai = await cho(iSai, it => answer(it, (it.correct + 1) % it.options.length));
+      if (window._reviewProceed) { renderQuestion = () => {}; window._reviewProceed(); renderQuestion = goc; }
+      return JSON.stringify(out);
+    })()`));
+    if (r.loi) return r.loi;
+    const gan = ms => ms != null && Math.abs(ms - 400) <= 50;
+    if (!gan(r.mc)) return "trắc nghiệm đúng: câu kế hiện sau " + r.mc + " ms (cần 400 ± 50)";
+    if (!gan(r.go)) return "gõ đúng: câu kế hiện sau " + r.go + " ms (cần 400 ± 50)";
+    return r.sai == null ? true : "câu SAI tự sang câu kế sau " + r.sai + " ms — phải chờ 5 giây hoặc nút Tiếp";
+  }));
+  await check("ĐỀ XUẤT C4: nối từ nhầm MỘT lần → chỉ từ em chọn trước bị tính sai", () => khoF1(TU_F1.slice(0, 4), async P => {
+    const r = JSON.parse(await P.win.eval(`(async function(){
+      curBundle = await loadSetBundle(student.id, "setF1");
+      const x = await startExerciseSession(student.id, "setF1", "matching_meaning");
+      if (!x || !x.session) return JSON.stringify({ loi: "không mở được bài nối từ " + JSON.stringify(x) });
+      const ss = x.session, i = ss.question_order.findIndex(it => it.group && it.group.length >= 2);
+      if (i < 0) return JSON.stringify({ loi: "bài nối từ không có nhóm ≥ 2 từ" });
+      const goc = renderQuestion; curSession = ss; switchView("session");
+      ss.current_index = i; renderQuestion(); renderQuestion = () => {};
+      const g = ss.question_order[i].group, k = (p, j) => p.sense_id || p.word_id + "#" + j;
+      const o = (cot, id) => document.querySelector("#m-" + cot + " .match-item[data-id='" + id + "']");
+      o("left", k(g[0], 0)).click(); o("right", k(g[1], 1)).click();       // nhầm đúng một lần
+      await new Promise(r => setTimeout(r, 560));
+      g.forEach((p, j) => { o("left", k(p, j)).click(); o("right", k(p, j)).click(); });
+      await new Promise(r => setTimeout(r, 300));
+      renderQuestion = goc;
+      return JSON.stringify({ sid: ss.id, chon: g[0].word_id, nham: g[1].word_id });
+    })()`));
+    if (r.loi) return r.loi;
+    const kq = {}; DB.question_attempts.filter(a => a.session_id === r.sid).forEach(a => { kq[a.word_id] = a.result; });
+    if (kq[r.chon] !== "wrong") return "từ em chọn trước không bị tính sai: " + JSON.stringify(kq);
+    if (kq[r.nham] !== "correct") return "từ bị bấm nhầm cũng bị tính sai: " + JSON.stringify(kq);
+    return Object.values(kq).filter(v => v === "wrong").length === 1 ? true : "sai hơn một từ: " + JSON.stringify(kq);
+  }));
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
