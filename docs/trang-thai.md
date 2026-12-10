@@ -33,6 +33,13 @@ Cập nhật: 10/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 "16 kệ kể cả trắc nghiệm cũng được.
 Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo plan cụ thể và chia việc nhỏ sau đó chia session con làm việc, tự chủ động chọn model + effort phù hợp. Trước khi làm archive những session đã xong đi nhé"
 - Duyệt: đề xuất 1–15 + 17 (bảng gửi PG 10/12). #16 (lên bậc nhờ đoán trắc nghiệm) = KỆ, giữ luật cũ.
+- Đã archive mọi session cũ (T2 cuối cùng). Kế hoạch: docs/superpowers/plans/2026-12-10-de-xuat-dot-10-12.md
+- Giao 18:27 UTC (từ nhánh điều phối cb50ea3):
+  A trang thầy (1,2,5,3,4) · Opus high · session_01QgWEDDK21JxD7ao7Sf8tyL · claude/de-xuat-a-trang-thay
+  B phía em UI (6–10) · Sonnet high · session_01QgWEDCdmLmAjpjAShQAWDX · claude/de-xuat-b-phia-em
+  C luật (13,14,15,17) · Opus high · session_01QgWEDDa3tSSNUyN2zpUWZZ · claude/de-xuat-c-luat
+  D tốc độ (11,12 V25) · Opus high · session_01QgWEDBLRnHsQRy7sL38J2L · claude/de-xuat-d-toc-do
+- Gộp A→C→B→D, npm test + ảnh, CACHE v189, 1 PR. PG sẽ phải chạy V25.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. Chạy V24 trên Supabase (HUONG-DAN-CHAY-V24.md), kiểm `select phien_ban_ghi_luot();` = 24.
