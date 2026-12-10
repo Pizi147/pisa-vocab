@@ -669,6 +669,9 @@
     }
 
     let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
+    // Danh sách mục lúc MỞ buổi ôn. curBuckets bị xoá sau mỗi câu (danhDauBucketsCu), nên buổi vắt
+    // qua 0h phải dùng bản này để ghi dấu chuỗi cho ngày của buổi (V8 + đề xuất 14).
+    let _bkLucMoBuoi = null;
     // Ngày đã thử vá dấu ngày học (chống gọi mạng thừa mỗi lần bấm qua lại tab),
     // và promise của lần vá đó để phép kiểm thử chờ được.
     let _daThuVaDauFlow = null, _vaDauFlow = null;
@@ -1610,7 +1613,7 @@
           "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé");
         if (res.maxed) return box(icon("clock"), `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
-        curSession = res.session;
+        curSession = res.session; _bkLucMoBuoi = curBuckets;
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
@@ -3836,7 +3839,7 @@
       // Buổi ôn bắt đầu HÔM QUA (23:50) mà xong HÔM NAY (00:05): dấu ngày học phải ghi
       // cho hôm qua, xét bằng danh sách mục của hôm qua (rà soát 25/11, V8).
       const ngayBuoi = curSession.session_date && String(curSession.session_date).slice(0, 10);
-      const bkCuaBuoi = curBuckets;
+      const bkCuaBuoi = curBuckets || _bkLucMoBuoi;
       curBuckets = null; // buộc tính lại danh sách đến hạn
       // còn từ nào đang sai không, và còn lượt làm lại không
       // C — CHÚC MỪNG XONG HẾT ÔN TẬP HÔM NAY (PG chốt: đừng quá intrusive).

@@ -847,6 +847,7 @@ function loadPage(file, hs) {
     runScripts: "dangerously", pretendToBeVisual: true, url: "https://test.local/" + file,
     beforeParse(win) {
       win.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
+      if (globalThis.__DONG_HO_GIA) globalThis.__DONG_HO_GIA(win);   // đồng hồ giả (ĐỀ XUẤT C2)
       win.DB_PHIEN = DB_PHIEN;
       // Cho phép phép thử dựng sẵn một phiên trong kho giả (vd phiên dở của ngày cũ).
       win.DB_THEM_PHIEN = (s) => { DB.study_sessions.push(s); return s; };
@@ -8276,7 +8277,9 @@ HARD.unref && HARD.unref();
     // Bỏ mặc thì nó nằm lại mãi ở trạng thái "đang làm dở": không bao giờ tính là
     // xong, không bao giờ biến mất, và mỗi lần đếm phiên là lại hiện ra.
     const truocS = DB.study_sessions.length, truocA = DB.question_attempts.length;
-    const homQua = ngayThu(Date.now() - 864e5);
+    // ⚠️ HAI ngày trước, không phải hôm qua: từ 0h tới 3h sáng phiên HÔM QUA cố ý được chừa
+    // (đề xuất 14 — phép thử "ĐỀ XUẤT C2"). Dùng hôm qua thì phép thử đỏ theo giờ chạy.
+    const homQua = ngayThu(Date.now() - 2 * 864e5);
     const ngay = ngayThu(Date.now());
     DB.study_sessions.push(
       { id: "ssCu", student_id: "s1", kind: "daily_review", mode: "today", round_no: 1,
@@ -12597,7 +12600,8 @@ HARD.unref && HARD.unref();
     // được hết nếu chỉ chặn ở giao diện. Phải chặn ở tầng engine.
     const eng = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8")
       .replace(/^\s*\/\/.*$/gm, "");
-    const m = eng.match(/async function startReviewBucket\([\s\S]{0,2000}/);
+    // 2600: _taoPhienOn thêm nhánh "buổi hôm qua còn dở" (đề xuất 14) nên hàng rào lùi xuống
+    const m = eng.match(/async function startReviewBucket\([\s\S]{0,2600}/);
     if (!m) return "không đọc được startReviewBucket";
     if (!/coTheBatDauBucket\(bucketKey, buckets, status\)/.test(m[0]))
       return "startReviewBucket không tự kiểm tra thứ tự — gọi thẳng là vượt mặt được";
@@ -20435,6 +20439,85 @@ HARD.unref && HARD.unref();
     if (kq[r.nham] !== "correct") return "từ bị bấm nhầm cũng bị tính sai: " + JSON.stringify(kq);
     return Object.values(kq).filter(v => v === "wrong").length === 1 ? true : "sai hơn một từ: " + JSON.stringify(kq);
   }));
+
+  // C2 — ĐỒNG HỒ GIẢ cho cả Node (kho giả) lẫn trang (jsdom), như ra-soat-r3.js.
+  async function voiDongHo(fn) {
+    const RD = Date; let lech = 0;
+    const lop = R => class extends R {
+      constructor(...a) { if (a.length) super(...a); else super(R.now() + lech); }
+      static now() { return R.now() + lech; } };
+    const datGio = (d, h, m) => { const [y, mo, dd] = d.split("-").map(Number); lech = RD.UTC(y, mo - 1, dd, h - 7, m) - RD.now(); };
+    globalThis.Date = lop(RD); globalThis.__DONG_HO_GIA = win => { win.Date = lop(win.Date); };
+    try { return await fn(datGio); }
+    finally { globalThis.Date = RD; globalThis.__DONG_HO_GIA = null; }
+  }
+  const TU_C2 = Array.from({ length: 20 }, (_, i) => ["c2w" + i, "cword" + i + "x", "noun", "nghĩa c2 số " + i, null, null, 2]);
+  const EM_F1 = { id: "sF1", display_name: "Em F1", class_id: "cF1" };
+  // 23:50 mở buổi ôn mục hôm nay, làm 10 câu đúng (luồng thật). Trả { id, tong }.
+  const lamNuaBuoi = P => P.win.eval(`(async function(){
+    curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+    const x = await startReviewBucket(student, "today", bk, true);
+    const ss = x.session;
+    while (ss.current_index < 10) await submitAnswer(student.id, ss, ss.question_order[ss.current_index], "correct");
+    return JSON.stringify({ id: ss.id, ngay: ss.session_date, tong: ss.question_order.length });
+  })()`).then(JSON.parse);
+  await check("ĐỀ XUẤT C2: ôn 23:50, tải lại 00:05 → làm tiếp đúng buổi ở câu 11, hôm qua có chuỗi, không rơi sang 'Quá hạn 1 ngày'", () => {
+    const D = ds(0), mai = ds(1);
+    return voiDongHo(datGio => { datGio(D, 23, 50); return khoF1(TU_C2, async P => {
+      const a = await lamNuaBuoi(P);
+      if (a.ngay !== D || a.tong < 20) return "cảnh dựng sai: " + JSON.stringify(a);
+      P.win.close();
+      datGio(mai, 0, 5);
+      const P2 = loadPage("hoc-sinh.html", EM_F1);
+      try {
+        await wait(400);
+        const b = JSON.parse(await P2.win.eval(`(async function(){
+          curBuckets = null; bustQueryCache();
+          await moMucOn("today");
+          const ss = curSession;
+          if (!ss) return JSON.stringify({ loi: "bấm Ôn tập hôm nay mà không mở được buổi nào" });
+          const out = { id: ss.id, cau: ss.current_index };
+          for (let k = 0; k < 60 && ss.status !== "completed" && ss.current_index < ss.question_order.length; k++) {
+            const it = ss.question_order[ss.current_index];
+            if (it.options) await answer(it, it.correct); else await answerTyped(it, it.answer || it.term);
+            await new Promise(r => setTimeout(r, 460));
+          }
+          return JSON.stringify(out);
+        })()`));
+        if (b.loi) return b.loi;
+        if (b.id !== a.id) return "00:05 bấm Ôn tập mở buổi KHÁC, không phải buổi hôm qua (" + b.id + ")";
+        if (b.cau !== 10) return "làm tiếp ở câu " + (b.cau + 1) + ", đúng ra câu 11";
+        for (let k = 0; k < 60 && !DB.study_sessions.some(x => x.kind === "flow" && x.student_id === "sF1" && String(x.session_date) === D); k++) await wait(100);
+        const cu = DB.study_sessions.find(x => x.id === a.id);
+        if (cu.status !== "completed") return "làm hết mà buổi hôm qua " + cu.status;
+        if (!DB.study_sessions.some(x => x.kind === "flow" && x.student_id === "sF1" && String(x.session_date) === D))
+          return "làm xong buổi hôm qua lúc 0h mà hôm qua KHÔNG có dấu chuỗi";
+        const od1 = JSON.parse(await P2.win.eval(`(async function(){ curBuckets = null; bustQueryCache();
+          const bk = await layBuckets(); return JSON.stringify((bk.od1 || []).map(w => w.id)); })()`));
+        return od1.length ? "còn từ rơi sang 'Quá hạn 1 ngày': " + od1.join(",") : true;
+      } finally { P2.win.close(); }
+    }); });
+  });
+  await check("ĐỀ XUẤT C2 (đối chứng): tải lại lúc 03:30 → luật cũ, buổi hôm qua đóng, không làm tiếp", () => {
+    const D = ds(0), mai = ds(1);
+    return voiDongHo(datGio => { datGio(D, 23, 50); return khoF1(TU_C2, async P => {
+      const a = await lamNuaBuoi(P);
+      P.win.close();
+      datGio(mai, 3, 30);
+      const P2 = loadPage("hoc-sinh.html", EM_F1);
+      try {
+        await wait(400);
+        const b = JSON.parse(await P2.win.eval(`(async function(){
+          curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+          const x = await startReviewBucket(student, "today", bk, true);
+          return JSON.stringify({ id: x.session && x.session.id, od1: (bk.od1 || []).length }); })()`));
+        if (b.id === a.id) return "03:30 vẫn làm tiếp buổi hôm qua — luật cũ phải đóng nó";
+        const cu = DB.study_sessions.find(x => x.id === a.id);
+        if (cu.status !== "abandoned") return "03:30 buổi hôm qua không bị đóng: " + cu.status;
+        return b.od1 === 10 ? true : "10 từ chưa làm phải sang 'Quá hạn 1 ngày', đang " + b.od1;
+      } finally { P2.win.close(); }
+    }); });
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

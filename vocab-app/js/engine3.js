@@ -4238,12 +4238,26 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
 // bấm; đóng phiên chỉ là ghi lại đúng sự thật "lượt này không làm nốt".
 // ⚠️ Chỉ đụng phiên ÔN của NGÀY TRƯỚC. Phiên bài tập trong bộ thì KHÔNG — lượt
 // bài tập dở được phép làm tiếp sang hôm sau (xem getModeStatuses).
+//
+// ⚠️ NGOẠI LỆ QUA ĐÊM (đề xuất 14, PG duyệt 10/12/2026): trước GIO_CHO_LAM_TIEP giờ sáng
+// thì CHỪA buổi ôn của HÔM QUA — em học 23:50, điện thoại tự tải lại trang lúc 00:05
+// vẫn làm tiếp được đúng buổi đó (phienOnDoHomQua). Từ 3 giờ trở đi: luật cũ.
 async function dongPhienOnCu(studentId, today) {
   const { error } = await sb.from("study_sessions")
     .update({ status: "abandoned", updated_at: new Date().toISOString() })
     .eq("student_id", studentId).eq("kind", "daily_review")
-    .eq("status", "in_progress").lt("session_date", today);
+    .eq("status", "in_progress").lt("session_date", choLamTiepHomQua() ? addDaysStr(-1) : today);
   if (error) console.warn("đóng phiên ôn cũ:", error.message);
+}
+const GIO_CHO_LAM_TIEP = 3;
+function choLamTiepHomQua() { return gioVN() < GIO_CHO_LAM_TIEP; }
+// Buổi ôn HÔM QUA còn dở, khi giờ < GIO_CHO_LAM_TIEP. Ngoài giờ đó: [] và KHÔNG tốn lượt mạng.
+// Dấu chuỗi khi làm xong đi theo luật V8 sẵn có (renderReviewDone ghi cho ngày của buổi).
+async function phienOnDoHomQua(studentId) {
+  if (!choLamTiepHomQua()) return [];
+  return (await fetchAllStrict(() => sb.from("study_sessions").select("*")
+    .eq("student_id", studentId).eq("kind", "daily_review").eq("status", "in_progress")
+    .eq("session_date", addDaysStr(-1)).order("created_at").order("id"))) || [];
 }
 
 async function loadDueBuckets(student) {
@@ -4262,7 +4276,7 @@ async function loadDueBuckets(student) {
   // Nó chỉ sửa phiên ôn của NGÀY TRƯỚC, còn mọi lượt đọc dưới đây chỉ đọc phiên
   // HÔM NAY — không dính nhau, nên chờ chung. Vẫn phải đứng ĐẦU mảng: lệnh .update()
   // của nó xoá đệm study_sessions ngay lúc gọi, trước khi các lượt đọc bắt đầu.
-  const [, cfg, b, sessions, phienBaiTap] = await Promise.all([
+  const [, cfg, b, sessions, phienBaiTap, phienHomQua] = await Promise.all([
     dongPhienOnCu(student.id, today),
     loadConfig(),
     loadReviewBundle(student),       // {due, all} — lịch sử trả lời đọc SAU khi cắt
@@ -4279,7 +4293,8 @@ async function loadDueBuckets(student) {
     fetchAllStrict(() => sb.from("study_sessions")
       .select("state,created_at").eq("student_id", student.id)
       .eq("kind", "exercise").eq("session_date", today)
-      .order("created_at").order("id"))
+      .order("created_at").order("id")),
+    phienOnDoHomQua(student.id)
   ]);
   const fixed = {};
   (sessions || []).forEach(s => {
@@ -4294,6 +4309,10 @@ async function loadDueBuckets(student) {
     }
     (s.question_order || []).forEach(it => { if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; });
   });
+  // Buổi ôn hôm qua còn dở (trước 3 giờ sáng): từ của nó ở lại ĐÚNG mục của buổi, không rơi
+  // sang "Quá hạn 1 ngày" — nút mục ấy mới mở lại được đúng buổi (đề xuất 14).
+  phienHomQua.forEach(s => (s.question_order || []).forEach(it => {
+    if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; }));
   // Ảnh chụp của phiên bài tập điền vào những chỗ phiên ôn chưa nói tới.
   // ⚠️ Từ PG ĐÃ DUYỆT cho nghỉ không bao giờ quay lại được: b.due đã loại chúng
   // từ trước (loadReviewBundle lọc bằng laDaRetire), mà bucketOf chỉ chạy trên
@@ -4751,10 +4770,13 @@ async function startReviewBucket(student, bucketKey, buckets, boQuaThuTu = false
   return p;
 }
 async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
-  const status = await reviewBucketStatus(student.id);
+  const [status, homQua] = await Promise.all([reviewBucketStatus(student.id), phienOnDoHomQua(student.id)]);
   // Đang làm dở thì cho làm tiếp, kể cả khi thứ tự đã đổi — bài dở phải được làm
   // nốt chứ không bỏ giữa chừng.
   if (status.inProg[bucketKey]) return { session: status.inProg[bucketKey], resumed: true };
+  // Buổi của HÔM QUA còn dở, mới qua 0h chưa tới 3 giờ → làm tiếp đúng buổi đó (đề xuất 14).
+  const cuaHomQua = homQua.find(s => s.mode === bucketKey);
+  if (cuaHomQua) return { session: cuaHomQua, resumed: true };
 
   // ⚠️ TỰ KIỂM TRA THỨ TỰ ở đây, không tin vào nút bên ngoài. Nút chỉ là gợi ý;
   // gọi thẳng hàm này từ cửa sổ Console hoặc mở bằng đường dẫn khác là vượt mặt
