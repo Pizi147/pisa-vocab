@@ -1415,7 +1415,8 @@
       // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
-      veMucTieu({ need, doneW, soMuc: soMucConViec });
+      veMucTieu({ need, doneW, soMuc: soMucConViec,
+                  chuoi: loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr())) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
@@ -1443,7 +1444,8 @@
     // Giấy & Mực bước 2: chỉ còn nhãn · số · một câu — không vòng tròn %.
     // Dòng luật chuỗi (PG chọn A, 09/12/2026): số liệu thật — em làm 233 câu bài trong
     // bộ mà chuỗi vẫn 0, tưởng web tính sai. Luật giữ nguyên, chỉ nói ra lúc còn việc ôn.
-    function veMucTieu({ need, doneW, soMuc }) {
+    // `chuoi` (R2#7): câu "còn thiếu gì để giữ chuỗi" từ loiGiuChuoi. Không truyền = câu luật cũ.
+    function veMucTieu({ need, doneW, soMuc, chuoi }) {
       const gc = document.getElementById("goal-card");
       if (!need && !_todayWords) { gc.style.display = "none"; return; }
       const finished = need > 0 && doneW >= need;
@@ -1453,7 +1455,8 @@
           <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay!" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
           <p class="goal-so">${need ? `${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
           <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.`}</p>
-          ${finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
+          ${chuoi ? `<p class="goal-chuoi muted">${chuoi}</p>`
+            : finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
         </div>`;
     }
 
