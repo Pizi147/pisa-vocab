@@ -39,7 +39,8 @@ const CONFIG = `window.APP_CONFIG = { SUPABASE_URL: "https://kho.supabase.co", S
 
 // Thay createClient bằng một client chuyển mọi truy vấn về /__kho (kho giả trong node).
 const CLIENT = `;(function(){
-  var goi = function(b){ return fetch("/__kho", { method: "POST", body: JSON.stringify(b) }).then(function(r){ return r.json(); }); };
+  var goi = function(b){ try { b.st = (new Error().stack || "").split("\\n").slice(2).map(function(x){ return (x.match(/at (?:async )?([\\w$.]+) /) || [])[1]; }).filter(function(x){ return x && !/^(Object|Proxy|Promise|chay|q|goi)\\b/.test(x); }).slice(0, 4).join("<"); } catch (e) {}
+    return fetch("https://kho.supabase.co/__kho", { method: "POST", mode: "cors", body: JSON.stringify(b) }).then(function(r){ return r.json(); }); };
   var tao = function(){
     var from = function(t){ var ops = [], p = null;
       var chay = function(){ return p || (p = goi({ k: "from", t: t, ops: ops })); };
@@ -57,17 +58,68 @@ const CLIENT = `;(function(){
   window.supabase.createClient = tao;
 })();`;
 
+// Hàm GHI mà kho thật đã có (V12–V23 đã chạy, xem KHO-THAT.md §8) nhưng kho giả của
+// do-toc-do.js thiếu: không có thì web đi đường lui "ghi ba bước" và số đo trả lời sai.
+function rpcGhi(ten, a) {
+  DB.study_sessions = DB.study_sessions || [];
+  if (ten === "phien_ban_ghi_luot") return { data: 23, error: null };
+  if (ten === "lay_hoac_tao_phien_v16") {
+    const cu = DB.study_sessions.find(x => x.student_id === a.p_student && x.kind === a.p_kind && x.status === "in_progress"
+      && String(x.set_id || "") === String(a.p_set || "") && String(x.mode || "") === String(a.p_mode || ""));
+    if (cu) return { data: cu, error: null };
+    const moi = { id: "ss" + DB.study_sessions.length, student_id: a.p_student, kind: a.p_kind, set_id: a.p_set || null,
+      mode: a.p_mode || null, round_no: a.p_round || 1, session_date: a.p_ngay, question_order: a.p_cau || [],
+      current_index: 0, status: "in_progress", state: a.p_state || {}, created_at: new Date().toISOString() };
+    DB.study_sessions.push(moi);
+    return { data: moi, error: null };
+  }
+  if (ten === "cap_nhat_tien_do_phien_v16") {
+    const ss = DB.study_sessions.find(x => x.id === a.p_session);
+    if (!ss) return { data: null, error: { message: "không có phiên" } };
+    if (a.p_index != null && a.p_index > ss.current_index) ss.current_index = a.p_index;
+    if (a.p_status) ss.status = a.p_status;
+    return { data: { ...ss }, error: null };
+  }
+  if (ten === "ghi_luot_tra_loi_v15") {
+    DB.question_attempts.push({ id: DB.question_attempts.length + 1, student_id: a.p_student, word_id: a.p_word,
+      question_id: a.p_question, session_id: a.p_session, exercise_kind: a.p_kind, result: a.p_result,
+      is_first_of_day: false, answered_at: new Date().toISOString(), item_index: a.p_item_index });
+    const ss = DB.study_sessions.find(x => x.id === a.p_session);
+    if (ss && a.p_next_index != null) ss.current_index = Math.max(ss.current_index, a.p_next_index);
+    return { data: { first_of_day: false, persisted: true, o_xong: true, phien_xong: false, con_thieu: [],
+      current_index: ss ? ss.current_index : null, status: "in_progress", v: 15 }, error: null };
+  }
+  return null;
+}
+// Kho giả của do-toc-do.js KHÔNG lưu lệnh ghi (upsert/update chỉ trả lại dòng), nên
+// lần mở sau web lại ghi y như lần đầu — chuỗi chờ dài hơn ngoài đời. Ghi thật vào DB.
+function ghiThat(t, ops) {
+  const m = Object.fromEntries(ops.map(([k, a]) => [k, a]));
+  DB[t] = DB[t] || [];
+  const loc = r => ops.every(([k, a]) => k === "eq" ? String(r[a[0]]) === String(a[1])
+    : k === "in" ? (a[1] || []).map(String).includes(String(r[a[0]]))
+    : k === "lt" ? r[a[0]] < a[1] : true);
+  if (m.update) DB[t].filter(loc).forEach(r => Object.assign(r, m.update[0]));
+  const moi = m.upsert || m.insert;
+  if (moi) [].concat(moi[0]).forEach(r => {
+    const cu = t === "srs_states" && DB[t].find(x => x.student_id === r.student_id && x.word_id === r.word_id);
+    if (cu) { if (!(moi[1] && moi[1].ignoreDuplicates)) Object.assign(cu, r); }
+    else DB[t].push({ id: t + DB[t].length, ...r });
+  });
+}
 let GOI = [];          // { bat, xong, nhan } mỗi lượt Supabase, theo giờ máy chủ
 const ETAG = {};
 function phucVu(req, res) {
   if (req.url === "/__kho") {
+    if (req.method === "OPTIONS") { res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }); return res.end(); }
     let s = ""; req.on("data", c => s += c);
     req.on("end", async () => {
       const bat = Date.now(), b = JSON.parse(s);
       let kq;
       try {
-        if (b.k === "rpc") kq = await sbMock.rpc(b.ten, b.args);
+        if (b.k === "rpc") kq = rpcGhi(b.ten, b.args) || await sbMock.rpc(b.ten, b.args);
         else {
+          ghiThat(b.t, b.ops);
           let q = sbMock.from(b.t);
           for (const [m, a] of b.ops) if (q && typeof q[m] === "function") q = q[m](...a);
           kq = await q;
@@ -75,8 +127,8 @@ function phucVu(req, res) {
       } catch (e) { kq = { data: null, error: { message: String(e && e.message) } }; }
       await new Promise(r => setTimeout(r, TRE_KHO));
       const body = zlib.gzipSync(JSON.stringify(kq || { data: null, error: null }));
-      GOI.push({ bat, xong: Date.now(), nhan: b.k === "rpc" ? "rpc:" + b.ten : b.t, byte: body.length });
-      res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip" });
+      GOI.push({ bat, xong: Date.now(), nhan: (b.k === "rpc" ? "rpc:" + b.ten : b.t) + "  " + (b.st || ""), byte: body.length });
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip", "Access-Control-Allow-Origin": "*" });
       res.end(body);
     });
     return;
@@ -142,8 +194,24 @@ async function moTrinhDuyet(browser, file) {
         localStorage.setItem("vocab_student", JSON.stringify(sv));
       }
     } catch (e) {}
-    window.__lt = []; window.__mut = 0;
-    try { new PerformanceObserver(l => l.getEntries().forEach(e => __lt.push(e.startTime + e.duration))).observe({ type: "longtask", buffered: true }); } catch (e) {}
+    // Math.random cố định: bài ôn xáo câu giống nhau mỗi lần đo → so TRƯỚC/SAU được
+    let hat = 12345; Math.random = () => (hat = (hat * 16807) % 2147483647) / 2147483647;
+    window.__lt = []; window.__ltd = []; window.__mut = 0;
+    try { new PerformanceObserver(l => l.getEntries().forEach(e => { __lt.push(e.startTime + e.duration); __ltd.push([Math.round(e.startTime), Math.round(e.duration)]); })).observe({ type: "longtask", buffered: true }); } catch (e) {}
+    // "Thấy nội dung": lúc màn hình có DỮ LIỆU THẬT (không phải khung trống / "Đang tải")
+    const coNoiDung = () => {
+      const t = document.body ? document.body.innerText : "";
+      if (/hoc-sinh/.test(location.pathname)) return (document.getElementById("home-greet") || {}).textContent === sv.display_name && !!document.querySelector(".set-card");
+      if (/admin\.html/.test(location.pathname)) return /em đã học hôm nay/.test(t);
+      return !!document.querySelector("input");
+    };
+    window.__nd = 0; window.__on = 0;
+    // khối "Ôn hôm nay x/y" của trang em chỉ đúng khi gói ôn tập đã tải xong
+    const coOn = () => /hoc-sinh/.test(location.pathname) && /Ôn hôm nay\s+\d+\/\d+\s+từ/.test(document.body ? document.body.innerText : "");
+    const hoi = () => { if (!window.__nd && coNoiDung()) window.__nd = performance.now();
+      if (!window.__on && coOn()) window.__on = performance.now();
+      if (!window.__nd || (/hoc-sinh/.test(location.pathname) && !window.__on)) setTimeout(hoi, 30); };
+    setTimeout(hoi, 0);
     new MutationObserver(() => { window.__mut = performance.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
     window.speechSynthesis && (window.speechSynthesis.speak = () => {});
   }, [{ id: uuid("s", 0), display_name: "HS 0", class_id: uuid("c", 0) }]);
@@ -159,8 +227,10 @@ async function choYen(page, YEN = 1500, TOI_DA = 60000) {
     const m = await page.evaluate(() => performance.now() - window.__mut).catch(() => 0);
     const dangChay = GOI.length && Date.now() - Math.max(...GOI.map(g => g.xong)) < 400;
     const dangTai = await page.evaluate(() => /đang kiểm tra…|Đang tải/.test(document.body.innerText)).catch(() => false);
-    if (m > YEN && !dangChay && !dangTai) return;
-    if (await page.evaluate(() => typeof supabase === "undefined").catch(() => false)) throw new Error("thư viện Supabase không nạp được — số đo vô nghĩa");
+    if (m > YEN && !dangChay && !dangTai) {
+      if (await page.evaluate(() => typeof supabase === "undefined").catch(() => false)) throw new Error("thư viện Supabase không nạp được — số đo vô nghĩa");
+      return;
+    }
     if (Date.now() - t0 > TOI_DA) return;
   }
 }
@@ -183,14 +253,21 @@ async function moTrang(browser, port, file, them) {
   const doMo = async (ten) => {
     GOI = [];
     for (const k in byte) delete byte[k];
+    const tGoto = Date.now();
     await page.goto(`http://localhost:${port}/${file}`, { waitUntil: "commit" });
     await choYen(page);
     const s = await page.evaluate(() => ({
       fcp: (performance.getEntriesByName("first-contentful-paint")[0] || {}).startTime || 0,
-      ve: window.__mut, lt: Math.max(0, ...__lt) }));
+      nd: window.__nd, on: window.__on, ve: window.__mut, lt: Math.max(0, ...__lt.filter(x => x <= window.__nd + 50)) }));
+    if (process.env.SOI) { const r = await page.evaluate(() => performance.getEntriesByType("resource").concat(performance.getEntriesByType("navigation"))
+        .filter(e => !/__kho/.test(e.name)).map(e => [Math.round(e.startTime), Math.round(e.responseEnd), e.name.replace(/^https?:\/\/[^/]+/, "").slice(0, 60)]));
+      r.sort((a, b) => a[0] - b[0]).forEach(x => console.log(`    tài nguyên ${String(x[0]).padStart(5)} → ${String(x[1]).padStart(5)} ms  ${x[2]}`)); }
     if (process.env.SOI) console.log("  [" + file + " " + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
-    if (process.env.SOI) inChuoi(file + " " + ten);
-    kq[ten] = { fcp: s.fcp, ve: s.ve, bam: Math.max(s.ve, s.lt), luot: GOI.length, sau: doSau(GOI),
+    if (process.env.SOI) { inChuoi(file + " " + ten);
+      if (GOI.length) console.log("    lượt kho đầu tiên bắt đầu sau goto: " + (Math.min(...GOI.map(g => g.bat)) - tGoto) + " ms · nội dung lúc " + Math.round(s.nd) + " ms");
+      console.log("    tác vụ dài (bắt đầu, dài): " + JSON.stringify(await page.evaluate(() => __ltd))); }
+    if (s.on) kq[ten + " · khối Ôn hôm nay"] = { nd: s.on, bam: s.on, ve: s.on, luot: 0, sau: 0, kb: 0 };
+    kq[ten] = { fcp: s.fcp, nd: s.nd, ve: s.ve, bam: Math.max(s.nd, s.lt), luot: GOI.length, sau: doSau(GOI),
       kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024, byte: { ...byte } };
   };
   await doMo("Mở lần 1");
@@ -208,9 +285,11 @@ async function moTrang(browser, port, file, them) {
 function cdnGia() {
   const { execSync } = require("child_process");
   const d = fs.mkdtempSync(path.join(require("os").tmpdir(), "cdn-"));
-  execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${d}/k.pem -out ${d}/c.pem -days 2 -subj /CN=cdn.jsdelivr.net`, { stdio: "ignore" });
+  execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${d}/k.pem -out ${d}/c.pem -days 2 -subj /CN=gia`, { stdio: "ignore" });
   const lib = zlib.gzipSync(Buffer.concat([fs.readFileSync(SB_LIB), Buffer.from(CLIENT)]));
-  return require("https").createServer({ key: fs.readFileSync(d + "/k.pem"), cert: fs.readFileSync(d + "/c.pem") }, (req, res) => {
+  // HTTP/2 như Supabase (sau Cloudflare) và jsDelivr thật: không có trần 6 kết nối của HTTP/1.1
+  return require("http2").createSecureServer({ key: fs.readFileSync(d + "/k.pem"), cert: fs.readFileSync(d + "/c.pem"), allowHTTP1: true }, (req, res) => {
+    if (req.url.startsWith("/__kho")) return phucVu(req, res);
     // như jsDelivr với phiên bản ghim: cache 1 năm, CORS mở
     res.writeHead(200, { "Content-Type": "application/javascript", "Content-Encoding": "gzip",
       "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=31536000, immutable" });
@@ -226,8 +305,8 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
   const cdn = cdnGia();
   await new Promise(r => cdn.once("listening", r));
   const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}),
-    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "cdn.jsdelivr.net,localhost,127.0.0.1" } } : {}),
-    args: [`--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${cdn.address().port}`, "--ignore-certificate-errors"] });
+    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "cdn.jsdelivr.net,kho.supabase.co,localhost,127.0.0.1" } } : {}),
+    args: [`--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${cdn.address().port}, MAP kho.supabase.co 127.0.0.1:${cdn.address().port}`, "--ignore-certificate-errors"] });
   const CAC = {
     "dang-nhap.html": null,
     "hoc-sinh.html": async (page, kq) => {
@@ -237,19 +316,27 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
       const truoc = await page.evaluate(() => document.getElementById("bai-dem")?.textContent);
       GOI = [];
       const t0 = Date.now();
+      // Câu hiện tại không phải trắc nghiệm (gõ, nối từ...) → đưa câu trắc nghiệm đầu tiên lên (chỉ trong máy, để đo)
+      await page.evaluate(() => { const o = curSession.question_order, i = curSession.current_index;
+        if (Array.isArray(o[i].options) && !o[i].group) return;
+        const j = o.findIndex((x, k) => k > i && Array.isArray(x.options) && !x.group && x.correct != null);
+        if (j > 0) { [o[i], o[j]] = [o[j], o[i]]; renderQuestion(); } }).catch(e => console.log("  đổi câu: " + e.message));
+      await ngu(300);
       const co = await page.evaluate(() => { const it = curSession.question_order[curSession.current_index];
         const b = document.querySelectorAll(".choice")[it.correct]; if (!b) return false; b.click(); return true; }).catch(() => false);
+      if (!co) console.log("  ⚠ không bấm được câu trắc nghiệm nào — bỏ mục Trả lời");
       if (co) {
         await page.waitForSelector(".choice.correct", { timeout: 30000 }).catch(() => {});
         const tPh = Date.now() - t0;
         await page.waitForFunction(t => document.getElementById("bai-dem")?.textContent !== t, truoc, { timeout: 30000 }).catch(() => {});
+        if (process.env.SOI) inChuoi("Trả lời");
         kq["Trả lời → hiện đúng/sai"] = { ve: tPh, bam: tPh, luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
         kq["Trả lời → câu kế"] = { ve: Date.now() - t0, bam: Date.now() - t0, luot: GOI.length, sau: doSau(GOI), kb: 0 };
       }
       await page.evaluate(() => showHome());
       await choYen(page);
-      await doThaoTac(page, "Mở một bộ", () => page.evaluate(() => openSet(document.querySelector("[data-set],[data-set-id]")?.dataset.set
-        || document.querySelector("[data-set],[data-set-id]")?.dataset.setId || curSetId)), kq);
+      await doThaoTac(page, "Mở một bộ", () => page.evaluate(id => openSet(id), uuid("e", 0)), kq);
+      await page.evaluate(() => showHome()); await choYen(page);   // lần mở 2 đo lại trang chủ
     },
     "admin.html": async (page, kq) => {
       await doThaoTac(page, "Lớp & HS", () => page.evaluate(() => showTab("classes")), kq);
@@ -261,17 +348,18 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
   const tat = {};
   for (let l = 0; l < LAN; l++)
     for (const [f, them] of Object.entries(CAC)) {
+      if (process.env.CHI && !process.env.CHI.split(",").includes(f)) continue;
       const kq = await moTrang(browser, port, f, them);
       for (const [ten, v] of Object.entries(kq)) (tat[f + " · " + ten] = tat[f + " · " + ten] || []).push(v);
     }
   await browser.close(); server.close(); cdn.close();
   const s = ms => (ms / 1000).toFixed(2) + "s";
   console.log(`\nSlow 4G (RTT ${RTT}ms, 1,6 Mbps) · CPU ×4 · Supabase +${TRE_KHO}ms/lượt · ${LAN} lần, trung vị\nAPP=${APP}\n`);
-  console.log("Màn / thao tác".padEnd(44) + "chữ đầu  vẽ xong  bấm được  lượt  nối tiếp  KB kho  | byte trang (KB, đã nén)");
+  console.log("Màn / thao tác".padEnd(44) + "chữ đầu  nội dung  bấm được  đứng yên  lượt  nối tiếp  KB kho  | byte trang (KB, đã nén)");
   for (const [ten, ds] of Object.entries(tat)) {
     const m = k => trungVi(ds.map(d => d[k] || 0));
     const b = ds[0].byte ? Object.entries(ds[0].byte).map(([k, v]) => `${k} ${(v / 1024).toFixed(0)}`).join(" · ") : "";
-    console.log(ten.padEnd(44) + (ds[0].fcp != null ? s(m("fcp")) : "  -  ").padStart(7) + s(m("ve")).padStart(9) + s(m("bam")).padStart(10)
+    console.log(ten.padEnd(44) + (ds[0].fcp != null ? s(m("fcp")) : "  -  ").padStart(7) + (ds[0].nd != null ? s(m("nd")) : "  -  ").padStart(9) + s(m("bam")).padStart(10) + s(m("ve")).padStart(10)
       + String(m("luot")).padStart(6) + String(m("sau")).padStart(9) + m("kb").toFixed(0).padStart(8) + "  | " + b);
   }
   if (process.env.JSON) fs.writeFileSync(process.env.JSON, JSON.stringify(tat, null, 1));
