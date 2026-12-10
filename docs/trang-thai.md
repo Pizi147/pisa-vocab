@@ -2,7 +2,7 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#107. Cache v184.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#107. Cache v185 trên nhánh.
 - Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
   · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
@@ -25,7 +25,8 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - R1 XONG 18:29 (65d59a7). Cả 3 nhánh rà đã gộp vào nhánh điều phối (chỉ docs + mô phỏng).
 - SỬA NGAY (lỗi rõ): F1 phía em = R3#1 nghĩa 4 phương án khi sai · R3#2 câu điền từ trong bộ hết vĩnh viễn · R2#1 Bỏ qua từ nợ → buổi không đóng (XÁC MINH trên SQL thật — R1#8 nói chỉ kho giả) · R1#8 kho giả.
   F2 số liệu/thầy = R2#2 chuỗi ô≠biểu đồ · R2#3 phần chờ tới lượt bị gọi "cần ôn/bỏ quên" · R2#9 chuỗi >91 ngày · R2#10 im ắng không trừ ngày rảnh · R1#3 "Đã xong—thôi nhắc" đẩy từ nợ vào QH1/QH2 · R1#5 Tồn đọng thiếu từ chưa có dòng srs · R3#11 KHO-THAT.
-- F1 XONG 18:56 (644b74a), điều phối ĐÃ RÀ + GỘP (npm test 999·156·255·8, ảnh màn sai đủ nghĩa). R2#1 KHÔNG phải lỗi thật (kho thật đóng buổi bình thường; chỉ kho giả) → đã sửa kho giả. Chờ F2 rồi PR chung, CACHE v185.
+- F1 XONG 18:56 (644b74a), điều phối ĐÃ RÀ + GỘP (npm test 999·156·255·8, ảnh màn sai đủ nghĩa). R2#1 KHÔNG phải lỗi thật (kho thật đóng buổi bình thường; chỉ kho giả) → đã sửa kho giả. F2 XONG 19:21 (0f06d6b), đã rà + gộp. CACHE v185. npm test 1006·156·255·8. Tạo PR chung F1+F2.
+- F2 để lại: tab Lớp&HS "im ắng ≥7" chưa trừ ngày rảnh · Tổng quan "Từ quá hạn/em", báo cáo tuần "Đang nợ", nhãn "bỏ quên" thẻ bộ vẫn đếm cả phần chờ tới lượt.
 - Giao 18:31: F1 session_01QgWEDDMN9UxWQwBNyiyNpb (nhánh claude/sua-f1-hoc-sinh) · F2 session_01QgWEDEFma51RGsdgP3BHMb (nhánh claude/sua-f2-so-lieu). R1/R2/R3 xong, chưa archive.
 - HỎI PG: Bỏ qua bừa vẫn chuỗi (R2#5/R3#3/R3#4) · luyện BT sớm sai tụt bậc (R1#1) · em yếu quá tải tuần 9–10 (R1#2, L3) · học qua 0h tải lại (R3#6) · nâng cấp R2#7 chip, R2#8/R3#5 cờ làm vội, R1#4 rải hẹn, R2#12 trùng tên.
 
