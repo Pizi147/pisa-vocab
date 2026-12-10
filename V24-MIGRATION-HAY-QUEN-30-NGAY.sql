@@ -192,11 +192,56 @@ end;
 $$;
 grant execute on function ghi_luot_tra_loi_v15(uuid, uuid, uuid, uuid, text, text, jsonb, int, boolean, text, int, uuid) to anon;
 grant execute on function ghi_luot_tra_loi_v15(uuid, uuid, uuid, uuid, text, text, jsonb, int, boolean, text, int, uuid) to authenticated;
+create or replace function tom_tat_luot_theo_ngay(p_tu timestamptz)
+returns json
+language sql
+stable
+as $ham$
+  select coalesce(json_agg(ket), '[]'::json)
+  from (
+    select a.student_id,
+           to_char((a.answered_at at time zone 'UTC' + interval '7 hours')::date,
+                   'YYYY-MM-DD') as ngay,
+           count(*)::int as tong,
+           count(*) filter (where a.result = 'correct')::int as dung,
+           count(*) filter (where a.result = 'skipped')::int as bo_qua
+    from question_attempts a
+    where a.answered_at >= p_tu
+    group by a.student_id, 2
+  ) ket;
+$ham$;
+create or replace function srs_tat_ca()
+returns json
+language sql
+stable
+as $ham$
+  select coalesce(json_agg(ket), '[]'::json)
+  from (
+    select s.id,
+           s.student_id,
+           s.word_id,
+           s.stage,
+           s.correct_days,
+           s.lapses,
+           s.is_retired,
+           s.self_retired,
+           to_char(s.next_review_date, 'YYYY-MM-DD') as next_review_date,
+           s.auto_qua_han,
+           s.hoan_tat_bac_5,
+           s.recover_stage,
+           to_char(s.lan_quen_cuoi, 'YYYY-MM-DD') as lan_quen_cuoi
+    from srs_states s
+  ) ket;
+$ham$;
+grant execute on function tom_tat_luot_theo_ngay(timestamptz) to anon;
+grant execute on function tom_tat_luot_theo_ngay(timestamptz) to authenticated;
+grant execute on function srs_tat_ca() to anon;
+grant execute on function srs_tat_ca() to authenticated;
 create or replace function phien_ban_ghi_luot() returns int
 language sql immutable as $v$ select 24 $v$;
 grant execute on function phien_ban_ghi_luot() to anon;
 grant execute on function phien_ban_ghi_luot() to authenticated;
 do $xong$
 begin
-  raise notice 'V24 ĐÃ CÀI XONG. "Hay quên" nay chỉ tính các lần quên trong 30 ngày gần nhất. Chỉ thêm cột lan_quen_cuoi, không đổi bậc hay lịch ôn của em nào.';
+  raise notice 'V24 ĐÃ CÀI XONG. "Hay quên" nay chỉ tính các lần quên trong 30 ngày gần nhất. Thêm cột lan_quen_cuoi và cột bo_qua cho bảng gom theo ngày, không đổi bậc hay lịch ôn của em nào.';
 end $xong$;

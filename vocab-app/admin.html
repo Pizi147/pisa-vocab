@@ -1171,8 +1171,8 @@
         if (r.ngay < moc14) return;       // cửa sổ chung 30 ngày, ô này chỉ tính 14
         const p = g(r.student_id);
         p.t += r.tong; p.c += r.dung;
-        if (r.ngay === today) { p.tToday += r.tong; p.cToday += r.dung; }
-        if (r.ngay === homQua) p.tQua += r.tong;
+        if (r.ngay === today) { p.tToday += r.tong; p.cToday += r.dung; p.hToday = (p.hToday || 0) + cauTinhNgayHoc(r); }
+        if (r.ngay === homQua) { p.tQua += r.tong; p.hQua = (p.hQua || 0) + cauTinhNgayHoc(r); }
         if (r.ngay >= tuan) { p.t7 += r.tong; p.c7 += r.dung; }
         if (!p.last || r.ngay > p.last) p.last = r.ngay;
       });
@@ -1192,7 +1192,8 @@
       // coHocNgay: một hàm cho cả HÔM NAY lẫn HÔM QUA (ô 1 ghi "hôm qua x%"),
       // để hai con số đặt cạnh nhau đo bằng đúng một thước.
       const coHocNgay = (id, ngay) => {
-        const cau = ngay === today ? (per[id]?.tToday || 0) : (per[id]?.tQua || 0);
+        // Mốc 10 câu chỉ đếm câu trả lời thật, không đếm Bỏ qua (R3#4) — cauTinhNgayHoc.
+        const cau = ngay === today ? (per[id]?.hToday || 0) : (per[id]?.hQua || 0);
         const duTu = (per[id]?.learned || 0) >= MOC_TU_DANG_HOC;
         // ⚠️ KHÔNG thêm `&& !cau`: ngày rảnh làm 5 câu mà thành "không học" còn 0 câu thành
         // "có học" là vô lý, và trang em không có điều kiện đó (rà soát 25/11, V1).
@@ -6855,7 +6856,7 @@
       // cả tuần. Cùng một luật với ô "Hôm nay có học" ở Tổng quan và với trang em.
       const cauTheoNgay = {};
       (atts || []).forEach(a => {
-        if (!a.student_id || a.exercise_kind === "game") return;
+        if (!a.student_id || a.exercise_kind === "game" || a.result === "skipped") return;   // Bỏ qua không tính mốc 10 câu (R3#4)
         const d = ngayVN(new Date(a.answered_at));
         const cua = cauTheoNgay[a.student_id] = cauTheoNgay[a.student_id] || {};
         cua[d] = (cua[d] || 0) + 1;
@@ -7731,7 +7732,7 @@
         if (ser.duDuLieu === false) throw new Error(`Chưa tải đủ dữ liệu của ${s.display_name}: ${loiNgan(ser.loiDoc)}`);
         if (act.streak == null) throw new Error(`Chưa tải đủ chuỗi ngày học của ${s.display_name}`);
         const duTu = p.learned >= MOC_TU_DANG_HOC;
-        const coHoc = i => laNgayCoHoc(ser.count[i], !!ser.flow?.[i], duTu && !!ser.ranh?.[i]);
+        const coHoc = i => laNgayCoHoc((ser.hoc || ser.count)[i], !!ser.flow?.[i], duTu && !!ser.ranh?.[i]);
         // Chuỗi = CÙNG nguồn trang em (getStudentActivity). Đếm trong khung 7 ngày thì em
         // chuỗi 21 in ra "7" gửi phụ huynh (R2#2).
         const chuoi = act.streak;
