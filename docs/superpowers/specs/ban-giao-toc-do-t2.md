@@ -17,4 +17,4 @@
 - Không. Đề xuất cho PG: reset thống kê, đo lại sau 1 tuần.
 
 ## Lệnh kiểm
-- `npm test`
+- `npm test` → 1024 · 163 · 262 · 8 — 0 lỗi (10/12)
