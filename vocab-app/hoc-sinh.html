@@ -134,11 +134,11 @@
 
       <!-- Lọc bằng vài nút bấm thay cho 4 ô chọn: em bấm 1 phát là ra, không phải
            đọc hiểu "sắp xếp theo % thuộc tăng dần" nữa. Mặc định đã xếp từ yếu lên trước. -->
-      <div class="pg-chips" id="pg-chips" onclick="if(event.target.classList.contains('chip'))pgChip(event.target)">
-        <button class="chip on"    data-f="">Tất cả</button>
-        <button class="chip"       data-f="due"><span data-ic="flame"></span> Cần ôn</button>
-        <button class="chip"       data-f="weak"><span data-ic="alert"></span> Còn yếu</button>
-        <button class="chip"       data-f="mastered"><span data-ic="trophy"></span> Nhớ tốt</button>
+      <div class="pg-chips" id="pg-chips" onclick="const c=event.target.closest('.chip');if(c)pgChip(c)">
+        <button class="chip on"    data-f="" aria-pressed="true">Tất cả</button>
+        <button class="chip"       data-f="due" aria-pressed="false"><span data-ic="flame"></span> Cần ôn</button>
+        <button class="chip"       data-f="weak" aria-pressed="false"><span data-ic="alert"></span> Còn yếu</button>
+        <button class="chip"       data-f="mastered" aria-pressed="false"><span data-ic="trophy"></span> Nhớ tốt</button>
         <span class="spacer"></span>
         <!-- Pop sticker 11/2026: kính lúp là biểu tượng SVG trong nhãn bọc ô (không
              còn emoji trong placeholder); aria-label vì chữ gợi ý không phải nhãn. -->
@@ -426,6 +426,9 @@
     document.addEventListener("click", e => {
       const tk = document.getElementById("tai-khoan");
       if (tk?.open && !tk.contains(e.target)) tk.open = false;
+      // U1 10/12: ô "?" ở Tiến độ — điện thoại không rê chuột được nên lời giải chưa từng hiện
+      const hoi = e.target.closest?.(".k-hoi[data-tip]");
+      if (hoi && matchMedia("(hover: none)").matches) toast(hoi.dataset.tip);
     });
     document.addEventListener("keydown", e => {
       const tk = document.getElementById("tai-khoan");
@@ -2416,7 +2419,8 @@
     let pgFilter = "";
     function pgChip(el) {
       pgFilter = el.dataset.f || "";
-      document.querySelectorAll("#pg-chips .chip").forEach(c => c.classList.toggle("on", c === el));
+      // aria-pressed: chip đang chọn nói bằng lời, không chỉ bằng màu (U1 10/12)
+      document.querySelectorAll("#pg-chips .chip").forEach(c => { c.classList.toggle("on", c === el); c.setAttribute("aria-pressed", c === el); });
       renderMyProgress();
     }
     // từ được coi là "đã học" khi có lượt làm bài, có đánh dấu flashcard, hoặc đã lên bậc

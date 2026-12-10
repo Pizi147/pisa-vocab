@@ -27,6 +27,13 @@ const MAN = [
   ["chi-tiet-bo", "hoc-sinh.html", "openSet('set1')"],
   ["chon-dang-bai", "hoc-sinh.html", "openSet('set1').then(() => openModePicker())"],
   ["chon-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcardPicker())"],
+  // U1 10/12: cảnh khó — tên rất dài, bộ 0 từ, bộ 80 từ, mạng lỗi (kho trả lỗi mọi truy vấn)
+  ["trang-chu-ten-dai", "hoc-sinh.html", "student.display_name = 'Nguyễn Hoàng Phương Thảo Nguyên Khánh Linh'; showHome()"],
+  ["chi-tiet-bo-trong", "hoc-sinh.html", "openSet('set4')"],
+  ["chi-tiet-bo-nhieu", "hoc-sinh.html", "openSet('set5')"],
+  ["mang-loi-trang-chu", "hoc-sinh.html", "LOI_MANG(); showHome()"],
+  ["mang-loi-tien-do", "hoc-sinh.html", "LOI_MANG(); showMyProgress()"],
+  ["mang-loi-bo", "hoc-sinh.html", "LOI_MANG(); openSet('set2')"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
@@ -46,8 +53,8 @@ const MAN = [
   ["ket-qua", "hoc-sinh.html", "phienGia('chon').then(() => { curSession.current_index = 9; return renderDone(); })"],
   // Pop sticker đợt 2: màn kết thúc có số thật (kho giả không giữ lượt trả lời nên
   // thay hai hàm đọc kết quả) — bài tập còn câu sai, và bài ôn xong hết hôm nay.
-  ["xong-bai", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1 }); sessionWrongWords = async () => curBundle.all.slice(0, 3); curSession.current_index = 12; return renderDone(); })"],
-  ["xong-on-tap", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 11, wrong: 1, skipped: 0 }); sessionWrongWords = async () => curBundle.all.slice(2, 3); ghiDauXongFlow = async () => true; xongBatBuoc = () => true; Object.assign(curSession, { kind: 'daily_review', mode: 'od1', current_index: 12 }); return renderDone(); })"],
+  ["xong-bai", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1 }); sessionWrongWords = async () => curBundle.words.slice(0, 3); curSession.current_index = 12; return renderDone(); })"],
+  ["xong-on-tap", "hoc-sinh.html", "phienGia('chon').then(() => { sessionResults = async () => ({ correct: 11, wrong: 1, skipped: 0 }); sessionWrongWords = async () => curBundle.words.slice(2, 3); ghiDauXongFlow = async () => true; xongBatBuoc = () => true; Object.assign(curSession, { kind: 'daily_review', mode: 'od1', current_index: 12 }); return renderDone(); })"],
   ["flashcard-truoc", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning'))"],
   ["flashcard-sau", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => fcFlip())"],
   // GAME NHÁP (§9a): trang thử riêng, mô phỏng chạy trên kho giả của file này
@@ -99,7 +106,9 @@ const DB = {
   vocab_sets: [
     { id: "set1", title: "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu", group_id: "g1", is_published: true, sort_order: 0, description: "Từ vựng chủ đề môi trường" },
     { id: "set2", title: "Unit 4 — Technology", group_id: "g1", is_published: true, sort_order: 1, description: "Công nghệ & đổi mới" },
-    { id: "set3", title: "PISA Reading 1", group_id: "g2", is_published: true, sort_order: 2, description: "" }],
+    { id: "set3", title: "PISA Reading 1", group_id: "g2", is_published: true, sort_order: 2, description: "" },
+    { id: "set4", title: "Unit12-ReadingPassage-Sustainability-AdvancedVocabularyList-Part2 (bộ chưa có từ nào)", group_id: "g2", is_published: true, sort_order: 3, description: "" },
+    { id: "set5", title: "Bộ 80 từ", group_id: "g2", is_published: true, sort_order: 4, description: "" }],
   vocab_words: [], word_senses: [], word_synonyms: [], questions: [], srs_states: [],
   question_attempts: [], flashcard_marks: [], study_sessions: [], app_config: [],
   vocab_set_assignments: [
@@ -114,6 +123,9 @@ let n = 0;
   DB.word_senses.push({ id: "d" + n, word_id: id, part_of_speech: p, definition: d, example_sentence: "The " + t + " matters.", sort_order: 0 });
   DB.questions.push({ id: "q" + n, word_id: id, kind: "cloze_mc", is_active: true, content: { sentence: "We talk about " + t + " today.", answer: t } });
 }));
+for (let k = 0; k < 80; k++) { const [t, p, d] = TU[k % TU.length], id = "w" + (++n);
+  DB.vocab_words.push({ id, term: t + (k >= TU.length ? k : ""), phonetic: "", set_id: "set5", created_at: iso(-30) });
+  DB.word_senses.push({ id: "d" + n, word_id: id, part_of_speech: p, definition: d, example_sentence: "", sort_order: 0 }); }
 DB.vocab_words.slice(0, 14).forEach((w, i) => DB.srs_states.push({ id: "r" + i, student_id: "s1", word_id: w.id,
   stage: (i % 5) + 1, correct_days: (i % 5) + 1, lapses: i % 3 ? 0 : 1, is_retired: i === 13, self_retired: false,
   next_review_date: ds((i % 4) - 2), last_result_date: ds(-(i % 3) - 1), is_priority: i === 2 }));
@@ -200,6 +212,10 @@ window.phienGia = async loai => {
   const goc = renderQuestion; renderQuestion = () => {}; window._renderQuestionGoc = goc;
   return item;
 };
+// mạng lỗi: mọi truy vấn kho trả lỗi "Failed to fetch" như lúc mất sóng
+window.LOI_MANG = () => { const q = new Proxy({}, { get: (_, k) => k === "then"
+  ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+  sb.from = () => q; sb.rpc = () => q; };
 window.APP_CONFIG = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "x" };
 // rpc trả "chưa có hàm" = đường lui (đọc bảng trực tiếp), như kiem-thu-mobile.js
 window.supabase = { createClient: () => ({ from: tu,

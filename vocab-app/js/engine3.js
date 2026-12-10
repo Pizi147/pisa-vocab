@@ -6350,7 +6350,7 @@ function actSavedKey() {
 }
 function actPills(elId, key) {
   return `<div class="act-pills">${ACT_RANGES.map(r =>
-    `<button class="${r.key === key ? "active" : ""}" onclick="drawActivity('${elId}','${r.key}')">${r.label}</button>`
+    `<button class="${r.key === key ? "active" : ""}" aria-pressed="${r.key === key}" onclick="drawActivity('${elId}','${r.key}')">${r.label}</button>`
   ).join("")}</div>`;
 }
 async function mountActivity(elId, ids, opts = {}) {
