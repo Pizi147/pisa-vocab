@@ -161,6 +161,10 @@ Viền 1px; nhãn/badge không viền. Không thẻ lồng thẻ: ô số trong 
   nền trong, viền `--edge`, chữ thường. Nguy hiểm (`.btn-red`): nền `--no-bg` chữ `--no-fg`.
 - Tên cũ `.btn-sun` / `.btn-ink` = nút chính. Nhấn: nhích xuống 1px. Rê chuột: sáng/tối 8%.
 
+- Vùng chạm trang em (U1 10/12): mọi nút, chip, dòng thư mục, ô tìm, liên kết đường dẫn ≥ 44px
+  trên điện thoại. Chữ nhỏ thì nới bằng đệm (liên kết inline) hoặc `::before` trong suốt (ô "?"),
+  không phóng to chữ. Ô "?" (`.k-hoi`) trên máy không rê chuột: chạm là hiện lời giải bằng toast.
+
 ### Chips / Badges
 - Badge: viên thuốc không viền, chữ màu trạng thái trên nền pha 12–14% cùng sắc.
 - Chip lọc / tab đang chọn: nền nhấn pha 14% với `--card`, chữ `--accent`. Một kiểu cho mọi khu.
