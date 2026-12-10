@@ -458,7 +458,8 @@
         const el = document.getElementById("home-greet");
         if (el) el.textContent = student.display_name;
         const d = document.getElementById("home-date");
-        if (d) d.textContent = "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên";
+        // U1 10/12: câu dài cũ chui dưới chip chuỗi + tràn 32px ở 360px; băng phía trên đã nói đủ
+        if (d) d.textContent = "· chưa tải được";
       }
     }
     // THẺ BỘ TỪ ở trang chủ (Giấy & Mực bước 2, 22/11/2026). Thứ tự trong thẻ:

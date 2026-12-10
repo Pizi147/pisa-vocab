@@ -1089,7 +1089,7 @@ html.light .bac-chip.w-bac.b2 { background: #F0CCB1; background: oklch(87% 0.055
 html.light .bac-chip.w-bac.b3 { background: #E1D4AC; background: oklch(87% 0.055 92); }
 html.light .bac-chip.w-bac.b4 { background: #C5D4FA; background: oklch(87% 0.055 268); }
 html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055 155); }
-:is(#set-words, #review-list-body) .w-nut > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+:is(#set-words, #review-list-body) .w-nut > button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 :is(#set-words, #review-list-body) .w-nut .ic { width: 16px; height: 16px; flex: 0 0 auto; }
 @media (max-width: 900px) {
   :is(#set-words, #review-list-body) .word-row {
@@ -1116,7 +1116,7 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
   :is(#set-words, #review-list-body) .w-meta .stat-line { line-height: 1.25; }
   :is(#set-words, #review-list-body) .w-meta { text-align: left; }
   :is(#set-words, #review-list-body) .w-nut { margin-top: 2px; }
-  :is(#set-words, #review-list-body) .w-nut > button { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  :is(#set-words, #review-list-body) .w-nut > button { min-height: 44px; padding-top: 2px; padding-bottom: 2px; }
 }
 @media (max-width: 560px) {
   :is(#set-words, #review-list-body) { padding: var(--s-1) var(--s-3); }
@@ -3082,7 +3082,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
    bằng toast (hoc-sinh.html) — vùng chạm nới ra 44px quanh vòng tròn 14px */
 @media (hover: none) {
   .trang-hs .kpi .k-hoi::before {
-    display: block; content: ""; position: absolute; inset: -15px;
+    display: block; content: ""; position: absolute; inset: -16px;   /* 12px trong viền + 32 = 44 */
     border: 0; opacity: 0; transform: none; visibility: visible;
   }
 }

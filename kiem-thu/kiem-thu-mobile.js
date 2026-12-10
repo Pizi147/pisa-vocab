@@ -2743,6 +2743,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const mo = async (trang, w = 360) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: 740 }, isMobile: true, hasTouch: true });
       await ctx.addInitScript(GIA);
+      // GIA có sẵn phiên em → trang đăng nhập tự chuyển đi; bỏ phiên để đo đúng trang đăng nhập
+      if (trang === "dang-nhap.html") await ctx.addInitScript(() => localStorage.removeItem("vocab_student"));
       await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage(), loiJs = [];
       p.on("pageerror", e => loiJs.push(e.message));
@@ -2816,6 +2818,18 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       }
       ghi("GIAO DIỆN U1: liên kết đăng ký/đăng nhập và nút đầu trang Đoán từ ≥ 44px @360px", !loi.length, loi.join(" · "));
     }
+    // 6) Mạng lỗi ở trang chủ @360: dòng báo cạnh lời chào không tràn ngang, không chui dưới chip chuỗi (trước: tràn 32px)
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(async () => {
+        const q = new Proxy({}, { get: (_, k) => k === "then"
+          ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+        sb.from = () => q; sb.rpc = () => q;
+        await showHome(); await new Promise(r => setTimeout(r, 300));
+        const d = document.getElementById("home-date"), c = document.querySelector(".chao");
+        return { ngang: document.documentElement.scrollWidth - innerWidth, chu: d.textContent, tran: c.scrollWidth > c.clientWidth + 1 };
+      });
+      ghi("GIAO DIỆN U1: mạng lỗi @360px — dòng báo cạnh lời chào gọn, trang không tràn ngang", kq.ngang <= 0 && !kq.tran && kq.chu, JSON.stringify(kq));
+      await ctx.close(); }
   }
 
   // ============================================================
