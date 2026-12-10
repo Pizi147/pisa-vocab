@@ -30,6 +30,12 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Giao 18:31: F1 session_01QgWEDDMN9UxWQwBNyiyNpb (nhánh claude/sua-f1-hoc-sinh) · F2 session_01QgWEDEFma51RGsdgP3BHMb (nhánh claude/sua-f2-so-lieu). R1/R2/R3 xong, chưa archive.
 - HỎI PG: Bỏ qua bừa vẫn chuỗi (R2#5/R3#3/R3#4) · luyện BT sớm sai tụt bậc (R1#1) · em yếu quá tải tuần 9–10 (R1#2, L3) · học qua 0h tải lại (R3#6) · nâng cấp R2#7 chip, R2#8/R3#5 cờ làm vội, R1#4 rải hẹn, R2#12 trùng tên.
 
+## Đợt NÂNG CẤP 10/12 — lời PG nguyên văn: "Nâng cấp hết đi"
+- Hiểu là: làm cả 4 nâng cấp + theo lời khuyên cho 3 luật (đã báo PG, PG phản đối thì sửa lại).
+  G1 phía em: Bỏ qua ≥80% không tính chuỗi, mốc 10 câu chỉ đếm câu thật · luyện BT sớm (từ chưa tới hạn) không đụng lịch/“hay quên” · chip chuỗi nói rõ còn thiếu gì · rải hẹn ±1 ngày.
+  G2 thầy + SQL: L3 "hay quên" chỉ tính 30 ngày (SQL V24) · cờ "làm vội" · cảnh báo trùng tên · phần F2 để lại (Lớp&HS im ắng trừ ngày rảnh; quá hạn/Đang nợ/bỏ quên trừ phần chờ).
+- KẸT: push bị chặn (bộ lọc tự động) → session con chưa lấy được code F1+F2. Chờ PG cho phép push.
+
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
 2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
