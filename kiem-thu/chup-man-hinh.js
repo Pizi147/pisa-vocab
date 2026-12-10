@@ -262,6 +262,38 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
       }, w).catch(e => ({ loi: String(e) }));
       if (d.loi || d.ngang > 0 || d.tran.length || d.thap.length) console.log("  ⚠", may, ten, JSON.stringify(d));
     }
+    // DO=1 (U1 10/12): dò màn học sinh — nút chạm < 44px, tràn ngang, chữ bị cắt, tương phản
+    // chữ < 4.5:1 (màu quy về rgb bằng canvas nên đọc được cả color-mix/oklab). Công cụ dò để sửa tay.
+    if (process.env.DO === "1" && !ten.startsWith("quan-tri")) {
+      const d = await p.evaluate(([W, dt]) => {
+        const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+        const lum = ([r, g, b]) => { const f = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+        const tron = (t, n) => { const a = t[3] / 255; return [0, 1, 2].map(i => t[i] * a + n[i] * (1 - a)); };
+        const nen = e => { const lop = []; for (let a = e; a; a = a.parentElement) { const c = rgba(getComputedStyle(a).backgroundColor); if (c[3]) { lop.push(c); if (c[3] === 255) break; } }
+          let n = rgba(getComputedStyle(document.body).backgroundColor); for (const c of lop.reverse()) n = tron(c, n); return n; };
+        const ten = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : "");
+        const thay = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.opacity !== "0" && !e.closest("[hidden],.hidden,details:not([open]) > :not(summary)"); };
+        const ra = { ngang: document.documentElement.scrollWidth - W, thap: [], cat: [], mo: [] };
+        if (dt) for (const e of document.querySelectorAll("button, a[href], summary, select, input:not([type=hidden]), [role=button], label.chip")) {
+          if (!thay(e) || e.disabled) continue; const r = e.getBoundingClientRect();
+          if (r.height < 44 || r.width < 44) ra.thap.push(ten(e) + " " + Math.round(r.width) + "×" + Math.round(r.height) + " «" + (e.textContent || e.value || "").trim().slice(0, 14) + "»");
+        }
+        for (const e of document.querySelectorAll("body *")) {
+          if (!thay(e) || e.closest(".sr-only") || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          const cs = getComputedStyle(e);
+          if ((cs.overflow + cs.overflowX).includes("hidden") && e.scrollWidth > e.clientWidth + 1 && cs.textOverflow !== "ellipsis") ra.cat.push(ten(e) + " «" + e.textContent.trim().slice(0, 20) + "»");
+          const c = rgba(cs.color); if (!c[3]) continue;
+          const n = nen(e), ch = tron(c, n), L1 = lum(ch), L2 = lum(n), tl = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+          const lon = parseFloat(cs.fontSize) >= 24 || parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700;
+          if (tl < (lon ? 3 : 4.5)) ra.mo.push(ten(e) + " " + tl.toFixed(2) + " «" + e.textContent.trim().slice(0, 18) + "»");
+        }
+        for (const k of ["thap", "cat", "mo"]) ra[k] = [...new Set(ra[k])].slice(0, 12);
+        return ra;
+      }, [w, dt]).catch(e => ({ loi: String(e) }));
+      if (d.loi || d.ngang > 0 || d.thap.length || d.cat.length || d.mo.length) console.log("  ⚠", may, cd, ten, JSON.stringify(d));
+    }
     // CO_CHU=1: in mọi chữ quản trị nhỏ hơn mốc 22/11 (nhãn ≥13px, bảng/danh sách ≥14px)
     // — công cụ dò để sửa tay; phép thử thật nằm ở kiem-thu-mobile.js.
     if (process.env.CO_CHU === "1" && ten.startsWith("quan-tri") && cd === "sang") {
