@@ -18,3 +18,7 @@
 ## Lệnh kiểm
 - `cd kiem-thu && npm install` (lần đầu) · `npm test` (4 bộ).
 - Ảnh: `NODE_PATH=/opt/node-tools/node_modules MAY=d1366,m390 CHI=quan-tri node kiem-thu/chup-man-hinh.js <thư-mục>`.
+
+## Kết quả kiểm (10/12)
+- `npm test`: 1022 · 163 · 256 · 8 — 0 lỗi ("mốc 2 giây" xanh). Sau sửa CSS cuối chạy lại test:mobile 256/0.
+- Đã push nhánh. Không PR, không đổi CACHE (điều phối tăng khi gộp).
