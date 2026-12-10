@@ -20372,6 +20372,55 @@ HARD.unref && HARD.unref();
     } finally { globalThis.QLOG = null; }
   });
 
+  // ============================================================
+  // ĐỀ XUẤT A (10/12/2026) — trang thầy: số liệu + Tổng quan + Lớp & HS
+  // ============================================================
+  // Một lớp riêng cA1, em X: 4 từ quá hạn 5 ngày (bỏ quên thật) + 3 từ quá hạn 1 ngày
+  // mà hôm qua em giữ chuỗi (dấu flow) → 3 từ đó là phần chờ tới lượt.
+  function dungLopA(id, lop) {
+    const nC = DB.classes.length, nS = DB.students.length;
+    DB.classes.push({ id: lop, name: "Lớp " + lop, sort_order: 50, level: null });
+    DB.students.push({ id, display_name: "Em " + id, username: id, class_id: lop, is_active: true });
+    const srs = [];
+    for (let i = 1; i <= 7; i++) srs.push({ word_id: id + "w" + i, stage: 3, correct_days: 3, lapses: 0,
+      is_retired: false, self_retired: false, next_review_date: dsRV(i <= 4 ? -5 : -1), last_result_date: dsRV(-9) });
+    const don = dungEmF(id, 7, null, srs);
+    DB.study_sessions.push({ id: id + "flow", student_id: id, kind: "flow", status: "in_progress", session_date: dsRV(-1) });
+    FA.win.eval("bustQueryCache()");
+    return () => { don(); DB.classes.length = nC; DB.students.length = nS; FA.win.eval("bustQueryCache()"); };
+  }
+  await check("ĐỀ XUẤT A1: một con số 'quá hạn' (bỏ quên thật) ở Tiến độ: ô toàn trường, thẻ lớp, chip, trang lớp, trang một em", async () => {
+    const W = FA.win, d = W.document, id = "sA1", don = dungLopA(id, "cA1"), loi = [];
+    const txt = el => (el?.textContent || "").replace(/\s+/g, " ").trim();
+    try {
+      // hàm chung: 4 bỏ quên + 3 chờ; từ nợ (auto_qua_han) quá hạn 1 ngày vẫn là bỏ quên
+      const dem = W.eval(`typeof demQuaHanThat !== "function" ? "thiếu" : JSON.stringify(demQuaHanThat(
+        [5, 5, 5, 5, 1, 1, 1].map(n => ({ stage: 3, next_review_date: addDaysStr(-n) }))
+          .concat([{ stage: 1, next_review_date: addDaysStr(-1), auto_qua_han: true }]), { homNay: false, n: 1 }))`);
+      if (dem !== '{"boQuen":5,"cho":3}') loi.push(`demQuaHanThat sai: ${dem} (đúng: boQuen 5, cho 3)`);
+      await W.eval("loadProgressData()");
+      const all = [...d.querySelectorAll("#pg-alltiles .tile")].find(t => /Từ đã quá hạn/.test(t.textContent));
+      if (!/chờ tới lượt/.test(txt(all))) loi.push(`ô 'Từ đã quá hạn' toàn trường thiếu phần 'chờ tới lượt': "${txt(all)}"`);
+      const the = [...d.querySelectorAll("#pg-class-list .rowlink")].find(b => /cA1/.test(b.getAttribute("onclick")));
+      if (!/\b4 quá hạn\/em/.test(txt(the))) loi.push(`thẻ lớp phải '4 quá hạn/em': "${txt(the).slice(0, 120)}"`);
+      W.eval("_quickKey = 'overdue'; renderQuickChips()");
+      const dong = [...d.querySelectorAll("#pg-quick-result .rowlink")].find(b => /sA1/.test(b.getAttribute("onclick")));
+      if (!/\b4 quá hạn/.test(txt(dong))) loi.push(`chip 'Em bỏ quên nhiều từ' phải ghi 4 quá hạn: "${txt(dong)}"`);
+      W.eval("_quickKey = null; renderQuickChips()");
+      await W.eval("openClassProgress('cA1')");
+      for (let k = 0; k < 100 && !d.querySelector("#pgc-chart .kpi"); k++) await new Promise(r => setTimeout(r, 20));
+      const kpi = [...d.querySelectorAll("#pgc-chart .kpi")].find(k => /quá hạn/.test(k.textContent));
+      if (!/^4\b/.test(txt(kpi?.querySelector(".k-val")))) loi.push(`trang lớp ô 'Từ quá hạn/em' phải 4: "${txt(kpi)}"`);
+      if (!/3 chờ tới lượt/.test(txt(kpi))) loi.push(`trang lớp ô quá hạn thiếu '· 3 chờ tới lượt': "${txt(kpi)}"`);
+      await W.eval(`openStudentProgress("${id}")`);
+      const o = [...d.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đã quá hạn/.test(t.textContent));
+      if (txt(o?.querySelector(".t-val")) !== "4") loi.push(`trang một em số chính phải 4: "${txt(o)}"`);
+      if (!/· 3 chờ tới lượt/.test(txt(o))) loi.push(`trang một em thiếu '· 3 chờ tới lượt': "${txt(o)}"`);
+      if (/không bỏ quên/.test(txt(o))) loi.push(`ô đang hiện số > 0 mà ghi 'không bỏ quên': "${txt(o)}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
