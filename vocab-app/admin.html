@@ -7156,15 +7156,16 @@
       // vẫn còn đủ, chỉ dời vào trong trang riêng của em.
       document.getElementById("pgc-students").innerHTML = list.map(s => {
         const p = pgOf(s.id);
-        const ngay = daysSince(p.last);
+        // "im ắng" TRỪ ngày rảnh, cùng cách đếm với Lớp & HS (imAngCua · đề xuất A2).
+        const tho = daysSince(p.last), ngay = imAngCua(s.id), ranh = (tho || 0) - (ngay || 0);
         // màu chấm trạng thái: xanh = học đều, cam = hơi lâu, đỏ = im ắng lâu
         const mau = ngay === null ? "red" : ngay >= 7 ? "red" : ngay >= 3 ? "orange" : "green";
         const lanCuoi = ngay === null ? "chưa học buổi nào"
-          : ngay === 0 ? "học hôm nay"
-          : ngay === 1 ? "học hôm qua"
-          : `im ắng ${ngay} ngày`;
+          : tho === 0 ? "học hôm nay"
+          : tho === 1 ? "học hôm qua"
+          : (ngay ? `im ắng ${ngay} ngày` : "nghỉ ngày rảnh") + (ranh ? ` · trừ ${ranh} ngày rảnh` : "");
         const pct = p.daVao ? Math.round(p.mastered / p.daVao * 100) : 0;
-        const canNhac = ngay === null || ngay >= 3;
+        const canNhac = laImAng(ngay);
         return `<button class="stu-row" onclick="openStudentProgress('${s.id}')" ${s.is_active === false ? 'style="opacity:.5"' : ""}>
           <span class="stu-dot ${mau}"></span>
           <span class="stu-id">

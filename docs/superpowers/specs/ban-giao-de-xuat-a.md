@@ -31,5 +31,8 @@ Nói bằng lời, với mỗi dòng srs của một em (`moc = mocChoToiLuot(gi
   phần phụ "· N chờ tới lượt". Phép thử "ĐỀ XUẤT A1".
   - Tổng quan (`_loadOverviewThat`) GIỮ cách đếm cũ (cùng định nghĩa) để D2 đổi nguồn không đụng dòng.
 
+- A2: dòng em ở Tiến độ › một lớp: "im ắng N ngày · trừ M ngày rảnh" (imAngCua = soNgayImAng + pgStat._nghi,
+  cùng nguồn docDauNgayAdmin với Lớp & HS; không thêm lượt mạng); cờ "cần nhắc" = laImAng. Phép thử "ĐỀ XUẤT A2".
+
 ## Còn lại
-- A2, A3, A4, A5.
+- A3, A4, A5.

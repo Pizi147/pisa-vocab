@@ -20420,6 +20420,29 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); }
   });
+  await check("ĐỀ XUẤT A2: dòng em ở Tiến độ › lớp tính 'im ắng' TRỪ ngày rảnh, khớp Lớp & HS, không gắn 'cần nhắc' oan", async () => {
+    // Em làm bài 8 ngày trước; 6 ngày sau đó là ngày rảnh → chỉ im ắng 2 ngày.
+    const W = FA.win, id = "sA2", nC = DB.classes.length, nS = DB.students.length, nA = DB.question_attempts.length;
+    DB.classes.push({ id: "cA2", name: "Lớp cA2", sort_order: 51, level: null });
+    DB.students.push({ id, display_name: "Em rảnh A2", username: id, class_id: "cA2", is_active: true });
+    const luc = new Date(Date.parse(dsRV(-8) + "T05:00:00Z")).toISOString();
+    for (let k = 0; k < 12; k++)
+      DB.question_attempts.push({ id: "a2q" + k, student_id: id, session_id: "x", word_id: "w1", question_id: null,
+        exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    const don = dauNgayF(id, 8, i => i >= 1 && i <= 6 ? "visit" : null);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cA2')");
+      const dong = [...W.document.querySelectorAll("#pgc-students .stu-row")].find(b => /sA2/.test(b.getAttribute("onclick")));
+      const t = (dong?.textContent || "").replace(/\s+/g, " ");
+      await W.eval("loadClasses()");
+      const lopHS = dongLop(id), loi = [];
+      if (!/im ắng 2 ngày · trừ 6 ngày rảnh/.test(t)) loi.push(`Tiến độ › lớp: "${t.slice(0, 120)}"`);
+      if (/cần nhắc/.test(t)) loi.push("Tiến độ › lớp vẫn gắn 'cần nhắc'");
+      if (!/im ắng 2 ngày/.test(lopHS)) loi.push(`Lớp & HS không khớp: "${lopHS.slice(-80)}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); DB.classes.length = nC; DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()"); }
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
