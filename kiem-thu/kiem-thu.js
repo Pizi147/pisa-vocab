@@ -20060,10 +20060,10 @@ HARD.unref && HARD.unref();
       veMucTieu({ need: 6, doneW: 0, soMuc: 1, chuoi: r.con });
       r.dong = document.querySelector("#goal-card .goal-chuoi")?.textContent || "";
       return JSON.stringify(r); })()`));
-    if (!/còn 6 từ/i.test(o.con)) return "còn việc mà không nói số từ: " + o.con;
+    if (!/xong 6 từ/i.test(o.con)) return "còn việc mà không nói số từ: " + o.con;
     if (!/đã giữ/.test(o.co)) return "đã giữ mà không nói: " + o.co;
     if (!/không có bài ôn/.test(o.ranh)) return "ngày rảnh: " + o.ranh;
-    return o.dong.includes("còn 6 từ") ? true : "khối Hôm nay không hiện câu: " + o.dong;
+    return o.dong.includes("xong 6 từ") ? true : "khối Hôm nay không hiện câu: " + o.dong;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
