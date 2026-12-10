@@ -28,7 +28,9 @@ ngang**. Lỗi tìm thấy chủ yếu là vùng chạm nhỏ và vài chỗ "b�
 | 12 | Đoán từ | "Về trang học" và nút sáng/tối cao 36px | 44px | U1 · đăng nhập |
 | 13 | Trang chủ khi mất mạng | Dòng "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên" chui dưới chip "5 ngày" và tràn khỏi màn 32px (cả trang lắc ngang) | "· chưa tải được" gọn cạnh lời chào; băng phía trên vẫn giải thích đủ | U1 · mạng lỗi |
 
-Ảnh trước / sau: chụp bằng `chup-man-hinh.js` (thư mục ảnh không đưa lên GitHub).
+Ảnh trước / sau (360px, nền sáng): [biểu đồ Tiến độ](anh-u1/tien-do.png) · [trang chủ khi mất mạng](anh-u1/mang-loi.png) · [nút Đã thuộc / loa](anh-u1/chi-tiet-bo.png).
+Sau khi sửa, máy dò `DO=1` không còn cảnh báo nào ở trang chủ, chi tiết bộ, Tiến độ, mạng lỗi.
+Còn lại, cố ý chưa sửa: nút "Dừng" ở Đoán từ (36px, phép thử cũ cho phép để khỏi chạm nhầm lúc chơi), nút thường 41px (Thử lại, Chơi lại) — nâng cả hệ nút là đổi lớn, xin thầy quyết cùng U2.
 
 ## Đề xuất — cần thầy quyết (xếp theo lợi ích)
 
