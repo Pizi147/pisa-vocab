@@ -23,6 +23,7 @@ Cập nhật: 10/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   U2 giao diện trang thầy · session_01QgWEDDZoFZCyPoTCNHGWjg · nhánh claude/giao-dien-u2-trang-thay
   T1 tốc độ · session_01QgWEDEMvuKbWGQdH3nrvub · nhánh claude/toc-do-t1
 - U2 XONG 17:01 (45626fc): 9 lỗi sửa, báo cáo docs/ra-soat/2026-12-10-giao-dien-trang-thay.md, ảnh docs/ra-soat/anh-u2/. Đã gộp vào nhánh (chưa chạy npm test sau gộp). Đề xuất #3 (3 nơi 3 số 'quá hạn') + #4 (Tiến độ lớp im ắng chưa trừ ngày rảnh) = việc SỐ LIỆU → đợt sau.
+- U1 XONG 17:03: 13 lỗi sửa (vùng chạm 44px, biểu đồ mở ở hôm nay, mất mạng gọn), báo cáo docs/ra-soat/2026-12-10-giao-dien-phia-em.md. Đã gộp U1+U2, npm test 1022·163·262·8. Chờ T1.
 - Khi đủ 3: rà diff, gộp, npm test, ảnh sáng+tối, CACHE v187, PR, merge; gộp 3 báo cáo đề xuất thành bảng cho PG.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
