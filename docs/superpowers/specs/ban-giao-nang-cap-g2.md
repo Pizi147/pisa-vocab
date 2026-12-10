@@ -21,5 +21,10 @@
 - 4/4 mục XONG, mỗi mục có phép thử `G2 · …` đỏ trên code cũ (đã kiểm bằng git stash), xanh trên code mới.
 - `npm test` 4 bộ 0 lỗi: logic 1013 · sql 161 · mobile 255 · sao lưu 8. "mốc 2 giây" đo bằng đồng hồ thật — chạy chồng việc nặng có thể nhích 8.1/8; chạy riêng Lớp & HS 5.9.
 - Ảnh `CHI=quan-tri-lop,quan-tri-mot-em,quan-tri-tien-do MAY=d1366,m390` đã xem sáng + tối.
-- Rủi ro biết trước: `srs_tat_ca` (V21) không trả `lan_quen_cuoi` → trang thầy xếp hàng "chờ tới lượt" theo luật cũ (chỉ đổi TỪ nào chờ, không đổi SỐ). Tổng quan chưa có cờ "làm vội" (chỉ trang một em).
+- (Đã gỡ ở V24: `srs_tat_ca` trả `lan_quen_cuoi`.) Tổng quan chưa có cờ "làm vội" (chỉ trang một em).
 - PG phải tự làm: chạy V24 (`HUONG-DAN-CHAY-V24.md`). Chưa chạy thì web giữ luật cũ.
+
+## Giao thêm 10/12 (điều phối, sau G1)
+- Đã gộp nhánh G1 `claude/nang-cap-g1-phia-em` (f4d33f1). Xung đột ở `applyFirstOfDay` (giữ cả `soLanQuen` lẫn `lechNgayHen` + nhánh "sai chưa tới hạn" của G1) và khối phép thử (giữ cả hai khối).
+- V24 thêm `bo_qua` vào `tom_tat_luot_theo_ngay` (G1 `cauTinhNgayHoc` đọc) và `lan_quen_cuoi` vào `srs_tat_ca` (gỡ rủi ro trang thầy xếp hàng theo luật cũ). Phép thử SQL: "V24: tom_tat_luot_theo_ngay trả thêm bo_qua", "V24: srs_tat_ca trả lan_quen_cuoi".
+- npm test: 1018 · 163 · 255 · 8, 0 lỗi. "mốc 2 giây" dao động theo tải máy (Lớp & HS chuỗi chờ thật ~5 nhịp, đã đo từng lượt).

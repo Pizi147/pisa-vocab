@@ -1527,6 +1527,19 @@ try {
   const sau2 = quen(T24(3));
   bao("V24: hàm ghi lượt LƯU lan_quen_cuoi, và web cũ (không gửi khoá) không xoá nó",
       sau1 === "2026-12-10" && sau2 === "2026-12-10", `ghi có khoá: ${sau1} · ghi không khoá: ${sau2}`);
+  // bo_qua: mốc "10 câu = có học" (G1) trừ câu Bỏ qua — kho phải đếm đúng theo NGÀY GIỜ VN.
+  const gom24 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select string_agg(e->>'ngay' || ':' || (e->>'tong') || '/' || (e->>'dung') || '/' || (e->>'bo_qua'), ' ' order by e->>'ngay')
+       from json_array_elements(tom_tat_luot_theo_ngay('2026-08-01T00:00:00Z')) e
+      where e->>'student_id' = '${HS24}' and e->>'ngay' < '2026-11-01'`]).trim();
+  bao("V24: tom_tat_luot_theo_ngay trả thêm bo_qua (số câu Bỏ qua mỗi ngày, giờ VN)",
+      gom24 === "2026-09-01:1/0/0 2026-09-21:1/0/1 2026-10-01:1/0/0 2026-10-05:1/0/0 2026-10-06:1/1/0",
+      "ra: " + gom24);
+  const srs24 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select e->>'lan_quen_cuoi' from json_array_elements(srs_tat_ca()) e
+      where e->>'student_id' = '${HS24}' and e->>'word_id' = '${T24(1)}'`]).trim();
+  bao("V24: srs_tat_ca trả lan_quen_cuoi (trang thầy xếp hàng cùng luật 30 ngày với trang em)",
+      srs24 === "2026-09-21", "ra: " + srs24);
   psql(["-d", "pisa", "-q", "-c", `
     delete from question_attempts where student_id = '${HS24}';
     delete from srs_states where student_id = '${HS24}';
