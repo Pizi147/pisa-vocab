@@ -7600,15 +7600,19 @@
       skeleton("dt-body", 4, "row");
       selected.clear(); updateSelCount();
 
-      const cfg = await loadConfig();
-      const _tatCaBo = await getVisibleSets({ id: s.id, class_id: s.class_id });
       // Mục 7: bộ CÔNG KHAI toàn trường mà em CHƯA đụng vào thì không đưa vào
       // theo dõi tiến độ — nếu không, mỗi em kéo theo hàng chục bộ chưa học,
       // các con số bị loãng và trang dài vô ích. Muốn giao thêm thì bấm nút
       // "Giao thêm từ" (mở panel chọn có lọc theo thư mục).
-      const _daDung = new Set((await fetchAllStrict(() => sb.from("srs_states")
-        .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id")))
-        .map(x => x.vocab_words?.set_id).filter(Boolean));
+      // TỐC ĐỘ T1 (10/12/2026): ba lượt đọc này chỉ cần mã em, không cần nhau —
+      // chạy CÙNG MỘT ĐỢT thay vì nối đuôi ba vòng mạng.
+      const [cfg, _tatCaBo, _dongDaDung] = await Promise.all([
+        loadConfig(),
+        getVisibleSets({ id: s.id, class_id: s.class_id }),
+        fetchAllStrict(() => sb.from("srs_states")
+          .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id"))
+      ]);
+      const _daDung = new Set(_dongDaDung.map(x => x.vocab_words?.set_id).filter(Boolean));
       const visSets = _tatCaBo.filter(x => x._via !== "public" || _daDung.has(x.id));
       _boNgoaiPhamVi = _tatCaBo.filter(x => !visSets.some(v => v.id === x.id));
       const setIds = visSets.map(x => x.id);

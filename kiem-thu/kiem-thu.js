@@ -20242,6 +20242,60 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ============================================================
+  // TỐC ĐỘ T1 (10/12/2026) — ĐẾM SỐ ĐỢT CHỜ NỐI TIẾP, KHÔNG ĐẾM SỐ LƯỢT
+  // ============================================================
+  // Em chờ bao lâu = số ĐỢT mạng nối đuôi nhau (mỗi đợt ~250ms ở VN), không phải
+  // tổng số lượt: mười lượt chạy song song chỉ tốn MỘT đợt. Ở đây bật độ trễ giả,
+  // ghi lúc BẮT ĐẦU của từng lượt đọc; hai lượt cách nhau ≥ 15ms là hai đợt khác nhau
+  // (cùng một đợt thì chúng xuất phát gần như cùng lúc).
+  // Trần đặt ĐÚNG số đo sau đợt sửa T1 — vượt là có ai vừa nối đuôi lại một lượt đọc.
+  //   • gói ôn tập (loadDueBuckets): dongPhienOnCu chờ CHUNG với các lượt đọc
+  //   • thẻ bộ (getSetStats): danh mục đọc CÙNG LÚC với srs/lịch sử
+  //   • bấm vào bài ôn (startReviewBucket): hỏi lại phiên CÙNG LÚC với ganGiaiNghia
+  {
+    const demDot = async (cua, js) => {
+      const moc = [];
+      cua.win.__batDem = () => { moc.length = 0; };
+      globalThis.QLOG = { push: () => moc.push(Date.now()) };
+      TRE_GIA = 25;
+      let kq;
+      try { kq = await cua.win.eval(js); }
+      finally { TRE_GIA = 0; globalThis.QLOG = null; }
+      let dot = 0, truoc = -1e9;
+      moc.forEach(t => { if (t - truoc >= 15) dot++; truoc = t; });
+      return { dot, kq };
+    };
+    await check("TỐC ĐỘ T1: gói ôn tập, thẻ bộ và lúc bấm vào bài ôn không nối đuôi thêm đợt chờ", async () => {
+      const truocS = DB.study_sessions.length;
+      const loi = [], so = [];
+      try {
+        S.win.eval("bustQueryCache(); curBuckets = null;");
+        const goi = await demDot(S, `loadDueBuckets(student).then(() => 1)`);
+        so.push("gói ôn tập " + goi.dot);
+        S.win.eval("bustQueryCache()");
+        const the = await demDot(S, `(async () => { const ss = await getVisibleSets(student); __batDem();
+          await getSetStats(student.id, ss.map(s => s.id), ss); return ss.length; })()`);
+        so.push("thẻ bộ " + the.dot);
+        if (!the.kq) loi.push("dựng sai cảnh: em không được giao bộ nào, thẻ bộ không đọc gì");
+        S.win.eval("bustQueryCache(); curBuckets = null;");
+        const bai = await demDot(S, `(async () => { const bk = await loadDueBuckets(student); __batDem();
+          const r = await startReviewBucket(student, "today", bk, true);
+          return r && r.session && !r.resumed ? "moi" : JSON.stringify(r).slice(0, 80); })()`);
+        so.push("bấm vào bài ôn " + bai.dot);
+        if (bai.kq !== "moi") loi.push("dựng sai cảnh: không tạo được phiên ôn mới — " + bai.kq);
+        // Số đo lúc chốt (10/12/2026): trước sửa 6 · 4 · 5, sau sửa 5 · 3 · 4.
+        const TRAN = { "gói ôn tập": 5, "thẻ bộ": 3, "bấm vào bài ôn": 4 };
+        so.forEach(x => { const [, ten, n] = x.match(/^(.*) (\d+)$/);
+          if (+n > TRAN[ten]) loi.push(`${ten} nối ${n} đợt chờ (trần ${TRAN[ten]})`); });
+      } finally {
+        DB.study_sessions.length = truocS;
+        S.win.eval("bustQueryCache(); curBuckets = null;");
+      }
+      return loi.length ? loi.join(" · ") : { ok: true, note: "đợt chờ: " + so.join(" · ") };
+    });
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
