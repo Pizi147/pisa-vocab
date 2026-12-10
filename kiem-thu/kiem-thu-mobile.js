@@ -2779,6 +2779,38 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await ctx.close();
   }
 
+  // ============================================================
+  // GIAO DIỆN U2 (10/12/2026) — trang thầy
+  // ============================================================
+  // Tiến độ một lớp @390px: tên dài phải xuống dòng (5 em "Tôn Nữ Hoàng Phương …" từng bị cắt giống hệt nhau),
+  // cờ "cần nhắc" vẫn hiện trên điện thoại (trước bị display:none), dòng không tràn ngang.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const r = await p.evaluate(() => {
+      showTab("progress", { noLoad: true, noHash: true }); pgShow("class");
+      const ten = "Tôn Nữ Hoàng Phương Thảo Nguyên Khánh 14";
+      pgStudents = [{ id: "u1", display_name: ten, username: "hs14", class_id: "cU", is_active: true, level: "5.5" }];
+      pgClasses = [{ id: "cU", name: "Lớp U" }];
+      pgStat = { _loaded: true, _coThuoc: true, u1: { last: null, learned: 20, daVao: 20, mastered: 4, t7: 0, c7: 0, due: 13, od: 10, odMax: 9, pending: 0, retired: 0, t14: 0, pctSum: 0, pctN: 0 } };
+      pgClassId = "cU"; renderClassStudents();
+      const row = document.querySelector("#pgc-students .stu-row"), b = row.querySelector(".stu-id b"), f = row.querySelector(".stu-flag");
+      return { catTen: b.scrollWidth > b.clientWidth + 1, tenDu: b.textContent === ten,
+        co: !!f && getComputedStyle(f).display !== "none" && f.getBoundingClientRect().width > 0 && /nhắc/.test(f.textContent),
+        tran: row.getBoundingClientRect().right > innerWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1 };
+    });
+    const loi = [];
+    if (r.catTen || !r.tenDu) loi.push("tên dài bị cắt bằng dấu …");
+    if (!r.co) loi.push("cờ 'cần nhắc' bị ẩn trên điện thoại");
+    if (r.tran) loi.push("dòng học sinh tràn ngang");
+    ghi("GIAO DIỆN U2: Tiến độ lớp @390px — tên dài xuống dòng, cờ 'cần nhắc' còn hiện, không tràn", !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
   await browser.close();
   server.close();
 

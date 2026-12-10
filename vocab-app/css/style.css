@@ -1959,10 +1959,13 @@ details.card > summary:hover { color: var(--accent); }
 /* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột */
 @media (max-width: 720px) {
   .stu-row { grid-template-columns: 10px minmax(0, 1fr) auto;
-    grid-template-areas: "d n g" ". l h" ". b b"; row-gap: 6px; }
+    grid-template-areas: "d n g" ". l h" ". b f"; row-gap: 6px; }
   .stu-dot { grid-area: d; } .stu-id { grid-area: n; } .r-go { grid-area: g; }
   .stu-last { grid-area: l; } .stu-han { grid-area: h; justify-content: flex-end; }
-  .stu-bar { grid-area: b; } .stu-flag { display: none; }
+  .stu-bar { grid-area: b; justify-content: flex-start; } .stu-flag { grid-area: f; }
+  /* U2: tên dài xuống dòng thay vì "Tôn Nữ Hoàng Phương …" (5 em trùng đầu tên không phân biệt được);
+     cờ "cần nhắc" giữ lại trên điện thoại — trước đây bị ẩn */
+  .stu-id b { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* khối gập "Bộ từ cả lớp đang đuối" trong chi tiết lớp */

@@ -71,7 +71,14 @@ const MAN = [
   ["quan-tri-kho", "admin.html", "showTab('bank')"],
   ["quan-tri-tien-do", "admin.html", "showTab('progress')"],
   ["quan-tri-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
-  ["quan-tri-cai-dat", "admin.html", "showTab('settings')"]
+  ["quan-tri-cai-dat", "admin.html", "showTab('settings')"],
+  // GIAO DIỆN U2 (10/12): lớp đông 40 em tên dài + bộ 200 từ (dữ liệu thêm ở GIA khi tên có "-dong"),
+  // và bản in báo cáo (tên có "-in": chụp ở chế độ in).
+  ["quan-tri-dong-lop", "admin.html", "showTab('classes')"],
+  ["quan-tri-dong-tien-do", "admin.html", "loadProgressData().then(() => openClassProgress('c1'))"],
+  ["quan-tri-dong-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
+  ["quan-tri-dong-tong-quan", "admin.html", null],
+  ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
@@ -82,7 +89,7 @@ const CO_M360 = ten => ten.startsWith("quan-tri") || process.env.M360 === "1";  
 const CHE_DO = [["sang", "light"], ["toi", "dark"]];
 
 // Chạy TRONG trình duyệt trước mọi script của trang.
-const GIA = theme => `(() => {
+const GIA = (theme, ten = "") => `(() => {
 const LECH_VN = 7 * 3600e3;
 const ds = n => new Date(Date.now() + LECH_VN + n * 864e5).toISOString().slice(0, 10);
 const iso = n => new Date(Date.now() + n * 864e5).toISOString();
@@ -107,8 +114,14 @@ const DB = {
     { id: "a2", set_id: "set2", class_id: "c1", student_id: null, deadline: ds(2), deadline_done: false }],
   admin_settings: [{ id: 1, password_hash: "x" }]
 };
+if (${JSON.stringify(ten)}.includes("-dong")) {
+  for (let i = 3; i <= 40; i++) DB.students.push({ id: "s" + i, display_name: i % 7 ? "Nguyễn Hoàng Bảo " + i : "Tôn Nữ Hoàng Phương Thảo Nguyên Khánh " + i,
+    username: "hs" + i, class_id: "c1", is_active: true, level: "5.5", sort_order: i });
+  DB.vocab_sets.push({ id: "set4", title: "Bộ 200 từ — Academic Word List đầy đủ cho lớp luyện thi", group_id: "g1", is_published: true, sort_order: 3, description: "" });
+  DB.vocab_set_assignments.push({ id: "a4", set_id: "set4", class_id: "c1", student_id: null, deadline: ds(-1), deadline_done: false });
+}
 let n = 0;
-["set1","set2","set3"].forEach(sid => TU.forEach(([t, p, d]) => {
+(${JSON.stringify(ten)}.includes("-dong") ? ["set1","set2","set3","set4"] : ["set1","set2","set3"]).forEach(sid => (sid === "set4" ? Array.from({ length: 200 }, (_, i) => [TU[i % 8][0] + (i >= 8 ? i : ""), TU[i % 8][1], TU[i % 8][2]]) : TU).forEach(([t, p, d]) => {
   const id = "w" + (++n);
   DB.vocab_words.push({ id, term: t, phonetic: "/" + t + "/", set_id: sid, created_at: iso(-30) });
   DB.word_senses.push({ id: "d" + n, word_id: id, part_of_speech: p, definition: d, example_sentence: "The " + t + " matters.", sort_order: 0 });
@@ -117,6 +130,9 @@ let n = 0;
 DB.vocab_words.slice(0, 14).forEach((w, i) => DB.srs_states.push({ id: "r" + i, student_id: "s1", word_id: w.id,
   stage: (i % 5) + 1, correct_days: (i % 5) + 1, lapses: i % 3 ? 0 : 1, is_retired: i === 13, self_retired: false,
   next_review_date: ds((i % 4) - 2), last_result_date: ds(-(i % 3) - 1), is_priority: i === 2 }));
+if (${JSON.stringify(ten)}.includes("-dong")) DB.students.slice(2).forEach((st, j) => DB.vocab_words.slice(0, 20).forEach((w, i) =>
+  DB.srs_states.push({ id: "rd" + j + "_" + i, student_id: st.id, word_id: w.id, stage: (i + j) % 5 + 1, correct_days: 1, lapses: 0,
+    is_retired: false, self_retired: false, next_review_date: ds(((i + j) % 6) - 3), last_result_date: ds(-(j % 9)), is_priority: false })));
 for (let d = 0; d < 30; d++) if (d % 4) for (let k = 0; k < 4; k++)
   DB.question_attempts.push({ id: d * 10 + k, student_id: d % 5 ? "s1" : "s2", session_id: "x", word_id: DB.vocab_words[k].id,
     question_id: null, exercise_kind: "cloze_mc", result: k === 3 ? "wrong" : "correct", is_first_of_day: k === 0, answered_at: iso(-d) });
@@ -239,7 +255,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     if (may === "n844" && !ten.startsWith("doan-tu")) continue;   // máy xoay ngang: chỉ trò đoán từ
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1,
       isMobile: dt, hasTouch: dt, colorScheme: theme });
-    await ctx.addInitScript(GIA(theme));
+    await ctx.addInitScript(GIA(theme, ten));
     // thư viện Supabase thật trên CDN: chặn, đã có bản giả ở trên
     await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
     const p = await ctx.newPage();
@@ -278,6 +294,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
       });
       if (nho.length) console.log("  chữ nhỏ", may, ten, "\n    " + nho.join("\n    "));
     }
+    if (ten.includes("-in")) await p.emulateMedia({ media: "print" });
     const file = `${may}-${cd}-${ten}.png`; nAnh++;
     await p.screenshot({ path: path.join(OUT, file), fullPage: true });
     if (errs.length) { loi++; console.log("  ✗", file, errs.slice(0, 2).join(" | ")); }

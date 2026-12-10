@@ -228,7 +228,7 @@
         <div class="section-title"><h2>Học sinh</h2><span class="line"></span>
           <!-- Mặc định "Im ắng lâu nhất": mở lớp ra là thấy ngay em nào cần nhắc,
                đó mới là việc cần làm. Tên A→Z chỉ hữu ích khi đi tìm một em cụ thể. -->
-          <select id="pgc-sort" class="nho-loc" onchange="renderClassStudents()" style="max-width:230px;margin:0">
+          <select id="pgc-sort" class="nho-loc" onchange="renderClassStudents()" style="max-width:260px;margin:0">
             <option value="quiet" selected>Sắp xếp: Im ắng lâu nhất</option>
             <option value="name">Tên A → Z</option>
             <option value="acc_asc">Tỷ lệ đúng thấp nhất</option>
@@ -6683,7 +6683,7 @@
         const mo = v => !document.getElementById("pg-view-" + v).classList.contains("hidden");
         if (mo("student") && _oSoEm) veOSoEm(_oSoEm);
         const lop = mo("class") && pgGroups().find(x => (x.id || null) === (pgClassId || null));
-        if (lop) veOSoLop(lop._members);
+        if (lop) { veOSoLop(lop._members); renderClassStudents(); }   // cột "…/20 thuộc" của từng em cũng vậy
       }
       // Nhịp 2 chạy NGẦM, không await: màn hình đã dùng được rồi.
       if (!kemThuoc) setTimeout(() => loadProgressData(true), 0);
