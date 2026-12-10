@@ -26,6 +26,7 @@ ngang**. Lỗi tìm thấy chủ yếu là vùng chạm nhỏ và vài chỗ "b�
 | 10 | Menu tài khoản | "Chơi đoán từ" cao 31px | 44px | U1 · vùng chạm |
 | 11 | Đăng nhập / đăng ký | "Đăng ký tại đây", "Quay lại đăng nhập" cao 23px | 44px, bố cục giữ nguyên | U1 · đăng nhập |
 | 12 | Đoán từ | "Về trang học" và nút sáng/tối cao 36px | 44px | U1 · đăng nhập |
+| 13 | Trang chủ khi mất mạng | Dòng "Chưa tải được dữ liệu — bấm Thử lại ở băng phía trên" chui dưới chip "5 ngày" và tràn khỏi màn 32px (cả trang lắc ngang) | "· chưa tải được" gọn cạnh lời chào; băng phía trên vẫn giải thích đủ | U1 · mạng lỗi |
 
 Ảnh trước / sau: chụp bằng `chup-man-hinh.js` (thư mục ảnh không đưa lên GitHub).
 
@@ -66,13 +67,25 @@ ngang**. Lỗi tìm thấy chủ yếu là vùng chạm nhỏ và vài chỗ "b�
 - **Lợi ích:** em đọc chậm vẫn kịp; không phải nhìn xuống đáy màn.
 - **Công sức:** nhỏ (đụng engine3.js dùng chung với trang thầy — cần U2 đồng ý).
 
-### 6. Mạng lỗi: một băng báo chung thay cho lỗi từng ô
-- **Hiện nay:** mất mạng thì từng khối báo lỗi riêng, chữ kỹ thuật ("Failed to fetch") có thể lọt ra.
+### 6. Mạng lỗi: bỏ chữ kỹ thuật, một băng báo chung
+- **Hiện nay:** mất mạng thì Tiến độ in nguyên "TypeError: Failed to fetch" cho em đọc, và ô biểu đồ
+  để trống không lời; mỗi khối báo lỗi một kiểu.
 - **Đề xuất:** một băng "Mất kết nối — bấm Thử lại" ở đầu trang, câu tiếng Việt dễ hiểu.
 - **Lợi ích:** em biết ngay là do mạng, không tưởng mình làm sai.
 - **Công sức:** vừa.
 
-### 7. Màn làm bài: số câu "4/12" kèm chữ
+### 7. Bộ chưa có từ nào vẫn mời "Flashcard / Bài tập"
+- **Hiện nay:** mở bộ 0 từ vẫn thấy nút đậm "Flashcard" và "Bài tập"; bấm vào không có gì để học.
+- **Đề xuất:** ẩn hai nút, chỉ để "Bộ này chưa có từ — thầy cô sẽ thêm sau".
+- **Lợi ích:** em không bấm vào ngõ cụt. **Công sức:** nhỏ.
+
+### 8. Tên em rất dài chiếm 6 dòng ở đầu trang chủ
+- **Hiện nay:** tên dài (vd 6 chữ) bị ép vào cột hẹp cạnh chip chuỗi + nút ⓘ, xuống 6 dòng, đẩy
+  "Ôn tập hôm nay" xuống dưới màn ở 360px.
+- **Đề xuất:** chỉ hiện tên gọi (2 chữ cuối, "Khánh Linh"), hoặc đưa chip chuỗi xuống dưới tên.
+- **Lợi ích:** nút việc chính luôn thấy ngay khi mở web. **Công sức:** nhỏ (thầy chọn cách).
+
+### 9. Màn làm bài: số câu "4/12" kèm chữ
 - **Hiện nay:** góc phải chỉ có "4/12"; em lớp nhỏ đôi khi hiểu là điểm.
 - **Đề xuất:** "Câu 4/12".
 - **Lợi ích:** rõ nghĩa. **Công sức:** nhỏ (cần thầy duyệt chữ).
