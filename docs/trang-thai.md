@@ -29,6 +29,11 @@ Cập nhật: 10/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - T2 XONG 18:14: câu #1 là web BẢN CŨ (trước 03/09), nay không còn gọi. Sửa: đệm 5 phút nội dung bộ (docNdBoChoEm). V25 KHÔNG cần (mọi câu còn sống dùng chỉ mục). Gộp, CACHE v188, npm test 1024·163·262·8, PR. PR #111 ĐÃ MERGE. PG ĐÃ reset pg_stat_statements 10/12 18:21 UTC → nhắc chạy lại SOI-TRUY-VAN-CHAM.sql ngày 17/12 (đã hẹn lịch).
 - Khi đủ 3: rà diff, gộp, npm test, ảnh sáng+tối, CACHE v187, PR, merge; gộp 3 báo cáo đề xuất thành bảng cho PG.
 
+## Đợt ĐỀ XUẤT 10/12 — lời PG nguyên văn
+"16 kệ kể cả trắc nghiệm cũng được.
+Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo plan cụ thể và chia việc nhỏ sau đó chia session con làm việc, tự chủ động chọn model + effort phù hợp. Trước khi làm archive những session đã xong đi nhé"
+- Duyệt: đề xuất 1–15 + 17 (bảng gửi PG 10/12). #16 (lên bậc nhờ đoán trắc nghiệm) = KỆ, giữ luật cũ.
+
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. Chạy V24 trên Supabase (HUONG-DAN-CHAY-V24.md), kiểm `select phien_ban_ghi_luot();` = 24.
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
