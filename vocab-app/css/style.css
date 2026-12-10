@@ -1089,7 +1089,7 @@ html.light .bac-chip.w-bac.b2 { background: #F0CCB1; background: oklch(87% 0.055
 html.light .bac-chip.w-bac.b3 { background: #E1D4AC; background: oklch(87% 0.055 92); }
 html.light .bac-chip.w-bac.b4 { background: #C5D4FA; background: oklch(87% 0.055 268); }
 html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055 155); }
-:is(#set-words, #review-list-body) .w-nut > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+:is(#set-words, #review-list-body) .w-nut > button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 :is(#set-words, #review-list-body) .w-nut .ic { width: 16px; height: 16px; flex: 0 0 auto; }
 @media (max-width: 900px) {
   :is(#set-words, #review-list-body) .word-row {
@@ -1116,7 +1116,7 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
   :is(#set-words, #review-list-body) .w-meta .stat-line { line-height: 1.25; }
   :is(#set-words, #review-list-body) .w-meta { text-align: left; }
   :is(#set-words, #review-list-body) .w-nut { margin-top: 2px; }
-  :is(#set-words, #review-list-body) .w-nut > button { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  :is(#set-words, #review-list-body) .w-nut > button { min-height: 44px; padding-top: 2px; padding-bottom: 2px; }
 }
 @media (max-width: 560px) {
   :is(#set-words, #review-list-body) { padding: var(--s-1) var(--s-3); }
@@ -1847,6 +1847,9 @@ details.card > summary:hover { color: var(--accent); }
   .card { padding: 15px; }
   .tile .t-val { font-size: 1.5rem; }
   .ch-svg { min-width: 620px; }   /* giữ chữ đọc được, cuộn ngang thay vì co lại */
+  /* U1 10/12: khung cuộn mở ở mép PHẢI (ngày mới nhất, hôm nay) — trước mở ở ngày cũ nhất, hôm nay khuất */
+  .trang-hs .ch-wrap { direction: rtl; }
+  .trang-hs .ch-svg { direction: ltr; }
   .topbar { gap: 10px; padding: 10px 12px; }
   .topbar nav a { padding: 7px 11px; font-size: .87rem; }
   .bell-panel { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; }
@@ -1959,10 +1962,13 @@ details.card > summary:hover { color: var(--accent); }
 /* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột */
 @media (max-width: 720px) {
   .stu-row { grid-template-columns: 10px minmax(0, 1fr) auto;
-    grid-template-areas: "d n g" ". l h" ". b b"; row-gap: 6px; }
+    grid-template-areas: "d n g" ". l h" ". b f"; row-gap: 6px; }
   .stu-dot { grid-area: d; } .stu-id { grid-area: n; } .r-go { grid-area: g; }
   .stu-last { grid-area: l; } .stu-han { grid-area: h; justify-content: flex-end; }
-  .stu-bar { grid-area: b; } .stu-flag { display: none; }
+  .stu-bar { grid-area: b; justify-content: flex-start; } .stu-flag { grid-area: f; justify-self: end; }
+  /* U2: tên dài xuống dòng thay vì "Tôn Nữ Hoàng Phương …" (5 em trùng đầu tên không phân biệt được);
+     cờ "cần nhắc" giữ lại trên điện thoại — trước đây bị ẩn */
+  .stu-id b { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* khối gập "Bộ từ cả lớp đang đuối" trong chi tiết lớp */
@@ -3062,6 +3068,26 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
      trang (logo + nút tài khoản đã ẩn) cũng không còn gì: bỏ hẳn (đợt 2) */
   body.dang-lam-bai .topbar nav, body.dang-lam-bai .topbar { display: none; }
   body.dang-lam-bai .container { padding-bottom: var(--s-7); }
+  /* GIAO DIỆN U1 (10/12): mọi chỗ chạm trên trang em ≥ 44px (trước: nút loa 40, "Đã thuộc"
+     40, "Chơi đoán từ" 31, thư mục 25–36, chip 7 ngày/14 ngày 40, ô tìm từ 42) */
+  .trang-hs .btn-sm, .trang-hs .btn-icon, .trang-hs .act-pills button,
+  .trang-hs #set-search, .trang-hs .thu-muc-bo > summary, .trang-hs .folder-sum { min-height: 44px; }
+  .trang-hs .btn-icon { min-width: 44px; }
+  .trang-hs .thu-muc-bo > summary, .trang-hs .folder-sum { display: flex; align-items: center; }
+  /* liên kết đường dẫn (Trang chủ › Ôn tập) chữ nhỏ: nới vùng chạm, không đổi bố cục */
+  .trang-hs #crumb a { padding: 13px 0; }   /* a là inline: đệm dọc nới vùng chạm, không đẩy dòng */
+  /* Đoán từ: "Về trang học" + nút sáng/tối ở đầu trang cao 36px */
+  .trang-doan-tu .topbar .btn-sm { min-height: 44px; min-width: 44px; }
+}
+/* Đăng nhập/đăng ký: "Đăng ký tại đây" / "Quay lại đăng nhập" cao 23px → vùng chạm 44px */
+.dn-phu a { padding: 11px 2px; margin: -11px 0; }
+/* Ô "?" (Đạt chuỗi, Ngày học): điện thoại không có rê chuột nên chạm là hiện lời giải
+   bằng toast (hoc-sinh.html) — vùng chạm nới ra 44px quanh vòng tròn 14px */
+@media (hover: none) {
+  .trang-hs .kpi .k-hoi::before {
+    display: block; content: ""; position: absolute; inset: -16px;   /* 12px trong viền + 32 = 44 */
+    border: 0; opacity: 0; transform: none; visibility: visible;
+  }
 }
 
 /* ============================================================

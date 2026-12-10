@@ -2735,6 +2735,104 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   }
 
   // ============================================================
+  // GIAO DIỆN U1 (10/12/2026) — rà giao diện phía em: vùng chạm, biểu đồ, "?", chip
+  // ============================================================
+  // Lời PG: "Rà soát tiếp lỗi giao diện, cải thiện tốc độ website, đề xuất cải thiện cho tôi".
+  // Kho giả rỗng nên dựng sẵn đúng markup các màn sinh ra rồi đo bằng CSS thật.
+  {
+    const mo = async (trang, w = 360) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 740 }, isMobile: true, hasTouch: true });
+      await ctx.addInitScript(GIA);
+      // GIA có sẵn phiên em → trang đăng nhập tự chuyển đi; bỏ phiên để đo đúng trang đăng nhập
+      if (trang === "dang-nhap.html") await ctx.addInitScript(() => localStorage.removeItem("vocab_student"));
+      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage(), loiJs = [];
+      p.on("pageerror", e => loiJs.push(e.message));
+      await p.goto(goc + trang, { waitUntil: "load" }); await p.waitForTimeout(400);
+      if (trang === "hoc-sinh.html") await p.evaluate(() => closeModal());
+      return { ctx, p, loiJs };
+    };
+    // 1) Trang em @360: mọi chỗ chạm ≥ 44px (trước: loa 40, "Đã thuộc" 40, thư mục 25–36, chip 40, ô tìm 42, đường dẫn 18)
+    { const { ctx, p, loiJs } = await mo("hoc-sinh.html");
+      const thap = await p.evaluate(() => {
+        const d = document.createElement("div"); d.id = "u1-mau";
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+          <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
+          <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
+          <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;
+        document.querySelector("main, .container").appendChild(d);
+        document.getElementById("crumb").innerHTML = `<a href="#">Trang chủ</a> › Ôn tập`;
+        const ds = [...d.querySelectorAll("button, summary"), document.querySelector("#crumb a")];
+        const tim = document.getElementById("set-search"); tim.closest(".hidden, [hidden]")?.classList.remove("hidden");
+        const cao = e => e.getBoundingClientRect().height, ra = ds.filter(e => cao(e) < 44).map(e => e.textContent.trim().slice(0, 10) + " " + Math.round(cao(e)));
+        const nutLoa = d.querySelector(".btn-icon").getBoundingClientRect().width;
+        if (nutLoa < 44) ra.push("nút loa rộng " + Math.round(nutLoa));
+        if (!tim.offsetParent) ra.push("ô tìm không đo được"); else if (cao(tim) < 44) ra.push("ô tìm " + Math.round(cao(tim)));
+        return ra;
+      });
+      if (loiJs.length) thap.push("lỗi JS: " + loiJs[0]);
+      ghi("GIAO DIỆN U1: trang em @360px — nút loa/Đã thuộc/thư mục/chip/ô tìm/đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
+      await ctx.close(); }
+    // 2) Biểu đồ Tiến độ cuộn ngang ở điện thoại phải MỞ Ở NGÀY MỚI NHẤT (mép phải), không phải ngày cũ nhất
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(() => {
+        const d = document.createElement("div"); d.innerHTML = chartSvg({ days: Array.from({ length: 14 }, (_, i) => "2026-12-" + String(i + 1).padStart(2, "0")),
+          count: Array(14).fill(3), correct: Array(14).fill(2), acc: Array(14).fill(0.66) });
+        document.querySelector(".container").appendChild(d);
+        const w = d.querySelector(".ch-wrap"), s = d.querySelector(".ch-svg");
+        return { cuon: w.scrollWidth > w.clientWidth + 1, lech: Math.abs(s.getBoundingClientRect().right - w.getBoundingClientRect().right) };
+      });
+      ghi("GIAO DIỆN U1: biểu đồ Tiến độ @360px cuộn ngang và mở ở ngày mới nhất (mép phải)", kq.cuon && kq.lech < 2, JSON.stringify(kq));
+      await ctx.close(); }
+    // 3) Ô "?" (Đạt chuỗi, Ngày học): điện thoại chạm là hiện lời giải (trước: không hiện gì); vùng chạm ≥ 44px
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<div class="kpi"><div class="k-val">5</div><div class="k-lab">Đạt chuỗi <span class="k-hoi" tabindex="0" role="note" data-tip="Lời giải thử">?</span></div></div>`;
+        document.querySelector(".container").appendChild(d);
+        const h = d.querySelector(".k-hoi"), r = getComputedStyle(h, "::before");
+        return { cham: parseFloat(r.width) >= 43.5 && parseFloat(r.height) >= 43.5, rong: r.width };
+      });
+      await p.tap(".kpi .k-hoi"); await p.waitForTimeout(100);
+      const toast = await p.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
+      ghi("GIAO DIỆN U1: ô \"?\" ở Tiến độ — chạm trên điện thoại hiện lời giải (toast), vùng chạm ≥ 44px", kq.cham && toast === "Lời giải thử", "toast=«" + toast + "» " + JSON.stringify(kq));
+      await ctx.close(); }
+    // 4) Chip lọc Tiến độ: chạm trúng BIỂU TƯỢNG trong chip vẫn lọc (trước: không ăn); aria-pressed theo chip đang chọn.
+    //    Chip khoảng thời gian (7/14 ngày) cũng có aria-pressed.
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      await p.evaluate(() => { window.renderMyProgress = () => {}; document.getElementById("pg-chips").closest(".hidden")?.classList.remove("hidden"); });
+      await p.evaluate(() => document.querySelector('#pg-chips .chip[data-f="due"] .ic, #pg-chips .chip[data-f="due"] span').dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      const kq = await p.evaluate(() => ({ on: document.querySelector('#pg-chips .chip[data-f="due"]').classList.contains("on"),
+        ap: [...document.querySelectorAll("#pg-chips .chip")].map(c => c.getAttribute("aria-pressed")).join(","),
+        pill: actPills("x", "14").includes('aria-pressed="true"') }));
+      ghi("GIAO DIỆN U1: chip lọc Tiến độ — chạm biểu tượng vẫn lọc, aria-pressed đúng chip; chip 7/14 ngày có aria-pressed",
+        kq.on && kq.ap === "false,true,false,false" && kq.pill, JSON.stringify(kq));
+      await ctx.close(); }
+    // 5) Đăng nhập: "Đăng ký tại đây" / "Quay lại đăng nhập" (trước 23px) và đầu trang Đoán từ (trước 36px) ≥ 44px
+    { const loi = [];
+      for (const [trang, chon] of [["dang-nhap.html", ".dn-phu a"], ["doan-tu.html", ".topbar .btn-sm"]]) {
+        const { ctx, p } = await mo(trang);
+        const h = await p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)), chon);
+        if (!h.length || h.some(x => x < 44)) loi.push(trang + " " + h.join("/"));
+        await ctx.close();
+      }
+      ghi("GIAO DIỆN U1: liên kết đăng ký/đăng nhập và nút đầu trang Đoán từ ≥ 44px @360px", !loi.length, loi.join(" · "));
+    }
+    // 6) Mạng lỗi ở trang chủ @360: dòng báo cạnh lời chào không tràn ngang, không chui dưới chip chuỗi (trước: tràn 32px)
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(async () => {
+        const q = new Proxy({}, { get: (_, k) => k === "then"
+          ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+        sb.from = () => q; sb.rpc = () => q;
+        await showHome(); await new Promise(r => setTimeout(r, 300));
+        const d = document.getElementById("home-date"), c = document.querySelector(".chao");
+        return { ngang: document.documentElement.scrollWidth - innerWidth, chu: d.textContent, tran: c.scrollWidth > c.clientWidth + 1 };
+      });
+      ghi("GIAO DIỆN U1: mạng lỗi @360px — dòng báo cạnh lời chào gọn, trang không tràn ngang", kq.ngang <= 0 && !kq.tran && kq.chu, JSON.stringify(kq));
+      await ctx.close(); }
+  }
+
+  // ============================================================
   // ĐOÁN TỪ TRÊN TRÁN — 26/11: 390 dọc + 844×390 ngang không tràn
   // ============================================================
   // Kho giả ở đây rỗng nên dựng sẵn một lượt (nghĩa tiếng Việt DÀI nhất có thể gặp)
@@ -2777,6 +2875,38 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     if (loiJs.length) loi.push("lỗi JS: " + loiJs[0]);
     ghi(`đoán từ ${w}×${h}: màn chọn / đang chơi / kết quả không tràn, chữ gọn trong ô`, !loi.length, loi.join(" · "));
     await ctx.close();
+  }
+
+  // ============================================================
+  // GIAO DIỆN U2 (10/12/2026) — trang thầy
+  // ============================================================
+  // Tiến độ một lớp @390px: tên dài phải xuống dòng (5 em "Tôn Nữ Hoàng Phương …" từng bị cắt giống hệt nhau),
+  // cờ "cần nhắc" vẫn hiện trên điện thoại (trước bị display:none), dòng không tràn ngang.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const r = await p.evaluate(() => {
+      showTab("progress", { noLoad: true, noHash: true }); pgShow("class");
+      const ten = "Tôn Nữ Hoàng Phương Thảo Nguyên Khánh 14";
+      pgStudents = [{ id: "u1", display_name: ten, username: "hs14", class_id: "cU", is_active: true, level: "5.5" }];
+      pgClasses = [{ id: "cU", name: "Lớp U" }];
+      pgStat = { _loaded: true, _coThuoc: true, u1: { last: null, learned: 20, daVao: 20, mastered: 4, t7: 0, c7: 0, due: 13, od: 10, odMax: 9, pending: 0, retired: 0, t14: 0, pctSum: 0, pctN: 0 } };
+      pgClassId = "cU"; renderClassStudents();
+      const row = document.querySelector("#pgc-students .stu-row"), b = row.querySelector(".stu-id b"), f = row.querySelector(".stu-flag");
+      return { catTen: b.scrollWidth > b.clientWidth + 1, tenDu: b.textContent === ten,
+        co: !!f && getComputedStyle(f).display !== "none" && f.getBoundingClientRect().width > 0 && /nhắc/.test(f.textContent),
+        tran: row.getBoundingClientRect().right > innerWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1 };
+    });
+    const loi = [];
+    if (r.catTen || !r.tenDu) loi.push("tên dài bị cắt bằng dấu …");
+    if (!r.co) loi.push("cờ 'cần nhắc' bị ẩn trên điện thoại");
+    if (r.tran) loi.push("dòng học sinh tràn ngang");
+    ghi("GIAO DIỆN U2: Tiến độ lớp @390px — tên dài xuống dòng, cờ 'cần nhắc' còn hiện, không tràn", !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
   }
 
   await browser.close();

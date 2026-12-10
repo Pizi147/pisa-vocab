@@ -161,6 +161,10 @@ Viền 1px; nhãn/badge không viền. Không thẻ lồng thẻ: ô số trong 
   nền trong, viền `--edge`, chữ thường. Nguy hiểm (`.btn-red`): nền `--no-bg` chữ `--no-fg`.
 - Tên cũ `.btn-sun` / `.btn-ink` = nút chính. Nhấn: nhích xuống 1px. Rê chuột: sáng/tối 8%.
 
+- Vùng chạm trang em (U1 10/12): mọi nút, chip, dòng thư mục, ô tìm, liên kết đường dẫn ≥ 44px
+  trên điện thoại. Chữ nhỏ thì nới bằng đệm (liên kết inline) hoặc `::before` trong suốt (ô "?"),
+  không phóng to chữ. Ô "?" (`.k-hoi`) trên máy không rê chuột: chạm là hiện lời giải bằng toast.
+
 ### Chips / Badges
 - Badge: viên thuốc không viền, chữ màu trạng thái trên nền pha 12–14% cùng sắc.
 - Chip lọc / tab đang chọn: nền nhấn pha 14% với `--card`, chữ `--accent`. Một kiểu cho mọi khu.
@@ -185,6 +189,8 @@ Viền 1px; nhãn/badge không viền. Không thẻ lồng thẻ: ô số trong 
 ### Do:
 - Dùng token, không mã màu rời. Token màu một dòng hex.
 - Nói trạng thái bằng chữ + biểu tượng, màu chỉ là kênh phụ.
+- Nghĩa của một nhãn không được CHỈ nằm trong chú thích rê chuột (`data-tip`): điện thoại không rê được.
+  Viết chữ ngắn ngay trên nhãn ("2 trễ 1 ngày", không phải "🟠 2"). (U2, 10/12/2026)
 - Đo tương phản bằng phép thử (`npm test`), không bằng mắt.
 - Theme cả phần trình duyệt tự vẽ: `::selection`, caret, focus ring, thanh cuộn từ màu nhấn.
 

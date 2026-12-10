@@ -402,7 +402,8 @@ function loadPage(file, ai) {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-(async () => {
+module.exports = { DB, sbMock, uuid };
+if (require.main === module) (async () => {
   globalThis.V21 = process.env.V21 === "1";
   globalThis.V22 = process.env.V22 === "1";
   globalThis.V23 = process.env.V23 === "1";

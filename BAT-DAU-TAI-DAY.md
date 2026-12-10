@@ -376,6 +376,15 @@ nên bộ đó không được lưu, nằm chình ình giữa hai nhóm và **kh
    `count:"exact"` (tổng số từ · tổng số câu) lấy về mà **không ô nào đọc tới** — hai vòng
    mạng vứt đi mỗi lần mở Tổng quan, mà `count:"exact"` bắt máy chủ quét đếm cả bảng.
    Có phép thử quét mọi biến trong `Promise.all` của `loadOverview`.
+4. **Đếm ĐỢT nối tiếp, không đếm lượt** (TỐC ĐỘ T1, 10/12/2026). Em chờ = số đợt mạng
+   nối đuôi × ~250ms. Lượt đọc chỉ cần mã em (không cần kết quả lượt trước) thì đưa
+   vào CÙNG `Promise.all`. Đã gỡ 4 chỗ: `loadDueBuckets` (đóng phiên ôn cũ chờ chung),
+   `getSetStats` (danh mục cùng lúc srs/lịch sử), `_taoPhienOn` (hỏi lại phiên cùng lúc
+   `ganGiaiNghia`), trang một em bên thầy. Phép thử canh: "TỐC ĐỘ T1" (trần số đợt).
+   Đo trên Chromium thật (Slow 4G + CPU ×4, kho giả cỡ PG):
+   `SB_LIB=<supabase.js bản UMD 2.119.0 lấy từ npm> node kiem-thu/do-toc-do-trinh-duyet.js`
+   (`APP=<thư mục vocab-app cũ>` để đo TRƯỚC; `LAN=3` lấy trung vị). Số đo + đề xuất:
+   `docs/ra-soat/2026-12-10-toc-do.md`.
 
 ### 4.5m. Mỗi DÒNG phải hành động được ngay tại dòng đó
 PG chốt 08/2026 sau khi gặp đúng hai lần: *"tại sao không để tôi tick luôn cả bộ ở
