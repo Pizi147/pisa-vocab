@@ -756,6 +756,7 @@ const sbMock = {
       // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
       const gui = { ...args.p_srs };
       if (RPC_VER < 13) delete gui.recover_stage;
+      if (RPC_VER < 24) delete gui.lan_quen_cuoi;     // hàm trước V24 không biết cột
       const cu = DB.srs_states.find(r => String(r.student_id) === String(args.p_student)
         && String(r.word_id) === String(args.p_word));
       if (cu) Object.assign(cu, gui, { auto_qua_han: false });
@@ -19962,6 +19963,47 @@ HARD.unref && HARD.unref();
       F.win.eval(`student.id = ${JSON.stringify(svCu[0])}; student.class_id = ${JSON.stringify(svCu[1])}; curBuckets = null; bustQueryCache();`);
       DB.students.length = nS;
     }
+  });
+
+  // ============================================================
+  // NÂNG CẤP G2 — TRANG THẦY + SQL (10/12/2026, PG: "Nâng cấp hết đi")
+  // ============================================================
+  await Promise.all(pending);
+  check("G2 · L3: 'hay quên' chỉ tính lần quên trong 30 ngày (cột lan_quen_cuoi, V24)", () => {
+    const r = F.win.eval(`(() => {
+      const cfg = V3_DEFAULTS, hn = todayStr(), cu = addDaysStr(-60), moi = addDaysStr(-5);
+      const st = (q, them) => ({ stage: 3, correct_days: 4, lapses: 2, next_review_date: hn, ...(q === undefined ? {} : { lan_quen_cuoi: q }), ...them });
+      return JSON.stringify({
+        dungCu:  applyFirstOfDay(cfg, st(cu), true).next_review_date,
+        dungMoi: applyFirstOfDay(cfg, st(moi), true).next_review_date,
+        dungV23: applyFirstOfDay(cfg, st(undefined), true).next_review_date,
+        dungNull: applyFirstOfDay(cfg, st(null), true).next_review_date,
+        saiCu:   applyFirstOfDay(cfg, st(cu), false),
+        saiMoi:  applyFirstOfDay(cfg, st(moi), false).lapses,
+        saiV23:  applyFirstOfDay(cfg, st(undefined), false),
+        kyCu:  needsExtraDrill({ _srs: st(cu) }, cfg), kyMoi: needsExtraDrill({ _srs: st(moi) }, cfg),
+        guiCo: dungSrsMoi(applyFirstOfDay(cfg, st(cu), false)).lan_quen_cuoi,
+        guiKhong: "lan_quen_cuoi" in dungSrsMoi(applyFirstOfDay(cfg, st(undefined), false)),
+        d14: addDaysStr(14), d10: addDaysStr(10), hn });
+    })()`);
+    const o = JSON.parse(r), loi = [];
+    if (o.dungCu !== o.d14) loi.push(`quên 60 ngày trước, đúng ở bậc 3→4: hẹn ${o.dungCu}, phải ${o.d14} (không ×0.7)`);
+    if (o.dungNull !== o.d14) loi.push(`có cột nhưng chưa có ngày quên: hẹn ${o.dungNull}, phải ${o.d14}`);
+    if (o.dungMoi !== o.d10) loi.push(`quên 5 ngày trước: hẹn ${o.dungMoi}, phải ${o.d10} (vẫn ×0.7)`);
+    if (o.dungV23 !== o.d10) loi.push(`kho chưa V24 phải giữ luật cũ: hẹn ${o.dungV23}, phải ${o.d10}`);
+    if (o.saiCu.lapses !== 1 || o.saiCu.lan_quen_cuoi !== o.hn) loi.push(`sai sau 60 ngày: lapses ${o.saiCu.lapses} (phải đếm lại 1), ngày quên ${o.saiCu.lan_quen_cuoi}`);
+    if (o.saiMoi !== 3) loi.push(`sai trong 30 ngày: lapses ${o.saiMoi}, phải 3`);
+    if (o.saiV23.lapses !== 3 || "lan_quen_cuoi" in o.saiV23) loi.push("kho chưa V24: phải cộng dồn như cũ, không tự thêm cột");
+    if (o.kyCu || !o.kyMoi) loi.push(`luyện kỹ 2 câu: quên cũ ${o.kyCu} (phải false), quên mới ${o.kyMoi} (phải true)`);
+    if (o.guiCo !== o.hn || o.guiKhong) loi.push("lệnh ghi phải gửi lan_quen_cuoi khi kho có cột, và KHÔNG gửi khi chưa có");
+    return loi.length ? loi.join(" · ") : true;
+  });
+  check("G2 · L3: chuông kho thiếu RIÊNG V24 nói 'không mất kết quả học' (giữ luật cũ)", () => {
+    const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
+    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
+    if (!kt.chiLuat) return "V24 bị xếp như file làm mất kết quả học";
+    const kt18 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(17))"));
+    return kt18.chiLuat ? "thiếu cả V18 mà vẫn nói 'không mất gì'" : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

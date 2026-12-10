@@ -681,6 +681,21 @@ async function ngayHocDauTien(studentId) {
 // ============================================================
 // SRS: cập nhật bậc từ "kết quả đầu ngày"
 // ============================================================
+// ============================================================
+// "HAY QUÊN" CHỈ TÍNH 30 NGÀY GẦN NHẤT  (L3 · PG "Nâng cấp hết đi" 10/12/2026)
+// ============================================================
+// Trước đây `lapses` chỉ tăng: sai 2 lần năm ngoái là mãi ôn dày hơn (×0.7, 2 câu/từ)
+// → em yếu tuần 9–10 có 59% số từ "hay quên", khối lượng gấp 3–4 (rà soát R1#2).
+// Nay: cột `lan_quen_cuoi` (V24) = ngày quên gần nhất; quá `lapse_window_days` (30)
+// thì coi như 0 lần, lần quên kế tiếp đếm lại từ 1.
+// ⚠️ Kho CHƯA chạy V24: dòng srs (đọc `*`) không có khoá này → giữ luật cũ, không lỗi.
+const COT_QUEN = "lan_quen_cuoi";
+function soLanQuen(st, cfg = V3_DEFAULTS) {
+  const n = (st && st.lapses) || 0;
+  if (!n || !(COT_QUEN in st)) return n;
+  const han = cfg.memory_formula?.lapse_window_days ?? 30;
+  return st[COT_QUEN] && String(st[COT_QUEN]).slice(0, 10) >= addDaysStr(-han) ? n : 0;
+}
 function nextIntervalDays(cfg, stage, lapses) {
   const iv = cfg.srs_intervals[Math.max(0, Math.min(stage, 5) - 1)] || 1;
   return lapses >= cfg.lapse_threshold ? Math.max(1, Math.round(iv * cfg.lapse_interval_factor)) : iv;
@@ -736,10 +751,11 @@ function applyFirstOfDay(cfg, st, isCorrect) {
     // bậc: em luyện bộ cũ mỗi tuần thì từ bậc 4 kẹt bậc 4 mãi, bậc 5 không bao giờ tới
     // kiểm tra cuối. Từ đang tụt tạm (recover) hay chưa có ngày hẹn thì vẫn đặt như cũ.
     const chuaToiHan = !tungTut && (st.stage || 0) >= 1 && st.next_review_date && today < st.next_review_date;
-    if (!chuaToiHan) s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, s.lapses));
+    if (!chuaToiHan) s.next_review_date = addDaysStr(nextIntervalDays(cfg, s.stage, soLanQuen(s, cfg)));
   } else {
     if (s.stage >= 2) {
-      s.lapses = (s.lapses || 0) + 1;
+      s.lapses = soLanQuen(st, cfg) + 1;          // lần quên cũ quá 30 ngày: đếm lại từ 1
+      if (COT_QUEN in st) s[COT_QUEN] = today;
       // chỉ đặt mốc ở lần tụt ĐẦU của đợt — xem chú thích ở trên
       if (!s.recover_stage) s.recover_stage = s.stage;
       s.stage = Math.max(1, s.stage - 1);
@@ -2107,6 +2123,8 @@ function dungSrsMoi(upd) {
   //
   // Và KHÔNG gửi `null` khi chưa có dấu: null sẽ XOÁ dấu đã ghi của lần trước.
   if (_coCotHoanTat !== false && upd[COT_HOAN_TAT]) ra[COT_HOAN_TAT] = upd[COT_HOAN_TAT];
+  // Chỉ có khoá khi kho đã có cột (V24) — xem soLanQuen.
+  if (COT_QUEN in upd) ra[COT_QUEN] = upd[COT_QUEN] ?? null;
   return ra;
 }
 
@@ -2889,7 +2907,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 23;
+const KHO_CAN_BAN = 24;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2902,6 +2920,7 @@ const KHO_FILE_BAN = {
   21: "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql",
   22: "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql",
   23: "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql",
+  24: "V24-MIGRATION-HAY-QUEN-30-NGAY.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -2914,6 +2933,8 @@ const KHO_FILE_BAN = {
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
 const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23]);
+// Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn).
+const KHO_BAN_DOI_LUAT = new Set([24]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -2938,7 +2959,9 @@ function khoThieuFile(banKho) {
     if (KHO_FILE_BAN[v]) { thieu.push(KHO_FILE_BAN[v]); soBan.push(v); }
   return { dangO, can: KHO_CAN_BAN, thieu,
            // Mọi file còn thiếu đều thuộc loại "chỉ làm web nhanh lên"?
-           chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)) };
+           chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)),
+           chiLuat: soBan.some(v => KHO_BAN_DOI_LUAT.has(v))
+             && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v) || KHO_BAN_DOI_LUAT.has(v)) };
 }
 
 // ============================================================
@@ -3954,7 +3977,7 @@ function mocTaiDungCau(cfg) {
 // Nút ⭐ đã bỏ hẳn (PG chốt 08/2026): số câu giờ chỉ do KẾT QUẢ LÀM BÀI quyết định,
 // không do em tự chọn nữa. Em bấm sao vào 30 từ là mỗi buổi phình lên gấp đôi.
 function needsExtraDrill(w, cfg) {
-  if ((w._srs?.lapses || 0) >= (cfg.lapse_threshold ?? 2)) return true;
+  if (soLanQuen(w._srs, cfg) >= (cfg.lapse_threshold ?? 2)) return true;
   const fod = w._fodResults || [];
   if (fod.length >= 3) {
     const recent = fod.slice(0, 6);
@@ -4419,7 +4442,7 @@ const TOI_THIEU_NHIEU = 24;
 // ⚠️ TUỔI CHỜ CŨNG TÍNH (rà soát 25/11, N2): cứ quá hạn thêm 7 ngày là "yếu" thêm một
 // nấc. Không có vế này thì em nợ nhiều có từ bậc 4 chờ mãi không tới lượt — mỗi ngày
 // lại có ≥ 50 từ bậc 1-2 chen trước. Nay từ bậc 4 chờ lâu nhất khoảng 3-4 tuần.
-const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, w._srs?.lapses ?? 0)
+const doKhoOnTap = w => (w._srs?.stage ?? 0) - Math.min(3, soLanQuen(w._srs))
                       - Math.floor((w._ov ?? 0) / 7);
 
 // Thứ tự: đã cố định trong phiên hôm nay → YẾU NHẤT (có tính tuổi chờ) → quá hạn lâu hơn.
