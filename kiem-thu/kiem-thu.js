@@ -20006,6 +20006,41 @@ HARD.unref && HARD.unref();
     return kt18.chiLuat ? "thiếu cả V18 mà vẫn nói 'không mất gì'" : true;
   });
 
+  // Dựng n lượt trả lời cách nhau `giay` giây, kết thúc 1 giờ trước. kq(i) → result.
+  const luotG2 = (id, n, giay, kq) => Array.from({ length: n }, (_, i) => ({
+    id: id + "lv" + i, student_id: id, session_id: id + "ss", word_id: "w1", question_id: null,
+    exercise_kind: "meaning_mc", result: kq(i), is_first_of_day: false,
+    answered_at: new Date(Date.now() - 3600e3 - (n - i) * giay * 1000).toISOString() }));
+  check("G2 · R2#8/R3#5: cờ 'làm vội' — nhanh+sai hoặc bỏ qua nhiều thì cờ; nhanh mà đúng, hay ít câu thì không", () => {
+    const thu = ds => JSON.parse(FA.win.eval(`JSON.stringify(dauLamVoi(${JSON.stringify(ds)}))`));
+    const loi = [];
+    const voi = thu(luotG2("x", 30, 1.5, i => i % 3 ? "wrong" : "correct"));
+    if (!voi?.voi) loi.push("30 câu, 1,5 giây/câu, đúng 33% mà không cờ");
+    const gioi = thu(luotG2("x", 30, 1.5, () => "correct"));
+    if (!gioi || gioi.voi) loi.push("em giỏi làm nhanh mà đúng hết lại bị cờ");
+    const bq = thu(luotG2("x", 30, 8, i => i % 3 ? "correct" : "skipped"));
+    if (!bq?.voi) loi.push("bỏ qua 33% mà không cờ");
+    const cham = thu(luotG2("x", 30, 8, i => i % 2 ? "correct" : "wrong"));
+    if (!cham || cham.voi) loi.push("làm chậm 8 giây, đúng 50% lại bị cờ");
+    if (thu(luotG2("x", 12, 1, () => "wrong")) !== null) loi.push("12 câu đã kết luận — phải chờ đủ 20");
+    return loi.length ? loi.join(" · ") : true;
+  });
+  await check("G2 · R2#8: trang một em hiện ô 'Nhịp làm bài' dịu (không đỏ), có chữ 'làm vội' khi em bấm bừa", async () => {
+    const id = "sG2v", nS = DB.students.length, nA = DB.question_attempts.length;
+    DB.students.push({ id, display_name: "Em vội G2", username: id, class_id: null, is_active: true });
+    DB.question_attempts.push(...luotG2(id, 30, 1.2, i => i % 4 ? "wrong" : "correct"));
+    const don = dungEmF(id, 3, null);
+    try {
+      FA.win.eval("bustQueryCache()");
+      await FA.win.eval("loadProgressData(true)");
+      await FA.win.eval(`openStudentProgress("${id}")`);
+      const o = [...FA.win.document.querySelectorAll("#dt-tiles .tile")].find(t => /Nhịp làm bài/.test(t.textContent));
+      if (!o) return "không có ô 'Nhịp làm bài'";
+      if (/\bred\b/.test(o.className)) return "ô tô đỏ — phải dịu";
+      return /làm vội/.test(o.textContent) ? true : "ô không nói 'làm vội': " + o.textContent.replace(/\s+/g, " ").trim();
+    } finally { don(); DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

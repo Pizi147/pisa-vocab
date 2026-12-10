@@ -7491,6 +7491,28 @@
     // ---------- CẤP 3: chi tiết 1 học sinh ----------
     // Lưới an toàn cho màn hình tiến độ của một em: các truy vấn bên trong nay
     // NÉM LỖI khi đọc hụt, nên phải có chỗ bắt, nếu không PG chỉ thấy ô xám mãi.
+    // ============================================================
+    // CỜ "LÀM VỘI" (G2 · rà soát R2#8, R3#5 — PG "Nâng cấp hết đi" 10/12/2026)
+    // ============================================================
+    // "Có học" không nói em học THẬT hay bấm cho xong. Lấy từ chính lượt đã tải ở
+    // trang một em (không thêm lượt mạng): 7 ngày gần nhất, ≥ 20 câu.
+    //   giay  = trung vị khoảng cách giữa hai câu liền nhau (bỏ khoảng > 180s = em rời đi)
+    //   voi   = (giay < 3 VÀ đúng < 50%) HOẶC bỏ qua ≥ 30%. Em giỏi làm nhanh mà đúng → không cờ.
+    // null = chưa đủ dữ liệu, thà im còn hơn đoán.
+    const LAM_VOI = { ngay: 7, toiThieu: 20, giay: 3, dung: 0.5, boQua: 0.3 };
+    function dauLamVoi(atts, bayGio = Date.now()) {
+      const tu = bayGio - LAM_VOI.ngay * 864e5;
+      const ds = (atts || []).filter(a => a && a.exercise_kind !== "game" && Date.parse(a.answered_at) >= tu);
+      if (ds.length < LAM_VOI.toiThieu) return null;
+      const moc = ds.map(a => Date.parse(a.answered_at)).sort((a, z) => a - z), kh = [];
+      for (let i = 1; i < moc.length; i++) { const g = (moc[i] - moc[i - 1]) / 1000; if (g <= 180) kh.push(g); }
+      kh.sort((a, z) => a - z);
+      const giay = kh.length ? kh[Math.floor(kh.length / 2)] : null;
+      const dung = ds.filter(a => a.result === "correct").length / ds.length;
+      const boQua = ds.filter(a => a.result === "skipped").length / ds.length;
+      const voi = (giay != null && giay < LAM_VOI.giay && dung < LAM_VOI.dung) || boQua >= LAM_VOI.boQua;
+      return { n: ds.length, giay, dung, boQua, voi };
+    }
     async function openStudentProgress(studentId, presetStatus) {
       try { await _openStudentProgressThat(studentId, presetStatus); }
       catch (e) {
@@ -7610,6 +7632,11 @@
       ]);
       const srsMap = {}; (srs || []).forEach(x => srsMap[x.word_id] = x);
       const markSet = new Set((marks || []).map(m => m.word_id));
+      const lv = dauLamVoi(atts);
+      if (lv) document.getElementById("dt-tiles").insertAdjacentHTML("beforeend",
+        tile(lv.voi ? "orange" : "", lv.giay == null ? "—" : `≈ ${Math.round(lv.giay)} giây`,
+             icon("clock") + " Nhịp làm bài",
+             (lv.voi ? "có dấu làm vội · " : "") + `bỏ qua ${Math.round(lv.boQua * 100)}% · 7 ngày`));
       // ============================================================
       // ⚠️ "CÂU ĐÃ DÙNG" PHẢI CÓ MỐC NGÀY — Y NHƯ HAI MÀN HÌNH KIA
       // ============================================================
