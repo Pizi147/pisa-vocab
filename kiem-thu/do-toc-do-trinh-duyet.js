@@ -27,7 +27,17 @@ const LAN = +(process.env.LAN || 1);
 const TRE_KHO = +(process.env.TRE_KHO || 100);
 const RTT = 150, XUONG = 1.6 * 1024 * 1024 / 8, LEN = 750 * 1024 / 8;
 globalThis.V21 = globalThis.V22 = globalThis.V23 = true;
+// Kho giả dựng ngày theo giờ UTC, còn web tính "hôm nay" theo giờ VN. Từ 17h UTC tới
+// nửa đêm hai bên lệch một ngày và cảnh đo đổi hẳn (bài ôn trống...). Dựng kho ở 12h trưa
+// giờ VN của chính ngày hôm nay (giờ VN) để số đo không phụ thuộc giờ chạy.
+const _now = Date.now;
+Date.now = () => Date.parse(new Date(_now() + 7 * 3600e3).toISOString().slice(0, 10) + "T05:00:00Z");
 const { DB, sbMock, uuid } = require("./do-toc-do.js");
+Date.now = _now;
+// Mỗi lần mở trang đo trên kho NGUYÊN BẢN: lệnh ghi của lần trước (phiên ôn vừa tạo...)
+// không được rơi sang lần sau, không thì lần 2-3 "làm tiếp bài dở" và số đo sai cảnh.
+const DB_GOC = structuredClone(DB);
+const datLaiKho = () => { for (const k of Object.keys(DB)) delete DB[k]; Object.assign(DB, structuredClone(DB_GOC)); };
 
 // Thư viện supabase-js cùng phiên bản thẻ <script> (lấy từ npm: npm pack @supabase/supabase-js@x)
 const SB_LIB = process.env.SB_LIB || path.join(__dirname, "..", "vocab-app", "js", "supabase.js");
@@ -243,7 +253,7 @@ async function doThaoTac(page, ten, fn, kq) {
   await choYen(page);
   if (process.env.SOI) console.log("  [" + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
   const s = await page.evaluate(t0 => ({ ve: Math.max(window.__mut - t0, 0), lt: Math.max(0, ...__lt.filter(x => x > t0)) - t0 }), t0);
-  if (process.env.SOI) inChuoi(ten);
+  if (process.env.SOI || process.env.CHUOI) inChuoi(ten);
   kq[ten] = { ve: s.ve, bam: Math.max(s.ve, s.lt), luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
 }
 
@@ -349,6 +359,7 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
   for (let l = 0; l < LAN; l++)
     for (const [f, them] of Object.entries(CAC)) {
       if (process.env.CHI && !process.env.CHI.split(",").includes(f)) continue;
+      datLaiKho();
       const kq = await moTrang(browser, port, f, them);
       for (const [ten, v] of Object.entries(kq)) (tat[f + " · " + ten] = tat[f + " · " + ten] || []).push(v);
     }

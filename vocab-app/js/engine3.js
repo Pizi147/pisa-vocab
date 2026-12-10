@@ -4214,7 +4214,6 @@ async function dongPhienOnCu(studentId, today) {
 
 async function loadDueBuckets(student) {
   const today = todayStr();          // tính tại máy, không cần mạng
-  await dongPhienOnCu(student.id, today);
 
   // Ba việc dưới đây KHÔNG phụ thuộc kết quả của nhau, nên chạy song song.
   // Trước đây chờ nối đuôi từng cái một, khiến màn hình đầu tiên của học sinh
@@ -4224,7 +4223,13 @@ async function loadDueBuckets(student) {
   // mục đó. Nếu không, một từ ở "Quá hạn 1 ngày" vừa trả lời xong sẽ được dời lịch
   // sang mai rồi lập tức rơi vào mục "Ôn tập hôm nay" — bắt em làm lại ngay trong
   // cùng buổi. Giữ cố định cũng để các lượt làm lại (2-3) vẫn tìm thấy từ đúng mục.
-  const [cfg, b, sessions, phienBaiTap] = await Promise.all([
+  //
+  // ⚠️ TỐC ĐỘ T1 (10/12/2026): dongPhienOnCu từng chạy TRƯỚC, riêng một vòng mạng.
+  // Nó chỉ sửa phiên ôn của NGÀY TRƯỚC, còn mọi lượt đọc dưới đây chỉ đọc phiên
+  // HÔM NAY — không dính nhau, nên chờ chung. Vẫn phải đứng ĐẦU mảng: lệnh .update()
+  // của nó xoá đệm study_sessions ngay lúc gọi, trước khi các lượt đọc bắt đầu.
+  const [, cfg, b, sessions, phienBaiTap] = await Promise.all([
+    dongPhienOnCu(student.id, today),
     loadConfig(),
     loadReviewBundle(student),       // {due, all} — lịch sử trả lời đọc SAU khi cắt
     // ⚠️ ĐỌC NGHIÊM + THỨ TỰ XÁC ĐỊNH.
@@ -4824,10 +4829,13 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
     return thieuNoiDung.length
       ? { thieuNoiDung: thieuNoiDung.map(t => t.term), rounds: doneRounds }
       : { empty: true, thieuNoiDung };
-  await ganGiaiNghia(items, words.concat(buckets.all || []));
   // Hỏi lại lần cuối ngay trước khi ghi: tab kia có thể vừa tạo phiên trong lúc ta
   // dựng câu hỏi (dựng câu mất vài trăm ms). Dùng lại phiên của nó thay vì đẻ thêm.
-  const lai = await reviewBucketStatus(student.id);
+  // TỐC ĐỘ T1: hỏi lại CÙNG LÚC với ganGiaiNghia (chỉ đọc, không bao giờ ném lỗi)
+  // thay vì nối đuôi — bớt một vòng mạng khi em bấm vào bài ôn. Phiên vẫn mở bằng
+  // hàm V16 nguyên tử ngay dưới, nên hai tab vẫn chỉ ra một buổi.
+  const [, lai] = await Promise.all([ganGiaiNghia(items, words.concat(buckets.all || [])),
+                                     reviewBucketStatus(student.id)]);
   if (lai.inProg[bucketKey]) return { session: lai.inProg[bucketKey], resumed: true };
   if ((lai.done[bucketKey] || 0) >= roundNo) return { allCorrect: true, rounds: lai.done[bucketKey] };
   const trangThai = { bucket: bucketKey, retry: roundNo > 1,
@@ -5648,14 +5656,10 @@ async function getSetStats(studentId, setIds, sets) {
   // ⚠️ DÙNG CHUNG danh mục với loadReviewBundle (docDanhMucTrangChu) — một lượt
   // đọc cho cả hai màn hình. `sets` là mảng bộ ĐẦY ĐỦ (có _deadline); chỗ gọi cũ
   // chỉ đưa danh sách mã thì vẫn chạy, chỉ là không dùng chung được đệm.
-  const dm = await docDanhMucTrangChu({ id: studentId },
-                                      sets || setIds.map(id => ({ id })));
-  const words = dm.tu || [];
-  // ⚠️ TỔNG SỐ TỪ lấy từ `dem` chứ KHÔNG đếm danh sách. Khi kho đã chạy V23,
-  // danh sách chỉ còn từ CỦA EM — đếm nó thì bộ em chưa đụng tới hiện "0 từ",
-  // đúng lỗi mà chú thích dài phía trên hàm này cảnh báo.
-  const wordSet = {}; words.forEach(w => { wordSet[w.id] = w.set_id; });
-  setIds.forEach(id => { if (stats[id]) stats[id].total = dm.dem[id] || 0; });
+  // TỐC ĐỘ T1 (10/12/2026): ba lượt đọc dưới KHÔNG cần danh mục (chỉ lọc theo em),
+  // nên chạy CÙNG LÚC với nó trong một Promise.all — thẻ bộ ở trang chủ bớt một vòng chờ.
+  const dmP = docDanhMucTrangChu({ id: studentId },
+                                 sets || setIds.map(id => ({ id })));
   // ⚠️ TUYỆT ĐỐI KHÔNG lọc thêm .in("word_id", ids) ở hai truy vấn dưới.
   //
   // LỖI THẬT ĐÃ GẶP (08/2026): ids ở đây là MỌI từ trong MỌI bộ em nhìn thấy —
@@ -5667,7 +5671,8 @@ async function getSetStats(studentId, setIds, sets) {
   //
   // Lọc theo student_id là ĐỦ HẸP rồi (dữ liệu của riêng em), phần còn lại lọc
   // bằng wordSet ngay trong JS — vừa đúng, vừa không phụ thuộc độ dài URL.
-  const [cfg, srsAll, fodAll] = await Promise.all([
+  const [dm, cfg, srsAll, fodAll] = await Promise.all([
+    dmP,
     loadConfig(),
     // ⚠️ auto_qua_han BẮT BUỘC có trong select. Thiếu nó thì isWordDoneForDeadline()
     // nhận undefined → từ máy tự đẩy lên bậc 1 (em CHƯA trả lời lần nào) bị tính là
@@ -5694,6 +5699,12 @@ async function getSetStats(studentId, setIds, sets) {
       .gte("answered_at", mocFodTrangEm())
       .order("answered_at", { ascending: false }).order("id"))
   ]);
+  const words = dm.tu || [];
+  // ⚠️ TỔNG SỐ TỪ lấy từ `dem` chứ KHÔNG đếm danh sách. Khi kho đã chạy V23,
+  // danh sách chỉ còn từ CỦA EM — đếm nó thì bộ em chưa đụng tới hiện "0 từ",
+  // đúng lỗi mà chú thích dài phía trên hàm này cảnh báo.
+  const wordSet = {}; words.forEach(w => { wordSet[w.id] = w.set_id; });
+  setIds.forEach(id => { if (stats[id]) stats[id].total = dm.dem[id] || 0; });
   const srs = (srsAll || []).filter(s => wordSet[s.word_id]);
   const fods = (fodAll || []).filter(a => wordSet[a.word_id]);
   const fodTheoTu = {};
