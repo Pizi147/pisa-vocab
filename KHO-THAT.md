@@ -228,7 +228,7 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 
 Tám file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·
-`KIEM-TRA-TRUOC-SAU-V18.sql` · `TRA-CUU-MOT-TU.sql` · `SOI-HOC-SINH-KEU.sql` · `SOI-CA-TRUONG.sql` (soi cả trường 21 ngày) · `SOI-TRUY-VAN-CHAM.sql` (20 câu truy vấn tốn thời gian nhất của kho — TỐC ĐỘ T1).
+`KIEM-TRA-TRUOC-SAU-V18.sql` · `TRA-CUU-MOT-TU.sql` · `SOI-HOC-SINH-KEU.sql` · `SOI-CA-TRUONG.sql` (soi cả trường 21 ngày) · `SOI-TRUY-VAN-CHAM.sql` (20 câu truy vấn tốn thời gian nhất của kho — TỐC ĐỘ T1; số CỘNG DỒN từ ngày ở cột `dem_tu_ngay`, reset bằng `select pg_stat_statements_reset();`).
 
 **Repo có file KHÔNG có nghĩa kho đã chạy nó.** Bảng trên là **lời kể của người** — nó
 lạc hậu ngay lúc ai đó dán thêm một file mà quên sửa dòng ở đây. **Kho mới là nguồn

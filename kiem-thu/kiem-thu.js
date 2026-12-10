@@ -20340,6 +20340,38 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  // ============================================================
+  // TỐC ĐỘ T2 (10/12/2026) — KẾT QUẢ SOI TRUY VẤN CHẬM TRÊN KHO THẬT
+  // ============================================================
+  // Câu "vocab_words.* + nghĩa + đồng nghĩa + câu hỏi" của gói bộ (loadSetBundle) tốn
+  // ~260 ms máy chủ MỖI lần (docs/ra-soat/2026-12-10-truy-van-cham-kho-that.md, #6).
+  // Trước T2: mỗi câu em trả lời xoá cả gói → lượt sau đọc lại nội dung từ dù nội dung
+  // không đổi. Nay nội dung từ có đệm riêng 5 phút, chỉ xoá khi kho từ bị sửa.
+  await check("TỐC ĐỘ T2: em trả lời xong mở lại bộ KHÔNG đọc lại nội dung từ (2 → 1 lượt)", async () => {
+    const tu = () => globalThis.QLOG.filter(t => t === "vocab_words").length;
+    const chup = `JSON.stringify(window.__t2.words.map(w => [w.id, w.term, (w.word_senses || []).length,
+      (w.questions || []).length, w._availQ("cloze").length]))`;
+    globalThis.QLOG = [];
+    try {
+      await S.win.eval(`(async () => { _qCache.clear(); window.__t2 = await loadSetBundle(student.id, "set1"); })()`);
+      const truoc = await S.win.eval(chup);
+      // y hệt đường ghi một câu trả lời: RPC xoá đệm khai báo + ghi phiên + xoá gói của em
+      await S.win.eval(`(async () => {
+        bustQueryCacheKhaiBao("question_attempts"); bustQueryCacheKhaiBao("srs_states");
+        bustQueryCache("study_sessions"); xoaGoiCuaEm(student.id, "set1");
+        window.__t2 = await loadSetBundle(student.id, "set1"); })()`);
+      const sauTraLoi = tu();
+      if (await S.win.eval(chup) !== truoc) return "gói đọc lại khác gói đầu";
+      if (!JSON.parse(truoc).length) return "bộ set1 không có từ — phép thử vô nghĩa";
+      // thầy/cô sửa câu hỏi ngay trên máy này → phải đọc lại, không giữ bản cũ
+      await S.win.eval(`(async () => { bustQueryCache("questions"); xoaGoiCuaEm(student.id, "set1");
+        await loadSetBundle(student.id, "set1"); })()`);
+      const sauSua = tu();
+      if (sauTraLoi !== 1) return `trả lời xong mở lại bộ đọc vocab_words ${sauTraLoi} lượt (đúng: 1)`;
+      return sauSua === 2 ? true : `kho từ bị sửa mà không đọc lại (${sauSua} lượt, đúng: 2)`;
+    } finally { globalThis.QLOG = null; }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
