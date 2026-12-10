@@ -1583,6 +1583,62 @@ try {
 } catch (e) { bao("SOI-HOC-SINH-KEU.sql chạy được", false, e.stdout || e.stderr || e.message); }
 
 // ============================================================
+// SỬA F1 · R2#1 (09/12/2026) — BỎ QUA TỪ NỢ / TỪ BẬC 0 RỒI LÀM HẾT: KHO CÓ ĐÓNG BUỔI?
+// ============================================================
+// Rà soát R2 nghi: lượt Bỏ qua từ "nợ bộ trễ hạn" (hoặc từ bậc 0 trong bài tập) web ghi
+// bằng insert thường, KHÔNG có item_index → phien_con_thieu thấy ô đó mãi thiếu → buổi
+// kẹt "đang làm", mất chuỗi. R1 nói chỉ KHO GIẢ kẹt (thiếu vế tu_dong_cu của V16).
+// Ở đây ghi Y HỆT web, theo đúng thứ tự gây hỏng (câu CUỐI là từ thường → kho phân xử):
+//   1. lay_hoac_tao_phien_v16 tạo buổi [từ nợ, từ thường]
+//   2. Bỏ qua từ nợ = recordAttempt nhánh !boQuaTinhLaSai → insert không item_index,
+//      rồi advanceSession đẩy current_index (không qua hàm ghi)
+//   3. trả lời từ thường qua ghi_luot_tra_loi_v15 với p_done = true
+// trên kho ĐỦ migration tới V23 — đúng bản kho thật đang chạy.
+try {
+  const HSF = "f1f1f1f1-f1f1-f1f1-f1f1-f1f1f1f1f1f1", BOF = "f1f1f1f1-0000-0000-0000-000000000001";
+  const TF = n => `f1f1f1f1-0000-0000-0000-0000000000a${n}`;
+  const mot = sql => psql(["-d", "pisa", "-t", "-A", "-c", sql]).trim();
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students (id, display_name, username, password_hash) values ('${HSF}', 'KT F1', 'kt_f1', 'x') on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values ('${BOF}', 'KT F1 bo') on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term) values ('${TF(1)}', '${BOF}', 'f1_no'), ('${TF(2)}', '${BOF}', 'f1_thuong'),
+      ('${TF(3)}', '${BOF}', 'f1_bac0'), ('${TF(4)}', '${BOF}', 'f1_khac') on conflict (id) do nothing;
+    delete from question_attempts where student_id = '${HSF}';
+    delete from study_sessions where student_id = '${HSF}';
+    delete from srs_states where student_id = '${HSF}';
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses, is_retired, self_retired, auto_qua_han) values
+      ('${HSF}', '${TF(1)}', 1, 0, 0, false, false, true),     -- nợ bộ trễ hạn: máy đẩy, chưa trả lời
+      ('${HSF}', '${TF(2)}', 2, 1, 0, false, false, false),
+      ('${HSF}', '${TF(4)}', 2, 1, 0, false, false, false);`]);
+  for (const [ten, loai, bo, che, tuBoQua, tuCuoi] of [
+    ["buổi ôn: Bỏ qua từ nợ bộ trễ hạn", "daily_review", "null", "today", TF(1), TF(2)],
+    ["bài tập trong bộ: Bỏ qua từ bậc 0", "exercise", `'${BOF}'::uuid`, "meaning_mc", TF(3), TF(4)]]) {
+    const sid = mot(`select (lay_hoac_tao_phien_v16('${HSF}', '${loai}', ${bo}, '${che}', 1,
+        jsonb_build_array(jsonb_build_object('word_id', '${tuBoQua}', 'kind', 'meaning_mc'),
+                          jsonb_build_object('word_id', '${tuCuoi}', 'kind', 'meaning_mc')),
+        '{}'::jsonb, ${loai === "daily_review" ? `(now() at time zone 'Asia/Ho_Chi_Minh')::date` : "null"})).id`);
+    psql(["-d", "pisa", "-q", "-c", `
+      insert into question_attempts (student_id, word_id, question_id, session_id, exercise_kind, result, is_first_of_day, idem_key)
+        values ('${HSF}', '${tuBoQua}', null, '${sid}', 'meaning_mc', 'skipped', false, 'f1-${sid}-0');
+      update study_sessions set current_index = 1, status = 'in_progress', updated_at = now()
+        where id = '${sid}' and current_index < 1 and status = 'in_progress';`]);
+    const kq = JSON.parse(mot(`select ghi_luot_tra_loi_v15('${HSF}', '${sid}', '${tuCuoi}', null, 'meaning_mc', 'correct',
+        null, 2, true, 'f1-${sid}-1', 1, null)`));
+    const st = mot(`select status from study_sessions where id = '${sid}'`);
+    bao(`F1 · R2#1 kho thật V23 — ${ten}, làm hết → buổi ĐÓNG`,
+        kq.phien_xong === true && st === "completed",
+        `phien_xong=${kq.phien_xong} · status=${st} · con_thieu=${JSON.stringify(kq.con_thieu)}`);
+  }
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HSF}';
+    delete from study_sessions where student_id = '${HSF}';
+    delete from srs_states where student_id = '${HSF}';
+    delete from vocab_words where set_id = '${BOF}';
+    delete from vocab_sets where id = '${BOF}';
+    delete from students where id = '${HSF}';`]);
+} catch (e) { bao("F1 · R2#1 Bỏ qua từ nợ rồi làm hết — chạy được", false, e.stdout || e.stderr || e.message); }
+
+// ============================================================
 // HAI TAB CHẠY CÙNG LÚC — PHẢI CHỈ RA MỘT BUỔI ÔN
 // ============================================================
 // ⚠️ GỌI TUẦN TỰ LÀ PHÉP THỬ RỖNG. Gọi hàm hai lần liên tiếp thì lần hai đọc

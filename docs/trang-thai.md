@@ -2,21 +2,39 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#107. Cache v184.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#107. Cache v185 trên nhánh.
 - Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
   · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
 ## Hàng chạy kiểm
 - (trống) · Sau PR #105: `npm test` 993 · 154 · 255 · 8 — 0 lỗi.
 
-## Đợt HS kêu — PG đã trả lời 09/12 (nguyên văn)
-- 4.1: "giữ luật và thêm giải thích ok, nhưng cần phải tính streak thế nào cho hợp lý, còn nếu không xử lý được việc đó, thì cho giới hạn từ mỗi ngày lên 100"
-  → Mô phỏng: phần vượt trần KHÔNG làm mất chuỗi (bộ 50 từ sai 20%: chuỗi 20/21, ngày 1 rảnh). Giữ 50. Giao session con thêm phép thử canh điều này.
-- 4.2: "thì học sinh của tôi trong các trường hợp kia là vẫn đủ 20 từ đổ lên mà?" → đúng (Hồng Anh 235, Hà Phương 193 từ) — ngưỡng không phải nguyên nhân; giữ im lặng.
-- 4.3: "Giữ như vừa sửa (Khuyên dùng)" · 4.4: "Đồng ý (Khuyên dùng)".
-- Hà Phương từng buổi: 22/11 bỏ ở 34/79 (34 câu trong 21:48–21:50, 3 bỏ qua); 04/12 bỏ ở 61/83 (22:36–22:47, 11 bỏ qua), 0 câu sau 0h → em tự dừng, KHÔNG phải lỗi web, KHÔNG liên quan 0h. Đợt HS kêu XONG.
-- PG 09/12: "học sinh làm thường xuyên luôn ấy chứ"
-- SOI-CA-TRUONG (16 em active): KHÔNG em nào có ngày mở bài mà web nuốt câu (chỉ 'trần hữu đạt' 1 ngày, nghi mở rồi thoát). Phát hiện: Trần Hữu Đạt có 2 TÀI KHOẢN ('trần hữu đạt' + 'Trần Hữu Đạt'). Học mà 0 chuỗi: Đỗ Thế Hưng 3/0, Trần Hữu Đạt 2/0, Phương Anh 4/1 → soi từng ngày: Đạt (dat.tran) 04/12 làm 233 câu CHỈ bài trong bộ, 08/12 ôn dở; Thế Hưng 25–26/11 chỉ bài trong bộ, 04/12 ôn xong 1 buổi 33 câu + 17 câu ngày 05/12 không có buổi (nghi buổi 04/12 vắt qua 0h — đúng lỗi (b) đã sửa PR #105). Kết luận: em làm BÀI TRONG BỘ nhiều nhưng không xong ÔN TẬP → không chuỗi (đúng luật). PG 09/12 chọn: "A" (giữ luật, thêm dòng nhỏ cạnh chuỗi: chuỗi tính khi xong Ôn tập, bài trong bộ chưa tính) → đã làm (PR #107, dòng mờ trong khối "Ôn hôm nay").
+## Đợt HS kêu — XONG (PR #105–#107). Chi tiết: docs/superpowers/specs/2026-12-09-logic-hs-keu.md
+- Phát hiện kèm: Trần Hữu Đạt có 2 tài khoản (khoá `trandat1234`) — đã nhắc PG.
+
+## Đợt RÀ SOÁT LUẬT 09/12 — lời PG nguyên văn
+"Rà soát lại thật kĩ một lần nữa xem luật, logic đã hợp lý hay chưa, có gì cần sửa có gì cần nâng cấp hay không"
+- Chia 3 khu, 3 session con CHỈ RÀ + BÁO CÁO (không sửa code), báo cáo vào docs/ra-soat/2026-12-09-*.md:
+  R1 lịch ôn (SRS, trần, xếp hàng, hạn bộ, ép bậc, cho nghỉ) · R2 chuỗi/ngày học/số liệu hai trang · R3 chấm bài/phiên/ghi dữ liệu/SQL.
+  R1 session_01QgWEDDu86gdFffYRRV3LVd · nhánh claude/ra-soat-r1-lich-on
+  R2 session_01QgWEDCdxW2kegXBLeJuGUV · nhánh claude/ra-soat-r2-chuoi
+  R3 session_01QgWEDAjfkVQ7P59jXah3aF · nhánh claude/ra-soat-r3-cham-phien
+  (giao 18:09 UTC, Opus high; session cũ "PVA Logic — HS kêu" session_01QgWEDE2SPabqcBMHMBrdVj đã xong, chưa archive)
+- R2 XONG 18:21 (bbeaa1b, docs/ra-soat/2026-12-09-ra-soat-chuoi-so-lieu.md): nặng nhất = LỖI Bỏ qua từ nợ/bậc 0 thiếu item_index → buổi không đóng → mất chuỗi (engine3.js:2172). 
+- R3 XONG 18:24 (27902c7, docs/ra-soat/2026-12-09-ra-soat-cham-phien.md): LỖI nặng — sai câu không hiện nghĩa 4 phương án (curBuckets bị xoá trước khi tra); câu điền từ trong bộ hết vĩnh viễn (trái mốc 7 ngày). Chờ R1.
+- R1 XONG 18:29 (65d59a7). Cả 3 nhánh rà đã gộp vào nhánh điều phối (chỉ docs + mô phỏng).
+- SỬA NGAY (lỗi rõ): F1 phía em = R3#1 nghĩa 4 phương án khi sai · R3#2 câu điền từ trong bộ hết vĩnh viễn · R2#1 Bỏ qua từ nợ → buổi không đóng (XÁC MINH trên SQL thật — R1#8 nói chỉ kho giả) · R1#8 kho giả.
+  F2 số liệu/thầy = R2#2 chuỗi ô≠biểu đồ · R2#3 phần chờ tới lượt bị gọi "cần ôn/bỏ quên" · R2#9 chuỗi >91 ngày · R2#10 im ắng không trừ ngày rảnh · R1#3 "Đã xong—thôi nhắc" đẩy từ nợ vào QH1/QH2 · R1#5 Tồn đọng thiếu từ chưa có dòng srs · R3#11 KHO-THAT.
+- F1 XONG 18:56 (644b74a), điều phối ĐÃ RÀ + GỘP (npm test 999·156·255·8, ảnh màn sai đủ nghĩa). R2#1 KHÔNG phải lỗi thật (kho thật đóng buổi bình thường; chỉ kho giả) → đã sửa kho giả. F2 XONG 19:21 (0f06d6b), đã rà + gộp. CACHE v185. npm test 1006·156·255·8. Tạo PR chung F1+F2.
+- F2 để lại: tab Lớp&HS "im ắng ≥7" chưa trừ ngày rảnh · Tổng quan "Từ quá hạn/em", báo cáo tuần "Đang nợ", nhãn "bỏ quên" thẻ bộ vẫn đếm cả phần chờ tới lượt.
+- Giao 18:31: F1 session_01QgWEDDMN9UxWQwBNyiyNpb (nhánh claude/sua-f1-hoc-sinh) · F2 session_01QgWEDEFma51RGsdgP3BHMb (nhánh claude/sua-f2-so-lieu). R1/R2/R3 xong, chưa archive.
+- HỎI PG: Bỏ qua bừa vẫn chuỗi (R2#5/R3#3/R3#4) · luyện BT sớm sai tụt bậc (R1#1) · em yếu quá tải tuần 9–10 (R1#2, L3) · học qua 0h tải lại (R3#6) · nâng cấp R2#7 chip, R2#8/R3#5 cờ làm vội, R1#4 rải hẹn, R2#12 trùng tên.
+
+## Đợt NÂNG CẤP 10/12 — lời PG nguyên văn: "Nâng cấp hết đi"
+- Hiểu là: làm cả 4 nâng cấp + theo lời khuyên cho 3 luật (đã báo PG, PG phản đối thì sửa lại).
+  G1 phía em: Bỏ qua ≥80% không tính chuỗi, mốc 10 câu chỉ đếm câu thật · luyện BT sớm (từ chưa tới hạn) không đụng lịch/“hay quên” · chip chuỗi nói rõ còn thiếu gì · rải hẹn ±1 ngày.
+  G2 thầy + SQL: L3 "hay quên" chỉ tính 30 ngày (SQL V24) · cờ "làm vội" · cảnh báo trùng tên · phần F2 để lại (Lớp&HS im ắng trừ ngày rảnh; quá hạn/Đang nợ/bỏ quên trừ phần chờ).
+- KẸT: push bị chặn (bộ lọc tự động) → session con chưa lấy được code F1+F2. Chờ PG cho phép push.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
