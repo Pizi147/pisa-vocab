@@ -258,11 +258,14 @@ async function doThaoTac(page, ten, fn, kq) {
 }
 
 async function moTrang(browser, port, file, them) {
-  const { ctx, page, byte } = await moTrinhDuyet(browser, file);
+  const { ctx, page, byte, cdp } = await moTrinhDuyet(browser, file);
   const kq = {};
   const doMo = async (ten) => {
     GOI = [];
     for (const k in byte) delete byte[k];
+    // HO_SO=1: ghi hồ sơ CPU của lần mở này, in 15 hàm tốn thời gian tự thân nhất
+    const hoSo = process.env.HO_SO && /lần 2/.test(ten);
+    if (hoSo) { await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 200 }); await cdp.send("Profiler.start"); }
     const tGoto = Date.now();
     await page.goto(`http://localhost:${port}/${file}`, { waitUntil: "commit" });
     await choYen(page);
@@ -273,6 +276,15 @@ async function moTrang(browser, port, file, them) {
         .filter(e => !/__kho/.test(e.name)).map(e => [Math.round(e.startTime), Math.round(e.responseEnd), e.name.replace(/^https?:\/\/[^/]+/, "").slice(0, 60)]));
       r.sort((a, b) => a[0] - b[0]).forEach(x => console.log(`    tài nguyên ${String(x[0]).padStart(5)} → ${String(x[1]).padStart(5)} ms  ${x[2]}`)); }
     if (process.env.SOI) console.log("  [" + file + " " + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
+    if (hoSo) {
+      const { profile } = await cdp.send("Profiler.stop");
+      const tu = {}, dt = profile.timeDeltas; const id2n = new Map(profile.nodes.map(n => [n.id, n]));
+      profile.samples.forEach((id, i) => { const n = id2n.get(id), f = n.callFrame;
+        const k = (f.functionName || "(vô danh)") + " " + f.url.replace(/^.*\//, "") + ":" + (f.lineNumber + 1);
+        tu[k] = (tu[k] || 0) + (dt[i] || 0) / 1000; });
+      console.log("  HỒ SƠ CPU " + file + " " + ten + " (ms tự thân, đã chậm ×4):");
+      Object.entries(tu).sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(([k, v]) => console.log("    " + v.toFixed(0).padStart(6) + "  " + k));
+    }
     if (process.env.SOI) { inChuoi(file + " " + ten);
       if (GOI.length) console.log("    lượt kho đầu tiên bắt đầu sau goto: " + (Math.min(...GOI.map(g => g.bat)) - tGoto) + " ms · nội dung lúc " + Math.round(s.nd) + " ms");
       console.log("    tác vụ dài (bắt đầu, dài): " + JSON.stringify(await page.evaluate(() => __ltd))); }

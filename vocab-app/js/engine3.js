@@ -3337,7 +3337,21 @@ async function sessionResults(studentId, sessionId) {
 //   3) fallback: câu tự sinh (trắc nghiệm nghĩa / trắc nghiệm đồng nghĩa)
 // ============================================================
 function daysBetweenStr(a, b) { // số ngày từ a đến b (a,b dạng YYYY-MM-DD)
-  return Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
+  return Math.round((_mocNgay(b) - _mocNgay(a)) / 864e5);
+}
+// TỐC ĐỘ T1 (10/12/2026): Tổng quan gọi daysBetweenStr hàng chục nghìn lần (mỗi dòng
+// srs của cả trường) mà chỉ có vài trăm NGÀY khác nhau — phân tích chuỗi ngày bằng
+// new Date(...) mỗi lần là hàm tốn CPU nhất của trang (đo bằng hồ sơ CPU). Nhớ mốc
+// theo chuỗi: CÙNG phép tính cũ (kể cả NaN khi chuỗi hỏng), chỉ bớt phân tích lại.
+const _mocNgayDaTinh = new Map();
+function _mocNgay(s) {
+  let v = _mocNgayDaTinh.get(s);
+  if (v === undefined) {
+    v = new Date(s + "T00:00").getTime();
+    if (_mocNgayDaTinh.size > 5000) _mocNgayDaTinh.clear();   // chặn phình nếu lỡ nhận chuỗi lạ
+    _mocNgayDaTinh.set(s, v);
+  }
+  return v;
 }
 
 // Cảnh báo BỀN VỮNG khi lượt ghi "ép bậc 1" hỏng: trang học sinh đọc biến này
@@ -3605,6 +3619,11 @@ async function loadReviewBundle(student) {
   const setIds = sets.map(s => s.id);
   if (!setIds.length) return { due: [], all: [], correctQDate: {}, soTuDangHoc: 0, daTungTraLoi: false };
   const today = todayStr();
+  // TỐC ĐỘ T1 (10/12/2026): dấu thẻ của em chỉ cần mã em → đọc CÙNG ĐỢT với danh mục
+  // và srs, không đợi tới cuối hàm. Lỗi được giữ lại và chỉ NÉM khi thật sự cần dấu
+  // (có từ đến hạn) — y như trước, em không có gì phải ôn thì lỗi này vô hại.
+  const marksP = fetchAllStrict(() => sb.from("flashcard_marks").select("id,word_id")
+    .eq("student_id", student.id).order("id"), null, "id").then(r => ({ r }), loi => ({ loi }));
   const [dm, srs] = await Promise.all([
     // ⚠️ CHỈ ĐỌC DANH MỤC GỌN Ở ĐÂY (id + term + set_id). Nội dung đầy đủ —
     // nghĩa, ví dụ, đồng nghĩa — đọc riêng ở dưới và CHỈ cho những từ cần tới.
@@ -3822,25 +3841,25 @@ async function loadReviewBundle(student) {
 
   let markSet = new Set();
   if (dueList.length) {
-    const [marks] = await Promise.all([
-      // ⚠️ KHÔNG chia lô theo word_id ở đây — CỐ Ý, và đây là chỗ đắt thật.
-      //
-      // ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: `ids` là mọi từ đến hạn
-      // của em, khoảng 800 mã → chiaLo cắt thành **8 lượt đi mạng** chỉ để lấy về
-      // một danh sách `word_id`. Mà `.eq("student_id", …)` đã hẹp sẵn: mỗi em mỗi
-      // từ đúng MỘT dòng, và mỗi dòng chỉ có một cột.
-      //
-      // Đọc thẳng cả bảng dấu của em rồi lọc bằng JS: **1 lượt thay cho 8**, dữ
-      // liệu về nhiều hơn vài chục ki-lô-bai nhưng bớt bảy vòng đi-về (mỗi vòng
-      // còn kéo theo một lượt xin phép CORS nữa).
-      //
-      // ⚠️ Cùng lối nghĩ với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm .in(word_id)" ở
-      // getSetStats. Lọc hẹp là tốt khi nó cắt được nhiều dòng; ở đây nó không cắt
-      // được gì mà chỉ băm một lượt đọc thành tám.
-      // `id` phải nằm trong select: lối lật trang bằng MỐC dùng chính cột ấy làm mốc.
-      fetchAllStrict(() => sb.from("flashcard_marks").select("id,word_id")
-        .eq("student_id", student.id).order("id"), null, "id")
-    ]);
+    const daDoc = await marksP;
+    if (daDoc.loi) throw daDoc.loi;
+    const marks = daDoc.r;
+    // ⚠️ KHÔNG chia lô theo word_id ở đây — CỐ Ý, và đây là chỗ đắt thật.
+    //
+    // ĐO ĐƯỢC 31/08/2026 trên đúng cỡ dữ liệu của PG: `ids` là mọi từ đến hạn
+    // của em, khoảng 800 mã → chiaLo cắt thành **8 lượt đi mạng** chỉ để lấy về
+    // một danh sách `word_id`. Mà `.eq("student_id", …)` đã hẹp sẵn: mỗi em mỗi
+    // từ đúng MỘT dòng, và mỗi dòng chỉ có một cột.
+    //
+    // Đọc thẳng cả bảng dấu của em rồi lọc bằng JS: **1 lượt thay cho 8**, dữ
+    // liệu về nhiều hơn vài chục ki-lô-bai nhưng bớt bảy vòng đi-về (mỗi vòng
+    // còn kéo theo một lượt xin phép CORS nữa).
+    //
+    // ⚠️ Cùng lối nghĩ với chú thích "TUYỆT ĐỐI KHÔNG lọc thêm .in(word_id)" ở
+    // getSetStats. Lọc hẹp là tốt khi nó cắt được nhiều dòng; ở đây nó không cắt
+    // được gì mà chỉ băm một lượt đọc thành tám.
+    // `id` phải nằm trong select: lối lật trang bằng MỐC dùng chính cột ấy làm mốc.
+    // (lượt đọc nay khởi động ở đầu hàm — xem marksP)
     markSet = new Set((marks || []).map(m => m.word_id));
   }
   // ⚠️ KHÔNG có _todayAttempts / _fodResults / _senseSeen ở đây nữa — xem
