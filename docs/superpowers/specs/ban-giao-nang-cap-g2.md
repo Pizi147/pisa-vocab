@@ -16,3 +16,10 @@
 
 ## Lệnh kiểm
 `cd kiem-thu && npm ci && cd .. && npm test` · nhanh: `node kiem-thu/kiem-thu.js`
+
+## Đang ở đâu
+- 4/4 mục XONG, mỗi mục có phép thử `G2 · …` đỏ trên code cũ (đã kiểm bằng git stash), xanh trên code mới.
+- `npm test` 4 bộ 0 lỗi: logic 1013 · sql 161 · mobile 255 · sao lưu 8. "mốc 2 giây" đo bằng đồng hồ thật — chạy chồng việc nặng có thể nhích 8.1/8; chạy riêng Lớp & HS 5.9.
+- Ảnh `CHI=quan-tri-lop,quan-tri-mot-em,quan-tri-tien-do MAY=d1366,m390` đã xem sáng + tối.
+- Rủi ro biết trước: `srs_tat_ca` (V21) không trả `lan_quen_cuoi` → trang thầy xếp hàng "chờ tới lượt" theo luật cũ (chỉ đổi TỪ nào chờ, không đổi SỐ). Tổng quan chưa có cờ "làm vội" (chỉ trang một em).
+- PG phải tự làm: chạy V24 (`HUONG-DAN-CHAY-V24.md`). Chưa chạy thì web giữ luật cũ.
