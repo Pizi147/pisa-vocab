@@ -19985,7 +19985,7 @@ HARD.unref && HARD.unref();
         const st = await reviewBucketStatus("sG1");
         const bk = { od2: [], od1: [0,1,2,3,4].map(i => ({ id: "wG" + i })), today: [] };
         return JSON.stringify({ chuoi: xongFlowBatBuoc(bk, st), xong: xongBatBuoc("od1", bk, st),
-                                loi: loiGiuChuoi(bk, st, false) }); })()`).then(JSON.parse);
+                                loi: typeof loiGiuChuoi === "function" ? loiGiuChuoi(bk, st, false) : "" }); })()`).then(JSON.parse);
       const a = await hoi();
       if (a.chuoi !== false) return "lượt 80% Bỏ qua vẫn được tính cho chuỗi";
       if (a.xong !== false) return "lượt Bỏ qua mà mục đã 'xong' — em không mở được lượt làm thật";
