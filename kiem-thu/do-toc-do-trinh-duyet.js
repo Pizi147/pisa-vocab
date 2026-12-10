@@ -1,0 +1,279 @@
+// ĐO TỐC ĐỘ TRÊN CHROMIUM THẬT — giả lập điện thoại của em: Slow 4G + CPU chậm ×4
+// ---------------------------------------------------------------------
+// do-toc-do.js đếm lượt mạng trong jsdom (không có thời gian vẽ, không có byte
+// tải trang, không có service worker). File này lấp phần đó:
+//   • nạp đúng các tệp trong vocab-app/ qua một máy chủ http nén gzip (như Netlify)
+//   • mạng Slow 4G (RTT 150ms, 1,6 Mbps xuống) + CPU ×4 bằng DevTools của Chromium
+//   • Supabase: dùng KHO GIẢ cỡ lớp PG của do-toc-do.js (32 em · 3.000 từ ·
+//     30.000 dòng srs · 60.000 lượt trả lời), mỗi lượt chờ thêm TRE_KHO ms ở máy
+//     chủ → tổng ~250ms một lượt như từ VN sang Supabase. Coi như kho ĐÃ chạy V21–V23.
+//   • đếm: thời gian tới lúc thấy chữ (FCP), tới lúc vẽ xong (DOM đứng yên),
+//     tới lúc bấm được (hết tác vụ dài), byte theo loại, số lượt Supabase và số
+//     lượt NỐI TIẾP NHAU (độ sâu chuỗi chờ), lần mở thứ 2 có service worker.
+//
+//  CÁCH CHẠY
+//    node kiem-thu/do-toc-do-trinh-duyet.js                 # đo bản hiện tại
+//    APP=/tmp/cu/vocab-app node kiem-thu/do-toc-do-trinh-duyet.js   # đo bản cũ
+//    LAN=3 ...   chạy 3 lần, lấy trung vị (mặc định 1)
+//    TRE_KHO=100 độ trễ thêm mỗi lượt Supabase ở máy chủ (ms)
+//
+//  ⚠️ GIỚI HẠN: thư viện từ cdn.jsdelivr.net bị chặn trong máy đo nên được trả
+//  từ tệp npm cùng phiên bản, cộng trễ "mở kết nối mới" (3 RTT) + thời gian tải
+//  theo băng thông. Phông Google đi mạng thật (có bóp băng thông).
+const fs = require("fs"), path = require("path"), http = require("http"), zlib = require("zlib"), crypto = require("crypto");
+const { chromium } = require("playwright-core");
+const APP = process.env.APP || path.join(__dirname, "..", "vocab-app");
+const LAN = +(process.env.LAN || 1);
+const TRE_KHO = +(process.env.TRE_KHO || 100);
+const RTT = 150, XUONG = 1.6 * 1024 * 1024 / 8, LEN = 750 * 1024 / 8;
+globalThis.V21 = globalThis.V22 = globalThis.V23 = true;
+const { DB, sbMock, uuid } = require("./do-toc-do.js");
+
+// Thư viện supabase-js cùng phiên bản thẻ <script> (lấy từ npm: npm pack @supabase/supabase-js@x)
+const SB_LIB = process.env.SB_LIB || path.join(__dirname, "..", "vocab-app", "js", "supabase.js");
+
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
+  ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json",
+  ".woff2": "font/woff2", ".json": "application/json" };
+const CONFIG = `window.APP_CONFIG = { SUPABASE_URL: "https://kho.supabase.co", SUPABASE_ANON_KEY: "x" };`;
+
+// Thay createClient bằng một client chuyển mọi truy vấn về /__kho (kho giả trong node).
+const CLIENT = `;(function(){
+  var goi = function(b){ return fetch("/__kho", { method: "POST", body: JSON.stringify(b) }).then(function(r){ return r.json(); }); };
+  var tao = function(){
+    var from = function(t){ var ops = [], p = null;
+      var chay = function(){ return p || (p = goi({ k: "from", t: t, ops: ops })); };
+      var q = new Proxy({}, { get: function(_, k){
+        if (k === "then") return function(a, b){ return chay().then(a, b); };
+        if (k === "catch") return function(b){ return chay().catch(b); };
+        if (k === "finally") return function(b){ return chay().finally(b); };
+        if (k === "range") return function(){ ops.push(["range", [].slice.call(arguments)]); return chay(); };
+        return function(){ ops.push([k, [].slice.call(arguments)]); return q; };
+      } });
+      return q; };
+    return { from: from, rpc: function(ten, args){ return goi({ k: "rpc", ten: ten, args: args || {} }); } };
+  };
+  window.supabase = window.supabase || {};
+  window.supabase.createClient = tao;
+})();`;
+
+let GOI = [];          // { bat, xong, nhan } mỗi lượt Supabase, theo giờ máy chủ
+const ETAG = {};
+function phucVu(req, res) {
+  if (req.url === "/__kho") {
+    let s = ""; req.on("data", c => s += c);
+    req.on("end", async () => {
+      const bat = Date.now(), b = JSON.parse(s);
+      let kq;
+      try {
+        if (b.k === "rpc") kq = await sbMock.rpc(b.ten, b.args);
+        else {
+          let q = sbMock.from(b.t);
+          for (const [m, a] of b.ops) if (q && typeof q[m] === "function") q = q[m](...a);
+          kq = await q;
+        }
+      } catch (e) { kq = { data: null, error: { message: String(e && e.message) } }; }
+      await new Promise(r => setTimeout(r, TRE_KHO));
+      const body = zlib.gzipSync(JSON.stringify(kq || { data: null, error: null }));
+      GOI.push({ bat, xong: Date.now(), nhan: b.k === "rpc" ? "rpc:" + b.ten : b.t, byte: body.length });
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip" });
+      res.end(body);
+    });
+    return;
+  }
+  const u = decodeURIComponent(req.url.split("?")[0]);
+  let buf;
+  if (u === "/js/config.js") buf = Buffer.from(CONFIG);
+  else {
+    const f = path.join(APP, u === "/" ? "index.html" : u);
+    if (!f.startsWith(APP) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    buf = fs.readFileSync(f);
+    // Bản tự chứa thư viện: chèn client giả vào cuối chính tệp ấy
+    if (/\/js\/(vendor\/)?supabase[^/]*\.js$/.test(u)) buf = Buffer.concat([buf, Buffer.from(CLIENT)]);
+  }
+  const ext = path.extname(u) || ".html";
+  // Như Netlify mặc định: nén gzip, cache-control max-age=0 + ETag (trình duyệt hỏi lại, máy chủ trả 304)
+  const tag = ETAG[u + buf.length] || (ETAG[u + buf.length] = '"' + crypto.createHash("md5").update(buf).digest("hex") + '"');
+  if (req.headers["if-none-match"] === tag) { res.writeHead(304, { ETag: tag }); return res.end(); }
+  const nen = /text|javascript|json|svg|manifest/.test(MIME[ext] || "") ? zlib.gzipSync(buf) : buf;
+  res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream", ETag: tag,
+    "Cache-Control": "public, max-age=0, must-revalidate", ...(nen !== buf ? { "Content-Encoding": "gzip" } : {}) });
+  res.end(nen);
+}
+
+// Độ sâu chuỗi chờ: lượt B "nối sau" lượt A nếu B bắt đầu sau khi A xong.
+function doSau(ds) {
+  const a = ds.slice().sort((x, y) => x.bat - y.bat), d = [];
+  let max = 0;
+  a.forEach((g, i) => { d[i] = 1; for (let j = 0; j < i; j++) if (a[j].xong <= g.bat) d[i] = Math.max(d[i], d[j] + 1); max = Math.max(max, d[i]); });
+  return max;
+}
+
+function inChuoi(ten) {
+  if (!GOI.length) return;
+  const t0 = Math.min(...GOI.map(g => g.bat));
+  console.log("  lượt Supabase của " + ten + ":");
+  GOI.slice().sort((a, b) => a.bat - b.bat).forEach(g => console.log(`    ${String(g.bat - t0).padStart(6)} → ${String(g.xong - t0).padStart(6)} ms  ${(g.byte / 1024).toFixed(1).padStart(6)} KB  ${g.nhan}`));
+}
+async function moTrinhDuyet(browser, file) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
+    serviceWorkers: "allow" });
+  const page = await ctx.newPage();
+  if (process.env.SOI) { page.on("console", m => /error|warn/.test(m.type()) && console.log("  [console]", m.text().slice(0, 200)));
+    page.on("pageerror", e => console.log("  [lỗi trang]", e.message)); }
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: RTT,
+    downloadThroughput: XUONG, uploadThroughput: LEN });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const loai = {}, byte = {};
+  cdp.on("Network.responseReceived", e => { loai[e.requestId] = { t: e.type, url: e.response.url,
+    cache: e.response.fromServiceWorker || e.response.fromDiskCache || e.response.fromPrefetchCache }; });
+  cdp.on("Network.loadingFinished", e => { const l = loai[e.requestId]; if (!l) return;
+    let k = l.url.includes("/__kho") ? "Supabase" : l.url.includes("fonts.g") ? "Phông" : l.t === "Document" ? "HTML"
+      : l.t === "Script" ? "JS" : l.t === "Stylesheet" ? "CSS" : l.t === "Image" ? "Ảnh" : l.t === "Font" ? "Phông" : "Khác";
+    const n = l.cache ? 0 : e.encodedDataLength;
+    byte[k] = (byte[k] || 0) + n; });
+  await page.addInitScript(([sv]) => {
+    try {
+      // trang đăng nhập: đo đúng cảnh em CHƯA đăng nhập (có phiên thì nó tự chuyển trang)
+      if (!/dang-nhap/.test(location.pathname)) {
+        localStorage.setItem("vocab_admin", "1");
+        localStorage.setItem("vocab_student", JSON.stringify(sv));
+      }
+    } catch (e) {}
+    window.__lt = []; window.__mut = 0;
+    try { new PerformanceObserver(l => l.getEntries().forEach(e => __lt.push(e.startTime + e.duration))).observe({ type: "longtask", buffered: true }); } catch (e) {}
+    new MutationObserver(() => { window.__mut = performance.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+    window.speechSynthesis && (window.speechSynthesis.speak = () => {});
+  }, [{ id: uuid("s", 0), display_name: "HS 0", class_id: uuid("c", 0) }]);
+  return { ctx, page, cdp, byte };
+}
+
+const ngu = ms => new Promise(r => setTimeout(r, ms));
+// Chờ tới khi DOM đứng yên YEN ms và không còn lượt Supabase nào đang chạy
+async function choYen(page, YEN = 1500, TOI_DA = 60000) {
+  const t0 = Date.now();
+  for (;;) {
+    await ngu(200);
+    const m = await page.evaluate(() => performance.now() - window.__mut).catch(() => 0);
+    const dangChay = GOI.length && Date.now() - Math.max(...GOI.map(g => g.xong)) < 400;
+    const dangTai = await page.evaluate(() => /đang kiểm tra…|Đang tải/.test(document.body.innerText)).catch(() => false);
+    if (m > YEN && !dangChay && !dangTai) return;
+    if (await page.evaluate(() => typeof supabase === "undefined").catch(() => false)) throw new Error("thư viện Supabase không nạp được — số đo vô nghĩa");
+    if (Date.now() - t0 > TOI_DA) return;
+  }
+}
+
+// Đo một thao tác: chạy fn (trong trang), chờ yên, trả số đo của riêng đoạn ấy
+async function doThaoTac(page, ten, fn, kq) {
+  GOI = [];
+  const t0 = await page.evaluate(() => performance.now());
+  await fn().catch(e => console.log("  [" + ten + "] lỗi: " + e.message.slice(0, 200)));
+  await choYen(page);
+  if (process.env.SOI) console.log("  [" + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
+  const s = await page.evaluate(t0 => ({ ve: Math.max(window.__mut - t0, 0), lt: Math.max(0, ...__lt.filter(x => x > t0)) - t0 }), t0);
+  if (process.env.SOI) inChuoi(ten);
+  kq[ten] = { ve: s.ve, bam: Math.max(s.ve, s.lt), luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
+}
+
+async function moTrang(browser, port, file, them) {
+  const { ctx, page, byte } = await moTrinhDuyet(browser, file);
+  const kq = {};
+  const doMo = async (ten) => {
+    GOI = [];
+    for (const k in byte) delete byte[k];
+    await page.goto(`http://localhost:${port}/${file}`, { waitUntil: "commit" });
+    await choYen(page);
+    const s = await page.evaluate(() => ({
+      fcp: (performance.getEntriesByName("first-contentful-paint")[0] || {}).startTime || 0,
+      ve: window.__mut, lt: Math.max(0, ...__lt) }));
+    if (process.env.SOI) console.log("  [" + file + " " + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
+    if (process.env.SOI) inChuoi(file + " " + ten);
+    kq[ten] = { fcp: s.fcp, ve: s.ve, bam: Math.max(s.ve, s.lt), luot: GOI.length, sau: doSau(GOI),
+      kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024, byte: { ...byte } };
+  };
+  await doMo("Mở lần 1");
+  if (them) await them(page, kq);
+  // Lần mở thứ 2: service worker đã cài và đã cache vỏ
+  await page.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready).catch(() => {});
+  await ngu(1500);
+  await doMo("Mở lần 2 (có SW)");
+  await ctx.close();
+  return kq;
+}
+
+// "cdn.jsdelivr.net" giả: máy chủ https tự ký, Chromium được trỏ tên miền ấy về đây.
+// KHÔNG dùng ctx.route: Playwright tắt bộ nhớ đệm HTTP khi có route, lần mở thứ 2 sẽ sai.
+function cdnGia() {
+  const { execSync } = require("child_process");
+  const d = fs.mkdtempSync(path.join(require("os").tmpdir(), "cdn-"));
+  execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${d}/k.pem -out ${d}/c.pem -days 2 -subj /CN=cdn.jsdelivr.net`, { stdio: "ignore" });
+  const lib = zlib.gzipSync(Buffer.concat([fs.readFileSync(SB_LIB), Buffer.from(CLIENT)]));
+  return require("https").createServer({ key: fs.readFileSync(d + "/k.pem"), cert: fs.readFileSync(d + "/c.pem") }, (req, res) => {
+    // như jsDelivr với phiên bản ghim: cache 1 năm, CORS mở
+    res.writeHead(200, { "Content-Type": "application/javascript", "Content-Encoding": "gzip",
+      "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=31536000, immutable" });
+    res.end(lib);
+  }).listen(0);
+}
+const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+(async () => {
+  if (!fs.existsSync(SB_LIB)) { console.error("Thiếu thư viện supabase-js tại " + SB_LIB + " (đặt SB_LIB=...)"); process.exit(1); }
+  const server = http.createServer(phucVu).listen(0);
+  const port = server.address().port;
+  const exe = process.env.CHROME || ["/opt/pw-browsers/chromium/chrome-linux/chrome", "/opt/pw-browsers/chromium"].find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+  const cdn = cdnGia();
+  await new Promise(r => cdn.once("listening", r));
+  const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}),
+    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "cdn.jsdelivr.net,localhost,127.0.0.1" } } : {}),
+    args: [`--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${cdn.address().port}`, "--ignore-certificate-errors"] });
+  const CAC = {
+    "dang-nhap.html": null,
+    "hoc-sinh.html": async (page, kq) => {
+      await doThaoTac(page, "Ôn tập", () => page.evaluate(() => showReviewHub()), kq);
+      await doThaoTac(page, "Mở bài ôn", () => page.evaluate(() => startReviewUI("od2")), kq);
+      // Bấm đáp án ĐÚNG → tới lúc hiện câu kế (gồm 700ms chờ cố ý sau câu đúng)
+      const truoc = await page.evaluate(() => document.getElementById("bai-dem")?.textContent);
+      GOI = [];
+      const t0 = Date.now();
+      const co = await page.evaluate(() => { const it = curSession.question_order[curSession.current_index];
+        const b = document.querySelectorAll(".choice")[it.correct]; if (!b) return false; b.click(); return true; }).catch(() => false);
+      if (co) {
+        await page.waitForSelector(".choice.correct", { timeout: 30000 }).catch(() => {});
+        const tPh = Date.now() - t0;
+        await page.waitForFunction(t => document.getElementById("bai-dem")?.textContent !== t, truoc, { timeout: 30000 }).catch(() => {});
+        kq["Trả lời → hiện đúng/sai"] = { ve: tPh, bam: tPh, luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
+        kq["Trả lời → câu kế"] = { ve: Date.now() - t0, bam: Date.now() - t0, luot: GOI.length, sau: doSau(GOI), kb: 0 };
+      }
+      await page.evaluate(() => showHome());
+      await choYen(page);
+      await doThaoTac(page, "Mở một bộ", () => page.evaluate(() => openSet(document.querySelector("[data-set],[data-set-id]")?.dataset.set
+        || document.querySelector("[data-set],[data-set-id]")?.dataset.setId || curSetId)), kq);
+    },
+    "admin.html": async (page, kq) => {
+      await doThaoTac(page, "Lớp & HS", () => page.evaluate(() => showTab("classes")), kq);
+      await doThaoTac(page, "Tiến độ", () => page.evaluate(() => showTab("progress")), kq);
+      await doThaoTac(page, "Trang một em", () => page.evaluate(id => openStudentProgress(id), uuid("s", 0)), kq);
+      await doThaoTac(page, "Về Tổng quan", () => page.evaluate(() => showTab("overview")), kq);
+    }
+  };
+  const tat = {};
+  for (let l = 0; l < LAN; l++)
+    for (const [f, them] of Object.entries(CAC)) {
+      const kq = await moTrang(browser, port, f, them);
+      for (const [ten, v] of Object.entries(kq)) (tat[f + " · " + ten] = tat[f + " · " + ten] || []).push(v);
+    }
+  await browser.close(); server.close(); cdn.close();
+  const s = ms => (ms / 1000).toFixed(2) + "s";
+  console.log(`\nSlow 4G (RTT ${RTT}ms, 1,6 Mbps) · CPU ×4 · Supabase +${TRE_KHO}ms/lượt · ${LAN} lần, trung vị\nAPP=${APP}\n`);
+  console.log("Màn / thao tác".padEnd(44) + "chữ đầu  vẽ xong  bấm được  lượt  nối tiếp  KB kho  | byte trang (KB, đã nén)");
+  for (const [ten, ds] of Object.entries(tat)) {
+    const m = k => trungVi(ds.map(d => d[k] || 0));
+    const b = ds[0].byte ? Object.entries(ds[0].byte).map(([k, v]) => `${k} ${(v / 1024).toFixed(0)}`).join(" · ") : "";
+    console.log(ten.padEnd(44) + (ds[0].fcp != null ? s(m("fcp")) : "  -  ").padStart(7) + s(m("ve")).padStart(9) + s(m("bam")).padStart(10)
+      + String(m("luot")).padStart(6) + String(m("sau")).padStart(9) + m("kb").toFixed(0).padStart(8) + "  | " + b);
+  }
+  if (process.env.JSON) fs.writeFileSync(process.env.JSON, JSON.stringify(tat, null, 1));
+  process.exit(0);
+})();
