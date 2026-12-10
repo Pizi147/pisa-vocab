@@ -4635,9 +4635,9 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
   // của ngày đó không còn mở được nữa, nên trangThaiMucOn nới "đủ lượt" — xem ở đó.
   return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, daQuaNgay: ngay < todayStr() };
 }
-const REVIEW_MAX_ROUNDS = 3;
+const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 // Một lượt có từ 80% câu Bỏ qua trở lên = "bấm Bỏ qua cả lượt" — không tính cho chuỗi (G1 · R2#5, R3#3).
-const TI_LE_BO_QUA_LUOT = 0.8;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
+const TI_LE_BO_QUA_LUOT = 0.8;
 
 // Nhãn 3 mục ôn tập. Để ở đây (không để trong hoc-sinh.html) vì trang quản trị
 // cũng dựng lại đúng màn hình học sinh — hai bản chữ riêng thì sớm muộn cũng lệch.
