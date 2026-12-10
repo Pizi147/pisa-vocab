@@ -15643,7 +15643,8 @@ HARD.unref && HARD.unref();
     return /text-overflow:\s*ellipsis/.test(m[0]) ? true : "mô tả dài vẫn tràn nhiều dòng";
   });
   check("M7 — bộ công khai em CHƯA học bị loại khỏi theo dõi tiến độ", () => {
-    const m = A.src.match(/const _tatCaBo = await getVisibleSets[\s\S]{0,900}?const setIds/);
+    // TỐC ĐỘ T1 (10/12/2026): ba lượt đọc đầu nay chạy chung một Promise.all
+    const m = A.src.match(/const \[cfg, _tatCaBo, [\s\S]{0,200}?getVisibleSets[\s\S]{0,1100}?const setIds/);
     if (!m) return "không tìm thấy chỗ lọc bộ";
     if (!/_via !== "public" \|\| _daDung\.has/.test(m[0]))
       return "chưa lọc bộ công khai chưa đụng tới";
@@ -20301,6 +20302,42 @@ HARD.unref && HARD.unref();
       if (!pw) loi.push("em có mật khẩu mất nút hiện/ẩn");
       return loi.length ? loi.join(" · ") : true;
     } finally { DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
+  });
+
+  // ============================================================
+  // TỐC ĐỘ T1 (10/12/2026) — ĐỪNG NỐI ĐUÔI LẠI NHỮNG LƯỢT ĐỌC ĐÃ GỠ
+  // ============================================================
+  // Em chờ = số ĐỢT mạng nối đuôi × ~250ms (Slow 4G), không phải tổng số lượt.
+  // Đợt T1 gỡ năm chỗ đang chờ nhau dù không cần kết quả của nhau (đo trên Chromium
+  // bằng kiem-thu/do-toc-do-trinh-duyet.js, số ở docs/ra-soat/2026-12-10-toc-do.md).
+  // ⚠️ SOI MÃ NGUỒN, KHÔNG BẤM GIỜ: đã thử đếm đợt bằng độ trễ giả — cùng một mã lúc
+  // ra 3 lúc ra 4 (CPU của jsdom chen vào giữa hai lượt), phép thử như thế vô dụng.
+  // Mục "mốc 2 giây" phía trên vẫn canh tổng thời gian; mục này canh đúng năm chỗ.
+  check("TỐC ĐỘ T1: năm chỗ đọc đã gỡ nối đuôi vẫn chạy CÙNG MỘT ĐỢT", () => {
+    const e = fs.readFileSync(path.join(APP, "js/engine3.js"), "utf8");
+    const than = ten => (e.match(new RegExp("async function " + ten + "\\([\\s\\S]*?\\n}\\n")) || [""])[0];
+    const loi = [];
+    const due = than("loadDueBuckets");
+    if (/await dongPhienOnCu\(/.test(due) || !/Promise\.all\(\[\s*dongPhienOnCu\(/.test(due))
+      loi.push("loadDueBuckets: đóng phiên ôn cũ lại chờ riêng một vòng trước khi đọc");
+    const ss = than("getSetStats");
+    if (/await docDanhMucTrangChu\(/.test(ss) || !/Promise\.all\(\[\s*dmP,/.test(ss))
+      loi.push("getSetStats: danh mục lại đọc xong rồi mới đọc srs/lịch sử");
+    const tp = than("_taoPhienOn");
+    if (!/Promise\.all\(\[ganGiaiNghia\([\s\S]{0,120}?reviewBucketStatus\(student\.id\)\]\)/.test(tp))
+      loi.push("_taoPhienOn: hỏi lại phiên lại nối đuôi sau ganGiaiNghia");
+    const rb = than("loadReviewBundle");
+    const iMarks = rb.indexOf("const marksP = "), iDm = rb.indexOf("const [dm, srs] = await Promise.all(");
+    if (iMarks < 0 || iDm < 0 || iMarks > iDm || !/await marksP/.test(rb))
+      loi.push("loadReviewBundle: dấu thẻ lại đọc ở cuối thay vì cùng đợt với danh mục + srs");
+    const a = fs.readFileSync(path.join(APP, "admin.html"), "utf8");
+    const em = (a.match(/async function _openStudentProgressThat\([\s\S]*?const setIds/) || [""])[0];
+    if (!/Promise\.all\(\[\s*loadConfig\(\),\s*getVisibleSets\(/.test(em) || /await getVisibleSets\(/.test(em))
+      loi.push("trang một em (thầy): cấu hình → bộ → srs lại nối đuôi ba vòng");
+    // Không phải lượt mạng mà là CPU: hàm nóng nhất của Tổng quan (hồ sơ CPU, T1)
+    if (!/function daysBetweenStr\([^)]*\) \{[^}]*_mocNgay\(/.test(e))
+      loi.push("daysBetweenStr lại phân tích chuỗi ngày mỗi lần gọi (hàm tốn CPU nhất của Tổng quan)");
+    return loi.length ? loi.join(" · ") : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
