@@ -2783,6 +2783,11 @@
     // ============ LỚP & HỌC SINH (gộp) ============
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
     // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
+    // Khoá so tên: bỏ dấu, đ→d, thường hoá, gộp khoảng trắng. "Trần Hữu  Đạt" = "tran huu dat".
+    function khoaTenHS(ten) {
+      return String(ten || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d")
+        .toLowerCase().replace(/\s+/g, " ").trim();
+    }
     async function loadClasses() {
       try { await _loadClassesThat(); }
       catch (e) {
@@ -2800,11 +2805,12 @@
       const week = addDaysStr(-6);
       // Đọc phân trang: Supabase cắt cứng 1000 dòng mỗi lần gọi — phải lấy tới
       // hết, nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
-      const [cls, sts, asg, sets, srs, atts] = await Promise.all([
+      const [cls, sts, asg, srs, atts, dauNgay] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
-        cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*").order("id")),
-        cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
+        // Tên bộ nhúng thẳng vào lượt đọc bài giao (bỏ lượt "sets:min" riêng) — chừa chỗ
+        // cho dấu ngày rảnh mà không vượt trần lượt đọc (G2, 10/12/2026).
+        cachedFetchAll("asg:all", () => sb.from("vocab_set_assignments").select("*,vocab_sets(title)").order("id")),
         docSrs(),
         // 30 ngày để biết chính xác "im ắng bao nhiêu ngày", không chỉ 7 ngày
         docLuotAdmin(),
@@ -2819,8 +2825,8 @@
         //
         // Tab Tiến độ vẫn cần lượt đầu ngày thật (nó dùng ngưỡng mềm) và đọc qua
         // docFodChoMucNho — đừng bỏ ở đó.
-        // shortcut: tab này chưa trừ ngày rảnh khi đếm "im ắng ≥ 7" (soNgayImAng cần thêm
-        // docDauNgayAdmin = vượt trần 8 lượt của phép thử tốc độ); làm khi gom lượt đọc được.
+        // Dấu ngày rảnh (lượt đệm CHUNG với Tổng quan) → "im ắng" trừ ngày rảnh (R2#10).
+        docDauNgayAdmin()
       ]);
       classes = cls || []; students = sts || [];
       // Các ô chọn này nằm trong POP-UP nên có thể chưa tồn tại — pop-up tự đổ
@@ -2831,7 +2837,6 @@
         classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(""));
       _set("st-level", levelOptions());
 
-      const today = todayStr();
       const stat = {};
       const G = id => stat[id] = stat[id] || { learned: 0, mastered: 0, due: 0, od: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
@@ -2862,21 +2867,20 @@
         if (r.ngay >= week) { g.t7 += r.tong; g.c7 += r.dung; }
         if (!g.last || r.ngay > g.last) g.last = r.ngay;
       });
-      const setTitle = id => (sets || []).find(s => s.id === id)?.title || "?";
-      // "im ắng N ngày" — nói rõ con số, không chỉ nói im ắng chung chung
-      const quietOf = id => {
-        const l = stat[id]?.last;
-        if (!l) return null;                                  // chưa học lần nào trong 30 ngày
-        return Math.round((new Date(today + "T00:00") - new Date(localDateStr(new Date(l)) + "T00:00")) / 864e5);
-      };
+      // "im ắng N ngày" — nói rõ con số; TRỪ ngày rảnh như mọi màn khác (soNgayImAng).
+      // null = chưa học lần nào trong 30 ngày.
+      const quietOf = id => soNgayImAng(stat[id]?.last, dauNgay?.visit?.[id]);
       const quietCell = id => {
-        const d = quietOf(id);
+        const d = quietOf(id), tho = soNgayImAng(stat[id]?.last), ranh = (tho || 0) - (d || 0);
         if (d === null) return `<span class="badge red">chưa học lần nào</span><div class="muted" style="font-size:.82rem">trong 30 ngày qua</div>`;
-        if (d === 0) return `<span class="badge green">học hôm nay</span>`;
-        if (d === 1) return `<span class="badge">im ắng 1 ngày</span><div class="muted" style="font-size:.82rem">học lần cuối hôm qua</div>`;
-        return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}">im ắng ${d} ngày</span>
-                <div class="muted" style="font-size:.82rem">lần cuối ${fmtDate(localDateStr(new Date(stat[id].last)))}</div>`;
+        if (tho === 0) return `<span class="badge green">học hôm nay</span>`;
+        return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}">${d ? `im ắng ${d} ngày` : "nghỉ ngày rảnh"}</span>
+                <div class="muted" style="font-size:.82rem">${tho === 1 ? "học lần cuối hôm qua" : "lần cuối " + fmtDate(stat[id].last)}${ranh ? ` · trừ ${ranh} ngày rảnh` : ""}</div>`;
       };
+      // Hai tài khoản cùng họ tên (bỏ dấu, thường hoá) — R2#12, vd em có 2 tài khoản.
+      const theoTen = {};
+      students.forEach(s => { const k = khoaTenHS(s.display_name); if (k) (theoTen[k] = theoTen[k] || []).push(s); });
+      const trungTen = s => (theoTen[khoaTenHS(s.display_name)] || []).filter(x => x.id !== s.id);
 
       const prevOpen = new Set([...document.querySelectorAll("#cls-cards details[open]")].map(d => d.dataset.classWrap));
       const firstRenderCls = !document.querySelector("#cls-cards details");
@@ -2913,7 +2917,7 @@
         const ga = stat[a.id] || {}, gb = stat[b.id] || {};
         switch (kieuSapHS) {
           case "quiet": {
-            const da = soNgayImAng(ga.last), db = soNgayImAng(gb.last);
+            const da = quietOf(a.id), db = quietOf(b.id);
             if (da === null && db === null) return a.display_name.localeCompare(b.display_name);
             if (da === null) return -1;
             if (db === null) return 1;
@@ -2946,7 +2950,7 @@
         // nên bộ đầu danh sách là bộ giao từ tháng 7 — cái ít liên quan nhất.
         const boDaGiao = [...classSets].sort((a, b) =>
           String(b.deadline || "").localeCompare(String(a.deadline || "")));
-        const chipBo = a => `<span class="badge blue">${esc(setTitle(a.set_id))}${a.deadline ? " " + icon("clock") + fmtDate(a.deadline) : ""}</span>`;
+        const chipBo = a => `<span class="badge blue">${esc(a.vocab_sets?.title || "?")}${a.deadline ? " " + icon("clock") + fmtDate(a.deadline) : ""}</span>`;
         const setsHtml = c._virtual ? "" : (!boDaGiao.length
           ? `<p class="lop-bo-trong muted">Chưa giao bộ nào cho lớp này</p>`
           : boDaGiao.length === 1
@@ -2960,7 +2964,9 @@
           return `<tr style="${s.is_active ? "" : "opacity:.5"}" data-stu="${s.id}" ondragover="allowDrop(event)" ondrop="dropOnStudent(event,this)">
             <td><span class="draghandle" draggable="true" ondragstart="dragStartStudent(event,this.closest('tr'))" title="Kéo để sắp xếp / chuyển sang lớp khác">⠿</span>
               <a href="#" onclick="openStudentProgress('${s.id}');return false" title="Xem tiến độ chi tiết"><b>${esc(s.display_name)}</b></a>
-              <div class="muted" style="font-size:.82rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div></td>
+              <div class="muted" style="font-size:.82rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div>
+              ${trungTen(s).length ? `<div class="muted" style="font-size:.82rem">${icon("users")} trùng tên với ${trungTen(s)
+                .map(x => esc(x.username) + (x.class_id !== s.class_id ? ` (${esc(classes.find(c => c.id === x.class_id)?.name || "chưa xếp lớp")})` : "")).join(", ")}</div>` : ""}</td>
             <td><span class="pw-cell muted" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
                 data-pw="${esc(s.password_plain || "")}">${s.password_plain ? "••••••" : "<i>(ẩn)</i>"}</span></td>
             <td><select style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>

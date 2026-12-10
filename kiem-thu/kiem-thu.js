@@ -20041,6 +20041,50 @@ HARD.unref && HARD.unref();
     } finally { don(); DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
   });
 
+  const dongLop = id => FA.win.document.querySelector(`#cls-cards tr[data-stu="${id}"]`)?.textContent.replace(/\s+/g, " ").trim() || "";
+  await check("G2 · R2#12: Lớp & HS báo 'trùng tên' khi hai tài khoản cùng họ tên (bỏ dấu, thường hoá)", async () => {
+    const nS = DB.students.length;
+    DB.students.push(
+      { id: "sG2t1", display_name: "Trần Hữu Đạt", username: "trandat", class_id: "c1", is_active: true },
+      { id: "sG2t2", display_name: "tran huu  dat ", username: "trandat1234", class_id: "c1", is_active: true },
+      { id: "sG2t3", display_name: "Trần Hữu Đức", username: "tranduc", class_id: "c1", is_active: true });
+    try {
+      FA.win.eval("bustQueryCache()");
+      await FA.win.eval("loadClasses()");
+      const a = dongLop("sG2t1"), b = dongLop("sG2t2"), c = dongLop("sG2t3"), loi = [];
+      if (!/trùng tên với trandat1234/.test(a)) loi.push(`dòng 'Trần Hữu Đạt' không báo trùng: "${a.slice(0, 80)}"`);
+      if (!/trùng tên với trandat\b/.test(b)) loi.push("tài khoản thứ hai không báo trùng");
+      if (/trùng tên/.test(c)) loi.push("'Trần Hữu Đức' bị báo trùng oan");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { DB.students.length = nS; FA.win.eval("bustQueryCache()"); }
+  });
+  await check("G2 · F2 còn lại: Lớp & HS 'im ắng' (nhãn, chip ≥7) TRỪ ngày rảnh như Tổng quan", async () => {
+    // Em làm bài 8 ngày trước; 6 ngày sau đó là ngày rảnh → chỉ im ắng 2 ngày.
+    const id = "sG2q", nS = DB.students.length, nA = DB.question_attempts.length;
+    DB.students.push({ id, display_name: "Em rảnh G2", username: id, class_id: "c1", is_active: true });
+    const luc = new Date(Date.parse(dsRV(-8) + "T05:00:00Z")).toISOString();
+    for (let k = 0; k < 12; k++)
+      DB.question_attempts.push({ id: "g2q" + k, student_id: id, session_id: "x", word_id: "w1", question_id: null,
+        exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    const xem = async () => {
+      FA.win.eval("bustQueryCache()");
+      await FA.win.eval("loadClasses()");
+      return { dong: dongLop(id), chip: FA.win.document.querySelector("#cls-chips")?.innerHTML || "" };
+    };
+    const don = dauNgayF(id, 8, i => i >= 1 && i <= 6 ? "visit" : null);
+    try {
+      const co = await xem();
+      DB.study_sessions = DB.study_sessions.filter(x => x.student_id !== id);
+      const khong = await xem();
+      const loi = [];
+      if (!/im ắng 8 ngày/.test(khong.dong)) loi.push(`dựng sai cảnh: không ngày rảnh mà dòng ghi "${khong.dong.slice(-60)}"`);
+      if (!/im ắng 2 ngày/.test(co.dong) || !/trừ 6 ngày rảnh/.test(co.dong)) loi.push(`có 6 ngày rảnh mà dòng ghi "${co.dong.slice(-70)}"`);
+      const im7 = h => (h.match(/(\d+) em im ắng ≥ 7 ngày/) || [0, 0])[1] | 0;
+      if (im7(khong.chip) !== im7(co.chip) + 1) loi.push(`chip lớp 'im ắng ≥ 7': có ngày rảnh ${im7(co.chip)}, không có ${im7(khong.chip)}`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
