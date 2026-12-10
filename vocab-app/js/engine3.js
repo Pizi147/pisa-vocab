@@ -1225,6 +1225,25 @@ function normalizeOptions(options, capMode) {
 // Đệm này an toàn vì nằm chung _qCache: MỌI lệnh ghi đều gọi bustQueryCache()
 // (xem wrapWrites trong common.js), nên em vừa trả lời một câu là đệm sạch ngay và
 // lượt sau đọc lại số mới. Nó chỉ gộp những lượt đọc TRÙNG NHAU trong vài giây.
+// ============================================================
+// NỘI DUNG TỪ CỦA MỘT BỘ — ĐỆM RIÊNG 5 PHÚT (TỐC ĐỘ T2, 10/12/2026)
+// ============================================================
+// Kho thật (SOI-TRUY-VAN-CHAM, PG chạy 10/12): câu này ~260 ms máy chủ MỖI lần —
+// nặng nhất trong các câu web hiện tại còn gọi. Trước T2 nó nằm trong gói bộ, mà
+// gói bộ bị xoá sau MỖI câu em trả lời (xoaGoiCuaEm) → lượt sau đọc lại nguyên nội
+// dung từ dù em trả lời thì nội dung không đổi một chữ.
+// Nay tách ra: khai báo đúng bốn bảng nội dung, nên chỉ thầy/cô sửa kho từ mới xoá;
+// em ghi srs/lượt/phiên thì giữ. Hạn 5 phút = cùng hạn với danh mục từ gọn (TU_GON_TTL).
+// ⚠️ Vẫn STRICT: đọc hụt thì ném, và nhoTam không nhớ lần hỏng.
+function docNdBoChoEm(setId) {
+  return nhoTam(`ndbo:${setId}`, async () => {
+    const kqW = await fetchAllCo(() => sb.from("vocab_words")
+      .select("*, word_senses(*, word_synonyms(*)), questions(*)")
+      .eq("set_id", setId).order("created_at").order("id"));
+    if (!kqW.complete) throw new Error("Không tải được danh sách từ của bộ này: " + (kqW.error || "chưa rõ nguyên nhân"));
+    return kqW.rows;
+  }, 5 * 60 * 1000, ["vocab_words", "word_senses", "word_synonyms", "questions"]);
+}
 function loadSetBundle(studentId, setId) {
   return nhoTam(`bundle:${studentId}:${setId}`, () => _loadSetBundleThat(studentId, setId));
 }
@@ -1233,11 +1252,7 @@ async function _loadSetBundleThat(studentId, setId) {
   // Nó quyết định em học từ nào, ở bậc nào, câu nào đã đúng rồi. Đọc hụt một
   // dòng srs là web tưởng từ đó chưa học bao giờ, dạy lại và ghi đè bậc cũ.
   // Vì vậy mọi truy vấn ở đây đều STRICT (hỏng thì ném lỗi) và chia lô.
-  const kqW = await fetchAllCo(() => sb.from("vocab_words")
-    .select("*, word_senses(*, word_synonyms(*)), questions(*)")
-    .eq("set_id", setId).order("created_at").order("id"));
-  if (!kqW.complete) throw new Error("Không tải được danh sách từ của bộ này: " + (kqW.error || "chưa rõ nguyên nhân"));
-  const words = kqW.rows;
+  const words = await docNdBoChoEm(setId);
   const wordIds = (words || []).map(w => w.id);
   let srsMap = {}, correctQ = {}, todayByWord = {}, fcMarks = {}, fodByWord = {};
   if (wordIds.length) {
