@@ -2,7 +2,7 @@
 Cập nhật: 10/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#109. Cache v186.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#110. Cache v187.
 
 ## Hàng chạy kiểm
 - (trống) · Sau PR #109: `npm test` 1018 · 163 · 255 · 8 — 0 lỗi.
@@ -23,7 +23,8 @@ Cập nhật: 10/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   U2 giao diện trang thầy · session_01QgWEDDZoFZCyPoTCNHGWjg · nhánh claude/giao-dien-u2-trang-thay
   T1 tốc độ · session_01QgWEDEMvuKbWGQdH3nrvub · nhánh claude/toc-do-t1
 - U2 XONG 17:01 (45626fc): 9 lỗi sửa, báo cáo docs/ra-soat/2026-12-10-giao-dien-trang-thay.md, ảnh docs/ra-soat/anh-u2/. Đã gộp vào nhánh (chưa chạy npm test sau gộp). Đề xuất #3 (3 nơi 3 số 'quá hạn') + #4 (Tiến độ lớp im ắng chưa trừ ngày rảnh) = việc SỐ LIỆU → đợt sau.
-- U1 XONG 17:03: 13 lỗi sửa (vùng chạm 44px, biểu đồ mở ở hôm nay, mất mạng gọn), báo cáo docs/ra-soat/2026-12-10-giao-dien-phia-em.md. Đã gộp U1+U2, npm test 1022·163·262·8. T1 XONG 17:40 (8deabf5), báo cáo docs/ra-soat/2026-12-10-toc-do.md. Gộp đủ 3, CACHE v187, npm test 1023·163·262·8. PR.
+- U1 XONG 17:03: 13 lỗi sửa (vùng chạm 44px, biểu đồ mở ở hôm nay, mất mạng gọn), báo cáo docs/ra-soat/2026-12-10-giao-dien-phia-em.md. Đã gộp U1+U2, npm test 1022·163·262·8. T1 XONG 17:40 (8deabf5), báo cáo docs/ra-soat/2026-12-10-toc-do.md. Gộp đủ 3, CACHE v187, npm test 1023·163·262·8. PR #110 ĐÃ MERGE. U1/U2/T1 xong, chưa archive.
+- Chờ PG chọn đề xuất (bảng đã gửi PG 10/12): tên em cần nhắc ở Tổng quan + chép Zalo · Lớp&HS dạng thẻ trên ĐT · sửa số 'quá hạn' lệch 3 nơi + Tiến độ lớp im ắng trừ ngày rảnh · khung chờ xám · gọn chi tiết bộ · ẩn nút bộ 0 từ · lỗi mạng tiếng Việt · tự chứa supabase-js · tách CSS đăng nhập · V25 tóm tắt Tổng quan · rút 0,7s→0,4s. PG chạy SOI-TRUY-VAN-CHAM.sql (chỉ đọc).
 - Khi đủ 3: rà diff, gộp, npm test, ảnh sáng+tối, CACHE v187, PR, merge; gộp 3 báo cáo đề xuất thành bảng cho PG.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
