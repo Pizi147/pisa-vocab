@@ -8885,13 +8885,14 @@ HARD.unref && HARD.unref();
     // Từ em đã thật sự học rồi thì bỏ qua phải đau như trả lời sai — nếu không,
     // từ bậc 5 hẹn 30 ngày mà em bỏ qua vẫn giữ nguyên 30 ngày dù rõ ràng không nhớ.
     // Chỗ này KHÔNG có kẽ hở "bỏ qua cho xong bộ": từ bậc >= 1 vốn đã tính là xong.
+    // G1 (10/12/2026): từ phải ĐÃ TỚI HẠN — từ chưa tới hạn thì luật mới (R1#1) cố ý không đổi lịch.
     const mai = ngayThu(Date.now() + 864e5);
     const ngay = ngayThu(Date.now());
     const chay = async (batRpc) => {
       const truocS = DB.srs_states.length, truocA = DB.question_attempts.length;
       DB.srs_states.push({ id: "bqH", student_id: "sBQH", word_id: "w1", stage: 3,
         correct_days: 5, lapses: 0, is_retired: false, self_retired: false,
-        auto_qua_han: false, next_review_date: "2099-01-01", last_result_date: "2020-01-01" });
+        auto_qua_han: false, next_review_date: ngay, last_result_date: "2020-01-01" });
       const cu = RPC_BAT; RPC_BAT = batRpc;
       try {
         await S.win.eval(`(async function(){ _coHamGhiKhoi = null;
@@ -19962,6 +19963,107 @@ HARD.unref && HARD.unref();
       F.win.eval(`student.id = ${JSON.stringify(svCu[0])}; student.class_id = ${JSON.stringify(svCu[1])}; curBuckets = null; bustQueryCache();`);
       DB.students.length = nS;
     }
+  });
+
+  // ============================================================
+  // NÂNG CẤP G1 — PHÍA HỌC SINH (10/12/2026). PG: "Nâng cấp hết đi".
+  // R2#5/R3#3 lượt Bỏ qua ≥ 80% không giữ chuỗi · R3#4 mốc 10 câu chỉ đếm câu trả lời thật
+  // R1#1 luyện sớm không đổi lịch ôn · R2#7 câu "còn thiếu gì để giữ chuỗi" · R1#4 rải ngày hẹn ±1
+  // Chạy trên trang F (nạp riêng): trang S đã bị các phép trước thay reviewBucketStatus /
+  // getStudentActivity bằng bản giả mà không trả lại.
+  // ============================================================
+  await check("G1 R2#5/R3#3: lượt ôn ≥ 80% Bỏ qua không giữ chuỗi; có lượt làm thật thì giữ", async () => {
+    const ngay = ds(0), t = new Date().toISOString();
+    const nS = DB.study_sessions.length, nA = DB.question_attempts.length;
+    const them = (sid, kq) => kq.forEach((r, i) => DB.question_attempts.push({ id: "g1a" + sid + i,
+      student_id: "sG1", session_id: sid, word_id: "wG" + i, result: r, answered_at: t, exercise_kind: "review" }));
+    const phien = id => DB.study_sessions.push({ id, student_id: "sG1", kind: "daily_review", mode: "od1",
+      round_no: 1, status: "completed", session_date: ngay, created_at: t, question_order: [], current_index: 0, state: { bucket: "od1" } });
+    try {
+      phien("g1s1"); them("g1s1", ["skipped", "skipped", "skipped", "skipped", "wrong"]);   // 80% Bỏ qua
+      const hoi = () => F.win.eval(`(async function(){ bustQueryCache();
+        const st = await reviewBucketStatus("sG1");
+        const bk = { od2: [], od1: [0,1,2,3,4].map(i => ({ id: "wG" + i })), today: [] };
+        return JSON.stringify({ chuoi: xongFlowBatBuoc(bk, st), xong: xongBatBuoc("od1", bk, st),
+                                loi: loiGiuChuoi(bk, st, false) }); })()`).then(JSON.parse);
+      const a = await hoi();
+      if (a.chuoi !== false) return "lượt 80% Bỏ qua vẫn được tính cho chuỗi";
+      if (a.xong !== false) return "lượt Bỏ qua mà mục đã 'xong' — em không mở được lượt làm thật";
+      if (!/Bỏ qua/.test(a.loi)) return "câu giữ chuỗi không nói vì sao: " + a.loi;
+      phien("g1s2"); them("g1s2", ["wrong", "correct", "skipped", "correct", "wrong"]);  // làm thật
+      const b = await hoi();
+      return b.chuoi === true ? true : "có lượt làm thật mà vẫn không giữ chuỗi";
+    } finally {
+      DB.study_sessions.length = nS; DB.question_attempts.length = nA;
+      await F.win.eval(`bustQueryCache()`);
+    }
+  });
+  await check("G1 R3#4: mốc 10 câu chỉ đếm câu trả lời thật — 12 câu Bỏ qua không phải 'có học' (em + thầy)", async () => {
+    const nA = DB.question_attempts.length, t = new Date().toISOString();
+    for (let i = 0; i < 12; i++) DB.question_attempts.push({ id: "g1b" + i, student_id: "sG1b", word_id: "w1",
+      result: i < 3 ? "correct" : "skipped", answered_at: t, exercise_kind: "review" });
+    try {
+      const o = JSON.parse(await F.win.eval(`(async function(){ bustQueryCache();
+        const act = await getStudentActivity("sG1b");
+        const ser = await activitySeries("sG1b", 7);
+        return JSON.stringify({ em: act.byDay[todayStr()] || 0, hoc: ser.hoc[ser.hoc.length - 1],
+          gom: cauTinhNgayHoc({ tong: 12, bo_qua: 9 }), cu: cauTinhNgayHoc({ tong: 12 }) }); })()`));
+      if (o.em !== 3) return "trang em đếm cả câu Bỏ qua: " + o.em;
+      if (o.hoc !== 3) return "biểu đồ (trang thầy dùng chung) đếm cả câu Bỏ qua: " + o.hoc;
+      if (o.gom !== 3 || o.cu !== 12) return "cauTinhNgayHoc sai: " + o.gom + "/" + o.cu;
+      return true;
+    } finally { DB.question_attempts.length = nA; await F.win.eval(`bustQueryCache()`); }
+  });
+  check("G1 R1#1: sai khi luyện sớm (chưa tới hạn) không đổi lịch ôn; tới hạn / tụt tạm vẫn luật cũ", () => {
+    const o = JSON.parse(F.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      const som = { word_id: "wX", stage: 3, lapses: 0, correct_days: 3, next_review_date: addDaysStr(5) };
+      const han = { ...som, next_review_date: todayStr() };
+      const tut = { ...som, stage: 2, recover_stage: 3, next_review_date: addDaysStr(1) };
+      return JSON.stringify({ som: applyFirstOfDay(cfg, som, false), han: applyFirstOfDay(cfg, han, false),
+        tut: applyFirstOfDay(cfg, tut, false), somDung: applyFirstOfDay(cfg, som, true), hen: addDaysStr(5) });
+    })()`));
+    if (o.som.stage !== 3 || o.som.lapses !== 0 || o.som.next_review_date !== o.hen)
+      return `luyện sớm sai mà lịch đổi: bậc ${o.som.stage}, quên ${o.som.lapses}, hẹn ${o.som.next_review_date}`;
+    if (o.somDung.stage !== 3 || o.somDung.next_review_date !== o.hen) return "luyện sớm đúng mà lịch đổi";
+    if (o.han.stage !== 2 || o.han.lapses !== 1) return "từ đã tới hạn sai mà không tụt như cũ";
+    if (o.tut.stage !== 1) return "từ đang tụt tạm sai mà không tụt như cũ";
+    return true;
+  });
+  check("G1 R1#4: rải ngày hẹn ±1 theo mã từ — bậc ≥ 3 rải ≥ 3 ngày, cố định; bậc 1–2 và từ nợ không rải", () => {
+    const o = JSON.parse(F.win.eval(`(function(){
+      const cfg = { srs_intervals: [1,3,7,14,30], lapse_threshold: 2, lapse_interval_factor: 0.7 };
+      const hen = st => daysBetweenStr(todayStr(), applyFirstOfDay(cfg, st, true).next_review_date);
+      const b3 = [], b2 = [], no = [];
+      for (let i = 0; i < 30; i++) {
+        b3.push(hen({ word_id: "wr" + i, stage: 2, lapses: 0, next_review_date: todayStr() }));
+        b2.push(hen({ word_id: "wr" + i, stage: 1, lapses: 0, next_review_date: todayStr() }));
+        no.push(hen({ word_id: "wr" + i, stage: 3, lapses: 0, next_review_date: todayStr(), auto_qua_han: true }));
+      }
+      const lai = hen({ word_id: "wr7", stage: 2, lapses: 0, next_review_date: todayStr() });
+      return JSON.stringify({ b3, b2, no, lai });
+    })()`));
+    const khac = new Set(o.b3);
+    if (khac.size < 3) return "bậc 3 chưa rải đủ 3 ngày: " + [...khac];
+    if (o.b3.some(d => Math.abs(d - 7) > 1)) return "có từ lệch quá 1 ngày: " + o.b3;
+    if (o.lai !== o.b3[7]) return "cùng một từ mà hai lần ra hai ngày — không cố định";
+    if (o.b2.some(d => d !== 3)) return "bậc 2 bị rải: " + o.b2;
+    if (o.no.some(d => d !== 14)) return "từ nợ bị rải: " + o.no;
+    return true;
+  });
+  check("G1 R2#7: câu giữ chuỗi nói rõ còn thiếu gì, và hiện trong khối Hôm nay", () => {
+    const o = JSON.parse(F.win.eval(`(function(){
+      const st = { inProg: {}, done: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
+      const bk = { od2: [], od1: [], today: [1,2,3,4,5,6].map(i => ({ id: "t" + i })) };
+      const r = { con: loiGiuChuoi(bk, st, false), co: loiGiuChuoi(bk, st, true),
+                  ranh: loiGiuChuoi({ od2: [], od1: [], today: [] }, st, false) };
+      veMucTieu({ need: 6, doneW: 0, soMuc: 1, chuoi: r.con });
+      r.dong = document.querySelector("#goal-card .goal-chuoi")?.textContent || "";
+      return JSON.stringify(r); })()`));
+    if (!/Còn 6 từ/.test(o.con)) return "còn việc mà không nói số từ: " + o.con;
+    if (!/đã giữ/.test(o.co)) return "đã giữ mà không nói: " + o.co;
+    if (!/không có bài ôn/.test(o.ranh)) return "ngày rảnh: " + o.ranh;
+    return o.dong.includes("Còn 6 từ") ? true : "khối Hôm nay không hiện câu: " + o.dong;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
