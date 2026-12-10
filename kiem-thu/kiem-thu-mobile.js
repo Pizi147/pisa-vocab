@@ -2799,7 +2799,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     //    Chip khoảng thời gian (7/14 ngày) cũng có aria-pressed.
     { const { ctx, p } = await mo("hoc-sinh.html");
       await p.evaluate(() => { window.renderMyProgress = () => {}; document.getElementById("pg-chips").closest(".hidden")?.classList.remove("hidden"); });
-      await p.evaluate(() => document.querySelector('#pg-chips .chip[data-f="due"] .ic, #pg-chips .chip[data-f="due"] span').click());
+      await p.evaluate(() => document.querySelector('#pg-chips .chip[data-f="due"] .ic, #pg-chips .chip[data-f="due"] span').dispatchEvent(new MouseEvent("click", { bubbles: true })));
       const kq = await p.evaluate(() => ({ on: document.querySelector('#pg-chips .chip[data-f="due"]').classList.contains("on"),
         ap: [...document.querySelectorAll("#pg-chips .chip")].map(c => c.getAttribute("aria-pressed")).join(","),
         pill: actPills("x", "14").includes('aria-pressed="true"') }));
