@@ -2,7 +2,7 @@
 Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#108. Cache v185.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#109. Cache v186.
 - Session con "PVA Logic — HS kêu" · session_01QgWEDE2SPabqcBMHMBrdVj · nhánh claude/sua-logic-hs-keu
   · XONG, đã gộp PR #105. CHƯA archive — giữ để làm tiếp phần PG chọn ở 4.1–4.4.
 
@@ -37,9 +37,10 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - PG cho phép push → PR #108 (F1+F2, v185) ĐÃ MERGE 10/12.
 - Giao 15:24 UTC (Opus, từ main): G1 session_01QgWEDBx7sU4ioUoHQXnFAq nhánh claude/nang-cap-g1-phia-em · G2 session_01QgWEDCE9HgweQdC3td29tH nhánh claude/nang-cap-g2-trang-thay. F1/F2/R1/R2/R3 xong, chưa archive.
 - G1 XONG 15:40 (f4d33f1), điều phối đã rà + gộp (sửa câu chuỗi gọn hơn). npm test 1011·156·255·8. Hở: SQL tom_tat_luot_theo_ngay thiếu cột bo_qua → đã giao G2 làm trong V24. Chờ G2 rồi PR chung, CACHE v186.
-- G2 báo xong 15:59 (eeabdf3); điều phối đã gộp G2 vào nhánh (gỡ xung đột applyFirstOfDay: soLanQuen + lechNgayHen), npm test 1018·161·255·8. NHƯNG G2 đang làm tiếp: V24 thêm bo_qua + srs_tat_ca trả lan_quen_cuoi, soi 'mốc 2 giây' 8.2/8. G2 lần 2 (904bc5e) đã gộp. CACHE v186. npm test 1018·163·255·8. PR G1+G2. PG phải chạy V24 (HUONG-DAN-CHAY-V24.md).
+- G2 báo xong 15:59 (eeabdf3); điều phối đã gộp G2 vào nhánh (gỡ xung đột applyFirstOfDay: soLanQuen + lechNgayHen), npm test 1018·161·255·8. NHƯNG G2 đang làm tiếp: V24 thêm bo_qua + srs_tat_ca trả lan_quen_cuoi, soi 'mốc 2 giây' 8.2/8. G2 lần 2 (904bc5e) đã gộp. CACHE v186. npm test 1018·163·255·8. PR #109 G1+G2 ĐÃ MERGE 10/12. G1/G2 xong, chưa archive. PG phải chạy V24 (HUONG-DAN-CHAY-V24.md).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
+0. Chạy V24 trên Supabase (HUONG-DAN-CHAY-V24.md), kiểm `select phien_ban_ghi_luot();` = 24.
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
 2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
 3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
