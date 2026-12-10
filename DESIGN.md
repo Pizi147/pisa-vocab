@@ -185,6 +185,8 @@ Viền 1px; nhãn/badge không viền. Không thẻ lồng thẻ: ô số trong 
 ### Do:
 - Dùng token, không mã màu rời. Token màu một dòng hex.
 - Nói trạng thái bằng chữ + biểu tượng, màu chỉ là kênh phụ.
+- Nghĩa của một nhãn không được CHỈ nằm trong chú thích rê chuột (`data-tip`): điện thoại không rê được.
+  Viết chữ ngắn ngay trên nhãn ("2 trễ 1 ngày", không phải "🟠 2"). (U2, 10/12/2026)
 - Đo tương phản bằng phép thử (`npm test`), không bằng mắt.
 - Theme cả phần trình duyệt tự vẽ: `::selection`, caret, focus ring, thanh cuộn từ màu nhấn.
 
