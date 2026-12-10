@@ -313,8 +313,11 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
 | Tiến độ theo bộ từ | `loadSetProgress` |
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
-| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần. Tab Lớp & HS chưa trừ (trần lượt mạng) |
-| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | trang thầy `choToiLuot` (dấu flow/visit, `pgStat._flow`) · trang em ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
+| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
+| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | mốc chung `mocChoToiLuot` · `laChoToiLuot` · `overdueSummary(states, moc)` (engine3) · trang thầy `choToiLuot`/`odThatCua` (Tiến độ, báo cáo tuần, bản in, thẻ bộ), `odThat` (Tổng quan), Lớp & HS · trang em `_mocChoEm` (thẻ bộ) + ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
+| "Hay quên" chỉ tính 30 ngày (L3, V24) | `soLanQuen` (engine3) đọc `lan_quen_cuoi`; dùng ở `applyFirstOfDay`, `needsExtraDrill`, `doKhoOnTap`; `dungSrsMoi` gửi cột khi kho có. Kho chưa V24 → luật cũ |
+| Cờ "làm vội" | `dauLamVoi` · `LAM_VOI` (admin.html) → ô "Nhịp làm bài" trang một em |
+| Trùng tên hai tài khoản | `khoaTenHS` (admin.html) → dòng "trùng tên với …" ở Lớp & HS |
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
 | Chuông tự báo kho chưa chạy đủ file .sql | `khothieu` (đi qua `khoThieuFile`) |

@@ -2316,12 +2316,19 @@
         if (b) b.onclick = () => showMyProgress();
       }
     }
+    // Mốc "chờ tới lượt" của em (mocChoToiLuot) — nhãn "bỏ quên" trên thẻ bộ trừ phần chờ (G2).
+    // null = chưa đọc được chuỗi → đếm thô như cũ, không đoán.
+    let _mocChoEm = null;
     async function _showMyProgressThat() {
       switchView("progress");
       document.getElementById("pg-body").innerHTML = `<p class="muted">Đang tải...</p>`;
       document.getElementById("pg-tiles").innerHTML = "";
       document.getElementById("pg-chart").innerHTML = `<p class="muted">Đang tải...</p>`;
       pgData = await loadMyProgress(student);
+      // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
+      const act = await getStudentActivity(student.id);
+      const ngayGiu = new Set(act.ngayChuoi || []);
+      _mocChoEm = act.streak == null ? null : mocChoToiLuot(d => ngayGiu.has(d));
       renderMyProgress();
 
       // --- CHỈ 3 Ô: đúng 3 câu hỏi em thực sự quan tâm ---
@@ -2340,7 +2347,6 @@
       // Dùng ngưỡng MỀM 75% để khích lệ (xem looksMastered trong engine3.js)
       const mastered = live.filter(r => looksMastered(r._pctNho)).length;
       const weak = live.filter(r => isStudied(r) && r._pct < 50).length;
-      const act = await getStudentActivity(student.id);
       // "CẦN ÔN HÔM NAY" = phần em CÒN làm được hôm nay — CÙNG hàm với nút lớn trang chủ
       // (demConLaiTong trên curBuckets, có đệm). Phần vượt trần 50 (bk.hoanLai) là "chờ
       // tới lượt": em vào Ôn tập cũng không làm được, gọi nó "cần ôn" / "bỏ quên" là trách
@@ -2517,8 +2523,8 @@
         const mastered = rows.filter(r => looksMastered(r._pctNho)).length;   // ngưỡng mềm 75%
         const totC = rows.reduce((a, r) => a + r._agg.correct, 0);
         const totAll = rows.reduce((a, r) => a + r._agg.correct + r._agg.wrong + r._agg.skipped, 0);
-        const ov = overdueSummary(rows.map(r => r._srs));
-        const dueN = ov.due + ov.od;
+        const ov = overdueSummary(rows.map(r => r._srs), _mocChoEm);
+        const dueN = ov.due + ov.od + ov.cho;
         const weakN = rows.filter(r => r._pct < 50).length;
         const pctSet = rows.length ? Math.round(rows.reduce((a, r) => a + r._pct, 0) / rows.length) : 0;
         const meta = pgData.sets.find(x => x.id === sid) || {};
@@ -2577,7 +2583,7 @@
         // Badge GỌN ở tiêu đề thư mục: gộp số liệu của mọi bộ bên trong, để
         // nhìn lướt là biết thư mục nào đang có vấn đề mà không phải mở ra.
         const moiTu = byFolder[fname].flatMap(([, rows]) => rows);
-        const ovF = overdueSummary(moiTu.map(r => r._srs));
+        const ovF = overdueSummary(moiTu.map(r => r._srs), _mocChoEm);
         const yeuF = moiTu.filter(r => r._pct < 50).length;
         const thuocF = moiTu.filter(r => looksMastered(r._pctNho)).length;
         // Tối đa 2 nhãn (Giấy & Mực bước 2); số bộ là chữ phụ cạnh tên, không phải nhãn.

@@ -3167,6 +3167,18 @@ phép thử `bảng tin:` ở cả `kiem-thu.js` lẫn `kiem-thu-mobile.js`):**
   trước) — đừng xếp lại danh sách khi vẽ.
 - **Sao lưu**: xem §9b.
 
+### 6a-nang-cap-g2. NÂNG CẤP G2 — TRANG THẦY + SQL (10/12/2026, PG: "Nâng cấp hết đi")
+
+Bàn giao: `docs/superpowers/specs/ban-giao-nang-cap-g2.md`. Phép thử: khối `G2 ·` trong `kiem-thu.js`, `V24` trong `kiem-thu-sql.js`.
+- **"Hay quên" chỉ tính 30 ngày (L3):** cột `srs_states.lan_quen_cuoi` (V24). `soLanQuen`: lần quên gần nhất quá
+  `lapse_window_days` (30) → coi như 0; lần quên kế tiếp đếm lại từ 1. Kho chưa V24 → luật cũ, không lỗi.
+  PG tự chạy V24: `HUONG-DAN-CHAY-V24.md`. Chuông kho thiếu V24 nói "không mất kết quả học" (`KHO_BAN_DOI_LUAT`).
+- **Cờ "làm vội":** trang một em, ô "Nhịp làm bài": 7 ngày ≥ 20 câu; cờ khi trung vị < 3 giây/câu và đúng < 50%,
+  hoặc Bỏ qua ≥ 30%. Em làm nhanh mà đúng thì không cờ. Không thêm lượt mạng.
+- **Trùng tên:** Lớp & HS ghi "trùng tên với <tài khoản>" khi hai em cùng họ tên (bỏ dấu, thường hoá).
+- **Phần F2 để lại:** Lớp & HS "im ắng" trừ ngày rảnh; "quá hạn/em", báo cáo tuần, nhãn "bỏ quên" thẻ bộ hai trang
+  trừ phần chờ tới lượt — một mốc chung `mocChoToiLuot`.
+
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 
 Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).
