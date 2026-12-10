@@ -36,6 +36,7 @@ Cập nhật: 09/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   G2 thầy + SQL: L3 "hay quên" chỉ tính 30 ngày (SQL V24) · cờ "làm vội" · cảnh báo trùng tên · phần F2 để lại (Lớp&HS im ắng trừ ngày rảnh; quá hạn/Đang nợ/bỏ quên trừ phần chờ).
 - PG cho phép push → PR #108 (F1+F2, v185) ĐÃ MERGE 10/12.
 - Giao 15:24 UTC (Opus, từ main): G1 session_01QgWEDBx7sU4ioUoHQXnFAq nhánh claude/nang-cap-g1-phia-em · G2 session_01QgWEDCE9HgweQdC3td29tH nhánh claude/nang-cap-g2-trang-thay. F1/F2/R1/R2/R3 xong, chưa archive.
+- G1 XONG 15:40 (f4d33f1), điều phối đã rà + gộp (sửa câu chuỗi gọn hơn). npm test 1011·156·255·8. Hở: SQL tom_tat_luot_theo_ngay thiếu cột bo_qua → đã giao G2 làm trong V24. Chờ G2 rồi PR chung, CACHE v186.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
