@@ -129,6 +129,9 @@
         <div class="tile"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
       </div>
 
+      <!-- Đề xuất A4: tên ≤ 8 em cần nhắc hôm nay + nút chép để dán Zalo nhóm lớp (veNhac). -->
+      <section class="ov-nhac" id="ov-nhac" aria-labelledby="ov-nhac-tieu"></section>
+
       <!-- VIỆC CẦN LÀM = MỘT THẺ NỔI (PG 22/11: "nổi trội hơn, không để mỗi một dòng chữ
            bấm mở"). Nền nhạt theo mức nặng nhất (co-gap đỏ / co-nen cam / rong xanh), luôn
            hiện sẵn ≤ 3 việc nặng nhất thành DÒNG THẬT (chấm mức · câu · nút · •••); phần còn
@@ -1168,6 +1171,8 @@
       // chuỗi chỉ có ngày = 0h UTC, cộng 7 giờ vẫn nằm trong cùng ngày ấy).
       const moc14 = addDaysStr(-13);
       (atts || []).forEach(r => {
+        // lần cuối đọc đủ cửa sổ 30 ngày, TRƯỚC khi cắt 14 — không thì em học 20 ngày trước thành "chưa học buổi nào"
+        { const p = g(r.student_id); if (!p.last || r.ngay > p.last) p.last = r.ngay; }
         if (r.ngay < moc14) return;       // cửa sổ chung 30 ngày, ô này chỉ tính 14
         const p = g(r.student_id);
         p.t += r.tong; p.c += r.dung;
@@ -1224,7 +1229,11 @@
           pct: t7 ? Math.round(c7 / t7 * 100) : null,
           od: mem.reduce((a, s) => a + odThat(s.id), 0) };
       });
-      ovCache = { students: students0, classes: classes0, per, cfg,
+      // "Em cần nhắc hôm nay" (đề xuất A4): cùng số im ắng (trừ ngày rảnh) và bỏ quên với các ô trên — không đọc thêm gì.
+      // giữ ĐỦ danh sách: màn hiện 8, bản chép có mọi em (rà soát A: cắt im lặng thì 7 em không ai nhắc)
+      const nhac = danhSachCanNhac(active, { imAng: id => soNgayImAng(per[id]?.last, dauNgay?.visit?.[id]),
+        boQuen: odThat, tenLop: cid => classes0.find(c => c.id === cid)?.name || "" }, Infinity);
+      ovCache = { students: students0, classes: classes0, per, cfg, nhac,
         tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
                od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
       veBangTin();
@@ -1272,8 +1281,54 @@
       return m;
     }
 
+    // ============================================================
+    // EM CẦN NHẮC HÔM NAY (đề xuất A4, PG duyệt 10/12/2026)
+    // ============================================================
+    // Tối đa 8 em: im ắng (đã trừ ngày rảnh, laImAng) hoặc có từ bỏ quên thật (demQuaHanThat).
+    // Xếp: im ắng lâu nhất trước (chưa học buổi nào đứng đầu), rồi nhiều từ bỏ quên hơn.
+    // ctx = { imAng(id) → số ngày | null, boQuen(id) → số từ, tenLop(classId) → tên lớp }
+    function danhSachCanNhac(students, ctx, toiDa = 8) {
+      const xep = x => x.im === null ? 1e9 : laImAng(x.im) ? x.im : 0;
+      return (students || []).map(s => ({ s, im: ctx.imAng(s.id), bq: ctx.boQuen(s.id) || 0 }))
+        .filter(x => laImAng(x.im) || x.bq > 0)
+        .sort((a, b) => xep(b) - xep(a) || b.bq - a.bq || a.s.display_name.localeCompare(b.s.display_name))
+        .slice(0, toiDa)
+        .map(x => ({ id: x.s.id, ten: x.s.display_name, lop: ctx.tenLop(x.s.class_id) || "",
+          lyDo: [x.im === null ? "chưa học buổi nào" : laImAng(x.im) ? `im ắng ${x.im} ngày` : "",
+                 x.bq ? `${x.bq} từ bỏ quên` : ""].filter(Boolean).join(" · ") }));
+    }
+    function vanBanNhac() {
+      const [, m, d] = todayStr().split("-");
+      return `Nhắc học hôm nay (${d}/${m}):\n` + (ovCache?.nhac || [])
+        .map(x => `- ${x.ten}${x.lop ? ` (${x.lop})` : ""}: ${x.lyDo}`).join("\n");
+    }
+    async function chepDsNhac() {
+      const t = vanBanNhac();
+      try { await navigator.clipboard.writeText(t); toast("Đã chép — dán vào Zalo nhóm lớp"); }
+      catch {   // máy chặn clipboard → hiện ô chữ để thầy tự chép
+        const el = document.getElementById("ov-nhac");
+        let ta = el.querySelector("textarea");
+        if (!ta) { ta = document.createElement("textarea"); ta.className = "ov-nhac-chep"; ta.readOnly = true; el.appendChild(ta); }
+        ta.value = t; ta.rows = t.split("\n").length; ta.focus(); ta.select();
+        toast("Máy chưa cho chép tự động — giữ vào ô chữ để chép");
+      }
+    }
+    function veNhac() {
+      const el = document.getElementById("ov-nhac");
+      if (!el || !ovCache) return;
+      const ds = ovCache.nhac || [];
+      el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay</h2>
+          ${ds.length ? `<button class="btn-ghost btn-sm" onclick="chepDsNhac()">${icon("clipboard")} Chép danh sách</button>` : ""}</div>`
+        + (ds.length ? `<ul class="ov-nhac-ds">${ds.slice(0, 8).map(x => `<li><a href="#progress/student/${x.id}"
+              onclick="openStudentProgress('${x.id}');return false">${esc(x.ten)}</a>
+              <span class="muted">${x.lop ? esc(x.lop) + " · " : ""}${esc(x.lyDo)}</span></li>`).join("")}</ul>`
+            + (ds.length > 8 ? `<p class="muted">+${ds.length - 8} em nữa — có đủ trong bản chép.</p>` : "")
+          : `<p class="muted">Hôm nay không có em nào cần nhắc.</p>`);
+    }
+
     function veBangTin() {
       if (!ovCache?.tom) return;
+      veNhac();
       const T = ovCache.tom, san = _acSan, nChuY = san ? _ac.students.length : null;
       const ngay = new Date(todayStr() + "T00:00");
       const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -1882,11 +1937,13 @@
 
       // ---- gom dữ liệu có cấu trúc cho Trung tâm xử lý (xử lý ngay tại chỗ) ----
       const quietMap = {}, lanCuoiMap = {};
+      let dauNgayAc = null;
       try {
         // Dùng CHUNG một lượt đọc với tab Lớp & Học sinh (docLuotAdmin), nên chuông
         // không tự bắn thêm lượt mạng nào. lastOf là NGÀY, không phải thời điểm.
         // + dấu ngày rảnh (cùng lượt đệm với Tổng quan) để "im ắng" trừ ngày rảnh (R2#10).
         const [recent, dauNgay] = await Promise.all([docLuotAdmin(), docDauNgayAdmin()]);
+        dauNgayAc = dauNgay;
         const lastOf = lanCuoiTheoEm(recent);
         (sts || []).forEach(s => {
           const l = lastOf[s.id];
@@ -1899,9 +1956,13 @@
       const pendBy = {}, noqBy = {};
       (srsAll || []).forEach(r => { if (laChoDuyet(r)) pendBy[r.student_id] = (pendBy[r.student_id] || 0) + 1; });
       Object.entries(outByStudent).forEach(([sid, b]) => { if (b.out.length) noqBy[sid] = b.out.length; });
-      // dùng lại qua3By đã đếm ở trên — cùng một định nghĩa "quá hạn ≥ 3 ngày",
-      // đếm hai lần thì chỉ tạo cơ hội cho hai nơi lệch nhau khi sửa ngưỡng
-      const odBy = qua3By;
+      // "quá hạn ≥ 3 ngày" của em TRỪ phần chờ tới lượt (demQuaHanThat/laChoToiLuot, đề xuất A1) — không
+      // thì ô "Em cần chú ý" kêu em đã làm hết bài. Không đọc được dấu ngày → giữ qua3By (cách cũ).
+      const odBy = dauNgayAc ? {} : qua3By;
+      if (dauNgayAc) {
+        const mocEm = {}, moc = id => mocEm[id] = mocEm[id] || mocChoToiLuot(giuTheoDau(dauNgayAc.flow?.[id], dauNgayAc.visit?.[id]));
+        srs.forEach(s => { if ((overdueDays(s) || 0) >= 3 && !laChoToiLuot(s, moc(s.student_id))) odBy[s.student_id] = (odBy[s.student_id] || 0) + 1; });
+      }
 
       const acStudents = (sts || []).filter(s => s.is_active !== false).map(s => {
         const issues = [];
@@ -2865,7 +2926,7 @@
         if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) g.mastered++;
         if (denHanRoi(s)) g.due++;
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
-        if (quaHanRoi(s)) { g.od++; if (!s.auto_qua_han) (g.odDs = g.odDs || []).push(overdueDays(s)); }
+        if (quaHanRoi(s)) (g.qh = g.qh || []).push(s);
       });
       // atts đã gom theo (em, ngày) — xem docLuotTheoNgay. g.last là NGÀY, không
       // phải thời điểm; mọi chỗ đọc nó đều đi qua daysSince/localDateStr nên vẫn đúng.
@@ -2878,7 +2939,7 @@
       // "quá hạn/em" trừ phần chờ tới lượt — cùng mốc với Tổng quan / Tiến độ (G2).
       Object.entries(stat).forEach(([id, g]) => {
         const moc = mocChoToiLuot(giuTheoDau(dauNgay?.flow?.[id], dauNgay?.visit?.[id]));
-        g.od -= (g.odDs || []).filter(d => laOdCho(d, moc)).length;
+        g.od = demQuaHanThat(g.qh, moc).boQuen;
       });
       // "im ắng N ngày" — nói rõ con số; TRỪ ngày rảnh như mọi màn khác (soNgayImAng).
       // null = chưa học lần nào trong 30 ngày.
@@ -3042,7 +3103,6 @@
                 .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
-          <p class="cuon-goi-y muted">Vuốt ngang để xem đủ các cột →</p>
           <div class="tablewrap" style="margin-top:8px"><table>
             <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
             <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
@@ -3248,6 +3308,14 @@
       m.id = "hs-menu"; m.className = "ctx-menu";
       m.innerHTML = `
         <div class="ctx-head">${esc(s.display_name)}</div>
+        <!-- Đề xuất A5: trên điện thoại cột Mật khẩu/Level ẩn khỏi thẻ em → nằm ở đây (CSS .ctx-dt chỉ hiện ≤ 600px).
+             stopPropagation: bấm ô Level không được đóng menu. -->
+        <div class="ctx-dt" onclick="event.stopPropagation()">
+          <div class="ctx-dong">Mật khẩu: ${s.password_plain
+            ? `<span class="pw-cell" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" onclick="togglePw(this)" data-pw="${esc(s.password_plain)}">••••••</span>`
+            : `<span class="muted">không lưu</span>`}</div>
+          <label class="ctx-dong">Level <select onchange="updStudent('${id}',{level:this.value||null})">${levelOptions(s.level)}</select></label>
+          <div class="ctx-sep"></div></div>
         <button onclick="closeMenuHS();giaoTuChoEm('${id}')">${icon("plus")} Giao thêm từ</button>
         <button onclick="closeMenuHS();editStudent('${id}')">${icon("pencil")} Sửa thông tin</button>
         <button onclick="closeMenuHS();resetPw('${id}')">${icon("key")} Đặt lại mật khẩu</button>
@@ -6667,16 +6735,16 @@
         }
         const d = overdueDays(s);
         if (d === 0) p.due++;
-        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; if (!s.auto_qua_han) (p.odDs = p.odDs || []).push(d); }   // quá hạn cũng là đến hạn · từ nợ không bao giờ là "chờ tới lượt" (choToiLuot)
+        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
       });
       // atts đã gom theo (em, ngày) — xem docLuotTheoNgay trong engine3.js.
       const moc14b = addDaysStr(-13);
       (atts || []).forEach(r => {
-        if (r.ngay < moc14b) return;      // cửa sổ chung 30 ngày, ô này chỉ tính 14
         const p = g(r.student_id);
+        if (!p.last || r.ngay > p.last) p.last = r.ngay;   // lần cuối: đủ 30 ngày, trước khi cắt 14 (rà soát A)
+        if (r.ngay < moc14b) return;      // cửa sổ chung 30 ngày, ô này chỉ tính 14
         p.t14 += r.tong;
         if (r.ngay >= w7) { p.t7 += r.tong; p.c7 += r.dung; }
-        if (!p.last || r.ngay > p.last) p.last = r.ngay;
       });
       renderProgressClasses();
       // Nhịp 2 chạy NGẦM, không await: màn hình đã dùng được rồi.
@@ -6701,10 +6769,11 @@
     // Mốc chung ở engine3 (mocChoToiLuot) — Tổng quan, báo cáo tuần, nhãn thẻ bộ dùng cùng.
     function choToiLuot(id) {
       const moc = mocChoToiLuot(giuTheoDau(pgStat._flow?.[id], pgStat._nghi?.[id]));
-      return { homNay: moc.homNay, odCho: (pgOf(id).odDs || []).filter(d => laOdCho(d, moc)).length, moc };
+      const dq = demQuaHanThat(pgOf(id).qh, moc);
+      return { homNay: moc.homNay, odCho: dq.cho, boQuen: dq.boQuen, moc };
     }
-    // Số từ em THẬT SỰ bỏ quên (quá hạn trừ phần chờ tới lượt).
-    const odThatCua = id => pgOf(id).od - choToiLuot(id).odCho;
+    // Số từ em THẬT SỰ bỏ quên (quá hạn trừ phần chờ tới lượt) — demQuaHanThat, đề xuất A1.
+    const odThatCua = id => choToiLuot(id).boQuen;
     // Số ngày im ắng (đã trừ ngày rảnh) của một em trên trang Tiến độ — xem soNgayImAng.
     const imAngCua = id => soNgayImAng(pgOf(id).last, pgStat._nghi?.[id]);
     function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
@@ -6743,12 +6812,13 @@
       const tongHoc = sum(p => p.daVao), tongThuoc = sum(p => p.mastered);
       const pctThuoc = tongHoc ? Math.round(tongThuoc / tongHoc * 100) : 0;
       const dueTot = sum(p => p.due), odTotHT = active.reduce((a, s) => a + odThatCua(s.id), 0);
+      const choHT = active.reduce((a, s) => a + choToiLuot(s.id).odCho, 0), choPhu = choHT ? ` · ${choHT} chờ tới lượt` : "";
       document.getElementById("pg-alltiles").innerHTML =
         tile(active.length, "Học sinh", `${pgClasses.length} lớp`) +
         tile(tbHT(dueTot), "Từ đến hạn ôn",
              dueTot ? `trung bình mỗi em · ${dueTot} toàn hệ thống` : "không ai tồn bài") +
         tile(tbHT(odTotHT), "Từ đã quá hạn",
-             odTotHT ? `trung bình mỗi em · ${odTotHT} toàn hệ thống` : "không từ nào bị bỏ quên") +
+             (odTotHT ? `trung bình mỗi em · ${odTotHT} toàn hệ thống` : "không từ nào bị bỏ quên") + choPhu) +
         tile(pctThuoc + "%", "Mức thuộc trung bình",
              `${pgStat._coThuoc ? tbHT(tongThuoc) : "…"}/${tbHT(tongHoc)} từ mỗi em`) +
         tile(t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
@@ -6762,7 +6832,7 @@
         const a = mem.filter(s => s.is_active !== false);
         const t7 = mem.reduce((x, s) => x + pgOf(s.id).t7, 0);
         const c7 = mem.reduce((x, s) => x + pgOf(s.id).c7, 0);
-        return { c, _od: mem.reduce((x, s) => x + pgOf(s.id).od, 0),
+        return { c, _od: mem.reduce((x, s) => x + odThatCua(s.id), 0),
                  _quiet: a.filter(s => laImAng(imAngCua(s.id))).length,
                  _acc: t7 ? c7 / t7 : 2 };
       }).sort({
@@ -6778,7 +6848,7 @@
         const s7 = mem.reduce((a, s) => a + pgOf(s.id).t7, 0);
         const sc7 = mem.reduce((a, s) => a + pgOf(s.id).c7, 0);
         const due = mem.reduce((a, s) => a + pgOf(s.id).due, 0);
-        const odTot = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
+        const odTot = mem.reduce((a, s) => a + odThatCua(s.id), 0);
         const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
         const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
         const learned = mem.reduce((a, s) => a + pgOf(s.id).daVao, 0);
@@ -6956,7 +7026,7 @@
       weak: { ico: "chart", label: "Em đang đuối", desc: "tỷ lệ đúng 7 ngày dưới 60%",
         test: s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; } },
       overdue: { ico: "alert", label: "Em bỏ quên nhiều từ", desc: "có từ đã quá hạn ôn",
-        test: s => pgOf(s.id).od > 0 },
+        test: s => odThatCua(s.id) > 0 },
       pending: { ico: "check", label: "Việc chờ duyệt", desc: 'em xin bỏ từ "đã thuộc"',
         test: s => pgOf(s.id).pending > 0 }
     };
@@ -6984,11 +7054,11 @@
           <span class="spacer"></span>
           <button class="btn-sm btn-ghost" style="margin:0" onclick="toggleQuick('${_quickKey}')">✕ Đóng</button>
         </div>
-        ${list.map(s => { const p = pgOf(s.id);
+        ${list.map(s => { const p = pgOf(s.id), od = odThatCua(s.id);
           return `<button class="rowlink" onclick="openStudentProgress('${s.id}')">
             <span class="r-main"><b>${esc(s.display_name)}</b><span class="muted">${esc(cn(s.class_id))}</span></span>
             <span class="r-side">
-              ${p.od ? `<span class="badge red">${icon("alert")} ${p.od} quá hạn</span>` : ""}
+              ${od ? `<span class="badge red">${icon("alert")} ${od} quá hạn</span>` : ""}
               ${p.pending ? `<span class="badge orange">${icon("check")} ${p.pending} chờ duyệt</span>` : ""}
               ${accBadge(p.t7, p.c7)}${quietLabel(daysSince(p.last))}
             </span><span class="r-go">›</span></button>`;
@@ -7034,13 +7104,12 @@
       const tile = (cls, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       // Phần chờ tới lượt (vượt trần 50) KHÔNG tô cam/đỏ, không gọi "cần ôn"/"bỏ quên" — xem choToiLuot.
-      const cho = choToiLuot(s.id), quen = p.od - cho.odCho;
+      const cho = choToiLuot(s.id), quen = cho.boQuen;
       document.getElementById("dt-tiles").innerHTML =
         tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
              !p.due ? "không tồn bài" : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
-        tile(quen ? "red" : "green", p.od, icon("alert") + " Từ đã quá hạn",
-             quen ? `lâu nhất ${p.odMax} ngày` + (cho.odCho ? ` · ${cho.odCho} từ chờ tới lượt` : "")
-             : p.od ? `${p.od} từ chờ tới lượt — em không bỏ quên` : "em không bỏ quên từ nào") +
+        tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
+             (quen ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "")) +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
         tile("accent", `${thuocHT(p.mastered)}/${p.daVao}`, "Từ đã thuộc",
               pgStat._coThuoc ? `còn ${p.daVao - p.mastered} từ đang học` : "đang tính…") +
@@ -7073,7 +7142,8 @@
       const mem = c._members;
       veOSoLop(mem);
       const quiet = mem.filter(s => laImAng(imAngCua(s.id))).length;
-      const odTot = mem.reduce((a, s) => a + pgOf(s.id).od, 0);
+      const odTot = mem.reduce((a, s) => a + odThatCua(s.id), 0);
+      const choLop = mem.reduce((a, s) => a + choToiLuot(s.id).odCho, 0);
       const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
       const n = mem.length || 1;
       const tb = x => Math.round(x / n);
@@ -7098,7 +7168,7 @@
         oThem: [
           { val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
             tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả lớp đang đều đặn."}` },
-          { val: tb(odTot), lab: "Từ quá hạn/em", cls: odTot ? "bad" : "good",
+          { val: tb(odTot), lab: "Từ quá hạn/em" + (tb(choLop) ? ` · ${tb(choLop)} chờ tới lượt` : ""), cls: odTot ? "bad" : "good",
             tip: `Trung bình mỗi em đang nợ bao nhiêu từ quá hạn ôn, tính tới hôm nay — không đổi theo khoảng ngày đang chọn. Cả lớp ${odTot} từ${odMaxC ? `, lâu nhất ${odMaxC} ngày` : ""}.` }
         ]
       });
@@ -7133,7 +7203,7 @@
       const list = [...c._members].sort({
         name: (a, b) => a.display_name.localeCompare(b.display_name),
         due: (a, b) => pgOf(b.id).due - pgOf(a.id).due || a.display_name.localeCompare(b.display_name),
-        overdue: (a, b) => pgOf(b.id).od - pgOf(a.id).od || pgOf(b.id).odMax - pgOf(a.id).odMax || a.display_name.localeCompare(b.display_name),
+        overdue: (a, b) => odThatCua(b.id) - odThatCua(a.id) || pgOf(b.id).odMax - pgOf(a.id).odMax || a.display_name.localeCompare(b.display_name),
         acc_asc: (a, b) => acc(a) - acc(b) || a.display_name.localeCompare(b.display_name),
         // Em CHƯA HỌC BUỔI NÀO phải đứng đầu — đó là ca đáng lo nhất.
         // ⚠️ Không viết Infinity - Infinity (ra NaN, sort loạn). So sánh trước, trừ sau.
@@ -7153,16 +7223,17 @@
       // "em này thế nào": LẦN CUỐI HỌC và MỨC THUỘC (thanh %). Các con số chi tiết
       // vẫn còn đủ, chỉ dời vào trong trang riêng của em.
       document.getElementById("pgc-students").innerHTML = list.map(s => {
-        const p = pgOf(s.id);
-        const ngay = daysSince(p.last);
+        const p = pgOf(s.id), od = odThatCua(s.id);   // quá hạn = bỏ quên thật (demQuaHanThat)
+        // "im ắng" TRỪ ngày rảnh, cùng cách đếm với Lớp & HS (imAngCua · đề xuất A2).
+        const tho = daysSince(p.last), ngay = imAngCua(s.id), ranh = (tho || 0) - (ngay || 0);
         // màu chấm trạng thái: xanh = học đều, cam = hơi lâu, đỏ = im ắng lâu
         const mau = ngay === null ? "red" : ngay >= 7 ? "red" : ngay >= 3 ? "orange" : "green";
         const lanCuoi = ngay === null ? "chưa học buổi nào"
-          : ngay === 0 ? "học hôm nay"
-          : ngay === 1 ? "học hôm qua"
-          : `im ắng ${ngay} ngày`;
+          : tho === 0 ? "học hôm nay"
+          : tho === 1 ? "học hôm qua"
+          : (ngay ? `im ắng ${ngay} ngày` : "nghỉ ngày rảnh") + (ranh ? ` · trừ ${ranh} ngày rảnh` : "");
         const pct = p.daVao ? Math.round(p.mastered / p.daVao * 100) : 0;
-        const canNhac = ngay === null || ngay >= 3;
+        const canNhac = laImAng(ngay);
         return `<button class="stu-row" onclick="openStudentProgress('${s.id}')" ${s.is_active === false ? 'style="opacity:.5"' : ""}>
           <span class="stu-dot ${mau}"></span>
           <span class="stu-id">
@@ -7174,8 +7245,8 @@
                p.due đã BAO GỒM cả từ quá hạn, nên phải trừ ra để hai số không
                cộng chồng lên nhau khi đọc. -->
           <span class="stu-han">
-            ${p.due - p.od > 0 ? `<span class="badge orange" data-tip="${p.due - p.od} từ đến hạn ôn hôm nay" data-tip-pos="down">${icon("flame")} ${p.due - p.od}</span>` : ""}
-            ${p.od ? `<span class="badge red" data-tip="${p.od} từ đã quá hạn · lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${p.od}</span>` : ""}
+            ${p.due - p.od > 0 ? `<span class="badge orange">${icon("flame")} ${p.due - p.od} đến hạn</span>` : ""}
+            ${od ? `<span class="badge red" data-tip="lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
           <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được

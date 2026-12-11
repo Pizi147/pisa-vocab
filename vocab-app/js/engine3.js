@@ -1073,6 +1073,14 @@ function overdueSummary(states, moc) {
   });
   return { due, od, max, cho };
 }
+// "QUÁ HẠN" CỦA TRANG THẦY — MỘT ĐỊNH NGHĨA (đề xuất A1, 10/12/2026).
+// boQuen = từ quá hạn (overdueDays > 0) mà KHÔNG chờ tới lượt; cho = quá hạn nhưng chờ tới lượt.
+// Từ nợ (auto_qua_han) luôn vào boQuen. Số to mọi ô "quá hạn"/"bỏ quên" ở admin = boQuen;
+// cho chỉ ghi phụ "· N chờ tới lượt". RPC V25 (qua_han_that) phải ra đúng boQuen.
+function demQuaHanThat(states, moc) {
+  const s = overdueSummary(states || [], moc);
+  return { boQuen: s.od, cho: s.cho };
+}
 // ============================================================
 // "CHỜ TỚI LƯỢT" ≠ "BỎ QUÊN" — MỘT MỐC CHUNG CHO MỌI Ô/NHÃN  (R2#3 · F2 · G2 10/12/2026)
 // ============================================================
