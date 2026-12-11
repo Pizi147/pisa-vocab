@@ -23,3 +23,10 @@ Mỗi điểm một phép thử ĐỎ→XANH. Không đổi trần lượt mạn
    (loiDeHieu), có Thử lại, mạng về làm tiếp đúng câu. Thêm phép thử; sửa nếu hỏng.
 
 Gộp E1 → E2, npm test 4 bộ, ảnh sáng/tối, CACHE v190, 1 PR. PG chạy V26 sau V25.
+
+## E3 — L6 trần tổng mỗi ngày
+Lời PG nguyên văn (trả lời đề xuất "trần chung 80 từ/ngày cho cả ba mục, ưu tiên mục quá hạn lâu nhất"): "oke tăng giới hạn chung lên"
+Điều phối hiểu: đồng ý thêm trần CHUNG, chốt 80 từ/ngày (PG muốn số khác thì đổi tham số).
+- Trần chung 80 từ/ngày cho cả 3 mục (od2 → od1 → today, quá hạn lâu nhất trước); phần vượt vào hàng chờ như hiện nay (hoanLai).
+- Nếu Cài đặt đã có tham số trần mỗi mục thì thêm "trần chung" cạnh đó, mặc định 80; không thì hằng số một chỗ.
+- Mọi nơi đếm "xong phần bắt buộc" / chuỗi / số trên nút / trang thầy phải theo cùng trần (một nguồn chung).
