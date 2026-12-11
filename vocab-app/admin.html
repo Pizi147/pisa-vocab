@@ -3069,7 +3069,7 @@
             ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">${icon("alert")} ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
             <span class="muted lop-phu">${[c.level ? `Level ${esc(c.level)}` : "",
               quiet3.length ? "" : "cả lớp đều đặn",
-              clsDue - clsOd > 0 ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue - clsOd} từ đến hạn hôm nay">${tbMoiEm(clsDue - clsOd, act.length)} từ đến hạn/em</span>` : ""]
+              clsDue ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue} từ đến hạn (hôm nay hoặc đã trễ)">${tbMoiEm(clsDue, act.length)} từ đến hạn/em</span>` : ""]
               .filter(Boolean).join(" · ")}</span>
             ${c._virtual ? "" : `<span class="lop-nut">
               <button class="btn-ghost btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")} Tiến độ</button>
@@ -6714,6 +6714,10 @@
         // không nằm ở mẫu → "60/40 từ đã thuộc" (rà soát 25/11, V3). p.learned giữ cho
         // ngưỡng 20 từ của luật chuỗi/ngày học.
         { const nh = nhomTuChoGiaoVien(s); if (nh === NHOM_TU.DA_THUOC || nh === NHOM_TU.DANG_HOC) p.daVao++; }
+        // "Đến hạn" = denHanRoi, đếm TRƯỚC nhánh chờ duyệt: từ chờ duyệt vẫn vào Ôn hôm nay — cùng nghĩa Tổng quan (E1.2).
+        const d = overdueDays(s);
+        if (d === 0) p.due++;
+        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
         if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
         if (laDaRetire(s)) { p.retired++; return; }
         // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
@@ -6724,9 +6728,6 @@
           if (s.stage > 0) { p.pctSum += pct; p.pctN++; }
           if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered++;   // chuẩn thầy/cô: bậc 5
         }
-        const d = overdueDays(s);
-        if (d === 0) p.due++;
-        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
       });
       // atts đã gom theo (em, ngày) — xem docLuotTheoNgay trong engine3.js.
       const moc14b = addDaysStr(-13);
@@ -7227,11 +7228,9 @@
             <span class="stu-meta">${esc(s.username)}${s.level ? " · Level " + esc(s.level) : ""}${s.is_active === false ? " · đã khóa" : ""}</span>
           </span>
           <span class="stu-last ${mau}">${lanCuoi}</span>
-          <!-- Badge nhỏ: bao nhiêu từ đến hạn hôm nay / bao nhiêu từ đã quá hạn.
-               p.due đã BAO GỒM cả từ quá hạn, nên phải trừ ra để hai số không
-               cộng chồng lên nhau khi đọc. -->
+          <!-- "đến hạn" = hôm nay hoặc đã trễ (một nghĩa mọi màn, E1.2); "quá hạn" = phần bỏ quên thật trong đó. -->
           <span class="stu-han">
-            ${p.due - p.od > 0 ? `<span class="badge orange">${icon("flame")} ${p.due - p.od} đến hạn</span>` : ""}
+            ${p.due > od ? `<span class="badge orange" data-tip="hạn hôm nay hoặc đã trễ" data-tip-pos="down">${icon("flame")} ${p.due} đến hạn</span>` : ""}
             ${od ? `<span class="badge red" data-tip="lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
@@ -8196,7 +8195,7 @@
               <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
             <div style="margin-top:10px">${detail}${WORD_HEAD}${si.rs.map(wordRowHtml).join("")}</div></details>`;
         }).join("");
-        const fDue = f.sis.reduce((a, s) => a + s.ov.due, 0);
+        const fDue = f.sis.reduce((a, s) => a + s.due, 0);   // đến hạn = hôm nay hoặc đã trễ (E1.2)
         const todo = f.pending + f.alert;
         return `<details class="card" data-key="f:${esc(f.name)}" ${(folderList.length === 1 || f.pending) ? "open" : ""}
             style="${f.pending ? "border-color:var(--orange)" : ""}">

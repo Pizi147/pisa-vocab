@@ -15628,9 +15628,10 @@ HARD.unref && HARD.unref();
   });
   check("M2 — dòng học sinh có badge đến hạn / quá hạn", () => {
     if (!/class="stu-han"/.test(A.src)) return "chưa thêm badge hạn";
-    // p.due đã gồm cả quá hạn → phải trừ ra, không thì đọc thành cộng chồng
-    return /p\.due - p\.od/.test(A.src)
-      ? true : "không trừ phần quá hạn khỏi 'đến hạn' → hai số cộng chồng lên nhau";
+    // E1.2 (11/12/2026): "đến hạn" MỘT nghĩa mọi màn thầy = hôm nay hoặc đã trễ (p.due, như Tổng quan);
+    // badge "quá hạn" là phần bỏ quên NẰM TRONG đó — không còn trừ p.od (nghĩa "chỉ hôm nay" cũ).
+    return /\$\{p\.due\} đến hạn/.test(A.src) && !/p\.due - p\.od/.test(A.src)
+      ? true : "badge 'đến hạn' của dòng em không theo nghĩa chung (p.due = hôm nay hoặc đã trễ)";
   });
   check("M2 — thêm ô vào dòng HS thì số cột lưới phải khớp", () => {
     const w = A.win, d = A.win.document;
@@ -20461,7 +20462,8 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.classes.length = nC; DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()"); }
   });
-  await check("ĐỀ XUẤT A3: badge dòng em (Tiến độ › lớp) ghi chữ '3 đến hạn' · '11 quá hạn' (quá hạn = bỏ quên thật)", async () => {
+  // E1.2: "đến hạn" một nghĩa (hôm nay hoặc đã trễ) → 3 + 11 + 2 = 16 đến hạn.
+  await check("ĐỀ XUẤT A3: badge dòng em (Tiến độ › lớp) ghi chữ '16 đến hạn' · '11 quá hạn' (quá hạn = bỏ quên thật)", async () => {
     // 3 từ đến hạn hôm nay, 11 từ quá hạn 5 ngày, 2 từ quá hạn 1 ngày nhưng hôm qua em giữ chuỗi (chờ tới lượt).
     const W = FA.win, id = "sA3", nC = DB.classes.length, nS = DB.students.length;
     DB.classes.push({ id: "cA3", name: "Lớp cA3", sort_order: 52, level: null });
@@ -20477,7 +20479,7 @@ HARD.unref && HARD.unref();
       await W.eval("openClassProgress('cA3')");
       const dong = [...W.document.querySelectorAll("#pgc-students .stu-row")].find(b => /sA3/.test(b.getAttribute("onclick")));
       const t = (dong?.querySelector(".stu-han")?.textContent || "").replace(/\s+/g, " "), loi = [];
-      if (!/\b3 đến hạn/.test(t)) loi.push(`thiếu '3 đến hạn': "${t}"`);
+      if (!/\b16 đến hạn/.test(t)) loi.push(`thiếu '16 đến hạn': "${t}"`);
       if (!/\b11 quá hạn/.test(t)) loi.push(`thiếu '11 quá hạn': "${t}"`);
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.classes.length = nC; DB.students.length = nS; W.eval("bustQueryCache()"); }
@@ -21008,6 +21010,29 @@ HARD.unref && HARD.unref();
       if (!/im ắng 2 ngày/.test(t)) loi.push(`thiếu 'im ắng 2 ngày': "${t}"`);
       return loi.length ? loi.join(" · ") : true;
     } finally { W.eval("_quickKey = null; renderQuickChips()"); don(); }
+  });
+
+  await check("ĐỀ XUẤT E1.2: 'đến hạn' MỘT nghĩa (denHanRoi: hôm nay hoặc đã trễ, gồm từ chờ duyệt) — Tổng quan = Tiến độ = Lớp & HS", async () => {
+    // 1 từ hạn hôm nay · 1 từ trễ 5 ngày (bỏ quên) · 1 từ chờ duyệt hạn hôm nay → đến hạn 3 ở mọi màn
+    const W = FA.win, d = W.document, id = "sE1b", loi = [];
+    const don = dungEmE1(id, "cE1b", 0, null, [{ next_review_date: dsRV(0) }, { next_review_date: dsRV(-5) },
+      { next_review_date: dsRV(0), self_retired: true, is_retired: true }]);
+    try {
+      await W.eval("_loadOverviewThat()");
+      const tq = W.eval(`ovCache.per["${id}"]?.due`);
+      if (tq !== 3) loi.push(`dựng sai cảnh: Tổng quan đến hạn ${tq} (phải 3)`);
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cE1b')");
+      const han = chuE1(d.querySelector(`#pgc-students .stu-row[onclick*="${id}"] .stu-han`));
+      if (!/\b3 đến hạn/.test(han)) loi.push(`Tiến độ › lớp, dòng em: "${han}" (phải '3 đến hạn')`);
+      await W.eval(`openStudentProgress("${id}")`);
+      const o = [...d.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đến hạn ôn/.test(t.textContent));
+      if (chuE1(o?.querySelector(".t-val")) !== "3") loi.push(`Tiến độ › một em, ô 'Từ đến hạn ôn': "${chuE1(o)}"`);
+      await W.eval("loadClasses()");
+      const dau = chuE1(d.querySelector(`#cls-cards [data-class-wrap="cE1b"] .lop-dau`));
+      if (!/\b3 từ đến hạn\/em/.test(dau)) loi.push(`Lớp & HS, đầu lớp: "${dau.slice(0, 160)}" (phải '3 từ đến hạn/em')`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

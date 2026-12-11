@@ -3252,6 +3252,16 @@ Bàn giao: `docs/superpowers/specs/ban-giao-de-xuat-a.md`. Phép thử: khối `
 - **Lớp & HS điện thoại = thẻ (A5):** CSS ≤ 600px biến dòng bảng thành thẻ (không cuộn ngang); cột Mật khẩu/Level ẩn khỏi thẻ,
   có trong menu ••• (`.ctx-dt`, chỉ hiện ≤ 600px). Máy tính giữ bảng.
 
+### 6a-don-e1-11-12. DỌN E1 — TRANG THẦY (11/12/2026, 7 điểm hoãn nhóm A)
+
+Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `ĐỀ XUẤT E1` trong `kiem-thu.js`.
+- **Lần cuối học (E1.1):** `lanCuoiEm(id)` (admin, Tiến độ) → `{ ngay, mau, chu }` theo `imAngCua` (trừ ngày rảnh); dòng em và
+  chip lọc nhanh dùng chung. Không dùng `daysSince(p.last)` thô cho chữ "im ắng".
+- **"ĐẾN HẠN" MỘT NGHĨA (E1.2):** = `denHanRoi` — hạn **hôm nay HOẶC đã trễ**, gồm từ chờ tới lượt và từ **chờ duyệt** (từ chờ
+  duyệt vẫn vào Ôn hôm nay). Đúng nghĩa Tổng quan (`den_han` V25 / `tomTatTongQuanJs`). Tiến độ `p.due` đếm trước nhánh chờ duyệt;
+  dòng em ghi `p.due` "đến hạn" (badge "quá hạn" là phần bỏ quên trong đó); Lớp & HS đầu lớp ghi `clsDue`. Chỉ nói "hôm nay"
+  khi nhãn ghi rõ chữ "hôm nay" (`badgeHanBo`).
+
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 
 Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).
