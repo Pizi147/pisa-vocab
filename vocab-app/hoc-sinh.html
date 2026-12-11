@@ -1015,7 +1015,7 @@
       // Luật trần 50 từ/mục giữ nguyên (§4.5o); chỉ là trước đây em làm hết, thấy
       // "xong rồi", hôm sau lại gặp mười mấy từ "Quá hạn 1 ngày" và tưởng mình bỏ sót.
       const hang = curBuckets && curBuckets.deferred
-        ? ` Còn ${curBuckets.deferred} từ đến hạn đang xếp hàng (mỗi mục chỉ lấy ${curBuckets.cap || CAP_ON_TAP} từ một buổi) — mai chúng tự vào mục Quá hạn, không phải em bỏ sót.`
+        ? ` Còn ${curBuckets.deferred} từ đến hạn đang xếp hàng (mỗi ngày tối đa ${curBuckets.tranChung || TRAN_CHUNG_NGAY} từ, mỗi mục ${curBuckets.cap || CAP_ON_TAP}) — mai chúng tự vào mục Quá hạn, không phải em bỏ sót.`
         : "";
       return (() => {
         const bk = curBuckets, st = _rvStatus;
@@ -1905,7 +1905,7 @@
               : cumNgayHtml(st, oTrongBaiOn.has(w.id)
                   ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`
                   : oXepHang.has(w.id)
-                    ? `<span class="badge" title="Mỗi mục chỉ lấy tối đa ${curBuckets?.cap || 50} từ một buổi cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
+                    ? `<span class="badge" title="Mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ (mỗi mục ${curBuckets?.cap || CAP_ON_TAP}) cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
                     : null)}
           </div>
           <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>
@@ -1974,7 +1974,7 @@
       // phình ra cả hàng thành nút to nhất danh sách.
       const trai = uuTienDuoc
         ? `<button class="btn-sm btn-ghost w-uutien" role="menuitem" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
-             data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ ${CAP_ON_TAP_UI} từ thì nó xếp hàng vào buổi gần nhất còn chỗ.">${NUT_UU_TIEN}</button>`
+             data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ chỗ (${CAP_ON_TAP_UI} từ/mục, ${TRAN_CHUNG_NGAY} từ/ngày) thì nó xếp hàng vào buổi gần nhất còn chỗ.">${NUT_UU_TIEN}</button>`
         : "";
       const phai = retired
         ? `<button class="btn-sm btn-ghost" role="menuitem" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
@@ -2017,7 +2017,9 @@
       // thà im còn hơn doạ em bằng một cảnh báo dựng trên số liệu không có.
       const tran = curBuckets?.cap || CAP_ON_TAP;
       const daCo = (curBuckets?.today || []).length;
-      const conCho = curBuckets ? tran - daCo : 1;
+      // Trần CHUNG cả ngày (E3): ba mục cộng lại không quá tranChung.
+      const caNgay = ["od2", "od1", "today"].reduce((n, k) => n + (curBuckets?.[k] || []).length, 0);
+      const conCho = curBuckets ? Math.min(tran - daCo, (curBuckets.tranChung || TRAN_CHUNG_NGAY) - caNgay) : 1;
       if (conCho <= 0 && !_daNhacTran) {
         const dong = await hoiTranOnTap(ten, tran);
         if (!dong) { if (el) { el.disabled = false; el.innerHTML = NUT_UU_TIEN; } return; }
@@ -2066,7 +2068,7 @@
       // ---- NÓI ĐÚNG THỨ VỪA XẢY RA (luật 3) ----
       toast(vaoHomNay
         ? `Đã đưa "${ten}" vào phần ôn hôm nay`
-        : `Buổi hôm nay đã đủ ${tran} từ nên "${ten}" đang XẾP HÀNG — sẽ tự vào buổi ôn gần nhất còn chỗ`);
+        : `Hôm nay đã đủ chỗ nên "${ten}" đang XẾP HÀNG — sẽ tự vào buổi ôn gần nhất còn chỗ`);
 
       // ---- THAY ĐÚNG MỘT DÒNG, KHÔNG DỰNG LẠI CẢ DANH SÁCH (luật 4) ----
       capNhatSoTrenManHinh();
@@ -2084,8 +2086,8 @@
         // vĩnh viễn và lần bấm sau ghi đè mất hàm chốt cũ. Nền ở đây chốt "thôi".
         document.getElementById("modal-root").innerHTML =
           `<div class="modal-back" onclick="if(event.target===this)_chotUuTien(false)">
-             <div class="modal">` + `<h3>${icon("zap")} Buổi ôn hôm nay đã đủ ${tran} từ</h3>
-          <p>Mỗi buổi chỉ lấy tối đa <b>${tran} từ</b> cho vừa sức em. Hôm nay đã đủ rồi,
+             <div class="modal">` + `<h3>${icon("zap")} Buổi ôn hôm nay đã đủ chỗ</h3>
+          <p>Mỗi ngày chỉ lấy tối đa <b>${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ</b> (mỗi mục ${tran}) cho vừa sức em. Hôm nay đã đủ rồi,
              nên <b>"${esc(ten)}"</b> sẽ <b>xếp hàng</b> chứ chưa vào được buổi hôm nay.</p>
           <p class="muted">Từ không mất đi đâu cả — nó tự vào buổi ôn gần nhất còn chỗ,
              và càng để lâu càng được xếp lên trước.</p>
@@ -2538,7 +2540,7 @@
               <span class="wl-mean">${esc(ngan)}</span>
             </button>
             <span class="wl-tags">
-              ${xepHang ? `<span class="badge" title="Buổi ôn hôm nay đã đủ ${curBuckets?.cap || CAP_ON_TAP} từ. Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
+              ${xepHang ? `<span class="badge" title="Hôm nay đã đủ chỗ (mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ, mỗi mục ${curBuckets?.cap || CAP_ON_TAP}). Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
                 : od > 0 ? `<span class="badge red">${icon("alert")} ${od} ngày</span>`
                 : canOn ? `<span class="badge orange">${icon("flame")} cần ôn</span>` : ""}
               ${p !== null ? `<span class="badge">${r._agg.correct}/${t}</span>` : ""}

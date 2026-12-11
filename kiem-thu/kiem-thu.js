@@ -3101,12 +3101,12 @@ HARD.unref && HARD.unref();
     // PG chốt 08/2026. Trước đây chỉ cắt mục "hôm nay", nên em quá hạn 1 ngày với
     // 110 từ vẫn nhận nguyên 110 từ trong một buổi — đúng thứ trần này sinh ra để
     // tránh. Ba mục là ba buổi riêng, mỗi buổi phải vừa sức.
-    const m = A.src.match(/const cat = ds =>[\s\S]*?totalDue: withOv\.length/);
-    if (!m) return "không đọc được chỗ cắt trần";
-    // c0 (mục hôm nay) đi qua catCoQuota vì còn phải chừa suất cho bộ giao quá hạn
-    for (const k of ["c2", "c1"])
-      if (!new RegExp(`const ${k} = cat\\(`).test(m[0])) return `mục ${k} không đi qua hàm cắt trần`;
-    if (!/const c0 = catHaiNhom\(/.test(m[0])) return "mục hôm nay không đi qua hàm chia hai nhóm";
+    // E3: cắt nằm trong catBaMuc (dùng chung với trang thầy); trần chung 80 có phép thử chạy thật cuối tệp.
+    const m = A.src.match(/catBaMuc\(theoMuc[\s\S]*?totalDue: withOv\.length/);
+    if (!m) return "loadDueBuckets không cắt qua catBaMuc";
+    const f = A.src.match(/function catBaMuc[\s\S]*?\n\}/);
+    if (!f || !/const c2 = cat\(od2\), c1 = cat\(od1\)/.test(f[0])) return "mục od2/od1 không đi qua hàm cắt trần";
+    if (!/const c0 = catHaiNhom\(/.test(f[0])) return "mục hôm nay không đi qua hàm chia hai nhóm";
     // và phần thừa của CẢ BA mục phải gộp vào hoanLai để báo cho thầy/cô
     return /hoanLai = \[\.\.\.c2\.thua, \.\.\.c1\.thua, \.\.\.c0\.thua\]/.test(m[0])
       ? true : "phần thừa của od1/od2 bị bỏ rơi, không vào danh sách báo";
