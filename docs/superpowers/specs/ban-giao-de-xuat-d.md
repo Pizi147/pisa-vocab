@@ -18,4 +18,22 @@
 - ⚠️ Gộp: nhóm B sửa style.css → sau gộp phải chạy `node kiem-thu/tach-css-dang-nhap.js` (phép thử "dang-nhap.css khớp style.css" sẽ đỏ nếu quên).
 - Baseline main: 3 mục mobile "rà soát 2 B2/C1" đỏ khi máy bận (chạy song song) — chạy riêng thì xanh.
 
-## D2 — đang làm
+## D2 — V25 `tom_tat_tong_quan()` + Tổng quan đổi nguồn
+- `V25-MIGRATION-TONG-QUAN.sql` (không chú thích, chạy lại được, canh gác cần ≥ 24) + `HUONG-DAN-CHAY-V25.md`.
+  Trả mỗi em `{ student_id, den_han, qua_han_that, cho_toi_luot, dang_hoc }`. `phien_ban_ghi_luot()` = 25.
+- engine3.js: `docTomTatTongQuan()` (RPC, null nếu kho chưa V25) · `tomTatTongQuanJs(srs, dau)` (đường lui, CÙNG luật)
+  · `KHO_CAN_BAN = 25` · `KHO_FILE_BAN[25]` · 25 ∈ `KHO_BAN_CHI_TOC_DO`.
+- admin.html `_loadOverviewThat`: chỉ đổi NGUỒN: `(tq0 || tomTatTongQuanJs(await docSrs(), dauNgay))` → per.learned/due/od.
+  Giao diện, mọi ô khác giữ nguyên. Đường lui thêm 1 vòng (RPC báo chưa có → docSrs) chỉ lần đầu mỗi phiên trang.
+- `qua_han_that` = `demQuaHanThat(...).boQuen` của A1 (= overdueSummary.od: quá hạn, trừ chờ tới lượt; từ nợ luôn tính)
+  · `cho_toi_luot` = `.cho`. Đã đối chiếu tin của A (qua điều phối). tomTatTongQuanJs dùng overdueSummary trực tiếp
+  (main chưa có demQuaHanThat) → khi gộp A có thể đổi sang demQuaHanThat, số y hệt.
+- Ruling: bỏ `da_thuoc` và `lan_cuoi` khỏi giao diện RPC kế hoạch — Tổng quan không hiện "đã thuộc" (cần cấu hình +
+  lượt đầu ngày, nhân đôi luật isMastered vào SQL), còn `lan_cuoi` lấy từ docLuotAdmin như cũ (cửa sổ 14 ngày; RPC
+  trả ngày cuối thật sẽ đổi số "im ắng"). Thêm sau nếu màn nào cần.
+- Phép thử: kiem-thu-sql.js mục V25 (5 mục: không chú thích · chạy 2 lần · khớp từng ô JS trên 32 em × 40 từ ·
+  5 ô/em · từ chối kho V23). Thử ngược: đổi `<=` thành `<` trong SQL → đỏ đúng em. kiem-thu.js "ĐỀ XUẤT D2":
+  kho có V25 thì 0 lượt đọc srs, số y hệt đường cũ, cảnh 12 từ chờ tới lượt. Mock V25 (kiem-thu.js, do-toc-do.js)
+  tính bằng tomTatTongQuanJs.
+- ⚠️ Chuông `loadNotifications` vẫn đọc `srs_tat_ca` (lúc rảnh) → V25 làm Tổng quan hiện số sớm hơn, CHƯA bớt
+  ~470 KB của cả trang thầy. Bớt hẳn cần đổi chuông — ngoài phạm vi D2.

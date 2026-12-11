@@ -27,6 +27,7 @@ const LAN = +(process.env.LAN || 1);
 const TRE_KHO = +(process.env.TRE_KHO || 100);
 const RTT = 150, XUONG = 1.6 * 1024 * 1024 / 8, LEN = 750 * 1024 / 8;
 globalThis.V21 = globalThis.V22 = globalThis.V23 = true;
+globalThis.V25 = process.env.V25 === "1";   // V25=1: kho đã chạy V25 (Tổng quan nhận số tính sẵn)
 // Kho giả dựng ngày theo giờ UTC, còn web tính "hôm nay" theo giờ VN. Từ 17h UTC tới
 // nửa đêm hai bên lệch một ngày và cảnh đo đổi hẳn (bài ôn trống...). Dựng kho ở 12h trưa
 // giờ VN của chính ngày hôm nay (giờ VN) để số đo không phụ thuộc giờ chạy.
