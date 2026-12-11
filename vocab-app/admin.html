@@ -6619,12 +6619,17 @@
       return ra;
     }
     function daysSince(iso) { return iso ? Math.round((new Date(todayStr() + "T00:00") - new Date(localDateStr(new Date(iso)) + "T00:00")) / 864e5) : null; }
-    function quietLabel(d) {
-      if (d === null) return `<span class="badge red">chưa học lần nào</span>`;
-      if (d === 0) return `<span class="badge green">học hôm nay</span>`;
-      if (d === 1) return `<span class="badge">hôm qua</span>`;
-      return `<span class="badge ${d >= 3 ? "red" : "orange"}">im ắng ${d} ngày</span>`;
+    // "Lần cuối học" một em ở Tiến độ — im ắng TRỪ ngày rảnh (imAngCua). Dòng em và chip lọc nhanh dùng chung.
+    function lanCuoiEm(id) {
+      const tho = daysSince(pgOf(id).last), ngay = imAngCua(id), ranh = (tho || 0) - (ngay || 0);
+      const mau = ngay === null ? "red" : ngay >= 7 ? "red" : ngay >= 3 ? "orange" : "green";
+      const chu = ngay === null ? "chưa học buổi nào"
+        : tho === 0 ? "học hôm nay"
+        : tho === 1 ? "học hôm qua"
+        : (ngay ? `im ắng ${ngay} ngày` : "nghỉ ngày rảnh") + (ranh ? ` · trừ ${ranh} ngày rảnh` : "");
+      return { ngay, mau, chu };
     }
+    const quietLabel = id => { const l = lanCuoiEm(id); return `<span class="badge ${l.mau}">${l.chu}</span>`; };
     function accBadge(t, c) {
       if (!t) return `<span class="badge red" title="Không làm câu nào trong 7 ngày qua">0 câu tuần này</span>`;
       const p = Math.round(c / t * 100);
@@ -7046,7 +7051,7 @@
             <span class="r-side">
               ${od ? `<span class="badge red">${icon("alert")} ${od} quá hạn</span>` : ""}
               ${p.pending ? `<span class="badge orange">${icon("check")} ${p.pending} chờ duyệt</span>` : ""}
-              ${accBadge(p.t7, p.c7)}${quietLabel(daysSince(p.last))}
+              ${accBadge(p.t7, p.c7)}${quietLabel(s.id)}
             </span><span class="r-go">›</span></button>`;
         }).join("")}</div>`;
     }
@@ -7211,13 +7216,8 @@
       document.getElementById("pgc-students").innerHTML = list.map(s => {
         const p = pgOf(s.id), od = odThatCua(s.id);   // quá hạn = bỏ quên thật (demQuaHanThat)
         // "im ắng" TRỪ ngày rảnh, cùng cách đếm với Lớp & HS (imAngCua · đề xuất A2).
-        const tho = daysSince(p.last), ngay = imAngCua(s.id), ranh = (tho || 0) - (ngay || 0);
         // màu chấm trạng thái: xanh = học đều, cam = hơi lâu, đỏ = im ắng lâu
-        const mau = ngay === null ? "red" : ngay >= 7 ? "red" : ngay >= 3 ? "orange" : "green";
-        const lanCuoi = ngay === null ? "chưa học buổi nào"
-          : tho === 0 ? "học hôm nay"
-          : tho === 1 ? "học hôm qua"
-          : (ngay ? `im ắng ${ngay} ngày` : "nghỉ ngày rảnh") + (ranh ? ` · trừ ${ranh} ngày rảnh` : "");
+        const { ngay, mau, chu: lanCuoi } = lanCuoiEm(s.id);
         const pct = p.daVao ? Math.round(p.mastered / p.daVao * 100) : 0;
         const canNhac = laImAng(ngay);
         return `<button class="stu-row" onclick="openStudentProgress('${s.id}')" ${s.is_active === false ? 'style="opacity:.5"' : ""}>

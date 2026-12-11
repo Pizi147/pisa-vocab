@@ -20974,6 +20974,42 @@ HARD.unref && HARD.unref();
     } finally { V25_BAT = false; globalThis.QLOG = null; DB.students.length = nS; don(); FA.win.eval("bustQueryCache()"); }
   });
 
+  // ============================================================
+  // ĐỀ XUẤT E1 (11/12/2026) — trang thầy: 7 điểm hoãn của nhóm A (kế hoạch 2026-12-11-don-viec-con-lai.md)
+  // ============================================================
+  // Em riêng ở lớp riêng: làm bài `last` ngày trước, ngày rảnh theo kieuNgay(i), các dòng srs cho sẵn.
+  function dungEmE1(id, lop, last, kieuNgay, srs) {
+    const nC = DB.classes.length, nS = DB.students.length;
+    DB.classes.push({ id: lop, name: "Lớp " + lop, sort_order: 60, level: null });
+    DB.students.push({ id, display_name: "Em " + id, username: id, class_id: lop, is_active: true });
+    const don = dungEmF(id, srs.length, null, srs.map((r, i) => ({ word_id: id + "w" + (i + 1), stage: 3, correct_days: 3,
+      lapses: 0, is_retired: false, self_retired: false, last_result_date: dsRV(-9), ...r })));
+    if (last != null) {
+      const luc = new Date(Date.parse(dsRV(-last) + "T05:00:00Z")).toISOString();
+      for (let k = 0; k < 12; k++) DB.question_attempts.push({ id: id + "q" + k, student_id: id, session_id: "x", word_id: "w1",
+        question_id: null, exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    }
+    const dau = dauNgayF(id, 30, kieuNgay || (() => null));
+    return () => { dau(); don(); DB.classes.length = nC; DB.students.length = nS; FA.win.eval("bustQueryCache()"); };
+  }
+  const chuE1 = el => (el?.textContent || "").replace(/\s+/g, " ").trim();
+  await check("ĐỀ XUẤT E1.1: chip lọc nhanh Tiến độ ghi 'im ắng' TRỪ ngày rảnh (imAngCua), không daysSince thô", async () => {
+    // làm bài 8 ngày trước, 6 ngày rảnh sau đó → im ắng 2 ngày; 2 từ quá hạn 9 ngày → có trong chip 'bỏ quên'
+    const W = FA.win, d = W.document;
+    const don = dungEmE1("sE1a", "cE1a", 8, i => i >= 1 && i <= 6 ? "visit" : null,
+      [{ next_review_date: dsRV(-9) }, { next_review_date: dsRV(-9) }]);
+    try {
+      await W.eval("loadProgressData()");
+      W.eval("_quickKey = 'overdue'; renderQuickChips()");
+      const dong = [...d.querySelectorAll("#pg-quick-result .rowlink")].find(b => /sE1a/.test(b.getAttribute("onclick")));
+      const t = chuE1(dong), loi = [];
+      if (!dong) return "em không có trong chip 'Em bỏ quên nhiều từ'";
+      if (/im ắng 8 ngày/.test(t)) loi.push(`còn đếm thô 8 ngày: "${t}"`);
+      if (!/im ắng 2 ngày/.test(t)) loi.push(`thiếu 'im ắng 2 ngày': "${t}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { W.eval("_quickKey = null; renderQuickChips()"); don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

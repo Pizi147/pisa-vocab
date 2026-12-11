@@ -5,7 +5,7 @@ Kế hoạch: docs/superpowers/plans/2026-12-11-don-viec-con-lai.md (mục E1). 
 - Phép thử: khối "ĐỀ XUẤT E1" cuối kiem-thu/kiem-thu.js, ngay trước "chờ mọi phép thử bất đồng bộ".
 
 ## Đã xong
-- (chưa)
+- E1.1 chip lọc nhanh: lanCuoiEm(id) dùng chung với dòng em (imAngCua trừ ngày rảnh).
 
 ## Còn lại
 1 chip Tiến độ im ắng trừ ngày rảnh · 2 "đến hạn" một nghĩa · 3 odMax bỏ quên thật · 4 longOv bỏ quên thật ·
