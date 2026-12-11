@@ -4705,7 +4705,8 @@ function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
     return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };
   }
   const { c2, c1, c0 } = catBaMuc(quaHan(2), quaHan(1), homNay);
-  return { vao: [...c2.vao, ...c1.vao, ...c0.vao], hoanLai: [...c2.thua, ...c1.thua, ...c0.thua],
+  // `vao` vẫn là mục HÔM NAY (nghĩa cũ); hoanLai = phần vượt của CẢ BA mục, như loadDueBuckets.
+  return { vao: c0.vao, hoanLai: [...c2.thua, ...c1.thua, ...c0.thua],
            tong: homNay.length, cap };
 }
 // `ngay` mặc định hôm nay. Truyền ngày khác chỉ để ghi dấu cho buổi ôn VẮT QUA NỬA ĐÊM

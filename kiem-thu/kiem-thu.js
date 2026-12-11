@@ -21002,14 +21002,17 @@ HARD.unref && HARD.unref();
     };
     await check("ĐỀ XUẤT E3: nợ 50+50+50 → hôm nay đúng 80 từ (od2 50 · od1 30 · today 0), 70 chờ, xong 80 là giữ chuỗi", async () => {
       dung();
+      // Trang riêng: S đã bị phép thử cũ thay loadDueBuckets bằng hàm giả.
+      const E = loadPage("hoc-sinh.html", { id, display_name: "Em E3", class_id: null });
       try {
-        const r = JSON.parse(await S.win.eval(`(async function(){ bustQueryCache(); xoaCacheBoThay();
+        await wait(400);
+        const r = JSON.parse(await E.win.eval(`(async function(){ bustQueryCache(); xoaCacheBoThay();
           const b = await loadDueBuckets({ id: "${id}", class_id: null });
           const xong = {}; ["od2", "od1", "today"].forEach(k => xong[k] = 1);
           const st = { done: xong, inProg: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
           ["od2", "od1", "today"].forEach(k => st.daTraLoi[k] = new Set((b[k] || []).map(w => w.id)));
           return JSON.stringify({ od2: b.od2.length, od1: b.od1.length, today: b.today.length,
-            cho: b.hoanLai.length, lam: b.coTheLam, tran: b.tranChung,
+            cho: (b.hoanLai || []).length, lam: b.coTheLam, tran: b.tranChung,
             od2Dung: b.od2.every(w => +w.id.slice(4) < 50), od1Dung: b.od1.every(w => +w.id.slice(4) >= 50 && +w.id.slice(4) < 100),
             chuoi: xongFlowBatBuoc(b, st),
             xong: ["od2", "od1", "today"].every(k => xongBatBuoc(k, b, st)) }); })()`));
@@ -21022,7 +21025,7 @@ HARD.unref && HARD.unref();
         if (r.chuoi !== true) loi.push("xong 80 từ mà không giữ chuỗi");
         if (!r.xong) loi.push("xong 80 từ mà xongBatBuoc chưa nhận");
         return loi.length ? loi.join(" · ") : true;
-      } finally { don(); await S.win.eval("bustQueryCache(); xoaCacheBoThay();"); }
+      } finally { E.win.close(); don(); }
     });
     check("ĐỀ XUẤT E3: trang thầy (chiaTuTheoTran) cùng trần chung — 50+50+50 → 70 chờ", () => {
       const today = S.win.eval("todayStr()");
@@ -21030,7 +21033,7 @@ HARD.unref && HARD.unref();
       for (let i = 0; i < 150; i++) rows.push({ id: "r" + i, word_id: "w" + i, stage: 2, lapses: 0, is_retired: false,
         next_review_date: ng(i < 50 ? -2 : i < 100 ? -1 : 0) });
       const k = S.win.chiaTuTheoTran(rows, today);
-      return k.hoanLai.length === 70 && k.vao.length === 80 ? true : `vào ${k.vao.length} · chờ ${k.hoanLai.length} (phải 80 · 70)`;
+      return k.hoanLai.length === 70 && k.vao.length === 0 ? true : `mục hôm nay ${k.vao.length} · chờ ${k.hoanLai.length} (phải 0 · 70)`;
     });
     check("ĐỀ XUẤT E3: tải lại trang qua đêm — mục bị trần chung làm rỗng hôm qua KHÔNG chặn dấu chuỗi", () => {
       // Hôm qua: od2 50 + od1 30 đã làm (phiên), today 50 vào hàng chờ. 0h tải lại → today hôm qua thành od1.
