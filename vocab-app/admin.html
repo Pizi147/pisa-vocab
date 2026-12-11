@@ -129,6 +129,9 @@
         <div class="tile"><div class="t-lab">Đang tải</div><div class="t-val">…</div><div class="t-sub">&nbsp;</div></div>
       </div>
 
+      <!-- Đề xuất A4: tên ≤ 8 em cần nhắc hôm nay + nút chép để dán Zalo nhóm lớp (veNhac). -->
+      <section class="ov-nhac" id="ov-nhac" aria-labelledby="ov-nhac-tieu"></section>
+
       <!-- VIỆC CẦN LÀM = MỘT THẺ NỔI (PG 22/11: "nổi trội hơn, không để mỗi một dòng chữ
            bấm mở"). Nền nhạt theo mức nặng nhất (co-gap đỏ / co-nen cam / rong xanh), luôn
            hiện sẵn ≤ 3 việc nặng nhất thành DÒNG THẬT (chấm mức · câu · nút · •••); phần còn
@@ -1224,7 +1227,10 @@
           pct: t7 ? Math.round(c7 / t7 * 100) : null,
           od: mem.reduce((a, s) => a + odThat(s.id), 0) };
       });
-      ovCache = { students: students0, classes: classes0, per, cfg,
+      // "Em cần nhắc hôm nay" (đề xuất A4): cùng số im ắng (trừ ngày rảnh) và bỏ quên với các ô trên — không đọc thêm gì.
+      const nhac = danhSachCanNhac(active, { imAng: id => soNgayImAng(per[id]?.last, dauNgay?.visit?.[id]),
+        boQuen: odThat, tenLop: cid => classes0.find(c => c.id === cid)?.name || "" });
+      ovCache = { students: students0, classes: classes0, per, cfg, nhac,
         tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
                od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
       veBangTin();
@@ -1272,8 +1278,53 @@
       return m;
     }
 
+    // ============================================================
+    // EM CẦN NHẮC HÔM NAY (đề xuất A4, PG duyệt 10/12/2026)
+    // ============================================================
+    // Tối đa 8 em: im ắng (đã trừ ngày rảnh, laImAng) hoặc có từ bỏ quên thật (demQuaHanThat).
+    // Xếp: im ắng lâu nhất trước (chưa học buổi nào đứng đầu), rồi nhiều từ bỏ quên hơn.
+    // ctx = { imAng(id) → số ngày | null, boQuen(id) → số từ, tenLop(classId) → tên lớp }
+    function danhSachCanNhac(students, ctx) {
+      const xep = x => x.im === null ? 1e9 : laImAng(x.im) ? x.im : 0;
+      return (students || []).map(s => ({ s, im: ctx.imAng(s.id), bq: ctx.boQuen(s.id) || 0 }))
+        .filter(x => laImAng(x.im) || x.bq > 0)
+        .sort((a, b) => xep(b) - xep(a) || b.bq - a.bq || a.s.display_name.localeCompare(b.s.display_name))
+        .slice(0, 8)
+        .map(x => ({ id: x.s.id, ten: x.s.display_name, lop: ctx.tenLop(x.s.class_id) || "",
+          lyDo: [x.im === null ? "chưa học buổi nào" : laImAng(x.im) ? `im ắng ${x.im} ngày` : "",
+                 x.bq ? `${x.bq} từ bỏ quên` : ""].filter(Boolean).join(" · ") }));
+    }
+    function vanBanNhac() {
+      const [, m, d] = todayStr().split("-");
+      return `Nhắc học hôm nay (${d}/${m}):\n` + (ovCache?.nhac || [])
+        .map(x => `- ${x.ten}${x.lop ? ` (${x.lop})` : ""}: ${x.lyDo}`).join("\n");
+    }
+    async function chepDsNhac() {
+      const t = vanBanNhac();
+      try { await navigator.clipboard.writeText(t); toast("Đã chép — dán vào Zalo nhóm lớp"); }
+      catch {   // máy chặn clipboard → hiện ô chữ để thầy tự chép
+        const el = document.getElementById("ov-nhac");
+        let ta = el.querySelector("textarea");
+        if (!ta) { ta = document.createElement("textarea"); ta.className = "ov-nhac-chep"; ta.readOnly = true; el.appendChild(ta); }
+        ta.value = t; ta.rows = t.split("\n").length; ta.focus(); ta.select();
+        toast("Máy chưa cho chép tự động — giữ vào ô chữ để chép");
+      }
+    }
+    function veNhac() {
+      const el = document.getElementById("ov-nhac");
+      if (!el || !ovCache) return;
+      const ds = ovCache.nhac || [];
+      el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay</h2>
+          ${ds.length ? `<button class="btn-ghost btn-sm" onclick="chepDsNhac()">${icon("clipboard")} Chép danh sách</button>` : ""}</div>`
+        + (ds.length ? `<ul class="ov-nhac-ds">${ds.map(x => `<li><a href="#progress/student/${x.id}"
+              onclick="openStudentProgress('${x.id}');return false">${esc(x.ten)}</a>
+              <span class="muted">${x.lop ? esc(x.lop) + " · " : ""}${esc(x.lyDo)}</span></li>`).join("")}</ul>`
+          : `<p class="muted">Hôm nay không có em nào cần nhắc.</p>`);
+    }
+
     function veBangTin() {
       if (!ovCache?.tom) return;
+      veNhac();
       const T = ovCache.tom, san = _acSan, nChuY = san ? _ac.students.length : null;
       const ngay = new Date(todayStr() + "T00:00");
       const pct = (a, b) => b ? Math.round(a / b * 100) : 0;

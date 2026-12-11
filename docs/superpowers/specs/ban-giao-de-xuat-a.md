@@ -39,5 +39,13 @@ Nói bằng lời, với mỗi dòng srs của một em (`moc = mocChoToiLuot(gi
   Ô "Từ quá hạn/em" trang lớp chỉ ghi "· N chờ tới lượt" khi trung bình ≥ 1. Ảnh d1366/m390 sáng+tối đã xem.
   npm test: 1027 · 163 · 262 · 8, 0 lỗi.
 
+- A4: Tổng quan, ngay dưới 3 ô số: khối #ov-nhac "Em cần nhắc hôm nay" (veNhac). `danhSachCanNhac(students, ctx)`
+  (admin.html, ctx = { imAng(id), boQuen(id), tenLop(classId) }) → ≤ 8 em { id, ten, lop, lyDo }: im ắng (laImAng, đã trừ
+  ngày rảnh) HOẶC bỏ quên > 0; xếp chưa học → im ắng lâu → nhiều từ bỏ quên → tên. lyDo ghép "im ắng N ngày · N từ bỏ quên".
+  Tên là liên kết openStudentProgress. Nút "Chép danh sách" → `Nhắc học hôm nay (dd/mm):\n- Tên (Lớp): lý do`; clipboard
+  lỗi → ô chữ tự chép. Dữ liệu lấy từ per/dauNgay/odThat sẵn có trong _loadOverviewThat (1 dòng gọi + `nhac` trong ovCache),
+  KHÔNG thêm lượt mạng (Tổng quan vẫn 14). **D2 lưu ý:** khi đổi nguồn, giữ `nhac` trong ovCache (imAng + boQuen của em).
+  npm test: 1029 · 163 · 262 · 8, 0 lỗi.
+
 ## Còn lại
-- A4 (phép thử đã viết, đang ĐỎ), A5.
+- A5.
