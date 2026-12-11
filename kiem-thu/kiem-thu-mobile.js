@@ -2961,6 +2961,33 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     ghi("GIAO DIỆN U2: Tiến độ lớp @390px — tên dài xuống dòng, cờ 'cần nhắc' còn hiện, không tràn", !loi.length, loi.join(" · "));
     await p.close(); await ctx.close();
   }
+  // ĐỀ XUẤT A · rà soát #3 + #7: dòng em Tiến độ ở máy tính bảng (768/844px) không bóp mất tên;
+  // tên trong "Em cần nhắc hôm nay" là vùng chạm ≥ 44px trên điện thoại.
+  for (const [rong, cao] of [[768, 1024], [844, 390], [390, 844]]) {
+    const ctx = await browser.newContext({ viewport: { width: rong, height: cao } });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const r = await p.evaluate(() => {
+      showTab("progress", { noLoad: true, noHash: true }); pgShow("class");
+      pgStudents = [{ id: "u1", display_name: "Nguyễn Hoàng Bảo 10", username: "hs10", class_id: "cU", is_active: true, level: "5.5" }];
+      pgClasses = [{ id: "cU", name: "Lớp U" }];
+      pgStat = { _loaded: true, _coThuoc: true, u1: { last: null, learned: 20, daVao: 20, mastered: 4, t7: 0, c7: 0, due: 14, od: 11, odMax: 9, pending: 0, retired: 0, t14: 0, pctSum: 0, pctN: 0 } };
+      pgClassId = "cU"; renderClassStudents();
+      const ten = document.querySelector("#pgc-students .stu-row .stu-id b").getBoundingClientRect().width;
+      showTab("overview", { noLoad: true, noHash: true });
+      ovCache = { ...(ovCache || {}), nhac: [{ id: "u1", ten: "Nguyễn Hoàng Bảo 10", lop: "Lớp U", lyDo: "im ắng 5 ngày" }] }; veNhac();
+      const a = document.querySelector("#ov-nhac a")?.getBoundingClientRect();
+      return { ten: Math.round(ten), a: a ? Math.round(a.height) : 0 };
+    });
+    const loi = [];
+    if (r.ten < 120) loi.push(`tên dòng em Tiến độ chỉ rộng ${r.ten}px`);
+    if (rong === 390 && r.a < 44) loi.push(`tên trong 'Em cần nhắc' cao ${r.a}px (< 44)`);
+    ghi(`ĐỀ XUẤT A · rà soát: @${rong}px — tên dòng em Tiến độ đủ rộng${rong === 390 ? ", tên 'cần nhắc' chạm ≥ 44px" : ""}`, !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
 
   await browser.close();
   server.close();

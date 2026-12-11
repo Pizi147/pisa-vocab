@@ -54,5 +54,19 @@ Nói bằng lời, với mỗi dòng srs của một em (`moc = mocChoToiLuot(gi
 - CAY-CODE.md + BAT-DAU-TAI-DAY.md §6a-de-xuat-a-10-12 đã cập nhật.
 - npm test cuối: 1029 · 163 · 264 · 8, 0 lỗi.
 
+## Rà soát cuối (reviewer mới, toàn nhánh) — đã sửa
+- #1 Ô "Em cần chú ý"/Việc cần làm (`_ac`, `odBy`) nay trừ phần chờ tới lượt (laChoToiLuot, dấu ngày đọc chung lượt đệm).
+  Không đọc được dấu ngày → giữ cách cũ (qua3By).
+- #2 `p.last` (Tổng quan `per`, Tiến độ `pgStat`) đọc đủ 30 ngày trước khi cắt 14 → em học 20 ngày trước là "im ắng 20 ngày",
+  không còn "chưa học buổi nào". Số "Em im ắng" không đổi. **D2 lưu ý:** giữ `last` theo cửa sổ 30 ngày.
+- #3 Dòng em Tiến độ chuyển bố cục điện thoại ở ≤ 960px (trước 720px) — máy tính bảng không bóp mất tên.
+- #4 `danhSachCanNhac(students, ctx, toiDa = 8)`; Tổng quan giữ ĐỦ (`Infinity`), màn hiện 8 + "+N em nữa — có đủ trong bản chép",
+  bản chép có mọi em.
+- #7 Tên trong "Em cần nhắc" là vùng chạm ≥ 44px.
+- Hoãn (minor): chip nhanh Tiến độ còn `quietLabel(daysSince)` thô; "đến hạn" khác nghĩa giữa các màn; `odMax` gồm cả từ chờ;
+  khung #ov-nhac rỗng trước khi tải; chữ "nghỉ ngày rảnh · trừ N ngày rảnh"; ô chữ dự phòng bị vẽ lại mất;
+  chuông "từ bỏ quên ≥ 7 ngày" (longOv) còn đếm cả từ chờ tới lượt.
+- npm test: 1032 · 163 · 267 · 8, 0 lỗi.
+
 ## Còn lại
 - Không. Chờ điều phối gộp (A → C → B → D).

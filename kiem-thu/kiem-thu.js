@@ -20530,6 +20530,61 @@ HARD.unref && HARD.unref();
     }
   });
 
+  // ---- Rà soát cuối nhóm A ----
+  await check("ĐỀ XUẤT A · rà soát #1: 'Em cần chú ý' (Việc cần làm) KHÔNG kêu 'quá hạn ≥3 ngày' với từ chờ tới lượt", async () => {
+    // 12 từ quá hạn 4 ngày; em giữ chuỗi (flow) 5 ngày liền tới hôm qua → cả 12 là phần chờ tới lượt.
+    const W = FA.win, id = "sA6", nS = DB.students.length, srs = [];
+    DB.students.push({ id, display_name: "Em chờ A6", username: id, class_id: "c1", is_active: true });
+    for (let i = 1; i <= 12; i++) srs.push({ word_id: id + "w" + i, stage: 3, correct_days: 3, lapses: 0,
+      is_retired: false, self_retired: false, next_review_date: dsRV(-4), last_result_date: dsRV(-9) });
+    const don = dungEmF(id, 12, null, srs);
+    const xem = async () => { W.eval("bustQueryCache()"); await W.eval("loadNotifications()");
+      return JSON.parse(W.eval(`JSON.stringify((_ac.students.find(x => x.s.id === "${id}")?.issues || []).map(i => i.txt))`)); };
+    try {
+      const khong = await xem();
+      const dau = dauNgayF(id, 6, i => i >= 1 && i <= 5 ? "flow" : null);
+      let co; try { co = await xem(); } finally { dau(); }
+      const loi = [];
+      if (!khong.some(t => /quá hạn ≥3 ngày/.test(t))) loi.push(`dựng sai cảnh: không flow mà không kêu quá hạn: ${JSON.stringify(khong)}`);
+      if (co.some(t => /quá hạn/.test(t))) loi.push(`chờ tới lượt mà vẫn kêu: ${JSON.stringify(co)}`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); DB.students.length = nS; W.eval("bustQueryCache()"); }
+  });
+  await check("ĐỀ XUẤT A · rà soát #2: em làm bài 20 ngày trước là 'im ắng 20 ngày', không phải 'chưa học buổi nào' (Tổng quan, Tiến độ)", async () => {
+    const W = FA.win, id = "sA7", nC = DB.classes.length, nS = DB.students.length, nA = DB.question_attempts.length;
+    DB.classes.push({ id: "cA7", name: "Lớp cA7", sort_order: 53, level: null });
+    DB.students.push({ id, display_name: "Em xa A7", username: id, class_id: "cA7", is_active: true });
+    const luc = new Date(Date.parse(dsRV(-20) + "T05:00:00Z")).toISOString();
+    for (let k = 0; k < 12; k++) DB.question_attempts.push({ id: "a7q" + k, student_id: id, session_id: "x", word_id: "w1",
+      question_id: null, exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    W.eval("bustQueryCache()");
+    try {
+      await W.eval("_loadOverviewThat()");
+      const ly = W.eval(`(ovCache.nhac.find(x => x.id === "${id}") || {}).lyDo || "(không có trong danh sách)"`);
+      await W.eval("loadProgressData()"); await W.eval("openClassProgress('cA7')");
+      const dong = [...W.document.querySelectorAll("#pgc-students .stu-row")].find(b => /sA7/.test(b.getAttribute("onclick")));
+      const t = (dong?.querySelector(".stu-last")?.textContent || "").trim(), loi = [];
+      if (ly !== "im ắng 20 ngày") loi.push(`Tổng quan 'cần nhắc': "${ly}"`);
+      if (t !== "im ắng 20 ngày") loi.push(`Tiến độ › lớp: "${t}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { DB.classes.length = nC; DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()"); }
+  });
+  check("ĐỀ XUẤT A · rà soát #4: hơn 8 em cần nhắc → ghi '+N em nữa', bản chép có ĐỦ mọi em", () => {
+    const W = FA.win, cu = W.eval("JSON.stringify(ovCache && ovCache.nhac || null)");
+    try {
+      W.eval(`ovCache.nhac = Array.from({ length: 11 }, (_, i) => ({ id: "x" + i, ten: "Em " + i, lop: "L", lyDo: "im ắng 5 ngày" })); veNhac();`);
+      const box = W.document.getElementById("ov-nhac"), loi = [];
+      if (box.querySelectorAll("a").length !== 8) loi.push(`hiện ${box.querySelectorAll("a").length} tên (đúng: 8)`);
+      if (!/\+3 em nữa/.test(box.textContent)) loi.push("thiếu dòng '+3 em nữa'");
+      const so = (W.eval("vanBanNhac()").match(/\n- /g) || []).length;
+      if (so !== 11) loi.push(`bản chép có ${so} em (đúng: 11)`);
+      const all = W.eval(`JSON.stringify(danhSachCanNhac(Array.from({ length: 12 }, (_, i) => ({ id: "y" + i, display_name: "E" + i })),
+        { imAng: () => 5, boQuen: () => 0, tenLop: () => "" }, Infinity).length)`);
+      if (all !== "12") loi.push(`danhSachCanNhac(…, Infinity) trả ${all} em (đúng: 12)`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { W.eval(`ovCache.nhac = ${cu}; veNhac();`); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

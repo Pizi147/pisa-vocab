@@ -1961,8 +1961,8 @@ details.card > summary:hover { color: var(--accent); }
 .stu-han .badge { margin: 0; font-size: .74rem; padding: 2px 7px; }
 .stu-flag { display: flex; justify-content: flex-end; }
 .stu-flag .badge, .badge.stu-flag { font-size: .72rem; }
-/* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột */
-@media (max-width: 720px) {
+/* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột. 960px (A3 nới cột hạn → máy tính bảng 768/844 bóp mất tên) */
+@media (max-width: 960px) {
   .stu-row { grid-template-columns: 10px minmax(0, 1fr) auto;
     /* A3: badge hạn có chữ nên nằm ở cột rộng (giữa), cột phải chỉ giữ "cần nhắc" và "x/y thuộc" ngắn */
     grid-template-areas: "d n g" ". l f" ". h b"; row-gap: 6px; }
@@ -3739,13 +3739,13 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 .ov-nhac-dau h2 { font-size: 1rem; margin: 0; }
 .ov-nhac-dau button { min-height: 44px; margin: 0; }
 .ov-nhac-ds { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); }
-.ov-nhac-ds li { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--border); }
-.ov-nhac-ds a { font-weight: 650; color: var(--text); }
+.ov-nhac-ds li { display: flex; align-items: center; column-gap: var(--s-2); flex-wrap: wrap; border-top: 1px solid var(--border); }
+.ov-nhac-ds a { font-weight: 650; color: var(--text); display: inline-flex; align-items: center; min-height: 44px; }
 .ov-nhac-ds .muted { font-size: .85rem; }
 .ov-nhac > p { margin: var(--s-2) 0 0; }
 .ov-nhac-chep { width: 100%; margin-top: var(--s-2); font-size: .85rem; }
 @media (max-width: 767px) { .ov-nhac { padding: var(--s-3) var(--s-4); } .ov-nhac-ds { grid-template-columns: 1fr; }
-  .ov-nhac-ds li { padding: 6px 0; row-gap: 0; } }
+  .ov-nhac-ds .muted { margin-top: -10px; padding-bottom: 6px; } }
 
 /* Hộp gập dùng chung cho "Việc cần làm" và "Lịch sử học": tiêu đề h2 nằm TRONG
    summary nên cả dòng là chỗ bấm; mũi tên ▸ là luật details chung. */
