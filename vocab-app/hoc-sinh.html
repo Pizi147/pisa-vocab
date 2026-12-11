@@ -3021,7 +3021,8 @@
       if (fc.session) {
         // Xếp hàng nốt: chen ngang là đóng lượt bằng danh sách dấu CŨ, mất thẻ vừa lật.
         try { await xepHangGhiThe(() => saveFlashcardState(fc.session, fc.index, { ...fc.marks }, true)); }
-        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé.", true); }
+        catch (e) { return bangCanhBao("fc-xong", "Chưa lưu được lượt thẻ này. " + loiDeHieu(e), fcFinish); }
+        xoaCanhBao("fc-xong");
       }
       // Lời chúc "hoàn thành" trơn từng làm em tưởng đã học xong ngày (PG báo 09/12/2026).
       toast("Đã xem xong thẻ. Thẻ chưa tính là ngày học — làm Bài tập để lưu kết quả nhé!");
@@ -3519,9 +3520,10 @@
     // ⚠️ KHÔNG mở khoá phương án / ô nhập: đáp án đã lộ, chọn lại là gian.
     function hienLuuLai(e, thuLai) {
       loaKetQua("Chưa lưu được câu này");
+      // E2: lý do qua loiDeHieu (một câu tiếng Việt cho cả web); nối từ gói lỗi gốc trong e.goc
       const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>
-        <p class="ph-dem">Bài của em vẫn còn đây — mạng ổn hơn thì bấm Lưu lại.</p>
-        <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Lưu lại</button>`, "luu");
+        <p class="ph-dem">${esc(loiDeHieu(e?.goc || e))} Bài của em vẫn còn đây.</p>
+        <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Thử lại</button>`, "luu");
       const nut = box.querySelector("#btn-luu-lai");
       // gỡ khung đi trước khi gửi: nối từ không có #answer-zone nên khung nối vào cuối,
       // để nguyên thì mỗi lần hụt lại chồng thêm một khung
