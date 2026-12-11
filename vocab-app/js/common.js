@@ -334,6 +334,7 @@ function dauNgayKeTiepVN(ngay) {
   return d.toISOString();
 }
 function todayStr() { return ngayVN(); }
+function gioVN(d = new Date()) { return new Date(d.getTime() + LECH_GIO_VN).getUTCHours(); }
 function addDaysStr(n) { return ngayVN(new Date(Date.now() + n * 864e5)); }
 function fmtDate(s) {
   if (!s) return "—";

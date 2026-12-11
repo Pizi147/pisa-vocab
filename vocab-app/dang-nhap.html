@@ -14,17 +14,13 @@
        chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
        đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
   <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
-  <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
-       và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
-       tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <!-- Font: MỘT font Lexend 400..700 (Giấy & Mực 22/11/2026 bỏ Baloo 2 và độ đậm 800). preconnect
        trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dang-nhap.css">
 </head>
 <body>
   <!-- Giấy & Mực 22/11/2026: dấu hiệu nhỏ màu nhấn nhạt + một thẻ form trên nền giấy,
@@ -74,7 +70,7 @@
     <p class="dn-chan"><a href="admin-login.html">Trang dành cho giáo viên <span data-ic="next"></span></a></p>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/supabase.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>

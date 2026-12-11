@@ -46,6 +46,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── js/
 │   │   ├── engine3.js         ★ BỘ NÃO — luật ôn tập, ra đề, chấm, ghi kết quả
 │   │   ├── common.js            dùng chung hai trang: đăng nhập, ngày giờ, hộp thoại
+│   │   ├── chuoi.js             `demChuoi` — hàm DUY NHẤT đếm chuỗi ngày học (có ngày đóng băng), thuần, chạy cả trong Node
 │   │   ├── doan-tu.js           ĐOÁN TỪ — nhận gập/ngửa (taoBoNhanDien, trucZ), dựng lượt (taoLuotDoan), đồng hồ, kết quả
 │   │   ├── game-rules.js        GAME NHÁP — luật thuần (LUAT, tinhXP, capDo, huyHieuDatDuoc, moPhongLop), chạy cả trong Node
 │   │   ├── game-du-lieu.js      GAME NHÁP — đọc dữ liệu một em/cả lớp (CHỈ ĐỌC) bằng hàm engine3
@@ -132,6 +133,8 @@ dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); n
 
 **Ôn tập · Tiến độ · hộp thoại (bố cục Pop sticker phase 5 · hình thức Giấy & Mực 22/11/2026):** trang Ôn tập (`showReviewHub`) vẽ ba `.rh-box` — có việc = THẺ TRUNG TÍNH `.od2/.od1/.today` (mức gấp chỉ ở màu ô biểu tượng `.rh-ico`: đỏ/cam/màu nhấn qua biến `--mau-muc`; 4 ô `.rv-stat` thẳng trên nền thẻ; nút `.rh-nut.btn-ink` vẽ GHOST vì nút đậm duy nhất của màn là `#rh-tong .cta-main` "Ôn tất cả"; hai nút phụ `.rh-nut2`), trống = `.rh-box.trong` (viền đứt, không nút); biểu tượng mục lấy `ICON_MUC_ON` (đầu script). Danh sách ôn (`openReviewList` / `renderReviewList`): đầu `#rl-head` là CÙNG khối màu của mục, dòng từ cùng khuôn chi tiết bộ (ô bậc `.w-bac`, `.nut-doc`) — CSS dòng từ áp cho `:is(#set-words, #review-list-body)`. Tiến độ: `#pg-tiles` ba ô TRUNG TÍNH `.tile.mint/.sun/.blue` (tên lớp giữ, màu chỉ ở biểu tượng nhãn); chip `#pg-chips .chip` viên thuốc (đang chọn `.on` = nền nhấn nhạt + chữ nhấn); ô tìm `#pg-search` trong nhãn `.chip-tim` (kính lúp SVG). Bước 2 (22/11/2026): danh sách từ `#pg-body` = mỗi THƯ MỤC một thẻ (`<details class="card">`, khoá `f:`, tiêu đề `.folder-sum` + số bộ `.fd-so` + tối đa 2 nhãn `.fd-tags`), BỘ bên trong là dòng phẳng `.pg-bo` (`<details>`) kẻ mảnh (không còn thẻ xám lồng thẻ), tối đa 2 nhãn `.s-alert`; bốn ô số `.kpi` trong "Lịch sử học" không nền (CSS `#view-progress .kpi`, bảng thầy/cô giữ ô xám). Hộp thoại (`.modal`, `confirmBox` → `.modal.dlg`): nền `--noi`, viền 1px + bóng mềm `--bong-noi`, hàng nút `.dlg-actions` (nút chính `.btn-sun`); < 768px là tấm trượt bám đáy rộng hết màn. Toast `#toast`: viên thuốc lớp nổi `--noi` chữ thường + chấm màu đầu dòng (lỗi `.err` = nền đỏ nhạt). Băng `bangCanhBao` (common.js): lớp nổi `--noi` + bóng mềm, biểu tượng cam, `.cb-btn.btn-ink` Thử lại (nút chính), `.cb-x` biểu tượng — vẫn THAY chứ không chồng theo `data-cb`.
 
+**Đề xuất B (10/12/2026, phía em):** bộ 0 từ ẩn `.hai-nut-lon` + ô tìm + chú thích I–V, chỉ còn dòng "Bộ này chưa có từ — thầy cô sẽ thêm sau." (`_openSetThat`, `renderSetWords`). Mọi câu lỗi cho em đọc đi qua `loiDeHieu(e)` (engine3.js, dựa `laLoiMang`) — KHÔNG in `e.message` ra màn hình (chỉ `console.warn`); `taiMan` vẽ câu đó + nút `.nut-thu-lai` ≥ 44px trong khối. Tên bộ `.sc-title` kẹp 3 dòng + `title` đủ tên. Dòng từ `dongTuHtml`: `hangNutTu` trả MỘT nút `.nut-them` (⋯, `data-menu-tu`, aria-haspopup/aria-expanded) + menu `.w-menu` chứa Ưu tiên / Đã thuộc (vẫn là `data-uutien` / `data-nghi`); mở/đóng ở `nutTheoDuLieu("data-menu-tu")`, Esc và chạm ngoài đóng. Khung chờ `KHUNG_CHO_THE / _DONG / _BIEUDO` (class `.sk`, tĩnh — `.trang-hs .sk { animation: none }`) thay chữ "Đang tải...". Phép thử: khối `ĐỀ XUẤT B` trong kiem-thu.js + kiem-thu-mobile.js.
+
 **Rớt mạng · F5 · tab giữa bài (rà soát 21/11/2026):** lưu hụt một câu → `hienLuuLai(e, thửLại)` hiện nút `#btn-luu-lai` gửi lại ĐÚNG kết quả cũ (`luuChonRoiBao` / `luuTypedRoiBao`; nối từ gọi lại `finishMatching`) — KHÔNG BAO GIỜ hiện lại "Bỏ qua". Màn nào có "Đang tải..." bọc bằng `taiMan` (băng cảnh báo + Thử lại): `showReviewHub` → `_showReviewHubThat`, `openModePicker` → `_openModePickerThat`, `openFlashcardPicker` → `_openFlashcardPickerThat`, `openFlashcard` → `_openFlashcardThat`. F5 mở lại đúng màn: `moManLucVao` đọc `history.state` qua bảng `MO` (dùng chung với Back) — thêm màn mở lại được thì thêm vào `MO`. Đang làm bài/flashcard mà bấm tab trên cùng → `quaLoiThoat` (đi qua lối thoát như ✕). Nối từ: `.match-item` là `<button>` có `aria-pressed`. Chế độ flashcard trống: `theCuaCheDo` (engine3.js).
 
 Chỗ hay phải sửa:
@@ -156,7 +159,7 @@ Chỗ hay phải sửa:
 |---|---|
 | Gom từ đến hạn thành ba mục | `loadDueBuckets` |
 | Trần 50 từ mỗi buổi, xếp yếu nhất trước | `chiaTuTheoTran` · `xepHangOnTap` |
-| Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` |
+| Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` (trước 3h sáng làm tiếp buổi hôm qua: `phienOnDoHomQua`) |
 | Từ quá hạn bao nhiêu ngày | `overdueDays` · `overdueBadge` · `overdueSummary` · `overdueMeta` |
 | **"Từ này còn nợ ôn không?" — MỘT chỗ trả lời** | `denHanRoi` · `quaHanRoi` (đều đi qua `overdueDays`) |
 | Từ đã thi xong bậc 5 → hết nợ vĩnh viễn | `daHoanTatBac5` (kiểm trong chính `overdueDays`) |
@@ -217,6 +220,8 @@ màn hình không thấy gì lạ.
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
 | Lượt ≥ 80% Bỏ qua không tính chuỗi (G1) | `luotBoQua` · `TI_LE_BO_QUA_LUOT` · `soLuotThat` |
 | Câu "còn thiếu gì để giữ chuỗi" (khối Hôm nay) | `loiGiuChuoi` → `veMucTieu({ chuoi })` |
+| Đếm chuỗi ngày học + ngày đóng băng (đề xuất 17) — MỘT hàm cho trang em, biểu đồ, bản in, game | `demChuoi` (`js/chuoi.js`) · `getStudentActivity().ngayDongBang` · câu 🧊 trong `loiGiuChuoi(…, dongBang, choGiu)` · sáng sau ngày hụt: `choGiuChuoi` → chip "N ngày 🧊" (`veDauTrangChu`) |
+| Buổi ôn hôm qua còn dở, trước 3h sáng → làm tiếp (đề xuất 14) | `GIO_CHO_LAM_TIEP` · `phienOnDoHomQua` · `choLamTiepHomQua` · `gioVN` (common.js) · `_bkLucMoBuoi` + `mucCuaNgayCu` (dấu chuỗi ngày của buổi) · `bk.phienHomQua` → `mucBatBuocTiepTheo` (nút chính + câu nhắc trang chủ) |
 | Mốc 10 câu không đếm Bỏ qua | `cauTinhNgayHoc` · `activitySeries().hoc` · `byDay` |
 | Sai khi luyện sớm không đổi lịch · rải ngày hẹn ±1 | `applyFirstOfDay` · `lechNgayHen` |
 | Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
@@ -317,6 +322,9 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Tiến độ theo bộ từ | `loadSetProgress` |
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
 | "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
+| Một con số "quá hạn" (bỏ quên thật) cho trang thầy — A1 | `demQuaHanThat(states, moc)` (engine3) → `boQuen` / `cho` · Tiến độ `p.qh` → `choToiLuot`/`odThatCua` · Lớp & HS `g.qh` |
+| Em cần nhắc hôm nay + Chép danh sách (Tổng quan) — A4 | `danhSachCanNhac` · `veNhac` (`#ov-nhac`) · `chepDsNhac` / `vanBanNhac` (admin.html) |
+| Lớp & HS dạng thẻ trên điện thoại — A5 | CSS `@media (max-width: 600px)` `[data-class-wrap] .tablewrap` · Mật khẩu/Level trong `menuHocSinh` (`.ctx-dt`) |
 | Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | mốc chung `mocChoToiLuot` · `laChoToiLuot` · `overdueSummary(states, moc)` (engine3) · trang thầy `choToiLuot`/`odThatCua` (Tiến độ, báo cáo tuần, bản in, thẻ bộ), `odThat` (Tổng quan), Lớp & HS · trang em `_mocChoEm` (thẻ bộ) + ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
 | "Hay quên" chỉ tính 30 ngày (L3, V24) | `soLanQuen` (engine3) đọc `lan_quen_cuoi`; dùng ở `applyFirstOfDay`, `needsExtraDrill`, `doKhoOnTap`; `dungSrsMoi` gửi cột khi kho có. Kho chưa V24 → luật cũ |
 | Cờ "làm vội" | `dauLamVoi` · `LAM_VOI` (admin.html) → ô "Nhịp làm bài" trang một em |
@@ -365,6 +373,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 |---|---|---|
 | Lượt trả lời gom theo (em, ngày VN) | `docLuotTheoNgay` · `docLuotAdmin` | `tom_tat_luot_theo_ngay` |
 | Toàn bộ `srs_states` trong một lượt | `docSrs` · `docSrsTatCa` | `srs_tat_ca` |
+| Số Tổng quan từng em (đến hạn · quá hạn thật · chờ tới lượt · đang học) | `docTomTatTongQuan` (V25) · đường lui `tomTatTongQuanJs(docSrs(), dauNgay)` — cùng luật, kiem-thu-sql.js so từng ô | `tom_tat_tong_quan` |
 | Lượt đầu ngày **gần nhất** của từng từ | `docFodChoMucNho` · `docFodGanDay` · `fodThanhMang` | `fod_gan_day` |
 
 ⚠️ Cả trang thầy/cô dùng **một cửa sổ ngày duy nhất** (`ADMIN_NGAY_LUOT` = 30), màn
@@ -375,7 +384,7 @@ hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy 
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
-`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatThemeColor` (đồng bộ hai thẻ `<meta name="theme-color">` #F3F0E8 / #1C1B19 với chế độ đang hiệu lực) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`) · `taoToast` (#toast tạo sẵn lúc nạp, role=status; `toast(msg, true)` đổi sang role=alert) · `giuHopThoai` (đợt 2: role=dialog/aria-modal/aria-labelledby, Tab xoay vòng trong hộp, Esc = bấm ra ngoài, trả focus khi đóng — gắn cho MỌI `.modal-back`, kể cả `modal()` của hoc-sinh/admin, nhờ MutationObserver ở cuối nhóm hộp thoại). Trang đăng nhập: `<form id="form-login">` + hàm baoLoi trong script của trang (lỗi tại chỗ `#dn-loi` role=alert, `aria-invalid`). Chống chớp tối: script nhỏ ở `<head>` 4 trang (cùng luật `chonCheDoMau`). Font nạp bằng `<link>` ở `<head>`, thư viện Supabase ghim phiên bản x.y.z — cùng số ở 4 trang + `service-worker.js` (`CDN`).
+`bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatThemeColor` (đồng bộ hai thẻ `<meta name="theme-color">` #F3F0E8 / #1C1B19 với chế độ đang hiệu lực) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`) · `taoToast` (#toast tạo sẵn lúc nạp, role=status; `toast(msg, true)` đổi sang role=alert) · `giuHopThoai` (đợt 2: role=dialog/aria-modal/aria-labelledby, Tab xoay vòng trong hộp, Esc = bấm ra ngoài, trả focus khi đóng — gắn cho MỌI `.modal-back`, kể cả `modal()` của hoc-sinh/admin, nhờ MutationObserver ở cuối nhóm hộp thoại). Trang đăng nhập: `<form id="form-login">` + hàm baoLoi trong script của trang (lỗi tại chỗ `#dn-loi` role=alert, `aria-invalid`). Chống chớp tối: script nhỏ ở `<head>` 4 trang (cùng luật `chonCheDoMau`). Font nạp bằng `<link>` ở `<head>`. Thư viện Supabase TỰ CHỨA: `js/supabase.js` (bản UMD 2.119.0 từ npm, lệnh npm pack @supabase/supabase-js@2.119.0, lấy tệp dist/umd/supabase.js trong gói; 10/12/2026 thay cho cdn.jsdelivr.net), nạp ở 6 trang và nằm trong `SHELL` của `service-worker.js`. Nâng cấp = chép tệp mới đè lên + tăng CACHE. Hai trang đăng nhập nạp `css/dang-nhap.css` (TỰ SINH từ style.css bằng `node kiem-thu/tach-css-dang-nhap.js`, ~22 KB) thay cho style.css — sửa style.css xong phải chạy lại lệnh đó (phép thử "ĐỀ XUẤT D1" canh).
 
 **CSS (`css/style.css`)** — hệ token **"Giấy & Mực"** ở đầu file (22/11/2026, thay Pop sticker + "mỗi khu một màu"; tóm tắt cho người: `DESIGN.md` ở gốc repo). `:root` = tối "than ấm", `html.light` = sáng "giấy"; mỗi token MỘT dòng hex (phép thử tương phản đọc dòng hex): bề mặt `--bg/--card/--bg2/--card2/--noi`, chữ `--text/--muted`, kẻ mảnh `--border`, viền thẻ `--vien-mau` (alpha), viền ô nhập + nút ghost `--edge` (≥ 3:1), **màu nhấn duy nhất** `--accent` (chữ) / `--accent-btn` + `--on-fill` (nút chính), chữ trạng thái `--green/--red/--orange` (+ `--chu-reu/--chu-cham` cho nhãn bậc b3/b4), nền nhạt `--ok-bg/--no-bg`, dải biểu đồ `--st-xanh/--st-vang/--st-cam/--st-do`, bóng lớp nổi `--bong-noi`, viền `--vien`/`--vien-ui` (1px), bo `--r-*` (8/12/16), font `--font-chu` = `--font-tieu-de` = Lexend. Tên khối cũ `--sun --mint --coral --amber --blue --tim --vang-nhat…` CÒN GIỮ nhưng chỉ là sắc rất nhạt — không tô khối lớn. Luật có phép thử canh (`giấy & mực:` trong cả hai bộ): không bóng lệch cứng, mỗi màn ≤ 1 nút nền màu nhấn, tab đang chọn một kiểu cho mọi khu, chữ ≥ 4.5:1 trên mọi bậc nền, không font 800/Baloo. Khối riêng: `.trang-hs` (class trên body) (áo trang học sinh), `body.dang-lam-bai` (đang làm bài: ẩn điều hướng), `#khoi-hom-nay` (khối "Hôm nay"), `#tai-khoan` (thẻ tài khoản). Sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn
@@ -484,6 +493,10 @@ Trong `kiem-thu.js`:
 | **Biểu đồ khó theo dõi** | `js/engine3.js` | `chartSvg` — ĐƯỜNG mượt có tô bóng + CHẤM từng ngày cho số câu, `ch-dai` (dải BỐN mức, in % bên trong) cho % đúng. Bỏ chấm đi là quay lại bản PG đã bác |
 | **Muốn thêm ô chỉ số riêng cho thầy/cô** | `js/engine3.js` | `mountActivity(..., { oThem: [...] })` → `chartKpis` |
 | **Ô "Ngày học" của lớp luôn đầy (14/14)** | `js/engine3.js` | `emCoHocKy` — đếm theo TỪNG em, đừng cộng tổng cả lớp |
+| **Em hụt một ngày mà chuỗi không đứt** (hoặc hụt mà vẫn đứt) | `js/chuoi.js` | `demChuoi` — 1 ngày thiếu kẹp giữa 2 ngày có chuỗi, mỗi 7 ngày 1 lần |
+| **Học 23:50, tải lại trang sau 0h mất buổi** | `js/engine3.js` | `phienOnDoHomQua` · `dongPhienOnCu` (chừa hôm qua khi < `GIO_CHO_LAM_TIEP`) |
+| **Câu đúng sang câu kế nhanh/chậm quá** | `hoc-sinh.html` | `CHO_SAU_DUNG_MS` (400) |
+| **Nối từ nhầm một lần mà hai từ bị sai** | `hoc-sinh.html` | `renderMatchingGroup` — chỉ `mistakes[sel.id]` |
 | **Em xong hết ôn mà không được chuỗi** | `hoc-sinh.html` | `duDieuKienChuoi` — ngưỡng 15 từ (ngày 2-7) / 20 từ (từ ngày 8) |
 | **Số từ đang học luôn ra 0** | `js/engine3.js` + `hoc-sinh.html` | `bk.soTuDangHoc` — engine tính sẵn lúc đọc `srs_states`. ĐỪNG `demTuDangHoc(bk.all)`: `all` không mang `_srs` |
 | **"Từ đang học" ba trang ra ba số** | `js/engine3.js` | `laTuDangHoc` — một định nghĩa duy nhất: bậc ≥1, chưa duyệt nghỉ, chưa xong bậc 5. Chờ duyệt VẪN tính |
@@ -507,7 +520,7 @@ Trong `kiem-thu.js`:
 | **Em bị chặn cứng khi bấm "Ôn tập hôm nay"** | `hoc-sinh.html` + `js/engine3.js` | `moMucOn(k, boQua)` → `startReviewBucket(..., boQuaThuTu)` · nhánh `res.blocked` |
 | Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
 | Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
-| Web trắng màn hình sau một lần CDN lỗi | `service-worker.js` | chỗ `raCdn.ok` trong bước `install` |
+| Web trắng màn hình sau một lần tải hụt vỏ | `service-worker.js` | bước `install` (`addAll` ném lỗi → giữ bản cũ) |
 | Thầy/cô bổ sung nội dung rồi mà em vẫn không vào học được | `hoc-sinh.html` + `js/engine3.js` | `chuaHoiCua`, `demConLai` |
 | Thống kê khoe "đã học" dù em chỉ bấm một câu | `js/engine3.js` | `laNgayCoHoc`, `MOC_CAU_CO_HOC` |
 | Em học từ này nhưng câu hỏi lại hỏi từ khác | `admin.html` | `danhDauDungTu`, `chuanTuSoSanh` |

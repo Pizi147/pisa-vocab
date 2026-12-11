@@ -359,6 +359,15 @@ const sbMock = {
         })
       }, error: null };
     }
+    if (ten === "tom_tat_tong_quan") {   // V25: cùng luật tomTatTongQuanJs (kiem-thu-sql.js so từng ô với SQL)
+      if (!globalThis.V25) return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+      if (!_e3) { const js = f => `<script>${fs.readFileSync(path.join(APP, "js", f), "utf8")}</script>`;
+        _e3 = new JSDOM(`<body>${js("common.js")}${js("engine3.js")}`, { runScripts: "dangerously", beforeParse(w) {
+          w.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" }; w.supabase = { createClient: () => sbMock }; } }).window; }
+      const dau = { flow: {}, visit: {} };
+      DB.study_sessions.forEach(r => { if (dau[r.kind]) (dau[r.kind][r.student_id] = dau[r.kind][r.student_id] || new Set()).add(String(r.session_date).slice(0, 10)); });
+      return { data: JSON.parse(JSON.stringify(_e3.tomTatTongQuanJs(DB.srs_states, dau))), error: null };
+    }
     if (ten === "srs_tat_ca") return { data: DB.srs_states.map(r => ({ ...r })), error: null };
     if (ten === "fod_gan_day") {
       const g = new Map();
@@ -373,12 +382,13 @@ const sbMock = {
   }
 };
 
+let _e3 = null;   // cửa sổ jsdom chỉ để mượn tomTatTongQuanJs cho mock V25
 function loadPage(file, ai) {
   let html = fs.readFileSync(path.join(APP, file), "utf8");
   html = html.replace(/<script[^>]*src="https?:\/\/[^"]*"[^>]*><\/script>/g, "");
   html = html.replace(/<script[^>]*src="(js\/[^"]+)"[^>]*><\/script>/g, (_, p) => {
     const d = path.join(APP, p);
-    return fs.existsSync(d) ? `<script>${fs.readFileSync(d, "utf8")}</script>` : "<script></script>"; });
+    return fs.existsSync(d) && p !== "js/supabase.js" ? `<script>${fs.readFileSync(d, "utf8")}</script>` : "<script></script>"; });   // thư viện thật đè sbMock
   html = html.replace(/<script>if\("serviceWorker"[\s\S]*?<\/script>/g, "");
   const errs = [];
   const dom = new JSDOM(html, { runScripts: "dangerously", pretendToBeVisual: true,
@@ -407,6 +417,7 @@ if (require.main === module) (async () => {
   globalThis.V21 = process.env.V21 === "1";
   globalThis.V22 = process.env.V22 === "1";
   globalThis.V23 = process.env.V23 === "1";
+  globalThis.V25 = process.env.V25 === "1";
   console.log(`\nQUY MÔ: ${HS} em · ${LOP} lớp · ${TU} từ · ${BO} bộ · ${SRS} dòng srs · ${ATT} lượt trả lời`);
   console.log(`TRẦN URL: ${TRAN_URL} ký tự (URL dài hơn → 400 Bad Request)\n`);
   const chiTiet = process.env.CHITIET === "1";

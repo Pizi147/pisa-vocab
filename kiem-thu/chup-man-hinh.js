@@ -30,6 +30,7 @@ const MAN = [
   // U1 10/12: cảnh khó — tên rất dài, bộ 0 từ, bộ 80 từ, mạng lỗi (kho trả lỗi mọi truy vấn)
   ["trang-chu-ten-dai", "hoc-sinh.html", "student.display_name = 'Nguyễn Hoàng Phương Thảo Nguyên Khánh Linh'; showHome()"],
   ["chi-tiet-bo-trong", "hoc-sinh.html", "openSet('set4')"],
+  ["chi-tiet-bo-menu", "hoc-sinh.html", "openSet('set1').then(() => document.querySelector('[data-menu-tu]').click())"],
   ["chi-tiet-bo-nhieu", "hoc-sinh.html", "openSet('set5')"],
   ["mang-loi-trang-chu", "hoc-sinh.html", "LOI_MANG(); showHome()"],
   ["mang-loi-tien-do", "hoc-sinh.html", "LOI_MANG(); showMyProgress()"],
@@ -148,7 +149,8 @@ if (${JSON.stringify(ten)}.includes("-dong")) DB.students.slice(2).forEach((st, 
 for (let d = 0; d < 30; d++) if (d % 4) for (let k = 0; k < 4; k++)
   DB.question_attempts.push({ id: d * 10 + k, student_id: d % 5 ? "s1" : "s2", session_id: "x", word_id: DB.vocab_words[k].id,
     question_id: null, exercise_kind: "cloze_mc", result: k === 3 ? "wrong" : "correct", is_first_of_day: k === 0, answered_at: iso(-d) });
-for (let d = 1; d < 6; d++) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
+// hụt hôm kia-1 (ds(-3)) → ngày đóng băng (đề xuất 17): chuỗi vẫn 5, khối Hôm nay có câu 🧊
+for (const d of [1, 2, 4, 5, 6]) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
 
 const cot = (c, k) => new RegExp("(^|[,\\\\s(])" + k + "\\\\(").test(c);
 function noi(t, r, c) {
@@ -273,7 +275,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
       isMobile: dt, hasTouch: dt, colorScheme: theme });
     await ctx.addInitScript(GIA(theme, ten));
     // thư viện Supabase thật trên CDN: chặn, đã có bản giả ở trên
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
     const p = await ctx.newPage();
     const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(goc + trang, { waitUntil: "load" }).catch(e => errs.push(String(e)));

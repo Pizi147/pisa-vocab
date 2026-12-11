@@ -15,10 +15,6 @@
        chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
        đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
   <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
-  <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
-       và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
-       tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <!-- Font: MỘT font Lexend 400..700 (Giấy & Mực 22/11/2026 bỏ Baloo 2 và độ đậm 800). preconnect
        trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -110,7 +106,7 @@
 
         <div class="home-phai">
           <div class="section-title"><h2>Bộ từ vựng của em</h2><span class="line"></span></div>
-          <div id="sets-list"><p class="muted">Đang tải...</p></div>
+          <div id="sets-list"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-the"></div><div class="sk sk-the"></div><div class="sk sk-the"></div></div></div>
         </div>
       </div>
     </div>
@@ -127,7 +123,7 @@
 
       <div class="section-title"><h2>Lịch sử học</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem">chọn khoảng thời gian muốn xem</span></div>
-      <div class="card"><div id="pg-chart" class="muted">Đang tải...</div></div>
+      <div class="card"><div id="pg-chart" class="muted"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-chart"></div></div></div></div>
 
       <div class="section-title"><h2>Từ vựng của em</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem" id="pg-count"></span></div>
@@ -145,7 +141,7 @@
         <label class="chip-tim" onclick="event.stopPropagation()"><span data-ic="search"></span>
           <input id="pg-search" class="chip-search" placeholder="tìm từ..." aria-label="Tìm từ" oninput="goTre(renderMyProgress)"></label>
       </div>
-      <div id="pg-body" class="muted">Đang tải...</div>
+      <div id="pg-body" class="muted"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
     </div>
 
     <!-- ============ CHI TIẾT BỘ TỪ ============ -->
@@ -229,7 +225,7 @@
       <div class="page-head"><h1>Ôn tập</h1>
         <button class="btn-ghost nut-cach-hoc" onclick="hopCachHocDung()" aria-label="Cách học đúng"
           data-tip="4 quy tắc học cho đúng" data-tip-pos="right"><span data-ic="info"></span></button>
-        <span class="sub" id="rh-sub">Đang tải...</span></div>
+        <span class="sub" id="rh-sub"><span class="sk sk-chu" aria-label="Đang tải"></span></span></div>
       <div id="rh-tong"></div>
       <div id="rh-khoi" class="rh-luoi"></div>
       <p class="muted" id="rh-nhac" style="margin-top:var(--s-4)"></p>
@@ -268,9 +264,10 @@
 
   <div id="modal-root"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/supabase.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/chuoi.js"></script>
   <script src="js/engine3.js"></script>
   <script>
     const student = requireStudent();
@@ -310,13 +307,13 @@
       // ⚠️ ĐỌC hỏng cũng phải bắt (chép changeAdminPw): rớt mạng là data null, hàm nổ
       // ở data.password_hash và em bấm mà không thấy gì.
       const { data, error: eDoc } = await sb.from("students").select("password_hash").eq("id", student.id).single();
-      if (eDoc || !data) return toast("Chưa đọc được mật khẩu hiện tại: " + (eDoc?.message || "không có dữ liệu"), true);
+      if (eDoc || !data) return toast(eDoc ? loiDeHieu(eDoc) : "Chưa đọc được mật khẩu hiện tại — em thử lại nhé.", true);
       if (data.password_hash !== await sha256(oldP)) return toast("Mật khẩu hiện tại không đúng", true);
       // ⚠️ PHẢI kiểm tra lỗi. Không kiểm thì mất mạng vẫn báo "đã đổi", em đóng
       // máy rồi lần sau đăng nhập bằng mật khẩu mới → không vào được.
       const { error: loiMK } = await sb.from("students")
         .update({ password_hash: await sha256(n1), password_plain: n1 }).eq("id", student.id);
-      if (loiMK) return toast("Không đổi được mật khẩu: " + loiMK.message, true);
+      if (loiMK) return toast(laLoiMang(loiMK) ? loiDeHieu(loiMK) : "Chưa đổi được mật khẩu — em thử lại nhé.", true);
       closeModal();
       toast("Đã đổi mật khẩu");
     }
@@ -538,7 +535,7 @@
         // Cả thẻ gọi openSet; nút "Vào học" KHÔNG có onclick riêng — cú bấm nổi lên thẻ,
         // nên mỗi lần bấm chỉ mở bộ một lần. Nút vẫn là đường vào bằng bàn phím.
         return `<div class="card ${cls}" onclick="openSet('${s.id}')">
-          <h3 class="sc-title">${esc(s.title)}</h3>
+          <h3 class="sc-title" title="${esc(s.title)}">${esc(s.title)}</h3>
           ${nhan ? `<div class="sc-tags">${nhan}</div>` : ""}
           <div class="sc-day">
             <div class="sc-bar" title="Đã học ${daHoc}/${st.total} từ — ${soLieu}">
@@ -669,6 +666,9 @@
     }
 
     let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
+    // Danh sách mục lúc MỞ buổi ôn. curBuckets bị xoá sau mỗi câu (danhDauBucketsCu), nên buổi vắt
+    // qua 0h phải dùng bản này để ghi dấu chuỗi cho ngày của buổi (V8 + đề xuất 14).
+    let _bkLucMoBuoi = null, _ngayMoBuoi = null;
     // Ngày đã thử vá dấu ngày học (chống gọi mạng thừa mỗi lần bấm qua lại tab),
     // và promise của lần vá đó để phép kiểm thử chờ được.
     let _daThuVaDauFlow = null, _vaDauFlow = null;
@@ -724,8 +724,11 @@
       // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện "—", không
       // bao giờ hiện 0 — em tưởng mất sạch chuỗi vì một nhịp wifi.
       chip.classList.remove("hidden");
-      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất" : "Số ngày học liên tiếp";
-      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : a.streak}</b> ngày`;
+      // Sáng sau ngày hụt mà còn đóng băng: hiện số chuỗi đang giữ dở + 🧊, không hiện 0 (đề xuất 17).
+      const giu = a.streak === 0 && a.choGiuChuoi > 0 ? a.choGiuChuoi : 0;
+      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất"
+        : giu ? `Làm xong hôm nay để giữ chuỗi ${giu} ngày 🧊` : "Số ngày học liên tiếp";
+      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : giu || a.streak}</b> ngày${giu ? " 🧊" : ""}`;
     }
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
@@ -839,8 +842,7 @@
                    "— bài làm KHÔNG mất.");
       bangCanhBao("dau-ngay",
         "Bài em làm đã lưu xong rồi. Chỉ có DẤU NGÀY HỌC hôm nay là chưa ghi được — "
-        + "chuỗi ngày học của em có thể bị đứt. Bấm Thử lại khi mạng ổn hơn. ("
-        + (vi || "chưa rõ nguyên nhân") + ")", thuLai);
+        + "chuỗi ngày học của em có thể bị đứt. Bấm Thử lại khi mạng ổn hơn.", thuLai);
     }
     // Ngày nghỉ: hôm nay kho không giao gì. Dấu này giữ chuỗi ngày học cho em, nên
     // ghi hụt cũng đứt chuỗi y như trên — cùng một cách xử lý, cùng một băng.
@@ -1061,19 +1063,27 @@
     // không hứng thì lỗi bay mất, em nhìn "Đang tải..." mãi, không biết bấm gì.
     // Chép đúng mẫu của showHome: băng cảnh báo + Thử lại. elId = chỗ đang ghi
     // "Đang tải..." (null nếu màn chưa kịp mở, vd bấm một chế độ flashcard).
+    // Khung chờ xám (B5): đúng hình thẻ/dòng sắp hiện, màu tĩnh — không chữ, không chuyển động.
+    const _khungCho = (lop, n) => `<div class="khung-cho" aria-busy="true" aria-label="Đang tải">${`<div class="sk ${lop}"></div>`.repeat(n)}</div>`;
+    const KHUNG_CHO_THE = _khungCho("sk-the", 3), KHUNG_CHO_DONG = _khungCho("sk-row", 4), KHUNG_CHO_BIEUDO = _khungCho("sk-chart", 1);
     async function taiMan(khoa, elId, viec, thuLai) {
       try { await viec(); xoaCanhBao(khoa); }
       catch (e) {
         console.warn(khoa + ":", e?.message || e);
         const el = elId && document.getElementById(elId);
-        if (el) el.innerHTML = `<p class="muted">Chưa tải được — bấm Thử lại ở băng phía trên.</p>`;
-        bangCanhBao(khoa, "Chưa tải được dữ liệu — mạng ổn hơn thì bấm Thử lại.", thuLai);
+        const sub = elId === "rh-khoi" && document.getElementById("rh-sub");
+        if (sub) sub.textContent = "";   // khung xám của dòng phụ không được ở lại mãi
+        if (el) {
+          el.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p><button class="btn-ghost nut-thu-lai" type="button">${icon("refresh")} Thử lại</button>`;
+          el.querySelector(".nut-thu-lai").onclick = () => { xoaCanhBao(khoa); thuLai(); };
+        }
+        bangCanhBao(khoa, loiDeHieu(e), thuLai);
       }
     }
     function showReviewHub() { return taiMan("tai-on-tap", "rh-khoi", _showReviewHubThat, showReviewHub); }
     async function _showReviewHubThat() {
       switchView("review-hub");
-      document.getElementById("rh-khoi").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("rh-khoi").innerHTML = KHUNG_CHO_THE;
       document.getElementById("rh-tong").innerHTML = "";
 
       // ⚠️ _todayWordIds chỉ được gán trong showHome(). Vào THẲNG tab Ôn tập
@@ -1271,7 +1281,7 @@
     async function renderReviewBuckets() {
       const cont = document.getElementById("due-summary");
       const actions = document.getElementById("due-actions");
-      cont.innerHTML = `<p class="muted">Đang tải...</p>`; actions.innerHTML = "";
+      cont.innerHTML = KHUNG_CHO_THE; actions.innerHTML = "";
       // Ba việc không phụ thuộc nhau — chờ nối đuôi là em phải đợi cộng dồn.
       // (loadConfig gần như miễn phí vì đã có bộ nhớ đệm, nhưng để chung cho gọn.)
       //
@@ -1343,6 +1353,8 @@
       // hôm nay làm hết số lượt cần. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
       // hàng với "học từ chưa học trong bộ được giao" — không được chiếm nút lớn
       // và đẩy bộ được giao ra sau.
+      // Buổi ôn hôm qua còn dở (0h–3h, đề xuất 14): mucBatBuocTiepTheo trỏ thẳng vào mục của buổi đó.
+      const homQuaDo = (bk.phienHomQua || [])[0] || null;
       const urgent = mucBatBuocTiepTheo(bk, status);
       // Tổng số từ CÒN LẠI của cả 3 mục — đây là con số DUY NHẤT em cần biết.
       // Trước đây nút lớn ghi số của riêng mục gấp nhất (vd "1 từ") còn vòng tròn
@@ -1354,7 +1366,7 @@
       const tongConLai = dem.tu;
 
       if (urgent) {
-        const m = BUCKET_META[urgent], ip = status.inProg[urgent], doneN = status.done[urgent] || 0;
+        const m = BUCKET_META[urgent], ip = status.inProg[urgent] || (homQuaDo?.mode === urgent ? homQuaDo : null), doneN = status.done[urgent] || 0;
         _ctaKey = urgent;
         cta.className = "cta-main btn-ink " + m.cls;
         // Nhãn nút nói TỔNG số từ còn lại, dòng phụ mới nói sẽ bắt đầu từ mục nào
@@ -1420,7 +1432,8 @@
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
       veMucTieu({ need, doneW, soMuc: soMucConViec,
-                  chuoi: loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr())) });
+                  chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
+                    : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
@@ -1610,11 +1623,11 @@
           "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé");
         if (res.maxed) return box(icon("clock"), `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
-        curSession = res.session;
+        curSession = res.session; _bkLucMoBuoi = curBuckets; _ngayMoBuoi = todayStr();
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
-      } catch (e) { toast("Lỗi: " + e.message, true); veChoCu(); }
+      } catch (e) { console.warn("bắt đầu ôn:", e?.message || e); toast(loiDeHieu(e), true); veChoCu(); }
     }
     // Danh sách từ CỦA RIÊNG 1 MỤC (hôm nay / quá hạn 1 / quá hạn 2), kèm tiến độ tối giản
     let curReviewBucket = "today";
@@ -1623,7 +1636,7 @@
       switchView("review-list");
       const m = BUCKET_META[curReviewBucket];
       document.getElementById("rl-title").textContent = m.title;
-      document.getElementById("rl-head").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("rl-head").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("review-list-body").innerHTML = "";
       curBuckets = await layBuckets();
       const cfg = await loadConfig();
@@ -1738,8 +1751,8 @@
           <div class="card" style="text-align:center;padding:28px">
             <h3>${icon("alert")} Chưa tải được bộ từ này</h3>
             <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
-              hiện thiếu vài từ còn dễ nhầm hơn. Mạng ổn hơn thì em bấm thử lại nhé.</p>
-            <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+              hiện thiếu vài từ còn dễ nhầm hơn.</p>
+            <p class="muted">${esc(loiDeHieu(e))}</p>
             <button class="btn-green" id="btn-thu-lai-bo">↻ Thử lại</button>
           </div>`;
         const b = document.getElementById("btn-thu-lai-bo");
@@ -1752,12 +1765,15 @@
       const s = mySets.find(x => x.id === setId);
       document.getElementById("set-title").textContent = s ? s.title : "";
       document.getElementById("set-desc").textContent = s?.description || "";
-      document.getElementById("set-words").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("set-words").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("set-search").value = "";
       document.getElementById("set-han").innerHTML = "";
       document.getElementById("set-tien-do").innerHTML = "";
       curBundle = await loadSetBundle(student.id, setId);
       const st = soLieuBo(curBundle.words, await loadConfig());
+      // bộ 0 từ: không có gì để học → ẩn hai nút vào học (dòng giải thích nằm ở renderSetWords)
+      document.querySelectorAll("#view-set .hai-nut-lon, #view-set .hang-tim, #view-set .chu-bac")
+        .forEach(e => e.classList.toggle("hidden", !curBundle.words.length));
       document.getElementById("set-han").innerHTML = s ? nhanHanHtml(s, st, todayStr()) : "";
       veTienDoBo(st);
       renderSetWords();
@@ -1839,7 +1855,7 @@
       const swBody = words.map(w => dongTuHtml(w, _swBoiCanh)).join("");
       document.getElementById("set-words").innerHTML = swBody
         ? WORD_HEAD_S + swBody
-        : `<div class="empty"><span class="e-ico">${icon("search")}</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ"}</div>`;
+        : `<div class="empty"><span class="e-ico">${icon("search")}</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ — thầy cô sẽ thêm sau."}</div>`;
     }
     let _swBoiCanh = null;
     // ============================================================
@@ -1957,17 +1973,19 @@
       // nhau, đúng hàng lối" — nút còn lại đứng đúng nửa phải như mọi dòng khác, không
       // phình ra cả hàng thành nút to nhất danh sách.
       const trai = uuTienDuoc
-        ? `<button class="btn-sm btn-ghost w-uutien" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
+        ? `<button class="btn-sm btn-ghost w-uutien" role="menuitem" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
              data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ ${CAP_ON_TAP_UI} từ thì nó xếp hàng vào buổi gần nhất còn chỗ.">${NUT_UU_TIEN}</button>`
-        : `<span class="w-nut-trong" aria-hidden="true"></span>`;
+        : "";
       const phai = retired
-        ? `<button class="btn-sm btn-ghost" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
+        ? `<button class="btn-sm btn-ghost" role="menuitem" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
         : choDuyet
           // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
           // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
-          ? `<button class="btn-sm btn-ghost" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
-          : `<button class="btn-sm btn-ghost w-thuoc" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Đã thuộc</button>`;
-      return `<div class="w-nut">${trai}${phai}</div>`;
+          ? `<button class="btn-sm btn-ghost" role="menuitem" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
+          : `<button class="btn-sm btn-ghost w-thuoc" role="menuitem" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Đã thuộc</button>`;
+      // B4: hai nút nằm trong menu ⋯ (mở/đóng ở nutTheoDuLieu("data-menu-tu") phía dưới)
+      return `<div class="w-nut"><button class="btn-ghost nut-them" type="button" data-menu-tu aria-haspopup="menu" aria-expanded="false"
+          aria-label="Thêm lựa chọn cho từ ${esc(ten)}">⋯</button><div class="w-menu" role="menu" hidden>${trai}${phai}</div></div>`;
     }
     // Chữ của nút Ưu tiên — dùng ở hàng nút VÀ chỗ trả nút về sau khi huỷ/lỗi, để
     // hai chỗ không bao giờ lệch nhau (Pop sticker 11/2026: biểu tượng SVG thay ⚡).
@@ -2009,7 +2027,7 @@
       if (el) { el.disabled = true; el.textContent = "Đang lưu…"; }
       let kq;
       try { kq = await uuTienOnTu(student.id, wordId, timSrsCuaTu(wordId)); }
-      catch (e) { kq = { error: e?.message || String(e) }; }
+      catch (e) { kq = { error: loiDeHieu(e) }; }
       if (!kq.ok) {
         if (el) { el.disabled = false; el.innerHTML = NUT_UU_TIEN; }
         return toast(kq.error || "Chưa ưu tiên được từ này — em thử lại nhé", true);
@@ -2205,7 +2223,7 @@
           // này là lời hứa treo mãi và nút loa kẹt ở trạng thái mờ.
           setTimeout(() => chot(!!(speechSynthesis.speaking || speechSynthesis.pending)), 1200);
         } catch (e) {
-          if (!imLang) toast("Không phát âm được: " + e.message, true);
+          if (!imLang) toast("Máy chưa phát âm được từ này", true);
           resolve(false);
         }
       });
@@ -2215,7 +2233,7 @@
     function openModePicker() { return taiMan("tai-dang-bai", "mode-buttons", _openModePickerThat, openModePicker); }
     async function _openModePickerThat() {
       switchView("modes");
-      document.getElementById("mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("mode-buttons").innerHTML = KHUNG_CHO_DONG;
       const cfg = await loadConfig();
       const statuses = await getModeStatuses(student.id, curSetId);
       document.getElementById("rounds-info").textContent =
@@ -2295,6 +2313,22 @@
     nutTheoDuLieu("data-mo-tu", el => moTu(el.dataset.moTu, el.dataset.moTuTen, el.dataset.moTuOn === "1"));
     nutTheoDuLieu("data-thuoc", el => danhDauThuoc(el.dataset.thuoc, el.dataset.thuocTen));
     nutTheoDuLieu("data-uutien", el => uuTienTu(el.dataset.uutien, el.dataset.uutienTen));
+    // Menu ⋯ của dòng từ (B4): bấm ⋯ mở/đóng; chạm ra ngoài, chọn một mục hay Esc thì đóng.
+    function dongMenuTu(giu) {
+      document.querySelectorAll(".w-menu:not([hidden])").forEach(m => {
+        if (m === giu) return;
+        m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false");
+      });
+    }
+    nutTheoDuLieu("data-menu-tu", nut => {
+      const m = nut.nextElementSibling, mo = m.hidden;
+      dongMenuTu(m); m.hidden = !mo; nut.setAttribute("aria-expanded", String(mo));
+    });
+    document.addEventListener("click", e => { if (!e.target.closest?.("[data-menu-tu]")) dongMenuTu(); });
+    document.addEventListener("keydown", e => {
+      const m = e.key === "Escape" && document.querySelector(".w-menu:not([hidden])");
+      if (m) { const nut = m.previousElementSibling; dongMenuTu(); nut.focus(); }
+    });
 
     // ---------------- TIẾN ĐỘ CỦA TÔI ----------------
     let pgData = null;
@@ -2311,11 +2345,11 @@
             <p class="muted">Web chưa đọc đủ dữ liệu học tập của em. Hiện số liệu thiếu
               ở đây sẽ làm em tưởng mình quên bài, nên thà chưa hiện còn hơn.
               <b>Tiến độ của em không mất gì cả.</b></p>
-            <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+            <p class="muted">${esc(loiDeHieu(e))}</p>
             <button class="btn-green" id="btn-thu-lai-td">↻ Thử lại</button>
           </div>`;
         const t = document.getElementById("pg-tiles"); if (t) t.innerHTML = "";
-        const c = document.getElementById("pg-chart"); if (c) c.innerHTML = "";
+        const c = document.getElementById("pg-chart"); if (c) c.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p>`;
         const b = document.getElementById("btn-thu-lai-td");
         if (b) b.onclick = () => showMyProgress();
       }
@@ -2325,9 +2359,9 @@
     let _mocChoEm = null;
     async function _showMyProgressThat() {
       switchView("progress");
-      document.getElementById("pg-body").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("pg-body").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("pg-tiles").innerHTML = "";
-      document.getElementById("pg-chart").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("pg-chart").innerHTML = KHUNG_CHO_BIEUDO;
       pgData = await loadMyProgress(student);
       // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
       const act = await getStudentActivity(student.id);
@@ -2683,7 +2717,7 @@
     function openFlashcardPicker() { return taiMan("tai-chon-the", "fc-mode-buttons", _openFlashcardPickerThat, openFlashcardPicker); }
     async function _openFlashcardPickerThat() {
       switchView("fcmodes");
-      document.getElementById("fc-mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("fc-mode-buttons").innerHTML = KHUNG_CHO_DONG;
       // L3 chỉ ĐI NHỜ gói bộ đã có sẵn trong đệm (vào từ màn bộ là có) — tự đi tải là thêm
       // 4 lượt đọc cho màn này (phép thử tốc độ canh). Không có sẵn thì thôi, bấm vào vẫn báo.
       const goi = nhoTamCoSan(`bundle:${student.id}:${curSetId}`);
@@ -2925,7 +2959,7 @@
         .then(() => xoaCanhBao("fc-vitri"))
         .catch(e => bangCanhBao("fc-vitri",
           "Em vẫn xem thẻ được, nhưng máy CHƯA lưu được chỗ em đang xem — mở lại có thể "
-          + "quay về thẻ cũ. Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          + "quay về thẻ cũ. Bấm Thử lại khi mạng ổn hơn.",
           () => luuViTriThe(phien, viTri)));
     }
     // Ghi "em đã xem mặt sau của thẻ này".
@@ -2977,7 +3011,7 @@
       } catch (e) {
         bangCanhBao("fc-daxem",
           "Em vẫn xem thẻ được, nhưng máy CHƯA ghi nhận từ này (chưa cộng 5%). "
-          + "Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          + "Bấm Thử lại khi mạng ổn hơn.",
           () => ghiDaXemThe(wid, phien, viTri));
       } finally { _dangGhiDaXem.delete(khoa); }
     }
@@ -2987,7 +3021,7 @@
       if (fc.session) {
         // Xếp hàng nốt: chen ngang là đóng lượt bằng danh sách dấu CŨ, mất thẻ vừa lật.
         try { await xepHangGhiThe(() => saveFlashcardState(fc.session, fc.index, { ...fc.marks }, true)); }
-        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé: " + e.message, true); }
+        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé.", true); }
       }
       // Lời chúc "hoàn thành" trơn từng làm em tưởng đã học xong ngày (PG báo 09/12/2026).
       toast("Đã xem xong thẻ. Thẻ chưa tính là ngày học — làm Bài tập để lưu kết quả nhé!");
@@ -3089,7 +3123,7 @@
         if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
         bangNhieuHong(res, mode);
         renderQuestion();
-      } catch (e) { toast("Lỗi: " + e.message, true); openSet(curSetId); }
+      } catch (e) { console.warn("bắt đầu bài tập:", e?.message || e); toast(loiDeHieu(e), true); openSet(curSetId); }
     }
     function renderLocked() {
       document.getElementById("session-area").innerHTML = `
@@ -3200,7 +3234,7 @@
         // ⚠️ KHÔNG tăng current_index, KHÔNG renderQuestion, KHÔNG báo xong.
         bangCanhBao("cau-hong-luu",
           "Có câu bị thiếu nội dung. Em chưa qua được câu này vì máy chưa lưu được — "
-          + "bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          + "bấm Thử lại khi mạng ổn hơn.",
           () => boQuaCauHong(item, ss));
         return;
       } finally {
@@ -3426,7 +3460,7 @@
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>
           <p class="ph-go"><b>${esc(dapAn)}</b></p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, 650);
+        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
         return;
       }
       loaKetQua(`${skipped ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
@@ -3486,7 +3520,6 @@
     function hienLuuLai(e, thuLai) {
       loaKetQua("Chưa lưu được câu này");
       const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>
-        <p class="ph-dem">${esc(e?.message || String(e))}</p>
         <p class="ph-dem">Bài của em vẫn còn đây — mạng ổn hơn thì bấm Lưu lại.</p>
         <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Lưu lại</button>`, "luu");
       const nut = box.querySelector("#btn-luu-lai");
@@ -3640,7 +3673,8 @@
           chon(sel.el, false); matched++; sel = null;
           if (matched === item.group.length) finishMatching(item, mistakes);
         } else {
-          mistakes[sel.id] = true; mistakes[el.dataset.id] = true;
+          // Chỉ ô em chọn TRƯỚC (từ em đang cố nối) bị tính sai — đề xuất 15, PG duyệt 10/12/2026.
+          mistakes[sel.id] = true;
           el.classList.add("shake"); sel.el.classList.add("shake");
           const a = sel.el; sel = null;
           setTimeout(() => { el.classList.remove("shake"); a.classList.remove("shake"); chon(a, false); }, 500);
@@ -3667,6 +3701,8 @@
       setTimeout(renderQuestion, 600);
     }
     let answering = false;
+    // Câu ĐÚNG: chờ bấy nhiêu rồi sang câu kế (trắc nghiệm + gõ). Đề xuất 13, PG duyệt 10/12/2026: 0,7 → 0,4 giây.
+    const CHO_SAU_DUNG_MS = 400;
     async function answer(item, j) {
       if (answering) return;
       answering = true;
@@ -3699,7 +3735,7 @@
       if (ok) {
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, 700);
+        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
       } else {
         loaKetQua(`${j === -1 ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
@@ -3730,7 +3766,7 @@
           <h2>Chưa tải được kết quả</h2>
           <p class="muted">Bài làm của em <b>không mất gì</b> — chỉ là lúc này web chưa đọc lại được
             số liệu để hiện ra. Mạng ổn hơn thì bấm thử lại nhé.</p>
-          <p class="bao-loi">${esc(e?.message || String(e))}</p>
+          <p class="bao-loi">${esc(loiDeHieu(e))}</p>
           <div class="nut-hang">
             <button class="btn-sun" id="btn-thu-lai-kq">${icon("refresh")} Thử lại</button>
             <button class="btn-ghost" onclick="showHome()">Về trang chủ</button>
@@ -3833,7 +3869,9 @@
       // Buổi ôn bắt đầu HÔM QUA (23:50) mà xong HÔM NAY (00:05): dấu ngày học phải ghi
       // cho hôm qua, xét bằng danh sách mục của hôm qua (rà soát 25/11, V8).
       const ngayBuoi = curSession.session_date && String(curSession.session_date).slice(0, 10);
-      const bkCuaBuoi = curBuckets;
+      const bkCuaBuoi = curBuckets || _bkLucMoBuoi;
+      // mở buổi (tải lại trang) vào ngày SAU ngày của buổi → danh sách mục là của hôm nay, lùi về ngày buổi
+      const luiNgay = !curBuckets && _bkLucMoBuoi && ngayBuoi ? daysBetweenStr(ngayBuoi, _ngayMoBuoi) : 0;
       curBuckets = null; // buộc tính lại danh sách đến hạn
       // còn từ nào đang sai không, và còn lượt làm lại không
       // C — CHÚC MỪNG XONG HẾT ÔN TẬP HÔM NAY (PG chốt: đừng quá intrusive).
@@ -3865,7 +3903,8 @@
       // Chờ có trần thời gian nên mạng yếu cũng không treo màn hình kết quả.
       if (ngayBuoi && ngayBuoi < todayStr() && bkCuaBuoi)
         await choGhiDau(reviewBucketStatus(student.id, ngayBuoi)
-          .then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi, bk: bkCuaBuoi })));
+          .then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi,
+            bk: luiNgay > 0 ? mucCuaNgayCu(bkCuaBuoi, luiNgay, stCu) : bkCuaBuoi })));
       else await choGhiDau(ghiDauXongFlow(st));
       // "Xong hết ôn tập hôm nay" = xong PHẦN BẮT BUỘC của cả ba mục, không phải
       // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); đòi hết sạch từ

@@ -156,17 +156,13 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         deviceScaleFactor: 2, isMobile: true, hasTouch: true
       });
       await ctx.addInitScript(GIA);
-      // ⚠️ CHẶN MỌI THỨ TẢI TỪ MẠNG NGOÀI.
-      //
-      // Các trang nạp thư viện Supabase từ cdn.jsdelivr.net. `waitUntil: "load"`
-      // chờ CẢ file đó về. Máy CI mạng chậm hoặc bị chặn là chờ đủ 30 giây rồi
-      // ném TimeoutError — cả bộ trình duyệt đỏ trong khi trang chẳng sai gì.
-      // Đã dính thật 26/08/2026.
+      // ⚠️ CHẶN THƯ VIỆN SUPABASE THẬT (js/supabase.js — trước 10/12/2026 nạp từ cdn.jsdelivr.net,
+      // CI mạng chậm là chờ đủ 30 giây rồi TimeoutError; đã dính thật 26/08/2026).
       //
       // Chặn được vì GIA (addInitScript ở trên) đã dựng sẵn window.supabase giả:
       // phép thử này đo BỐ CỤC và lỗi JS của trang, không đo thư viện của người ta.
       // Chặn còn làm phép thử ĐÚNG HƠN: không còn cảnh thư viện thật ghi đè bản giả.
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const page = await ctx.newPage();
       const loi = [];
@@ -711,7 +707,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
 
     // ---- Pop sticker 11/2026 (Phase 6): bảng học sinh trong lớp ----
     // Sáu cột bị ép vào ~330px: tên học sinh rớt thành MỖI TỪ MỘT DÒNG, đầu cột gãy chữ.
-    // Nay bảng rộng tối thiểu và cuộn ngang TRONG khung; trang không được tràn.
+    // Nay (đề xuất A5, 10/12) mỗi em là một THẺ, không cuộn ngang nữa; trang không được tràn.
     const hs = await page.evaluate(() => {
       const o = document.createElement("div");
       o.innerHTML = `
@@ -731,8 +727,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       return { cao: Math.round(ten.height), rong: Math.round(ten.width), tran, cuonDuoc };
     });
     ghi(`pop: quản trị — bảng học sinh trong lớp không tràn ở ${rong}px, tên không bị bẻ từng chữ`,
-        hs.rong >= 120 && hs.cao <= 50 && !hs.tran && hs.cuonDuoc,
-        `tên rộng ${hs.rong}px cao ${hs.cao}px` + (hs.tran ? " · trang tràn ngang" : "") + (hs.cuonDuoc ? "" : " · bảng không cuộn được trong khung"));
+        hs.rong >= 120 && hs.cao <= 50 && !hs.tran && !hs.cuonDuoc,
+        `tên rộng ${hs.rong}px cao ${hs.cao}px` + (hs.tran ? " · trang tràn ngang" : "") + (hs.cuonDuoc ? " · còn cuộn ngang (phải là thẻ)" : ""));
 
     // ---- Bảng "từ quá hạn quá 3 ngày" (panel trượt) ----
     // Dựng thẳng markup TRONG panel rồi ĐO, vì Supabase giả trả rỗng nên không có
@@ -1057,7 +1053,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 },
       isMobile: true, hasTouch: true, colorScheme: cs });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1090,7 +1086,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
     await ctx.addInitScript(GIA);
     await ctx.addInitScript(() => { localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); });
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     for (const trang of ["dang-nhap.html", "admin-login.html"]) {
       const p = await ctx.newPage();
@@ -1140,7 +1136,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const dt = rong < 768;
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1266,21 +1262,12 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           const term = r.querySelector(".term").getBoundingClientRect();
           if (b.left < term.right - 1 || b.top > term.bottom) loi.push("ô bậc không nằm bên phải từ");
           if (b.right > rr.right + 1) loi.push("ô bậc thò khỏi dòng");
-          // hai nút bằng nhau, cùng hàng (luật PG "đúng hàng lối")
-          // Pop sticker đợt 2: LUÔN hai ô bằng nhau (thiếu nút Ưu tiên thì ô trống giữ chỗ),
-          // cách nhau ≥ 16px (hai việc ngược nhau), nút ≥ 40px (sàn cũ 36px — đợt 2 bỏ thanh %
-          // và nhãn trùng nên dòng vẫn ≤ 170px, xem phép thử dưới)
-          const o = [...r.querySelectorAll(".w-nut > *")].map(x => x.getBoundingClientRect());
-          if (o.length !== 2) loi.push(o.length + " ô nút");
-          else {
-            if (Math.abs(o[0].width - o[1].width) > 1 || Math.abs(o[0].top - o[1].top) > 1) loi.push("hai ô nút lệch");
-            if (o[1].left - o[0].right < 15.5) loi.push(`hai nút cách ${Math.round(o[1].left - o[0].right)}px`);
-          }
+          // B4 (10/12): Ưu tiên / Đã thuộc nằm trong menu ⋯; ngoài dòng chỉ còn MỘT nút ⋯ ≥ 44px
           const n = [...r.querySelectorAll(".w-nut > button")].map(x => x.getBoundingClientRect());
-          n.forEach(x => { if (x.height < 40) loi.push("nút thấp " + Math.round(x.height)); });
+          if (n.length !== 1) loi.push(n.length + " nút ngoài menu");
+          n.forEach(x => { if (x.height < 44 || x.width < 44) loi.push("nút ⋯ " + Math.round(x.width) + "×" + Math.round(x.height)); });
           const doc = r.querySelector(".nut-doc").getBoundingClientRect();
           if (doc.width < 40 || doc.height < 40) loi.push(`nút nghe ${Math.round(doc.width)}×${Math.round(doc.height)}`);
-          r.querySelectorAll(".w-nut > button").forEach(x => { if (x.scrollWidth > x.clientWidth + 1) loi.push("chữ nút bị cắt: " + x.textContent.trim()); });
           r.querySelectorAll("*").forEach(el => { const e = el.getBoundingClientRect(); if (e.width && e.right > w + 1) loi.push((el.className.baseVal ?? el.className) + " tràn"); });
         });
         // máy tính: tiêu đề cột phải thẳng cột với ô bên dưới
@@ -1291,7 +1278,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         khung.innerHTML = ""; switchView("home");
         return [...new Set(loi)].slice(0, 4);
       });
-      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật; luôn 2 ô nút bằng nhau cách ≥16px, nút + nút nghe ≥ 40px`, !dt2.length, dt2.join(" · "));
+      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật; một nút ⋯ ≥ 44px, nút nghe ≥ 40px`, !dt2.length, dt2.join(" · "));
       // ---- Dòng từ GỌN trên điện thoại: một dòng mẫu đủ thông tin ≤ 170px ----
       // Bộ 29 từ mà mỗi từ ~250px là cuộn 7 màn hình. Dòng mẫu có ĐỦ: từ + loa +
       // phiên âm, ô bậc, nhãn lịch ôn + nhãn trạng thái, nghĩa, câu ví dụ, thanh %
@@ -1323,6 +1310,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         });
         ghi(`pop: dòng từ @${rong}px — một từ đầy đủ ≤ 170px, nhãn một hàng bên trái`, cao.h <= 170 && !cao.loi.length,
             `cao ${cao.h}px (${cao.phan}) ` + cao.loi.join(" · "));
+        // ĐỀ XUẤT B4: hai nút đã gom vào ⋯ nên dòng mẫu phải thấp hơn nhiều (trước ~190px)
+        if (rong === 390) ghi("ĐỀ XUẤT B4: dòng từ @390px — cao ≤ 120px (trước ≥ 170px)", cao.h <= 120, `cao ${cao.h}px (${cao.phan})`);
       }
       // ---- Task 3.3: lưới dạng bài — MỘT cột < 768px, HAI cột từ 768px; thẻ khoá không bóng ----
       const mg = await p.evaluate(() => {
@@ -1594,7 +1583,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctxK = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctxK.addInitScript(GIA);
-    await ctxK.route("**://cdn.jsdelivr.net/**", r =>
+    await ctxK.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const pK = await ctxK.newPage();
     await pK.goto(goc + "admin.html", { waitUntil: "load" });
@@ -1682,7 +1671,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const ctxN = await browser.newContext({ viewport: { width: rong, height: 700 } });
       await ctxN.addInitScript(GIA);
       await ctxN.addInitScript(() => { try { localStorage.setItem("vocab_admin", "1"); } catch {} });
-      await ctxN.route("**://cdn.jsdelivr.net/**", r =>
+      await ctxN.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const pN = await ctxN.newPage();
       await pN.goto(goc + "admin.html", { waitUntil: "load" });
@@ -1719,7 +1708,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1833,7 +1822,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     // nhấn nút: đo ở khung máy tính — chuột thật mới bật :active (cảm ứng giả lập của điện thoại thì không)
     const ctxD = await browser.newContext({ viewport: { width: 1000, height: 700 } });
     await ctxD.addInitScript(GIA);
-    await ctxD.route("**://cdn.jsdelivr.net/**", r =>
+    await ctxD.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const pD = await ctxD.newPage();
     await pD.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1881,7 +1870,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1924,7 +1913,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1982,7 +1971,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const rong of [390, 1366]) {
       const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
       await ctx.addInitScript(GIA);
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2033,7 +2022,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const rong of [390, 1366]) {
       const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
       await ctx.addInitScript(GIA);
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       for (const [trang, js] of MAN) {
@@ -2100,7 +2089,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const rong of [390, 1366]) {
       const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
       await ctx.addInitScript(GIA);
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "admin.html", { waitUntil: "load" });
@@ -2158,7 +2147,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(500);
@@ -2191,7 +2180,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
     await ctx.addInitScript(() => { localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); });
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + trang, { waitUntil: "load" });
@@ -2225,7 +2214,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2348,7 +2337,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2460,7 +2449,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2511,14 +2500,17 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: theme });
       await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
       await ctx.addInitScript(`localStorage.setItem("vocab_theme", "${theme}")`);
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "admin.html", { waitUntil: "load" });
       await p.waitForTimeout(500);
       if (theme === "light") {
-        // ô Level của từng em trong bảng Lớp & HS: trước đây bị bóp còn 41px, "5.5" mất chữ
+        // ô Level của từng em: trước đây bị bóp còn 41px, "5.5" mất chữ. Từ A5 ô Level ở điện thoại nằm trong menu •••.
         await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
-        const lv = await p.evaluate(`[...document.querySelectorAll("#cls-cards td select")].map(${DO_SELECT})`);
+        await p.evaluate(() => document.querySelector("#cls-cards tr[data-stu] button[aria-label='Việc khác']")?.click());
+        await p.waitForTimeout(100);
+        const lv = await p.evaluate(`[...document.querySelectorAll("#hs-menu select")].map(${DO_SELECT})`);
+        await p.evaluate(() => closeMenuHS());
         const hong = lv.filter(x => x.chu > x.ruot + 1);
         ghi("rà soát 2 B2: ô Level trong bảng học sinh @360px đọc được đủ chữ", lv.length > 0 && !hong.length,
             !lv.length ? "không thấy ô Level nào (kho giả không vẽ bảng?)" : hong.map(x => `chữ ${x.chu}px > ruột ${x.ruot}px`).join(" · "));
@@ -2559,13 +2551,63 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           cr == null ? "không thấy chip lớp" : "tương phản " + cr);
       await p.close(); await ctx.close();
     }
+
+    // ĐỀ XUẤT A5: Lớp & HS @390px là THẺ từng em (không cuộn ngang); mật khẩu + level vào menu •••; @1366px vẫn là bảng.
+    for (const [rong, cao] of [[390, 844], [1366, 860]]) {
+      const ctx = await browser.newContext({ viewport: { width: rong, height: cao } });
+      await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "admin.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => {
+        const hien = e => !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+        const tr = [...document.querySelectorAll("#cls-cards tr[data-stu]")].filter(hien);
+        const khung = tr[0]?.closest(".tablewrap");
+        return { n: tr.length, bang: tr[0] ? getComputedStyle(tr[0].closest("table")).display : "",
+          thead: hien(tr[0]?.closest("table").querySelector("thead")),
+          tranTrang: document.documentElement.scrollWidth > innerWidth + 1,
+          cuonKhung: !!khung && khung.scrollWidth > khung.clientWidth + 1,
+          the: tr.map(t => { const nut = [...t.querySelectorAll("button")].find(b => /Tiến độ/.test(b.textContent));
+            const ba = [...t.querySelectorAll("button")].find(b => /•••/.test(b.textContent));
+            return { ten: hien(t.querySelector("td b")), nhan: /im ắng|học hôm qua|học hôm nay|chưa học|nghỉ ngày rảnh/.test(t.textContent),
+              nut: nut && hien(nut) ? Math.round(nut.getBoundingClientRect().height) : 0,
+              ba: ba && hien(ba) ? Math.round(ba.getBoundingClientRect().height) : 0,
+              pw: hien(t.children[1]), lv: hien(t.querySelector("select")) }; }) };
+      });
+      const loi = [];
+      if (!r.n) loi.push("không thấy dòng học sinh nào");
+      if (rong === 390) {
+        if (r.tranTrang) loi.push("trang tràn ngang");
+        if (r.cuonKhung) loi.push("bảng còn thanh cuộn ngang");
+        if (r.thead) loi.push("vẫn hiện đầu bảng (chưa thành thẻ)");
+        r.the.forEach((t, i) => {
+          if (!t.ten || !t.nhan) loi.push(`thẻ ${i + 1} thiếu tên/nhãn hoạt động`);
+          if (t.nut < 44) loi.push(`thẻ ${i + 1}: nút Tiến độ cao ${t.nut}px (< 44)`);
+          if (t.ba < 44) loi.push(`thẻ ${i + 1}: nút ••• cao ${t.ba}px (< 44)`);
+          if (t.pw || t.lv) loi.push(`thẻ ${i + 1}: mật khẩu/level vẫn nằm ngoài menu •••`);
+        });
+        await p.evaluate(() => document.querySelector("#cls-cards tr[data-stu] button[aria-label='Việc khác']").click());
+        await p.waitForTimeout(100);
+        const m = await p.evaluate(() => { const m = document.getElementById("hs-menu"), hien = e => !!e && e.getBoundingClientRect().width > 0;
+          return m ? { lv: hien(m.querySelector("select")), pw: /Mật khẩu/.test(m.textContent) } : null; });
+        if (!m) loi.push("bấm ••• không mở menu");
+        else { if (!m.lv) loi.push("menu ••• thiếu ô Level"); if (!m.pw) loi.push("menu ••• thiếu Mật khẩu"); }
+      } else {
+        if (r.bang !== "table" || !r.thead) loi.push(`máy tính không còn là bảng (display ${r.bang})`);
+        if (!r.the.every(t => t.pw && t.lv)) loi.push("máy tính mất cột mật khẩu/level");
+      }
+      ghi(`ĐỀ XUẤT A5: Lớp & HS @${rong}px — ${rong < 600 ? "thẻ từng em, không cuộn ngang, mật khẩu/level trong •••" : "vẫn là bảng"}`, !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close();
+    }
   }
   // Chú thích (data-tip) ĐANG ẨN không được làm trang cuộn ngang ở máy có chuột: nút sát mép phải
   // có chú thích dài → Tiến độ của em @1366px từng tràn 18px. Lúc rê chuột vẫn phải hiện đủ rộng.
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
@@ -2588,7 +2630,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
@@ -2634,7 +2676,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const mo = async (opts, init) => {
       const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, opts || {}));
       await ctx.addInitScript(GIA); await ctx.addInitScript(SU_KIEN); if (init) await ctx.addInitScript(init);
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" }); await p.waitForTimeout(400);
       await p.evaluate(() => closeModal());
@@ -2745,7 +2787,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await ctx.addInitScript(GIA);
       // GIA có sẵn phiên em → trang đăng nhập tự chuyển đi; bỏ phiên để đo đúng trang đăng nhập
       if (trang === "dang-nhap.html") await ctx.addInitScript(() => localStorage.removeItem("vocab_student"));
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage(), loiJs = [];
       p.on("pageerror", e => loiJs.push(e.message));
       await p.goto(goc + trang, { waitUntil: "load" }); await p.waitForTimeout(400);
@@ -2830,6 +2872,30 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       });
       ghi("GIAO DIỆN U1: mạng lỗi @360px — dòng báo cạnh lời chào gọn, trang không tràn ngang", kq.ngang <= 0 && !kq.tran && kq.chu, JSON.stringify(kq));
       await ctx.close(); }
+    // ĐỀ XUẤT B2: khối báo lỗi ở Ôn tập có nút Thử lại ≥ 44px và câu tiếng Việt
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(async () => {
+        const q = new Proxy({}, { get: (_, k) => k === "then"
+          ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+        sb.from = () => q; sb.rpc = () => q; curBuckets = null;
+        const hCao = id => [...document.querySelectorAll("#" + id + " button")].map(b => Math.round(b.getBoundingClientRect().height));
+        await showReviewHub(); await new Promise(r => setTimeout(r, 300)); const cao = hCao("rh-khoi");
+        return { cao, ky: /TypeError|Failed to fetch/.test(document.body.innerText) };
+      });
+      ghi("ĐỀ XUẤT B2: khối báo lỗi Ôn tập @360px — nút Thử lại ≥ 44px, không chữ kỹ thuật", kq.cao.length >= 1 && kq.cao.every(h => h >= 44) && !kq.ky, JSON.stringify(kq));
+      await ctx.close(); }
+    // ĐỀ XUẤT B3: tên bộ dài kẹp tối đa 3 dòng; tên ≤ 90 ký tự hiện đủ
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(() => {
+        const ten90 = "Từ vựng chủ đề môi trường và biến đổi khí hậu cho lớp IELTS — tuần 1 bộ A".padEnd(88, "x"), ten120 = "CP.FT130 - AUG W1 — " + "Từ vựng chủ đề môi trường và biến đổi khí hậu ".repeat(3);
+        const d = document.createElement("div"); d.id = "b3-mau";
+        d.innerHTML = [ten90, ten120].map(t => `<div class="card set-card"><h3 class="sc-title" title="${t}">${t}</h3></div>`).join("");
+        document.querySelector("main, .container").appendChild(d);
+        const [a, b] = [...d.querySelectorAll(".sc-title")], dong = e => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight));
+        return { dong90: dong(a), cat90: a.scrollHeight > a.clientHeight + 1, dong120: dong(b), cat120: b.scrollHeight > b.clientHeight + 1 };
+      });
+      ghi("ĐỀ XUẤT B3: tên bộ @360px — 88 ký tự hiện đủ, 120 ký tự kẹp đúng 3 dòng", !kq.cat90 && kq.dong90 <= 3 && kq.dong120 === 3 && kq.cat120, JSON.stringify(kq));
+      await ctx.close(); }
   }
 
   // ============================================================
@@ -2885,7 +2951,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
@@ -2907,6 +2973,80 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     if (r.tran) loi.push("dòng học sinh tràn ngang");
     ghi("GIAO DIỆN U2: Tiến độ lớp @390px — tên dài xuống dòng, cờ 'cần nhắc' còn hiện, không tràn", !loi.length, loi.join(" · "));
     await p.close(); await ctx.close();
+  }
+  // ĐỀ XUẤT A · rà soát #3 + #7: dòng em Tiến độ ở máy tính bảng (768/844px) không bóp mất tên;
+  // tên trong "Em cần nhắc hôm nay" là vùng chạm ≥ 44px trên điện thoại.
+  for (const [rong, cao] of [[768, 1024], [844, 390], [390, 844]]) {
+    const ctx = await browser.newContext({ viewport: { width: rong, height: cao } });
+    await ctx.addInitScript(GIA);
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    const p = await ctx.newPage();
+    await p.goto(goc + "admin.html", { waitUntil: "load" });
+    await p.waitForTimeout(400);
+    const r = await p.evaluate(() => {
+      showTab("progress", { noLoad: true, noHash: true }); pgShow("class");
+      pgStudents = [{ id: "u1", display_name: "Nguyễn Hoàng Bảo 10", username: "hs10", class_id: "cU", is_active: true, level: "5.5" }];
+      pgClasses = [{ id: "cU", name: "Lớp U" }];
+      pgStat = { _loaded: true, _coThuoc: true, u1: { last: null, learned: 20, daVao: 20, mastered: 4, t7: 0, c7: 0, due: 14, od: 11, odMax: 9, pending: 0, retired: 0, t14: 0, pctSum: 0, pctN: 0 } };
+      pgClassId = "cU"; renderClassStudents();
+      const ten = document.querySelector("#pgc-students .stu-row .stu-id b").getBoundingClientRect().width;
+      showTab("overview", { noLoad: true, noHash: true });
+      ovCache = { ...(ovCache || {}), nhac: [{ id: "u1", ten: "Nguyễn Hoàng Bảo 10", lop: "Lớp U", lyDo: "im ắng 5 ngày" }] }; veNhac();
+      const a = document.querySelector("#ov-nhac a")?.getBoundingClientRect();
+      return { ten: Math.round(ten), a: a ? Math.round(a.height) : 0 };
+    });
+    const loi = [];
+    if (r.ten < 120) loi.push(`tên dòng em Tiến độ chỉ rộng ${r.ten}px`);
+    if (rong === 390 && r.a < 44) loi.push(`tên trong 'Em cần nhắc' cao ${r.a}px (< 44)`);
+    ghi(`ĐỀ XUẤT A · rà soát: @${rong}px — tên dòng em Tiến độ đủ rộng${rong === 390 ? ", tên 'cần nhắc' chạm ≥ 44px" : ""}`, !loi.length, loi.join(" · "));
+    await p.close(); await ctx.close();
+  }
+
+  // ============================================================
+  // ĐỀ XUẤT D1 (10/12/2026) — trang đăng nhập chỉ nạp css/dang-nhap.css
+  // ============================================================
+  // Mở mỗi màn hai lần: một lần với dang-nhap.css, một lần thay nó bằng cả style.css. Kiểu đã tính
+  // (getComputedStyle, cả ::before/::after/::placeholder) của MỌI phần tử phải y hệt — CSS tách ra
+  // thiếu một luật là lệch. m390 + d1366, sáng + tối. KHÔNG so ảnh: hai lần chụp cùng một CSS đã
+  // khác nhau vài điểm ảnh (khử răng cưa), so ảnh là phép thử chập chờn.
+  {
+    const STYLE = fs.readFileSync(path.join(APP, "css", "style.css"), "utf8");
+    const MAN = [["dang-nhap", "dang-nhap.html", null],
+      ["dang-nhap-loi", "dang-nhap.html", "document.getElementById('username').value = 'trang01'; document.getElementById('form-login').requestSubmit()"],
+      ["dang-ky", "dang-nhap.html", "showBox('reg')"], ["dang-nhap-gv", "admin-login.html", null]];
+    const mo = async (w, h, dt, theme, trang, js, thayStyle) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: dt, hasTouch: dt, colorScheme: theme });
+      // GIA đặt sẵn "đã đăng nhập" → trang đăng nhập tự chuyển đi; bỏ hai khoá đó
+      await ctx.addInitScript(GIA + `localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); localStorage.setItem("vocab_theme", "${theme}");`);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+      if (thayStyle) await ctx.route("**/css/dang-nhap.css", r => r.fulfill({ status: 200, contentType: "text/css", body: STYLE }));
+      const p = await ctx.newPage(), css = [];
+      p.on("request", rq => { if (rq.resourceType() === "stylesheet" && !/fonts/.test(rq.url())) css.push(rq.url().split("/").pop()); });
+      await p.goto(goc + trang, { waitUntil: "load" });
+      if (js) await p.evaluate(js).catch(() => {});
+      await p.waitForTimeout(500);
+      const kieu = await p.evaluate(() => [document.documentElement, ...document.querySelectorAll("*")].map(e => {
+        const ra = [];
+        for (const gia of [null, "::before", "::after", "::placeholder"]) {
+          const cs = getComputedStyle(e, gia);
+          for (const k of cs) ra.push((gia || "") + k + ":" + cs.getPropertyValue(k));
+        }
+        return e.tagName + (e.id ? "#" + e.id : "") + " " + ra.sort().join(";");   // biến --x liệt kê không theo thứ tự
+      }));
+      await ctx.close();
+      return { kieu, css };
+    };
+    const lech = [];
+    for (const [may, w, h, dt] of [["m390", 390, 844, true], ["d1366", 1366, 768, false]])
+      for (const theme of ["light", "dark"]) for (const [ten, trang, js] of MAN) {
+        const moi = await mo(w, h, dt, theme, trang, js, false), cu = await mo(w, h, dt, theme, trang, js, true);
+        if (moi.css.includes("style.css") || !moi.css.includes("dang-nhap.css")) lech.push(`${ten} nạp ${moi.css.join("+") || "không css"}`);
+        else { const i = moi.kieu.findIndex((k, j) => k !== cu.kieu[j]);
+          if (i >= 0 || moi.kieu.length !== cu.kieu.length) lech.push(`${ten} ${may} ${theme}: ${(moi.kieu[i] || "").split(" ")[0]} khác khi dùng style.css`); }
+      }
+    ghi("ĐỀ XUẤT D1: trang đăng nhập chỉ nạp dang-nhap.css, kiểu mọi phần tử y hệt khi dùng style.css (m390+d1366, sáng+tối)",
+        !lech.length, [...new Set(lech)].slice(0, 6).join(" · "));
   }
 
   await browser.close();
