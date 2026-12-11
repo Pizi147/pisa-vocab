@@ -2556,7 +2556,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const [rong, cao] of [[390, 844], [1366, 860]]) {
       const ctx = await browser.newContext({ viewport: { width: rong, height: cao } });
       await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "admin.html", { waitUntil: "load" });
       await p.waitForTimeout(500);
@@ -2979,7 +2979,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   for (const [rong, cao] of [[768, 1024], [844, 390], [390, 844]]) {
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
