@@ -271,6 +271,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/chuoi.js"></script>
   <script src="js/engine3.js"></script>
   <script>
     const student = requireStudent();
@@ -1423,7 +1424,7 @@
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
       veMucTieu({ need, doneW, soMuc: soMucConViec,
-                  chuoi: loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr())) });
+                  chuoi: loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng

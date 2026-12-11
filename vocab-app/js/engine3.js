@@ -5510,7 +5510,13 @@ function xongFlowBatBuoc(bk, status) {
 // ============================================================
 // Một câu ngắn cho khối Hôm nay. daCo = hôm nay đã nằm trong chuỗi (getStudentActivity
 // .ngayChuoi có hôm nay). Luật lấy từ xongFlowBatBuoc / trangThaiMucOn, không tự suy.
-function loiGiuChuoi(bk, status, daCo) {
+// dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
+function loiGiuChuoi(bk, status, daCo, dongBang = []) {
+  const bang = (dongBang || []).filter(d => d >= addDaysStr(-7)).pop();
+  const cau = _loiGiuChuoi(bk, status, daCo);
+  return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi tuần 1 ngày).` : cau;
+}
+function _loiGiuChuoi(bk, status, daCo) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
@@ -5671,19 +5677,10 @@ async function _getStudentActivityThat(studentId, nDays) {
   days.clear();
   ngayHocThucSu.forEach(d => days.add(d));
 
-  let streak = 0;
-  const cur = new Date();
-  if (!days.has(today)) cur.setDate(cur.getDate() - 1);
-  while (days.has(localDateStr(cur))) { streak++; cur.setDate(cur.getDate() - 1); }
-  // chuỗi dài nhất từng đạt trong khoảng đang xét
-  let best = 0, run = 0;
-  const all = [...days].sort();
-  all.forEach((d, i) => {
-    const prev = i ? new Date(all[i - 1] + "T00:00") : null;
-    const cd = new Date(d + "T00:00");
-    run = (prev && Math.round((cd - prev) / 864e5) === 1) ? run + 1 : 1;
-    if (run > best) best = run;
-  });
+  // demChuoi (js/chuoi.js) — hàm đếm DUY NHẤT, có ngày đóng băng (đề xuất 17). Ngày rảnh đã nằm trong `days`.
+  const dem = demChuoi(days, today);
+  const streak = dem.chuoi;
+  const best = Math.max(0, ...Object.values(dem.theoNgay));   // chuỗi dài nhất từng đạt
   // ⚠️ null CHỨ KHÔNG PHẢI 0. 0 nghĩa là "em đứt chuỗi rồi"; null nghĩa là
   // "web chưa biết" — hai chuyện hoàn toàn khác nhau với một em đang giữ chuỗi.
   return { streak: duDuLieu ? streak : null,
@@ -5694,7 +5691,9 @@ async function _getStudentActivityThat(studentId, nDays) {
            // Đúng tập ngày vừa dùng đếm chuỗi (đã qua lọc ngayHocThucSu). Dải 7 ngày
            // từng tô theo nó đã bỏ ở Giấy & Mực bước 2; giữ lại vì phép thử dùng nó
            // canh luật "ngày chỉ làm câu, chưa xong flow, không vào chuỗi".
-           ngayChuoi: [...days] };
+           ngayChuoi: [...days],
+           // ngày đóng băng của chuỗi hiện tại — câu 🧊 ở khối Hôm nay (loiGiuChuoi)
+           ngayDongBang: duDuLieu ? dem.ngayDongBang : [] };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
@@ -6549,9 +6548,8 @@ function chartKpis(series, opts = {}) {
   const avg = activeDays ? Math.round(total / activeDays) : 0;
   const datChuoi = i => !!(series.flow?.[i] || series.ranh?.[i]);
   // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
-  let streak = 0;
-  if (bietChuoi)
-    for (let i = n - 1; i >= 0; i--) { if (datChuoi(i)) streak++; else if (i === n - 1) continue; else break; }
+  // demChuoi — cùng luật với trang em (ngày đóng băng), trên đúng khung ngày đang vẽ.
+  const streak = bietChuoi && n ? demChuoi(series.days.filter((_, i) => datChuoi(i)), series.days[n - 1]).chuoi : 0;
   // opts.chuoi (từ getStudentActivity) thắng số đếm trong khung — xem drawActivity.
   const chuoiHien = opts.chuoi !== undefined ? opts.chuoi : streak;
   const accCls = acc >= 80 ? " good" : acc >= 60 ? " ok" : total ? " bad" : "";

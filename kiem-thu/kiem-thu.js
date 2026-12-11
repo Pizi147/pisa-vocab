@@ -20519,6 +20519,55 @@ HARD.unref && HARD.unref();
     }); });
   });
 
+  // C3 — NGÀY ĐÓNG BĂNG CHUỖI (đề xuất 17). demChuoi là hàm DUY NHẤT đếm chuỗi.
+  check("ĐỀ XUẤT C3: demChuoi — đóng băng 1 ngày thiếu, thiếu 2 ngày liền thì đứt, mỗi 7 ngày 1 lần", () => {
+    const o = JSON.parse(F.win.eval(`(function(){
+      const t = (co, hom, ranh) => demChuoi(new Set(co.map(d => "2026-03-" + d)), "2026-03-" + hom,
+                                           new Set((ranh || []).map(d => "2026-03-" + d)));
+      return JSON.stringify({
+        mot: t(["06","07","09","10"], "10"),
+        haiLien: t(["07","10"], "10"),
+        cach3: t(["01","02","04","05","07","08","09","10"], "10"),
+        cach8: t(["01","03","04","05","06","07","08","09","11","12"], "12"),
+        chuaHomNay: t(["07","08","09"], "10"),
+        homQuaThieu: t(["07","08"], "10"),
+        ranh: t(["08","10"], "10", ["09"]) });
+    })()`));
+    const sai = [];
+    const ky = (ten, chuoi, bang) => { const r = o[ten];
+      if (r.chuoi !== chuoi) sai.push(`${ten}: chuỗi ${r.chuoi}, đúng ${chuoi}`);
+      if (bang && JSON.stringify(r.ngayDongBang) !== JSON.stringify(bang)) sai.push(`${ten}: đóng băng ${JSON.stringify(r.ngayDongBang)}`); };
+    ky("mot", 4, ["2026-03-08"]);             // có, có, THIẾU, có, có
+    ky("haiLien", 1, []);                     // có, THIẾU, THIẾU, có
+    ky("cach3", 4);                           // lần thiếu sau (cách 3 ngày) làm đứt
+    ky("cach8", 10, ["2026-03-02", "2026-03-10"]);   // cách 8 ngày: cả hai được giữ
+    ky("chuaHomNay", 3); ky("homQuaThieu", 0); ky("ranh", 3);
+    return sai.length ? sai.join(" · ") : true;
+  });
+  await check("ĐỀ XUẤT C3: trang chủ · biểu đồ · bản in · game cho CÙNG một số khi có ngày đóng băng; câu 🧊 hiện ra", async () => {
+    const nS = DB.study_sessions.length, ngay = [-6, -5, -3, -2, -1, 0].map(ds);
+    ngay.forEach((d, i) => DB.study_sessions.push({ id: "c3f" + i, student_id: "sC3", kind: "flow",
+      status: "in_progress", session_date: d, created_at: new Date().toISOString() }));
+    try {
+      const hoi = P => P.win.eval(`(async function(){ bustQueryCache();
+        const act = await getStudentActivity("sC3"); const ser = await activitySeries("sC3", 14);
+        return JSON.stringify({ chuoi: act.streak, bang: act.ngayDongBang, ngayChuoi: act.ngayChuoi,
+          bd: chartKpis(ser, { tuDangHoc: 30 }),
+          loi: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, act.ngayDongBang) }); })()`).then(JSON.parse);
+      const em = await hoi(F), thay = await hoi(FA);
+      const GR = require(path.join(APP, "js", "game-rules.js"));
+      const luat = JSON.parse(JSON.stringify(GR.LUAT));
+      luat.chuoi.toiDaNgay = 99; luat.chuoi.xpMoiNgay = 1; luat.thuongXongOnHomNay = 0;
+      const xp = GR.lichSuXP({ luot: [], ngayXongOn: ngay, ngayChuoi: em.ngayChuoi }, luat);
+      const game = xp.length ? xp[xp.length - 1].xpChuoi : null;
+      const so = { "trang chủ": em.chuoi, "biểu đồ": +layChiSo(em.bd, "Đạt chuỗi"), "bản in (trang thầy)": thay.chuoi, game };
+      if (Object.values(so).some(v => v !== 6)) return "khác nhau hoặc khác 6: " + JSON.stringify(so);
+      const dd = ds(-4).slice(8, 10) + "/" + ds(-4).slice(5, 7);
+      if (!em.loi.includes("🧊 Hôm " + dd + " được giữ chuỗi (mỗi tuần 1 ngày)")) return "thiếu câu 🧊: " + em.loi;
+      return true;
+    } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); await FA.win.eval(`bustQueryCache()`); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
