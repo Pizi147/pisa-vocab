@@ -44,6 +44,7 @@ Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo 
 - D XONG 06:39 (dd520cd): D1 supabase.js tự chứa + css/dang-nhap.css (chữ hiện 1,15→0,70s; KHI GỘP B sửa style.css PHẢI chạy `node kiem-thu/tach-css-dang-nhap.js`) · D2 V25 tom_tat_tong_quan (Tổng quan lần 1 5,99→3,25s, lần 2 3,32→0,53s). PG chạy V25 (sau V24). Chuông vẫn đọc srs_tat_ca.
 - C 06:49: 3 điểm nhỏ XONG (757cd17, test 1034·163·262·8). Chip ghi "🔥 N ngày 🧊" + câu đủ khi trỏ chuột; khối Hôm nay ghi đủ câu. Điều phối đã rà diff, nhận.
 - A 06:47: A3–A5 đã push (6f163af, test 1029·163·264·8), đang rà cuối, chờ báo cáo.
+- 11:22 UTC: ĐÃ GỘP A (bafbd4d) + C (757cd17) vào nhánh điều phối = 2a6b593, npm test 1042·163·267·8, 0 lỗi (chưa xem ảnh). B hết hạn mức lần 2 (chưa push), đã nhắn push ngay + làm tiếp + merge 2a6b593 vào B. Còn: gộp B (+ chạy tach-css-dang-nhap.js) → D → ảnh → CACHE v189 → PR.
 - Gộp A→C→B→D, npm test + ảnh, CACHE v189, 1 PR. PG sẽ phải chạy V25.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
