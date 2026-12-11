@@ -1068,6 +1068,8 @@
       catch (e) {
         console.warn(khoa + ":", e?.message || e);
         const el = elId && document.getElementById(elId);
+        const sub = elId === "rh-khoi" && document.getElementById("rh-sub");
+        if (sub) sub.textContent = "";   // khung xám của dòng phụ không được ở lại mãi
         if (el) {
           el.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p><button class="btn-ghost nut-thu-lai" type="button">${icon("refresh")} Thử lại</button>`;
           el.querySelector(".nut-thu-lai").onclick = () => { xoaCanhBao(khoa); thuLai(); };
@@ -1743,7 +1745,7 @@
           <div class="card" style="text-align:center;padding:28px">
             <h3>${icon("alert")} Chưa tải được bộ từ này</h3>
             <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
-              hiện thiếu vài từ còn dễ nhầm hơn. Mạng ổn hơn thì em bấm thử lại nhé.</p>
+              hiện thiếu vài từ còn dễ nhầm hơn.</p>
             <p class="muted">${esc(loiDeHieu(e))}</p>
             <button class="btn-green" id="btn-thu-lai-bo">↻ Thử lại</button>
           </div>`;
@@ -2341,7 +2343,7 @@
             <button class="btn-green" id="btn-thu-lai-td">↻ Thử lại</button>
           </div>`;
         const t = document.getElementById("pg-tiles"); if (t) t.innerHTML = "";
-        const c = document.getElementById("pg-chart"); if (c) c.innerHTML = "";
+        const c = document.getElementById("pg-chart"); if (c) c.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p>`;
         const b = document.getElementById("btn-thu-lai-td");
         if (b) b.onclick = () => showMyProgress();
       }

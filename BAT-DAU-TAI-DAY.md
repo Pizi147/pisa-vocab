@@ -3188,6 +3188,15 @@ Bàn giao: `docs/superpowers/specs/ban-giao-nang-cap-g2.md`. Phép thử: khối
 - **Phần F2 để lại:** Lớp & HS "im ắng" trừ ngày rảnh; "quá hạn/em", báo cáo tuần, nhãn "bỏ quên" thẻ bộ hai trang
   trừ phần chờ tới lượt — một mốc chung `mocChoToiLuot`.
 
+### 6a-de-xuat-b. ĐỀ XUẤT B — PHÍA EM, GIAO DIỆN (10/12/2026, PG duyệt đề xuất 6–10)
+
+Bàn giao: `docs/superpowers/specs/ban-giao-de-xuat-b.md`. Phép thử: khối `ĐỀ XUẤT B` trong `kiem-thu.js` và `kiem-thu-mobile.js`.
+- **Bộ 0 từ:** không hiện Flashcard/Bài tập, chỉ "Bộ này chưa có từ — thầy cô sẽ thêm sau."
+- **Mất mạng:** em chỉ đọc câu tiếng Việt ("Mất kết nối mạng — em bấm Thử lại nhé." / "Có lỗi khi tải — …"), không còn "TypeError". Hàm `loiDeHieu`.
+- **Tên bộ dài:** thẻ bộ hiện tối đa 3 dòng, di chuột/đọc màn hình thấy đủ tên.
+- **Chi tiết bộ gọn:** "Ưu tiên" / "Đã thuộc" nằm trong menu ⋯ (dòng từ ở 390px còn ~112px, trước ~160px).
+- **Khung chờ xám** thay "Đang tải..." (tĩnh, không nhấp nháy).
+
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 
 Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).
