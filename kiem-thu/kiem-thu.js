@@ -12424,14 +12424,14 @@ HARD.unref && HARD.unref();
     });
   }
 
-  check("nút Ưu tiên và Đã thuộc phải nằm HAI ĐẦU, không dồn một chỗ", () => {
+  check("nút Ưu tiên và Đã thuộc nằm trong menu ⋯ của dòng từ, mục cao ≥ 44px", () => {
     // Hai việc ngược hẳn nhau. Bấm nhầm "Đã thuộc" thì phải chờ thầy/cô duyệt mới
-    // lấy lại được, nên tuyệt đối không để chúng cạnh nhau.
+    // lấy lại được. Từ đề xuất B4 (10/12) chúng nằm trong menu ⋯ nên không còn ở sát
+    // nhau như một hàng nút; mỗi mục cao 44px, cách nhau.
     const css = S.css;
-    if (!/\.w-nut\s*\{[^}]*display:\s*grid/.test(css)) return "thiếu CSS hàng nút";
-    if (!/\.w-nut\s*\{[^}]*grid-auto-columns:\s*1fr/.test(css))
-      return "hai nút không chia đều một hàng";
-    if (/\.w-nut\s*\{[^}]*flex-wrap/.test(css)) return "vẫn cho hàng nút xuống dòng";
+    if (!/\.w-menu\s*\{[^}]*position:\s*absolute/.test(css)) return "thiếu CSS menu ⋯";
+    if (!/\.w-menu > button\s*\{[^}]*min-height:\s*44px/.test(css)) return "mục menu thấp hơn 44px";
+    if (!/\.nut-them\s*\{[^}]*height:\s*44px/.test(css)) return "nút ⋯ thấp hơn 44px";
     const src = S.src;
     if (!/function hangNutTu\(/.test(src)) return "không có hàm dựng hàng nút dùng chung";
     const mh = src.match(/function hangNutTu\([\s\S]*?\n    \}/);
@@ -17727,7 +17727,7 @@ HARD.unref && HARD.unref();
     return xau.length ? `${xau.length}/${rows.length} dòng sai ô bậc` : true;
   });
   // --- Pop sticker đợt 2 (Phase C): dòng từ một tín hiệu trạng thái, luôn đủ hai ô nút ---
-  check("pop đợt 2: dòng từ — không nhãn bậc bằng chữ, không thanh %, không trùng chữ 'Đã thuộc', luôn 2 ô nút", () => {
+  check("pop đợt 2: dòng từ — không nhãn bậc bằng chữ, không thanh %, không trùng chữ 'Đã thuộc', một nút ⋯", () => {
     const d = S.win.document, rows = [...d.querySelectorAll("#set-words .word-row")], loi = [];
     if (!rows.length) return "không có dòng từ";
     rows.forEach(r => {
@@ -17735,8 +17735,8 @@ HARD.unref && HARD.unref();
       const nhan = [...r.querySelectorAll(".w-state .badge")].map(b => b.textContent.trim());
       if (nhan.length > 1) loi.push("nhiều hơn một nhãn: " + nhan.join(" | "));
       const nut = [...r.querySelectorAll(".w-nut > *")];
-      if (nut.length !== 2) loi.push(nut.length + " ô nút");
-      const chuNut = nut.map(x => x.textContent.trim().toLowerCase()).filter(Boolean);
+      if (nut.length !== 2 || !nut[0].classList.contains("nut-them")) loi.push("thiếu nút ⋯ + menu: " + nut.length);
+      const chuNut = nut.map(x => x.textContent.trim().toLowerCase()).filter(c => c && c !== "⋯");
       if (nhan.some(n => chuNut.some(c => c && n.toLowerCase().includes(c)))) loi.push("nhãn trùng chữ với nút: " + nhan.join(" | "));
     });
     return loi.length ? [...new Set(loi)].slice(0, 3).join(" · ") : true;
@@ -20378,6 +20378,128 @@ HARD.unref && HARD.unref();
   });
 
   // ============================================================
+  // ĐỀ XUẤT B (10/12/2026) — phía em: bộ 0 từ, câu lỗi tiếng Việt, khung chờ, tên bộ, chi tiết bộ gọn
+  // ============================================================
+  await check("ĐỀ XUẤT B1: bộ 0 từ — không mời Flashcard/Bài tập, chỉ một dòng 'thầy cô sẽ thêm sau'", async () => {
+    const goc = DB.vocab_words.slice();
+    try {
+      DB.vocab_words = goc.filter(w => w.set_id !== "set1");
+      await S.win.eval(`_qCache.clear(); xoaGoiCuaEm(student.id, "set1"); openSet("set1")`);
+      const d = S.win.document, loi = [];
+      const nut = d.querySelector("#view-set .hai-nut-lon");
+      if (nut && !nut.hidden && !nut.classList.contains("hidden"))
+        loi.push("vẫn hiện hàng nút Flashcard/Bài tập");
+      if (!/Bộ này chưa có từ — thầy cô sẽ thêm sau\./.test(d.getElementById("set-words").textContent))
+        loi.push("thiếu dòng 'Bộ này chưa có từ — thầy cô sẽ thêm sau.'");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      DB.vocab_words = goc;
+      await S.win.eval(`_qCache.clear(); xoaGoiCuaEm(student.id, "set1"); openSet("set1")`);
+      const nut = S.win.document.querySelector("#view-set .hai-nut-lon");
+      if (nut && (nut.hidden || nut.classList.contains("hidden"))) throw new Error("bộ có từ trở lại mà nút vẫn ẩn");
+    }
+  });
+
+  await check("ĐỀ XUẤT B2: mất mạng — mọi khối báo bằng câu tiếng Việt kèm nút Thử lại, không còn chữ kỹ thuật", async () => {
+    // mất mạng thật: MỌI lượt đọc/ghi (bảng lẫn RPC) trả về lỗi mạng
+    await S.win.eval(`window.__sbGoc = { f: sb.from, r: sb.rpc };
+      const q = new Proxy({}, { get: (_, k) => k === "then"
+        ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+      sb.from = () => q; sb.rpc = () => q;`);
+    try {
+      const loi = [];
+      const d = S.win.document;
+      const xet = async (ten, goi, id) => {
+        await S.win.eval(`_qCache.clear(); bustQueryCache(); xoaGoiCuaEm(student.id, "set1"); ${goi}`);
+        await new Promise(r => setTimeout(r, 80));
+        const kb = d.body.cloneNode(true); kb.querySelectorAll("script,style").forEach(e => e.remove());
+        const chu = kb.textContent;
+        if (/TypeError|Failed to fetch|Lỗi: /.test(chu)) loi.push(ten + ": còn chữ kỹ thuật");
+        const khoi = d.getElementById(id);
+        if (!khoi || !/Thử lại/.test(khoi.textContent)) loi.push(ten + ": khối #" + id + " thiếu nút Thử lại");
+        if (khoi && !/[ềệắăđ]|em|Mất|Có lỗi/.test(khoi.textContent)) loi.push(ten + ": khối không có câu tiếng Việt");
+      };
+      await xet("chi tiết bộ", `openSet("set1")`, "set-words");
+      await xet("Tiến độ", `showMyProgress()`, "pg-body");
+      // bài ôn hôm nay đọc qua đường riêng của nó → ép đúng chỗ đó rớt mạng
+      await S.win.eval(`window.__layGoc = layBuckets; layBuckets = () => Promise.reject(new TypeError("Failed to fetch"))`);
+      try { await xet("Ôn tập", `showReviewHub()`, "rh-khoi"); }
+      finally { await S.win.eval(`layBuckets = window.__layGoc; delete window.__layGoc`); }
+      const ld = S.win.eval(`[loiDeHieu(new TypeError("Failed to fetch")), loiDeHieu({ message: "NetworkError when attempting" }), loiDeHieu(new Error("boom")), loiDeHieu({ code: "42501", message: "permission denied" })]`);
+      if (!/^Mất kết nối mạng — em bấm Thử lại nhé\.$/.test(ld[0]) || ld[0] !== ld[1]) loi.push("loiDeHieu lỗi mạng: " + ld[0]);
+      if (ld[2] !== "Có lỗi khi tải — em bấm Thử lại nhé." || ld[3] !== ld[2]) loi.push("loiDeHieu lỗi khác: " + ld[2]);
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      await S.win.eval(`sb.from = window.__sbGoc.f; sb.rpc = window.__sbGoc.r; delete window.__sbGoc`);
+      await S.win.eval(`_qCache.clear(); bustQueryCache(); xoaGoiCuaEm(student.id, "set1")`);
+      S.win.document.getElementById("bang-canh-bao")?.remove();
+    }
+  });
+
+  check("ĐỀ XUẤT B3: thẻ bộ mang đủ tên trong title (tên dài bị kẹp vẫn xem được đủ)", () => {
+    const ten = "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu \"quan trọng\" & hơn nữa";
+    const h = S.win.theBoHtml({ id: "x", title: ten, _via: "class" },
+      { total: 3, mastered: 0, learned: 1, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 2 }, S.win.todayStr());
+    const d = S.win.document.createElement("div"); d.innerHTML = h;
+    const t = d.querySelector(".sc-title");
+    return t && t.getAttribute("title") === ten ? true : "h3.sc-title thiếu title đủ tên: " + (t && t.getAttribute("title"));
+  });
+
+  check("ĐỀ XUẤT B4: menu ⋯ của dòng từ — aria đúng, mở/đóng bằng ⋯, Esc đóng, chọn mục gọi đúng hàm cũ", () => {
+    const w = S.win, d = w.document, loi = [];
+    const hop = d.createElement("div");
+    hop.innerHTML = w.eval(`hangNutTu("wB4", "habitat", { stage: 2, next_review_date: "2099-01-01" }, false, false)`);
+    d.body.appendChild(hop);
+    const goc = { u: w.uuTienTu, n: w.selfRetireWord }, goi = [];
+    w.uuTienTu = (id, ten) => goi.push("uutien:" + id + ":" + ten);
+    w.selfRetireWord = (id, ten) => goi.push("nghi:" + id + ":" + ten);
+    try {
+      const nut = hop.querySelector(".nut-them"), menu = hop.querySelector(".w-menu");
+      const bam = el => el.dispatchEvent(new w.Event("click", { bubbles: true, cancelable: true }));
+      if (!nut || !menu) return "thiếu nút ⋯ hoặc menu";
+      if (nut.getAttribute("aria-haspopup") !== "menu" || nut.getAttribute("aria-expanded") !== "false" || !menu.hidden)
+        loi.push("trạng thái đầu: aria/ẩn sai");
+      if (hop.querySelectorAll(".w-nut > button").length !== 1) loi.push("ngoài ⋯ còn nút khác nằm ngoài menu");
+      bam(nut);
+      if (menu.hidden || nut.getAttribute("aria-expanded") !== "true") loi.push("bấm ⋯ không mở menu");
+      d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (!menu.hidden || nut.getAttribute("aria-expanded") !== "false") loi.push("Esc không đóng menu");
+      bam(nut); bam(hop.querySelector("[data-uutien]"));
+      bam(nut); bam(hop.querySelector("[data-nghi]"));
+      if (goi.join("|") !== "uutien:wB4:habitat|nghi:wB4:habitat") loi.push("mục menu gọi sai hàm: " + goi.join("|"));
+      if (!menu.hidden) loi.push("chọn một mục mà menu còn mở");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { w.uuTienTu = goc.u; w.selfRetireWord = goc.n; hop.remove(); }
+  });
+
+  await check("ĐỀ XUẤT B5: đang tải — khung chờ xám đúng chỗ (không chữ 'Đang tải...'), tải xong thì biến mất, không nhấp nháy", async () => {
+    const w = S.win, d = w.document, loi = [];
+    const treo = ["getVisibleSets", "loadSetBundle", "loadMyProgress", "layBuckets"];
+    const goc = {}; treo.forEach(t => { goc[t] = w[t]; });
+    const hang = () => new Promise(() => {});
+    const cho = () => new Promise(r => setTimeout(r, 60));
+    // trang chủ: lần mở đầu thấy khung có sẵn trong HTML (vào lại thì giữ danh sách cũ, không nháy)
+    if (!/id="sets-list"><div class="khung-cho"[^>]*><div class="sk /.test(S.src) || /id="sets-list"><p/.test(S.src)) loi.push("trang chủ: #sets-list lúc đầu không phải khung chờ xám");
+    const khung = [["chi tiết bộ", `openSet("set1")`, "set-words", "loadSetBundle"],
+                   ["Tiến độ", "showMyProgress()", "pg-body", "loadMyProgress"], ["Ôn tập", "curBuckets = null; showReviewHub()", "rh-khoi", "layBuckets"]];
+    try {
+      for (const [ten, goi, id, ham] of khung) {
+        w[ham] = hang; w.eval(goi); await cho();
+        const el = d.getElementById(id);
+        if (!el || !el.querySelector(".sk")) loi.push(ten + ": không có khung chờ xám trong #" + id);
+        const view = el && el.closest("[id^=view-]");
+        if (view && /Đang tải/.test(view.textContent)) loi.push(ten + ": còn chữ 'Đang tải...'");
+        w[ham] = goc[ham];
+      }
+      if (!/\.trang-hs \.sk\s*\{[^}]*animation:\s*none/.test(S.css)) loi.push("khung chờ của em vẫn có hiệu ứng chuyển động");
+    } finally { treo.forEach(t => { w[t] = goc[t]; }); }
+    await w.eval(`_qCache.clear(); bustQueryCache(); showHome()`); await cho(); await cho();
+    await w.eval(`openSet("set1")`);
+    const con = [...d.querySelectorAll("#sets-list .sk, #set-words .sk")];
+    if (con.length) loi.push("tải xong mà khung chờ còn lại: " + con.length);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // ĐỀ XUẤT A (10/12/2026) — trang thầy: số liệu + Tổng quan + Lớp & HS
   // ============================================================
   // Một lớp riêng cA1, em X: 4 từ quá hạn 5 ngày (bỏ quên thật) + 3 từ quá hạn 1 ngày
