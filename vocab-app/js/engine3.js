@@ -2256,6 +2256,12 @@ function laLoiMang(e) {
   return /failed to fetch|networkerror|network error|load failed|err_network|err_internet|timeout|timed out/i
     .test(String(e.message || e));
 }
+// Câu cho EM đọc khi tải hụt (đề xuất B2): không bao giờ in chữ kỹ thuật tiếng Anh ra màn hình.
+function loiDeHieu(e) {
+  return (laLoiMang(e) || (e && /TypeError/.test(String(e.message || e))))
+    ? "Mất kết nối mạng — em bấm Thử lại nhé."
+    : "Có lỗi khi tải — em bấm Thử lại nhé.";
+}
 // goi() phải là một lệnh AN TOÀN KHI GỬI LẠI. Chỗ gọi tự chịu trách nhiệm điều đó.
 //
 // ⚠️ SỐ LẦN BỊ CHẶN CỨNG BẰNG CHÍNH VÒNG LẶP (lan <= soLan), không phải bằng một

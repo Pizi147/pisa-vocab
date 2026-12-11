@@ -706,6 +706,8 @@ tbody tr:last-child td { border-bottom: none; }
   padding: 6px 14px; font-size: .88rem;
 }
 #bang-canh-bao .cb-btn .ic { width: 16px; height: 16px; }
+/* Nút Thử lại trong các khối báo lỗi (B2): đủ vùng chạm 44px */
+.nut-thu-lai, #btn-thu-lai-bo, #btn-thu-lai-td, #btn-thu-lai-kq { min-height: 44px; }
 /* "Thử lại" là nút ghost viền + chữ màu nhấn, không tô nền: băng nằm đè lên màn đã có nút
    đậm của nó (vd "Ôn tập hôm nay") — luật mỗi màn MỘT nút nền màu nhấn. */
 #bang-canh-bao .cb-btn, #bang-canh-bao .cb-btn.btn-ink { background: transparent; color: var(--accent); border: 1px solid var(--accent); }

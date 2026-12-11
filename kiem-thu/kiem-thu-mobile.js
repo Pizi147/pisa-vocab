@@ -2830,6 +2830,18 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       });
       ghi("GIAO DIỆN U1: mạng lỗi @360px — dòng báo cạnh lời chào gọn, trang không tràn ngang", kq.ngang <= 0 && !kq.tran && kq.chu, JSON.stringify(kq));
       await ctx.close(); }
+    // ĐỀ XUẤT B2: khối báo lỗi ở Ôn tập có nút Thử lại ≥ 44px và câu tiếng Việt
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(async () => {
+        const q = new Proxy({}, { get: (_, k) => k === "then"
+          ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+        sb.from = () => q; sb.rpc = () => q; curBuckets = null;
+        const hCao = id => [...document.querySelectorAll("#" + id + " button")].map(b => Math.round(b.getBoundingClientRect().height));
+        await showReviewHub(); await new Promise(r => setTimeout(r, 300)); const cao = hCao("rh-khoi");
+        return { cao, ky: /TypeError|Failed to fetch/.test(document.body.innerText) };
+      });
+      ghi("ĐỀ XUẤT B2: khối báo lỗi Ôn tập @360px — nút Thử lại ≥ 44px, không chữ kỹ thuật", kq.cao.length >= 1 && kq.cao.every(h => h >= 44) && !kq.ky, JSON.stringify(kq));
+      await ctx.close(); }
   }
 
   // ============================================================

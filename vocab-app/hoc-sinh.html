@@ -310,13 +310,13 @@
       // ⚠️ ĐỌC hỏng cũng phải bắt (chép changeAdminPw): rớt mạng là data null, hàm nổ
       // ở data.password_hash và em bấm mà không thấy gì.
       const { data, error: eDoc } = await sb.from("students").select("password_hash").eq("id", student.id).single();
-      if (eDoc || !data) return toast("Chưa đọc được mật khẩu hiện tại: " + (eDoc?.message || "không có dữ liệu"), true);
+      if (eDoc || !data) return toast(eDoc ? loiDeHieu(eDoc) : "Chưa đọc được mật khẩu hiện tại — em thử lại nhé.", true);
       if (data.password_hash !== await sha256(oldP)) return toast("Mật khẩu hiện tại không đúng", true);
       // ⚠️ PHẢI kiểm tra lỗi. Không kiểm thì mất mạng vẫn báo "đã đổi", em đóng
       // máy rồi lần sau đăng nhập bằng mật khẩu mới → không vào được.
       const { error: loiMK } = await sb.from("students")
         .update({ password_hash: await sha256(n1), password_plain: n1 }).eq("id", student.id);
-      if (loiMK) return toast("Không đổi được mật khẩu: " + loiMK.message, true);
+      if (loiMK) return toast(laLoiMang(loiMK) ? loiDeHieu(loiMK) : "Chưa đổi được mật khẩu — em thử lại nhé.", true);
       closeModal();
       toast("Đã đổi mật khẩu");
     }
@@ -839,8 +839,7 @@
                    "— bài làm KHÔNG mất.");
       bangCanhBao("dau-ngay",
         "Bài em làm đã lưu xong rồi. Chỉ có DẤU NGÀY HỌC hôm nay là chưa ghi được — "
-        + "chuỗi ngày học của em có thể bị đứt. Bấm Thử lại khi mạng ổn hơn. ("
-        + (vi || "chưa rõ nguyên nhân") + ")", thuLai);
+        + "chuỗi ngày học của em có thể bị đứt. Bấm Thử lại khi mạng ổn hơn.", thuLai);
     }
     // Ngày nghỉ: hôm nay kho không giao gì. Dấu này giữ chuỗi ngày học cho em, nên
     // ghi hụt cũng đứt chuỗi y như trên — cùng một cách xử lý, cùng một băng.
@@ -1066,8 +1065,11 @@
       catch (e) {
         console.warn(khoa + ":", e?.message || e);
         const el = elId && document.getElementById(elId);
-        if (el) el.innerHTML = `<p class="muted">Chưa tải được — bấm Thử lại ở băng phía trên.</p>`;
-        bangCanhBao(khoa, "Chưa tải được dữ liệu — mạng ổn hơn thì bấm Thử lại.", thuLai);
+        if (el) {
+          el.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p><button class="btn-ghost nut-thu-lai" type="button">${icon("refresh")} Thử lại</button>`;
+          el.querySelector(".nut-thu-lai").onclick = () => { xoaCanhBao(khoa); thuLai(); };
+        }
+        bangCanhBao(khoa, loiDeHieu(e), thuLai);
       }
     }
     function showReviewHub() { return taiMan("tai-on-tap", "rh-khoi", _showReviewHubThat, showReviewHub); }
@@ -1614,7 +1616,7 @@
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
-      } catch (e) { toast("Lỗi: " + e.message, true); veChoCu(); }
+      } catch (e) { console.warn("bắt đầu ôn:", e?.message || e); toast(loiDeHieu(e), true); veChoCu(); }
     }
     // Danh sách từ CỦA RIÊNG 1 MỤC (hôm nay / quá hạn 1 / quá hạn 2), kèm tiến độ tối giản
     let curReviewBucket = "today";
@@ -1739,7 +1741,7 @@
             <h3>${icon("alert")} Chưa tải được bộ từ này</h3>
             <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
               hiện thiếu vài từ còn dễ nhầm hơn. Mạng ổn hơn thì em bấm thử lại nhé.</p>
-            <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+            <p class="muted">${esc(loiDeHieu(e))}</p>
             <button class="btn-green" id="btn-thu-lai-bo">↻ Thử lại</button>
           </div>`;
         const b = document.getElementById("btn-thu-lai-bo");
@@ -2011,7 +2013,7 @@
       if (el) { el.disabled = true; el.textContent = "Đang lưu…"; }
       let kq;
       try { kq = await uuTienOnTu(student.id, wordId, timSrsCuaTu(wordId)); }
-      catch (e) { kq = { error: e?.message || String(e) }; }
+      catch (e) { kq = { error: loiDeHieu(e) }; }
       if (!kq.ok) {
         if (el) { el.disabled = false; el.innerHTML = NUT_UU_TIEN; }
         return toast(kq.error || "Chưa ưu tiên được từ này — em thử lại nhé", true);
@@ -2207,7 +2209,7 @@
           // này là lời hứa treo mãi và nút loa kẹt ở trạng thái mờ.
           setTimeout(() => chot(!!(speechSynthesis.speaking || speechSynthesis.pending)), 1200);
         } catch (e) {
-          if (!imLang) toast("Không phát âm được: " + e.message, true);
+          if (!imLang) toast("Máy chưa phát âm được từ này", true);
           resolve(false);
         }
       });
@@ -2313,7 +2315,7 @@
             <p class="muted">Web chưa đọc đủ dữ liệu học tập của em. Hiện số liệu thiếu
               ở đây sẽ làm em tưởng mình quên bài, nên thà chưa hiện còn hơn.
               <b>Tiến độ của em không mất gì cả.</b></p>
-            <p class="muted" style="font-size:.8rem">${esc(e?.message || String(e))}</p>
+            <p class="muted">${esc(loiDeHieu(e))}</p>
             <button class="btn-green" id="btn-thu-lai-td">↻ Thử lại</button>
           </div>`;
         const t = document.getElementById("pg-tiles"); if (t) t.innerHTML = "";
@@ -2927,7 +2929,7 @@
         .then(() => xoaCanhBao("fc-vitri"))
         .catch(e => bangCanhBao("fc-vitri",
           "Em vẫn xem thẻ được, nhưng máy CHƯA lưu được chỗ em đang xem — mở lại có thể "
-          + "quay về thẻ cũ. Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          + "quay về thẻ cũ. Bấm Thử lại khi mạng ổn hơn.",
           () => luuViTriThe(phien, viTri)));
     }
     // Ghi "em đã xem mặt sau của thẻ này".
@@ -2979,7 +2981,7 @@
       } catch (e) {
         bangCanhBao("fc-daxem",
           "Em vẫn xem thẻ được, nhưng máy CHƯA ghi nhận từ này (chưa cộng 5%). "
-          + "Bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          + "Bấm Thử lại khi mạng ổn hơn.",
           () => ghiDaXemThe(wid, phien, viTri));
       } finally { _dangGhiDaXem.delete(khoa); }
     }
@@ -2989,7 +2991,7 @@
       if (fc.session) {
         // Xếp hàng nốt: chen ngang là đóng lượt bằng danh sách dấu CŨ, mất thẻ vừa lật.
         try { await xepHangGhiThe(() => saveFlashcardState(fc.session, fc.index, { ...fc.marks }, true)); }
-        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé: " + e.message, true); }
+        catch (e) { return toast("Chưa lưu được lượt này — em thử lại nhé.", true); }
       }
       // Lời chúc "hoàn thành" trơn từng làm em tưởng đã học xong ngày (PG báo 09/12/2026).
       toast("Đã xem xong thẻ. Thẻ chưa tính là ngày học — làm Bài tập để lưu kết quả nhé!");
@@ -3091,7 +3093,7 @@
         if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
         bangNhieuHong(res, mode);
         renderQuestion();
-      } catch (e) { toast("Lỗi: " + e.message, true); openSet(curSetId); }
+      } catch (e) { console.warn("bắt đầu bài tập:", e?.message || e); toast(loiDeHieu(e), true); openSet(curSetId); }
     }
     function renderLocked() {
       document.getElementById("session-area").innerHTML = `
@@ -3202,7 +3204,7 @@
         // ⚠️ KHÔNG tăng current_index, KHÔNG renderQuestion, KHÔNG báo xong.
         bangCanhBao("cau-hong-luu",
           "Có câu bị thiếu nội dung. Em chưa qua được câu này vì máy chưa lưu được — "
-          + "bấm Thử lại khi mạng ổn hơn. (" + (e?.message || e) + ")",
+          + "bấm Thử lại khi mạng ổn hơn.",
           () => boQuaCauHong(item, ss));
         return;
       } finally {
@@ -3488,7 +3490,6 @@
     function hienLuuLai(e, thuLai) {
       loaKetQua("Chưa lưu được câu này");
       const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>
-        <p class="ph-dem">${esc(e?.message || String(e))}</p>
         <p class="ph-dem">Bài của em vẫn còn đây — mạng ổn hơn thì bấm Lưu lại.</p>
         <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Lưu lại</button>`, "luu");
       const nut = box.querySelector("#btn-luu-lai");
@@ -3732,7 +3733,7 @@
           <h2>Chưa tải được kết quả</h2>
           <p class="muted">Bài làm của em <b>không mất gì</b> — chỉ là lúc này web chưa đọc lại được
             số liệu để hiện ra. Mạng ổn hơn thì bấm thử lại nhé.</p>
-          <p class="bao-loi">${esc(e?.message || String(e))}</p>
+          <p class="bao-loi">${esc(loiDeHieu(e))}</p>
           <div class="nut-hang">
             <button class="btn-sun" id="btn-thu-lai-kq">${icon("refresh")} Thử lại</button>
             <button class="btn-ghost" onclick="showHome()">Về trang chủ</button>

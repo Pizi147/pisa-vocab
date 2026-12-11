@@ -20395,6 +20395,42 @@ HARD.unref && HARD.unref();
     }
   });
 
+  await check("ĐỀ XUẤT B2: mất mạng — mọi khối báo bằng câu tiếng Việt kèm nút Thử lại, không còn chữ kỹ thuật", async () => {
+    // mất mạng thật: MỌI lượt đọc/ghi (bảng lẫn RPC) trả về lỗi mạng
+    await S.win.eval(`window.__sbGoc = { f: sb.from, r: sb.rpc };
+      const q = new Proxy({}, { get: (_, k) => k === "then"
+        ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
+      sb.from = () => q; sb.rpc = () => q;`);
+    try {
+      const loi = [];
+      const d = S.win.document;
+      const xet = async (ten, goi, id) => {
+        await S.win.eval(`_qCache.clear(); bustQueryCache(); xoaGoiCuaEm(student.id, "set1"); ${goi}`);
+        await new Promise(r => setTimeout(r, 80));
+        const kb = d.body.cloneNode(true); kb.querySelectorAll("script,style").forEach(e => e.remove());
+        const chu = kb.textContent;
+        if (/TypeError|Failed to fetch|Lỗi: /.test(chu)) loi.push(ten + ": còn chữ kỹ thuật");
+        const khoi = d.getElementById(id);
+        if (!khoi || !/Thử lại/.test(khoi.textContent)) loi.push(ten + ": khối #" + id + " thiếu nút Thử lại");
+        if (khoi && !/[ềệắăđ]|em|Mất|Có lỗi/.test(khoi.textContent)) loi.push(ten + ": khối không có câu tiếng Việt");
+      };
+      await xet("chi tiết bộ", `openSet("set1")`, "set-words");
+      await xet("Tiến độ", `showMyProgress()`, "pg-body");
+      // bài ôn hôm nay đọc qua đường riêng của nó → ép đúng chỗ đó rớt mạng
+      await S.win.eval(`window.__layGoc = layBuckets; layBuckets = () => Promise.reject(new TypeError("Failed to fetch"))`);
+      try { await xet("Ôn tập", `showReviewHub()`, "rh-khoi"); }
+      finally { await S.win.eval(`layBuckets = window.__layGoc; delete window.__layGoc`); }
+      const ld = S.win.eval(`[loiDeHieu(new TypeError("Failed to fetch")), loiDeHieu({ message: "NetworkError when attempting" }), loiDeHieu(new Error("boom")), loiDeHieu({ code: "42501", message: "permission denied" })]`);
+      if (!/^Mất kết nối mạng — em bấm Thử lại nhé\.$/.test(ld[0]) || ld[0] !== ld[1]) loi.push("loiDeHieu lỗi mạng: " + ld[0]);
+      if (ld[2] !== "Có lỗi khi tải — em bấm Thử lại nhé." || ld[3] !== ld[2]) loi.push("loiDeHieu lỗi khác: " + ld[2]);
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      await S.win.eval(`sb.from = window.__sbGoc.f; sb.rpc = window.__sbGoc.r; delete window.__sbGoc`);
+      await S.win.eval(`_qCache.clear(); bustQueryCache(); xoaGoiCuaEm(student.id, "set1")`);
+      S.win.document.getElementById("bang-canh-bao")?.remove();
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
