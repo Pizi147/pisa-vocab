@@ -20,6 +20,9 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   Lưu ý cho PG: đóng băng áp cả quá khứ → chuỗi dài nhất / XP game có thể TĂNG.
   Khi B sửa style.css về sau: chạy `node kiem-thu/tach-css-dang-nhap.js`.
 
+## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi"
+- Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md. E1 trang thầy 7 điểm hoãn · E2 V2 (SQL V26) + mất mạng giữa bài. L6 hỏi PG.
+
 ## Hoãn nhỏ (từ A, ghi ở ban-giao-de-xuat-a.md) — làm ở đợt sau nếu PG muốn
 - Chip lọc nhanh Tiến độ còn đếm im ắng thô · "Lâu nhất N ngày" tính cả từ chờ tới lượt
 - Chuông "bỏ quên ≥7 ngày" còn đếm cả chờ tới lượt · "Đến hạn" mỗi màn hiểu một kiểu.
