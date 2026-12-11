@@ -13,10 +13,6 @@
        chonCheDoMau ở common.js: đã lưu vocab_theme thì theo, chưa lưu thì theo máy). Không có
        đoạn này, máy sáng thấy một nháy nền tối (:root = tối) tới khi common.js nạp xong. -->
   <script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||(t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}</script>
-  <!-- Bắt tay sẵn với CDN ngay từ đầu <head>. Thư viện Supabase nằm ở cuối trang
-       và CHẶN ba file js/*.js phía sau nó, mà riêng DNS + TLS trên mạng 4G đã
-       tốn vài trăm ms — làm sớm được chừng nào hay chừng ấy. -->
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <!-- Font: MỘT font Lexend 400..700 (Giấy & Mực 22/11/2026 bỏ Baloo 2 và độ đậm 800). preconnect
        trước, display=swap để mạng chậm/chặn thì rơi về font hệ thống mà vẫn đọc được. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -588,7 +584,7 @@
        để người dùng biết máy vẫn đang ghi mà KHÔNG phải đứng đợi. -->
   <div id="save-hint"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/supabase.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script src="js/chuoi.js"></script>
@@ -1128,12 +1124,14 @@
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
       // mạng vứt đi, mà lại là kiểu count:"exact" — máy chủ phải quét đếm cả bảng
       // questions. Muốn hiện lại thì thêm ô hiển thị TRƯỚC, rồi mới nạp số.
-      const [cfg, sts, cls, se, srs, atts, asg, dauNgay] = await Promise.all([
+      const [cfg, sts, cls, se, tq0, atts, asg, dauNgay] = await Promise.all([
         loadConfig(),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
-        docSrs(),
+        // ĐỀ XUẤT 12 (V25): kho tính sẵn số từng em, không kéo 30.000 dòng srs về máy (~470 KB).
+        // Kho chưa chạy V25 → null → tính trên docSrs() bằng CÙNG hàm (tomTatTongQuanJs) ngay dưới.
+        docTomTatTongQuan(),
         // ⚠️ KHÔNG còn kéo hàng chục nghìn dòng lượt trả lời về máy chỉ để ĐẾM.
         // Kho đếm sẵn theo từng ngày (V21) — xem docLuotTheoNgay trong engine3.js.
         docLuotAdmin(),
@@ -1150,21 +1148,12 @@
       // --- gom theo học sinh ---
       const per = {};
       const g = id => per[id] = per[id] || { due: 0, od: 0, learned: 0, mastered: 0, t: 0, c: 0, tToday: 0, cToday: 0, tQua: 0, t7: 0, c7: 0, last: null };
-      (srs || []).forEach(s => {
-        const p = g(s.student_id);
-        // laTuDangHoc: bậc ≥ 1, chưa được duyệt cho nghỉ, chưa vượt kiểm tra cuối
-        // bậc 5. Đúng một hàm với trang của em và với luật chuỗi (engine3.js) —
-        // trước đây ba chỗ tự viết ba điều kiện hơi khác nhau.
-        if (laTuDangHoc(s)) p.learned++;
-        if (laDaRetire(s)) return;   // laDaRetire: từ chờ duyệt vẫn đang học, không được bỏ ra
-        // ĐÃ BỎ phép đếm "đã thuộc" ở đây: không màn hình nào đọc tới nó (per[]
-        // chỉ được dùng cho các ô due/tToday/last). Muốn đếm theo ngưỡng mềm 75%
-        // thì phải kéo thêm toàn bộ lượt đầu ngày của cả trường — một truy vấn
-        // rất nặng nằm ngay trên đường vẽ màn hình đầu tiên, để lấy con số không
-        // ai nhìn. Chỗ thật sự hiển thị là bảng Lớp & Học sinh và tab Tiến độ.
-        if (denHanRoi(s)) p.due++;
-        // od = ĐÃ QUÁ hạn (quaHanRoi) — cùng hàm với cột "quá hạn" ở Lớp & Học sinh.
-        if (quaHanRoi(s)) { p.od++; if (!s.auto_qua_han) (p.odDs = p.odDs || []).push(overdueDays(s)); }
+      // learned = laTuDangHoc · due = denHanRoi · od = quá hạn THẬT (demQuaHanThat: trừ phần "chờ tới
+      // lượt" — vượt trần 50, em đã giữ chuỗi — cùng mốc với Tiến độ, G2). Đếm "đã thuộc" cố ý KHÔNG có:
+      // không ô nào ở đây hiện nó, mà đếm thì phải kéo cả lượt đầu ngày của trường.
+      (tq0 || tomTatTongQuanJs(await docSrs(), dauNgay)).forEach(r => {
+        const p = g(r.student_id);
+        p.learned = r.dang_hoc; p.due = r.den_han; p.od = r.qua_han_that;
       });
       // atts nay là bản ĐÃ GOM THEO NGÀY: mỗi dòng là (một em, một ngày).
       // ⚠️ p.last từ nay là một NGÀY "YYYY-MM-DD", không còn là thời điểm đầy đủ.
@@ -1214,11 +1203,7 @@
       // CÙNG cách đếm với Tiến độ + báo cáo tuần: trừ ngày rảnh (soNgayImAng, R2#10).
       const quiet = active.filter(s => laImAng(soNgayImAng(per[s.id]?.last, dauNgay?.visit?.[s.id]))).length;
 
-      // Trừ phần "chờ tới lượt" (vượt trần 50, em đã giữ chuỗi) — cùng mốc với Tiến độ (G2).
-      const odThat = id => {
-        const moc = mocChoToiLuot(giuTheoDau(dauNgay?.flow?.[id], dauNgay?.visit?.[id]));
-        return (per[id]?.od || 0) - (per[id]?.odDs || []).filter(d => laOdCho(d, moc)).length;
-      };
+      const odThat = id => per[id]?.od || 0;
       const odTotal = active.reduce((a, s) => a + odThat(s.id), 0);
       // --- thẻ lớp: số của từng lớp, cùng nguồn per[] ở trên ---
       const lop = classes0.map(c => {

@@ -17,7 +17,7 @@
 //    LAN=3 ...   chạy 3 lần, lấy trung vị (mặc định 1)
 //    TRE_KHO=100 độ trễ thêm mỗi lượt Supabase ở máy chủ (ms)
 //
-//  ⚠️ GIỚI HẠN: thư viện từ cdn.jsdelivr.net bị chặn trong máy đo nên được trả
+//  ⚠️ GIỚI HẠN: thư viện (js/supabase.js tự chứa từ 10/12; bản cũ nạp từ cdn.jsdelivr.net, bị chặn ở máy đo) được trả
 //  từ tệp npm cùng phiên bản, cộng trễ "mở kết nối mới" (3 RTT) + thời gian tải
 //  theo băng thông. Phông Google đi mạng thật (có bóp băng thông).
 const fs = require("fs"), path = require("path"), http = require("http"), zlib = require("zlib"), crypto = require("crypto");
@@ -27,6 +27,7 @@ const LAN = +(process.env.LAN || 1);
 const TRE_KHO = +(process.env.TRE_KHO || 100);
 const RTT = 150, XUONG = 1.6 * 1024 * 1024 / 8, LEN = 750 * 1024 / 8;
 globalThis.V21 = globalThis.V22 = globalThis.V23 = true;
+globalThis.V25 = process.env.V25 === "1";   // V25=1: kho đã chạy V25 (Tổng quan nhận số tính sẵn)
 // Kho giả dựng ngày theo giờ UTC, còn web tính "hôm nay" theo giờ VN. Từ 17h UTC tới
 // nửa đêm hai bên lệch một ngày và cảnh đo đổi hẳn (bài ôn trống...). Dựng kho ở 12h trưa
 // giờ VN của chính ngày hôm nay (giờ VN) để số đo không phụ thuộc giờ chạy.

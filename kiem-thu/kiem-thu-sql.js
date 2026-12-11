@@ -1563,6 +1563,98 @@ try {
       n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V22");
 } catch (e) { bao("V24 TỪ CHỐI cài khi kho chưa đủ V23", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// ĐỀ XUẤT D2 — V25: tom_tat_tong_quan() (10/12/2026)
+// ============================================================
+// Máy chủ tính sẵn số Tổng quan cho từng em. Số phải KHỚP TỪNG Ô với hàm JS mà web dùng khi
+// kho chưa có V25 (tomTatTongQuanJs trong engine3.js) — chạy CODE THẬT của engine3 trong jsdom
+// trên CÙNG dữ liệu: 32 em × 40 từ đủ kiểu (bậc 0–5, nghỉ, chờ duyệt, từ nợ, xong bậc 5,
+// hạn -40…+5 ngày) và dấu flow/visit đủ kiểu (hôm nay, chuỗi 0–32 ngày, có ngày hụt).
+const V25 = path.join(GOC, "V25-MIGRATION-TONG-QUAN.sql");
+try {
+  const v25txt = fs.existsSync(V25) ? fs.readFileSync(V25, "utf8") : "";
+  bao("V25 có mặt và không có dòng chú thích (trình soạn SQL của Supabase báo lỗi)", !!v25txt && !/--/.test(v25txt),
+      !v25txt ? "thiếu V25-MIGRATION-TONG-QUAN.sql" : "còn chú thích: " + (v25txt.split("\n").find(d => /--/.test(d)) || "").trim());
+  const id = (k, n) => `25252525-0000-0000-000${k}-${n.toString(16).padStart(12, "0")}`;
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from study_sessions where student_id::text like '25252525-%';
+    delete from srs_states where student_id::text like '25252525-%';
+    delete from students where id::text like '25252525-%';
+    delete from vocab_words where set_id = '${id(2, 1)}';
+    delete from vocab_sets where id = '${id(2, 1)}';
+    insert into vocab_sets (id, title) values ('${id(2, 1)}', 'KT V25 bo');
+    insert into vocab_words (id, set_id, term)
+      select ('25252525-0000-0000-0001-' || lpad(to_hex(j), 12, '0'))::uuid, '${id(2, 1)}', 'v25_' || j from generate_series(1, 40) j;
+    insert into students (id, display_name, username, password_hash)
+      select ('25252525-0000-0000-0000-' || lpad(to_hex(i), 12, '0'))::uuid, 'KT V25 ' || i, 'kt_v25_' || i, 'x' from generate_series(1, 32) i;
+    insert into srs_states (student_id, word_id, stage, correct_days, lapses, is_retired, self_retired, auto_qua_han, hoan_tat_bac_5, next_review_date)
+      select ('25252525-0000-0000-0000-' || lpad(to_hex(i), 12, '0'))::uuid, ('25252525-0000-0000-0001-' || lpad(to_hex(j), 12, '0'))::uuid,
+             (i * 7 + j * 3) % 6, 0, 0, (i + j) % 11 = 0 or (i + j) % 13 = 0, (i + j) % 13 = 0, (i * j) % 9 = 0,
+             case when (i + 2 * j) % 17 = 0 then (now() at time zone 'Asia/Ho_Chi_Minh')::date - 3 end,
+             (now() at time zone 'Asia/Ho_Chi_Minh')::date + ((i * 5 + j * 7) % 46 - 40)
+        from generate_series(1, 32) i, generate_series(1, 40) j;
+    insert into study_sessions (student_id, kind, session_date, status)
+      select ('25252525-0000-0000-0000-' || lpad(to_hex(i), 12, '0'))::uuid, case when (i + k) % 2 = 0 then 'flow' else 'visit' end,
+             (now() at time zone 'Asia/Ho_Chi_Minh')::date - k, 'in_progress'
+        from generate_series(1, 32) i, generate_series(0, 35) k
+       where (k = 0 and i % 3 = 0) or (k >= 1 and k <= (i % 9) * 4 and not (i % 5 = 0 and k = i % 9 + 1));`]);
+  psql(["-d", "pisa", "-q", "-f", V25]);
+  psql(["-d", "pisa", "-q", "-f", V25]);
+  const ver25 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V25 cài được sau V24, dán lại lần hai vẫn chạy, kho báo bản 25", ver25 === "25", "trả về: " + ver25);
+
+  const docJson = sql => JSON.parse(psql(["-d", "pisa", "-t", "-A", "-c", sql]).trim() || "null");
+  const may = docJson(`select tom_tat_tong_quan()`).filter(r => String(r.student_id).startsWith("25252525-"));
+  const srs = docJson(`select json_agg(e) from json_array_elements(srs_tat_ca()) e where e->>'student_id' like '25252525-%'`);
+  const dau = { flow: {}, visit: {} };
+  (docJson(`select json_agg(json_build_object('s', student_id, 'k', kind, 'd', session_date::text))
+              from study_sessions where student_id::text like '25252525-%' and kind in ('flow', 'visit')`) || [])
+    .forEach(r => (dau[r.k][r.s] = dau[r.k][r.s] || new Set()).add(r.d));
+  // CODE THẬT của web: common.js + engine3.js trong jsdom (thư viện Supabase giả, không gọi mạng)
+  const { JSDOM } = require(path.join(__dirname, "node_modules", "jsdom"));
+  const js = f => `<script>${fs.readFileSync(path.join(GOC, "vocab-app", "js", f), "utf8")}</script>`;
+  const win = new JSDOM(`<!doctype html><body>${js("common.js")}${js("engine3.js")}`, { runScripts: "dangerously",
+    beforeParse(w) { w.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
+      w.supabase = { createClient: () => ({ from: () => ({}), rpc: async () => ({ data: null, error: null }) }) }; } }).window;
+  const web = win.tomTatTongQuanJs ? win.tomTatTongQuanJs(srs, dau) : null;
+  const O = ["den_han", "qua_han_that", "cho_toi_luot", "dang_hoc"];
+  const lech = [];
+  if (!web) lech.push("engine3.js chưa có tomTatTongQuanJs");
+  else {
+    const theo = ds => Object.fromEntries(ds.map(r => [r.student_id, r]));
+    const a = theo(may), b = theo(web);
+    if (may.length !== 32 || web.length !== 32) lech.push(`số em: máy chủ ${may.length} · JS ${web.length} (phải 32)`);
+    for (const s of Object.keys(b)) for (const o of O)
+      if (a[s]?.[o] !== b[s][o]) lech.push(`${s.slice(-2)}.${o}: máy chủ ${a[s]?.[o]} ≠ JS ${b[s][o]}`);
+  }
+  // dữ liệu phải phủ đủ cảnh, không thì "khớp" là khớp trên số 0
+  const tong = o => web ? web.reduce((t, r) => t + r[o], 0) : 0;
+  bao("V25: tom_tat_tong_quan khớp TỪNG Ô với tomTatTongQuanJs (32 em, đủ cảnh chờ tới lượt / từ nợ / nghỉ)",
+      !lech.length && O.every(o => tong(o) > 0), lech.slice(0, 6).join(" · ") || "có ô tổng = 0: " + O.map(o => o + "=" + tong(o)).join(" "));
+  const chi = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from json_array_elements(tom_tat_tong_quan()) e, json_object_keys(e) k`]).trim();
+  bao("V25: mỗi em đúng 5 ô, không kéo dòng srs nào về máy", +chi === 5 * docJson(`select json_array_length(tom_tat_tong_quan())`), "số ô: " + chi);
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from study_sessions where student_id::text like '25252525-%';
+    delete from srs_states where student_id::text like '25252525-%';
+    delete from students where id::text like '25252525-%';
+    delete from vocab_words where set_id = '${id(2, 1)}';
+    delete from vocab_sets where id = '${id(2, 1)}';`]);
+} catch (e) {
+  bao("V25 cài được sau V24 và khớp tomTatTongQuanJs", false, String(e.stderr || e.stdout || e.message).slice(0, 500));
+}
+try {
+  const ten = "pisa_v25_v23";
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+  psql(["-d", ten, "-q", "-c", `create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 23 $x$;`]);
+  let n = null;
+  try { psql(["-d", ten, "-q", "-f", V25]); } catch (e) { n = String(e.stderr || e.stdout || e.message); }
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  bao("V25 TỪ CHỐI cài khi kho mới ở V23, và NÓI RÕ vì sao", !!n && /cần ít nhất 24/.test(n),
+      n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V23");
+} catch (e) { bao("V25 TỪ CHỐI cài khi kho chưa đủ V24", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào

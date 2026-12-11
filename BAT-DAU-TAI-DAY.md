@@ -3044,6 +3044,21 @@ Hôm qua hụt + hôm nay chưa làm → chuỗi CHÍNH THỨC 0 (đúng chữ l
 ⚠️ 0h–3h còn dở buổi hôm qua: `loadDueBuckets().phienHomQua` → `mucBatBuocTiepTheo` trỏ vào mục của buổi đó (nút chính mở đúng buổi),
 khối Hôm nay ghi "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
 
+### 6a-de-xuat-d. ĐỀ XUẤT D — TỐC ĐỘ LẦN MỞ ĐẦU + TỔNG QUAN (10/12/2026, đề xuất 11 · 12)
+
+Bàn giao: `docs/superpowers/specs/ban-giao-de-xuat-d.md`. Phép thử: khối `ĐỀ XUẤT D` cuối `kiem-thu.js`,
+`ĐỀ XUẤT D1` cuối `kiem-thu-mobile.js`, mục `V25` trong `kiem-thu-sql.js`.
+- **Thư viện Supabase tự chứa** (11): `js/supabase.js` (UMD 2.119.0 từ npm) thay cdn.jsdelivr.net ở 6 trang, nằm trong
+  `SHELL`. Nâng cấp = chép bản mới đè lên + tăng CACHE. ⚠️ Phép thử phải CHẶN tệp này (route `**/js/supabase.js`,
+  loadPage bỏ qua nó): thư viện thật đè `window.supabase` giả.
+- **CSS riêng trang đăng nhập** (11): `css/dang-nhap.css` TỰ SINH (`node kiem-thu/tach-css-dang-nhap.js`). ⚠️ Sửa
+  `style.css` xong PHẢI chạy lại lệnh đó — phép thử "dang-nhap.css khớp style.css" đỏ nếu quên. Phép thử trình duyệt so
+  `getComputedStyle` mọi phần tử (không so ảnh: hai lần chụp cùng CSS đã khác vài điểm ảnh).
+- **V25 `tom_tat_tong_quan()`** (12): Tổng quan nhận số từng em tính sẵn thay `srs_tat_ca`. Đường lui (kho chưa V25):
+  `tomTatTongQuanJs(docSrs(), dauNgay)` — CÙNG một hàm JS mà kiem-thu-sql.js so từng ô với SQL trên 32 em.
+  `qua_han_that` = `demQuaHanThat` (nhóm A1). Sửa luật "chờ tới lượt"/"quá hạn" là phải sửa CẢ V25 (file V26 mới).
+  ⚠️ Chuông (`loadNotifications`) VẪN đọc `srs_tat_ca` lúc rảnh — V25 làm Tổng quan hiện số sớm, chưa bớt byte của cả trang.
+
 ### 6a-g1-10-12. NÂNG CẤP G1 — PHÍA HỌC SINH (10/12/2026)
 
 PG: "Nâng cấp hết đi". Phép thử: khối `NÂNG CẤP G1` cuối `kiem-thu.js` (chạy trên trang `F` — trang `S`

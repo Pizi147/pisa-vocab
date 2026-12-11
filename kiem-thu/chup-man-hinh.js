@@ -275,7 +275,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
       isMobile: dt, hasTouch: dt, colorScheme: theme });
     await ctx.addInitScript(GIA(theme, ten));
     // thư viện Supabase thật trên CDN: chặn, đã có bản giả ở trên
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
     const p = await ctx.newPage();
     const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(goc + trang, { waitUntil: "load" }).catch(e => errs.push(String(e)));
