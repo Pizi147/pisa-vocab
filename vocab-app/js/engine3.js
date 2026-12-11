@@ -4387,10 +4387,9 @@ async function loadDueBuckets(student) {
   // chiếm chỗ. Trang quản trị sẽ cho nghỉ hẳn (is_retired) và báo cho PG.
   const quaCu = withOv.filter(daQuaCu);
   const conLai = withOv.filter(w => !daQuaCu(w));
-  const cat = ds => ({ vao: ds.slice(0, CAP_ON_TAP), thua: ds.slice(CAP_ON_TAP) });
-  const c2 = cat(conLai.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap));
-  const c1 = cat(conLai.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap));
-  const c0 = catHaiNhom(conLai.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
+  // Trần CHUNG 80 từ/ngày cho cả ba mục (E3) — catBaMuc, cùng hàm với chiaTuTheoTran.
+  const theoMuc = k => conLai.filter(w => bucketOf(w) === k).sort(xepHangOnTap);
+  const { c2, c1, c0 } = catBaMuc(theoMuc("od2"), theoMuc("od1"), theoMuc("today"));
   const hasMerged = c0.vao.some(w => w._ov >= 3) || c0.thua.some(w => w._ov >= 3);
   // hoanLai = phần vượt trần của CẢ BA mục — đây là danh sách báo cho thầy/cô.
   const hoanLai = [...c2.thua, ...c1.thua, ...c0.thua];
@@ -4468,7 +4467,7 @@ async function loadDueBuckets(student) {
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu,
-           cap: CAP_ON_TAP, hasMerged,
+           cap: CAP_ON_TAP, tranChung: TRAN_CHUNG_NGAY, hasMerged,
            phienHomQua,   // buổi ôn hôm qua còn dở (chỉ 0h–3h) — mucBatBuocTiepTheo trỏ vào nó, trang chủ nhắc
            giayMoiCau: ls.giayMoiCau,         // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
@@ -4561,6 +4560,20 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
 // không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
 // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
 const CAP_ON_TAP = 50;
+// TRẦN CHUNG cho CẢ BA mục một ngày (E3, PG 11/12/2026: "oke tăng giới hạn chung lên").
+// Lấy theo thứ tự quá hạn lâu nhất trước: od2 → od1 → today; phần vượt vào hàng chờ (hoanLai).
+// Mọi con số (xong bắt buộc, chuỗi, nút chính, "≈ N phút", tab Ôn tập, trang thầy) đọc ba mục
+// đã cắt bởi catBaMuc — không nơi nào tự cắt lại. Đổi số ở ĐÂY là đủ.
+const TRAN_CHUNG_NGAY = 80;
+// Cắt ba danh sách ĐÃ XẾP theo trần mỗi mục (CAP_ON_TAP) và trần chung (TRAN_CHUNG_NGAY).
+function catBaMuc(od2, od1, today) {
+  let con = TRAN_CHUNG_NGAY;
+  const cat = ds => { const n = Math.max(0, Math.min(CAP_ON_TAP, con)); con -= Math.min(n, ds.length);
+                      return { vao: ds.slice(0, n), thua: ds.slice(n) }; };
+  const c2 = cat(od2), c1 = cat(od1);
+  const c0 = catHaiNhom(today, Math.max(0, Math.min(CAP_ON_TAP, con)));
+  return { c2, c1, c0 };
+}
 
 // ============================================================
 // NHÚM TỪ TỐI THIỂU PHẢI CÓ NỘI DUNG — ĐỂ CÒN DỰNG NỔI 4 PHƯƠNG ÁN
@@ -4693,8 +4706,16 @@ function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
   // `_quaHanBoGiao` trong bucketOf (rà soát 25/11, V10: trước đây bỏ sót từ máy đẩy 1-2 ngày trước).
   const noBo = w => (w._srs._ngayQuaHanBo != null && !isWordDoneForDeadline(w._srs)) || laTuNoHomNay(w);
   const homNay = conLai.filter(w => noBo(w) || (w._raw >= 0 && (w._ov === 0 || w._ov >= 3))).sort(xepHangOnTap);
-  const kq = catHaiNhom(homNay, cap);
-  return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };
+  // od2/od1 đi trước, ăn vào trần chung (E3) — đúng thứ tự loadDueBuckets.
+  const quaHan = n => conLai.filter(w => !noBo(w) && w._raw >= 0 && w._ov === n).sort(xepHangOnTap);
+  if (cap !== CAP_ON_TAP) {   // trần riêng (phép thử): luật cũ, chỉ mục hôm nay
+    const kq = catHaiNhom(homNay, cap);
+    return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };
+  }
+  const { c2, c1, c0 } = catBaMuc(quaHan(2), quaHan(1), homNay);
+  // `vao` vẫn là mục HÔM NAY (nghĩa cũ); hoanLai = phần vượt của CẢ BA mục, như loadDueBuckets.
+  return { vao: c0.vao, hoanLai: [...c2.thua, ...c1.thua, ...c0.thua],
+           tong: homNay.length, cap };
 }
 // `ngay` mặc định hôm nay. Truyền ngày khác chỉ để ghi dấu cho buổi ôn VẮT QUA NỬA ĐÊM
 // (rà soát 25/11, V8) — xem _renderReviewDoneThat bên trang em.
@@ -5582,14 +5603,25 @@ function xongFlowBatBuoc(bk, status) {
 // "có việc" của ngày buổi bằng cách lùi _raw đi `lui` ngày. Từ đã ghim vào buổi (_fixed) và mục đã có
 // phiên ngày đó thì bỏ: trạng thái của ngày đó tự lo (ghiDauXongFlow). Phần vượt trần 50 của ngày buổi
 // rơi vào mục đã có phiên nên không chặn dấu — y như khi em không tải lại trang.
+// Trần chung (E3): mục đã có phiên chiếm chỗ bằng số từ đã hỏi + số từ còn đến hạn của nó (tối đa
+// CAP_ON_TAP); mục chưa có phiên chỉ "có việc" nếu trần chung hôm đó còn chỗ, theo thứ tự od2 → od1 → today.
+// shortcut: ước lượng chỗ đã chiếm từ daTraLoi, lệch được vài từ khi phiên còn dở — chỉ dùng cho dấu chuỗi.
 function mucCuaNgayCu(bk, lui, status) {
   const ra = { ...bk, od2: [], od1: [], today: [] };
+  const du = { od2: [], od1: [], today: [] };
   [...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || []), ...(bk.hoanLai || [])].forEach(w => {
     const r = (w._raw ?? -1) - lui;
     if (w._fixed || r < 0) return;
-    const k = r === 2 ? "od2" : r === 1 ? "od1" : "today";
-    if ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k]) return;
-    ra[k].push(w);
+    du[r === 2 ? "od2" : r === 1 ? "od1" : "today"].push(w);
+  });
+  let con = TRAN_CHUNG_NGAY;
+  ["od2", "od1", "today"].forEach(k => {
+    if ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k]) {
+      con -= Math.min(CAP_ON_TAP, (status?.daTraLoi?.[k]?.size || 0) + du[k].length);
+      return;
+    }
+    ra[k] = du[k].slice(0, Math.max(0, Math.min(CAP_ON_TAP, con)));
+    con -= ra[k].length;
   });
   return ra;
 }
