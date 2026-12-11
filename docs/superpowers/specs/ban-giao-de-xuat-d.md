@@ -35,5 +35,8 @@
   5 ô/em · từ chối kho V23). Thử ngược: đổi `<=` thành `<` trong SQL → đỏ đúng em. kiem-thu.js "ĐỀ XUẤT D2":
   kho có V25 thì 0 lượt đọc srs, số y hệt đường cũ, cảnh 12 từ chờ tới lượt. Mock V25 (kiem-thu.js, do-toc-do.js)
   tính bằng tomTatTongQuanJs.
+- Đo (Slow 4G + CPU×4, trung vị 3 lần, thầy · Tổng quan · "nội dung"): cũ lần 1 5,99 s · lần 2 3,32 s →
+  có V25 lần 1 **3,25 s** · lần 2 **0,53 s**. Chưa chạy V25: 6,19 s · 3,52 s (thêm 1 vòng hỏi kho, ~0,2 s).
+  "Về Tổng quan" 0,15 → 0,09 s. Byte cả trang vẫn 471 KB (lý do ngay dưới).
 - ⚠️ Chuông `loadNotifications` vẫn đọc `srs_tat_ca` (lúc rảnh) → V25 làm Tổng quan hiện số sớm hơn, CHƯA bớt
   ~470 KB của cả trang thầy. Bớt hẳn cần đổi chuông — ngoài phạm vi D2.
