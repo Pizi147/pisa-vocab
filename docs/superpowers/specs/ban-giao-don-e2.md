@@ -22,8 +22,8 @@
   Ảnh: thêm màn mang-loi-lam-bai, mang-loi-flashcard (chup-man-hinh.js).
 
 ## Còn lại
-- Chạy đủ npm test, báo điều phối.
+- Không. Đã báo điều phối. Thầy chạy V26 SAU V25 (HUONG-DAN-CHAY-V26.md).
 
 ## Lệnh kiểm
-- `npm test` (4 bộ). Nền trước khi sửa: (đang chạy)
+- `npm test` (4 bộ). Nền: 1048 · 168 · 271 · 8 → sau E2: **1054 · 173 · 271 · 8, 0 lỗi**.
 - Ảnh: `CHI=mang-loi,lam-bai MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>`
