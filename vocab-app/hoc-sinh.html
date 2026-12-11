@@ -538,7 +538,7 @@
         // Cả thẻ gọi openSet; nút "Vào học" KHÔNG có onclick riêng — cú bấm nổi lên thẻ,
         // nên mỗi lần bấm chỉ mở bộ một lần. Nút vẫn là đường vào bằng bàn phím.
         return `<div class="card ${cls}" onclick="openSet('${s.id}')">
-          <h3 class="sc-title">${esc(s.title)}</h3>
+          <h3 class="sc-title" title="${esc(s.title)}">${esc(s.title)}</h3>
           ${nhan ? `<div class="sc-tags">${nhan}</div>` : ""}
           <div class="sc-day">
             <div class="sc-bar" title="Đã học ${daHoc}/${st.total} từ — ${soLieu}">
@@ -1761,7 +1761,8 @@
       curBundle = await loadSetBundle(student.id, setId);
       const st = soLieuBo(curBundle.words, await loadConfig());
       // bộ 0 từ: không có gì để học → ẩn hai nút vào học (dòng giải thích nằm ở renderSetWords)
-      document.querySelector("#view-set .hai-nut-lon").classList.toggle("hidden", !curBundle.words.length);
+      document.querySelectorAll("#view-set .hai-nut-lon, #view-set .hang-tim, #view-set .chu-bac")
+        .forEach(e => e.classList.toggle("hidden", !curBundle.words.length));
       document.getElementById("set-han").innerHTML = s ? nhanHanHtml(s, st, todayStr()) : "";
       veTienDoBo(st);
       renderSetWords();
@@ -1961,17 +1962,19 @@
       // nhau, đúng hàng lối" — nút còn lại đứng đúng nửa phải như mọi dòng khác, không
       // phình ra cả hàng thành nút to nhất danh sách.
       const trai = uuTienDuoc
-        ? `<button class="btn-sm btn-ghost w-uutien" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
+        ? `<button class="btn-sm btn-ghost w-uutien" role="menuitem" data-uutien="${id}" data-uutien-ten="${esc(ten)}"
              data-tip="Đưa từ này vào phần ôn hôm nay. Nếu hôm nay đã đủ ${CAP_ON_TAP_UI} từ thì nó xếp hàng vào buổi gần nhất còn chỗ.">${NUT_UU_TIEN}</button>`
-        : `<span class="w-nut-trong" aria-hidden="true"></span>`;
+        : "";
       const phai = retired
-        ? `<button class="btn-sm btn-ghost" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
+        ? `<button class="btn-sm btn-ghost" role="menuitem" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
         : choDuyet
           // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
           // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
-          ? `<button class="btn-sm btn-ghost" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
-          : `<button class="btn-sm btn-ghost w-thuoc" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Đã thuộc</button>`;
-      return `<div class="w-nut">${trai}${phai}</div>`;
+          ? `<button class="btn-sm btn-ghost" role="menuitem" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
+          : `<button class="btn-sm btn-ghost w-thuoc" role="menuitem" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Đã thuộc</button>`;
+      // B4: hai nút nằm trong menu ⋯ (mở/đóng ở nutTheoDuLieu("data-menu-tu") phía dưới)
+      return `<div class="w-nut"><button class="btn-ghost nut-them" type="button" data-menu-tu aria-haspopup="menu" aria-expanded="false"
+          aria-label="Thêm lựa chọn cho từ ${esc(ten)}">⋯</button><div class="w-menu" role="menu" hidden>${trai}${phai}</div></div>`;
     }
     // Chữ của nút Ưu tiên — dùng ở hàng nút VÀ chỗ trả nút về sau khi huỷ/lỗi, để
     // hai chỗ không bao giờ lệch nhau (Pop sticker 11/2026: biểu tượng SVG thay ⚡).
@@ -2299,6 +2302,22 @@
     nutTheoDuLieu("data-mo-tu", el => moTu(el.dataset.moTu, el.dataset.moTuTen, el.dataset.moTuOn === "1"));
     nutTheoDuLieu("data-thuoc", el => danhDauThuoc(el.dataset.thuoc, el.dataset.thuocTen));
     nutTheoDuLieu("data-uutien", el => uuTienTu(el.dataset.uutien, el.dataset.uutienTen));
+    // Menu ⋯ của dòng từ (B4): bấm ⋯ mở/đóng; chạm ra ngoài, chọn một mục hay Esc thì đóng.
+    function dongMenuTu(giu) {
+      document.querySelectorAll(".w-menu:not([hidden])").forEach(m => {
+        if (m === giu) return;
+        m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false");
+      });
+    }
+    nutTheoDuLieu("data-menu-tu", nut => {
+      const m = nut.nextElementSibling, mo = m.hidden;
+      dongMenuTu(m); m.hidden = !mo; nut.setAttribute("aria-expanded", String(mo));
+    });
+    document.addEventListener("click", e => { if (!e.target.closest?.("[data-menu-tu]")) dongMenuTu(); });
+    document.addEventListener("keydown", e => {
+      const m = e.key === "Escape" && document.querySelector(".w-menu:not([hidden])");
+      if (m) { const nut = m.previousElementSibling; dongMenuTu(); nut.focus(); }
+    });
 
     // ---------------- TIẾN ĐỘ CỦA TÔI ----------------
     let pgData = null;

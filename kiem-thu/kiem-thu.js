@@ -12421,14 +12421,14 @@ HARD.unref && HARD.unref();
     });
   }
 
-  check("nút Ưu tiên và Đã thuộc phải nằm HAI ĐẦU, không dồn một chỗ", () => {
+  check("nút Ưu tiên và Đã thuộc nằm trong menu ⋯ của dòng từ, mục cao ≥ 44px", () => {
     // Hai việc ngược hẳn nhau. Bấm nhầm "Đã thuộc" thì phải chờ thầy/cô duyệt mới
-    // lấy lại được, nên tuyệt đối không để chúng cạnh nhau.
+    // lấy lại được. Từ đề xuất B4 (10/12) chúng nằm trong menu ⋯ nên không còn ở sát
+    // nhau như một hàng nút; mỗi mục cao 44px, cách nhau.
     const css = S.css;
-    if (!/\.w-nut\s*\{[^}]*display:\s*grid/.test(css)) return "thiếu CSS hàng nút";
-    if (!/\.w-nut\s*\{[^}]*grid-auto-columns:\s*1fr/.test(css))
-      return "hai nút không chia đều một hàng";
-    if (/\.w-nut\s*\{[^}]*flex-wrap/.test(css)) return "vẫn cho hàng nút xuống dòng";
+    if (!/\.w-menu\s*\{[^}]*position:\s*absolute/.test(css)) return "thiếu CSS menu ⋯";
+    if (!/\.w-menu > button\s*\{[^}]*min-height:\s*44px/.test(css)) return "mục menu thấp hơn 44px";
+    if (!/\.nut-them\s*\{[^}]*height:\s*44px/.test(css)) return "nút ⋯ thấp hơn 44px";
     const src = S.src;
     if (!/function hangNutTu\(/.test(src)) return "không có hàm dựng hàng nút dùng chung";
     const mh = src.match(/function hangNutTu\([\s\S]*?\n    \}/);
@@ -17723,7 +17723,7 @@ HARD.unref && HARD.unref();
     return xau.length ? `${xau.length}/${rows.length} dòng sai ô bậc` : true;
   });
   // --- Pop sticker đợt 2 (Phase C): dòng từ một tín hiệu trạng thái, luôn đủ hai ô nút ---
-  check("pop đợt 2: dòng từ — không nhãn bậc bằng chữ, không thanh %, không trùng chữ 'Đã thuộc', luôn 2 ô nút", () => {
+  check("pop đợt 2: dòng từ — không nhãn bậc bằng chữ, không thanh %, không trùng chữ 'Đã thuộc', một nút ⋯", () => {
     const d = S.win.document, rows = [...d.querySelectorAll("#set-words .word-row")], loi = [];
     if (!rows.length) return "không có dòng từ";
     rows.forEach(r => {
@@ -17731,8 +17731,8 @@ HARD.unref && HARD.unref();
       const nhan = [...r.querySelectorAll(".w-state .badge")].map(b => b.textContent.trim());
       if (nhan.length > 1) loi.push("nhiều hơn một nhãn: " + nhan.join(" | "));
       const nut = [...r.querySelectorAll(".w-nut > *")];
-      if (nut.length !== 2) loi.push(nut.length + " ô nút");
-      const chuNut = nut.map(x => x.textContent.trim().toLowerCase()).filter(Boolean);
+      if (nut.length !== 2 || !nut[0].classList.contains("nut-them")) loi.push("thiếu nút ⋯ + menu: " + nut.length);
+      const chuNut = nut.map(x => x.textContent.trim().toLowerCase()).filter(c => c && c !== "⋯");
       if (nhan.some(n => chuNut.some(c => c && n.toLowerCase().includes(c)))) loi.push("nhãn trùng chữ với nút: " + nhan.join(" | "));
     });
     return loi.length ? [...new Set(loi)].slice(0, 3).join(" · ") : true;
@@ -20429,6 +20429,42 @@ HARD.unref && HARD.unref();
       await S.win.eval(`_qCache.clear(); bustQueryCache(); xoaGoiCuaEm(student.id, "set1")`);
       S.win.document.getElementById("bang-canh-bao")?.remove();
     }
+  });
+
+  check("ĐỀ XUẤT B3: thẻ bộ mang đủ tên trong title (tên dài bị kẹp vẫn xem được đủ)", () => {
+    const ten = "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu \"quan trọng\" & hơn nữa";
+    const h = S.win.theBoHtml({ id: "x", title: ten, _via: "class" },
+      { total: 3, mastered: 0, learned: 1, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 2 }, S.win.todayStr());
+    const d = S.win.document.createElement("div"); d.innerHTML = h;
+    const t = d.querySelector(".sc-title");
+    return t && t.getAttribute("title") === ten ? true : "h3.sc-title thiếu title đủ tên: " + (t && t.getAttribute("title"));
+  });
+
+  check("ĐỀ XUẤT B4: menu ⋯ của dòng từ — aria đúng, mở/đóng bằng ⋯, Esc đóng, chọn mục gọi đúng hàm cũ", () => {
+    const w = S.win, d = w.document, loi = [];
+    const hop = d.createElement("div");
+    hop.innerHTML = w.eval(`hangNutTu("wB4", "habitat", { stage: 2, next_review_date: "2099-01-01" }, false, false)`);
+    d.body.appendChild(hop);
+    const goc = { u: w.uuTienTu, n: w.selfRetireWord }, goi = [];
+    w.uuTienTu = (id, ten) => goi.push("uutien:" + id + ":" + ten);
+    w.selfRetireWord = (id, ten) => goi.push("nghi:" + id + ":" + ten);
+    try {
+      const nut = hop.querySelector(".nut-them"), menu = hop.querySelector(".w-menu");
+      const bam = el => el.dispatchEvent(new w.Event("click", { bubbles: true, cancelable: true }));
+      if (!nut || !menu) return "thiếu nút ⋯ hoặc menu";
+      if (nut.getAttribute("aria-haspopup") !== "menu" || nut.getAttribute("aria-expanded") !== "false" || !menu.hidden)
+        loi.push("trạng thái đầu: aria/ẩn sai");
+      if (hop.querySelectorAll(".w-nut > button").length !== 1) loi.push("ngoài ⋯ còn nút khác nằm ngoài menu");
+      bam(nut);
+      if (menu.hidden || nut.getAttribute("aria-expanded") !== "true") loi.push("bấm ⋯ không mở menu");
+      d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (!menu.hidden || nut.getAttribute("aria-expanded") !== "false") loi.push("Esc không đóng menu");
+      bam(nut); bam(hop.querySelector("[data-uutien]"));
+      bam(nut); bam(hop.querySelector("[data-nghi]"));
+      if (goi.join("|") !== "uutien:wB4:habitat|nghi:wB4:habitat") loi.push("mục menu gọi sai hàm: " + goi.join("|"));
+      if (!menu.hidden) loi.push("chọn một mục mà menu còn mở");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { w.uuTienTu = goc.u; w.selfRetireWord = goc.n; hop.remove(); }
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

@@ -1266,21 +1266,12 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           const term = r.querySelector(".term").getBoundingClientRect();
           if (b.left < term.right - 1 || b.top > term.bottom) loi.push("ô bậc không nằm bên phải từ");
           if (b.right > rr.right + 1) loi.push("ô bậc thò khỏi dòng");
-          // hai nút bằng nhau, cùng hàng (luật PG "đúng hàng lối")
-          // Pop sticker đợt 2: LUÔN hai ô bằng nhau (thiếu nút Ưu tiên thì ô trống giữ chỗ),
-          // cách nhau ≥ 16px (hai việc ngược nhau), nút ≥ 40px (sàn cũ 36px — đợt 2 bỏ thanh %
-          // và nhãn trùng nên dòng vẫn ≤ 170px, xem phép thử dưới)
-          const o = [...r.querySelectorAll(".w-nut > *")].map(x => x.getBoundingClientRect());
-          if (o.length !== 2) loi.push(o.length + " ô nút");
-          else {
-            if (Math.abs(o[0].width - o[1].width) > 1 || Math.abs(o[0].top - o[1].top) > 1) loi.push("hai ô nút lệch");
-            if (o[1].left - o[0].right < 15.5) loi.push(`hai nút cách ${Math.round(o[1].left - o[0].right)}px`);
-          }
+          // B4 (10/12): Ưu tiên / Đã thuộc nằm trong menu ⋯; ngoài dòng chỉ còn MỘT nút ⋯ ≥ 44px
           const n = [...r.querySelectorAll(".w-nut > button")].map(x => x.getBoundingClientRect());
-          n.forEach(x => { if (x.height < 40) loi.push("nút thấp " + Math.round(x.height)); });
+          if (n.length !== 1) loi.push(n.length + " nút ngoài menu");
+          n.forEach(x => { if (x.height < 44 || x.width < 44) loi.push("nút ⋯ " + Math.round(x.width) + "×" + Math.round(x.height)); });
           const doc = r.querySelector(".nut-doc").getBoundingClientRect();
           if (doc.width < 40 || doc.height < 40) loi.push(`nút nghe ${Math.round(doc.width)}×${Math.round(doc.height)}`);
-          r.querySelectorAll(".w-nut > button").forEach(x => { if (x.scrollWidth > x.clientWidth + 1) loi.push("chữ nút bị cắt: " + x.textContent.trim()); });
           r.querySelectorAll("*").forEach(el => { const e = el.getBoundingClientRect(); if (e.width && e.right > w + 1) loi.push((el.className.baseVal ?? el.className) + " tràn"); });
         });
         // máy tính: tiêu đề cột phải thẳng cột với ô bên dưới
@@ -1291,7 +1282,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         khung.innerHTML = ""; switchView("home");
         return [...new Set(loi)].slice(0, 4);
       });
-      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật; luôn 2 ô nút bằng nhau cách ≥16px, nút + nút nghe ≥ 40px`, !dt2.length, dt2.join(" · "));
+      ghi(`pop: ô bậc nhớ vuông, không bị bóp @${rong}px — dòng từ thật; một nút ⋯ ≥ 44px, nút nghe ≥ 40px`, !dt2.length, dt2.join(" · "));
       // ---- Dòng từ GỌN trên điện thoại: một dòng mẫu đủ thông tin ≤ 170px ----
       // Bộ 29 từ mà mỗi từ ~250px là cuộn 7 màn hình. Dòng mẫu có ĐỦ: từ + loa +
       // phiên âm, ô bậc, nhãn lịch ôn + nhãn trạng thái, nghĩa, câu ví dụ, thanh %
@@ -1323,6 +1314,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         });
         ghi(`pop: dòng từ @${rong}px — một từ đầy đủ ≤ 170px, nhãn một hàng bên trái`, cao.h <= 170 && !cao.loi.length,
             `cao ${cao.h}px (${cao.phan}) ` + cao.loi.join(" · "));
+        // ĐỀ XUẤT B4: hai nút đã gom vào ⋯ nên dòng mẫu phải thấp hơn nhiều (trước ~190px)
+        if (rong === 390) ghi("ĐỀ XUẤT B4: dòng từ @390px — cao ≤ 120px (trước ≥ 170px)", cao.h <= 120, `cao ${cao.h}px (${cao.phan})`);
       }
       // ---- Task 3.3: lưới dạng bài — MỘT cột < 768px, HAI cột từ 768px; thẻ khoá không bóng ----
       const mg = await p.evaluate(() => {
@@ -2841,6 +2834,18 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return { cao, ky: /TypeError|Failed to fetch/.test(document.body.innerText) };
       });
       ghi("ĐỀ XUẤT B2: khối báo lỗi Ôn tập @360px — nút Thử lại ≥ 44px, không chữ kỹ thuật", kq.cao.length >= 1 && kq.cao.every(h => h >= 44) && !kq.ky, JSON.stringify(kq));
+      await ctx.close(); }
+    // ĐỀ XUẤT B3: tên bộ dài kẹp tối đa 3 dòng; tên ≤ 90 ký tự hiện đủ
+    { const { ctx, p } = await mo("hoc-sinh.html");
+      const kq = await p.evaluate(() => {
+        const ten90 = "Từ vựng chủ đề môi trường và biến đổi khí hậu cho lớp IELTS — tuần 1 bộ A".padEnd(88, "x"), ten120 = "CP.FT130 - AUG W1 — " + "Từ vựng chủ đề môi trường và biến đổi khí hậu ".repeat(3);
+        const d = document.createElement("div"); d.id = "b3-mau";
+        d.innerHTML = [ten90, ten120].map(t => `<div class="card set-card"><h3 class="sc-title" title="${t}">${t}</h3></div>`).join("");
+        document.querySelector("main, .container").appendChild(d);
+        const [a, b] = [...d.querySelectorAll(".sc-title")], dong = e => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight));
+        return { dong90: dong(a), cat90: a.scrollHeight > a.clientHeight + 1, dong120: dong(b), cat120: b.scrollHeight > b.clientHeight + 1 };
+      });
+      ghi("ĐỀ XUẤT B3: tên bộ @360px — 88 ký tự hiện đủ, 120 ký tự kẹp đúng 3 dòng", !kq.cat90 && kq.dong90 <= 3 && kq.dong120 === 3 && kq.cat120, JSON.stringify(kq));
       await ctx.close(); }
   }
 

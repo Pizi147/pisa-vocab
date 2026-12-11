@@ -30,6 +30,7 @@ const MAN = [
   // U1 10/12: cảnh khó — tên rất dài, bộ 0 từ, bộ 80 từ, mạng lỗi (kho trả lỗi mọi truy vấn)
   ["trang-chu-ten-dai", "hoc-sinh.html", "student.display_name = 'Nguyễn Hoàng Phương Thảo Nguyên Khánh Linh'; showHome()"],
   ["chi-tiet-bo-trong", "hoc-sinh.html", "openSet('set4')"],
+  ["chi-tiet-bo-menu", "hoc-sinh.html", "openSet('set1').then(() => document.querySelector('[data-menu-tu]').click())"],
   ["chi-tiet-bo-nhieu", "hoc-sinh.html", "openSet('set5')"],
   ["mang-loi-trang-chu", "hoc-sinh.html", "LOI_MANG(); showHome()"],
   ["mang-loi-tien-do", "hoc-sinh.html", "LOI_MANG(); showMyProgress()"],
