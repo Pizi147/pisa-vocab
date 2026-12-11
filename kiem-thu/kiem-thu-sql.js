@@ -1655,6 +1655,70 @@ try {
       n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V23");
 } catch (e) { bao("V25 TỪ CHỐI cài khi kho chưa đủ V24", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// ĐỀ XUẤT E2 — V26: cờ "từ mới" trên question_attempts (rà soát V2, 11/12/2026)
+// ============================================================
+// Web gửi cờ trong p_srs.tu_moi (chữ ký hàm giữ nguyên). Lượt đầu ngày lưu cờ, lượt thường false,
+// web cũ (không gửi khoá) để null — demTuMoiTuanNay đếm null theo luật cũ.
+const V26 = path.join(GOC, "V26-MIGRATION-TU-MOI-TRONG-TUAN.sql");
+const HS26 = "26262626-0000-0000-0000-00000000aaaa";
+const BO26 = "26262626-0000-0000-0000-000000000001";
+const T26 = n => `26262626-0000-0000-0000-0000000000a${n}`;
+try {
+  const v26txt = fs.existsSync(V26) ? fs.readFileSync(V26, "utf8") : "";
+  bao("V26 có mặt và không có dòng chú thích (trình soạn SQL của Supabase báo lỗi)", !!v26txt && !/--/.test(v26txt),
+      !v26txt ? "thiếu V26-MIGRATION-TU-MOI-TRONG-TUAN.sql" : "còn chú thích: " + (v26txt.split("\n").find(d => /--/.test(d)) || "").trim());
+  psql(["-d", "pisa", "-q", "-c", `
+    insert into students (id, display_name, username, password_hash) values ('${HS26}', 'KT V26', 'kt_v26', 'x') on conflict (id) do nothing;
+    insert into vocab_sets (id, title) values ('${BO26}', 'KT V26 bo') on conflict (id) do nothing;
+    insert into vocab_words (id, set_id, term) values
+      ('${T26(1)}', '${BO26}', 'v26_moi'), ('${T26(2)}', '${BO26}', 'v26_giao'), ('${T26(3)}', '${BO26}', 'v26_web_cu')
+      on conflict (id) do nothing;
+    delete from srs_states where student_id = '${HS26}';
+    delete from question_attempts where student_id = '${HS26}';`]);
+  psql(["-d", "pisa", "-q", "-f", V26]);
+  psql(["-d", "pisa", "-q", "-f", V26]);
+  const ver26 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V26 cài được sau V25, dán lại lần hai vẫn chạy, kho báo bản 26", ver26 === "26", "trả về: " + ver26);
+  const ghi26 = (tu, srs) => psql(["-d", "pisa", "-t", "-A", "-c",
+    `select ghi_luot_tra_loi_v15('${HS26}'::uuid, null, '${tu}'::uuid, null,
+       'meaning_mc', 'correct', '${srs}'::jsonb, null, false, null, null, null)->>'first_of_day'`]).trim();
+  const S26 = `"stage":1,"next_review_date":"2026-12-12","correct_days":1,"lapses":0`;
+  const f1 = ghi26(T26(1), `{${S26},"tu_moi":true}`);
+  const f2 = ghi26(T26(1), `{${S26},"tu_moi":true}`);
+  ghi26(T26(2), `{${S26},"tu_moi":false}`);
+  ghi26(T26(3), `{${S26}}`);
+  const co = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select string_agg(w.term || ':' || a.is_first_of_day || ':' || coalesce(a.tu_moi::text, 'null'), ' ' order by w.term, a.is_first_of_day desc)
+       from question_attempts a join vocab_words w on w.id = a.word_id where a.student_id = '${HS26}'`]).trim();
+  bao("V26: lượt đầu ngày lưu cờ tu_moi, lượt 2 trong ngày ghi false, web cũ (không khoá) để null",
+      f1 === "true" && f2 === "false"
+        && co === "v26_giao:true:false v26_moi:true:true v26_moi:false:false v26_web_cu:true:null",
+      `đầu ngày: ${f1}/${f2} · ${co}`);
+  const srs26 = psql(["-d", "pisa", "-t", "-A", "-c",
+    `select count(*) from srs_states where student_id = '${HS26}' and stage = 1 and hoan_tat_bac_5 is null`]).trim();
+  bao("V26: hàm ghi vẫn ghi bậc như cũ (khoá tu_moi không lọt vào srs_states, không đặt dấu bậc 5)", srs26 === "3", "số dòng đúng: " + srs26);
+  psql(["-d", "pisa", "-q", "-c", `
+    delete from question_attempts where student_id = '${HS26}';
+    delete from srs_states where student_id = '${HS26}';
+    delete from vocab_words where set_id = '${BO26}';
+    delete from vocab_sets where id = '${BO26}';
+    delete from students where id = '${HS26}';`]);
+} catch (e) {
+  bao("V26 cài được sau V25 và lưu cờ tu_moi", false, String(e.stderr || e.stdout || e.message).slice(0, 500));
+}
+try {
+  const ten = "pisa_v26_v24";
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+  psql(["-d", ten, "-q", "-c", `create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 24 $x$;`]);
+  let n = null;
+  try { psql(["-d", ten, "-q", "-f", V26]); } catch (e) { n = String(e.stderr || e.stdout || e.message); }
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  bao("V26 TỪ CHỐI cài khi kho mới ở V24, và NÓI RÕ vì sao", !!n && /cần ít nhất 25/.test(n),
+      n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V24");
+} catch (e) { bao("V26 TỪ CHỐI cài khi kho chưa đủ V25", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào
