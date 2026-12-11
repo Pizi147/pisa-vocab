@@ -20,7 +20,7 @@
   `chartKpis` (khung biểu đồ), `_doDaiChuoi` (game). admin.html không sửa (bản in đã dùng `getStudentActivity().streak`).
   Câu 🧊 trong `loiGiuChuoi(…, dongBang)`. Ảnh: chup-man-hinh.js dữ liệu flow hụt ds(-3) → chuỗi vẫn 5 + câu 🧊.
 - Tài liệu: CAY-CODE.md, BAT-DAU-TAI-DAY.md (§4b-3 + mục 6a-de-xuat-c-10-12).
-- `npm test`: logic 1036 · sql 163 · mobile 262 · sao-lưu 8 — 0 lỗi (đo lại sau commit cuối).
+- `npm test`: logic 1030 · sql 163 · mobile 262 · sao-lưu 8 — 0 lỗi (đo lại sau commit cuối).
 
 ## Cho điều phối
 - CACHE +1 (có tệp mới js/chuoi.js trong SHELL). Không có SQL. PG không phải chạy gì thêm ngoài deploy.
