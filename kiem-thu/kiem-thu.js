@@ -140,6 +140,9 @@ function cotChuaCo(table, row) {
 function cotDocChuaCo(table, cols) {
   if (table === "question_attempts" && RPC_VER < 15 && String(cols || "").includes("sense_id"))
     return { code: "42703", message: "column question_attempts.sense_id does not exist" };
+  // tu_moi ← V26 (rà soát V2: cờ "từ mới" của lượt trả lời)
+  if (table === "question_attempts" && RPC_VER < 26 && String(cols || "").includes("tu_moi"))
+    return { code: "42703", message: "column question_attempts.tu_moi does not exist" };
   return null;
 }
 // ⚠️ `bo: n` = CHO QUA n lượt ghi đầu rồi mới hỏng.
@@ -760,13 +763,17 @@ const sbMock = {
       is_first_of_day: dau, answered_at: new Date().toISOString(),
       idem_key: RPC_VER >= 14 ? (args.p_idem || null) : undefined,
       item_index: laV15 && args.p_item_index != null ? args.p_item_index : null,
-      sense_id: laV15 ? (args.p_sense_id || null) : null });
+      sense_id: laV15 ? (args.p_sense_id || null) : null,
+      // V26: lượt đầu ngày lưu p_srs.tu_moi, lượt thường false; không có khoá (web cũ) → null
+      tu_moi: laV15 && RPC_VER >= 26 && args.p_srs && "tu_moi" in args.p_srs
+        ? (dau ? !!args.p_srs.tu_moi : false) : null });
     if (dau && args.p_srs) {
       // Hàm V12 KHÔNG có cột recover_stage trong lệnh ghi — bỏ nó ra để phép thử
       // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
       const gui = { ...args.p_srs };
       if (RPC_VER < 13) delete gui.recover_stage;
       if (RPC_VER < 24) delete gui.lan_quen_cuoi;     // hàm trước V24 không biết cột
+      delete gui.tu_moi;                              // cờ của lượt trả lời, không phải cột srs
       const cu = DB.srs_states.find(r => String(r.student_id) === String(args.p_student)
         && String(r.word_id) === String(args.p_word));
       if (cu) Object.assign(cu, gui, { auto_qua_han: false });
@@ -20002,7 +20009,7 @@ HARD.unref && HARD.unref();
   check("G2 · L3: chuông kho thiếu RIÊNG V24 nói 'không mất kết quả học' (giữ luật cũ)", () => {
     const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
     // V25 (chỉ tốc độ) cũng thiếu: vẫn phải nói "không mất kết quả học"
-    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
+    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql,V26-MIGRATION-TU-MOI-TRONG-TUAN.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
     if (!kt.chiLuat) return "V24 bị xếp như file làm mất kết quả học";
     const kt18 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(17))"));
     return kt18.chiLuat ? "thiếu cả V18 mà vẫn nói 'không mất gì'" : true;
@@ -20972,6 +20979,63 @@ HARD.unref && HARD.unref();
       if (od(cuK) - od(cu) !== 12) loi.push(`dựng sai cảnh: bỏ flow mà 'Từ quá hạn' chênh ${od(cuK) - od(cu)} (phải 12)`);
       return loi.length ? loi.join(" · ") : true;
     } finally { V25_BAT = false; globalThis.QLOG = null; DB.students.length = nS; don(); FA.win.eval("bustQueryCache()"); }
+  });
+
+  // ============================================================
+  // ĐỀ XUẤT E2 (11/12/2026) — V2: "từ mới trong tuần" lúc mở trang = lúc đang học (V26)
+  // ============================================================
+  // Cảnh rà soát V2: thầy/cô ➕ Giao thêm từ (dòng bậc 1 có sẵn), em học trong BÀI TẬP. Đang học
+  // recordAttempt đếm 0 (đúng); mở lại trang demTuMoiTuanNay đếm thành từ mới. V26 lưu cờ tu_moi.
+  await check("ĐỀ XUẤT E2 V2: kho V26 — từ giao thêm học trong bài tập không thành từ mới lúc mở trang; tổng khớp lúc đang học", async () => {
+    const sid = "sE2v2", ss = "ssE2v2", cuBat = RPC_BAT, cuVer = RPC_VER, loi = [];
+    const nS = DB.study_sessions.length;
+    const don = () => {
+      DB.srs_states = DB.srs_states.filter(x => x.student_id !== sid);
+      DB.question_attempts = DB.question_attempts.filter(x => x.student_id !== sid);
+      DB.study_sessions.length = nS;
+    };
+    const dung = () => {
+      don();
+      DB.study_sessions.push({ id: ss, student_id: sid, set_id: "set1", kind: "exercise", mode: "meaning_mc",
+        round_no: 1, status: "in_progress", session_date: ngayThu(Date.now()), current_index: 0, state: {},
+        question_order: [{ word_id: "wE2a" }, { word_id: "wE2b" }] });
+      // wE2a: thầy/cô giao thêm (bậc 1, chưa trả lời) · wE2b: chưa có dòng (bậc 0) — từ mới thật
+      DB.srs_states.push({ id: "srsE2a", student_id: sid, word_id: "wE2a", stage: 1, correct_days: 0, lapses: 0,
+        is_retired: false, self_retired: false, auto_qua_han: false, next_review_date: ngayThu(Date.now()), last_result_date: null });
+    };
+    const lam = () => S.win.eval(`(async function(){
+      _coHamGhiKhoi = null; _coHamV15 = null; _coCotTuMoi = null; _choGuiLai = [0,0,0];
+      try {
+        const a = await recordAttempt("${sid}", "${ss}", "wE2a", null, "meaning_mc", "correct", { nextIndex: 1, done: false }, "${ss}:0:wE2a", 0, null);
+        const b = await recordAttempt("${sid}", "${ss}", "wE2b", null, "meaning_mc", "wrong", { nextIndex: 2, done: true }, "${ss}:1:wE2b", 1, null);
+        const dem = await demTuMoiTuanNay("${sid}");
+        return JSON.stringify({ dangHoc: (a.tuMoi ? 1 : 0) + (b.tuMoi ? 1 : 0), dem, coCot: _coCotTuMoi });
+      } finally { _choGuiLai = [400,1200,3000]; }
+    })()`).then(JSON.parse);
+    try {
+      RPC_BAT = true; RPC_VER = 26; dung();
+      const v26 = await lam();
+      const co = w => (DB.question_attempts.find(a => a.student_id === sid && a.word_id === w) || {}).tu_moi;
+      if (co("wE2a") !== false || co("wE2b") !== true) loi.push(`kho V26 không lưu cờ đúng: wE2a=${co("wE2a")} (phải false), wE2b=${co("wE2b")} (phải true)`);
+      if (v26.dangHoc !== 1) loi.push("lúc đang học đếm " + v26.dangHoc + " (phải 1)");
+      if (v26.dem !== v26.dangHoc) loi.push(`kho V26: mở trang đếm ${v26.dem}, lúc đang học ${v26.dangHoc} — vẫn lệch (V2)`);
+      // kho CHƯA chạy V26: web đọc thiếu cột → lùi về đếm cũ, KHÔNG lỗi (cảnh V2 cũ: 2)
+      RPC_VER = 25; dung();
+      const v25 = await lam();
+      if (v25.coCot !== false) loi.push("kho V25 mà không nhận ra thiếu cột tu_moi");
+      if (v25.dem !== 2) loi.push("kho V25 đếm " + v25.dem + " — phải giữ nguyên luật cũ (2)");
+      return loi.length ? loi.join(" · ") : true;
+    } catch (e) { return "nổ lỗi: " + (e?.message || e); }
+    finally { RPC_BAT = cuBat; RPC_VER = cuVer; don(); S.win.eval("_coCotTuMoi = null; _coHamGhiKhoi = null; _coHamV15 = null"); }
+  });
+  await check("ĐỀ XUẤT E2 V2: cờ tu_moi cùng một biểu thức với tuMoi trả về, chỉ gửi trong p_srs của hàm V15", () => {
+    const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+    if (!/ghiLuotNguyenKhoi\(row, srsMoi, tienDoPhien, idem, oCau, senseId,\s*laTraLoiThat && chuaVaoBac1 && \(upd\.stage \|\| 0\) >= 1\)/.test(t))
+      return "recordAttempt không gửi cờ từ mới (cùng luật chuaVaoBac1) xuống hàm ghi";
+    if (!/p_srs: srsMoi && \{ \.\.\.srsMoi, tu_moi: !!tuMoi \}/.test(t)) return "cờ không đi trong p_srs của goi15";
+    // đường ghi lui upsert thẳng srs_states: nhét tu_moi vào đó là kho từ chối cả lệnh (PGRST204)
+    const d = t.match(/function dungSrsMoi\([\s\S]*?\n\}/);
+    return d && /tu_moi/.test(d[0]) ? "dungSrsMoi có tu_moi — đường ghi lui sẽ hỏng" : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

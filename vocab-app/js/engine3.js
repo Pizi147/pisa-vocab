@@ -2390,7 +2390,10 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
   // ============================================================
-  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId);
+  // V2: cờ "từ mới" đi kèm lượt ghi (V26 lưu vào question_attempts.tu_moi) để lúc mở trang
+  // demTuMoiTuanNay đếm ĐÚNG con số này, khỏi đoán lại từ lịch sử.
+  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId,
+                                     laTraLoiThat && chuaVaoBac1 && (upd.stage || 0) >= 1);
   if (kq) {
     // ⚠️ TRẢ LẠI SỰ THẬT DƯỚI KHO, KHÔNG TRẢ LẠI Ý ĐỊNH CỦA MÁY EM.
     // Bản cũ trả `phienDaTien: !!tienDoPhien` — nghĩa là "có gửi kèm tiến độ
@@ -2999,7 +3002,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 25;
+const KHO_CAN_BAN = 26;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -3014,6 +3017,7 @@ const KHO_FILE_BAN = {
   23: "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql",
   24: "V24-MIGRATION-HAY-QUEN-30-NGAY.sql",
   25: "V25-MIGRATION-TONG-QUAN.sql",
+  26: "V26-MIGRATION-TU-MOI-TRONG-TUAN.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -3026,8 +3030,9 @@ const KHO_FILE_BAN = {
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
 const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25]);
-// Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn).
-const KHO_BAN_DOI_LUAT = new Set([24]);
+// Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn ·
+// V26: "từ mới trong tuần" lúc mở trang đếm như cũ, lệch với lúc đang học — rà soát V2).
+const KHO_BAN_DOI_LUAT = new Set([24, 26]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -3131,7 +3136,7 @@ async function ghiTienDoPhien(sessionId, { index = null, status = null, state = 
   }
   throw new Error("Không lưu được tiến độ bài làm: " + r.error.message);
 }
-async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) {
+async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId, tuMoi = false) {
   if (_coHamGhiKhoi === false) return null;
   const goi = {
     p_student: row.student_id, p_session: row.session_id, p_word: row.word_id,
@@ -3150,7 +3155,10 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) 
   //
   // Chưa chạy V15 thì lùi về hàm V14 đúng MỘT LẦN rồi nhớ luôn, khỏi thử lại mỗi lượt.
   if (_coHamV15 !== false && row.session_id != null && oCau != null) {
-    const goi15 = { ...goi, p_item_index: oCau, p_sense_id: senseId || null };
+    // Khoá tu_moi nằm TRONG p_srs (không thêm tham số): hàm ≤ V25 chỉ đọc khoá nó biết nên
+    // bỏ qua khoá này — web mới vẫn ghi được trên kho chưa chạy V26. Hàm lấy cờ AND lượt đầu ngày.
+    const goi15 = { ...goi, p_srs: srsMoi && { ...srsMoi, tu_moi: !!tuMoi },
+                    p_item_index: oCau, p_sense_id: senseId || null };
     if (idem && _coCotMaLuot !== false) goi15.p_idem = idem;
     // Có biên nhận (p_idem) thì rớt sóng giữa chừng gửi lại được — hàm V15 nhận ra
     // biên nhận trùng và trả về kết quả cũ chứ không ghi thêm dòng nào.
@@ -5132,13 +5140,32 @@ function ngayThuHaiTuanNay(d = new Date()) {
 //
 // ⚠️ KHÔNG lọc `result = correct` nữa. Trả lời sai lần đầu cũng đưa từ vào bậc 1
 // và làm dày phần ôn tập y như trả lời đúng, nên nó vẫn là một từ mới.
+//
+// ⚠️ V26 (rà soát V2): ba điều kiện trên vẫn ĐOÁN SAI với từ thầy/cô "➕ Giao thêm từ"
+// (dòng bậc 1 có sẵn) mà em học trong BÀI TẬP: lúc học đếm 0, mở lại trang đếm thành
+// từ mới. Kho không lưu "bậc trước khi trả lời" nên lúc mở trang không suy lại được.
+// Nay recordAttempt gửi kèm cờ tu_moi, V26 lưu vào question_attempts.tu_moi:
+//   • lượt đầu tiên trong tuần CÓ cờ (true/false) → theo cờ, đúng con số lúc đang học;
+//   • cờ null (dòng trước V26, máy em còn bản web cũ, đường ghi lui) → ba điều kiện cũ.
+// Kho chưa chạy V26 (thiếu cột → 42703) thì nhớ lại và đọc như cũ, không lỗi.
+let _coCotTuMoi = null;      // null = chưa biết · true = có cột (V26) · false = chưa có
 async function demTuMoiTuanNay(studentId) {
   const thuHai = ngayThuHaiTuanNay();
   const moc = dauNgayVN(thuHai);
-  const trongTuan = await fetchAllStrict(() => sb.from("question_attempts")
-    .select("word_id,session_id,answered_at")
+  const doc = cot => fetchAllStrict(() => sb.from("question_attempts")
+    .select(cot)
     .eq("student_id", studentId).eq("is_first_of_day", true)
     .gte("answered_at", moc).order("id"));
+  let trongTuan = null;
+  if (_coCotTuMoi !== false) {
+    try { trongTuan = await doc("word_id,session_id,answered_at,tu_moi"); _coCotTuMoi = true; }
+    catch (e) {
+      if (!/tu_moi/.test(String(e?.message || e)) || !/42703|does not exist|PGRST204/i.test(String(e?.message || e)))
+        throw e;
+      _coCotTuMoi = false;
+    }
+  }
+  if (!trongTuan) trongTuan = await doc("word_id,session_id,answered_at");
   // Lượt đầu ngày SỚM NHẤT của mỗi từ trong tuần này — đó là lượt đã đưa từ vào bậc 1.
   const dauTien = new Map();
   (trongTuan || []).forEach(a => {
@@ -5146,8 +5173,13 @@ async function demTuMoiTuanNay(studentId) {
     const cu = dauTien.get(a.word_id);
     if (!cu || String(a.answered_at) < String(cu.answered_at)) dauTien.set(a.word_id, a);
   });
-  const ids = [...dauTien.keys()];
-  if (!ids.length) return 0;
+  let theoCo = 0;
+  const ids = [];
+  dauTien.forEach((a, id) => {
+    if (a.tu_moi === true) theoCo++;
+    else if (a.tu_moi == null) ids.push(id);         // false = đã biết chắc: không phải từ mới
+  });
+  if (!ids.length) return theoCo;
   // ⚠️ CẮT LÔ. PostgREST nhét cả danh sách mã vào URL; một em chăm có thể chạm
   // vài trăm từ một tuần, quá dài là máy chủ từ chối và fetchAll trả MẢNG RỖNG —
   // lúc đó mọi từ đều bị coi là mới và em bị nhắc oan. Đã gặp đúng lỗi này ở
@@ -5160,7 +5192,7 @@ async function demTuMoiTuanNay(studentId) {
     .in("word_id", lo).order("id"),
     "Không đếm được số từ mới trong tuần")).forEach(a => cu.add(a.word_id));
   const moiTinh = ids.filter(id => !cu.has(id));
-  if (!moiTinh.length) return 0;
+  if (!moiTinh.length) return theoCo;
 
   // Buổi nào trong số các buổi chứa lượt đầu tiên ấy là buổi ÔN TẬP?
   // Hỏi thẳng theo đúng danh sách mã buổi cần biết — nhỏ và chính xác hơn là quét
@@ -5172,7 +5204,7 @@ async function demTuMoiTuanNay(studentId) {
       .eq("kind", "daily_review").in("id", lo).order("id"),
       "Không đọc được danh sách buổi ôn")).forEach(x => phienOn.add(String(x.id)));
 
-  return moiTinh.filter(id => !phienOn.has(String(dauTien.get(id).session_id))).length;
+  return theoCo + moiTinh.filter(id => !phienOn.has(String(dauTien.get(id).session_id))).length;
 }
 
 // ============================================================
