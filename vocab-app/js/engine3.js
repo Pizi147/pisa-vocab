@@ -2559,6 +2559,23 @@ function docTomTatLuot(tuNgay) {
 function docSrsTatCa() {
   return nhoTam("tomtat:srs", () => _goiTomTat("srs_tat_ca"), QCACHE_TTL, ["srs_states"]);
 }
+// SỐ TỔNG QUAN CỦA TỪNG EM (đề xuất 12, V25): [{ student_id, den_han, qua_han_that, cho_toi_luot, dang_hoc }]
+// hoặc null nếu kho chưa chạy V25 — khi đó Tổng quan tự tính bằng tomTatTongQuanJs trên docSrs().
+function docTomTatTongQuan() {
+  return nhoTam("tomtat:tongquan", () => _goiTomTat("tom_tat_tong_quan"), QCACHE_TTL, ["srs_states", "study_sessions"]);
+}
+// Cùng con số hàm tom_tat_tong_quan (V25) tính trên máy chủ — kiem-thu-sql.js so TỪNG Ô hai bên.
+//   den_han = denHanRoi · qua_han_that / cho_toi_luot = demQuaHanThat (bỏ quên / chờ tới lượt) · dang_hoc = laTuDangHoc
+// dau = docDauNgayAdmin(): { flow: {em: Set ngày}, visit: {em: Set ngày} }.
+function tomTatTongQuanJs(srs, dau) {
+  const theoEm = {};
+  (srs || []).forEach(s => (theoEm[s.student_id] = theoEm[s.student_id] || []).push(s));
+  return Object.entries(theoEm).map(([id, ds]) => {
+    const o = overdueSummary(ds, mocChoToiLuot(giuTheoDau(dau?.flow?.[id], dau?.visit?.[id])));
+    return { student_id: id, den_han: o.due + o.od + o.cho, qua_han_that: o.od, cho_toi_luot: o.cho,
+             dang_hoc: ds.filter(laTuDangHoc).length };
+  });
+}
 // Lượt ĐẦU NGÀY gần nhất của từng (em, từ): [{ student_id, word_id, t, d }].
 // t = tổng lượt trong cửa sổ, d = số lượt đúng.
 function docFodGanDay(tuNgay, soLuot) {
@@ -2968,7 +2985,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 24;
+const KHO_CAN_BAN = 25;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2982,6 +2999,7 @@ const KHO_FILE_BAN = {
   22: "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql",
   23: "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql",
   24: "V24-MIGRATION-HAY-QUEN-30-NGAY.sql",
+  25: "V25-MIGRATION-TONG-QUAN.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -2993,7 +3011,7 @@ const KHO_FILE_BAN = {
 //
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
-const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23]);
+const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25]);
 // Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn).
 const KHO_BAN_DOI_LUAT = new Set([24]);
 

@@ -365,6 +365,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 |---|---|---|
 | Lượt trả lời gom theo (em, ngày VN) | `docLuotTheoNgay` · `docLuotAdmin` | `tom_tat_luot_theo_ngay` |
 | Toàn bộ `srs_states` trong một lượt | `docSrs` · `docSrsTatCa` | `srs_tat_ca` |
+| Số Tổng quan từng em (đến hạn · quá hạn thật · chờ tới lượt · đang học) | `docTomTatTongQuan` (V25) · đường lui `tomTatTongQuanJs(docSrs(), dauNgay)` — cùng luật, kiem-thu-sql.js so từng ô | `tom_tat_tong_quan` |
 | Lượt đầu ngày **gần nhất** của từng từ | `docFodChoMucNho` · `docFodGanDay` · `fodThanhMang` | `fod_gan_day` |
 
 ⚠️ Cả trang thầy/cô dùng **một cửa sổ ngày duy nhất** (`ADMIN_NGAY_LUOT` = 30), màn

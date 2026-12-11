@@ -225,6 +225,7 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V22-MIGRATION-TOM-TAT-NOI-DUNG.sql` | ✅ đã chạy (PG báo 04/09/2026) — 1 hàm tóm tắt nội dung, chuông 20 lượt còn 9 |
 | `V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql` | ✅ đã chạy (PG báo 21/11/2026) — 2 hàm tóm tắt: danh mục từ của em, và số câu đã dùng cho chuông. Cắt gần hết dung lượng của cả hai trang. ⚠️ File đã được SỬA sau lần soạn đầu: `tom_tat_tu_cua_em` nay nhận **hai** tham số và trả thêm phần `cu`. Ai đã lỡ dán bản cũ thì **dán lại cả file** — nó tự bỏ hàm một tham số, chạy lại bao nhiêu lần cũng được |
 | `V24-MIGRATION-HAY-QUEN-30-NGAY.sql` | ❌ CHƯA chạy (soạn 10/12/2026) — thêm cột `srs_states.lan_quen_cuoi` (ngày quên gần nhất, điền sẵn từ lượt đầu ngày sai/bỏ qua) + hàm ghi lượt lưu cột đó; `tom_tat_luot_theo_ngay` thêm `bo_qua`, `srs_tat_ca` thêm `lan_quen_cuoi`. "Hay quên" chỉ tính 30 ngày. Chưa dán thì web giữ luật cũ, không mất gì (`KHO_BAN_DOI_LUAT`). Hướng dẫn: `HUONG-DAN-CHAY-V24.md` |
+| `V25-MIGRATION-TONG-QUAN.sql` | ❌ CHƯA chạy (soạn 10/12/2026, đề xuất 12) — hàm chỉ đọc `tom_tat_tong_quan()`: mỗi em `{ student_id, den_han, qua_han_that, cho_toi_luot, dang_hoc }` (cùng luật `tomTatTongQuanJs` trong engine3.js — kiem-thu-sql.js so từng ô). Tổng quan dùng nó thay `srs_tat_ca`. Chỉ tốc độ (`KHO_BAN_CHI_TOC_DO`); chưa dán thì Tổng quan tính như cũ. Hướng dẫn: `HUONG-DAN-CHAY-V25.md` |
 
 Tám file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·

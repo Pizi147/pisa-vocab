@@ -454,6 +454,9 @@ let V21_BAT = false;
 // còn sống, vì kho của PG chưa chạy V22.
 let V22_BAT = false;
 let V23_BAT = false;
+// V25 (đề xuất 12): tom_tat_tong_quan. Mock tính bằng tomTatTongQuanJs (globalThis.TQ_JS) — kiem-thu-sql.js đã
+// chứng minh hàm SQL ra đúng từng ô như hàm JS đó.
+let V25_BAT = false;
 // Phiên bản hàm trên máy chủ:
 //   12 = hàm cũ, bỏ sót recover_stage
 //   13 = đã chạy V13
@@ -558,6 +561,13 @@ const sbMock = {
                    xong: xong === "true", auto: auto === "true", n };
         })
       }, error: null };
+    }
+    if (ten === "tom_tat_tong_quan") {
+      if (!V25_BAT || !globalThis.TQ_JS) return { data: null, error: { code: "PGRST202",
+        message: `Could not find the function public.${ten} in the schema cache` } };
+      const dau = { flow: {}, visit: {} };
+      (DB.study_sessions || []).forEach(r => { if (dau[r.kind]) (dau[r.kind][r.student_id] = dau[r.kind][r.student_id] || new Set()).add(String(r.session_date).slice(0, 10)); });
+      return { data: JSON.parse(JSON.stringify(globalThis.TQ_JS(DB.srs_states || [], dau))), error: null };
     }
     if (ten === "tom_tat_luot_theo_ngay" || ten === "srs_tat_ca" || ten === "fod_gan_day") {
       if (!V21_BAT) return { data: null, error: { code: "PGRST202",
@@ -19986,7 +19996,8 @@ HARD.unref && HARD.unref();
   });
   check("G2 · L3: chuông kho thiếu RIÊNG V24 nói 'không mất kết quả học' (giữ luật cũ)", () => {
     const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
-    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
+    // V25 (chỉ tốc độ) cũng thiếu: vẫn phải nói "không mất kết quả học"
+    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
     if (!kt.chiLuat) return "V24 bị xếp như file làm mất kết quả học";
     const kt18 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(17))"));
     return kt18.chiLuat ? "thiếu cả V18 mà vẫn nói 'không mất gì'" : true;
@@ -20306,6 +20317,42 @@ HARD.unref && HARD.unref();
       return thieu.length ? "vỏ thiếu: " + thieu.join(", ") : true;
     });
   }
+
+  // D2 (đề xuất 12): kho có V25 → Tổng quan nhận số tính sẵn, KHÔNG kéo srs_states/srs_tat_ca về máy.
+  // Kho chưa có V25 → đường cũ. Hai đường phải ra CÙNG con số (cảnh G2: 12 từ chờ tới lượt + từ nợ + từ nghỉ).
+  await check("ĐỀ XUẤT D2: kho có V25 thì Tổng quan không đọc srs_states/srs_tat_ca; có hay không V25 số y hệt", async () => {
+    const id = "sD2", nS = DB.students.length, tu = i => id + "w" + i, srs = [];
+    for (let i = 1; i <= 66; i++) srs.push(i <= 50
+      ? { word_id: tu(i), stage: 3, correct_days: 3, lapses: 0, is_retired: false, self_retired: false, next_review_date: dsRV(2) }
+      : i <= 62 ? { word_id: tu(i), stage: 4, correct_days: 5, lapses: 0, is_retired: false, self_retired: false, next_review_date: dsRV(-1) }
+      : { word_id: tu(i), stage: 1, correct_days: 0, lapses: 0, is_retired: i === 63, self_retired: false,
+          auto_qua_han: i >= 64, next_review_date: dsRV(i === 66 ? 0 : -4) });
+    DB.students.push({ id, display_name: "Em D2", username: id, class_id: null, is_active: true });
+    const don = dungEmF(id, 66, null, srs);
+    globalThis.TQ_JS = FA.win.tomTatTongQuanJs;
+    const xem = async v25 => {
+      V25_BAT = v25; FA.win.eval("for (const k in _coHamTomTat) delete _coHamTomTat[k]; bustQueryCache()"); RPC_GOI.length = 0; globalThis.QLOG = [];
+      await FA.win.eval("_loadOverviewThat()");
+      const docSrs = globalThis.QLOG.filter(t => t === "srs_states").length + RPC_GOI.filter(r => r.ten === "srs_tat_ca").length;
+      globalThis.QLOG = null;
+      return { docSrs, so: FA.win.eval(`JSON.stringify({ tom: ovCache.tom, lop: ovCache.lop,
+        em: [ovCache.per["${id}"].learned, ovCache.per["${id}"].due] })`) };
+    };
+    try {
+      DB.study_sessions.push({ id: id + "flow", student_id: id, kind: "flow", status: "in_progress", session_date: dsRV(-1) });
+      const cu = await xem(false), moi = await xem(true);
+      DB.study_sessions = DB.study_sessions.filter(x => x.id !== id + "flow");
+      const cuK = await xem(false), moiK = await xem(true);
+      const loi = [];
+      if (moi.docSrs || moiK.docSrs) loi.push(`kho có V25 mà Tổng quan vẫn đọc srs ${moi.docSrs} lượt`);
+      if (!cu.docSrs) loi.push("dựng sai cảnh: kho chưa V25 mà không đọc srs");
+      if (moi.so !== cu.so) loi.push("có flow: số V25 ≠ đường cũ " + moi.so.slice(0, 200) + " | " + cu.so.slice(0, 200));
+      if (moiK.so !== cuK.so) loi.push("không flow: số V25 ≠ đường cũ");
+      const od = o => JSON.parse(o.so).tom.od;
+      if (od(cuK) - od(cu) !== 12) loi.push(`dựng sai cảnh: bỏ flow mà 'Từ quá hạn' chênh ${od(cuK) - od(cu)} (phải 12)`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { V25_BAT = false; globalThis.QLOG = null; DB.students.length = nS; don(); FA.win.eval("bustQueryCache()"); }
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
