@@ -27,4 +27,6 @@
 - Không có (không SQL). Xem ảnh, nếu muốn dòng từ gọn hơn nữa → quyết bỏ ví dụ/nhãn trên điện thoại.
 
 ## Lệnh kiểm
-- `npm test` → 1029 · 163 · 265 · 8 — 0 lỗi (10/12; số lấy trước hai sửa nhỏ cuối, chạy lại bên dưới).
+- Nhánh B đã gộp nhánh điều phối (A+C, d4c695e; xung đột chỉ ở kiem-thu.js + BAT-DAU-TAI-DAY.md, giữ đủ các khối).
+- `npm test` → 1047 · 163 · 270 · 8 — 0 lỗi (11/12, sau gộp).
+- Chưa tăng CACHE, chưa tạo PR (điều phối làm).
