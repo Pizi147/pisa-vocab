@@ -45,6 +45,7 @@ Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo 
 - C 06:49: 3 điểm nhỏ XONG (757cd17, test 1034·163·262·8). Chip ghi "🔥 N ngày 🧊" + câu đủ khi trỏ chuột; khối Hôm nay ghi đủ câu. Điều phối đã rà diff, nhận.
 - A 06:47: A3–A5 đã push (6f163af, test 1029·163·264·8), đang rà cuối, chờ báo cáo.
 - 11:22 UTC: ĐÃ GỘP A (bafbd4d) + C (757cd17) vào nhánh điều phối = 2a6b593, npm test 1042·163·267·8, 0 lỗi, ảnh trang chủ + quản trị sáng/tối ổn. B hết hạn mức lần 2 (chưa push), đã nhắn push ngay + làm tiếp + merge 2a6b593 vào B. Còn: gộp B (+ chạy tach-css-dang-nhap.js) → D → ảnh → CACHE v189 → PR.
+- ĐÃ GỘP ĐỦ A→C→B→D (ba8f9c6), CACHE v189, npm test 1048·168·271·8, 0 lỗi; ảnh sáng/tối ổn. Sửa 2 phép thử mobile A còn chặn CDN cũ. Đang tạo PR.
 - Gộp A→C→B→D, npm test + ảnh, CACHE v189, 1 PR. PG sẽ phải chạy V25.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
