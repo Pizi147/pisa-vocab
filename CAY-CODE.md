@@ -46,6 +46,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── js/
 │   │   ├── engine3.js         ★ BỘ NÃO — luật ôn tập, ra đề, chấm, ghi kết quả
 │   │   ├── common.js            dùng chung hai trang: đăng nhập, ngày giờ, hộp thoại
+│   │   ├── chuoi.js             `demChuoi` — hàm DUY NHẤT đếm chuỗi ngày học (có ngày đóng băng), thuần, chạy cả trong Node
 │   │   ├── doan-tu.js           ĐOÁN TỪ — nhận gập/ngửa (taoBoNhanDien, trucZ), dựng lượt (taoLuotDoan), đồng hồ, kết quả
 │   │   ├── game-rules.js        GAME NHÁP — luật thuần (LUAT, tinhXP, capDo, huyHieuDatDuoc, moPhongLop), chạy cả trong Node
 │   │   ├── game-du-lieu.js      GAME NHÁP — đọc dữ liệu một em/cả lớp (CHỈ ĐỌC) bằng hàm engine3
@@ -156,7 +157,7 @@ Chỗ hay phải sửa:
 |---|---|
 | Gom từ đến hạn thành ba mục | `loadDueBuckets` |
 | Trần 50 từ mỗi buổi, xếp yếu nhất trước | `chiaTuTheoTran` · `xepHangOnTap` |
-| Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` |
+| Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` (trước 3h sáng làm tiếp buổi hôm qua: `phienOnDoHomQua`) |
 | Từ quá hạn bao nhiêu ngày | `overdueDays` · `overdueBadge` · `overdueSummary` · `overdueMeta` |
 | **"Từ này còn nợ ôn không?" — MỘT chỗ trả lời** | `denHanRoi` · `quaHanRoi` (đều đi qua `overdueDays`) |
 | Từ đã thi xong bậc 5 → hết nợ vĩnh viễn | `daHoanTatBac5` (kiểm trong chính `overdueDays`) |
@@ -217,6 +218,8 @@ màn hình không thấy gì lạ.
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
 | Lượt ≥ 80% Bỏ qua không tính chuỗi (G1) | `luotBoQua` · `TI_LE_BO_QUA_LUOT` · `soLuotThat` |
 | Câu "còn thiếu gì để giữ chuỗi" (khối Hôm nay) | `loiGiuChuoi` → `veMucTieu({ chuoi })` |
+| Đếm chuỗi ngày học + ngày đóng băng (đề xuất 17) — MỘT hàm cho trang em, biểu đồ, bản in, game | `demChuoi` (`js/chuoi.js`) · `getStudentActivity().ngayDongBang` · câu 🧊 trong `loiGiuChuoi(…, dongBang, choGiu)` · sáng sau ngày hụt: `choGiuChuoi` → chip "N ngày 🧊" (`veDauTrangChu`) |
+| Buổi ôn hôm qua còn dở, trước 3h sáng → làm tiếp (đề xuất 14) | `GIO_CHO_LAM_TIEP` · `phienOnDoHomQua` · `choLamTiepHomQua` · `gioVN` (common.js) · `_bkLucMoBuoi` + `mucCuaNgayCu` (dấu chuỗi ngày của buổi) · `bk.phienHomQua` → `mucBatBuocTiepTheo` (nút chính + câu nhắc trang chủ) |
 | Mốc 10 câu không đếm Bỏ qua | `cauTinhNgayHoc` · `activitySeries().hoc` · `byDay` |
 | Sai khi luyện sớm không đổi lịch · rải ngày hẹn ±1 | `applyFirstOfDay` · `lechNgayHen` |
 | Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
@@ -487,6 +490,10 @@ Trong `kiem-thu.js`:
 | **Biểu đồ khó theo dõi** | `js/engine3.js` | `chartSvg` — ĐƯỜNG mượt có tô bóng + CHẤM từng ngày cho số câu, `ch-dai` (dải BỐN mức, in % bên trong) cho % đúng. Bỏ chấm đi là quay lại bản PG đã bác |
 | **Muốn thêm ô chỉ số riêng cho thầy/cô** | `js/engine3.js` | `mountActivity(..., { oThem: [...] })` → `chartKpis` |
 | **Ô "Ngày học" của lớp luôn đầy (14/14)** | `js/engine3.js` | `emCoHocKy` — đếm theo TỪNG em, đừng cộng tổng cả lớp |
+| **Em hụt một ngày mà chuỗi không đứt** (hoặc hụt mà vẫn đứt) | `js/chuoi.js` | `demChuoi` — 1 ngày thiếu kẹp giữa 2 ngày có chuỗi, mỗi 7 ngày 1 lần |
+| **Học 23:50, tải lại trang sau 0h mất buổi** | `js/engine3.js` | `phienOnDoHomQua` · `dongPhienOnCu` (chừa hôm qua khi < `GIO_CHO_LAM_TIEP`) |
+| **Câu đúng sang câu kế nhanh/chậm quá** | `hoc-sinh.html` | `CHO_SAU_DUNG_MS` (400) |
+| **Nối từ nhầm một lần mà hai từ bị sai** | `hoc-sinh.html` | `renderMatchingGroup` — chỉ `mistakes[sel.id]` |
 | **Em xong hết ôn mà không được chuỗi** | `hoc-sinh.html` | `duDieuKienChuoi` — ngưỡng 15 từ (ngày 2-7) / 20 từ (từ ngày 8) |
 | **Số từ đang học luôn ra 0** | `js/engine3.js` + `hoc-sinh.html` | `bk.soTuDangHoc` — engine tính sẵn lúc đọc `srs_states`. ĐỪNG `demTuDangHoc(bk.all)`: `all` không mang `_srs` |
 | **"Từ đang học" ba trang ra ba số** | `js/engine3.js` | `laTuDangHoc` — một định nghĩa duy nhất: bậc ≥1, chưa duyệt nghỉ, chưa xong bậc 5. Chờ duyệt VẪN tính |

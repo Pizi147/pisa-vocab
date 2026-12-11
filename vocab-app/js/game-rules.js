@@ -102,11 +102,12 @@ function _locTu(em) {
   };
 }
 
-// Độ dài chuỗi KẾT THÚC đúng ngày d, cho mọi ngày trong tập.
+// Độ dài chuỗi KẾT THÚC đúng ngày d, cho mọi ngày trong tập — đếm bằng demChuoi (js/chuoi.js,
+// có ngày đóng băng), hàm đếm DUY NHẤT. Trình duyệt: chuoi.js nạp trước; Node: require.
+const _demChuoi = typeof demChuoi === "function" ? demChuoi : require("./chuoi.js").demChuoi;
 function _doDaiChuoi(ngayChuoi) {
-  const ds = [...new Set(ngayChuoi)].sort(), out = {};
-  ds.forEach((d, i) => { out[d] = i && cachNgay(ds[i - 1], d) === 1 ? out[ds[i - 1]] + 1 : 1; });
-  return out;
+  const ds = [...new Set(ngayChuoi)].sort();
+  return ds.length ? _demChuoi(ds, ds[ds.length - 1]).theoNgay : {};
 }
 
 // Lịch sử XP theo từng ngày: [{ngay, xpCau, xpOn, xpChuoi, xp, luy, cap}] — tăng dần.

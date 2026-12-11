@@ -4246,12 +4246,26 @@ function buildReviewItems(w, all, correctQDate, cfg, maxItems) {
 // bấm; đóng phiên chỉ là ghi lại đúng sự thật "lượt này không làm nốt".
 // ⚠️ Chỉ đụng phiên ÔN của NGÀY TRƯỚC. Phiên bài tập trong bộ thì KHÔNG — lượt
 // bài tập dở được phép làm tiếp sang hôm sau (xem getModeStatuses).
+//
+// ⚠️ NGOẠI LỆ QUA ĐÊM (đề xuất 14, PG duyệt 10/12/2026): trước GIO_CHO_LAM_TIEP giờ sáng
+// thì CHỪA buổi ôn của HÔM QUA — em học 23:50, điện thoại tự tải lại trang lúc 00:05
+// vẫn làm tiếp được đúng buổi đó (phienOnDoHomQua). Từ 3 giờ trở đi: luật cũ.
 async function dongPhienOnCu(studentId, today) {
   const { error } = await sb.from("study_sessions")
     .update({ status: "abandoned", updated_at: new Date().toISOString() })
     .eq("student_id", studentId).eq("kind", "daily_review")
-    .eq("status", "in_progress").lt("session_date", today);
+    .eq("status", "in_progress").lt("session_date", choLamTiepHomQua() ? addDaysStr(-1) : today);
   if (error) console.warn("đóng phiên ôn cũ:", error.message);
+}
+const GIO_CHO_LAM_TIEP = 3;
+function choLamTiepHomQua() { return gioVN() < GIO_CHO_LAM_TIEP; }
+// Buổi ôn HÔM QUA còn dở, khi giờ < GIO_CHO_LAM_TIEP. Ngoài giờ đó: [] và KHÔNG tốn lượt mạng.
+// Dấu chuỗi khi làm xong đi theo luật V8 sẵn có (renderReviewDone ghi cho ngày của buổi).
+async function phienOnDoHomQua(studentId) {
+  if (!choLamTiepHomQua()) return [];
+  return (await fetchAllStrict(() => sb.from("study_sessions").select("*")
+    .eq("student_id", studentId).eq("kind", "daily_review").eq("status", "in_progress")
+    .eq("session_date", addDaysStr(-1)).order("created_at").order("id"))) || [];
 }
 
 async function loadDueBuckets(student) {
@@ -4270,7 +4284,7 @@ async function loadDueBuckets(student) {
   // Nó chỉ sửa phiên ôn của NGÀY TRƯỚC, còn mọi lượt đọc dưới đây chỉ đọc phiên
   // HÔM NAY — không dính nhau, nên chờ chung. Vẫn phải đứng ĐẦU mảng: lệnh .update()
   // của nó xoá đệm study_sessions ngay lúc gọi, trước khi các lượt đọc bắt đầu.
-  const [, cfg, b, sessions, phienBaiTap] = await Promise.all([
+  const [, cfg, b, sessions, phienBaiTap, phienHomQua] = await Promise.all([
     dongPhienOnCu(student.id, today),
     loadConfig(),
     loadReviewBundle(student),       // {due, all} — lịch sử trả lời đọc SAU khi cắt
@@ -4287,7 +4301,8 @@ async function loadDueBuckets(student) {
     fetchAllStrict(() => sb.from("study_sessions")
       .select("state,created_at").eq("student_id", student.id)
       .eq("kind", "exercise").eq("session_date", today)
-      .order("created_at").order("id"))
+      .order("created_at").order("id")),
+    phienOnDoHomQua(student.id)
   ]);
   const fixed = {};
   (sessions || []).forEach(s => {
@@ -4302,6 +4317,10 @@ async function loadDueBuckets(student) {
     }
     (s.question_order || []).forEach(it => { if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; });
   });
+  // Buổi ôn hôm qua còn dở (trước 3 giờ sáng): từ của nó ở lại ĐÚNG mục của buổi, không rơi
+  // sang "Quá hạn 1 ngày" — nút mục ấy mới mở lại được đúng buổi (đề xuất 14).
+  phienHomQua.forEach(s => (s.question_order || []).forEach(it => {
+    if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; }));
   // Ảnh chụp của phiên bài tập điền vào những chỗ phiên ôn chưa nói tới.
   // ⚠️ Từ PG ĐÃ DUYỆT cho nghỉ không bao giờ quay lại được: b.due đã loại chúng
   // từ trước (loadReviewBundle lọc bằng laDaRetire), mà bucketOf chỉ chạy trên
@@ -4416,7 +4435,9 @@ async function loadDueBuckets(student) {
            soTuDangHoc: b.soTuDangHoc || 0, daTungTraLoi: !!b.daTungTraLoi,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
-           deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
+           deferred: hoanLai.length, hoanLai, quaCu,
+           cap: CAP_ON_TAP, hasMerged,
+           phienHomQua,   // buổi ôn hôm qua còn dở (chỉ 0h–3h) — mucBatBuocTiepTheo trỏ vào nó, trang chủ nhắc
            giayMoiCau: ls.giayMoiCau,         // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
   // ⚠️ CỜ "THIẾU NỘI DUNG" KHÔNG ĐƯỢC ĐÓNG BĂNG CẢ NGÀY.
@@ -4759,10 +4780,13 @@ async function startReviewBucket(student, bucketKey, buckets, boQuaThuTu = false
   return p;
 }
 async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
-  const status = await reviewBucketStatus(student.id);
+  const [status, homQua] = await Promise.all([reviewBucketStatus(student.id), phienOnDoHomQua(student.id)]);
   // Đang làm dở thì cho làm tiếp, kể cả khi thứ tự đã đổi — bài dở phải được làm
   // nốt chứ không bỏ giữa chừng.
   if (status.inProg[bucketKey]) return { session: status.inProg[bucketKey], resumed: true };
+  // Buổi của HÔM QUA còn dở, mới qua 0h chưa tới 3 giờ → làm tiếp đúng buổi đó (đề xuất 14).
+  const cuaHomQua = homQua.find(s => s.mode === bucketKey);
+  if (cuaHomQua) return { session: cuaHomQua, resumed: true };
 
   // ⚠️ TỰ KIỂM TRA THỨ TỰ ở đây, không tin vào nút bên ngoài. Nút chỉ là gợi ý;
   // gọi thẳng hàm này từ cửa sổ Console hoặc mở bằng đường dẫn khác là vượt mặt
@@ -5368,6 +5392,8 @@ const NGAY_DOI_LUAT_CHUOI = "2026-08-18";
 // nay. Trả về null khi đã xong hết phần bắt buộc.
 function mucBatBuocTiepTheo(bk, status) {
   if (!bk || !status) return null;
+  // Buổi ôn hôm qua còn dở (0h–3h, đề xuất 14) đứng TRƯỚC mọi mục: làm tiếp nó mới giữ được chuỗi hôm qua.
+  if (bk.phienHomQua?.length) return bk.phienHomQua[0].mode;
   return ["od2", "od1", "today"]
     .find(k => (bk[k] || []).length && !xongBatBuoc(k, bk, status)) || null;
 }
@@ -5496,7 +5522,29 @@ function xongFlowBatBuoc(bk, status) {
 // ============================================================
 // Một câu ngắn cho khối Hôm nay. daCo = hôm nay đã nằm trong chuỗi (getStudentActivity
 // .ngayChuoi có hôm nay). Luật lấy từ xongFlowBatBuoc / trangThaiMucOn, không tự suy.
-function loiGiuChuoi(bk, status, daCo) {
+// Danh sách mục nạp ở ngày SAU ngày của buổi (tải lại trang lúc 0h — đề xuất 14) → dựng lại mục
+// "có việc" của ngày buổi bằng cách lùi _raw đi `lui` ngày. Từ đã ghim vào buổi (_fixed) và mục đã có
+// phiên ngày đó thì bỏ: trạng thái của ngày đó tự lo (ghiDauXongFlow). Phần vượt trần 50 của ngày buổi
+// rơi vào mục đã có phiên nên không chặn dấu — y như khi em không tải lại trang.
+function mucCuaNgayCu(bk, lui, status) {
+  const ra = { ...bk, od2: [], od1: [], today: [] };
+  [...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || []), ...(bk.hoanLai || [])].forEach(w => {
+    const r = (w._raw ?? -1) - lui;
+    if (w._fixed || r < 0) return;
+    const k = r === 2 ? "od2" : r === 1 ? "od1" : "today";
+    if ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k]) return;
+    ra[k].push(w);
+  });
+  return ra;
+}
+// dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
+// choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày 🧊".
+function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0) {
+  const bang = (dongBang || []).filter(d => d >= addDaysStr(-6)).pop();   // 7 ngày: hôm nay + 6 ngày trước
+  const cau = _loiGiuChuoi(bk, status, daCo, choGiu);
+  return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi tuần 1 ngày).` : cau;
+}
+function _loiGiuChuoi(bk, status, daCo, choGiu) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
@@ -5508,6 +5556,7 @@ function loiGiuChuoi(bk, status, daCo) {
   const xong = xongFlowBatBuoc(bk, status);
   if (xong === null) return "Hôm nay không có bài ôn — chuỗi vẫn giữ nguyên.";
   if (xong) return "Em đã xong phần ôn hôm nay.";
+  if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày 🧊`;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
   const tu = coViec.reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
@@ -5657,19 +5706,10 @@ async function _getStudentActivityThat(studentId, nDays) {
   days.clear();
   ngayHocThucSu.forEach(d => days.add(d));
 
-  let streak = 0;
-  const cur = new Date();
-  if (!days.has(today)) cur.setDate(cur.getDate() - 1);
-  while (days.has(localDateStr(cur))) { streak++; cur.setDate(cur.getDate() - 1); }
-  // chuỗi dài nhất từng đạt trong khoảng đang xét
-  let best = 0, run = 0;
-  const all = [...days].sort();
-  all.forEach((d, i) => {
-    const prev = i ? new Date(all[i - 1] + "T00:00") : null;
-    const cd = new Date(d + "T00:00");
-    run = (prev && Math.round((cd - prev) / 864e5) === 1) ? run + 1 : 1;
-    if (run > best) best = run;
-  });
+  // demChuoi (js/chuoi.js) — hàm đếm DUY NHẤT, có ngày đóng băng (đề xuất 17). Ngày rảnh đã nằm trong `days`.
+  const dem = demChuoi(days, today);
+  const streak = dem.chuoi;
+  const best = Math.max(0, ...Object.values(dem.theoNgay));   // chuỗi dài nhất từng đạt
   // ⚠️ null CHỨ KHÔNG PHẢI 0. 0 nghĩa là "em đứt chuỗi rồi"; null nghĩa là
   // "web chưa biết" — hai chuyện hoàn toàn khác nhau với một em đang giữ chuỗi.
   return { streak: duDuLieu ? streak : null,
@@ -5680,7 +5720,11 @@ async function _getStudentActivityThat(studentId, nDays) {
            // Đúng tập ngày vừa dùng đếm chuỗi (đã qua lọc ngayHocThucSu). Dải 7 ngày
            // từng tô theo nó đã bỏ ở Giấy & Mực bước 2; giữ lại vì phép thử dùng nó
            // canh luật "ngày chỉ làm câu, chưa xong flow, không vào chuỗi".
-           ngayChuoi: [...days] };
+           ngayChuoi: [...days],
+           // ngày đóng băng của chuỗi hiện tại — câu 🧊 ở khối Hôm nay (loiGiuChuoi)
+           ngayDongBang: duDuLieu ? dem.ngayDongBang : [],
+           // hôm qua hụt, còn đóng băng → làm xong hôm nay thì giữ được chuỗi bấy nhiêu ngày (chip + khối Hôm nay)
+           choGiuChuoi: duDuLieu ? dem.choGiu : 0 };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
@@ -6535,9 +6579,8 @@ function chartKpis(series, opts = {}) {
   const avg = activeDays ? Math.round(total / activeDays) : 0;
   const datChuoi = i => !!(series.flow?.[i] || series.ranh?.[i]);
   // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
-  let streak = 0;
-  if (bietChuoi)
-    for (let i = n - 1; i >= 0; i--) { if (datChuoi(i)) streak++; else if (i === n - 1) continue; else break; }
+  // demChuoi — cùng luật với trang em (ngày đóng băng), trên đúng khung ngày đang vẽ.
+  const streak = bietChuoi && n ? demChuoi(series.days.filter((_, i) => datChuoi(i)), series.days[n - 1]).chuoi : 0;
   // opts.chuoi (từ getStudentActivity) thắng số đếm trong khung — xem drawActivity.
   const chuoiHien = opts.chuoi !== undefined ? opts.chuoi : streak;
   const accCls = acc >= 80 ? " good" : acc >= 60 ? " ok" : total ? " bad" : "";

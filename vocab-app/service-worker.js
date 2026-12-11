@@ -4,7 +4,7 @@
 const CACHE = "vocab-shell-v188";
 const SHELL = [
   "dang-nhap.html", "hoc-sinh.html", "admin-login.html", "admin.html", "admin-progress.html", "index.html", "doan-tu.html",
-  "css/style.css", "js/config.js", "js/common.js", "js/engine3.js", "js/doan-tu.js",
+  "css/style.css", "js/config.js", "js/common.js", "js/chuoi.js", "js/engine3.js", "js/doan-tu.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png"
 ];
 

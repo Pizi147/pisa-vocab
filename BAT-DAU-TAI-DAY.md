@@ -677,7 +677,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 |---|---|---|
 | 1 | **Chấm bài chỉ có HAI luật** | Đúng khi em gõ **từ gốc**, hoặc gõ **đúng nguyên văn chữ nằm trong `**...**`** mà thầy/cô soạn. Máy **không tự đoán** dạng chia, số nhiều hay từ cùng gốc. |
 | 2 | **Flashcard chỉ lật thẻ** | Lật sang mặt sau lần đầu → **+5% mức nhớ, đúng một lần**. Không có nút tự đánh giá, không xếp thứ tự, không đụng lịch ôn. |
-| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi (**dù hôm đó em làm thêm câu nào**). **Cả hai dấu (`flow` và ngày rảnh) đều cần đủ từ đang học** (`duDieuKienChuoi`: ngày 1 không cần · ngày 2–7 ≥ 15 · từ ngày 8 ≥ 20). Buổi ôn vắt qua nửa đêm ghi dấu cho **ngày của buổi** — ngày đã qua thì mục hôm nay **1 lượt là đủ** (lượt 2 không còn mở được; `daQuaNgay`, 09/12/2026). **Lượt có ≥ 80% câu Bỏ qua không tính** (`TI_LE_BO_QUA_LUOT`, `luotBoQua`, G1 10/12/2026): mục cần ít nhất một lượt làm thật; hết 3 lượt thì mục vẫn "xong" (em không kẹt) nhưng hôm đó không có chuỗi. |
+| 3 | **Chuỗi ngày học tính theo ĐỦ LƯỢT** | Cộng khi cả ba mục đều **đủ lượt** — `duChoChuoi`, gọi qua `xongFlowBatBuoc` → dấu `flow`. Đây là luật **rộng hơn** "xong hẳn" (`xongBatBuoc`): mục quá hạn chỉ cần **một lượt**. Ngày rảnh cũng giữ chuỗi (**dù hôm đó em làm thêm câu nào**). **Cả hai dấu (`flow` và ngày rảnh) đều cần đủ từ đang học** (`duDieuKienChuoi`: ngày 1 không cần · ngày 2–7 ≥ 15 · từ ngày 8 ≥ 20). Buổi ôn vắt qua nửa đêm ghi dấu cho **ngày của buổi** — ngày đã qua thì mục hôm nay **1 lượt là đủ** (lượt 2 không còn mở được; `daQuaNgay`, 09/12/2026). **Lượt có ≥ 80% câu Bỏ qua không tính** (`TI_LE_BO_QUA_LUOT`, `luotBoQua`, G1 10/12/2026): mục cần ít nhất một lượt làm thật; hết 3 lượt thì mục vẫn "xong" (em không kẹt) nhưng hôm đó không có chuỗi. **Đếm chuỗi = `demChuoi` (`js/chuoi.js`), hàm DUY NHẤT** — có **ngày đóng băng**: hụt đúng 1 ngày kẹp giữa 2 ngày có chuỗi thì không đứt (không +1), mỗi 7 ngày 1 lần; hụt 2 ngày liền thì đứt (đề xuất 17, 10/12/2026). |
 | 4 | **"Có học" — ba đường** (bản 4, 02/09) | `laNgayCoHoc`: **10 câu ĐÃ LƯU, không tính Bỏ qua** (`MOC_CAU_CO_HOC`, `cauTinhNgayHoc` — G1 10/12/2026) · **hoặc** đạt chuỗi hôm đó · **hoặc** ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào). Em làm 1–9 câu mà không có hai đường kia thì gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
@@ -3016,6 +3016,33 @@ Repo: **github.com/Pizi147/pisa-vocab** (Private). Xem `HUONG-DAN-BACKUP-GITHUB.
 một chuỗi lỗi vì việc này.
 
 ---
+
+### 6a-de-xuat-c-10-12. ĐỀ XUẤT NHÓM C — LUẬT HỌC (10/12/2026, PG duyệt)
+
+Kế hoạch: `docs/superpowers/plans/2026-12-10-de-xuat-dot-10-12.md` (NHÓM C). Bàn giao: `docs/superpowers/specs/ban-giao-de-xuat-c.md`.
+Phép thử: khối `ĐỀ XUẤT C` cuối `kiem-thu.js` — chạy theo luồng thật (`layBuckets` → `startReviewBucket` → `answer`), C2 có **đồng hồ giả**
+(`voiDongHo`, móc `globalThis.__DONG_HO_GIA` trong `loadPage`) cho cả kho giả lẫn trang.
+
+| Đề xuất | Luật mới | Ở đâu |
+|---|---|---|
+| 13 · C1 | Câu ĐÚNG (trắc nghiệm + gõ) sang câu kế sau **0,4 giây** (cũ 0,7 / 0,65). Câu sai giữ 5 giây / nút Tiếp | `CHO_SAU_DUNG_MS` (hoc-sinh.html) |
+| 14 · C2 | Buổi ôn hôm qua còn dở mà giờ VN < **3:00** → tải lại trang vẫn làm tiếp đúng buổi đó; dấu chuỗi ghi cho hôm qua (luật V8). Từ 3:00: luật cũ | `GIO_CHO_LAM_TIEP` · `choLamTiepHomQua` · `phienOnDoHomQua` (engine3) · `gioVN` (common) |
+| 17 · C3 | **Ngày đóng băng chuỗi** (xem §4b-3). Khối Hôm nay thêm "🧊 Hôm DD/MM được giữ chuỗi (mỗi tuần 1 ngày)" khi có ngày đóng băng trong 7 ngày | `demChuoi` (js/chuoi.js) · `getStudentActivity().ngayDongBang` · `loiGiuChuoi(…, dongBang)` |
+| 15 · C4 | Nối từ nhầm một lần: chỉ từ em chọn **trước** bị tính sai | `renderMatchingGroup` |
+
+⚠️ C2: `dongPhienOnCu` CHỪA phiên hôm qua trước 3h; `loadDueBuckets` giữ từ của phiên đó ở đúng mục (không rơi sang "Quá hạn 1 ngày");
+`_taoPhienOn` trả lại phiên đó (không gọi hàm V16 → không cần SQL). Lượt đọc thêm `phienOnDoHomQua` **chỉ chạy từ 0h tới 3h**.
+⚠️ Lỗi thật lộ ra khi chạy luồng thật: `renderReviewDone` đọc `curBuckets` — mà `danhDauBucketsCu` xoá nó sau MỖI câu, nên dấu chuỗi của
+buổi vắt qua 0h (V8) chưa bao giờ ghi được từ giao diện. Nay dùng `_bkLucMoBuoi` (danh sách mục lúc mở buổi).
+Tải lại trang SAU 0h thì danh sách ấy là của hôm nay → `mucCuaNgayCu(bk, lui, status)` lùi `_raw` về ngày buổi (bỏ từ đã ghim vào
+buổi và mục đã có phiên ngày đó) — không thì phần vượt trần 50 của hôm qua nằm ở "Quá hạn 1 ngày" hôm nay và chặn dấu chuỗi hôm qua.
+⚠️ C3: `js/chuoi.js` là tệp MỚI, thuần (game-rules.js `require` nó trong Node). Trang nào nạp engine3.js phải nạp chuoi.js trước.
+Đóng băng xét theo thời gian thật: lần hụt ĐẦU được giữ, lần hụt sau trong 7 ngày làm đứt. Áp cả cho quá khứ (chỉ làm số tăng).
+Hôm qua hụt + hôm nay chưa làm → chuỗi CHÍNH THỨC 0 (đúng chữ luật "hai bên đều có chuỗi"), nhưng còn đóng băng được thì
+`demChuoi().choGiu` / `getStudentActivity().choGiuChuoi` = N: chip hiện "N ngày 🧊", khối Hôm nay "Làm xong hôm nay để giữ chuỗi N ngày 🧊"
+(điều phối giao 11/12). Câu "🧊 Hôm DD/MM…" chỉ xét 7 ngày (hôm nay + 6 ngày trước).
+⚠️ 0h–3h còn dở buổi hôm qua: `loadDueBuckets().phienHomQua` → `mucBatBuocTiepTheo` trỏ vào mục của buổi đó (nút chính mở đúng buổi),
+khối Hôm nay ghi "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
 
 ### 6a-g1-10-12. NÂNG CẤP G1 — PHÍA HỌC SINH (10/12/2026)
 
