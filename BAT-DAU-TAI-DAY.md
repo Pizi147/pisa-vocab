@@ -3034,6 +3034,8 @@ Phép thử: khối `ĐỀ XUẤT C` cuối `kiem-thu.js` — chạy theo luồn
 `_taoPhienOn` trả lại phiên đó (không gọi hàm V16 → không cần SQL). Lượt đọc thêm `phienOnDoHomQua` **chỉ chạy từ 0h tới 3h**.
 ⚠️ Lỗi thật lộ ra khi chạy luồng thật: `renderReviewDone` đọc `curBuckets` — mà `danhDauBucketsCu` xoá nó sau MỖI câu, nên dấu chuỗi của
 buổi vắt qua 0h (V8) chưa bao giờ ghi được từ giao diện. Nay dùng `_bkLucMoBuoi` (danh sách mục lúc mở buổi).
+Tải lại trang SAU 0h thì danh sách ấy là của hôm nay → `mucCuaNgayCu(bk, lui, status)` lùi `_raw` về ngày buổi (bỏ từ đã ghim vào
+buổi và mục đã có phiên ngày đó) — không thì phần vượt trần 50 của hôm qua nằm ở "Quá hạn 1 ngày" hôm nay và chặn dấu chuỗi hôm qua.
 ⚠️ C3: `js/chuoi.js` là tệp MỚI, thuần (game-rules.js `require` nó trong Node). Trang nào nạp engine3.js phải nạp chuoi.js trước.
 Đóng băng xét theo thời gian thật: lần hụt ĐẦU được giữ, lần hụt sau trong 7 ngày làm đứt. Áp cả cho quá khứ (chỉ làm số tăng).
 Hôm qua hụt + hôm nay chưa làm → chuỗi 0 cho tới khi em xong hôm nay (đúng chữ luật "hai bên đều có chuỗi").

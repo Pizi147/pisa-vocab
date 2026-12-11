@@ -5510,6 +5510,21 @@ function xongFlowBatBuoc(bk, status) {
 // ============================================================
 // Một câu ngắn cho khối Hôm nay. daCo = hôm nay đã nằm trong chuỗi (getStudentActivity
 // .ngayChuoi có hôm nay). Luật lấy từ xongFlowBatBuoc / trangThaiMucOn, không tự suy.
+// Danh sách mục nạp ở ngày SAU ngày của buổi (tải lại trang lúc 0h — đề xuất 14) → dựng lại mục
+// "có việc" của ngày buổi bằng cách lùi _raw đi `lui` ngày. Từ đã ghim vào buổi (_fixed) và mục đã có
+// phiên ngày đó thì bỏ: trạng thái của ngày đó tự lo (ghiDauXongFlow). Phần vượt trần 50 của ngày buổi
+// rơi vào mục đã có phiên nên không chặn dấu — y như khi em không tải lại trang.
+function mucCuaNgayCu(bk, lui, status) {
+  const ra = { ...bk, od2: [], od1: [], today: [] };
+  [...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || []), ...(bk.hoanLai || [])].forEach(w => {
+    const r = (w._raw ?? -1) - lui;
+    if (w._fixed || r < 0) return;
+    const k = r === 2 ? "od2" : r === 1 ? "od1" : "today";
+    if ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k]) return;
+    ra[k].push(w);
+  });
+  return ra;
+}
 // dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
 function loiGiuChuoi(bk, status, daCo, dongBang = []) {
   const bang = (dongBang || []).filter(d => d >= addDaysStr(-7)).pop();

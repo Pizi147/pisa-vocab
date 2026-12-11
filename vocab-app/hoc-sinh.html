@@ -672,7 +672,7 @@
     let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
     // Danh sách mục lúc MỞ buổi ôn. curBuckets bị xoá sau mỗi câu (danhDauBucketsCu), nên buổi vắt
     // qua 0h phải dùng bản này để ghi dấu chuỗi cho ngày của buổi (V8 + đề xuất 14).
-    let _bkLucMoBuoi = null;
+    let _bkLucMoBuoi = null, _ngayMoBuoi = null;
     // Ngày đã thử vá dấu ngày học (chống gọi mạng thừa mỗi lần bấm qua lại tab),
     // và promise của lần vá đó để phép kiểm thử chờ được.
     let _daThuVaDauFlow = null, _vaDauFlow = null;
@@ -1614,7 +1614,7 @@
           "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé");
         if (res.maxed) return box(icon("clock"), `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
-        curSession = res.session; _bkLucMoBuoi = curBuckets;
+        curSession = res.session; _bkLucMoBuoi = curBuckets; _ngayMoBuoi = todayStr();
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
@@ -3841,6 +3841,8 @@
       // cho hôm qua, xét bằng danh sách mục của hôm qua (rà soát 25/11, V8).
       const ngayBuoi = curSession.session_date && String(curSession.session_date).slice(0, 10);
       const bkCuaBuoi = curBuckets || _bkLucMoBuoi;
+      // mở buổi (tải lại trang) vào ngày SAU ngày của buổi → danh sách mục là của hôm nay, lùi về ngày buổi
+      const luiNgay = !curBuckets && _bkLucMoBuoi && ngayBuoi ? daysBetweenStr(ngayBuoi, _ngayMoBuoi) : 0;
       curBuckets = null; // buộc tính lại danh sách đến hạn
       // còn từ nào đang sai không, và còn lượt làm lại không
       // C — CHÚC MỪNG XONG HẾT ÔN TẬP HÔM NAY (PG chốt: đừng quá intrusive).
@@ -3872,7 +3874,8 @@
       // Chờ có trần thời gian nên mạng yếu cũng không treo màn hình kết quả.
       if (ngayBuoi && ngayBuoi < todayStr() && bkCuaBuoi)
         await choGhiDau(reviewBucketStatus(student.id, ngayBuoi)
-          .then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi, bk: bkCuaBuoi })));
+          .then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi,
+            bk: luiNgay > 0 ? mucCuaNgayCu(bkCuaBuoi, luiNgay, stCu) : bkCuaBuoi })));
       else await choGhiDau(ghiDauXongFlow(st));
       // "Xong hết ôn tập hôm nay" = xong PHẦN BẮT BUỘC của cả ba mục, không phải
       // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); đòi hết sạch từ

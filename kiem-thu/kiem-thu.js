@@ -20454,11 +20454,11 @@ HARD.unref && HARD.unref();
   const TU_C2 = Array.from({ length: 20 }, (_, i) => ["c2w" + i, "cword" + i + "x", "noun", "nghĩa c2 số " + i, null, null, 2]);
   const EM_F1 = { id: "sF1", display_name: "Em F1", class_id: "cF1" };
   // 23:50 mở buổi ôn mục hôm nay, làm 10 câu đúng (luồng thật). Trả { id, tong }.
-  const lamNuaBuoi = P => P.win.eval(`(async function(){
+  const lamNuaBuoi = (P, n = 10) => P.win.eval(`(async function(){
     curBuckets = null; bustQueryCache(); const bk = await layBuckets();
     const x = await startReviewBucket(student, "today", bk, true);
     const ss = x.session;
-    while (ss.current_index < 10) await submitAnswer(student.id, ss, ss.question_order[ss.current_index], "correct");
+    while (ss.current_index < ${n}) await submitAnswer(student.id, ss, ss.question_order[ss.current_index], "correct");
     return JSON.stringify({ id: ss.id, ngay: ss.session_date, tong: ss.question_order.length });
   })()`).then(JSON.parse);
   await check("ĐỀ XUẤT C2: ôn 23:50, tải lại 00:05 → làm tiếp đúng buổi ở câu 11, hôm qua có chuỗi, không rơi sang 'Quá hạn 1 ngày'", () => {
@@ -20495,6 +20495,39 @@ HARD.unref && HARD.unref();
         const od1 = JSON.parse(await P2.win.eval(`(async function(){ curBuckets = null; bustQueryCache();
           const bk = await layBuckets(); return JSON.stringify((bk.od1 || []).map(w => w.id)); })()`));
         return od1.length ? "còn từ rơi sang 'Quá hạn 1 ngày': " + od1.join(",") : true;
+      } finally { P2.win.close(); }
+    }); });
+  });
+  // Rà soát cuối (Important #1): hôm qua 55 từ đến hạn → 5 từ vượt trần 50. Tải lại 0:05 thì 5 từ đó nằm ở
+  // "Quá hạn 1 ngày" của HÔM NAY — không được bắt hôm qua phải có mục od1 rồi mất chuỗi oan.
+  await check("ĐỀ XUẤT C2: hôm qua có từ vượt trần 50 — tải lại 0:05 làm nốt vẫn giữ chuỗi hôm qua", () => {
+    const D = ds(0), mai = ds(1);
+    const tu55 = Array.from({ length: 55 }, (_, i) => ["c2v" + i, "cvord" + i + "x", "noun", "nghĩa v số " + i, null, null, 2]);
+    return voiDongHo(datGio => { datGio(D, 23, 30); return khoF1(tu55, async P => {
+      const a = await lamNuaBuoi(P, 40);
+      if (a.tong !== 50) return "cảnh dựng sai: buổi " + a.tong + " câu, cần 50 (trần)";
+      P.win.close();
+      datGio(mai, 0, 5);
+      const P2 = loadPage("hoc-sinh.html", EM_F1);
+      try {
+        await wait(400);
+        const b = JSON.parse(await P2.win.eval(`(async function(){
+          curBuckets = null; bustQueryCache(); await moMucOn("today");
+          const ss = curSession; if (!ss) return JSON.stringify({ loi: "không mở được buổi" });
+          const out = { id: ss.id, od1: (_bkLucMoBuoi?.od1 || []).length };
+          for (let k = 0; k < 30 && ss.status !== "completed" && ss.current_index < ss.question_order.length; k++) {
+            const it = ss.question_order[ss.current_index];
+            if (it.options) await answer(it, it.correct); else await answerTyped(it, it.answer || it.term);
+            await new Promise(r => setTimeout(r, 460));
+          }
+          return JSON.stringify(out);
+        })()`));
+        if (b.loi) return b.loi;
+        if (b.id !== a.id) return "không làm tiếp buổi hôm qua";
+        if (!b.od1) return "cảnh dựng sai: 5 từ vượt trần không nằm ở 'Quá hạn 1 ngày' hôm nay";
+        const coDau = () => DB.study_sessions.some(x => x.kind === "flow" && x.student_id === "sF1" && String(x.session_date) === D);
+        for (let k = 0; k < 60 && !coDau(); k++) await wait(100);
+        return coDau() ? true : "làm hết 50 từ của buổi hôm qua mà hôm qua mất chuỗi (phần vượt trần chặn dấu)";
       } finally { P2.win.close(); }
     }); });
   });
