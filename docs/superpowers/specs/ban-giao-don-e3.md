@@ -9,4 +9,5 @@
   - `BAT-DAU-TAI-DAY.md` mục 6a mới + 2 câu ở 4.5r / bảng nhãn.
 - Không đụng `admin.html` (E1 đang sửa): chữ "mỗi buổi tối đa 50 từ" ở Tổng quan vẫn đúng.
 - Lệnh kiểm: `npm test` (4 bộ) · `CHI=trang-chu,on-tap MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.
-- Còn lại: (xem cuối tệp khi xong)
+- Kết quả: npm test 4 bộ 0 lỗi (1051 · 168 · 271 · 8). Ảnh trang-chu, on-tap d1366+m390 sáng/tối: bình thường (dữ liệu mẫu không chạm trần).
+- Còn lại: không. Chờ điều phối gộp (có thể đụng E2 ở engine3.js — vùng sửa: loadDueBuckets cắt trần, sau CAP_ON_TAP, chiaTuTheoTran, mucCuaNgayCu).
