@@ -42,6 +42,7 @@ Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo 
 - 11/12 06:21 UTC: A, B, D dừng vì hết hạn mức 5 giờ (B dừng 18:49, chưa push gì). A đã push A1+A2. C đang chạy. Đã nhắn A, B, D làm tiếp.
 - C XONG 06:37 (4dca370): C1 0,4s · C2 làm tiếp buổi hôm qua tới 3h (+ sửa lỗi cũ dấu chuỗi V8 qua 0h) · C3 js/chuoi.js demChuoi (tệp MỚI → CACHE bắt buộc) · C4 nối từ. Đã giao C làm nốt: 🧊 -6 ngày · chip 'Làm xong hôm nay để giữ chuỗi N ngày' · câu 'còn dở buổi hôm qua'. Lưu ý báo PG: đóng băng áp cả quá khứ → chuỗi dài nhất/XP game có thể TĂNG.
 - D XONG 06:39 (dd520cd): D1 supabase.js tự chứa + css/dang-nhap.css (chữ hiện 1,15→0,70s; KHI GỘP B sửa style.css PHẢI chạy `node kiem-thu/tach-css-dang-nhap.js`) · D2 V25 tom_tat_tong_quan (Tổng quan lần 1 5,99→3,25s, lần 2 3,32→0,53s). PG chạy V25 (sau V24). Chuông vẫn đọc srs_tat_ca.
+- C 06:49: 3 điểm nhỏ XONG (757cd17, test 1034·163·262·8). Chip ghi "🔥 N ngày 🧊" + câu đủ khi trỏ chuột; khối Hôm nay ghi đủ câu. Điều phối đã rà diff, nhận.
 - A 06:47: A3–A5 đã push (6f163af, test 1029·163·264·8), đang rà cuối, chờ báo cáo.
 - Gộp A→C→B→D, npm test + ảnh, CACHE v189, 1 PR. PG sẽ phải chạy V25.
 
