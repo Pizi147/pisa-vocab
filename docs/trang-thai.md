@@ -3,7 +3,10 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#112. Cache v189.
-- Session con đang mở: KHÔNG có (A, B, C, D đã archive 11/12).
+- Session con đang mở (giao 16:46 UTC 11/12, từ 041857e):
+  E1 trang thầy 7 điểm hoãn · Opus high · session_01QgWEDETDuSP6LmYuGeksxF · claude/don-e1-trang-thay
+  E2 V2 (V26) + mất mạng giữa bài · Opus high · session_01QgWEDAsVniCAwJsLcT4qEY · claude/don-e2-v2-mat-mang
+  Gộp E1→E2, CACHE v190, 1 PR. PG chạy V26 sau V25.
 
 ## Hàng chạy kiểm
 - (trống) · Sau PR #112: `npm test` 1048 · 168 · 271 · 8 — 0 lỗi.
