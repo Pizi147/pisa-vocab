@@ -1933,7 +1933,9 @@ details.card > summary:hover { color: var(--accent); }
   display: grid;
   /* Cột badge hạn để 92px thì hai badge (🔥 + 🚨) tràn đè lên cột % ngay bên
      cạnh — số 2-3 chữ số là chật ngay. Nới lên 140px và cấm co lại. */
-  grid-template-columns: 10px minmax(0, 1fr) 118px 140px 132px 78px 14px;
+  /* A3: badge ghi chữ "3 đến hạn · 11 quá hạn" → cột hạn 224px; cột lần cuối 150px, được xuống dòng
+     ("im ắng 2 ngày · trừ 6 ngày rảnh"). */
+  grid-template-columns: 10px minmax(0, 1fr) 150px 224px 132px 78px 14px;
   align-items: center; gap: var(--s-3);
   width: 100%; text-align: left;
   padding: 12px var(--s-4); margin-bottom: 6px;
@@ -1950,7 +1952,7 @@ details.card > summary:hover { color: var(--accent); }
 .stu-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stu-id b { font-size: .97rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stu-meta { font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stu-last { font-size: .83rem; font-weight: 600; white-space: nowrap; }
+.stu-last { font-size: .83rem; font-weight: 600; }
 .stu-last.green { color: var(--green); }
 .stu-last.orange { color: var(--orange); }
 .stu-last.red { color: var(--red); }
@@ -1964,13 +1966,14 @@ details.card > summary:hover { color: var(--accent); }
 .stu-han .badge { margin: 0; font-size: .74rem; padding: 2px 7px; }
 .stu-flag { display: flex; justify-content: flex-end; }
 .stu-flag .badge, .badge.stu-flag { font-size: .72rem; }
-/* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột */
-@media (max-width: 720px) {
+/* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột. 960px (A3 nới cột hạn → máy tính bảng 768/844 bóp mất tên) */
+@media (max-width: 960px) {
   .stu-row { grid-template-columns: 10px minmax(0, 1fr) auto;
-    grid-template-areas: "d n g" ". l h" ". b f"; row-gap: 6px; }
+    /* A3: badge hạn có chữ nên nằm ở cột rộng (giữa), cột phải chỉ giữ "cần nhắc" và "x/y thuộc" ngắn */
+    grid-template-areas: "d n g" ". l f" ". h b"; row-gap: 6px; }
   .stu-dot { grid-area: d; } .stu-id { grid-area: n; } .r-go { grid-area: g; }
-  .stu-last { grid-area: l; } .stu-han { grid-area: h; justify-content: flex-end; }
-  .stu-bar { grid-area: b; justify-content: flex-start; } .stu-flag { grid-area: f; justify-self: end; }
+  .stu-last { grid-area: l; } .stu-row .stu-han { grid-area: h; justify-content: flex-start; flex-wrap: wrap; }
+  .stu-bar { grid-area: b; justify-content: flex-end; } .stu-flag { grid-area: f; justify-self: end; }
   /* U2: tên dài xuống dòng thay vì "Tôn Nữ Hoàng Phương …" (5 em trùng đầu tên không phân biệt được);
      cờ "cần nhắc" giữ lại trên điện thoại — trước đây bị ẩn */
   .stu-id b { white-space: normal; overflow-wrap: anywhere; }
@@ -3588,26 +3591,30 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
    (margin-left:auto) rớt xuống dòng dưới, vẫn nằm bên phải. */
 [data-folder-wrap] > summary { flex-wrap: wrap; row-gap: var(--s-2); }
 [data-folder-wrap] > summary > b { min-width: 0; overflow-wrap: anywhere; }
-/* gợi ý cuộn ngang: chỉ hiện ở điện thoại (xem khối @media bên dưới) */
-.cuon-goi-y { display: none; }
-@media (max-width: 560px) {
-  /* Bảng học sinh trong lớp: 6 cột bị ép vào 330px nên tên rớt thành MỖI TỪ MỘT
-     DÒNG và đầu cột gãy chữ. Cho bảng rộng tối thiểu + cuộn ngang trong khung
-     (không mờ mép — đây là bảng), cột tên giữ đủ rộng để đọc. */
-  [data-class-wrap] .tablewrap > table { min-width: 680px; }
-  [data-class-wrap] .tablewrap th, [data-class-wrap] .tablewrap td { white-space: nowrap; }
-  [data-class-wrap] .tablewrap td:first-child { white-space: normal; min-width: 170px; }
-  /* Pop sticker đợt 2 (Phase D): gợi ý còn cột phải cuộn. Bóng mép chỉ hiện ở phía còn
-     nội dung (khung nền local che bóng khi đã cuộn tới mép) + một dòng chữ gợi ý. */
-  [data-class-wrap] .tablewrap {
-    --bong: color-mix(in srgb, var(--ink) 28%, transparent);
-    background:
-      linear-gradient(in oklch to right, var(--card) 30%, transparent) left / 28px 100% no-repeat local,
-      linear-gradient(in oklch to left, var(--card) 30%, transparent) right / 28px 100% no-repeat local,
-      linear-gradient(in oklch to right, var(--bong), transparent) left / 14px 100% no-repeat scroll,
-      linear-gradient(in oklch to left, var(--bong), transparent) right / 14px 100% no-repeat scroll;
-  }
-  .cuon-goi-y { display: block; margin: 8px 0 0; font-size: .8rem; }
+/* ĐỀ XUẤT A5 (10/12/2026): Lớp & HS trên điện thoại = THẺ từng em, không cuộn ngang nữa.
+   Thẻ: tên + nút Tiến độ/••• (hàng 1) · hoạt động 7 ngày + nhãn im ắng · mức thuộc.
+   Cột Mật khẩu/Level ẩn khỏi thẻ — có trong menu ••• (.ctx-dt). Máy tính giữ bảng như cũ. */
+.ctx-menu .ctx-dt { display: none; }
+@media (max-width: 600px) {
+  [data-class-wrap] .tablewrap { border: 0; overflow: visible; }
+  [data-class-wrap] .tablewrap > table, [data-class-wrap] .tablewrap tbody { display: block; }
+  [data-class-wrap] .tablewrap thead { display: none; }
+  [data-class-wrap] .tablewrap tbody > tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--s-3);
+    padding: var(--s-3); margin-bottom: var(--s-2);
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--card); }
+  [data-class-wrap] .tablewrap tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(2),
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(3) { display: none; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(1) { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(6) { grid-column: 2; grid-row: 1; display: flex; gap: var(--s-1); align-items: flex-start; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; }
+  [data-class-wrap] .tablewrap tbody > tr > td.muted[colspan] { grid-column: 1 / -1; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(6) button { min-height: 44px; min-width: 44px; margin: 0; }
+  .ctx-menu .ctx-dt { display: block; }
+  .ctx-menu .ctx-dong { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); font-size: .88rem; }
+  .ctx-menu .ctx-dong select { margin: 0; min-width: 80px; }
 }
 
 /* =====================================================================
@@ -3731,6 +3738,19 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 #ov-pulse .t-sub { font-size: .85rem; margin-top: var(--s-1); }
 #ov-pulse .tile[role="button"]:hover { border-color: var(--edge); }
 #ov-pulse .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Đề xuất A4: "Em cần nhắc hôm nay" — ngay dưới 3 ô số; 2 cột trên máy tính, 1 cột trên điện thoại */
+.ov-nhac { border: var(--vien); border-radius: var(--r-md); padding: var(--s-3) var(--s-5); margin-bottom: var(--s-5); background: var(--card); }
+.ov-nhac-dau { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+.ov-nhac-dau h2 { font-size: 1rem; margin: 0; }
+.ov-nhac-dau button { min-height: 44px; margin: 0; }
+.ov-nhac-ds { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); }
+.ov-nhac-ds li { display: flex; align-items: center; column-gap: var(--s-2); flex-wrap: wrap; border-top: 1px solid var(--border); }
+.ov-nhac-ds a { font-weight: 650; color: var(--text); display: inline-flex; align-items: center; min-height: 44px; }
+.ov-nhac-ds .muted { font-size: .85rem; }
+.ov-nhac > p { margin: var(--s-2) 0 0; }
+.ov-nhac-chep { width: 100%; margin-top: var(--s-2); font-size: .85rem; }
+@media (max-width: 767px) { .ov-nhac { padding: var(--s-3) var(--s-4); } .ov-nhac-ds { grid-template-columns: 1fr; }
+  .ov-nhac-ds .muted { margin-top: -10px; padding-bottom: 6px; } }
 
 /* Hộp gập dùng chung cho "Việc cần làm" và "Lịch sử học": tiêu đề h2 nằm TRONG
    summary nên cả dòng là chỗ bấm; mũi tên ▸ là luật details chung. */
@@ -3835,7 +3855,7 @@ body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-
   .td-mot .bac-chip, .tile .t-sub, .kpi .k-lab, .ch-legend, .cfg-help, .cham-muc, .cls-chip .muted,
   .stu-meta, .stu-han .badge, .stu-flag .badge, .ke-dem, .bl-phu, .bl-chan, .vx-nhan, .vx-chip,
   .set-mota, .gt-tu .muted, .gt-bo-ten, .gt-dong .badge, .gt-tab .badge, .gt-dau, .cc-so, .sx-stt,
-  .db-tu .muted, .vnh-dong .muted, .topbar nav a, .nut-hang.phu > button, .dn-mui, .cuon-goi-y) {
+  .db-tu .muted, .vnh-dong .muted, .topbar nav a, .nut-hang.phu > button, .dn-mui) {
   font-size: .82rem;   /* 13.1px */
 }
 body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }

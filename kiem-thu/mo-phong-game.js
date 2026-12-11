@@ -58,9 +58,9 @@ async function chayMoPhong(thuMuc, luat) {
   w.APP_CONFIG = { SUPABASE_URL: "https://mo-phong.local", SUPABASE_ANON_KEY: "x" };
   const kho = khoTuSaoLuu(thuMuc);
   w.supabase = { createClient: () => kho };
-  // MỘT lần eval cho cả bốn file: const/let cấp cao nhất của lần eval này không nhìn thấy
+  // MỘT lần eval cho cả năm file: const/let cấp cao nhất của lần eval này không nhìn thấy
   // từ lần eval khác (khác hẳn <script> trong trình duyệt, nơi chúng dùng chung).
-  const ma = ["common.js", "engine3.js", "game-rules.js", "game-du-lieu.js"]
+  const ma = ["common.js", "chuoi.js", "engine3.js", "game-rules.js", "game-du-lieu.js"]
     .map(f => fs.readFileSync(path.join(APP, "js", f), "utf8")).join("\n;\n");
   const G = w.eval(ma + "\n;({ docDuLieuGameLop, moPhongLop, LUAT })");
   const ds = await G.docDuLieuGameLop();

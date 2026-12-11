@@ -33,6 +33,19 @@ Cập nhật: 10/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 "16 kệ kể cả trắc nghiệm cũng được.
 Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo plan cụ thể và chia việc nhỏ sau đó chia session con làm việc, tự chủ động chọn model + effort phù hợp. Trước khi làm archive những session đã xong đi nhé"
 - Duyệt: đề xuất 1–15 + 17 (bảng gửi PG 10/12). #16 (lên bậc nhờ đoán trắc nghiệm) = KỆ, giữ luật cũ.
+- Đã archive mọi session cũ (T2 cuối cùng). Kế hoạch: docs/superpowers/plans/2026-12-10-de-xuat-dot-10-12.md
+- Giao 18:27 UTC (từ nhánh điều phối cb50ea3):
+  A trang thầy (1,2,5,3,4) · Opus high · session_01QgWEDDK21JxD7ao7Sf8tyL · claude/de-xuat-a-trang-thay
+  B phía em UI (6–10) · Sonnet high · session_01QgWEDCdmLmAjpjAShQAWDX · claude/de-xuat-b-phia-em
+  C luật (13,14,15,17) · Opus high · session_01QgWEDDa3tSSNUyN2zpUWZZ · claude/de-xuat-c-luat
+  D tốc độ (11,12 V25) · Opus high · session_01QgWEDBLRnHsQRy7sL38J2L · claude/de-xuat-d-toc-do
+- 11/12 06:21 UTC: A, B, D dừng vì hết hạn mức 5 giờ (B dừng 18:49, chưa push gì). A đã push A1+A2. C đang chạy. Đã nhắn A, B, D làm tiếp.
+- C XONG 06:37 (4dca370): C1 0,4s · C2 làm tiếp buổi hôm qua tới 3h (+ sửa lỗi cũ dấu chuỗi V8 qua 0h) · C3 js/chuoi.js demChuoi (tệp MỚI → CACHE bắt buộc) · C4 nối từ. Đã giao C làm nốt: 🧊 -6 ngày · chip 'Làm xong hôm nay để giữ chuỗi N ngày' · câu 'còn dở buổi hôm qua'. Lưu ý báo PG: đóng băng áp cả quá khứ → chuỗi dài nhất/XP game có thể TĂNG.
+- D XONG 06:39 (dd520cd): D1 supabase.js tự chứa + css/dang-nhap.css (chữ hiện 1,15→0,70s; KHI GỘP B sửa style.css PHẢI chạy `node kiem-thu/tach-css-dang-nhap.js`) · D2 V25 tom_tat_tong_quan (Tổng quan lần 1 5,99→3,25s, lần 2 3,32→0,53s). PG chạy V25 (sau V24). Chuông vẫn đọc srs_tat_ca.
+- C 06:49: 3 điểm nhỏ XONG (757cd17, test 1034·163·262·8). Chip ghi "🔥 N ngày 🧊" + câu đủ khi trỏ chuột; khối Hôm nay ghi đủ câu. Điều phối đã rà diff, nhận.
+- A 06:47: A3–A5 đã push (6f163af, test 1029·163·264·8), đang rà cuối, chờ báo cáo.
+- 11:22 UTC: ĐÃ GỘP A (bafbd4d) + C (757cd17) vào nhánh điều phối = 2a6b593, npm test 1042·163·267·8, 0 lỗi (chưa xem ảnh). B hết hạn mức lần 2 (chưa push), đã nhắn push ngay + làm tiếp + merge 2a6b593 vào B. Còn: gộp B (+ chạy tach-css-dang-nhap.js) → D → ảnh → CACHE v189 → PR.
+- Gộp A→C→B→D, npm test + ảnh, CACHE v189, 1 PR. PG sẽ phải chạy V25.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. Chạy V24 trên Supabase (HUONG-DAN-CHAY-V24.md), kiểm `select phien_ban_ghi_luot();` = 24.

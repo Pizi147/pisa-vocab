@@ -271,6 +271,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/chuoi.js"></script>
   <script src="js/engine3.js"></script>
   <script>
     const student = requireStudent();
@@ -669,6 +670,9 @@
     }
 
     let curBuckets = null, _ctaKey = null, _todayWords = 0, _todayWordIds = [];
+    // Danh sách mục lúc MỞ buổi ôn. curBuckets bị xoá sau mỗi câu (danhDauBucketsCu), nên buổi vắt
+    // qua 0h phải dùng bản này để ghi dấu chuỗi cho ngày của buổi (V8 + đề xuất 14).
+    let _bkLucMoBuoi = null, _ngayMoBuoi = null;
     // Ngày đã thử vá dấu ngày học (chống gọi mạng thừa mỗi lần bấm qua lại tab),
     // và promise của lần vá đó để phép kiểm thử chờ được.
     let _daThuVaDauFlow = null, _vaDauFlow = null;
@@ -724,8 +728,11 @@
       // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện "—", không
       // bao giờ hiện 0 — em tưởng mất sạch chuỗi vì một nhịp wifi.
       chip.classList.remove("hidden");
-      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất" : "Số ngày học liên tiếp";
-      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : a.streak}</b> ngày`;
+      // Sáng sau ngày hụt mà còn đóng băng: hiện số chuỗi đang giữ dở + 🧊, không hiện 0 (đề xuất 17).
+      const giu = a.streak === 0 && a.choGiuChuoi > 0 ? a.choGiuChuoi : 0;
+      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất"
+        : giu ? `Làm xong hôm nay để giữ chuỗi ${giu} ngày 🧊` : "Số ngày học liên tiếp";
+      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : giu || a.streak}</b> ngày${giu ? " 🧊" : ""}`;
     }
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
@@ -1350,6 +1357,8 @@
       // hôm nay làm hết số lượt cần. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
       // hàng với "học từ chưa học trong bộ được giao" — không được chiếm nút lớn
       // và đẩy bộ được giao ra sau.
+      // Buổi ôn hôm qua còn dở (0h–3h, đề xuất 14): mucBatBuocTiepTheo trỏ thẳng vào mục của buổi đó.
+      const homQuaDo = (bk.phienHomQua || [])[0] || null;
       const urgent = mucBatBuocTiepTheo(bk, status);
       // Tổng số từ CÒN LẠI của cả 3 mục — đây là con số DUY NHẤT em cần biết.
       // Trước đây nút lớn ghi số của riêng mục gấp nhất (vd "1 từ") còn vòng tròn
@@ -1361,7 +1370,7 @@
       const tongConLai = dem.tu;
 
       if (urgent) {
-        const m = BUCKET_META[urgent], ip = status.inProg[urgent], doneN = status.done[urgent] || 0;
+        const m = BUCKET_META[urgent], ip = status.inProg[urgent] || (homQuaDo?.mode === urgent ? homQuaDo : null), doneN = status.done[urgent] || 0;
         _ctaKey = urgent;
         cta.className = "cta-main btn-ink " + m.cls;
         // Nhãn nút nói TỔNG số từ còn lại, dòng phụ mới nói sẽ bắt đầu từ mục nào
@@ -1427,7 +1436,8 @@
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
       veMucTieu({ need, doneW, soMuc: soMucConViec,
-                  chuoi: loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr())) });
+                  chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
+                    : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
@@ -1617,7 +1627,7 @@
           "Không còn từ nào sai để làm lại. Cứ thế phát huy nhé");
         if (res.maxed) return box(icon("clock"), `Đã dùng hết ${REVIEW_MAX_ROUNDS} lượt hôm nay`,
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
-        curSession = res.session;
+        curSession = res.session; _bkLucMoBuoi = curBuckets; _ngayMoBuoi = todayStr();
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
@@ -3454,7 +3464,7 @@
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>
           <p class="ph-go"><b>${esc(dapAn)}</b></p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, 650);
+        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
         return;
       }
       loaKetQua(`${skipped ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
@@ -3667,7 +3677,8 @@
           chon(sel.el, false); matched++; sel = null;
           if (matched === item.group.length) finishMatching(item, mistakes);
         } else {
-          mistakes[sel.id] = true; mistakes[el.dataset.id] = true;
+          // Chỉ ô em chọn TRƯỚC (từ em đang cố nối) bị tính sai — đề xuất 15, PG duyệt 10/12/2026.
+          mistakes[sel.id] = true;
           el.classList.add("shake"); sel.el.classList.add("shake");
           const a = sel.el; sel = null;
           setTimeout(() => { el.classList.remove("shake"); a.classList.remove("shake"); chon(a, false); }, 500);
@@ -3694,6 +3705,8 @@
       setTimeout(renderQuestion, 600);
     }
     let answering = false;
+    // Câu ĐÚNG: chờ bấy nhiêu rồi sang câu kế (trắc nghiệm + gõ). Đề xuất 13, PG duyệt 10/12/2026: 0,7 → 0,4 giây.
+    const CHO_SAU_DUNG_MS = 400;
     async function answer(item, j) {
       if (answering) return;
       answering = true;
@@ -3726,7 +3739,7 @@
       if (ok) {
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, 700);
+        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
       } else {
         loaKetQua(`${j === -1 ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
@@ -3860,7 +3873,9 @@
       // Buổi ôn bắt đầu HÔM QUA (23:50) mà xong HÔM NAY (00:05): dấu ngày học phải ghi
       // cho hôm qua, xét bằng danh sách mục của hôm qua (rà soát 25/11, V8).
       const ngayBuoi = curSession.session_date && String(curSession.session_date).slice(0, 10);
-      const bkCuaBuoi = curBuckets;
+      const bkCuaBuoi = curBuckets || _bkLucMoBuoi;
+      // mở buổi (tải lại trang) vào ngày SAU ngày của buổi → danh sách mục là của hôm nay, lùi về ngày buổi
+      const luiNgay = !curBuckets && _bkLucMoBuoi && ngayBuoi ? daysBetweenStr(ngayBuoi, _ngayMoBuoi) : 0;
       curBuckets = null; // buộc tính lại danh sách đến hạn
       // còn từ nào đang sai không, và còn lượt làm lại không
       // C — CHÚC MỪNG XONG HẾT ÔN TẬP HÔM NAY (PG chốt: đừng quá intrusive).
@@ -3892,7 +3907,8 @@
       // Chờ có trần thời gian nên mạng yếu cũng không treo màn hình kết quả.
       if (ngayBuoi && ngayBuoi < todayStr() && bkCuaBuoi)
         await choGhiDau(reviewBucketStatus(student.id, ngayBuoi)
-          .then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi, bk: bkCuaBuoi })));
+          .then(stCu => ghiDauXongFlow(stCu, { ngay: ngayBuoi,
+            bk: luiNgay > 0 ? mucCuaNgayCu(bkCuaBuoi, luiNgay, stCu) : bkCuaBuoi })));
       else await choGhiDau(ghiDauXongFlow(st));
       // "Xong hết ôn tập hôm nay" = xong PHẦN BẮT BUỘC của cả ba mục, không phải
       // hết sạch từ. Quá hạn làm 1 lượt đã coi là xong (PG chốt); đòi hết sạch từ
