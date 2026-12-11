@@ -20974,6 +20974,76 @@ HARD.unref && HARD.unref();
     } finally { V25_BAT = false; globalThis.QLOG = null; DB.students.length = nS; don(); FA.win.eval("bustQueryCache()"); }
   });
 
+  // ============================================================
+  // ĐỀ XUẤT E3 (11/12/2026) — trần CHUNG 80 từ/ngày cho cả ba mục (PG: "oke tăng giới hạn chung lên")
+  // ============================================================
+  // Em nợ 50 + 50 + 50: hôm nay đúng 80 từ — od2 đủ 50 trước, od1 30, today 0 (vào hàng chờ, không mất).
+  // Xong 80 từ đó là giữ chuỗi. Trang thầy (chiaTuTheoTran) đếm cùng hàng chờ 70.
+  {
+    const id = "eE3", ng = n => ngayThu(Date.now() + n * 864e5);
+    const moc = { s: DB.students.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                  r: DB.srs_states.length, set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length };
+    const dung = () => {
+      DB.students.push({ id, display_name: "Em E3", username: id, class_id: null, is_active: true, sort_order: 90, level: "5.5" });
+      DB.vocab_sets.push({ id: "set" + id, title: "Bộ E3", group_id: "g1", is_published: false, sort_order: 90, description: "" });
+      DB.vocab_set_assignments.push({ id: "asg" + id, set_id: "set" + id, class_id: null, student_id: id, deadline: null, deadline_done: false });
+      for (let i = 0; i < 150; i++) {
+        const wid = id + "w" + i;
+        DB.vocab_words.push({ id: wid, term: id + "t" + i, set_id: "set" + id, created_at: ng(-40) });
+        DB.word_senses.push({ id: id + "d" + i, word_id: wid, part_of_speech: "noun", definition: "nghia " + i, sort_order: 0 });
+        DB.srs_states.push({ id: id + "r" + i, student_id: id, word_id: wid, stage: 2, correct_days: 1, lapses: 0,
+          is_retired: false, self_retired: false, auto_qua_han: false, last_result_date: ng(-5),
+          next_review_date: ng(i < 50 ? -2 : i < 100 ? -1 : 0) });
+      }
+    };
+    const don = () => {
+      DB.students.length = moc.s; DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d;
+      DB.srs_states.length = moc.r; DB.vocab_sets.length = moc.set; DB.vocab_set_assignments.length = moc.asg;
+    };
+    await check("ĐỀ XUẤT E3: nợ 50+50+50 → hôm nay đúng 80 từ (od2 50 · od1 30 · today 0), 70 chờ, xong 80 là giữ chuỗi", async () => {
+      dung();
+      try {
+        const r = JSON.parse(await S.win.eval(`(async function(){ bustQueryCache(); xoaCacheBoThay();
+          const b = await loadDueBuckets({ id: "${id}", class_id: null });
+          const xong = {}; ["od2", "od1", "today"].forEach(k => xong[k] = 1);
+          const st = { done: xong, inProg: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
+          ["od2", "od1", "today"].forEach(k => st.daTraLoi[k] = new Set((b[k] || []).map(w => w.id)));
+          return JSON.stringify({ od2: b.od2.length, od1: b.od1.length, today: b.today.length,
+            cho: b.hoanLai.length, lam: b.coTheLam, tran: b.tranChung,
+            od2Dung: b.od2.every(w => +w.id.slice(4) < 50), od1Dung: b.od1.every(w => +w.id.slice(4) >= 50 && +w.id.slice(4) < 100),
+            chuoi: xongFlowBatBuoc(b, st),
+            xong: ["od2", "od1", "today"].every(k => xongBatBuoc(k, b, st)) }); })()`));
+        const loi = [];
+        if (r.od2 !== 50 || r.od1 !== 30 || r.today !== 0) loi.push(`chia od2 ${r.od2} · od1 ${r.od1} · today ${r.today} (phải 50 · 30 · 0)`);
+        if (!r.od2Dung || !r.od1Dung) loi.push("từ lọt sai mục");
+        if (r.cho !== 70) loi.push(`hàng chờ ${r.cho} (phải 70)`);
+        if (r.lam !== 80) loi.push(`coTheLam ${r.lam} (phải 80)`);
+        if (r.tran !== 80) loi.push(`gói không mang tranChung (${r.tran})`);
+        if (r.chuoi !== true) loi.push("xong 80 từ mà không giữ chuỗi");
+        if (!r.xong) loi.push("xong 80 từ mà xongBatBuoc chưa nhận");
+        return loi.length ? loi.join(" · ") : true;
+      } finally { don(); await S.win.eval("bustQueryCache(); xoaCacheBoThay();"); }
+    });
+    check("ĐỀ XUẤT E3: trang thầy (chiaTuTheoTran) cùng trần chung — 50+50+50 → 70 chờ", () => {
+      const today = S.win.eval("todayStr()");
+      const rows = [];
+      for (let i = 0; i < 150; i++) rows.push({ id: "r" + i, word_id: "w" + i, stage: 2, lapses: 0, is_retired: false,
+        next_review_date: ng(i < 50 ? -2 : i < 100 ? -1 : 0) });
+      const k = S.win.chiaTuTheoTran(rows, today);
+      return k.hoanLai.length === 70 && k.vao.length === 80 ? true : `vào ${k.vao.length} · chờ ${k.hoanLai.length} (phải 80 · 70)`;
+    });
+    check("ĐỀ XUẤT E3: tải lại trang qua đêm — mục bị trần chung làm rỗng hôm qua KHÔNG chặn dấu chuỗi", () => {
+      // Hôm qua: od2 50 + od1 30 đã làm (phiên), today 50 vào hàng chờ. 0h tải lại → today hôm qua thành od1.
+      const r = S.win.eval(`(function(){
+        const w = i => ({ id: "q" + i, _raw: 1, _fixed: false, _srs: {} });
+        const bk = { od2: [], od1: Array.from({ length: 50 }, (_, i) => w(i)), today: [], hoanLai: [] };
+        const st = { done: { od2: 1, od1: 1 }, inProg: {}, daTraLoi: {
+          od2: new Set(Array.from({ length: 50 }, (_, i) => "a" + i)), od1: new Set(Array.from({ length: 30 }, (_, i) => "b" + i)) } };
+        return mucCuaNgayCu(bk, 1, st).today.length; })()`);
+      return r === 0 ? true : `mục hôm nay của ngày cũ dựng lại ${r} từ — chặn dấu dù em đã làm đủ 80`;
+    });
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
