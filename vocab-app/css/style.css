@@ -1928,7 +1928,9 @@ details.card > summary:hover { color: var(--accent); }
   display: grid;
   /* Cột badge hạn để 92px thì hai badge (🔥 + 🚨) tràn đè lên cột % ngay bên
      cạnh — số 2-3 chữ số là chật ngay. Nới lên 140px và cấm co lại. */
-  grid-template-columns: 10px minmax(0, 1fr) 118px 140px 132px 78px 14px;
+  /* A3: badge ghi chữ "3 đến hạn · 11 quá hạn" → cột hạn 224px; cột lần cuối 150px, được xuống dòng
+     ("im ắng 2 ngày · trừ 6 ngày rảnh"). */
+  grid-template-columns: 10px minmax(0, 1fr) 150px 224px 132px 78px 14px;
   align-items: center; gap: var(--s-3);
   width: 100%; text-align: left;
   padding: 12px var(--s-4); margin-bottom: 6px;
@@ -1945,7 +1947,7 @@ details.card > summary:hover { color: var(--accent); }
 .stu-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stu-id b { font-size: .97rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stu-meta { font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stu-last { font-size: .83rem; font-weight: 600; white-space: nowrap; }
+.stu-last { font-size: .83rem; font-weight: 600; }
 .stu-last.green { color: var(--green); }
 .stu-last.orange { color: var(--orange); }
 .stu-last.red { color: var(--red); }
@@ -1962,10 +1964,11 @@ details.card > summary:hover { color: var(--accent); }
 /* màn hẹp: xếp lại thành 2 hàng thay vì bóp nát các cột */
 @media (max-width: 720px) {
   .stu-row { grid-template-columns: 10px minmax(0, 1fr) auto;
-    grid-template-areas: "d n g" ". l h" ". b f"; row-gap: 6px; }
+    /* A3: badge hạn có chữ nên nằm ở cột rộng (giữa), cột phải chỉ giữ "cần nhắc" và "x/y thuộc" ngắn */
+    grid-template-areas: "d n g" ". l f" ". h b"; row-gap: 6px; }
   .stu-dot { grid-area: d; } .stu-id { grid-area: n; } .r-go { grid-area: g; }
-  .stu-last { grid-area: l; } .stu-han { grid-area: h; justify-content: flex-end; }
-  .stu-bar { grid-area: b; justify-content: flex-start; } .stu-flag { grid-area: f; justify-self: end; }
+  .stu-last { grid-area: l; } .stu-row .stu-han { grid-area: h; justify-content: flex-start; flex-wrap: wrap; }
+  .stu-bar { grid-area: b; justify-content: flex-end; } .stu-flag { grid-area: f; justify-self: end; }
   /* U2: tên dài xuống dòng thay vì "Tôn Nữ Hoàng Phương …" (5 em trùng đầu tên không phân biệt được);
      cờ "cần nhắc" giữ lại trên điện thoại — trước đây bị ẩn */
   .stu-id b { white-space: normal; overflow-wrap: anywhere; }

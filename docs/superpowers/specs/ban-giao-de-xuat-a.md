@@ -34,5 +34,10 @@ Nói bằng lời, với mỗi dòng srs của một em (`moc = mocChoToiLuot(gi
 - A2: dòng em ở Tiến độ › một lớp: "im ắng N ngày · trừ M ngày rảnh" (imAngCua = soNgayImAng + pgStat._nghi,
   cùng nguồn docDauNgayAdmin với Lớp & HS; không thêm lượt mạng); cờ "cần nhắc" = laImAng. Phép thử "ĐỀ XUẤT A2".
 
+- A3: badge dòng em (Tiến độ › lớp) ghi chữ "N đến hạn" · "N quá hạn" (quá hạn = odThatCua = demQuaHanThat.boQuen);
+  sắp "quá hạn" theo bỏ quên thật; cột .stu-row d1366: 150px / 224px; điện thoại: hạn nằm cột giữa, được xuống dòng.
+  Ô "Từ quá hạn/em" trang lớp chỉ ghi "· N chờ tới lượt" khi trung bình ≥ 1. Ảnh d1366/m390 sáng+tối đã xem.
+  npm test: 1027 · 163 · 262 · 8, 0 lỗi.
+
 ## Còn lại
-- A3, A4, A5.
+- A4 (phép thử đã viết, đang ĐỎ), A5.

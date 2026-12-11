@@ -7100,7 +7100,7 @@
         oThem: [
           { val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
             tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả lớp đang đều đặn."}` },
-          { val: tb(odTot), lab: "Từ quá hạn/em" + (choLop ? ` · ${tb(choLop)} chờ tới lượt` : ""), cls: odTot ? "bad" : "good",
+          { val: tb(odTot), lab: "Từ quá hạn/em" + (tb(choLop) ? ` · ${tb(choLop)} chờ tới lượt` : ""), cls: odTot ? "bad" : "good",
             tip: `Trung bình mỗi em đang nợ bao nhiêu từ quá hạn ôn, tính tới hôm nay — không đổi theo khoảng ngày đang chọn. Cả lớp ${odTot} từ${odMaxC ? `, lâu nhất ${odMaxC} ngày` : ""}.` }
         ]
       });
@@ -7135,7 +7135,7 @@
       const list = [...c._members].sort({
         name: (a, b) => a.display_name.localeCompare(b.display_name),
         due: (a, b) => pgOf(b.id).due - pgOf(a.id).due || a.display_name.localeCompare(b.display_name),
-        overdue: (a, b) => pgOf(b.id).od - pgOf(a.id).od || pgOf(b.id).odMax - pgOf(a.id).odMax || a.display_name.localeCompare(b.display_name),
+        overdue: (a, b) => odThatCua(b.id) - odThatCua(a.id) || pgOf(b.id).odMax - pgOf(a.id).odMax || a.display_name.localeCompare(b.display_name),
         acc_asc: (a, b) => acc(a) - acc(b) || a.display_name.localeCompare(b.display_name),
         // Em CHƯA HỌC BUỔI NÀO phải đứng đầu — đó là ca đáng lo nhất.
         // ⚠️ Không viết Infinity - Infinity (ra NaN, sort loạn). So sánh trước, trừ sau.
@@ -7155,7 +7155,7 @@
       // "em này thế nào": LẦN CUỐI HỌC và MỨC THUỘC (thanh %). Các con số chi tiết
       // vẫn còn đủ, chỉ dời vào trong trang riêng của em.
       document.getElementById("pgc-students").innerHTML = list.map(s => {
-        const p = pgOf(s.id);
+        const p = pgOf(s.id), od = odThatCua(s.id);   // quá hạn = bỏ quên thật (demQuaHanThat)
         // "im ắng" TRỪ ngày rảnh, cùng cách đếm với Lớp & HS (imAngCua · đề xuất A2).
         const tho = daysSince(p.last), ngay = imAngCua(s.id), ranh = (tho || 0) - (ngay || 0);
         // màu chấm trạng thái: xanh = học đều, cam = hơi lâu, đỏ = im ắng lâu
@@ -7177,8 +7177,8 @@
                p.due đã BAO GỒM cả từ quá hạn, nên phải trừ ra để hai số không
                cộng chồng lên nhau khi đọc. -->
           <span class="stu-han">
-            ${p.due - p.od > 0 ? `<span class="badge orange" data-tip="${p.due - p.od} từ đến hạn ôn hôm nay" data-tip-pos="down">${icon("flame")} ${p.due - p.od}</span>` : ""}
-            ${p.od ? `<span class="badge red" data-tip="${p.od} từ đã quá hạn · lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${p.od}</span>` : ""}
+            ${p.due - p.od > 0 ? `<span class="badge orange">${icon("flame")} ${p.due - p.od} đến hạn</span>` : ""}
+            ${od ? `<span class="badge red" data-tip="lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
           <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được

@@ -20443,6 +20443,92 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.classes.length = nC; DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()"); }
   });
+  await check("ĐỀ XUẤT A3: badge dòng em (Tiến độ › lớp) ghi chữ '3 đến hạn' · '11 quá hạn' (quá hạn = bỏ quên thật)", async () => {
+    // 3 từ đến hạn hôm nay, 11 từ quá hạn 5 ngày, 2 từ quá hạn 1 ngày nhưng hôm qua em giữ chuỗi (chờ tới lượt).
+    const W = FA.win, id = "sA3", nC = DB.classes.length, nS = DB.students.length;
+    DB.classes.push({ id: "cA3", name: "Lớp cA3", sort_order: 52, level: null });
+    DB.students.push({ id, display_name: "Em A3", username: id, class_id: "cA3", is_active: true });
+    const han = i => i <= 3 ? 0 : i <= 14 ? -5 : -1, srs = [];
+    for (let i = 1; i <= 16; i++) srs.push({ word_id: id + "w" + i, stage: 3, correct_days: 3, lapses: 0,
+      is_retired: false, self_retired: false, next_review_date: dsRV(han(i)), last_result_date: dsRV(-9) });
+    const don = dungEmF(id, 16, null, srs);
+    DB.study_sessions.push({ id: id + "flow", student_id: id, kind: "flow", status: "in_progress", session_date: dsRV(-1) });
+    FA.win.eval("bustQueryCache()");
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cA3')");
+      const dong = [...W.document.querySelectorAll("#pgc-students .stu-row")].find(b => /sA3/.test(b.getAttribute("onclick")));
+      const t = (dong?.querySelector(".stu-han")?.textContent || "").replace(/\s+/g, " "), loi = [];
+      if (!/\b3 đến hạn/.test(t)) loi.push(`thiếu '3 đến hạn': "${t}"`);
+      if (!/\b11 quá hạn/.test(t)) loi.push(`thiếu '11 quá hạn': "${t}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); DB.classes.length = nC; DB.students.length = nS; W.eval("bustQueryCache()"); }
+  });
+  check("ĐỀ XUẤT A4: danhSachCanNhac — tối đa 8 em, im ắng (đã trừ ngày rảnh) giảm dần rồi số từ bỏ quên, bỏ em đang nghỉ", () => {
+    // [im ắng đã trừ ngày rảnh, bỏ quên]; e9 nghỉ ngày rảnh (0 ngày, không nợ) → không nhắc
+    const ca = { e01: [null, 0], e02: [9, 0], e03: [5, 4], e04: [5, 0], e05: [3, 0], e06: [1, 20],
+                 e07: [0, 2], e08: [2, 1], e09: [0, 0], e11: [0, 1] };
+    const r = JSON.parse(FA.win.eval(`(() => { if (typeof danhSachCanNhac !== "function") return "null";
+      const ca = ${JSON.stringify(ca)};
+      const hs = Object.keys(ca).reverse().map(id => ({ id, display_name: "Em " + id.slice(1), class_id: "c1" }));
+      return JSON.stringify(danhSachCanNhac(hs, { imAng: id => ca[id][0], boQuen: id => ca[id][1], tenLop: () => "8A1" })); })()`));
+    if (!r) return "chưa có hàm danhSachCanNhac";
+    const loi = [], ids = r.map(x => x.id).join(",");
+    if (ids !== "e01,e02,e03,e04,e05,e06,e07,e08") loi.push(`thứ tự/số em sai: ${ids}`);
+    const ly = id => r.find(x => x.id === id)?.lyDo;
+    if (ly("e01") !== "chưa học buổi nào") loi.push(`e01: "${ly("e01")}"`);
+    if (ly("e02") !== "im ắng 9 ngày") loi.push(`e02: "${ly("e02")}"`);
+    if (ly("e03") !== "im ắng 5 ngày · 4 từ bỏ quên") loi.push(`e03: "${ly("e03")}"`);
+    if (ly("e06") !== "20 từ bỏ quên") loi.push(`e06: "${ly("e06")}"`);
+    if (r[0] && (r[0].ten !== "Em 01" || r[0].lop !== "8A1")) loi.push(`thiếu tên/lớp: ${JSON.stringify(r[0])}`);
+    return loi.length ? loi.join(" · ") : true;
+  });
+  await check("ĐỀ XUẤT A4: Tổng quan hiện 'Em cần nhắc hôm nay' (tên là liên kết, em nghỉ ngày rảnh không có) + 'Chép danh sách' đúng mẫu", async () => {
+    // sA4r: làm bài 8 ngày trước, 6 ngày sau là ngày rảnh → im ắng 2 → KHÔNG nhắc.
+    // sA4i: làm bài 8 ngày trước, không ngày rảnh → im ắng 8 → nhắc.
+    const W = FA.win, d = W.document, nS = DB.students.length, nA = DB.question_attempts.length, loi = [];
+    const luc = new Date(Date.parse(dsRV(-8) + "T05:00:00Z")).toISOString();
+    ["sA4r", "sA4i"].forEach(id => {
+      DB.students.push({ id, display_name: id === "sA4r" ? "Em Nghỉ A4" : "Em Im A4", username: id, class_id: "c1", is_active: true });
+      for (let k = 0; k < 12; k++) DB.question_attempts.push({ id: id + "q" + k, student_id: id, session_id: "x", word_id: "w1",
+        question_id: null, exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    });
+    const don = dauNgayF("sA4r", 8, i => i >= 1 && i <= 6 ? "visit" : null);
+    const cbCu = Object.getOwnPropertyDescriptor(W.navigator, "clipboard");
+    try {
+      await W.eval("_loadOverviewThat()");
+      const box = d.getElementById("ov-nhac");
+      if (!box) return "chưa có khối #ov-nhac ở Tổng quan";
+      const t = box.textContent.replace(/\s+/g, " ");
+      if (!/Em cần nhắc hôm nay/.test(t)) loi.push(`thiếu tiêu đề: "${t.slice(0, 80)}"`);
+      if (/Em Nghỉ A4/.test(t)) loi.push("em nghỉ ngày rảnh vẫn bị nhắc");
+      const a = [...box.querySelectorAll("a")].find(x => /Em Im A4/.test(x.textContent));
+      if (!a) loi.push(`em im ắng 8 ngày không có trong danh sách (hoặc tên không phải liên kết): "${t.slice(0, 160)}"`);
+      else if (!/openStudentProgress\('sA4i'\)/.test(a.getAttribute("onclick") || "")) loi.push("tên không mở trang một em");
+      if (box.querySelectorAll("a").length > 8) loi.push(`hiện ${box.querySelectorAll("a").length} tên (tối đa 8)`);
+      const nut = [...box.querySelectorAll("button")].find(b => /Chép danh sách/.test(b.textContent));
+      if (!nut) loi.push("thiếu nút 'Chép danh sách'");
+      else {
+        let chep = null;
+        Object.defineProperty(W.navigator, "clipboard", { configurable: true, value: { writeText: s => { chep = s; return Promise.resolve(); } } });
+        nut.click(); await new Promise(r => setTimeout(r, 10));
+        const ng = W.eval("todayStr()").split("-");
+        const dau = `Nhắc học hôm nay (${ng[2]}/${ng[1]}):\n- `;
+        if (!chep || !chep.startsWith(dau)) loi.push(`clipboard sai mẫu đầu: ${JSON.stringify((chep || "").slice(0, 60))}`);
+        else if (!/\n- Em Im A4 \(Lớp 8A1\): im ắng 8 ngày(\n|$)/.test(chep)) loi.push(`thiếu dòng '- Em Im A4 (Lớp 8A1): im ắng 8 ngày': ${JSON.stringify(chep)}`);
+        Object.defineProperty(W.navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("chặn")) } });
+        nut.click(); await new Promise(r => setTimeout(r, 10));
+        const ta = box.querySelector("textarea");
+        if (!ta || !/Nhắc học hôm nay/.test(ta.value)) loi.push("clipboard lỗi mà không hiện ô chữ để thầy tự chép");
+      }
+      W.eval("ovCache.nhac = []; veBangTin()");
+      if (!/Hôm nay không có em nào cần nhắc/.test(d.getElementById("ov-nhac")?.textContent || "")) loi.push("danh sách rỗng thiếu câu 'Hôm nay không có em nào cần nhắc'");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      if (cbCu) Object.defineProperty(W.navigator, "clipboard", cbCu); else delete W.navigator.clipboard;
+      don(); DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()");
+    }
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
