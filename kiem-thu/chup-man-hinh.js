@@ -148,7 +148,8 @@ if (${JSON.stringify(ten)}.includes("-dong")) DB.students.slice(2).forEach((st, 
 for (let d = 0; d < 30; d++) if (d % 4) for (let k = 0; k < 4; k++)
   DB.question_attempts.push({ id: d * 10 + k, student_id: d % 5 ? "s1" : "s2", session_id: "x", word_id: DB.vocab_words[k].id,
     question_id: null, exercise_kind: "cloze_mc", result: k === 3 ? "wrong" : "correct", is_first_of_day: k === 0, answered_at: iso(-d) });
-for (let d = 1; d < 6; d++) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
+// hụt hôm kia-1 (ds(-3)) → ngày đóng băng (đề xuất 17): chuỗi vẫn 5, khối Hôm nay có câu 🧊
+for (const d of [1, 2, 4, 5, 6]) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
 
 const cot = (c, k) => new RegExp("(^|[,\\\\s(])" + k + "\\\\(").test(c);
 function noi(t, r, c) {

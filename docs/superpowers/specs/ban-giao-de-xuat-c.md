@@ -15,5 +15,15 @@
   (`curBuckets` bị xoá sau mỗi câu) nên dấu chuỗi ngày của buổi vắt qua 0h không bao giờ ghi từ giao diện → `_bkLucMoBuoi`.
   Phép thử cũ "phiên ôn dở của NGÀY CŨ" đổi sang phiên HAI ngày trước (không phụ thuộc giờ chạy); "gọi THẲNG engine" nới cửa sổ 2000→2600.
 
+- C3 (đề xuất 17): `demChuoi` trong tệp mới thuần `vocab-app/js/chuoi.js` (nạp trước engine3 ở hoc-sinh/admin/game-thu/doan-tu,
+  thêm vào SHELL của service-worker, mo-phong-game). Thay chỗ đếm: `getStudentActivity` (trang chủ, Tiến độ, bản in, biểu đồ một em),
+  `chartKpis` (khung biểu đồ), `_doDaiChuoi` (game). admin.html không sửa (bản in đã dùng `getStudentActivity().streak`).
+  Câu 🧊 trong `loiGiuChuoi(…, dongBang)`. Ảnh: chup-man-hinh.js dữ liệu flow hụt ds(-3) → chuỗi vẫn 5 + câu 🧊.
+- Tài liệu: CAY-CODE.md, BAT-DAU-TAI-DAY.md (§4b-3 + mục 6a-de-xuat-c-10-12).
+- `npm test`: logic 1036 · sql 163 · mobile 262 · sao-lưu 8 — 0 lỗi (đo lại sau commit cuối).
+
+## Cho điều phối
+- CACHE +1 (có tệp mới js/chuoi.js trong SHELL). Không có SQL. PG không phải chạy gì thêm ngoài deploy.
+
 ## Còn lại
-- C3 (ngày đóng băng chuỗi), tài liệu CAY-CODE + BAT-DAU-TAI-DAY.
+- Không.
