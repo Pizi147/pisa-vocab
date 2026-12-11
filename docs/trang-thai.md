@@ -6,7 +6,7 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Session con đang mở (giao 16:46 UTC 11/12, từ 041857e):
   E1 trang thầy 7 điểm hoãn · Opus high · session_01QgWEDETDuSP6LmYuGeksxF · claude/don-e1-trang-thay
   E2 V2 (V26) + mất mạng giữa bài · Opus high · session_01QgWEDAsVniCAwJsLcT4qEY · claude/don-e2-v2-mat-mang
-  E3 L6 trần chung 80 từ/ngày (PG: "oke tăng giới hạn chung lên") · xem dòng dưới
+  E3 L6 trần chung 80 từ/ngày (PG: "oke tăng giới hạn chung lên") · Opus high · session_01QgWEDAL6fRQEZwiBm7qowr · claude/don-e3-tran-chung
   Gộp E1→E2→E3, CACHE v190, 1 PR. PG chạy V26 sau V25.
 
 ## Hàng chạy kiểm
