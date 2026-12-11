@@ -47,5 +47,12 @@ Nói bằng lời, với mỗi dòng srs của một em (`moc = mocChoToiLuot(gi
   KHÔNG thêm lượt mạng (Tổng quan vẫn 14). **D2 lưu ý:** khi đổi nguồn, giữ `nhac` trong ovCache (imAng + boQuen của em).
   npm test: 1029 · 163 · 262 · 8, 0 lỗi.
 
+- A5: Lớp & HS ≤ 600px = thẻ từng em (CSS trên HTML sẵn có): tên + "Tiến độ"/"•••" (≥ 44px) · hoạt động 7 ngày + nhãn
+  im ắng · mức thuộc; không cuộn ngang. Mật khẩu/Level ẩn khỏi thẻ, thêm vào `menuHocSinh` (`.ctx-dt`, chỉ hiện ≤ 600px).
+  Bỏ gợi ý "Vuốt ngang…" (.cuon-goi-y). Sửa 2 phép thử mobile cũ giả định bảng cuộn ngang (giữ ý: không tràn, tên không vỡ,
+  ô Level đủ chữ — nay đo ô Level trong menu). Phép thử "ĐỀ XUẤT A5" (390 + 1366). Ảnh m390 sáng/tối + d1366 đã xem.
+- CAY-CODE.md + BAT-DAU-TAI-DAY.md §6a-de-xuat-a-10-12 đã cập nhật.
+- npm test cuối: 1029 · 163 · 264 · 8, 0 lỗi.
+
 ## Còn lại
-- A5.
+- Không. Chờ điều phối gộp (A → C → B → D).

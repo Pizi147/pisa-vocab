@@ -3188,6 +3188,19 @@ Bàn giao: `docs/superpowers/specs/ban-giao-nang-cap-g2.md`. Phép thử: khối
 - **Phần F2 để lại:** Lớp & HS "im ắng" trừ ngày rảnh; "quá hạn/em", báo cáo tuần, nhãn "bỏ quên" thẻ bộ hai trang
   trừ phần chờ tới lượt — một mốc chung `mocChoToiLuot`.
 
+### 6a-de-xuat-a-10-12. ĐỀ XUẤT NHÓM A — TRANG THẦY (10/12/2026, PG duyệt đề xuất 1–5)
+
+Bàn giao: `docs/superpowers/specs/ban-giao-de-xuat-a.md`. Phép thử: khối `ĐỀ XUẤT A` trong `kiem-thu.js`, `ĐỀ XUẤT A5` trong `kiem-thu-mobile.js`.
+- **Một con số "quá hạn" (A1):** `demQuaHanThat(states, moc) → { boQuen, cho }` (engine3, bọc `overdueSummary`). Số to mọi ô
+  "quá hạn"/"bỏ quên" ở trang thầy = `boQuen`; phần chờ tới lượt chỉ ghi phụ "· N chờ tới lượt". Tiến độ gom `p.qh` (từ quá hạn)
+  rồi `choToiLuot`/`odThatCua` đọc qua hàm này; Lớp & HS gom `g.qh`. RPC V25 `qua_han_that` phải ra đúng `boQuen`.
+- **Im ắng trừ ngày rảnh ở dòng em Tiến độ › lớp (A2):** `imAngCua` — "im ắng N ngày · trừ M ngày rảnh", cờ "cần nhắc" = `laImAng`.
+- **Badge có chữ (A3):** "N đến hạn" · "N quá hạn" (bỏ quên thật). Cột `.stu-row` máy tính 150px/224px.
+- **Em cần nhắc hôm nay (A4):** `danhSachCanNhac(students, ctx)` (admin) → ≤ 8 em, im ắng hoặc bỏ quên > 0; `veNhac` vẽ `#ov-nhac`
+  dưới 3 ô số; `chepDsNhac` chép `Nhắc học hôm nay (dd/mm):` (clipboard lỗi → ô chữ). Không thêm lượt mạng.
+- **Lớp & HS điện thoại = thẻ (A5):** CSS ≤ 600px biến dòng bảng thành thẻ (không cuộn ngang); cột Mật khẩu/Level ẩn khỏi thẻ,
+  có trong menu ••• (`.ctx-dt`, chỉ hiện ≤ 600px). Máy tính giữ bảng.
+
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 
 Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).

@@ -711,7 +711,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
 
     // ---- Pop sticker 11/2026 (Phase 6): bảng học sinh trong lớp ----
     // Sáu cột bị ép vào ~330px: tên học sinh rớt thành MỖI TỪ MỘT DÒNG, đầu cột gãy chữ.
-    // Nay bảng rộng tối thiểu và cuộn ngang TRONG khung; trang không được tràn.
+    // Nay (đề xuất A5, 10/12) mỗi em là một THẺ, không cuộn ngang nữa; trang không được tràn.
     const hs = await page.evaluate(() => {
       const o = document.createElement("div");
       o.innerHTML = `
@@ -731,8 +731,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       return { cao: Math.round(ten.height), rong: Math.round(ten.width), tran, cuonDuoc };
     });
     ghi(`pop: quản trị — bảng học sinh trong lớp không tràn ở ${rong}px, tên không bị bẻ từng chữ`,
-        hs.rong >= 120 && hs.cao <= 50 && !hs.tran && hs.cuonDuoc,
-        `tên rộng ${hs.rong}px cao ${hs.cao}px` + (hs.tran ? " · trang tràn ngang" : "") + (hs.cuonDuoc ? "" : " · bảng không cuộn được trong khung"));
+        hs.rong >= 120 && hs.cao <= 50 && !hs.tran && !hs.cuonDuoc,
+        `tên rộng ${hs.rong}px cao ${hs.cao}px` + (hs.tran ? " · trang tràn ngang" : "") + (hs.cuonDuoc ? " · còn cuộn ngang (phải là thẻ)" : ""));
 
     // ---- Bảng "từ quá hạn quá 3 ngày" (panel trượt) ----
     // Dựng thẳng markup TRONG panel rồi ĐO, vì Supabase giả trả rỗng nên không có
@@ -2516,9 +2516,12 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await p.goto(goc + "admin.html", { waitUntil: "load" });
       await p.waitForTimeout(500);
       if (theme === "light") {
-        // ô Level của từng em trong bảng Lớp & HS: trước đây bị bóp còn 41px, "5.5" mất chữ
+        // ô Level của từng em: trước đây bị bóp còn 41px, "5.5" mất chữ. Từ A5 ô Level ở điện thoại nằm trong menu •••.
         await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
-        const lv = await p.evaluate(`[...document.querySelectorAll("#cls-cards td select")].map(${DO_SELECT})`);
+        await p.evaluate(() => document.querySelector("#cls-cards tr[data-stu] button[aria-label='Việc khác']")?.click());
+        await p.waitForTimeout(100);
+        const lv = await p.evaluate(`[...document.querySelectorAll("#hs-menu select")].map(${DO_SELECT})`);
+        await p.evaluate(() => closeMenuHS());
         const hong = lv.filter(x => x.chu > x.ruot + 1);
         ghi("rà soát 2 B2: ô Level trong bảng học sinh @360px đọc được đủ chữ", lv.length > 0 && !hong.length,
             !lv.length ? "không thấy ô Level nào (kho giả không vẽ bảng?)" : hong.map(x => `chữ ${x.chu}px > ruột ${x.ruot}px`).join(" · "));
@@ -2557,6 +2560,56 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       });
       ghi(`rà soát 2 C1: số em trên chip lớp đang chọn đọc được (≥ 4.5:1) — nền ${theme === "light" ? "sáng" : "tối"}`, cr != null && cr >= 4.5,
           cr == null ? "không thấy chip lớp" : "tương phản " + cr);
+      await p.close(); await ctx.close();
+    }
+
+    // ĐỀ XUẤT A5: Lớp & HS @390px là THẺ từng em (không cuộn ngang); mật khẩu + level vào menu •••; @1366px vẫn là bảng.
+    for (const [rong, cao] of [[390, 844], [1366, 860]]) {
+      const ctx = await browser.newContext({ viewport: { width: rong, height: cao } });
+      await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
+      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "admin.html", { waitUntil: "load" });
+      await p.waitForTimeout(500);
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => {
+        const hien = e => !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+        const tr = [...document.querySelectorAll("#cls-cards tr[data-stu]")].filter(hien);
+        const khung = tr[0]?.closest(".tablewrap");
+        return { n: tr.length, bang: tr[0] ? getComputedStyle(tr[0].closest("table")).display : "",
+          thead: hien(tr[0]?.closest("table").querySelector("thead")),
+          tranTrang: document.documentElement.scrollWidth > innerWidth + 1,
+          cuonKhung: !!khung && khung.scrollWidth > khung.clientWidth + 1,
+          the: tr.map(t => { const nut = [...t.querySelectorAll("button")].find(b => /Tiến độ/.test(b.textContent));
+            const ba = [...t.querySelectorAll("button")].find(b => /•••/.test(b.textContent));
+            return { ten: hien(t.querySelector("td b")), nhan: /im ắng|học hôm qua|học hôm nay|chưa học|nghỉ ngày rảnh/.test(t.textContent),
+              nut: nut && hien(nut) ? Math.round(nut.getBoundingClientRect().height) : 0,
+              ba: ba && hien(ba) ? Math.round(ba.getBoundingClientRect().height) : 0,
+              pw: hien(t.children[1]), lv: hien(t.querySelector("select")) }; }) };
+      });
+      const loi = [];
+      if (!r.n) loi.push("không thấy dòng học sinh nào");
+      if (rong === 390) {
+        if (r.tranTrang) loi.push("trang tràn ngang");
+        if (r.cuonKhung) loi.push("bảng còn thanh cuộn ngang");
+        if (r.thead) loi.push("vẫn hiện đầu bảng (chưa thành thẻ)");
+        r.the.forEach((t, i) => {
+          if (!t.ten || !t.nhan) loi.push(`thẻ ${i + 1} thiếu tên/nhãn hoạt động`);
+          if (t.nut < 44) loi.push(`thẻ ${i + 1}: nút Tiến độ cao ${t.nut}px (< 44)`);
+          if (t.ba < 44) loi.push(`thẻ ${i + 1}: nút ••• cao ${t.ba}px (< 44)`);
+          if (t.pw || t.lv) loi.push(`thẻ ${i + 1}: mật khẩu/level vẫn nằm ngoài menu •••`);
+        });
+        await p.evaluate(() => document.querySelector("#cls-cards tr[data-stu] button[aria-label='Việc khác']").click());
+        await p.waitForTimeout(100);
+        const m = await p.evaluate(() => { const m = document.getElementById("hs-menu"), hien = e => !!e && e.getBoundingClientRect().width > 0;
+          return m ? { lv: hien(m.querySelector("select")), pw: /Mật khẩu/.test(m.textContent) } : null; });
+        if (!m) loi.push("bấm ••• không mở menu");
+        else { if (!m.lv) loi.push("menu ••• thiếu ô Level"); if (!m.pw) loi.push("menu ••• thiếu Mật khẩu"); }
+      } else {
+        if (r.bang !== "table" || !r.thead) loi.push(`máy tính không còn là bảng (display ${r.bang})`);
+        if (!r.the.every(t => t.pw && t.lv)) loi.push("máy tính mất cột mật khẩu/level");
+      }
+      ghi(`ĐỀ XUẤT A5: Lớp & HS @${rong}px — ${rong < 600 ? "thẻ từng em, không cuộn ngang, mật khẩu/level trong •••" : "vẫn là bảng"}`, !loi.length, loi.join(" · "));
       await p.close(); await ctx.close();
     }
   }

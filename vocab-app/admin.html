@@ -3093,7 +3093,6 @@
                 .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
-          <p class="cuon-goi-y muted">Vuốt ngang để xem đủ các cột →</p>
           <div class="tablewrap" style="margin-top:8px"><table>
             <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
             <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
@@ -3299,6 +3298,14 @@
       m.id = "hs-menu"; m.className = "ctx-menu";
       m.innerHTML = `
         <div class="ctx-head">${esc(s.display_name)}</div>
+        <!-- Đề xuất A5: trên điện thoại cột Mật khẩu/Level ẩn khỏi thẻ em → nằm ở đây (CSS .ctx-dt chỉ hiện ≤ 600px).
+             stopPropagation: bấm ô Level không được đóng menu. -->
+        <div class="ctx-dt" onclick="event.stopPropagation()">
+          <div class="ctx-dong">Mật khẩu: ${s.password_plain
+            ? `<span class="pw-cell" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" onclick="togglePw(this)" data-pw="${esc(s.password_plain)}">••••••</span>`
+            : `<span class="muted">không lưu</span>`}</div>
+          <label class="ctx-dong">Level <select onchange="updStudent('${id}',{level:this.value||null})">${levelOptions(s.level)}</select></label>
+          <div class="ctx-sep"></div></div>
         <button onclick="closeMenuHS();giaoTuChoEm('${id}')">${icon("plus")} Giao thêm từ</button>
         <button onclick="closeMenuHS();editStudent('${id}')">${icon("pencil")} Sửa thông tin</button>
         <button onclick="closeMenuHS();resetPw('${id}')">${icon("key")} Đặt lại mật khẩu</button>

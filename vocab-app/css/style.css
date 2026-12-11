@@ -3586,26 +3586,30 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
    (margin-left:auto) rớt xuống dòng dưới, vẫn nằm bên phải. */
 [data-folder-wrap] > summary { flex-wrap: wrap; row-gap: var(--s-2); }
 [data-folder-wrap] > summary > b { min-width: 0; overflow-wrap: anywhere; }
-/* gợi ý cuộn ngang: chỉ hiện ở điện thoại (xem khối @media bên dưới) */
-.cuon-goi-y { display: none; }
-@media (max-width: 560px) {
-  /* Bảng học sinh trong lớp: 6 cột bị ép vào 330px nên tên rớt thành MỖI TỪ MỘT
-     DÒNG và đầu cột gãy chữ. Cho bảng rộng tối thiểu + cuộn ngang trong khung
-     (không mờ mép — đây là bảng), cột tên giữ đủ rộng để đọc. */
-  [data-class-wrap] .tablewrap > table { min-width: 680px; }
-  [data-class-wrap] .tablewrap th, [data-class-wrap] .tablewrap td { white-space: nowrap; }
-  [data-class-wrap] .tablewrap td:first-child { white-space: normal; min-width: 170px; }
-  /* Pop sticker đợt 2 (Phase D): gợi ý còn cột phải cuộn. Bóng mép chỉ hiện ở phía còn
-     nội dung (khung nền local che bóng khi đã cuộn tới mép) + một dòng chữ gợi ý. */
-  [data-class-wrap] .tablewrap {
-    --bong: color-mix(in srgb, var(--ink) 28%, transparent);
-    background:
-      linear-gradient(in oklch to right, var(--card) 30%, transparent) left / 28px 100% no-repeat local,
-      linear-gradient(in oklch to left, var(--card) 30%, transparent) right / 28px 100% no-repeat local,
-      linear-gradient(in oklch to right, var(--bong), transparent) left / 14px 100% no-repeat scroll,
-      linear-gradient(in oklch to left, var(--bong), transparent) right / 14px 100% no-repeat scroll;
-  }
-  .cuon-goi-y { display: block; margin: 8px 0 0; font-size: .8rem; }
+/* ĐỀ XUẤT A5 (10/12/2026): Lớp & HS trên điện thoại = THẺ từng em, không cuộn ngang nữa.
+   Thẻ: tên + nút Tiến độ/••• (hàng 1) · hoạt động 7 ngày + nhãn im ắng · mức thuộc.
+   Cột Mật khẩu/Level ẩn khỏi thẻ — có trong menu ••• (.ctx-dt). Máy tính giữ bảng như cũ. */
+.ctx-menu .ctx-dt { display: none; }
+@media (max-width: 600px) {
+  [data-class-wrap] .tablewrap { border: 0; overflow: visible; }
+  [data-class-wrap] .tablewrap > table, [data-class-wrap] .tablewrap tbody { display: block; }
+  [data-class-wrap] .tablewrap thead { display: none; }
+  [data-class-wrap] .tablewrap tbody > tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--s-3);
+    padding: var(--s-3); margin-bottom: var(--s-2);
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--card); }
+  [data-class-wrap] .tablewrap tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(2),
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(3) { display: none; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(1) { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(6) { grid-column: 2; grid-row: 1; display: flex; gap: var(--s-1); align-items: flex-start; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; }
+  [data-class-wrap] .tablewrap tbody > tr > td.muted[colspan] { grid-column: 1 / -1; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(6) button { min-height: 44px; min-width: 44px; margin: 0; }
+  .ctx-menu .ctx-dt { display: block; }
+  .ctx-menu .ctx-dong { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); font-size: .88rem; }
+  .ctx-menu .ctx-dong select { margin: 0; min-width: 80px; }
 }
 
 /* =====================================================================
@@ -3846,7 +3850,7 @@ body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-
   .td-mot .bac-chip, .tile .t-sub, .kpi .k-lab, .ch-legend, .cfg-help, .cham-muc, .cls-chip .muted,
   .stu-meta, .stu-han .badge, .stu-flag .badge, .ke-dem, .bl-phu, .bl-chan, .vx-nhan, .vx-chip,
   .set-mota, .gt-tu .muted, .gt-bo-ten, .gt-dong .badge, .gt-tab .badge, .gt-dau, .cc-so, .sx-stt,
-  .db-tu .muted, .vnh-dong .muted, .topbar nav a, .nut-hang.phu > button, .dn-mui, .cuon-goi-y) {
+  .db-tu .muted, .vnh-dong .muted, .topbar nav a, .nut-hang.phu > button, .dn-mui) {
   font-size: .82rem;   /* 13.1px */
 }
 body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
