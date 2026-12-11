@@ -378,7 +378,7 @@ function loadPage(file, ai) {
   html = html.replace(/<script[^>]*src="https?:\/\/[^"]*"[^>]*><\/script>/g, "");
   html = html.replace(/<script[^>]*src="(js\/[^"]+)"[^>]*><\/script>/g, (_, p) => {
     const d = path.join(APP, p);
-    return fs.existsSync(d) ? `<script>${fs.readFileSync(d, "utf8")}</script>` : "<script></script>"; });
+    return fs.existsSync(d) && p !== "js/supabase.js" ? `<script>${fs.readFileSync(d, "utf8")}</script>` : "<script></script>"; });   // thư viện thật đè sbMock
   html = html.replace(/<script>if\("serviceWorker"[\s\S]*?<\/script>/g, "");
   const errs = [];
   const dom = new JSDOM(html, { runScripts: "dangerously", pretendToBeVisual: true,

@@ -17,7 +17,7 @@
 //    LAN=3 ...   chạy 3 lần, lấy trung vị (mặc định 1)
 //    TRE_KHO=100 độ trễ thêm mỗi lượt Supabase ở máy chủ (ms)
 //
-//  ⚠️ GIỚI HẠN: thư viện từ cdn.jsdelivr.net bị chặn trong máy đo nên được trả
+//  ⚠️ GIỚI HẠN: thư viện (js/supabase.js tự chứa từ 10/12; bản cũ nạp từ cdn.jsdelivr.net, bị chặn ở máy đo) được trả
 //  từ tệp npm cùng phiên bản, cộng trễ "mở kết nối mới" (3 RTT) + thời gian tải
 //  theo băng thông. Phông Google đi mạng thật (có bóp băng thông).
 const fs = require("fs"), path = require("path"), http = require("http"), zlib = require("zlib"), crypto = require("crypto");

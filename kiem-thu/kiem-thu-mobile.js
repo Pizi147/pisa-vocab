@@ -156,17 +156,13 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         deviceScaleFactor: 2, isMobile: true, hasTouch: true
       });
       await ctx.addInitScript(GIA);
-      // ⚠️ CHẶN MỌI THỨ TẢI TỪ MẠNG NGOÀI.
-      //
-      // Các trang nạp thư viện Supabase từ cdn.jsdelivr.net. `waitUntil: "load"`
-      // chờ CẢ file đó về. Máy CI mạng chậm hoặc bị chặn là chờ đủ 30 giây rồi
-      // ném TimeoutError — cả bộ trình duyệt đỏ trong khi trang chẳng sai gì.
-      // Đã dính thật 26/08/2026.
+      // ⚠️ CHẶN THƯ VIỆN SUPABASE THẬT (js/supabase.js — trước 10/12/2026 nạp từ cdn.jsdelivr.net,
+      // CI mạng chậm là chờ đủ 30 giây rồi TimeoutError; đã dính thật 26/08/2026).
       //
       // Chặn được vì GIA (addInitScript ở trên) đã dựng sẵn window.supabase giả:
       // phép thử này đo BỐ CỤC và lỗi JS của trang, không đo thư viện của người ta.
       // Chặn còn làm phép thử ĐÚNG HƠN: không còn cảnh thư viện thật ghi đè bản giả.
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const page = await ctx.newPage();
       const loi = [];
@@ -1057,7 +1053,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 },
       isMobile: true, hasTouch: true, colorScheme: cs });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1090,7 +1086,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
     await ctx.addInitScript(GIA);
     await ctx.addInitScript(() => { localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); });
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     for (const trang of ["dang-nhap.html", "admin-login.html"]) {
       const p = await ctx.newPage();
@@ -1140,7 +1136,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const dt = rong < 768;
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: dt, hasTouch: dt });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1594,7 +1590,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctxK = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await ctxK.addInitScript(GIA);
-    await ctxK.route("**://cdn.jsdelivr.net/**", r =>
+    await ctxK.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const pK = await ctxK.newPage();
     await pK.goto(goc + "admin.html", { waitUntil: "load" });
@@ -1682,7 +1678,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const ctxN = await browser.newContext({ viewport: { width: rong, height: 700 } });
       await ctxN.addInitScript(GIA);
       await ctxN.addInitScript(() => { try { localStorage.setItem("vocab_admin", "1"); } catch {} });
-      await ctxN.route("**://cdn.jsdelivr.net/**", r =>
+      await ctxN.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const pN = await ctxN.newPage();
       await pN.goto(goc + "admin.html", { waitUntil: "load" });
@@ -1719,7 +1715,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1833,7 +1829,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     // nhấn nút: đo ở khung máy tính — chuột thật mới bật :active (cảm ứng giả lập của điện thoại thì không)
     const ctxD = await browser.newContext({ viewport: { width: 1000, height: 700 } });
     await ctxD.addInitScript(GIA);
-    await ctxD.route("**://cdn.jsdelivr.net/**", r =>
+    await ctxD.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const pD = await ctxD.newPage();
     await pD.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1881,7 +1877,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1924,7 +1920,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -1982,7 +1978,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const rong of [390, 1366]) {
       const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
       await ctx.addInitScript(GIA);
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2033,7 +2029,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const rong of [390, 1366]) {
       const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
       await ctx.addInitScript(GIA);
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       for (const [trang, js] of MAN) {
@@ -2100,7 +2096,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     for (const rong of [390, 1366]) {
       const ctx = await browser.newContext(rong < 768 ? { viewport: { width: rong, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: rong, height: 800 } });
       await ctx.addInitScript(GIA);
-      await ctx.route("**://cdn.jsdelivr.net/**", r =>
+      await ctx.route("**/js/supabase.js", r =>
         r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "admin.html", { waitUntil: "load" });
@@ -2158,7 +2154,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(500);
@@ -2191,7 +2187,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
     await ctx.addInitScript(() => { localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); });
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + trang, { waitUntil: "load" });
@@ -2225,7 +2221,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2348,7 +2344,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2460,7 +2456,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r =>
+    await ctx.route("**/js/supabase.js", r =>
       r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" });
@@ -2511,7 +2507,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: theme });
       await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_CO);
       await ctx.addInitScript(`localStorage.setItem("vocab_theme", "${theme}")`);
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "admin.html", { waitUntil: "load" });
       await p.waitForTimeout(500);
@@ -2565,7 +2561,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
@@ -2588,7 +2584,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
@@ -2634,7 +2630,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const mo = async (opts, init) => {
       const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, opts || {}));
       await ctx.addInitScript(GIA); await ctx.addInitScript(SU_KIEN); if (init) await ctx.addInitScript(init);
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage();
       await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" }); await p.waitForTimeout(400);
       await p.evaluate(() => closeModal());
@@ -2745,7 +2741,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await ctx.addInitScript(GIA);
       // GIA có sẵn phiên em → trang đăng nhập tự chuyển đi; bỏ phiên để đo đúng trang đăng nhập
       if (trang === "dang-nhap.html") await ctx.addInitScript(() => localStorage.removeItem("vocab_student"));
-      await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
       const p = await ctx.newPage(), loiJs = [];
       p.on("pageerror", e => loiJs.push(e.message));
       await p.goto(goc + trang, { waitUntil: "load" }); await p.waitForTimeout(400);
@@ -2885,7 +2881,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(GIA);
-    await ctx.route("**://cdn.jsdelivr.net/**", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     const p = await ctx.newPage();
     await p.goto(goc + "admin.html", { waitUntil: "load" });
     await p.waitForTimeout(400);
@@ -2907,6 +2903,53 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     if (r.tran) loi.push("dòng học sinh tràn ngang");
     ghi("GIAO DIỆN U2: Tiến độ lớp @390px — tên dài xuống dòng, cờ 'cần nhắc' còn hiện, không tràn", !loi.length, loi.join(" · "));
     await p.close(); await ctx.close();
+  }
+
+  // ============================================================
+  // ĐỀ XUẤT D1 (10/12/2026) — trang đăng nhập chỉ nạp css/dang-nhap.css
+  // ============================================================
+  // Mở mỗi màn hai lần: một lần với dang-nhap.css, một lần thay nó bằng cả style.css. Kiểu đã tính
+  // (getComputedStyle, cả ::before/::after/::placeholder) của MỌI phần tử phải y hệt — CSS tách ra
+  // thiếu một luật là lệch. m390 + d1366, sáng + tối. KHÔNG so ảnh: hai lần chụp cùng một CSS đã
+  // khác nhau vài điểm ảnh (khử răng cưa), so ảnh là phép thử chập chờn.
+  {
+    const STYLE = fs.readFileSync(path.join(APP, "css", "style.css"), "utf8");
+    const MAN = [["dang-nhap", "dang-nhap.html", null],
+      ["dang-nhap-loi", "dang-nhap.html", "document.getElementById('username').value = 'trang01'; document.getElementById('form-login').requestSubmit()"],
+      ["dang-ky", "dang-nhap.html", "showBox('reg')"], ["dang-nhap-gv", "admin-login.html", null]];
+    const mo = async (w, h, dt, theme, trang, js, thayStyle) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: dt, hasTouch: dt, colorScheme: theme });
+      // GIA đặt sẵn "đã đăng nhập" → trang đăng nhập tự chuyển đi; bỏ hai khoá đó
+      await ctx.addInitScript(GIA + `localStorage.removeItem("vocab_admin"); localStorage.removeItem("vocab_student"); localStorage.setItem("vocab_theme", "${theme}");`);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+      if (thayStyle) await ctx.route("**/css/dang-nhap.css", r => r.fulfill({ status: 200, contentType: "text/css", body: STYLE }));
+      const p = await ctx.newPage(), css = [];
+      p.on("request", rq => { if (rq.resourceType() === "stylesheet" && !/fonts/.test(rq.url())) css.push(rq.url().split("/").pop()); });
+      await p.goto(goc + trang, { waitUntil: "load" });
+      if (js) await p.evaluate(js).catch(() => {});
+      await p.waitForTimeout(500);
+      const kieu = await p.evaluate(() => [document.documentElement, ...document.querySelectorAll("*")].map(e => {
+        const ra = [];
+        for (const gia of [null, "::before", "::after", "::placeholder"]) {
+          const cs = getComputedStyle(e, gia);
+          for (const k of cs) ra.push((gia || "") + k + ":" + cs.getPropertyValue(k));
+        }
+        return e.tagName + (e.id ? "#" + e.id : "") + " " + ra.sort().join(";");   // biến --x liệt kê không theo thứ tự
+      }));
+      await ctx.close();
+      return { kieu, css };
+    };
+    const lech = [];
+    for (const [may, w, h, dt] of [["m390", 390, 844, true], ["d1366", 1366, 768, false]])
+      for (const theme of ["light", "dark"]) for (const [ten, trang, js] of MAN) {
+        const moi = await mo(w, h, dt, theme, trang, js, false), cu = await mo(w, h, dt, theme, trang, js, true);
+        if (moi.css.includes("style.css") || !moi.css.includes("dang-nhap.css")) lech.push(`${ten} nạp ${moi.css.join("+") || "không css"}`);
+        else { const i = moi.kieu.findIndex((k, j) => k !== cu.kieu[j]);
+          if (i >= 0 || moi.kieu.length !== cu.kieu.length) lech.push(`${ten} ${may} ${theme}: ${(moi.kieu[i] || "").split(" ")[0]} khác khi dùng style.css`); }
+      }
+    ghi("ĐỀ XUẤT D1: trang đăng nhập chỉ nạp dang-nhap.css, kiểu mọi phần tử y hệt khi dùng style.css (m390+d1366, sáng+tối)",
+        !lech.length, [...new Set(lech)].slice(0, 6).join(" · "));
   }
 
   await browser.close();

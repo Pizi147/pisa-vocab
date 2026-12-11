@@ -836,8 +836,9 @@ function loadPage(file, hs) {
     // Máy PG có file đó, máy chạy tự động thì không. Phép thử vốn đã tự cấp
     // APP_CONFIG giả ở beforeParse bên dưới, nên nó chỉ cần file CÓ MẶT chứ
     // không cần nội dung. Thiếu thì nội tuyến một script rỗng, đừng nổ.
+    // js/supabase.js là thư viện THẬT: nạp vào là đè mất window.supabase giả của phép thử.
     const duong = path.join(APP, p);
-    if (!fs.existsSync(duong)) return "<script></script>";
+    if (!fs.existsSync(duong) || p === "js/supabase.js") return "<script></script>";
     return `<script>${fs.readFileSync(duong, "utf8")}</script>`;
   });
   html = html.replace(/<script>if\("serviceWorker"[\s\S]*?<\/script>/g, "");         // bỏ service worker
@@ -16422,127 +16423,6 @@ HARD.unref && HARD.unref();
 
 
   // ============================================================
-  // SERVICE WORKER — CHẠY THẬT BƯỚC CÀI, RỒI XEM TRONG CACHE CÒN GÌ
-  // ============================================================
-  // ⚠️ KHÔNG soi chữ trong file. Cả cái bẫy ở đây là fetch() KHÔNG NÉM LỖI khi máy
-  // chủ trả 429 — nhìn mã nguồn thì đoạn cũ trông rất ổn (có try/catch hẳn hoi).
-  // Chỉ có chạy thật mới thấy trang lỗi bị lưu lại dưới tên thư viện Supabase.
-  {
-    const vm = require("vm");
-    const GOC = path.join(__dirname, "..");
-    const swSrc = fs.readFileSync(path.join(GOC, "vocab-app/service-worker.js"), "utf8");
-    const laCdn = u => String(u).includes("cdn.jsdelivr.net");
-    // Pop sticker đợt 2: thư viện đã GHIM phiên bản chính xác (không còn "@2") — đọc URL từ chính
-    // service-worker.js để phép thử không lệch số khi PG nâng cấp.
-    const URL_CDN = (swSrc.match(/const CDN = "([^"]+)"/) || [])[1];
-
-    // Dựng một trình duyệt tí hon: cache là một Map, mạng là hàm mình tự viết.
-    const chayCai = async (traLoiCdn) => {
-      const kho = new Map();
-      const cache = { addAll: async () => {}, put: async (k, v) => { kho.set(String(k), v); } };
-      const caches = {
-        open: async () => cache, keys: async () => [], delete: async () => true,
-        match: async (r) => kho.get(String(r && r.url ? r.url : r)) || null
-      };
-      const tay = {};
-      const ctx = {
-        console: { warn: () => {}, log: () => {}, error: () => {} },
-        caches,
-        fetch: async (u) => laCdn(u) ? traLoiCdn : { ok: true, status: 200, _la: "mang" },
-        Request: function (u) { this.url = String(u); },
-        Response: { error: () => ({ ok: false, status: 0, _la: "loi-mang" }) },
-        URL,
-        self: {
-          location: { origin: "https://pisa.test" },
-          skipWaiting: async () => {}, clients: { claim: async () => {} },
-          addEventListener: (ten, fn) => { tay[ten] = fn; }
-        }
-      };
-      vm.createContext(ctx);
-      vm.runInContext(swSrc, ctx);
-      if (!tay.install) throw new Error("service worker không đăng ký bước cài");
-      let cho = null;
-      tay.install({ waitUntil: p => { cho = p; } });
-      await cho;
-      return { kho, tay, ctx };
-    };
-    // Máy em xin thư viện Supabase → service worker trả về cái gì?
-    const xinThuVien = async (tay) => {
-      let ra = null;
-      const req = { method: "GET", url: URL_CDN, mode: "cors" };
-      tay.fetch({ request: req, respondWith: p => { ra = p; }, waitUntil: () => {} });
-      return ra ? await ra : null;
-    };
-
-    await check("service worker: CDN trả 429 thì KHÔNG được cache trang lỗi ấy", async () => {
-      // Chuyện thật: jsDelivr chặn tạm vì quá nhiều lượt tải, hoặc nhà mạng chèn
-      // trang thông báo. Trang lỗi đó được lưu lại DƯỚI TÊN thư viện Supabase, mà
-      // phần fetch lại ưu tiên cache — từ đó máy em nạp trang lỗi thay cho thư
-      // viện, web trắng màn hình và tự nó không bao giờ sửa được.
-      const { kho } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
-      if (kho.size !== 0)
-        return "đã cache câu trả lời hỏng: " + [...kho.entries()].map(([k, v]) => k + " → " + (v && v._la)).join(", ");
-      return true;
-    });
-
-    await check("service worker: CDN 429 rồi thì lần mở sau vẫn ra MẠNG lấy được thư viện", async () => {
-      // Đây mới là điều em thấy: web vẫn mở lên được.
-      const { tay, ctx } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
-      // Pop sticker đợt 2: SW nay gọi fetch bằng CHUỖI URL (mode cors) để ghi cache được, nên mô phỏng
-      // "lần mở sau mạng đã khoẻ lại" phải nói rõ — bản cũ chỉ đúng nhờ mock không nhận ra Request là CDN.
-      ctx.fetch = async () => ({ ok: true, status: 200, _la: "mang", clone() { return this; } });
-      const ra = await xinThuVien(tay);
-      if (!ra) return "không trả lời gì cho yêu cầu thư viện";
-      if (ra._la === "trang-loi-429") return "trả về TRANG LỖI 429 thay cho thư viện — web không khởi động nổi";
-      if (!ra.ok) return "trả về câu trả lời hỏng: " + JSON.stringify(ra);
-      return true;
-    });
-
-    await check("service worker: thư viện ghim phiên bản CHÍNH XÁC, cùng số với <script> ở 4 trang", () => {
-      const ver = (URL_CDN || "").match(/supabase-js@(\d+\.\d+\.\d+)$/);
-      if (!ver) return "CDN trong service-worker.js không ghim x.y.z: " + URL_CDN;
-      const loi = [];
-      for (const f of ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html", "doan-tu.html"]) {
-        const h = fs.readFileSync(path.join(GOC, "vocab-app", f), "utf8");
-        const m = h.match(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"]+)"/);
-        if (!m) loi.push(f + ": mất thẻ script supabase");
-        else if (m[1] !== URL_CDN) loi.push(f + ": " + m[1] + " ≠ " + URL_CDN);
-      }
-      return loi.length ? loi.join(" · ") : true;
-    });
-
-    await check("service worker: thư viện chưa có trong cache + mạng lành thì GHI cache (res.ok); mạng 429 thì không", async () => {
-      // cài khi CDN đang 429 (cache trống) → lần mở sau mạng khoẻ lại → phải tự ghi cache.
-      const khoe = { ok: true, status: 200, _la: "thu-vien-that", clone() { return this; } };
-      const { kho, tay, ctx } = await chayCai({ ok: false, status: 429, _la: "trang-loi-429" });
-      ctx.fetch = async () => khoe;
-      const ra = await xinThuVien(tay);
-      await new Promise(rr => setTimeout(rr, 10));
-      if (!ra || ra._la !== "thu-vien-that") return "không ra mạng lấy được thư viện";
-      if (!kho.has(URL_CDN)) return "mạng lành mà không ghi cache";
-      kho.clear();
-      ctx.fetch = async () => ({ ok: false, status: 429, _la: "trang-loi-429", clone() { return this; } });
-      await xinThuVien(tay);
-      await new Promise(rr => setTimeout(rr, 10));
-      return kho.size === 0 ? true : "đã cache trang lỗi 429 dưới tên thư viện";
-    });
-
-    await check("service worker: CDN lành lặn thì VẪN phải cache (không bỏ luôn việc offline)", async () => {
-      // Sửa quá tay theo hướng "thôi khỏi cache CDN nữa" là mất offline: mất mạng
-      // thì vỏ đã nằm sẵn trong máy nhưng web vẫn không khởi động được.
-      const { kho, tay } = await chayCai({ ok: true, status: 200, _la: "thu-vien-that" });
-      if (kho.size !== 1) return "không cache thư viện — mất mạng là web không mở được";
-      const ra = await xinThuVien(tay);
-      if (!ra || ra._la !== "thu-vien-that") return "cache rồi mà lần sau không lấy ra dùng";
-      return true;
-    });
-
-    // Việc canh "đã tăng số cache chưa" nằm ở .github/workflows/kiem-thu.yml: nó so
-    // với NHÁNH GỐC, đúng thứ cần so. Ghi cứng một con số ở đây là tự đặt bẫy phải
-    // sửa mãi, và vẫn không biết bản đã deploy đang ở số nào.
-  }
-
-  // ============================================================
   // CÂY CODE — bản đồ phải khớp mã nguồn
   // ============================================================
   // CAY-CODE.md là chỗ người sau (và cả AI phiên sau) mở ra để biết "muốn sửa
@@ -17330,7 +17210,7 @@ HARD.unref && HARD.unref();
       const h = docApp(f), head = h.slice(0, h.indexOf("</head>"));
       const m = head.match(/<script>(try\{var t=localStorage\.getItem\("vocab_theme"\)[^<]*)<\/script>/);
       if (!m) { loi.push(f + ": thiếu script chống chớp"); continue; }
-      if (head.indexOf(m[0]) > head.indexOf('href="css/style.css"')) loi.push(f + ": script nằm SAU style.css");
+      if (head.indexOf(m[0]) > head.search(/href="css\/(style|dang-nhap)\.css"/)) loi.push(f + ": script nằm SAU css");
       for (const [luu, toi] of [[null, true], [null, false], ["light", true], ["dark", false], ["rac", true]]) {
         let sang = null;
         vm2.runInNewContext(m[1], {
@@ -20371,6 +20251,61 @@ HARD.unref && HARD.unref();
       return sauSua === 2 ? true : `kho từ bị sửa mà không đọc lại (${sauSua} lượt, đúng: 2)`;
     } finally { globalThis.QLOG = null; }
   });
+
+  // ============================================================
+  // ĐỀ XUẤT D (10/12/2026) — tốc độ lần mở đầu
+  // ============================================================
+  // D1: thư viện Supabase tự chứa (js/supabase.js) — nhà mạng chặn jsDelivr là web trắng; trang
+  // đăng nhập nạp CSS riêng nhỏ thay cho style.css 246 KB chặn vẽ.
+  {
+    const GOC = path.join(__dirname, "..");
+    const doc = f => fs.readFileSync(path.join(GOC, "vocab-app", f), "utf8");
+    const TRANG_SB = ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html", "doan-tu.html", "game-thu.html"];
+    const TRANG_DN = ["dang-nhap.html", "admin-login.html"];
+    // Chạy thật bước cài của service worker, lấy danh sách vỏ nó đem cache.
+    const voSW = async () => {
+      const vm = require("vm"), tay = {}, ra = [];
+      const ctx = { console: { warn() {}, log() {}, error() {} }, URL,
+        caches: { open: async () => ({ addAll: async l => ra.push(...l.map(r => r.url)), put: async () => {} }) },
+        fetch: async () => ({ ok: false, status: 0 }), Request: function (u) { this.url = String(u); },
+        self: { location: { origin: "https://pisa.test" }, skipWaiting: async () => {}, addEventListener: (t, f) => { tay[t] = f; } } };
+      vm.createContext(ctx); vm.runInContext(doc("service-worker.js"), ctx);
+      let cho; tay.install({ waitUntil: p => { cho = p; } }); await cho;
+      return ra;
+    };
+
+    check("ĐỀ XUẤT D1: không trang nào còn nạp gì từ cdn.jsdelivr.net", () => {
+      const f = fs.readdirSync(path.join(GOC, "vocab-app")).filter(f => /\.(html|js)$/.test(f))
+        .filter(f => doc(f).includes("cdn.jsdelivr.net"));
+      return f.length ? "còn ở: " + f.join(", ") : true;
+    });
+    check("ĐỀ XUẤT D1: 6 trang nạp js/supabase.js tự chứa (bản 2.119.0) trước các js/*.js khác", () => {
+      const p = path.join(GOC, "vocab-app/js/supabase.js");
+      if (!fs.existsSync(p)) return "thiếu vocab-app/js/supabase.js";
+      const lib = fs.readFileSync(p, "utf8");
+      if (!/^var supabase=/.test(lib) || !lib.includes("2.119.0")) return "js/supabase.js không phải bản UMD 2.119.0";
+      const loi = TRANG_SB.filter(f => { const h = doc(f), i = h.indexOf('<script src="js/supabase.js"></script>');
+        return i < 0 || i > h.search(/<script src="js\/(?!supabase)/); });
+      return loi.length ? "chưa nạp đúng: " + loi.join(", ") : true;
+    });
+    check("ĐỀ XUẤT D1: 2 trang đăng nhập nạp css/dang-nhap.css (≤ 30 KB), không nạp style.css", () => {
+      const p = path.join(GOC, "vocab-app/css/dang-nhap.css");
+      if (!fs.existsSync(p)) return "thiếu css/dang-nhap.css";
+      if (fs.statSync(p).size > 30 * 1024) return "dang-nhap.css " + fs.statSync(p).size + " byte > 30 KB";
+      const loi = TRANG_DN.filter(f => doc(f).includes("css/style.css") || !doc(f).includes('href="css/dang-nhap.css"'));
+      return loi.length ? "còn nạp style.css / thiếu dang-nhap.css: " + loi.join(", ") : true;
+    });
+    check("ĐỀ XUẤT D1: dang-nhap.css khớp style.css hiện tại (sửa style.css mà quên sinh lại là đỏ)", () => {
+      const p = path.join(GOC, "vocab-app/css/dang-nhap.css");
+      if (!fs.existsSync(p)) return "thiếu css/dang-nhap.css";
+      const { sinhCssDangNhap } = require("./tach-css-dang-nhap.js");
+      return fs.readFileSync(p, "utf8") === sinhCssDangNhap() ? true : "lệch — chạy: node kiem-thu/tach-css-dang-nhap.js";
+    });
+    await check("ĐỀ XUẤT D1: service worker cache js/supabase.js và css/dang-nhap.css cùng vỏ", async () => {
+      const vo = await voSW(), thieu = ["js/supabase.js", "css/dang-nhap.css"].filter(f => !vo.includes(f));
+      return thieu.length ? "vỏ thiếu: " + thieu.join(", ") : true;
+    });
+  }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
