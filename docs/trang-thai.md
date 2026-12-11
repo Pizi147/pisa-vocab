@@ -40,6 +40,7 @@ Còn lại duyệt và làm hết, dùng /superpowers:writing-plans để tạo 
   C luật (13,14,15,17) · Opus high · session_01QgWEDDa3tSSNUyN2zpUWZZ · claude/de-xuat-c-luat
   D tốc độ (11,12 V25) · Opus high · session_01QgWEDBLRnHsQRy7sL38J2L · claude/de-xuat-d-toc-do
 - 11/12 06:21 UTC: A, B, D dừng vì hết hạn mức 5 giờ (B dừng 18:49, chưa push gì). A đã push A1+A2. C đang chạy. Đã nhắn A, B, D làm tiếp.
+- C XONG 06:37 (4dca370): C1 0,4s · C2 làm tiếp buổi hôm qua tới 3h (+ sửa lỗi cũ dấu chuỗi V8 qua 0h) · C3 js/chuoi.js demChuoi (tệp MỚI → CACHE bắt buộc) · C4 nối từ. Đã giao C làm nốt: 🧊 -6 ngày · chip 'Làm xong hôm nay để giữ chuỗi N ngày' · câu 'còn dở buổi hôm qua'. Lưu ý báo PG: đóng băng áp cả quá khứ → chuỗi dài nhất/XP game có thể TĂNG.
 - Gộp A→C→B→D, npm test + ảnh, CACHE v189, 1 PR. PG sẽ phải chạy V25.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
