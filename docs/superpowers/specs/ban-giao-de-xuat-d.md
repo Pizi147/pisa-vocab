@@ -1,5 +1,10 @@
 # Bàn giao — ĐỀ XUẤT D (tốc độ: đề xuất 11, 12)
 
+**TRẠNG THÁI: XONG D1 + D2.** `npm test`: 1025 · 168 · 263 · 8 — 0 lỗi. Trần lượt Tổng quan 14 (không đổi);
+mốc 2 giây Tổng quan 3,6 → 2,9 nhịp. Tự rà soát (không gọi agent phụ).
+Lệnh kiểm: `npm test` · `node kiem-thu/tach-css-dang-nhap.js` (sau khi gộp B) ·
+`V25=1 CHI=admin.html LAN=3 node kiem-thu/do-toc-do-trinh-duyet.js` (APP=<bản cũ> để so).
+
 - Nhánh: `claude/de-xuat-d-toc-do` (tách từ cb50ea3 = main + kế hoạch). KHÔNG PR, KHÔNG tăng CACHE.
 - Điều phối: PVA Plan (session_01QgWEDBgF91BxUx7KXDZPvA).
 
