@@ -9,6 +9,7 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   E3 L6 trần chung 80 từ/ngày (PG: "oke tăng giới hạn chung lên") · Opus high · session_01QgWEDAL6fRQEZwiBm7qowr · claude/don-e3-tran-chung
   11/12 16:5x cả 3 dừng vì hết hạn mức 5 giờ (mở lại 21:20); 23:18 đã nhắn cả 3 làm tiếp.
   E2 XONG 23:30 (9ae5dee, test 1054·173·271·8): V26 cột tu_moi (web chạy được khi chưa có V26) + mất mạng giữa bài: Thử lại, flashcard không rời màn khi lưu hụt. Đã rà sơ, nhận.
+  E3 XONG 23:31 (8ff602f, test 1051·168·271·8): TRAN_CHUNG_NGAY=80 + catBaMuc() dùng chung em/thầy; ⚡ còn chỗ = min(50−hôm nay, 80−tổng).
   Gộp E1→E2→E3, CACHE v190, 1 PR. PG chạy V26 sau V25.
 
 ## Hàng chạy kiểm
