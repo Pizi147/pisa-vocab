@@ -20467,6 +20467,34 @@ HARD.unref && HARD.unref();
     } finally { w.uuTienTu = goc.u; w.selfRetireWord = goc.n; hop.remove(); }
   });
 
+  await check("ĐỀ XUẤT B5: đang tải — khung chờ xám đúng chỗ (không chữ 'Đang tải...'), tải xong thì biến mất, không nhấp nháy", async () => {
+    const w = S.win, d = w.document, loi = [];
+    const treo = ["getVisibleSets", "loadSetBundle", "loadMyProgress", "layBuckets"];
+    const goc = {}; treo.forEach(t => { goc[t] = w[t]; });
+    const hang = () => new Promise(() => {});
+    const cho = () => new Promise(r => setTimeout(r, 60));
+    // trang chủ: lần mở đầu thấy khung có sẵn trong HTML (vào lại thì giữ danh sách cũ, không nháy)
+    if (!/id="sets-list"><div class="khung-cho"[^>]*><div class="sk /.test(S.src) || /id="sets-list"><p/.test(S.src)) loi.push("trang chủ: #sets-list lúc đầu không phải khung chờ xám");
+    const khung = [["chi tiết bộ", `openSet("set1")`, "set-words", "loadSetBundle"],
+                   ["Tiến độ", "showMyProgress()", "pg-body", "loadMyProgress"], ["Ôn tập", "curBuckets = null; showReviewHub()", "rh-khoi", "layBuckets"]];
+    try {
+      for (const [ten, goi, id, ham] of khung) {
+        w[ham] = hang; w.eval(goi); await cho();
+        const el = d.getElementById(id);
+        if (!el || !el.querySelector(".sk")) loi.push(ten + ": không có khung chờ xám trong #" + id);
+        const view = el && el.closest("[id^=view-]");
+        if (view && /Đang tải/.test(view.textContent)) loi.push(ten + ": còn chữ 'Đang tải...'");
+        w[ham] = goc[ham];
+      }
+      if (!/\.trang-hs \.sk\s*\{[^}]*animation:\s*none/.test(S.css)) loi.push("khung chờ của em vẫn có hiệu ứng chuyển động");
+    } finally { treo.forEach(t => { w[t] = goc[t]; }); }
+    await w.eval(`_qCache.clear(); bustQueryCache(); showHome()`); await cho(); await cho();
+    await w.eval(`openSet("set1")`);
+    const con = [...d.querySelectorAll("#sets-list .sk, #set-words .sk")];
+    if (con.length) loi.push("tải xong mà khung chờ còn lại: " + con.length);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

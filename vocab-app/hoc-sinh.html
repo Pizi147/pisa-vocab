@@ -110,7 +110,7 @@
 
         <div class="home-phai">
           <div class="section-title"><h2>Bộ từ vựng của em</h2><span class="line"></span></div>
-          <div id="sets-list"><p class="muted">Đang tải...</p></div>
+          <div id="sets-list"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-the"></div><div class="sk sk-the"></div><div class="sk sk-the"></div></div></div>
         </div>
       </div>
     </div>
@@ -127,7 +127,7 @@
 
       <div class="section-title"><h2>Lịch sử học</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem">chọn khoảng thời gian muốn xem</span></div>
-      <div class="card"><div id="pg-chart" class="muted">Đang tải...</div></div>
+      <div class="card"><div id="pg-chart" class="muted"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-chart"></div></div></div></div>
 
       <div class="section-title"><h2>Từ vựng của em</h2><span class="line"></span>
         <span class="muted" style="font-size:.82rem" id="pg-count"></span></div>
@@ -145,7 +145,7 @@
         <label class="chip-tim" onclick="event.stopPropagation()"><span data-ic="search"></span>
           <input id="pg-search" class="chip-search" placeholder="tìm từ..." aria-label="Tìm từ" oninput="goTre(renderMyProgress)"></label>
       </div>
-      <div id="pg-body" class="muted">Đang tải...</div>
+      <div id="pg-body" class="muted"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div></div></div>
     </div>
 
     <!-- ============ CHI TIẾT BỘ TỪ ============ -->
@@ -229,7 +229,7 @@
       <div class="page-head"><h1>Ôn tập</h1>
         <button class="btn-ghost nut-cach-hoc" onclick="hopCachHocDung()" aria-label="Cách học đúng"
           data-tip="4 quy tắc học cho đúng" data-tip-pos="right"><span data-ic="info"></span></button>
-        <span class="sub" id="rh-sub">Đang tải...</span></div>
+        <span class="sub" id="rh-sub"><span class="sk sk-chu" aria-label="Đang tải"></span></span></div>
       <div id="rh-tong"></div>
       <div id="rh-khoi" class="rh-luoi"></div>
       <p class="muted" id="rh-nhac" style="margin-top:var(--s-4)"></p>
@@ -1060,6 +1060,9 @@
     // không hứng thì lỗi bay mất, em nhìn "Đang tải..." mãi, không biết bấm gì.
     // Chép đúng mẫu của showHome: băng cảnh báo + Thử lại. elId = chỗ đang ghi
     // "Đang tải..." (null nếu màn chưa kịp mở, vd bấm một chế độ flashcard).
+    // Khung chờ xám (B5): đúng hình thẻ/dòng sắp hiện, màu tĩnh — không chữ, không chuyển động.
+    const _khungCho = (lop, n) => `<div class="khung-cho" aria-busy="true" aria-label="Đang tải">${`<div class="sk ${lop}"></div>`.repeat(n)}</div>`;
+    const KHUNG_CHO_THE = _khungCho("sk-the", 3), KHUNG_CHO_DONG = _khungCho("sk-row", 4), KHUNG_CHO_BIEUDO = _khungCho("sk-chart", 1);
     async function taiMan(khoa, elId, viec, thuLai) {
       try { await viec(); xoaCanhBao(khoa); }
       catch (e) {
@@ -1075,7 +1078,7 @@
     function showReviewHub() { return taiMan("tai-on-tap", "rh-khoi", _showReviewHubThat, showReviewHub); }
     async function _showReviewHubThat() {
       switchView("review-hub");
-      document.getElementById("rh-khoi").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("rh-khoi").innerHTML = KHUNG_CHO_THE;
       document.getElementById("rh-tong").innerHTML = "";
 
       // ⚠️ _todayWordIds chỉ được gán trong showHome(). Vào THẲNG tab Ôn tập
@@ -1273,7 +1276,7 @@
     async function renderReviewBuckets() {
       const cont = document.getElementById("due-summary");
       const actions = document.getElementById("due-actions");
-      cont.innerHTML = `<p class="muted">Đang tải...</p>`; actions.innerHTML = "";
+      cont.innerHTML = KHUNG_CHO_THE; actions.innerHTML = "";
       // Ba việc không phụ thuộc nhau — chờ nối đuôi là em phải đợi cộng dồn.
       // (loadConfig gần như miễn phí vì đã có bộ nhớ đệm, nhưng để chung cho gọn.)
       //
@@ -1625,7 +1628,7 @@
       switchView("review-list");
       const m = BUCKET_META[curReviewBucket];
       document.getElementById("rl-title").textContent = m.title;
-      document.getElementById("rl-head").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("rl-head").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("review-list-body").innerHTML = "";
       curBuckets = await layBuckets();
       const cfg = await loadConfig();
@@ -1754,7 +1757,7 @@
       const s = mySets.find(x => x.id === setId);
       document.getElementById("set-title").textContent = s ? s.title : "";
       document.getElementById("set-desc").textContent = s?.description || "";
-      document.getElementById("set-words").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("set-words").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("set-search").value = "";
       document.getElementById("set-han").innerHTML = "";
       document.getElementById("set-tien-do").innerHTML = "";
@@ -2222,7 +2225,7 @@
     function openModePicker() { return taiMan("tai-dang-bai", "mode-buttons", _openModePickerThat, openModePicker); }
     async function _openModePickerThat() {
       switchView("modes");
-      document.getElementById("mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("mode-buttons").innerHTML = KHUNG_CHO_DONG;
       const cfg = await loadConfig();
       const statuses = await getModeStatuses(student.id, curSetId);
       document.getElementById("rounds-info").textContent =
@@ -2348,9 +2351,9 @@
     let _mocChoEm = null;
     async function _showMyProgressThat() {
       switchView("progress");
-      document.getElementById("pg-body").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("pg-body").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("pg-tiles").innerHTML = "";
-      document.getElementById("pg-chart").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("pg-chart").innerHTML = KHUNG_CHO_BIEUDO;
       pgData = await loadMyProgress(student);
       // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
       const act = await getStudentActivity(student.id);
@@ -2706,7 +2709,7 @@
     function openFlashcardPicker() { return taiMan("tai-chon-the", "fc-mode-buttons", _openFlashcardPickerThat, openFlashcardPicker); }
     async function _openFlashcardPickerThat() {
       switchView("fcmodes");
-      document.getElementById("fc-mode-buttons").innerHTML = `<p class="muted">Đang tải...</p>`;
+      document.getElementById("fc-mode-buttons").innerHTML = KHUNG_CHO_DONG;
       // L3 chỉ ĐI NHỜ gói bộ đã có sẵn trong đệm (vào từ màn bộ là có) — tự đi tải là thêm
       // 4 lượt đọc cho màn này (phép thử tốc độ canh). Không có sẵn thì thôi, bấm vào vẫn báo.
       const goi = nhoTamCoSan(`bundle:${student.id}:${curSetId}`);

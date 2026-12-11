@@ -1612,6 +1612,11 @@ details.card > summary:hover { color: var(--accent); }
 .sk-row { height: 58px; margin-bottom: 9px; }
 .sk-chart { height: 220px; }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+/* Phía em (B5): khung chờ chỉ là màu tĩnh — luật "không nhấp nháy, không chuyển động" */
+.trang-hs .sk { animation: none; background: var(--bg2); }
+.sk-the { height: 110px; margin-bottom: 12px; }
+.sk-chu { display: inline-block; width: 140px; height: 1em; vertical-align: middle; }
+.khung-cho { width: 100%; }
 
 /* ============================================================
    LUẬT CHUNG: HÀNG "CHỮ BÊN TRÁI + NÚT BÊN PHẢI"  (PG chốt 03/09/2026)
