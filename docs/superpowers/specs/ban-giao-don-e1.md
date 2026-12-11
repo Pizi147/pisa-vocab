@@ -1,0 +1,15 @@
+# Bàn giao — E1 trang thầy (7 điểm hoãn nhóm A)
+
+Kế hoạch: docs/superpowers/plans/2026-12-11-don-viec-con-lai.md (mục E1). Điều phối: session_01QgWEDBgF91BxUx7KXDZPvA.
+- Nhánh: `claude/don-e1-trang-thay` (từ 041857e). Không PR, không tăng CACHE.
+- Phép thử: khối "ĐỀ XUẤT E1" cuối kiem-thu/kiem-thu.js, ngay trước "chờ mọi phép thử bất đồng bộ".
+
+## Đã xong
+- (chưa)
+
+## Còn lại
+1 chip Tiến độ im ắng trừ ngày rảnh · 2 "đến hạn" một nghĩa · 3 odMax bỏ quên thật · 4 longOv bỏ quên thật ·
+5 #ov-nhac khung chờ · 6 "nghỉ ngày rảnh · trừ N" gọn · 7 ô chữ dự phòng Chép danh sách không mất.
+
+## Lệnh kiểm
+- `npm test` (4 bộ, 0 lỗi) · `CHI=quan-tri MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>` sáng + tối.
