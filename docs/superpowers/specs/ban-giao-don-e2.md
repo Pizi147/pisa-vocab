@@ -13,10 +13,16 @@
   Từ có cờ (true/false) theo cờ; từ cờ null đếm luật cũ.
 
 ## Đã xong
-- (đang làm)
+- Việc 1 V2: V26-MIGRATION-TU-MOI-TRONG-TUAN.sql (+ sửa dòng coalesce thừa `lan_quen_cuoi` trong `hoan_tat_bac_5`
+  của V24 — vô hại vì web chỉ gửi khoá khi có giá trị, hành vi không đổi) · HUONG-DAN-CHAY-V26.md · KHO-THAT §8 ·
+  engine3 KHO_CAN_BAN 26, KHO_BAN_DOI_LUAT {24,26} · phép thử kiem-thu.js (2) + kiem-thu-sql.js (5).
+- Việc 2 mất mạng giữa bài: đường ghi đã có sẵn gửi lại + biên nhận + giữ câu. Sửa: khung "Chưa lưu được câu này"
+  nay nói lý do qua loiDeHieu, nút "Thử lại" (id #btn-luu-lai giữ nguyên); Kết thúc lượt thẻ lưu hụt → băng
+  loiDeHieu + Thử lại (trước: toast không nút). Phép thử: trắc nghiệm bài tập / ôn tập / gõ-nghe + flashcard.
+  Ảnh: thêm màn mang-loi-lam-bai, mang-loi-flashcard (chup-man-hinh.js).
 
 ## Còn lại
-- Việc 1 V2 · Việc 2 mất mạng giữa bài.
+- Chạy đủ npm test, báo điều phối.
 
 ## Lệnh kiểm
 - `npm test` (4 bộ). Nền trước khi sửa: (đang chạy)

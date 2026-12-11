@@ -21038,6 +21038,100 @@ HARD.unref && HARD.unref();
     return d && /tu_moi/.test(d[0]) ? "dungSrsMoi có tu_moi — đường ghi lui sẽ hỏng" : true;
   });
 
+  // ============================================================
+  // ĐỀ XUẤT E2 (11/12/2026) — MẤT MẠNG GIỮA LÚC ĐANG LÀM BÀI
+  // ============================================================
+  // Câu đã làm không mất · câu lỗi tiếng Việt qua loiDeHieu · có Thử lại · mạng về làm tiếp ĐÚNG câu.
+  {
+    const rotMang = { message: "Failed to fetch" };
+    const BANG = ["question_attempts", "srs_states", "study_sessions", "flashcard_marks"];
+    const tatMang = () => { const cu = {}; BANG.forEach(t => { cu["d" + t] = LOI_DOC[t]; cu["g" + t] = LOI_GHI[t];
+      LOI_DOC[t] = rotMang; LOI_GHI[t] = rotMang; }); return () => BANG.forEach(t => { LOI_DOC[t] = cu["d" + t]; LOI_GHI[t] = cu["g" + t]; }); };
+    const cho = ms => new Promise(r => setTimeout(r, ms));
+    const CAU_MANG = await S.win.eval(`loiDeHieu({ message: "Failed to fetch" })`);
+    const dungPhien = (id, kind, go) => S.win.eval(`(function(){
+      switchView("session");
+      const mk = (id, term, def) => ({ id, term, phonetic:"/" + term + "/", word_senses:[
+        { id:"s"+id, part_of_speech:"n", definition:def, word_synonyms:[] }] });
+      const T = [["mm1","habitat","môi trường sống"],["mm2","drought","hạn hán"],["mm3","emission","khí thải"],["mm4","pollution","sự ô nhiễm"]];
+      curBundle = { all: T.map(t => mk(...t)) };
+      const cau = T.slice(0, 3).map(([w, term], i) => ${go}
+        ? { kind:"cloze_type", word_id:w, term, question_id:"q"+w, prompt:"Câu ______ số " + i, answer:term, hint:term.length, first:term[0] }
+        : { kind:"meaning_mc", word_id:w, term, question_id:"q"+w, prompt:term + " (n.)",
+            options:T.map(t => t[2]), correct:i });
+      curSession = { id:${JSON.stringify(id)}, question_order:cau, current_index:0,
+                     mode:${go} ? "cloze_type" : "meaning_mc", kind:${JSON.stringify(kind)}, round_no:1 };
+      _choGuiLai = [0,0,0];
+      renderQuestion();
+    })()`);
+    const traLoiCau = go => S.win.eval(go
+      ? `answerTyped(curSession.question_order[curSession.current_index], curSession.question_order[curSession.current_index].answer)`
+      : `answer(curSession.question_order[curSession.current_index], curSession.question_order[curSession.current_index].correct)`);
+    for (const [ten, kind, go] of [["trắc nghiệm · bài tập", "exercise", false], ["trắc nghiệm · ôn tập", "daily_review", false],
+                                    ["gõ / nghe-viết", "exercise", true]]) {
+      await check(`ĐỀ XUẤT E2 mất mạng (${ten}): câu trước còn, báo tiếng Việt + Thử lại, mạng về làm tiếp đúng câu`, async () => {
+        const sid = "sess-mm-" + kind + (go ? "-go" : ""), truoc = DB.question_attempts.length, loi = [];
+        const dem = () => DB.question_attempts.slice(truoc).filter(a => a.session_id === sid);
+        let batMang = null;
+        try {
+          await dungPhien(sid, kind, go);
+          await traLoiCau(go); await cho(480);                       // câu 1 lưu khi còn mạng
+          batMang = tatMang();
+          await traLoiCau(go);                                       // câu 2: mất mạng
+          const d = S.win.document, nut = d.getElementById("btn-luu-lai"), vs = d.getElementById("view-session").textContent;
+          if (dem().length !== 1) loi.push(`mất mạng ở câu 2 thì kho còn ${dem().length} dòng (phải 1 — câu 1)`);
+          if (!nut) loi.push("không có nút Thử lại");
+          else if (!/Thử lại/.test(nut.textContent)) loi.push("nút lưu hụt ghi «" + nut.textContent.trim() + "», không phải Thử lại");
+          if (!vs.includes(CAU_MANG)) loi.push("không báo câu loiDeHieu «" + CAU_MANG + "»");
+          if (/Failed to fetch|TypeError|network/i.test(vs)) loi.push("lộ chữ kỹ thuật tiếng Anh");
+          if (S.win.eval("curSession.current_index") !== 1) loi.push("mất mạng mà vị trí đã nhảy sang " + S.win.eval("curSession.current_index"));
+          batMang(); batMang = null;                                 // mạng về
+          if (nut) { nut.click(); await cho(520); }
+          const r = dem().map(a => a.word_id).join();
+          if (r !== "mm1,mm2") loi.push("sau Thử lại kho có " + (r || "(trống)") + " — phải mm1,mm2, mỗi câu một dòng");
+          if (S.win.eval("curSession.current_index") !== 2) loi.push("mạng về mà không sang câu 3 (vị trí " + S.win.eval("curSession.current_index") + ")");
+          const so = d.getElementById("bai-dem");
+          if (!so || so.textContent.trim() !== "3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
+        } finally {
+          if (batMang) batMang();
+          S.win.eval(`if (window._reviewProceed) window._reviewProceed(); answering = false; _choGuiLai = [400,1200,3000]; switchView("home")`);
+          DB.question_attempts.splice(truoc);
+        }
+        return loi.length ? loi.join(" · ") : true;
+      });
+    }
+    await check("ĐỀ XUẤT E2 mất mạng (flashcard): lật / kết thúc lượt lưu hụt → báo tiếng Việt + Thử lại, mạng về lưu đủ rồi mới đi", async () => {
+      const loi = [], gocM = DB.flashcard_marks.slice();
+      let batMang = null;
+      try {
+        await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+        await wait(200);
+        // lượt thẻ có thể là lượt dở của phép thử trước: thẻ đang xem phải CHƯA có dấu đã xem
+        const tu = S.win.eval("fc.flipped = false; delete fc.marks[fc.order[fc.index]]; String(fc.order[fc.index])");
+        DB.flashcard_marks = DB.flashcard_marks.filter(m => !(m.student_id === "s1" && String(m.word_id) === tu));
+        batMang = tatMang();
+        await S.win.eval(`(async () => { fcFlip(); await _hangGhiThe; await new Promise(r => setTimeout(r, 30)); await fcFinish(); })()`);
+        const d = S.win.document, o = id => d.querySelector(`#bang-canh-bao [data-cb="${id}"]`);
+        if (!o("fc-daxem")?.querySelector(".cb-btn")) loi.push("lật thẻ lưu hụt mà không có băng + Thử lại");
+        const xong = o("fc-xong");
+        if (!xong || !xong.querySelector(".cb-btn")) loi.push("kết thúc lượt lưu hụt mà không có băng + Thử lại");
+        else if (!xong.textContent.includes(CAU_MANG)) loi.push("băng kết thúc không dùng câu loiDeHieu: " + xong.textContent.trim());
+        if (S.win.eval("curView") !== "flashcard") loi.push("lưu hụt mà vẫn rời màn thẻ");
+        batMang(); batMang = null;
+        o("fc-daxem")?.querySelector(".cb-btn").click(); await cho(80);
+        if (!DB.flashcard_marks.some(m => String(m.word_id) === tu)) loi.push("mạng về bấm Thử lại mà dấu đã xem không được lưu");
+        o("fc-xong")?.querySelector(".cb-btn").click(); await cho(120);
+        if (S.win.eval("curView") === "flashcard") loi.push("mạng về bấm Thử lại mà lượt thẻ không kết thúc");
+        if (o("fc-xong")) loi.push("băng lỗi kết thúc không tự tắt khi đã lưu được");
+      } finally {
+        if (batMang) batMang();
+        DB.flashcard_marks = gocM;
+        S.win.eval(`["fc-daxem","fc-xong","fc-vitri"].forEach(xoaCanhBao); switchView("home")`);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
