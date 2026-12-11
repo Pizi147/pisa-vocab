@@ -4427,7 +4427,9 @@ async function loadDueBuckets(student) {
            soTuDangHoc: b.soTuDangHoc || 0, daTungTraLoi: !!b.daTungTraLoi,
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
-           deferred: hoanLai.length, hoanLai, quaCu, cap: CAP_ON_TAP, hasMerged,
+           deferred: hoanLai.length, hoanLai, quaCu,
+           cap: CAP_ON_TAP, hasMerged,
+           phienHomQua,   // buổi ôn hôm qua còn dở (chỉ 0h–3h) — mucBatBuocTiepTheo trỏ vào nó, trang chủ nhắc
            giayMoiCau: ls.giayMoiCau,         // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
   // ⚠️ CỜ "THIẾU NỘI DUNG" KHÔNG ĐƯỢC ĐÓNG BĂNG CẢ NGÀY.
@@ -5382,6 +5384,8 @@ const NGAY_DOI_LUAT_CHUOI = "2026-08-18";
 // nay. Trả về null khi đã xong hết phần bắt buộc.
 function mucBatBuocTiepTheo(bk, status) {
   if (!bk || !status) return null;
+  // Buổi ôn hôm qua còn dở (0h–3h, đề xuất 14) đứng TRƯỚC mọi mục: làm tiếp nó mới giữ được chuỗi hôm qua.
+  if (bk.phienHomQua?.length) return bk.phienHomQua[0].mode;
   return ["od2", "od1", "today"]
     .find(k => (bk[k] || []).length && !xongBatBuoc(k, bk, status)) || null;
 }
@@ -5526,12 +5530,13 @@ function mucCuaNgayCu(bk, lui, status) {
   return ra;
 }
 // dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
-function loiGiuChuoi(bk, status, daCo, dongBang = []) {
-  const bang = (dongBang || []).filter(d => d >= addDaysStr(-7)).pop();
-  const cau = _loiGiuChuoi(bk, status, daCo);
+// choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày 🧊".
+function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0) {
+  const bang = (dongBang || []).filter(d => d >= addDaysStr(-6)).pop();   // 7 ngày: hôm nay + 6 ngày trước
+  const cau = _loiGiuChuoi(bk, status, daCo, choGiu);
   return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi tuần 1 ngày).` : cau;
 }
-function _loiGiuChuoi(bk, status, daCo) {
+function _loiGiuChuoi(bk, status, daCo, choGiu) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
@@ -5543,6 +5548,7 @@ function _loiGiuChuoi(bk, status, daCo) {
   const xong = xongFlowBatBuoc(bk, status);
   if (xong === null) return "Hôm nay không có bài ôn — chuỗi vẫn giữ nguyên.";
   if (xong) return "Em đã xong phần ôn hôm nay.";
+  if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày 🧊`;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
   const tu = coViec.reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
@@ -5708,7 +5714,9 @@ async function _getStudentActivityThat(studentId, nDays) {
            // canh luật "ngày chỉ làm câu, chưa xong flow, không vào chuỗi".
            ngayChuoi: [...days],
            // ngày đóng băng của chuỗi hiện tại — câu 🧊 ở khối Hôm nay (loiGiuChuoi)
-           ngayDongBang: duDuLieu ? dem.ngayDongBang : [] };
+           ngayDongBang: duDuLieu ? dem.ngayDongBang : [],
+           // hôm qua hụt, còn đóng băng → làm xong hôm nay thì giữ được chuỗi bấy nhiêu ngày (chip + khối Hôm nay)
+           choGiuChuoi: duDuLieu ? dem.choGiu : 0 };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)

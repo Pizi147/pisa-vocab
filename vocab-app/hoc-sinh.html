@@ -728,8 +728,11 @@
       // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện "—", không
       // bao giờ hiện 0 — em tưởng mất sạch chuỗi vì một nhịp wifi.
       chip.classList.remove("hidden");
-      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất" : "Số ngày học liên tiếp";
-      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : a.streak}</b> ngày`;
+      // Sáng sau ngày hụt mà còn đóng băng: hiện số chuỗi đang giữ dở + 🧊, không hiện 0 (đề xuất 17).
+      const giu = a.streak === 0 && a.choGiuChuoi > 0 ? a.choGiuChuoi : 0;
+      chip.title = a.streak == null ? "Chưa đọc được đủ dữ liệu — chuỗi của em KHÔNG bị mất"
+        : giu ? `Làm xong hôm nay để giữ chuỗi ${giu} ngày 🧊` : "Số ngày học liên tiếp";
+      chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : giu || a.streak}</b> ngày${giu ? " 🧊" : ""}`;
     }
 
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
@@ -1347,6 +1350,8 @@
       // hôm nay làm hết số lượt cần. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
       // hàng với "học từ chưa học trong bộ được giao" — không được chiếm nút lớn
       // và đẩy bộ được giao ra sau.
+      // Buổi ôn hôm qua còn dở (0h–3h, đề xuất 14): mucBatBuocTiepTheo trỏ thẳng vào mục của buổi đó.
+      const homQuaDo = (bk.phienHomQua || [])[0] || null;
       const urgent = mucBatBuocTiepTheo(bk, status);
       // Tổng số từ CÒN LẠI của cả 3 mục — đây là con số DUY NHẤT em cần biết.
       // Trước đây nút lớn ghi số của riêng mục gấp nhất (vd "1 từ") còn vòng tròn
@@ -1358,7 +1363,7 @@
       const tongConLai = dem.tu;
 
       if (urgent) {
-        const m = BUCKET_META[urgent], ip = status.inProg[urgent], doneN = status.done[urgent] || 0;
+        const m = BUCKET_META[urgent], ip = status.inProg[urgent] || (homQuaDo?.mode === urgent ? homQuaDo : null), doneN = status.done[urgent] || 0;
         _ctaKey = urgent;
         cta.className = "cta-main btn-ink " + m.cls;
         // Nhãn nút nói TỔNG số từ còn lại, dòng phụ mới nói sẽ bắt đầu từ mục nào
@@ -1424,7 +1429,8 @@
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
       veMucTieu({ need, doneW, soMuc: soMucConViec,
-                  chuoi: loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang) });
+                  chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
+                    : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng

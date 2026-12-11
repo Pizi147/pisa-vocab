@@ -23,7 +23,11 @@
   thì vẫn mất chuỗi hôm qua → `mucCuaNgayCu` (engine3) dựng lại mục của ngày buổi; phép thử "hôm qua có từ vượt trần 50".
   5 điểm nhỏ để lại (xem tin báo điều phối).
 - Tài liệu: CAY-CODE.md, BAT-DAU-TAI-DAY.md (§4b-3 + mục 6a-de-xuat-c-10-12).
-- `npm test`: logic 1031 · sql 163 · mobile 262 · sao-lưu 8 — 0 lỗi (đo lại sau commit cuối).
+- `npm test`: logic 1034 · sql 163 · mobile 262 · sao-lưu 8 — 0 lỗi (đo lại sau commit cuối).
+
+- 3 điểm nhỏ điều phối giao thêm (11/12): câu 🧊 xét 7 ngày (`addDaysStr(-6)`); sáng sau ngày hụt còn đóng băng → chip "N ngày 🧊"
+  + khối Hôm nay "Làm xong hôm nay để giữ chuỗi N ngày 🧊" (`demChuoi().choGiu`); 0h–3h còn dở buổi hôm qua → câu nhắc + nút chính
+  mở đúng buổi (`bk.phienHomQua`, `mucBatBuocTiepTheo`). Phép thử "ĐỀ XUẤT C · nhỏ 1/2/3".
 
 ## Cho điều phối
 - CACHE +1 (có tệp mới js/chuoi.js trong SHELL). Không có SQL. PG không phải chạy gì thêm ngoài deploy.

@@ -3038,7 +3038,11 @@ Tải lại trang SAU 0h thì danh sách ấy là của hôm nay → `mucCuaNgay
 buổi và mục đã có phiên ngày đó) — không thì phần vượt trần 50 của hôm qua nằm ở "Quá hạn 1 ngày" hôm nay và chặn dấu chuỗi hôm qua.
 ⚠️ C3: `js/chuoi.js` là tệp MỚI, thuần (game-rules.js `require` nó trong Node). Trang nào nạp engine3.js phải nạp chuoi.js trước.
 Đóng băng xét theo thời gian thật: lần hụt ĐẦU được giữ, lần hụt sau trong 7 ngày làm đứt. Áp cả cho quá khứ (chỉ làm số tăng).
-Hôm qua hụt + hôm nay chưa làm → chuỗi 0 cho tới khi em xong hôm nay (đúng chữ luật "hai bên đều có chuỗi").
+Hôm qua hụt + hôm nay chưa làm → chuỗi CHÍNH THỨC 0 (đúng chữ luật "hai bên đều có chuỗi"), nhưng còn đóng băng được thì
+`demChuoi().choGiu` / `getStudentActivity().choGiuChuoi` = N: chip hiện "N ngày 🧊", khối Hôm nay "Làm xong hôm nay để giữ chuỗi N ngày 🧊"
+(điều phối giao 11/12). Câu "🧊 Hôm DD/MM…" chỉ xét 7 ngày (hôm nay + 6 ngày trước).
+⚠️ 0h–3h còn dở buổi hôm qua: `loadDueBuckets().phienHomQua` → `mucBatBuocTiepTheo` trỏ vào mục của buổi đó (nút chính mở đúng buổi),
+khối Hôm nay ghi "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
 
 ### 6a-g1-10-12. NÂNG CẤP G1 — PHÍA HỌC SINH (10/12/2026)
 

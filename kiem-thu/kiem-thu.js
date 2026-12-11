@@ -20601,6 +20601,62 @@ HARD.unref && HARD.unref();
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); await FA.win.eval(`bustQueryCache()`); }
   });
 
+  // ĐỀ XUẤT C — 3 điểm nhỏ điều phối giao thêm (11/12/2026)
+  check("ĐỀ XUẤT C · nhỏ 1: câu 🧊 chỉ xét 7 ngày gần nhất (hôm nay + 6 ngày trước)", () => {
+    const o = JSON.parse(F.win.eval(`JSON.stringify({
+      bay: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, [addDaysStr(-7)]),
+      sau: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, [addDaysStr(-6)]) })`));
+    if (o.bay.includes("🧊")) return "ngày đóng băng cách 7 ngày vẫn hiện 🧊: " + o.bay;
+    return o.sau.includes("🧊") ? true : "ngày đóng băng cách 6 ngày không hiện 🧊: " + o.sau;
+  });
+  await check("ĐỀ XUẤT C · nhỏ 2: sáng sau ngày hụt (còn đóng băng) → chip + khối Hôm nay 'Làm xong hôm nay để giữ chuỗi N ngày 🧊', không hiện 0", async () => {
+    const t = JSON.parse(F.win.eval(`JSON.stringify({
+      con: demChuoi(["2026-03-06","2026-03-07","2026-03-08"], "2026-03-10").choGiu,
+      het: demChuoi(["2026-03-03","2026-03-05","2026-03-06","2026-03-07","2026-03-08"], "2026-03-10").choGiu,
+      lien: demChuoi(["2026-03-07","2026-03-08"], "2026-03-11").choGiu })`));
+    if (t.con !== 3) return "demChuoi.choGiu = " + t.con + ", đúng 3";
+    if (t.het !== 0) return "đã đóng băng trong 7 ngày mà vẫn hứa giữ chuỗi: " + t.het;
+    if (t.lien !== 0) return "hụt 2 ngày liền mà vẫn hứa giữ chuỗi: " + t.lien;
+    const nS = DB.study_sessions.length;
+    [-5, -4, -3, -2].forEach((n, i) => DB.study_sessions.push({ id: "c3n" + i, student_id: "sC3n", kind: "flow",
+      status: "in_progress", session_date: ds(n), created_at: new Date().toISOString() }));
+    try {
+      const o = JSON.parse(await F.win.eval(`(async function(){ bustQueryCache();
+        const cu = _homeAct; const act = await getStudentActivity("sC3n");
+        _homeAct = act; veDauTrangChu(); const chip = document.getElementById("chip-chuoi");
+        const kq = { streak: act.streak, chip: chip.textContent.trim(), title: chip.title,
+          loi: loiGiuChuoi({ od2: [], od1: [], today: [{ id: "x" }] }, { done: {}, inProg: {}, wrong: {} }, false, act.ngayDongBang, act.choGiuChuoi) };
+        _homeAct = cu; veDauTrangChu(); return JSON.stringify(kq); })()`));
+      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày 🧊";
+      if (o.streak !== 0) return "chuỗi chính thức phải vẫn 0 (luật), đang " + o.streak;
+      if (!/4/.test(o.chip) || !o.chip.includes("🧊") || o.title !== cau) return "chip: «" + o.chip + "» title «" + o.title + "»";
+      return o.loi === cau ? true : "khối Hôm nay: " + o.loi;
+    } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); }
+  });
+  await check("ĐỀ XUẤT C · nhỏ 3: tải lại trong 0h–3h → khối Hôm nay nhắc buổi hôm qua, nút chính mở đúng buổi đó", () => {
+    const D = ds(0), mai = ds(1);
+    const tu = TU_C2.concat(Array.from({ length: 5 }, (_, i) => ["c2x" + i, "cxord" + i + "x", "noun", "nghĩa x " + i, null, null, 2, -1]));
+    return voiDongHo(datGio => { datGio(D, 23, 50); return khoF1(tu, async P => {
+      const a = await lamNuaBuoi(P);
+      P.win.close();
+      datGio(mai, 0, 5);
+      const P2 = loadPage("hoc-sinh.html", EM_F1);
+      try {
+        await wait(400);
+        const b = JSON.parse(await P2.win.eval(`(async function(){
+          curBuckets = null; bustQueryCache(); await renderReviewBuckets();
+          const goal = document.getElementById("goal-card").textContent.replace(/\\s+/g, " ");
+          const nut = document.getElementById("cta-main").textContent.replace(/\\s+/g, " ").trim();
+          await ctaGo();
+          return JSON.stringify({ goal, nut, id: curSession && curSession.id, cau: curSession && curSession.current_index }); })()`));
+        if (!b.goal.includes("Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."))
+          return "khối Hôm nay không nhắc buổi hôm qua: " + b.goal.slice(0, 160);
+        if (b.id !== a.id || b.cau !== 10) return "nút chính («" + b.nut + "») không mở đúng buổi hôm qua ở câu 11";
+        return true;
+      } finally { P2.win.close(); }
+    }); });
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

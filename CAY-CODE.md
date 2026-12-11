@@ -218,8 +218,8 @@ màn hình không thấy gì lạ.
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
 | Lượt ≥ 80% Bỏ qua không tính chuỗi (G1) | `luotBoQua` · `TI_LE_BO_QUA_LUOT` · `soLuotThat` |
 | Câu "còn thiếu gì để giữ chuỗi" (khối Hôm nay) | `loiGiuChuoi` → `veMucTieu({ chuoi })` |
-| Đếm chuỗi ngày học + ngày đóng băng (đề xuất 17) — MỘT hàm cho trang em, biểu đồ, bản in, game | `demChuoi` (`js/chuoi.js`) · `getStudentActivity().ngayDongBang` · câu 🧊 trong `loiGiuChuoi(…, dongBang)` |
-| Buổi ôn hôm qua còn dở, trước 3h sáng → làm tiếp (đề xuất 14) | `GIO_CHO_LAM_TIEP` · `phienOnDoHomQua` · `choLamTiepHomQua` · `gioVN` (common.js) · `_bkLucMoBuoi` + `mucCuaNgayCu` (dấu chuỗi ngày của buổi) |
+| Đếm chuỗi ngày học + ngày đóng băng (đề xuất 17) — MỘT hàm cho trang em, biểu đồ, bản in, game | `demChuoi` (`js/chuoi.js`) · `getStudentActivity().ngayDongBang` · câu 🧊 trong `loiGiuChuoi(…, dongBang, choGiu)` · sáng sau ngày hụt: `choGiuChuoi` → chip "N ngày 🧊" (`veDauTrangChu`) |
+| Buổi ôn hôm qua còn dở, trước 3h sáng → làm tiếp (đề xuất 14) | `GIO_CHO_LAM_TIEP` · `phienOnDoHomQua` · `choLamTiepHomQua` · `gioVN` (common.js) · `_bkLucMoBuoi` + `mucCuaNgayCu` (dấu chuỗi ngày của buổi) · `bk.phienHomQua` → `mucBatBuocTiepTheo` (nút chính + câu nhắc trang chủ) |
 | Mốc 10 câu không đếm Bỏ qua | `cauTinhNgayHoc` · `activitySeries().hoc` · `byDay` |
 | Sai khi luyện sớm không đổi lịch · rải ngày hẹn ±1 | `applyFirstOfDay` · `lechNgayHen` |
 | Từ nằm trong mục mà chưa hề được hỏi | `chuaHoi` · `daTraLoi` |
