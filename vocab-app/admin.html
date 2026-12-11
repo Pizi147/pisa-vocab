@@ -6693,7 +6693,7 @@
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
       pgStat = { _loaded: true, _coThuoc: !!kemThuoc, _nghi: dauNgay?.visit || {}, _flow: dauNgay?.flow || {} };
-      const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
+      const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
       // docFodChoMucNho đã trả về ĐÚNG hình dạng { "em|từ": [true,false,...] },
@@ -6717,7 +6717,7 @@
         // "Đến hạn" = denHanRoi, đếm TRƯỚC nhánh chờ duyệt: từ chờ duyệt vẫn vào Ôn hôm nay — cùng nghĩa Tổng quan (E1.2).
         const d = overdueDays(s);
         if (d === 0) p.due++;
-        else if (d > 0) { p.od++; p.due++; if (d > p.odMax) p.odMax = d; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
+        else if (d > 0) { p.od++; p.due++; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
         if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
         if (laDaRetire(s)) { p.retired++; return; }
         // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
@@ -6761,14 +6761,15 @@
     // Mốc chung ở engine3 (mocChoToiLuot) — Tổng quan, báo cáo tuần, nhãn thẻ bộ dùng cùng.
     function choToiLuot(id) {
       const moc = mocChoToiLuot(giuTheoDau(pgStat._flow?.[id], pgStat._nghi?.[id]));
-      const dq = demQuaHanThat(pgOf(id).qh, moc);
-      return { homNay: moc.homNay, odCho: dq.cho, boQuen: dq.boQuen, moc };
+      // overdueSummary = lõi của demQuaHanThat; max = lâu nhất trong phần BỎ QUÊN thật (E1.3), không gồm từ chờ.
+      const o = overdueSummary(pgOf(id).qh || [], moc);
+      return { homNay: moc.homNay, odCho: o.cho, boQuen: o.od, max: o.max, moc };
     }
     // Số từ em THẬT SỰ bỏ quên (quá hạn trừ phần chờ tới lượt) — demQuaHanThat, đề xuất A1.
     const odThatCua = id => choToiLuot(id).boQuen;
     // Số ngày im ắng (đã trừ ngày rảnh) của một em trên trang Tiến độ — xem soNgayImAng.
     const imAngCua = id => soNgayImAng(pgOf(id).last, pgStat._nghi?.[id]);
-    function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, odMax: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
+    function pgOf(id) { return pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 }; }
     // nhãn quá hạn dùng chung cho các dòng lớp / học sinh
     function pgGroups() {
       const list = pgClasses.map(c => ({ ...c, _members: pgStudents.filter(s => s.class_id === c.id) }));
@@ -6841,7 +6842,7 @@
         const sc7 = mem.reduce((a, s) => a + pgOf(s.id).c7, 0);
         const due = mem.reduce((a, s) => a + pgOf(s.id).due, 0);
         const odTot = mem.reduce((a, s) => a + odThatCua(s.id), 0);
-        const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
+        const odMaxC = mem.reduce((a, s) => Math.max(a, choToiLuot(s.id).max), 0);
         const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
         const learned = mem.reduce((a, s) => a + pgOf(s.id).daVao, 0);
         const mastered = thuocHT(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0));
@@ -7101,7 +7102,7 @@
         tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
              !p.due ? "không tồn bài" : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
         tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
-             (quen ? `lâu nhất ${p.odMax} ngày` : "em không bỏ quên từ nào") + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "")) +
+             (quen ? `lâu nhất ${cho.max} ngày` : "em không bỏ quên từ nào") + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "")) +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'em xin "đã thuộc, bỏ học"') : "") +
         tile("accent", `${thuocHT(p.mastered)}/${p.daVao}`, "Từ đã thuộc",
               pgStat._coThuoc ? `còn ${p.daVao - p.mastered} từ đang học` : "đang tính…") +
@@ -7136,7 +7137,7 @@
       const quiet = mem.filter(s => laImAng(imAngCua(s.id))).length;
       const odTot = mem.reduce((a, s) => a + odThatCua(s.id), 0);
       const choLop = mem.reduce((a, s) => a + choToiLuot(s.id).odCho, 0);
-      const odMaxC = mem.reduce((a, s) => Math.max(a, pgOf(s.id).odMax), 0);
+      const odMaxC = mem.reduce((a, s) => Math.max(a, choToiLuot(s.id).max), 0);
       const n = mem.length || 1;
       const tb = x => Math.round(x / n);
 
@@ -7195,7 +7196,7 @@
       const list = [...c._members].sort({
         name: (a, b) => a.display_name.localeCompare(b.display_name),
         due: (a, b) => pgOf(b.id).due - pgOf(a.id).due || a.display_name.localeCompare(b.display_name),
-        overdue: (a, b) => odThatCua(b.id) - odThatCua(a.id) || pgOf(b.id).odMax - pgOf(a.id).odMax || a.display_name.localeCompare(b.display_name),
+        overdue: (a, b) => odThatCua(b.id) - odThatCua(a.id) || choToiLuot(b.id).max - choToiLuot(a.id).max || a.display_name.localeCompare(b.display_name),
         acc_asc: (a, b) => acc(a) - acc(b) || a.display_name.localeCompare(b.display_name),
         // Em CHƯA HỌC BUỔI NÀO phải đứng đầu — đó là ca đáng lo nhất.
         // ⚠️ Không viết Infinity - Infinity (ra NaN, sort loạn). So sánh trước, trừ sau.
@@ -7231,7 +7232,7 @@
           <!-- "đến hạn" = hôm nay hoặc đã trễ (một nghĩa mọi màn, E1.2); "quá hạn" = phần bỏ quên thật trong đó. -->
           <span class="stu-han">
             ${p.due > od ? `<span class="badge orange" data-tip="hạn hôm nay hoặc đã trễ" data-tip-pos="down">${icon("flame")} ${p.due} đến hạn</span>` : ""}
-            ${od ? `<span class="badge red" data-tip="lâu nhất ${p.odMax} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
+            ${od ? `<span class="badge red" data-tip="lâu nhất ${choToiLuot(s.id).max} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
           <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được

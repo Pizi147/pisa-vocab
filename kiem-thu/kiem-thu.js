@@ -21035,6 +21035,23 @@ HARD.unref && HARD.unref();
     } finally { don(); }
   });
 
+  await check("ĐỀ XUẤT E1.3: 'lâu nhất N ngày' chỉ tính từ bỏ quên thật, không gồm từ chờ tới lượt", async () => {
+    // từ nợ trễ 3 ngày (luôn bỏ quên) + từ thường trễ 8 ngày mà em giữ chuỗi 8 ngày liền (chờ tới lượt) → lâu nhất 3
+    const W = FA.win, d = W.document, id = "sE1c", loi = [];
+    const don = dungEmE1(id, "cE1c", 1, i => i >= 1 && i <= 8 ? "flow" : null, [
+      { stage: 1, correct_days: 0, next_review_date: dsRV(-3), auto_qua_han: true }, { next_review_date: dsRV(-8) }]);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cE1c')");
+      const tip = d.querySelector(`#pgc-students .stu-row[onclick*="${id}"] .stu-han .badge.red`)?.getAttribute("data-tip") || "";
+      if (tip !== "lâu nhất 3 ngày") loi.push(`dòng em: "${tip}" (phải 'lâu nhất 3 ngày')`);
+      await W.eval(`openStudentProgress("${id}")`);
+      const o = chuE1([...d.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đã quá hạn/.test(t.textContent)));
+      if (!/lâu nhất 3 ngày/.test(o)) loi.push(`ô 'Từ đã quá hạn': "${o}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

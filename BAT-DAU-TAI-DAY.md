@@ -3261,6 +3261,8 @@ Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `Đ�
   duyệt vẫn vào Ôn hôm nay). Đúng nghĩa Tổng quan (`den_han` V25 / `tomTatTongQuanJs`). Tiến độ `p.due` đếm trước nhánh chờ duyệt;
   dòng em ghi `p.due` "đến hạn" (badge "quá hạn" là phần bỏ quên trong đó); Lớp & HS đầu lớp ghi `clsDue`. Chỉ nói "hôm nay"
   khi nhãn ghi rõ chữ "hôm nay" (`badgeHanBo`).
+- **"Lâu nhất N ngày" (E1.3):** `choToiLuot(id).max` (= `overdueSummary(p.qh, moc).max`) — chỉ phần bỏ quên thật; `pgStat` không
+  còn `odMax`.
 
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 

@@ -7,6 +7,7 @@ Kế hoạch: docs/superpowers/plans/2026-12-11-don-viec-con-lai.md (mục E1). 
 ## Đã xong
 - E1.1 chip lọc nhanh: lanCuoiEm(id) dùng chung với dòng em (imAngCua trừ ngày rảnh).
 - E1.2 "đến hạn" = denHanRoi mọi màn: Tiến độ đếm cả từ chờ duyệt; dòng em ghi p.due; Lớp & HS đầu lớp ghi clsDue; thư mục trang một em ghi si.due. Sửa A3 (16 đến hạn) + M2 theo nghĩa mới. Ghi BAT-DAU §6a-don-e1.
+- E1.3 odMax bỏ: choToiLuot(id).max = overdueSummary(qh, moc).max (chỉ bỏ quên thật) — dòng em, ô một em, thẻ lớp, trang lớp, sắp xếp.
 
 ## Còn lại
 1 chip Tiến độ im ắng trừ ngày rảnh · 2 "đến hạn" một nghĩa · 3 odMax bỏ quên thật · 4 longOv bỏ quên thật ·
