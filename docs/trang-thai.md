@@ -10,6 +10,7 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   11/12 16:5x cả 3 dừng vì hết hạn mức 5 giờ (mở lại 21:20); 23:18 đã nhắn cả 3 làm tiếp.
   E2 XONG 23:30 (9ae5dee, test 1054·173·271·8): V26 cột tu_moi (web chạy được khi chưa có V26) + mất mạng giữa bài: Thử lại, flashcard không rời màn khi lưu hụt. Đã rà sơ, nhận.
   E3 XONG 23:31 (8ff602f, test 1051·168·271·8): TRAN_CHUNG_NGAY=80 + catBaMuc() dùng chung em/thầy; ⚡ còn chỗ = min(50−hôm nay, 80−tổng).
+  12/12 16:52: ĐÃ GỘP E2+E3 vào nhánh điều phối (8fd2803), npm test 1057·173·271·8, 0 lỗi. E2/E3 đã archive. E1 hết hạn mức ở E1.3 (db7dbb1), đã nhắn làm tiếp + merge 8fd2803. Còn: gộp E1 → ảnh → CACHE v190 → PR.
   Gộp E1→E2→E3, CACHE v190, 1 PR. PG chạy V26 sau V25.
 
 ## Hàng chạy kiểm
