@@ -21052,6 +21052,23 @@ HARD.unref && HARD.unref();
     } finally { don(); }
   });
 
+  await check("ĐỀ XUẤT E1.4: chuông 'từ quá hạn ôn từ 7 ngày' (longOv) chỉ đếm bỏ quên thật, không kêu từ chờ tới lượt", async () => {
+    // 3 từ trễ 8 ngày; có dấu flow 8 ngày liền tới hôm qua → cả 3 là phần chờ tới lượt → không kêu
+    const W = FA.win, id = "sE1d";
+    const don = dungEmE1(id, "cE1d", 1, null, [1, 2, 3].map(() => ({ next_review_date: dsRV(-8) })));
+    const xem = async () => { W.eval("bustQueryCache()"); await W.eval("loadNotifications()");
+      return W.eval(`_notisAll.some(n => n.key === "longov|${id}")`); };
+    try {
+      const khong = await xem();
+      const dau = dauNgayF(id, 9, i => i >= 1 && i <= 8 ? "flow" : null);
+      let co; try { co = await xem(); } finally { dau(); }
+      const loi = [];
+      if (!khong) loi.push("dựng sai cảnh: không flow mà chuông không kêu");
+      if (co) loi.push("chờ tới lượt mà chuông vẫn kêu 'quá hạn ôn từ 7 ngày'");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
