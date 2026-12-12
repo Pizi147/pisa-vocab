@@ -3263,6 +3263,7 @@ Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `Đ�
   khi nhãn ghi rõ chữ "hôm nay" (`badgeHanBo`).
 - **"Lâu nhất N ngày" (E1.3):** `choToiLuot(id).max` (= `overdueSummary(p.qh, moc).max`) — chỉ phần bỏ quên thật; `pgStat` không
   còn `odMax`.
+- **Chuông "≥ 7 ngày" (E1.4):** `longOv` bỏ từ `laChoToiLuot` (dấu ngày `dauNgayLong` đọc chung đệm `docDauNgayAdmin`).
 
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 

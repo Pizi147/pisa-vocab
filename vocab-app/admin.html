@@ -1479,7 +1479,7 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, words, srsAll, dungKho, sts, cls, sets, fods] = await Promise.all([
+      const [asg, words, srsAll, dungKho, sts, cls, sets, fods, dauNgayLong] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
@@ -1523,7 +1523,10 @@
         //
         // Cần để biết em ĐÃ ĐƯỢC MỞ dạng "điền từ tự gõ" cho từng từ hay chưa —
         // xem phép trừ "tạm hết câu mới" bên dưới.
-        _kemHetCau ? docFodChoMucNho(cfg) : Promise.resolve(null)
+        _kemHetCau ? docFodChoMucNho(cfg) : Promise.resolve(null),
+        // dấu ngày (flow/ngày rảnh) để chuông "≥ 7 ngày" bỏ phần chờ tới lượt (E1.4). Cùng lượt đệm với
+        // Tổng quan và khối "Em cần chú ý" bên dưới — không thêm lượt mạng. Đọc hụt → null → đếm như cũ.
+        docDauNgayAdmin().catch(() => null)
       ]);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
@@ -1600,11 +1603,12 @@
       // qua3By còn được dùng lại ở khối "học sinh có vấn đề" phía dưới; trước đây
       // chỗ đó tự duyệt lại srs lần nữa để ra đúng con số này.
       const qua3By = {}, longOv = {};
+      const mocLo = {}, mocLong = id => dauNgayLong && (mocLo[id] = mocLo[id] || mocChoToiLuot(giuTheoDau(dauNgayLong.flow?.[id], dauNgayLong.visit?.[id])));
       srs.forEach(s => {
         const d = overdueDays(s);
         if (d === null) return;
         if (d >= 3) qua3By[s.student_id] = (qua3By[s.student_id] || 0) + 1;
-        if (d >= 7) {
+        if (d >= 7 && !laChoToiLuot(s, mocLong(s.student_id))) {   // chỉ bỏ quên thật (demQuaHanThat)
           const g = longOv[s.student_id] = longOv[s.student_id] || { n: 0, max: 0, words: [] };
           g.n++; if (d > g.max) g.max = d; if (g.words.length < 5) g.words.push(s.word_id);
         }
