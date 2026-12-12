@@ -501,7 +501,7 @@ mọi thống kê "đang học".
 Cần cột `recover_stage` — `V8-MIGRATION-BAC-HOI-PHUC.sql` (PG đã chạy 08/2026).
 
 ### 4.5r. Trần 50 mỗi mục · HAI NHÓM ưu tiên · xếp theo YẾU NHẤT
-`CAP_ON_TAP = 50` cắt cả ba mục. Phần vượt trần **không bị dời ngày** — lịch giữ nguyên
+`CAP_ON_TAP = 50` cắt cả ba mục, **và trần chung 80 từ/ngày cho cả ba (6a)**. Phần vượt trần **không bị dời ngày** — lịch giữ nguyên
 nên hôm sau chúng quá hạn thêm 1 ngày và tự dồn sang buổi kế tiếp, không cần ghi gì.
 Ghi dời ngày thật thì `_ov` về 0 và chúng tụt xuống cuối hàng, bị từ mới chen lên trước.
 
@@ -777,6 +777,21 @@ mất tính nguyên khối. Chạy xong là tự dùng cách mới, không phả
 
 ⚠️ V12 **không** chứa công thức SRS. `applyFirstOfDay()` trong `js/engine3.js` vẫn là
 nơi DUY NHẤT tính lịch ôn; hàm SQL chỉ nhận kết quả đã tính và chịu trách nhiệm ghi.
+
+### 6a. TRẦN CHUNG 80 TỪ/NGÀY cho cả ba mục (E3, PG 11/12/2026)
+Lời PG nguyên văn: "oke tăng giới hạn chung lên" → chốt **80 từ/ngày** (đổi số: `TRAN_CHUNG_NGAY` trong `engine3.js`, một chỗ).
+
+- Trần mỗi mục `CAP_ON_TAP = 50` **giữ nguyên**; trên đó thêm trần chung `TRAN_CHUNG_NGAY = 80` cho od2 + od1 + today.
+- Lấy theo thứ tự **quá hạn lâu nhất trước: od2 → od1 → today**. Phần vượt vào hàng chờ `hoanLai` như cũ (không dời ngày).
+  Ví dụ em nợ 50 + 50 + 50: od2 50 · od1 30 · today 0, 70 từ chờ. Xong 80 từ đó là giữ chuỗi (mục rỗng = không có việc).
+- **Một hàm cắt duy nhất `catBaMuc(od2, od1, today)`** — `loadDueBuckets` (trang em) và `chiaTuTheoTran` (bảng Tồn đọng
+  trang thầy) cùng gọi. Mọi con số khác (xong bắt buộc, chuỗi, nút chính, "≈ N phút", tab Ôn tập) đọc ba mục đã cắt,
+  **không nơi nào tự cắt lại**. Gói mang `bk.tranChung` cạnh `bk.cap`.
+- `chiaTuTheoTran`: `vao` vẫn là mục hôm nay; `hoanLai` nay gồm phần vượt của **cả ba mục** (trước chỉ mục hôm nay).
+- Nút ⚡ Ưu tiên: còn chỗ = min(50 − mục hôm nay, 80 − tổng ba mục).
+- Tải lại trang qua đêm (`mucCuaNgayCu`): mục bị trần chung làm rỗng hôm qua **không chặn dấu chuỗi** — mục đã có phiên
+  chiếm chỗ bằng số từ đã hỏi (`daTraLoi`) + số từ còn đến hạn (ước lượng, chỉ dùng cho dấu chuỗi).
+- Cài đặt **không** có ô cho trần (cả 50 lẫn 80 là hằng số). Phép thử: khối "ĐỀ XUẤT E3" cuối `kiem-thu.js`.
 
 ### 6a-2. Bốn lỗi "im lặng" đã sửa 19/08/2026 — đừng làm lại
 
@@ -1377,7 +1392,7 @@ Trang bộ từ của học sinh phân biệt **ba** thứ mà trước đây tr
 | Nhãn | Nghĩa |
 |---|---|
 | 📌 **có trong bài ôn hôm nay** | Đang nằm trong `curBuckets` — vào Ôn tập là gặp ngay |
-| ⏳ **đang xếp hàng chờ ôn** | Nằm trong `curBuckets.hoanLai` — vượt trần 50 từ/mục, tự vào buổi gần nhất còn chỗ, **không mất đi đâu** |
+| ⏳ **đang xếp hàng chờ ôn** | Nằm trong `curBuckets.hoanLai` — vượt trần (50 từ/mục, 80 từ/ngày — 6a), tự vào buổi gần nhất còn chỗ, **không mất đi đâu** |
 | 🗓 N ngày nữa ôn | Chưa tới hạn thật, có ngày hẹn thật |
 
 Dùng lại `curBuckets` mà trang chủ đã nạp nên **không tốn thêm vòng mạng**. Chưa có
