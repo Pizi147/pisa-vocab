@@ -21079,6 +21079,22 @@ HARD.unref && HARD.unref();
     return loi.length ? loi.join(" · ") : true;
   });
 
+  await check("ĐỀ XUẤT E1.6: em chỉ vắng vào ngày rảnh → 'nghỉ 3 ngày rảnh' một cụm, không 'nghỉ ngày rảnh · trừ 3 ngày rảnh'", async () => {
+    // làm bài 3 ngày trước; 3 ngày từ đó tới nay đều là ngày rảnh → im ắng 0
+    const W = FA.win, d = W.document, id = "sE1f", loi = [];
+    const don = dungEmE1(id, "cE1f", 3, i => i <= 2 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cE1f')");
+      const t = chuE1(d.querySelector(`#pgc-students .stu-row[onclick*="${id}"] .stu-last`));
+      if (t !== "nghỉ 3 ngày rảnh") loi.push(`Tiến độ › lớp: "${t}"`);
+      await W.eval("loadClasses()");
+      const l = dongLop(id);
+      if (!/nghỉ 3 ngày rảnh/.test(l) || /trừ \d+ ngày rảnh/.test(l)) loi.push(`Lớp & HS: "${l.slice(0, 200)}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

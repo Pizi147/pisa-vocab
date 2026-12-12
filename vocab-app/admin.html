@@ -2944,8 +2944,9 @@
         if (tho === 0) return `<span class="badge green">học hôm nay</span>`;
         // học hôm qua chưa phải "im ắng" — trước đây hiện "im ắng 1 ngày" cạnh "học lần cuối hôm qua" (U2)
         if (tho === 1) return `<span class="badge">học hôm qua</span>`;
-        return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}">${d ? `im ắng ${d} ngày` : "nghỉ ngày rảnh"}</span>
-                <div class="muted" style="font-size:.82rem">${tho === 1 ? "học lần cuối hôm qua" : "lần cuối " + fmtDate(stat[id].last)}${ranh ? ` · trừ ${ranh} ngày rảnh` : ""}</div>`;
+        // E1.6: vắng toàn ngày rảnh → "nghỉ N ngày rảnh" một cụm, dòng phụ không nhắc lại số ngày rảnh
+        return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}">${d ? `im ắng ${d} ngày` : `nghỉ ${ranh} ngày rảnh`}</span>
+                <div class="muted" style="font-size:.82rem">${tho === 1 ? "học lần cuối hôm qua" : "lần cuối " + fmtDate(stat[id].last)}${ranh && d ? ` · trừ ${ranh} ngày rảnh` : ""}</div>`;
       };
       // Hai tài khoản cùng họ tên (bỏ dấu, thường hoá) — R2#12, vd em có 2 tài khoản.
       const theoTen = {};
@@ -6634,7 +6635,7 @@
       const chu = ngay === null ? "chưa học buổi nào"
         : tho === 0 ? "học hôm nay"
         : tho === 1 ? "học hôm qua"
-        : (ngay ? `im ắng ${ngay} ngày` : "nghỉ ngày rảnh") + (ranh ? ` · trừ ${ranh} ngày rảnh` : "");
+        : ngay ? `im ắng ${ngay} ngày` + (ranh ? ` · trừ ${ranh} ngày rảnh` : "") : `nghỉ ${ranh} ngày rảnh`;   // E1.6: một cụm
       return { ngay, mau, chu };
     }
     const quietLabel = id => { const l = lanCuoiEm(id); return `<span class="badge ${l.mau}">${l.chu}</span>`; };
