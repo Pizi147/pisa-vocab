@@ -15,8 +15,11 @@ Kế hoạch: docs/superpowers/plans/2026-12-11-don-viec-con-lai.md (mục E1). 
 
 - Đã gộp claude/compassionate-rubin-t1n5qm (E2+E3, 8925042) vào E1 — 4d4a4e8. Xung đột duy nhất: hai khối phép thử cùng chỗ, giữ cả hai.
 
+- npm test sau gộp: 1064 · 173 · 271 · 8, 0 lỗi. Ảnh CHI=quan-tri d1366+m390 sáng/tối: 60 ảnh, không vỡ.
+
 ## Còn lại
-- npm test 4 bộ sau gộp · ảnh quản trị sáng/tối · báo điều phối.
+- Không. Chờ điều phối tăng CACHE + mở PR.
+- Lưu ý: "mốc 2 giây" Tổng quan 7.5/8 nhịp (sát trần, không do E1).
 
 ## Lệnh kiểm
 - `npm test` (4 bộ, 0 lỗi) · `CHI=quan-tri MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>` sáng + tối.
