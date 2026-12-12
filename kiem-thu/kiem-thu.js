@@ -21069,6 +21069,16 @@ HARD.unref && HARD.unref();
     } finally { don(); }
   });
 
+  check("ĐỀ XUẤT E1.5: khung 'Em cần nhắc hôm nay' có tiêu đề + khung chờ xám trước khi tải, không rỗng", () => {
+    // HTML tĩnh (chưa chạy script) = đúng cái thầy thấy trong lúc chờ mạng
+    const d = new JSDOM(A.src).window.document, box = d.getElementById("ov-nhac"), loi = [];
+    if (!box) return "không có #ov-nhac";
+    if (!/Em cần nhắc hôm nay/.test(box.textContent)) loi.push("trước khi tải chưa có tiêu đề");
+    if (!box.querySelector(".sk")) loi.push("trước khi tải không có khung chờ xám (.sk)");
+    if (!d.getElementById("ov-nhac-tieu")) loi.push("aria-labelledby trỏ vào phần tử chưa có");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

@@ -9,6 +9,7 @@ Kế hoạch: docs/superpowers/plans/2026-12-11-don-viec-con-lai.md (mục E1). 
 - E1.2 "đến hạn" = denHanRoi mọi màn: Tiến độ đếm cả từ chờ duyệt; dòng em ghi p.due; Lớp & HS đầu lớp ghi clsDue; thư mục trang một em ghi si.due. Sửa A3 (16 đến hạn) + M2 theo nghĩa mới. Ghi BAT-DAU §6a-don-e1.
 - E1.3 odMax bỏ: choToiLuot(id).max = overdueSummary(qh, moc).max (chỉ bỏ quên thật) — dòng em, ô một em, thẻ lớp, trang lớp, sắp xếp.
 - E1.4 chuông longOv: docDauNgayAdmin() thêm vào Promise.all đầu loadNotifications (đệm chung, 0 lượt mới), bỏ từ laChoToiLuot.
+- E1.5 #ov-nhac: HTML tĩnh có tiêu đề + 2 khung chờ .sk-row (veNhac vẽ đè). Kèm: choToiLuot nhớ theo lượt tải (pgStat._cho) — "mốc 2 giây" Tiến độ 8.6 → 4.0 nhịp.
 
 ## Còn lại
 1 chip Tiến độ im ắng trừ ngày rảnh · 2 "đến hạn" một nghĩa · 3 odMax bỏ quên thật · 4 longOv bỏ quên thật ·

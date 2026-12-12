@@ -3264,6 +3264,8 @@ Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `Đ�
 - **"Lâu nhất N ngày" (E1.3):** `choToiLuot(id).max` (= `overdueSummary(p.qh, moc).max`) — chỉ phần bỏ quên thật; `pgStat` không
   còn `odMax`.
 - **Chuông "≥ 7 ngày" (E1.4):** `longOv` bỏ từ `laChoToiLuot` (dấu ngày `dauNgayLong` đọc chung đệm `docDauNgayAdmin`).
+- **Khung chờ "Em cần nhắc" (E1.5):** `#ov-nhac` trong HTML tĩnh đã có tiêu đề + 2 `.sk-row`; `veNhac` vẽ đè.
+  `choToiLuot(id)` nhớ kết quả trong `pgStat._cho` (mất khi tải lại) — đừng sửa `pgStat[id].qh`/`_flow` rồi đọc lại mà không tải lại.
 
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 

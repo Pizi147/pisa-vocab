@@ -126,7 +126,11 @@
       </div>
 
       <!-- Đề xuất A4: tên ≤ 8 em cần nhắc hôm nay + nút chép để dán Zalo nhóm lớp (veNhac). -->
-      <section class="ov-nhac" id="ov-nhac" aria-labelledby="ov-nhac-tieu"></section>
+      <!-- Trước khi tải: tiêu đề + khung chờ xám (E1.5) — veNhac vẽ đè. -->
+      <section class="ov-nhac" id="ov-nhac" aria-labelledby="ov-nhac-tieu">
+        <div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay</h2></div>
+        <div class="sk sk-row"></div><div class="sk sk-row"></div>
+      </section>
 
       <!-- VIỆC CẦN LÀM = MỘT THẺ NỔI (PG 22/11: "nổi trội hơn, không để mỗi một dòng chữ
            bấm mở"). Nền nhạt theo mức nặng nhất (co-gap đỏ / co-nen cam / rong xanh), luôn
@@ -6764,6 +6768,11 @@
     // odCho: số từ quá hạn nằm trong phần chờ (quá hạn d ngày, em giữ chuỗi d ngày liền tới hôm qua).
     // Mốc chung ở engine3 (mocChoToiLuot) — Tổng quan, báo cáo tuần, nhãn thẻ bộ dùng cùng.
     function choToiLuot(id) {
+      // nhớ theo lượt tải (pgStat mới mỗi lần loadProgressData) — sắp xếp/cộng dồn gọi hàm này rất nhiều lần
+      const nho = pgStat._cho = pgStat._cho || {};
+      return nho[id] = nho[id] || tinhChoToiLuot(id);
+    }
+    function tinhChoToiLuot(id) {
       const moc = mocChoToiLuot(giuTheoDau(pgStat._flow?.[id], pgStat._nghi?.[id]));
       // overdueSummary = lõi của demQuaHanThat; max = lâu nhất trong phần BỎ QUÊN thật (E1.3), không gồm từ chờ.
       const o = overdueSummary(pgOf(id).qh || [], moc);
