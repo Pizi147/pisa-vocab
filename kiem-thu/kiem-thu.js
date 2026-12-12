@@ -21095,6 +21095,24 @@ HARD.unref && HARD.unref();
     } finally { don(); }
   });
 
+  await check("ĐỀ XUẤT E1.7: máy chặn clipboard → ô chữ dự phòng của 'Chép danh sách' còn nguyên sau khi bảng tin vẽ lại", async () => {
+    const W = FA.win, d = W.document, cbCu = Object.getOwnPropertyDescriptor(W.navigator, "clipboard"), cu = W.eval("JSON.stringify(ovCache && ovCache.nhac || null)");
+    try {
+      W.eval(`ovCache.nhac = [{ id: "x1", ten: "Em E1g", lop: "L", lyDo: "im ắng 5 ngày" }]; veNhac();`);
+      Object.defineProperty(W.navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("chặn")) } });
+      [...d.querySelectorAll("#ov-nhac button")].find(b => /Chép danh sách/.test(b.textContent)).click();
+      await new Promise(r => setTimeout(r, 10));
+      if (!d.querySelector("#ov-nhac textarea")) return "dựng sai cảnh: clipboard lỗi mà không hiện ô chữ";
+      W.eval("veBangTin()");   // _ac / Tổng quan về sau → vẽ lại
+      const ta = d.querySelector("#ov-nhac textarea");
+      if (!ta) return "vẽ lại bảng tin làm mất ô chữ dự phòng";
+      return /- Em E1g \(L\): im ắng 5 ngày/.test(ta.value) ? true : `ô chữ sai nội dung: ${JSON.stringify(ta.value)}`;
+    } finally {
+      if (cbCu) Object.defineProperty(W.navigator, "clipboard", cbCu); else delete W.navigator.clipboard;
+      W.eval(`ovCache.nhac = ${cu}; document.querySelector("#ov-nhac textarea")?.remove(); veNhac();`);
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

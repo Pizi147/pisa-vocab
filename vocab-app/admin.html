@@ -1306,7 +1306,7 @@
     function veNhac() {
       const el = document.getElementById("ov-nhac");
       if (!el || !ovCache) return;
-      const ds = ovCache.nhac || [];
+      const ds = ovCache.nhac || [], ta = el.querySelector("textarea.ov-nhac-chep");   // ô chép tay (máy chặn clipboard)
       el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay</h2>
           ${ds.length ? `<button class="btn-ghost btn-sm" onclick="chepDsNhac()">${icon("clipboard")} Chép danh sách</button>` : ""}</div>`
         + (ds.length ? `<ul class="ov-nhac-ds">${ds.slice(0, 8).map(x => `<li><a href="#progress/student/${x.id}"
@@ -1314,6 +1314,8 @@
               <span class="muted">${x.lop ? esc(x.lop) + " · " : ""}${esc(x.lyDo)}</span></li>`).join("")}</ul>`
             + (ds.length > 8 ? `<p class="muted">+${ds.length - 8} em nữa — có đủ trong bản chép.</p>` : "")
           : `<p class="muted">Hôm nay không có em nào cần nhắc.</p>`);
+      // E1.7: vẽ lại (Tổng quan/_ac về sau) không được nuốt ô chữ thầy đang chép — giữ ô, cập nhật chữ
+      if (ta && ds.length) { ta.value = vanBanNhac(); ta.rows = ta.value.split("\n").length; el.appendChild(ta); }
     }
 
     function veBangTin() {
