@@ -13,9 +13,10 @@ Kế hoạch: docs/superpowers/plans/2026-12-11-don-viec-con-lai.md (mục E1). 
 - E1.6 "nghỉ N ngày rảnh" một cụm (lanCuoiEm + quietCell Lớp & HS); dòng phụ Lớp & HS chỉ ghi "trừ N ngày rảnh" khi còn im ắng. Sửa regex mobile.
 - E1.7 veNhac giữ textarea.ov-nhac-chep khi vẽ lại (cập nhật chữ, bỏ khi danh sách rỗng).
 
+- Đã gộp claude/compassionate-rubin-t1n5qm (E2+E3, 8925042) vào E1 — 4d4a4e8. Xung đột duy nhất: hai khối phép thử cùng chỗ, giữ cả hai.
+
 ## Còn lại
-1 chip Tiến độ im ắng trừ ngày rảnh · 2 "đến hạn" một nghĩa · 3 odMax bỏ quên thật · 4 longOv bỏ quên thật ·
-5 #ov-nhac khung chờ · 6 "nghỉ ngày rảnh · trừ N" gọn · 7 ô chữ dự phòng Chép danh sách không mất.
+- npm test 4 bộ sau gộp · ảnh quản trị sáng/tối · báo điều phối.
 
 ## Lệnh kiểm
 - `npm test` (4 bộ, 0 lỗi) · `CHI=quan-tri MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>` sáng + tối.
