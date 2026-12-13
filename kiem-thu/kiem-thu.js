@@ -140,6 +140,9 @@ function cotChuaCo(table, row) {
 function cotDocChuaCo(table, cols) {
   if (table === "question_attempts" && RPC_VER < 15 && String(cols || "").includes("sense_id"))
     return { code: "42703", message: "column question_attempts.sense_id does not exist" };
+  // tu_moi ← V26 (rà soát V2: cờ "từ mới" của lượt trả lời)
+  if (table === "question_attempts" && RPC_VER < 26 && String(cols || "").includes("tu_moi"))
+    return { code: "42703", message: "column question_attempts.tu_moi does not exist" };
   return null;
 }
 // ⚠️ `bo: n` = CHO QUA n lượt ghi đầu rồi mới hỏng.
@@ -760,13 +763,17 @@ const sbMock = {
       is_first_of_day: dau, answered_at: new Date().toISOString(),
       idem_key: RPC_VER >= 14 ? (args.p_idem || null) : undefined,
       item_index: laV15 && args.p_item_index != null ? args.p_item_index : null,
-      sense_id: laV15 ? (args.p_sense_id || null) : null });
+      sense_id: laV15 ? (args.p_sense_id || null) : null,
+      // V26: lượt đầu ngày lưu p_srs.tu_moi, lượt thường false; không có khoá (web cũ) → null
+      tu_moi: laV15 && RPC_VER >= 26 && args.p_srs && "tu_moi" in args.p_srs
+        ? (dau ? !!args.p_srs.tu_moi : false) : null });
     if (dau && args.p_srs) {
       // Hàm V12 KHÔNG có cột recover_stage trong lệnh ghi — bỏ nó ra để phép thử
       // nhìn thấy đúng cái mất mát mà V13 sinh ra để sửa.
       const gui = { ...args.p_srs };
       if (RPC_VER < 13) delete gui.recover_stage;
       if (RPC_VER < 24) delete gui.lan_quen_cuoi;     // hàm trước V24 không biết cột
+      delete gui.tu_moi;                              // cờ của lượt trả lời, không phải cột srs
       const cu = DB.srs_states.find(r => String(r.student_id) === String(args.p_student)
         && String(r.word_id) === String(args.p_word));
       if (cu) Object.assign(cu, gui, { auto_qua_han: false });
@@ -3101,12 +3108,12 @@ HARD.unref && HARD.unref();
     // PG chốt 08/2026. Trước đây chỉ cắt mục "hôm nay", nên em quá hạn 1 ngày với
     // 110 từ vẫn nhận nguyên 110 từ trong một buổi — đúng thứ trần này sinh ra để
     // tránh. Ba mục là ba buổi riêng, mỗi buổi phải vừa sức.
-    const m = A.src.match(/const cat = ds =>[\s\S]*?totalDue: withOv\.length/);
-    if (!m) return "không đọc được chỗ cắt trần";
-    // c0 (mục hôm nay) đi qua catCoQuota vì còn phải chừa suất cho bộ giao quá hạn
-    for (const k of ["c2", "c1"])
-      if (!new RegExp(`const ${k} = cat\\(`).test(m[0])) return `mục ${k} không đi qua hàm cắt trần`;
-    if (!/const c0 = catHaiNhom\(/.test(m[0])) return "mục hôm nay không đi qua hàm chia hai nhóm";
+    // E3: cắt nằm trong catBaMuc (dùng chung với trang thầy); trần chung 80 có phép thử chạy thật cuối tệp.
+    const m = A.src.match(/catBaMuc\(theoMuc[\s\S]*?totalDue: withOv\.length/);
+    if (!m) return "loadDueBuckets không cắt qua catBaMuc";
+    const f = A.src.match(/function catBaMuc[\s\S]*?\n\}/);
+    if (!f || !/const c2 = cat\(od2\), c1 = cat\(od1\)/.test(f[0])) return "mục od2/od1 không đi qua hàm cắt trần";
+    if (!/const c0 = catHaiNhom\(/.test(f[0])) return "mục hôm nay không đi qua hàm chia hai nhóm";
     // và phần thừa của CẢ BA mục phải gộp vào hoanLai để báo cho thầy/cô
     return /hoanLai = \[\.\.\.c2\.thua, \.\.\.c1\.thua, \.\.\.c0\.thua\]/.test(m[0])
       ? true : "phần thừa của od1/od2 bị bỏ rơi, không vào danh sách báo";
@@ -15628,9 +15635,10 @@ HARD.unref && HARD.unref();
   });
   check("M2 — dòng học sinh có badge đến hạn / quá hạn", () => {
     if (!/class="stu-han"/.test(A.src)) return "chưa thêm badge hạn";
-    // p.due đã gồm cả quá hạn → phải trừ ra, không thì đọc thành cộng chồng
-    return /p\.due - p\.od/.test(A.src)
-      ? true : "không trừ phần quá hạn khỏi 'đến hạn' → hai số cộng chồng lên nhau";
+    // E1.2 (11/12/2026): "đến hạn" MỘT nghĩa mọi màn thầy = hôm nay hoặc đã trễ (p.due, như Tổng quan);
+    // badge "quá hạn" là phần bỏ quên NẰM TRONG đó — không còn trừ p.od (nghĩa "chỉ hôm nay" cũ).
+    return /\$\{p\.due\} đến hạn/.test(A.src) && !/p\.due - p\.od/.test(A.src)
+      ? true : "badge 'đến hạn' của dòng em không theo nghĩa chung (p.due = hôm nay hoặc đã trễ)";
   });
   check("M2 — thêm ô vào dòng HS thì số cột lưới phải khớp", () => {
     const w = A.win, d = A.win.document;
@@ -20002,7 +20010,7 @@ HARD.unref && HARD.unref();
   check("G2 · L3: chuông kho thiếu RIÊNG V24 nói 'không mất kết quả học' (giữ luật cũ)", () => {
     const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
     // V25 (chỉ tốc độ) cũng thiếu: vẫn phải nói "không mất kết quả học"
-    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
+    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql,V26-MIGRATION-TU-MOI-TRONG-TUAN.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
     if (!kt.chiLuat) return "V24 bị xếp như file làm mất kết quả học";
     const kt18 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(17))"));
     return kt18.chiLuat ? "thiếu cả V18 mà vẫn nói 'không mất gì'" : true;
@@ -20461,7 +20469,8 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.classes.length = nC; DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()"); }
   });
-  await check("ĐỀ XUẤT A3: badge dòng em (Tiến độ › lớp) ghi chữ '3 đến hạn' · '11 quá hạn' (quá hạn = bỏ quên thật)", async () => {
+  // E1.2: "đến hạn" một nghĩa (hôm nay hoặc đã trễ) → 3 + 11 + 2 = 16 đến hạn.
+  await check("ĐỀ XUẤT A3: badge dòng em (Tiến độ › lớp) ghi chữ '16 đến hạn' · '11 quá hạn' (quá hạn = bỏ quên thật)", async () => {
     // 3 từ đến hạn hôm nay, 11 từ quá hạn 5 ngày, 2 từ quá hạn 1 ngày nhưng hôm qua em giữ chuỗi (chờ tới lượt).
     const W = FA.win, id = "sA3", nC = DB.classes.length, nS = DB.students.length;
     DB.classes.push({ id: "cA3", name: "Lớp cA3", sort_order: 52, level: null });
@@ -20477,7 +20486,7 @@ HARD.unref && HARD.unref();
       await W.eval("openClassProgress('cA3')");
       const dong = [...W.document.querySelectorAll("#pgc-students .stu-row")].find(b => /sA3/.test(b.getAttribute("onclick")));
       const t = (dong?.querySelector(".stu-han")?.textContent || "").replace(/\s+/g, " "), loi = [];
-      if (!/\b3 đến hạn/.test(t)) loi.push(`thiếu '3 đến hạn': "${t}"`);
+      if (!/\b16 đến hạn/.test(t)) loi.push(`thiếu '16 đến hạn': "${t}"`);
       if (!/\b11 quá hạn/.test(t)) loi.push(`thiếu '11 quá hạn': "${t}"`);
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.classes.length = nC; DB.students.length = nS; W.eval("bustQueryCache()"); }
@@ -20973,6 +20982,367 @@ HARD.unref && HARD.unref();
       return loi.length ? loi.join(" · ") : true;
     } finally { V25_BAT = false; globalThis.QLOG = null; DB.students.length = nS; don(); FA.win.eval("bustQueryCache()"); }
   });
+
+  // ============================================================
+  // ĐỀ XUẤT E1 (11/12/2026) — trang thầy: 7 điểm hoãn của nhóm A (kế hoạch 2026-12-11-don-viec-con-lai.md)
+  // ============================================================
+  // Em riêng ở lớp riêng: làm bài `last` ngày trước, ngày rảnh theo kieuNgay(i), các dòng srs cho sẵn.
+  function dungEmE1(id, lop, last, kieuNgay, srs) {
+    const nC = DB.classes.length, nS = DB.students.length;
+    DB.classes.push({ id: lop, name: "Lớp " + lop, sort_order: 60, level: null });
+    DB.students.push({ id, display_name: "Em " + id, username: id, class_id: lop, is_active: true });
+    const don = dungEmF(id, srs.length, null, srs.map((r, i) => ({ word_id: id + "w" + (i + 1), stage: 3, correct_days: 3,
+      lapses: 0, is_retired: false, self_retired: false, last_result_date: dsRV(-9), ...r })));
+    if (last != null) {
+      const luc = new Date(Date.parse(dsRV(-last) + "T05:00:00Z")).toISOString();
+      for (let k = 0; k < 12; k++) DB.question_attempts.push({ id: id + "q" + k, student_id: id, session_id: "x", word_id: "w1",
+        question_id: null, exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: luc });
+    }
+    const dau = dauNgayF(id, 30, kieuNgay || (() => null));
+    return () => { dau(); don(); DB.classes.length = nC; DB.students.length = nS; FA.win.eval("bustQueryCache()"); };
+  }
+  const chuE1 = el => (el?.textContent || "").replace(/\s+/g, " ").trim();
+  await check("ĐỀ XUẤT E1.1: chip lọc nhanh Tiến độ ghi 'im ắng' TRỪ ngày rảnh (imAngCua), không daysSince thô", async () => {
+    // làm bài 8 ngày trước, 6 ngày rảnh sau đó → im ắng 2 ngày; 2 từ quá hạn 9 ngày → có trong chip 'bỏ quên'
+    const W = FA.win, d = W.document;
+    const don = dungEmE1("sE1a", "cE1a", 8, i => i >= 1 && i <= 6 ? "visit" : null,
+      [{ next_review_date: dsRV(-9) }, { next_review_date: dsRV(-9) }]);
+    try {
+      await W.eval("loadProgressData()");
+      W.eval("_quickKey = 'overdue'; renderQuickChips()");
+      const dong = [...d.querySelectorAll("#pg-quick-result .rowlink")].find(b => /sE1a/.test(b.getAttribute("onclick")));
+      const t = chuE1(dong), loi = [];
+      if (!dong) return "em không có trong chip 'Em bỏ quên nhiều từ'";
+      if (/im ắng 8 ngày/.test(t)) loi.push(`còn đếm thô 8 ngày: "${t}"`);
+      if (!/im ắng 2 ngày/.test(t)) loi.push(`thiếu 'im ắng 2 ngày': "${t}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { W.eval("_quickKey = null; renderQuickChips()"); don(); }
+  });
+
+  await check("ĐỀ XUẤT E1.2: 'đến hạn' MỘT nghĩa (denHanRoi: hôm nay hoặc đã trễ, gồm từ chờ duyệt) — Tổng quan = Tiến độ = Lớp & HS", async () => {
+    // 1 từ hạn hôm nay · 1 từ trễ 5 ngày (bỏ quên) · 1 từ chờ duyệt hạn hôm nay → đến hạn 3 ở mọi màn
+    const W = FA.win, d = W.document, id = "sE1b", loi = [];
+    const don = dungEmE1(id, "cE1b", 0, null, [{ next_review_date: dsRV(0) }, { next_review_date: dsRV(-5) },
+      { next_review_date: dsRV(0), self_retired: true, is_retired: true }]);
+    try {
+      await W.eval("_loadOverviewThat()");
+      const tq = W.eval(`ovCache.per["${id}"]?.due`);
+      if (tq !== 3) loi.push(`dựng sai cảnh: Tổng quan đến hạn ${tq} (phải 3)`);
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cE1b')");
+      const han = chuE1(d.querySelector(`#pgc-students .stu-row[onclick*="${id}"] .stu-han`));
+      if (!/\b3 đến hạn/.test(han)) loi.push(`Tiến độ › lớp, dòng em: "${han}" (phải '3 đến hạn')`);
+      await W.eval(`openStudentProgress("${id}")`);
+      const o = [...d.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đến hạn ôn/.test(t.textContent));
+      if (chuE1(o?.querySelector(".t-val")) !== "3") loi.push(`Tiến độ › một em, ô 'Từ đến hạn ôn': "${chuE1(o)}"`);
+      await W.eval("loadClasses()");
+      const dau = chuE1(d.querySelector(`#cls-cards [data-class-wrap="cE1b"] .lop-dau`));
+      if (!/\b3 từ đến hạn\/em/.test(dau)) loi.push(`Lớp & HS, đầu lớp: "${dau.slice(0, 160)}" (phải '3 từ đến hạn/em')`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
+  await check("ĐỀ XUẤT E1.3: 'lâu nhất N ngày' chỉ tính từ bỏ quên thật, không gồm từ chờ tới lượt", async () => {
+    // từ nợ trễ 3 ngày (luôn bỏ quên) + từ thường trễ 8 ngày mà em giữ chuỗi 8 ngày liền (chờ tới lượt) → lâu nhất 3
+    const W = FA.win, d = W.document, id = "sE1c", loi = [];
+    const don = dungEmE1(id, "cE1c", 1, i => i >= 1 && i <= 8 ? "flow" : null, [
+      { stage: 1, correct_days: 0, next_review_date: dsRV(-3), auto_qua_han: true }, { next_review_date: dsRV(-8) }]);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cE1c')");
+      const tip = d.querySelector(`#pgc-students .stu-row[onclick*="${id}"] .stu-han .badge.red`)?.getAttribute("data-tip") || "";
+      if (tip !== "lâu nhất 3 ngày") loi.push(`dòng em: "${tip}" (phải 'lâu nhất 3 ngày')`);
+      await W.eval(`openStudentProgress("${id}")`);
+      const o = chuE1([...d.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đã quá hạn/.test(t.textContent)));
+      if (!/lâu nhất 3 ngày/.test(o)) loi.push(`ô 'Từ đã quá hạn': "${o}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
+  await check("ĐỀ XUẤT E1.4: chuông 'từ quá hạn ôn từ 7 ngày' (longOv) chỉ đếm bỏ quên thật, không kêu từ chờ tới lượt", async () => {
+    // 3 từ trễ 8 ngày; có dấu flow 8 ngày liền tới hôm qua → cả 3 là phần chờ tới lượt → không kêu
+    const W = FA.win, id = "sE1d";
+    const don = dungEmE1(id, "cE1d", 1, null, [1, 2, 3].map(() => ({ next_review_date: dsRV(-8) })));
+    const xem = async () => { W.eval("bustQueryCache()"); await W.eval("loadNotifications()");
+      return W.eval(`_notisAll.some(n => n.key === "longov|${id}")`); };
+    try {
+      const khong = await xem();
+      const dau = dauNgayF(id, 9, i => i >= 1 && i <= 8 ? "flow" : null);
+      let co; try { co = await xem(); } finally { dau(); }
+      const loi = [];
+      if (!khong) loi.push("dựng sai cảnh: không flow mà chuông không kêu");
+      if (co) loi.push("chờ tới lượt mà chuông vẫn kêu 'quá hạn ôn từ 7 ngày'");
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
+  check("ĐỀ XUẤT E1.5: khung 'Em cần nhắc hôm nay' có tiêu đề + khung chờ xám trước khi tải, không rỗng", () => {
+    // HTML tĩnh (chưa chạy script) = đúng cái thầy thấy trong lúc chờ mạng
+    const d = new JSDOM(A.src).window.document, box = d.getElementById("ov-nhac"), loi = [];
+    if (!box) return "không có #ov-nhac";
+    if (!/Em cần nhắc hôm nay/.test(box.textContent)) loi.push("trước khi tải chưa có tiêu đề");
+    if (!box.querySelector(".sk")) loi.push("trước khi tải không có khung chờ xám (.sk)");
+    if (!d.getElementById("ov-nhac-tieu")) loi.push("aria-labelledby trỏ vào phần tử chưa có");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  await check("ĐỀ XUẤT E1.6: em chỉ vắng vào ngày rảnh → 'nghỉ 3 ngày rảnh' một cụm, không 'nghỉ ngày rảnh · trừ 3 ngày rảnh'", async () => {
+    // làm bài 3 ngày trước; 3 ngày từ đó tới nay đều là ngày rảnh → im ắng 0
+    const W = FA.win, d = W.document, id = "sE1f", loi = [];
+    const don = dungEmE1(id, "cE1f", 3, i => i <= 2 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("openClassProgress('cE1f')");
+      const t = chuE1(d.querySelector(`#pgc-students .stu-row[onclick*="${id}"] .stu-last`));
+      if (t !== "nghỉ 3 ngày rảnh") loi.push(`Tiến độ › lớp: "${t}"`);
+      await W.eval("loadClasses()");
+      const l = dongLop(id);
+      if (!/nghỉ 3 ngày rảnh/.test(l) || /trừ \d+ ngày rảnh/.test(l)) loi.push(`Lớp & HS: "${l.slice(0, 200)}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { don(); }
+  });
+
+  await check("ĐỀ XUẤT E1.7: máy chặn clipboard → ô chữ dự phòng của 'Chép danh sách' còn nguyên sau khi bảng tin vẽ lại", async () => {
+    const W = FA.win, d = W.document, cbCu = Object.getOwnPropertyDescriptor(W.navigator, "clipboard"), cu = W.eval("JSON.stringify(ovCache && ovCache.nhac || null)");
+    try {
+      W.eval(`ovCache.nhac = [{ id: "x1", ten: "Em E1g", lop: "L", lyDo: "im ắng 5 ngày" }]; veNhac();`);
+      Object.defineProperty(W.navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("chặn")) } });
+      [...d.querySelectorAll("#ov-nhac button")].find(b => /Chép danh sách/.test(b.textContent)).click();
+      await new Promise(r => setTimeout(r, 10));
+      if (!d.querySelector("#ov-nhac textarea")) return "dựng sai cảnh: clipboard lỗi mà không hiện ô chữ";
+      W.eval("veBangTin()");   // _ac / Tổng quan về sau → vẽ lại
+      const ta = d.querySelector("#ov-nhac textarea");
+      if (!ta) return "vẽ lại bảng tin làm mất ô chữ dự phòng";
+      return /- Em E1g \(L\): im ắng 5 ngày/.test(ta.value) ? true : `ô chữ sai nội dung: ${JSON.stringify(ta.value)}`;
+    } finally {
+      if (cbCu) Object.defineProperty(W.navigator, "clipboard", cbCu); else delete W.navigator.clipboard;
+      W.eval(`ovCache.nhac = ${cu}; document.querySelector("#ov-nhac textarea")?.remove(); veNhac();`);
+    }
+  });
+
+  // ============================================================
+  // ĐỀ XUẤT E2 (11/12/2026) — V2: "từ mới trong tuần" lúc mở trang = lúc đang học (V26)
+  // ============================================================
+  // Cảnh rà soát V2: thầy/cô ➕ Giao thêm từ (dòng bậc 1 có sẵn), em học trong BÀI TẬP. Đang học
+  // recordAttempt đếm 0 (đúng); mở lại trang demTuMoiTuanNay đếm thành từ mới. V26 lưu cờ tu_moi.
+  await check("ĐỀ XUẤT E2 V2: kho V26 — từ giao thêm học trong bài tập không thành từ mới lúc mở trang; tổng khớp lúc đang học", async () => {
+    const sid = "sE2v2", ss = "ssE2v2", cuBat = RPC_BAT, cuVer = RPC_VER, loi = [];
+    const nS = DB.study_sessions.length;
+    const don = () => {
+      DB.srs_states = DB.srs_states.filter(x => x.student_id !== sid);
+      DB.question_attempts = DB.question_attempts.filter(x => x.student_id !== sid);
+      DB.study_sessions.length = nS;
+    };
+    const dung = () => {
+      don();
+      DB.study_sessions.push({ id: ss, student_id: sid, set_id: "set1", kind: "exercise", mode: "meaning_mc",
+        round_no: 1, status: "in_progress", session_date: ngayThu(Date.now()), current_index: 0, state: {},
+        question_order: [{ word_id: "wE2a" }, { word_id: "wE2b" }] });
+      // wE2a: thầy/cô giao thêm (bậc 1, chưa trả lời) · wE2b: chưa có dòng (bậc 0) — từ mới thật
+      DB.srs_states.push({ id: "srsE2a", student_id: sid, word_id: "wE2a", stage: 1, correct_days: 0, lapses: 0,
+        is_retired: false, self_retired: false, auto_qua_han: false, next_review_date: ngayThu(Date.now()), last_result_date: null });
+    };
+    const lam = () => S.win.eval(`(async function(){
+      _coHamGhiKhoi = null; _coHamV15 = null; _coCotTuMoi = null; _choGuiLai = [0,0,0];
+      try {
+        const a = await recordAttempt("${sid}", "${ss}", "wE2a", null, "meaning_mc", "correct", { nextIndex: 1, done: false }, "${ss}:0:wE2a", 0, null);
+        const b = await recordAttempt("${sid}", "${ss}", "wE2b", null, "meaning_mc", "wrong", { nextIndex: 2, done: true }, "${ss}:1:wE2b", 1, null);
+        const dem = await demTuMoiTuanNay("${sid}");
+        return JSON.stringify({ dangHoc: (a.tuMoi ? 1 : 0) + (b.tuMoi ? 1 : 0), dem, coCot: _coCotTuMoi });
+      } finally { _choGuiLai = [400,1200,3000]; }
+    })()`).then(JSON.parse);
+    try {
+      RPC_BAT = true; RPC_VER = 26; dung();
+      const v26 = await lam();
+      const co = w => (DB.question_attempts.find(a => a.student_id === sid && a.word_id === w) || {}).tu_moi;
+      if (co("wE2a") !== false || co("wE2b") !== true) loi.push(`kho V26 không lưu cờ đúng: wE2a=${co("wE2a")} (phải false), wE2b=${co("wE2b")} (phải true)`);
+      if (v26.dangHoc !== 1) loi.push("lúc đang học đếm " + v26.dangHoc + " (phải 1)");
+      if (v26.dem !== v26.dangHoc) loi.push(`kho V26: mở trang đếm ${v26.dem}, lúc đang học ${v26.dangHoc} — vẫn lệch (V2)`);
+      // kho CHƯA chạy V26: web đọc thiếu cột → lùi về đếm cũ, KHÔNG lỗi (cảnh V2 cũ: 2)
+      RPC_VER = 25; dung();
+      const v25 = await lam();
+      if (v25.coCot !== false) loi.push("kho V25 mà không nhận ra thiếu cột tu_moi");
+      if (v25.dem !== 2) loi.push("kho V25 đếm " + v25.dem + " — phải giữ nguyên luật cũ (2)");
+      return loi.length ? loi.join(" · ") : true;
+    } catch (e) { return "nổ lỗi: " + (e?.message || e); }
+    finally { RPC_BAT = cuBat; RPC_VER = cuVer; don(); S.win.eval("_coCotTuMoi = null; _coHamGhiKhoi = null; _coHamV15 = null"); }
+  });
+  await check("ĐỀ XUẤT E2 V2: cờ tu_moi cùng một biểu thức với tuMoi trả về, chỉ gửi trong p_srs của hàm V15", () => {
+    const t = S.src.replace(/^\s*\/\/.*$/gm, "");
+    if (!/ghiLuotNguyenKhoi\(row, srsMoi, tienDoPhien, idem, oCau, senseId,\s*laTraLoiThat && chuaVaoBac1 && \(upd\.stage \|\| 0\) >= 1\)/.test(t))
+      return "recordAttempt không gửi cờ từ mới (cùng luật chuaVaoBac1) xuống hàm ghi";
+    if (!/p_srs: srsMoi && \{ \.\.\.srsMoi, tu_moi: !!tuMoi \}/.test(t)) return "cờ không đi trong p_srs của goi15";
+    // đường ghi lui upsert thẳng srs_states: nhét tu_moi vào đó là kho từ chối cả lệnh (PGRST204)
+    const d = t.match(/function dungSrsMoi\([\s\S]*?\n\}/);
+    return d && /tu_moi/.test(d[0]) ? "dungSrsMoi có tu_moi — đường ghi lui sẽ hỏng" : true;
+  });
+
+  // ============================================================
+  // ĐỀ XUẤT E2 (11/12/2026) — MẤT MẠNG GIỮA LÚC ĐANG LÀM BÀI
+  // ============================================================
+  // Câu đã làm không mất · câu lỗi tiếng Việt qua loiDeHieu · có Thử lại · mạng về làm tiếp ĐÚNG câu.
+  {
+    const rotMang = { message: "Failed to fetch" };
+    const BANG = ["question_attempts", "srs_states", "study_sessions", "flashcard_marks"];
+    const tatMang = () => { const cu = {}; BANG.forEach(t => { cu["d" + t] = LOI_DOC[t]; cu["g" + t] = LOI_GHI[t];
+      LOI_DOC[t] = rotMang; LOI_GHI[t] = rotMang; }); return () => BANG.forEach(t => { LOI_DOC[t] = cu["d" + t]; LOI_GHI[t] = cu["g" + t]; }); };
+    const cho = ms => new Promise(r => setTimeout(r, ms));
+    const CAU_MANG = await S.win.eval(`loiDeHieu({ message: "Failed to fetch" })`);
+    const dungPhien = (id, kind, go) => S.win.eval(`(function(){
+      switchView("session");
+      const mk = (id, term, def) => ({ id, term, phonetic:"/" + term + "/", word_senses:[
+        { id:"s"+id, part_of_speech:"n", definition:def, word_synonyms:[] }] });
+      const T = [["mm1","habitat","môi trường sống"],["mm2","drought","hạn hán"],["mm3","emission","khí thải"],["mm4","pollution","sự ô nhiễm"]];
+      curBundle = { all: T.map(t => mk(...t)) };
+      const cau = T.slice(0, 3).map(([w, term], i) => ${go}
+        ? { kind:"cloze_type", word_id:w, term, question_id:"q"+w, prompt:"Câu ______ số " + i, answer:term, hint:term.length, first:term[0] }
+        : { kind:"meaning_mc", word_id:w, term, question_id:"q"+w, prompt:term + " (n.)",
+            options:T.map(t => t[2]), correct:i });
+      curSession = { id:${JSON.stringify(id)}, question_order:cau, current_index:0,
+                     mode:${go} ? "cloze_type" : "meaning_mc", kind:${JSON.stringify(kind)}, round_no:1 };
+      _choGuiLai = [0,0,0];
+      renderQuestion();
+    })()`);
+    const traLoiCau = go => S.win.eval(go
+      ? `answerTyped(curSession.question_order[curSession.current_index], curSession.question_order[curSession.current_index].answer)`
+      : `answer(curSession.question_order[curSession.current_index], curSession.question_order[curSession.current_index].correct)`);
+    for (const [ten, kind, go] of [["trắc nghiệm · bài tập", "exercise", false], ["trắc nghiệm · ôn tập", "daily_review", false],
+                                    ["gõ / nghe-viết", "exercise", true]]) {
+      await check(`ĐỀ XUẤT E2 mất mạng (${ten}): câu trước còn, báo tiếng Việt + Thử lại, mạng về làm tiếp đúng câu`, async () => {
+        const sid = "sess-mm-" + kind + (go ? "-go" : ""), truoc = DB.question_attempts.length, loi = [];
+        const dem = () => DB.question_attempts.slice(truoc).filter(a => a.session_id === sid);
+        let batMang = null;
+        try {
+          await dungPhien(sid, kind, go);
+          await traLoiCau(go); await cho(480);                       // câu 1 lưu khi còn mạng
+          batMang = tatMang();
+          await traLoiCau(go);                                       // câu 2: mất mạng
+          const d = S.win.document, nut = d.getElementById("btn-luu-lai"), vs = d.getElementById("view-session").textContent;
+          if (dem().length !== 1) loi.push(`mất mạng ở câu 2 thì kho còn ${dem().length} dòng (phải 1 — câu 1)`);
+          if (!nut) loi.push("không có nút Thử lại");
+          else if (!/Thử lại/.test(nut.textContent)) loi.push("nút lưu hụt ghi «" + nut.textContent.trim() + "», không phải Thử lại");
+          if (!vs.includes(CAU_MANG)) loi.push("không báo câu loiDeHieu «" + CAU_MANG + "»");
+          if (/Failed to fetch|TypeError|network/i.test(vs)) loi.push("lộ chữ kỹ thuật tiếng Anh");
+          if (S.win.eval("curSession.current_index") !== 1) loi.push("mất mạng mà vị trí đã nhảy sang " + S.win.eval("curSession.current_index"));
+          batMang(); batMang = null;                                 // mạng về
+          if (nut) { nut.click(); await cho(520); }
+          const r = dem().map(a => a.word_id).join();
+          if (r !== "mm1,mm2") loi.push("sau Thử lại kho có " + (r || "(trống)") + " — phải mm1,mm2, mỗi câu một dòng");
+          if (S.win.eval("curSession.current_index") !== 2) loi.push("mạng về mà không sang câu 3 (vị trí " + S.win.eval("curSession.current_index") + ")");
+          const so = d.getElementById("bai-dem");
+          if (!so || so.textContent.trim() !== "3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
+        } finally {
+          if (batMang) batMang();
+          S.win.eval(`if (window._reviewProceed) window._reviewProceed(); answering = false; _choGuiLai = [400,1200,3000]; switchView("home")`);
+          DB.question_attempts.splice(truoc);
+        }
+        return loi.length ? loi.join(" · ") : true;
+      });
+    }
+    await check("ĐỀ XUẤT E2 mất mạng (flashcard): lật / kết thúc lượt lưu hụt → báo tiếng Việt + Thử lại, mạng về lưu đủ rồi mới đi", async () => {
+      const loi = [], gocM = DB.flashcard_marks.slice();
+      let batMang = null;
+      try {
+        await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+        await wait(200);
+        // lượt thẻ có thể là lượt dở của phép thử trước: thẻ đang xem phải CHƯA có dấu đã xem
+        const tu = S.win.eval("fc.flipped = false; delete fc.marks[fc.order[fc.index]]; String(fc.order[fc.index])");
+        DB.flashcard_marks = DB.flashcard_marks.filter(m => !(m.student_id === "s1" && String(m.word_id) === tu));
+        batMang = tatMang();
+        await S.win.eval(`(async () => { fcFlip(); await _hangGhiThe; await new Promise(r => setTimeout(r, 30)); await fcFinish(); })()`);
+        const d = S.win.document, o = id => d.querySelector(`#bang-canh-bao [data-cb="${id}"]`);
+        if (!o("fc-daxem")?.querySelector(".cb-btn")) loi.push("lật thẻ lưu hụt mà không có băng + Thử lại");
+        const xong = o("fc-xong");
+        if (!xong || !xong.querySelector(".cb-btn")) loi.push("kết thúc lượt lưu hụt mà không có băng + Thử lại");
+        else if (!xong.textContent.includes(CAU_MANG)) loi.push("băng kết thúc không dùng câu loiDeHieu: " + xong.textContent.trim());
+        if (S.win.eval("curView") !== "flashcard") loi.push("lưu hụt mà vẫn rời màn thẻ");
+        batMang(); batMang = null;
+        o("fc-daxem")?.querySelector(".cb-btn").click(); await cho(80);
+        if (!DB.flashcard_marks.some(m => String(m.word_id) === tu)) loi.push("mạng về bấm Thử lại mà dấu đã xem không được lưu");
+        o("fc-xong")?.querySelector(".cb-btn").click(); await cho(120);
+        if (S.win.eval("curView") === "flashcard") loi.push("mạng về bấm Thử lại mà lượt thẻ không kết thúc");
+        if (o("fc-xong")) loi.push("băng lỗi kết thúc không tự tắt khi đã lưu được");
+      } finally {
+        if (batMang) batMang();
+        DB.flashcard_marks = gocM;
+        S.win.eval(`["fc-daxem","fc-xong","fc-vitri"].forEach(xoaCanhBao); switchView("home")`);
+      }
+      return loi.length ? loi.join(" · ") : true;
+    });
+  }
+
+  // ============================================================
+  // ĐỀ XUẤT E3 (11/12/2026) — trần CHUNG 80 từ/ngày cho cả ba mục (PG: "oke tăng giới hạn chung lên")
+  // ============================================================
+  // Em nợ 50 + 50 + 50: hôm nay đúng 80 từ — od2 đủ 50 trước, od1 30, today 0 (vào hàng chờ, không mất).
+  // Xong 80 từ đó là giữ chuỗi. Trang thầy (chiaTuTheoTran) đếm cùng hàng chờ 70.
+  {
+    const id = "eE3", ng = n => ngayThu(Date.now() + n * 864e5);
+    const moc = { s: DB.students.length, w: DB.vocab_words.length, d: DB.word_senses.length,
+                  r: DB.srs_states.length, set: DB.vocab_sets.length, asg: DB.vocab_set_assignments.length };
+    const dung = () => {
+      DB.students.push({ id, display_name: "Em E3", username: id, class_id: null, is_active: true, sort_order: 90, level: "5.5" });
+      DB.vocab_sets.push({ id: "set" + id, title: "Bộ E3", group_id: "g1", is_published: false, sort_order: 90, description: "" });
+      DB.vocab_set_assignments.push({ id: "asg" + id, set_id: "set" + id, class_id: null, student_id: id, deadline: null, deadline_done: false });
+      for (let i = 0; i < 150; i++) {
+        const wid = id + "w" + i;
+        DB.vocab_words.push({ id: wid, term: id + "t" + i, set_id: "set" + id, created_at: ng(-40) });
+        DB.word_senses.push({ id: id + "d" + i, word_id: wid, part_of_speech: "noun", definition: "nghia " + i, sort_order: 0 });
+        DB.srs_states.push({ id: id + "r" + i, student_id: id, word_id: wid, stage: 2, correct_days: 1, lapses: 0,
+          is_retired: false, self_retired: false, auto_qua_han: false, last_result_date: ng(-5),
+          next_review_date: ng(i < 50 ? -2 : i < 100 ? -1 : 0) });
+      }
+    };
+    const don = () => {
+      DB.students.length = moc.s; DB.vocab_words.length = moc.w; DB.word_senses.length = moc.d;
+      DB.srs_states.length = moc.r; DB.vocab_sets.length = moc.set; DB.vocab_set_assignments.length = moc.asg;
+    };
+    await check("ĐỀ XUẤT E3: nợ 50+50+50 → hôm nay đúng 80 từ (od2 50 · od1 30 · today 0), 70 chờ, xong 80 là giữ chuỗi", async () => {
+      dung();
+      // Trang riêng: S đã bị phép thử cũ thay loadDueBuckets bằng hàm giả.
+      const E = loadPage("hoc-sinh.html", { id, display_name: "Em E3", class_id: null });
+      try {
+        await wait(400);
+        const r = JSON.parse(await E.win.eval(`(async function(){ bustQueryCache(); xoaCacheBoThay();
+          const b = await loadDueBuckets({ id: "${id}", class_id: null });
+          const xong = {}; ["od2", "od1", "today"].forEach(k => xong[k] = 1);
+          const st = { done: xong, inProg: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
+          ["od2", "od1", "today"].forEach(k => st.daTraLoi[k] = new Set((b[k] || []).map(w => w.id)));
+          return JSON.stringify({ od2: b.od2.length, od1: b.od1.length, today: b.today.length,
+            cho: (b.hoanLai || []).length, lam: b.coTheLam, tran: b.tranChung,
+            od2Dung: b.od2.every(w => +w.id.slice(4) < 50), od1Dung: b.od1.every(w => +w.id.slice(4) >= 50 && +w.id.slice(4) < 100),
+            chuoi: xongFlowBatBuoc(b, st),
+            xong: ["od2", "od1", "today"].every(k => xongBatBuoc(k, b, st)) }); })()`));
+        const loi = [];
+        if (r.od2 !== 50 || r.od1 !== 30 || r.today !== 0) loi.push(`chia od2 ${r.od2} · od1 ${r.od1} · today ${r.today} (phải 50 · 30 · 0)`);
+        if (!r.od2Dung || !r.od1Dung) loi.push("từ lọt sai mục");
+        if (r.cho !== 70) loi.push(`hàng chờ ${r.cho} (phải 70)`);
+        if (r.lam !== 80) loi.push(`coTheLam ${r.lam} (phải 80)`);
+        if (r.tran !== 80) loi.push(`gói không mang tranChung (${r.tran})`);
+        if (r.chuoi !== true) loi.push("xong 80 từ mà không giữ chuỗi");
+        if (!r.xong) loi.push("xong 80 từ mà xongBatBuoc chưa nhận");
+        return loi.length ? loi.join(" · ") : true;
+      } finally { E.win.close(); don(); }
+    });
+    check("ĐỀ XUẤT E3: trang thầy (chiaTuTheoTran) cùng trần chung — 50+50+50 → 70 chờ", () => {
+      const today = S.win.eval("todayStr()");
+      const rows = [];
+      for (let i = 0; i < 150; i++) rows.push({ id: "r" + i, word_id: "w" + i, stage: 2, lapses: 0, is_retired: false,
+        next_review_date: ng(i < 50 ? -2 : i < 100 ? -1 : 0) });
+      const k = S.win.chiaTuTheoTran(rows, today);
+      return k.hoanLai.length === 70 && k.vao.length === 0 ? true : `mục hôm nay ${k.vao.length} · chờ ${k.hoanLai.length} (phải 0 · 70)`;
+    });
+    check("ĐỀ XUẤT E3: tải lại trang qua đêm — mục bị trần chung làm rỗng hôm qua KHÔNG chặn dấu chuỗi", () => {
+      // Hôm qua: od2 50 + od1 30 đã làm (phiên), today 50 vào hàng chờ. 0h tải lại → today hôm qua thành od1.
+      const r = S.win.eval(`(function(){
+        const w = i => ({ id: "q" + i, _raw: 1, _fixed: false, _srs: {} });
+        const bk = { od2: [], od1: Array.from({ length: 50 }, (_, i) => w(i)), today: [], hoanLai: [] };
+        const st = { done: { od2: 1, od1: 1 }, inProg: {}, daTraLoi: {
+          od2: new Set(Array.from({ length: 50 }, (_, i) => "a" + i)), od1: new Set(Array.from({ length: 30 }, (_, i) => "b" + i)) } };
+        return mucCuaNgayCu(bk, 1, st).today.length; })()`);
+      return r === 0 ? true : `mục hôm nay của ngày cũ dựng lại ${r} từ — chặn dấu dù em đã làm đủ 80`;
+    });
+  }
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

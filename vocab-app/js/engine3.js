@@ -2390,7 +2390,10 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
   // ============================================================
-  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId);
+  // V2: cờ "từ mới" đi kèm lượt ghi (V26 lưu vào question_attempts.tu_moi) để lúc mở trang
+  // demTuMoiTuanNay đếm ĐÚNG con số này, khỏi đoán lại từ lịch sử.
+  const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId,
+                                     laTraLoiThat && chuaVaoBac1 && (upd.stage || 0) >= 1);
   if (kq) {
     // ⚠️ TRẢ LẠI SỰ THẬT DƯỚI KHO, KHÔNG TRẢ LẠI Ý ĐỊNH CỦA MÁY EM.
     // Bản cũ trả `phienDaTien: !!tienDoPhien` — nghĩa là "có gửi kèm tiến độ
@@ -2999,7 +3002,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 25;
+const KHO_CAN_BAN = 26;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -3014,6 +3017,7 @@ const KHO_FILE_BAN = {
   23: "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql",
   24: "V24-MIGRATION-HAY-QUEN-30-NGAY.sql",
   25: "V25-MIGRATION-TONG-QUAN.sql",
+  26: "V26-MIGRATION-TU-MOI-TRONG-TUAN.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
@@ -3026,8 +3030,9 @@ const KHO_FILE_BAN = {
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
 const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25]);
-// Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn).
-const KHO_BAN_DOI_LUAT = new Set([24]);
+// Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn ·
+// V26: "từ mới trong tuần" lúc mở trang đếm như cũ, lệch với lúc đang học — rà soát V2).
+const KHO_BAN_DOI_LUAT = new Set([24, 26]);
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -3131,7 +3136,7 @@ async function ghiTienDoPhien(sessionId, { index = null, status = null, state = 
   }
   throw new Error("Không lưu được tiến độ bài làm: " + r.error.message);
 }
-async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) {
+async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId, tuMoi = false) {
   if (_coHamGhiKhoi === false) return null;
   const goi = {
     p_student: row.student_id, p_session: row.session_id, p_word: row.word_id,
@@ -3150,7 +3155,10 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId) 
   //
   // Chưa chạy V15 thì lùi về hàm V14 đúng MỘT LẦN rồi nhớ luôn, khỏi thử lại mỗi lượt.
   if (_coHamV15 !== false && row.session_id != null && oCau != null) {
-    const goi15 = { ...goi, p_item_index: oCau, p_sense_id: senseId || null };
+    // Khoá tu_moi nằm TRONG p_srs (không thêm tham số): hàm ≤ V25 chỉ đọc khoá nó biết nên
+    // bỏ qua khoá này — web mới vẫn ghi được trên kho chưa chạy V26. Hàm lấy cờ AND lượt đầu ngày.
+    const goi15 = { ...goi, p_srs: srsMoi && { ...srsMoi, tu_moi: !!tuMoi },
+                    p_item_index: oCau, p_sense_id: senseId || null };
     if (idem && _coCotMaLuot !== false) goi15.p_idem = idem;
     // Có biên nhận (p_idem) thì rớt sóng giữa chừng gửi lại được — hàm V15 nhận ra
     // biên nhận trùng và trả về kết quả cũ chứ không ghi thêm dòng nào.
@@ -4379,10 +4387,9 @@ async function loadDueBuckets(student) {
   // chiếm chỗ. Trang quản trị sẽ cho nghỉ hẳn (is_retired) và báo cho PG.
   const quaCu = withOv.filter(daQuaCu);
   const conLai = withOv.filter(w => !daQuaCu(w));
-  const cat = ds => ({ vao: ds.slice(0, CAP_ON_TAP), thua: ds.slice(CAP_ON_TAP) });
-  const c2 = cat(conLai.filter(w => bucketOf(w) === "od2").sort(xepHangOnTap));
-  const c1 = cat(conLai.filter(w => bucketOf(w) === "od1").sort(xepHangOnTap));
-  const c0 = catHaiNhom(conLai.filter(w => bucketOf(w) === "today").sort(xepHangOnTap));
+  // Trần CHUNG 80 từ/ngày cho cả ba mục (E3) — catBaMuc, cùng hàm với chiaTuTheoTran.
+  const theoMuc = k => conLai.filter(w => bucketOf(w) === k).sort(xepHangOnTap);
+  const { c2, c1, c0 } = catBaMuc(theoMuc("od2"), theoMuc("od1"), theoMuc("today"));
   const hasMerged = c0.vao.some(w => w._ov >= 3) || c0.thua.some(w => w._ov >= 3);
   // hoanLai = phần vượt trần của CẢ BA mục — đây là danh sách báo cho thầy/cô.
   const hoanLai = [...c2.thua, ...c1.thua, ...c0.thua];
@@ -4460,7 +4467,7 @@ async function loadDueBuckets(student) {
            od1: c1.vao, od2: c2.vao, today: c0.vao,
            coTheLam, taiDayDu: true,
            deferred: hoanLai.length, hoanLai, quaCu,
-           cap: CAP_ON_TAP, hasMerged,
+           cap: CAP_ON_TAP, tranChung: TRAN_CHUNG_NGAY, hasMerged,
            phienHomQua,   // buổi ôn hôm qua còn dở (chỉ 0h–3h) — mucBatBuocTiepTheo trỏ vào nó, trang chủ nhắc
            giayMoiCau: ls.giayMoiCau,         // để trang chủ nói "≈ N phút"
            totalDue: withOv.length };
@@ -4553,6 +4560,20 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
 // không làm nổi, và nhìn thấy con số đó là bỏ luôn chứ không làm cái nào. Thà
 // 50 từ làm xong hôm nay, phần còn lại sang mai (vẫn còn nguyên, không mất đi).
 const CAP_ON_TAP = 50;
+// TRẦN CHUNG cho CẢ BA mục một ngày (E3, PG 11/12/2026: "oke tăng giới hạn chung lên").
+// Lấy theo thứ tự quá hạn lâu nhất trước: od2 → od1 → today; phần vượt vào hàng chờ (hoanLai).
+// Mọi con số (xong bắt buộc, chuỗi, nút chính, "≈ N phút", tab Ôn tập, trang thầy) đọc ba mục
+// đã cắt bởi catBaMuc — không nơi nào tự cắt lại. Đổi số ở ĐÂY là đủ.
+const TRAN_CHUNG_NGAY = 80;
+// Cắt ba danh sách ĐÃ XẾP theo trần mỗi mục (CAP_ON_TAP) và trần chung (TRAN_CHUNG_NGAY).
+function catBaMuc(od2, od1, today) {
+  let con = TRAN_CHUNG_NGAY;
+  const cat = ds => { const n = Math.max(0, Math.min(CAP_ON_TAP, con)); con -= Math.min(n, ds.length);
+                      return { vao: ds.slice(0, n), thua: ds.slice(n) }; };
+  const c2 = cat(od2), c1 = cat(od1);
+  const c0 = catHaiNhom(today, Math.max(0, Math.min(CAP_ON_TAP, con)));
+  return { c2, c1, c0 };
+}
 
 // ============================================================
 // NHÚM TỪ TỐI THIỂU PHẢI CÓ NỘI DUNG — ĐỂ CÒN DỰNG NỔI 4 PHƯƠNG ÁN
@@ -4685,8 +4706,16 @@ function chiaTuTheoTran(srsRows, today, hanBoTheoTu = {}, cap = CAP_ON_TAP) {
   // `_quaHanBoGiao` trong bucketOf (rà soát 25/11, V10: trước đây bỏ sót từ máy đẩy 1-2 ngày trước).
   const noBo = w => (w._srs._ngayQuaHanBo != null && !isWordDoneForDeadline(w._srs)) || laTuNoHomNay(w);
   const homNay = conLai.filter(w => noBo(w) || (w._raw >= 0 && (w._ov === 0 || w._ov >= 3))).sort(xepHangOnTap);
-  const kq = catHaiNhom(homNay, cap);
-  return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };
+  // od2/od1 đi trước, ăn vào trần chung (E3) — đúng thứ tự loadDueBuckets.
+  const quaHan = n => conLai.filter(w => !noBo(w) && w._raw >= 0 && w._ov === n).sort(xepHangOnTap);
+  if (cap !== CAP_ON_TAP) {   // trần riêng (phép thử): luật cũ, chỉ mục hôm nay
+    const kq = catHaiNhom(homNay, cap);
+    return { vao: kq.vao, hoanLai: kq.thua, tong: homNay.length, cap };
+  }
+  const { c2, c1, c0 } = catBaMuc(quaHan(2), quaHan(1), homNay);
+  // `vao` vẫn là mục HÔM NAY (nghĩa cũ); hoanLai = phần vượt của CẢ BA mục, như loadDueBuckets.
+  return { vao: c0.vao, hoanLai: [...c2.thua, ...c1.thua, ...c0.thua],
+           tong: homNay.length, cap };
 }
 // `ngay` mặc định hôm nay. Truyền ngày khác chỉ để ghi dấu cho buổi ôn VẮT QUA NỬA ĐÊM
 // (rà soát 25/11, V8) — xem _renderReviewDoneThat bên trang em.
@@ -5132,13 +5161,32 @@ function ngayThuHaiTuanNay(d = new Date()) {
 //
 // ⚠️ KHÔNG lọc `result = correct` nữa. Trả lời sai lần đầu cũng đưa từ vào bậc 1
 // và làm dày phần ôn tập y như trả lời đúng, nên nó vẫn là một từ mới.
+//
+// ⚠️ V26 (rà soát V2): ba điều kiện trên vẫn ĐOÁN SAI với từ thầy/cô "➕ Giao thêm từ"
+// (dòng bậc 1 có sẵn) mà em học trong BÀI TẬP: lúc học đếm 0, mở lại trang đếm thành
+// từ mới. Kho không lưu "bậc trước khi trả lời" nên lúc mở trang không suy lại được.
+// Nay recordAttempt gửi kèm cờ tu_moi, V26 lưu vào question_attempts.tu_moi:
+//   • lượt đầu tiên trong tuần CÓ cờ (true/false) → theo cờ, đúng con số lúc đang học;
+//   • cờ null (dòng trước V26, máy em còn bản web cũ, đường ghi lui) → ba điều kiện cũ.
+// Kho chưa chạy V26 (thiếu cột → 42703) thì nhớ lại và đọc như cũ, không lỗi.
+let _coCotTuMoi = null;      // null = chưa biết · true = có cột (V26) · false = chưa có
 async function demTuMoiTuanNay(studentId) {
   const thuHai = ngayThuHaiTuanNay();
   const moc = dauNgayVN(thuHai);
-  const trongTuan = await fetchAllStrict(() => sb.from("question_attempts")
-    .select("word_id,session_id,answered_at")
+  const doc = cot => fetchAllStrict(() => sb.from("question_attempts")
+    .select(cot)
     .eq("student_id", studentId).eq("is_first_of_day", true)
     .gte("answered_at", moc).order("id"));
+  let trongTuan = null;
+  if (_coCotTuMoi !== false) {
+    try { trongTuan = await doc("word_id,session_id,answered_at,tu_moi"); _coCotTuMoi = true; }
+    catch (e) {
+      if (!/tu_moi/.test(String(e?.message || e)) || !/42703|does not exist|PGRST204/i.test(String(e?.message || e)))
+        throw e;
+      _coCotTuMoi = false;
+    }
+  }
+  if (!trongTuan) trongTuan = await doc("word_id,session_id,answered_at");
   // Lượt đầu ngày SỚM NHẤT của mỗi từ trong tuần này — đó là lượt đã đưa từ vào bậc 1.
   const dauTien = new Map();
   (trongTuan || []).forEach(a => {
@@ -5146,8 +5194,13 @@ async function demTuMoiTuanNay(studentId) {
     const cu = dauTien.get(a.word_id);
     if (!cu || String(a.answered_at) < String(cu.answered_at)) dauTien.set(a.word_id, a);
   });
-  const ids = [...dauTien.keys()];
-  if (!ids.length) return 0;
+  let theoCo = 0;
+  const ids = [];
+  dauTien.forEach((a, id) => {
+    if (a.tu_moi === true) theoCo++;
+    else if (a.tu_moi == null) ids.push(id);         // false = đã biết chắc: không phải từ mới
+  });
+  if (!ids.length) return theoCo;
   // ⚠️ CẮT LÔ. PostgREST nhét cả danh sách mã vào URL; một em chăm có thể chạm
   // vài trăm từ một tuần, quá dài là máy chủ từ chối và fetchAll trả MẢNG RỖNG —
   // lúc đó mọi từ đều bị coi là mới và em bị nhắc oan. Đã gặp đúng lỗi này ở
@@ -5160,7 +5213,7 @@ async function demTuMoiTuanNay(studentId) {
     .in("word_id", lo).order("id"),
     "Không đếm được số từ mới trong tuần")).forEach(a => cu.add(a.word_id));
   const moiTinh = ids.filter(id => !cu.has(id));
-  if (!moiTinh.length) return 0;
+  if (!moiTinh.length) return theoCo;
 
   // Buổi nào trong số các buổi chứa lượt đầu tiên ấy là buổi ÔN TẬP?
   // Hỏi thẳng theo đúng danh sách mã buổi cần biết — nhỏ và chính xác hơn là quét
@@ -5172,7 +5225,7 @@ async function demTuMoiTuanNay(studentId) {
       .eq("kind", "daily_review").in("id", lo).order("id"),
       "Không đọc được danh sách buổi ôn")).forEach(x => phienOn.add(String(x.id)));
 
-  return moiTinh.filter(id => !phienOn.has(String(dauTien.get(id).session_id))).length;
+  return theoCo + moiTinh.filter(id => !phienOn.has(String(dauTien.get(id).session_id))).length;
 }
 
 // ============================================================
@@ -5550,14 +5603,25 @@ function xongFlowBatBuoc(bk, status) {
 // "có việc" của ngày buổi bằng cách lùi _raw đi `lui` ngày. Từ đã ghim vào buổi (_fixed) và mục đã có
 // phiên ngày đó thì bỏ: trạng thái của ngày đó tự lo (ghiDauXongFlow). Phần vượt trần 50 của ngày buổi
 // rơi vào mục đã có phiên nên không chặn dấu — y như khi em không tải lại trang.
+// Trần chung (E3): mục đã có phiên chiếm chỗ bằng số từ đã hỏi + số từ còn đến hạn của nó (tối đa
+// CAP_ON_TAP); mục chưa có phiên chỉ "có việc" nếu trần chung hôm đó còn chỗ, theo thứ tự od2 → od1 → today.
+// shortcut: ước lượng chỗ đã chiếm từ daTraLoi, lệch được vài từ khi phiên còn dở — chỉ dùng cho dấu chuỗi.
 function mucCuaNgayCu(bk, lui, status) {
   const ra = { ...bk, od2: [], od1: [], today: [] };
+  const du = { od2: [], od1: [], today: [] };
   [...(bk.od2 || []), ...(bk.od1 || []), ...(bk.today || []), ...(bk.hoanLai || [])].forEach(w => {
     const r = (w._raw ?? -1) - lui;
     if (w._fixed || r < 0) return;
-    const k = r === 2 ? "od2" : r === 1 ? "od1" : "today";
-    if ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k]) return;
-    ra[k].push(w);
+    du[r === 2 ? "od2" : r === 1 ? "od1" : "today"].push(w);
+  });
+  let con = TRAN_CHUNG_NGAY;
+  ["od2", "od1", "today"].forEach(k => {
+    if ((status?.done?.[k] || 0) > 0 || status?.inProg?.[k]) {
+      con -= Math.min(CAP_ON_TAP, (status?.daTraLoi?.[k]?.size || 0) + du[k].length);
+      return;
+    }
+    ra[k] = du[k].slice(0, Math.max(0, Math.min(CAP_ON_TAP, con)));
+    con -= ra[k].length;
   });
   return ra;
 }

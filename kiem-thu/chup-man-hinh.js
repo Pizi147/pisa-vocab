@@ -35,6 +35,9 @@ const MAN = [
   ["mang-loi-trang-chu", "hoc-sinh.html", "LOI_MANG(); showHome()"],
   ["mang-loi-tien-do", "hoc-sinh.html", "LOI_MANG(); showMyProgress()"],
   ["mang-loi-bo", "hoc-sinh.html", "LOI_MANG(); openSet('set2')"],
+  // E2 11/12: mất mạng GIỮA bài (lưu hụt câu đang làm) và lúc kết thúc lượt thẻ
+  ["mang-loi-lam-bai", "hoc-sinh.html", "phienGia('chon').then(it => { LOI_MANG(); _choGuiLai = [0,0,0]; return answer(it, 0); })"],
+  ["mang-loi-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => { LOI_MANG(); return fcFinish(); })"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
