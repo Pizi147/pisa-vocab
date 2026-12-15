@@ -4993,7 +4993,7 @@ async function sessionWrongWords(studentId, sessionId) {
   (atts || []).forEach(a => last[a.word_id] = a.result);
   const ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
   if (!ids.length) return [];
-  // ⚠️ CHIA LÔ. Mục quá hạn dồn cho tới 100 từ, sai gần hết là gần 100 mã trong
+  // ⚠️ CHIA LÔ. Buổi ôn dồn tới 80 từ (TRAN_CHUNG_NGAY), sai gần hết là gần 80 mã trong
   // một URL — chạm trần độ dài. Lúc đó màn "xem lại từ sai" trắng trơn đúng lúc em
   // cần nó nhất.
   const words = await docTheoLo(ids, lo => sb.from("vocab_words")
