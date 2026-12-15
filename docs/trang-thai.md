@@ -34,7 +34,11 @@ Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
+## Đợt L7+L8 15/12 — lời PG: "Làm 2 việc nhỏ" (L7 cảnh báo cạnh nút Lưu Cài đặt · L8 tài liệu tự mâu thuẫn)
+- Giao 1 session con (xem dòng Session).
+
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
+- (L7, L8 đang làm)
 - L7 (cảnh báo cạnh nút Lưu khi đổi Cài đặt) · L8 (tài liệu tự mâu thuẫn) — docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md.
 - Chưa kiểm điện thoại thật (cần PG).
 
