@@ -1,12 +1,12 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#113. Cache v190.
 - Session con đang mở: KHÔNG có (E1–E3 đã archive 12–13/12).
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Hàng chạy kiểm
-- (trống) · Sau PR #112: `npm test` 1048 · 168 · 271 · 8 — 0 lỗi.
+- (trống) · Sau PR #113: `npm test` 1064 · 173 · 271 · 8 — 0 lỗi.
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
 - HS kêu: PR #105–#107. Rà soát luật 09/12: PR #108. Nâng cấp 10/12 (G1+G2, V24): PR #109.
@@ -20,13 +20,8 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   Lưu ý cho PG: đóng băng áp cả quá khứ → chuỗi dài nhất / XP game có thể TĂNG.
   Khi B sửa style.css về sau: chạy `node kiem-thu/tach-css-dang-nhap.js`.
 
-## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi"
-- Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md. E1 trang thầy 7 điểm hoãn · E2 V2 (SQL V26) + mất mạng giữa bài. L6 hỏi PG.
-
-## Hoãn nhỏ (từ A, ghi ở ban-giao-de-xuat-a.md) — làm ở đợt sau nếu PG muốn
-- Chip lọc nhanh Tiến độ còn đếm im ắng thô · "Lâu nhất N ngày" tính cả từ chờ tới lượt
-- Chuông "bỏ quên ≥7 ngày" còn đếm cả chờ tới lượt · "Đến hạn" mỗi màn hiểu một kiểu.
-- B chưa kiểm: điện thoại thật; mất mạng giữa lúc đang làm bài.
+## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi" · L6 PG: "oke tăng giới hạn chung lên"
+- Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 
 ## Lịch đã hẹn
 - trig_01KkPLntaPcnodjKhF9ioHTT: 09:00 giờ VN 17/12 nhắc PG chạy lại SOI-TRUY-VAN-CHAM.sql.
@@ -40,8 +35,8 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- 4 lỗi hoãn của A (trên) · Luật V2 (đếm từ mới khi "Giao thêm từ") · L6 (trần tổng/ngày).
-  Nguồn: docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md
+- L7 (cảnh báo cạnh nút Lưu khi đổi Cài đặt) · L8 (tài liệu tự mâu thuẫn) — docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md.
+- Chưa kiểm điện thoại thật (cần PG).
 
 ## Không làm / gác lại (đừng nhắc)
 Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
