@@ -83,6 +83,8 @@ const MAN = [
   ["quan-tri-tien-do", "admin.html", "showTab('progress')"],
   ["quan-tri-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
   ["quan-tri-cai-dat", "admin.html", "showTab('settings')"],
+  // L7: đã đổi khoảng ôn + trọng số mà chưa lưu → dòng nhắc dịu cạnh nút Lưu
+  ["quan-tri-cai-dat-canh-bao", "admin.html", "showTab('settings'); loadSrsConfig().then(() => { for (const [id, v] of [['cfg-intervals','2,4,8,16,32'],['cfg-stagew','50'],['cfg-accw','50']]) { const o = document.getElementById(id); o.value = v; o.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('cfg-canh-bao').scrollIntoView({ block: 'center' }); })"],
   // GIAO DIỆN U2 (10/12): lớp đông 40 em tên dài + bộ 200 từ (dữ liệu thêm ở GIA khi tên có "-dong"),
   // và bản in báo cáo (tên có "-in": chụp ở chế độ in).
   ["quan-tri-dong-lop", "admin.html", "showTab('classes')"],

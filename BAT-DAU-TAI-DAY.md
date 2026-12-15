@@ -1803,6 +1803,10 @@ Cùng cái bẫy: `tap`/`tape` · `plan`/`plane` · `sit`/`site` · `pin`/`pine`
 
 ### 6a-3unvicies. NGÀY RẢNH KHÔNG PHẢI NGÀY CÓ HỌC (PG chốt lại 26/08/2026)
 
+⚠️ **MỤC NÀY ĐÃ BỊ BẢN 4 (02/09, §6a-3undevicesimo · §4b-4) THAY MỘT PHẦN — theo code hiện hành:
+ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào) LÀ ngày có học.** Ngày rảnh **dưới ngưỡng
+từ** vẫn không phải ngày có học, và đoạn dưới đây còn đúng ở chỗ đó. Ba đường "có học" xem §4b-4.
+
 ⚠️ **MỤC NÀY ĐẢO LẠI LUẬT CHỐT SÁNG 26/08.** Ngày rảnh = hôm đó kho không có từ nào
 cần ôn.
 

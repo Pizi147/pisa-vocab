@@ -526,7 +526,7 @@
           <button class="btn-sm btn-ghost" onclick="resetSrsDefaults()">↺ Về mặc định</button>
         </div>
         <p class="muted" style="margin-top:0">Bấm dấu <b>ⓘ</b> cạnh mỗi ô để xem cơ chế hoạt động. Giá trị mặc định ghi trong ngoặc.</p>
-        <div class="grid cols3" id="cfg-fields">
+        <div class="grid cols3" id="cfg-fields" oninput="capNhatCanhBaoCfg()">
           <div class="cfg-item"><label>Khoảng ôn 5 bậc (ngày)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-intervals">
             <div class="cfg-help">Mặc định <b>1,3,7,14,30</b>. Đúng ở <b>lượt đầu trong ngày</b> → lên 1 bậc, hẹn ôn sau đúng số ngày của bậc mới.
@@ -568,7 +568,10 @@
             <input id="cfg-fcbonus" type="number" min="0" max="20">
             <div class="cfg-help">Học sinh lật thẻ flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần lật thẻ đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
-        <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu tham số</button>
+        <div class="cfg-luu">
+          <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu tham số</button>
+          <p id="cfg-canh-bao" class="cfg-ghi hidden" role="note"></p>
+        </div>
       </div>
 
       <div class="card narrow" style="max-width:460px">
@@ -2888,7 +2891,7 @@
         // bảng fodTheoTu dựng xong không ai đọc. PG bấm vào "Lớp & Học sinh" là ngồi
         // chờ đúng cái không dùng tới.
         //
-        // Tab Tiến độ vẫn cần lượt đầu ngày thật (nó dùng ngưỡng mềm) và đọc qua
+        // Tab Tiến độ vẫn cần lượt đầu ngày thật (cho "Mức thuộc TB") và đọc qua
         // docFodChoMucNho — đừng bỏ ở đó.
         // Dấu ngày rảnh (lượt đệm CHUNG với Tổng quan) → "im ắng" trừ ngày rảnh (R2#10).
         docDauNgayAdmin()
@@ -2911,14 +2914,11 @@
         // Mẫu số của "x/y từ đã thuộc" = đã thuộc + đang học của thầy/cô — KHÔNG phải
         // stage > 0 (gồm cả từ máy đẩy em chưa trả lời câu nào). Rà soát 25/11, V3.
         { const nh = nhomTuChoGiaoVien(s); if (nh === NHOM_TU.DA_THUOC || nh === NHOM_TU.DANG_HOC) g.learned++; }
-        // NGƯỠNG MỀM (mức nhớ >= 75%), giống hệt con số em nhìn thấy ở trang của
-        // mình và ở tab Tiến độ. Trước đây chỗ này dùng chuẩn CHẶT (bậc 5 + đủ
-        // ngày đúng, mất hơn 55 ngày mới đạt) nên bảng luôn ghi "0/115 đã thuộc"
-        // trong khi chính em đó thấy "24/115" — hai nơi nói hai đằng.
-        // ⚠️ CHUẨN CỦA THẦY/CÔ LÀ BẬC 5, không phải ngưỡng mềm 75%. Ngưỡng mềm chỉ
-        // để động viên học sinh (nay gọi là "Nhớ tốt"). PG nhìn bảng này để quyết
-        // định giao thêm hay ôn lại, nên phải thấy con số chặt: bậc 5 nghĩa là em
-        // còn nhớ sau mốc 30 ngày, khác hẳn bậc 3 mức nhớ 80%.
+        // ⚠️ CHUẨN CỦA THẦY/CÔ LÀ BẬC 5 (§4b-5), không phải ngưỡng mềm 75% — ngưỡng mềm
+        // chỉ để động viên học sinh ở trang của em (gọi là "Nhớ tốt"), nên em có thể
+        // thấy "24/115 Nhớ tốt" còn bảng này ghi "0/115 đã thuộc": đúng thiết kế. PG nhìn
+        // bảng này để quyết định giao thêm hay ôn lại, nên phải thấy con số chặt: bậc 5
+        // nghĩa là em còn nhớ sau mốc 30 ngày, khác hẳn bậc 3 mức nhớ 80%.
         if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) g.mastered++;
         if (denHanRoi(s)) g.due++;
         // od = từ ĐÃ QUÁ hạn (khác due: due gồm cả từ đến hạn đúng hôm nay)
@@ -6688,9 +6688,8 @@
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         docSrs(),
         docLuotAdmin(),
-        // Lượt ĐẦU NGÀY theo từng từ — cần để tính "mức nhớ" rồi áp ngưỡng mềm
-        // 75%. Không có nó thì phải dùng chuẩn chặt (bậc 5 + đủ ngày đúng), vốn
-        // mất hàng tháng mới đạt nên ô "đã thuộc" treo mãi ở 0.
+        // Lượt ĐẦU NGÀY theo từng từ — chỉ để tính "mức nhớ" (cột "Mức thuộc TB").
+        // Ô "đã thuộc" KHÔNG cần nó: chuẩn thầy/cô là bậc 5, đọc thẳng từ srs_states.
         //
         // ⚠️ ĐÂY TỪNG LÀ TRUY VẤN NẶNG NHẤT CẢ TRANG (khoá đệm "fod:all"): mọi lượt
         // đầu ngày của mọi em trong 150 ngày, tải hết về máy PG rồi chỉ dùng vài lượt
@@ -6731,9 +6730,8 @@
         else if (d > 0) { p.od++; p.due++; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
         if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
         if (laDaRetire(s)) { p.retired++; return; }
-        // NGƯỠNG MỀM: mức nhớ >= 75% đã được khen "đã thuộc" — giống hệt cái
-        // học sinh nhìn thấy ở trang của em. Đây CHỈ là cách hiển thị, lịch ôn
-        // và thuật toán SM-2 không đổi: từ vẫn tiếp tục được đưa ra ôn.
+        // "Mức thuộc TB" dùng mức nhớ (%), chỉ là cách hiển thị — lịch ôn và thuật toán
+        // SM-2 không đổi. "Đã thuộc hẳn" bên dưới là bậc 5 (§4b-5), không phải ngưỡng 75%.
         if (fods) {
           const pct = memoryPercentV3(pgCfg, s, fodTheoTu[s.student_id + "|" + s.word_id] || [], false);
           if (s.stage > 0) { p.pctSum += pct; p.pctN++; }
@@ -8909,6 +8907,21 @@
       document.getElementById("cfg-accw").value = cfg.memory_formula.accuracy_weight;
       document.getElementById("cfg-lowq").value = cfg.low_question_warning;
       document.getElementById("cfg-fcbonus").value = cfg.flashcard_first_bonus ?? 5;
+      chupCfgGoc();
+    }
+    // L7: nhớ giá trị đang lưu để chỉ cảnh báo khi thầy đã đổi ô liên quan mà CHƯA lưu.
+    let CFG_GOC = null;
+    const cfgKhoangOn = () => document.getElementById("cfg-intervals").value.split(",").map(x => x.trim()).filter(Boolean).join(",");
+    const cfgTrongSo = () => document.getElementById("cfg-stagew").value.trim() + "/" + document.getElementById("cfg-accw").value.trim();
+    function chupCfgGoc() { CFG_GOC = { iv: cfgKhoangOn(), tr: cfgTrongSo() }; capNhatCanhBaoCfg(); }
+    function capNhatCanhBaoCfg() {
+      const o = document.getElementById("cfg-canh-bao"), c = [];
+      if (CFG_GOC && cfgKhoangOn() !== CFG_GOC.iv)
+        c.push("Đổi khoảng ôn: từ đang có ngày hẹn giữ ngày cũ, chỉ lần hẹn sau mới theo số mới.");
+      if (CFG_GOC && cfgTrongSo() !== CFG_GOC.tr)
+        c.push("Đổi trọng số: số “Đã thuộc/Nhớ tốt” của cả trường tính lại ngay, và có thể mở/đóng dạng tự gõ cho nhiều từ.");
+      o.textContent = c.join(" ");
+      o.classList.toggle("hidden", !c.length);
     }
     async function saveSrsConfig() {
       const ivs = document.getElementById("cfg-intervals").value.split(",").map(x => parseInt(x.trim())).filter(n => n > 0);
@@ -8982,6 +8995,7 @@
         return toast(`Chưa lưu được ${hong.length} tham số (${hong.slice(0, 3).join(", ")}) — thử lại nhé`, true);
       }
       V3_CONFIG = null;
+      chupCfgGoc();             // đã lưu → hết cảnh báo
       pgStat._loaded = false;   // ngưỡng "đã thuộc" có thể đổi → tính lại tiến độ
       toast("✔ Đã lưu tham số SRS — áp dụng ngay cho toàn hệ thống");
     }
@@ -9007,6 +9021,7 @@
       document.getElementById("cfg-accw").value = d.memory_formula.accuracy_weight;
       document.getElementById("cfg-lowq").value = d.low_question_warning;
       document.getElementById("cfg-fcbonus").value = d.flashcard_first_bonus;
+      capNhatCanhBaoCfg();
       toast("Đã điền giá trị mặc định — bấm 💾 Lưu tham số để áp dụng");
     }
 
