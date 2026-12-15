@@ -27,7 +27,7 @@ Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - trig_01KkPLntaPcnodjKhF9ioHTT: 09:00 giờ VN 17/12 nhắc PG chạy lại SOI-TRUY-VAN-CHAM.sql.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
-0. Chạy V24 → V25 → V26 trên Supabase (HUONG-DAN-CHAY-V24/V25/V26.md), đúng thứ tự; kiểm phien_ban_ghi_luot() = 26.
+0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
 2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
 3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
