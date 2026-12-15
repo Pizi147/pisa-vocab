@@ -3641,6 +3641,11 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
   background: var(--no-bg); color: var(--no-fg); border-radius: var(--r-sm);
 }
 .cfg-loi ~ .cfg-help { grid-row: 4; }
+/* L7: dòng nhắc dịu cạnh nút Lưu — chỉ chữ nhạt + vạch trái, không màu báo động, không chuyển động */
+.cfg-luu { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-top: 14px; }
+.cfg-luu > button { margin: 0; }
+.cfg-ghi { flex: 1 1 260px; margin: 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--border);
+  font-size: .85rem; line-height: 1.45; color: var(--muted); }
 
 /* ============ MENU ••• VIẾT SẴN TRONG HTML (Quản trị · Giấy & Mực bước 3) ============
    Chi tiết bộ / Kho câu hỏi: menu nằm ngay sau nút, thả xuống tại chỗ (absolute)

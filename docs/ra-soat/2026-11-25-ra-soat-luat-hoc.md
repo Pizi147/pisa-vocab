@@ -48,8 +48,8 @@ tổng giữa ba mục và nhóm A). L4: mặc định đã là 70/30 nhưng kho
 | L4 | Nhẹ · đề xuất | trọng số 60/40 · mốc 75% | Học **4 ngày** (bậc 3) đã hiện "Đã thuộc"; bậc 5 sai 6/10 lần cũng 76% | **Có** |
 | L5 | Nhẹ · đề xuất | 6a-3quaterdecies kiểm tra cuối bậc 5 | Kiểm tra cuối có thể là câu **trắc nghiệm 4 lựa chọn** — đoán trúng là từ nghỉ vĩnh viễn | **Có** |
 | L6 | Nhẹ · đề xuất | trần 50 **mỗi mục** | Em nợ nhiều có thể nhận **150 từ một ngày** (3 mục × 50) | **Có** |
-| L7 | Nhẹ | Đổi tham số giữa chừng | Đổi khoảng ôn không áp cho từ đang hẹn; đổi trọng số làm số "Đã thuộc" cả trường nhảy ngay | Không |
-| L8 | Nhẹ | Tài liệu tự mâu thuẫn | 7 chỗ tài liệu/chú thích nói khác code (kể cả §4b-4) | **Có** (§4b-4) |
+| L7 | Nhẹ | Đổi tham số giữa chừng | Đổi khoảng ôn không áp cho từ đang hẹn; đổi trọng số làm số "Đã thuộc" cả trường nhảy ngay | Không · ✅ **đã làm 15/12/2026** |
+| L8 | Nhẹ | Tài liệu tự mâu thuẫn | 7 chỗ tài liệu/chú thích nói khác code (kể cả §4b-4) | **Có** (§4b-4) · ✅ **đã làm 15/12/2026** (PG duyệt) |
 | L9 | Nhẹ | Lời hướng dẫn cho em | "Ngày có học = từ 10 câu" — thiếu 2 đường kia và ngưỡng 15/20 từ | Không |
 | L10 | Nhẹ | game huy hiệu "Tay chắc" | Cày được bằng 20 câu trắc nghiệm ở bộ đã thuộc | Không |
 | L11 | Nhẹ | game huy hiệu chuỗi | "Một tuần liền" đạt được bằng 7 ngày rảnh không làm câu nào (hệ quả V7) | Không |
@@ -299,13 +299,16 @@ trắc nghiệm 4 lựa chọn. Đoán trúng (25%) là `hoan_tat_bac_5` vĩnh v
 Ba mục × 50 từ, từ khó 2 câu → em nợ nhiều có thể phải làm ~180–300 câu để "xong phần bắt buộc" và giữ chuỗi. Gợi ý: thêm trần
 tổng (ví dụ 80 từ/ngày cho cả ba mục), phần vượt vào hàng chờ như hiện nay. Cần PG.
 
-### L7. Đổi tham số Cài đặt giữa chừng
+### L7. Đổi tham số Cài đặt giữa chừng — ✅ ĐÃ LÀM 15/12/2026
 
 Đổi khoảng ôn: từ đang có ngày hẹn giữ nguyên ngày cũ, chỉ lần hẹn sau theo số mới (không lỗi, nhưng nên ghi vào lời giải thích).
 Đổi trọng số: mức nhớ tính lại ngay khi đọc, nên số "Đã thuộc/Nhớ tốt" của cả trường nhảy cùng lúc, và có thể **mở/đóng dạng tự
 gõ** (4.5b dùng mức nhớ) cho hàng loạt từ. Nên ghi một dòng cảnh báo cạnh nút Lưu.
 
-### L8. Tài liệu / chú thích tự mâu thuẫn
+**Đã làm:** `admin.html` — dòng nhắc dịu (`#cfg-canh-bao`) cạnh nút Lưu, chỉ hiện khi thầy đã đổi ô khoảng ôn / hai ô trọng số mà
+chưa lưu (so với giá trị đang lưu); hết khi lưu hoặc gõ lại số cũ. Phép thử "rà soát L7" cuối `kiem-thu.js`.
+
+### L8. Tài liệu / chú thích tự mâu thuẫn — ✅ ĐÃ LÀM 15/12/2026 (theo code hiện hành)
 
 | Chỗ | Nói | Code / chỗ khác nói |
 |---|---|---|
@@ -316,6 +319,19 @@ gõ** (4.5b dùng mức nhớ) cho hàng loạt từ. Nên ghi một dòng cản
 | 4.5q | đang học = `stage>0 && <5 && !is_retired` | `laTuDangHoc` (V4) |
 | 4.5r2 | nhãn "⏳ chưa học" | `stageLabel` ghi "⏳ nợ từ bộ trễ hạn" (`engine3.js:1108`) |
 | Chú thích `engine3.js:4006-4009`, `4096-4100`; `admin.html:2824-2827` | "nâng giới hạn lên 100 từ", "ưu tiên từ ⭐", "xếp theo số ngày quá hạn giảm dần", "ngưỡng mềm giống trang em" | đều đã đổi |
+
+**Rà lại từng dòng 15/12/2026** (code đúng, không đổi luật):
+
+| Chỗ | Kết quả |
+|---|---|
+| §4b-4 | đã khớp code từ trước (3 đường, mốc 10 câu không tính Bỏ qua) — bỏ qua |
+| 6a-3unvicies | **sửa:** thêm khung đầu mục "đã bị bản 4 thay một phần — theo code hiện hành: ngày rảnh + ≥ 20 từ là có học" |
+| 6a-3quaterdecies | đã sửa từ trước (trỏ §4b-5) — bỏ qua |
+| §7 "Ba mức ôn" | đã khớp (đỏ = đúng 2 ngày) — bỏ qua |
+| 4.5q, 4.5r2 | đã khớp `laTuDangHoc` / `stageLabel` — bỏ qua |
+| Chú thích `engine3.js` "nâng lên 100 từ", "⭐" | đã sửa từ trước; còn sót `engine3.js` (chia lô "tới 100 từ" → 80, `TRAN_CHUNG_NGAY`) — **sửa** |
+| Chú thích `hoc-sinh.html` "xếp theo số ngày quá hạn giảm dần" | **sửa** theo `xepHangOnTap` (đã cố định → yếu nhất → quá hạn lâu hơn) |
+| Chú thích `admin.html` "ngưỡng mềm giống trang em" (3 chỗ: bảng Lớp & HS, nạp dữ liệu, Tiến độ) | **sửa** — "đã thuộc" của thầy/cô là bậc 5 (§4b-5); lượt đầu ngày chỉ để tính "Mức thuộc TB" |
 
 ### L9. Lời hướng dẫn cho em nói thiếu
 
@@ -346,4 +362,4 @@ trong buổi ôn, như gợi ý V11.
 9. **V11** — cân lại XP game (chỉ tính câu trong buổi ôn? trần câu? thưởng xong ôn?).
 10. **L1, L3, L4, L5, L6** — tham số: bỏ ô "số ngày-đúng"; "hay quên" có hết hạn sau 30 ngày; trọng số/mốc khen; kiểm tra cuối
     bậc 5 bằng dạng gõ hoặc thêm mốc 60 ngày; trần tổng mỗi ngày.
-11. **L8** — xác nhận luật "ngày có học" bản 4 (3 đường) là đúng để sửa §4b-4 và 6a-3unvicies.
+11. ~~**L8** — xác nhận luật "ngày có học" bản 4 (3 đường)~~ — PG duyệt, đã sửa 15/12/2026.

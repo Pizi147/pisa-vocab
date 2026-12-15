@@ -21344,6 +21344,35 @@ HARD.unref && HARD.unref();
     });
   }
 
+  // ---- L7: Cài đặt — cảnh báo dịu cạnh nút Lưu, chỉ hiện khi đã đổi ô liên quan mà chưa lưu ----
+  await check("rà soát L7: cạnh nút Lưu có cảnh báo đổi khoảng ôn / trọng số — chỉ khi đã đổi, hết khi lưu", async () => {
+    const goc = JSON.stringify(DB.app_config);
+    const doc = A.win.document, cb = doc.getElementById("cfg-canh-bao");
+    const go = (id, v) => { const o = doc.getElementById(id); o.value = v; o.dispatchEvent(new A.win.Event("input", { bubbles: true })); };
+    const hien = () => cb && !cb.classList.contains("hidden") ? cb.textContent : "";
+    try {
+      if (!cb) return "thiếu #cfg-canh-bao";
+      if (cb.previousElementSibling?.tagName !== "BUTTON") return "dòng cảnh báo không nằm cạnh nút Lưu";
+      DB.app_config.length = 0;   // kho giả chỉ chèn được, nên bắt đầu từ rỗng để lần lưu cuối là chèn
+      await cfgDat(CFG_OK); await A.win.eval(`chupCfgGoc()`);
+      if (hien()) return "chưa đổi gì mà đã hiện: " + hien();
+      go("cfg-rounds", "4");
+      if (hien()) return "đổi ô không liên quan (số lượt) mà vẫn hiện";
+      go("cfg-intervals", "2,4,8,16,32");
+      if (!/khoảng ôn/i.test(hien()) || /trọng số/i.test(hien())) return "đổi khoảng ôn: " + hien();
+      go("cfg-intervals", "1, 3,7,14,30");
+      if (hien() && /khoảng ôn/i.test(hien())) return "gõ lại đúng số cũ (thêm dấu cách) mà vẫn cảnh báo";
+      go("cfg-stagew", "50"); go("cfg-accw", "50");
+      if (!/trọng số/i.test(hien()) || !/Nhớ tốt/.test(hien()) || !/tự gõ/.test(hien())) return "đổi trọng số: " + hien();
+      go("cfg-intervals", "2,4,8,16,32");
+      if (!/khoảng ôn/i.test(hien()) || !/trọng số/i.test(hien())) return "đổi cả hai mà không hiện cả hai: " + hien();
+      await A.win.eval(`saveSrsConfig()`);
+      if (cfgGiaTri("memory_formula")?.stage_weight !== 50) return "không lưu được để thử";
+      if (hien()) return "đã lưu mà vẫn còn cảnh báo: " + hien();
+      return true;
+    } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

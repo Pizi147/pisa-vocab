@@ -1,20 +1,12 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#112. Cache v189.
-- Session con đang mở (giao 16:46 UTC 11/12, từ 041857e):
-  E1 trang thầy 7 điểm hoãn · Opus high · session_01QgWEDETDuSP6LmYuGeksxF · claude/don-e1-trang-thay
-  E2 V2 (V26) + mất mạng giữa bài · Opus high · session_01QgWEDAsVniCAwJsLcT4qEY · claude/don-e2-v2-mat-mang
-  E3 L6 trần chung 80 từ/ngày (PG: "oke tăng giới hạn chung lên") · Opus high · session_01QgWEDAL6fRQEZwiBm7qowr · claude/don-e3-tran-chung
-  11/12 16:5x cả 3 dừng vì hết hạn mức 5 giờ (mở lại 21:20); 23:18 đã nhắn cả 3 làm tiếp.
-  E2 XONG 23:30 (9ae5dee, test 1054·173·271·8): V26 cột tu_moi (web chạy được khi chưa có V26) + mất mạng giữa bài: Thử lại, flashcard không rời màn khi lưu hụt. Đã rà sơ, nhận.
-  E3 XONG 23:31 (8ff602f, test 1051·168·271·8): TRAN_CHUNG_NGAY=80 + catBaMuc() dùng chung em/thầy; ⚡ còn chỗ = min(50−hôm nay, 80−tổng).
-  12/12 16:52: ĐÃ GỘP E2+E3 vào nhánh điều phối (8fd2803), npm test 1057·173·271·8, 0 lỗi. E2/E3 đã archive. E1 hết hạn mức ở E1.3 (db7dbb1), đã nhắn làm tiếp + merge 8fd2803. Còn: gộp E1 → ảnh → CACHE v190 → PR.
-  Gộp E1→E2→E3, CACHE v190, 1 PR. PG chạy V26 sau V25.
-
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#113. Cache v190.
+- Session con đang mở: F (L7+L8) · Sonnet high · session_01QgWEDAsXn8AMcwdHfE5VTA · claude/l7-l8 (giao 15/12 06:31 UTC). Xong → gộp, CACHE v191, PR.
+- Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Hàng chạy kiểm
-- (trống) · Sau PR #112: `npm test` 1048 · 168 · 271 · 8 — 0 lỗi.
+- (trống) · Sau PR #113: `npm test` 1064 · 173 · 271 · 8 — 0 lỗi.
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
 - HS kêu: PR #105–#107. Rà soát luật 09/12: PR #108. Nâng cấp 10/12 (G1+G2, V24): PR #109.
@@ -28,28 +20,27 @@ Cập nhật: 11/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   Lưu ý cho PG: đóng băng áp cả quá khứ → chuỗi dài nhất / XP game có thể TĂNG.
   Khi B sửa style.css về sau: chạy `node kiem-thu/tach-css-dang-nhap.js`.
 
-## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi"
-- Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md. E1 trang thầy 7 điểm hoãn · E2 V2 (SQL V26) + mất mạng giữa bài. L6 hỏi PG.
-
-## Hoãn nhỏ (từ A, ghi ở ban-giao-de-xuat-a.md) — làm ở đợt sau nếu PG muốn
-- Chip lọc nhanh Tiến độ còn đếm im ắng thô · "Lâu nhất N ngày" tính cả từ chờ tới lượt
-- Chuông "bỏ quên ≥7 ngày" còn đếm cả chờ tới lượt · "Đến hạn" mỗi màn hiểu một kiểu.
-- B chưa kiểm: điện thoại thật; mất mạng giữa lúc đang làm bài.
+## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi" · L6 PG: "oke tăng giới hạn chung lên"
+- Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 
 ## Lịch đã hẹn
 - trig_01KkPLntaPcnodjKhF9ioHTT: 09:00 giờ VN 17/12 nhắc PG chạy lại SOI-TRUY-VAN-CHAM.sql.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
-0. Chạy V24 rồi V25 trên Supabase (HUONG-DAN-CHAY-V24.md, HUONG-DAN-CHAY-V25.md), đúng thứ tự.
+0. Chạy V24 → V25 → V26 trên Supabase (HUONG-DAN-CHAY-V24/V25/V26.md), đúng thứ tự; kiểm phien_ban_ghi_luot() = 26.
 1. Đưa main lên Netlify (kéo-thả `vocab-app/` từ máy, có js/config.js).
 2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
 3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
 4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
+## Đợt L7+L8 15/12 — lời PG: "Làm 2 việc nhỏ" (L7 cảnh báo cạnh nút Lưu Cài đặt · L8 tài liệu tự mâu thuẫn)
+- Giao 1 session con (xem dòng Session).
+
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- 4 lỗi hoãn của A (trên) · Luật V2 (đếm từ mới khi "Giao thêm từ") · L6 (trần tổng/ngày).
-  Nguồn: docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md
+- (L7, L8 đang làm)
+- L7 (cảnh báo cạnh nút Lưu khi đổi Cài đặt) · L8 (tài liệu tự mâu thuẫn) — docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md.
+- Chưa kiểm điện thoại thật (cần PG).
 
 ## Không làm / gác lại (đừng nhắc)
 Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
