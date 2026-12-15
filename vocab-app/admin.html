@@ -526,7 +526,7 @@
           <button class="btn-sm btn-ghost" onclick="resetSrsDefaults()">↺ Về mặc định</button>
         </div>
         <p class="muted" style="margin-top:0">Bấm dấu <b>ⓘ</b> cạnh mỗi ô để xem cơ chế hoạt động. Giá trị mặc định ghi trong ngoặc.</p>
-        <div class="grid cols3" id="cfg-fields">
+        <div class="grid cols3" id="cfg-fields" oninput="capNhatCanhBaoCfg()">
           <div class="cfg-item"><label>Khoảng ôn 5 bậc (ngày)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-intervals">
             <div class="cfg-help">Mặc định <b>1,3,7,14,30</b>. Đúng ở <b>lượt đầu trong ngày</b> → lên 1 bậc, hẹn ôn sau đúng số ngày của bậc mới.
@@ -568,7 +568,10 @@
             <input id="cfg-fcbonus" type="number" min="0" max="20">
             <div class="cfg-help">Học sinh lật thẻ flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần lật thẻ đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
-        <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu tham số</button>
+        <div class="cfg-luu">
+          <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu tham số</button>
+          <p id="cfg-canh-bao" class="cfg-ghi hidden" role="note"></p>
+        </div>
       </div>
 
       <div class="card narrow" style="max-width:460px">
@@ -8904,6 +8907,21 @@
       document.getElementById("cfg-rounds").value = cfg.max_rounds_per_day;
       document.getElementById("cfg-lapsefactor").value = cfg.lapse_interval_factor;
       document.getElementById("cfg-lapseth").value = cfg.lapse_threshold;
+      chupCfgGoc();
+    }
+    // L7: nhớ giá trị đang lưu để chỉ cảnh báo khi thầy đã đổi ô liên quan mà CHƯA lưu.
+    let CFG_GOC = null;
+    const cfgKhoangOn = () => document.getElementById("cfg-intervals").value.split(",").map(x => x.trim()).filter(Boolean).join(",");
+    const cfgTrongSo = () => document.getElementById("cfg-stagew").value.trim() + "/" + document.getElementById("cfg-accw").value.trim();
+    function chupCfgGoc() { CFG_GOC = { iv: cfgKhoangOn(), tr: cfgTrongSo() }; capNhatCanhBaoCfg(); }
+    function capNhatCanhBaoCfg() {
+      const o = document.getElementById("cfg-canh-bao"), c = [];
+      if (CFG_GOC && cfgKhoangOn() !== CFG_GOC.iv)
+        c.push("Đổi khoảng ôn: từ đang có ngày hẹn giữ ngày cũ, chỉ lần hẹn sau mới theo số mới.");
+      if (CFG_GOC && cfgTrongSo() !== CFG_GOC.tr)
+        c.push("Đổi trọng số: số “Đã thuộc/Nhớ tốt” của cả trường tính lại ngay, và có thể mở/đóng dạng tự gõ cho nhiều từ.");
+      o.textContent = c.join(" ");
+      o.classList.toggle("hidden", !c.length);
       document.getElementById("cfg-reuse").value = cfg.reuse_correct_after_days;
       document.getElementById("cfg-stagew").value = cfg.memory_formula.stage_weight;
       document.getElementById("cfg-accw").value = cfg.memory_formula.accuracy_weight;
@@ -8977,6 +8995,7 @@
         ? sb.from("app_config").update({ value }).eq("key", key)
         : sb.from("app_config").insert({ key, value }));
       const hong = (kq || []).map((r, i) => (r && r.error) ? list[i][0] : null).filter(Boolean);
+      chupCfgGoc();             // đã lưu → hết cảnh báo
       if (hong.length) {
         V3_CONFIG = null;
         return toast(`Chưa lưu được ${hong.length} tham số (${hong.slice(0, 3).join(", ")}) — thử lại nhé`, true);
@@ -9002,6 +9021,7 @@
       document.getElementById("cfg-rounds").value = d.max_rounds_per_day;
       document.getElementById("cfg-lapsefactor").value = d.lapse_interval_factor;
       document.getElementById("cfg-lapseth").value = d.lapse_threshold;
+      capNhatCanhBaoCfg();
       document.getElementById("cfg-reuse").value = d.reuse_correct_after_days;
       document.getElementById("cfg-stagew").value = d.memory_formula.stage_weight;
       document.getElementById("cfg-accw").value = d.memory_formula.accuracy_weight;
