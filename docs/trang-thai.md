@@ -3,7 +3,7 @@ Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#113. Cache v190.
-- Session con đang mở: KHÔNG có (E1–E3 đã archive 12–13/12).
+- Session con đang mở: F (L7+L8) · Sonnet high · session_01QgWEDAsXn8AMcwdHfE5VTA · claude/l7-l8 (giao 15/12 06:31 UTC). Xong → gộp, CACHE v191, PR.
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Hàng chạy kiểm
 - (trống) · Sau PR #113: `npm test` 1064 · 173 · 271 · 8 — 0 lỗi.
