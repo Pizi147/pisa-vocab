@@ -2,8 +2,8 @@
 Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#113. Cache v190.
-- Session con đang mở: F (L7+L8) · Sonnet high · session_01QgWEDAsXn8AMcwdHfE5VTA · claude/l7-l8 (giao 15/12 06:31 UTC). Xong → gộp, CACHE v191, PR.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#114. Cache v191.
+- Session con đang mở: KHÔNG có (F đã archive 15/12).
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Hàng chạy kiểm
 - (trống) · Sau PR #113: `npm test` 1064 · 173 · 271 · 8 — 0 lỗi.
@@ -35,11 +35,10 @@ Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
 ## Đợt L7+L8 15/12 — lời PG: "Làm 2 việc nhỏ" (L7 cảnh báo cạnh nút Lưu Cài đặt · L8 tài liệu tự mâu thuẫn)
-- Giao 1 session con (xem dòng Session).
+- → PR #114 ĐÃ MERGE 15/12 (CACHE v191), npm test 1065·173·271·8.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- (L7, L8 đang làm)
-- L7 (cảnh báo cạnh nút Lưu khi đổi Cài đặt) · L8 (tài liệu tự mâu thuẫn) — docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md.
+- Không còn việc code nào đã duyệt.
 - Chưa kiểm điện thoại thật (cần PG).
 
 ## Không làm / gác lại (đừng nhắc)
