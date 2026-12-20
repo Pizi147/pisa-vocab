@@ -3298,19 +3298,20 @@ async function submitAnswer(studentId, session, item, result) {
   // ⚠️ Mã lượt lấy theo VỊ TRÍ HIỆN TẠI (current_index), không phải nextIndex.
   // Vị trí chỉ nhích lên sau khi ghi xong, nên em bấm lại câu này bao nhiêu lần
   // cũng ra đúng một mã — máy chủ nhận ra là cùng một lượt và không ghi thêm dòng.
-  const ghi = (cau, nghia) => recordAttempt(studentId, session.id, item.word_id, cau, item.kind, result,
+  const ghi = (boMa = false) => recordAttempt(studentId, session.id, item.word_id,
+                                 boMa ? null : item.question_id || null, item.kind, result,
                                  { nextIndex, done },
                                  maLuot(session.id, session.current_index, item.word_id),
-                                 session.current_index, nghia);
+                                 session.current_index, item._sense && !boMa ? item._sense.id : (!boMa && item.sense_id) || null);
   // ⚠️ THẦY/CÔ XOÁ CÂU / NGHĨA / TỪ TRONG LÚC EM ĐANG LÀM (RÀ SOÁT 20/12 R1#2): lượt ghi vỡ khoá ngoại (23503)
   // MỌI lần, nút "Thử lại" không bao giờ qua, em kẹt ở câu đó cả ngày. question_id và sense_id vốn
   // "on delete set null" → ghi lại không kèm hai mã ấy (kết quả của em giữ nguyên). Vẫn vỡ = chính TỪ
   // đã bị xoá → lỗi mang cờ tuDaXoa, màn làm bài bỏ qua câu đó (boQuaCauHong).
   let kq;
-  try { kq = await ghi(item.question_id || null, item._sense?.id || item.sense_id || null); }
+  try { kq = await ghi(); }
   catch (e) {
     if (!laLoiKhoaNgoai(e)) throw e;
-    try { kq = await ghi(null, null); }
+    try { kq = await ghi(true); }
     catch (e2) { if (laLoiKhoaNgoai(e2)) e2.tuDaXoa = true; throw e2; }
   }
   // Ghi xong thì gói của em ở bộ này đã cũ — xem chú thích ở xoaGoiCuaEm.
