@@ -13,6 +13,7 @@
 - Báo cáo + ảnh trước/sau: xong (10 đề xuất: 0 Nặng · 2 Vừa · 8 Nhẹ).
 
 - `npm test` (REQUIRE_BROWSER=1) 20/12: 1069 · 173 · 275 · 8 — 0 lỗi.
+- Đã gộp nhánh điều phối (có R2), xung đột chỉ ở cuối kiem-thu.js (giữ cả hai khối). Sau gộp: 1077 · 173 · 275 · 8 — 0 lỗi.
 
 ## Còn lại
 - Không. Chờ điều phối gộp (không PR, không tăng CACHE).
