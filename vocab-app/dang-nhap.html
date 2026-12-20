@@ -31,7 +31,7 @@
     <div class="login-hero">
       <div class="logo"><span data-ic="book"></span></div>
       <h1>PISA <span class="brand-accent">Vocab</span></h1>
-      <p class="muted">Đăng nhập dành cho học sinh</p>
+      <p class="muted" id="dn-phu-de">Đăng nhập dành cho học sinh</p>
     </div>
     <div class="card the-dn" id="box-login">
       <form id="form-login" novalidate>
@@ -77,6 +77,13 @@
     if (getStudentSession()) location.replace("hoc-sinh.html");
     // Lỗi hiện NGAY DƯỚI nút (role=alert, ô sai có aria-invalid, focus nhảy tới ô sai) chứ không
     // chỉ toast 3 giây. Dùng chung cho đăng nhập (dn-loi) và đăng ký (reg-loi).
+    // Rớt mạng thì nói tiếng Việt, không in "TypeError: Failed to fetch" (RÀ SOÁT 20/12 U2).
+    function loiDangNhap(e) {
+      const m = String(e?.message || e);
+      return !navigator.onLine || /fetch|network|load failed|timeout|TypeError/i.test(m)
+        ? "Mất kết nối mạng — em kiểm tra wifi/4G rồi bấm lại nhé."
+        : "Chưa kết nối được máy chủ (" + m + "). Em thử lại sau ít phút nhé.";
+    }
     function baoLoi(idLoi, msg, ...oSai) {
       const p = document.getElementById(idLoi);
       p.textContent = msg || "";
@@ -105,7 +112,7 @@
         setStudentSession({ id: st.id, username: st.username, display_name: st.display_name, class_id: st.class_id, level: st.level });
         location.replace("hoc-sinh.html");
       } catch (e) {
-        baoLoi("dn-loi", "Lỗi kết nối: " + e.message);
+        baoLoi("dn-loi", loiDangNhap(e));
       } finally {
         btn.disabled = false; btn.textContent = "Đăng nhập";
       }
@@ -119,6 +126,7 @@
     function showBox(which) {
       document.getElementById("box-login").classList.toggle("hidden", which !== "login");
       document.getElementById("box-reg").classList.toggle("hidden", which !== "reg");
+      document.getElementById("dn-phu-de").textContent = which === "reg" ? "Tạo tài khoản dành cho học sinh" : "Đăng nhập dành cho học sinh";
       if (which === "reg") loadClassOptions();
       // nút vừa bấm nằm trong hộp vừa ẩn → focus rơi xuống <body>; đưa vào ô đầu của hộp mới
       document.getElementById(which === "reg" ? "reg-username" : "username").focus({ preventScroll: true });
@@ -159,7 +167,7 @@
         setStudentSession({ id: data.id, username: data.username, display_name: data.display_name, class_id: data.class_id, level: data.level });
         toast("🎉 Tạo tài khoản thành công!");
         setTimeout(() => location.replace("hoc-sinh.html"), 700);
-      } catch (e) { baoLoi("reg-loi", "Lỗi: " + e.message); }
+      } catch (e) { baoLoi("reg-loi", loiDangNhap(e)); }
       finally { btn.disabled = false; btn.textContent = "Tạo tài khoản"; }
     }
     const formReg = document.getElementById("form-reg");

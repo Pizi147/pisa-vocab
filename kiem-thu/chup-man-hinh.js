@@ -39,6 +39,8 @@ const MAN = [
   ["mang-loi-lam-bai", "hoc-sinh.html", "phienGia('chon').then(it => { LOI_MANG(); _choGuiLai = [0,0,0]; return answer(it, 0); })"],
   ["mang-loi-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => { LOI_MANG(); return fcFinish(); })"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
+  // RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai — khối Hôm nay nói "Còn 5 từ", không chúc xong
+  ["trang-chu-con-sai", "hoc-sinh.html", "veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi: 'Ôn xong 5 từ này là giữ được chuỗi hôm nay.' })"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
   ["hop-thoai", "hoc-sinh.html", "openChangePw()"],
@@ -91,12 +93,20 @@ const MAN = [
   ["quan-tri-dong-tien-do", "admin.html", "loadProgressData().then(() => openClassProgress('c1'))"],
   ["quan-tri-dong-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
   ["quan-tri-dong-tong-quan", "admin.html", null],
+  // RÀ SOÁT 20/12 U2: các màn thầy dùng hằng ngày còn thiếu ảnh
+  ["quan-tri-bang-lenh", "admin.html", "moBangLenh('trang')"],
+  ["quan-tri-chuong", "admin.html", "openBell(); new Promise(r => setTimeout(r, 1500))"],
+  ["quan-tri-gan-nhanh", "admin.html", "showTab('sets'); new Promise(r => setTimeout(r, 800)).then(() => quickAssign('set1'))"],
+  ["quan-tri-chi-tiet-bo", "admin.html", "openSetDetail('set1')"],
+  ["quan-tri-bao-cao-tuan", "admin.html", "weeklyReport()"],
+  ["quan-tri-hop-xac-nhan", "admin.html", "confirmBox({ title: 'Xoá học sinh này?', message: 'Em <b>Nguyễn Thị Thuỳ Trang</b> sẽ mất toàn bộ tiến độ.', note: 'Không khôi phục được.', danger: true, okText: 'Xoá' }); 0"],
   ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
-const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["n844", 844, 390, true], ["d1366", 1366, 860, false]]
-  .filter(([m]) => !process.env.MAY || process.env.MAY.split(",").includes(m));   // MAY=m360,m390: bỏ máy tính cho nhanh
+// t768 (máy tính bảng dọc, rà soát 20/12) chỉ chụp khi gọi tên: MAY=t768
+const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["t768", 768, 1024, true], ["n844", 844, 390, true], ["d1366", 1366, 860, false]]
+  .filter(([m]) => process.env.MAY ? process.env.MAY.split(",").includes(m) : m !== "t768");   // MAY=m360,m390: bỏ máy tính cho nhanh
 // m360 chỉ cho các màn quản trị (Phase 6); học sinh đã có m390.
 const CO_M360 = ten => ten.startsWith("quan-tri") || process.env.M360 === "1";   // M360=1: chụp cả màn học sinh ở 360px (đợt 2)
 const CHE_DO = [["sang", "light"], ["toi", "dark"]];
@@ -303,7 +313,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     }
     // DO=1 (U1 10/12): dò màn học sinh — nút chạm < 44px, tràn ngang, chữ bị cắt, tương phản
     // chữ < 4.5:1 (màu quy về rgb bằng canvas nên đọc được cả color-mix/oklab). Công cụ dò để sửa tay.
-    if (process.env.DO === "1" && !ten.startsWith("quan-tri")) {
+    if (process.env.DO === "1" && (!ten.startsWith("quan-tri") || process.env.DO_QT === "1")) {   // DO_QT=1: dò cả màn quản trị (U2 20/12)
       const d = await p.evaluate(([W, dt]) => {
         const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
         const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };

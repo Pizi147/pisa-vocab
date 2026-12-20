@@ -32,7 +32,7 @@
     </div>
     <div class="card the-dn">
       <form id="form-login" novalidate>
-        <label for="password">Mật khẩu admin</label>
+        <label for="password">Mật khẩu quản trị</label>
         <input id="password" type="password" autocomplete="current-password" placeholder="Mật khẩu quản trị" aria-describedby="dn-loi">
         <button id="loginBtn" type="submit" class="btn-sun nut-dn">Đăng nhập</button>
         <p id="dn-loi" class="dn-loi" role="alert"></p>
@@ -65,7 +65,13 @@
         if (data.password_hash !== hash) return baoLoi("Sai mật khẩu", "password");
         setAdminSession();
         location.replace("admin.html");
-      } catch (e) { baoLoi("Lỗi: " + e.message); }
+      } catch (e) {
+        // Rớt mạng thì nói tiếng Việt, không in "TypeError: Failed to fetch" (RÀ SOÁT 20/12 U2).
+        const m = String(e?.message || e);
+        baoLoi(!navigator.onLine || /fetch|network|load failed|timeout|TypeError/i.test(m)
+          ? "Mất kết nối mạng — kiểm tra wifi/4G rồi bấm Đăng nhập lại."
+          : "Chưa kết nối được máy chủ (" + m + "). Thử lại sau ít phút.");
+      }
       finally { btn.disabled = false; }
     }
     // <form>: Enter ở ô nào cũng gửi, nút là type=submit (không gắn thêm onclick kẻo chạy hai lần)
