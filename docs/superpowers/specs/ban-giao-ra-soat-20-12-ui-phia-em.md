@@ -12,8 +12,10 @@
 
 - Báo cáo + ảnh trước/sau: xong (10 đề xuất: 0 Nặng · 2 Vừa · 8 Nhẹ).
 
+- `npm test` (REQUIRE_BROWSER=1) 20/12: 1069 · 173 · 275 · 8 — 0 lỗi.
+
 ## Còn lại
-- `npm test` đủ 4 bộ lần cuối, báo điều phối.
+- Không. Chờ điều phối gộp (không PR, không tăng CACHE).
 
 ## Lệnh kiểm
 - Chụp: `CHROME_PATH=/opt/pw-browsers/chromium DO=1 M360=1 MAY=m360,m390,t768,d1366 CHI=trang-chu,... node kiem-thu/chup-man-hinh.js <thư mục>`
