@@ -37,4 +37,4 @@ và một mục `RÀ SOÁT 20/12 R3` trong `kiem-thu/kiem-thu-sao-luu.js`. Khôn
 | 7 | Nhẹ | Phép thử "mốc 2 giây" đo Tổng quan trên **đường lui** (kho chưa V25), và kho giả không có dấu ngày — con số 3–7,5/8 nhịp dao động theo độ bận của máy chạy thử, không phải theo mạng. Bật V25 trong kho giả thì số lại tăng vì kho giả tự tính trên cùng máy. | Đổi phép thử sang đếm **độ sâu chuỗi chờ** (số vòng nối đuôi) thay vì bấm giờ đồng hồ — hết dao động. | Vừa | Không |
 
 ## Lỗi console khi mở mọi màn
-KẾT_QUẢ_CONSOLE
+Chromium thật mở mọi màn của `chup-man-hinh.js` (284 ảnh: điện thoại 390 + máy tính 1366, sáng + tối), bắt cả lỗi JS lẫn `console.error`: **0 màn có lỗi**. (Bỏ qua các màn `mang-loi-*` — chúng cố ý giả mất mạng nên có lỗi là đúng.)
