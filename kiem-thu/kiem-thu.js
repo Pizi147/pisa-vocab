@@ -7748,7 +7748,8 @@ HARD.unref && HARD.unref();
     const t = sd.getElementById("goal-card").textContent;
     if (!t.trim()) return true;
     if (/NaN|undefined/.test(t)) return "có NaN/undefined";
-    return /mục ôn tập|ôn xong|không có từ đến hạn/.test(t)
+    // B3 20/12 (PG duyệt): bỏ câu "Còn N từ trong M mục" — số mục nằm ở dòng "3 mục · 10 từ" dưới nút
+    return /mục ôn tập|ôn xong|đã làm|không có từ đến hạn/i.test(t)
       ? true : `thiếu số mục: ${t.slice(0, 70)}`;
   });
   // ---- MỤC 2: trang tiến độ học sinh bản tối giản ----
@@ -21688,7 +21689,8 @@ HARD.unref && HARD.unref();
       const loi = [];
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
-      if (!/Còn 5 từ/.test(r.goal)) loi.push("khối Hôm nay không nói còn 5 từ: " + r.goal);
+      // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
+      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
