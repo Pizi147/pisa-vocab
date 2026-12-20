@@ -4824,7 +4824,7 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
   // daQuaNgay: đang hỏi về một NGÀY ĐÃ QUA (buổi ôn vắt qua nửa đêm — V8). Lượt 2-3
   // của ngày đó không còn mở được nữa, nên trangThaiMucOn nới "đủ lượt" — xem ở đó.
-  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, daQuaNgay: ngay < todayStr() };
+  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, ngay, daQuaNgay: ngay < todayStr() };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 // Một lượt có từ 80% câu Bỏ qua trở lên = "bấm Bỏ qua cả lượt" — không tính cho chuỗi (G1 · R2#5, R3#3).

@@ -21375,6 +21375,7 @@ HARD.unref && HARD.unref();
 
 
 
+
   // ============================================================
   // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
@@ -21534,6 +21535,31 @@ HARD.unref && HARD.unref();
       const r = JSON.parse(await P.win.eval(`(async function(){ ${VE_TRANG_CHU_R1}; return JSON.stringify(await veTrangChu()); })()`));
       return /Xong ôn tập/.test(r.cta) || !/Bắt đầu học.*8 từ/.test(r.cta) ? "nút chính: " + r.cta : true;
     }));
+    // Đồng hồ giả (chép voiDongHo của khối ĐỀ XUẤT C để khối này tự chạy được).
+    async function voiDongHoR1(fn) {
+      const RD = Date; let lech = 0;
+      const lop = R => class extends R {
+        constructor(...a) { if (a.length) super(...a); else super(R.now() + lech); }
+        static now() { return R.now() + lech; } };
+      const datGio = (d, h, m) => { const [y, mo, dd] = d.split("-").map(Number); lech = RD.UTC(y, mo - 1, dd, h - 7, m) - RD.now(); };
+      globalThis.Date = lop(RD); globalThis.__DONG_HO_GIA = win => { win.Date = lop(win.Date); };
+      try { return await fn(datGio); }
+      finally { globalThis.Date = RD; globalThis.__DONG_HO_GIA = null; }
+    }
+    await check("RÀ SOÁT 20/12 R1#5: trang mở 23:58, sang 0:02 mới bấm Ôn tập — gói mục ôn nạp lại cho NGÀY MỚI, không dùng danh sách hôm qua", () => {
+      const D = ds(0), mai = ds(1);
+      return voiDongHoR1(datGio => { datGio(D, 23, 58);
+        return khoR1([...Array.from({ length: 6 }, (_, i) => ["r1h" + i, 2, 0]), ...Array.from({ length: 4 }, (_, i) => ["r1m" + i, 2, 1])], async P => {
+          const a = JSON.parse(await P.win.eval(`(async function(){ curBuckets = null; const b = await layBuckets();
+            return JSON.stringify({ today: b.today.length, od1: b.od1.length }); })()`));
+          if (a.today !== 6 || a.od1 !== 0) return "cảnh dựng sai lúc 23:58: " + JSON.stringify(a);
+          datGio(mai, 0, 2);
+          const b = JSON.parse(await P.win.eval(`(async function(){ const b = await layBuckets();
+            return JSON.stringify({ today: b.today.length, od1: b.od1.length }); })()`));
+          return b.today === 4 && b.od1 === 6 ? true : "0:02 vẫn dùng gói hôm qua: " + JSON.stringify(b) + " (đúng: today 4 · od1 6)";
+        });
+      });
+    });
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 

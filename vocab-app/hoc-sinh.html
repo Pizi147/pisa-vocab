@@ -696,12 +696,18 @@
     // ⚠️ Đặt ở ĐÚNG MỘT CHỖ: ngay sau lượt ghi. Rải `curBuckets = null` khắp các màn
     // hình là sớm muộn quên một màn.
     function danhDauBucketsCu() { curBuckets = null; }
+    // ⚠️ GÓI CỦA NGÀY NÀO DÙNG CHO NGÀY ĐÓ (RÀ SOÁT 20/12 R1#5): trang mở 23:58, em bấm Ôn tập 0:02 mà
+    // chưa trả lời câu nào thì curBuckets vẫn là danh sách HÔM QUA — buổi của ngày mới dựng từ mục cũ, nút
+    // chính vẫn đếm số cũ. Gói mang ngày nạp (_ngay); sang ngày khác thì nạp lại.
     function layBuckets() {
-      if (curBuckets) return Promise.resolve(curBuckets);
-      if (!_bucketsDangTai)
+      if (curBuckets && curBuckets._ngay === todayStr()) return Promise.resolve(curBuckets);
+      if (curBuckets) curBuckets = null;
+      if (!_bucketsDangTai) {
+        const ngay = todayStr();
         _bucketsDangTai = loadDueBuckets(student)
-          .then(b => { curBuckets = b; nhacEpLich(); return b; })
+          .then(b => { b._ngay = ngay; curBuckets = b; nhacEpLich(); return b; })
           .finally(() => { _bucketsDangTai = null; });
+      }
       return _bucketsDangTai;
     }
     // Danh sách "từ cần học bù" của bộ quá hạn được GHI XUỐNG KHO mỗi lần mở bài
@@ -3082,7 +3088,8 @@
       // Hỏi ĐÚNG luật chung (xongToanBoReviewFlow), không tự đếm lại.
       try {
         const bkNow = await layBuckets();
-        const stNow = _rvStatus || await reviewBucketStatus(student.id);
+        // _rvStatus của HÔM QUA (trang để qua đêm) không được dùng cho hôm nay — R1#5.
+        const stNow = (_rvStatus?.ngay === todayStr() && _rvStatus) || await reviewBucketStatus(student.id);
         _rvStatus = stNow;
         if (!xongToanBoReviewFlow(bkNow, stNow)) {
           const m2 = BUCKET_META[mucBatBuocTiepTheo(bkNow, stNow)];
