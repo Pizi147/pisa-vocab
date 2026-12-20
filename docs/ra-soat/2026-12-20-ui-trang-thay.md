@@ -32,8 +32,8 @@ Không đổi luật học, cách tính số, SQL hay số lượt mạng.
 
 | # | Mức | Chuyện của thầy (trước) | Đề xuất (sau) | Công sức | Cần PG quyết? |
 |---|-----|------------------------|---------------|----------|---------------|
-| 1 | Vừa | Chi tiết bộ trên điện thoại: bảng từ 5 cột phải vuốt ngang, cột **Nghĩa** nằm khuất bên phải (ảnh `chi-tiet-bo-390`) | Điện thoại: mỗi từ là một thẻ (từ · loại · nghĩa · 3 nút), giống Lớp & HS đã làm (A5) | Vừa | Không — chỉ giao diện |
-| 2 | Vừa | Lớp & HS máy tính, lớp 40 em: cột "Mật khẩu" ghi "không lưu" 40 lần; cột "Hoạt động 7 ngày" xếp 3 nhãn chồng nhau → mỗi dòng ~57px, cả lớp dài ~2.300px (ảnh `lop-40-em-1366`) | Mật khẩu vào menu ••• như điện thoại; hoạt động gói một dòng ("im ắng 5 ngày · 4 câu") → lớp 40 em ngắn còn ~1.600px | Vừa | Có — bỏ cột Mật khẩu khỏi bảng |
+| 1 | Vừa | Chi tiết bộ trên điện thoại: bảng từ 5 cột phải vuốt ngang, cột **Nghĩa** nằm khuất bên phải (ảnh `de-xuat-1-chi-tiet-bo-390.png`) | Điện thoại: mỗi từ là một thẻ (từ · loại · nghĩa · 3 nút), giống Lớp & HS đã làm (A5) | Vừa | Không — chỉ giao diện |
+| 2 | Vừa | Lớp & HS máy tính, lớp 40 em: cột "Mật khẩu" ghi "không lưu" 40 lần; cột "Hoạt động 7 ngày" xếp 3 nhãn chồng nhau → mỗi dòng ~57px, cả lớp dài ~2.300px (ảnh `de-xuat-2-lop-40-em-1366.png`) | Mật khẩu vào menu ••• như điện thoại; hoạt động gói một dòng ("im ắng 5 ngày · 4 câu") → lớp 40 em ngắn còn ~1.600px | Vừa | Có — bỏ cột Mật khẩu khỏi bảng |
 | 3 | Nhẹ | Lớp 40 em cuộn xuống thì mất dòng tiêu đề cột (Tiến độ / Hoạt động…) | Dòng tiêu đề dính trên cùng khi cuộn | Nhỏ | Không |
 | 4 | Nhẹ | Điện thoại: không có cách xếp thứ tự em trong lớp (kéo-thả chỉ chạy bằng chuột; nay đã ẩn ⠿) | Thêm "Lên / Xuống" trong menu ••• của từng em | Nhỏ | Không |
 | 5 | Nhẹ | Ô ngày hạn hiện theo ngôn ngữ máy: máy cài tiếng Anh thấy "mm/dd/yyyy" — dễ gõ nhầm ngày/tháng | Dưới ô ghi lại ngày đã chọn bằng chữ: "→ Thứ Ba 22/12/2026" | Nhỏ | Không |
@@ -44,3 +44,8 @@ Không đổi luật học, cách tính số, SQL hay số lượt mạng.
 - Không tràn ngang ở 390px; thanh trên điện thoại vẫn một hàng tab, cao ≤ 120px.
 - Bản in: mỗi em một trang, nền trắng chữ đen.
 - Đề xuất cũ 10/12 (#1–#5 đã làm ở đợt A; #6 "7 ngày cạnh In báo cáo", #7 nhãn tiếng Anh, #8 ⠿ trên điện thoại): nay đã xong ở bảng trên.
+
+## Ghi chú về ảnh
+- Ảnh "toàn trang" của Playwright đổi khung hình lúc chụp nên KHÔNG giữ trạng thái "máy cảm ứng": ảnh sau vẫn vẽ tay
+  cầm ⠿ và gợi ý phím ↑↓ Enter Esc. Trên máy thật chúng đã ẩn — phép thử `@390 cảm ứng` / `@768 cảm ứng` đo trực tiếp.
+- Ảnh có cặp trước/sau: #1 (tab, nút), #5 (Vừa xem), #6 (thẻ lớp 768), #8 (menu tài khoản), #9 (gán nhanh), #15 (đăng ký), #16 (Đoán từ).
