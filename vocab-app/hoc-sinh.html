@@ -2430,8 +2430,9 @@
       const tile = (cls, ic, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${icon(ic)}${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("pg-tiles").innerHTML =
+        // B7 20/12: ghi rõ mẫu số — cùng màn còn "13/14 từ đã học", "0/13 thuộc" (mẫu số khác)
         tile("mint", "trophy", `${mastered}/${live.length}`, "Từ nhớ tốt",
-             `${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
+             `trên ${live.length} từ của các bộ em có · ${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
         tile("sun", "flame", canOn ?? "—", "Cần ôn hôm nay",
              canOn == null ? "chưa tải được — thử mở lại trang"
              : canOn ? (odCon ? `trong đó ${odCon} từ ${homQuaDu ? "quá hạn" : "bỏ quên"}` : "vào mục Ôn tập nhé") + phuCho
