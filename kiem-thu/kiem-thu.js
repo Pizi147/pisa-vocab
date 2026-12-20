@@ -15629,7 +15629,8 @@ HARD.unref && HARD.unref();
   check("M4/M5 — chỉ số lớp là TRUNG BÌNH mỗi em, không phải tổng", () => {
     const src = A.src;
     if (!/trung bình mỗi em/.test(src)) return "ô chỉ số chưa đổi sang trung bình";
-    if (!/trung bình \$\{tb\(mastered\)\}\/\$\{tb\(learned\)\}/.test(src))
+    // rà soát 20/12: thuocHT(...) bọc ngoài để chưa tính xong thì hiện "…" chứ không NaN
+    if (!/trung bình \$\{(thuocHT\()?tb\(mastered\)\)?\}\/\$\{tb\(learned\)\}/.test(src))
       return "dòng lớp vẫn hiện tổng lượt từ đã thuộc";
     return /câu\/em/.test(src) ? true : "badge số câu vẫn là tổng";
   });
@@ -21371,6 +21372,85 @@ HARD.unref && HARD.unref();
       if (hien()) return "đã lưu mà vẫn còn cảnh báo: " + hien();
       return true;
     } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
+  });
+
+  // ============================================================
+  // RÀ SOÁT 20/12 logic-thay — số trang thầy một nghĩa ở mọi màn (docs/ra-soat/2026-12-20-logic-thay.md)
+  // ============================================================
+  await check("RÀ SOÁT 20/12 logic-thay #1: bấm ô 'Em đã học hôm nay' → danh sách ghi 'im ắng' TRỪ ngày rảnh", async () => {
+    // làm bài 8 ngày trước, 6 ngày rảnh sau đó → im ắng 2 ngày (không phải 8)
+    const W = FA.win, d = W.document;
+    const don = dungEmE1("sR2a", "cR2a", 8, i => i >= 1 && i <= 6 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
+    try {
+      W.eval("pgStat = {}");
+      await W.eval("moDsHocSinh('chua-hoc-hom-nay')");
+      const dong = [...d.querySelectorAll("#panel-than .rowlink")].find(b => /sR2a/.test(b.getAttribute("onclick")));
+      const t = chuE1(dong);
+      if (!dong) return "em không có trong danh sách";
+      if (/im ắng 8 ngày/.test(t)) return `còn đếm thô 8 ngày: "${t}"`;
+      return /im ắng 2 ngày/.test(t) ? true : `thiếu 'im ắng 2 ngày': "${t}"`;
+    } finally { W.eval("dongPanel()"); don(); }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #2: chuông 'từ 5 ngày chưa vào học' TRỪ ngày rảnh như Em cần chú ý", async () => {
+    // làm bài 7 ngày trước, 5 ngày rảnh sau đó → im ắng 2 ngày: chuông không được gọi tên em
+    const W = FA.win, id = "sR2b";
+    const don = dungEmE1(id, "cR2b", 7, i => i >= 1 && i <= 5 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
+    try {
+      W.eval("bustQueryCache()"); await W.eval("loadNotifications()");
+      const n = W.eval(`JSON.stringify(_notisAll.find(n => n.key === "quiet5") || null)`);
+      return /Em sR2b/.test(n) ? `chuông vẫn gọi em im ắng 7 ngày thô: ${n.slice(0, 200)}` : true;
+    } finally { don(); }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #3: em ĐÃ KHOÁ không lọt vào số của lớp (Tiến độ dòng lớp · trang lớp · Lớp & HS), như Tổng quan", async () => {
+    // lớp 2 em: em đang học 0 từ quá hạn, em đã khoá 10 từ bỏ quên + im ắng → lớp: 0 quá hạn, 0 im ắng
+    const W = FA.win, d = W.document, loi = [];
+    const don = dungEmE1("sR2c", "cR2c", 0, null, [{ next_review_date: dsRV(5) }]);
+    const nS = DB.students.length, nR = DB.srs_states.length;
+    DB.students.push({ id: "sR2k", display_name: "Em khoá", username: "sR2k", class_id: "cR2c", is_active: false });
+    for (let i = 0; i < 10; i++) DB.srs_states.push({ id: "sR2kr" + i, student_id: "sR2k", word_id: "sR2kw" + i, stage: 3,
+      correct_days: 3, lapses: 0, is_retired: false, self_retired: false, next_review_date: dsRV(-9), last_result_date: dsRV(-12) });
+    W.eval("bustQueryCache()");
+    try {
+      await W.eval("_loadOverviewThat()");
+      const tq = W.eval(`JSON.stringify(ovCache.lop.find(c => c.id === "cR2c"))`);
+      if (!/"od":0/.test(tq)) loi.push(`dựng sai cảnh: Tổng quan lớp ${tq}`);
+      await W.eval("loadProgressData()");
+      const dong = chuE1([...d.querySelectorAll("#pg-class-list .rowlink")].find(b => /cR2c/.test(b.getAttribute("onclick"))));
+      if (/NaN/.test(dong)) loi.push(`Tiến độ › dòng lớp hiện NaN lúc chưa tính xong số đã thuộc: "${dong.slice(0, 120)}"`);
+      if (/quá hạn\/em|im ắng/.test(dong)) loi.push(`Tiến độ › dòng lớp: "${dong.slice(0, 160)}"`);
+      await W.eval("openClassProgress('cR2c')");
+      const oTre = JSON.parse(W.eval(`JSON.stringify({ ids: _actState["pgc-chart"].ids, o: _actState["pgc-chart"].opts.oThem.map(o => o.val) })`));
+      if (oTre.ids.includes("sR2k") || oTre.o.some(v => v)) loi.push(`Tiến độ › trang lớp, biểu đồ: ${JSON.stringify(oTre)}`);
+      const hs = chuE1(d.querySelector("#pgc-tiles .tile .t-val"));
+      if (hs !== "1") loi.push(`ô Học sinh: "${hs}" (phải 1 em đang học)`);
+      await W.eval("loadClasses()");
+      const dau = chuE1(d.querySelector(`#cls-cards [data-class-wrap="cR2c"] .lop-dau`));
+      if (/quá hạn\/em|im ắng/.test(dau)) loi.push(`Lớp & HS, đầu lớp: "${dau.slice(0, 160)}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { DB.students.length = nS; DB.srs_states.length = nR; don(); }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #4: Tiến độ theo bộ — từ máy tự đẩy (em chưa trả lời) KHÔNG tính 'đã có người học'", async () => {
+    const W = FA.win, id = "sR2d";
+    const don = dungEmE1(id, "cR2d", 0, null, [
+      { stage: 1, correct_days: 0, next_review_date: dsRV(-3), auto_qua_han: true },
+      { stage: 1, correct_days: 0, next_review_date: dsRV(-3), auto_qua_han: true },
+      { next_review_date: dsRV(4) }]);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("_loadSetProgressThat('cR2d')");
+      const r = JSON.parse(W.eval(`JSON.stringify(psData.perSet.filter(x => x.set.id === "set${id}").map(x => ({ t: x.touched, l: x.learners })))`));
+      if (!r.length) return "dựng sai cảnh: không thấy bộ";
+      return r[0].t === 1 && r[0].l === 1 ? true : `bộ ghi ${r[0].t} từ đã có người học · ${r[0].l} lượt học (phải 1 · 1)`;
+    } finally { don(); }
+  });
+
+  check("RÀ SOÁT 20/12 logic-thay #5: báo cáo tuần giải thích 'có học' đúng luật ba đường, không chỉ '10 câu'", () => {
+    const m = A.src.match(/Số em có học:[^\n]*\n[^\n]*/);
+    if (!m) return "không thấy dòng 'Số em có học'";
+    return /làm đủ \$\{MOC_CAU_CO_HOC\} câu\)/.test(m[0]) ? `chữ cũ: ${m[0].trim()}` : true;
   });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
