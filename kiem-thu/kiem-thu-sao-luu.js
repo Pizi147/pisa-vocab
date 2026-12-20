@@ -16,9 +16,18 @@ kiem("danh sách bảng sao lưu = mọi bảng trong migration", [...cacBang].s
 
 // --- máy chủ giả: kho_lon có 2500 dòng, cắt cứng 1000/lượt như Supabase; kho_hong trả 500 ---
 const HONG = "word_senses";
+const NHAN = [];   // ĐỀ XUẤT GỘP S2 D6: các lượt nạp (POST) khoi-phuc.js gửi lên
 const sv = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   const bang = u.pathname.split("/").pop();
+  if (q.method === "POST") {
+    let than = ""; q.on("data", d => than += d);
+    return q.on("end", () => {
+      NHAN.push({ bang, url: q.url, prefer: q.headers.prefer || "", key: q.headers.apikey, hang: JSON.parse(than) });
+      if (bang === HONG) { r.writeHead(500); return r.end("hỏng giả"); }
+      r.writeHead(201); r.end();
+    });
+  }
   if (bang === HONG) { r.writeHead(500); return r.end("hỏng giả"); }
   const cot = (u.searchParams.get("order") || "id.asc").split(",")[0].split(".")[0];
   const ds = KHO[bang] = KHO[bang] || Array.from({ length: bang === "students" ? 2500 : bang === "study_sessions" ? 1500 : 3 }, (_, i) => ({ [cot]: i }));
@@ -57,6 +66,32 @@ sv.listen(0, async () => {
     new Set(ss).size === ss.length && Array.from({ length: 1500 }, (_, i) => i).every(i => ss.includes(i)));
   const tt = doc("tom-tat.json");
   kiem("tom-tat.json ghi số dòng + bảng lỗi", tt.bang.students === 2500 && HONG in tt.loi && tt.thoi_diem);
+
+  // --- ĐỀ XUẤT GỘP S2 D6: node kiem-thu/khoi-phuc.js <thư mục> <bảng> nạp lại một bảng từ bản sao lưu ---
+  const khoiPhuc = (args, env) => new Promise(xong => {
+    const c = spawn("node", [path.join(__dirname, "khoi-phuc.js"), ...args], { env: { PATH: process.env.PATH, ...env } });
+    let out = ""; c.stderr.on("data", d => out += d); c.stdout.on("data", d => out += d);
+    c.on("close", status => xong({ status, out }));
+  });
+  const ENV = { SUPABASE_URL: `http://127.0.0.1:${sv.address().port}`, SUPABASE_KEY: "k" };
+  NHAN.length = 0;
+  const thu = await khoiPhuc([ra, "students"], ENV);
+  kiem("D6 khôi phục: mặc định CHẠY THỬ — không ghi gì, báo số dòng + cách ghi thật",
+    thu.status === 0 && !NHAN.length && /2500/.test(thu.out) && /--ghi/.test(thu.out));
+  const that = await khoiPhuc([ra, "students", "--ghi"], ENV);
+  const hang = NHAN.flatMap(n => n.hang);
+  kiem("D6 khôi phục: --ghi nạp ĐỦ 2500 dòng, chia lượt, mỗi lượt là upsert theo khoá chính",
+    that.status === 0 && hang.length === 2500 && new Set(hang.map(x => x.id)).size === 2500 && NHAN.length > 1
+    && NHAN.every(n => n.bang === "students" && /merge-duplicates/.test(n.prefer) && /on_conflict=id/.test(n.url) && n.key === "k"));
+  fs.writeFileSync(path.join(ra, HONG + ".json"), JSON.stringify([{ id: 1 }, { id: 2 }]));
+  const hong = await khoiPhuc([ra, HONG, "--ghi"], ENV);
+  kiem("D6 khôi phục: máy chủ chối → thoát 1, báo lỗi", hong.status === 1 && /LỖI/.test(hong.out));
+  const sai = await khoiPhuc([ra, "bang_khong_co", "--ghi"], ENV);
+  const thieuTep = await khoiPhuc([path.join(ra, "khong-co"), "students", "--ghi"], ENV);
+  const thieuKhoa = await khoiPhuc([ra, "students", "--ghi"], {});
+  kiem("D6 khôi phục: bảng lạ / thiếu tệp / thiếu secret → thoát khác 0, không gửi gì",
+    sai.status !== 0 && thieuTep.status !== 0 && thieuKhoa.status !== 0 && NHAN.filter(n => n.bang !== "students" && n.bang !== HONG).length === 0);
+
   sv.close(); fs.rmSync(ra, { recursive: true, force: true });
   console.log(`Tổng: ${tong} phép thử, ${loi} lỗi`);
   process.exit(loi ? 1 : 0);

@@ -19,6 +19,7 @@
 | A16 (UT4) | menu ••• "▲ Lên trên / ▼ Xuống dưới" → `doiChoHS` (đang sắp kiểu khác thì về "Thứ tự đã xếp" trước) |
 | A17 (UT5) | `ghiNgayBangChu`: mọi ô `type=date` có `.ngay-chu` "→ Thứ ba 22/12/2026" |
 | A18 (UT6) | CSS ≤ 600px: ẩn tên bộ cuối đường dẫn + `#sd-doi-bo` |
+| D6 | `kiem-thu/khoi-phuc.js <thư mục> <bảng> [--ghi]`: mặc định chạy thử; `--ghi` upsert 500 dòng/lượt theo khoá trong `BANG` (sao-luu.js). Phép thử trong `kiem-thu-sao-luu.js`. HUONG-DAN-SAO-LUU.md cập nhật |
 | B13 (UT2) | bảng 5 cột (bỏ Mật khẩu; dòng mật khẩu trong ••• mọi cỡ màn); ô hoạt động một dòng, "lần cuối" vào chú thích. Lớp 40 em @1366: 106 → 67px/dòng |
 
 ## Còn lại
