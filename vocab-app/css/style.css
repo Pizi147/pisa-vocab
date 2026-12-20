@@ -2971,7 +2971,6 @@ details.card > summary:hover { color: var(--accent); }
 /* có khối chúc mừng ở trên thì "Xong lượt" chỉ còn là tiêu đề phụ của phần số liệu */
 .man-xong .xong-hom-nay + h2 { font-size: 1.3rem; margin-bottom: var(--s-3); }
 /* dòng ngắn các từ chưa đúng trong thẻ kết quả */
-.ds-sai { margin: 0 0 var(--s-3); font-size: .95rem; line-height: 1.6; overflow-wrap: anywhere; }
 /* "Đi đâu khác": nút phụ gom lại (tối đa 3 nút hiện trên màn kết quả) */
 .xong-them { margin-top: var(--s-4); }
 .xong-them > summary {

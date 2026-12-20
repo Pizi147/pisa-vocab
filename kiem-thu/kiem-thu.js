@@ -17996,8 +17996,8 @@ HARD.unref && HARD.unref();
         if (vui()) loi.push("bài tập sai 2 bỏ 1 vẫn 🎉");
         if (hien().length > 3) loi.push("bài tập: " + hien().length + " nút hiện");
         if (!the().querySelector("details.xong-them .nut-hang.phu")) loi.push("bài tập: nút đi đâu không gom vào 'Đi đâu khác'");
-        const ds = document.getElementById("ds-sai");
-        if (!ds || ds.classList.contains("hidden") || !/habitat/.test(ds.textContent)) loi.push("bài tập: thiếu dòng từ chưa đúng");
+        // B9 20/12: từ sai chỉ kể ở khối "Đọc lại" (#recap), không còn dòng ngắn #ds-sai
+        if (document.getElementById("ds-sai")) loi.push("bài tập: còn dòng ngắn 'Từ chưa đúng' trùng khối Đọc lại");
         sessionResults = async () => ({ correct: 10, wrong: 0, skipped: 0 });
         curSession = { ...bai }; await renderDone();
         if (!vui()) loi.push("bài tập đúng hết mà không 🎉");

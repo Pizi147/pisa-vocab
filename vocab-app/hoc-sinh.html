@@ -3838,14 +3838,13 @@
       // còn lượt, không thì "học bộ tiếp theo".
       // Pop sticker đợt 2: 🎉 CHỈ khi không sai, không bỏ qua câu nào (như màn bài ôn) —
       // chúc mừng cả khi sai 7/10 là lời khen rỗng. Tối đa 3 nút hiện; "Chọn dạng khác" /
-      // "Xem danh sách từ" gom vào "Đi đâu khác" (nutXongHtml). Từ chưa đúng: renderRecap.
+      // "Xem danh sách từ" gom vào "Đi đâu khác" (nutXongHtml). Từ chưa đúng: renderRecap (khối dưới).
       const tong = r.correct + sai;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
           <h2>Xong lượt ${curSession.round_no}${def.limited ? "/" + cfg.max_rounds_per_day : ""}!${tong && !sai ? " " + icon("sparkles") : ""}</h2>
           ${kqSoHtml(r)}
           ${hetLuot}
-          <p class="ds-sai hidden" id="ds-sai"></p>
           ${nutXongHtml([nextBtn, nextSetBtn(!coNutLuot)], `<div class="nut-hang phu">
             <button class="btn-ghost" onclick="openModePicker()">${icon("list")} Chọn dạng khác</button>
             <button class="btn-ghost" onclick="openSet(curSetId)">${icon("book")} Xem danh sách từ</button>
@@ -4009,8 +4008,8 @@
       // em nhiều khả năng muốn về nhất, và nó nhắc em rằng web nhớ đường lui.
       const nutVe = (key, ico, chu, goi) =>
         `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${icon(ico)} ${chu}</button>`;
-      // Pop sticker đợt 2: thứ tự = chúc mừng (nếu xong hết) → số đúng/sai → từ chưa
-      // đúng → tối đa 3 nút (tính cả nút trong khối chúc mừng) → "Đi đâu khác".
+      // Pop sticker đợt 2: thứ tự = chúc mừng (nếu xong hết) → số đúng/sai
+      // → tối đa 3 nút (tính cả nút trong khối chúc mừng) → "Đi đâu khác".
       const nutFc = `<button class="${retryBtn || nutMucKhac.length || khoiCoNut ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>`;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
@@ -4018,7 +4017,6 @@
           <h2>Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}${wrongN || !tong ? "" : " " + icon("sparkles")}</h2>
           ${kqSoHtml(r)}
           ${msg ? `<p class="muted">${msg}</p>` : ""}
-          <p class="ds-sai hidden" id="ds-sai"></p>
           <p class="muted xong-ghi">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
           ${nutXongHtml([nutLamLai, ...nutMucKhac, nutFc], `<div class="nut-hang phu">
             ${nutVe("home", "home", "Trang chủ", "showHome()")}
@@ -4039,14 +4037,7 @@
       if (!el) return;
       const words = await sessionWrongWords(student.id, sessionId);
       if (!words.length) return;
-      // Pop sticker đợt 2: dòng NGẮN các từ chưa đúng ngay trong thẻ kết quả (cùng
-      // một lượt đọc, không hỏi kho thêm) — em thấy liền mà không phải cuộn xuống khối dưới.
-      const ngan = document.getElementById("ds-sai");
-      if (ngan) {
-        ngan.innerHTML = `Từ chưa đúng: ${words.slice(0, 8).map(w => `<b>${esc(w.term)}</b>`).join(" · ")}`
-          + (words.length > 8 ? ` · +${words.length - 8} từ` : "");
-        ngan.classList.remove("hidden");
-      }
+      // B9 20/12: bỏ dòng ngắn "Từ chưa đúng: a · b · c" trong thẻ kết quả — khối dưới đã kể đủ các từ.
       el.innerHTML = `
         <div class="section-title"><h2>${icon("book")} Đọc lại ${words.length} từ em chưa đúng</h2><span class="line"></span></div>
         <div class="card">${words.map(w => {
