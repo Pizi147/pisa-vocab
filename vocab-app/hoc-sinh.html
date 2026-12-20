@@ -438,6 +438,9 @@
     document.getElementById("nav-review").onclick = e => { e.preventDefault(); if (!quaLoiThoat()) showReviewHub(); };
 
     // ---------------- TRANG CHỦ ----------------
+    // Đề xuất gộp 20/12 B6 (PG chọn a): đầu trang chủ chỉ tên gọi — 2 chữ cuối ("Khánh Linh").
+    // Tên đủ 5–6 chữ chiếm 6 dòng ở 360px, đẩy nút Ôn tập xuống. Menu tài khoản vẫn tên đủ.
+    function tenGoi(ten) { return String(ten || "").trim().split(/\s+/).slice(-2).join(" "); }
     // ⚠️ LƯỚI AN TOÀN CỦA TRANG CHỦ.
     //
     // Mọi lượt đọc quyết định việc học nay đều NÉM LỖI thay vì trả rỗng (đó là
@@ -453,7 +456,7 @@
           "Chưa tải được dữ liệu học tập — chưa chắc em đã xong bài hôm nay đâu nhé. "
           + "Mạng ổn hơn thì bấm Thử lại.", () => showHome());
         const el = document.getElementById("home-greet");
-        if (el) el.textContent = student.display_name;
+        if (el) el.textContent = tenGoi(student.display_name);
         const d = document.getElementById("home-date");
         // U1 10/12: câu dài cũ chui dưới chip chuỗi + tràn 32px ở 360px; băng phía trên đã nói đủ
         if (d) d.textContent = "· chưa tải được";
@@ -588,7 +591,7 @@
       const hr = new Date().getHours();
       document.querySelector("#view-home .chao-loi").textContent =
         hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
-      document.getElementById("home-greet").textContent = student.display_name;
+      document.getElementById("home-greet").textContent = tenGoi(student.display_name);
       // đợt 2: chỉ ngày/tháng — có năm thì "Chào buổi sáng · 19/11/2026" không vừa cạnh chip
       // chuỗi + nút ⓘ (360–390px) và cả cụm ngày rớt xuống dòng, mở đầu bằng dấu "·"
       document.getElementById("home-date").textContent = "· " + fmtDate(today).slice(0, 5);
