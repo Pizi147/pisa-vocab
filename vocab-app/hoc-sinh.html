@@ -2286,7 +2286,7 @@
           ${noiHtml}
         </div>`;
       document.getElementById("mode-buttons").innerHTML =
-        sec(icon("sparkles") + " Nên làm trước", "em tự viết ra từ — sát đề thi nhất",
+        sec(icon("sparkles") + " Nên làm trước", "sát đề thi nhất",
             noiKey ? dang(uu.find(([k]) => k === noiKey), true).html : "") +
         sec(icon("list") + " Các dạng khác", "luyện thêm cho nhớ lâu",
             dongGon.length ? `<div class="mode-ds">${dongGon.map(x => dang(x, false).html).join("")}</div>` : "");
@@ -2732,7 +2732,7 @@
           const trong = !!bundle && !ms.inProgress && !theCuaCheDo(bundle.words, k).length;
           const status = ms.inProgress
             ? `<span class="badge orange">${icon("pause")} đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
-            : trong ? `<span class="badge">chưa có dữ liệu</span>`
+            : trong ? `<span class="badge">${k === "synonym" ? "bộ này chưa có từ đồng nghĩa" : "bộ này chưa có thẻ"}</span>`
             : `<span class="badge">đã xem ${ms.completedTotal} lượt</span>`;
           return `<button class="mode-card primary${trong ? " locked" : ""}"${trong ? ` aria-disabled="true"` : ""} onclick="moTheGhiNho('${k}')">
             <span class="m-ico">${icon(m.icon)}</span>
@@ -3639,7 +3639,7 @@
         ${dau}
         <div class="xd-ghi">${
           laDongNghia ? "Tất cả từ đồng nghĩa của từ này — gõ từ nào cũng được tính đúng"
-                      : `Tất cả ${senses.length} nghĩa của từ này`}</div>
+                      : senses.length > 1 ? `Tất cả ${senses.length} nghĩa của từ này` : "Nghĩa của từ này"}</div>
         ${dong}</div>`;
     }
 

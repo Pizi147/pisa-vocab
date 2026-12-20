@@ -21373,6 +21373,50 @@ HARD.unref && HARD.unref();
     } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
   });
 
+  // ============================================================
+  // RÀ SOÁT 20/12 ui-phia-em (U1) — chữ cho em lớp nhỏ: không nói sai, không nói kiểu máy
+  // ============================================================
+  check("RÀ SOÁT 20/12 ui-phia-em: sai câu, từ chỉ 1 nghĩa → 'Nghĩa của từ này' (không 'Tất cả 1 nghĩa')", () => {
+    const r = S.win.eval(`(function(){
+      const se = d => ({ part_of_speech: "noun", definition: d, word_synonyms: [] });
+      const mot = xemDayDu({ kind: "cloze_type", answer: "habitat", tuDayDu: { term: "habitat", word_senses: [se("môi trường sống")] } });
+      const hai = xemDayDu({ kind: "cloze_type", answer: "bank", tuDayDu: { term: "bank", word_senses: [se("ngân hàng"), se("bờ sông")] } });
+      if (/Tất cả 1 nghĩa/.test(mot)) return "1 nghĩa mà ghi 'Tất cả 1 nghĩa'";
+      if (!/Nghĩa của từ này/.test(mot)) return "1 nghĩa: không có dòng 'Nghĩa của từ này'";
+      return /Tất cả 2 nghĩa/.test(hai) ? "OK" : "2 nghĩa: mất 'Tất cả 2 nghĩa'";
+    })()`);
+    return r === "OK" ? true : r;
+  });
+  await check("RÀ SOÁT 20/12 ui-phia-em: 'Nên làm trước' không hứa 'tự viết ra từ' khi thẻ nổi là dạng chọn đáp án", async () => {
+    S.win.eval(`curSetId = "set1";`);
+    await S.win.eval(`openModePicker()`);
+    await wait(300);
+    const sec = sd.querySelector("#mode-buttons .mode-sec");
+    if (!sec) return "không vẽ màn chọn dạng";
+    const goiY = sec.querySelector(".mode-sec-title .muted").textContent;
+    const ten = sec.querySelector(".mode-card.noi .m-name").textContent.trim();
+    const k = S.win.eval(`Object.keys(MODES_V3).find(k => MODES_V3[k].label === ${JSON.stringify(ten)})`);
+    const loai = S.win.eval(`MODES_V3[${JSON.stringify(k)}].type`);
+    if (loai === "choice" && /tự viết/.test(goiY)) return `thẻ nổi "${ten}" là chọn đáp án mà tiêu đề ghi "${goiY}"`;
+    return /sát đề thi/.test(goiY) ? true : "mất ý 'sát đề thi': " + goiY;
+  });
+  await check("RÀ SOÁT 20/12 ui-phia-em: Chọn Flashcard — bộ chưa có đồng nghĩa ghi rõ lý do, không 'chưa có dữ liệu'", async () => {
+    const r = await S.win.eval(`(async function(){
+      const g = getFlashcardStatuses, kh = "bundle:" + student.id + ":" + curSetId;
+      try {
+        getFlashcardStatuses = async () => ({ meaning: { inProgress: null, completedTotal: 0 }, synonym: { inProgress: null, completedTotal: 0 } });
+        const w = id => ({ id, term: id, _srs: null, word_senses: [{ id: "se" + id, definition: "nghĩa", word_synonyms: [] }] });
+        _qCache.set(kh, { t: Date.now(), p: Promise.resolve({ words: [w("u1a"), w("u1b")] }) });
+        await openFlashcardPicker();
+        const dn = [...document.querySelectorAll("#fc-mode-buttons .mode-card")].find(b => /đồng nghĩa/i.test(b.querySelector(".m-name").textContent));
+        const nhan = dn && dn.querySelector(".m-status, .badge") ? dn.querySelector(".badge").textContent : "";
+        if (/dữ liệu/.test(nhan)) return "vẫn ghi: " + nhan;
+        return /chưa có từ đồng nghĩa/.test(nhan) ? "OK" : "nhãn: " + nhan;
+      } finally { getFlashcardStatuses = g; _qCache.delete(kh); switchView("home"); }
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
