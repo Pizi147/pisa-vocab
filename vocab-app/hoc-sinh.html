@@ -1175,7 +1175,8 @@
       // biến cho cả hai rồi còn nhân CAU_MOI_TU lên nó — phần đang làm dở bị nhân
       // hai lần, ước lượng vọt lên gấp mấy lần sự thật, em nhìn vào là nản.
       // Hỏi đúng hàm đếm chung trong engine, giống hệt nút lớn trang chủ.
-      const dem = demConLaiTong(bk, status);
+      // Còn việc bắt buộc → chỉ đếm phần bắt buộc, như nút lớn trang chủ (RÀ SOÁT 20/12 R1).
+      const dem = mucBatBuocTiepTheo(bk, status) ? demConLaiBatBuoc(bk, status) : demConLaiTong(bk, status);
       const tongConLai = dem.tu;
       const uocPhutTong = uocLuongPhut(dem.cau, bk.giayMoiCau);
       const tongTu = thuTu.reduce((n, k) => n + (bk[k] || []).length, 0);
@@ -1194,12 +1195,14 @@
       // trong khi mục quá hạn 1 ngày còn chưa đụng. Trang chủ lại chỉ đúng sang mục
       // quá hạn 1 ngày — hai màn hình bảo em làm hai việc khác nhau.
       const gapNhat = mucBatBuocTiepTheo(bk, status) || thuTu.find(k => conLaiCua(k) > 0);
+      // Bài đang dở: phút của PHẦN CÒN LẠI của bài đó — đúng số nút lớn trang chủ ghi (RÀ SOÁT 20/12 R1).
+      const uocNut = gapNhat && status.inProg[gapNhat] ? uocLuongPhut(conLaiCua(gapNhat), bk.giayMoiCau) : uocPhutTong;
       document.getElementById("rh-tong").innerHTML = gapNhat
         // Pop sticker 11/2026: nút đen to như khối vàng trang chủ (.btn-ink), biểu tượng SVG.
         ? `<button class="cta-main btn-ink ${BUCKET_META[gapNhat].cls}" onclick="moMucOn('${gapNhat}')">
              <span class="c-ico">${icon(status.inProg[gapNhat] ? "next" : "pencil")}</span>
              <span class="c-txt"><b>${status.inProg[gapNhat] ? "Làm tiếp bài đang dở" : `Ôn tất cả — ${tongConLai} từ`}${
-               uocPhutTong ? ` · ${uocPhutTong}` : ""}</b>
+               uocNut ? ` · ${uocNut}` : ""}</b>
                <span>Bắt đầu từ mục "${BUCKET_META[gapNhat].title}"</span></span>
              <span class="c-go">${icon("next")}</span></button>`
         // ⚠️ KHÔNG ghi cứng "Về trang chủ học từ mới ở các bộ nhé". Câu đó trái hẳn
@@ -1248,7 +1251,7 @@
         // Lúc em làm, mấy từ này chưa có câu nào để hỏi. Giờ thầy/cô soạn xong rồi.
         // Đây không phải phần thưởng thêm lượt, mà là trả lại phần em vốn phải được
         // học hôm nay. Để riêng một nhánh vì lời trên nút phải nói đúng chuyện đó.
-        else if (chuaHoiN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("pencil")} Làm nốt ${chuaHoiN} từ vừa có nội dung${phutCua(chuaHoiN * CAU_MOI_TU)}</button>`;
+        else if (chuaHoiN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("pencil")} Làm nốt ${chuaHoiN} từ chưa ôn${phutCua(chuaHoiN * CAU_MOI_TU)}</button>`;
         else if (wrongN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("refresh")} Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
         else nutChinh = `<button class="btn-ink rh-nut" disabled>${icon("check")} Đã đúng hết</button>`;
 
@@ -1362,7 +1365,9 @@
       // ⚠️ Bản cũ ở đây cộng số CÂU khi đang làm dở rồi dán nhãn "từ", và còn nhân
       // CAU_MOI_TU lên chính con số đó để tính phút — nhân hai lần. Nay hỏi hàm đếm
       // chung trong engine, nó trả riêng số từ và số câu.
-      const dem = demConLaiTong(bk, status);
+      // ⚠️ CHỈ PHẦN BẮT BUỘC (RÀ SOÁT 20/12 R1): nút lớn chỉ nhận việc bắt buộc, nên số trên nút cũng vậy —
+      // lượt phụ của mục quá hạn đã xong không cộng vào. Khối Hôm nay dùng chung con số này.
+      const dem = demConLaiBatBuoc(bk, status);
       const tongConLai = dem.tu;
 
       if (urgent) {
@@ -1431,7 +1436,10 @@
       // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
-      veMucTieu({ need, doneW, soMuc: soMucConViec,
+      // ⚠️ "Xong" theo LUẬT (mucBatBuocTiepTheo), không theo "đã đụng đủ từ" (RÀ SOÁT 20/12 R1): lượt 1 còn
+      // 5 từ sai thì em đã đụng 20/20 từ nhưng chưa xong — khối này từng chúc "Xong mục tiêu… xong hết việc"
+      // ngay cạnh nút "Ôn tập hôm nay — 5 từ", em tin chữ to rồi nghỉ, mất chuỗi.
+      veMucTieu({ need, doneW, soMuc: dem.muc || soMucConViec, con: dem.tu, xong: !urgent,
                   chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
                     : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi) });
 
@@ -1462,16 +1470,19 @@
     // Dòng luật chuỗi (PG chọn A, 09/12/2026): số liệu thật — em làm 233 câu bài trong
     // bộ mà chuỗi vẫn 0, tưởng web tính sai. Luật giữ nguyên, chỉ nói ra lúc còn việc ôn.
     // `chuoi` (R2#7): câu "còn thiếu gì để giữ chuỗi" từ loiGiuChuoi. Không truyền = câu luật cũ.
-    function veMucTieu({ need, doneW, soMuc, chuoi }) {
+    // `xong` / `con` (RÀ SOÁT 20/12 R1): xong phần bắt buộc chưa · số từ bắt buộc còn lại (demConLaiBatBuoc).
+    // Không truyền = luật cũ (đụng đủ từ là xong) — phép thử bố cục gọi bằng số mẫu.
+    function veMucTieu({ need, doneW, soMuc, chuoi, con = null, xong = null }) {
       const gc = document.getElementById("goal-card");
       if (!need && !_todayWords) { gc.style.display = "none"; return; }
-      const finished = need > 0 && doneW >= need;
+      const finished = need > 0 && (xong == null ? doneW >= need : xong);
+      const conTu = con == null ? Math.max(0, need - doneW) : con;
       gc.style.display = "";
       gc.innerHTML = `
         <div class="goal-text">
           <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay!" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
           <p class="goal-so">${need ? `${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
-          <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.`}</p>
+          <p class="goal-big">${finished || !need ? xongThiLamGi() : conTu ? `Còn <b>${conTu} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.` : "Làm nốt bài đang dở là xong hôm nay."}</p>
           ${chuoi ? `<p class="goal-chuoi muted">${chuoi}</p>`
             : finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
         </div>`;
@@ -2394,9 +2405,11 @@
       let canOn = null, cho = 0, odCon = 0;
       try {
         const [bkOn, stOn] = await Promise.all([layBuckets(), reviewBucketStatus(student.id)]);
-        canOn = demConLaiTong(bkOn, stOn).tu;
+        // Phần BẮT BUỘC còn lại, như nút lớn (RÀ SOÁT 20/12 R1): lượt phụ của mục quá hạn không phải "cần ôn".
+        canOn = demConLaiBatBuoc(bkOn, stOn).tu;
         cho = (bkOn.hoanLai || []).length;
-        odCon = demConLai("od1", bkOn, stOn).tu + demConLai("od2", bkOn, stOn).tu;
+        odCon = ["od1", "od2"].filter(k => (bkOn[k] || []).length && !xongBatBuoc(k, bkOn, stOn))
+          .reduce((n, k) => n + demConLai(k, bkOn, stOn).tu, 0);
       } catch (e) { console.warn("ô Cần ôn hôm nay:", e?.message || e); }
       // Hôm qua em đã giữ chuỗi → từ quá hạn hôm nay là phần chờ tới lượt hôm qua, không phải "bỏ quên".
       const homQuaDu = (act.ngayChuoi || []).includes(addDaysStr(-1));

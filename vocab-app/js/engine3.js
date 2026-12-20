@@ -5578,6 +5578,17 @@ function demConLaiTong(bk, status) {
     return { tu: a.tu + d.tu, cau: a.cau + d.cau };
   }, { tu: 0, cau: 0 });
 }
+// Chỉ phần BẮT BUỘC còn lại: mục chưa xongBatBuoc. Lượt phụ của mục quá hạn đã xong 1 lượt KHÔNG tính
+// (RÀ SOÁT 20/12 R1): nút chính, khối Hôm nay, ô "Cần ôn hôm nay" cùng nói một số — trước đây nút đòi
+// "23 từ" trong khi phần bắt buộc chỉ còn 20, ô Tiến độ ghi "3 từ cần ôn" khi em đã xong hết.
+// muc = số mục còn việc bắt buộc.
+function demConLaiBatBuoc(bk, status) {
+  return ["od2", "od1", "today"].reduce((a, k) => {
+    if (!(bk?.[k] || []).length || xongBatBuoc(k, bk, status)) return a;
+    const d = demConLai(k, bk, status);
+    return { tu: a.tu + d.tu, cau: a.cau + d.cau, muc: a.muc + 1 };
+  }, { tu: 0, cau: 0, muc: 0 });
+}
 
 // Ngày hôm nay em đã xong phần ôn bắt buộc chưa?
 // Trả về null nếu hôm nay KHÔNG có mục nào có việc — ngày đó thuộc diện "ngày
@@ -5646,7 +5657,9 @@ function _loiGiuChuoi(bk, status, daCo, choGiu) {
   if (xong) return "Em đã xong phần ôn hôm nay.";
   if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày 🧊`;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
-  const tu = coViec.reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
+  // Chỉ mục CHƯA đủ cho chuỗi — lượt phụ của mục quá hạn đã đủ 1 lượt không phải điều kiện giữ chuỗi.
+  const tu = coViec.filter(k => !duChoChuoi(k, bk, status))
+    .reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
   const them = boQua ? " Lượt bấm Bỏ qua gần hết không được tính." : "";
   if (tu > 0) return `Ôn xong ${tu} từ này là giữ được chuỗi hôm nay.` + them;

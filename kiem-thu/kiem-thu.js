@@ -21373,6 +21373,86 @@ HARD.unref && HARD.unref();
     } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
   });
 
+  // ============================================================
+  // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
+  // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
+  // ============================================================
+  await Promise.all(pending);
+  {
+    // RÀ SOÁT 20/12 logic-em — em riêng (sR1) trên trang riêng, luồng thật, cắt kho giả về độ dài cũ.
+    const khoR1 = async (tu, fn, them = null) => {
+      const moc = Object.fromEntries(Object.keys(DB).filter(k => Array.isArray(DB[k])).map(k => [k, DB[k].length]));
+      const cu = { RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT };
+      RPC_BAT = true; RPC_VER = 23; V21_BAT = V22_BAT = V23_BAT = true;
+      let P = null;
+      try {
+        DB.classes.push({ id: "cR1", name: "Lớp R1", sort_order: 98, level: "5.5" });
+        DB.students.push({ id: "sR1", display_name: "Em R1", username: "sR1", class_id: "cR1", is_active: true, sort_order: 98 });
+        DB.vocab_sets.push({ id: "setR1", title: "Bộ R1", group_id: "g1", is_published: false, sort_order: 98, description: "" });
+        DB.vocab_set_assignments.push({ id: "asgR1", set_id: "setR1", class_id: "cR1", student_id: null, deadline: null, deadline_done: false });
+        tu.forEach(([id, bac, hen = 0]) => {
+          DB.vocab_words.push({ id, term: "r" + id + "x", phonetic: null, set_id: "setR1", created_at: iso(-60) });
+          DB.word_senses.push({ id: "d" + id, word_id: id, part_of_speech: "noun", definition: "nghĩa " + id, example_sentence: "", sort_order: 0 });
+          DB.word_synonyms.push({ id: "y" + id, sense_id: "d" + id, synonym_text: "dn" + id, sort_order: 0 });
+          if (bac) DB.srs_states.push({ id: "r" + id, student_id: "sR1", word_id: id, stage: bac, correct_days: bac,
+            lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false, recover_stage: null,
+            next_review_date: ds(hen), last_result_date: ds(-3) });
+        });
+        if (them) them();
+        P = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+        await wait(400);
+        return await fn(P);
+      } finally {
+        if (P) P.win.close();
+        Object.entries(moc).forEach(([k, n]) => { DB[k].length = n; });
+        ({ RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT } = cu);
+      }
+    };
+    const TU_R1 = n => Array.from({ length: n }, (_, i) => ["r1w" + i, 2, 0]);
+    // Làm hết lượt đang mở của mục k, sai đúng `soSai` từ đầu tiên.
+    const LAM_LUOT_R1 = `async function lamLuot(k, soSai) {
+      curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+      const x = await startReviewBucket(student, k, bk, true); const ss = x.session; const sai = new Set();
+      while (ss.status !== "completed" && ss.current_index < ss.question_order.length) {
+        const it = ss.question_order[ss.current_index];
+        if (!sai.has(it.word_id) && sai.size < soSai) sai.add(it.word_id);
+        await submitAnswer(student.id, ss, it, sai.has(it.word_id) ? "wrong" : "correct");
+      }
+      danhDauBucketsCu(); bustQueryCache(); return ss;
+    }`;
+    const VE_TRANG_CHU_R1 = `async function veTrangChu() {
+      curBuckets = null; bustQueryCache(); _homeAct = { todayWordIds: null }; await _showHomeThat();
+      const t = id => document.getElementById(id).textContent.replace(/\\s+/g, " ").trim();
+      return { cta: t("cta-main"), goal: t("goal-card") };
+    }`;
+
+    await check("RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai → khối Hôm nay KHÔNG chúc 'xong', cùng số 5 với nút chính", () => khoR1(TU_R1(20), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1}; ${VE_TRANG_CHU_R1};
+        await lamLuot("today", 5); return JSON.stringify(await veTrangChu()); })()`));
+      const loi = [];
+      if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
+      if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
+      if (!/Còn 5 từ/.test(r.goal)) loi.push("khối Hôm nay không nói còn 5 từ: " + r.goal);
+      return loi.length ? loi.join(" · ") : true;
+    }));
+    await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
+      khoR1([...TU_R1(20), ...Array.from({ length: 10 }, (_, i) => ["r1o" + i, 2, -1])], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1}; ${VE_TRANG_CHU_R1};
+        await lamLuot("od1", 3); const v = await veTrangChu();
+        await _showMyProgressThat(); v.tile = document.getElementById("pg-tiles").textContent.replace(/\\s+/g, " ");
+        curBuckets = null; await _showReviewHubThat(); v.hub = document.getElementById("rh-tong").textContent.replace(/\\s+/g, " ");
+        return JSON.stringify(v); })()`));
+      const loi = [];
+      if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
+      if (!/Còn 20 từ trong 1 mục/.test(r.goal)) loi.push("khối Hôm nay: " + r.goal);
+      if (!/Ôn xong 20 từ này/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
+      if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
+      return loi.length ? loi.join(" · ") : true;
+    }));
+  }
+  // --- hết RÀ SOÁT 20/12 logic-em ---
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
