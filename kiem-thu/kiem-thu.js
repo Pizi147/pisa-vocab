@@ -21935,6 +21935,126 @@ HARD.unref && HARD.unref();
     return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
   });
 
+  // --- đề xuất gộp S3 UE6 ---
+  await check("ĐỀ XUẤT GỘP S3 UE6: flashcard — 'chạm để lật' chỉ ghi MỘT lần (bỏ dòng trên thẻ)", async () => {
+    await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+    await wait(300);
+    S.win.eval(`fc.flipped = false; renderFlashcard();`);
+    const a = S.win.document.getElementById("fc-area");
+    const r = a.querySelector(".fc-cham") || /chạm vào thẻ để lật/.test(a.textContent) ? "trên thẻ vẫn còn 'chạm vào thẻ để lật'" : true;
+    S.win.eval(`switchView("home")`);
+    return r;
+  });
+
+  // --- đề xuất gộp S3 D5 ---
+  check("ĐỀ XUẤT GỘP S3 D5: bản web mới cài xong → băng nhỏ 'Có bản mới — bấm để tải lại'; lần cài đầu thì không; icon.svg nằm trong vỏ offline", () => {
+    const w = S.win;
+    if (typeof w.theoDoiBanMoi !== "function") return "chưa có theoDoiBanMoi";
+    const loi = [];
+    const sw = (ctl) => { const t = new w.EventTarget(); t.controller = ctl; t.getRegistration = () => Promise.resolve(null); return t; };
+    const dau = sw(null); w.theoDoiBanMoi(dau, () => {});
+    dau.dispatchEvent(new w.Event("controllerchange"));
+    if (w.document.querySelector('[data-cb="ban-moi"]')) loi.push("lần cài đầu (chưa có bản cũ) vẫn hiện băng");
+    let taiLai = 0;
+    const moi = sw({}); w.theoDoiBanMoi(moi, () => taiLai++);
+    moi.dispatchEvent(new w.Event("controllerchange"));
+    const o = w.document.querySelector('[data-cb="ban-moi"]');
+    if (!o) loi.push("bản mới nắm trang mà không hiện băng");
+    else {
+      if (!/Có bản mới — bấm để tải lại/.test(o.textContent)) loi.push("chữ băng: " + o.textContent.trim());
+      if (o.getAttribute("role") === "alert") loi.push("băng tin vui mà role=alert (đọc như sự cố)");
+      o.querySelector(".cb-btn")?.click();
+      if (taiLai !== 1) loi.push("bấm nút không tải lại trang");
+      w.xoaCanhBao("ban-moi");
+    }
+    const sv = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "service-worker.js"), "utf8");
+    const shell = (sv.match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || "";
+    if (!/"icon\.svg"/.test(shell)) loi.push("icon.svg chưa nằm trong SHELL");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- đề xuất gộp S3 E4 + UE2 ---
+  check("ĐỀ XUẤT GỘP S3 E4·UE2: khối Ôn hôm nay — số to 'đã làm 20/20 từ', bỏ câu 'Còn N từ trong M mục', câu chuỗi 'Ôn xong là giữ chuỗi 🔥'", () => {
+    const o = JSON.parse(S.win.eval(`(function(){
+      const st = { inProg: {}, done: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
+      const bk = { od2: [], od1: [], today: [1,2,3,4,5,6].map(i => ({ id: "t" + i })) };
+      const chuoi = loiGiuChuoi(bk, st, false);
+      veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi });
+      const gc = document.getElementById("goal-card");
+      return JSON.stringify({ chuoi, so: gc.querySelector(".goal-so")?.textContent.replace(/\\s+/g, " ").trim(), chu: gc.textContent.replace(/\\s+/g, " ") }); })()`));
+    const loi = [];
+    if (!/^đã làm 20\/20/.test(o.so || "")) loi.push("số to: " + o.so);
+    if (/Còn \d+ từ trong \d+ mục/.test(o.chu)) loi.push("còn câu 'Còn N từ trong M mục'");
+    if (o.chuoi !== "Ôn xong là giữ chuỗi 🔥") loi.push("câu chuỗi: " + o.chuoi);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- đề xuất gộp S3 UE1 ---
+  await check("ĐỀ XUẤT GỘP S3 UE1: trang chủ chỉ hiện tên gọi (2 chữ cuối) — 'Nguyễn Ngọc Khánh Linh' → 'Khánh Linh'", async () => {
+    const cu = S.win.eval("student.display_name");
+    try {
+      S.win.eval(`student.display_name = "Nguyễn Ngọc Khánh Linh"`);
+      await S.win.showHome();
+      const t = S.win.document.getElementById("home-greet").textContent.trim();
+      S.win.eval(`student.display_name = "Linh"`);
+      const mot = S.win.eval(`tenGoi(student.display_name)`);
+      if (mot !== "Linh") return "tên một chữ: " + mot;
+      return t === "Khánh Linh" ? true : "đầu trang chủ: " + t;
+    } finally { S.win.eval(`student.display_name = ${JSON.stringify(cu)}`); }
+  });
+
+  // --- đề xuất gộp S3 UE3 ---
+  await check("ĐỀ XUẤT GỘP S3 UE3: Tiến độ — dưới số to 'Từ nhớ tốt X/N' ghi rõ 'trên N từ của các bộ em có'", async () => {
+    await S.win.eval(`showMyProgress()`);
+    await wait(300);
+    const t = S.win.document.querySelector("#pg-tiles .tile");
+    const m = (t?.querySelector(".t-val")?.textContent || "").match(/\d+\/(\d+)/);
+    S.win.eval(`switchView("home")`);
+    if (!m) return "không thấy số to: " + (t && t.textContent);
+    const sub = t.querySelector(".t-sub").textContent;
+    return sub.includes(`trên ${m[1]} từ của các bộ em có`) ? true : "dòng dưới: " + sub;
+  });
+
+  // --- đề xuất gộp S3 UE4 ---
+  await check("ĐỀ XUẤT GỘP S3 UE4: chọn dạng bài — không lặp nhãn 'không giới hạn lượt'; dạng tự do không có ô nhãn rỗng", async () => {
+    S.win.eval(`curSetId = "set1";`);
+    await S.win.eval(`openModePicker()`);
+    await wait(300);
+    const mb = sd.getElementById("mode-buttons");
+    if (!mb.querySelector(".mode-dong, .mode-card")) return "không vẽ màn chọn dạng";
+    if (/không giới hạn lượt/.test(mb.textContent)) return "vẫn ghi 'không giới hạn lượt'";
+    const rong = [...mb.querySelectorAll(".m-status")].filter(e => !e.textContent.trim()).length;
+    return rong ? rong + " ô nhãn rỗng" : true;
+  });
+
+  // --- đề xuất gộp S3 UE5 ---
+  await check("ĐỀ XUẤT GỘP S3 UE5: màn xong bài — từ sai chỉ ghi MỘT lần (bỏ dòng 'Từ chưa đúng: …', giữ khối Đọc lại)", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = { sr: sessionResults, sww: sessionWrongWords, gd: ghiDauXongFlow };
+      try {
+        sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "", word_senses: [] }];
+        ghiDauXongFlow = async () => true;
+        sessionResults = async () => ({ correct: 7, wrong: 1, skipped: 0 });
+        switchView("session"); curSetId = "set1";
+        curSession = { id: "ss-s3", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1], current_index: 1 };
+        await renderDone(); await new Promise(r2 => setTimeout(r2, 30));
+        const area = document.getElementById("session-area");
+        const recap = document.getElementById("recap")?.textContent || "";
+        if (!/Đọc lại 1 từ/.test(recap)) return "mất khối Đọc lại: " + recap.slice(0, 80);
+        return /Từ chưa đúng:/.test(area.textContent) ? "vẫn còn dòng 'Từ chưa đúng: …'" : "OK";
+      } finally { sessionResults = goc.sr; sessionWrongWords = goc.sww; ghiDauXongFlow = goc.gd; switchView("home"); }
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // --- đề xuất gộp S3 UE10 ---
+  check("ĐỀ XUẤT GỘP S3 UE10: góc màn làm bài ghi 'Câu 1/2' (em nhỏ không tưởng là điểm)", () => {
+    popCauTN();
+    const t = S.win.document.getElementById("bai-dem").textContent.trim();
+    S.win.eval(`switchView("home")`);
+    return t === "Câu 1/2" ? true : "#bai-dem: " + t;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
