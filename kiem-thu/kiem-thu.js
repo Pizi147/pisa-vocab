@@ -21374,6 +21374,7 @@ HARD.unref && HARD.unref();
   });
 
 
+
   // ============================================================
   // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
@@ -21519,6 +21520,19 @@ HARD.unref && HARD.unref();
       if (r.kq !== "ok") return r.kq;
       const a = DB.question_attempts.find(x => x.session_id === r.sid && x.word_id === r.w && x.item_index === 0);
       return a && a.question_id == null && a.result === "correct" ? true : "lượt của câu đã xoá: " + JSON.stringify(a);
+    }));
+    await check("RÀ SOÁT 20/12 R1#3: bộ 0 từ có hạn đã qua — thẻ bộ không ghi 'Trễ hạn' (không có việc thì không trễ)", () => {
+      const h = S.win.theBoHtml({ id: "x", title: "Bộ rỗng", _deadline: ds(-5), _via: "class" },
+        { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 }, ds(0));
+      const h2 = S.win.theBoHtml({ id: "y", title: "Bộ có từ", _deadline: ds(-5), _via: "class" },
+        { total: 4, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 4 }, ds(0));
+      if (/Trễ hạn/.test(h)) return "bộ rỗng vẫn ghi trễ hạn: " + h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      return /Trễ hạn/.test(h2) ? true : "bộ có từ chưa học mất nhãn trễ hạn";
+    });
+    await check("RÀ SOÁT 20/12 R1#4: em mới tinh (chưa trả lời câu nào) — nút chính không chúc 'Xong ôn tập', mời bắt đầu học", () =>
+      khoR1(Array.from({ length: 8 }, (_, i) => ["r1n" + i, 0]), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${VE_TRANG_CHU_R1}; return JSON.stringify(await veTrangChu()); })()`));
+      return /Xong ôn tập/.test(r.cta) || !/Bắt đầu học.*8 từ/.test(r.cta) ? "nút chính: " + r.cta : true;
     }));
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---

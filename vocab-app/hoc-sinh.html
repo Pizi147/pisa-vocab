@@ -472,7 +472,8 @@
     // mà vẫn quát "Quá hạn 1 ngày" ngay cạnh "Đã học xong bộ" thì vừa mâu thuẫn vừa
     // làm em tưởng mình đang nợ bài.
     function nhanHanHtml(s, st, today) {
-      if (!s._deadline || (st.total > 0 && st.unfinished === 0)) return "";
+      // Bộ 0 từ: không có việc thì không có hạn để trễ (RÀ SOÁT 20/12 R1#3 — từng hiện "Trễ hạn N ngày" đỏ).
+      if (!s._deadline || !st.total || st.unfinished === 0) return "";
       const left = daysBetweenStr(today, s._deadline);
       // lịch = trễ HẠN NỘP (khác hẳn "ngủ" = bỏ quên ôn) — dùng đúng bộ biểu tượng
       // với trang quản trị, để thầy/cô và em nói cùng một thứ tiếng.
@@ -1414,7 +1415,7 @@
         cta.className = "cta-main done" + (_giaoConViec.so ? " co-viec btn-ink" : "");
         cta.innerHTML = _giaoConViec.so
           ? `<span class="c-ico">${icon("book")}</span>
-             <span class="c-txt"><b>Xong ôn tập hôm nay! Còn ${_giaoConViec.so} từ trong bộ được giao</b>
+             <span class="c-txt"><b>${bk.daTungTraLoi ? "Xong ôn tập hôm nay!" : "Bắt đầu học nhé!"} Còn ${_giaoConViec.so} từ trong bộ được giao</b>
                <span>Bấm để tới bộ được giao</span></span><span class="c-go">${icon("next")}</span>`
           // ⚠️ Dòng phụ phải lấy từ xongThiLamGi() chứ không tự viết chữ riêng.
           // Bản cũ ghi cứng "Học từ mới ở các bộ bên dưới nhé" — trái hẳn luật PG
