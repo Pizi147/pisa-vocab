@@ -19,3 +19,5 @@
 
 ## Lệnh kiểm
 `npm test` 1101 · 173 · 281 · 9 — 0 lỗi (20/12) · ảnh `CHI=... MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.
+- Ảnh (20/12): `CHI=trang-chu,on-tap,lam-bai-noi MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>` — 24 ảnh sáng + tối, không vỡ bố cục. Không commit ảnh.
+- Phép thử mới: 8 (A5 · A2 · A4 · B2 ×2 · A3 · A1 ×2), mỗi cái thấy ĐỎ trước khi sửa (trừ A1 hai tab = phép canh, xanh cả trước lẫn sau).
