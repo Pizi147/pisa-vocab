@@ -21373,6 +21373,60 @@ HARD.unref && HARD.unref();
     } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
   });
 
+  // ============================================================
+  // RÀ SOÁT 20/12 U2 — GIAO DIỆN TRANG THẦY + TRANG PHỤ
+  // ============================================================
+  // Đăng nhập rớt mạng: không in chữ kỹ thuật tiếng Anh ("Lỗi kết nối: Failed to fetch").
+  await check("rà soát 20/12 U2: đăng nhập em/thầy rớt mạng → câu tiếng Việt, không 'Failed to fetch'", async () => {
+    const loi = [], AL = loadPage("admin-login.html");
+    await wait(100);
+    AL.win.sha256 = async x => "HASH_" + x;
+    const cu = { st: LOI_DOC.students, ad: LOI_DOC.admin_settings };
+    LOI_DOC.students = { message: "TypeError: Failed to fetch" }; LOI_DOC.admin_settings = { message: "TypeError: Failed to fetch" };
+    try {
+      const d = DN.win.document;
+      d.getElementById("username").value = "trang01"; d.getElementById("password").value = "abc";
+      await DN.win.eval(`doLogin()`);
+      const t1 = d.getElementById("dn-loi").textContent;
+      if (/Failed|TypeError|fetch/i.test(t1) || !/mạng/i.test(t1)) loi.push("em thấy: «" + t1 + "»");
+      AL.win.document.getElementById("password").value = "abc";
+      await AL.win.eval(`doLogin()`);
+      const t2 = AL.win.document.getElementById("dn-loi").textContent;
+      if (/Failed|TypeError|fetch/i.test(t2) || !/mạng/i.test(t2)) loi.push("thầy thấy: «" + t2 + "»");
+    } finally { LOI_DOC.students = cu.st; LOI_DOC.admin_settings = cu.ad; AL.win.close(); }
+    // Hộp đăng ký: dòng dưới logo không còn nói "Đăng nhập"
+    DN.win.eval(`showBox('reg')`);
+    const phu = DN.win.document.querySelector(".login-hero p").textContent;
+    if (/Đăng nhập/.test(phu)) loi.push("hộp đăng ký vẫn ghi «" + phu + "»");
+    DN.win.eval(`showBox('login')`);
+    if (!/Đăng nhập/.test(DN.win.document.querySelector(".login-hero p").textContent)) loi.push("quay lại đăng nhập mất chữ «Đăng nhập»");
+    return loi.length ? loi.join(" · ") : true;
+  });
+  // Nhãn trang thầy: không tiếng Anh, ô chọn có nhãn đọc màn hình, ô ngày gắn nhãn
+  await check("rà soát 20/12 U2: nhãn trang thầy — không 'Deadline'/'Spaced Repetition'/'Đã sắp xếp', ô chọn có nhãn", async () => {
+    const loi = [], html = docApp("admin.html"), d = A.win.document;
+    for (const [re, ten] of [[/>Deadline/, "Deadline"], [/Tham số Spaced Repetition/, "Tham số Spaced Repetition"], [/>Đã sắp xếp</, "Đã sắp xếp"]])
+      if (re.test(html)) loi.push("còn chữ «" + ten + "»");
+    const sx = d.getElementById("pg-cls-sort");
+    if (!sx?.getAttribute("aria-label")) loi.push("ô sắp xếp lớp (Tiến độ) không có nhãn");
+    for (const id of ["sd-asg-class", "sd-asg-student", "sd-asg-deadline"])
+      if (!d.querySelector(`label[for="${id}"]`)) loi.push(`#${id} không có <label for>`);
+    await A.win.eval(`moBangLenh('')`);
+    if (!d.getElementById("bl-o")?.getAttribute("aria-label")) loi.push("ô tìm Ctrl K không có aria-label");
+    await A.win.eval(`dongBangLenh()`);
+    await A.win.eval(`showTab('classes')`); await wait(300);
+    const hs = d.getElementById("hs-sort");
+    if (hs && !d.querySelector('label[for="hs-sort"]')) loi.push("ô Sắp xếp học sinh: nhãn chưa gắn for");
+    if (hs && /kéo-thả/.test(hs.options[0].textContent)) loi.push("lựa chọn đầu vẫn ghi «kéo-thả» (điện thoại không kéo được)");
+    if (!d.body.classList.contains("trang-thay")) loi.push("body trang thầy thiếu class trang-thay");
+    // báo cáo tuần: font đơn cách làm lệch dấu tiếng Việt ("Sô ́em") — dùng font chung
+    if (/id="wr-text"[^>]*monospace/.test(html)) loi.push("ô Báo cáo tuần còn font đơn cách");
+    // ô chọn cạnh "In báo cáo" tự nói nó là của bản in (khác nút 7/14 ngày của biểu đồ)
+    for (const id of ["in-ky-hs", "in-ky-lop"]) { const o = d.getElementById(id);
+      if (!o || ![...o.options].every(x => /in/i.test(x.textContent))) loi.push(`#${id}: lựa chọn không nói là của bản in`); }
+    return loi.length ? loi.join(" · ") : true;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
