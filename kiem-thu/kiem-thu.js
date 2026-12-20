@@ -21632,7 +21632,7 @@ HARD.unref && HARD.unref();
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
   // ============================================================
   await Promise.all(pending);
-  {
+  // (không bọc khối: khối "đề xuất gộp S1" cuối tệp dùng lại khoR1 / voiDongHoR1)
     // RÀ SOÁT 20/12 logic-em — em riêng (sR1) trên trang riêng, luồng thật, cắt kho giả về độ dài cũ.
     const khoR1 = async (tu, fn, them = null) => {
       const moc = Object.fromEntries(Object.keys(DB).filter(k => Array.isArray(DB[k])).map(k => [k, DB[k].length]));
@@ -21843,7 +21843,6 @@ HARD.unref && HARD.unref();
       if (r.xong) return "từ thiếu nội dung mà mục đã 'xong hẳn'";
       return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn kịp nghĩa: " + JSON.stringify(r);
     }, () => { const k = DB.word_senses.findIndex(d => d.word_id === "r1w0"); DB.word_senses.splice(k, 1); }));
-  }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 
   // ============================================================
@@ -21934,6 +21933,54 @@ HARD.unref && HARD.unref();
     const src = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "admin.html"), "utf8");
     return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
   });
+
+  // --- đề xuất gộp 20/12 S1 (logic em) ---
+  await Promise.all(pending);
+  const BAT_TAB_S1 = `Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new window.Event("visibilitychange"));`;
+  await check("ĐỀ XUẤT GỘP S1 A5: lời chào theo GIỜ VN, không theo múi giờ của máy", () =>
+    voiDongHoR1(datGio => { datGio(ds(0), 14, 0);
+      return khoR1(TU_R1(3), async P => {
+        const r = await P.win.eval(`(async function(){ Date.prototype.getHours = () => 3;   // máy để múi giờ khác: 3 giờ sáng
+          await _showHomeThat(); return document.querySelector("#view-home .chao-loi").textContent; })()`);
+        return r === "Chào buổi chiều" ? true : "14:00 giờ VN mà chào: " + r;
+      });
+    }));
+  await check("ĐỀ XUẤT GỘP S1 A2: trang chủ mở qua đêm, em quay lại tab ngày mới → tự vẽ lại số của hôm nay", () => {
+    const D = ds(0), mai = ds(1);
+    return voiDongHoR1(datGio => { datGio(D, 23, 58);
+      return khoR1(TU_R1(3), async P => {
+        await P.win.eval("_showHomeThat()");
+        const truoc = P.win.document.getElementById("home-date").textContent;
+        datGio(mai, 8, 0);
+        P.win.eval(BAT_TAB_S1);
+        await wait(800);
+        const sau = P.win.document.getElementById("home-date").textContent;
+        const dung = "· " + mai.slice(8, 10) + "/" + mai.slice(5, 7);
+        return sau === dung ? true : `quay lại tab sáng hôm sau vẫn "${sau}" (trước "${truoc}", đúng "${dung}")`;
+      });
+    });
+  });
+  await check("ĐỀ XUẤT GỘP S1 A4: ôn xong ở tab khác, quay lại tab cũ mở bài tập — KHÔNG hiện oan 'Em còn ôn tập chưa xong'", () =>
+    khoR1(TU_R1(12), async P => {
+      await P.win.eval("_showHomeThat()");
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try { await wait(400); await P2.win.eval(`(async function(){ ${LAM_LUOT_R1}; await lamLuot("today", 0); })()`); }
+      finally { P2.win.close(); }
+      P.win.eval(BAT_TAB_S1);
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        const goc = { hop: window.hopKhuyenNghi, sw: window.switchView, ses: window.startExerciseSession, cf: window.confirmBox };
+        let hop = 0;
+        window.hopKhuyenNghi = async () => { hop++; return false; };
+        window.confirmBox = async () => true; window.switchView = () => {};
+        window.startExerciseSession = async () => ({ empty: true });
+        try { await startMode("mcq"); } catch (e) {}
+        finally { Object.assign(window, { hopKhuyenNghi: goc.hop, switchView: goc.sw, startExerciseSession: goc.ses, confirmBox: goc.cf }); }
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ hop, xong: st.done.today || 0 }); })()`));
+      if (r.xong !== 1) return "dựng sai cảnh: tab kia chưa ôn xong " + JSON.stringify(r);
+      return r.hop === 0 ? true : "hộp 'Em còn ôn tập chưa xong' hiện oan dù đã ôn xong ở tab khác";
+    }));
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
