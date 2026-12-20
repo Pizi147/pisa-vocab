@@ -2299,6 +2299,7 @@ async function guiLaiNeuRotMang(goi) {
 // Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
 // chắn có nơi bị bỏ sót. Gộp lại đây để phần "chưa chạy V14 thì lùi" chỉ viết
 // một lần.
+const laLoiKhoaNgoai = e => /23503|foreign key/i.test(String(e?.code || "") + " " + String(e?.message || e));
 async function chenLuotTraLoi(row, idem) {
   // Có biên nhận thì gửi lại được; không có thì gọi thẳng, hỏng là báo ngay.
   const coBienNhan = !!idem && _coCotMaLuot !== false;
@@ -3229,16 +3230,26 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId, 
 //
 // Bản cũ chỉ console.warn rồi return false — mà chỗ gọi lại không hề xem giá trị
 // trả về. Nghĩa là lỗi bị nuốt hai lần liền.
-async function ghiTuHongVaoPhien(session, wordId, term) {
+// viTri = ô câu bị bỏ qua. ⚠️ Ô đó KHÔNG BAO GIỜ có lượt trả lời, mà từ V15/V16 kho chỉ đóng buổi khi mọi ô
+// có lượt (phien_con_thieu đọc word_id của từng ô) — buổi kẹt "đang làm, còn 0 câu" cả ngày, mục không bao
+// giờ xong, mất chuỗi (RÀ SOÁT 20/12 R1#2). Nên ô ấy chuyển word_id sang `tu_hong`: kho thôi đòi ô đó, còn
+// mục vẫn chưa xong nhờ cờ thieu_noi_dung + từ "chưa hỏi" (Làm nốt), y như ý cũ. loadDueBuckets ghim theo tu_hong.
+async function ghiTuHongVaoPhien(session, wordId, term, viTri = null) {
   if (!session?.id || !wordId) return false;
   const cu = session.state || {};
   const ds = Array.isArray(cu.thieu_noi_dung) ? cu.thieu_noi_dung.slice() : [];
-  if (ds.some(t => t?.id === wordId)) return true;        // đã ghi rồi, không ghi lại
-  ds.push({ id: wordId, term: term || wordId });
+  const qo = Array.isArray(session.question_order) ? session.question_order : [];
+  const o = viTri != null && qo[viTri]?.word_id === wordId ? viTri : -1;
+  const daGhi = ds.some(t => t?.id === wordId);
+  if (daGhi && o < 0) return true;        // đã ghi rồi, không ghi lại
+  if (!daGhi) ds.push({ id: wordId, term: term || wordId });
   const stateMoi = { ...cu, thieu_noi_dung: ds };
-  const { error } = await sb.from("study_sessions").update({ state: stateMoi }).eq("id", session.id);
+  const sua = { state: stateMoi };
+  if (o >= 0) sua.question_order = qo.map((it, k) => k === o ? { ...it, word_id: null, tu_hong: wordId } : it);
+  const { error } = await sb.from("study_sessions").update(sua).eq("id", session.id);
   if (error) throw new Error("Không lưu được danh sách từ thiếu nội dung: " + error.message);
   session.state = stateMoi;
+  if (sua.question_order) session.question_order = sua.question_order;
   return true;
 }
 
@@ -3287,11 +3298,22 @@ async function submitAnswer(studentId, session, item, result) {
   // ⚠️ Mã lượt lấy theo VỊ TRÍ HIỆN TẠI (current_index), không phải nextIndex.
   // Vị trí chỉ nhích lên sau khi ghi xong, nên em bấm lại câu này bao nhiêu lần
   // cũng ra đúng một mã — máy chủ nhận ra là cùng một lượt và không ghi thêm dòng.
-  const kq = await recordAttempt(studentId, session.id, item.word_id,
-                                 item.question_id || null, item.kind, result,
+  const ghi = (boMa = false) => recordAttempt(studentId, session.id, item.word_id,
+                                 boMa ? null : item.question_id || null, item.kind, result,
                                  { nextIndex, done },
                                  maLuot(session.id, session.current_index, item.word_id),
-                                 session.current_index, item._sense?.id || item.sense_id || null);
+                                 session.current_index, item._sense && !boMa ? item._sense.id : (!boMa && item.sense_id) || null);
+  // ⚠️ THẦY/CÔ XOÁ CÂU / NGHĨA / TỪ TRONG LÚC EM ĐANG LÀM (RÀ SOÁT 20/12 R1#2): lượt ghi vỡ khoá ngoại (23503)
+  // MỌI lần, nút "Thử lại" không bao giờ qua, em kẹt ở câu đó cả ngày. question_id và sense_id vốn
+  // "on delete set null" → ghi lại không kèm hai mã ấy (kết quả của em giữ nguyên). Vẫn vỡ = chính TỪ
+  // đã bị xoá → lỗi mang cờ tuDaXoa, màn làm bài bỏ qua câu đó (boQuaCauHong).
+  let kq;
+  try { kq = await ghi(); }
+  catch (e) {
+    if (!laLoiKhoaNgoai(e)) throw e;
+    try { kq = await ghi(true); }
+    catch (e2) { if (laLoiKhoaNgoai(e2)) e2.tuDaXoa = true; throw e2; }
+  }
   // Ghi xong thì gói của em ở bộ này đã cũ — xem chú thích ở xoaGoiCuaEm.
   xoaGoiCuaEm(studentId, session.set_id);
   if (kq && kq.phienDaTien) {
@@ -4347,7 +4369,8 @@ async function loadDueBuckets(student) {
       Object.entries(from).forEach(([wid, bk]) => { if (!fixed[wid]) fixed[wid] = bk; });
       return;
     }
-    (s.question_order || []).forEach(it => { if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; });
+    (s.question_order || []).forEach(it => { const id = it.word_id || it.tu_hong;   // tu_hong: ô câu hỏng đã bỏ qua
+      if (id && !fixed[id]) fixed[id] = s.mode; });
   });
   // Buổi ôn hôm qua còn dở (trước 3 giờ sáng): từ của nó ở lại ĐÚNG mục của buổi, không rơi
   // sang "Quá hạn 1 ngày" — nút mục ấy mới mở lại được đúng buổi (đề xuất 14).
@@ -4801,7 +4824,7 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
   // daQuaNgay: đang hỏi về một NGÀY ĐÃ QUA (buổi ôn vắt qua nửa đêm — V8). Lượt 2-3
   // của ngày đó không còn mở được nữa, nên trangThaiMucOn nới "đủ lượt" — xem ở đó.
-  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, daQuaNgay: ngay < todayStr() };
+  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, ngay, daQuaNgay: ngay < todayStr() };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 // Một lượt có từ 80% câu Bỏ qua trở lên = "bấm Bỏ qua cả lượt" — không tính cho chuỗi (G1 · R2#5, R3#3).
@@ -4813,7 +4836,7 @@ const BUCKET_META = {
   od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
   // note mục quá hạn nói rõ NGUỒN: có cả từ vượt trần 50 của hôm qua — em làm hết mà
   // vẫn gặp mục này là chuyện bình thường, không phải bị phạt (PG báo 09/12/2026).
-  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc vượt trần 50 từ/buổi của hôm qua. Làm nốt cho khỏi dồn." },
+  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc vượt trần của hôm qua (50 từ/mục, 80 từ/ngày). Làm nốt cho khỏi dồn." },
   today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
 };
 
@@ -4891,6 +4914,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   // hiện "lượt 4/3" thì em không hiểu chuyện gì đang xảy ra.
   // Lượt bù ấy mang số 3 — vẫn là lượt cuối, chỉ là làm nốt phần chưa được hỏi.
   const roundNo = Math.min(doneRounds + 1, REVIEW_MAX_ROUNDS);
+  let chiChuaHoi = false;   // lượt chỉ gồm từ CHƯA HỀ hỏi (⚡ ưu tiên, vừa có nội dung) — trang em nói đúng chuyện (R1#7)
   if (roundNo > 1) {
     // ⚠️ DÙNG ĐÚNG KẾT QUẢ CANONICAL của reviewBucketStatus, không đọc lại lần nữa
     // bằng một đường khác. Hai đường đọc là hai cơ hội cho hai câu trả lời khác
@@ -4903,6 +4927,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
     // em không bao giờ học được chúng trong ngày hôm nay.
     const chuaHoiSet = new Set(chuaHoi);
     words = pool.filter(w => wrong.has(w.id) || chuaHoiSet.has(w.id));
+    chiChuaHoi = words.length > 0 && words.every(w => !wrong.has(w.id));
     if (!words.length) {
       // ⚠️ Còn từ CHƯA CÓ NỘI DUNG thì tuyệt đối không được báo "đúng hết rồi".
       const con = buckets.thieuNoiDung && buckets.thieuNoiDung[bucketKey];
@@ -4975,7 +5000,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   const ssV16 = await layHoacTaoPhien({
     student: student.id, kind: "daily_review", set: null, mode: bucketKey,
     round: roundNo, cau: items, state: trangThai, ngay: todayStr() });
-  if (ssV16) return { session: ssV16, roundNo, retry: roundNo > 1 };
+  if (ssV16) return { session: ssV16, roundNo, retry: roundNo > 1, chiChuaHoi };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
     round_no: roundNo, question_order: items, current_index: 0,
@@ -4983,7 +5008,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
     session_date: todayStr()
   }).select().single();
   if (error) throw error;
-  return { session, roundNo, retry: roundNo > 1 };
+  return { session, roundNo, retry: roundNo > 1, chiChuaHoi };
 }
 // Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
 async function sessionWrongWords(studentId, sessionId) {
@@ -5393,7 +5418,9 @@ function trangThaiMucOn(k, bk, status) {
   // ⚠️ Dựa vào SỐ TỪ TRONG MỤC, không dựa vào số mã lấy ra được. Lấy hụt mã mà
   // vẫn coi là "không có việc" thì mục nào cũng xong — chính là lỗi ở trên.
   if (!w.length) { ra.duLuot = true; ra.xong = true; return ra; }         // không có việc
-  if (thieu.size) return ra;   // còn từ thiếu nội dung → chưa xong theo cả hai nghĩa
+  // ⚠️ Còn từ THIẾU NỘI DUNG → chưa XONG HẲN, nhưng VẪN ĐỦ CHO CHUỖI khi em đã làm hết phần làm được
+  // (PG chốt 25/08/2026, xem xongFlowBatBuoc: "không phạt em vì lỗi soạn nội dung"). Bản cũ trả về sớm ở đây
+  // nên chặn luôn chuỗi — luồng thật (_taoPhienOn ghi cờ cho từ không dựng nổi câu) là em mất chuỗi (R1#8).
 
   // ---- ĐỦ LƯỢT (để cộng chuỗi) ----
   // ⚠️ MỤC QUÁ HẠN: xét số lượt TRƯỚC, KHÔNG xét "đang làm dở".
@@ -5425,7 +5452,7 @@ function trangThaiMucOn(k, bk, status) {
   // chặn cứng, không học tiếp được. Thà lùi về luật cũ còn hơn nhốt em.
   // reviewBucketStatus LUÔN trả về daTraLoi (có phép thử canh riêng).
   const bietDaHoiGi = !!(status && status.daTraLoi);
-  ra.xong = qua && (!bietDaHoiGi || !ra.chuaHoi.length);
+  ra.xong = !thieu.size && qua && (!bietDaHoiGi || !ra.chuaHoi.length);
   return ra;
 }
 
@@ -5570,13 +5597,25 @@ function demConLai(k, bk, status) {
   const tu = doneN > 0
     ? new Set([...(status.wrong[k] || []), ...chuaHoi]).size
     : w.length;
-  return { tu, cau: tu * CAU_MOI_TU };
+  // Lượt 2-3 (doneN > 0): mỗi từ ĐÚNG 1 câu (_taoPhienOn: roundNo > 1 ? 1) — nhân CAU_MOI_TU là ước thừa 20% (R1#6).
+  return { tu, cau: doneN > 0 ? tu : tu * CAU_MOI_TU };
 }
 function demConLaiTong(bk, status) {
   return ["od2", "od1", "today"].reduce((a, k) => {
     const d = demConLai(k, bk, status);
     return { tu: a.tu + d.tu, cau: a.cau + d.cau };
   }, { tu: 0, cau: 0 });
+}
+// Chỉ phần BẮT BUỘC còn lại: mục chưa xongBatBuoc. Lượt phụ của mục quá hạn đã xong 1 lượt KHÔNG tính
+// (RÀ SOÁT 20/12 R1): nút chính, khối Hôm nay, ô "Cần ôn hôm nay" cùng nói một số — trước đây nút đòi
+// "23 từ" trong khi phần bắt buộc chỉ còn 20, ô Tiến độ ghi "3 từ cần ôn" khi em đã xong hết.
+// muc = số mục còn việc bắt buộc.
+function demConLaiBatBuoc(bk, status) {
+  return ["od2", "od1", "today"].reduce((a, k) => {
+    if (!(bk?.[k] || []).length || xongBatBuoc(k, bk, status)) return a;
+    const d = demConLai(k, bk, status);
+    return { tu: a.tu + d.tu, cau: a.cau + d.cau, muc: a.muc + 1 };
+  }, { tu: 0, cau: 0, muc: 0 });
 }
 
 // Ngày hôm nay em đã xong phần ôn bắt buộc chưa?
@@ -5646,7 +5685,9 @@ function _loiGiuChuoi(bk, status, daCo, choGiu) {
   if (xong) return "Em đã xong phần ôn hôm nay.";
   if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày 🧊`;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
-  const tu = coViec.reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
+  // Chỉ mục CHƯA đủ cho chuỗi — lượt phụ của mục quá hạn đã đủ 1 lượt không phải điều kiện giữ chuỗi.
+  const tu = coViec.filter(k => !duChoChuoi(k, bk, status))
+    .reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
   const them = boQua ? " Lượt bấm Bỏ qua gần hết không được tính." : "";
   if (tu > 0) return `Ôn xong ${tu} từ này là giữ được chuỗi hôm nay.` + them;
