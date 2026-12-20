@@ -21378,6 +21378,7 @@ HARD.unref && HARD.unref();
 
 
 
+
   // ============================================================
   // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
@@ -21585,6 +21586,15 @@ HARD.unref && HARD.unref();
       if (r.loi) return r.loi;
       return r.chi && r.tu.every(w => w === "r1u0") && r.tu.length ? true : "lượt bù: " + JSON.stringify(r);
     }));
+    await check("RÀ SOÁT 20/12 R1#8: một từ CHƯA CÓ NỘI DUNG trong mục hôm nay — em làm hết phần làm được thì VẪN giữ chuỗi, mục chưa 'xong hẳn'", () => khoR1(TU_R1(8), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1}; ${VE_TRANG_CHU_R1};
+        await lamLuot("today", 0); curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ thieu: [...(bk.thieuNoiDung?.today?.keys?.() || [])], chuoi: xongFlowBatBuoc(bk, st), xong: xongBatBuoc("today", bk, st) }); })()`));
+      if (r.thieu.join() !== "r1w0") return "cảnh dựng sai: " + JSON.stringify(r);
+      if (r.xong) return "từ thiếu nội dung mà mục đã 'xong hẳn'";
+      return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn kịp nghĩa: " + JSON.stringify(r);
+    }, () => { const k = DB.word_senses.findIndex(d => d.word_id === "r1w0"); DB.word_senses.splice(k, 1); }));
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 

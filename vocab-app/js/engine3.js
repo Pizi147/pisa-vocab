@@ -5418,7 +5418,9 @@ function trangThaiMucOn(k, bk, status) {
   // ⚠️ Dựa vào SỐ TỪ TRONG MỤC, không dựa vào số mã lấy ra được. Lấy hụt mã mà
   // vẫn coi là "không có việc" thì mục nào cũng xong — chính là lỗi ở trên.
   if (!w.length) { ra.duLuot = true; ra.xong = true; return ra; }         // không có việc
-  if (thieu.size) return ra;   // còn từ thiếu nội dung → chưa xong theo cả hai nghĩa
+  // ⚠️ Còn từ THIẾU NỘI DUNG → chưa XONG HẲN, nhưng VẪN ĐỦ CHO CHUỖI khi em đã làm hết phần làm được
+  // (PG chốt 25/08/2026, xem xongFlowBatBuoc: "không phạt em vì lỗi soạn nội dung"). Bản cũ trả về sớm ở đây
+  // nên chặn luôn chuỗi — luồng thật (_taoPhienOn ghi cờ cho từ không dựng nổi câu) là em mất chuỗi (R1#8).
 
   // ---- ĐỦ LƯỢT (để cộng chuỗi) ----
   // ⚠️ MỤC QUÁ HẠN: xét số lượt TRƯỚC, KHÔNG xét "đang làm dở".
@@ -5450,7 +5452,7 @@ function trangThaiMucOn(k, bk, status) {
   // chặn cứng, không học tiếp được. Thà lùi về luật cũ còn hơn nhốt em.
   // reviewBucketStatus LUÔN trả về daTraLoi (có phép thử canh riêng).
   const bietDaHoiGi = !!(status && status.daTraLoi);
-  ra.xong = qua && (!bietDaHoiGi || !ra.chuaHoi.length);
+  ra.xong = !thieu.size && qua && (!bietDaHoiGi || !ra.chuaHoi.length);
   return ra;
 }
 
