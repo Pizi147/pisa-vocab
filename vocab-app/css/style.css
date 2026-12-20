@@ -1504,6 +1504,8 @@ details.card > summary:hover { color: var(--accent); }
 .kpi .k-hoi:hover, .kpi .k-hoi:focus-visible { color: var(--text); border-color: var(--muted); outline: none; }
 /* RÀ SOÁT 20/12 U1: trang em — Tab tới ô "?" phải THẤY được (outline none ở trên làm mất dấu focus) */
 .trang-hs .kpi .k-hoi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* B11 20/12: lời giải ô "?" bung ngay dưới ô trên máy cảm ứng (hoc-sinh.html) */
+.kpi .k-giai { margin: 6px 0 0; font-size: .8rem; font-weight: 500; line-height: 1.4; color: var(--muted); text-transform: none; letter-spacing: normal; text-align: left; }
 
 /* SVG co giãn đúng tỷ lệ (không kéo bẹt chữ); màn hẹp thì cuộn ngang */
 .ch-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; }

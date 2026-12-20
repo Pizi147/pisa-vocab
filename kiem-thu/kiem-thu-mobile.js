@@ -2836,8 +2836,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return { cham: parseFloat(r.width) >= 43.5 && parseFloat(r.height) >= 43.5, rong: r.width };
       });
       await p.tap(".kpi .k-hoi"); await p.waitForTimeout(100);
-      const toast = await p.evaluate(() => (document.getElementById("toast") || {}).textContent || "");
-      ghi("GIAO DIỆN U1: ô \"?\" ở Tiến độ — chạm trên điện thoại hiện lời giải (toast), vùng chạm ≥ 44px", kq.cham && toast === "Lời giải thử", "toast=«" + toast + "» " + JSON.stringify(kq));
+      // B11 20/12: lời giải bung ngay dưới ô (.k-giai), không còn toast
+      const giai = await p.evaluate(() => (document.querySelector(".kpi .k-giai") || {}).textContent || "");
+      ghi("GIAO DIỆN U1: ô \"?\" ở Tiến độ — chạm trên điện thoại hiện lời giải (dưới ô), vùng chạm ≥ 44px", kq.cham && giai === "Lời giải thử", "lời giải=«" + giai + "» " + JSON.stringify(kq));
       await ctx.close(); }
     // 4) Chip lọc Tiến độ: chạm trúng BIỂU TƯỢNG trong chip vẫn lọc (trước: không ăn); aria-pressed theo chip đang chọn.
     //    Chip khoảng thời gian (7/14 ngày) cũng có aria-pressed.

@@ -423,9 +423,15 @@
     document.addEventListener("click", e => {
       const tk = document.getElementById("tai-khoan");
       if (tk?.open && !tk.contains(e.target)) tk.open = false;
-      // U1 10/12: ô "?" ở Tiến độ — điện thoại không rê chuột được nên lời giải chưa từng hiện
+      // U1 10/12: ô "?" ở Tiến độ — điện thoại không rê chuột được nên lời giải chưa từng hiện.
+      // B11 20/12: bung lời giải NGAY DƯỚI ô (toast ở đáy tắt sau 3 giây, em chưa đọc kịp); chạm lại thì gấp.
+      // Trang thầy (admin.html) vẫn dùng toast — kpi() trong engine3.js không đổi.
       const hoi = e.target.closest?.(".k-hoi[data-tip]");
-      if (hoi && matchMedia("(hover: none)").matches) toast(hoi.dataset.tip);
+      if (hoi && matchMedia("(hover: none)").matches) {
+        const o = hoi.closest(".kpi") || hoi.parentElement, cu = o.querySelector(".k-giai");
+        if (cu) cu.remove();
+        else o.insertAdjacentHTML("beforeend", `<p class="k-giai">${esc(hoi.dataset.tip)}</p>`);
+      }
     });
     document.addEventListener("keydown", e => {
       const tk = document.getElementById("tai-khoan");
