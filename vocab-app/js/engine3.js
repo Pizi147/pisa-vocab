@@ -154,6 +154,7 @@ async function fetchAllCo(build, pageSize = null, khoa = null) {
 //     đi tiếp bình thường, không bỏ sót dòng nào.
 // Nghĩa là: PG nâng "Max rows" thì web nhanh gấp mấy lần ngay, không nâng cũng
 // KHÔNG BAO GIỜ đọc thiếu.  (XIN_MOI_LUOT khai báo ngay trên fetchAllCo)
+const TRAN_MAY_CHU_TOI_THIEU = 1000;
 async function _fetchAllTheoMoc(build, pageSize, khoa) {
   const out = [];
   let moc = null;
@@ -169,6 +170,9 @@ async function _fetchAllTheoMoc(build, pageSize, khoa) {
     if (d.length < xin) {
       // rỗng thì chắc chắn hết — không cần kiểm chứng gì nữa
       if (!d.length) break;
+      // Dưới 1000 dòng cũng chắc chắn hết: "Max rows" của Supabase không dưới 1000 (nhánh không-mốc
+      // .range(0, 999) cũng dựa vào đó). Bớt một lượt kiểm chứng nối đuôi cho mọi bảng nhỏ (rà soát 20/12 R3).
+      if (d.length < TRAN_MAY_CHU_TOI_THIEU) break;
       // đã kiểm chứng một lần rồi mà vẫn hụt → lần này là hết thật
       if (daDoTran) break;
       daDoTran = true;
@@ -2315,6 +2319,12 @@ async function chenLuotTraLoi(row, idem) {
   return error;
 }
 
+// 23505 khi có biên nhận: is_first_of_day=false nên chỉ có thể là uq_attempt_idem / uq_attempt_o_cau
+// = câu này đã có dòng trong kho. Gửi lại mãi cũng 23505 → em kẹt ở câu đó (rà soát 20/12 R3).
+function daGhiTheoBienNhan(e, idem) {
+  return !!(e && idem && (e.code === "23505" || /duplicate key/i.test(e.message || "")));
+}
+
 async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem, oCau, senseId) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
@@ -2360,7 +2370,8 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   if (result === "skipped" && !boQuaTinhLaSai(stCu)) {
     const eBq = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
     // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
-    if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
+    // Trùng biên nhận = lượt này ĐÃ vào kho (lần gửi trước mất phản hồi, hoặc tab kia) — không phải lỗi.
+    if (eBq && !daGhiTheoBienNhan(eBq, idem)) throw new Error("Không lưu được câu trả lời: " + eBq.message);
     return { tuMoi: false, daGhiChac: true, phienDaTien: false };
   }
   // ============================================================
@@ -2420,7 +2431,8 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
     if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
       isFirst = false;
-      const e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
+      let e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
+      if (daGhiTheoBienNhan(e2, idem)) e2 = null;
       // ⚠️ NÉM LỖI, không chỉ cảnh báo. Ghi hụt câu trả lời lượt 2-3 mà vẫn cho em
       // sang câu tiếp là mất luôn câu đó: "từ nào còn sai" và độ chính xác buổi ôn
       // đều tính theo nó.
@@ -3034,6 +3046,11 @@ const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25]);
 // Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn ·
 // V26: "từ mới trong tuần" lúc mở trang đếm như cũ, lệch với lúc đang học — rà soát V2).
 const KHO_BAN_DOI_LUAT = new Set([24, 26]);
+// Chưa dán thì luật cũ nào còn chạy — chuông kể đúng file đang thiếu (rà soát 20/12 R3).
+const KHO_LUAT_CU = {
+  24: '"hay quên" tính mãi mãi thay vì 30 ngày gần nhất',
+  26: '"từ mới trong tuần" lúc mở trang đếm theo cách cũ, có thể lệch với lúc đang học',
+};
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -3059,6 +3076,7 @@ function khoThieuFile(banKho) {
   return { dangO, can: KHO_CAN_BAN, thieu,
            // Mọi file còn thiếu đều thuộc loại "chỉ làm web nhanh lên"?
            chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)),
+           luatCu: soBan.filter(v => KHO_LUAT_CU[v]).map(v => KHO_LUAT_CU[v]),
            chiLuat: soBan.some(v => KHO_BAN_DOI_LUAT.has(v))
              && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v) || KHO_BAN_DOI_LUAT.has(v)) };
 }

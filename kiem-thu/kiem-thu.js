@@ -21846,6 +21846,95 @@ HARD.unref && HARD.unref();
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 
+  // ============================================================
+  // RÀ SOÁT 20/12 du-lieu-do-ben (R3) — ghi lượt khi mạng chập chờn
+  // ============================================================
+  // Lượt ĐÃ vào kho nhưng câu trả lời về bị mất → web gửi lại cùng biên nhận → kho báo 23505
+  // (uq_attempt_idem / uq_attempt_o_cau). Đó là "đã ghi rồi", không phải lỗi.
+  const R3_TRUNG_IDEM = (idemRot) => `(async function(){
+    const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
+    const cotCu = _coCotMaLuot; _coCotMaLuot = null;
+    const goc = sb.from.bind(sb);
+    let lanGui = 0, rot = ${idemRot};
+    sb.from = (t) => {
+      const q = goc(t);
+      if (t === "question_attempts") {
+        const insGoc = q.insert.bind(q);
+        q.insert = (v) => {
+          lanGui++;
+          const r = Array.isArray(v) ? v[0] : v;
+          if (r.idem_key && DB_TRUNG(r)) return Promise.resolve({ data: null,
+            error: { code: "23505", message: "duplicate key value violates unique constraint uq_attempt_idem" } });
+          if (rot-- > 0) return Promise.resolve(insGoc(v)).then(() => { throw new TypeError("Failed to fetch"); });
+          return insGoc(v);
+        };
+      }
+      return q;
+    };
+    const loi = [];
+    for (let lan = 0; lan < 2; lan++) {      // lần 2 = em bấm "Thử lại"
+      try {
+        await recordAttempt("sR3", "sessR3", "wR3", null, "meaning_mc", "skipped",
+                            null, maLuot("sessR3", 0, "wR3"), 0, null);
+        loi.push(null);
+      } catch (e) { loi.push(e.message || String(e)); }
+    }
+    sb.from = goc; _choGuiLai = chos; _coCotMaLuot = cotCu;
+    return JSON.stringify({ loi, lanGui });
+  })()`;
+  await check("RÀ SOÁT 20/12 R3: Bỏ qua từ chưa học, lượt đã vào kho mà mất phản hồi → gửi lại KHÔNG báo lỗi, KHÔNG kẹt câu", async () => {
+    const truocA = DB.question_attempts.length;
+    const cu = RPC_BAT, cuVer = RPC_VER; RPC_BAT = true; RPC_VER = 26;    // kho thật đang ở V26
+    S.win.DB_TRUNG = (r) => DB.question_attempts.some(a => a.idem_key === r.idem_key && String(a.student_id) === String(r.student_id));
+    try {
+      const o = JSON.parse(await S.win.eval(R3_TRUNG_IDEM(1)));
+      const ghi = DB.question_attempts.filter(a => String(a.student_id) === "sR3");
+      if (ghi.length !== 1) return `kho có ${ghi.length} dòng, phải đúng 1`;
+      if (o.loi[0]) return "lần đầu báo lỗi đỏ dù lượt đã vào kho: " + o.loi[0];
+      if (o.loi[1]) return "bấm Thử lại vẫn lỗi (em kẹt mãi ở câu này): " + o.loi[1];
+      return true;
+    } finally { RPC_BAT = cu; RPC_VER = cuVer; DB.question_attempts.length = truocA; delete S.win.DB_TRUNG; }
+  });
+
+  // Lật trang bằng mốc: nhận về < 1000 dòng là HẾT (Supabase không cắt dưới 1000 — nhánh không-mốc cũng
+  // dựa vào đó). Trước: luôn tốn thêm một lượt "kiểm chứng" → Tổng quan (dấu ngày), trang em (danh sách từ…) chậm 1 nhịp.
+  await check("RÀ SOÁT 20/12 R3: lật trang bằng mốc — bảng < 1000 dòng chỉ MỘT lượt; máy chủ cắt 1000 vẫn đọc đủ", async () => {
+    const cu = DB.question_attempts.slice();
+    const dung = n => { DB.question_attempts = Array.from({ length: n }, (_, i) => ({
+      id: "r3m" + String(i).padStart(5, "0"), student_id: "sR3m", word_id: "w1", result: "correct" })); };
+    const doc = () => S.win.eval(`(async function(){
+      const rows = await fetchAllStrict(() => sb.from("question_attempts").select("id").eq("student_id", "sR3m").order("id"), null, "id");
+      return rows.length; })()`);
+    try {
+      dung(700); QCOUNT = 0;
+      const n1 = await doc(), q1 = QCOUNT;
+      if (n1 !== 700) return `đọc về ${n1} dòng (phải 700)`;
+      if (q1 !== 1) return `bảng 700 dòng tốn ${q1} lượt (phải 1)`;
+      // máy chủ cắt cứng 1000/lượt (Max rows mặc định): vẫn phải đọc đủ 2350
+      dung(2350);
+      const goc = S.win.eval("sb.from.bind(sb)");
+      S.win.eval("window").__r3goc = goc;
+      S.win.eval(`sb.from = t => { const q = window.__r3goc(t); const s = q.select.bind(q);
+        q.select = c => { const b = s(c); const l = b.limit.bind(b); b.limit = n => l(Math.min(n, 1000)); return b; }; return q; }`);
+      let n2;
+      try { n2 = await doc(); } finally { S.win.eval("sb.from = window.__r3goc"); }
+      if (n2 !== 2350) return `máy chủ cắt 1000/lượt: đọc về ${n2} dòng (phải 2350)`;
+      return true;
+    } finally { DB.question_attempts = cu; }
+  });
+
+  // Chuông kho: thiếu riêng V26 mà câu hậu quả lại kể chuyện "hay quên" (V24) — nói sai cho PG.
+  check("RÀ SOÁT 20/12 R3: chuông kho thiếu riêng V26 kể đúng hậu quả (từ mới trong tuần), không nói 'hay quên'", () => {
+    const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(25))"));
+    if (!kt || !kt.chiLuat) return "khoThieuFile(25) = " + JSON.stringify(kt);
+    const chu = (kt.luatCu || []).join(" ");
+    if (!/từ mới/.test(chu) || /hay quên/.test(chu)) return "câu hậu quả: " + JSON.stringify(kt.luatCu);
+    const k23 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
+    if (!/hay quên/.test((k23.luatCu || []).join(" ")) || !/từ mới/.test((k23.luatCu || []).join(" "))) return "thiếu V24+V26: " + JSON.stringify(k23.luatCu);
+    const src = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "admin.html"), "utf8");
+    return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
