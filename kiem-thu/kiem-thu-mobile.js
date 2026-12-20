@@ -3087,7 +3087,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       for (const [ten, js] of [["Tổng quan", null], ["Lớp & HS", "showTab('classes')"], ["Tiến độ", "showTab('progress')"],
                                ["Cài đặt", "showTab('settings')"], ["chuông", "showTab('overview'); openBell()"], ["menu tài khoản", "closeBell(); document.getElementById('tai-khoan').open = true"]]) {
         if (js) { await p.evaluate(js); await p.waitForTimeout(400); }
-        const thap = await p.evaluate(DO_THAP);
+        const thap = await p.evaluate(`(${DO_THAP})()`);
         if (thap.length) loi.push(ten + ": " + [...new Set(thap)].slice(0, 5).join(", "));
       }
       // menu tài khoản: "Chơi đoán từ" (thẻ a) cùng dáng các nút — không viền riêng
@@ -3107,6 +3107,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await p.evaluate(() => { showTab("overview"); moBangLenh(""); }); await p.waitForTimeout(200);
       const phim = await p.evaluate(() => [...document.querySelectorAll(".bl-chan span")].filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.trim()));
       if (phim.some(t => /Enter|Esc|chọn/.test(t))) loi2.push("bảng lệnh vẫn hiện phím ↑↓ Enter Esc: " + phim.join(" | "));
+      const dong = await p.evaluate(() => { const b = [...document.querySelectorAll(".bl-chan button")].find(x => /Đóng/.test(x.textContent) && x.getBoundingClientRect().height >= 44);
+        if (!b) return false; b.click(); return !document.querySelector(".bl-back"); });
+      if (!dong) loi2.push("bảng lệnh trên điện thoại không có nút «Đóng» ≥ 44px bấm được");
       await p.evaluate(() => { dongBangLenh(); document.body.insertAdjacentHTML("beforeend", '<div class="kpi" id="u2-kpi" style="padding:40px">Đạt chuỗi <span class="k-hoi" tabindex="0" role="note" data-tip="Ngày em làm đủ ba mục ôn">?</span></div>'); });
       await p.tap("#u2-kpi .k-hoi"); await p.waitForTimeout(200);
       const toast = await p.evaluate(() => document.getElementById("toast")?.textContent || "");
@@ -3120,6 +3123,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
       const d = await p.evaluate(() => {
         const tay = [...document.querySelectorAll(".draghandle")].filter(e => e.getBoundingClientRect().width > 0).length;
+        // "Vừa xem" tên dài: phải thấy ĐẦU tên (cắt đuôi bằng …), không cắt mất đầu
+        document.getElementById("vua-xem").innerHTML = '<span class="vx-nhan">Vừa xem</span><button class="vx-chip" id="u2-vx">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</button>';
+        const vx = document.getElementById("u2-vx"), rg = document.createRange(); rg.setStart(vx.firstChild, 0); rg.setEnd(vx.firstChild, 1);
+        const vxCat = rg.getBoundingClientRect().left < vx.getBoundingClientRect().left;
         const ck = document.querySelector(".o-mo-banglenh .phim-tat")?.getBoundingClientRect().width || 0;
         document.body.insertAdjacentHTML("beforeend", '<div class="crumbs card" id="u2-cr"><a href="#">Tiến độ</a><span class="sep">›</span><span class="cur">Lớp</span></div>');
         const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -3128,21 +3135,22 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         const c = rgba(getComputedStyle(document.querySelector("#u2-cr .sep")).color), n = rgba(getComputedStyle(document.getElementById("u2-cr")).backgroundColor);
         const a = c[3] / 255, tr = [0, 1, 2].map(i => c[i] * a + n[i] * (1 - a));
         const L1 = lum(tr), L2 = lum(n);
-        return { tay, ck, tl: (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) };
+        return { tay, ck, vxCat, tl: (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) };
       });
       const loi = [];
       if (!d.tay) loi.push("máy tính mất tay cầm ⠿ (sửa quá tay)");
       if (!d.ck) loi.push("máy tính mất chữ Ctrl K");
       if (d.tl < 4.5) loi.push(`dấu › đường dẫn tương phản ${d.tl.toFixed(2)} (< 4.5)`);
-      ghi("rà soát 20/12 U2: @1366 chuột — giữ tay cầm ⠿ + Ctrl K; dấu › đường dẫn ≥ 4.5:1", !loi.length, loi.join(" · "));
+      if (d.vxCat) loi.push("«Vừa xem» cắt mất ĐẦU tên bộ (chỉ thấy phần giữa)");
+      ghi("rà soát 20/12 U2: @1366 chuột — giữ tay cầm ⠿ + Ctrl K; dấu › ≥ 4.5:1; «Vừa xem» thấy đầu tên", !loi.length, loi.join(" · "));
       await p.close(); await ctx.close();
     }
     {
       // 768px: thẻ lớp Tổng quan — ba số cùng MỘT hàng
       const { p, ctx } = await mo(768, 1024, true);
-      await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div style="width:340px"><div class="ov-the-so" id="u2-so"><span><b>0/2</b>đã học hôm nay</span><span><b>75%</b>đúng tuần này</span><span><b>0</b>từ quá hạn</span></div></div>'); });
+      await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div style="width:290px"><div class="ov-the-so" id="u2-so"><span><b>0/2</b>đã học hôm nay</span><span><b>75%</b>đúng tuần này</span><span><b>0</b>từ quá hạn</span></div></div>'); });
       const top = await p.evaluate(() => [...document.querySelectorAll("#u2-so > span")].map(e => Math.round(e.getBoundingClientRect().top)));
-      ghi("rà soát 20/12 U2: thẻ lớp Tổng quan — 3 số một hàng (thẻ hẹp 340px, như ở 768px)", new Set(top).size === 1, "đỉnh các số: " + top.join(", "));
+      ghi("rà soát 20/12 U2: thẻ lớp Tổng quan — 3 số một hàng (thẻ hẹp 290px, như ở 768px)", new Set(top).size === 1, "đỉnh các số: " + top.join(", "));
       await p.close(); await ctx.close();
     }
     {
