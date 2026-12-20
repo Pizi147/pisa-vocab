@@ -27,7 +27,7 @@
 
 ## Còn lại
 - Xong. Đã gửi điều phối.
-- npm test lần cuối (HEAD): logic 1067/0 · sql 173/0 · mobile 277/0 · sao lưu 8/0.
+- Đã gộp claude/compassionate-rubin-t1n5qm (R1+R2); npm test sau gộp: logic 1086/0 · sql 173/0 · mobile 277/0 · sao lưu 8/0.
 
 ## Lệnh kiểm
 `npm test` (4 bộ 0 lỗi) · `node kiem-thu/tach-css-dang-nhap.js` sau khi sửa style.css ·
