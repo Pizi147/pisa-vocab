@@ -3049,10 +3049,201 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         !lech.length, [...new Set(lech)].slice(0, 6).join(" · "));
   }
 
+  // ============================================================
+  // RÀ SOÁT 20/12 ui-phia-em (U1) — máy tính bảng, danh sách ôn, màn chọn dạng, focus ô "?"
+  // ============================================================
+  {
+    const mo = async (w, h, cham) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(cham ? { isMobile: true, hasTouch: true } : {}) });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" }); await p.waitForTimeout(400);
+      await p.evaluate(() => closeModal());
+      return { ctx, p };
+    };
+    // 1) iPad dọc 768px chạm bằng ngón tay: trước tab trên 39px, thư mục 36, chip 40, loa 40, đường dẫn 18
+    { const { ctx, p } = await mo(768, 1024, true);
+      const thap = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+          <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
+          <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
+          <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;
+        document.querySelector(".container").appendChild(d);
+        document.getElementById("crumb").innerHTML = `<a href="#">Trang chủ</a> › Ôn tập`;
+        const ds = [...document.querySelectorAll(".topbar nav a"), ...d.querySelectorAll("button, summary"), document.querySelector("#crumb a")];
+        const cao = e => e.getBoundingClientRect().height;
+        return ds.filter(e => cao(e) && cao(e) < 44).map(e => e.textContent.trim().slice(0, 10) + " " + Math.round(cao(e)));
+      });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: máy tính bảng cảm ứng 768px — tab trên, thư mục, chip, loa, đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
+      await ctx.close(); }
+    // 2) Danh sách ôn @360: "hôm nay chưa làm" nằm MỘT dòng (trước bị ép vào cột 44px, mỗi chữ một dòng)
+    { const { ctx, p } = await mo(360, 740, true);
+      const kq = await p.evaluate(() => {
+        switchView("review-list");
+        document.getElementById("review-list-body").innerHTML = `<div class="word-row"><div class="w-head"><span class="term">sustainable
+          <button class="btn-icon btn-sm nut-doc">♪</button></span><span class="ph">/səˈsteɪnəbl/</span></div>
+          <span class="bac-chip w-bac b1">I</span><div class="w-state"><span class="badge">quá hạn 2 ngày</span></div>
+          <div class="w-body"><div class="sense-line">(adj) bền vững</div></div>
+          <div class="w-meta"><div class="stat-line">hôm nay chưa làm</div></div></div>`;
+        const s = document.querySelector("#review-list-body .stat-line"), lh = parseFloat(getComputedStyle(s).lineHeight);
+        return { dong: Math.round(s.getBoundingClientRect().height / lh), ngang: document.documentElement.scrollWidth - innerWidth };
+      });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: danh sách ôn @360px — 'hôm nay chưa làm' một dòng, không tràn ngang", kq.dong === 1 && kq.ngang <= 0, JSON.stringify(kq));
+      await ctx.close(); }
+    // 3) Chọn dạng bài @360: mô tả dòng gọn không bị nhãn "không giới hạn lượt" cắt cụt
+    { const { ctx, p } = await mo(360, 740, true);
+      const kq = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<div class="mode-ds"><button class="mode-dong"><span class="m-ico">✎</span><span class="m-name">Gõ từ theo nghĩa</span>
+          <span class="m-desc">Nhìn nghĩa tiếng Việt, em tự viết ra từ</span><span class="m-status"><span class="badge green">không giới hạn lượt</span></span></button></div>`;
+        document.querySelector(".container").appendChild(d);
+        const m = d.querySelector(".m-desc");
+        return { cat: m.scrollWidth > m.clientWidth + 1, rong: Math.round(m.clientWidth) };
+      });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: chọn dạng bài @360px — mô tả dạng hiện đủ, không '…'", !kq.cat, JSON.stringify(kq));
+      await ctx.close(); }
+    // 4) Bàn phím: Tab tới ô "?" ở Tiến độ phải thấy viền focus (trước outline: none)
+    { const { ctx, p } = await mo(1366, 860, false);
+      const kq = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<button id="u1-truoc">a</button><div class="kpi"><div class="k-lab">Đạt chuỗi <span class="k-hoi" tabindex="0" role="note" data-tip="Lời giải">?</span></div></div>`;
+        document.querySelector(".container").appendChild(d);
+        document.getElementById("u1-truoc").focus();
+      });
+      await p.keyboard.press("Tab");
+      const vien = await p.evaluate(() => { const a = document.activeElement, cs = getComputedStyle(a);
+        return { la: a.className, vien: cs.outlineStyle + " " + cs.outlineWidth }; });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: Tab tới ô '?' (Tiến độ) có viền focus thấy được", vien.la === "k-hoi" && !/^none/.test(vien.vien), JSON.stringify(vien));
+      await ctx.close(); }
+  }
+
+  // ============================================================
+  // RÀ SOÁT 20/12 U2 — trang thầy + trang phụ (docs/ra-soat/2026-12-20-ui-trang-thay.md)
+  // ============================================================
+  {
+    const KHO = { classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
+      students: [{ id: "s1", display_name: "Nguyễn Thị Thuỳ Trang", username: "trang01", class_id: "c1", is_active: true, level: "5.5", sort_order: 0 },
+                 { id: "s2", display_name: "Trần Bảo Ngọc", username: "ngoc02", class_id: "c1", is_active: true, level: null, sort_order: 1 }] };
+    const GIA_U2 = `window.supabase = { createClient: () => {
+      const KHO = ${JSON.stringify(KHO)};
+      const tu = t => { const q = {}; const self = () => q;
+        ["select","eq","neq","in","is","not","gte","lte","gt","lt","or","filter","match","contains","order","limit",
+         "range","insert","update","delete","upsert","single","maybeSingle"].forEach(m => q[m] = self);
+        q.then = r => Promise.resolve({ data: (KHO[t] || []).map(x => ({ ...x })), count: (KHO[t] || []).length, error: null }).then(r);
+        return q; };
+      return { from: tu, rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) };
+    } };`;
+    const mo = async (w, h, dt, trang = "admin.html") => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: dt, hasTouch: dt });
+      await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_U2);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + trang, { waitUntil: "load" }); await p.waitForTimeout(500);
+      return { p, ctx };
+    };
+    // Mọi chỗ chạm thầy hay bấm (tab, ô tìm, chuông, tài khoản, nút, ô chọn, chip) ≥ 44px ở 390px cảm ứng
+    const DO_THAP = `() => {
+      const thay = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+        return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && !e.disabled && !e.closest("[hidden],.hidden,details:not([open]) > :not(summary)"); };
+      return [...document.querySelectorAll(".topbar nav a, button, a.btn, select, summary, .qchip, .vx-chip, input:not([type=checkbox]):not([type=radio])")]
+        .filter(e => thay(e) && !e.matches(".k-hoi, .info-dot") && (e.getBoundingClientRect().height < 43.5 || e.matches(".btn-icon") && e.getBoundingClientRect().width < 43.5))
+        .map(e => (e.id ? "#" + e.id : e.className || e.tagName) + " «" + e.textContent.trim().slice(0, 14) + "» " + Math.round(e.getBoundingClientRect().height));
+    }`;
+    {
+      const { p, ctx } = await mo(390, 844, true);
+      const loi = [];
+      for (const [ten, js] of [["Tổng quan", null], ["Lớp & HS", "showTab('classes')"], ["Tiến độ", "showTab('progress')"],
+                               ["Cài đặt", "showTab('settings')"], ["chuông", "showTab('overview'); openBell()"], ["menu tài khoản", "closeBell(); document.getElementById('tai-khoan').open = true"]]) {
+        if (js) { await p.evaluate(js); await p.waitForTimeout(400); }
+        const thap = await p.evaluate(`(${DO_THAP})()`);
+        if (thap.length) loi.push(ten + ": " + [...new Set(thap)].slice(0, 5).join(", "));
+      }
+      // menu tài khoản: "Chơi đoán từ" (thẻ a) cùng dáng các nút — không viền riêng
+      const vien = await p.evaluate(() => { const a = document.querySelector("#tai-khoan .tb-phai a.btn"), b = document.querySelector("#tai-khoan .tb-phai button");
+        return [getComputedStyle(a).borderTopColor, getComputedStyle(b).borderTopColor]; });
+      if (vien[0] !== vien[1]) loi.push(`menu tài khoản: «Chơi đoán từ» viền ${vien[0]} khác các mục khác ${vien[1]}`);
+      ghi("rà soát 20/12 U2: trang thầy @390 cảm ứng — mọi tab/nút/ô chọn/chip ≥ 44px, menu tài khoản một dáng", !loi.length, loi.join(" · "));
+      // Lớp & HS: tay cầm ⠿ (kéo-thả không chạy bằng ngón tay) ẩn; phím tắt ẩn; ô "?" chạm là hiện lời giải
+      const loi2 = [];
+      await p.evaluate(() => { document.getElementById("tai-khoan").open = false; showTab("classes"); }); await p.waitForTimeout(500);
+      const d = await p.evaluate(() => ({
+        tay: [...document.querySelectorAll(".draghandle")].filter(e => e.getBoundingClientRect().width > 0).length,
+        tatCa: document.querySelectorAll(".draghandle").length,
+        ctrlK: document.querySelector(".o-mo-banglenh .phim-tat")?.getBoundingClientRect().width || 0 }));
+      if (!d.tatCa) loi2.push("không thấy tay cầm nào để đo");
+      if (d.tay) loi2.push(`${d.tay} tay cầm ⠿ vẫn hiện trên máy cảm ứng`);
+      await p.evaluate(() => { showTab("overview"); moBangLenh(""); }); await p.waitForTimeout(200);
+      const phim = await p.evaluate(() => [...document.querySelectorAll(".bl-chan span")].filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.trim()));
+      if (phim.some(t => /Enter|Esc|chọn/.test(t))) loi2.push("bảng lệnh vẫn hiện phím ↑↓ Enter Esc: " + phim.join(" | "));
+      const dong = await p.evaluate(() => { const b = [...document.querySelectorAll(".bl-chan button")].find(x => /Đóng/.test(x.textContent) && x.getBoundingClientRect().height >= 44);
+        if (!b) return false; b.click(); return !document.querySelector(".bl-back"); });
+      if (!dong) loi2.push("bảng lệnh trên điện thoại không có nút «Đóng» ≥ 44px bấm được");
+      await p.evaluate(() => { dongBangLenh(); document.body.insertAdjacentHTML("beforeend", '<div class="kpi" id="u2-kpi" style="padding:40px">Đạt chuỗi <span class="k-hoi" tabindex="0" role="note" data-tip="Ngày em làm đủ ba mục ôn">?</span></div>'); });
+      await p.tap("#u2-kpi .k-hoi"); await p.waitForTimeout(200);
+      const toast = await p.evaluate(() => document.getElementById("toast")?.textContent || "");
+      if (!/đủ ba mục/.test(toast)) loi2.push("chạm ô «?» không hiện lời giải (toast: «" + toast + "»)");
+      ghi("rà soát 20/12 U2: @390 cảm ứng — ẩn tay cầm ⠿, ẩn phím tắt bàn phím, chạm «?» hiện lời giải", !loi2.length, loi2.join(" · "));
+      await p.close(); await ctx.close();
+    }
+    {
+      // máy tính (chuột): tay cầm ⠿ và "Ctrl K" vẫn còn; dấu › đường dẫn đủ tương phản
+      const { p, ctx } = await mo(1366, 860, false);
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(500);
+      const d = await p.evaluate(() => {
+        const tay = [...document.querySelectorAll(".draghandle")].filter(e => e.getBoundingClientRect().width > 0).length;
+        // "Vừa xem" tên dài: phải thấy ĐẦU tên (cắt đuôi bằng …), không cắt mất đầu
+        document.getElementById("vua-xem").innerHTML = '<span class="vx-nhan">Vừa xem</span><button class="vx-chip" id="u2-vx">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</button>';
+        const vx = document.getElementById("u2-vx"), rg = document.createRange(); rg.setStart(vx.firstChild, 0); rg.setEnd(vx.firstChild, 1);
+        const vxCat = rg.getBoundingClientRect().left < vx.getBoundingClientRect().left;
+        const ck = document.querySelector(".o-mo-banglenh .phim-tat")?.getBoundingClientRect().width || 0;
+        document.body.insertAdjacentHTML("beforeend", '<div class="crumbs card" id="u2-cr"><a href="#">Tiến độ</a><span class="sep">›</span><span class="cur">Lớp</span></div>');
+        const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+        const lum = ([r, g, b]) => { const f = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+        const c = rgba(getComputedStyle(document.querySelector("#u2-cr .sep")).color), n = rgba(getComputedStyle(document.getElementById("u2-cr")).backgroundColor);
+        const a = c[3] / 255, tr = [0, 1, 2].map(i => c[i] * a + n[i] * (1 - a));
+        const L1 = lum(tr), L2 = lum(n);
+        return { tay, ck, vxCat, tl: (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) };
+      });
+      const loi = [];
+      if (!d.tay) loi.push("máy tính mất tay cầm ⠿ (sửa quá tay)");
+      if (!d.ck) loi.push("máy tính mất chữ Ctrl K");
+      if (d.tl < 4.5) loi.push(`dấu › đường dẫn tương phản ${d.tl.toFixed(2)} (< 4.5)`);
+      if (d.vxCat) loi.push("«Vừa xem» cắt mất ĐẦU tên bộ (chỉ thấy phần giữa)");
+      ghi("rà soát 20/12 U2: @1366 chuột — giữ tay cầm ⠿ + Ctrl K; dấu › ≥ 4.5:1; «Vừa xem» thấy đầu tên", !loi.length, loi.join(" · "));
+      await p.close(); await ctx.close();
+    }
+    {
+      // 768px máy tính bảng cảm ứng: vùng chạm ≥ 44px, không chữ "Ctrl K"; thẻ lớp Tổng quan — ba số cùng MỘT hàng
+      const { p, ctx } = await mo(768, 1024, true);
+      const thap = await p.evaluate(`(${DO_THAP})()`);
+      const ck = await p.evaluate(() => document.querySelector(".o-mo-banglenh .phim-tat")?.getBoundingClientRect().width ?? -1);
+      ghi("rà soát 20/12 U2: @768 cảm ứng — mọi tab/nút ≥ 44px, ẩn «Ctrl K»", !thap.length && ck === 0,
+          [...new Set(thap)].slice(0, 5).join(", ") + (ck !== 0 ? ` · Ctrl K rộng ${ck}px` : ""));
+      await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div style="width:290px"><div class="ov-the-so" id="u2-so"><span><b>0/2</b>đã học hôm nay</span><span><b>75%</b>đúng tuần này</span><span><b>0</b>từ quá hạn</span></div></div>'); });
+      const top = await p.evaluate(() => [...document.querySelectorAll("#u2-so > span")].map(e => Math.round(e.getBoundingClientRect().top)));
+      ghi("rà soát 20/12 U2: thẻ lớp Tổng quan — 3 số một hàng (thẻ hẹp 290px, như ở 768px)", new Set(top).size === 1, "đỉnh các số: " + top.join(", "));
+      await p.close(); await ctx.close();
+    }
+    {
+      // Đoán từ @390 cảm ứng: nút Dừng lúc chơi + hai nút màn kết quả ≥ 44px
+      const { p, ctx } = await mo(390, 844, true, "doan-tu.html?thay");
+      const h = await p.evaluate(() => {
+        document.getElementById("dt-choi").classList.remove("hidden"); document.getElementById("dt-ket").classList.remove("hidden");
+        return ["dt-dung-lai", "dt-choi-lai", "dt-doi"].map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)]);
+      });
+      const thap = h.filter(([, v]) => v < 44);
+      ghi("rà soát 20/12 U2: Đoán từ @390 — Dừng / Chơi lại / Đổi bộ ≥ 44px", !thap.length, thap.map(([i, v]) => i + " " + v + "px").join(" · "));
+      await p.close(); await ctx.close();
+    }
+  }
+
   await browser.close();
   server.close();
 
-  const pad = (s, n) => String(s) + " ".repeat(Math.max(0, n - String(s).length));
+  const pad =(s, n) => String(s) + " ".repeat(Math.max(0, n - String(s).length));
   console.log("\n" + "=".repeat(86));
   ketQua.forEach(r => console.log(` ${r.ok ? "✓" : "✗"} ${pad(r.ten, 62)} ${r.ok ? "OK" : "LỖI  → " + r.chiTiet}`));
   console.log("-".repeat(86));

@@ -20,13 +20,19 @@ const sv = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   const bang = u.pathname.split("/").pop();
   if (bang === HONG) { r.writeHead(500); return r.end("hỏng giả"); }
-  const tong = bang === "students" ? 2500 : 3;
+  const cot = (u.searchParams.get("order") || "id.asc").split(",")[0].split(".")[0];
+  const ds = KHO[bang] = KHO[bang] || Array.from({ length: bang === "students" ? 2500 : bang === "study_sessions" ? 1500 : 3 }, (_, i) => ({ [cot]: i }));
   const off = +u.searchParams.get("offset") || 0;
   const lim = Math.min(+u.searchParams.get("limit") || 1000, 1000);
-  const n = Math.max(0, Math.min(lim, tong - off));
+  const gt = u.searchParams.get(cot);                   // lật trang bằng mốc: <cột>=gt.<mốc>
+  const loc = gt ? ds.filter(x => x[cot] > +gt.slice(3)) : ds;
+  const trang = loc.slice(off, off + lim);
+  // RÀ SOÁT 20/12 R3: em đang làm bài lúc sao lưu → một dòng mới chen vào ĐẦU bảng (mã uuid ngẫu nhiên)
+  if (bang === "study_sessions" && !KHO._chen) { KHO._chen = 1; ds.unshift({ id: -1 }); }
   r.writeHead(200, { "content-type": "application/json" });
-  r.end(JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: off + i }))));
+  r.end(JSON.stringify(trang));
 });
+const KHO = {};
 sv.listen(0, async () => {
   const ra = fs.mkdtempSync(path.join(os.tmpdir(), "sl-"));
   // Phải spawn bất đồng bộ: spawnSync chặn vòng lặp nên máy chủ giả không trả lời được → treo.
@@ -46,6 +52,9 @@ sv.listen(0, async () => {
   kiem("bảng 2500 dòng lưu ĐỦ 2500 (không quên phân trang)", doc("students.json").length === 2500);
   kiem("không trùng/hụt dòng giữa các trang", new Set(doc("students.json").map(x => x.id)).size === 2500);
   kiem("bảng lỗi không có file, bảng khác vẫn có", !fs.existsSync(path.join(ra, HONG + ".json")) && fs.existsSync(path.join(ra, "classes.json")));
+  const ss = doc("study_sessions.json").map(x => x.id);
+  kiem("RÀ SOÁT 20/12 R3: có dòng mới chen vào giữa lúc sao lưu → không trùng dòng, không sót dòng cũ",
+    new Set(ss).size === ss.length && Array.from({ length: 1500 }, (_, i) => i).every(i => ss.includes(i)));
   const tt = doc("tom-tat.json");
   kiem("tom-tat.json ghi số dòng + bảng lỗi", tt.bang.students === 2500 && HONG in tt.loi && tt.thoi_diem);
   sv.close(); fs.rmSync(ra, { recursive: true, force: true });

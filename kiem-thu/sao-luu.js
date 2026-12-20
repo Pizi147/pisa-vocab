@@ -26,15 +26,22 @@ const TRANG = 1000; // Supabase chặn cứng 1000 dòng/lượt (BAT-DAU-TAI-DA
 
 async function docBang(url, key, bang, cot) {
   const order = cot.split(",").map(c => c + ".asc").join(",");
+  // Một cột → lật trang bằng MỐC (cot > dòng cuối). offset trên mã uuid ngẫu nhiên: em làm bài lúc
+  // sao lưu chèn dòng vào giữa là trang sau lệch → trùng/sót dòng (rà soát 20/12 R3).
+  const moc = !cot.includes(",");
   const hang = [];
   for (;;) {
-    const u = `${url}/rest/v1/${bang}?select=*&order=${order}&limit=${TRANG}&offset=${hang.length}`;
+    const sau = moc ? (hang.length ? `&${cot}=gt.${encodeURIComponent(hang[hang.length - 1][cot])}` : "")
+                    : `&offset=${hang.length}`;
+    const u = `${url}/rest/v1/${bang}?select=*&order=${order}&limit=${TRANG}${sau}`;
     const r = await fetch(u, { headers: { apikey: key, Authorization: "Bearer " + key } });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
     const trang = await r.json();
     // Dừng khi trang RỖNG chứ không phải khi "ít hơn 1000": máy chủ có thể cắt thấp hơn
     // mức ta xin, và dừng sớm là âm thầm mất dữ liệu.
     if (!trang.length) return hang;
+    // Không đọc được mốc thì lần sau lại xin y hệt → lặp mãi. Dừng và báo đỏ.
+    if (moc && trang[trang.length - 1][cot] == null) throw new Error(`dòng cuối thiếu cột ${cot} — không lật trang được`);
     hang.push(...trang);
   }
 }
