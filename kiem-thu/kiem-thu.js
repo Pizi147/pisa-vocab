@@ -17487,7 +17487,8 @@ HARD.unref && HARD.unref();
     const gc = d.getElementById("goal-card");
     if (gc.querySelector(".goal-ring, svg, circle")) return "còn vòng tròn %";
     if (!/3\/10 từ/.test(gc.querySelector(".goal-so")?.textContent || "")) return "thiếu số: " + gc.textContent.trim();
-    return gc.querySelectorAll(".goal-big").length === 1 ? true : "phải đúng một câu";
+    // B3 20/12: còn việc thì không thêm câu "Còn N từ…" (số đã ở nút) — tối đa một câu
+    return gc.querySelectorAll(".goal-big").length <= 1 ? true : "nhiều hơn một câu";
   });
   // PG chọn A (09/12/2026): em làm 233 câu BÀI TRONG BỘ mà chuỗi vẫn 0 — luật giữ
   // (chuỗi = xong Ôn tập), nhưng phải NÓI RA ngay trong khối Hôm nay, lúc còn việc.
@@ -19969,10 +19970,11 @@ HARD.unref && HARD.unref();
       veMucTieu({ need: 6, doneW: 0, soMuc: 1, chuoi: r.con });
       r.dong = document.querySelector("#goal-card .goal-chuoi")?.textContent || "";
       return JSON.stringify(r); })()`));
-    if (!/xong 6 từ/i.test(o.con)) return "còn việc mà không nói số từ: " + o.con;
+    // B3 20/12 (PG duyệt): câu rút còn "Ôn xong là giữ chuỗi 🔥" — số từ đã ở nút ngay dưới
+    if (!/^Ôn xong là giữ chuỗi/.test(o.con)) return "còn việc mà câu chuỗi: " + o.con;
     if (!/đã giữ/.test(o.co)) return "đã giữ mà không nói: " + o.co;
     if (!/không có bài ôn/.test(o.ranh)) return "ngày rảnh: " + o.ranh;
-    return o.dong.includes("xong 6 từ") ? true : "khối Hôm nay không hiện câu: " + o.dong;
+    return o.dong.includes("Ôn xong là giữ chuỗi") ? true : "khối Hôm nay không hiện câu: " + o.dong;
   });
 
   // ============================================================
@@ -21698,8 +21700,9 @@ HARD.unref && HARD.unref();
         return JSON.stringify(v); })()`));
       const loi = [];
       if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
-      if (!/Còn 20 từ trong 1 mục/.test(r.goal)) loi.push("khối Hôm nay: " + r.goal);
-      if (!/Ôn xong 20 từ này/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      // B3 20/12 (PG duyệt): khối Hôm nay bỏ câu "Còn N từ trong M mục", câu chuỗi không nhắc số — số 20 ở nút
+      if (/Còn \d+ từ trong/.test(r.goal)) loi.push("khối Hôm nay còn câu 'Còn N từ trong…': " + r.goal);
+      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;

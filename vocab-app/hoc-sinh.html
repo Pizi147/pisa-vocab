@@ -1478,6 +1478,8 @@
     // bộ mà chuỗi vẫn 0, tưởng web tính sai. Luật giữ nguyên, chỉ nói ra lúc còn việc ôn.
     // `chuoi` (R2#7): câu "còn thiếu gì để giữ chuỗi" từ loiGiuChuoi. Không truyền = câu luật cũ.
     // `xong` / `con` (RÀ SOÁT 20/12 R1): xong phần bắt buộc chưa · số từ bắt buộc còn lại (demConLaiBatBuoc).
+    // Đề xuất gộp 20/12 B3 (PG duyệt): số to "đã làm 20/20 từ" (em còn sai không tưởng là xong); bỏ câu
+    // "Còn N từ trong M mục…" — số còn lại đã nằm trên nút ngay dưới.
     // Không truyền = luật cũ (đụng đủ từ là xong) — phép thử bố cục gọi bằng số mẫu.
     function veMucTieu({ need, doneW, soMuc, chuoi, con = null, xong = null }) {
       const gc = document.getElementById("goal-card");
@@ -1488,8 +1490,8 @@
       gc.innerHTML = `
         <div class="goal-text">
           <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay!" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
-          <p class="goal-so">${need ? `${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
-          <p class="goal-big">${finished || !need ? xongThiLamGi() : conTu ? `Còn <b>${conTu} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.` : "Làm nốt bài đang dở là xong hôm nay."}</p>
+          <p class="goal-so">${need ? `<small>đã làm </small>${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
+          ${finished || !need ? `<p class="goal-big">${xongThiLamGi()}</p>` : conTu ? "" : `<p class="goal-big">Làm nốt bài đang dở là xong hôm nay.</p>`}
           ${chuoi ? `<p class="goal-chuoi muted">${chuoi}</p>`
             : finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
         </div>`;

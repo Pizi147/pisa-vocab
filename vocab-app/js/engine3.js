@@ -5708,7 +5708,7 @@ function _loiGiuChuoi(bk, status, daCo, choGiu) {
     .reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
   const them = boQua ? " Lượt bấm Bỏ qua gần hết không được tính." : "";
-  if (tu > 0) return `Ôn xong ${tu} từ này là giữ được chuỗi hôm nay.` + them;
+  if (tu > 0) return "Ôn xong là giữ chuỗi 🔥" + them;   // B3 20/12: số từ đã nằm trên nút ngay dưới
   return boQua ? "Hôm nay chưa giữ được chuỗi: lượt ôn toàn bấm Bỏ qua không được tính."
                : "Làm xong phần ôn hôm nay để giữ chuỗi." + them;
 }
