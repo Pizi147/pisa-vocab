@@ -21484,6 +21484,17 @@ HARD.unref && HARD.unref();
     }
   });
 
+  await check("RÀ SOÁT 20/12 logic-thay #7: hộp xoá lớp nói trước bộ giao cho lớp bị bỏ gán (kho xoá theo lớp)", async () => {
+    const W = FA.win, d = W.document;
+    const p = W.eval("delClass('c1')");
+    await new Promise(r => setTimeout(r, 20));
+    const t = chuE1(d.querySelector("button[data-yes]")?.closest(".modal-back") || d.body);
+    d.querySelector(".modal-back [data-no]")?.click();
+    await p;
+    if (!DB.classes.some(c => c.id === "c1")) return "dựng sai cảnh: lớp bị xoá thật";
+    return /bỏ gán/.test(t) ? true : `hộp xoá lớp chưa nói bộ đã giao bị bỏ gán: "${t.slice(0, 200)}"`;
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

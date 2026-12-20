@@ -3444,7 +3444,9 @@
     }
     async function delClass(id) {
       if (!await confirmBox({ title: "Xóa lớp?", danger: true, okText: "Xóa lớp",
-        message: "Học sinh trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa." })) return;
+        message: "Học sinh trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa.",
+        // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
+        note: "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ." })) return;
       const khoi = document.querySelector(`[data-class-wrap="${id}"]`);
       const cha = khoi?.parentNode, ke = khoi?.nextSibling;
       if (khoi) khoi.remove();                          // biến mất ngay
