@@ -21453,6 +21453,37 @@ HARD.unref && HARD.unref();
     return /làm đủ \$\{MOC_CAU_CO_HOC\} câu\)/.test(m[0]) ? `chữ cũ: ${m[0].trim()}` : true;
   });
 
+  await check("RÀ SOÁT 20/12 logic-thay #6: giao bộ / dời hạn sang ngày ĐÃ QUA bị chặn (bộ sẽ quá hạn ngay, từ em bị ép nợ)", async () => {
+    const W = FA.win, d = W.document, loi = [], nA = DB.vocab_set_assignments.length;
+    const asgCu = JSON.stringify(DB.vocab_set_assignments.find(a => a.id === "a2"));
+    try {
+      await W.eval("openSetDetail('set1')");
+      await new Promise(r => setTimeout(r, 50));
+      d.getElementById("sd-asg-student").value = "";
+      d.getElementById("sd-asg-class").value = "c1";
+      d.getElementById("sd-asg-deadline").value = dsRV(-2);
+      await W.eval("addAssignment()");
+      if (DB.vocab_set_assignments.length !== nA) loi.push("giao bộ với hạn 2 ngày trước vẫn ghi xuống kho");
+      const p = W.eval("acExtend('a2')");
+      await new Promise(r => setTimeout(r, 20));
+      const o = d.getElementById("dlg-input");
+      if (!o) loi.push("không mở hộp dời hạn");
+      else {
+        if (o.getAttribute("min") !== W.eval("todayStr()")) loi.push("ô ngày không chặn ngày đã qua (min)");
+        o.value = dsRV(-1);
+        o.closest(".modal-back, div").parentElement.querySelector("button[data-yes]")?.click() || d.querySelector("button[data-yes]")?.click();
+      }
+      await p;
+      if (DB.vocab_set_assignments.find(a => a.id === "a2").deadline !== JSON.parse(asgCu).deadline) loi.push("dời hạn sang hôm qua vẫn ghi xuống kho");
+      if (!d.querySelector("#sd-asg-list a[onclick*='acExtend']")) loi.push("dòng giao bộ chưa có nút đổi hạn");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      DB.vocab_set_assignments.length = nA;
+      Object.assign(DB.vocab_set_assignments.find(a => a.id === "a2"), JSON.parse(asgCu));
+      W.eval("bustQueryCache()");
+    }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

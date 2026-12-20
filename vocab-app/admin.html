@@ -2383,9 +2383,11 @@
       lamMoiChuong();
     }
     async function acExtend(asgId) {
-      const d = await promptBox({ title: "Dời hạn nộp", label: "Hạn mới", type: "date",
+      const d = await promptBox({ title: "Dời hạn nộp", label: "Hạn mới", type: "date", min: todayStr(),
         value: addDaysStr(7), note: "Học sinh sẽ thấy hạn mới ngay lập tức." });
       if (!d) return;
+      // Hạn đã qua = bộ lại quá hạn ngay: mọi từ em chưa học bị ép thành nợ lúc em mở web (rà soát 20/12)
+      if (d < todayStr()) return toast("Hạn mới phải từ hôm nay trở đi", true);
       // Hứng lỗi vì đây là câu PG tin nhất: báo "đã dời hạn sang 22/08" mà thật ra
       // chưa dời thì PG yên tâm bỏ qua, đến khi em vẫn thấy hạn cũ mới vỡ lẽ.
       const { error } = await sb.from("vocab_set_assignments").update({ deadline: d, deadline_done: false }).eq("id", asgId);
@@ -4401,6 +4403,7 @@
                                           : "👤 <b>" + esc(sn(a.student_id) || "?") + "</b> <span class='muted'>(cá nhân)</span>"}</span>
           <span class="dl">${a.deadline ? icon("clock") + " Hạn: " + fmtDate(a.deadline) : "<span class='muted'>không có hạn</span>"}</span>
           ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="danhDauXongHan('${a.id}', this)"> đã xong</label>` : ""}
+          <a href="#" onclick="acExtend('${a.id}').then(ok => ok && renderAssignments());return false">${a.deadline ? "đổi hạn" : "đặt hạn"}</a>
           <a href="#" onclick="delAssignment('${a.id}');return false" style="color:var(--red)">✕ bỏ gán</a>
         </div>`).join("") || "<p class='muted'>Chưa gán cho ai — bộ này hiện chỉ hiện với học sinh nếu ở chế độ công khai.</p>";
     }
@@ -4410,6 +4413,8 @@
       const deadline = document.getElementById("sd-asg-deadline").value || null;
       if (!classId && !studentId) return toast("Chọn lớp hoặc học sinh", true);
       if (classId && studentId) return toast("Chỉ chọn 1 trong 2: lớp HOẶC học sinh", true);
+      // Hạn đã qua = bộ quá hạn ngay khi giao: mọi từ em chưa học bị ép thành nợ lúc em mở web (rà soát 20/12)
+      if (deadline && deadline < todayStr()) return toast("Hạn phải từ hôm nay trở đi — ngày đã qua làm bộ quá hạn ngay khi giao", true);
       // cảnh báo trùng từ: học sinh/lớp này đã có bộ khác chứa từ giống chưa
       await warnDuplicateOnAssign(classId, studentId);
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, class_id: classId || null, student_id: studentId || null, deadline });
