@@ -21450,6 +21450,18 @@ HARD.unref && HARD.unref();
     } finally { DB.question_attempts = cu; }
   });
 
+  // Chuông kho: thiếu riêng V26 mà câu hậu quả lại kể chuyện "hay quên" (V24) — nói sai cho PG.
+  check("RÀ SOÁT 20/12 R3: chuông kho thiếu riêng V26 kể đúng hậu quả (từ mới trong tuần), không nói 'hay quên'", () => {
+    const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(25))"));
+    if (!kt || !kt.chiLuat) return "khoThieuFile(25) = " + JSON.stringify(kt);
+    const chu = (kt.luatCu || []).join(" ");
+    if (!/từ mới/.test(chu) || /hay quên/.test(chu)) return "câu hậu quả: " + JSON.stringify(kt.luatCu);
+    const k23 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
+    if (!/hay quên/.test((k23.luatCu || []).join(" ")) || !/từ mới/.test((k23.luatCu || []).join(" "))) return "thiếu V24+V26: " + JSON.stringify(k23.luatCu);
+    const src = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "admin.html"), "utf8");
+    return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

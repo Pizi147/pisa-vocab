@@ -3045,6 +3045,11 @@ const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25]);
 // Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn ·
 // V26: "từ mới trong tuần" lúc mở trang đếm như cũ, lệch với lúc đang học — rà soát V2).
 const KHO_BAN_DOI_LUAT = new Set([24, 26]);
+// Chưa dán thì luật cũ nào còn chạy — chuông kể đúng file đang thiếu (rà soát 20/12 R3).
+const KHO_LUAT_CU = {
+  24: '"hay quên" tính mãi mãi thay vì 30 ngày gần nhất',
+  26: '"từ mới trong tuần" lúc mở trang đếm theo cách cũ, có thể lệch với lúc đang học',
+};
 
 // banKho = số kho vừa trả về; null nghĩa là ĐÃ HỎI ĐƯỢC và kho CHƯA CÓ hàm báo bản
 // (tức là cũ hơn V13 — biết chắc, không phải đoán).
@@ -3070,6 +3075,7 @@ function khoThieuFile(banKho) {
   return { dangO, can: KHO_CAN_BAN, thieu,
            // Mọi file còn thiếu đều thuộc loại "chỉ làm web nhanh lên"?
            chiTocDo: soBan.length > 0 && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v)),
+           luatCu: soBan.filter(v => KHO_LUAT_CU[v]).map(v => KHO_LUAT_CU[v]),
            chiLuat: soBan.some(v => KHO_BAN_DOI_LUAT.has(v))
              && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v) || KHO_BAN_DOI_LUAT.has(v)) };
 }

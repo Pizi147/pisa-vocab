@@ -1694,7 +1694,7 @@
                  Chưa dán thì trang thầy/cô và trang của em tải chậm hơn, thế thôi.`
               : kt.chiLuat
               ? `Chưa dán thì <b>không mất kết quả học nào</b> — web chỉ giữ luật cũ
-                 ("hay quên" tính mãi mãi thay vì 30 ngày gần nhất).`
+                 (${esc(kt.luatCu.join("; "))}).`
               : `Chưa dán thì một phần kết quả học của các em bị kho lặng lẽ bỏ qua,
                  không có thông báo lỗi nào.`;
             push(kt.chiTocDo || kt.chiLuat ? 1 : 2, icon("info"), "khothieu", kt.can,
