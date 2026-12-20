@@ -6,10 +6,11 @@
 - Phép thử: khối "RÀ SOÁT 20/12 logic-thay" cuối `kiem-thu/kiem-thu.js`
 
 ## Đã xong
-- (đang làm)
+- 8 sửa + chữ báo cáo tuần (bảng "Đã sửa ngay" trong báo cáo), phép thử #1–#8 đỏ→xanh.
+- Báo cáo đề xuất D1–D7.
 
 ## Còn lại
-- Sửa F1–F5 (xem báo cáo), viết phép thử, npm test, ảnh.
+- Không. (npm test 4 bộ + ảnh d1366/m390 sáng/tối đã chạy trước khi báo điều phối.)
 
 ## Lệnh kiểm
 - `cd kiem-thu && npm install` (lần đầu) · `npm test` (4 bộ 0 lỗi)
