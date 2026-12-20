@@ -15,4 +15,4 @@
 - Đề xuất C1–C7 trong báo cáo (chờ PG). Không còn việc code dở.
 
 ## Lệnh kiểm
-`npm test` (4 bộ 0 lỗi) · ảnh `CHI=trang-chu-con-sai,on-tap,tien-do MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.
+`npm test` 1076 · 173 · 271 · 8 — 0 lỗi (20/12) · ảnh `CHI=trang-chu-con-sai,on-tap,tien-do MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.

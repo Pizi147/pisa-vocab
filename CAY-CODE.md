@@ -565,7 +565,7 @@ Trong `kiem-thu.js`:
 | Bấm hai lần / hai tab thành hai phiên | `js/engine3.js` + `hoc-sinh.html` | `layHoacTaoPhien` · `moMotLan` |
 | Tab cũ kéo em về thẻ cũ, hoặc buổi đã xong bị mở lại | `js/engine3.js` | `ghiTienDoPhien` |
 | Em bấm mãi mà câu hỏng không qua được | `hoc-sinh.html` | `boQuaCauHong` — kho chưa ghi được thì đứng yên, có nút Thử lại |
-| Thầy/cô xoá từ / câu / nghĩa khi em đang làm, em kẹt "Chưa lưu được" | `js/engine3.js` | `submitAnswer` → `laLoiKhoaNgoai`: ghi lại không kèm mã câu/nghĩa; từ đã xoá → `e.tuDaXoa` → `boQuaCauHong(…, true)` (R1#2) |
+| Thầy/cô xoá từ / câu / nghĩa khi em đang làm, em kẹt "Chưa lưu được" | `js/engine3.js` | `submitAnswer` → `laLoiKhoaNgoai`: ghi lại không kèm mã câu/nghĩa; từ đã xoá → cờ `tuDaXoa` → `boQuaCauHong(…, true)` (R1#2) |
 | Lật thẻ mà không thấy cộng 5% | `hoc-sinh.html` | `ghiDaXemThe` — chỉ khen sau khi kho nhận |
 | Mở flashcard / bài tập phải chờ mấy giây | `js/engine3.js` | `nhoTam` (đệm bộ từ) · `getModeStatuses` · `getFlashcardStatuses` |
 | Trang thầy/cô mở tab nào cũng chậm | `admin.html` | `loadClasses` · `loadOverview` — xem khoá `att:30` · `fod:all` |
