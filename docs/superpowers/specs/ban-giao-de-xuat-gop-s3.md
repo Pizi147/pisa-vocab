@@ -22,7 +22,13 @@
 - A13 UE7: match-item từ ≥ 14 chữ → .dai (.82rem, hyphens:auto, lang=en)
 
 ## Còn lại
-Không. (Chỉ còn: ảnh chụp + nhắn điều phối)
+Không.
+
+## Kiểm cuối
+- npm test: logic 1101 · sql 173 · mobile 286 · sao lưu 9 — 0 lỗi
+- Ảnh (m360 + m390 + d1366, sáng + tối, 78 ảnh, không lưu repo):
+  `CHI="trang-chu,tien-do,chon-dang-bai,xong-bai,lam-bai-sai,lam-bai-noi,flashcard-truoc,ban-moi" MAY=m360,m390,d1366 M360=1 node kiem-thu/chup-man-hinh.js <thư mục>`
+  chup-man-hinh.js thêm 3 màn: tien-do-hoi · ban-moi · lam-bai-noi-dai
 
 ## Lệnh kiểm
 `npm test` (4 bộ) · sửa style.css → `node kiem-thu/tach-css-dang-nhap.js`
