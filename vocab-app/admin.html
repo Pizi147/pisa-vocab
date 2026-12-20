@@ -4379,10 +4379,15 @@
     async function danhDauXongHan(id, el) {
       const v = el.checked;
       el.disabled = true;
+      // Cùng luật nút "Đánh dấu đã xong" ở Việc cần làm: hạn đã qua thì ép bậc 1 từ em chưa học
+      // TRƯỚC, không thì các từ đó lặng lẽ rơi khỏi lịch ôn (rà soát 20/12).
+      const so = v ? await epBac1TruocKhiXong(id) : 0;
+      if (so < 0) { el.disabled = false; el.checked = false; return; }
       const { error } = await sb.from("vocab_set_assignments").update({ deadline_done: v }).eq("id", id);
       el.disabled = false;
       if (error) { el.checked = !v; return toast("Chưa lưu được: " + error.message, true); }
-      toast("Đã lưu");
+      toast(so ? `Đã lưu · ${so} từ chưa học được đưa vào lịch ôn ở bậc 1` : "Đã lưu");
+      if (v) { pgStat._loaded = false; lamMoiChuong(); }
     }
 
     async function renderAssignments() {

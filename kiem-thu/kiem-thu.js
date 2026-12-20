@@ -21495,6 +21495,18 @@ HARD.unref && HARD.unref();
     return /bỏ gán/.test(t) ? true : `hộp xoá lớp chưa nói bộ đã giao bị bỏ gán: "${t.slice(0, 200)}"`;
   });
 
+  await check("RÀ SOÁT 20/12 logic-thay #8: tick 'đã xong' ở Chi tiết bộ cũng ÉP BẬC 1 từ em chưa học (như nút ở Việc cần làm)", async () => {
+    const W = FA.win, d = W.document, nR = DB.srs_states.length;
+    const a1 = DB.vocab_set_assignments.find(a => a.id === "a1"), cu = JSON.stringify(a1);
+    try {
+      const el = d.createElement("input"); el.type = "checkbox"; el.checked = true;
+      await W.eval("danhDauXongHan")("a1", el);
+      const moi = DB.srs_states.slice(nR).filter(r => r.student_id === "s2");
+      if (!a1.deadline_done) return "dựng sai cảnh: không đánh dấu xong";
+      return moi.length ? true : "đánh dấu xong mà từ s2 chưa học không được đưa vào lịch ôn — rơi khỏi bài";
+    } finally { DB.srs_states.length = nR; Object.assign(a1, JSON.parse(cu)); W.eval("bustQueryCache()"); }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
