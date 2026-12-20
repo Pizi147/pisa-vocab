@@ -617,7 +617,16 @@
     function doiSapXepHS(v) {
       _kieuSapHS = v;
       try { localStorage.setItem("pisa_hs_sort", v); } catch {}
-      loadClasses();
+      return loadClasses();
+    }
+    // A16 (UT4): đổi chỗ em với em kề trên/dưới rồi lưu như kéo-thả. Đang xem kiểu sắp khác → về "Thứ tự đã xếp" trước.
+    async function doiChoHS(id, huong) {
+      if (_kieuSapHS !== "tu") await doiSapXepHS("tu");
+      const tr = document.querySelector(`#cls-cards tr[data-stu="${id}"]`);
+      const ke = huong < 0 ? tr?.previousElementSibling : tr?.nextElementSibling;
+      if (!ke?.matches("[data-stu]")) return toast(huong < 0 ? "Em đã ở đầu lớp" : "Em đã ở cuối lớp");
+      if (huong < 0) ke.before(tr); else ke.after(tr);
+      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh");
     }
 
     // ============================================================
@@ -1270,6 +1279,23 @@
     // đầu dồn bài — đáng để thầy/cô nhìn. (Tự chọn 22/11; đổi ở đây là đủ.)
     const NGUONG_QUA_HAN_TB = 3;
     const THU_VN = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+    // A15 (UT3): tiêu đề cột Lớp & HS dính ngay dưới thanh trên — thanh cao khác nhau theo cỡ màn nên đo, không đoán.
+    (function doCaoThanhTren() {
+      const tb = document.querySelector(".topbar");
+      if (!tb || typeof ResizeObserver !== "function") return;
+      new ResizeObserver(() => document.documentElement.style.setProperty("--cao-thanh-tren", tb.offsetHeight + "px")).observe(tb);
+    })();
+    // A17 (UT5): ô ngày hiện theo ngôn ngữ máy (máy tiếng Anh: mm/dd/yyyy, dễ gõ nhầm) → ghi lại bằng chữ ngay dưới ô.
+    function ghiNgayBangChu(e) {
+      const o = e.target;
+      if (!o || o.type !== "date") return;
+      let c = o.nextElementSibling;
+      if (!c?.classList.contains("ngay-chu")) { c = document.createElement("div"); c.className = "ngay-chu"; c.setAttribute("aria-live", "polite"); o.after(c); }
+      const [y, m, d] = (o.value || "").split("-");
+      c.textContent = d ? `→ ${THU_VN[new Date(o.value + "T00:00").getDay()]} ${d}/${m}/${y}` : "";
+    }
+    document.addEventListener("input", ghiNgayBangChu);
+    document.addEventListener("change", ghiNgayBangChu);
     let _acTong = null;   // số việc ở danh sách việc — renderActionCenter ghi vào
 
     // Em cần chú ý của từng lớp, lấy thẳng từ _ac.students (đúng danh sách ở
@@ -2960,13 +2986,13 @@
       const quietOf = id => soNgayImAng(stat[id]?.last, dauNgay?.visit?.[id]);
       const quietCell = id => {
         const d = quietOf(id), tho = soNgayImAng(stat[id]?.last), ranh = (tho || 0) - (d || 0);
-        if (d === null) return `<span class="badge red">chưa học lần nào</span><div class="muted" style="font-size:.82rem">trong 30 ngày qua</div>`;
+        // B13 (UT2): một dòng — chi tiết (lần cuối, ngày rảnh) vào chú thích khi rê
+        if (d === null) return `<span class="badge red" data-tip="trong 30 ngày qua">chưa học lần nào</span>`;
         if (tho === 0) return `<span class="badge green">học hôm nay</span>`;
         // học hôm qua chưa phải "im ắng" — trước đây hiện "im ắng 1 ngày" cạnh "học lần cuối hôm qua" (U2)
         if (tho === 1) return `<span class="badge">học hôm qua</span>`;
         // E1.6: vắng toàn ngày rảnh → "nghỉ N ngày rảnh" một cụm, dòng phụ không nhắc lại số ngày rảnh
-        return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}">${d ? `im ắng ${d} ngày` : `nghỉ ${ranh} ngày rảnh`}</span>
-                <div class="muted" style="font-size:.82rem">${tho === 1 ? "học lần cuối hôm qua" : "lần cuối " + fmtDate(stat[id].last)}${ranh && d ? ` · trừ ${ranh} ngày rảnh` : ""}</div>`;
+        return `<span class="badge ${d >= 7 ? "red" : d >= 3 ? "orange" : ""}" data-tip="lần cuối ${fmtDate(stat[id].last)}">${d ? `im ắng ${d} ngày` : `nghỉ ${ranh} ngày rảnh`}</span>${ranh && d ? ` <span class="muted">trừ ${ranh} ngày rảnh</span>` : ""}`;
       };
       // Hai tài khoản cùng họ tên (bỏ dấu, thường hoá) — R2#12, vd em có 2 tài khoản.
       const theoTen = {};
@@ -3058,16 +3084,12 @@
               <div class="muted" style="font-size:.82rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div>
               ${trungTen(s).length ? `<div class="muted" style="font-size:.82rem">${icon("users")} trùng tên với ${trungTen(s)
                 .map(x => esc(x.username) + (x.class_id !== s.class_id ? ` (${esc(classes.find(c => c.id === x.class_id)?.name || "chưa xếp lớp")})` : "")).join(", ")}</div>` : ""}</td>
-            <td>${s.password_plain ? `<span class="pw-cell muted" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" title="Bấm để hiện/ẩn" onclick="togglePw(this)"
-                data-pw="${esc(s.password_plain)}">••••••</span>`
-                : `<span class="muted" style="font-size:.85rem" title="Web không giữ bản đọc được của mật khẩu này">không lưu</span>`}</td>
             <td><select style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
             <td><b>${g.mastered}/${g.learned}</b> từ đã thuộc
               <div class="muted" style="font-size:.82rem">${g.due ? `${g.due} đến hạn` : "không tồn bài"}${g.retired ? ` · ${g.retired} đã tắt` : ""}</div></td>
-            <td>${g.t7
+            <td>${quietCell(s.id)} · ${g.t7
               ? `<b>${g.t7}</b> câu · <span class="badge ${p7 >= 80 ? "green" : p7 >= 60 ? "orange" : "red"}">${p7}%</span>`
-              : `<span class="badge red">0 câu tuần này</span>`}
-              <div style="margin-top:3px">${quietCell(s.id)}</div></td>
+              : `<span class="muted">0 câu tuần này</span>`}</td>
             <td style="white-space:nowrap">
               <!-- Việc THƯỜNG XUYÊN nhất (xem tiến độ) có nhãn chữ rõ ràng.
                    5 việc hiếm gom vào menu ••• để bảng không còn 6 icon phải đoán. -->
@@ -3120,8 +3142,8 @@
             </select>
           </div>
           <div class="tablewrap" style="margin-top:8px"><table>
-            <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
-            <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="6" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
+            <thead><tr><th>Học sinh</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
+            <tbody class="cls-tbody" data-class="${c.id || ""}" ondragover="allowDropBody(event)" ondrop="dropOnStudentBody(event,this)">${rows || `<tr class="cls-empty"><td colspan="5" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
         </div>`;
       }).join("");
     }
@@ -3326,12 +3348,16 @@
         <div class="ctx-head">${esc(s.display_name)}</div>
         <!-- Đề xuất A5: trên điện thoại cột Mật khẩu/Level ẩn khỏi thẻ em → nằm ở đây (CSS .ctx-dt chỉ hiện ≤ 600px).
              stopPropagation: bấm ô Level không được đóng menu. -->
-        <div class="ctx-dt" onclick="event.stopPropagation()">
+        <!-- B13 (đề xuất gộp 20/12): cột Mật khẩu rời bảng ở MỌI cỡ màn — dòng mật khẩu hiện cả máy tính -->
+        <div onclick="event.stopPropagation()">
           <div class="ctx-dong">Mật khẩu: ${s.password_plain
             ? `<span class="pw-cell" role="button" tabindex="0" aria-label="Hiện hoặc ẩn mật khẩu" onclick="togglePw(this)" data-pw="${esc(s.password_plain)}">••••••</span>`
-            : `<span class="muted">không lưu</span>`}</div>
-          <label class="ctx-dong">Level <select onchange="updStudent('${id}',{level:this.value||null})">${levelOptions(s.level)}</select></label>
+            : `<span class="muted" title="Web không giữ bản đọc được của mật khẩu này">không lưu</span>`}</div>
+          <label class="ctx-dong ctx-dt">Level <select onchange="updStudent('${id}',{level:this.value||null})">${levelOptions(s.level)}</select></label>
           <div class="ctx-sep"></div></div>
+        <!-- A16 (UT4): điện thoại không kéo-thả được → xếp thứ tự bằng hai nút này -->
+        <button onclick="closeMenuHS();doiChoHS('${id}',-1)">▲ Lên trên</button>
+        <button onclick="closeMenuHS();doiChoHS('${id}',1)">▼ Xuống dưới</button>
         <button onclick="closeMenuHS();giaoTuChoEm('${id}')">${icon("plus")} Giao thêm từ</button>
         <button onclick="closeMenuHS();editStudent('${id}')">${icon("pencil")} Sửa thông tin</button>
         <button onclick="closeMenuHS();resetPw('${id}')">${icon("key")} Đặt lại mật khẩu</button>
@@ -4449,7 +4475,7 @@
       await warnDuplicateOnAssign(classId, studentId);
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, class_id: classId || null, student_id: studentId || null, deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Đã gán cho đối tượng này rồi" : error.message, true);
-      document.getElementById("sd-asg-class").value = ""; document.getElementById("sd-asg-student").value = ""; document.getElementById("sd-asg-deadline").value = "";
+      document.getElementById("sd-asg-class").value = ""; document.getElementById("sd-asg-student").value = ""; document.getElementById("sd-asg-deadline").value = ""; document.getElementById("sd-asg-deadline").dispatchEvent(new Event("input", { bubbles: true }));
       toast("Đã gán"); renderAssignments();
     }
     async function delAssignment(id) {

@@ -14,9 +14,17 @@
 | A11 (T7) | Tiến độ theo bộ: "N từ đến hạn (cộng các em)" |
 | B4 (T1) | `_ac.tuTreChuaMo` → ô "Từ quá hạn" thêm "N từ của bộ trễ hạn em chưa mở" |
 | B5 (T2) | `.tieu-nguong` dưới tiêu đề "Em cần chú ý" (≥ 3 ngày) và "Em cần nhắc hôm nay" (≥ 1 ngày) |
+| A14 (UT1) | CSS ≤ 600px: `#sd-words > tr` thành thẻ (kiem-thu-mobile) |
+| A15 (UT3) | ≥ 601px: `[data-class-wrap] .tablewrap` hết overflow, `th` dính `top: var(--cao-thanh-tren)` (ResizeObserver đo thanh trên) |
+| A16 (UT4) | menu ••• "▲ Lên trên / ▼ Xuống dưới" → `doiChoHS` (đang sắp kiểu khác thì về "Thứ tự đã xếp" trước) |
+| A17 (UT5) | `ghiNgayBangChu`: mọi ô `type=date` có `.ngay-chu` "→ Thứ ba 22/12/2026" |
+| A18 (UT6) | CSS ≤ 600px: ẩn tên bộ cuối đường dẫn + `#sd-doi-bo` |
+| B13 (UT2) | bảng 5 cột (bỏ Mật khẩu; dòng mật khẩu trong ••• mọi cỡ màn); ô hoạt động một dòng, "lần cuối" vào chú thích. Lớp 40 em @1366: 106 → 67px/dòng |
 
 ## Còn lại
-A14 (UT1) · A15 (UT3) · A16 (UT4) · A17 (UT5) · A18 (UT6) · B13 (UT2) · D6 (`kiem-thu/khoi-phuc.js`) · ảnh · nhắn điều phối.
+D6 (`kiem-thu/khoi-phuc.js`) · ảnh · nhắn điều phối.
+
+Phép thử cũ đã chỉnh theo B13: "bảng Lớp & HS đúng 5 cột", "đã thuộc" ở td:nth-child(3), GIAO DIỆN U2 (mật khẩu đọc trong menu), A5 mobile (máy tính không còn cột mật khẩu).
 
 ## Lệnh kiểm
 `npm test` (4 bộ). Ảnh: `CHI=... MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>`.

@@ -712,9 +712,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const o = document.createElement("div");
       o.innerHTML = `
         <div class="card" data-class-wrap="c1"><div class="tablewrap"><table>
-          <thead><tr><th>Học sinh</th><th>Mật khẩu</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
+          <thead><tr><th>Học sinh</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
           <tbody><tr><td><b>Nguyễn Thị Thuỳ Trang</b><div class="muted">trang01</div></td>
-            <td><span class="muted">(ẩn)</span></td><td><select style="max-width:75px"><option>5.5</option></select></td>
+            <td><select style="max-width:75px"><option>5.5</option></select></td>
             <td><b>2/13</b> từ đã thuộc</td><td><b>16</b> câu · <span class="badge green">75%</span></td>
             <td><button class="btn-sm btn-ghost">Tiến độ</button></td></tr></tbody></table></div></div>`;
       (document.querySelector(".container") || document.body).appendChild(o);
@@ -2574,7 +2574,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
             return { ten: hien(t.querySelector("td b")), nhan: /im ắng|học hôm qua|học hôm nay|chưa học|nghỉ \d+ ngày rảnh/.test(t.textContent),
               nut: nut && hien(nut) ? Math.round(nut.getBoundingClientRect().height) : 0,
               ba: ba && hien(ba) ? Math.round(ba.getBoundingClientRect().height) : 0,
-              pw: hien(t.children[1]), lv: hien(t.querySelector("select")) }; }) };
+              pw: [...t.children].some(td => hien(td) && /không lưu|••••••/.test(td.textContent)), lv: hien(t.querySelector("select")) }; }) };
       });
       const loi = [];
       if (!r.n) loi.push("không thấy dòng học sinh nào");
@@ -2596,7 +2596,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         else { if (!m.lv) loi.push("menu ••• thiếu ô Level"); if (!m.pw) loi.push("menu ••• thiếu Mật khẩu"); }
       } else {
         if (r.bang !== "table" || !r.thead) loi.push(`máy tính không còn là bảng (display ${r.bang})`);
-        if (!r.the.every(t => t.pw && t.lv)) loi.push("máy tính mất cột mật khẩu/level");
+        if (!r.the.every(t => t.lv)) loi.push("máy tính mất cột level");
+        if (r.the.some(t => t.pw)) loi.push("máy tính còn cột mật khẩu (B13: vào menu •••)");
       }
       ghi(`ĐỀ XUẤT A5: Lớp & HS @${rong}px — ${rong < 600 ? "thẻ từng em, không cuộn ngang, mật khẩu/level trong •••" : "vẫn là bảng"}`, !loi.length, loi.join(" · "));
       await p.close(); await ctx.close();
@@ -3236,6 +3237,115 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       });
       const thap = h.filter(([, v]) => v < 44);
       ghi("rà soát 20/12 U2: Đoán từ @390 — Dừng / Chơi lại / Đổi bộ ≥ 44px", !thap.length, thap.map(([i, v]) => i + " " + v + "px").join(" · "));
+      await p.close(); await ctx.close();
+    }
+  }
+
+  // --- ĐỀ XUẤT GỘP S2 A14 A15 A16 A18 B13 --- (trình duyệt thật: lớp 40 em, bộ tên dài)
+  {
+    const TEN_BO = "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu";
+    const KHO = { classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
+      students: Array.from({ length: 40 }, (_, i) => ({ id: "s" + i, display_name: "Nguyễn Hoàng Phương Thảo " + i, username: "em" + i,
+        class_id: "c1", is_active: true, level: "5.5", sort_order: i, password_plain: i % 2 ? "abc" + i : null })),
+      vocab_set_groups: [{ id: "g1", name: "IELTS", sort_order: 0 }],
+      vocab_sets: [{ id: "set1", title: TEN_BO, group_id: "g1", is_published: true, sort_order: 0, description: "" },
+                   { id: "set2", title: "Unit 4 — Technology", group_id: "g1", is_published: true, sort_order: 1, description: "" }],
+      vocab_words: ["sustainable", "deforestation", "habitat", "emission"].map((t, i) => ({ id: "w" + i, term: t, phonetic: "/ˈhæbɪtæt/", set_id: "set1",
+        word_senses: [{ id: "d" + i, part_of_speech: "noun", definition: "nghĩa tiếng Việt khá dài của từ số " + i, sort_order: 0,
+          word_synonyms: [{ synonym_text: "surroundings" }, { synonym_text: "environment" }] }] })) };
+    const GIA_S2 = `window.supabase = { createClient: () => {
+      const KHO = ${JSON.stringify(KHO)};
+      const tu = t => { const q = {}; let mot = false; const self = () => q;
+        ["select","eq","neq","in","is","not","gte","lte","gt","lt","or","filter","match","contains","order","limit",
+         "range","insert","update","delete","upsert"].forEach(m => q[m] = self);
+        q.single = q.maybeSingle = () => { mot = true; return q; };
+        q.then = r => { const ds = (KHO[t] || []).map(x => ({ ...x }));
+          return Promise.resolve({ data: mot ? ds[0] || null : ds, count: ds.length, error: null }).then(r); };
+        return q; };
+      return { from: tu, rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) };
+    } };`;
+    const mo = async (w, h, dt) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: dt, hasTouch: dt });
+      await ctx.addInitScript(GIA); await ctx.addInitScript(GIA_S2);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "admin.html", { waitUntil: "load" }); await p.waitForTimeout(500);
+      return { p, ctx };
+    };
+    for (const [w, h, dt] of [[1366, 860, false], [768, 1024, true]]) {
+      const { p, ctx } = await mo(w, h, dt);
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(600);
+      const r = await p.evaluate(() => {
+        const tr = [...document.querySelectorAll("#cls-cards tr[data-stu]")].filter(e => e.getBoundingClientRect().height > 0);
+        const th = tr[0]?.closest("table").querySelector("thead th");
+        const cao = tr.map(e => e.getBoundingClientRect().height), tb = cao.reduce((a, b) => a + b, 0) / (cao.length || 1);
+        // ô hoạt động (cột 4) một dòng: mọi nhãn cùng một hàng
+        const haiDong = tr.filter(e => { const t = [...e.children[3].children].map(x => x.getBoundingClientRect().top); return Math.max(...t) - Math.min(...t) > 12; }).length;
+        tr[30]?.scrollIntoView({ block: "center" });
+        const tb2 = document.querySelector(".topbar").getBoundingClientRect(), r2 = th?.getBoundingClientRect();
+        const giua = r2 && document.elementFromPoint(r2.left + 10, r2.top + r2.height / 2);
+        return { n: tr.length, tb: Math.round(tb), haiDong, thead: [...(tr[0]?.closest("table").querySelectorAll("thead th") || [])].map(x => x.textContent.trim()),
+          thTop: r2 ? Math.round(r2.top) : null, barDay: Math.round(tb2.bottom), thThay: !!giua && !!giua.closest("thead"),
+          tran: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      const loi = [];
+      if (r.n !== 40) loi.push(`thấy ${r.n}/40 dòng`);
+      if (r.thead.some(t => /Mật khẩu/.test(t))) loi.push("bảng còn cột Mật khẩu");
+      // trước B13: 106px/dòng với lớp này (mật khẩu + hoạt động 2–3 dòng). Nay ô tên (tên + tên đăng nhập) quyết định chiều cao.
+      if (w === 1366 && r.tb > 70) loi.push(`mỗi dòng cao TB ${r.tb}px (> 70)`);
+      if (w === 1366 && r.haiDong) loi.push(`${r.haiDong} dòng có ô hoạt động xuống 2 hàng`);
+      if (r.tran) loi.push("trang tràn ngang");
+      if (r.thTop === null || r.thTop < r.barDay - 1 || r.thTop > r.barDay + 4 || !r.thThay)
+        loi.push(`cuộn xuống: dòng tiêu đề cột ở y=${r.thTop} (thanh trên đáy ${r.barDay}), ${r.thThay ? "" : "bị che/không dính"}`);
+      if (w === 1366) {
+        await p.evaluate(() => document.querySelector("#cls-cards tr[data-stu] button[aria-label='Việc khác']").click()); await p.waitForTimeout(100);
+        const pw = await p.evaluate(() => { const e = [...document.querySelectorAll("#hs-menu .ctx-dong")].find(x => /Mật khẩu/.test(x.textContent)); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
+        if (!pw) loi.push("máy tính: menu ••• không thấy mật khẩu");
+      }
+      ghi(`ĐỀ XUẤT GỘP S2 B13+A15 @${w}: lớp 40 em — không cột Mật khẩu${w === 1366 ? " (vào •••), hoạt động 1 dòng" : ""}, tiêu đề cột dính dưới thanh trên`, !loi.length, loi.join(" · ") + ` [TB ${r.tb}px/dòng]`);
+      await p.close(); await ctx.close();
+    }
+    {
+      // @390 cảm ứng: Lên/Xuống trong menu •••; Chi tiết bộ = thẻ từng từ, tên bộ không lặp
+      const { p, ctx } = await mo(390, 844, true);
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(600);
+      await p.evaluate(() => document.querySelectorAll("#cls-cards tr[data-stu] button[aria-label='Việc khác']")[1].click()); await p.waitForTimeout(100);
+      const lx = await p.evaluate(() => [...document.querySelectorAll("#hs-menu button")].filter(b => /Lên trên|Xuống dưới/.test(b.textContent))
+        .map(b => Math.round(b.getBoundingClientRect().height)));
+      ghi("ĐỀ XUẤT GỘP S2 A16 @390 cảm ứng: menu ••• có Lên trên / Xuống dưới, chạm ≥ 44px", lx.length === 2 && lx.every(x => x >= 44), "chiều cao: " + lx.join(", "));
+      await p.evaluate(() => closeMenuHS());
+      await p.evaluate(() => openSetDetail("set1")); await p.waitForTimeout(600);
+      const b = await p.evaluate(ten => {
+        const hien = e => !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+        const tr = [...document.querySelectorAll("#sd-words tr")].filter(hien);
+        const khung = document.querySelector("#sd-words")?.closest(".tablewrap");
+        const lap = [document.querySelector("#sd-crumb .cur:last-child"), document.getElementById("sd-doi-bo"), document.getElementById("sd-title")]
+          .filter(e => hien(e) && (e.textContent.includes(ten) || [...(e.options || [])].some(o => o.selected && o.textContent.includes(ten)))).length;
+        return { n: tr.length, luoi: tr[0] ? getComputedStyle(tr[0]).display : "",
+          cuon: !!khung && khung.scrollWidth > khung.clientWidth + 1, tran: document.documentElement.scrollWidth > innerWidth + 1,
+          nghia: tr.every(t => { const td = t.children[3]; const r = td.getBoundingClientRect(); return hien(td) && r.right <= innerWidth && /nghĩa/.test(td.textContent); }),
+          nut: tr.flatMap(t => [...t.querySelectorAll("button")].map(x => Math.round(Math.min(x.getBoundingClientRect().height, x.getBoundingClientRect().width)))),
+          lap };
+      }, TEN_BO);
+      const loi = [];
+      if (b.n !== 4) loi.push(`thấy ${b.n}/4 từ`);
+      if (b.luoi !== "grid") loi.push(`dòng từ chưa thành thẻ (display ${b.luoi})`);
+      if (b.cuon) loi.push("bảng từ còn cuộn ngang");
+      if (b.tran) loi.push("trang tràn ngang");
+      if (!b.nghia) loi.push("cột Nghĩa khuất / ra ngoài màn hình");
+      if (b.nut.some(x => x < 44)) loi.push("nút của từ < 44px: " + b.nut.join(","));
+      ghi("ĐỀ XUẤT GỘP S2 A14 @390: Chi tiết bộ — mỗi từ một thẻ, thấy Nghĩa, không vuốt ngang, nút ≥ 44px", !loi.length, loi.join(" · "));
+      ghi("ĐỀ XUẤT GỘP S2 A18 @390: Chi tiết bộ — tên bộ dài chỉ hiện 1 lần (bỏ ở đường dẫn + ô đổi bộ)", b.lap === 1, `hiện ${b.lap} lần`);
+      await p.close(); await ctx.close();
+    }
+    {
+      // @1366: Chi tiết bộ vẫn là bảng, vẫn có ô đổi bộ (không sửa quá tay)
+      const { p, ctx } = await mo(1366, 860, false);
+      await p.evaluate(() => openSetDetail("set1")); await p.waitForTimeout(600);
+      const b = await p.evaluate(() => ({ bang: getComputedStyle(document.querySelector("#sd-words").closest("table")).display,
+        doi: document.getElementById("sd-doi-bo").getBoundingClientRect().width > 0,
+        dd: getComputedStyle(document.querySelector("#sd-crumb .cur:last-child")).display !== "none" }));
+      ghi("ĐỀ XUẤT GỘP S2 A14+A18 @1366: Chi tiết bộ vẫn là bảng, giữ ô đổi bộ + đường dẫn đủ", b.bang === "table" && b.doi && b.dd, JSON.stringify(b));
       await p.close(); await ctx.close();
     }
   }

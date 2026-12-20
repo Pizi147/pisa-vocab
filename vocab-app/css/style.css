@@ -31,6 +31,7 @@
    Bo lồng nhau: bo trong = calc(bo ngoài − khoảng đệm).
    ===================================================================== */
 :root {
+  --cao-thanh-tren: 0px;   /* A15: admin.html đo chiều cao thanh trên, ghi đè */
   color-scheme: dark;
   /* --- bề mặt tối "than ấm": trang → thẻ → lớp nổi sáng dần --- */
   --bg: #1C1B19;
@@ -3611,8 +3612,18 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 [data-folder-wrap] > summary > b { min-width: 0; overflow-wrap: anywhere; }
 /* ĐỀ XUẤT A5 (10/12/2026): Lớp & HS trên điện thoại = THẺ từng em, không cuộn ngang nữa.
    Thẻ: tên + nút Tiến độ/••• (hàng 1) · hoạt động 7 ngày + nhãn im ắng · mức thuộc.
-   Cột Mật khẩu/Level ẩn khỏi thẻ — có trong menu ••• (.ctx-dt). Máy tính giữ bảng như cũ. */
+   Cột Level ẩn khỏi thẻ — có trong menu ••• (.ctx-dt). Máy tính giữ bảng như cũ.
+   B13 (đề xuất gộp 20/12): cột Mật khẩu bỏ hẳn khỏi bảng — dòng mật khẩu trong menu ••• hiện ở MỌI cỡ màn.
+   Cột: 1 Học sinh · 2 Level · 3 Tiến độ · 4 Hoạt động 7 ngày · 5 nút. */
+.ctx-menu .ctx-dong { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); font-size: .88rem; }
+.ctx-menu .ctx-dong select { margin: 0; min-width: 80px; }
 .ctx-menu .ctx-dt { display: none; }
+/* A15 (UT3): lớp đông cuộn xuống vẫn thấy dòng tiêu đề cột — dính ngay dưới thanh trên (--cao-thanh-tren do admin.html đo).
+   Khung bảng phải hết overflow thì th mới dính theo trang (bảng 5 cột vừa khung từ 601px). */
+@media (min-width: 601px) {
+  [data-class-wrap] .tablewrap { overflow: visible; }
+  [data-class-wrap] .tablewrap thead th { top: var(--cao-thanh-tren, 0px); z-index: 3; }
+}
 @media (max-width: 600px) {
   [data-class-wrap] .tablewrap { border: 0; overflow: visible; }
   [data-class-wrap] .tablewrap > table, [data-class-wrap] .tablewrap tbody { display: block; }
@@ -3622,18 +3633,39 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
     padding: var(--s-3); margin-bottom: var(--s-2);
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--card); }
   [data-class-wrap] .tablewrap tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; }
-  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(2),
-  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(3) { display: none; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(2) { display: none; }
   [data-class-wrap] .tablewrap tbody > tr > td:nth-child(1) { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
-  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(6) { grid-column: 2; grid-row: 1; display: flex; gap: var(--s-1); align-items: flex-start; }
-  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
-  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(5) { grid-column: 2; grid-row: 1; display: flex; gap: var(--s-1); align-items: flex-start; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(4) { grid-column: 1 / -1; grid-row: 2; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
   [data-class-wrap] .tablewrap tbody > tr > td.muted[colspan] { grid-column: 1 / -1; }
-  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(6) button { min-height: 44px; min-width: 44px; margin: 0; }
-  .ctx-menu .ctx-dt { display: block; }
-  .ctx-menu .ctx-dong { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); font-size: .88rem; }
-  .ctx-menu .ctx-dong select { margin: 0; min-width: 80px; }
+  [data-class-wrap] .tablewrap tbody > tr > td:nth-child(5) button { min-height: 44px; min-width: 44px; margin: 0; }
+  .ctx-menu .ctx-dt { display: flex; }
+  /* A14 (UT1): Chi tiết bộ = mỗi từ một thẻ (ô tick · từ + phiên âm · 3 nút / nghĩa / đồng nghĩa), không vuốt ngang */
+  #tab-setdetail .tablewrap { border: 0; overflow: visible; }
+  #tab-setdetail .tablewrap > table, #sd-words { display: block; }
+  #tab-setdetail .tablewrap thead { display: none; }
+  #sd-words > tr {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px var(--s-2); align-items: start;
+    padding: var(--s-3); margin-bottom: var(--s-2);
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--card); }
+  #sd-words > tr > td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal !important; }
+  #sd-words > tr > td:nth-child(1) { grid-column: 1; grid-row: 1 / span 2; padding-top: 2px; }
+  #sd-words > tr > td:nth-child(2) { grid-column: 2; grid-row: 1; overflow-wrap: anywhere; }
+  #sd-words > tr > td:nth-child(3) { grid-column: 2; grid-row: 2; font-size: .85rem; }
+  #sd-words > tr > td:nth-child(6) { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: var(--s-1); }
+  #sd-words > tr > td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; margin-top: var(--s-1); }
+  #sd-words > tr > td:nth-child(5) { grid-column: 1 / -1; grid-row: 4; font-size: .85rem; }
+  #sd-words > tr > td:nth-child(5):empty { display: none; }
+  #sd-words > tr > td[colspan] { grid-column: 1 / -1; grid-row: auto; }
+  #sd-words > tr > td:nth-child(6) button { min-height: 44px; min-width: 44px; margin: 0; }
+  /* A18 (UT6): tên bộ dài chỉ hiện ở tiêu đề — bỏ ở cuối đường dẫn và ô đổi bộ (đã có nút ‹ ›) */
+  #sd-crumb > .cur:last-child, #sd-crumb > .sep:nth-last-child(2) { display: none; }
+  #sd-doi-bo { display: none; }
 }
+/* A17 (UT5): ngày hạn ghi lại bằng chữ dưới ô ngày */
+.ngay-chu { font-size: .82rem; color: var(--muted); margin-top: 4px; }
+.ngay-chu:empty { display: none; }
 
 /* =====================================================================
    QUẢN TRỊ — đợt 2 (Phase D): tiêu đề phụ, hàng nút Kho câu hỏi, ô KPI lẻ, nút nhỏ
@@ -3768,7 +3800,7 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 .ov-nhac-dau { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .ov-nhac-dau h2 { font-size: 1rem; margin: 0; }
 /* B5 (T2): ngưỡng ghi ngay dưới tiêu đề — chữ phụ, không đậm */
-.tieu-nguong { display: block; font-size: .78rem; font-weight: 400; color: var(--muted); }
+.tieu-nguong { display: block; font-size: .82rem; font-weight: 400; color: var(--muted); }
 .ov-nhac-dau button { min-height: 44px; margin: 0; }
 .ov-nhac-ds { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-5); }
 .ov-nhac-ds li { display: flex; align-items: center; column-gap: var(--s-2); flex-wrap: wrap; border-top: 1px solid var(--border); }

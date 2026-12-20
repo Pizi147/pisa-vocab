@@ -1794,9 +1794,10 @@ HARD.unref && HARD.unref();
     await wait(300);
     check(`admin: mở tab ${tab}`, () => A.errs.length ? A.errs[0] && false : ad.getElementById(id).innerHTML.length > 0);
   }
-  check("admin: bảng Lớp & HS đúng 6 cột", () => {
+  // B13 (đề xuất gộp 20/12): bỏ cột Mật khẩu (vào menu •••) → 5 cột
+  check("admin: bảng Lớp & HS đúng 5 cột", () => {
     const th = ad.querySelectorAll("#cls-cards thead th");
-    return th.length === 6 ? true : `có ${th.length} cột`;
+    return th.length === 5 ? true : `có ${th.length} cột`;
   });
   check("admin: chip lọc nhanh hiện ra", () => ad.getElementById("pg-quick").innerHTML.length > 0);
 
@@ -16037,7 +16038,7 @@ HARD.unref && HARD.unref();
   check("bảng Lớp & Học sinh: số 'đã thuộc' không còn kẹt ở 0 khi em học tốt", () => {
     // Với dữ liệu giả, ít nhất một em phải có mastered > 0 nhờ ngưỡng mềm.
     const r = A.win.eval(`(function(){
-      const o = document.querySelector("#cls-cards table tbody tr td:nth-child(4)");
+      const o = document.querySelector("#cls-cards table tbody tr td:nth-child(3)");   // B13: bỏ cột Mật khẩu → Tiến độ là cột 3
       return o ? o.textContent.trim().slice(0, 20) : "khong thay bang";
     })()`);
     if (/khong thay bang/.test(r)) return true;      // lớp chưa mở, không phải lỗi
@@ -20202,9 +20203,13 @@ HARD.unref && HARD.unref();
       if (!dong) return "không thấy dòng em";
       if (/im ắng 1 ngày/.test(dong)) loi.push("học hôm qua mà gắn 'im ắng 1 ngày'");
       if (!/học hôm qua/.test(dong)) loi.push(`thiếu 'học hôm qua': "${dong.slice(-80)}"`);
-      if (/\(ẩn\)/.test(dong) || !/không lưu/.test(dong)) loi.push("ô mật khẩu vẫn '(ẩn)'");
-      const pw = FA.win.document.querySelector(`#cls-cards tr[data-stu="s1"] .pw-cell`);
-      if (!pw) loi.push("em có mật khẩu mất nút hiện/ẩn");
+      // B13 (đề xuất gộp 20/12): mật khẩu rời bảng, vào menu ••• của từng em
+      const menu = em => { FA.win.eval(`menuHocSinh({ stopPropagation() {}, currentTarget: document.body }, '${em}')`);
+        const m = FA.win.document.getElementById("hs-menu"); const r = { chu: (m?.textContent || ""), pw: !!m?.querySelector(".pw-cell") };
+        FA.win.eval("closeMenuHS()"); return r; };
+      const mU2 = menu(id);
+      if (/\(ẩn\)/.test(mU2.chu) || !/không lưu/.test(mU2.chu)) loi.push("ô mật khẩu vẫn '(ẩn)'");
+      if (!menu("s1").pw) loi.push("em có mật khẩu mất nút hiện/ẩn");
       return loi.length ? loi.join(" · ") : true;
     } finally { DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
   });
@@ -22043,6 +22048,59 @@ HARD.unref && HARD.unref();
     if (!/≥ ?1 ngày/.test(nhac)) loi.push(`tiêu đề Em cần nhắc chưa ghi ngưỡng: "${nhac}"`);
     if (!/≥ ?3 ngày/.test(chuY)) loi.push(`tiêu đề Em cần chú ý chưa ghi ngưỡng: "${chuY}"`);
     if (!/id="ov-nhac-tieu"[^<]*<span/.test(docApp("admin.html"))) loi.push("tiêu đề tĩnh (trước khi vẽ) chưa có ngưỡng");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A16 ---
+  await check("ĐỀ XUẤT GỘP S2 A16 (UT4): menu ••• của em có 'Lên trên / Xuống dưới' — bấm là đổi thứ tự trong lớp, lưu xuống kho", async () => {
+    const W = FA.win, d = W.document;
+    const em = id => DB.students.find(s => s.id === id);
+    const cu = { s1: em("s1").sort_order, s2: em("s2").sort_order, kieu: W.eval("_kieuSapHS") };
+    try {
+      W.eval("bustQueryCache()"); await W.eval("loadClasses()");
+      W.eval(`menuHocSinh({ stopPropagation() {}, currentTarget: document.body }, 's2')`);
+      const nut = [...d.querySelectorAll("#hs-menu button")];
+      const len = nut.find(b => /Lên trên/.test(b.textContent));
+      if (!len || !nut.some(b => /Xuống dưới/.test(b.textContent))) { W.eval("closeMenuHS()"); return "menu ••• chưa có Lên trên / Xuống dưới"; }
+      len.click(); await wait(500);
+      return em("s2").sort_order < em("s1").sort_order ? true : `bấm Lên trên mà thứ tự trong kho: s1=${em("s1").sort_order} s2=${em("s2").sort_order}`;
+    } finally {
+      em("s1").sort_order = cu.s1; em("s2").sort_order = cu.s2;
+      W.eval(`_kieuSapHS = ${JSON.stringify(cu.kieu)}`); W.eval("bustQueryCache()"); await W.eval("loadClasses()");
+    }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A17 ---
+  await check("ĐỀ XUẤT GỘP S2 A17 (UT5): chọn ngày hạn → dưới ô ghi lại bằng chữ '→ Thứ ba 22/12/2026' (máy tiếng Anh hiện mm/dd)", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("openSetDetail('set1')"); await wait(50);
+    const o = d.getElementById("sd-asg-deadline");
+    o.value = "2026-12-22"; o.dispatchEvent(new W.Event("input", { bubbles: true }));
+    const t = chuE1(o.nextElementSibling);
+    o.value = ""; o.dispatchEvent(new W.Event("input", { bubbles: true }));
+    const rong = chuE1(o.nextElementSibling);
+    if (!/→ Thứ ba 22\/12\/2026/.test(t)) return `dưới ô ngày ghi: "${t}"`;
+    return rong && /\d/.test(rong) ? `xoá ngày mà chữ vẫn còn: "${rong}"` : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 B13 ---
+  await check("ĐỀ XUẤT GỘP S2 B13 (UT2): Lớp & HS bỏ cột Mật khẩu (vào menu •••, cả máy tính), hoạt động 7 ngày gói một dòng", async () => {
+    const W = FA.win, d = W.document, loi = [];
+    W.eval("bustQueryCache()"); await W.eval("loadClasses()");
+    const th = [...d.querySelectorAll("#cls-cards thead th")].slice(0, 6).map(chuE1);
+    if (th.some(t => /Mật khẩu/.test(t))) loi.push("bảng còn cột Mật khẩu");
+    const tr = d.querySelector('#cls-cards tr[data-stu="s1"]');
+    if (!tr) return "không thấy dòng em s1";
+    if (tr.querySelector(".pw-cell") || /không lưu/.test(chuE1(tr))) loi.push("dòng em còn ô mật khẩu");
+    const soCot = tr.closest("table").querySelectorAll("thead th").length;
+    if (tr.children.length !== soCot) loi.push(`dòng có ${tr.children.length} ô, đầu bảng ${soCot} cột`);
+    const hd = [...tr.children].find(td => /câu/.test(td.textContent) && /học|im ắng|nghỉ/.test(td.textContent));
+    if (!hd) loi.push("không thấy ô hoạt động"); else if (hd.querySelector("div")) loi.push("ô hoạt động còn xuống dòng (có <div>)");
+    W.eval(`menuHocSinh({ stopPropagation() {}, currentTarget: document.body }, 's1')`);
+    const pw = d.querySelector("#hs-menu .pw-cell");
+    if (!pw) loi.push("menu ••• không có mật khẩu");
+    else if (pw.closest(".ctx-dt")) loi.push("mật khẩu trong menu chỉ hiện ở điện thoại (.ctx-dt)");
+    W.eval("closeMenuHS()");
     return loi.length ? loi.join(" · ") : true;
   });
 
