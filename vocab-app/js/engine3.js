@@ -154,6 +154,7 @@ async function fetchAllCo(build, pageSize = null, khoa = null) {
 //     đi tiếp bình thường, không bỏ sót dòng nào.
 // Nghĩa là: PG nâng "Max rows" thì web nhanh gấp mấy lần ngay, không nâng cũng
 // KHÔNG BAO GIỜ đọc thiếu.  (XIN_MOI_LUOT khai báo ngay trên fetchAllCo)
+const TRAN_MAY_CHU_TOI_THIEU = 1000;
 async function _fetchAllTheoMoc(build, pageSize, khoa) {
   const out = [];
   let moc = null;
@@ -169,6 +170,9 @@ async function _fetchAllTheoMoc(build, pageSize, khoa) {
     if (d.length < xin) {
       // rỗng thì chắc chắn hết — không cần kiểm chứng gì nữa
       if (!d.length) break;
+      // Dưới 1000 dòng cũng chắc chắn hết: "Max rows" của Supabase không dưới 1000 (nhánh không-mốc
+      // .range(0, 999) cũng dựa vào đó). Bớt một lượt kiểm chứng nối đuôi cho mọi bảng nhỏ (rà soát 20/12 R3).
+      if (d.length < TRAN_MAY_CHU_TOI_THIEU) break;
       // đã kiểm chứng một lần rồi mà vẫn hụt → lần này là hết thật
       if (daDoTran) break;
       daDoTran = true;

@@ -21423,6 +21423,33 @@ HARD.unref && HARD.unref();
     } finally { RPC_BAT = cu; RPC_VER = cuVer; DB.question_attempts.length = truocA; delete S.win.DB_TRUNG; }
   });
 
+  // Lật trang bằng mốc: nhận về < 1000 dòng là HẾT (Supabase không cắt dưới 1000 — nhánh không-mốc cũng
+  // dựa vào đó). Trước: luôn tốn thêm một lượt "kiểm chứng" → Tổng quan (dấu ngày), trang em (danh sách từ…) chậm 1 nhịp.
+  await check("RÀ SOÁT 20/12 R3: lật trang bằng mốc — bảng < 1000 dòng chỉ MỘT lượt; máy chủ cắt 1000 vẫn đọc đủ", async () => {
+    const cu = DB.question_attempts.slice();
+    const dung = n => { DB.question_attempts = Array.from({ length: n }, (_, i) => ({
+      id: "r3m" + String(i).padStart(5, "0"), student_id: "sR3m", word_id: "w1", result: "correct" })); };
+    const doc = () => S.win.eval(`(async function(){
+      const rows = await fetchAllStrict(() => sb.from("question_attempts").select("id").eq("student_id", "sR3m").order("id"), null, "id");
+      return rows.length; })()`);
+    try {
+      dung(700); QCOUNT = 0;
+      const n1 = await doc(), q1 = QCOUNT;
+      if (n1 !== 700) return `đọc về ${n1} dòng (phải 700)`;
+      if (q1 !== 1) return `bảng 700 dòng tốn ${q1} lượt (phải 1)`;
+      // máy chủ cắt cứng 1000/lượt (Max rows mặc định): vẫn phải đọc đủ 2350
+      dung(2350);
+      const goc = S.win.eval("sb.from.bind(sb)");
+      S.win.eval("window").__r3goc = goc;
+      S.win.eval(`sb.from = t => { const q = window.__r3goc(t); const s = q.select.bind(q);
+        q.select = c => { const b = s(c); const l = b.limit.bind(b); b.limit = n => l(Math.min(n, 1000)); return b; }; return q; }`);
+      let n2;
+      try { n2 = await doc(); } finally { S.win.eval("sb.from = window.__r3goc"); }
+      if (n2 !== 2350) return `máy chủ cắt 1000/lượt: đọc về ${n2} dòng (phải 2350)`;
+      return true;
+    } finally { DB.question_attempts = cu; }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
