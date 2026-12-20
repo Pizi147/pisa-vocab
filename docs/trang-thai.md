@@ -9,7 +9,11 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 "rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn"
 - Kế hoạch docs/superpowers/plans/2026-12-20-ra-soat-toan-dien.md · R1 logic em · R2 logic thầy · R3 dữ liệu/độ bền · U1 UI em · U2 UI thầy.
 - → PR #115 ĐÃ MERGE 20/12 (CACHE v192), npm test 1093·173·281·9, 0 lỗi. Không SQL mới.
-- BẢNG ĐỀ XUẤT GỘP: docs/ra-soat/2026-12-20-de-xuat-gop.md (A1–A19 em khuyên làm · B1–B13 cần PG quyết). ĐÃ GỬI PG, CHỜ DUYỆT.
+- BẢNG ĐỀ XUẤT GỘP: docs/ra-soat/2026-12-20-de-xuat-gop.md (A1–A19 em khuyên làm · B1–B13 cần PG quyết). ĐÃ GỬI PG.
+## Đợt LÀM ĐỀ XUẤT GỘP 20/12 — lời PG nguyên văn: "Duyệt theo lời khuyên"
+- Kế hoạch docs/superpowers/plans/2026-12-20-lam-de-xuat-gop.md · S1 logic em · S2 trang thầy · S3 UI em (Opus high).
+- Session id: (điền khi giao). Gộp S1→S2→S3, CACHE v193, 1 PR. Sau đó đợt nhỏ E7+D7 (tách phép thử).
+- B1 PG tự bấm: Supabase → Settings → API → Max rows 1000 → 5000.
 - 17/12 đã nhắc PG chạy SOI-TRUY-VAN-CHAM.sql — PG chưa gửi kết quả.
 
 ## Hàng chạy kiểm
@@ -45,7 +49,7 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 - → PR #114 ĐÃ MERGE 15/12 (CACHE v191), npm test 1065·173·271·8.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Chờ PG duyệt bảng đề xuất gộp 20/12 (A + B). Duyệt → 3 session con (logic em · trang thầy · UI em), 1 PR.
+- Sau S1–S3: đợt E7+D7 tách bộ phép thử.
 - Chưa kiểm điện thoại thật (cần PG).
 
 ## Không làm / gác lại (đừng nhắc)
