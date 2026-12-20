@@ -1244,7 +1244,7 @@
         // Thời gian ước lượng ghi ngay trên nút của TỪNG mục, không chỉ ở nút
         // tổng ngoài trang chủ. Em quyết định làm mục nào ở đây, nên con số phải
         // nằm đúng chỗ đang cân nhắc. Khi đang làm dở thì conLai đã là số CÂU,
-        // các trường hợp còn lại là số TỪ nên phải nhân CAU_MOI_TU.
+        // các trường hợp còn lại là số TỪ nên phải nhân CAU_MOI_TU — trừ lượt làm lại: 1 câu/từ (R1#6).
         const phutCua = soCau => {
           const s = uocLuongPhut(soCau, bk.giayMoiCau);
           return s ? ` · ${s}` : "";
@@ -1258,8 +1258,8 @@
         // Lúc em làm, mấy từ này chưa có câu nào để hỏi. Giờ thầy/cô soạn xong rồi.
         // Đây không phải phần thưởng thêm lượt, mà là trả lại phần em vốn phải được
         // học hôm nay. Để riêng một nhánh vì lời trên nút phải nói đúng chuyện đó.
-        else if (chuaHoiN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("pencil")} Làm nốt ${chuaHoiN} từ chưa ôn${phutCua(chuaHoiN * CAU_MOI_TU)}</button>`;
-        else if (wrongN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("refresh")} Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
+        else if (chuaHoiN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("pencil")} Làm nốt ${chuaHoiN} từ chưa ôn${phutCua(chuaHoiN)}</button>`;
+        else if (wrongN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("refresh")} Làm lại ${wrongN} từ sai${phutCua(wrongN)}</button>`;
         else nutChinh = `<button class="btn-ink rh-nut" disabled>${icon("check")} Đã đúng hết</button>`;
 
         // Pop sticker đợt 2 (critique 18/11/2026): khối từng là một bảng 4 con số chữ hoa

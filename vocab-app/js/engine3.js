@@ -4836,7 +4836,7 @@ const BUCKET_META = {
   od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
   // note mục quá hạn nói rõ NGUỒN: có cả từ vượt trần 50 của hôm qua — em làm hết mà
   // vẫn gặp mục này là chuyện bình thường, không phải bị phạt (PG báo 09/12/2026).
-  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc vượt trần 50 từ/buổi của hôm qua. Làm nốt cho khỏi dồn." },
+  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc vượt trần của hôm qua (50 từ/mục, 80 từ/ngày). Làm nốt cho khỏi dồn." },
   today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
 };
 
@@ -5593,7 +5593,8 @@ function demConLai(k, bk, status) {
   const tu = doneN > 0
     ? new Set([...(status.wrong[k] || []), ...chuaHoi]).size
     : w.length;
-  return { tu, cau: tu * CAU_MOI_TU };
+  // Lượt 2-3 (doneN > 0): mỗi từ ĐÚNG 1 câu (_taoPhienOn: roundNo > 1 ? 1) — nhân CAU_MOI_TU là ước thừa 20% (R1#6).
+  return { tu, cau: doneN > 0 ? tu : tu * CAU_MOI_TU };
 }
 function demConLaiTong(bk, status) {
   return ["od2", "od1", "today"].reduce((a, k) => {

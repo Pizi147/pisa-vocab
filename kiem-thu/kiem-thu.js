@@ -21376,6 +21376,7 @@ HARD.unref && HARD.unref();
 
 
 
+
   // ============================================================
   // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
@@ -21560,6 +21561,16 @@ HARD.unref && HARD.unref();
         });
       });
     });
+    await check("RÀ SOÁT 20/12 R1#6: '≈ N phút' của lượt làm lại tính 1 câu/từ (lượt 2-3 mỗi từ đúng 1 câu)", () => khoR1(TU_R1(20), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1};
+        await lamLuot("today", 5); curBuckets = null; await layBuckets(); curBuckets.giayMoiCau = 60;
+        const st = await reviewBucketStatus(student.id);
+        await _showReviewHubThat();
+        return JSON.stringify({ cau: demConLai("today", curBuckets, st).cau,
+          nut: document.getElementById("rh-khoi").textContent.replace(/\\s+/g, " ") }); })()`));
+      if (r.cau !== 5) return "demConLai lượt 2: " + r.cau + " câu cho 5 từ (đúng: 5)";
+      return /Làm lại 5 từ sai · ≈ 5 phút/.test(r.nut) ? true : "nút tab Ôn tập: " + r.nut;
+    }));
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 
