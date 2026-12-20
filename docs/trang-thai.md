@@ -12,6 +12,7 @@ Cập nhật: 20/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   R2 XONG 11:40 (918447c, test 1073·173·271·8): 8 sửa (em khoá không vào số lớp, hạn ≥ hôm nay, im ắng trừ ngày rảnh ở 2 chỗ…), đề xuất V4·N3. ĐÃ GỘP vào nhánh điều phối.
   20/12 11:50 R1, R3, U1, U2 hết hạn mức 5 giờ (mở 16:00). R1 bàn giao ghi xong (e1fed74, 8 sửa, đề xuất V4·N3). 16:05 đã nhắn cả 4 làm tiếp + merge nhánh điều phối.
   R1 XONG 16:09 (c93de1b): 8 sửa. ĐÃ GỘP R1+R2 vào nhánh điều phối, npm test 1084·173·271·8, 0 lỗi.
+  U1 XONG 16:13 (6ea1850): 8 sửa (vùng chạm máy tính bảng, chữ cho em, mất mạng gọn), đề xuất V2·N8. ĐÃ GỘP: R1+R2+U1, npm test 1088·173·275·8, 0 lỗi.
   Gộp R1→R2→R3→U1→U2 (U1/U2 sửa style.css → chạy tach-css-dang-nhap.js), CACHE v192, 1 PR; gộp 5 báo cáo thành bảng đề xuất cho PG.
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
