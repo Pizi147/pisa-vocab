@@ -7,8 +7,10 @@
 - A5 (E6) lời chào theo `gioVN()`.
 - A2 (E2) + A4 (E5) một bộ nghe `visibilitychange` (hoc-sinh.html, trước `_showHomeThat`): quay lại tab → `_rvStatus = null`; đang ở Trang chủ mà `_ngayTrangChu` khác hôm nay → `showHome()`.
 
+- B2 (E1) `kiemTraLaiThieuNoiDung` soi thêm từ KHÔNG có nghĩa nào trong 3 mục (không có cờ vì em không mở được lượt nào) → dựng câu thử (kể cả câu kho), không nổi thì vào `bk.thieuNoiDung`; `trangThaiMucOn`: mọi từ thiếu → `duLuot = true`, `xong` vẫn false; `ghiDauXongFlow` đưa `thieuNoiDung` vào `bkGiaDinh`. Ngày thường 0 lượt mạng thêm.
+
 ## Còn lại
-- A3 (E3) · B2 (E1) · A1 (D1).
+- A3 (E3) · A1 (D1).
 
 ## Lệnh kiểm
 `npm test` (4 bộ) · ảnh `CHI=... MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.

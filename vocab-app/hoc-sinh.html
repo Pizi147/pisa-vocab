@@ -783,7 +783,7 @@
       if (!status) return false;
       const ngayDau1 = buoi?.ngay || todayStr();
       const bkNgay = buoi ? buoi.bk : curBuckets;
-      const bkGiaDinh = {};
+      const bkGiaDinh = { thieuNoiDung: bkNgay?.thieuNoiDung };   // mục toàn từ thiếu nội dung không chặn chuỗi (B2)
       ["od2", "od1", "today"].forEach(k => {
         const con = (bkNgay && bkNgay[k]) || [];
         const daDung = (status.done[k] || 0) > 0 || !!status.inProg[k];

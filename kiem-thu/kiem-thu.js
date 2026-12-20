@@ -21982,6 +21982,35 @@ HARD.unref && HARD.unref();
       return r.hop === 0 ? true : "hộp 'Em còn ôn tập chưa xong' hiện oan dù đã ôn xong ở tab khác";
     }));
 
+  await check("ĐỀ XUẤT GỘP S1 B2: mục mà MỌI từ đều thiếu nội dung (em không mở được lượt nào) — không mất chuỗi, mục vẫn chưa 'xong hẳn'", () =>
+    khoR1([...TU_R1(4), ["r1k0", 2, -1], ["r1k1", 2, -1]], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const st = await reviewBucketStatus(student.id);
+        const vao = await startReviewBucket(student, "today", bk, true);   // em bấm vào mục: không dựng nổi câu nào
+        const st2 = await reviewBucketStatus(student.id);
+        return JSON.stringify({ today: bk.today.length, od1: bk.od1.length, vao: (vao.thieuNoiDung || []).length,
+          thieu: [...(bk.thieuNoiDung?.today?.keys?.() || [])].length, od1Thieu: !!bk.thieuNoiDung?.od1,
+          chuoi: xongFlowBatBuoc({ ...bk, od1: [] }, st2), chuoiCaHai: xongFlowBatBuoc(bk, st2), xong: xongBatBuoc("today", bk, st2) }); })()`));
+      if (r.today !== 4 || r.od1 !== 2 || r.vao !== 4) return "dựng sai cảnh: " + JSON.stringify(r);
+      if (r.thieu !== 4 || r.od1Thieu) return "trang chủ không biết mục Hôm nay toàn từ thiếu nội dung: " + JSON.stringify(r);
+      if (r.xong) return "mục toàn từ thiếu nội dung mà 'xong hẳn'";
+      if (r.chuoiCaHai !== false) return "mục Quá hạn chưa làm mà vẫn được chuỗi: " + JSON.stringify(r);
+      return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn nghĩa cho cả mục: " + JSON.stringify(r);
+    }, () => { for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1); }));
+
+  await check("ĐỀ XUẤT GỘP S1 B2: luồng thật — em mở trang chủ, mục duy nhất toàn từ thiếu nội dung → kho có dấu ngày học (giữ chuỗi)", () =>
+    khoR1(TU_R1(4), async P => {
+      await wait(600);
+      const dau = DB.study_sessions.filter(x => x.student_id === "sR1" && x.kind === "flow" && String(x.session_date).slice(0, 10) === ds(0));
+      return dau.length === 1 ? true : "mở trang chủ xong không có dấu ngày học: " + dau.length + " dòng flow";
+    }, () => {
+      for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1);
+      // em đã học từ hôm nay (ngày 1 → chưa áp ngưỡng 15/20 từ đang học)
+      DB.question_attempts.push({ id: "aS1b2", student_id: "sR1", word_id: "r1zz", session_id: null, exercise_kind: "mcq",
+        result: "correct", is_first_of_day: true, answered_at: iso(0) });
+    }));
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

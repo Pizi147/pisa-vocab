@@ -4541,18 +4541,29 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
     });
   });
   const moiId = [...new Set(Object.values(cu).flatMap(m => [...m.keys()]))];
-  if (!moiId.length) return;
+  // Từ KHÔNG CÓ NGHĨA NÀO mà chưa có cờ (đề xuất gộp B2): mục toàn từ như thế thì em không mở được lượt nào
+  // để ghi cờ → trang chủ tưởng mục có việc, em mất chuỗi oan. Soi luôn ở đây; ngày thường không có từ nào → 0 lượt mạng.
+  const khongNghia = {};
+  ["od2", "od1", "today"].forEach(k => (bk[k] || []).forEach(w => {
+    if (w?.id && !(w.word_senses || []).length && !cu[k]?.has(w.id)) (khongNghia[k] = khongNghia[k] || []).push(w);
+  }));
+  const tuKhongNghia = Object.values(khongNghia).flat();
+  if (!moiId.length && !tuKhongNghia.length) return;
 
   // Tìm lại chính những từ đó trong danh sách đến hạn (chúng là từ bắt buộc nên
   // luôn nằm trong allDue), rồi thử dựng câu lần nữa với kho câu MỚI NHẤT.
   const tuTheoId = {}; (bk.allDue || []).forEach(w => tuTheoId[w.id] = w);
   const canThu = moiId.map(id => tuTheoId[id]).filter(Boolean);
   let daSua = new Set();
+  const khongDung = new Set();          // từ không nghĩa dựng không nổi câu nào (kể cả câu trong kho)
   try {
-    if (canThu.length) {
-      await napCauHoiChoTu(canThu);
+    if (canThu.length || tuKhongNghia.length) {
+      await napCauHoiChoTu(canThu.concat(tuKhongNghia));
       canThu.forEach(w => {
         if (buildReviewItems(w, bk.all, bk.correctQDate, cfg, 1).length) daSua.add(w.id);
+      });
+      tuKhongNghia.forEach(w => {
+        if (!buildReviewItems(w, bk.all, bk.correctQDate, cfg, 1).length) khongDung.add(w.id);
       });
     }
     // Từ không còn trong danh sách đến hạn nữa (em đã học xong, hoặc PG cho nghỉ)
@@ -4570,6 +4581,9 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
     const con = new Map([...m].filter(([id]) => !daSua.has(id)));
     if (con.size) bk.thieuNoiDung[k] = con;
   });
+  Object.entries(khongNghia).forEach(([k, ws]) => ws.forEach(w => {
+    if (khongDung.has(w.id)) (bk.thieuNoiDung[k] = bk.thieuNoiDung[k] || new Map()).set(w.id, w.term || w.id);
+  }));
 
   // Xoá cờ dưới kho cho những từ đã có nội dung. Ghi hụt cũng không sao: lần mở
   // sau lại soi lại từ đầu, kết quả vẫn đúng — nên chỉ ghi cảnh báo.
@@ -5436,6 +5450,9 @@ function trangThaiMucOn(k, bk, status) {
   // ⚠️ Dựa vào SỐ TỪ TRONG MỤC, không dựa vào số mã lấy ra được. Lấy hụt mã mà
   // vẫn coi là "không có việc" thì mục nào cũng xong — chính là lỗi ở trên.
   if (!w.length) { ra.duLuot = true; ra.xong = true; return ra; }         // không có việc
+  // MỌI từ đều thiếu nội dung → em không làm được gì: với CHUỖI coi như không có việc (PG duyệt 20/12, B2).
+  // Vẫn chưa "xong hẳn" (xong = false), chuông "từ chưa có nghĩa" của thầy/cô vẫn báo.
+  if (tuBatBuoc.length && tuBatBuoc.every(id => thieu.has(id))) { ra.duLuot = true; return ra; }
   // ⚠️ Còn từ THIẾU NỘI DUNG → chưa XONG HẲN, nhưng VẪN ĐỦ CHO CHUỖI khi em đã làm hết phần làm được
   // (PG chốt 25/08/2026, xem xongFlowBatBuoc: "không phạt em vì lỗi soạn nội dung"). Bản cũ trả về sớm ở đây
   // nên chặn luôn chuỗi — luồng thật (_taoPhienOn ghi cờ cho từ không dựng nổi câu) là em mất chuỗi (R1#8).
