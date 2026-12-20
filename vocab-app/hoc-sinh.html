@@ -1750,10 +1750,8 @@
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:28px">
             <h3>${icon("alert")} Chưa tải được bộ từ này</h3>
-            <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
-              hiện thiếu vài từ còn dễ nhầm hơn.</p>
             <p class="muted">${esc(loiDeHieu(e))}</p>
-            <button class="btn-green" id="btn-thu-lai-bo">↻ Thử lại</button>
+            <button class="btn-ghost nut-thu-lai" id="btn-thu-lai-bo">${icon("refresh")} Thử lại</button>
           </div>`;
         const b = document.getElementById("btn-thu-lai-bo");
         if (b) b.onclick = () => openSet(setId);
@@ -2344,11 +2342,9 @@
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:28px">
             <h3>${icon("alert")} Chưa tải được tiến độ</h3>
-            <p class="muted">Web chưa đọc đủ dữ liệu học tập của em. Hiện số liệu thiếu
-              ở đây sẽ làm em tưởng mình quên bài, nên thà chưa hiện còn hơn.
-              <b>Tiến độ của em không mất gì cả.</b></p>
             <p class="muted">${esc(loiDeHieu(e))}</p>
-            <button class="btn-green" id="btn-thu-lai-td">↻ Thử lại</button>
+            <p><b>Tiến độ của em không mất gì cả.</b></p>
+            <button class="btn-ghost nut-thu-lai" id="btn-thu-lai-td">${icon("refresh")} Thử lại</button>
           </div>`;
         const t = document.getElementById("pg-tiles"); if (t) t.innerHTML = "";
         const c = document.getElementById("pg-chart"); if (c) c.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p>`;

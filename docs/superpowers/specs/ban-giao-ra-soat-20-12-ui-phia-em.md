@@ -6,6 +6,9 @@
 
 ## Đã xong
 - `chup-man-hinh.js`: thêm máy `t768` (chỉ khi `MAY=t768`).
+- Chữ: 1 nghĩa → "Nghĩa của từ này"; "Nên làm trước" bỏ "em tự viết ra từ"; flashcard "chưa có dữ liệu" → "bộ này chưa có từ đồng nghĩa"; khối lỗi Tiến độ / bộ từ ngắn lại + nút Thử lại ghost.
+- CSS (.trang-hs / #review-list-body / .mode-dong): vùng chạm 44px ở máy tính bảng cảm ứng ≥768px; "hôm nay chưa làm" 1 dòng; mô tả dạng bài chạy dưới nhãn lượt; viền focus ô "?".
+- Phép thử: 5 jsdom + 4 mobile, đều đỏ trước / xanh sau.
 
 ## Còn lại
 - soi ảnh, sửa, báo cáo

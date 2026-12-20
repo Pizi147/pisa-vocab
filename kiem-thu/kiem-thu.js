@@ -21417,6 +21417,23 @@ HARD.unref && HARD.unref();
     return r === "OK" ? true : r;
   });
 
+  await check("RÀ SOÁT 20/12 ui-phia-em: Tiến độ / bộ từ tải hụt — câu ngắn cho em, nút Thử lại không tô màu trạng thái", async () => {
+    const cu = LOI_DOC.srs_states;
+    LOI_DOC.srs_states = { message: "TypeError: Failed to fetch" };
+    try {
+      await S.win.eval(`showMyProgress()`);
+      const body = S.win.document.getElementById("pg-body"), noi = body ? body.textContent.replace(/\s+/g, " ") : "";
+      if (!/Chưa tải được tiến độ/.test(noi)) return "không còn khối báo: " + noi.slice(0, 80);
+      if (/thà chưa hiện|chưa dám hiện|dữ liệu học tập/.test(noi)) return "vẫn câu giải thích dài kiểu người lớn: " + noi.slice(0, 120);
+      if (!/không mất gì/.test(noi)) return "mất câu trấn an 'không mất gì cả'";
+      const nut = S.win.document.getElementById("btn-thu-lai-td");
+      if (!nut || nut.classList.contains("btn-green")) return "nút Thử lại tô xanh (màu 'đúng') — không phải nút ghost";
+      const khoiBo = S.src.match(/Chưa tải được bộ từ này[\s\S]*?<\/div>/);
+      if (!khoiBo || /chưa dám hiện|btn-green/.test(khoiBo[0])) return "khối lỗi bộ từ vẫn câu dài / nút xanh";
+      return true;
+    } finally { LOI_DOC.srs_states = cu; }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
