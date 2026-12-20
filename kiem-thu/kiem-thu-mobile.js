@@ -3077,8 +3077,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     const DO_THAP = `() => {
       const thay = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
         return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && !e.disabled && !e.closest("[hidden],.hidden,details:not([open]) > :not(summary)"); };
-      return [...document.querySelectorAll(".topbar nav a, button, a.btn, select, summary, .qchip, .vx-chip")]
-        .filter(e => thay(e) && !e.matches(".k-hoi, .info-dot") && e.getBoundingClientRect().height < 43.5)
+      return [...document.querySelectorAll(".topbar nav a, button, a.btn, select, summary, .qchip, .vx-chip, input:not([type=checkbox]):not([type=radio])")]
+        .filter(e => thay(e) && !e.matches(".k-hoi, .info-dot") && (e.getBoundingClientRect().height < 43.5 || e.matches(".btn-icon") && e.getBoundingClientRect().width < 43.5))
         .map(e => (e.id ? "#" + e.id : e.className || e.tagName) + " «" + e.textContent.trim().slice(0, 14) + "» " + Math.round(e.getBoundingClientRect().height));
     }`;
     {

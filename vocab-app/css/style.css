@@ -4126,9 +4126,17 @@ body.dt-dang-choi { overflow: hidden; }
   body.trang-thay .tai-khoan > summary { width: 44px; height: 44px; }
   .trang-thay :is(button, .btn, select, .qchip):not(.k-hoi):not(.info-dot):not(.vx-chip) { min-height: 44px; }
   .trang-thay .vx-chip { padding-top: 12px; padding-bottom: 12px; line-height: 20px; }
+  .trang-thay .btn-icon { min-width: 44px; }
+  .trang-thay input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  .trang-game input:not([type=checkbox]):not([type=radio]) { min-height: 44px; }
+  /* tiêu đề thẻ gập ("Cài đặt bộ", "Ai được học bộ này?", "Thêm từ mới") cao 25px */
+  .trang-thay details.card > summary { padding-top: 10px; padding-bottom: 10px; }
+  /* tên em (Lớp & HS), "✕ bỏ gán", "Xem lại các mục đã ẩn": chữ nhỏ trong dòng → nới vùng chạm */
+  .trang-thay tr[data-stu] td > a { display: inline-flex; align-items: center; min-height: 44px; }
+  .trang-thay .assign-row a, .trang-thay #bell-panel a.muted { display: inline-block; padding: 12px 0; margin: -12px 0; }
   .trang-thay .bell-panel .noti .n-x { width: 44px; height: 44px; }
   /* liên kết đường dẫn (Tiến độ › Lớp 8A1): nới vùng chạm, không đẩy dòng */
-  .trang-thay .crumbs a { padding: 11px 0; margin: -11px 0; }
+  .trang-thay .crumbs a { padding: 12px 0; margin: -12px 0; }
   .trang-thay .info-dot, .trang-thay .kpi .k-hoi { position: relative; }
   .trang-thay .info-dot::before, .trang-thay .kpi .k-hoi::before { content: ""; position: absolute; inset: -12px; }
   /* Đoán từ: nút Dừng lúc chơi + hai nút màn kết quả; game nháp: đầu trang + nút */
