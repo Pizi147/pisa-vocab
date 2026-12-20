@@ -17749,7 +17749,7 @@ HARD.unref && HARD.unref();
     if (!/Thoát/.test(x.getAttribute("aria-label") || "") || !x.querySelector("svg")) return "nút thoát thiếu aria-label / biểu tượng";
     if (!dau.contains(d.getElementById("session-bar"))) return "thanh tiến độ không nằm ở hàng đầu";
     const dem = d.getElementById("bai-dem");
-    if (!dem || dem.textContent.trim() !== "1/2") return "#bai-dem: " + (dem && dem.textContent);
+    if (!dem || dem.textContent.trim() !== "Câu 1/2") return "#bai-dem: " + (dem && dem.textContent);
     const nhan = d.getElementById("session-label").textContent;
     if (/\p{Extended_Pictographic}/u.test(nhan)) return "nhãn còn emoji: " + nhan;
     return /câu \d/.test(nhan) ? "nhãn còn lặp 'câu i/N': " + nhan : true;
@@ -17821,7 +17821,7 @@ HARD.unref && HARD.unref();
         switchView("session"); curSetId = "set1";
         curSession = { id: "ss-kq", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1, 2], current_index: 2 };
         await renderDone(); soi("bài tập");
-        if (document.getElementById("bai-dem").textContent !== "2/2") loi.push("bài tập: #bai-dem không về 2/2");
+        if (document.getElementById("bai-dem").textContent !== "Câu 2/2") loi.push("bài tập: #bai-dem không về Câu 2/2");
         curSession = { id: "ss-kq2", kind: "daily_review", mode: "today", round_no: 1, question_order: [1], current_index: 1 };
         await renderDone(); await new Promise(r => setTimeout(r, 50)); soi("bài ôn");
       } finally {
@@ -21233,7 +21233,7 @@ HARD.unref && HARD.unref();
           if (r !== "mm1,mm2") loi.push("sau Thử lại kho có " + (r || "(trống)") + " — phải mm1,mm2, mỗi câu một dòng");
           if (S.win.eval("curSession.current_index") !== 2) loi.push("mạng về mà không sang câu 3 (vị trí " + S.win.eval("curSession.current_index") + ")");
           const so = d.getElementById("bai-dem");
-          if (!so || so.textContent.trim() !== "3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
+          if (!so || so.textContent.trim() !== "Câu 3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
         } finally {
           if (batMang) batMang();
           S.win.eval(`if (window._reviewProceed) window._reviewProceed(); answering = false; _choGuiLai = [400,1200,3000]; switchView("home")`);

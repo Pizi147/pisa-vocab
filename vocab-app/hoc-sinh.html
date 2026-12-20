@@ -3286,14 +3286,14 @@
       loaKetQua("");   // xoá lời đọc câu trước: hai câu liền "Đúng" thì lần sau vẫn được đọc
       const isReview = curSession.kind === "daily_review";
       // Pop sticker 11/2026: nhãn là dòng chữ nhỏ in hoa dưới hàng đầu — không emoji
-      // (luật "không emoji làm nhãn"); số câu "i/N" đã nằm ở #bai-dem cạnh thanh.
+      // (luật "không emoji làm nhãn"); số câu "Câu i/N" đã nằm ở #bai-dem cạnh thanh.
       const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
       const def = isReview ? { label: REVIEW_LABEL[curSession.mode] || "Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
       const roundLabel = isReview
         ? (curSession.round_no > 1 ? ` · làm lại lượt ${curSession.round_no}/${REVIEW_MAX_ROUNDS}` : "")
         : (def.limited ? ` · lượt ${curSession.round_no}/3` : ` · lượt ${curSession.round_no}`);
       document.getElementById("session-label").textContent = `${def.label || ""}${roundLabel}`;
-      document.getElementById("bai-dem").textContent = `${i + 1}/${items.length}`;
+      document.getElementById("bai-dem").textContent = `Câu ${i + 1}/${items.length}`;   // B12 20/12: "4/12" em nhỏ tưởng là điểm
       document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
       // ⚠️ CHỌN MÀN HÌNH THEO item.kind, KHÔNG theo dạng bài của cả phiên.
       // Bài Ôn tập trộn nhiều dạng trong CÙNG một phiên (từ bậc 2+ có "gõ từ theo
@@ -3851,7 +3851,7 @@
           </div>`)}
         </div>
         <div id="recap"></div>`;
-      document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
+      document.getElementById("bai-dem").textContent = `Câu ${curSession.question_order.length}/${curSession.question_order.length}`;
       if (sai) renderRecap(curSession.id);
       focusManXong();
       resetSessionCounters();
@@ -4025,7 +4025,7 @@
           </div>`, 3 - khoiCoNut)}
         </div>
         <div id="recap"></div>`;
-      document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
+      document.getElementById("bai-dem").textContent = `Câu ${curSession.question_order.length}/${curSession.question_order.length}`;
       renderRecap(curSession.id);
       focusManXong();
       resetSessionCounters();
