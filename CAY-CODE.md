@@ -180,7 +180,7 @@ Chỗ hay phải sửa:
 | Gom đủ 4 phương án, bỏ trùng | `dungBoPhuongAn` · `napNguonNhieu` |
 | Bảy dạng bài và tên gọi của chúng | `MODES_V3` |
 | Nạp câu do thầy/cô soạn | `napCauHoiChoTu` |
-| Từ không dựng nổi câu nào | `ghiTuHongVaoPhien` (ghi hụt là **ném lỗi**) · `kiemTraLaiThieuNoiDung` |
+| Từ không dựng nổi câu nào | `ghiTuHongVaoPhien` (ghi hụt là **ném lỗi**; ô bỏ qua chuyển `word_id` → `tu_hong` để kho V15/V16 đóng được buổi — R1#2 20/12) · `kiemTraLaiThieuNoiDung` |
 
 ---
 
@@ -214,7 +214,8 @@ màn hình không thấy gì lạ.
 | Chuỗi ngày học | `CHUỖI NGÀY HỌC` · `ghiNgayRanh` |
 | Mốc 45/60 từ mới mỗi tuần | `demTuMoiTuanNay` · `chuaVaoBac1` · `MOC_TU_MOI_1` |
 | Cửa vào bài tập nhắc "học đủ rồi" | `startMode` (chỉ MỘT mốc, dùng `_tuMoiTuan`) |
-| Mục ôn xong chưa — MỘT nguồn duy nhất | `trangThaiMucOn` |
+| Mục ôn xong chưa — MỘT nguồn duy nhất | `trangThaiMucOn` (từ thiếu nội dung chặn `xong`, KHÔNG chặn `duLuot` — R1#8) |
+| Số từ BẮT BUỘC còn lại (nút chính, khối Hôm nay, tab Ôn tập, ô Cần ôn) | `demConLaiBatBuoc` (engine3) — lượt phụ mục quá hạn không tính (R1#1 20/12) |
 | Xong HẲN (hiện dấu, chuyển mục, thưởng) | `xongBatBuoc` |
 | ⚠️ Chuỗi ngày học dùng luật RỘNG HƠN, đừng nhầm | `duChoChuoi` → `xongFlowBatBuoc` |
 | Đủ để CỘNG CHUỖI ngày học (quá hạn: 1 lượt) | `duChoChuoi` |
@@ -325,7 +326,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Một con số "quá hạn" (bỏ quên thật) cho trang thầy — A1 | `demQuaHanThat(states, moc)` (engine3) → `boQuen` / `cho` · Tiến độ `p.qh` → `choToiLuot`/`odThatCua` · Lớp & HS `g.qh` |
 | Em cần nhắc hôm nay + Chép danh sách (Tổng quan) — A4 | `danhSachCanNhac` · `veNhac` (`#ov-nhac`) · `chepDsNhac` / `vanBanNhac` (admin.html) |
 | Lớp & HS dạng thẻ trên điện thoại — A5 | CSS `@media (max-width: 600px)` `[data-class-wrap] .tablewrap` · Mật khẩu/Level trong `menuHocSinh` (`.ctx-dt`) |
-| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | mốc chung `mocChoToiLuot` · `laChoToiLuot` · `overdueSummary(states, moc)` (engine3) · trang thầy `choToiLuot`/`odThatCua` (Tiến độ, báo cáo tuần, bản in, thẻ bộ), `odThat` (Tổng quan), Lớp & HS · trang em `_mocChoEm` (thẻ bộ) + ô "Cần ôn hôm nay" = `demConLaiTong` + `bk.hoanLai` |
+| Phần "chờ tới lượt" (vượt trần 50) không gọi là cần ôn/bỏ quên | mốc chung `mocChoToiLuot` · `laChoToiLuot` · `overdueSummary(states, moc)` (engine3) · trang thầy `choToiLuot`/`odThatCua` (Tiến độ, báo cáo tuần, bản in, thẻ bộ), `odThat` (Tổng quan), Lớp & HS · trang em `_mocChoEm` (thẻ bộ) + ô "Cần ôn hôm nay" = `demConLaiBatBuoc` + `bk.hoanLai` |
 | "Hay quên" chỉ tính 30 ngày (L3, V24) | `soLanQuen` (engine3) đọc `lan_quen_cuoi`; dùng ở `applyFirstOfDay`, `needsExtraDrill`, `doKhoOnTap`; `dungSrsMoi` gửi cột khi kho có. Kho chưa V24 → luật cũ |
 | Cờ "làm vội" | `dauLamVoi` · `LAM_VOI` (admin.html) → ô "Nhịp làm bài" trang một em |
 | Trùng tên hai tài khoản | `khoaTenHS` (admin.html) → dòng "trùng tên với …" ở Lớp & HS |
@@ -482,7 +483,7 @@ Trong `kiem-thu.js`:
 | **Ô "Việc cần xử lý" đứng mãi ở "—"** | `admin.html` | `_chuongDaTai` phải bật trong `loadNotifications`, và đoạn khởi động phải gọi nó |
 | **Lượt 2 mở ngay sau lượt 1 báo "hết câu"** | `js/engine3.js` | `xoaGoiCuaEm` — đường ghi `sb.rpc` KHÔNG đi qua `wrapWrites` |
 | **"Không lưu được: Bad Request" khi bấm nút hàng loạt** | `js/engine3.js` | `ghiTheoLo` — URL quá dài vì nhồi cả nghìn mã vào `.in()` |
-| **Bấm Ôn tập lại đợi y như lúc mở trang chủ** | `hoc-sinh.html` | `layBuckets()` — đừng gọi thẳng `loadDueBuckets` |
+| **Bấm Ôn tập lại đợi y như lúc mở trang chủ** | `hoc-sinh.html` | `layBuckets()` — đừng gọi thẳng `loadDueBuckets`. Gói mang `_ngay`: sang ngày mới tự nạp lại (R1#5) |
 | **Một câu đọc mất mấy giây, càng nhiều từ càng chậm** | `js/engine3.js` | `docTheoLo(..., "id")` — lật trang bằng MỐC, không bằng `.range()` |
 | **Phép thử đỏ kiểu "2 từ mà ra 3"** | `kiem-thu/kiem-thu.js` | kho giả `order()` — nó có sắp xếp thật không? |
 | **Chuông chiếm gần hết lượt mạng của trang thầy/cô** | `js/engine3.js` | `docNoiDungTu` — kho đã dán V22 chưa? |
@@ -564,6 +565,7 @@ Trong `kiem-thu.js`:
 | Bấm hai lần / hai tab thành hai phiên | `js/engine3.js` + `hoc-sinh.html` | `layHoacTaoPhien` · `moMotLan` |
 | Tab cũ kéo em về thẻ cũ, hoặc buổi đã xong bị mở lại | `js/engine3.js` | `ghiTienDoPhien` |
 | Em bấm mãi mà câu hỏng không qua được | `hoc-sinh.html` | `boQuaCauHong` — kho chưa ghi được thì đứng yên, có nút Thử lại |
+| Thầy/cô xoá từ / câu / nghĩa khi em đang làm, em kẹt "Chưa lưu được" | `js/engine3.js` | `submitAnswer` → `laLoiKhoaNgoai`: ghi lại không kèm mã câu/nghĩa; từ đã xoá → `e.tuDaXoa` → `boQuaCauHong(…, true)` (R1#2) |
 | Lật thẻ mà không thấy cộng 5% | `hoc-sinh.html` | `ghiDaXemThe` — chỉ khen sau khi kho nhận |
 | Mở flashcard / bài tập phải chờ mấy giây | `js/engine3.js` | `nhoTam` (đệm bộ từ) · `getModeStatuses` · `getFlashcardStatuses` |
 | Trang thầy/cô mở tab nào cũng chậm | `admin.html` | `loadClasses` · `loadOverview` — xem khoá `att:30` · `fod:all` |
