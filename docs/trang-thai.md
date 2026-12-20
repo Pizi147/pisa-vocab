@@ -1,10 +1,15 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 15/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 20/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#114. Cache v191.
 - Session con đang mở: KHÔNG có (F đã archive 15/12).
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
+## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
+"rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn"
+- Kế hoạch docs/superpowers/plans/2026-12-20-ra-soat-toan-dien.md · R1 logic em · R2 logic thầy · R3 dữ liệu/độ bền · U1 UI em · U2 UI thầy.
+- 17/12 đã nhắc PG chạy SOI-TRUY-VAN-CHAM.sql — PG chưa gửi kết quả.
+
 ## Hàng chạy kiểm
 - (trống) · Sau PR #113: `npm test` 1064 · 173 · 271 · 8 — 0 lỗi.
 
