@@ -3681,7 +3681,9 @@
       const mistakes = {}; // khoá nghĩa -> có nối sai lần nào không
       // <button> (rà soát 21/11, V4): <div onclick> thì Tab không tới, trình đọc màn
       // hình không biết bấm được. aria-pressed nói ô nào đang chọn (không chỉ bằng màu).
-      const o = x => `<button type="button" class="match-item" data-id="${x.id}" aria-pressed="false">${esc(x.text)}</button>`;
+      // A13 20/12: từ ≥ 14 chữ ("deinstitutionalization") ở 360px bị bẻ giữa chữ → chữ nhỏ một bậc, ngắt có gạch nối (lang="en").
+      const dai = t => Math.max(...String(t).split(/\s+/).map(c => c.length)) >= 14;
+      const o = x => `<button type="button" class="match-item${dai(x.text) ? " dai" : ""}"${dai(x.text) ? ' lang="en"' : ""} data-id="${x.id}" aria-pressed="false">${esc(x.text)}</button>`;
       const chon = (el, co) => { el.classList.toggle("selected", co); el.setAttribute("aria-pressed", co); };
       document.getElementById("session-area").innerHTML = `
         <p class="de-phu noi-huong">${item.kind === "matching_synonym" ? "Nối từ với TỪ ĐỒNG NGHĨA đúng" : "Nối từ với NGHĨA đúng"}</p>

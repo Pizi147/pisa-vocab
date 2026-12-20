@@ -3432,6 +3432,7 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   width: 100%; margin: 0; justify-content: flex-start; text-align: left;
   transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), opacity var(--t-base);
 }
+.match-item.dai { font-size: .82rem; hyphens: auto; }   /* A13: từ rất dài — nhỏ một bậc, ngắt có gạch nối */
 .match-item:active { transform: translateY(1px); box-shadow: none; }
 .match-item:hover, html.light .match-item:hover { filter: none; border-color: var(--edge); }
 .match-item.selected, html.light .match-item.selected {

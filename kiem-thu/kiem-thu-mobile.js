@@ -3240,6 +3240,65 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
   }
 
+  // --- đề xuất gộp S3 UE7 · UE8 · UE9 · UE10 ---
+  {
+    const mo = async (w, h, cham) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(cham ? { isMobile: true, hasTouch: true } : {}) });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" }); await p.waitForTimeout(400);
+      await p.evaluate(() => closeModal());
+      return { ctx, p };
+    };
+    // UE7: Nối từ @360 — từ rất dài chữ nhỏ một bậc và ngắt có gạch nối (trước "deinstitutionaliza / tion")
+    { const { ctx, p } = await mo(360, 740, true);
+      const kq = await p.evaluate(() => {
+        switchView("session");
+        curSession = { id: "s3", question_order: [], current_index: 0, kind: "set_exercise" };
+        renderMatchingGroup({ kind: "matching_meaning", group: [
+          { word_id: "A", sense_id: "sA", term: "deinstitutionalization", right: "phi thể chế hoá" },
+          { word_id: "B", sense_id: "sB", term: "arid", right: "khô cằn" }] });
+        const o = id => document.querySelector("#m-left .match-item[data-id='" + id + "']");
+        const cs = e => getComputedStyle(e);
+        return { dai: parseFloat(cs(o("sA")).fontSize), ngan: parseFloat(cs(o("sB")).fontSize),
+                 gach: cs(o("sA")).hyphens, lang: o("sA").lang, ngang: document.documentElement.scrollWidth - innerWidth };
+      });
+      ghi("ĐỀ XUẤT GỘP S3 UE7: Nối từ @360 — từ rất dài chữ nhỏ một bậc, ngắt có gạch nối, không tràn",
+          kq.dai < kq.ngan && kq.gach === "auto" && kq.lang === "en" && kq.ngang <= 0, JSON.stringify(kq));
+      // UE10: "Câu 12/12" ở góc không đẩy thanh tiến độ ra ngoài
+      const dem = await p.evaluate(() => { const e = document.getElementById("bai-dem"); e.textContent = "Câu 12/12";
+        const r = e.getBoundingClientRect(); return { phai: Math.round(r.right), w: innerWidth, cao: Math.round(r.height) }; });
+      ghi("ĐỀ XUẤT GỘP S3 UE10: @360 'Câu 12/12' nằm gọn một dòng trong màn", dem.phai <= dem.w && dem.cao < 30, JSON.stringify(dem));
+      await ctx.close(); }
+    // UE8: Tiến độ trên điện thoại mặc định 7 ngày; máy tính giữ 14
+    for (const [w, h, cham, mong] of [[390, 844, true, "7 ngày"], [1366, 860, false, "14 ngày"]]) {
+      const { ctx, p } = await mo(w, h, cham);
+      const kq = await p.evaluate(async () => { await showMyProgress().catch(() => {});
+        await new Promise(r => setTimeout(r, 300));
+        return document.querySelector("#pg-chart .act-pills button.active")?.textContent || "(không có)"; });
+      ghi(`ĐỀ XUẤT GỘP S3 UE8: biểu đồ Tiến độ @${w} mặc định «${mong}»`, kq === mong, "đang chọn: " + kq);
+      await ctx.close();
+    }
+    // UE9: chạm ô "?" → giải thích bung NGAY DƯỚI ô (không toast 3 giây); chạm lại thì gấp
+    { const { ctx, p } = await mo(390, 844, true);
+      await p.evaluate(() => { document.querySelector(".container").insertAdjacentHTML("beforeend",
+        '<div class="kpi" id="s3-kpi"><div class="k-val">3</div><div class="k-lab">Đạt chuỗi <span class="k-hoi" tabindex="0" role="note" data-tip="Ngày em làm đủ ba mục ôn">?</span></div></div>'); });
+      await p.tap("#s3-kpi .k-hoi"); await p.waitForTimeout(150);
+      const mo1 = await p.evaluate(() => { const g = document.querySelector("#s3-kpi .k-giai"), k = document.querySelector("#s3-kpi .k-lab");
+        return { chu: g ? g.textContent : "", duoi: g ? g.getBoundingClientRect().top >= k.getBoundingClientRect().bottom - 1 : false,
+                 thay: g ? g.getBoundingClientRect().height > 0 : false, toast: document.getElementById("toast")?.textContent || "" }; });
+      await p.tap("#s3-kpi .k-hoi"); await p.waitForTimeout(150);
+      const gap = await p.evaluate(() => !document.querySelector("#s3-kpi .k-giai"));
+      const loi = [];
+      if (!/đủ ba mục/.test(mo1.chu) || !mo1.thay) loi.push("không bung lời giải dưới ô: " + JSON.stringify(mo1));
+      else if (!mo1.duoi) loi.push("lời giải không nằm dưới nhãn");
+      if (/đủ ba mục/.test(mo1.toast)) loi.push("vẫn hiện toast");
+      if (!gap) loi.push("chạm lại không gấp");
+      ghi("ĐỀ XUẤT GỘP S3 UE9: @390 chạm «?» bung giải thích ngay dưới ô, chạm lại gấp, không toast", !loi.length, loi.join(" · "));
+      await ctx.close(); }
+  }
+
   await browser.close();
   server.close();
 
