@@ -2449,7 +2449,9 @@
       // (xem laNgayCoHoc trong engine3.js — PG chốt ngưỡng 20 từ ngày 02/09/2026).
       mountActivity("pg-chart", student.id, {
         emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!",
-        tuDangHoc: learned
+        tuDangHoc: learned,
+        // B10 20/12: điện thoại mở 7 ngày — 14 ngày phải vuốt ngang. Em vẫn bấm 14 ngày / 1 tháng được.
+        key: window.matchMedia?.("(max-width: 767px)").matches ? "7" : undefined
       });
     }
 
