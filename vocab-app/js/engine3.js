@@ -2325,6 +2325,19 @@ function daGhiTheoBienNhan(e, idem) {
   return !!(e && idem && (e.code === "23505" || /duplicate key/i.test(e.message || "")));
 }
 
+// ĐỌC SẴN TRẠNG THÁI TỪ LÚC HIỆN CÂU (đề xuất gộp 20/12 A1 · D1): em đang nghĩ thì lượt đọc đã về, bấm đáp án
+// chỉ còn MỘT vòng ghi. Mỗi lần hiện câu đọc mới; recordAttempt dùng một lần rồi bỏ. Hai tab: bản đọc sẵn có thể cũ
+// vài giây — vô hại, kho chỉ nhận lịch ôn của lượt ĐẦU NGÀY (một suất mỗi từ mỗi ngày), lượt sau không ghi bậc.
+const _stDocSan = new Map();
+function docTrangThaiTu(studentId, wordId) {
+  return sb.from("srs_states").select("*").eq("student_id", studentId).eq("word_id", wordId).maybeSingle()
+    .then(r => r, e => ({ data: null, error: e }));
+}
+function docSanTrangThai(studentId, wordIds) {
+  if (!studentId) return;
+  new Set(wordIds).forEach(w => { if (w) _stDocSan.set(studentId + "|" + w, docTrangThaiTu(studentId, w)); });
+}
+
 async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem, oCau, senseId) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
@@ -2348,9 +2361,12 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ⚠️ applyFirstOfDay() VẪN LÀ NƠI DUY NHẤT tính lịch ôn. Hàm trên máy chủ (V12)
   // chỉ nhận kết quả đã tính và chịu trách nhiệm GHI cho nguyên vẹn. Nhân đôi
   // công thức thành hai bản (một JS một SQL) là mở đường cho hai bản lệch nhau.
-  const { data: stCu, error: eDoc } = await sb.from("srs_states").select("*")
-    .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
-  if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + eDoc.message);
+  const khoaSan = studentId + "|" + wordId, san = _stDocSan.get(khoaSan);
+  _stDocSan.delete(khoaSan);
+  let doc = san ? await san : null;
+  if (!doc || doc.error) doc = await docTrangThaiTu(studentId, wordId);   // chưa đọc sẵn / đọc sẵn hỏng → đọc lại
+  const { data: stCu, error: eDoc } = doc;
+  if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + (eDoc.message || eDoc));
   const st = stCu || { student_id: studentId, word_id: wordId, stage: 0, correct_days: 0, lapses: 0 };
 
   // ============================================================

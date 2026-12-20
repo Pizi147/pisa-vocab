@@ -22033,6 +22033,47 @@ HARD.unref && HARD.unref();
       return ss.current_index === 1 ? true : "chưa sang câu sau: current_index " + ss.current_index;
     }));
 
+  // A1: đếm lượt đọc srs_states TRONG LÚC ghi (sau khi câu đã hiện) — đọc sẵn rồi thì 0.
+  const DEM_DOC_KHI_GHI_S1 = (ketQua) => `(async function(){
+    curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+    const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+    curSession = ss; switchView("session"); renderQuestion();
+    await new Promise(r => setTimeout(r, 150));                  // em đang nghĩ
+    const it = ss.question_order[ss.current_index];
+    const goc = sb.from.bind(sb); const bang = [];
+    sb.from = t => { bang.push(t); return goc(t); };
+    try { await submitAnswer(student.id, ss, it, "${ketQua}"); } finally { sb.from = goc; }
+    return JSON.stringify({ bang, w: it.word_id }); })()`;
+  await check("ĐỀ XUẤT GỘP S1 A1: câu đã hiện → bấm đáp án KHÔNG còn đọc trạng thái từ (chỉ một vòng ghi), lịch ôn vẫn đúng", () =>
+    khoR1(TU_R1(3), async P => {
+      const r = JSON.parse(await P.win.eval(DEM_DOC_KHI_GHI_S1("correct")));
+      const st = DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === r.w);
+      const a = DB.question_attempts.filter(x => x.student_id === "sR1" && x.word_id === r.w);
+      if (a.length !== 1 || !a[0].is_first_of_day) return "lượt ghi: " + JSON.stringify(a);
+      if (st.stage !== 3 || st.last_result_date !== ds(0)) return "lịch ôn sai sau lượt đúng đầu ngày: " + JSON.stringify(st);
+      return r.bang.includes("srs_states") ? "bấm đáp án vẫn đọc srs_states rồi mới ghi (2 vòng mạng): " + r.bang.join(",") : true;
+    }));
+  await check("ĐỀ XUẤT GỘP S1 A1: hai tab — tab kia làm đúng từ X SAU khi tab này đã đọc sẵn; tab này bấm sai → lịch ôn giữ kết quả lượt đầu ngày", () =>
+    khoR1(TU_R1(1), async P => {
+      // tab này hiện câu của r1w0 (đọc sẵn bậc 2) rồi em nghĩ lâu
+      await P.win.eval(`(async function(){ curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); curSession = x.session; switchView("session"); renderQuestion();
+        await new Promise(r => setTimeout(r, 150)); })()`);
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try {
+        await wait(400);
+        await P2.win.eval(`recordAttempt("sR1", null, "r1w0", null, "meaning_mc", "correct", null, "tabKiaS1", null, null)`);
+      } finally { P2.win.close(); }
+      const sau2 = JSON.stringify(DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === "r1w0"));
+      const r = await P.win.eval(`(async function(){ try { await submitAnswer(student.id, curSession, curSession.question_order[curSession.current_index], "wrong"); return "ok"; }
+        catch (e) { return "lỗi: " + e.message; } })()`);
+      if (r !== "ok") return r;
+      const st = DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === "r1w0");
+      const a = DB.question_attempts.filter(x => x.student_id === "sR1" && x.word_id === "r1w0");
+      if (a.length !== 2 || a.filter(x => x.is_first_of_day).length !== 1) return "lượt ghi: " + JSON.stringify(a.map(x => [x.result, x.is_first_of_day]));
+      return JSON.stringify(st) === sau2 ? true : "lượt sau (dữ liệu đọc sẵn cũ) ghi đè lịch ôn: " + sau2 + " → " + JSON.stringify(st);
+    }));
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

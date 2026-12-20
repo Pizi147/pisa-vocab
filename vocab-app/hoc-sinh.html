@@ -3307,6 +3307,8 @@
       // giữa chừng, em không làm tiếp được.
       const kdef = MODES_V3[item.kind] || {};
       const loai = kdef.type || def.type || "choice";
+      // A1: đọc sẵn trạng thái từ ngay lúc hiện câu — bấm đáp án chỉ còn một vòng ghi
+      docSanTrangThai(student.id, Array.isArray(item.group) ? item.group.map(g => g.word_id) : [item.word_id]);
       if (loai === "matching" || Array.isArray(item.group)) return renderMatchingGroup(item);
       // Mọi dạng GÕ dùng chung một màn hình nhập (cloze_type, meaning_type,
       // synonym_type) — khác nhau chỉ ở dòng đề, xử lý bên trong hàm đó.

@@ -11,8 +11,11 @@
 
 - A3 (E3) `submitMatchingGroup`: vỡ khoá ngoại → ghi lại không kèm mã nghĩa; vẫn vỡ = từ đã xoá → bỏ khỏi `group` của ô trong `question_order` dưới kho (V16 đòi đủ từ của nhóm), sang câu sau, trả `tuDaXoa` → toast ở `finishMatching`.
 
+- A1 (D1) `docSanTrangThai` / `docTrangThaiTu` (engine3, trên `recordAttempt`): `renderQuestion` đọc sẵn srs của từ (cả nhóm nối từ) lúc hiện câu; `recordAttempt` dùng bản đọc sẵn một lần rồi bỏ, hỏng/không có thì đọc lại. Không đổi luật chấm/lịch ôn. Phép thử hai tab: bản đọc sẵn cũ không ghi đè lịch ôn (kho chỉ nhận bậc của lượt đầu ngày).
+- Giới hạn biết trước: thầy/cô sửa srs (⚡ ưu tiên, giao thêm) đúng trong vài giây giữa lúc hiện câu và lúc em bấm lượt ĐẦU NGÀY → lịch ôn tính trên bản trước khi sửa. Cửa sổ vài giây, như đọc-rồi-ghi cũ (vốn cũng không khoá).
+
 ## Còn lại
-- A1 (D1).
+- Không còn việc code.
 
 ## Lệnh kiểm
-`npm test` (4 bộ) · ảnh `CHI=... MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.
+`npm test` 1101 · 173 · 281 · 9 — 0 lỗi (20/12) · ảnh `CHI=... MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.
