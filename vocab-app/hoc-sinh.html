@@ -1769,10 +1769,8 @@
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:28px">
             <h3>${icon("alert")} Chưa tải được bộ từ này</h3>
-            <p class="muted">Web chưa đọc được đầy đủ danh sách từ, nên chưa dám hiện ra —
-              hiện thiếu vài từ còn dễ nhầm hơn.</p>
             <p class="muted">${esc(loiDeHieu(e))}</p>
-            <button class="btn-green" id="btn-thu-lai-bo">↻ Thử lại</button>
+            <button class="btn-ghost nut-thu-lai" id="btn-thu-lai-bo">${icon("refresh")} Thử lại</button>
           </div>`;
         const b = document.getElementById("btn-thu-lai-bo");
         if (b) b.onclick = () => openSet(setId);
@@ -2305,7 +2303,7 @@
           ${noiHtml}
         </div>`;
       document.getElementById("mode-buttons").innerHTML =
-        sec(icon("sparkles") + " Nên làm trước", "em tự viết ra từ — sát đề thi nhất",
+        sec(icon("sparkles") + " Nên làm trước", "sát đề thi nhất",
             noiKey ? dang(uu.find(([k]) => k === noiKey), true).html : "") +
         sec(icon("list") + " Các dạng khác", "luyện thêm cho nhớ lâu",
             dongGon.length ? `<div class="mode-ds">${dongGon.map(x => dang(x, false).html).join("")}</div>` : "");
@@ -2363,11 +2361,9 @@
         if (el) el.innerHTML = `
           <div class="card" style="text-align:center;padding:28px">
             <h3>${icon("alert")} Chưa tải được tiến độ</h3>
-            <p class="muted">Web chưa đọc đủ dữ liệu học tập của em. Hiện số liệu thiếu
-              ở đây sẽ làm em tưởng mình quên bài, nên thà chưa hiện còn hơn.
-              <b>Tiến độ của em không mất gì cả.</b></p>
             <p class="muted">${esc(loiDeHieu(e))}</p>
-            <button class="btn-green" id="btn-thu-lai-td">↻ Thử lại</button>
+            <p><b>Tiến độ của em không mất gì cả.</b></p>
+            <button class="btn-ghost nut-thu-lai" id="btn-thu-lai-td">${icon("refresh")} Thử lại</button>
           </div>`;
         const t = document.getElementById("pg-tiles"); if (t) t.innerHTML = "";
         const c = document.getElementById("pg-chart"); if (c) c.innerHTML = `<p class="muted">${esc(loiDeHieu(e))}</p>`;
@@ -2753,7 +2749,7 @@
           const trong = !!bundle && !ms.inProgress && !theCuaCheDo(bundle.words, k).length;
           const status = ms.inProgress
             ? `<span class="badge orange">${icon("pause")} đang dở — thẻ ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`
-            : trong ? `<span class="badge">chưa có dữ liệu</span>`
+            : trong ? `<span class="badge">${k === "synonym" ? "bộ này chưa có từ đồng nghĩa" : "bộ này chưa có thẻ"}</span>`
             : `<span class="badge">đã xem ${ms.completedTotal} lượt</span>`;
           return `<button class="mode-card primary${trong ? " locked" : ""}"${trong ? ` aria-disabled="true"` : ""} onclick="moTheGhiNho('${k}')">
             <span class="m-ico">${icon(m.icon)}</span>
@@ -3665,7 +3661,7 @@
         ${dau}
         <div class="xd-ghi">${
           laDongNghia ? "Tất cả từ đồng nghĩa của từ này — gõ từ nào cũng được tính đúng"
-                      : `Tất cả ${senses.length} nghĩa của từ này`}</div>
+                      : senses.length > 1 ? `Tất cả ${senses.length} nghĩa của từ này` : "Nghĩa của từ này"}</div>
         ${dong}</div>`;
     }
 

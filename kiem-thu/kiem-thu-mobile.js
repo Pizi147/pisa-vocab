@@ -3049,10 +3049,80 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         !lech.length, [...new Set(lech)].slice(0, 6).join(" · "));
   }
 
+  // ============================================================
+  // RÀ SOÁT 20/12 ui-phia-em (U1) — máy tính bảng, danh sách ôn, màn chọn dạng, focus ô "?"
+  // ============================================================
+  {
+    const mo = async (w, h, cham) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(cham ? { isMobile: true, hasTouch: true } : {}) });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + "hoc-sinh.html", { waitUntil: "load" }); await p.waitForTimeout(400);
+      await p.evaluate(() => closeModal());
+      return { ctx, p };
+    };
+    // 1) iPad dọc 768px chạm bằng ngón tay: trước tab trên 39px, thư mục 36, chip 40, loa 40, đường dẫn 18
+    { const { ctx, p } = await mo(768, 1024, true);
+      const thap = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+          <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
+          <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
+          <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;
+        document.querySelector(".container").appendChild(d);
+        document.getElementById("crumb").innerHTML = `<a href="#">Trang chủ</a> › Ôn tập`;
+        const ds = [...document.querySelectorAll(".topbar nav a"), ...d.querySelectorAll("button, summary"), document.querySelector("#crumb a")];
+        const cao = e => e.getBoundingClientRect().height;
+        return ds.filter(e => cao(e) && cao(e) < 44).map(e => e.textContent.trim().slice(0, 10) + " " + Math.round(cao(e)));
+      });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: máy tính bảng cảm ứng 768px — tab trên, thư mục, chip, loa, đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
+      await ctx.close(); }
+    // 2) Danh sách ôn @360: "hôm nay chưa làm" nằm MỘT dòng (trước bị ép vào cột 44px, mỗi chữ một dòng)
+    { const { ctx, p } = await mo(360, 740, true);
+      const kq = await p.evaluate(() => {
+        switchView("review-list");
+        document.getElementById("review-list-body").innerHTML = `<div class="word-row"><div class="w-head"><span class="term">sustainable
+          <button class="btn-icon btn-sm nut-doc">♪</button></span><span class="ph">/səˈsteɪnəbl/</span></div>
+          <span class="bac-chip w-bac b1">I</span><div class="w-state"><span class="badge">quá hạn 2 ngày</span></div>
+          <div class="w-body"><div class="sense-line">(adj) bền vững</div></div>
+          <div class="w-meta"><div class="stat-line">hôm nay chưa làm</div></div></div>`;
+        const s = document.querySelector("#review-list-body .stat-line"), lh = parseFloat(getComputedStyle(s).lineHeight);
+        return { dong: Math.round(s.getBoundingClientRect().height / lh), ngang: document.documentElement.scrollWidth - innerWidth };
+      });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: danh sách ôn @360px — 'hôm nay chưa làm' một dòng, không tràn ngang", kq.dong === 1 && kq.ngang <= 0, JSON.stringify(kq));
+      await ctx.close(); }
+    // 3) Chọn dạng bài @360: mô tả dòng gọn không bị nhãn "không giới hạn lượt" cắt cụt
+    { const { ctx, p } = await mo(360, 740, true);
+      const kq = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<div class="mode-ds"><button class="mode-dong"><span class="m-ico">✎</span><span class="m-name">Gõ từ theo nghĩa</span>
+          <span class="m-desc">Nhìn nghĩa tiếng Việt, em tự viết ra từ</span><span class="m-status"><span class="badge green">không giới hạn lượt</span></span></button></div>`;
+        document.querySelector(".container").appendChild(d);
+        const m = d.querySelector(".m-desc");
+        return { cat: m.scrollWidth > m.clientWidth + 1, rong: Math.round(m.clientWidth) };
+      });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: chọn dạng bài @360px — mô tả dạng hiện đủ, không '…'", !kq.cat, JSON.stringify(kq));
+      await ctx.close(); }
+    // 4) Bàn phím: Tab tới ô "?" ở Tiến độ phải thấy viền focus (trước outline: none)
+    { const { ctx, p } = await mo(1366, 860, false);
+      const kq = await p.evaluate(() => {
+        const d = document.createElement("div");
+        d.innerHTML = `<button id="u1-truoc">a</button><div class="kpi"><div class="k-lab">Đạt chuỗi <span class="k-hoi" tabindex="0" role="note" data-tip="Lời giải">?</span></div></div>`;
+        document.querySelector(".container").appendChild(d);
+        document.getElementById("u1-truoc").focus();
+      });
+      await p.keyboard.press("Tab");
+      const vien = await p.evaluate(() => { const a = document.activeElement, cs = getComputedStyle(a);
+        return { la: a.className, vien: cs.outlineStyle + " " + cs.outlineWidth }; });
+      ghi("RÀ SOÁT 20/12 ui-phia-em: Tab tới ô '?' (Tiến độ) có viền focus thấy được", vien.la === "k-hoi" && !/^none/.test(vien.vien), JSON.stringify(vien));
+      await ctx.close(); }
+  }
+
   await browser.close();
   server.close();
 
-  const pad = (s, n) => String(s) + " ".repeat(Math.max(0, n - String(s).length));
+  const pad =(s, n) => String(s) + " ".repeat(Math.max(0, n - String(s).length));
   console.log("\n" + "=".repeat(86));
   ketQua.forEach(r => console.log(` ${r.ok ? "✓" : "✗"} ${pad(r.ten, 62)} ${r.ok ? "OK" : "LỖI  → " + r.chiTiet}`));
   console.log("-".repeat(86));

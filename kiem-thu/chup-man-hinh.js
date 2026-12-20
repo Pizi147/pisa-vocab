@@ -97,8 +97,9 @@ const MAN = [
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
-const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["n844", 844, 390, true], ["d1366", 1366, 860, false]]
-  .filter(([m]) => !process.env.MAY || process.env.MAY.split(",").includes(m));   // MAY=m360,m390: bỏ máy tính cho nhanh
+// t768 (máy tính bảng dọc, rà soát 20/12) chỉ chụp khi gọi tên: MAY=t768
+const MAY = [["m360", 360, 780, true], ["m390", 390, 844, true], ["t768", 768, 1024, true], ["n844", 844, 390, true], ["d1366", 1366, 860, false]]
+  .filter(([m]) => process.env.MAY ? process.env.MAY.split(",").includes(m) : m !== "t768");   // MAY=m360,m390: bỏ máy tính cho nhanh
 // m360 chỉ cho các màn quản trị (Phase 6); học sinh đã có m390.
 const CO_M360 = ten => ten.startsWith("quan-tri") || process.env.M360 === "1";   // M360=1: chụp cả màn học sinh ở 360px (đợt 2)
 const CHE_DO = [["sang", "light"], ["toi", "dark"]];
