@@ -10,8 +10,10 @@
 - CSS (.trang-hs / #review-list-body / .mode-dong): vùng chạm 44px ở máy tính bảng cảm ứng ≥768px; "hôm nay chưa làm" 1 dòng; mô tả dạng bài chạy dưới nhãn lượt; viền focus ô "?".
 - Phép thử: 5 jsdom + 4 mobile, đều đỏ trước / xanh sau.
 
+- Báo cáo + ảnh trước/sau: xong (10 đề xuất: 0 Nặng · 2 Vừa · 8 Nhẹ).
+
 ## Còn lại
-- soi ảnh, sửa, báo cáo
+- `npm test` đủ 4 bộ lần cuối, báo điều phối.
 
 ## Lệnh kiểm
 - Chụp: `CHROME_PATH=/opt/pw-browsers/chromium DO=1 M360=1 MAY=m360,m390,t768,d1366 CHI=trang-chu,... node kiem-thu/chup-man-hinh.js <thư mục>`
