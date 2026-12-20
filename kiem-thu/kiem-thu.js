@@ -21373,6 +21373,56 @@ HARD.unref && HARD.unref();
     } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
   });
 
+  // ============================================================
+  // RÀ SOÁT 20/12 du-lieu-do-ben (R3) — ghi lượt khi mạng chập chờn
+  // ============================================================
+  // Lượt ĐÃ vào kho nhưng câu trả lời về bị mất → web gửi lại cùng biên nhận → kho báo 23505
+  // (uq_attempt_idem / uq_attempt_o_cau). Đó là "đã ghi rồi", không phải lỗi.
+  const R3_TRUNG_IDEM = (idemRot) => `(async function(){
+    const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
+    const cotCu = _coCotMaLuot; _coCotMaLuot = null;
+    const goc = sb.from.bind(sb);
+    let lanGui = 0, rot = ${idemRot};
+    sb.from = (t) => {
+      const q = goc(t);
+      if (t === "question_attempts") {
+        const insGoc = q.insert.bind(q);
+        q.insert = (v) => {
+          lanGui++;
+          const r = Array.isArray(v) ? v[0] : v;
+          if (r.idem_key && DB_TRUNG(r)) return Promise.resolve({ data: null,
+            error: { code: "23505", message: "duplicate key value violates unique constraint uq_attempt_idem" } });
+          if (rot-- > 0) return Promise.resolve(insGoc(v)).then(() => { throw new TypeError("Failed to fetch"); });
+          return insGoc(v);
+        };
+      }
+      return q;
+    };
+    const loi = [];
+    for (let lan = 0; lan < 2; lan++) {      // lần 2 = em bấm "Thử lại"
+      try {
+        await recordAttempt("sR3", "sessR3", "wR3", null, "meaning_mc", "skipped",
+                            null, maLuot("sessR3", 0, "wR3"), 0, null);
+        loi.push(null);
+      } catch (e) { loi.push(e.message || String(e)); }
+    }
+    sb.from = goc; _choGuiLai = chos; _coCotMaLuot = cotCu;
+    return JSON.stringify({ loi, lanGui });
+  })()`;
+  await check("RÀ SOÁT 20/12 R3: Bỏ qua từ chưa học, lượt đã vào kho mà mất phản hồi → gửi lại KHÔNG báo lỗi, KHÔNG kẹt câu", async () => {
+    const truocA = DB.question_attempts.length;
+    const cu = RPC_BAT, cuVer = RPC_VER; RPC_BAT = true; RPC_VER = 26;    // kho thật đang ở V26
+    S.win.DB_TRUNG = (r) => DB.question_attempts.some(a => a.idem_key === r.idem_key && String(a.student_id) === String(r.student_id));
+    try {
+      const o = JSON.parse(await S.win.eval(R3_TRUNG_IDEM(1)));
+      const ghi = DB.question_attempts.filter(a => String(a.student_id) === "sR3");
+      if (ghi.length !== 1) return `kho có ${ghi.length} dòng, phải đúng 1`;
+      if (o.loi[0]) return "lần đầu báo lỗi đỏ dù lượt đã vào kho: " + o.loi[0];
+      if (o.loi[1]) return "bấm Thử lại vẫn lỗi (em kẹt mãi ở câu này): " + o.loi[1];
+      return true;
+    } finally { RPC_BAT = cu; RPC_VER = cuVer; DB.question_attempts.length = truocA; delete S.win.DB_TRUNG; }
+  });
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 

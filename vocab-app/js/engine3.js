@@ -2314,6 +2314,12 @@ async function chenLuotTraLoi(row, idem) {
   return error;
 }
 
+// 23505 khi có biên nhận: is_first_of_day=false nên chỉ có thể là uq_attempt_idem / uq_attempt_o_cau
+// = câu này đã có dòng trong kho. Gửi lại mãi cũng 23505 → em kẹt ở câu đó (rà soát 20/12 R3).
+function daGhiTheoBienNhan(e, idem) {
+  return !!(e && idem && (e.code === "23505" || /duplicate key/i.test(e.message || "")));
+}
+
 async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem, oCau, senseId) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
@@ -2359,7 +2365,8 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   if (result === "skipped" && !boQuaTinhLaSai(stCu)) {
     const eBq = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
     // Vẫn NÉM LỖI nếu ghi hụt: dòng này là thứ tính "từ nào còn phải làm lại".
-    if (eBq) throw new Error("Không lưu được câu trả lời: " + eBq.message);
+    // Trùng biên nhận = lượt này ĐÃ vào kho (lần gửi trước mất phản hồi, hoặc tab kia) — không phải lỗi.
+    if (eBq && !daGhiTheoBienNhan(eBq, idem)) throw new Error("Không lưu được câu trả lời: " + eBq.message);
     return { tuMoi: false, daGhiChac: true, phienDaTien: false };
   }
   // ============================================================
@@ -2419,7 +2426,8 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
     // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
     if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
       isFirst = false;
-      const e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
+      let e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
+      if (daGhiTheoBienNhan(e2, idem)) e2 = null;
       // ⚠️ NÉM LỖI, không chỉ cảnh báo. Ghi hụt câu trả lời lượt 2-3 mà vẫn cho em
       // sang câu tiếp là mất luôn câu đó: "từ nào còn sai" và độ chính xác buổi ôn
       // đều tính theo nó.
