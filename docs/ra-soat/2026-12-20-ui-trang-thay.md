@@ -4,14 +4,14 @@ Lời PG: "rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ
 
 Cách rà: chụp 34 màn (trang thầy, đăng nhập/đăng ký, Đoán từ, game nháp, bản in) ở điện thoại 390px, máy tính
 bảng 768px và máy tính 1366px, nền sáng + tối; lớp 40 em tên dài; máy dò tự động vùng chạm < 44px, chữ bị cắt,
-tương phản < 4.5:1 (`DO=1 DO_QT=1 node kiem-thu/chup-man-hinh.js`). Ảnh trước/sau: `docs/ra-soat/anh-2012-u2/`.
+tương phản < 4.5:1 (`DO=1 DO_QT=1 node kiem-thu/chup-man-hinh.js`). Ảnh trước/sau: `docs/ra-soat/anh-2012-u2/` (tên `<#>-...-truoc.png` / `-sau.png`; ảnh đề xuất `de-xuat-<#>-...png`).
 Không đổi luật học, cách tính số, SQL hay số lượt mạng.
 
 ## Đã sửa (mỗi việc có phép thử, khối "RÀ SOÁT 20/12 U2")
 
 | # | Màn | Thầy/em thấy trước | Sau khi sửa |
 |---|-----|--------------------|-------------|
-| 1 | Trang thầy trên điện thoại | Tab cao 30px, ô tìm + chuông 26px, nút 36–41px, nút ✕ trong chuông 28px — hay bấm trượt | Mọi tab, nút, ô chọn, chip ≥ 44px (chuẩn ngón tay) |
+| 1 | Trang thầy trên điện thoại + máy tính bảng | Tab cao 30px, ô tìm + chuông 26px, nút 36–41px (••• rộng 40), ô nhập 42px, ✕ trong chuông 28px, tiêu đề thẻ gập ("Cài đặt bộ"…) 25px, "✕ bỏ gán" 20px — hay bấm trượt | Mọi tab, nút, ô chọn, ô nhập, chip, tiêu đề thẻ gập ≥ 44px (chuẩn ngón tay); máy tính có chuột giữ nguyên |
 | 2 | Lớp & HS, Bộ từ trên điện thoại/máy tính bảng | Tay cầm ⠿ "kéo để sắp xếp" hiện nhưng ngón tay kéo không được | Ẩn ⠿ trên máy cảm ứng; máy tính có chuột vẫn kéo-thả như cũ |
 | 3 | Ô tìm Ctrl K trên điện thoại | Chữ "Ctrl K", "↑ ↓ chọn · Enter mở · Esc đóng" — điện thoại không có phím | Ẩn trên máy cảm ứng; thêm nút "Đóng" |
 | 4 | Biểu đồ trang một em (điện thoại) | Ô "?" cạnh "Đạt chuỗi", "Ngày học" chạm vào không ra gì | Chạm là hiện lời giải (giống trang em) |

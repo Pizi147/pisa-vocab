@@ -3146,8 +3146,12 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await p.close(); await ctx.close();
     }
     {
-      // 768px: thẻ lớp Tổng quan — ba số cùng MỘT hàng
+      // 768px máy tính bảng cảm ứng: vùng chạm ≥ 44px, không chữ "Ctrl K"; thẻ lớp Tổng quan — ba số cùng MỘT hàng
       const { p, ctx } = await mo(768, 1024, true);
+      const thap = await p.evaluate(`(${DO_THAP})()`);
+      const ck = await p.evaluate(() => document.querySelector(".o-mo-banglenh .phim-tat")?.getBoundingClientRect().width ?? -1);
+      ghi("rà soát 20/12 U2: @768 cảm ứng — mọi tab/nút ≥ 44px, ẩn «Ctrl K»", !thap.length && ck === 0,
+          [...new Set(thap)].slice(0, 5).join(", ") + (ck !== 0 ? ` · Ctrl K rộng ${ck}px` : ""));
       await p.evaluate(() => { document.body.insertAdjacentHTML("beforeend", '<div style="width:290px"><div class="ov-the-so" id="u2-so"><span><b>0/2</b>đã học hôm nay</span><span><b>75%</b>đúng tuần này</span><span><b>0</b>từ quá hạn</span></div></div>'); });
       const top = await p.evaluate(() => [...document.querySelectorAll("#u2-so > span")].map(e => Math.round(e.getBoundingClientRect().top)));
       ghi("rà soát 20/12 U2: thẻ lớp Tổng quan — 3 số một hàng (thẻ hẹp 290px, như ở 768px)", new Set(top).size === 1, "đỉnh các số: " + top.join(", "));

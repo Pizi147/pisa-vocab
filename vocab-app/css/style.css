@@ -4119,8 +4119,8 @@ body.dt-dang-choi { overflow: hidden; }
 /* Bảng lệnh: máy có chuột đóng bằng Esc / bấm ra ngoài; máy cảm ứng có nút "Đóng" */
 .bl-dong { display: none; margin: 0 0 0 auto; }
 @media (hover: none) and (pointer: coarse) { .trang-thay .bl-dong { display: inline-flex; } }
-/* Vùng chạm ≥ 44px trên điện thoại (trước: tab 30, ô tìm + chuông 26, nút 36–41, ✕ chuông 28) */
-@media (max-width: 767px) {
+/* Vùng chạm ≥ 44px trên điện thoại + máy tính bảng cảm ứng (trước: tab 30, ô tìm + chuông 26, nút 36–41, ✕ chuông 28) */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
   .trang-thay .topbar nav a { padding-top: 13px; padding-bottom: 13px; }
   body.trang-thay .o-mo-banglenh, body.trang-thay .bell-btn { min-height: 44px; min-width: 44px; justify-content: center; }
   body.trang-thay .tai-khoan > summary { width: 44px; height: 44px; }
