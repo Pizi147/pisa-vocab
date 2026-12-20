@@ -955,7 +955,7 @@ function dumpAndExit(code, note) {
 // 26/08/2026: mốc cũ là 30 giây, bộ phép thử chạy hết 30,6 giây, nên cứ vài lần lại
 // mất mấy chục mục mà không có mục nào đỏ.
 // Nếu bộ phép thử dài thêm và chạm mốc này, hãy NÂNG MỐC — đừng bỏ bớt phép thử.
-const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 120000);
+const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 180000);
 HARD.unref && HARD.unref();
 
 (async () => {
@@ -15629,7 +15629,8 @@ HARD.unref && HARD.unref();
   check("M4/M5 — chỉ số lớp là TRUNG BÌNH mỗi em, không phải tổng", () => {
     const src = A.src;
     if (!/trung bình mỗi em/.test(src)) return "ô chỉ số chưa đổi sang trung bình";
-    if (!/trung bình \$\{tb\(mastered\)\}\/\$\{tb\(learned\)\}/.test(src))
+    // rà soát 20/12: thuocHT(...) bọc ngoài để chưa tính xong thì hiện "…" chứ không NaN
+    if (!/trung bình \$\{(thuocHT\()?tb\(mastered\)\)?\}\/\$\{tb\(learned\)\}/.test(src))
       return "dòng lớp vẫn hiện tổng lượt từ đã thuộc";
     return /câu\/em/.test(src) ? true : "badge số câu vẫn là tổng";
   });
@@ -21426,6 +21427,362 @@ HARD.unref && HARD.unref();
       if (!o || ![...o.options].every(x => /in/i.test(x.textContent))) loi.push(`#${id}: lựa chọn không nói là của bản in`); }
     return loi.length ? loi.join(" · ") : true;
   });
+
+  // RÀ SOÁT 20/12 logic-thay — số trang thầy một nghĩa ở mọi màn (docs/ra-soat/2026-12-20-logic-thay.md)
+  // ============================================================
+  await check("RÀ SOÁT 20/12 logic-thay #1: bấm ô 'Em đã học hôm nay' → danh sách ghi 'im ắng' TRỪ ngày rảnh", async () => {
+    // làm bài 8 ngày trước, 6 ngày rảnh sau đó → im ắng 2 ngày (không phải 8)
+    const W = FA.win, d = W.document;
+    const don = dungEmE1("sR2a", "cR2a", 8, i => i >= 1 && i <= 6 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
+    try {
+      W.eval("pgStat = {}");
+      await W.eval("moDsHocSinh('chua-hoc-hom-nay')");
+      const dong = [...d.querySelectorAll("#panel-than .rowlink")].find(b => /sR2a/.test(b.getAttribute("onclick")));
+      const t = chuE1(dong);
+      if (!dong) return "em không có trong danh sách";
+      if (/im ắng 8 ngày/.test(t)) return `còn đếm thô 8 ngày: "${t}"`;
+      return /im ắng 2 ngày/.test(t) ? true : `thiếu 'im ắng 2 ngày': "${t}"`;
+    } finally { W.eval("dongPanel()"); don(); }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #2: chuông 'từ 5 ngày chưa vào học' TRỪ ngày rảnh như Em cần chú ý", async () => {
+    // làm bài 7 ngày trước, 5 ngày rảnh sau đó → im ắng 2 ngày: chuông không được gọi tên em
+    const W = FA.win, id = "sR2b";
+    const don = dungEmE1(id, "cR2b", 7, i => i >= 1 && i <= 5 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
+    try {
+      W.eval("bustQueryCache()"); await W.eval("loadNotifications()");
+      const n = W.eval(`JSON.stringify(_notisAll.find(n => n.key === "quiet5") || null)`);
+      return /Em sR2b/.test(n) ? `chuông vẫn gọi em im ắng 7 ngày thô: ${n.slice(0, 200)}` : true;
+    } finally { don(); }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #3: em ĐÃ KHOÁ không lọt vào số của lớp (Tiến độ dòng lớp · trang lớp · Lớp & HS), như Tổng quan", async () => {
+    // lớp 2 em: em đang học 0 từ quá hạn, em đã khoá 10 từ bỏ quên + im ắng → lớp: 0 quá hạn, 0 im ắng
+    const W = FA.win, d = W.document, loi = [];
+    const don = dungEmE1("sR2c", "cR2c", 0, null, [{ next_review_date: dsRV(5) }]);
+    const nS = DB.students.length, nR = DB.srs_states.length;
+    DB.students.push({ id: "sR2k", display_name: "Em khoá", username: "sR2k", class_id: "cR2c", is_active: false });
+    for (let i = 0; i < 10; i++) DB.srs_states.push({ id: "sR2kr" + i, student_id: "sR2k", word_id: "sR2kw" + i, stage: 3,
+      correct_days: 3, lapses: 0, is_retired: false, self_retired: false, next_review_date: dsRV(-9), last_result_date: dsRV(-12) });
+    W.eval("bustQueryCache()");
+    try {
+      await W.eval("_loadOverviewThat()");
+      const tq = W.eval(`JSON.stringify(ovCache.lop.find(c => c.id === "cR2c"))`);
+      if (!/"od":0/.test(tq)) loi.push(`dựng sai cảnh: Tổng quan lớp ${tq}`);
+      await W.eval("loadProgressData()");
+      const dong = chuE1([...d.querySelectorAll("#pg-class-list .rowlink")].find(b => /cR2c/.test(b.getAttribute("onclick"))));
+      if (/NaN/.test(dong)) loi.push(`Tiến độ › dòng lớp hiện NaN lúc chưa tính xong số đã thuộc: "${dong.slice(0, 120)}"`);
+      if (/quá hạn\/em|im ắng/.test(dong)) loi.push(`Tiến độ › dòng lớp: "${dong.slice(0, 160)}"`);
+      await W.eval("openClassProgress('cR2c')");
+      const oTre = JSON.parse(W.eval(`JSON.stringify({ ids: _actState["pgc-chart"].ids, o: _actState["pgc-chart"].opts.oThem.map(o => o.val) })`));
+      if (oTre.ids.includes("sR2k") || oTre.o.some(v => v)) loi.push(`Tiến độ › trang lớp, biểu đồ: ${JSON.stringify(oTre)}`);
+      const hs = chuE1(d.querySelector("#pgc-tiles .tile .t-val"));
+      if (hs !== "1") loi.push(`ô Học sinh: "${hs}" (phải 1 em đang học)`);
+      await W.eval("loadClasses()");
+      const dau = chuE1(d.querySelector(`#cls-cards [data-class-wrap="cR2c"] .lop-dau`));
+      if (/quá hạn\/em|im ắng/.test(dau)) loi.push(`Lớp & HS, đầu lớp: "${dau.slice(0, 160)}"`);
+      return loi.length ? loi.join(" · ") : true;
+    } finally { DB.students.length = nS; DB.srs_states.length = nR; don(); }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #4: Tiến độ theo bộ — từ máy tự đẩy (em chưa trả lời) KHÔNG tính 'đã có người học'", async () => {
+    const W = FA.win, id = "sR2d";
+    const don = dungEmE1(id, "cR2d", 0, null, [
+      { stage: 1, correct_days: 0, next_review_date: dsRV(-3), auto_qua_han: true },
+      { stage: 1, correct_days: 0, next_review_date: dsRV(-3), auto_qua_han: true },
+      { next_review_date: dsRV(4) }]);
+    try {
+      await W.eval("loadProgressData()");
+      await W.eval("_loadSetProgressThat('cR2d')");
+      const r = JSON.parse(W.eval(`JSON.stringify(psData.perSet.filter(x => x.set.id === "set${id}").map(x => ({ t: x.touched, l: x.learners })))`));
+      if (!r.length) return "dựng sai cảnh: không thấy bộ";
+      return r[0].t === 1 && r[0].l === 1 ? true : `bộ ghi ${r[0].t} từ đã có người học · ${r[0].l} lượt học (phải 1 · 1)`;
+    } finally { don(); }
+  });
+
+  check("RÀ SOÁT 20/12 logic-thay #5: báo cáo tuần giải thích 'có học' đúng luật ba đường, không chỉ '10 câu'", () => {
+    const m = A.src.match(/Số em có học:[^\n]*\n[^\n]*/);
+    if (!m) return "không thấy dòng 'Số em có học'";
+    return /làm đủ \$\{MOC_CAU_CO_HOC\} câu\)/.test(m[0]) ? `chữ cũ: ${m[0].trim()}` : true;
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #6: giao bộ / dời hạn sang ngày ĐÃ QUA bị chặn (bộ sẽ quá hạn ngay, từ em bị ép nợ)", async () => {
+    const W = FA.win, d = W.document, loi = [], nA = DB.vocab_set_assignments.length;
+    const asgCu = JSON.stringify(DB.vocab_set_assignments.find(a => a.id === "a2"));
+    try {
+      await W.eval("openSetDetail('set1')");
+      await new Promise(r => setTimeout(r, 50));
+      d.getElementById("sd-asg-student").value = "";
+      d.getElementById("sd-asg-class").value = "c1";
+      d.getElementById("sd-asg-deadline").value = dsRV(-2);
+      await W.eval("addAssignment()");
+      if (DB.vocab_set_assignments.length !== nA) loi.push("giao bộ với hạn 2 ngày trước vẫn ghi xuống kho");
+      const p = W.eval("acExtend('a2')");
+      await new Promise(r => setTimeout(r, 20));
+      const o = d.getElementById("dlg-input");
+      if (!o) loi.push("không mở hộp dời hạn");
+      else {
+        if (o.getAttribute("min") !== W.eval("todayStr()")) loi.push("ô ngày không chặn ngày đã qua (min)");
+        o.value = dsRV(-1);
+        o.closest(".modal-back, div").parentElement.querySelector("button[data-yes]")?.click() || d.querySelector("button[data-yes]")?.click();
+      }
+      await p;
+      if (DB.vocab_set_assignments.find(a => a.id === "a2").deadline !== JSON.parse(asgCu).deadline) loi.push("dời hạn sang hôm qua vẫn ghi xuống kho");
+      if (!d.querySelector("#sd-asg-list a[onclick*='acExtend']")) loi.push("dòng giao bộ chưa có nút đổi hạn");
+      return loi.length ? loi.join(" · ") : true;
+    } finally {
+      DB.vocab_set_assignments.length = nA;
+      Object.assign(DB.vocab_set_assignments.find(a => a.id === "a2"), JSON.parse(asgCu));
+      W.eval("bustQueryCache()");
+    }
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #7: hộp xoá lớp nói trước bộ giao cho lớp bị bỏ gán (kho xoá theo lớp)", async () => {
+    const W = FA.win, d = W.document;
+    const p = W.eval("delClass('c1')");
+    await new Promise(r => setTimeout(r, 20));
+    const t = chuE1(d.querySelector("button[data-yes]")?.closest(".modal-back") || d.body);
+    d.querySelector(".modal-back [data-no]")?.click();
+    await p;
+    if (!DB.classes.some(c => c.id === "c1")) return "dựng sai cảnh: lớp bị xoá thật";
+    return /bỏ gán/.test(t) ? true : `hộp xoá lớp chưa nói bộ đã giao bị bỏ gán: "${t.slice(0, 200)}"`;
+  });
+
+  await check("RÀ SOÁT 20/12 logic-thay #8: tick 'đã xong' ở Chi tiết bộ cũng ÉP BẬC 1 từ em chưa học (như nút ở Việc cần làm)", async () => {
+    const W = FA.win, d = W.document, nR = DB.srs_states.length;
+    const a1 = DB.vocab_set_assignments.find(a => a.id === "a1"), cu = JSON.stringify(a1);
+    try {
+      const el = d.createElement("input"); el.type = "checkbox"; el.checked = true;
+      await W.eval("danhDauXongHan")("a1", el);
+      const moi = DB.srs_states.slice(nR).filter(r => r.student_id === "s2");
+      if (!a1.deadline_done) return "dựng sai cảnh: không đánh dấu xong";
+      return moi.length ? true : "đánh dấu xong mà từ s2 chưa học không được đưa vào lịch ôn — rơi khỏi bài";
+    } finally { DB.srs_states.length = nR; Object.assign(a1, JSON.parse(cu)); W.eval("bustQueryCache()"); }
+  });
+
+
+
+
+
+
+  // ============================================================
+  // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
+  // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
+  // ============================================================
+  await Promise.all(pending);
+  {
+    // RÀ SOÁT 20/12 logic-em — em riêng (sR1) trên trang riêng, luồng thật, cắt kho giả về độ dài cũ.
+    const khoR1 = async (tu, fn, them = null) => {
+      const moc = Object.fromEntries(Object.keys(DB).filter(k => Array.isArray(DB[k])).map(k => [k, DB[k].length]));
+      const cu = { RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT };
+      RPC_BAT = true; RPC_VER = 23; V21_BAT = V22_BAT = V23_BAT = true;
+      let P = null;
+      try {
+        DB.classes.push({ id: "cR1", name: "Lớp R1", sort_order: 98, level: "5.5" });
+        DB.students.push({ id: "sR1", display_name: "Em R1", username: "sR1", class_id: "cR1", is_active: true, sort_order: 98 });
+        DB.vocab_sets.push({ id: "setR1", title: "Bộ R1", group_id: "g1", is_published: false, sort_order: 98, description: "" });
+        DB.vocab_set_assignments.push({ id: "asgR1", set_id: "setR1", class_id: "cR1", student_id: null, deadline: null, deadline_done: false });
+        tu.forEach(([id, bac, hen = 0]) => {
+          DB.vocab_words.push({ id, term: "r" + id + "x", phonetic: null, set_id: "setR1", created_at: iso(-60) });
+          DB.word_senses.push({ id: "d" + id, word_id: id, part_of_speech: "noun", definition: "nghĩa " + id, example_sentence: "", sort_order: 0 });
+          DB.word_synonyms.push({ id: "y" + id, sense_id: "d" + id, synonym_text: "dn" + id, sort_order: 0 });
+          if (bac) DB.srs_states.push({ id: "r" + id, student_id: "sR1", word_id: id, stage: bac, correct_days: bac,
+            lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false, recover_stage: null,
+            next_review_date: ds(hen), last_result_date: ds(-3) });
+        });
+        if (them) them();
+        P = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+        await wait(400);
+        return await fn(P);
+      } finally {
+        if (P) P.win.close();
+        Object.entries(moc).forEach(([k, n]) => { DB[k].length = n; });
+        ({ RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT } = cu);
+      }
+    };
+    const TU_R1 = n => Array.from({ length: n }, (_, i) => ["r1w" + i, 2, 0]);
+    // Làm hết lượt đang mở của mục k, sai đúng `soSai` từ đầu tiên.
+    const LAM_LUOT_R1 = `async function lamLuot(k, soSai) {
+      curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+      const x = await startReviewBucket(student, k, bk, true); const ss = x.session; const sai = new Set();
+      while (ss.status !== "completed" && ss.current_index < ss.question_order.length) {
+        const it = ss.question_order[ss.current_index];
+        if (!sai.has(it.word_id) && sai.size < soSai) sai.add(it.word_id);
+        await submitAnswer(student.id, ss, it, sai.has(it.word_id) ? "wrong" : "correct");
+      }
+      danhDauBucketsCu(); bustQueryCache(); return ss;
+    }`;
+    const VE_TRANG_CHU_R1 = `async function veTrangChu() {
+      curBuckets = null; bustQueryCache(); _homeAct = { todayWordIds: null }; await _showHomeThat();
+      const t = id => document.getElementById(id).textContent.replace(/\\s+/g, " ").trim();
+      return { cta: t("cta-main"), goal: t("goal-card") };
+    }`;
+
+    await check("RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai → khối Hôm nay KHÔNG chúc 'xong', cùng số 5 với nút chính", () => khoR1(TU_R1(20), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1}; ${VE_TRANG_CHU_R1};
+        await lamLuot("today", 5); return JSON.stringify(await veTrangChu()); })()`));
+      const loi = [];
+      if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
+      if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
+      if (!/Còn 5 từ/.test(r.goal)) loi.push("khối Hôm nay không nói còn 5 từ: " + r.goal);
+      return loi.length ? loi.join(" · ") : true;
+    }));
+    await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
+      khoR1([...TU_R1(20), ...Array.from({ length: 10 }, (_, i) => ["r1o" + i, 2, -1])], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1}; ${VE_TRANG_CHU_R1};
+        await lamLuot("od1", 3); const v = await veTrangChu();
+        await _showMyProgressThat(); v.tile = document.getElementById("pg-tiles").textContent.replace(/\\s+/g, " ");
+        curBuckets = null; await _showReviewHubThat(); v.hub = document.getElementById("rh-tong").textContent.replace(/\\s+/g, " ");
+        return JSON.stringify(v); })()`));
+      const loi = [];
+      if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
+      if (!/Còn 20 từ trong 1 mục/.test(r.goal)) loi.push("khối Hôm nay: " + r.goal);
+      if (!/Ôn xong 20 từ này/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
+      if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
+      return loi.length ? loi.join(" · ") : true;
+    }));
+    // Làm hết buổi đang mở bằng GIAO DIỆN thật (answer / answerTyped / câu hỏng tự bỏ qua).
+    const LAM_UI_R1 = `async function lamUI(ss, sai = () => false) {
+      curSession = ss; switchView("session"); renderQuestion();
+      for (let k = 0; k < 200 && curView === "session" && curSession && curSession.current_index < curSession.question_order.length; k++) {
+        const it = curSession.question_order[curSession.current_index], i0 = curSession.current_index;
+        const s = sai(it);
+        if (document.getElementById("btn-luu-lai")) return "kẹt: " + document.getElementById("session-area").textContent.replace(/\\s+/g, " ").slice(0, 160);
+        if (it.options && boPhuongAnHopLe(it.options, it.correct)) await answer(it, s ? (it.correct + 1) % it.options.length : it.correct);
+        else if (!it.options && !it.group) await answerTyped(it, s ? "zzz" : (it.answer || it.term));
+        else if (it.group) return "nhóm nối từ";
+        for (let t = 0; t < 40 && curSession && curSession.current_index === i0 && !document.getElementById("btn-luu-lai"); t++) await new Promise(r => setTimeout(r, 25));
+        if (window._reviewProceed) window._reviewProceed();
+        await new Promise(r => setTimeout(r, 30));
+      }
+      return "ok";
+    }`;
+    // Kho thật có khoá ngoại question_attempts → vocab_words / questions / word_senses; kho giả thì không.
+    // Bọc sb.rpc của trang: ghi lượt cho từ / câu / nghĩa KHÔNG còn trong kho → lỗi 23503 như kho thật.
+    const khoaNgoaiR1 = P => {
+      const sb = P.win.eval("sb"), goc = sb.rpc;
+      sb.rpc = async (ten, a) => {
+        if (/^ghi_luot_tra_loi/.test(ten) && a && (!DB.vocab_words.some(w => w.id === a.p_word)
+            || (a.p_question && !DB.questions.some(q => q.id === a.p_question))
+            || (a.p_sense_id && !DB.word_senses.some(d => d.id === a.p_sense_id))))
+          return { data: null, error: { code: "23503", message: 'insert or update on table "question_attempts" violates foreign key constraint' } };
+        return goc(ten, a);
+      };
+    };
+    await check("RÀ SOÁT 20/12 R1#2: câu hỏng bị bỏ qua giữa buổi (kho V16) — buổi vẫn ĐÓNG được, không kẹt 'còn 0 câu'", () => khoR1(TU_R1(12), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+        const i = ss.question_order.findIndex((it, k) => k > 1 && it.options);
+        ss.question_order[i] = { ...ss.question_order[i], options: ["a", "a", "a", "a"] };
+        const kq = await lamUI(ss); await new Promise(r => setTimeout(r, 600));
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ kq, dangDo: !!st.inProg.today, xong: st.done.today || 0 }); })()`));
+      if (r.kq !== "ok") return r.kq;
+      return !r.dangDo && r.xong === 1 ? true : "buổi vẫn 'đang làm' sau câu cuối: " + JSON.stringify(r);
+    }));
+    await check("RÀ SOÁT 20/12 R1#2: thầy/cô XOÁ một từ khi em đang làm dở buổi ôn — em được bỏ qua câu đó, buổi đóng, không kẹt 'Thử lại'", () => khoR1(TU_R1(12), async P => {
+      khoaNgoaiR1(P);
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+        window.__xoa = ss.question_order[3].word_id;
+        return JSON.stringify({ id: ss.id }); })()`));
+      const xoa = P.win.__xoa;
+      ["vocab_words", "word_senses", "srs_states", "questions"].forEach(b => {
+        for (let k = DB[b].length - 1; k >= 0; k--) if (DB[b][k].id === xoa || DB[b][k].word_id === xoa) DB[b].splice(k, 1); });
+      const r2 = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        const kq = await lamUI(curSession || (await reviewBucketStatus(student.id)).inProg.today); await new Promise(r => setTimeout(r, 600));
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ kq, dangDo: !!st.inProg.today, xong: st.done.today || 0 }); })()`));
+      if (r2.kq !== "ok") return r2.kq;
+      return !r2.dangDo && r2.xong === 1 ? true : "buổi chưa đóng: " + JSON.stringify(r2);
+    }));
+    await check("RÀ SOÁT 20/12 R1#2: thầy/cô xoá CÂU trong kho câu khi em đang làm — câu trả lời vẫn LƯU (không kèm mã câu), không kẹt", () => khoR1(TU_R1(6), async P => {
+      khoaNgoaiR1(P);
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+        ss.question_order[0] = { ...ss.question_order[0], question_id: "cauDaXoa" };   // câu kho, rồi thầy/cô xoá
+        const kq = await lamUI(ss); await new Promise(r => setTimeout(r, 600));
+        return JSON.stringify({ kq, w: ss.question_order[0].word_id, sid: ss.id }); })()`));
+      if (r.kq !== "ok") return r.kq;
+      const a = DB.question_attempts.find(x => x.session_id === r.sid && x.word_id === r.w && x.item_index === 0);
+      return a && a.question_id == null && a.result === "correct" ? true : "lượt của câu đã xoá: " + JSON.stringify(a);
+    }));
+    await check("RÀ SOÁT 20/12 R1#3: bộ 0 từ có hạn đã qua — thẻ bộ không ghi 'Trễ hạn' (không có việc thì không trễ)", () => {
+      const h = S.win.theBoHtml({ id: "x", title: "Bộ rỗng", _deadline: ds(-5), _via: "class" },
+        { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 }, ds(0));
+      const h2 = S.win.theBoHtml({ id: "y", title: "Bộ có từ", _deadline: ds(-5), _via: "class" },
+        { total: 4, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 4 }, ds(0));
+      if (/Trễ hạn/.test(h)) return "bộ rỗng vẫn ghi trễ hạn: " + h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      return /Trễ hạn/.test(h2) ? true : "bộ có từ chưa học mất nhãn trễ hạn";
+    });
+    await check("RÀ SOÁT 20/12 R1#4: em mới tinh (chưa trả lời câu nào) — nút chính không chúc 'Xong ôn tập', mời bắt đầu học", () =>
+      khoR1(Array.from({ length: 8 }, (_, i) => ["r1n" + i, 0]), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${VE_TRANG_CHU_R1}; return JSON.stringify(await veTrangChu()); })()`));
+      return /Xong ôn tập/.test(r.cta) || !/Bắt đầu học.*8 từ/.test(r.cta) ? "nút chính: " + r.cta : true;
+    }));
+    // Đồng hồ giả (chép voiDongHo của khối ĐỀ XUẤT C để khối này tự chạy được).
+    async function voiDongHoR1(fn) {
+      const RD = Date; let lech = 0;
+      const lop = R => class extends R {
+        constructor(...a) { if (a.length) super(...a); else super(R.now() + lech); }
+        static now() { return R.now() + lech; } };
+      const datGio = (d, h, m) => { const [y, mo, dd] = d.split("-").map(Number); lech = RD.UTC(y, mo - 1, dd, h - 7, m) - RD.now(); };
+      globalThis.Date = lop(RD); globalThis.__DONG_HO_GIA = win => { win.Date = lop(win.Date); };
+      try { return await fn(datGio); }
+      finally { globalThis.Date = RD; globalThis.__DONG_HO_GIA = null; }
+    }
+    await check("RÀ SOÁT 20/12 R1#5: trang mở 23:58, sang 0:02 mới bấm Ôn tập — gói mục ôn nạp lại cho NGÀY MỚI, không dùng danh sách hôm qua", () => {
+      const D = ds(0), mai = ds(1);
+      return voiDongHoR1(datGio => { datGio(D, 23, 58);
+        return khoR1([...Array.from({ length: 6 }, (_, i) => ["r1h" + i, 2, 0]), ...Array.from({ length: 4 }, (_, i) => ["r1m" + i, 2, 1])], async P => {
+          const a = JSON.parse(await P.win.eval(`(async function(){ curBuckets = null; const b = await layBuckets();
+            return JSON.stringify({ today: b.today.length, od1: b.od1.length }); })()`));
+          if (a.today !== 6 || a.od1 !== 0) return "cảnh dựng sai lúc 23:58: " + JSON.stringify(a);
+          datGio(mai, 0, 2);
+          const b = JSON.parse(await P.win.eval(`(async function(){ const b = await layBuckets();
+            return JSON.stringify({ today: b.today.length, od1: b.od1.length }); })()`));
+          return b.today === 4 && b.od1 === 6 ? true : "0:02 vẫn dùng gói hôm qua: " + JSON.stringify(b) + " (đúng: today 4 · od1 6)";
+        });
+      });
+    });
+    await check("RÀ SOÁT 20/12 R1#6: '≈ N phút' của lượt làm lại tính 1 câu/từ (lượt 2-3 mỗi từ đúng 1 câu)", () => khoR1(TU_R1(20), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1};
+        await lamLuot("today", 5); curBuckets = null; await layBuckets(); curBuckets.giayMoiCau = 60;
+        const st = await reviewBucketStatus(student.id);
+        await _showReviewHubThat();
+        return JSON.stringify({ cau: demConLai("today", curBuckets, st).cau,
+          nut: document.getElementById("rh-khoi").textContent.replace(/\\s+/g, " ") }); })()`));
+      if (r.cau !== 5) return "demConLai lượt 2: " + r.cau + " câu cho 5 từ (đúng: 5)";
+      return /Làm lại 5 từ sai · ≈ 5 phút/.test(r.nut) ? true : "nút tab Ôn tập: " + r.nut;
+    }));
+    await check("RÀ SOÁT 20/12 R1#7: ⚡ ưu tiên một từ sau khi đã xong lượt 1 (đúng hết) — lượt bù báo 'làm nốt từ chưa ôn', không báo 'làm lại từ sai'", () =>
+      khoR1([...TU_R1(6), ["r1u0", 3, 6]], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1};
+        await lamLuot("today", 0);
+        const st = { stage: 3, next_review_date: "${ds(6)}", word_id: "r1u0" };
+        const kq = await uuTienOnTu(student.id, "r1u0", st);
+        if (!kq.ok) return JSON.stringify({ loi: kq.error });
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true);
+        return JSON.stringify({ chi: !!x.chiChuaHoi, tu: (x.session?.question_order || []).map(it => it.word_id) }); })()`));
+      if (r.loi) return r.loi;
+      return r.chi && r.tu.every(w => w === "r1u0") && r.tu.length ? true : "lượt bù: " + JSON.stringify(r);
+    }));
+    await check("RÀ SOÁT 20/12 R1#8: một từ CHƯA CÓ NỘI DUNG trong mục hôm nay — em làm hết phần làm được thì VẪN giữ chuỗi, mục chưa 'xong hẳn'", () => khoR1(TU_R1(8), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1}; ${VE_TRANG_CHU_R1};
+        await lamLuot("today", 0); curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ thieu: [...(bk.thieuNoiDung?.today?.keys?.() || [])], chuoi: xongFlowBatBuoc(bk, st), xong: xongBatBuoc("today", bk, st) }); })()`));
+      if (r.thieu.join() !== "r1w0") return "cảnh dựng sai: " + JSON.stringify(r);
+      if (r.xong) return "từ thiếu nội dung mà mục đã 'xong hẳn'";
+      return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn kịp nghĩa: " + JSON.stringify(r);
+    }, () => { const k = DB.word_senses.findIndex(d => d.word_id === "r1w0"); DB.word_senses.splice(k, 1); }));
+  }
+  // --- hết RÀ SOÁT 20/12 logic-em ---
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

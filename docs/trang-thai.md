@@ -3,7 +3,16 @@ Cập nhật: 20/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#114. Cache v191.
-- Session con đang mở: KHÔNG có (F đã archive 15/12).
+- Session con đang mở (giao 20/12 11:10 UTC, từ 0899ff4, đều Opus high):
+  R1 logic em · session_01QgWEDA5W5AYoQZBHx89mVM · claude/ra-soat-2012-r1-logic-em
+  R2 logic thầy · session_01QgWEDBzfRaSa9mFtNSELwC · claude/ra-soat-2012-r2-logic-thay
+  R3 dữ liệu/độ bền · session_01QgWEDE2oiAhXBkaV5qeoJr · claude/ra-soat-2012-r3-du-lieu
+  U1 UI em · session_01QgWEDDfFBRnrz5bjX4w1Db · claude/ra-soat-2012-u1-ui-em
+  U2 UI thầy · session_01QgWEDDm8t3wvhLND8MKgGS · claude/ra-soat-2012-u2-ui-thay
+  R2 XONG 11:40 (918447c, test 1073·173·271·8): 8 sửa (em khoá không vào số lớp, hạn ≥ hôm nay, im ắng trừ ngày rảnh ở 2 chỗ…), đề xuất V4·N3. ĐÃ GỘP vào nhánh điều phối.
+  20/12 11:50 R1, R3, U1, U2 hết hạn mức 5 giờ (mở 16:00). R1 bàn giao ghi xong (e1fed74, 8 sửa, đề xuất V4·N3). 16:05 đã nhắn cả 4 làm tiếp + merge nhánh điều phối.
+  R1 XONG 16:09 (c93de1b): 8 sửa. ĐÃ GỘP R1+R2 vào nhánh điều phối, npm test 1084·173·271·8, 0 lỗi.
+  Gộp R1→R2→R3→U1→U2 (U1/U2 sửa style.css → chạy tach-css-dang-nhap.js), CACHE v192, 1 PR; gộp 5 báo cáo thành bảng đề xuất cho PG.
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
 "rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn"

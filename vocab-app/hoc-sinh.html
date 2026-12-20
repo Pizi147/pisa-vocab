@@ -472,7 +472,8 @@
     // mà vẫn quát "Quá hạn 1 ngày" ngay cạnh "Đã học xong bộ" thì vừa mâu thuẫn vừa
     // làm em tưởng mình đang nợ bài.
     function nhanHanHtml(s, st, today) {
-      if (!s._deadline || (st.total > 0 && st.unfinished === 0)) return "";
+      // Bộ 0 từ: không có việc thì không có hạn để trễ (RÀ SOÁT 20/12 R1#3 — từng hiện "Trễ hạn N ngày" đỏ).
+      if (!s._deadline || !st.total || st.unfinished === 0) return "";
       const left = daysBetweenStr(today, s._deadline);
       // lịch = trễ HẠN NỘP (khác hẳn "ngủ" = bỏ quên ôn) — dùng đúng bộ biểu tượng
       // với trang quản trị, để thầy/cô và em nói cùng một thứ tiếng.
@@ -695,12 +696,18 @@
     // ⚠️ Đặt ở ĐÚNG MỘT CHỖ: ngay sau lượt ghi. Rải `curBuckets = null` khắp các màn
     // hình là sớm muộn quên một màn.
     function danhDauBucketsCu() { curBuckets = null; }
+    // ⚠️ GÓI CỦA NGÀY NÀO DÙNG CHO NGÀY ĐÓ (RÀ SOÁT 20/12 R1#5): trang mở 23:58, em bấm Ôn tập 0:02 mà
+    // chưa trả lời câu nào thì curBuckets vẫn là danh sách HÔM QUA — buổi của ngày mới dựng từ mục cũ, nút
+    // chính vẫn đếm số cũ. Gói mang ngày nạp (_ngay); sang ngày khác thì nạp lại.
     function layBuckets() {
-      if (curBuckets) return Promise.resolve(curBuckets);
-      if (!_bucketsDangTai)
+      if (curBuckets && curBuckets._ngay === todayStr()) return Promise.resolve(curBuckets);
+      if (curBuckets) curBuckets = null;
+      if (!_bucketsDangTai) {
+        const ngay = todayStr();
         _bucketsDangTai = loadDueBuckets(student)
-          .then(b => { curBuckets = b; nhacEpLich(); return b; })
+          .then(b => { b._ngay = ngay; curBuckets = b; nhacEpLich(); return b; })
           .finally(() => { _bucketsDangTai = null; });
+      }
       return _bucketsDangTai;
     }
     // Danh sách "từ cần học bù" của bộ quá hạn được GHI XUỐNG KHO mỗi lần mở bài
@@ -1175,7 +1182,8 @@
       // biến cho cả hai rồi còn nhân CAU_MOI_TU lên nó — phần đang làm dở bị nhân
       // hai lần, ước lượng vọt lên gấp mấy lần sự thật, em nhìn vào là nản.
       // Hỏi đúng hàm đếm chung trong engine, giống hệt nút lớn trang chủ.
-      const dem = demConLaiTong(bk, status);
+      // Còn việc bắt buộc → chỉ đếm phần bắt buộc, như nút lớn trang chủ (RÀ SOÁT 20/12 R1).
+      const dem = mucBatBuocTiepTheo(bk, status) ? demConLaiBatBuoc(bk, status) : demConLaiTong(bk, status);
       const tongConLai = dem.tu;
       const uocPhutTong = uocLuongPhut(dem.cau, bk.giayMoiCau);
       const tongTu = thuTu.reduce((n, k) => n + (bk[k] || []).length, 0);
@@ -1194,12 +1202,14 @@
       // trong khi mục quá hạn 1 ngày còn chưa đụng. Trang chủ lại chỉ đúng sang mục
       // quá hạn 1 ngày — hai màn hình bảo em làm hai việc khác nhau.
       const gapNhat = mucBatBuocTiepTheo(bk, status) || thuTu.find(k => conLaiCua(k) > 0);
+      // Bài đang dở: phút của PHẦN CÒN LẠI của bài đó — đúng số nút lớn trang chủ ghi (RÀ SOÁT 20/12 R1).
+      const uocNut = gapNhat && status.inProg[gapNhat] ? uocLuongPhut(conLaiCua(gapNhat), bk.giayMoiCau) : uocPhutTong;
       document.getElementById("rh-tong").innerHTML = gapNhat
         // Pop sticker 11/2026: nút đen to như khối vàng trang chủ (.btn-ink), biểu tượng SVG.
         ? `<button class="cta-main btn-ink ${BUCKET_META[gapNhat].cls}" onclick="moMucOn('${gapNhat}')">
              <span class="c-ico">${icon(status.inProg[gapNhat] ? "next" : "pencil")}</span>
              <span class="c-txt"><b>${status.inProg[gapNhat] ? "Làm tiếp bài đang dở" : `Ôn tất cả — ${tongConLai} từ`}${
-               uocPhutTong ? ` · ${uocPhutTong}` : ""}</b>
+               uocNut ? ` · ${uocNut}` : ""}</b>
                <span>Bắt đầu từ mục "${BUCKET_META[gapNhat].title}"</span></span>
              <span class="c-go">${icon("next")}</span></button>`
         // ⚠️ KHÔNG ghi cứng "Về trang chủ học từ mới ở các bộ nhé". Câu đó trái hẳn
@@ -1234,7 +1244,7 @@
         // Thời gian ước lượng ghi ngay trên nút của TỪNG mục, không chỉ ở nút
         // tổng ngoài trang chủ. Em quyết định làm mục nào ở đây, nên con số phải
         // nằm đúng chỗ đang cân nhắc. Khi đang làm dở thì conLai đã là số CÂU,
-        // các trường hợp còn lại là số TỪ nên phải nhân CAU_MOI_TU.
+        // các trường hợp còn lại là số TỪ nên phải nhân CAU_MOI_TU — trừ lượt làm lại: 1 câu/từ (R1#6).
         const phutCua = soCau => {
           const s = uocLuongPhut(soCau, bk.giayMoiCau);
           return s ? ` · ${s}` : "";
@@ -1248,8 +1258,8 @@
         // Lúc em làm, mấy từ này chưa có câu nào để hỏi. Giờ thầy/cô soạn xong rồi.
         // Đây không phải phần thưởng thêm lượt, mà là trả lại phần em vốn phải được
         // học hôm nay. Để riêng một nhánh vì lời trên nút phải nói đúng chuyện đó.
-        else if (chuaHoiN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("pencil")} Làm nốt ${chuaHoiN} từ vừa có nội dung${phutCua(chuaHoiN * CAU_MOI_TU)}</button>`;
-        else if (wrongN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("refresh")} Làm lại ${wrongN} từ sai${phutCua(wrongN * CAU_MOI_TU)}</button>`;
+        else if (chuaHoiN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("pencil")} Làm nốt ${chuaHoiN} từ chưa ôn${phutCua(chuaHoiN)}</button>`;
+        else if (wrongN) nutChinh = `<button class="btn-ink rh-nut" onclick="moMucOn('${k}')">${icon("refresh")} Làm lại ${wrongN} từ sai${phutCua(wrongN)}</button>`;
         else nutChinh = `<button class="btn-ink rh-nut" disabled>${icon("check")} Đã đúng hết</button>`;
 
         // Pop sticker đợt 2 (critique 18/11/2026): khối từng là một bảng 4 con số chữ hoa
@@ -1362,7 +1372,9 @@
       // ⚠️ Bản cũ ở đây cộng số CÂU khi đang làm dở rồi dán nhãn "từ", và còn nhân
       // CAU_MOI_TU lên chính con số đó để tính phút — nhân hai lần. Nay hỏi hàm đếm
       // chung trong engine, nó trả riêng số từ và số câu.
-      const dem = demConLaiTong(bk, status);
+      // ⚠️ CHỈ PHẦN BẮT BUỘC (RÀ SOÁT 20/12 R1): nút lớn chỉ nhận việc bắt buộc, nên số trên nút cũng vậy —
+      // lượt phụ của mục quá hạn đã xong không cộng vào. Khối Hôm nay dùng chung con số này.
+      const dem = demConLaiBatBuoc(bk, status);
       const tongConLai = dem.tu;
 
       if (urgent) {
@@ -1409,7 +1421,7 @@
         cta.className = "cta-main done" + (_giaoConViec.so ? " co-viec btn-ink" : "");
         cta.innerHTML = _giaoConViec.so
           ? `<span class="c-ico">${icon("book")}</span>
-             <span class="c-txt"><b>Xong ôn tập hôm nay! Còn ${_giaoConViec.so} từ trong bộ được giao</b>
+             <span class="c-txt"><b>${bk.daTungTraLoi ? "Xong ôn tập hôm nay!" : "Bắt đầu học nhé!"} Còn ${_giaoConViec.so} từ trong bộ được giao</b>
                <span>Bấm để tới bộ được giao</span></span><span class="c-go">${icon("next")}</span>`
           // ⚠️ Dòng phụ phải lấy từ xongThiLamGi() chứ không tự viết chữ riêng.
           // Bản cũ ghi cứng "Học từ mới ở các bộ bên dưới nhé" — trái hẳn luật PG
@@ -1431,7 +1443,10 @@
       // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
       // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
-      veMucTieu({ need, doneW, soMuc: soMucConViec,
+      // ⚠️ "Xong" theo LUẬT (mucBatBuocTiepTheo), không theo "đã đụng đủ từ" (RÀ SOÁT 20/12 R1): lượt 1 còn
+      // 5 từ sai thì em đã đụng 20/20 từ nhưng chưa xong — khối này từng chúc "Xong mục tiêu… xong hết việc"
+      // ngay cạnh nút "Ôn tập hôm nay — 5 từ", em tin chữ to rồi nghỉ, mất chuỗi.
+      veMucTieu({ need, doneW, soMuc: dem.muc || soMucConViec, con: dem.tu, xong: !urgent,
                   chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
                     : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi) });
 
@@ -1462,16 +1477,19 @@
     // Dòng luật chuỗi (PG chọn A, 09/12/2026): số liệu thật — em làm 233 câu bài trong
     // bộ mà chuỗi vẫn 0, tưởng web tính sai. Luật giữ nguyên, chỉ nói ra lúc còn việc ôn.
     // `chuoi` (R2#7): câu "còn thiếu gì để giữ chuỗi" từ loiGiuChuoi. Không truyền = câu luật cũ.
-    function veMucTieu({ need, doneW, soMuc, chuoi }) {
+    // `xong` / `con` (RÀ SOÁT 20/12 R1): xong phần bắt buộc chưa · số từ bắt buộc còn lại (demConLaiBatBuoc).
+    // Không truyền = luật cũ (đụng đủ từ là xong) — phép thử bố cục gọi bằng số mẫu.
+    function veMucTieu({ need, doneW, soMuc, chuoi, con = null, xong = null }) {
       const gc = document.getElementById("goal-card");
       if (!need && !_todayWords) { gc.style.display = "none"; return; }
-      const finished = need > 0 && doneW >= need;
+      const finished = need > 0 && (xong == null ? doneW >= need : xong);
+      const conTu = con == null ? Math.max(0, need - doneW) : con;
       gc.style.display = "";
       gc.innerHTML = `
         <div class="goal-text">
           <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay!" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
           <p class="goal-so">${need ? `${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
-          <p class="goal-big">${finished || !need ? xongThiLamGi() : `Còn <b>${Math.max(0, need - doneW)} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.`}</p>
+          <p class="goal-big">${finished || !need ? xongThiLamGi() : conTu ? `Còn <b>${conTu} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.` : "Làm nốt bài đang dở là xong hôm nay."}</p>
           ${chuoi ? `<p class="goal-chuoi muted">${chuoi}</p>`
             : finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
         </div>`;
@@ -1625,6 +1643,7 @@
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
         curSession = res.session; _bkLucMoBuoi = curBuckets; _ngayMoBuoi = todayStr();
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
+        else if (res.chiChuaHoi) toast("Làm nốt các từ chưa ôn hôm nay");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
       } catch (e) { console.warn("bắt đầu ôn:", e?.message || e); toast(loiDeHieu(e), true); veChoCu(); }
@@ -2394,9 +2413,11 @@
       let canOn = null, cho = 0, odCon = 0;
       try {
         const [bkOn, stOn] = await Promise.all([layBuckets(), reviewBucketStatus(student.id)]);
-        canOn = demConLaiTong(bkOn, stOn).tu;
+        // Phần BẮT BUỘC còn lại, như nút lớn (RÀ SOÁT 20/12 R1): lượt phụ của mục quá hạn không phải "cần ôn".
+        canOn = demConLaiBatBuoc(bkOn, stOn).tu;
         cho = (bkOn.hoanLai || []).length;
-        odCon = demConLai("od1", bkOn, stOn).tu + demConLai("od2", bkOn, stOn).tu;
+        odCon = ["od1", "od2"].filter(k => (bkOn[k] || []).length && !xongBatBuoc(k, bkOn, stOn))
+          .reduce((n, k) => n + demConLai(k, bkOn, stOn).tu, 0);
       } catch (e) { console.warn("ô Cần ôn hôm nay:", e?.message || e); }
       // Hôm qua em đã giữ chuỗi → từ quá hạn hôm nay là phần chờ tới lượt hôm qua, không phải "bỏ quên".
       const homQuaDu = (act.ngayChuoi || []).includes(addDaysStr(-1));
@@ -3068,7 +3089,8 @@
       // Hỏi ĐÚNG luật chung (xongToanBoReviewFlow), không tự đếm lại.
       try {
         const bkNow = await layBuckets();
-        const stNow = _rvStatus || await reviewBucketStatus(student.id);
+        // _rvStatus của HÔM QUA (trang để qua đêm) không được dùng cho hôm nay — R1#5.
+        const stNow = (_rvStatus?.ngay === todayStr() && _rvStatus) || await reviewBucketStatus(student.id);
         _rvStatus = stNow;
         if (!xongToanBoReviewFlow(bkNow, stNow)) {
           const m2 = BUCKET_META[mucBatBuocTiepTheo(bkNow, stNow)];
@@ -3216,7 +3238,9 @@
     // cũ vào buổi MỚI, rồi đẩy buổi MỚI nhảy một câu mà em chưa hề trả lời. Nay chốt
     // buổi ngay lúc gặp câu hỏng và kiểm lại trước khi ghi — buổi đã đổi thì lượt ghi
     // muộn của buổi cũ bị bỏ đi, chỉ dọn băng cảnh báo.
-    async function boQuaCauHong(item, phien) {
+    // daXoa = thầy/cô đã xoá hẳn từ này giữa buổi (lượt ghi vỡ khoá ngoại — RÀ SOÁT 20/12 R1#2): bỏ qua y như
+    // câu hỏng nhưng nói đúng chuyện; cờ thiếu nội dung tự rơi khi tải lại (từ không còn trong mục).
+    async function boQuaCauHong(item, phien, daXoa = false) {
       const ss = phien || curSession;
       // Khoá bấm lặp: renderQuestion có thể gọi lại trong lúc lượt ghi trước chưa
       // xong, và hai lượt ghi cùng bay đi là hai lần nhảy câu.
@@ -3228,7 +3252,7 @@
       try {
         // Bước 1 — ghi tên từ vào phiên. Bước 2 — đẩy vị trí buổi học.
         // Thứ tự này quan trọng: bước 1 hỏng mà vẫn làm bước 2 là từ hỏng lọt mất.
-        await ghiTuHongVaoPhien(ss, item.word_id, item.term);
+        await ghiTuHongVaoPhien(ss, item.word_id, item.term, ss.current_index);
         // ⚠️ Kiểm LẠI sau lượt đi mạng đầu: em có thể đã rời buổi trong lúc chờ. Đẩy
         // vị trí lúc đó là làm buổi MỚI tự nhảy câu.
         if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
@@ -3238,7 +3262,7 @@
         bangCanhBao("cau-hong-luu",
           "Có câu bị thiếu nội dung. Em chưa qua được câu này vì máy chưa lưu được — "
           + "bấm Thử lại khi mạng ổn hơn.",
-          () => boQuaCauHong(item, ss));
+          () => boQuaCauHong(item, ss, daXoa));
         return;
       } finally {
         _dangBoCauHong = false;
@@ -3246,7 +3270,8 @@
       // Ghi xong mà em đã sang buổi khác thì đừng vẽ đè lên màn hình em đang xem.
       if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
       xoaCanhBao("cau-hong-luu");
-      bangCanhBao("cau-hong",
+      if (daXoa) toast(`Thầy/cô vừa xoá từ "${item.term || ""}" khỏi bộ — em được bỏ qua câu này.`);
+      else bangCanhBao("cau-hong",
         "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
         + "Buổi ôn này vẫn chưa tính là xong cho tới khi có nội dung.");
       renderQuestion();
@@ -3451,7 +3476,8 @@
       let kqGhi;
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
-      } catch (e) { answering = false; return hienLuuLai(e, () => luuTypedRoiBao(item, typed, ok, skipped, result)); }
+      } catch (e) { answering = false; if (e?.tuDaXoa) return boQuaCauHong(item, curSession, true);
+                    return hienLuuLai(e, () => luuTypedRoiBao(item, typed, ok, skipped, result)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
@@ -3729,7 +3755,8 @@
       let kqGhi;
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
-      } catch (e) { answering = false; return hienLuuLai(e, () => luuChonRoiBao(item, j, ok, result)); }
+      } catch (e) { answering = false; if (e?.tuDaXoa) return boQuaCauHong(item, curSession, true);
+                    return hienLuuLai(e, () => luuChonRoiBao(item, j, ok, result)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,

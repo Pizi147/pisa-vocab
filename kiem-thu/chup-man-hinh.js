@@ -39,6 +39,8 @@ const MAN = [
   ["mang-loi-lam-bai", "hoc-sinh.html", "phienGia('chon').then(it => { LOI_MANG(); _choGuiLai = [0,0,0]; return answer(it, 0); })"],
   ["mang-loi-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => { LOI_MANG(); return fcFinish(); })"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
+  // RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai — khối Hôm nay nói "Còn 5 từ", không chúc xong
+  ["trang-chu-con-sai", "hoc-sinh.html", "veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi: 'Ôn xong 5 từ này là giữ được chuỗi hôm nay.' })"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
   ["hop-thoai", "hoc-sinh.html", "openChangePw()"],
