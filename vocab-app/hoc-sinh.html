@@ -3229,7 +3229,9 @@
     // cũ vào buổi MỚI, rồi đẩy buổi MỚI nhảy một câu mà em chưa hề trả lời. Nay chốt
     // buổi ngay lúc gặp câu hỏng và kiểm lại trước khi ghi — buổi đã đổi thì lượt ghi
     // muộn của buổi cũ bị bỏ đi, chỉ dọn băng cảnh báo.
-    async function boQuaCauHong(item, phien) {
+    // daXoa = thầy/cô đã xoá hẳn từ này giữa buổi (lượt ghi vỡ khoá ngoại — RÀ SOÁT 20/12 R1#2): bỏ qua y như
+    // câu hỏng nhưng nói đúng chuyện; cờ thiếu nội dung tự rơi khi tải lại (từ không còn trong mục).
+    async function boQuaCauHong(item, phien, daXoa = false) {
       const ss = phien || curSession;
       // Khoá bấm lặp: renderQuestion có thể gọi lại trong lúc lượt ghi trước chưa
       // xong, và hai lượt ghi cùng bay đi là hai lần nhảy câu.
@@ -3241,7 +3243,7 @@
       try {
         // Bước 1 — ghi tên từ vào phiên. Bước 2 — đẩy vị trí buổi học.
         // Thứ tự này quan trọng: bước 1 hỏng mà vẫn làm bước 2 là từ hỏng lọt mất.
-        await ghiTuHongVaoPhien(ss, item.word_id, item.term);
+        await ghiTuHongVaoPhien(ss, item.word_id, item.term, ss.current_index);
         // ⚠️ Kiểm LẠI sau lượt đi mạng đầu: em có thể đã rời buổi trong lúc chờ. Đẩy
         // vị trí lúc đó là làm buổi MỚI tự nhảy câu.
         if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
@@ -3251,7 +3253,7 @@
         bangCanhBao("cau-hong-luu",
           "Có câu bị thiếu nội dung. Em chưa qua được câu này vì máy chưa lưu được — "
           + "bấm Thử lại khi mạng ổn hơn.",
-          () => boQuaCauHong(item, ss));
+          () => boQuaCauHong(item, ss, daXoa));
         return;
       } finally {
         _dangBoCauHong = false;
@@ -3259,7 +3261,8 @@
       // Ghi xong mà em đã sang buổi khác thì đừng vẽ đè lên màn hình em đang xem.
       if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
       xoaCanhBao("cau-hong-luu");
-      bangCanhBao("cau-hong",
+      if (daXoa) toast(`Thầy/cô vừa xoá từ "${item.term || ""}" khỏi bộ — em được bỏ qua câu này.`);
+      else bangCanhBao("cau-hong",
         "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
         + "Buổi ôn này vẫn chưa tính là xong cho tới khi có nội dung.");
       renderQuestion();
@@ -3464,7 +3467,8 @@
       let kqGhi;
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
-      } catch (e) { answering = false; return hienLuuLai(e, () => luuTypedRoiBao(item, typed, ok, skipped, result)); }
+      } catch (e) { answering = false; if (e?.tuDaXoa) return boQuaCauHong(item, curSession, true);
+                    return hienLuuLai(e, () => luuTypedRoiBao(item, typed, ok, skipped, result)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
@@ -3742,7 +3746,8 @@
       let kqGhi;
       try {
         kqGhi = await submitAnswer(student.id, curSession, item, result);
-      } catch (e) { answering = false; return hienLuuLai(e, () => luuChonRoiBao(item, j, ok, result)); }
+      } catch (e) { answering = false; if (e?.tuDaXoa) return boQuaCauHong(item, curSession, true);
+                    return hienLuuLai(e, () => luuChonRoiBao(item, j, ok, result)); }
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,

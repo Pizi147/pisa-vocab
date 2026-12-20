@@ -2299,6 +2299,7 @@ async function guiLaiNeuRotMang(goi) {
 // Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
 // chắn có nơi bị bỏ sót. Gộp lại đây để phần "chưa chạy V14 thì lùi" chỉ viết
 // một lần.
+const laLoiKhoaNgoai = e => /23503|foreign key/i.test(String(e?.code || "") + " " + String(e?.message || e));
 async function chenLuotTraLoi(row, idem) {
   // Có biên nhận thì gửi lại được; không có thì gọi thẳng, hỏng là báo ngay.
   const coBienNhan = !!idem && _coCotMaLuot !== false;
@@ -3229,16 +3230,26 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId, 
 //
 // Bản cũ chỉ console.warn rồi return false — mà chỗ gọi lại không hề xem giá trị
 // trả về. Nghĩa là lỗi bị nuốt hai lần liền.
-async function ghiTuHongVaoPhien(session, wordId, term) {
+// viTri = ô câu bị bỏ qua. ⚠️ Ô đó KHÔNG BAO GIỜ có lượt trả lời, mà từ V15/V16 kho chỉ đóng buổi khi mọi ô
+// có lượt (phien_con_thieu đọc word_id của từng ô) — buổi kẹt "đang làm, còn 0 câu" cả ngày, mục không bao
+// giờ xong, mất chuỗi (RÀ SOÁT 20/12 R1#2). Nên ô ấy chuyển word_id sang `tu_hong`: kho thôi đòi ô đó, còn
+// mục vẫn chưa xong nhờ cờ thieu_noi_dung + từ "chưa hỏi" (Làm nốt), y như ý cũ. loadDueBuckets ghim theo tu_hong.
+async function ghiTuHongVaoPhien(session, wordId, term, viTri = null) {
   if (!session?.id || !wordId) return false;
   const cu = session.state || {};
   const ds = Array.isArray(cu.thieu_noi_dung) ? cu.thieu_noi_dung.slice() : [];
-  if (ds.some(t => t?.id === wordId)) return true;        // đã ghi rồi, không ghi lại
-  ds.push({ id: wordId, term: term || wordId });
+  const qo = Array.isArray(session.question_order) ? session.question_order : [];
+  const o = viTri != null && qo[viTri]?.word_id === wordId ? viTri : -1;
+  const daGhi = ds.some(t => t?.id === wordId);
+  if (daGhi && o < 0) return true;        // đã ghi rồi, không ghi lại
+  if (!daGhi) ds.push({ id: wordId, term: term || wordId });
   const stateMoi = { ...cu, thieu_noi_dung: ds };
-  const { error } = await sb.from("study_sessions").update({ state: stateMoi }).eq("id", session.id);
+  const sua = { state: stateMoi };
+  if (o >= 0) sua.question_order = qo.map((it, k) => k === o ? { ...it, word_id: null, tu_hong: wordId } : it);
+  const { error } = await sb.from("study_sessions").update(sua).eq("id", session.id);
   if (error) throw new Error("Không lưu được danh sách từ thiếu nội dung: " + error.message);
   session.state = stateMoi;
+  if (sua.question_order) session.question_order = sua.question_order;
   return true;
 }
 
@@ -3287,11 +3298,21 @@ async function submitAnswer(studentId, session, item, result) {
   // ⚠️ Mã lượt lấy theo VỊ TRÍ HIỆN TẠI (current_index), không phải nextIndex.
   // Vị trí chỉ nhích lên sau khi ghi xong, nên em bấm lại câu này bao nhiêu lần
   // cũng ra đúng một mã — máy chủ nhận ra là cùng một lượt và không ghi thêm dòng.
-  const kq = await recordAttempt(studentId, session.id, item.word_id,
-                                 item.question_id || null, item.kind, result,
+  const ghi = (cau, nghia) => recordAttempt(studentId, session.id, item.word_id, cau, item.kind, result,
                                  { nextIndex, done },
                                  maLuot(session.id, session.current_index, item.word_id),
-                                 session.current_index, item._sense?.id || item.sense_id || null);
+                                 session.current_index, nghia);
+  // ⚠️ THẦY/CÔ XOÁ CÂU / NGHĨA / TỪ TRONG LÚC EM ĐANG LÀM (RÀ SOÁT 20/12 R1#2): lượt ghi vỡ khoá ngoại (23503)
+  // MỌI lần, nút "Thử lại" không bao giờ qua, em kẹt ở câu đó cả ngày. question_id và sense_id vốn
+  // "on delete set null" → ghi lại không kèm hai mã ấy (kết quả của em giữ nguyên). Vẫn vỡ = chính TỪ
+  // đã bị xoá → lỗi mang cờ tuDaXoa, màn làm bài bỏ qua câu đó (boQuaCauHong).
+  let kq;
+  try { kq = await ghi(item.question_id || null, item._sense?.id || item.sense_id || null); }
+  catch (e) {
+    if (!laLoiKhoaNgoai(e)) throw e;
+    try { kq = await ghi(null, null); }
+    catch (e2) { if (laLoiKhoaNgoai(e2)) e2.tuDaXoa = true; throw e2; }
+  }
   // Ghi xong thì gói của em ở bộ này đã cũ — xem chú thích ở xoaGoiCuaEm.
   xoaGoiCuaEm(studentId, session.set_id);
   if (kq && kq.phienDaTien) {
@@ -4347,7 +4368,8 @@ async function loadDueBuckets(student) {
       Object.entries(from).forEach(([wid, bk]) => { if (!fixed[wid]) fixed[wid] = bk; });
       return;
     }
-    (s.question_order || []).forEach(it => { if (it.word_id && !fixed[it.word_id]) fixed[it.word_id] = s.mode; });
+    (s.question_order || []).forEach(it => { const id = it.word_id || it.tu_hong;   // tu_hong: ô câu hỏng đã bỏ qua
+      if (id && !fixed[id]) fixed[id] = s.mode; });
   });
   // Buổi ôn hôm qua còn dở (trước 3 giờ sáng): từ của nó ở lại ĐÚNG mục của buổi, không rơi
   // sang "Quá hạn 1 ngày" — nút mục ấy mới mở lại được đúng buổi (đề xuất 14).

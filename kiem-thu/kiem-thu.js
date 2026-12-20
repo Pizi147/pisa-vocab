@@ -21373,6 +21373,7 @@ HARD.unref && HARD.unref();
     } finally { DB.app_config.length = 0; JSON.parse(goc).forEach(r => DB.app_config.push(r)); A.win.eval("V3_CONFIG = null"); await A.win.eval(`loadSrsConfig()`); }
   });
 
+
   // ============================================================
   // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
@@ -21449,6 +21450,75 @@ HARD.unref && HARD.unref();
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;
+    }));
+    // Làm hết buổi đang mở bằng GIAO DIỆN thật (answer / answerTyped / câu hỏng tự bỏ qua).
+    const LAM_UI_R1 = `async function lamUI(ss, sai = () => false) {
+      curSession = ss; switchView("session"); renderQuestion();
+      for (let k = 0; k < 200 && curView === "session" && curSession && curSession.current_index < curSession.question_order.length; k++) {
+        const it = curSession.question_order[curSession.current_index], i0 = curSession.current_index;
+        const s = sai(it);
+        if (document.getElementById("btn-luu-lai")) return "kẹt: " + document.getElementById("session-area").textContent.replace(/\\s+/g, " ").slice(0, 160);
+        if (it.options && boPhuongAnHopLe(it.options, it.correct)) await answer(it, s ? (it.correct + 1) % it.options.length : it.correct);
+        else if (!it.options && !it.group) await answerTyped(it, s ? "zzz" : (it.answer || it.term));
+        else if (it.group) return "nhóm nối từ";
+        for (let t = 0; t < 40 && curSession && curSession.current_index === i0 && !document.getElementById("btn-luu-lai"); t++) await new Promise(r => setTimeout(r, 25));
+        if (window._reviewProceed) window._reviewProceed();
+        await new Promise(r => setTimeout(r, 30));
+      }
+      return "ok";
+    }`;
+    // Kho thật có khoá ngoại question_attempts → vocab_words / questions / word_senses; kho giả thì không.
+    // Bọc sb.rpc của trang: ghi lượt cho từ / câu / nghĩa KHÔNG còn trong kho → lỗi 23503 như kho thật.
+    const khoaNgoaiR1 = P => {
+      const sb = P.win.eval("sb"), goc = sb.rpc;
+      sb.rpc = async (ten, a) => {
+        if (/^ghi_luot_tra_loi/.test(ten) && a && (!DB.vocab_words.some(w => w.id === a.p_word)
+            || (a.p_question && !DB.questions.some(q => q.id === a.p_question))
+            || (a.p_sense_id && !DB.word_senses.some(d => d.id === a.p_sense_id))))
+          return { data: null, error: { code: "23503", message: 'insert or update on table "question_attempts" violates foreign key constraint' } };
+        return goc(ten, a);
+      };
+    };
+    await check("RÀ SOÁT 20/12 R1#2: câu hỏng bị bỏ qua giữa buổi (kho V16) — buổi vẫn ĐÓNG được, không kẹt 'còn 0 câu'", () => khoR1(TU_R1(12), async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+        const i = ss.question_order.findIndex((it, k) => k > 1 && it.options);
+        ss.question_order[i] = { ...ss.question_order[i], options: ["a", "a", "a", "a"] };
+        const kq = await lamUI(ss); await new Promise(r => setTimeout(r, 600));
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ kq, dangDo: !!st.inProg.today, xong: st.done.today || 0 }); })()`));
+      if (r.kq !== "ok") return r.kq;
+      return !r.dangDo && r.xong === 1 ? true : "buổi vẫn 'đang làm' sau câu cuối: " + JSON.stringify(r);
+    }));
+    await check("RÀ SOÁT 20/12 R1#2: thầy/cô XOÁ một từ khi em đang làm dở buổi ôn — em được bỏ qua câu đó, buổi đóng, không kẹt 'Thử lại'", () => khoR1(TU_R1(12), async P => {
+      khoaNgoaiR1(P);
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+        window.__xoa = ss.question_order[3].word_id;
+        return JSON.stringify({ id: ss.id }); })()`));
+      const xoa = P.win.__xoa;
+      ["vocab_words", "word_senses", "srs_states", "questions"].forEach(b => {
+        for (let k = DB[b].length - 1; k >= 0; k--) if (DB[b][k].id === xoa || DB[b][k].word_id === xoa) DB[b].splice(k, 1); });
+      const r2 = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        const kq = await lamUI(curSession || (await reviewBucketStatus(student.id)).inProg.today); await new Promise(r => setTimeout(r, 600));
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ kq, dangDo: !!st.inProg.today, xong: st.done.today || 0 }); })()`));
+      if (r2.kq !== "ok") return r2.kq;
+      return !r2.dangDo && r2.xong === 1 ? true : "buổi chưa đóng: " + JSON.stringify(r2);
+    }));
+    await check("RÀ SOÁT 20/12 R1#2: thầy/cô xoá CÂU trong kho câu khi em đang làm — câu trả lời vẫn LƯU (không kèm mã câu), không kẹt", () => khoR1(TU_R1(6), async P => {
+      khoaNgoaiR1(P);
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_UI_R1};
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+        ss.question_order[0] = { ...ss.question_order[0], question_id: "cauDaXoa" };   // câu kho, rồi thầy/cô xoá
+        const kq = await lamUI(ss); await new Promise(r => setTimeout(r, 600));
+        return JSON.stringify({ kq, w: ss.question_order[0].word_id, sid: ss.id }); })()`));
+      if (r.kq !== "ok") return r.kq;
+      const a = DB.question_attempts.find(x => x.session_id === r.sid && x.word_id === r.w && x.item_index === 0);
+      return a && a.question_id == null && a.result === "correct" ? true : "lượt của câu đã xoá: " + JSON.stringify(a);
     }));
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---
