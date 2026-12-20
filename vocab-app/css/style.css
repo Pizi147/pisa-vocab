@@ -699,6 +699,7 @@ tbody tr:last-child td { border-bottom: none; }
 /* chữ được phép xuống dòng, hai nút thì không co lại */
 #bang-canh-bao .cb-txt { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
 #bang-canh-bao .cb-txt > .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--orange); }
+#bang-canh-bao [data-cb="ban-moi"] .cb-txt > .ic { color: var(--accent); }   /* D5: bản mới là tin vui, không cam cảnh báo */
 #bang-canh-bao .cb-btn, #bang-canh-bao .cb-x {
   flex: 0 0 auto; margin: 0; min-height: 44px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
