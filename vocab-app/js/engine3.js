@@ -3377,21 +3377,44 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   item._soTuMoi = item._soTuMoi || 0;
   const daThu = new Set();
   const conThieu = [];
+  const daXoa = new Set();
   let loiCuoi = null, oXongCuoi = null;
   for (const p of item.group) {
     if (daThu.has(p.word_id)) continue;        // từ đa nghĩa có 2 dòng, chỉ ghi 1 lần
     daThu.add(p.word_id);
     if (item._daGhi.has(p.word_id)) continue;  // lần thử trước đã ghi xong từ này
+    const ghi = boMa => recordAttempt(studentId, session.id, p.word_id, null, item.kind,
+                                      perWordResults[p.word_id] || "wrong", null,
+                                      maLuot(session.id, session.current_index, p.word_id),
+                                      session.current_index, p.sense_id && !boMa ? p.sense_id : null);
     try {
-      const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
-                                     perWordResults[p.word_id] || "wrong", null,
-                                     maLuot(session.id, session.current_index, p.word_id),
-                                     session.current_index, p.sense_id || null);
+      // Thầy/cô xoá NGHĨA khi em đang nối (A3, như R1#2 của submitAnswer): ghi lại không kèm mã nghĩa.
+      let kq;
+      try { kq = await ghi(false); }
+      catch (e) { if (!laLoiKhoaNgoai(e) || !p.sense_id) throw e; kq = await ghi(true); }
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
       xoaGoiCuaEm(studentId, session.set_id);   // xem chú thích ở xoaGoiCuaEm
       oXongCuoi = kq?.oXong;
-    } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
+    } catch (e) {
+      // Vẫn vỡ khoá ngoại = chính TỪ đã bị xoá → bỏ từ đó khỏi ô, ghi phần còn lại (A3).
+      if (laLoiKhoaNgoai(e)) { daXoa.add(p.word_id); item._daGhi.add(p.word_id); continue; }
+      loiCuoi = e; conThieu.push(p.term || p.word_id);
+    }
+  }
+  // Kho (V15/V16) đòi ĐỦ mọi từ của nhóm mới cho ô xong → bỏ từ đã xoá khỏi nhóm của ô dưới kho,
+  // không thì buổi kẹt "đang làm" mãi. Làm TRƯỚC khi báo conThieu: lần Thử lại không gặp lại từ đã xoá.
+  if (daXoa.size) {
+    const o = session.current_index;
+    const qo = session.question_order.map((it, k) => k === o && Array.isArray(it.group)
+      ? { ...it, group: it.group.filter(g => !daXoa.has(g.word_id)) } : it);
+    const { error } = await sb.from("study_sessions").update({ question_order: qo }).eq("id", session.id);
+    if (error) {
+      daXoa.forEach(w => item._daGhi.delete(w));
+      throw new Error("Không lưu được bài nối từ (từ vừa bị xoá khỏi bộ): " + error.message);
+    }
+    session.question_order = qo;
+    oXongCuoi = null;          // lượt ghi cuối được kho chấm theo nhóm CŨ (còn từ đã xoá)
   }
   if (conThieu.length) {
     const e = new Error("Chưa lưu được " + conThieu.length + " từ ("
@@ -3411,7 +3434,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   }
   const soTuMoi = item._soTuMoi;
   item._soTuMoi = 0;
-  return { ...await advanceSession(session), soTuMoi };
+  return { ...await advanceSession(session), soTuMoi, tuDaXoa: daXoa.size };
 }
 
 // ⚠️ ĐỌC NGHIÊM. Bản cũ dùng fetchAll: lỗi mạng trả mảng rỗng, và màn hình kết

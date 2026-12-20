@@ -3731,6 +3731,7 @@
       try {
         kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
       } catch (e) { return hienLuuLai(e, () => finishMatching(item, mistakes)); }
+      if (kqNoi?.tuDaXoa) toast(`Thầy/cô vừa xoá ${kqNoi.tuDaXoa} từ khỏi bộ — phần còn lại đã lưu.`);
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);

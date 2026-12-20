@@ -9,8 +9,10 @@
 
 - B2 (E1) `kiemTraLaiThieuNoiDung` soi thêm từ KHÔNG có nghĩa nào trong 3 mục (không có cờ vì em không mở được lượt nào) → dựng câu thử (kể cả câu kho), không nổi thì vào `bk.thieuNoiDung`; `trangThaiMucOn`: mọi từ thiếu → `duLuot = true`, `xong` vẫn false; `ghiDauXongFlow` đưa `thieuNoiDung` vào `bkGiaDinh`. Ngày thường 0 lượt mạng thêm.
 
+- A3 (E3) `submitMatchingGroup`: vỡ khoá ngoại → ghi lại không kèm mã nghĩa; vẫn vỡ = từ đã xoá → bỏ khỏi `group` của ô trong `question_order` dưới kho (V16 đòi đủ từ của nhóm), sang câu sau, trả `tuDaXoa` → toast ở `finishMatching`.
+
 ## Còn lại
-- A3 (E3) · A1 (D1).
+- A1 (D1).
 
 ## Lệnh kiểm
 `npm test` (4 bộ) · ảnh `CHI=... MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <tạm>`.

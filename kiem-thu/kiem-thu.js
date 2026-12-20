@@ -22011,6 +22011,28 @@ HARD.unref && HARD.unref();
         result: "correct", is_first_of_day: true, answered_at: iso(0) });
     }));
 
+  await check("ĐỀ XUẤT GỘP S1 A3: nối từ — thầy/cô xoá 1 từ + 1 nghĩa khi em đang nối → ghi phần còn lại, sang câu sau, không kẹt 'Thử lại'", () =>
+    khoR1(TU_R1(3), async P => {
+      khoaNgoaiR1(P);
+      const g = [0, 1, 2].map(i => ({ word_id: "r1w" + i, sense_id: "dr1w" + i, term: "rr1w" + i + "x" }));
+      DB.study_sessions.push({ id: "ssS1a3", student_id: "sR1", set_id: "setR1", kind: "set_exercise", mode: "matching",
+        round_no: 1, status: "in_progress", session_date: ds(0), current_index: 0, state: {},
+        question_order: [{ kind: "matching_meaning", group: g }, { word_id: "r1w0", kind: "meaning_mc", options: ["a", "b", "c", "d"], correct: 0 }] });
+      ["vocab_words", "word_senses", "srs_states"].forEach(b => {
+        for (let k = DB[b].length - 1; k >= 0; k--) if (DB[b][k].id === "r1w1" || DB[b][k].word_id === "r1w1") DB[b].splice(k, 1); });
+      DB.word_senses.splice(DB.word_senses.findIndex(d => d.id === "dr1w2"), 1);       // chỉ xoá NGHĨA của r1w2
+      const r = await P.win.eval(`(async function(){
+        const { data } = await sb.from("study_sessions").select("*").eq("id", "ssS1a3"); const ss = data[0];
+        try { await submitMatchingGroup(student.id, ss, ss.question_order[0], { r1w0: "correct", r1w1: "correct", r1w2: "wrong" }); return "ok"; }
+        catch (e) { return "lỗi: " + e.message; } })()`);
+      if (r !== "ok") return r;
+      const ss = DB.study_sessions.find(x => x.id === "ssS1a3");
+      const att = DB.question_attempts.filter(a => a.session_id === "ssS1a3").map(a => a.word_id + ":" + a.result).sort().join(",");
+      if (att !== "r1w0:correct,r1w2:wrong") return "lượt đã ghi: " + att;
+      if (ss.question_order[0].group.some(x => x.word_id === "r1w1")) return "ô nối từ vẫn đòi từ đã xoá — kho không đóng được buổi";
+      return ss.current_index === 1 ? true : "chưa sang câu sau: current_index " + ss.current_index;
+    }));
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
