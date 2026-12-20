@@ -10,6 +10,7 @@ Cập nhật: 20/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   U1 UI em · session_01QgWEDDfFBRnrz5bjX4w1Db · claude/ra-soat-2012-u1-ui-em
   U2 UI thầy · session_01QgWEDDm8t3wvhLND8MKgGS · claude/ra-soat-2012-u2-ui-thay
   R2 XONG 11:40 (918447c, test 1073·173·271·8): 8 sửa (em khoá không vào số lớp, hạn ≥ hôm nay, im ắng trừ ngày rảnh ở 2 chỗ…), đề xuất V4·N3. ĐÃ GỘP vào nhánh điều phối.
+  20/12 11:50 R1, R3, U1, U2 hết hạn mức 5 giờ (mở 16:00). R1 bàn giao ghi xong (e1fed74, 8 sửa, đề xuất V4·N3). 16:05 đã nhắn cả 4 làm tiếp + merge nhánh điều phối.
   Gộp R1→R2→R3→U1→U2 (U1/U2 sửa style.css → chạy tach-css-dang-nhap.js), CACHE v192, 1 PR; gộp 5 báo cáo thành bảng đề xuất cho PG.
 - Dọn việc còn lại 11/12 (E1 trang thầy · E2 V26 + mất mạng giữa bài · E3 trần chung 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12, npm test 1064·173·271·8.
 ## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
