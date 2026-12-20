@@ -546,8 +546,17 @@
           </div></div>`;
     }
 
+    // QUAY LẠI TAB (đề xuất gộp 20/12 A2·A4): tab khác có thể vừa ôn xong → trạng thái mục cũ phải đọc lại
+    // (không thì hộp "Em còn ôn tập chưa xong" hiện oan); để trang qua đêm → trang chủ vẽ lại số của ngày mới.
+    let _ngayTrangChu = null;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      _rvStatus = null;
+      if (curView === "home" && _ngayTrangChu && _ngayTrangChu !== todayStr()) showHome();
+    });
     async function _showHomeThat() {
       switchView("home");
+      _ngayTrangChu = todayStr();
       xoaCanhBao("tai-trang-chu");
       // ⚠️ ĐỢI TRÌNH DUYỆT RẢNH RỒI MỚI TẢI TRƯỚC GÓI ÔN TẬP.
       //
@@ -585,7 +594,7 @@
         napTuMoiTuan()          // nạp mốc 45/60 cùng lúc, không nối tiếp cho chậm trang
       ]);
       // lời chào nhỏ + tên to (Pop sticker: tên là thứ to nhất đầu trang)
-      const hr = new Date().getHours();
+      const hr = gioVN();   // giờ VN, không theo múi giờ của máy (A5)
       document.querySelector("#view-home .chao-loi").textContent =
         hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
       document.getElementById("home-greet").textContent = student.display_name;
@@ -774,7 +783,7 @@
       if (!status) return false;
       const ngayDau1 = buoi?.ngay || todayStr();
       const bkNgay = buoi ? buoi.bk : curBuckets;
-      const bkGiaDinh = {};
+      const bkGiaDinh = { thieuNoiDung: bkNgay?.thieuNoiDung };   // mục toàn từ thiếu nội dung không chặn chuỗi (B2)
       ["od2", "od1", "today"].forEach(k => {
         const con = (bkNgay && bkNgay[k]) || [];
         const daDung = (status.done[k] || 0) > 0 || !!status.inProg[k];
@@ -3298,6 +3307,8 @@
       // giữa chừng, em không làm tiếp được.
       const kdef = MODES_V3[item.kind] || {};
       const loai = kdef.type || def.type || "choice";
+      // A1: đọc sẵn trạng thái từ ngay lúc hiện câu — bấm đáp án chỉ còn một vòng ghi
+      docSanTrangThai(student.id, Array.isArray(item.group) ? item.group.map(g => g.word_id) : [item.word_id]);
       if (loai === "matching" || Array.isArray(item.group)) return renderMatchingGroup(item);
       // Mọi dạng GÕ dùng chung một màn hình nhập (cloze_type, meaning_type,
       // synonym_type) — khác nhau chỉ ở dòng đề, xử lý bên trong hàm đó.
@@ -3722,6 +3733,7 @@
       try {
         kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
       } catch (e) { return hienLuuLai(e, () => finishMatching(item, mistakes)); }
+      if (kqNoi?.tuDaXoa) toast(`Thầy/cô vừa xoá ${kqNoi.tuDaXoa} từ khỏi bộ — phần còn lại đã lưu.`);
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);

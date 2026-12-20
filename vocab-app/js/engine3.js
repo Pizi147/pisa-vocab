@@ -2325,6 +2325,19 @@ function daGhiTheoBienNhan(e, idem) {
   return !!(e && idem && (e.code === "23505" || /duplicate key/i.test(e.message || "")));
 }
 
+// ĐỌC SẴN TRẠNG THÁI TỪ LÚC HIỆN CÂU (đề xuất gộp 20/12 A1 · D1): em đang nghĩ thì lượt đọc đã về, bấm đáp án
+// chỉ còn MỘT vòng ghi. Mỗi lần hiện câu đọc mới; recordAttempt dùng một lần rồi bỏ. Hai tab: bản đọc sẵn có thể cũ
+// vài giây — vô hại, kho chỉ nhận lịch ôn của lượt ĐẦU NGÀY (một suất mỗi từ mỗi ngày), lượt sau không ghi bậc.
+const _stDocSan = new Map();
+function docTrangThaiTu(studentId, wordId) {
+  return sb.from("srs_states").select("*").eq("student_id", studentId).eq("word_id", wordId).maybeSingle()
+    .then(r => r, e => ({ data: null, error: e }));
+}
+function docSanTrangThai(studentId, wordIds) {
+  if (!studentId) return;
+  new Set(wordIds).forEach(w => { if (w) _stDocSan.set(studentId + "|" + w, docTrangThaiTu(studentId, w)); });
+}
+
 async function recordAttempt(studentId, sessionId, wordId, questionId, kind, result, tienDoPhien, idem, oCau, senseId) {
   // ⚠️ HÀNG RÀO CHO GAME (PG chốt 08/2026).
   //
@@ -2348,9 +2361,12 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ⚠️ applyFirstOfDay() VẪN LÀ NƠI DUY NHẤT tính lịch ôn. Hàm trên máy chủ (V12)
   // chỉ nhận kết quả đã tính và chịu trách nhiệm GHI cho nguyên vẹn. Nhân đôi
   // công thức thành hai bản (một JS một SQL) là mở đường cho hai bản lệch nhau.
-  const { data: stCu, error: eDoc } = await sb.from("srs_states").select("*")
-    .eq("student_id", studentId).eq("word_id", wordId).maybeSingle();
-  if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + eDoc.message);
+  const khoaSan = studentId + "|" + wordId, san = _stDocSan.get(khoaSan);
+  _stDocSan.delete(khoaSan);
+  let doc = san ? await san : null;
+  if (!doc || doc.error) doc = await docTrangThaiTu(studentId, wordId);   // chưa đọc sẵn / đọc sẵn hỏng → đọc lại
+  const { data: stCu, error: eDoc } = doc;
+  if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + (eDoc.message || eDoc));
   const st = stCu || { student_id: studentId, word_id: wordId, stage: 0, correct_days: 0, lapses: 0 };
 
   // ============================================================
@@ -3377,21 +3393,44 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   item._soTuMoi = item._soTuMoi || 0;
   const daThu = new Set();
   const conThieu = [];
+  const daXoa = new Set();
   let loiCuoi = null, oXongCuoi = null;
   for (const p of item.group) {
     if (daThu.has(p.word_id)) continue;        // từ đa nghĩa có 2 dòng, chỉ ghi 1 lần
     daThu.add(p.word_id);
     if (item._daGhi.has(p.word_id)) continue;  // lần thử trước đã ghi xong từ này
+    const ghi = boMa => recordAttempt(studentId, session.id, p.word_id, null, item.kind,
+                                      perWordResults[p.word_id] || "wrong", null,
+                                      maLuot(session.id, session.current_index, p.word_id),
+                                      session.current_index, p.sense_id && !boMa ? p.sense_id : null);
     try {
-      const kq = await recordAttempt(studentId, session.id, p.word_id, null, item.kind,
-                                     perWordResults[p.word_id] || "wrong", null,
-                                     maLuot(session.id, session.current_index, p.word_id),
-                                     session.current_index, p.sense_id || null);
+      // Thầy/cô xoá NGHĨA khi em đang nối (A3, như R1#2 của submitAnswer): ghi lại không kèm mã nghĩa.
+      let kq;
+      try { kq = await ghi(false); }
+      catch (e) { if (!laLoiKhoaNgoai(e) || !p.sense_id) throw e; kq = await ghi(true); }
       if (kq?.tuMoi) item._soTuMoi++;     // một câu nối từ có thể làm nhiều từ cùng lên bậc
       item._daGhi.add(p.word_id);
       xoaGoiCuaEm(studentId, session.set_id);   // xem chú thích ở xoaGoiCuaEm
       oXongCuoi = kq?.oXong;
-    } catch (e) { loiCuoi = e; conThieu.push(p.term || p.word_id); }
+    } catch (e) {
+      // Vẫn vỡ khoá ngoại = chính TỪ đã bị xoá → bỏ từ đó khỏi ô, ghi phần còn lại (A3).
+      if (laLoiKhoaNgoai(e)) { daXoa.add(p.word_id); item._daGhi.add(p.word_id); continue; }
+      loiCuoi = e; conThieu.push(p.term || p.word_id);
+    }
+  }
+  // Kho (V15/V16) đòi ĐỦ mọi từ của nhóm mới cho ô xong → bỏ từ đã xoá khỏi nhóm của ô dưới kho,
+  // không thì buổi kẹt "đang làm" mãi. Làm TRƯỚC khi báo conThieu: lần Thử lại không gặp lại từ đã xoá.
+  if (daXoa.size) {
+    const o = session.current_index;
+    const qo = session.question_order.map((it, k) => k === o && Array.isArray(it.group)
+      ? { ...it, group: it.group.filter(g => !daXoa.has(g.word_id)) } : it);
+    const { error } = await sb.from("study_sessions").update({ question_order: qo }).eq("id", session.id);
+    if (error) {
+      daXoa.forEach(w => item._daGhi.delete(w));
+      throw new Error("Không lưu được bài nối từ (từ vừa bị xoá khỏi bộ): " + error.message);
+    }
+    session.question_order = qo;
+    oXongCuoi = null;          // lượt ghi cuối được kho chấm theo nhóm CŨ (còn từ đã xoá)
   }
   if (conThieu.length) {
     const e = new Error("Chưa lưu được " + conThieu.length + " từ ("
@@ -3411,7 +3450,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   }
   const soTuMoi = item._soTuMoi;
   item._soTuMoi = 0;
-  return { ...await advanceSession(session), soTuMoi };
+  return { ...await advanceSession(session), soTuMoi, tuDaXoa: daXoa.size };
 }
 
 // ⚠️ ĐỌC NGHIÊM. Bản cũ dùng fetchAll: lỗi mạng trả mảng rỗng, và màn hình kết
@@ -4541,18 +4580,29 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
     });
   });
   const moiId = [...new Set(Object.values(cu).flatMap(m => [...m.keys()]))];
-  if (!moiId.length) return;
+  // Từ KHÔNG CÓ NGHĨA NÀO mà chưa có cờ (đề xuất gộp B2): mục toàn từ như thế thì em không mở được lượt nào
+  // để ghi cờ → trang chủ tưởng mục có việc, em mất chuỗi oan. Soi luôn ở đây; ngày thường không có từ nào → 0 lượt mạng.
+  const khongNghia = {};
+  ["od2", "od1", "today"].forEach(k => (bk[k] || []).forEach(w => {
+    if (w?.id && !(w.word_senses || []).length && !cu[k]?.has(w.id)) (khongNghia[k] = khongNghia[k] || []).push(w);
+  }));
+  const tuKhongNghia = Object.values(khongNghia).flat();
+  if (!moiId.length && !tuKhongNghia.length) return;
 
   // Tìm lại chính những từ đó trong danh sách đến hạn (chúng là từ bắt buộc nên
   // luôn nằm trong allDue), rồi thử dựng câu lần nữa với kho câu MỚI NHẤT.
   const tuTheoId = {}; (bk.allDue || []).forEach(w => tuTheoId[w.id] = w);
   const canThu = moiId.map(id => tuTheoId[id]).filter(Boolean);
   let daSua = new Set();
+  const khongDung = new Set();          // từ không nghĩa dựng không nổi câu nào (kể cả câu trong kho)
   try {
-    if (canThu.length) {
-      await napCauHoiChoTu(canThu);
+    if (canThu.length || tuKhongNghia.length) {
+      await napCauHoiChoTu(canThu.concat(tuKhongNghia));
       canThu.forEach(w => {
         if (buildReviewItems(w, bk.all, bk.correctQDate, cfg, 1).length) daSua.add(w.id);
+      });
+      tuKhongNghia.forEach(w => {
+        if (!buildReviewItems(w, bk.all, bk.correctQDate, cfg, 1).length) khongDung.add(w.id);
       });
     }
     // Từ không còn trong danh sách đến hạn nữa (em đã học xong, hoặc PG cho nghỉ)
@@ -4570,6 +4620,9 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
     const con = new Map([...m].filter(([id]) => !daSua.has(id)));
     if (con.size) bk.thieuNoiDung[k] = con;
   });
+  Object.entries(khongNghia).forEach(([k, ws]) => ws.forEach(w => {
+    if (khongDung.has(w.id)) (bk.thieuNoiDung[k] = bk.thieuNoiDung[k] || new Map()).set(w.id, w.term || w.id);
+  }));
 
   // Xoá cờ dưới kho cho những từ đã có nội dung. Ghi hụt cũng không sao: lần mở
   // sau lại soi lại từ đầu, kết quả vẫn đúng — nên chỉ ghi cảnh báo.
@@ -5436,6 +5489,9 @@ function trangThaiMucOn(k, bk, status) {
   // ⚠️ Dựa vào SỐ TỪ TRONG MỤC, không dựa vào số mã lấy ra được. Lấy hụt mã mà
   // vẫn coi là "không có việc" thì mục nào cũng xong — chính là lỗi ở trên.
   if (!w.length) { ra.duLuot = true; ra.xong = true; return ra; }         // không có việc
+  // MỌI từ đều thiếu nội dung → em không làm được gì: với CHUỖI coi như không có việc (PG duyệt 20/12, B2).
+  // Vẫn chưa "xong hẳn" (xong = false), chuông "từ chưa có nghĩa" của thầy/cô vẫn báo.
+  if (tuBatBuoc.length && tuBatBuoc.every(id => thieu.has(id))) { ra.duLuot = true; return ra; }
   // ⚠️ Còn từ THIẾU NỘI DUNG → chưa XONG HẲN, nhưng VẪN ĐỦ CHO CHUỖI khi em đã làm hết phần làm được
   // (PG chốt 25/08/2026, xem xongFlowBatBuoc: "không phạt em vì lỗi soạn nội dung"). Bản cũ trả về sớm ở đây
   // nên chặn luôn chuỗi — luồng thật (_taoPhienOn ghi cờ cho từ không dựng nổi câu) là em mất chuỗi (R1#8).

@@ -21632,7 +21632,7 @@ HARD.unref && HARD.unref();
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
   // ============================================================
   await Promise.all(pending);
-  {
+  // (không bọc khối: khối "đề xuất gộp S1" cuối tệp dùng lại khoR1 / voiDongHoR1)
     // RÀ SOÁT 20/12 logic-em — em riêng (sR1) trên trang riêng, luồng thật, cắt kho giả về độ dài cũ.
     const khoR1 = async (tu, fn, them = null) => {
       const moc = Object.fromEntries(Object.keys(DB).filter(k => Array.isArray(DB[k])).map(k => [k, DB[k].length]));
@@ -21843,7 +21843,6 @@ HARD.unref && HARD.unref();
       if (r.xong) return "từ thiếu nội dung mà mục đã 'xong hẳn'";
       return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn kịp nghĩa: " + JSON.stringify(r);
     }, () => { const k = DB.word_senses.findIndex(d => d.word_id === "r1w0"); DB.word_senses.splice(k, 1); }));
-  }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 
   // ============================================================
@@ -21934,6 +21933,146 @@ HARD.unref && HARD.unref();
     const src = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "admin.html"), "utf8");
     return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
   });
+
+  // --- đề xuất gộp 20/12 S1 (logic em) ---
+  await Promise.all(pending);
+  const BAT_TAB_S1 = `Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new window.Event("visibilitychange"));`;
+  await check("ĐỀ XUẤT GỘP S1 A5: lời chào theo GIỜ VN, không theo múi giờ của máy", () =>
+    voiDongHoR1(datGio => { datGio(ds(0), 14, 0);
+      return khoR1(TU_R1(3), async P => {
+        const r = await P.win.eval(`(async function(){ Date.prototype.getHours = () => 3;   // máy để múi giờ khác: 3 giờ sáng
+          await _showHomeThat(); return document.querySelector("#view-home .chao-loi").textContent; })()`);
+        return r === "Chào buổi chiều" ? true : "14:00 giờ VN mà chào: " + r;
+      });
+    }));
+  await check("ĐỀ XUẤT GỘP S1 A2: trang chủ mở qua đêm, em quay lại tab ngày mới → tự vẽ lại số của hôm nay", () => {
+    const D = ds(0), mai = ds(1);
+    return voiDongHoR1(datGio => { datGio(D, 23, 58);
+      return khoR1(TU_R1(3), async P => {
+        await P.win.eval("_showHomeThat()");
+        const truoc = P.win.document.getElementById("home-date").textContent;
+        datGio(mai, 8, 0);
+        P.win.eval(BAT_TAB_S1);
+        await wait(800);
+        const sau = P.win.document.getElementById("home-date").textContent;
+        const dung = "· " + mai.slice(8, 10) + "/" + mai.slice(5, 7);
+        return sau === dung ? true : `quay lại tab sáng hôm sau vẫn "${sau}" (trước "${truoc}", đúng "${dung}")`;
+      });
+    });
+  });
+  await check("ĐỀ XUẤT GỘP S1 A4: ôn xong ở tab khác, quay lại tab cũ mở bài tập — KHÔNG hiện oan 'Em còn ôn tập chưa xong'", () =>
+    khoR1(TU_R1(12), async P => {
+      await P.win.eval("_showHomeThat()");
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try { await wait(400); await P2.win.eval(`(async function(){ ${LAM_LUOT_R1}; await lamLuot("today", 0); })()`); }
+      finally { P2.win.close(); }
+      P.win.eval(BAT_TAB_S1);
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        const goc = { hop: window.hopKhuyenNghi, sw: window.switchView, ses: window.startExerciseSession, cf: window.confirmBox };
+        let hop = 0;
+        window.hopKhuyenNghi = async () => { hop++; return false; };
+        window.confirmBox = async () => true; window.switchView = () => {};
+        window.startExerciseSession = async () => ({ empty: true });
+        try { await startMode("mcq"); } catch (e) {}
+        finally { Object.assign(window, { hopKhuyenNghi: goc.hop, switchView: goc.sw, startExerciseSession: goc.ses, confirmBox: goc.cf }); }
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ hop, xong: st.done.today || 0 }); })()`));
+      if (r.xong !== 1) return "dựng sai cảnh: tab kia chưa ôn xong " + JSON.stringify(r);
+      return r.hop === 0 ? true : "hộp 'Em còn ôn tập chưa xong' hiện oan dù đã ôn xong ở tab khác";
+    }));
+
+  await check("ĐỀ XUẤT GỘP S1 B2: mục mà MỌI từ đều thiếu nội dung (em không mở được lượt nào) — không mất chuỗi, mục vẫn chưa 'xong hẳn'", () =>
+    khoR1([...TU_R1(4), ["r1k0", 2, -1], ["r1k1", 2, -1]], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const st = await reviewBucketStatus(student.id);
+        const vao = await startReviewBucket(student, "today", bk, true);   // em bấm vào mục: không dựng nổi câu nào
+        const st2 = await reviewBucketStatus(student.id);
+        return JSON.stringify({ today: bk.today.length, od1: bk.od1.length, vao: (vao.thieuNoiDung || []).length,
+          thieu: [...(bk.thieuNoiDung?.today?.keys?.() || [])].length, od1Thieu: !!bk.thieuNoiDung?.od1,
+          chuoi: xongFlowBatBuoc({ ...bk, od1: [] }, st2), chuoiCaHai: xongFlowBatBuoc(bk, st2), xong: xongBatBuoc("today", bk, st2) }); })()`));
+      if (r.today !== 4 || r.od1 !== 2 || r.vao !== 4) return "dựng sai cảnh: " + JSON.stringify(r);
+      if (r.thieu !== 4 || r.od1Thieu) return "trang chủ không biết mục Hôm nay toàn từ thiếu nội dung: " + JSON.stringify(r);
+      if (r.xong) return "mục toàn từ thiếu nội dung mà 'xong hẳn'";
+      if (r.chuoiCaHai !== false) return "mục Quá hạn chưa làm mà vẫn được chuỗi: " + JSON.stringify(r);
+      return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn nghĩa cho cả mục: " + JSON.stringify(r);
+    }, () => { for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1); }));
+
+  await check("ĐỀ XUẤT GỘP S1 B2: luồng thật — em mở trang chủ, mục duy nhất toàn từ thiếu nội dung → kho có dấu ngày học (giữ chuỗi)", () =>
+    khoR1(TU_R1(4), async P => {
+      await wait(600);
+      const dau = DB.study_sessions.filter(x => x.student_id === "sR1" && x.kind === "flow" && String(x.session_date).slice(0, 10) === ds(0));
+      return dau.length === 1 ? true : "mở trang chủ xong không có dấu ngày học: " + dau.length + " dòng flow";
+    }, () => {
+      for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1);
+      // em đã học từ hôm nay (ngày 1 → chưa áp ngưỡng 15/20 từ đang học)
+      DB.question_attempts.push({ id: "aS1b2", student_id: "sR1", word_id: "r1zz", session_id: null, exercise_kind: "mcq",
+        result: "correct", is_first_of_day: true, answered_at: iso(0) });
+    }));
+
+  await check("ĐỀ XUẤT GỘP S1 A3: nối từ — thầy/cô xoá 1 từ + 1 nghĩa khi em đang nối → ghi phần còn lại, sang câu sau, không kẹt 'Thử lại'", () =>
+    khoR1(TU_R1(3), async P => {
+      khoaNgoaiR1(P);
+      const g = [0, 1, 2].map(i => ({ word_id: "r1w" + i, sense_id: "dr1w" + i, term: "rr1w" + i + "x" }));
+      DB.study_sessions.push({ id: "ssS1a3", student_id: "sR1", set_id: "setR1", kind: "set_exercise", mode: "matching",
+        round_no: 1, status: "in_progress", session_date: ds(0), current_index: 0, state: {},
+        question_order: [{ kind: "matching_meaning", group: g }, { word_id: "r1w0", kind: "meaning_mc", options: ["a", "b", "c", "d"], correct: 0 }] });
+      ["vocab_words", "word_senses", "srs_states"].forEach(b => {
+        for (let k = DB[b].length - 1; k >= 0; k--) if (DB[b][k].id === "r1w1" || DB[b][k].word_id === "r1w1") DB[b].splice(k, 1); });
+      DB.word_senses.splice(DB.word_senses.findIndex(d => d.id === "dr1w2"), 1);       // chỉ xoá NGHĨA của r1w2
+      const r = await P.win.eval(`(async function(){
+        const { data } = await sb.from("study_sessions").select("*").eq("id", "ssS1a3"); const ss = data[0];
+        try { await submitMatchingGroup(student.id, ss, ss.question_order[0], { r1w0: "correct", r1w1: "correct", r1w2: "wrong" }); return "ok"; }
+        catch (e) { return "lỗi: " + e.message; } })()`);
+      if (r !== "ok") return r;
+      const ss = DB.study_sessions.find(x => x.id === "ssS1a3");
+      const att = DB.question_attempts.filter(a => a.session_id === "ssS1a3").map(a => a.word_id + ":" + a.result).sort().join(",");
+      if (att !== "r1w0:correct,r1w2:wrong") return "lượt đã ghi: " + att;
+      if (ss.question_order[0].group.some(x => x.word_id === "r1w1")) return "ô nối từ vẫn đòi từ đã xoá — kho không đóng được buổi";
+      return ss.current_index === 1 ? true : "chưa sang câu sau: current_index " + ss.current_index;
+    }));
+
+  // A1: đếm lượt đọc srs_states TRONG LÚC ghi (sau khi câu đã hiện) — đọc sẵn rồi thì 0.
+  const DEM_DOC_KHI_GHI_S1 = (ketQua) => `(async function(){
+    curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+    const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+    curSession = ss; switchView("session"); renderQuestion();
+    await new Promise(r => setTimeout(r, 150));                  // em đang nghĩ
+    const it = ss.question_order[ss.current_index];
+    const goc = sb.from.bind(sb); const bang = [];
+    sb.from = t => { bang.push(t); return goc(t); };
+    try { await submitAnswer(student.id, ss, it, "${ketQua}"); } finally { sb.from = goc; }
+    return JSON.stringify({ bang, w: it.word_id }); })()`;
+  await check("ĐỀ XUẤT GỘP S1 A1: câu đã hiện → bấm đáp án KHÔNG còn đọc trạng thái từ (chỉ một vòng ghi), lịch ôn vẫn đúng", () =>
+    khoR1(TU_R1(3), async P => {
+      const r = JSON.parse(await P.win.eval(DEM_DOC_KHI_GHI_S1("correct")));
+      const st = DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === r.w);
+      const a = DB.question_attempts.filter(x => x.student_id === "sR1" && x.word_id === r.w);
+      if (a.length !== 1 || !a[0].is_first_of_day) return "lượt ghi: " + JSON.stringify(a);
+      if (st.stage !== 3 || st.last_result_date !== ds(0)) return "lịch ôn sai sau lượt đúng đầu ngày: " + JSON.stringify(st);
+      return r.bang.includes("srs_states") ? "bấm đáp án vẫn đọc srs_states rồi mới ghi (2 vòng mạng): " + r.bang.join(",") : true;
+    }));
+  await check("ĐỀ XUẤT GỘP S1 A1: hai tab — tab kia làm đúng từ X SAU khi tab này đã đọc sẵn; tab này bấm sai → lịch ôn giữ kết quả lượt đầu ngày", () =>
+    khoR1(TU_R1(1), async P => {
+      // tab này hiện câu của r1w0 (đọc sẵn bậc 2) rồi em nghĩ lâu
+      await P.win.eval(`(async function(){ curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); curSession = x.session; switchView("session"); renderQuestion();
+        await new Promise(r => setTimeout(r, 150)); })()`);
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try {
+        await wait(400);
+        await P2.win.eval(`recordAttempt("sR1", null, "r1w0", null, "meaning_mc", "correct", null, "tabKiaS1", null, null)`);
+      } finally { P2.win.close(); }
+      const sau2 = JSON.stringify(DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === "r1w0"));
+      const r = await P.win.eval(`(async function(){ try { await submitAnswer(student.id, curSession, curSession.question_order[curSession.current_index], "wrong"); return "ok"; }
+        catch (e) { return "lỗi: " + e.message; } })()`);
+      if (r !== "ok") return r;
+      const st = DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === "r1w0");
+      const a = DB.question_attempts.filter(x => x.student_id === "sR1" && x.word_id === "r1w0");
+      if (a.length !== 2 || a.filter(x => x.is_first_of_day).length !== 1) return "lượt ghi: " + JSON.stringify(a.map(x => [x.result, x.is_first_of_day]));
+      return JSON.stringify(st) === sau2 ? true : "lượt sau (dữ liệu đọc sẵn cũ) ghi đè lịch ôn: " + sau2 + " → " + JSON.stringify(st);
+    }));
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
