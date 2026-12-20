@@ -2275,7 +2275,7 @@
             ? `<span class="badge red">hết lượt hôm nay</span>`
             : `<span class="badge">lượt ${Math.min(ms.completedToday + 1, cfg.max_rounds_per_day)}/${cfg.max_rounds_per_day} hôm nay</span>`;
         } else {
-          status = `<span class="badge green">không giới hạn lượt</span>`;
+          status = "";   // B8 20/12: dạng tự do để trống — nhãn "không giới hạn lượt" từng lặp ở 7 dòng
         }
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
@@ -2283,7 +2283,7 @@
           <span class="m-ico">${icon(m.icon)}</span>
           <span class="m-name">${esc(m.label)}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
-          <span class="m-status">${status}</span>${cancel}`;
+          ${status ? `<span class="m-status">${status}</span>` : ""}${cancel}`;
         // Thẻ nổi là <div> (trong có nút thật) — bọc cả thẻ bằng <button> thì không lồng được nút chính.
         if (noi) return { k, locked, html: `<div class="mode-card primary noi">${ruot}
           <button class="btn-sun m-nut" onclick="moBaiTap('${k}')">${ms.inProgress ? "Làm tiếp" : "Làm dạng này"}</button></div>` };
