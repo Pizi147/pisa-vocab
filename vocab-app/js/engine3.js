@@ -4914,6 +4914,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   // hiện "lượt 4/3" thì em không hiểu chuyện gì đang xảy ra.
   // Lượt bù ấy mang số 3 — vẫn là lượt cuối, chỉ là làm nốt phần chưa được hỏi.
   const roundNo = Math.min(doneRounds + 1, REVIEW_MAX_ROUNDS);
+  let chiChuaHoi = false;   // lượt chỉ gồm từ CHƯA HỀ hỏi (⚡ ưu tiên, vừa có nội dung) — trang em nói đúng chuyện (R1#7)
   if (roundNo > 1) {
     // ⚠️ DÙNG ĐÚNG KẾT QUẢ CANONICAL của reviewBucketStatus, không đọc lại lần nữa
     // bằng một đường khác. Hai đường đọc là hai cơ hội cho hai câu trả lời khác
@@ -4926,6 +4927,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
     // em không bao giờ học được chúng trong ngày hôm nay.
     const chuaHoiSet = new Set(chuaHoi);
     words = pool.filter(w => wrong.has(w.id) || chuaHoiSet.has(w.id));
+    chiChuaHoi = words.length > 0 && words.every(w => !wrong.has(w.id));
     if (!words.length) {
       // ⚠️ Còn từ CHƯA CÓ NỘI DUNG thì tuyệt đối không được báo "đúng hết rồi".
       const con = buckets.thieuNoiDung && buckets.thieuNoiDung[bucketKey];
@@ -4998,7 +5000,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   const ssV16 = await layHoacTaoPhien({
     student: student.id, kind: "daily_review", set: null, mode: bucketKey,
     round: roundNo, cau: items, state: trangThai, ngay: todayStr() });
-  if (ssV16) return { session: ssV16, roundNo, retry: roundNo > 1 };
+  if (ssV16) return { session: ssV16, roundNo, retry: roundNo > 1, chiChuaHoi };
   const { data: session, error } = await sb.from("study_sessions").insert({
     student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
     round_no: roundNo, question_order: items, current_index: 0,
@@ -5006,7 +5008,7 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
     session_date: todayStr()
   }).select().single();
   if (error) throw error;
-  return { session, roundNo, retry: roundNo > 1 };
+  return { session, roundNo, retry: roundNo > 1, chiChuaHoi };
 }
 // Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
 async function sessionWrongWords(studentId, sessionId) {

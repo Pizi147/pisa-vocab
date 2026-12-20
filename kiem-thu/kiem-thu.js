@@ -21377,6 +21377,7 @@ HARD.unref && HARD.unref();
 
 
 
+
   // ============================================================
   // RÀ SOÁT 20/12 logic-em (R1) — lỗi logic phía em, chạy LUỒNG THẬT trên em riêng sR1.
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
@@ -21570,6 +21571,19 @@ HARD.unref && HARD.unref();
           nut: document.getElementById("rh-khoi").textContent.replace(/\\s+/g, " ") }); })()`));
       if (r.cau !== 5) return "demConLai lượt 2: " + r.cau + " câu cho 5 từ (đúng: 5)";
       return /Làm lại 5 từ sai · ≈ 5 phút/.test(r.nut) ? true : "nút tab Ôn tập: " + r.nut;
+    }));
+    await check("RÀ SOÁT 20/12 R1#7: ⚡ ưu tiên một từ sau khi đã xong lượt 1 (đúng hết) — lượt bù báo 'làm nốt từ chưa ôn', không báo 'làm lại từ sai'", () =>
+      khoR1([...TU_R1(6), ["r1u0", 3, 6]], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){ ${LAM_LUOT_R1};
+        await lamLuot("today", 0);
+        const st = { stage: 3, next_review_date: "${ds(6)}", word_id: "r1u0" };
+        const kq = await uuTienOnTu(student.id, "r1u0", st);
+        if (!kq.ok) return JSON.stringify({ loi: kq.error });
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true);
+        return JSON.stringify({ chi: !!x.chiChuaHoi, tu: (x.session?.question_order || []).map(it => it.word_id) }); })()`));
+      if (r.loi) return r.loi;
+      return r.chi && r.tu.every(w => w === "r1u0") && r.tu.length ? true : "lượt bù: " + JSON.stringify(r);
     }));
   }
   // --- hết RÀ SOÁT 20/12 logic-em ---

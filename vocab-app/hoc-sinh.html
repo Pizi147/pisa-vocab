@@ -1643,6 +1643,7 @@
           "Mỗi mục ôn tập chỉ làm tối đa 3 lượt/ngày để em không bị quá tải. Mai em ôn tiếp nhé.");
         curSession = res.session; _bkLucMoBuoi = curBuckets; _ngayMoBuoi = todayStr();
         if (res.resumed) toast("Tiếp tục bài ôn đang làm dở");
+        else if (res.chiChuaHoi) toast("Làm nốt các từ chưa ôn hôm nay");
         else if (res.retry) toast(`Lượt ${res.roundNo}/${REVIEW_MAX_ROUNDS} — chỉ làm lại các từ trả lời sai`);
         renderQuestion();
       } catch (e) { console.warn("bắt đầu ôn:", e?.message || e); toast(loiDeHieu(e), true); veChoCu(); }
