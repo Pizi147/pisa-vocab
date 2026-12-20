@@ -21,7 +21,7 @@
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));}</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="trang-thay">
   <div class="topbar">
     <span class="brand"><span data-ic="book"></span> PISA <span class="brand-accent">Vocab</span> <span class="brand-sub">Quản trị</span></span>
     <!-- 4 tab chính. "Nội dung" gộp Bộ từ + Kho câu hỏi (hai thứ luôn đi cùng
@@ -175,8 +175,8 @@
         <div class="quickchips" id="pg-quick"></div>
         <div id="pg-quick-result"></div>
         <div class="section-title"><h2>Theo lớp</h2><span class="line"></span>
-          <select id="pg-cls-sort" class="nho-loc" onchange="renderProgressClasses()" style="max-width:220px;margin:0">
-            <option value="order">Đã sắp xếp</option>
+          <select id="pg-cls-sort" class="nho-loc" aria-label="Sắp xếp các lớp" onchange="renderProgressClasses()" style="max-width:220px;margin:0">
+            <option value="order">Thứ tự đã xếp</option>
             <option value="overdue">Quá hạn nhiều</option>
             <option value="quiet">Em im ắng nhiều</option>
             <option value="acc">Tỷ lệ đúng thấp</option>
@@ -222,7 +222,7 @@
           <select id="pgc-doi-lop" onchange="openClassProgress(this.value === 'none' ? null : this.value)"
                   data-tip="Chuyển nhanh sang lớp khác" style="max-width:210px;margin:0"></select>
           <span class="sub" id="pgc-sub"></span>
-          <select id="in-ky-lop" class="nho-loc" aria-label="Khoảng thời gian của báo cáo" style="max-width:110px;margin:0"><option value="7">7 ngày</option><option value="30">30 ngày</option></select>
+          <select id="in-ky-lop" class="nho-loc" aria-label="Khoảng thời gian của bản in" style="max-width:170px;margin:0"><option value="7">Bản in 7 ngày</option><option value="30">Bản in 30 ngày</option></select>
           <button class="btn-ghost btn-sm" style="margin:0" onclick="inBaoCaoLop()" data-tip="Mỗi em một trang A4">In báo cáo cả lớp</button>
         </div>
         <div class="tiles" id="pgc-tiles"></div>
@@ -263,7 +263,7 @@
                trang học sinh chạy, nên không có chuyện hai bên nói khác nhau. -->
           <button class="btn-ghost btn-sm" style="margin:0" onclick="xemNhuHocSinh()"
                   data-tip="Dựng lại trang chủ đúng như em đang nhìn thấy"><span data-ic="eye"></span> Xem với tư cách học sinh</button>
-          <select id="in-ky-hs" class="nho-loc" aria-label="Khoảng thời gian của báo cáo" style="max-width:110px;margin:0"><option value="7">7 ngày</option><option value="30">30 ngày</option></select>
+          <select id="in-ky-hs" class="nho-loc" aria-label="Khoảng thời gian của bản in" style="max-width:170px;margin:0"><option value="7">Bản in 7 ngày</option><option value="30">Bản in 30 ngày</option></select>
           <button class="btn-ghost btn-sm" style="margin:0" onclick="inBaoCaoEm()" data-tip="In báo cáo 1 trang A4 (chọn Lưu thành PDF ở hộp in nếu cần file)">In báo cáo</button>
         </div>
         <div class="tiles" id="dt-tiles"></div>
@@ -413,10 +413,10 @@
         <summary style="cursor:pointer"><b><span data-ic="target"></span> Ai được học bộ này?</b></summary>
         <div id="sd-publish" style="margin:14px 0"></div>
         <div class="field-row" style="border-top:1px solid var(--border);padding-top:14px">
-          <div class="field"><label>Gán cho lớp</label><select id="sd-asg-class"></select></div>
-          <div class="field"><label>Hoặc học sinh cụ thể</label><select id="sd-asg-student"></select></div>
-          <div class="field"><label>Deadline (tùy chọn)</label><input type="date" id="sd-asg-deadline"></div>
-          <div class="field" style="flex:0 0 auto"><button onclick="addAssignment()">+ Gán</button></div>
+          <div class="field"><label for="sd-asg-class">Gán cho lớp</label><select id="sd-asg-class"></select></div>
+          <div class="field"><label for="sd-asg-student">Hoặc học sinh cụ thể</label><select id="sd-asg-student"></select></div>
+          <div class="field"><label for="sd-asg-deadline">Hạn học xong (tuỳ chọn)</label><input type="date" id="sd-asg-deadline"></div>
+          <div class="field" style="flex:0 0 auto"><button onclick="addAssignment()">Gán</button></div>
         </div>
         <div id="sd-asg-list" style="margin-top:14px"></div>
       </details>
@@ -520,7 +520,7 @@
 
       <div class="card">
         <div class="toolbar" style="margin-bottom:6px">
-          <h2 class="h-nho" style="margin:0"><span data-ic="settings"></span> Tham số Spaced Repetition</h2>
+          <h2 class="h-nho" style="margin:0"><span data-ic="settings"></span> Lịch ôn tự động</h2>
           <span class="spacer"></span>
           <button class="btn-sm btn-ghost" onclick="toggleAllHelp()" id="cfg-help-btn"><span data-ic="bulb"></span> Hiện giải thích tất cả</button>
           <button class="btn-sm btn-ghost" onclick="resetSrsDefaults()">↺ Về mặc định</button>
@@ -701,7 +701,7 @@
       goc.innerHTML = `
         <div class="bl-back" onclick="if(event.target===this)dongBangLenh()">
           <div class="bl-hop" role="dialog" aria-label="Tìm kiếm và lệnh">
-            <input id="bl-o" class="bl-o" autocomplete="off" spellcheck="false"
+            <input id="bl-o" class="bl-o" autocomplete="off" spellcheck="false" aria-label="Tìm học sinh, lớp, bộ từ, từ vựng hoặc gõ lệnh"
                    placeholder="Tìm học sinh, lớp, bộ từ, từ vựng…  (gõ &gt; để xem lệnh)">
             <div id="bl-ds" class="bl-ds"></div>
             <div class="bl-chan">
@@ -709,6 +709,7 @@
               <span><kbd>Enter</kbd> mở</span>
               <span><kbd>Esc</kbd> đóng</span>
               <span><kbd>&gt;</kbd> lệnh</span>
+              <button type="button" class="btn-ghost btn-sm bl-dong" onclick="dongBangLenh()">Đóng</button>
             </div>
           </div>
         </div>`;
@@ -939,6 +940,9 @@
       if (doi) { doi.innerHTML = icon("sun", "ic-sun") + icon("moon", "ic-moon"); capNhatNutMau(); }
       document.addEventListener("click", e => {
         if (tk?.open && (!tk.contains(e.target) || e.target.closest(".tb-phai button"))) tk.open = false;
+        // RÀ SOÁT 20/12 U2: ô "?" (Đạt chuỗi, Ngày học) — điện thoại không rê chuột, chạm là hiện lời giải (như trang em)
+        const hoi = e.target.closest?.(".k-hoi[data-tip]");
+        if (hoi && matchMedia("(hover: none)").matches) toast(hoi.dataset.tip);
       });
       document.addEventListener("keydown", e => {
         if (e.key === "Escape" && tk?.open && !document.querySelector(".modal-back")) {
@@ -3095,9 +3099,9 @@
           <!-- M3: chọn cách sắp xếp danh sách học sinh. "Thứ tự tự sắp" giữ
                nguyên thứ tự bạn kéo-thả; các lựa chọn khác sắp lại tạm thời. -->
           <div class="hs-sapxep">
-            <label class="muted">Sắp xếp</label>
+            <label class="muted" for="hs-sort">Sắp xếp</label>
             <select id="hs-sort" onchange="doiSapXepHS(this.value)">
-              ${[["tu","Tự sắp (kéo-thả)"],["quiet","Im ắng lâu nhất"],
+              ${[["tu","Thứ tự đã xếp"],["quiet","Im ắng lâu nhất"],
                  ["od","Nợ nhiều từ nhất"],["acc","Tỷ lệ đúng thấp"],["name","Tên A → Z"]]
                 .map(([v,t]) => `<option value="${v}" ${v === _kieuSapHS ? "selected" : ""}>${t}</option>`).join("")}
             </select>
@@ -3979,10 +3983,10 @@
           ? `<span class="badge green">${icon("globe")} Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',false)">Chuyển sang giới hạn</button>`
           : `<span class="badge orange">${icon("lock")} Giới hạn</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',true)">Công khai toàn trường</button>`}</div>
         <div class="field-row">
-          <div class="field"><label>Gán cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
-          <div class="field"><label>Hoặc học sinh</label><select id="qa-student"></select></div>
-          <div class="field"><label>Deadline</label><input type="date" id="qa-deadline"></div>
-          <div class="field" style="flex:0 0 auto"><button onclick="qaAdd('${setId}')">+ Gán</button></div>
+          <div class="field"><label for="qa-class">Gán cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
+          <div class="field"><label for="qa-student">Hoặc học sinh</label><select id="qa-student"></select></div>
+          <div class="field"><label for="qa-deadline">Hạn học xong (tuỳ chọn)</label><input type="date" id="qa-deadline"></div>
+          <div class="field" style="flex:0 0 auto"><button onclick="qaAdd('${setId}')">Gán</button></div>
         </div>
         <h4 style="margin:12px 0 6px">Đang gán cho:</h4><div id="qa-list">${cur}</div>
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
@@ -4077,9 +4081,9 @@
       const clsOpts = classes.map(c => `<option value="c:${c.id}">🏫 ${esc(c.name)}</option>`).join("");
       const stOpts = students.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("");
       modal(`<h3>${icon("target")} Gán ${selectedSets.size} bộ đã chọn</h3>
-        <label>Chọn 1 hoặc nhiều lớp / học sinh (giữ Ctrl để chọn nhiều)</label>
+        <label for="ba-targets">Chọn 1 hoặc nhiều lớp / học sinh (máy tính: giữ Ctrl để chọn nhiều)</label>
         <select id="ba-targets" multiple size="10" style="height:auto">${clsOpts}${stOpts}</select>
-        <label>Deadline chung (tùy chọn)</label><input type="date" id="ba-deadline">
+        <label for="ba-deadline">Hạn học xong chung (tuỳ chọn)</label><input type="date" id="ba-deadline">
         <p class="muted">Các bộ đang "công khai toàn trường" sẽ được chuyển về chế độ giới hạn để việc gán có tác dụng.</p>
         <button onclick="doBulkAssign()">Gán</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
@@ -7025,7 +7029,7 @@
       const text = lines.join("\n");
       modal(`<h3>${icon("clipboard")} Báo cáo tuần</h3>
         <p class="muted">Sinh từ dữ liệu 7 ngày gần nhất. Bấm Sao chép rồi dán vào Zalo / email.</p>
-        <textarea id="wr-text" style="min-height:340px;font-family:ui-monospace,Consolas,monospace;font-size:.85rem">${esc(text)}</textarea>
+        <textarea id="wr-text" style="min-height:340px;font-size:.92rem;line-height:1.6">${esc(text)}</textarea>
         <button onclick="copyReport()">${icon("clipboard")} Sao chép</button>
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
     }

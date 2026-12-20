@@ -4111,3 +4111,55 @@ body.dt-dang-choi { overflow: hidden; }
 .dt-ds-bo li b { font-weight: 500; color: var(--muted); }
 .dt-ket-nut { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
 .dt-ket-nut button { margin: 0; }
+
+/* =====================================================================
+   RÀ SOÁT 20/12 U2 — trang thầy (body.trang-thay) + trang phụ
+   ===================================================================== */
+/* Dấu "›" giữa các mục đường dẫn: màu --border (1.2:1) gần như vô hình → chữ phụ */
+.crumbs .sep { color: var(--muted); }
+/* Menu tài khoản: "Chơi đoán từ" là <a class="btn"> — cùng dáng các mục khác (trước có viền riêng) */
+.trang-thay .tai-khoan .tb-phai a.btn {
+  width: 100%; justify-content: flex-start; margin: 0; min-height: 44px;
+  border-radius: calc(var(--r-md) - var(--s-2)); box-shadow: none;
+  border-color: transparent; background: transparent; font-size: .95rem;
+}
+.trang-thay .tai-khoan .tb-phai a.btn:hover { background: var(--card2); }
+/* Thẻ lớp ở Tổng quan: 3 số luôn MỘT hàng (768px từng rớt "từ quá hạn" xuống dòng) */
+.ov-the-so { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2) var(--s-4); }
+/* "Vừa xem": nút là flex căn giữa → tên dài bị cắt cả HAI đầu (chỉ thấy khúc giữa tên),
+   dấu "…" không chạy trên flex. Khối thường thì cắt cuối, có "…". */
+.vx-chip { display: block; text-align: left; }
+/* Máy cảm ứng: kéo-thả HTML5 không chạy bằng ngón tay → ẩn tay cầm ⠿ (sắp xếp bằng nút "Sắp xếp lớp"
+   / ô Sắp xếp); chữ phím tắt "Ctrl K", ↑ ↓ Enter Esc vô nghĩa khi không có bàn phím. */
+@media (hover: none) and (pointer: coarse) {
+  .trang-thay .draghandle { display: none; }
+  .trang-thay .o-mo-banglenh .phim-tat, .trang-thay .bl-chan span:not(:last-of-type) { display: none; }
+  .trang-thay .bl-chan { align-items: center; }
+}
+/* Bảng lệnh: máy có chuột đóng bằng Esc / bấm ra ngoài; máy cảm ứng có nút "Đóng" */
+.bl-dong { display: none; margin: 0 0 0 auto; }
+@media (hover: none) and (pointer: coarse) { .trang-thay .bl-dong { display: inline-flex; } }
+/* Vùng chạm ≥ 44px trên điện thoại + máy tính bảng cảm ứng (trước: tab 30, ô tìm + chuông 26, nút 36–41, ✕ chuông 28) */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .trang-thay .topbar nav a { padding-top: 13px; padding-bottom: 13px; }
+  body.trang-thay .o-mo-banglenh, body.trang-thay .bell-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+  body.trang-thay .tai-khoan > summary { width: 44px; height: 44px; }
+  .trang-thay :is(button, .btn, select, .qchip):not(.k-hoi):not(.info-dot):not(.vx-chip) { min-height: 44px; }
+  .trang-thay .vx-chip { padding-top: 12px; padding-bottom: 12px; line-height: 20px; }
+  .trang-thay .btn-icon { min-width: 44px; }
+  .trang-thay input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  .trang-game input:not([type=checkbox]):not([type=radio]) { min-height: 44px; }
+  /* tiêu đề thẻ gập ("Cài đặt bộ", "Ai được học bộ này?", "Thêm từ mới") cao 25px */
+  .trang-thay details.card > summary { padding-top: 10px; padding-bottom: 10px; }
+  /* tên em (Lớp & HS), "✕ bỏ gán", "Xem lại các mục đã ẩn": chữ nhỏ trong dòng → nới vùng chạm */
+  .trang-thay tr[data-stu] td > a { display: inline-flex; align-items: center; min-height: 44px; }
+  .trang-thay .assign-row a, .trang-thay #bell-panel a.muted { display: inline-block; padding: 12px 0; margin: -12px 0; }
+  .trang-thay .bell-panel .noti .n-x { width: 44px; height: 44px; }
+  /* liên kết đường dẫn (Tiến độ › Lớp 8A1): nới vùng chạm, không đẩy dòng */
+  .trang-thay .crumbs a { padding: 12px 0; margin: -12px 0; }
+  .trang-thay .info-dot, .trang-thay .kpi .k-hoi { position: relative; }
+  .trang-thay .info-dot::before, .trang-thay .kpi .k-hoi::before { content: ""; position: absolute; inset: -12px; }
+  /* Đoán từ: nút Dừng lúc chơi + hai nút màn kết quả; game nháp: đầu trang + nút */
+  .trang-doan-tu #dt-dung-lai, .trang-doan-tu .dt-ket-nut button,
+  .trang-game .topbar .btn-sm, .trang-game button { min-height: 44px; min-width: 44px; }
+}

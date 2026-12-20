@@ -93,6 +93,13 @@ const MAN = [
   ["quan-tri-dong-tien-do", "admin.html", "loadProgressData().then(() => openClassProgress('c1'))"],
   ["quan-tri-dong-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
   ["quan-tri-dong-tong-quan", "admin.html", null],
+  // RÀ SOÁT 20/12 U2: các màn thầy dùng hằng ngày còn thiếu ảnh
+  ["quan-tri-bang-lenh", "admin.html", "moBangLenh('trang')"],
+  ["quan-tri-chuong", "admin.html", "openBell(); new Promise(r => setTimeout(r, 1500))"],
+  ["quan-tri-gan-nhanh", "admin.html", "showTab('sets'); new Promise(r => setTimeout(r, 800)).then(() => quickAssign('set1'))"],
+  ["quan-tri-chi-tiet-bo", "admin.html", "openSetDetail('set1')"],
+  ["quan-tri-bao-cao-tuan", "admin.html", "weeklyReport()"],
+  ["quan-tri-hop-xac-nhan", "admin.html", "confirmBox({ title: 'Xoá học sinh này?', message: 'Em <b>Nguyễn Thị Thuỳ Trang</b> sẽ mất toàn bộ tiến độ.', note: 'Không khôi phục được.', danger: true, okText: 'Xoá' }); 0"],
   ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
@@ -306,7 +313,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     }
     // DO=1 (U1 10/12): dò màn học sinh — nút chạm < 44px, tràn ngang, chữ bị cắt, tương phản
     // chữ < 4.5:1 (màu quy về rgb bằng canvas nên đọc được cả color-mix/oklab). Công cụ dò để sửa tay.
-    if (process.env.DO === "1" && !ten.startsWith("quan-tri")) {
+    if (process.env.DO === "1" && (!ten.startsWith("quan-tri") || process.env.DO_QT === "1")) {   // DO_QT=1: dò cả màn quản trị (U2 20/12)
       const d = await p.evaluate(([W, dt]) => {
         const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
         const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
