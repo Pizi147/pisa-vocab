@@ -21935,6 +21935,119 @@ HARD.unref && HARD.unref();
     return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
   });
 
+  // ============================================================
+  // ĐỀ XUẤT GỘP 20/12 — S2 trang thầy (docs/superpowers/plans/2026-12-20-lam-de-xuat-gop.md)
+  // ============================================================
+  // --- ĐỀ XUẤT GỘP S2 A6 ---
+  await check("ĐỀ XUẤT GỘP S2 A6 (D3): lượt đọc chen lúc đang ghi KHÔNG giữ số cũ — ghi xong xoá đệm thêm lần nữa", async () => {
+    const W = FA.win;
+    W.eval("bustQueryCache()");
+    const p = W.eval(`sb.from("classes").update({ level: "5.5" }).eq("id", "c1")`);
+    await W.eval(`cachedFetchAll("a6:lop", () => sb.from("classes").select("id").order("id"))`);
+    await p;
+    const conTu = W.eval(`_qCache.has("a6:lop")`);
+    // đường RPC (ghi lượt) cũng vậy
+    const p2 = W.eval(`sb.rpc("lay_hoac_tao_phien_v16", {})`);
+    await W.eval(`cachedFetchAll("a6:phien", () => sb.from("study_sessions").select("id").order("id"))`);
+    await Promise.resolve(p2).catch(() => {});
+    const conRpc = W.eval(`_qCache.has("a6:phien")`);
+    W.eval("bustQueryCache()");
+    return conTu ? "ghi bảng classes xong mà đệm vẫn giữ lượt đọc chen giữa (số cũ tới 25 giây)"
+      : conRpc ? "ghi qua RPC xong mà đệm vẫn giữ lượt đọc chen giữa" : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A8 ---
+  await check("ĐỀ XUẤT GỘP S2 A8 (T3): hộp xoá học sinh có nút 'Khoá tài khoản thay vì xoá' — bấm là khoá, em còn nguyên", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("loadClasses()");
+    const cu = DB.students.find(s => s.id === "s2").is_active;
+    const p = W.eval("delStudent('s2')");
+    await wait(20);
+    const nut = [...d.querySelectorAll("[data-choice]")].find(b => /Khoá tài khoản thay vì xoá/.test(b.textContent));
+    if (!nut) { d.querySelector("[data-dlg] [data-no]")?.click(); await p; return "hộp xoá chưa có nút 'Khoá tài khoản thay vì xoá'"; }
+    nut.click(); await p; await wait(50);
+    try {
+      const s2 = DB.students.find(s => s.id === "s2");
+      if (!s2) return "bấm Khoá mà em bị xoá";
+      return s2.is_active === false ? true : "bấm Khoá mà tài khoản chưa khoá";
+    } finally { const s2 = DB.students.find(s => s.id === "s2"); if (s2) s2.is_active = cu; W.eval("bustQueryCache()"); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A9 ---
+  await check("ĐỀ XUẤT GỘP S2 A9 (T5): bấm ô 'Em đã học hôm nay' → có nhóm 'mới làm vài câu' (1–9 câu)", async () => {
+    const W = FA.win, d = W.document, nA = DB.question_attempts.length;
+    const don = dungEmE1("sA9", "cA9", null, null, [{ next_review_date: dsRV(5) }]);
+    for (let k = 0; k < 4; k++) DB.question_attempts.push({ id: "sA9q" + k, student_id: "sA9", session_id: "x", word_id: "w1",
+      question_id: null, exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: new Date().toISOString() });
+    W.eval("bustQueryCache()");
+    try {
+      await W.eval("_loadOverviewThat()");
+      W.eval("pgStat = {}");
+      await W.eval("moDsHocSinh('chua-hoc-hom-nay')");
+      const t = chuE1(d.getElementById("panel-than"));
+      const i = t.indexOf("Mới làm vài câu");
+      if (i < 0) return "danh sách chưa có nhóm 'Mới làm vài câu'";
+      const sau = t.slice(i);
+      return /Em sA9/.test(sau) && /4 câu/.test(sau) ? true : `em làm 4 câu không nằm trong nhóm: "${sau.slice(0, 160)}"`;
+    } finally { W.eval("dongPanel()"); DB.question_attempts.length = nA; don(); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A10 ---
+  await check("ĐỀ XUẤT GỘP S2 A10 (T6): Sửa thông tin — đổi lớp thì hiện một dòng nhắc bộ cũ/bộ mới", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("loadClasses()");
+    W.eval("editStudent('s1')");
+    try {
+      const sel = d.getElementById("es-class"), nhac = d.getElementById("es-lop-nhac");
+      if (!nhac) return "không có dòng nhắc dưới ô Lớp";
+      if (!nhac.hidden) return "chưa đổi lớp mà đã hiện dòng nhắc";
+      sel.value = ""; sel.dispatchEvent(new W.Event("change"));
+      if (nhac.hidden || !/bộ/.test(nhac.textContent)) return "đổi lớp mà không nhắc chuyện bộ";
+      sel.value = "c1"; sel.dispatchEvent(new W.Event("change"));
+      return nhac.hidden ? true : "chọn lại lớp cũ mà dòng nhắc vẫn hiện";
+    } finally { W.eval("closeModal()"); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A11 ---
+  check("ĐỀ XUẤT GỘP S2 A11 (T7): Tiến độ theo bộ không ghi 'N lượt đến hạn / lượt đã thuộc' (dễ hiểu là lượt làm bài)", () => {
+    const html = docApp("admin.html");
+    return /lượt đến hạn|lượt đã thuộc/.test(html) ? "còn chữ 'lượt đến hạn' / 'lượt đã thuộc'" : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 B4 ---
+  await check("ĐỀ XUẤT GỘP S2 B4 (T1): ô 'Từ quá hạn' thêm dòng phụ 'N từ của bộ trễ hạn em chưa mở'", async () => {
+    const W = FA.win, d = W.document, nS = DB.students.length;
+    const doc = async () => {
+      W.eval("bustQueryCache()");
+      await W.eval("_loadOverviewThat()"); await W.eval("loadNotifications()"); W.eval("veBangTin()");
+      const o = [...d.querySelectorAll("#ov-pulse .tile")].find(t => /Từ quá hạn/.test(chuE1(t.querySelector(".t-lab"))));
+      const m = chuE1(o?.querySelector(".t-sub")).match(/(\d+) từ của bộ trễ hạn em chưa mở/);
+      return { n: m ? +m[1] : 0, chu: chuE1(o?.querySelector(".t-sub")) };
+    };
+    const truoc = await doc();
+    DB.students.push({ id: "sB4", display_name: "Em sB4", username: "sB4", class_id: "cB4", is_active: true });
+    const don = dungEmF("sB4", 8, -3);
+    try {
+      const sau = await doc();
+      return sau.n - truoc.n === 8 ? true : `bộ trễ hạn 8 từ em chưa mở: ô ghi "${sau.chu}" (trước "${truoc.chu}")`;
+    } finally { don(); DB.students.length = nS; W.eval("bustQueryCache()"); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 B5 ---
+  await check("ĐỀ XUẤT GỘP S2 B5 (T2): ghi ngưỡng ngay trên tiêu đề 'Em cần chú ý' (≥ 3 ngày) và 'Em cần nhắc hôm nay' (≥ 1 ngày)", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("_loadOverviewThat()"); W.eval("veBangTin()");
+    const nhac = chuE1(d.getElementById("ov-nhac-tieu"));
+    const chuY = [...d.querySelectorAll("#ov-pulse .tile .t-lab")].map(chuE1).find(t => /cần chú ý/.test(t)) || "";
+    const loi = [];
+    if (!/≥ ?1 ngày/.test(nhac)) loi.push(`tiêu đề Em cần nhắc chưa ghi ngưỡng: "${nhac}"`);
+    if (!/≥ ?3 ngày/.test(chuY)) loi.push(`tiêu đề Em cần chú ý chưa ghi ngưỡng: "${chuY}"`);
+    if (!/id="ov-nhac-tieu"[^<]*<span/.test(docApp("admin.html"))) loi.push("tiêu đề tĩnh (trước khi vẽ) chưa có ngưỡng");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- hết ĐỀ XUẤT GỘP S2 ---
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
 
