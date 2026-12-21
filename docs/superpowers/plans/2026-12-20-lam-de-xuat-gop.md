@@ -8,7 +8,7 @@ Chi tiết từng mục: báo cáo gốc `docs/ra-soat/2026-12-20-*.md`, tra the
 Nền: main sau PR #115 (CACHE v192). Không SQL mới.
 
 ## Cách làm chung (mọi session con)
-- Mỗi việc một phép thử ĐỎ→XANH (kiem-thu/kiem-thu.js hoặc kiem-thu-mobile.js). Đặt khối phép thử MỚI ở cuối, trước "chờ mọi phép thử bất đồng bộ", có dòng `// --- <tên đợt> <mã> ---` đầu khối.
+- Mỗi việc một phép thử ĐỎ→XANH. Từ 21/12 (S4) bộ logic chia 3 tệp: khối MỚI đặt cuối kiem-thu/kiem-thu-3.js (cần F/FA/dungEmF/chuE1 thì cuối kiem-thu-2.js; xem kiem-thu/README.md), hoặc kiem-thu-mobile.js; trước "chờ mọi phép thử bất đồng bộ", có dòng `// --- <tên đợt> <mã> ---` đầu khối.
 - Theo DESIGN.md: dịu, một màu nhấn, không nhấp nháy/rung, vùng chạm ≥ 44px. Chữ cho em: ngắn, lớp nhỏ đọc được.
 - Không đụng: bảo mật (RLS, mật khẩu), AI soạn câu, App Store. Không đổi luật học ngoài B2.
 - Sửa style.css → chạy `node kiem-thu/tach-css-dang-nhap.js`.
