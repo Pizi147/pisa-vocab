@@ -21,5 +21,12 @@
 
 Tên 1119 phép thử trước/sau so khớp từng dòng (sort + diff: giống hết).
 
-## D7 — (đang làm)
+## D7 — mốc 2 giây đếm vòng (XONG)
+- Bỏ `TRE_GIA` (trễ giả 25ms + bấm giờ). Thêm `VONG` + `demVong(fn, tran)` ở phần dùng chung: mọi lượt `.from()` và `rpc`
+  xếp hàng, chỉ trả cả hàng (= 1 vòng) khi trang đã chạy hết việc đang dở → số vòng = độ sâu chuỗi chờ, không theo máy.
+- Bản cũ bỏ sót rpc (trả ngay); nay rpc cũng là một vòng.
+- Tự-kiểm trong cùng phép thử (không thêm mục): 2 lượt song song = 1 vòng; 2 nối đuôi + rpc = 3 vòng.
+- Số: cũ (giây/25ms, dao động) Tổng quan 3,2 · Lớp&HS 3,4–4,0 · Bộ từ 3,6–4,0 · Tiến độ 2,1–2,6 · Trang chủ 4,1–4,4 · Ôn tập 1,2–1,3
+  → mới (vòng, cố định) 2 · 1 · 2 · 1 · 3 · 1 · Mở một bộ 1. Trần vẫn 8.
+- CAY-CODE.md dòng "Muốn biết một thao tác mất bao lâu": `TRE_GIA` → `demVong` (phép thử cây code bắt tên đã xoá).
 ## Mục 3 — ảnh hộp gợi ý hẹp (chưa làm)

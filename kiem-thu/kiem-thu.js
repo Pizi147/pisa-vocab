@@ -434,17 +434,41 @@ function makeQuery(table) {
       const val = this._head ? { data: null, count: out.length, error: null }
         : this._single ? { data: out[0] || null, error: out.length || this._single === 2 ? null : { message: "no row" } }
         : { data: out, count: out.length, error: null };
-      return (TRE_GIA ? new Promise(r => setTimeout(() => r(val), TRE_GIA))
-                      : Promise.resolve(val)).then(res);
+      return (VONG ? new Promise(r => VONG.push(() => r(val))) : Promise.resolve(val)).then(res);
     }
   };
   return q;
 }
 let QCOUNT = 0;
-// ⚠️ ĐỘ TRỄ GIẢ — mặc định 0 để cả bộ phép thử vẫn chạy nhanh.
-// Chỉ phép thử "mốc 2 giây" bật nó lên, vì chỉ chỗ đó mới cần đo THỜI GIAN chứ
-// không phải đếm số lượt. Số lượt không nói lên gì nếu chúng chạy song song.
-let TRE_GIA = 0;
+// ⚠️ ĐẾM VÒNG MẠNG NỐI ĐUÔI (D7, 21/12/2026) — chỉ phép thử "mốc 2 giây" bật.
+// null = tắt, lượt mạng trả ngay. Mảng = mọi lượt (from + rpc) KHÔNG trả ngay mà xếp
+// hàng ở đây; demVong() trả CẢ HÀNG một lượt = một vòng. Lượt nào phải chờ lượt
+// trước trả xong mới gửi được thì rơi sang vòng sau → số vòng = độ sâu chuỗi chờ.
+// Thay bản cũ (trễ giả 25ms rồi bấm giờ): số nhịp cũ dao động 3–7,5/8 theo độ bận
+// của MÁY CHẠY THỬ (kho giả tự tính trên cùng máy), không theo mạng.
+let VONG = null;
+// Chạy thao tác `fn` (trả Promise) ở chế độ đếm vòng; trả số vòng nó phải chờ
+// (Infinity = quá `tran` vòng, hoặc đứng im 3 giây mà chưa xong — coi như treo).
+async function demVong(fn, tran) {
+  const lang = async () => { for (let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 0)); };
+  VONG = [];
+  let vong = 0, xong = false, im = 0;
+  Promise.resolve().then(fn).catch(() => { }).then(() => { xong = true; });
+  try {
+    for (;;) {
+      await lang();                      // trang chạy hết việc đang dở rồi mới trả vòng
+      if (xong) return vong;
+      if (!VONG.length) {                // chờ đồng hồ riêng của trang (debounce…), không phải mạng
+        if ((im += 5) > 3000) return Infinity;
+        await new Promise(r => setTimeout(r, 5));
+        continue;
+      }
+      im = 0;
+      if (++vong > tran) return Infinity;
+      VONG.splice(0).forEach(tra => tra());
+    }
+  } finally { const con = VONG; VONG = null; con.forEach(tra => tra()); }   // trả nốt lượt chạy ngầm còn treo
+}
 // ⚠️ MẶC ĐỊNH: máy chủ CHƯA có hàm ghi nguyên khối (chưa chạy V12) — đúng như kho
 // thật của PG lúc này. Nhờ vậy toàn bộ phép thử cũ chạy trên ĐƯỜNG LUI, và ta biết
 // chắc đường lui vẫn hoạt động. Phép thử nào cần đường mới thì bật RPC_BAT lên.
@@ -817,6 +841,9 @@ const sbMock = {
                      du_cau: duCau, v: RPC_VER }, error: null };
   }
 };
+// Lượt rpc cũng là một vòng mạng thật — đếm vòng thì xếp hàng như .from() (VONG ở trên).
+{ const rpcGoc = sbMock.rpc;
+  sbMock.rpc = (ten, args) => { const p = rpcGoc(ten, args); return VONG ? p.then(v => new Promise(r => VONG.push(() => r(v)))) : p; }; }
 
 // ---------- dựng trang ----------
 // Nội tuyến hoá các file js của app rồi cho JSDOM chạy như script thật,
@@ -6508,7 +6535,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   });
 
   // ============================================================
-  // MỐC 2 GIÂY CỦA PG — ĐO BẰNG THỜI GIAN, KHÔNG PHẢI ĐẾM SỐ LƯỢT
+  // MỐC 2 GIÂY CỦA PG — ĐẾM ĐỘ SÂU CHUỖI CHỜ, KHÔNG PHẢI ĐẾM SỐ LƯỢT
   // ============================================================
   // PG chốt 27/08/2026: "tốc độ web tất cả các thao tác phải nhanh chóng, dưới
   // khoảng 2s mỗi thao tác."
@@ -6517,9 +6544,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   // chạy SONG SONG thì nhanh hơn hẳn mười lượt NỐI ĐUÔI NHAU. Thứ PG phải ngồi
   // chờ là ĐỘ SÂU của chuỗi chờ, không phải tổng số lượt.
   //
-  // Nên ở đây bật độ trễ giả cho từng lượt rồi bấm giờ thật. Ngân sách tính theo
+  // Nên ở đây đếm số VÒNG MẠNG NỐI ĐUÔI (demVong ở đầu tệp). Ngân sách tính theo
   // "nhịp chờ": mỗi lượt thật từ VN sang Supabase mất khoảng 250ms (một vòng xin
   // phép CORS + một vòng lấy dữ liệu), nên 2 giây ≈ 8 nhịp.
+  // D7 21/12/2026: bản cũ bật trễ giả 25ms/lượt rồi BẤM GIỜ — số dao động 3–7,5/8
+  // theo độ bận của máy chạy thử (kho giả tự tính trên cùng máy). Đếm vòng thì
+  // cùng một mã luôn ra cùng một số.
   // ⚠️ MỤC NÀY KHÔNG CANH ĐƯỢC MỌI THỨ — đọc kỹ trước khi tin nó:
   // kho giả không dựng lại được cảnh "một em có 1.200 từ nên docTheoLo phải chia 12
   // lô". Thử bẻ docTheoLo về nối đuôi nhau thì mục này VẪN XANH. Thứ bắt được lỗi
@@ -6534,7 +6564,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const pad = n => String(n).padStart(7, "0");
     const isoN = n => new Date(Date.now() + n * 864e5).toISOString();
     const HS = 33, TU = 1200, SRS = 12000, ATT = 20000, BO = 15;
-    const TRE = 25, NHIP_TOI_DA = 8;      // 25ms × 8 = 200ms ngân sách mỗi thao tác
+    const NHIP_TOI_DA = 8;                // 8 vòng × ~250ms = 2 giây
     try {
       // ⚠️ PHẢI GIỮ ĐÚNG em "s1" ở lớp "c1" — đó là em đang đăng nhập trong kho giả
       // (xem localStorage ở loadPage). Không có em ấy thì em không được giao bộ nào,
@@ -6575,7 +6605,6 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       // chạy trước đã chốt nó thành false, nên bật V21_BAT lên mà không xoá cờ thì
       // mục này vẫn đo trên đường lui và ta canh nhầm thứ.
       try { A.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); S.win.eval(`for (const k in _coHamTomTat) delete _coHamTomTat[k]`); } catch { }
-      TRE_GIA = TRE;
       const bo = [[A, "Tổng quan", `loadOverview()`],
                   [A, "Lớp & Học sinh", `loadClasses()`],
                   [A, "Bộ từ vựng", `loadSets()`],
@@ -6588,20 +6617,21 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
                   [S, "Ôn tập", `showReviewHub()`],
                   [S, "Mở một bộ", `openSet(curSetId)`]];
       const loi = [], so = [];
+      // Chốt cho chính bộ đếm: hai lượt song song = 1 vòng, hai lượt nối đuôi (+ rpc) = 3 vòng.
+      const doc = t => sbMock.from(t).select("id");
+      const songSong = await demVong(() => Promise.all([doc("classes"), doc("students")]), 9);
+      const noiDuoi = await demVong(async () => { await doc("classes"); await doc("students"); await sbMock.rpc("tom_tat_noi_dung_tu", {}); }, 9);
+      if (songSong !== 1 || noiDuoi !== 3) return `bộ đếm vòng hỏng: song song ${songSong} (cần 1), nối đuôi ${noiDuoi} (cần 3)`;
       for (const [cua, ten, js] of bo) {
         try { await cua.win.eval(`bustQueryCache()`); } catch { }
-        const t0 = Date.now();
-        await Promise.race([
-          cua.win.eval(js).catch(() => { }),
-          new Promise(r => setTimeout(r, NHIP_TOI_DA * TRE * 6))
-        ]);
-        const nhip = (Date.now() - t0) / TRE;
-        so.push(`${ten} ${nhip.toFixed(1)}`);
-        if (nhip > NHIP_TOI_DA) loi.push(`${ten} mất ${nhip.toFixed(1)} nhịp (trần ${NHIP_TOI_DA}) ≈ ${(nhip * 0.25).toFixed(1)}s thật`);
+        const nhip = await demVong(() => cua.win.eval(js), NHIP_TOI_DA * 6);
+        so.push(`${ten} ${nhip}`);
+        if (nhip > NHIP_TOI_DA) loi.push(nhip === Infinity ? `${ten} treo / quá ${NHIP_TOI_DA * 6} vòng`
+          : `${ten} mất ${nhip} vòng nối đuôi (trần ${NHIP_TOI_DA}) ≈ ${(nhip * 0.25).toFixed(1)}s thật`);
       }
       return loi.length ? loi.join(" · ") : { ok: true, note: "nhịp chờ: " + so.join(" · ") };
     } finally {
-      TRE_GIA = 0; V21_BAT = false;
+      V21_BAT = false;
       Object.keys(cu).forEach(t => DB[t] = cu[t]);
       // ⚠️ PHẢI DỰNG LẠI MÀN HÌNH bằng dữ liệu thật. Các trang giữ bản sao trong
       // biến riêng (students, classes, pgStat...), nên trả DB về chỗ cũ thôi là
