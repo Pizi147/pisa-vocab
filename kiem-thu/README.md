@@ -13,11 +13,18 @@ Lần đầu mất khoảng 1 phút để tải thư viện kiểm thử.
 
 Cuối cùng in tổng kết. **Phải đạt hết** thì mới nên deploy.
 
+Bộ logic chia ba tệp chạy **song song** (`chay-logic.js` gọi cả ba, in bảng từng
+phần rồi dòng tổng): `kiem-thu.js` (kho giả dùng chung + phần 1), `kiem-thu-2.js`,
+`kiem-thu-3.js`. Chạy riêng một phần: `node kiem-thu-2.js`.
+
 Muốn xem từng mục hiện ra ngay lúc chạy: mở Command Prompt tại thư mục này rồi gõ
-`set LIVE=1 && node kiem-thu.js`
+`set LIVE=1 && node kiem-thu-2.js` (chạy một phần — ba phần cùng lúc sẽ in xen nhau).
 
 ## Khi thêm tính năng mới
-Mở `kiem-thu.js`, tìm các dòng `check("tên mục", () => ...)` và thêm dòng tương tự.
+Thêm `check("tên mục", () => ...)` vào cuối `kiem-thu-3.js` (trước "chờ mọi phép thử
+bất đồng bộ"). Cần trang sạch F/FA và hàm phụ của khối F2–E1 (`dungEmF`, `chuE1`…)
+thì thêm vào cuối `kiem-thu-2.js`. Hàm phụ muốn dùng ở nhiều phần thì dời lên phần
+dùng chung đầu `kiem-thu.js` (trên dòng "hết phần dùng chung").
 Hàm phải trả về `true` (đạt), hoặc `false` / một chuỗi mô tả (hỏng).
 
 ## Lưu ý
