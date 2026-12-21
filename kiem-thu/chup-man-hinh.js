@@ -100,6 +100,12 @@ const MAN = [
   ["quan-tri-chi-tiet-bo", "admin.html", "openSetDetail('set1')"],
   ["quan-tri-bao-cao-tuan", "admin.html", "weeklyReport()"],
   ["quan-tri-hop-xac-nhan", "admin.html", "confirmBox({ title: 'Xoá học sinh này?', message: 'Em <b>Nguyễn Thị Thuỳ Trang</b> sẽ mất toàn bộ tiến độ.', note: 'Không khôi phục được.', danger: true, okText: 'Xoá' }); 0"],
+  // ĐỀ XUẤT GỘP 20/12 S2: hộp xoá (A8), menu ••• (A16 + B13), đổi lớp (A10), danh sách hôm nay (A9), ngày hạn bằng chữ (A17)
+  ["quan-tri-xoa-hs", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { delStudent('s1'); })"],
+  ["quan-tri-menu-hs", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => document.querySelector(\"#cls-cards tr[data-stu] button[aria-label='Việc khác']\").click())"],
+  ["quan-tri-sua-hs", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { editStudent('s1'); const o = document.getElementById('es-class'); o.value = ''; o.dispatchEvent(new Event('change')); })"],
+  ["quan-tri-ds-hoc-hom-nay", "admin.html", "moDsHocSinh('chua-hoc-hom-nay')"],
+  ["quan-tri-chi-tiet-bo-han", "admin.html", "openSetDetail('set1').then(() => { const o = document.getElementById('sd-asg-deadline'); o.value = '2026-12-22'; o.dispatchEvent(new Event('input', { bubbles: true })); o.scrollIntoView({ block: 'center' }); })"],
   ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);

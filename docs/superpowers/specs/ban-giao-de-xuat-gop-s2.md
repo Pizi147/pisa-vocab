@@ -22,8 +22,14 @@
 | D6 | `kiem-thu/khoi-phuc.js <thư mục> <bảng> [--ghi]`: mặc định chạy thử; `--ghi` upsert 500 dòng/lượt theo khoá trong `BANG` (sao-luu.js). Phép thử trong `kiem-thu-sao-luu.js`. HUONG-DAN-SAO-LUU.md cập nhật |
 | B13 (UT2) | bảng 5 cột (bỏ Mật khẩu; dòng mật khẩu trong ••• mọi cỡ màn); ô hoạt động một dòng, "lần cuối" vào chú thích. Lớp 40 em @1366: 106 → 67px/dòng |
 
+## Kết quả kiểm (21/12)
+`npm test`: logic 1103/1103 · SQL 173/173 · mobile 287/287 · sao lưu 13/13 — 0 lỗi.
+Phép thử mới: 10 (kiem-thu.js) + 6 (kiem-thu-mobile.js) + 4 (kiem-thu-sao-luu.js) = 20.
+Ảnh (sáng + tối, d1366 + m390): `docs/superpowers/specs/anh-de-xuat-gop-s2/` — 10 màn, 40 ảnh.
+`chup-man-hinh.js` thêm 5 màn: quan-tri-xoa-hs, -menu-hs, -sua-hs, -ds-hoc-hom-nay, -chi-tiet-bo-han.
+
 ## Còn lại
-D6 (`kiem-thu/khoi-phuc.js`) · ảnh · nhắn điều phối.
+Không. Lưu ý khi gộp: S1/S3 cũng chèn khối phép thử cuối kiem-thu.js (trước "chờ mọi phép thử") → xung đột chỗ chèn, giữ cả hai khối.
 
 Phép thử cũ đã chỉnh theo B13: "bảng Lớp & HS đúng 5 cột", "đã thuộc" ở td:nth-child(3), GIAO DIỆN U2 (mật khẩu đọc trong menu), A5 mobile (máy tính không còn cột mật khẩu).
 
