@@ -1,11 +1,11 @@
 // Service Worker — cache vỏ ứng dụng để cài đặt (PWA) và mở nhanh/offline phần giao diện.
 // Lưu ý: dữ liệu (học sinh, từ vựng) vẫn cần mạng vì lưu trên Supabase.
 // Tăng số này mỗi lần deploy để trình duyệt bỏ bản cache cũ và lấy giao diện mới.
-const CACHE = "vocab-shell-v192";
+const CACHE = "vocab-shell-v193";
 const SHELL = [
   "dang-nhap.html", "hoc-sinh.html", "admin-login.html", "admin.html", "admin-progress.html", "index.html", "doan-tu.html",
   "css/style.css", "css/dang-nhap.css", "js/supabase.js", "js/config.js", "js/common.js", "js/chuoi.js", "js/engine3.js", "js/doan-tu.js",
-  "manifest.webmanifest", "icon-192.png", "icon-512.png"
+  "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"
 ];
 
 // Thư viện Supabase (js/supabase.js, bản 2.119.0 lấy từ npm) nằm cùng vỏ từ 10/12/2026 (đề xuất 11):

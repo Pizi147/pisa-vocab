@@ -46,15 +46,20 @@ Mỗi tuần nên tải một bản về ổ máy riêng; GitHub chỉ giữ 90 
 - Dòng `LỖI bảng …` → bảng đó không đọc được (khoá sai/hết hạn, hoặc Supabase đang lỗi).
   Các bảng khác **vẫn được lưu**. Chạy lại sau ít phút; còn đỏ thì nhắn người hỗ trợ kèm tên bảng.
 
-## Khi cần khôi phục (hướng dẫn, chưa có công cụ tự động)
+## Khi cần khôi phục
 
 Chỉ làm khi dữ liệu thật sự mất/hỏng. **Đừng tự làm một mình — nhờ người rành kỹ thuật.**
 1. Tải bản sao lưu gần nhất, kiểm `tom-tat.json` đủ số dòng.
-2. Nếu **chỉ hỏng một bảng**: Supabase → **Table Editor** → bảng đó → **Insert → Import data from CSV/JSON**.
-   (Cần đổi JSON sang CSV, hoặc nhờ người hỗ trợ viết lệnh nạp.)
+2. Nếu **chỉ hỏng một bảng**: nạp lại bằng lệnh (trên máy riêng, trong thư mục repo):
+   ```
+   SUPABASE_URL=... SUPABASE_KEY=... node kiem-thu/khoi-phuc.js <thư mục đã giải nén> <tên bảng>
+   ```
+   Lần đầu chỉ **chạy thử** (báo sẽ nạp bao nhiêu dòng, chưa ghi gì). Đúng rồi thì thêm `--ghi` ở cuối để ghi thật.
+   Lệnh **ghi đè** dòng cùng mã bằng bản sao lưu (tiến độ mới hơn của các dòng đó lùi về cũ), dòng không có trong
+   bản sao lưu thì giữ nguyên. Khoá anon bị chặn ghi thì dùng khoá **service_role** (Project Settings → API) — chỉ trên máy riêng.
 3. Nếu **mất cả dự án**: tạo dự án Supabase mới, chạy lại các file SQL theo thứ tự
    (xem `KHO-THAT.md` mục 8), rồi nạp dữ liệu **theo thứ tự**: `classes` → `students` → `vocab_set_groups`
-   → `vocab_sets` → `vocab_words` → các bảng còn lại (bảng trỏ tới bảng khác phải nạp sau).
+   → `vocab_sets` → `vocab_words` → các bảng còn lại (bảng trỏ tới bảng khác phải nạp sau), mỗi bảng một lệnh `khoi-phuc.js … --ghi`.
 4. Sau đó đổi `SUPABASE_URL` / `SUPABASE_KEY` trong `js/config.js` và trong Secrets.
 
 Nếu nạp lại, nhớ thử bằng một em trước khi báo các em đăng nhập.

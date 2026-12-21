@@ -61,6 +61,16 @@ let _dangSoiBang = null;
 // Mọi thao tác GHI đều tự xoá bộ nhớ đệm truy vấn (cachedFetchAll trong engine3),
 // để không bao giờ hiển thị số liệu cũ sau khi vừa sửa dữ liệu.
 // Bọc ở một chỗ duy nhất nên không thể quên chỗ nào.
+// Xoá đệm THÊM MỘT LẦN khi lệnh ghi xong (đề xuất gộp A6/D3): một lượt đọc cùng bảng chạy chen
+// đúng lúc đang ghi có thể nhớ số CŨ tới 25 giây — thầy lưu xong mà ô số chưa đổi. Lỗi mạng cũng xoá.
+function xoaLaiKhiXong(q, xoa) {
+  if (!q || typeof q.then !== "function") return q;
+  const then = q.then;
+  q.then = function (ok, loi) {
+    return then.call(this, v => { xoa(); return ok ? ok(v) : v; }, e => { xoa(); if (loi) return loi(e); throw e; });
+  };
+  return q;
+}
 (function wrapWrites() {
   const rawFrom = sb.from.bind(sb);
   sb.from = table => {
@@ -80,9 +90,9 @@ let _dangSoiBang = null;
         //
         // Ghi vào study_sessions thì danh sách bộ từ, kho từ, câu hỏi... không hề
         // đổi. Xoá chúng đi là tự bắt mình đọc lại thứ vẫn còn đúng nguyên.
-        if (typeof bustQueryCache === "function") bustQueryCache(table);
-        xoaCacheBoThay(table);
-        return orig.apply(q, args);
+        const xoa = () => { if (typeof bustQueryCache === "function") bustQueryCache(table); xoaCacheBoThay(table); };
+        xoa();
+        return xoaLaiKhiXong(orig.apply(q, args), xoa);
       };
     });
     return q;
@@ -120,11 +130,12 @@ const RPC_GHI_BANG = {
     // ⚠️ XOÁ HẸP (chỉ mục đã khai báo bảng), KHÔNG dùng bustQueryCache.
     // Xoá rộng là cuốn theo cả `bundle:<em>:<bộ>` — mỗi câu trả lời của một em
     // kéo lại gói bài của mọi em, mọi bộ. Gói ấy đã có xoaGoiCuaEm lo riêng.
-    if (bangs) bangs.forEach(b => {
+    const xoa = () => (bangs || []).forEach(b => {
       if (typeof bustQueryCacheKhaiBao === "function") bustQueryCacheKhaiBao(b);
       xoaCacheBoThay(b);
     });
-    return rawRpc(ten, args);
+    xoa();
+    return bangs ? xoaLaiKhiXong(rawRpc(ten, args), xoa) : rawRpc(ten, args);
   };
 })();
 

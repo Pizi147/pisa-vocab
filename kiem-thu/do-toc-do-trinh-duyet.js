@@ -212,7 +212,7 @@ async function moTrinhDuyet(browser, file) {
     // "Thấy nội dung": lúc màn hình có DỮ LIỆU THẬT (không phải khung trống / "Đang tải")
     const coNoiDung = () => {
       const t = document.body ? document.body.innerText : "";
-      if (/hoc-sinh/.test(location.pathname)) return (document.getElementById("home-greet") || {}).textContent === sv.display_name && !!document.querySelector(".set-card");
+      if (/hoc-sinh/.test(location.pathname)) return (document.getElementById("home-greet") || {}).textContent === sv.display_name.trim().split(/\s+/).slice(-2).join(" ") && !!document.querySelector(".set-card");
       if (/admin\.html/.test(location.pathname)) return /em đã học hôm nay/.test(t);
       return !!document.querySelector("input");
     };

@@ -1794,9 +1794,10 @@ HARD.unref && HARD.unref();
     await wait(300);
     check(`admin: mở tab ${tab}`, () => A.errs.length ? A.errs[0] && false : ad.getElementById(id).innerHTML.length > 0);
   }
-  check("admin: bảng Lớp & HS đúng 6 cột", () => {
+  // B13 (đề xuất gộp 20/12): bỏ cột Mật khẩu (vào menu •••) → 5 cột
+  check("admin: bảng Lớp & HS đúng 5 cột", () => {
     const th = ad.querySelectorAll("#cls-cards thead th");
-    return th.length === 6 ? true : `có ${th.length} cột`;
+    return th.length === 5 ? true : `có ${th.length} cột`;
   });
   check("admin: chip lọc nhanh hiện ra", () => ad.getElementById("pg-quick").innerHTML.length > 0);
 
@@ -7748,7 +7749,8 @@ HARD.unref && HARD.unref();
     const t = sd.getElementById("goal-card").textContent;
     if (!t.trim()) return true;
     if (/NaN|undefined/.test(t)) return "có NaN/undefined";
-    return /mục ôn tập|ôn xong|không có từ đến hạn/.test(t)
+    // B3 20/12 (PG duyệt): bỏ câu "Còn N từ trong M mục" — số mục nằm ở dòng "3 mục · 10 từ" dưới nút
+    return /mục ôn tập|ôn xong|đã làm|không có từ đến hạn/i.test(t)
       ? true : `thiếu số mục: ${t.slice(0, 70)}`;
   });
   // ---- MỤC 2: trang tiến độ học sinh bản tối giản ----
@@ -16037,7 +16039,7 @@ HARD.unref && HARD.unref();
   check("bảng Lớp & Học sinh: số 'đã thuộc' không còn kẹt ở 0 khi em học tốt", () => {
     // Với dữ liệu giả, ít nhất một em phải có mastered > 0 nhờ ngưỡng mềm.
     const r = A.win.eval(`(function(){
-      const o = document.querySelector("#cls-cards table tbody tr td:nth-child(4)");
+      const o = document.querySelector("#cls-cards table tbody tr td:nth-child(3)");   // B13: bỏ cột Mật khẩu → Tiến độ là cột 3
       return o ? o.textContent.trim().slice(0, 20) : "khong thay bang";
     })()`);
     if (/khong thay bang/.test(r)) return true;      // lớp chưa mở, không phải lỗi
@@ -17487,7 +17489,8 @@ HARD.unref && HARD.unref();
     const gc = d.getElementById("goal-card");
     if (gc.querySelector(".goal-ring, svg, circle")) return "còn vòng tròn %";
     if (!/3\/10 từ/.test(gc.querySelector(".goal-so")?.textContent || "")) return "thiếu số: " + gc.textContent.trim();
-    return gc.querySelectorAll(".goal-big").length === 1 ? true : "phải đúng một câu";
+    // B3 20/12: còn việc thì không thêm câu "Còn N từ…" (số đã ở nút) — tối đa một câu
+    return gc.querySelectorAll(".goal-big").length <= 1 ? true : "nhiều hơn một câu";
   });
   // PG chọn A (09/12/2026): em làm 233 câu BÀI TRONG BỘ mà chuỗi vẫn 0 — luật giữ
   // (chuỗi = xong Ôn tập), nhưng phải NÓI RA ngay trong khối Hôm nay, lúc còn việc.
@@ -17748,7 +17751,7 @@ HARD.unref && HARD.unref();
     if (!/Thoát/.test(x.getAttribute("aria-label") || "") || !x.querySelector("svg")) return "nút thoát thiếu aria-label / biểu tượng";
     if (!dau.contains(d.getElementById("session-bar"))) return "thanh tiến độ không nằm ở hàng đầu";
     const dem = d.getElementById("bai-dem");
-    if (!dem || dem.textContent.trim() !== "1/2") return "#bai-dem: " + (dem && dem.textContent);
+    if (!dem || dem.textContent.trim() !== "Câu 1/2") return "#bai-dem: " + (dem && dem.textContent);
     const nhan = d.getElementById("session-label").textContent;
     if (/\p{Extended_Pictographic}/u.test(nhan)) return "nhãn còn emoji: " + nhan;
     return /câu \d/.test(nhan) ? "nhãn còn lặp 'câu i/N': " + nhan : true;
@@ -17820,7 +17823,7 @@ HARD.unref && HARD.unref();
         switchView("session"); curSetId = "set1";
         curSession = { id: "ss-kq", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1, 2], current_index: 2 };
         await renderDone(); soi("bài tập");
-        if (document.getElementById("bai-dem").textContent !== "2/2") loi.push("bài tập: #bai-dem không về 2/2");
+        if (document.getElementById("bai-dem").textContent !== "Câu 2/2") loi.push("bài tập: #bai-dem không về Câu 2/2");
         curSession = { id: "ss-kq2", kind: "daily_review", mode: "today", round_no: 1, question_order: [1], current_index: 1 };
         await renderDone(); await new Promise(r => setTimeout(r, 50)); soi("bài ôn");
       } finally {
@@ -17995,8 +17998,8 @@ HARD.unref && HARD.unref();
         if (vui()) loi.push("bài tập sai 2 bỏ 1 vẫn 🎉");
         if (hien().length > 3) loi.push("bài tập: " + hien().length + " nút hiện");
         if (!the().querySelector("details.xong-them .nut-hang.phu")) loi.push("bài tập: nút đi đâu không gom vào 'Đi đâu khác'");
-        const ds = document.getElementById("ds-sai");
-        if (!ds || ds.classList.contains("hidden") || !/habitat/.test(ds.textContent)) loi.push("bài tập: thiếu dòng từ chưa đúng");
+        // B9 20/12: từ sai chỉ kể ở khối "Đọc lại" (#recap), không còn dòng ngắn #ds-sai
+        if (document.getElementById("ds-sai")) loi.push("bài tập: còn dòng ngắn 'Từ chưa đúng' trùng khối Đọc lại");
         sessionResults = async () => ({ correct: 10, wrong: 0, skipped: 0 });
         curSession = { ...bai }; await renderDone();
         if (!vui()) loi.push("bài tập đúng hết mà không 🎉");
@@ -19969,10 +19972,11 @@ HARD.unref && HARD.unref();
       veMucTieu({ need: 6, doneW: 0, soMuc: 1, chuoi: r.con });
       r.dong = document.querySelector("#goal-card .goal-chuoi")?.textContent || "";
       return JSON.stringify(r); })()`));
-    if (!/xong 6 từ/i.test(o.con)) return "còn việc mà không nói số từ: " + o.con;
+    // B3 20/12 (PG duyệt): câu rút còn "Ôn xong là giữ chuỗi 🔥" — số từ đã ở nút ngay dưới
+    if (!/^Ôn xong là giữ chuỗi/.test(o.con)) return "còn việc mà câu chuỗi: " + o.con;
     if (!/đã giữ/.test(o.co)) return "đã giữ mà không nói: " + o.co;
     if (!/không có bài ôn/.test(o.ranh)) return "ngày rảnh: " + o.ranh;
-    return o.dong.includes("xong 6 từ") ? true : "khối Hôm nay không hiện câu: " + o.dong;
+    return o.dong.includes("Ôn xong là giữ chuỗi") ? true : "khối Hôm nay không hiện câu: " + o.dong;
   });
 
   // ============================================================
@@ -20202,9 +20206,13 @@ HARD.unref && HARD.unref();
       if (!dong) return "không thấy dòng em";
       if (/im ắng 1 ngày/.test(dong)) loi.push("học hôm qua mà gắn 'im ắng 1 ngày'");
       if (!/học hôm qua/.test(dong)) loi.push(`thiếu 'học hôm qua': "${dong.slice(-80)}"`);
-      if (/\(ẩn\)/.test(dong) || !/không lưu/.test(dong)) loi.push("ô mật khẩu vẫn '(ẩn)'");
-      const pw = FA.win.document.querySelector(`#cls-cards tr[data-stu="s1"] .pw-cell`);
-      if (!pw) loi.push("em có mật khẩu mất nút hiện/ẩn");
+      // B13 (đề xuất gộp 20/12): mật khẩu rời bảng, vào menu ••• của từng em
+      const menu = em => { FA.win.eval(`menuHocSinh({ stopPropagation() {}, currentTarget: document.body }, '${em}')`);
+        const m = FA.win.document.getElementById("hs-menu"); const r = { chu: (m?.textContent || ""), pw: !!m?.querySelector(".pw-cell") };
+        FA.win.eval("closeMenuHS()"); return r; };
+      const mU2 = menu(id);
+      if (/\(ẩn\)/.test(mU2.chu) || !/không lưu/.test(mU2.chu)) loi.push("ô mật khẩu vẫn '(ẩn)'");
+      if (!menu("s1").pw) loi.push("em có mật khẩu mất nút hiện/ẩn");
       return loi.length ? loi.join(" · ") : true;
     } finally { DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
   });
@@ -21231,7 +21239,7 @@ HARD.unref && HARD.unref();
           if (r !== "mm1,mm2") loi.push("sau Thử lại kho có " + (r || "(trống)") + " — phải mm1,mm2, mỗi câu một dòng");
           if (S.win.eval("curSession.current_index") !== 2) loi.push("mạng về mà không sang câu 3 (vị trí " + S.win.eval("curSession.current_index") + ")");
           const so = d.getElementById("bai-dem");
-          if (!so || so.textContent.trim() !== "3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
+          if (!so || so.textContent.trim() !== "Câu 3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
         } finally {
           if (batMang) batMang();
           S.win.eval(`if (window._reviewProceed) window._reviewProceed(); answering = false; _choGuiLai = [400,1200,3000]; switchView("home")`);
@@ -21632,7 +21640,7 @@ HARD.unref && HARD.unref();
   // Báo cáo: docs/ra-soat/2026-12-20-logic-em.md
   // ============================================================
   await Promise.all(pending);
-  {
+  // (không bọc khối: khối "đề xuất gộp S1" cuối tệp dùng lại khoR1 / voiDongHoR1)
     // RÀ SOÁT 20/12 logic-em — em riêng (sR1) trên trang riêng, luồng thật, cắt kho giả về độ dài cũ.
     const khoR1 = async (tu, fn, them = null) => {
       const moc = Object.fromEntries(Object.keys(DB).filter(k => Array.isArray(DB[k])).map(k => [k, DB[k].length]));
@@ -21686,7 +21694,8 @@ HARD.unref && HARD.unref();
       const loi = [];
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
-      if (!/Còn 5 từ/.test(r.goal)) loi.push("khối Hôm nay không nói còn 5 từ: " + r.goal);
+      // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
+      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
@@ -21698,8 +21707,9 @@ HARD.unref && HARD.unref();
         return JSON.stringify(v); })()`));
       const loi = [];
       if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
-      if (!/Còn 20 từ trong 1 mục/.test(r.goal)) loi.push("khối Hôm nay: " + r.goal);
-      if (!/Ôn xong 20 từ này/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      // B3 20/12 (PG duyệt): khối Hôm nay bỏ câu "Còn N từ trong M mục", câu chuỗi không nhắc số — số 20 ở nút
+      if (/Còn \d+ từ trong/.test(r.goal)) loi.push("khối Hôm nay còn câu 'Còn N từ trong…': " + r.goal);
+      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;
@@ -21843,7 +21853,6 @@ HARD.unref && HARD.unref();
       if (r.xong) return "từ thiếu nội dung mà mục đã 'xong hẳn'";
       return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn kịp nghĩa: " + JSON.stringify(r);
     }, () => { const k = DB.word_senses.findIndex(d => d.word_id === "r1w0"); DB.word_senses.splice(k, 1); }));
-  }
   // --- hết RÀ SOÁT 20/12 logic-em ---
 
   // ============================================================
@@ -21934,6 +21943,432 @@ HARD.unref && HARD.unref();
     const src = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "admin.html"), "utf8");
     return /kt\.luatCu/.test(src) ? true : "admin.html chưa dùng kt.luatCu";
   });
+
+  // --- đề xuất gộp 20/12 S1 (logic em) ---
+  await Promise.all(pending);
+  const BAT_TAB_S1 = `Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new window.Event("visibilitychange"));`;
+  await check("ĐỀ XUẤT GỘP S1 A5: lời chào theo GIỜ VN, không theo múi giờ của máy", () =>
+    voiDongHoR1(datGio => { datGio(ds(0), 14, 0);
+      return khoR1(TU_R1(3), async P => {
+        const r = await P.win.eval(`(async function(){ Date.prototype.getHours = () => 3;   // máy để múi giờ khác: 3 giờ sáng
+          await _showHomeThat(); return document.querySelector("#view-home .chao-loi").textContent; })()`);
+        return r === "Chào buổi chiều" ? true : "14:00 giờ VN mà chào: " + r;
+      });
+    }));
+  await check("ĐỀ XUẤT GỘP S1 A2: trang chủ mở qua đêm, em quay lại tab ngày mới → tự vẽ lại số của hôm nay", () => {
+    const D = ds(0), mai = ds(1);
+    return voiDongHoR1(datGio => { datGio(D, 23, 58);
+      return khoR1(TU_R1(3), async P => {
+        await P.win.eval("_showHomeThat()");
+        const truoc = P.win.document.getElementById("home-date").textContent;
+        datGio(mai, 8, 0);
+        P.win.eval(BAT_TAB_S1);
+        await wait(800);
+        const sau = P.win.document.getElementById("home-date").textContent;
+        const dung = "· " + mai.slice(8, 10) + "/" + mai.slice(5, 7);
+        return sau === dung ? true : `quay lại tab sáng hôm sau vẫn "${sau}" (trước "${truoc}", đúng "${dung}")`;
+      });
+    });
+  });
+  await check("ĐỀ XUẤT GỘP S1 A4: ôn xong ở tab khác, quay lại tab cũ mở bài tập — KHÔNG hiện oan 'Em còn ôn tập chưa xong'", () =>
+    khoR1(TU_R1(12), async P => {
+      await P.win.eval("_showHomeThat()");
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try { await wait(400); await P2.win.eval(`(async function(){ ${LAM_LUOT_R1}; await lamLuot("today", 0); })()`); }
+      finally { P2.win.close(); }
+      P.win.eval(BAT_TAB_S1);
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        const goc = { hop: window.hopKhuyenNghi, sw: window.switchView, ses: window.startExerciseSession, cf: window.confirmBox };
+        let hop = 0;
+        window.hopKhuyenNghi = async () => { hop++; return false; };
+        window.confirmBox = async () => true; window.switchView = () => {};
+        window.startExerciseSession = async () => ({ empty: true });
+        try { await startMode("mcq"); } catch (e) {}
+        finally { Object.assign(window, { hopKhuyenNghi: goc.hop, switchView: goc.sw, startExerciseSession: goc.ses, confirmBox: goc.cf }); }
+        const st = await reviewBucketStatus(student.id);
+        return JSON.stringify({ hop, xong: st.done.today || 0 }); })()`));
+      if (r.xong !== 1) return "dựng sai cảnh: tab kia chưa ôn xong " + JSON.stringify(r);
+      return r.hop === 0 ? true : "hộp 'Em còn ôn tập chưa xong' hiện oan dù đã ôn xong ở tab khác";
+    }));
+
+  await check("ĐỀ XUẤT GỘP S1 B2: mục mà MỌI từ đều thiếu nội dung (em không mở được lượt nào) — không mất chuỗi, mục vẫn chưa 'xong hẳn'", () =>
+    khoR1([...TU_R1(4), ["r1k0", 2, -1], ["r1k1", 2, -1]], async P => {
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const st = await reviewBucketStatus(student.id);
+        const vao = await startReviewBucket(student, "today", bk, true);   // em bấm vào mục: không dựng nổi câu nào
+        const st2 = await reviewBucketStatus(student.id);
+        return JSON.stringify({ today: bk.today.length, od1: bk.od1.length, vao: (vao.thieuNoiDung || []).length,
+          thieu: [...(bk.thieuNoiDung?.today?.keys?.() || [])].length, od1Thieu: !!bk.thieuNoiDung?.od1,
+          chuoi: xongFlowBatBuoc({ ...bk, od1: [] }, st2), chuoiCaHai: xongFlowBatBuoc(bk, st2), xong: xongBatBuoc("today", bk, st2) }); })()`));
+      if (r.today !== 4 || r.od1 !== 2 || r.vao !== 4) return "dựng sai cảnh: " + JSON.stringify(r);
+      if (r.thieu !== 4 || r.od1Thieu) return "trang chủ không biết mục Hôm nay toàn từ thiếu nội dung: " + JSON.stringify(r);
+      if (r.xong) return "mục toàn từ thiếu nội dung mà 'xong hẳn'";
+      if (r.chuoiCaHai !== false) return "mục Quá hạn chưa làm mà vẫn được chuỗi: " + JSON.stringify(r);
+      return r.chuoi === true ? true : "mất chuỗi vì thầy/cô chưa soạn nghĩa cho cả mục: " + JSON.stringify(r);
+    }, () => { for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1); }));
+
+  await check("ĐỀ XUẤT GỘP S1 B2: luồng thật — em mở trang chủ, mục duy nhất toàn từ thiếu nội dung → kho có dấu ngày học (giữ chuỗi)", () =>
+    khoR1(TU_R1(4), async P => {
+      await wait(600);
+      const dau = DB.study_sessions.filter(x => x.student_id === "sR1" && x.kind === "flow" && String(x.session_date).slice(0, 10) === ds(0));
+      return dau.length === 1 ? true : "mở trang chủ xong không có dấu ngày học: " + dau.length + " dòng flow";
+    }, () => {
+      for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1);
+      // em đã học từ hôm nay (ngày 1 → chưa áp ngưỡng 15/20 từ đang học)
+      DB.question_attempts.push({ id: "aS1b2", student_id: "sR1", word_id: "r1zz", session_id: null, exercise_kind: "mcq",
+        result: "correct", is_first_of_day: true, answered_at: iso(0) });
+    }));
+
+  await check("ĐỀ XUẤT GỘP S1 A3: nối từ — thầy/cô xoá 1 từ + 1 nghĩa khi em đang nối → ghi phần còn lại, sang câu sau, không kẹt 'Thử lại'", () =>
+    khoR1(TU_R1(3), async P => {
+      khoaNgoaiR1(P);
+      const g = [0, 1, 2].map(i => ({ word_id: "r1w" + i, sense_id: "dr1w" + i, term: "rr1w" + i + "x" }));
+      DB.study_sessions.push({ id: "ssS1a3", student_id: "sR1", set_id: "setR1", kind: "set_exercise", mode: "matching",
+        round_no: 1, status: "in_progress", session_date: ds(0), current_index: 0, state: {},
+        question_order: [{ kind: "matching_meaning", group: g }, { word_id: "r1w0", kind: "meaning_mc", options: ["a", "b", "c", "d"], correct: 0 }] });
+      ["vocab_words", "word_senses", "srs_states"].forEach(b => {
+        for (let k = DB[b].length - 1; k >= 0; k--) if (DB[b][k].id === "r1w1" || DB[b][k].word_id === "r1w1") DB[b].splice(k, 1); });
+      DB.word_senses.splice(DB.word_senses.findIndex(d => d.id === "dr1w2"), 1);       // chỉ xoá NGHĨA của r1w2
+      const r = await P.win.eval(`(async function(){
+        const { data } = await sb.from("study_sessions").select("*").eq("id", "ssS1a3"); const ss = data[0];
+        try { await submitMatchingGroup(student.id, ss, ss.question_order[0], { r1w0: "correct", r1w1: "correct", r1w2: "wrong" }); return "ok"; }
+        catch (e) { return "lỗi: " + e.message; } })()`);
+      if (r !== "ok") return r;
+      const ss = DB.study_sessions.find(x => x.id === "ssS1a3");
+      const att = DB.question_attempts.filter(a => a.session_id === "ssS1a3").map(a => a.word_id + ":" + a.result).sort().join(",");
+      if (att !== "r1w0:correct,r1w2:wrong") return "lượt đã ghi: " + att;
+      if (ss.question_order[0].group.some(x => x.word_id === "r1w1")) return "ô nối từ vẫn đòi từ đã xoá — kho không đóng được buổi";
+      return ss.current_index === 1 ? true : "chưa sang câu sau: current_index " + ss.current_index;
+    }));
+
+  // A1: đếm lượt đọc srs_states TRONG LÚC ghi (sau khi câu đã hiện) — đọc sẵn rồi thì 0.
+  const DEM_DOC_KHI_GHI_S1 = (ketQua) => `(async function(){
+    curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+    const x = await startReviewBucket(student, "today", bk, true); const ss = x.session;
+    curSession = ss; switchView("session"); renderQuestion();
+    await new Promise(r => setTimeout(r, 150));                  // em đang nghĩ
+    const it = ss.question_order[ss.current_index];
+    const goc = sb.from.bind(sb); const bang = [];
+    sb.from = t => { bang.push(t); return goc(t); };
+    try { await submitAnswer(student.id, ss, it, "${ketQua}"); } finally { sb.from = goc; }
+    return JSON.stringify({ bang, w: it.word_id }); })()`;
+  await check("ĐỀ XUẤT GỘP S1 A1: câu đã hiện → bấm đáp án KHÔNG còn đọc trạng thái từ (chỉ một vòng ghi), lịch ôn vẫn đúng", () =>
+    khoR1(TU_R1(3), async P => {
+      const r = JSON.parse(await P.win.eval(DEM_DOC_KHI_GHI_S1("correct")));
+      const st = DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === r.w);
+      const a = DB.question_attempts.filter(x => x.student_id === "sR1" && x.word_id === r.w);
+      if (a.length !== 1 || !a[0].is_first_of_day) return "lượt ghi: " + JSON.stringify(a);
+      if (st.stage !== 3 || st.last_result_date !== ds(0)) return "lịch ôn sai sau lượt đúng đầu ngày: " + JSON.stringify(st);
+      return r.bang.includes("srs_states") ? "bấm đáp án vẫn đọc srs_states rồi mới ghi (2 vòng mạng): " + r.bang.join(",") : true;
+    }));
+  await check("ĐỀ XUẤT GỘP S1 A1: hai tab — tab kia làm đúng từ X SAU khi tab này đã đọc sẵn; tab này bấm sai → lịch ôn giữ kết quả lượt đầu ngày", () =>
+    khoR1(TU_R1(1), async P => {
+      // tab này hiện câu của r1w0 (đọc sẵn bậc 2) rồi em nghĩ lâu
+      await P.win.eval(`(async function(){ curBuckets = null; bustQueryCache(); const bk = await layBuckets();
+        const x = await startReviewBucket(student, "today", bk, true); curSession = x.session; switchView("session"); renderQuestion();
+        await new Promise(r => setTimeout(r, 150)); })()`);
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try {
+        await wait(400);
+        await P2.win.eval(`recordAttempt("sR1", null, "r1w0", null, "meaning_mc", "correct", null, "tabKiaS1", null, null)`);
+      } finally { P2.win.close(); }
+      const sau2 = JSON.stringify(DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === "r1w0"));
+      const r = await P.win.eval(`(async function(){ try { await submitAnswer(student.id, curSession, curSession.question_order[curSession.current_index], "wrong"); return "ok"; }
+        catch (e) { return "lỗi: " + e.message; } })()`);
+      if (r !== "ok") return r;
+      const st = DB.srs_states.find(x => x.student_id === "sR1" && x.word_id === "r1w0");
+      const a = DB.question_attempts.filter(x => x.student_id === "sR1" && x.word_id === "r1w0");
+      if (a.length !== 2 || a.filter(x => x.is_first_of_day).length !== 1) return "lượt ghi: " + JSON.stringify(a.map(x => [x.result, x.is_first_of_day]));
+      return JSON.stringify(st) === sau2 ? true : "lượt sau (dữ liệu đọc sẵn cũ) ghi đè lịch ôn: " + sau2 + " → " + JSON.stringify(st);
+    }));
+  // ============================================================
+  // --- đề xuất gộp S3 UE6 ---
+  await check("ĐỀ XUẤT GỘP S3 UE6: flashcard — 'chạm để lật' chỉ ghi MỘT lần (bỏ dòng trên thẻ)", async () => {
+    await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+    await wait(300);
+    S.win.eval(`fc.flipped = false; renderFlashcard();`);
+    const a = S.win.document.getElementById("fc-area");
+    const r = a.querySelector(".fc-cham") || /chạm vào thẻ để lật/.test(a.textContent) ? "trên thẻ vẫn còn 'chạm vào thẻ để lật'" : true;
+    S.win.eval(`switchView("home")`);
+    return r;
+  });
+
+  // --- đề xuất gộp S3 D5 ---
+  check("ĐỀ XUẤT GỘP S3 D5: bản web mới cài xong → băng nhỏ 'Có bản mới — bấm để tải lại'; lần cài đầu thì không; icon.svg nằm trong vỏ offline", () => {
+    const w = S.win;
+    if (typeof w.theoDoiBanMoi !== "function") return "chưa có theoDoiBanMoi";
+    const loi = [];
+    const sw = (ctl) => { const t = new w.EventTarget(); t.controller = ctl; t.getRegistration = () => Promise.resolve(null); return t; };
+    const dau = sw(null); w.theoDoiBanMoi(dau, () => {});
+    dau.dispatchEvent(new w.Event("controllerchange"));
+    if (w.document.querySelector('[data-cb="ban-moi"]')) loi.push("lần cài đầu (chưa có bản cũ) vẫn hiện băng");
+    let taiLai = 0;
+    const moi = sw({}); w.theoDoiBanMoi(moi, () => taiLai++);
+    moi.dispatchEvent(new w.Event("controllerchange"));
+    const o = w.document.querySelector('[data-cb="ban-moi"]');
+    if (!o) loi.push("bản mới nắm trang mà không hiện băng");
+    else {
+      if (!/Có bản mới — bấm để tải lại/.test(o.textContent)) loi.push("chữ băng: " + o.textContent.trim());
+      if (o.getAttribute("role") === "alert") loi.push("băng tin vui mà role=alert (đọc như sự cố)");
+      o.querySelector(".cb-btn")?.click();
+      if (taiLai !== 1) loi.push("bấm nút không tải lại trang");
+      w.xoaCanhBao("ban-moi");
+    }
+    const sv = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "service-worker.js"), "utf8");
+    const shell = (sv.match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || "";
+    if (!/"icon\.svg"/.test(shell)) loi.push("icon.svg chưa nằm trong SHELL");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- đề xuất gộp S3 E4 + UE2 ---
+  check("ĐỀ XUẤT GỘP S3 E4·UE2: khối Ôn hôm nay — số to 'đã làm 20/20 từ', bỏ câu 'Còn N từ trong M mục', câu chuỗi 'Ôn xong là giữ chuỗi 🔥'", () => {
+    const o = JSON.parse(S.win.eval(`(function(){
+      const st = { inProg: {}, done: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
+      const bk = { od2: [], od1: [], today: [1,2,3,4,5,6].map(i => ({ id: "t" + i })) };
+      const chuoi = loiGiuChuoi(bk, st, false);
+      veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi });
+      const gc = document.getElementById("goal-card");
+      return JSON.stringify({ chuoi, so: gc.querySelector(".goal-so")?.textContent.replace(/\\s+/g, " ").trim(), chu: gc.textContent.replace(/\\s+/g, " ") }); })()`));
+    const loi = [];
+    if (!/^đã làm 20\/20/.test(o.so || "")) loi.push("số to: " + o.so);
+    if (/Còn \d+ từ trong \d+ mục/.test(o.chu)) loi.push("còn câu 'Còn N từ trong M mục'");
+    if (o.chuoi !== "Ôn xong là giữ chuỗi 🔥") loi.push("câu chuỗi: " + o.chuoi);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- đề xuất gộp S3 UE1 ---
+  await check("ĐỀ XUẤT GỘP S3 UE1: trang chủ chỉ hiện tên gọi (2 chữ cuối) — 'Nguyễn Ngọc Khánh Linh' → 'Khánh Linh'", async () => {
+    const cu = S.win.eval("student.display_name");
+    try {
+      S.win.eval(`student.display_name = "Nguyễn Ngọc Khánh Linh"`);
+      await S.win.showHome();
+      const t = S.win.document.getElementById("home-greet").textContent.trim();
+      S.win.eval(`student.display_name = "Linh"`);
+      const mot = S.win.eval(`tenGoi(student.display_name)`);
+      if (mot !== "Linh") return "tên một chữ: " + mot;
+      return t === "Khánh Linh" ? true : "đầu trang chủ: " + t;
+    } finally { S.win.eval(`student.display_name = ${JSON.stringify(cu)}`); }
+  });
+
+  // --- đề xuất gộp S3 UE3 ---
+  await check("ĐỀ XUẤT GỘP S3 UE3: Tiến độ — dưới số to 'Từ nhớ tốt X/N' ghi rõ 'trên N từ của các bộ em có'", async () => {
+    await S.win.eval(`showMyProgress()`);
+    await wait(300);
+    const t = S.win.document.querySelector("#pg-tiles .tile");
+    const m = (t?.querySelector(".t-val")?.textContent || "").match(/\d+\/(\d+)/);
+    S.win.eval(`switchView("home")`);
+    if (!m) return "không thấy số to: " + (t && t.textContent);
+    const sub = t.querySelector(".t-sub").textContent;
+    return sub.includes(`trên ${m[1]} từ của các bộ em có`) ? true : "dòng dưới: " + sub;
+  });
+
+  // --- đề xuất gộp S3 UE4 ---
+  await check("ĐỀ XUẤT GỘP S3 UE4: chọn dạng bài — không lặp nhãn 'không giới hạn lượt'; dạng tự do không có ô nhãn rỗng", async () => {
+    S.win.eval(`curSetId = "set1";`);
+    await S.win.eval(`openModePicker()`);
+    await wait(300);
+    const mb = sd.getElementById("mode-buttons");
+    if (!mb.querySelector(".mode-dong, .mode-card")) return "không vẽ màn chọn dạng";
+    if (/không giới hạn lượt/.test(mb.textContent)) return "vẫn ghi 'không giới hạn lượt'";
+    const rong = [...mb.querySelectorAll(".m-status")].filter(e => !e.textContent.trim()).length;
+    return rong ? rong + " ô nhãn rỗng" : true;
+  });
+
+  // --- đề xuất gộp S3 UE5 ---
+  await check("ĐỀ XUẤT GỘP S3 UE5: màn xong bài — từ sai chỉ ghi MỘT lần (bỏ dòng 'Từ chưa đúng: …', giữ khối Đọc lại)", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = { sr: sessionResults, sww: sessionWrongWords, gd: ghiDauXongFlow };
+      try {
+        sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "", word_senses: [] }];
+        ghiDauXongFlow = async () => true;
+        sessionResults = async () => ({ correct: 7, wrong: 1, skipped: 0 });
+        switchView("session"); curSetId = "set1";
+        curSession = { id: "ss-s3", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1], current_index: 1 };
+        await renderDone(); await new Promise(r2 => setTimeout(r2, 30));
+        const area = document.getElementById("session-area");
+        const recap = document.getElementById("recap")?.textContent || "";
+        if (!/Đọc lại 1 từ/.test(recap)) return "mất khối Đọc lại: " + recap.slice(0, 80);
+        return /Từ chưa đúng:/.test(area.textContent) ? "vẫn còn dòng 'Từ chưa đúng: …'" : "OK";
+      } finally { sessionResults = goc.sr; sessionWrongWords = goc.sww; ghiDauXongFlow = goc.gd; switchView("home"); }
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // --- đề xuất gộp S3 UE10 ---
+  check("ĐỀ XUẤT GỘP S3 UE10: góc màn làm bài ghi 'Câu 1/2' (em nhỏ không tưởng là điểm)", () => {
+    popCauTN();
+    const t = S.win.document.getElementById("bai-dem").textContent.trim();
+    S.win.eval(`switchView("home")`);
+    return t === "Câu 1/2" ? true : "#bai-dem: " + t;
+  });
+
+  // ============================================================
+  // ĐỀ XUẤT GỘP 20/12 — S2 trang thầy (docs/superpowers/plans/2026-12-20-lam-de-xuat-gop.md)
+  // ============================================================
+  // --- ĐỀ XUẤT GỘP S2 A6 ---
+  await check("ĐỀ XUẤT GỘP S2 A6 (D3): lượt đọc chen lúc đang ghi KHÔNG giữ số cũ — ghi xong xoá đệm thêm lần nữa", async () => {
+    const W = FA.win;
+    W.eval("bustQueryCache()");
+    const p = W.eval(`sb.from("classes").update({ level: "5.5" }).eq("id", "c1")`);
+    await W.eval(`cachedFetchAll("a6:lop", () => sb.from("classes").select("id").order("id"))`);
+    await p;
+    const conTu = W.eval(`_qCache.has("a6:lop")`);
+    // đường RPC (ghi lượt) cũng vậy
+    const p2 = W.eval(`sb.rpc("lay_hoac_tao_phien_v16", {})`);
+    await W.eval(`cachedFetchAll("a6:phien", () => sb.from("study_sessions").select("id").order("id"))`);
+    await Promise.resolve(p2).catch(() => {});
+    const conRpc = W.eval(`_qCache.has("a6:phien")`);
+    W.eval("bustQueryCache()");
+    return conTu ? "ghi bảng classes xong mà đệm vẫn giữ lượt đọc chen giữa (số cũ tới 25 giây)"
+      : conRpc ? "ghi qua RPC xong mà đệm vẫn giữ lượt đọc chen giữa" : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A8 ---
+  await check("ĐỀ XUẤT GỘP S2 A8 (T3): hộp xoá học sinh có nút 'Khoá tài khoản thay vì xoá' — bấm là khoá, em còn nguyên", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("loadClasses()");
+    const cu = DB.students.find(s => s.id === "s2").is_active;
+    const p = W.eval("delStudent('s2')");
+    await wait(20);
+    const nut = [...d.querySelectorAll("[data-choice]")].find(b => /Khoá tài khoản thay vì xoá/.test(b.textContent));
+    if (!nut) { d.querySelector("[data-dlg] [data-no]")?.click(); await p; return "hộp xoá chưa có nút 'Khoá tài khoản thay vì xoá'"; }
+    nut.click(); await p; await wait(50);
+    try {
+      const s2 = DB.students.find(s => s.id === "s2");
+      if (!s2) return "bấm Khoá mà em bị xoá";
+      return s2.is_active === false ? true : "bấm Khoá mà tài khoản chưa khoá";
+    } finally { const s2 = DB.students.find(s => s.id === "s2"); if (s2) s2.is_active = cu; W.eval("bustQueryCache()"); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A9 ---
+  await check("ĐỀ XUẤT GỘP S2 A9 (T5): bấm ô 'Em đã học hôm nay' → có nhóm 'mới làm vài câu' (1–9 câu)", async () => {
+    const W = FA.win, d = W.document, nA = DB.question_attempts.length;
+    const don = dungEmE1("sA9", "cA9", null, null, [{ next_review_date: dsRV(5) }]);
+    for (let k = 0; k < 4; k++) DB.question_attempts.push({ id: "sA9q" + k, student_id: "sA9", session_id: "x", word_id: "w1",
+      question_id: null, exercise_kind: "meaning_mc", result: "correct", is_first_of_day: k === 0, answered_at: new Date().toISOString() });
+    W.eval("bustQueryCache()");
+    try {
+      await W.eval("_loadOverviewThat()");
+      W.eval("pgStat = {}");
+      await W.eval("moDsHocSinh('chua-hoc-hom-nay')");
+      const t = chuE1(d.getElementById("panel-than"));
+      const i = t.indexOf("Mới làm vài câu");
+      if (i < 0) return "danh sách chưa có nhóm 'Mới làm vài câu'";
+      const sau = t.slice(i);
+      return /Em sA9/.test(sau) && /4 câu/.test(sau) ? true : `em làm 4 câu không nằm trong nhóm: "${sau.slice(0, 160)}"`;
+    } finally { W.eval("dongPanel()"); DB.question_attempts.length = nA; don(); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A10 ---
+  await check("ĐỀ XUẤT GỘP S2 A10 (T6): Sửa thông tin — đổi lớp thì hiện một dòng nhắc bộ cũ/bộ mới", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("loadClasses()");
+    W.eval("editStudent('s1')");
+    try {
+      const sel = d.getElementById("es-class"), nhac = d.getElementById("es-lop-nhac");
+      if (!nhac) return "không có dòng nhắc dưới ô Lớp";
+      if (!nhac.hidden) return "chưa đổi lớp mà đã hiện dòng nhắc";
+      sel.value = ""; sel.dispatchEvent(new W.Event("change"));
+      if (nhac.hidden || !/bộ/.test(nhac.textContent)) return "đổi lớp mà không nhắc chuyện bộ";
+      sel.value = "c1"; sel.dispatchEvent(new W.Event("change"));
+      return nhac.hidden ? true : "chọn lại lớp cũ mà dòng nhắc vẫn hiện";
+    } finally { W.eval("closeModal()"); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A11 ---
+  check("ĐỀ XUẤT GỘP S2 A11 (T7): Tiến độ theo bộ không ghi 'N lượt đến hạn / lượt đã thuộc' (dễ hiểu là lượt làm bài)", () => {
+    const html = docApp("admin.html");
+    return /lượt đến hạn|lượt đã thuộc/.test(html) ? "còn chữ 'lượt đến hạn' / 'lượt đã thuộc'" : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 B4 ---
+  await check("ĐỀ XUẤT GỘP S2 B4 (T1): ô 'Từ quá hạn' thêm dòng phụ 'N từ của bộ trễ hạn em chưa mở'", async () => {
+    const W = FA.win, d = W.document, nS = DB.students.length;
+    const doc = async () => {
+      W.eval("bustQueryCache()");
+      await W.eval("_loadOverviewThat()"); await W.eval("loadNotifications()"); W.eval("veBangTin()");
+      const o = [...d.querySelectorAll("#ov-pulse .tile")].find(t => /Từ quá hạn/.test(chuE1(t.querySelector(".t-lab"))));
+      const m = chuE1(o?.querySelector(".t-sub")).match(/(\d+) từ của bộ trễ hạn em chưa mở/);
+      return { n: m ? +m[1] : 0, chu: chuE1(o?.querySelector(".t-sub")) };
+    };
+    const truoc = await doc();
+    DB.students.push({ id: "sB4", display_name: "Em sB4", username: "sB4", class_id: "cB4", is_active: true });
+    const don = dungEmF("sB4", 8, -3);
+    try {
+      const sau = await doc();
+      return sau.n - truoc.n === 8 ? true : `bộ trễ hạn 8 từ em chưa mở: ô ghi "${sau.chu}" (trước "${truoc.chu}")`;
+    } finally { don(); DB.students.length = nS; W.eval("bustQueryCache()"); }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 B5 ---
+  await check("ĐỀ XUẤT GỘP S2 B5 (T2): ghi ngưỡng ngay trên tiêu đề 'Em cần chú ý' (≥ 3 ngày) và 'Em cần nhắc hôm nay' (≥ 1 ngày)", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("_loadOverviewThat()"); W.eval("veBangTin()");
+    const nhac = chuE1(d.getElementById("ov-nhac-tieu"));
+    const chuY = [...d.querySelectorAll("#ov-pulse .tile .t-lab")].map(chuE1).find(t => /cần chú ý/.test(t)) || "";
+    const loi = [];
+    if (!/≥ ?1 ngày/.test(nhac)) loi.push(`tiêu đề Em cần nhắc chưa ghi ngưỡng: "${nhac}"`);
+    if (!/≥ ?3 ngày/.test(chuY)) loi.push(`tiêu đề Em cần chú ý chưa ghi ngưỡng: "${chuY}"`);
+    if (!/id="ov-nhac-tieu"[^<]*<span/.test(docApp("admin.html"))) loi.push("tiêu đề tĩnh (trước khi vẽ) chưa có ngưỡng");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A16 ---
+  await check("ĐỀ XUẤT GỘP S2 A16 (UT4): menu ••• của em có 'Lên trên / Xuống dưới' — bấm là đổi thứ tự trong lớp, lưu xuống kho", async () => {
+    const W = FA.win, d = W.document;
+    const em = id => DB.students.find(s => s.id === id);
+    const cu = { s1: em("s1").sort_order, s2: em("s2").sort_order, kieu: W.eval("_kieuSapHS") };
+    try {
+      W.eval("bustQueryCache()"); await W.eval("loadClasses()");
+      W.eval(`menuHocSinh({ stopPropagation() {}, currentTarget: document.body }, 's2')`);
+      const nut = [...d.querySelectorAll("#hs-menu button")];
+      const len = nut.find(b => /Lên trên/.test(b.textContent));
+      if (!len || !nut.some(b => /Xuống dưới/.test(b.textContent))) { W.eval("closeMenuHS()"); return "menu ••• chưa có Lên trên / Xuống dưới"; }
+      len.click(); await wait(500);
+      return em("s2").sort_order < em("s1").sort_order ? true : `bấm Lên trên mà thứ tự trong kho: s1=${em("s1").sort_order} s2=${em("s2").sort_order}`;
+    } finally {
+      em("s1").sort_order = cu.s1; em("s2").sort_order = cu.s2;
+      W.eval(`_kieuSapHS = ${JSON.stringify(cu.kieu)}`); W.eval("bustQueryCache()"); await W.eval("loadClasses()");
+    }
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 A17 ---
+  await check("ĐỀ XUẤT GỘP S2 A17 (UT5): chọn ngày hạn → dưới ô ghi lại bằng chữ '→ Thứ ba 22/12/2026' (máy tiếng Anh hiện mm/dd)", async () => {
+    const W = FA.win, d = W.document;
+    await W.eval("openSetDetail('set1')"); await wait(50);
+    const o = d.getElementById("sd-asg-deadline");
+    o.value = "2026-12-22"; o.dispatchEvent(new W.Event("input", { bubbles: true }));
+    const t = chuE1(o.nextElementSibling);
+    o.value = ""; o.dispatchEvent(new W.Event("input", { bubbles: true }));
+    const rong = chuE1(o.nextElementSibling);
+    if (!/→ Thứ ba 22\/12\/2026/.test(t)) return `dưới ô ngày ghi: "${t}"`;
+    return rong && /\d/.test(rong) ? `xoá ngày mà chữ vẫn còn: "${rong}"` : true;
+  });
+
+  // --- ĐỀ XUẤT GỘP S2 B13 ---
+  await check("ĐỀ XUẤT GỘP S2 B13 (UT2): Lớp & HS bỏ cột Mật khẩu (vào menu •••, cả máy tính), hoạt động 7 ngày gói một dòng", async () => {
+    const W = FA.win, d = W.document, loi = [];
+    W.eval("bustQueryCache()"); await W.eval("loadClasses()");
+    const th = [...d.querySelectorAll("#cls-cards thead th")].slice(0, 6).map(chuE1);
+    if (th.some(t => /Mật khẩu/.test(t))) loi.push("bảng còn cột Mật khẩu");
+    const tr = d.querySelector('#cls-cards tr[data-stu="s1"]');
+    if (!tr) return "không thấy dòng em s1";
+    if (tr.querySelector(".pw-cell") || /không lưu/.test(chuE1(tr))) loi.push("dòng em còn ô mật khẩu");
+    const soCot = tr.closest("table").querySelectorAll("thead th").length;
+    if (tr.children.length !== soCot) loi.push(`dòng có ${tr.children.length} ô, đầu bảng ${soCot} cột`);
+    const hd = [...tr.children].find(td => /câu/.test(td.textContent) && /học|im ắng|nghỉ/.test(td.textContent));
+    if (!hd) loi.push("không thấy ô hoạt động"); else if (hd.querySelector("div")) loi.push("ô hoạt động còn xuống dòng (có <div>)");
+    W.eval(`menuHocSinh({ stopPropagation() {}, currentTarget: document.body }, 's1')`);
+    const pw = d.querySelector("#hs-menu .pw-cell");
+    if (!pw) loi.push("menu ••• không có mật khẩu");
+    else if (pw.closest(".ctx-dt")) loi.push("mật khẩu trong menu chỉ hiện ở điện thoại (.ctx-dt)");
+    W.eval("closeMenuHS()");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- hết ĐỀ XUẤT GỘP S2 ---
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
