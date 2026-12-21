@@ -7748,7 +7748,8 @@ HARD.unref && HARD.unref();
     const t = sd.getElementById("goal-card").textContent;
     if (!t.trim()) return true;
     if (/NaN|undefined/.test(t)) return "có NaN/undefined";
-    return /mục ôn tập|ôn xong|không có từ đến hạn/.test(t)
+    // B3 20/12 (PG duyệt): bỏ câu "Còn N từ trong M mục" — số mục nằm ở dòng "3 mục · 10 từ" dưới nút
+    return /mục ôn tập|ôn xong|đã làm|không có từ đến hạn/i.test(t)
       ? true : `thiếu số mục: ${t.slice(0, 70)}`;
   });
   // ---- MỤC 2: trang tiến độ học sinh bản tối giản ----
@@ -17487,7 +17488,8 @@ HARD.unref && HARD.unref();
     const gc = d.getElementById("goal-card");
     if (gc.querySelector(".goal-ring, svg, circle")) return "còn vòng tròn %";
     if (!/3\/10 từ/.test(gc.querySelector(".goal-so")?.textContent || "")) return "thiếu số: " + gc.textContent.trim();
-    return gc.querySelectorAll(".goal-big").length === 1 ? true : "phải đúng một câu";
+    // B3 20/12: còn việc thì không thêm câu "Còn N từ…" (số đã ở nút) — tối đa một câu
+    return gc.querySelectorAll(".goal-big").length <= 1 ? true : "nhiều hơn một câu";
   });
   // PG chọn A (09/12/2026): em làm 233 câu BÀI TRONG BỘ mà chuỗi vẫn 0 — luật giữ
   // (chuỗi = xong Ôn tập), nhưng phải NÓI RA ngay trong khối Hôm nay, lúc còn việc.
@@ -17748,7 +17750,7 @@ HARD.unref && HARD.unref();
     if (!/Thoát/.test(x.getAttribute("aria-label") || "") || !x.querySelector("svg")) return "nút thoát thiếu aria-label / biểu tượng";
     if (!dau.contains(d.getElementById("session-bar"))) return "thanh tiến độ không nằm ở hàng đầu";
     const dem = d.getElementById("bai-dem");
-    if (!dem || dem.textContent.trim() !== "1/2") return "#bai-dem: " + (dem && dem.textContent);
+    if (!dem || dem.textContent.trim() !== "Câu 1/2") return "#bai-dem: " + (dem && dem.textContent);
     const nhan = d.getElementById("session-label").textContent;
     if (/\p{Extended_Pictographic}/u.test(nhan)) return "nhãn còn emoji: " + nhan;
     return /câu \d/.test(nhan) ? "nhãn còn lặp 'câu i/N': " + nhan : true;
@@ -17820,7 +17822,7 @@ HARD.unref && HARD.unref();
         switchView("session"); curSetId = "set1";
         curSession = { id: "ss-kq", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1, 2], current_index: 2 };
         await renderDone(); soi("bài tập");
-        if (document.getElementById("bai-dem").textContent !== "2/2") loi.push("bài tập: #bai-dem không về 2/2");
+        if (document.getElementById("bai-dem").textContent !== "Câu 2/2") loi.push("bài tập: #bai-dem không về Câu 2/2");
         curSession = { id: "ss-kq2", kind: "daily_review", mode: "today", round_no: 1, question_order: [1], current_index: 1 };
         await renderDone(); await new Promise(r => setTimeout(r, 50)); soi("bài ôn");
       } finally {
@@ -17995,8 +17997,8 @@ HARD.unref && HARD.unref();
         if (vui()) loi.push("bài tập sai 2 bỏ 1 vẫn 🎉");
         if (hien().length > 3) loi.push("bài tập: " + hien().length + " nút hiện");
         if (!the().querySelector("details.xong-them .nut-hang.phu")) loi.push("bài tập: nút đi đâu không gom vào 'Đi đâu khác'");
-        const ds = document.getElementById("ds-sai");
-        if (!ds || ds.classList.contains("hidden") || !/habitat/.test(ds.textContent)) loi.push("bài tập: thiếu dòng từ chưa đúng");
+        // B9 20/12: từ sai chỉ kể ở khối "Đọc lại" (#recap), không còn dòng ngắn #ds-sai
+        if (document.getElementById("ds-sai")) loi.push("bài tập: còn dòng ngắn 'Từ chưa đúng' trùng khối Đọc lại");
         sessionResults = async () => ({ correct: 10, wrong: 0, skipped: 0 });
         curSession = { ...bai }; await renderDone();
         if (!vui()) loi.push("bài tập đúng hết mà không 🎉");
@@ -19969,10 +19971,11 @@ HARD.unref && HARD.unref();
       veMucTieu({ need: 6, doneW: 0, soMuc: 1, chuoi: r.con });
       r.dong = document.querySelector("#goal-card .goal-chuoi")?.textContent || "";
       return JSON.stringify(r); })()`));
-    if (!/xong 6 từ/i.test(o.con)) return "còn việc mà không nói số từ: " + o.con;
+    // B3 20/12 (PG duyệt): câu rút còn "Ôn xong là giữ chuỗi 🔥" — số từ đã ở nút ngay dưới
+    if (!/^Ôn xong là giữ chuỗi/.test(o.con)) return "còn việc mà câu chuỗi: " + o.con;
     if (!/đã giữ/.test(o.co)) return "đã giữ mà không nói: " + o.co;
     if (!/không có bài ôn/.test(o.ranh)) return "ngày rảnh: " + o.ranh;
-    return o.dong.includes("xong 6 từ") ? true : "khối Hôm nay không hiện câu: " + o.dong;
+    return o.dong.includes("Ôn xong là giữ chuỗi") ? true : "khối Hôm nay không hiện câu: " + o.dong;
   });
 
   // ============================================================
@@ -21231,7 +21234,7 @@ HARD.unref && HARD.unref();
           if (r !== "mm1,mm2") loi.push("sau Thử lại kho có " + (r || "(trống)") + " — phải mm1,mm2, mỗi câu một dòng");
           if (S.win.eval("curSession.current_index") !== 2) loi.push("mạng về mà không sang câu 3 (vị trí " + S.win.eval("curSession.current_index") + ")");
           const so = d.getElementById("bai-dem");
-          if (!so || so.textContent.trim() !== "3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
+          if (!so || so.textContent.trim() !== "Câu 3/3") loi.push("màn hình không ở câu 3: " + (so && so.textContent));
         } finally {
           if (batMang) batMang();
           S.win.eval(`if (window._reviewProceed) window._reviewProceed(); answering = false; _choGuiLai = [400,1200,3000]; switchView("home")`);
@@ -21686,7 +21689,8 @@ HARD.unref && HARD.unref();
       const loi = [];
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
-      if (!/Còn 5 từ/.test(r.goal)) loi.push("khối Hôm nay không nói còn 5 từ: " + r.goal);
+      // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
+      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
@@ -21698,8 +21702,9 @@ HARD.unref && HARD.unref();
         return JSON.stringify(v); })()`));
       const loi = [];
       if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
-      if (!/Còn 20 từ trong 1 mục/.test(r.goal)) loi.push("khối Hôm nay: " + r.goal);
-      if (!/Ôn xong 20 từ này/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      // B3 20/12 (PG duyệt): khối Hôm nay bỏ câu "Còn N từ trong M mục", câu chuỗi không nhắc số — số 20 ở nút
+      if (/Còn \d+ từ trong/.test(r.goal)) loi.push("khối Hôm nay còn câu 'Còn N từ trong…': " + r.goal);
+      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;
@@ -22073,6 +22078,126 @@ HARD.unref && HARD.unref();
       if (a.length !== 2 || a.filter(x => x.is_first_of_day).length !== 1) return "lượt ghi: " + JSON.stringify(a.map(x => [x.result, x.is_first_of_day]));
       return JSON.stringify(st) === sau2 ? true : "lượt sau (dữ liệu đọc sẵn cũ) ghi đè lịch ôn: " + sau2 + " → " + JSON.stringify(st);
     }));
+  // ============================================================
+  // --- đề xuất gộp S3 UE6 ---
+  await check("ĐỀ XUẤT GỘP S3 UE6: flashcard — 'chạm để lật' chỉ ghi MỘT lần (bỏ dòng trên thẻ)", async () => {
+    await S.win.eval(`openSet("set1").then(() => openFlashcard("meaning"))`);
+    await wait(300);
+    S.win.eval(`fc.flipped = false; renderFlashcard();`);
+    const a = S.win.document.getElementById("fc-area");
+    const r = a.querySelector(".fc-cham") || /chạm vào thẻ để lật/.test(a.textContent) ? "trên thẻ vẫn còn 'chạm vào thẻ để lật'" : true;
+    S.win.eval(`switchView("home")`);
+    return r;
+  });
+
+  // --- đề xuất gộp S3 D5 ---
+  check("ĐỀ XUẤT GỘP S3 D5: bản web mới cài xong → băng nhỏ 'Có bản mới — bấm để tải lại'; lần cài đầu thì không; icon.svg nằm trong vỏ offline", () => {
+    const w = S.win;
+    if (typeof w.theoDoiBanMoi !== "function") return "chưa có theoDoiBanMoi";
+    const loi = [];
+    const sw = (ctl) => { const t = new w.EventTarget(); t.controller = ctl; t.getRegistration = () => Promise.resolve(null); return t; };
+    const dau = sw(null); w.theoDoiBanMoi(dau, () => {});
+    dau.dispatchEvent(new w.Event("controllerchange"));
+    if (w.document.querySelector('[data-cb="ban-moi"]')) loi.push("lần cài đầu (chưa có bản cũ) vẫn hiện băng");
+    let taiLai = 0;
+    const moi = sw({}); w.theoDoiBanMoi(moi, () => taiLai++);
+    moi.dispatchEvent(new w.Event("controllerchange"));
+    const o = w.document.querySelector('[data-cb="ban-moi"]');
+    if (!o) loi.push("bản mới nắm trang mà không hiện băng");
+    else {
+      if (!/Có bản mới — bấm để tải lại/.test(o.textContent)) loi.push("chữ băng: " + o.textContent.trim());
+      if (o.getAttribute("role") === "alert") loi.push("băng tin vui mà role=alert (đọc như sự cố)");
+      o.querySelector(".cb-btn")?.click();
+      if (taiLai !== 1) loi.push("bấm nút không tải lại trang");
+      w.xoaCanhBao("ban-moi");
+    }
+    const sv = fs.readFileSync(path.join(__dirname, "..", "vocab-app", "service-worker.js"), "utf8");
+    const shell = (sv.match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || "";
+    if (!/"icon\.svg"/.test(shell)) loi.push("icon.svg chưa nằm trong SHELL");
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- đề xuất gộp S3 E4 + UE2 ---
+  check("ĐỀ XUẤT GỘP S3 E4·UE2: khối Ôn hôm nay — số to 'đã làm 20/20 từ', bỏ câu 'Còn N từ trong M mục', câu chuỗi 'Ôn xong là giữ chuỗi 🔥'", () => {
+    const o = JSON.parse(S.win.eval(`(function(){
+      const st = { inProg: {}, done: {}, wrong: {}, daTraLoi: {}, luotBoQua: {} };
+      const bk = { od2: [], od1: [], today: [1,2,3,4,5,6].map(i => ({ id: "t" + i })) };
+      const chuoi = loiGiuChuoi(bk, st, false);
+      veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi });
+      const gc = document.getElementById("goal-card");
+      return JSON.stringify({ chuoi, so: gc.querySelector(".goal-so")?.textContent.replace(/\\s+/g, " ").trim(), chu: gc.textContent.replace(/\\s+/g, " ") }); })()`));
+    const loi = [];
+    if (!/^đã làm 20\/20/.test(o.so || "")) loi.push("số to: " + o.so);
+    if (/Còn \d+ từ trong \d+ mục/.test(o.chu)) loi.push("còn câu 'Còn N từ trong M mục'");
+    if (o.chuoi !== "Ôn xong là giữ chuỗi 🔥") loi.push("câu chuỗi: " + o.chuoi);
+    return loi.length ? loi.join(" · ") : true;
+  });
+
+  // --- đề xuất gộp S3 UE1 ---
+  await check("ĐỀ XUẤT GỘP S3 UE1: trang chủ chỉ hiện tên gọi (2 chữ cuối) — 'Nguyễn Ngọc Khánh Linh' → 'Khánh Linh'", async () => {
+    const cu = S.win.eval("student.display_name");
+    try {
+      S.win.eval(`student.display_name = "Nguyễn Ngọc Khánh Linh"`);
+      await S.win.showHome();
+      const t = S.win.document.getElementById("home-greet").textContent.trim();
+      S.win.eval(`student.display_name = "Linh"`);
+      const mot = S.win.eval(`tenGoi(student.display_name)`);
+      if (mot !== "Linh") return "tên một chữ: " + mot;
+      return t === "Khánh Linh" ? true : "đầu trang chủ: " + t;
+    } finally { S.win.eval(`student.display_name = ${JSON.stringify(cu)}`); }
+  });
+
+  // --- đề xuất gộp S3 UE3 ---
+  await check("ĐỀ XUẤT GỘP S3 UE3: Tiến độ — dưới số to 'Từ nhớ tốt X/N' ghi rõ 'trên N từ của các bộ em có'", async () => {
+    await S.win.eval(`showMyProgress()`);
+    await wait(300);
+    const t = S.win.document.querySelector("#pg-tiles .tile");
+    const m = (t?.querySelector(".t-val")?.textContent || "").match(/\d+\/(\d+)/);
+    S.win.eval(`switchView("home")`);
+    if (!m) return "không thấy số to: " + (t && t.textContent);
+    const sub = t.querySelector(".t-sub").textContent;
+    return sub.includes(`trên ${m[1]} từ của các bộ em có`) ? true : "dòng dưới: " + sub;
+  });
+
+  // --- đề xuất gộp S3 UE4 ---
+  await check("ĐỀ XUẤT GỘP S3 UE4: chọn dạng bài — không lặp nhãn 'không giới hạn lượt'; dạng tự do không có ô nhãn rỗng", async () => {
+    S.win.eval(`curSetId = "set1";`);
+    await S.win.eval(`openModePicker()`);
+    await wait(300);
+    const mb = sd.getElementById("mode-buttons");
+    if (!mb.querySelector(".mode-dong, .mode-card")) return "không vẽ màn chọn dạng";
+    if (/không giới hạn lượt/.test(mb.textContent)) return "vẫn ghi 'không giới hạn lượt'";
+    const rong = [...mb.querySelectorAll(".m-status")].filter(e => !e.textContent.trim()).length;
+    return rong ? rong + " ô nhãn rỗng" : true;
+  });
+
+  // --- đề xuất gộp S3 UE5 ---
+  await check("ĐỀ XUẤT GỘP S3 UE5: màn xong bài — từ sai chỉ ghi MỘT lần (bỏ dòng 'Từ chưa đúng: …', giữ khối Đọc lại)", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = { sr: sessionResults, sww: sessionWrongWords, gd: ghiDauXongFlow };
+      try {
+        sessionWrongWords = async () => [{ id: "w1", term: "habitat", phonetic: "", word_senses: [] }];
+        ghiDauXongFlow = async () => true;
+        sessionResults = async () => ({ correct: 7, wrong: 1, skipped: 0 });
+        switchView("session"); curSetId = "set1";
+        curSession = { id: "ss-s3", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1], current_index: 1 };
+        await renderDone(); await new Promise(r2 => setTimeout(r2, 30));
+        const area = document.getElementById("session-area");
+        const recap = document.getElementById("recap")?.textContent || "";
+        if (!/Đọc lại 1 từ/.test(recap)) return "mất khối Đọc lại: " + recap.slice(0, 80);
+        return /Từ chưa đúng:/.test(area.textContent) ? "vẫn còn dòng 'Từ chưa đúng: …'" : "OK";
+      } finally { sessionResults = goc.sr; sessionWrongWords = goc.sww; ghiDauXongFlow = goc.gd; switchView("home"); }
+    })()`);
+    return r === "OK" ? true : r;
+  });
+
+  // --- đề xuất gộp S3 UE10 ---
+  check("ĐỀ XUẤT GỘP S3 UE10: góc màn làm bài ghi 'Câu 1/2' (em nhỏ không tưởng là điểm)", () => {
+    popCauTN();
+    const t = S.win.document.getElementById("bai-dem").textContent.trim();
+    S.win.eval(`switchView("home")`);
+    return t === "Câu 1/2" ? true : "#bai-dem: " + t;
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

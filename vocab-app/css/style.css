@@ -699,6 +699,7 @@ tbody tr:last-child td { border-bottom: none; }
 /* chữ được phép xuống dòng, hai nút thì không co lại */
 #bang-canh-bao .cb-txt { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
 #bang-canh-bao .cb-txt > .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--orange); }
+#bang-canh-bao [data-cb="ban-moi"] .cb-txt > .ic { color: var(--accent); }   /* D5: bản mới là tin vui, không cam cảnh báo */
 #bang-canh-bao .cb-btn, #bang-canh-bao .cb-x {
   flex: 0 0 auto; margin: 0; min-height: 44px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -1503,6 +1504,8 @@ details.card > summary:hover { color: var(--accent); }
 .kpi .k-hoi:hover, .kpi .k-hoi:focus-visible { color: var(--text); border-color: var(--muted); outline: none; }
 /* RÀ SOÁT 20/12 U1: trang em — Tab tới ô "?" phải THẤY được (outline none ở trên làm mất dấu focus) */
 .trang-hs .kpi .k-hoi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* B11 20/12: lời giải ô "?" bung ngay dưới ô trên máy cảm ứng (hoc-sinh.html) */
+.kpi .k-giai { margin: 6px 0 0; font-size: .8rem; font-weight: 500; line-height: 1.4; color: var(--muted); text-transform: none; letter-spacing: normal; text-align: left; }
 
 /* SVG co giãn đúng tỷ lệ (không kéo bẹt chữ); màn hẹp thì cuộn ngang */
 .ch-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; }
@@ -2970,7 +2973,6 @@ details.card > summary:hover { color: var(--accent); }
 /* có khối chúc mừng ở trên thì "Xong lượt" chỉ còn là tiêu đề phụ của phần số liệu */
 .man-xong .xong-hom-nay + h2 { font-size: 1.3rem; margin-bottom: var(--s-3); }
 /* dòng ngắn các từ chưa đúng trong thẻ kết quả */
-.ds-sai { margin: 0 0 var(--s-3); font-size: .95rem; line-height: 1.6; overflow-wrap: anywhere; }
 /* "Đi đâu khác": nút phụ gom lại (tối đa 3 nút hiện trên màn kết quả) */
 .xong-them { margin-top: var(--s-4); }
 .xong-them > summary {
@@ -3432,6 +3434,7 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   width: 100%; margin: 0; justify-content: flex-start; text-align: left;
   transition: transform var(--t-fast), box-shadow var(--t-fast), background var(--t-fast), opacity var(--t-base);
 }
+.match-item.dai { font-size: .82rem; hyphens: auto; }   /* A13: từ rất dài — nhỏ một bậc, ngắt có gạch nối */
 .match-item:active { transform: translateY(1px); box-shadow: none; }
 .match-item:hover, html.light .match-item:hover { filter: none; border-color: var(--edge); }
 .match-item.selected, html.light .match-item.selected {
@@ -3520,7 +3523,6 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
 }
 .flashcard .phonetic { color: var(--muted); margin-top: var(--s-2); font-size: 1.05rem; }
 .fc-truoc { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
-.fc-cham { margin: var(--s-5) 0 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
 .fc-sau { width: 100%; max-width: 34rem; text-align: left; }
 .fc-sau .term { font-size: 1.6rem; text-align: center; margin-bottom: var(--s-3); }
 .flashcard .sense { margin: var(--s-2) 0; line-height: 1.5; }

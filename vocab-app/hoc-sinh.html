@@ -423,9 +423,15 @@
     document.addEventListener("click", e => {
       const tk = document.getElementById("tai-khoan");
       if (tk?.open && !tk.contains(e.target)) tk.open = false;
-      // U1 10/12: ô "?" ở Tiến độ — điện thoại không rê chuột được nên lời giải chưa từng hiện
+      // U1 10/12: ô "?" ở Tiến độ — điện thoại không rê chuột được nên lời giải chưa từng hiện.
+      // B11 20/12: bung lời giải NGAY DƯỚI ô (toast ở đáy tắt sau 3 giây, em chưa đọc kịp); chạm lại thì gấp.
+      // Trang thầy (admin.html) vẫn dùng toast — kpi() trong engine3.js không đổi.
       const hoi = e.target.closest?.(".k-hoi[data-tip]");
-      if (hoi && matchMedia("(hover: none)").matches) toast(hoi.dataset.tip);
+      if (hoi && matchMedia("(hover: none)").matches) {
+        const o = hoi.closest(".kpi") || hoi.parentElement, cu = o.querySelector(".k-giai");
+        if (cu) cu.remove();
+        else o.insertAdjacentHTML("beforeend", `<p class="k-giai">${esc(hoi.dataset.tip)}</p>`);
+      }
     });
     document.addEventListener("keydown", e => {
       const tk = document.getElementById("tai-khoan");
@@ -438,6 +444,9 @@
     document.getElementById("nav-review").onclick = e => { e.preventDefault(); if (!quaLoiThoat()) showReviewHub(); };
 
     // ---------------- TRANG CHỦ ----------------
+    // Đề xuất gộp 20/12 B6 (PG chọn a): đầu trang chủ chỉ tên gọi — 2 chữ cuối ("Khánh Linh").
+    // Tên đủ 5–6 chữ chiếm 6 dòng ở 360px, đẩy nút Ôn tập xuống. Menu tài khoản vẫn tên đủ.
+    function tenGoi(ten) { return String(ten || "").trim().split(/\s+/).slice(-2).join(" "); }
     // ⚠️ LƯỚI AN TOÀN CỦA TRANG CHỦ.
     //
     // Mọi lượt đọc quyết định việc học nay đều NÉM LỖI thay vì trả rỗng (đó là
@@ -453,7 +462,7 @@
           "Chưa tải được dữ liệu học tập — chưa chắc em đã xong bài hôm nay đâu nhé. "
           + "Mạng ổn hơn thì bấm Thử lại.", () => showHome());
         const el = document.getElementById("home-greet");
-        if (el) el.textContent = student.display_name;
+        if (el) el.textContent = tenGoi(student.display_name);
         const d = document.getElementById("home-date");
         // U1 10/12: câu dài cũ chui dưới chip chuỗi + tràn 32px ở 360px; băng phía trên đã nói đủ
         if (d) d.textContent = "· chưa tải được";
@@ -597,7 +606,7 @@
       const hr = gioVN();   // giờ VN, không theo múi giờ của máy (A5)
       document.querySelector("#view-home .chao-loi").textContent =
         hr < 11 ? "Chào buổi sáng" : hr < 18 ? "Chào buổi chiều" : "Chào buổi tối";
-      document.getElementById("home-greet").textContent = student.display_name;
+      document.getElementById("home-greet").textContent = tenGoi(student.display_name);
       // đợt 2: chỉ ngày/tháng — có năm thì "Chào buổi sáng · 19/11/2026" không vừa cạnh chip
       // chuỗi + nút ⓘ (360–390px) và cả cụm ngày rớt xuống dòng, mở đầu bằng dấu "·"
       document.getElementById("home-date").textContent = "· " + fmtDate(today).slice(0, 5);
@@ -1487,6 +1496,8 @@
     // bộ mà chuỗi vẫn 0, tưởng web tính sai. Luật giữ nguyên, chỉ nói ra lúc còn việc ôn.
     // `chuoi` (R2#7): câu "còn thiếu gì để giữ chuỗi" từ loiGiuChuoi. Không truyền = câu luật cũ.
     // `xong` / `con` (RÀ SOÁT 20/12 R1): xong phần bắt buộc chưa · số từ bắt buộc còn lại (demConLaiBatBuoc).
+    // Đề xuất gộp 20/12 B3 (PG duyệt): số to "đã làm 20/20 từ" (em còn sai không tưởng là xong); bỏ câu
+    // "Còn N từ trong M mục…" — số còn lại đã nằm trên nút ngay dưới.
     // Không truyền = luật cũ (đụng đủ từ là xong) — phép thử bố cục gọi bằng số mẫu.
     function veMucTieu({ need, doneW, soMuc, chuoi, con = null, xong = null }) {
       const gc = document.getElementById("goal-card");
@@ -1497,8 +1508,8 @@
       gc.innerHTML = `
         <div class="goal-text">
           <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay!" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
-          <p class="goal-so">${need ? `${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
-          <p class="goal-big">${finished || !need ? xongThiLamGi() : conTu ? `Còn <b>${conTu} từ</b> trong <b>${soMuc} mục ôn tập</b> nữa là xong hôm nay.` : "Làm nốt bài đang dở là xong hôm nay."}</p>
+          <p class="goal-so">${need ? `<small>đã làm </small>${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
+          ${finished || !need ? `<p class="goal-big">${xongThiLamGi()}</p>` : conTu ? "" : `<p class="goal-big">Làm nốt bài đang dở là xong hôm nay.</p>`}
           ${chuoi ? `<p class="goal-chuoi muted">${chuoi}</p>`
             : finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
         </div>`;
@@ -2279,7 +2290,7 @@
             ? `<span class="badge red">hết lượt hôm nay</span>`
             : `<span class="badge">lượt ${Math.min(ms.completedToday + 1, cfg.max_rounds_per_day)}/${cfg.max_rounds_per_day} hôm nay</span>`;
         } else {
-          status = `<span class="badge green">không giới hạn lượt</span>`;
+          status = "";   // B8 20/12: dạng tự do để trống — nhãn "không giới hạn lượt" từng lặp ở 7 dòng
         }
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
@@ -2287,7 +2298,7 @@
           <span class="m-ico">${icon(m.icon)}</span>
           <span class="m-name">${esc(m.label)}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
-          <span class="m-status">${status}</span>${cancel}`;
+          ${status ? `<span class="m-status">${status}</span>` : ""}${cancel}`;
         // Thẻ nổi là <div> (trong có nút thật) — bọc cả thẻ bằng <button> thì không lồng được nút chính.
         if (noi) return { k, locked, html: `<div class="mode-card primary noi">${ruot}
           <button class="btn-sun m-nut" onclick="moBaiTap('${k}')">${ms.inProgress ? "Làm tiếp" : "Làm dạng này"}</button></div>` };
@@ -2434,8 +2445,9 @@
       const tile = (cls, ic, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${icon(ic)}${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       document.getElementById("pg-tiles").innerHTML =
+        // B7 20/12: ghi rõ mẫu số — cùng màn còn "13/14 từ đã học", "0/13 thuộc" (mẫu số khác)
         tile("mint", "trophy", `${mastered}/${live.length}`, "Từ nhớ tốt",
-             `${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
+             `trên ${live.length} từ của các bộ em có · ${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
         tile("sun", "flame", canOn ?? "—", "Cần ôn hôm nay",
              canOn == null ? "chưa tải được — thử mở lại trang"
              : canOn ? (odCon ? `trong đó ${odCon} từ ${homQuaDu ? "quá hạn" : "bỏ quên"}` : "vào mục Ôn tập nhé") + phuCho
@@ -2452,7 +2464,9 @@
       // (xem laNgayCoHoc trong engine3.js — PG chốt ngưỡng 20 từ ngày 02/09/2026).
       mountActivity("pg-chart", student.id, {
         emptyMsg: "Em chưa làm bài trong khoảng này — bắt đầu hôm nay nhé!",
-        tuDangHoc: learned
+        tuDangHoc: learned,
+        // B10 20/12: điện thoại mở 7 ngày — 14 ngày phải vuốt ngang. Em vẫn bấm 14 ngày / 1 tháng được.
+        key: window.matchMedia?.("(max-width: 767px)").matches ? "7" : undefined
       });
     }
 
@@ -2864,8 +2878,7 @@
             ${fc.flipped
               ? `<div class="fc-sau"><div class="term">${esc(w.term)}</div>${fcBack(w)}</div>`
               : `<div class="fc-truoc"><div class="term">${esc(w.term)}</div>
-                 ${w.phonetic ? `<div class="phonetic">${esc(w.phonetic)}</div>` : ""}
-                 <p class="fc-cham">chạm vào thẻ để lật</p></div>`}
+                 ${w.phonetic ? `<div class="phonetic">${esc(w.phonetic)}</div>` : ""}</div>`}
           </div>
         </div>
         <p class="fc-goi-y">${dongGoiY}</p>
@@ -3290,14 +3303,14 @@
       loaKetQua("");   // xoá lời đọc câu trước: hai câu liền "Đúng" thì lần sau vẫn được đọc
       const isReview = curSession.kind === "daily_review";
       // Pop sticker 11/2026: nhãn là dòng chữ nhỏ in hoa dưới hàng đầu — không emoji
-      // (luật "không emoji làm nhãn"); số câu "i/N" đã nằm ở #bai-dem cạnh thanh.
+      // (luật "không emoji làm nhãn"); số câu "Câu i/N" đã nằm ở #bai-dem cạnh thanh.
       const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
       const def = isReview ? { label: REVIEW_LABEL[curSession.mode] || "Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
       const roundLabel = isReview
         ? (curSession.round_no > 1 ? ` · làm lại lượt ${curSession.round_no}/${REVIEW_MAX_ROUNDS}` : "")
         : (def.limited ? ` · lượt ${curSession.round_no}/3` : ` · lượt ${curSession.round_no}`);
       document.getElementById("session-label").textContent = `${def.label || ""}${roundLabel}`;
-      document.getElementById("bai-dem").textContent = `${i + 1}/${items.length}`;
+      document.getElementById("bai-dem").textContent = `Câu ${i + 1}/${items.length}`;   // B12 20/12: "4/12" em nhỏ tưởng là điểm
       document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
       // ⚠️ CHỌN MÀN HÌNH THEO item.kind, KHÔNG theo dạng bài của cả phiên.
       // Bài Ôn tập trộn nhiều dạng trong CÙNG một phiên (từ bậc 2+ có "gõ từ theo
@@ -3687,7 +3700,9 @@
       const mistakes = {}; // khoá nghĩa -> có nối sai lần nào không
       // <button> (rà soát 21/11, V4): <div onclick> thì Tab không tới, trình đọc màn
       // hình không biết bấm được. aria-pressed nói ô nào đang chọn (không chỉ bằng màu).
-      const o = x => `<button type="button" class="match-item" data-id="${x.id}" aria-pressed="false">${esc(x.text)}</button>`;
+      // A13 20/12: từ ≥ 14 chữ ("deinstitutionalization") ở 360px bị bẻ giữa chữ → chữ nhỏ một bậc, ngắt có gạch nối (lang="en").
+      const dai = t => Math.max(...String(t).split(/\s+/).map(c => c.length)) >= 14;
+      const o = x => `<button type="button" class="match-item${dai(x.text) ? " dai" : ""}"${dai(x.text) ? ' lang="en"' : ""} data-id="${x.id}" aria-pressed="false">${esc(x.text)}</button>`;
       const chon = (el, co) => { el.classList.toggle("selected", co); el.setAttribute("aria-pressed", co); };
       document.getElementById("session-area").innerHTML = `
         <p class="de-phu noi-huong">${item.kind === "matching_synonym" ? "Nối từ với TỪ ĐỒNG NGHĨA đúng" : "Nối từ với NGHĨA đúng"}</p>
@@ -3845,21 +3860,20 @@
       // còn lượt, không thì "học bộ tiếp theo".
       // Pop sticker đợt 2: 🎉 CHỈ khi không sai, không bỏ qua câu nào (như màn bài ôn) —
       // chúc mừng cả khi sai 7/10 là lời khen rỗng. Tối đa 3 nút hiện; "Chọn dạng khác" /
-      // "Xem danh sách từ" gom vào "Đi đâu khác" (nutXongHtml). Từ chưa đúng: renderRecap.
+      // "Xem danh sách từ" gom vào "Đi đâu khác" (nutXongHtml). Từ chưa đúng: renderRecap (khối dưới).
       const tong = r.correct + sai;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
           <h2>Xong lượt ${curSession.round_no}${def.limited ? "/" + cfg.max_rounds_per_day : ""}!${tong && !sai ? " " + icon("sparkles") : ""}</h2>
           ${kqSoHtml(r)}
           ${hetLuot}
-          <p class="ds-sai hidden" id="ds-sai"></p>
           ${nutXongHtml([nextBtn, nextSetBtn(!coNutLuot)], `<div class="nut-hang phu">
             <button class="btn-ghost" onclick="openModePicker()">${icon("list")} Chọn dạng khác</button>
             <button class="btn-ghost" onclick="openSet(curSetId)">${icon("book")} Xem danh sách từ</button>
           </div>`)}
         </div>
         <div id="recap"></div>`;
-      document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
+      document.getElementById("bai-dem").textContent = `Câu ${curSession.question_order.length}/${curSession.question_order.length}`;
       if (sai) renderRecap(curSession.id);
       focusManXong();
       resetSessionCounters();
@@ -4016,8 +4030,8 @@
       // em nhiều khả năng muốn về nhất, và nó nhắc em rằng web nhớ đường lui.
       const nutVe = (key, ico, chu, goi) =>
         `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${icon(ico)} ${chu}</button>`;
-      // Pop sticker đợt 2: thứ tự = chúc mừng (nếu xong hết) → số đúng/sai → từ chưa
-      // đúng → tối đa 3 nút (tính cả nút trong khối chúc mừng) → "Đi đâu khác".
+      // Pop sticker đợt 2: thứ tự = chúc mừng (nếu xong hết) → số đúng/sai
+      // → tối đa 3 nút (tính cả nút trong khối chúc mừng) → "Đi đâu khác".
       const nutFc = `<button class="${retryBtn || nutMucKhac.length || khoiCoNut ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>`;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
@@ -4025,7 +4039,6 @@
           <h2>Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}${wrongN || !tong ? "" : " " + icon("sparkles")}</h2>
           ${kqSoHtml(r)}
           ${msg ? `<p class="muted">${msg}</p>` : ""}
-          <p class="ds-sai hidden" id="ds-sai"></p>
           <p class="muted xong-ghi">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
           ${nutXongHtml([nutLamLai, ...nutMucKhac, nutFc], `<div class="nut-hang phu">
             ${nutVe("home", "home", "Trang chủ", "showHome()")}
@@ -4034,7 +4047,7 @@
           </div>`, 3 - khoiCoNut)}
         </div>
         <div id="recap"></div>`;
-      document.getElementById("bai-dem").textContent = `${curSession.question_order.length}/${curSession.question_order.length}`;
+      document.getElementById("bai-dem").textContent = `Câu ${curSession.question_order.length}/${curSession.question_order.length}`;
       renderRecap(curSession.id);
       focusManXong();
       resetSessionCounters();
@@ -4046,14 +4059,7 @@
       if (!el) return;
       const words = await sessionWrongWords(student.id, sessionId);
       if (!words.length) return;
-      // Pop sticker đợt 2: dòng NGẮN các từ chưa đúng ngay trong thẻ kết quả (cùng
-      // một lượt đọc, không hỏi kho thêm) — em thấy liền mà không phải cuộn xuống khối dưới.
-      const ngan = document.getElementById("ds-sai");
-      if (ngan) {
-        ngan.innerHTML = `Từ chưa đúng: ${words.slice(0, 8).map(w => `<b>${esc(w.term)}</b>`).join(" · ")}`
-          + (words.length > 8 ? ` · +${words.length - 8} từ` : "");
-        ngan.classList.remove("hidden");
-      }
+      // B9 20/12: bỏ dòng ngắn "Từ chưa đúng: a · b · c" trong thẻ kết quả — khối dưới đã kể đủ các từ.
       el.innerHTML = `
         <div class="section-title"><h2>${icon("book")} Đọc lại ${words.length} từ em chưa đúng</h2><span class="line"></span></div>
         <div class="card">${words.map(w => {
@@ -4235,6 +4241,26 @@
       try { return MO[s.v](s); }
       finally { _dangLui = false; }
     }
+
+    // ================= CÓ BẢN WEB MỚI (D5, 20/12) =================
+    // Em để tab mở cả ngày thì vẫn chạy bản cũ. Service worker mới cài xong nắm trang
+    // (skipWaiting + clients.claim) → "controllerchange". Lần cài ĐẦU cũng bắn sự kiện này,
+    // nên chỉ báo khi lúc mở trang đã có một bản nắm trang.
+    function theoDoiBanMoi(sw, taiLai = () => location.reload()) {
+      if (!sw || !sw.controller) return;
+      sw.addEventListener("controllerchange", () => {
+        bangCanhBao("ban-moi", "Có bản mới — bấm để tải lại", taiLai);
+        const o = document.querySelector('[data-cb="ban-moi"]');
+        o.setAttribute("role", "status"); o.setAttribute("aria-live", "polite");   // tin vui, không phải sự cố
+        o.querySelector(".cb-txt > .ic").outerHTML = icon("sparkles");
+        o.querySelector(".cb-btn").innerHTML = `${icon("refresh")} Tải lại`;
+      });
+      // Trình duyệt chỉ dò bản mới khi chuyển trang — tab để nguyên cả ngày thì dò lúc em quay lại tab.
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) sw.getRegistration().then(r => r && r.update()).catch(() => {});
+      });
+    }
+    theoDoiBanMoi(navigator.serviceWorker);
 
     // ================= CÀI VÀO MÀN HÌNH =================
     // Vì sao: em mở web từ màn hình chính như một ứng dụng thì vào học nhanh hơn, không phải

@@ -39,10 +39,14 @@ const MAN = [
   ["mang-loi-lam-bai", "hoc-sinh.html", "phienGia('chon').then(it => { LOI_MANG(); _choGuiLai = [0,0,0]; return answer(it, 0); })"],
   ["mang-loi-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => { LOI_MANG(); return fcFinish(); })"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
-  // RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai — khối Hôm nay nói "Còn 5 từ", không chúc xong
-  ["trang-chu-con-sai", "hoc-sinh.html", "veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi: 'Ôn xong 5 từ này là giữ được chuỗi hôm nay.' })"],
+  // RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai — khối Hôm nay không chúc xong (B3 20/12: "đã làm 20/20 từ", số 5 ở nút)
+  ["trang-chu-con-sai", "hoc-sinh.html", "veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi: 'Ôn xong là giữ chuỗi 🔥' })"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
+  // Đề xuất gộp S3 20/12: ô "?" bung lời giải dưới ô (chỉ máy cảm ứng) · băng "Có bản mới" · Nối từ có từ rất dài
+  ["tien-do-hoi", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 1500))).then(() => { const h = document.querySelector('#view-progress .k-hoi'); h.click(); h.closest('.kpi').scrollIntoView({ block: 'center' }); })"],
+  ["ban-moi", "hoc-sinh.html", "(() => { const t = new EventTarget(); t.controller = {}; t.getRegistration = () => Promise.resolve(null); theoDoiBanMoi(t, () => {}); t.dispatchEvent(new Event('controllerchange')); })()"],
+  ["lam-bai-noi-dai", "hoc-sinh.html", "phienGia('noi').then(() => renderMatchingGroup({ kind: 'matching_meaning', group: [{ word_id: 'A', sense_id: 'sA', term: 'deinstitutionalization', right: 'phi thể chế hoá' }, { word_id: 'B', sense_id: 'sB', term: 'arid', right: 'khô cằn' }, { word_id: 'C', sense_id: 'sC', term: 'counterproductive', right: 'phản tác dụng' }] }))"],
   ["hop-thoai", "hoc-sinh.html", "openChangePw()"],
   // Pop sticker đợt 2: hộp xác nhận dựng bằng confirmBox (common.js) — role=dialog, focus vào nút chính
   ["hop-xac-nhan", "hoc-sinh.html", "confirmBox({ title: 'Xoá bộ từ này?', message: 'Bộ <b>Unit 4 — Technology</b> sẽ mất cùng 12 từ trong đó.', note: 'Không khôi phục được.', danger: true, okText: 'Xoá' }); 0"],   // '; 0': evaluate đợi Promise của hộp (không bao giờ xong)
