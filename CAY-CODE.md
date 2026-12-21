@@ -478,7 +478,7 @@ Trong `kiem-thu.js`:
 | **Web chậm — trang thầy/cô chờ hàng chục giây** | `js/engine3.js` | `docLuotAdmin` · `docSrs` · `XIN_MOI_LUOT` · phép thử "số lượt đi mạng" |
 | **Web chậm — request xếp hàng, mỗi lượt ~1,5 giây** | `js/engine3.js` | `docTheoLo` → `runPooled` · phép thử "ĐỌC theo lô phải chạy SONG SONG" |
 | **Mở trang mà cùng một bảng bị hỏi 2-3 lần** | `js/common.js` | `wrapWrites` truyền tên bảng · `BANG_ANH_HUONG_BO_THAY` |
-| **Muốn biết một thao tác mất bao lâu** | `kiem-thu/kiem-thu.js` | phép thử "mốc 2 giây" · `TRE_GIA` · `V21_BAT` |
+| **Muốn biết một thao tác mất bao lâu** | `kiem-thu/kiem-thu.js` | phép thử "mốc 2 giây" (đếm vòng mạng nối đuôi) · `demVong` · `V21_BAT` |
 | **Trang quản trị nặng ngay lúc mở** | `admin.html` | chuông chạy MỘT nhịp lúc rảnh (`khiRanh`), nhịp hai chỉ khi bấm — `_chuongDaTai` · `lamMoiChuong` |
 | **Ô "Việc cần xử lý" đứng mãi ở "—"** | `admin.html` | `_chuongDaTai` phải bật trong `loadNotifications`, và đoạn khởi động phải gọi nó |
 | **Lượt 2 mở ngay sau lượt 1 báo "hết câu"** | `js/engine3.js` | `xoaGoiCuaEm` — đường ghi `sb.rpc` KHÔNG đi qua `wrapWrites` |
