@@ -2,7 +2,7 @@
 Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#116. Cache v193.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#117. Cache v193.
 - Session con: KHÔNG còn session nào mở (S1–S4 đã archive 21/12).
 - Dọn việc còn lại 11/12 (E1 · E2 V26 · E3 trần 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12.
 ## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
@@ -52,6 +52,7 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
 - S4 XONG (b793ebc): bộ logic tách 3 tệp (kiem-thu.js chung+phần 1 · kiem-thu-2.js · kiem-thu-3.js, chạy qua chay-logic.js), 1119 phép thử giữ nguyên, 145s → 58s. D7 đếm vòng mạng. Hộp gợi ý m390 = lỗi máy chụp (focus h1), đã sửa chup-man-hinh.js.
+  → PR #117 ĐÃ MERGE 21/12. Đợt đề xuất gộp 20/12 XONG HẾT (A1–A19, B2–B13). Còn B1 = PG bấm Max rows.
   KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 - Chưa kiểm điện thoại thật (cần PG).
 
