@@ -306,6 +306,11 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
     await p.goto(goc + trang, { waitUntil: "load" }).catch(e => errs.push(String(e)));
     await p.waitForTimeout(1200);
     if (js) { await p.evaluate(js).catch(e => errs.push(String(e))); await p.waitForTimeout(1200); }
+    // switchTab đặt focus vào h1 (tabIndex -1) của tab mới. Người thật luôn bấm/chạm trước nên h1
+    // không :focus-visible; máy chụp gọi thẳng hàm, chưa bấm gì → Chrome coi là focus bàn phím và
+    // vẽ tooltip data-tip của h1 ("Bấm đúp để đổi tên bộ") đè góc trái ảnh. Bỏ focus ấy (S4 21/12).
+    if (await p.evaluate(() => { const e = document.activeElement; return !!(e && e.matches("h1[tabindex='-1'], h2[tabindex='-1']") && (e.blur(), 1)); }))
+      await p.waitForTimeout(400);   // chờ tooltip mờ hẳn, không chụp dính bóng mờ
     // Quản trị trên điện thoại: đo tràn ngang + nút thấp < 24px (Phase 6) — in ra để sửa tay
     if (dt && ten.startsWith("quan-tri") && cd === "sang") {
       const d = await p.evaluate(W => {

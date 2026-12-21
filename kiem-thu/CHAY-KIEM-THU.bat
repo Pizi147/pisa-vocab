@@ -11,6 +11,6 @@ if not exist node_modules\jsdom (
   echo  Lan dau chay - dang tai thu vien kiem thu, doi 30-60 giay...
   call npm install jsdom --silent
 )
-node kiem-thu.js
+node chay-logic.js
 echo.
 pause
