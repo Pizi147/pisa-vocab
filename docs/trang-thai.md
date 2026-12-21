@@ -2,7 +2,7 @@
 Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#115. Cache v192.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#115. Cache v193 (chờ PR).
 - Session con đang mở: S1 S2 S3 (đợt làm đề xuất gộp, xem dưới). R1–U2 20/12 đã archive.
 - Dọn việc còn lại 11/12 (E1 · E2 V26 · E3 trần 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12.
 ## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
@@ -13,7 +13,8 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Đợt LÀM ĐỀ XUẤT GỘP 20/12 — lời PG nguyên văn: "Duyệt theo lời khuyên"
 - Kế hoạch docs/superpowers/plans/2026-12-20-lam-de-xuat-gop.md · S1 logic em · S2 trang thầy · S3 UI em (Opus high).
 - Giao 16:46 UTC từ 6dbbe47: S1 session_01QgWEDCRiobTFaFkGXoWKNX · S2 session_01QgWEDD7m6NJKP1R2RsBxha · S3 session_01QgWEDDNgXa7fScwdDtsNVW. Lịch kiểm: xem "Lịch đã hẹn". Gộp S1→S2→S3, CACHE v193, 1 PR. Sau đó đợt nhỏ E7+D7 (tách phép thử).
-- S1 XONG 17:10 (9a5078c), ĐÃ GỘP vào nhánh điều phối, npm test 1101·173·281·9, 0 lỗi. Chờ S2, S3.
+- S1 XONG 17:10 (9a5078c), ĐÃ GỘP vào nhánh điều phối, npm test 1101·173·281·9, 0 lỗi. S3 XONG (544212d), S2 XONG (105d09f), ĐÃ GỘP cả ba, npm test 1119·173·292·13, 0 lỗi. CACHE v193 → PR.
+- Ghi chú đợt sau: ảnh m390 chi tiết bộ có hộp gợi ý hẹp đè góc trái (có sẵn trên main, có thể do chuột ảo khi chụp) — soi lại.
 - B1 PG tự bấm: Supabase → Settings → API → Max rows 1000 → 5000.
 - 17/12 đã nhắc PG chạy SOI-TRUY-VAN-CHAM.sql — PG chưa gửi kết quả.
 
@@ -36,7 +37,7 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 
 ## Lịch đã hẹn
-- trig_01Le8E8kcMAbqfLJKNrTQSdH: 18:47 UTC 20/12 tự kiểm S1 S2 S3.
+- (không còn; trig_01Le8E8… đã chạy)
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
