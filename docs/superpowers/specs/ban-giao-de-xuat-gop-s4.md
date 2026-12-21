@@ -29,4 +29,18 @@ Tên 1119 phép thử trước/sau so khớp từng dòng (sort + diff: giống 
 - Số: cũ (giây/25ms, dao động) Tổng quan 3,2 · Lớp&HS 3,4–4,0 · Bộ từ 3,6–4,0 · Tiến độ 2,1–2,6 · Trang chủ 4,1–4,4 · Ôn tập 1,2–1,3
   → mới (vòng, cố định) 2 · 1 · 2 · 1 · 3 · 1 · Mở một bộ 1. Trần vẫn 8.
 - CAY-CODE.md dòng "Muốn biết một thao tác mất bao lâu": `TRE_GIA` → `demVong` (phép thử cây code bắt tên đã xoá).
-## Mục 3 — ảnh hộp gợi ý hẹp (chưa làm)
+## Mục 3 — ảnh hộp gợi ý hẹp (XONG — lỗi của máy chụp, KHÔNG phải lỗi trang thầy)
+- Hộp là tooltip `data-tip="Bấm đúp để đổi tên bộ"` của `h1#sd-title`. `switchTab` đặt focus vào h1 (tabIndex -1)
+  khi focus đang ở body. Máy chụp gọi thẳng `openSetDetail()` chưa bấm gì → Chrome coi là focus bàn phím
+  (`:focus-visible`) → vẽ tooltip; ở m390 ảnh chụp cả trang còn vẽ nó dù `(hover: none)` đã ẩn, bị bóp hẹp → chữ dọc.
+- Không phải chuột ảo (không có phần tử :hover). Luồng thật đã thử: bấm (d1366) / chạm (m390) link bộ trong
+  tab Nội dung → h1 có focus nhưng `:focus-visible` = false → không tooltip. Người dùng bàn phím vẫn thấy (đúng ý).
+- Sửa `kiem-thu/chup-man-hinh.js`: sau khi dựng màn, h1/h2 tabIndex -1 đang focus thì blur + chờ 400ms cho mờ hẳn.
+  Ảnh m390 + d1366 sáng/tối: hết hộp.
+
+## Kết quả cuối
+- `npm test` 4 bộ 0 lỗi: logic 1119 · SQL 173 · mobile 292 · sao lưu 13. Toàn bộ `npm test`: 4 phút 26 giây (sau).
+- Bộ logic: 145 giây → 56–57 giây (đo trước/sau trên cùng máy, 4 lõi). `npm test` trước ước ~5 phút 55 giây (chỉ bộ logic đổi).
+- Ghi chú cho đợt sau: khối phép thử mới đặt cuối `kiem-thu-3.js`; cần F/FA/dungEmF/chuE1 thì cuối `kiem-thu-2.js`
+  (README kiem-thu đã ghi). Mục "Cách làm chung" trong kế hoạch vẫn ghi "kiem-thu.js" — điều phối nên sửa.
+- Commit: E7 `7060a74` · D7 `d6ac049` · ảnh `bc802da` · bàn giao (commit cuối).
