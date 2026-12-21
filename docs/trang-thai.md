@@ -3,7 +3,7 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#116. Cache v193.
-- Session con: KHÔNG còn session nào mở (S1 S2 S3 đã archive 21/12).
+- Session con đang mở: S4 (tách phép thử). S1 S2 S3 đã archive 21/12.
 - Dọn việc còn lại 11/12 (E1 · E2 V26 · E3 trần 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12.
 ## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
 "rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn"
@@ -51,7 +51,7 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 - → PR #114 ĐÃ MERGE 15/12 (CACHE v191), npm test 1065·173·271·8.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Đợt nhỏ E7+D7 (tách bộ phép thử, logic ~2ph16, mốc HARD 180s) + soi hộp gợi ý hẹp ở chi tiết bộ m390 — đã nằm trong lời duyệt, chờ giao.
+- S4 tách bộ phép thử E7+D7 + soi hộp gợi ý m390: session_01QgWED9z87qE2m8PmR5aPuk, nhánh claude/de-xuat-gop-s4-tach-phep-thu, giao 05:26 UTC 21/12. Lịch kiểm 06:56 UTC.
 - Chưa kiểm điện thoại thật (cần PG).
 
 ## Không làm / gác lại (đừng nhắc)
