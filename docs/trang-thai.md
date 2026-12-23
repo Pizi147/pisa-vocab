@@ -3,7 +3,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #119). main có PR #97–#119. Cache v195.
-- Không còn session con chạy. L G C H (vòng 2b) đã archive 23/12 (đã kiểm list_events: chỉ có lời tự gửi khi chạy lại sau giới hạn 5 giờ).
+- L G C H (vòng 2b) đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → session N (đang giao), nhánh claude/vong-2b-n-noi-bo. Kế hoạch: cuối docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
@@ -53,7 +53,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- A13 nội bộ (1 session, Opus medium) · B16 khi có kết quả SOI-TRUY-VAN-CHAM.sql.
+- B16 khi có kết quả SOI-TRUY-VAN-CHAM.sql.
 - Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm). SOI-TRUY-VAN-CHAM.sql: PG chưa gửi kết quả.
 
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
