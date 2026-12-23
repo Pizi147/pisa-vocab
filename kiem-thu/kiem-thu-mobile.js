@@ -1855,7 +1855,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // ============================================================
   // Thay ba phép "màu khu" (21/11: mỗi khu một màu, tab mang màu khu, viền khối tối ≥ 2.5:1) —
   // Pop sticker và "mỗi khu một màu" đã bỏ. Phép thay canh đúng luật của spec Giấy & Mực:
-  //   (1) chữ thường/phụ ≥ 4.5:1 trên MỌI bậc nền + trên các sắc nhạt còn giữ tên cũ;
+  //   (1) chữ thường/phụ ≥ 4.5:1 trên MỌI bậc nền;
   //   (2) trang chủ: nút chính khác hẳn khối chứa nó (giữ nguyên — PG từng báo nút bị chìm);
   //   (3) tab đang chọn: CÙNG một kiểu ở mọi khu (nền nhấn 14% + chữ nhấn), chữ ≥ 4.5:1;
   //   (4) không còn box-shadow lệch cứng zero-blur ở bất kỳ phần tử nào, mọi màn, sáng + tối;
@@ -1886,11 +1886,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await p.evaluate(DOC_MAU);
     const kq = await p.evaluate(() => {
       const so = window.__so, ti = window.__ti, tren = window.__tren;
-      const NEN = ["bg", "card", "bg2", "card2", "noi", "sun", "mint", "coral", "amber", "blue", "tim", "vang-nhat", "cam-nhat", "tim-nhat", "xanh-nhat"];
+      const NEN = ["bg", "card", "bg2", "card2", "noi"];
       const g = document.createElement("div"); g.style.cssText = "position:fixed;left:0;top:0;width:300px;z-index:9";
-      // chữ PHỤ chỉ đo trên năm bậc bề mặt; trên các sắc nhạt (tên khối cũ) spec đòi chữ = --text
-      const BE_MAT = ["bg", "card", "bg2", "card2", "noi"];
-      g.innerHTML = NEN.map(k => `<div class="m-nen" data-k="${k}" style="background:var(--${k})"><b style="color:var(--text)">Chữ</b>${BE_MAT.includes(k) ? '<span style="color:var(--muted)">phụ</span>' : ""}</div>`).join("")
+      g.innerHTML = NEN.map(k => `<div class="m-nen" data-k="${k}" style="background:var(--${k})"><b style="color:var(--text)">Chữ</b><span style="color:var(--muted)">phụ</span></div>`).join("")
         + '<div class="card" id="m-the">thẻ</div>';
       document.body.appendChild(g);
       const loi = [], dem = { chu: 0, vien: 0 };
@@ -1911,8 +1909,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       document.documentElement.classList.remove("light"); g.remove();
       return { loi, dem };
     });
-    ghi("giấy & mực: chữ thường ≥ 4.5:1 trên MỌI bậc nền + sắc nhạt, chữ phụ ≥ 4.5:1 trên mọi bậc bề mặt, viền thẻ 1px, sáng+tối",
-        !kq.loi.length && kq.dem.chu === 40 && kq.dem.vien === 2,
+    ghi("giấy & mực: chữ thường + chữ phụ ≥ 4.5:1 trên MỌI bậc nền, viền thẻ 1px, sáng+tối",
+        !kq.loi.length && kq.dem.chu === 20 && kq.dem.vien === 2,
         kq.loi.slice(0, 8).join(" · ") + ` · đo ${kq.dem.chu} chữ / ${kq.dem.vien} viền`);
     await p.close(); await ctx.close();
   }

@@ -3168,7 +3168,7 @@ trừ **N3 bảo mật** (PG gác lại — xem §9b). Luật rút ra, đừng l
   thật ra là chưa tải được).
 - **`[data-tip]::after` lúc ẩn có `max-width: 0`** — đừng đặt lại max-width ở luật gốc, không thì chú
   thích ẩn làm trang cuộn ngang.
-- Chữ đỏ nền tối `--red` ≥ 4.5 trên mọi bậc nền (Giấy & Mực: `#E8958B`; `--coral` nay chỉ là sắc nhạt).
+- Chữ đỏ nền tối `--red` ≥ 4.5 trên mọi bậc nền (Giấy & Mực: `#E8958B`).
 
 Màu cũng đổi cùng đợt: **mỗi khu một màu** — `docs/superpowers/specs/2026-11-21-mau-moi-khu-mot-mau-design.md`. *(Đã thay bởi Giấy & Mực 22/11/2026 — xem mục dưới.)*
 
@@ -3194,7 +3194,7 @@ Luật phải giữ khi sửa giao diện (có phép thử `giấy & mực:` can
   còn lại `.btn-ghost`. Thêm nút mới ở màn đã có nút chính → cho nó `class="btn-ghost"`.
 - Tab đang chọn: một kiểu cho mọi khu (nền nhấn 14% + chữ nhấn). Không còn "mỗi khu một màu".
 - **Một font Lexend** 400..700, không 800, không Baloo 2.
-- Tên khối cũ `--sun --mint --coral…` còn trong CSS nhưng chỉ là sắc rất nhạt — đừng tô khối lớn.
+- Tên khối cũ `--sun --mint --coral…` đã xoá khỏi CSS (23/12/2026) — đừng tô khối lớn bằng màu.
 - `--edge` lệch spec một chút (tối `#827C72`, sáng `#857E72`) vì giá trị trong spec chỉ 2,9:1 trên
   lớp nổi / ô nhập.
 

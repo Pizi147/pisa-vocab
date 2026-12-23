@@ -17241,10 +17241,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
     const ti = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    // Giấy & Mực: thêm chữ phụ/nhấn trên ô nhập (--bg2) và chữ trên nút chính (on-fill/accent-btn);
-    // on-sun/sun… vẫn đo (tên khối cũ nay là sắc nhạt, chữ trên chúng = --text).
-    const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","text/noi","muted/noi","accent/noi","on-sun/sun","on-blue/blue",
-                 "on-mint/mint","on-coral/coral","ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card",
+    // Giấy & Mực: thêm chữ phụ/nhấn trên ô nhập (--bg2) và chữ trên nút chính (on-fill/accent-btn).
+    const cap = ["text/bg","text/card","muted/bg","muted/card","accent/bg","accent/card","text/noi","muted/noi","accent/noi",
+                 "ok-fg/ok-bg","no-fg/no-bg","green/card","red/card","orange/card",
                  "muted/bg2","accent/bg2","text/bg2","on-fill/accent-btn","green/bg","red/bg","orange/bg"];
     const loi = [];
     for (const che of ["toi", "sang"]) for (const c of cap) {
