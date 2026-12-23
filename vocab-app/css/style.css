@@ -2335,6 +2335,11 @@ details.card > summary:hover { color: var(--accent); }
 .gt-bo-ten { font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-dong .badge { margin: 0; font-size: .74rem; justify-self: end; }
 
+/* hộp chuyển các em sang lớp khác: mỗi em một dòng tick, cả dòng bấm được */
+.modal .cl-dong { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 0 9px; font-weight: 400; color: var(--text); cursor: pointer; }
+.modal .cl-dong input { margin: 0; flex: none; }
+.modal #cl-ds { padding: 0; max-height: max(150px, calc(88vh - 420px)); max-height: max(150px, calc(88dvh - 420px)); }   /* 420px = phần còn lại của hộp: nút Hủy luôn thấy */
+
 /* tab + bảng trong panel Giao thêm từ */
 .gt-tabs { display: flex; gap: var(--s-2); margin-bottom: var(--s-3); }
 .gt-tab {

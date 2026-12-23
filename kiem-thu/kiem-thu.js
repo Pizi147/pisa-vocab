@@ -40,6 +40,7 @@ function viPhamCheck(table, r) {
 }
 function todayStrJS() { return ngayThu(Date.now()); }   // ngày Việt Nam
 const DB = {
+  student_class_history: [],
   classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
   students: [
     { id: "s1", display_name: "Nguyễn Văn An", username: "an01", class_id: "c1", is_active: true, password_plain: "abc123", level: "5.5", sort_order: 0 },
@@ -272,17 +273,19 @@ function makeQuery(table) {
     order(cot, o) {
       canSelect("order");
       if (!cot) return this;
-      const giam = !!(o && o.ascending === false);
-      const cu = rows.map((r, i) => [r, i]);
-      cu.sort((x, y) => {
-        const a = x[0][cot], b = y[0][cot];
-        if (a === b) return x[1] - y[1];                 // ổn định
-        if (a === undefined || a === null) return 1;     // NULL xuống cuối
-        if (b === undefined || b === null) return -1;
-        const d = a < b ? -1 : 1;
-        return giam ? -d : d;
+      (this._khoaSap = this._khoaSap || []).push([cot, !!(o && o.ascending === false)]);
+      // sắp lại theo MỌI khoá đã gọi, khoá gọi trước thắng. Bản cũ chỉ sắp theo khoá vừa gọi nên
+      // .order("created_at").order("id") thành sắp theo id (vòng 2b G, 23/12). sort() vốn ổn định.
+      rows = [...rows].sort((x, y) => {
+        for (const [k, giam] of this._khoaSap) {
+          const a = x[k], b = y[k];
+          if (a === b) continue;
+          if (a === undefined || a === null) return 1;     // NULL xuống cuối
+          if (b === undefined || b === null) return -1;
+          return (a < b ? -1 : 1) * (giam ? -1 : 1);
+        }
+        return 0;
       });
-      rows = cu.map(x => x[0]);
       return this;
     },
     limit(n) { canSelect("limit"); rows = rows.slice(0, n); return this; },
@@ -18920,7 +18923,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await check(`rà soát 2 D2: ${ten} — mạng hỏng thì báo 'chưa tải được', không nói 'chưa có'`, async () => {
         try {
           if (chuanBi) { await A.win.eval(chuanBi); await wait(80); }
-          [...Object.keys(DB), "student_class_history"].forEach(t => LOI_DOC[t] = MANG);   // bảng này không có trong kho giả
+          Object.keys(DB).forEach(t => LOI_DOC[t] = MANG);
           await A.win.eval(goi);
           const md = A.win.document.querySelector("#modal-root .modal");
           if (!md) return "không mở cửa sổ";

@@ -104,10 +104,17 @@ function doiChieu(r, ngay) {
   // lời hứa phải đúng với kho: nói "đã giữ" / "vẫn giữ nguyên" thì hôm nay phải nằm trong chuỗi
   const coHomNay = r.ngayChuoi.includes(ngay);
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
-  if (coHomNay) noi(!/Ôn xong là giữ chuỗi|Làm xong/.test(r.khoi), `đã có dấu mà khối còn đòi: "${r.khoi.slice(-90)}"`);
+  if (coHomNay) noi(!/Ôn xong là|Làm xong/.test(r.khoi), `đã có dấu mà khối còn đòi: "${r.khoi.slice(-90)}"`);
+  // B3: chưa đủ 15/20 từ thì LUÔN nói ra, kể cả ngày không có bài ôn · B4: chuỗi đang 0 thì không hứa "giữ"
+  if (!coHomNay && r.dangHoc < r.moc) noi(new RegExp(`cần ít nhất ${r.moc} từ đang học — em đang có ${r.dangHoc} từ`).test(r.khoi), `mới ${r.dangHoc}/${r.moc} từ, hôm nay không có chuỗi mà khối Hôm nay không nói: "${r.khoi}"`);
+  if (!hienDung) noi(!/(là|để) giữ chuỗi/.test(r.khoi.replace(/Em còn dở buổi ôn hôm qua[^.]*\./, "")), `chuỗi đang 0 mà khối Hôm nay nói "giữ chuỗi": "${r.khoi.slice(-90)}"`);
   return loi;
 }
 
+const ngayVaoLopKB = (DB, em) => {
+  const h = (DB.student_class_history || []).filter(x => x.student_id === em.id && x.new_class_id === em.class_id).map(x => x.changed_at).sort().pop() || em.created_at;
+  return h ? new Date(Date.parse(h) + 7 * 3600e3).toISOString().slice(0, 10) : "";
+};
 // Thẻ bộ "đã học x/y" + nhãn trễ hạn so với đếm thẳng trong kho (không mượn hàm của web).
 function doiTheBo(r, DB, ngay) {
   const loi = [], em = DB.students.find(s => s.id === "s1");
@@ -120,7 +127,9 @@ function doiTheBo(r, DB, ngay) {
     const hoc = tu.filter(w => { const s = DB.srs_states.find(x => x.word_id === w.id && x.student_id === em.id);
       return s && !s.self_retired && (s.is_retired || (s.stage >= 1 && !s.auto_qua_han)); }).length;
     if (the.hoc !== hoc + "/" + tu.length) loi.push(`thẻ "${b.title}" ghi ${the.hoc}, kho ${hoc}/${tu.length}`);
-    const han = giao.filter(a => a.deadline && !a.deadline_done).map(a => a.deadline).sort()[0], tre = han ? Math.round((Date.parse(ngay) - Date.parse(han)) / 864e5) : 0;
+    // hạn riêng của em thắng hạn lớp (B5) · hạn lớp trước ngày em vào lớp không tính (B1)
+    const rieng = giao.find(a => a.student_id && a.deadline), vao = ngayVaoLopKB(DB, em);
+    const han = (rieng ? [rieng] : giao).filter(a => a.deadline && !a.deadline_done && (a.student_id || a.deadline >= vao)).map(a => a.deadline).sort()[0], tre = han ? Math.round((Date.parse(ngay) - Date.parse(han)) / 864e5) : 0;
     const ghi = (the.nhan.join(" | ").match(/Trễ hạn (\d+)/) || [])[1];
     const dau = the.nhan.map(x => x.split(" · ")[0]);
     if (new Set(dau).size < dau.length) loi.push(`thẻ "${b.title}" lặp nhãn: ${the.nhan.join(" | ")}`);
@@ -135,7 +144,7 @@ function taoKhung(m) {
   // Bảng Tồn đọng của trang thầy, tính bằng đúng hàm của admin.html, trên kho lúc em CHƯA mở web hôm đó.
   const thayNhin = async k => {
     if (!k.A) { k.A = loadPage("admin.html"); k.mo.push(k.A); await cho(300); }
-    const t = k.A.win.tinhTonDong(JSON.parse(JSON.stringify(DB.srs_states)), DB.students, DB.vocab_words, DB.vocab_sets, DB.vocab_set_assignments);
+    const t = k.A.win.tinhTonDong(JSON.parse(JSON.stringify(DB.srs_states)), DB.students, DB.vocab_words, DB.vocab_sets, DB.vocab_set_assignments, DB.student_class_history || []);
     return { tonDong: (t.ems.find(e => e.sid === "s1") || { n: 0 }).n };
   };
   return async function chay(kb) {
@@ -209,7 +218,7 @@ function taoKhung(m) {
         if (!kb.khongCuoi && k.ngay === ngay && cuoi.xong && cuoi.dangHoc >= 20 && !cuoi.ngayChuoi.includes(ngay)) k.bao("xong hết, " + cuoi.dangHoc + " từ đang học mà không có dấu hôm nay");
         if (!kb.khongCuoi) doiChieu(cuoi, k.ngay).forEach(l => k.bao("cuối buổi — " + l));
         // khối Hôm nay hứa "xong là giữ chuỗi" lúc đầu buổi, em xong hết → kho phải có dấu
-        if (/giữ chuỗi/.test(dau.khoi) && !/đã giữ được/.test(dau.khoi) && cuoi.xong && !kb.khongCuoi && k.ngay === ngay && !cuoi.ngayChuoi.includes(ngay))
+        if (/giữ chuỗi|bắt đầu chuỗi/.test(dau.khoi) && !/đã giữ được/.test(dau.khoi) && cuoi.xong && !kb.khongCuoi && k.ngay === ngay && !cuoi.ngayChuoi.includes(ngay))
           k.bao(`hứa giữ chuỗi mà em làm xong vẫn không có: "${dau.khoi.slice(-70)}"`);
         // "mai chúng tự vào mục X" — sáng sau từ chờ phải nằm đúng chỗ đã nói
         const truoc = bang[bang.length - 1];
