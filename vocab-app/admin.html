@@ -3509,8 +3509,9 @@
       });
     }
     async function delClass(id) {
-      if (!await confirmBox({ title: "Xóa lớp?", danger: true, okText: "Xóa lớp",
-        message: "Học sinh trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa.",
+      const ten = esc(classes.find(x => x.id === id)?.name || "lớp này"), si = students.filter(x => x.class_id === id).length;
+      if (!await confirmBox({ title: `Xóa ${goiLop(ten)}?`, danger: true, okText: "Xóa lớp",
+        message: si ? `<b>${si} em</b> trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa.` : "Lớp chưa có em nào.",
         // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
         note: "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ." })) return;
       const khoi = document.querySelector(`[data-class-wrap="${id}"]`);
@@ -4088,8 +4089,11 @@
     // Kho từ chối dòng có cả lớp lẫn em (assignment_target_check).
     const dichGiao = (classId, studentId) => studentId ? { class_id: null, student_id: studentId } : { class_id: classId || null, student_id: null };
     const tenDich = (classId, studentId) => studentId ? students.find(x => x.id === studentId)?.display_name || "em" : "cả lớp " + (classes.find(c => c.id === classId)?.name || "").replace(/^lớp\s+/i, "");
-    const hoiBoGan = () => confirmBox({ title: "Bỏ gán bộ này?", okText: "Bỏ gán", danger: true,
-      message: "Lớp / em này sẽ không còn thấy bộ (trừ khi bộ đang công khai), hạn đã đặt cũng mất. Tiến độ các từ đã học vẫn giữ." });
+    const hoiBoGan = a => {
+      const ten = esc((a?.class_id ? classes.find(c => c.id === a.class_id)?.name : students.find(x => x.id === a?.student_id)?.display_name) || "lớp / em này");
+      return confirmBox({ title: `Bỏ gán cho ${ten}?`, okText: "Bỏ gán", danger: true,
+        message: `<b>${ten}</b> sẽ không còn thấy bộ này (trừ khi bộ đang công khai), hạn đã đặt cũng mất. Tiến độ các từ đã học vẫn giữ.` });
+    };
     async function qaAdd(setId) {
       const classId = document.getElementById("qa-class").value;
       const studentId = document.getElementById("qa-student").value;
@@ -4107,7 +4111,7 @@
       await loadSets(); quickAssign(setId);
     }
     async function qaRemove(asgId, setId) {
-      if (!await hoiBoGan()) return;
+      if (!await hoiBoGan((setsAsg[setId] || []).find(a => a.id === asgId))) return;
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", asgId);
       if (error) return toast("Không bỏ gán được: " + error.message, true);
       await loadSets(); quickAssign(setId);
@@ -4233,8 +4237,9 @@
       closeModal(); toast("Đã tạo bộ — thêm từ rồi giao cho lớp"); await loadSets(); openSetDetail(moi.id);
     }
     async function delSet(id) {
+      const bo = sets.find(x => x.id === id);
       if (!await confirmBox({ title: "Xóa bộ từ vựng?", danger: true, okText: "Xóa bộ",
-        message: "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
+        message: `Xóa bộ <b>${esc(bo?.title || "này")}</b> (${setsCnt[id] || 0} từ). ` + "Toàn bộ từ, câu hỏi và tiến độ liên quan sẽ mất vĩnh viễn." })) return;
       const { error: _dB } = await sb.from("vocab_sets").delete().eq("id", id);
       if (_dB) return toast("Không xóa được bộ từ: " + _dB.message, true);
       selectedSets.delete(id); loadSets();
@@ -4486,6 +4491,7 @@
       if (v) { pgStat._loaded = false; lamMoiChuong(); }
     }
 
+    let _asgBo = [];   // các dòng giao đang hiện ở Chi tiết bộ
     async function renderAssignments() {
       // ⚠️ STRICT. Rỗng nghĩa là "bộ này chưa giao cho ai" — PG nhìn thấy thế
       // thì giao lại lần nữa, và lớp nhận bài hai lần với hai hạn khác nhau.
@@ -4498,6 +4504,7 @@
            dễ thành giao hai lần. <button onclick="renderAssignments()">↻ Thử lại</button></p>`;
         return;
       }
+      _asgBo = asg || [];
       const cn = id => classes.find(c => c.id === id)?.name;
       const sn = id => students.find(s => s.id === id)?.display_name;
       document.getElementById("sd-asg-list").innerHTML = (asg || []).map(a => `
@@ -4525,7 +4532,7 @@
       filterAsgStudents(); toast("Đã gán cho " + ten); renderAssignments();
     }
     async function delAssignment(id) {
-      if (!await hoiBoGan()) return;
+      if (!await hoiBoGan(_asgBo.find(a => a.id === id))) return;
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", id);
       if (error) return toast("Không bỏ gán được: " + error.message, true);
       renderAssignments();
@@ -5276,7 +5283,7 @@
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
     }
     async function delWord(id) {
-      if (!await confirmBox({ title: "Xóa từ này?", danger: true, okText: "Xóa từ",
+      if (!await confirmBox({ title: `Xóa từ "${esc(curWords.find(w => w.id === id)?.term || "")}"?`, danger: true, okText: "Xóa từ",
         message: "Tiến độ học của từ này ở mọi học sinh cũng sẽ mất." })) return;
       const { error: _dT } = await sb.from("vocab_words").delete().eq("id", id);
       if (_dT) return toast("Không xóa được từ: " + _dT.message, true);

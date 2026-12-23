@@ -587,91 +587,6 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return t === "Câu 1/2" ? true : "#bai-dem: " + t;
   });
 
-  // --- VÒNG 2 23/12 H may-yeu ---
-  await check("VÒNG 2 H1: service worker cài vỏ bằng HỎI LẠI (no-cache), không tải trọn lần hai (reload) tệp trang vừa tải", async () => {
-    const vm = require("vm"), tay = {}, kieu = {};
-    const ctx = { console, URL, fetch: async () => ({ ok: false }),
-      caches: { open: async () => ({ addAll: async l => l.forEach(r => { kieu[r.url] = r.kieu; }), put: async () => {} }) },
-      Request: function (u, o) { this.url = String(u); this.kieu = o && o.cache; },
-      self: { location: { origin: "https://pisa.test" }, skipWaiting: async () => {}, addEventListener: (t, f) => { tay[t] = f; } } };
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "vocab-app", "service-worker.js"), "utf8"), ctx);
-    let cho; tay.install({ waitUntil: p => { cho = p; } }); await cho;
-    const sai = Object.entries(kieu).filter(([, k]) => k !== "no-cache").map(([u, k]) => u + "=" + k);
-    if (Object.keys(kieu).length < 10) return "không thấy danh sách vỏ";
-    return sai.length ? "không hỏi lại bằng ETag: " + sai.slice(0, 3).join(", ") : true;
-  });
-  await check("VÒNG 2 H2: đệm 25 giây tính từ lúc dữ liệu VỀ; đang tải thì dùng chung, treo quá 60 giây mới hỏi lại", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = Date.now, t0 = goc(), loi = []; let gio = 0; Date.now = () => t0 + gio * 1000;
-      const nghi = () => new Promise(r => setTimeout(r, 0));
-      const xet = async (ten, hoi) => {
-        let n = 0, ve; const goi = () => hoi(() => { n++; return new Promise(r => { ve = r; }); });
-        gio = 0; goi(); gio = 40; goi();
-        if (n !== 1) loi.push(ten + ": đang tải 40 giây mà tải thêm lượt nữa");
-        ve({ data: [], error: null }); await nghi(); gio = 60; goi();
-        if (n !== 1) loi.push(ten + ": về được 20 giây đã tải lại");
-        gio = 66; goi(); if (n !== 2) loi.push(ten + ": quá 25 giây kể từ lúc về mà không tải lại");
-        gio = 127; goi(); if (n !== 3) loi.push(ten + ": lượt treo 61 giây mà vẫn chờ mãi");
-        ve({ data: [], error: null }); await nghi();
-      };
-      try {
-        await xet("nhoTam", f => nhoTam("h2:a", f, undefined, ["x"]));
-        await xet("cachedFetchAll", f => { const q = { range: () => f() }; cachedFetchAll("h2:b", () => q).catch(() => {}); });
-      } finally { Date.now = goc; _qCache.delete("h2:a"); _qCache.delete("h2:b"); }
-      return loi.join(" · ") || "OK"; })()`);
-    return r === "OK" ? true : r;
-  });
-  await check("VÒNG 2 H3: biểu đồ một em — ba lượt đọc xuất phát CÙNG MỘT ĐỢT, không nối đuôi", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = [fetchAllCo, layNgayRanh, layNgayXongFlow], bat = []; let mo;
-      const cong = new Promise(r => { mo = r; }), rong = () => Object.assign(new Set(), { duDuLieu: true });
-      try {
-        fetchAllCo = async () => { bat.push("câu"); await cong; return { rows: [], complete: true, error: null }; };
-        layNgayRanh = async () => { bat.push("rảnh"); await cong; return rong(); };
-        layNgayXongFlow = async () => { bat.push("flow"); await cong; return rong(); };
-        const p = activitySeries("sH", 7); await new Promise(r => setTimeout(r, 0));
-        const dot1 = bat.length; mo(); const s = await p;
-        return dot1 !== 3 ? "đợt đầu chỉ có: " + bat.slice(0, dot1).join(", ") : s.days.length !== 7 || bat.length !== 3 ? "sai số ngày / số lượt" : "OK";
-      } finally { [fetchAllCo, layNgayRanh, layNgayXongFlow] = goc; } })()`);
-    return r === "OK" ? true : r;
-  });
-  await check("VÒNG 2 H4: Tiến độ của em — gói ôn, trạng thái mục, chuỗi xuất phát cùng lúc với danh sách từ; mỗi thứ một lượt", async () => {
-    const r = await S.win.eval(`(async function(){
-      const goc = [loadMyProgress, getStudentActivity, layBuckets, reviewBucketStatus, mountActivity], bat = []; let mo;
-      const cong = new Promise(r => { mo = r; });
-      const boc = (ten, f) => (...a) => { bat.push(ten); return f(...a); };
-      try {
-        loadMyProgress = async s => { bat.push("từ"); await cong; return goc[0](s); };
-        getStudentActivity = boc("chuỗi", goc[1]); layBuckets = boc("gói ôn", goc[2]); reviewBucketStatus = boc("mục", goc[3]);
-        mountActivity = async () => {};
-        const p = _showMyProgressThat(); await new Promise(r => setTimeout(r, 0));
-        const dot1 = bat.slice().sort().join(", "); mo(); await p;
-        const dem = k => bat.filter(x => x === k).length;
-        if (["từ", "chuỗi", "gói ôn", "mục"].some(k => !dot1.includes(k))) return "đợt đầu chỉ có: " + dot1;
-        return dem("gói ôn") !== 1 || dem("mục") !== 1 ? "đọc thừa: " + bat.join(", ") : "OK";
-      } finally { [loadMyProgress, getStudentActivity, layBuckets, reviewBucketStatus, mountActivity] = goc; switchView("home"); } })()`);
-    return r === "OK" ? true : r;
-  });
-  check("VÒNG 2 H5: tab ẩn thì đồng hồ tự chuyển câu ĐỨNG; quay lại mới đếm tiếp", () => {
-    const r = S.win.eval(`(function(){
-      const goc = [window.setInterval, renderQuestion], area = document.getElementById("session-area"), cu = area.innerHTML;
-      let nhip, qua = 0, an = true;
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => an });
-      try {
-        window.setInterval = f => { nhip = f; return 0; }; renderQuestion = () => { qua++; };
-        switchView("session");
-        area.innerHTML = '<span class="ph-dem"><b id="cd">5</b></span><button id="btn-next">Tiếp</button>';
-        henGioTiep();
-        for (let i = 0; i < 8; i++) nhip();
-        if (qua) return "tab ẩn mà vẫn nhảy câu";
-        an = false; for (let i = 0; i < 5; i++) nhip();
-        return qua === 1 ? "OK" : "quay lại 5 giây mà không tự chuyển (" + qua + ")";
-      } finally { delete document.hidden; if (window._reviewProceed) window._reviewProceed();
-        [window.setInterval, renderQuestion] = goc; area.innerHTML = cu; answering = false; switchView("home"); } })()`);
-    return r === "OK" ? true : r;
-  });
-
   // --- VÒNG 2 23/12 K2 tuan-thay ---
   // Một tuần làm việc của thầy trên trang quản trị. Báo cáo: docs/ra-soat/2026-12-23-tuan-thay.md
   await Promise.all(pending);
@@ -885,6 +800,132 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     t.click(); await wait(150);
     return k2("location.hash") === "#progress/class/none" ? true : "bấm thẻ ra " + k2("location.hash");
   }));
+
+  await check("VÒNG 2 K2#20: hộp xoá lớp / bộ / từ và bỏ gán gọi ĐÚNG TÊN thứ sắp mất (điện thoại chạm lệch thì thầy kịp dừng)", () => voiKhoK2(async () => {
+    k2("bustQueryCache()"); await k2("loadClasses()"); const loi = [];
+    const xem = async (lenh, can) => { const p = k2(lenh), t = await bamHopK2("[data-no]"); await p; if (!t || !can.every(c => t.includes(c))) loi.push(lenh + ": " + String(t).replace(/\s+/g, " ").slice(0, 90)); };
+    await xem("delClass('c1')", ["Lớp 8A1", "2 em"]);
+    await k2("loadSets()"); await xem("delSet('set1')", [DB.vocab_sets.find(x => x.id === "set1").title]);
+    const a = DB.vocab_set_assignments.find(x => x.set_id === "set1" && x.class_id === "c1");
+    await xem(`qaRemove("${a.id}", "set1")`, ["Lớp 8A1"]);
+    await k2("openSetDetail('set1')"); await wait(60);
+    const w = k2("curWords[0]"); await xem(`delWord("${w.id}")`, [w.term]);
+    await xem(`delAssignment("${a.id}")`, ["Lớp 8A1"]);
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  // --- VÒNG 2 23/12 K1 ngay-em ---
+  // Kịch bản nhiều ngày: đồng hồ giả, trang em thật, mỗi ngày so số ở Trang chủ · Ôn tập · Tiến độ · biểu đồ · thẻ bộ
+  // · bảng Tồn đọng của thầy. Khung: kich-ban-ngay.js · danh sách: kich-ban-ds.js · chạy tay in bảng: kich-ban-chay-tay.js
+  await Promise.all(pending);
+  const chayKB = require("./kich-ban-ngay").taoKhung({ DB, loadPage, batKhoMoi() {
+    const cu = { RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT };
+    RPC_BAT = V21_BAT = V22_BAT = V23_BAT = true; RPC_VER = 26;
+    return () => { ({ RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT } = cu); };
+  } });
+  const kbNgay = (ten, kb, o = {}) => check("VÒNG 2 K1 " + ten, async () => {
+    const { bang, loi } = await chayKB({ ngayDau: "2027-01-04", soNgay: 21, ...require("./kich-ban-ds")[kb], ...o });
+    if (!bang.length) return "kịch bản không chạy ngày nào";
+    return loi.length ? loi.slice(0, 3).join(" · ") + (loi.length > 3 ? ` (+${loi.length - 3})` : "") : true;
+  });
+  await kbNgay("21 ngày, web không đóng, nghỉ 1 ngày: mọi màn cùng số; sáng sau ngày nghỉ Tiến độ + biểu đồ ghi chuỗi 🧊 như Trang chủ; lượt phụ ghi 'không bắt buộc'", "giuTrang");
+  await kbNgay("thầy thêm / xoá / sửa từ giữa tuần: thẻ bộ đúng kho, không lặp nhãn 'Còn 3 ngày' hai lần", "thayDoiTu", { soNgay: 6 });
+  await kbNgay("em mới có 10 từ (cần 15): khối Hôm nay KHÔNG hứa 'Ôn xong là giữ chuỗi'", "itTu", { soNgay: 3, soThay: false });
+  await kbNgay("web để mở từ Chủ nhật sang thứ Hai: không nhắc oan 'Tuần này học đủ rồi'", "tuMoi", { soThay: false });
+  await kbNgay("làm xong bài tập đầu tiên rồi đóng web ngay ở màn kết quả: vẫn có dấu ngày học", "dongTab", { soNgay: 1, soThay: false });
+  await kbNgay("ngày rảnh em mở lại đúng màn Ôn tập / bộ từ, không qua Trang chủ: vẫn giữ chuỗi, màn vẽ lại số ngày mới", "moThangBo", { soThay: false });
+  await kbNgay("đổi lớp: từ lớp cũ vẫn ôn → ô 'Ngày học' xét ngưỡng 20 từ bằng cùng con số với chuỗi", "doiLopNgay", { soThay: false });
+  await kbNgay("ôn xong lúc mới có 8 từ, học thêm cho đủ 15 trong ngày: có chuỗi hôm nay", "duTuGiuaNgay", { soThay: false });
+  await kbNgay("ôn xong bấm thẳng tab Ôn tập: không ghi 'em đã làm 0 từ'", "sangHub", { soThay: false });
+  await check("VÒNG 2 K1 Tiến độ: nhịp học là 7 NGÀY trượt nên ghi '7 ngày qua', không ghi 'Tuần này'; vắng 1 tuần không gọi là 'tuần đầu tiên'", () => {
+    const chu = o => { S.win.eval(`veNhipHoc(${JSON.stringify(o)})`); return sd.getElementById("pg-nhip").textContent; };
+    const t = [chu({ tuanNay: 40, tuanTruoc: 30 }), chu({ tuanNay: 12, tuanTruoc: 0 })];
+    return t.every(x => /^7 ngày qua/.test(x) && !/[Tt]uần/.test(x)) ? true : t.join(" · ");
+  });
+  // --- hết VÒNG 2 K1 ---
+  // --- VÒNG 2 23/12 H may-yeu ---
+  await check("VÒNG 2 H1: service worker cài vỏ bằng HỎI LẠI (no-cache), không tải trọn lần hai (reload) tệp trang vừa tải", async () => {
+    const vm = require("vm"), tay = {}, kieu = {};
+    const ctx = { console, URL, fetch: async () => ({ ok: false }),
+      caches: { open: async () => ({ addAll: async l => l.forEach(r => { kieu[r.url] = r.kieu; }), put: async () => {} }) },
+      Request: function (u, o) { this.url = String(u); this.kieu = o && o.cache; },
+      self: { location: { origin: "https://pisa.test" }, skipWaiting: async () => {}, addEventListener: (t, f) => { tay[t] = f; } } };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "vocab-app", "service-worker.js"), "utf8"), ctx);
+    let cho; tay.install({ waitUntil: p => { cho = p; } }); await cho;
+    const sai = Object.entries(kieu).filter(([, k]) => k !== "no-cache").map(([u, k]) => u + "=" + k);
+    if (Object.keys(kieu).length < 10) return "không thấy danh sách vỏ";
+    return sai.length ? "không hỏi lại bằng ETag: " + sai.slice(0, 3).join(", ") : true;
+  });
+  await check("VÒNG 2 H2: đệm 25 giây tính từ lúc dữ liệu VỀ; đang tải thì dùng chung, treo quá 60 giây mới hỏi lại", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = Date.now, t0 = goc(), loi = []; let gio = 0; Date.now = () => t0 + gio * 1000;
+      const nghi = () => new Promise(r => setTimeout(r, 0));
+      const xet = async (ten, hoi) => {
+        let n = 0, ve; const goi = () => hoi(() => { n++; return new Promise(r => { ve = r; }); });
+        gio = 0; goi(); gio = 40; goi();
+        if (n !== 1) loi.push(ten + ": đang tải 40 giây mà tải thêm lượt nữa");
+        ve({ data: [], error: null }); await nghi(); gio = 60; goi();
+        if (n !== 1) loi.push(ten + ": về được 20 giây đã tải lại");
+        gio = 66; goi(); if (n !== 2) loi.push(ten + ": quá 25 giây kể từ lúc về mà không tải lại");
+        gio = 127; goi(); if (n !== 3) loi.push(ten + ": lượt treo 61 giây mà vẫn chờ mãi");
+        ve({ data: [], error: null }); await nghi();
+      };
+      try {
+        await xet("nhoTam", f => nhoTam("h2:a", f, undefined, ["x"]));
+        await xet("cachedFetchAll", f => { const q = { range: () => f() }; cachedFetchAll("h2:b", () => q).catch(() => {}); });
+      } finally { Date.now = goc; _qCache.delete("h2:a"); _qCache.delete("h2:b"); }
+      return loi.join(" · ") || "OK"; })()`);
+    return r === "OK" ? true : r;
+  });
+  await check("VÒNG 2 H3: biểu đồ một em — ba lượt đọc xuất phát CÙNG MỘT ĐỢT, không nối đuôi", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = [fetchAllCo, layNgayRanh, layNgayXongFlow], bat = []; let mo;
+      const cong = new Promise(r => { mo = r; }), rong = () => Object.assign(new Set(), { duDuLieu: true });
+      try {
+        fetchAllCo = async () => { bat.push("câu"); await cong; return { rows: [], complete: true, error: null }; };
+        layNgayRanh = async () => { bat.push("rảnh"); await cong; return rong(); };
+        layNgayXongFlow = async () => { bat.push("flow"); await cong; return rong(); };
+        const p = activitySeries("sH", 7); await new Promise(r => setTimeout(r, 0));
+        const dot1 = bat.length; mo(); const s = await p;
+        return dot1 !== 3 ? "đợt đầu chỉ có: " + bat.slice(0, dot1).join(", ") : s.days.length !== 7 || bat.length !== 3 ? "sai số ngày / số lượt" : "OK";
+      } finally { [fetchAllCo, layNgayRanh, layNgayXongFlow] = goc; } })()`);
+    return r === "OK" ? true : r;
+  });
+  await check("VÒNG 2 H4: Tiến độ của em — gói ôn, trạng thái mục, chuỗi xuất phát cùng lúc với danh sách từ; mỗi thứ một lượt", async () => {
+    const r = await S.win.eval(`(async function(){
+      const goc = [loadMyProgress, getStudentActivity, layBuckets, reviewBucketStatus, mountActivity], bat = []; let mo;
+      const cong = new Promise(r => { mo = r; });
+      const boc = (ten, f) => (...a) => { bat.push(ten); return f(...a); };
+      try {
+        loadMyProgress = async s => { bat.push("từ"); await cong; return goc[0](s); };
+        getStudentActivity = boc("chuỗi", goc[1]); layBuckets = boc("gói ôn", goc[2]); reviewBucketStatus = boc("mục", goc[3]);
+        mountActivity = async () => {};
+        const p = _showMyProgressThat(); await new Promise(r => setTimeout(r, 0));
+        const dot1 = bat.slice().sort().join(", "); mo(); await p;
+        const dem = k => bat.filter(x => x === k).length;
+        if (["từ", "chuỗi", "gói ôn", "mục"].some(k => !dot1.includes(k))) return "đợt đầu chỉ có: " + dot1;
+        return dem("gói ôn") !== 1 || dem("mục") !== 1 ? "đọc thừa: " + bat.join(", ") : "OK";
+      } finally { [loadMyProgress, getStudentActivity, layBuckets, reviewBucketStatus, mountActivity] = goc; switchView("home"); } })()`);
+    return r === "OK" ? true : r;
+  });
+  check("VÒNG 2 H5: tab ẩn thì đồng hồ tự chuyển câu ĐỨNG; quay lại mới đếm tiếp", () => {
+    const r = S.win.eval(`(function(){
+      const goc = [window.setInterval, renderQuestion], area = document.getElementById("session-area"), cu = area.innerHTML;
+      let nhip, qua = 0, an = true;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => an });
+      try {
+        window.setInterval = f => { nhip = f; return 0; }; renderQuestion = () => { qua++; };
+        switchView("session");
+        area.innerHTML = '<span class="ph-dem"><b id="cd">5</b></span><button id="btn-next">Tiếp</button>';
+        henGioTiep();
+        for (let i = 0; i < 8; i++) nhip();
+        if (qua) return "tab ẩn mà vẫn nhảy câu";
+        an = false; for (let i = 0; i < 5; i++) nhip();
+        return qua === 1 ? "OK" : "quay lại 5 giây mà không tự chuyển (" + qua + ")";
+      } finally { delete document.hidden; if (window._reviewProceed) window._reviewProceed();
+        [window.setInterval, renderQuestion] = goc; area.innerHTML = cu; answering = false; switchView("home"); } })()`);
+    return r === "OK" ? true : r;
+  });
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

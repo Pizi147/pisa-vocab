@@ -3102,6 +3102,13 @@ Báo cáo + bảng số: `docs/superpowers/specs/2026-12-09-logic-hs-keu.md`. C�
 
 ⚠️ Trần 50/mục **giữ nguyên** (luật). Đề xuất đổi luật: xem báo cáo, chờ PG chọn.
 
+### 6a-vong2-k1-23-12. KỊCH BẢN NHIỀU NGÀY PHÍA EM (23/12/2026)
+Báo cáo: `docs/ra-soat/2026-12-23-ngay-em.md`. **Không đổi luật chuỗi**, chỉ sửa chỗ GHI và chỗ NÓI:
+- Dấu ngày (`flow` / ngày rảnh) không còn đòi em về Trang chủ: `vaDauNgay` gọi ở màn xong bài tập, khi mở thẳng màn khác, khi
+  quay lại web sang ngày mới. ⚠️ KHÔNG gọi khi đang làm bài — `renderReviewDone` cần gói mục ôn của ngày mở buổi.
+- Chưa đủ 15/20 từ thì `loiGiuChuoi` nói thẳng còn thiếu, **không hứa** "Ôn xong là giữ chuỗi" (`mocTuChuoi`).
+- "Tuần này … từ mới" (mốc 45/60) = từ thứ Hai, sang tuần tự về 0 (`sangTuanMoi`). Dòng nhịp học ở Tiến độ = **7 ngày trượt**, ghi "7 ngày qua".
+
 ### 6a-luật-25-11. RÀ SOÁT LUẬT HỌC 25/11/2026 — PG CHO SỬA "THEO KHUYẾN NGHỊ"
 
 Báo cáo đầy đủ (số liệu, cách tái hiện): `docs/ra-soat/2026-11-25-ra-soat-luat-hoc.md`. Phép thử:
