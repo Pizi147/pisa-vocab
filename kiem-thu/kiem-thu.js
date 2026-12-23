@@ -272,17 +272,19 @@ function makeQuery(table) {
     order(cot, o) {
       canSelect("order");
       if (!cot) return this;
-      const giam = !!(o && o.ascending === false);
-      const cu = rows.map((r, i) => [r, i]);
-      cu.sort((x, y) => {
-        const a = x[0][cot], b = y[0][cot];
-        if (a === b) return x[1] - y[1];                 // ổn định
-        if (a === undefined || a === null) return 1;     // NULL xuống cuối
-        if (b === undefined || b === null) return -1;
-        const d = a < b ? -1 : 1;
-        return giam ? -d : d;
+      (this._khoaSap = this._khoaSap || []).push([cot, !!(o && o.ascending === false)]);
+      // sắp lại theo MỌI khoá đã gọi, khoá gọi trước thắng. Bản cũ chỉ sắp theo khoá vừa gọi nên
+      // .order("created_at").order("id") thành sắp theo id (vòng 2b G, 23/12). sort() vốn ổn định.
+      rows = [...rows].sort((x, y) => {
+        for (const [k, giam] of this._khoaSap) {
+          const a = x[k], b = y[k];
+          if (a === b) continue;
+          if (a === undefined || a === null) return 1;     // NULL xuống cuối
+          if (b === undefined || b === null) return -1;
+          return (a < b ? -1 : 1) * (giam ? -1 : 1);
+        }
+        return 0;
       });
-      rows = cu.map(x => x[0]);
       return this;
     },
     limit(n) { canSelect("limit"); rows = rows.slice(0, n); return this; },
