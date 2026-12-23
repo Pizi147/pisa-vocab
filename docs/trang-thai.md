@@ -10,7 +10,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
 - → làm A1–A13 + B1–B15 theo cột "Em khuyên" (B3 = phương án a). B16 (SQL) chờ kết quả SOI-TRUY-VAN-CHAM.sql.
 - B13 BỎ: bảng ghi sai lý do (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày). CẦN BÁO PG khi báo kết quả.
-- L XONG 14:32 (6d578a3, 7 việc, 16 phép thử) → ĐÃ GỘP (fast-forward), đang chạy npm test. CẦN BÁO PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ các từ đó.
+- L XONG 14:32 (6d578a3, 7 việc, 16 phép thử) → ĐÃ GỘP, npm test 1215·173·306·15, 0 lỗi; ảnh ổn. CẦN BÁO PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ các từ đó.
 - A1–A13 em khuyên làm luôn · B1–B16 cần PG quyết (cột "Em khuyên"). Gác: K2-3, C-10 (đụng mật khẩu).
 - Kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md: L luật hạn+chuỗi · G trang thầy · C chữ · H tốc độ+GitHub xanh (song song), rồi đợt nội bộ A13. Gộp L→G→H→C, CACHE v195, 1 PR.
 - A12: GitHub đỏ 1 mục mobile từ 21/12 ("pop: dòng từ @360px … phiên âm rơi xuống dòng dù vừa") — phông máy GitHub khác; ở máy kiểm xanh. #115–#118 merge với đúng lỗi này. Bộ sao lưu không chạy trên GitHub (đứng sau mobile).
