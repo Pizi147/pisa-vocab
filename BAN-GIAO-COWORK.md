@@ -21,7 +21,7 @@ Toàn bộ mã nguồn nằm trong thư mục: `D:\Github\Pisa-vocab\`
   - `css/style.css` (có khối "V4" ở cuối + `html.light` cho chế độ sáng)
   - `manifest.webmanifest`, `service-worker.js` (⚠️ **tăng số `CACHE` mỗi lần deploy**), `icon-192.png`, `icon-512.png` (PWA)
 - `XEM-TRUOC-GIAO-DIEN.html` — mở trực tiếp bằng trình duyệt, chạy dữ liệu giả với đúng CSS/JS thật để duyệt giao diện trước khi deploy. Nằm ngoài `vocab-app` nên không bị đẩy lên Netlify.
-- `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` — tài liệu đầy đủ về cơ chế SRS + 10 tham số trong tab Cài đặt.
+- `HUONG-DAN-CO-CHE-VA-THAM-SO.md` — cơ chế ôn + các ô trong tab Cài đặt (bản Word cũ đã xoá 23/12/2026).
 
 ## 2b. Bản V4 (29/07/2026) — những gì đã đổi
 - **Thông báo**: chuyển từ khối giữa trang thành chuông 🔔 góc phải. Ẩn là **vĩnh viễn**, chỉ hiện lại khi tình hình xấu đi (số tăng / deadline đổi). Bấm vào là nhảy đúng chỗ cần làm. Lưu ở `localStorage` khóa `admin_noti_dismissed_v2`.

@@ -30,7 +30,7 @@ Thầy/em **nhìn thấy** khác đi: T1, T2, T5, T9, T10 (chỉ lúc mạng l�
 
 | # | Mức | Chuyện (trước) | Đề xuất (sau) | Công sức | Cần PG quyết? |
 |---|---|---|---|---|---|
-| T1 | Vừa | File Word `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` còn trong thư mục, nói sai luật. Thầy mở nhầm là hiểu sai web | Xoá file Word (GitHub vẫn giữ bản cũ), dùng bản `.md` mới. Thầy thích Word thì xuất lại từ bản mới | 5 phút | **Có** |
+| T1 | Vừa | File Word cũ về cơ chế và tham số nói sai luật | ✅ **ĐÃ LÀM 23/12** — PG: "Xoá file Word cũ" | — | Đã quyết |
 | T2 | Vừa | Trang thầy mở cả ngày không biết có bản web mới (trang em có băng "Có bản mới — bấm để tải lại") | Dời `theoDoiBanMoi` sang `common.js`, bật cho trang thầy | 1 giờ | Không |
 | T3 | Vừa | `BAT-DAU-TAI-DAY.md` ~3.400 dòng, khoảng 2.400 dòng là nhật ký §6a, thứ tự lộn xộn. Phiên mới đọc tốn thời gian | Dời §6a sang `docs/nhat-ky-luat.md`, sửa phép thử + các chỗ trỏ tới | 2–3 giờ | Không |
 | T4 | Vừa | Kho đã V26 nhưng `engine3.js` vẫn mang đường lui cho kho V12–V25: khó đọc, hai đường phải giữ khớp nhau | Bỏ đường lui V12–V18 trước. Chỉ làm khi `phien_ban_ghi_luot()` hỏi trực tiếp vẫn ra 26 | 1 ngày | Không |
@@ -43,7 +43,7 @@ Thầy/em **nhìn thấy** khác đi: T1, T2, T5, T9, T10 (chỉ lúc mạng l�
 | T11 | Nhẹ | 16 biến màu khối cũ (`--sun --mint… --on-sun…`) web không dùng, chỉ phép thử tương phản đọc | Xoá cả hai cùng lúc | 30 phút | Không |
 | T12 | Nhẹ | Thư mục gốc có hơn 30 file `.sql`, thầy khó tìm file hướng dẫn | Dời vào `sql/`, sửa đường dẫn trong phép thử, chuông và tài liệu | 2 giờ | Không |
 
-**12 đề xuất: 0 Nặng · 4 Vừa · 8 Nhẹ. Cần PG quyết: 1 (T1).** Không đề xuất tách `admin.html` / `engine3.js`: web không có bước
+**12 đề xuất: 0 Nặng · 4 Vừa · 8 Nhẹ. T1 đã làm, còn 11; không còn mục nào cần PG quyết.** Không đề xuất tách `admin.html` / `engine3.js`: web không có bước
 build, tách ra chỉ thêm tệp phải tải.
 
 ## Đã kiểm, khớp (vòng sau khỏi soi lại)
