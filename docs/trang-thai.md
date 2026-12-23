@@ -23,7 +23,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Khung kịch bản nhiều ngày: kiem-thu/kich-ban-ngay.js (K1). KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
-- (trống) · Sau PR #118: `npm test` 1199 · 173 · 306 · 15 — 0 lỗi (logic ~80 giây).
+- Sau gộp L+G+H (e9c2f05): npm test 1236·173·306·15 + test:mobile:goi 306, 0 lỗi. Chờ C merge lần cuối → CACHE v195 → dong-goi → PR.
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
 - RÀ SOÁT TOÀN DIỆN 20/12 ("rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn")
