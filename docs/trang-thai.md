@@ -3,7 +3,9 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #118). main có PR #97–#118. Cache v194.
-- Không có session con đang chạy. 5 session vòng 2 (K1 K2 H C T) đã archive 23/12 (đã kiểm list_events).
+- 5 session vòng 2 (K1 K2 H C T) đã archive 23/12. Đợt làm đề xuất gộp, giao 11:19 UTC 23/12 từ f97552a:
+  L session_01QgWEDCBkuxGGD1NmPMMHW8 claude/vong-2b-l-luat-han (Opus high) · G session_01QgWED9rMofJBa9en3DC2qD claude/vong-2b-g-trang-thay (Opus high)
+  C session_01QgWEDBfZitjuoqz2wLUm5m claude/vong-2b-c-chu (Opus medium, gộp CUỐI) · H session_01QgWEDB7cbgZjmiyFzq5Z3m claude/vong-2b-h-toc-do (Opus high)
 
 ## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
 - → làm A1–A13 + B1–B15 theo cột "Em khuyên" (B3 = phương án a). B16 (SQL) chờ kết quả SOI-TRUY-VAN-CHAM.sql.
@@ -39,7 +41,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 
 ## Lịch đã hẹn
-- (không có)
+- trig_01Sy4BJe2JDq7ir7GorbbWYf: 13:20 UTC 23/12 tự kiểm 4 session L G C H.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
