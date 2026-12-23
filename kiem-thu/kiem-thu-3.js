@@ -1063,6 +1063,53 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     });
   }
 
+  // --- VÒNG 2b L luat-han ---
+  await Promise.all(pending);
+  const kbL = (ten, kb, o = {}) => check("VÒNG 2b L " + ten, async () => {
+    const { bang, loi } = await chayKB({ ngayDau: "2027-01-04", soNgay: 21, ...require("./kich-ban-ds")[kb], ...o });
+    if (!bang.length) return "kịch bản không chạy ngày nào";
+    return loi.length ? loi.slice(0, 3).join(" · ") + (loi.length > 3 ? ` (+${loi.length - 3})` : "") : true;
+  });
+  await kbL("B1: em mới vào lớp giữa năm — bộ lớp đã hết hạn từ trước không ép ôn, không ghi Trễ hạn, số của thầy = số của em; thầy giao riêng thì vẫn có hạn", "vaoLopMuon");
+  await kbL("B1: em chuyển lớp — tính từ ngày chuyển lớp (lịch sử), không từ ngày tạo tài khoản; hạn đúng ngày vào lớp vẫn tính", "chuyenVaoLop");
+  await kbL("B5: hạn giao riêng thắng hạn của lớp — trong hạn riêng thì không trễ, không bị ép ôn; qua hạn riêng thì tính từ hạn riêng", "hanRieng");
+  check("VÒNG 2b L B1: ngày vào lớp — kéo nhầm sang lớp khác rồi kéo về trong ngày thì KHÔNG xoá nợ cũ; giờ kho UTC đổi ra ngày Việt Nam", () => {
+    const f = (em, ls) => S.win.ngayVaoLop(em, ls), em = { id: "e", class_id: "A", created_at: "2026-09-01T18:00:00Z" };
+    const h = (o, n, t) => ({ student_id: "e", old_class_id: o, new_class_id: n, changed_at: t });
+    const ra = [f(em, []), f(em, [h("A", "B", "2026-12-01T03:00:00Z"), h("B", "A", "2026-12-01T03:01:00Z")]),
+      f(em, [h("A", "B", "2026-10-01T03:00:00Z"), h("B", "A", "2026-12-01T03:01:00Z")]), f({ id: "e", class_id: "A" }, [])].join();
+    return ra === "2026-09-02,2026-09-02,2026-12-01," ? true : ra;
+  });
+  // Trang thầy: bộ giao lớp 8A1 đã quá hạn 5 ngày. s1 ở lớp từ lâu (nợ thật), s2 vào lớp hôm qua, s3 có hạn riêng.
+  const canhHanL = () => {
+    DB.vocab_set_assignments.length = 0; DB.srs_states.length = 0; DB.student_class_history.length = 0;
+    DB.students.find(s => s.id === "s1").created_at = iso(-90); DB.students.find(s => s.id === "s2").created_at = iso(-1);
+    DB.students.push({ id: "s3", display_name: "Em Ốm", username: "om03", class_id: "c1", is_active: true, sort_order: 2, created_at: iso(-90) });
+    DB.vocab_set_assignments.push({ id: "aL", set_id: "set1", class_id: "c1", student_id: null, deadline: ds(-5), deadline_done: false },
+      { id: "aR", set_id: "set1", class_id: null, student_id: "s3", deadline: ds(5), deadline_done: false });
+  };
+  await check("VÒNG 2b L B1+B5: chuông + Việc cần làm chỉ gọi tên em nợ THẬT; ô 'từ trễ chưa mở' cùng luật", () => voiKhoK2(async () => {
+    canhHanL(); k2("bustQueryCache()"); await k2("loadNotifications()");
+    const no = k2(`JSON.stringify(_ac.sets.filter(x => x.asgId === "aL").map(x => x.debtors.map(d => d.s.id)))`);
+    const chu = k2(`(_notis.find(x => x.key === "dl|aL") || {}).html || ""`), tre = k2("_ac.tuTreChuaMo"), tu = DB.vocab_words.filter(w => w.set_id === "set1").length;
+    return no === '[["s1"]]' && /1 em chưa học hết/.test(chu) && !/Ngọc|Ốm/.test(chu) && tre === tu ? true : `Việc cần làm: ${no} · chuông: ${chu.replace(/\s+/g, " ")} · ${tre}/${tu} từ`;
+  }));
+  await check("VÒNG 2b L B5: hạn riêng thầy đã đánh dấu xong thì hạn của lớp không quay lại đòi em", () => voiKhoK2(async () => {
+    canhHanL(); DB.vocab_set_assignments[1].deadline_done = true; k2("bustQueryCache()"); await k2("loadNotifications()");
+    const no = k2(`JSON.stringify(_ac.sets.filter(x => x.kind === "deadline").map(x => x.debtors.map(d => d.s.id)))`);
+    const em = (await k2(`_layBoThay({ id: "s3", class_id: "c1" })`)).find(b => b.id === "set1");
+    return no === '[["s1"]]' && em._deadline === null ? true : no + " · trang em: hạn " + em._deadline;
+  }));
+  await check("VÒNG 2b L B1+B5: cả lớp không em nào bị tính hạn đó → không nói 'mọi em đã học xong' (chưa ai học)", () => voiKhoK2(async () => {
+    canhHanL(); DB.students.find(s => s.id === "s1").created_at = iso(-1); k2("bustQueryCache()"); await k2("loadNotifications()");
+    const chu = [k2(`(_notis.find(x => x.key === "dlok|aL") || {}).html || "không có mục"`), k2(`acSetRow(_ac.sets.find(x => x.asgId === "aL"), 0)`)].map(x => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " "));
+    return chu.every(x => /không còn tính cho em nào/.test(x) && !/học xong|học hết/.test(x)) ? true : chu.join(" · ");
+  }));
+  await check("VÒNG 2b L B1+B5: 'Đánh dấu đã xong' chỉ đưa từ vào lịch của em nợ thật, không ép em mới vào lớp / em có hạn riêng", () => voiKhoK2(async () => {
+    canhHanL(); await k2(`acDeadlineDone("aL")`);
+    const em = [...new Set(DB.srs_states.map(s => s.student_id))].join();
+    return em === "s1" && DB.vocab_set_assignments[0].deadline_done ? true : "ép từ cho: " + em;
+  }));
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });
