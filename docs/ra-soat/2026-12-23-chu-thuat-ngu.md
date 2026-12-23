@@ -72,7 +72,7 @@ Cột cuối: ✓ thống nhất · ✎ đã sửa đợt này · → số đề
 ### Tiếp cận
 | # | Chuyện gặp phải (trước) | Sau |
 |---|---|---|
-| 19 | Em đặt chữ to 200%: tên "Thu/ỳ Tran/g" bẻ giữa chữ, thanh đáy thò ra ngoài, mô tả dạng bài cụt "…", nhãn lượt đè tên dạng, tên bộ cụt, từ trong danh sách ôn "cons/erve", ô bậc III thò chữ | đọc đủ, không đè, không tràn |
+| 19 | ([trước](anh-2312-c/chu-200-truoc.png) / [sau](anh-2312-c/chu-200-sau.png)) Em đặt chữ to 200%: tên "Thu/ỳ Tran/g" bẻ giữa chữ, thanh đáy thò ra ngoài, mô tả dạng bài cụt "…", nhãn lượt đè tên dạng, tên bộ cụt, từ trong danh sách ôn "cons/erve", ô bậc III thò chữ | đọc đủ, không đè, không tràn |
 | 20 | Chữ thân đặt cứng 16px, không theo cỡ chữ em chỉnh trong trình duyệt | theo cỡ chữ của máy, không nhỏ hơn 16px |
 | 21 | Trang thầy chữ 200%: tab Câu hỏi, Tiến độ nằm ngoài màn; phóng 400%: cuộn ngang | tab xuống hàng, không cuộn ngang |
 | 22 | ~30 ô nhập / ô chọn trang thầy (Cài đặt, lọc, sửa từ, hộp Thêm lớp…) không có tên cho trình đọc màn hình, bấm nhãn không vào ô | có nhãn (hàm `ganNhan`, hộp mới dựng cũng tự có) |
