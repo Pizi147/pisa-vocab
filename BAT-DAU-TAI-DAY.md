@@ -3242,7 +3242,7 @@ phép thử `bảng tin:` ở cả `kiem-thu.js` lẫn `kiem-thu-mobile.js`):**
 Bàn giao: `docs/superpowers/specs/ban-giao-nang-cap-g2.md`. Phép thử: khối `G2 ·` trong `kiem-thu.js`, `V24` trong `kiem-thu-sql.js`.
 - **"Hay quên" chỉ tính 30 ngày (L3):** cột `srs_states.lan_quen_cuoi` (V24). `soLanQuen`: lần quên gần nhất quá
   `lapse_window_days` (30) → coi như 0; lần quên kế tiếp đếm lại từ 1. Kho chưa V24 → luật cũ, không lỗi.
-  PG tự chạy V24: `HUONG-DAN-CHAY-V24.md`. Chuông kho thiếu V24 nói "không mất kết quả học" (`KHO_BAN_DOI_LUAT`).
+  PG đã chạy V24 (15/12/2026, `HUONG-DAN-CHAY-SQL.md`). Chuông kho thiếu V24 nói "không mất kết quả học" (`KHO_BAN_DOI_LUAT`).
 - **Cờ "làm vội":** trang một em, ô "Nhịp làm bài": 7 ngày ≥ 20 câu; cờ khi trung vị < 3 giây/câu và đúng < 50%,
   hoặc Bỏ qua ≥ 30%. Em làm nhanh mà đúng thì không cờ. Không thêm lượt mạng.
 - **Trùng tên:** Lớp & HS ghi "trùng tên với <tài khoản>" khi hai em cùng họ tên (bỏ dấu, thường hoá).
