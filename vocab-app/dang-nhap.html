@@ -27,7 +27,7 @@
        ô nhập có NHÃN HIỂN THỊ gắn for (không chỉ placeholder), nút chính cả chiều
        ngang. Mọi id script bên dưới dùng giữ nguyên. Biểu tượng [data-ic] do
        common.js (veBieuTuongTinh) chèn. -->
-  <div class="container narrow trang-dn">
+  <main class="container narrow trang-dn">
     <div class="login-hero">
       <div class="logo"><span data-ic="book"></span></div>
       <h1>PISA <span class="brand-accent">Vocab</span></h1>
@@ -56,7 +56,7 @@
         <label for="reg-name">Tên hiển thị (họ tên đầy đủ)</label>
         <input id="reg-name" placeholder="vd: Nguyễn Văn An" aria-describedby="reg-loi">
         <label for="reg-class">Lớp của em</label>
-        <select id="reg-class"><option value="">— Chưa biết / để thầy cô xếp sau —</option></select>
+        <select id="reg-class"><option value="">— Chưa biết / để thầy/cô xếp sau —</option></select>
         <label for="reg-pass">Mật khẩu (ít nhất 4 ký tự)</label>
         <input id="reg-pass" type="password" autocomplete="new-password" aria-describedby="reg-loi">
         <label for="reg-pass2">Nhập lại mật khẩu</label>
@@ -68,7 +68,7 @@
     </div>
 
     <p class="dn-chan"><a href="admin-login.html">Trang dành cho giáo viên <span data-ic="next"></span></a></p>
-  </div>
+  </main>
 
   <script src="js/supabase.js"></script>
   <script src="js/config.js"></script>
@@ -138,10 +138,10 @@
       // ⚠️ Đọc hụt thì BÁO và KHÔNG đặt classesLoaded = true (V9 rà soát 21/11). Bản cũ nuốt
       // lỗi: ô Lớp chỉ còn "Chưa biết", em tạo tài khoản không lớp rồi không thấy bộ giao cho lớp.
       if (error) return baoLoi("reg-loi", "Chưa tải được danh sách lớp (" + error.message
-        + "). Bấm \"Quay lại đăng nhập\" rồi mở lại để thử lại, hoặc cứ tạo — thầy cô sẽ xếp lớp sau.");
+        + "). Bấm \"Quay lại đăng nhập\" rồi mở lại để thử lại, hoặc cứ tạo — thầy/cô sẽ xếp lớp sau.");
       baoLoi("reg-loi", "");
       document.getElementById("reg-class").innerHTML =
-        `<option value="">— Chưa biết / để thầy cô xếp sau —</option>` +
+        `<option value="">— Chưa biết / để thầy/cô xếp sau —</option>` +
         (data || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       classesLoaded = true;
     }

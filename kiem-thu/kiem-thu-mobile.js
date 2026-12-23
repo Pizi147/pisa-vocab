@@ -3410,6 +3410,66 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
   }
 
+  // --- VÒNG 2 23/12 chu-thuat-ngu --- phóng chữ 200%, màn 320px, focus bằng phím (docs/ra-soat/2026-12-23-chu-thuat-ngu.md)
+  {
+    const mo = async (w, h, cham, trang, css) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(cham ? { isMobile: true, hasTouch: true } : {}) });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + trang, { waitUntil: "load" });
+      if (css) await p.addStyleTag({ content: css });
+      await p.waitForTimeout(400); await p.evaluate(() => closeModal());
+      return { ctx, p };
+    };
+    for (const rong of [360, 390]) {
+      const { ctx, p } = await mo(rong, 844, true, "hoc-sinh.html", "html{font-size:200%}");
+      const r = await p.evaluate(() => {
+        const g = document.getElementById("home-greet"); g.textContent = "Thuỳ Trang";
+        document.getElementById("chip-chuoi").classList.remove("hidden"); document.getElementById("chip-chuoi").textContent = "5 ngày";
+        // chữ "Trang" bị bẻ giữa chữ = hai hộp dòng cho cùng một từ
+        const t = g.firstChild, k = document.createRange(); k.setStart(t, 5); k.setEnd(t, 10);
+        const d = document.createElement("div");
+        d.innerHTML = `<div class="mode-ds"><button class="mode-dong"><span class="m-ico">✎</span><span class="m-name">Điền từ — tự gõ</span>
+          <span class="m-desc">Nhìn nghĩa tiếng Việt, em tự viết ra từ</span><span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span></button></div>
+          <div class="card set-card"><h3 class="sc-title">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</h3></div>`;
+        document.querySelector(".container").appendChild(d);
+        const cat = e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3;
+        const ten = d.querySelector(".m-name").getBoundingClientRect(), st = d.querySelector(".m-status").getBoundingClientRect();
+        return { nav: Math.max(...[...document.querySelectorAll(".topbar nav a")].map(a => a.getBoundingClientRect().right)) - innerWidth,
+          dongTrang: k.getClientRects().length, moTa: cat(d.querySelector(".m-desc")), tenBo: cat(d.querySelector(".sc-title")),
+          de: !(st.top >= ten.bottom - 1 || st.left >= ten.right - 1), than: parseFloat(getComputedStyle(document.body).fontSize), ngang: document.documentElement.scrollWidth - innerWidth };
+      });
+      const L = [];
+      if (r.nav > 0) L.push(`thanh đáy thò ra ${r.nav}px`);
+      if (r.dongTrang > 1) L.push("tên em bị bẻ giữa chữ");
+      if (r.moTa) L.push("mô tả dạng bài bị cắt '…'");
+      if (r.tenBo) L.push("tên bộ bị cắt");
+      if (r.de) L.push("nhãn lượt đè tên dạng");
+      if (r.than < 32) L.push("chữ thân không phóng theo máy: " + r.than + "px");
+      if (r.ngang > 0) L.push("tràn ngang " + r.ngang);
+      ghi(`VÒNG 2 C: phóng chữ 200% @${rong}px trang em — không mất chữ, không đè, không tràn`, !L.length, L.join(" · "));
+      await ctx.close();
+    }
+    for (const trang of ["hoc-sinh.html", "admin.html"]) {   // 1280px phóng 400% = 320px
+      const { ctx, p } = await mo(320, 640, false, trang);
+      const r = await p.evaluate(async () => {
+        const n = document.documentElement.scrollWidth - innerWidth;
+        document.querySelector(".nut-cach-hoc")?.focus(); await new Promise(x => setTimeout(x, 700));
+        return [n, document.documentElement.scrollWidth - innerWidth];
+      });
+      ghi(`VÒNG 2 C: ${trang} @320px (phóng 400%) không cuộn ngang`, r.every(x => x <= 0), "tràn " + r.join(" / ") + "px");
+      await ctx.close();
+    }
+    { const { ctx, p } = await mo(1366, 860, false, "admin.html");
+      await p.evaluate(() => { document.querySelector(".container").insertAdjacentHTML("afterbegin",
+        `<button id="c-truoc">a</button><div class="kpi"><span class="k-hoi" tabindex="0" role="note" data-tip="Lời giải">?</span></div>`); document.getElementById("c-truoc").focus(); });
+      await p.keyboard.press("Tab");
+      const v = await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return document.activeElement.className + " " + c.outlineStyle; });
+      ghi("VÒNG 2 C: trang thầy — Tab tới ô '?' của biểu đồ thấy được viền", /^k-hoi (?!none)/.test(v), v);
+      await ctx.close(); }
+  }
+
   await browser.close();
   server.close();
 

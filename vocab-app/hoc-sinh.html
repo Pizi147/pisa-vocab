@@ -1070,7 +1070,7 @@
       // làm xong bài em bị ném về Trang chủ thay vì quay lại chỗ vừa đứng.
       if (_ctaKey) return moMucOn(_ctaKey);
       if (_giaoConViec.boDau) return openSet(_giaoConViec.boDau);
-      document.querySelector("#sets-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.querySelector("#sets-list")?.scrollIntoView({ behavior: kieuCuon(), block: "start" });
     }
     // BUCKET_META đã chuyển sang engine3.js: trang quản trị cũng cần đúng bộ nhãn
     // này để dựng lại màn hình em đang thấy, để hai nơi thì chữ dễ lệch nhau.
@@ -1892,7 +1892,7 @@
       const swBody = words.map(w => dongTuHtml(w, _swBoiCanh)).join("");
       document.getElementById("set-words").innerHTML = swBody
         ? WORD_HEAD_S + swBody
-        : `<div class="empty"><span class="e-ico">${icon("search")}</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ — thầy cô sẽ thêm sau."}</div>`;
+        : `<div class="empty"><span class="e-ico">${icon("search")}</span>${q ? "Không tìm thấy từ nào khớp" : "Bộ này chưa có từ — thầy/cô sẽ thêm sau."}</div>`;
     }
     let _swBoiCanh = null;
     // ============================================================
@@ -1938,7 +1938,7 @@
           </div>
           ${oBacHtml(bac, tipBac)}
           <div class="w-state">
-            ${retired ? `<span class="badge">${icon("x")} đã bỏ học</span>`
+            ${retired ? `<span class="badge">${icon("x")} đã cho nghỉ</span>`
               : cumNgayHtml(st, oTrongBaiOn.has(w.id)
                   ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`
                   : oXepHang.has(w.id)
@@ -2244,7 +2244,7 @@
       return new Promise(resolve => {
         try {
           if (!("speechSynthesis" in window)) {
-            if (!imLang) toast("Trình duyệt của em không hỗ trợ phát âm", true);
+            if (!imLang) toast("Máy này không đọc từ được — em thử mở web bằng Chrome hoặc Safari nhé", true);
             return resolve(false);
           }
           speechSynthesis.cancel();
@@ -2262,7 +2262,7 @@
           // này là lời hứa treo mãi và nút loa kẹt ở trạng thái mờ.
           setTimeout(() => chot(!!(speechSynthesis.speaking || speechSynthesis.pending)), 1200);
         } catch (e) {
-          if (!imLang) toast("Máy chưa phát âm được từ này", true);
+          if (!imLang) toast("Máy chưa đọc được từ này — em bấm loa lại lần nữa nhé", true);
           resolve(false);
         }
       });
@@ -2618,7 +2618,7 @@
         // Tiêu đề bộ chỉ giữ 3 thứ: tên · số từ đã thuộc · thanh mức nhớ.
         // Hạn nộp chỉ hiện khi thật sự có, các con số còn lại đã có ở ô chỉ số phía trên.
         const dlBadge = dl
-          ? `<span class="badge ${dlOver ? "red" : "orange"}">${icon("calendar")} ${dlOver ? `quá hạn ${sum.dlLate} ngày` : `còn ${daysBetweenStr(today, dl)} ngày`}</span>`
+          ? `<span class="badge ${dlOver ? "red" : "orange"}">${icon("calendar")} ${dlOver ? `trễ hạn ${sum.dlLate} ngày` : `còn ${daysBetweenStr(today, dl)} ngày`}</span>`
           : "";
         // BỘ gập lại, chỉ THƯ MỤC mở sẵn: tiêu đề bộ đã có đủ badge tóm tắt
         // (bỏ quên / yếu / đã thuộc / thanh %), mở hết ra thì trang quá dài.
@@ -2703,10 +2703,10 @@
         toast(`Vào ôn tập — tìm "${term}" trong phần hôm nay nhé`);
         return moMucOn("today");
       }
-      if (!setId) return toast("Không tìm thấy bộ chứa từ này", true);
+      if (!setId) return toast("Không tìm thấy bộ chứa từ này — em tải lại trang nhé", true);
       await openSet(setId);
       const o = document.getElementById("set-search");
-      if (o) { o.value = term; await renderSetWords(); o.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      if (o) { o.value = term; await renderSetWords(); o.scrollIntoView({ behavior: kieuCuon(), block: "center" }); }
       toast(`Đã mở bộ chứa "${term}"`);
     }
     // giữ tên cũ để chỗ nào còn gọi thì vẫn chạy
@@ -3163,7 +3163,7 @@
         if (res.empty) return renderEmpty(res, mode);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
-        if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo giáo viên bổ sung`, true);
+        if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ đã hết câu mới (${res.outOfQ.slice(0,3).join(", ")}...) — đã báo thầy/cô bổ sung`, true);
         bangNhieuHong(res, mode);
         renderQuestion();
       } catch (e) { console.warn("bắt đầu bài tập:", e?.message || e); toast(loiDeHieu(e), true); openSet(curSetId); }
@@ -3174,7 +3174,7 @@
           <span class="bao-ico">${icon("clock")}</span>
           <h2>Hết lượt hôm nay</h2>
           <p class="muted">Em đã dùng hết số lượt bài tập của bộ này trong hôm nay. Em có thể:</p>
-          <ul class="bao-ds"><li>Nhắn giáo viên để được cấp thêm lượt</li><li>Xem lại danh sách từ trong bộ</li><li>Quay lại ôn vào ngày mai</li></ul>
+          <ul class="bao-ds"><li>Nhắn thầy/cô để được cấp thêm lượt</li><li>Xem lại danh sách từ trong bộ</li><li>Quay lại ôn vào ngày mai</li></ul>
           <div class="nut-hang">
             <button class="btn-sun" onclick="showHome()">Về trang chủ</button>
             <button class="btn-ghost" onclick="openSet(curSetId)">Xem danh sách từ</button>
@@ -3196,7 +3196,7 @@
       bangCanhBao("nhieu",
         `Chưa tải được lựa chọn cho ${so ? so + " từ" : "một số từ"} — mạng đang chập chờn. `
         + `Đây KHÔNG phải do thầy/cô chưa soạn nội dung. Em cứ làm phần đang có, `
-        + `mấy từ kia sẽ quay lại ở lượt sau. (${res.loiNhieu})`,
+        + `mấy từ kia sẽ quay lại ở lượt sau. `,
         () => startMode(mode));
     }
     function renderEmpty(res, mode) {
@@ -3210,7 +3210,6 @@
             <h2>Chưa tải được lựa chọn</h2>
             <p class="muted">Mạng đang chập chờn nên máy chưa lấy được đủ phương án cho các câu.
               Đây <b>không phải</b> do thầy/cô chưa soạn nội dung — em bấm Thử lại khi mạng ổn hơn nhé.</p>
-            <p class="bao-loi">${esc(res.loiNhieu)}</p>
             <div class="nut-hang">
               <button class="btn-sun" data-thu-lai>${icon("refresh")} Thử lại</button>
               <button class="btn-ghost" onclick="openModePicker()">Chọn dạng khác</button>
@@ -3227,7 +3226,7 @@
           <span class="bao-ico">${icon(res.outOfQ?.length ? "alert" : "check")}</span>
           <h2>Không còn bài cho dạng này</h2>
           <p class="muted">${res.outOfQ?.length
-            ? "Kho câu hỏi mới của các từ trong bộ đã hết (hoặc em đã trả lời đúng hết). Hãy nhắn giáo viên bổ sung câu, hoặc thử dạng Trắc nghiệm nghĩa (luôn có bài)."
+            ? 'Kho câu hỏi mới của các từ trong bộ đã hết (hoặc em đã trả lời đúng hết). Em nhắn thầy/cô thêm câu, hoặc thử dạng "Chọn nghĩa đúng" (lúc nào cũng có bài).'
             : "Không có từ nào cần làm ở lượt này (em đã làm đúng hết ở lượt trước)."}</p>
           <div class="nut-hang">
             <button class="btn-sun" onclick="openModePicker()">Chọn dạng khác</button>
@@ -3288,7 +3287,7 @@
       // Ghi xong mà em đã sang buổi khác thì đừng vẽ đè lên màn hình em đang xem.
       if (!curSession || curSession.id !== ss.id) { xoaCanhBao("cau-hong-luu"); return; }
       xoaCanhBao("cau-hong-luu");
-      if (daXoa) toast(`Thầy/cô vừa xoá từ "${item.term || ""}" khỏi bộ — em được bỏ qua câu này.`);
+      if (daXoa) toast(`Thầy/cô vừa xóa từ "${item.term || ""}" khỏi bộ — em được bỏ qua câu này.`);
       else bangCanhBao("cau-hong",
         "Có câu bị thiếu nội dung nên em được bỏ qua — thầy/cô sẽ bổ sung. "
         + "Buổi ôn này vẫn chưa tính là xong cho tới khi có nội dung.");
@@ -3432,7 +3431,7 @@
       return `
         <div id="answer-zone" class="vung-go">
           <div class="type-box">
-            <input id="type-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+            <input id="type-input" aria-label="${goiY}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
                    placeholder="${goiY}">
             <button class="btn-sun" id="btn-check">Kiểm tra <span class="keycap">Enter</span></button>
           </div>
@@ -3748,7 +3747,7 @@
       try {
         kqNoi = await submitMatchingGroup(student.id, curSession, item, perWord);
       } catch (e) { return hienLuuLai(e, () => finishMatching(item, mistakes)); }
-      if (kqNoi?.tuDaXoa) toast(`Thầy/cô vừa xoá ${kqNoi.tuDaXoa} từ khỏi bộ — phần còn lại đã lưu.`);
+      if (kqNoi?.tuDaXoa) toast(`Thầy/cô vừa xóa ${kqNoi.tuDaXoa} từ khỏi bộ — phần còn lại đã lưu.`);
       danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
       if (await ghiNhanTuMoi(kqNoi?.soTuMoi)) return;
       setTimeout(renderQuestion, 600);
@@ -3850,7 +3849,7 @@
         if (canRetry)
           nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt tiếp</span><span class="nut-phu">Chỉ câu sai/bỏ qua · lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</span></button>`;
         else if (sai > 0)
-          hetLuot = `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn giáo viên cấp thêm lượt.</p>`;
+          hetLuot = `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn thầy/cô cấp thêm lượt.</p>`;
       } else {
         coNutLuot = true;
         nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt mới</span><span class="nut-phu">Xáo trộn lại toàn bộ từ</span></button>`;
