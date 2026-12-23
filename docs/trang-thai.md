@@ -62,8 +62,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
 ## Lời PG chưa ghi chỗ khác
-- 09/12: "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm (CLAUDE.md, .claude/).
-- 09/12 lời PG đợt HS kêu: nguyên văn ở docs/superpowers/specs/2026-12-09-logic-hs-keu.md.
+- 09/12: "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm. Lời đợt HS kêu: docs/superpowers/specs/2026-12-09-logic-hs-keu.md.
 
 ## Tra nhanh (grep, đừng đọc cả tệp)
 | Cần | Lệnh |
