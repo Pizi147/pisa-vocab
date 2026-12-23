@@ -986,6 +986,12 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       return !co || co.test(chuHien(tep[0])) ? true : `${tep[0]} thiếu ${co}`;
     });
 
+    check("VÒNG 2 C B6: ô 'Từ đã quá hạn' = 0 mà còn từ chờ tới lượt thì không ghi 'không từ nào quá hạn' (dòng bộ ngay dưới ghi 'quá hạn 1 ngày')", () => {
+      const s = docTep("admin.html");
+      return s.includes('choHT ? `chưa tính ${choHT} từ chờ tới lượt` : "không từ nào quá hạn"')
+        && s.includes('cho.odCho ? `chưa tính ${cho.odCho} từ chờ tới lượt` : "không từ nào quá hạn"') ? true : "ô ghi 0 mà không nói 'chưa tính … chờ tới lượt'";
+    });
+
     check("VÒNG 2 C: nhãn bộ ghi '2 ngày', không viết tắt '2n'", () => {
       const r = JSON.parse(S.win.eval(`JSON.stringify([setSummaryBadge({ total: 8, od: 4, odMax: 2, unfinished: 0 }),
         setSummaryBadge({ total: 8, unfinished: 5, dlOver: true, dlLate: 3, deadline: "2026-12-01" })])`)).map(h => h.replace(/<[^>]+>/g, ""));

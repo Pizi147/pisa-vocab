@@ -7013,7 +7013,7 @@
         tile(tbHT(dueTot), "Từ đến hạn ôn",
              dueTot ? `trung bình mỗi em · ${dueTot} từ cả trường` : "không ai tồn bài") +
         tile(tbHT(odTotHT), "Từ đã quá hạn",
-             (odTotHT ? `trung bình mỗi em · ${odTotHT} từ cả trường` : "không từ nào quá hạn") + choPhu) +
+             (odTotHT ? `trung bình mỗi em · ${odTotHT} từ cả trường` + choPhu : choHT ? `chưa tính ${choHT} từ chờ tới lượt` : "không từ nào quá hạn")) +
         tile(pctThuoc + "%", "Từ đã thuộc",
              `${pgStat._coThuoc ? tbHT(tongThuoc) : "…"}/${tbHT(tongHoc)} từ mỗi em`) +
         tile(t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
@@ -7306,7 +7306,7 @@
         tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
              !p.due ? "không tồn bài" : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
         tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
-             (quen ? `lâu nhất ${cho.max} ngày` : "không từ nào quá hạn") + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "")) +
+             quen ? `lâu nhất ${cho.max} ngày` + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "") : cho.odCho ? `chưa tính ${cho.odCho} từ chờ tới lượt` : "không từ nào quá hạn") +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
         tile("accent", `${thuocHT(p.mastered)}/${p.daVao}`, "Từ đã thuộc",
               pgStat._coThuoc ? `còn ${p.daVao - p.mastered} từ đang học` : "đang tính…") +
@@ -7805,9 +7805,11 @@
         if (d === 0) denHan++; else if (d === 1) tre1++; else tre2++;
       });
       // Nói bằng CHỮ (U2): trước đây chỉ chấm màu + số, nghĩa nằm trong tooltip — điện thoại không rê chuột được.
+      // Có cả hai mức thì gộp MỘT nhãn: hai nhãn "quá hạn" cạnh nhau dài tới mức tên bộ bị cắt ở máy tính.
+      const tip = [tre1 ? `${tre1} từ quá hạn 1 ngày` : "", tre2 ? `${tre2} từ quá hạn từ 2 ngày trở lên` : ""].filter(Boolean).join(" · ");
+      const chu = tre1 && tre2 ? `${tre1 + tre2} quá hạn · ${tre2} từ ≥2 ngày` : tre2 ? `${tre2} quá hạn ≥2 ngày` : `${tre1} quá hạn 1 ngày`;
       return (denHan ? `<span class="badge orange" data-tip="${denHan} từ đến hạn ôn hôm nay">${icon("flame")} ${denHan} hôm nay</span>` : "")
-           + (tre1 ? `<span class="badge orange" data-tip="${tre1} từ quá hạn 1 ngày">${tre1} quá hạn 1 ngày</span>` : "")
-           + (tre2 ? `<span class="badge red" data-tip="${tre2} từ quá hạn từ 2 ngày trở lên">${icon("alert")} ${tre2} quá hạn ≥2 ngày</span>` : "");
+           + (tip ? `<span class="badge ${tre2 ? "red" : "orange"}" data-tip="${tip}">${tre2 ? icon("alert") + " " : ""}${chu}</span>` : "");
     }
 
     // ---------- CẤP 3: chi tiết 1 học sinh ----------

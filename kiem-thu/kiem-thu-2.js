@@ -1084,7 +1084,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const m = A.src.match(/function badgeHanBo[\s\S]*?\n    \}/);
     if (!m) return "không thấy badgeHanBo";
     if (/🟠|🔴/.test(m[0])) return "còn chấm màu emoji — nghĩa chỉ nằm trong tooltip";
-    return /quá hạn 1 ngày/.test(m[0]) && /quá hạn ≥2 ngày/.test(m[0]) && /hôm nay/.test(m[0]) ? true : "thiếu chữ cho một mức";
+    return /quá hạn 1 ngày/.test(m[0]) && /quá hạn ≥2 ngày/.test(m[0]) && /quá hạn · \$\{tre2\} từ ≥2 ngày/.test(m[0]) && /hôm nay/.test(m[0]) ? true : "thiếu chữ cho một mức";
   });
   await check("GIAO DIỆN U2: Lớp & HS — học hôm qua không gắn nhãn 'im ắng 1 ngày'; mật khẩu không lưu ghi 'không lưu', không phải '(ẩn)'", async () => {
     const id = "sU2h", nS = DB.students.length, nA = DB.question_attempts.length;
