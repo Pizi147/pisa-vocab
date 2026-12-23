@@ -15,4 +15,6 @@ Việc: cuối `docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md`. Lời PG:
 
 Lệnh kiểm: `npm test` · `npm run test:mobile:goi`. Sửa vocab-app/ → `npm run dong-goi`.
 
-Còn lại: kiểm lần cuối (4 bộ + bản gói) + GitHub xanh. Báo cáo: `docs/ra-soat/2026-12-23c-noi-bo.md`.
+Kiểm lần cuối (commit 5ce74d2): logic 1237 · SQL 173 · trình duyệt 306 · sao lưu 15 · bản gói 306, 0 lỗi.
+Ảnh trước/sau các màn chính (em + thầy, 390px + 1366px, sáng + tối): y nguyên.
+Báo cáo: `docs/ra-soat/2026-12-23c-noi-bo.md`. Còn lại: điều phối gộp + tăng CACHE.
