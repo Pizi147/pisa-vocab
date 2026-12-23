@@ -801,6 +801,19 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return k2("location.hash") === "#progress/class/none" ? true : "bấm thẻ ra " + k2("location.hash");
   }));
 
+  await check("VÒNG 2 K2#20: hộp xoá lớp / bộ / từ và bỏ gán gọi ĐÚNG TÊN thứ sắp mất (điện thoại chạm lệch thì thầy kịp dừng)", () => voiKhoK2(async () => {
+    k2("bustQueryCache()"); await k2("loadClasses()"); const loi = [];
+    const xem = async (lenh, can) => { const p = k2(lenh), t = await bamHopK2("[data-no]"); await p; if (!t || !can.every(c => t.includes(c))) loi.push(lenh + ": " + String(t).replace(/\s+/g, " ").slice(0, 90)); };
+    await xem("delClass('c1')", ["Lớp 8A1", "2 em"]);
+    await k2("loadSets()"); await xem("delSet('set1')", [DB.vocab_sets.find(x => x.id === "set1").title]);
+    const a = DB.vocab_set_assignments.find(x => x.set_id === "set1" && x.class_id === "c1");
+    await xem(`qaRemove("${a.id}", "set1")`, ["Lớp 8A1"]);
+    await k2("openSetDetail('set1')"); await wait(60);
+    const w = k2("curWords[0]"); await xem(`delWord("${w.id}")`, [w.term]);
+    await xem(`delAssignment("${a.id}")`, ["Lớp 8A1"]);
+    return loi.length ? loi.join(" · ") : true;
+  }));
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });
