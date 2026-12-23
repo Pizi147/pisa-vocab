@@ -800,7 +800,11 @@ tbody tr:last-child td { border-bottom: none; }
 .set-card.sc-done:hover { opacity: 1; }
 .set-card .sc-title {
   margin: 0; font-size: 1.12rem; line-height: 1.25; overflow-wrap: anywhere;
-}   /* VÒNG 2 C: bỏ kẹp 3 dòng — phóng chữ 200% là mất nửa tên bộ */
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* Chữ phóng to (thẻ hẹp hơn 15 chữ): thôi kẹp 3 dòng, không thì mất nửa tên bộ */
+.set-card { container-type: inline-size; }
+@container (max-width: 15rem) { .set-card .sc-title { -webkit-line-clamp: none; } }
 .set-card .sc-tags { display: flex; gap: var(--s-1); flex-wrap: wrap; }
 .set-card .sc-tags .badge { margin: 0; white-space: normal; max-width: 100%; }
 /* thanh "đã học/tổng": CHỈ 100% mới xanh (màu đặt trong theBoHtml) */
