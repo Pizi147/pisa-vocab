@@ -15,6 +15,11 @@
 //    node kiem-thu/do-toc-do-trinh-duyet.js                 # đo bản hiện tại
 //    APP=/tmp/cu/vocab-app node kiem-thu/do-toc-do-trinh-duyet.js   # đo bản cũ
 //    LAN=3 ...   chạy 3 lần, lấy trung vị (mặc định 1)
+//    CPU=6      CPU chậm mấy lần (mặc định 4)
+//    MANG=3g    3G chậm (RTT 400ms, 400 kbps) bóp ở MÁY CHỦ: mọi kết nối — cả service worker,
+//               cả phông — chung MỘT đường truyền như ngoài đời (CDP không bóp service worker)
+//    MAY_YEU=1  thêm các bước máy yếu: bộ nhiều từ, 30 câu liền (bộ nhớ), lớp đông, sửa bộ...
+//    BUOC=regex chỉ đo các bước khớp (vd BUOC='Tiến độ'), bỏ lần mở 2 — để soi một chỗ cho nhanh
 //    TRE_KHO=100 độ trễ thêm mỗi lượt Supabase ở máy chủ (ms)
 //
 //  ⚠️ GIỚI HẠN: thư viện (js/supabase.js tự chứa từ 10/12; bản cũ nạp từ cdn.jsdelivr.net, bị chặn ở máy đo) được trả
@@ -25,7 +30,23 @@ const { chromium } = require("playwright-core");
 const APP = process.env.APP || path.join(__dirname, "..", "vocab-app");
 const LAN = +(process.env.LAN || 1);
 const TRE_KHO = +(process.env.TRE_KHO || 100);
-const RTT = 150, XUONG = 1.6 * 1024 * 1024 / 8, LEN = 750 * 1024 / 8;
+const CPU = +(process.env.CPU || 4), BA_G = process.env.MANG === "3g", MAY_YEU = !!process.env.MAY_YEU;
+const RTT = BA_G ? 400 : 150, XUONG = (BA_G ? 0.4 : 1.6) * 1024 * 1024 / 8, LEN = 750 * 1024 / 8;
+// 3G: một đường truyền chung, mỗi 25ms chia đều băng thông cho mọi tệp đang tải.
+const DANG_GUI = new Set();
+let BYTE_VO = {}, xongVo = 0;     // byte vỏ trang máy chủ thật sự gửi (gồm cả service worker)
+if (BA_G) setInterval(() => {
+  let con = XUONG * .025;
+  for (const g of [...DANG_GUI]) {
+    const n = Math.min(Math.ceil(con / DANG_GUI.size) || 1, g.buf.length - g.i);
+    g.res.write(g.buf.subarray(g.i, g.i += n));
+    if (g.i >= g.buf.length || g.res.destroyed) { DANG_GUI.delete(g); g.res.end(); g.xong(); }
+  }
+}, 25);
+const gui = (res, buf) => new Promise(xong => {
+  if (!BA_G) { res.end(buf); return xong(); }
+  setTimeout(() => buf && buf.length ? DANG_GUI.add({ res, buf, i: 0, xong }) : (res.end(), xong()), RTT);
+});
 globalThis.V21 = globalThis.V22 = globalThis.V23 = true;
 globalThis.V25 = process.env.V25 === "1";   // V25=1: kho đã chạy V25 (Tổng quan nhận số tính sẵn)
 // Kho giả dựng ngày theo giờ UTC, còn web tính "hôm nay" theo giờ VN. Từ 17h UTC tới
@@ -73,7 +94,7 @@ const CLIENT = `;(function(){
 // do-toc-do.js thiếu: không có thì web đi đường lui "ghi ba bước" và số đo trả lời sai.
 function rpcGhi(ten, a) {
   DB.study_sessions = DB.study_sessions || [];
-  if (ten === "phien_ban_ghi_luot") return { data: 23, error: null };
+  if (ten === "phien_ban_ghi_luot") return { data: 26, error: null };
   if (ten === "lay_hoac_tao_phien_v16") {
     const cu = DB.study_sessions.find(x => x.student_id === a.p_student && x.kind === a.p_kind && x.status === "in_progress"
       && String(x.set_id || "") === String(a.p_set || "") && String(x.mode || "") === String(a.p_mode || ""));
@@ -138,9 +159,11 @@ function phucVu(req, res) {
       } catch (e) { kq = { data: null, error: { message: String(e && e.message) } }; }
       await new Promise(r => setTimeout(r, TRE_KHO));
       const body = zlib.gzipSync(JSON.stringify(kq || { data: null, error: null }));
-      GOI.push({ bat, xong: Date.now(), nhan: (b.k === "rpc" ? "rpc:" + b.ten : b.t) + "  " + (b.st || ""), byte: body.length });
+      const g = { bat, xong: Date.now() + 1e6, nhan: (b.k === "rpc" ? "rpc:" + b.ten : b.t) + "  " + (b.st || ""), byte: body.length };
+      GOI.push(g);
       res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip", "Access-Control-Allow-Origin": "*" });
-      res.end(body);
+      await gui(res, body);
+      g.xong = Date.now();
     });
     return;
   }
@@ -157,11 +180,12 @@ function phucVu(req, res) {
   const ext = path.extname(u) || ".html";
   // Như Netlify mặc định: nén gzip, cache-control max-age=0 + ETag (trình duyệt hỏi lại, máy chủ trả 304)
   const tag = ETAG[u + buf.length] || (ETAG[u + buf.length] = '"' + crypto.createHash("md5").update(buf).digest("hex") + '"');
-  if (req.headers["if-none-match"] === tag) { res.writeHead(304, { ETag: tag }); return res.end(); }
+  if (req.headers["if-none-match"] === tag) { res.writeHead(304, { ETag: tag }); return void gui(res, null); }
   const nen = /text|javascript|json|svg|manifest/.test(MIME[ext] || "") ? zlib.gzipSync(buf) : buf;
   res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream", ETag: tag,
     "Cache-Control": "public, max-age=0, must-revalidate", ...(nen !== buf ? { "Content-Encoding": "gzip" } : {}) });
-  res.end(nen);
+  BYTE_VO[u] = (BYTE_VO[u] || 0) + nen.length;
+  gui(res, nen).then(() => { xongVo = Date.now(); });
 }
 
 // Độ sâu chuỗi chờ: lượt B "nối sau" lượt A nếu B bắt đầu sau khi A xong.
@@ -186,9 +210,9 @@ async function moTrinhDuyet(browser, file) {
     page.on("pageerror", e => console.log("  [lỗi trang]", e.message)); }
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Network.enable");
-  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: RTT,
+  if (!BA_G) await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: RTT,
     downloadThroughput: XUONG, uploadThroughput: LEN });
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
   const loai = {}, byte = {};
   cdp.on("Network.responseReceived", e => { loai[e.requestId] = { t: e.type, url: e.response.url,
     cache: e.response.fromServiceWorker || e.response.fromDiskCache || e.response.fromPrefetchCache }; });
@@ -218,7 +242,7 @@ async function moTrinhDuyet(browser, file) {
     };
     window.__nd = 0; window.__on = 0;
     // khối "Ôn hôm nay x/y" của trang em chỉ đúng khi gói ôn tập đã tải xong
-    const coOn = () => /hoc-sinh/.test(location.pathname) && /Ôn hôm nay\s+\d+\/\d+\s+từ/.test(document.body ? document.body.innerText : "");
+    const coOn = () => /hoc-sinh/.test(location.pathname) && /Ôn hôm nay\s+(đã làm\s+)?\d+\/\d+\s+từ/.test(document.body ? document.body.innerText : "");
     const hoi = () => { if (!window.__nd && coNoiDung()) window.__nd = performance.now();
       if (!window.__on && coOn()) window.__on = performance.now();
       if (!window.__nd || (/hoc-sinh/.test(location.pathname) && !window.__on)) setTimeout(hoi, 30); };
@@ -238,7 +262,9 @@ async function choYen(page, YEN = 1500, TOI_DA = 60000) {
     const m = await page.evaluate(() => performance.now() - window.__mut).catch(() => 0);
     const dangChay = GOI.length && Date.now() - Math.max(...GOI.map(g => g.xong)) < 400;
     const dangTai = await page.evaluate(() => /đang kiểm tra…|Đang tải/.test(document.body.innerText)).catch(() => false);
-    if (m > YEN && !dangChay && !dangTai) {
+    // mạng 3G: DOM đứng yên vì còn chờ tải tệp vỏ, chưa phải trang đã xong
+    const taiXong = await page.evaluate(() => document.readyState === "complete").catch(() => false);
+    if (taiXong && m > YEN && !dangChay && !dangTai) {
       if (await page.evaluate(() => typeof supabase === "undefined").catch(() => false)) throw new Error("thư viện Supabase không nạp được — số đo vô nghĩa");
       return;
     }
@@ -246,8 +272,31 @@ async function choYen(page, YEN = 1500, TOI_DA = 60000) {
   }
 }
 
+// Khối JS dài (> 50ms) kể từ t0: số khối, khối dài nhất, tổng phần vượt 50ms (TBT)
+const khoiDai = (page, t0) => page.evaluate(t0 => { const d = __ltd.filter(x => x[0] >= t0 - 5).map(x => x[1]);
+  return { khoi: d.length, dai: Math.max(0, ...d), tbt: d.reduce((a, x) => a + x - 50, 0) }; }, t0);
+async function batHoSo(cdp) { await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 200 }); await cdp.send("Profiler.start"); }
+async function inHoSo(cdp, ten) {
+  const { profile } = await cdp.send("Profiler.stop");
+  const tu = {}, dt = profile.timeDeltas; const id2n = new Map(profile.nodes.map(n => [n.id, n]));
+  profile.samples.forEach((id, i) => { const n = id2n.get(id), f = n.callFrame;
+    const k = (f.functionName || "(vô danh)") + " " + f.url.replace(/^.*\//, "") + ":" + (f.lineNumber + 1);
+    tu[k] = (tu[k] || 0) + (dt[i] || 0) / 1000; });
+  console.log(`  HỒ SƠ CPU ${ten} (ms tự thân, đã chậm ×${CPU}):`);
+  Object.entries(tu).filter(([k]) => !/^\(idle\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(([k, v]) => console.log("    " + v.toFixed(0).padStart(6) + "  " + k));
+}
+// Bộ nhớ sau khi dọn rác: MB JS · số phần tử DOM · số móc sự kiện
+async function boNho(page, cdp) {
+  await cdp.send("HeapProfiler.collectGarbage"); await cdp.send("Performance.enable");
+  const m = Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map(x => [x.name, x.value]));
+  return `${(m.JSHeapUsedSize / 1048576).toFixed(1)} MB · ${m.Nodes} phần tử · ${m.JSEventListeners} móc`;
+}
+
 // Đo một thao tác: chạy fn (trong trang), chờ yên, trả số đo của riêng đoạn ấy
 async function doThaoTac(page, ten, fn, kq) {
+  if (process.env.BUOC && !new RegExp(process.env.BUOC).test(ten)) return;
+  const cdpHS = process.env.HO_SO && await page.context().newCDPSession(page);
+  if (cdpHS) await batHoSo(cdpHS);
   GOI = [];
   const t0 = await page.evaluate(() => performance.now());
   await fn().catch(e => console.log("  [" + ten + "] lỗi: " + e.message.slice(0, 200)));
@@ -255,7 +304,8 @@ async function doThaoTac(page, ten, fn, kq) {
   if (process.env.SOI) console.log("  [" + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
   const s = await page.evaluate(t0 => ({ ve: Math.max(window.__mut - t0, 0), lt: Math.max(0, ...__lt.filter(x => x > t0)) - t0 }), t0);
   if (process.env.SOI || process.env.CHUOI) inChuoi(ten);
-  kq[ten] = { ve: s.ve, bam: Math.max(s.ve, s.lt), luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
+  if (cdpHS) await inHoSo(cdpHS, ten);
+  kq[ten] = { ...await khoiDai(page, t0), ve: s.ve, bam: Math.max(s.ve, s.lt), luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
 }
 
 async function moTrang(browser, port, file, them) {
@@ -266,7 +316,7 @@ async function moTrang(browser, port, file, them) {
     for (const k in byte) delete byte[k];
     // HO_SO=1: ghi hồ sơ CPU của lần mở này, in 15 hàm tốn thời gian tự thân nhất
     const hoSo = process.env.HO_SO && /lần 2/.test(ten);
-    if (hoSo) { await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 200 }); await cdp.send("Profiler.start"); }
+    if (hoSo) await batHoSo(cdp);
     const tGoto = Date.now();
     await page.goto(`http://localhost:${port}/${file}`, { waitUntil: "commit" });
     await choYen(page);
@@ -278,33 +328,36 @@ async function moTrang(browser, port, file, them) {
       r.sort((a, b) => a[0] - b[0]).forEach(x => console.log(`    tài nguyên ${String(x[0]).padStart(5)} → ${String(x[1]).padStart(5)} ms  ${x[2]}`)); }
     if (process.env.SOI) console.log("  [" + file + " " + ten + "] " + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300));
     if (hoSo) {
-      const { profile } = await cdp.send("Profiler.stop");
-      const tu = {}, dt = profile.timeDeltas; const id2n = new Map(profile.nodes.map(n => [n.id, n]));
-      profile.samples.forEach((id, i) => { const n = id2n.get(id), f = n.callFrame;
-        const k = (f.functionName || "(vô danh)") + " " + f.url.replace(/^.*\//, "") + ":" + (f.lineNumber + 1);
-        tu[k] = (tu[k] || 0) + (dt[i] || 0) / 1000; });
-      console.log("  HỒ SƠ CPU " + file + " " + ten + " (ms tự thân, đã chậm ×4):");
-      Object.entries(tu).sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(([k, v]) => console.log("    " + v.toFixed(0).padStart(6) + "  " + k));
+      await inHoSo(cdp, file + " " + ten);
     }
     if (process.env.SOI) { inChuoi(file + " " + ten);
       if (GOI.length) console.log("    lượt kho đầu tiên bắt đầu sau goto: " + (Math.min(...GOI.map(g => g.bat)) - tGoto) + " ms · nội dung lúc " + Math.round(s.nd) + " ms");
       console.log("    tác vụ dài (bắt đầu, dài): " + JSON.stringify(await page.evaluate(() => __ltd))); }
     if (s.on) kq[ten + " · khối Ôn hôm nay"] = { nd: s.on, bam: s.on, ve: s.on, luot: 0, sau: 0, kb: 0 };
     kq[ten] = { fcp: s.fcp, nd: s.nd, ve: s.ve, bam: Math.max(s.nd, s.lt), luot: GOI.length, sau: doSau(GOI),
-      kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024, byte: { ...byte } };
+      kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024, byte: { ...byte }, ...await khoiDai(page, 0) };
   };
+  BYTE_VO = {}; const tMo = Date.now();
   await doMo("Mở lần 1");
-  if (them) await them(page, kq);
+  if (them) await them(page, kq, cdp);
+  if (process.env.BUOC) { await ctx.close(); return kq; }
   // Lần mở thứ 2: service worker đã cài và đã cache vỏ
   await page.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready).catch(() => {});
+  while (DANG_GUI.size) await ngu(200);
   await ngu(1500);
+  const kb = () => (Object.values(BYTE_VO).reduce((a, b) => a + b, 0) / 1024).toFixed(0);
+  console.log(`  ${file}: lần 1 máy chủ gửi ${kb()} KB vỏ trang (trang + service worker), xong lúc ${((xongVo - tMo) / 1000).toFixed(1)}s`);
+  if (process.env.SOI) console.log("   ", JSON.stringify(BYTE_VO));
+  BYTE_VO = {};
   await doMo("Mở lần 2 (có SW)");
+  console.log(`  ${file}: lần 2 máy chủ gửi ${kb()} KB vỏ trang`);
   await ctx.close();
   return kq;
 }
 
 // "cdn.jsdelivr.net" giả: máy chủ https tự ký, Chromium được trỏ tên miền ấy về đây.
 // KHÔNG dùng ctx.route: Playwright tắt bộ nhớ đệm HTTP khi có route, lần mở thứ 2 sẽ sai.
+const PHONG = {};
 function cdnGia() {
   const { execSync } = require("child_process");
   const d = fs.mkdtempSync(path.join(require("os").tmpdir(), "cdn-"));
@@ -313,6 +366,13 @@ function cdnGia() {
   // HTTP/2 như Supabase (sau Cloudflare) và jsDelivr thật: không có trần 6 kết nối của HTTP/1.1
   return require("http2").createSecureServer({ key: fs.readFileSync(d + "/k.pem"), cert: fs.readFileSync(d + "/c.pem"), allowHTTP1: true }, (req, res) => {
     if (req.url.startsWith("/__kho")) return phucVu(req, res);
+    const host = req.headers[":authority"] || req.headers.host || "";
+    if (/fonts\.g/.test(host)) {      // MANG=3g: phông cũng đi chung đường truyền chậm (tải thật một lần rồi giữ)
+      const u = "https://" + host + req.url;
+      try { PHONG[u] = PHONG[u] || execSync(`curl -sf -A "Mozilla/5.0 (Linux; Android 10) Chrome/140.0.0.0" "${u}"`); } catch (e) { res.writeHead(502); return res.end(); }
+      res.writeHead(200, { "Content-Type": /gstatic/.test(host) ? "font/woff2" : "text/css", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=31536000" });
+      return void gui(res, PHONG[u]);
+    }
     // như jsDelivr với phiên bản ghim: cache 1 năm, CORS mở
     res.writeHead(200, { "Content-Type": "application/javascript", "Content-Encoding": "gzip",
       "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=31536000, immutable" });
@@ -329,13 +389,20 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
   await new Promise(r => cdn.once("listening", r));
   const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}),
     ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: "cdn.jsdelivr.net,kho.supabase.co,localhost,127.0.0.1" } } : {}),
-    args: [`--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${cdn.address().port}, MAP kho.supabase.co 127.0.0.1:${cdn.address().port}`, "--ignore-certificate-errors"] });
+    args: [`--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${cdn.address().port}, MAP kho.supabase.co 127.0.0.1:${cdn.address().port}${BA_G ? ["googleapis", "gstatic"].map(x => `, MAP fonts.${x}.com 127.0.0.1:${cdn.address().port}`).join("") : ""}`, "--ignore-certificate-errors"] });
   const CAC = {
     "dang-nhap.html": null,
-    "hoc-sinh.html": async (page, kq) => {
+    ...(MAY_YEU ? { "doan-tu.html": async (page, kq, cdp) => {
+      await page.waitForSelector("#dt-bat-dau:not([disabled])", { timeout: 60000 });
+      await doThaoTac(page, "Chơi 1 lượt (5s)", async () => { await page.evaluate(() => batDau()); await ngu(5000); await page.evaluate(() => ketThuc()); }, kq);
+      console.log("  Đoán từ · bộ nhớ: " + await boNho(page, cdp));
+    } } : {}),
+    "hoc-sinh.html": async (page, kq, cdp) => {
+      if (MAY_YEU) console.log("  em · bộ nhớ sau khi mở: " + await boNho(page, cdp));
       await doThaoTac(page, "Ôn tập", () => page.evaluate(() => showReviewHub()), kq);
       await doThaoTac(page, "Mở bài ôn", () => page.evaluate(() => startReviewUI("od2")), kq);
       // Bấm đáp án ĐÚNG → tới lúc hiện câu kế (gồm 700ms chờ cố ý sau câu đúng)
+      if (!process.env.BUOC) {
       const truoc = await page.evaluate(() => document.getElementById("bai-dem")?.textContent);
       GOI = [];
       const t0 = Date.now();
@@ -356,16 +423,54 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
         kq["Trả lời → hiện đúng/sai"] = { ve: tPh, bam: tPh, luot: GOI.length, sau: doSau(GOI), kb: GOI.reduce((a, g) => a + g.byte, 0) / 1024 };
         kq["Trả lời → câu kế"] = { ve: Date.now() - t0, bam: Date.now() - t0, luot: GOI.length, sau: doSau(GOI), kb: 0 };
       }
+      }
       await page.evaluate(() => showHome());
       await choYen(page);
       await doThaoTac(page, "Mở một bộ", () => page.evaluate(id => openSet(id), uuid("e", 0)), kq);
+      if (MAY_YEU) {
+        const go = (ten, f) => doThaoTac(page, ten, () => page.evaluate(f), kq);
+        await go("Gõ tìm trong bộ", () => { const o = document.querySelector("#view-set input[type=search], #set-search"); o.value = "term1"; o.dispatchEvent(new Event("input", { bubbles: true })); });
+        await go("Tiến độ của em", () => showMyProgress());
+        await go("Danh sách mục ôn", () => openReviewList("od2"));
+        if (process.env.BUOC) return;
+        // 30 câu liền: trả lời đúng/sai xen kẽ bằng đúng nút em bấm
+        const t30 = await page.evaluate(() => performance.now());
+        await page.evaluate(() => startReviewUI("od2"));
+        await choYen(page);
+        const truoc30 = await boNho(page, cdp);
+        const n = await page.evaluate(async () => {
+          const ngu = ms => new Promise(r => setTimeout(r, ms)); let n = 0;
+          for (; n < 30 && curView === "session"; n++) {
+            const it = curSession.question_order[curSession.current_index]; if (!it) break;
+            const dem = document.getElementById("bai-dem").textContent;
+            if (it.group) { document.getElementById("btn-skip")?.click(); break; }
+            const nut = document.querySelectorAll(".choice")[n % 3 ? it.correct : 0];
+            if (nut) nut.click(); else document.getElementById("btn-skip").click();
+            for (let k = 0; k < 400 && document.getElementById("bai-dem")?.textContent === dem && curView === "session"; k++) {
+              await ngu(50); const t = document.getElementById("btn-next"); if (t && !t.disabled) t.click(); }
+          }
+          return n; }).catch(e => "lỗi " + e.message.slice(0, 200));
+        kq[`${n} câu liền`] = { ve: 0, bam: 0, luot: 0, sau: 0, kb: 0, ...await khoiDai(page, t30) };
+        console.log(`  em · bộ nhớ: đầu bài ${truoc30} → sau ${n} câu ${await boNho(page, cdp)}`);
+      }
       await page.evaluate(() => showHome()); await choYen(page);   // lần mở 2 đo lại trang chủ
     },
-    "admin.html": async (page, kq) => {
+    "admin.html": async (page, kq, cdp) => {
+      if (MAY_YEU) console.log("  thầy · bộ nhớ sau khi mở: " + await boNho(page, cdp));
       await doThaoTac(page, "Lớp & HS", () => page.evaluate(() => showTab("classes")), kq);
       await doThaoTac(page, "Tiến độ", () => page.evaluate(() => showTab("progress")), kq);
       await doThaoTac(page, "Trang một em", () => page.evaluate(id => openStudentProgress(id), uuid("s", 0)), kq);
+      if (MAY_YEU) {
+        const go = (ten, f, x) => doThaoTac(page, ten, () => page.evaluate(f, x), kq);
+        await go("Tiến độ một lớp", id => openClassProgress(id), uuid("c", 0));
+        await go("Bộ từ (danh sách)", () => showTab("sets"));
+        await go("Sửa một bộ", id => openSetDetail(id), uuid("e", 0));
+        await go("Câu hỏi", () => showTab("bank"));
+        await go("Mở chuông", () => toggleBell());
+        await go("Đóng chuông", () => closeBell());
+      }
       await doThaoTac(page, "Về Tổng quan", () => page.evaluate(() => showTab("overview")), kq);
+      if (MAY_YEU) console.log("  thầy · bộ nhớ sau khi đi hết các tab: " + await boNho(page, cdp));
     }
   };
   const tat = {};
@@ -378,13 +483,14 @@ const trungVi = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
     }
   await browser.close(); server.close(); cdn.close();
   const s = ms => (ms / 1000).toFixed(2) + "s";
-  console.log(`\nSlow 4G (RTT ${RTT}ms, 1,6 Mbps) · CPU ×4 · Supabase +${TRE_KHO}ms/lượt · ${LAN} lần, trung vị\nAPP=${APP}\n`);
-  console.log("Màn / thao tác".padEnd(44) + "chữ đầu  nội dung  bấm được  đứng yên  lượt  nối tiếp  KB kho  | byte trang (KB, đã nén)");
+  console.log(`\n${BA_G ? "3G chậm (RTT 400ms, 400 kbps)" : "Slow 4G (RTT 150ms, 1,6 Mbps)"} · CPU ×${CPU} · Supabase +${TRE_KHO}ms/lượt · ${LAN} lần, trung vị\nAPP=${APP}\n`);
+  console.log("Màn / thao tác".padEnd(44) + "chữ đầu  nội dung  bấm được  đứng yên  lượt  nối tiếp  KB kho  khối dài/lâu nhất/TBT ms  | byte trang (KB, đã nén)");
   for (const [ten, ds] of Object.entries(tat)) {
     const m = k => trungVi(ds.map(d => d[k] || 0));
     const b = ds[0].byte ? Object.entries(ds[0].byte).map(([k, v]) => `${k} ${(v / 1024).toFixed(0)}`).join(" · ") : "";
     console.log(ten.padEnd(44) + (ds[0].fcp != null ? s(m("fcp")) : "  -  ").padStart(7) + (ds[0].nd != null ? s(m("nd")) : "  -  ").padStart(9) + s(m("bam")).padStart(10) + s(m("ve")).padStart(10)
-      + String(m("luot")).padStart(6) + String(m("sau")).padStart(9) + m("kb").toFixed(0).padStart(8) + "  | " + b);
+      + String(m("luot")).padStart(6) + String(m("sau")).padStart(9) + m("kb").toFixed(0).padStart(8)
+      + (ds[0].khoi != null ? `${m("khoi")}/${m("dai")}/${m("tbt")}` : "-").padStart(26) + "  | " + b);
   }
   if (process.env.JSON) fs.writeFileSync(process.env.JSON, JSON.stringify(tat, null, 1));
   process.exit(0);

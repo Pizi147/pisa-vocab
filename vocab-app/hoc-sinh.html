@@ -2399,9 +2399,12 @@
       document.getElementById("pg-body").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("pg-tiles").innerHTML = "";
       document.getElementById("pg-chart").innerHTML = KHUNG_CHO_BIEUDO;
-      pgData = await loadMyProgress(student);
+      // Ba nhóm số liệu không cần nhau → xuất phát CÙNG LÚC, chờ ở đúng chỗ dùng (vòng 2 H, 23/12).
+      const onP = Promise.all([layBuckets(), reviewBucketStatus(student.id)]);
+      onP.catch(() => {});   // lỗi được bắt ở ô "Cần ôn hôm nay" phía dưới
       // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
-      const act = await getStudentActivity(student.id);
+      const [pg, act] = await Promise.all([loadMyProgress(student), getStudentActivity(student.id)]);
+      pgData = pg;
       const ngayGiu = new Set(act.ngayChuoi || []);
       _mocChoEm = act.streak == null ? null : mocChoToiLuot(d => ngayGiu.has(d));
       renderMyProgress();
@@ -2428,7 +2431,7 @@
       // oan em vừa làm hết bài (R2#3). Đọc hụt → "—", không đoán.
       let canOn = null, cho = 0, odCon = 0;
       try {
-        const [bkOn, stOn] = await Promise.all([layBuckets(), reviewBucketStatus(student.id)]);
+        const [bkOn, stOn] = await onP;
         // Phần BẮT BUỘC còn lại, như nút lớn (RÀ SOÁT 20/12 R1): lượt phụ của mục quá hạn không phải "cần ôn".
         canOn = demConLaiBatBuoc(bkOn, stOn).tu;
         cho = (bkOn.hoanLai || []).length;
@@ -3612,6 +3615,7 @@
       const proceed = () => { clearInterval(iv); thao(); window._reviewProceed = null; answering = false; renderQuestion(); };
       const iv = setInterval(() => {
         if (curView !== "session") return dung();      // đã rời màn bài: không nhảy câu sau lưng em
+        if (document.hidden) return;                   // tab đang ẩn: đứng đồng hồ, em quay lại còn đọc được lời giải
         left--; const el = document.getElementById("cd"); if (el) el.textContent = left;
         if (left <= 0) proceed();
       }, 1000);
