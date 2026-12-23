@@ -15,7 +15,7 @@
 //    V21=1 V22=1 V23=1 BO_GIAO=2 BO_DANG_HOC=2 node kiem-thu/do-toc-do.js
 //
 //  Nút vặn (đều có mặc định, không đặt cũng chạy):
-//    HS   số em          TU  số từ         BO   số bộ
+//    HS   số em          LOP số lớp        TU  số từ         BO   số bộ
 //    SRS  số dòng srs    ATT số lượt trả lời
 //    BO_CU        thêm N bộ CŨ đã học xong (em 0 hoàn tất bậc 5 hết)
 //    KHONG_DEN_HAN=1  dựng cảnh em mở trang mà hôm nay không có bài ôn
@@ -45,7 +45,7 @@ const { JSDOM } = require("jsdom");
 const fs = require("fs"), path = require("path");
 const APP = process.env.APP || path.join(__dirname, "..", "vocab-app");
 
-const HS = +(process.env.HS || 32), LOP = 4;
+const HS = +(process.env.HS || 32), LOP = +(process.env.LOP || 4);
 const TU = +(process.env.TU || 3000);
 const BO = +(process.env.BO || 25);
 const SRS = +(process.env.SRS || 30000);
@@ -60,9 +60,9 @@ const pad = n => String(n).padStart(7, "0");
 // đo được lợi ích của việc "chỉ tải nội dung cho bộ đang thật sự học".
 // BO_DANG_HOC: số bộ đang có bài (mặc định 2, đúng cảnh trong ảnh PG gửi).
 function _tuCuaEm(em, k) {
-  const lop = em % 4;
+  const lop = em % LOP;
   const boCuaLop = [];
-  for (let b = 0; b < +(process.env.BO || 25); b++) if (b % 4 === lop) boCuaLop.push(b);
+  for (let b = 0; b < +(process.env.BO || 25); b++) if (b % LOP === lop) boCuaLop.push(b);
   const dangHoc = Math.min(+(process.env.BO_DANG_HOC || 2), boCuaLop.length);
   boCuaLop.length = Math.max(1, dangHoc);
   const TU_ = +(process.env.TU || 3000), BO_ = +(process.env.BO || 25);
@@ -179,7 +179,7 @@ const THEO_BANG = {}, THEO_URL = {}, THEO_BYTE = {};
 const CAP = +(process.env.CAP || 1000);   // PostgREST "Max rows"
 
 function makeQuery(table) {
-  let rows = (DB[table] || []).map(r => ({ ...r }));
+  let rows = DB[table] || [];           // chỉ đọc: join() ở dưới đã chép từng dòng trả ra
   let urlLen = table.length + 8;        // đủ gần để canh trần
   let daRange = false;
   const q = {

@@ -24,10 +24,11 @@ self.addEventListener("install", e => {
   // bản đang chạy (cache cũ còn nguyên) và sẽ thử lại lần sau.
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    // cache:"reload" ép lấy bản MỚI từ máy chủ. Không có nó, trình duyệt có thể
-    // đưa bản cũ trong bộ nhớ đệm HTTP của chính nó vào cache mới — deploy xong
-    // vẫn thấy giao diện cũ dù đã tăng số phiên bản.
-    await c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })));
+    // cache:"no-cache" bắt trình duyệt HỎI LẠI máy chủ từng tệp (ETag). Không có nó, trình duyệt có
+    // thể đưa bản cũ trong bộ nhớ đệm HTTP của chính nó vào cache mới — deploy xong vẫn thấy giao diện
+    // cũ dù đã tăng số phiên bản. Không dùng "reload": nó tải lại TRỌN tệp dù trang vừa tải xong đúng
+    // tệp ấy — lần mở đầu trên 3G tốn gấp đôi (~1 MB) và giành đường truyền với dữ liệu (vòng 2 H, 23/12).
+    await c.addAll(SHELL.map(u => new Request(u, { cache: "no-cache" })));
     await self.skipWaiting();
   })());
 });

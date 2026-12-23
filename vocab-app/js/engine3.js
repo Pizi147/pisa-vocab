@@ -315,6 +315,16 @@ const QCACHE_TTL = 25000;
 // trả rỗng — không đoán được.
 // khoa: tên cột dùng làm MỐC lật trang (xem fetchAllCo). Truy vấn nào sắp theo
 // "id" và có thể trả về hàng chục nghìn dòng thì nên truyền "id".
+// Cất một lời hứa vào đệm. Hạn ttl tính từ lúc dữ liệu VỀ, không phải lúc gửi đi (vòng 2 H, 23/12):
+// 3G tải gói 640 KB mất ~13 giây, tính từ lúc gửi thì vừa về đã gần hết hạn → bấm tab kế lại tải y nguyên.
+// Đang tải thì dùng chung tới 60 giây; quá nữa coi như treo, cho phép hỏi lại.
+const HAN_DANG_TAI = 60000;
+function _catVaoDem(key, p, ttl, bang) {
+  const o = { t: Date.now() + HAN_DANG_TAI - ttl, p, bang };
+  p.then(() => { o.t = Date.now(); }, () => {});
+  _qCache.set(key, o);
+  return p;
+}
 function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
@@ -323,9 +333,7 @@ function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
   // 12.000 dòng srs_states là 13 lượt xếp hàng nối đuôi. Đây là các câu đọc NẶNG
   // NHẤT cả trang thầy/cô, nên chính chỗ ghim cứng này là chỗ đau nhất.
   const { p: p0, bang } = soiBangTrongKhiDoc(() => fetchAllStrict(build, null, khoa));
-  const p = p0.catch(e => { _qCache.delete(key); throw e; });
-  _qCache.set(key, { t: Date.now(), p, bang });
-  return p;
+  return _catVaoDem(key, p0.catch(e => { _qCache.delete(key); throw e; }), ttl, bang);
 }
 // ============================================================
 // XOÁ ĐÚNG THỨ VỪA CŨ ĐI, KHÔNG XOÁ SẠCH
@@ -413,9 +421,7 @@ function xoaGoiCuaEm(studentId, setId) {
 function nhoTam(key, fn, ttl = QCACHE_TTL, bang = null) {
   const hit = _qCache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
-  const p = fn().catch(e => { _qCache.delete(key); throw e; });
-  _qCache.set(key, { t: Date.now(), p, bang });
-  return p;
+  return _catVaoDem(key, fn().catch(e => { _qCache.delete(key); throw e; }), ttl, bang);
 }
 
 // ============================================================
@@ -6523,7 +6529,7 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
   // ⚠️ NHƯNG CHỈ CHO TRANG THẦY/CÔ. Bản gom sẵn chứa số liệu của MỌI em; trang của
   // học sinh (mountActivity("pg-chart", student.id)) truyền vào MỘT mã em, và ở đó
   // ta vẫn hỏi đúng phần của em ấy — không kéo số liệu cả trường về máy em.
-  let kqD, theoNgay = null, dauLop = null;
+  let kqD, theoNgay = null, dauLop = null, ranhSet = new Set(), flowSet = null;
   if (Array.isArray(studentIds)) {
     const cua = new Set(studentIds.map(String));
     // Cùng MỘT lượt đọc với các ô số của trang (docLuotAdmin). Biểu đồ chỉ vẽ
@@ -6541,9 +6547,12 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
     // chứ không vẽ một biểu đồ thấp hơn sự thật.
     kqD = { rows: [], complete: true, error: null };
   } else {
-    kqD = await fetchAllCo(() => sb.from("question_attempts")
-      .select("student_id,result,answered_at").gte("answered_at", since)
-      .eq("student_id", studentIds).order("id"));
+    // Ba lượt đọc không cần nhau → CÙNG MỘT ĐỢT, không nối đuôi ba vòng mạng (vòng 2 H, 23/12).
+    [kqD, ranhSet, flowSet] = await Promise.all([
+      fetchAllCo(() => sb.from("question_attempts")
+        .select("student_id,result,answered_at").gte("answered_at", since)
+        .eq("student_id", studentIds).order("id")),
+      layNgayRanh(studentIds, days[0]), layNgayXongFlow(studentIds, days[0])]);
   }
   const data = kqD.rows;
   // Một em thì lấy được ngày rảnh; xem cả lớp thì không (mỗi em rảnh một ngày
@@ -6552,11 +6561,9 @@ async function activitySeries(studentIds, nDays, tuDangHocTheoEm = null) {
   // Xem cả lớp thì web CỐ Ý không đọc ngày rảnh và dấu flow (mỗi em một kiểu, gộp
   // lại không còn nghĩa). Đó không phải lỗi, nên không được làm biểu đồ lớp câm
   // vĩnh viễn. Chỉ khi ĐÃ HỎI mà kho trả về thiếu mới là chưa đủ dữ liệu.
-  const ranhSet = Array.isArray(studentIds) ? new Set() : await layNgayRanh(studentIds, days[0]);
   // Dấu "hôm nay xong phần ôn bắt buộc" — nguồn DUY NHẤT của chuỗi ngày học.
   // Cả lớp thì không lấy (mỗi em một kiểu), lúc đó để null để chỗ vẽ biết là
   // KHÔNG BIẾT chứ không phải "không em nào đạt".
-  const flowSet = Array.isArray(studentIds) ? null : await layNgayXongFlow(studentIds, days[0]);
   const cnt = {}, cor = {}, hoc = {};   // hoc = câu trả lời thật, cho mốc 10 câu (R3#4)
   days.forEach(d => { cnt[d] = 0; cor[d] = 0; hoc[d] = 0; });
   // ⚠️ ĐẾM THEO TỪNG EM, KHÔNG CỘNG DỒN (PG bắt được lỗi này 02/09/2026).
