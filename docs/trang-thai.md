@@ -37,7 +37,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 
 ## Lịch đã hẹn
-- (không còn; trig_01Le8E8… đã chạy)
+- trig_01UxkCiotzaBet1GPxqSY7qX: 11:06 UTC 23/12 tự kiểm 5 session vòng 2.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
