@@ -469,6 +469,7 @@
             <span class="ctx-menu menu-tinh-ds hidden">
               <button type="button" onclick="autoFillPhonetics()" title="Lấy phiên âm IPA tự động từ từ điển miễn phí cho các từ còn thiếu"><span data-ic="volume"></span> Tự điền phiên âm</button>
               <button type="button" onclick="checkDuplicates()"><span data-ic="search"></span> Rà soát trùng lặp</button>
+              <button type="button" onclick="popXepLai()"><span data-ic="list"></span> Xếp lại theo danh sách dán</button>
             </span>
           </span>
         </div>
@@ -552,7 +553,7 @@
 
           <div class="cfg-item"><label>Số lần quên để tính "hay quên" (2)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lapseth" type="number" min="1" max="10">
-            <div class="cfg-help">Mỗi lần học sinh sai một từ <b>đang ở bậc 2 trở lên</b> được ghi là 1 lần quên. Đạt tới ngưỡng này thì từ bị coi là "hay quên" và áp dụng hệ số rút ngắn ở trên.</div></div>
+            <div class="cfg-help">Mỗi lần học sinh sai một từ <b>đang ở bậc 2 trở lên</b> được ghi là 1 lần quên. Web chỉ đếm trong <b>30 ngày gần nhất</b>: quá 30 ngày không quên lại thì đếm lại từ đầu. Đạt tới ngưỡng này thì từ bị coi là "hay quên" và áp dụng hệ số rút ngắn ở trên.</div></div>
 
           <div class="cfg-item"><label>Tái dùng câu đã đúng sau (ngày) (7)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-reuse" type="number" min="1" max="60">
@@ -1562,10 +1563,11 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, words, srsAll, dungKho, sts, cls, sets, fods, dauNgayLong] = await Promise.all([
+      const [asgCa, words, srsAll, dungKho, sts, cls, sets, fods, dauNgayLong, lichSuLop] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
-        fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
+        // Lấy cả dòng đã đánh dấu xong: taoLuatHan cần biết em có hạn riêng.
+        fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).order("id")),
         // ⚠️ MỘT LƯỢT THAY CHO MƯỜI HAI. Trước đây chỗ này quét BA bảng đầy đủ
         // (questions · vocab_words · word_senses), mỗi bảng 3.000 dòng = 4 lượt vì
         // PostgREST cắt cứng 1000 dòng — 12 trong 20 lượt của cả cái chuông.
@@ -1609,8 +1611,10 @@
         _kemHetCau ? docFodChoMucNho(cfg) : Promise.resolve(null),
         // dấu ngày (flow/ngày rảnh) để chuông "≥ 7 ngày" bỏ phần chờ tới lượt (E1.4). Cùng lượt đệm với
         // Tổng quan và khối "Em cần chú ý" bên dưới — không thêm lượt mạng. Đọc hụt → null → đếm như cũ.
-        docDauNgayAdmin().catch(() => null)
+        docDauNgayAdmin().catch(() => null),
+        docLichSuLop()
       ]);
+      const asg = asgCa.filter(a => !a.deadline_done), tinhHan = taoLuatHan(asgCa, lichSuLop);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
       (words || []).forEach(w => {
@@ -1647,7 +1651,7 @@
       const unfinishedOf = (studentId, setId) =>
         (wordsOfSet[setId] || []).filter(wid => !isFinished(studentId, wid)).length;
       const targetsOf = a => a.class_id
-        ? (sts || []).filter(s => s.class_id === a.class_id && s.is_active !== false)
+        ? (sts || []).filter(s => s.is_active !== false && tinhHan(a, s))
         : (sts || []).filter(s => s.id === a.student_id);
 
       // 1) deadline quá hạn / sắp đến hạn — kèm ai còn nợ bao nhiêu từ
@@ -1670,7 +1674,7 @@
             // đúng dòng giao bài chính là lý do những mục này nằm lại mãi.
             push(0, icon("check"), "dlok|" + a.id, 0,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} quá hạn ${late} ngày nhưng
-               <b>mọi em đều đã học hết từ</b> — coi như hoàn thành.`,
+               ${members.length ? "<b>mọi em đều đã học hết từ</b> — coi như hoàn thành" : `<b>${HAN_KHONG_AI}</b>`}.`,
               { t: "set", setId: a.set_id }, "Mở bộ từ",
               { nhan: "Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
           }
@@ -1811,7 +1815,7 @@
       // nhiệm vụ nói "có việc này, xuống dưới mà xem".
       //
       // sig = SỐ TỪ bị đẩy lùi, không phải số ngày (bẫy 4.5e).
-      _tonDong = tinhTonDong(srsAll, sts, words, sets, asg);
+      _tonDong = tinhTonDong(srsAll, sts, words, sets, asgCa, lichSuLop);
       veTonDong();
       if (_tonDong.tongTu) {
         push(2, icon("alert"), "tondong", _tonDong.tongTu,
@@ -2058,7 +2062,7 @@
         acSets.push({ setId: a.set_id, title: sn(a.set_id), asgId: a.id,
           target: a.class_id ? goiLop(cn(a.class_id)) : stn(a.student_id),
           late: Math.max(1, Math.round((new Date(today + "T00:00") - new Date(a.deadline + "T00:00")) / 864e5)),
-          deadline: a.deadline, debtors, kind: "deadline", lv: debtors.length ? 2 : 1 });
+          deadline: a.deadline, debtors, soEm: members.length, kind: "deadline", lv: debtors.length ? 2 : 1 });
       });
       Object.entries(noQBySet).forEach(([sid, n]) => {
         if (acSets.some(x => x.setId === sid && x.kind === "noq")) return;
@@ -2242,7 +2246,7 @@
         const who = x.debtors.slice(0, 3).map(d => `${esc(d.s.display_name)} còn ${d.n} từ`).join(", ");
         const cau = `<b>${esc(x.title)}</b> quá hạn ${x.late} ngày — `
           + (no ? `${no} em chưa học hết <span class="muted">(${who}${no > 3 ? "…" : ""}) · giao cho ${esc(x.target)}</span>`
-                : `mọi em đã học xong <span class="muted">· giao cho ${esc(x.target)}</span>`);
+                : `${x.soEm ? "mọi em đã học xong" : HAN_KHONG_AI} <span class="muted">· giao cho ${esc(x.target)}</span>`);
         const xong = [`check`, "Đánh dấu đã xong", `acDeadlineDone('${x.asgId}')`];
         const doi = [`calendar`, "Dời hạn", `acExtend('${x.asgId}')`];
         const [chinh, phu] = no ? [doi, xong] : [xong, doi];
@@ -2407,9 +2411,15 @@
         let sids = [];
         if (asg.student_id) sids = [asg.student_id];
         else if (asg.class_id) {
-          const ds = await fetchAllStrict(() => sb.from("students").select("id")
-            .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
-          sids = (ds || []).map(x => x.id);
+          const [ds, cungBo, lichSuLop] = await Promise.all([
+            fetchAllStrict(() => sb.from("students").select("id,class_id,created_at")
+              .eq("class_id", asg.class_id).neq("is_active", false).order("id")),
+            fetchAllStrict(() => sb.from("vocab_set_assignments").select("id,set_id,student_id,class_id,deadline")
+              .eq("set_id", asg.set_id).order("id")),
+            docLichSuLop()
+          ]);
+          const tinhHan = taoLuatHan(cungBo, lichSuLop);   // em mới vào lớp / em có hạn riêng thì không ép
+          sids = ds.filter(x => tinhHan(asg, x)).map(x => x.id);
         }
         const ws = await fetchAllStrict(() => sb.from("vocab_words").select("id")
           .eq("set_id", asg.set_id).order("id"));
@@ -2491,10 +2501,14 @@
     // lệch kiểu này thì PG thấy "63 từ" còn em thấy con số khác, không ai biết
     // bên nào đúng.
     let _tonDong = { ems: [], tongTu: 0, cap: 50 };
+    const HAN_KHONG_AI = "hạn này không còn tính cho em nào (em vào lớp sau hạn, hoặc có hạn riêng)";
+    const docLichSuLop = () => cachedFetchAll("lichsulop", () => sb.from("student_class_history")
+      .select("id,student_id,old_class_id,new_class_id,changed_at").order("id"));
     const _tdChon = new Set();          // srs_states.id đang được tick
 
-    function tinhTonDong(srsAll, sts, words, sets, asg) {
-      const today = todayStr();
+    // asg gồm cả dòng đã đánh dấu xong (xem taoLuatHan)
+    function tinhTonDong(srsAll, sts, words, sets, asg, lichSuLop) {
+      const today = todayStr(), tinhHan = taoLuatHan(asg, lichSuLop);
       const wMap = {}; (words || []).forEach(w => wMap[w.id] = w);
       const sMap = {}; (sets || []).forEach(s => sMap[s.id] = s);
       const theoEm = {};
@@ -2508,7 +2522,7 @@
         const hanTheoTu = {};
         (asg || []).forEach(a => {
           if (!a.deadline || a.deadline_done) return;
-          if (a.student_id !== st.id && !(a.class_id && a.class_id === st.class_id)) return;
+          if (!tinhHan(a, st)) return;
           const d = daysBetweenStr(a.deadline, today);
           if (d < 1) return;
           (words || []).forEach(w => {
@@ -2542,9 +2556,8 @@
         const dsBo = Object.values(theoBo).map(b => ({
           ...b,
           title: sMap[b.setId]?.title || "(không rõ bộ)",
-          // giao cho riêng em này, hoặc giao cho cả lớp em — cần để biết dời hạn cái nào
-          asgId: (asg || []).find(a => a.set_id === b.setId
-            && (a.student_id === st.id || (a.class_id && a.class_id === st.class_id)))?.id || null
+          // dòng giao đang tính hạn cho em này (riêng, hoặc của lớp) — cần để biết dời hạn cái nào
+          asgId: (asg || []).find(a => a.set_id === b.setId && !a.deadline_done && tinhHan(a, st))?.id || null
         })).sort((a, z) => z.tu.length - a.tu.length);
         ems.push({ sid: st.id, ten: st.display_name, n: hoanLai.length, bo: dsBo, cap });
       });
@@ -3165,11 +3178,12 @@
               quiet3.length ? "" : "cả lớp đều đặn",
               clsDue ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue} từ đến hạn (hôm nay hoặc đã trễ)">${tbMoiEm(clsDue, act.length)} từ đến hạn/em</span>` : ""]
               .filter(Boolean).join(" · ")}</span>
-            ${c._virtual ? "" : `<span class="lop-nut">
+            ${c._virtual ? `<span class="lop-nut"><button class="btn-ghost btn-sm" onclick="chuyenLop(null)">${icon("users")} Xếp vào lớp</button></span>` : `<span class="lop-nut">
               <button class="btn-ghost btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")} Tiến độ</button>
               ${nutMenu("lop:" + c.id, c.name, [
                 ["pencil", "Sửa tên lớp", `renameClass('${c.id}')`],
                 ["target", "Đặt level cho lớp", `setClassLevel('${c.id}')`],
+                ["users", "Chuyển các em sang lớp khác", `chuyenLop('${c.id}')`],
                 ["trash", "Xóa lớp", `delClass('${c.id}')`, true]])}</span>`}
           </div>
           ${setsHtml}
@@ -3525,18 +3539,96 @@
       const cu = c.name;
       c.name = name;                                    // sửa trong bộ nhớ
       document.querySelectorAll(`[data-class-name="${id}"]`).forEach(e => e.textContent = name);
-      await ghiNgam({
+      const duoc = await ghiNgam({
         lam: () => sb.from("classes").update({ name }).eq("id", id),
         hoan: () => { c.name = cu; document.querySelectorAll(`[data-class-name="${id}"]`).forEach(e => e.textContent = cu); },
         viec: "đã đổi tên lớp"
       });
+      if (duoc) await hoiDoiTenThuMuc(id, cu, name);
+    }
+    // Thư mục của lớp mang tên lớp; web nhận ra nó THEO TÊN (loaiFolder). Đổi 8A1 → 9A1 mà giữ thư mục
+    // "Lớp 8A1" thì cả thư mục rơi khỏi "Theo lớp" xuống "Kho chung" (vòng 2 K2-5).
+    const boChuLop = t => String(t || "").replace(/^\s*lớp\s+/i, "").trim();
+    function tenThuMucMoi(ten, lopCu, lopMoi) {
+      // bỏ qua dấu chấm / dấu cách như loaiFolder ("CP.FT132" = "CP FT132"); đứng riêng thành chữ: "8A1" không khớp "8A10"
+      const cu = [...boChuLop(lopCu).replace(/[^\p{L}\p{N}]/gu, "")].join("[^\\p{L}\\p{N}]*");
+      const re = new RegExp("(^|[^\\p{L}\\p{N}])" + cu + "(?![\\p{L}\\p{N}])", "iu");
+      return cu && re.test(ten) ? ten.replace(re, (_, dau) => dau + boChuLop(lopMoi)) : null;
+    }
+    async function hoiDoiTenThuMuc(id, cu, moi) {
+      let ds;
+      try { ds = await fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id")); }
+      catch (e) { return toast(`Đã đổi tên lớp, nhưng chưa xem được có thư mục nào mang tên "${cu}" không: ` + (e?.message || e), true); }
+      const lopKhac = new Set(classes.filter(c => c.id !== id).map(c => boChuLop(c.name).toLowerCase()));
+      const can = ds.filter(g => g.kind !== "chung" && !lopKhac.has(boChuLop(g.name).toLowerCase()))
+        .map(g => ({ id: g.id, cu: g.name, moi: tenThuMucMoi(g.name, cu, moi) })).filter(g => g.moi && g.moi !== g.cu);
+      if (!can.length || !await confirmBox({ title: "Đổi luôn tên thư mục?", okText: "Đổi tên thư mục", cancelText: "Giữ tên cũ",
+        message: `Thư mục bộ từ của lớp vẫn mang tên cũ:<br>${can.map(g => `${esc(g.cu)} → <b>${esc(g.moi)}</b>`).join("<br>")}`,
+        note: "Các bộ bên trong giữ nguyên." })) return;
+      const hong = (await runPooled(can, g => sb.from("vocab_set_groups").update({ name: g.moi }).eq("id", g.id))).filter(r => r?.error);
+      if (hong.length) return toast(`Chưa đổi được tên ${hong.length}/${can.length} thư mục: ` + hong[0].error.message, true);
+      can.forEach(g => { const x = groups.find(y => y.id === g.id); if (x) x.name = g.moi; });
+      toast(can.length > 1 ? `Đã đổi tên ${can.length} thư mục` : `Đã đổi tên thư mục thành "${can[0].moi}"`);
+    }
+    // Chuyển cả lớp một lượt: đầu học kỳ 40 em mà mở từng em là 160 lần bấm (vòng 2 K2-1).
+    // id = null: các em chưa xếp lớp. roiXoa: đi từ hộp Xóa lớp, chuyển xong quay lại hỏi xóa.
+    function chuyenLop(id, roiXoa) {
+      const em = students.filter(s => (s.class_id || null) === id), khac = classes.filter(c => c.id !== id);
+      if (!em.length) return toast("Lớp không có em nào để chuyển", true);
+      if (!khac.length) return toast("Chưa có lớp nào để chuyển tới — thêm lớp mới trước nhé", true);
+      const ten = id ? goiLop(esc(classes.find(c => c.id === id)?.name || "")) : "";
+      modal(`<h3>${icon("users")} ${id ? "Chuyển các em sang lớp khác" : "Xếp các em vào lớp"}</h3>
+        <label for="cl-toi">${id ? `Từ ${ten} sang` : "Xếp vào"}</label>
+        <select id="cl-toi"><option value="">— chọn lớp —</option>${khac.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>
+        <label class="cl-dong"><input type="checkbox" checked id="cl-het" onchange="document.querySelectorAll('#cl-ds input').forEach(o => o.checked = this.checked);demChuyenLop()"> Chọn tất cả</label>
+        <div id="cl-ds" class="gt-ds" onchange="demChuyenLop()">${em.map(s => `<label class="cl-dong"><input type="checkbox" checked value="${s.id}">
+          <span>${esc(s.display_name)} <span class="muted">${esc(s.username)}${s.is_active === false ? " · đã khóa" : ""}</span></span></label>`).join("")}</div>
+        <p class="muted">${id ? `Các em thôi thấy bộ giao cho ${ten}, thấy ngay bộ của lớp mới.` : "Các em thấy ngay bộ đã giao cho lớp mới."} Tiến độ các từ đã học vẫn giữ.</p>
+        <div class="dlg-actions"><button class="btn-ghost" onclick="closeModal()">Hủy</button>
+          <button id="cl-luu" onclick="luuChuyenLop(${id ? `'${id}'` : "null"}, ${!!roiXoa})">Chuyển ${em.length} em</button></div>`);
+    }
+    function demChuyenLop() {
+      const o = [...document.querySelectorAll("#cl-ds input")], n = o.filter(x => x.checked).length, het = document.getElementById("cl-het");
+      het.checked = n === o.length; het.indeterminate = n > 0 && n < o.length;
+      document.getElementById("cl-luu").textContent = `Chuyển ${n} em`;
+    }
+    async function luuChuyenLop(id, roiXoa) {
+      const toi = document.getElementById("cl-toi").value, nut = document.getElementById("cl-luu");
+      const ids = [...document.querySelectorAll("#cl-ds input:checked")].map(o => o.value);
+      if (!toi) return toast("Chọn lớp chuyển tới đã", true);
+      if (!ids.length) return toast("Chưa chọn em nào", true);
+      nut.disabled = true;
+      const xong = []; let loi = "";
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("students").update({ class_id: toi }).in("id", lo);
+        if (error) { loi = error.message; break; }
+        xong.push(...lo);
+      }
+      if (!xong.length) { nut.disabled = false; return toast("Chưa chuyển được em nào: " + loi, true); }
+      // Thiếu dòng lịch sử là sau không tra được em từng ở lớp nào (như saveEditStudent) → hỏng thì báo
+      const { error: eLs } = await sb.from("student_class_history").insert(xong.map(x => ({ student_id: x, old_class_id: id, new_class_id: toi })));
+      students.forEach(s => { if (xong.includes(s.id)) s.class_id = toi; });
+      closeModal();
+      const bao = `Đã chuyển ${xong.length}${loi ? "/" + ids.length : ""} em sang ${goiLop(classes.find(c => c.id === toi)?.name || "")}`;
+      if (loi) toast(`${bao}, các em còn lại chưa chuyển được: ${loi}`, true);
+      else if (eLs) toast(`${bao}, nhưng chưa ghi được lịch sử chuyển lớp: ${eLs.message}`, true);
+      else toast(bao);
+      _lopDangXem = toi;                                // mở lớp mới để thấy các em đã sang
+      await loadClasses();
+      if (roiXoa && !loi) delClass(id);
     }
     async function delClass(id) {
       const ten = esc(classes.find(x => x.id === id)?.name || "lớp này"), si = students.filter(x => x.class_id === id).length;
-      if (!await confirmBox({ title: `Xóa ${goiLop(ten)}?`, danger: true, okText: "Xóa lớp",
-        message: si ? `<b>${si} em</b> trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa.` : "Lớp chưa có em nào.",
-        // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
-        note: "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ." })) return;
+      // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
+      const note = "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ.";
+      if (si && classes.length > 1) {
+        const chon = await choiceBox({ title: `Xóa ${goiLop(ten)}?`, message: `Lớp còn <b>${si} em</b>.`, note,
+          choices: [{ value: "chuyen", label: `${icon("users")} Chuyển ${si} em sang lớp khác trước`, note: "Chọn lớp mới cho các em, xong web hỏi lại để xóa lớp này." },
+                    { value: "xoa", danger: true, label: `${icon("trash")} Xóa lớp ngay`, note: `${si} em thành "chưa xếp lớp", không em nào bị xóa.` }] });
+        if (chon === "chuyen") return chuyenLop(id, true);
+        if (chon !== "xoa") return;
+      } else if (!await confirmBox({ title: `Xóa ${goiLop(ten)}?`, danger: true, okText: "Xóa lớp",
+        message: si ? `<b>${si} em</b> trong lớp sẽ thành <b>chưa xếp lớp</b>, không em nào bị xóa.` : "Lớp không có em nào.", note })) return;
       const khoi = document.querySelector(`[data-class-wrap="${id}"]`);
       const cha = khoi?.parentNode, ke = khoi?.nextSibling;
       if (khoi) khoi.remove();                          // biến mất ngay
@@ -5305,9 +5397,57 @@
       // tự điền phiên âm cho các từ vừa nhập (chạy nền, có tiến trình)
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
     }
+    // Bộ nhập trước 23/12: cả lô chung một giờ tạo nên từ hiện lộn xộn. Kho không giữ thứ tự gốc
+    // nên thầy dán lại danh sách; web chỉ dời giờ tạo vài mili giây cho đúng thứ tự (vòng 2 K2-6).
+    function popXepLai() {
+      if (curWords.length < 2) return toast("Bộ chưa đủ 2 từ để xếp", true);
+      modal(`<h3>${icon("list")} Xếp lại theo danh sách dán</h3>
+        <p class="muted">Dán lại danh sách gốc: cả bảng từ Excel, hoặc mỗi dòng một từ. Web chỉ đổi thứ tự hiện ra (cả ở trang em), không thêm, xóa hay sửa từ nào.</p>
+        <label for="xl-dan">Danh sách theo đúng thứ tự</label>
+        <textarea id="xl-dan" rows="8" placeholder="environment&#10;habitat&#10;drought"></textarea>
+        <div class="dlg-actions"><button class="btn-ghost" onclick="closeModal()">Hủy</button>
+          <button id="xl-luu" onclick="luuXepLai()">Xếp lại</button></div>`);
+    }
+    async function luuXepLai() {
+      const thuTu = new Map();                          // khoá từ → chữ thầy dán, theo thứ tự dán
+      donKhoiDan(document.getElementById("xl-dan").value).split("\n").forEach(l => {
+        const chu = l.trim() && !l.trim().startsWith(">") ? parseBulkLine(l)[0] : "", k = chuoiKhoa(chu);
+        if (k && !thuTu.has(k) && (thuTu.size || !BULK_HEADERS.includes(k))) thuTu.set(k, chu);
+      });
+      const hang = new Map([...thuTu.keys()].map((k, i) => [k, i])), viTri = w => hang.get(chuoiKhoa(w.term)) ?? hang.size;
+      const thieu = curWords.filter(w => viTri(w) === hang.size), coTrongBo = new Set(curWords.map(w => chuoiKhoa(w.term)));
+      const la = [...thuTu].filter(([k]) => !coTrongBo.has(k)).map(([, chu]) => chu);
+      if (!thuTu.size) return toast("Dán danh sách trước đã", true);
+      if (thieu.length === curWords.length) return toast("Không từ nào trong danh sách khớp với bộ này", true);
+      const ke = ds => esc(ds.slice(0, 8).join(", ")) + (ds.length > 8 ? "…" : "");
+      if ((thieu.length || la.length) && !await confirmBox({ title: "Danh sách chưa khớp hết", okText: "Vẫn xếp lại",
+        message: [thieu.length && `<b>${thieu.length} từ của bộ</b> không có trong danh sách, sẽ nằm cuối: ${ke(thieu.map(w => w.term))}`,
+                  la.length && `<b>${la.length} dòng dán</b> không có trong bộ, web bỏ qua: ${ke(la)}`].filter(Boolean).join("<br>") })) return;
+      // Dùng lại chính các giờ tạo đang có, chỗ trùng thì nhích 1 mili giây — ngày nhập của bộ không đổi
+      const gioCu = w => Date.parse(w.created_at) || 0;
+      const gio = curWords.map(gioCu).sort((a, b) => a - b); let truoc = -Infinity;
+      const doi = [...curWords].sort((a, b) => viTri(a) - viTri(b))
+        .map((w, i) => ({ w, t: truoc = Math.max(gio[i], truoc + 1) })).filter(x => x.t !== gioCu(x.w));
+      if (!doi.length) { closeModal(); return toast("Bộ đang đúng thứ tự này rồi"); }
+      const nut = document.getElementById("xl-luu");
+      nut.disabled = true; nut.textContent = "Đang xếp…";
+      const hong = (await runPooled(doi, x => sb.from("vocab_words").update({ created_at: new Date(x.t).toISOString() }).eq("id", x.w.id))).filter(r => r?.error);
+      await renderWords();
+      if (hong.length) { nut.disabled = false; nut.textContent = "Xếp lại";
+        return toast(`Còn ${hong.length}/${doi.length} từ chưa xếp được, bấm Xếp lại lần nữa: ` + hong[0].error.message, true); }
+      closeModal(); toast(`Đã xếp lại ${curWords.length} từ theo danh sách`);
+    }
+    // Em đã làm từ này ít nhất một lần. Từ máy tự đẩy lên bậc 1 hoặc đã cho nghỉ thì không tính.
+    const emDangHocTu = st => [NHOM_TU.DANG_HOC, NHOM_TU.DA_THUOC].includes(nhomTuChoGiaoVien(st));
     async function delWord(id) {
-      if (!await confirmBox({ title: `Xóa từ "${esc(curWords.find(w => w.id === id)?.term || "")}"?`, danger: true, okText: "Xóa từ",
-        message: "Tiến độ học của từ này ở mọi học sinh cũng sẽ mất." })) return;
+      // Hộp hiện ngay, số em điền vào khi đếm xong — mạng chậm cũng không phải chờ mới thấy hộp
+      const hop = confirmBox({ title: `Xóa từ "${esc(curWords.find(w => w.id === id)?.term || "")}"?`, danger: true, okText: "Xóa từ",
+        message: `<span id="xt-so" aria-live="polite">Đang đếm số em học từ này…</span> Tiến độ học của từ này ở mọi học sinh cũng sẽ mất.` });
+      docTheoLo([id], lo => sb.from("srs_states").select(cotSrs("student_id")).in("word_id", lo).order("id"))
+        .then(r => r.filter(emDangHocTu).length)
+        .then(n => n ? `<b>${n} em đang học từ này.</b>` : "Chưa em nào học từ này.", () => "Chưa đếm được số em đang học từ này.")
+        .then(t => { const o = document.getElementById("xt-so"); if (o) o.innerHTML = t; });
+      if (!await hop) return;
       const { error: _dT } = await sb.from("vocab_words").delete().eq("id", id);
       if (_dT) return toast("Không xóa được từ: " + _dT.message, true);
       renderWords();
@@ -5665,9 +5805,9 @@
         // vài trăm mã — nhồi hết vào URL là máy chủ từ chối và mọi ô "đã có N em
         // học" đều hiện 0.
         const srs = await docTheoLo([...new Set(moiWordId)], lo => sb.from("srs_states")
-          .select("word_id").in("word_id", lo).order("id"),
+          .select(cotSrs("word_id")).in("word_id", lo).order("id"),
           "Không đếm được số em đã học các từ này");
-        srs.forEach(s => soHoc[s.word_id] = (soHoc[s.word_id] || 0) + 1);
+        srs.filter(emDangHocTu).forEach(s => soHoc[s.word_id] = (soHoc[s.word_id] || 0) + 1);
       }
 
       _dupData = { cungThuMuc, khacThuMuc, soHoc, tenNhomHienTai:
@@ -9260,6 +9400,7 @@
       applyHash();
     });
 
+    theoDoiBanMoi(navigator.serviceWorker);
     window._sanSang = true;
     if (window._bamSom) window._bamSom.click(); else applyHash();
     veChipVuaXem();

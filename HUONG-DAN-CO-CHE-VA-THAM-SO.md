@@ -28,6 +28,8 @@ Mỗi em, mỗi từ có một **bậc nhớ** 0 → 5. Lên bậc càng cao th�
 - Mỗi tuần, từ mới thứ 45 và 60 thì web nhắc em dừng bớt (vẫn cho học tiếp).
 - Bộ có hạn mà em chưa học: hết hạn thì từ tự vào phần ôn. Sau 4 tuần em vẫn chưa đụng tới thì web tự cho từ đó nghỉ
   và báo chuông cho thầy.
+- Em **mới vào lớp**: bộ của lớp hết hạn **trước ngày em vào** không tính là nợ. Thầy muốn em học bù thì giao riêng cho em.
+- Em có **hạn giao riêng** thì chỉ tính hạn riêng, không tính hạn của lớp.
 
 ## 3. Hai chữ hay nhầm
 
@@ -41,7 +43,7 @@ Vì vậy số bên em thường **lớn hơn** số bên thầy. Không phải 
 **"Có học" hôm nay** = làm từ 10 câu (không tính Bỏ qua), hoặc xong phần ôn, hoặc ngày không có gì phải ôn mà em
 đang học từ 20 từ trở lên.
 
-**Chuỗi ngày** cộng khi xong phần ôn bắt buộc, hoặc ngày rảnh. Hụt đúng 1 ngày thì được giữ 🧊, mỗi tuần một lần.
+**Chuỗi ngày** cộng khi xong phần ôn bắt buộc, hoặc ngày rảnh. Hụt đúng 1 ngày thì được giữ 🧊, mỗi tuần một lần. Em ôn khuya: xong 1 lượt mỗi mục trước 0h mà còn từ sai, mở lại web trước 3 giờ sáng thì hôm đó vẫn được tính.
 Em cần đủ từ đang học: ngày 2–7 từ 15 từ, từ ngày 8 là 20 từ.
 
 ## 4. Chín ô ở tab Cài đặt

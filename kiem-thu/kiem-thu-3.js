@@ -78,7 +78,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
       // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
-      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
+      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
@@ -92,7 +92,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       // B3 20/12 (PG duyệt): khối Hôm nay bỏ câu "Còn N từ trong M mục", câu chuỗi không nhắc số — số 20 ở nút
       if (/Còn \d+ từ trong/.test(r.goal)) loi.push("khối Hôm nay còn câu 'Còn N từ trong…': " + r.goal);
-      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;
@@ -704,7 +704,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     // kho thật: on delete set null
     const p = k2("delClass('cK2')");
     DB.students[i()] = { ...DB.students[i()], class_id: null };
-    await bamHopK2("[data-yes]"); await p; await wait(80);
+    await bamHopK2("[data-choice='1']"); await p; await wait(80);   // "Xóa lớp ngay" (hộp có thêm lối chuyển các em — vòng 2b A3)
     const the = k2d.querySelector('#cls-cards [data-class-wrap="__none"]');
     return the && /Em K2/.test(the.textContent) ? true : "không thấy em ở 'Chưa xếp lớp'";
   }));
@@ -1194,6 +1194,200 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       return /3 từ/.test(r.on) ? true : "màn Ôn tập: " + r.on.slice(0, 160);
     })));
 
+  // --- VÒNG 2b 23/12 G trang-thay ---
+  // Báo cáo: docs/ra-soat/2026-12-23b-trang-thay.md
+  const themLopG = () => {
+    DB.classes.push({ id: "cG1", name: "Lớp 8G1", sort_order: 5, level: null }, { id: "cG2", name: "Lớp 9G1", sort_order: 6, level: null });
+    for (let i = 1; i <= 3; i++) DB.students.push({ id: "sG" + i, display_name: "Em G" + i, username: "emg" + i, class_id: "cG1", is_active: i !== 3, level: null, sort_order: i });
+    k2("bustQueryCache()"); return k2("loadClasses()");
+  };
+  const lopCuaG = () => [1, 2, 3].map(i => DB.students.find(s => s.id === "sG" + i).class_id).join();
+  const chonHopG = async (re) => {   // bấm một lựa chọn trong hộp nhiều đường
+    for (let i = 0; i < 25; i++) { const b = [...k2d.querySelectorAll("[data-dlg] [data-choice]")].find(x => re.test(x.textContent)); if (b) { b.click(); return true; } await wait(20); }
+    return false;
+  };
+  await check("VÒNG 2b G A3: menu ••• của lớp → chuyển các em sang lớp khác: bỏ tick một em thì em đó ở lại, em đã chuyển có lịch sử chuyển lớp", () => voiKhoK2(async () => {
+    await themLopG(); const loi = [], n = DB.student_class_history.length;
+    await k2("docLichSuLop()");                          // đệm có sẵn bản cũ: chuyển xong phải đọc lại
+    const nut = k2(`(_menuDat["lop:cG1"]?.muc || []).find(m => /Chuyển các em sang lớp khác/.test(m[1]))`);
+    if (!nut) return "menu ••• của lớp không có 'Chuyển các em sang lớp khác'";
+    k2(nut[2]);
+    const o = [...k2d.querySelectorAll("#cl-ds input")];
+    if (o.length !== 3 || o.some(x => !x.checked)) loi.push("không tick sẵn cả lớp: " + o.length);
+    if ([...k2d.querySelectorAll("#cl-toi option")].some(x => x.value === "cG1")) loi.push("cho chuyển về chính lớp đó");
+    await k2(`luuChuyenLop("cG1")`);
+    if (lopCuaG() !== "cG1,cG1,cG1") loi.push("chưa chọn lớp mà đã chuyển");
+    o[1].click(); datK2("cl-toi", "cG2");
+    if (!/Chuyển 2 em/.test(k2d.getElementById("cl-luu").textContent)) loi.push("nút: " + k2d.getElementById("cl-luu").textContent);
+    k2d.getElementById("cl-luu").click(); await wait(150);
+    if (lopCuaG() !== "cG2,cG1,cG2") loi.push("lớp sau khi chuyển: " + lopCuaG());
+    const ls = DB.student_class_history.slice(n);
+    if (ls.length !== 2 || ls.some(x => x.old_class_id !== "cG1" || x.new_class_id !== "cG2")) loi.push("lịch sử: " + JSON.stringify(ls));
+    // luật hạn B1 (L): em vừa chuyển không nợ bộ lớp mới đã hết hạn từ trước; em ở lại vẫn theo lớp cũ
+    ls.forEach(x => x.changed_at = new Date().toISOString());   // kho thật tự điền giờ
+    const no = JSON.parse(await k2(`docLichSuLop().then(ls => { const h = taoLuatHan([], ls), e = students.find(s => s.id === "sG1");
+      return JSON.stringify([ls.length, h({ class_id: "cG2", set_id: "x", deadline: "${dsRV(-3)}" }, e), h({ class_id: "cG2", set_id: "x", deadline: "${dsRV(3)}" }, e)]); })`));
+    if (no.join() !== (n + 2) + ",false,true") loi.push("trang thầy đọc lịch sử / luật hạn: " + no.join());
+    if (!/Em G1/.test(k2d.querySelector('#cls-cards [data-class-wrap="cG2"]:not(.hidden)')?.textContent || "")) loi.push("không mở lớp mới cho thầy thấy các em đã sang");
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("VÒNG 2b G A3: kho từ chối lúc chuyển lớp → báo lỗi, hộp còn nguyên, không ghi lịch sử khống", () => voiKhoK2(async () => {
+    await themLopG(); const n = DB.student_class_history.length;
+    k2(`chuyenLop("cG1")`); datK2("cl-toi", "cG2");
+    k2(`window._fromG = sb.from; sb.from = t => { const q = window._fromG(t); if (t === "students") q.update = () => ({ in: async () => ({ error: { message: "kho bận" } }) }); return q; }`);
+    try { await k2(`luuChuyenLop("cG1")`); } finally { k2("sb.from = window._fromG"); }
+    if (!k2d.getElementById("cl-toi")) return "hộp đóng mất dù chưa chuyển được";
+    if (k2d.getElementById("cl-luu").disabled) return "nút kẹt, không bấm lại được";
+    return DB.student_class_history.length === n && /Chưa chuyển được/.test(toastK2()) ? true : "báo: " + toastK2();
+  }));
+  await check("VÒNG 2b G A3: hộp Xóa lớp có lối chuyển các em trước, chuyển xong hỏi xóa lớp trống — không em nào rơi vào 'chưa xếp lớp'", () => voiKhoK2(async () => {
+    await themLopG();
+    const p = k2(`delClass("cG1")`);
+    if (!await chonHopG(/Chuyển 3 em sang lớp khác/)) { await bamHopK2("[data-no]"); await p; return "hộp xoá lớp không có lối chuyển các em"; }
+    await p; if (!DB.classes.some(c => c.id === "cG1")) return "xoá lớp ngay khi mới chọn chuyển";
+    datK2("cl-toi", "cG2"); k2d.getElementById("cl-luu").click();
+    const t = await bamHopK2("[data-yes]"); await wait(100);
+    if (!t || !/8G1/.test(t)) return "chuyển xong không hỏi xoá lớp cũ: " + t;
+    if (DB.classes.some(c => c.id === "cG1")) return "lớp cũ còn nguyên";
+    return lopCuaG() === "cG2,cG2,cG2" ? true : "lớp của các em: " + lopCuaG();
+  }));
+  await check("VÒNG 2b G A3: các em 'Chưa xếp lớp' cũng xếp vào lớp một lượt", () => voiKhoK2(async () => {
+    await themLopG(); DB.students.filter(s => /^sG/.test(s.id)).forEach(s => s.class_id = null);
+    k2("bustQueryCache()"); await k2("loadClasses()");
+    const nut = k2d.querySelector('#cls-cards [data-class-wrap="__none"] .lop-nut button');
+    if (!nut) return "khối 'Chưa xếp lớp' không có nút";
+    nut.click(); datK2("cl-toi", "cG2"); k2d.getElementById("cl-luu").click(); await wait(150);
+    return lopCuaG() === "cG2,cG2,cG2" ? true : lopCuaG();
+  }));
+  await check("VÒNG 2b G A4: hộp xóa từ nói rõ bao nhiêu em đang học từ này (từ máy tự đẩy, đã cho nghỉ thì không đếm); đếm hụt thì nói là chưa đếm được", () => voiKhoK2(async () => {
+    await k2("openSetDetail('set1')"); await wait(60);
+    const w = k2("curWords[0]"), loi = [];
+    DB.srs_states.splice(0, DB.srs_states.length,
+      { id: "rG1", student_id: "s1", word_id: w.id, stage: 2 }, { id: "rG2", student_id: "s2", word_id: w.id, stage: 5 },
+      { id: "rG3", student_id: "sX1", word_id: w.id, stage: 1, auto_qua_han: true }, { id: "rG4", student_id: "sX2", word_id: w.id, stage: 3, is_retired: true });
+    const xem = async () => { const p = k2(`delWord("${w.id}")`); await wait(80); const t = k2d.querySelector("[data-dlg]")?.textContent.replace(/\s+/g, " ") || ""; await bamHopK2("[data-no]"); await p; return t; };
+    let t = await xem(); if (!/2 em đang học từ này/.test(t)) loi.push("hộp ghi: " + t);
+    DB.srs_states.length = 0;
+    t = await xem(); if (!/Chưa em nào học từ này/.test(t)) loi.push("0 em: " + t);
+    k2(`window._docG = docTheoLo; docTheoLo = async () => { throw new Error("rớt mạng"); }`);
+    try { t = await xem(); } finally { k2("docTheoLo = window._docG"); }
+    if (!/Chưa đếm được/.test(t) || /Chưa em nào/.test(t)) loi.push("đếm hụt: " + t);
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("VÒNG 2b G A5: đổi tên lớp → hỏi đổi luôn tên thư mục trùng tên; 'Giữ tên cũ' thì không đụng; thư mục của lớp khác không bị kéo theo", () => voiKhoK2(async () => {
+    await themLopG(); const loi = [];
+    DB.vocab_set_groups.push({ id: "gG1", name: "Lớp 8G1", sort_order: 7 }, { id: "gG2", name: "8G1 - AUG", sort_order: 8 }, { id: "gG3", name: "Lớp 8G10", sort_order: 9 });
+    const ten = () => ["gG1", "gG2", "gG3"].map(i => DB.vocab_set_groups.find(g => g.id === i).name).join(" | ");
+    const doi = async (moi, nut) => { const p = k2(`renameClass("cG1")`);
+      for (let i = 0; i < 25 && !k2d.getElementById("dlg-input"); i++) await wait(20);
+      k2d.getElementById("dlg-input").value = moi; await bamHopK2("[data-yes]"); await wait(60);
+      const t = await bamHopK2(nut); await p; return t; };
+    let t = await doi("Lớp 9H1", "[data-no]");
+    if (!t || !/Lớp 8G1/.test(t) || !/Lớp 9H1/.test(t)) loi.push("không hỏi đổi tên thư mục: " + t);
+    if (ten() !== "Lớp 8G1 | 8G1 - AUG | Lớp 8G10") loi.push("chọn giữ mà vẫn đổi: " + ten());
+    await doi("Lớp 8G1", "[data-no]");
+    await doi("Lớp 9H1", "[data-yes]");
+    if (ten() !== "Lớp 9H1 | 9H1 - AUG | Lớp 8G10") loi.push("sau khi đổi: " + ten());
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("VÒNG 2b G A6: Công cụ của danh sách từ → 'Xếp lại theo danh sách dán': đúng thứ tự dán, từ không có trong danh sách xuống cuối, không thêm bớt từ", () => voiKhoK2(async () => {
+    const gio = iso(-20), t = ["k2g-d", "k2g-a", "k2g-c", "k2g-b", "k2g-e"];
+    DB.vocab_words.push(...t.map((x, i) => ({ id: "wG" + i, term: x, phonetic: null, set_id: "setG", created_at: gio })));
+    DB.vocab_sets.push({ id: "setG", title: "Bộ G", group_id: "g1", is_published: false, sort_order: 9 });
+    k2("bustQueryCache()"); await k2("openSetDetail('setG')"); await wait(60); const loi = [];
+    const nut = [...k2d.querySelectorAll(".menu-tinh-ds button")].find(b => /Xếp lại theo danh sách dán/.test(b.textContent));
+    if (!nut) return "menu Công cụ không có 'Xếp lại theo danh sách dán'";
+    const thuTu = () => DB.vocab_words.filter(w => w.set_id === "setG").sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0).map(w => w.term.slice(-1)).join("");
+    nut.click(); datK2("xl-dan", "không có chữ nào khớp"); await k2("luuXepLai()");
+    if (!k2d.getElementById("xl-dan")) loi.push("không từ nào khớp mà hộp vẫn đóng");
+    datK2("xl-dan", "STT\tTừ\tTừ loại\tNghĩa\n1\tK2G-a\tnoun\tx\n2\tk2g-b\tnoun\ty\n> Câu của **k2g-b**.\n3\tk2g-c\n4\tk2g-la\n5\tk2g-d");
+    let p = k2("luuXepLai()"); const h = await bamHopK2("[data-yes]"); await p; await wait(50);
+    if (!h || !/k2g-e/.test(h) || !/k2g-la/.test(h)) loi.push("không nói từ nào chưa khớp: " + h);
+    if (thuTu() !== "abcde") loi.push("thứ tự trong kho: " + thuTu());
+    if (k2("curWords").map(w => w.term.slice(-1)).join("") !== "abcde") loi.push("màn hình chưa đổi thứ tự");
+    if (DB.vocab_words.filter(w => w.set_id === "setG").length !== 5) loi.push("số từ đổi");
+    if (DB.vocab_words.some(w => w.set_id === "setG" && Math.abs(new Date(w.created_at) - new Date(gio)) > 1000)) loi.push("giờ tạo bị dời xa ngày nhập");
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("VÒNG 2b G A9: trang thầy cũng hiện băng 'Có bản mới — bấm để tải lại'; hàm nằm ở common.js, hai trang cùng gọi", () => {
+    const w = K2.win, loi = [], docT = t => fs.readFileSync(path.join(__dirname, "..", "vocab-app", t), "utf8");
+    if (typeof w.theoDoiBanMoi !== "function") return "trang thầy chưa có theoDoiBanMoi";
+    const t = new w.EventTarget(); t.controller = {}; t.getRegistration = () => Promise.resolve(null); let n = 0;
+    w.theoDoiBanMoi(t, () => n++); t.dispatchEvent(new w.Event("controllerchange"));
+    const o = w.document.querySelector('[data-cb="ban-moi"]');
+    if (!o || !/Có bản mới — bấm để tải lại/.test(o.textContent)) return "không hiện băng";
+    o.querySelector(".cb-btn").click(); if (n !== 1) loi.push("bấm không tải lại");
+    if (!/function theoDoiBanMoi/.test(docT("js/common.js"))) loi.push("hàm không ở common.js");
+    for (const x of ["admin.html", "hoc-sinh.html"]) if (!/^\s*theoDoiBanMoi\(navigator\.serviceWorker\);/m.test(docT(x)) || /function theoDoiBanMoi/.test(docT(x))) loi.push(x + ": chưa gọi / còn bản chép");
+    return loi.length ? loi.join(" · ") : true;
+  });
+  await check("VÒNG 2b G A10: Cài đặt, 'Số lần quên' nói rõ chỉ đếm 30 ngày gần nhất", () => {
+    const t = k2d.getElementById("cfg-lapseth").closest(".cfg-item").querySelector(".cfg-help").textContent;
+    return /30 ngày gần nhất/.test(t) ? true : t.trim();
+  });
+  await check("VÒNG 2b G: hộp nhiều lựa chọn — lời giải thích trong nút theo màu chữ của nút, nằm dưới nhãn (chữ phụ trên nút đậm không đọc được)", async () => {
+    const p = k2(`choiceBox({ title: "x", choices: [{ value: 1, label: "Nhãn", note: "Giải thích" }] })`);
+    const b = k2d.querySelector("[data-choice]"), sp = b.querySelector("span"), ok = !sp.classList.contains("muted") && b.style.display === "block";
+    await bamHopK2("[data-no]"); await p;
+    return ok ? true : b.outerHTML.replace(/\s+/g, " ");
+  });
+  // --- hết VÒNG 2b G ---
+
+  // --- VÒNG 2b L luat-han ---
+  await Promise.all(pending);
+  const kbL = (ten, kb, o = {}) => check("VÒNG 2b L " + ten, async () => {
+    const { bang, loi } = await chayKB({ ngayDau: "2027-01-04", soNgay: 21, ...require("./kich-ban-ds")[kb], ...o });
+    if (!bang.length) return "kịch bản không chạy ngày nào";
+    return loi.length ? loi.slice(0, 3).join(" · ") + (loi.length > 3 ? ` (+${loi.length - 3})` : "") : true;
+  });
+  await kbL("B1: em mới vào lớp giữa năm — bộ lớp đã hết hạn từ trước không ép ôn, không ghi Trễ hạn, số của thầy = số của em; thầy giao riêng thì vẫn có hạn", "vaoLopMuon");
+  await kbL("B1: em chuyển lớp — tính từ ngày chuyển lớp (lịch sử), không từ ngày tạo tài khoản; hạn đúng ngày vào lớp vẫn tính", "chuyenVaoLop");
+  await kbL("B5: hạn giao riêng thắng hạn của lớp — trong hạn riêng thì không trễ, không bị ép ôn; qua hạn riêng thì tính từ hạn riêng", "hanRieng");
+  await kbL("B2: xong lượt 1 lúc 23:50, 0:05 bấm 'Làm lại' → vẫn có chuỗi hôm qua", "lamLaiQuaDem", { soNgay: 2, soThay: false });
+  await kbL("B2: 0:30 mở lại web → Trang chủ ghi ngay chuỗi có hôm qua, không 🧊", "moLaiQuaDem", { soThay: false });
+  await kbL("B2: hôm qua còn mục chưa đụng, hoặc đã quá 3 giờ sáng → không ghi bù", "thieuMucQuaDem", { soThay: false });
+  await kbL("B3: ngày thứ 8 mới có 15 từ, không có bài ôn → khối Hôm nay vẫn hiện 'cần 20 từ, em có 15'", "lopMuoiLam", { soNgay: 8, soThay: false });
+  await kbL("B4: nghỉ 2 ngày, chuỗi về 0 → 'bắt đầu chuỗi mới' + 'Em nghỉ 2 ngày…', chỉ ngày đầu quay lại", "nghi2", { soNgay: 13, soThay: false });
+  await kbL("B4: chuỗi đứt vì ôn dở thì không nói 'Em nghỉ'", "doBuoi", { soThay: false });
+  await kbL("A1: đổi lớp → Tiến độ có mục 'Bộ của lớp cũ' cho từ còn đang ôn, ô 'từ đang học' đếm chúng, từ đã cho nghỉ không hiện", "lopCu", { soThay: false });
+  await kbL("A2: ôn xong trên điện thoại, quay lại tab máy tính sau hơn 5 phút → Trang chủ vẽ lại; dưới 5 phút thì không tải lại", "haiMayNghi", { soThay: false });
+  check("VÒNG 2b L B1: ngày vào lớp — kéo nhầm sang lớp khác rồi kéo về trong ngày thì KHÔNG xoá nợ cũ; giờ kho UTC đổi ra ngày Việt Nam", () => {
+    const f = (em, ls) => S.win.ngayVaoLop(em, ls), em = { id: "e", class_id: "A", created_at: "2026-09-01T18:00:00Z" };
+    const h = (o, n, t) => ({ student_id: "e", old_class_id: o, new_class_id: n, changed_at: t });
+    const ra = [f(em, []), f(em, [h("A", "B", "2026-12-01T03:00:00Z"), h("B", "A", "2026-12-01T03:01:00Z")]),
+      f(em, [h("A", "B", "2026-10-01T03:00:00Z"), h("B", "A", "2026-12-01T03:01:00Z")]), f({ id: "e", class_id: "A" }, [])].join();
+    return ra === "2026-09-02,2026-09-02,2026-12-01," ? true : ra;
+  });
+  // Trang thầy: bộ giao lớp 8A1 đã quá hạn 5 ngày. s1 ở lớp từ lâu (nợ thật), s2 vào lớp hôm qua, s3 có hạn riêng.
+  const canhHanL = () => {
+    DB.vocab_set_assignments.length = 0; DB.srs_states.length = 0; DB.student_class_history.length = 0;
+    DB.students.find(s => s.id === "s1").created_at = iso(-90); DB.students.find(s => s.id === "s2").created_at = iso(-1);
+    DB.students.push({ id: "s3", display_name: "Em Ốm", username: "om03", class_id: "c1", is_active: true, sort_order: 2, created_at: iso(-90) });
+    DB.vocab_set_assignments.push({ id: "aL", set_id: "set1", class_id: "c1", student_id: null, deadline: ds(-5), deadline_done: false },
+      { id: "aR", set_id: "set1", class_id: null, student_id: "s3", deadline: ds(5), deadline_done: false });
+  };
+  await check("VÒNG 2b L B1+B5: chuông + Việc cần làm chỉ gọi tên em nợ THẬT; ô 'từ trễ chưa mở' cùng luật", () => voiKhoK2(async () => {
+    canhHanL(); k2("bustQueryCache()"); await k2("loadNotifications()");
+    const no = k2(`JSON.stringify(_ac.sets.filter(x => x.asgId === "aL").map(x => x.debtors.map(d => d.s.id)))`);
+    const chu = k2(`(_notis.find(x => x.key === "dl|aL") || {}).html || ""`), tre = k2("_ac.tuTreChuaMo"), tu = DB.vocab_words.filter(w => w.set_id === "set1").length;
+    return no === '[["s1"]]' && /1 em chưa học hết/.test(chu) && !/Ngọc|Ốm/.test(chu) && tre === tu ? true : `Việc cần làm: ${no} · chuông: ${chu.replace(/\s+/g, " ")} · ${tre}/${tu} từ`;
+  }));
+  await check("VÒNG 2b L B5: hạn riêng thầy đã đánh dấu xong thì hạn của lớp không quay lại đòi em", () => voiKhoK2(async () => {
+    canhHanL(); DB.vocab_set_assignments[1].deadline_done = true; k2("bustQueryCache()"); await k2("loadNotifications()");
+    const no = k2(`JSON.stringify(_ac.sets.filter(x => x.kind === "deadline").map(x => x.debtors.map(d => d.s.id)))`);
+    const em = (await k2(`_layBoThay({ id: "s3", class_id: "c1" })`)).find(b => b.id === "set1");
+    return no === '[["s1"]]' && em._deadline === null ? true : no + " · trang em: hạn " + em._deadline;
+  }));
+  await check("VÒNG 2b L B1+B5: cả lớp không em nào bị tính hạn đó → không nói 'mọi em đã học xong' (chưa ai học)", () => voiKhoK2(async () => {
+    canhHanL(); DB.students.find(s => s.id === "s1").created_at = iso(-1); k2("bustQueryCache()"); await k2("loadNotifications()");
+    const chu = [k2(`(_notis.find(x => x.key === "dlok|aL") || {}).html || "không có mục"`), k2(`acSetRow(_ac.sets.find(x => x.asgId === "aL"), 0)`)].map(x => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " "));
+    return chu.every(x => /không còn tính cho em nào/.test(x) && !/học xong|học hết/.test(x)) ? true : chu.join(" · ");
+  }));
+  await check("VÒNG 2b L B1+B5: 'Đánh dấu đã xong' chỉ đưa từ vào lịch của em nợ thật, không ép em mới vào lớp / em có hạn riêng", () => voiKhoK2(async () => {
+    canhHanL(); await k2(`acDeadlineDone("aL")`);
+    const em = [...new Set(DB.srs_states.map(s => s.student_id))].join();
+    return em === "s1" && DB.vocab_set_assignments[0].deadline_done ? true : "ép từ cho: " + em;
+  }));
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });
