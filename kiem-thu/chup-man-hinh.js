@@ -299,6 +299,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   const goc = "http://127.0.0.1:" + server.address().port + "/";
   const exe = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
   const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+  require("./phong/phong.js")(browser);
   fs.mkdirSync(OUT, { recursive: true });
   let loi = 0, nAnh = 0;
   for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN_CHUP) {
