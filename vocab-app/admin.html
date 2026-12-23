@@ -414,7 +414,7 @@
         <div id="sd-publish" style="margin:14px 0"></div>
         <div class="field-row" style="border-top:1px solid var(--border);padding-top:14px">
           <div class="field"><label for="sd-asg-class">Gán cho lớp</label><select id="sd-asg-class"></select></div>
-          <div class="field"><label for="sd-asg-student">Hoặc học sinh cụ thể</label><select id="sd-asg-student"></select></div>
+          <div class="field"><label for="sd-asg-student">Hoặc chỉ một em trong lớp</label><select id="sd-asg-student"></select></div>
           <div class="field"><label for="sd-asg-deadline">Hạn học xong (tuỳ chọn)</label><input type="date" id="sd-asg-deadline"></div>
           <div class="field" style="flex:0 0 auto"><button onclick="addAssignment()">Gán</button></div>
         </div>
@@ -636,6 +636,15 @@
     // ↑ ↓ chọn, Enter mở, Esc đóng.
     // ============================================================
     let gsIndex = null, _bangLenhChon = 0, _bangLenhKetQua = [];
+    // Tiến độ và "Việc cần làm" giữ số trong biến riêng (ngoài bộ đệm truy vấn): thầy vừa ghi, hoặc quá
+    // 5 phút, là phải đọc lại. Trước: mở trang buổi sáng thì tối Tiến độ + báo cáo tuần vẫn là số buổi sáng (vòng 2 K2).
+    const HAN_SO_LIEU = 5 * 60e3;
+    let _acCu = false, _acLuc = 0;
+    // common.js gọi sau mỗi lệnh ghi (wrapWrites / wrapRpc)
+    function khiGhiKho(bang) {
+      if (!["students", "classes", "vocab_sets", "vocab_words", "vocab_set_assignments"].includes(bang)) return;
+      gsIndex = null; _acCu = true; pgStat._loaded = false;
+    }
 
     async function buildSearchIndex(batBuoc) {
       if (gsIndex && !batBuoc) return gsIndex;
@@ -684,6 +693,12 @@
         localStorage.setItem(KHOA_VUA_XEM, JSON.stringify(ds.slice(0, 8)));
       } catch {}
       veChipVuaXem();
+    }
+    // Bộ / lớp / em trong "Vừa xem" có thể đã bị xoá: gỡ khỏi dải và nói đúng chuyện (vòng 2 K2)
+    function vuaXemMat(loai, id, ten) {
+      try { localStorage.setItem(KHOA_VUA_XEM, JSON.stringify(docVuaXem().filter(x => !(x.loai === loai && x.id === id)))); } catch {}
+      veChipVuaXem();
+      toast(ten + " không còn — có thể đã bị xoá", true);
     }
     function docVuaXem() {
       try { return JSON.parse(localStorage.getItem(KHOA_VUA_XEM) || "[]"); } catch { return []; }
@@ -1123,6 +1138,7 @@
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
     // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
     async function loadOverview() {
+      if (_acCu || Date.now() - _acLuc > HAN_SO_LIEU) lamMoiChuong();
       try { await _loadOverviewThat(); }
       catch (e) {
         console.warn("loadOverview:", e?.message || e);
@@ -1456,7 +1472,7 @@
     // ============================================================
     async function moDsHocSinh(loai) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
-      if (!pgStat._loaded) await loadProgressData();
+      if (!pgConMoi()) await loadProgressData();
       const active = pgStudents.filter(s => s.is_active !== false);
       const tenLop = id => pgClasses.find(c => c.id === id)?.name || "chưa xếp lớp";
 
@@ -1513,6 +1529,7 @@
       try { await _loadNotificationsThat(tinhCaHetCau); }
       catch (e) {
         console.warn("loadNotifications:", e?.message || e);
+        _acCu = true;
         bangCanhBao("chuong-bao",
           "Chưa đọc đủ dữ liệu để dựng danh sách việc cần làm — có thể đang thiếu việc. (" + (e?.message || e) + ")",
           () => loadNotifications(tinhCaHetCau));
@@ -1522,6 +1539,7 @@
     }
     async function _loadNotificationsThat(tinhCaHetCau) {
       if (tinhCaHetCau) _kemHetCau = true;
+      _acCu = false; _acLuc = Date.now();
       // Nhịp một xong là ô "Việc cần xử lý" đã có số thật để hiện (mục "hết câu"
       // thuộc nhịp hai, PG bấm mở chuông thì số tự cập nhật thêm).
       _chuongDaTai = true;
@@ -2857,7 +2875,8 @@
     // sự mở chuông ra xem, (b) sau khi PG sửa dữ liệu thì chỉ tính lại NẾU chuông
     // đang có số — không thì một cú bấm "duyệt" lại kéo cả kho về lần nữa.
     let _chuongDaTai = false;
-    function lamMoiChuong() { if (_chuongDaTai) loadNotifications(true); }
+    // Giữ đúng nhịp đang có: chưa mở chuông lần nào thì tính lại bản nhẹ, không kéo thêm lịch sử trả lời.
+    function lamMoiChuong() { if (_chuongDaTai) loadNotifications(_kemHetCau); }
     function openBell() {
       document.getElementById("bell-panel").classList.remove("hidden");
       // đánh dấu đã xem tất cả mục đang hiện
@@ -3020,7 +3039,7 @@
                      c.den ? `${c.den} từ đến hạn ôn` : ""].filter(Boolean).join(" · ") || "không tồn việc";
         return `<button class="cls-chip ${c.id === _lopDangXem ? "active" : ""}" data-tip="${esc(tip)}" onclick="chonLop('${c.id}')">
           ${canhBao ? `<span class="cc-cham ${canhBao}"></span>` : ""}
-          <b>${esc(c.name)}</b>
+          <b data-class-name="${c.id}">${esc(c.name)}</b>
           <span class="cc-so">${c.n}</span>
         </button>`;
       }).join("");
@@ -3434,6 +3453,9 @@
           <button onclick="addStudent()">+ Thêm học sinh</button>
         </div>`);
       _dsLop("st-class"); _dsLevel("st-level");
+      // đang xem lớp nào thì chọn sẵn lớp đó — quên chọn là em rơi vào "chưa xếp lớp", không thấy bộ nào
+      if (!document.getElementById("tab-classes").classList.contains("hidden") && classes.some(c => c.id === _lopDangXem))
+        document.getElementById("st-class").value = _lopDangXem;
       document.getElementById("st-username").focus();
     }
 
@@ -4029,7 +4051,7 @@
           : `<span class="badge orange">${icon("lock")} Giới hạn</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',true)">Công khai toàn trường</button>`}</div>
         <div class="field-row">
           <div class="field"><label for="qa-class">Gán cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
-          <div class="field"><label for="qa-student">Hoặc học sinh</label><select id="qa-student"></select></div>
+          <div class="field"><label for="qa-student">Hoặc chỉ một em trong lớp</label><select id="qa-student"></select></div>
           <div class="field"><label for="qa-deadline">Hạn học xong (tuỳ chọn)</label><input type="date" id="qa-deadline"></div>
           <div class="field" style="flex:0 0 auto"><button onclick="qaAdd('${setId}')">Gán</button></div>
         </div>
@@ -4042,7 +4064,7 @@
       const cid = document.getElementById("qa-class").value;
       const list = cid ? students.filter(s => s.class_id === cid) : students.filter(s => !s.class_id);
       document.getElementById("qa-student").innerHTML =
-        `<option value="">— ${cid ? "HS trong lớp này" : "HS chưa xếp lớp"} —</option>` +
+        `<option value="">${cid ? "— cả lớp —" : "— em chưa xếp lớp —"}</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username || "")})</option>`).join("");
     }
     async function qaPublish(setId, pub) {
@@ -4054,21 +4076,37 @@
       toast(pub ? "Đã mở bộ cho mọi em" : "Đã giới hạn bộ (chỉ em được gán mới thấy)");
       await loadSets(); quickAssign(setId);
     }
+    // Hạn đã qua = bộ quá hạn ngay khi giao: mọi từ em chưa học bị ép thành nợ lúc em mở web (rà soát 20/12).
+    // Dùng cho cả ba chỗ giao: Chi tiết bộ, Gán nhanh, gán nhiều bộ (vòng 2 K2).
+    function hanDaQua(d) {
+      if (!d || d >= todayStr()) return false;
+      toast("Hạn phải từ hôm nay trở đi — ngày đã qua làm bộ quá hạn ngay khi giao", true);
+      return true;
+    }
+    // Ô lớp vừa là "giao cả lớp" vừa là bộ lọc của ô em: đã chọn em thì CHỈ giao cho em đó.
+    // Kho từ chối dòng có cả lớp lẫn em (assignment_target_check).
+    const dichGiao = (classId, studentId) => studentId ? { class_id: null, student_id: studentId } : { class_id: classId || null, student_id: null };
+    const tenDich = (classId, studentId) => studentId ? students.find(x => x.id === studentId)?.display_name || "em" : "cả lớp " + (classes.find(c => c.id === classId)?.name || "").replace(/^lớp\s+/i, "");
+    const hoiBoGan = () => confirmBox({ title: "Bỏ gán bộ này?", okText: "Bỏ gán", danger: true,
+      message: "Lớp / em này sẽ không còn thấy bộ (trừ khi bộ đang công khai), hạn đã đặt cũng mất. Tiến độ các từ đã học vẫn giữ." });
     async function qaAdd(setId) {
       const classId = document.getElementById("qa-class").value;
       const studentId = document.getElementById("qa-student").value;
       const deadline = document.getElementById("qa-deadline").value || null;
       if (!classId && !studentId) return toast("Chọn lớp hoặc học sinh", true);
-      const { error } = await sb.from("vocab_set_assignments").insert({ set_id: setId, class_id: classId || null, student_id: studentId ? studentId : null, deadline });
+      if (hanDaQua(deadline)) return;
+      const ten = tenDich(classId, studentId);
+      const { error } = await sb.from("vocab_set_assignments").insert({ set_id: setId, ...dichGiao(classId, studentId), deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Đã gán cho đối tượng này rồi" : error.message, true);
       // ⚠️ Lệnh ghi THỨ HAI. Gán bộ cho một lớp thì phải giới hạn bộ lại, không thì
       // cả trường vẫn thấy nó. Bản cũ bỏ qua lỗi ở đây rồi vẫn báo "Đã gán".
       const { error: e2 } = await sb.from("vocab_sets").update({ is_published: false }).eq("id", setId);
       if (e2) toast("Đã gán, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: " + e2.message, true);
-      else toast("Đã gán");
+      else toast("Đã gán cho " + ten);
       await loadSets(); quickAssign(setId);
     }
     async function qaRemove(asgId, setId) {
+      if (!await hoiBoGan()) return;
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", asgId);
       if (error) return toast("Không bỏ gán được: " + error.message, true);
       await loadSets(); quickAssign(setId);
@@ -4124,7 +4162,11 @@
     function bulkAssignSets() {
       if (needSel()) return;
       const clsOpts = classes.map(c => `<option value="c:${c.id}">🏫 ${esc(c.name)}</option>`).join("");
-      const stOpts = students.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("");
+      // em xếp dưới tên lớp: 40 em/lớp, hai lớp có em trùng tên thì vẫn chọn đúng (vòng 2 K2)
+      const stOpts = [...classes, { id: null, name: "Chưa xếp lớp" }].map(c => {
+        const em = students.filter(s => (s.class_id || null) === c.id);
+        return em.length ? `<optgroup label="${esc(c.name)}">${em.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("")}</optgroup>` : "";
+      }).join("");
       modal(`<h3>${icon("target")} Gán ${selectedSets.size} bộ đã chọn</h3>
         <label for="ba-targets">Chọn 1 hoặc nhiều lớp / học sinh (máy tính: giữ Ctrl để chọn nhiều)</label>
         <select id="ba-targets" multiple size="10" style="height:auto">${clsOpts}${stOpts}</select>
@@ -4137,6 +4179,7 @@
       const opts = [...document.getElementById("ba-targets").selectedOptions].map(o => o.value);
       if (!opts.length) return toast("Chọn ít nhất 1 lớp/học sinh", true);
       const deadline = document.getElementById("ba-deadline").value || null;
+      if (hanDaQua(deadline)) return;
       const setIds = [...selectedSets];
       const rows = [];
       setIds.forEach(sid => opts.forEach(o => {
@@ -4179,13 +4222,14 @@
       const title = document.getElementById("set-title").value.trim();
       if (!title) return toast("Nhập tên bộ", true);
       const gid = document.getElementById("set-group").value || null;
-      const { error } = await sb.from("vocab_sets").insert({ title, description: document.getElementById("set-desc").value.trim() || null,
-        group_id: gid, is_published: false, sort_order: nextSortOrder(sets, s => (s.group_id || null) === gid) });
+      const { data: moi, error } = await sb.from("vocab_sets").insert({ title, description: document.getElementById("set-desc").value.trim() || null,
+        group_id: gid, is_published: false, sort_order: nextSortOrder(sets, s => (s.group_id || null) === gid) }).select().single();
       // Kho chối mà vẫn đóng cửa sổ + xoá ô nhập là PG mất luôn cái tên vừa gõ, và
       // tin là bộ đã có. Giữ nguyên ô nhập để bấm lại được ngay.
       if (error) return toast("Chưa tạo được bộ: " + error.message, true);
       document.getElementById("set-title").value = ""; document.getElementById("set-desc").value = "";
-      closeModal(); toast("Đã tạo bộ (đang giới hạn — mở bộ để thêm từ & gán)"); loadSets();
+      // Mở luôn bộ vừa tạo: việc kế tiếp luôn là thêm từ + giao; ở lại danh sách thì bộ nằm trong nhóm đang gập (vòng 2 K2)
+      closeModal(); toast("Đã tạo bộ — thêm từ rồi giao cho lớp"); await loadSets(); openSetDetail(moi.id);
     }
     async function delSet(id) {
       if (!await confirmBox({ title: "Xóa bộ từ vựng?", danger: true, okText: "Xóa bộ",
@@ -4360,7 +4404,9 @@
           fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
           fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
         ]);
-        if (r[0].error || !r[0].data) throw new Error(r[0].error?.message || "không thấy bộ này");
+        // PGRST116 = đọc được nhưng không có dòng nào: bộ đã xoá, không phải mạng chập
+        if (r[0].error?.code === "PGRST116" || (!r[0].error && !r[0].data)) { vuaXemMat("bo", id, "Bộ này"); return showTab("sets"); }
+        if (r[0].error) throw new Error(r[0].error.message);
         [{ data: s }, cls, sts, gr] = r;
       } catch (e) {
         console.warn("openSetDetail:", e?.message || e);
@@ -4398,9 +4444,9 @@
     function filterAsgStudents() {
       const cid = document.getElementById("sd-asg-class").value;
       const list = cid ? students.filter(s => s.class_id === cid) : students.filter(s => !s.class_id);
-      const label = cid ? "học sinh trong lớp này" : "học sinh chưa xếp lớp";
+
       document.getElementById("sd-asg-student").innerHTML =
-        `<option value="">— chọn ${label} —</option>` +
+        `<option value="">${cid ? "— cả lớp —" : "— em chưa xếp lớp —"}</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username)})</option>`).join("");
     }
     // ⚠️ Ba hàm này đều kiểm .error. Nặng nhất là togglePublish: ghi hỏng mà giao
@@ -4468,17 +4514,17 @@
       const studentId = document.getElementById("sd-asg-student").value;
       const deadline = document.getElementById("sd-asg-deadline").value || null;
       if (!classId && !studentId) return toast("Chọn lớp hoặc học sinh", true);
-      if (classId && studentId) return toast("Chỉ chọn 1 trong 2: lớp HOẶC học sinh", true);
-      // Hạn đã qua = bộ quá hạn ngay khi giao: mọi từ em chưa học bị ép thành nợ lúc em mở web (rà soát 20/12)
-      if (deadline && deadline < todayStr()) return toast("Hạn phải từ hôm nay trở đi — ngày đã qua làm bộ quá hạn ngay khi giao", true);
+      if (hanDaQua(deadline)) return;
+      const ten = tenDich(classId, studentId);
       // cảnh báo trùng từ: học sinh/lớp này đã có bộ khác chứa từ giống chưa
       await warnDuplicateOnAssign(classId, studentId);
-      const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, class_id: classId || null, student_id: studentId || null, deadline });
+      const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, ...dichGiao(classId, studentId), deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Đã gán cho đối tượng này rồi" : error.message, true);
       document.getElementById("sd-asg-class").value = ""; document.getElementById("sd-asg-student").value = ""; document.getElementById("sd-asg-deadline").value = ""; document.getElementById("sd-asg-deadline").dispatchEvent(new Event("input", { bubbles: true }));
-      toast("Đã gán"); renderAssignments();
+      filterAsgStudents(); toast("Đã gán cho " + ten); renderAssignments();
     }
     async function delAssignment(id) {
+      if (!await hoiBoGan()) return;
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", id);
       if (error) return toast("Không bỏ gán được: " + error.message, true);
       renderAssignments();
@@ -4491,7 +4537,8 @@
         let otherSetIds = new Set();
         const pub = await fetchAllStrict(() => sb.from("vocab_sets").select("id").eq("is_published", true).neq("id", curSetId).order("id"));
         (pub || []).forEach(s => otherSetIds.add(s.id));
-        const target = studentId ? `student_id.eq.${studentId}` : `class_id.eq.${classId}`;
+        const lopEm = studentId ? students.find(x => x.id === studentId)?.class_id : classId;   // em học cả bộ giao cho lớp mình
+        const target = [studentId && `student_id.eq.${studentId}`, lopEm && `class_id.eq.${lopEm}`].filter(Boolean).join(",");
         const asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("set_id").or(target).neq("set_id", curSetId).order("id"));
         (asg || []).forEach(a => otherSetIds.add(a.set_id));
         if (!otherSetIds.size) return;
@@ -4788,6 +4835,9 @@
       // "từ mới" khác hẳn "từ đã có, chỉ thêm nghĩa còn thiếu" — hai chuyện này mà
       // gộp làm một thì PG không biết lần bấm vừa rồi thật sự đổi gì trong kho.
       const coSan = new Set([...daCo.keys()]);
+      // Mỗi từ một mốc giờ tạo cách nhau 1ms: bộ hiện theo created_at, mà cả lô ghi một lệnh thì cùng giờ
+      // → rơi về mã ngẫu nhiên, thứ tự thầy dán bị xáo (vòng 2 K2).
+      const gioDau = Date.now(), thuTu = new Map(items.map((it, i) => [it, new Date(gioDau + i).toISOString()]));
       const words = [], daLuu = [];
       const loTat = chunk(items, LO_NHAP_TU);
       let viTri = 0;                       // chỉ số dòng đầu của lô đang chạy
@@ -4800,7 +4850,7 @@
           if (canThem.length) {
             onProgress && onProgress("Đang lưu từ..." + nhan);
             const moi = await insertMany("vocab_words",
-              canThem.map(it => ({ set_id: setId, term: it.term, phonetic: it.phonetic || null })));
+              canThem.map(it => ({ set_id: setId, term: it.term, phonetic: it.phonetic || null, created_at: thuTu.get(it) })));
             // ghép lại theo term để biết dòng nào của từ nào
             const theoTen = {};
             moi.forEach(w => { (theoTen[chuoiKhoa(w.term)] = theoTen[chuoiKhoa(w.term)] || []).push(w); });
@@ -4859,7 +4909,7 @@
               if (!se._id || !se.syn) return;
               const cu = w.nghia.get(chuoiKhoa(se.def));
               const daYc = (cu && cu.dongNghia) || new Set();
-              se.syn.split(",").map(x => x.trim()).filter(Boolean).forEach((t, j) => {
+              tachDongNghia(se.syn).forEach((t, j) => {
                 if (daYc.has(chuoiKhoa(t))) return;
                 daYc.add(chuoiKhoa(t));
                 it._ghi = (it._ghi || 0) + 1;
@@ -4919,11 +4969,21 @@
       } catch (e) { toast("Lỗi: " + e.message, true); }
     }
     // Tách một dòng nhập: TỰ NHẬN DIỆN dán-từ-Excel (ngăn bằng Tab) hay gõ tay (ngăn bằng |)
-    const BULK_HEADERS = ["từ", "tu", "word", "term", "vocabulary", "vocab"];
+    const BULK_HEADERS = ["từ", "tu", "word", "term", "vocabulary", "vocab", "từ vựng", "từ mới", "từ tiếng anh", "english"];
     function parseBulkLine(line) {
       const parts = (line.includes("\t") ? line.split("\t") : line.split("|")).map(p => p.trim());
+      // Bảng của thầy hay có cột STT ở đầu; danh sách đánh số của Word dán ra "1." + Tab
+      if (parts.length > 1 && /^(\d+[.)]?|stt|no\.?|#)$/i.test(parts[0])) parts.shift();
+      parts[0] = parts[0].replace(/^\d+[.)]\s+/, "");
       return parts;
     }
+    // Dọn khối dán: dấu cách lạ của Word; ô Excel có xuống dòng (Excel bọc cả ô trong "…") gộp lại một dòng.
+    function donKhoiDan(text) {
+      const t = text.replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n");
+      return !t.includes("\t") ? t : t.replace(/(^|[\t\n])"((?:[^"\t]|"")*)"(?=[\t\n]|$)/g,
+        (_, dau, o) => dau + o.replace(/""/g, '"').replace(/\s*\n\s*/g, " "));
+    }
+    const tachDongNghia = s => String(s || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
     // ------------------------------------------------------------------
     // NHẬP CẢ BỘ TRONG MỘT KHỐI: từ + nghĩa + CÂU LUYỆN TẬP cùng một lần dán
     // ------------------------------------------------------------------
@@ -4939,32 +4999,40 @@
     //     attack | v | tấn công | assail | ...
     //     > The army will **attack** at dawn.
     function parseBulkText(text) {
-      const lines = text.split("\n").map(l => l.replace(/\r$/, "")).filter(l => l.trim());
+      const lines = donKhoiDan(text).split("\n").map((l, i) => ({ l, so: i + 1 })).filter(x => x.l.trim());
       const map = new Map();
-      let bad = 0, skippedHeader = false, cauLac = 0, soCau = 0;
+      // dongLoi = [{so, chu, lyDo}] để chỉ đúng dòng; giuLai = nguyên văn dòng chưa nhập được (kèm câu ">" của nó)
+      const dongLoi = [], giuLai = [];
+      let skippedHeader = false, cauLac = 0, soCau = 0, trung = 0;
       let nghiaTruoc = null;                  // nghĩa vừa khai báo — dòng ">" bám vào đây
-      lines.forEach((line, i) => {
+      lines.forEach(({ l: line, so }, i) => {
         const t = line.trim();
         if (t.startsWith(">")) {
           const cau = t.slice(1).trim();
           if (!cau) return;
           // Câu đứng trước mọi dòng từ thì không biết gắn vào đâu. Đếm riêng để
           // báo rõ thay vì gộp vào "dòng thiếu cột" — hai lỗi cần sửa khác nhau.
-          if (!nghiaTruoc) { cauLac++; return; }
+          if (!nghiaTruoc) { cauLac++; giuLai.push(line); return; }
           nghiaTruoc.cau.push(cau); soCau++;
           return;
         }
         const p = parseBulkLine(line);
         // bỏ qua dòng tiêu đề của bảng Excel
         if (i === 0 && p[0] && BULK_HEADERS.includes(p[0].toLowerCase())) { skippedHeader = true; return; }
-        if (p.length < 3 || !p[0] || !p[2]) { bad++; nghiaTruoc = null; return; }
+        if (p.length < 3 || !p[0] || !p[2]) {
+          dongLoi.push({ so, chu: t.replace(/\t/g, " | "), lyDo: !p[0] ? "thiếu từ" : p.length < 3 ? "chưa đủ 3 cột Từ · Từ loại · Nghĩa" : "thiếu nghĩa" });
+          giuLai.push(line); nghiaTruoc = null; return;
+        }
         const key = p[0].toLowerCase();
         if (!map.has(key)) map.set(key, { term: p[0], senses: [] });
         const se = { pos: p[1] || "", def: p[2], syn: p[3] || "", ex: p[4] || "", cau: [] };
+        // Dòng dán lặp: gộp vào nghĩa đã có, không thì em gặp một nghĩa hai lần (vòng 2 K2)
+        const cu = map.get(key).senses.find(x => chuoiKhoa(x.def) === chuoiKhoa(se.def) && chuoiKhoa(x.pos) === chuoiKhoa(se.pos));
+        if (cu) { trung++; cu.syn = cu.syn || se.syn; cu.ex = cu.ex || se.ex; nghiaTruoc = cu; return; }
         map.get(key).senses.push(se);
         nghiaTruoc = se;
       });
-      return { map, bad, skippedHeader, total: lines.length, cauLac, soCau };
+      return { map, bad: dongLoi.length, skippedHeader, total: lines.length, cauLac, soCau, trung, dongLoi, giuLai };
     }
 
     // Đổi một dòng ">" thành câu điền từ: phải biết CHỖ TRỐNG nằm ở đâu.
@@ -4983,8 +5051,14 @@
                || tok.find(x => wordsMatch(x, term, pos));
       return hit ? { sentence: cau, answer: hit } : null;
     }
+    // Chỉ đúng dòng lỗi + thiếu gì; dùng ở Xem trước và ở kết quả nhập
+    function bangDongLoi(ds) {
+      return !ds.length ? "" : `<ul class="bulk-loi">${ds.slice(0, 20).map(x =>
+        `<li><b>Dòng ${x.so}</b> — ${x.lyDo}: <span class="muted">${esc(x.chu.slice(0, 120))}</span></li>`).join("")}${
+        ds.length > 20 ? `<li class="muted">…và ${ds.length - 20} dòng nữa</li>` : ""}</ul>`;
+    }
     function previewBulkImport() {
-      const { map, bad, skippedHeader, cauLac } = parseBulkText(document.getElementById("bulk-input").value);
+      const { map, bad, skippedHeader, cauLac, trung, dongLoi } = parseBulkText(document.getElementById("bulk-input").value);
       const el = document.getElementById("bulk-preview");
       if (!map.size && !bad && !cauLac) { el.innerHTML = ""; return toast("Dán nội dung trước đã", true); }
       const rows = [...map.values()].slice(0, 30);
@@ -5000,8 +5074,10 @@
           ${tongCau ? `<span class="badge blue">${tongCau} câu luyện tập</span>` : ""}
           ${hong ? `<span class="badge red dai">${hong} câu không tìm ra chỗ trống — bọc từ trong **...**</span>` : ""}
           ${cauLac ? `<span class="badge red dai">${cauLac} dòng &gt; đứng trước mọi từ, sẽ bỏ qua</span>` : ""}
-          ${bad ? `<span class="badge red">${bad} dòng thiếu cột, sẽ bỏ qua</span>` : ""}
+          ${bad ? `<span class="badge red">${bad} dòng lỗi, chưa nhập được</span>` : ""}
+          ${trung ? `<span class="badge">${trung} dòng lặp, đã gộp</span>` : ""}
           ${skippedHeader ? `<span class="badge">đã bỏ dòng tiêu đề</span>` : ""}
+          ${bangDongLoi(dongLoi)}
           <div class="tablewrap" style="margin-top:10px"><table>
             <thead><tr><th>Từ</th><th>Từ loại</th><th>Nghĩa</th><th>Đồng nghĩa</th><th>Ví dụ</th><th>Câu luyện tập</th></tr></thead>
             <tbody>${rows.flatMap(w => w.senses.map((se, i) => `<tr>
@@ -5028,7 +5104,7 @@
       daDu:      ["",       "• kho đã có đủ"],
       chua:      ["red",    "✖ chưa lưu"]
     };
-    function veBaoCaoNhap(dong, loi, cau) {
+    function veBaoCaoNhap(dong, loi, cau, dongLoi = []) {
       const el = document.getElementById("bulk-preview");
       if (!el) return;
       const dem = {}; dong.forEach(d => dem[d.trangThai] = (dem[d.trangThai] || 0) + 1);
@@ -5043,6 +5119,7 @@
                    <p class="muted" style="margin:4px 0 0">Nội dung vẫn còn nguyên trong ô dán.
                      Bấm <b>Nhập</b> lần nữa khi mạng ổn — web chỉ ghi ${chua} dòng còn thiếu,
                      không ghi lại phần đã vào kho.</p>` : ""}
+          ${dongLoi.length ? `<p style="margin:8px 0 0"><b>${dongLoi.length} dòng chưa nhập được</b> — còn trong ô dán, sửa rồi bấm <b>Nhập</b>:</p>${bangDongLoi(dongLoi)}` : ""}
           <div class="tablewrap" style="margin-top:10px;max-height:320px;overflow:auto"><table>
             <thead><tr><th>Từ</th><th>Kết quả</th><th></th></tr></thead>
             <tbody>${dong.map(d => `<tr>
@@ -5114,9 +5191,8 @@
 
     async function bulkImport() {
       const text = document.getElementById("bulk-input").value;
-      const { map, bad: bad0 } = parseBulkText(text);
-      if (!map.size) return toast(bad0 ? "Không dòng nào đủ 3 cột (từ · từ loại · nghĩa)" : "Dán nội dung trước đã", true);
-      let bad = bad0;
+      const { map, bad, dongLoi, giuLai } = parseBulkText(text);
+      if (!map.size) return toast(bad ? "Không dòng nào đủ 3 cột (từ · từ loại · nghĩa)" : "Dán nội dung trước đã", true);
       // Đây có phải lần bấm TIẾP TỤC của một mẻ nhập đang dở không?
       // ⚠️ Nếu có thì ĐỪNG hỏi lại "có từ bị trùng". Lần dừng giữa chừng vừa rồi
       // đã đẩy 40 từ vào kho, nên lần bấm tiếp nào cũng dính cảnh báo trùng —
@@ -5156,6 +5232,7 @@
         if (kq.dong[i] && kq.dong[i].trangThai === "chua") return;
         (it.senses || []).forEach(se => (se.cau || []).forEach(c => {
           const q = cauTuDongTuBulk(c, it.term, se.pos);
+          if (!q) giuLai.push(`${it.term} | ${se.pos} | ${se.def}`, "> " + c);   // không dò ra chỗ trống → để lại cho thầy sửa
           if (q && it._id) qs.push({ word_id: it._id, sense_id: se._id || null, kind: "cloze_mc",
                                      content: { sentence: q.sentence, answer: q.answer, raw: c } });
         }));
@@ -5176,7 +5253,7 @@
       }
 
       const loi = kq.loi || (loiCau ? "lỗi khi lưu câu luyện tập: " + loiCau : null);
-      veBaoCaoNhap(kq.dong, loi, okCau);
+      veBaoCaoNhap(kq.dong, loi, okCau, dongLoi);
       if (loi) {
         // ⚠️ TUYỆT ĐỐI KHÔNG XOÁ Ô DÁN KHI CÒN DANG DỞ. Bản cũ xoá vô điều kiện,
         // nên hỏng ở phần câu là PG mất trắng công soạn mà vẫn tưởng đã xong.
@@ -5186,12 +5263,13 @@
         return;
       }
       soXoa("tu");
-      document.getElementById("bulk-input").value = "";
+      // Dòng chưa nhập được ở lại ô dán để sửa tại chỗ. Trước đây xoá sạch: thầy chỉ thấy "4 dòng lỗi", không biết dòng nào.
+      document.getElementById("bulk-input").value = giuLai.join("\n");
       veSoNhapTu();
       const themMoi = kq.dong.filter(d => d.trangThai === "moi").length;
       const daDu = kq.dong.filter(d => d.trangThai === "daDu").length;
       toast(`Đã nhập ${themMoi} từ mới${daDu ? ` · ${daDu} từ kho đã có đủ` : ""}`
-            + `${okCau ? ` · ${okCau} câu luyện tập` : ""}${bad ? ` · ${bad} dòng lỗi bị bỏ qua` : ""}`);
+            + `${okCau ? ` · ${okCau} câu luyện tập` : ""}${giuLai.length ? ` · ${bad ? bad + " dòng lỗi" : "vài câu chưa có chỗ trống"} còn trong ô dán, sửa rồi nhập lại` : ""}`);
       renderWords();
       // tự điền phiên âm cho các từ vừa nhập (chạy nền, có tiến trình)
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
@@ -5220,7 +5298,7 @@
         <label>Phiên âm</label><input id="ew-phonetic" value="${esc(w.phonetic || "")}">
         <div id="ew-senses">${senses.map(se => senseRowHtml(se, (se.word_synonyms || []).map(s => s.synonym_text).join(", "))).join("")}</div>
         <button class="btn-ghost btn-sm" onclick="document.getElementById('ew-senses').insertAdjacentHTML('beforeend', senseRowHtml())">+ Thêm nghĩa</button>
-        <p class="muted">Lưu ý: bấm Lưu sẽ thay toàn bộ nghĩa cũ bằng nội dung trong khung này.</p>
+        <p class="muted">Muốn bỏ một nghĩa: xoá trắng ô Nghĩa của nó rồi bấm Lưu.</p>
         <button onclick="saveEditWord('${id}')">${icon("save")} Lưu</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
     }
@@ -5317,6 +5395,22 @@
         : { hanh: "tiep", cauTat: ids };
     }
 
+    // Đổi chữ của từ (sửa chính tả) thì câu luyện tập vẫn mang chữ cũ: em thấy chữ sai trong phương án và
+    // gợi ý. Hỏi rồi đổi luôn các câu có đáp án ĐÚNG là chữ cũ; dạng chia khác để thầy tự sửa ở Kho câu hỏi.
+    async function doiChuTrongCau(id, cu, moi) {
+      const qs = (await fetchAllStrict(() => sb.from("questions").select("id,content").eq("word_id", id).order("id")))
+        .filter(q => chuoiKhoa(q.content?.answer) === chuoiKhoa(cu));
+      if (!qs.length || !await confirmBox({ title: "Đổi luôn trong câu luyện tập?", okText: `Đổi cả ${qs.length} câu`,
+        message: `<b>${qs.length} câu</b> của từ này vẫn viết "<b>${esc(cu)}</b>". Đổi thành "<b>${esc(moi)}</b>"?` })) return;
+      const re = new RegExp("(^|[^A-Za-z])(" + cu.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![A-Za-z])", "gi");
+      const doi = t => typeof t !== "string" ? t : t.replace(re, (_, dau, chu) => dau
+        + (chu[0] !== chu[0].toLowerCase() ? moi[0].toUpperCase() + moi.slice(1) : moi));
+      const kq = await runPooled(qs, q => sb.from("questions").update({ content: { ...q.content,
+        sentence: doi(q.content.sentence), answer: doi(q.content.answer), ...(q.content.raw ? { raw: doi(q.content.raw) } : {}) } }).eq("id", q.id));
+      const hong = kq.filter(r => r.error);
+      if (hong.length) throw new Error(`Đã lưu từ, nhưng còn ${hong.length} câu chưa đổi chữ: ` + hong[0].error.message);
+    }
+
     async function saveEditWord(id) {
       const term = document.getElementById("ew-term").value.trim();
       const senses = readSenseRows(document.getElementById("ew-senses"));
@@ -5327,6 +5421,8 @@
         if (keHoach.hanh === "huy") return;
         const matLienKet = await luuTuNguyenKhoi(id, term, phonetic, senses, keHoach);
         closeModal();
+        const cu = curWords.find(w => w.id === id)?.term;
+        if (cu && chuoiKhoa(cu) !== chuoiKhoa(term)) await doiChuTrongCau(id, cu, term);
         toast(matLienKet
           ? `Đã lưu · ${matLienKet} câu hỏi mất liên kết nghĩa vì nghĩa đó đã bị xoá`
           : "Đã lưu", !!matLienKet);
@@ -5348,7 +5444,7 @@
       const nghiaGui = senses.map(s2 => ({
         id: s2.id || null, pos: s2.pos || "", def: s2.def,
         ex: s2.ex || "",
-        syn: String(s2.syn || "").split(",").map(x => x.trim()).filter(Boolean)
+        syn: tachDongNghia(s2.syn)
       }));
       const kh = keHoach || {};
       const coViecCau = (kh.cauChuyen || []).length || (kh.cauTat || []).length;
@@ -5438,7 +5534,7 @@
       for (let i = 0; i < senseIds.length; i++) {
         const { error: eD } = await sb.from("word_synonyms").delete().eq("sense_id", senseIds[i]);
         if (eD) throw new Error("Không xoá được đồng nghĩa cũ: " + eD.message);
-        const ds = String(senses[i].syn || "").split(",").map(x => x.trim()).filter(Boolean)
+        const ds = tachDongNghia(senses[i].syn)
           .map((t, j) => ({ sense_id: senseIds[i], synonym_text: t, sort_order: j }));
         if (ds.length) {
           const { error } = await sb.from("word_synonyms").insert(ds);
@@ -6680,6 +6776,7 @@
       el.classList.remove("fade-in"); void el.offsetWidth; el.classList.add("fade-in");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    const pgConMoi = () => pgStat._loaded && Date.now() - pgStat._luc < HAN_SO_LIEU;
     function daysTo(dateStr) { return Math.round((new Date(dateStr + "T00:00") - new Date(todayStr() + "T00:00")) / 864e5); }
     // Ngày học GẦN NHẤT của từng em, từ bản đã gom theo ngày (docLuotTheoNgay).
     // Trả về { "mã em": "YYYY-MM-DD" }. Một chỗ tính, ba chỗ dùng.
@@ -6713,7 +6810,7 @@
       setHash("progress");
       pgShow("classes");
       khoiPhucBoLoc(document.getElementById("pg-view-classes"));
-      if (pgStat._loaded && !force) { renderProgressClasses(); return; }
+      if (pgConMoi() && !force) { renderProgressClasses(); return; }
       skeleton("pg-alltiles", 6, "tile");
       skeleton("pg-class-list", 3, "row");
       await loadProgressData();
@@ -6763,7 +6860,7 @@
         docDauNgayAdmin()
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
-      pgStat = { _loaded: true, _coThuoc: !!kemThuoc, _nghi: dauNgay?.visit || {}, _flow: dauNgay?.flow || {} };
+      pgStat = { _loaded: true, _luc: Date.now(), _coThuoc: !!kemThuoc, _nghi: dauNgay?.visit || {}, _flow: dauNgay?.flow || {} };
       const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null, pctSum: 0, pctN: 0 };
       const w7 = addDaysStr(-6);
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
@@ -6967,7 +7064,7 @@
       }
     }
     async function _weeklyReportThat() {
-      if (!pgStat._loaded) await loadProgressData();
+      if (!pgConMoi()) await loadProgressData();
       const cfg = await loadConfig();
       const from = addDaysStr(-6), today = todayStr();
       // ⚠️ STRICT. Đây là bản tóm tắt PG COPY RA GỬI PHỤ HUYNH. Một con số thiếu
@@ -7194,11 +7291,11 @@
       // ⚠️ noHash: nếu để showTab tự đặt hash "progress" rồi ta đặt tiếp
       // "progress/class/..." thì MỘT cú bấm sinh HAI mốc lịch sử — bấm Back một
       // lần chỉ nhích được nửa bước, cảm giác "Back không ăn".
-      if (!pgStat._loaded) { await loadProgressData(); }
+      if (!pgConMoi()) { await loadProgressData(); }
       showTab("progress", { noLoad: true, keepScroll: true, noHash: true });
       pgClassId = classId;
       const c = pgGroups().find(x => (x.id || null) === (classId || null));
-      if (!c) { pgShow("classes"); return; }
+      if (!c) { vuaXemMat("lop", classId || "none", "Lớp này"); return loadProgress(); }
       setHash("progress/class/" + (classId || "none"));
       pgShow("class");
       document.getElementById("pg-crumb-class").innerHTML =
@@ -7730,10 +7827,10 @@
     }
     async function _openStudentProgressThat(studentId, presetStatus) {
       // noHash vì lý do như openClassProgress: một cú bấm chỉ được ghi MỘT mốc.
-      if (!pgStat._loaded) await loadProgressData();
+      if (!pgConMoi()) await loadProgressData();
       showTab("progress", { noLoad: true, keepScroll: true, noHash: true });
       const s = pgStudents.find(x => x.id === studentId);
-      if (!s) { toast("Không tìm thấy học sinh", true); pgShow("classes"); return; }
+      if (!s) { vuaXemMat("hs", studentId, "Học sinh này"); return loadProgress(); }
       pgClassId = s.class_id || null;
       setHash("progress/student/" + studentId);
       pgShow("student");
@@ -8768,7 +8865,7 @@
       }
     }
     async function _loadSetProgressThat(classIdEp) {
-      if (!pgStat._loaded) await loadProgressData();
+      if (!pgConMoi()) await loadProgressData();
       // Lớp cần tính: truyền vào từ chi tiết lớp. null = toàn bộ học sinh.
       const classId = classIdEp !== undefined ? classIdEp : null;
       if (classId === null) pgShow("sets");   // đi thẳng từ chi tiết bộ → dùng màn riêng

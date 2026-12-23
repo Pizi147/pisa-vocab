@@ -3668,6 +3668,7 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 /* A17 (UT5): ngày hạn ghi lại bằng chữ dưới ô ngày */
 .ngay-chu { font-size: .82rem; color: var(--muted); margin-top: 4px; }
 .ngay-chu:empty { display: none; }
+.bulk-loi { margin: 8px 0 0; padding-left: 20px; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
 
 /* =====================================================================
    QUẢN TRỊ — đợt 2 (Phase D): tiêu đề phụ, hàng nút Kho câu hỏi, ô KPI lẻ, nút nhỏ
