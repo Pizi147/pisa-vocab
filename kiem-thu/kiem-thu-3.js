@@ -1408,19 +1408,20 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // ---- T4 (A13, 23/12/2026): kho thiếu hàm GHI thì dừng và nói tên file, không ghi kiểu cũ ----
   await check("A13 T4: kho cũ (thiếu hàm ghi) — em thấy tên file để báo thầy/cô, thầy thấy tên file phải chạy, kho không bị ghi dở", async () => {
     const cu = RPC_BAT, loi = [], dem = () => [DB.question_attempts, DB.srs_states, DB.study_sessions, DB.word_senses].map(x => x.length).join();
-    const P = loadPage("hoc-sinh.html"); await wait(400);
-    popCauTNCua(P)(); const truoc = dem();
+    // từ có thật trong kho: khối R1 ở trên bọc sb.rpc báo khoá ngoại cho từ lạ
+    popCauTN(); S.win.eval(`curSession.question_order.forEach(c => { c.word_id = "w1"; c.question_id = null; })`);
+    const truoc = dem();
     RPC_BAT = false;
     try {
-      await P.win.eval("answer(curSession.question_order[0], 0)");
-      const chu = P.win.document.getElementById("answer-zone").textContent;
+      await S.win.eval("answer(curSession.question_order[0], 0)");
+      const chu = S.win.document.getElementById("answer-zone").textContent;
       if (!/báo thầy\/cô/.test(chu) || !chu.includes("V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql")) loi.push("em trả lời: " + chu.replace(/\s+/g, " ").slice(0, 160));
-      const mo = await P.win.eval(`layHoacTaoPhien({ student: "s1", kind: "exercise" }).then(() => "mở được", e => loiDeHieu(e))`);
+      const mo = await S.win.eval(`layHoacTaoPhien({ student: "s1", kind: "exercise" }).then(() => "mở được", e => loiDeHieu(e))`);
       if (!mo.includes("V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql")) loi.push("mở bài: " + mo);
       const luu = await A.win.eval(`luuTuNguyenKhoi("w4", "attack", null, [{ id: "d4", pos: "noun", def: "x", ex: "", syn: "" }], {}).then(() => "lưu được", e => e.message)`);
       if (!luu.includes("V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql") || !/thư mục sql/.test(luu)) loi.push("thầy sửa từ: " + luu);
       if (dem() !== truoc) loi.push("kho bị ghi dở: " + truoc + " → " + dem());
-    } finally { RPC_BAT = cu; }
+    } finally { RPC_BAT = cu; S.win.eval(`switchView("home")`); }
     return loi.length ? loi.join(" · ") : true;
   });
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

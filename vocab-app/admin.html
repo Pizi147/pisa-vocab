@@ -1767,6 +1767,8 @@
               : kt.chiLuat
               ? `Chưa dán thì <b>không mất kết quả học nào</b> — web chỉ giữ luật cũ
                  (${esc(kt.luatCu.join("; "))}).`
+              : kt.dangO < 16
+              ? `Chưa dán thì <b>các em không làm bài được</b> (web báo lỗi lúc mở bài / lưu câu).`
               : `Chưa dán thì một phần kết quả học của các em bị lặng lẽ bỏ qua,
                  không có thông báo lỗi nào.`;
             push(kt.chiTocDo || kt.chiLuat ? 1 : 2, icon("info"), "khothieu", kt.can,

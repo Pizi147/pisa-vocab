@@ -1391,8 +1391,7 @@ function allSensesOf(words, need) { return (words || []).flatMap(w => sensesOf(w
 // xoay vòng để không bắt em học đi học lại cùng một nghĩa. "attack" lõi khác nhau
 // (cuộc tấn công ≠ công kích) nên vẫn là hai nhóm, vẫn xoay đủ.
 //
-// Chưa chạy V15 (chưa có cột sense_id) thì w._senseSeen rỗng → mọi nghĩa "chưa
-// gặp" → chọn theo thứ tự sort_order. Vẫn xác định, chỉ là chưa xoay theo lịch sử.
+// w._senseSeen rỗng (từ chưa hỏi lần nào) → mọi nghĩa "chưa gặp" → chọn theo thứ tự sort_order. Vẫn xác định, chỉ là chưa xoay theo lịch sử.
 function chonNghiaXoayVong(w, need) {
   const senses = sensesOf(w, need);
   if (senses.length <= 1) return senses[0] || null;
@@ -2901,7 +2900,7 @@ const KHO_FILE_BAN = {
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
 // ============================================================
 // ⚠️ ĐỪNG DOẠ PG BẰNG MỘT CÂU KHÔNG ĐÚNG. Lời nhắc "chưa dán thì kết quả học của
-// các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (chúng đổi cách ghi lượt
+// các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (thiếu V15/V16 thì các em không làm bài được; chúng đổi cách ghi lượt
 // trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V23, V25 chỉ là chỉ mục và
 // mấy hàm đếm sẵn — chưa dán thì web CHẬM HƠN, không mất một kết quả học nào.
 //

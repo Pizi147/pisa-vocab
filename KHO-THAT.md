@@ -124,7 +124,7 @@ chờ tới lượt.
 | `ghi_luot_tra_loi` | bản cũ, giữ cho máy chưa tải lại trang |
 | `lay_hoac_tao_phien_v16` | lấy hoặc tạo phiên học — **chỉ 3 loại phiên thật** |
 | `cap_nhat_tien_do_phien_v16` | ghi tiến độ phiên, chỉ đi một chiều |
-| `lay_hoac_tao_phien_v15` · `lay_hoac_tao_phien_on` | bản cũ, giữ làm đường lui |
+| `lay_hoac_tao_phien_v15` · `lay_hoac_tao_phien_on` | bản cũ, giữ cho máy chưa tải lại trang |
 | `phien_con_thieu` | buổi này còn thiếu ô câu nào |
 | `luu_tu_va_nghia` | thầy/cô lưu từ + nghĩa nguyên khối |
 | `luu_tu_va_nghia_v17` (V17, **đã chạy**) | lưu từ + nghĩa **và** xử lý câu gắn vào nghĩa sắp xoá, trong **một giao dịch** |
@@ -135,9 +135,10 @@ chờ tới lượt.
 
 Các hàm `tom_tat_…`, `srs_tat_ca`, `fod_gan_day`, `cau_dung_gan_day` **chỉ đọc**; kho chưa có thì web tự đọc kiểu cũ.
 
-Web **tự dò** xem kho có hàm nào rồi mới gọi (`_coHamPhienV16`, `_coHamTaoPhien`,
-`_coCotMaLuot`, `_coCotSenseId`). Đừng bỏ mấy chốt dò đó: máy các em có thể còn giữ
-bản web cũ trong bộ nhớ đệm.
+Hàm **ghi** (`ghi_luot_tra_loi_v15`, `lay_hoac_tao_phien_v16`, `cap_nhat_tien_do_phien_v16`,
+`luu_tu_va_nghia_v17`) thì **bắt buộc có**: từ 23/12/2026 (T4) web bỏ đường ghi cũ cho kho V12–V18. Thiếu hàm là
+web dừng và gọi đúng tên file phải chạy (`loiKho` trong `engine3.js`), không ghi kiểu cũ nữa.
+Đừng xoá các hàm "bản cũ" ở bảng trên: máy các em có thể còn giữ bản web cũ trong bộ nhớ đệm.
 
 ---
 
@@ -201,7 +202,7 @@ rồi so với `KHO_CAN_BAN` trong `vocab-app/js/engine3.js`. Chuông bên Quả
 đúng việc đó mỗi lần mở trang, và gọi tên từng file còn phải dán theo đúng thứ tự.
 
 ⚠️ Và nhớ **ba mức hậu quả** (`KHO_BAN_CHI_TOC_DO` trong `engine3.js`): thiếu
-**V13–V18** là **mất kết quả học thật** (chúng đổi cách ghi lượt trả lời, đóng buổi,
+**V13–V18** là **các em không làm bài được** (V15, V16) hoặc **mất kết quả học thật** (chúng đổi cách ghi lượt trả lời, đóng buổi,
 dấu bậc 5); thiếu **V19–V23, V25** thì web chỉ **chậm hơn**, không mất gì — chúng chỉ là
 chỉ mục và hàm đếm sẵn; thiếu **V24, V26** (`KHO_BAN_DOI_LUAT`) thì web giữ luật cũ, cũng không mất gì.
 

@@ -649,9 +649,7 @@ Nay: chỉ tính khi lượt trả lời đưa từ **TỪ BẬC 0 (hoặc chưa
 | Từ đang ở bậc 3, em ôn lại | ❌ không |
 
 ⚠️ **Sửa ở HAI CHỖ, phải khớp nhau:**
-- `recordAttempt` (cộng dồn giữa buổi) — biến `chuaVaoBac1`, và có **hai đường ghi**
-  (hàm nguyên khối · đường lui ba bước), sửa một quên một là em vẫn bị chặn oan
-  trên đúng những máy đi đường còn lại;
+- `recordAttempt` (cộng dồn giữa buổi) — biến `chuaVaoBac1`;
 - `demTuMoiTuanNay` (con số lúc mở trang) — loại những từ mà **lượt đầu tiên nằm
   trong một buổi `daily_review`**. Buổi ôn chỉ nhận từ đã ở bậc ≥ 1, nên từ chưa
   trả lời lần nào mà xuất hiện ở đó thì chắc chắn là do máy/thầy cô đẩy sẵn.
@@ -706,7 +704,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 | 4 | **"Có học" — ba đường** (bản 4, 02/09) | `laNgayCoHoc`: **10 câu ĐÃ LƯU, không tính Bỏ qua** (`MOC_CAU_CO_HOC`, `cauTinhNgayHoc` — G1 10/12/2026) · **hoặc** đạt chuỗi hôm đó · **hoặc** ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào). Em làm 1–9 câu mà không có hai đường kia thì gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
-| 6b | **Thiếu file SQL: ba mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V23, V25** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. **V24, V26** (`KHO_BAN_DOI_LUAT`): chưa dán thì web giữ luật cũ, cũng không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
+| 6b | **Thiếu file SQL: ba mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **các em không làm bài được** (V15, V16 — web bỏ đường ghi cũ 23/12) hoặc **mất kết quả học thật**. **V19–V23, V25** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. **V24, V26** (`KHO_BAN_DOI_LUAT`): chưa dán thì web giữ luật cũ, cũng không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
 
 ---
 
@@ -782,8 +780,7 @@ Dựng kho mới thì chạy đúng thứ tự trong bảng đó, từ trên xu�
 
 **V12 làm gì:** dồn ba lệnh ghi của một câu trả lời (câu trả lời · bậc mới của từ ·
 tiến độ phiên) vào **một hàm chạy trên máy chủ**, để chúng cùng thành công hoặc cùng
-không. Kho nào chưa chạy thì trang học sinh **tự dò và quay về cách cũ** — không vỡ gì, chỉ là
-mất tính nguyên khối. Chạy xong là tự dùng cách mới, không phải deploy lại.
+không. Nay hàm ấy là `ghi_luot_tra_loi_v15` và là đường ghi DUY NHẤT: kho thiếu hàm thì web báo tên file phải chạy.
 
 ⚠️ V12 **không** chứa công thức SRS. `applyFirstOfDay()` trong `js/engine3.js` vẫn là
 nơi DUY NHẤT tính lịch ôn; hàm SQL chỉ nhận kết quả đã tính và chịu trách nhiệm ghi.

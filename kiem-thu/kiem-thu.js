@@ -4711,12 +4711,15 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         return "doạ mất kết quả học, trong khi V19–V21 chỉ làm web nhanh hơn";
       if (!/không mất kết quả học nào/.test(h))
         return "không nói rõ là không mất gì — PG vẫn sẽ hoảng";
-      // và ngược lại: thiếu V15 thì PHẢI nói thẳng là mất kết quả học
+      // và ngược lại: thiếu V15/V16 thì các em không làm bài được (T4), thiếu V18 thì mất kết quả học — PHẢI nói thẳng
+      RPC_VER = 17;
+      const m3 = await chuongKho();
+      if (!/kết quả học của các em bị lặng lẽ bỏ qua/.test(m3[0] || "")) return "thiếu V18 mà không nói là mất kết quả học — PG sẽ để đó";
       RPC_VER = 14;
       const m2 = await chuongKho();
       if (!m2.length) return "kho ở bản 14 mà chuông im";
-      return /kết quả học của các em bị lặng lẽ bỏ qua/.test(m2[0])
-        ? true : "thiếu V15 mà không nói là mất kết quả học — PG sẽ để đó";
+      return /các em không làm bài được/.test(m2[0])
+        ? true : "thiếu V15 mà không nói là các em không làm bài được — PG sẽ để đó";
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
   });
 
