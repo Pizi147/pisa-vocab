@@ -219,9 +219,9 @@ màn hình không thấy gì lạ.
 | Việc | Tìm chữ |
 |---|---|
 | Ghi một lượt trả lời | `recordAttempt` · `chenLuotTraLoi` |
-| Ghi nguyên khối trên máy chủ (V12+) | `ghiLuotNguyenKhoi` · hàm SQL `ghi_luot_tra_loi` |
+| Ghi nguyên khối trên máy chủ — đường ghi DUY NHẤT (T4 23/12 bỏ đường lui V12–V18) · kho thiếu hàm thì báo tên file | `ghiLuotNguyenKhoi` · hàm SQL `ghi_luot_tra_loi_v15` · `loiKho` |
 | Buổi học xong chưa — đếm theo Ô CÂU (V15) | `phien_con_thieu` · `ghi_luot_tra_loi_v15` · `item_index` |
-| Hai tab chỉ ra MỘT buổi ôn (V15) | `lay_hoac_tao_phien_v15` · `_coHamTaoPhien` |
+| Hai tab chỉ ra MỘT phiên | `layHoacTaoPhien` · `lay_hoac_tao_phien_v16` |
 | Mã chống ghi trùng khi bấm lại | `idem_key` (V14) |
 | Tính bậc mới sau lượt đầu ngày | `applyFirstOfDay` · `dungSrsMoi` |
 | Tụt tạm rồi leo lại từng bậc | `recover_stage` |
@@ -396,7 +396,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy không tốn lượt mạng nào.
 
 **Ngày giờ (`common.js`)** — cả web tính theo **giờ Việt Nam (UTC+7 cố định)**:
-`ngayVN` · `todayStr` · `dauNgayVN` · `dauNgayKeTiepVN` · `addDaysStr`.
+`ngayVN` · `todayStr` · `dauNgayVN` · `addDaysStr`.
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
@@ -456,7 +456,7 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | Em làm xong hết mà buổi không tính là xong | `js/engine3.js` + `V15-…PHIEN-HOC…sql` | `phien_con_thieu` |
 | Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
 | Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
-| Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
+| Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `layHoacTaoPhien` |
 | Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (kho lưu được dấu từ V18) |
 | Từ đã thi xong bậc 5 mà bảng vẫn ghi "quá hạn 40 ngày" | `js/engine3.js` | `overdueDays` · `denHanRoi` · `cotSrs` |
 | Ô "Đã học hôm nay" đếm cả em chỉ bấm một câu | `admin.html` | `studiedToday` → `laNgayCoHoc` |

@@ -245,7 +245,6 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // (uq_attempt_idem / uq_attempt_o_cau). Đó là "đã ghi rồi", không phải lỗi.
   const R3_TRUNG_IDEM = (idemRot) => `(async function(){
     const chos = _choGuiLai; _choGuiLai = [0, 0, 0];
-    const cotCu = _coCotMaLuot; _coCotMaLuot = null;
     const goc = sb.from.bind(sb);
     let lanGui = 0, rot = ${idemRot};
     sb.from = (t) => {
@@ -271,12 +270,11 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         loi.push(null);
       } catch (e) { loi.push(e.message || String(e)); }
     }
-    sb.from = goc; _choGuiLai = chos; _coCotMaLuot = cotCu;
+    sb.from = goc; _choGuiLai = chos;
     return JSON.stringify({ loi, lanGui });
   })()`;
   await check("RÀ SOÁT 20/12 R3: Bỏ qua từ chưa học, lượt đã vào kho mà mất phản hồi → gửi lại KHÔNG báo lỗi, KHÔNG kẹt câu", async () => {
     const truocA = DB.question_attempts.length;
-    const cu = RPC_BAT, cuVer = RPC_VER; RPC_BAT = true; RPC_VER = 26;    // kho thật đang ở V26
     S.win.DB_TRUNG = (r) => DB.question_attempts.some(a => a.idem_key === r.idem_key && String(a.student_id) === String(r.student_id));
     try {
       const o = JSON.parse(await S.win.eval(R3_TRUNG_IDEM(1)));
@@ -285,7 +283,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (o.loi[0]) return "lần đầu báo lỗi đỏ dù lượt đã vào kho: " + o.loi[0];
       if (o.loi[1]) return "bấm Thử lại vẫn lỗi (em kẹt mãi ở câu này): " + o.loi[1];
       return true;
-    } finally { RPC_BAT = cu; RPC_VER = cuVer; DB.question_attempts.length = truocA; delete S.win.DB_TRUNG; }
+    } finally { DB.question_attempts.length = truocA; delete S.win.DB_TRUNG; }
   });
 
   // Lật trang bằng mốc: nhận về < 1000 dòng là HẾT (Supabase không cắt dưới 1000 — nhánh không-mốc cũng
@@ -1407,6 +1405,24 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const em = [...new Set(DB.srs_states.map(s => s.student_id))].join();
     return em === "s1" && DB.vocab_set_assignments[0].deadline_done ? true : "ép từ cho: " + em;
   }));
+  // ---- T4 (A13, 23/12/2026): kho thiếu hàm GHI thì dừng và nói tên file, không ghi kiểu cũ ----
+  await check("A13 T4: kho cũ (thiếu hàm ghi) — em thấy tên file để báo thầy/cô, thầy thấy tên file phải chạy, kho không bị ghi dở", async () => {
+    const cu = RPC_BAT, loi = [], dem = () => [DB.question_attempts, DB.srs_states, DB.study_sessions, DB.word_senses].map(x => x.length).join();
+    const P = loadPage("hoc-sinh.html"); await wait(400);
+    popCauTNCua(P)(); const truoc = dem();
+    RPC_BAT = false;
+    try {
+      await P.win.eval("answer(curSession.question_order[0], 0)");
+      const chu = P.win.document.getElementById("answer-zone").textContent;
+      if (!/báo thầy\/cô/.test(chu) || !chu.includes("V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql")) loi.push("em trả lời: " + chu.replace(/\s+/g, " ").slice(0, 160));
+      const mo = await P.win.eval(`layHoacTaoPhien({ student: "s1", kind: "exercise" }).then(() => "mở được", e => loiDeHieu(e))`);
+      if (!mo.includes("V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql")) loi.push("mở bài: " + mo);
+      const luu = await A.win.eval(`luuTuNguyenKhoi("w4", "attack", null, [{ id: "d4", pos: "noun", def: "x", ex: "", syn: "" }], {}).then(() => "lưu được", e => e.message)`);
+      if (!luu.includes("V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql") || !/thư mục sql/.test(luu)) loi.push("thầy sửa từ: " + luu);
+      if (dem() !== truoc) loi.push("kho bị ghi dở: " + truoc + " → " + dem());
+    } finally { RPC_BAT = cu; }
+    return loi.length ? loi.join(" · ") : true;
+  });
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });

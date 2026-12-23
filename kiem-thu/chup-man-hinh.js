@@ -300,7 +300,9 @@ window.LOI_MANG = () => { const q = new Proxy({}, { get: (_, k) => k === "then"
 window.APP_CONFIG = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "x" };
 // rpc trả "chưa có hàm" = đường lui (đọc bảng trực tiếp), như kiem-thu-mobile.js
 window.supabase = { createClient: () => ({ from: tu,
-  rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
+  rpc: (ten, a) => Promise.resolve(ten === "ghi_luot_tra_loi_v15"
+    ? { data: { first_of_day: true, o_xong: true, phien_xong: !!a.p_done, current_index: a.p_next_index, status: "in_progress", con_thieu: [], v: 15 }, error: null }
+    : { data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
   auth: { getSession: async () => ({ data: { session: null } }) } }) };
 // trang đăng nhập giáo viên có phiên quản trị là tự chuyển sang admin.html
 if (!location.pathname.endsWith("admin-login.html")) localStorage.setItem("vocab_admin", "1");

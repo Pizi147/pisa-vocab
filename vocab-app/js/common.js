@@ -129,12 +129,8 @@ const BANG_XOA_KEO = {
 // ⚠️ THÊM MỘT HÀM RPC CÓ GHI THÌ PHẢI THÊM MỘT DÒNG Ở ĐÂY. Có phép thử canh.
 const RPC_GHI_BANG = {
   ghi_luot_tra_loi_v15:       ["question_attempts", "srs_states", "study_sessions"],
-  ghi_luot_tra_loi:           ["question_attempts", "srs_states", "study_sessions"],
   lay_hoac_tao_phien_v16:     ["study_sessions"],
-  lay_hoac_tao_phien_v15:     ["study_sessions"],
-  lay_hoac_tao_phien_on:      ["study_sessions"],
   cap_nhat_tien_do_phien_v16: ["study_sessions"],
-  luu_tu_va_nghia:            ["vocab_words", "word_senses", "word_synonyms", "questions"],
   luu_tu_va_nghia_v17:        ["vocab_words", "word_senses", "word_synonyms", "questions"]
 };
 (function wrapRpc() {
@@ -354,11 +350,6 @@ function ngayVN(d = new Date()) {
 // mang múi giờ nên trình duyệt hiểu là giờ MÁY, còn kho hiểu là giờ khác —
 // hai bên lệch nhau đúng 7 tiếng. Câu em làm lúc 1 giờ sáng bị tính sang hôm qua.
 function dauNgayVN(ngay) { return new Date(ngay + "T00:00:00+07:00").toISOString(); }
-function dauNgayKeTiepVN(ngay) {
-  const d = new Date(ngay + "T00:00:00+07:00");
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString();
-}
 function todayStr() { return ngayVN(); }
 function gioVN(d = new Date()) { return new Date(d.getTime() + LECH_GIO_VN).getUTCHours(); }
 function addDaysStr(n) { return ngayVN(new Date(Date.now() + n * 864e5)); }

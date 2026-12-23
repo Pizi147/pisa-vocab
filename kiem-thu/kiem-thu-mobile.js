@@ -73,10 +73,12 @@ window.supabase = { createClient: () => {
   // ⚠️ PHẢI CÓ rpc, KHÔNG ĐƯỢC THIẾU. Bản giả cũ chỉ có from(), nên khi web bắt đầu
   // gọi hàm tóm tắt của V21 thì sb.rpc là undefined — mọi trang quản trị nổ ngay lúc
   // nạp, và bộ phép thử này TREO thay vì báo đỏ (đã dính đúng thế 27/08/2026).
-  // Trả về đúng lỗi "chưa có hàm" của PostgREST = dựng lại cảnh kho CHƯA chạy V21,
-  // tức là ĐƯỜNG LUI — đúng thứ cần được kiểm nhiều nhất.
-  return { from: () => q, rpc: () => Promise.resolve({ data: null,
-    error: { code: "PGRST202", message: "Could not find the function" } }) };
+  // Hàm tóm tắt: trả đúng lỗi "chưa có hàm" của PostgREST = dựng lại cảnh kho CHƯA chạy V21,
+  // tức là ĐƯỜNG LUI. Hàm GHI lượt trả lời thì phải có: web không còn đường ghi cũ (T4, 23/12/2026).
+  return { from: () => q, rpc: (ten, a) => Promise.resolve(ten === "ghi_luot_tra_loi_v15"
+    ? { data: { first_of_day: true, o_xong: true, phien_xong: !!a.p_done, current_index: a.p_next_index,
+                status: a.p_done ? "completed" : "in_progress", con_thieu: [], v: 15 }, error: null }
+    : { data: null, error: { code: "PGRST202", message: "Could not find the function" } }) };
 } };
 localStorage.setItem("vocab_admin", "1");
 localStorage.setItem("vocab_student", JSON.stringify({
