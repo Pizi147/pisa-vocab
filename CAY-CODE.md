@@ -69,6 +69,9 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)
 │   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
 │   ├── mo-phong-game.js       GAME NHÁP — chạy luật game trên bản sao lưu, in cân bằng cả lớp (không phải phép thử)
+│   ├── kich-ban-ngay.js       KHUNG kịch bản nhiều ngày phía em (đồng hồ giả): so số mọi màn mỗi ngày
+│   ├── kich-ban-ds.js         DANH SÁCH kịch bản (nghỉ mấy ngày · qua 0h · hai máy · đổi lớp · em bất kỳ…)
+│   ├── kich-ban-chay-tay.js   In bảng từng ngày của một kịch bản (không phải phép thử)
 │   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
@@ -495,6 +498,8 @@ Trong `kiem-thu.js`:
 | **Muốn thêm ô chỉ số riêng cho thầy/cô** | `js/engine3.js` | `mountActivity(..., { oThem: [...] })` → `chartKpis` |
 | **Ô "Ngày học" của lớp luôn đầy (14/14)** | `js/engine3.js` | `emCoHocKy` — đếm theo TỪNG em, đừng cộng tổng cả lớp |
 | **Em hụt một ngày mà chuỗi không đứt** (hoặc hụt mà vẫn đứt) | `js/chuoi.js` | `demChuoi` — 1 ngày thiếu kẹp giữa 2 ngày có chuỗi, mỗi 7 ngày 1 lần |
+| **Em học rồi đóng web / không qua Trang chủ mà mất chuỗi** | `hoc-sinh.html` | `vaDauNgay` — gọi ở màn xong bài tập, lúc mở thẳng màn khác, lúc quay lại web sang ngày mới |
+| **Em làm hết mà không có chuỗi vì chưa đủ 15/20 từ** | `engine3.js` | `mocTuChuoi` · câu báo ở `loiGiuChuoi` |
 | **Học 23:50, tải lại trang sau 0h mất buổi** | `js/engine3.js` | `phienOnDoHomQua` · `dongPhienOnCu` (chừa hôm qua khi < `GIO_CHO_LAM_TIEP`) |
 | **Câu đúng sang câu kế nhanh/chậm quá** | `hoc-sinh.html` | `CHO_SAU_DUNG_MS` (400) |
 | **Nối từ nhầm một lần mà hai từ bị sai** | `hoc-sinh.html` | `renderMatchingGroup` — chỉ `mistakes[sel.id]` |
