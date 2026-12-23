@@ -2,19 +2,16 @@
 Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #118). main có PR #97–#118. Cache v194.
-- 5 session vòng 2 (K1 K2 H C T) đã archive 23/12. Đợt làm đề xuất gộp, giao 11:19 UTC 23/12 từ f97552a:
-  L (đã archive) · G (đã archive)
-  C session_01QgWEDBfZitjuoqz2wLUm5m claude/vong-2b-c-chu (Opus medium, gộp CUỐI) · H session_01QgWEDB7cbgZjmiyFzq5Z3m claude/vong-2b-h-toc-do (Opus high)
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #119). main có PR #97–#119. Cache v195.
+- Không còn session con chạy. L G C H (vòng 2b) đã archive 23/12 (đã kiểm list_events: chỉ có lời tự gửi khi chạy lại sau giới hạn 5 giờ).
 
-## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
-- → làm A1–A13 + B1–B15 theo cột "Em khuyên" (B3 = phương án a). B16 (SQL) chờ kết quả SOI-TRUY-VAN-CHAM.sql.
-- B13 BỎ: bảng ghi sai lý do (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày). CẦN BÁO PG khi báo kết quả.
-- L XONG 14:32 (6d578a3, 7 việc, 16 phép thử) → ĐÃ GỘP, npm test 1215·173·306·15, 0 lỗi; ảnh ổn. CẦN BÁO PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ các từ đó.
-- G XONG 14:37 (84662fe, 6 việc + nút "Xếp vào lớp" cho em chưa xếp lớp; 160→4 bấm) → ĐÃ GỘP, npm test 1225·173·306·15, 0 lỗi; ảnh ổn. C đã merge L+G (561f67e, 1235·173·306·15, diff đã rà ổn) — H XONG 05bdf8f (GitHub xanh, 1236·173·306·15 + mobile bản gói 306) ĐÃ GỘP; C merge lần cuối. Sau CACHE v195: `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/. B13 bỏ.
-- A1–A13 em khuyên làm luôn · B1–B16 cần PG quyết (cột "Em khuyên"). Gác: K2-3, C-10 (đụng mật khẩu).
-- Kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md: L luật hạn+chuỗi · G trang thầy · C chữ · H tốc độ+GitHub xanh (song song), rồi đợt nội bộ A13. Gộp L→G→H→C, CACHE v195, 1 PR.
-- A12: GitHub đỏ 1 mục mobile từ 21/12 ("pop: dòng từ @360px … phiên âm rơi xuống dòng dù vừa") — phông máy GitHub khác; ở máy kiểm xanh. #115–#118 merge với đúng lỗi này. Bộ sao lưu không chạy trên GitHub (đứng sau mobile).
+## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
+- Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
+- Đã làm A1–A12 + B1–B12, B14, B15. B13 BỎ (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày — bảng ghi sai, đã báo PG).
+- Còn lại: A13 việc nội bộ (T3 T4 T7 T8 T9 T11 T12) · B16 SQL gom số (chờ SOI-TRUY-VAN-CHAM.sql; chuông thầy 15,7 s, Tiến độ em 4,9 s trên 3G) · "Xóa mục đã chọn" chưa ghi số em.
+- Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
+- BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
+- npm test cuối: 1246 · 173 · 306 · 15 + test:mobile:goi 306, 0 lỗi.
 
 ## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé" → PR #118 ĐÃ MERGE (v194)
 - PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!"
@@ -23,7 +20,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Khung kịch bản nhiều ngày: kiem-thu/kich-ban-ngay.js (K1). KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
-- Bản cuối (L+G+H+C, CACHE v195, đã dong-goi): npm test 1246·173·306·15 + test:mobile:goi 306, 0 lỗi; ảnh ổn. → PR (đang tạo).
+- (trống)
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
 - RÀ SOÁT TOÀN DIỆN 20/12 ("rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn")
@@ -56,7 +53,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Bảng đề xuất gộp 23/12 (chờ PG duyệt).
+- A13 nội bộ (1 session, Opus medium) · B16 khi có kết quả SOI-TRUY-VAN-CHAM.sql.
 - Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm). SOI-TRUY-VAN-CHAM.sql: PG chưa gửi kết quả.
 
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
