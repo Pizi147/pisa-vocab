@@ -40,6 +40,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi" · L6 PG: "oke tăng giới hạn chung lên"
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
+- L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 
 ## Lịch đã hẹn
 - trig_013sjFYdbgjirA3boTp8no88: 15:48 UTC 23/12 tự kiểm lần 2 (11:20 cả 4 chạm giới hạn 5 giờ của tài khoản, 14:16 chạy lại).
@@ -52,8 +53,6 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
 
-## Đợt L7+L8 15/12 — lời PG: "Làm 2 việc nhỏ" (L7 cảnh báo cạnh nút Lưu Cài đặt · L8 tài liệu tự mâu thuẫn)
-- → PR #114 ĐÃ MERGE 15/12 (CACHE v191), npm test 1065·173·271·8.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
 - Bảng đề xuất gộp 23/12 (chờ PG duyệt).
