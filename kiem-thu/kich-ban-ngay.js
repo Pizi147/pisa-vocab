@@ -12,6 +12,9 @@
 //        dung(k),                             dựng lớp / em / bộ ban đầu
 //        thay(k, i, ngay),                    việc của thầy đầu ngày thứ i (đếm từ 0)
 //        hoc: async (k, i, ngay) => …,        em làm gì hôm đó; trả "vang" = không mở web
+//        soThay: false,                       bỏ so với bảng Tồn đọng của thầy (đỡ dựng trang admin)
+//        khongDau,                            true = em không đi qua trang chủ: khung không tự đọc số
+//        khongCuoi,                           true = em đóng tab ở màn kết quả: không đọc số cuối buổi
 //        them(k, i, so) }                     lỗi riêng của kịch bản: trả chuỗi / mảng chuỗi
 const congNgay = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const cho = ms => new Promise(r => setTimeout(r, ms));
@@ -52,12 +55,15 @@ const MA_TRANG = `
     return curSession && curSession.kind === "exercise" ? window.__lamNot(dung) : null;
   };
   window.__so = async function () {
-    const chu = id => (document.getElementById(id)?.textContent || "").replace(/\\s+/g, " ").trim();
+    const chu = id => { const e = document.getElementById(id);      // thẻ đang ẩn = em không đọc được
+      return !e || e.style.display === "none" || e.classList.contains("hidden") ? "" : e.textContent.replace(/\\s+/g, " ").trim(); };
     const r = {};
     await showHome(); await new Promise(x => setTimeout(x, 20));
     // về trang chủ lần nữa: dấu chuỗi ghi ở nền lúc vẽ lần đầu, em thấy số đúng ở lần vẽ sau
     r.chipDau = chu("chip-chuoi"); await showHome();
     r.chip = chu("chip-chuoi"); r.nut = chu("cta-main"); r.khoi = chu("goal-card"); r.the = chu("sets-list");
+    r.theBo = Object.fromEntries([...document.querySelectorAll("#sets-list .set-card")].map(e =>
+      [e.querySelector(".sc-title").textContent, { hoc: e.querySelector(".sc-bar b").textContent, nhan: [...e.querySelectorAll(".sc-tags .badge")].map(b => b.textContent.replace(/\\s+/g, " ").trim()) }]));
     const bk = await layBuckets(), st = await reviewBucketStatus(student.id), act = await getStudentActivity(student.id);
     r.od2 = bk.od2.length; r.od1 = bk.od1.length; r.today = bk.today.length; r.cho = bk.hoanLai.length; r.quaCu = bk.quaCu.length;
     r.dangHoc = bk.soTuDangHoc; r.batBuoc = demConLaiBatBuoc(bk, st).tu; r.xong = xongToanBoReviewFlow(bk, st);
@@ -68,7 +74,7 @@ const MA_TRANG = `
     const o = [...document.querySelectorAll("#pg-tiles .tile")].map(e => ({ so: e.querySelector(".t-val").textContent, phu: e.querySelector(".t-sub").textContent }));
     r.oCanOn = o[1]; r.oChuoi = o[2]; r.oNho = o[0]; r.nhip = chu("pg-nhip");
     const kpi = [...document.querySelectorAll("#pg-chart .kpi")].map(e => e.textContent.replace(/\\s+/g, " ").trim());
-    r.bdChuoi = (kpi.find(x => /Đạt chuỗi/.test(x)) || "").match(/^(\\d+|—)/)?.[1]; r.bdNgayHoc = (kpi.find(x => /Ngày học/.test(x)) || "").match(/^\\d+/)?.[0];
+    r.bdChuoi = (kpi.find(x => /Đạt chuỗi/.test(x)) || "").match(/^(\\d+|—)/)?.[1]; r.bdTu = _actState["pg-chart"].opts.tuDangHoc; r.bdNgayHoc = (kpi.find(x => /Ngày học/.test(x)) || "").match(/^\\d+/)?.[0];
     await showHome();
     return r;
   };`;
@@ -77,9 +83,9 @@ const MA_TRANG = `
 function doiChieu(r, ngay) {
   const loi = [], so = (chu, re) => { const m = String(chu || "").match(re); return m ? +m[1] : null; };
   const noi = (dk, chu) => { if (!dk) loi.push(chu); };
-  const nut = so(r.nut, /— (\d+) từ/), hub = so(r.hub, /— (\d+) từ/);
+  const nut = so(r.nut, /— (\d+) từ/), hub = so(r.hub, /— (\d+) từ/);   // lượt phụ ở Ôn tập phải nói rõ là "không bắt buộc"
   noi(r.od2 <= 50 && r.od1 <= 50 && r.today <= 50 && r.od2 + r.od1 + r.today <= 80, `vượt trần 50/80: ${r.od2}+${r.od1}+${r.today}`);
-  if (nut != null || hub != null) noi(nut === hub, `nút trang chủ ${nut} ≠ nút Ôn tập ${hub}`);
+  if (nut != null || (hub != null && !/không bắt buộc/.test(r.hub))) noi(nut === hub, `nút trang chủ ${nut} ≠ nút Ôn tập ${hub}`);
   if (nut != null) noi(nut === r.batBuoc, `nút trang chủ ${nut} ≠ còn bắt buộc ${r.batBuoc}`);
   noi(String(r.oCanOn?.so) === String(r.batBuoc), `ô Cần ôn ${r.oCanOn?.so} ≠ còn bắt buộc ${r.batBuoc}`);
   // đã làm X/Y ở trang chủ = "Hôm nay có Y từ đến hạn — em đã làm X từ" ở Ôn tập
@@ -92,7 +98,8 @@ function doiChieu(r, ngay) {
   const chip = so(r.chip, /(\d+) ngày/), hienDung = r.chuoi || r.choGiu || 0;
   noi(chip === hienDung, `chip chuỗi ${chip} ≠ ${hienDung}`);
   noi(so(r.oChuoi?.so, /(\d+)/) === hienDung, `ô Chuỗi ở Tiến độ ${r.oChuoi?.so} ≠ chip trang chủ ${chip}`);
-  noi(r.bdChuoi === String(r.chuoi), `biểu đồ Đạt chuỗi ${r.bdChuoi} ≠ ${r.chuoi}`);
+  noi(r.bdChuoi === String(hienDung), `biểu đồ Đạt chuỗi ${r.bdChuoi} ≠ ${hienDung}`);
+  noi(r.bdTu === r.dangHoc, `biểu đồ xét ngưỡng 20 từ bằng ${r.bdTu} từ đang học, chuỗi dùng ${r.dangHoc}`);
   // lời hứa phải đúng với kho: nói "đã giữ" / "vẫn giữ nguyên" thì hôm nay phải nằm trong chuỗi
   const coHomNay = r.ngayChuoi.includes(ngay);
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
@@ -100,9 +107,36 @@ function doiChieu(r, ngay) {
   return loi;
 }
 
-// m = { DB, loadPage, dat(tên biến kho giả, giá trị) } — lấy từ phạm vi kiem-thu.js
+// Thẻ bộ "đã học x/y" + nhãn trễ hạn so với đếm thẳng trong kho (không mượn hàm của web).
+function doiTheBo(r, DB, ngay) {
+  const loi = [], em = DB.students.find(s => s.id === "s1");
+  DB.vocab_sets.forEach(b => {
+    const giao = DB.vocab_set_assignments.filter(a => a.set_id === b.id && (a.student_id === em.id || (a.class_id && a.class_id === em.class_id)));
+    const the = r.theBo[b.title];
+    if (!giao.length && !b.is_published) { if (the) loi.push(`thẻ "${b.title}" còn hiện dù em không được giao`); return; }
+    if (!the) return loi.push(`thiếu thẻ "${b.title}"`);
+    const tu = DB.vocab_words.filter(w => w.set_id === b.id);
+    const hoc = tu.filter(w => { const s = DB.srs_states.find(x => x.word_id === w.id && x.student_id === em.id);
+      return s && !s.self_retired && (s.is_retired || (s.stage >= 1 && !s.auto_qua_han)); }).length;
+    if (the.hoc !== hoc + "/" + tu.length) loi.push(`thẻ "${b.title}" ghi ${the.hoc}, kho ${hoc}/${tu.length}`);
+    const han = giao.filter(a => a.deadline && !a.deadline_done).map(a => a.deadline).sort()[0], tre = han ? Math.round((Date.parse(ngay) - Date.parse(han)) / 864e5) : 0;
+    const ghi = (the.nhan.join(" | ").match(/Trễ hạn (\d+)/) || [])[1];
+    const dau = the.nhan.map(x => x.split(" · ")[0]);
+    if (new Set(dau).size < dau.length) loi.push(`thẻ "${b.title}" lặp nhãn: ${the.nhan.join(" | ")}`);
+    if (tre > 0 && hoc < tu.length ? +ghi !== tre : ghi) loi.push(`thẻ "${b.title}" nhãn "${the.nhan.join(" | ")}", kho trễ ${tre} ngày, còn ${tu.length - hoc} từ`);
+  });
+  return loi;
+}
+
+// m = { DB, loadPage, batKhoMoi() → hàm trả lại cờ cũ } — lấy từ phạm vi kiem-thu.js
 function taoKhung(m) {
   const { DB, loadPage } = m;
+  // Bảng Tồn đọng của trang thầy, tính bằng đúng hàm của admin.html, trên kho lúc em CHƯA mở web hôm đó.
+  const thayNhin = async k => {
+    if (!k.A) { k.A = loadPage("admin.html"); k.mo.push(k.A); await cho(300); }
+    const t = k.A.win.tinhTonDong(JSON.parse(JSON.stringify(DB.srs_states)), DB.students, DB.vocab_words, DB.vocab_sets, DB.vocab_set_assignments);
+    return { tonDong: (t.ems.find(e => e.sid === "s1") || { n: 0 }).n };
+  };
   return async function chay(kb) {
     const RD = Date; let lech = 0;
     const lop = R => class extends R {
@@ -113,7 +147,7 @@ function taoKhung(m) {
     globalThis.Date = lop(RD); globalThis.__DONG_HO_GIA = win => { win.Date = lop(win.Date); win.console.warn = () => {}; };
     const bang = [], loi = [], mo = [];
     const k = {
-      DB, bang, ngay: kb.ngayDau, P: null,
+      DB, bang, mo, ngay: kb.ngayDau, P: null,
       datGio(d, h = 19, p = 30) { const [y, mo2, dd] = d.split("-").map(Number); lech = RD.UTC(y, mo2 - 1, dd, h - 7, p) - RD.now(); k.ngay = d; },
       bo(id, soTu, o = {}) {
         DB.vocab_sets.push({ id, title: o.ten || "Bộ " + id, group_id: "g1", is_published: !!o.chung, sort_order: DB.vocab_sets.length, description: "" });
@@ -122,7 +156,7 @@ function taoKhung(m) {
       },
       giao(id, o = {}) { DB.vocab_set_assignments.push({ id: "a" + id + (o.em || o.lop || "c1"), set_id: id, class_id: o.em ? null : o.lop || "c1", student_id: o.em || null, deadline: o.han || null, deadline_done: false }); },
       themTu(id, soTu) {
-        const n0 = DB.vocab_words.filter(w => w.set_id === id).length;
+        const n0 = Math.max(-1, ...DB.vocab_words.filter(w => w.set_id === id).map(w => +w.id.slice(id.length + 1))) + 1;
         for (let i = n0; i < n0 + soTu; i++) {
           const w = `${id}w${i}`;
           DB.vocab_words.push({ id: w, term: `${"bcdfghjklm"[i % 10]}${"aeiou"[i % 5]}n${w.toLowerCase()}`, phonetic: null, set_id: id, created_at: "2026-01-01T00:00:00Z" });
@@ -131,6 +165,8 @@ function taoKhung(m) {
         }
       },
       xoaTu(w) { ["vocab_words", "word_senses", "srs_states"].forEach(b => { for (let i = DB[b].length - 1; i >= 0; i--) if (DB[b][i].id === w || DB[b][i].word_id === w) DB[b].splice(i, 1); }); },
+      xoaHan() { DB.srs_states.forEach(x => { x.next_review_date = congNgay(k.ngay, 5); }); },     // hôm nay thành ngày rảnh
+      coDau: d => DB.study_sessions.some(s => (s.kind === "flow" || s.kind === "visit") && String(s.session_date).slice(0, 10) === d),
       srs: w => DB.srs_states.find(x => x.word_id === w),
       em: () => DB.students.find(s => s.id === "s1"),
       async moTrang() {
@@ -154,13 +190,22 @@ function taoKhung(m) {
         if (kb.thay) await kb.thay(k, i, ngay);
         if (kb.vang && kb.vang(i)) { bang.push({ ngay, vang: true }); continue; }
         if (!k.P || !kb.giuTrang) k.P = await k.moTrang(); else await k.quayLaiTab();
-        const thay = m.thayNhin ? await m.thayNhin(k) : null;      // thầy xem TRƯỚC khi em mở web
+        const thay = kb.soThay === false ? null : await thayNhin(k);      // thầy xem TRƯỚC khi em mở web
+        if (kb.khongDau) {                       // em không đi qua trang chủ hôm đó
+          await kb.hoc(k, i, ngay); bang.push({ ngay, vang: true });
+          [].concat(await kb.them(k, i, {}) || []).forEach(l => k.bao(l));
+          if (!kb.giuTrang) k.P.win.close(); continue;
+        }
         const dau = await k.lam("return await __so();");
-        if (thay && thay.tonDong !== dau.cho && !kb.boSoThay) k.bao(`bảng Tồn đọng của thầy ${thay.tonDong} từ ≠ em có ${dau.cho} từ chờ`);
+        if (thay && thay.tonDong !== dau.cho) k.bao(`bảng Tồn đọng của thầy ${thay.tonDong} từ ≠ em có ${dau.cho} từ chờ`);
+        doiTheBo(dau, DB, ngay).forEach(l => k.bao("đầu buổi — " + l));
         doiChieu(dau, ngay).forEach(l => k.bao("đầu buổi — " + l));
         await (kb.hoc ? kb.hoc(k, i, ngay, dau) : k.lam("return await __onHet();"));
         // khongCuoi: em đóng tab ngay ở màn kết quả → chỉ có số đọc đầu buổi
         const cuoi = kb.khongCuoi ? dau : await k.lam("return await __so();");
+        if (!kb.khongCuoi) doiTheBo(cuoi, DB, k.ngay).forEach(l => k.bao("cuối buổi — " + l));
+        // xong phần bắt buộc + đủ 20 từ đang học → kho phải có dấu ngày
+        if (!kb.khongCuoi && k.ngay === ngay && cuoi.xong && cuoi.dangHoc >= 20 && !cuoi.ngayChuoi.includes(ngay)) k.bao("xong hết, " + cuoi.dangHoc + " từ đang học mà không có dấu hôm nay");
         if (!kb.khongCuoi) doiChieu(cuoi, k.ngay).forEach(l => k.bao("cuối buổi — " + l));
         // khối Hôm nay hứa "xong là giữ chuỗi" lúc đầu buổi, em xong hết → kho phải có dấu
         if (/giữ chuỗi/.test(dau.khoi) && !/đã giữ được/.test(dau.khoi) && cuoi.xong && !kb.khongCuoi && k.ngay === ngay && !cuoi.ngayChuoi.includes(ngay))

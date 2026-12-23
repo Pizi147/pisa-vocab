@@ -638,12 +638,15 @@ const MOC_TU_DANG_HOC = 20;       // từ ngày 8 trở đi
 const MOC_TU_ONBOARDING = 15;     // ngày 2-7
 const NGAY_ONBOARDING = 7;
 function duDieuKienChuoi(soTuDangHoc, ngayDauTien, homNay) {
-  const n = soTuDangHoc || 0;
   if (ngayDauTien === false) return false;             // chưa từng trả lời câu nào
-  if (!ngayDauTien) return true;                       // chưa biết → ngày 1
+  return (soTuDangHoc || 0) >= mocTuChuoi(ngayDauTien, homNay);
+}
+// Hôm đó cần bao nhiêu từ đang học mới nhận chuỗi: 0 (ngày 1, hoặc chưa biết / chưa có ngày đầu) · 15 · 20.
+function mocTuChuoi(ngayDauTien, homNay) {
+  if (!ngayDauTien) return 0;
   const thu = daysBetweenStr(ngayDauTien, homNay || todayStr()) + 1;
-  if (!(thu > 1)) return true;                         // ngày 1 (hoặc ngày lệch âm)
-  return n >= (thu <= NGAY_ONBOARDING ? MOC_TU_ONBOARDING : MOC_TU_DANG_HOC);
+  if (!(thu > 1)) return 0;                            // ngày 1 (hoặc ngày lệch âm)
+  return thu <= NGAY_ONBOARDING ? MOC_TU_ONBOARDING : MOC_TU_DANG_HOC;
 }
 // ============================================================
 // "TỪ ĐANG HỌC" — MỘT ĐỊNH NGHĨA DUY NHẤT  (PG chốt 02/09/2026, bản 5)
@@ -5740,13 +5743,16 @@ function mucCuaNgayCu(bk, lui, status) {
 }
 // dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
 // choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày 🧊".
-function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0) {
+// ngayDau = getStudentActivity().ngayDau: để KHÔNG hứa chuỗi khi em chưa đủ 15/20 từ đang học (vòng 2 · K1).
+function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null) {
   const bang = (dongBang || []).filter(d => d >= addDaysStr(-6)).pop();   // 7 ngày: hôm nay + 6 ngày trước
-  const cau = _loiGiuChuoi(bk, status, daCo, choGiu);
+  const cau = _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau);
   return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi tuần 1 ngày).` : cau;
 }
-function _loiGiuChuoi(bk, status, daCo, choGiu) {
+function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
+  const moc = mocTuChuoi(ngayDau);
+  if (bk?.soTuDangHoc < moc) return `Chuỗi ngày cần ít nhất ${moc} từ đang học — em đang có ${bk.soTuDangHoc} từ.`;
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
   ["od2", "od1", "today"].forEach(k => {
@@ -5893,6 +5899,9 @@ async function _getStudentActivityThat(studentId, nDays) {
   // bản cũ cho em ấy chuỗi 30 ngày mà chưa học một chữ nào. Phải có ÍT NHẤT MỘT
   // ngày học thật (có làm bài, hoặc có dấu xong-flow) thì ngày rảnh mới được cộng.
   // ⚠️ Dấu xong-flow đọc từ 2000-01-01 nên nó biết cả quá khứ xa, không chỉ 91 ngày.
+  // Ngày trả lời đầu tiên (cho mocTuChuoi): sớm nhất trong cửa sổ 91 ngày. Không có câu nào mà có dấu cũ = đã học
+  // từ lâu; ngày sớm nhất chạm mép cửa sổ cũng thế — cả hai đều quá 7 ngày nên ra đúng mốc 20 từ.
+  const ngayDau = [...days].sort()[0] || (ngayFlow.size ? "2000-01-01" : false);
   const tungHocThat = days.size > 0 || ngayFlow.size > 0;
   if (tungHocThat) ngayRanh.forEach(d => days.add(d));
   ngayFlow.forEach(d => days.add(d));
@@ -5927,7 +5936,8 @@ async function _getStudentActivityThat(studentId, nDays) {
            // ngày đóng băng của chuỗi hiện tại — câu 🧊 ở khối Hôm nay (loiGiuChuoi)
            ngayDongBang: duDuLieu ? dem.ngayDongBang : [],
            // hôm qua hụt, còn đóng băng → làm xong hôm nay thì giữ được chuỗi bấy nhiêu ngày (chip + khối Hôm nay)
-           choGiuChuoi: duDuLieu ? dem.choGiu : 0 };
+           choGiuChuoi: duDuLieu ? dem.choGiu : 0,
+           ngayDau: duDuLieu ? ngayDau : null };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
@@ -6685,7 +6695,8 @@ async function drawActivity(elId, key) {
       activitySeries(st.ids, r.days, st.opts.tuDangHocTheoEm || null),
       motEm ? getStudentActivity(st.ids).catch(() => null) : null]);
     // null = chưa đọc đủ → ô ghi "—", KHÔNG lùi về đếm trong khung (số nhỏ hơn sự thật)
-    if (motEm) chuoi = act && act.streak != null ? act.streak : null;
+    // opts.chuoiGiu (chỉ trang em): sáng sau ngày hụt còn đóng băng → "9 🧊" như chip Trang chủ, không ghi 0
+    if (motEm) chuoi = act && act.streak != null ? act.streak || (st.opts.chuoiGiu ? st.opts.chuoiGiu + " 🧊" : 0) : null;
   }
   catch (e) {
     if (_actState[elId] !== st) return;

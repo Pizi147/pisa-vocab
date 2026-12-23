@@ -7151,7 +7151,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   check("nhịp học: học ÍT ĐI thì nói thẳng, không khen bừa", () => {
     S.win.eval(`veNhipHoc({ tuanNay: 3, tuanTruoc: 10 })`);
     const t = sd.getElementById("pg-nhip").textContent;
-    if (!/ít hơn tuần trước/.test(t)) return "không nói rõ là ít đi: " + t.slice(0, 60);
+    if (!/ít hơn 7 ngày trước đó/.test(t)) return "không nói rõ là ít đi: " + t.slice(0, 60);
     return /tốt|giỏi|tuyệt/i.test(t) ? "vẫn khen dù em học ít đi" : true;
   });
   check("nhịp học: chưa có dữ liệu thì KHÔNG bịa ra so sánh", () => {

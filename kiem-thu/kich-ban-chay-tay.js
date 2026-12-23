@@ -19,6 +19,7 @@ const chay = taoKhung({ DB: M.DB, loadPage: M.loadPage,
       "qh2/qh1/nay": `${b.dau.od2}/${b.dau.od1}/${b.dau.today}`, chờ: b.dau.cho, "đang học": b.cuoi.dangHoc, "từ mới": b.cuoi.tuMoi,
       "chuỗi đầu→cuối": `${b.dau.chuoi}${b.dau.choGiu ? "(🧊" + b.dau.choGiu + ")" : ""}→${b.cuoi.chuoi}`, "chuỗi có hôm nay": b.cuoi.ngayChuoi.includes(b.ngay),
       "khối cuối ngày": b.cuoi.khoi.slice(0, 110) }));
+    if (process.env.THE) bang.forEach(b => b.dau && console.log(b.ngay.slice(5), JSON.stringify(b.cuoi.theBo), b.cuoi.nut));
     console.log(loi.length ? "LỆCH:\n  " + [...new Set(loi)].slice(0, 40).join("\n  ") : "✓ mọi màn khớp");
   }
   process.exit(0);
