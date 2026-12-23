@@ -8,6 +8,7 @@ Mục tiêu: bắt lỗi **trước** khi học sinh gặp phải. Làm hết kh
 
 Web chạy thử ở máy vẫn nối vào **đúng cơ sở dữ liệu thật**. Nên tuyệt đối không nghịch trên dữ liệu học sinh thật.
 
+0. Mở **GitHub Desktop** → **Fetch origin** → có **Pull origin** thì bấm. Quên bước này là thử nhầm **bản cũ**.
 1. Nhấp đúp `CHAY-THU-TAI-MAY.bat` ở thư mục này. Trình duyệt sẽ tự mở trang đăng nhập.
 2. Vào **Quản trị → Lớp & Học sinh**, tạo:
    - Lớp mới tên `ZZ - Lớp thử`
@@ -91,7 +92,7 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 - [ ] **Nhập từ Excel**: mở Google Sheets, gõ 3 dòng 5 cột, copy, dán vào ô Nhập hàng loạt → bấm **Xem trước** → bảng hiện đúng
 - [ ] Kiểu gõ tay `từ | loại | nghĩa | ...` vẫn nhập được
 - [ ] **Dán y hệt lần thứ hai** → báo "kho đã có đủ", **không** sinh ra từ trùng
-- [ ] **Thử ngắt mạng giữa chừng** (F12 → tab Network → chọn Offline, bấm Nhập, rồi bật mạng lại):
+- [ ] *(Không bắt buộc, hơi kỹ thuật)* **Thử ngắt mạng giữa chừng** (F12 → tab Network → chọn Offline, bấm Nhập, rồi bật mạng lại):
   - [ ] Ô dán **vẫn còn nguyên nội dung**
   - [ ] Bảng dưới liệt kê **từng từ** ✔ đã lưu / ✖ chưa lưu
   - [ ] **Tải lại trang** → băng "Lần nhập lúc … còn dở — N/M từ đã vào kho" tự hiện ra

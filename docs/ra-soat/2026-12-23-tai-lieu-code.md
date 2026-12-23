@@ -26,6 +26,8 @@ Nền: main sau PR #117. Nhánh `claude/vong-2-t-tai-lieu-code`. Web không đ�
 
 ## Đề xuất (chưa làm)
 
+Thầy/em **nhìn thấy** khác đi: T1, T2, T5, T9, T10 (chỉ lúc mạng lỗi), T12. Còn lại là việc trong bếp: màn hình của thầy và em y nguyên.
+
 | # | Mức | Chuyện (trước) | Đề xuất (sau) | Công sức | Cần PG quyết? |
 |---|---|---|---|---|---|
 | T1 | Vừa | File Word `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` còn trong thư mục, nói sai luật. Thầy mở nhầm là hiểu sai web | Xoá file Word (GitHub vẫn giữ bản cũ), dùng bản `.md` mới. Thầy thích Word thì xuất lại từ bản mới | 5 phút | **Có** |
