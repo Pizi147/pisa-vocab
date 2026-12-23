@@ -13,6 +13,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Kế hoạch docs/superpowers/plans/2026-12-23-ra-soat-vong-2.md. Góc mới (không lặp vòng 1):
   K1 kịch bản nhiều ngày phía em · K2 tuần làm việc của thầy · H máy yếu/mạng yếu · C chữ & thuật ngữ & tiếp cận · T tài liệu + sức khoẻ code.
 - Gộp K1→K2→H→C→T, CACHE v194, 1 PR; gộp 5 báo cáo docs/ra-soat/2026-12-23-*.md thành bảng đề xuất cho PG.
+- T XONG 09:20 (f8e85a8): tài liệu cho thầy sửa 10 tệp, gom V24–V26 → HUONG-DAN-CHAY-SQL.md, mới HUONG-DAN-CO-CHE-VA-THAM-SO.md; bỏ 52 dòng code chết; sao lưu không còn đỏ oan vì 4 bảng V3 đã bỏ. Đề xuất 12 (V4·N8), cần PG 1 (xoá file Word cũ). ĐÃ GỘP, npm test 1119·173·292·15, 0 lỗi.
 - KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
