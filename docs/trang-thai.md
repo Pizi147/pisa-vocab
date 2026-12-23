@@ -3,7 +3,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #119). main có PR #97–#119. Cache v195.
-- L G C H (vòng 2b) đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → session N session_01QgWEDCyVzbwJK8fiFwemPv (Opus medium, giao 16:52 UTC từ a2e0cfd), nhánh claude/vong-2b-n-noi-bo. Kế hoạch: cuối docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md.
+- L G C H (vòng 2b) đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → session N session_01QgWEDCyVzbwJK8fiFwemPv XONG b751439 (T3 T4 T7 T8 T9 T11 T12), ĐÃ GỘP + CACHE v196 + dong-goi; npm test 1237·173·306·15 + goi 306, 0 lỗi; ảnh y nguyên → PR (đang tạo). File .sql nay ở sql/.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
@@ -46,7 +46,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
-1. Đưa main lên Netlify: TỪ 23/12 kéo `web-dua-len-netlify/` (không phải vocab-app); MỘT LẦN chép vocab-app\js\config.js sang web-dua-len-netlify\js (CACH-DEPLOY-NETLIFY.md).
+1. Trước khi đưa bản v196: chạy `select phien_ban_ghi_luot();` trên Supabase → phải ra 26 (T4 bỏ đường lui V12–V18). Đưa main lên Netlify: TỪ 23/12 kéo `web-dua-len-netlify/` (không phải vocab-app); MỘT LẦN chép vocab-app\js\config.js sang web-dua-len-netlify\js (CACH-DEPLOY-NETLIFY.md).
 2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
 3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
 4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
