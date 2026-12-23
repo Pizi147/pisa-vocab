@@ -829,7 +829,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   });
   await kbNgay("21 ngày, web không đóng, nghỉ 1 ngày: mọi màn cùng số; sáng sau ngày nghỉ Tiến độ + biểu đồ ghi chuỗi 🧊 như Trang chủ; lượt phụ ghi 'không bắt buộc'", "giuTrang");
   await kbNgay("thầy thêm / xoá / sửa từ giữa tuần: thẻ bộ đúng kho, không lặp nhãn 'Còn 3 ngày' hai lần", "thayDoiTu", { soNgay: 6 });
-  await kbNgay("em mới có 10 từ (cần 15): khối Hôm nay KHÔNG hứa 'Ôn xong là giữ chuỗi'", "itTu", { soNgay: 3, soThay: false });
+  await kbNgay("em mới có 10 từ (cần 15): khối Hôm nay KHÔNG hứa 'Ôn xong là giữ chuỗi', chip và Tiến độ không ghi 🧊", "itTu", { soNgay: 3, soThay: false });
+  await kbNgay("em nợ 150 từ: lời hẹn 'từ chờ mai vào đâu' đúng với sáng hôm sau", "noNhieu", { soNgay: 2, soThay: false });
   await kbNgay("web để mở từ Chủ nhật sang thứ Hai: không nhắc oan 'Tuần này học đủ rồi'", "tuMoi", { soThay: false });
   await kbNgay("làm xong bài tập đầu tiên rồi đóng web ngay ở màn kết quả: vẫn có dấu ngày học", "dongTab", { soNgay: 1, soThay: false });
   await kbNgay("ngày rảnh em mở lại đúng màn Ôn tập / bộ từ, không qua Trang chủ: vẫn giữ chuỗi, màn vẽ lại số ngày mới", "moThangBo", { soThay: false });

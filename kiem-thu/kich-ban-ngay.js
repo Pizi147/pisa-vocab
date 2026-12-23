@@ -67,7 +67,7 @@ const MA_TRANG = `
     const bk = await layBuckets(), st = await reviewBucketStatus(student.id), act = await getStudentActivity(student.id);
     r.od2 = bk.od2.length; r.od1 = bk.od1.length; r.today = bk.today.length; r.cho = bk.hoanLai.length; r.quaCu = bk.quaCu.length;
     r.dangHoc = bk.soTuDangHoc; r.batBuoc = demConLaiBatBuoc(bk, st).tu; r.xong = xongToanBoReviewFlow(bk, st);
-    r.chuoi = act.streak; r.choGiu = act.choGiuChuoi; r.ngayChuoi = act.ngayChuoi.sort(); r.tuMoi = _tuMoiTuan;
+    r.moc = mocTuChuoi(act.ngayDau); r.chuoi = act.streak; r.choGiu = act.choGiuChuoi; r.ngayChuoi = act.ngayChuoi.sort(); r.tuMoi = _tuMoiTuan;
     await showReviewHub(); r.hub = chu("rh-tong"); r.hubSub = chu("rh-sub"); r.hubKhoi = chu("rh-khoi");
     await showMyProgress();
     for (let t = 0; t < 40 && !document.querySelector("#pg-chart .kpi"); t++) await new Promise(x => setTimeout(x, 10));
@@ -95,11 +95,12 @@ function doiChieu(r, ngay) {
   const choTD = so(r.oCanOn?.phu, /(\d+) từ chờ tới lượt/);
   noi((choTD || 0) === r.cho, `Tiến độ ghi ${choTD || 0} từ chờ, gói ôn ${r.cho}`);
   // chuỗi: chip · ô Tiến độ · biểu đồ · hàm đếm
-  const chip = so(r.chip, /(\d+) ngày/), hienDung = r.chuoi || r.choGiu || 0;
+  const chip = so(r.chip, /(\d+) ngày/), hienDung = r.chuoi || (r.dangHoc >= r.moc ? r.choGiu : 0) || 0;   // chưa đủ 15/20 từ thì 🧊 không cứu được
   noi(chip === hienDung, `chip chuỗi ${chip} ≠ ${hienDung}`);
   noi(so(r.oChuoi?.so, /(\d+)/) === hienDung, `ô Chuỗi ở Tiến độ ${r.oChuoi?.so} ≠ chip trang chủ ${chip}`);
   noi(r.bdChuoi === String(hienDung), `biểu đồ Đạt chuỗi ${r.bdChuoi} ≠ ${hienDung}`);
   noi(r.bdTu === r.dangHoc, `biểu đồ xét ngưỡng 20 từ bằng ${r.bdTu} từ đang học, chuỗi dùng ${r.dangHoc}`);
+  if (r.dangHoc < r.moc) noi(!/🧊|giữ chuỗi/.test(r.chip + r.oChuoi?.so + r.oChuoi?.phu), `mới ${r.dangHoc}/${r.moc} từ mà còn hứa giữ chuỗi: "${r.chip}" · "${r.oChuoi?.so} ${r.oChuoi?.phu}"`);
   // lời hứa phải đúng với kho: nói "đã giữ" / "vẫn giữ nguyên" thì hôm nay phải nằm trong chuỗi
   const coHomNay = r.ngayChuoi.includes(ngay);
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
@@ -210,6 +211,9 @@ function taoKhung(m) {
         // khối Hôm nay hứa "xong là giữ chuỗi" lúc đầu buổi, em xong hết → kho phải có dấu
         if (/giữ chuỗi/.test(dau.khoi) && !/đã giữ được/.test(dau.khoi) && cuoi.xong && !kb.khongCuoi && k.ngay === ngay && !cuoi.ngayChuoi.includes(ngay))
           k.bao(`hứa giữ chuỗi mà em làm xong vẫn không có: "${dau.khoi.slice(-70)}"`);
+        // "mai chúng tự vào mục X" — sáng sau từ chờ phải nằm đúng chỗ đã nói
+        const truoc = bang[bang.length - 1];
+        if (truoc && /tự vào mục Quá hạn/.test(truoc.cuoi?.khoi) && !dau.od1) k.bao("hôm qua hứa từ chờ 'tự vào mục Quá hạn', sáng nay mục đó rỗng (Ôn hôm nay có " + dau.today + ")");
         const dong = { ngay, dau, cuoi, thay };
         bang.push(dong);
         if (kb.them) [].concat(await kb.them(k, i, dong) || []).forEach(l => k.bao(l));

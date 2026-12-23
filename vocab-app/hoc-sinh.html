@@ -766,6 +766,10 @@
       chip.innerHTML = `${icon("flame")}<b>${a.streak == null ? "—" : giu || a.streak}</b> ngày${giu ? " 🧊" : ""}`;
     }
 
+    // 🧊 chỉ cứu được chuỗi khi hôm nay em ĐỦ từ đang học (15/20). Thiếu mà vẫn ghi "1 ngày 🧊" thì em làm hết, tin là
+    // giữ được, mai mở ra thấy 0 (vòng 2 · K1).
+    const choGiuThat = (act, soTu) => soTu < mocTuChuoi(act?.ngayDau) ? 0 : act?.choGiuChuoi || 0;
+
     // ---- MỐC TỪ MỚI MỖI TUẦN (PG chốt 08/2026) ----
     // _tuMoiTuan đếm số từ em đã học lên bậc 1 kể từ thứ Hai. Nạp một lần lúc mở
     // trang rồi cộng dồn tại chỗ sau mỗi câu — không hỏi lại CSDL giữa buổi học,
@@ -1072,7 +1076,7 @@
       // Luật trần 50 từ/mục giữ nguyên (§4.5o); chỉ là trước đây em làm hết, thấy
       // "xong rồi", hôm sau lại gặp mười mấy từ "Quá hạn 1 ngày" và tưởng mình bỏ sót.
       const hang = curBuckets && curBuckets.deferred
-        ? ` Còn ${curBuckets.deferred} từ đến hạn đang xếp hàng (mỗi ngày tối đa ${curBuckets.tranChung || TRAN_CHUNG_NGAY} từ, mỗi mục ${curBuckets.cap || CAP_ON_TAP}) — mai chúng tự vào mục Quá hạn, không phải em bỏ sót.`
+        ? ` Còn ${curBuckets.deferred} từ đến hạn đang xếp hàng (mỗi ngày tối đa ${curBuckets.tranChung || TRAN_CHUNG_NGAY} từ, mỗi mục ${curBuckets.cap || CAP_ON_TAP}) — mai chúng tự vào phần ôn (Ôn hôm nay hoặc Quá hạn), không phải em bỏ sót.`
         : "";
       return (() => {
         const bk = curBuckets, st = _rvStatus;
@@ -1387,6 +1391,9 @@
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
       _rvStatus = status;         // để xongThiLamGi() dùng lại, khỏi hỏi mạng lần nữa
+      if (_homeAct?.choGiuChuoi && !choGiuThat(_homeAct, bk.soTuDangHoc)) {
+        _homeAct = { ..._homeAct, choGiuChuoi: 0 }; veDauTrangChu();
+      }
 
       // ---- VÁ LẠI DẤU NGÀY HỌC BỊ HỤT ----
       //
@@ -2475,7 +2482,7 @@
       const homQuaDu = (act.ngayChuoi || []).includes(addDaysStr(-1));
       const phuCho = cho ? ` · ${cho} từ chờ tới lượt` : "";
       // Sáng sau ngày hụt, còn đóng băng: cùng số với chip Trang chủ (veDauTrangChu), không ghi 0.
-      const giu = act.streak != null && !act.streak ? act.choGiuChuoi || 0 : 0;   // null = đọc hụt
+      const giu = act.streak != null && !act.streak ? choGiuThat(act, tuChuoi) : 0;   // null = đọc hụt
       veNhipHoc(pgData.nhip);
 
       // Pop sticker 11/2026: ba sticker màu cố định — đã thuộc bạc hà · cần ôn vàng ·
