@@ -1,9 +1,9 @@
 # PISA Vocab — Đọc file này trước
 
-> **Nếu bạn là AI vừa nhận dự án:** đọc hết file này (khoảng 5 phút) rồi mới
-> đụng vào code. Nó chứa đúng những gì cần biết để không phá vỡ thứ đang chạy tốt.
+> **Nếu bạn là AI vừa nhận dự án:** đọc §0–§5 (không đọc hết 3400 dòng) rồi mới
+> đụng vào code; phần còn lại mở đúng mục cần (`grep -n "^#" BAT-DAU-TAI-DAY.md`).
 > `CAY-CODE.md` là **bản đồ tìm đường**: muốn sửa việc gì thì mở file nào, tìm chữ gì.
-> `BAN-GIAO-COWORK.md` là nhật ký chi tiết 700 dòng — chỉ mở khi cần tra một mục cụ thể.
+> `BAN-GIAO-COWORK.md` là nhật ký CŨ (07–08/2026) — chỉ mở khi cần tra một mục cụ thể.
 
 ---
 
@@ -30,8 +30,10 @@ Web học từ vựng tiếng Anh cho học sinh IELTS, dùng **lặp lại ng�
 Người dùng: **một giáo viên IELTS** (PG) và học sinh của thầy, khoảng 33 em, 4 lớp.
 
 Hai trang chính:
-- **`hoc-sinh.html`** — em vào ôn từ đến hạn, làm 7 dạng bài, xem flashcard, theo dõi tiến độ.
+- **`hoc-sinh.html`** — em vào ôn từ đến hạn, làm 9 dạng bài, xem flashcard, theo dõi tiến độ.
 - **`admin.html`** — thầy quản lý lớp/học sinh, soạn bộ từ, soạn kho câu hỏi, theo dõi tiến độ.
+
+Trang phụ: `doan-tu.html` (trò chơi cả lớp, chỉ đọc từ) · `game-thu.html` (game nháp, không có link).
 
 **Không có backend riêng.** Trình duyệt nói thẳng với Supabase (PostgreSQL).
 Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
@@ -43,10 +45,11 @@ Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
 ## 2. Cách chạy và kiểm tra
 
 ```
-npm test                    # chạy CẢ BA bộ dưới đây, theo đúng thứ tự
+npm test                    # chạy CẢ BỐN bộ dưới đây, theo đúng thứ tự
 npm run test:logic          # logic — jsdom, chạy code thật của cả hai trang
-npm run test:sql            # V13 trên PostgreSQL THẬT (dựng kho tạm rồi xoá)
+npm run test:sql            # mọi migration trên PostgreSQL THẬT (dựng kho tạm rồi xoá)
 npm run test:mobile         # bố cục + luồng thật — Chromium
+npm run test:sao-luu        # sao lưu + khôi phục — máy chủ giả
 npm run test:ci             # như trên nhưng THIẾU Postgres/Chromium là BÁO HỎNG
 ```
 
@@ -54,19 +57,20 @@ npm run test:ci             # như trên nhưng THIẾU Postgres/Chromium là B�
 tài liệu ghi số cũ chỉ làm người đọc tưởng có gì đó hỏng. Nhìn dòng `Tổng:` ở
 cuối mỗi lần chạy — yêu cầu là **0 lỗi**, không phải một con số cụ thể.
 
-**Ba bộ, ba thứ khác nhau — thiếu bộ nào là mù một mảng:**
+**Mỗi bộ thấy một thứ — thiếu bộ nào là mù một mảng:**
 
 | Bộ | Thấy được | KHÔNG thấy được |
 |---|---|---|
 | `test:logic` (jsdom) | luật, luồng dữ liệu, mọi nhánh if | bố cục, ràng buộc CSDL |
 | `test:sql` (Postgres) | NOT NULL, CHECK, **cột bị bỏ quên trong lệnh INSERT của hàm máy chủ** | giao diện |
 | `test:mobile` (Chromium) | tràn màn hình, tải lại trang, mạng hỏng, service worker | — |
+| `test:sao-luu` | bản sao lưu đủ bảng, đủ dòng; nạp lại đúng | trang web |
 
 ⚠️ Lần đầu chạy ở máy mới phải `cd kiem-thu && npm install`. Thiếu
 `playwright-core` thì bộ mobile in một dòng cảnh báo rồi **thoát THÀNH CÔNG** —
 nhìn như đã đạt trong khi nó chưa mở trình duyệt lần nào.
 
-⚠️ **Sửa giao diện thì phải chạy CẢ HAI.** jsdom không dựng bố cục — nó không biết
+⚠️ **Sửa giao diện thì phải chạy cả logic lẫn mobile.** jsdom không dựng bố cục — nó không biết
 phần tử rộng bao nhiêu, có tràn khỏi màn hình không. Mọi lỗi "trên điện thoại bị vỡ"
 chỉ bộ thứ hai bắt được (nó mở trang ở 375/390/412px rồi đo thật).
 
@@ -109,8 +113,9 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 | `vocab-app/js/engine3.js` | — | **Bộ não** — thuật toán SM-2, sinh câu hỏi, tính mức nhớ |
 | `vocab-app/js/common.js` | — | Dùng chung: đăng nhập, `fetchAll`, băng cảnh báo, đổi theme |
 | `vocab-app/css/style.css` | — | Toàn bộ giao diện, có hệ biến CSS ở đầu file |
-| `kiem-thu/kiem-thu.js` | — | Phép thử logic (jsdom) |
-| `kiem-thu/kiem-thu-sql.js` | — | Phép thử V13 trên PostgreSQL thật |
+| `vocab-app/js/chuoi.js` | — | `demChuoi` — hàm duy nhất đếm chuỗi ngày học |
+| `kiem-thu/kiem-thu.js` · `-2.js` · `-3.js` | — | Phép thử logic (jsdom), chạy song song bằng `chay-logic.js` |
+| `kiem-thu/kiem-thu-sql.js` | — | Phép thử mọi migration trên PostgreSQL thật |
 | `kiem-thu/kiem-thu-mobile.js` | — | Bố cục + luồng thật (Chromium) |
 | `vocab-app/js/config.js` | — | **Khoá Supabase. KHÔNG đưa lên GitHub.** |
 
@@ -122,17 +127,20 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
   tìm chữ gì. ⚠️ Sửa xong việc gì cũng phải cập nhật lại file này — có phép thử canh
   mọi tên hàm nhắc trong đó đều có thật.
 - `CACH-DEPLOY-NETLIFY.md` — chạy thử tại máy + deploy, kèm bảng đối chiếu triệu chứng lỗi
-- `HUONG-DAN-BACKUP-GITHUB.md` — backup bằng GitHub Desktop
-- `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` — giải thích từng tham số ở tab Cài đặt (cho PG đọc)
-- `BAN-GIAO-COWORK.md` — nhật ký chi tiết ~750 dòng, tra khi cần
+- `HUONG-DAN-BACKUP-GITHUB.md` — GitHub Desktop: lấy bản mới về máy, cất bản lưu
+- `HUONG-DAN-CHAY-SQL.md` — cách chạy một file SQL; V24–V26 đã chạy, mỗi file làm gì
+- `HUONG-DAN-SAO-LUU.md` — sao lưu dữ liệu hằng tuần, khôi phục
+- `HUONG-DAN-DOAN-TU.md` · `HUONG-DAN-GAME-NHAP.md` — trò chơi cả lớp · game nháp
+- `HUONG-DAN-CO-CHE-VA-THAM-SO.md` — luật ôn và từng ô ở tab Cài đặt (cho PG đọc).
+- `BAN-GIAO-COWORK.md` — nhật ký cũ 07–08/2026, tra khi cần
+- `docs/` — kế hoạch, báo cáo rà soát, bàn giao từng đợt; `docs/trang-thai.md` = đang làm tới đâu
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- Các file `*.sql` ở thư mục gốc — lịch sử migration. **V3 → V18 đã chạy xong hết** trên
-  Supabase (26/08/2026), **không còn file nào chờ chạy**. Giữ lại vì bộ phép thử SQL
-  chạy lại toàn bộ chúng để dựng kho tạm. Đừng chạy lại file nào lên kho thật.
+- Các file `*.sql` ở thư mục gốc — lịch sử migration (file nào đã chạy: `KHO-THAT.md` §8). Giữ lại vì bộ
+  phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
 - ⚠️ Vẫn giữ nếp cũ: **repo có file KHÔNG có nghĩa kho đã chạy nó.** Hỏi kho trước khi
-  tin — `select phien_ban_ghi_luot();` phải ra **18**.
+  tin — `select phien_ban_ghi_luot();` phải bằng `KHO_CAN_BAN` trong `engine3.js`.
 - Bản đồ kho thật (bảng nào có gì, migration nào đã chạy): `KHO-THAT.md`.
 
 (`TAI-LIEU-CU/` — tài liệu bản V3 — đã xoá 26/08/2026: gần như mọi phần đều sai so với
@@ -145,8 +153,9 @@ bản hiện tại, giữ lại chỉ dẫn người đọc đi nhầm. Cần tr
 Đây là những chỗ đã gây lỗi thật trong dự án này. Đọc kỹ.
 
 ### 4.1. Supabase chặn cứng 1000 dòng
-`.limit()` **bị bỏ qua**. Muốn lấy hết phải dùng `fetchAll()` (định nghĩa ở
-`engine3.js` dòng ~40, tự phân trang bằng `.range()`).
+`.limit()` **bị bỏ qua**. Muốn lấy hết phải dùng `fetchAllStrict()` (hụt là ném lỗi), `fetchAllCo()`
+(tự xử lý phần hụt) hoặc `docTheoLo()` (danh sách mã dài) — đều trong `engine3.js`, tự lật trang.
+`fetchAll()` cũ **cố tình nổ** vì nó nuốt lỗi.
 
 ### 4.2. Đừng đọc trạng thái từ phần tử sắp bị vẽ lại
 **Đã mắc 3 lần trong dự án này.** Ví dụ: `loadClasses()` đọc `#hs-sort.value`, nhưng ô
@@ -364,8 +373,8 @@ nên bộ đó không được lưu, nằm chình ình giữa hai nhóm và **kh
 đưa mọi dòng lọt ra ngoài về nhóm gần nhất trước khi tính thứ tự.
 
 ### 4.5l. Ba thứ quyết định tốc độ mọi màn nặng
-1. **`BATCH` trong `fetchAll`** (engine3). 30 nghìn dòng = 30 trang; lô 4 phải chờ 8 vòng
-   mạng nối tiếp, lô 8 chỉ còn 4. Trình duyệt cho 6 kết nối cùng lúc tới một máy chủ nên
+1. **`BATCH` khi lật trang** (`fetchAllCo`, engine3 — tăng dần 1 → 2 → 4 → 8). 30 nghìn dòng = 30 trang;
+   lô 4 phải chờ 8 vòng mạng nối tiếp, lô 8 chỉ còn 4. Trình duyệt cho 6 kết nối cùng lúc tới một máy chủ nên
    8 là vừa chạm trần — cao hơn thì các yêu cầu tự xếp hàng, không nhanh thêm mà còn làm
    nghẽn truy vấn khác đang chạy song song. Có phép thử canh khoảng 8-12.
 2. **`fod:all` PHẢI có giới hạn ngày** (`FOD_NGAY = 150`). Đây là truy vấn nặng nhất cả
@@ -631,6 +640,7 @@ Nay: chỉ tính khi lượt trả lời đưa từ **TỪ BẬC 0 (hoặc chưa
 - `demTuMoiTuanNay` (con số lúc mở trang) — loại những từ mà **lượt đầu tiên nằm
   trong một buổi `daily_review`**. Buổi ôn chỉ nhận từ đã ở bậc ≥ 1, nên từ chưa
   trả lời lần nào mà xuất hiện ở đó thì chắc chắn là do máy/thầy cô đẩy sẵn.
+  **Từ V26 (15/12/2026)** nó đọc thẳng cờ `question_attempts.tu_moi`; cách suy ở trên chỉ còn cho dòng cũ.
 
 ### CHỈ CÓ MỘT MỐC, KHÔNG CÓ MỐC NGÀY RIÊNG
 
@@ -681,7 +691,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 | 4 | **"Có học" — ba đường** (bản 4, 02/09) | `laNgayCoHoc`: **10 câu ĐÃ LƯU, không tính Bỏ qua** (`MOC_CAU_CO_HOC`, `cauTinhNgayHoc` — G1 10/12/2026) · **hoặc** đạt chuỗi hôm đó · **hoặc** ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào). Em làm 1–9 câu mà không có hai đường kia thì gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
-| 6b | **Thiếu file SQL: hai mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V22** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
+| 6b | **Thiếu file SQL: ba mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **mất kết quả học thật**. **V19–V23, V25** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. **V24, V26** (`KHO_BAN_DOI_LUAT`): chưa dán thì web giữ luật cũ, cũng không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
 
 ---
 
@@ -720,7 +730,7 @@ Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng 
   mất gần 20 phút cho một việc nhỏ.
 
   Cách làm: bẻ chỗ nào thì chạy đúng bộ soi chỗ đó —
-  `node kiem-thu/kiem-thu.js` cho code web, `REQUIRE_SQL=1 node kiem-thu/kiem-thu-sql.js`
+  `npm run test:logic` cho code web (một phần: `node kiem-thu/kiem-thu-2.js`), `REQUIRE_SQL=1 node kiem-thu/kiem-thu-sql.js`
   cho phần kho, `REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js` cho giao diện.
   **Chạy đủ ba bộ đúng một lần cuối**, trước khi đẩy. Không bỏ lần cuối đó.
 
@@ -747,32 +757,19 @@ Các bảng chính:
 - **`study_sessions`** — phiên làm bài đang dở, để em thoát giữa chừng vào lại làm tiếp
 - **`student_class_history`** — lịch sử chuyển lớp của học sinh
 
-### CHUỖI FILE SQL — nguồn DUY NHẤT, đừng để hai chỗ nói khác nhau
+### CHUỖI FILE SQL — nguồn DUY NHẤT là `KHO-THAT.md` §8
 
-⚠️ Danh sách này phải khớp với phần cuối `DATABASE-setup.sql`. Thêm migration mới thì
-**sửa cả hai chỗ**. Trước đây `DATABASE-setup.sql` chỉ nói tới `MIGRATION-3` còn tài
-liệu này nói tới V11 — ai đọc nhầm chỗ là dựng thiếu nửa số tính năng.
+⚠️ Danh sách ở cuối `DATABASE-setup.sql` **dừng ở V12** — đừng dựng kho theo nó, sẽ thiếu V13 → V26.
 
 ⚠️ **KHÔNG BAO GIỜ chạy `DATABASE-setup.sql` trên kho đang có dữ liệu thật.** Nó tạo
 lại bảng từ đầu, chỉ dùng khi dựng kho hoàn toàn mới.
 
-| # | File | Đã chạy? | Chưa chạy thì sao |
-|---|---|---|---|
-| 1–4 | `DATABASE-setup.sql` → `MIGRATION-1/2/3` | ✅ | — |
-| 5–9 | `V3-*` (4 file) → `V4-MIGRATION-1.sql` | ✅ | — |
-| 10 | `CHAY-TAT-CA-V6.sql` | ✅ | — |
-| 11 | `V7-PHAN-LOAI-FOLDER.sql` | ✅ | — |
-| 12 | `V8-MIGRATION-BAC-HOI-PHUC.sql` | ✅ | — |
-| 13 | `V9-MIGRATION-TU-DAY-DO-QUA-HAN.sql` | ✅ | — |
-| 14 | `V10-MIGRATION-NGAY-RANH.sql` | ✅ | — |
-| 15 | `V11-MIGRATION-CHUOI-NGAY-HOC.sql` | ✅ | Chuỗi ngày học đứng yên |
-| 16 | **`V12-MIGRATION-GHI-NGUYEN-KHOI.sql`** | ⚠️ **CHƯA** | Web vẫn chạy, nhưng ghi bằng cách cũ (ba bước riêng lẻ) |
-
-Tất cả đều chạy lại được nhiều lần mà không hỏng.
+**Danh sách đủ, file nào đã chạy, mỗi file làm gì: bảng ở `KHO-THAT.md` §8** (có phép thử canh kể đủ từng file).
+Dựng kho mới thì chạy đúng thứ tự trong bảng đó, từ trên xuống. Tất cả đều chạy lại được nhiều lần mà không hỏng.
 
 **V12 làm gì:** dồn ba lệnh ghi của một câu trả lời (câu trả lời · bậc mới của từ ·
 tiến độ phiên) vào **một hàm chạy trên máy chủ**, để chúng cùng thành công hoặc cùng
-không. Chưa chạy thì trang học sinh **tự dò và quay về cách cũ** — không vỡ gì, chỉ là
+không. Kho nào chưa chạy thì trang học sinh **tự dò và quay về cách cũ** — không vỡ gì, chỉ là
 mất tính nguyên khối. Chạy xong là tự dùng cách mới, không phải deploy lại.
 
 ⚠️ V12 **không** chứa công thức SRS. `applyFirstOfDay()` trong `js/engine3.js` vẫn là
@@ -1361,7 +1358,7 @@ Deploy là **bước riêng**, không gộp vào bước nào ở trên.
 
 ### Chạy tự động trên GitHub (`.github/workflows/kiem-thu.yml`)
 
-Mỗi lần đẩy code lên là cả ba bộ phép thử tự chạy. **Cố tình không có đường bỏ
+Mỗi lần đẩy code lên là ba bộ logic · SQL · trình duyệt tự chạy (bộ sao lưu chỉ chạy trong `npm test`). **Cố tình không có đường bỏ
 qua**: `REQUIRE_SQL=1` và `REQUIRE_BROWSER=1` bắt hai bộ nặng phải BÁO HỎNG nếu
 Postgres hoặc Chromium không khởi động được — nếu không, một ngày nào đó chúng
 lặng lẽ tự bỏ qua và mọi lần chạy đều xanh trong khi chẳng kiểm tra gì.
@@ -3130,7 +3127,8 @@ khối `RÀ SOÁT LUẬT HỌC 25/11` cuối `kiem-thu.js`. **Đã đổi luật
 | L5 | Kiểm tra cuối bậc 5 ưu tiên dạng tự gõ | `buildReviewItems` |
 | L8/L9 | Sửa tài liệu tự mâu thuẫn (§4b-4, §7, 4.5q, 4.5r2, 6a-3quaterdecies) và lời hướng dẫn cho em | — |
 
-**CHƯA LÀM, và vì sao:**
+**Ba mục hoãn lúc đó — nay ĐÃ LÀM CẢ BA:** V2 → V26 (cờ `tu_moi`) · L3 → V24 (30 ngày) · L6 → trần chung
+80 từ/ngày (§6a). Lý do hoãn khi ấy, giữ để tra:
 - **V2** (từ "Giao thêm từ" học trong bài tập bị đếm là từ mới sau khi tải lại trang) — sửa đúng
   cần một cột mới trong `question_attempts` + sửa hàm ghi V18 (file V24). Hậu quả hiện nay chỉ là
   hộp nhắc 45/60 hỏi oan; N1 đã bịt một nửa nguồn (⚡).
@@ -3242,7 +3240,7 @@ phép thử `bảng tin:` ở cả `kiem-thu.js` lẫn `kiem-thu-mobile.js`):**
 Bàn giao: `docs/superpowers/specs/ban-giao-nang-cap-g2.md`. Phép thử: khối `G2 ·` trong `kiem-thu.js`, `V24` trong `kiem-thu-sql.js`.
 - **"Hay quên" chỉ tính 30 ngày (L3):** cột `srs_states.lan_quen_cuoi` (V24). `soLanQuen`: lần quên gần nhất quá
   `lapse_window_days` (30) → coi như 0; lần quên kế tiếp đếm lại từ 1. Kho chưa V24 → luật cũ, không lỗi.
-  PG tự chạy V24: `HUONG-DAN-CHAY-V24.md`. Chuông kho thiếu V24 nói "không mất kết quả học" (`KHO_BAN_DOI_LUAT`).
+  PG đã chạy V24 (15/12/2026, `HUONG-DAN-CHAY-SQL.md`). Chuông kho thiếu V24 nói "không mất kết quả học" (`KHO_BAN_DOI_LUAT`).
 - **Cờ "làm vội":** trang một em, ô "Nhịp làm bài": 7 ngày ≥ 20 câu; cờ khi trung vị < 3 giây/câu và đúng < 50%,
   hoặc Bỏ qua ≥ 30%. Em làm nhanh mà đúng thì không cờ. Không thêm lượt mạng.
 - **Trùng tên:** Lớp & HS ghi "trùng tên với <tài khoản>" khi hai em cùng họ tên (bỏ dấu, thường hoá).
@@ -3319,7 +3317,7 @@ Spec `docs/superpowers/specs/2026-11-26-doan-tu-tren-tran-design.md`, hướng d
 
 ## 9. Việc còn có thể làm tiếp
 
-Không có lỗi nào đang tồn. Vài hướng PG từng nhắc tới nhưng chưa làm:
+Đang làm tới đâu và việc gì chờ PG: `docs/trang-thai.md`. Dưới đây là vài hướng PG từng nhắc tới:
 
 ### 9a. GAMIFICATION — phương án đã chốt với PG (08/2026)
 
@@ -3392,7 +3390,7 @@ Hướng dẫn cho PG: `HUONG-DAN-GAME-NHAP.md`.
   (và chạy tay được), gọi `kiem-thu/sao-luu.js`, đẩy lên **artifact giữ 90 ngày** — KHÔNG commit dữ liệu vào
   repo (có mật khẩu em). PG phải tự thêm 2 secret `SUPABASE_URL`, `SUPABASE_KEY` — xem `HUONG-DAN-SAO-LUU.md`.
   Thêm bảng mới vào kho thì thêm vào `BANG` trong `sao-luu.js` (phép thử so với file migration, quên là đỏ).
-  Chưa có công cụ khôi phục tự động, chỉ có hướng dẫn tay.
+  Khôi phục từng bảng: `kiem-thu/khoi-phuc.js` (chạy thử trước, thêm `--ghi` mới ghi thật).
 - **Bảo mật — PG CHỐT GÁC LẠI (21/11/2026).** Kho thật: RLS bật nhưng luật của `students`,
   `admin_settings`, `srs_states` đều là `public · ALL · true`; quyền thầy/cô chỉ là cờ
   `vocab_admin` trong trình duyệt; mật khẩu em lưu chữ thường ở `password_plain`. PG: "web nội bộ
@@ -3411,29 +3409,25 @@ Dán nguyên đoạn này vào Claude ở phiên mới:
  Nếu làm trên web thì kho Pizi147/pisa-vocab tự gắn sẵn, không cần chỉ folder.)
 
 Đọc theo thứ tự này, ĐỪNG đọc hết mọi thứ rồi mới bắt đầu:
-1. CAY-CODE.md — bản đồ. Mục 8 tra theo triệu chứng: "em gặp chuyện này →
+1. CAY-CODE.md — bản đồ. Mục 3 tra theo triệu chứng: "em gặp chuyện này →
    mở file nào, tìm chữ gì".
 2. KHO-THAT.md — kho thật đang chứa gì. BẮT BUỘC đọc trước khi đụng vào
    bất kỳ ràng buộc nào của CSDL (chỉ mục, CHECK, cột mới, hàm SQL).
-3. BAT-DAU-TAI-DAY.md — mở ĐÚNG MỤC cần, đừng đọc cả 1700 dòng. §4 và §7 là
+3. BAT-DAU-TAI-DAY.md — mở ĐÚNG MỤC cần, đừng đọc cả 3400 dòng. §4 và §7 là
    luật học tập, §2 và §4.9 là cách chạy phép thử, §6a là nhật ký từng cái
    bẫy đã dính.
-Cần tra lịch sử chi tiết thì mở BAN-GIAO-COWORK.md.
+4. docs/trang-thai.md — đang làm tới đâu, việc gì đang chờ.
 
 Trả lời bằng tiếng Việt. Chú thích code bằng tiếng Việt, giải thích VÌ SAO
 chứ không phải làm gì.
 
 Quy ước bắt buộc:
-- Mỗi lần sửa: chạy `npm test` (logic + SQL + giao diện), phải 0 lỗi,
+- Mỗi lần sửa: chạy `npm test` (4 bộ), phải 0 lỗi,
   rồi tăng số cache ở vocab-app/service-worker.js
 - Viết phép thử cho mọi thứ sửa, và phải CỐ Ý DỰNG LẠI LỖI để chắc chắn phép
   thử bắt được, chứ không phải nó luôn đạt
 - Không tự tạo pull request. Khi tôi bảo "cho tôi PR" thì tạo NGAY trong cùng
   lượt đẩy đó, không gom sang lượt sau
-- Nhánh làm việc: claude/pisa-vocab-ielts-app-g3a7nm
 
-Việc đang chờ (xem §9b): (1) gọn lại bố cục mobile trang quản trị;
-(2) chuông cảnh báo khi một em nợ quá nhiều, kèm 3 nút xử lý tại chỗ.
-Riêng phần GAME: tôi tự làm game design trước, xem §9a để biết phương án
-bốn lớp cách ly đã chốt — đừng dựng game khi chưa có bảng luật của tôi.
+Riêng phần GAME: đã có bản nháp (HUONG-DAN-GAME-NHAP.md) — tôi chốt luật rồi mới gắn vào web chính.
 ```

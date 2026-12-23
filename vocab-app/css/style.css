@@ -44,10 +44,9 @@
   --border: rgb(230 225 216 / 0.09);
   --vien-mau: rgb(230 225 216 / 0.12);   /* viền thẻ/nút/chip: kẻ mảnh, không phải mực đặc */
   --edge: #827C72;   /* viền Ô NHẬP và NÚT GHOST: ≥ 3:1 với MỌI bậc nền kể cả lớp nổi (WCAG 1.4.11) — spec ghi #7A746B nhưng chỉ 2.9:1 trên --noi */
-  --ink: #0E0D0C;    /* chỉ còn cho bóng mép bảng cuộn ngang — KHÔNG dùng làm viền */
   --den-co-dinh: #1C1B19;   /* chữ số in trong dải biểu đồ (nền dải sáng ở cả hai chế độ) */
 
-  /* --- tên màu khối cũ: GIỮ TÊN (nhiều chỗ đọc) nhưng chỉ còn là sắc RẤT NHẠT hoà với
+  /* --- tên màu khối cũ: web KHÔNG còn dùng, chỉ phép thử tương phản đọc. Sắc RẤT NHẠT hoà với
      nền — không bao giờ tô khối lớn bằng màu đậm nữa. Chữ trên chúng = --text. --- */
   --sun: #3B3427; --mint: #26352B; --coral: #3E2B27; --amber: #3B3125; --blue: #283141; --tim: #302C3B;
   --vang-nhat: #3B3427; --cam-nhat: #3B3125; --tim-nhat: #302C3B; --xanh-nhat: #283141;
@@ -58,7 +57,6 @@
   --accent: #E3A07C;       /* chữ / link: 7.2:1 trên thẻ */
   --accent2: #EDB898;      /* link khi rê chuột, chấm "hôm nay" trên biểu đồ */
   --accent-btn: #D98A62;   /* nền nút chính; chữ trên nó = --on-fill (6.4:1) */
-  --accent2-btn: var(--accent-btn);
   --on-fill: #1C1B19;
   /* --- chữ trạng thái: đúng / sai / chờ (≥ 5.4:1) --- */
   --green: #86C29B;
@@ -85,8 +83,6 @@
   --st-cam: #D8732B;
   --st-do: #BE4262;
 
-  --fill-shadow: none;
-  --shadow: rgb(0 0 0 / 0.4);
   --tip-bg: #E6E1D8; --tip-fg: #1C1B19;   /* tooltip: nền tối thì tooltip SÁNG */
 
   /* --- bóng: CHỈ cho lớp nổi. Mềm, lệch xuống + nhoè — không có bóng đặc lệch cứng --- */
@@ -95,7 +91,7 @@
   --vien-ui: 1px solid var(--edge);    /* viền ô nhập / nút ghost */
 
   /* --- nét icon theo độ đậm chữ (400 → 700) --- */
-  --ic-400: 1.75; --ic-500: 2; --ic-600: 2.25; --ic-700: 2.5; --ic-800: 2.5;
+  --ic-500: 2; --ic-600: 2.25; --ic-700: 2.5; --ic-800: 2.5;
 
   /* --- chữ: MỘT font. --font-tieu-de giữ tên (nhiều chỗ đọc) nhưng cũng là Lexend --- */
   --font-chu: "Lexend", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -103,10 +99,8 @@
 
   /* --- bo góc --- */
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-full: 999px;
-  --radius: var(--r-lg);      /* tên cũ, giữ để mã cũ không vỡ */
 
   /* --- bóng mềm cũ (sh-*): chỉ còn cho lớp nổi của trang quản trị --- */
-  --sh-1: 0 1px 2px rgb(0 0 0 / .3);
   --sh-2: 0 2px 4px rgb(0 0 0 / .3), 0 4px 12px rgb(0 0 0 / .25);
   --sh-3: var(--bong-noi);
 
@@ -133,7 +127,6 @@ html.light {
   --border: rgb(42 39 35 / 0.10);
   --vien-mau: rgb(42 39 35 / 0.13);
   --edge: #857E72;   /* spec ghi #8F887C nhưng chỉ 2.9:1 trên ô nhập --bg2 → đậm thêm một chút */
-  --ink: #2A2723;
   --sun: #E8DAB9; --mint: #D5E6D8; --coral: #F0D5CE; --amber: #EEDDC4; --blue: #D7DEEA; --tim: #E0DBEA;
   --vang-nhat: #E8DAB9; --cam-nhat: #EEDDC4; --tim-nhat: #E0DBEA; --xanh-nhat: #D7DEEA;
   --accent: #9C4426;       /* 6.1:1 trên thẻ */
@@ -157,10 +150,8 @@ html.light {
   --st-vang: #D8A82E;
   --st-cam: #D2652C;
   --st-do: #A82D4E;
-  --shadow: rgb(42 39 35 / 0.12);
   --tip-bg: #2A2723; --tip-fg: #F3F0E8;   /* nền sáng thì tooltip TỐI */
   --bong-noi: 0 8px 24px rgb(42 39 35 / .12), 0 1px 3px rgb(42 39 35 / .08);
-  --sh-1: 0 1px 2px rgb(42 39 35 / .06);
   --sh-2: 0 1px 3px rgb(42 39 35 / .08), 0 4px 12px rgb(42 39 35 / .06);
   --ring: rgb(156 68 38 / .2);
 }
@@ -3671,6 +3662,7 @@ body:not(.trang-hs) .rowlink:hover, body:not(.trang-hs) .qchip:hover { box-shado
 /* A17 (UT5): ngày hạn ghi lại bằng chữ dưới ô ngày */
 .ngay-chu { font-size: .82rem; color: var(--muted); margin-top: 4px; }
 .ngay-chu:empty { display: none; }
+.bulk-loi { margin: 8px 0 0; padding-left: 20px; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
 
 /* =====================================================================
    QUẢN TRỊ — đợt 2 (Phase D): tiêu đề phụ, hàng nút Kho câu hỏi, ô KPI lẻ, nút nhỏ

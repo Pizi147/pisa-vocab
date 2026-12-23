@@ -105,7 +105,7 @@
               <span class="muted" id="due-sum-line"></span></span>
             <span class="rlv-go"><span data-ic="next"></span></span>
           </button>
-          <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
+          <!-- Hai ô ẩn: renderReviewBuckets vẫn ghi vào (và phép thử đọc) — bỏ đi là nổ "null" -->
           <div id="due-summary" class="hidden"></div>
           <div id="due-actions" class="hidden"></div>
         </div>
@@ -602,7 +602,7 @@
       // mySets đã được getVisibleSets sắp sẵn theo thứ tự thầy/cô đặt.
       // Riêng nhóm có hạn thì hạn gần nhất lên trước, hạn bằng nhau mới xét thứ tự đã sắp.
       grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline) || compareSets(a, b));
-      const today = todayStr(), soon = addDaysStr(3);
+      const today = todayStr();
       const [setStats, act] = await Promise.all([
         getSetStats(student.id, mySets.map(s => s.id), mySets),
         getStudentActivity(student.id),
@@ -1084,7 +1084,7 @@
     // TRANG ÔN TẬP — TỔNG QUAN 3 KHỐI
     // Mỗi mục là MỘT KHỐI LỚN hiện đủ thông tin, không phải tab phải bấm mới thấy.
     // Em nhìn một phát biết cả 3 phần đang thế nào rồi mới quyết định làm gì.
-    // ⚠️ Dùng lại đúng công thức của trang chủ (conLai / tbNho / yeuN) để hai
+    // ⚠️ Dùng lại đúng hàm đếm của trang chủ (demConLaiBatBuoc / demConLaiTong, engine3) để hai
     // trang không bao giờ hiện hai con số đá nhau.
     // ============================================================
     // ============================================================
@@ -1197,7 +1197,7 @@
       };
       const thuTu = ["od2", "od1", "today"];
       // ⚠️ BA CON SỐ KHÁC NHAU, đừng dùng nhầm:
-      //   tongCauConLai : số CÂU  — dùng để ước lượng số phút
+      //   dem.cau       : số CÂU  — dùng để ước lượng số phút
       //   tongConLai    : số TỪ   — dùng cho mọi nhãn ghi chữ "từ"
       //   tongTu        : tổng từ đến hạn hôm nay (mẫu số)
       // conLaiCua() trả về số CÂU khi đang làm dở và số TỪ ở các trường hợp khác.
@@ -1464,13 +1464,10 @@
       const doneW = need
         ? _todayWordIds.filter(id => needIds.has(id)).length
         : _todayWords;
-      // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
-      // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
-      const soMucConViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length).length;
       // ⚠️ "Xong" theo LUẬT (mucBatBuocTiepTheo), không theo "đã đụng đủ từ" (RÀ SOÁT 20/12 R1): lượt 1 còn
       // 5 từ sai thì em đã đụng 20/20 từ nhưng chưa xong — khối này từng chúc "Xong mục tiêu… xong hết việc"
       // ngay cạnh nút "Ôn tập hôm nay — 5 từ", em tin chữ to rồi nghỉ, mất chuỗi.
-      veMucTieu({ need, doneW, soMuc: dem.muc || soMucConViec, con: dem.tu, xong: !urgent,
+      veMucTieu({ need, doneW, con: dem.tu, xong: !urgent,
                   chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
                     : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi) });
 
@@ -1495,7 +1492,7 @@
     }
 
     // SỐ TỪ HÔM NAY trong khối "Hôm nay": need = số từ đến hạn hôm nay (3 mục),
-    // doneW = số từ trong đó em đã làm, soMuc = số mục ôn còn từ.
+    // doneW = số từ trong đó em đã làm.
     // Tách riêng để phép thử bố cục vẽ được bằng chính hàm này với số mẫu.
     // Giấy & Mực bước 2: chỉ còn nhãn · số · một câu — không vòng tròn %.
     // Dòng luật chuỗi (PG chọn A, 09/12/2026): số liệu thật — em làm 233 câu bài trong
@@ -1505,7 +1502,7 @@
     // Đề xuất gộp 20/12 B3 (PG duyệt): số to "đã làm 20/20 từ" (em còn sai không tưởng là xong); bỏ câu
     // "Còn N từ trong M mục…" — số còn lại đã nằm trên nút ngay dưới.
     // Không truyền = luật cũ (đụng đủ từ là xong) — phép thử bố cục gọi bằng số mẫu.
-    function veMucTieu({ need, doneW, soMuc, chuoi, con = null, xong = null }) {
+    function veMucTieu({ need, doneW, chuoi, con = null, xong = null }) {
       const gc = document.getElementById("goal-card");
       if (!need && !_todayWords) { gc.style.display = "none"; return; }
       const finished = need > 0 && (xong == null ? doneW >= need : xong);
@@ -1727,7 +1724,7 @@
         .map(w => ({ w, pct: memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark) }))
         .filter(x => !onlyWeak || x.pct < 50)
         .sort((a, b) => a.pct - b.pct || a.w.term.localeCompare(b.w.term));
-      const rlBody = list.map(({ w, pct }) => {
+      const rlBody = list.map(({ w }) => {
         const senses = w.word_senses.map(se => {
           const syns = (se.word_synonyms || []).map(sy => `<span class="badge blue">${esc(sy.synonym_text)}</span>`).join(" ");
           return `<div class="sense-line">
@@ -1910,7 +1907,7 @@
     // phần dựng cả danh sách. Trước đây nó nằm lọt trong .map() nên chỉ vẽ lại được
     // cả trang — và cả trang thì nhảy vọt lên đầu.
     function dongTuHtml(w, bc) {
-      const { cfg, oTrongBaiOn, oXepHang } = bc;
+      const { oTrongBaiOn, oXepHang } = bc;
         const st = w._srs;
         const senses = w.word_senses.map(se => {
           const syns = (se.word_synonyms || []).map(sy => `<span class="badge blue">${esc(sy.synonym_text)}</span>`).join(" ");
@@ -1932,7 +1929,7 @@
           : `Bậc nhớ ${bac}/5${st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : ""}`;
         // Pop sticker đợt 2 (critique 18/11/2026): dòng từ từng nói trạng thái BỐN lần —
         // ô bậc, nhãn "Đang ôn/Đã thuộc", thanh %, nhãn lịch. Nay chỉ còn MỘT tín hiệu
-        // trạng thái (ô bậc I–V) + MỘT cụm ngày (cungNgayHtml). Bỏ nhãn bậc bằng chữ (trùng
+        // trạng thái (ô bậc I–V) + MỘT cụm ngày. Bỏ nhãn bậc bằng chữ (trùng
         // ô bậc, và "Đã thuộc" trùng chữ với nút ngay dưới) và thanh % (đã có ở trang Tiến
         // độ). Nhãn "chờ thầy/cô duyệt" cũng bỏ: nút "Chờ duyệt" bên dưới đã nói đúng thế.
         return `<div class="word-row" data-tu="${w.id}" style="${retired ? "opacity:.55" : ""}">
@@ -2525,7 +2522,6 @@
         totalStudied++;
         if (laDaRetire(r._srs)) return;   // chờ duyệt thì VẪN đếm, vẫn đang học
         if (kw && !r.term.toLowerCase().includes(kw)) return;
-        const stage = r._srs?.stage || 0;
         // Cùng thước với ô "Từ nhớ tốt" (≥75%, không cộng thẻ) — trước đây chip lọc bậc 5
         // nên bấm vào ô 30 từ mà chỉ ra 3 từ (rà soát 25/11, V5).
         if (fStatus === "mastered" && !looksMastered(r._pctNho)) return;
@@ -2611,10 +2607,7 @@
       function _setBlockHtml(sid, rows, inner) {
         const learned = rows.filter(r => (r._srs?.stage || 0) > 0).length;
         const mastered = rows.filter(r => looksMastered(r._pctNho)).length;   // ngưỡng mềm 75%
-        const totC = rows.reduce((a, r) => a + r._agg.correct, 0);
-        const totAll = rows.reduce((a, r) => a + r._agg.correct + r._agg.wrong + r._agg.skipped, 0);
         const ov = overdueSummary(rows.map(r => r._srs), _mocChoEm);
-        const dueN = ov.due + ov.od + ov.cho;
         const weakN = rows.filter(r => r._pct < 50).length;
         const pctSet = rows.length ? Math.round(rows.reduce((a, r) => a + r._pct, 0) / rows.length) : 0;
         const meta = pgData.sets.find(x => x.id === sid) || {};
@@ -2718,8 +2711,6 @@
       if (o) { o.value = term; await renderSetWords(); o.scrollIntoView({ behavior: "smooth", block: "center" }); }
       toast(`Đã mở bộ chứa "${term}"`);
     }
-    // giữ tên cũ để chỗ nào còn gọi thì vẫn chạy
-    const onLuonTu = (setId, term) => moTu(setId, term, false);
 
     // Xin cho nghỉ NGAY tại trang Tiến độ, không phải vào tận bộ từ.
     // Dùng chung guiXinNghi() với nút trong chi tiết bộ — một luật, một đường.
@@ -3554,7 +3545,7 @@
     // nghiệm, hoặc chính ô nhập ở dạng tự gõ. Trả lời xong thì vùng đó hết việc,
     // nên THAY nội dung nó bằng phản hồi. Mọi thứ phía trên đứng yên tuyệt đối.
     // loai = "sai": thẻ sticker san hô, có nút Tiếp. loai = "dung" (Pop sticker đợt 2):
-    // dải bạc hà ngắn "✓ Đúng rồi!" — đúng thì vẫn tự sang câu sau ~0,7 giây, nhưng
+    // dải bạc hà ngắn "✓ Đúng rồi!" — đúng thì vẫn tự sang câu sau 0,4 giây (CHO_SAU_DUNG_MS), nhưng
     // em được NÓI là đúng chứ không chỉ thấy loé màu.
     function hienPhanHoi(html, loai) {
       const box = document.createElement("div");
@@ -3816,7 +3807,7 @@
     // MÀN "CHƯA TẢI ĐỦ" — LƯỚI AN TOÀN CHUNG CHO MÀN KẾT QUẢ
     // ============================================================
     // Các hàm đọc số liệu cuối buổi nay NÉM LỖI thay vì trả về 0 (xem
-    // sessionResults / reviewWrongWords trong engine3.js). Không có lưới này thì
+    // sessionResults / sessionWrongWords trong engine3.js). Không có lưới này thì
     // lỗi bay lên tận cùng và em nhìn thấy màn hình trắng sau khi vừa học xong.
     //
     // ⚠️ Bài làm KHÔNG mất gì: mọi câu trả lời đã ghi xong từ lúc em bấm. Chỗ hỏng

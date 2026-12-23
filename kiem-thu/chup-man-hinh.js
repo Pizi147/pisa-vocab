@@ -110,6 +110,10 @@ const MAN = [
   ["quan-tri-sua-hs", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { editStudent('s1'); const o = document.getElementById('es-class'); o.value = ''; o.dispatchEvent(new Event('change')); })"],
   ["quan-tri-ds-hoc-hom-nay", "admin.html", "moDsHocSinh('chua-hoc-hom-nay')"],
   ["quan-tri-chi-tiet-bo-han", "admin.html", "openSetDetail('set1').then(() => { const o = document.getElementById('sd-asg-deadline'); o.value = '2026-12-22'; o.dispatchEvent(new Event('input', { bubbles: true })); o.scrollIntoView({ block: 'center' }); })"],
+  // VÒNG 2 23/12 K2: dán có dòng lỗi (Xem trước), đổi chữ trong câu, thẻ "Chưa xếp lớp"
+  ["quan-tri-nhap-loi", "admin.html", "openSetDetail('set2').then(() => { const o = document.getElementById('bulk-input'); o.closest('details').open = true; o.value = 'STT\\tTừ\\tTừ loại\\tNghĩa\\n1\\tglacier\\tnoun\\tsông băng\\n2\\terosion\\tnoun\\n3\\tglacier\\tnoun\\tsông băng\\n4\\tthaw\\tverb\\ttan băng'; previewBulkImport(); o.scrollIntoView({ block: 'start' }); })"],
+  ["quan-tri-doi-chu", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { doiChuTrongCau('w1', 'sustainable', 'sustainability'); })"],
+  ["quan-tri-chua-xep-lop", "admin.html", "ovCache.lop.push({ id: null, name: 'Chưa xếp lớp', si: 40, hoc: 12, pct: 74, od: 35 }); veBangTin(); document.getElementById('ov-lop').scrollIntoView()"],
   ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);

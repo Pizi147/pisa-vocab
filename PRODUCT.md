@@ -21,13 +21,13 @@ web
 ## Product Purpose
 
 Web học từ vựng tiếng Anh cho học sinh IELTS bằng **lặp lại ngắt quãng** (SM-2 tuỳ chỉnh): máy
-chọn từ đến hạn mỗi ngày, ra 7 dạng bài, chấm, ghi lịch ôn. Thành công = em ôn đều mỗi ngày,
+chọn từ đến hạn mỗi ngày, ra 9 dạng bài, chấm, ghi lịch ôn. Thành công = em ôn đều mỗi ngày,
 từ leo dần lên bậc 5 ("đã thuộc"), và PG thấy ngay em nào / bộ nào cần xử lý.
 
 ## Positioning
 
 Không phải app từ vựng chung: nội dung (bộ từ, câu luyện) do chính thầy soạn theo lớp, giao có
-hạn, và web giữ đúng các luật học thầy đã chốt (trần 50 từ mỗi buổi, ép bậc 1 cho bộ quá hạn,
+hạn, và web giữ đúng các luật học thầy đã chốt (trần 50 từ mỗi mục và 80 từ mỗi ngày, ép bậc 1 cho bộ quá hạn,
 tự cho nghỉ sau 4 tuần, chấm chỉ hai luật…). Nhãn trạng thái phải **nói đúng sự thật** —
 "null ≠ 0", mạng hỏng thì báo lỗi chứ không báo "xong hết".
 
@@ -41,13 +41,14 @@ tự cho nghỉ sau 4 tuần, chấm chỉ hai luật…). Nhãn trạng thái p
 
 ## Capabilities and Constraints
 
-- 7 dạng bài, flashcard (chỉ lật thẻ), ôn tập 3 mục (quá hạn 2 ngày · quá hạn 1 ngày · hôm nay),
-  tiến độ của em, chuỗi ngày học; quản trị: lớp & học sinh, bộ từ, kho câu hỏi, tiến độ, cài đặt.
+- 9 dạng bài, flashcard (chỉ lật thẻ), ôn tập 3 mục (quá hạn 2 ngày · quá hạn 1 ngày · hôm nay),
+  tiến độ của em, chuỗi ngày học; quản trị: tổng quan, lớp & học sinh, bộ từ, kho câu hỏi, tiến độ (in báo cáo), cài đặt.
+- Trò chơi cả lớp "Đoán từ trên trán" (`doan-tu.html`, chỉ đọc từ). Game XP mới là bản nháp, em chưa thấy.
 - Sáu điều chốt ở `BAT-DAU-TAI-DAY.md` §4b là nguồn đúng duy nhất cho luật học — giao diện không
   được đổi chúng.
 - HTML + CSS + JS thuần, không framework, không bước build. Toàn bộ giao diện ở
   `vocab-app/css/style.css` (token ở đầu file).
-- Ba bộ phép thử (`npm test`) phải 0 lỗi; sửa giao diện thì bắt buộc chạy bộ trình duyệt.
+- Bốn bộ phép thử (`npm test`: logic · SQL · trình duyệt · sao lưu) phải 0 lỗi; sửa giao diện thì bắt buộc chạy bộ trình duyệt.
 
 ## Brand Commitments
 
