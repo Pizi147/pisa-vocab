@@ -58,8 +58,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Bảng đề xuất gộp 23/12 (chờ PG duyệt).
 - Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm). SOI-TRUY-VAN-CHAM.sql: PG chưa gửi kết quả.
 
-## Không làm / gác lại (đừng nhắc)
-Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
+## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
 ## Lời PG chưa ghi chỗ khác
 - 09/12: "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm (CLAUDE.md, .claude/).
