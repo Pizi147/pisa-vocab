@@ -2030,7 +2030,7 @@
         acSets.push({ setId: sid, title: sn(sid), kind: "noq", n, lv: 0 });
       });
       const outSetCount = {};
-      Object.entries(outByStudent).forEach(([sid, b]) => {
+      Object.values(outByStudent).forEach(b => {
         b.out.forEach(wid => { const s = wName[wid]?.set_id; if (s) outSetCount[s] = (outSetCount[s] || 0) + 1; });
       });
       Object.entries(outSetCount).forEach(([sid, n]) =>
@@ -2079,7 +2079,6 @@
       const el = document.getElementById("action-center");
       if (!el) return;
       if (!_acSan) return;   // chuông chưa tính xong: để nguyên khung xám "đang tải"
-      const nS = _ac.students.length, nB = _ac.sets.length;
       const dongs = [];   // { lv, html } — xếp theo lv, cùng lv thì giữ thứ tự đưa vào
       // (a) việc của chuông chưa có dòng riêng — tối đa 3 việc nặng nhất
       const conLai = _notis.map((n, i) => ({ n, i })).filter(x => !viecDaCoDong(x.n))
@@ -2999,8 +2998,6 @@
       students.forEach(s => { const k = khoaTenHS(s.display_name); if (k) (theoTen[k] = theoTen[k] || []).push(s); });
       const trungTen = s => (theoTen[khoaTenHS(s.display_name)] || []).filter(x => x.id !== s.id);
 
-      const prevOpen = new Set([...document.querySelectorAll("#cls-cards details[open]")].map(d => d.dataset.classWrap));
-      const firstRenderCls = !document.querySelector("#cls-cards details");
       const groups = [...classes, { id: null, name: "🚫 Chưa xếp lớp", _virtual: true }];
       // --- HÀNG CHIP CHỌN LỚP ---
       const chipData = groups.map(c => {
@@ -3103,9 +3100,6 @@
         // tử số cùng tập với mẫu số (act): em đã khoá không làm "quá hạn/em" phình lên (rà soát 20/12)
         const clsDue = act.reduce((a, s) => a + (stat[s.id]?.due || 0), 0);
         const clsOd = act.reduce((a, s) => a + (stat[s.id]?.od || 0), 0);
-        const clsT7 = act.reduce((a, s) => a + (stat[s.id]?.t7 || 0), 0);
-        const clsC7 = act.reduce((a, s) => a + (stat[s.id]?.c7 || 0), 0);
-        const clsP = clsT7 ? Math.round(clsC7 / clsT7 * 100) : null;
         const dangXem = (c.id || "__none") === _lopDangXem;
         // KHÔNG dùng <details> nữa: mỗi lúc chỉ xem đúng một lớp (chọn bằng chip
         // ở trên), nên nút gập/mở chẳng để làm gì — chỉ thêm một cú bấm thừa.
@@ -6481,7 +6475,6 @@
     function bankPreview() {
       bankParsed = bankAnalyze();
       if (!bankParsed) return;
-      const kind = document.getElementById("bk-kind").value;
       const counts = {};
       bankParsed.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
       const wordOpts = sel => `<option value="">— tự nhận diện —</option>` +
@@ -6743,7 +6736,6 @@
     }
     async function _loadProgressDataThat(kemThuoc) {
       pgCfg = await loadConfig();
-      const today = todayStr();
       const [cls, sts, srs, atts, fods, dauNgay] = await Promise.all([
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
@@ -7548,7 +7540,6 @@
       const tim = (document.getElementById("gt-tim")?.value || "").trim().toLowerCase();
       const { ds } = locDsGiaoTu();
 
-      const tenBo = id => (_giaoBo.find(b => b.id === id) || _dtSets?.find(b => b.id === id) || {}).title || "";
       const boLoc = laYeu ? "" : `
         <div class="field-row" style="gap:8px">
           <div class="field" style="flex:1 1 170px"><label>Thư mục</label>
@@ -8498,7 +8489,6 @@
     }
     async function moPanelTu(wordId) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
-      const today = todayStr();
       let w, eW, srs, atts;
       try {
       [{ data: w, error: eW }, srs, atts] = await Promise.all([
@@ -8774,7 +8764,6 @@
       if (classId === null) pgShow("sets");   // đi thẳng từ chi tiết bộ → dùng màn riêng
       const ids = pgStudents.filter(s => s.is_active !== false && (!classId || s.class_id === classId)).map(s => s.id);
       const cfg = await loadConfig();
-      const today = todayStr();
       // ⚠️ STRICT. Bảng này trả lời "bộ nào cả lớp đang đuối, từ nào phải dạy
       // lại". Đọc hụt là một bộ cả lớp đang chật vật hiện ra như "ổn cả" và PG
       // bỏ qua nó — hoặc ngược lại, dạy lại một bài các em đã thuộc.
