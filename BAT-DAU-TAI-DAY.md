@@ -763,8 +763,6 @@ Các bảng chính:
 
 ### CHUỖI FILE SQL — nguồn DUY NHẤT là `KHO-THAT.md` §8
 
-⚠️ Danh sách ở cuối `DATABASE-setup.sql` **dừng ở V12** — đừng dựng kho theo nó, sẽ thiếu V13 → V26.
-
 ⚠️ **KHÔNG BAO GIỜ chạy `DATABASE-setup.sql` trên kho đang có dữ liệu thật.** Nó tạo
 lại bảng từ đầu, chỉ dùng khi dựng kho hoàn toàn mới.
 

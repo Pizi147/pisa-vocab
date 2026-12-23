@@ -209,6 +209,9 @@ Bảng dưới đây kể **từng file một**, không gộp thành khoảng. G
 file mới vào repo mà quên thêm dòng ở đây thì bảng vẫn "trông đủ". Có phép thử canh —
 xem *"kho thật: mọi file migration đều được kể tên trong mục 8"* trong `kiem-thu.js`.
 
+**Dựng kho hoàn toàn mới:** chạy đúng thứ tự trong bảng, từ trên xuống, mỗi file một "New query".
+Chỉ `DATABASE-setup.sql` thôi là KHÔNG đủ — nó mới là phần khung của bản đầu tiên.
+
 | File | Đã chạy? |
 |---|---|
 | `DATABASE-setup.sql` | ✅ dựng kho lần đầu |
