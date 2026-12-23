@@ -763,7 +763,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
               <span class="n-acts nhieu">
                 <button class="btn-sm n-act">📅 Ôn ngày mai</button>
                 <button class="btn-sm n-act">⏭ Bỏ qua 1 tuần</button>
-                <button class="btn-sm n-act">🙋 Duyệt bỏ từ</button>
+                <button class="btn-sm n-act">Cho nghỉ</button>
                 <button class="btn-sm btn-ghost n-act">Bỏ chọn</button>
               </span></div>
           </div></div>
@@ -2799,7 +2799,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     { const { ctx, p, loiJs } = await mo("hoc-sinh.html");
       const thap = await p.evaluate(() => {
         const d = document.createElement("div"); d.id = "u1-mau";
-        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Xin nghỉ từ này</button>
           <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
           <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
           <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;
@@ -2814,7 +2814,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return ra;
       });
       if (loiJs.length) thap.push("lỗi JS: " + loiJs[0]);
-      ghi("GIAO DIỆN U1: trang em @360px — nút loa/Đã thuộc/thư mục/chip/ô tìm/đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
+      ghi("GIAO DIỆN U1: trang em @360px — nút loa/Xin nghỉ/thư mục/chip/ô tìm/đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
       await ctx.close(); }
     // 2) Biểu đồ Tiến độ cuộn ngang ở điện thoại phải MỞ Ở NGÀY MỚI NHẤT (mép phải), không phải ngày cũ nhất
     { const { ctx, p } = await mo("hoc-sinh.html");
@@ -3068,7 +3068,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     { const { ctx, p } = await mo(768, 1024, true);
       const thap = await p.evaluate(() => {
         const d = document.createElement("div");
-        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Xin nghỉ từ này</button>
           <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
           <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
           <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;

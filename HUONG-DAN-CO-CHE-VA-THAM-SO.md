@@ -21,9 +21,9 @@ Mỗi em, mỗi từ có một **bậc nhớ** 0 → 5. Lên bậc càng cao th�
 
 ## 2. Mỗi ngày em ôn bao nhiêu
 
-- Ba mục: **Quá hạn 2 ngày** · **Quá hạn 1 ngày** · **Ôn tập hôm nay** (gồm cả từ trễ từ 3 ngày trở lên).
+- Ba mục: **Quá hạn 2 ngày** · **Quá hạn 1 ngày** · **Ôn tập hôm nay** (gồm cả từ quá hạn từ 3 ngày trở lên).
 - Tối đa **50 từ mỗi mục** và **80 từ mỗi ngày** cho cả ba. Phần dư **chờ tới lượt**, hôm sau vào tiếp.
-- Từ yếu vào trước. Từ của bài vừa quá hạn trong tuần được ưu tiên.
+- Từ yếu vào trước. Từ của bộ vừa trễ hạn trong tuần được ưu tiên.
 - Mỗi mục tối đa 3 lượt/ngày. Lượt 2–3 chỉ làm lại từ sai.
 - Mỗi tuần, từ mới thứ 45 và 60 thì web nhắc em dừng bớt (vẫn cho học tiếp).
 - Bộ có hạn mà em chưa học: hết hạn thì từ tự vào phần ôn. Sau 4 tuần em vẫn chưa đụng tới thì web tự cho từ đó nghỉ
@@ -46,7 +46,7 @@ Em cần đủ từ đang học: ngày 2–7 từ 15 từ, từ ngày 8 là 20 t
 
 ## 4. Chín ô ở tab Cài đặt
 
-Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. Đổi xong nhớ bấm **Lưu tham số**.
+Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. Đổi xong nhớ bấm **Lưu cài đặt**.
 
 | Ô | Mặc định | Đổi thì sao |
 |---|---|---|
@@ -64,7 +64,7 @@ Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. 
 Ví dụ: bậc 4, đúng 8/10, chưa lật thẻ → 56 + 24 = **80%**.
 
 ⚠️ Đổi khoảng ôn chỉ áp cho **lần hẹn sau**; từ đang có ngày hẹn giữ ngày cũ. Đổi trọng số thì % của **cả trường** đổi ngay.
-Muốn quay lại: **↺ Về mặc định** → **Lưu tham số**.
+Muốn quay lại: **↺ Về mặc định** → **Lưu cài đặt**.
 
 ## 5. Mỗi tuần nên làm gì
 

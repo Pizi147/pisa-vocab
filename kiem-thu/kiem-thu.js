@@ -901,7 +901,7 @@ function loadPage(file, hs) {
       // ⚠️ GIẢ LẬP CHO GIỐNG TRÌNH DUYỆT THẬT: phát tiếng xong thì bắn onstart.
       // Bản cũ có speak() rỗng, không bắn sự kiện nào — giống hệt máy ĐANG CHẶN
       // TIẾNG. Nay web chỉ trừ lượt nghe sau khi âm thanh thật sự kêu, nên stub rỗng
-      // làm phép thử "bấm loa 1 lần → còn 2 lượt" đỏ trong khi code đúng.
+      // làm phép thử "bấm loa 1 lần → còn 2 lần" đỏ trong khi code đúng.
       // `_CHAN_TIENG = true` để dựng lại đúng cảnh máy chặn tiếng.
       win._CHAN_TIENG = false;
       win.speechSynthesis = {
@@ -2610,7 +2610,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await panelCauToi();
       const t = document.getElementById("panel-than");
       if (!t) return "khong mo duoc man";
-      const ok = /lượt đầu ngày/.test(t.textContent);
+      const ok = /lần trả lời đầu ngày/.test(t.textContent);
       dongPanel();
       return ok ? "OK" : "man mo ra nhung khong noi ro cach tinh";
     })()`);
@@ -2730,7 +2730,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       if (!p) return "không mở được panel";
       const txt = p.textContent;
       A.win.eval("dongPanel()");
-      for (const can of ["Bỏ qua", "Duyệt bỏ từ"])
+      for (const can of ["Bỏ qua", "Cho nghỉ"])
         if (!txt.includes(can)) return "thiếu công cụ: " + can;
       // Dời hạn chỉ có nghĩa khi bộ còn hạn đang mở; bộ không còn hạn thì phải nói
       // rõ VÌ SAO không có nút, đừng để khoảng trống khiến PG đi tìm.
@@ -4830,7 +4830,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const m = await chuongKho();
       if (!m.length) return "kho ở bản 18 mà chuông im — PG không biết còn thiếu file";
       const h = m[0];
-      if (/kết quả học của các em bị kho lặng lẽ bỏ qua/.test(h))
+      if (/kết quả học của các em bị lặng lẽ bỏ qua/.test(h))
         return "doạ mất kết quả học, trong khi V19–V21 chỉ làm web nhanh hơn";
       if (!/không mất kết quả học nào/.test(h))
         return "không nói rõ là không mất gì — PG vẫn sẽ hoảng";
@@ -4838,7 +4838,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       RPC_VER = 14;
       const m2 = await chuongKho();
       if (!m2.length) return "kho ở bản 14 mà chuông im";
-      return /kết quả học của các em bị kho lặng lẽ bỏ qua/.test(m2[0])
+      return /kết quả học của các em bị lặng lẽ bỏ qua/.test(m2[0])
         ? true : "thiếu V15 mà không nói là mất kết quả học — PG sẽ để đó";
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
   });
@@ -5097,7 +5097,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   check("học sinh: dạng Nghe → viết dựng được", () => !!sd.getElementById("btn-play") && !!sd.getElementById("type-input"));
   check("học sinh: lần đọc tự động KHÔNG trừ lượt", () => {
     const t = sd.getElementById("play-left").textContent;
-    return /còn 3 lượt/i.test(t) ? true : `đang ghi: "${t}"`;
+    return /còn 3 lần/i.test(t) ? true : `đang ghi: "${t}"`;
   });
   // ============================================================
   // CHỜ TỚI KHI CÓ, KHÔNG NGỦ ĐẾM GIỜ
@@ -5116,8 +5116,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   };
   const chuLuot = () => sd.getElementById("play-left").textContent;
   sd.getElementById("btn-play").click();
-  await check("học sinh: bấm loa 1 lần → còn 2 lượt", async () => {
-    const r = await choToiKhi(() => /còn 2 lượt/i.test(chuLuot()), 5000);
+  await check("học sinh: bấm loa 1 lần → còn 2 lần", async () => {
+    const r = await choToiKhi(() => /còn 2 lần/i.test(chuLuot()), 5000);
     return r === true ? true : `đang ghi: "${chuLuot()}"`;
   });
 
@@ -5140,15 +5140,15 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         // thì lần bấm thứ hai thấy chữ của lần thứ nhất và tưởng xong ngay.
         const r = await choToiKhi(
           () => !sd.getElementById("btn-play").disabled
-                && /chưa trừ lượt/i.test(sd.getElementById("play-left").textContent),
+                && /chưa trừ lần/i.test(sd.getElementById("play-left").textContent),
           8000);
         if (r !== true) return "bấm loa xong mà màn hình không nói gì cả — em đứng chờ mãi";
       }
       const sau = sd.getElementById("play-left").textContent;
       if (/hết lượt nghe/i.test(sau))
         return "bấm 3 lần mà không nghe được gì vẫn bị báo HẾT LƯỢT";
-      if (!/chưa trừ lượt/i.test(sau))
-        return `không nói rõ là chưa trừ lượt: "${sau.slice(0, 70)}"`;
+      if (!/chưa trừ lần/i.test(sau))
+        return `không nói rõ là chưa trừ lần: "${sau.slice(0, 70)}"`;
       if (!sd.getElementById("btn-chu"))
         return "không có lối ra nào — em kẹt luôn ở câu này";
       // và nút loa KHÔNG được kẹt ở trạng thái mờ
@@ -8069,7 +8069,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         return `hàm gửi yêu cầu thất bại: ${(o.loi || []).join(" | ") || "không rõ"} — đúng lỗi PG gặp`;
       if ((o.loi || []).length)
         return "gửi được rồi mà vẫn báo lỗi cho em: " + o.loi.join(" | ");
-      if (!(o.vui || []).some(t => /gửi yêu cầu/i.test(t)))
+      if (!(o.vui || []).some(t => /Đã gửi lời xin nghỉ/.test(t)))
         return "không báo cho em biết là đã gửi được";
       const row = DB.srs_states.find(x => x.id === goc.id);
       if (!row || !row.self_retired) return "ghi xong mà cờ chờ duyệt không vào kho";
@@ -12520,7 +12520,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     });
   }
 
-  check("nút Ưu tiên và Đã thuộc nằm trong menu ⋯ của dòng từ, mục cao ≥ 44px", () => {
+  check("nút Ưu tiên và Xin nghỉ từ này nằm trong menu ⋯ của dòng từ, mục cao ≥ 44px", () => {
     // Hai việc ngược hẳn nhau. Bấm nhầm "Đã thuộc" thì phải chờ thầy/cô duyệt mới
     // lấy lại được. Từ đề xuất B4 (10/12) chúng nằm trong menu ⋯ nên không còn ở sát
     // nhau như một hàng nút; mỗi mục cao 44px, cách nhau.
@@ -12533,7 +12533,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const mh = src.match(/function hangNutTu\([\s\S]*?\n    \}/);
     if (mh && /Đã thuộc chắc/.test(mh[0])) return 'vẫn còn tên cũ "Đã thuộc chắc" — PG bảo rút gọn';
     // Pop sticker 11/2026: ✓ / ⚡ trên nút thay bằng icon("check") / NUT_UU_TIEN (icon("zap")).
-    if (mh && !/\} Đã thuộc</.test(mh[0])) return "không thấy nút Đã thuộc";
+    if (mh && !/\} Xin nghỉ từ này</.test(mh[0])) return "không thấy nút Xin nghỉ từ này";
     if (mh && !mh[0].includes("${NUT_UU_TIEN}<")) return "không thấy nút Ưu tiên";
     if (!src.includes('NUT_UU_TIEN = icon("zap") + " Ưu tiên"')) return "chữ nút Ưu tiên không còn là 'Ưu tiên'";
     return true;
@@ -16128,7 +16128,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const ten = muc.map(b => b.textContent);
     if (!muc.length) return "không mở được bảng lệnh hoặc không tìm ra em nào";
 
-    const thieu = ["Giao thêm từ cho", "Xem với tư cách", "Duyệt từ xin bỏ của"]
+    const thieu = ["Giao thêm từ cho", "Xem với tư cách", "Duyệt từ xin nghỉ của"]
       .filter(v => !ten.some(t => t.includes(v)));
     if (thieu.length) return "thiếu việc: " + thieu.join(", ");
 

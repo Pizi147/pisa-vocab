@@ -5,7 +5,7 @@
 
 ## Khi nào phải chạy
 
-Chuông bên Quản trị báo **"Kho chưa chạy đủ file"** và gọi đúng tên file. Không báo thì không phải làm gì.
+Chuông bên Quản trị báo **"Dữ liệu web (Supabase) chưa chạy đủ file SQL"** và gọi đúng tên file. Không báo thì không phải làm gì.
 
 ## Các bước (mỗi file khoảng 3 phút)
 
@@ -21,15 +21,15 @@ Nhiều file thì chạy **từ số nhỏ tới số lớn**. Chạy xong, chu�
 
 | Dòng lỗi | Nghĩa là | Làm gì |
 |---|---|---|
-| `cần ít nhất 23` (24, 25…) | Kho chưa chạy file mang số đó | Chạy file số đó trước, rồi chạy lại file này |
-| `chưa có cột lan_quen_cuoi` | Kho chưa chạy V24 | Chạy V24, V25 rồi mới V26 |
+| `cần ít nhất 23` (24, 25…) | Supabase chưa chạy file mang số đó | Chạy file số đó trước, rồi chạy lại file này |
+| `chưa có cột lan_quen_cuoi` | Supabase chưa chạy V24 | Chạy V24, V25 rồi mới V26 |
 | Lỗi khác | — | Chụp màn hình gửi lại. V24, V25, V26 chạy lại nhiều lần cũng không sao |
 
 ## Ba file đã chạy ngày 15/12/2026
 
 **V24 — "hay quên" chỉ tính 30 ngày gần nhất** (`V24-MIGRATION-HAY-QUEN-30-NGAY.sql`)
 - Trước đây sai 2 lần là bị ôn dày mãi mãi, nên em yếu bị ngợp vào tuần 9–10.
-- Kèm theo: kho đếm sẵn số câu **Bỏ qua** mỗi ngày, để "ngày có học" (mốc 10 câu) không tính câu bấm Bỏ qua.
+- Kèm theo: Supabase đếm sẵn số câu **Bỏ qua** mỗi ngày, để "ngày có học" (mốc 10 câu) không tính câu bấm Bỏ qua.
 - Không đổi bậc, không đổi lịch ôn của em nào.
 
 **V25 — Tổng quan mở nhanh hơn** (`V25-MIGRATION-TONG-QUAN.sql`)

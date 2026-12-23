@@ -1033,7 +1033,7 @@ function overdueBadge(st, opts = {}) {
   const d = overdueDays(st);
   if (d === null) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
-    if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
+    if (laDaRetire(st)) return `<span class="badge">đã cho nghỉ</span>`;
     // Đã qua lần kiểm tra cuối của bậc 5 → nói thẳng là xong hẳn. Không được rơi
     // xuống nhánh "[lịch] N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
     // nhãn sẽ hứa một buổi ôn KHÔNG BAO GIỜ tới.
@@ -3451,7 +3451,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   // lượt ghi rơi vào nhánh trùng-lặp của tab khác vẫn làm _daGhi đầy đủ. Sang câu
   // sau lúc kho còn thiếu từ là bốn từ kia mất trắng — đúng lỗi V14 để lại.
   if (oXongCuoi === false) {
-    const e = new Error("Kho chưa nhận đủ các từ của câu này — em bấm lại nhé, "
+    const e = new Error("Web chưa lưu đủ các từ của câu này — em bấm lại nhé, "
       + "phần đã lưu không bị ghi hai lần.");
     e.conThieu = [];
     throw e;
