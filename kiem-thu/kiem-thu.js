@@ -40,6 +40,7 @@ function viPhamCheck(table, r) {
 }
 function todayStrJS() { return ngayThu(Date.now()); }   // ngày Việt Nam
 const DB = {
+  student_class_history: [],
   classes: [{ id: "c1", name: "Lớp 8A1", sort_order: 0, level: "5.5" }],
   students: [
     { id: "s1", display_name: "Nguyễn Văn An", username: "an01", class_id: "c1", is_active: true, password_plain: "abc123", level: "5.5", sort_order: 0 },
@@ -18922,7 +18923,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await check(`rà soát 2 D2: ${ten} — mạng hỏng thì báo 'chưa tải được', không nói 'chưa có'`, async () => {
         try {
           if (chuanBi) { await A.win.eval(chuanBi); await wait(80); }
-          [...Object.keys(DB), "student_class_history"].forEach(t => LOI_DOC[t] = MANG);   // bảng này không có trong kho giả
+          Object.keys(DB).forEach(t => LOI_DOC[t] = MANG);
           await A.win.eval(goi);
           const md = A.win.document.querySelector("#modal-root .modal");
           if (!md) return "không mở cửa sổ";

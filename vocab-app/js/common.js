@@ -742,7 +742,7 @@ let _boThayCache = null;
 // sách ấy không đổi một chữ nào — xoá đi chỉ tổ bắt đọc lại.
 // ⚠️ Gọi KHÔNG kèm tên bảng thì vẫn xoá, để những chỗ gọi tay giữ nguyên ý nghĩa cũ.
 const BANG_ANH_HUONG_BO_THAY = ["vocab_sets", "vocab_set_assignments",
-                                "vocab_set_groups", "classes", "students"];
+                                "vocab_set_groups", "classes", "students", "student_class_history"];
 // Bảng nào đổi thì DANH MỤC TỪ GỌN (engine3) hết hạn. Khác với danh sách BỘ:
 // thầy/cô thêm một từ vào bộ cũ thì danh sách bộ không đổi, nhưng danh mục từ đổi.
 const BANG_ANH_HUONG_DANH_MUC_TU = ["vocab_words", "vocab_sets", "vocab_set_assignments"];
@@ -807,12 +807,41 @@ async function docHetTrang(build, mo) {
   return ra;
 }
 
+// ============================================================
+// HẠN NÀO TÍNH CHO EM NÀO — MỘT LUẬT CHO CẢ TRANG EM LẪN TRANG THẦY (PG duyệt 23/12/2026, B1 + B5)
+// ============================================================
+//   • Em có hạn GIAO RIÊNG cho bộ đó → chỉ hạn riêng tính, kể cả khi thầy đã đánh dấu nó "đã xong".
+//   • Hạn của lớp TRƯỚC ngày em vào lớp → không tính: em mới vào giữa năm không "nợ" bộ cũ.
+// asg phải gồm cả dòng đã đánh dấu xong, không thì hạn riêng đã xong bị bỏ sót.
+// Trả hàm (a, em) → dòng giao a có tính cho em không.
+function taoLuatHan(asg, lichSuLop) {
+  const rieng = new Set((asg || []).filter(a => a.student_id && a.deadline).map(a => a.student_id + "|" + a.set_id));
+  const lichSu = {}, vao = {};
+  (lichSuLop || []).forEach(h => (lichSu[h.student_id] = lichSu[h.student_id] || []).push(h));
+  return (a, em) => {
+    if (!a.class_id) return a.student_id === em.id;
+    if (a.class_id !== em.class_id || rieng.has(em.id + "|" + a.set_id)) return false;
+    return !a.deadline || a.deadline >= (vao[em.id] ??= ngayVaoLop(em, lichSu[em.id]));
+  };
+}
+// Ngày em vào lớp ĐANG HỌC: lần chuyển vào gần nhất, không có thì ngày tạo tài khoản, không biết thì "".
+// Rời lớp rồi về lại trong cùng ngày (kéo nhầm) không tính là vào lại.
+function ngayVaoLop(em, lichSu) {
+  let vao = "", roi = "";
+  (lichSu || []).slice().sort((a, b) => new Date(a.changed_at) - new Date(b.changed_at)).forEach(h => {
+    const ngay = ngayVN(new Date(h.changed_at));
+    if (h.old_class_id === em.class_id) roi = ngay;
+    else if (h.new_class_id === em.class_id && roi !== ngay) vao = ngay;
+  });
+  return vao || (em.created_at ? ngayVN(new Date(em.created_at)) : "");
+}
+
 async function _layBoThay(student) {
   // ⚠️ PHẢI NÉM LỖI, không được coi lỗi mạng là "em chẳng có bộ nào".
   // Danh sách bộ là gốc của mọi thứ: hết bộ → hết từ → "hôm nay không có gì phải
   // ôn" → ghi luôn ngày rảnh. Một lần rớt mạng thành một ngày học bốc hơi.
   // Ném lỗi cũng để cache 25 giây phía trên KHÔNG giữ lại kết quả rỗng giả.
-  const [pub, asg] = await Promise.all([
+  const [pub, asg, lichSu, hoSo] = await Promise.all([
     docHetTrang(() => sb.from("vocab_sets")
       .select("*, vocab_set_groups(name,sort_order)").eq("is_published", true).order("id"),
       "Không tải được danh sách bộ từ"),
@@ -820,15 +849,22 @@ async function _layBoThay(student) {
       .select("*, vocab_sets(*, vocab_set_groups(name,sort_order))")
       .or(`student_id.eq.${student.id}${student.class_id ? ",class_id.eq." + student.class_id : ""}`)
       .order("id"),
-      "Không tải được danh sách bài được giao")
+      "Không tải được danh sách bài được giao"),
+    // Hai lượt nhỏ để biết em vào lớp ngày nào. Hụt cũng phải ném: đoán bừa là cả trăm từ bị ghi thành nợ.
+    docHetTrang(() => sb.from("student_class_history")
+      .select("student_id,old_class_id,new_class_id,changed_at").eq("student_id", student.id).order("changed_at").order("id"),
+      "Không tải được lịch sử chuyển lớp"),
+    docHetTrang(() => sb.from("students").select("id,created_at").eq("id", student.id).order("id"),
+      "Không tải được ngày vào lớp")
   ]);
+  const tinhHan = taoLuatHan(asg, lichSu), em = { ...hoSo[0], id: student.id, class_id: student.class_id };
   const map = new Map();
   (pub || []).forEach(s => map.set(s.id, { ...s, _via: "public" }));
   (asg || []).forEach(a => {
     if (!a.vocab_sets) return;
     const prev = map.get(a.set_id);
     const via = a.student_id ? "personal" : "class";
-    const deadline = a.deadline && !a.deadline_done ? a.deadline : null;
+    const deadline = a.deadline && !a.deadline_done && tinhHan(a, em) ? a.deadline : null;
     if (prev) {
       if (via === "personal" || prev._via === "public") prev._via = prev._via === "public" ? via : prev._via;
       if (deadline && (!prev._deadline || deadline < prev._deadline)) prev._deadline = deadline;

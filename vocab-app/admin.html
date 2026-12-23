@@ -1565,10 +1565,11 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
-      const [asg, words, srsAll, dungKho, sts, cls, sets, fods, dauNgayLong] = await Promise.all([
+      const [asgCa, words, srsAll, dungKho, sts, cls, sets, fods, dauNgayLong, lichSuLop] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
-        fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).eq("deadline_done", false).order("id")),
+        // Lấy cả dòng đã đánh dấu xong: taoLuatHan cần biết em có hạn riêng.
+        fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").not("deadline", "is", null).order("id")),
         // ⚠️ MỘT LƯỢT THAY CHO MƯỜI HAI. Trước đây chỗ này quét BA bảng đầy đủ
         // (questions · vocab_words · word_senses), mỗi bảng 3.000 dòng = 4 lượt vì
         // PostgREST cắt cứng 1000 dòng — 12 trong 20 lượt của cả cái chuông.
@@ -1612,8 +1613,10 @@
         _kemHetCau ? docFodChoMucNho(cfg) : Promise.resolve(null),
         // dấu ngày (flow/ngày rảnh) để chuông "≥ 7 ngày" bỏ phần chờ tới lượt (E1.4). Cùng lượt đệm với
         // Tổng quan và khối "Em cần chú ý" bên dưới — không thêm lượt mạng. Đọc hụt → null → đếm như cũ.
-        docDauNgayAdmin().catch(() => null)
+        docDauNgayAdmin().catch(() => null),
+        docLichSuLop()
       ]);
+      const asg = asgCa.filter(a => !a.deadline_done), tinhHan = taoLuatHan(asgCa, lichSuLop);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
       (words || []).forEach(w => {
@@ -1650,7 +1653,7 @@
       const unfinishedOf = (studentId, setId) =>
         (wordsOfSet[setId] || []).filter(wid => !isFinished(studentId, wid)).length;
       const targetsOf = a => a.class_id
-        ? (sts || []).filter(s => s.class_id === a.class_id && s.is_active !== false)
+        ? (sts || []).filter(s => s.is_active !== false && tinhHan(a, s))
         : (sts || []).filter(s => s.id === a.student_id);
 
       // 1) deadline quá hạn / sắp đến hạn — kèm ai còn nợ bao nhiêu từ
@@ -1673,7 +1676,7 @@
             // đúng dòng giao bài chính là lý do những mục này nằm lại mãi.
             push(0, icon("check"), "dlok|" + a.id, 0,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} quá hạn ${late} ngày nhưng
-               <b>mọi em đều đã học hết từ</b> — coi như hoàn thành.`,
+               ${members.length ? "<b>mọi em đều đã học hết từ</b> — coi như hoàn thành" : `<b>${HAN_KHONG_AI}</b>`}.`,
               { t: "set", setId: a.set_id }, "Mở bộ từ",
               { nhan: "Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
           }
@@ -1814,7 +1817,7 @@
       // nhiệm vụ nói "có việc này, xuống dưới mà xem".
       //
       // sig = SỐ TỪ bị đẩy lùi, không phải số ngày (bẫy 4.5e).
-      _tonDong = tinhTonDong(srsAll, sts, words, sets, asg);
+      _tonDong = tinhTonDong(srsAll, sts, words, sets, asgCa, lichSuLop);
       veTonDong();
       if (_tonDong.tongTu) {
         push(2, icon("alert"), "tondong", _tonDong.tongTu,
@@ -2061,7 +2064,7 @@
         acSets.push({ setId: a.set_id, title: sn(a.set_id), asgId: a.id,
           target: a.class_id ? goiLop(cn(a.class_id)) : stn(a.student_id),
           late: Math.max(1, Math.round((new Date(today + "T00:00") - new Date(a.deadline + "T00:00")) / 864e5)),
-          deadline: a.deadline, debtors, kind: "deadline", lv: debtors.length ? 2 : 1 });
+          deadline: a.deadline, debtors, soEm: members.length, kind: "deadline", lv: debtors.length ? 2 : 1 });
       });
       Object.entries(noQBySet).forEach(([sid, n]) => {
         if (acSets.some(x => x.setId === sid && x.kind === "noq")) return;
@@ -2245,7 +2248,7 @@
         const who = x.debtors.slice(0, 3).map(d => `${esc(d.s.display_name)} còn ${d.n} từ`).join(", ");
         const cau = `<b>${esc(x.title)}</b> quá hạn ${x.late} ngày — `
           + (no ? `${no} em chưa học hết <span class="muted">(${who}${no > 3 ? "…" : ""}) · giao cho ${esc(x.target)}</span>`
-                : `mọi em đã học xong <span class="muted">· giao cho ${esc(x.target)}</span>`);
+                : `${x.soEm ? "mọi em đã học xong" : HAN_KHONG_AI} <span class="muted">· giao cho ${esc(x.target)}</span>`);
         const xong = [`check`, "Đánh dấu đã xong", `acDeadlineDone('${x.asgId}')`];
         const doi = [`calendar`, "Dời hạn", `acExtend('${x.asgId}')`];
         const [chinh, phu] = no ? [doi, xong] : [xong, doi];
@@ -2410,9 +2413,15 @@
         let sids = [];
         if (asg.student_id) sids = [asg.student_id];
         else if (asg.class_id) {
-          const ds = await fetchAllStrict(() => sb.from("students").select("id")
-            .eq("class_id", asg.class_id).neq("is_active", false).order("id"));
-          sids = (ds || []).map(x => x.id);
+          const [ds, cungBo, lichSuLop] = await Promise.all([
+            fetchAllStrict(() => sb.from("students").select("id,class_id,created_at")
+              .eq("class_id", asg.class_id).neq("is_active", false).order("id")),
+            fetchAllStrict(() => sb.from("vocab_set_assignments").select("id,set_id,student_id,class_id,deadline")
+              .eq("set_id", asg.set_id).order("id")),
+            docLichSuLop()
+          ]);
+          const tinhHan = taoLuatHan(cungBo, lichSuLop);   // em mới vào lớp / em có hạn riêng thì không ép
+          sids = ds.filter(x => tinhHan(asg, x)).map(x => x.id);
         }
         const ws = await fetchAllStrict(() => sb.from("vocab_words").select("id")
           .eq("set_id", asg.set_id).order("id"));
@@ -2494,10 +2503,14 @@
     // lệch kiểu này thì PG thấy "63 từ" còn em thấy con số khác, không ai biết
     // bên nào đúng.
     let _tonDong = { ems: [], tongTu: 0, cap: 50 };
+    const HAN_KHONG_AI = "hạn này không còn tính cho em nào (em vào lớp sau hạn, hoặc có hạn riêng)";
+    const docLichSuLop = () => cachedFetchAll("lichsulop", () => sb.from("student_class_history")
+      .select("id,student_id,old_class_id,new_class_id,changed_at").order("id"));
     const _tdChon = new Set();          // srs_states.id đang được tick
 
-    function tinhTonDong(srsAll, sts, words, sets, asg) {
-      const today = todayStr();
+    // asg gồm cả dòng đã đánh dấu xong (xem taoLuatHan)
+    function tinhTonDong(srsAll, sts, words, sets, asg, lichSuLop) {
+      const today = todayStr(), tinhHan = taoLuatHan(asg, lichSuLop);
       const wMap = {}; (words || []).forEach(w => wMap[w.id] = w);
       const sMap = {}; (sets || []).forEach(s => sMap[s.id] = s);
       const theoEm = {};
@@ -2511,7 +2524,7 @@
         const hanTheoTu = {};
         (asg || []).forEach(a => {
           if (!a.deadline || a.deadline_done) return;
-          if (a.student_id !== st.id && !(a.class_id && a.class_id === st.class_id)) return;
+          if (!tinhHan(a, st)) return;
           const d = daysBetweenStr(a.deadline, today);
           if (d < 1) return;
           (words || []).forEach(w => {
@@ -2545,9 +2558,8 @@
         const dsBo = Object.values(theoBo).map(b => ({
           ...b,
           title: sMap[b.setId]?.title || "(không rõ bộ)",
-          // giao cho riêng em này, hoặc giao cho cả lớp em — cần để biết dời hạn cái nào
-          asgId: (asg || []).find(a => a.set_id === b.setId
-            && (a.student_id === st.id || (a.class_id && a.class_id === st.class_id)))?.id || null
+          // dòng giao đang tính hạn cho em này (riêng, hoặc của lớp) — cần để biết dời hạn cái nào
+          asgId: (asg || []).find(a => a.set_id === b.setId && !a.deadline_done && tinhHan(a, st))?.id || null
         })).sort((a, z) => z.tu.length - a.tu.length);
         ems.push({ sid: st.id, ten: st.display_name, n: hoanLai.length, bo: dsBo, cap });
       });

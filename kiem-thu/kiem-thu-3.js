@@ -78,7 +78,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
       // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
-      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
+      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
@@ -92,7 +92,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       // B3 20/12 (PG duyệt): khối Hôm nay bỏ câu "Còn N từ trong M mục", câu chuỗi không nhắc số — số 20 ở nút
       if (/Còn \d+ từ trong/.test(r.goal)) loi.push("khối Hôm nay còn câu 'Còn N từ trong…': " + r.goal);
-      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;
@@ -1075,9 +1075,9 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     for (let i = 0; i < 25; i++) { const b = [...k2d.querySelectorAll("[data-dlg] [data-choice]")].find(x => re.test(x.textContent)); if (b) { b.click(); return true; } await wait(20); }
     return false;
   };
-  if (!DB.student_class_history) DB.student_class_history = [];
   await check("VÒNG 2b G A3: menu ••• của lớp → chuyển các em sang lớp khác: bỏ tick một em thì em đó ở lại, em đã chuyển có lịch sử chuyển lớp", () => voiKhoK2(async () => {
     await themLopG(); const loi = [], n = DB.student_class_history.length;
+    await k2("docLichSuLop()");                          // đệm có sẵn bản cũ: chuyển xong phải đọc lại
     const nut = k2(`(_menuDat["lop:cG1"]?.muc || []).find(m => /Chuyển các em sang lớp khác/.test(m[1]))`);
     if (!nut) return "menu ••• của lớp không có 'Chuyển các em sang lớp khác'";
     k2(nut[2]);
@@ -1092,6 +1092,11 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     if (lopCuaG() !== "cG2,cG1,cG2") loi.push("lớp sau khi chuyển: " + lopCuaG());
     const ls = DB.student_class_history.slice(n);
     if (ls.length !== 2 || ls.some(x => x.old_class_id !== "cG1" || x.new_class_id !== "cG2")) loi.push("lịch sử: " + JSON.stringify(ls));
+    // luật hạn B1 (L): em vừa chuyển không nợ bộ lớp mới đã hết hạn từ trước; em ở lại vẫn theo lớp cũ
+    ls.forEach(x => x.changed_at = new Date().toISOString());   // kho thật tự điền giờ
+    const no = JSON.parse(await k2(`docLichSuLop().then(ls => { const h = taoLuatHan([], ls), e = students.find(s => s.id === "sG1");
+      return JSON.stringify([ls.length, h({ class_id: "cG2", set_id: "x", deadline: "${dsRV(-3)}" }, e), h({ class_id: "cG2", set_id: "x", deadline: "${dsRV(3)}" }, e)]); })`));
+    if (no.join() !== (n + 2) + ",false,true") loi.push("trang thầy đọc lịch sử / luật hạn: " + no.join());
     if (!/Em G1/.test(k2d.querySelector('#cls-cards [data-class-wrap="cG2"]:not(.hidden)')?.textContent || "")) loi.push("không mở lớp mới cho thầy thấy các em đã sang");
     return loi.length ? loi.join(" · ") : true;
   }));
@@ -1197,6 +1202,61 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   });
   // --- hết VÒNG 2b G ---
 
+  // --- VÒNG 2b L luat-han ---
+  await Promise.all(pending);
+  const kbL = (ten, kb, o = {}) => check("VÒNG 2b L " + ten, async () => {
+    const { bang, loi } = await chayKB({ ngayDau: "2027-01-04", soNgay: 21, ...require("./kich-ban-ds")[kb], ...o });
+    if (!bang.length) return "kịch bản không chạy ngày nào";
+    return loi.length ? loi.slice(0, 3).join(" · ") + (loi.length > 3 ? ` (+${loi.length - 3})` : "") : true;
+  });
+  await kbL("B1: em mới vào lớp giữa năm — bộ lớp đã hết hạn từ trước không ép ôn, không ghi Trễ hạn, số của thầy = số của em; thầy giao riêng thì vẫn có hạn", "vaoLopMuon");
+  await kbL("B1: em chuyển lớp — tính từ ngày chuyển lớp (lịch sử), không từ ngày tạo tài khoản; hạn đúng ngày vào lớp vẫn tính", "chuyenVaoLop");
+  await kbL("B5: hạn giao riêng thắng hạn của lớp — trong hạn riêng thì không trễ, không bị ép ôn; qua hạn riêng thì tính từ hạn riêng", "hanRieng");
+  await kbL("B2: xong lượt 1 lúc 23:50, 0:05 bấm 'Làm lại' → vẫn có chuỗi hôm qua", "lamLaiQuaDem", { soNgay: 2, soThay: false });
+  await kbL("B2: 0:30 mở lại web → Trang chủ ghi ngay chuỗi có hôm qua, không 🧊", "moLaiQuaDem", { soThay: false });
+  await kbL("B2: hôm qua còn mục chưa đụng, hoặc đã quá 3 giờ sáng → không ghi bù", "thieuMucQuaDem", { soThay: false });
+  await kbL("B3: ngày thứ 8 mới có 15 từ, không có bài ôn → khối Hôm nay vẫn hiện 'cần 20 từ, em có 15'", "lopMuoiLam", { soNgay: 8, soThay: false });
+  await kbL("B4: nghỉ 2 ngày, chuỗi về 0 → 'bắt đầu chuỗi mới' + 'Em nghỉ 2 ngày…', chỉ ngày đầu quay lại", "nghi2", { soNgay: 13, soThay: false });
+  await kbL("B4: chuỗi đứt vì ôn dở thì không nói 'Em nghỉ'", "doBuoi", { soThay: false });
+  await kbL("A1: đổi lớp → Tiến độ có mục 'Bộ của lớp cũ' cho từ còn đang ôn, ô 'từ đang học' đếm chúng, từ đã cho nghỉ không hiện", "lopCu", { soThay: false });
+  await kbL("A2: ôn xong trên điện thoại, quay lại tab máy tính sau hơn 5 phút → Trang chủ vẽ lại; dưới 5 phút thì không tải lại", "haiMayNghi", { soThay: false });
+  check("VÒNG 2b L B1: ngày vào lớp — kéo nhầm sang lớp khác rồi kéo về trong ngày thì KHÔNG xoá nợ cũ; giờ kho UTC đổi ra ngày Việt Nam", () => {
+    const f = (em, ls) => S.win.ngayVaoLop(em, ls), em = { id: "e", class_id: "A", created_at: "2026-09-01T18:00:00Z" };
+    const h = (o, n, t) => ({ student_id: "e", old_class_id: o, new_class_id: n, changed_at: t });
+    const ra = [f(em, []), f(em, [h("A", "B", "2026-12-01T03:00:00Z"), h("B", "A", "2026-12-01T03:01:00Z")]),
+      f(em, [h("A", "B", "2026-10-01T03:00:00Z"), h("B", "A", "2026-12-01T03:01:00Z")]), f({ id: "e", class_id: "A" }, [])].join();
+    return ra === "2026-09-02,2026-09-02,2026-12-01," ? true : ra;
+  });
+  // Trang thầy: bộ giao lớp 8A1 đã quá hạn 5 ngày. s1 ở lớp từ lâu (nợ thật), s2 vào lớp hôm qua, s3 có hạn riêng.
+  const canhHanL = () => {
+    DB.vocab_set_assignments.length = 0; DB.srs_states.length = 0; DB.student_class_history.length = 0;
+    DB.students.find(s => s.id === "s1").created_at = iso(-90); DB.students.find(s => s.id === "s2").created_at = iso(-1);
+    DB.students.push({ id: "s3", display_name: "Em Ốm", username: "om03", class_id: "c1", is_active: true, sort_order: 2, created_at: iso(-90) });
+    DB.vocab_set_assignments.push({ id: "aL", set_id: "set1", class_id: "c1", student_id: null, deadline: ds(-5), deadline_done: false },
+      { id: "aR", set_id: "set1", class_id: null, student_id: "s3", deadline: ds(5), deadline_done: false });
+  };
+  await check("VÒNG 2b L B1+B5: chuông + Việc cần làm chỉ gọi tên em nợ THẬT; ô 'từ trễ chưa mở' cùng luật", () => voiKhoK2(async () => {
+    canhHanL(); k2("bustQueryCache()"); await k2("loadNotifications()");
+    const no = k2(`JSON.stringify(_ac.sets.filter(x => x.asgId === "aL").map(x => x.debtors.map(d => d.s.id)))`);
+    const chu = k2(`(_notis.find(x => x.key === "dl|aL") || {}).html || ""`), tre = k2("_ac.tuTreChuaMo"), tu = DB.vocab_words.filter(w => w.set_id === "set1").length;
+    return no === '[["s1"]]' && /1 em chưa học hết/.test(chu) && !/Ngọc|Ốm/.test(chu) && tre === tu ? true : `Việc cần làm: ${no} · chuông: ${chu.replace(/\s+/g, " ")} · ${tre}/${tu} từ`;
+  }));
+  await check("VÒNG 2b L B5: hạn riêng thầy đã đánh dấu xong thì hạn của lớp không quay lại đòi em", () => voiKhoK2(async () => {
+    canhHanL(); DB.vocab_set_assignments[1].deadline_done = true; k2("bustQueryCache()"); await k2("loadNotifications()");
+    const no = k2(`JSON.stringify(_ac.sets.filter(x => x.kind === "deadline").map(x => x.debtors.map(d => d.s.id)))`);
+    const em = (await k2(`_layBoThay({ id: "s3", class_id: "c1" })`)).find(b => b.id === "set1");
+    return no === '[["s1"]]' && em._deadline === null ? true : no + " · trang em: hạn " + em._deadline;
+  }));
+  await check("VÒNG 2b L B1+B5: cả lớp không em nào bị tính hạn đó → không nói 'mọi em đã học xong' (chưa ai học)", () => voiKhoK2(async () => {
+    canhHanL(); DB.students.find(s => s.id === "s1").created_at = iso(-1); k2("bustQueryCache()"); await k2("loadNotifications()");
+    const chu = [k2(`(_notis.find(x => x.key === "dlok|aL") || {}).html || "không có mục"`), k2(`acSetRow(_ac.sets.find(x => x.asgId === "aL"), 0)`)].map(x => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " "));
+    return chu.every(x => /không còn tính cho em nào/.test(x) && !/học xong|học hết/.test(x)) ? true : chu.join(" · ");
+  }));
+  await check("VÒNG 2b L B1+B5: 'Đánh dấu đã xong' chỉ đưa từ vào lịch của em nợ thật, không ép em mới vào lớp / em có hạn riêng", () => voiKhoK2(async () => {
+    canhHanL(); await k2(`acDeadlineDone("aL")`);
+    const em = [...new Set(DB.srs_states.map(s => s.student_id))].join();
+    return em === "s1" && DB.vocab_set_assignments[0].deadline_done ? true : "ép từ cho: " + em;
+  }));
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });

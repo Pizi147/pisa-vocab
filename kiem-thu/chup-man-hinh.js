@@ -45,6 +45,13 @@ const MAN = [
   ["k1-trang-chu", "hoc-sinh.html", "(() => { veMucTieu({ need: 10, doneW: 0, soMuc: 1, con: 10, xong: false, chuoi: loiGiuChuoi({ soTuDangHoc: 10 }, {}, false, [], 0, addDaysStr(-2)) }); document.getElementById('sets-list').innerHTML = '<div class=\"grid cols2\">' + theBoHtml({ id: 'x', title: 'Unit 4 — Technology', _deadline: addDaysStr(3), _via: 'class' }, { total: 18, unfinished: 6, learned: 12, mastered: 3, due: 0, overdue: 0, maxOverdue: 0, pending: 0 }, todayStr()) + '</div>'; })()"],
   ["k1-on-tap", "hoc-sinh.html", "(() => { mucBatBuocTiepTheo = () => null; demConLaiTong = () => ({ tu: 2, cau: 2 }); return showReviewHub(); })()"],
   ["k1-tien-do", "hoc-sinh.html", "(() => { const g = getStudentActivity; getStudentActivity = async (...a) => ({ ...(await g(...a)), streak: 0, choGiuChuoi: 9 }); return showMyProgress(); })()"],
+  // Vòng 2b L 23/12 (dữ liệu sửa ở GIA theo tên): chưa đủ 20 từ, không có bài ôn · chuỗi về 0 sau 2 ngày nghỉ · đổi lớp ·
+  // em mới vào lớp hôm nay (bộ hết hạn 3 ngày trước không ghi Trễ hạn), phía em và phía thầy
+  ["l-thieu-tu", "hoc-sinh.html", null],
+  ["l-chuoi-moi", "hoc-sinh.html", null],
+  ["l-lop-cu", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 800))).then(() => document.getElementById('pg-body').scrollIntoView())"],
+  ["l-vao-lop", "hoc-sinh.html", "document.getElementById('sets-list').scrollIntoView()"],
+  ["quan-tri-l-vao-lop", "admin.html", "loadNotifications().then(() => { document.getElementById('ov-viec').open = true; })"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
   // Đề xuất gộp S3 20/12: ô "?" bung lời giải dưới ô (chỉ máy cảm ứng) · băng "Có bản mới" · Nối từ có từ rất dài
@@ -195,6 +202,14 @@ for (let d = 0; d < 30; d++) if (d % 4) for (let k = 0; k < 4; k++)
     question_id: null, exercise_kind: "cloze_mc", result: k === 3 ? "wrong" : "correct", is_first_of_day: k === 0, answered_at: iso(-d) });
 // hụt hôm kia-1 (ds(-3)) → ngày đóng băng (đề xuất 17): chuỗi vẫn 5, khối Hôm nay có câu 🧊
 for (const d of [1, 2, 4, 5, 6]) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
+
+const CANH_L = ${JSON.stringify(ten)};
+if (CANH_L === "l-thieu-tu") { DB.srs_states.forEach(r => { r.next_review_date = ds(3); r.last_result_date = ds(-2); });
+  DB.question_attempts = DB.question_attempts.filter(a => a.answered_at < iso(-1)); DB.study_sessions = DB.study_sessions.filter(s => s.session_date !== ds(-1)); }
+if (CANH_L === "l-chuoi-moi") { DB.question_attempts = DB.question_attempts.filter(a => a.answered_at < iso(-2.9)); DB.study_sessions = [3, 4, 5, 6].map(d => ({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d) }));
+  for (let i = 14; i < 24; i++) DB.srs_states.push({ id: "rl" + i, student_id: "s1", word_id: DB.vocab_words[i].id, stage: 2, correct_days: 2, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(2), last_result_date: ds(-3) }); }
+if (CANH_L === "l-lop-cu") { DB.vocab_set_assignments[0].class_id = "c-cu"; DB.vocab_sets[0].is_published = false; }
+if (CANH_L.endsWith("l-vao-lop")) { DB.students.forEach(s => { s.created_at = iso(0); }); DB.srs_states = DB.srs_states.slice(0, 3); }
 
 const cot = (c, k) => new RegExp("(^|[,\\\\s(])" + k + "\\\\(").test(c);
 function noi(t, r, c) {
