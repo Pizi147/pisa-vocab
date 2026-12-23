@@ -9,13 +9,13 @@
 
 | Sắp làm gì | Đọc gì trước |
 |---|---|
-| Bất kể việc gì | **File này** (mục 8 — tra theo triệu chứng) |
+| Bất kể việc gì | **File này** (mục 3 — tra theo triệu chứng) |
 | **Đụng vào kho: chỉ mục, CHECK, cột mới, hàm SQL** | **`KHO-THAT.md` — BẮT BUỘC.** Nó nói kho thật đang chứa gì. Bỏ qua bước này là chuyện đã xảy ra: thiết kế một chỉ mục mù rồi suýt làm đứng chuỗi ngày học của tất cả các em |
 | Sửa luật học tập (bậc, lịch ôn, mốc từ mới) | `BAT-DAU-TAI-DAY.md` §4 và §7 |
 | Viết phép thử | `BAT-DAU-TAI-DAY.md` §2 và §4.9 |
 | Muốn biết vì sao chỗ này viết kỳ thế | `BAT-DAU-TAI-DAY.md` §6a — nhật ký từng cái bẫy đã dính |
 
-**Đừng đọc hết `BAT-DAU-TAI-DAY.md` (1700 dòng) rồi mới bắt đầu.** Mở đúng mục cần.
+**Đừng đọc hết `BAT-DAU-TAI-DAY.md` (3400 dòng) rồi mới bắt đầu.** Mở đúng mục cần.
 
 ## ⚠️ LUẬT: sửa xong việc gì cũng phải cập nhật lại file này
 
@@ -50,13 +50,17 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   │   ├── doan-tu.js           ĐOÁN TỪ — nhận gập/ngửa (taoBoNhanDien, trucZ), dựng lượt (taoLuotDoan), đồng hồ, kết quả
 │   │   ├── game-rules.js        GAME NHÁP — luật thuần (LUAT, tinhXP, capDo, huyHieuDatDuoc, moPhongLop), chạy cả trong Node
 │   │   ├── game-du-lieu.js      GAME NHÁP — đọc dữ liệu một em/cả lớp (CHỈ ĐỌC) bằng hàm engine3
+│   │   ├── supabase.js          thư viện Supabase 2.119.0 tự chứa — KHÔNG sửa tay, nâng cấp = chép đè bản mới
+│   │   ├── config.mau.js        mẫu của config.js, không có khoá thật
 │   │   └── config.js          ⚠️ KHOÁ SUPABASE — bị chặn khỏi GitHub, chỉ có trên máy PG
 │   ├── css/style.css            toàn bộ giao diện
+│   ├── css/dang-nhap.css        TỰ SINH từ style.css cho hai trang đăng nhập (tach-css-dang-nhap.js) — đừng sửa tay
 │   ├── service-worker.js      ⚠️ TĂNG SỐ CACHE mỗi lần sửa, không thì em vẫn thấy bản cũ
-│   └── manifest.webmanifest · icon-192.png · icon-512.png
+│   └── manifest.webmanifest · icon.svg · icon-192.png · icon-512.png
 │
-├── kiem-thu/                  ★ BA BỘ PHÉP THỬ
-│   ├── kiem-thu.js              logic (jsdom) — chạy code thật của cả hai trang
+├── kiem-thu/                  ★ BỐN BỘ PHÉP THỬ (xem kiem-thu/README.md)
+│   ├── chay-logic.js            gọi ba phần logic dưới đây chạy SONG SONG
+│   ├── kiem-thu.js · kiem-thu-2.js · kiem-thu-3.js   logic (jsdom) — chạy code thật của cả hai trang; phép mới vào cuối kiem-thu-3.js
 │   ├── kiem-thu-sql.js          dựng PostgreSQL tạm rồi chạy toàn bộ migration
 │   ├── kiem-thu-mobile.js       bố cục + luồng thật (Chromium)
 │   ├── chup-man-hinh.js         chụp ảnh sáng/tối × m360/m390/d1366 để xem bằng mắt (không phải phép thử)
@@ -67,17 +71,20 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   │                            do-toc-do.js qua HTTP/2: chữ đầu · nội dung · byte · lượt
 │   │                            · ĐỢT NỐI TIẾP · lần mở 2 có SW. APP=<bản cũ> để so TRƯỚC/SAU
 │   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)
+│   ├── khoi-phuc.js           nạp lại MỘT bảng từ bản sao lưu (chạy thử trước, `--ghi` mới ghi)
+│   ├── tach-css-dang-nhap.js  dựng lại css/dang-nhap.css — chạy sau khi sửa style.css
 │   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
 │   ├── mo-phong-game.js       GAME NHÁP — chạy luật game trên bản sao lưu, in cân bằng cả lớp (không phải phép thử)
 │   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration — V3 → V18 ĐÃ CHẠY HẾT (26/08/2026)
+├── *.sql                        lịch sử migration — file nào đã chạy: KHO-THAT.md §8
 │                              ⚠️ Repo có file KHÔNG có nghĩa kho đã chạy nó.
-│                              Hỏi kho bằng: select phien_ban_ghi_luot();  → phải ra 18
+│                              Hỏi kho: select phien_ban_ghi_luot(); → so với KHO_CAN_BAN (engine3.js)
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
 │                              (ba file lẻ A/B/C đã gộp vào nó, xoá 24/08/2026)
-├── *.md                         tài liệu (xem mục 8 bên dưới)
+├── *.md                         tài liệu (xem mục 5 bên dưới)
+├── docs/                        kế hoạch · báo cáo rà soát · bàn giao từng đợt · trang-thai.md (đang làm tới đâu)
 └── CHAY-THU-TAI-MAY.bat         bấm đúp để xem thử tại máy
 ```
 
@@ -90,7 +97,7 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 | # | Nhánh | Việc thật của nó | Nằm ở |
 |---|---|---|---|
 | 1 | **Em vào học** | em mở web, thấy hôm nay phải ôn gì, bấm vào học | `hoc-sinh.html` |
-| 2 | **Máy chọn từ cho buổi hôm nay** | từ nào đến hạn, từ nào quá hạn, trần 50 từ | `engine3.js` |
+| 2 | **Máy chọn từ cho buổi hôm nay** | từ nào đến hạn, từ nào quá hạn, trần 50 từ/mục · 80 từ/ngày | `engine3.js` |
 | 3 | **Máy ra đề** | biến một từ thành câu hỏi, che chỗ trống, trộn phương án | `engine3.js` |
 | 4 | **Máy chấm bài** | đúng/sai, gõ thiếu chữ có tính không | `engine3.js` |
 | 5 | **Ghi kết quả xuống kho** | lượt trả lời, bậc mới, ngày ôn kế tiếp, chuỗi ngày | `engine3.js` + `*.sql` |
@@ -98,7 +105,7 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 | 7 | **Thầy/cô theo dõi** | tổng quan, chuông, tiến độ, báo cáo tuần | `admin.html` |
 | 8 | **Giao bài & hạn nộp** | giao bộ cho lớp/em, hạn nộp, ai còn nợ | `admin.html` + `engine3.js` |
 | 9 | **Nền dùng chung** | đọc dữ liệu, ngày giờ, hộp thoại, giao diện | `common.js` + `engine3.js` + `style.css` |
-| 10 | **Phép thử** | ba bộ canh cả web | `kiem-thu/` |
+| 10 | **Phép thử** | bốn bộ canh cả web | `kiem-thu/` |
 
 ---
 
@@ -118,9 +125,9 @@ dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); n
 | Màn | Em thấy gì | Khối |
 |---|---|---|
 | Trang chủ | lời chào + chip chuỗi, khối "Hôm nay" (số từ + một câu + nút chính), lối vào Ôn tập, các bộ được giao | `view-home` |
-| Tiến độ của tôi | biểu đồ 14 ngày, số từ đã thuộc, danh sách từ yếu | `view-progress` |
+| Tiến độ của tôi | biểu đồ 7/14/30 ngày (điện thoại mở sẵn 7), ba ô số, danh sách từ | `view-progress` |
 | Một bộ từ | danh sách từ trong bộ, nút vào bài | `view-set` |
-| Chọn dạng bài | 7 dạng bài để em tự chọn | `view-modes` |
+| Chọn dạng bài | 9 dạng bài để em tự chọn (một dạng nổi, còn lại dòng gọn) | `view-modes` |
 | Flashcard | chỉ lật thẻ · nghe · trước/sau · kết thúc | `view-fcmodes` · `view-flashcard` |
 | Ôn tập | ba khối: hôm nay · quá hạn 1 · quá hạn 2 | `view-review-hub` · `view-review-list` |
 | Đang làm bài | đề bài + ô trả lời + phản hồi | `view-session` |
@@ -133,7 +140,7 @@ dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); n
 
 **Ôn tập · Tiến độ · hộp thoại (bố cục Pop sticker phase 5 · hình thức Giấy & Mực 22/11/2026):** trang Ôn tập (`showReviewHub`) vẽ ba `.rh-box` — có việc = THẺ TRUNG TÍNH `.od2/.od1/.today` (mức gấp chỉ ở màu ô biểu tượng `.rh-ico`: đỏ/cam/màu nhấn qua biến `--mau-muc`; 4 ô `.rv-stat` thẳng trên nền thẻ; nút `.rh-nut.btn-ink` vẽ GHOST vì nút đậm duy nhất của màn là `#rh-tong .cta-main` "Ôn tất cả"; hai nút phụ `.rh-nut2`), trống = `.rh-box.trong` (viền đứt, không nút); biểu tượng mục lấy `ICON_MUC_ON` (đầu script). Danh sách ôn (`openReviewList` / `renderReviewList`): đầu `#rl-head` là CÙNG khối màu của mục, dòng từ cùng khuôn chi tiết bộ (ô bậc `.w-bac`, `.nut-doc`) — CSS dòng từ áp cho `:is(#set-words, #review-list-body)`. Tiến độ: `#pg-tiles` ba ô TRUNG TÍNH `.tile.mint/.sun/.blue` (tên lớp giữ, màu chỉ ở biểu tượng nhãn); chip `#pg-chips .chip` viên thuốc (đang chọn `.on` = nền nhấn nhạt + chữ nhấn); ô tìm `#pg-search` trong nhãn `.chip-tim` (kính lúp SVG). Bước 2 (22/11/2026): danh sách từ `#pg-body` = mỗi THƯ MỤC một thẻ (`<details class="card">`, khoá `f:`, tiêu đề `.folder-sum` + số bộ `.fd-so` + tối đa 2 nhãn `.fd-tags`), BỘ bên trong là dòng phẳng `.pg-bo` (`<details>`) kẻ mảnh (không còn thẻ xám lồng thẻ), tối đa 2 nhãn `.s-alert`; bốn ô số `.kpi` trong "Lịch sử học" không nền (CSS `#view-progress .kpi`, bảng thầy/cô giữ ô xám). Hộp thoại (`.modal`, `confirmBox` → `.modal.dlg`): nền `--noi`, viền 1px + bóng mềm `--bong-noi`, hàng nút `.dlg-actions` (nút chính `.btn-sun`); < 768px là tấm trượt bám đáy rộng hết màn. Toast `#toast`: viên thuốc lớp nổi `--noi` chữ thường + chấm màu đầu dòng (lỗi `.err` = nền đỏ nhạt). Băng `bangCanhBao` (common.js): lớp nổi `--noi` + bóng mềm, biểu tượng cam, `.cb-btn.btn-ink` Thử lại (nút chính), `.cb-x` biểu tượng — vẫn THAY chứ không chồng theo `data-cb`.
 
-**Đề xuất B (10/12/2026, phía em):** bộ 0 từ ẩn `.hai-nut-lon` + ô tìm + chú thích I–V, chỉ còn dòng "Bộ này chưa có từ — thầy cô sẽ thêm sau." (`_openSetThat`, `renderSetWords`). Mọi câu lỗi cho em đọc đi qua `loiDeHieu(e)` (engine3.js, dựa `laLoiMang`) — KHÔNG in `e.message` ra màn hình (chỉ `console.warn`); `taiMan` vẽ câu đó + nút `.nut-thu-lai` ≥ 44px trong khối. Tên bộ `.sc-title` kẹp 3 dòng + `title` đủ tên. Dòng từ `dongTuHtml`: `hangNutTu` trả MỘT nút `.nut-them` (⋯, `data-menu-tu`, aria-haspopup/aria-expanded) + menu `.w-menu` chứa Ưu tiên / Đã thuộc (vẫn là `data-uutien` / `data-nghi`); mở/đóng ở `nutTheoDuLieu("data-menu-tu")`, Esc và chạm ngoài đóng. Khung chờ `KHUNG_CHO_THE / _DONG / _BIEUDO` (class `.sk`, tĩnh — `.trang-hs .sk { animation: none }`) thay chữ "Đang tải...". Phép thử: khối `ĐỀ XUẤT B` trong kiem-thu.js + kiem-thu-mobile.js.
+**Đề xuất B (10/12/2026, phía em):** bộ 0 từ ẩn `.hai-nut-lon` + ô tìm + chú thích I–V, chỉ còn dòng "Bộ này chưa có từ — thầy cô sẽ thêm sau." (`_openSetThat`, `renderSetWords`). Mọi câu lỗi cho em đọc đi qua `loiDeHieu(e)` (engine3.js, dựa `laLoiMang`) — KHÔNG in `e.message` ra màn hình (chỉ `console.warn`); `taiMan` vẽ câu đó + nút `.nut-thu-lai` ≥ 44px trong khối. Tên bộ `.sc-title` kẹp 3 dòng + `title` đủ tên. Dòng từ `dongTuHtml`: `hangNutTu` trả MỘT nút `.nut-them` (⋯, `data-menu-tu`, aria-haspopup/aria-expanded) + menu `.w-menu` chứa Ưu tiên / Đã thuộc (vẫn là `data-uutien` / `data-nghi`); mở/đóng ở `nutTheoDuLieu("data-menu-tu")`, Esc và chạm ngoài đóng. Khung chờ `KHUNG_CHO_THE / _DONG / _BIEUDO` (class `.sk`, tĩnh — `.trang-hs .sk { animation: none }`) thay chữ "Đang tải...". Phép thử: khối `ĐỀ XUẤT B` trong kiem-thu-2.js + kiem-thu-mobile.js.
 
 **Rớt mạng · F5 · tab giữa bài (rà soát 21/11/2026):** lưu hụt một câu → `hienLuuLai(e, thửLại)` hiện nút `#btn-luu-lai` gửi lại ĐÚNG kết quả cũ (`luuChonRoiBao` / `luuTypedRoiBao`; nối từ gọi lại `finishMatching`) — KHÔNG BAO GIỜ hiện lại "Bỏ qua". Màn nào có "Đang tải..." bọc bằng `taiMan` (băng cảnh báo + Thử lại): `showReviewHub` → `_showReviewHubThat`, `openModePicker` → `_openModePickerThat`, `openFlashcardPicker` → `_openFlashcardPickerThat`, `openFlashcard` → `_openFlashcardThat`. F5 mở lại đúng màn: `moManLucVao` đọc `history.state` qua bảng `MO` (dùng chung với Back) — thêm màn mở lại được thì thêm vào `MO`. Đang làm bài/flashcard mà bấm tab trên cùng → `quaLoiThoat` (đi qua lối thoát như ✕). Nối từ: `.match-item` là `<button>` có `aria-pressed`. Chế độ flashcard trống: `theCuaCheDo` (engine3.js).
 
@@ -158,7 +165,7 @@ Chỗ hay phải sửa:
 | Việc | Tìm chữ |
 |---|---|
 | Gom từ đến hạn thành ba mục | `loadDueBuckets` |
-| Trần 50 từ mỗi buổi, xếp yếu nhất trước | `chiaTuTheoTran` · `xepHangOnTap` |
+| Trần 50 từ mỗi mục (`CAP_ON_TAP`), 80 từ/ngày cho cả ba (`TRAN_CHUNG_NGAY`), xếp yếu nhất trước | `chiaTuTheoTran` · `xepHangOnTap` |
 | Bắt đầu một mục ôn | `startReviewBucket` · `reviewBucketStatus` (trước 3h sáng làm tiếp buổi hôm qua: `phienOnDoHomQua`) |
 | Từ quá hạn bao nhiêu ngày | `overdueDays` · `overdueBadge` · `overdueSummary` · `overdueMeta` |
 | **"Từ này còn nợ ôn không?" — MỘT chỗ trả lời** | `denHanRoi` · `quaHanRoi` (đều đi qua `overdueDays`) |
@@ -178,7 +185,7 @@ Chỗ hay phải sửa:
 | Dựng danh sách câu cho một buổi | `buildReviewItems` · `loadSetBundle` |
 | Khoét chỗ trống trong câu điền từ | `cheChoTrong` |
 | Gom đủ 4 phương án, bỏ trùng | `dungBoPhuongAn` · `napNguonNhieu` |
-| Bảy dạng bài và tên gọi của chúng | `MODES_V3` |
+| Chín dạng bài và tên gọi của chúng | `MODES_V3` |
 | Nạp câu do thầy/cô soạn | `napCauHoiChoTu` |
 | Từ không dựng nổi câu nào | `ghiTuHongVaoPhien` (ghi hụt là **ném lỗi**; ô bỏ qua chuyển `word_id` → `tu_hong` để kho V15/V16 đóng được buổi — R1#2 20/12) · `kiemTraLaiThieuNoiDung` |
 
@@ -307,7 +314,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Tổng quan | `tab-overview` | "bảng tin" (22/11): dòng tóm tắt `#ov-today` → 3 ô số `#ov-pulse` → thẻ Việc cần làm `#ov-viec` (bọc `#action-center`, hiện sẵn 3 việc nặng nhất, còn lại sau "Xem cả N việc") → thẻ lớp `#ov-lop` → Lịch sử học gập `#ov-lichsu` |
 | Lớp & Học sinh | `tab-classes` | danh sách em, đổi mật khẩu, nhắc em |
 | Tiến độ | `tab-progress` | lớp → em → từng từ, và nhánh "theo bộ từ" |
-| Cài đặt | `tab-settings` | 10 tham số của thuật toán |
+| Cài đặt | `tab-settings` | 9 tham số của thuật toán + đổi mật khẩu thầy |
 
 | Việc | Tìm chữ |
 |---|---|
@@ -401,15 +408,16 @@ tập · dòng học sinh trong lớp. ⚠️ Ba lưới cột cố định ph�
 | Logic | `npm run test:logic` | luật, luồng dữ liệu, mọi nhánh if |
 | SQL | `npm run test:sql` | ràng buộc kho, cột bị bỏ quên trong hàm máy chủ |
 | Trình duyệt | `npm run test:mobile` | bố cục, tải lại trang, mạng hỏng, service worker |
+| Sao lưu | `npm run test:sao-luu` | bản sao lưu đủ bảng đủ dòng, nạp lại đúng |
 
-Trong `kiem-thu.js`:
+Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy tiếp sau nó):
 - **Kho Supabase giả** — `makeQuery`, mô phỏng cả ràng buộc chống trùng lẫn CHECK.
 - **Tiêm lỗi mạng** — `LOI_DOC[bảng]` (đọc hỏng) · `LOI_GHI[bảng]` (ghi hỏng),
   kèm `chi: "insert"` để chỉ một loại lệnh hỏng và `bo: n` để cho qua n lượt đầu.
 - **Ngày giả** — `ngayThu(ms)` quy về giờ Việt Nam. ⚠️ Đừng tự cắt chuỗi UTC.
-- **Game nháp** — khối `// GAME NHÁP — 22/11`: luật thuần, ví dụ tay, mô phỏng trên
+- **Game nháp** — khối `// GAME NHÁP — 22/11` (kiem-thu-2.js): luật thuần, ví dụ tay, mô phỏng trên
   bản sao lưu giả, không link trỏ tới `game-thu.html`, không lệnh ghi Supabase.
-- **Đoán từ trên trán** — khối `// ĐOÁN TỪ TRÊN TRÁN — 26/11` (kiem-thu.js: giả lập nghiêng máy,
+- **Đoán từ trên trán** — khối `// ĐOÁN TỪ TRÊN TRÁN — 26/11` (kiem-thu-2.js: giả lập nghiêng máy,
   không nhận lặp, chế độ Anh/Việt/trộn, nút tay, xin quyền iPhone trong cú bấm, không lệnh ghi;
   kiem-thu-mobile.js: 390 dọc + 844×390 ngang không tràn).
 - **Canh code chết** — có phép thử quét mọi hàm/hằng/class CSS khai báo mà không
@@ -467,7 +475,7 @@ Trong `kiem-thu.js`:
 | **Tắt/bật một câu xong, chuông vẫn hiện số như chưa tắt** | `js/engine3.js` | `docCauDungGanDay` — `nhoTam(..., ["question_attempts", "questions"])`. Hàm SQL join `questions` để lọc câu đang bật, nên khai thiếu bảng là giữ kết quả cũ tới hết TTL |
 | **Cắt danh mục cho nhẹ thì THẺ BỘ TỪ mất số liệu** | `V23-…sql` · `js/engine3.js` | `tom_tat_tu_cua_em(p_student, p_tu_fod)` trả `dem` + `cua_em` + `cu`; `getSetStats` dựng lại số từ phần `cu`. Ranh giới an toàn: từ còn lượt ĐẦU NGÀY trong cửa sổ `FOD_NGAY` phải giữ CHI TIẾT, vì mức nhớ và "học xong ngày nào" đọc từ chính lịch sử ấy |
 | **Đổ lỗi cho V21 khi trang thầy/cô nặng — ĐÃ SOI, KHÔNG PHẢI NÓ** | `V21-…sql` | `srs_tat_ca()` trả về **đúng 12 cột y hệt** `SRS_COT_CO_BAN` mà đường lui vẫn tự đọc — không thêm một chữ nào, chỉ gộp 12-30 lượt thành 1. Con số ~10 MB là **kích thước thật của bảng `srs_states`** (30.000 dòng), có hay không có V21 cũng thế. Câu hỏi đúng là: vì sao trang thầy/cô cần tiến độ của **mọi em** chỉ để vẽ 4 ô Tổng quan — đúng loại việc V23 đã gỡ cho trang của em |
-| **Em chờ lâu dù số lượt không đổi — lượt ĐỌC NỐI ĐUÔI nhau** | `js/engine3.js` · `admin.html` | Thời gian chờ = số ĐỢT nối tiếp × ~250ms, không phải tổng số lượt. Lượt đọc chỉ cần mã em thì cho vào CÙNG `Promise.all` (T1 10/12/2026: `loadDueBuckets`, `getSetStats`, `_taoPhienOn`, `_openStudentProgressThat`). Phép thử canh: "TỐC ĐỘ T1" (kiem-thu.js). Đo: `kiem-thu/do-toc-do-trinh-duyet.js` |
+| **Em chờ lâu dù số lượt không đổi — lượt ĐỌC NỐI ĐUÔI nhau** | `js/engine3.js` · `admin.html` | Thời gian chờ = số ĐỢT nối tiếp × ~250ms, không phải tổng số lượt. Lượt đọc chỉ cần mã em thì cho vào CÙNG `Promise.all` (T1 10/12/2026: `loadDueBuckets`, `getSetStats`, `_taoPhienOn`, `_openStudentProgressThat`). Phép thử canh: "TỐC ĐỘ T1" (kiem-thu-2.js). Đo: `kiem-thu/do-toc-do-trinh-duyet.js` |
 | **Đo byte xong tưởng đó là số trên đường truyền** | `kiem-thu/do-toc-do.js` | Nó đếm `JSON.stringify(...)` tức là **CHƯA NÉN**. Supabase bật gzip, JSON lặp lại nén được nhiều lần. Dùng để so TRƯỚC/SAU thì đúng; đọc như số tuyệt đối thì sai. Số thật chỉ có trong tab Network của PG |
 | **Cùng một hàm tóm tắt chạy 2-3 lần một lần mở trang** | `js/engine3.js` | `nhoTam(..., bang)` — mục đệm KHÔNG khai báo bảng bị `bustQueryCache(bảng)` xoá oan sau mỗi lượt ghi |
 | **Cửa sổ hẹp lại là MẤT hẳn một tab trên thanh trên** | `css/style.css` | `.topbar` phải `flex-wrap: wrap`, tab phải `flex: 0 0 auto`, cụm nút phải nằm trong `.tb-phai`. Cho tab co là nó bị cắt chữ rồi biến mất |
@@ -555,7 +563,7 @@ Trong `kiem-thu.js`:
 | Việc | Mở / Chạy | Tìm chữ |
 |---|---|---|
 | Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` rồi so với `KHO_CAN_BAN` trong `engine3.js`. **Đừng cắm số vào tài liệu** — nó lạc hậu ngay sau file V… kế tiếp |
-| Chuông doạ "mất kết quả học" mà file thiếu chỉ là chỉ mục | `js/engine3.js` | `KHO_BAN_CHI_TOC_DO` — V19–V21 chỉ làm web nhanh hơn |
+| Chuông doạ "mất kết quả học" mà file thiếu chỉ là chỉ mục | `js/engine3.js` | `KHO_BAN_CHI_TOC_DO` (V19–V23, V25: chỉ nhanh hơn) · `KHO_BAN_DOI_LUAT` (V24, V26: giữ luật cũ) |
 | Chuông nói "kho ở bản cũ hơn 13" trong khi kho vẫn đủ | `js/engine3.js` | `khoThieuFile` → nhánh `chuaBiet` (đừng đoán khi không đọc ra số) |
 | Dán file SQL xong mà không chắc kho đã nhận | trang thầy/cô → Tổng quan → chuông | `khoThieuFile` — kho thiếu file thì chuông đỏ, gọi đúng tên file |
 | Soi kho trước/sau khi chạy V15 | `KIEM-TRA-TRUOC-SAU-V15.sql` | dán cả file, Run |
@@ -575,7 +583,7 @@ Trong `kiem-thu.js`:
 
 ## 4. Ba quy tắc không được quên khi sửa bất cứ thứ gì
 
-1. **Chạy đủ ba bộ phép thử** (`npm test`) — phải 0 lỗi.
+1. **Chạy đủ bốn bộ phép thử** (`npm test`) — phải 0 lỗi.
 2. **Tăng số cache** ở `vocab-app/service-worker.js` — dòng `CACHE`, tăng số cuối lên 1.
 3. **Cập nhật lại chính file này** nếu có gì đổi chỗ hoặc đổi tên.
 
@@ -589,10 +597,14 @@ Trong `kiem-thu.js`:
 | `CAY-CODE.md` | file bạn đang đọc — bản đồ tìm đường |
 | `PRODUCT.md` | sự thật sản phẩm (ai dùng, để làm gì, luật nào giữ) — tóm từ BAT-DAU-TAI-DAY.md |
 | `DESIGN.md` | hệ hình thức **Giấy & Mực** (màu, chữ, nút, bóng, luật) — token gốc ở đầu `style.css` |
-| `BAN-GIAO-COWORK.md` | nhật ký chi tiết, tra lịch sử |
+| `BAN-GIAO-COWORK.md` | nhật ký CŨ (07–08/2026), chỉ để tra lịch sử |
+| `KHO-THAT.md` | kho thật có bảng nào, giá trị nào hợp lệ, file SQL nào đã chạy |
+| `HUONG-DAN-CHAY-SQL.md` | PG chạy một file SQL thế nào; V24–V26 đã chạy, làm gì |
+| `HUONG-DAN-SAO-LUU.md` | sao lưu dữ liệu hằng tuần, khôi phục |
+| `HUONG-DAN-DOAN-TU.md` | trò chơi Đoán từ trên trán |
 | `CACH-DEPLOY-NETLIFY.md` | chạy thử tại máy + đưa lên mạng |
-| `HUONG-DAN-BACKUP-GITHUB.md` | backup bằng GitHub Desktop |
+| `HUONG-DAN-BACKUP-GITHUB.md` | GitHub Desktop: lấy bản mới về máy, cất bản lưu |
 | `CHECKLIST-CHAY-THU.md` | việc kiểm tra tay trước khi deploy |
-| `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` | 10 tham số ở tab Cài đặt (viết cho PG đọc) |
+| `HUONG-DAN-CO-CHE-VA-THAM-SO.md` | luật ôn + 9 tham số ở tab Cài đặt (viết cho PG đọc). Bản `.docx` là luật 07/2026, đã sai |
 | `PROMPT-THIET-KE-GAME.md` | phần game — đề bài thiết kế gốc |
 | `HUONG-DAN-GAME-NHAP.md` | game nháp: mở trang thử ở đâu, bảng luật nháp, chạy mô phỏng, các bước khi chốt |
