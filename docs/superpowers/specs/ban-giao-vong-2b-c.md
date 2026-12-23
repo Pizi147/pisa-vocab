@@ -2,7 +2,7 @@
 
 - Nhánh: `claude/vong-2b-c-chu` (từ `f97552a`). Không SQL, không PR, không tăng CACHE.
 - Xong: B6 · B7 · B8 · B9 · B10 · B11 · B12 · B14. Báo cáo: `docs/ra-soat/2026-12-23b-chu.md`.
-- **B13 chưa làm — chờ điều phối / PG**: mục đỏ chỉ chứa từ trễ đúng 2 ngày, đổi tên là sai (chi tiết trong báo cáo).
+- **B13 bỏ — tên hiện tại đã đúng**: mục đỏ chỉ chứa từ trễ đúng 2 ngày (điều phối quyết 23/12).
 - Canh chữ: `kiem-thu/kiem-thu-3.js`, bảng `BANG`, các dòng "B6"…"B14" — soi cả tệp, chữ cũ quay lại là đỏ.
 - Còn lại: khi điều phối nhắn đã gộp L/G/H → `git fetch origin claude/compassionate-rubin-t1n5qm && git merge FETCH_HEAD`,
   chạy `node kiem-thu/kiem-thu-3.js` để bảng BANG chỉ ra chữ cũ trong phần mới, đổi nốt, npm test, xem ảnh, báo commit cuối.
