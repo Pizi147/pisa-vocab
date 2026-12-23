@@ -34,7 +34,7 @@ tự cho nghỉ sau 4 tuần, chấm chỉ hai luật…). Nhãn trạng thái p
 ## Operating Context
 
 - Hai trang chính: `hoc-sinh.html` (em) và `admin.html` (thầy), cộng hai trang đăng nhập.
-- Trang tĩnh + Supabase (PostgreSQL), không backend riêng; PG kéo-thả thư mục `vocab-app/`
+- Trang tĩnh + Supabase (PostgreSQL), không backend riêng; PG kéo-thả thư mục `web-dua-len-netlify/` (bản gói sinh từ `vocab-app/`)
   lên Netlify. Mỗi lần đổi giao diện phải tăng số cache trong `service-worker.js`.
 - Chế độ sáng/tối: theo máy cho tới khi em tự bấm đổi, quyết trước khi trang vẽ (không chớp).
 - Cả web tính theo giờ Việt Nam (UTC+7 cố định).

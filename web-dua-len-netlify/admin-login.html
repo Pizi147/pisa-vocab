@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giáo viên — PISA Vocab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<script>if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}))}</script>
+<link rel="stylesheet" href="css/dang-nhap.css">
+</head>
+<body>
+<main class="container narrow trang-dn">
+<div class="login-hero">
+<div class="logo"><span data-ic="key"></span></div>
+<h1>Trang quản trị</h1>
+<p class="muted">PISA Vocab · dành cho giáo viên</p>
+</div>
+<div class="card the-dn">
+<form id="form-login" novalidate>
+<label for="password">Mật khẩu quản trị</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Mật khẩu quản trị" aria-describedby="dn-loi">
+<button id="loginBtn" type="submit" class="btn-sun nut-dn">Đăng nhập</button>
+<p id="dn-loi" class="dn-loi" role="alert"></p>
+</form>
+</div>
+<p class="dn-chan"><a href="dang-nhap.html"><span data-ic="back"></span> Trang học sinh</a></p>
+</main>
+<script src="js/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script>if(isAdmin())location.replace("admin.html");function baoLoi(msg,...oSai){document.getElementById("dn-loi").textContent=msg||"";document.querySelectorAll("#form-login [aria-invalid]").forEach(i=>i.removeAttribute("aria-invalid"));oSai.forEach(id=>document.getElementById(id).setAttribute("aria-invalid","true"));if(msg&&oSai[0])document.getElementById(oSai[0]).focus()}async function doLogin(){baoLoi("");const p=document.getElementById("password").value;if(!p)return baoLoi("Nhập mật khẩu nhé","password");const btn=document.getElementById("loginBtn");btn.disabled=true;try{const hash=await sha256(p);const{data:data,error:error}=await sb.from("admin_settings").select("password_hash").eq("id",1).single();if(error)throw error;if(data.password_hash!==hash)return baoLoi("Sai mật khẩu","password");setAdminSession();location.replace("admin.html")}catch(e){const m=String(e?.message||e);baoLoi(!navigator.onLine||/fetch|network|load failed|timeout|TypeError/i.test(m)?"Mất kết nối mạng — kiểm tra wifi/4G rồi bấm Đăng nhập lại.":"Chưa kết nối được máy chủ ("+m+"). Thử lại sau ít phút.")}finally{btn.disabled=false}}const formDn=document.getElementById("form-login");formDn.addEventListener("submit",e=>{e.preventDefault();doLogin()});formDn.addEventListener("input",()=>baoLoi(""));</script>
+</body>
+</html>

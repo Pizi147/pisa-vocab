@@ -1063,6 +1063,137 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     });
   }
 
+  // ============================================================
+  // VÒNG 2B · H (23/12/2026) — tốc độ: docs/ra-soat/2026-12-23b-toc-do.md
+  // ============================================================
+  check("VÒNG 2B H: bản gói web-dua-len-netlify/ khớp mã gốc (sửa vocab-app/ mà quên `npm run dong-goi` là đỏ)", () => {
+    const lech = require("./dong-goi.js").lechBanGoi();
+    return lech.length ? "chạy lại: npm run dong-goi — lệch: " + lech.join(", ") : true;
+  });
+  check("VÒNG 2B H: khoá Supabase trong bản gói bị chặn khỏi GitHub", () => {
+    const g = fs.readFileSync(path.join(__dirname, "..", ".gitignore"), "utf8");
+    return /^web-dua-len-netlify\/js\/config\.js$/m.test(g) ? true : ".gitignore chưa chặn web-dua-len-netlify/js/config.js";
+  });
+
+  // --- A7: bộ đang gập thì mở ra mới dựng dòng từ ---
+  const TU_A7 = [["a7x", 2, 0], ["a7y", 3, 2], ["a7z", 1, -1]];
+  const THEM_A7 = () => {   // bộ thứ hai, để biết mở bộ này không dựng luôn bộ kia
+    DB.vocab_sets.push({ id: "setA7", title: "Bộ A7", group_id: "g1", is_published: false, sort_order: 99, description: "" });
+    DB.vocab_set_assignments.push({ id: "asgA7", set_id: "setA7", class_id: "cR1", student_id: null, deadline: null, deadline_done: false });
+    DB.vocab_words.find(w => w.id === "a7z").set_id = "setA7";
+  };
+  const XET_A7 = (w, khung, dong, veLai) => w.eval(`(async function(){
+    const g = document.getElementById("${khung}"), dem = () => g.querySelectorAll("${dong}").length;
+    const bo = id => g.querySelector('details[data-key="s:' + id + '"]'), ra = {};
+    ra.gap = dem(); ra.tieuDe = bo("setR1").querySelector("summary").textContent.replace(/\\s+/g, " ");
+    bo("setR1").open = true; await new Promise(r => setTimeout(r, 30));
+    ra.mo1 = dem(); ra.trongBo = bo("setR1").querySelectorAll("${dong}").length;
+    ${veLai}; ra.veLai = dem(); ra.conMo = bo("setR1").open;        // vẽ lại: bộ đang mở phải có dòng NGAY, không chờ
+    bo("setA7").open = true; await new Promise(r => setTimeout(r, 30));
+    ra.mo2 = dem(); ra.cho = g.querySelectorAll("details[open] > [data-cho-mo]").length;
+    return JSON.stringify(ra); })()`);
+  const DUNG_A7 = r => r.gap !== 0 ? `bộ còn gập đã dựng sẵn ${r.gap} dòng từ`
+    : r.mo1 !== 2 || r.trongBo !== 2 ? "mở bộ 2 từ mà có " + r.mo1 + " dòng"
+    : r.veLai !== 2 || !r.conMo ? "vẽ lại xong bộ đang mở bị trống/gập: " + JSON.stringify(r)
+    : r.mo2 !== 3 || r.cho ? "mở bộ thứ hai: " + JSON.stringify(r) : true;
+  await check("VÒNG 2B A7: Tiến độ của em — bộ gập chưa dựng dòng từ, mở ra mới dựng; vẽ lại thì bộ đang mở vẫn đủ dòng", () =>
+    khoR1(TU_A7, async P => {
+      await P.win.eval("showMyProgress()"); await wait(80);
+      const r = JSON.parse(await XET_A7(P.win, "pg-body", ".w-row", "renderMyProgress()"));
+      return !/2 từ nhớ tốt/.test(r.tieuDe) ? "tiêu đề bộ mất số: " + r.tieuDe : DUNG_A7(r);
+    }, THEM_A7));
+  await check("VÒNG 2B A7: trang một em (thầy) — bộ gập chưa dựng dòng từ, mở ra mới dựng; tick cả bộ rồi mở ra thì ô từ đã tick", () =>
+    khoR1(TU_A7, async () => {
+      const Q = loadPage("admin.html");
+      try {
+        await wait(400);
+        await Q.win.eval(`openStudentProgress("sR1")`); await wait(100);
+        const r = DUNG_A7(JSON.parse(await XET_A7(Q.win, "dt-body", ".word-row", "renderDetail()")));
+        if (r !== true) return r;
+        const tick = JSON.parse(await Q.win.eval(`(async function(){ const g = document.getElementById("dt-body");
+          g.querySelectorAll('details[data-key^="s:"]').forEach(d => { d.open = false; }); renderDetail(); chonBo("setR1", true);
+          const d = document.querySelector('#dt-body details[data-key="s:setR1"]'); d.open = true; await new Promise(r => setTimeout(r, 30));
+          return JSON.stringify([...d.querySelectorAll('.word-row input[type=checkbox]')].map(o => o.checked)); })()`));
+        return tick.length === 2 && tick.every(Boolean) ? true : "tick cả bộ khi đang gập, mở ra: " + JSON.stringify(tick);
+      } finally { Q.win.close(); }
+    }, THEM_A7));
+
+  // --- A8: bấm vào bài ôn — kho câu đọc CÙNG LÚC với trạng thái mục ---
+  const MO_ON_A8 = `curBuckets = null; bustQueryCache(); const bk = await layBuckets();`;
+  await check("VÒNG 2B A8: bấm vào bài ôn — kho câu đọc cùng vòng với trạng thái mục (3 vòng mạng, trước 4), câu thầy soạn vẫn vào bài", () =>
+    khoR1(TU_R1(3), async P => {
+      await P.win.eval(`(async function(){ ${MO_ON_A8} window._bkA8 = bk; bustQueryCache(); })()`);
+      const vong = await demVong(() => P.win.eval(`(async function(){ window._xA8 = await startReviewBucket(student, "today", _bkA8, true); })()`), 9);
+      const co = P.win.eval(`!!_xA8.session && (_bkA8.today.find(w => w.id === "r1w0").questions || []).map(q => q.id).join()`);
+      if (co !== "qA8") return "lúc dựng bài không có câu thầy soạn trong tay: " + co;   // (bài trộn dạng ngẫu nhiên nên không soi câu nào được bốc)
+      return vong <= 3 ? true : "phải chờ " + vong + " vòng mạng nối đuôi";
+    }, () => DB.questions.push({ id: "qA8", word_id: "r1w0", sense_id: "dr1w0", exercise_type: "meaning_mc", is_active: true,
+      content: { options: ["nghĩa r1w0", "sai 1", "sai 2", "sai 3"], correct_index: 0 } })));
+  await check("VÒNG 2B A8: hai tab cùng bấm vào một mục → một buổi, cùng thứ tự câu; tab kia mở trước thì tab này làm tiếp đúng buổi đó", () =>
+    khoR1(TU_R1(4), async P => {
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try {
+        await wait(400);
+        const mo = w => w.eval(`(async function(){ ${MO_ON_A8} const x = await startReviewBucket(student, "today", bk, true);
+          return JSON.stringify({ id: x.session?.id, tiep: !!x.resumed, cau: (x.session?.question_order || []).map(i => i.word_id) }); })()`);
+        const [a, b] = (await Promise.all([mo(P.win), mo(P2.win)])).map(x => JSON.parse(x));
+        const so = DB.study_sessions.filter(x => x.student_id === "sR1" && x.kind === "daily_review").length;
+        if (!a.id || a.id !== b.id || so !== 1) return `hai tab ra ${so} buổi: ${a.id} / ${b.id}`;
+        if (a.cau.join() !== b.cau.join()) return "hai tab thấy hai thứ tự câu khác nhau";
+        const c = JSON.parse(await mo(P2.win));
+        return c.id === a.id && c.tiep ? true : "mở lại không làm tiếp buổi dở: " + JSON.stringify(c);
+      } finally { P2.win.close(); }
+    }));
+  await check("VÒNG 2B A8: tab kia vừa làm xong lượt 1 → tab này mở ra lượt 2 đúng các từ còn sai, không dựng lại lượt 1 từ gói cũ", () =>
+    khoR1(TU_R1(4), async P => {
+      const P2 = loadPage("hoc-sinh.html", { id: "sR1", display_name: "Em R1", class_id: "cR1" });
+      try {
+        await wait(400);
+        await P.win.eval(`(async function(){ ${MO_ON_A8} window._bkA8 = bk; })()`);           // tab này đã có gói, chưa bấm
+        await P2.win.eval(`(async function(){ ${LAM_LUOT_R1}; await lamLuot("today", 2); })()`);
+        const r = JSON.parse(await P.win.eval(`(async function(){ bustQueryCache(); const x = await startReviewBucket(student, "today", _bkA8, true);
+          return JSON.stringify({ vong: x.roundNo, tu: [...new Set((x.session?.question_order || []).map(i => i.word_id))].sort() }); })()`));
+        const con = DB.question_attempts.filter(x => x.student_id === "sR1" && x.result !== "correct").map(x => x.word_id).sort();
+        return r.vong === 2 && r.tu.join() === [...new Set(con)].join() ? true : `lượt ${r.vong}, từ ${r.tu} (còn sai: ${con})`;
+      } finally { P2.win.close(); }
+    }));
+  await check("VÒNG 2B A8: đọc sẵn kho câu hỏng một nhịp → tự đọc lại, em vẫn vào bài; đang có bài dở thì không đọc kho câu", () =>
+    khoR1(TU_R1(3), async P => {
+      await P.win.eval(`(async function(){ ${MO_ON_A8} window._bkA8 = bk; })()`);
+      let lan = 0;   // chỉ hỏng ĐÚNG lượt đọc kho câu đầu tiên
+      Object.defineProperty(LOI_DOC, "questions", { configurable: true, get: () => lan++ ? undefined : { message: "mạng chập" } });
+      let a;
+      try { a = await P.win.eval(`startReviewBucket(student, "today", _bkA8, true).then(x => x.session?.id || JSON.stringify(x), e => "lỗi: " + e.message)`); }
+      finally { delete LOI_DOC.questions; }
+      if (/lỗi|{/.test(a)) return "vào bài hụt: " + a;
+      globalThis.QLOG = [];
+      try { await P.win.eval(`(async function(){ bustQueryCache(); await reviewBucketStatus(student.id).then(s => { _rvStatus = s; }); await startReviewUI("today", true); })()`); }
+      finally { var q = globalThis.QLOG; globalThis.QLOG = null; }
+      return q.includes("questions") ? "bài đang dở mà vẫn tải kho câu (thừa trên 3G)" : true;
+    }));
+
+  // --- A11: hụt đúng lượt đọc cài đặt thì màn không cần cài đặt vẫn phải hiện ---
+  const HUT_CAI_DAT = async fn => { LOI_DOC.app_config = { message: "mạng chập" }; try { return await fn(); } finally { delete LOI_DOC.app_config; } };
+  await check("VÒNG 2B A11: hụt lượt đọc cài đặt — Tổng quan và Lớp & HS của thầy vẫn hiện đủ, không báo lỗi oan", () => HUT_CAI_DAT(async () => {
+    const Q = loadPage("admin.html");
+    try {
+      await wait(400);
+      await Q.win.eval(`(async function(){ V3_CONFIG = null; bustQueryCache(); await loadOverview(); await loadClasses(); })()`);
+      const loi = Q.win.document.querySelector('[data-cb="lop-hoc-sinh"], [data-cb="tong-quan"]');
+      return loi ? "báo lỗi oan: " + loi.textContent.trim().slice(0, 120) : Q.win.document.querySelector("#cls-cards details") ? true : "không thấy lớp nào";
+    } finally { Q.win.close(); }
+  }));
+  await check("VÒNG 2B A11: hụt lượt đọc cài đặt — nút lớn ở Trang chủ và màn Ôn tập của em vẫn hiện bài hôm nay", () =>
+    khoR1(TU_R1(3), async P => HUT_CAI_DAT(async () => {
+      const r = JSON.parse(await P.win.eval(`(async function(){
+        V3_CONFIG = null; curBuckets = null; bustQueryCache(); await renderReviewBuckets();
+        const nut = document.getElementById("cta-main").textContent.replace(/\\s+/g, " ");
+        V3_CONFIG = null; curBuckets = null; bustQueryCache(); await showReviewHub(); await new Promise(r => setTimeout(r, 60));
+        return JSON.stringify({ nut, on: document.getElementById("rh-khoi").textContent.replace(/\\s+/g, " ") }); })()`));
+      if (/Không tải được/.test(r.nut)) return "nút lớn: " + r.nut;
+      return /3 từ/.test(r.on) ? true : "màn Ôn tập: " + r.on.slice(0, 160);
+    })));
+
   // --- VÒNG 2b 23/12 G trang-thay ---
   // Báo cáo: docs/ra-soat/2026-12-23b-trang-thay.md
   const themLopG = () => {

@@ -34,7 +34,8 @@ sửa đây là bộ phép thử báo đỏ ngay.
 ```
 Pisa Vocab/                    ← thư mục dự án trên máy PG
 │
-├── vocab-app/                 ★ CHỈ THƯ MỤC NÀY ĐEM LÊN NETLIFY
+├── web-dua-len-netlify/       ★ CHỈ THƯ MỤC NÀY ĐEM LÊN NETLIFY — bản gói, máy sinh ra từ vocab-app/ (npm run dong-goi). ĐỪNG SỬA TAY
+├── vocab-app/                 ★ mã gốc — sửa ở đây, xong chạy npm run dong-goi
 │   ├── dang-nhap.html           em đăng nhập / đăng ký
 │   ├── hoc-sinh.html            TOÀN BỘ trang học sinh (HTML + JS trong cùng file)
 │   ├── admin-login.html         thầy/cô đăng nhập
@@ -72,6 +73,8 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   │                            · ĐỢT NỐI TIẾP · lần mở 2 có SW. APP=<bản cũ> để so TRƯỚC/SAU
 │   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)
 │   ├── khoi-phuc.js           nạp lại MỘT bảng từ bản sao lưu (chạy thử trước, `--ghi` mới ghi)
+│   ├── dong-goi.js            npm run dong-goi: sinh web-dua-len-netlify/ từ vocab-app/ — chạy sau mỗi lần sửa vocab-app/
+│   ├── phong/                 phông Lexend thật cho phép thử trình duyệt (phong.js gắn vào mọi trang thử)
 │   ├── tach-css-dang-nhap.js  dựng lại css/dang-nhap.css — chạy sau khi sửa style.css
 │   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
 │   ├── mo-phong-game.js       GAME NHÁP — chạy luật game trên bản sao lưu, in cân bằng cả lớp (không phải phép thử)

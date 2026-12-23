@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đoán từ trên trán — PISA Vocab</title>
+<meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<script>if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}))}</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="trang-doan-tu">
+<div class="topbar">
+<span class="brand"><span data-ic="book"></span> PISA <span class="brand-accent">Vocab</span></span>
+<span class="spacer"></span>
+<div class="tb-phai"><a class="btn-ghost btn-sm btn" id="dt-ve" href="hoc-sinh.html"><span data-ic="back"></span>Về trang học</a></div>
+</div>
+<main class="container dt-khung">
+<section id="dt-chon" aria-labelledby="dt-tieu-de">
+<div class="page-head"><h1 id="dt-tieu-de">Đoán từ trên trán</h1></div>
+<p id="dt-loi" class="dt-loi hidden" role="alert"></p>
+<div class="dt-luoi">
+<form class="card dt-form" id="dt-form" onsubmit="return false">
+<label for="dt-bo">Bộ từ</label>
+<select id="dt-bo" disabled><option>Đang tải…</option></select>
+<p class="muted dt-dem" id="dt-dem" aria-live="polite"></p>
+<fieldset class="dt-nhom">
+<legend>Máy hiện</legend>
+<label class="dt-chip"><input type="radio" name="dt-hien" value="en" checked><span>Từ tiếng Anh</span></label>
+<label class="dt-chip"><input type="radio" name="dt-hien" value="vi"><span>Nghĩa tiếng Việt</span></label>
+<label class="dt-chip"><input type="radio" name="dt-hien" value="tron"><span>Trộn cả hai</span></label>
+</fieldset>
+<fieldset class="dt-nhom">
+<legend>Thời gian</legend>
+<label class="dt-chip"><input type="radio" name="dt-giay" value="30"><span>30 giây</span></label>
+<label class="dt-chip"><input type="radio" name="dt-giay" value="60" checked><span>60 giây</span></label>
+<label class="dt-chip"><input type="radio" name="dt-giay" value="90"><span>90 giây</span></label>
+<label class="dt-chip"><input type="radio" name="dt-giay" value="120"><span>120 giây</span></label>
+</fieldset>
+<button type="button" id="dt-bat-dau" class="dt-bat-dau" disabled><span data-ic="play"></span>Bắt đầu</button>
+</form>
+<section class="dt-cach" aria-labelledby="dt-cach-tieu-de">
+<h2 id="dt-cach-tieu-de">Cách chơi</h2>
+<ol>
+<li>Xoay ngang máy, áp lên trán, màn hình quay ra lớp.</li>
+<li>Các bạn gợi ý bằng tiếng Anh, tiếng Việt hay động tác.</li>
+<li><b>Gập máy xuống</b> khi đoán đúng. <b>Ngửa máy lên</b> để bỏ qua.</li>
+</ol>
+<p class="muted">iPhone sẽ hỏi quyền dùng cảm biến chuyển động: bấm <b>Cho phép</b>.
+Máy không có cảm biến thì bấm nút Đúng / Bỏ qua trên màn hình.</p>
+</section>
+</div>
+</section>
+<section id="dt-ket" class="hidden" aria-labelledby="dt-ket-so">
+<div class="page-head"><h1 id="dt-ket-so">Đúng 0 từ</h1><span class="sub" id="dt-ket-phu"></span></div>
+<div class="dt-ket-luoi">
+<div><h2>Đúng</h2><ul class="dt-ds" id="dt-ds-dung"></ul></div>
+<div><h2>Bỏ qua</h2><ul class="dt-ds dt-ds-bo" id="dt-ds-bo"></ul></div>
+</div>
+<div class="dt-ket-nut">
+<button type="button" id="dt-choi-lai"><span data-ic="repeat"></span>Chơi lại</button>
+<button type="button" class="btn-ghost" id="dt-doi"><span data-ic="settings"></span>Đổi bộ hoặc cách chơi</button>
+</div>
+</section>
+</main>
+<div id="dt-choi" class="dt-choi hidden" role="region" aria-label="Đang chơi">
+<div class="dt-tren">
+<button type="button" class="btn-ghost btn-sm" id="dt-dung-lai"><span data-ic="x"></span>Dừng</button>
+<span class="dt-xoay">Xoay ngang máy</span>
+<span class="dt-gio" id="dt-gio" aria-label="Thời gian còn lại">60</span>
+</div>
+<div class="dt-o-chu" id="dt-o-chu"><p class="dt-chu" id="dt-chu" aria-live="polite"></p></div>
+<p class="dt-goi-y muted" id="dt-goi-y"></p>
+<div class="dt-duoi">
+<button type="button" class="btn-ghost dt-nut" id="dt-nut-bo"><span data-ic="skip"></span>Bỏ qua</button>
+<button type="button" class="dt-nut" id="dt-nut-dung"><span data-ic="check"></span>Đúng</button>
+</div>
+</div>
+<script src="js/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/chuoi.js"></script>
+<script src="js/engine3.js"></script>
+<script src="js/doan-tu.js"></script>
+</body>
+</html>

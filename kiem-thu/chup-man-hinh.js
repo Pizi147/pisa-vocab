@@ -54,6 +54,8 @@ const MAN = [
   ["quan-tri-l-vao-lop", "admin.html", "loadNotifications().then(() => { document.getElementById('ov-viec').open = true; })"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
+  // A7 23/12: bộ gập sẵn, bấm mở mới dựng dòng từ — chụp cảnh đã bấm mở bộ đầu tiên
+  ["tien-do-mo-bo", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 800))).then(() => { const b = document.querySelector('#pg-body details[data-key^=\"s:\"]'); b.querySelector('summary').click(); b.scrollIntoView({ block: 'center' }); })"],
   // Đề xuất gộp S3 20/12: ô "?" bung lời giải dưới ô (chỉ máy cảm ứng) · băng "Có bản mới" · Nối từ có từ rất dài
   ["tien-do-hoi", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 1500))).then(() => { const h = document.querySelector('#view-progress .k-hoi'); h.click(); h.closest('.kpi').scrollIntoView({ block: 'center' }); })"],
   ["ban-moi", "hoc-sinh.html", "(() => { const t = new EventTarget(); t.controller = {}; t.getRegistration = () => Promise.resolve(null); theoDoiBanMoi(t, () => {}); t.dispatchEvent(new Event('controllerchange')); })()"],
@@ -99,6 +101,7 @@ const MAN = [
   ["quan-tri-kho", "admin.html", "showTab('bank')"],
   ["quan-tri-tien-do", "admin.html", "showTab('progress')"],
   ["quan-tri-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
+  ["quan-tri-mo-bo-cua-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1')).then(() => new Promise(r => setTimeout(r, 800))).then(() => { const b = document.querySelector('#dt-body details[data-key^=\"s:\"]'); b.parentElement.closest('details').open = true; b.querySelector('summary .s-name').click(); b.scrollIntoView({ block: 'center' }); })"],
   ["quan-tri-cai-dat", "admin.html", "showTab('settings')"],
   // L7: đã đổi khoảng ôn + trọng số mà chưa lưu → dòng nhắc dịu cạnh nút Lưu
   ["quan-tri-cai-dat-canh-bao", "admin.html", "showTab('settings'); loadSrsConfig().then(() => { for (const [id, v] of [['cfg-intervals','2,4,8,16,32'],['cfg-stagew','50'],['cfg-accw','50']]) { const o = document.getElementById(id); o.value = v; o.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('cfg-canh-bao').scrollIntoView({ block: 'center' }); })"],
@@ -326,6 +329,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   const goc = "http://127.0.0.1:" + server.address().port + "/";
   const exe = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
   const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+  require("./phong/phong.js")(browser);
   fs.mkdirSync(OUT, { recursive: true });
   let loi = 0, nAnh = 0;
   for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN_CHUP) {
