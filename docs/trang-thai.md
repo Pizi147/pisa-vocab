@@ -4,7 +4,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #118). main có PR #97–#118. Cache v194.
 - 5 session vòng 2 (K1 K2 H C T) đã archive 23/12. Đợt làm đề xuất gộp, giao 11:19 UTC 23/12 từ f97552a:
-  L session_01QgWEDCBkuxGGD1NmPMMHW8 claude/vong-2b-l-luat-han (Opus high) · G session_01QgWED9rMofJBa9en3DC2qD claude/vong-2b-g-trang-thay (Opus high)
+  L (đã archive) · G session_01QgWED9rMofJBa9en3DC2qD claude/vong-2b-g-trang-thay (Opus high)
   C session_01QgWEDBfZitjuoqz2wLUm5m claude/vong-2b-c-chu (Opus medium, gộp CUỐI) · H session_01QgWEDB7cbgZjmiyFzq5Z3m claude/vong-2b-h-toc-do (Opus high)
 
 ## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
