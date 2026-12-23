@@ -1182,7 +1182,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // ============================================================
   // ĐỀ XUẤT B (10/12/2026) — phía em: bộ 0 từ, câu lỗi tiếng Việt, khung chờ, tên bộ, chi tiết bộ gọn
   // ============================================================
-  await check("ĐỀ XUẤT B1: bộ 0 từ — không mời Flashcard/Bài tập, chỉ một dòng 'thầy cô sẽ thêm sau'", async () => {
+  await check("ĐỀ XUẤT B1: bộ 0 từ — không mời Flashcard/Bài tập, chỉ một dòng 'thầy/cô sẽ thêm sau'", async () => {
     const goc = DB.vocab_words.slice();
     try {
       DB.vocab_words = goc.filter(w => w.set_id !== "set1");
@@ -1191,8 +1191,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const nut = d.querySelector("#view-set .hai-nut-lon");
       if (nut && !nut.hidden && !nut.classList.contains("hidden"))
         loi.push("vẫn hiện hàng nút Flashcard/Bài tập");
-      if (!/Bộ này chưa có từ — thầy cô sẽ thêm sau\./.test(d.getElementById("set-words").textContent))
-        loi.push("thiếu dòng 'Bộ này chưa có từ — thầy cô sẽ thêm sau.'");
+      if (!/Bộ này chưa có từ — thầy\/cô sẽ thêm sau\./.test(d.getElementById("set-words").textContent))
+        loi.push("thiếu dòng 'Bộ này chưa có từ — thầy/cô sẽ thêm sau.'");
       return loi.length ? loi.join(" · ") : true;
     } finally {
       DB.vocab_words = goc;
@@ -2546,14 +2546,14 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   });
 
   // --- ĐỀ XUẤT GỘP S2 A8 ---
-  await check("ĐỀ XUẤT GỘP S2 A8 (T3): hộp xoá học sinh có nút 'Khoá tài khoản thay vì xoá' — bấm là khoá, em còn nguyên", async () => {
+  await check("ĐỀ XUẤT GỘP S2 A8 (T3): hộp xoá học sinh có nút 'Khóa tài khoản thay vì xóa' — bấm là khoá, em còn nguyên", async () => {
     const W = FA.win, d = W.document;
     await W.eval("loadClasses()");
     const cu = DB.students.find(s => s.id === "s2").is_active;
     const p = W.eval("delStudent('s2')");
     await wait(20);
-    const nut = [...d.querySelectorAll("[data-choice]")].find(b => /Khoá tài khoản thay vì xoá/.test(b.textContent));
-    if (!nut) { d.querySelector("[data-dlg] [data-no]")?.click(); await p; return "hộp xoá chưa có nút 'Khoá tài khoản thay vì xoá'"; }
+    const nut = [...d.querySelectorAll("[data-choice]")].find(b => /Khóa tài khoản thay vì xóa/.test(b.textContent));
+    if (!nut) { d.querySelector("[data-dlg] [data-no]")?.click(); await p; return "hộp xoá chưa có nút 'Khóa tài khoản thay vì xóa'"; }
     nut.click(); await p; await wait(50);
     try {
       const s2 = DB.students.find(s => s.id === "s2");

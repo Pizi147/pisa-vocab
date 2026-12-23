@@ -3434,6 +3434,128 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await ctx.close();
   }
 
+  // --- VÒNG 2 23/12 chu-thuat-ngu --- phóng chữ 200%, màn 320px, focus bằng phím (docs/ra-soat/2026-12-23-chu-thuat-ngu.md)
+  {
+    const mo = async (w, h, cham, trang, css) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(cham ? { isMobile: true, hasTouch: true } : {}) });
+      await ctx.addInitScript(GIA);
+      await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+      const p = await ctx.newPage();
+      await p.goto(goc + trang, { waitUntil: "load" });
+      if (css) await p.addStyleTag({ content: css });
+      await p.waitForTimeout(400); await p.evaluate(() => closeModal());
+      return { ctx, p };
+    };
+    for (const rong of [360, 390]) {
+      const { ctx, p } = await mo(rong, 844, true, "hoc-sinh.html", "html{font-size:200%}");
+      const r = await p.evaluate(() => {
+        const g = document.getElementById("home-greet"); g.textContent = "Thuỳ Trang";
+        document.getElementById("chip-chuoi").classList.remove("hidden"); document.getElementById("chip-chuoi").textContent = "5 ngày";
+        // chữ "Trang" bị bẻ giữa chữ = hai hộp dòng cho cùng một từ
+        const t = g.firstChild, k = document.createRange(); k.setStart(t, 5); k.setEnd(t, 10);
+        const d = document.createElement("div");
+        d.innerHTML = `<div class="mode-ds"><button class="mode-dong"><span class="m-ico">✎</span><span class="m-name">Điền từ — tự gõ</span>
+          <span class="m-desc">Nhìn nghĩa tiếng Việt, em tự viết ra từ</span><span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span></button></div>
+          <div class="card set-card"><h3 class="sc-title">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</h3></div>`;
+        document.querySelector(".container").appendChild(d);
+        const cat = e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3;
+        const ten = d.querySelector(".m-name").getBoundingClientRect(), st = d.querySelector(".m-status").getBoundingClientRect();
+        return { nav: Math.max(...[...document.querySelectorAll(".topbar nav a")].map(a => a.getBoundingClientRect().right)) - screen.width,
+          dongTrang: k.getClientRects().length, moTa: cat(d.querySelector(".m-desc")), tenBo: cat(d.querySelector(".sc-title")),
+          de: !(st.top >= ten.bottom - 1 || st.left >= ten.right - 1), than: parseFloat(getComputedStyle(document.body).fontSize), ngang: document.documentElement.scrollWidth - screen.width };
+      });
+      const L = [];
+      if (r.nav > 0) L.push(`thanh đáy thò ra ${r.nav}px`);
+      if (r.dongTrang > 1) L.push("tên em bị bẻ giữa chữ");
+      if (r.moTa) L.push("mô tả dạng bài bị cắt '…'");
+      if (r.tenBo) L.push("tên bộ bị cắt");
+      if (r.de) L.push("nhãn lượt đè tên dạng");
+      if (r.than < 32) L.push("chữ thân không phóng theo máy: " + r.than + "px");
+      if (r.ngang > 0) L.push("tràn ngang " + r.ngang);
+      ghi(`VÒNG 2 C: phóng chữ 200% @${rong}px trang em — không mất chữ, không đè, không tràn`, !L.length, L.join(" · "));
+      await ctx.close();
+    }
+    { const { ctx, p } = await mo(390, 844, true, "hoc-sinh.html", "html{font-size:200%}");
+      const r = await p.evaluate(() => {
+        switchView("review-list");
+        const dong = (tu, meta) => `<div class="word-row"><div class="w-head"><span class="term">${tu} <button class="btn-icon btn-sm nut-doc">♪</button></span></div>
+          <span class="bac-chip w-bac b3">III</span><div class="w-state"><span class="badge">quá hạn 2 ngày</span></div>
+          <div class="w-body"><div class="sense-line">(v) bảo tồn</div></div><div class="w-meta">${meta}</div></div>`;
+        const ds = document.getElementById("review-list-body"); ds.innerHTML = dong("conserve", `<div class="stat-line">hôm nay chưa làm</div>`);
+        const t = ds.querySelector(".term").firstChild, k = document.createRange(); k.setStart(t, 0); k.setEnd(t, 8);
+        const c = ds.querySelector(".w-bac"), o = c.getBoundingClientRect(), chu = document.createRange(); chu.selectNodeContents(c);
+        const hop = e => e.getBoundingClientRect(), b = hop(ds.querySelector(".badge")), m = hop(ds.querySelector(".stat-line"));
+        return { dongTu: k.getClientRects().length, chip: Math.round(chu.getBoundingClientRect().right - o.right), de: b.right > m.left + 1 && b.bottom > m.top + 1 && m.bottom > b.top + 1 };
+      });
+      ghi("VÒNG 2 C: phóng chữ 200% — danh sách ôn: từ không bị bẻ đôi, ô bậc III không thò chữ, nhãn không đè nhau",
+        r.dongTu === 1 && r.chip <= 0 && !r.de, JSON.stringify(r));
+      await ctx.close(); }
+    { const { ctx, p } = await mo(390, 844, true, "admin.html", "html{font-size:200%}");
+      const r = await p.evaluate(() => Math.max(...[...document.querySelectorAll(".topbar nav a, .topbar nav button")].map(a => a.getBoundingClientRect().right)));
+      ghi("VÒNG 2 C: phóng chữ 200% @390px trang thầy — 5 tab đều trong màn (xuống hàng)", r <= 390, "tab cuối tới " + Math.round(r) + "px");
+      await ctx.close(); }
+    for (const trang of ["hoc-sinh.html", "admin.html"]) {   // 1280px phóng 400% = 320px
+      const { ctx, p } = await mo(320, 640, false, trang);
+      const r = await p.evaluate(async () => {
+        const n = document.documentElement.scrollWidth - innerWidth;
+        document.querySelector(".nut-cach-hoc")?.focus(); await new Promise(x => setTimeout(x, 700));
+        return [n, document.documentElement.scrollWidth - innerWidth];
+      });
+      ghi(`VÒNG 2 C: ${trang} @320px (phóng 400%) không cuộn ngang`, r.every(x => x <= 0), "tràn " + r.join(" / ") + "px");
+      await ctx.close();
+    }
+    { const { ctx, p } = await mo(1366, 860, false, "admin.html");
+      await p.evaluate(() => { document.querySelector(".container").insertAdjacentHTML("afterbegin",
+        `<button id="c-truoc">a</button><div class="kpi"><span class="k-hoi" tabindex="0" role="note" data-tip="Lời giải">?</span></div>`); document.getElementById("c-truoc").focus(); });
+      await p.keyboard.press("Tab");
+      const v = await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return document.activeElement.className + " " + c.outlineStyle; });
+      ghi("VÒNG 2 C: trang thầy — Tab tới ô '?' của biểu đồ thấy được viền", /^k-hoi (?!none)/.test(v), v);
+      await ctx.close(); }
+    // Chỉ dùng bàn phím + trình đọc màn hình
+    { const { ctx, p } = await mo(1366, 860, false, "admin.html");
+      const ae = () => p.evaluate(() => { const e = document.activeElement; return e.id || e.className || e.tagName; });
+      const L = [];
+      await p.focus("#bell-btn"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+      if (await p.getAttribute("#bell-btn", "aria-expanded") !== "true") L.push("chuông mở mà aria-expanded không true");
+      await p.keyboard.press("Tab"); await p.keyboard.press("Escape");
+      if (await ae() !== "bell-btn") L.push("Esc chuông: focus rơi về " + await ae());
+      if (await p.getAttribute("#bell-btn", "aria-expanded") !== "false") L.push("đóng chuông mà aria-expanded không false");
+      await p.focus(".nav-cha"); await p.keyboard.press("Enter"); await p.waitForTimeout(100); await p.keyboard.press("Tab"); await p.keyboard.press("Escape");
+      if (!/nav-cha/.test(await ae())) L.push("Esc menu Nội dung: focus kẹt ở mục đã ẩn (" + await ae() + ")");
+      await p.evaluate(() => showTab("classes"));
+      const nay = await p.evaluate(() => [...document.querySelectorAll(".topbar nav [aria-current=page]")].map(a => a.dataset.tab).join());
+      if (nay !== "classes") L.push("tab đang mở không có aria-current: " + (nay || "không có"));
+      ghi("VÒNG 2 C: trang thầy bằng phím — chuông, menu Nội dung: Esc trả focus về nút; tab đang mở có aria-current", !L.length, L.join(" · "));
+      L.length = 0;
+      await p.evaluate(() => { students = [{ id: "s1", display_name: "Em Thử", username: "thu", is_active: true }];
+        document.querySelector("main").insertAdjacentHTML("afterbegin", `<button id="c-menu" onclick="menuHocSinh(event,'s1')">•••</button><button id="c-ke">b</button>`); });
+      await p.focus("#c-menu"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
+      if (!await p.evaluate(() => document.getElementById("hs-menu")?.contains(document.activeElement))) L.push("mở menu mà focus không vào menu");
+      await p.keyboard.press("ArrowDown");
+      if (!/Xuống dưới/.test(await p.evaluate(() => document.activeElement.textContent))) L.push("↓ không sang việc kế");
+      await p.keyboard.press("Escape");
+      if (await p.$("#hs-menu")) L.push("Esc không đóng menu"); else if (await ae() !== "c-menu") L.push("Esc: focus rơi về " + await ae());
+      ghi("VÒNG 2 C: menu ••• của học sinh dùng được bằng phím (vào menu, ↑↓, Esc về nút)", !L.length, L.join(" · "));
+      await p.keyboard.press("Control+k"); await p.waitForTimeout(200); await p.keyboard.press("ArrowDown");
+      const bl = await p.evaluate(() => { const o = document.getElementById("bl-o"), m = document.getElementById(o.getAttribute("aria-activedescendant") || "?");
+        return m ? m.className + "|" + m.getAttribute("aria-selected") + "|" + m.getAttribute("role") : "không có aria-activedescendant"; });
+      ghi("VÒNG 2 C: bảng tìm Ctrl K — phím ↓ báo mục đang chọn cho trình đọc màn hình", /chon\|true\|option/.test(bl), bl);
+      await ctx.close(); }
+    { const { ctx, p } = await mo(390, 844, true, "hoc-sinh.html");
+      const r = await p.evaluate(() => {
+        switchView("session");
+        renderMatchingGroup({ kind: "matching_meaning", group: [{ word_id: "A", sense_id: "a", term: "arid", right: "khô cằn" }, { word_id: "B", sense_id: "b", term: "vast", right: "rộng lớn" }] });
+        const noi = document.activeElement.classList.contains("noi-huong");
+        switchView("flashcard");
+        fc = { words: { A: { id: "A", term: "arid", word_senses: [{ part_of_speech: "adj", definition: "khô cằn", word_synonyms: [] }] } }, order: ["A"], index: 0, flipped: false, mode: "meaning", label: "x", readonly: true, seen: new Set(), marks: {} };
+        try { renderFlashcard(); const truoc = document.getElementById("fc-loa")?.textContent; fc.flipped = true; renderFlashcard();
+          return { noi, truoc, sau: document.getElementById("fc-loa")?.textContent }; } catch (e) { return { noi, loi: e.message }; }
+      });
+      ghi("VÒNG 2 C: Nối từ — sang câu mới focus vào lời dặn, không rơi về đầu trang", r.noi, "");
+      ghi("VÒNG 2 C: flashcard — lật thẻ thì trình đọc màn hình đọc mặt sau", /arid/.test(r.truoc || "") && !/khô cằn/.test(r.truoc) && /khô cằn/.test(r.sau || ""), JSON.stringify(r));
+      await ctx.close(); }
+  }
+
   await browser.close();
   server.close();
 

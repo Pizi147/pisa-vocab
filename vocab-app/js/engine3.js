@@ -1153,7 +1153,7 @@ function setSummaryBadge(i, opt = {}) {
   const xong = i.total && !i.unfinished
     ? (chacDungHan
         ? `<span class="badge green" title="Đã học hết ${i.total} từ trong bộ, không trễ hạn">${icon("check")} ${i.total}/${i.total}</span> `
-        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn nộp đã trôi qua">${icon("check")} ${i.total}/${i.total}</span> `)
+        : `<span class="badge orange" title="Đã học hết ${i.total} từ, nhưng hạn học xong đã qua">${icon("check")} ${i.total}/${i.total}</span> `)
     : "";
   if (i.dlOver && i.unfinished)
     // ⚠️ HAI LOẠI "QUÁ HẠN" KHÁC NHAU, PHẢI NHÌN RA NGAY.
@@ -1164,9 +1164,9 @@ function setSummaryBadge(i, opt = {}) {
     // Trước đây cả hai cùng icon cảnh báo và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
     // PG phải đọc hết mới phân biệt được. Nay khác hẳn ICON và chữ khác nhau ngay
     // TỪ ĐẦU ("Trễ hạn…" / "Bỏ quên…"), nên liếc qua là biết.
-    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate}n · ${i.unfinished} chưa học</span>`;
+    return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate} ngày · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">${icon("sleep")} Bỏ quên ${i.od} từ · ${i.odMax}n</span>`;
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">${icon("sleep")} Bỏ quên ${i.od} từ · ${i.odMax} ngày</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">${icon("clock")} ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
@@ -1174,7 +1174,7 @@ function setSummaryBadge(i, opt = {}) {
   if (i.due && !opt.gonHan)
     return xong + `<span class="badge orange">${icon("flame")} ${i.due} từ đến hạn hôm nay</span>`;
   if (i.total && i.mastered >= i.total)
-    return `<span class="badge green">${icon("check")} Đã thuộc cả bộ</span>`;
+    return `<span class="badge green">${icon("check")} ${opt.chuDu || "Đã thuộc cả bộ"}</span>`;
   // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết.
   // Dùng lại đúng cái chip ở trên, không dựng nhãn thứ hai: hai chỗ tự viết chữ
   // riêng là hai chỗ sẽ lệch nhau khi ai đó sửa một bên.
@@ -3435,7 +3435,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
     const { error } = await sb.from("study_sessions").update({ question_order: qo }).eq("id", session.id);
     if (error) {
       daXoa.forEach(w => item._daGhi.delete(w));
-      throw new Error("Không lưu được bài nối từ (từ vừa bị xoá khỏi bộ): " + error.message);
+      throw new Error("Không lưu được bài nối từ (từ vừa bị xóa khỏi bộ): " + error.message);
     }
     session.question_order = qo;
     oXongCuoi = null;          // lượt ghi cuối được kho chấm theo nhóm CŨ (còn từ đã xoá)
@@ -4650,7 +4650,7 @@ async function kiemTraLaiThieuNoiDung(student, bk, sessions, cfg) {
         }
         return { error: null };
       });
-    if (error) console.warn("xoá cờ thiếu nội dung:", error.message);
+    if (error) console.warn("xóa cờ thiếu nội dung:", error.message);
   }
 }
 
@@ -4915,7 +4915,7 @@ const BUCKET_META = {
   od2:   { title: "Quá hạn 2 ngày",  ico: "🔴", cls: "od2",   note: "Ưu tiên làm trước — để lâu sẽ quên hẳn." },
   // note mục quá hạn nói rõ NGUỒN: có cả từ vượt trần 50 của hôm qua — em làm hết mà
   // vẫn gặp mục này là chuyện bình thường, không phải bị phạt (PG báo 09/12/2026).
-  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc vượt trần của hôm qua (50 từ/mục, 80 từ/ngày). Làm nốt cho khỏi dồn." },
+  od1:   { title: "Quá hạn 1 ngày",  ico: "🟠", cls: "od1",   note: "Từ hôm qua chưa ôn kịp, hoặc hôm qua đã đủ số từ nên dời sang. Làm nốt cho khỏi dồn." },
   today: { title: "Ôn tập hôm nay",  ico: "🔥", cls: "today", note: "Phần chính của hôm nay." }
 };
 
@@ -5362,7 +5362,7 @@ async function demTuMoiTuanNay(studentId) {
 //   • từ vốn đã đến hạn rồi — ưu tiên thêm không đổi gì cả.
 async function uuTienOnTu(studentId, wordId, st) {
   if (!studentId || !wordId) return { error: "Thiếu thông tin từ cần ưu tiên." };
-  if (laDaRetire(st)) return { error: "Từ này đã được cho nghỉ. Bấm ↩ Học lại trước đã nhé." };
+  if (laDaRetire(st)) return { error: 'Từ này đã được cho nghỉ. Bấm "Học lại" trước đã nhé.' };
   if (daHoanTatBac5(st)) return { error: "Từ này em đã thuộc hẳn rồi — không cần ôn nữa." };
   if (denHanRoi(st)) return { error: "Từ này đã nằm trong phần ôn của em rồi." };
   if (!st || !(st.stage >= 1))
@@ -5774,9 +5774,9 @@ function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau) {
   const tu = coViec.filter(k => !duChoChuoi(k, bk, status))
     .reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
-  const them = boQua ? " Lượt bấm Bỏ qua gần hết không được tính." : "";
+  const them = boQua ? " Lượt vừa rồi em bấm Bỏ qua gần hết nên chưa được tính." : "";
   if (tu > 0) return "Ôn xong là giữ chuỗi 🔥" + them;   // B3 20/12: số từ đã nằm trên nút ngay dưới
-  return boQua ? "Hôm nay chưa giữ được chuỗi: lượt ôn toàn bấm Bỏ qua không được tính."
+  return boQua ? "Hôm nay chưa giữ được chuỗi: lượt ôn này em bấm Bỏ qua gần hết nên chưa được tính. Em làm lại nhé."
                : "Làm xong phần ôn hôm nay để giữ chuỗi." + them;
 }
 
@@ -6745,7 +6745,7 @@ function actEmpty(ico, msg) {
 function loiNgan(e) {
   if (!e) return "";
   const t = typeof e === "string" ? e : (e.message || e.details || e.hint || "");
-  return String(t).slice(0, 120);
+  return chuLoi(t).slice(0, 120);
 }
 function chartKpis(series, opts = {}) {
   const n = series.days.length;
@@ -6809,7 +6809,7 @@ function chartKpis(series, opts = {}) {
   // chữ đặt ngay trên biểu đồ. Ô nào có luật cần giải thích thì để icon "?".
   const kpi = (val, lab, cls = "", tip = "") =>
     `<div class="kpi${cls}"><div class="k-val">${val}</div><div class="k-lab">${lab}`
-    + (tip ? ` <span class="k-hoi" tabindex="0" role="note" data-tip="${esc(tip)}">?</span>` : "")
+    + (tip ? ` <span class="k-hoi" tabindex="0" role="note" aria-label="Giải thích: ${esc(tip)}" data-tip="${esc(tip)}">?</span>` : "")
     + `</div></div>`;
 
   // ⚠️ CHỮ GIẢI THÍCH DO PG TỰ VIẾT (02/09/2026). Đừng "làm cho đầy đủ hơn": bản
@@ -6980,7 +6980,7 @@ function chartSvg(series, opts = {}) {
   const ranhKhongCau = (series.ranh || []).map((r, i) => !!r && !series.count[i]);
   const dauRanh = ranhKhongCau.map((r, i) => !r ? "" :
     `<rect class="ch-ranh" x="${x(i) + bw * 0.34}" y="${yDai + 5}" width="${bw * 0.32}" height="${CAO_DAI - 10}" rx="1">
-       <title>Hôm đó kho không có từ nào cần ôn. Chuỗi ngày học của em không bị đứt.</title></rect>`).join("");
+       <title>Hôm đó em không có từ nào cần ôn. Chuỗi ngày học của em không bị đứt.</title></rect>`).join("");
 
   // ---- NHÃN SỐ: chỉ ngày cao nhất và hôm nay (ít ngày thì ghi đủ) ----
   const iMax = series.count.indexOf(Math.max(...series.count));
@@ -7008,13 +7008,17 @@ function chartSvg(series, opts = {}) {
     const c = series.count[i], a = series.acc[i];
     const tip = `${VI_DOW[_dow(d)]} ${fmtDate(d)}\n`
       + (c ? `${c} câu · ${series.correct[i]} đúng (${Math.round(a * 100)}%)`
-           : (series.ranh || [])[i] ? "Chưa có câu trả lời — hôm đó kho không có từ nào cần ôn"
+           : (series.ranh || [])[i] ? "Chưa có câu trả lời — hôm đó em không có từ nào cần ôn"
            : "Chưa có câu trả lời");
     return `<g class="ch-col"><rect x="${x(i)}" y="${padT}" width="${bw}" height="${yDai + CAO_DAI - padT}" fill="transparent"><title>${esc(tip)}</title></rect></g>`;
   }).join("");
 
+  // Trình đọc màn hình không "nhìn" được đường: đọc một câu tóm tắt thay cho cả hình.
+  const tongCau = _sum(series.count);
+  const loiDoc = `Biểu đồ ${n} ngày: ${tongCau} câu` + (tongCau ? `, đúng ${Math.round(_sum(series.correct) / tongCau * 100)}%` : "");
+
   // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
-  return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img">
+  return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${loiDoc}">
       ${vachTuan}${nenHomNay}${luoi}${nen}${net}${cham}${soCau}${dai}${dauRanh}${labels}${hits}
     </svg></div>
     <div class="ch-legend">

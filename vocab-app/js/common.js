@@ -28,7 +28,7 @@ if (typeof APP_CONFIG === "undefined" || !APP_CONFIG?.SUPABASE_URL) {
           <p><b>Nguyên nhân:</b> thiếu file <code>js/config.js</code> — file chứa
              thông tin kết nối Supabase.</p>
           <p style="margin-top:14px">Thường gặp khi deploy từ bản tải về GitHub.
-             File này <i>cố ý</i> không có trên GitHub để khoá không bị lộ.</p>
+             File này <i>cố ý</i> không có trên GitHub để khóa không bị lộ.</p>
           <p style="margin-top:14px"><b>Cách sửa:</b> deploy lại bằng cách kéo-thả
              thư mục <code>vocab-app</code> <b>trên máy bạn</b> (thư mục đó có sẵn
              config.js). Xem <code>CACH-DEPLOY-NETLIFY.md</code>.</p>
@@ -393,6 +393,18 @@ let _focusNgoaiHop = null;
 document.addEventListener("focusin", e => {
   if (e.target && e.target.closest && !e.target.closest(".modal-back")) _focusNgoaiHop = e.target;
 });
+// <label> đứng ngay trên ô mà thiếu for= thì trình đọc màn hình không biết ô tên gì, bấm nhãn cũng không vào ô.
+function ganNhan(goc) {
+  goc.querySelectorAll("label:not([for])").forEach(l => {
+    const o = l.nextElementSibling;
+    if (l.control || !o || !o.matches("input:not([type=hidden]), select, textarea")) return;
+    const nut = l.querySelector("[role=button]");
+    // nhãn có nút ⓘ bên trong: chỉ đặt tên cho ô, không nối for= (bấm ⓘ sẽ nhảy vào ô, bật bàn phím)
+    if (nut) o.setAttribute("aria-label", l.textContent.slice(0, -nut.textContent.length).trim());
+    else l.htmlFor = o.id = o.id || "o-nhan-" + (++_dlgSo);
+  });
+}
+document.addEventListener("DOMContentLoaded", () => ganNhan(document));
 function giuHopThoai(boc) {
   if (!boc || boc._gt) return;
   boc._gt = true;
@@ -410,6 +422,7 @@ function giuHopThoai(boc) {
   }
   if (!hop.hasAttribute("role")) hop.setAttribute("role", "dialog");
   hop.setAttribute("aria-modal", "true");
+  ganNhan(hop);
   const tieuDe = hop.querySelector("h1, h2, h3");
   if (tieuDe && !hop.hasAttribute("aria-labelledby")) {
     if (!tieuDe.id) tieuDe.id = "dlg-tieu-de-" + (++_dlgSo);
@@ -616,14 +629,21 @@ function taoToast() {
   return t;
 }
 document.addEventListener("DOMContentLoaded", taoToast);
+// Rớt mạng thì trình duyệt ném chữ tiếng Anh ("TypeError: Failed to fetch") — đổi sang lời hiểu được + việc cần làm.
+function chuLoi(t) {
+  return String(t).replace(/(TypeError: ?)?(Failed to fetch|NetworkError when attempting to fetch resource|Load failed)\.?/i,
+    (m, a, b, i) => (i ? "mất" : "Mất") + " kết nối mạng — kiểm tra wifi/4G rồi thử lại");
+}
+// Cuộn trượt chỉ khi máy KHÔNG xin giảm chuyển động (CSS không chặn được scrollIntoView({behavior})).
+function kieuCuon() { return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"; }
 function toast(msg, isErr) {
   const t = taoToast();
   t.setAttribute("role", isErr ? "alert" : "status");
   t.setAttribute("aria-live", isErr ? "assertive" : "polite");
-  t.textContent = msg;
+  t.textContent = isErr ? chuLoi(msg) : msg;
   t.className = "show" + (isErr ? " err" : "");
   clearTimeout(t._h);
-  t._h = setTimeout(() => t.className = "", 3200);
+  t._h = setTimeout(() => t.className = "", Math.max(3200, t.textContent.length * 60));   // câu dài thì ở lại lâu hơn cho kịp đọc
 }
 
 // ============================================================

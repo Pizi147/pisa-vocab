@@ -928,6 +928,141 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return r === "OK" ? true : r;
   });
 
+  // --- VÒNG 2 23/12 chu-thuat-ngu ---
+  // Báo cáo + bảng thuật ngữ: docs/ra-soat/2026-12-23-chu-thuat-ngu.md
+  {
+    const docTep = t => require("fs").readFileSync(require("path").join(__dirname, "..", "vocab-app", t), "utf8");
+    // Bỏ chú thích code: chỉ soi chữ em/thầy đọc thấy.
+    const chuHien = t => docTep(t).replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;{}(,])\/\/.*$/gm, "$1");
+    const EM = ["hoc-sinh.html", "dang-nhap.html", "js/engine3.js", "js/common.js"], THAY = ["admin.html", "js/engine3.js", "js/common.js"];
+    const MOI_TEP = ["hoc-sinh.html", "admin.html", "dang-nhap.html", "admin-login.html", "doan-tu.html", "js/engine3.js", "js/common.js", "js/doan-tu.js"];
+    // [tên, các tệp, chữ KHÔNG được còn, (chữ phải có, ở tệp đầu)]
+    const BANG = [
+      ["một lối đặt dấu: xóa · hủy · khóa · tùy (không lẫn 'xoá/khoá')", MOI_TEP, /(?<!\p{L})(xoá|huỷ|khoá|tuỳ|hoá|thoả|uỷ)(?!\p{L})/iu],
+      ["em gọi 'thầy/cô' một kiểu (không 'giáo viên', 'thầy cô')", ["hoc-sinh.html", "dang-nhap.html"], /(nhắn|báo|cho) giáo viên (?!<)|thầy cô/i, /Nhắn thầy\/cô để được cấp thêm lượt/],
+      ["gợi ý đổi dạng phải gọi đúng tên dạng 'Chọn nghĩa đúng'", ["hoc-sinh.html"], /Trắc nghiệm nghĩa/],
+      ["từ được nghỉ không gọi là 'bỏ học'", [...EM, "admin.html"], /bỏ học/],
+      ["'Học lại' đúng tên nút, không ký hiệu ↩ đã bỏ", ["js/engine3.js"], /Bấm ↩ Học lại/, /Bấm "Học lại" trước đã nhé/],
+      ["mục Quá hạn 1 ngày: không 'vượt trần', '50 từ/mục'", ["js/engine3.js"], /vượt trần của hôm qua/, /hôm qua đã đủ số từ nên dời sang/],
+      ["máy không đọc được từ: nói em làm gì tiếp", ["hoc-sinh.html"], /không hỗ trợ phát âm"|chưa phát âm được từ này"/, /mở web bằng Chrome hoặc Safari/],
+      ["biểu đồ không nói 'kho' với em", ["js/engine3.js"], /kho không có từ nào/, /em không có từ nào cần ôn/],
+      ["không in lỗi máy cạnh lời 'Chưa tải được lựa chọn'", ["hoc-sinh.html"], /\(\$\{res\.loiNhieu\}\)|\$\{esc\(res\.loiNhieu\)\}/],
+      ["không tìm thấy bộ chứa từ: bảo em tải lại trang", ["hoc-sinh.html"], /"Không tìm thấy bộ chứa từ này"/, /Không tìm thấy bộ chứa từ này — em tải lại trang/],
+      ["trang thầy không gọi 'PG' / 'bạn'", ["admin.html"], /PG (thử lại|đóng ra|dễ|copy)|để bạn |bạn (đã|gán|đang|vẫn)/, /thầy\/cô dễ giao lại/],
+      ["chỉ đúng tên bộ lọc 'Đã tắt'", ["admin.html"], /lọc "đã bỏ"/, /lọc "Đã tắt"/],
+      ["không nhắc 'Trung tâm xử lý' (nay là Việc cần làm)", ["admin.html"], /"[^"]*Trung tâm xử lý/, /Duyệt nhanh ở Việc cần làm/],
+      ["không nhắc nút 'xuất bản' không có thật", ["admin.html"], /"xuất bản"/, /không bộ nào đang công khai toàn trường/],
+      ["hẹn ngày ôn: đúng tên mục 'Ôn tập hôm nay'", ["admin.html"], /mục "Cần ôn hôm nay"/, /mục "Ôn tập hôm nay"/],
+      ["hạn của bộ là 'hạn học xong', không 'hạn nộp'", THAY, /hạn nộp/i, /Dời hạn học xong/],
+      ["không chữ máy: Reset · Engine · folder · deadline · tham số SRS · toàn hệ thống", ["admin.html"], /Reset tiến độ|Engine đã|\(folder\)|có deadline|tham số SRS|toàn hệ thống/, /Đưa tiến độ về 0/],
+      ["nhắc đúng chữ trên nút Lưu (nút không có 💾)", ["admin.html"], /💾/],
+      ["bộ chưa có câu: không dọa 'học sinh chưa học được bộ này'", ["admin.html"], /học sinh chưa học được bộ này/, /em vẫn làm được các dạng khác/],
+      // Lời PG 23/12: đọc bằng mắt người dùng (em lớp nhỏ · thầy/cô bận)
+      ["em: hết câu mới thì nói 'em đã làm hết câu mới', không 'kho câu hỏi mới của các từ'", ["hoc-sinh.html"], /Kho câu hỏi mới của các từ/, /Em đã làm hết câu mới của bộ này/],
+      ["em: chỉ thứ tự làm bằng chữ, không bằng màu 'mục đỏ'", ["hoc-sinh.html"], /mục đỏ trước/, /Làm lần lượt từ <b>trên xuống<\/b>/],
+      ["em: từ vừa sai nói 'vừa làm sai nên lùi bậc', không 'đang tụt tạm'", ["hoc-sinh.html"], /đang tụt tạm/, /vừa làm sai nên lùi bậc/],
+      ["em: thẻ chưa lưu được — không 'chưa cộng 5%'", ["hoc-sinh.html"], /chưa cộng 5%/],
+      ["em: câu nhắc Bỏ qua không đọc được hai nghĩa ('gần hết không được tính')", ["js/engine3.js"], /Lượt bấm Bỏ qua gần hết|lượt ôn toàn bấm/, /em bấm Bỏ qua gần hết nên chưa được tính/],
+      ["em: màn xong lượt — nói rõ chỉ lần làm đầu trong ngày mới tính", ["hoc-sinh.html"], /mới ảnh hưởng tới lịch ôn — làm lại/, /Lịch ôn chỉ tính <b>lần làm đầu trong ngày<\/b>/],
+      ["thầy: '3 từ chưa học được đưa vào' đọc thành 'chưa học được'", ["admin.html"], /từ chưa học được đưa vào/, /từ em chưa học đã vào lịch ôn/],
+      ["thầy: không 'ép bậc 1', 'nâng bậc' trong lời báo", ["admin.html"], /Không (ép|nâng) được bậc/, /Chưa đưa được từ vào lịch ôn/],
+      ["'Tỷ lệ' một cách viết", THAY, /Tỉ lệ/],
+    ];
+    for (const [ten, tep, cam, co] of BANG) check("VÒNG 2 C: " + ten, () => {
+      for (const t of tep) { const m = chuHien(t).match(cam); if (m) return `${t} còn "${m[0]}"`; }
+      return !co || co.test(chuHien(tep[0])) ? true : `${tep[0]} thiếu ${co}`;
+    });
+
+    check("VÒNG 2 C: nhãn bộ ghi '2 ngày', không viết tắt '2n'", () => {
+      const r = JSON.parse(S.win.eval(`JSON.stringify([setSummaryBadge({ total: 8, od: 4, odMax: 2, unfinished: 0 }),
+        setSummaryBadge({ total: 8, unfinished: 5, dlOver: true, dlLate: 3, deadline: "2026-12-01" })])`)).map(h => h.replace(/<[^>]+>/g, ""));
+      return /2 ngày/.test(r[0]) && /3 ngày/.test(r[1]) && !/\dn(?!g)/.test(r.join()) ? true : r.join(" | ");
+    });
+    check("VÒNG 2 C: trang em theo mốc mềm 75% thì nói 'nhớ tốt', không 'thuộc' ('đã thuộc' = bậc 5, của thầy/cô)", () => {
+      const src = docTep("hoc-sinh.html"), loi = [];
+      if (/\$\{moiTu\.length\} thuộc</.test(src)) loi.push("đầu thư mục ở Tiến độ còn ghi 'X/Y thuộc'");
+      const em = S.win.eval(`(${(src.match(/setSummaryBadge\(sum[^;]*\)/) || ["''"])[0].replace("sum", "{ total: 5, mastered: 5, learning: 0 }")})`);
+      if (/huộc cả bộ/.test(em) || !/Nhớ tốt cả bộ/.test(em)) loi.push("thẻ bộ của em: " + em.replace(/<[^>]+>/g, ""));
+      if (!/Đã thuộc cả bộ/.test(A.win.eval("setSummaryBadge({ total: 5, mastered: 5, learning: 0 })"))) loi.push("trang thầy mất chữ 'Đã thuộc cả bộ'");
+      return loi.length ? loi.join(" · ") : true;
+    });
+    check("VÒNG 2 C: Tiến độ của em — hạn của BỘ ghi 'trễ hạn', không lẫn với từ 'quá hạn'", () =>
+      /dlOver \? `trễ hạn \$\{sum\.dlLate\} ngày`/.test(docTep("hoc-sinh.html")) ? true : "hạn bộ vẫn ghi 'quá hạn'");
+    await check("VÒNG 2 C: Lịch sử một từ gọi dạng bài đúng tên em thấy (Chọn nghĩa đúng…), không 'TN nghĩa'", async () => {
+      const src = docTep("admin.html");
+      if (/"TN nghĩa"/.test(src)) return "còn 'TN nghĩa'";
+      return A.win.eval(`tenDang("meaning_mc") === MODES_V3.meaning_mc.label && tenDang("matching_meaning") === MODES_V3.matching_meaning.label && tenDang("cloze_type") === MODES_V3.cloze_type.label`)
+        ? true : "tên dạng khác MODES_V3";
+    });
+
+    // ---- LỜI BÁO LỖI ----
+    check("VÒNG 2 C: báo lỗi rớt mạng bằng tiếng Việt + bảo làm gì, không 'TypeError: Failed to fetch'", () => {
+      const r = JSON.parse(A.win.eval(`(() => { const t = m => { toast(m, true); return document.getElementById("toast").textContent; };
+        return JSON.stringify([t("Không lưu được: TypeError: Failed to fetch"), t("Lỗi: NetworkError when attempting to fetch resource."), t("Tên này đã có"), loiNgan(new TypeError("Load failed"))]); })()`));
+      const MANG = /mất kết nối mạng — kiểm tra wifi\/4G rồi thử lại/i;
+      if (![r[0], r[1], r[3]].every(x => MANG.test(x) && !/fetch|TypeError|Load failed|NetworkError/i.test(x))) return r.join(" | ");
+      return r[0].startsWith("Không lưu được: ") && r[2] === "Tên này đã có" ? true : "mất phần đầu / đụng lời thường: " + r.join(" | ");
+    });
+    check("VÒNG 2 C: hộp báo lỗi trang thầy không in thẳng e.message", () => {
+      const m = chuHien("admin.html").match(/\$\{esc\((e\?\.message \|\| String\(e\)|error\.message|e\.message)\)\}/g);
+      return m ? m.length + " chỗ in thẳng lỗi máy" : true;
+    });
+    check("VÒNG 2 C: thông báo dài ở lại lâu hơn câu ngắn (đọc kịp)", () => {
+      const ra = JSON.parse(S.win.eval(`(() => { const goc = window.setTimeout, ds = []; window.setTimeout = (f, ms) => { ds.push(ms); return 0; };
+        try { toast("Đã lưu"); toast("a".repeat(120), true); } finally { window.setTimeout = goc; } return JSON.stringify(ds); })()`));
+      return ra[0] === 3200 && ra[1] >= 7000 ? true : "ms: " + ra.join(", ");
+    });
+
+    // ---- TRÌNH ĐỌC MÀN HÌNH ----
+    const khongNhan = (doc, goc) => [...goc.querySelectorAll("input:not([type=hidden]), select, textarea")]
+      .filter(e => !e.closest("[hidden]") && !(e.labels && e.labels.length) && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby") && !e.title)
+      .map(e => e.id || e.className || e.outerHTML.slice(0, 90));
+    check("VÒNG 2 C: trang thầy — mọi ô nhập / ô chọn có nhãn cho trình đọc màn hình", () => {
+      const ds = khongNhan(A.win.document, A.win.document.querySelector("main") || A.win.document.body);
+      return ds.length ? "thiếu nhãn: " + ds.slice(0, 12).join(", ") : true;
+    });
+    await check("VÒNG 2 C: hộp thoại dựng bằng modal() — nhãn tự gắn vào ô ngay dưới", async () => {
+      A.win.eval(`modal('<h3>Thử</h3><label>Tên lớp</label><input id="c-thu"><label>Mô tả</label><textarea></textarea>')`);
+      await wait(20);
+      const ds = khongNhan(A.win.document, A.win.document.getElementById("modal-root")), l = A.win.document.querySelector("#modal-root label");
+      const dung = l.control && l.control.id === "c-thu";
+      A.win.eval("closeModal()");
+      return ds.length ? "thiếu nhãn: " + ds.join(", ") : dung ? true : "nhãn gắn nhầm ô";
+    });
+    check("VÒNG 2 C: ô gõ đáp án có nhãn thật (chữ mờ mất đi khi em bắt đầu gõ)", () => {
+      S.win.document.body.insertAdjacentHTML("beforeend", `<div id="c-go">${S.win.eval(`vungGoHtml({ hint: 5 }, "Gõ câu trả lời", "")`)}</div>`);
+      const n = S.win.document.querySelector("#c-go input").getAttribute("aria-label");
+      S.win.document.getElementById("c-go").remove();
+      return n === "Gõ câu trả lời" ? true : "aria-label: " + n;
+    });
+    check("VÒNG 2 C: chuông đọc là 'N việc cần xử lý', không phải chỉ con số", () => {
+      A.win.eval("renderNotifications()");
+      const b = A.win.document.getElementById("bell-btn");
+      return /việc/.test(b.getAttribute("aria-label") || "") ? true : "aria-label: " + b.getAttribute("aria-label");
+    });
+    check("VÒNG 2 C: biểu đồ có lời tóm tắt cho trình đọc màn hình", () => {
+      const h = S.win.eval(`chartBlock({ days: ["2026-12-21", "2026-12-22"], count: [12, 8], correct: [9, 6], acc: [.75, .75] }, {})`);
+      const n = (h.match(/<svg[^>]*aria-label="([^"]*)"/) || [])[1] || "";
+      return /2 ngày/.test(n) && /20 câu/.test(n) && /75%/.test(n) ? true : "aria-label: " + n;
+    });
+    check("VÒNG 2 C: ô '?' đọc thành lời giải thích, không đọc 'dấu hỏi'", () => {
+      const h = S.win.eval(`chartBlock({ days: ["2026-12-22"], count: [8], correct: [6], acc: [.75], ngayHoc: [true] }, { chuoi: { dat: 1 } })`);
+      const o = (h.match(/<span class="k-hoi"[^>]*>/g) || []);
+      return o.length && o.every(x => /aria-label="Giải thích: [^"]+"/.test(x)) ? true : "ô '?': " + (o[0] || "không thấy");
+    });
+    check("VÒNG 2 C: mọi trang có vùng <main> để nhảy thẳng tới nội dung", () => {
+      const thieu = ["admin.html", "dang-nhap.html", "admin-login.html", "hoc-sinh.html", "doan-tu.html"].filter(t => (docTep(t).match(/<main\b/g) || []).length !== 1);
+      return thieu.length ? "thiếu <main>: " + thieu.join(", ") : true;
+    });
+    check("VÒNG 2 C: máy xin giảm chuyển động → cuộn thẳng, không trượt", () => {
+      const con = ["admin.html", "hoc-sinh.html"].filter(t => /behavior: "smooth"/.test(docTep(t)));
+      if (con.length) return "còn behavior: \"smooth\" cứng: " + con.join(", ");
+      const goc = S.win.matchMedia;
+      try { const k = [true, false].map(v => { S.win.matchMedia = () => ({ matches: v }); return S.win.eval("kieuCuon()"); });
+        return k.join() === "auto,smooth" ? true : k.join(); } finally { S.win.matchMedia = goc; }
+    });
+  }
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });
