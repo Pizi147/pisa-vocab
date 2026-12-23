@@ -3436,9 +3436,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         document.querySelector(".container").appendChild(d);
         const cat = e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3;
         const ten = d.querySelector(".m-name").getBoundingClientRect(), st = d.querySelector(".m-status").getBoundingClientRect();
-        return { nav: Math.max(...[...document.querySelectorAll(".topbar nav a")].map(a => a.getBoundingClientRect().right)) - innerWidth,
+        return { nav: Math.max(...[...document.querySelectorAll(".topbar nav a")].map(a => a.getBoundingClientRect().right)) - screen.width,
           dongTrang: k.getClientRects().length, moTa: cat(d.querySelector(".m-desc")), tenBo: cat(d.querySelector(".sc-title")),
-          de: !(st.top >= ten.bottom - 1 || st.left >= ten.right - 1), than: parseFloat(getComputedStyle(document.body).fontSize), ngang: document.documentElement.scrollWidth - innerWidth };
+          de: !(st.top >= ten.bottom - 1 || st.left >= ten.right - 1), than: parseFloat(getComputedStyle(document.body).fontSize), ngang: document.documentElement.scrollWidth - screen.width };
       });
       const L = [];
       if (r.nav > 0) L.push(`thanh đáy thò ra ${r.nav}px`);
@@ -3451,6 +3451,25 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       ghi(`VÒNG 2 C: phóng chữ 200% @${rong}px trang em — không mất chữ, không đè, không tràn`, !L.length, L.join(" · "));
       await ctx.close();
     }
+    { const { ctx, p } = await mo(390, 844, true, "hoc-sinh.html", "html{font-size:200%}");
+      const r = await p.evaluate(() => {
+        switchView("review-list");
+        const dong = (tu, meta) => `<div class="word-row"><div class="w-head"><span class="term">${tu} <button class="btn-icon btn-sm nut-doc">♪</button></span></div>
+          <span class="bac-chip w-bac b3">III</span><div class="w-state"><span class="badge">quá hạn 2 ngày</span></div>
+          <div class="w-body"><div class="sense-line">(v) bảo tồn</div></div><div class="w-meta">${meta}</div></div>`;
+        const ds = document.getElementById("review-list-body"); ds.innerHTML = dong("conserve", `<div class="stat-line">hôm nay chưa làm</div>`);
+        const t = ds.querySelector(".term").firstChild, k = document.createRange(); k.setStart(t, 0); k.setEnd(t, 8);
+        const c = ds.querySelector(".w-bac"), o = c.getBoundingClientRect(), chu = document.createRange(); chu.selectNodeContents(c);
+        const hop = e => e.getBoundingClientRect(), b = hop(ds.querySelector(".badge")), m = hop(ds.querySelector(".stat-line"));
+        return { dongTu: k.getClientRects().length, chip: Math.round(chu.getBoundingClientRect().right - o.right), de: b.right > m.left + 1 && b.bottom > m.top + 1 && m.bottom > b.top + 1 };
+      });
+      ghi("VÒNG 2 C: phóng chữ 200% — danh sách ôn: từ không bị bẻ đôi, ô bậc III không thò chữ, nhãn không đè nhau",
+        r.dongTu === 1 && r.chip <= 0 && !r.de, JSON.stringify(r));
+      await ctx.close(); }
+    { const { ctx, p } = await mo(390, 844, true, "admin.html", "html{font-size:200%}");
+      const r = await p.evaluate(() => Math.max(...[...document.querySelectorAll(".topbar nav a, .topbar nav button")].map(a => a.getBoundingClientRect().right)));
+      ghi("VÒNG 2 C: phóng chữ 200% @390px trang thầy — 5 tab đều trong màn (xuống hàng)", r <= 390, "tab cuối tới " + Math.round(r) + "px");
+      await ctx.close(); }
     for (const trang of ["hoc-sinh.html", "admin.html"]) {   // 1280px phóng 400% = 320px
       const { ctx, p } = await mo(320, 640, false, trang);
       const r = await p.evaluate(async () => {

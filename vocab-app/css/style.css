@@ -1075,7 +1075,7 @@ details[open] > .set-sum .s-name { -webkit-line-clamp: none; }   /* mở bộ ra
    (độ rực 0.055 thay 0.11–0.13) cho hợp nền giấy; tối có bộ riêng L 40% chữ sáng.
    Đã đo: sáng chữ #2A2723 trên cả năm ≥ 9:1 · tối chữ #E6E1D8 trên cả năm ≥ 6:1. */
 .bac-chip.w-bac {
-  width: 34px; height: 34px; min-width: 34px; padding: 0; flex: 0 0 auto;
+  width: auto; height: 34px; min-width: 34px; padding: 0 3px; flex: 0 0 auto;
   display: grid; place-items: center; box-sizing: border-box;
   border: 1px solid transparent; border-radius: var(--r-sm); box-shadow: none;
   font-size: .95rem; font-weight: 650; line-height: 1;
@@ -1094,7 +1094,7 @@ html.light .bac-chip.w-bac.b4 { background: #C5D4FA; background: oklch(87% 0.055
 html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055 155); }
 @media (max-width: 900px) {
   :is(#set-words, #review-list-body) .word-row {
-    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(0, 1fr) minmax(44px, auto);
     grid-template-areas: "head bac" "state meta" "body body";
     grid-template-rows: auto;
     gap: 3px 6px; padding: 4px 2px 4px;
@@ -1126,6 +1126,12 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
   #review-list-body .word-row { grid-template-columns: minmax(0, 1fr) auto; }
   #review-list-body .w-bac { justify-self: end; }
   #review-list-body .w-meta .stat-line { white-space: nowrap; text-align: right; }
+}
+/* Chữ phóng to (thẻ hẹp hơn 15 chữ): "hôm nay chưa làm" xuống hàng riêng, nhường chỗ cho từ — không bẻ đôi từ */
+#review-list-body { container-type: inline-size; }
+@container (max-width: 15rem) {
+  #review-list-body .word-row { grid-template-areas: "head bac" "state state" "meta meta" "body body"; }
+  #review-list-body .w-meta .stat-line { text-align: left !important; }
 }
 @media (max-width: 560px) {
   :is(#set-words, #review-list-body) { padding: var(--s-1) var(--s-3); }
@@ -2601,7 +2607,7 @@ details.card > summary:hover { color: var(--accent); }
      (1) bẫy 4.4 — overflow trên cha của menu thả xuống cắt mất menu con;
      (2) phép đo mobile đòi MỌI nút trên thanh phải nằm trong màn hình — tab
          phải cuộn mới thấy là tab coi như không bấm tới được. */
-  .topbar nav { order: 10; width: 100%; flex-wrap: nowrap; gap: 3px; }
+  .topbar nav { order: 10; width: 100%; flex-wrap: wrap; gap: 3px; }   /* wrap: chữ phóng to / máy tính phóng 400% thì tab xuống hàng, không thò ra ngoài */
   .topbar nav .nav-ico { display: none; }
   .topbar nav .nav-dai { display: none; }
   .topbar nav .nav-ngan { display: inline; }
@@ -2634,8 +2640,7 @@ details.card > summary:hover { color: var(--accent); }
   .topbar nav a { padding: 5px 5px; font-size: .77rem; }
   .topbar button { padding: 5px 8px; font-size: .78rem; }
 }
-/* Máy tính phóng 400% = 320px: 5 tab không vừa một hàng thì xuống hàng, không cuộn ngang */
-@media (max-width: 340px) { .trang-thay .topbar nav { flex-wrap: wrap; } }
+
 
 /* Toast "đã lưu" neo ở góc phải. Trên điện thoại nó tự đẩy rộng vùng cuộn
    ngang của cả trang dù đang trong suốt — kéo ngang được một khoảng trống,

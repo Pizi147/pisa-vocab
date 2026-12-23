@@ -4074,7 +4074,7 @@
               ${syns ? `<div style="margin-top:3px">= ${syns}</div>` : ""}
               ${se.example_sentence ? `<div class="example">Vd: ${esc(se.example_sentence)}</div>` : ""}</div>`;
           }).join("");
-          return `<div class="word-row" style="grid-template-columns:minmax(140px,1fr) 1fr">
+          return `<div class="word-row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))">
             <div class="w-head">
               <span class="term">${esc(w.term)}
                 <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" data-tip="Nghe phát âm" aria-label="Nghe phát âm" data-doc="${esc(w.term)}">${icon("volume")}</button></span>
