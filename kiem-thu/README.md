@@ -1,9 +1,19 @@
 # Kiểm thử tự động
 
-Chạy thử toàn bộ web bằng trình duyệt giả + dữ liệu giả, **không đụng vào
-cơ sở dữ liệu thật**. Bắt được lỗi lúc chạy mà kiểm tra cú pháp không thấy.
+Chạy thử web bằng dữ liệu giả, **không đụng vào cơ sở dữ liệu thật**.
 
-## Cách chạy
+| Bộ | Lệnh (ở thư mục gốc) | Cần thêm |
+|---|---|---|
+| Logic — luật, luồng dữ liệu | `npm run test:logic` | — |
+| SQL — chạy mọi file `.sql` trên kho tạm | `npm run test:sql` | PostgreSQL |
+| Trình duyệt — bố cục, mạng hỏng | `npm run test:mobile` | Chromium |
+| Sao lưu + khôi phục | `npm run test:sao-luu` | — |
+| **Cả bốn** | `npm test` | |
+
+Lần đầu trên máy mới: `cd kiem-thu && npm install`. ⚠️ Thiếu PostgreSQL / Chromium thì bộ đó chỉ in cảnh báo rồi
+**coi như đạt** — muốn thiếu là báo hỏng thì chạy `npm run test:ci`.
+
+## Cách chạy nhanh trên Windows (chỉ bộ logic)
 Nhấp đúp **`CHAY-KIEM-THU.bat`** (cần cài Node.js — tải ở https://nodejs.org).
 Lần đầu mất khoảng 1 phút để tải thư viện kiểm thử.
 
@@ -25,7 +35,20 @@ Thêm `check("tên mục", () => ...)` vào cuối `kiem-thu-3.js` (trước "ch
 bất đồng bộ"). Cần trang sạch F/FA và hàm phụ của khối F2–E1 (`dungEmF`, `chuE1`…)
 thì thêm vào cuối `kiem-thu-2.js`. Hàm phụ muốn dùng ở nhiều phần thì dời lên phần
 dùng chung đầu `kiem-thu.js` (trên dòng "hết phần dùng chung").
+Lỗi chỉ lộ sau vài ngày (chuỗi, hạn, qua đêm, sang tuần): viết kịch bản trong `kich-ban-ds.js`, gọi bằng `kbNgay`
+ở cuối `kiem-thu-3.js`; xem bảng từng ngày bằng `node kich-ban-chay-tay.js <tên>`.
 Hàm phải trả về `true` (đạt), hoặc `false` / một chuỗi mô tả (hỏng).
+
+## Tệp khác trong thư mục (không phải phép thử)
+
+| Tệp | Để làm gì |
+|---|---|
+| `chup-man-hinh.js` | chụp ảnh mọi màn, sáng/tối, ba cỡ máy |
+| `tach-css-dang-nhap.js` | dựng lại `css/dang-nhap.css` — **chạy sau mỗi lần sửa `style.css`** |
+| `do-toc-do.js` · `do-toc-do-trinh-duyet.js` | đo lượt mạng / byte / giây, so trước–sau |
+| `sao-luu.js` · `khoi-phuc.js` | sao lưu, nạp lại dữ liệu (`HUONG-DAN-SAO-LUU.md`) |
+| `mo-phong-game.js` | chạy luật game nháp trên bản sao lưu |
+| `mo-phong-hs-keu.js` · `mo-phong-chuoi-r2.js` · `mo-phong-r1.js` · `ra-soat-r3.js` | mô phỏng của các đợt rà soát 12/2026 |
 
 ## Lưu ý
 Thư mục `node_modules` sinh ra khi chạy lần đầu — **không cần** đưa lên Netlify,

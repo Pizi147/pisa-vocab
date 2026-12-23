@@ -432,7 +432,7 @@ function makeQuery(table) {
       const out = rows.map(join).map(o => locCot(o, c));
       if (this._dupErr) return Promise.resolve({ data: null, error: this._dupErr }).then(res);
       const val = this._head ? { data: null, count: out.length, error: null }
-        : this._single ? { data: out[0] || null, error: out.length || this._single === 2 ? null : { message: "no row" } }
+        : this._single ? { data: out[0] || null, error: out.length || this._single === 2 ? null : { code: "PGRST116", message: "no row" } }
         : { data: out, count: out.length, error: null };
       return (VONG ? new Promise(r => VONG.push(() => r(val))) : Promise.resolve(val)).then(res);
     }
@@ -2734,7 +2734,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         if (!txt.includes(can)) return "thiếu công cụ: " + can;
       // Dời hạn chỉ có nghĩa khi bộ còn hạn đang mở; bộ không còn hạn thì phải nói
       // rõ VÌ SAO không có nút, đừng để khoảng trống khiến PG đi tìm.
-      if (!/Dời hạn bộ này/.test(txt) && !/không có hạn nộp đang mở/.test(txt))
+      if (!/Dời hạn bộ này/.test(txt) && !/không đặt hạn học xong/.test(txt))
         return "bộ không có hạn mà cũng không giải thích vì sao thiếu nút dời hạn";
       // ⚠️ PG nói rõ "bỏ qua (chứ không phải bỏ từ)" — tdBoQua chỉ được dời hẹn ôn.
       const m = A.src.match(/async function tdBoQua\(\)[\s\S]*?\n    \}/);
@@ -4868,7 +4868,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const keys = JSON.parse(A.win.eval(`JSON.stringify(_notis.map(n => n.key))`));
       if (!keys.includes("khokhonghoi")) return "im lặng luôn — PG tưởng kho đã đủ file";
       const html = A.win.eval(`(_notis.find(n => n.key === "khokhonghoi") || {}).html || ""`);
-      if (!/Failed to fetch/.test(html)) return "không nói vì sao không kiểm tra được";
+      if (!/mất kết nối mạng/i.test(html)) return "không nói vì sao không kiểm tra được";
       return true;
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; RPC_LOI_VER = cuLoi; }
   });
@@ -5293,7 +5293,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       if (!o.thieuViLoi.length) return "không nói được từ nào đang kẹt vì lỗi mạng";
       if (!/Chưa tải được lựa chọn/.test(o.chu))
         return "màn hình không nói 'Chưa tải được lựa chọn' (" + o.chu.slice(0, 120).replace(/\s+/g, " ") + ")";
-      if (/nhắn giáo viên bổ sung|đã báo giáo viên/.test(o.chu))
+      if (/nhắn thầy\/cô thêm câu|đã báo thầy\/cô/.test(o.chu))
         return "vẫn đổ cho thầy/cô chưa soạn nội dung";
       if (!o.coNut) return "không có nút Thử lại — em không làm gì được ngoài đóng máy";
       return true;
@@ -7151,7 +7151,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   check("nhịp học: học ÍT ĐI thì nói thẳng, không khen bừa", () => {
     S.win.eval(`veNhipHoc({ tuanNay: 3, tuanTruoc: 10 })`);
     const t = sd.getElementById("pg-nhip").textContent;
-    if (!/ít hơn tuần trước/.test(t)) return "không nói rõ là ít đi: " + t.slice(0, 60);
+    if (!/ít hơn 7 ngày trước đó/.test(t)) return "không nói rõ là ít đi: " + t.slice(0, 60);
     return /tốt|giỏi|tuyệt/i.test(t) ? "vẫn khen dù em học ít đi" : true;
   });
   check("nhịp học: chưa có dữ liệu thì KHÔNG bịa ra so sánh", () => {
@@ -8146,7 +8146,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // và phải THẬT SỰ hiện ba nhãn khác nhau
     // Pop sticker 11/2026: emoji 🚫 📌 ⏳ trên nhãn thay bằng icon() — dò theo CHỮ
     // của nhãn; ý nghĩa (ba nhãn khác nhau + trấn an "không mất") giữ nguyên.
-    const kh = sach.match(/\$\{retired \? `<span class="badge">\$\{icon\("x"\)\} đã bỏ học[\s\S]{0,900}/);
+    const kh = sach.match(/\$\{retired \? `<span class="badge">\$\{icon\("x"\)\} đã cho nghỉ[\s\S]{0,900}/);
     if (!kh) return "không đọc được cột trạng thái của trang bộ từ";
     for (const [dau, y] of [["} ôn hôm nay", "làm được ngay"],
                             ["} chờ tới lượt", "vượt trần, sẽ vào buổi sau"]])
@@ -15996,7 +15996,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     if (/b\.prio - a\.prio/.test(m[0])) return "vẫn xếp theo độ gấp — nhìn không ra quy luật";
     return /compareSets/.test(m[0]) ? true : "không dùng compareSets";
   });
-  check("M6 — có khu 'Từ đã duyệt cho bỏ học' và nút khôi phục", () => {
+  check("M6 — có khu 'Từ đã duyệt cho nghỉ' và nút khôi phục", () => {
     const src = A.src;
     if (!/khu-da-bo/.test(src)) return "thiếu khu riêng";
     if (!/function khoiPhucTuDaBo/.test(src)) return "thiếu hàm khôi phục";
@@ -16506,7 +16506,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     w.location.hash = ""; await cho(40);
     w.eval("showTab('sets',{noLoad:true})"); await cho(40);
     const hSets = w.location.hash;
-    await w.eval("openSetDetail('bo-1')").catch(() => {});
+    await w.eval("openSetDetail('set1')").catch(() => {});
     await cho(60);
     const hBo = w.location.hash;
     if (hSets === hBo) return "mở bộ mà hash không đổi → Back sẽ nhảy khỏi trang";

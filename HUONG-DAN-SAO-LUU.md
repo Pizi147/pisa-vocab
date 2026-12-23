@@ -44,7 +44,7 @@ Mỗi tuần nên tải một bản về ổ máy riêng; GitHub chỉ giữ 90 
 
 - Dòng `THIẾU SECRET` → làm lại Bước 1 (thường là gõ sai tên).
 - Dòng `LỖI bảng …` → bảng đó không đọc được (khoá sai/hết hạn, hoặc Supabase đang lỗi).
-  Các bảng khác **vẫn được lưu**. Chạy lại sau ít phút; còn đỏ thì nhắn người hỗ trợ kèm tên bảng.
+  Các bảng khác **vẫn được lưu**. (Dòng `– … bảng cũ, kho không còn` là bình thường, không phải lỗi.) Chạy lại sau ít phút; còn đỏ thì nhắn người hỗ trợ kèm tên bảng.
 
 ## Khi cần khôi phục
 

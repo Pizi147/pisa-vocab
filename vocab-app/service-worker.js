@@ -1,7 +1,7 @@
 // Service Worker — cache vỏ ứng dụng để cài đặt (PWA) và mở nhanh/offline phần giao diện.
 // Lưu ý: dữ liệu (học sinh, từ vựng) vẫn cần mạng vì lưu trên Supabase.
 // Tăng số này mỗi lần deploy để trình duyệt bỏ bản cache cũ và lấy giao diện mới.
-const CACHE = "vocab-shell-v193";
+const CACHE = "vocab-shell-v194";
 const SHELL = [
   "dang-nhap.html", "hoc-sinh.html", "admin-login.html", "admin.html", "admin-progress.html", "index.html", "doan-tu.html",
   "css/style.css", "css/dang-nhap.css", "js/supabase.js", "js/config.js", "js/common.js", "js/chuoi.js", "js/engine3.js", "js/doan-tu.js",
@@ -24,10 +24,11 @@ self.addEventListener("install", e => {
   // bản đang chạy (cache cũ còn nguyên) và sẽ thử lại lần sau.
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    // cache:"reload" ép lấy bản MỚI từ máy chủ. Không có nó, trình duyệt có thể
-    // đưa bản cũ trong bộ nhớ đệm HTTP của chính nó vào cache mới — deploy xong
-    // vẫn thấy giao diện cũ dù đã tăng số phiên bản.
-    await c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })));
+    // cache:"no-cache" bắt trình duyệt HỎI LẠI máy chủ từng tệp (ETag). Không có nó, trình duyệt có
+    // thể đưa bản cũ trong bộ nhớ đệm HTTP của chính nó vào cache mới — deploy xong vẫn thấy giao diện
+    // cũ dù đã tăng số phiên bản. Không dùng "reload": nó tải lại TRỌN tệp dù trang vừa tải xong đúng
+    // tệp ấy — lần mở đầu trên 3G tốn gấp đôi (~1 MB) và giành đường truyền với dữ liệu (vòng 2 H, 23/12).
+    await c.addAll(SHELL.map(u => new Request(u, { cache: "no-cache" })));
     await self.skipWaiting();
   })());
 });

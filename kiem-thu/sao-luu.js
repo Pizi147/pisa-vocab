@@ -22,6 +22,8 @@ const BANG = {
   vocab_set_assignments: "id", vocab_set_groups: "id", vocab_sets: "id",
   vocab_words: "id", word_senses: "id", word_synonyms: "id",
 };
+// V3-MIGRATION.sql đã bỏ bốn bảng này. Còn thì chép, không còn (404) thì thôi — không phải lỗi.
+const BANG_DA_BO = ["daily_activity", "exercise_bank_sentences", "review_logs", "student_progress"];
 const TRANG = 1000; // Supabase chặn cứng 1000 dòng/lượt (BAT-DAU-TAI-DAY §4.1)
 
 async function docBang(url, key, bang, cot) {
@@ -63,6 +65,7 @@ async function chay(env, thuMucRa) {
       tomTat.bang[bang] = hang.length;
       console.log(`✓ ${bang}: ${hang.length} dòng`);
     } catch (e) {
+      if (BANG_DA_BO.includes(bang) && /PGRST205/.test(e.message)) { console.log(`– ${bang}: bảng cũ, kho không còn`); continue; }
       tomTat.loi[bang] = String(e.message || e);
       console.error(`✗ LỖI bảng ${bang}: ${tomTat.loi[bang]}`);
     }
