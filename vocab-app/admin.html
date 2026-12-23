@@ -3168,11 +3168,12 @@
               quiet3.length ? "" : "cả lớp đều đặn",
               clsDue ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue} từ đến hạn (hôm nay hoặc đã trễ)">${tbMoiEm(clsDue, act.length)} từ đến hạn/em</span>` : ""]
               .filter(Boolean).join(" · ")}</span>
-            ${c._virtual ? "" : `<span class="lop-nut">
+            ${c._virtual ? `<span class="lop-nut"><button class="btn-ghost btn-sm" onclick="chuyenLop(null)">${icon("users")} Xếp vào lớp</button></span>` : `<span class="lop-nut">
               <button class="btn-ghost btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")} Tiến độ</button>
               ${nutMenu("lop:" + c.id, c.name, [
                 ["pencil", "Sửa tên lớp", `renameClass('${c.id}')`],
                 ["target", "Đặt level cho lớp", `setClassLevel('${c.id}')`],
+                ["users", "Chuyển các em sang lớp khác", `chuyenLop('${c.id}')`],
                 ["trash", "Xóa lớp", `delClass('${c.id}')`, true]])}</span>`}
           </div>
           ${setsHtml}
@@ -3534,12 +3535,66 @@
         viec: "đã đổi tên lớp"
       });
     }
+    // Chuyển cả lớp một lượt: đầu học kỳ 40 em mà mở từng em là 160 lần bấm (vòng 2 K2-1).
+    // id = null: các em chưa xếp lớp. roiXoa: đi từ hộp Xóa lớp, chuyển xong quay lại hỏi xóa.
+    function chuyenLop(id, roiXoa) {
+      const em = students.filter(s => (s.class_id || null) === id), khac = classes.filter(c => c.id !== id);
+      if (!em.length) return toast("Lớp không có em nào để chuyển", true);
+      if (!khac.length) return toast("Chưa có lớp nào để chuyển tới — thêm lớp mới trước nhé", true);
+      const ten = id ? goiLop(esc(classes.find(c => c.id === id)?.name || "")) : "";
+      modal(`<h3>${icon("users")} ${id ? "Chuyển các em sang lớp khác" : "Xếp các em vào lớp"}</h3>
+        <label for="cl-toi">${id ? `Từ ${ten} sang` : "Xếp vào"}</label>
+        <select id="cl-toi"><option value="">— chọn lớp —</option>${khac.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>
+        <label class="cl-dong"><input type="checkbox" checked id="cl-het" onchange="document.querySelectorAll('#cl-ds input').forEach(o => o.checked = this.checked);demChuyenLop()"> Chọn tất cả</label>
+        <div id="cl-ds" class="gt-ds" onchange="demChuyenLop()">${em.map(s => `<label class="cl-dong"><input type="checkbox" checked value="${s.id}">
+          <span>${esc(s.display_name)} <span class="muted">${esc(s.username)}${s.is_active === false ? " · đã khóa" : ""}</span></span></label>`).join("")}</div>
+        <p class="muted">${id ? `Các em thôi thấy bộ giao cho ${ten}, thấy ngay bộ của lớp mới.` : "Các em thấy ngay bộ đã giao cho lớp mới."} Tiến độ các từ đã học vẫn giữ.</p>
+        <div class="dlg-actions"><button class="btn-ghost" onclick="closeModal()">Hủy</button>
+          <button id="cl-luu" onclick="luuChuyenLop(${id ? `'${id}'` : "null"}, ${!!roiXoa})"></button></div>`);
+      demChuyenLop();
+    }
+    function demChuyenLop() {
+      const o = [...document.querySelectorAll("#cl-ds input")], n = o.filter(x => x.checked).length, het = document.getElementById("cl-het");
+      het.checked = n === o.length; het.indeterminate = n > 0 && n < o.length;
+      document.getElementById("cl-luu").textContent = `Chuyển ${n} em`;
+    }
+    async function luuChuyenLop(id, roiXoa) {
+      const toi = document.getElementById("cl-toi").value, nut = document.getElementById("cl-luu");
+      const ids = [...document.querySelectorAll("#cl-ds input:checked")].map(o => o.value);
+      if (!toi) return toast("Chọn lớp chuyển tới đã", true);
+      if (!ids.length) return toast("Chưa chọn em nào", true);
+      nut.disabled = true;
+      const xong = []; let loi = "";
+      for (const lo of chiaLo(ids)) {
+        const { error } = await sb.from("students").update({ class_id: toi }).in("id", lo);
+        if (error) { loi = error.message; break; }
+        xong.push(...lo);
+      }
+      if (!xong.length) { nut.disabled = false; return toast("Chưa chuyển được em nào: " + loi, true); }
+      // Thiếu dòng lịch sử là sau không tra được em từng ở lớp nào (như saveEditStudent) → hỏng thì báo
+      const { error: eLs } = await sb.from("student_class_history").insert(xong.map(x => ({ student_id: x, old_class_id: id, new_class_id: toi })));
+      students.forEach(s => { if (xong.includes(s.id)) s.class_id = toi; });
+      closeModal();
+      const bao = `Đã chuyển ${xong.length}${loi ? "/" + ids.length : ""} em sang ${goiLop(classes.find(c => c.id === toi)?.name || "")}`;
+      if (loi) toast(`${bao}, các em còn lại chưa chuyển được: ${loi}`, true);
+      else if (eLs) toast(`${bao}, nhưng chưa ghi được lịch sử chuyển lớp: ${eLs.message}`, true);
+      else toast(bao);
+      _lopDangXem = toi;                                // mở lớp mới để thấy các em đã sang
+      await loadClasses();
+      if (roiXoa && !loi) delClass(id);
+    }
     async function delClass(id) {
       const ten = esc(classes.find(x => x.id === id)?.name || "lớp này"), si = students.filter(x => x.class_id === id).length;
-      if (!await confirmBox({ title: `Xóa ${goiLop(ten)}?`, danger: true, okText: "Xóa lớp",
-        message: si ? `<b>${si} em</b> trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa.` : "Lớp chưa có em nào.",
-        // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
-        note: "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ." })) return;
+      // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
+      const note = "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ.";
+      if (si && classes.length > 1) {
+        const chon = await choiceBox({ title: `Xóa ${goiLop(ten)}?`, message: `Lớp còn <b>${si} em</b>.`, note,
+          choices: [{ value: "chuyen", label: `${icon("users")} Chuyển ${si} em sang lớp khác trước`, note: "Chọn lớp mới cho các em, xong web hỏi lại để xóa lớp này." },
+                    { value: "xoa", danger: true, label: `${icon("trash")} Xóa lớp ngay`, note: `${si} em thành "chưa xếp lớp", không em nào bị xóa.` }] });
+        if (chon === "chuyen") return chuyenLop(id, true);
+        if (chon !== "xoa") return;
+      } else if (!await confirmBox({ title: `Xóa ${goiLop(ten)}?`, danger: true, okText: "Xóa lớp",
+        message: si ? `<b>${si} em</b> trong lớp sẽ thành <b>chưa xếp lớp</b>, không em nào bị xóa.` : "Lớp không có em nào.", note })) return;
       const khoi = document.querySelector(`[data-class-wrap="${id}"]`);
       const cha = khoi?.parentNode, ke = khoi?.nextSibling;
       if (khoi) khoi.remove();                          // biến mất ngay
