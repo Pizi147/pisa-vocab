@@ -23,7 +23,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Khung kịch bản nhiều ngày: kiem-thu/kich-ban-ngay.js (K1). KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
-- Sau gộp L+G+H (e9c2f05): npm test 1236·173·306·15 + test:mobile:goi 306, 0 lỗi. Chờ C merge lần cuối → CACHE v195 → dong-goi → PR.
+- Bản cuối (L+G+H+C, CACHE v195, đã dong-goi): npm test 1246·173·306·15 + test:mobile:goi 306, 0 lỗi; ảnh ổn. → PR (đang tạo).
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
 - RÀ SOÁT TOÀN DIỆN 20/12 ("rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn")
@@ -45,7 +45,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 
 ## Lịch đã hẹn
-- trig_013sjFYdbgjirA3boTp8no88: 15:48 UTC 23/12 tự kiểm lần 2 (11:20 cả 4 chạm giới hạn 5 giờ của tài khoản, 14:16 chạy lại).
+- (không có)
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
