@@ -50,6 +50,8 @@
      nền — không bao giờ tô khối lớn bằng màu đậm nữa. Chữ trên chúng = --text. --- */
   --sun: #3B3427; --mint: #26352B; --coral: #3E2B27; --amber: #3B3125; --blue: #283141; --tim: #302C3B;
   --vang-nhat: #3B3427; --cam-nhat: #3B3125; --tim-nhat: #302C3B; --xanh-nhat: #283141;
+  --on-sun: var(--text); --on-mint: var(--text); --on-coral: var(--text);
+  --on-amber: var(--text); --on-blue: var(--text); --on-tim: var(--text);
 
   /* --- MÀU NHẤN DUY NHẤT: đất nung --- */
   --accent: #E3A07C;       /* chữ / link: 7.2:1 trên thẻ */
