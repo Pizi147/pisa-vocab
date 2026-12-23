@@ -5,5 +5,5 @@
 - **B13 bỏ — tên hiện tại đã đúng**: mục đỏ chỉ chứa từ trễ đúng 2 ngày (điều phối quyết 23/12).
 - Canh chữ: `kiem-thu/kiem-thu-3.js`, bảng `BANG`, các dòng "B6"…"B14" — soi cả tệp, chữ cũ quay lại là đỏ.
 - Đã gộp nhánh chung có L + G (`1c9b569`), đổi nốt "trễ hạn" (chuông, HAN_KHONG_AI) và "thôi giao" (hộp Xóa lớp). Kiểm: logic 1235 · SQL 173 · sao lưu 15, 0 lỗi; ảnh sáng + tối đã xem.
-- Còn lại: khi điều phối gộp H → `git fetch origin claude/compassionate-rubin-t1n5qm && git merge FETCH_HEAD`, `node kiem-thu/kiem-thu-3.js` chỉ ra chữ cũ, npm test, báo commit cuối.
-- Lệnh kiểm: `npm test` (4 bộ) · `CHI=tien-do,quan-tri MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>`.
+- Đã gộp H (lần cuối), chạy `npm run dong-goi`, commit cả `web-dua-len-netlify/`. Còn lại: không — điều phối gộp C, tăng CACHE, đóng gói lại.
+- Lệnh kiểm: `npm test` (4 bộ) · `npm run test:mobile:goi` · `CHI=tien-do,quan-tri MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>`.
