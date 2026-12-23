@@ -3,7 +3,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #119). main có PR #97–#119. Cache v195.
-- L G C H (vòng 2b) đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → session N (đang giao), nhánh claude/vong-2b-n-noi-bo. Kế hoạch: cuối docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md.
+- L G C H (vòng 2b) đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → session N session_01QgWEDCyVzbwJK8fiFwemPv (Opus medium, giao 16:52 UTC từ a2e0cfd), nhánh claude/vong-2b-n-noi-bo. Kế hoạch: cuối docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
@@ -42,7 +42,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 
 ## Lịch đã hẹn
-- (không có)
+- trig_015Luar8Q2gpVoDf4TRJkEc8: 18:53 UTC 23/12 tự kiểm session N.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
