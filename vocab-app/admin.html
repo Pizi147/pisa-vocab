@@ -5363,9 +5363,17 @@
       // tự điền phiên âm cho các từ vừa nhập (chạy nền, có tiến trình)
       if (added.length) fillPhonetics(added, document.getElementById("phon-progress"), () => renderWords());
     }
+    // Em đã làm từ này ít nhất một lần. Từ máy tự đẩy lên bậc 1 hoặc đã cho nghỉ thì không tính.
+    const emDangHocTu = st => [NHOM_TU.DANG_HOC, NHOM_TU.DA_THUOC].includes(nhomTuChoGiaoVien(st));
     async function delWord(id) {
-      if (!await confirmBox({ title: `Xóa từ "${esc(curWords.find(w => w.id === id)?.term || "")}"?`, danger: true, okText: "Xóa từ",
-        message: "Tiến độ học của từ này ở mọi học sinh cũng sẽ mất." })) return;
+      // Hộp hiện ngay, số em điền vào khi đếm xong — mạng chậm cũng không phải chờ mới thấy hộp
+      const hop = confirmBox({ title: `Xóa từ "${esc(curWords.find(w => w.id === id)?.term || "")}"?`, danger: true, okText: "Xóa từ",
+        message: `<span id="xt-so" aria-live="polite">Đang đếm số em học từ này…</span> Tiến độ học của từ này ở mọi học sinh cũng sẽ mất.` });
+      docTheoLo([id], lo => sb.from("srs_states").select(cotSrs("student_id")).in("word_id", lo).order("id"))
+        .then(r => r.filter(emDangHocTu).length)
+        .then(n => n ? `<b>${n} em đang học từ này.</b>` : "Chưa em nào học từ này.", () => "Chưa đếm được số em đang học từ này.")
+        .then(t => { const o = document.getElementById("xt-so"); if (o) o.innerHTML = t; });
+      if (!await hop) return;
       const { error: _dT } = await sb.from("vocab_words").delete().eq("id", id);
       if (_dT) return toast("Không xóa được từ: " + _dT.message, true);
       renderWords();
@@ -5723,9 +5731,9 @@
         // vài trăm mã — nhồi hết vào URL là máy chủ từ chối và mọi ô "đã có N em
         // học" đều hiện 0.
         const srs = await docTheoLo([...new Set(moiWordId)], lo => sb.from("srs_states")
-          .select("word_id").in("word_id", lo).order("id"),
+          .select(cotSrs("word_id")).in("word_id", lo).order("id"),
           "Không đếm được số em đã học các từ này");
-        srs.forEach(s => soHoc[s.word_id] = (soHoc[s.word_id] || 0) + 1);
+        srs.filter(emDangHocTu).forEach(s => soHoc[s.word_id] = (soHoc[s.word_id] || 0) + 1);
       }
 
       _dupData = { cungThuMuc, khacThuMuc, soHoc, tenNhomHienTai:
