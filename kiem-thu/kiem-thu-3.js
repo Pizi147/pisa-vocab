@@ -789,6 +789,18 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return loi.length ? loi.join(" · ") : true;
   }));
 
+  await check("VÒNG 2 K2#19: Tổng quan có thẻ 'Chưa xếp lớp' khi còn em chưa có lớp (sau khi xoá lớp cũ cả lớp không rơi khỏi màn hình)", () => voiKhoK2(async () => {
+    k2("bustQueryCache()"); await k2("loadOverview()");
+    if (/Chưa xếp lớp/.test(k2d.getElementById("ov-lop").textContent)) return "không có em nào chưa xếp lớp mà vẫn hiện thẻ";
+    DB.students.push({ id: "sK2o", display_name: "Em Lạc K2", username: "emk2o", class_id: null, is_active: true, level: null, sort_order: 9 });
+    k2("bustQueryCache()"); await k2("loadOverview()");
+    const t = [...k2d.querySelectorAll("#ov-lop .ov-the")].find(x => /Chưa xếp lớp/.test(x.textContent));
+    if (!t) return "không có thẻ 'Chưa xếp lớp'";
+    if (!/0\/1/.test(t.textContent)) return "sĩ số: " + t.textContent.replace(/\s+/g, " ");
+    t.click(); await wait(150);
+    return k2("location.hash") === "#progress/class/none" ? true : "bấm thẻ ra " + k2("location.hash");
+  }));
+
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });

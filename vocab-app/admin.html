@@ -1242,8 +1242,9 @@
       const odThat = id => per[id]?.od || 0;
       const odTotal = active.reduce((a, s) => a + odThat(s.id), 0);
       // --- thẻ lớp: số của từng lớp, cùng nguồn per[] ở trên ---
-      const lop = classes0.map(c => {
-        const mem = active.filter(s => s.class_id === c.id);
+      // + thẻ "Chưa xếp lớp" khi có em chưa có lớp: đầu học kỳ xoá lớp cũ là cả lớp rơi vào đây (vòng 2 K2)
+      const lop = [...classes0, ...(active.some(s => !s.class_id) ? [{ id: null, name: "Chưa xếp lớp" }] : [])].map(c => {
+        const mem = active.filter(s => (s.class_id || null) === c.id);
         const t7 = mem.reduce((a, s) => a + (per[s.id]?.t7 || 0), 0);
         const c7 = mem.reduce((a, s) => a + (per[s.id]?.c7 || 0), 0);
         return { id: c.id, name: c.name, si: mem.length,
@@ -1409,7 +1410,7 @@
       const el = document.getElementById("ov-lop");
       if (!ovCache.lop.length) { el.innerHTML = `<p class="muted">Chưa có lớp nào.</p>`; return; }
       const chuY = san ? chuYTheoLop() : {};
-      const ds = ovCache.lop.map((c, i) => ({ c, i, em: chuY[c.id] || [] }))
+      const ds = ovCache.lop.map((c, i) => ({ c, i, em: chuY[c.id || "__none"] || [] }))
         // lớp có em cần chú ý lên trước; còn lại giữ thứ tự lớp PG đã sắp (sort ổn định)
         .sort((a, z) => (z.em.length ? 1 : 0) - (a.em.length ? 1 : 0) || a.i - z.i);
       el.innerHTML = ds.map(({ c, em }) => {
@@ -1419,7 +1420,7 @@
           : `<span class="ov-den xanh"><i></i>Ổn</span>`;
         const ten = em.slice(0, 2).map(x => `<b>${esc(x.s.display_name)}</b> (${esc(x.issues[0].txt)})`).join(", ");
         const chu = !san ? "" : em.length ? `Cần chú ý: ${ten}${em.length > 2 ? `, +${em.length - 2} em` : ""}` : "Không em nào cần chú ý";
-        return `<a class="ov-the" href="#progress/class/${c.id}" data-lop="${c.id}" onclick="openClassProgress('${c.id}');return false">
+        return `<a class="ov-the" href="#progress/class/${c.id || "none"}" data-lop="${c.id || "none"}" onclick="openClassProgress(${c.id ? `'${c.id}'` : "null"});return false">
           <span class="ov-the-dau"><b>${esc(c.name)}</b>${den}</span>
           <span class="ov-the-so">
             <span><b>${c.hoc}/${c.si}</b>đã học hôm nay</span>
@@ -4064,7 +4065,7 @@
       const cid = document.getElementById("qa-class").value;
       const list = cid ? students.filter(s => s.class_id === cid) : students.filter(s => !s.class_id);
       document.getElementById("qa-student").innerHTML =
-        `<option value="">${cid ? "— cả lớp —" : "— em chưa xếp lớp —"}</option>` +
+        `<option value="">${cid ? "— cả lớp —" : list.length ? "— em chưa xếp lớp —" : "— chọn lớp trước —"}</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username || "")})</option>`).join("");
     }
     async function qaPublish(setId, pub) {
@@ -4446,7 +4447,7 @@
       const list = cid ? students.filter(s => s.class_id === cid) : students.filter(s => !s.class_id);
 
       document.getElementById("sd-asg-student").innerHTML =
-        `<option value="">${cid ? "— cả lớp —" : "— em chưa xếp lớp —"}</option>` +
+        `<option value="">${cid ? "— cả lớp —" : list.length ? "— em chưa xếp lớp —" : "— chọn lớp trước —"}</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username)})</option>`).join("");
     }
     // ⚠️ Ba hàm này đều kiểm .error. Nặng nhất là togglePublish: ghi hỏng mà giao
