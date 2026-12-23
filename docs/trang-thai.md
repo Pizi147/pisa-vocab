@@ -3,10 +3,13 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #118). main có PR #97–#118. Cache v194.
-- Không có session con đang chạy. 5 session vòng 2 (K1 K2 H C T) đã archive 23/12 (đã kiểm list_events).
+- 5 session vòng 2 (K1 K2 H C T) đã archive 23/12. Đợt làm đề xuất gộp, giao 11:19 UTC 23/12 từ f97552a:
+  L session_01QgWEDCBkuxGGD1NmPMMHW8 claude/vong-2b-l-luat-han (Opus high) · G session_01QgWED9rMofJBa9en3DC2qD claude/vong-2b-g-trang-thay (Opus high)
+  C session_01QgWEDBfZitjuoqz2wLUm5m claude/vong-2b-c-chu (Opus medium, gộp CUỐI) · H session_01QgWEDB7cbgZjmiyFzq5Z3m claude/vong-2b-h-toc-do (Opus high)
 
 ## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
 - → làm A1–A13 + B1–B15 theo cột "Em khuyên" (B3 = phương án a). B16 (SQL) chờ kết quả SOI-TRUY-VAN-CHAM.sql.
+- B13 BỎ: bảng ghi sai lý do (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày). CẦN BÁO PG khi báo kết quả.
 - A1–A13 em khuyên làm luôn · B1–B16 cần PG quyết (cột "Em khuyên"). Gác: K2-3, C-10 (đụng mật khẩu).
 - Kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md: L luật hạn+chuỗi · G trang thầy · C chữ · H tốc độ+GitHub xanh (song song), rồi đợt nội bộ A13. Gộp L→G→H→C, CACHE v195, 1 PR.
 - A12: GitHub đỏ 1 mục mobile từ 21/12 ("pop: dòng từ @360px … phiên âm rơi xuống dòng dù vừa") — phông máy GitHub khác; ở máy kiểm xanh. #115–#118 merge với đúng lỗi này. Bộ sao lưu không chạy trên GitHub (đứng sau mobile).
@@ -37,9 +40,10 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi" · L6 PG: "oke tăng giới hạn chung lên"
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
+- L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 
 ## Lịch đã hẹn
-- (không có)
+- trig_013sjFYdbgjirA3boTp8no88: 15:48 UTC 23/12 tự kiểm lần 2 (11:20 cả 4 chạm giới hạn 5 giờ của tài khoản, 14:16 chạy lại).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
@@ -48,9 +52,6 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
 4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
 5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
-
-## Đợt L7+L8 15/12 — lời PG: "Làm 2 việc nhỏ" (L7 cảnh báo cạnh nút Lưu Cài đặt · L8 tài liệu tự mâu thuẫn)
-- → PR #114 ĐÃ MERGE 15/12 (CACHE v191), npm test 1065·173·271·8.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
 - Bảng đề xuất gộp 23/12 (chờ PG duyệt).
