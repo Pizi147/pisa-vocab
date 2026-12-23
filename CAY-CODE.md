@@ -605,6 +605,6 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | `CACH-DEPLOY-NETLIFY.md` | chạy thử tại máy + đưa lên mạng |
 | `HUONG-DAN-BACKUP-GITHUB.md` | GitHub Desktop: lấy bản mới về máy, cất bản lưu |
 | `CHECKLIST-CHAY-THU.md` | việc kiểm tra tay trước khi deploy |
-| `HUONG-DAN-CO-CHE-VA-THAM-SO.md` | luật ôn + 9 tham số ở tab Cài đặt (viết cho PG đọc). Bản `.docx` là luật 07/2026, đã sai |
+| `HUONG-DAN-CO-CHE-VA-THAM-SO.md` | luật ôn + 9 tham số ở tab Cài đặt (viết cho PG đọc). |
 | `PROMPT-THIET-KE-GAME.md` | phần game — đề bài thiết kế gốc |
 | `HUONG-DAN-GAME-NHAP.md` | game nháp: mở trang thử ở đâu, bảng luật nháp, chạy mô phỏng, các bước khi chốt |

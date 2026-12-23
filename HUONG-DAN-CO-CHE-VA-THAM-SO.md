@@ -1,7 +1,6 @@
 # Web tính thế nào & 9 ô ở tab Cài đặt
 
-> Viết cho thầy/cô, đúng với web ngày 23/12/2026. **Thay cho bản Word cùng tên** — bản đó viết tháng 7,
-> nay sai nhiều chỗ (ví dụ nó nói trả lời sai là rơi thẳng về bậc 1).
+> Viết cho thầy/cô, đúng với web ngày 23/12/2026.
 
 ## 1. Một từ đi như thế nào
 

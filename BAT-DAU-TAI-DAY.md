@@ -131,8 +131,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `HUONG-DAN-CHAY-SQL.md` — cách chạy một file SQL; V24–V26 đã chạy, mỗi file làm gì
 - `HUONG-DAN-SAO-LUU.md` — sao lưu dữ liệu hằng tuần, khôi phục
 - `HUONG-DAN-DOAN-TU.md` · `HUONG-DAN-GAME-NHAP.md` — trò chơi cả lớp · game nháp
-- `HUONG-DAN-CO-CHE-VA-THAM-SO.md` — luật ôn và từng ô ở tab Cài đặt (cho PG đọc). ⚠️ Bản `.docx` cùng tên là
-  luật 07/2026, **đã sai nhiều chỗ** — đừng tin
+- `HUONG-DAN-CO-CHE-VA-THAM-SO.md` — luật ôn và từng ô ở tab Cài đặt (cho PG đọc).
 - `BAN-GIAO-COWORK.md` — nhật ký cũ 07–08/2026, tra khi cần
 - `docs/` — kế hoạch, báo cáo rà soát, bàn giao từng đợt; `docs/trang-thai.md` = đang làm tới đâu
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
