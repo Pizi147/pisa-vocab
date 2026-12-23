@@ -10690,6 +10690,29 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return true;
   });
 
+  await check("ghi dấu hụt rồi em bấm Thử lại SAU KHI gói ôn đã đổi (sang bài khác / qua 0h): vẫn ghi đúng ngày, đúng buổi", async () => {
+    // Nút Thử lại từng đọc curBuckets LÚC BẤM: gói vừa bị xoá thì "0 từ đang học" → lặng lẽ không ghi, băng biến mất,
+    // em tưởng xong mà đứt chuỗi. (Cũng là gốc lần GitHub đỏ chập chờn ở phép thử ngay trên, 23/12/2026.)
+    const r = JSON.parse(await S.win.eval(`(async function(){
+      const gocGhi = window.ghiNgayXongFlow, gocAcc = window.doChinhXacHomNay, gocBk = curBuckets, gocWarn = console.warn, gocNgay = window.todayStr;
+      console.warn = () => {}; window.doChinhXacHomNay = async () => null;
+      const ngay = [], homNay = todayStr();
+      window.ghiNgayXongFlow = async (id, sl, n) => { ngay.push(n); if (ngay.length === 1) throw new Error("Failed to fetch"); return true; };
+      try {
+        xoaCanhBao("dau-ngay");
+        curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI, soTuDangHoc: 25, daTungTraLoi: true };
+        await ghiDauXongFlow({ inProg: {}, done: { today: 1 }, wrong: {}, doneIds: { today: [1] }, byMode: { today: [1] } });
+        curBuckets = null; window.todayStr = () => addDaysStr(1);
+        document.querySelector('[data-cb="dau-ngay"] .cb-btn').click();
+        for (let i = 0; i < 100 && ngay.length < 2; i++) await new Promise(r => setTimeout(r, 5));
+        return JSON.stringify({ ngay, homNay });
+      } finally { window.ghiNgayXongFlow = gocGhi; window.doChinhXacHomNay = gocAcc; curBuckets = gocBk; console.warn = gocWarn;
+        window.todayStr = gocNgay; xoaCanhBao("dau-ngay"); }
+    })()`));
+    if (r.ngay.length !== 2) return "bấm Thử lại mà không ghi gì";
+    return r.ngay[1] === r.homNay ? true : `ghi nhầm ngày ${r.ngay[1]} (buổi của ${r.homNay})`;
+  });
+
   await check("ghi dấu NGÀY NGHỈ hụt cũng phải nói ra, không nuốt lỗi", async () => {
     // ⚠️ Bản cũ: ghiNgayRanh(student.id).catch(() => {}) — nuốt trọn. Ngày kho không
     // giao gì mà dấu ghi hụt thì em vẫn đứt chuỗi, dù em không làm gì sai cả.

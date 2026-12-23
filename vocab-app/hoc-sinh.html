@@ -813,13 +813,16 @@
     // hoặc đang làm dở) thì coi như nó CÓ TỪ, để xongBatBuoc còn xét tiếp.
     // Trả về true nếu dấu ĐÃ NẰM CHẮC trong kho, false nếu chưa (chưa xong phần
     // bắt buộc, hoặc ghi hụt vì mạng). Người gọi dựa vào đó để biết có cần vá lại.
-    // `buoi` = { ngay, bk } chỉ dùng cho buổi ôn VẮT QUA NỬA ĐÊM (rà soát 25/11, V8): dấu
+    // `buoi` = { ngay, bk } dùng cho buổi ôn VẮT QUA NỬA ĐÊM (rà soát 25/11, V8) và nút Thử lại: dấu
     // ghi cho NGÀY CỦA BUỔI, xét bằng danh sách mục của chính ngày đó. Không truyền =
     // hôm nay, như cũ.
     async function ghiDauXongFlow(status, buoi = null) {
       if (!status) return false;
       const ngayDau1 = buoi?.ngay || todayStr();
       const bkNgay = buoi ? buoi.bk : curBuckets;
+      // Thử lại phải dùng ĐÚNG ngày + gói của lần ghi hụt: lúc em bấm, curBuckets có thể đã bị xoá (→ "0 từ đang học",
+      // không ghi mà cũng không báo) hoặc đã sang ngày khác.
+      const thuLai = () => ghiDauXongFlow(status, { ngay: ngayDau1, bk: bkNgay });
       const bkGiaDinh = { thieuNoiDung: bkNgay?.thieuNoiDung };   // mục toàn từ thiếu nội dung không chặn chuỗi (B2)
       ["od2", "od1", "today"].forEach(k => {
         const con = (bkNgay && bkNgay[k]) || [];
@@ -867,13 +870,13 @@
       try {
         const ok = await ghiNgayXongFlow(student.id, soLieu || {}, ngayDau1);
         if (ok === true) { xoaCanhBao("dau-ngay"); if (ngayDau1 === todayStr()) _coDauNgay = ngayDau1; return true; }
-        canhBaoDauNgay("kho từ chối ghi dấu", () => ghiDauXongFlow(status, buoi));
+        canhBaoDauNgay("kho từ chối ghi dấu", thuLai);
         return false;
       } catch (e) {
         // ⚠️ Nuốt lỗi ở ĐÂY chứ không ở chỗ gọi: mất dấu ngày học là mất chuỗi,
         // còn bài em vừa làm thì đã nằm chắc trong kho từ trước rồi. Không được
         // để một lỗi mạng ở bước phụ này làm hỏng màn hình kết quả của em.
-        canhBaoDauNgay(e?.message || e, () => ghiDauXongFlow(status, buoi));
+        canhBaoDauNgay(e?.message || e, thuLai);
         return false;
       }
     }
