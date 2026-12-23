@@ -105,9 +105,6 @@
               <span class="muted" id="due-sum-line"></span></span>
             <span class="rlv-go"><span data-ic="next"></span></span>
           </button>
-          <!-- Hai ô ẩn: renderReviewBuckets vẫn ghi vào (và phép thử đọc) — bỏ đi là nổ "null" -->
-          <div id="due-summary" class="hidden"></div>
-          <div id="due-actions" class="hidden"></div>
         </div>
 
         <div class="home-phai">
@@ -1363,9 +1360,6 @@
     }
 
     async function renderReviewBuckets() {
-      const cont = document.getElementById("due-summary");
-      const actions = document.getElementById("due-actions");
-      cont.innerHTML = KHUNG_CHO_THE; actions.innerHTML = "";
       // Hai việc không phụ thuộc nhau — chờ nối đuôi là em phải đợi cộng dồn.
       //
       // ⚠️ TẢI LỖI PHẢI NÓI RA, KHÔNG ĐƯỢC IM LẶNG.
@@ -1384,15 +1378,6 @@
         ]);
       } catch (e) {
         console.warn("Không tải được dữ liệu ôn tập —", e?.message || e);
-        cont.innerHTML = `
-          <section class="rh-box">
-            <div class="rh-dau"><span class="rh-ico">${icon("alert")}</span>
-              <div><h3>Không tải được dữ liệu</h3>
-                <p class="muted">Có thể mạng đang chập chờn. Bài làm của em <b>không mất gì</b> —
-                  bấm thử lại nhé.</p></div></div>
-            <div class="rh-acts"><button class="btn-green rh-nut" onclick="showHome()">↻ Thử lại</button></div>
-          </section>`;
-        actions.innerHTML = "";
         const cta0 = document.getElementById("cta-main");
         if (cta0) {
           cta0.className = "cta-main btn-ink";

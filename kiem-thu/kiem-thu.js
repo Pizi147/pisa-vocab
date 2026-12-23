@@ -9257,8 +9257,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return true;
   });
   check("kiểm chứng ngầm: từ tới hẹn nằm chung mục Ôn hôm nay, không tách riêng", () => {
-    // Chi tiết từng mục đã chuyển sang trang Ôn tập → soi ở đó, không soi
-    // #due-summary (nay chỉ còn là hộp rỗng giữ chỗ cho mã cũ).
+    // Chi tiết từng mục đã chuyển sang trang Ôn tập → soi ở đó.
     const t = sd.getElementById("view-review-hub").textContent
             + " " + sd.getElementById("due-details").textContent;
     if (/Thử thách/.test(t)) return "vẫn còn mục Thử thách riêng — phải ngầm mới đúng";
@@ -13224,12 +13223,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const r = await S.win.eval(`(async function(){
       const gocFrom = sb.from;
       const goc = { ranh: window.ghiNgayRanh, flow: window.ghiNgayXongFlow };
-      // ⚠️ Nhớ nội dung cũ của hai khối để TRẢ LẠI sau khi thử. Phép thử này cố ý
-      // vẽ màn hình báo lỗi vào #due-summary; để nguyên là phép thử sau nhìn thấy
-      // rác và hỏng oan.
-      const cu = { ds: (document.getElementById("due-summary") || {}).innerHTML,
-                   da: (document.getElementById("due-actions") || {}).innerHTML,
-                   ct: (document.getElementById("cta-main") || {}).innerHTML,
+      // ⚠️ Nhớ nút lớn cũ để TRẢ LẠI sau khi thử: phép thử này cố ý vẽ lời báo lỗi
+      // lên #cta-main; để nguyên là phép thử sau nhìn thấy rác và hỏng oan.
+      const cu = { ct: (document.getElementById("cta-main") || {}).innerHTML,
                    ctc: (document.getElementById("cta-main") || {}).className };
       const daGhi = [];
       window.ghiNgayRanh = async () => { daGhi.push("ngay_ranh"); return true; };
@@ -13251,11 +13247,11 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         sb.from = gocFrom;
         window.ghiNgayRanh = goc.ranh; window.ghiNgayXongFlow = goc.flow;
       }
-      const html = (document.getElementById("due-summary") || {}).innerHTML || "";
+      const html = (document.getElementById("cta-main") || {}).innerHTML || "";
       const kq = JSON.stringify({ daGhi, nem, coBaoLoi: /Không tải được dữ liệu/.test(html),
         khenNham: /xong rồi|xong hết|🎉/.test(html) });
       const dat = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.innerHTML = v; };
-      dat("due-summary", cu.ds); dat("due-actions", cu.da); dat("cta-main", cu.ct);
+      dat("cta-main", cu.ct);
       const ct = document.getElementById("cta-main");
       if (ct && cu.ctc != null) { ct.className = cu.ctc; ct.onclick = null; }
       return kq;
@@ -15689,9 +15685,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const lv = d.getElementById("due-details");
     if (!lv) return "mất lối vào ở trang chủ";
     if (lv.tagName !== "BUTTON") return "lối vào không phải nút bấm được";
-    // hộp cũ phải rỗng, không thì hai nơi cùng hiện số rồi lệch nhau
-    const cu = (d.getElementById("due-summary").textContent || "").trim();
-    return cu === "" ? true : "hộp cũ vẫn vẽ nội dung → số liệu sẽ đá nhau với trang Ôn tập";
+    // hộp cũ đã bỏ hẳn (T9, 23/12) — hai nơi cùng hiện số là lệch nhau
+    return !d.getElementById("due-summary") && !d.getElementById("due-actions")
+      ? true : "hộp tóm tắt cũ quay lại → số liệu sẽ đá nhau với trang Ôn tập";
   });
   check("breadcrumb danh sách từ đi qua trang Ôn tập (đúng đường vừa vào)", () => {
     const w = S.win, d = S.win.document;
