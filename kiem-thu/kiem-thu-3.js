@@ -813,6 +813,35 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     await xem(`delAssignment("${a.id}")`, ["Lớp 8A1"]);
     return loi.length ? loi.join(" · ") : true;
   }));
+  // --- VÒNG 2 23/12 K1 ngay-em ---
+  // Kịch bản nhiều ngày: đồng hồ giả, trang em thật, mỗi ngày so số ở Trang chủ · Ôn tập · Tiến độ · biểu đồ · thẻ bộ
+  // · bảng Tồn đọng của thầy. Khung: kich-ban-ngay.js · danh sách: kich-ban-ds.js · chạy tay in bảng: kich-ban-chay-tay.js
+  await Promise.all(pending);
+  const chayKB = require("./kich-ban-ngay").taoKhung({ DB, loadPage, batKhoMoi() {
+    const cu = { RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT };
+    RPC_BAT = V21_BAT = V22_BAT = V23_BAT = true; RPC_VER = 26;
+    return () => { ({ RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT } = cu); };
+  } });
+  const kbNgay = (ten, kb, o = {}) => check("VÒNG 2 K1 " + ten, async () => {
+    const { bang, loi } = await chayKB({ ngayDau: "2027-01-04", soNgay: 21, ...require("./kich-ban-ds")[kb], ...o });
+    if (!bang.length) return "kịch bản không chạy ngày nào";
+    return loi.length ? loi.slice(0, 3).join(" · ") + (loi.length > 3 ? ` (+${loi.length - 3})` : "") : true;
+  });
+  await kbNgay("21 ngày, web không đóng, nghỉ 1 ngày: mọi màn cùng số; sáng sau ngày nghỉ Tiến độ + biểu đồ ghi chuỗi 🧊 như Trang chủ; lượt phụ ghi 'không bắt buộc'", "giuTrang");
+  await kbNgay("thầy thêm / xoá / sửa từ giữa tuần: thẻ bộ đúng kho, không lặp nhãn 'Còn 3 ngày' hai lần", "thayDoiTu", { soNgay: 6 });
+  await kbNgay("em mới có 10 từ (cần 15): khối Hôm nay KHÔNG hứa 'Ôn xong là giữ chuỗi'", "itTu", { soNgay: 3, soThay: false });
+  await kbNgay("web để mở từ Chủ nhật sang thứ Hai: không nhắc oan 'Tuần này học đủ rồi'", "tuMoi", { soThay: false });
+  await kbNgay("làm xong bài tập đầu tiên rồi đóng web ngay ở màn kết quả: vẫn có dấu ngày học", "dongTab", { soNgay: 1, soThay: false });
+  await kbNgay("ngày rảnh em mở lại đúng màn Ôn tập / bộ từ, không qua Trang chủ: vẫn giữ chuỗi, màn vẽ lại số ngày mới", "moThangBo", { soThay: false });
+  await kbNgay("đổi lớp: từ lớp cũ vẫn ôn → ô 'Ngày học' xét ngưỡng 20 từ bằng cùng con số với chuỗi", "doiLopNgay", { soThay: false });
+  await kbNgay("ôn xong lúc mới có 8 từ, học thêm cho đủ 15 trong ngày: có chuỗi hôm nay", "duTuGiuaNgay", { soThay: false });
+  await kbNgay("ôn xong bấm thẳng tab Ôn tập: không ghi 'em đã làm 0 từ'", "sangHub", { soThay: false });
+  await check("VÒNG 2 K1 Tiến độ: nhịp học là 7 NGÀY trượt nên ghi '7 ngày qua', không ghi 'Tuần này'; vắng 1 tuần không gọi là 'tuần đầu tiên'", () => {
+    const chu = o => { S.win.eval(`veNhipHoc(${JSON.stringify(o)})`); return sd.getElementById("pg-nhip").textContent; };
+    const t = [chu({ tuanNay: 40, tuanTruoc: 30 }), chu({ tuanNay: 12, tuanTruoc: 0 })];
+    return t.every(x => /^7 ngày qua/.test(x) && !/[Tt]uần/.test(x)) ? true : t.join(" · ");
+  });
+  // --- hết VÒNG 2 K1 ---
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
