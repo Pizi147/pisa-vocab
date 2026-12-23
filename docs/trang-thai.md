@@ -2,7 +2,7 @@
 Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#117. Cache v193.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#117 (+ PR vòng 2 đang mở). Cache v194.
 - Session con vòng 2 (giao 09:04 UTC 23/12 từ e663fe1):
   K1 session_01QgWEDAd5ciUPZb6rrR6p3z claude/vong-2-k1-ngay-em · K2 session_01QgWEDCBYGZoBXWzkKLApjp claude/vong-2-k2-tuan-thay
   H session_01QgWEDE679dnjTWJ9GATu13 claude/vong-2-h-may-yeu · C session_01QgWEDB8LzuqdjyZ7h4tky2 claude/vong-2-c-chu-thuat-ngu
@@ -15,7 +15,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Gộp K1→K2→H→C→T, CACHE v194, 1 PR; gộp 5 báo cáo docs/ra-soat/2026-12-23-*.md thành bảng đề xuất cho PG.
 - T XONG 09:20 (f8e85a8): tài liệu cho thầy sửa 10 tệp, gom V24–V26 → HUONG-DAN-CHAY-SQL.md, mới HUONG-DAN-CO-CHE-VA-THAM-SO.md; bỏ 52 dòng code chết; sao lưu không còn đỏ oan vì 4 bảng V3 đã bỏ. Đề xuất 12 (V4·N8), cần PG 1 (xoá file Word cũ) → PG bấm trong phiên T 09:22 UTC, nguyên văn: "Xoá file Word cũ" → T xoá HUONG-DAN-CO-CHE-VA-THAM-SO.docx (a164a52). ĐÃ GỘP, npm test 1119·173·292·15, 0 lỗi.
 - K2 XONG 09:26 (bc81c81): 19 sửa (3 nặng: giao bộ cho 1 em trong lớp không được · xoá lớp cũ → 40 em biến mất · Tiến độ/báo cáo tuần giữ số buổi sáng), nhập hàng loạt chỉ đúng dòng lỗi. Đề xuất 7 (V3·N4), cần PG 3. ĐÃ GỘP, npm test 1139·173·292·15, 0 lỗi.
-- K2 bổ sung d2f02a1 (hộp xoá gọi đúng tên) ĐÃ GỘP. K1 XONG b53ac1f (11 sửa: mất chuỗi khi không qua Trang chủ, hứa chuỗi khi chưa đủ 15/20 từ; đề xuất 5, cần PG 3) ĐÃ GỘP. H XONG d6017f4 (5 sửa: vỏ 1066→597 KB, Lớp&HS 14→0,8 s; đề xuất 5, cần PG 3; ĐỔI service-worker → BẮT BUỘC tăng CACHE) ĐÃ GỘP. Thêm K1 f0c48b1 + H e4b860c → 3cbf9c5, npm test 1156·173·294·15, 0 lỗi. C XONG 270b417 (30 sửa, đề xuất 10, cần PG 9 — đổi tên thuật ngữ) nhưng CHƯA có nhánh chung → đã nhờ C tự gộp 3cbf9c5 rồi báo.
+- K2 bổ sung d2f02a1 (hộp xoá gọi đúng tên) ĐÃ GỘP. K1 XONG b53ac1f (11 sửa: mất chuỗi khi không qua Trang chủ, hứa chuỗi khi chưa đủ 15/20 từ; đề xuất 5, cần PG 3) ĐÃ GỘP. H XONG d6017f4 (5 sửa: vỏ 1066→597 KB, Lớp&HS 14→0,8 s; đề xuất 5, cần PG 3; ĐỔI service-worker → BẮT BUỘC tăng CACHE) ĐÃ GỘP. Thêm K1 f0c48b1 + H e4b860c → 3cbf9c5, npm test 1156·173·294·15, 0 lỗi. C XONG eb093eb (32 sửa, đề xuất 10, cần PG 9 — đổi tên thuật ngữ; tự gộp nhánh chung) ĐÃ GỘP. ĐỦ 5 NHÓM: npm test 1199·173·306·15, 0 lỗi; ảnh ổn. CACHE v194 → tạo PR, merge, archive 5 session, gộp 5 báo cáo thành 2026-12-23-de-xuat-gop.md.
 - KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
