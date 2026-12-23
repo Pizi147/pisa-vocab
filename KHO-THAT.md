@@ -120,7 +120,7 @@ chờ tới lượt.
 | Hàm | Dùng để |
 |---|---|
 | `phien_ban_ghi_luot()` | hỏi kho đang ở phiên bản nào — **hỏi kho**, đừng tin số chép tay (danh sách đã chạy: §8) |
-| `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng — ruột là bản V18, chữ ký giữ nguyên của V15) |
+| `ghi_luot_tra_loi_v15` | ghi một câu trả lời (bản đang dùng — ruột là bản V26, chữ ký giữ nguyên của V15) |
 | `ghi_luot_tra_loi` | bản cũ, giữ cho máy chưa tải lại trang |
 | `lay_hoac_tao_phien_v16` | lấy hoặc tạo phiên học — **chỉ 3 loại phiên thật** |
 | `cap_nhat_tien_do_phien_v16` | ghi tiến độ phiên, chỉ đi một chiều |
@@ -128,6 +128,12 @@ chờ tới lượt.
 | `phien_con_thieu` | buổi này còn thiếu ô câu nào |
 | `luu_tu_va_nghia` | thầy/cô lưu từ + nghĩa nguyên khối |
 | `luu_tu_va_nghia_v17` (V17, **đã chạy**) | lưu từ + nghĩa **và** xử lý câu gắn vào nghĩa sắp xoá, trong **một giao dịch** |
+| `tom_tat_luot_theo_ngay` · `srs_tat_ca` (V21, thay ruột ở V24) · `fod_gan_day` (V21) | trang thầy: lượt theo ngày · cả bảng lịch ôn · lượt đầu ngày gần nhất |
+| `tom_tat_noi_dung_tu` (V22) | số nghĩa / câu của từng từ, cho chuông và danh sách bộ |
+| `tom_tat_tu_cua_em` · `cau_dung_gan_day` (V23) | trang chủ của em · chuông "hết câu" |
+| `tom_tat_tong_quan` (V25) | số tính sẵn từng em cho Tổng quan |
+
+Các hàm `tom_tat_…`, `srs_tat_ca`, `fod_gan_day`, `cau_dung_gan_day` **chỉ đọc**; kho chưa có thì web tự đọc kiểu cũ.
 
 Web **tự dò** xem kho có hàm nào rồi mới gọi (`_coHamPhienV16`, `_coHamTaoPhien`,
 `_coCotMaLuot`, `_coCotSenseId`). Đừng bỏ mấy chốt dò đó: máy các em có thể còn giữ
@@ -154,11 +160,14 @@ Bên web: `todayStr()`, `ngayVN()`, `dauNgayVN()` trong `engine3.js`.
 
 ## 6. Toàn bộ bảng trong kho
 
-`students` · `classes` · `student_class_history` · `student_progress` ·
+`students` · `classes` · `student_class_history` ·
 `vocab_sets` · `vocab_set_groups` · `vocab_set_assignments` · `vocab_words` ·
-`word_senses` · `word_synonyms` · `questions` · `exercise_bank_sentences` ·
-`question_attempts` · `study_sessions` · `srs_states` · `review_logs` ·
-`daily_activity` · `flashcard_marks` · `admin_settings` · `app_config`
+`word_senses` · `word_synonyms` · `questions` ·
+`question_attempts` · `study_sessions` · `srs_states` ·
+`flashcard_marks` · `admin_settings` · `app_config`
+
+Bốn bảng cũ `student_progress` · `review_logs` · `daily_activity` · `exercise_bank_sentences` đã bị
+`V3-MIGRATION.sql` **xoá**; web không đọc chúng. `kiem-thu/sao-luu.js` không thấy chúng thì bỏ qua.
 
 Chi tiết từng cột: `BAT-DAU-TAI-DAY.md` §6.
 
@@ -191,10 +200,10 @@ select phien_ban_ghi_luot();
 rồi so với `KHO_CAN_BAN` trong `vocab-app/js/engine3.js`. Chuông bên Quản trị cũng làm
 đúng việc đó mỗi lần mở trang, và gọi tên từng file còn phải dán theo đúng thứ tự.
 
-⚠️ Và nhớ **hai mức hậu quả** (`KHO_BAN_CHI_TOC_DO` trong `engine3.js`): thiếu
+⚠️ Và nhớ **ba mức hậu quả** (`KHO_BAN_CHI_TOC_DO` trong `engine3.js`): thiếu
 **V13–V18** là **mất kết quả học thật** (chúng đổi cách ghi lượt trả lời, đóng buổi,
-dấu bậc 5); thiếu **V19–V21** thì web chỉ **chậm hơn**, không mất gì — chúng chỉ là
-chỉ mục và hàm đếm sẵn.
+dấu bậc 5); thiếu **V19–V23, V25** thì web chỉ **chậm hơn**, không mất gì — chúng chỉ là
+chỉ mục và hàm đếm sẵn; thiếu **V24, V26** (`KHO_BAN_DOI_LUAT`) thì web giữ luật cũ, cũng không mất gì.
 
 Bảng dưới đây kể **từng file một**, không gộp thành khoảng. Gộp là chỗ để lọt: thêm một
 file mới vào repo mà quên thêm dòng ở đây thì bảng vẫn "trông đủ". Có phép thử canh —
@@ -224,9 +233,9 @@ xem *"kho thật: mọi file migration đều được kể tên trong mục 8"*
 | `V21-MIGRATION-TOM-TAT-CHO-NHANH.sql` | ✅ đã chạy (28/08/2026, PG báo) — 3 hàm tóm tắt, cắt số lượt đi mạng |
 | `V22-MIGRATION-TOM-TAT-NOI-DUNG.sql` | ✅ đã chạy (PG báo 04/09/2026) — 1 hàm tóm tắt nội dung, chuông 20 lượt còn 9 |
 | `V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql` | ✅ đã chạy (PG báo 21/11/2026) — 2 hàm tóm tắt: danh mục từ của em, và số câu đã dùng cho chuông. Cắt gần hết dung lượng của cả hai trang. ⚠️ File đã được SỬA sau lần soạn đầu: `tom_tat_tu_cua_em` nay nhận **hai** tham số và trả thêm phần `cu`. Ai đã lỡ dán bản cũ thì **dán lại cả file** — nó tự bỏ hàm một tham số, chạy lại bao nhiêu lần cũng được |
-| `V24-MIGRATION-HAY-QUEN-30-NGAY.sql` | ✅ đã chạy (PG báo 15/12/2026; soạn 10/12/2026) — thêm cột `srs_states.lan_quen_cuoi` (ngày quên gần nhất, điền sẵn từ lượt đầu ngày sai/bỏ qua) + hàm ghi lượt lưu cột đó; `tom_tat_luot_theo_ngay` thêm `bo_qua`, `srs_tat_ca` thêm `lan_quen_cuoi`. "Hay quên" chỉ tính 30 ngày. Chưa dán thì web giữ luật cũ, không mất gì (`KHO_BAN_DOI_LUAT`). Hướng dẫn: `HUONG-DAN-CHAY-V24.md` |
-| `V25-MIGRATION-TONG-QUAN.sql` | ✅ đã chạy (PG báo 15/12/2026; soạn 10/12/2026, đề xuất 12) — hàm chỉ đọc `tom_tat_tong_quan()`: mỗi em `{ student_id, den_han, qua_han_that, cho_toi_luot, dang_hoc }` (cùng luật `tomTatTongQuanJs` trong engine3.js — kiem-thu-sql.js so từng ô). Tổng quan dùng nó thay `srs_tat_ca`. Chỉ tốc độ (`KHO_BAN_CHI_TOC_DO`); chưa dán thì Tổng quan tính như cũ. Hướng dẫn: `HUONG-DAN-CHAY-V25.md` |
-| `V26-MIGRATION-TU-MOI-TRONG-TUAN.sql` | ✅ đã chạy (PG báo 15/12/2026; soạn 11/12/2026, rà soát V2) — cột `question_attempts.tu_moi` (cờ "từ mới": lượt đưa từ từ bậc 0 lên bậc 1; null = dòng trước V26) + hàm ghi lượt lưu cờ đó (web gửi trong `p_srs.tu_moi`, chữ ký hàm giữ nguyên). `demTuMoiTuanNay` đếm theo cờ → số "từ mới trong tuần" lúc mở trang khớp lúc đang học (từ thầy/cô ➕ Giao thêm không bị tính). Chạy SAU V25. Chưa dán thì web đếm như cũ, không mất gì (`KHO_BAN_DOI_LUAT`). Hướng dẫn: `HUONG-DAN-CHAY-V26.md` |
+| `V24-MIGRATION-HAY-QUEN-30-NGAY.sql` | ✅ đã chạy (PG báo 15/12/2026; soạn 10/12/2026) — thêm cột `srs_states.lan_quen_cuoi` (ngày quên gần nhất, điền sẵn từ lượt đầu ngày sai/bỏ qua) + hàm ghi lượt lưu cột đó; `tom_tat_luot_theo_ngay` thêm `bo_qua`, `srs_tat_ca` thêm `lan_quen_cuoi`. "Hay quên" chỉ tính 30 ngày. Chưa dán thì web giữ luật cũ, không mất gì (`KHO_BAN_DOI_LUAT`). Hướng dẫn: `HUONG-DAN-CHAY-SQL.md` |
+| `V25-MIGRATION-TONG-QUAN.sql` | ✅ đã chạy (PG báo 15/12/2026; soạn 10/12/2026, đề xuất 12) — hàm chỉ đọc `tom_tat_tong_quan()`: mỗi em `{ student_id, den_han, qua_han_that, cho_toi_luot, dang_hoc }` (cùng luật `tomTatTongQuanJs` trong engine3.js — kiem-thu-sql.js so từng ô). Tổng quan dùng nó thay `srs_tat_ca`. Chỉ tốc độ (`KHO_BAN_CHI_TOC_DO`); chưa dán thì Tổng quan tính như cũ. Hướng dẫn: `HUONG-DAN-CHAY-SQL.md` |
+| `V26-MIGRATION-TU-MOI-TRONG-TUAN.sql` | ✅ đã chạy (PG báo 15/12/2026; soạn 11/12/2026, rà soát V2) — cột `question_attempts.tu_moi` (cờ "từ mới": lượt đưa từ từ bậc 0 lên bậc 1; null = dòng trước V26) + hàm ghi lượt lưu cờ đó (web gửi trong `p_srs.tu_moi`, chữ ký hàm giữ nguyên). `demTuMoiTuanNay` đếm theo cờ → số "từ mới trong tuần" lúc mở trang khớp lúc đang học (từ thầy/cô ➕ Giao thêm không bị tính). Chạy SAU V25. Chưa dán thì web đếm như cũ, không mất gì (`KHO_BAN_DOI_LUAT`). Hướng dẫn: `HUONG-DAN-CHAY-SQL.md` |
 
 Tám file **chỉ đọc**, không phải migration, dán lúc nào cũng được:
 `KIEM-TRA-TRUOC-SAU-V15.sql` · `KIEM-TRA-TRUOC-SAU-V16.sql` · `KIEM-TRA-TRUOC-SAU-V17.sql` ·
@@ -239,5 +248,5 @@ chạy hết, nhỏ hơn thì chuông bên Quản trị sẽ kể đúng tên nh
 
 ⚠️ Thêm một file `V…` mới thì phải sửa **ba chỗ**: `KHO_CAN_BAN` và `KHO_FILE_BAN`
 trong `engine3.js`, và một dòng trong bảng trên. Nếu file mới chỉ làm web nhanh hơn
-(chỉ mục, hàm đếm sẵn) thì thêm số bản của nó vào `KHO_BAN_CHI_TOC_DO` nữa — không thì
+(chỉ mục, hàm đếm sẵn) thì thêm số bản của nó vào `KHO_BAN_CHI_TOC_DO` nữa (đổi luật mà không mất gì → `KHO_BAN_DOI_LUAT`) — không thì
 chuông sẽ doạ PG là sắp mất kết quả học, mà điều đó không đúng.

@@ -41,6 +41,10 @@ const MAN = [
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   // RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai — khối Hôm nay không chúc xong (B3 20/12: "đã làm 20/20 từ", số 5 ở nút)
   ["trang-chu-con-sai", "hoc-sinh.html", "veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi: 'Ôn xong là giữ chuỗi 🔥' })"],
+  // Vòng 2 K1 23/12: chưa đủ 15 từ đang học + thẻ bộ học dở còn 3 ngày (một nhãn hạn) · lượt phụ "không bắt buộc" · chuỗi 🧊
+  ["k1-trang-chu", "hoc-sinh.html", "(() => { veMucTieu({ need: 10, doneW: 0, soMuc: 1, con: 10, xong: false, chuoi: loiGiuChuoi({ soTuDangHoc: 10 }, {}, false, [], 0, addDaysStr(-2)) }); document.getElementById('sets-list').innerHTML = '<div class=\"grid cols2\">' + theBoHtml({ id: 'x', title: 'Unit 4 — Technology', _deadline: addDaysStr(3), _via: 'class' }, { total: 18, unfinished: 6, learned: 12, mastered: 3, due: 0, overdue: 0, maxOverdue: 0, pending: 0 }, todayStr()) + '</div>'; })()"],
+  ["k1-on-tap", "hoc-sinh.html", "(() => { mucBatBuocTiepTheo = () => null; demConLaiTong = () => ({ tu: 2, cau: 2 }); return showReviewHub(); })()"],
+  ["k1-tien-do", "hoc-sinh.html", "(() => { const g = getStudentActivity; getStudentActivity = async (...a) => ({ ...(await g(...a)), streak: 0, choGiuChuoi: 9 }); return showMyProgress(); })()"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
   // Đề xuất gộp S3 20/12: ô "?" bung lời giải dưới ô (chỉ máy cảm ứng) · băng "Có bản mới" · Nối từ có từ rất dài
@@ -110,6 +114,10 @@ const MAN = [
   ["quan-tri-sua-hs", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { editStudent('s1'); const o = document.getElementById('es-class'); o.value = ''; o.dispatchEvent(new Event('change')); })"],
   ["quan-tri-ds-hoc-hom-nay", "admin.html", "moDsHocSinh('chua-hoc-hom-nay')"],
   ["quan-tri-chi-tiet-bo-han", "admin.html", "openSetDetail('set1').then(() => { const o = document.getElementById('sd-asg-deadline'); o.value = '2026-12-22'; o.dispatchEvent(new Event('input', { bubbles: true })); o.scrollIntoView({ block: 'center' }); })"],
+  // VÒNG 2 23/12 K2: dán có dòng lỗi (Xem trước), đổi chữ trong câu, thẻ "Chưa xếp lớp"
+  ["quan-tri-nhap-loi", "admin.html", "openSetDetail('set2').then(() => { const o = document.getElementById('bulk-input'); o.closest('details').open = true; o.value = 'STT\\tTừ\\tTừ loại\\tNghĩa\\n1\\tglacier\\tnoun\\tsông băng\\n2\\terosion\\tnoun\\n3\\tglacier\\tnoun\\tsông băng\\n4\\tthaw\\tverb\\ttan băng'; previewBulkImport(); o.scrollIntoView({ block: 'start' }); })"],
+  ["quan-tri-doi-chu", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { doiChuTrongCau('w1', 'sustainable', 'sustainability'); })"],
+  ["quan-tri-chua-xep-lop", "admin.html", "ovCache.lop.push({ id: null, name: 'Chưa xếp lớp', si: 40, hoc: 12, pct: 74, od: 35 }); veBangTin(); document.getElementById('ov-lop').scrollIntoView()"],
   ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);

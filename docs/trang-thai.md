@@ -3,12 +3,19 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#117. Cache v193.
-- Session con: (điền khi giao vòng 2).
+- Session con vòng 2 (giao 09:04 UTC 23/12 từ e663fe1):
+  K1 session_01QgWEDAd5ciUPZb6rrR6p3z claude/vong-2-k1-ngay-em · K2 session_01QgWEDCBYGZoBXWzkKLApjp claude/vong-2-k2-tuan-thay
+  H session_01QgWEDE679dnjTWJ9GATu13 claude/vong-2-h-may-yeu · C session_01QgWEDB8LzuqdjyZ7h4tky2 claude/vong-2-c-chu-thuat-ngu
+  T session_01QgWEDBq9vZKSkKTJFfZZ4F claude/vong-2-t-tai-lieu-code (Opus medium; còn lại Opus high)
 
 ## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé"
+- PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!" → đã gửi cả 5 session.
 - Kế hoạch docs/superpowers/plans/2026-12-23-ra-soat-vong-2.md. Góc mới (không lặp vòng 1):
   K1 kịch bản nhiều ngày phía em · K2 tuần làm việc của thầy · H máy yếu/mạng yếu · C chữ & thuật ngữ & tiếp cận · T tài liệu + sức khoẻ code.
 - Gộp K1→K2→H→C→T, CACHE v194, 1 PR; gộp 5 báo cáo docs/ra-soat/2026-12-23-*.md thành bảng đề xuất cho PG.
+- T XONG 09:20 (f8e85a8): tài liệu cho thầy sửa 10 tệp, gom V24–V26 → HUONG-DAN-CHAY-SQL.md, mới HUONG-DAN-CO-CHE-VA-THAM-SO.md; bỏ 52 dòng code chết; sao lưu không còn đỏ oan vì 4 bảng V3 đã bỏ. Đề xuất 12 (V4·N8), cần PG 1 (xoá file Word cũ) → PG bấm trong phiên T 09:22 UTC, nguyên văn: "Xoá file Word cũ" → T xoá HUONG-DAN-CO-CHE-VA-THAM-SO.docx (a164a52). ĐÃ GỘP, npm test 1119·173·292·15, 0 lỗi.
+- K2 XONG 09:26 (bc81c81): 19 sửa (3 nặng: giao bộ cho 1 em trong lớp không được · xoá lớp cũ → 40 em biến mất · Tiến độ/báo cáo tuần giữ số buổi sáng), nhập hàng loạt chỉ đúng dòng lỗi. Đề xuất 7 (V3·N4), cần PG 3. ĐÃ GỘP, npm test 1139·173·292·15, 0 lỗi.
+- K2 bổ sung d2f02a1 (hộp xoá gọi đúng tên) ĐÃ GỘP. K1 XONG b53ac1f (11 sửa: mất chuỗi khi không qua Trang chủ, hứa chuỗi khi chưa đủ 15/20 từ; đề xuất 5, cần PG 3) ĐÃ GỘP. H XONG d6017f4 (5 sửa: vỏ 1066→597 KB, Lớp&HS 14→0,8 s; đề xuất 5, cần PG 3; ĐỔI service-worker → BẮT BUỘC tăng CACHE) ĐÃ GỘP. npm test 1155·173·292·15, 0 lỗi. CÒN C.
 - KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
@@ -33,7 +40,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 
 ## Lịch đã hẹn
-- (không còn; trig_01Le8E8… đã chạy)
+- trig_01UxkCiotzaBet1GPxqSY7qX: 11:06 UTC 23/12 tự kiểm 5 session vòng 2.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".

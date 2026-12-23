@@ -8,6 +8,7 @@ Mục tiêu: bắt lỗi **trước** khi học sinh gặp phải. Làm hết kh
 
 Web chạy thử ở máy vẫn nối vào **đúng cơ sở dữ liệu thật**. Nên tuyệt đối không nghịch trên dữ liệu học sinh thật.
 
+0. Mở **GitHub Desktop** → **Fetch origin** → có **Pull origin** thì bấm. Quên bước này là thử nhầm **bản cũ**.
 1. Nhấp đúp `CHAY-THU-TAI-MAY.bat` ở thư mục này. Trình duyệt sẽ tự mở trang đăng nhập.
 2. Vào **Quản trị → Lớp & Học sinh**, tạo:
    - Lớp mới tên `ZZ - Lớp thử`
@@ -26,99 +27,99 @@ Web chạy thử ở máy vẫn nối vào **đúng cơ sở dữ liệu thật*
 Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài khoản quản trị.
 
 ### Trang chủ
-- [ ] Có lời chào theo giờ (Chào buổi sáng/chiều/tối)
-- [ ] **Vòng tròn mục tiêu** hiện đúng kiểu `0/N từ`, không phải `NaN` hay `0/0`
-- [ ] **Nút lớn màu** hiện ra, chữ đúng tình huống (`✏️ Làm bài ôn tập — N từ`)
-- [ ] Bấm nút lớn → vào thẳng bài, không phải chọn gì thêm
-- [ ] Khối **"Chi tiết từng mục ôn tập"** đang **mở sẵn**
-- [ ] Thẻ bộ từ hiện badge đỏ `🚨 Quá hạn N ngày` (vì ta đặt deadline hôm qua)
-- [ ] Bấm 🔔 góc phải → có thông báo về bộ quá hạn
+- [ ] Có lời chào theo giờ (Chào buổi sáng/chiều/tối) + tên gọi 2 chữ + ô chuỗi ngày
+- [ ] Khối **"Ôn hôm nay"** ghi số từ, không phải `NaN` hay `0/0`; ngay dưới là **một nút đậm**
+- [ ] Bấm nút đậm → vào thẳng bài, không phải chọn gì thêm
+- [ ] Dòng **"Chi tiết từng mục ôn tập"** → bấm vào ra trang Ôn tập (ba khối)
+- [ ] Thẻ bộ thử có nhãn báo **quá hạn** (vì ta đặt hạn hôm qua) và một nút bên phải
 
 ### Làm bài — thử **từng dạng** trong Bộ từ vựng → Bài tập
-- [ ] **Điền từ (trắc nghiệm)** — chọn đáp án, sai thì hiện đáp án đúng + đếm ngược 5s
-- [ ] **Điền từ (tự gõ)** — gõ đúng thì qua; gõ `ADAPT` viết hoa vẫn tính đúng; bấm 💡 Gợi ý có hiện chữ cái đầu
-- [ ] **Nghe → viết lại từ** ⚠️ *dạng mới, chưa từng chạy thật*
+- [ ] **Điền từ vào câu** — đúng thì tự sang câu sau; sai thì đáp án đúng xanh lên, có nghĩa cả 4 phương án, đếm ngược 5 giây
+- [ ] **Điền từ — tự gõ** — gõ đúng thì qua; viết hoa vẫn tính đúng; bấm **Gợi ý** hiện chữ cái đầu
+- [ ] **Nghe rồi viết**
   - [ ] Có **nghe được tiếng** khi câu vừa hiện ra
   - [ ] Dòng chữ ghi **"còn 3 lượt"** (lần tự đọc KHÔNG bị trừ)
   - [ ] Bấm loa 3 lần thì nút mờ đi và báo hết lượt
   - [ ] Gõ đúng → qua câu; gõ sai → hiện đáp án đúng
-- [ ] **Trắc nghiệm nghĩa**, **Trắc nghiệm đồng nghĩa**, **Nối từ** — chạy bình thường
-- [ ] Không còn dạng **"Đồng nghĩa theo câu"** trong danh sách
+- [ ] **Gõ từ theo nghĩa**, **Gõ từ theo đồng nghĩa**, **Chọn nghĩa đúng**, **Chọn từ đồng nghĩa**, hai dạng **Nối từ** — chạy bình thường
+- [ ] Danh sách đủ **9 dạng**; một dạng nổi lên đầu, còn lại là dòng gọn
 
 ### Ôn tập
 - [ ] Làm hết một mục → màn kết thúc ghi `Xong lượt 1/3`
-- [ ] Nếu có câu sai → có nút **`↺ Làm lại N từ sai`**, bấm vào chỉ hiện đúng những từ đã sai
-- [ ] Cuối buổi có mục **"📖 Đọc lại N từ em chưa đúng"** kèm nghĩa và nút 🔊
-- [ ] Làm đủ 3 lượt → nút chuyển thành `✅ Hết lượt hôm nay`
-- [ ] **⚡ Ôn nhanh 5 phút** ở khối Mục tiêu → chạy được, tối đa 10 từ
+- [ ] Nếu có câu sai → có nút **Làm lại N từ sai**, bấm vào chỉ hiện đúng những từ đã sai
+- [ ] Cuối buổi có mục **"Đọc lại N từ em chưa đúng"** kèm nghĩa và nút nghe
+- [ ] Làm đủ 3 lượt mà vẫn còn từ sai → nút ghi **Hết lượt hôm nay**
 
-### Kiểm tra lỗi từng mắc (mục 3 phiên trước)
+### Lỗi từng mắc
 - [ ] Làm xong mục **"Quá hạn 1 ngày"** → quay về trang chủ → từ đó **KHÔNG** nhảy sang mục "Ôn tập hôm nay"
 
 ### Tiến độ của tôi
-- [ ] **Lịch sử học 3 tháng**: các ô vuông **thẳng hàng**, tên tháng đúng cột, không có ô lạc ra ngoài
-- [ ] Biểu đồ 14 ngày: chữ ngày **không bị bẹt**, rê chuột vào cột có hiện chi tiết
-- [ ] Bấm ⭐ ưu tiên một từ → tải lại trang vẫn giữ
-- [ ] Bấm **"✓ Đã thuộc chắc"** → **không hỏi xác nhận**, hiện ngay badge `🙋 chờ thầy/cô duyệt`
+- [ ] Ba ô số ở đầu trang có số, không phải `NaN`
+- [ ] **Lịch sử học**: đổi được 7 ngày / 14 ngày / 1 tháng (điện thoại mở sẵn 7 ngày); chữ ngày **không bị bẹt**
+- [ ] Nút ⚡ **Ưu tiên** ở một từ em đang học, chưa tới hạn → từ đó vào phần ôn hôm nay
+- [ ] Nút ✓ **xin cho nghỉ một từ** → nút chuyển sang **đang chờ thầy/cô duyệt**
+      (trong chi tiết bộ, hai nút này nằm trong menu **⋯** cuối dòng từ)
 
 ---
 
 ## 2. Trang quản trị
 
 ### Tổng quan
-- [ ] 5 ô chỉ số hiện số đúng, không có `NaN` / `undefined`
-- [ ] Hàng nút điều hướng gọn (Lớp & HS · Bộ từ · Kho câu · Cài đặt) bấm được
-- [ ] Bấm chip tên lớp trong thẻ Tiến độ → vào thẳng lớp đó
-- [ ] **📋 Báo cáo tuần** → mở ra có nội dung, bấm Sao chép được
+- [ ] 3 ô to (*Em đã học hôm nay* · *Em cần chú ý* · *Từ quá hạn*) có số, không có `NaN` / `undefined`
+- [ ] **Em cần nhắc hôm nay** → có tên em, bấm **Chép danh sách** rồi dán vào Zalo được
+- [ ] **Việc cần làm** hiện sẵn tối đa 3 việc nặng nhất, mỗi việc một nút bấm được
+- [ ] Bấm một thẻ lớp → vào thẳng tiến độ lớp đó
+- [ ] **Báo cáo tuần** → mở ra có nội dung, bấm Sao chép được
+- [ ] Chuông góc trên phải → mở ra, bấm một dòng thì tới đúng chỗ
+- [ ] Hình người góc trên phải → có Cài đặt · Chơi đoán từ · đổi nền · Đăng xuất
 
 ### Lớp & Học sinh
-- [ ] Bảng còn **6 cột**, không bị tràn ngang
-- [ ] Cột mật khẩu hiện `••••••`, bấm mới lộ
+- [ ] Bảng không bị tràn ngang (Học sinh · Level · Tiến độ · Hoạt động 7 ngày · nút)
+- [ ] Bấm **•••** ở một em → dòng **Mật khẩu** hiện `••••••`, bấm mới lộ
 - [ ] Cột "Hoạt động 7 ngày" ghi rõ **im ắng bao nhiêu ngày**
 - [ ] Kéo-thả học sinh sang lớp khác vẫn chạy
-- [ ] Nút 📣 nhắc học → sinh tin nhắn, sao chép được
+- [ ] **•••** → **Xóa học sinh** → hộp hỏi có thêm lựa chọn **Khoá tài khoản thay vì xoá** (bấm Hủy, đừng xoá)
 
 ### Tiến độ
 - [ ] **Chip lọc nhanh** hiện ra, bấm vào ra danh sách học sinh
-- [ ] Vào chi tiết 1 học sinh → **từ chờ duyệt nằm trên cùng**
-- [ ] Bấm **✅ Duyệt** → **không hỏi xác nhận**, badge đổi ngay
-- [ ] **Chọn 5–10 từ → "🔥 Ôn hôm nay"** → xong **dưới 1 giây** (trước đây phải chờ lâu)
-- [ ] Sau thao tác đó, các **thư mục vẫn mở nguyên**, không bị sập hết ⭐ *lỗi cũ hay gặp*
-- [ ] Tab **"📚 Theo bộ từ"** → xem được bộ nào cả lớp yếu
+- [ ] Vào chi tiết em `test01` → lọc trạng thái **Chờ duyệt "đã thuộc"** → thấy từ em vừa xin nghỉ
+- [ ] Bấm **Duyệt** → nhãn đổi ngay
+- [ ] **Chọn 5–10 từ → "Ôn hôm nay"** → xong nhanh, các **thư mục vẫn mở nguyên** ⭐ *lỗi cũ hay gặp*
+- [ ] Trong một lớp, mở khối **"Bộ từ cả lớp đang đuối"** → xem được bộ nào cả lớp yếu
+- [ ] **In báo cáo** (một em) → hộp in hiện ra, mỗi em một trang A4
 
 ### Bộ từ vựng
-- [ ] **Nhập từ Excel**: mở Google Sheets, gõ 3 dòng 5 cột, copy, dán vào ô Nhập hàng loạt → bấm 👁 Xem trước → bảng hiện đúng
+- [ ] **Nhập từ Excel**: mở Google Sheets, gõ 3 dòng 5 cột, copy, dán vào ô Nhập hàng loạt → bấm **Xem trước** → bảng hiện đúng
 - [ ] Kiểu gõ tay `từ | loại | nghĩa | ...` vẫn nhập được
 - [ ] **Dán y hệt lần thứ hai** → báo "kho đã có đủ", **không** sinh ra từ trùng
-- [ ] **Thử ngắt mạng giữa chừng** (F12 → tab Network → chọn Offline, bấm Nhập, rồi bật mạng lại):
+- [ ] *(Không bắt buộc, hơi kỹ thuật)* **Thử ngắt mạng giữa chừng** (F12 → tab Network → chọn Offline, bấm Nhập, rồi bật mạng lại):
   - [ ] Ô dán **vẫn còn nguyên nội dung**
   - [ ] Bảng dưới liệt kê **từng từ** ✔ đã lưu / ✖ chưa lưu
-  - [ ] **Tải lại trang** → băng cam "📌 Lần nhập lúc … còn dở — N/M từ đã vào kho" tự hiện ra
-  - [ ] Bấm **🔍 Đối chiếu với kho** → đếm đúng số từ còn thiếu
-  - [ ] Bấm **▶ Nhập tiếp phần thiếu** → nhập nốt, không hỏi lại "có từ bị trùng", không sinh bản trùng
-- [ ] **⧉ Nhân bản bộ** → có thanh tiến trình, bộ mới đủ từ
+  - [ ] **Tải lại trang** → băng "Lần nhập lúc … còn dở — N/M từ đã vào kho" tự hiện ra
+  - [ ] Bấm **Đối chiếu với kho** → đếm đúng số từ còn thiếu
+  - [ ] Bấm **Nhập tiếp phần thiếu** → nhập nốt, không hỏi lại "có từ bị trùng", không sinh bản trùng
+- [ ] Menu **•••** của bộ → **Nhân bản bộ này** → có thanh tiến trình, bộ mới đủ từ
 - [ ] Xoá từ / xoá bộ → hộp thoại **đẹp trong web**, không phải hộp xám của trình duyệt
 
 ### Chế độ sáng
-- [ ] Bấm ☀️ → **đọc được mọi chữ**, không ô nào tàng hình
+- [ ] Hình người → nút đổi nền → **đọc được mọi chữ**, không ô nào tàng hình
 - [ ] Đặc biệt: thanh **% thuộc**, ô nhập, badge, biểu đồ
-- [ ] Bấm 🌙 quay lại nền tối, tải lại trang vẫn nhớ lựa chọn
+- [ ] Đổi lại nền tối, tải lại trang vẫn nhớ lựa chọn
 
 ---
 
 ## 3. Trên điện thoại (5 phút)
 
-Mở link Netlify hiện tại bằng điện thoại (bản cũ cũng được, để so sánh cảm giác).
-Sau khi deploy bản mới thì kiểm lại:
+Mở link web bằng điện thoại sau khi đưa bản mới lên:
 
 - [ ] Trang chủ học sinh không bị tràn ngang
-- [ ] Biểu đồ **cuộn ngang được**, chữ vẫn đọc rõ
-- [ ] Bảng Lớp & Học sinh cuộn ngang được
-- [ ] **Nghe → viết** có phát ra tiếng ⚠️ *iPhone hay chặn, cần kiểm kỹ*
+- [ ] Biểu đồ đọc rõ chữ (mở sẵn 7 ngày; chọn 1 tháng thì kéo ngang được)
+- [ ] Lớp & Học sinh: mỗi em **một thẻ**, không phải kéo ngang; Chi tiết bộ: mỗi từ một thẻ
+- [ ] **Nghe rồi viết** có phát ra tiếng ⚠️ *iPhone hay chặn, cần kiểm kỹ*
 
 ---
 
-## 3b. Thử trên điện thoại thật (sau Giấy & Mực)
+## 3b. Thử trên điện thoại thật
 
 Làm trên **điện thoại** (PG hoặc một em), dùng tài khoản `test01`. Mỗi bước có hai dòng:
 **Đúng thì thấy** và **Khác thì chụp màn hình gửi lại** (chụp cả lúc lỗi, ghi rõ đang ở bước nào).
@@ -128,7 +129,7 @@ Làm hai vòng nếu được: một vòng nền sáng, một vòng nền tối 
    - [ ] Mở link web trên điện thoại, gõ tên + mật khẩu, bấm Đăng nhập.
    - Đúng thì thấy: vào **Trang chủ**, có lời chào + tên em. Không có chữ nào bị cắt, không phải kéo sang ngang.
 2. **Ôn tập hôm nay**
-   - [ ] Ở Trang chủ bấm nút đậm **Ôn tập hôm nay** (hoặc tab **Ôn tập** ở dưới).
+   - [ ] Ở Trang chủ bấm nút đậm **Ôn tập hôm nay — N từ** (hoặc tab **Ôn tập** ở dưới).
    - Đúng thì thấy: màn có các mục ôn; mỗi màn chỉ **một** nút đậm. Bấm vào một mục thì ra danh sách từ.
 3. **Dạng trắc nghiệm** (*Chọn nghĩa đúng*, *Điền từ vào câu*)
    - [ ] Vào một bộ → **Bài tập** → chọn dạng có 4 đáp án → bấm một đáp án.

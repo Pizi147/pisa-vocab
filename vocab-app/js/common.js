@@ -71,6 +71,16 @@ function xoaLaiKhiXong(q, xoa) {
   };
   return q;
 }
+// Xoá một dòng thì kho xoá / gỡ luôn các bảng phụ thuộc (khoá ngoại) → đệm của chúng cũng cũ theo.
+// Thiếu bảng này: thầy xoá lớp, danh sách em trong đệm vẫn trỏ lớp đã xoá → cả lớp biến mất khỏi màn hình (vòng 2 K2).
+const BANG_XOA_KEO = {
+  classes: ["students", "vocab_set_assignments"],
+  students: ["srs_states", "question_attempts", "study_sessions", "vocab_set_assignments"],
+  vocab_set_groups: ["vocab_sets"],
+  vocab_sets: ["vocab_words", "word_senses", "word_synonyms", "questions", "srs_states", "question_attempts", "vocab_set_assignments"],
+  vocab_words: ["word_senses", "word_synonyms", "questions", "srs_states", "question_attempts"],
+  word_senses: ["word_synonyms", "questions"]
+};
 (function wrapWrites() {
   const rawFrom = sb.from.bind(sb);
   sb.from = table => {
@@ -90,7 +100,11 @@ function xoaLaiKhiXong(q, xoa) {
         //
         // Ghi vào study_sessions thì danh sách bộ từ, kho từ, câu hỏi... không hề
         // đổi. Xoá chúng đi là tự bắt mình đọc lại thứ vẫn còn đúng nguyên.
-        const xoa = () => { if (typeof bustQueryCache === "function") bustQueryCache(table); xoaCacheBoThay(table); };
+        const xoa = () => [table, ...(m === "delete" && BANG_XOA_KEO[table] || [])].forEach(b => {
+          if (typeof bustQueryCache === "function") bustQueryCache(b);
+          xoaCacheBoThay(b);
+          if (typeof khiGhiKho === "function") khiGhiKho(b);   // chỉ trang thầy có
+        });
         xoa();
         return xoaLaiKhiXong(orig.apply(q, args), xoa);
       };
@@ -133,6 +147,7 @@ const RPC_GHI_BANG = {
     const xoa = () => (bangs || []).forEach(b => {
       if (typeof bustQueryCacheKhaiBao === "function") bustQueryCacheKhaiBao(b);
       xoaCacheBoThay(b);
+      if (typeof khiGhiKho === "function") khiGhiKho(b);
     });
     xoa();
     return bangs ? xoaLaiKhiXong(rawRpc(ten, args), xoa) : rawRpc(ten, args);

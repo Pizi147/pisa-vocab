@@ -3410,6 +3410,30 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
   }
 
+  // --- VÒNG 2 23/12 H may-yeu ---
+  // Mạng chậm: engine3.js về muộn 4 giây. Em/thầy bấm tab ngay khi thấy → không được mất cú bấm.
+  for (const [ten, trang, tab, mong] of [
+    ["em bấm Ôn tập", "hoc-sinh.html", "#nav-review", () => !document.getElementById("view-review-hub").classList.contains("hidden")],
+    ["thầy bấm Lớp & HS", "admin.html", 'nav [data-tab="classes"]', () => !document.getElementById("tab-classes").classList.contains("hidden")]]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+    await ctx.addInitScript(GIA);
+    const p = await ctx.newPage(), loi = [];
+    await ctx.route("**/js/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+    await p.route("**/js/engine3.js", async r => { await new Promise(x => setTimeout(x, 4000)); await r.continue(); });
+    await p.goto(goc + trang, { waitUntil: "commit" });
+    await p.waitForSelector(tab); await p.waitForTimeout(700);
+    const chu = () => p.evaluate(() => { const c = document.querySelector("#sets-list .cho-lau"); return c && getComputedStyle(c).visibility; });
+    if (trang === "hoc-sinh.html" && await chu() !== "hidden") loi.push("chữ chờ hiện ngay cả khi mạng nhanh: " + await chu());
+    await p.evaluate(s => document.querySelector(s).click(), tab);
+    if (!await p.evaluate(s => document.querySelector(s).classList.contains("active"), tab)) loi.push("bấm xong tab không sáng lên");
+    if (trang === "hoc-sinh.html") { await p.waitForTimeout(2700); if (await chu() !== "visible") loi.push("chờ hơn 3 giây mà không có chữ nào: " + await chu()); }
+    await p.waitForFunction(() => window._sanSang, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    if (!await p.evaluate(mong)) loi.push("tải xong không mở màn đã bấm");
+    ghi(`VÒNG 2 H6 @390: mạng chậm, ${ten} lúc trang chưa tải xong → tab sáng ngay, tải xong mở đúng màn`, !loi.length, loi.join(" · "));
+    await ctx.close();
+  }
+
   // --- VÒNG 2 23/12 chu-thuat-ngu --- phóng chữ 200%, màn 320px, focus bằng phím (docs/ra-soat/2026-12-23-chu-thuat-ngu.md)
   {
     const mo = async (w, h, cham, trang, css) => {

@@ -1,4 +1,4 @@
-# BÀN GIAO — Tiếp tục dự án Website Học Từ Vựng ở Cowork session mới
+# BÀN GIAO — nhật ký cũ (07 → 08/2026)
 
 > ⚠️ **TÀI LIỆU LỊCH SỬ — đọc `BAT-DAU-TAI-DAY.md` trước.**
 > File này là ảnh chụp bối cảnh của một session cũ. Nhiều chi tiết đã lỗi thời
@@ -7,7 +7,8 @@
 > **`BAT-DAU-TAI-DAY.md` là bản đúng.** Giữ file này để tra lịch sử, không dùng
 > làm nguồn luật.
 
-Dán nội dung này (hoặc đính kèm file) vào tin nhắn ĐẦU TIÊN của session Cowork mới để không mất ngữ cảnh.
+> Nhật ký dừng ở 26/08/2026. Chuyện sau đó: `BAT-DAU-TAI-DAY.md` §6a và `docs/`. Mở session mới thì
+> **đừng dán file này** — dán câu mở đầu ở `BAT-DAU-TAI-DAY.md` §10.
 
 ## 1. Bối cảnh 1 dòng
 Website học từ vựng tiếng Anh theo Spaced Repetition (SM-2 tùy biến), gồm Trang học sinh + Trang quản trị, dữ liệu lưu trên Supabase, deploy trên Netlify.
@@ -20,7 +21,7 @@ Toàn bộ mã nguồn nằm trong thư mục: `D:\Github\Pisa-vocab\`
   - `css/style.css` (có khối "V4" ở cuối + `html.light` cho chế độ sáng)
   - `manifest.webmanifest`, `service-worker.js` (⚠️ **tăng số `CACHE` mỗi lần deploy**), `icon-192.png`, `icon-512.png` (PWA)
 - `XEM-TRUOC-GIAO-DIEN.html` — mở trực tiếp bằng trình duyệt, chạy dữ liệu giả với đúng CSS/JS thật để duyệt giao diện trước khi deploy. Nằm ngoài `vocab-app` nên không bị đẩy lên Netlify.
-- `HUONG-DAN-CO-CHE-VA-THAM-SO.docx` — tài liệu đầy đủ về cơ chế SRS + 10 tham số trong tab Cài đặt.
+- `HUONG-DAN-CO-CHE-VA-THAM-SO.md` — cơ chế ôn + các ô trong tab Cài đặt (bản Word cũ đã xoá 23/12/2026).
 
 ## 2b. Bản V4 (29/07/2026) — những gì đã đổi
 - **Thông báo**: chuyển từ khối giữa trang thành chuông 🔔 góc phải. Ẩn là **vĩnh viễn**, chỉ hiện lại khi tình hình xấu đi (số tăng / deadline đổi). Bấm vào là nhảy đúng chỗ cần làm. Lưu ở `localStorage` khóa `admin_noti_dismissed_v2`.
