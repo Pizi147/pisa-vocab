@@ -11,6 +11,8 @@
     "test:mobile": "node kiem-thu/kiem-thu-mobile.js",
     "test:mobile:ci": "REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js",
     "test:ci": "npm run test:logic && npm run test:sql:ci && npm run test:mobile:ci && npm run test:sao-luu",
+    "test:mobile:goi": "APP_GOI=1 REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js",
+    "dong-goi": "node kiem-thu/tach-css-dang-nhap.js && node kiem-thu/dong-goi.js",
     "test:sao-luu": "node kiem-thu/kiem-thu-sao-luu.js"
   },
   "engines": {

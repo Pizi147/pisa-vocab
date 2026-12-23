@@ -3521,7 +3521,8 @@ async function docLichSuOn(studentId, ids) {
   // ⚠️ Cửa sổ phải phủ CẢ HAI nhu cầu: mức nhớ cần FOD_NGAY, còn correctQDate cần
   // đủ reuse_correct_after_days (PG chỉnh được con số này ở trang Cài đặt — đặt
   // 200 ngày thì cửa sổ 150 sẽ cắt mất, và em bị hỏi lại đúng câu vừa làm đúng).
-  const cfgLS = await loadConfig();
+  // Đọc hụt cài đặt (A11): dùng FOD_NGAY — chỉ hẹp hơn khi PG đặt "dùng lại câu đúng" quá 150 ngày (mặc định 7).
+  const cfgLS = await loadConfig().catch(() => null);
   const soNgay = Math.max(FOD_NGAY, Number(cfgLS?.reuse_correct_after_days) || 0);
   const mocNgay = dauNgayVN(addDaysStr(-soNgay));
   const doc = () => docTheoLo(ids, lo => sb.from("question_attempts")
@@ -4405,7 +4406,9 @@ async function loadDueBuckets(student) {
   // của nó xoá đệm study_sessions ngay lúc gọi, trước khi các lượt đọc bắt đầu.
   const [, cfg, b, sessions, phienBaiTap, phienHomQua] = await Promise.all([
     dongPhienOnCu(student.id, today),
-    loadConfig(),
+    // A11 (23/12/2026): hụt lượt đọc cài đặt KHÔNG được làm hỏng cả Trang chủ / Ôn tập — ở đây cài đặt chỉ để soi lại
+    // cờ "thiếu nội dung" (không có thì giữ cờ cũ). Lúc em vào bài, _taoPhienOn vẫn đòi đọc được cài đặt thật.
+    loadConfig().catch(() => null),
     loadReviewBundle(student),       // {due, all} — lịch sử trả lời đọc SAU khi cắt
     // ⚠️ ĐỌC NGHIÊM + THỨ TỰ XÁC ĐỊNH.
     // Đọc hụt = "hôm nay chưa xếp từ nào vào mục nào" → từ nhảy mục giữa buổi.
@@ -4926,15 +4929,20 @@ const BUCKET_META = {
 const _dangTaoPhienOn = new Map();
 // boQuaThuTu = em đã đọc lời khuyên và CHỦ ĐỘNG chọn làm mục này trước.
 // ⚠️ Mặc định false: không chỗ nào được bỏ qua thứ tự một cách lặng lẽ.
-async function startReviewBucket(student, bucketKey, buckets, boQuaThuTu = false) {
+// dangDo = trang em đã biết mục này đang có bài dở → đừng đọc sẵn kho câu, bài dở mang sẵn câu rồi.
+async function startReviewBucket(student, bucketKey, buckets, boQuaThuTu = false, dangDo = false) {
   const khoa = student.id + "|" + bucketKey;
   if (_dangTaoPhienOn.has(khoa)) return _dangTaoPhienOn.get(khoa);
-  const p = _taoPhienOn(student, bucketKey, buckets, boQuaThuTu)
+  const p = _taoPhienOn(student, bucketKey, buckets, boQuaThuTu, dangDo)
     .finally(() => _dangTaoPhienOn.delete(khoa));
   _dangTaoPhienOn.set(khoa, p);
   return p;
 }
-async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
+async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false, dangDo = false) {
+  // A8 (23/12/2026): đọc kho câu CÙNG LÚC với trạng thái mục — bớt một vòng mạng khi em bấm vào bài (~0,5 giây trên 3G).
+  // Chỉ là đọc sẵn: mở buổi nào, lượt mấy vẫn do trạng thái mục + hàm V16 quyết. Hỏng thì đọc lại ở dưới.
+  const daDocSan = dangDo ? Promise.resolve(false)
+    : napCauHoiChoTu(buckets[bucketKey]).then(() => true, () => false);
   const [status, homQua] = await Promise.all([reviewBucketStatus(student.id), phienOnDoHomQua(student.id)]);
   // Đang làm dở thì cho làm tiếp, kể cả khi thứ tự đã đổi — bài dở phải được làm
   // nốt chứ không bỏ giữa chừng.
@@ -5025,7 +5033,8 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false) {
   // lọt vào bài bằng đường khác — em bấm ⚡ Ưu tiên từ trang Tiến độ, nơi từ chỉ
   // mang nghĩa rút gọn (không ví dụ, không đồng nghĩa). Không có lưới này thì
   // đúng từ em vừa ưu tiên lại là từ duy nhất không dựng nổi câu.
-  const [cfg] = await Promise.all([loadConfig(), napCauHoiChoTu(words),
+  const thieuCau = await daDocSan ? words.filter(w => !trongMuc.has(w.id)) : words;
+  const [cfg] = await Promise.all([loadConfig(), napCauHoiChoTu(thieuCau),
                                    napNoiDungChoTu(words)]);
   // Lượt làm lại: mỗi từ đúng 1 câu, không nhân đôi cho từ khó nữa
   let items = shuffle(words.flatMap(w =>

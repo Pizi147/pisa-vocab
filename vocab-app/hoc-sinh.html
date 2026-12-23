@@ -1171,10 +1171,9 @@
       // ⚠️ AN TOÀN VÌ curBuckets ĐƯỢC XOÁ Ở MỌI CHỖ CẦN SỐ MỚI: xong một buổi ôn
       // (renderReviewDone), bấm Thử lại, hay băng cảnh báo ép lịch. Đừng "phòng xa"
       // bằng cách đọc lại mỗi lần mở màn hình — đó chính là cái vừa phải sửa.
-      const [bkTmp, status, cfg0, act] = await Promise.all([
+      const [bkTmp, status, act] = await Promise.all([
         layBuckets(),
         reviewBucketStatus(student.id),
-        loadConfig(),
         // ⚠️ Không kiểm tra `_homeAct ?` — nó được khởi tạo sẵn bằng một object
         // rỗng nên luôn "có", nhánh nạp sẽ không bao giờ chạy. Phải xét đúng
         // trường mình cần: todayWordIds.
@@ -1354,8 +1353,7 @@
       const cont = document.getElementById("due-summary");
       const actions = document.getElementById("due-actions");
       cont.innerHTML = KHUNG_CHO_THE; actions.innerHTML = "";
-      // Ba việc không phụ thuộc nhau — chờ nối đuôi là em phải đợi cộng dồn.
-      // (loadConfig gần như miễn phí vì đã có bộ nhớ đệm, nhưng để chung cho gọn.)
+      // Hai việc không phụ thuộc nhau — chờ nối đuôi là em phải đợi cộng dồn.
       //
       // ⚠️ TẢI LỖI PHẢI NÓI RA, KHÔNG ĐƯỢC IM LẶNG.
       //
@@ -1365,12 +1363,11 @@
       //
       // Nay chúng ném lỗi. Bắt ở đây, hiện nút thử lại, và TUYỆT ĐỐI không đi tiếp:
       // không ghi ngày rảnh, không ghi dấu ngày học, không tạo phiên, không khen.
-      let bkTmp, status, cfg0;
+      let bkTmp, status;
       try {
-        [bkTmp, status, cfg0] = await Promise.all([
+        [bkTmp, status] = await Promise.all([
           layBuckets(),                    // dùng chung với lượt nạp ngầm, xem layBuckets
-          reviewBucketStatus(student.id),
-          loadConfig()                     // để tính mức nhớ trung bình của từng tab
+          reviewBucketStatus(student.id)
         ]);
       } catch (e) {
         console.warn("Không tải được dữ liệu ôn tập —", e?.message || e);
@@ -1644,7 +1641,8 @@
       document.getElementById("session-area").innerHTML = `<p class="muted">Đang chuẩn bị bài ôn tập...</p>`;
       try {
         curBuckets = await layBuckets();
-        const res = await startReviewBucket(student, bucketKey, curBuckets, !!boQuaThuTu);
+        const res = await startReviewBucket(student, bucketKey, curBuckets, !!boQuaThuTu,
+          _rvStatus?.ngay === todayStr() && !!_rvStatus.inProg[bucketKey]);
         // Pop sticker 11/2026: tham số đổi tên icon → ico để gọi được hàm icon() bên trong.
         const box = (ico, title, msg) => {
           document.getElementById("session-area").innerHTML = `
@@ -2589,7 +2587,8 @@
       // MỘT DÒNG = chấm màu · tên từ · nghĩa ngắn · mức nhớ.
       // Tên từ nằm BÊN TRÁI (mắt đọc từ trái sang), thanh mức nhớ thu nhỏ về
       // bên phải. Bấm vào từ mới bung chi tiết + nút nghe và ôn riêng từ đó.
-      const setBlock = (sid, rows) => _setBlockHtml(sid, rows, rows.map(dongTienDoHtml).join(""));
+      const veBo = {};   // bộ gập sẵn: dòng từ chỉ dựng khi em mở bộ (moMoiDung)
+      const setBlock = (sid, rows) => { veBo["s:" + sid] = () => rows.map(dongTienDoHtml).join(""); return _setBlockHtml(sid, rows); };
       // Cùng lý do như dongTuHtml: tách ra để vẽ lại được ĐÚNG một dòng.
       // ⚠️ Gán vào biến ngoài để `veLaiMotTuTienDo` gọi được từ nơi khác — hàm này
       // nằm trong renderMyProgress vì nó cần `today`, `cfg` và mấy tập lọc ở đây.
@@ -2654,7 +2653,7 @@
             </span>
           </div>`;
       }
-      function _setBlockHtml(sid, rows, inner) {
+      function _setBlockHtml(sid, rows) {
         const learned = rows.filter(r => (r._srs?.stage || 0) > 0).length;
         const mastered = rows.filter(r => looksMastered(r._pctNho)).length;   // ngưỡng mềm 75%
         const ov = overdueSummary(rows.map(r => r._srs), _mocChoEm);
@@ -2686,7 +2685,7 @@
             <span class="s-alert">${nhanBo}</span>
             <span class="s-stat">${mastered}/${rows.length} từ nhớ tốt</span>
             <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
-          <div>${inner}</div></details>`;
+          <div data-cho-mo></div></details>`;
       };
       // gom bộ theo FOLDER (nhóm); bộ không nhóm → "Bộ khác"
       // pgData.sets đã sắp theo đúng thứ tự thầy/cô đặt → dùng luôn vị trí trong mảng đó làm hạng
@@ -2737,6 +2736,7 @@
           ${totalStudied ? "Không có từ nào khớp bộ lọc hiện tại." : "Em chưa học từ nào — vào một bộ từ ở trang chủ để bắt đầu nhé!"}
           ${totalStudied ? `<div style="margin-top:10px"><button class="btn-sm btn-ghost" onclick="resetMyProgressFilter()">Xóa bộ lọc</button></div>` : ""}
         </div></div>`;
+      moMoiDung(pgEl, veBo);
       restoreOpen(pgEl, pgSnap);
     }
     // Bấm vào một từ ở trang Tiến độ → đi thẳng tới chỗ làm được việc:

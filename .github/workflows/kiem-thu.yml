@@ -61,6 +61,13 @@ jobs:
       - name: Phép thử trình duyệt thật (Chromium)
         run: npm run test:mobile:ci
 
+      # Thầy đưa BẢN GÓI (web-dua-len-netlify/) lên mạng, không phải mã gốc — nên bản gói cũng phải được bấm thử.
+      - name: Phép thử trình duyệt trên bản gói đưa lên Netlify
+        run: npm run test:mobile:goi
+
+      - name: Phép thử sao lưu / khôi phục
+        run: npm run test:sao-luu
+
       - name: Số cache trong service-worker phải TĂNG so với nhánh chính
         # Quên tăng số cache là các em mở web vẫn thấy bản CŨ, và mọi thứ vừa sửa
         # coi như chưa sửa. Đây là lỗi đã gặp thật, nên để máy canh hộ.

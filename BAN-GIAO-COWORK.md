@@ -61,7 +61,7 @@ classes, students, student_class_history, vocab_set_groups, vocab_sets, vocab_se
 - HS tự "Chắc chắn đã thuộc" → srs_states.is_retired + self_retired = true, báo admin.
 
 ## 5. Quy trình làm việc
-- Sửa xong: deploy lại CẢ thư mục `vocab-app` lên Netlify (kéo-thả vào tab Deploys). Nếu cần chạy SQL sẽ nói rõ.
+- Sửa xong: chạy `npm run dong-goi`, rồi deploy lại CẢ thư mục `web-dua-len-netlify` lên Netlify (kéo-thả vào tab Deploys). Nếu cần chạy SQL sẽ nói rõ.
 - Sao lưu: zip `vocab-app` cất Drive theo ngày; thỉnh thoảng Export bảng Supabase.
 - KHÔNG tự đẩy file lên Google Drive trừ khi người dùng yêu cầu.
 

@@ -36,9 +36,13 @@ Hai trang chính:
 Trang phụ: `doan-tu.html` (trò chơi cả lớp, chỉ đọc từ) · `game-thu.html` (game nháp, không có link).
 
 **Không có backend riêng.** Trình duyệt nói thẳng với Supabase (PostgreSQL).
-Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
+Deploy bằng cách kéo-thả thư mục `web-dua-len-netlify/` lên Netlify —
 ⚠️ **kéo từ MÁY, không phải từ bản tải về GitHub** (bản GitHub không có
 `js/config.js`). Xem `CACH-DEPLOY-NETLIFY.md`.
+
+⚠️ `web-dua-len-netlify/` là **bản gói** (bỏ chú thích + khoảng trắng, nhẹ hơn một nửa) máy sinh ra từ `vocab-app/`.
+Sửa code ở `vocab-app/`, xong chạy **`npm run dong-goi`** rồi commit cả hai; quên thì phép thử "bản gói khớp mã gốc" đỏ.
+Merge mà xung đột trong `web-dua-len-netlify/`: đừng gỡ tay, gỡ xong `vocab-app/` rồi chạy lại lệnh đó.
 
 ---
 

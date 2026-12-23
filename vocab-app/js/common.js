@@ -27,11 +27,11 @@ if (typeof APP_CONFIG === "undefined" || !APP_CONFIG?.SUPABASE_URL) {
         ` : `
           <p><b>Nguyên nhân:</b> thiếu file <code>js/config.js</code> — file chứa
              thông tin kết nối Supabase.</p>
-          <p style="margin-top:14px">Thường gặp khi deploy từ bản tải về GitHub.
-             File này <i>cố ý</i> không có trên GitHub để khóa không bị lộ.</p>
-          <p style="margin-top:14px"><b>Cách sửa:</b> deploy lại bằng cách kéo-thả
-             thư mục <code>vocab-app</code> <b>trên máy bạn</b> (thư mục đó có sẵn
-             config.js). Xem <code>CACH-DEPLOY-NETLIFY.md</code>.</p>
+          <p style="margin-top:14px">File này <i>cố ý</i> không có trên GitHub để khóa không bị lộ,
+             nên trên máy phải tự chép một lần.</p>
+          <p style="margin-top:14px"><b>Cách sửa:</b> chép <code>vocab-app\\js\\config.js</code>
+             sang <code>web-dua-len-netlify\\js</code>, rồi kéo-thả lại cả thư mục
+             <code>web-dua-len-netlify</code>. Xem <code>CACH-DEPLOY-NETLIFY.md</code>.</p>
         `}
       </div>`;
   });
@@ -609,10 +609,25 @@ function snapOpen(root) {
 function restoreOpen(root, snap) {
   if (!root || !snap || !snap.had) return;
   root.querySelectorAll("details[data-key]").forEach(d => {
-    if (snap.keys.has(d.dataset.key)) d.open = true;
+    if (snap.keys.has(d.dataset.key)) { d.open = true; dungBoDangMo(root, d); }
   });
   // vẽ lại xong mới cuộn về đúng chỗ cũ (bỏ qua nếu đang ở đầu trang)
   if (snap.y > 4) requestAnimationFrame(() => window.scrollTo({ top: snap.y }));
+}
+
+// BỘ ĐANG GẬP THÌ MỞ RA MỚI DỰNG DÒNG TỪ (A7, 23/12/2026) — Tiến độ của em, trang một em của thầy.
+// Trước đây dựng sẵn mọi dòng của mọi bộ: 600 từ là 40.000–100.000 phần tử, máy yếu đứng 0,4–0,9 giây.
+// Trong <details data-key="…"> đặt một <div data-cho-mo></div> rỗng; ve = { "<data-key>": () => html }.
+// Gọi SAU khi gán innerHTML và TRƯỚC restoreOpen (bộ em đang mở phải có dòng ngay, không thì cuộn sai chỗ).
+function moMoiDung(root, ve) {
+  if (!root._veBo) root.addEventListener("toggle", e => dungBoDangMo(root, e.target), true);   // toggle không nổi bọt
+  root._veBo = ve;
+}
+function dungBoDangMo(root, d) {
+  const o = d.open && d.querySelector(":scope > [data-cho-mo]"), ve = root._veBo?.[d.dataset.key];
+  if (!o || !ve) return;
+  o.removeAttribute("data-cho-mo");
+  o.innerHTML = ve();
 }
 
 // ⚠️ Vùng báo cho trình đọc màn hình PHẢI có sẵn trong trang TRƯỚC khi chữ đổi, nếu không thông

@@ -1173,13 +1173,11 @@
       // homQua / tuan: hai mốc cho "hôm qua x%" (ô 1) và "% đúng tuần này" (thẻ lớp).
       // tuan = 7 ngày gồm hôm nay — ĐÚNG mốc `week` của bảng Lớp & Học sinh.
       const today = todayStr(), homQua = addDaysStr(-1), tuan = addDaysStr(-6);
-      // loadConfig chạy SONG SONG với các truy vấn khác, không xếp hàng chờ
       // ĐÃ BỎ hai truy vấn đếm (tổng số từ · tổng số câu đang bật): chúng được
       // lấy về rồi KHÔNG màn hình nào đọc tới. Mỗi lần mở Tổng quan là hai vòng
       // mạng vứt đi, mà lại là kiểu count:"exact" — máy chủ phải quét đếm cả bảng
       // questions. Muốn hiện lại thì thêm ô hiển thị TRƯỚC, rồi mới nạp số.
-      const [cfg, sts, cls, se, tq0, atts, asg, dauNgay] = await Promise.all([
-        loadConfig(),
+      const [sts, cls, se, tq0, atts, asg, dauNgay] = await Promise.all([
         cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id")),
         cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
         cachedFetchAll("sets:min", () => sb.from("vocab_sets").select("id,title,is_published,group_id").order("id")),
@@ -1276,7 +1274,7 @@
         boQuen: odThat, tenLop: cid => classes0.find(c => c.id === cid)?.name || "" }, Infinity);
       // A9 (T5): em làm 1–9 câu hôm nay (chưa tính "đã học") — danh sách của ô "Em đã học hôm nay" gọi tên
       const vaiCau = active.filter(s => (per[s.id]?.tToday || 0) > 0 && !daHoc.has(s.id)).map(s => ({ s, n: per[s.id].tToday }));
-      ovCache = { students: students0, classes: classes0, per, cfg, nhac, vaiCau,
+      ovCache = { students: students0, classes: classes0, per, nhac, vaiCau,
         tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
                od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
       veBangTin();
@@ -2963,7 +2961,6 @@
     }
     async function _loadClassesThat() {
       if (!document.querySelector("#cls-cards details")) skeleton("cls-cards", 3, "row");
-      const cfg = await loadConfig();
       const week = addDaysStr(-6);
       // Đọc phân trang: Supabase cắt cứng 1000 dòng mỗi lần gọi — phải lấy tới
       // hết, nếu không sẽ có học sinh bị báo nhầm "chưa học lần nào / 0 câu".
@@ -7097,7 +7094,6 @@
     }
     async function _weeklyReportThat() {
       if (!pgConMoi()) await loadProgressData();
-      const cfg = await loadConfig();
       const from = addDaysStr(-6), today = todayStr();
       // ⚠️ STRICT. Đây là bản tóm tắt PG COPY RA GỬI PHỤ HUYNH. Một con số thiếu
       // ở đây đi thẳng vào tin nhắn cho gia đình em — không có cách nào lấy lại.
@@ -8368,6 +8364,7 @@
         </details>`;
       };
 
+      const veBo = {};   // bộ gập sẵn: dòng từ chỉ dựng khi thầy mở bộ (moMoiDung)
       body.innerHTML = folderList.map(f => {
         // TIÊU ĐỀ BỘ: 1 nhãn cảnh báo nặng nhất + (nếu có) 1 nhãn việc cần xử lý
         //              + 1 dòng số liệu nhỏ + thanh %. Chi tiết đầy đủ nằm bên trong.
@@ -8388,6 +8385,7 @@
           ].filter(Boolean);
           const detail = bitsChiTiet.length
             ? `<div class="stat-line" style="margin:0 0 8px">${bitsChiTiet.join(" · ")}</div>` : "";
+          veBo["s:" + si.sid] = () => detail + WORD_HEAD + si.rs.map(wordRowHtml).join("");
           return `<details class="card" data-key="s:${si.sid}" style="padding:12px 16px;margin:8px 0;background:var(--bg2)${si.dlOver && si.unfinished ? ";border-color:var(--red)" : ""}">
             <summary class="set-sum">
               <input type="checkbox" class="dt-chk" onclick="event.stopPropagation()"
@@ -8400,7 +8398,7 @@
               <span class="s-alert">${setSummaryBadge(si.sum, { gonHan: true })}${setBlockerBadge(si.sum)}${badgeHanBo(si.rs)}</span>
               <span class="s-stat">${setSummaryStats(si.sum)}</span>
               <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
-            <div style="margin-top:10px">${detail}${WORD_HEAD}${si.rs.map(wordRowHtml).join("")}</div></details>`;
+            <div style="margin-top:10px" data-cho-mo></div></details>`;
         }).join("");
         const fDue = f.sis.reduce((a, s) => a + s.due, 0);   // đến hạn = hôm nay hoặc đã trễ (E1.2)
         const todo = f.pending + f.alert;
@@ -8417,6 +8415,7 @@
             <span class="stat-line" style="margin:0">${f.sis.length} bộ · ${f.sis.reduce((a, s) => a + s.rs.length, 0)} từ</span></summary>
           <div style="margin-top:8px">${setsHtml}</div></details>`;
       }).join("") + khuDaBo();
+      moMoiDung(body, veBo);
       restoreOpen(body, snap);
     }
 
