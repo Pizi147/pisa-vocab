@@ -3,6 +3,7 @@
 # Khoá Supabase — nếu lộ, người khác đọc/sửa được dữ liệu học sinh.
 # Xem HUONG-DAN-BACKUP-GITHUB.md để biết cách xử lý file này.
 vocab-app/js/config.js
+web-dua-len-netlify/js/config.js
 
 # Thư viện tải về, không cần lưu
 node_modules/

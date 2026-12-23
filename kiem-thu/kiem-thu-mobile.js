@@ -25,7 +25,8 @@
 //
 // Chạy nghiêm:  REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js
 const fs = require("fs"), path = require("path"), http = require("http");
-const APP = path.join(__dirname, "..", "vocab-app");
+// APP_GOI=1: đo trên BẢN GÓI (web-dua-len-netlify/) — đúng thứ thầy đưa lên mạng, không phải mã gốc.
+const APP = process.env.APP_GOI === "1" ? require("./dong-goi.js").RA : path.join(__dirname, "..", "vocab-app");
 const NGHIEM = process.env.REQUIRE_BROWSER === "1";
 
 function boQua(lyDo) {
@@ -85,7 +86,7 @@ localStorage.setItem("vocab_student", JSON.stringify({
 // Số phiên bản cache đang khai trong service-worker.js — đọc thẳng từ file để
 // phép thử không bao giờ lệch với mã thật.
 const CACHE_MONG_DOI = (fs.readFileSync(path.join(APP, "service-worker.js"), "utf8")
-  .match(/const CACHE = "([^"]+)"/) || [])[1];
+  .match(/const CACHE\s*=\s*"([^"]+)"/) || [])[1];
 
 const ketQua = [];
 const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" });
@@ -148,6 +149,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       boQua("Không mở được Chromium — " + e.message);
     }
   }
+  require("./phong/phong.js")(browser);
 
   for (const may of MAY) {
     for (const trang of TRANG) {
@@ -1303,6 +1305,12 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (nhan.length >= 2 && Math.abs(nhan[0].top - nhan[1].top) > 2) loi.push("nhãn trạng thái xếp dọc");
           if (st.top < bac.bottom - 1 && st.right > bac.left) loi.push("nhãn đè cột ô bậc");
           if (ph.top > term.bottom - 2) loi.push("phiên âm rơi xuống dòng dù vừa");
+          // A12 (23/12): Lexend không có ɪ ʊ ʌ ʃ θ ː… nên mỗi máy mượn một phông khác cho các chữ đó.
+          // Nới phiên âm thêm ~8% (0,5px mỗi chữ) = máy có phông mượn rộng hơn; hàng vẫn phải giữ nguyên.
+          if (!document.fonts.check("16px Lexend") || ![...document.fonts].some(f => f.status === "loaded")) loi.push("chưa nạp được Lexend — đang đo nhầm phông");
+          r.querySelector(".ph").style.letterSpacing = ".5px";
+          if (r.querySelector(".ph").getBoundingClientRect().top > r.querySelector(".term").getBoundingClientRect().bottom - 2) loi.push("phông mượn cho phiên âm rộng hơn 8% là rớt dòng");
+          r.querySelector(".ph").style.letterSpacing = "";
           // khi đỏ: in chiều cao từng phần để biết cắt chỗ nào
           const phan = [".w-head", ".w-state", ".w-body", ".w-meta", ".w-nut"].map(s => s + " " + Math.round(r.querySelector(s).getBoundingClientRect().height)).join(" ");
           khung.innerHTML = ""; switchView("home");

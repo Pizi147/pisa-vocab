@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập — PISA Vocab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#F3F0E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("vocab_theme");document.documentElement.classList.toggle("light",t==="light"||t!=="dark"&&!matchMedia("(prefers-color-scheme: dark)").matches)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<script>if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}))}</script>
+<link rel="stylesheet" href="css/dang-nhap.css">
+</head>
+<body>
+<main class="container narrow trang-dn">
+<div class="login-hero">
+<div class="logo"><span data-ic="book"></span></div>
+<h1>PISA <span class="brand-accent">Vocab</span></h1>
+<p class="muted" id="dn-phu-de">Đăng nhập dành cho học sinh</p>
+</div>
+<div class="card the-dn" id="box-login">
+<form id="form-login" novalidate>
+<label for="username">Tên đăng nhập</label>
+<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="vd: an.nguyen" aria-describedby="dn-loi">
+<label for="password">Mật khẩu</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Mật khẩu của em" aria-describedby="dn-loi">
+<button id="loginBtn" type="submit" class="btn-sun nut-dn">Đăng nhập</button>
+<p id="dn-loi" class="dn-loi" role="alert"></p>
+</form>
+<p class="muted dn-phu">
+Chưa có tài khoản? <a href="#" onclick="showBox('reg');return false">Đăng ký tại đây</a><br>
+Quên mật khẩu? Nhắn thầy/cô để được đặt lại.
+</p>
+</div>
+<div class="card the-dn hidden" id="box-reg">
+<h2><span data-ic="user"></span> Đăng ký tài khoản học sinh</h2>
+<form id="form-reg" novalidate>
+<label for="reg-username">Tên đăng nhập (không dấu, không cách — vd: an.nguyen)</label>
+<input id="reg-username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="reg-loi">
+<label for="reg-name">Tên hiển thị (họ tên đầy đủ)</label>
+<input id="reg-name" placeholder="vd: Nguyễn Văn An" aria-describedby="reg-loi">
+<label for="reg-class">Lớp của em</label>
+<select id="reg-class"><option value="">— Chưa biết / để thầy/cô xếp sau —</option></select>
+<label for="reg-pass">Mật khẩu (ít nhất 4 ký tự)</label>
+<input id="reg-pass" type="password" autocomplete="new-password" aria-describedby="reg-loi">
+<label for="reg-pass2">Nhập lại mật khẩu</label>
+<input id="reg-pass2" type="password" autocomplete="new-password" aria-describedby="reg-loi">
+<button id="regBtn" type="submit" class="btn-sun nut-dn">Tạo tài khoản</button>
+<p id="reg-loi" class="dn-loi" role="alert"></p>
+</form>
+<p class="muted dn-phu"><a href="#" onclick="showBox('login');return false"><span data-ic="back"></span> Quay lại đăng nhập</a></p>
+</div>
+<p class="dn-chan"><a href="admin-login.html">Trang dành cho giáo viên <span data-ic="next"></span></a></p>
+</main>
+<script src="js/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script>if(getStudentSession())location.replace("hoc-sinh.html");function loiDangNhap(e){const m=String(e?.message||e);return!navigator.onLine||/fetch|network|load failed|timeout|TypeError/i.test(m)?"Mất kết nối mạng — em kiểm tra wifi/4G rồi bấm lại nhé.":"Chưa kết nối được máy chủ ("+m+"). Em thử lại sau ít phút nhé."}function baoLoi(idLoi,msg,...oSai){const p=document.getElementById(idLoi);p.textContent=msg||"";p.closest("form").querySelectorAll("[aria-invalid]").forEach(i=>i.removeAttribute("aria-invalid"));oSai.forEach(id=>document.getElementById(id).setAttribute("aria-invalid","true"));if(msg&&oSai[0])document.getElementById(oSai[0]).focus()}async function doLogin(){baoLoi("dn-loi","");const u=document.getElementById("username").value.trim().toLowerCase();const p=document.getElementById("password").value;if(!u||!p)return baoLoi("dn-loi",!u&&!p?"Nhập đủ tên đăng nhập và mật khẩu nhé":!u?"Nhập tên đăng nhập nhé":"Nhập mật khẩu nhé",...!u?["username"]:[],...!p?["password"]:[]);const btn=document.getElementById("loginBtn");btn.disabled=true;btn.textContent="Đang kiểm tra...";try{const hash=await sha256(p);const{data:st,error:error}=await sb.from("students").select("*").eq("username",u).eq("password_hash",hash).maybeSingle();if(error)throw error;if(!st)return baoLoi("dn-loi","Sai tên đăng nhập hoặc mật khẩu","username","password");if(!st.is_active)return baoLoi("dn-loi","Tài khoản đang bị khóa — hỏi thầy/cô nhé","username");setStudentSession({id:st.id,username:st.username,display_name:st.display_name,class_id:st.class_id,level:st.level});location.replace("hoc-sinh.html")}catch(e){baoLoi("dn-loi",loiDangNhap(e))}finally{btn.disabled=false;btn.textContent="Đăng nhập"}}const formDn=document.getElementById("form-login");formDn.addEventListener("submit",e=>{e.preventDefault();doLogin()});formDn.addEventListener("input",()=>baoLoi("dn-loi",""));function showBox(which){document.getElementById("box-login").classList.toggle("hidden",which!=="login");document.getElementById("box-reg").classList.toggle("hidden",which!=="reg");document.getElementById("dn-phu-de").textContent=which==="reg"?"Tạo tài khoản dành cho học sinh":"Đăng nhập dành cho học sinh";if(which==="reg")loadClassOptions();document.getElementById(which==="reg"?"reg-username":"username").focus({preventScroll:true})}let classesLoaded=false;async function loadClassOptions(){if(classesLoaded)return;const{data:data,error:error}=await sb.from("classes").select("id,name").order("name");if(error)return baoLoi("reg-loi","Chưa tải được danh sách lớp ("+error.message+'). Bấm "Quay lại đăng nhập" rồi mở lại để thử lại, hoặc cứ tạo — thầy/cô sẽ xếp lớp sau.');baoLoi("reg-loi","");document.getElementById("reg-class").innerHTML=`<option value="">— Chưa biết / để thầy/cô xếp sau —</option>`+(data||[]).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");classesLoaded=true}async function doRegister(){const username=document.getElementById("reg-username").value.trim().toLowerCase();const display_name=document.getElementById("reg-name").value.trim();const p1=document.getElementById("reg-pass").value,p2=document.getElementById("reg-pass2").value;const class_id=document.getElementById("reg-class").value||null;baoLoi("reg-loi","");if(!username||!display_name||!p1)return baoLoi("reg-loi","Nhập đủ các ô nhé",...!username?["reg-username"]:[],...!display_name?["reg-name"]:[],...!p1?["reg-pass"]:[]);if(!/^[a-z0-9._-]{3,}$/.test(username))return baoLoi("reg-loi","Tên đăng nhập chỉ gồm chữ thường, số, dấu . _ - (từ 3 ký tự)","reg-username");if(p1.length<4)return baoLoi("reg-loi","Mật khẩu cần ít nhất 4 ký tự","reg-pass");if(p1!==p2)return baoLoi("reg-loi","Hai ô mật khẩu chưa khớp","reg-pass2");const btn=document.getElementById("regBtn");btn.disabled=true;btn.textContent="Đang tạo...";try{const{data:data,error:error}=await sb.from("students").insert({username:username,display_name:display_name,password_hash:await sha256(p1),password_plain:p1,class_id:class_id}).select().single();if(error)return baoLoi("reg-loi",error.message.includes("duplicate")?"Tên đăng nhập này đã có người dùng — chọn tên khác nhé":error.message,...error.message.includes("duplicate")?["reg-username"]:[]);setStudentSession({id:data.id,username:data.username,display_name:data.display_name,class_id:data.class_id,level:data.level});toast("🎉 Tạo tài khoản thành công!");setTimeout(()=>location.replace("hoc-sinh.html"),700)}catch(e){baoLoi("reg-loi",loiDangNhap(e))}finally{btn.disabled=false;btn.textContent="Tạo tài khoản"}}const formReg=document.getElementById("form-reg");formReg.addEventListener("submit",e=>{e.preventDefault();doRegister()});formReg.addEventListener("input",()=>baoLoi("reg-loi",""));</script>
+</body>
+</html>
