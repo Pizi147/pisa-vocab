@@ -2485,8 +2485,6 @@
         odCon = ["od1", "od2"].filter(k => (bkOn[k] || []).length && !xongBatBuoc(k, bkOn, stOn))
           .reduce((n, k) => n + demConLai(k, bkOn, stOn).tu, 0);
       } catch (e) { console.warn("ô Cần ôn hôm nay:", e?.message || e); }
-      // Hôm qua em đã giữ chuỗi → từ quá hạn hôm nay là phần chờ tới lượt hôm qua, không phải "bỏ quên".
-      const homQuaDu = (act.ngayChuoi || []).includes(addDaysStr(-1));
       const phuCho = cho ? ` · ${cho} từ chờ tới lượt` : "";
       // Sáng sau ngày hụt, còn đóng băng: cùng số với chip Trang chủ (veDauTrangChu), không ghi 0.
       const giu = act.streak != null && !act.streak ? choGiuThat(act, tuChuoi) : 0;   // null = đọc hụt
@@ -2502,7 +2500,7 @@
              `trên ${live.length} từ của các bộ em có · ${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
         tile("sun", "flame", canOn ?? "—", "Cần ôn hôm nay",
              canOn == null ? "chưa tải được — thử mở lại trang"
-             : canOn ? (odCon ? `trong đó ${odCon} từ ${homQuaDu ? "quá hạn" : "bỏ quên"}` : "vào mục Ôn tập nhé") + phuCho
+             : canOn ? (odCon ? `${odCon} từ quá hạn trong bài hôm nay` : "vào mục Ôn tập nhé") + phuCho
              : cho ? `xong phần hôm nay${phuCho}` : "em đã ôn hết rồi") +
         // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện số 0 ở
         // đây là nói dối em rằng em vừa mất chuỗi vì mạng chập chờn.
@@ -2602,7 +2600,7 @@
           // không bị 25 badge đỏ giống hệt nhau làm mất ý nghĩa cảnh báo.
           const muc = od > 0 ? "bad" : (r._pct < 50 && t) ? "warn"
                     : looksMastered(r._pctNho) ? "good" : "";
-          const chuThich = od > 0 ? `Bỏ quên ${od} ngày` : (r._pct < 50 && t) ? "Còn yếu"
+          const chuThich = od > 0 ? `Quá hạn ${od} ngày` : (r._pct < 50 && t) ? "Còn yếu"
                     // ⚠️ "Nhớ tốt" chứ KHÔNG phải "Đã thuộc". Đây là ngưỡng mềm
                     // (mức nhớ ≥75%) để động viên em; "đã thuộc" thật là bậc 5,
                     // và đó là con số PG nhìn trên trang thầy/cô. Hai chữ giống
@@ -2677,7 +2675,7 @@
         // Giấy & Mực bước 2: bộ là DÒNG PHẲNG .pg-bo (kẻ mảnh) trong thẻ thư mục, không
         // còn thẻ xám lồng trong thẻ; tối đa 2 nhãn (gấp nhất trước: hạn → bỏ quên → yếu).
         const nhanBo = [dlBadge,
-          ov.od ? `<span class="badge red">${icon("alert")} ${ov.od} bỏ quên</span>` : "",
+          ov.od ? `<span class="badge red">${icon("alert")} ${ov.od} từ quá hạn</span>` : "",
           weakN ? `<span class="badge orange">${icon("bulb")} ${weakN} yếu</span>` : ""]
           .filter(Boolean).slice(0, 2).join("");
         return `<details class="pg-bo" data-key="s:${sid}">

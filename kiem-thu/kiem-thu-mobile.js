@@ -235,7 +235,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
             <div class="card set-card sc-mine">
               <h3 class="sc-title">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</h3>
               <div class="sc-tags"><span class="badge red">Trễ hạn 12 ngày · 21 từ chưa học</span>
-                <span class="badge red">Bỏ quên 5 từ · 12n</span></div>
+                <span class="badge red">5 từ quá hạn · 12 ngày</span></div>
               <div class="sc-day">
                 <div class="sc-bar"><span class="sc-thanh"><span class="sc-thanh-o red" style="width:19%"></span></span>
                   <b>129/130</b></div>
@@ -1596,7 +1596,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       <div class="viec-ds"><div class="viec-trong">
         <div class="ac-row" data-khoi="bo">
           <span class="cham-muc lv2"><i></i>Gấp</span>
-          <span class="ac-main"><b>CP.FT130 - SEP W1</b> quá hạn 4 ngày — 12 em chưa học hết
+          <span class="ac-main"><b>CP.FT130 - SEP W1</b> trễ hạn 4 ngày — 12 em chưa học hết
             <span class="muted">(Trang (8), Ngọc (5), Minh (3)…) · giao cho lớp CP.FT130</span></span>
           <span class="ac-act">
             <button class="btn-sm btn-ghost">Dời hạn</button>

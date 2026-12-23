@@ -56,11 +56,11 @@ Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. 
 | Số lần quên để tính "hay quên" | 2 | Chỉ đếm lần quên trong **30 ngày gần nhất**. Số nhỏ = nhiều từ bị ôn dày |
 | Tái dùng câu đã đúng sau (ngày) | 7 | Nhỏ = đỡ hết câu nhưng lặp nhiều |
 | Trọng số bậc | 70 | Hai ô này phải cộng lại bằng **100** |
-| Trọng số độ chính xác | 30 | Tăng = % thuộc theo sát phong độ gần đây hơn |
+| Trọng số độ chính xác | 30 | Tăng = mức nhớ theo sát phong độ gần đây hơn |
 | Cảnh báo khi còn ≤ N câu | 2 | Tăng = chuông nhắc soạn thêm câu sớm hơn |
 | % cộng khi lật thẻ lần đầu | 5 | Cộng đúng một lần cho mỗi từ |
 
-**% thuộc của một từ** = 70 × bậc/5 + 30 × tỷ lệ đúng 10 lần đầu-ngày gần nhất + 5 nếu đã lật thẻ.
+**Mức nhớ của một từ** = 70 × bậc/5 + 30 × tỷ lệ đúng 10 lần đầu-ngày gần nhất + 5 nếu đã lật thẻ.
 Ví dụ: bậc 4, đúng 8/10, chưa lật thẻ → 56 + 24 = **80%**.
 
 ⚠️ Đổi khoảng ôn chỉ áp cho **lần hẹn sau**; từ đang có ngày hẹn giữ ngày cũ. Đổi trọng số thì % của **cả trường** đổi ngay.

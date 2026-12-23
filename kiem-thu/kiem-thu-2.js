@@ -760,7 +760,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       don = mucDau(false);
       try {
         const v = await xem();
-        if (/bỏ quên/.test(v.em)) loi.push(`sáng mai, trang em: "${v.em}"`);
+        if (!/\d+ từ quá hạn trong bài hôm nay/.test(v.em)) loi.push(`sáng mai, trang em: "${v.em}"`);
         const qh = v.quaHan?.textContent.replace(/\s+/g, " ").trim();
         if (/\bred\b/.test(v.quaHan?.className || "") || !/chờ tới lượt/.test(qh)) loi.push(`sáng mai, trang thầy ô quá hạn đỏ/thiếu 'chờ tới lượt': "${qh}"`);
       } finally { don(); }
@@ -1036,12 +1036,12 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/quá hạn\/em/.test(khong.lop)) loi.push("dựng sai cảnh: Lớp & HS không flow mà không có 'quá hạn/em'");
       else if (/quá hạn\/em/.test(co.lop)) loi.push(`Lớp & HS vẫn ghi quá hạn/em khi em chỉ chờ tới lượt: "${co.lop.slice(0, 120)}"`);
       if (co.td === khong.td) loi.push("Tiến độ ô 'Từ đã quá hạn' không đổi khi bỏ dấu flow — vẫn đếm phần chờ");
-      const soBq = h => +((cuoiLop(h).match(/Từ bị bỏ quên \(quá hạn ôn\): (\d+)/) || [0, 0])[1]);
-      if (soBq(khong.bc) - soBq(co.bc) !== 12) loi.push(`báo cáo tuần 'Từ bị bỏ quên': có flow ${soBq(co.bc)}, không flow ${soBq(khong.bc)} (phải chênh 12)`);
-      if (/Bỏ quên 12/.test(co.the)) loi.push("thẻ bộ trang thầy vẫn 'Bỏ quên 12 từ'");
-      if (!/Bỏ quên 12/.test(khong.the)) loi.push("dựng sai cảnh: thẻ bộ trang thầy không flow thiếu 'Bỏ quên 12'");
-      if (/12 bỏ quên/.test(co.em)) loi.push("thẻ bộ trang em vẫn '12 bỏ quên'");
-      if (!/12 bỏ quên/.test(khong.em)) loi.push("dựng sai cảnh: thẻ bộ trang em không flow thiếu '12 bỏ quên'");
+      const soBq = h => +((cuoiLop(h).match(/Từ quá hạn ôn: (\d+)/) || [0, 0])[1]);
+      if (soBq(khong.bc) - soBq(co.bc) !== 12) loi.push(`báo cáo tuần 'Từ quá hạn ôn': có flow ${soBq(co.bc)}, không flow ${soBq(khong.bc)} (phải chênh 12)`);
+      if (/12 từ quá hạn/.test(co.the)) loi.push("thẻ bộ trang thầy vẫn '12 từ quá hạn'");
+      if (!/12 từ quá hạn/.test(khong.the)) loi.push("dựng sai cảnh: thẻ bộ trang thầy không flow thiếu '12 từ quá hạn'");
+      if (/12 từ quá hạn/.test(co.em)) loi.push("thẻ bộ trang em vẫn '12 từ quá hạn'");
+      if (!/12 từ quá hạn/.test(khong.em)) loi.push("dựng sai cảnh: thẻ bộ trang em không flow thiếu '12 từ quá hạn'");
       return loi.length ? loi.join(" · ") : true;
     } finally {
       F.win.eval(`student.id = ${JSON.stringify(svCu[0])}; student.class_id = ${JSON.stringify(svCu[1])}; curBuckets = null; bustQueryCache();`);
@@ -1080,11 +1080,11 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     if (!/Trần Bảo Ngọc còn 8 từ/.test(h)) loi.push("không nói 'còn 8 từ' (trước: 'Trần Bảo Ngọc (8)')");
     return loi.length ? loi.join(" · ") : true;
   });
-  check("GIAO DIỆN U2: badge hạn của bộ nói bằng chữ (hôm nay / trễ 1 ngày / trễ ≥2 ngày), không chấm màu 🟠🔴", () => {
+  check("GIAO DIỆN U2: badge hạn của bộ nói bằng chữ (hôm nay / quá hạn 1 ngày / quá hạn ≥2 ngày), không chấm màu 🟠🔴", () => {
     const m = A.src.match(/function badgeHanBo[\s\S]*?\n    \}/);
     if (!m) return "không thấy badgeHanBo";
     if (/🟠|🔴/.test(m[0])) return "còn chấm màu emoji — nghĩa chỉ nằm trong tooltip";
-    return /trễ 1 ngày/.test(m[0]) && /trễ ≥2 ngày/.test(m[0]) && /hôm nay/.test(m[0]) ? true : "thiếu chữ cho một mức";
+    return /quá hạn 1 ngày/.test(m[0]) && /quá hạn ≥2 ngày/.test(m[0]) && /hôm nay/.test(m[0]) ? true : "thiếu chữ cho một mức";
   });
   await check("GIAO DIỆN U2: Lớp & HS — học hôm qua không gắn nhãn 'im ắng 1 ngày'; mật khẩu không lưu ghi 'không lưu', không phải '(ẩn)'", async () => {
     const id = "sU2h", nS = DB.students.length, nA = DB.question_attempts.length;
@@ -1334,7 +1334,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/\b4 quá hạn\/em/.test(txt(the))) loi.push(`thẻ lớp phải '4 quá hạn/em': "${txt(the).slice(0, 120)}"`);
       W.eval("_quickKey = 'overdue'; renderQuickChips()");
       const dong = [...d.querySelectorAll("#pg-quick-result .rowlink")].find(b => /sA1/.test(b.getAttribute("onclick")));
-      if (!/\b4 quá hạn/.test(txt(dong))) loi.push(`chip 'Em bỏ quên nhiều từ' phải ghi 4 quá hạn: "${txt(dong)}"`);
+      if (!/\b4 quá hạn/.test(txt(dong))) loi.push(`chip 'Em có từ quá hạn' phải ghi 4 quá hạn: "${txt(dong)}"`);
       W.eval("_quickKey = null; renderQuickChips()");
       await W.eval("openClassProgress('cA1')");
       for (let k = 0; k < 100 && !d.querySelector("#pgc-chart .kpi"); k++) await new Promise(r => setTimeout(r, 20));
@@ -1345,7 +1345,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const o = [...d.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đã quá hạn/.test(t.textContent));
       if (txt(o?.querySelector(".t-val")) !== "4") loi.push(`trang một em số chính phải 4: "${txt(o)}"`);
       if (!/· 3 chờ tới lượt/.test(txt(o))) loi.push(`trang một em thiếu '· 3 chờ tới lượt': "${txt(o)}"`);
-      if (/không bỏ quên/.test(txt(o))) loi.push(`ô đang hiện số > 0 mà ghi 'không bỏ quên': "${txt(o)}"`);
+      if (/không từ nào quá hạn/.test(txt(o))) loi.push(`ô đang hiện số > 0 mà ghi 'không từ nào quá hạn': "${txt(o)}"`);
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); }
   });
@@ -1408,8 +1408,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const ly = id => r.find(x => x.id === id)?.lyDo;
     if (ly("e01") !== "chưa học buổi nào") loi.push(`e01: "${ly("e01")}"`);
     if (ly("e02") !== "im ắng 9 ngày") loi.push(`e02: "${ly("e02")}"`);
-    if (ly("e03") !== "im ắng 5 ngày · 4 từ bỏ quên") loi.push(`e03: "${ly("e03")}"`);
-    if (ly("e06") !== "20 từ bỏ quên") loi.push(`e06: "${ly("e06")}"`);
+    if (ly("e03") !== "im ắng 5 ngày · 4 từ quá hạn") loi.push(`e03: "${ly("e03")}"`);
+    if (ly("e06") !== "20 từ quá hạn") loi.push(`e06: "${ly("e06")}"`);
     if (r[0] && (r[0].ten !== "Em 01" || r[0].lop !== "8A1")) loi.push(`thiếu tên/lớp: ${JSON.stringify(r[0])}`);
     return loi.length ? loi.join(" · ") : true;
   });
@@ -1915,7 +1915,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       W.eval("_quickKey = 'overdue'; renderQuickChips()");
       const dong = [...d.querySelectorAll("#pg-quick-result .rowlink")].find(b => /sE1a/.test(b.getAttribute("onclick")));
       const t = chuE1(dong), loi = [];
-      if (!dong) return "em không có trong chip 'Em bỏ quên nhiều từ'";
+      if (!dong) return "em không có trong chip 'Em có từ quá hạn'";
       if (/im ắng 8 ngày/.test(t)) loi.push(`còn đếm thô 8 ngày: "${t}"`);
       if (!/im ắng 2 ngày/.test(t)) loi.push(`thiếu 'im ắng 2 ngày': "${t}"`);
       return loi.length ? loi.join(" · ") : true;
@@ -2509,7 +2509,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     d.querySelector(".modal-back [data-no]")?.click();
     await p;
     if (!DB.classes.some(c => c.id === "c1")) return "dựng sai cảnh: lớp bị xoá thật";
-    return /bỏ gán/.test(t) ? true : `hộp xoá lớp chưa nói bộ đã giao bị bỏ gán: "${t.slice(0, 200)}"`;
+    return /thôi giao/.test(t) ? true : `hộp xoá lớp chưa nói bộ đã giao cũng thôi giao: "${t.slice(0, 200)}"`;
   });
 
   await check("RÀ SOÁT 20/12 logic-thay #8: tick 'đã xong' ở Chi tiết bộ cũng ÉP BẬC 1 từ em chưa học (như nút ở Việc cần làm)", async () => {

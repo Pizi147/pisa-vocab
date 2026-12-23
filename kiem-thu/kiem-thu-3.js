@@ -967,6 +967,11 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       ["thầy: '3 từ chưa học được đưa vào' đọc thành 'chưa học được'", ["admin.html"], /từ chưa học được đưa vào/, /từ em chưa học đã vào lịch ôn/],
       ["thầy: không 'ép bậc 1', 'nâng bậc' trong lời báo", ["admin.html"], /Không (ép|nâng) được bậc/, /Chưa đưa được từ vào lịch ôn/],
       ["'Tỷ lệ' một cách viết", THAY, /Tỉ lệ/],
+      // ===== Vòng 2b (PG duyệt B6–B14, 23/12) — một việc một tên =====
+      ["B6: từ trễ chỉ gọi 'quá hạn', không 'bỏ quên' (nghe như trách em) / 'từ trễ'", MOI_TEP, /bỏ quên|từ trễ|\} trễ (1|≥)/i, /từ quá hạn trong bài hôm nay/],
+      ["B7: bộ thì 'trễ hạn', 'quá hạn' chỉ dành cho từ", MOI_TEP, /(?<!\p{L})bộ (giao )?(đã )?quá hạn|esc\((target|x\.title)\)\}(<\/b>)? (<b>)?quá hạn/iu],
+      ["B8: thanh % gọi 'mức nhớ'; 'thuộc' chỉ dành cho bậc 5", MOI_TEP, /mức thuộc|%\s*(<b>)?(thuộc|nhớ)(?!\p{L})|TB thuộc/iu],
+      ["B9: 'Giao' ở mọi nơi, không 'gán' (bỏ gán → thôi giao)", ["admin.html", ...MOI_TEP], /(?<!\p{L})gán(?!\p{L})/iu, /✕ thôi giao/],
     ];
     for (const [ten, tep, cam, co] of BANG) check("VÒNG 2 C: " + ten, () => {
       for (const t of tep) { const m = chuHien(t).match(cam); if (m) return `${t} còn "${m[0]}"`; }

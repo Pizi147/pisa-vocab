@@ -1158,15 +1158,15 @@ function setSummaryBadge(i, opt = {}) {
   if (i.dlOver && i.unfinished)
     // ⚠️ HAI LOẠI "QUÁ HẠN" KHÁC NHAU, PHẢI NHÌN RA NGAY.
     //
-    //   [lịch] calendar TRỄ HẠN NỘP — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
-    //   [ngủ]  sleep    BỎ QUÊN ÔN  — từ đã tới ngày ôn theo lịch mà em không vào làm.
+    //   [lịch] calendar TRỄ HẠN (của BỘ) — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
+    //   [ngủ]  sleep    QUÁ HẠN (của TỪ) — từ đã tới ngày ôn theo lịch mà em không vào làm.
     //
     // Trước đây cả hai cùng icon cảnh báo và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
     // PG phải đọc hết mới phân biệt được. Nay khác hẳn ICON và chữ khác nhau ngay
-    // TỪ ĐẦU ("Trễ hạn…" / "Bỏ quên…"), nên liếc qua là biết.
+    // TỪ ĐẦU ("Trễ hạn…" / "N từ quá hạn…"), nên liếc qua là biết.
     return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate} ngày · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">${icon("sleep")} Bỏ quên ${i.od} từ · ${i.odMax} ngày</span>`;
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã qua ngày ôn mà chưa ôn — lâu nhất ${i.odMax} ngày">${icon("sleep")} ${i.od} từ quá hạn · ${i.odMax} ngày</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">${icon("clock")} ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;

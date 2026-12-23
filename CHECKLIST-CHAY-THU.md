@@ -13,7 +13,7 @@ Web chạy thử ở máy vẫn nối vào **đúng cơ sở dữ liệu thật*
 2. Vào **Quản trị → Lớp & Học sinh**, tạo:
    - Lớp mới tên `ZZ - Lớp thử`
    - Học sinh: tên đăng nhập `test01`, mật khẩu `test123`, xếp vào lớp `ZZ - Lớp thử`
-3. Vào **Bộ từ vựng**, tạo bộ `ZZ - Bộ thử`, nhập khoảng 8–10 từ, rồi **gán cho lớp `ZZ - Lớp thử`** kèm deadline là **ngày hôm qua** (để thử phần quá hạn).
+3. Vào **Bộ từ vựng**, tạo bộ `ZZ - Bộ thử`, nhập khoảng 8–10 từ, rồi **giao cho lớp `ZZ - Lớp thử`** kèm hạn học xong là **ngày hôm qua** (để thử phần quá hạn).
 4. Vào **Kho câu hỏi**, chọn bộ thử, dán vài câu có `**từ**` để có dữ liệu.
    - [ ] Dán **lại y hệt** lần nữa → mỗi dòng hiện "✔ đã có trong kho", kho **không** thêm câu trùng
 
@@ -103,7 +103,7 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 
 ### Chế độ sáng
 - [ ] Hình người → nút đổi nền → **đọc được mọi chữ**, không ô nào tàng hình
-- [ ] Đặc biệt: thanh **% thuộc**, ô nhập, badge, biểu đồ
+- [ ] Đặc biệt: thanh **mức nhớ**, ô nhập, badge, biểu đồ
 - [ ] Đổi lại nền tối, tải lại trang vẫn nhớ lựa chọn
 
 ---

@@ -134,7 +134,7 @@
       <!-- Đề xuất A4: tên ≤ 8 em cần nhắc hôm nay + nút chép để dán Zalo nhóm lớp (veNhac). -->
       <!-- Trước khi tải: tiêu đề + khung chờ xám (E1.5) — veNhac vẽ đè. -->
       <section class="ov-nhac" id="ov-nhac" aria-labelledby="ov-nhac-tieu">
-        <div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">im ắng ≥ 3 ngày hoặc có từ trễ ≥ 1 ngày</span></h2></div>
+        <div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">im ắng ≥ 3 ngày hoặc có từ quá hạn ≥ 1 ngày</span></h2></div>
         <div class="sk sk-row"></div><div class="sk sk-row"></div>
       </section>
 
@@ -183,7 +183,7 @@
         <div class="section-title"><h2>Theo lớp</h2><span class="line"></span>
           <select id="pg-cls-sort" class="nho-loc" aria-label="Sắp xếp các lớp" onchange="renderProgressClasses()" style="max-width:220px;margin:0">
             <option value="order">Thứ tự đã xếp</option>
-            <option value="overdue">Quá hạn nhiều</option>
+            <option value="overdue">Nhiều từ quá hạn</option>
             <option value="quiet">Em im ắng nhiều</option>
             <option value="acc">Tỷ lệ đúng thấp</option>
           </select>
@@ -290,7 +290,7 @@
             <div class="field" style="flex:1 1 200px"><label>Bộ từ vựng</label><select id="dt-set" onchange="renderDetail()"></select></div>
             <div class="field" style="flex:1 1 160px"><label>Trạng thái</label><select id="dt-status" class="nho-loc" onchange="renderDetail()">
               <option value="">Tất cả</option>
-              <option value="overdue">Đã quá hạn (bỏ quên)</option>
+              <option value="overdue">Từ quá hạn</option>
               <option value="due">Đến hạn ôn hôm nay</option>
               <option value="pending">Chờ duyệt "đã thuộc"</option>
               <option value="new">Chưa học</option>
@@ -301,9 +301,9 @@
             </select></div>
             <div class="field" style="flex:1 1 180px"><label>Sắp xếp</label><select id="dt-sort" onchange="renderDetail()">
               <option value="abc">Từ A → Z</option>
-              <option value="mem_asc">% thuộc thấp → cao (cần chú ý)</option>
+              <option value="mem_asc">Mức nhớ thấp → cao (cần chú ý)</option>
               <option value="overdue">Quá hạn lâu nhất lên đầu</option>
-              <option value="mem_desc">% thuộc cao → thấp</option>
+              <option value="mem_desc">Mức nhớ cao → thấp</option>
               <option value="acc_asc">Tỷ lệ đúng thấp → cao</option>
               <option value="acc_desc">Tỷ lệ đúng cao → thấp</option>
               <option value="due">Ngày ôn gần nhất</option>
@@ -371,7 +371,7 @@
         <span class="spacer" style="flex:1"></span>
         <select id="set-bulk-group" aria-label="Nhóm để xếp các bộ đang chọn vào" style="max-width:220px;margin:0"></select>
         <button class="btn-sm btn-ghost" onclick="bulkSetGroup()"><span data-ic="folder"></span> Xếp vào nhóm</button>
-        <button class="btn-sm btn-ghost" onclick="bulkAssignSets()"><span data-ic="target"></span> Gán cho lớp/HS</button>
+        <button class="btn-sm btn-ghost" onclick="bulkAssignSets()"><span data-ic="target"></span> Giao cho lớp/HS</button>
         <button class="btn-sm btn-ghost" onclick="bulkPublish(true)"><span data-ic="globe"></span> Công khai</button>
         <button class="btn-sm btn-ghost" onclick="bulkPublish(false)"><span data-ic="lock"></span> Giới hạn</button>
         <button class="btn-sm btn-red" onclick="bulkDeleteSets()"><span data-ic="trash"></span> Xóa</button>
@@ -419,10 +419,10 @@
         <summary style="cursor:pointer"><b><span data-ic="target"></span> Ai được học bộ này?</b></summary>
         <div id="sd-publish" style="margin:14px 0"></div>
         <div class="field-row" style="border-top:1px solid var(--border);padding-top:14px">
-          <div class="field"><label for="sd-asg-class">Gán cho lớp</label><select id="sd-asg-class"></select></div>
+          <div class="field"><label for="sd-asg-class">Giao cho lớp</label><select id="sd-asg-class"></select></div>
           <div class="field"><label for="sd-asg-student">Hoặc chỉ một em trong lớp</label><select id="sd-asg-student"></select></div>
           <div class="field"><label for="sd-asg-deadline">Hạn học xong (tùy chọn)</label><input type="date" id="sd-asg-deadline"></div>
-          <div class="field" style="flex:0 0 auto"><button onclick="addAssignment()">Gán</button></div>
+          <div class="field" style="flex:0 0 auto"><button onclick="addAssignment()">Giao</button></div>
         </div>
         <div id="sd-asg-list" style="margin-top:14px"></div>
       </details>
@@ -488,7 +488,7 @@
         <span class="sep">›</span><span class="cur"><span data-ic="pencil"></span> Kho câu hỏi</span>
       </div>
       <h1><span data-ic="pencil"></span> Kho câu hỏi</h1>
-      <p class="muted">Dán câu văn thật, bọc từ cần luyện trong <code>**...**</code> — hệ thống TỰ nhận diện từ và gán vào đúng từ trong bộ. Dòng nào có từ không thuộc bộ sẽ bị báo lỗi, không được lưu.
+      <p class="muted">Dán câu văn thật, bọc từ cần luyện trong <code>**...**</code> — hệ thống TỰ nhận diện từ và xếp câu vào đúng từ trong bộ. Dòng nào có từ không thuộc bộ sẽ bị báo lỗi, không được lưu.
         <br>Một câu dùng được cho <b>cả hai dạng điền từ</b> (trắc nghiệm và tự gõ) — không phải soạn riêng.</p>
       <div class="card">
         <div class="field-row" style="margin-bottom:12px">
@@ -544,7 +544,7 @@
           <div class="cfg-item"><label>Số lượt bài tập / bộ / ngày (3)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-rounds" type="number" min="1" max="10">
             <div class="cfg-help">Giới hạn số lượt làm <b>bài tập trong bộ</b> mỗi ngày cho <b>các dạng lấy câu từ kho</b> (Điền từ vào câu, Điền từ — tự gõ) — vì kho câu có hạn. Các dạng tự sinh (trắc nghiệm nghĩa, nối từ...) <b>không bị giới hạn</b>. <b>Không áp cho buổi Ôn tập</b>: buổi ôn luôn tối đa 3 lượt. Chỉ <b>lượt đầu tiên trong ngày</b> mới ảnh hưởng lịch ôn; các lượt sau chỉ để luyện thêm.
-            <br><br><b>Lưu ý chung khi đổi tham số:</b> khoảng ôn mới chỉ áp cho <b>lần hẹn sau</b> — từ đang có ngày hẹn giữ nguyên ngày cũ. Đổi trọng số thì % thuộc của <b>cả trường</b> đổi ngay, kéo theo số "Nhớ tốt" và việc mở dạng tự gõ cho từng từ.</div></div>
+            <br><br><b>Lưu ý chung khi đổi tham số:</b> khoảng ôn mới chỉ áp cho <b>lần hẹn sau</b> — từ đang có ngày hẹn giữ nguyên ngày cũ. Đổi trọng số thì mức nhớ của <b>cả trường</b> đổi ngay, kéo theo số "Nhớ tốt" và việc mở dạng tự gõ cho từng từ.</div></div>
 
           <div class="cfg-item"><label>Hệ số rút ngắn khi hay quên (0.7)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lapsefactor" type="number" step="0.05" min="0.1" max="1">
@@ -558,13 +558,13 @@
             <input id="cfg-reuse" type="number" min="1" max="60">
             <div class="cfg-help">Câu học sinh đã trả lời đúng sẽ không xuất hiện lại. Nhưng khi <b>hết câu mới</b> trong buổi ôn, hệ thống được phép dùng lại câu đã đúng nếu đã qua đủ số ngày này. Đặt nhỏ = đỡ hết câu nhưng lặp nhiều; đặt lớn = đa dạng hơn nhưng cần kho câu dày.</div></div>
 
-          <div class="cfg-item"><label>Trọng số bậc trong % nhớ (70)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
+          <div class="cfg-item"><label>Trọng số bậc trong mức nhớ (70)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-stagew" type="number" min="0" max="100">
-            <div class="cfg-help">Thanh <b>% thuộc</b> của mỗi từ = (trọng số bậc × bậc/5) + (trọng số chính xác × tỷ lệ đúng gần đây) + thưởng flashcard. Phần này thưởng cho <b>độ bền trí nhớ</b> — từ càng lên bậc cao càng nhiều điểm. Nên để tổng hai trọng số bằng 100.</div></div>
+            <div class="cfg-help">Thanh <b>mức nhớ</b> của mỗi từ = (trọng số bậc × bậc/5) + (trọng số chính xác × tỷ lệ đúng gần đây) + thưởng flashcard. Phần này thưởng cho <b>độ bền trí nhớ</b> — từ càng lên bậc cao càng nhiều điểm. Nên để tổng hai trọng số bằng 100.</div></div>
 
           <div class="cfg-item"><label>Trọng số độ chính xác (30)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-accw" type="number" min="0" max="100">
-            <div class="cfg-help">Phần còn lại của <b>% thuộc</b>, thưởng cho việc <b>trả lời đúng</b> trong 10 lần-đầu-ngày gần nhất. Tăng số này = % thuộc phản ánh phong độ hiện tại nhiều hơn; giảm = phản ánh thâm niên học từ nhiều hơn.</div></div>
+            <div class="cfg-help">Phần còn lại của <b>mức nhớ</b>, thưởng cho việc <b>trả lời đúng</b> trong 10 lần-đầu-ngày gần nhất. Tăng số này = mức nhớ phản ánh phong độ hiện tại nhiều hơn; giảm = phản ánh thâm niên học từ nhiều hơn.</div></div>
 
           <div class="cfg-item"><label>Cảnh báo khi còn ≤ N câu (2)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-lowq" type="number" min="0" max="10">
@@ -572,7 +572,7 @@
 
           <div class="cfg-item"><label>% cộng 1 lần khi lật thẻ flashcard lần đầu (5)<i class="info-dot" role="button" tabindex="0" aria-label="Xem giải thích" onclick="toggleHelp(this)">i</i></label>
             <input id="cfg-fcbonus" type="number" min="0" max="20">
-            <div class="cfg-help">Học sinh lật thẻ flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần lật thẻ đầu tiên được cộng thêm chừng này % vào thanh % thuộc, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
+            <div class="cfg-help">Học sinh lật thẻ flashcard <b>không làm đổi lịch ôn</b> (chỉ bài tập mới đổi lịch). Nhưng lần lật thẻ đầu tiên được cộng thêm chừng này % vào thanh mức nhớ, để ghi nhận em đã bắt đầu tiếp cận từ. Cộng <b>một lần duy nhất</b>, không cộng dồn.</div></div>
         </div>
         <div class="cfg-luu">
           <button onclick="saveSrsConfig()"><span data-ic="save"></span> Lưu cài đặt</button>
@@ -1281,9 +1281,9 @@
                od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
       veBangTin();
       const unassigned = sets0.filter(s => !s.is_published && !(asg || []).some(a => a.set_id === s.id)).length;
-      // lối vào "bộ chưa gán" cũ (ở hàng chip lớp) — giữ, đặt cạnh tiêu đề Các lớp
+      // lối vào "bộ chưa giao" cũ (ở hàng chip lớp) — giữ, đặt cạnh tiêu đề Các lớp
       document.getElementById("ov-lop-phu").innerHTML = "bấm vào lớp để xem từng em"
-        + (unassigned ? ` · <a href="#" onclick="showTab('sets');return false">${unassigned} bộ chưa gán</a>` : "");
+        + (unassigned ? ` · <a href="#" onclick="showTab('sets');return false">${unassigned} bộ chưa giao</a>` : "");
 
       // --- biểu đồ toàn hệ thống (có nút chọn 7/14/30/90 ngày) ---
       // BỐN Ô cho toàn trường (PG chốt 02/09/2026): "Em có học" và "Câu/em/ngày"
@@ -1355,7 +1355,7 @@
         .slice(0, toiDa)
         .map(x => ({ id: x.s.id, ten: x.s.display_name, lop: ctx.tenLop(x.s.class_id) || "",
           lyDo: [x.im === null ? "chưa học buổi nào" : laImAng(x.im) ? `im ắng ${x.im} ngày` : "",
-                 x.bq ? `${x.bq} từ bỏ quên` : ""].filter(Boolean).join(" · ") }));
+                 x.bq ? `${x.bq} từ quá hạn` : ""].filter(Boolean).join(" · ") }));
     }
     function vanBanNhac() {
       const [, m, d] = todayStr().split("-");
@@ -1377,7 +1377,7 @@
       const el = document.getElementById("ov-nhac");
       if (!el || !ovCache) return;
       const ds = ovCache.nhac || [], ta = el.querySelector("textarea.ov-nhac-chep");   // ô chép tay (máy chặn clipboard)
-      el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">im ắng ≥ 3 ngày hoặc có từ trễ ≥ 1 ngày</span></h2>
+      el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">im ắng ≥ 3 ngày hoặc có từ quá hạn ≥ 1 ngày</span></h2>
           ${ds.length ? `<button class="btn-ghost btn-sm" onclick="chepDsNhac()">${icon("clipboard")} Chép danh sách</button>` : ""}</div>`
         + (ds.length ? `<ul class="ov-nhac-ds">${ds.slice(0, 8).map(x => `<li><a href="#progress/student/${x.id}"
               onclick="openStudentProgress('${x.id}');return false">${esc(x.ten)}</a>
@@ -1416,7 +1416,7 @@
                + (T.coVaoLam > T.hoc ? ` · ${T.coVaoLam - T.hoc} em mới vào làm vài câu` : "")
                + (T.soEm - T.coVaoLam ? ` · ${T.soEm - T.coVaoLam} em chưa vào — bấm để xem` : "")) +
         // B5 (T2): ngưỡng ghi ngay trên tiêu đề — khác "Em cần nhắc" (trễ ≥ 1 ngày), số giữ nguyên
-        tile(san ? nChuY : "…", `Em cần chú ý <span class="tieu-nguong">im ắng / có từ trễ ≥ 3 ngày</span>`,
+        tile(san ? nChuY : "…", `Em cần chú ý <span class="tieu-nguong">im ắng / có từ quá hạn ≥ 3 ngày</span>`,
              san ? (nChuY ? "bấm để xem từng em" : "không em nào") : "đang kiểm tra…",
              nChuY ? "red" : "", nChuY ? "acFocus('hs')" : "") +
         tile(T.od, "Từ quá hạn",
@@ -1662,7 +1662,7 @@
           if (debtors.length) {
             const who = debtors.slice(0, 3).map(x => `${esc(x.s.display_name)} (${x.n} từ)`).join(", ");
             push(2, icon("alert"), "dl|" + a.id, debtors.length,
-              `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} <b>quá hạn ${late} ngày</b> mà
+              `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} <b>trễ hạn ${late} ngày</b> mà
                <b>${debtors.length} em chưa học hết từ</b>: ${who}${debtors.length > 3 ? "…" : ""}.
                <span class="muted">Các em này vẫn phải hoàn thành.</span>`,
               { t: "set", setId: a.set_id }, "Mở bộ để dời hạn hoặc đánh dấu xong");
@@ -1671,7 +1671,7 @@
             // tick "đã xong". Cho tick NGAY TẠI CHUÔNG, vì bắt PG đi mở bộ rồi mò
             // đúng dòng giao bài chính là lý do những mục này nằm lại mãi.
             push(0, icon("check"), "dlok|" + a.id, 0,
-              `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} quá hạn ${late} ngày nhưng
+              `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} trễ hạn ${late} ngày nhưng
                <b>mọi em đều đã học hết từ</b> — coi như hoàn thành.`,
               { t: "set", setId: a.set_id }, "Mở bộ từ",
               { nhan: "Đánh dấu xong", ham: `acDeadlineDone('${a.id}')` });
@@ -1833,7 +1833,7 @@
         push(2, icon("clock"), "longov|" + sid, g.n,
           `<b>${esc(stn(sid))}</b> có <b>${g.n} từ quá hạn ôn từ 7 ngày trở lên</b> (lâu nhất ${g.max} ngày):
            ${g.words.map(id => esc((words || []).find(w => w.id === id)?.term || "?")).join(", ")}…`,
-          { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ bị bỏ quên");
+          { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ quá hạn");
       });
 
       // 2) học sinh hết / sắp hết câu (chỉ xét từ đang học)
@@ -2242,7 +2242,7 @@
       if (x.kind === "deadline") {
         const no = x.debtors.length;
         const who = x.debtors.slice(0, 3).map(d => `${esc(d.s.display_name)} còn ${d.n} từ`).join(", ");
-        const cau = `<b>${esc(x.title)}</b> quá hạn ${x.late} ngày — `
+        const cau = `<b>${esc(x.title)}</b> trễ hạn ${x.late} ngày — `
           + (no ? `${no} em chưa học hết <span class="muted">(${who}${no > 3 ? "…" : ""}) · giao cho ${esc(x.target)}</span>`
                 : `mọi em đã học xong <span class="muted">· giao cho ${esc(x.target)}</span>`);
         const xong = [`check`, "Đánh dấu đã xong", `acDeadlineDone('${x.asgId}')`];
@@ -2609,7 +2609,7 @@
                     ${t.srsId ? `<input type="checkbox" data-srs="${t.srsId}"
                       onchange="tdTick('${t.srsId}', this.checked)">`
                       // dòng tạm (em chưa mở web): chưa có lịch ôn để dời/bỏ từng từ — dùng "Dời hạn bộ này"
-                      : `<input type="checkbox" disabled title="Em chưa mở web từ khi bộ quá hạn — dùng Dời hạn bộ này">`}
+                      : `<input type="checkbox" disabled title="Em chưa mở web từ khi bộ trễ hạn — dùng Dời hạn bộ này">`}
                     ${bacChipHtml({ stage: t.bac, recover_stage: t.hoi })}
                     <span class="td-mot-tu">${esc(t.term)}</span></label>`).join("")}</div>
                 ${b.asgId
@@ -3166,7 +3166,7 @@
             ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">${icon("alert")} ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
             <span class="muted lop-phu">${[c.level ? `Level ${esc(c.level)}` : "",
               quiet3.length ? "" : "cả lớp đều đặn",
-              clsDue ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue} từ đến hạn (hôm nay hoặc đã trễ)">${tbMoiEm(clsDue, act.length)} từ đến hạn/em</span>` : ""]
+              clsDue ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue} từ đến hạn (hôm nay hoặc đã quá hạn)">${tbMoiEm(clsDue, act.length)} từ đến hạn/em</span>` : ""]
               .filter(Boolean).join(" · ")}</span>
             ${c._virtual ? "" : `<span class="lop-nut">
               <button class="btn-ghost btn-sm" data-tip="Xem tiến độ lớp" onclick="openClassProgress('${c.id}')">${icon("chart")} Tiến độ</button>
@@ -3539,7 +3539,7 @@
       if (!await confirmBox({ title: `Xóa ${goiLop(ten)}?`, danger: true, okText: "Xóa lớp",
         message: si ? `<b>${si} em</b> trong lớp sẽ chuyển thành <b>chưa xếp lớp</b>, không em nào bị xóa.` : "Lớp chưa có em nào.",
         // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
-        note: "Các bộ đã giao cho lớp này cũng bị bỏ gán: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ." })) return;
+        note: "Các bộ đã giao cho lớp này cũng thôi giao: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ." })) return;
       const khoi = document.querySelector(`[data-class-wrap="${id}"]`);
       const cha = khoi?.parentNode, ke = khoi?.nextSibling;
       if (khoi) khoi.remove();                          // biến mất ngay
@@ -3803,7 +3803,7 @@
           ? `<span class="badge green">${icon("globe")} Công khai toàn trường</span>`
           : targets.length
             ? targets.slice(0, 4).map(a => `<span class="badge blue">${a.class_id ? icon("home") + " " + esc(cn(a.class_id)) : icon("user") + " " + esc(sn(a.student_id))}</span>`).join(" ") + (targets.length > 4 ? ` <span class="badge">+${targets.length - 4}</span>` : "")
-            : `<span class="badge orange">${icon("lock")} Chưa gán cho ai</span>`;
+            : `<span class="badge orange">${icon("lock")} Chưa giao cho ai</span>`;
         return `<div class="assign-row" style="gap:12px" data-set="${s.id}" ondragover="allowDrop(event)" ondrop="dropOnSet(event,this)">
           <span class="draghandle" draggable="true" ondragstart="dragStartSet(event,this.closest('[data-set]'))" title="Kéo để sắp xếp">⠿</span>
           <input type="checkbox" class="setchk" value="${s.id}" ${selectedSets.has(s.id) ? "checked" : ""} onchange="toggleSetSel('${s.id}',this.checked)">
@@ -3822,7 +3822,7 @@
             if (!nQ) return dem + ` <span class="badge red" data-tip="Chưa có câu điền từ — em vẫn làm được các dạng khác (chọn nghĩa, nối từ…)">${icon("alert")} chưa có câu hỏi</span>`;
             return dem + (thieu ? ` <span class="badge orange" data-tip="${thieu} từ chưa có câu hỏi nào">${icon("alert")} ${thieu} từ thiếu câu</span>` : "");
           })()}
-          <span class="set-giao" role="button" tabindex="0" onclick="quickAssign('${s.id}')" title="Bấm để gán nhanh">${asgHtml} ✎</span>
+          <span class="set-giao" role="button" tabindex="0" onclick="quickAssign('${s.id}')" title="Bấm để giao nhanh">${asgHtml} ✎</span>
           <!-- Một việc chính (Mở) + menu •••: bốn đường dẫn cạnh nhau làm dòng bộ dài
                gấp đôi và nút Xóa nằm sát nút Mở. -->
           <a href="#" onclick="openSetDetail('${s.id}');return false" title="Mở chi tiết">${icon("pencil")} Mở</a>
@@ -4072,18 +4072,18 @@
       const sn = id => students.find(x => x.id === id)?.display_name || "?";
       const cur = targets.map(a => `<div class="assign-row">
           <span class="who">${a.class_id ? icon("users") + " " + esc(cn(a.class_id)) : icon("user") + " " + esc(sn(a.student_id))}</span>
-          <a href="#" style="color:var(--red)" onclick="qaRemove('${a.id}','${setId}');return false">✕ bỏ gán</a></div>`).join("") || "<p class='muted'>Chưa gán cho ai</p>";
-      modal(`<h3>${icon("target")} Gán nhanh: ${esc(s.title)}</h3>
+          <a href="#" style="color:var(--red)" onclick="qaRemove('${a.id}','${setId}');return false">✕ thôi giao</a></div>`).join("") || "<p class='muted'>Chưa giao cho ai</p>";
+      modal(`<h3>${icon("target")} Giao nhanh: ${esc(s.title)}</h3>
         <div style="margin-bottom:10px">${s.is_published
           ? `<span class="badge green">${icon("globe")} Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',false)">Chuyển sang giới hạn</button>`
           : `<span class="badge orange">${icon("lock")} Giới hạn</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',true)">Công khai toàn trường</button>`}</div>
         <div class="field-row">
-          <div class="field"><label for="qa-class">Gán cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
+          <div class="field"><label for="qa-class">Giao cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
           <div class="field"><label for="qa-student">Hoặc chỉ một em trong lớp</label><select id="qa-student"></select></div>
           <div class="field"><label for="qa-deadline">Hạn học xong (tùy chọn)</label><input type="date" id="qa-deadline"></div>
-          <div class="field" style="flex:0 0 auto"><button onclick="qaAdd('${setId}')">Gán</button></div>
+          <div class="field" style="flex:0 0 auto"><button onclick="qaAdd('${setId}')">Giao</button></div>
         </div>
-        <h4 style="margin:12px 0 6px">Đang gán cho:</h4><div id="qa-list">${cur}</div>
+        <h4 style="margin:12px 0 6px">Đang giao cho:</h4><div id="qa-list">${cur}</div>
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       document.getElementById("qa-class").innerHTML = `<option value="">— chọn lớp —</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       qaFilter();
@@ -4101,14 +4101,14 @@
       // không thấy gì — và chẳng ai biết cho tới khi có em hỏi.
       const { error } = await sb.from("vocab_sets").update({ is_published: pub }).eq("id", setId);
       if (error) return toast((pub ? "Chưa mở được bộ: " : "Chưa giới hạn được bộ: ") + error.message, true);
-      toast(pub ? "Đã mở bộ cho mọi em" : "Đã giới hạn bộ (chỉ em được gán mới thấy)");
+      toast(pub ? "Đã mở bộ cho mọi em" : "Đã giới hạn bộ (chỉ em được giao mới thấy)");
       await loadSets(); quickAssign(setId);
     }
     // Hạn đã qua = bộ quá hạn ngay khi giao: mọi từ em chưa học bị ép thành nợ lúc em mở web (rà soát 20/12).
-    // Dùng cho cả ba chỗ giao: Chi tiết bộ, Gán nhanh, gán nhiều bộ (vòng 2 K2).
+    // Dùng cho cả ba chỗ giao: Chi tiết bộ, Giao nhanh, giao nhiều bộ (vòng 2 K2).
     function hanDaQua(d) {
       if (!d || d >= todayStr()) return false;
-      toast("Hạn phải từ hôm nay trở đi — ngày đã qua làm bộ quá hạn ngay khi giao", true);
+      toast("Hạn phải từ hôm nay trở đi — ngày đã qua làm bộ trễ hạn ngay khi giao", true);
       return true;
     }
     // Ô lớp vừa là "giao cả lớp" vừa là bộ lọc của ô em: đã chọn em thì CHỈ giao cho em đó.
@@ -4117,7 +4117,7 @@
     const tenDich = (classId, studentId) => studentId ? students.find(x => x.id === studentId)?.display_name || "em" : "cả lớp " + (classes.find(c => c.id === classId)?.name || "").replace(/^lớp\s+/i, "");
     const hoiBoGan = a => {
       const ten = esc((a?.class_id ? classes.find(c => c.id === a.class_id)?.name : students.find(x => x.id === a?.student_id)?.display_name) || "lớp / em này");
-      return confirmBox({ title: `Bỏ gán cho ${ten}?`, okText: "Bỏ gán", danger: true,
+      return confirmBox({ title: `Thôi giao cho ${ten}?`, okText: "Thôi giao", danger: true,
         message: `<b>${ten}</b> sẽ không còn thấy bộ này (trừ khi bộ đang công khai), hạn đã đặt cũng mất. Tiến độ các từ đã học vẫn giữ.` });
     };
     async function qaAdd(setId) {
@@ -4128,18 +4128,18 @@
       if (hanDaQua(deadline)) return;
       const ten = tenDich(classId, studentId);
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: setId, ...dichGiao(classId, studentId), deadline });
-      if (error) return toast(error.message.includes("duplicate") ? "Đã gán cho đối tượng này rồi" : error.message, true);
+      if (error) return toast(error.message.includes("duplicate") ? "Bộ này đã giao cho lớp / em đó rồi" : error.message, true);
       // ⚠️ Lệnh ghi THỨ HAI. Gán bộ cho một lớp thì phải giới hạn bộ lại, không thì
-      // cả trường vẫn thấy nó. Bản cũ bỏ qua lỗi ở đây rồi vẫn báo "Đã gán".
+      // cả trường vẫn thấy nó. Bản cũ bỏ qua lỗi ở đây rồi vẫn báo "Đã giao".
       const { error: e2 } = await sb.from("vocab_sets").update({ is_published: false }).eq("id", setId);
-      if (e2) toast("Đã gán, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: " + e2.message, true);
-      else toast("Đã gán cho " + ten);
+      if (e2) toast("Đã giao, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: " + e2.message, true);
+      else toast("Đã giao cho " + ten);
       await loadSets(); quickAssign(setId);
     }
     async function qaRemove(asgId, setId) {
       if (!await hoiBoGan((setsAsg[setId] || []).find(a => a.id === asgId))) return;
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", asgId);
-      if (error) return toast("Không bỏ gán được: " + error.message, true);
+      if (error) return toast("Chưa thôi giao được: " + error.message, true);
       await loadSets(); quickAssign(setId);
     }
     function toggleSetSel(id, on) { on ? selectedSets.add(id) : selectedSets.delete(id); updateSetSelCount(); }
@@ -4198,12 +4198,12 @@
         const em = students.filter(s => (s.class_id || null) === c.id);
         return em.length ? `<optgroup label="${esc(c.name)}">${em.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("")}</optgroup>` : "";
       }).join("");
-      modal(`<h3>${icon("target")} Gán ${selectedSets.size} bộ đã chọn</h3>
+      modal(`<h3>${icon("target")} Giao ${selectedSets.size} bộ đã chọn</h3>
         <label for="ba-targets">Chọn 1 hoặc nhiều lớp / học sinh (máy tính: giữ Ctrl để chọn nhiều)</label>
         <select id="ba-targets" multiple size="10" style="height:auto">${clsOpts}${stOpts}</select>
         <label for="ba-deadline">Hạn học xong chung (tùy chọn)</label><input type="date" id="ba-deadline">
-        <p class="muted">Các bộ đang "công khai toàn trường" sẽ được chuyển về chế độ giới hạn để việc gán có tác dụng.</p>
-        <button onclick="doBulkAssign()">Gán</button>
+        <p class="muted">Các bộ đang "công khai toàn trường" sẽ được chuyển về chế độ giới hạn để chỉ lớp / em được giao mới thấy.</p>
+        <button onclick="doBulkAssign()">Giao</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
     }
     async function doBulkAssign() {
@@ -4231,21 +4231,19 @@
       const has = new Set(exist.map(key));
       const fresh = rows.filter(r => !has.has(key(r)));
       const dup = rows.length - fresh.length;
-      let ok = 0;
       if (fresh.length) {
         const { error } = await sb.from("vocab_set_assignments").insert(fresh);
-        if (error) return toast("Lỗi khi gán: " + error.message, true);
-        ok = fresh.length;
+        if (error) return toast("Chưa giao được: " + error.message, true);
       }
       // ⚠️ Giới hạn bộ SAU KHI đã giao xong (như qaAdd). Bản cũ tắt công khai TRƯỚC:
       // rớt mạng ở bước giao là bộ đã ẩn với cả trường mà chưa lớp nào được giao —
       // mọi em mất bộ đó. Kiểm lỗi: bỏ qua là bộ vẫn công khai mà PG tưởng đã giao riêng.
       for (const lo of chiaLo(setIds)) {
         const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
-        if (eP) { loadSets(); return toast(`Đã gán ${ok} lượt, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: ` + eP.message, true); }
+        if (eP) { loadSets(); return toast(`Đã giao, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: ` + eP.message, true); }
       }
       closeModal();
-      toast(`Đã gán ${ok} lượt${dup ? ` (${dup} lượt đã tồn tại, bỏ qua)` : ""}`);
+      toast(`Đã giao ${setIds.length} bộ cho ${opts.length} lớp/em${dup ? ` (${dup} chỗ đã giao từ trước, giữ nguyên)` : ""}`);
       selectedSets.clear(); loadSets();
     }
 
@@ -4281,7 +4279,7 @@
           groups.map(g => `<option value="${g.id}" ${g.id === s.group_id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select>
         <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="cl-words" checked> Chép toàn bộ từ (nghĩa, đồng nghĩa, ví dụ, phiên âm)</label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cl-q" checked> Chép cả kho câu hỏi</label>
-        <p class="muted">Tiến độ học của học sinh <b>không</b> được chép — bộ mới bắt đầu từ con số 0. Bộ mới ở chế độ giới hạn, thầy/cô gán lại cho lớp/HS sau.</p>
+        <p class="muted">Tiến độ học của học sinh <b>không</b> được chép — bộ mới bắt đầu từ con số 0. Bộ mới ở chế độ giới hạn, thầy/cô giao lại cho lớp/HS sau.</p>
         <div class="progress-line hidden" id="cl-bar" style="margin:10px 0 6px"><div style="width:0%"></div></div>
         <div id="cl-prog" class="muted"></div>
         <button onclick="doCloneSet('${id}')">Nhân bản</button>
@@ -4460,7 +4458,7 @@
         groups.map(g => `<option value="${g.id}" ${g.id === s.group_id ? "selected" : ""}>${esc(g.name)}</option>`).join("");
       document.getElementById("sd-publish").innerHTML = s.is_published
         ? `<span class="badge green">Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="togglePublish(false)">Chuyển sang giới hạn</button>`
-        : `<span class="badge orange">Giới hạn — chỉ lớp/học sinh được gán mới thấy</span> <button class="btn-sm btn-ghost" onclick="togglePublish(true)">Công khai toàn trường</button>`;
+        : `<span class="badge orange">Giới hạn — chỉ lớp/học sinh được giao mới thấy</span> <button class="btn-sm btn-ghost" onclick="togglePublish(true)">Công khai toàn trường</button>`;
       document.getElementById("sd-asg-class").innerHTML = `<option value="">— chọn lớp —</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       document.getElementById("sd-asg-class").onchange = filterAsgStudents;
       filterAsgStudents();
@@ -4540,8 +4538,8 @@
           <span class="dl">${a.deadline ? icon("clock") + " Hạn: " + fmtDate(a.deadline) : "<span class='muted'>không có hạn</span>"}</span>
           ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="danhDauXongHan('${a.id}', this)"> đã xong</label>` : ""}
           <a href="#" onclick="acExtend('${a.id}').then(ok => ok && renderAssignments());return false">${a.deadline ? "đổi hạn" : "đặt hạn"}</a>
-          <a href="#" onclick="delAssignment('${a.id}');return false" style="color:var(--red)">✕ bỏ gán</a>
-        </div>`).join("") || "<p class='muted'>Chưa gán cho ai — bộ này hiện chỉ hiện với học sinh nếu ở chế độ công khai.</p>";
+          <a href="#" onclick="delAssignment('${a.id}');return false" style="color:var(--red)">✕ thôi giao</a>
+        </div>`).join("") || "<p class='muted'>Chưa giao cho ai — bộ này hiện chỉ hiện với học sinh nếu ở chế độ công khai.</p>";
     }
     async function addAssignment() {
       const classId = document.getElementById("sd-asg-class").value;
@@ -4553,14 +4551,14 @@
       // cảnh báo trùng từ: học sinh/lớp này đã có bộ khác chứa từ giống chưa
       await warnDuplicateOnAssign(classId, studentId);
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, ...dichGiao(classId, studentId), deadline });
-      if (error) return toast(error.message.includes("duplicate") ? "Đã gán cho đối tượng này rồi" : error.message, true);
+      if (error) return toast(error.message.includes("duplicate") ? "Bộ này đã giao cho lớp / em đó rồi" : error.message, true);
       document.getElementById("sd-asg-class").value = ""; document.getElementById("sd-asg-student").value = ""; document.getElementById("sd-asg-deadline").value = ""; document.getElementById("sd-asg-deadline").dispatchEvent(new Event("input", { bubbles: true }));
-      filterAsgStudents(); toast("Đã gán cho " + ten); renderAssignments();
+      filterAsgStudents(); toast("Đã giao cho " + ten); renderAssignments();
     }
     async function delAssignment(id) {
       if (!await hoiBoGan(_asgBo.find(a => a.id === id))) return;
       const { error } = await sb.from("vocab_set_assignments").delete().eq("id", id);
-      if (error) return toast("Không bỏ gán được: " + error.message, true);
+      if (error) return toast("Chưa thôi giao được: " + error.message, true);
       renderAssignments();
     }
     async function warnDuplicateOnAssign(classId, studentId) {
@@ -6722,7 +6720,7 @@
         const sentence = boNhanNghia(line);
         let w = chosen ? bankWords.find(x => x.id === chosen)
               : bankWords.find(x => x.term.toLowerCase() === marked.toLowerCase()) || bankWords.find(x => wordsMatch(marked, x.term, posCuaTu(x)));
-        if (!w) { fail("❓ Chưa gán được từ — chọn từ ở ô bên"); continue; }
+        if (!w) { fail("❓ Chưa rõ câu này của từ nào — chọn từ ở ô bên"); continue; }
         // ⚠️ Chọn tay ở ô bên cũng phải khớp. Trước đây chỉ cần CHỌN là lưu tuốt:
         // chọn từ `adapt` rồi dán câu đánh dấu `**adopt**` là câu sai vào thẳng kho.
         if (!danhDauDungTu(marked, w.term, posCuaTu(w))) {
@@ -7015,8 +7013,8 @@
         tile(tbHT(dueTot), "Từ đến hạn ôn",
              dueTot ? `trung bình mỗi em · ${dueTot} từ cả trường` : "không ai tồn bài") +
         tile(tbHT(odTotHT), "Từ đã quá hạn",
-             (odTotHT ? `trung bình mỗi em · ${odTotHT} từ cả trường` : "không từ nào bị bỏ quên") + choPhu) +
-        tile(pctThuoc + "%", "Mức thuộc trung bình",
+             (odTotHT ? `trung bình mỗi em · ${odTotHT} từ cả trường` : "không từ nào quá hạn") + choPhu) +
+        tile(pctThuoc + "%", "Từ đã thuộc",
              `${pgStat._coThuoc ? tbHT(tongThuoc) : "…"}/${tbHT(tongHoc)} từ mỗi em`) +
         tile(t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", t7 ? `${tbHT(t7)} câu/em` : "chưa có lượt nào") +
@@ -7190,7 +7188,7 @@
         lines.push(`• Tuần này: ${t7} câu · ${t7 ? Math.round(c7 / t7 * 100) : 0}% đúng`);
         lines.push(`• Số em có học: ${mem.filter(s => soNgayCoHoc(s.id) > 0).length}/${mem.length} `
                  + `(có ít nhất một ngày làm đủ ${MOC_CAU_CO_HOC} câu hoặc xong hết phần ôn)`);
-        if (od) lines.push(`• Từ bị bỏ quên (quá hạn ôn): ${od}`);
+        if (od) lines.push(`• Từ quá hạn ôn: ${od}`);
         if (quiet.length) lines.push(`• Cần nhắc học: ${quiet.map(s => { const d = imAngEm(s); return `${s.display_name} (${d ?? "chưa học lần nào"}${d !== null ? " ngày" : ""})`; }).join(", ")}`);
         if (weak.length) lines.push(`• Đang đuối: ${weak.map(s => { const p = pgOf(s.id); return `${s.display_name} (${Math.round(p.c7 / p.t7 * 100)}%)`; }).join(", ")}`);
         lines.push("");
@@ -7224,7 +7222,7 @@
         test: s => laImAng(imAngCua(s.id)) },
       weak: { ico: "chart", label: "Em đang đuối", desc: "tỷ lệ đúng 7 ngày dưới 60%",
         test: s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; } },
-      overdue: { ico: "alert", label: "Em bỏ quên nhiều từ", desc: "có từ đã quá hạn ôn",
+      overdue: { ico: "alert", label: "Em có từ quá hạn", desc: "có từ đã qua ngày ôn mà chưa ôn",
         test: s => odThatCua(s.id) > 0 },
       pending: { ico: "check", label: "Việc chờ duyệt", desc: 'em xin bỏ từ "đã thuộc"',
         test: s => pgOf(s.id).pending > 0 }
@@ -7308,7 +7306,7 @@
         tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
              !p.due ? "không tồn bài" : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
         tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
-             (quen ? `lâu nhất ${cho.max} ngày` : "em không bỏ quên từ nào") + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "")) +
+             (quen ? `lâu nhất ${cho.max} ngày` : "không từ nào quá hạn") + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "")) +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'em xin cho nghỉ từ đã thuộc') : "") +
         tile("accent", `${thuocHT(p.mastered)}/${p.daVao}`, "Từ đã thuộc",
               pgStat._coThuoc ? `còn ${p.daVao - p.mastered} từ đang học` : "đang tính…") +
@@ -7439,7 +7437,7 @@
           <span class="stu-last ${mau}">${lanCuoi}</span>
           <!-- "đến hạn" = hôm nay hoặc đã trễ (một nghĩa mọi màn, E1.2); "quá hạn" = phần bỏ quên thật trong đó. -->
           <span class="stu-han">
-            ${p.due > od ? `<span class="badge orange" data-tip="hạn hôm nay hoặc đã trễ" data-tip-pos="down">${icon("flame")} ${p.due} đến hạn</span>` : ""}
+            ${p.due > od ? `<span class="badge orange" data-tip="tới ngày ôn hôm nay hoặc đã quá hạn" data-tip-pos="down">${icon("flame")} ${p.due} đến hạn</span>` : ""}
             ${od ? `<span class="badge red" data-tip="lâu nhất ${choToiLuot(s.id).max} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
             ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
           </span>
@@ -7808,8 +7806,8 @@
       });
       // Nói bằng CHỮ (U2): trước đây chỉ chấm màu + số, nghĩa nằm trong tooltip — điện thoại không rê chuột được.
       return (denHan ? `<span class="badge orange" data-tip="${denHan} từ đến hạn ôn hôm nay">${icon("flame")} ${denHan} hôm nay</span>` : "")
-           + (tre1 ? `<span class="badge orange" data-tip="${tre1} từ quá hạn 1 ngày">${tre1} trễ 1 ngày</span>` : "")
-           + (tre2 ? `<span class="badge red" data-tip="${tre2} từ quá hạn từ 2 ngày trở lên">${icon("alert")} ${tre2} trễ ≥2 ngày</span>` : "");
+           + (tre1 ? `<span class="badge orange" data-tip="${tre1} từ quá hạn 1 ngày">${tre1} quá hạn 1 ngày</span>` : "")
+           + (tre2 ? `<span class="badge red" data-tip="${tre2} từ quá hạn từ 2 ngày trở lên">${icon("alert")} ${tre2} quá hạn ≥2 ngày</span>` : "");
     }
 
     // ---------- CẤP 3: chi tiết 1 học sinh ----------
@@ -8112,7 +8110,7 @@
     function accOf(r) { const t = r._agg.correct + r._agg.wrong + r._agg.skipped; return t ? r._agg.correct / t : -1; }
 
     // Tiêu đề cột cho danh sách từ — để đọc như một cái bảng
-    const WORD_HEAD = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Kết quả</span><span>Mức thuộc</span></div>`;
+    const WORD_HEAD = `<div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Kết quả</span><span>Mức nhớ</span></div>`;
 
     // Một dòng từ — 4 cột thẳng hàng, chỉ hiện cảnh báo khi THỰC SỰ có vấn đề.
     // Số liệu chi tiết gom vào 1 dòng chữ nhỏ + tooltip, không rải thành 6 badge.
@@ -8154,7 +8152,7 @@
       // học thật (quá hạn / bậc mấy) — PG cần thấy em đang học tới đâu rồi mới
       // quyết định có cho nghỉ hay không.
       const nhanHoc = `${overdueBadge(st)}<span class="badge ${st?.auto_qua_han ? "orange" : st?.stage === 5 ? "green" : ""}"
-             ${st?.auto_qua_han ? 'title="Máy tự đưa vào ôn vì bộ giao đã quá hạn — em chưa trả lời câu nào"' : ""}
+             ${st?.auto_qua_han ? 'title="Máy tự đưa vào ôn vì bộ trễ hạn — em chưa trả lời câu nào"' : ""}
              >${stageLabel(st, r._fc)}</span>`;
       const state = retired
         ? `<span class="badge">${icon("check")} đã duyệt bỏ</span>`
@@ -8282,8 +8280,8 @@
       const body = document.getElementById("dt-body");
       const snap = snapOpen(body);
       if (!cur.rows.length) {
-        body.innerHTML = `<div class="card">${emptyBox("📚", "Học sinh này chưa được gán bộ từ nào.",
-          `<button class="btn-sm" onclick="showTab('sets')">Đi tới Bộ từ vựng để gán</button>`)}</div>`;
+        body.innerHTML = `<div class="card">${emptyBox("📚", "Học sinh này chưa được giao bộ từ nào.",
+          `<button class="btn-sm" onclick="showTab('sets')">Đi tới Bộ từ vựng để giao</button>`)}</div>`;
         return;
       }
       if (!rows.length) {
@@ -8381,7 +8379,7 @@
           // Còn lại đúng bốn thứ tiêu đề KHÔNG có chỗ để nói: hạn nộp, quá hạn bao
           // lâu, số từ chờ duyệt, số từ thiếu câu.
           const bitsChiTiet = [
-            si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (đã qua ${Math.max(1, -daysTo(si.deadline))} ngày)` : ""}` : "",
+            si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : ""}` : "",
             si.ov.od ? `${si.ov.od} quá hạn (lâu nhất ${si.ov.max} ngày)` : "",
             si.pending ? `${si.pending} chờ duyệt` : "",
             si.alert ? `${si.alert} từ thiếu câu` : ""
@@ -8413,7 +8411,7 @@
               title="Chọn/bỏ chọn cả thư mục này">
             <b>${icon("folder")} ${esc(f.name)}</b>
             ${todo ? `<span class="badge orange" title="${f.pending ? `${f.pending} từ chờ duyệt` : ""}${f.pending && f.alert ? " · " : ""}${f.alert ? `${f.alert} từ thiếu câu` : ""}">❗ ${todo} việc cần xử lý</span>` : ""}
-            ${f.od ? `<span class="badge red">💤 ${f.od} bỏ quên</span>` : fDue ? `<span class="badge orange">${icon("flame")} ${fDue} đến hạn</span>` : ""}
+            ${f.od ? `<span class="badge red">💤 ${f.od} từ quá hạn</span>` : fDue ? `<span class="badge orange">${icon("flame")} ${fDue} đến hạn</span>` : ""}
             <span class="stat-line" style="margin:0">${f.sis.length} bộ · ${f.sis.reduce((a, s) => a + s.rs.length, 0)} từ</span></summary>
           <div style="margin-top:8px">${setsHtml}</div></details>`;
       }).join("") + khuDaBo();
@@ -8997,7 +8995,7 @@
                 <span class="muted">${x.nWords} từ · ${x.touched} từ đã có người học</span></span>
               <span class="r-side">
                 ${x.avgPct === null ? `<span class="badge">chưa ai học</span>`
-                  : `<span class="badge ${x.avgPct >= 70 ? "green" : x.avgPct >= 40 ? "orange" : "red"}">TB thuộc ${x.avgPct}%</span>`}
+                  : `<span class="badge ${x.avgPct >= 70 ? "green" : x.avgPct >= 40 ? "orange" : "red"}">Mức nhớ TB ${x.avgPct}%</span>`}
                 ${p === null ? "" : `<span class="badge ${p >= 80 ? "green" : p >= 60 ? "orange" : "red"}">${p}% đúng</span>`}
                 ${x.due ? `<span class="badge orange">${icon("flame")} ${x.due} từ đến hạn (cộng các em)</span>` : ""}
                 <span class="badge green">${x.mastered} từ đã thuộc (cộng các em)</span>
@@ -9029,10 +9027,10 @@
       document.getElementById("psd-tiles").innerHTML =
         tile("", `${x.touched}/${x.nWords}`, "Từ đã có người học", `${x.nWords - x.touched} từ chưa ai đụng`) +
         tile(x.avgPct === null ? "" : x.avgPct >= 70 ? "green" : x.avgPct >= 40 ? "orange" : "red",
-             x.avgPct === null ? "—" : x.avgPct + "%", "Mức thuộc trung bình", "của cả nhóm đang xem") +
+             x.avgPct === null ? "—" : x.avgPct + "%", "Mức nhớ trung bình", "của các em đang xem") +
         tile(p === null ? "" : p >= 80 ? "green" : p >= 60 ? "orange" : "red", p === null ? "—" : p + "%",
              "Tỷ lệ trả lời đúng", `${x.ok}/${x.ok + x.no + x.sk} câu`) +
-        tile(weak ? "red" : "green", weak, icon("alert") + " Từ cả lớp yếu", "dưới 50% mức thuộc") +
+        tile(weak ? "red" : "green", weak, icon("alert") + " Từ cả lớp yếu", "mức nhớ dưới 50%") +
         tile(x.due ? "orange" : "green", x.due, icon("flame") + " Lượt đến hạn", "cộng dồn mọi học sinh");
       renderSetDetailWords();
     }
@@ -9047,7 +9045,7 @@
         wrong: (a, b) => b.no - a.no || a.w.term.localeCompare(b.w.term),
         untouched: (a, b) => a.learners - b.learners || a.w.term.localeCompare(b.w.term)
       }[sort] || ((a, b) => a.w.term.localeCompare(b.w.term)));
-      const head = `<div class="word-head-row"><span>Từ</span><span>Tình hình</span><span>Kết quả cả lớp</span><span>Mức thuộc TB</span></div>`;
+      const head = `<div class="word-head-row"><span>Từ</span><span>Tình hình</span><span>Kết quả cả lớp</span><span>Mức nhớ TB</span></div>`;
       const psdBody = list.map(p => {
         const t = p.ok + p.no + p.skip;
         const acc = t ? Math.round(p.ok / t * 100) : null;
@@ -9110,7 +9108,7 @@
       if (CFG_GOC && cfgKhoangOn() !== CFG_GOC.iv)
         c.push("Đổi khoảng ôn: từ đang có ngày hẹn giữ ngày cũ, chỉ lần hẹn sau mới theo số mới.");
       if (CFG_GOC && cfgTrongSo() !== CFG_GOC.tr)
-        c.push("Đổi trọng số: số “Đã thuộc/Nhớ tốt” của cả trường tính lại ngay, và có thể mở/đóng dạng tự gõ cho nhiều từ.");
+        c.push("Đổi trọng số: mức nhớ và số “Nhớ tốt” của cả trường tính lại ngay, và có thể mở/đóng dạng tự gõ cho nhiều từ.");
       o.textContent = c.join(" ");
       o.classList.toggle("hidden", !c.length);
     }

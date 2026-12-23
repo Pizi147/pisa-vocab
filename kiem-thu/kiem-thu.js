@@ -1465,8 +1465,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   check("admin: danh sách việc có dòng lớp (học sinh cần chú ý)", () => !!ad.querySelector('#action-center details.ac-class[data-khoi="hs"]'));
   check("admin: danh sách việc có dòng bộ từ cần xử lý", () => !!ad.querySelector('#action-center [data-khoi="bo"]'));
   check("admin: bộ quá hạn xử lý được tại dòng — 1 nút chính, việc kia trong menu •••", () => {
-    const r = [...ad.querySelectorAll('#action-center [data-khoi="bo"]')].find(x => /quá hạn/.test(x.textContent));
-    if (!r) return "không thấy dòng bộ quá hạn";
+    const r = [...ad.querySelectorAll('#action-center [data-khoi="bo"]')].find(x => /trễ hạn/.test(x.textContent));
+    if (!r) return "không thấy dòng bộ trễ hạn";
     const chinh = r.querySelector(".ac-act > button:not(.nut-menu)").textContent;
     const menu = r.querySelector(".nut-menu").getAttribute("onclick").match(/moMenuDat\(event,'([^']+)'\)/)[1];
     const phu = A.win.eval(`JSON.stringify(_menuDat[${JSON.stringify(menu)}].muc.map(m => m[1]))`);
@@ -19170,12 +19170,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         // nút đổi nền chỉ có MỘT (mountThemeButton không gắn thêm nút ra ngoài)
         return d.querySelectorAll("#theme-btn").length === 1 ? true : "có hai nút đổi nền";
       });
-      check("bảng tin: các lối vào cũ vẫn tới được (im ắng · chưa vào hôm nay · bộ chưa gán · báo cáo tuần)", () => {
+      check("bảng tin: các lối vào cũ vẫn tới được (im ắng · chưa vào hôm nay · bộ chưa giao · báo cáo tuần)", () => {
         const lenh = W.eval("LENH_TAT.map(l => l.chay.toString()).join(' ')");
         if (!/moDsHocSinh\('im-ang'\)/.test(lenh)) return "bảng lệnh mất lối 'em im ắng'";
         if (!/moDsHocSinh\('chua-hoc-hom-nay'\)/.test(d.getElementById("ov-pulse").innerHTML)) return "ô 1 mất lối 'chưa vào hôm nay'";
         if (!/weeklyReport\(\)/.test(d.getElementById("tab-overview").innerHTML)) return "mất nút Báo cáo tuần";
-        return /bộ chưa gán/.test(W.eval("_loadOverviewThat.toString()")) ? true : "mất lối 'bộ chưa gán'";
+        return /bộ chưa giao/.test(W.eval("_loadOverviewThat.toString()")) ? true : "mất lối 'bộ chưa giao'";
       });
     }
   }
