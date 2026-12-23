@@ -510,7 +510,7 @@
         // MỘT nhãn nặng nhất; các trạng thái phụ gom vào dòng chữ nhỏ
         const mainBadge = notStarted && !dlOver && !st.due
           ? `<span class="badge blue">${icon("sparkles")} Bộ mới — chưa học từ nào</span>`
-          : setSummaryBadge(sum);
+          : setSummaryBadge(sum, { chuDu: "Nhớ tốt cả bộ" });   // mốc mềm 75% — "đã thuộc" là bậc 5, chỉ trang thầy/cô nói
         // Bộ GIAO RIÊNG nổi hơn nhờ viền màu nhấn (.sc-mine); còn chỗ (dưới 2 nhãn) thì
         // thêm nhãn "Giao riêng cho em" — từng nằm ở dòng chữ nhỏ đã bỏ.
         const mine = s._via === "personal";
@@ -2672,7 +2672,7 @@
         const nhan = [
           ovF.od ? `<span class="badge red">${icon("alert")} ${ovF.od}</span>` : "",
           yeuF ? `<span class="badge orange">${icon("bulb")} ${yeuF}</span>` : "",
-          `<span class="badge ${thuocF === moiTu.length ? "green" : ""}">${thuocF}/${moiTu.length} thuộc</span>`
+          `<span class="badge ${thuocF === moiTu.length ? "green" : ""}">${thuocF}/${moiTu.length} nhớ tốt</span>`
         ].filter(Boolean).slice(0, 2).join("");
         return `<details class="card" data-key="f:${esc(fname)}" open>
           <summary class="folder-sum"><b>${title}</b>

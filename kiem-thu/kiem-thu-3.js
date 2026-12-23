@@ -628,6 +628,14 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         setSummaryBadge({ total: 8, unfinished: 5, dlOver: true, dlLate: 3, deadline: "2026-12-01" })])`)).map(h => h.replace(/<[^>]+>/g, ""));
       return /2 ngày/.test(r[0]) && /3 ngày/.test(r[1]) && !/\dn(?!g)/.test(r.join()) ? true : r.join(" | ");
     });
+    check("VÒNG 2 C: trang em theo mốc mềm 75% thì nói 'nhớ tốt', không 'thuộc' ('đã thuộc' = bậc 5, của thầy/cô)", () => {
+      const src = docTep("hoc-sinh.html"), loi = [];
+      if (/\$\{moiTu\.length\} thuộc</.test(src)) loi.push("đầu thư mục ở Tiến độ còn ghi 'X/Y thuộc'");
+      const em = S.win.eval(`(${(src.match(/setSummaryBadge\(sum[^;]*\)/) || ["''"])[0].replace("sum", "{ total: 5, mastered: 5, learning: 0 }")})`);
+      if (/huộc cả bộ/.test(em) || !/Nhớ tốt cả bộ/.test(em)) loi.push("thẻ bộ của em: " + em.replace(/<[^>]+>/g, ""));
+      if (!/Đã thuộc cả bộ/.test(A.win.eval("setSummaryBadge({ total: 5, mastered: 5, learning: 0 })"))) loi.push("trang thầy mất chữ 'Đã thuộc cả bộ'");
+      return loi.length ? loi.join(" · ") : true;
+    });
     check("VÒNG 2 C: Tiến độ của em — hạn của BỘ ghi 'trễ hạn', không lẫn với từ 'quá hạn'", () =>
       /dlOver \? `trễ hạn \$\{sum\.dlLate\} ngày`/.test(docTep("hoc-sinh.html")) ? true : "hạn bộ vẫn ghi 'quá hạn'");
     await check("VÒNG 2 C: Lịch sử một từ gọi dạng bài đúng tên em thấy (Chọn nghĩa đúng…), không 'TN nghĩa'", async () => {

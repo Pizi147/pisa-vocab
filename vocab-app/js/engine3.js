@@ -1165,7 +1165,7 @@ function setSummaryBadge(i, opt = {}) {
   if (i.due && !opt.gonHan)
     return xong + `<span class="badge orange">${icon("flame")} ${i.due} từ đến hạn hôm nay</span>`;
   if (i.total && i.mastered >= i.total)
-    return `<span class="badge green">${icon("check")} Đã thuộc cả bộ</span>`;
+    return `<span class="badge green">${icon("check")} ${opt.chuDu || "Đã thuộc cả bộ"}</span>`;
   // Đã học hết từ trong bộ = HOÀN THÀNH bài giao, dù chưa "thuộc" hết.
   // Dùng lại đúng cái chip ở trên, không dựng nhãn thứ hai: hai chỗ tự viết chữ
   // riêng là hai chỗ sẽ lệch nhau khi ai đó sửa một bên.
