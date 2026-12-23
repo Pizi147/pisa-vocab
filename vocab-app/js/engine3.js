@@ -6792,7 +6792,7 @@ function chartKpis(series, opts = {}) {
   // chữ đặt ngay trên biểu đồ. Ô nào có luật cần giải thích thì để icon "?".
   const kpi = (val, lab, cls = "", tip = "") =>
     `<div class="kpi${cls}"><div class="k-val">${val}</div><div class="k-lab">${lab}`
-    + (tip ? ` <span class="k-hoi" tabindex="0" role="note" data-tip="${esc(tip)}">?</span>` : "")
+    + (tip ? ` <span class="k-hoi" tabindex="0" role="note" aria-label="Giải thích: ${esc(tip)}" data-tip="${esc(tip)}">?</span>` : "")
     + `</div></div>`;
 
   // ⚠️ CHỮ GIẢI THÍCH DO PG TỰ VIẾT (02/09/2026). Đừng "làm cho đầy đủ hơn": bản

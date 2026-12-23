@@ -212,6 +212,7 @@
         <span class="bai-dem" id="fc-dem"></span>
       </div>
       <p class="bai-nhan" id="fc-label"></p>
+      <p id="fc-loa" class="sr-only" role="status" aria-live="polite"></p>
       <div id="fc-area"></div>
     </div>
 
@@ -2891,6 +2892,7 @@
           <button class="btn-ghost" onclick="fcNav(1)" ${fc.index === n - 1 ? "disabled" : ""}><span>Sau</span>${icon("next")} <span class="keycap">D</span></button>
         </div>`;
       const card = document.getElementById("fc-card");
+      document.getElementById("fc-loa").textContent = card.textContent.replace(/\s+/g, " ").trim();   // đọc mặt thẻ đang thấy
       card.onclick = fcFlip;
       ganCuChiCham(card);
       if (veFocus >= 0) {
@@ -3709,6 +3711,9 @@
           <div id="m-left">${left.map(o).join("")}</div>
           <div id="m-right">${right.map(o).join("")}</div>
         </div>`;
+      // như thẻ đề trắc nghiệm: focus vào lời dặn, Tab tiếp là ô đầu (trước rơi về đầu trang)
+      const huong = document.querySelector("#session-area .noi-huong");
+      huong.tabIndex = -1; huong.focus({ preventScroll: true });
       const itemsEls = document.querySelectorAll(".match-item");
       itemsEls.forEach(el => el.onclick = () => {
         const side = el.parentElement.id;

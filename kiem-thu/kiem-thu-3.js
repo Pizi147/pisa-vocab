@@ -687,6 +687,11 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const n = (h.match(/<svg[^>]*aria-label="([^"]*)"/) || [])[1] || "";
       return /2 ngày/.test(n) && /20 câu/.test(n) && /75%/.test(n) ? true : "aria-label: " + n;
     });
+    check("VÒNG 2 C: ô '?' đọc thành lời giải thích, không đọc 'dấu hỏi'", () => {
+      const h = S.win.eval(`chartBlock({ days: ["2026-12-22"], count: [8], correct: [6], acc: [.75], ngayHoc: [true] }, { chuoi: { dat: 1 } })`);
+      const o = (h.match(/<span class="k-hoi"[^>]*>/g) || []);
+      return o.length && o.every(x => /aria-label="Giải thích: [^"]+"/.test(x)) ? true : "ô '?': " + (o[0] || "không thấy");
+    });
     check("VÒNG 2 C: mọi trang có vùng <main> để nhảy thẳng tới nội dung", () => {
       const thieu = ["admin.html", "dang-nhap.html", "admin-login.html", "hoc-sinh.html", "doan-tu.html"].filter(t => (docTep(t).match(/<main\b/g) || []).length !== 1);
       return thieu.length ? "thiếu <main>: " + thieu.join(", ") : true;

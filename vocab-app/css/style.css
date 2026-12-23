@@ -3232,7 +3232,7 @@ body.dang-lam-bai .topbar nav #nav-progress.active {   /* có #id để thắng 
 /* Vật nhận focus bằng code (tabindex=-1: tiêu đề sau switchView, thẻ đề, thẻ kết quả) không
    vẽ vòng — không phải thứ để bấm, Tab không bao giờ dừng ở đó; vòng nhấn quanh cả thẻ trông
    như khung báo lỗi đỏ (Giấy & Mực 22/11). Trình đọc màn hình vẫn đọc từ đó như cũ. */
-h1[tabindex="-1"]:focus, .the-de[tabindex="-1"]:focus, .man-xong[tabindex="-1"]:focus { outline: none; }
+h1[tabindex="-1"]:focus, .the-de[tabindex="-1"]:focus, .noi-huong[tabindex="-1"]:focus, .man-xong[tabindex="-1"]:focus { outline: none; }
 .bai-dau { display: flex; align-items: center; gap: var(--s-3); }
 .bai-dau .nut-thoat {
   flex: 0 0 auto; width: 46px; height: 46px; padding: 0; margin: 0;

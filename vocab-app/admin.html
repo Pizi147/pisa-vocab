@@ -37,7 +37,7 @@
          đồ, 📚 với ✏️ đều là nội dung) — chính chữ mới nói ra tab nào là tab nào,
          nên trên điện thoại bỏ biểu tượng là bỏ đúng phần gây rối mà không mất nghĩa. -->
     <nav>
-      <a href="#" data-tab="overview" class="active"><span class="nav-ico"><span data-ic="chart"></span></span>Tổng quan</a>
+      <a href="#" data-tab="overview" class="active" aria-current="page"><span class="nav-ico"><span data-ic="chart"></span></span>Tổng quan</a>
       <a href="#" data-tab="classes"><span class="nav-ico"><span data-ic="users"></span></span><span class="nav-dai">Lớp &amp; Học sinh</span><span class="nav-ngan">Lớp &amp; HS</span></a>
       <!-- Tab cha KHÔNG có data-tab: bấm vào nó chỉ bật/tắt menu con, không nhảy
            thẳng vào Bộ từ. Nếu để data-tab thì bấm là chuyển trang ngay và menu
@@ -65,7 +65,7 @@
 
     <!-- 🔔 Trung tâm thông báo -->
     <div class="bell-wrap" id="bell-wrap">
-      <button class="bell-btn" id="bell-btn" title="Việc cần xử lý" aria-label="Việc cần xử lý" onclick="toggleBell()"><span data-ic="bell"></span><span class="bell-count hidden" id="bell-count">0</span></button>
+      <button class="bell-btn" id="bell-btn" title="Việc cần xử lý" aria-label="Việc cần xử lý" aria-expanded="false" onclick="toggleBell()"><span data-ic="bell"></span><span class="bell-count hidden" id="bell-count">0</span></button>
       <div class="bell-panel hidden" id="bell-panel">
         <div class="bp-head">
           <b><span data-ic="bell"></span> Việc cần xử lý</b>
@@ -468,7 +468,7 @@
         </div>
         <div id="phon-progress" class="muted" style="margin-top:6px"></div>
         <div class="tablewrap"><table>
-          <thead><tr><th><input type="checkbox" onchange="document.querySelectorAll('.wchk').forEach(c=>c.checked=this.checked)"></th>
+          <thead><tr><th><input type="checkbox" aria-label="Chọn tất cả từ" onchange="document.querySelectorAll('.wchk').forEach(c=>c.checked=this.checked)"></th>
           <th>Từ</th><th>Phiên âm</th><th>Nghĩa</th><th>Đồng nghĩa</th><th></th></tr></thead>
           <tbody id="sd-words"></tbody></table></div>
       </div>
@@ -705,14 +705,16 @@
     }
 
     // ---- Bảng lệnh ----
+    let _blTraVe = null;      // chỗ đang đứng trước khi mở — đóng bảng thì focus về đó
     function moBangLenh(chuoiDau) {
+      _blTraVe = document.activeElement;
       const goc = document.getElementById("banglenh-root");
       goc.innerHTML = `
         <div class="bl-back" onclick="if(event.target===this)dongBangLenh()">
           <div class="bl-hop" role="dialog" aria-label="Tìm kiếm và lệnh">
-            <input id="bl-o" class="bl-o" autocomplete="off" spellcheck="false" aria-label="Tìm học sinh, lớp, bộ từ, từ vựng hoặc gõ lệnh"
+            <input id="bl-o" class="bl-o" role="combobox" aria-expanded="true" aria-controls="bl-ds" autocomplete="off" spellcheck="false" aria-label="Tìm học sinh, lớp, bộ từ, từ vựng hoặc gõ lệnh"
                    placeholder="Tìm học sinh, lớp, bộ từ, từ vựng…  (gõ &gt; để xem lệnh)">
-            <div id="bl-ds" class="bl-ds"></div>
+            <div id="bl-ds" class="bl-ds" role="listbox" aria-label="Kết quả"></div>
             <div class="bl-chan">
               <span><kbd>↑</kbd><kbd>↓</kbd> chọn</span>
               <span><kbd>Enter</kbd> mở</span>
@@ -732,6 +734,7 @@
     }
     function dongBangLenh() {
       document.getElementById("banglenh-root").innerHTML = "";
+      if (_blTraVe?.isConnected) _blTraVe.focus({ preventScroll: true });
       _bangLenhKetQua = []; _bangLenhChon = 0;
     }
 
@@ -800,16 +803,21 @@
 
       _bangLenhKetQua = kq; _bangLenhChon = 0;
       ds.innerHTML = kq.length
-        ? kq.map((k, i) => `<button class="bl-muc ${i === 0 ? "chon" : ""}" data-i="${i}"
+        ? kq.map((k, i) => `<button class="bl-muc" id="bl-m${i}" role="option" data-i="${i}"
              onmousedown="event.preventDefault();chayBangLenh(${i})" onmousemove="rePhuBangLenh(${i})">
              <span class="bl-icon">${k.icon}</span>
              <span class="bl-ten">${esc(k.ten)}</span>
              <span class="bl-phu">${esc(k.phu)}</span></button>`).join("")
         : `<p class="muted" style="padding:14px">Không tìm thấy gì khớp.</p>`;
+      rePhuBangLenh(0);
     }
     function rePhuBangLenh(i) {
       _bangLenhChon = i;
-      document.querySelectorAll(".bl-muc").forEach(b => b.classList.toggle("chon", +b.dataset.i === i));
+      document.querySelectorAll(".bl-muc").forEach(b => {
+        const on = +b.dataset.i === i;
+        b.classList.toggle("chon", on); b.setAttribute("aria-selected", on);
+      });
+      document.getElementById("bl-o")?.setAttribute("aria-activedescendant", _bangLenhKetQua.length ? "bl-m" + i : "");
     }
     function chayBangLenh(i) {
       const k = _bangLenhKetQua[i];
@@ -824,12 +832,8 @@
       e.preventDefault();
       const n = _bangLenhKetQua.length;
       if (!n) return;
-      _bangLenhChon = (_bangLenhChon + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-      document.querySelectorAll(".bl-muc").forEach(b => {
-        const on = +b.dataset.i === _bangLenhChon;
-        b.classList.toggle("chon", on);
-        if (on) b.scrollIntoView({ block: "nearest" });
-      });
+      rePhuBangLenh((_bangLenhChon + (e.key === "ArrowDown" ? 1 : -1) + n) % n);
+      document.querySelector(".bl-muc.chon")?.scrollIntoView({ block: "nearest" });
     }
     // ⌘K / Ctrl+K mở bảng lệnh ở bất cứ đâu
     document.addEventListener("keydown", e => {
@@ -894,7 +898,12 @@
     document.addEventListener("click", e => {
       if (!e.target.closest?.("#nhom-noi-dung")) dongMenuNoiDung();
     });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") dongMenuNoiDung(); });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      const nhom = document.getElementById("nhom-noi-dung");
+      if (nhom?.classList.contains("mo") && nhom.contains(document.activeElement)) nhom.querySelector(".nav-cha").focus();
+      dongMenuNoiDung();
+    });
     // Pop sticker đợt 2: phần tử role="button" không phải <button> (info-dot, .tile, .noti,
     // .pw-cell, .set-giao, .term-link) bấm được bằng Enter / Space như nút thật.
     document.addEventListener("keydown", e => {
@@ -913,7 +922,9 @@
       const thuocNhomNoiDung = n => n === "sets" || n === "bank" || n === "setdetail";
       document.querySelectorAll("nav [data-tab]").forEach(a => {
         const t = a.dataset.tab;
-        a.classList.toggle("active", t === name || (name === "setdetail" && t === "sets"));
+        const dangO = t === name || (name === "setdetail" && t === "sets");
+        a.classList.toggle("active", dangO);
+        dangO ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
       });
       // Tab cha "Nội dung" là <button> không có data-tab → tô sáng riêng
       document.querySelector(".nav-cha")?.classList.toggle("active", thuocNhomNoiDung(name));
@@ -2264,16 +2275,20 @@
       const h = m.offsetHeight;
       m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
       m.style.top = (r.bottom + h + 8 > innerHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+      phimMenu(m, nutMo);
+      setTimeout(() => document.addEventListener("click", closeMenuHS, { once: true }), 0);
+    }
+    function phimMenu(m, nutMo) {
       const ds = [...m.querySelectorAll("button")];
       if (ds[0]) ds[0].focus();
       m.addEventListener("keydown", e => {
         const k = ds.indexOf(document.activeElement);
         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenuHS(); nutMo.focus && nutMo.focus(); }
+        else if (e.target.tagName === "SELECT") return;      // ô Level trong menu em: ↑↓ là đổi level
         else if (e.key === "ArrowDown") { e.preventDefault(); ds[(k + 1) % ds.length].focus(); }
         else if (e.key === "ArrowUp") { e.preventDefault(); ds[(k - 1 + ds.length) % ds.length].focus(); }
-        else if (e.key === "Tab") closeMenuHS();
+        else if (e.key === "Tab" && document.activeElement === ds[e.shiftKey ? 0 : ds.length - 1]) closeMenuHS();
       });
-      setTimeout(() => document.addEventListener("click", closeMenuHS, { once: true }), 0);
     }
 
     // Menu ••• viết sẵn trong HTML tĩnh (Chi tiết bộ, Kho câu hỏi) — dùng khi một
@@ -2861,6 +2876,7 @@
     function lamMoiChuong() { if (_chuongDaTai) loadNotifications(true); }
     function openBell() {
       document.getElementById("bell-panel").classList.remove("hidden");
+      document.getElementById("bell-btn").setAttribute("aria-expanded", "true");
       // đánh dấu đã xem tất cả mục đang hiện
       const seen = notiLoadStore(NOTI_SEEN);
       _notis.forEach(n => seen[n.key] = n.sig);
@@ -2871,11 +2887,19 @@
       _chuongDaTai = true;
       loadNotifications(true);
     }
-    function closeBell() { document.getElementById("bell-panel").classList.add("hidden"); }
+    function closeBell() {
+      document.getElementById("bell-panel").classList.add("hidden");
+      document.getElementById("bell-btn").setAttribute("aria-expanded", "false");
+    }
     document.addEventListener("click", e => {
       if (!document.getElementById("bell-wrap").contains(e.target)) closeBell();
     });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") { closeBell(); } });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      // focus đang ở trong khung sắp ẩn thì trả về nút chuông, không để rơi về đầu trang
+      if (document.getElementById("bell-panel").contains(document.activeElement)) document.getElementById("bell-btn").focus();
+      closeBell();
+    });
 
     // ============================================================
     // TRUNG BÌNH MỖI EM — dùng cho MỌI chỉ số cộng dồn trong trang quản trị
@@ -3369,10 +3393,11 @@
         <button class="ctx-danger" onclick="closeMenuHS();delStudent('${id}')">${icon("trash")} Xóa học sinh</button>`;
       document.body.appendChild(m);
       // đặt menu ngay dưới nút, tự lật lên nếu sát đáy màn hình
-      const r = ev.currentTarget.getBoundingClientRect();
+      const nutMo = ev.currentTarget, r = nutMo.getBoundingClientRect();
       const h = m.offsetHeight;
       m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
       m.style.top = (r.bottom + h + 8 > innerHeight ? r.top - h - 4 : r.bottom + 4) + "px";
+      phimMenu(m, nutMo);
       setTimeout(() => document.addEventListener("click", closeMenuHS, { once: true }), 0);
     }
     function closeMenuHS() {

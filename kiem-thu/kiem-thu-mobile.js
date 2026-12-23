@@ -3468,6 +3468,49 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const v = await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return document.activeElement.className + " " + c.outlineStyle; });
       ghi("VÒNG 2 C: trang thầy — Tab tới ô '?' của biểu đồ thấy được viền", /^k-hoi (?!none)/.test(v), v);
       await ctx.close(); }
+    // Chỉ dùng bàn phím + trình đọc màn hình
+    { const { ctx, p } = await mo(1366, 860, false, "admin.html");
+      const ae = () => p.evaluate(() => { const e = document.activeElement; return e.id || e.className || e.tagName; });
+      const L = [];
+      await p.focus("#bell-btn"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+      if (await p.getAttribute("#bell-btn", "aria-expanded") !== "true") L.push("chuông mở mà aria-expanded không true");
+      await p.keyboard.press("Tab"); await p.keyboard.press("Escape");
+      if (await ae() !== "bell-btn") L.push("Esc chuông: focus rơi về " + await ae());
+      if (await p.getAttribute("#bell-btn", "aria-expanded") !== "false") L.push("đóng chuông mà aria-expanded không false");
+      await p.focus(".nav-cha"); await p.keyboard.press("Enter"); await p.waitForTimeout(100); await p.keyboard.press("Tab"); await p.keyboard.press("Escape");
+      if (!/nav-cha/.test(await ae())) L.push("Esc menu Nội dung: focus kẹt ở mục đã ẩn (" + await ae() + ")");
+      await p.evaluate(() => showTab("classes"));
+      const nay = await p.evaluate(() => [...document.querySelectorAll(".topbar nav [aria-current=page]")].map(a => a.dataset.tab).join());
+      if (nay !== "classes") L.push("tab đang mở không có aria-current: " + (nay || "không có"));
+      ghi("VÒNG 2 C: trang thầy bằng phím — chuông, menu Nội dung: Esc trả focus về nút; tab đang mở có aria-current", !L.length, L.join(" · "));
+      L.length = 0;
+      await p.evaluate(() => { students = [{ id: "s1", display_name: "Em Thử", username: "thu", is_active: true }];
+        document.querySelector("main").insertAdjacentHTML("afterbegin", `<button id="c-menu" onclick="menuHocSinh(event,'s1')">•••</button><button id="c-ke">b</button>`); });
+      await p.focus("#c-menu"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
+      if (!await p.evaluate(() => document.getElementById("hs-menu")?.contains(document.activeElement))) L.push("mở menu mà focus không vào menu");
+      await p.keyboard.press("ArrowDown");
+      if (!/Xuống dưới/.test(await p.evaluate(() => document.activeElement.textContent))) L.push("↓ không sang việc kế");
+      await p.keyboard.press("Escape");
+      if (await p.$("#hs-menu")) L.push("Esc không đóng menu"); else if (await ae() !== "c-menu") L.push("Esc: focus rơi về " + await ae());
+      ghi("VÒNG 2 C: menu ••• của học sinh dùng được bằng phím (vào menu, ↑↓, Esc về nút)", !L.length, L.join(" · "));
+      await p.keyboard.press("Control+k"); await p.waitForTimeout(200); await p.keyboard.press("ArrowDown");
+      const bl = await p.evaluate(() => { const o = document.getElementById("bl-o"), m = document.getElementById(o.getAttribute("aria-activedescendant") || "?");
+        return m ? m.className + "|" + m.getAttribute("aria-selected") + "|" + m.getAttribute("role") : "không có aria-activedescendant"; });
+      ghi("VÒNG 2 C: bảng tìm Ctrl K — phím ↓ báo mục đang chọn cho trình đọc màn hình", /chon\|true\|option/.test(bl), bl);
+      await ctx.close(); }
+    { const { ctx, p } = await mo(390, 844, true, "hoc-sinh.html");
+      const r = await p.evaluate(() => {
+        switchView("session");
+        renderMatchingGroup({ kind: "matching_meaning", group: [{ word_id: "A", sense_id: "a", term: "arid", right: "khô cằn" }, { word_id: "B", sense_id: "b", term: "vast", right: "rộng lớn" }] });
+        const noi = document.activeElement.classList.contains("noi-huong");
+        switchView("flashcard");
+        fc = { words: { A: { id: "A", term: "arid", word_senses: [{ part_of_speech: "adj", definition: "khô cằn", word_synonyms: [] }] } }, order: ["A"], index: 0, flipped: false, mode: "meaning", label: "x", readonly: true, seen: new Set(), marks: {} };
+        try { renderFlashcard(); const truoc = document.getElementById("fc-loa")?.textContent; fc.flipped = true; renderFlashcard();
+          return { noi, truoc, sau: document.getElementById("fc-loa")?.textContent }; } catch (e) { return { noi, loi: e.message }; }
+      });
+      ghi("VÒNG 2 C: Nối từ — sang câu mới focus vào lời dặn, không rơi về đầu trang", r.noi, "");
+      ghi("VÒNG 2 C: flashcard — lật thẻ thì trình đọc màn hình đọc mặt sau", /arid/.test(r.truoc || "") && !/khô cằn/.test(r.truoc) && /khô cằn/.test(r.sau || ""), JSON.stringify(r));
+      await ctx.close(); }
   }
 
   await browser.close();
