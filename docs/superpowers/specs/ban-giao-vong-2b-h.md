@@ -12,6 +12,8 @@ Báo cáo + số đo: `docs/ra-soat/2026-12-23b-toc-do.md`.
 - **A8** engine3.js `_taoPhienOn`: đọc sẵn kho câu cùng vòng với trạng thái mục (tham số `dangDo`: đang có bài dở thì không đọc sẵn).
 - **A11** bỏ `loadConfig()` thừa ở Tổng quan (thêm, cùng bệnh), Lớp & HS, báo cáo tuần, Trang chủ, Ôn tập em;
   `loadDueBuckets` + `docLichSuOn` chịu được hụt cài đặt. Vào bài ôn vẫn đòi đọc được cài đặt thật.
+- **Nút Thử lại** ở băng "chưa ghi được ngày học" (hoc-sinh.html `ghiDauXongFlow`) giữ ngày + gói của lần ghi hụt. Tìm ra khi GitHub đỏ
+  chập chờn một lần (0d92839) ở phép thử này; không dựng lại được, chỉ khớp cơ chế.
 - **T6** GitHub Actions chạy thêm bộ sao lưu và bộ trình duyệt trên bản gói.
 
 ## ⚠️ Người gộp nhánh cần biết
@@ -20,8 +22,11 @@ Báo cáo + số đo: `docs/ra-soat/2026-12-23b-toc-do.md`.
 3. Lần đầu: `npm --prefix kiem-thu ci` (thêm thư viện `terser`).
 4. PG cần làm MỘT LẦN: chép `config.js` sang `web-dua-len-netlify\js` (CACH-DEPLOY-NETLIFY.md) và từ nay kéo thư mục đó.
 
+## Kiểm (đã gộp L + G từ nhánh chung @ 89012f0)
+`npm test`: logic 1236 · SQL 173 · mobile 306 · sao lưu 15 — 0 lỗi; mobile trên bản gói 306/306. Ảnh sáng + tối, m390 + d1366 đã xem.
+
 ## Còn lại
-- Không.
+- C gộp sau: merge xong chạy `npm run dong-goi`. Phép thử nào của C soi dòng từ trong bộ gập thì gọi `moHetBo` trước.
 
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · `node kiem-thu/kiem-thu-3.js` · lệnh đo: cuối báo cáo.
