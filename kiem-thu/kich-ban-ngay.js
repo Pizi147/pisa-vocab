@@ -79,7 +79,7 @@ const MA_TRANG = `
     return r;
   };`;
 
-// So các màn trong CÙNG một lần đọc. Trả mảng lỗi (rỗng = khớp). Luật: BAT-DAU-TAI-DAY.md §4b, §6a.
+// So các màn trong CÙNG một lần đọc. Trả mảng lỗi (rỗng = khớp). Luật: BAT-DAU-TAI-DAY.md §4b, docs/nhat-ky-luat.md.
 function doiChieu(r, ngay) {
   const loi = [], so = (chu, re) => { const m = String(chu || "").match(re); return m ? +m[1] : null; };
   const noi = (dk, chu) => { if (!dk) loi.push(chu); };

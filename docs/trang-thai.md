@@ -67,7 +67,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 | Mục lục BAT-DAU | `grep -n "^#" BAT-DAU-TAI-DAY.md` |
 | Chín điều phải biết | `grep -n "^### 4\." BAT-DAU-TAI-DAY.md` |
 | Sáu điều chốt | `grep -n -A16 "^## 4b" BAT-DAU-TAI-DAY.md` |
-| Các mục 6a mới nhất | `grep -n "^### 6a" BAT-DAU-TAI-DAY.md \| tail -8` |
+| Nhật ký luật (§6a-…) | `grep -n "^### " docs/nhat-ky-luat.md` |
 | Bản đồ code | `grep -n "^#" CAY-CODE.md` |
 | Kho thật (bảng, cột hợp lệ) | `grep -n "^## " KHO-THAT.md` |
 | Hệ giao diện | `grep -n "^#" DESIGN.md` |

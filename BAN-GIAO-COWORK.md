@@ -7,7 +7,7 @@
 > **`BAT-DAU-TAI-DAY.md` là bản đúng.** Giữ file này để tra lịch sử, không dùng
 > làm nguồn luật.
 
-> Nhật ký dừng ở 26/08/2026. Chuyện sau đó: `BAT-DAU-TAI-DAY.md` §6a và `docs/`. Mở session mới thì
+> Nhật ký dừng ở 26/08/2026. Chuyện sau đó: `docs/nhat-ky-luat.md`. Mở session mới thì
 > **đừng dán file này** — dán câu mở đầu ở `BAT-DAU-TAI-DAY.md` §10.
 
 ## 1. Bối cảnh 1 dòng
@@ -721,7 +721,7 @@ kiểm tra sai trường, và lần này). Có phép thử **chạy thật** 4 k
 
 ## 8. Đợt V18 (26/08/2026) — sáu nhánh
 
-> ⚠️ Nguồn luật vẫn là `BAT-DAU-TAI-DAY.md` (§6a-3octodecies → §6a-3duovicies) và
+> ⚠️ Nguồn luật vẫn là `docs/nhat-ky-luat.md` (§6a-3octodecies → §6a-3duovicies) và
 > `KHO-THAT.md`. Mục này chỉ để tra nhanh "đợt đó đụng vào những gì".
 
 ### Nhánh 1 — V18: hàm ghi lượt phải lưu được dấu hoàn tất bậc 5

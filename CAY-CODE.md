@@ -13,9 +13,9 @@
 | **Đụng vào kho: chỉ mục, CHECK, cột mới, hàm SQL** | **`KHO-THAT.md` — BẮT BUỘC.** Nó nói kho thật đang chứa gì. Bỏ qua bước này là chuyện đã xảy ra: thiết kế một chỉ mục mù rồi suýt làm đứng chuỗi ngày học của tất cả các em |
 | Sửa luật học tập (bậc, lịch ôn, mốc từ mới) | `BAT-DAU-TAI-DAY.md` §4 và §7 |
 | Viết phép thử | `BAT-DAU-TAI-DAY.md` §2 và §4.9 |
-| Muốn biết vì sao chỗ này viết kỳ thế | `BAT-DAU-TAI-DAY.md` §6a — nhật ký từng cái bẫy đã dính |
+| Muốn biết vì sao chỗ này viết kỳ thế | `docs/nhat-ky-luat.md` — nhật ký từng cái bẫy đã dính (mã §6a-…) |
 
-**Đừng đọc hết `BAT-DAU-TAI-DAY.md` (3400 dòng) rồi mới bắt đầu.** Mở đúng mục cần.
+**Đừng đọc hết `BAT-DAU-TAI-DAY.md` + nhật ký rồi mới bắt đầu.** Mở đúng mục cần.
 
 ## ⚠️ LUẬT: sửa xong việc gì cũng phải cập nhật lại file này
 
@@ -124,7 +124,7 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 
 **22/11 — trang em gọn + chuyển động:** dạng GÕ dùng `#answer-zone.vung-go` (không dính đáy); `_openModePickerThat`
 dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); nút kết thúc có `.nut-chu/.nut-phu`
-(`nextSetBtn`, `renderDone`, retryBtn); chuyển động ở khối cuối `style.css` (`tick-hien`, `man-vao`, `fc-flip-in` chỉ opacity). Xem BAT-DAU-TAI-DAY §6a-trang-em-gon.
+(`nextSetBtn`, `renderDone`, retryBtn); chuyển động ở khối cuối `style.css` (`tick-hien`, `man-vao`, `fc-flip-in` chỉ opacity). Xem docs/nhat-ky-luat.md §6a-trang-em-gon.
 
 **22/11 — cài vào màn hình:** `#moi-cai` (lời mời dưới khối Hôm nay, trong `#view-home` nên tự mất khi vào bài) + mục `#menu-cai` trong menu tài khoản. Khối script cuối `hoc-sinh.html` "CÀI VÀO MÀN HÌNH": `veMoiCai` · `tatMoiCai` (nhớ `vocab_tat_moi_cai`, có try/catch) · `caiNgay` (gọi `prompt()` một lần) · `caiTuMenu` · `huongDanIOSHtml` (2 bước, SVG tự vẽ). Android = sự kiện `beforeinstallprompt`; iPhone = chỉ Safari, chưa `navigator.standalone`; ẩn khi `display-mode: standalone`. `<link rel="apple-touch-icon">` ở `hoc-sinh.html` + `dang-nhap.html`. CSS: khối cuối `style.css` "CÀI VÀO MÀN HÌNH". Phép thử: `// NÂNG CẤP 22/11 — HỌC SINH` ở `kiem-thu.js` (manifest/head) và `kiem-thu-mobile.js` (6 ca). Danh sách thử tay: `CHECKLIST-CHAY-THU.md` §3b. Muốn sửa chữ lời mời → `veMoiCai`.
 
@@ -259,7 +259,7 @@ Bên phía kho, theo đúng thứ tự:
   dạy hàm ghi biết cột đó, nên dấu "đã thi xong" bị kho im lặng bỏ qua. V18 thay
   `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng luật, chỉ thêm việc ghi cột mới.
   Không sửa dòng dữ liệu nào — nên ngay sau khi chạy vẫn là **0 từ có dấu**, đúng
-  thiết kế. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+  thiết kế. Xem docs/nhat-ky-luat.md §6a-3octodecies.
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
   Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
   `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân
@@ -605,6 +605,7 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | File | Nói về |
 |---|---|
 | `BAT-DAU-TAI-DAY.md` | **đọc trước tiên** — luật, những cái bẫy đã gặp |
+| `docs/nhat-ky-luat.md` | nhật ký luật: từng cái bẫy, từng lần PG chốt (§6a-… cũ) — grep đúng mục |
 | `CAY-CODE.md` | file bạn đang đọc — bản đồ tìm đường |
 | `PRODUCT.md` | sự thật sản phẩm (ai dùng, để làm gì, luật nào giữ) — tóm từ BAT-DAU-TAI-DAY.md |
 | `DESIGN.md` | hệ hình thức **Giấy & Mực** (màu, chữ, nút, bóng, luật) — token gốc ở đầu `style.css` |

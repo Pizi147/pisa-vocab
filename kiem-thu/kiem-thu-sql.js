@@ -309,7 +309,7 @@ try {
 // ---- file soi V16 phải chạy được KHI KHO MỚI Ở V15 ----
 // ⚠️ Đây là đúng lúc PG dán nó lần đầu: V16 chưa cài, hai hàm mới chưa có. Đọc
 // một hàm chưa tồn tại là Postgres báo lỗi ngay lúc ĐỌC câu lệnh và cả file chết
-// từ đó — đã dính đúng lỗi này với file soi V15 (xem BAT-DAU-TAI-DAY.md §6a-3sexies-2).
+// từ đó — đã dính đúng lỗi này với file soi V15 (xem docs/nhat-ky-luat.md §6a-3sexies-2).
 try {
   const dem15 = () => psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from study_sessions) || '/' || (select count(*) from question_attempts)"]).trim();
@@ -620,7 +620,7 @@ try {
 // ⚠️ MỌI MỤC DƯỚI ĐÂY GỌI HÀM THẬT `ghi_luot_tra_loi_v15` RỒI ĐỌC LẠI BẢNG.
 // Không mục nào soi chữ trong file .sql. Lý do: V17 đã "xanh hết" mà trên kho
 // thật cột hoan_tat_bac_5 vĩnh viễn trống — vì phép thử chỉ đo tới chỗ web GỬI
-// gì đi, không đo tới chỗ kho GHI được gì. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+// gì đi, không đo tới chỗ kho GHI được gì. Xem docs/nhat-ky-luat.md §6a-3octodecies.
 const V18 = path.join(GOC, "V18-MIGRATION-HOAN-TAT-BAC-5.sql");
 
 const HS18 = "18181818-1818-1818-1818-181818181818";

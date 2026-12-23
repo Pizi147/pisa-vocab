@@ -16128,7 +16128,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // đọc tài liệu rồi đi "sửa" mã cho khớp là hỏng đúng thứ đang chạy đúng.
     const docFile = t => fs.readFileSync(path.join(__dirname, "..", t), "utf8");
     const sot = [];
-    for (const t of ["BAT-DAU-TAI-DAY.md", "BAN-GIAO-COWORK.md", "CAY-CODE.md"]) {
+    for (const t of ["BAT-DAU-TAI-DAY.md", "docs/nhat-ky-luat.md", "BAN-GIAO-COWORK.md", "CAY-CODE.md"]) {
       for (const d of docFile(t).split("\n")) {
         if (!/looksMastered|75%/.test(d)) continue;
         if (/KHÔNG|không còn|đã đổi|sai|trước đây|ĐÃ ĐỔI/i.test(d)) continue;   // dòng kể lại chuyện cũ
@@ -16697,7 +16697,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       // Chỉ soi những dòng KHÔNG phải kể lại lịch sử. Một dòng nhắc tới ba nút mà
       // KHÔNG kèm chữ "đã bỏ / xoá / trước đây" là dòng đang mô tả chúng như thật.
       const sot = [];
-      for (const t of ["CAY-CODE.md", "BAT-DAU-TAI-DAY.md", "BAN-GIAO-COWORK.md"]) {
+      for (const t of ["CAY-CODE.md", "BAT-DAU-TAI-DAY.md", "docs/nhat-ky-luat.md", "BAN-GIAO-COWORK.md"]) {
         for (const d of doc(t).split("\n")) {
           if (!/Khó nhớ|Dễ nhớ/.test(d)) continue;
           if (/đã bỏ|bỏ hẳn|xoá|xóa|trước đây|không còn|đừng dựng lại/i.test(d)) continue;
@@ -16705,6 +16705,16 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         }
       }
       return sot.length ? "vẫn kể như thứ đang chạy — " + sot[0] : true;
+    });
+
+    check("nhật ký luật: mọi mã §6a-… nhắc trong code, phép thử, tài liệu đều có thật ở docs/nhat-ky-luat.md", () => {
+      const co = new Set([...doc("docs/nhat-ky-luat.md").matchAll(/^### (6a[^\s]*)\. /gm)].map(m => m[1]));
+      if (co.size < 70) return `chỉ đọc được ${co.size} mục`;
+      const tep = ["BAT-DAU-TAI-DAY.md", "CAY-CODE.md", "KHO-THAT.md", "BAN-GIAO-COWORK.md", "docs/nhat-ky-luat.md",
+        ...["vocab-app", "vocab-app/js", "kiem-thu"].flatMap(d => fs.readdirSync(path.join(GOC, d))
+          .filter(t => /\.(js|html|sql)$/.test(t) && t !== "supabase.js").map(t => d + "/" + t))];
+      const sot = tep.flatMap(t => [...doc(t).matchAll(/§(6a(?:-[\p{L}\d]+)+)/gu)].filter(m => !co.has(m[1])).map(m => t + ": §" + m[1]));
+      return sot.length ? "trỏ tới mục không có: " + [...new Set(sot)].slice(0, 8).join(" · ") : true;
     });
 
     check("kho thật: mọi file migration đều được kể tên trong mục 8", () => {
