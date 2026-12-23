@@ -10,7 +10,7 @@ Việc: cuối `docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md`. Lời PG:
 | T11 xoá biến màu khối cũ | xong |
 | T7 DATABASE-setup.sql bỏ danh sách dừng ở V12 | xong |
 | T3 §6a → docs/nhat-ky-luat.md | xong |
-| T12 dời .sql → sql/ | còn |
+| T12 dời .sql → sql/ | xong |
 | T4 bỏ đường lui V12–V18 | còn (làm cuối) |
 
 Lệnh kiểm: `npm test` · `npm run test:mobile:goi`. Sửa vocab-app/ → `npm run dong-goi`.

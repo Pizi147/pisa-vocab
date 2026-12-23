@@ -2502,7 +2502,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     if (!m) return "không tìm thấy docFodChoMucNho";
     if (!/order\("answered_at", \{ ascending: false \}\)/.test(m[0]))
       return "đường lui không còn sắp theo thời gian — mức nhớ sẽ tính trên lượt ngẫu nhiên";
-    const sql = fs.readFileSync(path.join(__dirname, "..", "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql"), "utf8");
+    const sql = fs.readFileSync(path.join(__dirname, "..", "sql", "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql"), "utf8");
     return /order by a\.answered_at desc/i.test(sql) ? true
       : "hàm fod_gan_day trong V21 không sắp theo answered_at desc";
   });
@@ -4775,6 +4775,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
                        "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql",
                        "V18-MIGRATION-HOAN-TAT-BAC-5.sql"])
         if (!h.includes(t)) return "lời nhắc không gọi tên " + t + " — PG vẫn phải đi hỏi dán file nào";
+      if (!/thư mục <b>sql<\/b>/.test(h)) return "lời nhắc không nói file nằm trong thư mục sql";
       // Đã chạy rồi thì đừng kể tên nữa, không thì PG dán lại một file không cần dán.
       if (h.includes("V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql"))
         return "kể cả file kho ĐÃ chạy — PG sẽ dán thừa";
@@ -7470,7 +7471,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // `continue` khi không tìm thấy — xoá mất file là phép thử vẫn xanh mà chẳng
     // kiểm tra gì. Nay chỉ còn MỘT file V6 (ba file lẻ A/B/C đã gộp vào nó).
     const f = "CHAY-TAT-CA-V6.sql";
-    const p = path.join(__dirname, "..", f);
+    const p = path.join(__dirname, "..", "sql", f);
     if (!fs.existsSync(p)) return `không tìm thấy ${f}`;
     const sql = fs.readFileSync(p, "utf8");
     if (/answered_at at time zone 'UTC'/.test(sql)) return `${f} còn cắt ngày theo UTC`;
@@ -16576,7 +16577,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     check("cây code: mọi tên hàm / tên khối nhắc trong bản đồ đều CÓ THẬT", () => {
       if (!cay) return "thiếu CAY-CODE.md";
       const kho = NGUON.map(doc).join("\n")
-        + fs.readdirSync(GOC).filter(t => t.endsWith(".sql")).map(t => doc(t)).join("\n");
+        + fs.readdirSync(path.join(GOC, "sql")).map(t => doc("sql/" + t)).join("\n");
       const sot = [];
       for (const m of cay.matchAll(/`([^`\n]+)`/g)) {
         const t = m[1];
@@ -16596,7 +16597,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         if (!/^[\w.\-\/]+\.(html|js|css|md|sql|json|bat|webmanifest|png)$/.test(t)) continue;
         if (fs.existsSync(path.join(GOC, t))) continue;
         // tên file trần (vd engine3.js) thì tìm trong mọi thư mục con quen thuộc
-        if (["vocab-app", "vocab-app/js", "vocab-app/css", "kiem-thu", "."]
+        if (["vocab-app", "vocab-app/js", "vocab-app/css", "kiem-thu", "sql", "."]
               .some(d => fs.existsSync(path.join(GOC, d, t)))) continue;
         sot.push(t);
       }
@@ -16617,8 +16618,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // ngày học của tất cả các em. Nó chỉ có ích khi ĐÚNG. Ba phép thử dưới đây canh
     // cho nó không tụt lại phía sau kho.
     const kho = fs.existsSync(path.join(GOC, "KHO-THAT.md")) ? doc("KHO-THAT.md") : null;
-    const sqlGoc = fs.readdirSync(GOC).filter(f => /\.sql$/.test(f))
-      .map(f => fs.readFileSync(path.join(GOC, f), "utf8")).join("\n");
+    const SQL = path.join(GOC, "sql");
+    const sqlGoc = fs.readdirSync(SQL).map(f => fs.readFileSync(path.join(SQL, f), "utf8")).join("\n");
 
     check("kho thật: file KHO-THAT.md phải có mặt", () => kho ? true : "thiếu KHO-THAT.md");
 
@@ -16721,7 +16722,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       if (!kho) return "thiếu KHO-THAT.md";
       const m8 = kho.match(/\n## 8\.[\s\S]*$/);
       if (!m8) return "KHO-THAT.md không còn mục 8 (bảng migration nào đã chạy)";
-      const sot = fs.readdirSync(GOC).filter(t => /\.sql$/.test(t))
+      const sot = fs.readdirSync(SQL)
                     .filter(t => !m8[0].includes("`" + t + "`"));
       return sot.length
         ? "mục 8 không kể tên: " + sot.join(", ") + " — bảng lạc hậu là dẫn người đọc đi sai"
@@ -16736,10 +16737,10 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const banCuaFile = (() => {
       const RE = /create or replace function\s+phien_ban_ghi_luot\s*\(\s*\)[\s\S]{0,200}?select\s+(\d+)/g;
       const ra = {};
-      for (const f of fs.readdirSync(GOC).filter(t => /\.sql$/.test(t))) {
+      for (const f of fs.readdirSync(SQL)) {
         // Bỏ dòng chú thích: file V15 có chép lại câu lệnh của V14 trong phần
         // "muốn lùi lại thì chạy cái này" — đọc cả nó là đọc ra bản sai.
-        const than = fs.readFileSync(path.join(GOC, f), "utf8")
+        const than = fs.readFileSync(path.join(SQL, f), "utf8")
           .split("\n").filter(d => !/^\s*--/.test(d)).join("\n");
         for (const m of than.matchAll(RE)) ra[Number(m[1])] = f;
       }
@@ -16768,7 +16769,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         else if (ban[v] !== f) sai.push(`bản ${v} ghi "${ban[v]}" nhưng thật ra nằm ở ${f}`);
       }
       for (const [v, f] of Object.entries(ban))
-        if (!fs.existsSync(path.join(GOC, f))) sai.push(`bản ${v} trỏ tới file không có: ${f}`);
+        if (!fs.existsSync(path.join(SQL, f))) sai.push(`bản ${v} trỏ tới file không có: ${f}`);
       return sai.length ? sai.join(" · ") : true;
     });
 
@@ -16777,7 +16778,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const m8 = kho.match(/\n## 8\.[\s\S]*$/);
       if (!m8) return "KHO-THAT.md không còn mục 8";
       const sot = [...m8[0].matchAll(/`([\w.\-]+\.sql)`/g)].map(m => m[1])
-                    .filter(t => !fs.existsSync(path.join(GOC, t)));
+                    .filter(t => !fs.existsSync(path.join(SQL, t)));
       return sot.length ? "mục 8 kể file không có thật: " + [...new Set(sot)].join(", ") : true;
     });
   }
@@ -16840,10 +16841,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return sot.length ? "dựng lại: " + sot.join(", ") : true;
     });
 
-    check("mỗi file .sql ở thư mục gốc đều có lý do tồn tại", () => {
+    check("file .sql nằm hết trong thư mục sql/ (T12), mỗi file đều có lý do tồn tại", () => {
+      const lac = fs.readdirSync(GOC).filter(t => /\.sql$/.test(t));
+      if (lac.length) return "file .sql ở thư mục gốc, thầy tìm trong thư mục sql không thấy: " + lac.join(", ");
       // Ba file V6 lẻ (A/B/C) đã gộp hẳn vào CHAY-TAT-CA-V6.sql — giữ cả hai bản
       // là hai đường chạy cho cùng một việc, sớm muộn có người chạy nhầm cả hai.
-      const con = fs.readdirSync(GOC).filter(t => /^V6-MIGRATION-[ABC]/.test(t));
+      const con = fs.readdirSync(path.join(GOC, "sql")).filter(t => /^V6-MIGRATION-[ABC]/.test(t));
       return con.length ? "file V6 lẻ mọc lại: " + con.join(", ") : true;
     });
   }

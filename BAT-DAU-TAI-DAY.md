@@ -152,7 +152,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
 - `CHECKLIST-CHAY-THU.md` — danh sách việc kiểm tra tay trước khi deploy
 
 **Thư mục phụ:**
-- Các file `*.sql` ở thư mục gốc — lịch sử migration (file nào đã chạy: `KHO-THAT.md` §8). Giữ lại vì bộ
+- `sql/` — mọi file `.sql` (dời khỏi thư mục gốc 23/12/2026): lịch sử migration (file nào đã chạy: `KHO-THAT.md` §8). Giữ lại vì bộ
   phép thử SQL chạy lại toàn bộ chúng để dựng kho tạm.
 - ⚠️ Vẫn giữ nếp cũ: **repo có file KHÔNG có nghĩa kho đã chạy nó.** Hỏi kho trước khi
   tin — `select phien_ban_ghi_luot();` phải bằng `KHO_CAN_BAN` trong `engine3.js`.
@@ -777,7 +777,7 @@ Các bảng chính:
 ⚠️ **KHÔNG BAO GIỜ chạy `DATABASE-setup.sql` trên kho đang có dữ liệu thật.** Nó tạo
 lại bảng từ đầu, chỉ dùng khi dựng kho hoàn toàn mới.
 
-**Danh sách đủ, file nào đã chạy, mỗi file làm gì: bảng ở `KHO-THAT.md` §8** (có phép thử canh kể đủ từng file).
+Mọi file nằm trong thư mục `sql/`. **Danh sách đủ, file nào đã chạy, mỗi file làm gì: bảng ở `KHO-THAT.md` §8** (có phép thử canh kể đủ từng file).
 Dựng kho mới thì chạy đúng thứ tự trong bảng đó, từ trên xuống. Tất cả đều chạy lại được nhiều lần mà không hỏng.
 
 **V12 làm gì:** dồn ba lệnh ghi của một câu trả lời (câu trả lời · bậc mới của từ ·

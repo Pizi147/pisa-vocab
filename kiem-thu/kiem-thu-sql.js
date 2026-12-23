@@ -19,6 +19,7 @@ const path = require("path");
 const os = require("os");
 
 const GOC = path.join(__dirname, "..");
+const SQL = path.join(GOC, "sql");
 const BAT_BUOC = process.env.REQUIRE_SQL === "1";
 const CONG = process.env.KT_PG_PORT || "55433";
 const THU_MUC = process.env.KT_PG_DIR || path.join("/var/tmp", "pisa-kt-pg");
@@ -143,12 +144,12 @@ try {
 } catch (e) { bao("dựng kho trống", false, e.stdout || e.message); }
 
 for (const f of MIGRATIONS) {
-  try { psql(["-d", "pisa", "-q", "-f", path.join(GOC, f)]); bao("chạy được " + f, true); }
+  try { psql(["-d", "pisa", "-q", "-f", path.join(SQL, f)]); bao("chạy được " + f, true); }
   catch (e) { bao("chạy được " + f, false, e.stderr || e.stdout || e.message); }
 }
 
 // ---- V13: chạy CẢ FILE, rồi chạy LẠI để chắc chắn vô hại khi lặp ----
-const V13 = path.join(GOC, "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql");
+const V13 = path.join(SQL, "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql");
 try { psql(["-d", "pisa", "-q", "-f", V13]); bao("chạy được V13 (cả ba phần)", true); }
 catch (e) { bao("chạy được V13 (cả ba phần)", false, e.stderr || e.stdout || e.message); }
 try { psql(["-d", "pisa", "-q", "-f", V13]); bao("chạy V13 LẦN HAI vẫn không lỗi (idempotent)", true); }
@@ -184,7 +185,7 @@ try {
 // V14 — chạy CẢ FILE, chạy HAI LẦN, rồi kiểm tra từng luật mới
 // ============================================================
 // ⚠️ Chạy SAU V13 và sau khi PHẦN C đã dọn dữ liệu, đúng thứ tự PG sẽ làm thật.
-const V14 = path.join(GOC, "V14-MIGRATION-GHI-CHAC-CHAN.sql");
+const V14 = path.join(SQL, "V14-MIGRATION-GHI-CHAC-CHAN.sql");
 try { psql(["-d", "pisa", "-q", "-f", V14]); bao("chạy được V14", true); }
 catch (e) { bao("chạy được V14", false, e.stderr || e.stdout || e.message); }
 try { psql(["-d", "pisa", "-q", "-f", V14]); bao("chạy V14 LẦN HAI vẫn không lỗi (idempotent)", true); }
@@ -226,7 +227,7 @@ try {
 try {
   const truoc14 = psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions)"]).trim();
-  const ra14 = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  const ra14 = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
   const sau14 = psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions)"]).trim();
   bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được khi kho CHƯA có V15 (còn ở V14)",
@@ -265,7 +266,7 @@ try {
       from s cross join lateral (values (s.id::text || ':0:' || s.w::text), (null)) k(v)
     returning session_id`]).trim().split("\n")[0];
   if (!sid) throw new Error("không dựng được buổi thử — bảng question_attempts đang rỗng");
-  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
   // File soi in 8 ký tự đầu của mã buổi cho gọn, nên so 8 ký tự đó — vẫn đủ chỉ
   // ra đúng buổi ta vừa dựng.
   bao("mục 4 của file soi tìm ra ô câu trùng NGAY KHI chưa có cột item_index",
@@ -281,7 +282,7 @@ try {
 // ============================================================
 // V15 — chạy SAU V14, chạy HAI LẦN, rồi kiểm tra từng luật mới
 // ============================================================
-const V15 = path.join(GOC, "V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql");
+const V15 = path.join(SQL, "V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql");
 try { psql(["-d", "pisa", "-q", "-f", V15]); bao("chạy được V15", true); }
 catch (e) { bao("chạy được V15", false, e.stderr || e.stdout || e.message); }
 try { psql(["-d", "pisa", "-q", "-f", V15]); bao("chạy V15 LẦN HAI vẫn không lỗi (idempotent)", true); }
@@ -314,7 +315,7 @@ try {
   const dem15 = () => psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from study_sessions) || '/' || (select count(*) from question_attempts)"]).trim();
   const truoc15 = dem15();
-  const ra15 = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V16.sql")]);
+  const ra15 = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V16.sql")]);
   bao("KIEM-TRA-TRUOC-SAU-V16.sql chạy được khi kho MỚI Ở V15, không sửa dòng nào",
       truoc15 === dem15(), `trước ${truoc15} · sau ${dem15()}`);
   // Và phải NÓI RA là chưa chạy V16, chứ không lặng lẽ bỏ qua.
@@ -327,7 +328,7 @@ try {
 // ============================================================
 // V16 — MỘT HOẠT ĐỘNG CHỈ CÓ MỘT PHIÊN ĐANG CHẠY
 // ============================================================
-const V16 = path.join(GOC, "V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql");
+const V16 = path.join(SQL, "V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql");
 
 // ---- DỰNG ĐÚNG CẢNH BẨN CỦA KHO THẬT TRƯỚC KHI CÀI V16 ----
 // File soi kho thật đếm được: 11 buổi ôn cũ còn đang chạy, cộng vài phiên bài tập
@@ -415,7 +416,7 @@ try {
 // ============================================================
 // V17 — BẬC 5 CÓ MỘT LẦN KIỂM TRA CUỐI
 // ============================================================
-const V17 = path.join(GOC, "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql");
+const V17 = path.join(SQL, "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql");
 
 // ---- file soi V17 phải chạy được KHI KHO CHƯA CÓ CỘT ----
 // Đây là đúng lúc PG dán nó lần đầu. Viết thẳng tên cột chưa tồn tại là Postgres
@@ -423,7 +424,7 @@ const V17 = path.join(GOC, "V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql"
 try {
   const demSrs = () => psql(["-d", "pisa", "-t", "-A", "-c", "select count(*) from srs_states"]).trim();
   const truoc = demSrs();
-  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V17.sql")]);
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V17.sql")]);
   bao("KIEM-TRA-TRUOC-SAU-V17.sql chạy được khi kho CHƯA có cột, không sửa dòng nào",
       truoc === demSrs(), `trước ${truoc} · sau ${demSrs()}`);
   bao("chưa cài V17 thì file soi nói rõ 'CHƯA chạy V17'", /CHƯA chạy V17/.test(ra), ra.slice(-300));
@@ -609,7 +610,7 @@ try {
 
 // ---- file soi V17 SAU khi cài: phải soi thật ----
 try {
-  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V17.sql")]);
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V17.sql")]);
   bao("cài V17 xong thì file soi báo 'đã chạy V17', không còn 'CHƯA chạy'",
       /đã chạy V17/.test(ra) && !/CHƯA chạy V17/.test(ra), ra.slice(-300));
 } catch (e) { bao("cài V17 xong thì file soi báo 'đã chạy V17'", false, e.stdout || e.message); }
@@ -621,7 +622,7 @@ try {
 // Không mục nào soi chữ trong file .sql. Lý do: V17 đã "xanh hết" mà trên kho
 // thật cột hoan_tat_bac_5 vĩnh viễn trống — vì phép thử chỉ đo tới chỗ web GỬI
 // gì đi, không đo tới chỗ kho GHI được gì. Xem docs/nhat-ky-luat.md §6a-3octodecies.
-const V18 = path.join(GOC, "V18-MIGRATION-HOAN-TAT-BAC-5.sql");
+const V18 = path.join(SQL, "V18-MIGRATION-HOAN-TAT-BAC-5.sql");
 
 const HS18 = "18181818-1818-1818-1818-181818181818";
 const BO18 = "18181818-0000-0000-0000-000000000001";
@@ -677,7 +678,7 @@ try {
   // file soi V18 chạy TRƯỚC khi cài: phải nói thẳng là hàm ghi đang bỏ qua dấu
   const demSrs18 = () => psql(["-d", "pisa", "-t", "-A", "-c", "select count(*) from srs_states"]).trim();
   const truoc18 = demSrs18();
-  const ra18t = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V18.sql")]);
+  const ra18t = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V18.sql")]);
   bao("KIEM-TRA-TRUOC-SAU-V18.sql chạy được TRƯỚC V18 và không sửa dòng nào",
       truoc18 === demSrs18(), `trước ${truoc18} · sau ${demSrs18()}`);
   bao("chưa cài V18 thì file soi nói rõ 'CHƯA chạy V18'", /CHƯA chạy V18/.test(ra18t), ra18t.slice(-400));
@@ -795,7 +796,7 @@ try {
 
 // ---- file soi V18 SAU khi cài ----
 try {
-  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V18.sql")]);
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V18.sql")]);
   bao("cài V18 xong thì file soi báo 'đã chạy V18' và hàm ghi CÓ lưu dấu",
       /đã chạy V18/.test(ra) && !/CHƯA chạy V18/.test(ra) && !/ÂM THẦM BỎ QUA/.test(ra),
       ra.slice(-400));
@@ -808,7 +809,7 @@ try {
 // file .sql vào repo mà quên thêm mục ở đây thì file đó KHÔNG BAO GIỜ được chạy thử —
 // y hệt cái bẫy của V17: "xanh hết" mà kho thật thì không. Nên V19 được cài THẬT ở
 // đây rồi ĐỌC LẠI pg_indexes để xem chỉ mục có mặt thật không.
-const V19 = path.join(GOC, "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql");
+const V19 = path.join(SQL, "V19-MIGRATION-CHI-MUC-CHO-NHANH.sql");
 try {
   psql(["-d", "pisa", "-q", "-f", V19]);
   const ver19 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
@@ -869,7 +870,7 @@ try {
 // ============================================================
 // Bỏ chỉ mục là việc KHÔNG LÙI LẠI ĐƯỢC bằng một cú bấm, nên phải chứng minh hai
 // điều: cái thừa đã đi, và cái thay thế vẫn còn nguyên.
-const V20 = path.join(GOC, "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql");
+const V20 = path.join(SQL, "V20-MIGRATION-BO-CHI-MUC-TRUNG.sql");
 try {
   psql(["-d", "pisa", "-q", "-f", V20]);
   const ver20 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
@@ -904,7 +905,7 @@ try {
 // Nam. Lượt trả lời lúc 23h ngày 8 (giờ VN) là 16h ngày 8 UTC — cùng ngày; nhưng
 // lượt lúc 00h30 ngày 9 (giờ VN) là 17h30 ngày 8 UTC — KHÁC ngày. Đây đúng chỗ
 // từng làm tám phép thử đỏ oan hồi 23/08.
-const V21 = path.join(GOC, "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql");
+const V21 = path.join(SQL, "V21-MIGRATION-TOM-TAT-CHO-NHANH.sql");
 const HS21 = "21212121-2121-2121-2121-212121212121";
 const TU21 = "21212121-0000-0000-0000-00000000000a";
 try {
@@ -1051,7 +1052,7 @@ try {
 // word_senses). Nó chỉ ĐẾM và GOM, không biết luật nghiệp vụ nào — nhưng nếu đếm
 // sai thì chuông báo sai, và PG đi tìm nội dung thiếu không có thật. Nên ở đây so
 // từng con số với chính SQL thô.
-const V22 = path.join(GOC, "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql");
+const V22 = path.join(SQL, "V22-MIGRATION-TOM-TAT-NOI-DUNG.sql");
 const BO22 = "22222222-0000-0000-0000-000000000001";
 const TU22A = "22222222-0000-0000-0000-00000000000a";   // 2 nghĩa, 1 nghĩa có câu
 const TU22B = "22222222-0000-0000-0000-00000000000b";   // 0 nghĩa, 0 câu
@@ -1207,7 +1208,7 @@ try {
 // Hai hàm này gánh hai câu đọc nặng nhất của cả web (0,23 MB + 3,78 MB mỗi lần
 // mở trang). Sai một con số là thẻ bộ từ hiện sai hoặc chuông báo nhầm — nên mọi
 // con số ở đây đều được đối chiếu với SQL THÔ viết độc lập, không tin hàm.
-const V23  = path.join(GOC, "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql");
+const V23  = path.join(SQL, "V23-MIGRATION-DANH-MUC-TU-CUA-EM.sql");
 const BO23  = "23232323-0000-0000-0000-000000000001";   // bộ em đang học
 const BO23C = "23232323-0000-0000-0000-000000000002";   // bộ cũ, đã xong hết
 const HS23  = "23232323-0000-0000-0000-00000000aaaa";   // em chính
@@ -1480,7 +1481,7 @@ try {
 // ============================================================
 // Cột lan_quen_cuoi + điền sẵn từ lượt đầu ngày sai/bỏ qua + hàm ghi lượt biết cột.
 // JavaScript (soLanQuen) đọc cột này; kho chưa có cột thì web giữ luật cũ.
-const V24 = path.join(GOC, "V24-MIGRATION-HAY-QUEN-30-NGAY.sql");
+const V24 = path.join(SQL, "V24-MIGRATION-HAY-QUEN-30-NGAY.sql");
 const HS24 = "24242424-0000-0000-0000-00000000aaaa";
 const BO24 = "24242424-0000-0000-0000-000000000001";
 const T24 = n => `24242424-0000-0000-0000-0000000000a${n}`;
@@ -1570,7 +1571,7 @@ try {
 // kho chưa có V25 (tomTatTongQuanJs trong engine3.js) — chạy CODE THẬT của engine3 trong jsdom
 // trên CÙNG dữ liệu: 32 em × 40 từ đủ kiểu (bậc 0–5, nghỉ, chờ duyệt, từ nợ, xong bậc 5,
 // hạn -40…+5 ngày) và dấu flow/visit đủ kiểu (hôm nay, chuỗi 0–32 ngày, có ngày hụt).
-const V25 = path.join(GOC, "V25-MIGRATION-TONG-QUAN.sql");
+const V25 = path.join(SQL, "V25-MIGRATION-TONG-QUAN.sql");
 try {
   const v25txt = fs.existsSync(V25) ? fs.readFileSync(V25, "utf8") : "";
   bao("V25 có mặt và không có dòng chú thích (trình soạn SQL của Supabase báo lỗi)", !!v25txt && !/--/.test(v25txt),
@@ -1660,7 +1661,7 @@ try {
 // ============================================================
 // Web gửi cờ trong p_srs.tu_moi (chữ ký hàm giữ nguyên). Lượt đầu ngày lưu cờ, lượt thường false,
 // web cũ (không gửi khoá) để null — demTuMoiTuanNay đếm null theo luật cũ.
-const V26 = path.join(GOC, "V26-MIGRATION-TU-MOI-TRONG-TUAN.sql");
+const V26 = path.join(SQL, "V26-MIGRATION-TU-MOI-TRONG-TUAN.sql");
 const HS26 = "26262626-0000-0000-0000-00000000aaaa";
 const BO26 = "26262626-0000-0000-0000-000000000001";
 const T26 = n => `26262626-0000-0000-0000-0000000000a${n}`;
@@ -1766,7 +1767,7 @@ try {
   const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from study_sessions) || '/' || (select count(*) from question_attempts)"]).trim();
   const truoc = dem();
-  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V16.sql")]);
+  const ra = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V16.sql")]);
   const sau = dem();
   bao("KIEM-TRA-TRUOC-SAU-V16.sql chạy được SAU V16 và KHÔNG sửa dòng nào", truoc === sau,
       `trước ${truoc} · sau ${sau}`);
@@ -1805,7 +1806,7 @@ try {
   const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions) || '/' || (select count(*) from srs_states)"]).trim();
   const truoc = dem();
-  const raSau = psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
+  const raSau = psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "KIEM-TRA-TRUOC-SAU-V15.sql")]);
   const sau = dem();
   bao("KIEM-TRA-TRUOC-SAU-V15.sql chạy được và KHÔNG sửa một dòng nào",
       truoc === sau, `trước ${truoc} · sau ${sau}`);
@@ -1822,7 +1823,7 @@ try {
   const dem = () => psql(["-d", "pisa", "-t", "-A", "-c",
     "select (select count(*) from question_attempts) || '/' || (select count(*) from study_sessions) || '/' || (select count(*) from flashcard_marks)"]).trim();
   const truoc = dem();
-  psqlCaHai(["-d", "pisa", "-f", path.join(GOC, "SOI-HOC-SINH-KEU.sql")]);
+  psqlCaHai(["-d", "pisa", "-f", path.join(SQL, "SOI-HOC-SINH-KEU.sql")]);
   bao("SOI-HOC-SINH-KEU.sql chạy được và KHÔNG sửa một dòng nào", truoc === dem(), `trước ${truoc} · sau ${dem()}`);
 } catch (e) { bao("SOI-HOC-SINH-KEU.sql chạy được", false, e.stdout || e.stderr || e.message); }
 

@@ -84,7 +84,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration — file nào đã chạy: KHO-THAT.md §8
+├── sql/                         mọi file .sql: lịch sử migration + file soi chỉ đọc — file nào đã chạy: KHO-THAT.md §8
 │                              ⚠️ Repo có file KHÔNG có nghĩa kho đã chạy nó.
 │                              Hỏi kho: select phien_ban_ghi_luot(); → so với KHO_CAN_BAN (engine3.js)
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
@@ -106,7 +106,7 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 | 2 | **Máy chọn từ cho buổi hôm nay** | từ nào đến hạn, từ nào quá hạn, trần 50 từ/mục · 80 từ/ngày | `engine3.js` |
 | 3 | **Máy ra đề** | biến một từ thành câu hỏi, che chỗ trống, trộn phương án | `engine3.js` |
 | 4 | **Máy chấm bài** | đúng/sai, gõ thiếu chữ có tính không | `engine3.js` |
-| 5 | **Ghi kết quả xuống kho** | lượt trả lời, bậc mới, ngày ôn kế tiếp, chuỗi ngày | `engine3.js` + `*.sql` |
+| 5 | **Ghi kết quả xuống kho** | lượt trả lời, bậc mới, ngày ôn kế tiếp, chuỗi ngày | `engine3.js` + `sql/` |
 | 6 | **Thầy/cô soạn nội dung** | bộ từ, nhập hàng loạt, kho câu hỏi | `admin.html` |
 | 7 | **Thầy/cô theo dõi** | tổng quan, chuông, tiến độ, báo cáo tuần | `admin.html` |
 | 8 | **Giao bài & hạn nộp** | giao bộ cho lớp/em, hạn nộp, ai còn nợ | `admin.html` + `engine3.js` |
