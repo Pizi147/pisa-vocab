@@ -41,7 +41,11 @@ const ngauNhien = hat => {
 module.exports = {
   deu: { ta: "em mới, học đều 21 ngày", dung: baBo, sai, hoc: deu },
   nghi1: { ta: "nghỉ 1 ngày (ngày 9)", dung: baBo, sai, hoc: deu, vang: vangNgay([9]) },
-  nghi2: { ta: "nghỉ 2 ngày (9-10)", dung: baBo, sai, hoc: deu, vang: vangNgay([9, 10]) },
+  nghi2: { ta: "nghỉ 2 ngày (9-10)", dung: baBo, sai, hoc: deu, vang: vangNgay([9, 10]),
+    them: (k, i, d) => i === 11 && !/Ôn xong là bắt đầu chuỗi mới 🔥 Em nghỉ 2 ngày nên chuỗi tính lại từ đầu\./.test(d.dau.khoi) ? "sáng quay lại không nói vì sao chuỗi về 0: " + d.dau.khoi
+      : i !== 11 && /Em nghỉ/.test(d.dau.khoi + d.cuoi.khoi) ? "nói 'Em nghỉ' sai ngày: " + d.dau.khoi : null },
+  doBuoi: { ta: "chuỗi đứt vì ôn dở, KHÔNG phải nghỉ → không trách 'Em nghỉ'", soNgay: 5, dung: baBo, hoc: async (k, i) => { if (!i) return deu(k, i); await k.lam('return await __on("today", 1);'); },
+    them: (k, i, d) => /Em nghỉ/.test(d.dau.khoi) ? "ngày nào em cũng làm bài mà web nói: " + d.dau.khoi : null },
   nghi3: { ta: "nghỉ 3 ngày (9-11)", dung: baBo, sai, hoc: deu, vang: vangNgay([9, 10, 11]) },
   nghi5: { ta: "nghỉ 5 ngày (9-13), rồi 1 ngày (18)", dung: baBo, sai, hoc: deu, vang: vangNgay([9, 10, 11, 12, 13, 18]) },
   itTu: { ta: "em mới, bộ chỉ 10 từ (dưới ngưỡng 15)", soNgay: 10, dung: k => k.bo("A", 10), sai, hoc: deu },
@@ -70,14 +74,28 @@ module.exports = {
     const r = await k.lam("return await __so();");
     if (!/còn dở buổi ôn hôm qua/.test(r.khoi)) k.bao("0:10 tải lại mà không nhắc buổi dở: " + r.khoi.slice(-120));
     await k.lam(`return await __on("${m}");`);
-  // (lượt 1 xong TRƯỚC 0h mà còn từ sai thì mất chuỗi: luật hiện hành, xem báo cáo K1 — kịch bản này không sai câu nào)
   }, them: (k, i, d) => i && !d.cuoi.ngayChuoi.includes(d.ngay) ? "ôn vắt qua 0h (tải lại) mà không có dấu cho " + d.ngay : null },
-  // luật hiện hành, để in ra xem (báo cáo K1, đề xuất 1): lượt 1 xong 23:50 còn từ sai, lượt 2 mở lúc 0:05
+  // B2 (23/12): lượt 1 xong 23:50 còn từ sai → qua 0h, trước 3 giờ sáng mở web / bấm Làm lại là ghi dấu cho hôm qua
   lamLaiQuaDem: { ta: "lượt 1 xong trước 0h còn từ sai, bấm Làm lại lúc 0:05", gio: 23, phut: 50, soNgay: 3, dung: k => k.bo("A", 30), sai: (w, ss) => (ss.round_no || 1) === 1 && bam(w) % 5 === 0 ? "wrong" : null,
     hoc: async (k, i) => { if (!i) return k.lam('return await __bai("A");'); if (i > 1) return het(k);
-      await k.lam('return await __on("today");'); k.bao("màn xong bài 23:50: " + (await k.lam('return document.getElementById("session-area").textContent.replace(/\\s+/g, " ");')).slice(0, 170));
-      k.datGio(n(2), 0, 5); await k.lam('return await __on("today");');
-      k.bao("0:05 bấm Làm lại → mở buổi " + await k.lam('return curSession.session_date + ", " + curSession.question_order.length + " câu, lượt " + curSession.round_no;') + " · hôm trước có dấu: " + k.coDau(n(1))); } },
+      await k.lam('return await __on("today");');
+      if (k.coDau(n(1))) k.bao("dựng sai cảnh: 23:50 còn từ sai mà đã có dấu");
+      k.datGio(n(2), 0, 5); await k.lam('await moMucOn("today", true);');
+      if (!k.coDau(n(1))) k.bao("0:05 bấm Làm lại: mất chuỗi hôm qua"); } },
+  moLaiQuaDem: { ta: "lượt 1 xong 23:50 còn từ sai, tắt web, mở lại lúc 0:30: Trang chủ ghi ngay chuỗi có hôm qua", gio: 23, phut: 50, soNgay: 2, dung: k => k.bo("A", 30), sai: (w, ss) => (ss.round_no || 1) === 1 && bam(w) % 5 === 0 ? "wrong" : null,
+    hoc: async (k, i) => { if (!i) return k.lam('return await __bai("A");');
+      await k.lam('return await __on("today");'); k.datGio(n(2), 0, 30); k.P.win.close(); k.P = await k.moTrang();
+      await k.lam("await showHome();"); const chip = await k.lam('return document.getElementById("chip-chuoi").textContent;');
+      if (!/2 ngày/.test(chip) || /🧊/.test(chip)) k.bao("0:30 mở lại, chip: " + chip); } },
+  thieuMucQuaDem: { ta: "0:05 mà hôm qua còn nguyên một mục chưa đụng / đã quá 3 giờ sáng: KHÔNG ghi bù", gio: 23, phut: 50, soNgay: 3, dung: k => { k.bo("A", 20); k.bo("B", 20); }, sai: (w, ss) => (ss.round_no || 1) === 1 && bam(w) % 5 === 0 ? "wrong" : null,
+    hoc: async (k, i) => {
+      if (!i) { await k.lam('return await __bai("A");'); return k.lam('return await __bai("B");'); }
+      if (i === 1) { k.DB.srs_states.forEach(s => { if (/^B/.test(s.word_id)) s.next_review_date = n(0); }); k.P.win.close(); k.P = await k.moTrang();
+        await k.lam('return await __on("today");'); k.datGio(n(2), 0, 5); await k.lam("await showHome();"); await cho(40);
+        if (k.coDau(n(1))) k.bao("mục Quá hạn hôm qua chưa làm mà vẫn ghi chuỗi"); return; }
+      k.P.win.close(); k.P = await k.moTrang(); await k.lam('return await __on("od1");'); await k.lam('return await __on("today");'); const co = k.coDau(n(2));
+      k.datGio(n(3), 3, 5); k.P.win.close(); k.P = await k.moTrang(); await k.lam("await showHome();"); await cho(40);
+      if (!co && k.coDau(n(2))) k.bao("3:05 sáng vẫn ghi bù cho hôm qua"); } },
   lopMuoiLam: { ta: "bộ 15 từ mỗi tuần, em học bộ mới vào thứ Ba", soNgay: 15, dung: baBo, sai, hoc: async (k, i) => { await het(k); const b = { 0: "A", 8: "B", 15: "C" }[i]; if (b) await k.lam(`return await __bai("${b}");`); } },
   // ---- hai máy ----
   haiMay: { ta: "điện thoại làm lượt 1, máy tính (mở từ trước) làm nốt", soNgay: 14, dung: baBo, sai, hoc: async (k, i) => {

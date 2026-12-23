@@ -612,6 +612,7 @@
       // Riêng nhóm có hạn thì hạn gần nhất lên trước, hạn bằng nhau mới xét thứ tự đã sắp.
       grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline) || compareSets(a, b));
       const today = todayStr();
+      if (choLamTiepHomQua()) await layBuckets().catch(() => {});   // vá dấu hôm qua TRƯỚC khi đọc chuỗi (vaDauHomQua)
       const [setStats, act] = await Promise.all([
         getSetStats(student.id, mySets.map(s => s.id), mySets),
         getStudentActivity(student.id),
@@ -740,10 +741,24 @@
       if (!_bucketsDangTai) {
         const ngay = todayStr();
         _bucketsDangTai = loadDueBuckets(student)
-          .then(b => { b._ngay = ngay; curBuckets = b; nhacEpLich(); return b; })
+          .then(async b => { b._ngay = ngay; await vaDauHomQua(b); curBuckets = b; nhacEpLich(); return b; })
           .finally(() => { _bucketsDangTai = null; });
       }
       return _bucketsDangTai;
+    }
+    // QUA 0H (B2, PG duyệt 23/12/2026): em xong lượt 1 lúc 23:50, còn từ sai, 0:05 bấm "Làm lại" → web mở bài của ngày
+    // mới, hôm qua từng mất chuỗi. Trước 3 giờ sáng, mọi mục hôm qua đã xong 1 lượt thì ghi dấu cho hôm qua — cùng luật
+    // "ngày đã qua: 1 lượt là đủ" của buổi vắt qua 0h. Đặt ở layBuckets: mở màn nào, bấm làm tiếp cũng đi qua đây.
+    let _daVaHomQua = null;
+    async function vaDauHomQua(bk) {
+      if (!choLamTiepHomQua() || _daVaHomQua === bk._ngay) return;
+      const ngay = addDaysStr(-1);
+      try {
+        const [st, daCo] = await Promise.all([reviewBucketStatus(student.id, ngay), layNgayXongFlow(student.id, ngay)]);
+        _daVaHomQua = bk._ngay;
+        if (daCo.has(ngay) || !Object.keys(st.done).length) return;
+        if (await ghiDauXongFlow(st, { ngay, bk: mucCuaNgayCu(bk, 1, st) })) toast("Hôm qua em đã ôn đủ — chuỗi hôm qua vẫn được tính 🔥");
+      } catch (e) { console.warn("Vá dấu hôm qua:", e?.message || e); }   // lần mở sau (trước 3 giờ) thử lại
     }
     // Danh sách "từ cần học bù" của bộ quá hạn được GHI XUỐNG KHO mỗi lần mở bài
     // ôn. Ghi hỏng thì em vẫn học được (dựng tạm trong bộ nhớ), nhưng tải lại
@@ -1510,9 +1525,11 @@
       // ⚠️ "Xong" theo LUẬT (mucBatBuocTiepTheo), không theo "đã đụng đủ từ" (RÀ SOÁT 20/12 R1): lượt 1 còn
       // 5 từ sai thì em đã đụng 20/20 từ nhưng chưa xong — khối này từng chúc "Xong mục tiêu… xong hết việc"
       // ngay cạnh nút "Ôn tập hôm nay — 5 từ", em tin chữ to rồi nghỉ, mất chuỗi.
+      const coHomNay = !!_homeAct?.ngayChuoi?.includes(todayStr()), coHomQua = _homeAct?.ngayChuoi?.includes(addDaysStr(-1));
       veMucTieu({ need, doneW, con: dem.tu, xong: !urgent,
-                  chuoi: homQuaDo ? "Em còn dở buổi ôn hôm qua — làm tiếp trước 3 giờ sáng để giữ chuỗi."
-                    : loiGiuChuoi(bk, status, !!_homeAct?.ngayChuoi?.includes(todayStr()), _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi, _homeAct?.ngayDau) });
+                  thieuTu: !coHomNay && bk.soTuDangHoc < mocTuChuoi(_homeAct?.ngayDau),
+                  chuoi: homQuaDo ? `Em còn dở buổi ôn hôm qua — làm tiếp ${coHomQua ? "được tới 3 giờ sáng" : "trước 3 giờ sáng để giữ chuỗi"}.`
+                    : loiGiuChuoi(bk, status, coHomNay, _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi, _homeAct?.ngayDau, _homeAct?.streak, _homeAct?.soNgayNghi) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
@@ -1545,9 +1562,15 @@
     // Đề xuất gộp 20/12 B3 (PG duyệt): số to "đã làm 20/20 từ" (em còn sai không tưởng là xong); bỏ câu
     // "Còn N từ trong M mục…" — số còn lại đã nằm trên nút ngay dưới.
     // Không truyền = luật cũ (đụng đủ từ là xong) — phép thử bố cục gọi bằng số mẫu.
-    function veMucTieu({ need, doneW, chuoi, con = null, xong = null }) {
+    // `thieuTu` (B3, PG duyệt 23/12/2026): chưa đủ 15/20 từ đang học → vẫn hiện khối cả khi không có bài ôn, chỉ với
+    // dòng "cần 20 từ, em đang có 15" — không thì em mở web, không có việc gì, mà chuỗi đứng im không rõ vì sao.
+    function veMucTieu({ need, doneW, chuoi, con = null, xong = null, thieuTu = false }) {
       const gc = document.getElementById("goal-card");
-      if (!need && !_todayWords) { gc.style.display = "none"; return; }
+      if (!need && !_todayWords) {
+        gc.style.display = thieuTu ? "" : "none";
+        gc.innerHTML = thieuTu ? `<div class="goal-text"><p class="goal-nhan">Hôm nay không có từ đến hạn</p><p class="goal-chuoi muted">${chuoi}</p></div>` : "";
+        return;
+      }
       const finished = need > 0 && (xong == null ? doneW >= need : xong);
       const conTu = con == null ? Math.max(0, need - doneW) : con;
       gc.style.display = "";

@@ -5749,12 +5749,13 @@ function mucCuaNgayCu(bk, lui, status) {
 // dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
 // choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày 🧊".
 // ngayDau = getStudentActivity().ngayDau: để KHÔNG hứa chuỗi khi em chưa đủ 15/20 từ đang học (vòng 2 · K1).
-function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null) {
+// chuoi, soNgayNghi = getStudentActivity().streak / .soNgayNghi: chuỗi đang 0 thì không có gì để "giữ" (B4, PG duyệt 23/12/2026).
+function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null, chuoi = null, soNgayNghi = 0) {
   const bang = (dongBang || []).filter(d => d >= addDaysStr(-6)).pop();   // 7 ngày: hôm nay + 6 ngày trước
-  const cau = _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau);
+  const cau = _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi);
   return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi tuần 1 ngày).` : cau;
 }
-function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau) {
+function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
   const moc = mocTuChuoi(ngayDau);
   if (bk?.soTuDangHoc < moc) return `Chuỗi ngày cần ít nhất ${moc} từ đang học — em đang có ${bk.soTuDangHoc} từ.`;
@@ -5775,9 +5776,11 @@ function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau) {
     .reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
   const them = boQua ? " Lượt vừa rồi em bấm Bỏ qua gần hết nên chưa được tính." : "";
-  if (tu > 0) return "Ôn xong là giữ chuỗi 🔥" + them;   // B3 20/12: số từ đã nằm trên nút ngay dưới
+  const viec = chuoi === 0 ? "bắt đầu chuỗi mới" : "giữ chuỗi";
+  if (tu > 0) return `Ôn xong là ${viec} 🔥` + them   // B3 20/12: số từ đã nằm trên nút ngay dưới
+    + (chuoi === 0 && soNgayNghi > 0 ? ` Em nghỉ ${soNgayNghi} ngày nên chuỗi tính lại từ đầu.` : "");
   return boQua ? "Hôm nay chưa giữ được chuỗi: lượt ôn này em bấm Bỏ qua gần hết nên chưa được tính. Em làm lại nhé."
-               : "Làm xong phần ôn hôm nay để giữ chuỗi." + them;
+               : `Làm xong phần ôn hôm nay để ${viec}.` + them;
 }
 
 // ĐỘ CHÍNH XÁC BUỔI ÔN HÔM NAY — chỉ để dành cho game, KHÔNG hiện ra ở đâu.
@@ -5907,6 +5910,7 @@ async function _getStudentActivityThat(studentId, nDays) {
   // Ngày trả lời đầu tiên (cho mocTuChuoi): sớm nhất trong cửa sổ 91 ngày. Không có câu nào mà có dấu cũ = đã học
   // từ lâu; ngày sớm nhất chạm mép cửa sổ cũng thế — cả hai đều quá 7 ngày nên ra đúng mốc 20 từ.
   const ngayDau = [...days].sort()[0] || (ngayFlow.size ? "2000-01-01" : false);
+  const lanHocTruoc = [...days].filter(d => d < today).sort().pop();   // ngày có làm bài gần nhất trước hôm nay
   const tungHocThat = days.size > 0 || ngayFlow.size > 0;
   if (tungHocThat) ngayRanh.forEach(d => days.add(d));
   ngayFlow.forEach(d => days.add(d));
@@ -5926,6 +5930,10 @@ async function _getStudentActivityThat(studentId, nDays) {
   // demChuoi (js/chuoi.js) — hàm đếm DUY NHẤT, có ngày đóng băng (đề xuất 17). Ngày rảnh đã nằm trong `days`.
   const dem = demChuoi(days, today);
   const streak = dem.chuoi;
+  // Chuỗi vừa đứt VÌ NGHỈ: số ngày từ hôm có chuỗi gần nhất tới hôm qua. Quãng đó có hôm em làm bài (dở) thì là 0 —
+  // không nói "em nghỉ" với em vẫn học. Hôm nay đã làm câu nào rồi thì cũng thôi nhắc.
+  const chuoiCuoi = [...days].filter(d => d < today).sort().pop();
+  const soNgayNghi = !duDuLieu || streak || todayCount || !chuoiCuoi || lanHocTruoc > chuoiCuoi ? 0 : daysBetweenStr(chuoiCuoi, today) - 1;
   const best = Math.max(0, ...Object.values(dem.theoNgay));   // chuỗi dài nhất từng đạt
   // ⚠️ null CHỨ KHÔNG PHẢI 0. 0 nghĩa là "em đứt chuỗi rồi"; null nghĩa là
   // "web chưa biết" — hai chuyện hoàn toàn khác nhau với một em đang giữ chuỗi.
@@ -5942,7 +5950,7 @@ async function _getStudentActivityThat(studentId, nDays) {
            ngayDongBang: duDuLieu ? dem.ngayDongBang : [],
            // hôm qua hụt, còn đóng băng → làm xong hôm nay thì giữ được chuỗi bấy nhiêu ngày (chip + khối Hôm nay)
            choGiuChuoi: duDuLieu ? dem.choGiu : 0,
-           ngayDau: duDuLieu ? ngayDau : null };
+           soNgayNghi, ngayDau: duDuLieu ? ngayDau : null };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)

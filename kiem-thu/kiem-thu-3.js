@@ -1073,6 +1073,12 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   await kbL("B1: em mới vào lớp giữa năm — bộ lớp đã hết hạn từ trước không ép ôn, không ghi Trễ hạn, số của thầy = số của em; thầy giao riêng thì vẫn có hạn", "vaoLopMuon");
   await kbL("B1: em chuyển lớp — tính từ ngày chuyển lớp (lịch sử), không từ ngày tạo tài khoản; hạn đúng ngày vào lớp vẫn tính", "chuyenVaoLop");
   await kbL("B5: hạn giao riêng thắng hạn của lớp — trong hạn riêng thì không trễ, không bị ép ôn; qua hạn riêng thì tính từ hạn riêng", "hanRieng");
+  await kbL("B2: xong lượt 1 lúc 23:50, 0:05 bấm 'Làm lại' → vẫn có chuỗi hôm qua", "lamLaiQuaDem", { soNgay: 2, soThay: false });
+  await kbL("B2: 0:30 mở lại web → Trang chủ ghi ngay chuỗi có hôm qua, không 🧊", "moLaiQuaDem", { soThay: false });
+  await kbL("B2: hôm qua còn mục chưa đụng, hoặc đã quá 3 giờ sáng → không ghi bù", "thieuMucQuaDem", { soThay: false });
+  await kbL("B3: ngày thứ 8 mới có 15 từ, không có bài ôn → khối Hôm nay vẫn hiện 'cần 20 từ, em có 15'", "lopMuoiLam", { soNgay: 8, soThay: false });
+  await kbL("B4: nghỉ 2 ngày, chuỗi về 0 → 'bắt đầu chuỗi mới' + 'Em nghỉ 2 ngày…', chỉ ngày đầu quay lại", "nghi2", { soNgay: 13, soThay: false });
+  await kbL("B4: chuỗi đứt vì ôn dở thì không nói 'Em nghỉ'", "doBuoi", { soThay: false });
   check("VÒNG 2b L B1: ngày vào lớp — kéo nhầm sang lớp khác rồi kéo về trong ngày thì KHÔNG xoá nợ cũ; giờ kho UTC đổi ra ngày Việt Nam", () => {
     const f = (em, ls) => S.win.ngayVaoLop(em, ls), em = { id: "e", class_id: "A", created_at: "2026-09-01T18:00:00Z" };
     const h = (o, n, t) => ({ student_id: "e", old_class_id: o, new_class_id: n, changed_at: t });

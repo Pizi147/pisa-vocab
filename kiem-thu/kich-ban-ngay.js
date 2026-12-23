@@ -104,7 +104,10 @@ function doiChieu(r, ngay) {
   // lời hứa phải đúng với kho: nói "đã giữ" / "vẫn giữ nguyên" thì hôm nay phải nằm trong chuỗi
   const coHomNay = r.ngayChuoi.includes(ngay);
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
-  if (coHomNay) noi(!/Ôn xong là giữ chuỗi|Làm xong/.test(r.khoi), `đã có dấu mà khối còn đòi: "${r.khoi.slice(-90)}"`);
+  if (coHomNay) noi(!/Ôn xong là|Làm xong/.test(r.khoi), `đã có dấu mà khối còn đòi: "${r.khoi.slice(-90)}"`);
+  // B3: chưa đủ 15/20 từ thì LUÔN nói ra, kể cả ngày không có bài ôn · B4: chuỗi đang 0 thì không hứa "giữ"
+  if (!coHomNay && r.dangHoc < r.moc) noi(new RegExp(`cần ít nhất ${r.moc} từ đang học — em đang có ${r.dangHoc} từ`).test(r.khoi), `mới ${r.dangHoc}/${r.moc} từ, hôm nay không có chuỗi mà khối Hôm nay không nói: "${r.khoi}"`);
+  if (!hienDung) noi(!/(là|để) giữ chuỗi/.test(r.khoi.replace(/Em còn dở buổi ôn hôm qua[^.]*\./, "")), `chuỗi đang 0 mà khối Hôm nay nói "giữ chuỗi": "${r.khoi.slice(-90)}"`);
   return loi;
 }
 
@@ -215,7 +218,7 @@ function taoKhung(m) {
         if (!kb.khongCuoi && k.ngay === ngay && cuoi.xong && cuoi.dangHoc >= 20 && !cuoi.ngayChuoi.includes(ngay)) k.bao("xong hết, " + cuoi.dangHoc + " từ đang học mà không có dấu hôm nay");
         if (!kb.khongCuoi) doiChieu(cuoi, k.ngay).forEach(l => k.bao("cuối buổi — " + l));
         // khối Hôm nay hứa "xong là giữ chuỗi" lúc đầu buổi, em xong hết → kho phải có dấu
-        if (/giữ chuỗi/.test(dau.khoi) && !/đã giữ được/.test(dau.khoi) && cuoi.xong && !kb.khongCuoi && k.ngay === ngay && !cuoi.ngayChuoi.includes(ngay))
+        if (/giữ chuỗi|bắt đầu chuỗi/.test(dau.khoi) && !/đã giữ được/.test(dau.khoi) && cuoi.xong && !kb.khongCuoi && k.ngay === ngay && !cuoi.ngayChuoi.includes(ngay))
           k.bao(`hứa giữ chuỗi mà em làm xong vẫn không có: "${dau.khoi.slice(-70)}"`);
         // "mai chúng tự vào mục X" — sáng sau từ chờ phải nằm đúng chỗ đã nói
         const truoc = bang[bang.length - 1];
