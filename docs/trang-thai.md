@@ -5,9 +5,10 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #118). main có PR #97–#118. Cache v194.
 - Không có session con đang chạy. 5 session vòng 2 (K1 K2 H C T) đã archive 23/12 (đã kiểm list_events).
 
-## ĐANG CHỜ PG: duyệt bảng đề xuất gộp vòng 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md
+## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
+- → làm A1–A13 + B1–B15 theo cột "Em khuyên" (B3 = phương án a). B16 (SQL) chờ kết quả SOI-TRUY-VAN-CHAM.sql.
 - A1–A13 em khuyên làm luôn · B1–B16 cần PG quyết (cột "Em khuyên"). Gác: K2-3, C-10 (đụng mật khẩu).
-- PG duyệt → chép NGUYÊN VĂN lời PG vào đây + kế hoạch mới; chia 4 session (logic em · trang thầy + chữ · tốc độ · nội bộ), 1 PR.
+- Đang lập kế hoạch; chia 4 session (logic em · trang thầy + chữ · tốc độ · nội bộ), 1 PR.
 - A12: GitHub đỏ 1 mục mobile từ 21/12 ("pop: dòng từ @360px … phiên âm rơi xuống dòng dù vừa") — phông máy GitHub khác; ở máy kiểm xanh. #115–#118 merge với đúng lỗi này. Bộ sao lưu không chạy trên GitHub (đứng sau mobile).
 
 ## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé" → PR #118 ĐÃ MERGE (v194)
