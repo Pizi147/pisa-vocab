@@ -3293,6 +3293,16 @@ Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `Đ�
 - **Chữ ngày rảnh (E1.6):** im ắng 0 mà có ngày rảnh → "nghỉ N ngày rảnh" (một cụm); còn im ắng → "im ắng N ngày · trừ M ngày rảnh".
 - **Ô chép tay (E1.7):** `veNhac` giữ `textarea.ov-nhac-chep` khi vẽ lại, cập nhật chữ theo `vanBanNhac()`.
 
+### 6a-luat-han-23-12. LUẬT HẠN + CHUỖI VÒNG 2b (23/12/2026, PG: "Duyệt theo lời khuyên")
+
+- **B1** hạn của lớp trước ngày em vào lớp không tính cho em. Ngày vào lớp = dòng `student_class_history` vào lớp hiện tại gần nhất
+  (rời rồi về trong cùng ngày thì bỏ qua), không có thì `students.created_at`. **B5** em có hạn giao riêng → chỉ hạn riêng tính, kể cả đã đánh dấu xong.
+  Hỏi `taoLuatHan(asg, lichSu)` (common.js); `asg` phải gồm cả dòng `deadline_done`. Đừng tự so `class_id` ở chỗ khác.
+- **B2** trước 3 giờ sáng, mọi mục hôm qua đã xong 1 lượt → `vaDauHomQua` ghi dấu cho hôm qua.
+- **B3** chưa đủ 15/20 từ: khối Hôm nay hiện cả khi không có bài ôn (`veMucTieu({ thieuTu })`). **B4** chuỗi đang 0 → "bắt đầu chuỗi mới";
+  "Em nghỉ N ngày…" chỉ khi quãng đó em không làm câu nào (`getStudentActivity().soNgayNghi`).
+- **A1** Tiến độ: từ còn đang ôn của bộ không còn thấy → thư mục "Bộ của lớp cũ" (`loadMyProgress`, `_via: "cu"`). **A2** rời tab > 5 phút → Trang chủ vẽ lại.
+
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 
 Spec: `docs/superpowers/specs/2026-11-22-tong-quan-va-chuyen-dong-design.md` (Nhánh 2).

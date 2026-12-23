@@ -78,7 +78,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
       // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
-      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
+      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
@@ -92,7 +92,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!/— 20 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       // B3 20/12 (PG duyệt): khối Hôm nay bỏ câu "Còn N từ trong M mục", câu chuỗi không nhắc số — số 20 ở nút
       if (/Còn \d+ từ trong/.test(r.goal)) loi.push("khối Hôm nay còn câu 'Còn N từ trong…': " + r.goal);
-      if (!/Ôn xong là giữ chuỗi/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
+      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("câu chuỗi: " + r.goal);
       if (!/Cần ôn hôm nay\s*20(?!\d)/.test(r.tile)) loi.push("ô Cần ôn: " + r.tile);
       if (!/— 20 từ/.test(r.hub)) loi.push("tab Ôn tập: " + r.hub);
       return loi.length ? loi.join(" · ") : true;
