@@ -2,13 +2,13 @@
 Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #119). main có PR #97–#119. Cache v195.
-- L G C H (vòng 2b) đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → session N session_01QgWEDCyVzbwJK8fiFwemPv XONG b751439 (T3 T4 T7 T8 T9 T11 T12), ĐÃ GỘP + CACHE v196 + dong-goi; npm test 1237·173·306·15 + goi 306, 0 lỗi; ảnh y nguyên → PR (đang tạo). File .sql nay ở sql/.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #120). main có PR #97–#120. Cache v196.
+- Không còn session con chạy. L G C H N đã archive 23/12. Đợt A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → PR #120 ĐÃ MERGE (v196, GitHub xanh; 1237·173·306·15 + goi 306). File .sql nay ở sql/; nhật ký §6a ở docs/nhat-ky-luat.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
 - Đã làm A1–A12 + B1–B12, B14, B15. B13 BỎ (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày — bảng ghi sai, đã báo PG).
-- Còn lại: A13 việc nội bộ (T3 T4 T7 T8 T9 T11 T12) · B16 SQL gom số (chờ SOI-TRUY-VAN-CHAM.sql; chuông thầy 15,7 s, Tiến độ em 4,9 s trên 3G) · "Xóa mục đã chọn" chưa ghi số em.
+- Còn lại: B16 SQL gom số (chờ SOI-TRUY-VAN-CHAM.sql; chuông thầy 15,7 s, Tiến độ em 4,9 s trên 3G) · "Xóa mục đã chọn" chưa ghi số em.
 - Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
 - BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
 - npm test cuối: 1246 · 173 · 306 · 15 + test:mobile:goi 306, 0 lỗi.
@@ -42,7 +42,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 
 ## Lịch đã hẹn
-- trig_015Luar8Q2gpVoDf4TRJkEc8: 18:53 UTC 23/12 tự kiểm session N.
+- (không có)
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
