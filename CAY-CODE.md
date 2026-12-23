@@ -63,7 +63,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── do-toc-do.js           ★ CỖ MÁY ĐO — dựng đúng cỡ dữ liệu của PG rồi đếm
 │   │                            LƯỢT + BYTE + GIÂY. Không phải phép thử, không
 │   │                            chạy trong test:ci. Dùng để so TRƯỚC/SAU khi tối ưu
-│   ├── do-toc-do-trinh-duyet.js ★ ĐO TRÊN CHROMIUM — Slow 4G + CPU ×4, kho giả cỡ PG của
+│   ├── do-toc-do-trinh-duyet.js ★ ĐO TRÊN CHROMIUM — Slow 4G + CPU ×4 (hoặc MANG=3g CPU=6 MAY_YEU=1), kho giả cỡ PG của
 │   │                            do-toc-do.js qua HTTP/2: chữ đầu · nội dung · byte · lượt
 │   │                            · ĐỢT NỐI TIẾP · lần mở 2 có SW. APP=<bản cũ> để so TRƯỚC/SAU
 │   ├── sao-luu.js             chép MỌI bảng Supabase ra file JSON (chạy bởi .github/workflows/sao-luu.yml mỗi Chủ nhật)

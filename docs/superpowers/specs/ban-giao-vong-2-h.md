@@ -10,8 +10,12 @@ Nhánh `claude/vong-2-h-may-yeu` (từ `claude/compassionate-rubin-t1n5qm` @ e66
 - H5 hoc-sinh.html `henGioTiep`: tab ẩn thì đồng hồ 5 giây đứng.
 - Máy đo `kiem-thu/do-toc-do-trinh-duyet.js`: thêm `MANG=3g CPU=6 MAY_YEU=1 BUOC=…` (khối JS dài, bộ nhớ, byte máy chủ thật gửi).
 
+## Kiểm
+`npm test`: logic 1124 · SQL 173 · mobile 292 · sao lưu 13 — 0 lỗi (5 phép thử mới, đều đỏ trên bản cũ).
+Báo cáo + bảng số đo + 5 đề xuất: docs/ra-soat/2026-12-23-may-yeu.md. Không màn nào đổi hình, không sửa style.css.
+
 ## Còn lại
-- Số đo trước/sau, báo cáo docs/ra-soat/2026-12-23-may-yeu.md, npm test 4 bộ, nhắn điều phối.
+- Không. Gộp xong nhớ tăng CACHE (H1 nằm trong service-worker.js).
 
 ## Lệnh kiểm
-`node kiem-thu/kiem-thu-3.js` · `npm test` · lệnh đo: đầu tệp do-toc-do-trinh-duyet.js
+`node kiem-thu/kiem-thu-3.js` · `npm test` · lệnh đo: cuối báo cáo.

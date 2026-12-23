@@ -292,6 +292,17 @@ async function boNho(page, cdp) {
   return `${(m.JSHeapUsedSize / 1048576).toFixed(1)} MB · ${m.Nodes} phần tử · ${m.JSEventListeners} móc`;
 }
 
+// Tab ẩn 10 giây: đếm lượt mạng + thời gian chạy JS nền (mong đợi 0 lượt, ~0 ms)
+async function deYen(page, cdp) {
+  await cdp.send("Performance.enable");
+  const js = async () => (await cdp.send("Performance.getMetrics")).metrics.find(m => m.name === "ScriptDuration").value * 1000;
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
+  await ngu(500); GOI = []; const a = await js(); await ngu(10000); const b = await js();
+  await page.evaluate(() => { delete document.hidden; delete document.visibilityState; });
+  return `${GOI.length} lượt mạng · JS ${(b - a).toFixed(1)} ms`;
+}
+
 // Đo một thao tác: chạy fn (trong trang), chờ yên, trả số đo của riêng đoạn ấy
 async function doThaoTac(page, ten, fn, kq) {
   if (process.env.BUOC && !new RegExp(process.env.BUOC).test(ten)) return;
@@ -339,6 +350,7 @@ async function moTrang(browser, port, file, them) {
   };
   BYTE_VO = {}; const tMo = Date.now();
   await doMo("Mở lần 1");
+  if (MAY_YEU) console.log(`  ${file}: tab ẩn 10 giây — ` + await deYen(page, cdp));
   if (them) await them(page, kq, cdp);
   if (process.env.BUOC) { await ctx.close(); return kq; }
   // Lần mở thứ 2: service worker đã cài và đã cache vỏ
