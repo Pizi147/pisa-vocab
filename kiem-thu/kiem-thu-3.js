@@ -392,8 +392,9 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
 
   await check("ĐỀ XUẤT GỘP S1 B2: luồng thật — em mở trang chủ, mục duy nhất toàn từ thiếu nội dung → kho có dấu ngày học (giữ chuỗi)", () =>
     khoR1(TU_R1(4), async P => {
-      await wait(600);
-      const dau = DB.study_sessions.filter(x => x.student_id === "sR1" && x.kind === "flow" && String(x.session_date).slice(0, 10) === ds(0));
+      const dauNay = () => DB.study_sessions.filter(x => x.student_id === "sR1" && x.kind === "flow" && String(x.session_date).slice(0, 10) === ds(0));
+      for (let i = 0; i < 50 && !dauNay().length; i++) await wait(100);   // máy bận thì trang chủ vẽ lâu hơn 0,6 giây
+      const dau = dauNay();
       return dau.length === 1 ? true : "mở trang chủ xong không có dấu ngày học: " + dau.length + " dòng flow";
     }, () => {
       for (let k = DB.word_senses.length - 1; k >= 0; k--) if (/^r1w/.test(DB.word_senses[k].word_id)) DB.word_senses.splice(k, 1);
