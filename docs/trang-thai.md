@@ -3,9 +3,13 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#117. Cache v193.
-- Session con: (điền khi giao vòng 2).
+- Session con vòng 2 (giao 09:04 UTC 23/12 từ e663fe1):
+  K1 session_01QgWEDAd5ciUPZb6rrR6p3z claude/vong-2-k1-ngay-em · K2 session_01QgWEDCBYGZoBXWzkKLApjp claude/vong-2-k2-tuan-thay
+  H session_01QgWEDE679dnjTWJ9GATu13 claude/vong-2-h-may-yeu · C session_01QgWEDB8LzuqdjyZ7h4tky2 claude/vong-2-c-chu-thuat-ngu
+  T session_01QgWEDBq9vZKSkKTJFfZZ4F claude/vong-2-t-tai-lieu-code (Opus medium; còn lại Opus high)
 
 ## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé"
+- PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!" → đã gửi cả 5 session.
 - Kế hoạch docs/superpowers/plans/2026-12-23-ra-soat-vong-2.md. Góc mới (không lặp vòng 1):
   K1 kịch bản nhiều ngày phía em · K2 tuần làm việc của thầy · H máy yếu/mạng yếu · C chữ & thuật ngữ & tiếp cận · T tài liệu + sức khoẻ code.
 - Gộp K1→K2→H→C→T, CACHE v194, 1 PR; gộp 5 báo cáo docs/ra-soat/2026-12-23-*.md thành bảng đề xuất cho PG.

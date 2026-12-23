@@ -1,6 +1,9 @@
 # Rà soát & nâng cấp vòng 2 — 23/12/2026
 
 Lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé"
+Lời PG nguyên văn (23/12, ngay sau khi giao): "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!"
+→ Mọi lần bấm thử, mọi kế hoạch / ảnh / mockup: kể bằng chuyện của THẦY (GV) hoặc EM (HS) — họ thấy gì, bấm gì, hiểu gì, vướng ở đâu.
+  Báo cáo và đề xuất viết theo cột "Chuyện của em/thầy", không viết theo tên hàm.
 
 Nền: main sau PR #117 (CACHE v193). Kho thật đã chạy V24→V25→V26. Vòng 1 (20/12) đã soi theo MẢNG (logic em · logic thầy ·
 dữ liệu · UI em · UI thầy) và làm hết bảng đề xuất gộp. Vòng 2 soi theo GÓC KHÁC để không lặp:
