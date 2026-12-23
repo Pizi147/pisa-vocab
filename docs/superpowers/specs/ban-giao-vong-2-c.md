@@ -14,7 +14,7 @@
 - Tương tự: "hạn nộp", "giáo viên" (trang em), "bỏ học", `behavior: "smooth"`, `<label>` thiếu ô → đỏ có chủ ý.
 
 ## Còn lại
-- Không. 4 bộ phép thử 23/12: 1162 · 173 · 304 · 13 — 0 lỗi (55 mới). Chưa thử bằng trình đọc màn hình thật / điện thoại thật.
+- Không. Đã gộp nhánh chung 3cbf9c5 (T, K1, K2, H), gỡ xung đột; 4 bộ phép thử sau gộp: 1199 · 173 · 306 · 15 — 0 lỗi (55 của C). Chưa thử bằng trình đọc màn hình thật / điện thoại thật.
 
 ## Lệnh kiểm
 - `node kiem-thu/chay-logic.js` · `REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js` · `npm test`
