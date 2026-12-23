@@ -215,7 +215,7 @@ function noi(t, r, c) {
   return o;
 }
 function tu(t) {
-  let rows = (DB[t] || []).slice(), c = "*", one = 0, opts = {}, ghi = null;
+  let rows = (DB[t] || []).slice(), sap = [], c = "*", one = 0, opts = {}, ghi = null;
   const loc = f => { rows = rows.filter(f); return q; };
   const so = (op, a, b) => a == null ? false : op === "eq" ? String(a) === String(b) : op === "neq" ? String(a) !== String(b)
     : op === "lt" ? a < b : op === "lte" ? a <= b : op === "gt" ? a > b : a >= b;
@@ -233,7 +233,8 @@ function tu(t) {
     },
     filter: () => q, match: () => q, contains: () => q, ilike: () => q, like: () => q, textSearch: () => q,
     order(k, o) { const g = o && o.ascending === false ? -1 : 1;
-      rows.sort((a, b) => a[k] === b[k] ? 0 : a[k] == null ? 1 : b[k] == null ? -1 : (a[k] < b[k] ? -g : g)); return q; },
+      sap.push((a, b) => a[k] === b[k] ? 0 : a[k] == null ? 1 : b[k] == null ? -1 : (a[k] < b[k] ? -g : g));
+      rows.sort((a, b) => sap.reduce((d, f) => d || f(a, b), 0)); return q; },   // khoá gọi trước thắng, như kho thật
     limit: k => { rows = rows.slice(0, k); return q; },
     range: (a, b) => { rows = rows.slice(a, b + 1); return q; },
     single: () => { one = 1; return q; }, maybeSingle: () => { one = 2; return q; },
