@@ -524,6 +524,7 @@ function choiceBox(opts) {
     // ⚠️ KHÔNG bắt Enter. Ở đây không có đường nào là "mặc định đúng"; để Enter tự
     // chọn một đường là chọn hộ PG đúng cái quyết định không được chọn hộ.
     const onKey = e => { if (e.key === "Escape") done(null); };
+    // Nút display:block: lời giải thích nằm DƯỚI nhãn, màu theo chữ của nút (chữ phụ trên nền nút đậm không đọc được).
     root.innerHTML = `
       <div class="modal-back" data-dlg>
         <div class="modal dlg">
@@ -533,8 +534,8 @@ function choiceBox(opts) {
           <div class="dlg-actions" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:14px">
             ${ds.map((c, i) => `
               <button class="${c.danger ? "btn-red" : ""}" data-choice="${i}"
-                      style="text-align:left;width:100%">
-                ${c.label}${c.note ? `<span class="muted" style="display:block;font-weight:400;font-size:.82rem;margin-top:2px">${c.note}</span>` : ""}
+                      style="display:block;text-align:left;width:100%">
+                ${c.label}${c.note ? `<span style="display:block;font-weight:400;font-size:.82rem;margin-top:2px">${c.note}</span>` : ""}
               </button>`).join("")}
             <button class="btn-ghost" data-no style="width:100%">${o.cancelText || "Hủy"}</button>
           </div>

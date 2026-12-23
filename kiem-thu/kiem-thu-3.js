@@ -1189,6 +1189,12 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const t = k2d.getElementById("cfg-lapseth").closest(".cfg-item").querySelector(".cfg-help").textContent;
     return /30 ngày gần nhất/.test(t) ? true : t.trim();
   });
+  await check("VÒNG 2b G: hộp nhiều lựa chọn — lời giải thích trong nút theo màu chữ của nút, nằm dưới nhãn (chữ phụ trên nút đậm không đọc được)", async () => {
+    const p = k2(`choiceBox({ title: "x", choices: [{ value: 1, label: "Nhãn", note: "Giải thích" }] })`);
+    const b = k2d.querySelector("[data-choice]"), sp = b.querySelector("span"), ok = !sp.classList.contains("muted") && b.style.display === "block";
+    await bamHopK2("[data-no]"); await p;
+    return ok ? true : b.outerHTML.replace(/\s+/g, " ");
+  });
   // --- hết VÒNG 2b G ---
 
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

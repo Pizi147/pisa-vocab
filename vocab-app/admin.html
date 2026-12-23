@@ -3576,8 +3576,7 @@
           <span>${esc(s.display_name)} <span class="muted">${esc(s.username)}${s.is_active === false ? " · đã khóa" : ""}</span></span></label>`).join("")}</div>
         <p class="muted">${id ? `Các em thôi thấy bộ giao cho ${ten}, thấy ngay bộ của lớp mới.` : "Các em thấy ngay bộ đã giao cho lớp mới."} Tiến độ các từ đã học vẫn giữ.</p>
         <div class="dlg-actions"><button class="btn-ghost" onclick="closeModal()">Hủy</button>
-          <button id="cl-luu" onclick="luuChuyenLop(${id ? `'${id}'` : "null"}, ${!!roiXoa})"></button></div>`);
-      demChuyenLop();
+          <button id="cl-luu" onclick="luuChuyenLop(${id ? `'${id}'` : "null"}, ${!!roiXoa})">Chuyển ${em.length} em</button></div>`);
     }
     function demChuyenLop() {
       const o = [...document.querySelectorAll("#cl-ds input")], n = o.filter(x => x.checked).length, het = document.getElementById("cl-het");
