@@ -1,27 +1,23 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm`. main có PR #97–#117. Cache v193.
-- Session con: KHÔNG còn session nào mở (S1–S4 đã archive 21/12).
-- Dọn việc còn lại 11/12 (E1 · E2 V26 · E3 trần 80 từ/ngày) → PR #113 ĐÃ MERGE 13/12.
-## Đợt RÀ SOÁT TOÀN DIỆN 20/12 — lời PG nguyên văn
-"rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn"
-- Kế hoạch docs/superpowers/plans/2026-12-20-ra-soat-toan-dien.md · R1 logic em · R2 logic thầy · R3 dữ liệu/độ bền · U1 UI em · U2 UI thầy.
-- → PR #115 ĐÃ MERGE 20/12 (CACHE v192), npm test 1093·173·281·9, 0 lỗi. Không SQL mới.
-- BẢNG ĐỀ XUẤT GỘP: docs/ra-soat/2026-12-20-de-xuat-gop.md (A1–A19 em khuyên làm · B1–B13 cần PG quyết). ĐÃ GỬI PG.
-## Đợt LÀM ĐỀ XUẤT GỘP 20/12 — lời PG nguyên văn: "Duyệt theo lời khuyên"
-- Kế hoạch docs/superpowers/plans/2026-12-20-lam-de-xuat-gop.md · S1 logic em · S2 trang thầy · S3 UI em (Opus high).
-- Giao 16:46 UTC từ 6dbbe47: S1 session_01QgWEDCRiobTFaFkGXoWKNX · S2 session_01QgWEDD7m6NJKP1R2RsBxha · S3 session_01QgWEDDNgXa7fScwdDtsNVW. Lịch kiểm: xem "Lịch đã hẹn". Gộp S1→S2→S3, CACHE v193, 1 PR. Sau đó đợt nhỏ E7+D7 (tách phép thử).
-- S1 XONG 17:10 (9a5078c), ĐÃ GỘP vào nhánh điều phối, npm test 1101·173·281·9, 0 lỗi. S3 XONG (544212d), S2 XONG (105d09f), ĐÃ GỘP cả ba, npm test 1119·173·292·13, 0 lỗi. → PR #116 ĐÃ MERGE 21/12 (CACHE v193).
-- Ghi chú đợt sau: ảnh m390 chi tiết bộ có hộp gợi ý hẹp đè góc trái (có sẵn trên main, có thể do chuột ảo khi chụp) — soi lại.
-- B1 PG tự bấm: Supabase → Settings → API → Max rows 1000 → 5000.
-- 17/12 đã nhắc PG chạy SOI-TRUY-VAN-CHAM.sql — PG chưa gửi kết quả.
+- Session con: (điền khi giao vòng 2).
+
+## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé"
+- Kế hoạch docs/superpowers/plans/2026-12-23-ra-soat-vong-2.md. Góc mới (không lặp vòng 1):
+  K1 kịch bản nhiều ngày phía em · K2 tuần làm việc của thầy · H máy yếu/mạng yếu · C chữ & thuật ngữ & tiếp cận · T tài liệu + sức khoẻ code.
+- Gộp K1→K2→H→C→T, CACHE v194, 1 PR; gộp 5 báo cáo docs/ra-soat/2026-12-23-*.md thành bảng đề xuất cho PG.
+- KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
-- (trống) · Sau PR #115: `npm test` 1093 · 173 · 281 · 9 — 0 lỗi.
+- (trống) · Sau PR #117: `npm test` 1119 · 173 · 292 · 13 — 0 lỗi (logic chạy song song 3 phần, ~58 giây).
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
+- RÀ SOÁT TOÀN DIỆN 20/12 ("rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn")
+  → PR #115 (v192). Bảng đề xuất gộp docs/ra-soat/2026-12-20-de-xuat-gop.md, PG: "Duyệt theo lời khuyên"
+  → S1 S2 S3 PR #116 (v193) · S4 tách phép thử PR #117. Kế hoạch docs/superpowers/plans/2026-12-20-*.md.
 - HS kêu: PR #105–#107. Rà soát luật 09/12: PR #108. Nâng cấp 10/12 (G1+G2, V24): PR #109.
 - Giao diện + tốc độ 10/12 ("Rà soát tiếp lỗi giao diện, cải thiện tốc độ website, đề xuất cải thiện cho tôi"):
   U1/U2/T1 → PR #110 · T2 truy vấn chậm → PR #111. Báo cáo docs/ra-soat/2026-12-10-*.md.
@@ -51,10 +47,8 @@ Cập nhật: 20/12/2026 (sau PR #115) · GHI ĐÈ tệp này, ≤ 80 dòng.
 - → PR #114 ĐÃ MERGE 15/12 (CACHE v191), npm test 1065·173·271·8.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- S4 XONG (b793ebc): bộ logic tách 3 tệp (kiem-thu.js chung+phần 1 · kiem-thu-2.js · kiem-thu-3.js, chạy qua chay-logic.js), 1119 phép thử giữ nguyên, 145s → 58s. D7 đếm vòng mạng. Hộp gợi ý m390 = lỗi máy chụp (focus h1), đã sửa chup-man-hinh.js.
-  → PR #117 ĐÃ MERGE 21/12. Đợt đề xuất gộp 20/12 XONG HẾT (A1–A19, B2–B13). Còn B1 = PG bấm Max rows.
-  KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
-- Chưa kiểm điện thoại thật (cần PG).
+- Sau vòng 2: bảng đề xuất gộp 23/12.
+- Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm). SOI-TRUY-VAN-CHAM.sql: PG chưa gửi kết quả.
 
 ## Không làm / gác lại (đừng nhắc)
 Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
