@@ -36,9 +36,13 @@ Hai trang chính:
 Trang phụ: `doan-tu.html` (trò chơi cả lớp, chỉ đọc từ) · `game-thu.html` (game nháp, không có link).
 
 **Không có backend riêng.** Trình duyệt nói thẳng với Supabase (PostgreSQL).
-Deploy bằng cách kéo-thả thư mục `vocab-app/` lên Netlify —
+Deploy bằng cách kéo-thả thư mục `web-dua-len-netlify/` lên Netlify —
 ⚠️ **kéo từ MÁY, không phải từ bản tải về GitHub** (bản GitHub không có
 `js/config.js`). Xem `CACH-DEPLOY-NETLIFY.md`.
+
+⚠️ `web-dua-len-netlify/` là **bản gói** (bỏ chú thích + khoảng trắng, nhẹ hơn một nửa) máy sinh ra từ `vocab-app/`.
+Sửa code ở `vocab-app/`, xong chạy **`npm run dong-goi`** rồi commit cả hai; quên thì phép thử "bản gói khớp mã gốc" đỏ.
+Merge mà xung đột trong `web-dua-len-netlify/`: đừng gỡ tay, gỡ xong `vocab-app/` rồi chạy lại lệnh đó.
 
 ---
 
@@ -3292,6 +3296,16 @@ Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `Đ�
   `choToiLuot(id)` nhớ kết quả trong `pgStat._cho` (mất khi tải lại) — đừng sửa `pgStat[id].qh`/`_flow` rồi đọc lại mà không tải lại.
 - **Chữ ngày rảnh (E1.6):** im ắng 0 mà có ngày rảnh → "nghỉ N ngày rảnh" (một cụm); còn im ắng → "im ắng N ngày · trừ M ngày rảnh".
 - **Ô chép tay (E1.7):** `veNhac` giữ `textarea.ov-nhac-chep` khi vẽ lại, cập nhật chữ theo `vanBanNhac()`.
+
+### 6a-luat-han-23-12. LUẬT HẠN + CHUỖI VÒNG 2b (23/12/2026, PG: "Duyệt theo lời khuyên")
+
+- **B1** hạn của lớp trước ngày em vào lớp không tính cho em. Ngày vào lớp = dòng `student_class_history` vào lớp hiện tại gần nhất
+  (rời rồi về trong cùng ngày thì bỏ qua), không có thì `students.created_at`. **B5** em có hạn giao riêng → chỉ hạn riêng tính, kể cả đã đánh dấu xong.
+  Hỏi `taoLuatHan(asg, lichSu)` (common.js); `asg` phải gồm cả dòng `deadline_done`. Đừng tự so `class_id` ở chỗ khác.
+- **B2** trước 3 giờ sáng, mọi mục hôm qua đã xong 1 lượt → `vaDauHomQua` ghi dấu cho hôm qua.
+- **B3** chưa đủ 15/20 từ: khối Hôm nay hiện cả khi không có bài ôn (`veMucTieu({ thieuTu })`). **B4** chuỗi đang 0 → "bắt đầu chuỗi mới";
+  "Em nghỉ N ngày…" chỉ khi quãng đó em không làm câu nào (`getStudentActivity().soNgayNghi`).
+- **A1** Tiến độ: từ còn đang ôn của bộ không còn thấy → thư mục "Bộ của lớp cũ" (`loadMyProgress`, `_via: "cu"`). **A2** rời tab > 5 phút → Trang chủ vẽ lại.
 
 ### 6a-trang-em-gon. TRANG EM GỌN + CHUYỂN ĐỘNG (22/11/2026)
 

@@ -44,6 +44,8 @@ Hàm phải trả về `true` (đạt), hoặc `false` / một chuỗi mô tả 
 | Tệp | Để làm gì |
 |---|---|
 | `chup-man-hinh.js` | chụp ảnh mọi màn, sáng/tối, ba cỡ máy |
+| `dong-goi.js` | **`npm run dong-goi`** — sinh `web-dua-len-netlify/` (bản nhẹ thầy kéo lên Netlify) từ `vocab-app/`; **chạy sau mỗi lần sửa `vocab-app/`** (gọi luôn `tach-css-dang-nhap.js`). Bấm thử trên bản gói: `npm run test:mobile:goi` |
+| `phong/` | phông Lexend thật cho phép thử trình duyệt — máy nào cũng đo đúng phông em nhìn thấy, không cần mạng |
 | `tach-css-dang-nhap.js` | dựng lại `css/dang-nhap.css` — **chạy sau mỗi lần sửa `style.css`** |
 | `do-toc-do.js` · `do-toc-do-trinh-duyet.js` | đo lượt mạng / byte / giây, so trước–sau |
 | `sao-luu.js` · `khoi-phuc.js` | sao lưu, nạp lại dữ liệu (`HUONG-DAN-SAO-LUU.md`) |

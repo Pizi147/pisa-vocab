@@ -13,7 +13,7 @@ Web chạy thử ở máy vẫn nối vào **đúng cơ sở dữ liệu thật*
 2. Vào **Quản trị → Lớp & Học sinh**, tạo:
    - Lớp mới tên `ZZ - Lớp thử`
    - Học sinh: tên đăng nhập `test01`, mật khẩu `test123`, xếp vào lớp `ZZ - Lớp thử`
-3. Vào **Bộ từ vựng**, tạo bộ `ZZ - Bộ thử`, nhập khoảng 8–10 từ, rồi **gán cho lớp `ZZ - Lớp thử`** kèm deadline là **ngày hôm qua** (để thử phần quá hạn).
+3. Vào **Bộ từ vựng**, tạo bộ `ZZ - Bộ thử`, nhập khoảng 8–10 từ, rồi **giao cho lớp `ZZ - Lớp thử`** kèm hạn học xong là **ngày hôm qua** (để thử phần trễ hạn).
 4. Vào **Kho câu hỏi**, chọn bộ thử, dán vài câu có `**từ**` để có dữ liệu.
    - [ ] Dán **lại y hệt** lần nữa → mỗi dòng hiện "✔ đã có trong kho", kho **không** thêm câu trùng
 
@@ -31,15 +31,15 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 - [ ] Khối **"Ôn hôm nay"** ghi số từ, không phải `NaN` hay `0/0`; ngay dưới là **một nút đậm**
 - [ ] Bấm nút đậm → vào thẳng bài, không phải chọn gì thêm
 - [ ] Dòng **"Chi tiết từng mục ôn tập"** → bấm vào ra trang Ôn tập (ba khối)
-- [ ] Thẻ bộ thử có nhãn báo **quá hạn** (vì ta đặt hạn hôm qua) và một nút bên phải
+- [ ] Thẻ bộ thử có nhãn báo **trễ hạn** (vì ta đặt hạn hôm qua) và một nút bên phải
 
 ### Làm bài — thử **từng dạng** trong Bộ từ vựng → Bài tập
 - [ ] **Điền từ vào câu** — đúng thì tự sang câu sau; sai thì đáp án đúng xanh lên, có nghĩa cả 4 phương án, đếm ngược 5 giây
 - [ ] **Điền từ — tự gõ** — gõ đúng thì qua; viết hoa vẫn tính đúng; bấm **Gợi ý** hiện chữ cái đầu
 - [ ] **Nghe rồi viết**
   - [ ] Có **nghe được tiếng** khi câu vừa hiện ra
-  - [ ] Dòng chữ ghi **"còn 3 lượt"** (lần tự đọc KHÔNG bị trừ)
-  - [ ] Bấm loa 3 lần thì nút mờ đi và báo hết lượt
+  - [ ] Dòng chữ ghi **"còn 3 lần nghe"** (lần tự đọc KHÔNG bị trừ)
+  - [ ] Bấm loa 3 lần thì nút mờ đi và báo hết lần nghe
   - [ ] Gõ đúng → qua câu; gõ sai → hiện đáp án đúng
 - [ ] **Gõ từ theo nghĩa**, **Gõ từ theo đồng nghĩa**, **Chọn nghĩa đúng**, **Chọn từ đồng nghĩa**, hai dạng **Nối từ** — chạy bình thường
 - [ ] Danh sách đủ **9 dạng**; một dạng nổi lên đầu, còn lại là dòng gọn
@@ -91,7 +91,7 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 ### Bộ từ vựng
 - [ ] **Nhập từ Excel**: mở Google Sheets, gõ 3 dòng 5 cột, copy, dán vào ô Nhập hàng loạt → bấm **Xem trước** → bảng hiện đúng
 - [ ] Kiểu gõ tay `từ | loại | nghĩa | ...` vẫn nhập được
-- [ ] **Dán y hệt lần thứ hai** → báo "kho đã có đủ", **không** sinh ra từ trùng
+- [ ] **Dán y hệt lần thứ hai** → báo "bộ đã có đủ", **không** sinh ra từ trùng
 - [ ] *(Không bắt buộc, hơi kỹ thuật)* **Thử ngắt mạng giữa chừng** (F12 → tab Network → chọn Offline, bấm Nhập, rồi bật mạng lại):
   - [ ] Ô dán **vẫn còn nguyên nội dung**
   - [ ] Bảng dưới liệt kê **từng từ** ✔ đã lưu / ✖ chưa lưu
@@ -103,7 +103,7 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 
 ### Chế độ sáng
 - [ ] Hình người → nút đổi nền → **đọc được mọi chữ**, không ô nào tàng hình
-- [ ] Đặc biệt: thanh **% thuộc**, ô nhập, badge, biểu đồ
+- [ ] Đặc biệt: thanh **mức nhớ**, ô nhập, badge, biểu đồ
 - [ ] Đổi lại nền tối, tải lại trang vẫn nhớ lựa chọn
 
 ---

@@ -1099,9 +1099,11 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
   :is(#set-words, #review-list-body) .w-meta { align-self: center; }
   :is(#set-words, #review-list-body) .nut-them { margin: -12px 0; }
   /* từ + loa + phiên âm trên một dòng; phiên âm xuống dòng khi không vừa */
-  :is(#set-words, #review-list-body) .w-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+  :is(#set-words, #review-list-body) .w-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 2px; }
   /* đợt 2: nút nghe 26 → 40px (ngón tay; vẫn trong trần 170px/dòng — phép thử @360 + @390) */
-  :is(#set-words, #review-list-body) .nut-doc { width: 40px; height: 40px; margin-left: 2px; }
+  /* A12 (23/12): biểu tượng loa 18px trong nút 40px đã có 11px trống mỗi bên → bỏ viền tròn, lề âm lấy lại ~16px cho phiên âm.
+     Lexend không có ɪ ʊ ʌ ʃ θ ː… nên mỗi máy mượn một phông khác, rộng hẹp khác nhau: hàng phải còn chỗ dư. */
+  :is(#set-words, #review-list-body) .nut-doc { width: 40px; height: 40px; margin: 0 -4px; border-color: transparent; }
   /* nhãn: một hàng ngang bên trái, xuống dòng được — không còn xếp dọc */
   :is(#set-words, #review-list-body) .w-state {
     flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 6px;
@@ -2334,6 +2336,11 @@ details.card > summary:hover { color: var(--accent); }
 .gt-tu .muted { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-bo-ten { font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-dong .badge { margin: 0; font-size: .74rem; justify-self: end; }
+
+/* hộp chuyển các em sang lớp khác: mỗi em một dòng tick, cả dòng bấm được */
+.modal .cl-dong { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 0 9px; font-weight: 400; color: var(--text); cursor: pointer; }
+.modal .cl-dong input { margin: 0; flex: none; }
+.modal #cl-ds { padding: 0; max-height: max(150px, calc(88vh - 420px)); max-height: max(150px, calc(88dvh - 420px)); }   /* 420px = phần còn lại của hộp: nút Hủy luôn thấy */
 
 /* tab + bảng trong panel Giao thêm từ */
 .gt-tabs { display: flex; gap: var(--s-2); margin-bottom: var(--s-3); }

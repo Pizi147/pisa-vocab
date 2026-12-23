@@ -25,7 +25,8 @@
 //
 // Chạy nghiêm:  REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js
 const fs = require("fs"), path = require("path"), http = require("http");
-const APP = path.join(__dirname, "..", "vocab-app");
+// APP_GOI=1: đo trên BẢN GÓI (web-dua-len-netlify/) — đúng thứ thầy đưa lên mạng, không phải mã gốc.
+const APP = process.env.APP_GOI === "1" ? require("./dong-goi.js").RA : path.join(__dirname, "..", "vocab-app");
 const NGHIEM = process.env.REQUIRE_BROWSER === "1";
 
 function boQua(lyDo) {
@@ -85,7 +86,7 @@ localStorage.setItem("vocab_student", JSON.stringify({
 // Số phiên bản cache đang khai trong service-worker.js — đọc thẳng từ file để
 // phép thử không bao giờ lệch với mã thật.
 const CACHE_MONG_DOI = (fs.readFileSync(path.join(APP, "service-worker.js"), "utf8")
-  .match(/const CACHE = "([^"]+)"/) || [])[1];
+  .match(/const CACHE\s*=\s*"([^"]+)"/) || [])[1];
 
 const ketQua = [];
 const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" });
@@ -148,6 +149,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       boQua("Không mở được Chromium — " + e.message);
     }
   }
+  require("./phong/phong.js")(browser);
 
   for (const may of MAY) {
     for (const trang of TRANG) {
@@ -235,7 +237,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
             <div class="card set-card sc-mine">
               <h3 class="sc-title">CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu</h3>
               <div class="sc-tags"><span class="badge red">Trễ hạn 12 ngày · 21 từ chưa học</span>
-                <span class="badge red">Bỏ quên 5 từ · 12n</span></div>
+                <span class="badge red">5 từ quá hạn · 12 ngày</span></div>
               <div class="sc-day">
                 <div class="sc-bar"><span class="sc-thanh"><span class="sc-thanh-o red" style="width:19%"></span></span>
                   <b>129/130</b></div>
@@ -763,7 +765,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
               <span class="n-acts nhieu">
                 <button class="btn-sm n-act">📅 Ôn ngày mai</button>
                 <button class="btn-sm n-act">⏭ Bỏ qua 1 tuần</button>
-                <button class="btn-sm n-act">🙋 Duyệt bỏ từ</button>
+                <button class="btn-sm n-act">Cho nghỉ</button>
                 <button class="btn-sm btn-ghost n-act">Bỏ chọn</button>
               </span></div>
           </div></div>
@@ -1303,6 +1305,12 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           if (nhan.length >= 2 && Math.abs(nhan[0].top - nhan[1].top) > 2) loi.push("nhãn trạng thái xếp dọc");
           if (st.top < bac.bottom - 1 && st.right > bac.left) loi.push("nhãn đè cột ô bậc");
           if (ph.top > term.bottom - 2) loi.push("phiên âm rơi xuống dòng dù vừa");
+          // A12 (23/12): Lexend không có ɪ ʊ ʌ ʃ θ ː… nên mỗi máy mượn một phông khác cho các chữ đó.
+          // Nới phiên âm thêm ~8% (0,5px mỗi chữ) = máy có phông mượn rộng hơn; hàng vẫn phải giữ nguyên.
+          if (!document.fonts.check("16px Lexend") || ![...document.fonts].some(f => f.status === "loaded")) loi.push("chưa nạp được Lexend — đang đo nhầm phông");
+          r.querySelector(".ph").style.letterSpacing = ".5px";
+          if (r.querySelector(".ph").getBoundingClientRect().top > r.querySelector(".term").getBoundingClientRect().bottom - 2) loi.push("phông mượn cho phiên âm rộng hơn 8% là rớt dòng");
+          r.querySelector(".ph").style.letterSpacing = "";
           // khi đỏ: in chiều cao từng phần để biết cắt chỗ nào
           const phan = [".w-head", ".w-state", ".w-body", ".w-meta", ".w-nut"].map(s => s + " " + Math.round(r.querySelector(s).getBoundingClientRect().height)).join(" ");
           khung.innerHTML = ""; switchView("home");
@@ -1596,7 +1604,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       <div class="viec-ds"><div class="viec-trong">
         <div class="ac-row" data-khoi="bo">
           <span class="cham-muc lv2"><i></i>Gấp</span>
-          <span class="ac-main"><b>CP.FT130 - SEP W1</b> quá hạn 4 ngày — 12 em chưa học hết
+          <span class="ac-main"><b>CP.FT130 - SEP W1</b> trễ hạn 4 ngày — 12 em chưa học hết
             <span class="muted">(Trang (8), Ngọc (5), Minh (3)…) · giao cho lớp CP.FT130</span></span>
           <span class="ac-act">
             <button class="btn-sm btn-ghost">Dời hạn</button>
@@ -2799,7 +2807,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     { const { ctx, p, loiJs } = await mo("hoc-sinh.html");
       const thap = await p.evaluate(() => {
         const d = document.createElement("div"); d.id = "u1-mau";
-        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Xin nghỉ từ này</button>
           <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
           <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
           <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;
@@ -2814,7 +2822,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return ra;
       });
       if (loiJs.length) thap.push("lỗi JS: " + loiJs[0]);
-      ghi("GIAO DIỆN U1: trang em @360px — nút loa/Đã thuộc/thư mục/chip/ô tìm/đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
+      ghi("GIAO DIỆN U1: trang em @360px — nút loa/Xin nghỉ/thư mục/chip/ô tìm/đường dẫn ≥ 44px", !thap.length, thap.join(" · "));
       await ctx.close(); }
     // 2) Biểu đồ Tiến độ cuộn ngang ở điện thoại phải MỞ Ở NGÀY MỚI NHẤT (mép phải), không phải ngày cũ nhất
     { const { ctx, p } = await mo("hoc-sinh.html");
@@ -3068,7 +3076,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     { const { ctx, p } = await mo(768, 1024, true);
       const thap = await p.evaluate(() => {
         const d = document.createElement("div");
-        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Đã thuộc</button>
+        d.innerHTML = `<button class="btn-icon btn-sm nut-doc">♪</button><button class="btn-sm btn-ghost">Xin nghỉ từ này</button>
           <details class="thu-muc-bo"><summary>PISA <span class="badge">1 bộ</span></summary></details>
           <details class="pg-bo"><summary class="folder-sum"><b>IELTS</b></summary></details>
           <div class="act-pills"><button>7 ngày</button><button class="active">14 ngày</button></div>`;

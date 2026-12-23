@@ -45,8 +45,17 @@ const MAN = [
   ["k1-trang-chu", "hoc-sinh.html", "(() => { veMucTieu({ need: 10, doneW: 0, soMuc: 1, con: 10, xong: false, chuoi: loiGiuChuoi({ soTuDangHoc: 10 }, {}, false, [], 0, addDaysStr(-2)) }); document.getElementById('sets-list').innerHTML = '<div class=\"grid cols2\">' + theBoHtml({ id: 'x', title: 'Unit 4 — Technology', _deadline: addDaysStr(3), _via: 'class' }, { total: 18, unfinished: 6, learned: 12, mastered: 3, due: 0, overdue: 0, maxOverdue: 0, pending: 0 }, todayStr()) + '</div>'; })()"],
   ["k1-on-tap", "hoc-sinh.html", "(() => { mucBatBuocTiepTheo = () => null; demConLaiTong = () => ({ tu: 2, cau: 2 }); return showReviewHub(); })()"],
   ["k1-tien-do", "hoc-sinh.html", "(() => { const g = getStudentActivity; getStudentActivity = async (...a) => ({ ...(await g(...a)), streak: 0, choGiuChuoi: 9 }); return showMyProgress(); })()"],
+  // Vòng 2b L 23/12 (dữ liệu sửa ở GIA theo tên): chưa đủ 20 từ, không có bài ôn · chuỗi về 0 sau 2 ngày nghỉ · đổi lớp ·
+  // em mới vào lớp hôm nay (bộ hết hạn 3 ngày trước không ghi Trễ hạn), phía em và phía thầy
+  ["l-thieu-tu", "hoc-sinh.html", null],
+  ["l-chuoi-moi", "hoc-sinh.html", null],
+  ["l-lop-cu", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 800))).then(() => document.getElementById('pg-body').scrollIntoView())"],
+  ["l-vao-lop", "hoc-sinh.html", "document.getElementById('sets-list').scrollIntoView()"],
+  ["quan-tri-l-vao-lop", "admin.html", "loadNotifications().then(() => { document.getElementById('ov-viec').open = true; })"],
   ["on-tap-ds", "hoc-sinh.html", "openReviewList('od2')"],
   ["tien-do", "hoc-sinh.html", "showMyProgress()"],
+  // A7 23/12: bộ gập sẵn, bấm mở mới dựng dòng từ — chụp cảnh đã bấm mở bộ đầu tiên
+  ["tien-do-mo-bo", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 800))).then(() => { const b = document.querySelector('#pg-body details[data-key^=\"s:\"]'); b.querySelector('summary').click(); b.scrollIntoView({ block: 'center' }); })"],
   // Đề xuất gộp S3 20/12: ô "?" bung lời giải dưới ô (chỉ máy cảm ứng) · băng "Có bản mới" · Nối từ có từ rất dài
   ["tien-do-hoi", "hoc-sinh.html", "showMyProgress().then(() => new Promise(r => setTimeout(r, 1500))).then(() => { const h = document.querySelector('#view-progress .k-hoi'); h.click(); h.closest('.kpi').scrollIntoView({ block: 'center' }); })"],
   ["ban-moi", "hoc-sinh.html", "(() => { const t = new EventTarget(); t.controller = {}; t.getRegistration = () => Promise.resolve(null); theoDoiBanMoi(t, () => {}); t.dispatchEvent(new Event('controllerchange')); })()"],
@@ -92,6 +101,7 @@ const MAN = [
   ["quan-tri-kho", "admin.html", "showTab('bank')"],
   ["quan-tri-tien-do", "admin.html", "showTab('progress')"],
   ["quan-tri-mot-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1'))"],
+  ["quan-tri-mo-bo-cua-em", "admin.html", "loadProgressData().then(() => openStudentProgress('s1')).then(() => new Promise(r => setTimeout(r, 800))).then(() => { const b = document.querySelector('#dt-body details[data-key^=\"s:\"]'); b.parentElement.closest('details').open = true; b.querySelector('summary .s-name').click(); b.scrollIntoView({ block: 'center' }); })"],
   ["quan-tri-cai-dat", "admin.html", "showTab('settings')"],
   // L7: đã đổi khoảng ôn + trọng số mà chưa lưu → dòng nhắc dịu cạnh nút Lưu
   ["quan-tri-cai-dat-canh-bao", "admin.html", "showTab('settings'); loadSrsConfig().then(() => { for (const [id, v] of [['cfg-intervals','2,4,8,16,32'],['cfg-stagew','50'],['cfg-accw','50']]) { const o = document.getElementById(id); o.value = v; o.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('cfg-canh-bao').scrollIntoView({ block: 'center' }); })"],
@@ -118,6 +128,17 @@ const MAN = [
   ["quan-tri-nhap-loi", "admin.html", "openSetDetail('set2').then(() => { const o = document.getElementById('bulk-input'); o.closest('details').open = true; o.value = 'STT\\tTừ\\tTừ loại\\tNghĩa\\n1\\tglacier\\tnoun\\tsông băng\\n2\\terosion\\tnoun\\n3\\tglacier\\tnoun\\tsông băng\\n4\\tthaw\\tverb\\ttan băng'; previewBulkImport(); o.scrollIntoView({ block: 'start' }); })"],
   ["quan-tri-doi-chu", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { doiChuTrongCau('w1', 'sustainable', 'sustainability'); })"],
   ["quan-tri-chua-xep-lop", "admin.html", "ovCache.lop.push({ id: null, name: 'Chưa xếp lớp', si: 40, hoc: 12, pct: 74, od: 35 }); veBangTin(); document.getElementById('ov-lop').scrollIntoView()"],
+  // VÒNG 2b 23/12 G: chuyển cả lớp 40 em · hộp Xóa lớp · số em đang học từ · đổi tên thư mục · xếp lại danh sách · băng bản mới
+  ["quan-tri-g-menu-lop", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => document.querySelector('#cls-cards .lop-nut .nut-menu').click())"],
+  ["quan-tri-g-chuyen-lop", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { classes.push({ id: 'c9', name: 'Lớp 9A1' }); for (let i = 3; i <= 40; i++) students.push({ id: 's' + i, display_name: ['Lê Minh Dũng','Phạm Hoàng Phương Thảo Nguyên','Đỗ Gia Hân'][i % 3] + ' ' + i, username: 'hs' + i, class_id: 'c1', is_active: i !== 5 }); chuyenLop('c1'); })"],
+  ["quan-tri-g-xoa-lop", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { classes.push({ id: 'c9', name: 'Lớp 9A1' }); for (let i = 3; i <= 40; i++) students.push({ id: 's' + i, display_name: ['Lê Minh Dũng','Phạm Hoàng Phương Thảo Nguyên','Đỗ Gia Hân'][i % 3] + ' ' + i, username: 'hs' + i, class_id: 'c1', is_active: i !== 5 }); delClass('c1'); })"],
+  ["quan-tri-g-xoa-tu", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { delWord(curWords[0].id); })"],
+  ["quan-tri-g-thu-muc", "admin.html", "showTab('classes'); new Promise(r => setTimeout(r, 800)).then(() => { classes.push({ id: 'c9', name: 'Lớp 9A1' }); for (let i = 3; i <= 40; i++) students.push({ id: 's' + i, display_name: ['Lê Minh Dũng','Phạm Hoàng Phương Thảo Nguyên','Đỗ Gia Hân'][i % 3] + ' ' + i, username: 'hs' + i, class_id: 'c1', is_active: i !== 5 }); fetchAllStrict = async () => [{ id: 'g8', name: 'Lớp 8A1' }, { id: 'g9', name: '8A1 - ôn hè' }]; hoiDoiTenThuMuc('c1', 'Lớp 8A1', 'Lớp 9A2'); })"],
+  ["quan-tri-g-xep-menu", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { const n = document.querySelector('[aria-label=\"Công cụ cho danh sách từ\"]'); n.scrollIntoView({ block: 'center' }); n.click(); })"],
+  ["quan-tri-g-xep-lai", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => popXepLai())"],
+  ["quan-tri-g-xep-lech", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { popXepLai(); document.getElementById('xl-dan').value = 'habitat\\npollution\\nglacier'; luuXepLai(); })"],
+  ["quan-tri-g-ban-moi", "admin.html", "(() => { const t = new EventTarget(); t.controller = {}; t.getRegistration = () => Promise.resolve(null); theoDoiBanMoi(t, () => {}); t.dispatchEvent(new Event('controllerchange')); })()"],
+  ["quan-tri-g-so-quen", "admin.html", "showTab('settings'); loadSrsConfig().then(() => { const o = document.getElementById('cfg-lapseth'); o.closest('.cfg-item').classList.add('show-help'); o.scrollIntoView({ block: 'center' }); })"],
   ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
@@ -185,6 +206,14 @@ for (let d = 0; d < 30; d++) if (d % 4) for (let k = 0; k < 4; k++)
 // hụt hôm kia-1 (ds(-3)) → ngày đóng băng (đề xuất 17): chuỗi vẫn 5, khối Hôm nay có câu 🧊
 for (const d of [1, 2, 4, 5, 6]) DB.study_sessions.push({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d), started_at: iso(-d) });
 
+const CANH_L = ${JSON.stringify(ten)};
+if (CANH_L === "l-thieu-tu") { DB.srs_states.forEach(r => { r.next_review_date = ds(3); r.last_result_date = ds(-2); });
+  DB.question_attempts = DB.question_attempts.filter(a => a.answered_at < iso(-1)); DB.study_sessions = DB.study_sessions.filter(s => s.session_date !== ds(-1)); }
+if (CANH_L === "l-chuoi-moi") { DB.question_attempts = DB.question_attempts.filter(a => a.answered_at < iso(-2.9)); DB.study_sessions = [3, 4, 5, 6].map(d => ({ id: "ss" + d, student_id: "s1", kind: "flow", session_date: ds(-d) }));
+  for (let i = 14; i < 24; i++) DB.srs_states.push({ id: "rl" + i, student_id: "s1", word_id: DB.vocab_words[i].id, stage: 2, correct_days: 2, lapses: 0, is_retired: false, self_retired: false, next_review_date: ds(2), last_result_date: ds(-3) }); }
+if (CANH_L === "l-lop-cu") { DB.vocab_set_assignments[0].class_id = "c-cu"; DB.vocab_sets[0].is_published = false; }
+if (CANH_L.endsWith("l-vao-lop")) { DB.students.forEach(s => { s.created_at = iso(0); }); DB.srs_states = DB.srs_states.slice(0, 3); }
+
 const cot = (c, k) => new RegExp("(^|[,\\\\s(])" + k + "\\\\(").test(c);
 function noi(t, r, c) {
   const o = { ...r }, tim = (b, id) => DB[b].find(x => x.id === id) || null;
@@ -204,7 +233,7 @@ function noi(t, r, c) {
   return o;
 }
 function tu(t) {
-  let rows = (DB[t] || []).slice(), c = "*", one = 0, opts = {}, ghi = null;
+  let rows = (DB[t] || []).slice(), sap = [], c = "*", one = 0, opts = {}, ghi = null;
   const loc = f => { rows = rows.filter(f); return q; };
   const so = (op, a, b) => a == null ? false : op === "eq" ? String(a) === String(b) : op === "neq" ? String(a) !== String(b)
     : op === "lt" ? a < b : op === "lte" ? a <= b : op === "gt" ? a > b : a >= b;
@@ -222,7 +251,8 @@ function tu(t) {
     },
     filter: () => q, match: () => q, contains: () => q, ilike: () => q, like: () => q, textSearch: () => q,
     order(k, o) { const g = o && o.ascending === false ? -1 : 1;
-      rows.sort((a, b) => a[k] === b[k] ? 0 : a[k] == null ? 1 : b[k] == null ? -1 : (a[k] < b[k] ? -g : g)); return q; },
+      sap.push((a, b) => a[k] === b[k] ? 0 : a[k] == null ? 1 : b[k] == null ? -1 : (a[k] < b[k] ? -g : g));
+      rows.sort((a, b) => sap.reduce((d, f) => d || f(a, b), 0)); return q; },   // khoá gọi trước thắng, như kho thật
     limit: k => { rows = rows.slice(0, k); return q; },
     range: (a, b) => { rows = rows.slice(a, b + 1); return q; },
     single: () => { one = 1; return q; }, maybeSingle: () => { one = 2; return q; },
@@ -299,6 +329,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   const goc = "http://127.0.0.1:" + server.address().port + "/";
   const exe = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
   const browser = await chromium.launch(fs.existsSync(exe) ? { executablePath: exe } : {});
+  require("./phong/phong.js")(browser);
   fs.mkdirSync(OUT, { recursive: true });
   let loi = 0, nAnh = 0;
   for (const [may, w, h, dt] of MAY) for (const [cd, theme] of CHE_DO) for (const [ten, trang, js] of MAN_CHUP) {

@@ -21,13 +21,15 @@ Mỗi em, mỗi từ có một **bậc nhớ** 0 → 5. Lên bậc càng cao th�
 
 ## 2. Mỗi ngày em ôn bao nhiêu
 
-- Ba mục: **Quá hạn 2 ngày** · **Quá hạn 1 ngày** · **Ôn tập hôm nay** (gồm cả từ trễ từ 3 ngày trở lên).
+- Ba mục: **Quá hạn 2 ngày** · **Quá hạn 1 ngày** · **Ôn tập hôm nay** (gồm cả từ quá hạn từ 3 ngày trở lên).
 - Tối đa **50 từ mỗi mục** và **80 từ mỗi ngày** cho cả ba. Phần dư **chờ tới lượt**, hôm sau vào tiếp.
-- Từ yếu vào trước. Từ của bài vừa quá hạn trong tuần được ưu tiên.
+- Từ yếu vào trước. Từ của bộ vừa trễ hạn trong tuần được ưu tiên.
 - Mỗi mục tối đa 3 lượt/ngày. Lượt 2–3 chỉ làm lại từ sai.
 - Mỗi tuần, từ mới thứ 45 và 60 thì web nhắc em dừng bớt (vẫn cho học tiếp).
 - Bộ có hạn mà em chưa học: hết hạn thì từ tự vào phần ôn. Sau 4 tuần em vẫn chưa đụng tới thì web tự cho từ đó nghỉ
   và báo chuông cho thầy.
+- Em **mới vào lớp**: bộ của lớp hết hạn **trước ngày em vào** không tính là nợ. Thầy muốn em học bù thì giao riêng cho em.
+- Em có **hạn giao riêng** thì chỉ tính hạn riêng, không tính hạn của lớp.
 
 ## 3. Hai chữ hay nhầm
 
@@ -41,12 +43,12 @@ Vì vậy số bên em thường **lớn hơn** số bên thầy. Không phải 
 **"Có học" hôm nay** = làm từ 10 câu (không tính Bỏ qua), hoặc xong phần ôn, hoặc ngày không có gì phải ôn mà em
 đang học từ 20 từ trở lên.
 
-**Chuỗi ngày** cộng khi xong phần ôn bắt buộc, hoặc ngày rảnh. Hụt đúng 1 ngày thì được giữ 🧊, mỗi tuần một lần.
+**Chuỗi ngày** cộng khi xong phần ôn bắt buộc, hoặc ngày rảnh. Hụt đúng 1 ngày thì được giữ 🧊, mỗi tuần một lần. Em ôn khuya: xong 1 lượt mỗi mục trước 0h mà còn từ sai, mở lại web trước 3 giờ sáng thì hôm đó vẫn được tính.
 Em cần đủ từ đang học: ngày 2–7 từ 15 từ, từ ngày 8 là 20 từ.
 
 ## 4. Chín ô ở tab Cài đặt
 
-Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. Đổi xong nhớ bấm **Lưu tham số**.
+Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. Đổi xong nhớ bấm **Lưu cài đặt**.
 
 | Ô | Mặc định | Đổi thì sao |
 |---|---|---|
@@ -56,15 +58,15 @@ Bấm **ⓘ** cạnh mỗi ô trên web để đọc giải thích tại chỗ. 
 | Số lần quên để tính "hay quên" | 2 | Chỉ đếm lần quên trong **30 ngày gần nhất**. Số nhỏ = nhiều từ bị ôn dày |
 | Tái dùng câu đã đúng sau (ngày) | 7 | Nhỏ = đỡ hết câu nhưng lặp nhiều |
 | Trọng số bậc | 70 | Hai ô này phải cộng lại bằng **100** |
-| Trọng số độ chính xác | 30 | Tăng = % thuộc theo sát phong độ gần đây hơn |
+| Trọng số độ chính xác | 30 | Tăng = mức nhớ theo sát phong độ gần đây hơn |
 | Cảnh báo khi còn ≤ N câu | 2 | Tăng = chuông nhắc soạn thêm câu sớm hơn |
 | % cộng khi lật thẻ lần đầu | 5 | Cộng đúng một lần cho mỗi từ |
 
-**% thuộc của một từ** = 70 × bậc/5 + 30 × tỷ lệ đúng 10 lần đầu-ngày gần nhất + 5 nếu đã lật thẻ.
+**Mức nhớ của một từ** = 70 × bậc/5 + 30 × tỷ lệ đúng 10 lần đầu-ngày gần nhất + 5 nếu đã lật thẻ.
 Ví dụ: bậc 4, đúng 8/10, chưa lật thẻ → 56 + 24 = **80%**.
 
 ⚠️ Đổi khoảng ôn chỉ áp cho **lần hẹn sau**; từ đang có ngày hẹn giữ ngày cũ. Đổi trọng số thì % của **cả trường** đổi ngay.
-Muốn quay lại: **↺ Về mặc định** → **Lưu tham số**.
+Muốn quay lại: **↺ Về mặc định** → **Lưu cài đặt**.
 
 ## 5. Mỗi tuần nên làm gì
 
