@@ -334,7 +334,7 @@ function cachedFetchAll(key, build, ttl = QCACHE_TTL, khoa = null) {
 // trong lúc đang mở. Bản cũ mỗi lệnh ghi xoá SẠCH bộ đệm, nên mọi thứ đọc sau đó
 // phải hỏi lại kho — cùng một bảng bị hỏi tới BA lần trong một lần mở trang.
 //
-// Nay mỗi mục trong đệm nhớ luôn NÓ ĐỌC BẢNG NÀO (xem bangCuaTruyVan), và lệnh
+// Nay mỗi mục trong đệm nhớ luôn NÓ ĐỌC BẢNG NÀO (xem soiBangTrongKhiDoc), và lệnh
 // ghi chỉ xoá những mục có đụng tới bảng vừa ghi.
 //
 // ⚠️ AN TOÀN LÀ MẶC ĐỊNH: gọi bustQueryCache() KHÔNG kèm tên bảng thì vẫn xoá
@@ -1559,7 +1559,7 @@ function dungBoPhuongAn(dapAn, nhieu, capMode) {
 function buildChoiceItem(w, mode, allWords) {
   const otherTerms = () => shuffle(allWords.filter(x => x.id !== w.id).map(x => x.term)).slice(0, 12);
 
-  // CHỌN NGHĨA ĐÚNG — hỏi theo TỪNG NGHĨA. w._sense do buildSenseItems gắn vào;
+  // CHỌN NGHĨA ĐÚNG — hỏi theo TỪNG NGHĨA. w._sense do nơi gọi gắn vào;
   // nếu không có thì lấy nghĩa đầu (giữ tương thích với chỗ gọi cũ).
   if (mode === "meaning_mc") {
     const se = w._sense || sensesOf(w, "def")[0];
@@ -2637,7 +2637,7 @@ function docFodGanDay(tuNgay, soLuot) {
 //   question_attempts (id, student_id, question_id, exercise_kind)
 //       →  3,78 MB · 14 lượt, MỖI LẦN PG mở chuông
 //
-// Ảnh DevTools của PG: 2,3 MB mất 54 giây — đường truyền tới kho chỉ ~0,3 Mbps.
+// Ảnh DevTools của PG: 2,3 MB mất 54 giây. (Con số "~0,3 Mbps" từng ghi ở đây ĐÃ SAI — xem CAY-CODE.md §3.)
 // Ở tốc độ ấy riêng câu này là gần MỘT PHÚT RƯỠI. Số LƯỢT đã cắt xong từ đợt
 // trước (149 → 14); thứ còn lại là DUNG LƯỢNG, mà dung lượng thì chỉ có một cách
 // chữa: bảo kho đếm hộ.
@@ -3028,7 +3028,7 @@ function fodThanhMang(o) {
 // Thiếu thì chuông kêu, và gọi đúng tên file phải dán — PG không phải đi tra ở đâu cả.
 //
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
-// thêm một dòng vào KHO_FILE_BAN. Cả hai đều có phép thử canh (tìm "kho thiếu file"
+// thêm một dòng vào KHO_FILE_BAN (kèm KHO_BAN_CHI_TOC_DO / KHO_BAN_DOI_LUAT nếu hợp). Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
 const KHO_CAN_BAN = 26;
 const KHO_FILE_BAN = {
@@ -3052,7 +3052,7 @@ const KHO_FILE_BAN = {
 // ============================================================
 // ⚠️ ĐỪNG DOẠ PG BẰNG MỘT CÂU KHÔNG ĐÚNG. Lời nhắc "chưa dán thì kết quả học của
 // các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (chúng đổi cách ghi lượt
-// trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V21 chỉ là chỉ mục và
+// trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V23, V25 chỉ là chỉ mục và
 // mấy hàm đếm sẵn — chưa dán thì web CHẬM HƠN, không mất một kết quả học nào.
 //
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file

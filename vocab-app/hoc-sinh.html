@@ -99,7 +99,7 @@
               <span class="muted" id="due-sum-line"></span></span>
             <span class="rlv-go"><span data-ic="next"></span></span>
           </button>
-          <!-- giữ 2 ô này để mã cũ ghi vào không bị lỗi "null" -->
+          <!-- Hai ô ẩn: renderReviewBuckets vẫn ghi vào (và phép thử đọc) — bỏ đi là nổ "null" -->
           <div id="due-summary" class="hidden"></div>
           <div id="due-actions" class="hidden"></div>
         </div>
@@ -1078,7 +1078,7 @@
     // TRANG ÔN TẬP — TỔNG QUAN 3 KHỐI
     // Mỗi mục là MỘT KHỐI LỚN hiện đủ thông tin, không phải tab phải bấm mới thấy.
     // Em nhìn một phát biết cả 3 phần đang thế nào rồi mới quyết định làm gì.
-    // ⚠️ Dùng lại đúng công thức của trang chủ (conLai / tbNho / yeuN) để hai
+    // ⚠️ Dùng lại đúng hàm đếm của trang chủ (demConLaiBatBuoc / demConLaiTong, engine3) để hai
     // trang không bao giờ hiện hai con số đá nhau.
     // ============================================================
     // ============================================================
@@ -1191,7 +1191,7 @@
       };
       const thuTu = ["od2", "od1", "today"];
       // ⚠️ BA CON SỐ KHÁC NHAU, đừng dùng nhầm:
-      //   tongCauConLai : số CÂU  — dùng để ước lượng số phút
+      //   dem.cau       : số CÂU  — dùng để ước lượng số phút
       //   tongConLai    : số TỪ   — dùng cho mọi nhãn ghi chữ "từ"
       //   tongTu        : tổng từ đến hạn hôm nay (mẫu số)
       // conLaiCua() trả về số CÂU khi đang làm dở và số TỪ ở các trường hợp khác.
@@ -1458,8 +1458,6 @@
       const doneW = need
         ? _todayWordIds.filter(id => needIds.has(id)).length
         : _todayWords;
-      // Số MỤC ôn tập còn việc (không phải chỉ số từ) — em cần biết còn mấy
-      // chặng nữa mới xong, không chỉ một con số tổng trừu tượng.
       // ⚠️ "Xong" theo LUẬT (mucBatBuocTiepTheo), không theo "đã đụng đủ từ" (RÀ SOÁT 20/12 R1): lượt 1 còn
       // 5 từ sai thì em đã đụng 20/20 từ nhưng chưa xong — khối này từng chúc "Xong mục tiêu… xong hết việc"
       // ngay cạnh nút "Ôn tập hôm nay — 5 từ", em tin chữ to rồi nghỉ, mất chuỗi.
@@ -1925,7 +1923,7 @@
           : `Bậc nhớ ${bac}/5${st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : ""}`;
         // Pop sticker đợt 2 (critique 18/11/2026): dòng từ từng nói trạng thái BỐN lần —
         // ô bậc, nhãn "Đang ôn/Đã thuộc", thanh %, nhãn lịch. Nay chỉ còn MỘT tín hiệu
-        // trạng thái (ô bậc I–V) + MỘT cụm ngày (cungNgayHtml). Bỏ nhãn bậc bằng chữ (trùng
+        // trạng thái (ô bậc I–V) + MỘT cụm ngày. Bỏ nhãn bậc bằng chữ (trùng
         // ô bậc, và "Đã thuộc" trùng chữ với nút ngay dưới) và thanh % (đã có ở trang Tiến
         // độ). Nhãn "chờ thầy/cô duyệt" cũng bỏ: nút "Chờ duyệt" bên dưới đã nói đúng thế.
         return `<div class="word-row" data-tu="${w.id}" style="${retired ? "opacity:.55" : ""}">
@@ -3538,7 +3536,7 @@
     // nghiệm, hoặc chính ô nhập ở dạng tự gõ. Trả lời xong thì vùng đó hết việc,
     // nên THAY nội dung nó bằng phản hồi. Mọi thứ phía trên đứng yên tuyệt đối.
     // loai = "sai": thẻ sticker san hô, có nút Tiếp. loai = "dung" (Pop sticker đợt 2):
-    // dải bạc hà ngắn "✓ Đúng rồi!" — đúng thì vẫn tự sang câu sau ~0,7 giây, nhưng
+    // dải bạc hà ngắn "✓ Đúng rồi!" — đúng thì vẫn tự sang câu sau 0,4 giây (CHO_SAU_DUNG_MS), nhưng
     // em được NÓI là đúng chứ không chỉ thấy loé màu.
     function hienPhanHoi(html, loai) {
       const box = document.createElement("div");
@@ -3799,7 +3797,7 @@
     // MÀN "CHƯA TẢI ĐỦ" — LƯỚI AN TOÀN CHUNG CHO MÀN KẾT QUẢ
     // ============================================================
     // Các hàm đọc số liệu cuối buổi nay NÉM LỖI thay vì trả về 0 (xem
-    // sessionResults / reviewWrongWords trong engine3.js). Không có lưới này thì
+    // sessionResults / sessionWrongWords trong engine3.js). Không có lưới này thì
     // lỗi bay lên tận cùng và em nhìn thấy màn hình trắng sau khi vừa học xong.
     //
     // ⚠️ Bài làm KHÔNG mất gì: mọi câu trả lời đã ghi xong từ lúc em bấm. Chỗ hỏng
