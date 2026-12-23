@@ -33,3 +33,17 @@ Nền: main sau PR #118 (CACHE v194). Không SQL mới.
 
 Sau khi gộp L, G, C, H: đợt nhỏ (1 session, Opus medium) làm A13 nội bộ — T3 dời §6a BAT-DAU sang docs/nhat-ky-luat.md · T4 bỏ đường lui V12–V18 · T7 · T8 · T9 · T11 · T12 dời .sql vào sql/ — để sau vì đụng đường dẫn khắp nơi.
 Gộp L → G → H → C (C gộp cuối, tự merge nhánh chung trước), npm test + ảnh, CACHE v195, 1 PR, kiểm GitHub xanh rồi merge.
+
+## Đợt A13 nội bộ (sau PR #119) — lời PG nguyên văn 23/12: "Làm tiếp A13"
+Nền: main sau PR #119 (CACHE v195). 1 session "N" (Opus medium), nhánh `claude/vong-2b-n-noi-bo`. Bàn giao `docs/superpowers/specs/ban-giao-vong-2b-n.md`.
+Màn hình của thầy/em phải y nguyên (trừ chỗ T9 bỏ ô ẩn). Mỗi mục một commit; npm test 4 bộ + test:mobile:goi 0 lỗi sau mỗi mục lớn.
+Sửa vocab-app/ → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/. Không tăng CACHE (điều phối tăng).
+| Mã | Việc | Lưu ý |
+|---|---|---|
+| T3 | Dời §6a nhật ký của BAT-DAU-TAI-DAY.md sang docs/nhat-ky-luat.md; sửa phép thử + chỗ trỏ tới | BAT-DAU còn mục lục + điều phải biết; bảng "Tra nhanh" trong docs/trang-thai.md trỏ "Các mục 6a" → sửa cho đúng |
+| T4 | Bỏ đường lui kho V12–V18 trong engine3.js | PG 15/12: phien_ban_ghi_luot() = 26 (đã chạy V24→V26). Giữ đường V19+; lỗi "kho cũ" phải nói rõ cho thầy chạy file nào |
+| T7 | Cuối DATABASE-setup.sql: thay danh sách file dừng ở V12 bằng một dòng trỏ KHO-THAT.md §8 | Tệp .sql KHÔNG có dòng chú thích mới; nếu phải dùng chú thích thì để ở KHO-THAT.md |
+| T8 | modal/closeModal viết hai lần → dời vào common.js | |
+| T9 | Bỏ #due-summary ẩn + phần vẽ thừa trong renderReviewBuckets; sửa 3 phép thử đọc ô đó | Nút lớn vẫn báo lỗi như cũ |
+| T11 | Xoá 16 biến màu khối cũ không dùng + phép thử tương phản đọc chúng | Chạy tach-css-dang-nhap.js |
+| T12 | Dời ~30 tệp .sql ở gốc vào sql/; sửa đường dẫn trong phép thử, chuông ("Còn N file SQL cần dán"), HUONG-DAN-CHAY-SQL.md, KHO-THAT.md, BAT-DAU, CAY-CODE | Đứng ở góc thầy: thầy mở GitHub Desktop/thư mục máy tìm file để dán vào Supabase — hướng dẫn phải nói đúng chỗ mới ("thư mục sql") |

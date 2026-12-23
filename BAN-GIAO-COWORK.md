@@ -7,7 +7,7 @@
 > **`BAT-DAU-TAI-DAY.md` là bản đúng.** Giữ file này để tra lịch sử, không dùng
 > làm nguồn luật.
 
-> Nhật ký dừng ở 26/08/2026. Chuyện sau đó: `BAT-DAU-TAI-DAY.md` §6a và `docs/`. Mở session mới thì
+> Nhật ký dừng ở 26/08/2026. Chuyện sau đó: `docs/nhat-ky-luat.md`. Mở session mới thì
 > **đừng dán file này** — dán câu mở đầu ở `BAT-DAU-TAI-DAY.md` §10.
 
 ## 1. Bối cảnh 1 dòng
@@ -42,7 +42,7 @@ Toàn bộ mã nguồn nằm trong thư mục: `D:\Github\Pisa-vocab\`
 
 ## 2d. Chế độ sáng
 Bảng màu ở `html.light` trong style.css. **Bắt buộc giữ `--bg2` KHÁC `--card`** — nếu để trùng thì ô nhập, thanh %, `.kpi`, `.bucket`, `.assign-row` sẽ tàng hình. Mọi màu đã kiểm độ tương phản ≥ 4.5:1. Chữ % trên thanh `.membar` dùng quầng sáng ngược màu vì nó đè lên cả phần đã tô lẫn phần trống.
-- Các file SQL migration ở thư mục gốc: `DATABASE-setup.sql` + `MIGRATION-1..3` + `V3-MIGRATION.sql`, `V3-MIGRATION-2.sql`, `V3-MIGRATION-3.sql`, `V3-MIGRATION-4.sql`
+- Các file SQL migration (nay ở `sql/`): `DATABASE-setup.sql` + `MIGRATION-1..3` + `V3-MIGRATION.sql`, `V3-MIGRATION-2.sql`, `V3-MIGRATION-3.sql`, `V3-MIGRATION-4.sql`
 - Tài liệu: `KE-HOACH-NANG-CAP-V3.md`, `HUONG-DAN-V3.docx/.md`, `HUONG-DAN-PHAT-AM.docx`, `GIAI-DAP-CHI-TIET.md`
 
 ## 3. Bảng dữ liệu Supabase (đã tạo)
@@ -721,7 +721,7 @@ kiểm tra sai trường, và lần này). Có phép thử **chạy thật** 4 k
 
 ## 8. Đợt V18 (26/08/2026) — sáu nhánh
 
-> ⚠️ Nguồn luật vẫn là `BAT-DAU-TAI-DAY.md` (§6a-3octodecies → §6a-3duovicies) và
+> ⚠️ Nguồn luật vẫn là `docs/nhat-ky-luat.md` (§6a-3octodecies → §6a-3duovicies) và
 > `KHO-THAT.md`. Mục này chỉ để tra nhanh "đợt đó đụng vào những gì".
 
 ### Nhánh 1 — V18: hàm ghi lượt phải lưu được dấu hoàn tất bậc 5

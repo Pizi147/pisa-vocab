@@ -3,14 +3,14 @@
 const http = require("http"), fs = require("fs"), os = require("os"), path = require("path");
 const { spawn } = require("child_process");
 const { BANG } = require("./sao-luu.js");
-const GOC = path.join(__dirname, "..");
+const SQL = path.join(__dirname, "..", "sql");
 let loi = 0, tong = 0;
 const kiem = (ten, ok) => { tong++; if (!ok) { loi++; console.log("  ✗ " + ten); } else console.log("  ✓ " + ten); };
 
 // --- danh sách bảng khớp file migration ---
 const cacBang = new Set();
-for (const f of fs.readdirSync(GOC).filter(f => f.endsWith(".sql")))
-  for (const m of fs.readFileSync(path.join(GOC, f), "utf8").matchAll(/create table( if not exists)?\s+(?:public\.)?(\w+)/gi))
+for (const f of fs.readdirSync(SQL).filter(f => f.endsWith(".sql")))
+  for (const m of fs.readFileSync(path.join(SQL, f), "utf8").matchAll(/create table( if not exists)?\s+(?:public\.)?(\w+)/gi))
     cacBang.add(m[2]);
 kiem("danh sách bảng sao lưu = mọi bảng trong migration", [...cacBang].sort().join() === Object.keys(BANG).sort().join());
 

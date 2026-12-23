@@ -115,8 +115,6 @@ quá nhiều thứ, Baloo 2 đậm 800, nền kem + thẻ trắng + khối vàng
 ### Trạng thái (không phải màu trang trí)
 - Chữ: đúng `--green` · sai `--red` · chờ `--orange` (≥ 5.4:1). Nền nhạt: `--ok-bg/--ok-fg`,
   `--no-bg/--no-fg`. Nhãn bậc nhớ b3/b4 thêm `--chu-reu` / `--chu-cham` để năm bậc khác nhau.
-- Các tên khối cũ `--sun --mint --coral --amber --blue --tim --vang-nhat…` còn giữ tên nhưng chỉ
-  là sắc RẤT NHẠT hoà với nền, chữ trên chúng = `--text`. Không tô khối lớn bằng chúng.
 - Dải "% đúng" biểu đồ `--st-xanh/--st-vang/--st-cam/--st-do`: đã đo bằng `validate_palette.js`
   cho người mù màu, số % luôn in trong dải.
 - Ô bậc I–V: năm sắc cùng độ sáng L (87% sáng / 40% tối), độ rực 0.055, chữ La Mã luôn in.

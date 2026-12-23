@@ -46,13 +46,6 @@
   --edge: #827C72;   /* viền Ô NHẬP và NÚT GHOST: ≥ 3:1 với MỌI bậc nền kể cả lớp nổi (WCAG 1.4.11) — spec ghi #7A746B nhưng chỉ 2.9:1 trên --noi */
   --den-co-dinh: #1C1B19;   /* chữ số in trong dải biểu đồ (nền dải sáng ở cả hai chế độ) */
 
-  /* --- tên màu khối cũ: web KHÔNG còn dùng, chỉ phép thử tương phản đọc. Sắc RẤT NHẠT hoà với
-     nền — không bao giờ tô khối lớn bằng màu đậm nữa. Chữ trên chúng = --text. --- */
-  --sun: #3B3427; --mint: #26352B; --coral: #3E2B27; --amber: #3B3125; --blue: #283141; --tim: #302C3B;
-  --vang-nhat: #3B3427; --cam-nhat: #3B3125; --tim-nhat: #302C3B; --xanh-nhat: #283141;
-  --on-sun: var(--text); --on-mint: var(--text); --on-coral: var(--text);
-  --on-amber: var(--text); --on-blue: var(--text); --on-tim: var(--text);
-
   /* --- MÀU NHẤN DUY NHẤT: đất nung --- */
   --accent: #E3A07C;       /* chữ / link: 7.2:1 trên thẻ */
   --accent2: #EDB898;      /* link khi rê chuột, chấm "hôm nay" trên biểu đồ */
@@ -127,8 +120,6 @@ html.light {
   --border: rgb(42 39 35 / 0.10);
   --vien-mau: rgb(42 39 35 / 0.13);
   --edge: #857E72;   /* spec ghi #8F887C nhưng chỉ 2.9:1 trên ô nhập --bg2 → đậm thêm một chút */
-  --sun: #E8DAB9; --mint: #D5E6D8; --coral: #F0D5CE; --amber: #EEDDC4; --blue: #D7DEEA; --tim: #E0DBEA;
-  --vang-nhat: #E8DAB9; --cam-nhat: #EEDDC4; --tim-nhat: #E0DBEA; --xanh-nhat: #D7DEEA;
   --accent: #9C4426;       /* 6.1:1 trên thẻ */
   --accent2: #7E341B;
   --accent-btn: #9C4426;   /* chữ trắng trên nó 6.4:1 */

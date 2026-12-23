@@ -9,10 +9,14 @@ Chuông bên Quản trị báo **"Dữ liệu web (Supabase) chưa chạy đủ 
 
 ## Các bước (mỗi file khoảng 3 phút)
 
-1. Vào supabase.com → mở dự án PISA Vocab → **SQL Editor** → **New query**.
-2. Mở file `V…` mà chuông gọi tên (trong thư mục dự án), chép **toàn bộ**, dán vào ô.
-3. Bấm **Run**. Thấy dòng `V… ĐÃ CÀI XONG` (hoặc "Success") là xong.
-4. Kiểm tra: xoá ô, gõ `select phien_ban_ghi_luot();` → Run → phải ra **đúng số của file vừa chạy**
+1. **Lấy file về máy:** GitHub Desktop → **Fetch origin** → **Pull origin** (nút không đổi thành Pull là máy đã có đủ).
+2. **Mở thư mục `sql`:** GitHub Desktop → menu **Repository** → **Show in Explorer** → vào thư mục **`sql`**
+   (thường là `D:\Github\Pisa-vocab\sql`). Mọi file SQL nằm ở đây, từ 23/12/2026 không còn ở ngoài.
+3. Bấm đúp file `V…` mà chuông gọi tên (máy hỏi thì chọn **Notepad**) → **Ctrl+A** → **Ctrl+C**.
+4. Vào supabase.com → mở dự án PISA Vocab → **SQL Editor** → **New query**.
+5. Dán vào ô (**Ctrl+V**).
+6. Bấm **Run**. Thấy dòng `V… ĐÃ CÀI XONG` (hoặc "Success") là xong.
+7. Kiểm tra: xoá ô, gõ `select phien_ban_ghi_luot();` → Run → phải ra **đúng số của file vừa chạy**
    (đang là **26**).
 
 Nhiều file thì chạy **từ số nhỏ tới số lớn**. Chạy xong, chuông tự tắt (khi web bản mới đã lên Netlify).

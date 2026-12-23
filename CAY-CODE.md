@@ -13,9 +13,9 @@
 | **Đụng vào kho: chỉ mục, CHECK, cột mới, hàm SQL** | **`KHO-THAT.md` — BẮT BUỘC.** Nó nói kho thật đang chứa gì. Bỏ qua bước này là chuyện đã xảy ra: thiết kế một chỉ mục mù rồi suýt làm đứng chuỗi ngày học của tất cả các em |
 | Sửa luật học tập (bậc, lịch ôn, mốc từ mới) | `BAT-DAU-TAI-DAY.md` §4 và §7 |
 | Viết phép thử | `BAT-DAU-TAI-DAY.md` §2 và §4.9 |
-| Muốn biết vì sao chỗ này viết kỳ thế | `BAT-DAU-TAI-DAY.md` §6a — nhật ký từng cái bẫy đã dính |
+| Muốn biết vì sao chỗ này viết kỳ thế | `docs/nhat-ky-luat.md` — nhật ký từng cái bẫy đã dính (mã §6a-…) |
 
-**Đừng đọc hết `BAT-DAU-TAI-DAY.md` (3400 dòng) rồi mới bắt đầu.** Mở đúng mục cần.
+**Đừng đọc hết `BAT-DAU-TAI-DAY.md` + nhật ký rồi mới bắt đầu.** Mở đúng mục cần.
 
 ## ⚠️ LUẬT: sửa xong việc gì cũng phải cập nhật lại file này
 
@@ -84,7 +84,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
-├── *.sql                        lịch sử migration — file nào đã chạy: KHO-THAT.md §8
+├── sql/                         mọi file .sql: lịch sử migration + file soi chỉ đọc — file nào đã chạy: KHO-THAT.md §8
 │                              ⚠️ Repo có file KHÔNG có nghĩa kho đã chạy nó.
 │                              Hỏi kho: select phien_ban_ghi_luot(); → so với KHO_CAN_BAN (engine3.js)
 │                              ⚠️ V6 chỉ còn MỘT file `CHAY-TAT-CA-V6.sql`
@@ -106,7 +106,7 @@ Mỗi nhánh là **một việc thật**. Muốn sửa việc nào thì mở đ�
 | 2 | **Máy chọn từ cho buổi hôm nay** | từ nào đến hạn, từ nào quá hạn, trần 50 từ/mục · 80 từ/ngày | `engine3.js` |
 | 3 | **Máy ra đề** | biến một từ thành câu hỏi, che chỗ trống, trộn phương án | `engine3.js` |
 | 4 | **Máy chấm bài** | đúng/sai, gõ thiếu chữ có tính không | `engine3.js` |
-| 5 | **Ghi kết quả xuống kho** | lượt trả lời, bậc mới, ngày ôn kế tiếp, chuỗi ngày | `engine3.js` + `*.sql` |
+| 5 | **Ghi kết quả xuống kho** | lượt trả lời, bậc mới, ngày ôn kế tiếp, chuỗi ngày | `engine3.js` + `sql/` |
 | 6 | **Thầy/cô soạn nội dung** | bộ từ, nhập hàng loạt, kho câu hỏi | `admin.html` |
 | 7 | **Thầy/cô theo dõi** | tổng quan, chuông, tiến độ, báo cáo tuần | `admin.html` |
 | 8 | **Giao bài & hạn nộp** | giao bộ cho lớp/em, hạn nộp, ai còn nợ | `admin.html` + `engine3.js` |
@@ -124,7 +124,7 @@ Trang học sinh chia thành các **màn**, mỗi màn là một khối `<div id
 
 **22/11 — trang em gọn + chuyển động:** dạng GÕ dùng `#answer-zone.vung-go` (không dính đáy); `_openModePickerThat`
 dựng 1 thẻ nổi `.mode-card.noi` + dòng gọn `.mode-dong` (`.mode-ds`); nút kết thúc có `.nut-chu/.nut-phu`
-(`nextSetBtn`, `renderDone`, retryBtn); chuyển động ở khối cuối `style.css` (`tick-hien`, `man-vao`, `fc-flip-in` chỉ opacity). Xem BAT-DAU-TAI-DAY §6a-trang-em-gon.
+(`nextSetBtn`, `renderDone`, retryBtn); chuyển động ở khối cuối `style.css` (`tick-hien`, `man-vao`, `fc-flip-in` chỉ opacity). Xem docs/nhat-ky-luat.md §6a-trang-em-gon.
 
 **22/11 — cài vào màn hình:** `#moi-cai` (lời mời dưới khối Hôm nay, trong `#view-home` nên tự mất khi vào bài) + mục `#menu-cai` trong menu tài khoản. Khối script cuối `hoc-sinh.html` "CÀI VÀO MÀN HÌNH": `veMoiCai` · `tatMoiCai` (nhớ `vocab_tat_moi_cai`, có try/catch) · `caiNgay` (gọi `prompt()` một lần) · `caiTuMenu` · `huongDanIOSHtml` (2 bước, SVG tự vẽ). Android = sự kiện `beforeinstallprompt`; iPhone = chỉ Safari, chưa `navigator.standalone`; ẩn khi `display-mode: standalone`. `<link rel="apple-touch-icon">` ở `hoc-sinh.html` + `dang-nhap.html`. CSS: khối cuối `style.css` "CÀI VÀO MÀN HÌNH". Phép thử: `// NÂNG CẤP 22/11 — HỌC SINH` ở `kiem-thu.js` (manifest/head) và `kiem-thu-mobile.js` (6 ca). Danh sách thử tay: `CHECKLIST-CHAY-THU.md` §3b. Muốn sửa chữ lời mời → `veMoiCai`.
 
@@ -219,9 +219,9 @@ màn hình không thấy gì lạ.
 | Việc | Tìm chữ |
 |---|---|
 | Ghi một lượt trả lời | `recordAttempt` · `chenLuotTraLoi` |
-| Ghi nguyên khối trên máy chủ (V12+) | `ghiLuotNguyenKhoi` · hàm SQL `ghi_luot_tra_loi` |
+| Ghi nguyên khối trên máy chủ — đường ghi DUY NHẤT (T4 23/12 bỏ đường lui V12–V18) · kho thiếu hàm thì báo tên file | `ghiLuotNguyenKhoi` · hàm SQL `ghi_luot_tra_loi_v15` · `loiKho` |
 | Buổi học xong chưa — đếm theo Ô CÂU (V15) | `phien_con_thieu` · `ghi_luot_tra_loi_v15` · `item_index` |
-| Hai tab chỉ ra MỘT buổi ôn (V15) | `lay_hoac_tao_phien_v15` · `_coHamTaoPhien` |
+| Hai tab chỉ ra MỘT phiên | `layHoacTaoPhien` · `lay_hoac_tao_phien_v16` |
 | Mã chống ghi trùng khi bấm lại | `idem_key` (V14) |
 | Tính bậc mới sau lượt đầu ngày | `applyFirstOfDay` · `dungSrsMoi` |
 | Tụt tạm rồi leo lại từng bậc | `recover_stage` |
@@ -259,7 +259,7 @@ Bên phía kho, theo đúng thứ tự:
   dạy hàm ghi biết cột đó, nên dấu "đã thi xong" bị kho im lặng bỏ qua. V18 thay
   `ghi_luot_tra_loi_v15` bằng bản cùng chữ ký, cùng luật, chỉ thêm việc ghi cột mới.
   Không sửa dòng dữ liệu nào — nên ngay sau khi chạy vẫn là **0 từ có dấu**, đúng
-  thiết kế. Xem BAT-DAU-TAI-DAY.md §6a-3octodecies.
+  thiết kế. Xem docs/nhat-ky-luat.md §6a-3octodecies.
 - `V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql` — **đã chạy 26/08/2026, không đụng lại**.
   Là file migration đầu tiên có SỬA DỮ LIỆU: trước khi tạo chỉ mục
   `uq_phien_dang_lam` nó đã đóng 15 buổi ôn cũ còn kẹt và dọn 5 hoạt động bị nhân
@@ -396,13 +396,13 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 hình nào cần hẹp hơn thì tự lọc dưới máy — lọc dưới máy không tốn lượt mạng nào.
 
 **Ngày giờ (`common.js`)** — cả web tính theo **giờ Việt Nam (UTC+7 cố định)**:
-`ngayVN` · `todayStr` · `dauNgayVN` · `dauNgayKeTiepVN` · `addDaysStr`.
+`ngayVN` · `todayStr` · `dauNgayVN` · `addDaysStr`.
 ⚠️ Không bao giờ cắt chuỗi `toISOString()` để lấy ngày.
 
 **Giao diện chung (`common.js`)**: `toast` · `confirmBox` · `modal` · `esc` ·
 `bangCanhBao` · `toggleTheme` · `chonCheDoMau` (chưa bấm nút đổi thì theo màu máy) · `capNhatThemeColor` (đồng bộ hai thẻ `<meta name="theme-color">` #F3F0E8 / #1C1B19 với chế độ đang hiệu lực) · `capNhatNutMau` · `icon(ten)` (biểu tượng SVG dùng chung, bảng `ICON`; thay emoji làm biểu tượng) · `veBieuTuongTinh` (thay `<span data-ic="tên">` trong HTML tĩnh bằng `icon()`) · `taoToast` (#toast tạo sẵn lúc nạp, role=status; `toast(msg, true)` đổi sang role=alert) · `giuHopThoai` (đợt 2: role=dialog/aria-modal/aria-labelledby, Tab xoay vòng trong hộp, Esc = bấm ra ngoài, trả focus khi đóng — gắn cho MỌI `.modal-back`, kể cả `modal()` của hoc-sinh/admin, nhờ MutationObserver ở cuối nhóm hộp thoại). Trang đăng nhập: `<form id="form-login">` + hàm baoLoi trong script của trang (lỗi tại chỗ `#dn-loi` role=alert, `aria-invalid`). Chống chớp tối: script nhỏ ở `<head>` 4 trang (cùng luật `chonCheDoMau`). Font nạp bằng `<link>` ở `<head>`. Thư viện Supabase TỰ CHỨA: `js/supabase.js` (bản UMD 2.119.0 từ npm, lệnh npm pack @supabase/supabase-js@2.119.0, lấy tệp dist/umd/supabase.js trong gói; 10/12/2026 thay cho cdn.jsdelivr.net), nạp ở 6 trang và nằm trong `SHELL` của `service-worker.js`. Nâng cấp = chép tệp mới đè lên + tăng CACHE. Hai trang đăng nhập nạp `css/dang-nhap.css` (TỰ SINH từ style.css bằng `node kiem-thu/tach-css-dang-nhap.js`, ~22 KB) thay cho style.css — sửa style.css xong phải chạy lại lệnh đó (phép thử "ĐỀ XUẤT D1" canh).
 
-**CSS (`css/style.css`)** — hệ token **"Giấy & Mực"** ở đầu file (22/11/2026, thay Pop sticker + "mỗi khu một màu"; tóm tắt cho người: `DESIGN.md` ở gốc repo). `:root` = tối "than ấm", `html.light` = sáng "giấy"; mỗi token MỘT dòng hex (phép thử tương phản đọc dòng hex): bề mặt `--bg/--card/--bg2/--card2/--noi`, chữ `--text/--muted`, kẻ mảnh `--border`, viền thẻ `--vien-mau` (alpha), viền ô nhập + nút ghost `--edge` (≥ 3:1), **màu nhấn duy nhất** `--accent` (chữ) / `--accent-btn` + `--on-fill` (nút chính), chữ trạng thái `--green/--red/--orange` (+ `--chu-reu/--chu-cham` cho nhãn bậc b3/b4), nền nhạt `--ok-bg/--no-bg`, dải biểu đồ `--st-xanh/--st-vang/--st-cam/--st-do`, bóng lớp nổi `--bong-noi`, viền `--vien`/`--vien-ui` (1px), bo `--r-*` (8/12/16), font `--font-chu` = `--font-tieu-de` = Lexend. Tên khối cũ `--sun --mint --coral --amber --blue --tim --vang-nhat…` CÒN GIỮ nhưng chỉ là sắc rất nhạt — không tô khối lớn. Luật có phép thử canh (`giấy & mực:` trong cả hai bộ): không bóng lệch cứng, mỗi màn ≤ 1 nút nền màu nhấn, tab đang chọn một kiểu cho mọi khu, chữ ≥ 4.5:1 trên mọi bậc nền, không font 800/Baloo. Khối riêng: `.trang-hs` (class trên body) (áo trang học sinh), `body.dang-lam-bai` (đang làm bài: ẩn điều hướng), `#khoi-hom-nay` (khối "Hôm nay"), `#tai-khoan` (thẻ tài khoản). Sau đó chia khối theo màn:
+**CSS (`css/style.css`)** — hệ token **"Giấy & Mực"** ở đầu file (22/11/2026, thay Pop sticker + "mỗi khu một màu"; tóm tắt cho người: `DESIGN.md` ở gốc repo). `:root` = tối "than ấm", `html.light` = sáng "giấy"; mỗi token MỘT dòng hex (phép thử tương phản đọc dòng hex): bề mặt `--bg/--card/--bg2/--card2/--noi`, chữ `--text/--muted`, kẻ mảnh `--border`, viền thẻ `--vien-mau` (alpha), viền ô nhập + nút ghost `--edge` (≥ 3:1), **màu nhấn duy nhất** `--accent` (chữ) / `--accent-btn` + `--on-fill` (nút chính), chữ trạng thái `--green/--red/--orange` (+ `--chu-reu/--chu-cham` cho nhãn bậc b3/b4), nền nhạt `--ok-bg/--no-bg`, dải biểu đồ `--st-xanh/--st-vang/--st-cam/--st-do`, bóng lớp nổi `--bong-noi`, viền `--vien`/`--vien-ui` (1px), bo `--r-*` (8/12/16), font `--font-chu` = `--font-tieu-de` = Lexend. Luật có phép thử canh (`giấy & mực:` trong cả hai bộ): không bóng lệch cứng, mỗi màn ≤ 1 nút nền màu nhấn, tab đang chọn một kiểu cho mọi khu, chữ ≥ 4.5:1 trên mọi bậc nền, không font 800/Baloo. Khối riêng: `.trang-hs` (class trên body) (áo trang học sinh), `body.dang-lam-bai` (đang làm bài: ẩn điều hướng), `#khoi-hom-nay` (khối "Hôm nay"), `#tai-khoan` (thẻ tài khoản). Sau đó chia khối theo màn:
 tiến độ học sinh · thẻ bộ từ · hàng từ vựng · chuông · panel trượt · ba tab ôn
 tập · dòng học sinh trong lớp. ⚠️ Ba lưới cột cố định phải sửa kèm khi thêm ô:
 `.stu-row` · `.gt-dong` · `.set-sum`. Quản trị (Giấy & Mực bước 3): `.ac-row` / `.cham-muc` (danh sách việc Tổng quan), `#pg-alltiles` (ô số trung tính một hàng), bảng tin Tổng quan 22/11: `#ov-pulse.ov-so3` (3 ô to) · `.ov-viec` (thẻ Việc cần làm, nền theo mức `.co-gap`/`.co-nen`/`.rong`; `#action-center:not(.mo-het)` ẩn dòng thứ 4+) · `.ov-lichsu` (hộp gập) · `.ov-the` (thẻ lớp) · `.ov-den` (đèn chữ+chấm); khối cuối file **"CHỮ QUẢN TRỊ TO LÊN"** (`body:not(.trang-hs) :is(...)` nâng nhãn ≥ 13px, `th` ≥ 14px — thêm class chữ nhỏ mới cho trang thầy thì thêm vào đây), `.menu-tinh` (menu ••• viết sẵn), `body:not(.trang-hs) .kpi` (ô số trong thẻ biểu đồ, không nền).
@@ -456,7 +456,7 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | Em làm xong hết mà buổi không tính là xong | `js/engine3.js` + `V15-…PHIEN-HOC…sql` | `phien_con_thieu` |
 | Mới làm được vài câu đã báo "chúc mừng, xong rồi" | `js/engine3.js` | `submitAnswer`, `phienXong` |
 | Câu nối từ: kéo vài từ là nó nhảy câu, mấy từ kia mất | `js/engine3.js` | `submitMatchingGroup`, `oXong` |
-| Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `lay_hoac_tao_phien_v15` |
+| Mở hai tab thì thành hai buổi, điểm chia đôi | `js/engine3.js` | `_taoPhienOn` → `layHoacTaoPhien` |
 | Từ em thuộc từ lâu vẫn cứ 30 ngày lại bắt ôn lại | `js/engine3.js` | `daHoanTatBac5`, `applyFirstOfDay` (kho lưu được dấu từ V18) |
 | Từ đã thi xong bậc 5 mà bảng vẫn ghi "quá hạn 40 ngày" | `js/engine3.js` | `overdueDays` · `denHanRoi` · `cotSrs` |
 | Ô "Đã học hôm nay" đếm cả em chỉ bấm một câu | `admin.html` | `studiedToday` → `laNgayCoHoc` |
@@ -605,6 +605,7 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | File | Nói về |
 |---|---|
 | `BAT-DAU-TAI-DAY.md` | **đọc trước tiên** — luật, những cái bẫy đã gặp |
+| `docs/nhat-ky-luat.md` | nhật ký luật: từng cái bẫy, từng lần PG chốt (§6a-… cũ) — grep đúng mục |
 | `CAY-CODE.md` | file bạn đang đọc — bản đồ tìm đường |
 | `PRODUCT.md` | sự thật sản phẩm (ai dùng, để làm gì, luật nào giữ) — tóm từ BAT-DAU-TAI-DAY.md |
 | `DESIGN.md` | hệ hình thức **Giấy & Mực** (màu, chữ, nút, bóng, luật) — token gốc ở đầu `style.css` |

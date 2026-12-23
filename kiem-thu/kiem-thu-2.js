@@ -2046,7 +2046,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         is_retired: false, self_retired: false, auto_qua_han: false, next_review_date: ngayThu(Date.now()), last_result_date: null });
     };
     const lam = () => S.win.eval(`(async function(){
-      _coHamGhiKhoi = null; _coHamV15 = null; _coCotTuMoi = null; _choGuiLai = [0,0,0];
+      _coCotTuMoi = null; _choGuiLai = [0,0,0];
       try {
         const a = await recordAttempt("${sid}", "${ss}", "wE2a", null, "meaning_mc", "correct", { nextIndex: 1, done: false }, "${ss}:0:wE2a", 0, null);
         const b = await recordAttempt("${sid}", "${ss}", "wE2b", null, "meaning_mc", "wrong", { nextIndex: 2, done: true }, "${ss}:1:wE2b", 1, null);
@@ -2068,16 +2068,16 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (v25.dem !== 2) loi.push("kho V25 đếm " + v25.dem + " — phải giữ nguyên luật cũ (2)");
       return loi.length ? loi.join(" · ") : true;
     } catch (e) { return "nổ lỗi: " + (e?.message || e); }
-    finally { RPC_BAT = cuBat; RPC_VER = cuVer; don(); S.win.eval("_coCotTuMoi = null; _coHamGhiKhoi = null; _coHamV15 = null"); }
+    finally { RPC_BAT = cuBat; RPC_VER = cuVer; don(); S.win.eval("_coCotTuMoi = null"); }
   });
   await check("ĐỀ XUẤT E2 V2: cờ tu_moi cùng một biểu thức với tuMoi trả về, chỉ gửi trong p_srs của hàm V15", () => {
     const t = S.src.replace(/^\s*\/\/.*$/gm, "");
     if (!/ghiLuotNguyenKhoi\(row, srsMoi, tienDoPhien, idem, oCau, senseId,\s*laTraLoiThat && chuaVaoBac1 && \(upd\.stage \|\| 0\) >= 1\)/.test(t))
       return "recordAttempt không gửi cờ từ mới (cùng luật chuaVaoBac1) xuống hàm ghi";
-    if (!/p_srs: srsMoi && \{ \.\.\.srsMoi, tu_moi: !!tuMoi \}/.test(t)) return "cờ không đi trong p_srs của goi15";
-    // đường ghi lui upsert thẳng srs_states: nhét tu_moi vào đó là kho từ chối cả lệnh (PGRST204)
+    if (!/p_srs: srsMoi && \{ \.\.\.srsMoi, tu_moi: !!tuMoi \}/.test(t)) return "cờ không đi trong p_srs của hàm ghi";
+    // tu_moi là cờ của LƯỢT trả lời, không phải cột của srs_states
     const d = t.match(/function dungSrsMoi\([\s\S]*?\n\}/);
-    return d && /tu_moi/.test(d[0]) ? "dungSrsMoi có tu_moi — đường ghi lui sẽ hỏng" : true;
+    return d && /tu_moi/.test(d[0]) ? "dungSrsMoi có tu_moi — đó là cờ của lượt, không phải cột srs_states" : true;
   });
 
   // ============================================================
@@ -2101,8 +2101,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         ? { kind:"cloze_type", word_id:w, term, question_id:"q"+w, prompt:"Câu ______ số " + i, answer:term, hint:term.length, first:term[0] }
         : { kind:"meaning_mc", word_id:w, term, question_id:"q"+w, prompt:term + " (n.)",
             options:T.map(t => t[2]), correct:i });
-      curSession = { id:${JSON.stringify(id)}, question_order:cau, current_index:0,
-                     mode:${go} ? "cloze_type" : "meaning_mc", kind:${JSON.stringify(kind)}, round_no:1 };
+      curSession = phienThu({ id:${JSON.stringify(id)}, question_order:cau, current_index:0,
+                     mode:${go} ? "cloze_type" : "meaning_mc", kind:${JSON.stringify(kind)}, round_no:1 });
       _choGuiLai = [0,0,0];
       renderQuestion();
     })()`);

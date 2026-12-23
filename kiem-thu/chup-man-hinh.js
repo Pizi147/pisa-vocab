@@ -298,9 +298,14 @@ window.LOI_MANG = () => { const q = new Proxy({}, { get: (_, k) => k === "then"
   ? r => Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch" } }).then(r) : () => q });
   sb.from = () => q; sb.rpc = () => q; };
 window.APP_CONFIG = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "x" };
-// rpc trả "chưa có hàm" = đường lui (đọc bảng trực tiếp), như kiem-thu-mobile.js
+// Hàm tóm tắt trả "chưa có hàm" = đường lui (đọc bảng trực tiếp); hàm GHI thì phải có (T4 23/12), như kiem-thu-mobile.js
 window.supabase = { createClient: () => ({ from: tu,
-  rpc: () => Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
+  rpc: (ten, a) => Promise.resolve(ten === "ghi_luot_tra_loi_v15"
+    ? { data: { first_of_day: true, o_xong: true, phien_xong: !!a.p_done, current_index: a.p_next_index, status: "in_progress", con_thieu: [], v: 15 }, error: null }
+    : ten === "lay_hoac_tao_phien_v16" ? { data: { id: "ss-v16", kind: a.p_kind, mode: a.p_mode, set_id: a.p_set, round_no: a.p_round,
+        question_order: a.p_cau, current_index: 0, state: a.p_state, status: "in_progress" }, error: null }
+    : ten === "cap_nhat_tien_do_phien_v16" ? { data: { current_index: a.p_index, state: a.p_state, status: a.p_status || "in_progress" }, error: null }
+    : { data: null, error: { code: "PGRST202", message: "Could not find the function" } }),
   auth: { getSession: async () => ({ data: { session: null } }) } }) };
 // trang đăng nhập giáo viên có phiên quản trị là tự chuyển sang admin.html
 if (!location.pathname.endsWith("admin-login.html")) localStorage.setItem("vocab_admin", "1");

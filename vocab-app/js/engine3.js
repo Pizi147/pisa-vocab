@@ -396,7 +396,7 @@ function soiBangTrongKhiDoc(chay) {
 // ============================================================
 // ⚠️ LỖI THẬT, PG báo 28/08/2026: "lượt 2 mở ngay không nhận đúng câu sai của lượt 1".
 //
-// Gốc: đường ghi CHÍNH (kho đã chạy V15) ghi bằng sb.rpc(...), mà hàm bọc chống
+// Gốc: đường ghi câu trả lời ghi bằng sb.rpc(...), mà hàm bọc chống
 // quên xoá đệm ở common.js chỉ bọc sb.from(...). Nên đường ấy KHÔNG xoá đệm lần
 // nào cả. Em làm xong lượt 1, bấm lượt 2 ngay trong 25 giây là gói dữ liệu cũ
 // được dùng lại — máy tưởng em chưa trả lời sai câu nào.
@@ -821,12 +821,6 @@ function isMastered(cfg, st) { return st.stage === 5 && (st.correct_days || 0) >
 // nào đó. "Không bao giờ tự quay lại" nghĩa đúng như thế. Muốn cho một từ quay lại
 // thì phải là thầy/cô chủ động, không phải máy tự quyết.
 const COT_HOAN_TAT = "hoan_tat_bac_5";
-// null = chưa biết · true = kho đã có cột (đã chạy V17) · false = kho chưa có
-let _coCotHoanTat = null;
-function laThieuCotHoanTat(e) {
-  const s = String((e?.code || "") + " " + (e?.message || e || ""));
-  return /42703|PGRST204|does not exist/i.test(s) && new RegExp(COT_HOAN_TAT).test(s);
-}
 // Từ này đã VƯỢT QUA lần kiểm tra cuối chưa?
 function daHoanTatBac5(st) { return !!(st && st[COT_HOAN_TAT]); }
 
@@ -1397,8 +1391,7 @@ function allSensesOf(words, need) { return (words || []).flatMap(w => sensesOf(w
 // xoay vòng để không bắt em học đi học lại cùng một nghĩa. "attack" lõi khác nhau
 // (cuộc tấn công ≠ công kích) nên vẫn là hai nhóm, vẫn xoay đủ.
 //
-// Chưa chạy V15 (chưa có cột sense_id) thì w._senseSeen rỗng → mọi nghĩa "chưa
-// gặp" → chọn theo thứ tự sort_order. Vẫn xác định, chỉ là chưa xoay theo lịch sử.
+// w._senseSeen rỗng (từ chưa hỏi lần nào) → mọi nghĩa "chưa gặp" → chọn theo thứ tự sort_order. Vẫn xác định, chỉ là chưa xoay theo lịch sử.
 function chonNghiaXoayVong(w, need) {
   const senses = sensesOf(w, need);
   if (senses.length <= 1) return senses[0] || null;
@@ -2153,17 +2146,9 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
   // ⚠️ KHÔNG truyền ngày. Lượt bài tập đang dở không tự huỷ kể cả sang ngày mới
   // (chủ ý của PG, xem chú thích ở đầu hàm), nên phải tìm phiên đang chạy BẤT KỂ
   // NGÀY — bó theo ngày là mỗi sáng lại đẻ phiên mới, bỏ rơi bài em đang làm.
-  const ssV16 = await layHoacTaoPhien({
+  const session = await layHoacTaoPhien({
     student: studentId, kind: "exercise", set: setId, mode,
     round: roundNo, cau: items, state: trangThai });
-  if (ssV16) return { session: ssV16, outOfQ, loiNhieu, thieuViLoi };
-  const { data: session, error } = await sb.from("study_sessions").insert({
-    student_id: studentId, set_id: setId, kind: "exercise", mode,
-    round_no: roundNo, question_order: items, current_index: 0,
-    state: trangThai,
-    session_date: todayStr()
-  }).select().single();
-  if (error) throw error;
   return { session, outOfQ, loiNhieu, thieuViLoi };
 }
 
@@ -2196,13 +2181,8 @@ function dungSrsMoi(upd) {
     lapses: upd.lapses, last_result_date: upd.last_result_date, updated_at: upd.updated_at,
     recover_stage: upd.recover_stage ?? null
   };
-  // ⚠️ CHỈ gửi cột hoàn-tất-bậc-5 khi kho THẬT SỰ có nó (đã chạy V17). Kho chưa
-  // chạy mà vẫn gửi là PostgREST từ chối cả lệnh ghi — em trả lời đúng nhưng bậc
-  // không lên, mai lại phải ôn đúng từ đó. Cùng một cách đã dùng cho idem_key (V14)
-  // và sense_id: gửi thử, thấy báo thiếu cột thì nhớ lại và gửi tiếp không kèm.
-  //
-  // Và KHÔNG gửi `null` khi chưa có dấu: null sẽ XOÁ dấu đã ghi của lần trước.
-  if (_coCotHoanTat !== false && upd[COT_HOAN_TAT]) ra[COT_HOAN_TAT] = upd[COT_HOAN_TAT];
+  // ⚠️ KHÔNG gửi `null` khi chưa có dấu: null sẽ XOÁ dấu đã ghi của lần trước.
+  if (upd[COT_HOAN_TAT]) ra[COT_HOAN_TAT] = upd[COT_HOAN_TAT];
   // Chỉ có khoá khi kho đã có cột (V24) — xem soLanQuen.
   if (COT_QUEN in upd) ra[COT_QUEN] = upd[COT_QUEN] ?? null;
   return ra;
@@ -2220,35 +2200,11 @@ function dungSrsMoi(upd) {
 // (buổi, vị trí câu trong buổi, từ) thoả cả hai: vị trí chỉ nhích lên SAU khi ghi
 // thành công, nên mọi lần bấm lại cùng một câu đều ra đúng một mã; sang câu sau
 // hay sang lượt ôn sau thì mã tự khác.
-//
-// ⚠️ Máy chủ chỉ dùng được mã này sau khi đã chạy V14. Chưa chạy thì cột idem_key
-// chưa tồn tại — xem cách xử lý ở ghiLuotNguyenKhoi.
 function maLuot(sessionId, viTri, wordId) {
   if (!sessionId) return null;               // ngoài buổi học thì không cần mã
   return `${sessionId}:${viTri}:${wordId}`;
 }
 
-// null = chưa biết máy chủ đã chạy V14 chưa · false = chưa chạy, đừng gửi mã nữa
-let _coCotMaLuot = null;
-function themMa(row, idem) {
-  return (idem && _coCotMaLuot !== false) ? { ...row, idem_key: idem } : row;
-}
-// 42703 (Postgres) và PGRST204 (PostgREST) đều nghĩa là "không có cột đó".
-// Gặp lỗi này = máy chủ chưa chạy V14 → ghi lại kiểu cũ, và từ lượt sau khỏi thử.
-function laThieuCotMaLuot(e) {
-  const s = (e?.code || "") + " " + (e?.message || "");
-  return /42703|PGRST204/.test(s) && /idem_key/.test(s);
-}
-
-// null = chưa biết máy chủ đã chạy V15 chưa · false = chưa có cột sense_id, đừng
-// đọc nó nữa (xoay vòng nghĩa lùi về chọn theo thứ tự). Cột sense_id do V15 tạo.
-// ⚠️ Khi ĐỌC (select) một cột chưa có, PostgREST báo 42703 kèm tên cột, KHÁC với
-// khi GHI (PGRST204). Nên bắt cả hai mã, miễn là có nhắc "sense_id".
-let _coCotSenseId = null;
-function laThieuCotSenseId(e) {
-  const s = String((e?.code || "") + " " + (e?.message || e || ""));
-  return /42703|PGRST204|does not exist/i.test(s) && /sense_id/.test(s);
-}
 // ============================================================
 // RỚT SÓNG VÀI GIÂY THÌ TỰ GỬI LẠI, ĐỪNG BẮT EM LÀM LẠI CÂU
 // ============================================================
@@ -2278,6 +2234,7 @@ function laLoiMang(e) {
 }
 // Câu cho EM đọc khi tải hụt (đề xuất B2): không bao giờ in chữ kỹ thuật tiếng Anh ra màn hình.
 function loiDeHieu(e) {
+  if (e?.khoCu) return `Em báo thầy/cô giúp nhé: Supabase chưa chạy file ${e.khoCu}.`;
   return (laLoiMang(e) || (e && /TypeError/.test(String(e.message || e))))
     ? "Mất kết nối mạng — em bấm Thử lại nhé."
     : "Có lỗi khi tải — em bấm Thử lại nhé.";
@@ -2309,21 +2266,13 @@ async function guiLaiNeuRotMang(goi) {
 
 // ⚠️ MỘT ĐƯỜNG DUY NHẤT để chèn một dòng câu trả lời.
 // Trước đây có ba chỗ tự gọi insert, nên thêm cột mới là phải sửa ba nơi và chắc
-// chắn có nơi bị bỏ sót. Gộp lại đây để phần "chưa chạy V14 thì lùi" chỉ viết
-// một lần.
+// chắn có nơi bị bỏ sót.
 const laLoiKhoaNgoai = e => /23503|foreign key/i.test(String(e?.code || "") + " " + String(e?.message || e));
 async function chenLuotTraLoi(row, idem) {
   // Có biên nhận thì gửi lại được; không có thì gọi thẳng, hỏng là báo ngay.
-  const coBienNhan = !!idem && _coCotMaLuot !== false;
-  let { error } = coBienNhan
-    ? await guiLaiNeuRotMang(() => sb.from("question_attempts").insert(themMa(row, idem)))
-    : await sb.from("question_attempts").insert(themMa(row, idem));
-  if (error && laThieuCotMaLuot(error)) {
-    _coCotMaLuot = false;
-    console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
-      + "trùng lượt khi mạng chập chờn. Đang ghi theo cách cũ.");
-    ({ error } = await sb.from("question_attempts").insert(row));
-  }
+  const { error } = idem
+    ? await guiLaiNeuRotMang(() => sb.from("question_attempts").insert({ ...row, idem_key: idem }))
+    : await sb.from("question_attempts").insert(row);
   return error;
 }
 
@@ -2366,7 +2315,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // ============================================================
   // ĐỌC TRẠNG THÁI HIỆN TẠI RỒI TÍNH BẬC MỚI (một nguồn duy nhất)
   // ============================================================
-  // ⚠️ applyFirstOfDay() VẪN LÀ NƠI DUY NHẤT tính lịch ôn. Hàm trên máy chủ (V12)
+  // ⚠️ applyFirstOfDay() VẪN LÀ NƠI DUY NHẤT tính lịch ôn. Hàm trên máy chủ
   // chỉ nhận kết quả đã tính và chịu trách nhiệm GHI cho nguyên vẹn. Nhân đôi
   // công thức thành hai bản (một JS một SQL) là mở đường cho hai bản lệch nhau.
   const khoaSan = studentId + "|" + wordId, san = _stDocSan.get(khoaSan);
@@ -2424,134 +2373,25 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   const srsMoi = dungSrsMoi(upd);
 
   // ============================================================
-  // GHI — CẢ BA VIỆC MỘT KHỐI (cần V12), CÓ ĐƯỜNG LUI
+  // GHI — CẢ BA VIỆC MỘT KHỐI: câu trả lời · bậc từ · tiến độ phiên
   // ============================================================
   // V2: cờ "từ mới" đi kèm lượt ghi (V26 lưu vào question_attempts.tu_moi) để lúc mở trang
   // demTuMoiTuanNay đếm ĐÚNG con số này, khỏi đoán lại từ lịch sử.
   const kq = await ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId,
                                      laTraLoiThat && chuaVaoBac1 && (upd.stage || 0) >= 1);
-  if (kq) {
-    // ⚠️ TRẢ LẠI SỰ THẬT DƯỚI KHO, KHÔNG TRẢ LẠI Ý ĐỊNH CỦA MÁY EM.
-    // Bản cũ trả `phienDaTien: !!tienDoPhien` — nghĩa là "có gửi kèm tiến độ
-    // không", chứ không phải "máy chủ có nhận không". Nên màn hình cứ thế nhảy
-    // sang câu sau và đặt buổi thành XONG kể cả khi kho từ chối.
-    const coV15 = Number(kq.v) >= 15;
-    return { tuMoi: laTraLoiThat && kq.first_of_day && chuaVaoBac1 && (upd.stage || 0) >= 1,
-             daGhiChac: true,
-             phienDaTien: !!tienDoPhien,
-             // Hàm V14 không nói được "ô này đủ từ chưa" — coi như đủ để giữ
-             // nguyên hành vi cũ trên máy chủ chưa chạy V15.
-             oXong: coV15 ? kq.o_xong !== false : true,
-             phienXong: coV15 ? !!kq.phien_xong : null,
-             viTri: coV15 && kq.current_index != null ? kq.current_index : null,
-             trangThai: coV15 ? (kq.status || null) : null,
-             conThieu: coV15 ? (kq.con_thieu || []) : null };
-  }
-
-  // ---- ĐƯỜNG LUI: chưa chạy V12 thì ghi ba bước như cũ ----
-  let isFirst = true;
-  const error = await chenLuotTraLoi({ ...row, is_first_of_day: true }, idem);
-  if (error) {
-    // 23505 = trùng khoá. Nghĩa là hôm nay từ này đã có lượt đầu ngày rồi.
-    if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
-      isFirst = false;
-      let e2 = await chenLuotTraLoi({ ...row, is_first_of_day: false }, idem);
-      if (daGhiTheoBienNhan(e2, idem)) e2 = null;
-      // ⚠️ NÉM LỖI, không chỉ cảnh báo. Ghi hụt câu trả lời lượt 2-3 mà vẫn cho em
-      // sang câu tiếp là mất luôn câu đó: "từ nào còn sai" và độ chính xác buổi ôn
-      // đều tính theo nó.
-      if (e2) throw new Error("Không lưu được câu trả lời: " + e2.message);
-    } else {
-      throw error;   // lỗi thật (mất mạng, sai kiểu dữ liệu...) thì phải báo lên
-    }
-  }
-
-  // ⚠️ VÁ LẠI LƯỢT ĐẦU NGÀY GHI HỤT.
-  //
-  // Cảnh có thật: lần trước ghi được câu trả lời đầu ngày nhưng rớt mạng đúng lúc
-  // ghi bậc. Lần này em trả lời lại từ đó, code thấy "đã có lượt đầu ngày rồi" nên
-  // coi là lượt 2 và BỎ LUÔN việc ghi bậc — từ kẹt cứng đến hôm sau, không có
-  // đường nào tự sửa.
-  //
-  // Nhận ra bằng: đã có lượt đầu ngày, mà bậc thì chưa được cập nhật hôm nay.
-  const ngay = todayStr();
-  // ⚠️ KHÔNG đòi `stCu` phải tồn tại. Từ chưa có dòng srs mà lượt đầu ngày ghi hụt
-  // đúng ở bước ghi bậc thì stCu = null — điều kiện cũ (`stCu && ...`) làm nhánh vá
-  // KHÔNG BAO GIỜ chạy cho đúng những từ hỏng nặng nhất: từ em học lần đầu.
-  const canVa = !isFirst && (!stCu || stCu.last_result_date !== ngay);
-  if (!isFirst && !canVa) return { tuMoi: false, daGhiChac: true, phienDaTien: false };
-
-  let updGhi = upd, srsGhi = srsMoi;
-  if (canVa) {
-    console.warn("Lịch ôn: phát hiện lượt đầu ngày ghi hụt, đang vá lại cho từ", wordId);
-    // ⚠️ VÁ THEO KẾT QUẢ CỦA CHÍNH LƯỢT ĐẦU NGÀY ĐÃ LƯU, không phải kết quả của
-    // lượt vừa rồi.
-    //
-    // Cảnh có thật: lượt đầu ngày em trả lời SAI (câu trả lời đã lưu, ghi bậc thì
-    // rớt mạng). Lát sau em làm lại lượt 2 và trả lời ĐÚNG. Bản cũ vá bằng kết quả
-    // "đúng" → lịch ôn ghi thành "hôm nay đúng ngay lượt đầu", bậc còn được nâng
-    // lên. Em sai mà thành đúng chỉ nhờ mạng chập chờn.
-    const { data: dau, error: eDau } = await sb.from("question_attempts")
-      .select("result").eq("student_id", studentId).eq("word_id", wordId)
-      .eq("is_first_of_day", true)
-      .gte("answered_at", dauNgayVN(ngay)).lt("answered_at", dauNgayKeTiepVN(ngay))
-      .order("answered_at").limit(1).maybeSingle();
-    if (eDau) throw new Error("Không đọc được lượt đầu ngày để vá: " + eDau.message);
-    // Không tìm thấy lượt đầu ngày HÔM NAY → dòng chặn kia là của ngày khác, đây
-    // không phải cảnh cần vá. Ghi câu trả lời là đủ, đừng đụng vào bậc.
-    if (!dau) return { tuMoi: false, daGhiChac: true, phienDaTien: false };
-    updGhi = applyFirstOfDay(cfg, st, dau.result === "correct");
-    srsGhi = dungSrsMoi(updGhi);
-  }
-
-  // auto_qua_han: false — em vừa thực sự trả lời, từ này thôi là "máy đẩy" và
-  // quay về mọi luật bình thường. Đặt ở đây (nơi DUY NHẤT ghi kết quả) để không
-  // có đường nào làm bài mà cờ còn sót lại.
-  // Gửi lại được vì đây là UPSERT theo đúng một khoá (student_id, word_id) với
-  // cùng một bộ giá trị: chạy một lần hay ba lần đều ra cùng kết quả.
-  const ghiSrs = goi => guiLaiNeuRotMang(() => sb.from("srs_states")
-    .upsert({ ...goi, student_id: studentId, word_id: wordId, auto_qua_han: false },
-            { onConflict: "student_id,word_id" }));
-  let { error: eSrs } = await ghiSrs(srsGhi);
-  // Kho chưa chạy V17 → chưa có cột hoàn-tất-bậc-5. Nhớ lại rồi ghi tiếp KHÔNG kèm
-  // cột đó: mọi thứ còn lại của lượt này (bậc, ngày ôn kế tiếp) vẫn phải được lưu.
-  if (eSrs && laThieuCotHoanTat(eSrs)) {
-    _coCotHoanTat = false;
-    const { [COT_HOAN_TAT]: _bo, ...khongCot } = srsGhi;
-    ({ error: eSrs } = await ghiSrs(khongCot));
-  } else if (!eSrs && _coCotHoanTat === null && srsGhi[COT_HOAN_TAT]) {
-    _coCotHoanTat = true;
-  }
-  // ⚠️ Đây là lệnh ghi QUAN TRỌNG NHẤT của cả web: nó là chỗ duy nhất đổi bậc nhớ
-  // và ngày ôn kế tiếp. Hỏng thì em trả lời đúng mà từ vẫn nằm nguyên chỗ cũ, mai
-  // lại phải ôn. NÉM LỖI để chỗ gọi KHÔNG cho em sang câu tiếp — lần thử lại sẽ
-  // vào đúng nhánh vá ở trên và sửa được thật.
-  if (eSrs) throw new Error("Không lưu được tiến độ của từ: " + eSrs.message);
-  // Chỉ tính là "vừa nhận thêm một từ mới" khi lượt này ĐƯA TỪ VÀO bậc ≥ 1.
-  // ⚠️ Trả lời SAI ở lần gặp đầu tiên CŨNG đưa từ vào bậc 1 (xem applyFirstOfDay:
-  // bậc dưới 2 mà sai thì về bậc 1, hẹn lại ngay hôm sau). Từ đó đã nằm trong lịch
-  // ôn và làm dày phần ôn tập lên đúng như một từ học đúng, nên nó vẫn phải tính
-  // vào mốc. Chú thích cũ ở đây ghi "sai thì bậc vẫn 0" — sai sự thật.
-  return { tuMoi: laTraLoiThat && !canVa && chuaVaoBac1 && (updGhi.stage || 0) >= 1,
-           daGhiChac: true, phienDaTien: false };
+  // ⚠️ TRẢ LẠI SỰ THẬT DƯỚI KHO, KHÔNG TRẢ LẠI Ý ĐỊNH CỦA MÁY EM.
+  // Bản cũ trả `phienDaTien: !!tienDoPhien` — nghĩa là "có gửi kèm tiến độ
+  // không", chứ không phải "máy chủ có nhận không". Nên màn hình cứ thế nhảy
+  // sang câu sau và đặt buổi thành XONG kể cả khi kho từ chối.
+  return { tuMoi: laTraLoiThat && kq.first_of_day && chuaVaoBac1 && (upd.stage || 0) >= 1,
+           daGhiChac: true,
+           phienDaTien: !!tienDoPhien,
+           oXong: kq.o_xong !== false,
+           phienXong: !!kq.phien_xong,
+           viTri: kq.current_index ?? null,
+           trangThai: kq.status || null,
+           conThieu: kq.con_thieu || [] };
 }
-
-// ============================================================
-// GỌI HÀM GHI NGUYÊN KHỐI TRÊN MÁY CHỦ (V12)
-// ============================================================
-// Trả về kết quả nếu gọi được, null nếu MÁY CHỦ CHƯA CÓ HÀM (chưa chạy V12) —
-// lúc đó chỗ gọi tự quay về cách ghi ba bước cũ.
-//
-// ⚠️ Chỉ coi là "chưa có hàm" với đúng mã lỗi của PostgREST (PGRST202 / 404).
-// Nuốt mọi lỗi rồi lặng lẽ dùng đường lui thì lỗi thật (sai kiểu dữ liệu, hết
-// quyền...) sẽ bị che, và ta mất luôn tính nguyên khối mà không ai biết.
-let _coHamGhiKhoi = null;      // null = chưa biết · false = dùng đường ghi ba bước
-// null = chưa biết máy chủ đã chạy V15 chưa · false = chưa chạy, dùng hàm V14
-let _coHamV15 = null;
-// null = chưa biết máy chủ có hàm lấy-hoặc-tạo của V15 chưa · false = chưa có
-let _coHamTaoPhien = null;
-// null = chưa biết máy chủ đã chạy V16 chưa · false = chưa chạy, dùng đường cũ
-let _coHamPhienV16 = null;
 
 // ============================================================
 // BA HÀM TÓM TẮT CỦA V21 — HỎI MỘT LƯỢT THAY VÌ BA MƯƠI LƯỢT
@@ -3060,7 +2900,7 @@ const KHO_FILE_BAN = {
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
 // ============================================================
 // ⚠️ ĐỪNG DOẠ PG BẰNG MỘT CÂU KHÔNG ĐÚNG. Lời nhắc "chưa dán thì kết quả học của
-// các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (chúng đổi cách ghi lượt
+// các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (thiếu V15/V16 thì các em không làm bài được; chúng đổi cách ghi lượt
 // trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V23, V25 chỉ là chỉ mục và
 // mấy hàm đếm sẵn — chưa dán thì web CHẬM HƠN, không mất một kết quả học nào.
 //
@@ -3105,11 +2945,19 @@ function khoThieuFile(banKho) {
              && soBan.every(v => KHO_BAN_CHI_TOC_DO.has(v) || KHO_BAN_DOI_LUAT.has(v)) };
 }
 
+// Kho thiếu hàm GHI (V15–V17) thì DỪNG và nói tên file phải chạy — không còn đường ghi cũ để lui (T4, 23/12/2026).
+// khoCu: loiDeHieu đưa tên file lên màn hình em, để em báo đúng thứ thầy/cô cần làm.
+function loiKho(ban, e, dau) {
+  if (e.code !== "PGRST202" && !/Could not find the function/i.test(e.message || "")) return new Error(`${dau}: ${e.message}`);
+  const loi = new Error(`${dau}: Supabase chưa chạy file ${KHO_FILE_BAN[ban]} (trong thư mục sql)`);
+  loi.khoCu = KHO_FILE_BAN[ban];
+  return loi;
+}
+
 // ============================================================
 // MỘT ĐƯỜNG DUY NHẤT ĐỂ MỞ MỘT PHIÊN HỌC
 // ============================================================
-// Trước đây mỗi loại hoạt động tự mở phiên một kiểu: buổi ôn gọi hàm V15, còn
-// bài tập trong bộ và flashcard thì ĐỌC XEM CÓ PHIÊN DỞ KHÔNG rồi mới CHÈN. Hai
+// Trước đây bài tập trong bộ và flashcard thì ĐỌC XEM CÓ PHIÊN DỞ KHÔNG rồi mới CHÈN. Hai
 // tab cùng đọc thấy "chưa có" rồi cùng chèn → hai phiên. Em làm bài ở tab này,
 // tab kia đếm sang phiên khác, kết quả chia đôi và không phiên nào đủ để tính
 // là xong.
@@ -3120,145 +2968,55 @@ function khoThieuFile(banKho) {
 // sách ôn đổi mỗi ngày). Để trống thì tìm bất kể ngày (bài tập trong bộ đang dở
 // KHÔNG tự huỷ kể cả sang ngày mới — chủ ý của PG).
 //
-// Trả về phiên, hoặc null nghĩa là "máy chủ chưa có hàm" → chỗ gọi tự chèn như cũ.
+// Luôn trả về phiên; không mở được thì ném lỗi.
 async function layHoacTaoPhien({ student, kind, set = null, mode = null,
                                  round = 1, cau = [], state = {}, ngay = null }) {
-  if (_coHamPhienV16 !== false) {
-    const r = await sb.rpc("lay_hoac_tao_phien_v16", {
-      p_student: student, p_kind: kind, p_set: set, p_mode: mode,
-      p_round: round, p_cau: cau, p_state: state, p_ngay: ngay });
-    if (!r.error) {
-      _coHamPhienV16 = true;
-      const ss = Array.isArray(r.data) ? r.data[0] : r.data;
-      if (ss && ss.id) return ss;
-    } else if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
-      _coHamPhienV16 = false;
-      console.warn("Chưa chạy V16-MIGRATION-TOAN-VEN-PHIEN-VA-NOI-DUNG.sql — hai tab "
-        + "vẫn có thể tạo hai phiên. Đang mở phiên theo cách cũ.");
-    } else {
-      throw new Error("Không mở được buổi học: " + r.error.message);
-    }
-  }
-  // ⚠️ Chỉ lùi về hàm V15 khi có NGÀY. Hàm V15 luôn bó theo ngày hôm nay, dùng nó
-  // cho bài tập trong bộ là mỗi sáng lại đẻ một phiên mới, bỏ rơi bài đang làm dở.
-  if (ngay && _coHamTaoPhien !== false) {
-    const r = await sb.rpc("lay_hoac_tao_phien_v15", {
-      p_student: student, p_kind: kind, p_set: set, p_mode: mode,
-      p_round: round, p_cau: cau, p_state: state });
-    if (!r.error) {
-      _coHamTaoPhien = true;
-      const ss = Array.isArray(r.data) ? r.data[0] : r.data;
-      if (ss && ss.id) return ss;
-    } else if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
-      _coHamTaoPhien = false;
-    } else {
-      throw new Error("Không mở được buổi học: " + r.error.message);
-    }
-  }
-  return null;
+  const { data, error } = await sb.rpc("lay_hoac_tao_phien_v16", {
+    p_student: student, p_kind: kind, p_set: set, p_mode: mode,
+    p_round: round, p_cau: cau, p_state: state, p_ngay: ngay });
+  if (error) throw loiKho(16, error, "Không mở được buổi học");
+  const ss = Array.isArray(data) ? data[0] : data;
+  if (!ss?.id) throw new Error("Không mở được buổi học: kho không trả về phiên nào");
+  return ss;
 }
 
 // ============================================================
 // GHI TIẾN ĐỘ PHIÊN — CHỈ ĐI MỘT CHIỀU
 // ============================================================
-// Trả về dòng THẬT dưới kho sau khi ghi, hoặc null nếu máy chủ chưa có hàm V16.
+// Trả về dòng THẬT dưới kho sau khi ghi.
 // ⚠️ Đọc kỹ dòng trả về: nếu kho báo phiên đã `completed` thì chỗ gọi PHẢI theo
 // kho, đừng tự đặt trạng thái trong máy. Đó là cách duy nhất để một tab cũ không
 // lật ngược một buổi đã xong.
 async function ghiTienDoPhien(sessionId, { index = null, status = null, state = null } = {}) {
-  if (_coHamPhienV16 === false) return null;
-  const r = await sb.rpc("cap_nhat_tien_do_phien_v16", {
+  const { data, error } = await sb.rpc("cap_nhat_tien_do_phien_v16", {
     p_session: sessionId, p_index: index, p_status: status, p_state: state });
-  if (!r.error) {
-    _coHamPhienV16 = true;
-    return Array.isArray(r.data) ? r.data[0] : r.data;
-  }
-  if (/PGRST202|Could not find the function|does not exist/i.test(r.error.message || "")) {
-    _coHamPhienV16 = false;
-    return null;
-  }
-  throw new Error("Không lưu được tiến độ bài làm: " + r.error.message);
+  if (error) throw loiKho(16, error, "Không lưu được tiến độ bài làm");
+  return Array.isArray(data) ? data[0] : data;
 }
+
+// ============================================================
+// GHI MỘT LƯỢT TRẢ LỜI NGUYÊN KHỐI (hàm V15, ruột bản V26)
+// ============================================================
+// Hàm đếm buổi xong theo Ô CÂU (question_order), đúng thứ màn hình đang hỏi em — không theo số từ khác nhau.
+// p_session / p_item_index để trống được (lượt không thuộc buổi nào).
 async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId, tuMoi = false) {
-  if (_coHamGhiKhoi === false) return null;
   const goi = {
     p_student: row.student_id, p_session: row.session_id, p_word: row.word_id,
     p_question: row.question_id, p_kind: row.exercise_kind, p_result: row.result,
-    p_srs: srsMoi,
+    // tu_moi nằm TRONG p_srs (không thêm tham số): hàm ≤ V25 chỉ đọc khoá nó biết nên bỏ qua khoá này —
+    // web vẫn ghi được trên kho chưa chạy V26. Hàm lấy cờ AND lượt đầu ngày.
+    p_srs: srsMoi && { ...srsMoi, tu_moi: !!tuMoi },
     p_next_index: tienDoPhien ? tienDoPhien.nextIndex : null,
-    p_done: tienDoPhien ? !!tienDoPhien.done : null
+    p_done: tienDoPhien ? !!tienDoPhien.done : null,
+    p_idem: idem || null, p_item_index: oCau ?? null, p_sense_id: senseId || null
   };
-  // ============================================================
-  // ƯU TIÊN HÀM V15 — NÓ MỚI ĐẾM ĐÚNG "BUỔI XONG CHƯA"
-  // ============================================================
-  // V14 đếm số TỪ KHÁC NHAU đã trả lời rồi so với số câu của buổi. Hai câu tự
-  // sinh của cùng một từ bị gộp thành một (em làm đủ mà buổi không đóng), còn một
-  // câu nối từ 5 từ lại đếm thành 5 (buổi đóng khi em mới làm câu thứ hai).
-  // V15 đếm theo Ô CÂU, đúng thứ màn hình đang hỏi em.
-  //
-  // Chưa chạy V15 thì lùi về hàm V14 đúng MỘT LẦN rồi nhớ luôn, khỏi thử lại mỗi lượt.
-  if (_coHamV15 !== false && row.session_id != null && oCau != null) {
-    // Khoá tu_moi nằm TRONG p_srs (không thêm tham số): hàm ≤ V25 chỉ đọc khoá nó biết nên
-    // bỏ qua khoá này — web mới vẫn ghi được trên kho chưa chạy V26. Hàm lấy cờ AND lượt đầu ngày.
-    const goi15 = { ...goi, p_srs: srsMoi && { ...srsMoi, tu_moi: !!tuMoi },
-                    p_item_index: oCau, p_sense_id: senseId || null };
-    if (idem && _coCotMaLuot !== false) goi15.p_idem = idem;
-    // Có biên nhận (p_idem) thì rớt sóng giữa chừng gửi lại được — hàm V15 nhận ra
-    // biên nhận trùng và trả về kết quả cũ chứ không ghi thêm dòng nào.
-    const r15 = goi15.p_idem
-      ? await guiLaiNeuRotMang(() => sb.rpc("ghi_luot_tra_loi_v15", goi15))
-      : await sb.rpc("ghi_luot_tra_loi_v15", goi15);
-    if (!r15.error) { _coHamV15 = true; _coHamGhiKhoi = true; return r15.data; }
-    if (/PGRST202|Could not find the function|does not exist/i.test(r15.error.message || "")) {
-      _coHamV15 = false;
-      console.warn("Chưa chạy V15-MIGRATION-PHIEN-HOC-CHINH-XAC.sql — buổi học vẫn "
-        + "có thể đóng sai lúc khi một câu hỏi nhiều từ. Đang ghi theo cách V14.");
-    } else {
-      throw new Error("Không lưu được câu trả lời: " + r15.error.message);
-    }
-  }
-  // Chỉ gửi mã lượt khi máy chủ đã chạy V14. Hàm V13 chỉ nhận 9 tham số; gửi
-  // tham số thứ 10 cho nó là lỗi "không tìm thấy hàm" và cả lượt ghi hỏng.
-  if (idem && _coCotMaLuot !== false) goi.p_idem = idem;
-  let { data, error } = await sb.rpc("ghi_luot_tra_loi", goi);
-  if (error && goi.p_idem && /PGRST202|Could not find the function|does not exist/i.test(error.message || "")) {
-    // Máy chủ còn hàm V13 (9 tham số) → bỏ mã lượt ra rồi gọi lại đúng một lần.
-    _coCotMaLuot = false;
-    console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — chưa chống được "
-      + "trùng lượt khi mạng chập chờn. Đang ghi theo cách cũ.");
-    delete goi.p_idem;
-    ({ data, error } = await sb.rpc("ghi_luot_tra_loi", goi));
-  }
-  if (!error) {
-    // ⚠️ NHẬN RA HÀM CŨ (V12) VÀ VÁ NGAY CHỖ NÓ BỎ SÓT.
-    //
-    // V12 KHÔNG ghi cột recover_stage. Nếu cứ để vậy thì mốc "leo lại bậc cũ" âm
-    // thầm biến mất, đúng cái lỗi V13 sinh ra để sửa. Không thể ghi lại nguyên
-    // khối lần nữa (hàm cũ ĐÃ ghi câu trả lời rồi, ghi lại là trùng dòng), nên:
-    //   • vá riêng đúng một cột bị thiếu cho lượt này,
-    //   • rồi từ lượt sau chuyển hẳn sang đường ghi ba bước — đường đó ghi đủ.
-    if ((Number(data && data.v) || 0) < 13) {
-      _coHamGhiKhoi = false;
-      console.warn("Chưa chạy V13-MIGRATION-TOAN-VEN-HOC-TAP.sql — hàm ghi trên máy chủ "
-        + "còn là bản V12 (bỏ sót recover_stage). Đang chuyển sang cách ghi ba bước.");
-      if (data && data.first_of_day && srsMoi && "recover_stage" in srsMoi) {
-        const { error: eRc } = await sb.from("srs_states")
-          .update({ recover_stage: srsMoi.recover_stage })
-          .eq("student_id", row.student_id).eq("word_id", row.word_id);
-        if (eRc) console.warn("vá recover_stage:", eRc.message);
-      }
-      return data;                    // lượt này máy chủ đã ghi xong thật
-    }
-    _coHamGhiKhoi = true; return data;
-  }
-  const chuaCo = error.code === "PGRST202" || /Could not find the function|does not exist/i.test(error.message || "");
-  if (chuaCo) {
-    if (_coHamGhiKhoi === null)
-      console.warn("Chưa chạy V12-MIGRATION-GHI-NGUYEN-KHOI.sql — đang ghi bằng cách cũ (ba bước riêng lẻ).");
-    _coHamGhiKhoi = false;
-    return null;
-  }
-  throw new Error("Không lưu được câu trả lời: " + error.message);
+  // Có biên nhận (p_idem) thì rớt sóng giữa chừng gửi lại được — hàm nhận ra
+  // biên nhận trùng và trả về kết quả cũ chứ không ghi thêm dòng nào.
+  const { data, error } = idem
+    ? await guiLaiNeuRotMang(() => sb.rpc("ghi_luot_tra_loi_v15", goi))
+    : await sb.rpc("ghi_luot_tra_loi_v15", goi);
+  if (error) throw loiKho(15, error, "Không lưu được câu trả lời");
+  return data;
 }
 
 // Ghi thêm một từ vào danh sách "thiếu nội dung" của phiên. Nhờ đó mục đó KHÔNG
@@ -3333,8 +3091,7 @@ async function advanceSession(session) {
 
 // Câu trắc nghiệm: 1 từ / câu
 async function submitAnswer(studentId, session, item, result) {
-  // Tiến độ phiên đi CÙNG lệnh ghi câu trả lời để cả hai cùng thành công hoặc
-  // cùng không (cần V12). Chưa chạy V12 thì recordAttempt bỏ qua và ta ghi riêng.
+  // Tiến độ phiên đi CÙNG lệnh ghi câu trả lời để cả hai cùng thành công hoặc cùng không.
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
   // ⚠️ Mã lượt lấy theo VỊ TRÍ HIỆN TẠI (current_index), không phải nextIndex.
@@ -3504,13 +3261,8 @@ function canhBaoEpLich() { return _canhBaoEpLich; }
 let _canhBaoAnhMucOn = null;
 function canhBaoAnhMucOn() { return _canhBaoAnhMucOn; }
 
-// Đọc lịch sử làm bài để dựng buổi ôn. Cột sense_id (dùng cho xoay vòng nghĩa)
-// chỉ có SAU V15; máy chủ chưa chạy V15 thì đọc thiếu cột đó chứ KHÔNG được làm
-// hỏng cả buổi ôn. Thử một lần có sense_id; đúng lỗi thiếu cột thì hạ cờ và đọc
-// lại không có nó — y cách chenLuotTraLoi lùi khi thiếu cột mã lượt.
+// Đọc lịch sử làm bài để dựng buổi ôn (sense_id: xoay vòng nghĩa).
 async function docLichSuOn(studentId, ids) {
-  const cot = () => "word_id,question_id,exercise_kind,result,answered_at,is_first_of_day"
-                  + (_coCotSenseId !== false ? ",sense_id" : "");
   // ⚠️ CÓ MỐC NGÀY. Bốn thứ hàm này cung cấp đều CHỈ nhìn phần GẦN ĐÂY:
   //   _fodResults  → mức nhớ, chỉ lấy 5 lượt gần nhất
   //   _senseSeen   → xoay vòng nghĩa, chỉ nhìn nghĩa vừa hỏi
@@ -3525,21 +3277,12 @@ async function docLichSuOn(studentId, ids) {
   const cfgLS = await loadConfig().catch(() => null);
   const soNgay = Math.max(FOD_NGAY, Number(cfgLS?.reuse_correct_after_days) || 0);
   const mocNgay = dauNgayVN(addDaysStr(-soNgay));
-  const doc = () => docTheoLo(ids, lo => sb.from("question_attempts")
-      .select(cot()).eq("student_id", studentId).in("word_id", lo)
+  return docTheoLo(ids, lo => sb.from("question_attempts")
+      .select("word_id,question_id,exercise_kind,result,answered_at,is_first_of_day,sense_id")
+      .eq("student_id", studentId).in("word_id", lo)
       .gte("answered_at", mocNgay)
       .order("answered_at", { ascending: false }).order("id"),
       "Không tải được lịch sử làm bài để dựng buổi ôn");
-  try {
-    return await doc();
-  } catch (e) {
-    if (_coCotSenseId !== false && laThieuCotSenseId(e)) {
-      _coCotSenseId = false;
-      console.warn("Chưa chạy V15 — chưa xoay vòng nghĩa theo lịch sử được, tạm chọn nghĩa theo thứ tự.");
-      return await doc();
-    }
-    throw e;
-  }
 }
 
 // ============================================================
@@ -5079,23 +4822,11 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false, dang
   // ra HAI buổi ôn cho cùng một mục trong cùng một ngày. Kết quả bị chia đôi,
   // không buổi nào đủ câu để tính "xong hôm nay", và chuỗi ngày học đứt.
   //
-  // V14 có hàm lấy-hoặc-tạo nhưng nó dựa vào chỉ mục chống trùng — mà chính V14
-  // cho phép chỉ mục ấy KHÔNG tạo được. Hàm V15 khoá theo khoá logic của buổi nên
-  // giữ được kể cả khi chỉ mục chưa có, và nó nhận cả `state` (bản V14 làm mất
-  // bucket · retry · danh sách từ thiếu nội dung).
   // ⚠️ Buổi ôn PHẢI bó theo ngày: danh sách ôn đổi mỗi ngày, nên buổi dở của hôm
   // qua không được làm tiếp. Vì thế truyền `ngay`.
-  const ssV16 = await layHoacTaoPhien({
+  const session = await layHoacTaoPhien({
     student: student.id, kind: "daily_review", set: null, mode: bucketKey,
     round: roundNo, cau: items, state: trangThai, ngay: todayStr() });
-  if (ssV16) return { session: ssV16, roundNo, retry: roundNo > 1, chiChuaHoi };
-  const { data: session, error } = await sb.from("study_sessions").insert({
-    student_id: student.id, set_id: null, kind: "daily_review", mode: bucketKey,
-    round_no: roundNo, question_order: items, current_index: 0,
-    state: trangThai,
-    session_date: todayStr()
-  }).select().single();
-  if (error) throw error;
   return { session, roundNo, retry: roundNo > 1, chiChuaHoi };
 }
 // Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
@@ -5171,17 +4902,10 @@ async function startFlashcardSession(studentId, setId, mode) {
   // "chưa có" là cùng chèn → hai phiên flashcard cùng chạy. Hàm V16 khoá theo
   // khoá logic của hoạt động nên hai tab xếp hàng và cùng nhận một phiên.
   // Không truyền ngày: lượt flashcard dở cũng không tự huỷ theo ngày.
-  const ssV16 = await layHoacTaoPhien({
+  const session = await layHoacTaoPhien({
     student: studentId, kind: "flashcard", set: setId, mode,
     round: statuses[mode].completedTotal + 1, cau: order, state: { marks: {} } });
-  if (ssV16) return { session: ssV16, words: pool, resumed: ssV16.current_index > 0 };
-  const { data: session, error } = await sb.from("study_sessions").insert({
-    student_id: studentId, set_id: setId, kind: "flashcard", mode,
-    round_no: statuses[mode].completedTotal + 1, question_order: order,
-    current_index: 0, state: { marks: {} }, session_date: todayStr()
-  }).select().single();
-  if (error) throw error;
-  return { session, words: pool };
+  return { session, words: pool, resumed: session.current_index > 0 };
 }
 
 // lưu vị trí + đánh dấu của phiên flashcard (đổi lựa chọn được)
@@ -5192,7 +4916,7 @@ async function startFlashcardSession(studentId, setId, mode) {
 // kho vẫn là lượt cũ dở dang: em thoát ra, vào lại, thấy quay về đúng chỗ cũ mà
 // không hiểu vì sao. Ném lỗi để chỗ gọi báo được cho em.
 async function saveFlashcardState(session, index, marks, completed) {
-  // ⚠️ ĐI QUA HÀM V16 KHI CÓ. Bản cũ ghi bằng `.eq("id", …)` trần, nên:
+  // ⚠️ ĐI QUA HÀM V16. Bản cũ ghi bằng `.eq("id", …)` trần, nên:
   //   • một tab mở từ lâu gửi lệnh muộn là KÉO EM VỀ đúng thẻ cũ;
   //   • `status` lấy từ bản trong máy, nên một phiên ĐÃ XONG có thể bị lật ngược
   //     về "đang làm dở" — lượt đó không được tính, chuỗi ngày học đứt.
@@ -5200,26 +4924,11 @@ async function saveFlashcardState(session, index, marks, completed) {
   // và `state` được TRỘN chứ không ghi đè (giữ ảnh chụp mục ôn tab kia vừa ghi).
   const ra = await ghiTienDoPhien(session.id, {
     index, status: completed ? "completed" : null, state: { marks } });
-  if (ra) {
-    // Theo ĐÚNG dòng kho trả về, không tự đặt. Kho báo phiên đã đóng thì trong
-    // máy cũng phải là đã đóng — đó là cách duy nhất để tab cũ không nói dối.
-    session.current_index = ra.current_index;
-    session.state = ra.state;
-    session.status = ra.status;
-    return true;
-  }
-  // ---- Máy chủ chưa chạy V16: giữ nguyên cách cũ ----
-  const stateMoi = { ...(session.state || {}), marks };
-  const trangThai = completed ? "completed"
-    : session.status === "completed" ? "completed" : "in_progress";
-  const { error } = await sb.from("study_sessions").update({
-    current_index: index, state: stateMoi, status: trangThai,
-    updated_at: new Date().toISOString()
-  }).eq("id", session.id);
-  if (error) throw new Error("Không lưu được tiến độ flashcard: " + error.message);
-  session.current_index = index;
-  session.state = stateMoi;
-  if (completed) session.status = "completed";
+  // Theo ĐÚNG dòng kho trả về, không tự đặt. Kho báo phiên đã đóng thì trong
+  // máy cũng phải là đã đóng — đó là cách duy nhất để tab cũ không nói dối.
+  session.current_index = ra.current_index;
+  session.state = ra.state;
+  session.status = ra.status;
   return true;
 }
 

@@ -993,12 +993,6 @@
       });
     })();
 
-    function modal(html) {
-      document.getElementById("modal-root").innerHTML =
-        `<div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
-    }
-    function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
-
     // ============================================================
     // Ý11 — NHỚ BỘ LỌC
     // Đang lọc "lớp 8B · thư mục IELTS", vào một bộ rồi Back → trước đây mất
@@ -1773,6 +1767,8 @@
               : kt.chiLuat
               ? `Chưa dán thì <b>không mất kết quả học nào</b> — web chỉ giữ luật cũ
                  (${esc(kt.luatCu.join("; "))}).`
+              : kt.dangO < 16
+              ? `Chưa dán thì <b>các em không làm bài được</b> (web báo lỗi lúc mở bài / lưu câu).`
               : `Chưa dán thì một phần kết quả học của các em bị lặng lẽ bỏ qua,
                  không có thông báo lỗi nào.`;
             push(kt.chiTocDo || kt.chiLuat ? 1 : 2, icon("info"), "khothieu", kt.can,
@@ -1780,7 +1776,8 @@
                <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
                Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
                ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
-               <span class="muted">Mở Supabase → SQL Editor → dán từng file → Run.
+               <span class="muted">File nằm trong thư mục <b>sql</b> của dự án trên máy.
+               Mở Supabase → SQL Editor → dán từng file → Run.
                ${hauQua}</span>`,
               { t: "kho" }, "Xem danh sách file", null,
               `<b>Còn ${kt.thieu.length} file SQL cần dán.</b>`);
@@ -3784,7 +3781,7 @@
       if (error) {
         // Chưa chạy V7-PHAN-LOAI-FOLDER.sql thì cột `kind` chưa tồn tại
         toast(/column .*kind/i.test(error.message)
-          ? "Cần chạy file V7-PHAN-LOAI-FOLDER.sql trên Supabase trước"
+          ? "Cần chạy file V7-PHAN-LOAI-FOLDER.sql (trong thư mục sql) trên Supabase trước"
           : "Không lưu được: " + error.message, true);
         if (g) g.kind = null;
       } else {
@@ -5501,8 +5498,8 @@
     //   (đã xoá rồi). Các em mở ra thấy một từ thiếu hẳn phần đồng nghĩa, còn PG
     //   thì thấy báo lỗi và không biết những gì đã kịp lưu.
     //
-    // Nay giao cả việc cho hàm luu_tu_va_nghia của V14: lỗi ở bước nào thì kho tự
-    // trả mọi thứ về nguyên trạng. Chưa chạy V14 thì lùi về cách cũ (xem bên dưới).
+    // Nay giao cả việc cho hàm luu_tu_va_nghia_v17: lỗi ở bước nào thì kho tự
+    // trả mọi thứ về nguyên trạng.
     // ============================================================
     // XOÁ MỘT NGHĨA ĐANG CÓ CÂU HỎI GẮN VÀO — HỎI TRƯỚC, ĐỪNG BÁO SAU
     // ============================================================
@@ -5602,126 +5599,20 @@
       }
     }
 
-    // null = chưa biết máy chủ đã chạy V14 chưa · false = chưa chạy, dùng cách cũ
-    let _coHamLuuTu = null;
-    // null = chưa biết kho đã chạy V17 chưa · false = chưa chạy, dùng đường lui
-    let _coHamLuuTuV17 = null;
-    const laChuaCoHam = e => e.code === "PGRST202"
-      || /Could not find the function|does not exist/i.test(e.message || "");
-
+    // Gộp CẢ xử lý câu LẪN lưu từ vào MỘT giao dịch dưới kho: xong hết, hoặc không có gì xảy ra. Đây là chốt
+    // duy nhất chặn được cảnh "câu đã chuyển sang nghĩa khác mà nghĩa cũ vẫn còn".
     async function luuTuNguyenKhoi(id, term, phonetic, senses, keHoach) {
-      const nghiaGui = senses.map(s2 => ({
-        id: s2.id || null, pos: s2.pos || "", def: s2.def,
-        ex: s2.ex || "",
-        syn: tachDongNghia(s2.syn)
-      }));
       const kh = keHoach || {};
-      const coViecCau = (kh.cauChuyen || []).length || (kh.cauTat || []).length;
-
-      // ---- ĐƯỜNG CHÍNH: V17 gộp CẢ xử lý câu LẪN lưu từ vào MỘT giao dịch ----
-      // Xong hết, hoặc không có gì xảy ra. Đây là chốt duy nhất chặn được cảnh
-      // "câu đã chuyển sang nghĩa khác mà nghĩa cũ vẫn còn".
-      if (_coHamLuuTuV17 !== false) {
-        const { data, error } = await sb.rpc("luu_tu_va_nghia_v17", {
-          p_word: id, p_term: term, p_phonetic: phonetic, p_senses: nghiaGui,
-          p_cau_chuyen: (kh.cauChuyen || []).length ? kh.cauChuyen : null,
-          p_sense_moi: kh.senseMoi || null,
-          p_cau_tat: (kh.cauTat || []).length ? kh.cauTat : null
-        });
-        if (!error) { _coHamLuuTuV17 = true; return Number(data?.mat_lien_ket) || 0; }
-        if (!laChuaCoHam(error)) throw new Error(error.message);
-        if (_coHamLuuTuV17 === null)
-          console.warn("Chưa chạy V17 — đang lưu từ theo cách cũ (hai lệnh ghi rời "
-            + "nhau; rớt mạng giữa chừng có thể chuyển câu sang nghĩa khác mà nghĩa "
-            + "cũ vẫn còn).");
-        _coHamLuuTuV17 = false;
-      }
-
-      // ---- ĐƯỜNG LUI: kho chưa chạy V17 ----
-      // Phải tự xử lý câu trước, đúng như bản cũ. KHÔNG nguyên khối được — nên nói
-      // thẳng ra cho PG biết thay vì im lặng.
-      if (coViecCau) {
-        const ids = kh.cauChuyen || kh.cauTat;
-        const doi = kh.cauChuyen ? { sense_id: kh.senseMoi } : { is_active: false };
-        for (const lo of chiaLo(ids)) {
-          const { error } = await sb.from("questions").update(doi).in("id", lo);
-          if (error) throw new Error((kh.cauChuyen ? "Chưa chuyển được câu sang nghĩa khác: "
-                                                  : "Chưa tắt được các câu đó: ") + error.message);
-        }
-      }
-      if (_coHamLuuTu !== false) {
-        const { data, error } = await sb.rpc("luu_tu_va_nghia", {
-          p_word: id, p_term: term, p_phonetic: phonetic, p_senses: nghiaGui
-        });
-        if (!error) { _coHamLuuTu = true; return Number(data?.mat_lien_ket) || 0; }
-        if (!laChuaCoHam(error)) throw new Error(error.message);
-        if (_coHamLuuTu === null)
-          console.warn("Chưa chạy V14-MIGRATION-GHI-CHAC-CHAN.sql — đang lưu từ theo "
-            + "cách cũ (từng bước riêng lẻ, rớt mạng giữa chừng sẽ lưu được một nửa).");
-        _coHamLuuTu = false;
-      }
-      return luuTuKieuCu(id, term, phonetic, senses);
-    }
-
-    // ---- ĐƯỜNG LUI: chưa chạy V14 thì lưu từng bước như trước ----
-    // ⚠️ Vẫn ghép nghĩa THEO MÃ, không theo thứ tự. Đó là lỗi riêng, không liên
-    // quan tới việc có V14 hay không: ghép theo thứ tự thì PG sửa hẳn lời của một
-    // nghĩa là nó đè lên dòng của nghĩa khác, và mọi câu hỏi gắn vào nghĩa đó bỗng
-    // hỏi sai nghĩa — em chọn đúng vẫn bị chấm sai.
-    // Thứ tự các bước vẫn giữ nguyên nguyên tắc cũ: XOÁ để CUỐI CÙNG.
-    async function luuTuKieuCu(id, term, phonetic, senses) {
-      const cu = await fetchAllStrict(() => sb.from("word_senses")
-        .select("id,definition,sort_order").eq("word_id", id).order("sort_order").order("id"));
-      const coThat = new Set((cu || []).map(c => String(c.id)));
-      const giu = new Set();
-      for (const s2 of senses) {
-        if (!s2.id) continue;
-        if (!coThat.has(String(s2.id)))
-          throw new Error("Nghĩa này không còn thuộc từ đang sửa — có thể một cửa sổ "
-            + "khác vừa sửa. Thầy/cô đóng ra mở lại rồi sửa tiếp nhé.");
-        giu.add(String(s2.id));
-      }
-      const { error: eW } = await sb.from("vocab_words")
-        .update({ term, phonetic }).eq("id", id);
-      if (eW) throw new Error("Không lưu được từ: " + eW.message);
-
-      const senseIds = [];
-      for (let i = 0; i < senses.length; i++) {
-        const s2 = senses[i];
-        const row = { word_id: id, part_of_speech: s2.pos || null, definition: s2.def,
-                      example_sentence: s2.ex || null, sort_order: i };
-        if (s2.id) {
-          const { error } = await sb.from("word_senses").update(row).eq("id", s2.id);
-          if (error) throw new Error("Không lưu được nghĩa: " + error.message);
-          senseIds.push(s2.id);
-        } else {
-          const { data, error } = await sb.from("word_senses").insert(row).select().single();
-          if (error || !data) throw new Error("Không thêm được nghĩa: " + (error?.message || "không rõ"));
-          senseIds.push(data.id);
-        }
-      }
-      for (let i = 0; i < senseIds.length; i++) {
-        const { error: eD } = await sb.from("word_synonyms").delete().eq("sense_id", senseIds[i]);
-        if (eD) throw new Error("Không xóa được đồng nghĩa cũ: " + eD.message);
-        const ds = tachDongNghia(senses[i].syn)
-          .map((t, j) => ({ sense_id: senseIds[i], synonym_text: t, sort_order: j }));
-        if (ds.length) {
-          const { error } = await sb.from("word_synonyms").insert(ds);
-          if (error) throw new Error("Không lưu được đồng nghĩa: " + error.message);
-        }
-      }
-      // XOÁ nghĩa thừa — bước phá huỷ duy nhất, để cuối cùng
-      const thua = (cu || []).filter(c => !giu.has(String(c.id))).map(c => c.id);
-      let matLienKet = 0;
-      if (thua.length) {
-        const cauLienQuan = await docTheoLo(thua, lo => sb.from("questions")
-          .select("id").in("sense_id", lo).order("id"),
-          "Không đếm được số câu hỏi sẽ mất liên kết");
-        matLienKet = cauLienQuan.length;
-        const { error } = await ghiTheoLo(thua, lo => sb.from("word_senses").delete().in("id", lo));
-        if (error) throw new Error("Không xóa được nghĩa thừa: " + error.message);
-      }
-      return matLienKet;
+      const { data, error } = await sb.rpc("luu_tu_va_nghia_v17", {
+        p_word: id, p_term: term, p_phonetic: phonetic,
+        p_senses: senses.map(s2 => ({ id: s2.id || null, pos: s2.pos || "", def: s2.def,
+                                      ex: s2.ex || "", syn: tachDongNghia(s2.syn) })),
+        p_cau_chuyen: (kh.cauChuyen || []).length ? kh.cauChuyen : null,
+        p_sense_moi: kh.senseMoi || null,
+        p_cau_tat: (kh.cauTat || []).length ? kh.cauTat : null
+      });
+      if (error) throw loiKho(17, error, "Chưa lưu được từ");
+      return Number(data?.mat_lien_ket) || 0;
     }
     // ============================================================
     //  RÀ SOÁT TRÙNG LẶP

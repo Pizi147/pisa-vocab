@@ -5,7 +5,7 @@ Chạy thử web bằng dữ liệu giả, **không đụng vào cơ sở dữ l
 | Bộ | Lệnh (ở thư mục gốc) | Cần thêm |
 |---|---|---|
 | Logic — luật, luồng dữ liệu | `npm run test:logic` | — |
-| SQL — chạy mọi file `.sql` trên kho tạm | `npm run test:sql` | PostgreSQL |
+| SQL — chạy mọi file trong `sql/` trên kho tạm | `npm run test:sql` | PostgreSQL |
 | Trình duyệt — bố cục, mạng hỏng | `npm run test:mobile` | Chromium |
 | Sao lưu + khôi phục | `npm run test:sao-luu` | — |
 | **Cả bốn** | `npm test` | |
