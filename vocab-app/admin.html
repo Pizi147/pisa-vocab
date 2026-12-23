@@ -3623,7 +3623,7 @@
     async function delClass(id) {
       const ten = esc(classes.find(x => x.id === id)?.name || "lớp này"), si = students.filter(x => x.class_id === id).length;
       // kho xoá lớp thì xoá luôn bài giao của lớp (on delete cascade) — nói trước (rà soát 20/12)
-      const note = "Các bộ đã giao cho lớp này cũng thôi giao: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ.";
+      const note = "Web cũng thôi giao các bộ của lớp này: các em không còn thấy những bộ đó. Tiến độ học của từng em vẫn giữ.";
       if (si && classes.length > 1) {
         const chon = await choiceBox({ title: `Xóa ${goiLop(ten)}?`, message: `Lớp còn <b>${si} em</b>.`, note,
           choices: [{ value: "chuyen", label: `${icon("users")} Chuyển ${si} em sang lớp khác trước`, note: "Chọn lớp mới cho các em, xong web hỏi lại để xóa lớp này." },
