@@ -3529,11 +3529,36 @@
       const cu = c.name;
       c.name = name;                                    // sửa trong bộ nhớ
       document.querySelectorAll(`[data-class-name="${id}"]`).forEach(e => e.textContent = name);
-      await ghiNgam({
+      const duoc = await ghiNgam({
         lam: () => sb.from("classes").update({ name }).eq("id", id),
         hoan: () => { c.name = cu; document.querySelectorAll(`[data-class-name="${id}"]`).forEach(e => e.textContent = cu); },
         viec: "đã đổi tên lớp"
       });
+      if (duoc) await hoiDoiTenThuMuc(id, cu, name);
+    }
+    // Thư mục của lớp mang tên lớp; web nhận ra nó THEO TÊN (loaiFolder). Đổi 8A1 → 9A1 mà giữ thư mục
+    // "Lớp 8A1" thì cả thư mục rơi khỏi "Theo lớp" xuống "Kho chung" (vòng 2 K2-5).
+    const boChuLop = t => String(t || "").replace(/^\s*lớp\s+/i, "").trim();
+    function tenThuMucMoi(ten, lopCu, lopMoi) {
+      // bỏ qua dấu chấm / dấu cách như loaiFolder ("CP.FT132" = "CP FT132"); đứng riêng thành chữ: "8A1" không khớp "8A10"
+      const cu = [...boChuLop(lopCu).replace(/[^\p{L}\p{N}]/gu, "")].join("[^\\p{L}\\p{N}]*");
+      const re = new RegExp("(^|[^\\p{L}\\p{N}])" + cu + "(?![\\p{L}\\p{N}])", "iu");
+      return cu && re.test(ten) ? ten.replace(re, (_, dau) => dau + boChuLop(lopMoi)) : null;
+    }
+    async function hoiDoiTenThuMuc(id, cu, moi) {
+      let ds;
+      try { ds = await fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id")); }
+      catch (e) { return toast(`Đã đổi tên lớp, nhưng chưa xem được có thư mục nào mang tên "${cu}" không: ` + (e?.message || e), true); }
+      const lopKhac = new Set(classes.filter(c => c.id !== id).map(c => boChuLop(c.name).toLowerCase()));
+      const can = ds.filter(g => g.kind !== "chung" && !lopKhac.has(boChuLop(g.name).toLowerCase()))
+        .map(g => ({ id: g.id, cu: g.name, moi: tenThuMucMoi(g.name, cu, moi) })).filter(g => g.moi && g.moi !== g.cu);
+      if (!can.length || !await confirmBox({ title: "Đổi luôn tên thư mục?", okText: "Đổi tên thư mục", cancelText: "Giữ tên cũ",
+        message: `Thư mục bộ từ của lớp vẫn mang tên cũ:<br>${can.map(g => `${esc(g.cu)} → <b>${esc(g.moi)}</b>`).join("<br>")}`,
+        note: "Các bộ bên trong giữ nguyên." })) return;
+      const hong = (await runPooled(can, g => sb.from("vocab_set_groups").update({ name: g.moi }).eq("id", g.id))).filter(r => r?.error);
+      if (hong.length) return toast(`Chưa đổi được tên ${hong.length}/${can.length} thư mục: ` + hong[0].error.message, true);
+      can.forEach(g => { const x = groups.find(y => y.id === g.id); if (x) x.name = g.moi; });
+      toast(can.length > 1 ? `Đã đổi tên ${can.length} thư mục` : `Đã đổi tên thư mục thành "${can[0].moi}"`);
     }
     // Chuyển cả lớp một lượt: đầu học kỳ 40 em mà mở từng em là 160 lần bấm (vòng 2 K2-1).
     // id = null: các em chưa xếp lớp. roiXoa: đi từ hộp Xóa lớp, chuyển xong quay lại hỏi xóa.
