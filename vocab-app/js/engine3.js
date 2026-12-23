@@ -6157,6 +6157,15 @@ async function loadMyProgress(student) {
     fetchAllStrict(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
   ]);
   const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
+  // BỘ CỦA LỚP CŨ (A1, 23/12/2026): em đổi lớp thì bộ cũ không còn thấy, nhưng từ đang học dở vẫn vào bài ôn → phải
+  // hiện ở Tiến độ, không thì em ôn 20 từ mà trang này ghi "0 từ đang học". Không có từ nào như thế thì không tốn lượt mạng.
+  const thay = new Set((words || []).map(w => w.id));
+  const maCu = (srs || []).filter(s => (s.stage || 0) > 0 && !laDaRetire(s) && !daHoanTatBac5(s) && !thay.has(s.word_id)).map(s => s.word_id);
+  const tuCu = await docTheoLo(maCu, lo => sb.from("vocab_words")
+    .select("id,term,phonetic,set_id,word_senses(definition,sort_order),vocab_sets(title)").in("id", lo).order("term").order("id"),
+    "Không tải được từ của lớp cũ");
+  const boCu = [...new Map(tuCu.map(w => [w.set_id, { id: w.set_id, title: w.vocab_sets?.title || "Bộ cũ", _via: "cu",
+    vocab_set_groups: { name: "Bộ của lớp cũ", sort_order: 1e9 } }])).values()];
   const markSet = new Set((marks || []).map(m => m.word_id));
   const agg = {};
   (atts || []).forEach(a => {
@@ -6177,9 +6186,9 @@ async function loadMyProgress(student) {
       daHoc.add(w.set_id);
   });
   const trongPhamVi = new Set(
-    sets.filter(s => s._via !== "public" || daHoc.has(s.id)).map(s => s.id));
+    sets.filter(s => s._via !== "public" || daHoc.has(s.id)).concat(boCu).map(s => s.id));
 
-  const rows = (words || []).map(w => {
+  const rows = (words || []).concat(tuCu).map(w => {
     const st = srsMap[w.id] || null;
     const g = agg[w.id] || { correct: 0, wrong: 0, skipped: 0, fod: [] };
     const fc = markSet.has(w.id);
@@ -6191,7 +6200,7 @@ async function loadMyProgress(student) {
              _pctNho: memoryPercentV3(cfg, st, g.fod, false),
              _mine: trongPhamVi.has(w.set_id) };
   });
-  return { sets, rows, mySetIds: trongPhamVi, nhip: nhipHocTheoTuan(atts) };
+  return { sets: sets.concat(boCu), rows, mySetIds: trongPhamVi, nhip: nhipHocTheoTuan(atts) };
 }
 
 // ============================================================

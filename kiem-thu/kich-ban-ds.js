@@ -128,6 +128,30 @@ module.exports = {
   // ---- em mới vào giữa năm: lớp có 8 bộ cũ đã hết hạn ----
   giuaNam: { ta: "em mới vào lớp đã có 8 bộ 25 từ hết hạn + 1 bộ tuần này", soNgay: 21,
     dung: k => { for (let b = 1; b <= 8; b++) k.bo("O" + b, 25, { han: n(-7 * b - 1) }); k.bo("A", 15, { han: n(6) }); }, sai, hoc: het },
+  // A1: từ lớp cũ còn đang ôn phải thấy được ở Tiến độ; từ thầy đã cho nghỉ thì không
+  lopCu: { ta: "học 20 từ, thầy cho nghỉ 1 từ, hôm sau chuyển sang lớp khác", soNgay: 2, dung: k => { k.bo("A", 20); k.bo("Z", 5, { lop: "c2" }); },
+    hoc: async (k, i) => i ? null : k.lam('return await __bai("A");'),
+    thay: (k, i) => { if (i === 1) { k.em().class_id = "c2"; k.srs("Aw7").is_retired = true; } },
+    them: async (k, i, d) => { if (!i) return null; const loi = [];
+      const t = await k.lam(`await showMyProgress(); const f = [...document.querySelectorAll("#pg-body > details")].map(e => e.textContent.replace(/\\s+/g, " "));
+        document.querySelector('#pg-body [data-mo-tu="A"]')?.click(); await new Promise(r => setTimeout(r, 30));
+        return { f, o: document.querySelector("#pg-tiles .t-sub").textContent, view: curView };`);
+      const cu = t.f.find(x => /Bộ của lớp cũ/.test(x)) || "";
+      if (!/Bộ A/.test(cu) || !/0\/19|\d+\/19/.test(cu) || /naw7\b/.test(cu)) loi.push("Tiến độ: " + (cu.slice(0, 160) || "không có mục 'Bộ của lớp cũ' — " + t.f.join(" ## ").slice(0, 120)));
+      if (!/19 từ đang học/.test(t.o)) loi.push("ô Từ nhớ tốt: " + t.o);
+      return loi; } },
+  // A2: máy tính để mở Trang chủ, em ôn xong trên điện thoại rồi quay lại máy tính
+  haiMayNghi: { ta: "quay lại tab: sau 2 phút giữ nguyên, sau 6 phút vẽ lại số mới", soNgay: 2, dung: k => k.bo("A", 20), hoc: async (k, i) => {
+      if (!i) return k.lam('return await __bai("A");');
+      const nut = () => k.lam('return document.getElementById("cta-main").textContent.replace(/\\s+/g, " ").trim();');
+      const an = () => k.P.win.eval(`Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new window.Event("visibilitychange"));`);
+      await k.lam("await showHome();"); if (!/— 20 từ/.test(await nut())) k.bao("dựng sai cảnh: " + await nut());
+      const dt = await k.moTrang(); await k.lam("return await __onHet();", dt); dt.win.close();
+      k.P.win.eval("window.__ve = 0; { const g = showHome; showHome = (...a) => { window.__ve++; return g(...a); }; }");
+      an(); k.datGio(k.ngay, 19, 32); await k.quayLaiTab(); await cho(80);
+      if (await k.lam("return window.__ve;")) k.bao("mới rời tab 2 phút đã tải lại");
+      an(); k.datGio(k.ngay, 19, 38); await k.quayLaiTab(); await cho(150);
+      if (/— 20 từ/.test(await nut()) || await k.lam("return window.__ve;") !== 1) k.bao("rời tab 6 phút, Trang chủ vẫn ghi: " + await nut()); } },
   // ---- VÒNG 2b L: hạn giao cho lớp với em mới vào lớp / em có hạn riêng ----
   vaoLopMuon: { ta: "như giuaNam nhưng kho biết em vào lớp ngày 0 → 8 bộ cũ không tính nợ; thầy giao riêng O2 thì có hạn", soNgay: 7, sai, hoc: async (k, i) => { await het(k); if (!i) await k.lam('return await __bai("A");'); },
     dung: k => { k.em().created_at = n(0) + "T02:00:00Z"; for (let b = 1; b <= 8; b++) k.bo("O" + b, 25, { han: n(-7 * b - 1) }); k.bo("A", 15, { han: n(6) }); k.giao("O2", { em: "s1", han: n(5) }); },

@@ -568,10 +568,12 @@
     // (không thì hộp "Em còn ôn tập chưa xong" hiện oan); để trang qua đêm → trang chủ vẽ lại số của ngày mới.
     // Vòng 2 · K1: Ôn tập và Tiến độ cũng vẽ lại (web cài trên điện thoại hay để nguyên màn qua đêm). Màn khác
     // giữ nguyên, chỉ vá dấu ngày. Đang làm bài / xem thẻ thì KHÔNG đụng: gói mục ôn phải là của ngày mở buổi.
-    let _ngayTrangChu = todayStr();
+    // Rời tab hơn 5 phút thì Trang chủ vẽ lại (A2, 23/12): em vừa ôn trên điện thoại, máy tính vẫn ghi "Ôn tập hôm nay — 20 từ".
+    let _ngayTrangChu = todayStr(), _lucRoiTab = Infinity;
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible") { _lucRoiTab = Date.now(); return; }
       _rvStatus = null;
+      if (curView === "home" && Date.now() - _lucRoiTab > 5 * 60e3) { danhDauBucketsCu(); return showHome(); }
       if (_ngayTrangChu === todayStr() || curView === "session" || curView === "flashcard") return;
       _ngayTrangChu = todayStr();
       if (curView === "home") return showHome();
@@ -2604,7 +2606,7 @@
         (bySet[r.set_id] = bySet[r.set_id] || []).push(r);
       });
       document.getElementById("pg-count").textContent = `hiện ${shown}/${totalStudied} từ đã học`;
-      const setName = {}; pgData.sets.forEach(s => setName[s.id] = s.title);
+      const setName = {}, boTheoId = {}; pgData.sets.forEach(s => { setName[s.id] = s.title; boTheoId[s.id] = s; });
       // Luôn xếp từ YẾU NHẤT lên đầu — đó là thứ tự em cần ôn, khỏi phải chọn kiểu sắp xếp
       Object.values(bySet).forEach(rows =>
         rows.sort((a, b) => a._pct - b._pct || a.term.localeCompare(b.term)));
@@ -2752,6 +2754,7 @@
           <summary class="folder-sum"><b>${title}</b>
             <span class="muted fd-so">${setCount} bộ</span>
             <span class="fd-tags">${nhan}</span></summary>
+          ${boTheoId[byFolder[fname][0][0]]?._via === "cu" ? `<p class="muted">Các bộ này không còn giao cho em, nhưng từ em đang học dở vẫn vào bài ôn.</p>` : ""}
           <div class="pg-ds-bo">${blocks}</div></details>`;
       }).join("");
       const pgEl = document.getElementById("pg-body");
@@ -2779,6 +2782,7 @@
         return moMucOn("today");
       }
       if (!setId) return toast("Không tìm thấy bộ chứa từ này — em tải lại trang nhé", true);
+      if (pgData?.sets.find(s => s.id === setId)?._via === "cu") return toast(`"${term}" thuộc bộ của lớp cũ — tới hạn từ tự vào bài ôn của em`);
       await openSet(setId);
       const o = document.getElementById("set-search");
       if (o) { o.value = term; await renderSetWords(); o.scrollIntoView({ behavior: kieuCuon(), block: "center" }); }

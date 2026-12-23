@@ -1079,6 +1079,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   await kbL("B3: ngày thứ 8 mới có 15 từ, không có bài ôn → khối Hôm nay vẫn hiện 'cần 20 từ, em có 15'", "lopMuoiLam", { soNgay: 8, soThay: false });
   await kbL("B4: nghỉ 2 ngày, chuỗi về 0 → 'bắt đầu chuỗi mới' + 'Em nghỉ 2 ngày…', chỉ ngày đầu quay lại", "nghi2", { soNgay: 13, soThay: false });
   await kbL("B4: chuỗi đứt vì ôn dở thì không nói 'Em nghỉ'", "doBuoi", { soThay: false });
+  await kbL("A1: đổi lớp → Tiến độ có mục 'Bộ của lớp cũ' cho từ còn đang ôn, ô 'từ đang học' đếm chúng, từ đã cho nghỉ không hiện", "lopCu", { soThay: false });
+  await kbL("A2: ôn xong trên điện thoại, quay lại tab máy tính sau hơn 5 phút → Trang chủ vẽ lại; dưới 5 phút thì không tải lại", "haiMayNghi", { soThay: false });
   check("VÒNG 2b L B1: ngày vào lớp — kéo nhầm sang lớp khác rồi kéo về trong ngày thì KHÔNG xoá nợ cũ; giờ kho UTC đổi ra ngày Việt Nam", () => {
     const f = (em, ls) => S.win.ngayVaoLop(em, ls), em = { id: "e", class_id: "A", created_at: "2026-09-01T18:00:00Z" };
     const h = (o, n, t) => ({ student_id: "e", old_class_id: o, new_class_id: n, changed_at: t });
