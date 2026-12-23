@@ -690,6 +690,25 @@ function xoaCanhBao(id) {
   if (boc && !boc.children.length) boc.remove();
 }
 
+// ================= CÓ BẢN WEB MỚI (D5, 20/12 · trang thầy từ 23/12) =================
+// Em / thầy để tab mở cả ngày thì vẫn chạy bản cũ. Service worker mới cài xong nắm trang
+// (skipWaiting + clients.claim) → "controllerchange". Lần cài ĐẦU cũng bắn sự kiện này,
+// nên chỉ báo khi lúc mở trang đã có một bản nắm trang.
+function theoDoiBanMoi(sw, taiLai = () => location.reload()) {
+  if (!sw || !sw.controller) return;
+  sw.addEventListener("controllerchange", () => {
+    bangCanhBao("ban-moi", "Có bản mới — bấm để tải lại", taiLai);
+    const o = document.querySelector('[data-cb="ban-moi"]');
+    o.setAttribute("role", "status"); o.setAttribute("aria-live", "polite");   // tin vui, không phải sự cố
+    o.querySelector(".cb-txt > .ic").outerHTML = icon("sparkles");
+    o.querySelector(".cb-btn").innerHTML = `${icon("refresh")} Tải lại`;
+  });
+  // Trình duyệt chỉ dò bản mới khi chuyển trang — tab để nguyên cả ngày thì dò lúc quay lại tab.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) sw.getRegistration().then(r => r && r.update()).catch(() => {});
+  });
+}
+
 // ---------- Thanh % mức độ nhớ ----------
 // (Giá trị % do memoryPercentV3() trong engine3.js tính — xem tab Cài đặt để chỉnh trọng số.)
 function memoryBarHtml(pct) {
