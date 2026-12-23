@@ -380,8 +380,8 @@ function shuffle(arr) {
 // ------------------------------------------------------------
 // NGỮ NGHĨA + BÀN PHÍM CHO MỌI HỘP THOẠI (.modal-back) — Pop sticker đợt 2, 18/11/2026
 // ------------------------------------------------------------
-// Một chỗ lo cho CẢ hộp trong common.js (confirmBox/choiceBox/promptBox) lẫn modal() ở
-// hoc-sinh.html / admin.html (chúng dựng .modal-back bằng innerHTML): role="dialog",
+// Một chỗ lo cho CẢ hộp trong common.js (confirmBox/choiceBox/promptBox) lẫn modal()
+// và các hộp hoc-sinh.html / admin.html tự dựng .modal-back bằng innerHTML: role="dialog",
 // aria-modal, aria-labelledby trỏ vào tiêu đề, Tab xoay vòng TRONG hộp, Esc = bấm ra ngoài,
 // đóng xong trả focus về nút đã mở hộp. Không dùng <dialog>/showModal: phải đổi cả chục
 // nơi dựng hộp và jsdom của bộ phép thử chưa chạy được showModal.
@@ -973,3 +973,9 @@ function tipTuLat(el) {
     if (el) tipTuLat(el);
   }, true));
 
+// Hộp thoại dùng chung hai trang (cần #modal-root) — bấm ra ngoài để đóng
+function modal(html) {
+  document.getElementById("modal-root").innerHTML =
+    `<div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
+}
+function closeModal() { document.getElementById("modal-root").innerHTML = ""; }

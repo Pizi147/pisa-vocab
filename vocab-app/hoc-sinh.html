@@ -298,13 +298,6 @@
           </div>
         </div></div>`;
     }
-    // Hộp thoại dùng chung (giống bên Quản trị) — bấm ra ngoài để đóng
-    function modal(html) {
-      document.getElementById("modal-root").innerHTML =
-        `<div class="modal-back" onclick="if(event.target===this)closeModal()">
-           <div class="modal">${html}</div></div>`;
-    }
-    function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
     async function doChangePw() {
       const oldP = document.getElementById("cp-old").value;
       const n1 = document.getElementById("cp-new").value, n2 = document.getElementById("cp-new2").value;

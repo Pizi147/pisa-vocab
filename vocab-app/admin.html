@@ -993,12 +993,6 @@
       });
     })();
 
-    function modal(html) {
-      document.getElementById("modal-root").innerHTML =
-        `<div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
-    }
-    function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
-
     // ============================================================
     // Ý11 — NHỚ BỘ LỌC
     // Đang lọc "lớp 8B · thư mục IELTS", vào một bộ rồi Back → trước đây mất
