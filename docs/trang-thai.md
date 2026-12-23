@@ -4,12 +4,13 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #118). main có PR #97–#118. Cache v194.
 - 5 session vòng 2 (K1 K2 H C T) đã archive 23/12. Đợt làm đề xuất gộp, giao 11:19 UTC 23/12 từ f97552a:
-  L session_01QgWEDCBkuxGGD1NmPMMHW8 claude/vong-2b-l-luat-han (Opus high) · G session_01QgWED9rMofJBa9en3DC2qD claude/vong-2b-g-trang-thay (Opus high)
+  L (đã archive) · G session_01QgWED9rMofJBa9en3DC2qD claude/vong-2b-g-trang-thay (Opus high)
   C session_01QgWEDBfZitjuoqz2wLUm5m claude/vong-2b-c-chu (Opus medium, gộp CUỐI) · H session_01QgWEDB7cbgZjmiyFzq5Z3m claude/vong-2b-h-toc-do (Opus high)
 
 ## ĐỀ XUẤT GỘP VÒNG 2 — docs/ra-soat/2026-12-23-de-xuat-gop.md · PG 23/12 nguyên văn: "Duyệt theo lời khuyên"
 - → làm A1–A13 + B1–B15 theo cột "Em khuyên" (B3 = phương án a). B16 (SQL) chờ kết quả SOI-TRUY-VAN-CHAM.sql.
 - B13 BỎ: bảng ghi sai lý do (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày). CẦN BÁO PG khi báo kết quả.
+- L XONG 14:32 (6d578a3, 7 việc, 16 phép thử) → ĐÃ GỘP, npm test 1215·173·306·15, 0 lỗi; ảnh ổn. CẦN BÁO PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ các từ đó.
 - A1–A13 em khuyên làm luôn · B1–B16 cần PG quyết (cột "Em khuyên"). Gác: K2-3, C-10 (đụng mật khẩu).
 - Kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md: L luật hạn+chuỗi · G trang thầy · C chữ · H tốc độ+GitHub xanh (song song), rồi đợt nội bộ A13. Gộp L→G→H→C, CACHE v195, 1 PR.
 - A12: GitHub đỏ 1 mục mobile từ 21/12 ("pop: dòng từ @360px … phiên âm rơi xuống dòng dù vừa") — phông máy GitHub khác; ở máy kiểm xanh. #115–#118 merge với đúng lỗi này. Bộ sao lưu không chạy trên GitHub (đứng sau mobile).
@@ -57,8 +58,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Bảng đề xuất gộp 23/12 (chờ PG duyệt).
 - Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm). SOI-TRUY-VAN-CHAM.sql: PG chưa gửi kết quả.
 
-## Không làm / gác lại (đừng nhắc)
-Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
+## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
 ## Lời PG chưa ghi chỗ khác
 - 09/12: "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm (CLAUDE.md, .claude/).
