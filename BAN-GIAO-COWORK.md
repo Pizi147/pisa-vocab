@@ -1,4 +1,4 @@
-# BÀN GIAO — Tiếp tục dự án Website Học Từ Vựng ở Cowork session mới
+# BÀN GIAO — nhật ký cũ (07 → 08/2026)
 
 > ⚠️ **TÀI LIỆU LỊCH SỬ — đọc `BAT-DAU-TAI-DAY.md` trước.**
 > File này là ảnh chụp bối cảnh của một session cũ. Nhiều chi tiết đã lỗi thời
@@ -7,7 +7,8 @@
 > **`BAT-DAU-TAI-DAY.md` là bản đúng.** Giữ file này để tra lịch sử, không dùng
 > làm nguồn luật.
 
-Dán nội dung này (hoặc đính kèm file) vào tin nhắn ĐẦU TIÊN của session Cowork mới để không mất ngữ cảnh.
+> Nhật ký dừng ở 26/08/2026. Chuyện sau đó: `BAT-DAU-TAI-DAY.md` §6a và `docs/`. Mở session mới thì
+> **đừng dán file này** — dán câu mở đầu ở `BAT-DAU-TAI-DAY.md` §10.
 
 ## 1. Bối cảnh 1 dòng
 Website học từ vựng tiếng Anh theo Spaced Repetition (SM-2 tùy biến), gồm Trang học sinh + Trang quản trị, dữ liệu lưu trên Supabase, deploy trên Netlify.

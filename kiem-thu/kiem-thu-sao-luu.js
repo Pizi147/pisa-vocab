@@ -16,6 +16,7 @@ kiem("danh sách bảng sao lưu = mọi bảng trong migration", [...cacBang].s
 
 // --- máy chủ giả: kho_lon có 2500 dòng, cắt cứng 1000/lượt như Supabase; kho_hong trả 500 ---
 const HONG = "word_senses";
+let hongBat = true, khongCo = [];   // khongCo: bảng kho không có → 404 PGRST205 như Supabase thật
 const NHAN = [];   // ĐỀ XUẤT GỘP S2 D6: các lượt nạp (POST) khoi-phuc.js gửi lên
 const sv = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
@@ -28,7 +29,8 @@ const sv = http.createServer((q, r) => {
       r.writeHead(201); r.end();
     });
   }
-  if (bang === HONG) { r.writeHead(500); return r.end("hỏng giả"); }
+  if (khongCo.includes(bang)) { r.writeHead(404); return r.end(`{"code":"PGRST205","message":"Could not find the table 'public.${bang}' in the schema cache"}`); }
+  if (hongBat && bang === HONG) { r.writeHead(500); return r.end("hỏng giả"); }
   const cot = (u.searchParams.get("order") || "id.asc").split(",")[0].split(".")[0];
   const ds = KHO[bang] = KHO[bang] || Array.from({ length: bang === "students" ? 2500 : bang === "study_sessions" ? 1500 : 3 }, (_, i) => ({ [cot]: i }));
   const off = +u.searchParams.get("offset") || 0;
@@ -66,6 +68,15 @@ sv.listen(0, async () => {
     new Set(ss).size === ss.length && Array.from({ length: 1500 }, (_, i) => i).every(i => ss.includes(i)));
   const tt = doc("tom-tat.json");
   kiem("tom-tat.json ghi số dòng + bảng lỗi", tt.bang.students === 2500 && HONG in tt.loi && tt.thoi_diem);
+
+  // --- VÒNG 2 23/12 T --- V3-MIGRATION đã bỏ 4 bảng cũ khỏi kho thật: thiếu chúng mà báo đỏ thì tuần nào cũng đỏ oan
+  hongBat = false; khongCo = ["student_progress", "review_logs", "daily_activity", "exercise_bank_sentences"];
+  const kho = { SUPABASE_URL: `http://127.0.0.1:${sv.address().port}`, SUPABASE_KEY: "k" };
+  kiem("V2-T: kho không còn 4 bảng V3 đã bỏ → vẫn XANH", (await chay(kho)).status === 0);
+  khongCo = ["students"];
+  kiem("V2-T: kho mất bảng đang dùng (students) → ĐỎ", (await chay(kho)).status === 1);
+  hongBat = true; khongCo = [];
+  await chay(kho);
 
   // --- ĐỀ XUẤT GỘP S2 D6: node kiem-thu/khoi-phuc.js <thư mục> <bảng> nạp lại một bảng từ bản sao lưu ---
   const khoiPhuc = (args, env) => new Promise(xong => {
