@@ -949,7 +949,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       ["không in lỗi máy cạnh lời 'Chưa tải được lựa chọn'", ["hoc-sinh.html"], /\(\$\{res\.loiNhieu\}\)|\$\{esc\(res\.loiNhieu\)\}/],
       ["không tìm thấy bộ chứa từ: bảo em tải lại trang", ["hoc-sinh.html"], /"Không tìm thấy bộ chứa từ này"/, /Không tìm thấy bộ chứa từ này — em tải lại trang/],
       ["trang thầy không gọi 'PG' / 'bạn'", ["admin.html"], /PG (thử lại|đóng ra|dễ|copy)|để bạn |bạn (đã|gán|đang|vẫn)/, /thầy\/cô dễ giao lại/],
-      ["chỉ đúng tên bộ lọc 'Đã tắt'", ["admin.html"], /lọc "đã bỏ"/, /lọc "Đã tắt"/],
+      ["chỉ đúng tên bộ lọc 'Đã cho nghỉ'", ["admin.html"], /lọc "(đã bỏ|Đã tắt)"/, /lọc "Đã cho nghỉ"/],
       ["không nhắc 'Trung tâm xử lý' (nay là Việc cần làm)", ["admin.html"], /"[^"]*Trung tâm xử lý/, /Duyệt nhanh ở Việc cần làm/],
       ["không nhắc nút 'xuất bản' không có thật", ["admin.html"], /"xuất bản"/, /không bộ nào đang công khai toàn trường/],
       ["hẹn ngày ôn: đúng tên mục 'Ôn tập hôm nay'", ["admin.html"], /mục "Cần ôn hôm nay"/, /mục "Ôn tập hôm nay"/],
@@ -967,10 +967,29 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       ["thầy: '3 từ chưa học được đưa vào' đọc thành 'chưa học được'", ["admin.html"], /từ chưa học được đưa vào/, /từ em chưa học đã vào lịch ôn/],
       ["thầy: không 'ép bậc 1', 'nâng bậc' trong lời báo", ["admin.html"], /Không (ép|nâng) được bậc/, /Chưa đưa được từ vào lịch ôn/],
       ["'Tỷ lệ' một cách viết", THAY, /Tỉ lệ/],
+      // ===== Vòng 2b (PG duyệt B6–B14, 23/12) — một việc một tên =====
+      ["B6: từ trễ chỉ gọi 'quá hạn', không 'bỏ quên' (nghe như trách em) / 'từ trễ'", MOI_TEP, /bỏ quên|từ trễ|\} trễ (1|≥)/i, /từ quá hạn trong bài hôm nay/],
+      ["B7: bộ thì 'trễ hạn', 'quá hạn' chỉ dành cho từ", MOI_TEP, /(?<!\p{L})bộ (giao )?(đã )?quá hạn|esc\((target|x\.title)\)\}(<\/b>)? (<b>)?quá hạn/iu],
+      ["B8: thanh % gọi 'mức nhớ'; 'thuộc' chỉ dành cho bậc 5", MOI_TEP, /mức thuộc|%\s*(<b>)?(thuộc|nhớ)(?!\p{L})|TB thuộc/iu],
+      ["B9: 'Giao' ở mọi nơi, không 'gán' (bỏ gán → thôi giao)", ["admin.html", ...MOI_TEP], /(?<!\p{L})gán(?!\p{L})/iu, /✕ thôi giao/],
+      ["B10: ngăn xếp bộ gọi 'thư mục', không 'nhóm'", ["admin.html"], /(tạo|tên|xóa|không|chưa phân|vào|chọn( cả)?|tất cả|thứ tự|được|lưu|trong) nhóm(?!\p{L}| (lớp|Zalo))|>Nhóm|"Nhóm/iu, /Tạo thư mục mới/],
+      ["B11: từ thôi học gọi 'cho nghỉ' (không tắt từ · xin bỏ · duyệt bỏ · miễn học)", ["hoc-sinh.html", "admin.html", "js/engine3.js"],
+        /tắt từ|từ đang tắt|>đã tắt<|>Đã tắt<|xin bỏ|duyệt bỏ|miễn học|Tắt các từ|xin cho nghỉ/i, /\} Xin nghỉ từ này<\/button>/],
+      ["B11: nút của thầy 'Duyệt cho nghỉ', bộ lọc 'Đã cho nghỉ'", ["admin.html"], /\} Duyệt<\/button>/, /\} Duyệt cho nghỉ<\/button>[\s\S]*/],
+      ["B12: câu trả lời gọi 'câu'; 'lượt' = một lần làm bài", ["admin.html", "hoc-sinh.html"],
+        /lượt (đúng|sai|trả lời|nghe|đầu ngày|đến hạn)|>Lượt<|chưa có lượt|chưa trừ lượt|(tongSai|tSai|x\.t)\} lượt/i, /<\/b> câu đúng/],
+      ["B14: nơi lưu dữ liệu gọi 'dữ liệu web (Supabase)'; 'kho' = kho câu hỏi", ["admin.html", "js/engine3.js"],
+        /kho supabase|phiên bản kho|kho (đã )?chưa chạy|kho đã (chạy|có đủ,)|"(• )?kho (đã có|chưa có)|"Kho chưa|từ (đã|chưa) vào kho|đối chiếu với kho</i, /Dữ liệu web \(Supabase\) chưa chạy đủ file SQL/],
     ];
     for (const [ten, tep, cam, co] of BANG) check("VÒNG 2 C: " + ten, () => {
       for (const t of tep) { const m = chuHien(t).match(cam); if (m) return `${t} còn "${m[0]}"`; }
       return !co || co.test(chuHien(tep[0])) ? true : `${tep[0]} thiếu ${co}`;
+    });
+
+    check("VÒNG 2 C B6: ô 'Từ đã quá hạn' = 0 mà còn từ chờ tới lượt thì không ghi 'không từ nào quá hạn' (dòng bộ ngay dưới ghi 'quá hạn 1 ngày')", () => {
+      const s = docTep("admin.html");
+      return s.includes('choHT ? `chưa tính ${choHT} từ chờ tới lượt` : "không từ nào quá hạn"')
+        && s.includes('cho.odCho ? `chưa tính ${cho.odCho} từ chờ tới lượt` : "không từ nào quá hạn"') ? true : "ô ghi 0 mà không nói 'chưa tính … chờ tới lượt'";
     });
 
     check("VÒNG 2 C: nhãn bộ ghi '2 ngày', không viết tắt '2n'", () => {

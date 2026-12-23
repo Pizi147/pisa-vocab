@@ -1033,7 +1033,7 @@ function overdueBadge(st, opts = {}) {
   const d = overdueDays(st);
   if (d === null) {
     if (!st || !st.stage) return opts.plain ? "" : `<span class="badge">chưa học</span>`;
-    if (laDaRetire(st)) return `<span class="badge">đã tắt</span>`;
+    if (laDaRetire(st)) return `<span class="badge">đã cho nghỉ</span>`;
     // Đã qua lần kiểm tra cuối của bậc 5 → nói thẳng là xong hẳn. Không được rơi
     // xuống nhánh "[lịch] N ngày nữa ôn" bên dưới: ngày hẹn cũ vẫn còn trong kho nên
     // nhãn sẽ hứa một buổi ôn KHÔNG BAO GIỜ tới.
@@ -1158,15 +1158,15 @@ function setSummaryBadge(i, opt = {}) {
   if (i.dlOver && i.unfinished)
     // ⚠️ HAI LOẠI "QUÁ HẠN" KHÁC NHAU, PHẢI NHÌN RA NGAY.
     //
-    //   [lịch] calendar TRỄ HẠN NỘP — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
-    //   [ngủ]  sleep    BỎ QUÊN ÔN  — từ đã tới ngày ôn theo lịch mà em không vào làm.
+    //   [lịch] calendar TRỄ HẠN (của BỘ) — hạn thầy/cô đặt đã qua mà em chưa học hết bộ.
+    //   [ngủ]  sleep    QUÁ HẠN (của TỪ) — từ đã tới ngày ôn theo lịch mà em không vào làm.
     //
     // Trước đây cả hai cùng icon cảnh báo và cùng màu đỏ, chỉ khác chữ nằm GIỮA câu —
     // PG phải đọc hết mới phân biệt được. Nay khác hẳn ICON và chữ khác nhau ngay
-    // TỪ ĐẦU ("Trễ hạn…" / "Bỏ quên…"), nên liếc qua là biết.
+    // TỪ ĐẦU ("Trễ hạn…" / "N từ quá hạn…"), nên liếc qua là biết.
     return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate} ngày · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có ${i.od} từ đã tới ngày ôn mà em không vào làm — lâu nhất ${i.odMax} ngày">${icon("sleep")} Bỏ quên ${i.od} từ · ${i.odMax} ngày</span>`;
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã qua ngày ôn mà chưa ôn — lâu nhất ${i.odMax} ngày">${icon("sleep")} ${i.od} từ quá hạn · ${i.odMax} ngày</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">${icon("clock")} ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
@@ -3451,7 +3451,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   // lượt ghi rơi vào nhánh trùng-lặp của tab khác vẫn làm _daGhi đầy đủ. Sang câu
   // sau lúc kho còn thiếu từ là bốn từ kia mất trắng — đúng lỗi V14 để lại.
   if (oXongCuoi === false) {
-    const e = new Error("Kho chưa nhận đủ các từ của câu này — em bấm lại nhé, "
+    const e = new Error("Web chưa lưu đủ các từ của câu này — em bấm lại nhé, "
       + "phần đã lưu không bị ghi hai lần.");
     e.conThieu = [];
     throw e;

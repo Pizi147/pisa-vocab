@@ -2091,7 +2091,7 @@
           // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
           // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
           ? `<button class="btn-sm btn-ghost" role="menuitem" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
-          : `<button class="btn-sm btn-ghost w-thuoc" role="menuitem" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Đã thuộc</button>`;
+          : `<button class="btn-sm btn-ghost w-thuoc" role="menuitem" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Xin nghỉ từ này</button>`;
       // B4: hai nút nằm trong menu ⋯ (mở/đóng ở nutTheoDuLieu("data-menu-tu") phía dưới)
       return `<div class="w-nut"><button class="btn-ghost nut-them" type="button" data-menu-tu aria-haspopup="menu" aria-expanded="false"
           aria-label="Thêm lựa chọn cho từ ${esc(ten)}">⋯</button><div class="w-menu" role="menu" hidden>${trai}${phai}</div></div>`;
@@ -2267,7 +2267,7 @@
       // ⚠️ Ghi hụt thì KHÔNG được báo thành công. Báo "đã gửi" mà kho không nhận
       // là em yên tâm chờ mãi một yêu cầu chưa bao giờ tồn tại.
       if (!ok) { toast("Chưa gửi được — mạng đang chập chờn, em thử lại nhé", true); return false; }
-      toast(`Đã gửi yêu cầu cho thầy/cô về từ "${term}". Trong lúc chờ, em vẫn học từ này bình thường nhé`);
+      toast(`Đã gửi lời xin nghỉ từ "${term}" cho thầy/cô. Trong lúc chờ, em vẫn học từ này bình thường nhé`);
       await napLai();
       return true;
     }
@@ -2511,8 +2511,6 @@
         odCon = ["od1", "od2"].filter(k => (bkOn[k] || []).length && !xongBatBuoc(k, bkOn, stOn))
           .reduce((n, k) => n + demConLai(k, bkOn, stOn).tu, 0);
       } catch (e) { console.warn("ô Cần ôn hôm nay:", e?.message || e); }
-      // Hôm qua em đã giữ chuỗi → từ quá hạn hôm nay là phần chờ tới lượt hôm qua, không phải "bỏ quên".
-      const homQuaDu = (act.ngayChuoi || []).includes(addDaysStr(-1));
       const phuCho = cho ? ` · ${cho} từ chờ tới lượt` : "";
       // Sáng sau ngày hụt, còn đóng băng: cùng số với chip Trang chủ (veDauTrangChu), không ghi 0.
       const giu = act.streak != null && !act.streak ? choGiuThat(act, tuChuoi) : 0;   // null = đọc hụt
@@ -2528,7 +2526,7 @@
              `trên ${live.length} từ của các bộ em có · ${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
         tile("sun", "flame", canOn ?? "—", "Cần ôn hôm nay",
              canOn == null ? "chưa tải được — thử mở lại trang"
-             : canOn ? (odCon ? `trong đó ${odCon} từ ${homQuaDu ? "quá hạn" : "bỏ quên"}` : "vào mục Ôn tập nhé") + phuCho
+             : canOn ? (odCon ? `${odCon} từ quá hạn trong bài hôm nay` : "vào mục Ôn tập nhé") + phuCho
              : cho ? `xong phần hôm nay${phuCho}` : "em đã ôn hết rồi") +
         // ⚠️ streak = null nghĩa là ĐỌC HỤT, không phải "đứt chuỗi". Hiện số 0 ở
         // đây là nói dối em rằng em vừa mất chuỗi vì mạng chập chờn.
@@ -2629,7 +2627,7 @@
           // không bị 25 badge đỏ giống hệt nhau làm mất ý nghĩa cảnh báo.
           const muc = od > 0 ? "bad" : (r._pct < 50 && t) ? "warn"
                     : looksMastered(r._pctNho) ? "good" : "";
-          const chuThich = od > 0 ? `Bỏ quên ${od} ngày` : (r._pct < 50 && t) ? "Còn yếu"
+          const chuThich = od > 0 ? `Quá hạn ${od} ngày` : (r._pct < 50 && t) ? "Còn yếu"
                     // ⚠️ "Nhớ tốt" chứ KHÔNG phải "Đã thuộc". Đây là ngưỡng mềm
                     // (mức nhớ ≥75%) để động viên em; "đã thuộc" thật là bậc 5,
                     // và đó là con số PG nhìn trên trang thầy/cô. Hai chữ giống
@@ -2677,7 +2675,7 @@
                 ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')" aria-label="Học lại từ này">${icon("refresh")}</button>`
                 : choDuyetTu
                   ? `<button class="btn-icon btn-sm" disabled data-tip="Đang chờ thầy/cô duyệt — trong lúc chờ em vẫn học từ này bình thường" aria-label="Đang chờ thầy/cô duyệt">${icon("clock")}</button>`
-                  : `<button class="btn-icon btn-sm ok" data-tip="Xin thầy/cô cho nghỉ từ này" data-thuoc="${r.id}" data-thuoc-ten="${esc(r.term)}" aria-label="Xin cho nghỉ từ này">${icon("check")}</button>`}
+                  : `<button class="btn-icon btn-sm ok" data-tip="Xin nghỉ từ này — thầy/cô duyệt rồi mới thôi học" data-thuoc="${r.id}" data-thuoc-ten="${esc(r.term)}" aria-label="Xin nghỉ từ này">${icon("check")}</button>`}
             </span>
           </div>`;
       }
@@ -2704,7 +2702,7 @@
         // Giấy & Mực bước 2: bộ là DÒNG PHẲNG .pg-bo (kẻ mảnh) trong thẻ thư mục, không
         // còn thẻ xám lồng trong thẻ; tối đa 2 nhãn (gấp nhất trước: hạn → bỏ quên → yếu).
         const nhanBo = [dlBadge,
-          ov.od ? `<span class="badge red">${icon("alert")} ${ov.od} bỏ quên</span>` : "",
+          ov.od ? `<span class="badge red">${icon("alert")} ${ov.od} từ quá hạn</span>` : "",
           weakN ? `<span class="badge orange">${icon("bulb")} ${weakN} yếu</span>` : ""]
           .filter(Boolean).slice(0, 2).join("");
         return `<details class="pg-bo" data-key="s:${sid}">
@@ -3448,7 +3446,7 @@
       document.getElementById("session-area").innerHTML = `
         <div class="card the-de listen-card">
           <button class="listen-btn" id="btn-play" title="Bấm để nghe" aria-label="Nghe từ">${icon("volume")}</button>
-          <p class="de-phu" id="play-left">Bấm loa để nghe — còn ${LISTEN_MAX_PLAYS} lượt nghe</p>
+          <p class="de-phu" id="play-left">Bấm loa để nghe — còn ${LISTEN_MAX_PLAYS} lần nghe</p>
           ${item.meaning ? `<p class="listen-hint">Nghĩa: <b>${esc(item.meaning)}</b></p>` : ""}
         </div>
         ${vungGoHtml(item, "Gõ từ em nghe được",
@@ -3467,7 +3465,7 @@
         if (!keu) {
           if (!free) {
             const el = document.getElementById("play-left");
-            if (el) el.innerHTML = "Máy của em chưa phát được tiếng — chưa trừ lượt nào. "
+            if (el) el.innerHTML = "Máy của em chưa phát được tiếng — chưa trừ lần nào. "
               + `Thử lại, hoặc <a href="#" id="btn-chu">xem từ bằng chữ</a>.`;
             const chu = document.getElementById("btn-chu");
             if (chu) chu.onclick = e => {
@@ -3485,7 +3483,7 @@
         // lỗi giữa lúc em đang làm bài.
         const oLeft = document.getElementById("play-left");
         if (oLeft) oLeft.textContent =
-          left ? `Bấm loa để nghe — còn ${left} lượt` : "Đã hết lượt nghe — cố nhớ lại nhé!";
+          left ? `Bấm loa để nghe — còn ${left} lần` : "Đã hết lần nghe — cố nhớ lại nhé!";
         const oNut = document.getElementById("btn-play");
         if (!left && oNut) oNut.disabled = true;
       };

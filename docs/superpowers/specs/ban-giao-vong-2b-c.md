@@ -1,0 +1,9 @@
+# Bàn giao — vòng 2b, session C (chữ & thuật ngữ)
+
+- Nhánh: `claude/vong-2b-c-chu` (từ `f97552a`). Không SQL, không PR, không tăng CACHE.
+- Xong: B6 · B7 · B8 · B9 · B10 · B11 · B12 · B14. Báo cáo: `docs/ra-soat/2026-12-23b-chu.md`.
+- **B13 bỏ — tên hiện tại đã đúng**: mục đỏ chỉ chứa từ trễ đúng 2 ngày (điều phối quyết 23/12).
+- Canh chữ: `kiem-thu/kiem-thu-3.js`, bảng `BANG`, các dòng "B6"…"B14" — soi cả tệp, chữ cũ quay lại là đỏ.
+- Đã gộp nhánh chung có L + G (`1c9b569`), đổi nốt "trễ hạn" (chuông, HAN_KHONG_AI) và "thôi giao" (hộp Xóa lớp). Kiểm: logic 1235 · SQL 173 · sao lưu 15, 0 lỗi; ảnh sáng + tối đã xem.
+- Đã gộp H (lần cuối), chạy `npm run dong-goi`, commit cả `web-dua-len-netlify/`. Còn lại: không — điều phối gộp C, tăng CACHE, đóng gói lại.
+- Lệnh kiểm: `npm test` (4 bộ) · `npm run test:mobile:goi` · `CHI=tien-do,quan-tri MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>`.
