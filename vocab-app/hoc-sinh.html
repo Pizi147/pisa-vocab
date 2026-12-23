@@ -34,6 +34,12 @@
       <a href="#" id="nav-review"><span data-ic="flame"></span><span>Ôn tập</span></a>
       <a href="#" id="nav-progress"><span data-ic="chart"></span><span>Tiến độ</span></a>
     </nav>
+    <!-- BẤM SỚM (vòng 2 H, 23/12): 3G tải code mất ~10 giây, trong lúc đó tab đã hiện mà bấm không ăn.
+         Nhớ cú bấm cuối, tô tab ngay; code tải xong (cuối trang) thì mở đúng màn ấy. -->
+    <script>document.querySelector(".topbar nav").addEventListener("click", function (e) {
+      var a = e.target.closest("a"); if (!a || window._sanSang) return;
+      e.preventDefault(); window._bamSom = a;
+      this.querySelectorAll("a").forEach(function (x) { x.classList.toggle("active", x === a); }); });</script>
     <span class="spacer"></span>
     <!-- MỘT nút tài khoản mở menu nhỏ (spec §5 Khung chung). <details> tự lo
          đóng/mở, bàn phím và trình đọc màn hình — không cần JS.
@@ -106,7 +112,7 @@
 
         <div class="home-phai">
           <div class="section-title"><h2>Bộ từ vựng của em</h2><span class="line"></span></div>
-          <div id="sets-list"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-the"></div><div class="sk sk-the"></div><div class="sk sk-the"></div></div></div>
+          <div id="sets-list"><div class="khung-cho" aria-busy="true" aria-label="Đang tải"><div class="sk sk-the"></div><div class="sk sk-the"></div><div class="sk sk-the"></div><p class="muted cho-lau">Đang tải bài của em… Mạng chậm thì chờ thêm vài giây nhé.</p></div></div>
         </div>
       </div>
     </div>
@@ -4331,7 +4337,8 @@
     window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _hoiCai = e; veMoiCai(); });
     window.addEventListener("appinstalled", () => { _hoiCai = null; veMoiCai(); });
     veMoiCai();
-    moManLucVao();
+    window._sanSang = true;
+    if (window._bamSom) window._bamSom.click(); else moManLucVao();
   </script>
 </body>
 </html>
