@@ -2418,12 +2418,12 @@
         if (them.length) {
           const { error } = await sb.from("srs_states").upsert(them,
             { onConflict: "student_id,word_id", ignoreDuplicates: true });
-          if (error) { toast("Không ép được bậc 1: " + error.message, true); return -1; }
+          if (error) { toast("Chưa đưa được từ vào lịch ôn: " + error.message, true); return -1; }
         }
         for (const lo of chiaLo(nang)) {
           const { error } = await sb.from("srs_states")
             .update({ stage: 1, next_review_date: todayStr(), auto_qua_han: true }).in("id", lo);
-          if (error) { toast("Không nâng được bậc: " + error.message, true); return -1; }
+          if (error) { toast("Chưa đưa được từ vào lịch ôn: " + error.message, true); return -1; }
         }
         return them.length + nang.length;
       } catch (e) {
@@ -2436,7 +2436,7 @@
       if (so < 0) return;                       // ghi hỏng → KHÔNG được đánh dấu xong
       const { error } = await sb.from("vocab_set_assignments").update({ deadline_done: true }).eq("id", asgId);
       if (error) return toast("Không lưu được: " + error.message, true);
-      toast(so ? `Đã đánh dấu xong · ${so} từ chưa học được đưa vào lịch ôn ở bậc 1`
+      toast(so ? `Đã đánh dấu xong · ${so} từ em chưa học đã vào lịch ôn (bậc 1)`
                : "Đã đánh dấu bộ này là xong — thôi nhắc nữa");
       pgStat._loaded = false;
       lamMoiChuong();
@@ -4461,7 +4461,7 @@
       const { error } = await sb.from("vocab_set_assignments").update({ deadline_done: v }).eq("id", id);
       el.disabled = false;
       if (error) { el.checked = !v; return toast("Chưa lưu được: " + error.message, true); }
-      toast(so ? `Đã lưu · ${so} từ chưa học được đưa vào lịch ôn ở bậc 1` : "Đã lưu");
+      toast(so ? `Đã lưu · ${so} từ em chưa học đã vào lịch ôn (bậc 1)` : "Đã lưu");
       if (v) { pgStat._loaded = false; lamMoiChuong(); }
     }
 

@@ -616,6 +616,15 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       ["không chữ máy: Reset · Engine · folder · deadline · tham số SRS · toàn hệ thống", ["admin.html"], /Reset tiến độ|Engine đã|\(folder\)|có deadline|tham số SRS|toàn hệ thống/, /Đưa tiến độ về 0/],
       ["nhắc đúng chữ trên nút Lưu (nút không có 💾)", ["admin.html"], /💾/],
       ["bộ chưa có câu: không dọa 'học sinh chưa học được bộ này'", ["admin.html"], /học sinh chưa học được bộ này/, /em vẫn làm được các dạng khác/],
+      // Lời PG 23/12: đọc bằng mắt người dùng (em lớp nhỏ · thầy/cô bận)
+      ["em: hết câu mới thì nói 'em đã làm hết câu mới', không 'kho câu hỏi mới của các từ'", ["hoc-sinh.html"], /Kho câu hỏi mới của các từ/, /Em đã làm hết câu mới của bộ này/],
+      ["em: chỉ thứ tự làm bằng chữ, không bằng màu 'mục đỏ'", ["hoc-sinh.html"], /mục đỏ trước/, /Làm lần lượt từ <b>trên xuống<\/b>/],
+      ["em: từ vừa sai nói 'vừa làm sai nên lùi bậc', không 'đang tụt tạm'", ["hoc-sinh.html"], /đang tụt tạm/, /vừa làm sai nên lùi bậc/],
+      ["em: thẻ chưa lưu được — không 'chưa cộng 5%'", ["hoc-sinh.html"], /chưa cộng 5%/],
+      ["em: câu nhắc Bỏ qua không đọc được hai nghĩa ('gần hết không được tính')", ["js/engine3.js"], /Lượt bấm Bỏ qua gần hết|lượt ôn toàn bấm/, /em bấm Bỏ qua gần hết nên chưa được tính/],
+      ["em: màn xong lượt — nói rõ chỉ lần làm đầu trong ngày mới tính", ["hoc-sinh.html"], /mới ảnh hưởng tới lịch ôn — làm lại/, /Lịch ôn chỉ tính <b>lần làm đầu trong ngày<\/b>/],
+      ["thầy: '3 từ chưa học được đưa vào' đọc thành 'chưa học được'", ["admin.html"], /từ chưa học được đưa vào/, /từ em chưa học đã vào lịch ôn/],
+      ["thầy: không 'ép bậc 1', 'nâng bậc' trong lời báo", ["admin.html"], /Không (ép|nâng) được bậc/, /Chưa đưa được từ vào lịch ôn/],
       ["'Tỷ lệ' một cách viết", THAY, /Tỉ lệ/],
     ];
     for (const [ten, tep, cam, co] of BANG) check("VÒNG 2 C: " + ten, () => {

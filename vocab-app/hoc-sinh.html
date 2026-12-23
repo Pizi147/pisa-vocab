@@ -1303,7 +1303,7 @@
       }).join("");
 
       document.getElementById("rh-nhac").innerHTML = tongTu
-        ? `${icon("bulb")}<span>Làm <b>mục đỏ trước</b> — từ để càng lâu càng dễ quên hẳn. Với từ mới, vào <b>Xem chi tiết</b> mở <b>Flashcard</b> trước rồi hãy làm bài.</span>`
+        ? `${icon("bulb")}<span>Làm lần lượt từ <b>trên xuống</b> — từ quá hạn để càng lâu càng dễ quên hẳn. Với từ mới, vào <b>Xem chi tiết</b> mở <b>Flashcard</b> trước rồi hãy làm bài.</span>`
         : "";
     }
 
@@ -1924,7 +1924,7 @@
         // ngay dưới. (Trang thầy/cô ghi "3/5" — PG chốt 08/2026 cho bảng của thầy/cô.)
         const bac = Math.max(0, Math.min(5, st?.stage ?? 0));
         const tipBac = bac === 0 ? "Chưa học — chưa vào lịch ôn"
-          : `Bậc nhớ ${bac}/5${st?.recover_stage ? ` — đang tụt tạm, cần leo lại về bậc ${st.recover_stage}` : ""}`;
+          : `Bậc nhớ ${bac}/5${st?.recover_stage ? ` — vừa làm sai nên lùi bậc, làm đúng lại sẽ về bậc ${st.recover_stage}` : ""}`;
         // Pop sticker đợt 2 (critique 18/11/2026): dòng từ từng nói trạng thái BỐN lần —
         // ô bậc, nhãn "Đang ôn/Đã thuộc", thanh %, nhãn lịch. Nay chỉ còn MỘT tín hiệu
         // trạng thái (ô bậc I–V) + MỘT cụm ngày (cungNgayHtml). Bỏ nhãn bậc bằng chữ (trùng
@@ -3053,7 +3053,7 @@
         // mức nhớ của từ bên trang Tiến độ — muốn biết thì nhìn ở đó.
       } catch (e) {
         bangCanhBao("fc-daxem",
-          "Em vẫn xem thẻ được, nhưng máy CHƯA ghi nhận từ này (chưa cộng 5%). "
+          "Em vẫn xem thẻ được, nhưng máy CHƯA ghi là em đã xem thẻ này. "
           + "Bấm Thử lại khi mạng ổn hơn.",
           () => ghiDaXemThe(wid, phien, viTri));
       } finally { _dangGhiDaXem.delete(khoa); }
@@ -3228,7 +3228,7 @@
           <span class="bao-ico">${icon(res.outOfQ?.length ? "alert" : "check")}</span>
           <h2>Không còn bài cho dạng này</h2>
           <p class="muted">${res.outOfQ?.length
-            ? 'Kho câu hỏi mới của các từ trong bộ đã hết (hoặc em đã trả lời đúng hết). Em nhắn thầy/cô thêm câu, hoặc thử dạng "Chọn nghĩa đúng" (lúc nào cũng có bài).'
+            ? 'Em đã làm hết câu mới của bộ này. Em nhắn thầy/cô thêm câu, hoặc thử dạng "Chọn nghĩa đúng" (lúc nào cũng có bài).'
             : "Không có từ nào cần làm ở lượt này (em đã làm đúng hết ở lượt trước)."}</p>
           <div class="nut-hang">
             <button class="btn-sun" onclick="openModePicker()">Chọn dạng khác</button>
@@ -4043,7 +4043,7 @@
           <h2>Xong lượt ${roundNo}/${REVIEW_MAX_ROUNDS}${wrongN || !tong ? "" : " " + icon("sparkles")}</h2>
           ${kqSoHtml(r)}
           ${msg ? `<p class="muted">${msg}</p>` : ""}
-          <p class="muted xong-ghi">Chỉ kết quả ở <b>lượt đầu trong ngày</b> mới ảnh hưởng tới lịch ôn — làm lại chỉ để em nhớ chắc hơn.</p>
+          <p class="muted xong-ghi">Lịch ôn chỉ tính <b>lần làm đầu trong ngày</b>. Làm lại là để em nhớ chắc hơn.</p>
           ${nutXongHtml([nutLamLai, ...nutMucKhac, nutFc], `<div class="nut-hang phu">
             ${nutVe("home", "home", "Trang chủ", "showHome()")}
             ${nutVe("hub", "flame", "Ôn tập", "showReviewHub()")}

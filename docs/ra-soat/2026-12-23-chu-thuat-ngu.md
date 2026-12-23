@@ -41,6 +41,26 @@ Cột cuối: ✓ thống nhất · ✎ đã sửa đợt này · → số đề
 | **kho** | (thầy) kho câu hỏi; (chuông) kho dữ liệu Supabase | không dùng nữa ✎ | "Kho câu hỏi" **và** "Kho Supabase", "Kho chưa chạy đủ file" | cả hai | → 8 |
 | **dạng bài** | 9 kiểu bài tập | tên đầy đủ ("Chọn nghĩa đúng"…) | nay cùng tên với em (trước "TN nghĩa", "Nối nghĩa" ✎) | — | ✎ |
 
+### 1b. Em / thầy đọc từ này sẽ hiểu là gì?
+
+Lời PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!"
+Đây là suy đoán của người rà khi đọc như em lớp nhỏ / thầy đang vội — **chưa hỏi em hay thầy/cô nào**. Chỉ ghi các từ dễ hiểu sai.
+
+| Từ | Em / thầy dễ hiểu là | Thật ra là | Xử lý |
+|---|---|---|---|
+| "Đã thuộc" (nút trong menu ⋯) | Em: "em đánh dấu đã thuộc, xong rồi" | Em xin nghỉ từ, phải chờ thầy/cô duyệt, vẫn phải học tiếp | → 7 |
+| "Bỏ quên 4 từ" | Em: "mình bị trách", hoặc "mình đã quên 4 từ" | 4 từ tới ngày ôn mà em chưa vào làm | → 4 |
+| "Quá hạn 2 ngày" (tên mục) | Em: từ trễ đúng 2 ngày | Trễ từ 2 ngày trở lên | → 9 |
+| "lượt 1/3" | Em: "câu 1 trong 3" | Lần làm thứ nhất, hôm nay được làm 3 lần | giữ; đã có "Câu 4/12" tách riêng |
+| "Bậc nhớ 3/5 — đang tụt tạm" | Em: không hiểu | Vừa sai nên lùi, làm đúng lại sẽ về bậc cũ | ✎ |
+| "mục đỏ trước" | Em không để ý màu: không biết mục nào | Mục quá hạn, nằm trên cùng | ✎ |
+| "Lượt bấm Bỏ qua gần hết không được tính" | Em: "bỏ qua … gần hết … không tính?" | Lượt em bấm Bỏ qua gần hết thì không tính vào chuỗi | ✎ |
+| "3 từ chưa học được đưa vào lịch ôn" | Thầy đọc lướt: "3 từ chưa học được" | 3 từ em chưa học, đã đưa vào lịch ôn | ✎ |
+| "Mức thuộc 80%" | Thầy: "em đã thuộc 80%, gần xong" | Thanh % tính từ bậc + tỷ lệ đúng; "đã thuộc" là chuyện khác (bậc 5) | → 1 |
+| "Tắt từ" | Thầy: ẩn từ khỏi bộ của cả lớp | Chỉ em này thôi học từ đó | → 7 |
+| "Gán" | Thầy: chữ máy, phải nghĩ | Giao bộ cho lớp / em | → 2 |
+| "Kho chưa chạy đủ file" | Thầy: kho câu hỏi thiếu câu | Phải dán file SQL vào Supabase | → 8 |
+
 ## 2. Đã sửa (mỗi dòng có phép thử ĐỎ → XANH, tên bắt đầu "VÒNG 2 C")
 
 ### Chữ phía em
@@ -56,6 +76,8 @@ Cột cuối: ✓ thống nhất · ✎ đã sửa đợt này · → số đề
 | 8 | Mạng yếu: cuối câu in kèm lỗi máy "(Failed to fetch)" | bỏ |
 | 9 | "Bấm ↩ Học lại" (nút không còn ký hiệu ↩) · "Không tìm thấy bộ chứa từ này" · biểu đồ "kho không có từ nào" · hạn của bộ ghi "quá hạn" | 'Bấm "Học lại"' · "— em tải lại trang nhé" · "em không có từ nào" · "trễ hạn" |
 
+| 9b | Đọc lại bằng mắt em nhỏ: "Kho câu hỏi mới của các từ trong bộ đã hết" · "Làm mục đỏ trước" · "đang tụt tạm" · "chưa cộng 5%" · "Lượt bấm Bỏ qua gần hết không được tính" · "Chỉ kết quả ở lượt đầu trong ngày mới ảnh hưởng tới lịch ôn" | "Em đã làm hết câu mới của bộ này" · "Làm lần lượt từ trên xuống" · "vừa làm sai nên lùi bậc, làm đúng lại sẽ về bậc 5" · "máy chưa ghi là em đã xem thẻ này" · "Lượt vừa rồi em bấm Bỏ qua gần hết nên chưa được tính" · "Lịch ôn chỉ tính lần làm đầu trong ngày" |
+
 ### Chữ trang thầy
 | # | Trước | Sau |
 |---|---|---|
@@ -68,6 +90,8 @@ Cột cuối: ✓ thống nhất · ✎ đã sửa đợt này · → số đề
 | 16 | Lịch sử một từ: "TN nghĩa", "Nối nghĩa", có dạng còn hiện mã máy `listen_type` | cùng tên em thấy: "Chọn nghĩa đúng", "Nghe rồi viết"… |
 | 17 | Lúc gọi "PG", lúc "bạn" | "thầy/cô" hoặc bỏ chủ ngữ |
 | 18 | "xoá" lẫn "xóa", "khoá" lẫn "khóa", "Tỉ lệ" lẫn "Tỷ lệ" (có hộp ghi cả hai kiểu) | một kiểu: xóa · hủy · khóa · tùy · Tỷ lệ |
+
+| 18b | "3 từ chưa học được đưa vào lịch ôn" (đọc thành "chưa học được") · "Không ép được bậc 1" | "3 từ em chưa học đã vào lịch ôn (bậc 1)" · "Chưa đưa được từ vào lịch ôn" |
 
 ### Tiếp cận
 | # | Chuyện gặp phải (trước) | Sau |
