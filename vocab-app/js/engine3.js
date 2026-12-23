@@ -1328,7 +1328,6 @@ async function _loadSetBundleThat(studentId, setId) {
   };
 }
 const v3SynsOf = w => (w.word_senses || []).flatMap(se => (se.word_synonyms || []).map(sy => sy.synonym_text));
-const v3FirstDef = w => w.word_senses?.[0]?.definition || "";
 
 // ============================================================
 // TỪ ĐA NGHĨA / ĐA LOẠI TỪ
