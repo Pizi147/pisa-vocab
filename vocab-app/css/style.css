@@ -1621,6 +1621,9 @@ details.card > summary:hover { color: var(--accent); }
 .sk-the { height: 110px; margin-bottom: 12px; }
 .sk-chu { display: inline-block; width: 140px; height: 1em; vertical-align: middle; }
 .khung-cho { width: 100%; }
+/* Chờ quá 3 giây mới hiện chữ (mạng nhanh không thấy) — hiện một lần, không chuyển động. */
+.cho-lau { text-align: center; animation: choLau 1ms 3s backwards; }
+@keyframes choLau { from { visibility: hidden; } }
 
 /* ============================================================
    LUẬT CHUNG: HÀNG "CHỮ BÊN TRÁI + NÚT BÊN PHẢI"  (PG chốt 03/09/2026)

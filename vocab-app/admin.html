@@ -52,6 +52,12 @@
       </span>
       <a href="#" data-tab="progress"><span class="nav-ico"><span data-ic="chart"></span></span>Tiến độ</a>
     </nav>
+    <!-- BẤM SỚM (vòng 2 H, 23/12): 3G tải code mất ~10 giây, trong lúc đó tab đã hiện mà bấm không ăn.
+         Nhớ cú bấm cuối, tô tab ngay; code tải xong (cuối trang) thì mở đúng màn ấy. -->
+    <script>document.querySelector(".topbar nav").addEventListener("click", function (e) {
+      var a = e.target.closest("a"); if (!a || window._sanSang) return;
+      e.preventDefault(); window._bamSom = a;
+      this.querySelectorAll("a").forEach(function (x) { x.classList.toggle("active", x === a); }); });</script>
     <span class="spacer"></span>
     <!-- ⚠️ MỘT BỌC CHO CẢ CỤM PHẢI. Thanh trên nay được xuống dòng (xem .topbar
          trong style.css); không bọc lại thì lúc chật sẽ có đúng một nút lẻ rớt
@@ -9230,7 +9236,8 @@
       applyHash();
     });
 
-    applyHash();
+    window._sanSang = true;
+    if (window._bamSom) window._bamSom.click(); else applyHash();
     veChipVuaXem();
 
     // ============================================================
