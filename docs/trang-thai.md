@@ -17,7 +17,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
 - Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
-- Đợt A đang chạy (agent trong session này, giao 19:40 UTC): click-path em → 2026-12-25-click-path-hoc-sinh.md · click-path thầy → 2026-12-25-click-path-thay.md · lỗi im lặng → 2026-12-25-loi-im-lang.md · đo tốc độ (scratchpad toc-do-2512.txt). Giao diện + a11y: chạy sau khi đo tốc độ xong.
+- Đợt A: XONG tốc độ (2026-12-25-toc-do.md: V27 → chuông 16→6,7 s) · lỗi im lặng 12 mục · click-path em 15 (mục 1 giao thêm E) · click-path thầy 14 (mục 1–4 giao thêm T = RS-T1..4, 20:15 UTC). Còn chạy: agent giao diện → 2026-12-25-giao-dien.md. Điều phối đang sửa web giả (mo-web-gia.js: giữ phép bọc ghi + is_active mặc định; phép thử ở kiem-thu-mobile.js) — phải xong TRƯỚC đợt B.
 
 ## Hàng chạy kiểm
 - (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
