@@ -142,10 +142,12 @@ Cách làm: nạp phần dùng chung của `kiem-thu.js` đúng như `kich-ban-c
 
 ## Điều phối (sau khi Q và W báo xong)
 ### Task D1: Rà + gộp
-- [ ] Rà diff từng nhánh: chỉ chạm tệp trong kế hoạch (`git diff --stat`), không đụng `vocab-app/`. Gộp Q rồi W vào `claude/compassionate-rubin-t1n5qm`; `npm test` + `npm run test:mobile:goi` 0 lỗi. Không đổi web → không tăng CACHE, không `dong-goi`; `find web-dua-len-netlify -name .claude -o -name thiet-ke` → rỗng. Xoá `docs/superpowers/specs/2026-12-24-tham-khao-pisa-tracking/` (chỉ để hai session đọc).
+- [x] Rà diff từng nhánh: chỉ chạm tệp trong kế hoạch (`git diff --stat`), không đụng `vocab-app/`. Gộp Q rồi W vào `claude/compassionate-rubin-t1n5qm`; `npm test` + `npm run test:mobile:goi` 0 lỗi. Không đổi web → không tăng CACHE, không `dong-goi`; `find web-dua-len-netlify -name .claude -o -name thiet-ke` → rỗng. Xoá `docs/superpowers/specs/2026-12-24-tham-khao-pisa-tracking/` (chỉ để hai session đọc).
 ### Task D2: Session mới thấy đủ
-- [ ] Mở hai session ngắn từ nhánh điều phối — môi trường "PG" và "Default" — đề bài: liệt kê skill + agent đang có, chạy `search.py` của ui-ux-pro-max, rồi dừng. Đạt: đủ tên ở spec §8, `impeccable` chỉ MỘT lần, không lỗi hook.
-- [ ] Môi trường "Default" thiếu superpowers / ponytail (plugin cài bởi hook chỉ hiện từ session sau) → ghi vào `quy-trinh` (môi trường chính là "PG") và báo thầy một dòng; không chặn đợt.
-- [ ] `impeccable` hiện hai lần → bỏ `.claude/skills/impeccable` khỏi repo (giữ 5 agent), thêm vào `session-start.sh`: thiếu `~/.claude/skills/impeccable` thì chép từ pbakaus/impeccable (như setup script môi trường "PG"); kiểm lại D2.
+- [x] Mở hai session ngắn từ nhánh điều phối — môi trường "PG" và "Default" — đề bài: liệt kê skill + agent đang có, chạy `search.py` của ui-ux-pro-max, rồi dừng. Đạt: đủ tên ở spec §8, `impeccable` chỉ MỘT lần, không lỗi hook.
+- [x] Môi trường "Default" thiếu superpowers / ponytail (plugin cài bởi hook chỉ hiện từ session sau) → ghi vào `quy-trinh` (môi trường chính là "PG") và báo thầy một dòng; không chặn đợt.
+- [x] `impeccable` hiện hai lần → bỏ `.claude/skills/impeccable` khỏi repo (giữ 5 agent), thêm vào `session-start.sh`: thiếu `~/.claude/skills/impeccable` thì chép từ pbakaus/impeccable (như setup script môi trường "PG"); kiểm lại D2.
 ### Task D3: Đưa lên + báo thầy
-- [ ] PR, GitHub xanh, merge. Báo thầy theo mẫu spec §6.6 + bảng đề xuất từ lượt người dùng thử đầu (giọng người dùng, mức b / c), hỏi thầy duyệt.
+- [x] PR, GitHub xanh, merge. Báo thầy theo mẫu spec §6.6 + bảng đề xuất từ lượt người dùng thử đầu (giọng người dùng, mức b / c), hỏi thầy duyệt.
+
+**Kết quả (24/12):** D1 gộp Q + W, 0 lỗi · D2 hai session (PG + Default) đủ skill/agent, impeccable một bản, superpowers + ponytail có ngay session đầu, không lỗi hook → không phải bỏ impeccable, không phải ghi gì thêm cho Default · D3 PR #122 merge (b8f5cb2, GitHub xanh). Thêm: `kiem-thu.yml` chỉ đòi tăng cache khi PR đổi `vocab-app/`. Bảng đề xuất: `docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md`.
