@@ -1,0 +1,2 @@
+karpathy-guidelines (forrestchang/andrej-karpathy-skills) — giấy phép MIT.
+Repo gốc không có tệp LICENSE riêng; giấy phép ghi ở README.md (mục "License": MIT) và ở frontmatter SKILL.md (`license: MIT`).
