@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #122, b8f5cb2). main có PR #97–#122. Cache v197.
-- Session con (giao 19:26 UTC 24/12, Opus high, môi trường PG): E session_01QgWEDDhR9VpNR3ZgALSU4n nhánh claude/ndt-e (trang em: E1–E4) · T session_01QgWEDBEgkMJe2T43dx8qkb nhánh claude/ndt-t (trang thầy: T1–T3). Kế hoạch docs/superpowers/plans/2026-12-24-sua-theo-nguoi-dung-thu.md. Cả hai tự send_message khi xong. Lịch dự phòng trig_01NgtCVTY7sL7qRoUDqtzbgC 21:57 UTC. S, Q, W, D2 đã archive.
+- Session con (giao 19:26 UTC 24/12, Opus high, môi trường PG): E session_01QgWEDDhR9VpNR3ZgALSU4n nhánh claude/ndt-e (trang em: E1–E4) · T session_01QgWEDBEgkMJe2T43dx8qkb nhánh claude/ndt-t XONG 33dae61 (1249·183·318·15 + goi 318; chỉ chạm tệp kế hoạch; chưa chắc 1–5 ở bàn giao → bảng rà soát; mời /code-review high T1). Kế hoạch docs/superpowers/plans/2026-12-24-sua-theo-nguoi-dung-thu.md. Cả hai tự send_message khi xong. Lịch dự phòng trig_01NgtCVTY7sL7qRoUDqtzbgC 21:57 UTC. S, Q, W, D2 đã archive.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
