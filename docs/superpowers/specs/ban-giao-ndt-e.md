@@ -17,7 +17,12 @@ Nhánh `claude/ndt-e` từ `claude/compassionate-rubin-t1n5qm` · kế hoạch `
 - "LƯU XONG MỘT CÂU là phải tính lại": canh qua `luuCau`.
 
 ## Còn lại
-E-cuối: `npm test` 4 bộ + `npm run test:mobile:goi`, báo điều phối.
+Không. Chờ điều phối gộp (CACHE v198).
+
+## Chưa chắc / cho điều phối
+- B1 + B2: nút lớn đếm từ của CẢ các mục ("3 từ"), bài đầu chỉ là mục từ trễ (vd "Câu 1/1"). Đầu bài đã nói "làm từ trễ trước" nhưng hai số vẫn khác nhau ở ca này; nhờ người dùng thử xem có còn khó hiểu.
+- A5: chưa nâng nhãn thanh dưới (12,5px), dấu "?" và số % trong thanh mức nhớ — cùng ngoại lệ trang thầy đang dùng.
+- B3: mốc 4,5 giây đo trên mạng giả; mạng 4G yếu thật cần máy thật.
 
 ## Lệnh kiểm
 `npm run dong-goi` · `npm test` · `npm run test:mobile:goi` (khối `NDT E` cuối `kiem-thu/kiem-thu-mobile.js`)

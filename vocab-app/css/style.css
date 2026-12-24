@@ -2972,6 +2972,7 @@ details.card > summary:hover { color: var(--accent); }
   padding: 4px 12px; border-radius: var(--r-full);
   background: var(--bg2); color: var(--text); font-weight: 500;
 }
+.xong-hom-nay .xong-chuoi + button { margin-top: var(--s-3); }   /* không có câu "làm gì tiếp" ở giữa (A6 24/12) */
 .xong-chuoi .ic { color: var(--accent); }
 .man-xong .xong-hom-nay > button { width: 100%; min-height: 48px; }
 /* có khối chúc mừng ở trên thì "Xong lượt" chỉ còn là tiêu đề phụ của phần số liệu */
