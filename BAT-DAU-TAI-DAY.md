@@ -143,7 +143,7 @@ chặn tải `js/*.js` và `css/*.css` → mất hết giao diện, báo lỗi
   mọi tên hàm nhắc trong đó đều có thật.
 - `CACH-DEPLOY-NETLIFY.md` — chạy thử tại máy + deploy, kèm bảng đối chiếu triệu chứng lỗi
 - `HUONG-DAN-BACKUP-GITHUB.md` — GitHub Desktop: lấy bản mới về máy, cất bản lưu
-- `HUONG-DAN-CHAY-SQL.md` — cách chạy một file SQL; V24–V26 đã chạy, mỗi file làm gì
+- `HUONG-DAN-CHAY-SQL.md` — cách chạy một file SQL; V24–V26 đã chạy, V27 đang chờ; mỗi file làm gì
 - `HUONG-DAN-SAO-LUU.md` — sao lưu dữ liệu hằng tuần, khôi phục
 - `HUONG-DAN-DOAN-TU.md` · `HUONG-DAN-GAME-NHAP.md` — trò chơi cả lớp · game nháp
 - `HUONG-DAN-CO-CHE-VA-THAM-SO.md` — luật ôn và từng ô ở tab Cài đặt (cho PG đọc).
@@ -704,7 +704,7 @@ sửa lại theo đây. (Có phép thử canh — tìm *"sáu điều chốt"* t
 | 4 | **"Có học" — ba đường** (bản 4, 02/09) | `laNgayCoHoc`: **10 câu ĐÃ LƯU, không tính Bỏ qua** (`MOC_CAU_CO_HOC`, `cauTinhNgayHoc` — G1 10/12/2026) · **hoặc** đạt chuỗi hôm đó · **hoặc** ngày rảnh + ≥ 20 từ đang học (dù hôm đó làm thêm câu nào). Em làm 1–9 câu mà không có hai đường kia thì gọi đúng tên: *"mới vào làm vài câu"*. |
 | 5 | **Hai ngưỡng "đã thuộc", đừng trộn** | Trang của **em** dùng mốc **mềm 75%** để động viên (`looksMastered`). Trang **thầy/cô** và mọi thống kê chỉ công nhận **bậc 5** (`NHOM_TU.DA_THUOC`). |
 | 6 | **ĐỪNG ĐOÁN kho đang ở bản mấy** | Bảng này không ghi số bản nữa — nó cũ đi sau mỗi file mới và người đọc sau lại tin nhầm. Muốn biết thì **hỏi kho**: `select phien_ban_ghi_luot();`, rồi so với `KHO_CAN_BAN` trong `engine3.js`. Chuông bên Quản trị cũng tự làm đúng việc đó và gọi tên từng file còn phải dán. |
-| 6b | **Thiếu file SQL: ba mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **các em không làm bài được** (V15, V16 — web bỏ đường ghi cũ 23/12) hoặc **mất kết quả học thật**. **V19–V23, V25** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. **V24, V26** (`KHO_BAN_DOI_LUAT`): chưa dán thì web giữ luật cũ, cũng không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
+| 6b | **Thiếu file SQL: ba mức, đừng doạ nhầm** | **V13–V18** đổi cách ghi lượt trả lời / đóng buổi / dấu bậc 5 → chưa dán là **các em không làm bài được** (V15, V16 — web bỏ đường ghi cũ 23/12) hoặc **mất kết quả học thật**. **V19–V23, V25, V27** (`KHO_BAN_CHI_TOC_DO`) chỉ là chỉ mục và hàm đếm sẵn → chưa dán thì web **chậm hơn**, không mất gì. **V24, V26** (`KHO_BAN_DOI_LUAT`): chưa dán thì web giữ luật cũ, cũng không mất gì. Doạ sai một lần là lần sau PG bỏ qua cả lời nhắc thật. |
 
 ---
 

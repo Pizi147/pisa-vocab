@@ -49,6 +49,7 @@ const gui = (res, buf) => new Promise(xong => {
 });
 globalThis.V21 = globalThis.V22 = globalThis.V23 = true;
 globalThis.V25 = process.env.V25 === "1";   // V25=1: kho đã chạy V25 (Tổng quan nhận số tính sẵn)
+globalThis.V27 = process.env.V27 === "1";   // V27=1: kho đã chạy V27 (gom số cho chuông, Lớp & HS, Tiến độ)
 // Kho giả dựng ngày theo giờ UTC, còn web tính "hôm nay" theo giờ VN. Từ 17h UTC tới
 // nửa đêm hai bên lệch một ngày và cảnh đo đổi hẳn (bài ôn trống...). Dựng kho ở 12h trưa
 // giờ VN của chính ngày hôm nay (giờ VN) để số đo không phụ thuộc giờ chạy.
@@ -94,7 +95,7 @@ const CLIENT = `;(function(){
 // do-toc-do.js thiếu: không có thì web đi đường lui "ghi ba bước" và số đo trả lời sai.
 function rpcGhi(ten, a) {
   DB.study_sessions = DB.study_sessions || [];
-  if (ten === "phien_ban_ghi_luot") return { data: 26, error: null };
+  if (ten === "phien_ban_ghi_luot") return { data: globalThis.V27 ? 27 : 26, error: null };
   if (ten === "lay_hoac_tao_phien_v16") {
     const cu = DB.study_sessions.find(x => x.student_id === a.p_student && x.kind === a.p_kind && x.status === "in_progress"
       && String(x.set_id || "") === String(a.p_set || "") && String(x.mode || "") === String(a.p_mode || ""));
