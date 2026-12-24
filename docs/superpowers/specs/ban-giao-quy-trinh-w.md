@@ -6,10 +6,12 @@ Session: https://claude.ai/code/session_01QgWEDESgenTXXt2H61a6C5 · điều ph�
 - Commit cuối: (cập nhật khi commit)
 
 ## Đã xong
-- W1 web giả `kiem-thu/mo-web-gia.js` + `web-gia-canh.js` — đang chạy kiểm xanh.
+- W1 web giả `kiem-thu/mo-web-gia.js` + `web-gia-canh.js` — commit 195135c, test:mobile + goi 313/313.
+- W2 ngày giả (`--ngay`, POST /__ngay, `lopNgay` tách ra kich-ban-ngay.js) + mạng (`--mang cham|loi`, POST /__mang) + đăng nhập thật (mật khẩu abc123) — đang chạy npm test + goi.
+- W3 nháp: `.claude/skills/nguoi-dung-thu/{SKILL,tinh-huong}.md`, `.claude/agents/nguoi-dung-thu.md`.
 
 ## Còn lại
-- W2 ngày giả + mạng chậm / lỗi · W3 skill + agent `nguoi-dung-thu` · W4 chạy thử lần đầu + báo cáo.
+- W2 chờ kiểm xanh · W3 kiểm grep · W4 chạy thử lần đầu + báo cáo · merge nhánh điều phối · GitHub xanh · báo điều phối.
 
 ## Lệnh kiểm
 - `npm --prefix kiem-thu ci` (lần đầu) · `npm run test:mobile` · `npm run test:mobile:goi` · `npm test` (4 bộ).

@@ -41,6 +41,8 @@ function themCanh(DB) {
       question_id: null, exercise_kind: "cloze_mc", result: k ? "wrong" : "correct", is_first_of_day: true, answered_at: iso(-d) }));
     DB.study_sessions.push({ id: "canh-flow" + d, student_id: "s1", kind: "flow", status: "completed", session_date: ds(-d) });
   }
+  // đăng nhập thật ở dang-nhap.html: trang so sha256 của mật khẩu gõ vào → mọi em mật khẩu "abc123"
+  DB.students.forEach(s => { s.password_hash = require("crypto").createHash("sha256").update("abc123").digest("hex"); });
   return DB;
 }
 

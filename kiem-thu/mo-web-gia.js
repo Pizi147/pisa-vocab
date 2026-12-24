@@ -1,10 +1,12 @@
 // WEB GIẢ CÓ NHỚ cho người dùng thử (spec 2026-12-24 §6.4).
-//   node kiem-thu/mo-web-gia.js [--cong N]
+//   node kiem-thu/mo-web-gia.js [--cong N] [--mang cham|loi] [--ngay YYYY-MM-DD]
+//   Đổi lúc đang chạy: POST /__ngay {"ngay":"YYYY-MM-DD"} (có hiệu lực từ lần nạp trang kế) · POST /__mang {"mang":"cham"|"loi"|null}
 // Phục vụ vocab-app/ thật; thay js/supabase.js bằng một lớp chuyển mọi lệnh kho về máy chủ này, nơi kho giả
 // CÓ NHỚ của kiem-thu.js (sbMock + DB) trả lời → em làm bài thì trang thầy thấy, tải lại trang vẫn còn.
 // Không đụng kho thật: js/config.js trả bản giả, service worker bị chặn (để không giữ lớp giả cũ).
 const fs = require("fs"), path = require("path"), http = require("http");
 const { themCanh } = require("./web-gia-canh.js");
+const { lopNgay } = require("./kich-ban-ngay.js");
 const APP = path.join(__dirname, "..", "vocab-app"), PHONG = path.join(__dirname, "phong");
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".woff2": "font/woff2" };
@@ -17,7 +19,8 @@ function napKho() {
 }
 
 // Lớp giả chạy trong trình duyệt: from(...) ghi lại chuỗi lệnh (Proxy), gửi khi `then`; rpc gửi ngay.
-const lopGia = em => `(() => {
+const lopGia = (em, lech) => `(() => {
+  ${lech ? `window.Date = (${lopNgay})(Date, () => ${lech});` : ""}
   const vai = new URLSearchParams(location.search).get("vai");
   if (vai === "em") { localStorage.setItem("vocab_student", ${JSON.stringify(JSON.stringify(em))}); localStorage.setItem("vocab_guide_seen_${em.id}", "1"); }
   if (vai === "thay") localStorage.setItem("vocab_admin", "1");
@@ -52,16 +55,40 @@ async function chayLenh(K, than) {
   } catch (e) { return { data: null, error: { message: String(e && e.message || e) } }; }
 }
 
-async function moWebGia({ cong = 0, thuMuc = APP } = {}) {
+// Ngày giả: lệch = số ngày (VN) từ hôm nay thật tới `ngay`, giữ nguyên giờ trong ngày. Máy chủ đổi globalThis.Date
+// (kho giả tính "hôm nay" theo nó), trang nhận cùng lệch qua lớp giả. dong() trả lại đồng hồ thật.
+// shortcut: một đồng hồ chung cho cả tiến trình — đừng mở hai web giả có ngày giả cùng lúc trong một tiến trình.
+function dongHo() {
+  const RD = Date, homNay = () => new RD(RD.now() + 7 * 3600e3).toISOString().slice(0, 10), ms = d => RD.UTC(...d.split("-").map((x, i) => +x - (i === 1)));
+  const o = { lech: 0, dat(ngay) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ngay || "")) throw new Error("ngày phải dạng YYYY-MM-DD: " + ngay);
+    o.lech = ms(ngay) - ms(homNay());
+    if (globalThis.Date === RD) globalThis.Date = lopNgay(RD, () => o.lech);
+  }, traLai() { globalThis.Date = RD; } };
+  return o;
+}
+
+async function moWebGia({ cong = 0, mang = null, ngay = null, thuMuc = APP } = {}) {
+  const gio = dongHo();
+  if (ngay) gio.dat(ngay);          // TRƯỚC khi nạp kho: dữ liệu giả tính theo ngày giả
   const K = napKho();
   themCanh(K.DB);
   const em = K.DB.students.find(s => s.id === "s1");
   const traVe = (res, ma, loai, than) => { res.writeHead(ma, { "Content-Type": loai, "Cache-Control": "no-store" }); res.end(than); };
   const server = http.createServer(async (req, res) => {
     const duong = decodeURIComponent(req.url.split("?")[0]);
-    if (req.method === "POST" && duong === "/__kho")
-      return traVe(res, 200, "application/json", JSON.stringify(await chayLenh(K, JSON.parse(await doc(req) || "{}"))));
-    if (duong === "/js/supabase.js") return traVe(res, 200, MIME[".js"], lopGia({ id: em.id, display_name: em.display_name, class_id: em.class_id }));
+    if (req.method === "POST" && duong.startsWith("/__")) {
+      let than; try { than = JSON.parse(await doc(req) || "{}"); } catch (e) { return traVe(res, 400, "application/json", JSON.stringify({ error: { message: "thân không phải JSON" } })); }
+      if (duong === "/__ngay") { try { gio.dat(than.ngay); } catch (e) { return traVe(res, 400, "application/json", JSON.stringify({ error: { message: e.message } })); }
+        return traVe(res, 200, "application/json", JSON.stringify({ ngay: than.ngay })); }
+      if (duong === "/__mang") { mang = than.mang || null; return traVe(res, 200, "application/json", JSON.stringify({ mang })); }
+      if (duong !== "/__kho") return traVe(res, 404, "text/plain", "không có");
+      if (mang === "cham") await new Promise(r => setTimeout(r, 2000));
+      // như LOI_MANG của chup-man-hinh.js: mọi lượt kho trả lỗi mất sóng
+      if (mang === "loi") return traVe(res, 200, "application/json", JSON.stringify({ data: null, error: { message: "TypeError: Failed to fetch" } }));
+      return traVe(res, 200, "application/json", JSON.stringify(await chayLenh(K, than)));
+    }
+    if (duong === "/js/supabase.js") return traVe(res, 200, MIME[".js"], lopGia({ id: em.id, display_name: em.display_name, class_id: em.class_id }, gio.lech));
     if (duong === "/js/config.js") return traVe(res, 200, MIME[".js"], 'window.APP_CONFIG = { SUPABASE_URL: "http://web-gia.invalid", SUPABASE_ANON_KEY: "web-gia" };');
     if (duong === "/service-worker.js") return traVe(res, 404, "text/plain", "web giả không dùng service worker");
     // phông Lexend từ kiem-thu/phong/ thay Google Fonts: không gọi ra ngoài mà vẫn đúng phông em thấy
@@ -78,16 +105,18 @@ async function moWebGia({ cong = 0, thuMuc = APP } = {}) {
       .replace(/<link rel="preconnect" href="https:\/\/fonts\.g[^"]*"[^>]*>/g, "")
       .replace(/https:\/\/fonts\.googleapis\.com\/css2\?[^"]*/g, "/__phong/lexend.css"));
   });
-  await new Promise((ok, hong) => server.once("error", hong).listen(cong, "127.0.0.1", ok));
-  return { goc: `http://127.0.0.1:${server.address().port}/`, DB: K.DB,
-    dong: () => new Promise(r => { server.closeAllConnections(); server.close(() => r()); }) };
+  await new Promise((ok, hong) => server.once("error", hong).listen(cong, "127.0.0.1", ok)).catch(e => { gio.traLai(); throw e; });
+  return { goc: `http://127.0.0.1:${server.address().port}/`, DB: K.DB, doiNgay: gio.dat,
+    dong: () => new Promise(r => { gio.traLai(); server.closeAllConnections(); server.close(() => r()); }) };
 }
 
 module.exports = { moWebGia };
 
 if (require.main === module) {
   const a = process.argv.slice(2), lay = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
-  moWebGia({ cong: +(lay("--cong") || 0) }).then(W => {
+  const mang = lay("--mang");
+  if (mang && !["cham", "loi"].includes(mang)) { console.error("--mang chỉ nhận cham hoặc loi"); process.exit(1); }
+  moWebGia({ cong: +(lay("--cong") || 0), mang, ngay: lay("--ngay") }).then(W => {
     console.log("Web giả: " + W.goc);
     console.log(`Em: ${W.goc}hoc-sinh.html?vai=em`);
     console.log(`Thầy: ${W.goc}admin.html?vai=thay`);

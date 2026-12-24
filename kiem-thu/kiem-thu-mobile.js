@@ -3612,6 +3612,24 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         && D.students.length >= 6 && D.students.some(s => s.is_active === false), `${D.classes.length} lớp · ${D.students.length} em`);
       await ctx.close(); await W.dong();
 
+      // W2: ngày giả hai phía (trình duyệt + kho giả) cùng đổi · mạng lỗi
+      const RD = Date;
+      const N = await moWebGia({ thuMuc: APP, ngay: "2027-01-04" });
+      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }), q = await c2.newPage();
+      await q.goto(N.goc + "hoc-sinh.html?vai=em", { waitUntil: "load" }); await q.waitForTimeout(800);
+      const n1 = await q.evaluate(() => ngayVN()).catch(e => e.message);
+      N.doiNgay("2027-01-05");
+      await q.reload({ waitUntil: "load" }); await q.waitForTimeout(800);
+      const n2 = await q.evaluate(() => ngayVN()).catch(e => e.message), may = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+      await c2.close(); await N.dong();
+      ghi("web giả: ngày giả hai phía khớp", n1 === "2027-01-04" && n2 === "2027-01-05" && may === "2027-01-05" && Date === RD,
+        `trang ${n1} → ${n2} · máy chủ ${may} · đồng hồ trả lại: ${Date === RD}`);
+      const L = await moWebGia({ thuMuc: APP, mang: "loi" });
+      const c3 = await browser.newContext({ viewport: { width: 390, height: 844 } }), r = await c3.newPage();
+      await r.goto(L.goc + "hoc-sinh.html?vai=em", { waitUntil: "load" }); await r.waitForTimeout(2500);
+      const chuLoi = await r.locator("body").innerText();
+      await c3.close(); await L.dong();
+      ghi("web giả: mạng lỗi — trang em báo mạng", /mạng/i.test(chuLoi), chuLoi.replace(/\s+/g, " ").slice(0, 120));
     }
   }
 
