@@ -3,7 +3,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #120). main có PR #97–#120. Cache v196.
-- Session con đang chạy (giao 24/12, Opus high): S B16 XONG (chưa archive, chờ merge) · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q (Task Q1–Q4, giao 14:40 UTC) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (Task W1–W4, giao 14:40 UTC). L G C H N đã archive.
+- Session con đang chạy (giao 24/12, Opus high): S B16 XONG (chưa archive, chờ merge) · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q XONG bd7e4f4 (đã rà: ổn; đề mẫu 11/11; +7,3 MB skill ngoài; chờ gộp sau #121 + W; khi gộp thêm vào quy-trinh dòng tốc độ `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` + GitHub "chỉ chạy ở PR"; báo thầy: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (Task W1–W4, giao 14:40 UTC). L G C H N đã archive.
 - A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → PR #120 ĐÃ MERGE (v196; 1237·173·306·15 + goi 306). File .sql ở sql/; nhật ký §6a ở docs/nhat-ky-luat.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
