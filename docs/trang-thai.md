@@ -2,14 +2,14 @@
 Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #120). main có PR #97–#120. Cache v196.
-- Session con đang chạy (giao 24/12, Opus high): S B16 XONG (chưa archive, chờ merge) · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q XONG bd7e4f4 (đã rà: ổn; đề mẫu 11/11; +7,3 MB skill ngoài; chờ gộp sau #121 + W; khi gộp thêm vào quy-trinh dòng tốc độ `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` + GitHub "chỉ chạy ở PR"; báo thầy: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (W1–W3 đã đẩy; W4 dở: dừng 15:20 UTC vì giới hạn 5 giờ của tài khoản — dùng chung mọi session; 18:00 đã nhắn làm tiếp: web giả chưa tự điền answered_at → thầy thấy "0 em đã học hôm nay" oan). L G C H N đã archive.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #121). main có PR #97–#121. Cache v197.
+- Session con đang chạy (giao 24/12, Opus high): S B16 đã archive · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q XONG bd7e4f4 (đã rà: ổn; đề mẫu 11/11; +7,3 MB skill ngoài; chờ gộp sau #121 + W; khi gộp thêm vào quy-trinh dòng tốc độ `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` + GitHub "chỉ chạy ở PR"; báo thầy: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (W1–W3 đã đẩy; W4 dở: dừng 15:20 UTC vì giới hạn 5 giờ của tài khoản — dùng chung mọi session; 18:00 đã nhắn làm tiếp: web giả chưa tự điền answered_at → thầy thấy "0 em đã học hôm nay" oan). L G C H N đã archive.
 - A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → PR #120 ĐÃ MERGE (v196; 1237·173·306·15 + goi 306). File .sql ở sql/; nhật ký §6a ở docs/nhat-ky-luat.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
 - Đã làm A1–A12 + B1–B12, B14, B15. B13 BỎ (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày — bảng ghi sai, đã báo PG).
-- B16: PG 24/12 dán kết quả SOI-TRUY-VAN-CHAM.sql, nguyên văn chữ kèm: "Bước 9" → docs/ra-soat/2026-12-24-truy-van-cham-kho-that.md → session S XONG (báo cáo docs/ra-soat/2026-12-24-sql-gom-so.md; chuông 15,3→6,7 s, Tiến độ em 4,7→2,6 s). /code-review high: không lỗi quan trọng. ĐÃ GỘP vào nhánh điều phối d6fcb93 (CACHE v197, dong-goi, kiem-thu.yml chỉ chạy ở PR + bấm tay). npm test 1242·183·306·15 + goi 306, 0 lỗi; ảnh sáng/tối ổn → PR #121 MỞ, chờ PG quyết GitHub (chọn "Chờ đầu tháng" = cho merge theo kiểm tại chỗ) rồi merge, archive S, báo PG chạy V27. PG phải chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL); chạy xong → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL.
+- B16 (SQL gom số, V27; lời PG khi dán SOI-TRUY-VAN-CHAM: "Bước 9") → PR #121 ĐÃ MERGE 24/12 (v197, GitHub xanh; 1242·183·306·15 + goi 306). Báo cáo docs/ra-soat/2026-12-24-sql-gom-so.md. PG chạy V27 xong → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL. Còn: In báo cáo vẫn tải gói lớn cả trường (ứng viên đợt sau).
 - Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
 - BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
 - npm test cuối: 1246 · 173 · 306 · 15 + test:mobile:goi 306, 0 lỗi.
@@ -21,7 +21,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Khung kịch bản nhiều ngày: kiem-thu/kich-ban-ngay.js (K1). KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
 
 ## Hàng chạy kiểm
-- (trống) — thứ tự gộp dự kiến: S (PR riêng, v197) rồi Q+W (PR riêng).
+- (trống) — kế: gộp Q + W (PR riêng, không đổi web) khi W xong.
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
 - RÀ SOÁT TOÀN DIỆN 20/12 ("rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn")
@@ -44,6 +44,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - trig_0155i7foi6DcKYs9Mt8xcL1i: 20:00 UTC 24/12 dự phòng kiểm W.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
+0. Đưa v197 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — đã gửi PG 24/12.
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
 1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
