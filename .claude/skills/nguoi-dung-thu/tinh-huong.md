@@ -23,8 +23,7 @@ Máy: 390 = điện thoại 390×844 · 1366 = máy tính 1366×768. Web giả: 
 - **E-15** · em · 390 · "Em học buổi tối, nền tối" · hình người → đổi nền, đi lại E-01 → E-03, E-09 · nền xám than, chữ sáng, không chỗ nào chói trắng hay chữ mờ.
 - **E-16** · em · 390 · "Tên em rất dài" · đăng nhập em tên dài (`thao07` / `abc123`) · lời chào, thanh trên, Tiến độ không tràn, không đè chữ.
 - **E-17** · em · 390 · "Qua mấy ngày không học" · web giả `--ngay` lùi / tiến vài ngày, mở Trang chủ · chuỗi, nhãn "Quá hạn", "Trễ hạn" nói đúng; được giữ chuỗi 🧊 khi bỏ đúng một ngày.
-- **E-18** · em · 390 · "Em cài web vào màn hình" · Trang chủ / hình người → Cài vào màn hình · Cần máy thật.
-- **E-19** · em · 844×390 (ngang) · "Cả lớp chơi Đoán từ" · nghiêng máy ở Đoán từ · Cần máy thật.
+- **E-18** · em · 390 / 844×390 ngang · "Em cài web vào màn hình; cả lớp chơi Đoán từ" · Cài vào màn hình (Trang chủ / hình người); nghiêng máy ở Đoán từ · Cần máy thật.
 
 ## Thầy (T)
 - **T-01** · thầy · 1366 · "Có gì cần tôi để ý không" · bấm chuông góc trên phải → bấm một dòng · mở ra danh sách dễ hiểu; bấm dòng tới đúng chỗ.
