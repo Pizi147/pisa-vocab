@@ -1,5 +1,5 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #120). main có PR #97–#120. Cache v196.
@@ -8,7 +8,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
 - Đã làm A1–A12 + B1–B12, B14, B15. B13 BỎ (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày — bảng ghi sai, đã báo PG).
-- B16: PG 24/12 dán kết quả SOI-TRUY-VAN-CHAM.sql, nguyên văn chữ kèm: "Bước 9" → lưu docs/ra-soat/2026-12-24-truy-van-cham-kho-that.md. Kế hoạch: cuối plans/2026-12-23-lam-de-xuat-gop.md → session S (đang giao). Còn: "Xóa mục đã chọn" chưa ghi số em.
+- B16: PG 24/12 dán kết quả SOI-TRUY-VAN-CHAM.sql, nguyên văn chữ kèm: "Bước 9" → lưu docs/ra-soat/2026-12-24-truy-van-cham-kho-that.md. Kế hoạch: cuối plans/2026-12-23-lam-de-xuat-gop.md → session S session_01QgWEDDxaTw7298UyDbTsMH, nhánh claude/vong-2b-s-sql-gom-so (Opus high, giao 24/12 13:39 UTC). Còn: "Xóa mục đã chọn" chưa ghi số em.
 - Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
 - BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
 - npm test cuối: 1246 · 173 · 306 · 15 + test:mobile:goi 306, 0 lỗi.
@@ -40,20 +40,23 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Đợt DỌN VIỆC CÒN LẠI 11/12 — lời PG: "còn gì chưa làm thì làm đi" · L6 PG: "oke tăng giới hạn chung lên"
 - Kế hoạch docs/superpowers/plans/2026-12-11-don-viec-con-lai.md → PR #113. Hoãn của A, V2, L6 đều đã làm.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
-
 ## Lịch đã hẹn
-- (không có)
+- trig_01LsArtgzBpUEBWcNZFZ6kXY: 16:40 UTC 24/12 tự kiểm session S.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
-1. Trước khi đưa bản v196: chạy `select phien_ban_ghi_luot();` trên Supabase → phải ra 26 (T4 bỏ đường lui V12–V18). Đưa main lên Netlify: TỪ 23/12 kéo `web-dua-len-netlify/` (không phải vocab-app); MỘT LẦN chép vocab-app\js\config.js sang web-dua-len-netlify\js (CACH-DEPLOY-NETLIFY.md).
-2. Thêm secret SUPABASE_URL, SUPABASE_KEY cho sao lưu (HUONG-DAN-SAO-LUU.md), chạy tay lần đầu.
-3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
-4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
-5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
+1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
+2. ✓ Sao lưu: PG 24/12 thêm 2 secret, chạy tay lần đầu xanh (run #6, bản 6,3 MB, giữ tới 24/3/2027). PG: "và oke rồi nhé".
+4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ. PG 24/12: "thử trên đt thật thì tôi không có thời gian, tính sau".
+5. Game XP: chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md). PG 24/12: "chốt luật game thì để sau đi".
+
+## Việc mới 24/12 — PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
+- PG nói thêm (nguyên văn): "vì app của chúng ta hơi khác nên thoải mái /superpowers:brainstorming xem cái nào oke thì cài thêm nữa và không cần phải học tập bắt chước toàn bộ, cái gì phù hợp với mình thì làm. Có cái skills gì ecc ebp gì à? nghe nói khá hay, thử coi"
+- PG trả lời câu "chỗ nào mệt nhất" (nguyên văn): "Tôi đơn giản là muốn nâng cấp quá trình làm việc của chúng ta nên cho chắc chắn và hiệu quả, nhanh chóng hơn và làm tốt hơn về trải nghiệm người dùng. UI/UX có mấy skills bên đó kiểu có hẳn một kho referrence tôi nghĩ cũng sẽ cần thiết. Cài những skills phù hợp và lên baseline workflow hợp lý khi chúng ta làm việc. Idea -> brainstorm -> Planning -> Mockup (nếu cần thiết) -> code -> những bước rà check bấm thử ở góc nhìn người dùng thực tế chỉ bằng mắt, hình ảnh, thao tác (không phải góc nhìn web coder, developer). Nói chung cứ brainstorm thêm xem có những trường hợp nào cần những bước nào skills gì cho phù hợp, sau này còn phát triển gamification nữa nhé, cũng là một lưu ý. /superpowers:brainstorming"
+- Điều phối: brainstorm (ghi chú dò specs/2026-12-24-skills-baseline-ghi-chu.md) → đưa phương án → specs/2026-12-24-skills-baseline-design.md → PG duyệt → plan.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm).
+- Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
 
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
