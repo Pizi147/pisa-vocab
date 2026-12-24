@@ -3,7 +3,8 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #121). main có PR #97–#121. Cache v197.
-- Session con đang chạy (giao 24/12, Opus high): S B16 đã archive · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q XONG bd7e4f4 (đã rà: ổn; đề mẫu 11/11; +7,3 MB skill ngoài; chờ gộp sau #121 + W; khi gộp thêm vào quy-trinh dòng tốc độ `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` + GitHub "chỉ chạy ở PR"; báo thầy: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (W1–W3 đã đẩy; W4 dở: dừng 15:20 UTC vì giới hạn 5 giờ của tài khoản — dùng chung mọi session; 18:00 đã nhắn làm tiếp: web giả chưa tự điền answered_at → thầy thấy "0 em đã học hôm nay" oan). L G C H N đã archive.
+- Session con: S đã archive · Q session_01QgWEDBNDBpUvJBKJCobNwt XONG bd7e4f4 · W session_01QgWEDESgenTXXt2H61a6C5 XONG 61e03c5 (Q, W chưa archive — giữ tới D2) · D2 kiểm skill: session_01QgWEDCQ1NTjERU7CSsD6wM (môi trường PG) + session_01QgWEDAdHGsDdY474vAKZvu (Default), sonnet low, giao 18:18 UTC, tự send_message.
+- ĐỢT QUY TRÌNH MỚI: D1 xong — Q + W đã gộp vào nhánh điều phối (eb78f1a, chưa PR; +dòng tốc độ/GitHub trong quy-trinh; đã xoá mẫu tạm pisa-tracking). Đang chạy npm test + goi. Báo cáo người dùng thử đầu: docs/ra-soat/2026-12-24-nguoi-dung-thu-thu-lan-dau.md (mục 0 tách web giả / chưa chắc / web thật a-b) → bảng đề xuất cho PG ở D3. Web giả mô phỏng kho v26 (RPC_VER 26): PG chạy V27 xong → bật V27 trong mo-web-gia.js.
 - A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → PR #120 ĐÃ MERGE (v196; 1237·173·306·15 + goi 306). File .sql ở sql/; nhật ký §6a ở docs/nhat-ky-luat.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
@@ -12,7 +13,6 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - B16 (SQL gom số, V27; lời PG khi dán SOI-TRUY-VAN-CHAM: "Bước 9") → PR #121 ĐÃ MERGE 24/12 (v197, GitHub xanh; 1242·183·306·15 + goi 306). Báo cáo docs/ra-soat/2026-12-24-sql-gom-so.md. PG chạy V27 xong → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL. Còn: In báo cáo vẫn tải gói lớn cả trường (ứng viên đợt sau).
 - Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
 - BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
-- npm test cuối: 1246 · 173 · 306 · 15 + test:mobile:goi 306, 0 lỗi.
 
 ## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé" → PR #118 ĐÃ MERGE (v194)
 - PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!"
@@ -56,7 +56,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - PG nói thêm (nguyên văn): "vì app của chúng ta hơi khác nên thoải mái /superpowers:brainstorming xem cái nào oke thì cài thêm nữa và không cần phải học tập bắt chước toàn bộ, cái gì phù hợp với mình thì làm. Có cái skills gì ecc ebp gì à? nghe nói khá hay, thử coi"
 - PG trả lời câu "chỗ nào mệt nhất" (nguyên văn): "Tôi đơn giản là muốn nâng cấp quá trình làm việc của chúng ta nên cho chắc chắn và hiệu quả, nhanh chóng hơn và làm tốt hơn về trải nghiệm người dùng. UI/UX có mấy skills bên đó kiểu có hẳn một kho referrence tôi nghĩ cũng sẽ cần thiết. Cài những skills phù hợp và lên baseline workflow hợp lý khi chúng ta làm việc. Idea -> brainstorm -> Planning -> Mockup (nếu cần thiết) -> code -> những bước rà check bấm thử ở góc nhìn người dùng thực tế chỉ bằng mắt, hình ảnh, thao tác (không phải góc nhìn web coder, developer). Nói chung cứ brainstorm thêm xem có những trường hợp nào cần những bước nào skills gì cho phù hợp, sau này còn phát triển gamification nữa nhé, cũng là một lưu ý. /superpowers:brainstorming"
 - PG chọn (nguyên văn): "Làm theo phương án B" (B = skill `quy-trinh` gọi đầu mỗi việc; PG chỉ duyệt mockup màn mới/đổi bố cục/game; agent người dùng thử vai em/thầy cuối đợt; cài trong repo). → ĐÃ VIẾT specs/2026-12-24-skills-baseline-design.md (commit 232ffc5), PG DUYỆT (nguyên văn: "Duyệt bản thiết kế") → KẾ HOẠCH plans/2026-12-24-quy-trinh-moi.md (commit b47eb91; ghi chú dò specs/2026-12-24-skills-baseline-ghi-chu.md) → giao Q + W.
-- Khi Q, W báo xong: D1 rà diff, gộp Q rồi W, npm test + goi, xoá specs/2026-12-24-tham-khao-pisa-tracking/ · D2 hai session ngắn (môi trường PG + Default) thấy đủ skill/agent, impeccable một lần · D3 PR, merge, báo thầy mẫu §6.6 + bảng đề xuất từ lượt người dùng thử đầu. Không đổi web → không tăng CACHE.
+- Còn: D2 (impeccable một lần? plugin ở Default?) → D3 PR (không đổi web, không CACHE), merge, báo thầy mẫu §6.6 + bảng đề xuất (giọng người dùng) + báo trước: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
 - Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
