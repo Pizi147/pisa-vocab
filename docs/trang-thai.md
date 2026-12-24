@@ -3,7 +3,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #122, b8f5cb2). main có PR #97–#122. Cache v197.
-- Session con: KHÔNG còn session nào chạy (S, Q, W, hai session D2 đã archive 24/12).
+- Session con (giao 19:26 UTC 24/12, Opus high, môi trường PG): E session_01QgWEDDhR9VpNR3ZgALSU4n nhánh claude/ndt-e (trang em: E1–E4) · T session_01QgWEDBEgkMJe2T43dx8qkb nhánh claude/ndt-t (trang thầy: T1–T3). Kế hoạch docs/superpowers/plans/2026-12-24-sua-theo-nguoi-dung-thu.md. Cả hai tự send_message khi xong. S, Q, W, D2 đã archive.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
@@ -16,7 +16,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Web giả mô phỏng kho v26 (RPC_VER 26): PG chạy V27 xong → bật V27 trong mo-web-gia.js.
 
 ## Hàng chạy kiểm
-- (trống)
+- (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
