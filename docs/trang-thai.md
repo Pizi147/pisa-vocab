@@ -41,6 +41,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - DỌN VIỆC 11/12 ("còn gì chưa làm thì làm đi" · L6 "oke tăng giới hạn chung lên") → PR #113. 09/12 "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm. Lời HS kêu: specs/2026-12-09-logic-hs-keu.md.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 ## Lịch đã hẹn
+- trig_0155i7foi6DcKYs9Mt8xcL1i: 20:00 UTC 24/12 dự phòng kiểm W.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 00. GitHub HẾT 2.000 phút miễn phí tháng 12 (~2.080 phút, 361 lượt từ 1/12) → mọi lượt chạy kiểm từ 14:35 UTC 24/12 không khởi động; sao lưu Chủ nhật 27/12 cũng sẽ không chạy. Hỏi PG: thêm hạn mức trả tiền (Settings → Billing) hay chờ đầu tháng; và cho merge dựa trên kiểm tại chỗ không.
