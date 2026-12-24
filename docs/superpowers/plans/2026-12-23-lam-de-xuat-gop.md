@@ -58,3 +58,4 @@ Nền: main sau PR #120 (CACHE v196). 1 session "S" (Opus high), nhánh `claude/
 - Một file mới `sql/V27-…sql` (theo quy ước V25/V26: chạy lại được, không dòng chú thích). Chỉ ĐỌC — không cho vào RPC_GHI_BANG.
 - Kho chưa chạy V27 → web vẫn chạy đường cũ (chậm hơn), chuông "Còn N file SQL cần dán" nhắc V27. HUONG-DAN-CHAY-SQL.md + KHO-THAT.md §8 thêm V27.
 - Phép thử: SQL (kiem-thu-sql.js) so số hàm mới = số đường cũ trên cùng dữ liệu; logic cho đường lui; đo 3G trước/sau (chuông 15,7 s, Tiến độ em 4,9 s).
+- PG 24/12 (nguyên văn, khi GitHub hết phút miễn phí): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → merge PR #121 khi GitHub xanh.

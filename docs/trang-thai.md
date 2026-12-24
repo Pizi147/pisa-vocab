@@ -44,7 +44,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - trig_0155i7foi6DcKYs9Mt8xcL1i: 20:00 UTC 24/12 dự phòng kiểm W.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
-00. GitHub HẾT 2.000 phút miễn phí tháng 12 (~2.080 phút, 361 lượt từ 1/12) → mọi lượt chạy kiểm từ 14:35 UTC 24/12 không khởi động; sao lưu Chủ nhật 27/12 cũng sẽ không chạy. Hỏi PG: thêm hạn mức trả tiền (Settings → Billing) hay chờ đầu tháng; và cho merge dựa trên kiểm tại chỗ không.
+00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
 1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
 2. ✓ Sao lưu: PG 24/12 thêm 2 secret, chạy tay lần đầu xanh (run #6, bản 6,3 MB, giữ tới 24/3/2027). PG: "và oke rồi nhé".
