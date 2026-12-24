@@ -44,6 +44,7 @@ Hàm phải trả về `true` (đạt), hoặc `false` / một chuỗi mô tả 
 | Tệp | Để làm gì |
 |---|---|
 | `chup-man-hinh.js` | chụp ảnh mọi màn, sáng/tối, ba cỡ máy |
+| `mo-web-gia.js` · `web-gia-canh.js` | **`node kiem-thu/mo-web-gia.js [--cong N] [--mang cham\|loi] [--ngay YYYY-MM-DD]`** — web giả CÓ NHỚ cho người dùng thử (skill `nguoi-dung-thu`): em / thầy đăng nhập sẵn, dữ liệu cảnh ở `web-gia-canh.js`, không đụng kho thật |
 | `dong-goi.js` | **`npm run dong-goi`** — sinh `web-dua-len-netlify/` (bản nhẹ thầy kéo lên Netlify) từ `vocab-app/`; **chạy sau mỗi lần sửa `vocab-app/`** (gọi luôn `tach-css-dang-nhap.js`). Bấm thử trên bản gói: `npm run test:mobile:goi` |
 | `phong/` | phông Lexend thật cho phép thử trình duyệt — máy nào cũng đo đúng phông em nhìn thấy, không cần mạng |
 | `tach-css-dang-nhap.js` | dựng lại `css/dang-nhap.css` — **chạy sau mỗi lần sửa `style.css`** |
