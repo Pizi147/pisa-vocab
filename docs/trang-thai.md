@@ -8,7 +8,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
 - Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
 - Đã làm A1–A12 + B1–B12, B14, B15. B13 BỎ (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày — bảng ghi sai, đã báo PG).
-- B16: PG 24/12 dán kết quả SOI-TRUY-VAN-CHAM.sql, nguyên văn chữ kèm: "Bước 9" → lưu docs/ra-soat/2026-12-24-truy-van-cham-kho-that.md. Kế hoạch: cuối plans/2026-12-23-lam-de-xuat-gop.md → session S (đang giao). Còn: "Xóa mục đã chọn" chưa ghi số em.
+- B16: PG 24/12 dán kết quả SOI-TRUY-VAN-CHAM.sql, nguyên văn chữ kèm: "Bước 9" → lưu docs/ra-soat/2026-12-24-truy-van-cham-kho-that.md. Kế hoạch: cuối plans/2026-12-23-lam-de-xuat-gop.md → session S session_01QgWEDDxaTw7298UyDbTsMH, nhánh claude/vong-2b-s-sql-gom-so (Opus high, giao 24/12 13:39 UTC). Còn: "Xóa mục đã chọn" chưa ghi số em.
 - Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
 - BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
 - npm test cuối: 1246 · 173 · 306 · 15 + test:mobile:goi 306, 0 lỗi.
@@ -42,7 +42,7 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 
 ## Lịch đã hẹn
-- (không có)
+- trig_01LsArtgzBpUEBWcNZFZ6kXY: 16:40 UTC 24/12 tự kiểm session S.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
