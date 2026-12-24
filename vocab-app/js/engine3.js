@@ -2459,7 +2459,7 @@ function docSrsTatCa() {
 // Cho chuông · Lớp & HS · Tiến độ của thầy, thay việc tải cả bảng srs_states (~640 KB, 13 giây trên 3G).
 // Trả { rows, thieu }. rows gồm HAI loại dòng, cùng tên cột nên MỌI luật (overdueDays, laTuDangHoc…) chạy y nguyên:
 //   • dòng đủ cột — từ CÒN VIỆC: tới hạn / quá hạn, chờ duyệt, từ nợ, bậc 0;
-//   • dòng GOM có n (số từ), set_id, không word_id, không next_review_date — từ chưa tới hạn, đã nghỉ, đã xong bậc 5.
+//   • dòng GOM có n (số từ), set_id (null = bộ không có hạn nào đang tính), không word_id, không next_review_date — từ chưa tới hạn, đã nghỉ, đã xong bậc 5.
 // → ai đếm thì cộng (r.n || 1). Không có luật nào nằm dưới SQL ngoài "dòng nào còn việc".
 // thieu = [{ student_id, word_id }]: từ em CHƯA CÓ dòng, trong bộ trễ hạn mà em đã có dòng gom (dòng gom không nói được là từ nào).
 // Kho chưa chạy V27 → rows = cả bảng như cũ, thieu rỗng.
@@ -2576,18 +2576,18 @@ async function docSoCauDaDung(cfg) {
 // Chuông "hết câu": những từ CÓ THỂ sắp hết câu (V27), thay ba gói nặng (trạng thái từ · câu đã dùng · lượt đầu ngày của cả trường).
 //   srs     — dòng cần xét; null = kho chưa có V27, chỗ gọi xét mọi từ đang học của nó
 //   daDung  — như docSoCauDaDung · fods — như docFodChoMucNho
-//   chuaDung — [{ s: em, n, w: [tối đa 4 từ] }]: từ có ≤ ngưỡng câu mà em chưa dùng câu nào → chắc chắn "sắp hết", chỉ cần đếm
+//   itCau   — [{ s: em, n, w: [tối đa 4 từ] }]: từ có ≤ ngưỡng câu mà dạng nào cũng còn câu → chắc chắn "sắp hết", chỉ cần đếm
 async function docSapHetCau(cfg) {
-  const a = { p_moc: mocTaiDungCau(cfg), p_gop: gopDangKho(), p_tu_fod: dauNgayVN(addDaysStr(-FOD_NGAY)), p_so: soLuotMucNho(cfg), p_nguong: cfg.low_question_warning };
+  const a = { p_moc: mocTaiDungCau(cfg), p_gop: gopDangKho(), p_tu_fod: dauNgayVN(addDaysStr(-FOD_NGAY)), p_so: soLuotMucNho(cfg), p_nguong: Math.floor(Number(cfg.low_question_warning)) || 0 };   // hàm SQL nhận số nguyên; số câu còn lại cũng nguyên nên cắt phần lẻ không đổi kết quả
   const g = await nhoTam("tomtat:saphet", () => _goiTomTat("tu_sap_het_cau", a), QCACHE_TTL, ["srs_states", "question_attempts", "questions", "app_config"]);
   if (!g) {
     const [kho, fods] = await Promise.all([docSoCauDaDung(cfg), docFodChoMucNho(cfg)]);
-    return { srs: null, daDung: kho.daDung, fods, chuaDung: [] };
+    return { srs: null, daDung: kho.daDung, fods, itCau: [] };
   }
   const k = {}, fods = {};
   g.tu.forEach(r => { k[r.s + "|" + r.w] = r.k; fods[r.s + "|" + r.w] = fodThanhMang(r); });
   return { srs: g.tu.map(r => ({ student_id: r.s, word_id: r.w, stage: r.b, correct_days: r.c })),
-           daDung: (s, w, d) => k[s + "|" + w]?.[d] || 0, fods, chuaDung: g.chua };
+           daDung: (s, w, d) => k[s + "|" + w]?.[d] || 0, fods, itCau: g.it };
 }
 // ============================================================
 // LƯỢT TRẢ LỜI CỦA MỘT EM, GOM THEO TỪ — Tiến độ của em + trang một em (V27)
@@ -2830,6 +2830,8 @@ async function docSrs() {
 // Cửa sổ ngày cho lượt-đầu-ngày. 150 ngày: khoảng ôn dài nhất là ~30 ngày nên
 // 150 ngày vẫn đủ chứa 5 lượt của cả những từ ở bậc cao nhất.
 const FOD_NGAY = 150;
+// Mức nhớ nhìn mấy lượt đầu ngày gần nhất (memoryPercentV3).
+const soLuotMucNho = cfg => Math.max(1, Number(cfg && cfg.memory_formula && cfg.memory_formula.accuracy_window_reviews) || 5);
 // ============================================================
 // LƯỢT ĐẦU NGÀY ĐỂ TÍNH "MỨC NHỚ" — VÀ MỘT LỖI TÍNH SAI ĐƯỢC SỬA Ở ĐÂY
 // ============================================================
@@ -2844,8 +2846,6 @@ const FOD_NGAY = 150;
 //   • kho đã chạy V21 → hàm fod_gan_day sắp theo answered_at desc ngay dưới SQL,
 //   • kho chưa chạy   → đường lui sắp lại theo thời gian, chấp nhận đọc chậm hơn.
 // Đúng trước, nhanh sau — không đánh đổi ngược lại.
-// Mức nhớ nhìn mấy lượt đầu ngày gần nhất (memoryPercentV3).
-const soLuotMucNho = cfg => Math.max(1, Number(cfg && cfg.memory_formula && cfg.memory_formula.accuracy_window_reviews) || 5);
 async function docFodChoMucNho(cfg) {
   const tuNgay = dauNgayVN(addDaysStr(-FOD_NGAY));
   const cuaSo = soLuotMucNho(cfg);

@@ -26,8 +26,12 @@ as $ham$
       from srs_states s
       join vocab_words w on w.id = s.word_id
   ),
+  bo_han as (
+    select distinct set_id from vocab_set_assignments
+     where deadline is not null and not coalesce(deadline_done, false)
+  ),
   gom as materialized (
-    select student_id, set_id, stage, nghi as is_retired,
+    select student_id, case when set_id in (select set_id from bo_han) then set_id end as set_id, stage, nghi as is_retired,
            hoan_tat_bac_5 is not null as hoan_tat_bac_5, count(*)::int as n
       from tt
      where not viec
@@ -72,7 +76,8 @@ as $ham$
      group by t.s, t.w
   ),
   hoc as materialized (
-    select s.id, s.student_id, s.word_id, s.stage, coalesce(s.correct_days, 0) as correct_days, d.k
+    select s.id, s.student_id, s.word_id, s.stage, coalesce(s.correct_days, 0) as correct_days, d.k,
+           c.n <= p_nguong and coalesce(d.nhieu, 0) < c.n as chac
       from srs_states s
       join cau c on c.word_id = s.word_id
       left join dung d on d.s = s.student_id and d.w = s.word_id
@@ -92,15 +97,15 @@ as $ham$
                        and a.is_first_of_day and a.answered_at >= p_tu_fod
                      order by a.answered_at desc
                      limit greatest(1, p_so)) y) f
-         where h.k is not null
+         where not h.chac
          order by h.student_id, h.id) x
     ), '[]'::json),
-    'chua', coalesce((
+    'it', coalesce((
       select json_agg(x) from (
         select h.student_id as s, count(*)::int as n,
                (array_agg(h.word_id order by h.id))[1:4] as w
           from hoc h
-         where h.k is null
+         where h.chac
          group by h.student_id) x
     ), '[]'::json)
   );

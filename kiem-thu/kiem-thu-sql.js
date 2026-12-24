@@ -1769,7 +1769,7 @@ try {
   const gop = { cloze_mc: ["cloze_mc", "synonym_mc"], cloze_type: ["cloze_type"] };
   for (const [moc, nguong] of [[lui(7), 2], [lui(3), 1]]) {
     l = so("tu_sap_het_cau", { p_moc: moc, p_gop: gop, p_tu_fod: lui(150), p_so: 5, p_nguong: nguong }, `'${moc}', '${JSON.stringify(gop)}', '${lui(150)}', 5, ${nguong}`, ["tu"]);
-    bao(`V27: tu_sap_het_cau khớp từng dòng (câu đã dùng, 5 lượt đầu ngày, từ chưa đụng câu nào · ngưỡng ${nguong})`, !l.length, l.join(" · "));
+    bao(`V27: tu_sap_het_cau khớp từng dòng (câu đã dùng, 5 lượt đầu ngày, số từ chắc chắn sắp hết · ngưỡng ${nguong})`, !l.length, l.join(" · "));
   }
   l = [0, 3, 14].flatMap(i => [true, false].flatMap(game => { const e = D.students[i].id, moc7 = lui(7), tu = lui(9);
     return so("luot_theo_tu", { p_student: e, p_so: 5, p_ca_game: game, p_moc7: moc7, p_tu: tu }, `'${e}', 5, ${game}, '${moc7}', '${tu}'`, ["gan"]).map(x => `em ${i} game ${game}: ${x}`); }));

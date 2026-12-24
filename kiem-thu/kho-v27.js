@@ -8,6 +8,7 @@ const laNghi = s => !!s.is_retired && !s.self_retired;
 
 function srsGon(DB, { p_hom_nay }) {
   const tuCua = new Map(DB.vocab_words.map(w => [String(w.id), w])), dong = [], gom = new Map(), coDong = new Set();
+  const boHan = new Set((DB.vocab_set_assignments || []).filter(a => a.deadline && !a.deadline_done).map(a => String(a.set_id)));
   const boTre = new Set((DB.vocab_set_assignments || []).filter(a => a.deadline && a.deadline < p_hom_nay && !a.deadline_done).map(a => String(a.set_id)));
   (DB.srs_states || []).forEach(s => {
     const w = tuCua.get(String(s.word_id)); if (!w) return;
@@ -16,7 +17,7 @@ function srsGon(DB, { p_hom_nay }) {
         || (!s.hoan_tat_bac_5 && s.next_review_date && s.next_review_date <= p_hom_nay)))) {
       dong.push(Object.fromEntries(COT.filter(c => c in s).map(c => [c, s[c]]))); return;
     }
-    const g = { student_id: s.student_id, set_id: w.set_id, stage: s.stage || 0, is_retired: laNghi(s), hoan_tat_bac_5: !!s.hoan_tat_bac_5 };
+    const g = { student_id: s.student_id, set_id: boHan.has(String(w.set_id)) ? w.set_id : null, stage: s.stage || 0, is_retired: laNghi(s), hoan_tat_bac_5: !!s.hoan_tat_bac_5 };
     const k = Object.values(g).join("|"); if (!gom.has(k)) gom.set(k, { ...g, n: 0 }); gom.get(k).n++;
   });
   const cap = new Map([...gom.values()].filter(g => boTre.has(String(g.set_id))).map(g => [g.student_id + "|" + g.set_id, g]));
@@ -35,16 +36,16 @@ function tuSapHetCau(DB, { p_moc, p_gop, p_tu_fod, p_so, p_nguong }) {
     Object.entries(p_gop).forEach(([d, ds]) => { if (!ds.includes(a.exercise_kind)) return;
       if (!dung.has(k)) dung.set(k, {}); (dung.get(k)[d] = dung.get(k)[d] || new Set()).add(String(a.question_id)); });
   });
-  const tu = [], chua = {};
+  const tu = [], it = {};
   (DB.srs_states || []).filter(s => s.stage > 0 && !laNghi(s) && soCau[s.word_id]).sort(theo("student_id", "id")).forEach(s => {
     const d = dung.get(s.student_id + "|" + s.word_id), n = soCau[s.word_id];
-    if (!d) { if (n <= p_nguong) (chua[s.student_id] = chua[s.student_id] || []).push(s.word_id); return; }
-    const k = Object.fromEntries(Object.entries(d).map(([x, y]) => [x, y.size]));
-    if (n - Math.max(...Object.values(k)) > p_nguong) return;
+    const k = d && Object.fromEntries(Object.entries(d).map(([x, y]) => [x, y.size])), nhieu = k ? Math.max(...Object.values(k)) : 0;
+    if (n - nhieu > p_nguong) return;
+    if (n <= p_nguong && nhieu < n) { (it[s.student_id] = it[s.student_id] || []).push(s.word_id); return; }
     const f = (fod.get(s.student_id + "|" + s.word_id) || []).sort((x, y) => soSanh(y.answered_at, x.answered_at)).slice(0, Math.max(1, p_so));
     tu.push({ s: s.student_id, w: s.word_id, b: s.stage, c: s.correct_days || 0, k, t: f.length, d: f.filter(a => a.result === "correct").length });
   });
-  return { tu, chua: Object.entries(chua).map(([s, ds]) => ({ s, n: ds.length, w: ds.slice(0, 4) })) };
+  return { tu, it: Object.entries(it).map(([s, ds]) => ({ s, n: ds.length, w: ds.slice(0, 4) })) };
 }
 
 function luotTheoTu(DB, { p_student, p_so, p_ca_game, p_moc7, p_tu }) {

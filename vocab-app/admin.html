@@ -1836,7 +1836,7 @@
       // Bỏ qua hẳn mục này, đừng tính bằng dữ liệu rỗng — sẽ báo nhầm "cả lớp
       // hết câu" vì không có lượt đúng nào để trừ ra.
       if (hetCau) {
-      const { fods, chuaDung } = hetCau, canXet = hetCau.srs || srs || [];
+      const { fods, itCau } = hetCau, canXet = hetCau.srs || srs || [];
       // tách theo DẠNG BÀI: đúng ở trắc nghiệm không tính là đã dùng cho dạng tự gõ
       const conOCua = (s, k) =>
         Math.max(0, soCauCua(s.word_id) - hetCau.daDung(s.student_id, s.word_id, k));
@@ -1883,8 +1883,8 @@
         if (remain === 0) b.out.push(s.word_id);
         else if (remain <= cfg.low_question_warning) { b.low.push(s.word_id); b.soLow++; }
       });
-      // Từ có quá ít câu mà em chưa dùng câu nào: kho đếm sẵn, chỉ kèm vài từ để kể tên (V27).
-      chuaDung.forEach(r => {
+      // Từ có quá ít câu mà dạng nào cũng còn: chắc chắn "sắp hết" — kho đếm sẵn, chỉ kèm vài từ để kể tên (V27).
+      itCau.forEach(r => {
         const b = outByStudent[r.s] = outByStudent[r.s] || { out: [], low: [], soLow: 0 };
         b.low.push(...r.w); b.soLow += r.n;
       });
