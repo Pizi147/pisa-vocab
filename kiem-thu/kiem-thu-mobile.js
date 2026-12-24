@@ -3564,6 +3564,57 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await ctx.close(); }
   }
 
+  // ---------- WEB GIẢ CHO NGƯỜI DÙNG THỬ (kiem-thu/mo-web-gia.js, đợt quy trình mới 24/12) ----------
+  {
+    let moWebGia, themCanh;
+    try { ({ moWebGia } = require("./mo-web-gia.js")); ({ themCanh } = require("./web-gia-canh.js")); }
+    catch (e) { ghi("web giả: nạp được mo-web-gia.js + web-gia-canh.js", false, e.message); }
+    if (moWebGia) {
+      const W = await moWebGia({ thuMuc: APP });
+      const ngoai = [];
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      ctx.on("request", r => { const h = new URL(r.url()).hostname; if (h !== "127.0.0.1") ngoai.push(h); });
+      const p = await ctx.newPage();
+      const loi = []; p.on("pageerror", e => loi.push(e.message));
+      await p.goto(W.goc + "hoc-sinh.html?vai=em", { waitUntil: "load" }); await p.waitForTimeout(1500);
+      // em: tới một câu trắc nghiệm, bấm một đáp án bằng nút nhìn thấy → kho nhớ, tải lại vẫn còn
+      const truoc = W.DB.question_attempts.length;
+      try {
+        await p.evaluate(() => openSet("set4"));   // bộ mới hạn trong tuần (web-gia-canh.js)
+        await p.getByRole("button", { name: "Bài tập" }).click();
+        await p.getByText("Chọn nghĩa đúng", { exact: true }).click();
+        const vanHoc = p.getByRole("button", { name: "Vẫn học bài tập" });   // nhắc "còn ôn tập chưa xong"
+        if (await vanHoc.isVisible({ timeout: 1500 }).catch(() => false)) await vanHoc.click();
+        await p.locator("#view-session").getByRole("button", { name: /^[1-4]/ }).first().click({ timeout: 5000 });
+      } catch (e) { loi.push("bấm tới đáp án: " + e.message.split("\n")[0]); }
+      await p.waitForTimeout(1200);
+      const sauBam = W.DB.question_attempts.length;
+      await p.reload({ waitUntil: "load" }); await p.waitForTimeout(1200);
+      const sauTai = await p.evaluate(async () => (await sb.from("question_attempts").select("id")).data.length).catch(e => e.message);
+      ghi("web giả: em trả lời một câu, tải lại trang, câu vẫn được tính", sauBam === truoc + 1 && sauTai === truoc + 1,
+        `trước ${truoc} · sau bấm ${sauBam} · sau tải lại ${sauTai} · ${loi.slice(0, 2).join(" | ")}`);
+      const sw = await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+      ghi("web giả: không có service worker", sw === 0, sw + " bản đăng ký");
+      // thầy: mở thẳng trang quản trị, không bị đẩy về trang đăng nhập
+      const a = await ctx.newPage();
+      await a.goto(W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await a.waitForTimeout(1500);
+      const chu = await a.locator("body").innerText();
+      ghi("web giả: vai thầy mở thẳng trang quản trị", new URL(a.url()).pathname === "/admin.html" && chu.includes("Tổng quan"), a.url());
+      ghi("web giả: không gọi ra ngoài", !ngoai.length, [...new Set(ngoai)].join(", "));
+      const cfg = await (await fetch(W.goc + "js/config.js")).text(), cfgDia = path.join(APP, "js", "config.js");
+      ghi("web giả: js/config.js là bản giả, không phải tệp trên đĩa",
+        cfg.includes("APP_CONFIG") && (!fs.existsSync(cfgDia) || cfg !== fs.readFileSync(cfgDia, "utf8")), cfg.slice(0, 80));
+      const la = await (await fetch(W.goc + "__kho", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bang: "students", chuoi: [["khongCo", []]] }) })).json();
+      ghi("web giả: lệnh lạ báo lỗi", /web giả chưa hỗ trợ: khongCo/.test(la.error && la.error.message), JSON.stringify(la));
+      const D = W.DB;
+      ghi("web giả: đủ cảnh (≥ 2 lớp, ≥ 6 em, có em bị khoá)", typeof themCanh === "function" && D.classes.length >= 2
+        && D.students.length >= 6 && D.students.some(s => s.is_active === false), `${D.classes.length} lớp · ${D.students.length} em`);
+      await ctx.close(); await W.dong();
+
+    }
+  }
+
   await browser.close();
   server.close();
 

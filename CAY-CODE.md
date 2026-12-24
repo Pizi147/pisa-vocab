@@ -81,6 +81,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kich-ban-ngay.js       KHUNG kịch bản nhiều ngày phía em (đồng hồ giả): so số mọi màn mỗi ngày
 │   ├── kich-ban-ds.js         DANH SÁCH kịch bản (nghỉ mấy ngày · qua 0h · hai máy · đổi lớp · em bất kỳ…)
 │   ├── kich-ban-chay-tay.js   In bảng từng ngày của một kịch bản (không phải phép thử)
+│   ├── mo-web-gia.js          Web giả có nhớ cho người dùng thử (kèm web-gia-canh.js: dữ liệu cảnh)
 │   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
 │   └── kiem-thu-sql*.sql        phần SQL của bộ thứ hai
 │
