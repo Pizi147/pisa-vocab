@@ -53,7 +53,8 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 5. Game XP: chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md). PG 24/12: "chốt luật game thì để sau đi".
 
 ## Việc mới 24/12 — PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
-- Điều phối tự làm (đọc Pizi147/pisa-tracking). Kế hoạch: docs/superpowers/plans/2026-12-24-skills-baseline.md
+- PG nói thêm (nguyên văn): "vì app của chúng ta hơi khác nên thoải mái /superpowers:brainstorming xem cái nào oke thì cài thêm nữa và không cần phải học tập bắt chước toàn bộ, cái gì phù hợp với mình thì làm. Có cái skills gì ecc ebp gì à? nghe nói khá hay, thử coi"
+- Điều phối tự làm: brainstorm → bản thiết kế docs/superpowers/specs/2026-12-24-skills-baseline-design.md → PG duyệt → plan. Đã clone pisa-tracking (/home/user/pisa-tracking).
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
 - Chưa kiểm điện thoại thật (cần PG, để sau).
