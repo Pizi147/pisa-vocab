@@ -6,12 +6,14 @@ Session: https://claude.ai/code/session_01QgWEDESgenTXXt2H61a6C5 · điều ph�
 - Commit cuối: (cập nhật khi commit)
 
 ## Đã xong
-- W1 web giả `kiem-thu/mo-web-gia.js` + `web-gia-canh.js` — commit 195135c, test:mobile + goi 313/313.
-- W2 ngày giả (`--ngay`, POST /__ngay, `lopNgay` tách ra kich-ban-ngay.js) + mạng (`--mang cham|loi`, POST /__mang) + đăng nhập thật (mật khẩu abc123) — đang chạy npm test + goi.
-- W3 nháp: `.claude/skills/nguoi-dung-thu/{SKILL,tinh-huong}.md`, `.claude/agents/nguoi-dung-thu.md`.
+- W1 web giả `kiem-thu/mo-web-gia.js` + `web-gia-canh.js` (195135c).
+- W2 ngày giả (`--ngay`, POST /__ngay, `lopNgay` tách ra kich-ban-ngay.js), mạng (`--mang cham|loi`, POST /__mang), đăng nhập thật (mật khẩu abc123) (117fb9c).
+- W3 skill + agent `nguoi-dung-thu`, 30 tình huống E-01..E-18, T-01..T-12 (bf44321).
+- W4 lượt thử đầu 6 tình huống, 11 phút; báo cáo `docs/ra-soat/2026-12-24-nguoi-dung-thu-thu-lan-dau.md` (mục 0 tách web giả / chưa chắc / web thật). Sửa web giả: tự điền giờ mặc định như kho thật, An ≥ 20 từ đang học, không sập khi địa chỉ hỏng (e7c1376). Bấm lại ca "0/6": em ôn xong → Tổng quan "1/6 em".
+- Đã gộp origin/claude/compassionate-rubin-t1n5qm (tới cf9260d).
 
 ## Còn lại
-- W2 chờ kiểm xanh · W3 kiểm grep · W4 chạy thử lần đầu + báo cáo · merge nhánh điều phối · GitHub xanh · báo điều phối.
+- Chờ kiểm cuối (đang chạy) → ghi số dưới đây, push, báo điều phối. GitHub: bỏ điều kiện (điều phối 24/12, hết phút).
 
 ## Lệnh kiểm
 - `npm --prefix kiem-thu ci` (lần đầu) · `npm run test:mobile` · `npm run test:mobile:goi` · `npm test` (4 bộ).
