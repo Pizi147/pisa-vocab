@@ -19,7 +19,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - (trống)
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
-A. DUYỆT bảng đề xuất từ lượt người dùng thử: docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md (A 10 mục a · B1–B8 cần chọn · C xem lại sau V27) — đã gửi PG 24/12. PG duyệt → chép lời vào mục "Lời thầy" của bảng, lập kế hoạch đợt mới, chia session con.
+A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
 B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
 0. Đưa v197 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — đã gửi PG 24/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL.md.
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.

@@ -34,4 +34,4 @@ Nguồn: `docs/ra-soat/2026-12-24-nguoi-dung-thu-thu-lan-dau.md` (6 tình huốn
 - Ô ngày "mm/dd/yyyy": cần điện thoại thật.
 
 ## Lời thầy
-(chép nguyên văn khi thầy trả lời)
+- 24/12/2026, sau khi đọc bảng (nút "Duyệt theo lời khuyên" / "Chỉ làm mục A"), nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 đúng như cột lời khuyên; mục C xem lại sau V27.
