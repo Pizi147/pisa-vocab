@@ -1,5 +1,5 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #122, b8f5cb2). main có PR #97–#122. Cache v197.
@@ -14,6 +14,9 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - D2: session mới ở "PG" và "Default" đều đủ skill/agent, impeccable một bản, không lỗi hook.
 - `kiem-thu.yml`: bước "cache phải TĂNG" chỉ đòi khi PR đổi `vocab-app/`.
 - Web giả mô phỏng kho v26 (RPC_VER 26): PG chạy V27 xong → bật V27 trong mo-web-gia.js.
+
+## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
+- Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
 
 ## Hàng chạy kiểm
 - (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
