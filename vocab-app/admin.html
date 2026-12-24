@@ -417,7 +417,7 @@
       </details>
       <details class="card" open>
         <summary style="cursor:pointer"><b><span data-ic="target"></span> Ai được học bộ này?</b></summary>
-        <div id="sd-publish" style="margin:14px 0"></div>
+        <div id="sd-publish" class="ai-thay"></div>
         <div class="field-row" style="border-top:1px solid var(--border);padding-top:14px">
           <div class="field"><label for="sd-asg-class">Giao cho lớp</label><select id="sd-asg-class"></select></div>
           <div class="field"><label for="sd-asg-student">Hoặc chỉ một em trong lớp</label><select id="sd-asg-student"></select></div>
@@ -1708,7 +1708,7 @@
       // khỏi bài ôn và mục vẫn tính là xong — em không học từ đó, PG không biết.
       // Nay bài ôn giữ mục ở trạng thái "chưa xong" cho tới khi có nội dung, nên
       // PG PHẢI thấy được danh sách này thì mới gỡ được.
-      const tuTrong = (words || []).filter(w => !demNghia[w.id]);
+      const tuTrong = tuChuaCoNghia(words);
       if (tuTrong.length) {
         const ten = tuTrong.slice(0, 5).map(w => esc(w.term)).join(", ");
         push(2, icon("clipboard"), "tutrong", tuTrong.length,
@@ -2226,6 +2226,7 @@
 
     // "lớp 8A1", nhưng tên đã có chữ "Lớp" thì không lặp ("giao cho lớp Lớp 8A1" — U2).
     function goiLop(ten) { return /^lớp\s/i.test(ten) ? ten : "lớp " + ten; }
+    const tenLopDu = ten => goiLop(ten).replace(/^l/, "L");   // đứng đầu cụm: "Lớp 8A1"
     function cnOf(id) { return (_acClasses || []).find(c => c.id === id)?.name || "Chưa xếp lớp"; }
     let _acClasses = [];
     let _acTotalByClass = {};   // class_id -> sĩ số lớp (mẫu số của "x/y em im ắng")
@@ -3915,6 +3916,7 @@
           <!-- Một việc chính (Mở) + menu •••: bốn đường dẫn cạnh nhau làm dòng bộ dài
                gấp đôi và nút Xóa nằm sát nút Mở. -->
           <a href="#" onclick="openSetDetail('${s.id}');return false" title="Mở chi tiết">${icon("pencil")} Mở</a>
+          <button class="btn-sm btn-ghost" style="margin:0" aria-label="Giao bộ ${esc(s.title)}" onclick="quickAssign('${s.id}')">Giao</button>
           ${nutMenu("set:" + s.id, s.title, [
             ["help", "Câu hỏi của bộ này", `gotoBankAdd('${s.id}','')`],
             [null, "Nhân bản bộ này", `cloneSet('${s.id}')`],
@@ -4153,6 +4155,14 @@
       toast(`Đã lưu thứ tự thư mục (${changed.length} thay đổi)`);
     }
 
+    // "Ai thấy" + "Đã giao" trên MỘT dòng (NDT B7): công khai = mọi em thấy, giới hạn = chỉ em / lớp được giao
+    // (getVisibleSets). "Đã giao" là chuyện khác: em được giao có hạn, bộ vào "Bộ được giao" của em.
+    function dongAiThay(congKhai, dsGiao) {
+      const ten = [...(dsGiao || [])].sort((a, b) => !!b.class_id - !!a.class_id).map(a => esc(a.class_id ? tenLopDu(classes.find(c => c.id === a.class_id)?.name || "?")
+        : students.find(x => x.id === a.student_id)?.display_name || "?"));
+      return `${icon(congKhai ? "globe" : "lock")} Ai thấy: <b>${congKhai ? "cả trường" : "chỉ lớp / em được giao"}</b> · `
+        + (ten.length ? `Đã giao: <b>${ten.join(", ")}</b>` : "chưa giao ai");
+    }
     // ---- gán nhanh ngay từ dòng bộ (#3) ----
     async function quickAssign(setId) {
       const s = sets.find(x => x.id === setId);
@@ -4163,9 +4173,8 @@
           <span class="who">${a.class_id ? icon("users") + " " + esc(cn(a.class_id)) : icon("user") + " " + esc(sn(a.student_id))}</span>
           <a href="#" style="color:var(--red)" onclick="qaRemove('${a.id}','${setId}');return false">✕ thôi giao</a></div>`).join("") || "<p class='muted'>Chưa giao cho ai</p>";
       modal(`<h3>${icon("target")} Giao nhanh: ${esc(s.title)}</h3>
-        <div style="margin-bottom:10px">${s.is_published
-          ? `<span class="badge green">${icon("globe")} Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',false)">Chuyển sang giới hạn</button>`
-          : `<span class="badge orange">${icon("lock")} Giới hạn</span> <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',true)">Công khai toàn trường</button>`}</div>
+        <div class="ai-thay"><span id="qa-ai-thay">${dongAiThay(s.is_published, targets)}</span>
+          <button class="btn-sm btn-ghost" onclick="qaPublish('${setId}',${!s.is_published})">${s.is_published ? "Chuyển sang giới hạn" : "Công khai toàn trường"}</button></div>
         <div class="field-row">
           <div class="field"><label for="qa-class">Giao cho lớp</label><select id="qa-class" onchange="qaFilter()"></select></div>
           <div class="field"><label for="qa-student">Hoặc chỉ một em trong lớp</label><select id="qa-student"></select></div>
@@ -4200,6 +4209,26 @@
       toast("Hạn phải từ hôm nay trở đi — ngày đã qua làm bộ trễ hạn ngay khi giao", true);
       return true;
     }
+    // Từ chưa có nghĩa nào — chuông và hộp hỏi lại khi giao đếm bằng cùng một hàm. ds = docNoiDungTu().
+    const tuChuaCoNghia = ds => (ds || []).filter(w => !(w.nghia || []).length);
+    // Bộ còn thiếu gì trước khi giao (NDT B8): mỗi vấn đề một dòng, đủ hết thì mảng rỗng.
+    async function vanDeKhiGiao(setId) {
+      const tu = (await docNoiDungTu()).filter(w => w.set_id === setId);
+      if (!tu.length) return ["Bộ chưa có từ nào."];
+      const ke = ds => ds.slice(0, 5).map(w => esc(w.term)).join(", ") + (ds.length > 5 ? "…" : ".");
+      const nghia = tuChuaCoNghia(tu), cau = tu.filter(w => !w.so_cau), ra = [];
+      if (nghia.length) ra.push(`Bộ còn ${nghia.length} từ chưa có nghĩa: ${ke(nghia)}`);
+      if (cau.length) ra.push(cau.length === tu.length ? "Bộ chưa có câu hỏi nào." : `Bộ còn ${cau.length} từ chưa có câu hỏi: ${ke(cau)}`);
+      return ra;
+    }
+    // true = giao tiếp. Đọc hụt thì KHÔNG giao: im lặng giao bộ thiếu nghĩa là đúng thứ hộp này phải chặn.
+    async function hoiTruocKhiGiao(setId) {
+      let vd;
+      try { vd = await vanDeKhiGiao(setId); }
+      catch (e) { toast("Chưa kiểm tra được bộ này nên chưa giao gì cả, thầy/cô thử lại nhé — " + loiNgan(e), true); return false; }
+      return !vd.length || confirmBox({ title: "Giao bộ này?", okText: "Vẫn giao", cancelText: "Để sau",
+        message: vd.map(v => `<p>${v}</p>`).join("") + "<p>Vẫn giao?</p>" });
+    }
     // Ô lớp vừa là "giao cả lớp" vừa là bộ lọc của ô em: đã chọn em thì CHỈ giao cho em đó.
     // Kho từ chối dòng có cả lớp lẫn em (assignment_target_check).
     const dichGiao = (classId, studentId) => studentId ? { class_id: null, student_id: studentId } : { class_id: classId || null, student_id: null };
@@ -4216,6 +4245,7 @@
       if (!classId && !studentId) return toast("Chọn lớp hoặc học sinh", true);
       if (hanDaQua(deadline)) return;
       const ten = tenDich(classId, studentId);
+      if (!await hoiTruocKhiGiao(setId)) return;
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: setId, ...dichGiao(classId, studentId), deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Bộ này đã giao cho lớp / em đó rồi" : error.message, true);
       // ⚠️ Lệnh ghi THỨ HAI. Gán bộ cho một lớp thì phải giới hạn bộ lại, không thì
@@ -4259,7 +4289,7 @@
     }
     async function bulkPublish(pub) {
       if (needSel()) return;
-      if (!await confirmBox({ title: pub ? "🌐 Công khai toàn trường" : "🔒 Chuyển sang giới hạn",
+      if (!await confirmBox({ title: pub ? `${icon("globe")} Công khai toàn trường` : `${icon("lock")} Chuyển sang giới hạn`,
         message: `Áp dụng cho <b>${selectedSets.size} bộ</b> đang chọn.` })) return;
       // ⚠️ Kiểm .error. Báo "đã công khai" mà thật ra chối là nguy: PG tưởng cả
       // trường xem được bài, nhưng bộ vẫn ở chế độ giới hạn (hoặc ngược lại).
@@ -4281,7 +4311,7 @@
     }
     function bulkAssignSets() {
       if (needSel()) return;
-      const clsOpts = classes.map(c => `<option value="c:${c.id}">🏫 ${esc(c.name)}</option>`).join("");
+      const clsOpts = classes.map(c => `<option value="c:${c.id}">${esc(tenLopDu(c.name))}</option>`).join("");
       // em xếp dưới tên lớp: 40 em/lớp, hai lớp có em trùng tên thì vẫn chọn đúng (vòng 2 K2)
       const stOpts = [...classes, { id: null, name: "Chưa xếp lớp" }].map(c => {
         const em = students.filter(s => (s.class_id || null) === c.id);
@@ -4545,9 +4575,8 @@
       document.getElementById("sd-desc").value = s.description || "";
       document.getElementById("sd-group").innerHTML = `<option value="">— Không thư mục —</option>` +
         groups.map(g => `<option value="${g.id}" ${g.id === s.group_id ? "selected" : ""}>${esc(g.name)}</option>`).join("");
-      document.getElementById("sd-publish").innerHTML = s.is_published
-        ? `<span class="badge green">Công khai toàn trường</span> <button class="btn-sm btn-ghost" onclick="togglePublish(false)">Chuyển sang giới hạn</button>`
-        : `<span class="badge orange">Giới hạn — chỉ lớp/học sinh được giao mới thấy</span> <button class="btn-sm btn-ghost" onclick="togglePublish(true)">Công khai toàn trường</button>`;
+      document.getElementById("sd-publish").innerHTML = `<span id="sd-ai-thay" data-cong-khai="${s.is_published ? 1 : ""}">Đang tải…</span>
+        <button class="btn-sm btn-ghost" onclick="togglePublish(${!s.is_published})">${s.is_published ? "Chuyển sang giới hạn" : "Công khai toàn trường"}</button>`;
       document.getElementById("sd-asg-class").innerHTML = `<option value="">— chọn lớp —</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       document.getElementById("sd-asg-class").onchange = filterAsgStudents;
       filterAsgStudents();
@@ -4612,18 +4641,21 @@
       try {
         asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").eq("set_id", curSetId).order("id"));
       } catch (e) {
+        document.getElementById("sd-ai-thay").textContent = "Chưa đọc được bộ này đang giao cho ai";
         document.getElementById("sd-asg-list").innerHTML =
           `<p class="muted">📡 Chưa đọc được danh sách đã giao — đừng giao lại lúc này,
            dễ thành giao hai lần. <button onclick="renderAssignments()">↻ Thử lại</button></p>`;
         return;
       }
       _asgBo = asg || [];
+      const oThay = document.getElementById("sd-ai-thay");
+      oThay.innerHTML = dongAiThay(!!oThay.dataset.congKhai, _asgBo);
       const cn = id => classes.find(c => c.id === id)?.name;
       const sn = id => students.find(s => s.id === id)?.display_name;
       document.getElementById("sd-asg-list").innerHTML = (asg || []).map(a => `
         <div class="assign-row">
-          <span class="who">${a.class_id ? "🏫 <b>" + esc(cn(a.class_id) || "?") + "</b> <span class='muted'>(cả lớp)</span>"
-                                          : "👤 <b>" + esc(sn(a.student_id) || "?") + "</b> <span class='muted'>(cá nhân)</span>"}</span>
+          <span class="who">${a.class_id ? icon("users") + " <b>" + esc(cn(a.class_id) || "?") + "</b> <span class='muted'>(cả lớp)</span>"
+                                          : icon("user") + " <b>" + esc(sn(a.student_id) || "?") + "</b> <span class='muted'>(cá nhân)</span>"}</span>
           <span class="dl">${a.deadline ? icon("clock") + " Hạn: " + fmtDate(a.deadline) : "<span class='muted'>không có hạn</span>"}</span>
           ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="danhDauXongHan('${a.id}', this)"> đã xong</label>` : ""}
           <a href="#" onclick="acExtend('${a.id}').then(ok => ok && renderAssignments());return false">${a.deadline ? "đổi hạn" : "đặt hạn"}</a>
@@ -4636,7 +4668,8 @@
       const deadline = document.getElementById("sd-asg-deadline").value || null;
       if (!classId && !studentId) return toast("Chọn lớp hoặc học sinh", true);
       if (hanDaQua(deadline)) return;
-      const ten = tenDich(classId, studentId);
+      const ten = tenDich(classId, studentId), bo = curSetId;
+      if (!await hoiTruocKhiGiao(bo) || bo !== curSetId) return;
       // cảnh báo trùng từ: học sinh/lớp này đã có bộ khác chứa từ giống chưa
       await warnDuplicateOnAssign(classId, studentId);
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, ...dichGiao(classId, studentId), deadline });

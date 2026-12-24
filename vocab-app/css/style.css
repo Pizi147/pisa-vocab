@@ -2406,6 +2406,10 @@ details.card > summary:hover { color: var(--accent); }
    HTML (max-width:300px; overflow:hidden) nên trên điện thoại nó CẮT CỤT chữ mà
    không có cách nào chữa bằng CSS — style trong thẻ luôn thắng. */
 .set-giao { flex: 0 0 auto; max-width: 300px; overflow: hidden; cursor: pointer; }
+/* Dòng "Ai thấy: … · Đã giao: …" + nút đổi chế độ (hộp Giao nhanh, chi tiết bộ) */
+.ai-thay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0; font-size: .92rem; }
+.ai-thay > span { min-width: 0; overflow-wrap: anywhere; }
+.ai-thay button { margin: 0; }
 
 /* ============================================================
    RÀ SOÁT GIAO DIỆN ĐIỆN THOẠI  (PG chốt 02/09/2026, kèm 5 ảnh chụp)
