@@ -616,7 +616,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     await k2("openSetDetail('set1')"); await wait(50);
     datK2("sd-asg-class", "c1"); datK2("sd-asg-student", "s2");
     if (k2d.getElementById("sd-asg-student").value !== "s2") return "dựng sai cảnh: ô em không có s2";
-    await k2("addAssignment()");
+    { const p = k2("addAssignment()"); await bamHopK2("[data-yes]"); await p; }   // set1 thiếu câu → hộp "Giao bộ này?" (NDT B8)
     const a = DB.vocab_set_assignments;
     return a.length === 1 && a[0].student_id === "s2" && a[0].class_id === null ? true : "kho ghi: " + JSON.stringify(a) + " · báo: " + toastK2();
   }));
@@ -624,7 +624,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     DB.vocab_set_assignments.length = 0;
     await k2("loadSets().then(() => quickAssign('set1'))");
     datK2("qa-class", "c1"); datK2("qa-student", "s2");
-    await k2("qaAdd('set1')");
+    { const p = k2("qaAdd('set1')"); await bamHopK2("[data-yes]"); await p; }
     const a = DB.vocab_set_assignments;
     return a.length === 1 && a[0].student_id === "s2" && a[0].class_id === null ? true : "kho ghi: " + JSON.stringify(a);
   }));
@@ -1576,6 +1576,12 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     for (const v of [true, false]) { const p = k2(`bulkPublish(${v})`); await wait(20); if (!k2d.querySelector("[data-dlg] h3 svg")) loi.push(`hộp bulkPublish(${v}) thiếu icon`); await bamHopK2("[data-no]"); await p; }
     k2("selectedSets.clear()");
     return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("NDT A8: danh sách học sinh (Tiến độ lớp) — dấu ✓ có chữ nói nghĩa ngay trên nhãn, không chỉ trong chú thích rê chuột", () => voiKhoK2(async () => {
+    DB.srs_states.length = 0; k2("bustQueryCache(); pgStat = {}");
+    await k2("openClassProgress('c1')");
+    const o = [...k2d.querySelectorAll("#pgc-students .stu-han")].map(chuNDT);
+    return o.length && o.every(t => /không tồn bài/.test(t)) ? true : "nhãn: " + o.join(" | ");
   }));
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

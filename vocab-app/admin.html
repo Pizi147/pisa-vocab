@@ -7489,7 +7489,7 @@
           <span class="stu-han">
             ${p.due > od ? `<span class="badge orange" data-tip="tới ngày ôn hôm nay hoặc đã quá hạn" data-tip-pos="down">${icon("flame")} ${p.due} đến hạn</span>` : ""}
             ${od ? `<span class="badge red" data-tip="lâu nhất ${choToiLuot(s.id).max} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
-            ${!p.due && !p.od ? `<span class="badge green" data-tip="Không tồn bài" data-tip-pos="down">✓</span>` : ""}
+            ${!p.due && !p.od ? `<span class="badge green">✓ không tồn bài</span>` : ""}
           </span>
           <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được
                MỘT con số phần trăm, mà thứ PG cần biết là "thuộc bao nhiêu trên
@@ -7924,7 +7924,8 @@
         `${esc(s.username)} · ${cname}${s.level ? " · Level " + s.level : ""}`;
       // Ý11: nhớ ô trạng thái giữa các lần xem. presetStatus (đi từ ô chỉ số)
       // được ưu tiên vì đó là ý định vừa nói ra của người dùng.
-      if (presetStatus) document.getElementById("dt-status").value = presetStatus;
+      // Ô tìm / ô bộ còn sót của em xem trước thì phải bỏ, không thì đúng từ cần xem lại bị giấu (NDT A9).
+      if (presetStatus) { document.getElementById("dt-status").value = presetStatus; document.getElementById("dt-search").value = document.getElementById("dt-set").value = ""; }
       else khoiPhucBoLoc(document.getElementById("pg-view-student"));
       veThanhKeTiep(s);
       ghiVuaXem({ loai: "hs", id: s.id, ten: s.display_name });
@@ -7934,7 +7935,7 @@
 
       // Xem MỘT em thì đọc được dấu chuỗi, nên hàng chỉ số hiện đủ bốn ô y như
       // trang của em — hai bên nhìn cùng một con số thì mới nói chuyện được với nhau.
-      mountActivity("dt-chart", s.id, { tuDangHoc: p.learned });
+      const bieuDo = mountActivity("dt-chart", s.id, { tuDangHoc: p.learned });
 
       // ⚠️ KHÔNG gọi skeleton("dt-tiles") ở đây. Các ô chỉ số vừa được vẽ xong
       // ngay phía trên bằng dữ liệu có sẵn (pgOf) — gọi skeleton sẽ xoá sạch và
@@ -8045,6 +8046,11 @@
       });
       cur = { student: s, sets: visSets, rows, cfg };
       renderDetail();
+      if (presetStatus === "pending") {   // đến để DUYỆT: đưa thẳng tới nút, chờ biểu đồ phía trên vẽ xong kẻo nó đẩy nút đi
+        await bieuDo;
+        const nut = cur.student === s && document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
+        if (nut) { nut.focus({ preventScroll: true }); nut.scrollIntoView({ block: "center", behavior: kieuCuon() }); }
+      }
     }
 
     // ============================================================

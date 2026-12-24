@@ -3639,6 +3639,31 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
   }
 
+  // NDT A9 (24/12): bấm dòng chuông "xin nghỉ, chờ duyệt" → đúng em, nút Duyệt nằm giữa khung nhìn và được focus.
+  // Ô tìm còn chữ của lần xem trước cũng không được giấu mất nút.
+  {
+    const { moWebGia } = require("./mo-web-gia.js");
+    const W = await moWebGia({ thuMuc: APP });
+    for (const [rong, cao] of [[390, 844], [1366, 768]]) {
+      const ctx = await browser.newContext({ viewport: { width: rong, height: cao } }), p = await ctx.newPage();
+      await p.goto(W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await p.waitForTimeout(1200);
+      await p.evaluate(async () => { document.getElementById("dt-search").value = "zzz"; await openBell(); await loadNotifications(); });
+      await p.locator("#bell-panel .noti, #bell-panel .ac-row", { hasText: "xin nghỉ" }).first().locator("[data-noti], .n-act").first().click();
+      await p.waitForFunction(() => document.querySelector('#dt-body [onclick^="approveSelfRetire"]'), null, { timeout: 8000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      const r = await p.evaluate(() => {
+        const n = document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
+        if (!n) return { chu: document.getElementById("dt-body").textContent.slice(0, 80) };
+        const h = n.getBoundingClientRect();
+        return { giua: Math.round((h.top + h.bottom) / 2 / innerHeight * 100), focus: document.activeElement === n, thay: h.top >= 0 && h.bottom <= innerHeight,
+          het: Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1, em: document.getElementById("dt-name").textContent };
+      });
+      ghi(`NDT A9: chuông "chờ duyệt" → nút Duyệt giữa màn, được focus @${rong}px`, r.focus && r.thay && (r.het || r.giua >= 25 && r.giua <= 75), JSON.stringify(r));
+      await ctx.close();
+    }
+    await W.dong();
+  }
+
   await browser.close();
   server.close();
 
