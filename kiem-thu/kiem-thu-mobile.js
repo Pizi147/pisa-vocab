@@ -3639,6 +3639,131 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
   }
 
+  // ---------- NDT E: trang em sửa theo người dùng thử (24/12/2026) ----------
+  {
+    const { moWebGia } = require("./mo-web-gia.js");
+    // mang.kieu: tot · mat (rớt ngay) · mat-cham (0,6 giây rồi rớt) · treo (không bao giờ trả lời) · tre (kho nhận ngay, trả lời sau 6 giây)
+    const moEm = async (rong = 390, cao = 844, toi = false) => {
+      const W = await moWebGia({ thuMuc: APP }), mang = { kieu: "tot" };
+      const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: rong < 700, hasTouch: rong < 700, colorScheme: toi ? "dark" : "light" });
+      const p = await ctx.newPage(), loiJs = [];
+      p.on("pageerror", e => loiJs.push(e.message));
+      await p.route("**/__kho", async r => {
+        const k = mang.kieu;
+        if (k === "treo") return;
+        if (k === "mat") return r.abort();
+        if (k === "mat-cham") { await new Promise(x => setTimeout(x, 600)); return r.abort().catch(() => {}); }
+        if (k === "tre") { const t = await r.fetch(); await new Promise(x => setTimeout(x, 6000)); return r.fulfill({ response: t }).catch(() => {}); }
+        return r.continue();
+      });
+      await p.goto(W.goc + "hoc-sinh.html?vai=em", { waitUntil: "load" });
+      await p.waitForFunction(() => document.querySelector("#sets-list .set-card") && document.querySelector("#cta-main b"), null, { timeout: 8000 });
+      return { W, mang, ctx, p, loiJs, dong: async () => { await ctx.close(); await W.dong(); } };
+    };
+    const vaoBai = async (p, dang = "Chọn nghĩa đúng") => {
+      await p.evaluate(() => openSet("set4"));
+      await p.getByRole("button", { name: "Bài tập" }).click();
+      await p.getByText(dang, { exact: true }).click();
+      const van = p.getByRole("button", { name: "Vẫn học bài tập" });
+      await Promise.race([van.waitFor({ timeout: 4000 }).then(() => van.click()), p.waitForSelector("#session-area .the-de", { timeout: 4000 })]).catch(() => {});
+      await p.waitForSelector("#session-area .the-de", { timeout: 4000 });
+    };
+    const thu = async (ten, viec) => { let kq; try { kq = await viec(); } catch (e) { kq = "nổ: " + e.message.split("\n")[0]; } ghi(ten, kq === true, String(kq)); };
+    const VAN_MAT = "Vẫn chưa có mạng — em thử lại sau ít phút nhé.";
+
+    await Promise.all([
+      thu("NDT A2: Trang chủ mất mạng, bấm Thử lại → nút 'Đang thử lại…' bị khoá, hụt nữa thì nói vẫn chưa có mạng; có mạng thì hết băng", async () => {
+        const { p, mang, dong } = await moEm(), L = [];
+        try {
+          mang.kieu = "mat"; await p.evaluate(() => { bustQueryCache(); return showHome(); });
+          const bang = p.locator('[data-cb="tai-trang-chu"]'), nut = bang.locator(".cb-btn");
+          mang.kieu = "mat-cham"; await nut.click(); await p.waitForTimeout(150);
+          if (!await nut.count()) L.push("bấm xong nút biến mất");
+          else if (!/Đang thử lại…/.test(await nut.innerText()) || !await nut.isDisabled()) L.push("đang thử mà nút ghi «" + await nut.innerText() + "», khoá: " + await nut.isDisabled());
+          await p.waitForTimeout(1500);
+          const chu = await bang.innerText().catch(() => "(mất băng)");
+          if (!chu.includes(VAN_MAT)) L.push("thử hụt mà băng ghi: " + chu);
+          if (await nut.isDisabled().catch(() => true)) L.push("thử hụt xong nút vẫn khoá");
+          mang.kieu = "tot"; await nut.click(); await p.waitForTimeout(1200);
+          if (await bang.count()) L.push("có mạng rồi mà băng còn");
+          if (!await p.locator("#sets-list .set-card").count()) L.push("có mạng rồi mà không có bộ");
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
+      thu("NDT A3: tải lại trang khi mất mạng → chỉ còn thông báo lỗi, không còn 'Đang tải…' / 'chờ thêm'", async () => {
+        const { p, mang, dong } = await moEm(), L = [];
+        try {
+          mang.kieu = "mat"; await p.reload({ waitUntil: "load" }); await p.waitForTimeout(3600);   // chữ chờ hiện sau 3 giây
+          const chu = await p.locator("body").innerText();
+          if (!/Chưa tải được/.test(chu)) L.push("không báo lỗi");
+          if (/Đang tải|chờ thêm/.test(chu)) L.push("còn chữ chờ: " + chu.match(/.{0,20}(Đang tải|chờ thêm).{0,30}/)[0]);
+          if (await p.locator("#view-home .sk:visible, #view-home [aria-busy=true]:visible").count()) L.push("còn khung chờ xám");
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
+      ...[["mat", "rớt mạng"], ["treo", "sóng treo, không báo lỗi"]].map(([kieu, ten]) =>
+        thu(`NDT B3: ${ten} giữa câu → 'Đang lưu…' ngay, 'Thử lại' trong 5 giây; bấm hai lần liền khi có mạng → câu vào kho đúng một lần`, async () => {
+          const { p, mang, W, dong, loiJs } = await moEm(), L = [];
+          try {
+            await vaoBai(p);
+            const truoc = W.DB.question_attempts.length;
+            mang.kieu = kieu; await p.locator(".choice").first().click(); const t0 = Date.now();
+            await p.waitForTimeout(500);
+            if (!await p.locator("#answer-zone .dang-luu:visible").count()) L.push("không có chữ Đang lưu… dưới câu");
+            await p.waitForSelector("#btn-luu-lai", { timeout: 9000 }).catch(() => {});
+            const giay = (Date.now() - t0) / 1000;
+            if (giay > 5) L.push("nút Thử lại hiện sau " + giay.toFixed(1) + " giây");
+            if (await p.locator(".dang-luu").count()) L.push("có thẻ Thử lại rồi mà còn chữ Đang lưu…");
+            if (kieu === "mat") {
+              mang.kieu = "mat-cham"; const nut = p.locator("#btn-luu-lai");
+              await nut.click(); await p.waitForTimeout(150);
+              if (!/Đang thử lại…/.test(await nut.innerText()) || !await nut.isDisabled()) L.push("đang thử mà nút ghi «" + await nut.innerText() + "»");
+              await p.waitForFunction(c => document.querySelector(".phan-hoi.luu")?.textContent.includes(c), VAN_MAT, { timeout: 9000 })
+                .catch(() => L.push("thử hụt mà thẻ không nói vẫn chưa có mạng"));
+              await p.waitForFunction(() => document.querySelector("#btn-luu-lai:not(:disabled)"), null, { timeout: 9000 });
+            }
+            mang.kieu = "tot";
+            await p.evaluate(() => { const n = document.getElementById("btn-luu-lai"); n.click(); n.click(); });
+            await p.waitForSelector(".phan-hoi.dung, #btn-next", { timeout: 25000 });
+            await p.waitForTimeout(600);
+            const them = W.DB.question_attempts.length - truoc, vt = await p.evaluate(() => curSession.current_index);
+            if (them !== 1) L.push("kho thêm " + them + " dòng, phải 1");
+            if (vt !== 1) L.push("vị trí câu " + vt + ", phải 1");
+            if (loiJs.length) L.push("lỗi JS " + loiJs[0]);
+          } finally { await dong(); }
+          return L.length ? L.join(" · ") : true;
+        })),
+      thu("NDT B3: mạng chậm 6 giây → thẻ Thử lại hiện rồi tự đi tiếp khi lưu xong, một dòng, không nhảy cóc câu", async () => {
+        const { p, mang, W, dong } = await moEm(), L = [];
+        try {
+          await vaoBai(p);
+          const truoc = W.DB.question_attempts.length;
+          mang.kieu = "tre"; await p.locator(".choice").first().click();
+          await p.waitForSelector("#btn-luu-lai", { timeout: 5500 }).catch(() => L.push("không hiện thẻ"));
+          await p.waitForSelector(".phan-hoi.dung, #btn-next", { timeout: 6000 }).catch(() => L.push("lưu xong mà không đi tiếp"));
+          await p.waitForTimeout(600);
+          const them = W.DB.question_attempts.length - truoc, vt = await p.evaluate(() => curSession.current_index);
+          if (them !== 1 || vt !== 1) L.push(`kho thêm ${them} dòng, vị trí ${vt}`);
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
+      thu("NDT B3: em thoát ra khi thẻ Thử lại đang chờ, lưu xong muộn → không vẽ đè lên màn khác", async () => {
+        const { p, mang, dong, loiJs } = await moEm(), L = [];
+        try {
+          await vaoBai(p);
+          mang.kieu = "tre"; await p.locator(".choice").first().click();
+          await p.waitForSelector("#btn-luu-lai", { timeout: 5500 });
+          mang.kieu = "tot"; await p.evaluate(() => confirmExit()); await p.waitForTimeout(3500);
+          const o = await p.evaluate(() => ({ man: curView, khoa: answering }));
+          if (o.man !== "set" || o.khoa) L.push(JSON.stringify(o));
+          if (loiJs.length) L.push(loiJs[0]);
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      })
+    ]);
+  }
+  // ---------- hết NDT E ----------
+
   await browser.close();
   server.close();
 

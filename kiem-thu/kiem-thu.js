@@ -5449,15 +5449,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return curBuckets === null ? "OK" : "van con giu ban cu";
     })()`);
     if (r !== "OK") return r;
-    // và nó phải được gọi ở CẢ BA đường ghi câu trả lời của màn hình
+    // CẢ BA đường ghi câu trả lời của màn hình (chọn, gõ, nối) đi qua luuCau, và luuCau đánh dấu khi lưu xong (24/12/2026)
     const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
-    const thieu = [];
-    for (const [ten, re] of [
-      ["gõ từ", /submitAnswer\(student\.id, curSession, item, result\);[\s\S]{0,200}?danhDauBucketsCu\(\)/],
-      ["nối từ", /submitMatchingGroup\(student\.id, curSession, item, perWord\);[\s\S]{0,200}?danhDauBucketsCu\(\)/]
-    ]) if (!re.test(sach)) thieu.push(ten);
-    const so = (sach.match(/danhDauBucketsCu\(\);/g) || []).length;
-    if (so < 3) return `chỉ ${so} đường ghi đánh dấu số cũ — còn đường nào đó để lại số sai`;
+    const goi = sach.match(/.{0,24}\b(submitAnswer|submitMatchingGroup)\(student\.id, curSession, item, \w+\)/g) || [];
+    const thieu = goi.filter(x => !/luuCau\(item, \(\) => submit/.test(x));
+    if (goi.length < 3) return `chỉ thấy ${goi.length} đường ghi câu trả lời`;
+    if (!/async function luuCau\([\s\S]{0,900}?luuXong = v => \{\s*danhDauBucketsCu\(\);/.test(sach)) return "luuCau lưu xong mà không đánh dấu số cũ";
     return thieu.length ? "đường ghi không đánh dấu số cũ: " + thieu.join(", ") : true;
   });
 

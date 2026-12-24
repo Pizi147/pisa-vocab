@@ -3375,6 +3375,9 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
 }
 .ph-dem { margin: var(--s-2) 0 0; font-size: .8rem; text-align: center; color: var(--muted); }
 
+/* "Đang lưu…" dưới câu: mạng nhanh thì xong trước 0,3 giây, em không thấy chữ loé lên */
+.dang-luu { animation: choLau 1ms .3s backwards; }
+
 /* Khối "xem đủ nghĩa / đủ đồng nghĩa" hiện khi em trả lời sai (dạng gõ) */
 .xem-du { text-align: left; padding: 0 var(--s-1); }
 /* Từ đúng đứng ngay đầu khối và ĐỔI MÀU cho nổi — thế là đủ, không cần thêm

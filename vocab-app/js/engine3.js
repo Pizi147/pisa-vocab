@@ -2245,20 +2245,26 @@ function loiDeHieu(e) {
 // câu lệnh thoát bên trong. Viết kiểu `for(;;)` rồi trông vào điều kiện bên trong
 // để thoát thì chỉ cần điều kiện đó sai một chút là em kẹt trong vòng lặp vô tận,
 // màn hình đứng im và không có gì báo cho ai biết.
+// Sóng yếu có thể TREO một lượt gọi mà không báo lỗi. Quá HAN_GUI_MS thì coi như rớt mạng để gửi lại
+// (chỉ bọc lượt đọc và lượt ghi có biên nhận — lượt cũ tới kho muộn cũng không thành dòng thứ hai).
+const HAN_GUI_MS = 8000;
+function coHan(viec) {
+  let hen;
+  return Promise.race([viec, new Promise((_, hong) => { hen = setTimeout(() => hong(new Error("timeout")), HAN_GUI_MS); })])
+    .finally(() => clearTimeout(hen));
+}
 async function guiLaiNeuRotMang(goi) {
   const soLan = _choGuiLai.length;
   let kq = null, loi = null;
   for (let lan = 0; lan <= soLan; lan++) {
     kq = null; loi = null;
     // Thư viện có thể NÉM (fetch hỏng) hoặc TRẢ VỀ { error } — bắt cả hai đường.
-    try { kq = await goi(); loi = kq && kq.error; }
+    try { kq = await coHan(goi()); loi = kq && kq.error; }
     catch (e) { loi = e; }
     if (!loi) return kq;
     if (!laLoiMang(loi)) break;        // lỗi thật của kho → thôi, đưa nguyên về chỗ gọi
-    if (lan < soLan) {
-      try { if (typeof toast === "function") toast("Mạng chập chờn — đang gửi lại…"); } catch {}
-      await new Promise(r => setTimeout(r, _choGuiLai[lan]));
-    }
+    // Không toast "đang gửi lại": màn làm bài đã ghi "Đang lưu…" dưới câu, toast nổi đè đúng nút Thử lại (24/12/2026)
+    if (lan < soLan) await new Promise(r => setTimeout(r, _choGuiLai[lan]));
   }
   if (kq) return kq;                   // lỗi dạng trả-về → chỗ gọi tự xử
   throw loi;                           // lỗi dạng ném → ném tiếp
@@ -2320,8 +2326,8 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // công thức thành hai bản (một JS một SQL) là mở đường cho hai bản lệch nhau.
   const khoaSan = studentId + "|" + wordId, san = _stDocSan.get(khoaSan);
   _stDocSan.delete(khoaSan);
-  let doc = san ? await san : null;
-  if (!doc || doc.error) doc = await docTrangThaiTu(studentId, wordId);   // chưa đọc sẵn / đọc sẵn hỏng → đọc lại
+  let doc = san ? await coHan(san).catch(() => null) : null;
+  if (!doc || doc.error) doc = await coHan(docTrangThaiTu(studentId, wordId));   // chưa đọc sẵn / đọc sẵn hỏng → đọc lại
   const { data: stCu, error: eDoc } = doc;
   if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + (eDoc.message || eDoc));
   const st = stCu || { student_id: studentId, word_id: wordId, stage: 0, correct_days: 0, lapses: 0 };
