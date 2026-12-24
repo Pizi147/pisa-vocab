@@ -72,7 +72,7 @@ as $ham$
      group by t.s, t.w
   ),
   hoc as materialized (
-    select s.student_id, s.word_id, s.stage, coalesce(s.correct_days, 0) as correct_days, c.n as so_cau, d.k, d.nhieu
+    select s.id, s.student_id, s.word_id, s.stage, coalesce(s.correct_days, 0) as correct_days, d.k
       from srs_states s
       join cau c on c.word_id = s.word_id
       left join dung d on d.s = s.student_id and d.w = s.word_id
@@ -93,12 +93,12 @@ as $ham$
                      order by a.answered_at desc
                      limit greatest(1, p_so)) y) f
          where h.k is not null
-         order by h.student_id, h.word_id) x
+         order by h.student_id, h.id) x
     ), '[]'::json),
     'chua', coalesce((
       select json_agg(x) from (
         select h.student_id as s, count(*)::int as n,
-               (array_agg(h.word_id order by h.word_id))[1:4] as w
+               (array_agg(h.word_id order by h.id))[1:4] as w
           from hoc h
          where h.k is null
          group by h.student_id) x

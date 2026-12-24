@@ -1724,7 +1724,7 @@ try {
 // VÒNG 2b S — V27: gom số cho chuông · Lớp & HS · Tiến độ (24/12/2026)
 // ============================================================
 // Hai lớp so, trên CÙNG một trường thử (kho-v27.js: 16 em, 3 lớp, em đổi lớp, em khóa, từ nghỉ…):
-//   1. hàm SQL thật = bản JavaScript của nó trong kho giả, từng dòng → kho giả đáng tin khi so MÀN HÌNH ở kiem-thu-3.js;
+//   1. hàm SQL thật = bản JavaScript của nó trong kho giả, từng dòng → kho giả đáng tin khi so MÀN HÌNH ở kiem-thu-2.js;
 //   2. số từng em tính từ srs_gon = tính từ srs_tat_ca (đường cũ), bằng CHÍNH luật của engine3.js.
 const V27 = path.join(SQL, "V27-MIGRATION-GOM-SO.sql");
 const K27 = require("./kho-v27.js");

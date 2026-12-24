@@ -2453,6 +2453,22 @@ function docTomTatLuot(tuNgay) {
 function docSrsTatCa() {
   return nhoTam("tomtat:srs", () => _goiTomTat("srs_tat_ca"), QCACHE_TTL, ["srs_states"]);
 }
+// ============================================================
+// V27 — TRẠNG THÁI TỪ CẢ TRƯỜNG, BẢN GỌN (24/12/2026, vòng 2b S)
+// ============================================================
+// Cho chuông · Lớp & HS · Tiến độ của thầy, thay việc tải cả bảng srs_states (~640 KB, 13 giây trên 3G).
+// Trả { rows, thieu }. rows gồm HAI loại dòng, cùng tên cột nên MỌI luật (overdueDays, laTuDangHoc…) chạy y nguyên:
+//   • dòng đủ cột — từ CÒN VIỆC: tới hạn / quá hạn, chờ duyệt, từ nợ, bậc 0;
+//   • dòng GOM có n (số từ), set_id, không word_id, không next_review_date — từ chưa tới hạn, đã nghỉ, đã xong bậc 5.
+// → ai đếm thì cộng (r.n || 1). Không có luật nào nằm dưới SQL ngoài "dòng nào còn việc".
+// thieu = [{ student_id, word_id }]: từ em CHƯA CÓ dòng, trong bộ trễ hạn mà em đã có dòng gom (dòng gom không nói được là từ nào).
+// Kho chưa chạy V27 → rows = cả bảng như cũ, thieu rỗng.
+async function docSrsGon() {
+  const homNay = todayStr();
+  const g = await nhoTam("tomtat:srsgon:" + homNay, () => _goiTomTat("srs_gon", { p_hom_nay: homNay }),
+    QCACHE_TTL, ["srs_states", "vocab_words", "vocab_set_assignments"]);
+  return g ? { rows: g.dong.concat(g.gom), thieu: g.thieu } : { rows: await docSrs(), thieu: [] };
+}
 // SỐ TỔNG QUAN CỦA TỪNG EM (đề xuất 12, V25): [{ student_id, den_han, qua_han_that, cho_toi_luot, dang_hoc }]
 // hoặc null nếu kho chưa chạy V25 — khi đó Tổng quan tự tính bằng tomTatTongQuanJs trên docSrs().
 function docTomTatTongQuan() {
@@ -2555,6 +2571,56 @@ async function docSoCauDaDung(cfg) {
   return { gon: false,
            daDung: (sid, wid, k) =>
              (theoTu[wid] || []).filter(qid => bo.has(`${sid}|${k}|${qid}`)).length };
+}
+
+// Chuông "hết câu": những từ CÓ THỂ sắp hết câu (V27), thay ba gói nặng (trạng thái từ · câu đã dùng · lượt đầu ngày của cả trường).
+//   srs     — dòng cần xét; null = kho chưa có V27, chỗ gọi xét mọi từ đang học của nó
+//   daDung  — như docSoCauDaDung · fods — như docFodChoMucNho
+//   chuaDung — [{ s: em, n, w: [tối đa 4 từ] }]: từ có ≤ ngưỡng câu mà em chưa dùng câu nào → chắc chắn "sắp hết", chỉ cần đếm
+async function docSapHetCau(cfg) {
+  const a = { p_moc: mocTaiDungCau(cfg), p_gop: gopDangKho(), p_tu_fod: dauNgayVN(addDaysStr(-FOD_NGAY)), p_so: soLuotMucNho(cfg), p_nguong: cfg.low_question_warning };
+  const g = await nhoTam("tomtat:saphet", () => _goiTomTat("tu_sap_het_cau", a), QCACHE_TTL, ["srs_states", "question_attempts", "questions", "app_config"]);
+  if (!g) {
+    const [kho, fods] = await Promise.all([docSoCauDaDung(cfg), docFodChoMucNho(cfg)]);
+    return { srs: null, daDung: kho.daDung, fods, chuaDung: [] };
+  }
+  const k = {}, fods = {};
+  g.tu.forEach(r => { k[r.s + "|" + r.w] = r.k; fods[r.s + "|" + r.w] = fodThanhMang(r); });
+  return { srs: g.tu.map(r => ({ student_id: r.s, word_id: r.w, stage: r.b, correct_days: r.c })),
+           daDung: (s, w, d) => k[s + "|" + w]?.[d] || 0, fods, chuaDung: g.chua };
+}
+// ============================================================
+// LƯỢT TRẢ LỜI CỦA MỘT EM, GOM THEO TỪ — Tiến độ của em + trang một em (V27)
+// ============================================================
+// Trả { theoTu: { mã từ: { correct, wrong, skipped, total, fod, luotDau } }, nhip, gan }.
+//   fod = lượt đầu ngày GẦN NHẤT đứng trước, đủ cho memoryPercentV3 (có V27 chỉ gồm accuracy_window_reviews lượt → đếm thì dùng luotDau).
+//   gan = các lượt từ mốc `tu` trở đi, mới nhất trước (không truyền → rỗng).
+// Kho chưa chạy V27 → đọc mọi lượt từ ngày đầu rồi tự gom, ra cùng con số.
+async function docLuotTheoTu(studentId, { caGame = false, tu = null } = {}) {
+  const cfg = await loadConfig(), theoTu = {};
+  const g = await _goiTomTat("luot_theo_tu", { p_student: studentId, p_so: soLuotMucNho(cfg), p_ca_game: caGame,
+    p_moc7: new Date(Date.now() - 7 * 864e5).toISOString(), p_tu: tu });
+  if (g) {
+    g.tu.forEach(r => { theoTu[r.w] = { correct: r.d, wrong: r.s, skipped: r.b, total: r.d + r.s + r.b, fod: r.f, luotDau: r.n }; });
+    return { theoTu, gan: g.gan, nhip: { tuanNay: g.tu.filter(r => r.t7).length, tuanTruoc: g.tu.filter(r => r.t14).length } };
+  }
+  const atts = await fetchAllStrict(() => {
+    const q = sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at" + (tu ? ",question_id,exercise_kind" : "")).eq("student_id", studentId);
+    return (caGame ? q : q.or("exercise_kind.neq.game,exercise_kind.is.null")).order("answered_at", { ascending: false }).order("id");
+  });
+  atts.forEach(a => {
+    const o = theoTu[a.word_id] = theoTu[a.word_id] || { correct: 0, wrong: 0, skipped: 0, total: 0, fod: [], luotDau: 0 };
+    o[a.result]++; o.total++;
+    if (a.is_first_of_day) { o.luotDau++; o.fod.push(a.result === "correct"); }
+  });
+  return { theoTu, nhip: nhipHocTheoTuan(atts), gan: tu ? atts.filter(a => a.answered_at >= tu) : [] };
+}
+// Mọi từ của các bộ, kèm nghĩa, xếp A–Z (trang Tiến độ của em). V27 gói thành MỘT lượt; đọc thẳng bảng thì
+// PostgREST cắt 1000 dòng → 2.000 từ là ba vòng nối đuôi, phần chờ dài nhất của cả trang trên 3G.
+async function docTuCuaBo(setIds) {
+  return await _goiTomTat("tu_cua_bo", { p_bo: setIds })
+    || docTheoLo(setIds, lo => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
+      .in("set_id", lo).order("term").order("id"), "Không tải được danh sách từ");
 }
 
 // Danh mục từ cho TRANG CHỦ CỦA MỘT EM (V23). Trả về
@@ -2778,9 +2844,11 @@ const FOD_NGAY = 150;
 //   • kho đã chạy V21 → hàm fod_gan_day sắp theo answered_at desc ngay dưới SQL,
 //   • kho chưa chạy   → đường lui sắp lại theo thời gian, chấp nhận đọc chậm hơn.
 // Đúng trước, nhanh sau — không đánh đổi ngược lại.
+// Mức nhớ nhìn mấy lượt đầu ngày gần nhất (memoryPercentV3).
+const soLuotMucNho = cfg => Math.max(1, Number(cfg && cfg.memory_formula && cfg.memory_formula.accuracy_window_reviews) || 5);
 async function docFodChoMucNho(cfg) {
   const tuNgay = dauNgayVN(addDaysStr(-FOD_NGAY));
-  const cuaSo = Math.max(1, Number(cfg && cfg.memory_formula && cfg.memory_formula.accuracy_window_reviews) || 5);
+  const cuaSo = soLuotMucNho(cfg);
   const gon = await docFodGanDay(tuNgay, cuaSo);
   const ra = {};
   if (gon) {
@@ -2879,7 +2947,7 @@ function fodThanhMang(o) {
 // ⚠️ Thêm một file V… mới thì phải sửa ĐÚNG HAI CHỖ dưới đây: tăng KHO_CAN_BAN và
 // thêm một dòng vào KHO_FILE_BAN (kèm KHO_BAN_CHI_TOC_DO / KHO_BAN_DOI_LUAT nếu hợp). Cả hai đều có phép thử canh (tìm "kho thiếu file"
 // trong kiem-thu.js), nên quên là báo đỏ ngay — chứ không im lặng như V18.
-const KHO_CAN_BAN = 26;
+const KHO_CAN_BAN = 27;
 const KHO_FILE_BAN = {
   13: "V13-MIGRATION-TOAN-VEN-HOC-TAP.sql",
   14: "V14-MIGRATION-GHI-CHAC-CHAN.sql",
@@ -2895,18 +2963,19 @@ const KHO_FILE_BAN = {
   24: "V24-MIGRATION-HAY-QUEN-30-NGAY.sql",
   25: "V25-MIGRATION-TONG-QUAN.sql",
   26: "V26-MIGRATION-TU-MOI-TRONG-TUAN.sql",
+  27: "V27-MIGRATION-GOM-SO.sql",
 };
 // ============================================================
 // FILE NÀO LÀM ĐỔI KẾT QUẢ HỌC, FILE NÀO CHỈ LÀM WEB NHANH LÊN
 // ============================================================
 // ⚠️ ĐỪNG DOẠ PG BẰNG MỘT CÂU KHÔNG ĐÚNG. Lời nhắc "chưa dán thì kết quả học của
 // các em bị kho lặng lẽ bỏ qua" là SỰ THẬT với V13–V18 (thiếu V15/V16 thì các em không làm bài được; chúng đổi cách ghi lượt
-// trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V23, V25 chỉ là chỉ mục và
+// trả lời, cách đóng buổi, dấu hoàn tất bậc 5). Nhưng V19–V23, V25, V27 chỉ là chỉ mục và
 // mấy hàm đếm sẵn — chưa dán thì web CHẬM HƠN, không mất một kết quả học nào.
 //
 // Doạ sai một lần là lần sau PG đọc lời nhắc thật cũng bỏ qua. Nên hai loại file
 // phải nói hai câu khác nhau.
-const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25]);
+const KHO_BAN_CHI_TOC_DO = new Set([19, 20, 21, 22, 23, 25, 27]);
 // Loại thứ ba: chưa dán thì web giữ LUẬT CŨ, không mất gì (V24: "hay quên" vĩnh viễn ·
 // V26: "từ mới trong tuần" lúc mở trang đếm như cũ, lệch với lúc đang học — rà soát V2).
 const KHO_BAN_DOI_LUAT = new Set([24, 26]);
@@ -5855,23 +5924,18 @@ async function loadMyProgress(student) {
   const sets = await getVisibleSets(student);
   const setIds = sets.map(s => s.id);
   if (!setIds.length) return { sets, rows: [], nhip: { tuanNay: 0, tuanTruoc: 0 } };
-  const [words, srs, atts, marks] = await Promise.all([
+  const [words, srs, luot, marks] = await Promise.all([
     // Lấy kèm nghĩa ĐẦU TIÊN để trang Tiến độ hiện được nghĩa ngắn cạnh mỗi từ
     // (không lấy đồng nghĩa/ví dụ cho nhẹ — trang này chỉ cần nhắc nghĩa là đủ).
     // ⚠️ STRICT. Trang Tiến độ là chỗ em tự đánh giá mình. Đọc hụt là ô "Từ đã
     // thuộc" tụt xuống mà không có lời giải thích nào — em tưởng mình quên hết.
-    docTheoLo(setIds, lo => sb.from("vocab_words").select("id,term,phonetic,set_id,word_senses(definition,sort_order)")
-      .in("set_id", lo).order("term").order("id"),
-      "Không tải được danh sách từ"),
+    docTuCuaBo(setIds),
     // ⚠️ DÙNG CHUNG một lượt đọc với trang chủ (docSrsCuaEm) — em bấm sang Tiến độ
     // ngay sau khi mở trang thì không phải tải lại bảng ấy lần nữa.
     docSrsCuaEm(student.id),
     // Loại lượt chơi game: trả lời vội khi chạy đua không phản ánh đúng mức nhớ,
     // tính vào đây sẽ làm tụt oan tỷ lệ đúng và mức thuộc của từ.
-    // answered_at lấy thêm để tính nhịp học tuần này so với tuần trước
-    // (xem nhipHocTheoTuan) — không phải thêm truy vấn mới, chỉ thêm một cột.
-    fetchAllStrict(() => sb.from("question_attempts").select("word_id,result,is_first_of_day,answered_at").eq("student_id", student.id)
-      .or("exercise_kind.neq.game,exercise_kind.is.null").order("answered_at", { ascending: false }).order("id")),
+    docLuotTheoTu(student.id),
     fetchAllStrict(() => sb.from("flashcard_marks").select("word_id").eq("student_id", student.id).order("id"))
   ]);
   const srsMap = {}; (srs || []).forEach(s => srsMap[s.word_id] = s);
@@ -5885,12 +5949,7 @@ async function loadMyProgress(student) {
   const boCu = [...new Map(tuCu.map(w => [w.set_id, { id: w.set_id, title: w.vocab_sets?.title || "Bộ cũ", _via: "cu",
     vocab_set_groups: { name: "Bộ của lớp cũ", sort_order: 1e9 } }])).values()];
   const markSet = new Set((marks || []).map(m => m.word_id));
-  const agg = {};
-  (atts || []).forEach(a => {
-    const g = agg[a.word_id] = agg[a.word_id] || { correct: 0, wrong: 0, skipped: 0, fod: [] };
-    g[a.result]++;
-    if (a.is_first_of_day) g.fod.push(a.result === "correct");
-  });
+  const agg = luot.theoTu;
   const cfg = await loadConfig();
   // PHẠM VI CỦA EM: bộ được GIAO (cá nhân/lớp) + bộ công khai em đã CHỦ ĐỘNG học.
   // Bộ công khai chưa đụng tới KHÔNG được tính vào thống kê — nếu không, ô
@@ -5918,7 +5977,7 @@ async function loadMyProgress(student) {
              _pctNho: memoryPercentV3(cfg, st, g.fod, false),
              _mine: trongPhamVi.has(w.set_id) };
   });
-  return { sets: sets.concat(boCu), rows, mySetIds: trongPhamVi, nhip: nhipHocTheoTuan(atts) };
+  return { sets: sets.concat(boCu), rows, mySetIds: trongPhamVi, nhip: luot.nhip };
 }
 
 // ============================================================

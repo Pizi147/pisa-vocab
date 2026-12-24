@@ -2352,3 +2352,13 @@ và trang thầy (`doan-tu.html?thay` = chọn mọi bộ). **CHỈ ĐỌC** t�
 nhảy dấu khi máy nằm ngang. Ngưỡng ở `NGUONG_NGHIENG` (40° vào, 20° về thẳng, giữ 250ms, khoá 1 giây) —
 **chưa đo trên máy thật**. iPhone: `requestPermission()` phải gọi trước mọi `await` trong cú bấm Bắt đầu.
 Spec `docs/superpowers/specs/2026-11-26-doan-tu-tren-tran-design.md`, hướng dẫn PG `HUONG-DAN-DOAN-TU.md`.
+
+### 6a-v27. GOM SỐ TRÊN KHO CHO CHUÔNG, LỚP & HS, TIẾN ĐỘ (24/12/2026, B16)
+
+Báo cáo + số đo: `docs/ra-soat/2026-12-24-sql-gom-so.md`.
+- **Không chép luật xuống SQL.** `srs_gon` chỉ chia dòng làm hai: từ CÒN VIỆC về đủ cột, còn lại gộp thành dòng có `n`.
+  Mọi vòng đếm trên `docSrsGon().rows` phải cộng `r.n || 1`; dòng gom không có `word_id`, không bao giờ tới hạn.
+- Tồn đọng cần biết từ nào CHƯA có dòng: dòng gom không nói được → phần `thieu` (chỉ các bộ trễ hạn).
+- **Tiến độ của thầy bỏ hai nhịp:** số "đã thuộc" là bậc 5, có sẵn trong trạng thái từ. Trước đó trang vẫn tải lượt đầu ngày
+  của cả trường để tính một con số không màn nào hiện. In báo cáo tự đọc `docFodChoMucNho` + `docSrsCuaEm` từng em.
+- Đổi "từ nào còn việc" (vd thêm cờ mới buộc từ vào bài ôn) → sửa cả điều kiện `viec` trong `srs_gon` bằng file V mới.

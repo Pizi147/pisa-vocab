@@ -36,7 +36,7 @@ function tuSapHetCau(DB, { p_moc, p_gop, p_tu_fod, p_so, p_nguong }) {
       if (!dung.has(k)) dung.set(k, {}); (dung.get(k)[d] = dung.get(k)[d] || new Set()).add(String(a.question_id)); });
   });
   const tu = [], chua = {};
-  (DB.srs_states || []).filter(s => s.stage > 0 && !laNghi(s) && soCau[s.word_id]).forEach(s => {
+  (DB.srs_states || []).filter(s => s.stage > 0 && !laNghi(s) && soCau[s.word_id]).sort(theo("student_id", "id")).forEach(s => {
     const d = dung.get(s.student_id + "|" + s.word_id), n = soCau[s.word_id];
     if (!d) { if (n <= p_nguong) (chua[s.student_id] = chua[s.student_id] || []).push(s.word_id); return; }
     const k = Object.fromEntries(Object.entries(d).map(([x, y]) => [x, y.size]));
@@ -44,7 +44,7 @@ function tuSapHetCau(DB, { p_moc, p_gop, p_tu_fod, p_so, p_nguong }) {
     const f = (fod.get(s.student_id + "|" + s.word_id) || []).sort((x, y) => soSanh(y.answered_at, x.answered_at)).slice(0, Math.max(1, p_so));
     tu.push({ s: s.student_id, w: s.word_id, b: s.stage, c: s.correct_days || 0, k, t: f.length, d: f.filter(a => a.result === "correct").length });
   });
-  return { tu: tu.sort(theo("s", "w")), chua: Object.entries(chua).map(([s, ds]) => ({ s, n: ds.length, w: ds.map(String).sort().slice(0, 4) })) };
+  return { tu, chua: Object.entries(chua).map(([s, ds]) => ({ s, n: ds.length, w: ds.slice(0, 4) })) };
 }
 
 function luotTheoTu(DB, { p_student, p_so, p_ca_game, p_moc7, p_tu }) {
@@ -72,7 +72,7 @@ function tuCuaBo(DB, { p_bo }) {
 
 const HAM = { srs_gon: srsGon, tu_sap_het_cau: tuSapHetCau, luot_theo_tu: luotTheoTu, tu_cua_bo: tuCuaBo };
 
-// TRƯỜNG THỬ dùng chung: kiem-thu-sql.js đổ vào Postgres, kiem-thu-3.js dựng màn thầy + màn em trên đó.
+// TRƯỜNG THỬ dùng chung: kiem-thu-sql.js đổ vào Postgres, kiem-thu-2.js dựng màn thầy + màn em trên đó.
 // 16 em · 3 lớp · 8 bộ × 14 từ, đủ cảnh: em đổi lớp, em đã khóa, em chưa xếp lớp, em mới vào, hạn riêng, hạn đã đánh dấu xong,
 // từ cho nghỉ / chờ duyệt / từ nợ / xong bậc 5 / bậc 0, em tồn trên 50 từ, em giữ chuỗi, câu đã dùng hết, lượt chơi game.
 function truongThu(bayGio = Date.now()) {
@@ -97,13 +97,13 @@ function truongThu(bayGio = Date.now()) {
       .concat([[0, 6, 5], [5, 15, -3], [1, 9, -8, true]].map(([b, e, h, xong], i) => ({ id: ma(6, i + 20), set_id: bo(b), class_id: null, student_id: em(e), deadline: ngay(h), deadline_done: !!xong }))),
     srs_states: [], question_attempts: [], study_sessions: [], flashcard_marks: []
   };
-  let n = 0;
+  let n;
   day(SO_EM, i => day(SO_TU, j => {
     // em 0 có đủ dòng và phần lớn đến hạn (tồn > 50); em 4, 12 gần như chưa học; bộ 7 (công khai) ít em đụng
     if (i === 0 ? j >= 104 : (i * 5 + j * 3) % (i === 4 || i === 12 ? 2 : 7) === 0 || (i % 4 === 0 && j < 14) || (j >= 98 && i % 5)) return;
-    const h = i * 7 + j * 3, nghi = (i + j) % 11 === 0, cho = (i + j) % 13 === 0;
-    DB.srs_states.push({ id: ma(7, (h * 7919) % 99991 * 200 + ++n % 200 + 1), student_id: em(i), word_id: tu(j), stage: h % 6, correct_days: h % 5, lapses: h % 4,
-      is_retired: nghi || cho, self_retired: cho, auto_qua_han: h % 6 === 1 && (i * j) % 3 === 0,
+    const no = (i * 3 + j) % 9 === 1, h = no ? 1 : i * 7 + j * 3, nghi = (i + j) % 11 === 0 || (i % 4 === 3 && j > 13 && j < 28), cho = (i + j) % 13 === 0;
+    DB.srs_states.push({ id: ma(7, (n = i * SO_TU + j) * 977 % 1801 + 1), student_id: em(i), word_id: tu(j), stage: h % 6, correct_days: h % 5, lapses: h % 4,
+      is_retired: nghi || cho, self_retired: cho, auto_qua_han: no,
       hoan_tat_bac_5: h % 6 === 5 && j % 2 ? ngay(-3) : null, recover_stage: j % 17 === 0 ? 3 : null, lan_quen_cuoi: j % 4 ? ngay(-(j % 50)) : null,
       next_review_date: ngay(i === 0 ? -(j % 12) : (i * 5 + j * 7) % 46 - (i % 3 ? 14 : 40)) });
     day((i + j) % 9, k => {   // mỗi (em, từ) tới 8 ngày có làm, lượt đầu ngày + có khi làm thêm
@@ -115,6 +115,7 @@ function truongThu(bayGio = Date.now()) {
     });
     if ((i + j) % 10 === 0) DB.flashcard_marks.push({ id: ma(9, 100 + n), student_id: em(i), word_id: tu(j), self_rating: "normal" });
   }));
+  DB.srs_states.sort(theo("id"));   // như lượt đọc .order("id") của đường cũ
   // dấu ngày: em 1, 4, 7… giữ chuỗi dài ngắn khác nhau; em 2, 5… hôm nay đã xong; buổi ôn bỏ dở
   day(SO_EM, i => day(20, k => { if (k === 0 ? i % 3 === 2 : i % 3 && k <= i) DB.study_sessions.push({ id: ma(9, 5000 + i * 40 + k), student_id: em(i),
     kind: (i + k) % 4 ? "flow" : "visit", session_date: ngay(-k), status: "in_progress", current_index: 0, question_order: [] }); }));

@@ -1,7 +1,8 @@
 # Chạy file SQL trên Supabase
 
-> ✅ **Thầy đã chạy xong V24, V25, V26 (15/12/2026).** Hiện **không còn file nào phải chạy**.
-> Giữ file này để: (1) lần sau có file mới thì làm theo, (2) tra xem mỗi file đã làm gì.
+> ⏳ **Còn 1 file phải chạy: `V27-MIGRATION-GOM-SO.sql`** (24/12/2026, khoảng 3 phút). Làm theo 7 bước dưới đây.
+> Chạy lúc nào cũng được, kể cả khi các em đang làm bài. Chưa chạy thì web vẫn chạy đúng, chỉ chậm như cũ.
+> V24, V25, V26 thầy đã chạy xong ngày 15/12/2026, không phải chạy lại.
 
 ## Khi nào phải chạy
 
@@ -17,7 +18,7 @@ Chuông bên Quản trị báo **"Dữ liệu web (Supabase) chưa chạy đủ 
 5. Dán vào ô (**Ctrl+V**).
 6. Bấm **Run**. Thấy dòng `V… ĐÃ CÀI XONG` (hoặc "Success") là xong.
 7. Kiểm tra: xoá ô, gõ `select phien_ban_ghi_luot();` → Run → phải ra **đúng số của file vừa chạy**
-   (đang là **26**).
+   (chạy xong V27 thì ra **27**; trước đó là 26).
 
 Nhiều file thì chạy **từ số nhỏ tới số lớn**. Chạy xong, chuông tự tắt (khi web bản mới đã lên Netlify).
 
@@ -25,9 +26,16 @@ Nhiều file thì chạy **từ số nhỏ tới số lớn**. Chạy xong, chu�
 
 | Dòng lỗi | Nghĩa là | Làm gì |
 |---|---|---|
-| `cần ít nhất 23` (24, 25…) | Supabase chưa chạy file mang số đó | Chạy file số đó trước, rồi chạy lại file này |
+| `cần ít nhất 23` (24, 25, 26…) | Supabase chưa chạy file mang số đó | Chạy file số đó trước, rồi chạy lại file này |
 | `chưa có cột lan_quen_cuoi` | Supabase chưa chạy V24 | Chạy V24, V25 rồi mới V26 |
-| Lỗi khác | — | Chụp màn hình gửi lại. V24, V25, V26 chạy lại nhiều lần cũng không sao |
+| Lỗi khác | — | Chụp màn hình gửi lại. V24 đến V27 chạy lại nhiều lần cũng không sao |
+
+## File đang chờ chạy
+
+**V27 — chuông và Tiến độ mở nhanh hơn** (`V27-MIGRATION-GOM-SO.sql`)
+- Chuông, Lớp & Học sinh và Tiến độ của thầy: Supabase gom số sẵn, web không phải tải trạng thái từng từ của cả trường.
+- Tiến độ của em và trang một em: Supabase cộng sẵn đúng / sai / bỏ qua của từng từ, web không phải đọc mọi câu em làm từ ngày đầu.
+- Chỉ nhanh hơn. Mọi con số trên màn hình giữ nguyên, không đổi dữ liệu học của em nào.
 
 ## Ba file đã chạy ngày 15/12/2026
 

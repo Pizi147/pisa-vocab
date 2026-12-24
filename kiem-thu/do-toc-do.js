@@ -255,6 +255,7 @@ function makeQuery(table) {
   return q;
 }
 let ARGS = null;
+const HAM_V27 = require("./kho-v27.js").HAM;   // V27=1: kho đã chạy V27
 const sbMock = {
   from: t => makeQuery(t),
   // ⚠️ ĐO CẢ DUNG LƯỢNG GÓI RPC TRẢ VỀ. Bản đầu chỉ đếm byte của sb.from(...), nên
@@ -273,6 +274,7 @@ const sbMock = {
     ARGS = args;
     const vn = t => new Date(new Date(t).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
     if (ten === "phien_ban_ghi_luot") return { data: 21, error: null };
+    if (globalThis.V27 && HAM_V27[ten]) return { data: HAM_V27[ten](DB, args), error: null };
     if (ten === "tom_tat_luot_theo_ngay") {
       const m = new Map();
       DB.question_attempts.filter(a => a.answered_at >= args.p_tu).forEach(a => {
@@ -418,6 +420,7 @@ if (require.main === module) (async () => {
   globalThis.V22 = process.env.V22 === "1";
   globalThis.V23 = process.env.V23 === "1";
   globalThis.V25 = process.env.V25 === "1";
+  globalThis.V27 = process.env.V27 === "1";
   console.log(`\nQUY MÔ: ${HS} em · ${LOP} lớp · ${TU} từ · ${BO} bộ · ${SRS} dòng srs · ${ATT} lượt trả lời`);
   console.log(`TRẦN URL: ${TRAN_URL} ký tự (URL dài hơn → 400 Bad Request)\n`);
   const chiTiet = process.env.CHITIET === "1";

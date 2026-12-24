@@ -79,6 +79,7 @@ Pisa Vocab/                    ← thư mục dự án trên máy PG
 │   ├── kiem-thu-sao-luu.js    phép thử sao lưu bằng máy chủ giả (2500 dòng, bảng lỗi) — nối vào `npm test`
 │   ├── mo-phong-game.js       GAME NHÁP — chạy luật game trên bản sao lưu, in cân bằng cả lớp (không phải phép thử)
 │   ├── kich-ban-ngay.js       KHUNG kịch bản nhiều ngày phía em (đồng hồ giả): so số mọi màn mỗi ngày
+│   ├── kho-v27.js             bốn hàm V27 viết bằng JS cho kho giả + "trường thử" 16 em (dùng chung SQL · logic)
 │   ├── kich-ban-ds.js         DANH SÁCH kịch bản (nghỉ mấy ngày · qua 0h · hai máy · đổi lớp · em bất kỳ…)
 │   ├── kich-ban-chay-tay.js   In bảng từng ngày của một kịch bản (không phải phép thử)
 │   ├── mo-phong-hs-keu.js     MÔ PHỎNG một em làm hết ôn N ngày bằng code thật trang em (đồng hồ giả) — in bảng mục/chuỗi/quá hạn (không phải phép thử)
@@ -390,6 +391,10 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Lượt trả lời gom theo (em, ngày VN) | `docLuotTheoNgay` · `docLuotAdmin` | `tom_tat_luot_theo_ngay` |
 | Toàn bộ `srs_states` trong một lượt | `docSrs` · `docSrsTatCa` | `srs_tat_ca` |
 | Số Tổng quan từng em (đến hạn · quá hạn thật · chờ tới lượt · đang học) | `docTomTatTongQuan` (V25) · đường lui `tomTatTongQuanJs(docSrs(), dauNgay)` — cùng luật, kiem-thu-sql.js so từng ô | `tom_tat_tong_quan` |
+| Trạng thái từ cả trường, bản gọn: chuông · Lớp & HS · Tiến độ (dòng gom có `n` → cộng `r.n \|\| 1`) | `docSrsGon` (V27) · đường lui `docSrs` | `srs_gon` |
+| Từ sắp hết câu (chuông) | `docSapHetCau` (V27) · đường lui `docSoCauDaDung` + `docFodChoMucNho` | `tu_sap_het_cau` |
+| Lượt trả lời của MỘT em gom theo từ (Tiến độ em · trang một em) | `docLuotTheoTu` (V27, đường lui ngay trong hàm) | `luot_theo_tu` |
+| Từ + nghĩa của các bộ (Tiến độ em) | `docTuCuaBo` (V27, đường lui ngay trong hàm) | `tu_cua_bo` |
 | Lượt đầu ngày **gần nhất** của từng từ | `docFodChoMucNho` · `docFodGanDay` · `fodThanhMang` | `fod_gan_day` |
 
 ⚠️ Cả trang thầy/cô dùng **một cửa sổ ngày duy nhất** (`ADMIN_NGAY_LUOT` = 30), màn
@@ -574,7 +579,7 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | Việc | Mở / Chạy | Tìm chữ |
 |---|---|---|
 | Kho đang ở phiên bản nào | Supabase → Run | `select phien_ban_ghi_luot();` rồi so với `KHO_CAN_BAN` trong `engine3.js`. **Đừng cắm số vào tài liệu** — nó lạc hậu ngay sau file V… kế tiếp |
-| Chuông doạ "mất kết quả học" mà file thiếu chỉ là chỉ mục | `js/engine3.js` | `KHO_BAN_CHI_TOC_DO` (V19–V23, V25: chỉ nhanh hơn) · `KHO_BAN_DOI_LUAT` (V24, V26: giữ luật cũ) |
+| Chuông doạ "mất kết quả học" mà file thiếu chỉ là chỉ mục | `js/engine3.js` | `KHO_BAN_CHI_TOC_DO` (V19–V23, V25, V27: chỉ nhanh hơn) · `KHO_BAN_DOI_LUAT` (V24, V26: giữ luật cũ) |
 | Chuông nói "kho ở bản cũ hơn 13" trong khi kho vẫn đủ | `js/engine3.js` | `khoThieuFile` → nhánh `chuaBiet` (đừng đoán khi không đọc ra số) |
 | Dán file SQL xong mà không chắc kho đã nhận | trang thầy/cô → Tổng quan → chuông | `khoThieuFile` — kho thiếu file thì chuông đỏ, gọi đúng tên file |
 | Soi kho trước/sau khi chạy V15 | `KIEM-TRA-TRUOC-SAU-V15.sql` | dán cả file, Run |
@@ -611,7 +616,7 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | `DESIGN.md` | hệ hình thức **Giấy & Mực** (màu, chữ, nút, bóng, luật) — token gốc ở đầu `style.css` |
 | `BAN-GIAO-COWORK.md` | nhật ký CŨ (07–08/2026), chỉ để tra lịch sử |
 | `KHO-THAT.md` | kho thật có bảng nào, giá trị nào hợp lệ, file SQL nào đã chạy |
-| `HUONG-DAN-CHAY-SQL.md` | PG chạy một file SQL thế nào; V24–V26 đã chạy, làm gì |
+| `HUONG-DAN-CHAY-SQL.md` | PG chạy một file SQL thế nào; V24–V26 đã chạy, V27 đang chờ; mỗi file làm gì |
 | `HUONG-DAN-SAO-LUU.md` | sao lưu dữ liệu hằng tuần, khôi phục |
 | `HUONG-DAN-DOAN-TU.md` | trò chơi Đoán từ trên trán |
 | `CACH-DEPLOY-NETLIFY.md` | chạy thử tại máy + đưa lên mạng |
