@@ -3291,7 +3291,12 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   border: var(--vien); border-radius: var(--r-md); box-shadow: none;
   font-size: 1.02rem; font-weight: 500; line-height: 1.35;
 }
-.choice:hover:not(:disabled), html.light .choice:hover:not(:disabled) { background: var(--card2); border-color: var(--edge); filter: none; }
+/* Câu mới hiện ngay dưới con trỏ / ngón tay vừa bấm → trình duyệt coi ô đó đang :hover, ô 4 sáng như đã chọn sẵn
+   (người dùng thử 24/12, A4). Chỉ sáng khi chuột THẬT SỰ di trên câu này (.re do renderQuestion gắn). */
+.choice:hover:not(:disabled), html.light .choice:hover:not(:disabled) { filter: none; }
+@media (hover: hover) {
+  .choices.re .choice:hover:not(:disabled) { background: var(--card2); border-color: var(--edge); }
+}
 /* bo trong = bo ngoài (14) − đệm (8) */
 .choice .keycap {
   grid-row: 1 / span 2; width: 34px; height: 34px; font-size: 1rem;

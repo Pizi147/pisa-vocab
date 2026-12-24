@@ -3809,6 +3809,35 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         } finally { await dong(); }
       })
     ]);
+
+    // ---- E3: câu chọn vừa mở không được có ô nào sáng như đã chọn sẵn ----
+    const khacNhau = p => p.evaluate(() => {
+      const k = [...document.querySelectorAll(".choice")].map(b => { const c = getComputedStyle(b); return [c.borderColor, c.backgroundColor, c.outlineStyle, c.boxShadow, c.filter].join("|"); });
+      return new Set(k).size === 1 ? "" : "ô " + (k.findIndex(x => k.filter(y => y === x).length === 1) + 1) + " khác các ô còn lại: " + k.join("  ");
+    });
+    await Promise.all([[390, "điện thoại"], [1366, "máy tính"]].map(([rong, ten]) =>
+      thu(`NDT A4: ${ten} — câu chọn vừa mở và câu kế tiếp không ô nào sáng sẵn; rê chuột, Tab, phím 1–4 vẫn dùng được`, async () => {
+        const { p, dong } = await moEm(rong), L = [];
+        try {
+          await vaoBai(p); await p.mouse.move(5, 5);
+          const giua = async i => { const b = await p.locator(".choice").nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+          // con trỏ / ngón tay đang nằm đúng chỗ ô 4 sắp hiện (em vừa bấm nút ở đó)
+          const [x, y] = await giua(3);
+          await p.evaluate(() => { document.getElementById("session-area").innerHTML = ""; }); await p.mouse.move(x, y); await p.evaluate(() => renderQuestion()); await p.waitForTimeout(250);
+          let k = await khacNhau(p); if (k) L.push("câu một: " + k);
+          // trả lời bằng cách bấm ô 4, sang câu hai
+          await p.mouse.click(x, y); await p.waitForSelector("#btn-next, .phan-hoi.dung"); if (await p.locator("#btn-next").count()) await p.keyboard.press("Enter");
+          await p.waitForFunction(() => curSession.current_index === 1 && document.querySelector(".choice:not(:disabled)"), null, { timeout: 4000 }); await p.waitForTimeout(250);
+          k = await khacNhau(p); if (k) L.push("câu hai: " + k);
+          if (rong > 700) { await p.mouse.move(x + 9, y - 3); await p.waitForTimeout(250); if (!await khacNhau(p)) L.push("máy tính rê chuột mà ô không đổi gì"); }
+          await p.keyboard.press("Tab");
+          const o = await p.evaluate(() => { const a = document.activeElement; return a.className + "|" + a.dataset.j + "|" + getComputedStyle(a).outlineStyle; });
+          if (o !== "choice|0|solid") L.push("Tab tới: " + o);
+          await p.keyboard.press("2");
+          await p.waitForFunction(() => document.querySelector(".choice:disabled"), null, { timeout: 2000 }).catch(() => L.push("phím 2 không chọn được"));
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      })));
   }
   // ---------- hết NDT E ----------
 

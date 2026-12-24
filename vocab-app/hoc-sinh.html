@@ -3418,6 +3418,7 @@
           <p class="meo-phim">${icon("keyboard")} Mẹo: bấm phím <b>1 2 3 4</b> để chọn nhanh</p>
         </div>`;
       document.querySelectorAll(".choice").forEach((btn, j) => btn.onclick = () => answer(item, j));
+      document.querySelector(".choices").onmousemove = e => { if (e.movementX || e.movementY) e.currentTarget.classList.add("re"); };   // xem .choices.re trong style.css
       document.getElementById("btn-skip").onclick = () => answer(item, -1);
       // Focus vào THẺ ĐỀ, không vào phương án: focus sẵn ở phương án 1 thì một cú Enter/Space
       // vội (quen tay "Tiếp") là trả lời luôn câu chưa đọc — mà lượt đầu trong ngày tính vào
