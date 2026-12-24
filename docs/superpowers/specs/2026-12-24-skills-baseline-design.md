@@ -1,6 +1,6 @@
 # Quy trình làm việc mới + bộ skill — thiết kế (24/12/2026)
 
-Trạng thái: **CHỜ PG DUYỆT.** Ghi chú dò (pisa-tracking, ECC, game): `2026-12-24-skills-baseline-ghi-chu.md`.
+Trạng thái: **PG ĐÃ DUYỆT 24/12** (nguyên văn: "Duyệt bản thiết kế"). Ghi chú dò (pisa-tracking, ECC, game): `2026-12-24-skills-baseline-ghi-chu.md`.
 Cỡ việc: một đợt vừa — thêm skill, agent, tài liệu và một script trong `kiem-thu/`; **không đổi web** (`vocab-app/`).
 
 ## 1. Lời PG (nguyên văn, 24/12)
