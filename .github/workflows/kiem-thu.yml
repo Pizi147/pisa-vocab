@@ -80,6 +80,8 @@ jobs:
         run: |
           moi=$(grep -oE 'vocab-shell-v[0-9]+' vocab-app/service-worker.js | grep -oE '[0-9]+')
           git fetch origin "${{ github.base_ref }}" --depth=1
+          # PR không đổi vocab-app/ (chỉ tài liệu, phép thử, .claude/) thì các em không có bản mới để tải: khỏi tăng.
+          if git diff --quiet "origin/${{ github.base_ref }}" HEAD -- vocab-app/; then echo "PR không đổi vocab-app/ — không cần tăng số cache"; exit 0; fi
           cu=$(git show "origin/${{ github.base_ref }}:vocab-app/service-worker.js" \
                | grep -oE 'vocab-shell-v[0-9]+' | grep -oE '[0-9]+')
           echo "cache nhánh chính = v$cu · nhánh này = v$moi"

@@ -27,3 +27,9 @@ desktop.ini
 
 # Ảnh chụp màn hình (node kiem-thu/chup-man-hinh.js)
 kiem-thu/anh-chup/
+
+# Trạng thái của skill impeccable
+.impeccable/
+
+# Bộ đệm Python (script của ui-ux-pro-max)
+__pycache__/

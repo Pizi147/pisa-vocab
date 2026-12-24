@@ -138,6 +138,14 @@ function doiTheBo(r, DB, ngay) {
   return loi;
 }
 
+// Đồng hồ giả: lớp Date con, new Date() / Date.now() cộng thêm layLech() ms. Phải TỰ CHỨA:
+// mo-web-gia.js nhúng lopNgay.toString() vào trang để trình duyệt và kho giả cùng một ngày.
+function lopNgay(R, layLech) {
+  return class extends R {
+    constructor(...a) { if (a.length) super(...a); else super(R.now() + layLech()); }
+    static now() { return R.now() + layLech(); } };
+}
+
 // m = { DB, loadPage, batKhoMoi() → hàm trả lại cờ cũ } — lấy từ phạm vi kiem-thu.js
 function taoKhung(m) {
   const { DB, loadPage } = m;
@@ -149,9 +157,7 @@ function taoKhung(m) {
   };
   return async function chay(kb) {
     const RD = Date; let lech = 0;
-    const lop = R => class extends R {
-      constructor(...a) { if (a.length) super(...a); else super(R.now() + lech); }
-      static now() { return R.now() + lech; } };
+    const lop = R => lopNgay(R, () => lech);
     const goc = {}; Object.keys(DB).forEach(x => { if (Array.isArray(DB[x])) goc[x] = DB[x].splice(0); });
     const bat = m.batKhoMoi();
     globalThis.Date = lop(RD); globalThis.__DONG_HO_GIA = win => { win.Date = lop(win.Date); win.console.warn = () => {}; };
@@ -237,4 +243,4 @@ function taoKhung(m) {
     }
   };
 }
-module.exports = { taoKhung, doiChieu, congNgay };
+module.exports = { taoKhung, doiChieu, congNgay, lopNgay };

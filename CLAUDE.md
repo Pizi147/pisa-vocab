@@ -23,3 +23,8 @@ Cái gì phải nhớ thì nằm trong TỆP, không chỉ trong hội thoại. 
 - Code: `/compact Giữ: nhánh, PR, bước đang làm, lỗi đang sửa, quyết định đã nhận. Bỏ: diff, log, nội dung tệp.`
 
 Hook tự động: `.claude/settings.json` (PreCompact → `.claude/compact/giu-gi.md`; SessionStart "compact" → `.claude/compact/sau-compact.md`).
+
+# Quy trình làm việc (PG duyệt 24/12)
+- Gọi skill `quy-trinh` (`.claude/skills/quy-trinh/SKILL.md`) trước mỗi việc đổi repo; chỉ trả lời câu hỏi thì không cần.
+- Thứ tự thắng: lời thầy > DESIGN.md + PRODUCT.md > kế hoạch đợt > skill / tham chiếu.
+- Sự thật về dự án: BAT-DAU-TAI-DAY.md, CAY-CODE.md, KHO-THAT.md.
