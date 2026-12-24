@@ -1438,6 +1438,7 @@
         _vaDauFlow = ghiDauXongFlow(status).catch(() => false);
       }
       const cta = document.getElementById("cta-main");
+      cta.onclick = ctaGo;   // nhánh tải hụt ở trên đã gán "thử lại"; không trả lại thì nút chỉ tải lại Trang chủ, em không vào được bài
       // ⚠️ Nút lớn CHỈ nhận việc BẮT BUỘC (PG chốt 08/2026): quá hạn 1 lượt là xong,
       // hôm nay làm hết số lượt cần. Lượt phụ của mục quá hạn tụt xuống bước 4, ngang
       // hàng với "học từ chưa học trong bộ được giao" — không được chiếm nút lớn

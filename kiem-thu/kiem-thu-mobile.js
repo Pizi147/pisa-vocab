@@ -3691,6 +3691,19 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         } finally { await dong(); }
         return L.length ? L.join(" · ") : true;
       }),
+      thu("NDT A2: Trang chủ tải hụt phần ôn, bấm 'Thử lại' được rồi → nút 'Ôn tập hôm nay' vào thẳng bài, không tải lại Trang chủ", async () => {
+        const { p, dong } = await moEm(), L = [];
+        try {
+          // chỉ phần ôn tải hụt: nút lớn thành "Không tải được dữ liệu"
+          await p.evaluate(() => { window._gocRv = reviewBucketStatus; reviewBucketStatus = async () => { throw new Error("Failed to fetch"); }; return showHome(); });
+          const nut = p.locator("#cta-main");
+          if (!/Không tải được dữ liệu/.test(await nut.innerText())) L.push("chưa dựng được cảnh tải hụt: " + await nut.innerText());
+          await p.evaluate(() => { reviewBucketStatus = window._gocRv; });
+          await nut.click(); await p.waitForFunction(() => /Ôn tập hôm nay/.test(document.getElementById("cta-main").innerText), null, { timeout: 5000 });
+          await nut.click(); await p.waitForSelector("#session-area .the-de", { timeout: 4000 }).catch(() => L.push("bấm nút chính mà không vào bài"));
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
       thu("NDT A3: tải lại trang khi mất mạng → chỉ còn thông báo lỗi, không còn 'Đang tải…' / 'chờ thêm'", async () => {
         const { p, mang, dong } = await moEm(), L = [];
         try {
