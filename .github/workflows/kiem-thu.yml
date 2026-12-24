@@ -11,10 +11,15 @@
 # im lặng và trông như bình thường.
 name: Kiểm thử
 
+# Chỉ chạy khi có PR (và khi bấm tay "Run workflow"): mỗi lượt ~12 phút. Tháng 12/2026 chạy ở mọi lần
+# đẩy nhánh con đã tiêu hết 2.000 phút miễn phí và GitHub chặn luôn cả sao lưu. Nhánh con tự chạy npm test.
 on:
-  push:
-    branches: ["**"]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: kiem-thu-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   kiem-thu:

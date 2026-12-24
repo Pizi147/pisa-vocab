@@ -909,7 +909,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   check("G2 · L3: chuông kho thiếu RIÊNG V24 nói 'không mất kết quả học' (giữ luật cũ)", () => {
     const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(23))"));
     // V25 (chỉ tốc độ) cũng thiếu: vẫn phải nói "không mất kết quả học"
-    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql,V26-MIGRATION-TU-MOI-TRONG-TUAN.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
+    if (!kt || kt.thieu.join() !== "V24-MIGRATION-HAY-QUEN-30-NGAY.sql,V25-MIGRATION-TONG-QUAN.sql,V26-MIGRATION-TU-MOI-TRONG-TUAN.sql,V27-MIGRATION-GOM-SO.sql") return "khoThieuFile(23) = " + JSON.stringify(kt);
     if (!kt.chiLuat) return "V24 bị xếp như file làm mất kết quả học";
     const kt18 = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(17))"));
     return kt18.chiLuat ? "thiếu cả V18 mà vẫn nói 'không mất gì'" : true;
@@ -1052,22 +1052,14 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // ============================================================
   // GIAO DIỆN U2 (10/12/2026) — rà giao diện trang thầy. Mỗi lỗi đã sửa một phép canh.
   // ============================================================
-  await check("GIAO DIỆN U2: ô 'Từ đã thuộc' (một em, một lớp, từng dòng em) không kẹt '…' sau khi nhịp 2 xong", async () => {
-    const W = FA.win, d = W.document, loi = [];
-    W.eval("bustQueryCache()");
-    await W.eval("loadProgressData()");
-    await W.eval('openStudentProgress("s1")');
-    // giả cảnh: thầy mở trang trước khi nhịp 2 (mức thuộc) xong
-    W.eval("pgStat._coThuoc = false; veOSoEm(pgStudents.find(x => x.id === 's1'))");
-    if (!/…/.test(d.getElementById("dt-tiles").textContent)) loi.push("dựng sai cảnh: ô em chưa hiện '…'");
-    await W.eval("loadProgressData(true)");
-    if (/…|đang tính/.test(d.getElementById("dt-tiles").textContent)) loi.push("trang một em: ô vẫn '…/đang tính…' sau nhịp 2");
-    await W.eval('openClassProgress("c1")');
-    W.eval("pgStat._coThuoc = false; veOSoLop(pgGroups().find(x => x.id === 'c1')._members); renderClassStudents()");
-    if (!/…/.test(d.getElementById("pgc-tiles").textContent)) loi.push("dựng sai cảnh: ô lớp chưa hiện '…'");
-    await W.eval("loadProgressData(true)");
-    if (/…/.test(d.getElementById("pgc-tiles").textContent)) loi.push("trang một lớp: ô 'Từ đã thuộc' vẫn '…'");
-    if (/…\//.test(d.getElementById("pgc-students").textContent)) loi.push("dòng từng em vẫn '…/N thuộc'");
+  await check("GIAO DIỆN U2: tải lại số liệu khi đang mở một lớp / một em → ô 'Từ đã thuộc' và dòng từng em vẽ lại theo số mới", async () => {
+    const W = FA.win, d = W.document, loi = [], bay = '<span id="canh-u2"></span>', con = o => !!d.querySelector(`#${o} #canh-u2`);
+    W.eval("bustQueryCache()"); await W.eval("loadProgressData()");
+    await W.eval('openStudentProgress("s1")'); d.getElementById("dt-tiles").innerHTML = bay;
+    await W.eval("loadProgressData()"); if (con("dt-tiles")) loi.push("trang một em: ô không vẽ lại");
+    await W.eval('openClassProgress("c1")'); ["pgc-tiles", "pgc-students"].forEach(o => d.getElementById(o).innerHTML = bay);
+    await W.eval("loadProgressData()"); ["pgc-tiles", "pgc-students"].forEach(o => { if (con(o)) loi.push(o + " không vẽ lại"); });
+    if (/…|đang tính/.test(d.getElementById("pgc-tiles").textContent)) loi.push("ô lớp còn '…'");
     return loi.length ? loi.join(" · ") : true;
   });
   check("GIAO DIỆN U2: việc cần làm không ghi 'giao cho lớp Lớp 8A1', nói rõ 'còn N từ'", () => {
@@ -2690,6 +2682,86 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
 
   // --- hết ĐỀ XUẤT GỘP S2 ---
 
+  // ============================================================
+  // VÒNG 2b S (24/12/2026) — V27 gom số: có V27 hay chưa, thầy và em thấy Y HỆT
+  // ============================================================
+  // Trường thử 16 em (kho-v27.js) — đúng dữ liệu kiem-thu-sql.js đã đổ vào Postgres để so hàm SQL thật.
+  const truongV27 = async (v27, viec) => {
+    const cu = { V21_BAT, V22_BAT, V23_BAT, V25_BAT, V27_BAT, RPC_BAT, RPC_VER, log: globalThis.QLOG }, chup = {};
+    const moi = JSON.parse(JSON.stringify(TRUONG_V27));
+    Object.keys(DB).filter(k => Array.isArray(DB[k])).forEach(k => { chup[k] = DB[k].slice(); if (moi[k]) DB[k].splice(0, DB[k].length, ...moi[k]); });
+    V21_BAT = V22_BAT = V23_BAT = V25_BAT = RPC_BAT = true; globalThis.TQ_JS = F.win.tomTatTongQuanJs; V27_BAT = v27; RPC_VER = v27 ? 27 : 26; RPC_GOI.length = 0; globalThis.QLOG = [];
+    try { return await viec(); }
+    finally {
+      ({ V21_BAT, V22_BAT, V23_BAT, V25_BAT, V27_BAT, RPC_BAT, RPC_VER } = cu); globalThis.QLOG = cu.log;
+      Object.entries(chup).forEach(([k, ds0]) => DB[k].splice(0, DB[k].length, ...ds0));
+    }
+  };
+  const TRUONG_V27 = require("./kho-v27.js").truongThu();
+  const nangCu = () => RPC_GOI.map(r => r.ten).filter(t => /^(srs_tat_ca|fod_gan_day|cau_dung_gan_day)$/.test(t))
+    .concat(globalThis.QLOG.filter(t => t === "srs_states").slice(1));   // một lượt = lệnh GHI "tự cho nghỉ" của chuông
+  const thayV27 = v27 => truongV27(v27, async () => {
+    const P = loadPage("admin.html"), W = P.win, d = W.document, html = id => d.getElementById(id)?.innerHTML, ra = {}; await wait(400);
+    W.eval("bustQueryCache()"); RPC_GOI.length = globalThis.QLOG.length = 0; await W.eval("loadNotifications(true)");
+    // Việc cùng mức nặng nhẹ thì thứ tự theo dòng nào kho trả trước (xưa nay vẫn thế) → so sau khi xếp lại.
+    ra.chuông = Object.fromEntries(W.eval("JSON.parse(JSON.stringify(_notisAll))").filter(n => n.key !== "khothieu").map(n => [n.key, n]).sort((a, b) => a[0] < b[0] ? -1 : 1));
+    // "sắp hết câu": kể tên bốn từ nào (và nút mở bộ của từ đầu) là tùy thứ tự, SỐ TỪ thì phải bằng
+    Object.values(ra.chuông).forEach(n => { if (n.key.startsWith("lowq|")) { n.html = n.html.replace(/\([^)]*\)/, ""); n.go.setId = ""; } });
+    const ac = W.eval("JSON.parse(JSON.stringify(_ac))");
+    ra["Việc cần làm · em"] = ac.students; ra["Việc cần làm · bộ"] = ac.sets.map(x => JSON.stringify(x)).sort(); ra["từ trễ chưa mở"] = ac.tuTreChuaMo;
+    ra["Tồn đọng"] = W.eval("JSON.parse(JSON.stringify(_tonDong))");
+    await W.eval("loadClasses()"); ra["Lớp & HS"] = html("cls-chips") + html("cls-cards");
+    await W.eval("loadProgressData()"); ra["Tiến độ"] = html("pg-alltiles") + html("pg-class-list");
+    ra.nặngSauBaMàn = nangCu();
+    for (const c of TRUONG_V27.classes) { await W.eval(`openClassProgress("${c.id}")`); await wait(30); ra["Tiến độ " + c.name] = html("pgc-tiles") + html("pgc-chart") + html("pgc-students"); }
+    for (const i of [0, 3, 7, 14, 15]) { await W.eval(`openStudentProgress("${TRUONG_V27.students[i].id}")`); await wait(30); moHetBo(W, "dt-body"); ra["trang em " + (i + 1)] = html("dt-tiles") + html("dt-body"); }
+    ra["báo cáo in"] = JSON.parse(JSON.stringify(await W.eval("duLieuBaoCao(pgStudents.slice(0, 4), 7)")));
+    ra.lỗi = P.errs.slice(); W.close(); return ra;
+  });
+  const emV27 = (v27, i) => truongV27(v27, async () => {
+    const e = TRUONG_V27.students[i], P = loadPage("hoc-sinh.html", { id: e.id, display_name: e.display_name, class_id: e.class_id }), W = P.win, d = W.document; await wait(400);
+    globalThis.QLOG = []; RPC_GOI.length = 0; await W.eval("showMyProgress()"); await wait(30); moHetBo(W, "pg-body");
+    const ra = { màn: ["pg-tiles", "pg-nhip", "pg-chart", "pg-body"].map(x => d.getElementById(x).innerHTML).join("\n"), lượt: globalThis.QLOG.slice(), rpc: RPC_GOI.map(r => r.ten), lỗi: P.errs.slice() };
+    W.close(); return ra;
+  });
+  const khacDau = (a, b) => { const x = JSON.stringify(a), y = JSON.stringify(b); let i = 0; while (i < x.length && x[i] === y[i]) i++; return x === y ? "" : `…${x.slice(Math.max(0, i - 60), i + 60)}… ≠ …${y.slice(Math.max(0, i - 60), i + 60)}…`; };
+  const [thayCu, thayMoi] = [await thayV27(false), await thayV27(true)];
+  await check("VÒNG 2b S H-2: chuông, Việc cần làm, Tồn đọng, Lớp & HS, Tiến độ, trang lớp, trang em, báo cáo in — kho có V27 hay chưa đều ra Y HỆT", () => {
+    const lech = Object.keys(thayCu).filter(k => k !== "nặngSauBaMàn").map(k => { const c = khacDau(thayCu[k], thayMoi[k]); return c && k + ": " + c; }).filter(Boolean);
+    if (lech.length) return lech.slice(0, 4).join(" · ");
+    // cảnh phải có thật, không thì "y hệt" là y hệt trên màn trống
+    const kh = Object.keys(thayCu.chuông), co = ["dl|", "tondong", "chonghi|", "self|", "noq|", "lowq|", "longov|", "stale|"].filter(x => !kh.some(k => k.startsWith(x)));
+    if (co.length) return "trường thử chưa có mục chuông: " + co.join(", ") + " — có: " + [...new Set(kh.map(k => k.split("|")[0]))];
+    return thayCu["từ trễ chưa mở"] > 0 && thayCu["Tồn đọng"].ems.length > 1 && !thayCu.lỗi.length ? true : `trễ chưa mở ${thayCu["từ trễ chưa mở"]} · tồn ${thayCu["Tồn đọng"].ems.length} em · lỗi ${thayCu.lỗi[0]}`;
+  });
+  await check("VÒNG 2b S H-2: kho có V27 → chuông + Lớp & HS + Tiến độ không kéo bảng trạng thái cả trường, không kéo lượt đầu ngày cả trường", () =>
+    !thayCu.nặngSauBaMàn.includes("srs_tat_ca") ? "dựng sai cảnh: kho cũ mà không đọc srs_tat_ca"
+      : thayMoi.nặngSauBaMàn.length ? "vẫn đọc: " + thayMoi.nặngSauBaMàn.join(", ") : true);
+  for (const i of [0, 3]) {
+    const c = await emV27(false, i), m = await emV27(true, i);
+    await check(`VÒNG 2b S H-3: Tiến độ của em ${i + 1} — kho có V27 hay chưa đều ra Y HỆT, có V27 thì không đọc từng lượt trả lời từ ngày đầu`, () => {
+      const l = khacDau(c.màn, m.màn); if (l) return l;
+      if (c.lỗi.length || m.lỗi.length) return c.lỗi.concat(m.lỗi)[0];
+      if (!/nhớ|thuộc/i.test(c.màn) || c.màn.length < 3000) return "dựng sai cảnh: màn trống";
+      return m.rpc.includes("luot_theo_tu") && m.lượt.filter(t => t === "vocab_words").length < c.lượt.filter(t => t === "vocab_words").length
+        && m.lượt.filter(t => t === "question_attempts").length < c.lượt.filter(t => t === "question_attempts").length ? true : `lượt: ${m.lượt.join()} · rpc: ${m.rpc.join()}`;
+    });
+  }
+  await check("VÒNG 2b S: chuông — hỏi phiên bản kho, buổi ôn bỏ dở, lượt theo ngày đi CÙNG đợt với gói lớn, không nối đuôi", () => truongV27(true, async () => {
+    const P = loadPage("admin.html"), W = P.win; await wait(400); W.eval("bustQueryCache()");
+    // kho trả gói lớn chậm 300 ms: lượt nào chỉ xuất phát SAU đó là đang nối đuôi
+    const rpc = W.eval("sb").rpc, tu = W.eval("sb").from, tre = []; let xong = false;
+    W.eval("sb").rpc = async (t, a) => { if (xong) tre.push(t); const r = await rpc(t, a); if (t === "srs_gon") { await wait(300); xong = true; } return r; };
+    W.eval("sb").from = t => { if (xong) tre.push(t); return tu(t); };
+    // không có từ nợ quá 4 tuần: "tự cho nghỉ" ghi kho rồi xóa đệm, đọc lại là đúng
+    DB.srs_states.forEach(s => { s.auto_qua_han = false; });
+    await W.eval("loadNotifications(true)"); const con = tre.filter(t => t !== "flashcard_marks"); W.close();
+    return con.length ? "xuất phát sau gói lớn: " + con.join(", ") : true;
+  }));
+  await check("VÒNG 2b S: chuông kho thiếu riêng V27 gọi đúng tên file, nói chỉ chậm hơn, không dọa mất kết quả học", () => {
+    const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(26))"));
+    return kt && kt.thieu.join() === "V27-MIGRATION-GOM-SO.sql" && kt.chiTocDo ? true : JSON.stringify(kt);
+  });
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 2/3", { "admin": A, "học sinh": S });

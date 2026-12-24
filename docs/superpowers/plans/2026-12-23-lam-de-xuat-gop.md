@@ -47,3 +47,15 @@ Sửa vocab-app/ → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-
 | T9 | Bỏ #due-summary ẩn + phần vẽ thừa trong renderReviewBuckets; sửa 3 phép thử đọc ô đó | Nút lớn vẫn báo lỗi như cũ |
 | T11 | Xoá 16 biến màu khối cũ không dùng + phép thử tương phản đọc chúng | Chạy tach-css-dang-nhap.js |
 | T12 | Dời ~30 tệp .sql ở gốc vào sql/; sửa đường dẫn trong phép thử, chuông ("Còn N file SQL cần dán"), HUONG-DAN-CHAY-SQL.md, KHO-THAT.md, BAT-DAU, CAY-CODE | Đứng ở góc thầy: thầy mở GitHub Desktop/thư mục máy tìm file để dán vào Supabase — hướng dẫn phải nói đúng chỗ mới ("thư mục sql") |
+
+## Đợt B16 SQL gom số (sau PR #120) — PG 24/12 gửi kết quả SOI-TRUY-VAN-CHAM.sql ("Bước 9")
+Kết quả + cách đọc: `docs/ra-soat/2026-12-24-truy-van-cham-kho-that.md` (kho tính nhanh; chậm là do gửi nhiều dữ liệu qua mạng).
+Nền: main sau PR #120 (CACHE v196). 1 session "S" (Opus high), nhánh `claude/vong-2b-s-sql-gom-so`. Bàn giao `docs/superpowers/specs/ban-giao-vong-2b-s.md`.
+| Mã | Việc | Lưu ý |
+|---|---|---|
+| H-2 | Hàm SQL gom sẵn số theo em cho chuông, Lớp & HS, Tiến độ của thầy — thay việc tải `srs_tat_ca()` cả trường (~640 KB) | Như V25 đã làm cho Tổng quan. Số phải KHỚP từng con số đang hiện (luật hạn taoLuatHan, cho nghỉ, em đã khóa…) |
+| H-3 | Hàm SQL gộp lượt trả lời theo từ (đúng/sai/bỏ qua + 5 lượt đầu ngày gần nhất) cho Tiến độ em + trang một em | Chung file với H-2 |
+- Một file mới `sql/V27-…sql` (theo quy ước V25/V26: chạy lại được, không dòng chú thích). Chỉ ĐỌC — không cho vào RPC_GHI_BANG.
+- Kho chưa chạy V27 → web vẫn chạy đường cũ (chậm hơn), chuông "Còn N file SQL cần dán" nhắc V27. HUONG-DAN-CHAY-SQL.md + KHO-THAT.md §8 thêm V27.
+- Phép thử: SQL (kiem-thu-sql.js) so số hàm mới = số đường cũ trên cùng dữ liệu; logic cho đường lui; đo 3G trước/sau (chuông 15,7 s, Tiến độ em 4,9 s).
+- PG 24/12 (nguyên văn, khi GitHub hết phút miễn phí): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → merge PR #121 khi GitHub xanh.

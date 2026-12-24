@@ -467,6 +467,9 @@ let V23_BAT = false;
 // V25 (đề xuất 12): tom_tat_tong_quan. Mock tính bằng tomTatTongQuanJs (globalThis.TQ_JS) — kiem-thu-sql.js đã
 // chứng minh hàm SQL ra đúng từng ô như hàm JS đó.
 let V25_BAT = false;
+// V27 (gom số): bản JavaScript ở kho-v27.js, kiem-thu-sql.js so từng dòng với hàm SQL thật.
+let V27_BAT = false;
+const HAM_V27 = require("./kho-v27.js").HAM;
 // Phiên bản kho (phien_ban_ghi_luot).
 let RPC_VER = 26;
 let RPC_LOI_VER = null;       // tiêm lỗi cho riêng câu hỏi phiên bản (xem chỗ dùng)
@@ -568,6 +571,7 @@ const sbMock = {
         })
       }, error: null };
     }
+    if (HAM_V27[ten] && V27_BAT) return { data: JSON.parse(JSON.stringify(HAM_V27[ten](DB, args))), error: null };
     if (ten === "tom_tat_tong_quan") {
       if (!V25_BAT || !globalThis.TQ_JS) return { data: null, error: { code: "PGRST202",
         message: `Could not find the function public.${ten} in the schema cache` } };
@@ -1392,9 +1396,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     if (!m) return "không đọc được loadNotifications";
     // Nới cửa sổ soi: giữa cờ và câu đọc nay có một khối chú thích dài giải thích
     // vì sao câu này nặng và vì sao có hai đường.
-    // ⚠️ Câu đọc đã chuyển sang docSoCauDaDung (engine3.js) — nhưng CỜ CHẶN vẫn
+    // ⚠️ Câu đọc đã chuyển sang docSapHetCau (engine3.js, V27; kho cũ thì nó gọi docSoCauDaDung) — nhưng CỜ CHẶN vẫn
     // phải nằm ở đây: nhịp một tuyệt đối không được đụng vào nó.
-    if (!/_kemHetCau[\s\S]{0,2400}?docSoCauDaDung\(/.test(m[0]))
+    if (!/_kemHetCau[\s\S]{0,2400}?docSapHetCau\(/.test(m[0]))
       return 'câu đọc "em còn câu nào" không còn được chặn bởi cờ _kemHetCau';
     // ⚠️ VÀ ĐƯỜNG LUI PHẢI CÓ ĐỦ HAI PHÉP CẮT. Không có chúng thì nó đọc cả đời
     // lịch sử của cả trường: đo được 149 lượt · 15,4 giây với 200.000 lượt trả lời
@@ -2550,27 +2554,17 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       : "xin nhiều hơn 1000 mà KHÔNG có bước kiểm chứng — sẽ đọc thiếu khi máy chủ cắt";
   });
 
-  await check("tốc độ: tab Tiến độ vẽ ngay ở nhịp 1, số 'đã thuộc' điền sau", async () => {
-    const r = await A.win.eval(`(async function(){
-      pgStat = {};
-      await loadProgressData();                 // nhịp 1: KHÔNG kèm fod:all
-      if (!pgStat._loaded) return "nhip 1 khong nap duoc gi";
-      if (pgStat._coThuoc) return "nhip 1 van doi truy van nang";
-      if (thuocHT(7) !== "…") return "chua co so ma van hien so cu the";
-      await loadProgressData(true);             // nhịp 2
-      if (!pgStat._coThuoc) return "nhip 2 khong danh dau da co so thuoc";
-      if (thuocHT(7) !== 7) return "co so roi ma van hien ...";
-      return "OK";
-    })()`);
-    return r === "OK" ? true : r;
-  });
-  check("tốc độ: nhịp 2 chạy NGẦM, không chặn màn hình", () => {
-    // loadProgressData nay chỉ là lớp bắt lỗi; phần thân nằm ở _loadProgressDataThat
-    const m = A.src.match(/async function _loadProgressDataThat\(kemThuoc\)[\s\S]*?\n    \}/);
-    if (!m) return "không đọc được loadProgressData";
-    if (!/renderProgressClasses\(\);[\s\S]{0,200}setTimeout\(\(\) => loadProgressData\(true\)/.test(m[0]))
-      return "chưa vẽ xong nhịp 1 đã gọi nhịp 2, hoặc gọi mà chờ nó";
-    return /await loadProgressData\(true\)/.test(m[0]) ? "vẫn await nhịp 2 — màn hình lại phải chờ" : true;
+  // V27 (24/12/2026): bỏ hai nhịp. Số "đã thuộc" là bậc 5, có sẵn trong trạng thái từ — không phải chờ lượt đầu ngày cả trường.
+  await check("tốc độ: tab Tiến độ có số 'đã thuộc' NGAY lượt đầu, không đọc lượt đầu ngày của cả trường", async () => {
+    globalThis.QLOG = []; RPC_GOI.length = 0;
+    try {
+      await A.win.eval(`(async () => { bustQueryCache(); pgStat = {}; await loadProgressData(); })()`); await wait(50);
+      const nang = RPC_GOI.filter(r => r.ten === "fod_gan_day").length + globalThis.QLOG.filter(t => t === "question_attempts").length;
+      const o = A.win.document.getElementById("pg-alltiles").textContent;
+      if (/…/.test(o)) return "ô còn '…': " + o.replace(/\s+/g, " ").slice(0, 200);
+      // một lượt question_attempts = câu theo ngày (docLuotAdmin, kho chưa V21)
+      return nang <= 1 ? true : `đọc question_attempts / fod_gan_day ${nang} lượt`;
+    } finally { globalThis.QLOG = null; RPC_GOI.length = 0; }
   });
   await check("câu hay bị sai: lọc theo WORD_ID, chỉ tính lượt đầu ngày, có ngưỡng lượt tối thiểu", async () => {
     const m = A.src.match(/async function panelCauToi[\s\S]*?\n    \}/);
@@ -7085,9 +7079,11 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   check("trang chủ KHÔNG kéo theo kho câu hỏi của mọi từ em nhìn thấy", () => {
     // Chỉ soi CHUỖI select, không soi cả khối — trong khối có chú thích nhắc tới
     // "questions(*)" nên soi cả khối là tự báo lỗi giả.
-    const m = ENG.match(/async function loadReviewBundle[\s\S]*?sb\.from\("vocab_words"\)\.select\("([^"]*)"\)/);
-    if (!m) return "không đọc được truy vấn vocab_words trong loadReviewBundle";
-    return /questions\s*\(/.test(m[1]) ? "gói trang chủ vẫn kéo questions(*)" : true;
+    // Danh mục từ + nội dung từ của trang chủ: bốn chỗ dưới đây (bản cũ của phép thử khớp nhầm sang trang Tiến độ).
+    const than = [/async function loadReviewBundle\([\s\S]*?\n}/, /function docTuGon\([\s\S]*?\n}/, /function docTuGonTheoBo\([\s\S]*?\n}/, /const TU_DAYDU_COT = [\s\S]*?;\n/]
+      .map(r => (ENG.match(r) || [""])[0].replace(/\/\/.*/g, ""));
+    if (than.includes("")) return "không đọc được chỗ " + than.indexOf("") + " (loadReviewBundle · docTuGon · docTuGonTheoBo · TU_DAYDU_COT)";
+    return /questions\s*\(/.test(than.join("\n")) ? "gói trang chủ vẫn kéo questions(*)" : true;
   });
   check("napCauHoiChoTu nạp đúng kho câu của từng từ", async () => {
     const r = await S.win.eval(`(async function(){
