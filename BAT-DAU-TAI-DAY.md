@@ -746,6 +746,8 @@ Những điều này PG nói rõ trong quá trình làm. Giữ nguyên, đừng 
   `npm run test:logic` cho code web (một phần: `node kiem-thu/kiem-thu-2.js`), `REQUIRE_SQL=1 node kiem-thu/kiem-thu-sql.js`
   cho phần kho, `REQUIRE_BROWSER=1 node kiem-thu/kiem-thu-mobile.js` cho giao diện.
   **Chạy đủ ba bộ đúng một lần cuối**, trước khi đẩy. Không bỏ lần cuối đó.
+- **Quy trình mỗi việc** (loại việc, bước, skill, cách kiểm, ai duyệt): skill `quy-trinh` —
+  `.claude/skills/quy-trinh/SKILL.md` (PG duyệt 24/12/2026).
 
 ---
 
