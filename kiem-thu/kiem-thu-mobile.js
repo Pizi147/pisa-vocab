@@ -2579,7 +2579,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           cuonKhung: !!khung && khung.scrollWidth > khung.clientWidth + 1,
           the: tr.map(t => { const nut = [...t.querySelectorAll("button")].find(b => /Tiến độ/.test(b.textContent));
             const ba = [...t.querySelectorAll("button")].find(b => /•••/.test(b.textContent));
-            return { ten: hien(t.querySelector("td b")), nhan: /im ắng|học hôm qua|học hôm nay|chưa học|nghỉ \d+ ngày rảnh/.test(t.textContent),
+            return { ten: hien(t.querySelector("td b")), nhan: /im ắng|học hôm qua|học hôm nay|mới làm \d+ câu|chưa học|nghỉ \d+ ngày rảnh/.test(t.textContent),
               nut: nut && hien(nut) ? Math.round(nut.getBoundingClientRect().height) : 0,
               ba: ba && hien(ba) ? Math.round(ba.getBoundingClientRect().height) : 0,
               pw: [...t.children].some(td => hien(td) && /không lưu|••••••/.test(td.textContent)), lv: hien(t.querySelector("select")) }; }) };

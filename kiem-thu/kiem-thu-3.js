@@ -1425,6 +1425,66 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     } finally { RPC_BAT = cu; S.win.eval(`switchView("home")`); }
     return loi.length ? loi.join(" · ") : true;
   });
+  // ============================================================
+  // NGƯỜI DÙNG THỬ 24/12 — trang thầy (docs/superpowers/plans/2026-12-24-sua-theo-nguoi-dung-thu.md, session T)
+  // ============================================================
+  await check("NDT B4: 'đã học hôm nay' một nghĩa — Tiến độ lớp, trang một em, Lớp & HS, Việc cần làm khớp Tổng quan; chưa đủ thì 'mới làm N câu hôm nay'", async () => {
+    const W = K2.win, d = k2d, loi = [], homNay = ngayThu(Date.now());
+    const moc = ["classes", "students", "question_attempts", "study_sessions", "srs_states"].map(t => [t, DB[t].length]);
+    // [mã, số câu thật, số câu bỏ qua, dấu ngày, chữ phải thấy]
+    const em = [["b4a", 4, 0, null, "mới làm 4 câu hôm nay"], ["b4b", 9, 0, null, "mới làm 9 câu hôm nay"], ["b4c", 10, 0, null, "đã học hôm nay"],
+      ["b4d", 3, 0, "flow", "đã học hôm nay"], ["b4e", 3, 9, null, "mới làm 3 câu hôm nay"], ["b4f", 0, 5, null, "mới vào làm hôm nay"],
+      ["b4g", 2, 0, "visit", "đã học hôm nay"], ["b4h", 2, 0, "visit", "mới làm 2 câu hôm nay"], ["b4k", 12, 0, null, "đã học hôm nay"]];
+    const chu = o => (o?.textContent || "").replace(/\s+/g, " ").trim();
+    const taiLai = async () => {
+      W.eval("bustQueryCache(); pgStat = {}");
+      await W.eval("loadOverview()"); await W.eval("loadNotifications()"); await W.eval("loadClasses()"); await W.eval("openClassProgress('cB4')");
+    };
+    try {
+      DB.classes.push({ id: "cB4", name: "Lớp B4", sort_order: 97, level: null });
+      em.forEach(([id, n, bo, dau]) => {
+        DB.students.push({ id, display_name: "Em " + id, username: id, class_id: "cB4", is_active: id !== "b4k", sort_order: 97 });
+        for (let k = 0; k < n + bo; k++) DB.question_attempts.push({ id: id + "q" + k, student_id: id, session_id: "x", word_id: "w1", question_id: null,
+          exercise_kind: "meaning_mc", result: k < n ? "correct" : "skipped", is_first_of_day: k === 0, answered_at: iso(0) });
+        if (dau) DB.study_sessions.push({ id: id + "s", student_id: id, kind: dau, set_id: null, mode: null, round_no: 1, status: "completed",
+          session_date: homNay, question_order: [], current_index: 0, state: {} });
+        // một từ xin nghỉ → em có dòng ở Việc cần làm; b4g đủ 20 từ đang học (ngày rảnh mới tính), b4h thì không
+        for (let k = 0; k < (id === "b4g" ? 22 : 1); k++) DB.srs_states.push({ id: id + "r" + k, student_id: id, word_id: "w1", stage: 2, correct_days: 1, lapses: 0,
+          is_retired: false, self_retired: k === 0, auto_qua_han: false, next_review_date: ds(5), last_result_date: homNay });
+      });
+      await taiLai();
+      const T = W.eval("ovCache.lop.find(c => c.id === 'cB4')");
+      if (T.hoc !== 3 || T.si !== 8) loi.push(`Tổng quan: ${T.hoc}/${T.si} (đúng 3/8, em khoá không đếm)`);
+      const noi = {
+        "Tiến độ lớp": id => chu([...d.querySelectorAll("#pgc-students .stu-row")].find(b => b.getAttribute("onclick").includes(`'${id}'`))?.querySelector(".stu-last")),
+        "Lớp & HS": id => chu(d.querySelector(`#cls-cards [data-stu="${id}"]`)),
+        "Việc cần làm": id => id === "b4k" ? null : W.eval(`(x => x ? acStudentRow(x) : "")(_ac.students.find(x => x.s.id === "${id}"))`)
+      };
+      for (const [id, , , , dung] of em) {
+        for (const [ten, doc] of Object.entries(noi)) { const t = doc(id); if (t !== null && !t.includes(dung)) loi.push(`${ten} ${id}: "${t.slice(0, 90)}" thiếu "${dung}"`); }
+        await W.eval(`openStudentProgress('${id}')`);
+        const o = [...d.querySelectorAll("#dt-tiles .tile")].find(x => /Lần làm bài gần nhất/.test(x.textContent));
+        if (!chu(o).includes(dung)) loi.push(`trang một em ${id}: "${chu(o)}" thiếu "${dung}"`);
+      }
+      await W.eval("moDsHocSinh('chua-hoc-hom-nay')");
+      const nhom = chu(d.getElementById("panel-than")).split("Mới làm vài câu")[1] || "";
+      if (!/Em b4a[^›]*mới làm 4 câu hôm nay/.test(nhom)) loi.push("ô Tổng quan bấm ra: " + nhom.slice(0, 120));
+      W.eval("dongPanel()");
+      // hôm sau: không còn "hôm nay" ở đâu
+      DB.question_attempts.slice(moc[2][1]).forEach(a => { a.answered_at = iso(-1); });
+      DB.study_sessions.slice(moc[3][1]).forEach(s => { s.session_date = ngayThu(Date.now() - 864e5); });
+      await taiLai();
+      if (W.eval("ovCache.lop.find(c => c.id === 'cB4').hoc") !== 0) loi.push("hôm sau Tổng quan vẫn đếm");
+      for (const id of ["b4a", "b4c"]) {
+        if (!noi["Việc cần làm"](id).includes("lần cuối 1 ngày trước")) loi.push("hôm sau, Việc cần làm: " + noi["Việc cần làm"](id).slice(0, 120));
+        if (/hôm nay/.test(noi["Tiến độ lớp"](id))) loi.push("hôm sau, Tiến độ lớp: " + noi["Tiến độ lớp"](id));
+      }
+    } finally {
+      moc.forEach(([t, n]) => { DB[t].length = n; });
+      W.eval("bustQueryCache(); pgStat = {}");
+    }
+    return loi.length ? loi.join(" · ") : true;
+  });
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });

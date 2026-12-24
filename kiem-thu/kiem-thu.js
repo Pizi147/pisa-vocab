@@ -6388,7 +6388,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     }
   });
 
-  await check("im ắng: em học rạng sáng nay (0h30 giờ VN) phải là 'học hôm nay'", async () => {
+  await check("im ắng: em học rạng sáng nay (0h30 giờ VN) phải tính là hôm nay", async () => {
     // ⚠️ 00h30 sáng giờ VN = 17h30 UTC của NGÀY HÔM TRƯỚC. Kho gom theo ngày, nên
     // nếu hàm SQL (hoặc đường lui) quy ngày theo giờ máy chủ thì ô này sẽ ghi
     // "im ắng 1 ngày" cho em vừa học rạng sáng nay.
@@ -6400,8 +6400,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await A.win.eval(`bustQueryCache()`);
       await A.win.eval(`loadClasses()`);
       const t = A.win.document.getElementById("cls-cards").textContent;
-      return /học hôm nay/.test(t) ? true
-        : `màn hình KHÔNG ghi "học hôm nay" cho em vừa học lúc 23h: ${t.slice(0, 140)}`;
+      return /mới làm 1 câu hôm nay/.test(t) ? true   // 1 câu: chưa đủ "đã học" (NDT B4)
+        : `màn hình KHÔNG ghi "mới làm 1 câu hôm nay" cho em vừa học lúc 23h: ${t.slice(0, 140)}`;
     } finally {
       DB.question_attempts = cuA;
       await A.win.eval(`bustQueryCache()`);

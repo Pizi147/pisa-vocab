@@ -1236,10 +1236,7 @@
       const coHocNgay = (id, ngay) => {
         // Mốc 10 câu chỉ đếm câu trả lời thật, không đếm Bỏ qua (R3#4) — cauTinhNgayHoc.
         const cau = ngay === today ? (per[id]?.hToday || 0) : (per[id]?.hQua || 0);
-        const duTu = (per[id]?.learned || 0) >= MOC_TU_DANG_HOC;
-        // ⚠️ KHÔNG thêm `&& !cau`: ngày rảnh làm 5 câu mà thành "không học" còn 0 câu thành
-        // "có học" là vô lý, và trang em không có điều kiện đó (rà soát 25/11, V1).
-        return laNgayCoHoc(cau, !!dauNgay?.flow?.[id]?.has(ngay), duTu && !!dauNgay?.visit?.[id]?.has(ngay));
+        return coHocNgayCuaEm(id, ngay, cau, per[id]?.learned, dauNgay);
       };
       const daHoc = new Set(active.filter(s => coHocNgay(s.id, today)).map(s => s.id));
       const studiedToday = daHoc.size;
@@ -1268,7 +1265,7 @@
       const nhac = danhSachCanNhac(active, { imAng: id => soNgayImAng(per[id]?.last, dauNgay?.visit?.[id]),
         boQuen: odThat, tenLop: cid => classes0.find(c => c.id === cid)?.name || "" }, Infinity);
       // A9 (T5): em làm 1–9 câu hôm nay (chưa tính "đã học") — danh sách của ô "Em đã học hôm nay" gọi tên
-      const vaiCau = active.filter(s => (per[s.id]?.tToday || 0) > 0 && !daHoc.has(s.id)).map(s => ({ s, n: per[s.id].tToday }));
+      const vaiCau = active.filter(s => (per[s.id]?.tToday || 0) > 0 && !daHoc.has(s.id)).map(s => ({ s, chu: chuHocHomNay(s.id, per[s.id].hToday, per[s.id].learned, dauNgay).chu }));
       ovCache = { students: students0, classes: classes0, per, nhac, vaiCau,
         tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
                od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
@@ -1516,10 +1513,10 @@
             <span class="r-go">›</span></button>`;
         }).join("") : `<p class="muted">Không có em nào — tốt 👍</p>`}
         ${loai !== "im-ang" && ovCache?.vaiCau?.length ? `<h4 style="margin:16px 0 4px">Mới làm vài câu <span class="muted" style="font-weight:400">(chưa đủ ${MOC_CAU_CO_HOC} câu)</span></h4>
-          ${ovCache.vaiCau.map(({ s, n }) => `<button class="rowlink" onclick="dongPanel();openStudentProgress('${s.id}')">
+          ${ovCache.vaiCau.map(({ s, chu }) => `<button class="rowlink" onclick="dongPanel();openStudentProgress('${s.id}')">
             <span class="r-main"><b>${esc(s.display_name)}</b>
               <span class="muted">${esc(tenLop(s.class_id))}</span></span>
-            <span class="r-side"><span class="badge orange">${n} câu</span></span>
+            <span class="r-side"><span class="badge orange">${chu}</span></span>
             <span class="r-go">›</span></button>`).join("")}` : ""}`);
     }
 
@@ -2009,13 +2006,13 @@
 
       // ---- gom dữ liệu có cấu trúc cho Trung tâm xử lý (xử lý ngay tại chỗ) ----
       const quietMap = {}, lanCuoiMap = {};
-      let dauNgayAc = null;
+      let dauNgayAc = null, cauNay = {};
       try {
         // Dùng CHUNG một lượt đọc với tab Lớp & Học sinh (docLuotAdmin), nên chuông
         // không tự bắn thêm lượt mạng nào. lastOf là NGÀY, không phải thời điểm.
         // + dấu ngày rảnh (cùng lượt đệm với Tổng quan) để "im ắng" trừ ngày rảnh (R2#10).
         const [recent, dauNgay] = await Promise.all([docLuotAdmin(), docDauNgayAdmin()]);
-        dauNgayAc = dauNgay;
+        dauNgayAc = dauNgay; cauNay = cauHomNayTheoEm(recent);
         const lastOf = lanCuoiTheoEm(recent);
         (sts || []).forEach(s => {
           const l = lastOf[s.id];
@@ -2025,7 +2022,8 @@
       } catch (e) { }
 
       // học sinh có vấn đề
-      const pendBy = {}, noqBy = {};
+      const pendBy = {}, noqBy = {}, dangHocBy = {};
+      (srsAll || []).forEach(r => { if (laTuDangHoc(r)) dangHocBy[r.student_id] = (dangHocBy[r.student_id] || 0) + (r.n || 1); });
       (srsAll || []).forEach(r => { if (laChoDuyet(r)) pendBy[r.student_id] = (pendBy[r.student_id] || 0) + 1; });
       Object.entries(outByStudent).forEach(([sid, b]) => { if (b.out.length) noqBy[sid] = b.out.length; });
       // "quá hạn ≥ 3 ngày" của em TRỪ phần chờ tới lượt (demQuaHanThat/laChoToiLuot, đề xuất A1) — không
@@ -2045,7 +2043,7 @@
         if (odBy[s.id]) issues.push({ k: "od", txt: `${odBy[s.id]} từ quá hạn ≥3 ngày`, lv: 2 });
         if (pendBy[s.id]) issues.push({ k: "pending", txt: `${pendBy[s.id]} từ xin nghỉ, chờ duyệt`, lv: 2 });
         if (noqBy[s.id]) issues.push({ k: "noq", txt: `hết câu cho ${noqBy[s.id]} từ`, lv: 1 });
-        return { s, issues, quiet: q, lanCuoi: lanCuoiMap[s.id] ?? null, pending: pendBy[s.id] || 0, lv: Math.max(0, ...issues.map(i => i.lv)) };
+        return { s, issues, quiet: q, lanCuoi: lanCuoiMap[s.id] ?? null, chuNay: chuHocHomNay(s.id, cauNay[s.id], dangHocBy[s.id], dauNgayAc).chu, pending: pendBy[s.id] || 0, lv: Math.max(0, ...issues.map(i => i.lv)) };
       }).filter(x => x.issues.length).sort((a, b) => b.lv - a.lv || (b.quiet ?? 999) - (a.quiet ?? 999));
 
       // bộ từ có vấn đề
@@ -2215,7 +2213,7 @@
     function acStudentRow(x) {
       // "lần cuối" = ngày làm bài thật (không trừ ngày rảnh); x.quiet đã trừ, chỉ dùng cho ngưỡng.
       const q = x.lanCuoi;
-      const lanCuoi = q === null ? "chưa học lần nào" : q === 0 ? "học hôm nay" : `lần cuối ${q} ngày trước`;
+      const lanCuoi = q === null ? "chưa học lần nào" : q === 0 ? x.chuNay : `lần cuối ${q} ngày trước`;
       // Vấn đề viết thành CHỮ nối nhau, không thành một hàng chip (tối đa 2 nhãn/dòng).
       const cau = `<b>${esc(x.s.display_name)}</b> <span class="muted">${lanCuoi}</span>
         <span class="ac-issues">${x.issues.map(i => esc(i.txt)).join(" · ")}</span>`;
@@ -3014,6 +3012,7 @@
       // gom kết quả đầu ngày theo cặp (học sinh, từ) — mới nhất đứng trước
       (srs || []).forEach(s => {
         const g = G(s.student_id), n = s.n || 1;
+        if (laTuDangHoc(s)) g.dangHoc = (g.dangHoc || 0) + n;   // ngưỡng 20 từ của "đã học" (coHocNgayCuaEm), khác g.learned
         if (laDaRetire(s)) { g.retired += n; return; }
         // Mẫu số của "x/y từ đã thuộc" = đã thuộc + đang học của thầy/cô — KHÔNG phải
         // stage > 0 (gồm cả từ máy đẩy em chưa trả lời câu nào). Rà soát 25/11, V3.
@@ -3044,11 +3043,12 @@
       // "im ắng N ngày" — nói rõ con số; TRỪ ngày rảnh như mọi màn khác (soNgayImAng).
       // null = chưa học lần nào trong 30 ngày.
       const quietOf = id => soNgayImAng(stat[id]?.last, dauNgay?.visit?.[id]);
+      const cauNay = cauHomNayTheoEm(atts);
       const quietCell = id => {
         const d = quietOf(id), tho = soNgayImAng(stat[id]?.last), ranh = (tho || 0) - (d || 0);
         // B13 (UT2): một dòng — chi tiết (lần cuối, ngày rảnh) vào chú thích khi rê
         if (d === null) return `<span class="badge red" data-tip="trong 30 ngày qua">chưa học lần nào</span>`;
-        if (tho === 0) return `<span class="badge green">học hôm nay</span>`;
+        if (tho === 0) { const h = chuHocHomNay(id, cauNay[id], stat[id].dangHoc, dauNgay); return `<span class="badge ${h.mau}">${h.chu}</span>`; }
         // học hôm qua chưa phải "im ắng" — trước đây hiện "im ắng 1 ngày" cạnh "học lần cuối hôm qua" (U2)
         if (tho === 1) return `<span class="badge">học hôm qua</span>`;
         // E1.6: vắng toàn ngày rảnh → "nghỉ N ngày rảnh" một cụm, dòng phụ không nhắc lại số ngày rảnh
@@ -6850,12 +6850,30 @@
       return ra;
     }
     function daysSince(iso) { return iso ? Math.round((new Date(todayStr() + "T00:00") - new Date(localDateStr(new Date(iso)) + "T00:00")) / 864e5) : null; }
+    // "ĐÃ HỌC" MỘT NGHĨA CHO MỌI MÀN CỦA THẦY (NDT B4, thầy chốt 24/12): laNgayCoHoc đủ ba đường — đủ 10 câu thật,
+    // xong phần ôn, hoặc ngày rảnh khi đủ 20 từ. cau = câu tính cho mốc 10 (cauTinhNgayHoc) · dau = docDauNgayAdmin().
+    // ⚠️ KHÔNG thêm `&& !cau` cho ngày rảnh: làm 5 câu thành "không học" còn 0 câu thành "có học" là vô lý (rà soát 25/11, V1).
+    function coHocNgayCuaEm(id, ngay, cau, tuDangHoc, dau) {
+      return laNgayCoHoc(cau, !!dau?.flow?.[id]?.has(ngay),
+        (tuDangHoc || 0) >= MOC_TU_DANG_HOC && !!dau?.visit?.[id]?.has(ngay));
+    }
+    // Chữ cho em CÓ vào làm bài hôm nay. cau = 0: mới bấm Bỏ qua, chưa trả lời câu nào.
+    function chuHocHomNay(id, cau, tuDangHoc, dau) {
+      if (coHocNgayCuaEm(id, todayStr(), cau, tuDangHoc, dau)) return { chu: "đã học hôm nay", mau: "green" };
+      return { chu: cau ? `mới làm ${cau} câu hôm nay` : "mới vào làm hôm nay", mau: "orange" };
+    }
+    // Số câu tính mốc 10 của HÔM NAY theo từng em, từ bản đã gom theo ngày.
+    function cauHomNayTheoEm(luot) {
+      const ra = {}, nay = todayStr();
+      (luot || []).forEach(r => { if (r.ngay === nay) ra[r.student_id] = (ra[r.student_id] || 0) + cauTinhNgayHoc(r); });
+      return ra;
+    }
     // "Lần cuối học" một em ở Tiến độ — im ắng TRỪ ngày rảnh (imAngCua). Dòng em và chip lọc nhanh dùng chung.
     function lanCuoiEm(id) {
       const tho = daysSince(pgOf(id).last), ngay = imAngCua(id), ranh = (tho || 0) - (ngay || 0);
+      if (tho === 0) return { ngay, ...chuHocHomNay(id, pgStat._cauNay?.[id], pgOf(id).learned, { flow: pgStat._flow, visit: pgStat._nghi }) };
       const mau = ngay === null ? "red" : ngay >= 7 ? "red" : ngay >= 3 ? "orange" : "green";
       const chu = ngay === null ? "chưa học buổi nào"
-        : tho === 0 ? "học hôm nay"
         : tho === 1 ? "học hôm qua"
         : ngay ? `im ắng ${ngay} ngày` + (ranh ? ` · trừ ${ranh} ngày rảnh` : "") : `nghỉ ${ranh} ngày rảnh`;   // E1.6: một cụm
       return { ngay, mau, chu };
@@ -6906,7 +6924,7 @@
         docDauNgayAdmin()
       ]);
       pgClasses = cls || []; pgStudents = sts || [];
-      pgStat = { _loaded: true, _luc: Date.now(), _nghi: dauNgay?.visit || {}, _flow: dauNgay?.flow || {} };
+      pgStat = { _loaded: true, _luc: Date.now(), _nghi: dauNgay?.visit || {}, _flow: dauNgay?.flow || {}, _cauNay: cauHomNayTheoEm(atts) };
       const g = id => pgStat[id] = pgStat[id] || { learned: 0, daVao: 0, mastered: 0, due: 0, od: 0, retired: 0, pending: 0, t7: 0, c7: 0, t14: 0, last: null };
       const w7 = addDaysStr(-6);
       (srs || []).forEach(s => {
@@ -7313,7 +7331,7 @@
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
         tile("", p.t14, "Câu / 14 ngày", "tổng số câu đã trả lời") +
         tile("", daysSince(p.last) === null ? "—" : daysSince(p.last) === 0 ? "Hôm nay" : daysSince(p.last) === 1 ? "Hôm qua" : daysSince(p.last) + " ngày trước",
-             "Lần làm bài gần nhất", p.retired ? `${p.retired} từ đã cho nghỉ` : "&nbsp;") + nhip;
+             "Lần làm bài gần nhất", [daysSince(p.last) === 0 ? lanCuoiEm(s.id).chu : "", p.retired ? `${p.retired} từ đã cho nghỉ` : ""].filter(Boolean).join(" · ") || "&nbsp;") + nhip;
     }
     // ---------- CẤP 2: chi tiết 1 lớp ----------
     async function openClassProgress(classId) {
