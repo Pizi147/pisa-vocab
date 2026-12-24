@@ -46,14 +46,17 @@ Cập nhật: 23/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
-1. Trước khi đưa bản v196: chạy `select phien_ban_ghi_luot();` trên Supabase → phải ra 26 (T4 bỏ đường lui V12–V18). Đưa main lên Netlify: TỪ 23/12 kéo `web-dua-len-netlify/` (không phải vocab-app); MỘT LẦN chép vocab-app\js\config.js sang web-dua-len-netlify\js (CACH-DEPLOY-NETLIFY.md).
+1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
 2. ✓ Sao lưu: PG 24/12 thêm 2 secret, chạy tay lần đầu xanh (run #6, bản 6,3 MB, giữ tới 24/3/2027). PG: "và oke rồi nhé".
-3. Cài đặt → "↺ Về mặc định" → Lưu (trọng số 70/30).
-4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ (NGUONG_NGHIENG).
-5. Game XP: PG chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md) → mới gắn vào web chính.
+3. ✓ (gộp vào mục 1).
+4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ. PG 24/12: "thử trên đt thật thì tôi không có thời gian, tính sau".
+5. Game XP: chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md). PG 24/12: "chốt luật game thì để sau đi".
+
+## Việc mới 24/12 — PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
+- Điều phối tự làm (đọc Pizi147/pisa-tracking). Kế hoạch: docs/superpowers/plans/2026-12-24-skills-baseline.md
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Chưa kiểm điện thoại thật (cần PG). B1 Max rows 1000 → 5000 (PG bấm).
+- Chưa kiểm điện thoại thật (cần PG, để sau).
 
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
