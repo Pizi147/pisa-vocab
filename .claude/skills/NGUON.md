@@ -12,5 +12,5 @@ Skill tự viết (`quy-trinh`, `nguoi-dung-thu`) không có ở đây.
 - database-migrations · affaan-m/ECC (`skills/database-migrations/`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · không sửa
 - click-path-audit · affaan-m/ECC (`skills/click-path-audit/`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · thêm dòng "Áp vào pisa-vocab…" ngay dưới frontmatter
 - accessibility · affaan-m/ECC (`skills/accessibility/`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · không sửa
-- database-reviewer (agent) · affaan-m/ECC (`agents/database-reviewer.md`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · `model: sonnet` → `model: inherit`
-- silent-failure-hunter (agent) · affaan-m/ECC (`agents/silent-failure-hunter.md`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · `model: sonnet` → `model: inherit`
+- database-reviewer (agent) · affaan-m/ECC (`agents/database-reviewer.md`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · đổi dòng `model:` thành `inherit`
+- silent-failure-hunter (agent) · affaan-m/ECC (`agents/silent-failure-hunter.md`) · 88e768f5966094ce7ee163d205ce61c0a566ae31 · MIT · 24/12/2026 · đổi dòng `model:` thành `inherit`

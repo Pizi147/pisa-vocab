@@ -5,7 +5,7 @@ description: Gọi ĐẦU mỗi việc có đổi repo pisa-vocab (code, SQL, gi
 
 # Quy trình làm việc pisa-vocab (thầy duyệt 24/12/2026)
 
-Nguồn: `docs/superpowers/specs/2026-12-24-skills-baseline-design.md` (phương án B). Skill này không thêm luật; vướng chỗ nào thì bản thiết kế thắng.
+Nguồn: `docs/superpowers/specs/2026-12-24-skills-baseline-design.md` (phương án B). Skill này không thêm luật; vướng chỗ nào thì theo thứ tự thắng dưới đây (bản thiết kế đứng ở bậc kế hoạch).
 
 **Thứ tự thắng:** lời thầy > DESIGN.md + PRODUCT.md > kế hoạch đợt > skill / tham chiếu.
 **Sự thật về dự án** (luật học, bản đồ tệp, kho): tra `BAT-DAU-TAI-DAY.md`, `CAY-CODE.md`, `KHO-THAT.md`. Không chép vào đây.
@@ -50,13 +50,15 @@ Một đợt nhiều loại thì mỗi việc theo loại của nó; người d�
 
 Người dùng thử: loại 1, 5, 6 không gọi. "Mức suy nghĩ": mức gợi ý khi giao việc cho session con / agent.
 
-### Dấu hiệu nhận ra — xét theo thứ tự, gặp dấu hiệu đầu tiên khớp thì dừng
+### Dấu hiệu nhận ra — xét theo thứ tự, dấu hiệu đầu tiên khớp cho loại CHÍNH
+
+Một đề khớp thêm dấu hiệu loại khác thì tách thành từng việc, mỗi việc theo loại của nó (đi đủ bước và cổng duyệt của từng loại). Vd "đổi cách đếm từ quá hạn trong hàm SQL" = việc loại 3 (luật, thầy chốt) + việc loại 5 (SQL).
 
 1. **Loại 9** — đề nói *rà soát / soát lại / đề xuất / xem còn gì* cho cả một trang, một vai hay cả web; chưa nêu việc cụ thể nào để sửa.
 2. **Loại 7** — đề thêm hay đổi một **luật thưởng của game**: XP, điểm thưởng, huy hiệu, nhiệm vụ, phần thưởng khi đạt mốc. Chỉ làm một trang / màn hiển thị (kể cả tên "Thành tích") mà không đặt luật thưởng nào → không phải 7, xét tiếp (thường là 4).
 3. **Loại 8** — sản phẩm là **chữ để thầy đọc**: hướng dẫn, HUONG-DAN-*, cách làm từng bước. Không đổi web.
-4. **Loại 5** — việc nằm ở **kho / SQL**: hàm SQL, bảng, chỉ mục, migration `sql/Vxx-…`, gom số trong kho. Kể cả khi kết quả là một con số trên trang thầy: viết hàm SQL là 5.
-5. **Loại 6** — vấn đề là **chậm**: mở chậm, tải lâu, giật, đứng hình — dù ai báo. Chậm là 6, không phải 2.
+4. **Loại 5** — việc nằm ở **kho / SQL**: hàm SQL, bảng, chỉ mục, migration `sql/Vxx-…`, gom số trong kho. Thêm hàm đếm một con số đã có định nghĩa là 5; đổi định nghĩa con số thì thêm việc loại 3.
+5. **Loại 6** — vấn đề là **chậm**: mở chậm, tải lâu, giật, đứng hình — dù ai báo.
 6. **Loại 3** — đổi **luật học hay cách tính con số**: khi nào hỏi lại, bao nhiêu ngày, mấy lần đúng, hạn, chuỗi, mức nhớ, ngưỡng "đã thuộc", số nào đếm gì.
 7. **Loại 2** — có người (em / thầy) **báo một chỗ đang hỏng**: bấm không được, không thấy gì, sai, mất, lỗi. Web đang làm khác điều đã chốt.
 8. **Loại 4** — **trang / màn mới**, hoặc **sắp xếp lại / đổi bố cục** một màn có sẵn ("cho dễ nhìn", "xếp lại", "làm lại màn").
@@ -68,7 +70,7 @@ Lượt chơi game không bao giờ vào lịch ôn, mức nhớ hay thống kê
 
 ## 3. Cổng duyệt của thầy
 
-- Thầy chỉ duyệt: **mockup** (loại 4, 7) · **luật** (loại 3, 7) · **bảng đề xuất** (loại 9) · **chạy file SQL** (loại 5). Còn lại thầy chỉ nghe báo.
+- Thầy chỉ duyệt: **mockup** (loại 4, 7) · **luật** (loại 3, 7) · **bảng đề xuất** (loại 9) · loại 2 khi phải đổi luật. Loại 5: thầy chạy file SQL theo HUONG-DAN-CHAY-SQL. Còn lại thầy chỉ nghe báo.
 - Session con không hỏi thầy, không đứng chờ người. Cổng mockup: session con vẽ xong thì đẩy nhánh, báo điều phối và dừng; điều phối gửi ảnh PNG cho thầy ngay trong cuộc trò chuyện; thầy duyệt thì điều phối nhắn session con làm tiếp.
 - Lời thầy chép **nguyên văn** vào kế hoạch ngay trong lượt nghe được.
 

@@ -30,3 +30,6 @@ kiem-thu/anh-chup/
 
 # Trạng thái của skill impeccable
 .impeccable/
+
+# Bộ đệm Python (script của ui-ux-pro-max)
+__pycache__/

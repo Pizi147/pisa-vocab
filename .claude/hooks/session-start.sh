@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cài marketplace + plugin khai báo trong .claude/settings.json cho session cloud.
-# Vì sao luôn thoát 0: hook lỗi thì session không mở được — thà thiếu plugin còn hơn
-# không vào được. Máy thầy (Windows, không phải cloud) thoát ngay, không báo gì.
+# Vì sao luôn thoát 0: hook lỗi thì mỗi lần mở session đều hiện báo lỗi — thiếu plugin
+# không đáng làm phiền. Máy thầy (Windows, không phải cloud) thoát ngay, không báo gì.
 # Chạy lại an toàn: đã có thì bỏ qua, không gọi mạng.
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
