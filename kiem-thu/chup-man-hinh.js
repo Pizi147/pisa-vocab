@@ -139,7 +139,7 @@ const MAN = [
   ["quan-tri-g-xep-lech", "admin.html", "openSetDetail('set1').then(() => new Promise(r => setTimeout(r, 500))).then(() => { popXepLai(); document.getElementById('xl-dan').value = 'habitat\\npollution\\nglacier'; luuXepLai(); })"],
   ["quan-tri-g-ban-moi", "admin.html", "(() => { const t = new EventTarget(); t.controller = {}; t.getRegistration = () => Promise.resolve(null); theoDoiBanMoi(t, () => {}); t.dispatchEvent(new Event('controllerchange')); })()"],
   ["quan-tri-g-so-quen", "admin.html", "showTab('settings'); loadSrsConfig().then(() => { const o = document.getElementById('cfg-lapseth'); o.closest('.cfg-item').classList.add('show-help'); o.scrollIntoView({ block: 'center' }); })"],
-  ["quan-tri-in", "admin.html", "loadProgressData(true).then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
+  ["quan-tri-in", "admin.html", "loadProgressData().then(() => dungBaoCao(pgStudents.slice(0, 2), 7)).then(() => document.body.classList.add('dang-in'))"]
 ];
 const CHI = (process.env.CHI || "").split(",").filter(Boolean);
 const MAN_CHUP = CHI.length ? MAN.filter(([t]) => CHI.some(c => t.startsWith(c))) : MAN;
