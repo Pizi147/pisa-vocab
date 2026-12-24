@@ -96,7 +96,8 @@ Lượt chơi game không bao giờ vào lịch ôn, mức nhớ hay thống kê
 | Đổi `vocab-app/` | `npm --prefix kiem-thu ci && npm run dong-goi` |
 | Ảnh các màn đã đổi | `CHI=… MAY=d1366,m390 node kiem-thu/chup-man-hinh.js <thư mục tạm>` (sáng + tối) |
 | Người dùng thử / web giả | `node kiem-thu/mo-web-gia.js [--cong N] [--mang cham\|loi] [--ngay YYYY-MM-DD]` → `hoc-sinh.html?vai=em`, `admin.html?vai=thay` |
-| GitHub | `gh api repos/Pizi147/pisa-vocab/commits/<sha>/check-runs` → mọi check xanh |
+| Tốc độ (loại 6) | `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` — đo trước và sau bằng cùng lệnh, số vào báo cáo |
+| GitHub | `gh api repos/Pizi147/pisa-vocab/commits/<sha>/check-runs` → mọi check xanh. Chỉ chạy ở PR (và khi bấm tay): nhánh con không có check, tự chạy `npm test` |
 | PR + merge | chỉ điều phối, bằng `gh api` (`repos/Pizi147/pisa-vocab/pulls`, rồi `.../pulls/<n>/merge`) |
 
 Bẻ code thì chỉ chạy bộ liên quan; chạy đủ các bộ đúng một lần cuối trước khi đẩy (BAT-DAU §5).
