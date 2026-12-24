@@ -6479,6 +6479,7 @@ async function drawActivity(elId, key) {
   if (!st || !el) return;
   try { localStorage.setItem(ACT_RANGE_STORE, key); } catch {}
   const r = actRangeOf(key);
+  st.ve = null;
   el.innerHTML = actPills(elId, key) + `<div class="muted" style="padding:16px 0">Đang tải…</div>`;
 
   const ids = Array.isArray(st.ids) ? st.ids : [st.ids];
@@ -6535,8 +6536,17 @@ async function drawActivity(elId, key) {
   // ⚠️ PHẢI CHUYỂN TIẾP CẢ st.opts. Bản cũ chỉ đưa rangeLabel, nên mọi tuỳ chọn
   // truyền vào mountActivity (số từ đang học, ô chỉ số thêm của thầy/cô) rơi mất
   // trên đường và các ô chỉ số vẽ ra thiếu — im lặng, không báo lỗi gì.
-  el.innerHTML = actPills(elId, key) + chartBlock(ser, { ...st.opts, rangeLabel: r.label, chuoi });
+  st.ve = () => { el.innerHTML = actPills(elId, key)
+    + chartBlock(ser, { ...st.opts, rangeLabel: r.label, chuoi, rong: el.clientWidth || window.innerWidth - 60 }); };   // khung đang ẩn: 0
+  st.ve();
 }
+// Xoay điện thoại / đổi cỡ cửa sổ: vẽ lại theo bề rộng mới (chỉ khi bề NGANG đổi — thanh địa chỉ ẩn hiện cũng bắn resize).
+let _rongLucVe = typeof window === "undefined" ? 0 : window.innerWidth;
+if (typeof window !== "undefined") window.addEventListener("resize", () => {
+  if (window.innerWidth === _rongLucVe) return;
+  _rongLucVe = window.innerWidth;
+  Object.values(_actState).forEach(st => st.ve && st.ve());
+});
 function actEmpty(ico, msg) {
   return `<div class="empty"><span class="e-ico">${ico}</span>${msg}</div>`;
 }
@@ -6708,8 +6718,12 @@ function _tuanThu(ngay) {
 // thường). Đó chính là lý do PG bắt IN % NGAY TRONG DẢI: con số là kênh đọc chính,
 // màu chỉ để liếc nhanh. Bỏ con số đi là biểu đồ mất nghĩa với một phần người xem.
 function chartSvg(series, opts = {}) {
-  const W = 880, H = 224, padL = 40, padR = 14, padT = 16, padB = 34;
+  const H = 224, padL = 40, padR = 14, padT = 16, padB = 34;
   const n = series.days.length;
+  // Bề rộng vẽ = bề rộng khung thật (opts.rong), nên chữ 12px là 12px thật trên điện thoại (trước vẽ 880 rồi co: còn 8px,
+  // "7 ngày" chỉ thấy 4 — người dùng thử 24/12, A1). Khung hẹp hơn chỗ mỗi ngày cần thì cuộn ngang + có lời vuốt.
+  const canRong = padL + padR + n * (n > 24 ? 26 : n > 10 ? 40 : 34);
+  const W = opts.rong ? Math.max(canRong, Math.min(880, opts.rong)) : 880;
   const iw = W - padL - padR;
   const CAO_DAI = 17, KHE_DAI = 7;         // dải "% đúng" — to hẳn lên để in số vào trong
   const ih = H - padT - padB - CAO_DAI - KHE_DAI;
@@ -6772,7 +6786,7 @@ function chartSvg(series, opts = {}) {
     // chứ không thành một hàng nhãn dán rời rạc.
     const w = bw * 0.98, xr = x(i) + (bw - w) / 2;
     return `<rect class="ch-dai ${mucDai(a)}" x="${xr}" y="${yDai}" width="${w}" height="${CAO_DAI}" rx="3"></rect>`
-      + (inSo ? `<text class="ch-daiso ${mucDai(a)}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
+      + (inSo ? `<text class="ch-daiso ${mucDai(a)}${bw >= 34 ? " to" : ""}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
            text-anchor="middle">${pc}%</text>` : "");
   }).join("");
   // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
@@ -6818,9 +6832,9 @@ function chartSvg(series, opts = {}) {
   const loiDoc = `Biểu đồ ${n} ngày: ${tongCau} câu` + (tongCau ? `, đúng ${Math.round(_sum(series.correct) / tongCau * 100)}%` : "");
 
   // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
-  return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${loiDoc}">
+  return `<div class="ch-wrap"><svg class="ch-svg" style="min-width:${canRong}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="${loiDoc}">
       ${vachTuan}${nenHomNay}${luoi}${nen}${net}${cham}${soCau}${dai}${dauRanh}${labels}${hits}
-    </svg></div>
+    </svg></div>${opts.rong && canRong > opts.rong ? `<p class="ch-vuot">Vuốt ngang để xem các ngày trước</p>` : ""}
     <div class="ch-legend">
       <span><i class="lg-net"></i> Đường: số câu làm mỗi ngày</span>
       <span><i class="lg-dai good"></i><i class="lg-dai ok"></i><i class="lg-dai warn"></i><i class="lg-dai bad"></i>

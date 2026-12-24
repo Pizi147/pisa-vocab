@@ -1503,12 +1503,15 @@ details.card > summary:hover { color: var(--accent); }
 .kpi .k-giai { margin: 6px 0 0; font-size: .8rem; font-weight: 500; line-height: 1.4; color: var(--muted); text-transform: none; letter-spacing: normal; text-align: left; }
 
 /* SVG co giãn đúng tỷ lệ (không kéo bẹt chữ); màn hẹp thì cuộn ngang */
-.ch-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; }
+/* Khung cuộn mở ở mép PHẢI (ngày mới nhất). Trang thầy cũng vậy từ 24/12: lời vuốt nói "xem các ngày trước". */
+.ch-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; direction: rtl; }
+.ch-svg { direction: ltr; }
+.ch-vuot { margin: 6px 0 0; font-size: .85rem; text-align: center; color: var(--muted); }
 .ch-svg { width: 100%; height: auto; display: block; max-height: 340px; }
 .ch-grid { stroke: var(--border); stroke-width: 1; }
 /* Một kiểu chữ trục duy nhất. Bản cũ có thêm biến thể xanh cho nhãn trục PHẢI
    ("% đúng"); bỏ trục phải rồi thì không còn chỗ nào dùng — nay chỉ còn một trục. */
-.ch-axis { font-size: 11px; fill: var(--muted); }
+.ch-axis { font-size: 12px; fill: var(--muted); }
 /* VẠCH NGĂN TUẦN — thay cho nền xen kẽ của bản trước (PG chốt 02/09/2026).
    ⚠️ Nền hai tông sáng/tối làm mắt đọc ra "hai loại tuần", một thông tin không có
    thật. Vạch dọc nói đúng điều cần nói mà không tô màu vào dữ liệu. Đủ rõ để thấy,
@@ -1540,8 +1543,9 @@ details.card > summary:hover { color: var(--accent); }
      sáng: xanh #2A8556 trắng 4.6 · đỏ #A82D4E trắng 6.7 → trắng;
            vàng #D8A82E mực 7.8 · cam #D2652C mực 4.6 → mực. */
 .ch-daiso { font-size: 9.5px; font-weight: 700; fill: var(--den-co-dinh); }
+.ch-daiso.to { font-size: 11px; }   /* cột ngày đủ rộng (chartSvg) */
 .ch-daiso.bad, html.light .ch-daiso.good { fill: #FFFFFF; }
-.ch-num { font-size: 11px; font-weight: 700; fill: var(--accent); }
+.ch-num { font-size: 12px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
 .ch-day.today { fill: var(--accent); font-weight: 700; }
 .ch-col:hover rect { fill: color-mix(in srgb, var(--text) 6%, transparent); }
@@ -1861,10 +1865,6 @@ details.card > summary:hover { color: var(--accent); }
   .container { padding: 16px 14px 60px; }
   .card { padding: 15px; }
   .tile .t-val { font-size: 1.5rem; }
-  .ch-svg { min-width: 620px; }   /* giữ chữ đọc được, cuộn ngang thay vì co lại */
-  /* U1 10/12: khung cuộn mở ở mép PHẢI (ngày mới nhất, hôm nay) — trước mở ở ngày cũ nhất, hôm nay khuất */
-  .trang-hs .ch-wrap { direction: rtl; }
-  .trang-hs .ch-svg { direction: ltr; }
   .topbar { gap: 10px; padding: 10px 12px; }
   .topbar nav a { padding: 7px 11px; font-size: .87rem; }
   .bell-panel { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; }
@@ -3927,6 +3927,9 @@ body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-
   font-size: .82rem;   /* 13.1px */
 }
 body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
+/* Trang em: chữ phụ ≥ .85rem theo DESIGN.md (người dùng thử 24/12, A5: 12,5–13px khó đọc). Cùng ngoại lệ như trên. */
+body.trang-hs :is(.badge, #pg-tiles .t-sub, .kpi .k-lab, .kpi .k-giai, .ch-legend, .set-sum .s-stat, .w-row .wl-mean,
+  .goal-chuoi, #khoi-hom-nay .cta-main .c-txt span, #rh-tong .cta-main .c-txt span, .rlv-txt span, .ph-dem) { font-size: .85rem; }
 body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .875rem; }   /* 14px */
 
 /* =====================================================================

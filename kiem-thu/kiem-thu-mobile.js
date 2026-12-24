@@ -3761,6 +3761,54 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         return L.length ? L.join(" · ") : true;
       })
     ]);
+
+    // ---- E2: biểu đồ "7 ngày" + chữ nhỏ ----
+    const moTienDo = async (rong, toi, ngay) => {
+      const M = await moEm(rong, 844, toi);
+      await M.p.evaluate(() => showMyProgress());
+      await M.p.waitForSelector("#pg-chart .ch-svg", { timeout: 6000 });
+      await M.p.evaluate(k => drawActivity("pg-chart", k), ngay);
+      return M;
+    };
+    const doBieuDo = p => p.evaluate(() => {
+      const w = document.querySelector("#pg-chart .ch-wrap"), k = w.getBoundingClientRect(), s = w.querySelector(".ch-svg");
+      const tiLe = s.getBoundingClientRect().width / s.viewBox.baseVal.width, ngay = [...w.querySelectorAll(".ch-day")];
+      return { tran: w.scrollWidth > w.clientWidth + 1, trang: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        thay: ngay.filter(t => { const r = t.getBoundingClientRect(); return r.left >= k.left - 1 && r.right <= k.right + 1; }).length, tong: ngay.length,
+        chong: ngay.some((t, i) => i && t.getBoundingClientRect().left < ngay[i - 1].getBoundingClientRect().right),
+        co: Math.min(...ngay.map(t => parseFloat(getComputedStyle(t).fontSize) * tiLe)),
+        cuoi: ngay[ngay.length - 1].getBoundingClientRect().right <= k.right + 1,
+        vuot: /Vuốt ngang để xem các ngày trước/.test(document.getElementById("pg-chart").innerText) };
+    });
+    await Promise.all([
+      ...[[390, false], [360, true]].map(([rong, toi]) => thu(`NDT A1: Tiến độ em @${rong}px${toi ? " nền tối" : ""}, '7 ngày' → thấy đủ 7 nhãn ngày, không cuộn ngang, không có lời vuốt`, async () => {
+        const { p, dong } = await moTienDo(rong, toi, "7");
+        try { const d = await doBieuDo(p); return d.thay === 7 && !d.tran && !d.vuot && !d.chong && d.trang <= 0 && d.co >= 12 ? true : JSON.stringify(d); } finally { await dong(); }
+      })),
+      ...["14", "30"].map(k => thu(`NDT A1: Tiến độ em @390px nền tối, '${k} ngày' → biểu đồ tràn thì có lời vuốt, mở ở ngày mới nhất, trang không tràn ngang, nhãn ngày ≥ 12px`, async () => {
+        const { p, dong } = await moTienDo(390, true, k);
+        try { const d = await doBieuDo(p); return d.tran === d.vuot && d.tran && d.cuoi && !d.chong && d.trang <= 0 && d.co >= 12 ? true : JSON.stringify(d); } finally { await dong(); }
+      })),
+      thu("NDT A1: máy tính 1366, '1 tháng' → không tràn, không có lời vuốt; xoay ngang điện thoại thì vẽ lại, hết tràn hết lời vuốt", async () => {
+        const L = [], M = await moTienDo(1366, false, "30");
+        try { const d = await doBieuDo(M.p); if (d.tran || d.vuot || d.chong || d.co < 12) L.push("1366: " + JSON.stringify(d)); } finally { await M.dong(); }
+        const N = await moTienDo(390, false, "14");
+        try { await N.p.setViewportSize({ width: 844, height: 390 }); await N.p.waitForTimeout(400);
+          const d = await doBieuDo(N.p); if (d.tran || d.vuot || d.co < 12) L.push("xoay ngang: " + JSON.stringify(d)); } finally { await N.dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
+      thu("NDT A5: chữ phụ ở Tiến độ và Trang chủ của em ≥ 13,6px (trừ nhãn thanh dưới, dấu '?', số % trong thanh)", async () => {
+        const { p, dong } = await moTienDo(390, false, "7");
+        const nho = () => p.evaluate(() => [...new Set([...document.querySelectorAll("#view-progress *, #view-home *")].filter(e => e.offsetParent
+          && !e.closest("svg, .k-hoi, .sr-only, .sm-bar, .s-bar, .w-bar, .bar") && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13.59)
+          .map(e => (e.className || e.tagName) + " " + getComputedStyle(e).fontSize + " «" + e.textContent.trim().slice(0, 24) + "»"))].slice(0, 8));
+        try {
+          await p.evaluate(() => document.querySelectorAll("#view-progress details > summary").forEach(o => o.click())); await p.waitForTimeout(300);
+          const a = await nho(); await p.evaluate(() => showHome()); await p.waitForTimeout(500);
+          const b = await nho(); return a.length + b.length ? "Tiến độ: " + a.join(", ") + " · Trang chủ: " + b.join(", ") : true;
+        } finally { await dong(); }
+      })
+    ]);
   }
   // ---------- hết NDT E ----------
 
