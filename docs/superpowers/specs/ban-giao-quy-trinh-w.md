@@ -3,7 +3,7 @@ Kế hoạch: `docs/superpowers/plans/2026-12-24-quy-trinh-moi.md` (phần Sessi
 Session: https://claude.ai/code/session_01QgWEDESgenTXXt2H61a6C5 · điều phối `session_01QgWEDBgF91BxUx7KXDZPvA`.
 
 - Nhánh: `claude/quy-trinh-w` (từ `claude/compassionate-rubin-t1n5qm`). Không PR, không tăng CACHE, không sửa vocab-app/ sql/ web-dua-len-netlify/.
-- Commit cuối: (cập nhật khi commit)
+- Commit cuối: xem `git log -1 origin/claude/quy-trinh-w` (commit bàn giao này).
 
 ## Đã xong
 - W1 web giả `kiem-thu/mo-web-gia.js` + `web-gia-canh.js` (195135c).
@@ -13,7 +13,8 @@ Session: https://claude.ai/code/session_01QgWEDESgenTXXt2H61a6C5 · điều ph�
 - Đã gộp origin/claude/compassionate-rubin-t1n5qm (tới cf9260d).
 
 ## Còn lại
-- Chờ kiểm cuối (đang chạy) → ghi số dưới đây, push, báo điều phối. GitHub: bỏ điều kiện (điều phối 24/12, hết phút).
+- Không còn việc của W. Kiểm cuối tại chỗ (sau gộp cf9260d): npm test logic 1242 · SQL 183 · trình duyệt 316 · sao lưu 15, 0 lỗi; test:mobile:goi 316, 0 lỗi. GitHub: bỏ điều kiện (điều phối 24/12, hết phút).
+- Cho điều phối: báo cáo mục 0 đã tách web giả / chưa chắc / web thật; bảng đề xuất cho thầy lấy từ phần "web thật".
 
 ## Lệnh kiểm
 - `npm --prefix kiem-thu ci` (lần đầu) · `npm run test:mobile` · `npm run test:mobile:goi` · `npm test` (4 bộ).
