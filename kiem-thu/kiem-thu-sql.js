@@ -1720,6 +1720,97 @@ try {
       n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V24");
 } catch (e) { bao("V26 TỪ CHỐI cài khi kho chưa đủ V25", false, e.stderr || e.stdout || e.message); }
 
+// ============================================================
+// VÒNG 2b S — V27: gom số cho chuông · Lớp & HS · Tiến độ (24/12/2026)
+// ============================================================
+// Hai lớp so, trên CÙNG một trường thử (kho-v27.js: 16 em, 3 lớp, em đổi lớp, em khóa, từ nghỉ…):
+//   1. hàm SQL thật = bản JavaScript của nó trong kho giả, từng dòng → kho giả đáng tin khi so MÀN HÌNH ở kiem-thu-3.js;
+//   2. số từng em tính từ srs_gon = tính từ srs_tat_ca (đường cũ), bằng CHÍNH luật của engine3.js.
+const V27 = path.join(SQL, "V27-MIGRATION-GOM-SO.sql");
+const K27 = require("./kho-v27.js");
+try {
+  const v27txt = fs.existsSync(V27) ? fs.readFileSync(V27, "utf8") : "";
+  bao("V27 có mặt và không có dòng chú thích (trình soạn SQL của Supabase báo lỗi)", !!v27txt && !/--/.test(v27txt),
+      !v27txt ? "thiếu V27-MIGRATION-GOM-SO.sql" : "còn chú thích");
+  // Hàm chỉ ĐỌC: ngoài lệnh tạo hàm thì không có lệnh ghi nào — nên không phải kể trong RPC_GHI_BANG.
+  bao("V27: không lệnh nào ghi / đổi bảng", !!v27txt && !/\b(insert|update|delete|alter|drop|truncate)\b/i.test(v27txt), "có lệnh ghi");
+  psql(["-d", "pisa", "-q", "-f", V27]);
+  psql(["-d", "pisa", "-q", "-f", V27]);
+  const ver27 = psql(["-d", "pisa", "-t", "-A", "-c", "select phien_ban_ghi_luot()"]).trim();
+  bao("V27 cài được sau V26, dán lại lần hai vẫn chạy, kho báo bản 27", ver27 === "27", "trả về: " + ver27);
+
+  const D = K27.truongThu(), tep = path.join(THU_MUC + "-v27.sql");
+  const BANG = ["classes", "students", "student_class_history", "vocab_sets", "vocab_words", "word_senses", "questions", "vocab_set_assignments", "srs_states", "question_attempts", "study_sessions", "flashcard_marks"];
+  const don27 = `delete from students where id::text like '27272727-%'; delete from vocab_sets where id::text like '27272727-%'; delete from classes where id::text like '27272727-%';`;
+  fs.writeFileSync(tep, don27 + BANG.map(b => { const c = Object.keys(D[b][0]).join(", ");
+    return `insert into ${b} (${c}) select ${c} from json_populate_recordset(null::${b}, $j$${JSON.stringify(D[b])}$j$);`; }).join("\n"));
+  psql(["-d", "pisa", "-q", "-f", tep]);
+  const hoi = sql => JSON.parse(psql(["-d", "pisa", "-t", "-A", "-c", sql]).trim() || "null");
+  // hàm quét cả trường: bỏ dòng của các em ở khối phép thử khác; giờ quy về mili-giây; cột trống như nhau
+  const cuaTruong = x => !(x && typeof x === "object" && !Array.isArray(x)) || ![x.student_id, x.s, x.w, x.id].some(m => typeof m === "string" && !m.startsWith("27272727-"));
+  const chuan = x => Array.isArray(x) ? x.filter(cuaTruong).map(chuan) : x && typeof x === "object"
+    ? Object.fromEntries(Object.keys(x).sort().map(k => [k, k === "answered_at" ? Date.parse(x[k]) : chuan(x[k])])) : x;
+  const xep = x => Array.isArray(x) ? x.map(xep).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1) : x;
+  const homNay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), lui = n => new Date(Date.now() - n * 864e5).toISOString();
+  const so = (ten, args, sql, giuThuTu) => {
+    const a = chuan(hoi(`select ${ten}(${sql})`)), b = chuan(JSON.parse(JSON.stringify(K27.HAM[ten](D, args)))), lech = [];
+    const phan = Array.isArray(b) ? { "": [a, b] } : Object.fromEntries(Object.keys(b).map(k => [k, [a[k], b[k]]]));
+    for (const [k, [x, y]] of Object.entries(phan)) {
+      const [u, v] = (giuThuTu || []).includes(k) ? [x, y] : [xep(x), xep(y)];
+      if (!v.length) lech.push(`phần '${k}' rỗng — trường thử chưa phủ cảnh này`);
+      if (u.length !== v.length) lech.push(`${k}: SQL ${u.length} dòng ≠ ${v.length}`);
+      const i = v.findIndex((_, i) => JSON.stringify(u[i]) !== JSON.stringify(v[i]));
+      if (i >= 0) lech.push(`${k}[${i}]: ${JSON.stringify(u[i])} ≠ ${JSON.stringify(v[i])}`);
+    }
+    return lech;
+  };
+  let l = so("srs_gon", { p_hom_nay: homNay }, `'${homNay}'`, ["dong"]);
+  bao("V27: srs_gon khớp từng dòng (dòng có việc · số gom · từ còn thiếu của bộ trễ hạn)", !l.length, l.join(" · "));
+  const gop = { cloze_mc: ["cloze_mc", "synonym_mc"], cloze_type: ["cloze_type"] };
+  for (const [moc, nguong] of [[lui(7), 2], [lui(3), 1]]) {
+    l = so("tu_sap_het_cau", { p_moc: moc, p_gop: gop, p_tu_fod: lui(150), p_so: 5, p_nguong: nguong }, `'${moc}', '${JSON.stringify(gop)}', '${lui(150)}', 5, ${nguong}`, ["tu"]);
+    bao(`V27: tu_sap_het_cau khớp từng dòng (câu đã dùng, 5 lượt đầu ngày, từ chưa đụng câu nào · ngưỡng ${nguong})`, !l.length, l.join(" · "));
+  }
+  l = [0, 3, 14].flatMap(i => [true, false].flatMap(game => { const e = D.students[i].id, moc7 = lui(7), tu = lui(9);
+    return so("luot_theo_tu", { p_student: e, p_so: 5, p_ca_game: game, p_moc7: moc7, p_tu: tu }, `'${e}', 5, ${game}, '${moc7}', '${tu}'`, ["gan"]).map(x => `em ${i} game ${game}: ${x}`); }));
+  bao("V27: luot_theo_tu khớp từng dòng (đúng/sai/bỏ qua, 5 lượt đầu ngày, hai tuần, lượt gần đây · có và không lượt game)", !l.length, l.slice(0, 3).join(" · "));
+  l = so("tu_cua_bo", { p_bo: [D.vocab_sets[1].id, D.vocab_sets[6].id] }, `array['${D.vocab_sets[1].id}', '${D.vocab_sets[6].id}']::uuid[]`, [""]);
+  bao("V27: tu_cua_bo khớp từng từ, đúng thứ tự A–Z, đủ nghĩa theo thứ tự", !l.length, l.join(" · "));
+
+  // số từng em: đường cũ (srs_tat_ca) và đường mới (srs_gon) qua CÙNG luật của web
+  const { JSDOM } = require(path.join(__dirname, "node_modules", "jsdom"));
+  const js = f => `<script>${fs.readFileSync(path.join(GOC, "vocab-app", "js", f), "utf8")}</script>`;
+  const w27 = new JSDOM(`<!doctype html><body>${js("common.js")}${js("engine3.js")}`, { runScripts: "dangerously",
+    beforeParse(w) { w.APP_CONFIG = { SUPABASE_URL: "https://x", SUPABASE_ANON_KEY: "x" };
+      w.supabase = { createClient: () => ({ from: () => ({}), rpc: async () => ({ data: null, error: null }) }) }; } }).window;
+  const soEm = rows => { const o = {}; rows.forEach(r => { const p = o[r.student_id] = o[r.student_id] || {}, n = r.n || 1, q = w27.overdueDays(r);
+      const cong = (k, dk) => { p[k] = (p[k] || 0) + (dk ? n : 0); };
+      cong("tong", true); cong("nghi", w27.laDaRetire(r)); cong("cho", w27.laChoDuyet(r)); cong("dangHoc", w27.laTuDangHoc(r)); cong("xong", w27.isWordDoneForDeadline(r));
+      cong("den", q !== null); cong("qua", q > 0); cong("qua3", q >= 3); cong("qua7", q >= 7); cong("no", r.auto_qua_han && !w27.laDaRetire(r));
+      cong("nhom_" + w27.nhomTuChoGiaoVien(r), true); }); return o; };
+  const cu27 = soEm(chuan(hoi("select srs_tat_ca()"))), g27 = chuan(hoi(`select srs_gon('${homNay}')`)), moi27 = soEm(g27.dong.concat(g27.gom)), lech27 = [];
+  for (const e of Object.keys(cu27)) for (const k of Object.keys(cu27[e]))
+    if (cu27[e][k] !== (moi27[e] || {})[k]) lech27.push(`em ${parseInt(e.slice(-2), 16)} ${k}: cũ ${cu27[e][k]} ≠ mới ${(moi27[e] || {})[k]}`);
+  const tong27 = k => Object.values(cu27).reduce((t, p) => t + (p[k] || 0), 0);
+  const trong27 = ["nghi", "cho", "dangHoc", "xong", "den", "qua", "qua3", "qua7", "no", "nhom_da_thuoc", "nhom_dang_hoc", "nhom_chua_hoc", "nhom_da_bo"].filter(k => !tong27(k));
+  bao("V27: số từng em (đến hạn, quá hạn, đang học, đã thuộc, nghỉ, chờ duyệt, từ nợ…) tính từ srs_gon = từ srs_tat_ca", Object.keys(cu27).length === 16 && !lech27.length && !trong27.length,
+      lech27.slice(0, 6).join(" · ") || "ô chưa có số nào: " + trong27 + " · số em " + Object.keys(cu27).length);
+  psql(["-d", "pisa", "-q", "-c", don27]); fs.rmSync(tep);
+} catch (e) {
+  bao("V27 cài được sau V26 và khớp đường cũ", false, String(e.stderr || e.stdout || e.stack || e.message).slice(0, 700));
+}
+try {
+  const ten = "pisa_v27_v25";
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  psql(["-d", "postgres", "-q", "-c", `create database ${ten}`]);
+  psql(["-d", ten, "-q", "-c", `create function phien_ban_ghi_luot() returns int language sql immutable as $x$ select 25 $x$;`]);
+  let n = null;
+  try { psql(["-d", ten, "-q", "-f", V27]); } catch (e) { n = String(e.stderr || e.stdout || e.message); }
+  psql(["-d", "postgres", "-q", "-c", `drop database if exists ${ten}`]);
+  bao("V27 TỪ CHỐI cài khi kho mới ở V25, và NÓI RÕ vì sao", !!n && /cần ít nhất 26/.test(n),
+      n ? "báo lỗi khác: " + n.trim().split("\n").slice(-2).join(" ") : "CÀI TUỐT lên kho V25");
+} catch (e) { bao("V27 TỪ CHỐI cài khi kho chưa đủ V26", false, e.stderr || e.stdout || e.message); }
+
 // ---- V18 TỪ CHỐI cài khi kho chưa đủ V17 ----
 // ⚠️ Cài lên kho chưa có cột là hàm ghi hỏng NGAY với mọi lượt của mọi em.
 // Phải soi LỜI BÁO LỖI, không chỉ soi "có lỗi hay không" — kho trống thì file nào
