@@ -3,7 +3,7 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #120). main có PR #97–#120. Cache v196.
-- Session con đang chạy (giao 24/12, Opus high): S B16 XONG (chưa archive, chờ merge) · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q XONG bd7e4f4 (đã rà: ổn; đề mẫu 11/11; +7,3 MB skill ngoài; chờ gộp sau #121 + W; khi gộp thêm vào quy-trinh dòng tốc độ `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` + GitHub "chỉ chạy ở PR"; báo thầy: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (Task W1–W4, giao 14:40 UTC). L G C H N đã archive.
+- Session con đang chạy (giao 24/12, Opus high): S B16 XONG (chưa archive, chờ merge) · Q session_01QgWEDBNDBpUvJBKJCobNwt nhánh claude/quy-trinh-q XONG bd7e4f4 (đã rà: ổn; đề mẫu 11/11; +7,3 MB skill ngoài; chờ gộp sau #121 + W; khi gộp thêm vào quy-trinh dòng tốc độ `MANG=3g CPU=6 node kiem-thu/do-toc-do-trinh-duyet.js` + GitHub "chỉ chạy ở PR"; báo thầy: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace) · W session_01QgWEDESgenTXXt2H61a6C5 nhánh claude/quy-trinh-w (W1–W3 đã đẩy; W4 dở: dừng 15:20 UTC vì giới hạn 5 giờ của tài khoản — dùng chung mọi session; 18:00 đã nhắn làm tiếp: web giả chưa tự điền answered_at → thầy thấy "0 em đã học hôm nay" oan). L G C H N đã archive.
 - A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → PR #120 ĐÃ MERGE (v196; 1237·173·306·15 + goi 306). File .sql ở sql/; nhật ký §6a ở docs/nhat-ky-luat.md.
 
 ## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
@@ -41,7 +41,6 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - DỌN VIỆC 11/12 ("còn gì chưa làm thì làm đi" · L6 "oke tăng giới hạn chung lên") → PR #113. 09/12 "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm. Lời HS kêu: specs/2026-12-09-logic-hs-keu.md.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
 ## Lịch đã hẹn
-- trig_016AxJ5L6cztqwwE1ZhtMEua: 18:00 UTC 24/12 dự phòng kiểm Q + W (bình thường Q, W tự send_message khi xong).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 00. GitHub HẾT 2.000 phút miễn phí tháng 12 (~2.080 phút, 361 lượt từ 1/12) → mọi lượt chạy kiểm từ 14:35 UTC 24/12 không khởi động; sao lưu Chủ nhật 27/12 cũng sẽ không chạy. Hỏi PG: thêm hạn mức trả tiền (Settings → Billing) hay chờ đầu tháng; và cho merge dựa trên kiểm tại chỗ không.
