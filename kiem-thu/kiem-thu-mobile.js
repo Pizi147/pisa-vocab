@@ -3643,8 +3643,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   {
     const { moWebGia } = require("./mo-web-gia.js");
     // mang.kieu: tot · mat (rớt ngay) · mat-cham (0,6 giây rồi rớt) · treo (không bao giờ trả lời) · tre (kho nhận ngay, trả lời sau 6 giây)
-    const moEm = async (rong = 390, cao = 844, toi = false) => {
+    const moEm = async (rong = 390, cao = 844, toi = false, sua = null) => {
       const W = await moWebGia({ thuMuc: APP }), mang = { kieu: "tot" };
+      if (sua) sua(W.DB);
       const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: rong < 700, hasTouch: rong < 700, colorScheme: toi ? "dark" : "light" });
       const p = await ctx.newPage(), loiJs = [];
       p.on("pageerror", e => loiJs.push(e.message));
@@ -3838,6 +3839,67 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         } finally { await dong(); }
         return L.length ? L.join(" · ") : true;
       })));
+
+    // ---- E4: chữ và số ----
+    const ngayVn = n => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+    // các từ đang đến hạn / trễ của An (s1) dời hẳn về sau, trừ những từ trong giu = { mã từ: lệch ngày }
+    // (bỏ cả hạn bộ đã qua: từ của bộ trễ hạn bị ép vào bài ôn)
+    const lich = giu => DB => { DB.vocab_set_assignments.forEach(a => { if (a.deadline && a.deadline < ngayVn(0)) a.deadline = null; }); DB.srs_states.filter(x => x.student_id === "s1" && !x.is_retired).forEach(x => {
+      if (x.word_id in giu) x.next_review_date = ngayVn(giu[x.word_id]); else if (x.next_review_date <= ngayVn(0)) x.next_review_date = ngayVn(5); }); };
+    await Promise.all([
+      thu("NDT A6: 'Còn N từ trong bộ được giao' hiện đúng một lần ở Trang chủ, cả khi vừa ôn xong", async () => {
+        const { p, dong } = await moEm(390, 844, false, lich({})), L = [];
+        const dem = async () => ((await p.locator("#view-home").innerText()).match(/từ trong bộ được giao/g) || []).length;
+        try {
+          await p.waitForFunction(() => /bộ được giao/.test(document.getElementById("cta-main").innerText), null, { timeout: 5000 });
+          const a = await dem(); await p.evaluate(() => veMucTieu({ need: 3, doneW: 3, con: 0, xong: true, chuoi: "✓ Hôm nay em đã giữ được chuỗi." }));
+          const b = await dem(); if (a !== 1 || b !== 1) L.push(`không có bài ôn: ${a} lần · vừa ôn xong: ${b} lần`);
+          if (!/Xong mục tiêu hôm nay/.test(await p.locator("#goal-card").innerText())) L.push("mất lời khen");
+          if (await p.locator("#goal-card p:empty").count()) L.push("còn dòng trống");
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
+      thu("NDT A7: nút trên thẻ bộ theo số đã học — hết thì 'Xem lại', dở thì 'Vào học', chưa từ nào thì 'Bắt đầu học'", async () => {
+        const { p, dong } = await moEm();
+        try {
+          const the = await p.evaluate(() => [...document.querySelectorAll("#sets-list .set-card")].map(c => [c.querySelector(".sc-bar b").textContent, c.querySelector(".sc-vao").textContent.trim(), /chưa học từ nào/.test(c.textContent)]));
+          const sai = the.filter(([so, nut, moi]) => { const [a, b] = so.split("/").map(Number); return nut !== (!b || (a && a < b) ? "Vào học" : a ? "Xem lại" : "Bắt đầu học") || (moi && a > 0); });
+          return !sai.length && the.some(t => t[1] === "Xem lại") && the.some(t => t[1] === "Bắt đầu học") ? true : JSON.stringify(sai.length ? sai : the);
+        } finally { await dong(); }
+      }),
+      thu("NDT B1: nút 'Ôn tập hôm nay' mà mục đầu là từ trễ → 'Làm từ trễ trước', đầu bài nói cùng ý; mở từng mục ở Ôn tập thì giữ tên mục", async () => {
+        const { p, dong } = await moEm(), L = [], nhan = () => p.locator("#session-label").innerText();
+        try {
+          const nut = await p.locator("#cta-main").innerText();
+          if (!/Ôn tập hôm nay/.test(nut) || !/Làm từ trễ trước/.test(nut) || /Quá hạn/.test(nut)) L.push("nút: " + nut.replace(/\s+/g, " "));
+          await p.locator("#cta-main").click(); await p.waitForSelector("#session-area .the-de");
+          if (await nhan() !== "Ôn tập hôm nay · làm từ trễ trước") L.push("đầu bài: " + await nhan());
+          await p.evaluate(() => confirmExit()); await p.waitForTimeout(500);
+          await p.evaluate(() => showReviewHub()); await p.waitForSelector("#rh-khoi .rh-nut");
+          await p.locator("#rh-khoi .rh-nut").first().click(); await p.waitForSelector("#session-area .the-de");
+          if (!/^Ôn tập quá hạn \d ngày$/.test(await nhan())) L.push("mở từ chi tiết: " + await nhan());
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
+      thu("NDT B2: số từ trên nút 'Ôn tập hôm nay — N từ' = số từ ghi ở đầu bài, @360px không tràn", async () => {
+        const L = [];
+        for (let lan = 0; lan < 2; lan++) {
+          const { p, dong } = await moEm(360, 740, false, lich({ w1: 0, w2: 0 }));
+          try {
+            const n = +(/— (\d+) từ/.exec(await p.locator("#cta-main").innerText()) || [])[1];
+            await p.locator("#cta-main").click(); await p.waitForSelector("#session-area .the-de, #session-area #type-input");
+            const d = await p.evaluate(() => { const o = curSession.question_order, b = document.getElementById("bai-dem"), r = b.getBoundingClientRect();
+              return { cau: o.length, tu: new Set(o.map(x => x.word_id)).size, chu: b.textContent, tran: r.right > innerWidth || r.height > 40, thanh: document.getElementById("session-bar").parentElement.clientWidth }; });
+            const mong = d.cau === d.tu ? `Câu 1/${d.cau}` : `Câu 1/${d.cau} · ${d.tu} từ`;
+            if (n !== 2 || d.tu !== n || d.chu !== mong || d.tran || d.thanh < 60) L.push(`nút ${n} từ · ` + JSON.stringify(d));
+            await p.evaluate(() => { curSession.question_order = Array.from({ length: 60 }, (_, i) => ({ ...curSession.question_order[0], word_id: "x" + i % 50 })); curSession.current_index = 58; renderQuestion(); });
+            const k = await p.evaluate(() => ({ chu: document.getElementById("bai-dem").textContent, thanh: document.getElementById("session-bar").parentElement.clientWidth, tran: document.documentElement.scrollWidth - innerWidth }));
+            if (k.chu !== "Câu 59/60 · 50 từ" || k.thanh < 60 || k.tran > 0) L.push("bài dài: " + JSON.stringify(k));
+          } finally { await dong(); }
+        }
+        return L.length ? L.join(" · ") : true;
+      })
+    ]);
   }
   // ---------- hết NDT E ----------
 

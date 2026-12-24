@@ -9419,7 +9419,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return c === true ? true : "không nhận ra mục quá hạn còn lượt phụ để làm thêm";
   });
   check("hết việc thì KHÔNG giục học bộ mới (PG: không khuyến khích học từ mới)", () => {
-    const m = S.src.match(/function xongThiLamGi\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/function xongThiLamGi\([^)]*\)[\s\S]*?\n    \}/);
     if (!m) return "không đọc được xongThiLamGi";
     if (/Học thêm từ mới/.test(m[0]))
       return "vẫn mời em học thêm từ mới — PG chốt bỏ hẳn";
@@ -13477,7 +13477,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
 
   // ================= HƯỚNG SANG BỘ ĐƯỢC GIAO (PG chốt 08/2026) =================
   check("ôn xong thì chỉ sang BỘ ĐƯỢC GIAO, không neo vào ngày giao bài", () => {
-    const m = S.src.match(/function xongThiLamGi\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/function xongThiLamGi\([^)]*\)[\s\S]*?\n    \}/);
     if (!m) return "không có hàm xongThiLamGi";
     // PG giao thứ 4-5 nhưng có tuần sớm/muộn hơn → neo vào ngày giao là chỉ nhầm bộ
     if (/_deadline|ngayGiao|assigned_at/.test(m[0]))

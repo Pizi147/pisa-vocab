@@ -5551,7 +5551,8 @@ function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null
 function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
   const moc = mocTuChuoi(ngayDau);
-  if (bk?.soTuDangHoc < moc) return `Chuỗi ngày cần ít nhất ${moc} từ đang học — em đang có ${bk.soTuDangHoc} từ.`;
+  // Nói VIỆC CẦN LÀM, không nói luật (người dùng thử 24/12, B5: "cần ít nhất 20 từ đang học" em không biết phải làm gì)
+  if (bk?.soTuDangHoc < moc) return `Học thêm ${moc - bk.soTuDangHoc} từ mới thì ngày ôn được cộng vào chuỗi.`;
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
   ["od2", "od1", "today"].forEach(k => {

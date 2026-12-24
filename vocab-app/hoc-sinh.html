@@ -500,7 +500,10 @@
         const dlOver = s._deadline && s._deadline < today;
         const stillDue = dlOver && st.unfinished > 0;
         const lateDays = dlOver ? Math.max(1, daysBetweenStr(s._deadline, today)) : 0;
-        const notStarted = st.total > 0 && st.learned === 0;
+        // Theo đúng số "đã học/tổng" trên thẻ. Bản cũ hỏi st.learned, số này bỏ qua từ đã cho nghỉ / chờ duyệt → bộ 1/1 vẫn
+        // ghi "Bắt đầu học" (người dùng thử 24/12, A7).
+        const daHoc = st.total - st.unfinished;
+        const notStarted = st.total > 0 && !daHoc;
         // HẠN NỘP luôn hiện ngay dưới tên bộ, không bị nhãn khác che mất.
         // ⚠️ Nhãn hạn bị bỏ khi nhãn chính đã nói về quá hạn rồi ("Trễ hạn N ngày ·
         // còn M từ chưa học") — hiện cả hai là hai badge đỏ gần y hệt nhau nằm cạnh
@@ -525,7 +528,6 @@
         // Số từ em đã động vào là thứ em nhìn đầu tiên để biết còn nợ bao nhiêu —
         // nay là THANH + số "đã học/tổng". CHỈ 100% mới được xanh: đụng 29/30 vẫn là
         // chưa xong, tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
-        const daHoc = st.total - st.unfinished;
         const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
         const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
         // ⚠️ CHỮ PHẢI NÓI ĐÚNG THỨ ĐANG LÀ VẤN ĐỀ (PG chốt 08/2026):
@@ -552,7 +554,7 @@
             <div class="sc-bar" title="Đã học ${daHoc}/${st.total} từ — ${soLieu}">
               <span class="sc-thanh" aria-hidden="true"><span class="sc-thanh-o ${mauHoc}" style="width:${tlHoc}%"></span></span>
               <b>${daHoc}/${st.total}</b><span class="sr-only">từ đã học — ${soLieu}</span></div>
-            <button class="btn-ghost sc-vao">${doneSet ? "Xem lại" : notStarted ? "Bắt đầu học" : "Vào học"} ${icon("next")}</button>
+            <button class="btn-ghost sc-vao">${st.total && !st.unfinished ? "Xem lại" : notStarted ? "Bắt đầu học" : "Vào học"} ${icon("next")}</button>
           </div></div>`;
     }
 
@@ -1089,7 +1091,8 @@
     // Một chỗ DUY NHẤT sinh câu "giờ em nên làm gì" — nút lớn, khối Mục tiêu và
     // màn hình kết thúc buổi ôn đều gọi hàm này, nên ba chỗ không bao giờ nói ba
     // điều khác nhau về cùng một tình trạng.
-    function xongThiLamGi() {
+    // coNutBoGiao: cùng màn đã có nút ghi "N từ trong bộ được giao" → không nói lại câu đó (người dùng thử 24/12, A6).
+    function xongThiLamGi(coNutBoGiao = false) {
       // ⚠️ PHẦN VƯỢT TRẦN PHẢI NÓI RA NGAY LÚC KHEN "XONG" (PG báo 09/12/2026).
       // Luật trần 50 từ/mục giữ nguyên (§4.5o); chỉ là trước đây em làm hết, thấy
       // "xong rồi", hôm sau lại gặp mười mấy từ "Quá hạn 1 ngày" và tưởng mình bỏ sót.
@@ -1103,6 +1106,8 @@
         // Mốc 60 từ: KHEN trước rồi mới chuyển hướng — em đang chăm, đừng quát.
         if (_tuMoiTuan >= MOC_TU_MOI_2)
           return `Tuần này em đã học <b>${_tuMoiTuan} từ mới</b> — gấp đôi lượng cần học! Đừng học thêm nữa, ôn lại những từ đã học sẽ chắc hơn nhiều.`;
+        if (_giaoConViec.so && coNutBoGiao)
+          return phu ? "Muốn chắc hơn thì làm thêm một lượt ở mục quá hạn nhé." : "";
         if (_giaoConViec.so)
           return `Còn <b>${_giaoConViec.so} từ</b> trong bộ được giao. Học nốt cho xong nhé!`
                + (phu ? ` Hoặc làm thêm lượt nữa ở mục quá hạn cũng được.` : "");
@@ -1122,7 +1127,7 @@
       // và trước đây nó là lối duy nhất KHÔNG có khoá chống bấm hai lần — bấm nhanh
       // hai cái là mở hai phiên ôn. Nó cũng là chỗ nhớ đường lui, nên gọi tắt thì
       // làm xong bài em bị ném về Trang chủ thay vì quay lại chỗ vừa đứng.
-      if (_ctaKey) return moMucOn(_ctaKey);
+      if (_ctaKey) return moMucOn(_ctaKey, false, true);
       if (_giaoConViec.boDau) return openSet(_giaoConViec.boDau);
       document.querySelector("#sets-list")?.scrollIntoView({ behavior: kieuCuon(), block: "start" });
     }
@@ -1464,8 +1469,8 @@
                        : uocLuongPhut(dem.cau, bk.giayMoiCau);
         cta.innerHTML = `<span class="c-ico">${icon(ip ? "next" : doneN ? "refresh" : "pencil")}</span>
           <span class="c-txt"><b>${ip ? "Làm tiếp bài đang dở" : `Ôn tập hôm nay — ${tongConLai} từ`}${uoc && !ip ? ` · ${uoc}` : ""}</b>
-            <span>${ip ? `${m.title} · còn ${conCau} câu${uoc ? ` · ${uoc}` : ""}`
-                       : `Bắt đầu từ mục "${m.title}"`}</span></span>
+            <span>${ip ? `${urgent === "today" ? m.title : CHU_TRE_TRUOC} · còn ${conCau} câu${uoc ? ` · ${uoc}` : ""}`
+                       : urgent === "today" ? `Bắt đầu từ mục "${m.title}"` : CHU_TRE_TRUOC}</span></span>
           <span class="c-go">${icon("next")}</span>`;
       } else {
         _ctaKey = null;
@@ -1563,12 +1568,13 @@
       }
       const finished = need > 0 && (xong == null ? doneW >= need : xong);
       const conTu = con == null ? Math.max(0, need - doneW) : con;
+      const loiTiep = xongThiLamGi(true);   // nút lớn ngay dưới đã ghi "Còn N từ trong bộ được giao"
       gc.style.display = "";
       gc.innerHTML = `
         <div class="goal-text">
           <p class="goal-nhan">${finished ? "Xong mục tiêu hôm nay!" : need ? "Ôn hôm nay" : "Hôm nay không có từ đến hạn"}</p>
           <p class="goal-so">${need ? `<small>đã làm </small>${doneW}<small>/${need} từ</small>` : `${doneW}<small> từ đã ôn</small>`}</p>
-          ${finished || !need ? `<p class="goal-big">${xongThiLamGi()}</p>` : conTu ? "" : `<p class="goal-big">Làm nốt bài đang dở là xong hôm nay.</p>`}
+          ${finished || !need ? (loiTiep ? `<p class="goal-big">${loiTiep}</p>` : "") : conTu ? "" : `<p class="goal-big">Làm nốt bài đang dở là xong hôm nay.</p>`}
           ${chuoi ? `<p class="goal-chuoi muted">${chuoi}</p>`
             : finished || !need ? "" : `<p class="goal-chuoi muted">Chuỗi ngày chỉ tính khi em xong phần <b>Ôn tập</b> — bài trong bộ chưa tính.</p>`}
         </div>`;
@@ -1643,7 +1649,13 @@
            : _veTu === "tiendo" ? "← Về Tiến độ"
            : "Về trang chủ";
     }
-    async function moMucOn(bucketKey, boQua) {
+    // Em bấm "Ôn tập hôm nay" mà vào thấy đề "Ôn tập quá hạn 2 ngày" thì không biết mình đang làm phần nào (người dùng
+    // thử 24/12, B1). Đi từ nút lớn thì đầu bài nói cùng lời với nút; mở đúng một mục thì giữ tên mục. Làm lại từ sai
+    // của chính mục đó thì giữ nguyên lời đang dùng.
+    const CHU_TRE_TRUOC = "Làm từ trễ trước";
+    let _onTuNutChinh = false;
+    async function moMucOn(bucketKey, boQua, tuNutChinh = false) {
+      _onTuNutChinh = tuNutChinh || (_onTuNutChinh && curView === "session" && curSession?.mode === bucketKey);
       nhoDuongLui(bucketKey);
       return moMotLan("on:" + (bucketKey || "today"), () => startReviewUI(bucketKey, boQua));
     }
@@ -3362,6 +3374,12 @@
       renderQuestion();
     }
 
+    // B12 20/12: "4/12" em nhỏ tưởng là điểm → "Câu 4/12". Bài ôn: từ yếu được hỏi 2 câu, nên số câu nhiều hơn số từ ghi
+    // trên nút — ghi cả hai: "Câu 1/3 · 2 từ" (người dùng thử 24/12, B2).
+    function chuDem(thu) {
+      const o = curSession.question_order, tu = new Set(o.map(x => x.word_id).filter(Boolean)).size;
+      return `Câu ${thu}/${o.length}` + (curSession.kind === "daily_review" && tu && tu < o.length ? ` · ${tu} từ` : "");
+    }
     function renderQuestion() {
       const items = curSession.question_order;
       const i = curSession.current_index;
@@ -3372,12 +3390,13 @@
       // Pop sticker 11/2026: nhãn là dòng chữ nhỏ in hoa dưới hàng đầu — không emoji
       // (luật "không emoji làm nhãn"); số câu "Câu i/N" đã nằm ở #bai-dem cạnh thanh.
       const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
-      const def = isReview ? { label: REVIEW_LABEL[curSession.mode] || "Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
+      const treTruoc = _onTuNutChinh && ["od1", "od2"].includes(curSession.mode);
+      const def = isReview ? { label: treTruoc ? "Ôn tập hôm nay · làm từ trễ trước" : REVIEW_LABEL[curSession.mode] || "Ôn tập", type: "choice" } : (MODES_V3[curSession.mode] || {});
       const roundLabel = isReview
         ? (curSession.round_no > 1 ? ` · làm lại lượt ${curSession.round_no}/${REVIEW_MAX_ROUNDS}` : "")
         : (def.limited ? ` · lượt ${curSession.round_no}/3` : ` · lượt ${curSession.round_no}`);
       document.getElementById("session-label").textContent = `${def.label || ""}${roundLabel}`;
-      document.getElementById("bai-dem").textContent = `Câu ${i + 1}/${items.length}`;   // B12 20/12: "4/12" em nhỏ tưởng là điểm
+      document.getElementById("bai-dem").textContent = chuDem(i + 1);
       document.getElementById("session-bar").style.width = (i / items.length * 100) + "%";
       // ⚠️ CHỌN MÀN HÌNH THEO item.kind, KHÔNG theo dạng bài của cả phiên.
       // Bài Ôn tập trộn nhiều dạng trong CÙNG một phiên (từ bậc 2+ có "gõ từ theo
@@ -3966,7 +3985,7 @@
           </div>`)}
         </div>
         <div id="recap"></div>`;
-      document.getElementById("bai-dem").textContent = `Câu ${curSession.question_order.length}/${curSession.question_order.length}`;
+      document.getElementById("bai-dem").textContent = chuDem(curSession.question_order.length);
       if (sai) renderRecap(curSession.id);
       focusManXong();
       resetSessionCounters();
@@ -4081,11 +4100,12 @@
       // phiền. Đây là một khối nằm ngay trong màn hình kết quả, có đúng MỘT nút.
       // Pop sticker đợt 2: khối này đứng ĐẦU thẻ kết quả và là khối chính (bạc hà, viền
       // sticker) — trước đây nó nằm dưới 4–7 nút, em phải cuộn mới thấy lời chúc.
+      const loiTiep = xongThiLamGi(true);   // nút "Học tiếp bộ được giao — N từ" nằm ngay dưới
       const khoiXong = conPhaiOn ? "" : `
         <div class="xong-hom-nay huong-dan">
           <b>Xong hết ôn tập hôm nay! ${icon("sparkles")}</b>
           ${chuoi ? `<p class="xong-chuoi">${icon("flame")} Chuỗi <b>${chuoi}</b> ngày học liên tiếp</p>` : ""}
-          <p>${xongThiLamGi()}</p>
+          ${loiTiep ? `<p>${loiTiep}</p>` : ""}
           ${_tuMoiTuan >= MOC_TU_MOI_2 || !_giaoConViec.boDau
             ? (_boOnLai
                 ? `<button class="btn-ink" onclick="openSet('${_boOnLai}')">${icon("cards")} Ôn lại bộ cũ cho chắc</button>`
@@ -4141,7 +4161,7 @@
           </div>`, 3 - khoiCoNut)}
         </div>
         <div id="recap"></div>`;
-      document.getElementById("bai-dem").textContent = `Câu ${curSession.question_order.length}/${curSession.question_order.length}`;
+      document.getElementById("bai-dem").textContent = chuDem(curSession.question_order.length);
       renderRecap(curSession.id);
       focusManXong();
       resetSessionCounters();

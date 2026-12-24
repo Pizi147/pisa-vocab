@@ -967,7 +967,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       ["thầy: không 'ép bậc 1', 'nâng bậc' trong lời báo", ["admin.html"], /Không (ép|nâng) được bậc/, /Chưa đưa được từ vào lịch ôn/],
       ["'Tỷ lệ' một cách viết", THAY, /Tỉ lệ/],
       // ===== Vòng 2b (PG duyệt B6–B14, 23/12) — một việc một tên =====
-      ["B6: từ trễ chỉ gọi 'quá hạn', không 'bỏ quên' (nghe như trách em) / 'từ trễ'", MOI_TEP, /bỏ quên|từ trễ|\} trễ (1|≥)/i, /từ quá hạn trong bài hôm nay/],
+      ["B6: từ trễ chỉ gọi 'quá hạn', không 'bỏ quên' (nghe như trách em) / 'từ trễ'", MOI_TEP, /bỏ quên|(?<!làm )từ trễ|\} trễ (1|≥)/i, /từ quá hạn trong bài hôm nay/],   // trừ "làm từ trễ trước": thầy duyệt nguyên câu 24/12 (NDT B1)
       ["B7: bộ thì 'trễ hạn', 'quá hạn' chỉ dành cho từ", MOI_TEP, /(?<!\p{L})bộ (giao )?(đã )?quá hạn|esc\((target|x\.title)\)\}(<\/b>)? (<b>)?quá hạn/iu],
       ["B8: thanh % gọi 'mức nhớ'; 'thuộc' chỉ dành cho bậc 5", MOI_TEP, /mức thuộc|%\s*(<b>)?(thuộc|nhớ)(?!\p{L})|TB thuộc/iu],
       ["B9: 'Giao' ở mọi nơi, không 'gán' (bỏ gán → thôi giao)", ["admin.html", ...MOI_TEP], /(?<!\p{L})gán(?!\p{L})/iu, /✕ thôi giao/],
@@ -1423,6 +1423,16 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       if (!luu.includes("V17-MIGRATION-HOAN-TAT-BAC-5-VA-LUU-NGUYEN-KHOI.sql") || !/thư mục sql/.test(luu)) loi.push("thầy sửa từ: " + luu);
       if (dem() !== truoc) loi.push("kho bị ghi dở: " + truoc + " → " + dem());
     } finally { RPC_BAT = cu; S.win.eval(`switchView("home")`); }
+    return loi.length ? loi.join(" · ") : true;
+  });
+  // ---- NDT E (người dùng thử 24/12/2026): nói việc cần làm để có chuỗi, đúng mốc của ngày đó ----
+  check("NDT B5: thiếu từ cho chuỗi → 'Học thêm N từ mới…' đúng mốc 15 (ngày 2–7) / 20 (từ ngày 8), ngày 1 và khi đủ từ thì không nhắc", () => {
+    const f = (thu, tu) => S.win.eval(`loiGiuChuoi({ soTuDangHoc: ${tu}, od2: [], od1: [], today: [] }, {}, false, [], 0, addDaysStr(${1 - thu}))`);
+    const cau = n => `Học thêm ${n} từ mới thì ngày ôn được cộng vào chuỗi.`, loi = [];
+    for (const [thu, tu, thieu] of [[1, 0, 0], [2, 4, 11], [7, 14, 1], [7, 15, 0], [8, 15, 5], [8, 4, 16], [30, 19, 1], [30, 20, 0]]) {
+      const ra = f(thu, tu);
+      if (thieu ? ra !== cau(thieu) : /Học thêm/.test(ra)) loi.push(`ngày ${thu}, ${tu} từ: "${ra}"`);
+    }
     return loi.length ? loi.join(" · ") : true;
   });
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
