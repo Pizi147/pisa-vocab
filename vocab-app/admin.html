@@ -1557,6 +1557,13 @@
       _chuongDaTai = true;
       const cfg = typeof loadConfig === "function" ? await loadConfig() : { low_question_warning: 2 };
       const today = todayStr();
+      // Ba lượt nhỏ không cần gì từ các gói bên dưới → xuất phát CÙNG LÚC, chờ ở đúng chỗ dùng (3G: bớt hơn 2 giây nối đuôi).
+      // Hụt thì báo ở chỗ dùng như cũ; catch ở đây chỉ để lời hứa chưa ai chờ không thành lỗi trang.
+      const phienBanP = (async () => sb.rpc("phien_ban_ghi_luot"))();
+      const doDangP = fetchAllStrict(() => sb.from("study_sessions")
+        .select("student_id,session_date,current_index,question_order")
+        .eq("kind", "daily_review").eq("status", "in_progress").lte("session_date", addDaysStr(-2)).order("id"));
+      [phienBanP, doDangP, docLuotAdmin()].forEach(p => p.catch(() => {}));
       const [asgCa, words, { rows: srsAll, thieu: tuThieu }, hetCau, sts, cls, sets, dauNgayLong, lichSuLop] = await Promise.all([
         // ⚠️ STRICT. Đây là danh sách HẠN BÀI. Rỗng là chuông im lặng và PG không
         // biết lớp nào sắp tới hạn — thứ chuông sinh ra để nhắc.
@@ -1722,7 +1729,7 @@
       // MỘT chỗ nào trên màn hình nói ra. Nay nói ra ở đây, mức đỏ (lv 2) — vì cái
       // hỏng ở đây không phải một em hay một bộ, mà là kết quả học của TẤT CẢ các em.
       try {
-        const { data: ver, error: eVer } = await sb.rpc("phien_ban_ghi_luot");
+        const { data: ver, error: eVer } = await phienBanP;
         const chuaCo = eVer && (eVer.code === "PGRST202"
           || /Could not find the function|does not exist/i.test(eVer.message || ""));
         // ⚠️ Lỗi KHÁC (mất mạng, hết quyền) KHÔNG được kết luận là kho thiếu file —
@@ -1913,9 +1920,7 @@
       });
 
       // 3) bài ôn tập bỏ dở quá 2 ngày
-      const stale = await fetchAllStrict(() => sb.from("study_sessions")
-        .select("student_id,session_date,current_index,question_order")
-        .eq("kind", "daily_review").eq("status", "in_progress").lte("session_date", addDaysStr(-2)).order("id"));
+      const stale = await doDangP;
       (stale || []).forEach(s => {
         const days = Math.round((new Date(today + "T00:00") - new Date(s.session_date + "T00:00")) / 864e5);
         // sig = 1 (cố định): vẫn là ĐÚNG buổi học dở đó, để nguyên ngày làm sig thì

@@ -2747,6 +2747,17 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         && m.lượt.filter(t => t === "question_attempts").length < c.lượt.filter(t => t === "question_attempts").length ? true : `lượt: ${m.lượt.join()} · rpc: ${m.rpc.join()}`;
     });
   }
+  await check("VÒNG 2b S: chuông — hỏi phiên bản kho, buổi ôn bỏ dở, lượt theo ngày đi CÙNG đợt với gói lớn, không nối đuôi", () => truongV27(true, async () => {
+    const P = loadPage("admin.html"), W = P.win; await wait(400); W.eval("bustQueryCache()");
+    // kho trả gói lớn chậm 300 ms: lượt nào chỉ xuất phát SAU đó là đang nối đuôi
+    const rpc = W.eval("sb").rpc, tu = W.eval("sb").from, tre = []; let xong = false;
+    W.eval("sb").rpc = async (t, a) => { if (xong) tre.push(t); const r = await rpc(t, a); if (t === "srs_gon") { await wait(300); xong = true; } return r; };
+    W.eval("sb").from = t => { if (xong) tre.push(t); return tu(t); };
+    // không có từ nợ quá 4 tuần: "tự cho nghỉ" ghi kho rồi xóa đệm, đọc lại là đúng
+    DB.srs_states.forEach(s => { s.auto_qua_han = false; });
+    await W.eval("loadNotifications(true)"); const con = tre.filter(t => t !== "flashcard_marks"); W.close();
+    return con.length ? "xuất phát sau gói lớn: " + con.join(", ") : true;
+  }));
   await check("VÒNG 2b S: chuông kho thiếu riêng V27 gọi đúng tên file, nói chỉ chậm hơn, không dọa mất kết quả học", () => {
     const kt = JSON.parse(F.win.eval("JSON.stringify(khoThieuFile(26))"));
     return kt && kt.thieu.join() === "V27-MIGRATION-GOM-SO.sql" && kt.chiTocDo ? true : JSON.stringify(kt);
