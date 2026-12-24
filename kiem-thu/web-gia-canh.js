@@ -31,6 +31,22 @@ function themCanh(DB) {
     { id: "a4c2", set_id: "set4", class_id: "c2", student_id: null, deadline: ds(3), deadline_done: false },
     { id: "a1c2", set_id: "set1", class_id: "c2", student_id: null, deadline: ds(-2), deadline_done: false });
 
+  // em s1: bộ 20 từ đang học, chưa tới hạn — trang em chỉ tính chuỗi / "đã xong ôn" khi em có ≥ 20 từ đang học,
+  // thiếu thì cảnh "chuỗi 5 ngày" bên dưới là vô lý và Tổng quan của thầy ghi "0 em đã học" dù em ôn xong.
+  DB.vocab_sets.push({ id: "set5", title: "IELTS Health", group_id: "g1", is_published: false, sort_order: 4, description: "bộ đang học" });
+  DB.vocab_set_assignments.push({ id: "a5c1", set_id: "set5", class_id: "c1", student_id: null, deadline: null, deadline_done: false });
+  ["obesity|béo phì", "nutrition|dinh dưỡng", "diet|chế độ ăn", "exercise|tập thể dục", "symptom|triệu chứng", "disease|bệnh",
+   "treatment|sự điều trị", "prevent|phòng ngừa", "recover|hồi phục", "vaccine|vắc-xin", "allergy|dị ứng", "stress|căng thẳng",
+   "sleep|giấc ngủ", "lifestyle|lối sống", "infection|sự nhiễm trùng", "medicine|thuốc", "surgery|phẫu thuật", "fitness|thể lực",
+   "habit|thói quen", "wellbeing|sức khoẻ tinh thần"].forEach((x, i) => {
+    const [term, nghia] = x.split("|"), id = "w5" + String(i).padStart(2, "0");
+    DB.vocab_words.push({ id, term, phonetic: null, set_id: "set5", created_at: iso(-20) });
+    DB.word_senses.push({ id: "d" + id, word_id: id, part_of_speech: ["prevent", "recover"].includes(term) ? "verb" : "noun",
+      definition: nghia, example_sentence: "", sort_order: 0 });
+    DB.srs_states.push({ id: "r" + id, student_id: "s1", word_id: id, stage: 2 + i % 2, correct_days: 2, lapses: 0, is_retired: false,
+      self_retired: false, next_review_date: ds(2 + i % 5), last_result_date: ds(-1 - i % 5) });
+  });
+
   // em s1: từ thầy cho nghỉ (r3 sẵn có là em tự xin nghỉ; r1 quá hạn 2 ngày)
   DB.srs_states.push({ id: "r9", student_id: "s1", word_id: "w5", stage: 2, correct_days: 1, lapses: 1,
     is_retired: true, self_retired: false, next_review_date: ds(5), last_result_date: ds(-4) });

@@ -37,6 +37,16 @@ const lopGia = (em, lech) => `(() => {
 const doc = req => new Promise(r => { let s = ""; req.on("data", c => s += c); req.on("end", () => r(s)); });
 const chuaHo = ten => ({ data: null, error: { message: "web giả chưa hỗ trợ: " + ten } });
 
+// Cột kho thật tự điền (default now() trong sql/) mà kho giả không điền. Thiếu answered_at là Tổng quan của thầy
+// ghi "0 em đã học hôm nay" oan. Chỉ điền khi INSERT dòng chưa có (upsert dòng cũ thì kho thật giữ giá trị cũ).
+const GIO_MAC_DINH = { question_attempts: ["answered_at"], study_sessions: ["created_at", "updated_at"], flashcard_marks: ["marked_at"],
+  vocab_words: ["created_at"], student_class_history: ["changed_at"], vocab_set_assignments: ["assigned_at"], srs_states: ["created_at", "updated_at"] };
+const dienGio = (bang, v) => {
+  const cot = GIO_MAC_DINH[bang]; if (!cot) return v;
+  const bay = new Date().toISOString(), dien = r => r && typeof r === "object" ? { ...Object.fromEntries(cot.map(c => [c, bay])), ...r } : r;
+  return Array.isArray(v) ? v.map(dien) : dien(v);
+};
+
 // Chạy lại một lệnh của trang trên sbMock. Tên lệnh lạ → lỗi ghi rõ tên, không trả rỗng như thể đúng.
 async function chayLenh(K, than) {
   try {
@@ -49,7 +59,8 @@ async function chayLenh(K, than) {
     let q = K.sbMock.from(than.bang);
     for (const [ten, doi] of than.chuoi || []) {
       if (ten === "then" || ten.startsWith("_") || typeof (q && q[ten]) !== "function") return chuaHo(ten);
-      q = q[ten](...(doi || []));
+      const d = doi || [];
+      q = ten === "insert" ? q.insert(dienGio(than.bang, d[0]), ...d.slice(1)) : q[ten](...d);
     }
     return await q;
   } catch (e) { return { data: null, error: { message: String(e && e.message || e) } }; }
@@ -75,7 +86,9 @@ async function moWebGia({ cong = 0, mang = null, ngay = null, thuMuc = APP } = {
   themCanh(K.DB);
   const em = K.DB.students.find(s => s.id === "s1");
   const traVe = (res, ma, loai, than) => { res.writeHead(ma, { "Content-Type": loai, "Cache-Control": "no-store" }); res.end(than); };
-  const server = http.createServer(async (req, res) => {
+  // lỗi bất kỳ (địa chỉ hỏng, tệp đọc lỗi) → trả 500, không để sập máy chủ giữa lượt thử
+  const server = http.createServer((req, res) => phucVu(req, res).catch(e => { try { traVe(res, 500, "text/plain", "web giả lỗi: " + e.message); } catch { res.destroy(); } }));
+  async function phucVu(req, res) {
     const duong = decodeURIComponent(req.url.split("?")[0]);
     if (req.method === "POST" && duong.startsWith("/__")) {
       let than; try { than = JSON.parse(await doc(req) || "{}"); } catch (e) { return traVe(res, 400, "application/json", JSON.stringify({ error: { message: "thân không phải JSON" } })); }
@@ -99,12 +112,12 @@ async function moWebGia({ cong = 0, mang = null, ngay = null, thuMuc = APP } = {
         ? fs.readFileSync(f, "utf8").replace(/https:\/\/fonts\.gstatic\.com\/s\/lexend\/v\d+\//g, "/__phong/") : fs.readFileSync(f));
     }
     const p = path.join(thuMuc, duong === "/" ? "index.html" : duong.replace(/^\/+/, ""));
-    if (!p.startsWith(thuMuc) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return traVe(res, 404, "text/plain", "không có");
+    if (!p.startsWith(thuMuc + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) return traVe(res, 404, "text/plain", "không có");
     if (path.extname(p) !== ".html") return traVe(res, 200, MIME[path.extname(p)] || "application/octet-stream", fs.readFileSync(p));
     traVe(res, 200, MIME[".html"], fs.readFileSync(p, "utf8")
       .replace(/<link rel="preconnect" href="https:\/\/fonts\.g[^"]*"[^>]*>/g, "")
       .replace(/https:\/\/fonts\.googleapis\.com\/css2\?[^"]*/g, "/__phong/lexend.css"));
-  });
+  }
   await new Promise((ok, hong) => server.once("error", hong).listen(cong, "127.0.0.1", ok)).catch(e => { gio.traLai(); throw e; });
   return { goc: `http://127.0.0.1:${server.address().port}/`, DB: K.DB, doiNgay: gio.dat,
     dong: () => new Promise(r => { gio.traLai(); server.closeAllConnections(); server.close(() => r()); }) };

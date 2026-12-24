@@ -30,7 +30,7 @@ Máy: 390 = điện thoại 390×844 · 1366 = máy tính 1366×768. Web giả: 
 - **T-02** · thầy · 1366 · "Hôm nay lớp học thế nào" · Tổng quan · 3 ô to có số (không NaN); Em cần nhắc hôm nay có tên + Chép danh sách; Việc cần làm ≤ 3 việc, mỗi việc một nút.
 - **T-03** · thầy · 1366 · "Xem lớp và học sinh" · Lớp & Học sinh · bảng không tràn ngang; Hoạt động 7 ngày ghi rõ im ắng bao nhiêu ngày; ••• → Mật khẩu hiện ••••••, bấm mới lộ.
 - **T-04** · thầy · 1366 · "Em này học tới đâu rồi" · Tiến độ → chọn một em (vd Nguyễn Văn An) · thấy từ quá hạn, chờ duyệt, biểu đồ, chuỗi; chữ nói chuyện em, không thuật ngữ.
-- **T-05** · thầy · 1366 · "Giao bộ mới cho lớp, có hạn" · Bộ từ vựng → một bộ → giao cho lớp + hạn · giao xong thấy ngay; mở trang em (cùng web giả) thì em thấy bộ + "Còn N ngày".
+- **T-05** · thầy · 1366 · "Giao bộ mới cho lớp, có hạn" · Bộ từ vựng → một bộ → giao cho lớp + hạn · giao xong thấy ngay; mở trang em (cùng web giả) thì em thấy bộ + nhãn hạn (ngày hạn; còn ≤ 3 ngày thì "Còn N ngày").
 - **T-06** · thầy · 1366 · "Duyệt cho em nghỉ một từ" · Tiến độ → một em → lọc Chờ duyệt "đã thuộc" → Duyệt · nhãn đổi ngay; trang em thấy từ đã được cho nghỉ.
 - **T-07** · thầy · 1366 · "Bắt em ôn lại mấy từ" · chi tiết em → chọn 5–10 từ → Ôn hôm nay · xong nhanh, các thư mục vẫn mở nguyên.
 - **T-08** · thầy · 1366 · "Chuyển em sang lớp khác" · Lớp & Học sinh → kéo-thả hoặc ••• · em sang lớp mới; số hai lớp đổi theo.

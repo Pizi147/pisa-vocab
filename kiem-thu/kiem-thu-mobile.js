@@ -3593,6 +3593,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       const sauTai = await p.evaluate(async () => (await sb.from("question_attempts").select("id")).data.length).catch(e => e.message);
       ghi("web giả: em trả lời một câu, tải lại trang, câu vẫn được tính", sauBam === truoc + 1 && sauTai === truoc + 1,
         `trước ${truoc} · sau bấm ${sauBam} · sau tải lại ${sauTai} · ${loi.slice(0, 2).join(" | ")}`);
+      // kho thật tự điền answered_at (default now()) khi trang chèn thẳng một lượt (đường gửi lại có biên nhận)
+      await fetch(W.goc + "__kho", { method: "POST", body: JSON.stringify({ bang: "question_attempts", chuoi: [["insert", [{ student_id: "s1", word_id: "w41", result: "correct" }]]] }) });
+      const gioLam = W.DB.question_attempts[W.DB.question_attempts.length - 1].answered_at;
+      ghi("web giả: lượt chèn thẳng có giờ làm bài như kho thật", typeof gioLam === "string" && Date.now() - Date.parse(gioLam) < 60e3, String(gioLam));
       const sw = await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
       ghi("web giả: không có service worker", sw === 0, sw + " bản đăng ký");
       // thầy: mở thẳng trang quản trị, không bị đẩy về trang đăng nhập
@@ -3608,8 +3612,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         body: JSON.stringify({ bang: "students", chuoi: [["khongCo", []]] }) })).json();
       ghi("web giả: lệnh lạ báo lỗi", /web giả chưa hỗ trợ: khongCo/.test(la.error && la.error.message), JSON.stringify(la));
       const D = W.DB;
-      ghi("web giả: đủ cảnh (≥ 2 lớp, ≥ 6 em, có em bị khoá)", typeof themCanh === "function" && D.classes.length >= 2
-        && D.students.length >= 6 && D.students.some(s => s.is_active === false), `${D.classes.length} lớp · ${D.students.length} em`);
+      // em s1 ≥ 20 từ đang học: dưới mốc này trang em không tính chuỗi, cảnh "chuỗi 5 ngày" sẽ vô lý
+      const tuS1 = D.srs_states.filter(r => r.student_id === "s1" && !r.is_retired).length;
+      ghi("web giả: đủ cảnh (≥ 2 lớp, ≥ 6 em, có em bị khoá, em An ≥ 20 từ đang học)", typeof themCanh === "function" && D.classes.length >= 2
+        && D.students.length >= 6 && D.students.some(s => s.is_active === false) && tuS1 >= 20, `${D.classes.length} lớp · ${D.students.length} em · An ${tuS1} từ`);
       await ctx.close(); await W.dong();
 
       // W2: ngày giả hai phía (trình duyệt + kho giả) cùng đổi · mạng lỗi
