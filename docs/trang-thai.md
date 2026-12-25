@@ -20,7 +20,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → kế hoạch đợt 1 docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md (E 18 · T 26, L2), giao E + T 25/12.
 
 ## Hàng chạy kiểm
-- (trống). Kế: đợt 2 (L3 số khớp nhau, Phần IV bảng gộp + mục 'Để đợt 2' cuối kế hoạch đợt 1) + 9 ý (b) PG đã duyệt — đang lập kế hoạch.
+- (trống). Kế: đợt 2 (L3 số khớp nhau, Phần IV bảng gộp + mục 'Để đợt 2' cuối kế hoạch đợt 1) + 9 ý (b) PG đã duyệt → kế hoạch docs/superpowers/plans/2026-12-25-dot-2-so-khop.md, giao D2-E + D2-T 25/12.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
