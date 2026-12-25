@@ -34,6 +34,12 @@ Tệp đổi: `vocab-app/hoc-sinh.html`, `vocab-app/js/engine3.js` (2 chỗ nh�
 - **R2** khoá trả lời (`answering`) nay thuộc về từng buổi: `moManBai` mở khoá cũ, `nhaKhoa` + các hẹn giờ của buổi cũ không đụng khoá buổi mới. `veBaiVuaMo` đọc bản chụp `_cauLucMo` lấy lúc bắt đầu mở bài, nên lượt cũ tới kho đúng lúc đó câu cũng không hiện như mới.
 - **R3** kho từ chối thật → bỏ câu, băng báo một lần, vào bài gặp lại câu. Kèm sửa `laLoiMang` (engine3.js): "statement timeout" (57014) mất mã khi bị gói lại nên từng bị coi là rớt mạng.
 
+### Sửa sau người dùng thử vai em (V1–V4)
+- **V1** khung "Chưa lưu được câu này" hiện THÊM dưới câu (`hienPhanHoi(…, them)`): ô gõ, chữ em gõ, màu ở lại; câu gõ có thêm dòng "Em gõ đúng rồi" / "Chưa đúng — đáp án: …". Câu chọn và câu nối vốn đã giữ đáp án tô sẵn, chỉ cất mẹo phím.
+- **V2** đầu đề "Chưa có bài cho dạng này" khi bộ chưa có câu / từ đồng nghĩa / nghĩa; làm hết thật mới ghi "Không còn bài".
+- **V3** nhãn trong bộ ghi đúng tên mục đang chứa từ ("Quá hạn 2 ngày" / "Quá hạn 1 ngày" / "ôn hôm nay"), cùng lời với lời báo. Từ vừa ôn xong thì không nói "đang ở mục". Còn lại cho đợt 2: từ như "arid" trễ 1 ngày mà luật xếp vào mục Ôn tập hôm nay — cả nhãn lẫn lời báo nay đều nói "hôm nay", nhưng mốc "lẽ ra ôn …" vẫn là hôm qua.
+- **V4 không tái hiện**: `<summary>` của nút hình người đã có aria-label "Tài khoản" từ trước, cây trợ năng của Chromium đọc ra đúng tên. Agent không thấy có thể vì vai của `<summary>` là "DisclosureTriangle", không phải "button". Soát 11 màn trang em: không nút / ô nào thiếu tên; giữ lại phép thử làm hàng rào (bỏ nhãn là đỏ).
+
 ## Không tái hiện
 - **A22**: chạy 4 kiểu làm bài (đúng hết · sai vài từ · bỏ qua · sai hết 3 lượt). Ôn xong thật thì nút đổi, Bài tập không bị chặn. "đã làm 3/3 từ" đi cùng "Ôn tập hôm nay — 2 từ" chỉ có khi em còn từ SAI phải làm lại — đúng luật mục hôm nay (tối đa 3 lượt). Em-4 dùng phím bấm bừa nên còn 4 từ sai. Số đúng, chữ dễ hiểu nhầm → gợi ý đợt 2: "đã làm 5/5 từ · còn 4 từ sai cần làm lại".
 

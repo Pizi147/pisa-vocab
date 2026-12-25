@@ -3398,6 +3398,7 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   border: 1px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: none;
   padding: var(--s-3);
 }
+.type-box ~ .phan-hoi.luu { margin-top: var(--s-3); }   /* hiện thêm dưới ô gõ (V1) */
 .phan-hoi.luu #btn-luu-lai { width: 100%; min-height: 52px; margin: var(--s-3) 0 0; border-radius: calc(var(--r-lg) - var(--s-3)); }
 .ph-tieu-de {
   margin: 0 0 var(--s-2); padding: 2px var(--s-1) 0;

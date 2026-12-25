@@ -1253,7 +1253,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           word_senses: [{ part_of_speech: "adj", definition: nghia, example_sentence: "It is " + term + ".", word_synonyms: [{ synonym_text: "durable" }] }] });
         const ws = [tu("a", "environmentally friendly", 4, "thân thiện với môi trường, không gây hại cho thiên nhiên"),
                     tu("b", "sustainable", 1, "bền vững"), tu("c", "habitat", null, "môi trường sống")];
-        const bc = { cfg, oTrongBaiOn: new Set(["a"]), oXepHang: new Set(["b"]) };
+        const bc = { cfg, oTrongBaiOn: new Map([["a", "today"]]), oXepHang: new Set(["b"]) };
         const khung = document.getElementById("set-words");
         khung.innerHTML = ws.map(w => dongTuHtml(w, bc)).join("");
         const w = document.documentElement.clientWidth, loi = [];
@@ -1297,7 +1297,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
             _srs: { stage: 2, next_review_date: addDaysStr(3), interval_days: 3 },
             word_senses: [{ part_of_speech: "adj", definition: "bền vững", example_sentence: "The sustainable matters.", word_synonyms: [] }] };
           const khung = document.getElementById("set-words");
-          khung.innerHTML = dongTuHtml(w, { cfg, oTrongBaiOn: new Set(["m"]), oXepHang: new Set() });
+          khung.innerHTML = dongTuHtml(w, { cfg, oTrongBaiOn: new Map([["m", "today"]]), oXepHang: new Set() });
           const r = khung.querySelector(".word-row"), loi = [];
           const h = Math.round(r.getBoundingClientRect().height);
           const bac = r.querySelector(".w-bac").getBoundingClientRect(), st = r.querySelector(".w-state").getBoundingClientRect();

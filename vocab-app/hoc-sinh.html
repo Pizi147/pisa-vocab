@@ -2030,11 +2030,11 @@
       //
       // curBuckets đã được trang chủ nạp sẵn nên không tốn thêm vòng mạng nào.
       // Chưa có thì bỏ qua, hiện như cũ — không chặn màn hình vì một nhãn phụ.
-      const oTrongBaiOn = new Set();
+      const oTrongBaiOn = new Map();   // mã từ → mục đang chứa nó (od2 / od1 / today)
       const oXepHang = new Set();
       if (curBuckets) {
         ["od2", "od1", "today"].forEach(k =>
-          (curBuckets[k] || []).forEach(x => x?.id && oTrongBaiOn.add(x.id)));
+          (curBuckets[k] || []).forEach(x => x?.id && oTrongBaiOn.set(x.id, k)));
         (curBuckets.hoanLai || []).forEach(x => x?.id && oXepHang.add(x.id));
       }
       // Nhớ lại bối cảnh để `veLaiMotTu` dựng đúng một dòng mà không phải tính lại
@@ -2090,7 +2090,11 @@
           ${oBacHtml(bac, tipBac)}
           <div class="w-state">
             ${retired ? `<span class="badge">${icon("x")} đã cho nghỉ</span>`
-              : cumNgayHtml(st, oTrongBaiOn.has(w.id)
+              // Nhãn nói ĐÚNG TÊN MỤC đang chứa từ, cùng lời với lời báo khi chạm từ ở Tiến độ (V3). Từ của mục quá hạn mà em vừa
+              // ôn xong thì hết quá hạn → giữ nhãn cũ.
+              : cumNgayHtml(st, /^od/.test(oTrongBaiOn.get(w.id) || "") && denHanRoi(st)
+                  ? `<span class="badge red" title="Từ này đang nằm trong mục này của Ôn tập">${icon(ICON_MUC_ON[oTrongBaiOn.get(w.id)])} ${BUCKET_META[oTrongBaiOn.get(w.id)].title}</span>`
+                : oTrongBaiOn.has(w.id)
                   ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`
                   : oXepHang.has(w.id)
                     ? `<span class="badge" title="Mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ (mỗi mục ${curBuckets?.cap || CAP_ON_TAP}) cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
@@ -2137,7 +2141,7 @@
       if (!w || !node || !_swBoiCanh) return false;
       // Cập nhật hai tập "đang trong bài ôn / đang xếp hàng" cho khớp trạng thái mới.
       if (vaoHomNay == null) { /* chưa đọc được gói: không gán nhãn nào */ }
-      else if (vaoHomNay) { _swBoiCanh.oTrongBaiOn.add(wordId); _swBoiCanh.oXepHang.delete(wordId); }
+      else if (vaoHomNay) { _swBoiCanh.oTrongBaiOn.set(wordId, mucCuaTu(wordId) || "today"); _swBoiCanh.oXepHang.delete(wordId); }
       else { _swBoiCanh.oXepHang.add(wordId); _swBoiCanh.oTrongBaiOn.delete(wordId); }
       node.outerHTML = dongTuHtml(w, _swBoiCanh);
       return true;
@@ -2312,6 +2316,7 @@
     // Từ đã nằm trong bài hôm nay (kể cả vừa làm xong) hoặc đang xếp hàng → ⚡ không thêm được gì, và bấm nữa là kéo lịch của
     // từ vừa làm đúng về hôm nay (D1 A20). Chưa có gói thì trả false — uuTienTu đọc gói rồi hỏi lại.
     const daTrongPhanOn = id => ["od2", "od1", "today", "hoanLai"].some(k => (curBuckets?.[k] || []).some(x => x.id === id));
+    const mucCuaTu = id => ["od2", "od1", "today"].find(k => (curBuckets?.[k] || []).some(x => x.id === id));
     // Tìm bậc hiện tại của một từ trong bất kỳ danh sách nào em đang mở. Trả về
     // undefined khi chưa biết — uuTienOnTu coi đó là "từ chưa học", đúng ý.
     function timSrsCuaTu(wordId) {
@@ -2878,7 +2883,7 @@
       if (!await openSet(setId, () => moTu(setId, term, wordId)) || curSetId !== setId) return;   // hụt mạng: màn bộ đã báo + có Thử lại (A23)
       const o = document.getElementById("set-search");
       if (o) { o.value = term; await renderSetWords(); o.scrollIntoView({ behavior: kieuCuon(), block: "center" }); }
-      const muc = ["od2", "od1", "today"].find(k => (curBuckets?.[k] || []).some(x => x.id === wordId));
+      const muc = denHanRoi(timSrsCuaTu(wordId)) && mucCuaTu(wordId);   // vừa ôn xong thì thôi "đang ở mục"
       toast(`Đã mở bộ chứa "${term}"` + (muc ? ` — từ này đang ở mục "${BUCKET_META[muc].title}" của Ôn tập` : ""));
     }
 
@@ -3405,7 +3410,7 @@
       document.getElementById("session-area").innerHTML = `
         <div class="card the-bao">
           <span class="bao-ico">${icon(res.outOfQ?.length ? "alert" : "check")}</span>
-          <h2>Không còn bài cho dạng này</h2>
+          <h2>${/^(chua-|dong-nghia)/.test(res.lyDo || "") ? "Chưa có bài" : "Không còn bài"} cho dạng này</h2>
           <p class="muted">${LY_DO_HET_BAI[res.lyDo] || LY_DO_HET_BAI["dung-het"]}${
             ["het-cau", "chua-cau", "dong-nghia"].includes(res.lyDo) ? ' Em thử dạng "Chọn nghĩa đúng" nhé.' : ""}</p>
           <div class="nut-hang">
@@ -3730,12 +3735,14 @@
     // loai = "sai": thẻ sticker san hô, có nút Tiếp. loai = "dung" (Pop sticker đợt 2):
     // dải bạc hà ngắn "✓ Đúng rồi!" — đúng thì vẫn tự sang câu sau 0,4 giây (CHO_SAU_DUNG_MS), nhưng
     // em được NÓI là đúng chứ không chỉ thấy loé màu.
-    function hienPhanHoi(html, loai) {
+    // them = true: nối dưới thứ đang có trong vùng (chỉ cất gợi ý / mẹo phím đã hết việc).
+    function hienPhanHoi(html, loai, them = false) {
       const box = document.createElement("div");
       box.className = "phan-hoi" + (loai ? " " + loai : "");
       box.innerHTML = html;
       const zone = document.getElementById("answer-zone");
-      if (zone) zone.replaceChildren(box);
+      if (zone && them) { zone.querySelectorAll(".go-duoi, .go-ghi, .meo-phim, #btn-skip").forEach(o => o.classList.add("hidden")); zone.appendChild(box); }
+      else if (zone) zone.replaceChildren(box);
       else document.getElementById("session-area").appendChild(box);
       return box;
     }
@@ -3749,15 +3756,21 @@
     // để bấm. Nay: một nút gửi lại ĐÚNG kết quả em đã làm. Gửi lại an toàn vì có số
     // biên nhận (idem_key) — kho chỉ nhận một lần (§6a-3nonies).
     // ⚠️ KHÔNG mở khoá phương án / ô nhập: đáp án đã lộ, chọn lại là gian.
-    function hienLuuLai(e, thuLai, lai) {
+    // Khung hiện THÊM dưới câu, không thay (V1, người dùng thử 25/12): ô gõ + chữ em gõ + màu đúng/sai ở lại. Trước đây chúng biến
+    // mất ngay cạnh câu "Bài của em vẫn còn đây", em không biết mình đúng hay sai.
+    function hienLuuLai(item, e, thuLai, lai) {
       const goc = e?.goc || e, chu = lai && laLoiMang(goc) ? CHU_VAN_MAT_MANG : loiDeHieu(goc);
       loaKetQua("Chưa lưu được câu này");
       // nối từ không có #answer-zone nên khung nối vào cuối — gỡ khung cũ trước, không thì mỗi lần hụt chồng thêm một khung
       document.querySelectorAll("#session-area .phan-hoi.luu").forEach(o => o.remove());
       // E2: lý do qua loiDeHieu (một câu tiếng Việt cho cả web); nối từ gói lỗi gốc trong e.goc
-      const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>
+      // Câu gõ: nói luôn đúng / sai + đáp án (câu chọn và nối đã tô sẵn trên các ô). Ô đã khoá nên lộ đáp án không sao.
+      const go = document.getElementById("type-input"), dapAn = esc(item.answer || item.term || "");
+      const kqGo = !go ? "" : `<p class="ph-go">${go.classList.contains("ok") ? "Em gõ <b>đúng rồi</b>."
+        : `${go.value.trim() ? "Chưa đúng" : "Đã bỏ qua"} — đáp án: <b>${dapAn}</b>`}</p>`;
+      const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>${kqGo}
         <p class="ph-dem">${esc(chu)} Bài của em vẫn còn đây.</p>
-        <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Thử lại</button>`, "luu");
+        <button class="btn-ink" id="btn-luu-lai" type="button">${icon("refresh")} Thử lại</button>`, "luu", true);
       const nut = box.querySelector("#btn-luu-lai");
       nut.onclick = () => { nut.disabled = true; nut.textContent = CHU_DANG_THU; thuLai(); };
       nut.focus({ preventScroll: true });
@@ -3909,7 +3922,7 @@
       if (kq?.e?.tuDaXoa) { boCau(phien.id, o0); return boQuaCauHong(item, phien, true); }
       document.querySelectorAll("#session-area .dang-luu").forEach(o => o.remove());
       let conBay = !kq, daBam = false;
-      hienLuuLai(kq ? kq.e : { message: "timeout" },
+      hienLuuLai(item, kq ? kq.e : { message: "timeout" },
         () => { daBam = true; return luuCau(item, goi, xong, true, conBay ? dang : goi()); }, lai);
       if (conBay) dang.then(v => { if (!daBam) return luuXong(v); }, () => { conBay = false; });
     }
