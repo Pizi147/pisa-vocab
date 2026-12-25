@@ -1234,7 +1234,7 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
    và không che mất dòng nào. */
 .bulk-bar {
   display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center;
-  position: sticky; top: 58px; z-index: 40;
+  position: sticky; top: calc(var(--cao-thanh-tren, 52px) + 6px); z-index: 40;
   margin: 0 0 var(--s-3); padding: 10px var(--s-4);
   background: color-mix(in srgb, var(--card) 97%, transparent);
   backdrop-filter: saturate(180%) blur(10px);
@@ -1246,9 +1246,29 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 @supports not (backdrop-filter: blur(1px)) { .bulk-bar { background: var(--card); } }
 @keyframes bulkIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 @media (max-width: 720px) {
-  .bulk-bar { top: 52px; padding: var(--s-2) var(--s-3); }
+  .bulk-bar { padding: var(--s-2) var(--s-3); }
   .bulk-bar .btn-sm { font-size: .8rem; padding: 5px 9px; }
 }
+
+/* Thanh của tab Bộ từ đè lên hàng nút phía trên (margin-top âm do updateSetSelCount đo) — không đẩy danh sách xuống */
+#set-bulk-bar { margin-bottom: 8px; }
+/* Điện thoại: một hàng, vuốt ngang để thấy nút sau — xếp dọc thì thanh cao ~290px, che luôn các bộ đang chọn */
+@media (max-width: 720px) {
+  #set-bulk-bar { flex-wrap: nowrap; overflow-x: auto; }
+  #set-bulk-bar > * { flex: none; }
+  #set-bulk-bar > .spacer { display: none; }
+  #set-bulk-bar > [aria-label="Bỏ chọn tất cả"] { order: -1; }
+}
+
+/* Kho câu hỏi: việc của một câu — vùng bấm đủ rộng, không sát nhau (trước đây mỗi biểu tượng ~15px) */
+.bkq-cau { flex: 1 1 220px; min-width: 0; }
+.bkq-viec { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; }
+.bkq-viec a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  flex: none; min-width: 34px; min-height: 34px; padding: 0 var(--s-2); border-radius: var(--r-sm);
+}
+.bkq-viec a:hover { background: var(--card2); }
+@media (max-width: 720px), (pointer: coarse) { .bkq-viec a { min-width: 44px; min-height: 44px; } }
 
 /* Chữ "Vocab" tô màu nhấn (màu đặc — Pop sticker 11/2026 bỏ chữ chuyển sắc) */
 .brand-accent {
@@ -1366,6 +1386,7 @@ details.card > summary:hover { color: var(--accent); }
   background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
   box-shadow: 0 18px 44px rgba(0,0,0,.5); padding: 0;
 }
+.bell-nen { position: absolute; top: 100%; left: 0; right: 0; height: calc(100vh - var(--cao-thanh-tren, 60px)); }
 .bell-panel .bp-head {
   position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--border);
   padding: 12px 14px; display: flex; align-items: center; gap: 10px; z-index: 2; border-radius: var(--r-lg) 14px 0 0;
@@ -1741,6 +1762,8 @@ details.card > summary:hover { color: var(--accent); }
 .cls-chip b { font-size: .93rem; }
 .cls-chip .muted { font-size: .78rem; }
 .cls-chip .badge { margin: 0; }
+.cls-chip.nhan-tha { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cls-chip > * { pointer-events: none; }   /* kéo em rê qua chữ bên trong không bắn dragleave, viền khỏi chớp */
 
 /* ---------- chip lọc nhanh ---------- */
 .quickchips { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 14px; align-items: center; }
