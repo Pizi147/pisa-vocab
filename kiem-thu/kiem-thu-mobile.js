@@ -4070,6 +4070,33 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   }
   // ---- hết D1-T ----
 
+  // ---- D2-T (đợt 2 sau rà soát 25/12): số khớp trên web giả, cả kho v26 lẫn v27 ----
+  {
+    const { moWebGia } = require("./mo-web-gia.js");
+    const chuongXong = p => p.waitForFunction(() => _notiDu, null, { timeout: 15000 });
+    for (const kho of [26, 27]) {
+      const W = await moWebGia({ thuMuc: APP, kho });
+      const moThay = async (rong, cao) => { const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, hasTouch: rong < 700 }), p = await ctx.newPage(); await p.goto(W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await chuongXong(p); return { ctx, p }; };
+      { const { ctx, p } = await moThay(1366, 768), r = [];
+        const doc = () => p.evaluate(() => { const so = (e, re) => +((e?.textContent.match(re) || [])[1] || 0), ac = document.getElementById("action-center"), dong = [...ac.children].filter(c => !c.matches(".viec-xem-het, .viec-them"));
+          return { chuong: +document.getElementById("bell-count").textContent, viec: dong.length, con: so(ac.querySelector(".viec-them"), /Còn (\d+)/), tieu: so(document.getElementById("ac-sum"), /(\d+) việc/), chu: dong.map(d => d.textContent).join("|"), chuY: +document.querySelectorAll("#ov-pulse .t-val")[1].textContent, ten: ac.querySelectorAll(".ac-class .ac-list .ac-row").length }; });
+        const a = await doc(); if (a.viec + a.con !== a.chuong || a.tieu !== a.viec) r.push(`lúc mở: ${a.viec} việc (ghi ${a.tieu}) + còn ${a.con} ≠ chuông ${a.chuong}`); if (a.chuY !== a.ten) r.push(`Em cần chú ý ${a.chuY}, bấm ra ${a.ten} tên`);
+        await p.click("#bell-btn"); await p.waitForTimeout(900); const b = await doc(), hien = await p.locator("#bell-body .noti").count(); if (b.chuong !== a.chuong || hien !== b.chuong) r.push(`mở chuông: ${a.chuong} → ${b.chuong}, ${hien} dòng`); if (b.chu !== a.chu) r.push("mở chuông xong Việc cần làm đổi việc");
+        await p.evaluate(() => { markAllNotisDone(); }); await p.waitForSelector("[data-dlg] [data-no]"); const hop = await p.locator("[data-dlg]").textContent(), an = +hop.match(/Ẩn (\d+) việc/)?.[1], khong = +(hop.match(/Còn (\d+) việc không ẩn được/)?.[1] || 0); if (an + khong !== b.chuong) r.push(`hộp: ẩn ${an} + không ẩn được ${khong} ≠ ${b.chuong}`);
+        ghi(`D2 A33 A36: web giả kho v${kho} — chuông lúc mở = lúc bấm = Việc cần làm + còn trong chuông = hộp Ẩn hết; ô Em cần chú ý = số tên`, !r.length, r.join(" · ")); await ctx.close(); }
+      if (kho === 27) for (const [rong, cao] of [[390, 844], [1366, 768]]) { const { ctx, p } = await moThay(rong, cao), r = [];   // ý 5
+        // biểu đồ về rất chậm, danh sách từ về chậm: thầy vẫn đứng ở danh sách từ, và tới đúng nút ngay khi nút hiện
+        await p.evaluate(() => { const g = mountActivity; mountActivity = async (id, ...a) => { if (id !== "dt-chart") return g(id, ...a); await new Promise(x => setTimeout(x, 2500)); return g(id, ...a); }; const d = docLuotTheoTu; docLuotTheoTu = async (...a) => { await new Promise(x => setTimeout(x, 1200)); return d(...a); }; });
+        await p.click("#bell-btn"); await p.waitForTimeout(300); await p.locator("#bell-body .noti", { hasText: "xin nghỉ" }).locator("button.n-act").click(); await p.waitForTimeout(900);
+        const khung = await p.evaluate(() => { const b = document.getElementById("dt-body").getBoundingClientRect(); return b.top < innerHeight - 60 && b.bottom > 60; }); if (!khung) r.push("đang tải mà màn đứng ở đầu trang, không ở danh sách từ");
+        const thay = () => p.evaluate(() => { const n = document.querySelector('#dt-body [onclick^="approveSelfRetire"]'); if (!n) return null; const b = n.getBoundingClientRect(), t = document.querySelector(".topbar").getBoundingClientRect().bottom; return b.top >= t && b.bottom <= innerHeight && document.activeElement === n; });
+        await p.waitForSelector('#dt-body [onclick^="approveSelfRetire"]'); await p.waitForTimeout(700); if (!await thay()) r.push("nút Duyệt đã có mà không nằm trong màn (đang chờ biểu đồ)"); await p.waitForTimeout(2600); if (!await thay()) r.push("biểu đồ về sau đẩy nút Duyệt ra khỏi màn");
+        ghi(`D2 Y5: 'Xem rồi duyệt' đưa thẳng tới nút Duyệt, cả khi mạng chậm @${rong}px`, !r.length, r.join(" · ")); await ctx.close(); }
+      await W.dong();
+    }
+  }
+  // ---- hết D2-T ----
+
   await browser.close();
   server.close();
 

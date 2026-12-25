@@ -4044,7 +4044,7 @@
 
       document.getElementById("sets-groups").innerHTML =
         khu(icon("home") + " Theo lớp", "giao riêng cho từng lớp", hienThi.filter(b => b.loai === "lop")) +
-        khu(icon("book") + " Kho chung", "công khai toàn trường", hienThi.filter(b => b.loai === "chung"))
+        khu(icon("book") + " Kho chung", "thư mục dùng chung — em chỉ thấy bộ được giao hoặc bộ công khai", hienThi.filter(b => b.loai === "chung"))
         || "<p class='muted'>Chưa có bộ từ vựng nào.</p>";
       updateSetSelCount();
     }
@@ -4337,12 +4337,14 @@
       return ra;
     }
     // true = giao tiếp. Đọc hụt thì KHÔNG giao: im lặng giao bộ thiếu nghĩa là đúng thứ hộp này phải chặn.
-    async function hoiTruocKhiGiao(setId) {
-      let vd;
-      try { vd = await vanDeKhiGiao(setId); }
+    // Giao nhiều bộ: hỏi MỘT lần, kê tên các bộ còn thiếu (ý 1 thầy duyệt 25/12).
+    async function hoiTruocKhiGiao(...ids) {
+      const vd = [];
+      try { for (const id of ids) { const v = await vanDeKhiGiao(id); if (v.length) vd.push([sets.find(s => s.id === id)?.title, v]); } }
       catch (e) { toast("Chưa kiểm tra được bộ này nên chưa giao gì cả, thầy/cô thử lại nhé — " + loiNgan(e), true); return false; }
-      return !vd.length || confirmBox({ title: "Giao bộ này?", okText: "Vẫn giao", cancelText: "Để sau",
-        message: vd.map(v => `<p>${v}</p>`).join("") + "<p>Vẫn giao?</p>" });
+      return !vd.length || confirmBox({ title: ids.length > 1 ? `Giao ${ids.length} bộ này?` : "Giao bộ này?", okText: "Vẫn giao", cancelText: "Để sau",
+        message: (ids.length > 1 ? `<p>${vd.length} bộ còn thiếu:</p><div style="max-height:40vh;overflow:auto">${vd.map(([ten, v]) => `<p><b>${esc(ten || "?")}</b> — ${v.join(" ")}</p>`).join("")}</div>`
+          : vd[0][1].map(v => `<p>${v}</p>`).join("")) + "<p>Vẫn giao?</p>" });
     }
     // Ô lớp vừa là "giao cả lớp" vừa là bộ lọc của ô em: đã chọn em thì CHỈ giao cho em đó.
     // Kho từ chối dòng có cả lớp lẫn em (assignment_target_check).
@@ -4363,11 +4365,7 @@
       if (!await hoiTruocKhiGiao(setId)) return;
       const { error } = await sb.from("vocab_set_assignments").insert({ set_id: setId, ...dichGiao(classId, studentId), deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Bộ này đã giao cho lớp / em đó rồi" : error.message, true);
-      // ⚠️ Lệnh ghi THỨ HAI. Gán bộ cho một lớp thì phải giới hạn bộ lại, không thì
-      // cả trường vẫn thấy nó. Bản cũ bỏ qua lỗi ở đây rồi vẫn báo "Đã giao".
-      const { error: e2 } = await sb.from("vocab_sets").update({ is_published: false }).eq("id", setId);
-      if (e2) toast("Đã giao, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: " + e2.message, true);
-      else toast("Đã giao cho " + ten);
+      toast("Đã giao cho " + ten);   // giao KHÔNG đổi chế độ công khai, như giao ở Chi tiết bộ (D2 B23) — muốn giới hạn thì có nút riêng
       await loadSets(); quickAssign(setId);
     }
     async function qaRemove(asgId, setId) {
@@ -4451,7 +4449,7 @@
         <label for="ba-targets">Chọn 1 hoặc nhiều lớp / học sinh (máy tính: giữ Ctrl để chọn nhiều)</label>
         <select id="ba-targets" multiple size="10" style="height:auto">${clsOpts}${stOpts}</select>
         <label for="ba-deadline">Hạn học xong chung (tùy chọn)</label><input type="date" id="ba-deadline">
-        <p class="muted">Các bộ đang "công khai toàn trường" sẽ được chuyển về chế độ giới hạn để chỉ lớp / em được giao mới thấy.</p>
+        <p class="muted">Giao không đổi ai thấy bộ: bộ đang công khai thì cả trường vẫn thấy.</p>
         <button onclick="doBulkAssign()">Giao</button>
         <button class="btn-ghost" onclick="closeModal()">Hủy</button>`);
     }
@@ -4461,6 +4459,7 @@
       const deadline = document.getElementById("ba-deadline").value || null;
       if (hanDaQua(deadline)) return;
       const setIds = [...selectedSets];
+      if (!await hoiTruocKhiGiao(...setIds)) return;
       const rows = [];
       setIds.forEach(sid => opts.forEach(o => {
         const [t, id] = o.split(":");
@@ -4488,13 +4487,6 @@
       const daCo = rows.map(r => cu.get(key(r))).filter(Boolean);
       const thieuHan = deadline ? daCo.filter(a => !a.deadline) : [], hanRieng = deadline ? daCo.filter(a => a.deadline && a.deadline !== deadline) : [];
       const { error: eH } = await ghiTheoLo(thieuHan.map(a => a.id), lo => sb.from("vocab_set_assignments").update({ deadline, deadline_done: false }).in("id", lo));
-      // ⚠️ Giới hạn bộ SAU KHI đã giao xong (như qaAdd). Bản cũ tắt công khai TRƯỚC:
-      // rớt mạng ở bước giao là bộ đã ẩn với cả trường mà chưa lớp nào được giao —
-      // mọi em mất bộ đó. Kiểm lỗi: bỏ qua là bộ vẫn công khai mà PG tưởng đã giao riêng.
-      for (const lo of chiaLo(setIds)) {
-        const { error: eP } = await sb.from("vocab_sets").update({ is_published: false }).in("id", lo);
-        if (eP) { loadSets(); return toast(`Đã giao, NHƯNG chưa giới hạn lại được bộ — mọi em vẫn đang thấy nó: ` + eP.message, true); }
-      }
       const dv = opts.length > 1 ? "chỗ" : "bộ", giuNguyen = daCo.length - thieuHan.length - hanRieng.length;
       const bao = [fresh.length && `đã giao ${fresh.length} ${dv}${opts.length > 1 ? ` (${setIds.length} bộ, ${opts.length} lớp/em)` : ""}`,
         thieuHan.length && (eH ? `chưa đặt được hạn cho ${thieuHan.length} ${dv} đã giao từ trước: ${eH.message}` : `đặt hạn ${fmtDate(deadline)} cho ${thieuHan.length} ${dv} đã giao từ trước`),
@@ -6967,8 +6959,10 @@
 
     // Đọc lại từng dòng từ màn xem trước (đã sửa) và lưu các dòng hợp lệ
     async function bankSave() {
+      // Chưa phân tích, hoặc ô vừa đổi: phân tích rồi lưu luôn — nút tên "Lưu" thì một lần bấm là lưu (ý 2). Câu lỗi ở lại để sửa.
+      if (!document.querySelector("[data-bkrow]") || document.getElementById("bk-input").value !== _bkDaXem) { bankPreview(); if (!bankParsed) return; }
       const rows = [...document.querySelectorAll("[data-bkrow]")];
-      if (!rows.length || document.getElementById("bk-input").value !== _bkDaXem) { bankPreview(); return toast("Đã phân tích — kiểm tra rồi bấm Lưu lần nữa", true); }
+      if (!rows.length) return toast("Dán câu vào ô trước đã", true);
       // ⚠️ SOI LẠI KHO NGAY LÚC LƯU, đừng tin bankWords.
       // bankWords là ảnh chụp lúc mở bộ. Lưu hỏng nửa chừng rồi bấm Lưu lại thì ảnh
       // đó vẫn chưa có mấy câu vừa vào kho → web chèn chúng thêm lần nữa, và em gặp
@@ -7300,7 +7294,7 @@
         tile(tbHT(odTotHT), "Từ đã quá hạn",
              (odTotHT ? `trung bình mỗi em · ${odTotHT} từ cả trường` + choPhu : choHT ? `chưa tính ${choHT} từ chờ tới lượt` : "không từ nào quá hạn")) +
         tile(pctThuoc + "%", "Từ đã thuộc",
-             `${tbHT(tongThuoc)}/${tbHT(tongHoc)} từ mỗi em`) +
+             tongHoc ? `${tongThuoc} trong ${tongHoc} từ các em đang học` : "chưa em nào học từ nào") +
         tile(t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", t7 ? `${tbHT(t7)} câu/em` : "chưa làm câu nào") +
         tile(quiet, "Im ắng ≥ 3 ngày", quiet ? "cần nhắc học" : "cả trường đều đặn");
@@ -7560,7 +7554,7 @@
       const hocTB = tb(mem.reduce((a, s) => a + pgOf(s.id).daVao, 0));
       const thuocTB = tb(mem.reduce((a, s) => a + pgOf(s.id).mastered, 0));
       document.getElementById("pgc-tiles").innerHTML =
-        tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em có làm bài tuần này`) +
+        tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em làm ít nhất 1 câu trong 7 ngày`) +
         tile(due ? "orange" : "green", tb(due), icon("flame") + " Từ đến hạn ôn",
              due ? `trung bình mỗi em · ${due} cả lớp` : "cả lớp đang theo kịp") +
         (pend ? tile("orange", pend, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
@@ -8206,6 +8200,8 @@
       // thay bằng ô xám rỗng, mà bên dưới không có gì vẽ lại → 5 ô trống mãi mãi.
       skeleton("dt-body", 4, "row");
       selected.clear(); updateSelCount();
+      // Đến để DUYỆT: đứng sẵn ở danh sách từ trong lúc chờ mạng, nút về là tới đúng nút (ý 5 thầy duyệt 25/12)
+      if (presetStatus === "pending") document.getElementById("dt-body").scrollIntoView({ block: "center" });
 
       // Mục 7: bộ CÔNG KHAI toàn trường mà em CHƯA đụng vào thì không đưa vào
       // theo dõi tiến độ — nếu không, mỗi em kéo theo hàng chục bộ chưa học,
@@ -8312,10 +8308,15 @@
       });
       cur = { student: s, sets: visSets, rows, cfg, srs };   // srs: MỌI từ của em, kể cả bộ thôi giao — ô số đếm từ đây
       renderDetail();
-      if (presetStatus === "pending") {   // đến để DUYỆT: đưa thẳng tới nút, chờ biểu đồ phía trên vẽ xong kẻo nó đẩy nút đi
-        await bieuDo;
-        const nut = !cu() && document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
-        if (nut) { nut.focus({ preventScroll: true }); nut.scrollIntoView({ block: "center", behavior: kieuCuon() }); }
+      if (presetStatus === "pending") {
+        const toiNut = () => {
+          const nut = !cu() && document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
+          if (nut) { nut.focus({ preventScroll: true }); nut.scrollIntoView({ block: "center" }); }
+        };
+        toiNut();
+        const y = scrollY;
+        await bieuDo;                       // biểu đồ phía trên về sau thì đẩy nút đi → tới lại, trừ khi thầy đã tự cuộn
+        if (Math.abs(scrollY - y) < 4) toiNut();
       }
     }
 
@@ -9359,11 +9360,11 @@
       const p = x.acc === null ? null : Math.round(x.acc * 100);
       const weak = x.words.filter(w => w.pctN && w.pctSum / w.pctN < IN_NGUONG_YEU).length;
       document.getElementById("psd-tiles").innerHTML =
-        tile("", `${x.touched}/${x.nWords}`, "Từ đã có người học", `${x.nWords - x.touched} từ chưa ai đụng`) +
+        tile("", `${x.touched}/${x.nWords}`, "Từ đã có người học", `có trong lịch ôn của ít nhất 1 em · ${x.nWords - x.touched} từ chưa em nào học`) +
         tile(x.avgPct === null ? "" : x.avgPct >= 70 ? "green" : x.avgPct >= 40 ? "orange" : "red",
              x.avgPct === null ? "—" : x.avgPct + "%", "Mức nhớ trung bình", "của các em đang xem") +
         tile(p === null ? "" : p >= 80 ? "green" : p >= 60 ? "orange" : "red", p === null ? "—" : p + "%",
-             "Tỷ lệ trả lời đúng", `${x.ok}/${x.ok + x.no + x.sk} câu`) +
+             "Tỷ lệ trả lời đúng", p === null ? "chưa em nào trả lời câu nào" : `${x.ok}/${x.ok + x.no + x.sk} câu`) +
         tile(weak ? "red" : "green", weak, icon("alert") + " Từ cả lớp yếu", "mức nhớ dưới 50%") +
         tile(x.due ? "orange" : "green", x.due, icon("flame") + " Từ đến hạn", "cộng dồn mọi học sinh");
       renderSetDetailWords();
@@ -9396,9 +9397,9 @@
             ${p.due ? `<span class="badge orange">${icon("flame")} ${p.due} em đến hạn</span>` : ""}
           </div>
           <div class="w-body">
-            ${acc !== null ? `<span class="badge ${acc >= 80 ? "green" : acc >= 60 ? "orange" : "red"}">${acc}% đúng</span>` : `<span class="badge">chưa làm câu nào</span>`}
+            ${acc !== null ? `<span class="badge ${acc >= 80 ? "green" : acc >= 60 ? "orange" : "red"}">${acc}% đúng</span>` : ""}
             <div class="stat-line" title="Đúng ${p.ok} · Sai ${p.no} · Bỏ qua ${p.skip}">
-              ${t ? `<b>${p.ok}/${t}</b> câu đúng · ${p.no} sai` : "chưa em nào làm"}</div>
+              ${t ? `<b>${p.ok}/${t}</b> câu đúng · ${p.no} sai` : "chưa em nào trả lời câu nào"}</div>
             <div class="stat-line"><b>${p.mastered}</b> em đã thuộc hẳn</div>
           </div>
           <div class="w-meta">
