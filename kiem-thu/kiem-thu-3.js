@@ -1765,6 +1765,29 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     await k2("loadSets()");
     return loi.length ? loi.join(" · ") : true;
   }));
+  // Lượt treo bị cắt sau 8 giây rồi gửi lại, lượt đầu vừa kịp vào kho → kho trả 23505 cho lượt gửi lại (kiem-thu-sql.js dựng cảnh thật).
+  await check("CR: gửi lại đụng đúng biên nhận đã vào kho (23505) → coi là đã lưu, sang câu sau, kho một dòng; trùng khoá khác vẫn báo lỗi", async () => {
+    const loi = [], goc = S.win.eval("sb.rpc"), w = S.win, chos = w.eval("_choGuiLai");
+    const thu = async luuTruoc => {
+      popCauTN(); w.eval(`curSession.question_order.forEach(c => { c.word_id = "w1"; c.question_id = null; })`);
+      const truoc = DB.question_attempts.length; let lan = 0;
+      w._crRpc = async (ten, a) => {
+        if (ten !== "ghi_luot_tra_loi_v15") return goc.call(w.eval("sb"), ten, a);
+        if (++lan === 1 || !luuTruoc) { if (luuTruoc) await goc.call(w.eval("sb"), ten, a);
+          return { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "uq_attempt_idem"' } }; }
+        return goc.call(w.eval("sb"), ten, a);
+      };
+      w.eval("sb.rpc = window._crRpc");
+      try { await w.eval("answer(curSession.question_order[0], 0)");
+        return { lan, the: !!w.document.getElementById("btn-luu-lai"), dung: !!w.document.querySelector(".phan-hoi.dung"), dong: DB.question_attempts.length - truoc, vt: w.eval("curSession.current_index") };
+      } finally { w._crGoc = goc; w.eval("sb.rpc = window._crGoc"); DB.question_attempts.splice(truoc); await new Promise(r => setTimeout(r, 450)); }
+    };
+    try {
+      const a = await thu(true); if (a.the || !a.dung || a.dong !== 1 || a.vt !== 1) loi.push("đã vào kho: " + JSON.stringify(a));
+      const b = await thu(false); if (!b.the || b.dong !== 0 || b.lan !== 2) loi.push("trùng mãi: " + JSON.stringify(b));
+    } finally { w.eval(`answering = false; switchView("home")`); }
+    return loi.length ? loi.join(" · ") : true;
+  });
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);
   tongKet("phần 3/3", { "admin": A, "học sinh": S, "admin K2": K2 });

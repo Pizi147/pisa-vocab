@@ -3688,7 +3688,8 @@
       clearTimeout(hen);
       if (kq && !kq.e) return luuXong(kq.v);
       answering = false;
-      if (curSession !== phien || curView !== "session") return;
+      // Em đã thoát ra: lượt này xong muộn thì vẫn phải bỏ gói từ đến hạn cũ, không thì Trang chủ / Ôn tập còn đòi từ vừa làm
+      if (curSession !== phien || curView !== "session") { dang.then(danhDauBucketsCu, () => {}); return; }
       if (kq?.e?.tuDaXoa) return boQuaCauHong(item, phien, true);
       document.querySelectorAll("#session-area .dang-luu").forEach(o => o.remove());
       let conBay = !kq, daBam = false;

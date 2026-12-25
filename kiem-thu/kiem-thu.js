@@ -960,7 +960,7 @@ function dumpAndExit(code, note) {
 // 26/08/2026: mốc cũ là 30 giây, bộ phép thử chạy hết 30,6 giây, nên cứ vài lần lại
 // mất mấy chục mục mà không có mục nào đỏ.
 // Nếu bộ phép thử dài thêm và chạm mốc này, hãy NÂNG MỐC — đừng bỏ bớt phép thử.
-const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 180000);
+const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 300000);   // 25/12: 180 → 300 s, phần 3 chạy chung bộ trình duyệt đã chạm 180 s
 HARD.unref && HARD.unref();
 
 // In bảng kết quả của MỘT phần rồi thoát. `trang` = { "admin": A, ... } — in kèm lỗi còn sót trên từng trang.

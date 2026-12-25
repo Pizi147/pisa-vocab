@@ -11,13 +11,18 @@ Nhánh `claude/ndt-e` từ `claude/compassionate-rubin-t1n5qm` · kế hoạch `
 - **E4**: A6 `xongThiLamGi(true)` không nói lại câu đã có ở nút (Trang chủ + màn xong bài) · A7 gốc: `st.learned` bỏ qua từ đã cho nghỉ / chờ duyệt, nay theo đúng số "đã học/tổng"; bộ học đủ → "Xem lại" kể cả khi còn từ phải ôn · B1 "Làm từ trễ trước" · B5 "Học thêm N từ mới…".
 - **B2 chọn (b)**: đếm đúng, luật hỏi từ yếu 2 câu (`needsExtraDrill` trong `buildReviewItems`). Đầu bài ôn ghi "Câu 1/3 · 2 từ" khi số câu khác số từ; bằng nhau thì chỉ "Câu 1/3".
 
+## Sửa theo code-review bản gộp (25/12)
+- **CR 1**: em thoát bài lúc câu còn đang lưu → `luuCau` nay vẫn gọi `danhDauBucketsCu` khi lượt đó xong muộn.
+- **CR 2**: đã dựng thật hai lượt cùng biên nhận chạy song song (kiem-thu-sql.js). Từ chưa trả lời hôm nay: hàm kho tự trả kết quả cũ. Từ ĐÃ trả lời hôm nay: hàm ném 23505 (lệnh chèn thứ hai nằm trong nhánh bắt lỗi). `ghiLuotNguyenKhoi` gặp trùng biên nhận thì hỏi lại đúng một lần → nhận kết quả đã lưu. Không đụng `sql/`.
+- Đã gộp nhánh điều phối (CACHE v198, không tăng thêm).
+
 ## Phép thử cũ phải chỉnh (vì thầy duyệt chữ mới / đổi cấu trúc)
 - `VÒNG 2 C: B6` cấm chữ "từ trễ" ở trang em → cho qua đúng cụm "làm từ trễ trước" (lời thầy duyệt 24/12).
 - `kich-ban-ngay.js`: câu "cần ít nhất N từ đang học" → câu B5 mới.
 - "LƯU XONG MỘT CÂU là phải tính lại": canh qua `luuCau`.
 
 ## Còn lại
-Không. Chờ điều phối gộp (CACHE v198).
+Không. Chờ điều phối gộp lại phần CR.
 
 ## Chưa chắc / cho điều phối
 - B1 + B2: nút lớn đếm từ của CẢ các mục ("3 từ"), bài đầu chỉ là mục từ trễ (vd "Câu 1/1"). Đầu bài đã nói "làm từ trễ trước" nhưng hai số vẫn khác nhau ở ca này; nhờ người dùng thử xem có còn khó hiểu.
