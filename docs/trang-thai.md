@@ -26,7 +26,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
 B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
 C. ✓ 9 ý (b) đợt 1 — PG 25/12: "Duyệt theo lời khuyên" → đã làm ở đợt 2 (v200). Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu.
-D. 2 câu hỏi sau đợt 2 (cuối kế hoạch đợt 2): hạn nộp với từ chờ duyệt · B11 máy không phát tiếng. Đã hỏi PG 25/12 kèm lời khuyên — chờ trả lời.
+D. ✓ 2 câu hỏi sau đợt 2 — PG 25/12 nguyên văn: "Duyệt theo lời khuyên" → đợt nhỏ D2b (loại 3), ghi cuối kế hoạch đợt 2.
 0. Đưa v200 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
