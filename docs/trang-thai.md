@@ -2,9 +2,9 @@
 Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #125, c173190). main có PR #97–#125. Cache v200.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #126, 339b4ba). main có PR #97–#126. Cache v201.
 - Đợt 2 (số khớp nhau) → PR #125 (v200) ĐÃ MERGE 25/12, GitHub xanh. D2-E, D2-T đã archive; lịch dự phòng đã xoá. Không còn session con.
-- Session con D2b · session_01QgWED9rjcZfQNVfyAaaakb · claude/d2b — XONG, mọi nhánh ĐÃ GỘP (6906e54, CACHE v201). Kiểm cuối 0 lỗi (logic 1325 · SQL 186 · trình duyệt 461 · sao lưu 15 · goi 461). PR v201 mở → CI → merge → archive D2b, xoá lịch trig_01SwTUncKZbuU7hL9YXRxX31 → báo thầy (từ chờ duyệt tới lịch ôn vẫn ôn; chỉ không bị kéo vì hạn).
+- D2b (hạn nộp với từ chờ duyệt + câu nghe máy không phát tiếng) → PR #126 (v201) ĐÃ MERGE 25/12, GitHub xanh. D2b đã archive, lịch đã xoá. Không còn session con.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
@@ -28,7 +28,7 @@ A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-
 B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
 C. ✓ 9 ý (b) đợt 1 — PG 25/12: "Duyệt theo lời khuyên" → đã làm ở đợt 2 (v200). Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu.
 D. ✓ 2 câu hỏi sau đợt 2 — PG 25/12 nguyên văn: "Duyệt theo lời khuyên" → đợt nhỏ D2b (loại 3), ghi cuối kế hoạch đợt 2.
-0. Đưa v200 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
+0. Đưa v201 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
 1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
