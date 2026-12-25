@@ -2571,6 +2571,34 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     k2("bustQueryCache()"); await k2("loadSets()"); const t = [...k2d.querySelectorAll("#sets-groups .khu-dau")].map(chuNDT).find(x => /Kho chung/.test(x)) || "";
     return /em chỉ thấy bộ được giao hoặc bộ công khai/.test(t) && !/công khai toàn trường/.test(t) ? true : t;
   }));
+
+  // Soát mã sau khi gộp (25/12)
+  await check("D2 R1: có từ tồn đọng → làm mới chuông nhiều lần (mở chuông, duyệt, đánh dấu xong) không lỗi, không băng báo, danh sách theo kho; hết tồn thì dòng ấy mất; ẩn được", () => voiKhoK2(async () => {
+    const loi = []; DB.vocab_set_assignments.length = 0; themEm("r1", "Em Tồn"); themLuot("r1", 0); for (let i = 0; i < 80; i++) themTuEm("r1", i, { next_review_date: ds(-2) }); themTuEm("r1", 99, { self_retired: true });
+    const bang = () => !!k2d.querySelector('[data-cb="chuong-bao"]'), dong = () => k2d.querySelectorAll("#ov-tondong").length, co = k => k2(`_notis.some(n => n.key === '${k}')`);
+    await moTrangThay(); if (!k2("_tonDong.tongTu") || dong() !== 1 || !co("self|r1")) return "dựng sai cảnh: tồn " + k2("_tonDong.tongTu");
+    k2("openBell()"); await wait(200); if (bang()) loi.push("mở chuông: băng báo đọc hụt"); k2("closeBell()");
+    await k2("acApproveAll('r1')"); await k2("loadNotifications()"); if (bang()) loi.push("sau khi duyệt: băng báo"); if (co("self|r1")) loi.push("duyệt xong việc còn đó");
+    DB.vocab_set_assignments.push({ id: "aR1", set_id: "set3", class_id: null, student_id: "r1", deadline: ds(-3), deadline_done: false }); k2("bustQueryCache()"); await k2("loadNotifications()"); if (!co("dl|aR1")) loi.push("danh sách không cập nhật việc mới"); await k2("acDeadlineDone('aR1')"); await k2("loadNotifications()"); if (bang() || co("dl|aR1")) loi.push("đánh dấu xong mà danh sách cũ");
+    k2("notiDismiss(_notis.findIndex(n => n.key === 'tondong'))"); await k2("loadNotifications()"); if (dong()) loi.push("ẩn dòng tồn đọng rồi làm mới lại hiện"); k2("localStorage.removeItem(NOTI_STORE)");
+    DB.srs_states.filter(r => r.student_id === "r1").forEach(r => { r.next_review_date = ds(5); }); k2("bustQueryCache()"); await k2("loadNotifications()"); if (bang() || dong()) loi.push("hết tồn mà dòng còn");
+    return xetLoi(loi);
+  }));
+  await check("D2 R2: em rút lời xin nghỉ rồi thầy mới bấm Duyệt trên trang cũ → từ KHÔNG nghỉ, báo em đã rút, màn tải lại; duyệt cả em thì nói rõ duyệt mấy, rút mấy; bấm đúp không báo nhầm là em rút", () => voiKhoK2(async () => {
+    const loi = []; themEm("r2", "Em Rút"); themLuot("r2", 1); const w = [0, 1, 2].map(i => themTuEm("r2", i, { self_retired: true })), kho = i => DB.srs_states.find(r => r.word_id === w[i]), rut = i => Object.assign(kho(i), { self_retired: false, is_retired: false });
+    await moTrangThay(); await docLaiEm("r2"); rut(0); let bao = await gomBao(async () => { await k2(`approveSelfRetire('${w[0]}')`); await wait(150); });
+    if (kho(0).is_retired) loi.push("em đã rút mà từ vẫn bị cho nghỉ"); if (!bao.some(b => /đã rút lời xin nghỉ/.test(b)) || bao.some(b => /Đã duyệt/.test(b))) loi.push("báo: " + JSON.stringify(bao));
+    if (!/^2/.test(oSoEm()["Chờ duyệt"] || "")) loi.push("màn không tải lại: Chờ duyệt " + oSoEm()["Chờ duyệt"]); if (k2("_notis.find(n => n.key === 'self|r2')?.sig") !== 2) loi.push("chuông: " + k2("_notis.find(n => n.key === 'self|r2')?.sig"));
+    bao = await gomBao(async () => { await Promise.all([k2(`approveSelfRetire('${w[1]}')`), k2(`approveSelfRetire('${w[1]}')`)]); await wait(100); }); if (!kho(1).is_retired || bao.filter(b => /Đã duyệt/.test(b)).length !== 1 || bao.some(b => /rút/.test(b))) loi.push("bấm đúp: " + JSON.stringify(bao));
+    // duyệt cả em: rút TRƯỚC khi bấm, và rút xen giữa lúc web đọc danh sách với lúc ghi
+    const duyetHet = async truoc => { [0, 1, 2].forEach(i => Object.assign(kho(i), { self_retired: true, is_retired: false })); k2("bustQueryCache()"); await k2("loadNotifications()"); return gomBao(async () => { await truoc(); }); };
+    bao = await duyetHet(async () => { rut(0); await k2("acApproveAll('r2')"); await wait(80); }); if (kho(0).is_retired || !kho(1).is_retired || !bao.some(b => /Đã duyệt 2 từ/.test(b) && /rút 1 từ/.test(b))) loi.push("rút trước khi bấm: " + JSON.stringify(bao));
+    bao = await duyetHet(async () => { const goc = sbMock.from; let doc = 0;   // danh sách chờ duyệt về tới web chậm 120 ms, em rút trong lúc ấy
+      sbMock.from = t => { const q = goc.call(sbMock, t); if (t !== "srs_states" || doc++) return q; const th = q.then; q.then = function (r, e) { return th.call(this, v => v).then(v => wait(120).then(() => v)).then(r, e); }; return q; };
+      try { const p = k2("acApproveAll('r2')"); await wait(50); rut(0); rut(1); await p; } finally { sbMock.from = goc; } await wait(80); }); if (kho(0).is_retired || kho(1).is_retired || !kho(2).is_retired || !bao.some(b => /Đã duyệt 1 từ/.test(b) && /rút 2 từ/.test(b))) loi.push("rút xen giữa: " + JSON.stringify(bao) + [0, 1, 2].map(i => kho(i).is_retired));
+    bao = await duyetHet(async () => { rut(0); rut(1); rut(2); await k2("acApproveAll('r2')"); await wait(80); }); if ([0, 1, 2].some(i => kho(i).is_retired) || !bao.some(b => /đã rút lời xin nghỉ/.test(b)) || k2("_notis.some(n => n.key === 'self|r2')")) loi.push("rút hết: " + JSON.stringify(bao));
+    return xetLoi(loi);
+  }));
   // ---- hết D2-T ----
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

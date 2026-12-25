@@ -2756,7 +2756,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       { sid: "sB", ten: "Em B", n: 2, bo: [{ setId: "set1", title: "Bộ 1", asgId: null,
         tu: [{ srsId: "b1", term: "gamma", ov: 5 }, { srsId: "b2", term: "delta", ov: 5 }] }] }
     ]};
-    tdBoChon(); veTonDong(); moBangTonDong();`;
+    tdBoChon(); renderActionCenter(); moBangTonDong();`;
 
   check("bảng đẩy lùi: mỗi từ có chip BẬC, không bẻ dòng tên từ", () => {
     const r = A.win.eval(`(function(){
@@ -2764,7 +2764,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         { sid: "sA", ten: "Em A", n: 2, bo: [{ setId: "set1", title: "Bộ 1", asgId: null,
           tu: [{ srsId: "a1", term: "alpha", ov: 5, bac: 3, hoi: null },
                { srsId: "a2", term: "beta",  ov: 5, bac: 0, hoi: 5 }] }] } ]};
-      tdBoChon(); veTonDong(); moBangTonDong();
+      tdBoChon(); renderActionCenter(); moBangTonDong();
       const o = [...document.querySelectorAll("#ac-tondong .td-mot")];
       if (o.length !== 2) return "co " + o.length + " tu, dang le 2";
       for (const el of o) {
@@ -13049,7 +13049,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       // ⚠️ Phải hứng { error } và DỪNG LẠI. Đổi giao diện trước rồi ghi hụt là PG
       // nhìn thấy "đã duyệt" trong khi kho vẫn để nguyên — em vẫn phải học từ đó,
       // còn PG tưởng đã xử lý xong nên không quay lại.
-      if (!/const \{ error \} = await sb/.test(m)) return `${ten} không hứng { error }`;
+      if (!/const \{ (data, )?error \} = await sb/.test(m)) return `${ten} không hứng { error }`;
       if (!/if \(error\) return toast\(/.test(m)) return `${ten} ghi hụt mà vẫn chạy tiếp`;
       // thứ tự: ghi TRƯỚC, đổi dữ liệu trong máy SAU
       const iGhi = m.indexOf("await sb.from"), iLocal = m.indexOf("r._srs.");

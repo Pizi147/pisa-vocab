@@ -1861,7 +1861,6 @@
       //
       // sig = SỐ TỪ bị đẩy lùi, không phải số ngày (bẫy 4.5e).
       _tonDong = tinhTonDong(srsAll, sts, words, sets, asgCa, lichSuLop, tuThieu);
-      veTonDong();
       if (_tonDong.tongTu) {
         push(2, icon("alert"), "tondong", _tonDong.tongTu,
           `<b>${_tonDong.tongTu} từ</b> của <b>${_tonDong.ems.length} em</b> bị đẩy lùi khỏi buổi ôn
@@ -1906,7 +1905,7 @@
           push(2, icon("check"), "self|" + sid, wids.length,
             `<b>${esc(stn(sid))}</b> xin nghỉ <b>${wids.length} từ</b> (${names(wids)}).
              <span class="muted">Chưa duyệt thì các từ này vẫn tính là <b>chưa học xong</b>.</span>`,
-            { t: "student", studentId: sid, filter: "pending" }, "Xem rồi duyệt").xin = { sid, n: wids.length };
+            { t: "student", studentId: sid, filter: "pending" }, "Xem rồi duyệt").xin = { sid, n: wids.length, ten: stn(sid) };
         });
       } catch (e) { /* chưa chạy V3-MIGRATION-4 — bỏ qua */ }
 
@@ -2332,7 +2331,7 @@
       }, 400);
     }
     async function acApproveAll(studentId) {
-      const st = _ac.students.find(x => x.s.id === studentId);
+      const xin = _notisAll.find(n => n.xin?.sid === studentId)?.xin;   // số thầy đang nhìn thấy lúc bấm
       // ⚠️ Chỉ hỏi self_retired. Dòng cũ có is_retired = true, dòng mới có
       // is_retired = false — hỏi thêm is_retired là bỏ sót một nửa số yêu cầu.
       // ⚠️ ĐỌC NGHIÊM. Trước đây fetchAll nuốt lỗi mạng và trả mảng rỗng, nên câu
@@ -2345,16 +2344,22 @@
       } catch (e) {
         return toast("Không tải được danh sách chờ duyệt, hãy thử lại — " + (e?.message || e), true);
       }
-      if (!rows.length) return toast("Không còn từ nào chờ duyệt");
       // ⚠️ Phải hứng { error } (mục 4.7): duyệt hụt mà vẫn báo "đã duyệt" thì PG
       // tưởng đã hạ tải xong, còn các từ đó vẫn tính là em chưa học xong.
       // Ghi CẢ HAI cờ: dòng mới có is_retired = false nên chỉ xoá self_retired là
       // từ đó quay về "học bình thường" chứ không phải "được miễn".
-      const { error } = await ghiTheoLo(rows.map(r => r.id), lo =>
-        sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo));
+      // Lọc self_retired NGAY TRONG LỆNH GHI: em rút lời xin nghỉ ở máy kia giữa chừng thì từ ấy không được cho nghỉ (D2 R2).
+      let n = 0;
+      const { error } = await ghiTheoLo(rows.map(r => r.id), async lo => {
+        const kq = await sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo).eq("self_retired", true).select("id");
+        n += kq.data?.length || 0;
+        return kq;
+      });
       if (error) return toast("Không duyệt được: " + error.message, true);
-      toast(`Đã duyệt ${rows.length} từ cho ${st ? st.s.display_name : "học sinh"}`);
-      boViecNgay("self|" + studentId);
+      const rut = Math.max(xin?.n || 0, rows.length) - n;
+      toast(!n ? "Không còn từ nào chờ duyệt — em đã rút lời xin nghỉ, hoặc từ đã được duyệt ở nơi khác"
+        : `Đã duyệt ${n} từ cho ${xin?.ten || "học sinh"}` + (rut ? ` · em đã rút ${rut} từ` : ""));
+      bustQueryCache(); boViecNgay("self|" + studentId);
       pgStat._loaded = false; lamMoiChuong();
     }
     // ⚠️ ÉP BẬC 1 TRƯỚC KHI ĐÁNH DẤU XONG (PG chốt 08/2026).
@@ -2559,13 +2564,6 @@
         <span class="muted">· ${ems.length} em · mỗi buổi ôn chỉ nhận tối đa ${cap} từ</span>`,
         `<button class="btn-sm btn-ghost" id="td-loivao" onclick="moBangTonDong()">${icon("clock")} Xử lý</button>`);
     }
-    // Vẽ lại riêng dòng này (sau khi dời hạn / bỏ qua / duyệt bỏ trong panel).
-    // Dòng chưa có hoặc phải biến mất thì vẽ lại cả danh sách cho đúng thứ tự.
-    function veTonDong() {
-      const el = document.getElementById("ov-tondong");
-      if (el && _tonDong.tongTu && !notiIsHidden(viecTonDong())) el.innerHTML = tonDongDong();
-      else if (el || _tonDong.tongTu) renderActionCenter();
-    }
 
     function moBangTonDong() {
       if (!_tonDong.tongTu) return toast("Không còn từ nào đang chờ");
@@ -2628,7 +2626,7 @@
     }
 
     // ⚠️ TICK THÌ KHÔNG ĐƯỢC VẼ LẠI CẢ BẢNG.
-    // Trước đây mỗi lần tick đều gọi veTonDong() dựng lại innerHTML — mọi <details>
+    // Trước đây mỗi lần tick đều dựng lại innerHTML — mọi <details>
     // đang mở bị đóng sập ngay dưới tay PG, đang xem tới đâu mất tới đó. Danh sách
     // này có em 121 từ trong 14 bộ, mở lại từng cái là không dùng được.
     // Giờ chỉ sửa đúng những ô tick liên quan + con số ở thanh dưới.
@@ -3499,6 +3497,12 @@
         return dang = fn(...a).finally(() => { dang = null; });
       };
     }
+    // Như motLan nhưng khoá theo từng mã: bấm đúp một từ / một em thì ghi một lần, bấm tiếp từ khác vẫn chạy.
+    function motLanTheoMa(fn) {
+      const dang = {};
+      return id => dang[id] = dang[id] || fn(id).finally(() => { delete dang[id]; });
+    }
+    acApproveAll = motLanTheoMa(acApproveAll); approveSelfRetire = motLanTheoMa(approveSelfRetire);
     addClass = motLan(addClass); addStudent = motLan(addStudent); addSet = motLan(addSet); addGroup = motLan(addGroup);
     doCloneSet = motLan(doCloneSet); addWord = motLan(addWord); saveEditWord = motLan(saveEditWord); bankSave = motLan(bankSave);
     qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment); doBulkAssign = motLan(doBulkAssign); saveEditStudent = motLan(saveEditStudent);
@@ -8915,13 +8919,20 @@
     // Vì thế nhận diện "đang chờ" chỉ được hỏi self_retired, KHÔNG hỏi is_retired.
     async function approveSelfRetire(wordId) {
       const trang = cur, r = trang.rows.find(x => x.id === wordId);
-      if (!r?._srs) return;
+      if (!laChoDuyet(r?._srs)) return;
       // ⚠️ Ghi TRƯỚC, đổi giao diện SAU. Đổi trước rồi ghi hụt là PG nhìn thấy
       // "đã duyệt" trong khi kho vẫn để nguyên — em vẫn phải học từ đó, và PG
       // tưởng đã hạ tải xong nên không xử lý lại.
-      const { error } = await sb.from("srs_states")
-        .update({ is_retired: true, self_retired: false }).eq("id", r._srs.id);
+      // Lọc self_retired NGAY TRONG LỆNH GHI: trang này có thể đã cũ, em vừa rút lời xin nghỉ ở máy của em (D2 R2).
+      const { data, error } = await sb.from("srs_states")
+        .update({ is_retired: true, self_retired: false }).eq("id", r._srs.id).eq("self_retired", true).select("id");
       if (error) return toast("Không duyệt được: " + error.message, true);
+      if (!data?.length) {
+        bustQueryCache(); pgStat._loaded = false; lamMoiChuong();
+        if (cur === trang) await openStudentProgress(trang.student.id);
+        return toast(laDaRetire(cur?.srs?.find(s => s.id === r._srs.id)) ? `"${r.term}" đã được duyệt cho nghỉ rồi`
+          : `Em đã rút lời xin nghỉ "${r.term}" — từ này vẫn học tiếp`);
+      }
       r._srs.is_retired = true; r._srs.self_retired = false;
       toast("Đã duyệt — từ này được nghỉ");
       if (!trang.srs.some(laChoDuyet)) boViecNgay("self|" + trang.student.id);
