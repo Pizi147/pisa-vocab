@@ -35,6 +35,16 @@ Lỗi gốc tìm thêm: kho V23 trả từ đã nghỉ của bộ CÓ HẠN ở 
 | V8 | Câu "Em đã xong hết việc" một lần; lời chào có tên ngay khi mở trang; mở menu ••• thì lời báo tự ẩn |
 | V9 | KHÔNG tái hiện: 4 lượt, mạng chậm 2 / 2 / 3 / 5 giây, mất mạng giữa bài rồi tải lại, câu gõ lẫn câu chọn — câu nào cũng phản hồi. Chỗ duy nhất khớp "ô gõ vẫn trống, nút không phản hồi": bấm Kiểm tra khi ô trống thì web im lặng → nay nhắc "Em gõ từ vào ô rồi hãy bấm Kiểm tra nhé" |
 
+## Sau soát mã bản gộp (W1–W4) — đã sửa, phép thử "D2 W<n>:" đỏ → xanh
+| Mục | Nay |
+|---|---|
+| W1 | Mọi chỗ "còn yếu" hỏi `laConYeu`: từ chờ duyệt không vào chip, không chấm cam (chấm ghi "Chờ duyệt"). Ô "Từ còn yếu" của danh sách mục ôn cũng theo luật này → không còn đếm từ chưa học, từ chờ duyệt |
+| W2 | Tab Ôn tập và danh sách mục đọc trạng thái qua `docRv` → từ chưa làm lại vẫn "ôn hôm nay" |
+| W3 | `docRv` là cửa duy nhất nhớ trạng thái mục (thay `nhoRv`): em làm thêm câu trong lúc chờ (`_lanLam` đổi) thì bản về muộn không được coi là mới |
+| W4 | `conPhaiOn` nhận mục + gói mà dòng từ đang vẽ theo (`_swBoiCanh.bk`), không tự tra `curBuckets`; từ không có trong gói thì xét theo ngày |
+
+Chưa đụng: `layBuckets` đang tải dở lúc em làm thêm câu vẫn ghi gói cũ vào `curBuckets` (có từ trước đợt này). Các từ của mục hôm nay không đổi nên nhãn vẫn đúng; số lượt đúng hôm nay trong danh sách mục có thể thiếu câu vừa làm.
+
 ## Một con số = một hàm — mọi chỗ hiện
 | Số | Hàm | Chỗ hiện |
 |---|---|---|
@@ -42,7 +52,7 @@ Lỗi gốc tìm thêm: kho V23 trả từ đã nghỉ của bộ CÓ HẠN ở 
 | đang học | `congTuEm.learned` (không gồm chờ duyệt) | chữ của thẻ bộ · ô "Từ nhớ tốt" |
 | từ tính cho ngưỡng chuỗi 15/20 | `demTuDangHoc` / `soTuDangHoc` (CÓ chờ duyệt, luật cũ) | khối Hôm nay · chip · biểu đồ — không hiện thành số "đang học" |
 | nhớ tốt | `congTuEm.mastered` (≥ 75%, không cộng thẻ) | thẻ bộ · chi tiết bộ · Tiến độ (ô, thư mục, bộ, chip lọc) |
-| còn yếu | `congTuEm.weak` (đang học, dưới 50%) | Tiến độ: ô, thư mục, bộ, chip lọc, chấm màu |
+| còn yếu | `laConYeu` (đang học, không chờ duyệt, dưới 50%) → `congTuEm.weak` | Tiến độ: ô, thư mục, bộ, chip lọc, chấm màu · ô "Từ còn yếu" của danh sách mục ôn |
 | chờ duyệt | `congTuEm.pending` | thẻ bộ (chữ của thanh) · chi tiết bộ · Tiến độ (ô, bộ) · nhãn trên dòng từ |
 | quá hạn (từ) | `congTuEm.overdue` / `soMax` | thẻ bộ · Tiến độ (thư mục, bộ) — xem "chưa chắc" 2 |
 | trễ hạn (bộ) | `nhanHanHtml` | thẻ bộ · chi tiết bộ · Tiến độ · dòng từ chưa học |

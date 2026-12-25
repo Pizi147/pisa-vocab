@@ -239,6 +239,37 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await vaoBai(p, "Gõ từ theo nghĩa", "set4"); const n = W.DB.question_attempts.length; await xoaToast(p); await p.click("#btn-check"); await cho(200); if (!/gõ/i.test(await toast(p))) L.push("toast: " + await toast(p)); if (W.DB.question_attempts.length !== n) L.push("ghi cả câu trống");
   });
 
+  // ---------- Sau soát mã bản gộp (W1–W4) ----------
+  const nhanTu = (p, khung) => p.evaluate(q => Object.fromEntries([...document.querySelectorAll(q + " .word-row")].map(r => [r.dataset.tu, r.querySelector(".w-state").textContent.replace(/\s+/g, " ").trim()])), khung);
+  const vaoMuc = async p => { await p.evaluate(() => moMucOn("today")); await p.waitForSelector("#session-area .the-de, #session-area .type-box"); };
+  em("D2 W1: từ chờ duyệt mức nhớ thấp không là 'còn yếu' ở đâu cả — ô, thẻ bộ, chip lọc, chấm màu cùng một số", { sua: DB => { srs(DB, "w2").stage = 1; Object.assign(srs(DB, "w2"), { is_retired: true, self_retired: true }); } }, async ({ p }, L) => {
+    await moTienDo(p); const tu = await p.evaluate(() => { const r = pgData.rows.find(x => x.id === "w2"); return { pct: r._pct, cho: laChoDuyet(r._srs) }; }); if (!tu.cho || tu.pct >= 50) L.push("dựng sai cảnh: " + JSON.stringify(tu));
+    const o = +((await soTienDo(p)).o.match(/(\d+) từ còn yếu/) || [0, 0])[1]; await p.locator('#pg-chips .chip[data-f="weak"]').click(); const dem = (await soTienDo(p)).dem; if (!dem.startsWith("hiện " + o + "/")) L.push("ô " + o + " từ còn yếu, chip: " + dem);
+    await p.locator('#pg-chips .chip[data-f=""]').click(); await p.evaluate(() => document.querySelectorAll('#pg-body [data-key^="s:"]').forEach(d => { d.open = true; })); await cho(300);
+    const c = await p.evaluate(() => { const d = document.querySelector('#pg-body [data-key="w:w2"] .wl-dot'); return { lop: d.className, chu: d.title, cam: document.querySelectorAll("#pg-body .wl-dot.warn").length }; }); if (/warn/.test(c.lop) || /yếu|Đang học/.test(c.chu)) L.push("chấm của từ chờ duyệt: " + JSON.stringify(c)); if (c.cam > o) L.push(c.cam + " chấm cam, ô ghi " + o);
+  });
+  for (const [ten, veLai] of [["qua tab Ôn tập", p => p.evaluate(() => showReviewHub().then(() => openReviewList("today")))], ["mở thẳng danh sách", p => p.evaluate(() => openReviewList("today"))]])
+    em("D2 W2: lượt 1 sai 3 từ, lượt 2 làm 1 câu rồi ra (" + ten + ") → 2 từ chưa làm lại vẫn 'ôn hôm nay', bằng số ở nút", { sua: lich({ w500: 0, w501: 0, w502: 0 }) }, async ({ p }, L) => {
+      await lamLuot1(p, { w500: "sai", w501: "sai", w502: "sai" }); await p.evaluate(() => showReviewHub()); await vaoMuc(p); const xong = await p.evaluate(() => curSession.question_order[0].word_id); await traLoi(p); await p.waitForFunction(() => curSession.current_index === 1);
+      await veLai(p); await p.waitForSelector("#review-list-body .word-row"); await cho(300); const n = await nhanTu(p, "#review-list-body"), con = Object.keys(n).filter(w => !/đã ôn hôm nay/.test(n[w])).sort().join();
+      if (con !== ["w500", "w501", "w502"].filter(w => w !== xong).join()) L.push("vừa làm " + xong + ", nhãn: " + JSON.stringify(n)); await veNha(p); if (!/còn 2 câu/.test(await chu(p, "#cta-main"))) L.push("nút: " + await chu(p, "#cta-main"));
+    });
+  // lượt đọc trạng thái mục về máy rồi mà bị giữ lại (mạng chậm) cho tới khi thả — bản cầm về là bản TRƯỚC những câu làm trong lúc chờ
+  const giuTrangThai = p => p.evaluate(() => { const goc = reviewBucketStatus; let tha; const cong = new Promise(r => { tha = r; }); window.__dangGiu = 0; reviewBucketStatus = async (...a) => { const st = await goc(...a); window.__dangGiu++; await cong; return st; }; window.__thoiGiu = () => { reviewBucketStatus = goc; }; window.__tha = tha; });
+  for (const [ten, mo] of [["bộ từ", async p => { await p.evaluate(() => { _rvCu = true; }); await moBo(p, "set5"); }], ["Tiến độ", p => p.evaluate(() => { showMyProgress(); })]])
+    em("D2 W3: lượt đọc cũ từ " + ten + " về muộn, em đã làm thêm 2 câu → không nhận bản thiếu 2 câu là mới", { sua: lich({ w500: 0, w501: 0, w502: 0 }) }, async ({ p }, L) => {
+      await giuTrangThai(p); await mo(p); await p.waitForFunction(() => window.__dangGiu > 0); await p.evaluate(() => window.__thoiGiu());
+      await vaoMuc(p); for (let i = 0; i < 2; i++) { await traLoi(p); await p.waitForFunction(k => curSession.current_index === k + 1, i); await p.waitForSelector(".choice:not(:disabled), #type-input:not(:disabled)"); }
+      await p.evaluate(() => window.__tha()); await cho(500); const r = await p.evaluate(() => rvMoi()?.inProg.today?.current_index ?? (rvMoi() ? "không có bài dở" : null)); if (r !== null && r !== 2) L.push("coi là mới bản ghi đang ở câu " + r);
+    });
+  const boGoi = async (p, L, w, mong, ten) => { await p.evaluate(x => { curBuckets = null; loadDueBuckets = async () => { throw new Error("Failed to fetch"); }; veLaiMotTu(x, null); }, w); const t = (await nhanTu(p, "#set-words"))[w]; if (!mong.test(t)) L.push(ten + ": " + t); };
+  em("D2 W4: gói mục ôn bị bỏ mà đọc lại hụt mạng → vẽ lại dòng từ chưa ôn vẫn 'ôn hôm nay'", { sua: lich({ w500: 0, w501: 0, w502: 0 }) }, async ({ p }, L) => {
+    await moBo(p, "set5"); await cho(600); await boGoi(p, L, "w500", /^ôn hôm nay/, "chưa ôn");
+  });
+  em("D2 W4: cũng thế với từ làm sai còn phải làm lại; từ đã đúng thì vẫn 'đã ôn hôm nay'", { sua: lich({ w500: 0, w501: 0, w502: 0 }) }, async ({ p }, L) => {
+    await lamLuot1(p, { w501: "sai" }); await veNha(p); await moBo(p, "set5"); await cho(600); await boGoi(p, L, "w501", /^ôn hôm nay/, "còn sai"); await boGoi(p, L, "w502", /đã ôn hôm nay/, "đã đúng");
+  });
+
   await chay();
 };
 

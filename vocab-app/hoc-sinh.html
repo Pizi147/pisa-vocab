@@ -735,7 +735,7 @@
     // Cả "đã làm hôm nay" của lần mở Trang chủ cũng cũ: ôn xong bấm thẳng tab Ôn tập từng thấy "em đã làm 0 từ".
     // Gói của bộ đang mở cũng cũ (câu vừa làm đúng còn nằm trong "câu chưa làm") — màn Chọn dạng bài đọc lại nó.
     let _goiBoCu = false;
-    function danhDauBucketsCu() { _goiBoCu = _rvCu = true; curBuckets = null; _homeAct = { ..._homeAct, todayWordIds: null }; }
+    function danhDauBucketsCu() { _goiBoCu = _rvCu = true; _lanLam++; curBuckets = null; _homeAct = { ..._homeAct, todayWordIds: null }; }
     // ⚠️ GÓI CỦA NGÀY NÀO DÙNG CHO NGÀY ĐÓ (RÀ SOÁT 20/12 R1#5): trang mở 23:58, em bấm Ôn tập 0:02 mà
     // chưa trả lời câu nào thì curBuckets vẫn là danh sách HÔM QUA — buổi của ngày mới dựng từ mục cũ, nút
     // chính vẫn đếm số cũ. Gói mang ngày nạp (_ngay); sang ngày khác thì nạp lại.
@@ -1114,15 +1114,22 @@
     // "chưa đủ lượt" thành "coi như chưa học".
     let _rvStatus = null;      // trạng thái 3 mục của hôm nay, do renderReviewBuckets nạp
     let _rvCu = true;          // em vừa làm thêm câu → trạng thái đang cầm đã cũ (nhãn từng từ hỏi rvMoi)
-    const nhoRv = st => { _rvStatus = st; _rvCu = false; };
+    let _lanLam = 0;           // tăng mỗi lần có câu mới vào kho
+    // Đọc trạng thái mục rồi nhớ lại. Em làm thêm câu trong lúc chờ mạng thì bản về muộn thiếu câu đó → không coi là mới (W3).
+    async function docRv() {
+      const lan = _lanLam, st = await reviewBucketStatus(student.id);
+      if (lan === _lanLam) { _rvStatus = st; _rvCu = false; }
+      else if (_rvCu) _rvStatus = st;
+      return st;
+    }
     const rvMoi = () => !_rvCu && _rvStatus?.ngay === todayStr() ? _rvStatus : null;
     // Từ này còn PHẢI ôn trong bài hôm nay không — cùng tập từ với con số ở nút lớn và ô "Cần ôn hôm nay" (tuConLai, V3).
-    // Chưa đọc được trạng thái thì xét ngày trả lời gần nhất.
-    function conPhaiOn(id, st) {
-      const muc = mucCuaTu(id), rv = rvMoi();
-      if (!muc) return false;
-      if (!rv) return st?.last_result_date !== todayStr();
-      return !xongBatBuoc(muc, curBuckets, rv) && tuConLai(muc, curBuckets, rv).has(id);
+    // muc, bk: mục và gói mà dòng từ đang vẽ theo — curBuckets có thể vừa bị bỏ (W4). Chưa đọc được trạng thái hay gói thì xét
+    // ngày trả lời gần nhất.
+    function conPhaiOn(id, st, muc, bk = curBuckets) {
+      const rv = rvMoi();
+      if (!rv || !(bk?.[muc] || []).some(x => x.id === id)) return st?.last_result_date !== todayStr();
+      return !xongBatBuoc(muc, bk, rv) && tuConLai(muc, bk, rv).has(id);
     }
 
     // Câu hỏi "mục này xong chưa?" chỉ có MỘT chỗ trả lời: xongBatBuoc() trong
@@ -1258,7 +1265,7 @@
       // bằng cách đọc lại mỗi lần mở màn hình — đó chính là cái vừa phải sửa.
       const [bkTmp, stHomNay, act] = await Promise.all([
         layBuckets(),
-        reviewBucketStatus(student.id),
+        docRv(),
         // ⚠️ Không kiểm tra `_homeAct ?` — nó được khởi tạo sẵn bằng một object
         // rỗng nên luôn "có", nhánh nạp sẽ không bao giờ chạy. Phải xét đúng
         // trường mình cần: todayWordIds.
@@ -1452,7 +1459,7 @@
       try {
         [bkTmp, status] = await Promise.all([
           layBuckets(),                    // dùng chung với lượt nạp ngầm, xem layBuckets
-          reviewBucketStatus(student.id)
+          docRv()                          // nhớ lại để xongThiLamGi() dùng, khỏi hỏi mạng lần nữa
         ]);
       } catch (e) {
         console.warn("Không tải được dữ liệu ôn tập —", e?.message || e);
@@ -1463,7 +1470,6 @@
       const bk = curBuckets;
 
       // NÚT LỚN: đưa em vào thẳng mục gấp nhất, không phải đọc rồi tự chọn
-      nhoRv(status);              // để xongThiLamGi() dùng lại, khỏi hỏi mạng lần nữa
       if (_homeAct?.choGiuChuoi && !choGiuThat(_homeAct, bk.soTuDangHoc)) {
         _homeAct = { ..._homeAct, choGiuChuoi: 0 }; veDauTrangChu();
       }
@@ -1830,7 +1836,9 @@
       document.getElementById("rl-title").textContent = m.title;
       document.getElementById("rl-head").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("review-list-body").innerHTML = "";
-      curBuckets = await layBuckets();
+      // Nhãn từng từ cần trạng thái mục (W2); đọc hụt thì nhãn xét theo ngày, danh sách vẫn mở
+      const [bkDs] = await Promise.all([layBuckets(), rvMoi() || docRv().catch(e => console.warn("nhãn ôn hôm nay:", e?.message || e))]);
+      curBuckets = bkDs;
       const cfg = await loadConfig();
       const words = curBuckets[curReviewBucket] || [];
 
@@ -1838,7 +1846,7 @@
       const done = words.filter(w => (w._todayAttempts || []).some(a => a.is_first_of_day ?? true)).length;
       const avg = words.length
         ? Math.round(words.reduce((a, w) => a + memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark), 0) / words.length) : 0;
-      const weak = words.filter(w => memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark) < 50).length;
+      const weak = words.filter(w => laConYeu(w._srs, memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark))).length;
       // Pop sticker 11/2026: đầu danh sách là CÙNG khối màu với khối của mục này ở
       // trang Ôn tập (san hô / cam / vàng) — em nhận ra ngay mình đang ở mục nào.
       const o = (val, lab, sub) =>
@@ -1988,8 +1996,8 @@
     // Vừa xin nghỉ / rút lời / học lại một từ: số và nhãn của màn đang đứng phải đổi theo. Gói mục ôn cũng cũ
     // (từ đã nghỉ thì rời bài ôn, từ học lại thì vào bài hôm nay).
     async function napLaiSauDoiTu() {
-      const cu = _rvCu;
-      danhDauBucketsCu(); _rvCu = cu;      // các lượt ôn hôm nay không đổi, chỉ danh sách từ đổi
+      const cu = [_rvCu, _lanLam];
+      danhDauBucketsCu(); [_rvCu, _lanLam] = cu;      // các lượt ôn hôm nay không đổi, chỉ danh sách từ đổi
       const bkP = layBuckets().catch(() => null);
       if (curView === "progress") {
         pgData = await loadMyProgress(student);
@@ -2071,21 +2079,21 @@
       const oTrongBaiOn = new Map(), oXepHang = new Set();
       ["od2", "od1", "today"].forEach(k => (curBuckets?.[k] || []).forEach(x => x?.id && oTrongBaiOn.set(x.id, k)));
       (curBuckets?.hoanLai || []).forEach(x => x?.id && oXepHang.add(x.id));
-      return { oTrongBaiOn, oXepHang };
+      return { oTrongBaiOn, oXepHang, bk: curBuckets };
     }
     // Mở bộ ngay sau khi làm bài: gói mục ôn / trạng thái mục đang cũ. Vẽ trước bằng thứ đang có, đọc lại ở nền rồi thay ĐÚNG
     // nhãn nào đổi — menu ⋯, ô tìm và chỗ cuộn của em giữ nguyên.
     async function lamMoiNhanOn() {
       const id = curSetId;
       if (curView !== "set" || (curBuckets && rvMoi())) return;
-      try { const [, st] = await Promise.all([layBuckets(), rvMoi() || reviewBucketStatus(student.id)]); nhoRv(st); }
+      try { await Promise.all([layBuckets(), rvMoi() || docRv()]); }
       catch (e) { return console.warn("nhãn ôn hôm nay:", e?.message || e); }
       if (curView !== "set" || curSetId !== id || !_swBoiCanh || !curBundle) return;
       Object.assign(_swBoiCanh, choCuaTu());
       curBundle.words.forEach(w => { const o = document.querySelector(`#set-words [data-tu="${w.id}"] .w-state`); if (o) { const moi = nhanTuHtml(w, _swBoiCanh); if (o.innerHTML !== moi) o.innerHTML = moi; } });
     }
-    const nhanTuHtml = (w, { oTrongBaiOn, oXepHang }) => laDaRetire(w._srs) ? `<span class="badge">${icon("x")} đã cho nghỉ</span>`
-      : lichTuHtml(w, oTrongBaiOn.get(w.id), oXepHang.has(w.id)) + (laChoDuyet(w._srs) ? NHAN_CHO_DUYET : "");
+    const nhanTuHtml = (w, { oTrongBaiOn, oXepHang, bk }) => laDaRetire(w._srs) ? `<span class="badge">${icon("x")} đã cho nghỉ</span>`
+      : lichTuHtml(w, oTrongBaiOn.get(w.id), oXepHang.has(w.id), bk) + (laChoDuyet(w._srs) ? NHAN_CHO_DUYET : "");
     // ============================================================
     // MỘT DÒNG TỪ — DỰNG RIÊNG ĐỂ VẼ LẠI ĐƯỢC MỘT MÌNH NÓ
     // ============================================================
@@ -2137,7 +2145,7 @@
         </div>`;
     }
     // LỊCH CỦA MỘT TỪ — một hàm cho dòng từ trong bộ và trong danh sách mục ôn. muc = mục ôn hôm nay đang chứa từ.
-    function lichTuHtml(w, muc, xepHang) {
+    function lichTuHtml(w, muc, xepHang, bk) {
       const st = w._srs, homNay = `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`;
       const choLuot = `<span class="badge" title="Mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ (mỗi mục ${curBuckets?.cap || CAP_ON_TAP}) cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`;
       // Từ máy đẩy vào bài ôn vì bộ trễ hạn: em CHƯA học nó, nên nói theo hạn của bộ, cùng số ngày với thẻ bộ (D1b)
@@ -2148,7 +2156,7 @@
                        : cho + `<span class="w-moc">chưa học</span>`;
       }
       // Nhãn nói ĐÚNG TÊN MỤC đang chứa từ, cùng lời với lời báo khi chạm từ ở Tiến độ (V3)
-      if (muc && !conPhaiOn(w.id, st)) return `<span class="badge">${icon("check")} đã ôn hôm nay</span>`;     // V3
+      if (muc && !conPhaiOn(w.id, st, muc, bk)) return `<span class="badge">${icon("check")} đã ôn hôm nay</span>`;     // V3
       if (/^od/.test(muc || ""))
         return cumNgayHtml(st, `<span class="badge red" title="Từ này đang nằm trong mục này của Ôn tập">${icon(ICON_MUC_ON[muc])} ${BUCKET_META[muc].title}</span>`);
       if (muc) return homNay;       // đã ở trong bài hôm nay thì thôi nói "ôn tiếp" / "lẽ ra ôn" (B9, thầy duyệt 25/12)
@@ -2650,7 +2658,7 @@
       document.getElementById("pg-chart").innerHTML = KHUNG_CHO_BIEUDO;
       await guiTruoc();
       // Ba nhóm số liệu không cần nhau → xuất phát CÙNG LÚC, chờ ở đúng chỗ dùng (vòng 2 H, 23/12).
-      const onP = Promise.all([layBuckets(), reviewBucketStatus(student.id)]);
+      const onP = Promise.all([layBuckets(), docRv()]);
       onP.catch(() => {});   // lỗi được bắt ở ô "Cần ôn hôm nay" phía dưới
       // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
       const [pg, act] = await Promise.all([loadMyProgress(student), getStudentActivity(student.id)]);
@@ -2680,7 +2688,7 @@
         odCon = ["od1", "od2"].filter(k => (bkOn[k] || []).length && !xongBatBuoc(k, bkOn, stOn))
           .reduce((n, k) => n + demConLai(k, bkOn, stOn).tu, 0);
       };
-      try { const [bkOn, st] = await onP; stOn = st; demCanOn(bkOn); nhoRv(st); if (curView === "progress" && luot === _luotTienDo) renderMyProgress(); }   // nhãn "cần ôn" theo gói vừa đọc
+      try { const [bkOn, st] = await onP; stOn = st; demCanOn(bkOn); if (curView === "progress" && luot === _luotTienDo) renderMyProgress(); }   // nhãn "cần ôn" theo gói vừa đọc
       catch (e) { console.warn("ô Cần ôn hôm nay:", e?.message || e); }
       // Sáng sau ngày hụt, còn đóng băng: cùng số với chip Trang chủ (veDauTrangChu), không ghi 0.
       const giu = act.streak != null && !act.streak ? choGiuThat(act, tuChuoi) : 0;   // null = đọc hụt
@@ -2756,7 +2764,7 @@
       document.querySelectorAll("#pg-chips .chip").forEach(c => { c.classList.toggle("on", c === el); c.setAttribute("aria-pressed", c === el); });
       renderMyProgress();
     }
-    const canOnHomNay = r => mucCuaTu(r.id) ? conPhaiOn(r.id, r._srs) : denHanRoi(r._srs);
+    const canOnHomNay = r => { const muc = mucCuaTu(r.id); return muc ? conPhaiOn(r.id, r._srs, muc) : denHanRoi(r._srs); };
     function renderMyProgress() {
       if (!pgData) return;
       const fStatus = pgFilter;
@@ -2778,7 +2786,7 @@
         // nên bấm vào ô 30 từ mà chỉ ra 3 từ (rà soát 25/11, V5).
         if (fStatus === "mastered" && !looksMastered(r._pctNho)) return;
         if (fStatus === "due" && !canOnHomNay(r)) return;
-        if (fStatus === "weak" && !(laTuDangHoc(r._srs) && r._pct < 50)) return;
+        if (fStatus === "weak" && !laConYeu(r._srs, r._pct)) return;
         shown++;
         (bySet[r.set_id] = bySet[r.set_id] || []).push(r);
       });
@@ -2803,7 +2811,7 @@
           const od = overdueDays(r._srs);
           // Một CHẤM MÀU thay cho badge chữ — nhìn lướt là biết ngay tình trạng,
           // không bị 25 badge đỏ giống hệt nhau làm mất ý nghĩa cảnh báo.
-          const daTat = laDaRetire(r._srs), yeu = laTuDangHoc(r._srs) && r._pct < 50;
+          const daTat = laDaRetire(r._srs), yeu = laConYeu(r._srs, r._pct);
           const mau = od > 0 ? "bad" : yeu ? "warn"
                     : looksMastered(r._pctNho) && !daTat ? "good" : "";
           const chuThich = od > 0 ? `Quá hạn ${od} ngày` : daTat ? "Đã cho nghỉ" : yeu ? "Còn yếu"
@@ -2811,7 +2819,7 @@
                     // (mức nhớ ≥75%) để động viên em; "đã thuộc" thật là bậc 5,
                     // và đó là con số PG nhìn trên trang thầy/cô. Hai chữ giống
                     // nhau ở hai nơi khác nhau là nguồn hiểu nhầm giữa PG và em.
-                    : looksMastered(r._pctNho) ? "Nhớ tốt" : "Đang học";
+                    : looksMastered(r._pctNho) ? "Nhớ tốt" : laChoDuyet(r._srs) ? "Chờ duyệt" : "Đang học";
           const ngan = (r.word_senses?.[0]?.definition || "").trim();
           // ⚠️ PHẢI HỎI ĐÚNG NHỮNG GÌ ENGINE HỎI. Bản cũ chỉ xét bậc và ngày hẹn,
           // nên một từ ĐÃ CHO NGHỈ (hoặc đã qua kiểm tra cuối bậc 5) mà tới hạn vẫn
@@ -3330,8 +3338,7 @@
         await guiTruoc();
         const bkNow = await layBuckets();
         // _rvStatus của HÔM QUA (trang để qua đêm) không được dùng cho hôm nay — R1#5.
-        const stNow = (_rvStatus?.ngay === todayStr() && _rvStatus) || await reviewBucketStatus(student.id);
-        if (stNow !== _rvStatus) nhoRv(stNow);
+        const stNow = (_rvStatus?.ngay === todayStr() && _rvStatus) || await docRv();
         if (!xongToanBoReviewFlow(bkNow, stNow)) {
           const m2 = BUCKET_META[mucBatBuocTiepTheo(bkNow, stNow)];
           // hopKhuyenNghi trả TRUE khi bấm nút chính (nutOk) — ở đây là "Đi ôn tập
@@ -4379,12 +4386,11 @@
       // lại từ kho — đúng ý "con số SAU buổi vừa làm". Đi qua cùng một cửa để
       // không còn đường nào lách được lượt dùng chung.
       const [st, bkSau, statsSau] = await Promise.all([
-        reviewBucketStatus(student.id),
+        docRv(),
         layBuckets(),
         getSetStats(student.id, mySets.map(x => x.id), mySets)
       ]);
       capNhatViecTiepTheo(statsSau);
-      nhoRv(st);
       curBuckets = bkSau; nhacEpLich();
       // Ghi dấu "hôm nay xong phần ôn bắt buộc" cho chuỗi ngày học. Luật là
       // xongBatBuoc() trong engine3.js, KHÔNG có bản riêng ở đây:

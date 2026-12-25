@@ -969,14 +969,16 @@ function soTuRong() {
 // Cộng n từ cùng trạng thái st vào g. pctNho: mức nhớ KHÔNG cộng 5% thẻ ("nhớ tốt") · pct: mức nhớ đang hiện ("còn yếu").
 // moc (mocChoToiLuot): từ quá hạn đang chờ tới lượt thì không tính là quá hạn — chỉ Tiến độ dùng (G2); nhãn thẻ bộ phải
 // bằng số từ trong mục "Quá hạn N ngày", mà mục ấy có cả từ chờ. total do nơi gọi điền.
+// "Còn yếu" ở trang em: ô, thẻ bộ, chip lọc, chấm màu, danh sách mục đều hỏi hàm này. Từ chờ duyệt / chưa học thì không (V1, W1).
+function laDangHocEm(st) { return laTuDangHoc(st) && !laChoDuyet(st); }
+function laConYeu(st, pct) { return laDangHocEm(st) && pct < 50; }
 function congTuEm(g, st, pctNho, { pct = pctNho, n = 1, moc = null } = {}) {
   if (!laTuDaHoc(st)) g.unfinished += n;
   if (laChoDuyet(st)) g.pending += n;
   if (laDaRetire(st)) { g.nghi += n; return; }
-  const dangHoc = laTuDangHoc(st) && !laChoDuyet(st);
-  if (dangHoc) g.learned += n;
+  if (laDangHocEm(st)) g.learned += n;
   if (looksMastered(pctNho)) g.mastered += n;
-  if (dangHoc && pct < 50) g.weak += n;
+  if (laConYeu(st, pct)) g.weak += n;
   const d = overdueDays(st);
   if (d === null || laChoToiLuot(st, moc)) return;
   g.due += n;
