@@ -403,6 +403,8 @@ function makeQuery(table) {
           const st = DB.vocab_sets.find(x => x.id === o.set_id);
           o.vocab_sets = st ? { ...st, vocab_set_groups: DB.vocab_set_groups.find(g => g.id === st.group_id) || null } : null;
         }
+        if (table === "srs_states" && c.includes("vocab_words("))
+          o.vocab_words = DB.vocab_words.find(w => w.id === o.word_id) || null;
         if (table === "vocab_sets" && c.includes("vocab_set_groups("))
           o.vocab_set_groups = DB.vocab_set_groups.find(g => g.id === o.group_id) || null;
         if (table === "vocab_words") {

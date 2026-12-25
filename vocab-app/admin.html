@@ -652,6 +652,8 @@
     let _acCu = false, _acLuc = 0;
     // common.js gọi sau mỗi lệnh ghi (wrapWrites / wrapRpc)
     function khiGhiKho(bang) {
+      // thêm / tắt / xoá câu, thêm nghĩa: chỉ "Việc cần làm" cũ đi (từ chưa có câu, chưa có nghĩa) — về Tổng quan là tính lại (D1 A35)
+      if (["questions", "word_senses"].includes(bang)) _acCu = true;
       if (!["students", "classes", "vocab_sets", "vocab_words", "vocab_set_assignments"].includes(bang)) return;
       gsIndex = null; _acCu = true; pgStat._loaded = false;
     }
@@ -709,6 +711,11 @@
       try { localStorage.setItem(KHOA_VUA_XEM, JSON.stringify(docVuaXem().filter(x => !(x.loai === loai && x.id === id)))); } catch {}
       veChipVuaXem();
       toast(ten + " không còn — có thể đã bị xóa", true);
+    }
+    // "Vừa xem" giữ bản chép của tên: đổi tên bộ / lớp / em xong phải đổi theo (Ctrl K lúc chưa gõ gì cũng đọc từ đây)
+    function doiTenVuaXem(loai, id, ten) {
+      try { localStorage.setItem(KHOA_VUA_XEM, JSON.stringify(docVuaXem().map(x => x.loai === loai && x.id === id ? { ...x, ten } : x))); } catch {}
+      veChipVuaXem();
     }
     function docVuaXem() {
       try { return JSON.parse(localStorage.getItem(KHOA_VUA_XEM) || "[]"); } catch { return []; }
@@ -1063,7 +1070,7 @@
         const { error } = await sb.from(bang).update({ [cot]: moi }).eq("id", id);
         if (error) { el.textContent = cu; toast("Không lưu được: " + error.message, true); return; }
         toast("Đã lưu");
-        el.dispatchEvent(new CustomEvent("da-sua", { bubbles: true, detail: { moi, cu } }));
+        el.dispatchEvent(new CustomEvent("da-sua", { bubbles: true, detail: { moi, cu, id } }));
       };
       o.addEventListener("keydown", e => {
         if (e.key === "Enter") { e.preventDefault(); ketThuc(true); }
@@ -2503,7 +2510,8 @@
       const { error } = await sb.from("vocab_set_assignments").update({ deadline: d, deadline_done: false }).eq("id", asgId);
       if (error) return toast("Không dời được hạn: " + error.message, true);
       toast("Đã dời hạn sang " + fmtDate(d));
-      lamMoiChuong();
+      if (document.getElementById("ac-tondong")) await tdLamMoiTaiCho();   // bấm từ bảng "từ chưa xếp được": bảng đổi theo
+      else lamMoiChuong();
       return true;
     }
 
@@ -2608,9 +2616,10 @@
 
     function moBangTonDong() {
       if (!_tonDong.tongTu) return toast("Không còn từ nào đang chờ");
-      moPanel(`🕒 ${_tonDong.tongTu} từ chưa xếp được vào buổi ôn nào`, tdBangHtml(), { rong: true });
+      moPanel(tdTieuDe(), tdBangHtml(), { rong: true });
       tdDongBoO();
     }
+    const tdTieuDe = () => `🕒 ${_tonDong.tongTu} từ chưa xếp được vào buổi ôn nào`;
 
     function tdBangHtml() {
       const { ems, cap } = _tonDong;
@@ -2732,8 +2741,8 @@
       bustQueryCache();
       pgStat._loaded = false;
       await lamMoiChuong();             // tính lại _tonDong — chỉ khi chuông đang có số
-      const than = document.querySelector("#panel-root .panel-than");
-      if (!than) return;                // panel đã bị đóng trong lúc chờ mạng
+      const than = document.getElementById("ac-tondong")?.parentNode;
+      if (!than) return;                // panel đã bị đóng (hoặc thay bằng panel khác) trong lúc chờ mạng
       if (!_tonDong.tongTu) { dongPanel(); return toast("Đã xử lý hết — không còn từ nào tồn"); }
       // ⚠️ CHỤP TRẠNG THÁI MỞ TRƯỚC KHI GHI ĐÈ innerHTML.
       // Bảng này lồng nhiều tầng và có em 14 bộ. PG mở vài em ra so sánh rồi bấm
@@ -2743,6 +2752,7 @@
       // nên phần khôi phục window.scrollY trong restoreOpen không cứu được.
       const snap = snapOpen(than), cuonCu = than.scrollTop;
       than.innerHTML = tdBangHtml();
+      document.querySelector("#panel-root .panel-dau b").textContent = tdTieuDe();
       restoreOpen(than, snap);
       than.scrollTop = cuonCu;
       tdDongBoO();
@@ -3608,7 +3618,7 @@
         hoan: () => { c.name = cu; document.querySelectorAll(`[data-class-name="${id}"]`).forEach(e => e.textContent = cu); },
         viec: "đã đổi tên lớp"
       });
-      if (duoc) await hoiDoiTenThuMuc(id, cu, name);
+      if (duoc) { doiTenVuaXem("lop", id, name); await hoiDoiTenThuMuc(id, cu, name); }
     }
     // Thư mục của lớp mang tên lớp; web nhận ra nó THEO TÊN (loaiFolder). Đổi 8A1 → 9A1 mà giữ thư mục
     // "Lớp 8A1" thì cả thư mục rơi khỏi "Theo lớp" xuống "Kho chung" (vòng 2 K2-5).
@@ -3803,6 +3813,7 @@
         const { error: eLs } = await sb.from("student_class_history").insert({ student_id: id, old_class_id: s.class_id, new_class_id: newClass });
         if (eLs) toast("Đã lưu thông tin, nhưng chưa ghi được lịch sử chuyển lớp: " + eLs.message, true);
       }
+      doiTenVuaXem("hs", id, name);
       closeModal(); toast("Đã lưu thông tin"); loadClasses();
     }
     async function delStudent(id) {
@@ -4225,6 +4236,7 @@
         const body = (d && d.querySelector(".folder-body")) || document.querySelector("#sets-groups .folder-body");
         if (body) body.appendChild(row); else row.remove();
       });
+      demBoThuMuc();
       let idx = 0; const ups = [];
       document.querySelectorAll("#sets-groups .folder-body").forEach(body => {
         const gid = body.dataset.folder || null;
@@ -4637,6 +4649,16 @@
               : `<span class="ke-mo">bộ cuối ›</span>`}`;
     }
 
+    // Bộ đang mở (dòng vocab_sets). Tên / thư mục / mô tả vừa lưu phải vào cả đây lẫn `sets`: đường dẫn, ô chọn bộ và
+    // Nhân bản đều đọc từ hai chỗ này — trước đây tên to đổi mà mọi chỗ khác vẫn tên cũ (D1 A59).
+    let _boDangMo = null;
+    function capNhatBo(id, moi) {
+      [_boDangMo, ...sets].forEach(x => { if (x?.id === id) Object.assign(x, moi); });
+      if (moi.title) doiTenVuaXem("bo", id, moi.title);
+      if (_boDangMo) veDauTrangBo(_boDangMo, groups);
+    }
+    document.getElementById("sd-title").addEventListener("da-sua", e => capNhatBo(e.detail.id, { title: e.detail.moi }));
+
     // ============ CHI TIẾT BỘ ============
     // ⚠️ curSetId CHỈ đổi khi bộ mới đã về và tiêu đề đổi theo (RS-T2): đổi lúc bấm thì trong lúc chờ, "Lưu từ này" / "Lưu mô tả"
     // ghi vào bộ khác với tiêu đề. Bấm nhanh hai bộ thì chỉ lượt bấm SAU CÙNG được vẽ.
@@ -4684,7 +4706,7 @@
       oTen.textContent = s.title;
       // Ý8: nạp thông tin để bấm đúp sửa được ngay tại chỗ
       oTen.dataset.bang = "vocab_sets"; oTen.dataset.cot = "title"; oTen.dataset.id = s.id;
-      veDauTrangBo(s, gr || []);
+      _boDangMo = s; capNhatBo(s.id, s);
       ghiVuaXem({ loai: "bo", id: s.id, ten: s.title });
       document.getElementById("sd-desc").value = s.description || "";
       document.getElementById("sd-group").innerHTML = `<option value="">— Không thư mục —</option>` +
@@ -4720,13 +4742,17 @@
       openSetDetail(curSetId);
     }
     async function saveSetGroup() {
-      const { error } = await sb.from("vocab_sets").update({ group_id: document.getElementById("sd-group").value || null }).eq("id", curSetId);
+      const bo = curSetId, group_id = document.getElementById("sd-group").value || null;
+      const { error } = await sb.from("vocab_sets").update({ group_id }).eq("id", bo);
       if (error) return toast("Chưa lưu được thư mục: " + error.message, true);
+      capNhatBo(bo, { group_id });
       toast("Đã lưu thư mục");
     }
     async function saveSetDesc() {
-      const { error } = await sb.from("vocab_sets").update({ description: document.getElementById("sd-desc").value.trim() || null }).eq("id", curSetId);
+      const bo = curSetId, description = document.getElementById("sd-desc").value.trim() || null;
+      const { error } = await sb.from("vocab_sets").update({ description }).eq("id", bo);
       if (error) return toast("Chưa lưu được mô tả: " + error.message, true);
+      capNhatBo(bo, { description });
       toast("Đã lưu mô tả");
     }
 
@@ -7968,7 +7994,15 @@
       if (loi) return toast("Không giao được: " + loi.message, true);
       toast(`Đã giao ${chon.length} từ · ${keoLich.length} từ ôn lại, ${themMoi.length} từ mới`);
       dongPanel();
-      openStudentProgress(sid);
+      // Thầy phải thấy ngay từ vừa giao (D1 B21): bỏ bộ lọc còn nhớ — nó giấu mất từ mới — và mở sẵn bộ có từ đó.
+      const boMoi = new Set([..._giaoYeu, ..._giaoDs].filter(w => chon.includes(w.id)).map(w => "s:" + w.set_id));
+      ["dt-folder", "dt-set", "dt-status", "dt-search"].forEach(id => { document.getElementById(id).value = ""; });
+      luuMotLoc("dt-status", "");
+      await openStudentProgress(sid);
+      if (cur?.student.id !== sid) return;
+      document.querySelectorAll("#dt-body details[data-key]").forEach(d => {
+        if (boMoi.has(d.dataset.key)) d.open = d.parentNode.closest("details").open = true;
+      });
     }
 
     // Mục 3 — badge nhỏ trên dòng BỘ: đến hạn hôm nay · quá hạn 1 ngày · quá hạn ≥2 ngày.
@@ -8338,9 +8372,11 @@
       // đang học bình thường, nên nó phải hiện CẢ nhãn chờ duyệt LẪN tình trạng
       // học thật (quá hạn / bậc mấy) — PG cần thấy em đang học tới đâu rồi mới
       // quyết định có cho nghỉ hay không.
+      // giao thêm từ / "Ôn hôm nay" đặt sẵn bậc 1: em chưa trả lời câu nào thì chưa phải "Đang học"
+      const moiGiao = st?.stage === 1 && !t && !st.last_result_date && !st.auto_qua_han;
       const nhanHoc = `${overdueBadge(st)}<span class="badge ${st?.auto_qua_han ? "orange" : st?.stage === 5 ? "green" : ""}"
              ${st?.auto_qua_han ? 'title="Máy tự đưa vào ôn vì bộ trễ hạn — em chưa trả lời câu nào"' : ""}
-             >${stageLabel(st, r._fc)}</span>`;
+             >${moiGiao ? "mới giao, chưa học" : stageLabel(st, r._fc)}</span>`;
       const state = retired
         ? `<span class="badge">${icon("check")} đã cho nghỉ</span>`
         : (pending ? `<span class="badge orange" title="Em xin nghỉ từ này — trong lúc chờ, em vẫn phải học nó bình thường">${icon("check")} chờ duyệt</span>` : "") + nhanHoc;
