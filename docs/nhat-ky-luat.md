@@ -2362,3 +2362,16 @@ Báo cáo + số đo: `docs/ra-soat/2026-12-24-sql-gom-so.md`.
 - **Tiến độ của thầy bỏ hai nhịp:** số "đã thuộc" là bậc 5, có sẵn trong trạng thái từ. Trước đó trang vẫn tải lượt đầu ngày
   của cả trường để tính một con số không màn nào hiện. In báo cáo tự đọc `docFodChoMucNho` + `docSrsCuaEm` từng em.
 - Đổi "từ nào còn việc" (vd thêm cờ mới buộc từ vào bài ôn) → sửa cả điều kiện `viec` trong `srs_gon` bằng file V mới.
+
+### 6a-d2-em. TRANG EM — SỐ KHỚP NHAU (25/12/2026, thầy: "Duyệt theo lời khuyên")
+
+Bàn giao đủ chỗ hiện từng số: `docs/superpowers/specs/ban-giao-d2-e.md`.
+- **B1 · A19** Một luật đếm cho Trang chủ, chi tiết bộ, Tiến độ: `congTuEm` / `laTuDaHoc`. "Còn yếu" là một phần của "đang học".
+- **B3** Em rút được lời xin nghỉ khi thầy chưa duyệt (`rutXinNghi`): chỉ trả hai cờ, lọc `self_retired = true` ngay trong lệnh ghi
+  để không lật quyết định thầy vừa duyệt.
+- **B6** "mỗi 7 ngày được giữ 1 lần"; chuỗi đứt thì nói vì sao (`lyDoDutChuoi`). Luật đếm chuỗi KHÔNG đổi.
+- **B7 · A22** Chỉ còn phải làm lại thì nói rõ mấy từ sai, mấy từ bỏ qua (`tuCanLamLai`).
+- **B9 · D1b** `lichTuHtml`: từ trong bài hôm nay chỉ ghi "ôn hôm nay"; từ máy đẩy ghi "chưa học · trễ hạn N ngày" như thẻ bộ.
+- **B10** "Học bộ tiếp theo": trễ hạn → sắp tới hạn → được giao → bộ chung; chỉ bộ còn từ chưa học.
+- **B11** Nghe rồi viết: đã bấm "xem từ bằng chữ" thì câu đó tính như Bỏ qua.
+- **B14** 0–3 giờ: tab Ôn tập coi buổi hôm qua còn dở là "đang làm dở" như Trang chủ (`gopBuoiHomQua`, chỉ để hiện).

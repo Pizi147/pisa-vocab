@@ -77,8 +77,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const loi = [];
       if (!/— 5 từ/.test(r.cta)) loi.push("nút chính: " + r.cta);
       if (/Xong mục tiêu|xong hết việc/.test(r.goal)) loi.push("khối Hôm nay chúc xong: " + r.goal);
-      // B3 20/12: số 5 chỉ còn ở nút chính (bỏ câu "Còn N từ…"); khối Hôm nay vẫn phải nói là CHƯA xong
-      if (!/Ôn xong là bắt đầu chuỗi mới/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
+      // D2 A22 (25/12): khối Hôm nay nói rõ 5 từ ấy là từ SAI phải làm lại (trước đây chỉ "Ôn xong là…" cạnh "đã làm 20/20")
+      if (!/Còn 5 từ sai cần làm lại để bắt đầu chuỗi mới/.test(r.goal)) loi.push("khối Hôm nay không nhắc còn việc: " + r.goal);
       return loi.length ? loi.join(" · ") : true;
     }));
     await check("RÀ SOÁT 20/12 R1#1: mục quá hạn đã xong 1 lượt (còn 3 sai) — nút, khối Hôm nay, ô Cần ôn, câu chuỗi chỉ đếm 20 từ bắt buộc", () =>
@@ -821,7 +821,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     RPC_BAT = V21_BAT = V22_BAT = V23_BAT = true; RPC_VER = 26;
     return () => { ({ RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT } = cu); };
   } });
-  const kbNgay = (ten, kb, o = {}) => check("VÒNG 2 K1 " + ten, async () => {
+  const kbNgay = (ten, kb, o = {}, dau = "VÒNG 2 K1 ") => check(dau + ten, async () => {
     const { bang, loi } = await chayKB({ ngayDau: "2027-01-04", soNgay: 21, ...require("./kich-ban-ds")[kb], ...o });
     if (!bang.length) return "kịch bản không chạy ngày nào";
     return loi.length ? loi.slice(0, 3).join(" · ") + (loi.length > 3 ? ` (+${loi.length - 3})` : "") : true;
@@ -836,7 +836,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   await kbNgay("đổi lớp: từ lớp cũ vẫn ôn → ô 'Ngày học' xét ngưỡng 20 từ bằng cùng con số với chuỗi", "doiLopNgay", { soThay: false });
   await kbNgay("ôn xong lúc mới có 8 từ, học thêm cho đủ 15 trong ngày: có chuỗi hôm nay", "duTuGiuaNgay", { soThay: false });
   await kbNgay("ôn xong bấm thẳng tab Ôn tập: không ghi 'em đã làm 0 từ'", "sangHub", { soThay: false });
-  const d2Ngay = (ten, kb, o) => kbNgay("— D2 " + ten, kb, { soThay: false, ...o });
+  const d2Ngay = (ten, kb, o) => kbNgay(ten, kb, { soThay: false, ...o }, "D2 ");
   await d2Ngay("B1 · B3: xin nghỉ → rút → xin lại lúc 0:05 → thầy duyệt → bỏ ngày → học lại: Trang chủ, chi tiết bộ, Tiến độ cùng số mỗi ngày", "xinNghiRut");
   await d2Ngay("B14: 0:10 còn buổi dở của hôm qua → tab Ôn tập ghi 'Làm tiếp', cùng số câu với Trang chủ; 3:05 thì thôi", "hubQuaDem");
   await check("VÒNG 2 K1 Tiến độ: nhịp học là 7 NGÀY trượt nên ghi '7 ngày qua', không ghi 'Tuần này'; vắng 1 tuần không gọi là 'tuần đầu tiên'", () => {

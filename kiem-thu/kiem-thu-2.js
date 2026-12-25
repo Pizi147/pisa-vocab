@@ -1726,7 +1726,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const so = { "trang chủ": em.chuoi, "biểu đồ": +layChiSo(em.bd, "Đạt chuỗi"), "bản in (trang thầy)": thay.chuoi, game };
       if (Object.values(so).some(v => v !== 6)) return "khác nhau hoặc khác 6: " + JSON.stringify(so);
       const dd = ds(-4).slice(8, 10) + "/" + ds(-4).slice(5, 7);
-      if (!em.loi.includes("🧊 Hôm " + dd + " được giữ chuỗi (mỗi tuần 1 ngày)")) return "thiếu câu 🧊: " + em.loi;
+      if (!em.loi.includes("🧊 Hôm " + dd + " được giữ chuỗi (mỗi 7 ngày được giữ 1 lần)")) return "thiếu câu 🧊: " + em.loi;
       return true;
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); await FA.win.eval(`bustQueryCache()`); }
   });

@@ -1458,6 +1458,11 @@ function chonNghiaXoayVong(w, need) {
 
 // ============================================================
 // TRẠNG THÁI TỪNG DẠNG BÀI của 1 bộ (cho màn chọn dạng)
+// Bộ này có câu cho dạng `mode` không — để "Nên làm trước" không trỏ vào dạng mở ra là "Chưa có bài" (thầy duyệt 25/12, ý 8).
+// Chỉ bốn dạng của nhóm ấy: hai dạng điền từ cần câu trong kho, gõ theo nghĩa cần nghĩa, nghe cần mỗi từ.
+function coCauChoDang(words, mode) {
+  return words.some(w => MODES_V3[mode].bank ? w._availQ(mode).length : mode === "listen_type" || sensesOf(w, "def").length);
+}
 // Trả về map: mode -> { inProgress: session|null, completedToday, completedTotal }
 // ============================================================
 // Đếm số dòng khớp điều kiện mà KHÔNG tải dòng nào về (HEAD + count).
@@ -5485,6 +5490,13 @@ function gopAnhMucOn(fixed, phienBaiTap) {
     });
   });
   return fixed;
+}
+
+// Trạng thái mục cho tab Ôn tập: buổi HÔM QUA còn dở (0h–3h) cũng là "đang làm dở" của mục đó — Trang chủ ghi "Làm tiếp bài đang dở"
+// mà Ôn tập từng ghi mục ấy như chưa làm (B14, 25/12/2026). Chỉ để HIỆN: luật xong mục / chuỗi vẫn đọc trạng thái gốc của hôm nay.
+function gopBuoiHomQua(bk, status) {
+  return !bk?.phienHomQua?.length ? status
+    : { ...status, inProg: { ...Object.fromEntries(bk.phienHomQua.map(s => [s.mode, s])), ...status.inProg } };
 }
 
 // Còn lại bao nhiêu của một mục — trả về CẢ HAI con số, vì hai màn hình cần hai

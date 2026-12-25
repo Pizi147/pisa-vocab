@@ -2773,8 +2773,8 @@ details.card > summary:hover { color: var(--accent); }
 
 /* Thẻ kết quả: số to trên ô nền NHẠT trạng thái (đúng xanh nhạt · sai đỏ nhạt · bỏ qua
    rãnh) — không viền, không khối màu đặc. Chữ trong ô luôn nói "đúng/sai", không chỉ màu. */
-.man-xong { text-align: center; padding: var(--s-6) var(--s-5) var(--s-5); }
-.man-xong h2 {
+.man-xong, .man-tam { text-align: center; padding: var(--s-6) var(--s-5) var(--s-5); }   /* .man-tam: số đã có, đang chờ phần còn lại */
+.man-xong h2, .man-tam h2 {
   font-weight: 700; line-height: 1.15;
   font-size: clamp(1.6rem, 6.5vw, 2rem); margin: 0 0 var(--s-4); text-wrap: balance;
 }
@@ -2794,7 +2794,7 @@ details.card > summary:hover { color: var(--accent); }
 .man-xong .nut-hang > button { min-height: 48px; }
 .man-xong .xong-ghi { font-size: .82rem; }
 @media (max-width: 560px) {
-  .man-xong { padding: var(--s-5) var(--s-4); }
+  .man-xong, .man-tam { padding: var(--s-5) var(--s-4); }
   /* Trên điện thoại hàng trên xếp dọc cho dễ bấm; hàng dưới vẫn nằm ngang vì
      ba nút ngắn, xếp dọc là đẩy khối "xong hết hôm nay" xuống quá sâu. */
   .nut-hang > button { width: 100%; }
@@ -3250,7 +3250,8 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
    Hàng đầu dùng chung .bai-dau: nút ✕ tròn · thanh tiến độ dày 14px · "i/N".
    Đường dẫn #crumb ẩn trong bài (spec §5: chỉ còn ✕ + thanh + số câu) — setCrumb
    vẫn chạy như cũ, chỉ không hiện. */
-body.dang-lam-bai #crumb { display: none; }
+body.dang-lam-bai :is(#crumb, #cau-cho-gui) { display: none; }
+.cau-cho-gui { color: var(--muted); font-size: .9rem; margin: 0 0 var(--s-3); }
 /* Pop sticker đợt 2: trong phiên ẩn logo + nút tài khoản (spec §5: chỉ ✕ + tiến độ).
    Máy tính vẫn có hàng tab để thoát, nhưng KHÔNG tô "Trang chủ" như đang ở đó. */
 body.dang-lam-bai .topbar .brand, body.dang-lam-bai #tai-khoan { display: none; }
