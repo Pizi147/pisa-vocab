@@ -29,6 +29,11 @@ Tệp đổi: `vocab-app/hoc-sinh.html`, `vocab-app/js/engine3.js` (2 chỗ nh�
 - Chỉ gửi trong ngày (buổi hôm qua: tới 3 giờ sáng). Kho đóng dấu giờ lúc nhận nên gửi muộn sẽ chiếm "lượt đầu" của hôm nay. Quá ngày thì bỏ; bài tập còn dở thì em gặp lại câu đó.
 - Gửi xong câu cuối buổi ôn thì vá luôn dấu ngày.
 
+### Sửa sau soát mã của điều phối (R1–R3, đã gộp bản có D1-T)
+- **R1** mỗi màn từng đợi lượt gửi tới cùng (mạng treo: 9–15 giây khung xám). Nay `guiTruoc` đợi tối đa 1,5 giây tính từ lúc bắt đầu gửi; gửi xong muộn thì Trang chủ / Ôn tập / Tiến độ / Chọn dạng bài tự vẽ lại. Trang bộ từ không tự vẽ lại (giữ ô tìm + chỗ cuộn), mở lại là có số mới.
+- **R2** khoá trả lời (`answering`) nay thuộc về từng buổi: `moManBai` mở khoá cũ, `nhaKhoa` + các hẹn giờ của buổi cũ không đụng khoá buổi mới. `veBaiVuaMo` đọc bản chụp `_cauLucMo` lấy lúc bắt đầu mở bài, nên lượt cũ tới kho đúng lúc đó câu cũng không hiện như mới.
+- **R3** kho từ chối thật → bỏ câu, băng báo một lần, vào bài gặp lại câu. Kèm sửa `laLoiMang` (engine3.js): "statement timeout" (57014) mất mã khi bị gói lại nên từng bị coi là rớt mạng.
+
 ## Không tái hiện
 - **A22**: chạy 4 kiểu làm bài (đúng hết · sai vài từ · bỏ qua · sai hết 3 lượt). Ôn xong thật thì nút đổi, Bài tập không bị chặn. "đã làm 3/3 từ" đi cùng "Ôn tập hôm nay — 2 từ" chỉ có khi em còn từ SAI phải làm lại — đúng luật mục hôm nay (tối đa 3 lượt). Em-4 dùng phím bấm bừa nên còn 4 từ sai. Số đúng, chữ dễ hiểu nhầm → gợi ý đợt 2: "đã làm 5/5 từ · còn 4 từ sai cần làm lại".
 

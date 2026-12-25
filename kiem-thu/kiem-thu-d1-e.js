@@ -9,7 +9,7 @@ const cho = ms => new Promise(r => setTimeout(r, ms));
 module.exports = async function ({ browser, APP, ghi, loc = null }) {
   // mang.kieu: tot · mat (rớt ngay) · cham (mang.ms mỗi lượt) · treo · tre (kho nhận, trả lời không về) ; mang.hong(b) = true → riêng lượt ấy rớt
   const moEm = async ({ rong = 390, cao = 844, toi = false, sua = null, vao = true, chanCode = 0, huongDan = false } = {}) => {
-    const W = await moWebGia({ thuMuc: APP }), mang = { kieu: "tot", ms: 2000, hong: null, goi: [] };
+    const W = await moWebGia({ thuMuc: APP }), mang = { kieu: "tot", ms: 2000, hong: null, xuLy: null, goi: [] };   // xuLy(b, r) → true: phép thử tự lo lượt ấy
     if (sua) sua(W.DB);
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: rong < 700, hasTouch: rong < 700, colorScheme: toi ? "dark" : "light" });
     const p = await ctx.newPage(), loiJs = [];
@@ -18,6 +18,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
       const b = JSON.parse(r.request().postData() || "{}"), k = mang.kieu;
       mang.goi.push(b);
       if (mang.hong && mang.hong(b)) return r.abort();
+      if (mang.xuLy && await mang.xuLy(b, r)) return;
       if (k === "treo") return;
       if (k === "mat") return r.abort();
       if (k === "cham") await cho(mang.ms);
@@ -271,6 +272,45 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     const ss = W.DB.study_sessions.find(s => giu[1].includes(s.id)); ss.current_index = 2; await nap(giu[1]);
     if (luotMoi(W, truoc).length) L.push("gửi câu mà buổi đã qua");
     if (await p.evaluate(() => Object.keys(docCauCho()).length)) L.push("máy còn giữ");
+  });
+
+  // ---- soát mã sau khi gộp (R1–R3) ----
+  const laGhi = b => b.rpc === "ghi_luot_tra_loi_v15";
+  em("D1 R1: có câu giữ trong máy mà lượt gửi bị treo → Trang chủ, Ôn tập, bộ từ vẫn hiện số trong 3 giây; gửi xong muộn thì số tự mới, câu vào kho một lần", {}, async (M, L) => {
+    const { p, W, mang } = M; const truoc = W.DB.question_attempts.length;
+    await p.locator("#cta-main").click(); await p.waitForSelector("#session-area .the-de"); await chonMatMang(M);
+    mang.kieu = "tot"; mang.xuLy = async b => laGhi(b);                      // riêng lượt ghi treo, đọc vẫn chạy
+    const do_ = async (ten, viec, xong) => { const t0 = Date.now(); await viec(); await xong().catch(() => {}); const g = (Date.now() - t0) / 1000; if (g > 3) L.push(`${ten}: ${g.toFixed(1)} giây`); };
+    await do_("Trang chủ", () => p.reload({ waitUntil: "load" }), () => xongTrangChu(p));
+    await do_("Ôn tập", () => p.locator("#nav-review").click(), () => p.waitForSelector("#rh-khoi .rh-nut", { timeout: 9000 }));
+    await do_("Bộ từ", () => p.evaluate(() => { openSet("set1"); }), () => p.waitForSelector("#set-words .word-row", { timeout: 9000 }));
+    await p.locator("#nav-home").click(); await xongTrangChu(p);
+    if (!/đã làm 0\//.test(await p.locator("#goal-card").innerText())) L.push("cảnh thử sai: câu đã vào kho");
+    mang.xuLy = null; await p.waitForFunction(() => /đã làm [1-9]/.test(document.getElementById("goal-card").innerText), null, { timeout: 14000 }).catch(() => L.push("gửi xong mà Trang chủ giữ số cũ"));
+    if (luotMoi(W, truoc).length !== 1) L.push("kho thêm " + luotMoi(W, truoc).length);
+  });
+  em("D1 R2: chọn sai, lưu treo, ✕ rồi mở lại ngay → câu hiện đã chọn và khoá, không chọn lại được; lưu xong đúng một dòng 'sai'", {}, async (M, L) => {
+    const { p, W, mang } = M; await vaoBai(p); const truoc = W.DB.question_attempts.length; mang.xuLy = async b => laGhi(b);
+    await traLoi(p, false); const sai = await p.locator(".choice.wrong").innerText(); await cho(200); await p.locator("#view-session .nut-thoat").click(); await vaoBai(p); await cho(300);
+    const xem = async luc => { const o = await p.evaluate(() => ({ mo: document.querySelectorAll(".choice:not(:disabled)").length, sai: document.querySelector(".choice.wrong")?.innerText }));
+      if (o.mo || o.sai !== sai) L.push(`${luc}: ${o.mo} ô còn bấm được, ô sai «${o.sai}», đúng ra «${sai}»`); };
+    await xem("vừa mở lại"); await p.keyboard.press("1"); await cho(4800); await xem("sau khi lượt cũ quá 4,5 giây");
+    mang.xuLy = null; await p.waitForSelector("#btn-next", { timeout: 15000 }).catch(() => L.push("lưu xong mà không đi tiếp"));
+    const moi = luotMoi(W, truoc); if (moi.length !== 1 || moi[0].result !== "wrong") L.push("kho: " + JSON.stringify(moi.map(a => a.result)));
+  });
+  em("D1 R2: câu gõ, lưu treo, ✕ rồi mở lại ngay → ô gõ khoá, còn chữ em đã gõ", {}, async (M, L) => {
+    const { p, mang } = M; await vaoBai(p, "Gõ từ theo nghĩa"); mang.xuLy = async b => laGhi(b);
+    await traLoi(p, false); await cho(200); await p.locator("#view-session .nut-thoat").click(); await p.evaluate(() => { moBaiTap("meaning_type"); }); await vanHoc(p); await p.waitForSelector("#type-input"); await cho(400);
+    const o = await p.evaluate(() => { const i = document.getElementById("type-input"); return { khoa: i?.disabled, chu: i?.value }; }); if (!o.khoa || o.chu !== "zzz") L.push(JSON.stringify(o));
+  });
+  em("D1 R3: kho từ chối có mã lỗi (57014) → câu bị bỏ khỏi máy, báo em một lần, đổi tab không gửi lại; vào bài thì gặp lại câu đó", {}, async (M, L) => {
+    const { p, W, mang } = M; await vaoBai(p); const truoc = W.DB.question_attempts.length; await chonMatMang(M); mang.kieu = "tot"; let lan = 0;
+    mang.xuLy = async (b, r) => { if (!laGhi(b)) return false; lan++; await r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }) }); return true; };
+    await p.reload({ waitUntil: "load" }); await xongTrangChu(p); await cho(500);
+    if (await p.evaluate(() => Object.keys(docCauCho()).length)) L.push("máy còn giữ"); if (!lan) L.push("cảnh thử sai: chưa gửi lần nào");
+    const bao = p.locator('[data-cb="cau-cho"]'); if (!await bao.count()) L.push("không báo em"); else { if (/57014|statement/.test(await bao.innerText())) L.push("chữ máy: " + await bao.innerText()); await bao.locator(".cb-x").click(); }
+    const cu = lan; await p.locator("#nav-review").click(); await cho(700); await p.locator("#nav-progress").click(); await cho(700); if (lan !== cu) L.push("đổi tab vẫn gửi lại " + (lan - cu)); if (await bao.count()) L.push("báo lần hai");
+    mang.xuLy = null; await vaoBai(p); if (await p.locator(".choice:not(:disabled)").count() !== 4 || luotMoi(W, truoc).length) L.push("vào bài không gặp lại câu");
   });
 
   // ---------- E3 · mất mạng ở màn phụ ----------

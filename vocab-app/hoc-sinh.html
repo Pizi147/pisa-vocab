@@ -1708,12 +1708,13 @@
     // MỞ MÀN BÀI (chung cho bài ôn + bài tập): xoá đầu đề và phiên của bài TRƯỚC. curSession chỉ có khi bài mở thật; các màn
     // báo trước bài ("Nên làm mục quá hạn trước", "Không còn bài"…) để null, nên ✕ / Back biết em chưa làm gì và về đúng
     // nơi em vào theo _manBaiOn (D1 A5 · A6). Trả về hàm hỏi "em còn ở đúng màn này không" — tải xong muộn thì đừng vẽ đè.
-    let _manBaiOn = false, _luotMoBai = 0;
+    let _manBaiOn = false, _luotMoBai = 0, _cauLucMo = {};
     const laBaiOn = () => curSession ? curSession.kind === "daily_review" : _manBaiOn;
     const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
     function moManBai(baiOn, nhan, chuCho) {
       const luot = ++_luotMoBai;
-      curSession = null; _manBaiOn = baiOn;
+      curSession = null; _manBaiOn = baiOn; _cauLucMo = docCauCho();
+      answering = false;     // khoá của bài TRƯỚC (câu còn đang lưu lúc em ✕) không được chặn bài này (soát mã R2)
       switchView("session");
       document.getElementById("session-label").textContent = nhan;
       document.getElementById("bai-dem").textContent = "";
@@ -3690,7 +3691,8 @@
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>
           <p class="ph-go"><b>${esc(dapAn)}</b></p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
+        const phien = curSession;
+        setTimeout(() => { if (curSession === phien) { answering = false; renderQuestion(); } }, CHO_SAU_DUNG_MS);
         return;
       }
       loaKetQua(`${skipped ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
@@ -3796,8 +3798,9 @@
     }
     // Gửi ngầm mọi câu đang giữ; trả về số câu vừa vào kho. Gọi ở đầu mỗi màn (guiTruoc) và lúc máy báo có mạng lại — không hẹn giờ,
     // không dò mạng. Đọc buổi hụt = chưa có mạng → thôi ngay, câu vẫn nằm trong máy.
-    let _dangGuiCho = null;
+    let _dangGuiCho = null, _hanChoGui = 0, _guiTre = false;   // _guiTre: có màn đã vẽ mà không đợi lượt gửi này → gửi xong phải vẽ lại
     function guiCauCho() {
+      if (!_dangGuiCho) { _hanChoGui = Date.now() + CHO_GUI_MS; _guiTre = false; }
       return _dangGuiCho || (_dangGuiCho = _guiCauChoThat()
         .catch(e => { console.warn("Gửi câu đang giữ:", e?.message || e); return 0; })
         .finally(() => { _dangGuiCho = null; }));
@@ -3814,25 +3817,48 @@
         catch (e) {
           if (laLoiMang(e?.goc || e)) break;
           console.warn("Gửi câu đang giữ:", e?.message || e);
-          if (!e?.tuDaXoa) continue;                 // kho từ chối câu này: giữ lại, đừng chặn các câu khác
-        }                                            // từ vừa bị xoá khỏi bộ: bỏ, vào bài thì boQuaCauHong lo
+          // Kho từ chối thật (không phải mạng): gửi lại cũng hỏng y vậy → bỏ, báo em MỘT lần (soát mã R3). Buổi vẫn đứng ở câu
+          // đó nên em gặp lại câu. Từ vừa bị xoá khỏi bộ thì khỏi báo: vào bài boQuaCauHong lo.
+          if (!e?.tuDaXoa) {
+            bangCanhBao("cau-cho", "Có một câu web chưa lưu được — vào lại bài đó em làm lại câu này nhé.");
+            delete _cauLucMo[id];                    // em đang mở đúng buổi đó: hỏi lại câu, đừng trả lời hộ câu vừa bỏ
+          }
+        }
         boCau(id, c.o);
       }
-      // Câu vừa gửi có thể là câu CUỐI của buổi ôn → vá luôn dấu ngày, em không phải ghé Trang chủ mới giữ được chuỗi
-      if (so) { danhDauBucketsCu(); toast("Đã lưu câu em làm lúc mất mạng"); vaDauNgay(); }
+      if (so) {
+        toast("Đã lưu câu em làm lúc mất mạng");
+        const dangTai = _bucketsDangTai;             // gói đang tải dở có thể đã đọc TRƯỚC khi câu vào kho
+        const lamMoi = () => {
+          danhDauBucketsCu();
+          vaDauNgay();   // có thể là câu CUỐI của buổi ôn → vá luôn dấu ngày, em không phải ghé Trang chủ mới giữ được chuỗi
+          if (_guiTre || dangTai) ({ home: showHome, "review-hub": showReviewHub, progress: showMyProgress, modes: openModePicker })[curView]?.();
+        };
+        if (dangTai) dangTai.catch(() => {}).then(lamMoi); else lamMoi();
+      }
       return so;
     }
-    const guiTruoc = async () => { if (Object.keys(docCauCho()).length) await guiCauCho(); };
-    window.addEventListener("online", async () => {
+    // Đợi lượt gửi một chút để màn vẽ ra đã có số mới; quá CHO_GUI_MS (tính từ lúc BẮT ĐẦU gửi, không tính lại ở từng màn) thì vẽ
+    // luôn, gửi xong tự làm mới. Đợi tới cùng là mạng treo thì màn nào cũng đứng khung xám 8–40 giây (soát mã R1).
+    const CHO_GUI_MS = 1500;
+    async function guiTruoc() {
+      if (!Object.keys(docCauCho()).length) return;
+      let hen;
+      const gui = guiCauCho();
+      await Promise.race([gui, new Promise(r => { hen = setTimeout(() => { _guiTre = true; r(); }, Math.max(0, _hanChoGui - Date.now())); })]);
+      clearTimeout(hen);
+    }
+    window.addEventListener("online", () => {
       document.querySelector("#session-area #btn-luu-lai:not(:disabled)")?.click();
-      if (Object.keys(docCauCho()).length && await guiCauCho())
-        ({ home: showHome, "review-hub": showReviewHub, progress: showMyProgress })[curView]?.();
+      if (Object.keys(docCauCho()).length) { guiCauCho(); _guiTre = true; }
     });
     // Vừa mở bài: buổi này còn câu giữ trong máy thì trả lời lại ĐÚNG như em đã làm, qua đường thường — em thấy kết quả, hụt nữa thì
     // có thẻ Thử lại. Không bắt em làm lại, cũng không cho đổi đáp án đã lộ.
+    // Lấy bản chụp lúc BẮT ĐẦU mở bài (moManBai): lượt gửi cũ có thể tới kho giữa lúc đọc buổi và lúc vẽ câu — đọc máy lúc này thì
+    // không còn gì, câu hiện như mới dù kho đã có. Gửi lại vẫn cùng biên nhận nên chỉ nhận lại kết quả cũ.
     function veBaiVuaMo() {
       renderQuestion();
-      const c = docCauCho()[curSession.id];
+      const c = _cauLucMo[curSession.id];
       if (!c) return;
       if (!cauConDung(c, curSession)) return boCau(curSession.id, c.o);
       const item = curSession.question_order[c.o];
@@ -3852,6 +3878,9 @@
     // lúc đó là CHỜ TIẾP lượt ấy, không gửi song song (submitAnswer về muộn sẽ đẩy vị trí câu thêm lần nữa).
     // Lượt treo không trả lời thì engine tự cắt sau HAN_GUI_MS rồi gửi lại.
     const CHO_THE_LUU_MS = 4500;
+    // Trả khoá trả lời — chỉ khi khoá còn là của buổi này. Lượt lưu của buổi cũ xong muộn mà mở khoá là câu của buổi em vừa mở
+    // (đang lưu) chọn lại được sau khi đã lộ đáp án (soát mã R2).
+    const nhaKhoa = phien => { if (!curSession || curSession === phien) answering = false; };
     async function luuCau(item, goi, xong, lai = false, dang = goi()) {
       const phien = curSession, o0 = phien.current_index;
       answering = true;
@@ -3864,7 +3893,7 @@
       const luuXong = v => {
         danhDauBucketsCu();           // xem chú thích ở danhDauBucketsCu
         // em đã thoát ra (hay mở buổi khác) trong lúc chờ: câu đã vào kho, đừng vẽ đè lên màn em đang xem
-        if (curSession !== phien || curView !== "session") { answering = false; return; }
+        if (!conODay(phien)) { nhaKhoa(phien); return; }
         document.querySelectorAll("#session-area .dang-luu, #session-area .phan-hoi.luu").forEach(o => o.remove());
         answering = true;
         return xong(v);
@@ -3874,9 +3903,9 @@
         new Promise(r => { hen = setTimeout(r, CHO_THE_LUU_MS, null); })]);
       clearTimeout(hen);
       if (kq && !kq.e) return luuXong(kq.v);
-      answering = false;
+      nhaKhoa(phien);
       // Em đã thoát ra: lượt này xong muộn thì vẫn phải bỏ gói từ đến hạn cũ, không thì Trang chủ / Ôn tập còn đòi từ vừa làm
-      if (curSession !== phien || curView !== "session") { dang.then(danhDauBucketsCu, () => {}); return; }
+      if (!conODay(phien)) { dang.then(danhDauBucketsCu, () => {}); return; }
       if (kq?.e?.tuDaXoa) { boCau(phien.id, o0); return boQuaCauHong(item, phien, true); }
       document.querySelectorAll("#session-area .dang-luu").forEach(o => o.remove());
       let conBay = !kq, daBam = false;
@@ -3907,17 +3936,20 @@
     function henGioTiep() {
       const nut = document.getElementById("btn-next");
       nut.focus({ preventScroll: true });
+      const phien = curSession;
       let left = 5;
       const thao = () => SU_KIEN_DUNG.forEach(s => document.removeEventListener(s, dung, true));
       function dung() {
-        clearInterval(iv); thao(); answering = false;
+        clearInterval(iv); thao();
+        if (curSession !== phien) return;              // em đã mở bài khác: khoá và dòng đếm là của bài đó
+        answering = false;
         const d = document.querySelector(".ph-dem");
         if (d) d.textContent = "Đã dừng tự chuyển — em xem xong thì bấm Tiếp";
       }
       // đi tiếp rồi thì gỡ móc: gọi lại móc của câu đã qua là vẽ đè lên câu đang làm
       const proceed = () => { clearInterval(iv); thao(); window._reviewProceed = null; answering = false; renderQuestion(); };
       const iv = setInterval(() => {
-        if (curView !== "session") return dung();      // đã rời màn bài: không nhảy câu sau lưng em
+        if (!conODay(phien)) return dung();            // đã rời màn bài: không nhảy câu sau lưng em
         if (document.hidden) return;                   // tab đang ẩn: đứng đồng hồ, em quay lại còn đọc được lời giải
         left--; const el = document.getElementById("cd"); if (el) el.textContent = left;
         if (left <= 0) proceed();
@@ -4092,7 +4124,8 @@
       if (ok) {
         loaKetQua("Đúng");
         hienPhanHoi(`<p class="ph-tieu-de">${icon("check")} Đúng rồi!</p>`, "dung");
-        setTimeout(() => { answering = false; renderQuestion(); }, CHO_SAU_DUNG_MS);
+        const phien = curSession;
+        setTimeout(() => { if (curSession === phien) { answering = false; renderQuestion(); } }, CHO_SAU_DUNG_MS);
       } else {
         loaKetQua(`${j === -1 ? "Đã bỏ qua" : "Chưa đúng"} — đáp án: ${dapAn}`);
         // SAI: cho 5 giây để nhìn lại đáp án đúng; có nút "Tiếp →" để bỏ chờ
