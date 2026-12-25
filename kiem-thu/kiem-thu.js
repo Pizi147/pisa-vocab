@@ -13049,7 +13049,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       // ⚠️ Phải hứng { error } và DỪNG LẠI. Đổi giao diện trước rồi ghi hụt là PG
       // nhìn thấy "đã duyệt" trong khi kho vẫn để nguyên — em vẫn phải học từ đó,
       // còn PG tưởng đã xử lý xong nên không quay lại.
-      if (!/const \{ error \} = await sb/.test(m)) return `${ten} không hứng { error }`;
+      if (!/const \{ (data, )?error \} = await sb/.test(m)) return `${ten} không hứng { error }`;
       if (!/if \(error\) return toast\(/.test(m)) return `${ten} ghi hụt mà vẫn chạy tiếp`;
       // thứ tự: ghi TRƯỚC, đổi dữ liệu trong máy SAU
       const iGhi = m.indexOf("await sb.from"), iLocal = m.indexOf("r._srs.");
