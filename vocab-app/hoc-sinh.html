@@ -1843,10 +1843,9 @@
       const words = curBuckets[curReviewBucket] || [];
 
       // tóm tắt tiến độ của mục — gọn, 4 con số
-      // "Còn" hỏi tuConLai như thẻ mục ở tab Ôn tập (D2b X3): từ mới làm đúng ở bài tập thì bài ôn vẫn còn đòi. Chưa đọc được
-      // trạng thái mục thì xét như nhãn từng từ (conPhaiOn).
-      const rv = rvMoi(), tapCon = rv && tuConLai(curReviewBucket, curBuckets, gopBuoiHomQua(curBuckets, rv));
-      const con = words.filter(w => tapCon ? tapCon.has(w.id) : conPhaiOn(w.id, w._srs, curReviewBucket)).length;
+      // "Còn" hỏi ĐÚNG hàm của nhãn từng từ ngay dưới (conPhaiOn → tuConLai, D2b X3): từ mới làm đúng ở bài tập thì bài ôn
+      // vẫn còn đòi. Mục quá hạn đã xong lượt 1 thì lượt làm lại từ sai không bắt buộc → không tính "còn" (cùng nhãn).
+      const con = words.filter(w => conPhaiOn(w.id, w._srs, curReviewBucket)).length;
       const avg = words.length
         ? Math.round(words.reduce((a, w) => a + memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark), 0) / words.length) : 0;
       const weak = words.filter(w => laConYeu(w._srs, memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark))).length;
