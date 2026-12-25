@@ -3257,7 +3257,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     });
     return sai.length ? `ghi ${sai.length} dòng cho từ KHÔNG thuộc bộ quá hạn` : true;
   });
-  check("cờ auto_qua_han: 7 trường hợp của isWordDoneForDeadline", () => {
+  check("cờ auto_qua_han: 8 trường hợp của isWordDoneForDeadline", () => {
     // ⚠️ ĐỌC CỜ, KHÔNG ĐOÁN. Bản v89 đoán bằng ba dấu hiệu (bậc 1 + chưa có ngày
     // đúng + chưa có ngày trả lời) và đoán SAI: chức năng "➕ Giao thêm từ" của
     // giáo viên cũng tạo dòng y hệt (admin.html: stage 1, correct_days 0, không
@@ -3279,8 +3279,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         T("da hoc that", { stage: 2, correct_days: 3, last_result_date: "2026-08-01" }, true),
         // 6. đã tắt và giáo viên đã duyệt → xong
         T("da duyet bo", { stage: 1, is_retired: true, self_retired: false }, true),
-        // 7. em tự xin bỏ, chưa duyệt → CHƯA xong
-        T("xin bo chua duyet", { stage: 1, is_retired: true, self_retired: true }, false)
+        // 7. em xin nghỉ, chưa duyệt: đã học rồi → xong (D2b, thầy duyệt 25/12); máy đẩy, em chưa trả lời → CHƯA xong
+        T("xin nghi, da hoc", { stage: 1, is_retired: true, self_retired: true }, true),
+        T("xin nghi, may day", { stage: 1, self_retired: true, auto_qua_han: true }, false)
       ].filter(Boolean);
       return loi.length ? loi.join(" | ") : "OK";
     })()`);
@@ -7866,7 +7867,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const o2 = JSON.parse(r2);
       if (!o2.cho) return "ghi xong mà không được nhận là đang chờ duyệt";
       if (o2.nghi) return "ghi xong là từ bị coi như đã thôi học — em mất từ đó khỏi lịch ôn";
-      if (o2.hanNop) return "từ chờ duyệt bị tính là đã xong cho hạn nộp";
+      if (o2.hanNop !== (row.stage >= 1)) return `hạn nộp: từ bậc ${row.stage} đang chờ duyệt ra ${o2.hanNop}`;   // D2b: theo đã học hay chưa
       return true;
     } finally { Object.assign(goc, banSao); }
   });
@@ -8828,19 +8829,22 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return loi.length ? loi.slice(0, 2).join(" ;; ") : true;
   });
 
-  check("hạn nộp: từ ĐANG CHỜ DUYỆT vẫn tính là CHƯA XONG", () => {
-    // Nếu tính là xong thì em bấm "đã thuộc chắc" cho cả bộ là bộ lập tức trông
-    // như đã hoàn thành, PG không hay biết gì.
+  check("D2b 1: hạn nộp — từ ĐANG CHỜ DUYỆT: đã học rồi thì xong, chưa học thì CHƯA xong", () => {
+    // Chưa học mà tính là xong thì em bấm xin nghỉ cả bộ là bộ lập tức trông như đã
+    // hoàn thành. Đã học rồi thì lời xin không làm em thành trễ hạn (thầy duyệt 25/12).
     const r = S.win.eval(`JSON.stringify({
       cho_moi:  isWordDoneForDeadline({ self_retired: true, is_retired: false, stage: 0 }),
       cho_cu:   isWordDoneForDeadline({ self_retired: true, is_retired: true, stage: 0 }),
+      hoc_moi:  isWordDoneForDeadline({ self_retired: true, is_retired: false, stage: 1 }),
+      hoc_cu:   isWordDoneForDeadline({ self_retired: true, is_retired: true, stage: 3 }),
+      cho_day:  isWordDoneForDeadline({ self_retired: true, is_retired: true, stage: 1, auto_qua_han: true }),
       daDuyet:  isWordDoneForDeadline({ self_retired: false, is_retired: true, stage: 0 }),
       bac0:     isWordDoneForDeadline({ stage: 0 }),
       bac1:     isWordDoneForDeadline({ stage: 1 }),
       tuDay:    isWordDoneForDeadline({ stage: 1, auto_qua_han: true })
     })`);
     const o = JSON.parse(r);
-    const can = { cho_moi: false, cho_cu: false, daDuyet: true,
+    const can = { cho_moi: false, cho_cu: false, hoc_moi: true, hoc_cu: true, cho_day: false, daDuyet: true,
                   bac0: false, bac1: true, tuDay: false };
     for (const k in can) if (o[k] !== can[k]) return `${k}: ra ${o[k]}, đúng ra ${can[k]}`;
     return true;

@@ -44,7 +44,8 @@ const chuaHo = ten => ({ data: null, error: { message: "web giả chưa hỗ tr�
 const GIO_MAC_DINH = { question_attempts: ["answered_at"], study_sessions: ["created_at", "updated_at"], flashcard_marks: ["marked_at"],
   vocab_words: ["created_at"], students: ["created_at"], student_class_history: ["changed_at"], vocab_set_assignments: ["assigned_at"], srs_states: ["created_at", "updated_at"] };
 // Giá trị mặc định khác của kho thật (sql/: default true) — thiếu thì câu mới thêm bị coi là đang tắt.
-const GIA_TRI_MAC_DINH = { questions: { is_active: true }, exercise_bank_sentences: { is_active: true }, students: { is_active: true } };
+const GIA_TRI_MAC_DINH = { questions: { is_active: true }, exercise_bank_sentences: { is_active: true }, students: { is_active: true },
+  srs_states: { stage: 0, correct_days: 0, lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false } };   // thiếu stage là mức nhớ ra NaN% oan (D2b X2)
 const dienGio = (bang, v) => {
   const cot = GIO_MAC_DINH[bang] || [], them = GIA_TRI_MAC_DINH[bang] || {};
   if (!cot.length && !Object.keys(them).length) return v;

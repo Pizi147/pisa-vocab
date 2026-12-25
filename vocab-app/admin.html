@@ -1903,7 +1903,7 @@
         Object.entries(byStu).forEach(([sid, wids]) => {
           push(2, icon("check"), "self|" + sid, wids.length,
             `<b>${esc(stn(sid))}</b> xin nghỉ <b>${wids.length} từ</b> (${names(wids)}).
-             <span class="muted">Chưa duyệt thì các từ này vẫn tính là <b>chưa học xong</b>.</span>`,
+             <span class="muted">Từ em đã học thì tính là đã học xong khi xét hạn; từ chưa học thì chưa duyệt vẫn tính là <b>chưa học xong</b>.</span>`,
             { t: "student", studentId: sid, filter: "pending" }, "Xem rồi duyệt").xin = { sid, n: wids.length, ten: stn(sid) };
         });
       } catch (e) { /* chưa chạy V3-MIGRATION-4 — bỏ qua */ }
@@ -7190,9 +7190,10 @@
       const d = overdueDays(s);
       if (d === 0) p.due++;
       else if (d > 0) { p.od++; p.due++; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
+      // chuẩn thầy/cô: bậc 5. Đếm TRƯỚC nhánh chờ duyệt: em xin nghỉ một từ đã thuộc thì ô này không tụt (D2b X1)
+      if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered += n;
       if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
-      if (laDaRetire(s)) { p.retired += n; return; }
-      if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered += n;   // chuẩn thầy/cô: bậc 5
+      if (laDaRetire(s)) p.retired += n;
     }
     // chỉ nạp dữ liệu, không đổi màn hình (dùng chung cho các view khác)
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
@@ -8523,7 +8524,7 @@
           </div>
           <div class="stat-line" title="${esc(qTip)}">${qTot ? `kho câu: còn <b>${qLeft}</b>/${qTot} câu mới` : "kho câu: chưa có câu nào"}</div>
           ${pending ? `<div style="margin-top:7px">
-            <span class="muted" style="font-size:.82rem">Em xin nghỉ từ này. Chưa duyệt thì vẫn tính là <b>chưa học xong</b>.</span><br>
+            <span class="muted" style="font-size:.82rem">Em xin nghỉ từ này. ${laTuDaHoc(st) ? "Em đã học từ này nên khi xét hạn vẫn tính là đã học xong." : "Em chưa học từ này nên chưa duyệt thì vẫn tính là <b>chưa học xong</b>."}</span><br>
             <button class="btn-sm" style="margin-top:4px" onclick="approveSelfRetire('${r.id}')">${icon("check")} Duyệt cho nghỉ</button>
             <button class="btn-sm btn-ghost" onclick="rejectSelfRetire('${r.id}')">${icon("undo")} Không cho nghỉ</button></div>` : ""}
         </div>
