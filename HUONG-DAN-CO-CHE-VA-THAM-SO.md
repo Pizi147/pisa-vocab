@@ -43,7 +43,7 @@ Vì vậy số bên em thường **lớn hơn** số bên thầy. Không phải 
 **"Có học" hôm nay** = làm từ 10 câu (không tính Bỏ qua), hoặc xong phần ôn, hoặc ngày không có gì phải ôn mà em
 đang học từ 20 từ trở lên.
 
-**Chuỗi ngày** cộng khi xong phần ôn bắt buộc, hoặc ngày rảnh. Hụt đúng 1 ngày thì được giữ 🧊, mỗi tuần một lần. Em ôn khuya: xong 1 lượt mỗi mục trước 0h mà còn từ sai, mở lại web trước 3 giờ sáng thì hôm đó vẫn được tính.
+**Chuỗi ngày** cộng khi xong phần ôn bắt buộc, hoặc ngày rảnh. Hụt đúng 1 ngày thì được giữ 🧊, mỗi 7 ngày được giữ 1 lần. Em ôn khuya: xong 1 lượt mỗi mục trước 0h mà còn từ sai, mở lại web trước 3 giờ sáng thì hôm đó vẫn được tính.
 Em cần đủ từ đang học: ngày 2–7 từ 15 từ, từ ngày 8 là 20 từ.
 
 ## 4. Chín ô ở tab Cài đặt

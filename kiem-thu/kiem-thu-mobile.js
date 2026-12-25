@@ -4069,6 +4069,50 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await W.dong();
   }
   // ---- hết D1-T ----
+  await require("./kiem-thu-d2-e.js")({ browser, APP, ghi });   // đợt 2 trang em — khối riêng, web giả có nhớ
+
+  // ---- D2-T (đợt 2 sau rà soát 25/12): số khớp trên web giả, cả kho v26 lẫn v27 ----
+  {
+    const { moWebGia } = require("./mo-web-gia.js");
+    const chuongXong = p => p.waitForFunction(() => _notiDu, null, { timeout: 15000 });
+    for (const kho of [26, 27]) {
+      const W = await moWebGia({ thuMuc: APP, kho });
+      const moThay = async (rong, cao) => { const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, hasTouch: rong < 700 }), p = await ctx.newPage(); await p.goto(W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await chuongXong(p); return { ctx, p }; };
+      { const { ctx, p } = await moThay(1366, 768), r = [];
+        const doc = () => p.evaluate(() => { const so = (e, re) => +((e?.textContent.match(re) || [])[1] || 0), ac = document.getElementById("action-center"), dong = [...ac.children].filter(c => !c.matches(".viec-xem-het, .viec-them"));
+          return { chuong: +document.getElementById("bell-count").textContent, viec: dong.length, con: so(ac.querySelector(".viec-them"), /Còn (\d+)/), tieu: so(document.getElementById("ac-sum"), /(\d+) việc/), chu: dong.map(d => d.textContent).join("|"), chuY: +document.querySelectorAll("#ov-pulse .t-val")[1].textContent, ten: ac.querySelectorAll(".ac-class .ac-list .ac-row").length }; });
+        const a = await doc(); if (a.viec + a.con !== a.chuong || a.tieu !== a.viec) r.push(`lúc mở: ${a.viec} việc (ghi ${a.tieu}) + còn ${a.con} ≠ chuông ${a.chuong}`); if (a.chuY !== a.ten) r.push(`Em cần chú ý ${a.chuY}, bấm ra ${a.ten} tên`);
+        await p.click("#bell-btn"); await p.waitForTimeout(900); const b = await doc(), hien = await p.locator("#bell-body .noti").count(); if (b.chuong !== a.chuong || hien !== b.chuong) r.push(`mở chuông: ${a.chuong} → ${b.chuong}, ${hien} dòng`); if (b.chu !== a.chu) r.push("mở chuông xong Việc cần làm đổi việc");
+        await p.evaluate(() => { markAllNotisDone(); }); await p.waitForSelector("[data-dlg] [data-no]"); const hop = await p.locator("[data-dlg]").textContent(), an = +hop.match(/Ẩn (\d+) việc/)?.[1], khong = +(hop.match(/Còn (\d+) việc không ẩn được/)?.[1] || 0); if (an + khong !== b.chuong) r.push(`hộp: ẩn ${an} + không ẩn được ${khong} ≠ ${b.chuong}`);
+        ghi(`D2 A33 A36: web giả kho v${kho} — chuông lúc mở = lúc bấm = Việc cần làm + còn trong chuông = hộp Ẩn hết; ô Em cần chú ý = số tên`, !r.length, r.join(" · ")); await ctx.close(); }
+      if (kho === 27) for (const [rong, cao] of [[390, 844], [1366, 768]]) { const { ctx, p } = await moThay(rong, cao), r = [];   // ý 5
+        // biểu đồ về rất chậm, danh sách từ về chậm: thầy vẫn đứng ở danh sách từ, và tới đúng nút ngay khi nút hiện
+        await p.evaluate(() => { const g = mountActivity; mountActivity = async (id, ...a) => { if (id !== "dt-chart") return g(id, ...a); await new Promise(x => setTimeout(x, 2500)); return g(id, ...a); }; const d = docLuotTheoTu; docLuotTheoTu = async (...a) => { await new Promise(x => setTimeout(x, 1200)); return d(...a); }; });
+        await p.click("#bell-btn"); await p.waitForTimeout(300); await p.locator("#bell-body .noti", { hasText: "xin nghỉ" }).locator("button.n-act").click(); await p.waitForTimeout(900);
+        const khung = await p.evaluate(() => { const b = document.getElementById("dt-body").getBoundingClientRect(); return b.top < innerHeight - 60 && b.bottom > 60; }); if (!khung) r.push("đang tải mà màn đứng ở đầu trang, không ở danh sách từ");
+        const thay = () => p.evaluate(() => { const n = document.querySelector('#dt-body [onclick^="approveSelfRetire"]'); if (!n) return null; const b = n.getBoundingClientRect(), t = document.querySelector(".topbar").getBoundingClientRect().bottom; return b.top >= t && b.bottom <= innerHeight && document.activeElement === n; });
+        await p.waitForSelector('#dt-body [onclick^="approveSelfRetire"]'); await p.waitForTimeout(700); if (!await thay()) r.push("nút Duyệt đã có mà không nằm trong màn (đang chờ biểu đồ)"); await p.waitForTimeout(2600); if (!await thay()) r.push("biểu đồ về sau đẩy nút Duyệt ra khỏi màn");
+        ghi(`D2 Y5: 'Xem rồi duyệt' đưa thẳng tới nút Duyệt, cả khi mạng chậm @${rong}px`, !r.length, r.join(" · ")); await ctx.close(); }
+      if (kho === 27) { const { ctx, p } = await moThay(1366, 768);   // sau người dùng thử vai thầy 25/12
+        { const r = [], doc = () => p.evaluate(async () => { await loadNotifications(); await loadOverview(); await loadClasses(); return { chuY: _ac.students.length, nhac: ovCache.nhac.length, tre: _ac.tuTreChuaMo, no: _notis.filter(n => n.bo?.kind === "deadline").map(n => n.bo.debtors.length).join(), im: document.querySelector('[data-class-wrap="c1"] .lop-dau .badge')?.textContent.trim() }; }), a = await doc();
+          await p.evaluate(async () => { showTab("classes"); await popThemHocSinh(); for (const [i, v] of [["st-username", "minh08"], ["st-name", "Phạm Văn Minh"], ["st-pass", "abc1"], ["st-class", "c1"]]) document.getElementById(i).value = v; await addStudent(); });
+          const em = W.DB.students.find(s => s.username === "minh08"), b = await doc(); if (!em?.created_at) r.push("web giả không tự điền created_at như kho thật"); if (!+a.no.split(",")[0]) r.push("dựng sai cảnh: không có bộ trễ hạn");
+          if (b.chuY !== a.chuY || b.nhac !== a.nhac || b.im !== a.im) r.push(`cần chú ý ${a.chuY} → ${b.chuY}, cần nhắc ${a.nhac} → ${b.nhac}, nhãn lớp ${a.im} → ${b.im}`);
+          ghi("D2 U1: vừa thêm một em → em không bị tính im ắng ở đâu cả", !r.length, r.join(" · "));
+          ghi("D2 U2: em vừa vào lớp không nợ bộ đã trễ hạn từ trước ngày vào lớp", b.no === a.no && b.tre === a.tre, `số em nợ ${a.no} → ${b.no}, từ chưa mở ${a.tre} → ${b.tre}`); }
+        { const r = []; W.DB.students.forEach(s => { s.display_name = "Nguyễn Hoàng Bảo Ngọc Phương Thảo Quỳnh Anh"; }); W.DB.classes.forEach(c => { c.name = "Nguyễn Hoàng Bảo Ngọc Phương Thảo Quỳnh Anh"; });
+          await p.evaluate(async () => { bustQueryCache(); pgStat = {}; await openClassProgress("c1"); }); await p.waitForTimeout(400);
+          for (const id of ["pgc-nav", "dt-nav"]) { if (id === "dt-nav") { await p.evaluate(() => openStudentProgress("s1")); await p.waitForTimeout(400); } const n = await p.evaluate(id => [...document.querySelectorAll(`#${id} button`)].map(b => { const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode()) && !/Nguyễn/.test(t.data)); const g = document.createRange(); g.setStart(t, t.data.indexOf("Nguyễn")); g.setEnd(t, t.data.indexOf("Nguyễn") + 1); const c = g.getBoundingClientRect(), h = b.getBoundingClientRect(); return c.left >= h.left && c.width > 0; }), id); if (!n.length || n.includes(false)) r.push(`${id}: chữ đầu nằm ngoài nút (${n})`); }
+          ghi("D2 U10: nút sang em kế không cắt chữ đầu của tên dài", !r.length, r.join(" · ")); }
+        { const r = [], chay = () => p.evaluate(() => document.getAnimations().filter(a => a.effect.getTiming().iterations === Infinity).map(a => a.animationName + " trong #" + a.effect.target.closest("[id]")?.id));
+          for (const t of ["overview", "classes", "sets", "bank", "progress", "settings"]) { await p.evaluate(t => showTab(t), t); await p.waitForTimeout(500); const c = await chay(); if (c.length) r.push(`${t}: ${c}`); }
+          await p.evaluate(() => { _loadOverviewThat = async () => { skeleton("ov-pulse", 3, "tile"); throw new Error("mất mạng"); }; showTab("overview"); }); await p.waitForTimeout(300); const c = await chay(); if (c.length) r.push("tải hụt, khung xám nhấp nháy mãi: " + c[0]);
+          ghi("D2 U11: trang thầy không có hiệu ứng chạy mãi, kể cả khi tải hụt", !r.length, r.join(" · ")); }
+        await ctx.close(); }
+      await W.dong();
+    }
+  }
+  // ---- hết D2-T ----
 
   await browser.close();
   server.close();

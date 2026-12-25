@@ -6,7 +6,8 @@ const ngayVn = n => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOString().
 const SO_LUONG = Math.min(8, Math.max(4, require("os").cpus().length * 2));
 const cho = ms => new Promise(r => setTimeout(r, ms));
 
-module.exports = async function ({ browser, APP, ghi, loc = null }) {
+// Dụng cụ dùng chung cho các khối phép thử phía em (D1, D2): mở em trên web giả, đổi mạng, làm bài.
+function dungCu({ browser, APP }) {
   // mang.kieu: tot · mat (rớt ngay) · cham (mang.ms mỗi lượt) · treo · tre (kho nhận, trả lời không về) ; mang.hong(b) = true → riêng lượt ấy rớt
   const moEm = async ({ rong = 390, cao = 844, toi = false, sua = null, vao = true, chanCode = 0, huongDan = false } = {}) => {
     const W = await moWebGia({ thuMuc: APP }), mang = { kieu: "tot", ms: 2000, hong: null, xuLy: null, goi: [] };   // xuLy(b, r) → true: phép thử tự lo lượt ấy
@@ -71,11 +72,34 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     }
     if (!chuaCuoi) await p.waitForSelector(".man-xong", { timeout: 15000 });
   };
-
+  return { moEm, xongTrangChu, vanHoc, vaoBai, toast, xoaToast, man, lich, luotMoi, traLoi, lamHet };
+}
+// Gom phép thử: em(tên, tuỳ chọn moEm, việc(M, L)) mở em riêng, lỗi đẩy vào L; chay() chạy vài phép một lúc.
+function gomPhep({ moEm, ghi, loc }) {
   const ds = [];
   const thu = (ten, viec) => { if (!loc || loc.test(ten)) ds.push([ten, viec]); };
   // mỗi phép: mở em riêng, gom lỗi vào L
   const em = (ten, tuy, viec) => thu(ten, async () => { const M = await moEm(tuy), L = []; try { await viec(M, L); if (M.loiJs.length) L.push("lỗi JS: " + M.loiJs[0]); } finally { await M.dong(); } return L.length ? L.join(" · ") : true; });
+  // phần lớn thời gian là chờ mạng giả, không phải máy tính
+  const chay = async () => { let i = 0;
+  await Promise.all(Array.from({ length: SO_LUONG }, async () => { while (i < ds.length) { const [ten, viec] = ds[i++]; let kq;
+    try { kq = await viec(); } catch (e) { kq = "nổ: " + e.message.split("\n").slice(0, 3).join(" ").slice(0, 260); } ghi(ten, kq === true, String(kq)); } }));
+  };
+  return { thu, em, chay };
+}
+async function chayRieng(khoi) {     // node <tệp> ["mẫu tên"]
+  const { chromium } = require("playwright-core"), fs = require("fs");
+  const goc = "/opt/pw-browsers", exe = process.env.CHROME_PATH || fs.readdirSync(goc).map(d => path.join(goc, d, "chrome-linux/chrome")).find(f => fs.existsSync(f));
+  const browser = await chromium.launch({ executablePath: exe }); require("./phong/phong.js")(browser);
+  let hong = 0;
+  await khoi({ browser, APP: process.env.APP_GOI === "1" ? require("./dong-goi.js").RA : path.join(__dirname, "..", "vocab-app"), loc: process.argv[2] ? new RegExp(process.argv[2]) : null,
+    ghi: (ten, ok, ct) => { if (!ok) hong++; console.log((ok ? "✓ " : "✗ ") + ten + (ok ? "" : "\n     → " + ct)); } });
+  await browser.close(); process.exit(hong ? 1 : 0);
+}
+
+module.exports = async function ({ browser, APP, ghi, loc = null }) {
+  const { moEm, xongTrangChu, vanHoc, vaoBai, toast, xoaToast, man, lich, luotMoi, traLoi, lamHet } = dungCu({ browser, APP });
+  const { thu, em, chay } = gomPhep({ moEm, ghi, loc });
 
   // ---------- E1 · ngày học ----------
   const dauHomNay = W => W.DB.study_sessions.filter(s => s.student_id === "s1" && ["visit", "flow"].includes(s.kind) && s.session_date === ngayVn(0));
@@ -501,18 +525,8 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     if (await p.locator(".hop-mk").count()) L.push("nút Hủy trong hộp bị nuốt cú chạm");
   });
 
-  // chạy vài phép một lúc: phần lớn thời gian là chờ mạng giả, không phải máy tính
-  let i = 0;
-  await Promise.all(Array.from({ length: SO_LUONG }, async () => { while (i < ds.length) { const [ten, viec] = ds[i++]; let kq;
-    try { kq = await viec(); } catch (e) { kq = "nổ: " + e.message.split("\n").slice(0, 3).join(" ").slice(0, 260); } ghi(ten, kq === true, String(kq)); } }));
+  await chay();
 };
+Object.assign(module.exports, { dungCu, gomPhep, chayRieng, ngayVn, cho });
 
-if (require.main === module) (async () => {
-  const { chromium } = require("playwright-core"), fs = require("fs");
-  const goc = "/opt/pw-browsers", exe = process.env.CHROME_PATH || fs.readdirSync(goc).map(d => path.join(goc, d, "chrome-linux/chrome")).find(f => fs.existsSync(f));
-  const browser = await chromium.launch({ executablePath: exe }); require("./phong/phong.js")(browser);
-  let hong = 0;
-  await module.exports({ browser, APP: process.env.APP_GOI === "1" ? require("./dong-goi.js").RA : path.join(__dirname, "..", "vocab-app"), loc: process.argv[2] ? new RegExp(process.argv[2]) : null,
-    ghi: (ten, ok, ct) => { if (!ok) hong++; console.log((ok ? "✓ " : "✗ ") + ten + (ok ? "" : "\n     → " + ct)); } });
-  await browser.close(); process.exit(hong ? 1 : 0);
-})();
+if (require.main === module) chayRieng(module.exports);

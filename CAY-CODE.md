@@ -329,18 +329,18 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 
 | Việc | Tìm chữ |
 |---|---|
-| Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` · `notiIsHidden` |
+| Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` (hai nhịp nối nhau, nhịp sau = `viecHetCau`) · `dungNotis` (danh sách việc DUY NHẤT của chuông + Việc cần làm) · `notiIsHidden` |
 | Việc KHÔNG cho ẩn (kho thiếu file SQL) | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
-| Danh sách việc ở Tổng quan (gộp "Nên làm trước" + "Việc cần xử lý", Giấy & Mực bước 3) | `TRUNG TÂM XỬ LÝ` · `renderActionCenter` · `viecDong` / `chamMuc` (chấm mức chữ+màu) · `acSetRow` · `acClassRows` / `acStudentRow` · `viecChuong` (tối đa 3 việc chuông) · `viecDaCoDong` (không lặp việc đã có dòng) |
+| Danh sách việc ở Tổng quan (gộp "Nên làm trước" + "Việc cần xử lý", Giấy & Mực bước 3) | `TRUNG TÂM XỬ LÝ` · `renderActionCenter` · `viecDong` / `chamMuc` (chấm mức chữ+màu) · vẽ từ `_notis`: `acSetRow` (n.bo) · `acXinRow` (n.xin) · `acClassRow` / `acStudentRow` (n.em, câu ở `cauLop`) · `viecChuong` (tối đa 3 việc khác) · còn lại đếm ở "Còn N việc trong chuông" → số chuông = số dòng + N |
 | Bảng tin Tổng quan: dòng tóm tắt · 3 ô (chỉ ô đáng lo có màu) · thẻ lớp | `BẢNG TIN TỔNG QUAN` · `veBangTin` (vẽ lại khi `loadOverview` HOẶC `loadNotifications` về) · `ovCache.tom` / `ovCache.lop` (số từ `per[]`: `laNgayCoHoc`, `quaHanRoi`, % đúng 7 ngày) · `chuYTheoLop` (em cần chú ý = `_ac.students`) · `NGUONG_QUA_HAN_TB` (ngưỡng tô cam ô quá hạn) · `_acTong` (số việc, `renderActionCenter` ghi) |
 | Menu tài khoản quản trị (Cài đặt · đổi nền · Đăng xuất) | `#tai-khoan` trong `.tb-phai` · `MENU TÀI KHOẢN` (nút `#theme-btn` viết sẵn → `mountThemeButton` không gắn thêm) |
-| Bảng từ bị đẩy lùi khỏi buổi ôn | dòng `#ov-tondong` (`tonDongDong` / `veTonDong`) → panel · `tdBoQua` · `tdDuyetBo` |
+| Bảng từ bị đẩy lùi khỏi buổi ôn | dòng `#ov-tondong` (`tonDongDong`, vẽ trong `renderActionCenter`) → panel · `tdBoQua` · `tdDuyetBo` |
 | Menu ••• của mọi dòng quản trị | `nutMenu(khoá, tiêu đề, việc)` → `moMenuDat` → `moMenu` (dựng động, ↑↓ Esc) · `moMenuTinh` (menu viết sẵn trong HTML: Chi tiết bộ, Kho câu hỏi) · `menuHocSinh` (dòng em ở Lớp & HS) |
 | Trung bình mỗi em (không dùng tổng) | `TRUNG BÌNH MỖI EM` |
 | Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
 | Tiến độ theo bộ từ | `loadSetProgress` |
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
-| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
+| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `emImAng(s, d)` (admin.html — em nào LÀ im ắng: ≥ 3 ngày, trừ em vừa tạo; mọi màn gọi hàm này) · `imAngCua` / `pgImAng` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
 | Một con số "quá hạn" (bỏ quên thật) cho trang thầy — A1 | `demQuaHanThat(states, moc)` (engine3) → `boQuen` / `cho` · Tiến độ `p.qh` → `choToiLuot`/`odThatCua` · Lớp & HS `g.qh` |
 | Em cần nhắc hôm nay + Chép danh sách (Tổng quan) — A4 | `danhSachCanNhac` · `veNhac` (`#ov-nhac`) · `chepDsNhac` / `vanBanNhac` (admin.html) |
 | Lớp & HS dạng thẻ trên điện thoại — A5 | CSS `@media (max-width: 600px)` `[data-class-wrap] .tablewrap` · Mật khẩu/Level trong `menuHocSinh` (`.ctx-dt`) |
@@ -364,6 +364,10 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Giao thêm từ lẻ | `PANEL "GIAO THÊM TỪ"` | `admin.html` |
 | Bộ nào em nhìn thấy | `getVisibleSets` | `common.js` |
 | Một bộ đã xong chưa | `getSetStats` · `unfinished` | `engine3.js` |
+| Đếm từ trên trang em (đã học · đang học · nhớ tốt · còn yếu · chờ duyệt · quá hạn) | `congTuEm` · `laTuDaHoc` — gọi từ `getSetStats` (Trang chủ), `soLieuBo` (chi tiết bộ), `demTienDo` (Tiến độ) | `engine3.js` · `hoc-sinh.html` |
+| Em xin nghỉ / rút lời xin nghỉ một từ | `guiXinNghi` · `rutXinNghi` · `napLaiSauDoiTu` | `hoc-sinh.html` |
+| Nhãn lịch của một dòng từ (bộ từ + danh sách mục ôn) | `lichTuHtml` | `hoc-sinh.html` |
+| Dòng "Còn N câu chờ gửi" | `veCauCho` | `hoc-sinh.html` |
 | Bộ quá hạn kéo từ vào bài ôn | `loadReviewBundle` | `engine3.js` |
 
 ---

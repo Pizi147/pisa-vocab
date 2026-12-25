@@ -1638,7 +1638,7 @@ details.card > summary:hover { color: var(--accent); }
 .sk {
   background: linear-gradient(100deg, var(--bg2) 30%, var(--card2) 50%, var(--bg2) 70%); background: linear-gradient(100deg in oklch, var(--bg2) 30%, var(--card2) 50%, var(--bg2) 70%);
   background-size: 240% 100%; border-radius: var(--r-md); border: 1px solid var(--border);
-  animation: skShine 1.15s linear infinite;
+  animation: skShine 1.15s linear 26;   /* ~30 giây rồi đứng: tải hụt thì không nhấp nháy mãi (D2 U11) */
 }
 @keyframes skShine { from { background-position: 140% 0; } to { background-position: -40% 0; } }
 .sk-tile { height: 86px; }
@@ -1987,6 +1987,8 @@ details.card > summary:hover { color: var(--accent); }
 .stu-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stu-id b { font-size: .97rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stu-meta { font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stu-khoa { margin-top: var(--s-3); }
+.stu-khoa > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .stu-last { font-size: .83rem; font-weight: 600; }
 .stu-last.green { color: var(--green); }
 .stu-last.orange { color: var(--orange); }
@@ -2076,7 +2078,8 @@ details.card > summary:hover { color: var(--accent); }
   margin-top: var(--s-2); flex-wrap: wrap;
 }
 .dieu-huong-ke:empty { display: none; }
-.dieu-huong-ke button { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dieu-huong-ke button { max-width: 240px; white-space: nowrap; }
+.ke-ten { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ke-dem { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ke-mo { font-size: .82rem; color: var(--muted); opacity: .55; }
 
@@ -2773,8 +2776,8 @@ details.card > summary:hover { color: var(--accent); }
 
 /* Thẻ kết quả: số to trên ô nền NHẠT trạng thái (đúng xanh nhạt · sai đỏ nhạt · bỏ qua
    rãnh) — không viền, không khối màu đặc. Chữ trong ô luôn nói "đúng/sai", không chỉ màu. */
-.man-xong { text-align: center; padding: var(--s-6) var(--s-5) var(--s-5); }
-.man-xong h2 {
+.man-xong, .man-tam { text-align: center; padding: var(--s-6) var(--s-5) var(--s-5); }   /* .man-tam: số đã có, đang chờ phần còn lại */
+.man-xong h2, .man-tam h2 {
   font-weight: 700; line-height: 1.15;
   font-size: clamp(1.6rem, 6.5vw, 2rem); margin: 0 0 var(--s-4); text-wrap: balance;
 }
@@ -2794,7 +2797,7 @@ details.card > summary:hover { color: var(--accent); }
 .man-xong .nut-hang > button { min-height: 48px; }
 .man-xong .xong-ghi { font-size: .82rem; }
 @media (max-width: 560px) {
-  .man-xong { padding: var(--s-5) var(--s-4); }
+  .man-xong, .man-tam { padding: var(--s-5) var(--s-4); }
   /* Trên điện thoại hàng trên xếp dọc cho dễ bấm; hàng dưới vẫn nằm ngang vì
      ba nút ngắn, xếp dọc là đẩy khối "xong hết hôm nay" xuống quá sâu. */
   .nut-hang > button { width: 100%; }
@@ -3147,6 +3150,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 @media (hover: none) {
   .trang-hs .kpi .k-hoi::before {
     display: block; content: ""; position: absolute; inset: -16px;   /* 12px trong viền + 32 = 44 */
+    pointer-events: auto;   /* [data-tip]::before tắt chạm → vùng nới ra từng không ăn, ô "?" chỉ bấm được đúng 14px (D2 V7) */
     border: 0; opacity: 0; transform: none; visibility: visible;
   }
 }
@@ -3250,7 +3254,11 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
    Hàng đầu dùng chung .bai-dau: nút ✕ tròn · thanh tiến độ dày 14px · "i/N".
    Đường dẫn #crumb ẩn trong bài (spec §5: chỉ còn ✕ + thanh + số câu) — setCrumb
    vẫn chạy như cũ, chỉ không hiện. */
-body.dang-lam-bai #crumb { display: none; }
+body.dang-lam-bai :is(#crumb, #cau-cho-gui) { display: none; }
+/* Liên kết nằm giữa câu: chữ cỡ nào cũng có vùng chạm 44px, không đẩy dòng chữ ra (D2 V7) */
+.cham-44 { position: relative; }
+.cham-44::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+.cau-cho-gui { color: var(--muted); font-size: .9rem; margin: 0 0 var(--s-3); }
 /* Pop sticker đợt 2: trong phiên ẩn logo + nút tài khoản (spec §5: chỉ ✕ + tiến độ).
    Máy tính vẫn có hàng tab để thoát, nhưng KHÔNG tô "Trang chủ" như đang ở đó. */
 body.dang-lam-bai .topbar .brand, body.dang-lam-bai #tai-khoan { display: none; }
@@ -3920,7 +3928,6 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 .ov-den i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
 .ov-den i.xam { opacity: .5; }
 .ov-den.do { color: var(--red); }
-.ov-den.cam { color: var(--orange); }
 .ov-den.xanh { color: var(--green); }
 .ov-the-so { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
 .ov-the-so > span { color: var(--muted); font-size: .88rem; }
