@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #122, b8f5cb2). main có PR #97–#122. Cache v197.
-- Session con: T XONG HẲN cce8795 (gộp; CR Ctrl K Thêm HS / Thêm lớp / Tạo bộ / Tạo thư mục nạp trước khi mở) — có thể archive sau list_events. E đang sửa 2 lỗi CR (luuCau, biên nhận 23505) trên claude/ndt-e → gộp → kiểm 4 bộ + goi.
+- Session con: E XONG HẲN 1b6f115 · T XONG HẲN cce8795 — cả hai đã gộp (bf6da79, v198; mốc cắt bộ logic nâng 180→300 s). Archive sau khi PR merge (list_events trước). CHƯA chạy kiểm bản bf6da79: đợi đợt B xong (máy bận làm bộ logic đỏ oan).
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
