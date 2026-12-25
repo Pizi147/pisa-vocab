@@ -2314,6 +2314,20 @@ Bàn giao: `docs/superpowers/specs/ban-giao-don-e1.md`. Phép thử: khối `Đ�
 - **Chữ ngày rảnh (E1.6):** im ắng 0 mà có ngày rảnh → "nghỉ N ngày rảnh" (một cụm); còn im ắng → "im ắng N ngày · trừ M ngày rảnh".
 - **Ô chép tay (E1.7):** `veNhac` giữ `textarea.ov-nhac-chep` khi vẽ lại, cập nhật chữ theo `vanBanNhac()`.
 
+### 6a-so-khop-25-12. SỐ KHỚP NHAU — ĐỢT 2 SAU RÀ SOÁT (25/12/2026, PG: "Duyệt theo lời khuyên")
+
+Bảng `docs/ra-soat/2026-12-25-de-xuat-gop.md` (dòng B) + 9 ý cuối `docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md`. Chi tiết, bảng "chỗ hiện số → hàm": `docs/superpowers/specs/ban-giao-d2-e.md`, `ban-giao-d2-t.md`.
+- **Trang em — một hàm `congTuEm` (engine3.js)** cho Trang chủ, chi tiết bộ, Tiến độ. **B1** đã học rồi xin nghỉ vẫn là "đã học"; chờ duyệt, đã cho nghỉ ghi riêng,
+  không tính "đang học". **A19** bộ chung chỉ xem thẻ KHÔNG tính "đã học". **B3** "Rút lời xin nghỉ" khi thầy chưa duyệt. **B9** từ trong bài hôm nay chỉ ghi "ôn hôm nay".
+- **B6** chữ "mỗi 7 ngày được giữ 1 lần", đứt chuỗi nói lý do. **B7 / A22** nói việc còn thiếu để giữ chuỗi. **B8** nút mờ "Hết lượt hôm nay".
+- **B10** "Học bộ tiếp theo": trễ hạn → sắp tới hạn → được giao → bộ chung; bỏ bộ không còn gì học. **B11** đã xem từ bằng chữ ở Nghe rồi viết → tính như Bỏ qua.
+  **B14** 0–3 giờ: tab Ôn tập cùng luật buổi với Trang chủ.
+- **Trang thầy.** **A33** chuông và Việc cần làm vẽ từ một danh sách; số chuông = số dòng + "Còn N việc trong chuông". **B16** một ngưỡng im ắng 3 ngày
+  (`emImAng`); em tạo chưa đủ 3 ngày không tính; mốc hiện lại sổ ẩn 3·5·7·14·28; im ắng luôn mức "Gấp". **A36** "Em cần chú ý" = im ắng HOẶC quá hạn ≥ 3 ngày.
+  **A47** không đếm em đã khoá. **A68** chưa làm câu nào ghi "—" (cả biểu đồ `chartKpis`). **B20** từ yếu = mức nhớ < 50 (`IN_NGUONG_YEU`) ở mọi chỗ.
+  **B22** Về 0 xoá cả dấu đã lật thẻ của đúng các từ đó. **B23** giao ở đâu cũng không đổi chế độ công khai. Ý 3: bộ công khai chưa giao ai vẫn nhắc "chưa có câu" (cả trường thấy).
+- Còn mở (chưa đổi): hạn nộp vẫn coi từ chờ duyệt là chưa xong (`isWordDoneForDeadline`) · thẻ bộ đếm quá hạn đủ, Tiến độ trừ phần "chờ tới lượt" (G2).
+
 ### 6a-luat-han-23-12. LUẬT HẠN + CHUỖI VÒNG 2b (23/12/2026, PG: "Duyệt theo lời khuyên")
 
 - **B1** hạn của lớp trước ngày em vào lớp không tính cho em. Ngày vào lớp = dòng `student_class_history` vào lớp hiện tại gần nhất
@@ -2362,3 +2376,16 @@ Báo cáo + số đo: `docs/ra-soat/2026-12-24-sql-gom-so.md`.
 - **Tiến độ của thầy bỏ hai nhịp:** số "đã thuộc" là bậc 5, có sẵn trong trạng thái từ. Trước đó trang vẫn tải lượt đầu ngày
   của cả trường để tính một con số không màn nào hiện. In báo cáo tự đọc `docFodChoMucNho` + `docSrsCuaEm` từng em.
 - Đổi "từ nào còn việc" (vd thêm cờ mới buộc từ vào bài ôn) → sửa cả điều kiện `viec` trong `srs_gon` bằng file V mới.
+
+### 6a-d2-em. TRANG EM — SỐ KHỚP NHAU (25/12/2026, thầy: "Duyệt theo lời khuyên")
+
+Bàn giao đủ chỗ hiện từng số: `docs/superpowers/specs/ban-giao-d2-e.md`.
+- **B1 · A19** Một luật đếm cho Trang chủ, chi tiết bộ, Tiến độ: `congTuEm` / `laTuDaHoc`. "Còn yếu" là một phần của "đang học".
+- **B3** Em rút được lời xin nghỉ khi thầy chưa duyệt (`rutXinNghi`): chỉ trả hai cờ, lọc `self_retired = true` ngay trong lệnh ghi
+  để không lật quyết định thầy vừa duyệt.
+- **B6** "mỗi 7 ngày được giữ 1 lần"; chuỗi đứt thì nói vì sao (`lyDoDutChuoi`). Luật đếm chuỗi KHÔNG đổi.
+- **B7 · A22** Chỉ còn phải làm lại thì nói rõ mấy từ sai, mấy từ bỏ qua (`tuCanLamLai`).
+- **B9 · D1b** `lichTuHtml`: từ trong bài hôm nay chỉ ghi "ôn hôm nay"; từ máy đẩy ghi "chưa học · trễ hạn N ngày" như thẻ bộ.
+- **B10** "Học bộ tiếp theo": trễ hạn → sắp tới hạn → được giao → bộ chung; chỉ bộ còn từ chưa học.
+- **B11** Nghe rồi viết: đã bấm "xem từ bằng chữ" thì câu đó tính như Bỏ qua.
+- **B14** 0–3 giờ: tab Ôn tập coi buổi hôm qua còn dở là "đang làm dở" như Trang chủ (`gopBuoiHomQua`, chỉ để hiện).

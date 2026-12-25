@@ -364,6 +364,10 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Giao thêm từ lẻ | `PANEL "GIAO THÊM TỪ"` | `admin.html` |
 | Bộ nào em nhìn thấy | `getVisibleSets` | `common.js` |
 | Một bộ đã xong chưa | `getSetStats` · `unfinished` | `engine3.js` |
+| Đếm từ trên trang em (đã học · đang học · nhớ tốt · còn yếu · chờ duyệt · quá hạn) | `congTuEm` · `laTuDaHoc` — gọi từ `getSetStats` (Trang chủ), `soLieuBo` (chi tiết bộ), `demTienDo` (Tiến độ) | `engine3.js` · `hoc-sinh.html` |
+| Em xin nghỉ / rút lời xin nghỉ một từ | `guiXinNghi` · `rutXinNghi` · `napLaiSauDoiTu` | `hoc-sinh.html` |
+| Nhãn lịch của một dòng từ (bộ từ + danh sách mục ôn) | `lichTuHtml` | `hoc-sinh.html` |
+| Dòng "Còn N câu chờ gửi" | `veCauCho` | `hoc-sinh.html` |
 | Bộ quá hạn kéo từ vào bài ôn | `loadReviewBundle` | `engine3.js` |
 
 ---

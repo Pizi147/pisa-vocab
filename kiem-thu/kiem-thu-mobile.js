@@ -4069,6 +4069,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     await W.dong();
   }
   // ---- hết D1-T ----
+  await require("./kiem-thu-d2-e.js")({ browser, APP, ghi });   // đợt 2 trang em — khối riêng, web giả có nhớ
 
   // ---- D2-T (đợt 2 sau rà soát 25/12): số khớp trên web giả, cả kho v26 lẫn v27 ----
   {

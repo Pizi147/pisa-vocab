@@ -198,6 +198,35 @@ module.exports = {
       await het(k); await k.lam(`return await __bai("${i ? "B" : "A"}", null, ${i ? 9 : "null"});`); await k.lam("await showHome();"); await cho(60); },
     them: (k, i, d) => d.cuoi.ngayChuoi.includes(d.ngay) ? null : "đã đủ 15 từ đang học + ôn xong mà không có chuỗi hôm nay" },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(h => ["ngau" + h, ngauNhien(h)])),
+  // ---- D2 (25/12): xin nghỉ → rút → xin lại (qua 0h) → thầy duyệt → bỏ ngày → học lại. Số ba màn do doiTheBo / doiChieu so với kho mỗi lần đọc ----
+  xinNghiRut: { ta: "em xin nghỉ 1 từ, rút, xin lại, thầy duyệt, bỏ 1 ngày, bấm Học lại", soNgay: 7, dung: k => k.bo("A", 25, { han: n(1) }), sai, vang: vangNgay([5]),
+    hoc: async (k, i) => {
+      await het(k); const s = () => k.srs("Aw3"), nho = () => JSON.stringify([s().stage, s().next_review_date, s().correct_days, s().lapses]);
+      if (i === 0) return k.lam('return await __bai("A");');
+      if (i === 1) { const cu = nho(); await k.lam('await openSet("A"); await selfRetireWord("Aw3", "x");'); if (!s().self_retired) k.bao("xin nghỉ không ghi");
+        if (nho() !== cu) k.bao("xin nghỉ làm đổi lịch: " + nho()); }
+      if (i === 2) { const cu = nho(); await k.lam('await openSet("A"); await rutXinNghi("Aw3", "x");'); if (s().self_retired || s().is_retired || nho() !== cu) k.bao("rút xong từ không về như cũ: " + JSON.stringify(s()));
+        k.datGio(n(3), 0, 5); await k.quayLaiTab(); await k.lam('await showMyProgress(); await danhDauThuoc("Aw3", "x");'); }
+      if (i === 6) { await k.lam('await openSet("A"); await restoreWord("Aw3");'); if (s().is_retired) k.bao("Học lại không ghi"); }
+    },
+    thay: (k, i) => { if (i === 4) { if (!k.srs("Aw3").self_retired) k.bao("dựng sai cảnh: không có lời xin để duyệt"); Object.assign(k.srs("Aw3"), { is_retired: true, self_retired: false }); } },
+    them: async (k, i, d) => { const ct = await k.lam('return soLieuBo((await loadSetBundle(student.id, "A")).words, await loadConfig());'), so = `${ct.total - ct.unfinished}/${ct.total}`, loi = [];
+      if (so !== d.cuoi.theBo["Bộ A"].hoc || so !== "25/25") loi.push(`chi tiết bộ ${so}, thẻ ${d.cuoi.theBo["Bộ A"].hoc}, đúng là 25/25`);
+      if (/Trễ hạn/.test(d.cuoi.theBo["Bộ A"].nhan.join())) loi.push("đã học hết mà ghi trễ hạn: " + d.cuoi.theBo["Bộ A"].nhan.join());
+      if (i === 4 && (ct.nghi !== 1 || ct.learned !== 24 || !/24 đang học · 1 đã cho nghỉ/.test(d.cuoi.theBo["Bộ A"].mo))) loi.push("thầy duyệt xong: " + d.cuoi.theBo["Bộ A"].mo);
+      return loi; } },
+  // D2 B14: 0:10 còn buổi dở của hôm qua → tab Ôn tập nói cùng buổi với Trang chủ; quá 3 giờ sáng thì cả hai thôi nhắc
+  hubQuaDem: { ta: "ôn dở lúc 23:50, 0:10 mở Ôn tập, 3:05 mở lại", gio: 23, phut: 50, soNgay: 2, dung: k => k.bo("A", 20), khongCuoi: true, hoc: async (k, i) => {
+      if (!i) return k.lam('return await __bai("A");');
+      await k.lam('return await __on("today", 5);');
+      const doc = async gio => { k.datGio(n(2), ...gio); k.P.win.close(); k.P = await k.moTrang();
+        return k.lam(`await showHome(); const c = id => document.getElementById(id).textContent.replace(/\\s+/g, " ").trim(); const nha = c("cta-main"); await showReviewHub();
+          return { nha, tong: c("rh-tong"), khoi: [...document.querySelectorAll("#rh-khoi .rh-box")].map(e => e.textContent.replace(/\\s+/g, " ").trim()) };`); };
+      const so = t => (t.match(/còn (\d+) câu/) || [])[1], a = await doc([0, 10]), muc = a.khoi.find(x => /Ôn tập hôm nay/.test(x)) || "";
+      if (!/Làm tiếp bài đang dở/.test(a.nha)) k.bao("dựng sai cảnh, Trang chủ 0:10: " + a.nha);
+      if (!/Làm tiếp bài đang dở/.test(a.tong)) k.bao("0:10 nút Ôn tập: " + a.tong);
+      if (!/Làm tiếp — còn \d+ câu/.test(muc) || so(muc) !== so(a.nha) || !/hôm qua/.test(muc)) k.bao(`0:10 mục: ${muc} — Trang chủ: ${a.nha}`);
+      const b = await doc([3, 5]); if (/Làm tiếp/.test(b.nha + b.tong + b.khoi.join())) k.bao("3:05 còn mời làm tiếp buổi hôm qua: " + JSON.stringify(b)); } },
   sangHub: { ta: "ôn xong bấm thẳng tab Ôn tập (không qua trang chủ)", soNgay: 3, dung: k => k.bo("A", 20), hoc: async (k, i) => {
       if (!i) return k.lam('return await __bai("A");');
       await het(k); const t = await k.lam('await showReviewHub(); return document.getElementById("rh-sub").textContent;');

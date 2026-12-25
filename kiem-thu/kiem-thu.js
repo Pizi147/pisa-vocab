@@ -3723,7 +3723,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       if (o.due !== 1 || o.overdue !== 1)
         return `từ CHƯA thi xong phải còn nợ: đến hạn ${o.due}, quá hạn ${o.overdue} (mong đợi 1 và 1)`;
       // Vẫn được tính là ĐÃ HỌC và ĐÃ THUỘC — xong hẳn không phải là biến mất.
-      if (o.learned !== 2) return `từ đã thi xong biến mất khỏi ô "đã học": ${o.learned}/2`;
+      if (o.total - o.unfinished !== 2) return `từ đã thi xong biến mất khỏi ô "đã học": ${o.total - o.unfinished}/2`;
+      if (o.learned !== 1) return `"đang học" phải bỏ từ đã thi xong (laTuDangHoc): ${o.learned}/1`;
       if (o.mastered !== 2) return `từ đã thi xong biến mất khỏi ô "đã thuộc": ${o.mastered}/2`;
       if (o.unfinished !== 0) return `từ đã thi xong bị coi là chưa học xong: ${o.unfinished}`;
       return true;
@@ -4550,7 +4551,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const cu = LOI_GHI.srs_states;
     LOI_GHI.srs_states = { message: "mạng chập chờn" };
     try {
-      await S.win.eval(`restoreWordProgress("w3")`);
+      await S.win.eval(`restoreWord("w3")`);
       const t = S.win.document.getElementById("toast");
       const noi = t ? t.textContent : "";
       if (/Đã đưa từ trở lại/.test(noi))
@@ -9048,17 +9049,13 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // "N/M từ đang học" nữa. PG chỉ ra "0/27 từ đang học" tô ĐỎ là tự mâu thuẫn —
     // badge đỏ nghĩa là có chuyện, mà chuyện thật là 27 từ CHƯA HỌC. Nay chữ đổi
     // theo tình trạng, và phải phủ đủ CẢ BA nhánh.
-    const m = S.src.match(/const chuBadge = [\s\S]*?;\n/);
-    if (!m) return "không tìm thấy chỗ chọn chữ cho badge thẻ bộ";
-    // ⚠️ Soi ĐÚNG khối chọn chữ của badge, không soi cả trang: chữ "từ đã học"
-    // còn nằm ở chỗ khác hợp lệ ("ôn lại những từ đã học", danh sách Tiến độ).
-    if (/từ đã học/.test(m[0])) return "badge thẻ bộ vẫn ghi 'từ đã học'";
-    if (!/\$\{st\.total\} từ chưa học/.test(m[0]))
-      return "chưa đụng từ nào mà badge không ghi 'N từ chưa học'";
-    if (!/đang học · \$\{chuaHoc\} chưa học/.test(m[0]))
-      return "học dở mà badge không nói rõ còn bao nhiêu từ chưa học";
-    return /\$\{st\.total\} từ đang học/.test(m[0])
-      ? true : "đụng hết từ rồi mà badge không ghi 'N từ đang học'";
+    // D2 B1 (25/12/2026): câu này nay ghép từ các số của congTuEm, từ đã cho nghỉ ghi riêng — soi chữ thật trên thẻ.
+    const mo = st => S.win.eval(`theBoHtml({ id: "x", title: "T" }, { ...soTuRong(), ...${JSON.stringify(st)} }, todayStr())`).match(/class="sc-bar" title="([^"]*)"/)[1];
+    const chua = mo({ total: 27, unfinished: 27 }), dang = mo({ total: 26, unfinished: 21, learned: 5 }), het = mo({ total: 26, learned: 26 }), nghi = mo({ total: 1, nghi: 1 });
+    return !/27 chưa học/.test(chua) || /đang học/.test(chua) ? "chưa đụng từ nào: " + chua
+      : !/5 đang học · 21 chưa học/.test(dang) ? "học dở: " + dang
+      : !/26 đang học/.test(het) || /chưa học/.test(het) ? "đụng hết: " + het
+      : /đang học/.test(nghi) || !/1 đã cho nghỉ/.test(nghi) ? "từ đã nghỉ: " + nghi : true;
   });
 
   // ---- PG chốt: BỎ NÚT ⭐ VĨNH VIỄN ----
@@ -11373,11 +11370,11 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       // Tự soi: cảnh phải có thật, không thì phép thử chẳng đo gì.
       if (!khong.setGomB || khong.setGomB.total !== 12)
         return `dựng cảnh sai: bộ B phải có 12 từ, đang có ${khong.setGomB && khong.setGomB.total}`;
-      if (!(khong.setGomB.learned > 0) || !(khong.setGomA.pending > 0))
+      if (!(khong.setGomB.total > khong.setGomB.unfinished) || !(khong.setGomA.pending > 0))
         return "dựng cảnh sai: bộ B phải có từ đã học, bộ A phải có từ chờ duyệt";
 
       for (const bo of ["setGomA", "setGomB", "setGomC"])
-        for (const truong of ["total", "mastered", "learned", "due", "overdue",
+        for (const truong of ["total", "mastered", "learned", "weak", "nghi", "soMax", "due", "overdue",
                               "maxOverdue", "pending", "unfinished", "doneOn"])
           if (JSON.stringify(khong[bo][truong]) !== JSON.stringify(co[bo][truong]))
             return `${bo}.${truong} LỆCH: chưa V23 = ${JSON.stringify(khong[bo][truong])}, `
@@ -11497,9 +11494,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         return st["setOld0"] || null;
       })()`);
       if (!theCu) return "không lấy được thẻ của bộ đã học xong";
-      if (theCu.total !== 10 || theCu.learned !== 10 || theCu.unfinished !== 0)
-        return `thẻ bộ ĐÃ HỌC XONG bị sai sau khi cắt: tổng ${theCu.total} · đang học `
-             + `${theCu.learned} · chưa xong ${theCu.unfinished} (phải là 10 · 10 · 0)`;
+      if (theCu.total !== 10 || theCu.unfinished !== 0)
+        return `thẻ bộ ĐÃ HỌC XONG bị sai sau khi cắt: tổng ${theCu.total} · chưa học ${theCu.unfinished} (phải là 10 · 0)`;
       // ⚠️ VÀ THẺ BỘ TỪ VẪN PHẢI ĐÚNG — đây là nửa dễ quên của bản sửa này.
       if (sau.tongV23 !== 12)
         return `thẻ bộ từ hỏng sau khi cắt danh mục: tổng số từ ra ${sau.tongV23}, phải là 12`;
