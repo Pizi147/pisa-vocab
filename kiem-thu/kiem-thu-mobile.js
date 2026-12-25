@@ -4093,6 +4093,22 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         const thay = () => p.evaluate(() => { const n = document.querySelector('#dt-body [onclick^="approveSelfRetire"]'); if (!n) return null; const b = n.getBoundingClientRect(), t = document.querySelector(".topbar").getBoundingClientRect().bottom; return b.top >= t && b.bottom <= innerHeight && document.activeElement === n; });
         await p.waitForSelector('#dt-body [onclick^="approveSelfRetire"]'); await p.waitForTimeout(700); if (!await thay()) r.push("nút Duyệt đã có mà không nằm trong màn (đang chờ biểu đồ)"); await p.waitForTimeout(2600); if (!await thay()) r.push("biểu đồ về sau đẩy nút Duyệt ra khỏi màn");
         ghi(`D2 Y5: 'Xem rồi duyệt' đưa thẳng tới nút Duyệt, cả khi mạng chậm @${rong}px`, !r.length, r.join(" · ")); await ctx.close(); }
+      if (kho === 27) { const { ctx, p } = await moThay(1366, 768);   // sau người dùng thử vai thầy 25/12
+        { const r = [], doc = () => p.evaluate(async () => { await loadNotifications(); await loadOverview(); await loadClasses(); return { chuY: _ac.students.length, nhac: ovCache.nhac.length, tre: _ac.tuTreChuaMo, no: _notis.filter(n => n.bo?.kind === "deadline").map(n => n.bo.debtors.length).join(), im: document.querySelector('[data-class-wrap="c1"] .lop-dau .badge')?.textContent.trim() }; }), a = await doc();
+          await p.evaluate(async () => { showTab("classes"); await popThemHocSinh(); for (const [i, v] of [["st-username", "minh08"], ["st-name", "Phạm Văn Minh"], ["st-pass", "abc1"], ["st-class", "c1"]]) document.getElementById(i).value = v; await addStudent(); });
+          const em = W.DB.students.find(s => s.username === "minh08"), b = await doc(); if (!em?.created_at) r.push("web giả không tự điền created_at như kho thật"); if (!+a.no.split(",")[0]) r.push("dựng sai cảnh: không có bộ trễ hạn");
+          if (b.chuY !== a.chuY || b.nhac !== a.nhac || b.im !== a.im) r.push(`cần chú ý ${a.chuY} → ${b.chuY}, cần nhắc ${a.nhac} → ${b.nhac}, nhãn lớp ${a.im} → ${b.im}`);
+          ghi("D2 U1: vừa thêm một em → em không bị tính im ắng ở đâu cả", !r.length, r.join(" · "));
+          ghi("D2 U2: em vừa vào lớp không nợ bộ đã trễ hạn từ trước ngày vào lớp", b.no === a.no && b.tre === a.tre, `số em nợ ${a.no} → ${b.no}, từ chưa mở ${a.tre} → ${b.tre}`); }
+        { const r = []; W.DB.students.forEach(s => { s.display_name = "Nguyễn Hoàng Bảo Ngọc Phương Thảo Quỳnh Anh"; }); W.DB.classes.forEach(c => { c.name = "Nguyễn Hoàng Bảo Ngọc Phương Thảo Quỳnh Anh"; });
+          await p.evaluate(async () => { bustQueryCache(); pgStat = {}; await openClassProgress("c1"); }); await p.waitForTimeout(400);
+          for (const id of ["pgc-nav", "dt-nav"]) { if (id === "dt-nav") { await p.evaluate(() => openStudentProgress("s1")); await p.waitForTimeout(400); } const n = await p.evaluate(id => [...document.querySelectorAll(`#${id} button`)].map(b => { const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode()) && !/Nguyễn/.test(t.data)); const g = document.createRange(); g.setStart(t, t.data.indexOf("Nguyễn")); g.setEnd(t, t.data.indexOf("Nguyễn") + 1); const c = g.getBoundingClientRect(), h = b.getBoundingClientRect(); return c.left >= h.left && c.width > 0; }), id); if (!n.length || n.includes(false)) r.push(`${id}: chữ đầu nằm ngoài nút (${n})`); }
+          ghi("D2 U10: nút sang em kế không cắt chữ đầu của tên dài", !r.length, r.join(" · ")); }
+        { const r = [], chay = () => p.evaluate(() => document.getAnimations().filter(a => a.effect.getTiming().iterations === Infinity).map(a => a.animationName + " trong #" + a.effect.target.closest("[id]")?.id));
+          for (const t of ["overview", "classes", "sets", "bank", "progress", "settings"]) { await p.evaluate(t => showTab(t), t); await p.waitForTimeout(500); const c = await chay(); if (c.length) r.push(`${t}: ${c}`); }
+          await p.evaluate(() => { _loadOverviewThat = async () => { skeleton("ov-pulse", 3, "tile"); throw new Error("mất mạng"); }; showTab("overview"); }); await p.waitForTimeout(300); const c = await chay(); if (c.length) r.push("tải hụt, khung xám nhấp nháy mãi: " + c[0]);
+          ghi("D2 U11: trang thầy không có hiệu ứng chạy mãi, kể cả khi tải hụt", !r.length, r.join(" · ")); }
+        await ctx.close(); }
       await W.dong();
     }
   }

@@ -6679,7 +6679,8 @@ function chartKpis(series, opts = {}) {
                                  duTuDangHoc && !!series.ranh?.[i]);
   const activeDays = series.days.filter((_, i) => coHoc(i)).length;
   const acc = total ? Math.round(corr / total * 100) : 0;
-  const avg = activeDays ? Math.round(total / activeDays) : 0;
+  // chia cho ngày CÓ LÀM BÀI (ngày có cột), không phải ngày đủ 10 câu: total gồm câu của mọi ngày (D2 U8)
+  const ngayLam = series.count.filter(c => c > 0).length, avg = ngayLam ? Math.round(total / ngayLam) : 0;
   const datChuoi = i => !!(series.flow?.[i] || series.ranh?.[i]);
   // chuỗi ngày học liên tiếp (hôm nay chưa học vẫn tính chuỗi tới hôm qua)
   // demChuoi — cùng luật với trang em (ngày đóng băng), trên đúng khung ngày đang vẽ.
@@ -6712,7 +6713,7 @@ function chartKpis(series, opts = {}) {
     // ---- MỘT EM ----
     : (bietChuoi ? kpi(chuoiHien ?? "—", "Đạt chuỗi", chuoiHien >= 3 ? " good" : "", tipChuoi) : "")
       + kpi(activeDays + "/" + n, "Ngày học", "", tipNgayHoc)
-      + kpi(avg, "Câu / ngày học");
+      + kpi(avg, "Câu / ngày có làm bài");
 
   const kpis = `<div class="kpi-row">
     ${oChung}

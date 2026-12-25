@@ -42,7 +42,7 @@ const chuaHo = ten => ({ data: null, error: { message: "web giả chưa hỗ tr�
 // Cột kho thật tự điền (default now() trong sql/) mà kho giả không điền. Thiếu answered_at là Tổng quan của thầy
 // ghi "0 em đã học hôm nay" oan. Chỉ điền khi INSERT dòng chưa có (upsert dòng cũ thì kho thật giữ giá trị cũ).
 const GIO_MAC_DINH = { question_attempts: ["answered_at"], study_sessions: ["created_at", "updated_at"], flashcard_marks: ["marked_at"],
-  vocab_words: ["created_at"], student_class_history: ["changed_at"], vocab_set_assignments: ["assigned_at"], srs_states: ["created_at", "updated_at"] };
+  vocab_words: ["created_at"], students: ["created_at"], student_class_history: ["changed_at"], vocab_set_assignments: ["assigned_at"], srs_states: ["created_at", "updated_at"] };
 // Giá trị mặc định khác của kho thật (sql/: default true) — thiếu thì câu mới thêm bị coi là đang tắt.
 const GIA_TRI_MAC_DINH = { questions: { is_active: true }, exercise_bank_sentences: { is_active: true }, students: { is_active: true } };
 const dienGio = (bang, v) => {

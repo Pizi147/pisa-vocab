@@ -136,7 +136,7 @@
       <!-- Đề xuất A4: tên ≤ 8 em cần nhắc hôm nay + nút chép để dán Zalo nhóm lớp (veNhac). -->
       <!-- Trước khi tải: tiêu đề + khung chờ xám (E1.5) — veNhac vẽ đè. -->
       <section class="ov-nhac" id="ov-nhac" aria-labelledby="ov-nhac-tieu">
-        <div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">im ắng ≥ 3 ngày hoặc có từ quá hạn ≥ 1 ngày</span></h2></div>
+        <div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">gồm mọi em cần chú ý và em có từ quá hạn ≥ 1 ngày</span></h2></div>
         <div class="sk sk-row"></div><div class="sk sk-row"></div>
       </section>
 
@@ -1260,7 +1260,7 @@
       const qToday = active.reduce((a, s) => a + (per[s.id]?.tToday || 0), 0);
       const cToday = active.reduce((a, s) => a + (per[s.id]?.cToday || 0), 0);
       // CÙNG cách đếm với Tiến độ + báo cáo tuần: trừ ngày rảnh (soNgayImAng, R2#10).
-      const quiet = active.filter(s => emImAng(s, soNgayImAng(per[s.id]?.last, dauNgay?.visit?.[s.id]))).length;
+      const quiet = demImAng(active, s => soNgayImAng(per[s.id]?.last, dauNgay?.visit?.[s.id]));
 
       const odThat = id => per[id]?.od || 0;
       const odTotal = active.reduce((a, s) => a + odThat(s.id), 0);
@@ -1282,7 +1282,7 @@
       // A9 (T5): em làm 1–9 câu hôm nay (chưa tính "đã học") — danh sách của ô "Em đã học hôm nay" gọi tên
       const vaiCau = active.filter(s => (per[s.id]?.tToday || 0) > 0 && !daHoc.has(s.id)).map(s => ({ s, chu: chuHocHomNay(s.id, per[s.id].hToday, per[s.id].learned, dauNgay).chu }));
       ovCache = { students: students0, classes: classes0, per, nhac, vaiCau,
-        tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet,
+        tom: { soEm: active.length, hoc: studiedToday, homQua: studiedYest, coVaoLam, quiet: quiet.tong,
                od: odTotal, dueTotal, dueStudents, qToday, cToday }, lop };
       veBangTin();
       const unassigned = sets0.filter(s => !s.is_published && !(asg || []).some(a => a.set_id === s.id)).length;
@@ -1301,8 +1301,7 @@
       mountActivity("ov-chart", active.map(s => s.id), {
         emptyNoOne: "Chưa có học sinh nào.",
         tuDangHocTheoEm: banDoTuDangHoc(active, per),
-        oThem: [{ val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
-                  tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả trường đang đều đặn."}` }]
+        oThem: [oImAng(quiet, "Cả trường")]
       });
     }
     // ============================================================
@@ -1382,7 +1381,7 @@
       const el = document.getElementById("ov-nhac");
       if (!el || !ovCache) return;
       const ds = ovCache.nhac || [], ta = el.querySelector("textarea.ov-nhac-chep");   // ô chép tay (máy chặn clipboard)
-      el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">im ắng ≥ 3 ngày hoặc có từ quá hạn ≥ 1 ngày</span></h2>
+      el.innerHTML = `<div class="ov-nhac-dau"><h2 id="ov-nhac-tieu">Em cần nhắc hôm nay <span class="tieu-nguong">gồm mọi em cần chú ý và em có từ quá hạn ≥ 1 ngày</span></h2>
           ${ds.length ? `<button class="btn-ghost btn-sm" onclick="chepDsNhac()">${icon("clipboard")} Chép danh sách</button>` : ""}</div>`
         + (ds.length ? `<ul class="ov-nhac-ds">${ds.slice(0, 8).map(x => `<li><a href="#progress/student/${x.id}"
               onclick="openStudentProgress('${x.id}');return false">${esc(x.ten)}</a>
@@ -1425,7 +1424,7 @@
              san ? (nChuY ? "bấm để xem từng em" : "không em nào") : "đang kiểm tra…",
              nChuY ? "red" : "", nChuY ? "acFocus('hs')" : "") +
         tile(T.od, "Từ quá hạn",
-             [T.od ? `trung bình ${tbMoiEm(T.od, T.soEm)} từ/em` : san && _ac.tuTreChuaMo ? "" : "không ai bị dồn bài",
+             [T.od ? `tổng cả trường · trung bình ${tbMoiEm(T.od, T.soEm)} từ/em` : san && _ac.tuTreChuaMo ? "" : "không ai bị dồn bài",
               san && _ac.tuTreChuaMo ? `${_ac.tuTreChuaMo} từ của bộ trễ hạn em chưa mở` : ""].filter(Boolean).join(" · "),
              tbOd >= NGUONG_QUA_HAN_TB ? "orange" : "", "showTab('progress')");
 
@@ -1547,7 +1546,7 @@
       if (loai === "im-ang") {
         ds = active.filter(pgImAng)
                    .sort((a, b) => (imAngCua(b.id) ?? 1e9) - (imAngCua(a.id) ?? 1e9));
-        tieuDe = "😴 Im ắng từ 3 ngày";
+        tieuDe = "😴 Im ắng từ 3 ngày, hoặc chưa học lần nào";
         moTa = "Xếp em nghỉ lâu nhất lên đầu.";
       } else {
         ds = active.filter(s => daysSince(pgOf(s.id).last) !== 0)
@@ -1699,7 +1698,7 @@
             const who = debtors.slice(0, 3).map(x => `${esc(x.s.display_name)} (${x.n} từ)`).join(", ");
             push(2, icon("alert"), "dl|" + a.id, debtors.length,
               `Bộ <b>${esc(sn(a.set_id))}</b> giao cho ${esc(target)} <b>trễ hạn ${late} ngày</b> mà
-               <b>${debtors.length} em chưa học hết từ</b>: ${who}${debtors.length > 3 ? "…" : ""}.
+               <b>${debtors.length} em chưa học hết từ</b>: ${who}${debtors.length > 3 ? "…" : "."}
                <span class="muted">Các em này vẫn phải hoàn thành.</span>`,
               { t: "set", setId: a.set_id }, "Mở bộ để dời hạn hoặc đánh dấu xong").bo = bo;
           } else {
@@ -1759,9 +1758,9 @@
       // PG PHẢI thấy được danh sách này thì mới gỡ được.
       const tuTrong = tuChuaCoNghia(words);
       if (tuTrong.length) {
-        const ten = tuTrong.slice(0, 5).map(w => esc(w.term)).join(", ");
+        const ten = tuTrong.slice(0, 5).map(w => esc(w.term.trim())).join(", ");
         push(2, icon("clipboard"), "tutrong", tuTrong.length,
-          `<b>${tuTrong.length} từ chưa có nghĩa nào</b>: ${ten}${tuTrong.length > 5 ? "…" : ""}.
+          `<b>${tuTrong.length} từ chưa có nghĩa nào</b>: ${ten}${tuTrong.length > 5 ? "…" : "."}
            Những từ này không dựng được câu hỏi, nên buổi ôn có chúng sẽ <b>không được tính là xong</b>
            cho tới khi thêm nghĩa. <span class="muted">Mở bộ từ, bấm sửa từ và thêm ít nhất một nghĩa.</span>`,
           { t: "set", setId: tuTrong[0].set_id }, "Mở bộ có từ đó");
@@ -1878,12 +1877,12 @@
         if (quaTai.has(sid)) return;
         push(2, icon("clock"), "longov|" + sid, g.n,
           `<b>${esc(stn(sid))}</b> có <b>${g.n} từ quá hạn ôn từ 7 ngày trở lên</b> (lâu nhất ${g.max} ngày):
-           ${g.words.map(id => esc((words || []).find(w => w.id === id)?.term || "?")).join(", ")}…`,
+           ${g.words.map(id => esc(((words || []).find(w => w.id === id)?.term || "?").trim())).join(", ")}…`,
           { t: "student", studentId: sid, filter: "overdue" }, "Xem các từ quá hạn");
       });
 
       const wName = {}; (words || []).forEach(w => wName[w.id] = w);
-      const names = (ids, n = ids.length) => ids.slice(0, 4).map(id => esc(wName[id]?.term || "?")).join(", ") + (n > 4 ? "…" : "");
+      const names = (ids, n = ids.length) => ids.slice(0, 4).map(id => esc((wName[id]?.term || "?").trim())).join(", ") + (n > 4 ? "…" : "");
 
       // 3) bài ôn tập bỏ dở quá 2 ngày
       const stale = await doDangP;
@@ -1943,8 +1942,8 @@
       const emThay = new Set([...(giaoMoiBo || []).map(a => a.set_id), ...(sets || []).filter(x => x.is_published).map(x => x.id)]);
       Object.entries(noQBySet).filter(([sid]) => emThay.has(sid)).forEach(([sid, n]) => {
         push(0, icon("pencil"), "emptyq|" + sid, n,
-          `Bộ <b>${esc(sn(sid))}</b> còn ${n} từ chưa có câu nào trong kho
-           <span class="muted">(học sinh vẫn học được bằng dạng tự sinh)</span>.`,
+          `Bộ <b>${esc(sn(sid))}</b> còn ${n} từ chưa có câu nào trong kho.
+           <span class="muted">Học sinh vẫn học được bằng dạng tự sinh.</span>`,
           { t: "bank", setId: sid }, "Thêm câu cho bộ này").bo = { kind: "noq", setId: sid, title: sn(sid), n };
       });
 
@@ -2175,10 +2174,12 @@
     }
 
     // Một câu cho cả lớp: mấy em trên sĩ số cần chú ý, và vì gì. Dùng chung cho dòng lớp ở đây và dòng của lớp trong chuông.
+    // Đếm MỌI em cần chú ý của lớp, kể cả em thầy đã ẩn: cùng số với ô lớp và Tiến độ (D2 U3). em = các em còn hiện.
     function cauLop(cid, em) {
-      const dem = k => em.filter(x => x.issues.some(i => i.k === k)).length, im = dem("quiet"), od = dem("od");
-      return `<b>${esc(cnOf(cid))}</b>: ${em.length}/${_acTotalByClass[cid] || em.length} em cần chú ý <span class="muted">· ${
-        [im && `${im} em im ắng từ 3 ngày`, od && `${od} em có từ quá hạn ≥ 3 ngày`].filter(Boolean).join(" · ")}</span>`;
+      const ca = chuYTheoLop()[cid] || em, od = ca.filter(x => x.issues.some(i => i.k === "od")).length, an = ca.length - em.length;
+      const im = demImAng(ca.map(x => x.s), s => ca.find(x => x.s === s).quiet);
+      return `<b>${esc(cnOf(cid))}</b>: ${ca.length}/${_acTotalByClass[cid] || ca.length} em cần chú ý <span class="muted">· ${
+        [chuImAng(im, " từ 3 ngày"), od && `${od} em có từ quá hạn ≥ 3 ngày`, an && `${an} em đã ẩn`].filter(Boolean).join(" · ")}</span>`;
     }
     // Học sinh cần chú ý — GOM THEO LỚP, mỗi lớp MỘT dòng gập.
     // Nhìn vào là thấy ngay "lớp nào đang đuối"; bấm mở lớp mới hiện tên từng em.
@@ -2324,7 +2325,7 @@
         bamXemHetViec(true);
         const d = document.querySelector(cid ? `#action-center [data-key="ac:hs:${cid}"]` : `#action-center [data-khoi="${block || "hs"}"]`);
         if (!d) { if (_acSan && block !== "bo") showTab("progress"); return; }   // các em đã ẩn khỏi danh sách → xem ở Tiến độ
-        if (d.tagName === "DETAILS") d.open = true;
+        (cid || block === "bo" ? [d] : document.querySelectorAll('#action-center details[data-khoi="hs"]')).forEach(x => { if (x.tagName === "DETAILS") x.open = true; });
         d.scrollIntoView({ behavior: kieuCuon(), block: "center" });
         d.style.outline = "2px solid var(--accent)";
         setTimeout(() => d.style.outline = "", 1600);
@@ -2935,6 +2936,8 @@
       if (tong > 0 && tb < 0.5) return "<1";
       return Math.round(tb);
     }
+    // Từ quá hạn của một lớp: trung bình mỗi em, kèm mấy em thật sự có — chỉ ghi trung bình thì thầy tưởng em nào cũng nợ (D2 U7).
+    const chuQuaHanLop = (tong, ds, od) => `trung bình ${tbMoiEm(tong, ds.length)} từ quá hạn/em · ${ds.filter(od).length}/${ds.length} em có`;
 
     // ============ LỚP & HỌC SINH (gộp) ============
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
@@ -3033,12 +3036,10 @@
       const quietCell = s => {
         const id = s.id, d = quietOf(id), tho = soNgayImAng(stat[id]?.last), ranh = (tho || 0) - (d || 0);
         // B13 (UT2): một dòng — chi tiết (lần cuối, ngày rảnh) vào chú thích khi rê
-        if (d === null) return `<span class="badge ${im(s) ? "red" : ""}" data-tip="trong 30 ngày qua">chưa học lần nào</span>`;
+        if (d === null) return `<span class="badge ${im(s) ? "red" : ""}" data-tip="trong 30 ngày qua">${chuVang(s, tho, d)}</span>`;
         if (tho === 0) { const h = chuHocHomNay(id, cauNay[id], stat[id].dangHoc, dauNgay); return `<span class="badge ${h.mau}">${h.chu}</span>`; }
-        // học hôm qua chưa phải "im ắng" — trước đây hiện "im ắng 1 ngày" cạnh "học lần cuối hôm qua" (U2)
-        if (tho === 1) return `<span class="badge">học hôm qua</span>`;
         // E1.6: vắng toàn ngày rảnh → "nghỉ N ngày rảnh" một cụm, dòng phụ không nhắc lại số ngày rảnh
-        return `<span class="badge ${im(s) ? "red" : ""}" data-tip="lần cuối ${fmtDate(stat[id].last)}">${d ? `im ắng ${d} ngày` : `nghỉ ${ranh} ngày rảnh`}</span>${ranh && d ? ` <span class="muted">trừ ${ranh} ngày rảnh</span>` : ""}`;
+        return `<span class="badge ${im(s) ? "red" : ""}" data-tip="lần cuối ${fmtDate(stat[id].last)}">${chuVang(s, tho, d)}</span>${ranh && d && tho > 1 ? ` <span class="muted">trừ ${ranh} ngày rảnh</span>` : ""}`;
       };
       // Hai tài khoản cùng họ tên (bỏ dấu, thường hoá) — R2#12, vd em có 2 tài khoản.
       const theoTen = {};
@@ -3050,7 +3051,7 @@
       const chipData = groups.map(c => {
         const mem = students.filter(s => s.class_id === c.id), act = mem.filter(s => s.is_active !== false);
         if (c._virtual && !mem.length) return null;
-        const nIm = act.filter(im).length;
+        const nIm = demImAng(act, s => quietOf(s.id));
         const den = act.reduce((a, s) => a + (stat[s.id]?.due || 0), 0);
         return { id: c.id || "__none", name: c.name, n: act.length, khoa: mem.length - act.length, im: nIm, den };
       }).filter(Boolean);
@@ -3059,8 +3060,8 @@
       // CHIP LỚP — gọn: tên · sĩ số · MỘT chấm cảnh báo (không xếp 2 badge cạnh
       // nhau nữa). Chi tiết nằm trong tooltip, khỏi chiếm chỗ.
       document.getElementById("cls-chips").innerHTML = chipData.map(c => {
-        const canhBao = c.im ? "red" : c.den ? "orange" : "";
-        const tip = [[c.im ? `${c.im} em im ắng ≥ 3 ngày` : "", c.den ? `${c.den} từ đến hạn ôn` : ""].filter(Boolean).join(" · ") || "không tồn việc",
+        const canhBao = c.im.tong ? "red" : c.den ? "orange" : "";
+        const tip = [[chuImAng(c.im, " ≥ 3 ngày"), c.den ? `${c.den} từ đến hạn ôn` : ""].filter(Boolean).join(" · ") || "không tồn việc",
                      c.khoa ? `${c.khoa} em đã khóa` : ""].filter(Boolean).join(" · ");
         return `<button class="cls-chip ${c.id === _lopDangXem ? "active" : ""}" data-tip="${esc(tip)}" onclick="chonLop('${c.id}')"
           ondragover="reLenLop(event,this)" ondragleave="this.classList.remove('nhan-tha')" ondrop="thaLenLop(event,this,'${c.id}')">
@@ -3130,8 +3131,8 @@
               ${trungTen(s).length ? `<div class="muted" style="font-size:.82rem">${icon("users")} trùng tên với ${trungTen(s)
                 .map(x => esc(x.username) + (x.class_id !== s.class_id ? ` (${esc(classes.find(c => c.id === x.class_id)?.name || "chưa xếp lớp")})` : "")).join(", ")}</div>` : ""}</td>
             <td><select aria-label="Level của ${esc(s.display_name)}" style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
-            <td><b>${g.mastered}/${g.learned}</b> từ đã thuộc
-              <div class="muted" style="font-size:.82rem">${g.due ? `${g.due} đến hạn` : "không tồn bài"}${g.retired ? ` · ${g.retired} đã cho nghỉ` : ""}</div></td>
+            <td>${g.learned ? `<b>${g.mastered}/${g.learned}</b> từ đã thuộc` : `<span class="muted">chưa có từ nào đang học</span>`}
+              <div class="muted" style="font-size:.82rem">${[g.due ? `${g.due} đến hạn` : g.learned && "không tồn bài", g.retired && `${g.retired} đã cho nghỉ`].filter(Boolean).join(" · ")}</div></td>
             <td>${quietCell(s)} · ${g.t7
               ? `<b>${g.t7}</b> câu · <span class="badge ${p7 >= 80 ? "green" : p7 >= 60 ? "orange" : "red"}">${p7}%</span>`
               : `<span class="muted">0 câu tuần này</span>`}</td>
@@ -3143,7 +3144,7 @@
         }).join("");
         // tóm tắt lớp: nói rõ số ngày im ắng, không chỉ "im ắng"
         const act = members.filter(s => s.is_active !== false);
-        const quiet = act.filter(im).length, khoa = members.length - act.length;
+        const quiet = demImAng(act, s => quietOf(s.id)), khoa = members.length - act.length;
         // tử số cùng tập với mẫu số (act): em đã khoá không làm "quá hạn/em" phình lên (rà soát 20/12)
         const clsDue = act.reduce((a, s) => a + (stat[s.id]?.due || 0), 0);
         const clsOd = act.reduce((a, s) => a + (stat[s.id]?.od || 0), 0);
@@ -3156,13 +3157,13 @@
             <b data-class-name="${c.id || "__none"}">${esc(c.name)}</b>
             <!-- Giấy & Mực bước 3: tối đa 2 nhãn màu (im ắng · quá hạn) — đó là hai
                  thứ cần làm gì đó; level và "đến hạn" là thông tin, ghi chữ thường. -->
-            ${quiet ? `<span class="badge red" data-tip="${quiet} em không làm bài từ 3 ngày trở lên">${icon("sleep")} ${quiet} em im ắng</span>` : ""}
+            ${quiet.tong ? `<span class="badge red" data-tip="im ắng = không làm bài từ 3 ngày trở lên">${icon("sleep")} ${chuImAng(quiet)}</span>` : ""}
             <!-- TRUNG BÌNH MỖI EM, không phải tổng của lớp: lớp 20 em luôn có
                  tổng lớn hơn lớp 5 em dù từng em học tốt hơn. Tổng để ở tooltip. -->
-            ${clsOd ? `<span class="badge red" data-tip="Trung bình mỗi em · cả lớp ${clsOd} từ đã quá hạn ôn">${icon("alert")} ${tbMoiEm(clsOd, act.length)} từ quá hạn/em</span>` : ""}
+            ${clsOd ? `<span class="badge red" data-tip="Cả lớp ${clsOd} từ đã quá hạn ôn">${icon("alert")} ${chuQuaHanLop(clsOd, act, s => stat[s.id]?.od)}</span>` : ""}
             <span class="muted lop-phu">${[c.level ? `Level ${esc(c.level)}` : "",
               khoa ? `${khoa} đã khóa` : "",
-              quiet || !act.length ? "" : "cả lớp đều đặn",
+              quiet.tong || !act.length ? "" : "cả lớp đều đặn",
               clsDue ? `<span data-tip="Trung bình mỗi em · cả lớp ${clsDue} từ đến hạn (hôm nay hoặc đã quá hạn)">${tbMoiEm(clsDue, act.length)} từ đến hạn/em</span>` : ""]
               .filter(Boolean).join(" · ")}</span>
             ${c._virtual ? `<span class="lop-nut"><button class="btn-ghost btn-sm" onclick="chuyenLop(null)">${icon("users")} Xếp vào lớp</button></span>` : `<span class="lop-nut">
@@ -3933,7 +3934,7 @@
         docSoCauTheoTu(),
         fetchAllStrict(() => sb.from("vocab_set_assignments").select("id,set_id,class_id,student_id,deadline").order("id")),
         fetchAllStrict(() => sb.from("classes").select("id,name").order("id")),
-        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("id"))
+        fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id,is_active").order("id"))
       ]);
       sets = se || []; groups = gr || []; lopBo = cls || []; emBo = sts || [];
       setsAsg = {}; (asg || []).forEach(a => (setsAsg[a.set_id] = setsAsg[a.set_id] || []).push(a));
@@ -4041,7 +4042,7 @@
       const khu = (nhan, moTa, ds) => ds.length ? `
         <div class="khu-folder">
           <div class="khu-dau"><b>${nhan}</b><span class="muted">${moTa}</span>
-            <span class="khu-vach"></span><span class="badge">${ds.length}</span></div>
+            <span class="khu-vach"></span><span class="badge">${ds.length} thư mục</span></div>
           ${ds.map(veFolder).join("")}
         </div>` : "";
 
@@ -4304,9 +4305,12 @@
       document.getElementById("qa-class").innerHTML = `<option value="">— chọn lớp —</option>` + lopBo.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       qaFilter();
     }
+    // Em chọn được để giao: đang học (đã khoá thì không — D2 U9), thuộc lớp cid; không có cid = em chưa xếp lớp.
+    // emBo vẫn giữ em đã khoá để ghi tên ở chỗ đã giao từ trước.
+    const emDeGiao = cid => emBo.filter(s => s.is_active !== false && (s.class_id || null) === (cid || null));
     function qaFilter() {
       const cid = document.getElementById("qa-class").value;
-      const list = cid ? emBo.filter(s => s.class_id === cid) : emBo.filter(s => !s.class_id);
+      const list = emDeGiao(cid);
       document.getElementById("qa-student").innerHTML =
         `<option value="">${cid ? "— cả lớp —" : list.length ? "— em chưa xếp lớp —" : "— chọn lớp trước —"}</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username || "")})</option>`).join("");
@@ -4333,7 +4337,7 @@
     async function vanDeKhiGiao(setId) {
       const tu = (await docNoiDungTu()).filter(w => w.set_id === setId);
       if (!tu.length) return ["Bộ chưa có từ nào."];
-      const ke = ds => ds.slice(0, 5).map(w => esc(w.term)).join(", ") + (ds.length > 5 ? "…" : ".");
+      const ke = ds => ds.slice(0, 5).map(w => esc(w.term.trim())).join(", ") + (ds.length > 5 ? "…" : ".");
       const nghia = tuChuaCoNghia(tu), cau = tu.filter(w => !w.so_cau), ra = [];
       if (nghia.length) ra.push(`Bộ còn ${nghia.length} từ chưa có nghĩa: ${ke(nghia)}`);
       if (cau.length) ra.push(cau.length === tu.length ? "Bộ chưa có câu hỏi nào." : `Bộ còn ${cau.length} từ chưa có câu hỏi: ${ke(cau)}`);
@@ -4442,15 +4446,14 @@
     }
     function bulkAssignSets() {
       if (needSel()) return;
-      const clsOpts = lopBo.map(c => `<option value="c:${c.id}">${esc(tenLopDu(c.name))}</option>`).join("");
-      // em xếp dưới tên lớp: 40 em/lớp, hai lớp có em trùng tên thì vẫn chọn đúng (vòng 2 K2)
-      const stOpts = [...lopBo, { id: null, name: "Chưa xếp lớp" }].map(c => {
-        const em = emBo.filter(s => (s.class_id || null) === c.id);
-        return em.length ? `<optgroup label="${esc(c.name)}">${em.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("")}</optgroup>` : "";
+      // em xếp dưới tên lớp: 40 em/lớp, hai lớp có em trùng tên thì vẫn chọn đúng (vòng 2 K2). Tên lớp chỉ ghi một lần, ở đầu nhóm (D2 U9).
+      const dsOpts = [...lopBo, { id: null, name: "Chưa xếp lớp" }].map(c => {
+        const em = emDeGiao(c.id), caLop = c.id ? `<option value="c:${c.id}">Cả lớp</option>` : "";
+        return em.length || caLop ? `<optgroup label="${esc(c.id ? tenLopDu(c.name) : c.name)}">${caLop}${em.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("")}</optgroup>` : "";
       }).join("");
       modal(`<h3>${icon("target")} Giao ${selectedSets.size} bộ đã chọn</h3>
         <label for="ba-targets">Chọn 1 hoặc nhiều lớp / học sinh (máy tính: giữ Ctrl để chọn nhiều)</label>
-        <select id="ba-targets" multiple size="10" style="height:auto">${clsOpts}${stOpts}</select>
+        <select id="ba-targets" multiple size="10" style="height:auto">${dsOpts}</select>
         <label for="ba-deadline">Hạn học xong chung (tùy chọn)</label><input type="date" id="ba-deadline">
         <p class="muted">Giao không đổi ai thấy bộ: bộ đang công khai thì cả trường vẫn thấy.</p>
         <button onclick="doBulkAssign()">Giao</button>
@@ -4699,7 +4702,7 @@
           // ⚠️ STRICT. Ba biến này là NGUỒN mà cả trang đọc theo — rỗng là danh
           // sách "giao cho lớp nào" trống trơn, PG không giao được cho ai.
           fetchAllStrict(() => sb.from("classes").select("*").order("name").order("id")),
-          fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
+          fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id,is_active").order("display_name").order("id")),
           fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
         ]);
         if (luot !== _luotMoBo) return;
@@ -4748,7 +4751,7 @@
     //  - đã chọn lớp   → chỉ học sinh trong lớp đó
     function filterAsgStudents() {
       const cid = document.getElementById("sd-asg-class").value;
-      const list = cid ? emBo.filter(s => s.class_id === cid) : emBo.filter(s => !s.class_id);
+      const list = emDeGiao(cid);
 
       document.getElementById("sd-asg-student").innerHTML =
         `<option value="">${cid ? "— cả lớp —" : list.length ? "— em chưa xếp lớp —" : "— chọn lớp trước —"}</option>` +
@@ -4823,7 +4826,7 @@
           ${a.deadline ? `<label><input type="checkbox" ${a.deadline_done ? "checked" : ""} onchange="danhDauXongHan('${a.id}', this)"> đã xong</label>` : ""}
           <a href="#" onclick="acExtend('${a.id}').then(ok => ok && renderAssignments());return false">${a.deadline ? "đổi hạn" : "đặt hạn"}</a>
           <a href="#" onclick="delAssignment('${a.id}');return false" style="color:var(--red)">✕ thôi giao</a>
-        </div>`).join("") || "<p class='muted'>Chưa giao cho ai — bộ này hiện chỉ hiện với học sinh nếu ở chế độ công khai.</p>";
+        </div>`).join("") || "<p class='muted'>Chưa giao cho ai — em chỉ thấy bộ này khi bộ công khai toàn trường.</p>";
     }
     async function addAssignment() {
       const classId = document.getElementById("sd-asg-class").value;
@@ -6061,7 +6064,7 @@
       try {
         [se, sts, gr] = await Promise.all([
           fetchAllStrict(() => sb.from("vocab_sets").select("id,title,group_id,sort_order").order("sort_order").order("id")),
-          fetchAllStrict(() => sb.from("students").select("id,display_name,username").order("display_name").order("id")),
+          fetchAllStrict(() => sb.from("students").select("id,display_name,username").eq("is_active", true).order("display_name").order("id")),
           fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
         ]);
       } catch (e) {
@@ -7106,7 +7109,20 @@
     // "IM ẮNG" MỘT HÀM CHO MỌI MÀN CỦA THẦY (D2 B16, thầy duyệt 25/12): laImAng — chưa học lần nào, hoặc ≥ 3 ngày phải học mà không
     // làm bài (d = soNgayImAng, đã trừ ngày rảnh). Riêng em VỪA TẠO chưa đủ 3 ngày thì chưa phải im ắng, chỉ ghi "chưa học lần nào".
     // Đừng gọi thẳng laImAng(…) ở màn nào khác.
-    const emImAng = (s, d) => laImAng(d) && !(d === null && s.created_at && !laImAng(daysSince(s.created_at)));
+    const laEmMoi = s => !!s.created_at && !laImAng(daysSince(s.created_at));
+    const emImAng = (s, d) => laImAng(d) && !(d === null && laEmMoi(s));
+    // Trong các em emImAng: im = nghỉ từ 3 ngày, chua = chưa học lần nào. Hai số luôn ghi TÁCH (D2 U6). ngay(s) = soNgayImAng của em.
+    function demImAng(ds, ngay) {
+      const v = ds.filter(s => emImAng(s, ngay(s))), chua = v.filter(s => ngay(s) === null).length;
+      return { im: v.length - chua, chua, tong: v.length };
+    }
+    const chuImAng = ({ im, chua }, moc = "") => [im && `${im} em im ắng${moc}`, chua && `${chua} em chưa học lần nào`].filter(Boolean).join(" · ");
+    // Ô "Em im ắng" ở hàng chỉ số của biểu đồ (Tổng quan, trang lớp).
+    const oImAng = (n, caNhom) => ({ val: n.im, lab: "Em im ắng" + (n.chua ? ` · ${n.chua} em chưa học lần nào` : ""), cls: n.tong ? "bad" : "good",
+      tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${n.tong ? "" : ` ${caNhom} đang đều đặn.`}` });
+    // Lần cuối học của một em, bằng chữ. tho = số ngày thật, d = đã trừ ngày rảnh. Dưới 3 ngày không gọi là im ắng (D2 U6).
+    const chuVang = (s, tho, d) => d === null ? (s && laEmMoi(s) ? "mới tạo · " : "") + "chưa học lần nào"
+      : tho === 1 ? "học hôm qua" : !d ? `nghỉ ${tho} ngày rảnh` : laImAng(d) ? `im ắng ${d} ngày` : `học ${tho} ngày trước`;
     // "ĐÃ HỌC" MỘT NGHĨA CHO MỌI MÀN CỦA THẦY (NDT B4, thầy chốt 24/12): laNgayCoHoc đủ ba đường — đủ 10 câu thật,
     // xong phần ôn, hoặc ngày rảnh khi đủ 20 từ. cau = câu tính cho mốc 10 (cauTinhNgayHoc) · dau = docDauNgayAdmin().
     // ⚠️ KHÔNG thêm `&& !cau` cho ngày rảnh: làm 5 câu thành "không học" còn 0 câu thành "có học" là vô lý (rà soát 25/11, V1).
@@ -7132,9 +7148,7 @@
       // em đã khoá, em vừa tạo: chữ thường, không tô đỏ — không phải em cần nhắc
       const s = pgStudents.find(x => x.id === id), im = !!s && s.is_active !== false && pgImAng(s);
       const mau = im ? "red" : ngay === null || s?.is_active === false ? "" : "green";
-      const chu = ngay === null ? "chưa học lần nào"
-        : tho === 1 ? "học hôm qua"
-        : ngay ? `im ắng ${ngay} ngày` + (ranh ? ` · trừ ${ranh} ngày rảnh` : "") : `nghỉ ${ranh} ngày rảnh`;   // E1.6: một cụm
+      const chu = chuVang(s, tho, ngay) + (ngay && tho > 1 && ranh ? ` · trừ ${ranh} ngày rảnh` : "");   // E1.6: một cụm
       return { ngay, im, mau, chu };
     }
     const quietLabel = id => { const l = lanCuoiEm(id); return `<span class="badge ${l.mau}">${l.chu}</span>`; };
@@ -7280,7 +7294,7 @@
       // không tô màu tốt/xấu, không biểu tượng; chỗ cần hành động nằm ở dòng lớp.
       const tile = (val, lab, sub) =>
         `<div class="tile"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
-      const quiet = active.filter(pgImAng).length;
+      const quiet = demImAng(active, s => imAngCua(s.id));
       // TRUNG BÌNH MỖI EM, giống các trang khác. Ô "đã thuộc" hiện theo % thay vì
       // "320/1213" — con số tuyệt đối đó đã có ở trang Tổng quan rồi, lặp lại ở
       // đây chỉ khiến hai trang trông như mâu thuẫn nhau.
@@ -7292,15 +7306,15 @@
       const choHT = active.reduce((a, s) => a + choToiLuot(s.id).odCho, 0), choPhu = choHT ? ` · ${choHT} chờ tới lượt` : "";
       document.getElementById("pg-alltiles").innerHTML =
         tile(active.length, "Học sinh", `${pgClasses.length} lớp`) +
-        tile(tbHT(dueTot), "Từ đến hạn ôn",
+        tile(tbMoiEm(dueTot, nHS), "Từ đến hạn ôn",
              dueTot ? `trung bình mỗi em · ${dueTot} từ cả trường` : "không ai tồn bài") +
-        tile(tbHT(odTotHT), "Từ đã quá hạn",
+        tile(tbMoiEm(odTotHT, nHS), "Từ đã quá hạn",
              (odTotHT ? `trung bình mỗi em · ${odTotHT} từ cả trường` + choPhu : choHT ? `chưa tính ${choHT} từ chờ tới lượt` : "không từ nào quá hạn")) +
         tile(pctThuoc + "%", "Từ đã thuộc",
              tongHoc ? `${tongThuoc} trong ${tongHoc} từ các em đang học` : "chưa em nào học từ nào") +
         tile(t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", t7 ? `${tbHT(t7)} câu/em` : "chưa làm câu nào") +
-        tile(quiet, "Im ắng ≥ 3 ngày", quiet ? "cần nhắc học" : "cả trường đều đặn");
+        tile(quiet.im, "Im ắng ≥ 3 ngày", [quiet.im && "cần nhắc học", quiet.chua && `còn ${quiet.chua} em chưa học lần nào`].filter(Boolean).join(" · ") || "cả trường đều đặn");
 
       // gom số liệu từng lớp trước, để còn sắp xếp
       const sortMode = document.getElementById("pg-cls-sort")?.value || "order";
@@ -7332,7 +7346,7 @@
         const pend = mem.reduce((a, s) => a + pgOf(s.id).pending, 0);
         const learned = mem.reduce((a, s) => a + pgOf(s.id).daVao, 0);
         const mastered = mem.reduce((a, s) => a + pgOf(s.id).mastered, 0);
-        const q = act.filter(pgImAng).length;
+        const q = demImAng(act, s => imAngCua(s.id));
         if (hideEmpty && !s7) return "";
         // Số TRUNG BÌNH MỖI EM, không phải tổng cộng dồn — so sánh giữa các lớp
         // mới có nghĩa (lớp 20 em và lớp 5 em không thể so bằng tổng).
@@ -7340,14 +7354,14 @@
         const tb = x => Math.round(x / sl);
         return `<button class="rowlink" onclick="openClassProgress(${c.id ? `'${c.id}'` : "null"})">
           <span class="r-main"><b>${esc(c.name)}</b>
-            <span class="muted">${mem.length} học sinh${khoa ? ` · ${khoa} đã khóa` : ""} · trung bình ${tb(mastered)}/${tb(learned)} từ đã thuộc</span></span>
+            <span class="muted">${mem.length} học sinh${khoa ? ` · ${khoa} đã khóa` : ""} · ${learned ? `trung bình ${tb(mastered)}/${tb(learned)} từ đã thuộc` : "chưa có từ nào đang học"}</span></span>
           <!-- Tối đa 2 nhãn màu (quá hạn · im ắng — hai thứ cần làm gì đó); các số
                còn lại là thông tin nên viết chữ thường một dòng. -->
           <span class="r-side">
-            ${odTot ? `<span class="badge red" data-tip="${odTot} từ cả lớp · lâu nhất ${odMaxC} ngày">${icon("alert")} ${tb(odTot)} quá hạn/em</span>` : ""}
-            ${q ? `<span class="badge red">${icon("sleep")} ${q} em im ắng</span>` : ""}
+            ${odTot ? `<span class="badge red" data-tip="${odTot} từ cả lớp · lâu nhất ${odMaxC} ngày">${icon("alert")} ${chuQuaHanLop(odTot, mem, s => odThatCua(s.id))}</span>` : ""}
+            ${q.tong ? `<span class="badge red">${icon("sleep")} ${chuImAng(q)}</span>` : ""}
             <span class="muted r-so">${[
-              due ? `<span data-tip="${due} từ cộng dồn cả lớp">${tb(due)} từ đến hạn/em</span>` : "không tồn bài",
+              due ? `<span data-tip="${due} từ cộng dồn cả lớp">${tbMoiEm(due, sl)} từ đến hạn/em</span>` : learned ? "không tồn bài" : "",
               s7 ? `${Math.round(sc7 / s7 * 100)}% đúng` : "0 câu tuần này",
               `<span data-tip="${s7} câu cả lớp trong 7 ngày">${tb(s7)} câu/em · 7 ngày</span>`,
               pend ? `${pend} từ chờ duyệt` : ""].filter(Boolean).join(" · ")}</span>
@@ -7499,7 +7513,7 @@
     // màu chói, và máy Android của PG từng hiện ô vuông rỗng.
     let _quickKey = null;
     const QUICK = {
-      remind: { ico: "sleep", label: "Em cần nhắc học", desc: "im ắng từ 3 ngày trở lên",
+      remind: { ico: "sleep", label: "Em cần nhắc học", desc: "im ắng từ 3 ngày trở lên, hoặc chưa học lần nào",
         test: s => pgImAng(s) },
       weak: { ico: "chart", label: "Em đang đuối", desc: "tỷ lệ đúng 7 ngày dưới 60%",
         test: s => { const p = pgOf(s.id); return p.t7 >= 5 && p.c7 / p.t7 < 0.6; } },
@@ -7561,8 +7575,8 @@
         tile(due ? "orange" : "green", tb(due), icon("flame") + " Từ đến hạn ôn",
              due ? `trung bình mỗi em · ${due} cả lớp` : "cả lớp đang theo kịp") +
         (pend ? tile("orange", pend, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
-        tile("accent", `${thuocTB}/${hocTB}`, "Từ đã thuộc",
-             "trung bình mỗi em") +
+        tile("accent", hocTB ? `${thuocTB}/${hocTB}` : "—", "Từ đã thuộc",
+             hocTB ? "trung bình mỗi em" : "chưa có từ nào đang học") +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${tb(t7)} câu/em`) +
         // ⚠️ "Từ đã quá hạn" và "Im ắng ≥ 3 ngày" ĐÃ CHUYỂN xuống hàng chỉ số của
@@ -7582,19 +7596,21 @@
         `<div class="tile ${cls}"><div class="t-lab">${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
       // Phần chờ tới lượt (vượt trần 50) KHÔNG tô cam/đỏ, không gọi "cần ôn"/"bỏ quên" — xem choToiLuot.
       const cho = choToiLuot(s.id), quen = cho.boQuen;
+      const soGiao = cur?.student?.id === s.id ? cur.rows.length : 0;   // em chưa học từ nào: mẫu số = số từ được giao (D2 U8)
       document.getElementById("dt-tiles").innerHTML =
         tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
-             !p.due ? "không tồn bài" : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
+             !p.due ? (p.daVao ? "không tồn bài" : "chưa có từ nào đang học") : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
         tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
              quen ? `lâu nhất ${cho.max} ngày` + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "") : cho.odCho ? `chưa tính ${cho.odCho} từ chờ tới lượt` : "không từ nào quá hạn") +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
-        tile("accent", `${p.mastered}/${p.daVao}`, "Từ đã thuộc",
-              `còn ${p.daVao - p.mastered} từ đang học`) +
+        tile("accent", p.daVao || soGiao ? `${p.mastered}/${p.daVao || soGiao}` : "—", "Từ đã thuộc",
+              [p.daVao ? `còn ${p.daVao - p.mastered} từ đang học` : soGiao ? `${soGiao} từ được giao, chưa có từ nào đang học` : "chưa có từ nào đang học",
+               p.retired ? `${p.retired} đã cho nghỉ` : ""].filter(Boolean).join(" · ")) +
         tile(p.t7 && p.c7 / p.t7 >= .8 ? "green" : p.t7 ? "orange" : "", p.t7 ? Math.round(p.c7 / p.t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
         tile("", p.t14, "Câu / 14 ngày", "tổng số câu đã trả lời") +
         tile("", daysSince(p.last) === null ? "—" : daysSince(p.last) === 0 ? "Hôm nay" : daysSince(p.last) === 1 ? "Hôm qua" : daysSince(p.last) + " ngày trước",
-             "Lần làm bài gần nhất", [daysSince(p.last) === 0 ? lanCuoiEm(s.id).chu : "", p.retired ? `${p.retired} từ đã cho nghỉ` : ""].filter(Boolean).join(" · ") || "&nbsp;") + nhip;
+             "Lần làm bài gần nhất", daysSince(p.last) === 0 ? lanCuoiEm(s.id).chu : "&nbsp;") + nhip;
     }
     // Vừa sửa từ của em đang mở (đã ghi kho): đếm lại ô số, mức nhớ, danh sách ngay từ cur.srs — không đợi tải lại (D2 A66, B22).
     // trang = cur lúc bấm: thầy đã sang em khác trong lúc ghi thì không đụng vào màn của em mới.
@@ -7631,7 +7647,7 @@
         `${mem.length} học sinh${khoa ? ` · ${khoa} đã khóa` : ""}${c.level ? " · Level " + c.level : ""}`;
 
       veOSoLop(mem);
-      const quiet = mem.filter(pgImAng).length;
+      const quiet = demImAng(mem, s => imAngCua(s.id));
       const odTot = mem.reduce((a, s) => a + odThatCua(s.id), 0);
       const choLop = mem.reduce((a, s) => a + choToiLuot(s.id).odCho, 0);
       const odMaxC = mem.reduce((a, s) => Math.max(a, choToiLuot(s.id).max), 0);
@@ -7656,9 +7672,8 @@
         emptyNoOne: "Lớp này chưa có học sinh.",
         tuDangHocTheoEm: banDoTuDangHoc(mem, pgStat),
         oThem: [
-          { val: quiet, lab: "Em im ắng", cls: quiet ? "bad" : "good",
-            tip: `Số em không làm bài từ 3 ngày trở lên, tính tới hôm nay — không đổi theo khoảng ngày đang chọn.${quiet ? "" : " Cả lớp đang đều đặn."}` },
-          { val: tb(odTot), lab: "Từ quá hạn/em" + (tb(choLop) ? ` · ${tb(choLop)} chờ tới lượt` : ""), cls: odTot ? "bad" : "good",
+          oImAng(quiet, "Cả lớp"),
+          { val: tbMoiEm(odTot, n), lab: "Từ quá hạn/em" + (tb(choLop) ? ` · ${tb(choLop)} chờ tới lượt` : ""), cls: odTot ? "bad" : "good",
             tip: `Trung bình mỗi em đang nợ bao nhiêu từ quá hạn ôn, tính tới hôm nay — không đổi theo khoảng ngày đang chọn. Cả lớp ${odTot} từ${odMaxC ? `, lâu nhất ${odMaxC} ngày` : ""}.` }
         ]
       });
@@ -7678,7 +7693,7 @@
       const i = ds.findIndex(x => khoa(x) === (classId || "none"));
       if (i < 0 || ds.length < 2) { nav.innerHTML = ""; return; }
       const t = i > 0 ? ds[i - 1] : null, sa = i < ds.length - 1 ? ds[i + 1] : null;
-      const nut = (x, huong) => `<button class="btn-sm btn-ghost" onclick="openClassProgress(${x.id ? `'${x.id}'` : "null"})">${huong === "truoc" ? "‹ " : ""}${esc(x.name)}${huong === "sau" ? " ›" : ""}</button>`;
+      const nut = (x, huong) => `<button class="btn-sm btn-ghost" onclick="openClassProgress(${x.id ? `'${x.id}'` : "null"})">${huong === "truoc" ? "‹ " : ""}<span class="ke-ten">${esc(x.name)}</span>${huong === "sau" ? " ›" : ""}</button>`;
       nav.innerHTML =
         `${t ? nut(t, "truoc") : `<span class="ke-mo">‹ lớp đầu</span>`}
          <span class="ke-dem">${i + 1} / ${ds.length}</span>
@@ -7729,7 +7744,7 @@
           <span class="stu-han">
             ${p.due > od ? `<span class="badge orange" data-tip="tới ngày ôn hôm nay hoặc đã quá hạn" data-tip-pos="down">${icon("flame")} ${p.due} đến hạn</span>` : ""}
             ${od ? `<span class="badge red" data-tip="lâu nhất ${choToiLuot(s.id).max} ngày" data-tip-pos="down">${icon("alert")} ${od} quá hạn</span>` : ""}
-            ${!p.due && !p.od ? `<span class="badge green">✓ không tồn bài</span>` : ""}
+            ${!p.due && !p.od && p.daVao ? `<span class="badge green">✓ không tồn bài</span>` : ""}
           </span>
           <!-- Badge SỐ thay cho thanh bar (PG chốt 08/2026). Thanh bar chỉ nói được
                MỘT con số phần trăm, mà thứ PG cần biết là "thuộc bao nhiêu trên
@@ -7737,7 +7752,7 @@
                không phân biệt nổi. Màu vẫn theo đúng thang cũ. -->
           <span class="stu-bar" data-tip="${p.mastered} từ đã thuộc trên ${p.daVao} từ em đã học (${pct}%)" data-tip-pos="down">
             <span class="badge ${pct >= 60 ? "green" : pct >= 30 ? "orange" : p.daVao ? "red" : ""}">
-              ${p.mastered}/${p.daVao} thuộc</span>
+              ${p.daVao ? `${p.mastered}/${p.daVao} thuộc` : "chưa có từ nào đang học"}</span>
           </span>
           ${canNhac ? '<span class="badge red stu-flag">cần nhắc</span>' : '<span class="stu-flag"></span>'}
           <span class="r-go">›</span></button>`;
@@ -8244,7 +8259,7 @@
         dsNhom.map(g => `<option value="${g.id}">📂 ${esc(g.name)} (${demNhom[g.id]})</option>`).join("") +
         (demNhom.__none ? `<option value="__none">📦 Chưa phân loại (${demNhom.__none})</option>` : "");
       dtDoLaiOBo();
-      if (!setIds.length) { cur = { student: s, sets: visSets, rows: [], cfg, srs: [] }; renderDetail(); return; }
+      if (!setIds.length) { cur = { student: s, sets: visSets, rows: [], cfg, srs: [] }; veOSoEm(s); renderDetail(); return; }
 
       // ⚠️ STRICT. Đây là màn hình PG dùng để KẾT LUẬN về một em: nhắn phụ huynh,
       // giao thêm bài, cho nghỉ từ. Đọc hụt là mọi ô về 0 và em ngoan bị nhắc oan.
@@ -8310,7 +8325,7 @@
                  _noq: hasBank && remain === 0, _lowq: hasBank && remain > 0 && remain <= cfg.low_question_warning };
       });
       cur = { student: s, sets: visSets, rows, cfg, srs };   // srs: MỌI từ của em, kể cả bộ thôi giao — ô số đếm từ đây
-      renderDetail();
+      veOSoEm(s); renderDetail();
       if (presetStatus === "pending") {
         const toiNut = () => {
           const nut = !cu() && document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
@@ -8934,7 +8949,7 @@
           : `Em đã rút lời xin nghỉ "${r.term}" — từ này vẫn học tiếp`);
       }
       r._srs.is_retired = true; r._srs.self_retired = false;
-      toast("Đã duyệt — từ này được nghỉ");
+      toast(`Đã duyệt cho ${trang.student.display_name} nghỉ từ "${r.term.trim()}"`);
       if (!trang.srs.some(laChoDuyet)) boViecNgay("self|" + trang.student.id);
       sauKhiSuaTu(trang); lamMoiChuong();
     }
@@ -9081,10 +9096,10 @@
       const ten = id => (pgStudents.find(x => x.id === id) || {}).display_name || "";
       const truoc = i > 0 ? ds[i - 1] : null, sau = i < ds.length - 1 ? ds[i + 1] : null;
       el.innerHTML = `
-        ${truoc ? `<button class="btn-sm btn-ghost" data-ke="truoc" data-tip="Phím tắt: ←" onclick="openStudentProgress('${truoc}')">‹ ${esc(ten(truoc))}</button>`
+        ${truoc ? `<button class="btn-sm btn-ghost" data-ke="truoc" data-tip="Phím tắt: ←" onclick="openStudentProgress('${truoc}')">‹ <span class="ke-ten">${esc(ten(truoc))}</span></button>`
                 : `<span class="ke-mo">‹ đầu danh sách</span>`}
         <span class="ke-dem">${i + 1} / ${ds.length}</span>
-        ${sau ? `<button class="btn-sm btn-ghost" data-ke="sau" data-tip="Phím tắt: →" onclick="openStudentProgress('${sau}')">${esc(ten(sau))} ›</button>`
+        ${sau ? `<button class="btn-sm btn-ghost" data-ke="sau" data-tip="Phím tắt: →" onclick="openStudentProgress('${sau}')"><span class="ke-ten">${esc(ten(sau))}</span> ›</button>`
               : `<span class="ke-mo">cuối danh sách ›</span>`}`;
     }
 
