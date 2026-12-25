@@ -340,7 +340,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Tiến độ: 3 cấp trong một tab | `pgShow` · `loadProgress` |
 | Tiến độ theo bộ từ | `loadSetProgress` |
 | Báo cáo tuần để gửi phụ huynh | `weeklyReport` |
-| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `imAngCua` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
+| "Im ắng N ngày" — MỘT cách đếm (trừ ngày rảnh) | `soNgayImAng` · `laImAng` (engine3.js) · `emImAng(s, d)` (admin.html — em nào LÀ im ắng: ≥ 3 ngày, trừ em vừa tạo; mọi màn gọi hàm này) · `imAngCua` / `pgImAng` (Tiến độ, `pgStat._nghi`) — Tổng quan · Em cần chú ý · Tiến độ · báo cáo tuần · Lớp & HS (`quietOf`, G2: tên bộ nhúng vào `asg:all` để giữ trần 8 lượt) |
 | Một con số "quá hạn" (bỏ quên thật) cho trang thầy — A1 | `demQuaHanThat(states, moc)` (engine3) → `boQuen` / `cho` · Tiến độ `p.qh` → `choToiLuot`/`odThatCua` · Lớp & HS `g.qh` |
 | Em cần nhắc hôm nay + Chép danh sách (Tổng quan) — A4 | `danhSachCanNhac` · `veNhac` (`#ov-nhac`) · `chepDsNhac` / `vanBanNhac` (admin.html) |
 | Lớp & HS dạng thẻ trên điện thoại — A5 | CSS `@media (max-width: 600px)` `[data-class-wrap] .tablewrap` · Mật khẩu/Level trong `menuHocSinh` (`.ctx-dt`) |

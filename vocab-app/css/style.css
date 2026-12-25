@@ -3922,7 +3922,6 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 .ov-den i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
 .ov-den i.xam { opacity: .5; }
 .ov-den.do { color: var(--red); }
-.ov-den.cam { color: var(--orange); }
 .ov-den.xanh { color: var(--green); }
 .ov-the-so { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
 .ov-the-so > span { color: var(--muted); font-size: .88rem; }

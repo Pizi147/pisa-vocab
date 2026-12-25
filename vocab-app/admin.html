@@ -1437,9 +1437,8 @@
         // lớp có em cần chú ý lên trước; còn lại giữ thứ tự lớp PG đã sắp (sort ổn định)
         .sort((a, z) => (z.em.length ? 1 : 0) - (a.em.length ? 1 : 0) || a.i - z.i);
       el.innerHTML = ds.map(({ c, em }) => {
-        const gap = em.some(x => x.lv >= 2);
         const den = !san ? `<span class="ov-den"><i class="xam"></i>đang kiểm tra…</span>`
-          : em.length ? `<span class="ov-den ${gap ? "do" : "cam"}"><i></i>${em.length} em cần chú ý</span>`
+          : em.length ? `<span class="ov-den do"><i></i>${em.length} em cần chú ý</span>`
           : `<span class="ov-den xanh"><i></i>Ổn</span>`;
         const ten = em.slice(0, 2).map(x => `<b>${esc(x.s.display_name)}</b> (${esc(x.issues[0].txt)})`).join(", ");
         const chu = !san ? "" : em.length ? `Cần chú ý: ${ten}${em.length > 2 ? `, +${em.length - 2} em` : ""}` : "Không em nào cần chú ý";
@@ -9622,8 +9621,8 @@
     // xong. PG không có cách nào biết là phải bấm 🔔.
     //
     // Nay NHỊP MỘT tự chạy lại, nhưng khác hẳn bản cũ ở ba điểm:
-    //   • chỉ MỘT nhịp, không phải hai (nhịp hai — quét lịch sử trả lời để tìm em
-    //     "hết câu" — vẫn chỉ chạy khi PG bấm mở chuông),
+    //   • danh sách việc vẽ xong ở nhịp đầu; nhịp hai (tìm em "hết câu") nối sau, nay chỉ còn 1–2 lượt vì kho gom sẵn.
+    //     Từ 25/12/2026 nó tự chạy chứ không chờ bấm chuông — không thì số chuông lúc mở trang luôn thiếu (D2 A33),
     //   • đợi trình duyệt rảnh, tức là sau khi màn hình PG đang nhìn đã vẽ xong,
     //   • bốn lượt đọc cả bảng của nó đã chuyển sang lật trang bằng mốc.
     // Đo được: 18 lượt → 14, và không lượt nào nằm trên đường vẽ màn hình đầu.
