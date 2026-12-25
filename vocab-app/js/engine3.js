@@ -3352,9 +3352,11 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
     e.conThieu = [];
     throw e;
   }
+  // Xoá _soTuMoi chỉ SAU khi sang câu được: advanceSession hết hạn 8 giây mà kho đã nhận thì Thử lại vẫn báo đủ từ mới.
+  const tien = await advanceSession(session);
   const soTuMoi = item._soTuMoi;
   item._soTuMoi = 0;
-  return { ...await advanceSession(session), soTuMoi, tuDaXoa: daXoa.size };
+  return { ...tien, soTuMoi, tuDaXoa: daXoa.size };
 }
 
 // ⚠️ ĐỌC NGHIÊM. Bản cũ dùng fetchAll: lỗi mạng trả mảng rỗng, và màn hình kết
