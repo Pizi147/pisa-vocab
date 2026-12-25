@@ -106,7 +106,7 @@ function doiChieu(r, ngay) {
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
   if (coHomNay) noi(!/Ôn xong là|Làm xong/.test(r.khoi), `đã có dấu mà khối còn đòi: "${r.khoi.slice(-90)}"`);
   // B3: chưa đủ 15/20 từ thì LUÔN nói ra, kể cả ngày không có bài ôn · B4: chuỗi đang 0 thì không hứa "giữ"
-  if (!coHomNay && r.dangHoc < r.moc) noi(new RegExp(`cần ít nhất ${r.moc} từ đang học — em đang có ${r.dangHoc} từ`).test(r.khoi), `mới ${r.dangHoc}/${r.moc} từ, hôm nay không có chuỗi mà khối Hôm nay không nói: "${r.khoi}"`);
+  if (!coHomNay && r.dangHoc < r.moc) noi(new RegExp(`Học thêm ${r.moc - r.dangHoc} từ mới thì ngày ôn được cộng vào chuỗi`).test(r.khoi), `mới ${r.dangHoc}/${r.moc} từ, hôm nay không có chuỗi mà khối Hôm nay không nói: "${r.khoi}"`);
   if (!hienDung) noi(!/(là|để) giữ chuỗi/.test(r.khoi.replace(/Em còn dở buổi ôn hôm qua[^.]*\./, "")), `chuỗi đang 0 mà khối Hôm nay nói "giữ chuỗi": "${r.khoi.slice(-90)}"`);
   return loi;
 }

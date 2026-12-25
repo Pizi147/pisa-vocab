@@ -2245,20 +2245,26 @@ function loiDeHieu(e) {
 // câu lệnh thoát bên trong. Viết kiểu `for(;;)` rồi trông vào điều kiện bên trong
 // để thoát thì chỉ cần điều kiện đó sai một chút là em kẹt trong vòng lặp vô tận,
 // màn hình đứng im và không có gì báo cho ai biết.
+// Sóng yếu có thể TREO một lượt gọi mà không báo lỗi. Quá HAN_GUI_MS thì coi như rớt mạng để gửi lại
+// (chỉ bọc lượt đọc và lượt ghi có biên nhận — lượt cũ tới kho muộn cũng không thành dòng thứ hai).
+const HAN_GUI_MS = 8000;
+function coHan(viec) {
+  let hen;
+  return Promise.race([viec, new Promise((_, hong) => { hen = setTimeout(() => hong(new Error("timeout")), HAN_GUI_MS); })])
+    .finally(() => clearTimeout(hen));
+}
 async function guiLaiNeuRotMang(goi) {
   const soLan = _choGuiLai.length;
   let kq = null, loi = null;
   for (let lan = 0; lan <= soLan; lan++) {
     kq = null; loi = null;
     // Thư viện có thể NÉM (fetch hỏng) hoặc TRẢ VỀ { error } — bắt cả hai đường.
-    try { kq = await goi(); loi = kq && kq.error; }
+    try { kq = await coHan(goi()); loi = kq && kq.error; }
     catch (e) { loi = e; }
     if (!loi) return kq;
     if (!laLoiMang(loi)) break;        // lỗi thật của kho → thôi, đưa nguyên về chỗ gọi
-    if (lan < soLan) {
-      try { if (typeof toast === "function") toast("Mạng chập chờn — đang gửi lại…"); } catch {}
-      await new Promise(r => setTimeout(r, _choGuiLai[lan]));
-    }
+    // Không toast "đang gửi lại": màn làm bài đã ghi "Đang lưu…" dưới câu, toast nổi đè đúng nút Thử lại (24/12/2026)
+    if (lan < soLan) await new Promise(r => setTimeout(r, _choGuiLai[lan]));
   }
   if (kq) return kq;                   // lỗi dạng trả-về → chỗ gọi tự xử
   throw loi;                           // lỗi dạng ném → ném tiếp
@@ -2320,8 +2326,8 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   // công thức thành hai bản (một JS một SQL) là mở đường cho hai bản lệch nhau.
   const khoaSan = studentId + "|" + wordId, san = _stDocSan.get(khoaSan);
   _stDocSan.delete(khoaSan);
-  let doc = san ? await san : null;
-  if (!doc || doc.error) doc = await docTrangThaiTu(studentId, wordId);   // chưa đọc sẵn / đọc sẵn hỏng → đọc lại
+  let doc = san ? await coHan(san).catch(() => null) : null;
+  if (!doc || doc.error) doc = await coHan(docTrangThaiTu(studentId, wordId));   // chưa đọc sẵn / đọc sẵn hỏng → đọc lại
   const { data: stCu, error: eDoc } = doc;
   if (eDoc) throw new Error("Không đọc được trạng thái của từ: " + (eDoc.message || eDoc));
   const st = stCu || { student_id: studentId, word_id: wordId, stage: 0, correct_days: 0, lapses: 0 };
@@ -5545,7 +5551,8 @@ function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null
 function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi) {
   if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
   const moc = mocTuChuoi(ngayDau);
-  if (bk?.soTuDangHoc < moc) return `Chuỗi ngày cần ít nhất ${moc} từ đang học — em đang có ${bk.soTuDangHoc} từ.`;
+  // Nói VIỆC CẦN LÀM, không nói luật (người dùng thử 24/12, B5: "cần ít nhất 20 từ đang học" em không biết phải làm gì)
+  if (bk?.soTuDangHoc < moc) return `Học thêm ${moc - bk.soTuDangHoc} từ mới thì ngày ôn được cộng vào chuỗi.`;
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
   ["od2", "od1", "today"].forEach(k => {
@@ -6473,6 +6480,7 @@ async function drawActivity(elId, key) {
   if (!st || !el) return;
   try { localStorage.setItem(ACT_RANGE_STORE, key); } catch {}
   const r = actRangeOf(key);
+  st.ve = null;
   el.innerHTML = actPills(elId, key) + `<div class="muted" style="padding:16px 0">Đang tải…</div>`;
 
   const ids = Array.isArray(st.ids) ? st.ids : [st.ids];
@@ -6529,8 +6537,17 @@ async function drawActivity(elId, key) {
   // ⚠️ PHẢI CHUYỂN TIẾP CẢ st.opts. Bản cũ chỉ đưa rangeLabel, nên mọi tuỳ chọn
   // truyền vào mountActivity (số từ đang học, ô chỉ số thêm của thầy/cô) rơi mất
   // trên đường và các ô chỉ số vẽ ra thiếu — im lặng, không báo lỗi gì.
-  el.innerHTML = actPills(elId, key) + chartBlock(ser, { ...st.opts, rangeLabel: r.label, chuoi });
+  st.ve = () => { el.innerHTML = actPills(elId, key)
+    + chartBlock(ser, { ...st.opts, rangeLabel: r.label, chuoi, rong: el.clientWidth || window.innerWidth - 60 }); };   // khung đang ẩn: 0
+  st.ve();
 }
+// Xoay điện thoại / đổi cỡ cửa sổ: vẽ lại theo bề rộng mới (chỉ khi bề NGANG đổi — thanh địa chỉ ẩn hiện cũng bắn resize).
+let _rongLucVe = typeof window === "undefined" ? 0 : window.innerWidth;
+if (typeof window !== "undefined") window.addEventListener("resize", () => {
+  if (window.innerWidth === _rongLucVe) return;
+  _rongLucVe = window.innerWidth;
+  Object.values(_actState).forEach(st => st.ve && st.ve());
+});
 function actEmpty(ico, msg) {
   return `<div class="empty"><span class="e-ico">${ico}</span>${msg}</div>`;
 }
@@ -6702,8 +6719,12 @@ function _tuanThu(ngay) {
 // thường). Đó chính là lý do PG bắt IN % NGAY TRONG DẢI: con số là kênh đọc chính,
 // màu chỉ để liếc nhanh. Bỏ con số đi là biểu đồ mất nghĩa với một phần người xem.
 function chartSvg(series, opts = {}) {
-  const W = 880, H = 224, padL = 40, padR = 14, padT = 16, padB = 34;
+  const H = 224, padL = 40, padR = 14, padT = 16, padB = 34;
   const n = series.days.length;
+  // Bề rộng vẽ = bề rộng khung thật (opts.rong), nên chữ 12px là 12px thật trên điện thoại (trước vẽ 880 rồi co: còn 8px,
+  // "7 ngày" chỉ thấy 4 — người dùng thử 24/12, A1). Khung hẹp hơn chỗ mỗi ngày cần thì cuộn ngang + có lời vuốt.
+  const canRong = padL + padR + n * (n > 24 ? 26 : n > 10 ? 40 : 34);
+  const W = opts.rong ? Math.max(canRong, Math.min(880, opts.rong)) : 880;
   const iw = W - padL - padR;
   const CAO_DAI = 17, KHE_DAI = 7;         // dải "% đúng" — to hẳn lên để in số vào trong
   const ih = H - padT - padB - CAO_DAI - KHE_DAI;
@@ -6766,7 +6787,7 @@ function chartSvg(series, opts = {}) {
     // chứ không thành một hàng nhãn dán rời rạc.
     const w = bw * 0.98, xr = x(i) + (bw - w) / 2;
     return `<rect class="ch-dai ${mucDai(a)}" x="${xr}" y="${yDai}" width="${w}" height="${CAO_DAI}" rx="3"></rect>`
-      + (inSo ? `<text class="ch-daiso ${mucDai(a)}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
+      + (inSo ? `<text class="ch-daiso ${mucDai(a)}${bw >= 34 ? " to" : ""}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
            text-anchor="middle">${pc}%</text>` : "");
   }).join("");
   // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
@@ -6812,9 +6833,9 @@ function chartSvg(series, opts = {}) {
   const loiDoc = `Biểu đồ ${n} ngày: ${tongCau} câu` + (tongCau ? `, đúng ${Math.round(_sum(series.correct) / tongCau * 100)}%` : "");
 
   // preserveAspectRatio mặc định (meet) — KHÔNG dùng "none", nếu không chữ sẽ bị kéo bẹt.
-  return `<div class="ch-wrap"><svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${loiDoc}">
+  return `<div class="ch-wrap"><svg class="ch-svg" style="min-width:${canRong}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="${loiDoc}">
       ${vachTuan}${nenHomNay}${luoi}${nen}${net}${cham}${soCau}${dai}${dauRanh}${labels}${hits}
-    </svg></div>
+    </svg></div>${opts.rong && canRong > opts.rong ? `<p class="ch-vuot">Vuốt ngang để xem các ngày trước</p>` : ""}
     <div class="ch-legend">
       <span><i class="lg-net"></i> Đường: số câu làm mỗi ngày</span>
       <span><i class="lg-dai good"></i><i class="lg-dai ok"></i><i class="lg-dai warn"></i><i class="lg-dai bad"></i>
