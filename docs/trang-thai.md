@@ -20,12 +20,12 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → kế hoạch đợt 1 docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md (E 18 · T 26, L2), giao E + T 25/12.
 
 ## Hàng chạy kiểm
-- (trống). Kế: đợt 2 (L3 số khớp nhau, Phần IV bảng gộp + mục 'Để đợt 2' cuối kế hoạch đợt 1) sau khi PG trả lời 9 ý (b).
+- (trống). Kế: đợt 2 (L3 số khớp nhau, Phần IV bảng gộp + mục 'Để đợt 2' cuối kế hoạch đợt 1) + 9 ý (b) PG đã duyệt — đang lập kế hoạch.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
 B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
-C. 9 ý (b) sau người dùng thử đợt 1 (cuối docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md) — đã gửi PG 25/12 kèm lời khuyên, CHỜ trả lời. Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu trên v199.
+C. 9 ý (b) sau người dùng thử đợt 1 (cuối docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md) — PG 25/12 nguyên văn: "Duyệt theo lời khuyên" → đưa vào đợt 2. Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu trên v199.
 0. Đưa v199 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
