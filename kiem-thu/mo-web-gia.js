@@ -1,5 +1,5 @@
 // WEB GIẢ CÓ NHỚ cho người dùng thử (spec 2026-12-24 §6.4).
-//   node kiem-thu/mo-web-gia.js [--cong N] [--mang cham|loi] [--ngay YYYY-MM-DD]
+//   node kiem-thu/mo-web-gia.js [--cong N] [--mang cham|loi] [--ngay YYYY-MM-DD] [--kho 26|27]   (kho 27 = đã chạy V27)
 //   Đổi lúc đang chạy: POST /__ngay {"ngay":"YYYY-MM-DD"} (có hiệu lực từ lần nạp trang kế) · POST /__mang {"mang":"cham"|"loi"|null}
 // Phục vụ vocab-app/ thật; thay js/supabase.js bằng một lớp chuyển mọi lệnh kho về máy chủ này, nơi kho giả
 // CÓ NHỚ của kiem-thu.js (sbMock + DB) trả lời → em làm bài thì trang thầy thấy, tải lại trang vẫn còn.
@@ -12,10 +12,10 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
   ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/json", ".woff2": "font/woff2" };
 
 // Kho giả: phần dùng chung của kiem-thu.js, nạp như kich-ban-chay-tay.js; mỗi lần gọi một kho mới.
-function napKho() {
+function napKho(ban) {
   const goc = fs.readFileSync(path.join(__dirname, "kiem-thu.js"), "utf8");
   return new Function("require", "__dirname", goc.slice(0, goc.indexOf("// ---------- hết phần dùng chung"))
-    + "\nclearTimeout(HARD); RPC_BAT = V21_BAT = V22_BAT = V23_BAT = true; RPC_VER = 26; return { DB, sbMock };")(require, __dirname);
+    + "\nclearTimeout(HARD); RPC_BAT = V21_BAT = V22_BAT = V23_BAT = true; RPC_VER = " + ban + "; V27_BAT = " + (ban >= 27) + "; return { DB, sbMock };")(require, __dirname);
 }
 
 // Lớp giả chạy trong trình duyệt: from(...) ghi lại chuỗi lệnh (Proxy), gửi khi `then`; rpc gửi ngay.
@@ -84,10 +84,10 @@ function dongHo() {
   return o;
 }
 
-async function moWebGia({ cong = 0, mang = null, ngay = null, thuMuc = APP } = {}) {
+async function moWebGia({ cong = 0, mang = null, ngay = null, thuMuc = APP, kho = 26 } = {}) {
   const gio = dongHo();
   if (ngay) gio.dat(ngay);          // TRƯỚC khi nạp kho: dữ liệu giả tính theo ngày giả
-  const K = napKho();
+  const K = napKho(kho);
   themCanh(K.DB);
   const em = K.DB.students.find(s => s.id === "s1");
   const traVe = (res, ma, loai, than) => { res.writeHead(ma, { "Content-Type": loai, "Cache-Control": "no-store" }); res.end(than); };
@@ -134,7 +134,7 @@ if (require.main === module) {
   const a = process.argv.slice(2), lay = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
   const mang = lay("--mang");
   if (mang && !["cham", "loi"].includes(mang)) { console.error("--mang chỉ nhận cham hoặc loi"); process.exit(1); }
-  moWebGia({ cong: +(lay("--cong") || 0), mang, ngay: lay("--ngay") }).then(W => {
+  moWebGia({ cong: +(lay("--cong") || 0), mang, ngay: lay("--ngay"), kho: +(lay("--kho") || 26) }).then(W => {
     console.log("Web giả: " + W.goc);
     console.log(`Em: ${W.goc}hoc-sinh.html?vai=em`);
     console.log(`Thầy: ${W.goc}admin.html?vai=thay`);

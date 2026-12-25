@@ -1987,6 +1987,8 @@ details.card > summary:hover { color: var(--accent); }
 .stu-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stu-id b { font-size: .97rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stu-meta { font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stu-khoa { margin-top: var(--s-3); }
+.stu-khoa > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .stu-last { font-size: .83rem; font-weight: 600; }
 .stu-last.green { color: var(--green); }
 .stu-last.orange { color: var(--orange); }
@@ -3920,7 +3922,6 @@ body.trang-hs [id^="view-"]:not(.hidden) { animation: man-vao .12s ease-out both
 .ov-den i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
 .ov-den i.xam { opacity: .5; }
 .ov-den.do { color: var(--red); }
-.ov-den.cam { color: var(--orange); }
 .ov-den.xanh { color: var(--green); }
 .ov-the-so { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
 .ov-the-so > span { color: var(--muted); font-size: .88rem; }
