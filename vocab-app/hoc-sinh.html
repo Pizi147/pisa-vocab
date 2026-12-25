@@ -3478,6 +3478,7 @@
       return `Câu ${thu}/${o.length}` + (curSession.kind === "daily_review" && tu && tu < o.length ? ` · ${tu} từ` : "");
     }
     function renderQuestion() {
+      if (!curSession) return;      // hẹn giờ của câu trước nổ khi em đã thoát ra và đang mở bài khác (moManBai)
       const items = curSession.question_order;
       const i = curSession.current_index;
       if (i >= items.length) return renderDone();
@@ -3808,10 +3809,15 @@
         if (!cauConDung(c, ss)) { boCau(id, c.o); continue; }
         const item = ss.question_order[c.o];
         try { await (typeof c.kq === "string" ? submitAnswer : submitMatchingGroup)(student.id, ss, item, c.kq); so++; }
-        catch (e) { if (!e?.tuDaXoa) throw e; }      // từ vừa bị xoá khỏi bộ: vào bài thì boQuaCauHong lo
+        catch (e) {
+          if (laLoiMang(e?.goc || e)) break;
+          console.warn("Gửi câu đang giữ:", e?.message || e);
+          if (!e?.tuDaXoa) continue;                 // kho từ chối câu này: giữ lại, đừng chặn các câu khác
+        }                                            // từ vừa bị xoá khỏi bộ: bỏ, vào bài thì boQuaCauHong lo
         boCau(id, c.o);
       }
-      if (so) { danhDauBucketsCu(); toast("Đã lưu câu em làm lúc mất mạng"); }
+      // Câu vừa gửi có thể là câu CUỐI của buổi ôn → vá luôn dấu ngày, em không phải ghé Trang chủ mới giữ được chuỗi
+      if (so) { danhDauBucketsCu(); toast("Đã lưu câu em làm lúc mất mạng"); vaDauNgay(); }
       return so;
     }
     const guiTruoc = async () => { if (Object.keys(docCauCho()).length) await guiCauCho(); };

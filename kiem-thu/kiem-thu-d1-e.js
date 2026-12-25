@@ -187,7 +187,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await p.locator("#cta-main").click(); await p.waitForSelector("#session-area .the-de"); await lamHet(p);
     mang.kieu = "cham"; mang.ms = 1000; await p.evaluate(() => { showHome(); });
     await cho(250);
-    const a = await p.evaluate(() => { const o = document.getElementById("khoi-hom-nay"); return { chu: o.innerText.replace(/\s+/g, " "), ban: !!o.querySelector("[aria-busy=true]") }; });
+    const a = await p.evaluate(() => { const o = document.getElementById("khoi-hom-nay"); return { chu: o.innerText.replace(/\s+/g, " "), ban: !!o.querySelector("[aria-busy=true]")?.getBoundingClientRect().height }; });
     if (/đã làm 0\//.test(a.chu) || !a.ban || !/Đang tải/.test(a.chu)) L.push("đang chờ: " + JSON.stringify(a));
     mang.ms = 100; await xongTrangChu(p);
     if (!/đã làm [1-9]\d*\/\d/.test(await p.locator("#goal-card").innerText())) L.push("tải xong: " + await p.locator("#goal-card").innerText());
@@ -254,6 +254,14 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     if (!/đã làm [1-9]/.test(await p.locator("#goal-card").innerText())) L.push("số cũ: " + await p.locator("#goal-card").innerText());
     if (await p.locator(".cb-item").count()) L.push("băng còn: " + await p.locator(".cb-item").first().innerText());
   });
+  em("D1 B5: câu CUỐI của phần ôn chưa lưu được, em ✕ về Ôn tập, có mạng rồi bấm lại tab → câu vào kho, buổi đóng, dấu ngày được ghi", { sua: lich({ w1: 0 }) }, async (M, L) => {
+    const { p, W, mang } = M; await p.locator("#nav-review").click(); await p.locator("#rh-khoi .rh-box.today .rh-nut").click(); await p.waitForSelector("#session-area .the-de"); await lamHet(p, { chuaCuoi: true });
+    if (dauHomNay(W).length) L.push("cảnh thử sai: đã có dấu"); const truoc = W.DB.question_attempts.length, id = await p.evaluate(() => curSession.id);
+    mang.kieu = "mat"; await traLoi(p, true); await p.waitForSelector("#btn-luu-lai", { timeout: 9000 }); await p.locator("#view-session .nut-thoat").click(); await cho(800);
+    mang.kieu = "tot"; await p.locator("#nav-review").click(); await cho(2500);
+    if (luotMoi(W, truoc).length !== 1) L.push("kho thêm " + luotMoi(W, truoc).length); if (W.DB.study_sessions.find(s => s.id === id).status !== "completed") L.push("buổi chưa đóng");
+    if (dauHomNay(W).length !== 1) L.push("dấu ngày: " + dauHomNay(W).length); if (await p.locator("#rh-khoi .rh-nut:not(:disabled)").count()) L.push("Ôn tập vẫn còn việc: " + await p.locator("#rh-khoi").innerText());
+  });
   em("D1 B5: câu giữ từ hôm trước, hoặc buổi đã sang câu khác ở máy kia → không gửi, bỏ khỏi máy", {}, async (M, L) => {
     const { p, W, mang } = M; await vaoBai(p); const truoc = W.DB.question_attempts.length; await chonMatMang(M);
     const giu = await p.evaluate(() => { const k = Object.keys(localStorage).find(x => /cau_cho/.test(x)); return [k, localStorage.getItem(k)]; });
@@ -271,6 +279,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     mang.kieu = "mat"; await p.evaluate(() => danhDauBucketsCu()); await p.locator("#rh-khoi .rh-xem").first().click(); await cho(1200);
     const o = p.locator("#view-review-list");
     if (await o.locator(".khung-cho:visible").count()) L.push("còn khung xám");
+    if (await o.locator(".card:visible").count()) L.push("còn thẻ rỗng");
     if (!/mạng/.test(await o.innerText()) || !await o.getByRole("button", { name: "Thử lại" }).count()) L.push("không báo: " + (await o.innerText()).slice(0, 80));
     mang.kieu = "tot"; await o.getByRole("button", { name: "Thử lại" }).click({ timeout: 2000 }).catch(() => {});
     await p.waitForSelector("#review-list-body .word-row", { timeout: 5000 }).catch(() => L.push("thử lại không ra danh sách"));
