@@ -56,7 +56,8 @@ Mở **cửa sổ ẩn danh** (Ctrl+Shift+N) để không đăng xuất tài kho
 ### Tiến độ của tôi
 - [ ] Ba ô số ở đầu trang có số, không phải `NaN`
 - [ ] **Lịch sử học**: đổi được 7 ngày / 14 ngày / 1 tháng (điện thoại mở sẵn 7 ngày); chữ ngày **không bị bẹt**
-- [ ] Nút ⚡ **Ưu tiên** ở một từ em đang học, chưa tới hạn → từ đó vào phần ôn hôm nay
+- [ ] Nút ⚡ **Ưu tiên** ở một từ em đang học, chưa tới hạn → từ đó vào phần ôn hôm nay (hết chỗ thì web nói đang **xếp hàng**)
+- [ ] Chạm **tên một từ** → mở bộ chứa nó, lọc sẵn từ đó; bấm **←** thì về lại Tiến độ, bộ đang mở vẫn mở
 - [ ] Nút ✓ **xin cho nghỉ một từ** → nút chuyển sang **đang chờ thầy/cô duyệt**
       (trong chi tiết bộ, hai nút này nằm trong menu **⋯** cuối dòng từ)
 

@@ -3165,7 +3165,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
   padding: var(--s-3); margin: 0 0 var(--s-4);
 }
 /* trước lượt vẽ đầu tiên (hoặc khi trang chủ đọc hỏng hẳn) chưa có gì để hiện */
-.khoi-hom-nay:has(> #cta-main.hidden) { display: none; }
+.khoi-hom-nay:has(> #cta-main.hidden):not(:has([aria-busy])) { display: none; }   /* đang tải số mới thì vẫn hiện (D1 A4) */
 /* Giấy & Mực bước 2: không còn vòng tròn % — chỉ nhãn · số · một câu */
 .goal-card { padding: var(--s-1) var(--s-1) var(--s-3); }
 .goal-text { flex: 1 1 auto; min-width: 0; }
@@ -3203,6 +3203,8 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 /* chú thích ô bậc I–V (một lần trên đầu danh sách từ) */
 .chu-bac { margin: 0 0 var(--s-2); font-size: .82rem; color: var(--muted); }
 .chu-bac b { color: var(--text); }
+/* danh sách mục ôn đang tải / tải hụt: chưa có dòng nào thì không để thẻ rỗng + lời chú bậc (D1 A7) */
+#review-list-body:empty, .chu-bac:has(+ #review-list-body:empty) { display: none; }
 
 .home-phai .section-title { margin-top: var(--s-5); }
 .home-phai .section-title h2 { font-size: 1.3rem; }

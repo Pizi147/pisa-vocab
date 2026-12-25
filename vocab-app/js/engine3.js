@@ -2138,7 +2138,15 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
       outOfQ.push(...thieu.map(w => w.term));
     }
   }
-  if (!items.length) return { empty: true, outOfQ, roundNo, loiNhieu, thieuViLoi };
+  if (!items.length) {
+    // VÌ SAO không có bài — màn "Không còn bài" chỉ chép lại. Trước đây bộ mới chưa có câu cũng nói "em đã làm hết câu mới" (D1 A5).
+    const canDongNghia = /synonym/.test(mode);
+    const lyDo = !active.length ? "nghi" : !pool.length ? "dung-het"
+      : canDongNghia && !allSensesOf(active, "syn").length ? "dong-nghia"
+      : !def.bank ? "chua-nghia"
+      : pool.some(w => (w.questions || []).some(q => q.is_active && qKind(q) === bankKindFor(mode))) ? "het-cau" : "chua-cau";
+    return { empty: true, outOfQ, roundNo, loiNhieu, thieuViLoi, lyDo };
+  }
   await ganGiaiNghia(items, active.concat(_nguonNhieu || []));
 
   const trangThai = (anhMucOn && Object.keys(anhMucOn).length)
@@ -5644,7 +5652,9 @@ async function ghiNgayXongFlow(studentId, soLieu, ngay = todayStr()) {
   if (!Object.keys(moi).length) return true;
   const { error: e2 } = await sb.from("study_sessions").update({ state: moi })
     .eq("student_id", studentId).eq("kind", "flow").eq("session_date", ngay);
-  return !e2;
+  // Hụt ở đây chỉ mất con số phụ cho game — dòng dấu ngày đã có, chuỗi không đứt. Trả false là em bị doạ oan (D1 A10).
+  if (e2) console.warn("Chuỗi ngày học: chưa cập nhật được độ chính xác —", e2.message);
+  return true;
 }
 async function layNgayXongFlow(studentId, tuNgay) {
   const kq = await fetchAllCo(() => sb.from("study_sessions").select("session_date")
