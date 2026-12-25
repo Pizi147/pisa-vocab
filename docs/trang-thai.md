@@ -2,8 +2,8 @@
 Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #124, 2385b73). main có PR #97–#124. Cache v199.
-- Session con đợt 2: D2-E session_01QgWED9sNZo2gdUQ8bsbfsW · D2-T session_01QgWEDBo1hRyqbbJsnK7LN8 — XONG HẲN, mọi nhánh ĐÃ GỘP (d90681f, CACHE v200). Kiểm cuối 0 lỗi (logic 1325 · SQL 185 · trình duyệt 447 · sao lưu 15 · goi 447). PR v200 mở → CI → merge → báo thầy + 2 câu hỏi cuối kế hoạch đợt 2 → archive. Lịch dự phòng trig_013kEDd6mgjJrY4y4Fmim4vB 14:59 UTC (xoá khi merge).
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #125, c173190). main có PR #97–#125. Cache v200.
+- Đợt 2 (số khớp nhau) → PR #125 (v200) ĐÃ MERGE 25/12, GitHub xanh. D2-E, D2-T đã archive; lịch dự phòng đã xoá. Không còn session con.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
@@ -20,13 +20,14 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → kế hoạch đợt 1 docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md (E 18 · T 26, L2), giao E + T 25/12.
 
 ## Hàng chạy kiểm
-- (trống). Kế: đợt 2 (L3 số khớp nhau, Phần IV bảng gộp + mục 'Để đợt 2' cuối kế hoạch đợt 1) + 9 ý (b) PG đã duyệt → kế hoạch docs/superpowers/plans/2026-12-25-dot-2-so-khop.md, giao D2-E + D2-T 25/12.
+- (trống). Đợt 3 chờ PG: mục 'Để đợt 3' cuối docs/superpowers/plans/2026-12-25-dot-2-so-khop.md + Phần IV bảng gộp (đợt 3 L1, đợt 4 mockup).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
 B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
-C. 9 ý (b) sau người dùng thử đợt 1 (cuối docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md) — PG 25/12 nguyên văn: "Duyệt theo lời khuyên" → đưa vào đợt 2. Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu trên v199.
-0. Đưa v199 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
+C. ✓ 9 ý (b) đợt 1 — PG 25/12: "Duyệt theo lời khuyên" → đã làm ở đợt 2 (v200). Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu.
+D. 2 câu hỏi sau đợt 2 (cuối kế hoạch đợt 2): hạn nộp với từ chờ duyệt · B11 máy không phát tiếng. Đã hỏi PG 25/12 kèm lời khuyên — chờ trả lời.
+0. Đưa v200 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
 1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
@@ -36,7 +37,7 @@ C. 9 ý (b) sau người dùng thử đợt 1 (cuối docs/superpowers/plans/202
 - Báo trước PG: máy thầy lần đầu mở repo bằng Claude Code sẽ hỏi có tin / cài plugin (superpowers, ponytail) không.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Làm bảng đề xuất người dùng thử (mục A ngay khi PG gật; B theo lựa chọn). Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
+- Đợt 3 (L1 Phần IV bảng gộp + 'Để đợt 3' kế hoạch đợt 2). Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
 
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
