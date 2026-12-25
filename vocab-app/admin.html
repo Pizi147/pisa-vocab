@@ -3354,12 +3354,15 @@
       if (moved.length) loadClasses();   // đổi lớp thì mới cần vẽ lại số liệu
     }
 
-    async function setClassLevel(id) {
+    async function setClassLevel(id, dangGo) {
       const c = classes.find(x => x.id === id);
       const lv = await promptBox({ title: "Level IELTS của lớp", label: "Level mặc định (4.0 – 7.5)",
-        value: c.level || "", placeholder: "vd: 5.5", note: "Để trống rồi bấm Lưu để xóa level.", allowEmpty: true });
+        value: dangGo ?? c.level ?? "", placeholder: "vd: 5.5", note: "Để trống rồi bấm Lưu để xóa level.", allowEmpty: true });
       if (lv === null) return;
-      const { error } = await sb.from("classes").update({ level: lv || null }).eq("id", id);
+      // cùng danh sách với ô Level của từng em; "5" / "5,5" hiểu là 5.0 / 5.5
+      const go = lv.trim().replace(",", "."), level = go ? LEVELS.find(l => l && Number(l) === Number(go)) : null;
+      if (level === undefined) { toast("Level phải từ 4.0 đến 7.5, cách nhau nửa điểm (vd 5.5)", true); return setClassLevel(id, lv); }
+      const { error } = await sb.from("classes").update({ level }).eq("id", id);
       if (error) return toast("Chưa đổi được level lớp: " + error.message, true);
       loadClasses();
     }
@@ -3477,7 +3480,7 @@
     }
     addClass = motLan(addClass); addStudent = motLan(addStudent); addSet = motLan(addSet); addGroup = motLan(addGroup);
     doCloneSet = motLan(doCloneSet); addWord = motLan(addWord); saveEditWord = motLan(saveEditWord); bankSave = motLan(bankSave);
-    qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment);
+    qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment); doBulkAssign = motLan(doBulkAssign); saveEditStudent = motLan(saveEditStudent);
     // Ctrl K mở hộp Thêm / Tạo khi chưa vào tab của nó: nạp danh sách ĐỦ CỘT trước, không thì ô Lớp / ô Thư mục trống và thứ vừa
     // tạo nhận thứ tự 0, chen lên đầu (nextSortOrder trên mảng rỗng). true = mở hộp được.
     async function napTruoc(chu, doc) {
@@ -3695,7 +3698,11 @@
         level: document.getElementById("st-level").value || null,
         sort_order: nextSortOrder(students, x => (x.class_id || null) === cid)
       });
-      if (error) return toast(error.message.includes("duplicate") ? "Tên đăng nhập này đã tồn tại" : error.message, true);
+      if (error?.message.includes("duplicate")) {   // kho chặn trùng (username unique)
+        const em = students.find(x => x.username === username);
+        return toast(`Tên đăng nhập "${username}" đã có ${em ? "em " + em.display_name : "em khác"} dùng — đặt tên khác nhé`, true);
+      }
+      if (error) return toast("Chưa thêm được học sinh: " + error.message, true);
       ["st-username","st-name","st-pass"].forEach(id => document.getElementById(id).value = "");
       closeModal(); toast("Đã thêm học sinh " + display_name); loadClasses();
     }
@@ -3907,11 +3914,12 @@
       const cn = id => lopBo.find(c => c.id === id)?.name || "?";
       const sn = id => emBo.find(s => s.id === id)?.display_name || "?";
 
-      const grpOpts = `<option value="">— Không thư mục —</option>` + groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
+      const nhomOpts = groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
       // "set-group" nằm trong pop-up Tạo bộ nên có thể chưa tồn tại
       const _sg = document.getElementById("set-group");
-      if (_sg) _sg.innerHTML = grpOpts;
-      document.getElementById("set-bulk-group").innerHTML = `<option value="">→ chọn thư mục để xếp...</option>` + grpOpts;
+      if (_sg) _sg.innerHTML = `<option value="">— Không thư mục —</option>` + nhomOpts;
+      // "chưa chọn" và "Không thư mục" phải khác giá trị: chung "" thì quên chọn là bộ bị lôi ra khỏi thư mục (D1 A56)
+      document.getElementById("set-bulk-group").innerHTML = `<option value="">→ chọn thư mục để xếp...</option><option value="__none">— Không thư mục —</option>` + nhomOpts;
 
       // gom bộ theo nhóm (theo sort_order); nhóm "Chưa phân loại" cuối cùng
       // Bộ chưa có sort_order (mới tạo / nhân bản) xếp CUỐI rồi theo tên,
@@ -4313,7 +4321,8 @@
 
     async function bulkSetGroup() {
       if (needSel()) return;
-      const gid = document.getElementById("set-bulk-group").value || null;
+      const chon = document.getElementById("set-bulk-group").value, gid = chon === "__none" ? null : chon;
+      if (!chon) return toast("Chọn thư mục ở ô bên cạnh đã", true);
       // ⚠️ Kiểm .error. Bỏ qua là báo "đã xếp" trong khi kho chối — PG tưởng xong,
       // đóng máy, mà mấy chục bộ vẫn nằm nguyên nhóm cũ. Chia lô cho khỏi quá dài URL.
       const ids = [...selectedSets];
@@ -4321,7 +4330,7 @@
         const { error } = await sb.from("vocab_sets").update({ group_id: gid }).in("id", lo);
         if (error) return toast("Chưa xếp được vào thư mục: " + error.message, true);
       }
-      toast(`Đã xếp ${ids.length} bộ vào thư mục`); selectedSets.clear(); loadSets();
+      toast(gid ? `Đã xếp ${ids.length} bộ vào thư mục` : `Đã đưa ${ids.length} bộ ra khỏi thư mục`); selectedSets.clear(); loadSets();
     }
     async function bulkPublish(pub) {
       if (needSel()) return;
@@ -6721,7 +6730,9 @@
       document.querySelectorAll(".bk-inc").forEach(o => { o.checked = on; });
     }
 
+    let _bkDaXem = "";   // chữ trong ô lúc phân tích — ô đổi sau đó thì bảng xem trước đã cũ
     function bankPreview() {
+      _bkDaXem = document.getElementById("bk-input").value;
       bankParsed = bankAnalyze();
       if (!bankParsed) return;
       const counts = {};
@@ -6803,7 +6814,7 @@
     // Đọc lại từng dòng từ màn xem trước (đã sửa) và lưu các dòng hợp lệ
     async function bankSave() {
       const rows = [...document.querySelectorAll("[data-bkrow]")];
-      if (!rows.length) { bankPreview(); return toast("Đã phân tích — kiểm tra rồi bấm Lưu lần nữa", true); }
+      if (!rows.length || document.getElementById("bk-input").value !== _bkDaXem) { bankPreview(); return toast("Đã phân tích — kiểm tra rồi bấm Lưu lần nữa", true); }
       // ⚠️ SOI LẠI KHO NGAY LÚC LƯU, đừng tin bankWords.
       // bankWords là ảnh chụp lúc mở bộ. Lưu hỏng nửa chừng rồi bấm Lưu lại thì ảnh
       // đó vẫn chưa có mấy câu vừa vào kho → web chèn chúng thêm lần nữa, và em gặp
@@ -6900,10 +6911,17 @@
         return;
       }
       soXoa("cau"); veSoNhapCau();
+      // Câu chưa vào kho (dòng lỗi, dòng bỏ tick) ở lại CẢ ô dán lẫn bảng xem trước để sửa — như Nhập hàng loạt (D1 A54).
+      const trongKho = cau => { const s = "|" + chuoiKhoa(boNhanNghia(cau)); return [...daCoCau].some(k => k.endsWith(s)); };
+      const conLai = [];
+      rows.forEach(r => {
+        const cau = r.querySelector(".bk-line").value.trim();
+        if (r.dataset.bkdone === "1" || !cau || trongKho(cau)) r.remove(); else conLai.push(cau);
+      });
+      document.getElementById("bk-input").value = _bkDaXem = conLai.join("\n");
+      if (!conLai.length) { document.getElementById("bk-preview").innerHTML = ""; bankParsed = null; }
       toast(`✔ Đã lưu ${daLuu} câu${boQuaTrung ? ` · ${boQuaTrung} câu kho đã có` : ""}`
-            + `${skipped ? ` · ${skipped} dòng lỗi giữ lại để thầy/cô sửa` : ""}`);
-      if (!skipped) { document.getElementById("bk-input").value = ""; document.getElementById("bk-preview").innerHTML = ""; bankParsed = null; }
-      else [...document.querySelectorAll("[data-bkrow]")].forEach(r => { if (r.style.borderColor !== "var(--red)") r.remove(); });
+            + `${conLai.length ? ` · ${conLai.length} câu chưa lưu còn trong ô, sửa rồi lưu lại` : ""}`);
       bankRender();
     }
 
@@ -8662,6 +8680,7 @@
     async function doBulkSchedule() {
       const d = document.getElementById("sch-date").value;
       if (!d) return toast("Chọn ngày", true);
+      if (d < todayStr()) return toast("Ngày ôn phải từ hôm nay trở đi", true);   // gõ tay thì min của ô không chặn
       const n = selected.size;
       // Hứng lỗi như bulkAction: ensureStates NÉM khi rớt mạng — để lỗi bay ra ngoài là
       // PG bấm Lưu mà không thấy gì, tưởng đã hẹn.

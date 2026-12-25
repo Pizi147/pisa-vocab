@@ -309,6 +309,8 @@ function makeQuery(table) {
         if (table === "vocab_words")
           return (DB[table] || []).some(x => String(x.set_id) === String(r.set_id)
             && String(x.term || "").trim().toLowerCase() === String(r.term || "").trim().toLowerCase());
+        // tên đăng nhập là duy nhất (DATABASE-setup.sql: username text not null unique)
+        if (table === "students") return (DB[table] || []).some(x => x.username === r.username);
         // 1 em + 1 ngày = nhiều nhất MỘT dòng 'visit' và MỘT dòng 'flow'
         if (table === "study_sessions" && (r.kind === "visit" || r.kind === "flow"))
           return (DB[table] || []).some(x => x.kind === r.kind
