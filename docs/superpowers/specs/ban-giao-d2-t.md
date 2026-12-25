@@ -39,6 +39,16 @@
 3. **A67**: ô "Từ đã quá hạn" giữ định nghĩa cũ (bỏ quên thật); sửa các chỗ còn lại theo ô, không sửa ô theo dòng bộ. Trang EM vẫn gọi từ ấy là "quá hạn".
 4. **Im ắng nay luôn là "Gấp"** (trước: 3–4 ngày "Nên làm", từ 5 ngày "Gấp") vì chỉ còn một ngưỡng; nhãn cũng một màu đỏ.
 
+Điều phối đồng ý cả bốn (25/12).
+
+## Sau soát mã `/code-review high` (đã gộp de45e50, CACHE v200)
+| Mã | Gốc | Sửa |
+|---|---|---|
+| R1 | tôi xoá `viecTonDong` mà `veTonDong` còn gọi → trường có từ tồn đọng: từ lần làm mới thứ hai chuông ném lỗi, giữ danh sách cũ | bỏ `veTonDong`: danh sách chỉ vẽ ở `dungNotis`. Đã quét `admin.html`, không còn hàm nào bị gọi mà thiếu định nghĩa |
+| R2 | Duyệt ghi theo mã dòng, không hỏi lại em còn xin không | `.eq("self_retired", true).select("id")` ở `approveSelfRetire` + `acApproveAll`. Em đã rút → từ không nghỉ, báo rồi tải lại; duyệt cả em ghi "Đã duyệt 2 từ cho … · em đã rút 1 từ" |
+
+Kèm R2: bấm đúp Duyệt chỉ ghi một lần (`motLanTheoMa`), không thì cú thứ hai bị báo nhầm là em đã rút; lời báo duyệt cả em lại có tên em (sau A36 bị thành "học sinh").
+
 ## Đổi kèm theo
 - Dòng "Bộ X — học sinh tạm hết câu cho N từ" ở Việc cần làm bỏ: trùng với việc "tạm hết câu" của từng em trong chuông. Hai dòng gộp "N em im ắng từ 5 ngày" và "N em chờ duyệt" trong chuông thay bằng dòng của lớp và dòng từng em.
 - Bộ trễ hạn mà mọi em đã học xong: mức "Khi rảnh" ở cả hai nơi (Việc cần làm trước ghi "Nên làm").
