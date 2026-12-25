@@ -1262,10 +1262,10 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 
 /* Kho câu hỏi: việc của một câu — vùng bấm đủ rộng, không sát nhau (trước đây mỗi biểu tượng ~15px) */
 .bkq-cau { flex: 1 1 220px; min-width: 0; }
-.bkq-viec { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.bkq-viec { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; }
 .bkq-viec a {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-width: 34px; min-height: 34px; padding: 0 var(--s-2); border-radius: var(--r-sm);
+  flex: none; min-width: 34px; min-height: 34px; padding: 0 var(--s-2); border-radius: var(--r-sm);
 }
 .bkq-viec a:hover { background: var(--card2); }
 @media (max-width: 720px), (pointer: coarse) { .bkq-viec a { min-width: 44px; min-height: 44px; } }
