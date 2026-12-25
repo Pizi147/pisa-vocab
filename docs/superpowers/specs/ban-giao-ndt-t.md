@@ -14,6 +14,16 @@ Không PR, không tăng CACHE, không SQL.
 - Phép thử: `NDT B4 / B6 / B7 / B8 (2) / A10 / A8` cuối `kiem-thu-3.js`; `NDT A9` (390, 1366) cuối `kiem-thu-mobile.js`. Ba màn chụp mới:
   `quan-tri-bo-mo`, `quan-tri-hoi-giao`, `quan-tri-toi-duyet`.
 
+## Đợt thêm: rà click-path 25/12, mục 1–4 (`docs/ra-soat/2026-12-25-click-path-thay.md`)
+- **RS-T1** — `classes` / `students` chỉ Lớp & HS nạp (đủ cột); tab Bộ từ + chi tiết bộ dùng `lopBo` / `emBo`. Hết: Sửa em → Lưu thành khoá em, mất level;
+  Sắp xếp lớp ra thứ tự ABC; ▲▼ mất thứ tự em.
+- **RS-T2** — `openSetDetail` đánh số lượt (`_luotMoBo`); `curSetId` chỉ đổi khi bộ mới đã về, nên đang chờ thì màn cũ vẫn ghi vào bộ cũ.
+  Danh sách từ / danh sách giao về muộn của bộ cũ bị bỏ. Thêm từ và Giao giữ bộ lúc bấm.
+- **RS-T3** — `openStudentProgress` đánh số lượt (`_luotMoEm`); `cur` để trống lúc đang tải em mới. Panel Giao thêm từ ghi cho em ở tiêu đề (`_giaoEm`).
+- **RS-T4** — `motLan()` bọc 10 hàm lưu: Thêm lớp, Thêm học sinh, Tạo bộ, Tạo thư mục, Nhân bản bộ, Lưu từ này, Sửa từ, Kho câu hỏi › Lưu, Giao (2 chỗ).
+  Đang lưu mà bấm nữa → "Đang lưu — chờ một chút nhé". Không chặn tên trùng (phần (b) của báo cáo, chờ thầy).
+- Phép thử `RS-T1` … `RS-T4` cuối `kiem-thu-3.js` (hàm `mangLech` cho một lượt đọc về muộn). Mục 5–14 của báo cáo: chưa làm.
+
 ## Nghĩa thật đã kiểm (`getVisibleSets`, js/common.js)
 - Công khai = mọi em thấy, dù chưa giao. Giới hạn = chỉ em / lớp được giao thấy. Giao là chuyện riêng: có hạn.
 - Giao ở hộp Giao nhanh và giao nhiều bộ tự chuyển bộ sang giới hạn; giao ở chi tiết bộ thì KHÔNG (bộ công khai vẫn công khai). Giữ nguyên.

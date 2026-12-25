@@ -15400,14 +15400,14 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   });
   check("folder: nhận ra folder theo lớp qua TÊN trùng tên lớp", () => {
     const r = A.win.eval(`(function(){
-      const cu = classes;
-      classes = [{id:"c1", name:"CP.FT132"}, {id:"c2", name:"CP.FT130"}];
+      const cu = lopBo;
+      lopBo = [{id:"c1", name:"CP.FT132"}, {id:"c2", name:"CP.FT130"}];
       const a = loaiFolder({name:"CP.FT132"});              // trùng khít
       const b = loaiFolder({name:"CP.FT132 - AUG W2"});     // chứa tên lớp
       const c = loaiFolder({name:"IELTS 4.0-5.0"});         // không liên quan
       const d = loaiFolder({name:"cp ft130"});              // khác hoa thường/dấu chấm
       const e = loaiFolder({name:"IELTS 3.0", kind:"lop"}); // chốt tay đè lên
-      classes = cu;
+      lopBo = cu;
       return [a,b,c,d,e].join(",");
     })()`);
     return r === "lop,lop,chung,lop,lop" ? true
