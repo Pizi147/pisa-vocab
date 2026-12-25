@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #124, 2385b73). main có PR #97–#124. Cache v199.
-- Session con đợt 2: D2-E session_01QgWED9sNZo2gdUQ8bsbfsW claude/d2-e · D2-T session_01QgWEDBo1hRyqbbJsnK7LN8 claude/d2-t (xong hẳn). Đã gộp: đợt 2 + R1 R2 + U1–U11 + V1–V9 (2c646e2, CACHE v200). Soát mã lần 2 (b04843c..): W1–W4 (nhãn / đếm hoc-sinh) gửi D2-E đang sửa. Kiểm nền scratchpad/kiem-v200b (trước W). Sau W: gộp, kiểm, PR v200, báo thầy + 2 câu hỏi cuối kế hoạch đợt 2. Lịch dự phòng trig_013kEDd6mgjJrY4y4Fmim4vB 14:59 UTC.
+- Session con đợt 2: D2-E session_01QgWED9sNZo2gdUQ8bsbfsW · D2-T session_01QgWEDBo1hRyqbbJsnK7LN8 — XONG HẲN, mọi nhánh ĐÃ GỘP (d90681f, CACHE v200). Kiểm cuối 0 lỗi (logic 1325 · SQL 185 · trình duyệt 447 · sao lưu 15 · goi 447). PR v200 mở → CI → merge → báo thầy + 2 câu hỏi cuối kế hoạch đợt 2 → archive. Lịch dự phòng trig_013kEDd6mgjJrY4y4Fmim4vB 14:59 UTC (xoá khi merge).
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
