@@ -17,7 +17,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
 - Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
-- Đợt A XONG: tốc độ · lỗi im lặng 12 · click-path em 15 · click-path thầy 14 · giao diện 12 lỗi + 14 nâng cấp (ảnh: scratchpad anh-gui-thay/). Web giả đã sửa (giữ bọc ghi, is_active). Đang: kiểm toàn bộ bản gộp (scratchpad g-*.log) → xong thì đợt B (8 agent, cổng 8301–8308).
+- Đợt A XONG (5 báo cáo 2026-12-25-*.md; ảnh scratchpad anh-gui-thay/). Bản gộp 6211d4c v198 kiểm 0 lỗi (1254·183·339·15·goi 339). ĐỢT B lượt 1 chạy 02:40 UTC: em-1 (8301) · em-2 (8302) · thay-1 (8303) · thay-2 (8304) → docs/ra-soat/2026-12-25-nguoi-dung-thu-<nhóm>.md. Lượt 2 chờ: em-3 ôn nhiều ngày + mạng (8305) · em-4 Tiến độ/Đoán từ/1366 (8306) · thay-3 Nội dung (8307) · thay-4 Tiến độ/báo cáo/Cài đặt/game nháp (8308). Song song: /code-review high bản gộp (T1 loại 3; E luuCau).
 
 ## Hàng chạy kiểm
 - (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
