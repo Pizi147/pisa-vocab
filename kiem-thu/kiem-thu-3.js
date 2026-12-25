@@ -1818,7 +1818,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     DB.vocab_set_assignments.length = 0; boNDT(true); await k2("loadSets()");
     k2("selectedSets.clear(); ['setN','set1'].forEach(x => selectedSets.add(x)); bulkAssignSets()");
     [...k2d.getElementById("ba-targets").options].forEach(o => { o.selected = o.value === "c:c1"; });
-    await Promise.allSettled([k2("doBulkAssign()"), k2("doBulkAssign()")]); await wait(20);
+    { const p = Promise.allSettled([k2("doBulkAssign()"), k2("doBulkAssign()")]); await bamHopK2("[data-yes]"); await p; } await wait(20);   // set1 thiếu câu → hỏi một lần (D2 Y1)
     k2("selectedSets.clear()");
     const n = DB.vocab_set_assignments.length; return n === 2 ? true : `kho có ${n} dòng, đúng là 2`;
   }));
@@ -2244,7 +2244,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const loi = []; DB.vocab_set_assignments.length = 0; boNDT(true); const h = ds(3), rieng = ds(9);
     const giao = (set_id, deadline) => DB.vocab_set_assignments.push({ id: "u1" + set_id, set_id, class_id: "c1", student_id: null, deadline, deadline_done: false }), han = s => DB.vocab_set_assignments.filter(a => a.set_id === s).map(a => a.deadline).join();
     giao("set1", null); giao("set2", rieng);
-    const lam = async d => { k2("bustQueryCache()"); await k2("loadSets()"); k2("selectedSets.clear(); ['set1','set2','setN'].forEach(x => selectedSets.add(x)); bulkAssignSets()"); [...k2d.getElementById("ba-targets").options].forEach(o => { o.selected = o.value === "c:c1"; }); datO({ "ba-deadline": d }); xoaToast(); await k2("doBulkAssign()"); await wait(30); return toastK2(); };
+    const lam = async d => { k2("bustQueryCache()"); await k2("loadSets()"); k2("selectedSets.clear(); ['set1','set2','setN'].forEach(x => selectedSets.add(x)); bulkAssignSets()"); [...k2d.getElementById("ba-targets").options].forEach(o => { o.selected = o.value === "c:c1"; }); datO({ "ba-deadline": d }); xoaToast(); { const p = k2("doBulkAssign()"); await bamHopK2("[data-yes]"); await p; } await wait(30); return toastK2(); };
     let bao = await lam(h);
     if (han("set1") !== h) loi.push("bộ giao trước, chưa hạn: " + han("set1")); if (han("set2") !== rieng) loi.push("bộ có hạn riêng thành " + han("set2")); if (han("setN") !== h) loi.push("bộ giao mới: " + han("setN"));
     if (!/1 bộ đã có hạn riêng, giữ nguyên/.test(bao) || !/đặt hạn .*1 bộ|1 bộ .*đặt hạn/.test(bao)) loi.push("báo: " + bao);
