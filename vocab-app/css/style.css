@@ -1150,14 +1150,16 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 
 /* VẠCH CHỈ CHỖ THẢ — cho biết chính xác item sẽ rơi vào giữa hai dòng nào.
    Trước đây chỉ tô sáng cả khối nên người dùng phải đoán vị trí. */
-.drop-line {
-  height: 3px; margin: 2px 0; border-radius: var(--r-full);
-  background: var(--accent);   /* đợt 2: bỏ dải chuyển sắc + glow xanh cũ (detector dark-glow) */
-  position: relative; pointer-events: none;
+/* ⚠️ Cao 0, không lề: vạch chiếm chỗ là đẩy các dòng xê đi ngay dưới con trỏ — trình duyệt từ chối cú thả (im lặng)
+   hoặc bộ rơi lệch chỗ vạch (D1 U3, U4). Nét vẽ nằm ở ::after, đè lên khe giữa hai dòng. */
+.drop-line { height: 0; margin: 0; position: relative; z-index: 2; pointer-events: none; }
+.drop-line::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 3px;
+  border-radius: var(--r-full); background: var(--accent);
 }
 /* chấm tròn đầu vạch cho dễ thấy */
 .drop-line::before {
-  content: ""; position: absolute; left: -3px; top: 50%; transform: translateY(-50%);
+  content: ""; position: absolute; left: -3px; top: -5px;
   width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
 }
 /* Trong bảng, vạch là một hàng <tr> thật (chèn <div> vào <tbody> là HTML
@@ -2895,7 +2897,7 @@ details.card > summary:hover { color: var(--accent); }
    cột Từ/Nghĩa tụt xuống còn đúng cái mũi tên — PG chụp lại: ô Nghĩa chỉ còn
    thấy "(c". max-width một mình không cứu được vì nó chỉ chặn trên.
    .bk-cuon đã có overflow-x:auto nên bảng rộng ra thì cuộn ngang, không vỡ trang. */
-.bk-bang select { max-width: 190px; min-width: 130px; }
+.bk-bang select { max-width: 190px; min-width: 176px; }   /* đủ chữ "— tự nhận diện —" + mũi tên */
 .bk-bang th:nth-child(3), .bk-bang td:nth-child(3),
 .bk-bang th:nth-child(4), .bk-bang td:nth-child(4) { white-space: nowrap; }
 .bk-bang input.bk-line { width: 100%; }
@@ -2906,7 +2908,6 @@ details.card > summary:hover { color: var(--accent); }
 @media (max-width: 720px) {
   .bk-bang { font-size: .82rem; }
   /* máy hẹp thì cho nhỏ hơn, nhưng vẫn phải đọc được vài chữ đầu — không bỏ min-width */
-  .bk-bang select { max-width: 130px; min-width: 100px; }
 }
 
 /* Ô tick chọn cả bộ / cả thư mục ngay trên dòng tiêu đề — không phải đi tìm nút

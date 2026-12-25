@@ -542,17 +542,35 @@ function choiceBox(opts) {
 }
 
 // Trả về chuỗi đã nhập, hoặc null nếu bấm Hủy
+// o.luu(giá trị) (tuỳ chọn): GHI ngay trong hộp. Trả câu lỗi → hiện dưới ô, hộp còn mở để sửa; trả rỗng → đã xong, đóng hộp.
+// Đang ghi thì nút ghi "Đang lưu…" và khoá — mạng chậm mà hộp đóng trước là thầy tưởng chưa ăn, làm lại lần nữa.
 function promptBox(opts) {
   const o = typeof opts === "string" ? { title: opts } : (opts || {});
   return new Promise(resolve => {
     const root = _dlgRoot();
     const done = v => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); resolve(v); };
     const val = () => root.querySelector("#dlg-input").value;
+    let dangLuu = false;
+    const huy = () => { if (!dangLuu) done(null); };
+    const nhan = async v => {
+      if (!o.luu) return done(v);
+      if (dangLuu) return;
+      const hop = root.querySelector("[data-dlg]"), nut = hop.querySelectorAll("[data-yes], [data-no]"), yes = hop.querySelector("[data-yes]"), chu = yes.textContent, i = hop.querySelector("#dlg-input");
+      dangLuu = true; nut.forEach(b => { b.disabled = true; }); yes.textContent = "Đang lưu…";
+      hop.querySelector(".cfg-loi")?.remove(); i.removeAttribute("aria-invalid");
+      let loi;
+      try { loi = await o.luu(v); } catch (e) { loi = e?.message || String(e); }
+      dangLuu = false;
+      if (!loi) return done(v);
+      nut.forEach(b => { b.disabled = false; }); yes.textContent = chu;
+      const p = document.createElement("p"); p.className = "cfg-loi"; p.setAttribute("role", "alert"); p.textContent = chuLoi(loi);
+      i.after(p); i.setAttribute("aria-invalid", "true"); i.focus();
+    };
     const onKey = e => {
-      if (e.key === "Escape") done(null);
+      if (e.key === "Escape") huy();
       // đang đứng trên nút (vd "Hủy") thì để nút tự xử Enter, đừng lưu hộ
       if (e.key === "Enter" && o.type !== "textarea" && !(e.target && e.target.closest && e.target.closest("button"))) {
-        const v = val().trim(); if (v) done(v);
+        const v = val().trim(); if (v) nhan(v);
       }
     };
     root.innerHTML = `
@@ -572,9 +590,9 @@ function promptBox(opts) {
           </div>
         </div></div>`;
     giuHopThoai(root.querySelector(".modal-back"));
-    root.querySelector("[data-yes]").onclick = () => { const v = val(); done(o.allowEmpty ? v : (v.trim() ? v.trim() : null)); };
-    root.querySelector("[data-no]").onclick = () => done(null);
-    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(null); };
+    root.querySelector("[data-yes]").onclick = () => { const v = val(); nhan(o.allowEmpty || o.luu ? v.trim() : (v.trim() ? v.trim() : null)); };
+    root.querySelector("[data-no]").onclick = huy;
+    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) huy(); };
     document.addEventListener("keydown", onKey);
     setTimeout(() => { const i = root.querySelector("#dlg-input"); i?.focus(); i?.select?.(); }, 30);
   });
@@ -683,7 +701,7 @@ function bangCanhBao(id, text, thuLai) {
     boc.appendChild(o);
   }
   // Pop sticker 11/2026: biểu tượng SVG thay ⚠️/✕; nút Thử lại là nút đen .btn-ink.
-  o.innerHTML = `<span class="cb-txt">${icon("alert")}<span>${esc(text)}</span></span>`
+  o.innerHTML = `<span class="cb-txt">${icon("alert")}<span>${esc(chuLoi(text))}</span></span>`
     + (thuLai ? `<button class="cb-btn btn-ink" type="button">${icon("refresh")} Thử lại</button>` : "")
     + `<button class="cb-x" type="button" aria-label="Đóng">${icon("x")}</button>`;
   if (thuLai) o.querySelector(".cb-btn").onclick = () => { xoaCanhBao(id); thuLai(); };

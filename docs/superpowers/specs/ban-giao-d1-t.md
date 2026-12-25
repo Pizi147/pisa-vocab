@@ -26,6 +26,21 @@
 - **X2** (điều phối giao thêm 25/12): đang sắp em theo kiểu khác mà kéo trong lớp thì thứ tự tạm đè thứ tự đã lưu → không ghi, nhắc chọn "Thứ tự đã xếp"; kéo sang lớp khác vẫn chạy.
 - **R4** (soát mã sau khi gộp): ẩn hết rồi em nặng thêm mà không hiện lại. Nay mỗi vấn đề của em một khoá trong sổ đã ẩn, sig là số thật (từ quá hạn, từ hết câu, từ chờ duyệt); xin nghỉ / hết câu dùng chung khoá với chuông; dòng "im ắng" của chuông cũng tính theo mốc.
 
+## Sau người dùng thử vai thầy (U1–U10, báo cáo `docs/ra-soat/2026-12-25-nguoi-dung-thu-d1-thay.md`)
+| Mục | Gốc | Sửa |
+|---|---|---|
+| U1 | giao nhiều bộ bỏ qua dòng đã giao, kèm cả hạn vừa điền | chưa có hạn → đặt hạn chung; có hạn khác → giữ, báo "N bộ đã có hạn riêng, giữ nguyên"; đặt hạn hụt thì hộp còn mở |
+| U2 | `bangCanhBao` không qua `chuLoi` | sửa ở `common.js` → mọi dải báo của CẢ HAI trang hết chữ máy |
+| U3 U4 | vạch thả chiếm ~10px, đẩy dòng xê dưới con trỏ → trình duyệt từ chối cú thả (im lặng) hoặc rơi lệch; rê vào khe thì vạch nhảy xuống cuối | vạch cao 0; `datVach` tính theo con trỏ, chung cho em / bộ / thư mục; kéo em ra ngoài bảng không thêm vạch |
+| U5 | chỉ báo khi xong | "Đang xóa…" rồi "Đã xóa…" |
+| U6 | đánh số thứ tự xuyên cả trường nên ghi lại cả lớp khác | đánh số trong từng lớp, chỉ ghi lớp có đổi; báo "N em của Lớp …" |
+| U7 | hộp đóng trước khi ghi | `promptBox({ luu })`: ghi trong hộp, lỗi dưới ô, "Đang lưu…", khoá nút |
+| U7 U8 | chuông đợi lượt đọc lại | `boViecNgay`: ghi xong là gỡ dòng ngay ở chuông + Việc cần làm |
+| U9 | khung "còn dở" vẽ cả lúc đang chạy | chỉ hiện khi đã dừng (Nhập hàng loạt + Lưu câu); Nhập có khoá bấm đúp |
+| U10 | — | "— chưa đặt —"; dòng Kết quả đếm lại; ô chọn đủ chữ |
+
+Khi bấm thử kéo-thả bằng Playwright: sau khi rê tới nơi phải nhích thêm 1–2 px rồi mới nhả — Playwright không bắn `dragover` liên tục như Chrome thật nên vạch trên ảnh có thể là của bước trước.
+
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · riêng phần này: tìm `D1 ` trong kết quả.
 

@@ -2481,6 +2481,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         if (o.getAttribute("min") !== W.eval("todayStr()")) loi.push("ô ngày không chặn ngày đã qua (min)");
         o.value = dsRV(-1);
         o.closest(".modal-back, div").parentElement.querySelector("button[data-yes]")?.click() || d.querySelector("button[data-yes]")?.click();
+        await new Promise(r => setTimeout(r, 20));
+        d.querySelector("#dlg-root button[data-no]")?.click();   // ngày sai thì hộp còn mở để sửa (D1 U7) → Hủy cho xong
       }
       await p;
       if (DB.vocab_set_assignments.find(a => a.id === "a2").deadline !== JSON.parse(asgCu).deadline) loi.push("dời hạn sang hôm qua vẫn ghi xuống kho");
