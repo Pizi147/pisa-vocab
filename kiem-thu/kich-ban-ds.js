@@ -213,6 +213,8 @@ module.exports = {
     them: async (k, i, d) => { const ct = await k.lam('return soLieuBo((await loadSetBundle(student.id, "A")).words, await loadConfig());'), so = `${ct.total - ct.unfinished}/${ct.total}`, loi = [];
       if (so !== d.cuoi.theBo["Bộ A"].hoc || so !== "25/25") loi.push(`chi tiết bộ ${so}, thẻ ${d.cuoi.theBo["Bộ A"].hoc}, đúng là 25/25`);
       if (/Trễ hạn/.test(d.cuoi.theBo["Bộ A"].nhan.join())) loi.push("đã học hết mà ghi trễ hạn: " + d.cuoi.theBo["Bộ A"].nhan.join());
+      // D2b: hạn đã qua, từ đã học mà đang chờ duyệt (ngày 3) hay đã rút lời thì không bị kéo vào bài như từ nợ
+      const no = await k.lam('return (await layBuckets()).allDue.filter(w => w._srs._quaHanBoGiao).map(w => w.id);'); if (no.length) loi.push("đã học hết mà bộ trễ hạn còn kéo vào bài: " + no);
       if (i === 4 && (ct.nghi !== 1 || ct.learned !== 24 || !/24 đang học · 1 đã cho nghỉ/.test(d.cuoi.theBo["Bộ A"].mo))) loi.push("thầy duyệt xong: " + d.cuoi.theBo["Bộ A"].mo);
       return loi; } },
   // D2 B14: 0:10 còn buổi dở của hôm qua → tab Ôn tập nói cùng buổi với Trang chủ; quá 3 giờ sáng thì cả hai thôi nhắc

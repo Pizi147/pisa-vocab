@@ -9,8 +9,8 @@ const cho = ms => new Promise(r => setTimeout(r, ms));
 // Dụng cụ dùng chung cho các khối phép thử phía em (D1, D2): mở em trên web giả, đổi mạng, làm bài.
 function dungCu({ browser, APP }) {
   // mang.kieu: tot · mat (rớt ngay) · cham (mang.ms mỗi lượt) · treo · tre (kho nhận, trả lời không về) ; mang.hong(b) = true → riêng lượt ấy rớt
-  const moEm = async ({ rong = 390, cao = 844, toi = false, sua = null, vao = true, chanCode = 0, huongDan = false } = {}) => {
-    const W = await moWebGia({ thuMuc: APP }), mang = { kieu: "tot", ms: 2000, hong: null, xuLy: null, goi: [] };   // xuLy(b, r) → true: phép thử tự lo lượt ấy
+  const moEm = async ({ rong = 390, cao = 844, toi = false, sua = null, vao = true, chanCode = 0, huongDan = false, kho = 26 } = {}) => {
+    const W = await moWebGia({ thuMuc: APP, kho }), mang = { kieu: "tot", ms: 2000, hong: null, xuLy: null, goi: [] };   // xuLy(b, r) → true: phép thử tự lo lượt ấy
     if (sua) sua(W.DB);
     const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, isMobile: rong < 700, hasTouch: rong < 700, colorScheme: toi ? "dark" : "light" });
     const p = await ctx.newPage(), loiJs = [];

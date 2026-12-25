@@ -611,8 +611,8 @@ lịch. Có phép thử quét trang em, chặn mọi nút kiểu đó quay lại
 ### 4.5q. "Đang học" và "đã thuộc" ĐO BẰNG HAI THƯỚC KHÁC NHAU — cố ý
 **Trên trang của em** (và chỉ ở đó) — mọi con số đi qua MỘT hàm `congTuEm` (engine3.js, D2 25/12/2026):
 - **đã học** = `laTuDaHoc` — em đã trả lời (bậc ≥ 1, không phải từ máy đẩy) **hoặc** thầy đã cho nghỉ. Từ đã học rồi
-  mới xin nghỉ **vẫn là đã học**; "chờ duyệt" và "đã cho nghỉ" ghi riêng. Chỉ xem thẻ thì chưa. ⚠️ Hạn nộp KHÔNG đổi:
-  `isWordDoneForDeadline` vẫn coi từ đang chờ duyệt là chưa xong.
+  mới xin nghỉ **vẫn là đã học**; "chờ duyệt" và "đã cho nghỉ" ghi riêng. Chỉ xem thẻ thì chưa. Hạn nộp
+  dùng đúng luật này (`isWordDoneForDeadline` = `laTuDaHoc`, D2b 25/12/2026): xin nghỉ từ chưa học thì vẫn chưa xong.
 - **đang học** = `laTuDangHoc` — bậc ≥ 1, **không** phải từ máy đẩy (`auto_qua_han`), chưa được
   duyệt cho nghỉ, chưa qua kiểm tra cuối bậc 5. Đây cũng là số dùng cho ngưỡng chuỗi 15/20 từ.
 - **Nhớ tốt** = `looksMastered(_pctNho)` tức mức nhớ **≥ 75%**, KHÔNG cộng 5% thẻ (ngưỡng mềm, xem 4.5).
