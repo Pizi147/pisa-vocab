@@ -3604,6 +3604,16 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
       await a.goto(W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await a.waitForTimeout(1500);
       const chu = await a.locator("body").innerText();
       ghi("web giả: vai thầy mở thẳng trang quản trị", new URL(a.url()).pathname === "/admin.html" && chu.includes("Tổng quan"), a.url());
+      // RS 25/12: trang bọc lệnh ghi để xoá đệm + báo khiGhiKho (common.js) — web giả phải giữ phép bọc đó;
+      // câu thêm vào kho câu nhận is_active = true như default của kho thật.
+      const ghiKho = await a.evaluate(async () => {
+        let bao = 0; const cu = window.khiGhiKho; window.khiGhiKho = (...x) => { bao++; return cu && cu(...x); };
+        const kq = await sb.from("questions").insert({ id: "q-rs-web-gia", word_id: "w1", kind: "cloze_mc", prompt: "thử" });
+        window.khiGhiKho = cu; return { bao, loi: kq && kq.error };
+      });
+      ghi("web giả: ghi kho qua trang vẫn chạy phép bọc ghi (xoá đệm, báo khiGhiKho)", ghiKho.bao > 0 && !ghiKho.loi, JSON.stringify(ghiKho));
+      const qMoi = W.DB.questions.find(q => q.id === "q-rs-web-gia");
+      ghi("web giả: câu mới thêm có is_active = true như kho thật", qMoi && qMoi.is_active === true, JSON.stringify(qMoi));
       ghi("web giả: không gọi ra ngoài", !ngoai.length, [...new Set(ngoai)].join(", "));
       const cfg = await (await fetch(W.goc + "js/config.js")).text(), cfgDia = path.join(APP, "js", "config.js");
       ghi("web giả: js/config.js là bản giả, không phải tệp trên đĩa",
