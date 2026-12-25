@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #123, 6aac2ad). main có PR #97–#123. Cache v198.
-- Session con đợt 1 (giao 07:33 UTC 25/12, Opus high): D1-E session_01QgWEDD9CQc1YE2ZVonv3C1 nhánh claude/d1-e (E1–E7) · D1-T session_01QgWEDDqGRiEbZKZutvTRZU nhánh claude/d1-t (T1–T6). Tự send_message khi xong. Đợt trước E, T đã archive.
+- Session con đợt 1 (giao 07:33 UTC 25/12): D1-E session_01QgWEDD9CQc1YE2ZVonv3C1 claude/d1-e (E1–E7, đang làm) · D1-T session_01QgWEDDqGRiEbZKZutvTRZU claude/d1-t XONG 26 mục 8d6506f (A64 do kho giả; tìm thêm 'Ai đang sai câu này?' đọc cột không có → nhờ thầy bấm thử sau khi lên bản), đang sửa thêm X1 Nhân bản khi mở bộ bằng đường dẫn, X2 kéo em khi đang sắp kiểu khác. Lịch dự phòng trig_018nb6diKiU7PSXcG5jY7Gtc 11:34 UTC.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
