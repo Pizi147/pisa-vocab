@@ -792,6 +792,8 @@
     function ctaTaiHut() {
       const cta0 = document.getElementById("cta-main"), gc = document.getElementById("goal-card");
       if (gc.querySelector("[aria-busy]")) { gc.style.display = "none"; gc.innerHTML = ""; }
+      const chip = document.querySelector("#chip-chuoi b");
+      if (chip?.textContent === "…") chip.textContent = "—";     // chưa đọc được, không phải mất chuỗi
       if (!cta0) return;
       cta0.className = "cta-main btn-ink";
       cta0.innerHTML = `<span class="c-ico">${icon("alert")}</span>
