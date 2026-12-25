@@ -17,7 +17,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
 - Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
-- Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → đang lập kế hoạch đợt 1 (E + T, L2) theo Phần IV.
+- Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → kế hoạch đợt 1 docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md (E 18 · T 26, L2), giao E + T 25/12.
 
 ## Hàng chạy kiểm
 - (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
