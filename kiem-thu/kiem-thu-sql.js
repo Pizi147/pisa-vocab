@@ -1965,6 +1965,18 @@ try {
         kq.phien_xong === true && st === "completed",
         `phien_xong=${kq.phien_xong} · status=${st} · con_thieu=${JSON.stringify(kq.con_thieu)}`);
   }
+  // D2b (25/12): câu nghe đã xem chữ — web chỉ đổi word_id của ô sang xem_chu rồi sang câu (sangCauXemChu), không có lượt nào.
+  const xemChu = (sid, o, xong) => psql(["-d", "pisa", "-q", "-c", `update study_sessions set current_index = ${o + 1}, status = '${xong ? "completed" : "in_progress"}', updated_at = now(),
+      question_order = jsonb_set(jsonb_set(question_order, '{${o},xem_chu}', question_order->${o}->'word_id'), '{${o},word_id}', 'null'::jsonb)
+    where id = '${sid}' and current_index < ${o + 1} and status = 'in_progress'`]);
+  const moNghe = () => mot(`select (lay_hoac_tao_phien_v16('${HSF}', 'exercise', '${BOF}'::uuid, 'listen_type', 1,
+      jsonb_build_array(jsonb_build_object('word_id', '${TF(2)}', 'kind', 'listen_type'), jsonb_build_object('word_id', '${TF(4)}', 'kind', 'listen_type')), '{}'::jsonb, null)).id`);
+  const s1 = moNghe(); xemChu(s1, 0, false);
+  const k1 = JSON.parse(mot(`select ghi_luot_tra_loi_v15('${HSF}', '${s1}', '${TF(4)}', null, 'listen_type', 'correct', null, 2, true, 'd2b-${s1}-1', 1, null)`));
+  const s2 = moNghe(); xemChu(s2, 0, false); xemChu(s2, 1, true);
+  const sau = mot(`select string_agg(status, ',') || '|' || (select count(*) from question_attempts where session_id in ('${s1}', '${s2}')) from study_sessions where id in ('${s1}', '${s2}')`);
+  bao("D2b 7: kho thật — câu nghe đã xem chữ không có lượt nào, buổi vẫn ĐÓNG (xem chữ một câu / mọi câu)",
+      s1 !== s2 && k1.phien_xong === true && sau === "completed,completed|1", `phien_xong=${k1.phien_xong} · ${sau} · thiếu ${JSON.stringify(k1.con_thieu)}`);
   psql(["-d", "pisa", "-q", "-c", `
     delete from question_attempts where student_id = '${HSF}';
     delete from study_sessions where student_id = '${HSF}';

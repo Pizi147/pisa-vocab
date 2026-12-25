@@ -3619,13 +3619,15 @@
         ${vungGoHtml(item, "Gõ từ em nghe được",
             `${icon("headphones")} Nên dùng tai nghe · không phân biệt hoa/thường`)}`;
       const input = document.getElementById("type-input");
-      // ĐÃ XEM CHỮ thì câu này tính như Bỏ qua, gõ lại đúng cũng thế (B11, thầy duyệt 25/12). Nhớ theo câu: thoát ra hay tải
+      // ĐÃ XEM CHỮ thì câu này không tính gì, gõ đúng hay sai cũng thế (D2b, thầy duyệt 25/12). Nhớ theo câu: thoát ra hay tải
       // lại trang rồi vào làm tiếp thì vẫn là đã xem.
-      let daXem = false;
-      try { daXem = sessionStorage.getItem(KHOA_XEM_CHU) === maCauDangLam(); } catch {}
-      const hienChu = () => { document.getElementById("type-hint").innerHTML =
-        `Từ cần gõ: <b>${esc(item.say)}</b>${item.phonetic ? ` · ${esc(item.phonetic)}` : ""} · đã xem chữ nên câu này tính là chưa nhớ`; };
-      if (daXem) hienChu();
+      try { if (sessionStorage.getItem(KHOA_XEM_CHU) === maCauDangLam()) item.xem_chu = true; } catch {}
+      const hienChu = () => {
+        document.getElementById("type-hint").innerHTML =
+          `Từ cần gõ: <b>${esc(item.say)}</b>${item.phonetic ? ` · ${esc(item.phonetic)}` : ""} · câu này không tính`;
+        document.getElementById("btn-skip").innerHTML = `Sang câu sau <span class="nho">(không tính)</span>`;
+      };
+      if (item.xem_chu) hienChu();
       // free = lần đọc tự động khi câu vừa hiện ra → KHÔNG trừ lượt nghe.
       // Nhiều trình duyệt (nhất là iPhone) chặn phát tiếng khi chưa có thao tác của
       // người dùng, nếu trừ lượt thì em mất oan 1 lần mà không nghe được gì.
@@ -3640,12 +3642,13 @@
           if (!free) {
             const el = document.getElementById("play-left");
             if (el) el.innerHTML = "Máy của em chưa phát được tiếng — chưa trừ lần nào. "
-              + `Thử lại, hoặc <a href="#" id="btn-chu" class="cham-44">xem từ bằng chữ</a> (câu này sẽ tính là chưa nhớ).`;
+              + `Thử lại, hoặc <a href="#" id="btn-chu" class="cham-44">xem từ bằng chữ</a> (câu này sẽ không tính).`;
             const chu = document.getElementById("btn-chu");
             if (chu) chu.onclick = e => {
               e.preventDefault();
+              if (input.disabled) return;      // câu đã trả lời: vị trí buổi đã sang câu sau, ghi lúc này là đánh dấu nhầm câu sau
               try { sessionStorage.setItem(KHOA_XEM_CHU, maCauDangLam()); } catch {}
-              daXem = true; hienChu();
+              item.xem_chu = true; hienChu();
             };
           }
           return;
@@ -3662,7 +3665,7 @@
         if (!left && oNut) oNut.disabled = true;
       };
       document.getElementById("btn-play").onclick = () => play(false);
-      const submit = () => { const v = input.value; if (!v.trim()) return nhacGo(input); answerTyped(item, daXem ? null : v, daXem); };
+      const submit = () => { const v = input.value; if (!v.trim()) return nhacGo(input); if (item.xem_chu) boCauXemChu(item, v); else answerTyped(item, v); };
       document.getElementById("btn-check").onclick = submit;
       input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
       const goiY = document.getElementById("btn-hint");      // đã xem chữ thì không còn gợi ý
@@ -3671,8 +3674,25 @@
         document.getElementById("type-hint").innerHTML =
           `Bắt đầu bằng <b>${esc(item.first)}</b> · có <b>${item.hint}</b> chữ cái${item.phonetic ? ` · ${esc(item.phonetic)}` : ""}`;
       };
-      document.getElementById("btn-skip").onclick = () => answerTyped(item, null);
+      document.getElementById("btn-skip").onclick = () => item.xem_chu ? boCauXemChu(item) : answerTyped(item, null);
       setTimeout(() => { play(true); input.focus(); }, 250);   // tự đọc lần đầu, không trừ lượt
+    }
+    // Câu nghe đã xem chữ: chỉ sang câu, không chấm. go = chữ em gõ (có thì cho xem lại từ), không có = em bấm "Sang câu sau".
+    async function boCauXemChu(item, go) {
+      if (answering) return;
+      answering = true;
+      document.getElementById("type-input").disabled = document.getElementById("btn-check").disabled = true;
+      document.getElementById("btn-skip").classList.add("hidden");
+      const phien = curSession;
+      return luuCau(item, () => sangCauXemChu(phien), () => {
+        if (!go) { answering = false; return renderQuestion(); }
+        loaKetQua(`Câu này không tính — từ: ${item.answer}`);
+        hienPhanHoi(`<p class="ph-tieu-de">Em đã xem chữ — câu này không tính</p>
+          ${xemDayDu(item)}
+          <p class="ph-go">Em đã gõ: <b>${esc(go)}</b></p>
+          ${nutTiepHtml()}`, "luu");
+        henGioTiep();
+      });
     }
 
     // Vùng trả lời của mọi dạng GÕ (gõ theo câu / nghĩa / đồng nghĩa, nghe rồi viết).
@@ -3731,7 +3751,7 @@
       document.getElementById("btn-skip").onclick = () => answerTyped(item, null);
       setTimeout(() => input.focus(), 60);
     }
-    async function answerTyped(item, typed, daXemChu = false) {
+    async function answerTyped(item, typed) {
       if (answering) return;
       answering = true;
       const skipped = typed === null;
@@ -3747,9 +3767,9 @@
       document.getElementById("btn-skip")?.classList.add("hidden");
       giuCau(item, result, { go: typed });
       return luuCau(item, () => submitAnswer(student.id, curSession, item, result),
-        kqGhi => baoKetQuaGo(item, typed, ok, skipped, kqGhi, daXemChu));
+        kqGhi => baoKetQuaGo(item, typed, ok, skipped, kqGhi));
     }
-    async function baoKetQuaGo(item, typed, ok, skipped, kqGhi, daXemChu) {
+    async function baoKetQuaGo(item, typed, ok, skipped, kqGhi) {
       trackAnswer(ok);
       // Hộp nhắc mốc 45/60 từ mới. Em bấm "Ok, để ôn lại" thì về trang chủ luôn,
       // nên phải dừng hẳn ở đây chứ không chạy tiếp sang câu sau.
@@ -3770,7 +3790,7 @@
       // "Đáp án đúng: ..." nói lại đúng chữ đang hiện to phía dưới.
       // Pop sticker 11/2026: thẻ sticker san hô (.phan-hoi.sai) dính đáy, nút Tiếp
       // đen cả chiều ngang ở cuối thẻ — ngón cái bấm liền.
-      hienPhanHoi(`<p class="ph-tieu-de">${daXemChu ? "Em đã xem từ bằng chữ — tính là chưa nhớ" : skipped ? "Đã bỏ qua — tính là chưa nhớ" : "Chưa đúng rồi"}</p>
+      hienPhanHoi(`<p class="ph-tieu-de">${skipped ? "Đã bỏ qua — tính là chưa nhớ" : "Chưa đúng rồi"}</p>
         ${xemDayDu(item)}
         ${skipped ? "" : `<p class="ph-go">Em đã gõ: <b>${esc(typed)}</b></p>`}
         ${nutTiepHtml()}`, "sai");
@@ -3830,7 +3850,7 @@
       // E2: lý do qua loiDeHieu (một câu tiếng Việt cho cả web); nối từ gói lỗi gốc trong e.goc
       // Câu gõ: nói luôn đúng / sai + đáp án (câu chọn và nối đã tô sẵn trên các ô). Ô đã khoá nên lộ đáp án không sao.
       const go = document.getElementById("type-input"), dapAn = esc(item.answer || item.term || "");
-      const kqGo = !go ? "" : `<p class="ph-go">${go.classList.contains("ok") ? "Em gõ <b>đúng rồi</b>."
+      const kqGo = !go || item.xem_chu ? "" : `<p class="ph-go">${go.classList.contains("ok") ? "Em gõ <b>đúng rồi</b>."
         : `${go.value.trim() ? "Chưa đúng" : "Đã bỏ qua"} — đáp án: <b>${dapAn}</b>`}</p>`;
       const box = hienPhanHoi(`<p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p>${kqGo}
         <p class="ph-dem">${esc(chu)} Bài của em vẫn còn đây.</p>

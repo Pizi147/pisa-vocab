@@ -927,13 +927,13 @@ function laDaRetire(st) {
 // (stage >= 1). Bấm "Bỏ qua" thì không tính — xem boQuaTinhLaSai().
 // CỐ Ý KHÔNG đòi "đã thuộc" (bậc 5 + đủ số ngày đúng): đạt bậc 5 cần hàng
 // tháng theo lịch spaced repetition, không deadline nào trong lớp đạt nổi.
-// Từ học sinh tự xin bỏ mà giáo viên CHƯA duyệt thì vẫn tính là chưa xong.
-function isWordDoneForDeadline(st) {
-  if (!st) return false;                        // chưa đụng tới bao giờ
-  // ⚠️ THỨ TỰ QUAN TRỌNG. Chờ duyệt phải xét TRƯỚC: dữ liệu cũ ghi lúc chờ duyệt
-  // là is_retired = true + self_retired = true, hỏi is_retired trước là tưởng đã
-  // được miễn — bộ trông như đã xong trong khi PG chưa đồng ý gì cả.
-  if (laChoDuyet(st)) return false;             // đang xin nghỉ = CHƯA xong
+// Từ em xin nghỉ mà thầy/cô CHƯA duyệt: xét như mọi từ khác — đã học rồi thì xong, chưa học thì
+// chưa xong (D2b, thầy duyệt 25/12/2026). Xin nghỉ không né được hạn, cũng không làm em thành trễ hạn.
+// Cùng một luật với "đã học" ở trang em (laTuDaHoc) → trang em và trang thầy không lệch nhau.
+function isWordDoneForDeadline(st) { return laTuDaHoc(st); }
+function laTuDaHoc(st) {
+  // ⚠️ laDaRetire, KHÔNG hỏi thẳng is_retired: dữ liệu cũ ghi lúc chờ duyệt là is_retired = true +
+  // self_retired = true, hỏi thẳng là tưởng đã được miễn trong khi PG chưa đồng ý gì cả.
   if (laDaRetire(st)) return true;              // PG đã duyệt = được miễn
   // ⚠️ Dòng do MÁY TỰ ĐẨY lên bậc 1 (bộ giao quá hạn) KHÔNG phải là đã học xong.
   //
@@ -947,8 +947,7 @@ function isWordDoneForDeadline(st) {
   // lần sau không kéo vào bài ôn nữa.
   //
   // Ngoại lệ hẹp nhất có thể: chỉ dòng mang cờ. Mọi dòng khác giữ nguyên luật cũ.
-  if (st.auto_qua_han) return false;
-  return (st.stage || 0) >= 1;
+  return (st?.stage || 0) >= 1 && !st.auto_qua_han;
 }
 
 // ============================================================
@@ -960,8 +959,6 @@ function isWordDoneForDeadline(st) {
 //   đang học = laTuDangHoc TRỪ từ chờ duyệt (V1): thẻ bộ 4 từ từng ghi "4 đang học · 2 chờ duyệt". Ngưỡng 15/20 từ của
 //              chuỗi KHÔNG đổi: demTuDangHoc vẫn tính từ chờ duyệt (em vẫn đang học nó).
 //   chờ duyệt = ghi riêng.
-// ⚠️ KHÁC isWordDoneForDeadline: hạn nộp của bộ vẫn coi từ đang chờ duyệt là CHƯA xong (luật cũ, giữ nguyên).
-function laTuDaHoc(st) { return laDaRetire(st) || ((st?.stage || 0) >= 1 && !st?.auto_qua_han); }
 function soTuRong() {
   return { total: 0, unfinished: 0, learned: 0, mastered: 0, weak: 0, pending: 0, nghi: 0,
            due: 0, overdue: 0, maxOverdue: 0, soMax: 0, doneOn: null };
@@ -3184,7 +3181,17 @@ async function ghiTuHongVaoPhien(session, wordId, term, viTri = null) {
   return true;
 }
 
-async function advanceSession(session) {
+// Câu nghe mà em đã bấm "xem từ bằng chữ" (máy không phát được tiếng): KHÔNG ghi lượt nào, chỉ sang câu (D2b, thầy duyệt
+// 25/12/2026). Ô chuyển word_id sang `xem_chu` cùng lý do với `tu_hong` ở trên (kho chỉ đóng buổi khi mọi ô có word_id đều có
+// lượt), nhưng không vào danh sách "thiếu nội dung". Đánh dấu và sang câu đi CHUNG một lệnh: không có lúc nào chỉ xong một nửa.
+async function sangCauXemChu(session) {
+  const qo = session.question_order.map((it, k) => k === session.current_index ? { ...it, word_id: null, xem_chu: it.word_id } : it);
+  const kq = await advanceSession(session, { question_order: qo });
+  session.question_order = qo;
+  return kq;
+}
+
+async function advanceSession(session, them = {}) {
   const nextIndex = session.current_index + 1;
   const done = nextIndex >= session.question_order.length;
   // ⚠️ CHỈ TIẾN, KHÔNG LÙI — VÀ KHÔNG MỞ LẠI PHIÊN ĐÃ ĐÓNG.
@@ -3196,10 +3203,11 @@ async function advanceSession(session) {
   //   .lt("current_index", nextIndex)  → chỉ nhận lượt tiến lên
   //   .eq("status", "in_progress")     → completed/abandoned là trạng thái CUỐI
   // (cột status là NOT NULL DEFAULT 'in_progress' nên .eq an toàn với luật NULL.)
-  const { data: daSua, error } = await sb.from("study_sessions").update({
-    current_index: nextIndex, status: done ? "completed" : "in_progress",
+  // coHan: mạng treo thì báo hụt để em bấm Thử lại. Gửi lại vô hại — điều kiện .lt ở trên chặn nhảy hai câu.
+  const { data: daSua, error } = await coHan(sb.from("study_sessions").update({
+    ...them, current_index: nextIndex, status: done ? "completed" : "in_progress",
     updated_at: new Date().toISOString()
-  }).eq("id", session.id).lt("current_index", nextIndex).eq("status", "in_progress").select("id");
+  }).eq("id", session.id).lt("current_index", nextIndex).eq("status", "in_progress").select("id"));
   // ⚠️ GHI HỎNG THÌ KHÔNG ĐƯỢC ĐỔI TRẠNG THÁI TẠI CHỖ. Bản cũ vẫn gán
   // session.current_index rồi đi tiếp, nên trong máy em thì "đã sang câu sau"
   // còn trong kho vẫn là câu cũ. Nặng nhất là ở câu CUỐI: kho vẫn thấy "đang làm
@@ -3210,9 +3218,9 @@ async function advanceSession(session) {
   // Nhưng nếu đây là câu CUỐI thì vẫn phải chắc chắn phiên được đóng: tab kia có
   // thể đã đẩy chỉ số lên mà chưa kịp ghi "xong".
   if (done && !(daSua || []).length) {
-    const { error: e2 } = await sb.from("study_sessions")
+    const { error: e2 } = await coHan(sb.from("study_sessions")
       .update({ status: "completed", updated_at: new Date().toISOString() })
-      .eq("id", session.id).eq("status", "in_progress");
+      .eq("id", session.id).eq("status", "in_progress"));
     if (e2) throw new Error("Không lưu được tiến độ bài làm: " + e2.message);
   }
   session.current_index = nextIndex;

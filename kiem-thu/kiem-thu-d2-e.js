@@ -116,7 +116,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     for (let l = 0; l < 3; l++) { await lamLuot1(p, { w1: "sai" }); const n = await p.locator(".man-xong").getByRole("button", { name: "Hết lượt hôm nay — mai ôn tiếp" }).count(); if (n !== (l === 2 ? 1 : 0)) L.push(`lượt ${l + 1}: ${n} nút`); if (l < 2) await veNha(p); }
     if (!await p.getByRole("button", { name: "Hết lượt hôm nay" }).isDisabled()) L.push("nút bấm được");
   });
-  em("D2 B9: từ đã trong bài hôm nay chỉ ghi 'ôn hôm nay' — không 'ôn tiếp', không 'lẽ ra ôn', ở bộ từ lẫn danh sách mục ôn", { sua: DB => { lich({ w2: 0, w501: 0 })(DB); srs(DB, "w3").next_review_date = ngayVn(-1); DB.vocab_set_assignments.find(a => a.id === "a1").deadline = ngayVn(-5); } }, async ({ p }, L) => {
+  em("D2 B9: từ đã trong bài hôm nay chỉ ghi 'ôn hôm nay' — không 'ôn tiếp', không 'lẽ ra ôn', ở bộ từ lẫn danh sách mục ôn", { sua: DB => { lich({ w2: 0, w501: 0 })(DB); srs(DB, "w3").next_review_date = ngayVn(-4); /* quá 3 ngày → mục hôm nay; D2b: bộ trễ hạn thôi kéo từ đã học */ DB.vocab_set_assignments.find(a => a.id === "a1").deadline = ngayVn(-5); } }, async ({ p }, L) => {
     const xet = async (o, ten) => { const t = (await o.innerText()).replace(/\s+/g, " ").trim(); if (!/ôn hôm nay/.test(t) || /ôn tiếp|lẽ ra ôn|hạn:|quá hạn/.test(t)) L.push(`${ten}: ${t}`); };
     if (await p.evaluate(() => layBuckets().then(b => b.today.some(w => w.id === "w3"))) !== true) L.push("dựng sai cảnh: arid không nằm trong mục hôm nay");
     await moBo(p, "set1"); await xet(p.locator('#set-words [data-tu="w3"] .w-state'), "bộ, arid"); await xet(p.locator('#set-words [data-tu="w2"] .w-state'), "bộ, deplete");
@@ -144,14 +144,6 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await p.reload(); await xongTrangChu(p); await xet("IELTS Education", "hết bộ trễ → bộ sắp tới hạn");
     W.DB.vocab_words.filter(w => ["set4", "set3"].includes(w.set_id)).forEach(w => hoc(w.id)); await p.reload(); await xongTrangChu(p); await xet("", "không còn bộ nào có từ chưa học");
     if (!await p.locator(".man-xong .nut-hang button").count()) L.push("màn kết quả không còn nút nào");
-  });
-  em("D2 B11: Nghe rồi viết — đã bấm 'xem từ bằng chữ' thì gõ đúng vẫn tính Bỏ qua, web nói trước; thoát ra / tải lại rồi vào vẫn thế", {}, async ({ p, W }, L) => {
-    const cam = () => p.evaluate(() => { speak = async () => false; }), xemChu = async () => { await p.locator("#btn-play").click(); await p.locator("#btn-chu").click(); };
-    const go = async () => { const v = await p.evaluate(() => curSession.current_index), n = W.DB.question_attempts.length; await p.fill("#type-input", await p.evaluate(() => curSession.question_order[curSession.current_index].say)); await p.click("#btn-check"); await p.waitForFunction(x => curSession.current_index > x, v); return W.DB.question_attempts[n]?.result; };
-    await cam(); await vaoBai(p, "Nghe rồi viết"); await xemChu(); if (!/tính là chưa nhớ/.test(await chu(p, "#type-hint"))) L.push("không nói trước: " + await chu(p, "#type-hint"));
-    const k1 = await go(); if (k1 !== "skipped") L.push("gõ đúng sau khi xem chữ: " + k1); if (!/đã xem từ bằng chữ/i.test(await chu(p, "#session-area .phan-hoi"))) L.push("lời báo: " + await chu(p, "#session-area .phan-hoi"));
-    await p.locator("#btn-next").click(); await p.waitForSelector("#type-input:not(:disabled)"); const k2 = await go(); if (k2 !== "correct") L.push("câu không xem chữ: " + k2);
-    await p.waitForSelector("#type-input:not(:disabled)"); await xemChu(); await p.reload(); await xongTrangChu(p); await cam(); await vaoBai(p, "Nghe rồi viết"); const k3 = await go(); if (k3 !== "skipped") L.push("xem chữ, tải lại rồi gõ: " + k3);
   });
 
   // ---------- E4 · 9 ý thầy duyệt, phần em ----------
@@ -268,6 +260,61 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   });
   em("D2 W4: cũng thế với từ làm sai còn phải làm lại; từ đã đúng thì vẫn 'đã ôn hôm nay'", { sua: lich({ w500: 0, w501: 0, w502: 0 }) }, async ({ p }, L) => {
     await lamLuot1(p, { w501: "sai" }); await veNha(p); await moBo(p, "set5"); await cho(600); await boGoi(p, L, "w501", /^ôn hôm nay/, "còn sai"); await boGoi(p, L, "w502", /đã ôn hôm nay/, "đã đúng");
+  });
+
+  // ---------- D2b (25/12, thầy: "Duyệt theo lời khuyên") ----------
+  // set1 trễ hạn 5 ngày, An đã học cả 4 từ, w3 đang chờ duyệt (dữ liệu cũ: hai cờ cùng bật). sua: đổi vài từ rồi mở trang
+  const homNay = p => p.evaluate(async () => { const b = await loadDueBuckets(student); return ["od2", "od1", "today"].flatMap(k => b[k].map(w => w.id)).sort().join(); });
+  const treHan = p => p.evaluate(async () => (await getSetStats(student.id, ["set1"], mySets)).set1.unfinished);
+  const doiTu = (o, chung = {}) => DB => ["w1", "w2", "w3", "w4"].forEach(w => Object.assign(srs(DB, w), { stage: 2, auto_qua_han: false, is_retired: false, self_retired: false, next_review_date: ngayVn(4), last_result_date: ngayVn(-1) }, chung, o[w]));
+  // trang thầy: { no: số từ An còn thiếu ở dòng bộ trễ hạn (chuông + Việc cần làm), bo: nhãn trễ hạn ở trang một em, ton: từ chờ ở Tồn đọng }
+  const thayXem = async M => { const p = await M.ctx.newPage(); await p.setViewportSize({ width: 1366, height: 768 }); await p.goto(M.W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await p.waitForFunction(() => _notiDu, null, { timeout: 15000 });
+    const no = await p.evaluate(() => _notis.filter(n => n.bo?.setId === "set1" && n.bo.debtors).flatMap(n => n.bo.debtors).filter(x => x.s.id === "s1").reduce((t, x) => t + x.n, 0));
+    await p.evaluate(() => openStudentProgress("s1")); await p.waitForSelector('#dt-body [data-key="s:set1"]', { state: "attached" }); const bo = await p.evaluate(() => document.querySelector('#dt-body [data-key="s:set1"] summary').textContent.replace(/\s+/g, " ").trim()); await p.close(); return { no, bo }; };
+  for (const kho of [26, 27]) {
+    em(`D2b 2: kho v${kho} — học hết bộ trễ hạn rồi xin nghỉ 1 từ → từ không vào Ôn hôm nay, trang thầy không tính em thiếu; rút lời vẫn xong`, { kho, sua: doiTu({ w3: { is_retired: true, self_retired: true } }) }, async (M, L) => {
+      const { p, W } = M, xem = async ten => { const h = await homNay(p), t = await thayXem(M); if (h) L.push(`${ten}, Ôn hôm nay có ${h}`); if (await treHan(p)) L.push(ten + ": trang em còn tính thiếu"); if (t.no) L.push(`${ten}, chuông tính An thiếu ${t.no} từ`); if (/Trễ hạn/.test(t.bo)) L.push(`${ten}, trang một em: ${t.bo}`); };
+      await xem("chờ duyệt"); await moBo(p, "set1"); await p.evaluate(() => rutXinNghi("w3", "x")); if (srs(W.DB, "w3").self_retired) L.push("rút không ghi"); await xem("rút lời");
+    });
+    em(`D2b 3: kho v${kho} — xin nghỉ từ CHƯA học của bộ trễ hạn (bậc 0, cờ cũ, máy đẩy) → vẫn chưa xong, vẫn ở Ôn hôm nay, thầy vẫn thấy`, { kho, sua: doiTu({ w1: { stage: 0, self_retired: true }, w2: { stage: 0, is_retired: true, self_retired: true }, w3: { stage: 1, auto_qua_han: true, self_retired: true, next_review_date: ngayVn(0) } }) }, async (M, L) => {
+      const { p } = M, h = await homNay(p), t = await thayXem(M); if (h !== "w1,w2,w3") L.push("Ôn hôm nay: " + h); if (await treHan(p) !== 3) L.push("trang em thiếu " + await treHan(p)); if (t.no !== 3) L.push("chuông: thiếu " + t.no); if (!/Trễ hạn/.test(t.bo)) L.push("trang một em: " + t.bo);
+    });
+  }
+
+  const tatTieng = p => p.evaluate(() => { speak = async () => false; });
+  const xemChu = async p => { await p.waitForSelector("#type-input:not(:disabled)"); await p.locator("#btn-play").click(); await p.locator("#btn-chu").click(); };
+  const goDung = async p => { await p.fill("#type-input", await p.evaluate(() => curSession.question_order[curSession.current_index].say)); await p.click("#btn-check"); };
+  const toiCau = (p, n) => p.waitForFunction(k => curSession.current_index === k, n);
+  const nghe = DB => DB.study_sessions.filter(s => s.student_id === "s1" && s.mode === "listen_type").pop();
+  // mọi thứ câu xem chữ KHÔNG được đụng: lượt trả lời, dòng lịch ôn, dấu ngày
+  const daGhi = DB => JSON.stringify([DB.question_attempts.length, DB.srs_states.filter(r => r.student_id === "s1"), DB.study_sessions.filter(s => ["flow", "visit"].includes(s.kind)).length]);
+  for (const kho of [26, 27]) {
+    em(`D2b 4: kho v${kho} — xem từ bằng chữ → câu đó không ghi lượt nào (gõ đúng hay bấm sang câu), câu khác vẫn ghi, buổi đóng, kết quả chỉ đếm câu thật`, { kho }, async ({ p, W }, L) => {
+      await tatTieng(p); await vaoBai(p, "Nghe rồi viết"); const truoc = daGhi(W.DB); await p.locator("#btn-play").click(); await p.waitForSelector("#btn-chu");
+      if (!/câu này sẽ không tính/.test(await chu(p, "#play-left"))) L.push("không nói trước: " + await chu(p, "#play-left"));
+      await p.locator("#btn-chu").click(); if (!/câu này không tính/.test(await chu(p, "#type-hint")) || /chưa nhớ/.test(await chu(p, "#session-area"))) L.push("sau khi xem: " + await chu(p, "#answer-zone"));
+      const cao = await p.locator("#btn-skip").evaluate(e => e.getBoundingClientRect().height); if (cao < 44) L.push("nút sang câu cao " + cao);
+      await goDung(p); await toiCau(p, 1); const bao = await chu(p, "#session-area .phan-hoi"); if (!/không tính/.test(bao) || /chưa nhớ|bỏ qua/i.test(bao)) L.push("lời báo: " + bao); await p.locator("#btn-chu").click(); await p.locator("#btn-next").click();
+      await p.waitForSelector("#type-input:not(:disabled)"); if (/không tính/.test(await chu(p, "#type-hint"))) L.push("bấm 'xem từ bằng chữ' ở câu vừa xong mà câu sau thành đã xem"); await xemChu(p); await p.locator("#btn-skip").click(); await toiCau(p, 2); if (daGhi(W.DB) !== truoc) L.push("hai câu xem chữ mà kho đổi");
+      await p.waitForSelector("#type-input:not(:disabled)"); await goDung(p); await toiCau(p, 3); await p.waitForSelector("#type-input:not(:disabled)"); await p.fill("#type-input", "zzz"); await p.click("#btn-check"); await toiCau(p, 4); await p.locator("#btn-next").click(); await p.waitForSelector("#type-input:not(:disabled)"); await goDung(p);
+      await p.waitForSelector(".man-xong"); const s = await chu(p, ".man-xong .kq-so"), n = W.DB.question_attempts.filter(a => a.session_id === nghe(W.DB).id).map(a => a.result).join(); if (s !== "2 đúng 1 sai 0 bỏ qua") L.push("kết quả: " + s); if (n !== "correct,wrong,correct") L.push("kho ghi " + n); if (nghe(W.DB).status !== "completed") L.push("buổi " + nghe(W.DB).status);
+    });
+    em(`D2b 5: kho v${kho} — máy hỏng tiếng, xem chữ MỌI câu → buổi vẫn đóng, từ đến hạn vẫn ở Ôn hôm nay, lịch ôn và chuỗi không đổi`, { kho, sua: doiTu({ w1: { next_review_date: ngayVn(0) }, w2: { next_review_date: ngayVn(-1) } }) }, async ({ p, W }, L) => {
+      const chuoi = () => p.evaluate(async () => JSON.stringify(await getStudentActivity(student.id).then(a => [a.streak, a.choGiuChuoi]))); await tatTieng(p); await cho(500); const h = await homNay(p), truoc = daGhi(W.DB), c = await chuoi(); if (h !== "w1,w2") L.push("dựng sai cảnh: " + h);
+      await vaoBai(p, "Nghe rồi viết", "set1"); const n = await p.evaluate(() => curSession.question_order.length); for (let i = 0; i < n; i++) { await xemChu(p); await p.locator("#btn-skip").click(); await toiCau(p, i + 1); }
+      await p.waitForSelector(".man-xong"); if (nghe(W.DB).status !== "completed") L.push("buổi " + nghe(W.DB).status); if (!/chưa có câu nào được chấm/.test(await chu(p, ".man-xong"))) L.push("kết quả: " + await chu(p, ".man-xong"));
+      await cho(300); if (daGhi(W.DB) !== truoc) L.push("kho đổi"); if (await homNay(p) !== h) L.push("Ôn hôm nay: " + await homNay(p)); if (await chuoi() !== c) L.push(`chuỗi ${c} → ${await chuoi()}`);
+    });
+  }
+  em("D2b 6: xem chữ rồi tải lại trang → vẫn là đã xem; mất mạng lúc sang câu → Thử lại đi đúng một câu, không ghi gì", {}, async ({ p, W, mang }, L) => {
+    await tatTieng(p); await vaoBai(p, "Nghe rồi viết"); await xemChu(p); const truoc = daGhi(W.DB);
+    await p.reload(); await xongTrangChu(p); await tatTieng(p); await vaoBai(p, "Nghe rồi viết"); if (!/câu này không tính/.test(await chu(p, "#type-hint"))) L.push("tải lại: " + await chu(p, "#type-hint"));
+    mang.kieu = "mat"; await goDung(p); await p.waitForSelector("#btn-luu-lai"); const the = await chu(p, "#session-area .phan-hoi.luu"); if (/chưa đúng|bỏ qua|đúng rồi/i.test(the)) L.push("thẻ Thử lại chấm câu không tính: " + the); if (nghe(W.DB).current_index) L.push("chưa lưu mà kho đã sang câu");
+    mang.kieu = "tot"; await p.click("#btn-luu-lai"); await toiCau(p, 1); await p.locator("#btn-next").click(); await xemChu(p);
+    // kho nhận mà trả lời không về: gửi lại không nhảy hai câu
+    mang.kieu = "tre"; await p.locator("#btn-skip").click(); await p.waitForSelector("#btn-luu-lai"); mang.kieu = "tot"; if (nghe(W.DB).current_index !== 2) L.push("dựng sai cảnh: kho ở câu " + nghe(W.DB).current_index);
+    await cho(4000); await p.locator("#btn-luu-lai:not(:disabled)").click(); await toiCau(p, 2); await p.waitForSelector("#type-input:not(:disabled)"); await cho(400);
+    const i = await p.evaluate(() => curSession.current_index); if (i !== 2 || nghe(W.DB).current_index !== 2) L.push(`trang câu ${i}, kho câu ${nghe(W.DB).current_index}`); if (daGhi(W.DB) !== truoc) L.push("kho đổi");
   });
 
   await chay();
