@@ -3459,7 +3459,7 @@
     function _dsLop(id) {
       const el = document.getElementById(id);
       if (el) el.innerHTML = `<option value="">— chưa xếp lớp —</option>` +
-        (classes.length ? classes : lopBo).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");   // Ctrl K mở hộp khi chưa vào Lớp & HS
+        classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
     }
     function _dsNhom(id) {
       const el = document.getElementById(id);
@@ -3478,7 +3478,27 @@
     addClass = motLan(addClass); addStudent = motLan(addStudent); addSet = motLan(addSet); addGroup = motLan(addGroup);
     doCloneSet = motLan(doCloneSet); addWord = motLan(addWord); saveEditWord = motLan(saveEditWord); bankSave = motLan(bankSave);
     qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment);
-    function popThemLop() {
+    // Ctrl K mở hộp Thêm / Tạo khi chưa vào tab của nó: nạp danh sách ĐỦ CỘT trước, không thì ô Lớp / ô Thư mục trống và thứ vừa
+    // tạo nhận thứ tự 0, chen lên đầu (nextSortOrder trên mảng rỗng). true = mở hộp được.
+    async function napTruoc(chu, doc) {
+      toast(`Đang tải ${chu}…`);
+      try { await doc(); return true; }
+      catch (e) { toast(`Chưa tải được ${chu} nên chưa mở được hộp này, thầy/cô thử lại nhé — ` + loiNgan(e), true); return false; }
+    }
+    const coLopEm = () => classes.length && students.length || napTruoc("danh sách lớp", async () => {
+      const [c, s] = await Promise.all([
+        cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
+        cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id"))]);
+      classes = c || []; students = s || [];
+    });
+    const coBoNhom = () => sets.length && groups.length || napTruoc("danh sách bộ từ", async () => {
+      const [b, g] = await Promise.all([
+        fetchAllStrict(() => sb.from("vocab_sets").select("*").order("sort_order").order("id")),
+        fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))]);
+      sets = b || []; groups = g || [];
+    });
+    async function popThemLop() {
+      if (!await coLopEm()) return;
       modal(`<h3>${icon("plus")} Thêm lớp mới</h3>
         <label>Tên lớp</label><input id="cls-name" placeholder="vd: Lớp 8A1" autofocus>
         <label>Mô tả <span class="muted">(không bắt buộc)</span></label><input id="cls-desc">
@@ -3491,7 +3511,8 @@
       document.getElementById("cls-name").focus();
     }
 
-    function popThemHocSinh() {
+    async function popThemHocSinh() {
+      if (!await coLopEm()) return;
       modal(`<h3>${icon("plus")} Thêm học sinh</h3>
         <div class="pop-grid">
           <div><label>Tên đăng nhập</label><input id="st-username" placeholder="vd: an.nguyen"></div>
@@ -3511,7 +3532,8 @@
       document.getElementById("st-username").focus();
     }
 
-    function popTaoBo() {
+    async function popTaoBo() {
+      if (!await coBoNhom()) return;
       modal(`<h3>${icon("plus")} Tạo bộ từ mới</h3>
         <label>Tên bộ</label><input id="set-title" placeholder="vd: IELTS Environment">
         <label>Mô tả <span class="muted">(không bắt buộc)</span></label><input id="set-desc">
@@ -3524,7 +3546,8 @@
       document.getElementById("set-title").focus();
     }
 
-    function popTaoNhom() {
+    async function popTaoNhom() {
+      if (!await coBoNhom()) return;
       modal(`<h3>${icon("folder")} Tạo thư mục mới</h3>
         <p class="muted" style="margin-top:0">Thư mục dùng để gom các bộ từ cùng trình độ hoặc cùng chủ đề.</p>
         <label>Tên thư mục</label><input id="grp-name" placeholder="vd: IELTS 4.0-5.0">

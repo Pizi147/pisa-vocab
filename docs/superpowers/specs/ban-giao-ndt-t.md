@@ -24,6 +24,11 @@ Không PR, không tăng CACHE, không SQL.
   Đang lưu mà bấm nữa → "Đang lưu — chờ một chút nhé". Không chặn tên trùng (phần (b) của báo cáo, chờ thầy).
 - Phép thử `RS-T1` … `RS-T4` cuối `kiem-thu-3.js` (hàm `mangLech` cho một lượt đọc về muộn). Mục 5–14 của báo cáo: chưa làm.
 
+## Đợt thêm: code-review bản gộp (25/12)
+- **CR** — Thêm học sinh / Thêm lớp / Tạo bộ / Tạo thư mục mở từ Ctrl K khi chưa vào tab của nó: `coLopEm()` / `coBoNhom()` (chung `napTruoc()`)
+  nạp danh sách đủ cột trước khi mở hộp (trước: ô Lớp / ô Thư mục trống, thứ vừa tạo nhận thứ tự 0). Đọc hụt thì báo, không mở hộp.
+  Bốn hàm mở hộp nay là async. Hai phép thử `CR: …` cuối `kiem-thu-3.js`.
+
 ## Nghĩa thật đã kiểm (`getVisibleSets`, js/common.js)
 - Công khai = mọi em thấy, dù chưa giao. Giới hạn = chỉ em / lớp được giao thấy. Giao là chuyện riêng: có hạn.
 - Giao ở hộp Giao nhanh và giao nhiều bộ tự chuyển bộ sang giới hạn; giao ở chi tiết bộ thì KHÔNG (bộ công khai vẫn công khai). Giữ nguyên.
