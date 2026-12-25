@@ -116,6 +116,10 @@ const MAN = [
   ["quan-tri-chuong", "admin.html", "openBell(); new Promise(r => setTimeout(r, 1500))"],
   ["quan-tri-gan-nhanh", "admin.html", "showTab('sets'); new Promise(r => setTimeout(r, 800)).then(() => quickAssign('set1'))"],
   ["quan-tri-chi-tiet-bo", "admin.html", "openSetDetail('set1')"],
+  // Người dùng thử 24/12: dòng bộ có nút "Giao" (thư mục đã mở) · hộp hỏi lại khi giao bộ còn thiếu · từ chuông tới nút Duyệt
+  ["quan-tri-bo-mo", "admin.html", "showTab('sets'); new Promise(r => setTimeout(r, 800)).then(() => document.querySelectorAll('#sets-groups details').forEach(d => { d.open = true; }))"],
+  ["quan-tri-hoi-giao", "admin.html", "vanDeKhiGiao = async () => ['Bộ còn 2 từ chưa có nghĩa: Adapt, deplete.', 'Bộ còn 5 từ chưa có câu hỏi: adapt, deplete, habitat, erosion, glacier.']; showTab('sets'); new Promise(r => setTimeout(r, 800)).then(() => quickAssign('set1')).then(() => { document.getElementById('qa-class').value = 'c1'; qaAdd('set1'); })"],
+  ["quan-tri-toi-duyet", "admin.html", "openStudentProgress('s1', 'pending')"],
   ["quan-tri-bao-cao-tuan", "admin.html", "weeklyReport()"],
   ["quan-tri-hop-xac-nhan", "admin.html", "confirmBox({ title: 'Xoá học sinh này?', message: 'Em <b>Nguyễn Thị Thuỳ Trang</b> sẽ mất toàn bộ tiến độ.', note: 'Không khôi phục được.', danger: true, okText: 'Xoá' }); 0"],
   // ĐỀ XUẤT GỘP 20/12 S2: hộp xoá (A8), menu ••• (A16 + B13), đổi lớp (A10), danh sách hôm nay (A9), ngày hạn bằng chữ (A17)
