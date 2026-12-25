@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #123, 6aac2ad). main có PR #97–#123. Cache v198.
-- Session con đợt 1: D1-E session_01QgWEDD9CQc1YE2ZVonv3C1 claude/d1-e · D1-T session_01QgWEDDqGRiEbZKZutvTRZU claude/d1-t — cả hai ĐÃ GỘP (ac84bd6, CACHE v199). /code-review high: R1–R3 (B5: guiTruoc chặn vẽ màn, veBaiVuaMo kẹt answering, lỗi có mã giữ cả ngày) gửi D1-E; R4 (sig viecEm không đổi khi xấu đi) gửi D1-T — chờ báo xong rồi gộp lại, kiểm, người dùng thử (D3). Kiểm v199 nền đang chạy (scratchpad/kiem-v199).
+- Session con đợt 1: D1-E session_01QgWEDD9CQc1YE2ZVonv3C1 claude/d1-e · D1-T session_01QgWEDDqGRiEbZKZutvTRZU claude/d1-t — cả hai ĐÃ GỘP (ac84bd6, CACHE v199). /code-review high: R1–R3 (B5: guiTruoc chặn vẽ màn, veBaiVuaMo kẹt answering, lỗi có mã giữ cả ngày) gửi D1-E; R4 (sig viecEm không đổi khi xấu đi) gửi D1-T — chờ báo xong rồi gộp lại, kiểm, người dùng thử (D3). Kiểm v199 trên ac84bd6: logic 1284 · SQL 185 · trình duyệt 383 · sao lưu 15 · goi 383 — 0 lỗi. Người dùng thử vai thầy đang chạy (cổng 8311, scratchpad/ndt-d1-thay); vai em chạy sau khi gộp R1–R3.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
