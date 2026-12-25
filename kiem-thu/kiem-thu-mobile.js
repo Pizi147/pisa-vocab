@@ -3771,6 +3771,21 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         } finally { await dong(); }
         return L.length ? L.join(" · ") : true;
       }),
+      thu("CR: em thoát bài lúc câu còn đang lưu, lưu xong muộn → gói từ đến hạn cũ bị bỏ, Trang chủ / Ôn tập đếm lại", async () => {
+        const { p, mang, W, dong } = await moEm(), L = [];
+        try {
+          await vaoBai(p); const truoc = W.DB.question_attempts.length;
+          mang.kieu = "tre"; await p.locator(".choice").first().click(); await p.waitForTimeout(300);
+          mang.kieu = "tot"; await p.evaluate(async () => { confirmExit(); await layBuckets(); curBuckets._cu = true; });
+          await p.waitForTimeout(5000);                                  // qua mốc 4,5 giây, lượt lưu vẫn đang bay
+          if (!await p.evaluate(() => curBuckets?._cu)) L.push("chưa dựng được cảnh: gói cũ mất trước khi lưu xong");
+          await p.waitForTimeout(2500);
+          if (W.DB.question_attempts.length !== truoc + 1) L.push("câu không vào kho");
+          if (await p.evaluate(() => !!curBuckets?._cu)) L.push("câu đã lưu mà vẫn dùng gói từ đến hạn cũ");
+          if (await p.evaluate(() => answering)) L.push("khoá trả lời còn kẹt");
+        } finally { await dong(); }
+        return L.length ? L.join(" · ") : true;
+      }),
       thu("NDT B3: em thoát ra khi thẻ Thử lại đang chờ, lưu xong muộn → không vẽ đè lên màn khác", async () => {
         const { p, mang, dong, loiJs } = await moEm(), L = [];
         try {

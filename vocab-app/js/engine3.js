@@ -3087,9 +3087,11 @@ async function ghiLuotNguyenKhoi(row, srsMoi, tienDoPhien, idem, oCau, senseId, 
   };
   // Có biên nhận (p_idem) thì rớt sóng giữa chừng gửi lại được — hàm nhận ra
   // biên nhận trùng và trả về kết quả cũ chứ không ghi thêm dòng nào.
-  const { data, error } = idem
-    ? await guiLaiNeuRotMang(() => sb.rpc("ghi_luot_tra_loi_v15", goi))
-    : await sb.rpc("ghi_luot_tra_loi_v15", goi);
+  const gui = () => idem ? guiLaiNeuRotMang(() => sb.rpc("ghi_luot_tra_loi_v15", goi)) : sb.rpc("ghi_luot_tra_loi_v15", goi);
+  let { data, error } = await gui();
+  // Lượt gửi lại chạy song song với lượt đầu còn treo ở kho: từ đã trả lời trước đó trong ngày thì hàm kho ném 23505
+  // thay vì trả kết quả cũ (dựng thật trong kiem-thu-sql.js, "CR"). Lượt đầu lúc này đã vào kho → hỏi lại MỘT lần là có kết quả.
+  if (daGhiTheoBienNhan(error, idem)) ({ data, error } = await gui());
   if (error) throw loiKho(15, error, "Không lưu được câu trả lời");
   return data;
 }
