@@ -6658,7 +6658,7 @@ function chartKpis(series, opts = {}) {
 
   const kpis = `<div class="kpi-row">
     ${oChung}
-    ${kpi(acc + "%", "Tỷ lệ trả lời đúng", accCls)}
+    ${kpi(total ? acc + "%" : "—", "Tỷ lệ trả lời đúng", accCls)}
     ${(opts.oThem || []).map(o => kpi(o.val, o.lab, o.cls ? " " + o.cls : "", o.tip || "")).join("")}
   </div>`;
   return kpis;

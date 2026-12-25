@@ -99,7 +99,7 @@ const MAN = [
   ["quan-tri", "admin.html", null],
   // Quản trị (Phase 6): chuyển tab bằng showTab có sẵn trong admin.html
   ["quan-tri-menu", "admin.html", "document.getElementById('tai-khoan').open = true"],
-  ["quan-tri-nhieu-viec", "admin.html", "setTimeout(() => { _ac = { ..._ac, sets: _ac.sets.concat([1,2,3].map(i => ({ setId: 'x' + i, title: 'Unit ' + i + ' — Bộ mẫu', kind: 'noq', n: 2, lv: 0 }))) }; renderActionCenter(); }, 0)"],
+  ["quan-tri-nhieu-viec", "admin.html", "setTimeout(() => { _notisAll = _notisAll.concat([1,2,3].map(i => ({ key: 'emptyq|x' + i, sig: 2, lv: 0, ico: icon('pencil'), html: 'Unit ' + i, bo: { setId: 'x' + i, title: 'Unit ' + i + ' — Bộ mẫu', kind: 'noq', n: 2 } }))); dungNotis(); }, 0)"],
   ["quan-tri-mo", "admin.html", "document.getElementById('ov-viec').open = true; document.getElementById('ov-lichsu').open = true"],
   ["quan-tri-lop", "admin.html", "showTab('classes')"],
   ["quan-tri-bo", "admin.html", "showTab('sets')"],

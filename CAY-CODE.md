@@ -329,9 +329,9 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 
 | Việc | Tìm chữ |
 |---|---|
-| Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` · `notiIsHidden` |
+| Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` (hai nhịp nối nhau, nhịp sau = `viecHetCau`) · `dungNotis` (danh sách việc DUY NHẤT của chuông + Việc cần làm) · `notiIsHidden` |
 | Việc KHÔNG cho ẩn (kho thiếu file SQL) | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
-| Danh sách việc ở Tổng quan (gộp "Nên làm trước" + "Việc cần xử lý", Giấy & Mực bước 3) | `TRUNG TÂM XỬ LÝ` · `renderActionCenter` · `viecDong` / `chamMuc` (chấm mức chữ+màu) · `acSetRow` · `acClassRows` / `acStudentRow` · `viecChuong` (tối đa 3 việc chuông) · `viecDaCoDong` (không lặp việc đã có dòng) |
+| Danh sách việc ở Tổng quan (gộp "Nên làm trước" + "Việc cần xử lý", Giấy & Mực bước 3) | `TRUNG TÂM XỬ LÝ` · `renderActionCenter` · `viecDong` / `chamMuc` (chấm mức chữ+màu) · vẽ từ `_notis`: `acSetRow` (n.bo) · `acXinRow` (n.xin) · `acClassRow` / `acStudentRow` (n.em, câu ở `cauLop`) · `viecChuong` (tối đa 3 việc khác) · còn lại đếm ở "Còn N việc trong chuông" → số chuông = số dòng + N |
 | Bảng tin Tổng quan: dòng tóm tắt · 3 ô (chỉ ô đáng lo có màu) · thẻ lớp | `BẢNG TIN TỔNG QUAN` · `veBangTin` (vẽ lại khi `loadOverview` HOẶC `loadNotifications` về) · `ovCache.tom` / `ovCache.lop` (số từ `per[]`: `laNgayCoHoc`, `quaHanRoi`, % đúng 7 ngày) · `chuYTheoLop` (em cần chú ý = `_ac.students`) · `NGUONG_QUA_HAN_TB` (ngưỡng tô cam ô quá hạn) · `_acTong` (số việc, `renderActionCenter` ghi) |
 | Menu tài khoản quản trị (Cài đặt · đổi nền · Đăng xuất) | `#tai-khoan` trong `.tb-phai` · `MENU TÀI KHOẢN` (nút `#theme-btn` viết sẵn → `mountThemeButton` không gắn thêm) |
 | Bảng từ bị đẩy lùi khỏi buổi ôn | dòng `#ov-tondong` (`tonDongDong` / `veTonDong`) → panel · `tdBoQua` · `tdDuyetBo` |

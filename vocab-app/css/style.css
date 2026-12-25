@@ -1987,6 +1987,8 @@ details.card > summary:hover { color: var(--accent); }
 .stu-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stu-id b { font-size: .97rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stu-meta { font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stu-khoa { margin-top: var(--s-3); }
+.stu-khoa > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .stu-last { font-size: .83rem; font-weight: 600; }
 .stu-last.green { color: var(--green); }
 .stu-last.orange { color: var(--orange); }

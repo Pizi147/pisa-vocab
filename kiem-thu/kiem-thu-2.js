@@ -967,7 +967,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       return loi.length ? loi.join(" · ") : true;
     } finally { DB.students.length = nS; FA.win.eval("bustQueryCache()"); }
   });
-  await check("G2 · F2 còn lại: Lớp & HS 'im ắng' (nhãn, chip ≥7) TRỪ ngày rảnh như Tổng quan", async () => {
+  await check("G2 · F2 còn lại: Lớp & HS 'im ắng' (nhãn, chip ≥3) TRỪ ngày rảnh như Tổng quan", async () => {
     // Em làm bài 8 ngày trước; 6 ngày sau đó là ngày rảnh → chỉ im ắng 2 ngày.
     const id = "sG2q", nS = DB.students.length, nA = DB.question_attempts.length;
     DB.students.push({ id, display_name: "Em rảnh G2", username: id, class_id: "c1", is_active: true });
@@ -988,8 +988,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const loi = [];
       if (!/im ắng 8 ngày/.test(khong.dong)) loi.push(`dựng sai cảnh: không ngày rảnh mà dòng ghi "${khong.dong.slice(-60)}"`);
       if (!/im ắng 2 ngày/.test(co.dong) || !/trừ 6 ngày rảnh/.test(co.dong)) loi.push(`có 6 ngày rảnh mà dòng ghi "${co.dong.slice(-70)}"`);
-      const im7 = h => (h.match(/(\d+) em im ắng ≥ 7 ngày/) || [0, 0])[1] | 0;
-      if (im7(khong.chip) !== im7(co.chip) + 1) loi.push(`chip lớp 'im ắng ≥ 7': có ngày rảnh ${im7(co.chip)}, không có ${im7(khong.chip)}`);
+      const im7 = h => (h.match(/(\d+) em im ắng ≥ 3 ngày/) || [0, 0])[1] | 0;
+      if (im7(khong.chip) !== im7(co.chip) + 1) loi.push(`chip lớp 'im ắng ≥ 3': có ngày rảnh ${im7(co.chip)}, không có ${im7(khong.chip)}`);
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.students.length = nS; DB.question_attempts.length = nA; FA.win.eval("bustQueryCache()"); }
   });
@@ -1066,8 +1066,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const W = FA.win, loi = [];
     if (W.eval("goiLop('Lớp 8A1')") !== "Lớp 8A1") loi.push("tên lớp có sẵn chữ 'Lớp' vẫn bị thêm 'lớp '");
     if (W.eval("goiLop('8A1')") !== "lớp 8A1") loi.push("tên lớp không có chữ 'Lớp' thiếu 'lớp '");
-    const h = W.eval(`acSetRow({ setId: "a", title: "Bộ A", kind: "deadline", asgId: "z", target: goiLop("Lớp 8A1"), late: 3,
-      debtors: [{ s: { display_name: "Trần Bảo Ngọc" }, n: 8 }], lv: 2 }, 0)`);
+    const h = W.eval(`acSetRow({ lv: 2, bo: { setId: "a", title: "Bộ A", kind: "deadline", asgId: "z", target: goiLop("Lớp 8A1"), late: 3,
+      debtors: [{ s: { display_name: "Trần Bảo Ngọc" }, n: 8 }] } }, 0)`);
     if (/lớp Lớp/i.test(h)) loi.push("vẫn 'lớp Lớp'");
     if (!/Trần Bảo Ngọc còn 8 từ/.test(h)) loi.push("không nói 'còn 8 từ' (trước: 'Trần Bảo Ngọc (8)')");
     return loi.length ? loi.join(" · ") : true;
@@ -1398,7 +1398,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const loi = [], ids = r.map(x => x.id).join(",");
     if (ids !== "e01,e02,e03,e04,e05,e06,e07,e08") loi.push(`thứ tự/số em sai: ${ids}`);
     const ly = id => r.find(x => x.id === id)?.lyDo;
-    if (ly("e01") !== "chưa học buổi nào") loi.push(`e01: "${ly("e01")}"`);
+    if (ly("e01") !== "chưa học lần nào") loi.push(`e01: "${ly("e01")}"`);
     if (ly("e02") !== "im ắng 9 ngày") loi.push(`e02: "${ly("e02")}"`);
     if (ly("e03") !== "im ắng 5 ngày · 4 từ quá hạn") loi.push(`e03: "${ly("e03")}"`);
     if (ly("e06") !== "20 từ quá hạn") loi.push(`e06: "${ly("e06")}"`);
@@ -1467,7 +1467,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const dau = dauNgayF(id, 6, i => i >= 1 && i <= 5 ? "flow" : null);
       let co; try { co = await xem(); } finally { dau(); }
       const loi = [];
-      if (!khong.some(t => /quá hạn ≥3 ngày/.test(t))) loi.push(`dựng sai cảnh: không flow mà không kêu quá hạn: ${JSON.stringify(khong)}`);
+      if (!khong.some(t => /quá hạn ≥ 3 ngày/.test(t))) loi.push(`dựng sai cảnh: không flow mà không kêu quá hạn: ${JSON.stringify(khong)}`);
       if (co.some(t => /quá hạn/.test(t))) loi.push(`chờ tới lượt mà vẫn kêu: ${JSON.stringify(co)}`);
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.students.length = nS; W.eval("bustQueryCache()"); }
@@ -2407,7 +2407,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const don = dungEmE1(id, "cR2b", 7, i => i >= 1 && i <= 5 ? "visit" : null, [{ next_review_date: dsRV(5) }]);
     try {
       W.eval("bustQueryCache()"); await W.eval("loadNotifications()");
-      const n = W.eval(`JSON.stringify(_notisAll.find(n => n.key === "quiet5") || null)`);
+      const n = W.eval(`JSON.stringify(_notis.filter(n => n.em).map(n => n.html))`);
       return /Em sR2b/.test(n) ? `chuông vẫn gọi em im ắng 7 ngày thô: ${n.slice(0, 200)}` : true;
     } finally { don(); }
   });
@@ -2710,7 +2710,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     // "sắp hết câu": kể tên bốn từ nào (và nút mở bộ của từ đầu) là tùy thứ tự, SỐ TỪ thì phải bằng
     Object.values(ra.chuông).forEach(n => { if (n.key.startsWith("lowq|")) { n.html = n.html.replace(/\([^)]*\)/, ""); n.go.setId = ""; } });
     const ac = W.eval("JSON.parse(JSON.stringify(_ac))");
-    ra["Việc cần làm · em"] = ac.students; ra["Việc cần làm · bộ"] = ac.sets.map(x => JSON.stringify(x)).sort(); ra["từ trễ chưa mở"] = ac.tuTreChuaMo;
+    ra["Việc cần làm · em"] = ac.students; ra["Việc cần làm"] = [...d.querySelectorAll("#action-center > :not(.viec-xem-het, .viec-them)")].map(x => x.textContent.replace(/\s+/g, " ")).sort(); ra["từ trễ chưa mở"] = ac.tuTreChuaMo;
     ra["Tồn đọng"] = W.eval("JSON.parse(JSON.stringify(_tonDong))");
     await W.eval("loadClasses()"); ra["Lớp & HS"] = html("cls-chips") + html("cls-cards");
     await W.eval("loadProgressData()"); ra["Tiến độ"] = html("pg-alltiles") + html("pg-class-list");
@@ -2757,7 +2757,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     W.eval("sb").from = t => { if (xong) tre.push(t); return tu(t); };
     // không có từ nợ quá 4 tuần: "tự cho nghỉ" ghi kho rồi xóa đệm, đọc lại là đúng
     DB.srs_states.forEach(s => { s.auto_qua_han = false; });
-    await W.eval("loadNotifications(true)"); const con = tre.filter(t => t !== "flashcard_marks"); W.close();
+    await W.eval("loadNotifications(true)"); const con = tre.filter(t => !["flashcard_marks", "tu_sap_het_cau"].includes(t));   // "hết câu" là nhịp sau, cố ý đi sau khi danh sách đã vẽ (D2 A33)
+    W.close();
     return con.length ? "xuất phát sau gói lớn: " + con.join(", ") : true;
   }));
   await check("VÒNG 2b S: chuông kho thiếu riêng V27 gọi đúng tên file, nói chỉ chậm hơn, không dọa mất kết quả học", () => {
