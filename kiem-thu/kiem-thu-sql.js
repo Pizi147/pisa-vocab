@@ -2073,7 +2073,27 @@ try {
           n2 === "1", `kho có ${n2} phiên — khoá tư vấn không giữ`);
     }
 
+    // ---- CR 25/12: hai lượt ghi CÙNG BIÊN NHẬN bay song song (web cắt lượt treo sau 8 giây rồi gửi lại) ----
+    // Từ chưa trả lời hôm nay: hàm tự nhận ra trùng. Từ ĐÃ trả lời hôm nay: lệnh chèn thứ hai của hàm nằm trong nhánh
+    // bắt lỗi nên 23505 lọt ra ngoài — web phải gọi lại một lần (ghiLuotNguyenKhoi), và lần gọi lại phải nhận kết quả đã lưu.
+    psql(["-d", "pisa", "-q", "-c", `insert into vocab_sets (id, title) values ('0d0d0d0d-0000-0000-0000-000000000001', 'KT dong thoi bo') on conflict (id) do nothing;
+      insert into vocab_words (id, set_id, term) values ('0d0d0d0d-0000-0000-0000-0000000000a1', '0d0d0d0d-0000-0000-0000-000000000001', 'kt dong thoi');`]);
+    const ghiCR = ma => `select ghi_luot_tra_loi_v15('0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d', null, '0d0d0d0d-0000-0000-0000-0000000000a1', null,
+        'meaning_mc', 'correct', null, null, null, '${ma}', null, null)`;
+    for (const [ma, canh] of [["cr-1", "từ chưa trả lời hôm nay"], ["cr-2", "từ đã trả lời hôm nay"]]) {
+      const A4 = chayNen(`begin; ${ghiCR(ma)}; select pg_sleep(1); commit;`);
+      await new Promise(r => setTimeout(r, 250));
+      const [raA4, raB4] = await Promise.all([A4, chayNen(ghiCR(ma))]);
+      const lai = psql(["-d", "pisa", "-t", "-A", "-c", ghiCR(ma)]);
+      const nCR = psql(["-d", "pisa", "-t", "-A", "-c", `select count(*) from question_attempts where idem_key = '${ma}'`]).trim();
+      console.log(`     (${canh}: lượt song song ${/ERROR/.test(raB4) ? "ăn lỗi trùng khoá" : "nhận kết quả cũ"})`);
+      bao(`CR: hai lượt cùng biên nhận chạy song song (${canh}) → kho đúng một dòng, gọi lại nhận kết quả đã lưu`,
+          !/ERROR/.test(raA4) && nCR === "1" && /"trung_lap": true/.test(lai) && (!/ERROR/.test(raB4) || /uq_attempt_idem/.test(raB4)),
+          `${nCR} dòng · B: ${raB4.trim().slice(0, 300)} · gọi lại: ${lai.trim().slice(0, 120)}`);
+    }
+
     psql(["-d", "pisa", "-q", "-c", `
+      delete from question_attempts where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d';
       delete from study_sessions where student_id = '0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d';
       delete from students where username = 'kt_dongthoi';
       delete from vocab_sets where title = 'KT dong thoi bo';`]);

@@ -26,7 +26,9 @@ const lopGia = (em, lech) => `(() => {
   if (vai === "thay") localStorage.setItem("vocab_admin", "1");
   const gui = than => fetch("/__kho", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(than) })
     .then(r => r.json()).catch(() => ({ data: null, error: { message: "TypeError: Failed to fetch" } }));
-  const lenh = (bang, chuoi) => new Proxy({}, { get: (_, k) => typeof k !== "string" ? undefined
+  // Phép gán lên lệnh (common.js wrapWrites bọc insert/update để xoá đệm, gọi khiGhiKho) phải được giữ lại: có thì trả nó.
+  const lenh = (bang, chuoi) => new Proxy({}, { get: (giu, k) => typeof k !== "string" ? undefined
+    : Object.prototype.hasOwnProperty.call(giu, k) ? giu[k]
     : k === "then" ? (ok, hong) => gui({ bang, chuoi }).then(ok, hong)
     : (...doi) => lenh(bang, [...chuoi, [k, doi]]) });
   const client = { from: bang => lenh(bang, []), rpc: (rpc, doi) => gui({ rpc, doi }),
@@ -41,9 +43,12 @@ const chuaHo = ten => ({ data: null, error: { message: "web giả chưa hỗ tr�
 // ghi "0 em đã học hôm nay" oan. Chỉ điền khi INSERT dòng chưa có (upsert dòng cũ thì kho thật giữ giá trị cũ).
 const GIO_MAC_DINH = { question_attempts: ["answered_at"], study_sessions: ["created_at", "updated_at"], flashcard_marks: ["marked_at"],
   vocab_words: ["created_at"], student_class_history: ["changed_at"], vocab_set_assignments: ["assigned_at"], srs_states: ["created_at", "updated_at"] };
+// Giá trị mặc định khác của kho thật (sql/: default true) — thiếu thì câu mới thêm bị coi là đang tắt.
+const GIA_TRI_MAC_DINH = { questions: { is_active: true }, exercise_bank_sentences: { is_active: true }, students: { is_active: true } };
 const dienGio = (bang, v) => {
-  const cot = GIO_MAC_DINH[bang]; if (!cot) return v;
-  const bay = new Date().toISOString(), dien = r => r && typeof r === "object" ? { ...Object.fromEntries(cot.map(c => [c, bay])), ...r } : r;
+  const cot = GIO_MAC_DINH[bang] || [], them = GIA_TRI_MAC_DINH[bang] || {};
+  if (!cot.length && !Object.keys(them).length) return v;
+  const bay = new Date().toISOString(), dien = r => r && typeof r === "object" ? { ...them, ...Object.fromEntries(cot.map(c => [c, bay])), ...r } : r;
   return Array.isArray(v) ? v.map(dien) : dien(v);
 };
 

@@ -960,7 +960,7 @@ function dumpAndExit(code, note) {
 // 26/08/2026: mốc cũ là 30 giây, bộ phép thử chạy hết 30,6 giây, nên cứ vài lần lại
 // mất mấy chục mục mà không có mục nào đỏ.
 // Nếu bộ phép thử dài thêm và chạm mốc này, hãy NÂNG MỐC — đừng bỏ bớt phép thử.
-const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 180000);
+const HARD = setTimeout(() => dumpAndExit(1, "⏱ HẾT GIỜ — kẹt sau mục cuối cùng bên dưới:"), 300000);   // 25/12: 180 → 300 s, phần 3 chạy chung bộ trình duyệt đã chạm 180 s
 HARD.unref && HARD.unref();
 
 // In bảng kết quả của MỘT phần rồi thoát. `trang` = { "admin": A, ... } — in kèm lỗi còn sót trên từng trang.
@@ -5449,15 +5449,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return curBuckets === null ? "OK" : "van con giu ban cu";
     })()`);
     if (r !== "OK") return r;
-    // và nó phải được gọi ở CẢ BA đường ghi câu trả lời của màn hình
+    // CẢ BA đường ghi câu trả lời của màn hình (chọn, gõ, nối) đi qua luuCau, và luuCau đánh dấu khi lưu xong (24/12/2026)
     const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
-    const thieu = [];
-    for (const [ten, re] of [
-      ["gõ từ", /submitAnswer\(student\.id, curSession, item, result\);[\s\S]{0,200}?danhDauBucketsCu\(\)/],
-      ["nối từ", /submitMatchingGroup\(student\.id, curSession, item, perWord\);[\s\S]{0,200}?danhDauBucketsCu\(\)/]
-    ]) if (!re.test(sach)) thieu.push(ten);
-    const so = (sach.match(/danhDauBucketsCu\(\);/g) || []).length;
-    if (so < 3) return `chỉ ${so} đường ghi đánh dấu số cũ — còn đường nào đó để lại số sai`;
+    const goi = sach.match(/.{0,24}\b(submitAnswer|submitMatchingGroup)\(student\.id, curSession, item, \w+\)/g) || [];
+    const thieu = goi.filter(x => !/luuCau\(item, \(\) => submit/.test(x));
+    if (goi.length < 3) return `chỉ thấy ${goi.length} đường ghi câu trả lời`;
+    if (!/async function luuCau\([\s\S]{0,900}?luuXong = v => \{\s*danhDauBucketsCu\(\);/.test(sach)) return "luuCau lưu xong mà không đánh dấu số cũ";
     return thieu.length ? "đường ghi không đánh dấu số cũ: " + thieu.join(", ") : true;
   });
 
@@ -6388,7 +6385,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     }
   });
 
-  await check("im ắng: em học rạng sáng nay (0h30 giờ VN) phải là 'học hôm nay'", async () => {
+  await check("im ắng: em học rạng sáng nay (0h30 giờ VN) phải tính là hôm nay", async () => {
     // ⚠️ 00h30 sáng giờ VN = 17h30 UTC của NGÀY HÔM TRƯỚC. Kho gom theo ngày, nên
     // nếu hàm SQL (hoặc đường lui) quy ngày theo giờ máy chủ thì ô này sẽ ghi
     // "im ắng 1 ngày" cho em vừa học rạng sáng nay.
@@ -6400,8 +6397,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await A.win.eval(`bustQueryCache()`);
       await A.win.eval(`loadClasses()`);
       const t = A.win.document.getElementById("cls-cards").textContent;
-      return /học hôm nay/.test(t) ? true
-        : `màn hình KHÔNG ghi "học hôm nay" cho em vừa học lúc 23h: ${t.slice(0, 140)}`;
+      return /mới làm 1 câu hôm nay/.test(t) ? true   // 1 câu: chưa đủ "đã học" (NDT B4)
+        : `màn hình KHÔNG ghi "mới làm 1 câu hôm nay" cho em vừa học lúc 23h: ${t.slice(0, 140)}`;
     } finally {
       DB.question_attempts = cuA;
       await A.win.eval(`bustQueryCache()`);
@@ -9422,7 +9419,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return c === true ? true : "không nhận ra mục quá hạn còn lượt phụ để làm thêm";
   });
   check("hết việc thì KHÔNG giục học bộ mới (PG: không khuyến khích học từ mới)", () => {
-    const m = S.src.match(/function xongThiLamGi\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/function xongThiLamGi\([^)]*\)[\s\S]*?\n    \}/);
     if (!m) return "không đọc được xongThiLamGi";
     if (/Học thêm từ mới/.test(m[0]))
       return "vẫn mời em học thêm từ mới — PG chốt bỏ hẳn";
@@ -13480,7 +13477,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
 
   // ================= HƯỚNG SANG BỘ ĐƯỢC GIAO (PG chốt 08/2026) =================
   check("ôn xong thì chỉ sang BỘ ĐƯỢC GIAO, không neo vào ngày giao bài", () => {
-    const m = S.src.match(/function xongThiLamGi\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/function xongThiLamGi\([^)]*\)[\s\S]*?\n    \}/);
     if (!m) return "không có hàm xongThiLamGi";
     // PG giao thứ 4-5 nhưng có tuần sớm/muộn hơn → neo vào ngày giao là chỉ nhầm bộ
     if (/_deadline|ngayGiao|assigned_at/.test(m[0]))
@@ -15400,14 +15397,14 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   });
   check("folder: nhận ra folder theo lớp qua TÊN trùng tên lớp", () => {
     const r = A.win.eval(`(function(){
-      const cu = classes;
-      classes = [{id:"c1", name:"CP.FT132"}, {id:"c2", name:"CP.FT130"}];
+      const cu = lopBo;
+      lopBo = [{id:"c1", name:"CP.FT132"}, {id:"c2", name:"CP.FT130"}];
       const a = loaiFolder({name:"CP.FT132"});              // trùng khít
       const b = loaiFolder({name:"CP.FT132 - AUG W2"});     // chứa tên lớp
       const c = loaiFolder({name:"IELTS 4.0-5.0"});         // không liên quan
       const d = loaiFolder({name:"cp ft130"});              // khác hoa thường/dấu chấm
       const e = loaiFolder({name:"IELTS 3.0", kind:"lop"}); // chốt tay đè lên
-      classes = cu;
+      lopBo = cu;
       return [a,b,c,d,e].join(",");
     })()`);
     return r === "lop,lop,chung,lop,lop" ? true

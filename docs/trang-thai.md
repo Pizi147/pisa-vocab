@@ -1,29 +1,50 @@
 # Trạng thái — session điều phối "PVA Plan"
-Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
+Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #121). main có PR #97–#121. Cache v197.
-- Session con: S đã archive · Q session_01QgWEDBNDBpUvJBKJCobNwt XONG bd7e4f4 · W session_01QgWEDESgenTXXt2H61a6C5 XONG 61e03c5 (Q, W chưa archive — giữ tới D2) · D2 kiểm skill: session_01QgWEDCQ1NTjERU7CSsD6wM (môi trường PG) + session_01QgWEDAdHGsDdY474vAKZvu (Default), sonnet low, giao 18:18 UTC, tự send_message.
-- ĐỢT QUY TRÌNH MỚI: D1 xong — Q + W đã gộp vào nhánh điều phối (eb78f1a, chưa PR; +dòng tốc độ/GitHub trong quy-trinh; đã xoá mẫu tạm pisa-tracking). Đang chạy npm test + goi. Báo cáo người dùng thử đầu: docs/ra-soat/2026-12-24-nguoi-dung-thu-thu-lan-dau.md (mục 0 tách web giả / chưa chắc / web thật a-b) → bảng đề xuất cho PG ở D3. Web giả mô phỏng kho v26 (RPC_VER 26): PG chạy V27 xong → bật V27 trong mo-web-gia.js.
-- A13 — PG 23/12 nguyên văn: "Làm tiếp A13" → PR #120 ĐÃ MERGE (v196; 1237·173·306·15 + goi 306). File .sql ở sql/; nhật ký §6a ở docs/nhat-ky-luat.md.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #122, b8f5cb2). main có PR #97–#122. Cache v197.
+- Session con: E XONG HẲN 1b6f115 · T XONG HẲN cce8795 — cả hai đã gộp (bf6da79, v198; mốc cắt bộ logic nâng 180→300 s). Archive sau khi PR merge (list_events trước). CHƯA chạy kiểm bản bf6da79: đợi đợt B xong (máy bận làm bộ logic đỏ oan).
 
-## ĐỀ XUẤT GỘP VÒNG 2 (vòng 2b) — PG 23/12 nguyên văn: "Duyệt theo lời khuyên" → PR #119 ĐÃ MERGE (v195, GitHub xanh)
-- Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md · kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md · báo cáo docs/ra-soat/2026-12-23b-*.md.
-- Đã làm A1–A12 + B1–B12, B14, B15. B13 BỎ (mục "Quá hạn 2 ngày" chỉ chứa từ trễ đúng 2 ngày — bảng ghi sai, đã báo PG).
-- B16 (SQL gom số, V27; lời PG khi dán SOI-TRUY-VAN-CHAM: "Bước 9") → PR #121 ĐÃ MERGE 24/12 (v197, GitHub xanh; 1242·183·306·15 + goi 306). Báo cáo docs/ra-soat/2026-12-24-sql-gom-so.md. PG chạy V27 xong → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL. Còn: In báo cáo vẫn tải gói lớn cả trường (ứng viên đợt sau).
-- Đã báo PG: em vào lớp/được gia hạn TRƯỚC bản này mà đã mở web thì từ bộ cũ vẫn trong lịch ôn (chỉ hết nhãn "Trễ hạn"); muốn gỡ thì thầy cho nghỉ.
-- BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/ (phép thử canh). GitHub chạy thêm test:mobile:goi + sao lưu.
+## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
+- PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
+- PG nói thêm (nguyên văn): "vì app của chúng ta hơi khác nên thoải mái /superpowers:brainstorming xem cái nào oke thì cài thêm nữa và không cần phải học tập bắt chước toàn bộ, cái gì phù hợp với mình thì làm. Có cái skills gì ecc ebp gì à? nghe nói khá hay, thử coi"
+- PG trả lời câu "chỗ nào mệt nhất" (nguyên văn): "Tôi đơn giản là muốn nâng cấp quá trình làm việc của chúng ta nên cho chắc chắn và hiệu quả, nhanh chóng hơn và làm tốt hơn về trải nghiệm người dùng. UI/UX có mấy skills bên đó kiểu có hẳn một kho referrence tôi nghĩ cũng sẽ cần thiết. Cài những skills phù hợp và lên baseline workflow hợp lý khi chúng ta làm việc. Idea -> brainstorm -> Planning -> Mockup (nếu cần thiết) -> code -> những bước rà check bấm thử ở góc nhìn người dùng thực tế chỉ bằng mắt, hình ảnh, thao tác (không phải góc nhìn web coder, developer). Nói chung cứ brainstorm thêm xem có những trường hợp nào cần những bước nào skills gì cho phù hợp, sau này còn phát triển gamification nữa nhé, cũng là một lưu ý. /superpowers:brainstorming"
+- PG chọn (nguyên văn): "Làm theo phương án B" (B = skill `quy-trinh` gọi đầu mỗi việc; PG chỉ duyệt mockup màn mới/đổi bố cục/game; agent người dùng thử vai em/thầy cuối đợt; cài trong repo). → ĐÃ VIẾT specs/2026-12-24-skills-baseline-design.md (commit 232ffc5), PG DUYỆT (nguyên văn: "Duyệt bản thiết kế") → KẾ HOẠCH plans/2026-12-24-quy-trinh-moi.md (commit b47eb91; ghi chú dò specs/2026-12-24-skills-baseline-ghi-chu.md) → giao Q + W.
+- Có: skill quy-trinh (gọi đầu mỗi việc) · 8 skill + 7 agent ngoài · plugin superpowers + ponytail + hook cloud · web giả `kiem-thu/mo-web-gia.js` · skill + agent nguoi-dung-thu (30 tình huống). Spec: docs/superpowers/specs/2026-12-24-skills-baseline-design.md · kế hoạch: docs/superpowers/plans/2026-12-24-quy-trinh-moi.md.
+- D2: session mới ở "PG" và "Default" đều đủ skill/agent, impeccable một bản, không lỗi hook.
+- `kiem-thu.yml`: bước "cache phải TĂNG" chỉ đòi khi PR đổi `vocab-app/`.
+- Web giả mô phỏng kho v26 (RPC_VER 26): PG chạy V27 xong → bật V27 trong mo-web-gia.js.
 
-## Đợt RÀ SOÁT VÒNG 2 23/12 — lời PG nguyên văn: "Rà soát và nâng cấp website tiếp nhé" → PR #118 ĐÃ MERGE (v194)
-- PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!"
-- PG 23/12 trong phiên T: "Xoá file Word cũ" → đã xoá HUONG-DAN-CO-CHE-VA-THAM-SO.docx.
-- K1 13 sửa · K2 20 · H 6 · C 32 · T tài liệu + code chết. npm test 1199 · 173 · 306 · 15, 0 lỗi. Kế hoạch docs/superpowers/plans/2026-12-23-ra-soat-vong-2.md.
-- Khung kịch bản nhiều ngày: kiem-thu/kich-ban-ngay.js (K1). KHỐI PHÉP THỬ MỚI: cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js).
+## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
+- Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
+- Đợt A XONG · ĐỢT B XONG (8 báo cáo nguoi-dung-thu-{em,thay}-1..4, đã commit; ảnh chọn sẵn scratchpad anh-gui-thay/). Đang: agent gộp bảng → docs/ra-soat/2026-12-25-de-xuat-gop.md · kiểm bản bf6da79 (scratchpad h-*.log) → PR v198 (thân soạn sẵn scratchpad pr-v198.md) → merge → báo thầy (mẫu §7) + gửi bảng đề xuất + ảnh chờ duyệt.
 
 ## Hàng chạy kiểm
-- (trống) — kế: gộp Q + W (PR riêng, không đổi web) khi W xong.
+- (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
+
+## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
+A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
+B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
+0. Đưa v197 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — đã gửi PG 24/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL.md.
+00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
+0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
+1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
+2. ✓ Sao lưu: PG 24/12 thêm 2 secret, chạy tay lần đầu xanh (run #6, bản 6,3 MB, giữ tới 24/3/2027). PG: "và oke rồi nhé".
+4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ. PG 24/12: "thử trên đt thật thì tôi không có thời gian, tính sau".
+5. Game XP: chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md). PG 24/12: "chốt luật game thì để sau đi".
+- Báo trước PG: máy thầy lần đầu mở repo bằng Claude Code sẽ hỏi có tin / cài plugin (superpowers, ponytail) không.
+
+## Đợt kế tiếp (ứng viên, chờ PG chọn)
+- Làm bảng đề xuất người dùng thử (mục A ngay khi PG gật; B theo lựa chọn). Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
+
+## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
 ## Đợt đã xong (chi tiết ở tài liệu, đừng đọc lại nếu không cần)
+- VÒNG 2B 23–24/12 ("Duyệt theo lời khuyên"): PR #119 (v195) · A13 PR #120 (v196) · B16 SQL gom số V27 PR #121 (v197). Bảng docs/ra-soat/2026-12-23-de-xuat-gop.md, kế hoạch docs/superpowers/plans/2026-12-23-lam-de-xuat-gop.md. B13 bỏ.
+- RÀ SOÁT VÒNG 2 23/12 ("Rà soát và nâng cấp website tiếp nhé") → PR #118 (v194). Kế hoạch docs/superpowers/plans/2026-12-23-ra-soat-vong-2.md.
+  PG 23/12: "nhớ là mỗi lần bấm thử và xem kế hoạch/ mockup định làm gì thì phải đứng dưới góc độ người dùng: GV/ HS nhé!"
+- BẢN GÓI: sửa vocab-app/ hoặc tăng CACHE → `npm --prefix kiem-thu ci && npm run dong-goi`, commit web-dua-len-netlify/.
+- Phép thử: kịch bản nhiều ngày kiem-thu/kich-ban-ngay.js · KHỐI PHÉP THỬ MỚI cuối kiem-thu-3.js (cần F/FA/dungEmF/chuE1 → kiem-thu-2.js) · web giả kiem-thu/mo-web-gia.js.
 - RÀ SOÁT TOÀN DIỆN 20/12 ("rà soát lại website, mọi ngóc ngách, mọi logic, mọi thứ, nâng cấp UI/UX nếu có thể, đưa rà đề xuất nâng cấp web luôn")
   → PR #115 (v192). Bảng đề xuất gộp docs/ra-soat/2026-12-20-de-xuat-gop.md, PG: "Duyệt theo lời khuyên"
   → S1 S2 S3 PR #116 (v193) · S4 tách phép thử PR #117. Kế hoạch docs/superpowers/plans/2026-12-20-*.md.
@@ -37,32 +58,8 @@ Cập nhật: 24/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
   → PR #112 ĐÃ MERGE 11/12 (CACHE v189). #16 = kệ, giữ luật cũ.
   Lưu ý cho PG: đóng băng áp cả quá khứ → chuỗi dài nhất / XP game có thể TĂNG.
   Khi B sửa style.css về sau: chạy `node kiem-thu/tach-css-dang-nhap.js`.
-
 - DỌN VIỆC 11/12 ("còn gì chưa làm thì làm đi" · L6 "oke tăng giới hạn chung lên") → PR #113. 09/12 "Thiết lập 'luật giữ context khi compact' cho repo này." → đã làm. Lời HS kêu: specs/2026-12-09-logic-hs-keu.md.
 - L7+L8 15/12, PG: "Làm 2 việc nhỏ" (cảnh báo cạnh nút Lưu Cài đặt · tài liệu tự mâu thuẫn) → PR #114 (v191).
-## Lịch đã hẹn
-- trig_0155i7foi6DcKYs9Mt8xcL1i: 20:00 UTC 24/12 dự phòng kiểm W.
-
-## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
-0. Đưa v197 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — đã gửi PG 24/12.
-00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
-0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
-1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
-2. ✓ Sao lưu: PG 24/12 thêm 2 secret, chạy tay lần đầu xanh (run #6, bản 6,3 MB, giữ tới 24/3/2027). PG: "và oke rồi nhé".
-4. Thử điện thoại thật: CHECKLIST-CHAY-THU.md §3b + Đoán từ. PG 24/12: "thử trên đt thật thì tôi không có thời gian, tính sau".
-5. Game XP: chốt luật ở khu Mô phỏng (HUONG-DAN-GAME-NHAP.md). PG 24/12: "chốt luật game thì để sau đi".
-
-## Việc mới 24/12 — PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
-- PG nói thêm (nguyên văn): "vì app của chúng ta hơi khác nên thoải mái /superpowers:brainstorming xem cái nào oke thì cài thêm nữa và không cần phải học tập bắt chước toàn bộ, cái gì phù hợp với mình thì làm. Có cái skills gì ecc ebp gì à? nghe nói khá hay, thử coi"
-- PG trả lời câu "chỗ nào mệt nhất" (nguyên văn): "Tôi đơn giản là muốn nâng cấp quá trình làm việc của chúng ta nên cho chắc chắn và hiệu quả, nhanh chóng hơn và làm tốt hơn về trải nghiệm người dùng. UI/UX có mấy skills bên đó kiểu có hẳn một kho referrence tôi nghĩ cũng sẽ cần thiết. Cài những skills phù hợp và lên baseline workflow hợp lý khi chúng ta làm việc. Idea -> brainstorm -> Planning -> Mockup (nếu cần thiết) -> code -> những bước rà check bấm thử ở góc nhìn người dùng thực tế chỉ bằng mắt, hình ảnh, thao tác (không phải góc nhìn web coder, developer). Nói chung cứ brainstorm thêm xem có những trường hợp nào cần những bước nào skills gì cho phù hợp, sau này còn phát triển gamification nữa nhé, cũng là một lưu ý. /superpowers:brainstorming"
-- PG chọn (nguyên văn): "Làm theo phương án B" (B = skill `quy-trinh` gọi đầu mỗi việc; PG chỉ duyệt mockup màn mới/đổi bố cục/game; agent người dùng thử vai em/thầy cuối đợt; cài trong repo). → ĐÃ VIẾT specs/2026-12-24-skills-baseline-design.md (commit 232ffc5), PG DUYỆT (nguyên văn: "Duyệt bản thiết kế") → KẾ HOẠCH plans/2026-12-24-quy-trinh-moi.md (commit b47eb91; ghi chú dò specs/2026-12-24-skills-baseline-ghi-chu.md) → giao Q + W.
-- Còn: D2 (impeccable một lần? plugin ở Default?) → D3 PR (không đổi web, không CACHE), merge, báo thầy mẫu §6.6 + bảng đề xuất (giọng người dùng) + báo trước: máy thầy lần đầu mở repo Claude Code hỏi tin/cài marketplace.
-
-## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
-
-## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
-
 
 ## Tra nhanh (grep, đừng đọc cả tệp)
 | Cần | Lệnh |
