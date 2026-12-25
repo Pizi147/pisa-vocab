@@ -647,7 +647,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return g && /Lớp 8A1/.test(g.label) ? true : "em s1 không nằm dưới tên lớp";
   }));
   await check("VÒNG 2 K2#4: tạo bộ xong mở luôn bộ đó (trước: đứng ở danh sách, bộ mới nằm trong nhóm đang gập)", () => voiKhoK2(async () => {
-    await k2("loadSets()"); k2("popTaoBo()"); datK2("set-title", "Bộ K2 mới"); datK2("set-group", "g1");
+    await k2("loadSets()"); await k2("popTaoBo()"); datK2("set-title", "Bộ K2 mới"); datK2("set-group", "g1");
     await k2("addSet()"); await wait(80);
     const b = DB.vocab_sets.find(s => s.title === "Bộ K2 mới");
     if (!b) return "không tạo được bộ";
@@ -774,7 +774,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return /9A1/.test(t) && !/8A1/.test(t) ? true : "chip: " + t.replace(/\s+/g, " ");
   }));
   await check("VÒNG 2 K2#17: Thêm học sinh khi đang xem một lớp — ô Lớp chọn sẵn lớp đó", () => voiKhoK2(async () => {
-    k2("showTab('classes')"); await wait(80); k2("chonLop('c1'); popThemHocSinh()");
+    k2("showTab('classes')"); await wait(80); await k2("chonLop('c1'); popThemHocSinh()");
     const v = k2d.getElementById("st-class").value;
     return v === "c1" ? true : "ô Lớp: '" + v + "'";
   }));
@@ -1739,6 +1739,30 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     try { await k2("popThemHocSinh()"); } finally { delete LOI_DOC.students; }
     if (k2d.getElementById("st-username")) loi.push("đọc hụt mà vẫn mở hộp");
     if (!/Chưa tải được danh sách lớp/.test(toastK2())) loi.push("đọc hụt không báo: " + toastK2());
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("CR: Tạo bộ / Tạo thư mục mở từ Ctrl K khi chưa mở tab Bộ từ — chọn được thư mục, bộ mới đứng CUỐI thư mục, thư mục mới đứng cuối; đọc hụt thì báo, không mở hộp", () => voiKhoK2(async () => {
+    const loi = [], dat = o => Object.entries(o).forEach(([id, v]) => { k2d.getElementById(id).value = v; });
+    const quen = () => k2("closeModal(); bustQueryCache(); sets = []; groups = []");
+    DB.vocab_sets.forEach((s, i) => { s.sort_order = 4 + i; }); DB.vocab_set_groups.forEach((g, i) => { g.sort_order = i; });
+    const cuoiBo = Math.max(...DB.vocab_sets.filter(s => s.group_id === "g1").map(s => s.sort_order)), soNhom = DB.vocab_set_groups.length;
+    quen(); await k2("popTaoBo()");
+    if (![...k2d.querySelectorAll("#set-group option")].some(o => o.value === "g1")) loi.push("ô thư mục trống");
+    else {
+      dat({ "set-title": "Bộ CR", "set-group": "g1" }); await k2("addSet()"); await wait(20);
+      const bo = DB.vocab_sets.find(s => s.title === "Bộ CR");
+      if (bo?.sort_order !== cuoiBo + 1) loi.push(`bộ mới thứ ${bo?.sort_order}, đúng là ${cuoiBo + 1}`);
+    }
+    quen(); await k2("popTaoNhom()"); dat({ "grp-name": "Thư mục CR" }); await k2("addGroup()"); await wait(20);
+    const nhom = DB.vocab_set_groups.find(g => g.name === "Thư mục CR");
+    if (nhom?.sort_order !== soNhom) loi.push(`thư mục mới thứ ${nhom?.sort_order}, đúng là ${soNhom}`);
+    for (const [ham, o] of [["popTaoBo()", "set-title"], ["popTaoNhom()", "grp-name"]]) {
+      quen(); LOI_DOC.vocab_set_groups = { message: "mất mạng" };
+      try { await k2(ham); } finally { delete LOI_DOC.vocab_set_groups; }
+      if (k2d.getElementById(o)) loi.push(ham + ": đọc hụt mà vẫn mở hộp");
+      if (!/Chưa tải được danh sách bộ/.test(toastK2())) loi.push(ham + ": đọc hụt không báo: " + toastK2());
+    }
+    await k2("loadSets()");
     return loi.length ? loi.join(" · ") : true;
   }));
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
