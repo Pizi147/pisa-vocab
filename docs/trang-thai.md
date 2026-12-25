@@ -4,6 +4,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #125, c173190). main có PR #97–#125. Cache v200.
 - Đợt 2 (số khớp nhau) → PR #125 (v200) ĐÃ MERGE 25/12, GitHub xanh. D2-E, D2-T đã archive; lịch dự phòng đã xoá. Không còn session con.
+- Session con D2b · session_01QgWED9rjcZfQNVfyAaaakb · claude/d2b · đang làm D2b-1 (hạn nộp: từ chờ duyệt đã học = xong) + D2b-2 (câu nghe máy không phát tiếng: không tính). Kế hoạch cuối plans/2026-12-25-dot-2-so-khop.md. Xong → gộp, /code-review high, người dùng thử, CACHE v201, PR. Lịch dự phòng trig_01SwTUncKZbuU7hL9YXRxX31 18:58 UTC.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
