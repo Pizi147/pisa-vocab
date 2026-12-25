@@ -4,7 +4,7 @@
 - Phép thử: khối `D1-T` cuối `kiem-thu/kiem-thu-3.js` và cuối `kiem-thu/kiem-thu-mobile.js` (tên `D1 <mã>:`), mục nào cũng thấy đỏ trước khi sửa.
 - Không đụng `hoc-sinh.html`, `engine3.js`, `sql/`, `config.js`. Không đổi luật.
 
-## Đã xong (26 mục + X1, X2)
+## Đã xong (26 mục + X1, X2, R4)
 | Việc | Mục | Cách sửa ngắn |
 |---|---|---|
 | T1 | A42 A43 A44 A54 A55 A56 A65 | `motLan` cho Sửa thông tin + giao nhiều bộ · level theo danh sách `LEVELS` · "chưa chọn" khác "Không thư mục" · câu chưa lưu ở lại ô dán + bảng xem trước |
@@ -24,15 +24,16 @@
 - Thanh "Đã chọn" (cả ba bảng) trước đây dính khuất dưới thanh trên ở điện thoại; nay dính theo `--cao-thanh-tren`. Riêng tab Bộ từ ở điện thoại: một hàng vuốt ngang (trước cao ~290px).
 - **X1** (điều phối giao thêm 25/12): mở thẳng bộ bằng đường dẫn thì "Nhân bản bộ này" bấm không ăn (`sets` còn rỗng) → nạp danh sách bộ trước khi mở hộp (`coBoNhom`), đọc hụt thì báo.
 - **X2** (điều phối giao thêm 25/12): đang sắp em theo kiểu khác mà kéo trong lớp thì thứ tự tạm đè thứ tự đã lưu → không ghi, nhắc chọn "Thứ tự đã xếp"; kéo sang lớp khác vẫn chạy.
+- **R4** (soát mã sau khi gộp): ẩn hết rồi em nặng thêm mà không hiện lại. Nay mỗi vấn đề của em một khoá trong sổ đã ẩn, sig là số thật (từ quá hạn, từ hết câu, từ chờ duyệt); xin nghỉ / hết câu dùng chung khoá với chuông; dòng "im ắng" của chuông cũng tính theo mốc.
 
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · riêng phần này: tìm `D1 ` trong kết quả.
 
-## Kết quả kiểm (commit 23ddaca, chạy đủ một lần, mã thoát 0 cả năm)
-logic 1284 · SQL 185 · trình duyệt 347 · sao lưu 15 · bản gói (`test:mobile:goi`) 347 — 0 lỗi. Riêng `D1 …` phía thầy: 27 (logic) + 7 (Chromium thật).
+## Kết quả kiểm (commit dcea1fa = sau khi gộp nhánh điều phối b5bf58c + R4, mã thoát 0 cả năm)
+logic 1285 · SQL 185 · trình duyệt 383 · sao lưu 15 · bản gói (`test:mobile:goi`) 383 — 0 lỗi (gồm cả phép thử của D1-E). Riêng `D1 …` phía thầy: 28 (logic) + 7 (Chromium thật).
 Đã xem ảnh trên web giả 390 + 1366, chủ yếu nền sáng, vài màn nền tối: Bộ từ đang chọn · Kho câu có câu tắt · hộp "Ẩn hết các việc?" · Tổng quan sau khi ẩn · Các mục đã ẩn · Rà soát trùng · từ mới giao (chỉ 1366).
 
 ## Còn chưa chắc
 - Chưa thử trên kho thật và điện thoại thật. "Ai đang sai câu này?": kết luận thiếu cột là đọc từ `sql/`, chưa hỏi kho thật.
 - Bốn phép thử cũ phải sửa cảnh dựng (hạn đã qua, thư mục trống, nút ẩn hết nay hỏi lại, sổ đã ẩn), hai phép thử trỏ lại tên hàm `_loadNotificationsThat`, một phép thử dựng thêm em có từ chờ duyệt (A38).
-- B17: các em ở "Việc cần làm" hiện lại khi thêm loại vấn đề, nặng lên, hoặc xin nghỉ thêm; số từ quá hạn của em tăng thì dòng ấy chưa hiện lại (chuông báo riêng khi quá 7 ngày).
+- R4 / B17: **im ắng không dùng số ngày thô** như điều phối gợi ý — trái BAT-DAU §4.5e (sig không đo thời gian: ẩn hôm nay, mai lại nhảy ra). Dùng số MỐC đã qua (3 · 5 · 7 · 14 · 28 ngày): qua mốc mới thì hiện lại. Các mốc này tự chọn, đổi ở `mocImAng`.

@@ -2214,6 +2214,30 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     } finally { k2("bustQueryCache()"); await k2("doiSapXepHS('tu')"); if (DB.student_class_history) DB.student_class_history.length = 0; }
     return xetLoi(loi);
   }));
+
+  await check("D1 R4: ẩn hết rồi em nặng thêm (im ắng 5 → 19 ngày, quá hạn 3 → 30 từ) → em hiện lại ở CẢ chuông lẫn Việc cần làm, chỉ em ấy; giữ nguyên hay thêm một ngày (§4.5e) thì vẫn ẩn", () => voiKhoK2(async () => {
+    const loi = [], cuBat = RPC_BAT, cuVer = RPC_VER; RPC_BAT = true; RPC_VER = 27;
+    try {
+      k2("localStorage.removeItem(NOTI_STORE)"); DB.srs_states.length = DB.question_attempts.length = DB.study_sessions.length = DB.vocab_set_assignments.length = 0;
+      const luot = (sid, n) => ({ id: "qr" + sid, student_id: sid, word_id: "w1", question_id: null, exercise_kind: "cloze_mc", result: "correct", is_first_of_day: true, answered_at: iso(-n) });
+      DB.students.push({ id: "sIm", display_name: "Em Im", username: "rim", class_id: "c1", is_active: true, sort_order: 80 }, { id: "sNo", display_name: "Em Nợ", username: "rno", class_id: "c1", is_active: true, sort_order: 81 });
+      DB.question_attempts.push(luot("sIm", 5), luot("sNo", 0));
+      const no = n => { for (let i = DB.srs_states.length; i < n; i++) { DB.vocab_words.push({ id: "rw" + i, term: "rno" + i, phonetic: null, set_id: "set1", created_at: iso(-60) });
+        DB.srs_states.push({ id: "rr" + i, student_id: "sNo", word_id: "rw" + i, stage: 2, correct_days: 1, lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false, recover_stage: null, next_review_date: ds(-9), last_result_date: ds(-20) }); } };
+      no(3);
+      const tai = async () => { k2("bustQueryCache()"); await k2("loadNotifications()"); };
+      const co = () => { const v = [...k2d.querySelectorAll("#action-center details.ac-class")].map(chuNDT).join(); return { im: [k2("_notis.some(n => n.key === 'quiet5')"), v.includes("Em Im")].join(), no: [k2("_notis.some(n => n.key === 'longov|sNo')"), v.includes("Em Nợ")].join() }; };
+      const an = async () => { const p = k2("markAllNotisDone()"); await bamHopK2("[data-yes]"); await p; };
+      const xem = (canh, im, no) => { const r = co(); if (r.im !== im + "," + im || r.no !== no + "," + no) loi.push(`${canh}: [chuông, Việc cần làm] em im ắng ${r.im}, em nợ ${r.no}`); };
+      await tai(); xem("lúc đầu", true, true); if (loi.length) return "dựng sai cảnh: " + loi;
+      await an(); await tai(); xem("giữ nguyên", false, false);
+      DB.question_attempts.find(a => a.id === "qrsIm").answered_at = iso(-6); await tai(); xem("im ắng 5 → 6 ngày", false, false);
+      DB.question_attempts.find(a => a.id === "qrsIm").answered_at = iso(-19); await tai(); xem("im ắng 5 → 19 ngày", true, false);
+      await an(); await tai(); xem("ẩn lần hai", false, false);
+      no(30); await tai(); xem("quá hạn 3 → 30 từ", false, true);
+      k2("localStorage.removeItem(NOTI_STORE)"); return xetLoi(loi);
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+  }));
   // ---- hết D1-T ----
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

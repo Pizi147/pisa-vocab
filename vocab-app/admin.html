@@ -1487,16 +1487,20 @@
     // "9 việc" thì hai chỗ nói hai chuyện. Dòng bộ dùng đúng khoá của chuông; dòng em / bộ tạm hết câu chuông không có thì khoá riêng.
     const viecBo = x => x.kind === "deadline" ? { key: (x.debtors.length ? "dl|" : "dlok|") + x.asgId, sig: x.debtors.length }
       : { key: (x.kind === "outq" ? "outq|" : "emptyq|") + x.setId, sig: x.n };
-    // sig của em = tổng mức nặng các vấn đề + số từ chờ duyệt: thêm vấn đề, nặng lên, xin nghỉ thêm thì hiện lại
-    const viecEm = x => ({ key: "hs|" + x.s.id, sig: x.issues.reduce((a, i) => a + i.lv, 0) + x.pending });
+    // Mỗi vấn đề của em một khoá, sig = số thật (i.n): số nào tăng thì em hiện lại, cộng chung một số thì cái giảm che mất cái tăng.
+    // Xin nghỉ / hết câu dùng đúng khoá của chuông. Im ắng KHÔNG lấy số ngày (tự lớn lên mỗi sáng, ẩn hôm nay mai lại nhảy ra —
+    // BAT-DAU §4.5e) mà lấy số MỐC đã qua: 5 → 6 ngày vẫn ẩn, 5 → 19 ngày thì hiện lại (D1 R4). null = chưa học lần nào.
+    const mocImAng = d => [3, 5, 7, 14, 28].filter(m => (d ?? 1e9) >= m).length;
+    const viecEm = x => x.issues.map(i => ({ key: i.k === "pending" ? "self|" + x.s.id : i.k === "noq" ? "noq|" + x.s.id : `hs|${x.s.id}|${i.k}`, sig: i.n }));
+    const emDaAn = x => viecEm(x).every(notiIsHidden);
     const viecTonDong = () => ({ key: "tondong", sig: _tonDong.tongTu });
     // Việc đã ẩn mà chuông không có dòng (để hiện ở "Các mục đã ẩn"): em gom theo lớp, mỗi lớp một dòng.
     function viecAnRieng() {
-      const lop = {};
-      _ac.students.filter(x => notiIsHidden(viecEm(x))).forEach(x => (lop[x.s.class_id || "__none"] = lop[x.s.class_id || "__none"] || []).push(x));
+      const lop = {}, chuong = new Set(_notisAll.map(n => n.key)), rieng = x => viecEm(x).map(v => v.key).filter(k => !chuong.has(k));
+      _ac.students.filter(x => emDaAn(x) && rieng(x).length).forEach(x => (lop[x.s.class_id || "__none"] = lop[x.s.class_id || "__none"] || []).push(x));
       return [
         ..._ac.sets.filter(x => x.kind === "outq" && notiIsHidden(viecBo(x))).map(x => ({ lv: x.lv, ico: icon("alert"), keys: [viecBo(x).key], html: `<b>${esc(x.title)}</b> — học sinh tạm hết câu cho ${x.n} từ` })),
-        ...Object.values(lop).map(ds => ({ lv: Math.max(...ds.map(x => x.lv)), ico: icon("users"), keys: ds.map(x => viecEm(x).key),
+        ...Object.values(lop).map(ds => ({ lv: Math.max(...ds.map(x => x.lv)), ico: icon("users"), keys: ds.flatMap(rieng),
           html: `<b>${esc(cnOf(ds[0].s.class_id))}</b>: ${ds.length} em cần chú ý — ${ds.map(x => esc(x.s.display_name)).join(", ")}` }))];
     }
     const viecDaAn = () => [..._notisAll.filter(notiIsHidden).map(n => ({ lv: n.lv, ico: n.ico, keys: [n.key], html: n.html })), ...viecAnRieng()];
@@ -1992,7 +1996,7 @@
         }).filter(x => x.d >= 5).sort((a, b) => b.d - a.d);
         if (quiet.length) {
           const who = quiet.slice(0, 4).map(x => `${esc(x.s.display_name)} (${x.d >= 999 ? "chưa học lần nào" : x.d + " ngày"})`).join(", ");
-          push(2, icon("sleep"), "quiet5", quiet.length,
+          push(2, icon("sleep"), "quiet5", quiet.reduce((a, x) => a + mocImAng(x.d), 0),   // thêm em, hoặc em cũ qua mốc nặng hơn
             `<b>${quiet.length} em</b> im ắng <b>từ 5 ngày trở lên</b> (trừ ngày rảnh): ${who}${quiet.length > 4 ? "…" : ""}`,
             { t: "action", block: "hs" }, "Mở Việc cần làm — xem cả danh sách");
         }
@@ -2090,12 +2094,12 @@
       const acStudents = (sts || []).filter(s => s.is_active !== false).map(s => {
         const issues = [];
         const q = quietMap[s.id];
-        if (q === null) issues.push({ k: "quiet", txt: "chưa học lần nào trong 30 ngày", lv: 2 });
-        else if (q >= 5) issues.push({ k: "quiet", txt: `im ắng ${q} ngày`, lv: 2 });
-        else if (q >= 3) issues.push({ k: "quiet", txt: `im ắng ${q} ngày`, lv: 1 });
-        if (odBy[s.id]) issues.push({ k: "od", txt: `${odBy[s.id]} từ quá hạn ≥3 ngày`, lv: 2 });
-        if (pendBy[s.id]) issues.push({ k: "pending", txt: `${pendBy[s.id]} từ xin nghỉ, chờ duyệt`, lv: 2 });
-        if (noqBy[s.id]) issues.push({ k: "noq", txt: `hết câu cho ${noqBy[s.id]} từ`, lv: 1 });
+        if (q === null) issues.push({ k: "quiet", n: mocImAng(q), txt: "chưa học lần nào trong 30 ngày", lv: 2 });
+        else if (q >= 5) issues.push({ k: "quiet", n: mocImAng(q), txt: `im ắng ${q} ngày`, lv: 2 });
+        else if (q >= 3) issues.push({ k: "quiet", n: mocImAng(q), txt: `im ắng ${q} ngày`, lv: 1 });
+        if (odBy[s.id]) issues.push({ k: "od", n: odBy[s.id], txt: `${odBy[s.id]} từ quá hạn ≥3 ngày`, lv: 2 });
+        if (pendBy[s.id]) issues.push({ k: "pending", n: pendBy[s.id], txt: `${pendBy[s.id]} từ xin nghỉ, chờ duyệt`, lv: 2 });
+        if (noqBy[s.id]) issues.push({ k: "noq", n: noqBy[s.id], txt: `hết câu cho ${noqBy[s.id]} từ`, lv: 1 });
         return { s, issues, quiet: q, lanCuoi: lanCuoiMap[s.id] ?? null, chuNay: chuHocHomNay(s.id, cauNay[s.id], dangHocBy[s.id], dauNgayAc).chu, pending: pendBy[s.id] || 0, lv: Math.max(0, ...issues.map(i => i.lv)) };
       }).filter(x => x.issues.length).sort((a, b) => b.lv - a.lv || (b.quiet ?? 999) - (a.quiet ?? 999));
 
@@ -2233,7 +2237,7 @@
     // Học sinh cần chú ý — GOM THEO LỚP, mỗi lớp MỘT dòng gập.
     // Nhìn vào là thấy ngay "lớp nào đang đuối"; bấm mở lớp mới hiện tên từng em.
     function acClassRows() {
-      const list = _ac.students.filter(x => !notiIsHidden(viecEm(x)));
+      const list = _ac.students.filter(x => !emDaAn(x));
       if (!list.length) return [];
       // gom theo lớp; _acTotalByClass là SĨ SỐ lớp (mẫu số), do loadNotifications tính sẵn
       const byClass = {};
@@ -2938,7 +2942,7 @@
       // "Đã xử lý hết" cũng KHÔNG được cuốn theo việc không ẩn được — một cú bấm
       // dọn bàn không thể làm biến mất chuyện kho đang thiếu file.
       const an = _notis.filter(n => !laKhongAnDuoc(n));
-      [..._ac.sets.map(viecBo), ..._ac.students.map(viecEm), ...an].forEach(n => st[n.key] = n.sig);
+      [..._ac.sets.map(viecBo), ..._ac.students.flatMap(viecEm), ...an].forEach(n => st[n.key] = n.sig);
       notiSaveStore(NOTI_STORE, st);
       const giuLai = _notis.filter(laKhongAnDuoc);
       _notis = giuLai;
