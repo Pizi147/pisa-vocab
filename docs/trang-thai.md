@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #122, b8f5cb2). main có PR #97–#122. Cache v197.
-- Session con (môi trường PG): E session_01QgWEDDhR9VpNR3ZgALSU4n claude/ndt-e XONG 4c43a01 → ĐÃ GỘP vào nhánh điều phối 25/12 02:15 UTC (chưa chắc ở ban-giao-ndt-e.md) · T session_01QgWEDBEgkMJe2T43dx8qkb claude/ndt-t: T1–T3 xong 33dae61, đang làm RS-T1..4 (tiếp sau hạn mức 02:12 UTC), chưa chắc 1–5 ở ban-giao-ndt-t.md; cần /code-review high T1. Agent giao diện: tiếp sau hạn mức.
+- Session con: E XONG 4c43a01 · T XONG 9295437 (T1–T3 + RS-T1..4) → CẢ HAI ĐÃ GỘP (6211d4c, CACHE v198, dong-goi). Chưa chắc: ban-giao-ndt-e.md, ban-giao-ndt-t.md. Còn: /code-review high T1 · đợt B. E, T còn sống (chưa archive).
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
@@ -17,7 +17,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
 - Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
-- Đợt A: XONG tốc độ (2026-12-25-toc-do.md: V27 → chuông 16→6,7 s) · lỗi im lặng 12 mục · click-path em 15 (mục 1 giao thêm E) · click-path thầy 14 (mục 1–4 giao thêm T = RS-T1..4, 20:15 UTC). Còn chạy: agent giao diện → 2026-12-25-giao-dien.md. Điều phối đang sửa web giả (mo-web-gia.js: giữ phép bọc ghi + is_active mặc định; phép thử ở kiem-thu-mobile.js) — phải xong TRƯỚC đợt B.
+- Đợt A XONG: tốc độ · lỗi im lặng 12 · click-path em 15 · click-path thầy 14 · giao diện 12 lỗi + 14 nâng cấp (ảnh: scratchpad anh-gui-thay/). Web giả đã sửa (giữ bọc ghi, is_active). Đang: kiểm toàn bộ bản gộp (scratchpad g-*.log) → xong thì đợt B (8 agent, cổng 8301–8308).
 
 ## Hàng chạy kiểm
 - (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
