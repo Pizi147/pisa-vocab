@@ -1251,7 +1251,7 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 }
 
 /* Thanh của tab Bộ từ đè lên hàng nút phía trên (margin-top âm do updateSetSelCount đo) — không đẩy danh sách xuống */
-#set-bulk-bar { margin-bottom: 0; }
+#set-bulk-bar { margin-bottom: 8px; }
 /* Điện thoại: một hàng, vuốt ngang để thấy nút sau — xếp dọc thì thanh cao ~290px, che luôn các bộ đang chọn */
 @media (max-width: 720px) {
   #set-bulk-bar { flex-wrap: nowrap; overflow-x: auto; }
@@ -1265,7 +1265,7 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 .bkq-viec { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .bkq-viec a {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-width: 34px; min-height: 34px; padding: 0 var(--s-1); border-radius: var(--r-sm);
+  min-width: 34px; min-height: 34px; padding: 0 var(--s-2); border-radius: var(--r-sm);
 }
 .bkq-viec a:hover { background: var(--card2); }
 @media (max-width: 720px), (pointer: coarse) { .bkq-viec a { min-width: 44px; min-height: 44px; } }

@@ -16008,7 +16008,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // → pop-up mất nền mờ mà không có lỗi nào để lần ra.
     const coCss = new Set([...A.css.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]));
     // các class chỉ làm móc cho JS, cố ý không có CSS
-    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk",
+    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk", "bkwchk",
                            "bk-inc", "bk-line", "bk-word", "hidden"]);
     const xau = [];
     for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
@@ -18629,14 +18629,15 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       });
       check("bảng tin: không có việc → một dòng 'Không có việc nào cần làm', không gập", () => {
         const r = W.eval(`(function(){
-          const luu = { ac: _ac, notis: _notis, td: _tonDong.tongTu };
+          const luu = { ac: _ac, notis: _notis, tat: _notisAll, td: _tonDong.tongTu };
           try {
-            _ac = { students: [], sets: [] }; _notis = []; _tonDong.tongTu = 0; renderActionCenter();
+            // _notisAll rỗng = cũng không có việc nào đã ẩn (có thì ô này nói "N mục đã ẩn", D1 B17)
+            _ac = { students: [], sets: [] }; _notis = []; _notisAll = []; _tonDong.tongTu = 0; renderActionCenter();
             const hop = document.getElementById("ov-viec");
             return { rong: hop.classList.contains("rong"), open: hop.open,
                      chu: document.getElementById("ac-sum").textContent.trim(),
                      tom: document.getElementById("ov-today").textContent };
-          } finally { _ac = luu.ac; _notis = luu.notis; _tonDong.tongTu = luu.td; renderActionCenter(); }
+          } finally { _ac = luu.ac; _notis = luu.notis; _notisAll = luu.tat; _tonDong.tongTu = luu.td; renderActionCenter(); }
         })()`);
         if (!r.rong || r.open) return "hộp vẫn gập/mở được khi không có việc";
         if (r.chu !== "Không có việc nào cần làm") return "chữ: " + r.chu;

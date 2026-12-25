@@ -4443,7 +4443,7 @@
         bar.classList.toggle("hidden", selectedSets.size === 0);
         // Thanh nằm ĐÈ lên hàng nút "Tạo bộ…" phía trên chứ không chen vào đẩy danh sách xuống: tụt ~80px thì cú bấm kế
         // tiếp trúng lại ô vừa tick (D1 A58). Cuộn xuống thì vẫn dính trên đầu như cũ.
-        bar.style.marginTop = -bar.offsetHeight + "px";
+        bar.style.marginTop = -bar.offsetHeight - 8 + "px";   // 8 = margin-bottom của thanh (style.css)
       }
       // ô tick theo đúng selectedSets; ô thư mục: đủ bộ mới tick, một phần thì lửng
       document.querySelectorAll("#sets-groups details[data-folder-wrap]").forEach(d => {
