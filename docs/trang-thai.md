@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #124, 2385b73). main có PR #97–#124. Cache v199.
-- Session con đợt 2 (giao 10:58 UTC 25/12, Opus high): D2-E session_01QgWED9sNZo2gdUQ8bsbfsW nhánh claude/d2-e (E1–E5) · D2-T session_01QgWEDBo1hRyqbbJsnK7LN8 claude/d2-t XONG 1ec7581 → ĐÃ GỘP (4 điểm tự hiểu đã nhận; nhat-ky-luat B16/B20/B22/B23 điều phối ghi khi gộp E). Tự send_message khi xong. Lịch dự phòng trig_013kEDd6mgjJrY4y4Fmim4vB 14:59 UTC. Đợt 1 (PR #124, v199) đã merge, D1-E/D1-T đã archive.
+- Session con đợt 2: D2-E session_01QgWED9sNZo2gdUQ8bsbfsW claude/d2-e XONG 386dbc6 · D2-T session_01QgWEDBo1hRyqbbJsnK7LN8 claude/d2-t XONG 1ec7581 — cả hai ĐÃ GỘP (de45e50, CACHE v200, nhat-ky-luat 6a-so-khop-25-12). /code-review high: R1 viecTonDong bị xoá, R2 duyệt đè lời rút xin nghỉ → gửi D2-T. Kiểm v200 nền (scratchpad/kiem-v200). Kế: người dùng thử em nhiều ngày + thầy xem số. Hỏi thầy khi báo: hạn nộp với từ chờ duyệt; B11 máy hỏng tiếng. Lịch dự phòng trig_013kEDd6mgjJrY4y4Fmim4vB 14:59 UTC.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
