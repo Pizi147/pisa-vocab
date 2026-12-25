@@ -17,7 +17,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## RÀ SOÁT TOÀN BỘ 25/12 (loại 9) — PG nguyên văn: "RÀ SOÁT TOÀN BỘ WEBSITE Ở TẤT CẢ CÁC GÓC NHÌN VÀ XEM CÓ LỖI GÌ KHÔNG, DÙNG THÊM AGENT KHÁC ĐỂ XEM WEBSITE VỚI TƯ CÁCH LÀ NGƯỜI DÙNG Ở TẤT CẢ MỌI NGÓC NGÁCH CỦA WEBSITE, TẤT CẢ MỌI THAO TÁC TẤT CẢ CÁC NÚT, VÀ LÊN KẾ HOẠCH ĐỂ SỬA + NÂNG CẤP WEB"
 - Kế hoạch docs/superpowers/plans/2026-12-25-ra-soat-toan-bo.md. Đợt A (ngay): click-path ×2, lỗi im lặng, giao diện, tốc độ · Đợt B (sau khi gộp E + T): 8 agent người dùng thử (4 em, 4 thầy) — thay D3 của E/T. → bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → PG duyệt → chia đợt.
-- Đợt A XONG (5 báo cáo 2026-12-25-*.md; ảnh scratchpad anh-gui-thay/). ĐỢT B: lượt 1 XONG (em-1, em-2, thay-1, thay-2 — đã commit). Lượt 2 đang chạy (03:00 UTC): em-3 ôn nhiều ngày + mạng (8305) · em-4 Tiến độ/Đoán từ/1366 (8306) · thay-3 Nội dung (8307) · thay-4 Tiến độ/báo cáo/Cài đặt/game (8308). Xong → agent gộp bảng docs/ra-soat/2026-12-25-de-xuat-gop.md → gửi PG duyệt + ảnh.
+- Đợt A XONG · ĐỢT B XONG (8 báo cáo nguoi-dung-thu-{em,thay}-1..4, đã commit; ảnh chọn sẵn scratchpad anh-gui-thay/). Đang: agent gộp bảng → docs/ra-soat/2026-12-25-de-xuat-gop.md · kiểm bản bf6da79 (scratchpad h-*.log) → PR v198 (thân soạn sẵn scratchpad pr-v198.md) → merge → báo thầy (mẫu §7) + gửi bảng đề xuất + ảnh chờ duyệt.
 
 ## Hàng chạy kiểm
 - (trống) — kế: E, T báo xong → D1 gộp E rồi T, CACHE v198, dong-goi, npm test + goi → D2 /code-review high → D3 người dùng thử → D4 PR.
