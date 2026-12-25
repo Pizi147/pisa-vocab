@@ -634,8 +634,9 @@
       const tr = document.querySelector(`#cls-cards tr[data-stu="${id}"]`);
       const ke = huong < 0 ? tr?.previousElementSibling : tr?.nextElementSibling;
       if (!ke?.matches("[data-stu]")) return toast(huong < 0 ? "Em đã ở đầu lớp" : "Em đã ở cuối lớp");
+      chupThuTu();
       if (huong < 0) ke.before(tr); else ke.after(tr);
-      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh");
+      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh", _loadClassesThat);
     }
 
     // ============================================================
@@ -1484,6 +1485,8 @@
     async function moDsHocSinh(loai) {
       moPanel("Đang tải...", `<p class="muted">Đang lấy dữ liệu...</p>`);
       if (!pgConMoi()) await loadProgressData();
+      if (!pgConMoi())   // đọc hụt: danh sách rỗng KHÔNG phải là "không có em nào" (D1 A32)
+        return panelDocHut(loai === "im-ang" ? "Im ắng từ 3 ngày" : "Chưa vào làm bài hôm nay", "danh sách em và lượt học", () => moDsHocSinh(loai));
       const active = pgStudents.filter(s => s.is_active !== false);
       const tenLop = id => pgClasses.find(c => c.id === id)?.name || "chưa xếp lớp";
 
@@ -1536,19 +1539,27 @@
     // vì docFodChoMucNho ở đó cũng cần. Một chỗ khai báo, không hai.
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).
     // Không có lưới này thì PG chỉ thấy ô xám "Đang tải" đứng im, không hiểu vì sao.
-    async function loadNotifications(tinhCaHetCau) {
-      try { await _loadNotificationsThat(tinhCaHetCau); }
-      catch (e) {
-        console.warn("loadNotifications:", e?.message || e);
+    // Đánh số lượt (D1 A31): mạng chậm thì lượt cũ về SAU lượt mới, không được vẽ đè — thầy vừa Duyệt mà việc hiện lại.
+    // Ai chờ lượt đã cũ thì chờ luôn lượt mới nhất, để đọc _tonDong / _notis là số mới (tdLamMoiTaiCho).
+    let _luotChuong = 0, _chuongDangTai = null;
+    function loadNotifications(tinhCaHetCau) {
+      const luot = ++_luotChuong, cu = () => luot !== _luotChuong;
+      return _chuongDangTai = (async () => {
+        let hut;
+        try { hut = await _loadNotificationsThat(tinhCaHetCau, cu); }
+        catch (e) { hut = e; }
+        if (cu()) return _chuongDangTai;
+        if (!hut) return xoaCanhBao("chuong-bao");
+        console.warn("loadNotifications:", hut?.message || hut);
         _acCu = true;
         bangCanhBao("chuong-bao",
-          "Chưa đọc đủ dữ liệu để dựng danh sách việc cần làm — có thể đang thiếu việc. (" + (e?.message || e) + ")",
+          "Chưa đọc đủ dữ liệu để dựng danh sách việc cần làm — có thể đang thiếu việc. (" + (hut?.message || hut) + ")",
           () => loadNotifications(tinhCaHetCau));
-        return;
-      }
-      xoaCanhBao("chuong-bao");
+      })();
     }
-    async function _loadNotificationsThat(tinhCaHetCau) {
+    // Trả về lỗi đọc nếu danh sách dựng được nhưng THIẾU phần im ắng; ném lỗi nếu không dựng được. cu() = đã có lượt mới hơn.
+    async function _loadNotificationsThat(tinhCaHetCau, cu) {
+      let hut = null;
       if (tinhCaHetCau) _kemHetCau = true;
       _acCu = false; _acLuc = Date.now();
       // Nhịp một xong là ô "Việc cần xử lý" đã có số thật để hiện (mục "hết câu"
@@ -1597,6 +1608,7 @@
         docDauNgayAdmin().catch(() => null),
         docLichSuLop()
       ]);
+      if (cu()) return;
       const asg = asgCa.filter(a => !a.deadline_done), tinhHan = taoLuatHan(asgCa, lichSuLop);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
@@ -1777,6 +1789,7 @@
           }
         }
       } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
+      if (cu()) return;
 
       const dsChoNghi = (srsAll || []).filter(r =>
         !laDaRetire(r) && !laChoDuyet(r) && r.auto_qua_han
@@ -1786,10 +1799,16 @@
         // URL là 400 Bad Request ngay khi số từ lớn, và đây là chỗ dễ lớn nhất.
         const { error } = await ghiTheoLo(dsChoNghi.map(r => r.id), lo =>
           sb.from("srs_states").update({ is_retired: true, self_retired: false }).in("id", lo));
-        if (error) console.warn("tự cho nghỉ:", error.message);
-        else {
+        if (cu()) return;
+        const soEm = new Set(dsChoNghi.map(r => r.student_id)).size;
+        if (error) {   // ghi theo lô: lô trước có thể đã vào kho — thầy phải biết, vì lần sau dòng "Đã cho nghỉ" chỉ đếm phần còn lại
+          console.warn("tự cho nghỉ:", error.message);
+          push(2, icon("alert"), "chonghiloi|" + today, dsChoNghi.length,
+            `Web đang cho nghỉ <b>${dsChoNghi.length} từ</b> của <b>${soEm} em</b> (quá 4 tuần mà em chưa trả lời câu nào)
+             thì <b>lỗi giữa chừng</b> — có thể một phần đã nghỉ. <span class="muted">Lần mở sau web tự làm nốt.</span>`,
+            { t: "progress" }, "Mở Tiến độ");
+        } else {
           bustQueryCache();
-          const soEm = new Set(dsChoNghi.map(r => r.student_id)).size;
           push(1, icon("ban"), "chonghi|" + today, dsChoNghi.length,
             `Đã cho nghỉ <b>${dsChoNghi.length} từ</b> của <b>${soEm} em</b> — quá 4 tuần mà em chưa
              trả lời câu nào. <span class="muted">Mở Tiến độ của em, lọc "Đã cho nghỉ" để cho học lại.</span>`,
@@ -1870,6 +1889,7 @@
       const dauThat = canHoiDau.length
         ? await docDauTheTheoTu(canHoiDau.map(s => s.word_id))
         : new Set();
+      if (cu()) return;
       canXet.forEach(s => {
         if (!soCauCua(s.word_id)) return;
         // ============================================================
@@ -1947,7 +1967,8 @@
             `<b>${quiet.length} em</b> im ắng <b>từ 5 ngày trở lên</b> (trừ ngày rảnh): ${who}${quiet.length > 4 ? "…" : ""}`,
             { t: "action", block: "hs" }, "Mở Việc cần làm — xem cả danh sách");
         }
-      } catch (e) { }
+      } catch (e) { hut = e; }   // vẫn dựng phần còn lại, nhưng phải báo là thiếu em im ắng
+      if (cu()) return;
 
       // 4) học sinh xin bỏ từ ("đã thuộc, không cần học") — CHỜ GIÁO VIÊN DUYỆT
       try {
@@ -2021,7 +2042,8 @@
           quietMap[s.id] = soNgayImAng(l, dauNgay?.visit?.[s.id]);
           lanCuoiMap[s.id] = l ? daysBetweenStr(l, today) : null;
         });
-      } catch (e) { }
+      } catch (e) { hut = e; }
+      if (cu()) return;
 
       // học sinh có vấn đề
       const pendBy = {}, noqBy = {}, dangHocBy = {};
@@ -2077,6 +2099,7 @@
       _ac = { students: acStudents, sets: acSets, tuTreChuaMo };
       _acSan = true;
       renderActionCenter();
+      return hut;
     }
 
     // ============================================================
@@ -2861,6 +2884,7 @@
       else if (g.t === "student") openStudentProgress(g.studentId, g.filter);
       else if (g.t === "set") openSetDetail(g.setId);
       else if (g.t === "class") openClassProgress(g.classId);
+      else if (g.t === "progress") showTab("progress");
     }
     function notiDismiss(i) {
       const n = _notis[i]; if (!n) return;
@@ -2910,7 +2934,7 @@
     // đang có số — không thì một cú bấm "duyệt" lại kéo cả kho về lần nữa.
     let _chuongDaTai = false;
     // Giữ đúng nhịp đang có: chưa mở chuông lần nào thì tính lại bản nhẹ, không kéo thêm lịch sử trả lời.
-    function lamMoiChuong() { if (_chuongDaTai) loadNotifications(_kemHetCau); }
+    function lamMoiChuong() { return _chuongDaTai ? loadNotifications(_kemHetCau) : undefined; }
     function openBell() {
       document.getElementById("bell-panel").classList.remove("hidden");
       document.getElementById("bell-btn").setAttribute("aria-expanded", "true");
@@ -3223,7 +3247,7 @@
       if (!than) return;
       than.innerHTML = `
         <p class="muted" style="margin-top:0;font-size:.86rem">
-          Thứ tự này áp dụng cho dãy chip ở tab Lớp &amp; Học sinh và danh sách ở trang Tiến độ.</p>
+          Các lớp ở tab Lớp &amp; Học sinh và trang Tiến độ xếp theo thứ tự này.</p>
         <div class="sx-ds">
           ${_tuLop.map((c, i) => `
             <div class="sx-dong">
@@ -3244,21 +3268,18 @@
       veSapXepLop();
     }
     async function luuThuTuLop() {
-      // Ghi sort_order theo đúng vị trí đang hiện. Cập nhật mảng `classes` trong
-      // bộ nhớ trước để giao diện đổi ngay, rồi mới ghi xuống Supabase.
-      _tuLop.forEach((c, i) => {
-        c.sort_order = i;
-        const goc = classes.find(x => x.id === c.id);
-        if (goc) goc.sort_order = i;
-      });
-      dongPanel();
-      loadClasses();
-      const loi = [];
-      for (const c of _tuLop) {
-        const { error } = await sb.from("classes").update({ sort_order: c.sort_order }).eq("id", c.id);
-        if (error) loi.push(error.message);
+      // Ghi xong mới đọc lại: đọc trước khi ghi là dãy lớp đứng ở thứ tự cũ tới khi tải lại trang (D1 A46).
+      toast("Đang lưu thứ tự lớp…");
+      const kq = await runPooled(_tuLop.map((c, i) => ({ id: c.id, so: i })), c =>
+        sb.from("classes").update({ sort_order: c.so }).eq("id", c.id));
+      const hong = kq.find(r => r?.error);
+      if (hong) {   // bảng còn mở để bấm lại; dãy lớp phía sau theo đúng kho
+        toast("Chưa lưu được thứ tự lớp: " + hong.error.message, true);
+        return _loadClassesThat().catch(() => {});
       }
-      toast(loi.length ? "Có lỗi khi lưu: " + loi[0] : "Đã lưu thứ tự lớp", !!loi.length);
+      dongPanel();
+      await loadClasses();
+      toast("Đã lưu thứ tự lớp");
     }
 
     // Đổi lớp đang xem — chỉ ẩn/hiện khối đã dựng sẵn, không gọi mạng lần nào
@@ -3284,18 +3305,18 @@
     }
     // ---- kéo-thả sắp xếp LỚP & HỌC SINH ----
     let dragCE = null, dragCT = null;
-    function dragStartStudent(ev, tr) { dragCE = tr; dragCT = "student"; tr.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
+    function dragStartStudent(ev, tr) { chupThuTu(); dragCE = tr; dragCT = "student"; tr.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
     function dropOnClass(ev, wrap) {
       if (dragCT !== "class" || !dragCE || dragCE === wrap) return;
       ev.preventDefault(); ev.stopPropagation();
       thaTaiVach(dragCE); clearDrag();
-      luuNgam(persistClassOrder, "đã lưu thứ tự lớp");
+      luuNgam(persistClassOrder, "đã lưu thứ tự lớp", _loadClassesThat);
     }
     function dropOnStudent(ev, targetTr) {
       if (dragCT !== "student" || !dragCE || dragCE === targetTr) return;
       ev.preventDefault(); ev.stopPropagation();
       thaTaiVach(dragCE); clearDrag();
-      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh");
+      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh", _loadClassesThat);
     }
     function dropOnStudentBody(ev, body) {
       if (dragCT !== "student" || !dragCE) return;
@@ -3303,7 +3324,7 @@
       const empty = body.querySelector(".cls-empty"); if (empty) empty.remove();
       if (!thaTaiVach(dragCE)) body.appendChild(dragCE);
       clearDrag();
-      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh");
+      luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh", _loadClassesThat);
     }
     // Lưu thứ tự: CHỈ ghi những dòng thật sự đổi, và ghi SONG SONG.
     // Trước đây ghi tuần tự mọi dòng — kéo 1 bộ trong danh sách 60 bộ là 60 lượt
@@ -3322,7 +3343,7 @@
       // cho persistStudentOrder.)
       const kq = await runPooled(changed, u => sb.from("classes").update({ sort_order: u.sort_order }).eq("id", u.id));
       const hong = (kq || []).filter(x => x && x.error);
-      if (hong.length) return toast(`Chưa lưu được thứ tự ${hong.length}/${changed.length} lớp: ` + hong[0].error.message, true);
+      if (hong.length) { toast(`Chưa lưu được thứ tự ${hong.length}/${changed.length} lớp: ` + hong[0].error.message, true); return false; }
       changed.forEach(u => { const c = classes.find(x => x.id === u.id); if (c) c.sort_order = u.sort_order; });
       toast(`Đã lưu thứ tự lớp (${changed.length} thay đổi)`);
     }
@@ -3344,13 +3365,15 @@
       // mọi thứ nhảy về chỗ cũ, không hiểu vì sao.
       const kq = await runPooled(changed, m => sb.from("students").update({ class_id: m.class_id, sort_order: m.sort_order }).eq("id", m.id));
       const hong = (kq || []).filter(x => x && x.error);
-      if (hong.length) return toast(`Chưa lưu được thứ tự ${hong.length}/${changed.length} học sinh: ` + hong[0].error.message, true);
-      if (moved.length) {
-        const { error: eLs } = await sb.from("student_class_history").insert(moved.map(m => ({
+      // hỏng giữa chừng: em nào đã vào kho thì vẫn ghi lịch sử + nhớ đúng, phần còn lại màn hình trả về chỗ cũ (luuNgam)
+      const daGhi = changed.filter((_, i) => !kq[i]?.error), daSang = moved.filter(m => daGhi.includes(m));
+      if (daSang.length) {
+        const { error: eLs } = await sb.from("student_class_history").insert(daSang.map(m => ({
           student_id: m.id, old_class_id: students.find(x => x.id === m.id)?.class_id || null, new_class_id: m.class_id })));
-        if (eLs) toast("Đã lưu thứ tự, nhưng chưa ghi được lịch sử chuyển lớp: " + eLs.message, true);
+        if (eLs && !hong.length) toast("Đã lưu thứ tự, nhưng chưa ghi được lịch sử chuyển lớp: " + eLs.message, true);
       }
-      changed.forEach(m => { const s = students.find(x => x.id === m.id); if (s) { s.class_id = m.class_id; s.sort_order = m.sort_order; } });
+      daGhi.forEach(m => { const s = students.find(x => x.id === m.id); if (s) { s.class_id = m.class_id; s.sort_order = m.sort_order; } });
+      if (hong.length) { toast(`Chưa lưu được thứ tự ${hong.length}/${changed.length} học sinh: ` + hong[0].error.message, true); return false; }
       if (moved.length) loadClasses();   // đổi lớp thì mới cần vẽ lại số liệu
     }
 
@@ -3423,7 +3446,7 @@
         <button onclick="closeMenuHS();giaoTuChoEm('${id}')">${icon("plus")} Giao thêm từ</button>
         <button onclick="closeMenuHS();editStudent('${id}')">${icon("pencil")} Sửa thông tin</button>
         <button onclick="closeMenuHS();resetPw('${id}')">${icon("key")} Đặt lại mật khẩu</button>
-        <button onclick="closeMenuHS();updStudent('${id}',{is_active:${!s.is_active}});setTimeout(loadClasses,300)">
+        <button onclick="closeMenuHS();khoaHS('${id}',${!!s.is_active})">
           ${s.is_active ? icon("lock") + " Khóa tài khoản" : icon("lock") + " Mở khóa tài khoản"}</button>
         <button onclick="closeMenuHS();showClassHistory('${id}')">${icon("history")} Lịch sử chuyển lớp</button>
         <div class="ctx-sep"></div>
@@ -3481,6 +3504,7 @@
     addClass = motLan(addClass); addStudent = motLan(addStudent); addSet = motLan(addSet); addGroup = motLan(addGroup);
     doCloneSet = motLan(doCloneSet); addWord = motLan(addWord); saveEditWord = motLan(saveEditWord); bankSave = motLan(bankSave);
     qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment); doBulkAssign = motLan(doBulkAssign); saveEditStudent = motLan(saveEditStudent);
+    luuThuTuLop = motLan(luuThuTuLop); khoaHS = motLan(khoaHS);
     // Ctrl K mở hộp Thêm / Tạo khi chưa vào tab của nó: nạp danh sách ĐỦ CỘT trước, không thì ô Lớp / ô Thư mục trống và thứ vừa
     // tạo nhận thứ tự 0, chen lên đầu (nextSortOrder trên mảng rỗng). true = mở hộp được.
     async function napTruoc(chu, doc) {
@@ -3716,6 +3740,15 @@
         viec: "đã lưu"
       });
     }
+    // Ghi xong mới tải lại: mạng chậm mà tải trước thì dòng em vẫn như chưa khoá (D1 A45).
+    async function khoaHS(id, khoa) {
+      const ten = students.find(x => x.id === id)?.display_name || "học sinh";
+      toast(`Đang ${khoa ? "khóa" : "mở khóa"} tài khoản ${ten}…`);
+      const { error } = await sb.from("students").update({ is_active: !khoa }).eq("id", id);
+      if (error) return toast(`Chưa ${khoa ? "khóa" : "mở khóa"} được tài khoản ${ten}: ` + error.message, true);
+      await loadClasses();
+      toast(`Đã ${khoa ? "khóa" : "mở khóa"} tài khoản ${ten}`);
+    }
     async function resetPw(id) {
       const s = students.find(x => x.id === id);
       const p = await promptBox({ title: "Đặt lại mật khẩu",
@@ -3780,11 +3813,12 @@
                     note: "Giữ toàn bộ tiến độ, em không đăng nhập được. Mở khóa lại lúc nào cũng được." },
                   { value: "xoa", danger: true, label: `${icon("trash")} Xóa học sinh`,
                     note: "Toàn bộ tiến độ học của em này sẽ mất vĩnh viễn, không khôi phục được." }] });
-      if (chon === "khoa") { await updStudent(id, { is_active: false }); return loadClasses(); }
+      if (chon === "khoa") return khoaHS(id, true);
       if (chon !== "xoa") return;
       const { error: _dS } = await sb.from("students").delete().eq("id", id);
       if (_dS) return toast("Không xóa được học sinh: " + _dS.message, true);
-      loadClasses();
+      await loadClasses();
+      toast("Đã xóa học sinh " + s.display_name);
     }
     async function showClassHistory(id) {
       const { data, error } = await sb.from("student_class_history").select("*").eq("student_id", id).order("changed_at", { ascending: false });
@@ -4105,26 +4139,50 @@
       if (v && v.parentNode) { v.parentNode.insertBefore(el, v); return true; }
       return false;
     }
-    // Lưu NGẦM: hiện dấu chấm "đang lưu" nhỏ, không chặn thao tác tiếp theo
-    function luuNgam(fn, nhan) {
-      const bao = document.getElementById("save-hint");
+    // Thứ tự các dòng NGAY TRƯỚC khi kéo — lưu hụt thì trả màn hình về đúng đây (D1 A41).
+    let _thuTuCu = [];
+    function chupThuTu() {
+      _thuTuCu = [...document.querySelectorAll("#cls-cards .cls-tbody, #sets-groups .khu-folder, #sets-groups .folder-body")].map(o => [o, [...o.children]]);
+    }
+    // Lưu NGẦM: hiện dấu chấm "đang lưu" nhỏ, không chặn thao tác tiếp theo.
+    // fn trả false = kho chối và fn ĐÃ tự báo → không báo thêm, trả màn hình về chỗ cũ rồi đọc lại kho bằng docLai.
+    // Các lượt nối đuôi nhau: kéo tiếp khi lượt trước chưa ghi xong mà chạy song song là ghi lịch sử chuyển lớp hai lần.
+    let _hangLuu = Promise.resolve(), _lanHong = 0;
+    function luuNgam(fn, nhan, docLai) {
+      const bao = document.getElementById("save-hint"), cu = _thuTuCu, lan = _lanHong;
       if (bao) { bao.textContent = "⏳ đang lưu..."; bao.classList.add("show"); }
-      Promise.resolve(fn()).then(() => {
-        if (bao) { bao.textContent = "✓ " + (nhan || "đã lưu"); setTimeout(() => bao.classList.remove("show"), 1400); }
-      }).catch(e => {
+      return _hangLuu = _hangLuu.then(async () => {
+        if (lan !== _lanHong) return;            // lượt trước hỏng, màn đã về chỗ cũ: cú kéo này không còn trên màn
+        let duoc = false;
+        try { duoc = await fn() !== false; }
+        catch (e) { toast("Chưa lưu được thứ tự: " + e.message, true); }
+        if (duoc) {
+          if (bao) { bao.textContent = "✓ " + (nhan || "đã lưu"); setTimeout(() => bao.classList.remove("show"), 1400); }
+          return;
+        }
+        _lanHong++;
         if (bao) bao.classList.remove("show");
-        toast("Lỗi lưu thứ tự: " + e.message, true);
+        cu.forEach(([o, con]) => o.append(...con));
+        demBoThuMuc();
+        await docLai().catch(() => {});          // mất hẳn mạng thì giữ chỗ cũ, không thêm lời báo thứ hai
+      });
+    }
+    // Số "N bộ" trên tên thư mục theo đúng các dòng đang nằm trong nó.
+    function demBoThuMuc() {
+      document.querySelectorAll("#sets-groups details[data-folder-wrap]").forEach(d => {
+        const so = d.querySelector("summary .badge");
+        if (so) so.textContent = d.querySelectorAll(".folder-body [data-set]").length + " bộ";
       });
     }
     // giữ trạng thái mở/đóng của các folder khi vẽ lại
 
-    function dragStartSet(ev, row) { dragEl = row; dragType = "set"; row.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); }
-    function dragStartFolder(ev, det) { dragEl = det; dragType = "folder"; det.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
+    function dragStartSet(ev, row) { chupThuTu(); dragEl = row; dragType = "set"; row.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); }
+    function dragStartFolder(ev, det) { chupThuTu(); dragEl = det; dragType = "folder"; det.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text", ""); ev.stopPropagation(); }
     function dropOnSet(ev, targetRow) {
       ev.preventDefault(); ev.stopPropagation();
       if (!dragEl || dragType !== "set" || dragEl === targetRow) return;
       thaTaiVach(dragEl); clearDrag();
-      luuNgam(persistSetOrder, "đã lưu thứ tự");
+      luuNgam(persistSetOrder, "đã lưu thứ tự", _loadSetsThat);
     }
     function dropOnFolderBody(ev, body) {
       ev.preventDefault(); ev.stopPropagation();
@@ -4133,7 +4191,7 @@
       if (trong) trong.remove();          // bỏ dòng "chưa có bộ nào"
       if (!thaTaiVach(dragEl)) body.appendChild(dragEl);
       clearDrag();
-      luuNgam(persistSetOrder, "đã lưu thứ tự");
+      luuNgam(persistSetOrder, "đã lưu thứ tự", _loadSetsThat);
     }
     function dropOnFolder(ev, wrap) {
       if (!dragEl) return;
@@ -4148,13 +4206,13 @@
         body.querySelector(".folder-empty")?.remove();
         if (!thaTaiVach(dragEl) || !body.contains(dragEl)) body.appendChild(dragEl);
         clearDrag();
-        luuNgam(persistSetOrder, "đã lưu thứ tự");
+        luuNgam(persistSetOrder, "đã lưu thứ tự", _loadSetsThat);
         return;
       }
       if (dragType !== "folder" || dragEl === wrap) return;
       ev.preventDefault(); ev.stopPropagation();
       thaTaiVach(dragEl); clearDrag();
-      luuNgam(persistFolderOrder, "đã lưu thứ tự thư mục");
+      luuNgam(persistFolderOrder, "đã lưu thứ tự thư mục", _loadSetsThat);
     }
     async function persistSetOrder() {
       // Lưới an toàn: dòng bộ lọt ra NGOÀI mọi .folder-body sẽ không được vòng quét
@@ -4181,8 +4239,8 @@
       const hongS = (kqS || []).filter(x => x && x.error);
       // Chỗ này KÉO BỘ SANG NHÓM KHÁC, không chỉ đổi thứ tự. Kho chối mà màn hình
       // giữ nguyên vị trí mới là PG tưởng đã dọn xong thư mục.
-      if (hongS.length) return toast(`Chưa lưu được vị trí ${hongS.length}/${changed.length} bộ: ` + hongS[0].error.message, true);
-      changed.forEach(u => { const st = sets.find(x => x.id === u.id); if (st) { st.group_id = u.group_id; st.sort_order = u.sort_order; } });
+      changed.filter((_, i) => !kqS[i]?.error).forEach(u => { const st = sets.find(x => x.id === u.id); if (st) { st.group_id = u.group_id; st.sort_order = u.sort_order; } });
+      if (hongS.length) { toast(`Chưa lưu được vị trí ${hongS.length}/${changed.length} bộ: ` + hongS[0].error.message, true); return false; }
     }
     async function persistFolderOrder() {
       let idx = 0; const ups = [];
@@ -4194,8 +4252,8 @@
       if (!changed.length) return;
       const kqG = await runPooled(changed, u => sb.from("vocab_set_groups").update({ sort_order: u.sort_order }).eq("id", u.id));
       const hongG = (kqG || []).filter(x => x && x.error);
-      if (hongG.length) return toast(`Chưa lưu được thứ tự ${hongG.length}/${changed.length} thư mục: ` + hongG[0].error.message, true);
-      changed.forEach(u => { const g = groups.find(x => x.id === u.id); if (g) g.sort_order = u.sort_order; });
+      changed.filter((_, i) => !kqG[i]?.error).forEach(u => { const g = groups.find(x => x.id === u.id); if (g) g.sort_order = u.sort_order; });
+      if (hongG.length) { toast(`Chưa lưu được thứ tự ${hongG.length}/${changed.length} thư mục: ` + hongG[0].error.message, true); return false; }
       toast(`Đã lưu thứ tự thư mục (${changed.length} thay đổi)`);
     }
 

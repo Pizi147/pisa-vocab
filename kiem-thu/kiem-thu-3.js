@@ -1866,6 +1866,137 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     if (!/hôm nay trở đi/.test(toastK2())) return "không báo: " + toastK2();
     await hen(ds(0)); k2("selected.clear()"); return ngay() === ds(0) ? true : "không nhận hôm nay";
   }));
+
+  // T2 · báo đúng sau khi ghi / khi mạng hụt
+  // Lượt GHI vào `bang` tới kho chậm `ms` (mạng 3G) — lượt đọc không đổi.
+  const ghiCham = async (bang, ms, fn) => {
+    const goc = sbMock.from;
+    sbMock.from = t => { const q = goc.call(sbMock, t); if (t !== bang) return q; const th = q.then;
+      q.then = function (r, e) { return this._pending ? wait(ms).then(() => th.call(this, v => v)).then(r, e) : th.call(this, r, e); }; return q; };
+    try { return await fn(); } finally { sbMock.from = goc; }
+  };
+  // Mọi lời báo góc màn hình + lời "✓ …" của ô lưu ngầm hiện ra trong lúc chạy fn.
+  const gomBao = async fn => {
+    k2(`window._bao = []; window._toastCu = toast; toast = (m, e) => { _bao.push((e ? "LỖI " : "") + m); return _toastCu(m, e); }`);
+    const o = k2d.getElementById("save-hint"), soi = new K2.win.MutationObserver(() => { if (/^✓/.test(o.textContent)) k2("_bao").push(o.textContent); });
+    soi.observe(o, { childList: true, characterData: true, subtree: true });
+    try { await fn(); await wait(80); return [...k2("_bao")]; } finally { soi.disconnect(); k2("toast = _toastCu"); }
+  };
+  const KEO_D1 = `{ preventDefault(){}, stopPropagation(){}, dataTransfer: { setData(){} } }`;
+  const choKeo = async () => { await k2("typeof _hangLuu === 'undefined' ? 0 : _hangLuu"); await wait(60); };
+  await check("D1 A41: kéo đổi thứ tự em / bộ / thư mục, ▲▼ em mà ghi hụt → MỘT lời báo 'Chưa lưu được', không '✓', màn về đúng thứ tự trong kho — kể cả khi mất hẳn mạng hay hỏng giữa chừng", () => voiKhoK2(async () => {
+    const loi = [];
+    DB.students.push({ id: "sK3", display_name: "Em K3", username: "k3", class_id: "c1", is_active: true, sort_order: 9 });
+    DB.students.filter(s => s.class_id === "c1").forEach((s, i) => { s.sort_order = i; });
+    DB.vocab_set_groups.push({ id: "gK", name: "Thư mục K", sort_order: 90 });
+    boNDT(true); DB.vocab_sets.push({ id: "setK", title: "Bộ K", group_id: "g1", is_published: false, sort_order: 98, description: "" });
+    const thuTu = (sel, o) => [...k2d.querySelectorAll(sel)].map(x => x.dataset[o]).join(",");
+    const em = () => thuTu('#cls-cards .cls-tbody[data-class="c1"] [data-stu]', "stu"), bo = () => thuTu('#sets-groups [data-folder="g1"] [data-set]', "set"), nhom = () => thuTu("#sets-groups details[data-folder-wrap]", "folderWrap");
+    const khoEm = () => DB.students.filter(s => s.class_id === "c1").sort((a, b) => a.sort_order - b.sort_order).map(s => s.id).join(",");
+    const viec = [
+      ["em", "students", "loadClasses()", em, () => k2(`(() => { const ds = document.querySelectorAll('#cls-cards .cls-tbody[data-class="c1"] [data-stu]'); dragStartStudent(${KEO_D1}, ds[ds.length - 1]); ds[0].before(_vach(true)); dropOnStudent(${KEO_D1}, ds[0]); })()`)],
+      ["▲▼ em", "students", "loadClasses()", em, () => k2("doiChoHS('sK3', -1)")],
+      ["bộ", "vocab_sets", "loadSets()", bo, () => k2(`(() => { const ds = document.querySelectorAll('#sets-groups [data-folder="g1"] [data-set]'); dragStartSet(${KEO_D1}, ds[ds.length - 1]); ds[0].before(_vach(false)); dropOnSet(${KEO_D1}, ds[0]); })()`)],
+      ["bộ sang thư mục khác", "vocab_sets", "loadSets()", bo, () => k2(`(() => { const r = document.querySelector('#sets-groups [data-set="setK"]'); dragStartSet(${KEO_D1}, r); dropOnFolder(${KEO_D1}, document.querySelector('[data-folder-wrap="gK"]')); })()`)],
+      ["thư mục", "vocab_set_groups", "loadSets()", nhom, () => k2(`(() => { const a = document.querySelector('[data-folder-wrap="gK"]'), b = document.querySelector('[data-folder-wrap="g1"]'); dragStartFolder(${KEO_D1}, a); (a.parentNode === b.parentNode ? b : a.previousElementSibling).before(_vach(false)); dropOnFolder(${KEO_D1}, b); })()`)]];
+    for (const [ten, bang, mo, doc, keo] of viec) for (const [canh, bangDoc] of [["chỉ ghi hụt", []], ["mất hẳn mạng", ["students", "classes", "vocab_sets", "vocab_set_groups", "vocab_set_assignments", "question_attempts"]]]) {
+      k2("bustQueryCache()"); await k2(mo); const truoc = doc(), daKeo = [];
+      const bao = await gomBao(() => khiHong(LOI_GHI, [bang], () => khiHong(LOI_DOC, bangDoc, async () => { const p = keo(); daKeo.push(doc()); await p; await choKeo(); }), { chi: "update" }));
+      if (ten !== "▲▼ em" && daKeo[0] === truoc) loi.push(`${ten}: dựng sai cảnh, kéo mà không đổi (${truoc})`);
+      if (doc() !== truoc) loi.push(`${ten}, ${canh}: màn ${doc()}, kho ${truoc}`);
+      if (bao.length !== 1 || !/Chưa lưu được/.test(bao[0])) loi.push(`${ten}, ${canh}: báo ${JSON.stringify(bao)}`);
+      if (k2d.getElementById("bang-canh-bao")) { loi.push(`${ten}, ${canh}: thêm băng báo`); k2d.getElementById("bang-canh-bao").remove(); }
+    }
+    // hỏng giữa chừng: vài dòng đã vào kho → màn theo KHO, không theo ý thầy vừa kéo
+    k2("bustQueryCache()"); await k2("loadClasses()"); LOI_GHI.students = { message: "mạng chập", chi: "update", bo: 1 };
+    try { await viec[0][4](); await choKeo(); } finally { delete LOI_GHI.students; }
+    const nho = k2("students").filter(s => s.class_id === "c1").map(s => s.id + s.sort_order).sort().join(), that = DB.students.filter(s => s.class_id === "c1").map(s => s.id + s.sort_order).sort().join();
+    if (nho !== that) loi.push(`hỏng giữa chừng: web nhớ ${nho}, kho ${that}`);
+    // hỏng xong kéo lại khi có mạng: lưu được
+    DB.students.filter(s => s.class_id === "c1").forEach((s, i) => { s.sort_order = i; }); k2("bustQueryCache()"); await k2("loadClasses()"); const cu = em();
+    const bao = await gomBao(async () => { await viec[0][4](); await choKeo(); });
+    if (em() === cu || em() !== khoEm() || !bao.some(b => /^✓/.test(b))) loi.push(`kéo lại khi có mạng: màn ${em()}, kho ${khoEm()}, báo ${JSON.stringify(bao)}`);
+    return xetLoi(loi);
+  }));
+  await check("D1 A46: Sắp xếp lớp › Lưu → dãy lớp đổi ngay khi báo đã lưu; ghi hụt → báo, dãy lớp theo kho, bảng còn mở để bấm lại; hết chữ 'chip'", () => voiKhoK2(async () => {
+    const loi = []; DB.classes.splice(0, DB.classes.length, ...["A", "B", "C"].map((x, i) => ({ id: i ? "cS" + x : "c1", name: "Lớp " + x, sort_order: i, level: null })));
+    const day = () => [...k2d.querySelectorAll("#cls-chips [data-class-name]")].map(chuNDT).join(",");
+    k2("bustQueryCache()"); await k2("loadClasses()"); k2("moSapXepLop()");
+    if (/chip/.test(k2d.getElementById("panel-than").textContent)) loi.push("còn chữ 'chip'");
+    k2("doiChoLop(0, 1)"); const luc = [];
+    k2("window._t0 = toast"); K2.win._t1 = (m, e) => { luc.push([m, day()]); return k2("_t0")(m, e); }; k2("toast = _t1");
+    try { await k2("luuThuTuLop()"); await wait(60); } finally { k2("toast = _t0"); }
+    if (luc.find(x => /Đã lưu/.test(x[0]))?.[1] !== "Lớp B,Lớp A,Lớp C") loi.push("lúc báo đã lưu, dãy lớp: " + JSON.stringify(luc));
+    k2("moSapXepLop(); doiChoLop(1, 1)"); xoaToast();
+    await khiHong(LOI_GHI, ["classes"], async () => { await k2("luuThuTuLop()"); await wait(60); });
+    if (day() !== "Lớp B,Lớp A,Lớp C") loi.push("ghi hụt mà dãy lớp: " + day());
+    if (!/Chưa lưu được/.test(toastK2())) loi.push("ghi hụt báo: " + toastK2());
+    if ([...k2d.querySelectorAll("#panel-than .sx-ten")].map(chuNDT).join(",") !== "Lớp B,Lớp C,Lớp A") loi.push("ghi hụt mà mất thứ tự vừa xếp");
+    k2("dongPanel()"); return xetLoi(loi);
+  }));
+  await check("D1 A45: Khoá / Mở khoá lúc mạng chậm → dòng em đổi khi ghi xong; Khoá, Xoá báo rõ việc và tên em; ghi hụt thì nói chưa khoá", () => voiKhoK2(async () => {
+    const loi = [], ten = DB.students.find(s => s.id === "s2").display_name, dong = () => k2d.querySelector('#cls-cards [data-stu="s2"]')?.textContent || "";
+    const bam = nhan => { k2("menuHocSinh({ stopPropagation(){}, currentTarget: document.body }, 's2')"); [...k2d.querySelectorAll("#hs-menu button")].find(b => chuNDT(b) === nhan).click(); };
+    DB.students.find(s => s.id === "s2").is_active = true; k2("bustQueryCache()"); await k2("loadClasses()");
+    let bao = await gomBao(() => ghiCham("students", 420, async () => { bam("Khóa tài khoản"); await wait(560); }));
+    if (!/đã khóa/.test(dong())) loi.push("khoá xong mà dòng em không đổi");
+    if (!bao.some(b => b.includes("Đã khóa tài khoản " + ten))) loi.push("khoá báo: " + JSON.stringify(bao));
+    bao = await gomBao(async () => { bam("Mở khóa tài khoản"); await wait(350); });
+    if (/đã khóa/.test(dong()) || !bao.some(b => b.includes("Đã mở khóa tài khoản " + ten))) loi.push("mở khoá báo: " + JSON.stringify(bao));
+    bao = await gomBao(() => khiHong(LOI_GHI, ["students"], async () => { bam("Khóa tài khoản"); await wait(350); }));
+    if (/đã khóa/.test(dong()) || bao.filter(b => /^LỖI/.test(b)).length !== 1 || bao.some(b => /Đã khóa|^✓/.test(b))) loi.push("ghi hụt báo: " + JSON.stringify(bao));
+    bao = await gomBao(async () => { const p = k2("delStudent('s2')"); await bamHopK2(".btn-red"); await Promise.race([p, wait(300)]); });
+    if (DB.students.some(s => s.id === "s2")) loi.push("phép thử chưa bấm được Xoá");
+    if (!bao.some(b => b.includes("Đã xóa") && b.includes(ten))) loi.push("xoá báo: " + JSON.stringify(bao));
+    return xetLoi(loi);
+  }));
+  await check("D1 A31: mở chuông lúc mạng chậm rồi Duyệt → việc đã duyệt không hiện lại, số chuông không nhảy", () => voiKhoK2(async () => {
+    const loi = []; Object.assign(DB.srs_states.find(r => r.student_id === "s1"), { self_retired: true, is_retired: false }); k2("bustQueryCache()");
+    let lan = 0;
+    await mangLech("study_sessions", c => /current_index/.test(c) && lan++ === 0, 220, async () => {
+      const cham = k2("loadNotifications(true)"); await wait(30);
+      await k2("acApproveAll('s1')"); await wait(110);
+      const xin = () => k2("_notis.some(n => /^self\\|s1/.test(n.key))") || k2("_ac.students.some(x => x.s.id === 's1' && x.pending)"), so = k2("_notis.length");
+      if (xin()) loi.push("vừa duyệt xong vẫn còn");
+      await cham; await wait(160);
+      if (xin()) loi.push("lượt cũ về sau: việc đã duyệt hiện lại");
+      if (k2("_notis.length") !== so || k2d.getElementById("bell-count").textContent !== String(so)) loi.push(`số chuông nhảy ${so} → ${k2("_notis.length")}`);
+    });
+    return lan ? xetLoi(loi) : "dựng sai cảnh: không có lượt chậm";
+  }));
+  await check("D1 A32: đọc hụt lượt học → chuông / Việc cần làm có băng báo + Thử lại; bảng 'Chưa vào làm bài hôm nay' không ghi 'Không có em nào — tốt'", () => voiKhoK2(async () => {
+    const loi = [], bang = () => k2d.querySelector('[data-cb="chuong-bao"]');
+    k2("bustQueryCache(); _kemHetCau = false; pgStat = {}");
+    await khiHong(LOI_DOC, ["question_attempts"], async () => {
+      await k2("loadNotifications()"); if (!bang()?.querySelector(".cb-btn")) loi.push("chuông thiếu em im ắng mà không báo");
+      for (const loai of ["chua-hoc-hom-nay", "im-ang"]) {
+        await k2(`moDsHocSinh('${loai}')`); const chu = chuNDT(k2d.querySelector(".panel-truot"));
+        if (/Không có em nào|\b0 em/.test(chu)) loi.push(`${loai}: "${chu.slice(0, 90)}"`);
+        if (!/Thử lại/.test(chu)) loi.push(loai + ": không có Thử lại");
+      }
+    });
+    k2("bustQueryCache()"); k2d.getElementById("btn-thu-lai-panel")?.click(); await wait(200);
+    if (/Chưa tải được/.test(k2d.querySelector(".panel-truot")?.textContent || "")) loi.push("có mạng lại, Thử lại không ăn");
+    await k2("loadNotifications()"); if (bang()) loi.push("có mạng lại mà băng còn");
+    k2("dongPanel()"); return xetLoi(loi);
+  }));
+  await check("D1 A37: web tự cho nghỉ từ quá hạn mà hỏng giữa chừng → chuông có dòng báo, có lối mở Tiến độ", () => voiKhoK2(async () => {
+    DB.srs_states.length = 0;
+    for (let i = 0; i < 150; i++) DB.srs_states.push({ id: "aq" + i, student_id: "s1", word_id: "aqw" + i, stage: 1, correct_days: 0, lapses: 0, is_retired: false, self_retired: false, auto_qua_han: true, next_review_date: ds(-40) });
+    k2("bustQueryCache()"); LOI_GHI.srs_states = { message: "mạng chập", chi: "update", bo: 1 };
+    try { await k2("loadNotifications()"); } finally { delete LOI_GHI.srs_states; }
+    if (DB.srs_states.filter(r => r.is_retired).length !== 100) return "dựng sai cảnh: " + DB.srs_states.filter(r => r.is_retired).length;
+    const i = k2("_notis.findIndex(n => /cho nghỉ/.test(n.html))"); if (i < 0) return "chuông không có dòng nào";
+    if (/Đã cho nghỉ/.test(k2(`_notis[${i}].html`))) return "báo như đã xong: " + k2(`_notis[${i}].html`);
+    k2(`notiGo(${i})`); await wait(150);
+    return !k2d.getElementById("tab-progress").classList.contains("hidden") ? true : "bấm không mở Tiến độ";
+  }));
+  await check("D1 A64: Cài đặt lưu hai lần rồi tải lại → đủ 9 ô đúng số vừa lưu (kho giả cấp mã riêng cho từng dòng)", () => voiKhoK2(async () => {
+    DB.app_config.length = 0; const o = () => ["intervals", "rounds", "lapsefactor", "lapseth", "reuse", "stagew", "accw", "lowq", "fcbonus"].map(x => k2d.getElementById("cfg-" + x).value).join("|");
+    await k2("loadSrsConfig()"); await k2("saveSrsConfig()"); datO({ "cfg-rounds": "4", "cfg-reuse": "9" }); const dung = o(); await k2("saveSrsConfig()");
+    try { await k2("loadSrsConfig()"); } catch (e) { return "tải lại nổ: " + e.message; }
+    const r = o(); DB.app_config.length = 0; k2("V3_CONFIG = null"); return r === dung ? true : `${r}, đúng là ${dung}`;
+  }));
   // ---- hết D1-T ----
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết
   await Promise.all(pending);

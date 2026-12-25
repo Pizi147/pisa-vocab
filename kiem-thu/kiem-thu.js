@@ -178,6 +178,10 @@ function locCot(o, cols) {
   return ra;
 }
 
+// Mã riêng cho từng dòng thêm. Bản cũ lấy Date.now(): nhiều lệnh thêm trong cùng mili giây ra CÙNG mã, lệnh sửa sau đó
+// ghi nhầm dòng — "Cài đặt trống sau khi lưu" (A64, 25/12) là do đây, không phải lỗi web.
+let _soMaMoi = 0;
+const maMoi = dau => dau + Date.now() + String(++_soMaMoi).padStart(6, "0");
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
   // ⚠️ THƯ VIỆN THẬT BẮT .select() ĐỨNG TRƯỚC MỌI BỘ LỌC.
@@ -326,7 +330,7 @@ function makeQuery(table) {
       }
       const viPham = arr.find(r => viPhamCheck(table, r));
       if (viPham) { rows = []; this._dupErr = viPhamCheck(table, viPham); return this; }
-      arr.forEach((r, i) => { r.id = r.id || table + "_new" + (Date.now() + i); (DB[table] = DB[table] || []).push(r); });
+      arr.forEach((r, i) => { r.id = r.id || maMoi(table + "_new"); (DB[table] = DB[table] || []).push(r); });
       rows = arr; return this; },
     // rows là BẢN SAO nên phải ghi ngược vào DB gốc, không thì update/delete
     // chỉ sửa bản sao và mọi phép thử "ghi rồi đọc lại" đều sai.
@@ -349,7 +353,7 @@ function makeQuery(table) {
       arr.forEach((r, i) => {
         const cu = src.find(x => keys.every(k => String(x[k]) === String(r[k])));
         if (cu) { if (!boQuaTrung) Object.assign(cu, r); out.push({ ...cu }); }
-        else { r.id = r.id || table + "_up" + (Date.now() + i); src.push(r); out.push({ ...r }); }
+        else { r.id = r.id || maMoi(table + "_up"); src.push(r); out.push({ ...r }); }
       });
       rows = out; return this;
     },
@@ -4454,7 +4458,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "update" };
       const r = await A.win.eval(`(async function(){
         selectedSets.clear(); selectedSets.add("set1"); selectedSets.add("set2");
-        const g = document.getElementById("set-bulk-group"); if (g) g.value = "";
+        const g = document.getElementById("set-bulk-group"); if (g) g.value = "__none";   // "" = chưa chọn thư mục, nay bị chặn trước khi ghi (D1 A56)
         await bulkSetGroup();
         const t = document.getElementById("toast");
         return JSON.stringify({ noi: t ? t.textContent : "", con: selectedSets.size });
@@ -4508,7 +4512,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       LOI_GHI.srs_states = { message: "mạng chập chờn", chi: "update" };
       const r = await A.win.eval(`(async function(){
         selected.clear(); selected.add("w1"); selected.add("w2");
-        const d = document.createElement("input"); d.id = "sch-date"; d.value = "2026-09-01";
+        const d = document.createElement("input"); d.id = "sch-date"; d.value = addDaysStr(3);   // ngày đã qua nay bị chặn trước khi ghi (D1 A65)
         document.body.appendChild(d);
         try { await doBulkSchedule(); } catch (e) {}
         const t = document.getElementById("toast");
