@@ -966,7 +966,8 @@ function soTuRong() {
            due: 0, overdue: 0, maxOverdue: 0, soMax: 0, doneOn: null };
 }
 // Cộng n từ cùng trạng thái st vào g. pctNho: mức nhớ KHÔNG cộng 5% thẻ ("nhớ tốt") · pct: mức nhớ đang hiện ("còn yếu").
-// moc (mocChoToiLuot): từ quá hạn đang chờ tới lượt thì không tính là quá hạn. total do nơi gọi điền.
+// moc (mocChoToiLuot): từ quá hạn đang chờ tới lượt thì không tính là quá hạn — chỉ Tiến độ dùng (G2); nhãn thẻ bộ phải
+// bằng số từ trong mục "Quá hạn N ngày", mà mục ấy có cả từ chờ. total do nơi gọi điền.
 function congTuEm(g, st, pctNho, { pct = pctNho, n = 1, moc = null } = {}) {
   if (!laTuDaHoc(st)) g.unfinished += n;
   if (laChoDuyet(st)) g.pending += n;
@@ -4721,8 +4722,8 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
     }
     (byMode[s.mode] = byMode[s.mode] || []).push(s.id);
   });
-  // Với mỗi mục đã làm xong ít nhất 1 lượt: đếm các từ hiện đang SAI để mời làm lại
-  const wrong = {};
+  // Với mỗi mục đã làm xong ít nhất 1 lượt: đếm các từ hiện đang SAI để mời làm lại (boQua: phần Bỏ qua trong đó)
+  const wrong = {}, boQua = {};
   // ⚠️ HAI TẬP MỤC KHÁC NHAU, ĐỪNG GỘP.
   //
   // `daTraLoi` (từ nào ĐÃ THẬT SỰ được hỏi) phải tính cho MỌI mục có lượt hoàn
@@ -4769,12 +4770,13 @@ async function reviewBucketStatus(studentId, ngay = todayStr()) {
       if (r === "correct") return;
       const [m, wid] = k.split("|");
       (wrong[m] = wrong[m] || new Set()).add(wid);
+      if (r === "skipped") (boQua[m] = boQua[m] || new Set()).add(wid);
     });
   }
   // byMode: mọi phiên theo từng mục · doneIds: chỉ phiên đã làm xong
   // daQuaNgay: đang hỏi về một NGÀY ĐÃ QUA (buổi ôn vắt qua nửa đêm — V8). Lượt 2-3
   // của ngày đó không còn mở được nữa, nên trangThaiMucOn nới "đủ lượt" — xem ở đó.
-  return { inProg, done, wrong, byMode, doneIds, thieu, daTraLoi, luotBoQua, ngay, daQuaNgay: ngay < todayStr() };
+  return { inProg, done, wrong, boQua, byMode, doneIds, thieu, daTraLoi, luotBoQua, ngay, daQuaNgay: ngay < todayStr() };
 }
 const REVIEW_MAX_ROUNDS = 3;   // lượt 1 = tất cả từ · lượt 2-3 = chỉ làm lại câu sai
 // Một lượt có từ 80% câu Bỏ qua trở lên = "bấm Bỏ qua cả lượt" — không tính cho chuỗi (G1 · R2#5, R3#3).
@@ -5593,16 +5595,42 @@ function mucCuaNgayCu(bk, lui, status) {
 // choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày 🧊".
 // ngayDau = getStudentActivity().ngayDau: để KHÔNG hứa chuỗi khi em chưa đủ 15/20 từ đang học (vòng 2 · K1).
 // chuoi, soNgayNghi = getStudentActivity().streak / .soNgayNghi: chuỗi đang 0 thì không có gì để "giữ" (B4, PG duyệt 23/12/2026).
-function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null, chuoi = null, soNgayNghi = 0) {
+// soNgayHut = số ngày không có chuỗi tính tới hôm qua (nghỉ hay làm dở đều kể) — để nói vì sao đứt (B6, 25/12/2026).
+function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null, chuoi = null, soNgayNghi = 0, soNgayHut = 0) {
   const bang = (dongBang || []).filter(d => d >= addDaysStr(-6)).pop();   // 7 ngày: hôm nay + 6 ngày trước
-  const cau = _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi);
-  return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi tuần 1 ngày).` : cau;
+  const cau = _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi, soNgayHut);
+  return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi 7 ngày được giữ 1 lần).` : cau;
 }
-function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi) {
-  if (daCo) return "✓ Hôm nay em đã giữ được chuỗi.";
+// Việc bắt buộc còn lại CHỈ là làm lại từ sai / từ Bỏ qua → { sai, boQua } (số từ); còn mục chưa đụng hay bài dở → null.
+// "đã làm 3/3 từ" cạnh nút "Ôn tập hôm nay — 2 từ" từng không nói 2 từ ấy là gì (B7 · A22, 25/12/2026).
+function tuCanLamLai(bk, status) {
+  let sai = 0, boQua = 0;
+  for (const k of ["od2", "od1", "today"]) {
+    if (!(bk?.[k] || []).length || xongBatBuoc(k, bk, status)) continue;
+    const t = trangThaiMucOn(k, bk, status);
+    if (!t.soLuotXong || t.dangDo || t.chuaHoi.length) return null;
+    const bo = status.boQua?.[k] || _EMPTY_SET;
+    t.conSai.forEach(id => bo.has(id) ? boQua++ : sai++);
+  }
+  return sai + boQua ? { sai, boQua } : null;
+}
+function chuLamLai(l, viec = "") {
+  const de = viec && ` để ${viec}`;
+  return !l.sai ? `Còn ${l.boQua} từ em bỏ qua — làm lại${de}.`
+    : `Còn ${l.sai} từ sai${l.boQua ? ` và ${l.boQua} từ em bỏ qua` : ""} cần làm lại${de}.`;
+}
+// Vì sao chuỗi về 0. Hụt đúng 1 ngày mà vẫn đứt thì chỉ có thể là 7 ngày qua đã được giữ một lần (demChuoi).
+function lyDoDutChuoi(soNgayNghi, soNgayHut) {
+  if (soNgayHut === 1) return ` Hôm qua em ${soNgayNghi ? "nghỉ" : "chưa xong phần ôn"}, mà 7 ngày qua đã được giữ chuỗi 1 lần rồi nên chuỗi tính lại từ đầu.`;
+  if (soNgayNghi > 0) return ` Em nghỉ ${soNgayNghi} ngày nên chuỗi tính lại từ đầu.`;
+  return soNgayHut > 1 && soNgayHut <= 7 ? ` ${soNgayHut} ngày qua em chưa xong phần ôn nên chuỗi tính lại từ đầu.` : "";
+}
+function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi, soNgayHut) {
+  const lamLai = status?.done && tuCanLamLai(bk, status);
+  if (daCo) return "✓ Hôm nay em đã giữ được chuỗi." + (lamLai ? " " + chuLamLai(lamLai) : "");
   const moc = mocTuChuoi(ngayDau);
   // Nói VIỆC CẦN LÀM, không nói luật (người dùng thử 24/12, B5: "cần ít nhất 20 từ đang học" em không biết phải làm gì)
-  if (bk?.soTuDangHoc < moc) return `Học thêm ${moc - bk.soTuDangHoc} từ mới thì ngày ôn được cộng vào chuỗi.`;
+  if (bk?.soTuDangHoc < moc) return (lamLai ? chuLamLai(lamLai) + " " : "") + `Học thêm ${moc - bk.soTuDangHoc} từ mới thì ngày ôn được cộng vào chuỗi.`;
   // Mục đã làm mà từ đã rời danh sách đến hạn vẫn tính là CÓ VIỆC — như ghiDauXongFlow.
   const gd = {};
   ["od2", "od1", "today"].forEach(k => {
@@ -5613,16 +5641,19 @@ function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi) {
   const xong = xongFlowBatBuoc(bk, status);
   if (xong === null) return "Hôm nay không có bài ôn — chuỗi vẫn giữ nguyên.";
   if (xong) return "Em đã xong phần ôn hôm nay.";
+  const boQuaHet = " Lượt vừa rồi em bấm Bỏ qua gần hết nên chưa được tính.";
+  if (lamLai) return chuLamLai(lamLai, choGiu > 0 ? `giữ chuỗi ${choGiu} ngày 🧊` : chuoi === 0 ? "bắt đầu chuỗi mới" : "giữ chuỗi")
+    + (["od2", "od1", "today"].some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status)) ? boQuaHet : "");
   if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày 🧊`;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
   // Chỉ mục CHƯA đủ cho chuỗi — lượt phụ của mục quá hạn đã đủ 1 lượt không phải điều kiện giữ chuỗi.
   const tu = coViec.filter(k => !duChoChuoi(k, bk, status))
     .reduce((n, k) => n + (gd[k][0] === 1 ? 0 : demConLai(k, bk, status).tu), 0);
   const boQua = coViec.some(k => (status.luotBoQua?.[k] || 0) > 0 && !duChoChuoi(k, bk, status));
-  const them = boQua ? " Lượt vừa rồi em bấm Bỏ qua gần hết nên chưa được tính." : "";
+  const them = boQua ? boQuaHet : "";
   const viec = chuoi === 0 ? "bắt đầu chuỗi mới" : "giữ chuỗi";
   if (tu > 0) return `Ôn xong là ${viec} 🔥` + them   // B3 20/12: số từ đã nằm trên nút ngay dưới
-    + (chuoi === 0 && soNgayNghi > 0 ? ` Em nghỉ ${soNgayNghi} ngày nên chuỗi tính lại từ đầu.` : "");
+    + (chuoi === 0 ? lyDoDutChuoi(soNgayNghi, soNgayHut) : "");
   return boQua ? "Hôm nay chưa giữ được chuỗi: lượt ôn này em bấm Bỏ qua gần hết nên chưa được tính. Em làm lại nhé."
                : `Làm xong phần ôn hôm nay để ${viec}.` + them;
 }
@@ -5779,6 +5810,7 @@ async function _getStudentActivityThat(studentId, nDays) {
   // Chuỗi vừa đứt VÌ NGHỈ: số ngày từ hôm có chuỗi gần nhất tới hôm qua. Quãng đó có hôm em làm bài (dở) thì là 0 —
   // không nói "em nghỉ" với em vẫn học. Hôm nay đã làm câu nào rồi thì cũng thôi nhắc.
   const chuoiCuoi = [...days].filter(d => d < today).sort().pop();
+  const soNgayHut = !duDuLieu || streak || dem.choGiu || todayCount || !chuoiCuoi ? 0 : daysBetweenStr(chuoiCuoi, today) - 1;
   const soNgayNghi = !duDuLieu || streak || todayCount || !chuoiCuoi || lanHocTruoc > chuoiCuoi ? 0 : daysBetweenStr(chuoiCuoi, today) - 1;
   const best = Math.max(0, ...Object.values(dem.theoNgay));   // chuỗi dài nhất từng đạt
   // ⚠️ null CHỨ KHÔNG PHẢI 0. 0 nghĩa là "em đứt chuỗi rồi"; null nghĩa là
@@ -5796,13 +5828,12 @@ async function _getStudentActivityThat(studentId, nDays) {
            ngayDongBang: duDuLieu ? dem.ngayDongBang : [],
            // hôm qua hụt, còn đóng băng → làm xong hôm nay thì giữ được chuỗi bấy nhiêu ngày (chip + khối Hôm nay)
            choGiuChuoi: duDuLieu ? dem.choGiu : 0,
-           soNgayNghi, ngayDau: duDuLieu ? ngayDau : null };
+           soNgayNghi, soNgayHut, ngayDau: duDuLieu ? ngayDau : null };
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
 // {setId: soTuRong()} — luật đếm: congTuEm. unfinished = số từ CHƯA HỌC.
-// mocP (tuỳ chọn): lời hứa ra mocChoToiLuot — từ quá hạn đang chờ tới lượt không vào nhãn "quá hạn", như Tiến độ.
-async function getSetStats(studentId, setIds, sets, mocP = null) {
+async function getSetStats(studentId, setIds, sets) {
   const stats = {};
   setIds.forEach(id => stats[id] = soTuRong());
   if (!setIds.length) return stats;
@@ -5855,7 +5886,6 @@ async function getSetStats(studentId, setIds, sets, mocP = null) {
       .gte("answered_at", mocFodTrangEm())
       .order("answered_at", { ascending: false }).order("id"))
   ]);
-  const moc = await mocP;
   const words = dm.tu || [];
   // ⚠️ TỔNG SỐ TỪ lấy từ `dem` chứ KHÔNG đếm danh sách. Khi kho đã chạy V23,
   // danh sách chỉ còn từ CỦA EM — đếm nó thì bộ em chưa đụng tới hiện "0 từ",
@@ -5890,7 +5920,7 @@ async function getSetStats(studentId, setIds, sets, mocP = null) {
     // con số thật để quyết định dạy lại hay giao thêm.
     // Chuẩn chặt (bậc 5 + đủ ngày đúng) mất hơn 55 ngày mới đạt nên thẻ bộ từ của
     // em sẽ treo mãi ở 0. Chỉ đổi cách HIỂN THỊ — lịch ôn vẫn chạy theo isMastered.
-    congTuEm(g, s, memoryPercentV3(cfg, s, fodTheoTu[s.word_id] || [], false), { moc });
+    congTuEm(g, s, memoryPercentV3(cfg, s, fodTheoTu[s.word_id] || [], false));
     // Em học xong CẢ BỘ vào ngày em học nốt từ cuối cùng → lấy ngày MUỘN NHẤT
     // trong các "ngày học đầu" của từng từ.
     const nd = ngayHocDau[s.word_id];

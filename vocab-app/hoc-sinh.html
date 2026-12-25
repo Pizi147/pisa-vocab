@@ -610,10 +610,9 @@
       grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline) || compareSets(a, b));
       const today = todayStr();
       if (choLamTiepHomQua()) await layBuckets().catch(() => {});   // vá dấu hôm qua TRƯỚC khi đọc chuỗi (vaDauHomQua)
-      const actP = getStudentActivity(student.id);
       const [setStats, act] = await Promise.all([
-        getSetStats(student.id, mySets.map(s => s.id), mySets, actP.then(mocCho, () => null)),
-        actP,
+        getSetStats(student.id, mySets.map(s => s.id), mySets),
+        getStudentActivity(student.id),
         napTuMoiTuan()          // nạp mốc 45/60 cùng lúc, không nối tiếp cho chậm trang
       ]);
       // lời chào nhỏ + tên to (Pop sticker: tên là thứ to nhất đầu trang)
@@ -1561,7 +1560,7 @@
       veMucTieu({ need, doneW, con: dem.tu, xong: !urgent,
                   thieuTu: !coHomNay && bk.soTuDangHoc < mocTuChuoi(_homeAct?.ngayDau),
                   chuoi: homQuaDo ? `Em còn dở buổi ôn hôm qua — làm tiếp ${coHomQua ? "được tới 3 giờ sáng" : "trước 3 giờ sáng để giữ chuỗi"}.`
-                    : loiGiuChuoi(bk, status, coHomNay, _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi, _homeAct?.ngayDau, _homeAct?.streak, _homeAct?.soNgayNghi) });
+                    : loiGiuChuoi(bk, status, coHomNay, _homeAct?.ngayDongBang, _homeAct?.choGiuChuoi, _homeAct?.ngayDau, _homeAct?.streak, _homeAct?.soNgayNghi, _homeAct?.soNgayHut) });
 
       // Chi tiết từng mục đã chuyển sang tab "Ôn tập". Ở trang chủ chỉ còn MỘT
       // lối vào kèm dòng tóm tắt — không dựng lại panel để tránh hai nơi cùng
@@ -1865,8 +1864,8 @@
         const tdOk = td.filter(a => a.result === "correct").length;
         // Pop sticker 11/2026: CÙNG khuôn dòng từ với chi tiết bộ (dongTuHtml) — ô bậc
         // I–V, nút nghe biểu tượng — chỉ khác phần cuối: kết quả hôm nay thay hàng nút.
-        const bac = Math.max(0, Math.min(5, w._srs?.stage ?? 0));
-        const tipBac = bac ? `Bậc nhớ ${bac}/5` : "Chưa học — chưa vào lịch ôn";
+        const bac = bacHien(w._srs);
+        const tipBac = bac ? `Bậc nhớ ${bac}/5` : "Chưa học";
         return `<div class="word-row" data-tu="${w.id}">
           <div class="w-head">
             <span class="term">${esc(w.term)}
@@ -1874,7 +1873,7 @@
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
           ${oBacHtml(bac, tipBac)}
-          <div class="w-state">${cumNgayHtml(w._srs, null)}</div>
+          <div class="w-state">${lichTuHtml(w, curReviewBucket)}</div>
           <div class="w-body">${senses}</div>
           <div class="w-meta">
             <div class="stat-line">${td.length ? `hôm nay <b>${tdOk}/${td.length}</b> đúng` : "hôm nay chưa làm"}</div>
@@ -2075,8 +2074,8 @@
         // Ô BẬC NHỚ I–V (Pop sticker 11/2026): ô vuông màu bên phải dòng, bậc thấp
         // san hô → bậc 5 bạc hà. Số La Mã để không lẫn với số "58%" của thanh mức nhớ
         // ngay dưới. (Trang thầy/cô ghi "3/5" — PG chốt 08/2026 cho bảng của thầy/cô.)
-        const bac = Math.max(0, Math.min(5, st?.stage ?? 0));
-        const tipBac = bac === 0 ? "Chưa học — chưa vào lịch ôn"
+        const bac = bacHien(st);
+        const tipBac = bac === 0 ? "Chưa học"
           : `Bậc nhớ ${bac}/5${st?.recover_stage ? ` — vừa làm sai nên lùi bậc, làm đúng lại sẽ về bậc ${st.recover_stage}` : ""}`;
         // Pop sticker đợt 2 (critique 18/11/2026): dòng từ từng nói trạng thái BỐN lần —
         // ô bậc, nhãn "Đang ôn/Đã thuộc", thanh %, nhãn lịch. Nay chỉ còn MỘT tín hiệu
@@ -2092,16 +2091,7 @@
           </div>
           ${oBacHtml(bac, tipBac)}
           <div class="w-state">
-            ${retired ? `<span class="badge">${icon("x")} đã cho nghỉ</span>`
-              // Nhãn nói ĐÚNG TÊN MỤC đang chứa từ, cùng lời với lời báo khi chạm từ ở Tiến độ (V3). Từ của mục quá hạn mà em vừa
-              // ôn xong thì hết quá hạn → giữ nhãn cũ.
-              : cumNgayHtml(st, /^od/.test(oTrongBaiOn.get(w.id) || "") && denHanRoi(st)
-                  ? `<span class="badge red" title="Từ này đang nằm trong mục này của Ôn tập">${icon(ICON_MUC_ON[oTrongBaiOn.get(w.id)])} ${BUCKET_META[oTrongBaiOn.get(w.id)].title}</span>`
-                : oTrongBaiOn.has(w.id)
-                  ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`
-                  : oXepHang.has(w.id)
-                    ? `<span class="badge" title="Mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ (mỗi mục ${curBuckets?.cap || CAP_ON_TAP}) cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
-                    : null)}${choDuyet ? NHAN_CHO_DUYET : ""}
+            ${retired ? `<span class="badge">${icon("x")} đã cho nghỉ</span>` : lichTuHtml(w, oTrongBaiOn.get(w.id), oXepHang.has(w.id))}${choDuyet ? NHAN_CHO_DUYET : ""}
           </div>
           <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>
           <div class="w-meta">
@@ -2109,6 +2099,25 @@
           </div>
         </div>`;
     }
+    // LỊCH CỦA MỘT TỪ — một hàm cho dòng từ trong bộ và trong danh sách mục ôn. muc = mục ôn hôm nay đang chứa từ.
+    function lichTuHtml(w, muc, xepHang) {
+      const st = w._srs, homNay = `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`;
+      const choLuot = `<span class="badge" title="Mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ (mỗi mục ${curBuckets?.cap || CAP_ON_TAP}) cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`;
+      // Từ máy đẩy vào bài ôn vì bộ trễ hạn: em CHƯA học nó, nên nói theo hạn của bộ, cùng số ngày với thẻ bộ (D1b)
+      if (st?.auto_qua_han) {
+        const han = mySets.find(s => s.id === w.set_id)?._deadline, tre = han ? daysBetweenStr(han, todayStr()) : 0;
+        const cho = muc ? homNay : xepHang ? choLuot : "";
+        return tre > 0 ? `<span class="badge red">${icon("calendar")} trễ hạn ${tre} ngày</span><span class="w-moc">chưa học${muc ? " · ôn hôm nay" : xepHang ? " · chờ tới lượt" : ""}</span>`
+                       : cho + `<span class="w-moc">chưa học</span>`;
+      }
+      // Nhãn nói ĐÚNG TÊN MỤC đang chứa từ, cùng lời với lời báo khi chạm từ ở Tiến độ (V3)
+      if (/^od/.test(muc || "") && denHanRoi(st))
+        return cumNgayHtml(st, `<span class="badge red" title="Từ này đang nằm trong mục này của Ôn tập">${icon(ICON_MUC_ON[muc])} ${BUCKET_META[muc].title}</span>`);
+      if (muc) return homNay;       // đã ở trong bài hôm nay thì thôi nói "ôn tiếp" / "lẽ ra ôn" (B9, thầy duyệt 25/12)
+      return cumNgayHtml(st, xepHang ? choLuot : null);
+    }
+    // Bậc đang hiện: từ máy đẩy lên bậc 1 mà em chưa trả lời lần nào thì vẫn là chưa học
+    const bacHien = st => st?.auto_qua_han ? 0 : Math.max(0, Math.min(5, st?.stage ?? 0));
     // MỘT CỤM NGÀY của dòng từ: (nhãn lịch nếu có) + mốc ngày chữ nhỏ. Không tới hạn
     // thì chỉ mốc ngày — "1 ngày nữa ôn" cạnh "ôn tiếp 19/11" là nói hai lần một chuyện.
     // nhan = nhãn riêng của trang (ôn hôm nay / chờ tới lượt); null = dùng overdueBadge.
@@ -2580,7 +2589,6 @@
     // Mốc "chờ tới lượt" của em (mocChoToiLuot) — nhãn "bỏ quên" trên thẻ bộ trừ phần chờ (G2).
     // null = chưa đọc được chuỗi → đếm thô như cũ, không đoán.
     let _mocChoEm = null, _veOTienDo = null;
-    const mocCho = act => { const giu = new Set(act.ngayChuoi || []); return act.streak == null ? null : mocChoToiLuot(d => giu.has(d)); };
     // Số của Tiến độ: từng bộ + tổng, đếm trên MỌI từ của bộ em được giao / đã học (_mine), không theo bộ lọc đang bấm.
     function demTienDo() {
       const bo = {}, tong = soTuRong();
@@ -2604,7 +2612,8 @@
       // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
       const [pg, act] = await Promise.all([loadMyProgress(student), getStudentActivity(student.id)]);
       pgData = pg;
-      _mocChoEm = mocCho(act);
+      const ngayGiu = new Set(act.ngayChuoi || []);
+      _mocChoEm = act.streak == null ? null : mocChoToiLuot(d => ngayGiu.has(d));
       renderMyProgress();
       const choCu = _pgChoCu; _pgChoCu = null;
       restoreOpen(document.getElementById("pg-body"), choCu);
@@ -2779,7 +2788,7 @@
             </button>
             <span class="wl-tags">
               ${xepHang ? `<span class="badge" title="Hôm nay đã đủ chỗ (mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ, mỗi mục ${curBuckets?.cap || CAP_ON_TAP}). Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
-                : od > 0 ? `<span class="badge red">${icon("alert")} ${od} ngày</span>`
+                : od > 0 && !(od < 3 && mucCuaTu(r.id) === "today") ? `<span class="badge red">${icon("alert")} ${od} ngày</span>`
                 : canOn ? `<span class="badge orange">${icon("flame")} cần ôn</span>` : ""}
               ${daTat ? `<span class="badge">đã cho nghỉ</span>` : choDuyetTu ? `<span class="badge" title="Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} chờ duyệt</span>` : ""}
               ${p !== null ? `<span class="badge">${r._agg.correct}/${t}</span>` : ""}
@@ -4245,6 +4254,8 @@
     // hiện tối đa `cho` nút; nút hành động dư + hàng ĐI ĐÂU (.nut-hang.phu) gom vào
     // một <details> "Đi đâu khác" — native, bàn phím / trình đọc màn hình tự lo.
     // Đầu màn vẫn có nút ✕ để về.
+    // Còn từ sai mà hết lượt: nút mờ nói rõ mai làm tiếp, như danh sách mục ở Ôn tập (B8, thầy duyệt 25/12)
+    const NUT_HET_LUOT = `<button class="btn-ghost dam" disabled>${icon("check")} Hết lượt hôm nay — mai ôn tiếp</button>`;
     function nutXongHtml(chinh, hangDiDau, cho = 3) {
       const co = chinh.filter(Boolean), du = co.slice(cho).join("");
       return `<div class="nut-hang">${co.slice(0, cho).join("")}</div>
@@ -4331,7 +4342,7 @@
       const roundsLeft = REVIEW_MAX_ROUNDS - (st.done[bucketKey] || 0);
       const retryBtn = (wrongN && roundsLeft > 0)
         ? `<button class="btn-sun" onclick="moMucOn('${bucketKey}')"><span class="nut-chu">Làm lại ${wrongN} từ sai</span><span class="nut-phu">Còn ${roundsLeft} lượt hôm nay</span></button>`
-        : "";
+        : wrongN ? NUT_HET_LUOT : "";
       const tong = r.correct + r.wrong + r.skipped;
       const msg = !tong ? ""
         : !wrongN
@@ -4396,7 +4407,7 @@
         `<button class="${_veTu === key ? "btn-ghost dam" : "btn-ghost"}" onclick="${goi}">${icon(ico)} ${chu}</button>`;
       // Pop sticker đợt 2: thứ tự = chúc mừng (nếu xong hết) → số đúng/sai
       // → tối đa 3 nút (tính cả nút trong khối chúc mừng) → "Đi đâu khác".
-      const nutFc = `<button class="${retryBtn || nutMucKhac.length || khoiCoNut ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>`;
+      const nutFc = `<button class="${(retryBtn && roundsLeft > 0) || nutMucKhac.length || khoiCoNut ? "btn-ghost" : "btn-sun"}" onclick="moTheOnTap('${bucketKey}')">${icon("cards")} Xem flashcard</button>`;
       document.getElementById("session-area").innerHTML = `
         <div class="card man-xong">
           ${khoiXong}

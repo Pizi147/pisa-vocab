@@ -215,6 +215,18 @@ module.exports = {
       if (/Trễ hạn/.test(d.cuoi.theBo["Bộ A"].nhan.join())) loi.push("đã học hết mà ghi trễ hạn: " + d.cuoi.theBo["Bộ A"].nhan.join());
       if (i === 4 && (ct.nghi !== 1 || ct.learned !== 24 || !/24 đang học · 1 đã cho nghỉ/.test(d.cuoi.theBo["Bộ A"].mo))) loi.push("thầy duyệt xong: " + d.cuoi.theBo["Bộ A"].mo);
       return loi; } },
+  // D2 B14: 0:10 còn buổi dở của hôm qua → tab Ôn tập nói cùng buổi với Trang chủ; quá 3 giờ sáng thì cả hai thôi nhắc
+  hubQuaDem: { ta: "ôn dở lúc 23:50, 0:10 mở Ôn tập, 3:05 mở lại", gio: 23, phut: 50, soNgay: 2, dung: k => k.bo("A", 20), khongCuoi: true, hoc: async (k, i) => {
+      if (!i) return k.lam('return await __bai("A");');
+      await k.lam('return await __on("today", 5);');
+      const doc = async gio => { k.datGio(n(2), ...gio); k.P.win.close(); k.P = await k.moTrang();
+        return k.lam(`await showHome(); const c = id => document.getElementById(id).textContent.replace(/\\s+/g, " ").trim(); const nha = c("cta-main"); await showReviewHub();
+          return { nha, tong: c("rh-tong"), khoi: [...document.querySelectorAll("#rh-khoi .rh-box")].map(e => e.textContent.replace(/\\s+/g, " ").trim()) };`); };
+      const so = t => (t.match(/còn (\d+) câu/) || [])[1], a = await doc([0, 10]), muc = a.khoi.find(x => /Ôn tập hôm nay/.test(x)) || "";
+      if (!/Làm tiếp bài đang dở/.test(a.nha)) k.bao("dựng sai cảnh, Trang chủ 0:10: " + a.nha);
+      if (!/Làm tiếp bài đang dở/.test(a.tong)) k.bao("0:10 nút Ôn tập: " + a.tong);
+      if (!/Làm tiếp — còn \d+ câu/.test(muc) || so(muc) !== so(a.nha) || !/hôm qua/.test(muc)) k.bao(`0:10 mục: ${muc} — Trang chủ: ${a.nha}`);
+      const b = await doc([3, 5]); if (/Làm tiếp/.test(b.nha + b.tong + b.khoi.join())) k.bao("3:05 còn mời làm tiếp buổi hôm qua: " + JSON.stringify(b)); } },
   sangHub: { ta: "ôn xong bấm thẳng tab Ôn tập (không qua trang chủ)", soNgay: 3, dung: k => k.bo("A", 20), hoc: async (k, i) => {
       if (!i) return k.lam('return await __bai("A");');
       await het(k); const t = await k.lam('await showReviewHub(); return document.getElementById("rh-sub").textContent;');

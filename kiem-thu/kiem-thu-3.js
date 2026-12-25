@@ -838,6 +838,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   await kbNgay("ôn xong bấm thẳng tab Ôn tập: không ghi 'em đã làm 0 từ'", "sangHub", { soThay: false });
   const d2Ngay = (ten, kb, o) => kbNgay("— D2 " + ten, kb, { soThay: false, ...o });
   await d2Ngay("B1 · B3: xin nghỉ → rút → xin lại lúc 0:05 → thầy duyệt → bỏ ngày → học lại: Trang chủ, chi tiết bộ, Tiến độ cùng số mỗi ngày", "xinNghiRut");
+  await d2Ngay("B14: 0:10 còn buổi dở của hôm qua → tab Ôn tập ghi 'Làm tiếp', cùng số câu với Trang chủ; 3:05 thì thôi", "hubQuaDem");
   await check("VÒNG 2 K1 Tiến độ: nhịp học là 7 NGÀY trượt nên ghi '7 ngày qua', không ghi 'Tuần này'; vắng 1 tuần không gọi là 'tuần đầu tiên'", () => {
     const chu = o => { S.win.eval(`veNhipHoc(${JSON.stringify(o)})`); return sd.getElementById("pg-nhip").textContent; };
     const t = [chu({ tuanNay: 40, tuanTruoc: 30 }), chu({ tuanNay: 12, tuanTruoc: 0 })];
