@@ -26,3 +26,12 @@
 
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · riêng phần này: tìm `D1 ` trong kết quả.
+
+## Kết quả kiểm (commit 96fa750, chạy đủ một lần, mã thoát 0 cả năm)
+logic 1282 · SQL 185 · trình duyệt 347 · sao lưu 15 · bản gói (`test:mobile:goi`) 347 — 0 lỗi. Riêng `D1 …` phía thầy: 25 (logic) + 7 (Chromium thật).
+Đã xem ảnh trên web giả 390 + 1366, chủ yếu nền sáng, vài màn nền tối: Bộ từ đang chọn · Kho câu có câu tắt · hộp "Ẩn hết các việc?" · Tổng quan sau khi ẩn · Các mục đã ẩn · Rà soát trùng · từ mới giao (chỉ 1366).
+
+## Còn chưa chắc
+- Chưa thử trên kho thật và điện thoại thật. "Ai đang sai câu này?": kết luận thiếu cột là đọc từ `sql/`, chưa hỏi kho thật.
+- Bốn phép thử cũ phải sửa cảnh dựng (hạn đã qua, thư mục trống, nút ẩn hết nay hỏi lại, sổ đã ẩn), hai phép thử trỏ lại tên hàm `_loadNotificationsThat`, một phép thử dựng thêm em có từ chờ duyệt (A38).
+- B17: các em ở "Việc cần làm" hiện lại khi thêm loại vấn đề, nặng lên, hoặc xin nghỉ thêm; số từ quá hạn của em tăng thì dòng ấy chưa hiện lại (chuông báo riêng khi quá 7 ngày).
