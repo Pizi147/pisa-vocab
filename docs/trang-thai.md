@@ -3,7 +3,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #123, 6aac2ad). main có PR #97–#123. Cache v198.
-- Session con đợt 1: D1-E session_01QgWEDD9CQc1YE2ZVonv3C1 claude/d1-e · D1-T session_01QgWEDDqGRiEbZKZutvTRZU claude/d1-t (xong hẳn) — đợt 1 + R1–R4 + U1–U10 ĐÃ GỘP (edb551a, CACHE v199). Người dùng thử thầy + em XONG (docs/ra-soat/2026-12-25-nguoi-dung-thu-d1-*.md). V1–V4 (em) gửi D1-E đang sửa. Việc để đợt 2/3 + ý (b) ghi cuối kế hoạch đợt 1. Còn: gộp V, kiểm, PR v199, báo thầy kèm ý (b).
+- Session con đợt 1: D1-E session_01QgWEDD9CQc1YE2ZVonv3C1 · D1-T session_01QgWEDDqGRiEbZKZutvTRZU — XONG HẲN, mọi nhánh ĐÃ GỘP (31b6ed6, CACHE v199; V4 không tái hiện). Kiểm cuối 0 lỗi (logic 1293 · SQL 185 · trình duyệt 397 · sao lưu 15 · goi 397). PR v199 mở → chờ CI → merge → báo thầy kèm ý (b) cuối kế hoạch đợt 1 → archive D1-E, D1-T.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
