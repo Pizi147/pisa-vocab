@@ -7921,16 +7921,16 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // danh sách chờ chưa?" — nhãn cũ không trả lời được câu nào. Ba tình huống
     // khác hẳn nhau mà trông giống hệt nhau.
     const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
-    const m = sach.match(/const oTrongBaiOn = new Map\(\);[\s\S]{0,600}/);
+    const m = sach.match(/function choCuaTu\(\) \{[\s\S]{0,500}/);   // D2 V3: tách riêng, trang bộ và lượt làm mới nhãn dùng chung
     if (!m) return "trang bộ từ không dựng bảng tra 'từ nào đang trong bài ôn'";
-    if (!/curBuckets\.hoanLai/.test(m[0]))
+    if (!/curBuckets\?\.hoanLai/.test(m[0]))
       return "không đọc danh sách xếp hàng (phần vượt trần) — em không biết từ có mất hay không";
     if (!/\["od2", "od1", "today"\]/.test(m[0]))
       return "chỉ đọc một mục, bỏ sót hai mục quá hạn";
     // và phải THẬT SỰ hiện ba nhãn khác nhau
     // Pop sticker 11/2026: emoji 🚫 📌 ⏳ trên nhãn thay bằng icon() — dò theo CHỮ
     // của nhãn; ý nghĩa (ba nhãn khác nhau + trấn an "không mất") giữ nguyên.
-    const kh = sach.match(/\$\{retired \? `<span class="badge">\$\{icon\("x"\)\} đã cho nghỉ[\s\S]{0,1400}/);
+    const kh = sach.match(/function lichTuHtml\([\s\S]*?\n    \}/);
     if (!kh) return "không đọc được cột trạng thái của trang bộ từ";
     for (const [dau, y] of [["} ôn hôm nay", "làm được ngay"],
                             ["} chờ tới lượt", "vượt trần, sẽ vào buổi sau"]])

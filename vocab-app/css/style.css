@@ -3149,6 +3149,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 @media (hover: none) {
   .trang-hs .kpi .k-hoi::before {
     display: block; content: ""; position: absolute; inset: -16px;   /* 12px trong viền + 32 = 44 */
+    pointer-events: auto;   /* [data-tip]::before tắt chạm → vùng nới ra từng không ăn, ô "?" chỉ bấm được đúng 14px (D2 V7) */
     border: 0; opacity: 0; transform: none; visibility: visible;
   }
 }
@@ -3253,6 +3254,9 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
    Đường dẫn #crumb ẩn trong bài (spec §5: chỉ còn ✕ + thanh + số câu) — setCrumb
    vẫn chạy như cũ, chỉ không hiện. */
 body.dang-lam-bai :is(#crumb, #cau-cho-gui) { display: none; }
+/* Liên kết nằm giữa câu: chữ cỡ nào cũng có vùng chạm 44px, không đẩy dòng chữ ra (D2 V7) */
+.cham-44 { position: relative; }
+.cham-44::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
 .cau-cho-gui { color: var(--muted); font-size: .9rem; margin: 0 0 var(--s-3); }
 /* Pop sticker đợt 2: trong phiên ẩn logo + nút tài khoản (spec §5: chỉ ✕ + tiến độ).
    Máy tính vẫn có hàng tab để thoát, nhưng KHÔNG tô "Trang chủ" như đang ở đó. */

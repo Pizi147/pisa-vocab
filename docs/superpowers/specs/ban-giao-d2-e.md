@@ -22,23 +22,37 @@ Không đụng admin.html, sql/, js/config.js. `engine3.js` đổi: chỉ thêm 
 
 Lỗi gốc tìm thêm: kho V23 trả từ đã nghỉ của bộ CÓ HẠN ở hai nơi → web đếm hai lần, che mất một từ chưa học (2/5 thay vì 1/5). Đã sửa ở `_docDanhMucThat`.
 
+## Sau người dùng thử vai em (V1–V9) — đã sửa, phép thử "D2 V<n>:"
+| Mục | Nay |
+|---|---|
+| V1 | "Đang học" không gồm từ chờ duyệt (thẻ bộ, Tiến độ). Ngưỡng 15/20 từ của chuỗi vẫn tính chúng — luật cũ |
+| V2 | Rút lời KHÔNG dời lịch (đã có phép thử: bậc, ngày hẹn, nút lớn y như trước khi xin). Trang bộ và Tiến độ nay gắn "ôn hôm nay" / "cần ôn" cho đúng cùng những từ, và bằng số ở ô Cần ôn. Phần còn lại là luật hạn, xem "chưa chắc" 1 |
+| V3 | Ôn xong ghi "đã ôn hôm nay"; còn sai phải làm lại thì vẫn "ôn hôm nay". Nhãn và con số cùng hỏi `tuConLai` |
+| V4 | Tab Ôn tập: "đã xong lượt 1/3 · tiếp lượt 2" (hết việc thì bỏ vế sau), cùng lời với "Xong lượt 1/3" |
+| V5 | "Còn 1 từ em bỏ qua — làm lại và ôn nốt 1 từ nữa để giữ chuỗi" |
+| V6 | "mỗi 7 ngày được giữ 1 lần" ở khối Hôm nay, ô Chuỗi của Tiến độ, ô "?" và nút ⓘ. Tiến độ nói cùng lý do đứt chuỗi với Trang chủ, kể cả "🧊 chỉ giữ được khi hụt đúng 1 ngày" |
+| V7 | Ô "?" và "xem từ bằng chữ" có vùng chạm 44px (ô "?" vốn có vùng nới nhưng CSS chung tắt chạm). Trang thầy có cùng lỗi ở `.trang-thay .k-hoi::before` — chưa sửa, ngoài phần em |
+| V8 | Câu "Em đã xong hết việc" một lần; lời chào có tên ngay khi mở trang; mở menu ••• thì lời báo tự ẩn |
+| V9 | KHÔNG tái hiện: 4 lượt, mạng chậm 2 / 2 / 3 / 5 giây, mất mạng giữa bài rồi tải lại, câu gõ lẫn câu chọn — câu nào cũng phản hồi. Chỗ duy nhất khớp "ô gõ vẫn trống, nút không phản hồi": bấm Kiểm tra khi ô trống thì web im lặng → nay nhắc "Em gõ từ vào ô rồi hãy bấm Kiểm tra nhé" |
+
 ## Một con số = một hàm — mọi chỗ hiện
 | Số | Hàm | Chỗ hiện |
 |---|---|---|
 | đã học / tổng | `congTuEm` (`total − unfinished`) | thanh + nút + chữ của thẻ bộ (Trang chủ) · đầu chi tiết bộ · tiêu đề bộ, ô "Từ nhớ tốt", dòng "hiện X/Y từ đã học" (Tiến độ) · "Còn N từ trong bộ được giao" (nút Trang chủ, màn kết quả) · gợi ý bộ tiếp theo |
-| đang học | `laTuDangHoc` qua `congTuEm.learned` | chữ của thẻ bộ · ô "Từ nhớ tốt" · ngưỡng 15/20 từ của chuỗi (`soTuDangHoc`) · biểu đồ |
+| đang học | `congTuEm.learned` (không gồm chờ duyệt) | chữ của thẻ bộ · ô "Từ nhớ tốt" |
+| từ tính cho ngưỡng chuỗi 15/20 | `demTuDangHoc` / `soTuDangHoc` (CÓ chờ duyệt, luật cũ) | khối Hôm nay · chip · biểu đồ — không hiện thành số "đang học" |
 | nhớ tốt | `congTuEm.mastered` (≥ 75%, không cộng thẻ) | thẻ bộ · chi tiết bộ · Tiến độ (ô, thư mục, bộ, chip lọc) |
 | còn yếu | `congTuEm.weak` (đang học, dưới 50%) | Tiến độ: ô, thư mục, bộ, chip lọc, chấm màu |
 | chờ duyệt | `congTuEm.pending` | thẻ bộ (chữ của thanh) · chi tiết bộ · Tiến độ (ô, bộ) · nhãn trên dòng từ |
 | quá hạn (từ) | `congTuEm.overdue` / `soMax` | thẻ bộ · Tiến độ (thư mục, bộ) — xem "chưa chắc" 2 |
 | trễ hạn (bộ) | `nhanHanHtml` | thẻ bộ · chi tiết bộ · Tiến độ · dòng từ chưa học |
-| còn phải ôn | `demConLaiBatBuoc` (không đổi) | nút Trang chủ, nút Ôn tập, ô Cần ôn |
+| còn phải ôn | `tuConLai` → `demConLai` → `demConLaiBatBuoc` | nút Trang chủ, nút Ôn tập, ô Cần ôn · nhãn "ôn hôm nay" / "đã ôn hôm nay" từng từ (bộ, danh sách mục) · "cần ôn" + chip lọc (Tiến độ) |
 
 ## Luật đã áp
 Chỉ các dòng B1, B3, B6–B11, B14 + ý 7–9. Không đổi: hạn, mức nhớ, bậc, mốc 10 câu / 20 từ, cách đếm chuỗi.
 
 ## Điều chưa chắc — điều phối xem
-1. **Hạn nộp với từ chờ duyệt.** `isWordDoneForDeadline` vẫn coi từ xin nghỉ là chưa xong (luật cũ, ngoài bảng nên giữ). Hệ quả: em học đủ 20/20 rồi xin nghỉ 1 từ của bộ trễ hạn → trang em không còn ghi "Trễ hạn", trang thầy vẫn tính em còn thiếu 1 từ, và từ đó vào Ôn hôm nay mỗi ngày tới khi duyệt. Muốn khớp hẳn phải đổi luật hạn → cần thầy chốt.
+1. **Hạn nộp với từ chờ duyệt.** `isWordDoneForDeadline` vẫn coi từ xin nghỉ là chưa xong (luật cũ, ngoài bảng nên giữ). Hệ quả: em học đủ 20/20 rồi xin nghỉ 1 từ của bộ trễ hạn → trang em không còn ghi "Trễ hạn", trang thầy vẫn tính em còn thiếu 1 từ, và từ đó vào Ôn hôm nay mỗi ngày tới khi duyệt. Vì thế xin nghỉ một từ ĐÃ HỌC của bộ trễ hạn làm bài hôm nay tăng 1 từ, rút thì giảm lại (người dùng thử thấy 3 → 2). **Chờ thầy.** Nếu thầy chọn "đã học thì xin nghỉ không bị kéo vào": thay `isWordDoneForDeadline` bằng `laTuDaHoc` ở 3 chỗ trong engine3.js (hai chỗ ở `loadReviewBundle`, `noBo` trong `chiaTuTheoTran`) và ở bảng Tồn đọng của trang thầy (`dongEpNo` trong admin.html).
 2. **"Từ quá hạn" ở thẻ bộ và ở Tiến độ có thể khác nhau** khi em giữ chuỗi: Tiến độ trừ phần "chờ tới lượt" (luật G2, 10/12), thẻ bộ thì đếm đủ để bằng mục "Quá hạn N ngày" (D1a). Giữ cả hai luật.
 3. B11 chỉ gặp khi máy không phát được tiếng (nút "xem từ bằng chữ" chỉ hiện lúc đó) — máy em hỏng tiếng thì dạng nghe luôn tính chưa nhớ.
 4. Thư mục ở Tiến độ ghi "0/25 nhớ tốt" còn ô trên "0/30": thư mục chỉ cộng các bộ đang liệt kê, bộ chưa học từ nào không có trong danh sách.
