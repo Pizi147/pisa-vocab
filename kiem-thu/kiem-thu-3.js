@@ -735,7 +735,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return k2(`_ac.students.some(x => x.s.id === "sK2q")`) ? "em đã khoá vẫn nằm trong 'Em cần chú ý'" : true;
   }));
   await check("VÒNG 2 K2#13: ô tìm (Ctrl K) thấy em vừa thêm, không phải tải lại trang", () => voiKhoK2(async () => {
-    await k2("buildSearchIndex()"); k2("popThemHocSinh()");
+    await k2("buildSearchIndex()"); await k2("popThemHocSinh()");
     datK2("st-username", "k2tim"); datK2("st-name", "Em Tìm K2"); datK2("st-pass", "abcd"); await k2("addStudent()");
     const co = await k2("buildSearchIndex().then(ix => ix.students.some(s => s.username === 'k2tim'))");
     return co ? true : "không tìm thấy em vừa thêm";
@@ -1628,7 +1628,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       k2("dongPanel()");
     }
     // hộp Thêm học sinh mở từ Ctrl K khi đang ở tab Bộ từ, chưa mở Lớp & HS lần nào: vẫn chọn được lớp
-    k2("classes = []; students = []"); await k2("loadSets()"); k2("popThemHocSinh()");
+    k2("classes = []; students = []"); await k2("loadSets()"); await k2("popThemHocSinh()");
     if (k2d.querySelectorAll("#st-class option").length !== 3) loi.push("Thêm học sinh từ tab Bộ từ: ô Lớp trống");
     return loi.length ? loi.join(" · ") : true;
   }));
@@ -1716,6 +1716,29 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     // lần lưu HỎNG cũng phải mở khoá
     await k2("popThemLop()"); dat({ "cls-name": "Lớp 7C" }); LOI_GHI.classes = { message: "mất mạng" }; await k2("addClass()"); delete LOI_GHI.classes; const n = lop(); await k2("addClass()");
     if (lop() - n !== 1) loi.push("lưu hỏng rồi bấm lại không chạy");
+    return loi.length ? loi.join(" · ") : true;
+  }));
+  await check("CR: Thêm học sinh / Thêm lớp mở từ Ctrl K khi chưa vào Lớp & HS — chọn được lớp, em mới đứng CUỐI lớp, lớp mới đứng cuối; đọc hụt thì báo, không mở hộp", () => voiKhoK2(async () => {
+    const loi = [], dat = o => Object.entries(o).forEach(([id, v]) => { k2d.getElementById(id).value = v; });
+    DB.students.forEach((s, i) => { s.sort_order = 4 + i; }); DB.classes.forEach((c, i) => { c.sort_order = 3 + i; });
+    const cuoiEm = Math.max(...DB.students.filter(s => s.class_id === "c1").map(s => s.sort_order)), cuoiLop = Math.max(...DB.classes.map(c => c.sort_order));
+    // hai lối: từ Tổng quan (chưa nạp gì) và từ tab Bộ từ (chỉ có bản ít cột)
+    for (const [i, ten, truoc] of [[1, "từ Tổng quan", "lopBo = []; emBo = [];"], [2, "từ Bộ từ", "loadSets()"]]) {
+      k2("closeModal(); bustQueryCache(); classes = []; students = []"); await k2(truoc);
+      await k2("popThemHocSinh()");
+      if (![...k2d.querySelectorAll("#st-class option")].some(o => o.value === "c1")) { loi.push(ten + ": ô Lớp trống"); continue; }
+      dat({ "st-username": "cr" + i, "st-name": "Em CR", "st-pass": "x", "st-class": "c1" }); await k2("addStudent()"); await wait(20);
+      const em = DB.students.find(s => s.username === "cr" + i);
+      if (em?.sort_order !== cuoiEm + i) loi.push(`${ten}: em mới thứ ${em?.sort_order}, đúng là ${cuoiEm + i}`);
+      k2("bustQueryCache(); classes = []; students = []");
+      await k2("popThemLop()"); dat({ "cls-name": "Lớp CR" + i }); await k2("addClass()"); await wait(20);
+      const lop = DB.classes.find(c => c.name === "Lớp CR" + i);
+      if (lop?.sort_order !== cuoiLop + i) loi.push(`${ten}: lớp mới thứ ${lop?.sort_order}, đúng là ${cuoiLop + i}`);
+    }
+    k2("closeModal(); bustQueryCache(); classes = []; students = []"); LOI_DOC.students = { message: "mất mạng" };
+    try { await k2("popThemHocSinh()"); } finally { delete LOI_DOC.students; }
+    if (k2d.getElementById("st-username")) loi.push("đọc hụt mà vẫn mở hộp");
+    if (!/Chưa tải được danh sách lớp/.test(toastK2())) loi.push("đọc hụt không báo: " + toastK2());
     return loi.length ? loi.join(" · ") : true;
   }));
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

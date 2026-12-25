@@ -3459,7 +3459,7 @@
     function _dsLop(id) {
       const el = document.getElementById(id);
       if (el) el.innerHTML = `<option value="">— chưa xếp lớp —</option>` +
-        (classes.length ? classes : lopBo).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");   // Ctrl K mở hộp khi chưa vào Lớp & HS
+        classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
     }
     function _dsNhom(id) {
       const el = document.getElementById(id);
@@ -3478,7 +3478,21 @@
     addClass = motLan(addClass); addStudent = motLan(addStudent); addSet = motLan(addSet); addGroup = motLan(addGroup);
     doCloneSet = motLan(doCloneSet); addWord = motLan(addWord); saveEditWord = motLan(saveEditWord); bankSave = motLan(bankSave);
     qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment);
-    function popThemLop() {
+    // Ctrl K mở hộp Thêm lớp / Thêm học sinh khi chưa vào Lớp & HS: nạp lớp + em ĐỦ CỘT trước, không thì ô Lớp trống và
+    // lớp / em mới nhận thứ tự 0, chen lên đầu (nextSortOrder trên mảng rỗng). true = mở hộp được.
+    async function napLopEm() {
+      toast("Đang tải danh sách lớp…");
+      try {
+        const [c, s] = await Promise.all([
+          cachedFetchAll("classes", () => sb.from("classes").select("*").order("sort_order").order("name")),
+          cachedFetchAll("students", () => sb.from("students").select("*").order("sort_order").order("display_name").order("id"))]);
+        classes = c || []; students = s || [];
+        return true;
+      } catch (e) { toast("Chưa tải được danh sách lớp nên chưa mở được hộp này, thầy/cô thử lại nhé — " + loiNgan(e), true); return false; }
+    }
+    const thieuLopEm = () => !classes.length || !students.length;
+    async function popThemLop() {
+      if (thieuLopEm() && !await napLopEm()) return;
       modal(`<h3>${icon("plus")} Thêm lớp mới</h3>
         <label>Tên lớp</label><input id="cls-name" placeholder="vd: Lớp 8A1" autofocus>
         <label>Mô tả <span class="muted">(không bắt buộc)</span></label><input id="cls-desc">
@@ -3491,7 +3505,8 @@
       document.getElementById("cls-name").focus();
     }
 
-    function popThemHocSinh() {
+    async function popThemHocSinh() {
+      if (thieuLopEm() && !await napLopEm()) return;
       modal(`<h3>${icon("plus")} Thêm học sinh</h3>
         <div class="pop-grid">
           <div><label>Tên đăng nhập</label><input id="st-username" placeholder="vd: an.nguyen"></div>
