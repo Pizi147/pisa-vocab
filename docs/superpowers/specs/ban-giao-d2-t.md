@@ -68,7 +68,7 @@ Kiểm lại trên bản đã gộp cả E (mã thoát 0 cả năm): logic 1316 
 Phép thử `D2 U1`…`D2 U11`: 9 logic (`kiem-thu-3.js`) + 4 trình duyệt (`kiem-thu-mobile.js`), đều đã thấy đỏ trước khi sửa. Mười phép thử cũ đòi chữ / cách đếm cũ đã sửa kỳ vọng (B16, A36, G2, A1, A2, E1.1, RÀ SOÁT 20/12 #1, M3, NDT A8, NDT A10).
 Hàm đếm đổi so với bảng trên: "Em im ắng" → `demImAng` (tách hai số); từ quá hạn của lớp → `chuQuaHanLop`.
 Không làm (đợt 3): A63, B18, B27, A62, tên "Kho chung". Chữ "Đặt ngày ôn = hôm nay" (T-07) không có trong danh sách U nên để nguyên.
-@@KQ@@
+Kiểm (commit e823e73, mã thoát 0 cả năm): logic 1325 · SQL 185 · sao lưu 15 · trình duyệt 429 · bản gói 429 — 0 lỗi. Đã xem ảnh 1366 sáng + tối và 390 sáng. Chưa thử kho thật, điện thoại thật.
 
 ## Đổi kèm theo
 - Dòng "Bộ X — học sinh tạm hết câu cho N từ" ở Việc cần làm bỏ: trùng với việc "tạm hết câu" của từng em trong chuông. Hai dòng gộp "N em im ắng từ 5 ngày" và "N em chờ duyệt" trong chuông thay bằng dòng của lớp và dòng từng em.
