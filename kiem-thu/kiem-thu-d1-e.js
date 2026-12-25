@@ -294,7 +294,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   });
   em("D1 A8: Trang chủ tải hụt muộn khi em đã sang Tiến độ → không kéo em về Trang chủ", {}, async ({ p, mang }, L) => {
     mang.kieu = "tot"; mang.hong = null; await p.route("**/__kho", async r => { if (/vocab_set/.test(r.request().postData())) { await cho(900); return r.abort().catch(() => {}); } return r.fallback(); });
-    await p.evaluate(() => { bustQueryCache(); danhDauBucketsCu(); showHome(); }); await cho(150); await p.locator("#nav-progress").click(); await cho(8000);
+    await p.evaluate(() => { _boThayCache = null; bustQueryCache(); danhDauBucketsCu(); showHome(); }); await cho(150); await p.locator("#nav-progress").click(); await cho(8000);
     if (await man(p) !== "progress") L.push("ở " + await man(p));
   });
   em("D1 A18: Xin nghỉ / Học lại lúc lượt đọc hụt mạng → không ghi mò, lời báo nói mất mạng; kho từ chối thì không đổ cho mạng", {}, async ({ p, W, mang }, L) => {

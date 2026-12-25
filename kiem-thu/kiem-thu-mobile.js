@@ -3964,6 +3964,8 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
     await W.dong();
   }
+  // D1 (25/12): trang em sau rà soát toàn bộ — tệp riêng để chạy lẻ được
+  await require("./kiem-thu-d1-e.js")({ browser, APP, ghi });
 
   await browser.close();
   server.close();

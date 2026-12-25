@@ -319,7 +319,7 @@
     // ĐÚNG lối thoát của ✕ / Back — flashcard còn phải lưu thẻ vừa lật trước khi rời.
     // Thoát xong thì mở ĐÚNG tab vừa bấm (D1 A11) — trước đây rơi về chỗ cũ của ✕.
     const moTab = mo => curView === "session" ? confirmExit(mo) : curView === "flashcard" ? exitFlashcard(mo) : mo();
-    document.getElementById("nav-home").onclick = e => { e.preventDefault(); moTab(showHome); };
+    document.getElementById("nav-home").onclick = e => { e.preventDefault(); moTab(() => showHome()); };
     let mySets = [], curSetId = null, curBundle = null, curSession = null;
 
     let curView = "home";
@@ -444,9 +444,9 @@
         tk.open = false; tk.querySelector("summary").focus();
       }
     });
-    document.getElementById("nav-progress").onclick = e => { e.preventDefault(); moTab(showMyProgress); };
+    document.getElementById("nav-progress").onclick = e => { e.preventDefault(); moTab(() => showMyProgress()); };
     // "Ôn tập" mở TRANG TỔNG QUAN 3 khối, không nhảy thẳng vào một mục.
-    document.getElementById("nav-review").onclick = e => { e.preventDefault(); moTab(showReviewHub); };
+    document.getElementById("nav-review").onclick = e => { e.preventDefault(); moTab(() => showReviewHub()); };
 
     // ---------------- TRANG CHỦ ----------------
     // Đề xuất gộp 20/12 B6 (PG chọn a): đầu trang chủ chỉ tên gọi — 2 chữ cuối ("Khánh Linh").
@@ -1938,7 +1938,7 @@
     }
     // Bộ mở từ Tiến độ thì ← về Tiến độ (D1 A24). Quên khi em về Trang chủ (switchView).
     let _boTuTienDo = null;
-    const veTuBo = () => _boTuTienDo === curSetId ? showMyProgress() : showHome();
+    function veTuBo() { return _boTuTienDo === curSetId ? showMyProgress() : showHome(); }
     async function _openSetThat(setId) {
       curSetId = setId;
       curBundle = null;      // tải hụt mà còn gói của bộ trước là ô tìm hiện từ của bộ khác (D1 A23)
