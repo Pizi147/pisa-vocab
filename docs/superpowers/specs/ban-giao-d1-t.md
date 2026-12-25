@@ -4,7 +4,7 @@
 - Phép thử: khối `D1-T` cuối `kiem-thu/kiem-thu-3.js` và cuối `kiem-thu/kiem-thu-mobile.js` (tên `D1 <mã>:`), mục nào cũng thấy đỏ trước khi sửa.
 - Không đụng `hoc-sinh.html`, `engine3.js`, `sql/`, `config.js`. Không đổi luật.
 
-## Đã xong (26 mục)
+## Đã xong (26 mục + X1, X2)
 | Việc | Mục | Cách sửa ngắn |
 |---|---|---|
 | T1 | A42 A43 A44 A54 A55 A56 A65 | `motLan` cho Sửa thông tin + giao nhiều bộ · level theo danh sách `LEVELS` · "chưa chọn" khác "Không thư mục" · câu chưa lưu ở lại ô dán + bảng xem trước |
@@ -28,8 +28,8 @@
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · riêng phần này: tìm `D1 ` trong kết quả.
 
-## Kết quả kiểm (commit 96fa750, chạy đủ một lần, mã thoát 0 cả năm)
-logic 1282 · SQL 185 · trình duyệt 347 · sao lưu 15 · bản gói (`test:mobile:goi`) 347 — 0 lỗi. Riêng `D1 …` phía thầy: 25 (logic) + 7 (Chromium thật).
+## Kết quả kiểm (commit 23ddaca, chạy đủ một lần, mã thoát 0 cả năm)
+logic 1284 · SQL 185 · trình duyệt 347 · sao lưu 15 · bản gói (`test:mobile:goi`) 347 — 0 lỗi. Riêng `D1 …` phía thầy: 27 (logic) + 7 (Chromium thật).
 Đã xem ảnh trên web giả 390 + 1366, chủ yếu nền sáng, vài màn nền tối: Bộ từ đang chọn · Kho câu có câu tắt · hộp "Ẩn hết các việc?" · Tổng quan sau khi ẩn · Các mục đã ẩn · Rà soát trùng · từ mới giao (chỉ 1366).
 
 ## Còn chưa chắc
