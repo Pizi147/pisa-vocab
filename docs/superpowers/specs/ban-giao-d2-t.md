@@ -51,6 +51,25 @@ Kèm R2: bấm đúp Duyệt chỉ ghi một lần (`motLanTheoMa`), không thì
 
 Kiểm lại trên bản đã gộp cả E (mã thoát 0 cả năm): logic 1316 (0b42171) · SQL 185 · sao lưu 15 · trình duyệt 425 · bản gói 425 (0703af2) — 0 lỗi. Giữa hai commit chỉ có tệp này và một mẫu dò trong `kiem-thu.js`.
 
+## Sau người dùng thử vai thầy: U1–U11 (báo cáo `docs/ra-soat/2026-12-25-nguoi-dung-thu-d2-thay.md`)
+| Mã | Gốc | Sửa |
+|---|---|---|
+| U1 U2 | **Web giả sai, mã web đúng**: kho thật tự điền `students.created_at` (`default now()` trong `sql/DATABASE-setup.sql`), web giả thì không, nên em mới bị coi là em cũ | `GIO_MAC_DINH` trong `mo-web-gia.js` thêm `students: created_at`. Không đổi `emImAng`, `taoLuatHan` |
+| U3 | dòng của lớp chỉ đếm em CHƯA ẩn (người thử đã bấm Ẩn hết), ô lớp và Tiến độ đếm đủ | `cauLop` đếm mọi em cần chú ý, thêm "· 2 em đã ẩn". Em đã ẩn vẫn không hiện lại trong danh sách |
+| U4 | hai danh sách khác nhau có chủ ý (B5) mà chữ không nói | "gồm mọi em cần chú ý và em có từ quá hạn ≥ 1 ngày" |
+| U5 | thiếu tên | `Đã duyệt cho <em> nghỉ từ "<từ>"` |
+| U6 | một chữ "im ắng" cho ba việc | `chuVang`: dưới 3 ngày ghi "học 2 ngày trước"; em mới "mới tạo · chưa học lần nào". `demImAng` + `chuImAng`: "1 em im ắng · 2 em chưa học lần nào" ở mọi nơi |
+| U7 | trung bình làm thầy tưởng em nào cũng nợ | "trung bình 4 từ quá hạn/em · 1/4 em có" (`chuQuaHanLop`, Tiến độ + Lớp & HS). Giữ trung bình theo BAT-DAU §5. Ô Tổng quan ghi "tổng cả trường · trung bình …" |
+| U8 | mẫu số chỉ đếm từ đang học; câu / ngày chia cho ngày đủ 10 câu | trang em "0/30 · 30 từ được giao, chưa có từ nào đang học"; các dòng khác ghi "chưa có từ nào đang học", bỏ "không tồn bài". `chartKpis` (engine3.js, **cả trang em**): chia cho ngày có cột, nhãn "Câu / ngày có làm bài" — điều phối duyệt trước |
+| U9 | `emBo`, ô ở Kho câu không lọc | `emDeGiao` cho Giao nhanh, Chi tiết bộ, Giao nhiều bộ; Kho câu lọc ở câu đọc. Tên em khoá ở chỗ đã giao vẫn còn. Tên lớp là đầu nhóm, lựa chọn ghi "Cả lớp" |
+| U10 | — | đủ sáu mục: nút em kế / lớp kế, dòng "đã cho nghỉ" sang ô Từ đã thuộc, dấu cách và "….", câu "hiện chỉ hiện", "2 thư mục", bấm ô mở mọi lớp |
+| U11 | đo `document.getAnimations()` ở 6 tab: tải xong không có hiệu ứng nào chạy; bấm theo tên nút mất 50–90 ms, **không dựng lại được cảnh treo**. Tìm ra một chỗ thật: tải hụt thì khung xám nhấp nháy mãi | `skShine` chạy 26 lần (~30 giây) rồi đứng |
+
+Phép thử `D2 U1`…`D2 U11`: 9 logic (`kiem-thu-3.js`) + 4 trình duyệt (`kiem-thu-mobile.js`), đều đã thấy đỏ trước khi sửa. Mười phép thử cũ đòi chữ / cách đếm cũ đã sửa kỳ vọng (B16, A36, G2, A1, A2, E1.1, RÀ SOÁT 20/12 #1, M3, NDT A8, NDT A10).
+Hàm đếm đổi so với bảng trên: "Em im ắng" → `demImAng` (tách hai số); từ quá hạn của lớp → `chuQuaHanLop`.
+Không làm (đợt 3): A63, B18, B27, A62, tên "Kho chung". Chữ "Đặt ngày ôn = hôm nay" (T-07) không có trong danh sách U nên để nguyên.
+@@KQ@@
+
 ## Đổi kèm theo
 - Dòng "Bộ X — học sinh tạm hết câu cho N từ" ở Việc cần làm bỏ: trùng với việc "tạm hết câu" của từng em trong chuông. Hai dòng gộp "N em im ắng từ 5 ngày" và "N em chờ duyệt" trong chuông thay bằng dòng của lớp và dòng từng em.
 - Bộ trễ hạn mà mọi em đã học xong: mức "Khi rảnh" ở cả hai nơi (Việc cần làm trước ghi "Nên làm").

@@ -3131,7 +3131,7 @@
               ${trungTen(s).length ? `<div class="muted" style="font-size:.82rem">${icon("users")} trùng tên với ${trungTen(s)
                 .map(x => esc(x.username) + (x.class_id !== s.class_id ? ` (${esc(classes.find(c => c.id === x.class_id)?.name || "chưa xếp lớp")})` : "")).join(", ")}</div>` : ""}</td>
             <td><select aria-label="Level của ${esc(s.display_name)}" style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
-            <td>${g.learned ? `<b>${g.mastered}/${g.learned}</b> từ đã thuộc` : `<span class="muted">chưa học từ nào</span>`}
+            <td>${g.learned ? `<b>${g.mastered}/${g.learned}</b> từ đã thuộc` : `<span class="muted">chưa có từ nào đang học</span>`}
               <div class="muted" style="font-size:.82rem">${[g.due ? `${g.due} đến hạn` : g.learned && "không tồn bài", g.retired && `${g.retired} đã cho nghỉ`].filter(Boolean).join(" · ")}</div></td>
             <td>${quietCell(s)} · ${g.t7
               ? `<b>${g.t7}</b> câu · <span class="badge ${p7 >= 80 ? "green" : p7 >= 60 ? "orange" : "red"}">${p7}%</span>`
@@ -7354,7 +7354,7 @@
         const tb = x => Math.round(x / sl);
         return `<button class="rowlink" onclick="openClassProgress(${c.id ? `'${c.id}'` : "null"})">
           <span class="r-main"><b>${esc(c.name)}</b>
-            <span class="muted">${mem.length} học sinh${khoa ? ` · ${khoa} đã khóa` : ""} · ${learned ? `trung bình ${tb(mastered)}/${tb(learned)} từ đã thuộc` : "chưa học từ nào"}</span></span>
+            <span class="muted">${mem.length} học sinh${khoa ? ` · ${khoa} đã khóa` : ""} · ${learned ? `trung bình ${tb(mastered)}/${tb(learned)} từ đã thuộc` : "chưa có từ nào đang học"}</span></span>
           <!-- Tối đa 2 nhãn màu (quá hạn · im ắng — hai thứ cần làm gì đó); các số
                còn lại là thông tin nên viết chữ thường một dòng. -->
           <span class="r-side">
@@ -7576,7 +7576,7 @@
              due ? `trung bình mỗi em · ${due} cả lớp` : "cả lớp đang theo kịp") +
         (pend ? tile("orange", pend, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
         tile("accent", hocTB ? `${thuocTB}/${hocTB}` : "—", "Từ đã thuộc",
-             hocTB ? "trung bình mỗi em" : "các em chưa học từ nào") +
+             hocTB ? "trung bình mỗi em" : "chưa có từ nào đang học") +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${tb(t7)} câu/em`) +
         // ⚠️ "Từ đã quá hạn" và "Im ắng ≥ 3 ngày" ĐÃ CHUYỂN xuống hàng chỉ số của
@@ -7599,12 +7599,12 @@
       const soGiao = cur?.student?.id === s.id ? cur.rows.length : 0;   // em chưa học từ nào: mẫu số = số từ được giao (D2 U8)
       document.getElementById("dt-tiles").innerHTML =
         tile(p.due && !cho.homNay ? "orange" : "green", p.due, icon("flame") + " Từ đến hạn ôn",
-             !p.due ? (p.daVao ? "không tồn bài" : "chưa học từ nào") : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
+             !p.due ? (p.daVao ? "không tồn bài" : "chưa có từ nào đang học") : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn") +
         tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
              quen ? `lâu nhất ${cho.max} ngày` + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "") : cho.odCho ? `chưa tính ${cho.odCho} từ chờ tới lượt` : "không từ nào quá hạn") +
         (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
         tile("accent", p.daVao || soGiao ? `${p.mastered}/${p.daVao || soGiao}` : "—", "Từ đã thuộc",
-              [p.daVao ? `còn ${p.daVao - p.mastered} từ đang học` : soGiao ? `${soGiao} từ được giao, chưa học từ nào` : "chưa học từ nào",
+              [p.daVao ? `còn ${p.daVao - p.mastered} từ đang học` : soGiao ? `${soGiao} từ được giao, chưa có từ nào đang học` : "chưa có từ nào đang học",
                p.retired ? `${p.retired} đã cho nghỉ` : ""].filter(Boolean).join(" · ")) +
         tile(p.t7 && p.c7 / p.t7 >= .8 ? "green" : p.t7 ? "orange" : "", p.t7 ? Math.round(p.c7 / p.t7 * 100) + "%" : "—",
              "Đúng trong 7 ngày", `${p.t7} câu đã làm`) +
@@ -7752,7 +7752,7 @@
                không phân biệt nổi. Màu vẫn theo đúng thang cũ. -->
           <span class="stu-bar" data-tip="${p.mastered} từ đã thuộc trên ${p.daVao} từ em đã học (${pct}%)" data-tip-pos="down">
             <span class="badge ${pct >= 60 ? "green" : pct >= 30 ? "orange" : p.daVao ? "red" : ""}">
-              ${p.daVao ? `${p.mastered}/${p.daVao} thuộc` : "chưa học từ nào"}</span>
+              ${p.daVao ? `${p.mastered}/${p.daVao} thuộc` : "chưa có từ nào đang học"}</span>
           </span>
           ${canNhac ? '<span class="badge red stu-flag">cần nhắc</span>' : '<span class="stu-flag"></span>'}
           <span class="r-go">›</span></button>`;

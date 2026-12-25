@@ -1583,7 +1583,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const loi = ["🏫", "🌐", "🔒"].filter(e => A.src.replace(/^\s*(\/\/|\*|<!--).*$/gm, "").includes(e)).map(e => "còn " + e);
     DB.classes.push({ id: "cN", name: "9B", sort_order: 96, level: null }); boNDT(true);
     await k2("loadSets()"); k2("toggleSetSel('setN', true)"); k2("bulkAssignSets()");
-    const o = [...k2d.querySelectorAll("#ba-targets option[value^='c:']")].map(x => x.textContent);
+    const o = [...k2d.querySelectorAll("#ba-targets option[value^='c:']")].map(x => x.closest("optgroup").label);   // tên lớp ở đầu nhóm (D2 U9)
     if (!o.includes("Lớp 9B") || o.some(x => !/^Lớp /i.test(x) || /lớp lớp/i.test(x))) loi.push("ô chọn lớp: " + o.join(" | "));
     k2("closeModal()");
     for (const v of [true, false]) { const p = k2(`bulkPublish(${v})`); await wait(20); if (!k2d.querySelector("[data-dlg] h3 svg")) loi.push(`hộp bulkPublish(${v}) thiếu icon`); await bamHopK2("[data-no]"); await p; }
@@ -1591,7 +1591,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     return loi.length ? loi.join(" · ") : true;
   }));
   await check("NDT A8: danh sách học sinh (Tiến độ lớp) — dấu ✓ có chữ nói nghĩa ngay trên nhãn, không chỉ trong chú thích rê chuột", () => voiKhoK2(async () => {
-    DB.srs_states.length = 0; k2("bustQueryCache(); pgStat = {}");
+    DB.srs_states.forEach(r => Object.assign(r, { stage: 2, is_retired: false, self_retired: false, auto_qua_han: false, next_review_date: ds(5) }));   // có từ đang học, không từ nào tới hạn
+    k2("bustQueryCache(); pgStat = {}");
     await k2("openClassProgress('c1')");
     const o = [...k2d.querySelectorAll("#pgc-students .stu-han")].map(chuNDT);
     return o.length && o.every(t => /không tồn bài/.test(t)) ? true : "nhãn: " + o.join(" | ");
@@ -2392,7 +2393,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     await moTrangThay(); await k2("loadOverview()"); await k2("loadClasses()"); await k2("loadProgressData()");
     const dung = "Em Ba,Em Cũ", ten = a => a.slice().sort().join();
     const xem = (noi, co) => { const r = ten(["Em Hai", "Em Ba", "Em Mới", "Em Cũ"].filter(co)); if (r !== dung) loi.push(`${noi}: ${r || "(không em nào)"}`); };
-    const so = (noi, chu) => { const n = +(String(chu).match(/(\d+) em im ắng/) || [])[1]; if (n !== 2) loi.push(`${noi}: "${String(chu).slice(0, 110)}"`); };
+    const so = (noi, chu) => { if (!/\b1 em im ắng/.test(chu) || !/\b1 em chưa học lần nào/.test(chu)) loi.push(`${noi}: "${String(chu).slice(0, 110)}"`); };
     const lop = k2("(_notis.find(n => n.key === 'lop|cB') || {}).html") || ""; xem("chuông", t => lop.includes(t));
     xem("Việc cần làm", t => chuNDT(k2d.querySelector('#action-center details[data-key="ac:hs:cB"]')).includes(t));
     xem("Em cần nhắc hôm nay", t => k2("ovCache.nhac").some(x => x.ten === t)); xem("thẻ lớp", t => k2("_ac.students").some(x => x.s.display_name === t));
@@ -2402,7 +2403,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     await k2("moDsHocSinh('im-ang')"); xem("bảng Im ắng từ 3 ngày", t => chuNDT(k2d.querySelector(".panel-truot")).includes(t)); k2("dongPanel()");
     k2("_quickKey = null; toggleQuick('remind')"); xem("Em cần nhắc học", t => chuNDT(k2d.getElementById("pg-quick-result")).includes(t)); k2("toggleQuick('remind')");
     await k2("openClassProgress('cB')"); const hang = t => [...k2d.querySelectorAll("#pgc-students .stu-row")].find(r => r.textContent.includes(t));
-    xem("trang lớp, nhãn cần nhắc", t => /cần nhắc/.test(hang(t).textContent)); if (k2("_actState['pgc-chart'].opts.oThem[0].val") !== 2) loi.push("trang lớp, ô Em im ắng: " + k2("_actState['pgc-chart'].opts.oThem[0].val"));
+    xem("trang lớp, nhãn cần nhắc", t => /cần nhắc/.test(hang(t).textContent)); if (k2("(o => o.val + o.lab)(_actState['pgc-chart'].opts.oThem[0])") !== "1Em im ắng · 1 em chưa học lần nào") loi.push("trang lớp, ô Em im ắng: " + k2("_actState['pgc-chart'].opts.oThem[0].val"));
     if (!/chưa học lần nào/.test(hang("Em Mới").textContent)) loi.push("em mới tạo ghi: " + chuNDT(hang("Em Mới"))); if (hang("Em Mới").querySelector(".stu-last.red")) loi.push("em mới tạo tô đỏ");
     await k2("weeklyReport()"); const bc = k2d.getElementById("wr-text").value.split("Lớp B")[1].split("━━")[1]; xem("báo cáo tuần", t => (bc.match(/Cần nhắc học: .*/) || [""])[0].includes(t));
     const nguon = fs.readFileSync(path.join(APP, "admin.html"), "utf8").replace(/^\s*\/\/.*$/gm, ""); if (/≥ [57] ngày|từ [57] ngày/.test(nguon.replace(/quá hạn ôn từ 7 ngày/g, ""))) loi.push("còn chữ ngưỡng 5 / 7 ngày: " + nguon.match(/.{30}(≥ [57] ngày|từ [57] ngày)/)?.[0]);
@@ -2428,7 +2429,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const oSo = +k2d.querySelectorAll("#ov-pulse .t-val")[1].textContent, ten = [...k2d.querySelectorAll("#action-center .ac-class .ac-list .ac-row b")].map(chuNDT);
     if (ten.includes("Em Xin")) loi.push("em chỉ có từ chờ duyệt vẫn bị đếm"); if (oSo !== ten.length) loi.push(`ô ghi ${oSo}, bấm ra ${ten.length} tên`); if (!["Em Im", "Em Quên"].every(t => ten.includes(t))) loi.push("thiếu em: " + ten);
     const d = k2d.querySelector('#action-center details[data-key="ac:hs:cB"]'), dau = chuNDT(d.querySelector("summary .ac-main")), im = chuNDT([...d.querySelectorAll(".ac-list .ac-row")].find(r => /Em Im/.test(r.textContent)));
-    if ((im.match(/chưa học lần nào/g) || []).length !== 1) loi.push("dòng em: " + im); if (/không làm bài trên/.test(dau) || !/2\/4 em cần chú ý/.test(dau) || !/1 em im ắng/.test(dau) || !/1 em có từ quá hạn/.test(dau)) loi.push("dòng lớp: " + dau);
+    if ((im.match(/chưa học lần nào/g) || []).length !== 1) loi.push("dòng em: " + im); if (/không làm bài trên/.test(dau) || !/2\/4 em cần chú ý/.test(dau) || !/1 em chưa học lần nào/.test(dau) || !/1 em có từ quá hạn/.test(dau)) loi.push("dòng lớp: " + dau);
     const xin = dongViec().find(r => /Em Xin/.test(r.textContent)); if (!xin || ![...xin.querySelectorAll("button")].some(b => /Duyệt 2 từ/.test(b.textContent))) loi.push("em xin nghỉ không có dòng Duyệt");
     if (oSo > k2("ovCache.nhac.length")) loi.push(`ô ${oSo} em nhiều hơn danh sách Em cần nhắc ${k2("ovCache.nhac.length")}`);
     const bam = [...(xin?.querySelectorAll("button") || [])].find(b => /Duyệt 2 từ/.test(b.textContent)); bam?.click(); await wait(200); if (DB.srs_states.filter(r => r.student_id === "cx" && r.is_retired).length !== 2) loi.push("bấm Duyệt không ghi"); if (dongViec().some(r => /Em Xin/.test(r.textContent))) loi.push("duyệt xong dòng còn đó");
@@ -2646,7 +2647,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   await check("D2 U8: em có từ được giao mà chưa học từ nào → không ghi '0/0', không ghi 'không tồn bài' (trang em, trang lớp, Lớp & HS, Tiến độ)", () => voiKhoK2(async () => {
     const loi = [], o = lopU(); themEm("u8", "Em Tám", o); DB.vocab_set_assignments.push({ id: "aU8", set_id: "set1", class_id: "cU", student_id: null, deadline: null, deadline_done: false }); const n = DB.vocab_words.filter(w => w.set_id === "set1").length;
     await moTrangThay(); const r = await dongLopU(), dong = chuNDT(k2d.querySelector('#cls-cards tr[data-stu="u8"]')); await docLaiEm("u8"); const em = oSoEm(); await k2("openClassProgress('cU')"); const lop = chuNDT(k2d.getElementById("pgc-students")), oLop = chuNDT(k2d.getElementById("pgc-tiles"));
-    if (!em["Từ đã thuộc"].startsWith(`0/${n} · `) || !/chưa học từ nào/.test(em["Từ đã thuộc"])) loi.push("trang em: " + em["Từ đã thuộc"]);
+    if (!em["Từ đã thuộc"].startsWith(`0/${n} · `) || !/chưa có từ nào đang học/.test(em["Từ đã thuộc"])) loi.push("trang em: " + em["Từ đã thuộc"]);
     for (const [noi, t] of [["trang em", JSON.stringify(em)], ["trang lớp", lop], ["ô trang lớp", oLop], ["Lớp & HS", dong], ["Tiến độ", r.td]]) if (/\b0\/0\b/.test(t) || /không tồn bài/.test(t)) loi.push(`${noi}: ${t.slice(0, 160)}`);
     return xetLoi(loi);
   }));

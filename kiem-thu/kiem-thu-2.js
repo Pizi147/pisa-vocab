@@ -987,7 +987,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const khong = await xem();
       const loi = [];
       if (!/im ắng 8 ngày/.test(khong.dong)) loi.push(`dựng sai cảnh: không ngày rảnh mà dòng ghi "${khong.dong.slice(-60)}"`);
-      if (!/im ắng 2 ngày/.test(co.dong) || !/trừ 6 ngày rảnh/.test(co.dong)) loi.push(`có 6 ngày rảnh mà dòng ghi "${co.dong.slice(-70)}"`);
+      if (!/học 8 ngày trước/.test(co.dong) || /im ắng/.test(co.dong) || !/trừ 6 ngày rảnh/.test(co.dong)) loi.push(`có 6 ngày rảnh mà dòng ghi "${co.dong.slice(-70)}"`);
       const im7 = h => (h.match(/(\d+) em im ắng ≥ 3 ngày/) || [0, 0])[1] | 0;
       if (im7(khong.chip) !== im7(co.chip) + 1) loi.push(`chip lớp 'im ắng ≥ 3': có ngày rảnh ${im7(co.chip)}, không có ${im7(khong.chip)}`);
       return loi.length ? loi.join(" · ") : true;
@@ -1323,7 +1323,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const all = [...d.querySelectorAll("#pg-alltiles .tile")].find(t => /Từ đã quá hạn/.test(t.textContent));
       if (!/chờ tới lượt/.test(txt(all))) loi.push(`ô 'Từ đã quá hạn' toàn trường thiếu phần 'chờ tới lượt': "${txt(all)}"`);
       const the = [...d.querySelectorAll("#pg-class-list .rowlink")].find(b => /cA1/.test(b.getAttribute("onclick")));
-      if (!/\b4 quá hạn\/em/.test(txt(the))) loi.push(`thẻ lớp phải '4 quá hạn/em': "${txt(the).slice(0, 120)}"`);
+      if (!/\b4 từ quá hạn\/em/.test(txt(the))) loi.push(`thẻ lớp phải '4 từ quá hạn/em': "${txt(the).slice(0, 120)}"`);
       W.eval("_quickKey = 'overdue'; renderQuickChips()");
       const dong = [...d.querySelectorAll("#pg-quick-result .rowlink")].find(b => /sA1/.test(b.getAttribute("onclick")));
       if (!/\b4 quá hạn/.test(txt(dong))) loi.push(`chip 'Em có từ quá hạn' phải ghi 4 quá hạn: "${txt(dong)}"`);
@@ -1358,9 +1358,9 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const t = (dong?.textContent || "").replace(/\s+/g, " ");
       await W.eval("loadClasses()");
       const lopHS = dongLop(id), loi = [];
-      if (!/im ắng 2 ngày · trừ 6 ngày rảnh/.test(t)) loi.push(`Tiến độ › lớp: "${t.slice(0, 120)}"`);
+      if (!/học 8 ngày trước · trừ 6 ngày rảnh/.test(t)) loi.push(`Tiến độ › lớp: "${t.slice(0, 120)}"`);
       if (/cần nhắc/.test(t)) loi.push("Tiến độ › lớp vẫn gắn 'cần nhắc'");
-      if (!/im ắng 2 ngày/.test(lopHS)) loi.push(`Lớp & HS không khớp: "${lopHS.slice(-80)}"`);
+      if (!/học 8 ngày trước/.test(lopHS)) loi.push(`Lớp & HS không khớp: "${lopHS.slice(-80)}"`);
       return loi.length ? loi.join(" · ") : true;
     } finally { don(); DB.classes.length = nC; DB.students.length = nS; DB.question_attempts.length = nA; W.eval("bustQueryCache()"); }
   });
@@ -1909,7 +1909,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const t = chuE1(dong), loi = [];
       if (!dong) return "em không có trong chip 'Em có từ quá hạn'";
       if (/im ắng 8 ngày/.test(t)) loi.push(`còn đếm thô 8 ngày: "${t}"`);
-      if (!/im ắng 2 ngày/.test(t)) loi.push(`thiếu 'im ắng 2 ngày': "${t}"`);
+      if (!/học 8 ngày trước · trừ 6 ngày rảnh/.test(t)) loi.push(`thiếu 'học 8 ngày trước': "${t}"`);
       return loi.length ? loi.join(" · ") : true;
     } finally { W.eval("_quickKey = null; renderQuickChips()"); don(); }
   });
@@ -2397,7 +2397,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const t = chuE1(dong);
       if (!dong) return "em không có trong danh sách";
       if (/im ắng 8 ngày/.test(t)) return `còn đếm thô 8 ngày: "${t}"`;
-      return /im ắng 2 ngày/.test(t) ? true : `thiếu 'im ắng 2 ngày': "${t}"`;
+      return /học 8 ngày trước · trừ 6 ngày rảnh/.test(t) ? true : `thiếu 'học 8 ngày trước': "${t}"`;
     } finally { W.eval("dongPanel()"); don(); }
   });
 

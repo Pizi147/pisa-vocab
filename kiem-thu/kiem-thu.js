@@ -1770,7 +1770,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     ad.querySelectorAll('#action-center details[data-key^="ac:hs:"]').length > 0);
   check("admin: mỗi lớp ghi rõ x/y em cần chú ý, và vì gì", () => {
     const t = ad.getElementById("action-center").textContent;
-    return /\d+\/\d+ em cần chú ý · (\d+ em im ắng từ 3 ngày|\d+ em có từ quá hạn ≥ 3 ngày)/.test(t)
+    return /\d+\/\d+ em cần chú ý · (\d+ em im ắng từ 3 ngày|\d+ em chưa học lần nào|\d+ em có từ quá hạn ≥ 3 ngày)/.test(t)
       ? true : "không thấy dòng tóm tắt x/y";
   });
   check("admin: mẫu số là SĨ SỐ lớp, không phải số em đang cảnh báo", () => {
@@ -15453,8 +15453,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // Bỏ dòng chú thích trước khi soi — trong đó có nhắc chữ "% đúng".
     const code = m[0].split("\n").filter(l => !/^\s*(\/\/|<!--|\s*[a-zà-ỹ])/i.test(l) || /\$\{/.test(l)).join("\n");
     if (/\$\{[^}]*\}% đúng|>\s*\$\{clsP\}% đúng/.test(code)) return "vẫn còn badge '% đúng'";
-    if (!/em im ắng/.test(m[0])) return "thiếu số em im ắng";
-    return /từ quá hạn/.test(m[0]) ? true : "thiếu số từ đang nợ";
+    if (!/chuImAng\(quiet\)/.test(m[0])) return "thiếu số em im ắng";
+    return /chuQuaHanLop\(/.test(m[0]) ? true : "thiếu số từ đang nợ";
   });
   check("M3 — có ô chọn cách sắp xếp học sinh", () => {
     const el = A.win.document.getElementById("hs-sort");
