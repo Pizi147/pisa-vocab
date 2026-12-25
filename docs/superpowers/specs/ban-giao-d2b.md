@@ -47,5 +47,5 @@ Review Focus: 1 → D2b 3 · 2 → D2b 1, 3 · 3 → D2b 5 · 4 → D2b 6 · 5 �
 
 ## Kiểm
 `node kiem-thu/kiem-thu-d2-e.js "D2b"` (~20 giây) · `node kiem-thu/kich-ban-chay-tay.js xinNghiRut` · `REQUIRE_SQL=1 REQUIRE_BROWSER=1 npm run test:ci` · `npm run test:mobile:goi`.
-Kết quả lần cuối (mã thoát 0 cả năm): logic 1325 · SQL 186 · trình duyệt 455 · sao lưu 15 · bản gói 455, 0 lỗi. Bốn phần của `test:ci` chạy riêng từng lệnh, cùng lúc; logic / SQL / sao lưu chạy trước lần sửa cuối (chỉ đổi cảnh dựng của phép trình duyệt "D2 B9"), hai bộ trình duyệt chạy sau.
-Ảnh 390 sáng + tối (trước khi xem chữ · sau khi xem · sau khi gõ) đã xem, không lưu trong repo.
+Kết quả lần cuối sau X1–X6 (mã thoát 0 cả năm): logic 1325 · SQL 186 · trình duyệt 461 · sao lưu 15 · bản gói 461, 0 lỗi. Các phần của `test:ci` chạy bằng lệnh riêng. Hai câu ở trang thầy (8ccd1a1) có chữ "hạn nộp" làm đỏ phép "VÒNG 2 C" → đổi thành "khi xét hạn"; sau lần đổi chữ này chạy lại logic và hai bộ trình duyệt.
+Ảnh 390 sáng + tối đã xem, không lưu trong repo.
