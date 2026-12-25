@@ -49,6 +49,8 @@
 
 Kèm R2: bấm đúp Duyệt chỉ ghi một lần (`motLanTheoMa`), không thì cú thứ hai bị báo nhầm là em đã rút; lời báo duyệt cả em lại có tên em (sau A36 bị thành "học sinh").
 
+Kiểm lại trên bản đã gộp cả E (mã thoát 0 cả năm): logic 1316 (0b42171) · SQL 185 · sao lưu 15 · trình duyệt 425 · bản gói 425 (0703af2) — 0 lỗi. Giữa hai commit chỉ có tệp này và một mẫu dò trong `kiem-thu.js`.
+
 ## Đổi kèm theo
 - Dòng "Bộ X — học sinh tạm hết câu cho N từ" ở Việc cần làm bỏ: trùng với việc "tạm hết câu" của từng em trong chuông. Hai dòng gộp "N em im ắng từ 5 ngày" và "N em chờ duyệt" trong chuông thay bằng dòng của lớp và dòng từng em.
 - Bộ trễ hạn mà mọi em đã học xong: mức "Khi rảnh" ở cả hai nơi (Việc cần làm trước ghi "Nên làm").
