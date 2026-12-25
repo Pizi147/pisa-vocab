@@ -2388,4 +2388,6 @@ Bàn giao đủ chỗ hiện từng số: `docs/superpowers/specs/ban-giao-d2-e.
 - **B9 · D1b** `lichTuHtml`: từ trong bài hôm nay chỉ ghi "ôn hôm nay"; từ máy đẩy ghi "chưa học · trễ hạn N ngày" như thẻ bộ.
 - **B10** "Học bộ tiếp theo": trễ hạn → sắp tới hạn → được giao → bộ chung; chỉ bộ còn từ chưa học.
 - **B11** Nghe rồi viết: đã bấm "xem từ bằng chữ" thì câu đó tính như Bỏ qua.
+- **V1** "Đang học" hiện ra không gồm từ chờ duyệt; ngưỡng chuỗi (`demTuDangHoc`) vẫn gồm.
+- **V3** Nhãn từng từ và con số còn phải ôn cùng hỏi `tuConLai`: ôn xong ghi "đã ôn hôm nay".
 - **B14** 0–3 giờ: tab Ôn tập coi buổi hôm qua còn dở là "đang làm dở" như Trang chủ (`gopBuoiHomQua`, chỉ để hiện).

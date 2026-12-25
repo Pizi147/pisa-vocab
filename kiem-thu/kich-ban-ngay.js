@@ -102,9 +102,10 @@ function doiChieu(r, ngay) {
   noi(r.bdChuoi === String(hienDung), `biểu đồ Đạt chuỗi ${r.bdChuoi} ≠ ${hienDung}`);
   noi(r.bdTu === r.dangHoc, `biểu đồ xét ngưỡng 20 từ bằng ${r.bdTu} từ đang học, chuỗi dùng ${r.dangHoc}`);
   if (r.dangHoc < r.moc) noi(!/🧊|giữ chuỗi/.test(r.chip + r.oChuoi?.so + r.oChuoi?.phu), `mới ${r.dangHoc}/${r.moc} từ mà còn hứa giữ chuỗi: "${r.chip}" · "${r.oChuoi?.so} ${r.oChuoi?.phu}"`);
-  // D2 A19: "còn yếu" là một phần của "đang học", và "đang học" là đúng số luật chuỗi dùng
+  // D2 A19: "còn yếu" là một phần của "đang học", và "đang học" + chờ duyệt khớp số luật chuỗi dùng
   const dang = so(r.oNho?.phu, /(\d+) từ đang học/), yeu = so(r.oNho?.phu, /(\d+) từ còn yếu/) || 0;
-  noi(yeu <= dang, `còn yếu ${yeu} > đang học ${dang}`); noi(dang === r.dangHoc, `Tiến độ ghi ${dang} từ đang học, chuỗi dùng ${r.dangHoc}`);
+  noi(yeu <= dang, `còn yếu ${yeu} > đang học ${dang}`); const duyetTD = so(r.oNho?.phu, /(\d+) từ chờ duyệt/) || 0;   // V1: chờ duyệt không nằm trong "đang học", nhưng luật chuỗi vẫn tính
+  noi(dang <= r.dangHoc && dang + duyetTD >= r.dangHoc, `Tiến độ ghi ${dang} từ đang học + ${duyetTD} chờ duyệt, chuỗi dùng ${r.dangHoc}`);
   // lời hứa phải đúng với kho: nói "đã giữ" / "vẫn giữ nguyên" thì hôm nay phải nằm trong chuỗi
   const coHomNay = r.ngayChuoi.includes(ngay);
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
@@ -130,6 +131,8 @@ function doiTheBo(r, DB, ngay) {
     const tu = DB.vocab_words.filter(w => w.set_id === b.id);
     const hoc = tu.filter(w => { const s = DB.srs_states.find(x => x.word_id === w.id && x.student_id === em.id);
       return s && ((s.is_retired && !s.self_retired) || (s.stage >= 1 && !s.auto_qua_han)); }).length;   // D2 B1: chờ duyệt vẫn là đã học
+    const dang = tu.filter(w => DB.srs_states.some(x => x.word_id === w.id && x.student_id === em.id && x.stage >= 1 && !x.auto_qua_han && !x.is_retired && !x.self_retired && !x.hoan_tat_bac_5)).length;
+    if ((the.mo.match(/(\d+) đang học/) || [0, 0])[1] != dang) loi.push(`thẻ "${b.title}" ghi "${the.mo}", kho ${dang} từ đang học`);
     const cho = tu.filter(w => DB.srs_states.some(x => x.word_id === w.id && x.student_id === em.id && x.self_retired)).length;
     if (the.hoc !== hoc + "/" + tu.length) loi.push(`thẻ "${b.title}" ghi ${the.hoc}, kho ${hoc}/${tu.length}`);
     // D2 A19 · B1: Tiến độ cùng số với thẻ bộ; chờ duyệt ghi riêng ở cả hai. Bộ chưa học từ nào thì Tiến độ không kê.

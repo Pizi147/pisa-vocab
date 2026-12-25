@@ -795,7 +795,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const a = await hoi();
       if (a.chuoi !== false) return "lượt 80% Bỏ qua vẫn được tính cho chuỗi";
       if (a.xong !== false) return "lượt Bỏ qua mà mục đã 'xong' — em không mở được lượt làm thật";
-      if (!/Bỏ qua/.test(a.loi)) return "câu giữ chuỗi không nói vì sao: " + a.loi;
+      if (!/từ em bỏ qua/.test(a.loi)) return "câu giữ chuỗi không nói vì sao: " + a.loi;
       phien("g1s2"); them("g1s2", ["wrong", "correct", "skipped", "correct", "wrong"]);  // làm thật
       const b = await hoi();
       return b.chuoi === true ? true : "có lượt làm thật mà vẫn không giữ chuỗi";
@@ -1757,9 +1757,9 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         const kq = { streak: act.streak, chip: chip.textContent.trim(), title: chip.title,
           loi: loiGiuChuoi({ od2: [], od1: [], today: [{ id: "x" }] }, { done: {}, inProg: {}, wrong: {} }, false, act.ngayDongBang, act.choGiuChuoi) };
         _homeAct = cu; veDauTrangChu(); return JSON.stringify(kq); })()`));
-      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày 🧊";
+      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày 🧊 (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).";
       if (o.streak !== 0) return "chuỗi chính thức phải vẫn 0 (luật), đang " + o.streak;
-      if (!/4/.test(o.chip) || !o.chip.includes("🧊") || o.title !== cau) return "chip: «" + o.chip + "» title «" + o.title + "»";
+      if (!/4/.test(o.chip) || !o.chip.includes("🧊") || !cau.startsWith(o.title) || !o.title) return "chip: «" + o.chip + "» title «" + o.title + "»";
       return o.loi === cau ? true : "khối Hôm nay: " + o.loi;
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); }
   });
@@ -2316,7 +2316,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const cu = LOI_DOC.srs_states;
     LOI_DOC.srs_states = { message: "TypeError: Failed to fetch" };
     try {
-      await S.win.eval(`showMyProgress()`);
+      await S.win.eval(`bustQueryCache(); showMyProgress()`);     // đệm còn ấm thì Tiến độ vẫn vẽ được, không ra màn tải hụt
       const body = S.win.document.getElementById("pg-body"), noi = body ? body.textContent.replace(/\s+/g, " ") : "";
       if (!/Chưa tải được tiến độ/.test(noi)) return "không còn khối báo: " + noi.slice(0, 80);
       if (/thà chưa hiện|chưa dám hiện|dữ liệu học tập/.test(noi)) return "vẫn câu giải thích dài kiểu người lớn: " + noi.slice(0, 120);
