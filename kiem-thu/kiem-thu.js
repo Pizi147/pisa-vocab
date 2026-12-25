@@ -132,6 +132,9 @@ const LOI_GHI = {};
 // thật trả 42703.
 function cotDocChuaCo(table, cols) {
   // tu_moi ← V26 (rà soát V2: cờ "từ mới" của lượt trả lời)
+  // questions không có exercise_kind (sql/V3-MIGRATION.sql) — "Ai đang sai câu này?" từng đọc nó, kho thật trả lỗi mà kho giả im
+  if (table === "questions" && /\bexercise_kind\b/.test(String(cols || "")))
+    return { code: "42703", message: "column questions.exercise_kind does not exist" };
   if (table === "question_attempts" && RPC_VER < 26 && String(cols || "").includes("tu_moi"))
     return { code: "42703", message: "column question_attempts.tu_moi does not exist" };
   return null;
@@ -402,6 +405,10 @@ function makeQuery(table) {
         if (table === "vocab_set_assignments" && c.includes("vocab_sets(")) {
           const st = DB.vocab_sets.find(x => x.id === o.set_id);
           o.vocab_sets = st ? { ...st, vocab_set_groups: DB.vocab_set_groups.find(g => g.id === st.group_id) || null } : null;
+        }
+        if (table === "questions" && c.includes("vocab_words(")) {
+          const w = DB.vocab_words.find(x => x.id === o.word_id);
+          o.vocab_words = w ? { ...w, vocab_sets: DB.vocab_sets.find(x => x.id === w.set_id) || null } : null;
         }
         if (table === "srs_states" && c.includes("vocab_words("))
           o.vocab_words = DB.vocab_words.find(w => w.id === o.word_id) || null;
@@ -1400,7 +1407,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       : `còn ${goi} chỗ gọi thẳng loadNotifications — phải đi qua lamMoiChuong()`;
   });
   check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
-    const m = A.src.match(/async function loadNotifications[\s\S]*?\n      \]\);/);
+    const m = A.src.match(/async function _loadNotificationsThat[\s\S]*?\n      \]\);/);
     if (!m) return "không đọc được loadNotifications";
     // Nới cửa sổ soi: giữa cờ và câu đọc nay có một khối chú thích dài giải thích
     // vì sao câu này nặng và vì sao có hai đường.
@@ -1439,7 +1446,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return m && /loadNotifications\(true\)/.test(m[0]) ? true : "openBell không gọi loadNotifications(true)";
   });
   check("admin: dải 30 ngày chỉ tải MỘT lần (trước đây tải hai)", () => {
-    const m = A.src.match(/async function loadNotifications[\s\S]*?\n    \}\n/);
+    const m = A.src.match(/async function _loadNotificationsThat[\s\S]*?\n    \}\n/);
     if (!m) return "không đọc được loadNotifications";
     const tho = (m[0].match(/fetchAll\(\(\) => sb\.from\("question_attempts"\)\s*\n?\s*\.select\("student_id,answered_at"\)/g) || []);
     // cả hai chỗ đều phải đi qua cachedFetchAll (có tiền tố "cached")
@@ -4794,7 +4801,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await A.win.eval(`loadNotifications(true)`);
       const truoc = A.win.eval(`_notis.length`);
       if (truoc < 2) return "dữ liệu giả không đủ việc để thử nút dọn hết";
-      A.win.eval(`markAllNotisDone()`);
+      const cf = A.win.confirmBox; A.win.confirmBox = async () => true;   // nút này nay hỏi lại trước khi ẩn (D1 B17)
+      try { await A.win.eval(`markAllNotisDone()`); } finally { A.win.confirmBox = cf; }
       if (!A.win.eval(`_notis.some(n => n.key === "khothieu")`))
         return "một cú bấm 'Đã xử lý hết' làm biến mất chuyện kho thiếu file ngay tại chỗ";
       // ⚠️ VÀ PHẢI CÒN Ở LẦN TẢI SAU. Giữ lại trên màn hình lúc này thôi thì chưa đủ:
@@ -15680,8 +15688,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   // phía sau chạy trước khi phép thử bất đồng bộ kịp mở bảng lệnh, và chính
   // dongBangLenh() ở cuối sẽ đóng mất bảng trước khi có gì để soi.
   await check("bảng lệnh: gõ tên em thì làm được việc luôn, không chỉ điều hướng", async () => {
+    // "Duyệt từ xin nghỉ" chỉ hiện khi em có từ chờ (D1 A38) → dựng một em đang chờ
+    A.win.eval(`window._acThu = _ac; _ac = { ..._ac, students: gsIndex ? [] : _ac.students }`);
+    await A.win.eval(`buildSearchIndex().then(ix => { _ac = { ..._ac, students: [{ s: ix.students.find(s => /nguyễn/i.test(s.display_name)), issues: [], pending: 1 }] }; })`);
     await A.win.eval(`moBangLenh("Nguyễn")`);
     await wait(400);
+    A.win.eval(`_ac = window._acThu`);
     const muc = [...ad.querySelectorAll("#bl-ds .bl-muc")];
     const ten = muc.map(b => b.textContent);
     if (!muc.length) return "không mở được bảng lệnh hoặc không tìm ra em nào";
