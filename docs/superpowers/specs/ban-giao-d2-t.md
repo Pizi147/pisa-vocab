@@ -45,9 +45,14 @@
 - Web tự cho nghỉ từ quá 4 tuần xong thì các con số cùng lượt đã trừ những từ đó.
 
 ## Còn chưa chắc
-- **Tốc độ khi kho CHƯA chạy V27**: nhịp "hết câu" nay chạy mỗi lần mở trang (trước chỉ khi bấm chuông): thêm khoảng 0,7 MB, theo số đo 24/12. Nó chạy sau khi danh sách đã vẽ, và mở chuông sau đó thì gần như có ngay. Chưa đo lại giây trên 3G. Chạy V27 xong còn khoảng 3 KB.
+- **Tốc độ khi kho CHƯA chạy V27**: nhịp "hết câu" nay chạy mỗi lần mở trang (trước chỉ khi bấm chuông). Đo một lần, 3G + CPU ×6, 80 em, kho v26, cũ → mới: nội dung hiện 6,8 → 6,8 s · tính ngầm xong 22,9 → 25,7 s · mở chuông 4,2 → 2,4 s. Dữ liệu giả nén rất tốt nên ngoài đời phần tải thêm lớn hơn (đo 24/12 trên Postgres: khoảng 0,7 MB). Chạy V27 xong còn khoảng 3 KB.
 - Chưa thử trên kho thật và điện thoại thật.
 - Nhật ký luật (`docs/nhat-ky-luat.md`) chưa ghi B16, B20, B22, B23 để khỏi xung đột với E — điều phối ghi lúc gộp.
+
+## Kết quả kiểm (commit c4c4157, mã thoát 0 cả năm)
+logic 1312 · SQL 185 · trình duyệt 401 · sao lưu 15 · bản gói 401 — 0 lỗi. Sau đó chỉ sửa một tên hàm trong chú thích `admin.html`, bản gói không đổi.
+Phép thử mới `D2`: 20 logic + 4 trình duyệt; bỏ 1 phép thử cũ ("bấm mở chuông thì mới tính hết câu", trái A33). Phép thử cũ dò cấu trúc / chữ cũ đã sửa theo.
+Đã xem ảnh web giả (kho v27) các màn đổi: 1366 sáng + tối, và lướt qua ở 390 sáng.
 
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · riêng phần này: tìm `D2 ` trong kết quả.
