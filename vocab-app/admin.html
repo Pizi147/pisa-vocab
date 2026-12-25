@@ -7190,9 +7190,10 @@
       const d = overdueDays(s);
       if (d === 0) p.due++;
       else if (d > 0) { p.od++; p.due++; (p.qh = p.qh || []).push(s); }   // quá hạn cũng là đến hạn · p.qh → demQuaHanThat (choToiLuot)
+      // chuẩn thầy/cô: bậc 5. Đếm TRƯỚC nhánh chờ duyệt: em xin nghỉ một từ đã thuộc thì ô này không tụt (D2b X1)
+      if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered += n;
       if (laChoDuyet(s)) { p.pending++; return; }   // chờ duyệt: VẪN đang học
-      if (laDaRetire(s)) { p.retired += n; return; }
-      if (nhomTuChoGiaoVien(s) === NHOM_TU.DA_THUOC) p.mastered += n;   // chuẩn thầy/cô: bậc 5
+      if (laDaRetire(s)) p.retired += n;
     }
     // chỉ nạp dữ liệu, không đổi màn hình (dùng chung cho các view khác)
     // Các truy vấn bên trong nay NÉM LỖI khi đọc hụt (xem cachedFetchAll).

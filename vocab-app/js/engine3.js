@@ -899,7 +899,7 @@ function demNhomTu(dsSrs) {
 //
 // Nay: bấm nút chỉ là GỬI YÊU CẦU. Trong lúc chờ PG duyệt, từ vẫn học bình
 // thường y như chưa bấm gì — không đổi bậc, không đổi ngày ôn, vẫn vào bài tập,
-// vẫn vào Ôn hôm nay khi đến hạn, vẫn tính là CHƯA XONG cho hạn nộp của bộ.
+// vẫn vào Ôn hôm nay khi đến hạn; hạn nộp của bộ xét theo em đã học từ ấy chưa (laTuDaHoc).
 //
 // ============================================================
 // BA TRẠNG THÁI — CHỈ ĐỌC BẰNG HAI HÀM DƯỚI ĐÂY
@@ -1022,7 +1022,7 @@ function boQuaTinhLaSai(st) {
 // chỉ là chỗ chứa — mọi giá trị, cũ lẫn mới, nay chỉ có nghĩa "em đã xem thẻ này".
 function memoryPercentV3(cfg, st, firstOfDayResults, hasFcMark) {
   const bonus = hasFcMark ? (cfg.flashcard_first_bonus ?? 5) : 0;
-  if (!st || st.stage === 0) return bonus;   // mới chỉ xem flashcard → coi như đã bắt đầu học
+  if (!st?.stage) return bonus;   // mới chỉ xem flashcard → coi như đã bắt đầu học
   const f = cfg.memory_formula;
   const recent = (firstOfDayResults || []).slice(0, f.accuracy_window_reviews);
   const acc = recent.length ? recent.filter(Boolean).length / recent.length : 0;

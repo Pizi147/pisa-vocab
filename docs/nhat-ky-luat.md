@@ -2324,6 +2324,8 @@ Thay hai luật cũ ở mục 6a-so-khop-25-12 ("Còn mở" về hạn nộp, B1
 - **Câu nghe, máy không phát tiếng.** Em bấm "xem từ bằng chữ" thì câu đó **không tính gì**: không ghi lượt, không đổi bậc / mức nhớ / ngày ôn,
   không phải Bỏ qua, màn kết quả không đếm. `sangCauXemChu` (engine3.js) đổi `word_id` của ô sang `xem_chu` và sang câu trong MỘT lệnh ghi.
   ⚠️ Giữ `word_id` ở ô là kho đòi lượt cho ô ấy, buổi kẹt "đang làm". ⚠️ Khác `tu_hong`: không vào danh sách "thiếu nội dung".
+- **Sau người dùng thử.** Ô "Từ đã thuộc" trang thầy tính cả từ bậc 5 đang chờ duyệt. Đầu danh sách mục Ôn tập đếm "còn" bằng `tuConLai` như thẻ mục.
+  Màn kết quả nói "N câu không tính — em đã xem từ bằng chữ".
 
 ### 6a-so-khop-25-12. SỐ KHỚP NHAU — ĐỢT 2 SAU RÀ SOÁT (25/12/2026, PG: "Duyệt theo lời khuyên")
 

@@ -317,6 +317,36 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     const i = await p.evaluate(() => curSession.current_index); if (i !== 2 || nghe(W.DB).current_index !== 2) L.push(`trang câu ${i}, kho câu ${nghe(W.DB).current_index}`); if (daGhi(W.DB) !== truoc) L.push("kho đổi");
   });
 
+  // ---------- D2b X1–X6 (sau người dùng thử 25/12: docs/ra-soat/2026-12-25-nguoi-dung-thu-d2b.md) ----------
+  const moThay = async (M, viec) => { const p = await M.ctx.newPage(); await p.setViewportSize({ width: 1366, height: 768 }); await p.goto(M.W.goc + "admin.html?vai=thay", { waitUntil: "load" }); await p.waitForFunction(() => _notiDu, null, { timeout: 15000 });
+    await p.evaluate(() => openStudentProgress("s1")); await p.waitForSelector('#dt-body [data-key="s:set1"]', { state: "attached" }); const kq = await viec(p); await p.close(); return kq; };
+  em("D2b X1: em xin nghỉ từ đã thuộc (bậc 5) → ô 'Từ đã thuộc' trang thầy không tụt, chờ duyệt vẫn đếm riêng", { sua: doiTu({ w3: { stage: 5, self_retired: true } }) }, async (M, L) => {
+    const o = await moThay(M, p => p.evaluate(() => [...document.querySelectorAll("#dt-tiles .tile")].map(t => t.textContent.replace(/\s+/g, " ").trim()))), thuoc = o.find(t => /Từ đã thuộc/.test(t)) || "", cho = o.find(t => /Chờ duyệt/.test(t)) || "";
+    if (!/Từ đã thuộc1\/24/.test(thuoc) || !/còn 23 từ đang học/.test(thuoc)) L.push("ô: " + thuoc); if (!/Chờ duyệt1/.test(cho)) L.push("ô: " + cho);
+  });
+  em("D2b X2: em xin nghỉ từ chưa học bao giờ → không đâu ghi NaN (trang thầy, trang em); web giả điền giá trị mặc định như kho thật", {}, async (M, L) => {
+    const { p, W } = M; await moBo(p, "set4"); await p.evaluate(() => selfRetireWord("w41", "curriculum")); const r = srs(W.DB, "w41"); if (!r?.self_retired) return L.push("dựng sai cảnh"); if (r.stage !== 0 || r.correct_days !== 0) L.push("web giả: " + JSON.stringify(r));
+    if (await p.evaluate(() => memoryPercentV3(V3_DEFAULTS, { self_retired: true }, [], false)) !== 0) L.push("dòng thiếu bậc không ra 0%");
+    const thay = await moThay(M, q => q.evaluate(() => { document.querySelectorAll("#dt-body details").forEach(d => { d.open = true; }); return new Promise(x => setTimeout(() => x(document.getElementById("dt-body").textContent), 600)); })); if (!/curriculum/.test(thay)) L.push("trang thầy chưa mở tới từ"); if (/NaN/.test(thay)) L.push("trang thầy có NaN");
+    await moTienDo(p); if (/NaN/.test(await p.evaluate(() => document.body.innerText))) L.push("trang em có NaN");
+  });
+  // w2 tới hẹn hôm nay, em mới làm đúng nó ở BÀI TẬP: bài ôn vẫn còn đòi
+  em("D2b X3: từ trong mục Ôn hôm nay đã làm ở bài tập mà chưa ôn → thẻ mục và đầu danh sách cùng ghi còn 1 từ; ôn xong cùng về 0", { sua: DB => { lich({ w2: 0 })(DB); DB.question_attempts.push({ id: 900001, student_id: "s1", session_id: "bt", word_id: "w2", question_id: null, exercise_kind: "listen_type", result: "correct", is_first_of_day: true, answered_at: new Date().toISOString() }); } }, async ({ p }, L) => {
+    const xem = async (ten, mong) => { await p.evaluate(() => showReviewHub()); await p.waitForSelector("#rh-khoi .rh-box.today .rh-so"); const the = await chu(p, "#rh-khoi .rh-box.today .rh-so"); await p.evaluate(() => openReviewList("today")); await p.waitForSelector("#review-list-body .word-row");
+      const o = await p.evaluate(() => [...document.querySelectorAll("#rl-head .rv-stat")].map(e => e.textContent.replace(/\s+/g, " ").trim())[1]), n = (o.match(/còn (\d+) từ/) || [])[1]; if (the !== mong || n !== mong) L.push(`${ten}: thẻ ${the}, danh sách "${o}", đúng là ${mong}`); };
+    await xem("chưa ôn", "1"); await veNha(p); await lamLuot1(p, {}); await xem("ôn xong", "0");
+  });
+  em("D2b X4: danh sách mục Ôn tập — từ chờ duyệt có nhãn 'chờ thầy/cô duyệt' như ở trang bộ, từ khác thì không", { sua: DB => { lich({ w2: 0, w4: 0 })(DB); srs(DB, "w2").self_retired = true; } }, async ({ p }, L) => {
+    await p.evaluate(() => openReviewList("today")); await p.waitForSelector("#review-list-body .word-row"); const n = await nhanTu(p, "#review-list-body"); if (!/chờ thầy\/cô duyệt/.test(n.w2)) L.push("w2: " + n.w2); if (/chờ thầy/.test(n.w4 ?? "chờ thầy")) L.push("w4: " + n.w4);
+  });
+  em("D2b X5: màn kết quả nói có mấy câu không tính; buổi không xem chữ câu nào thì không nói", {}, async ({ p }, L) => {
+    await tatTieng(p); for (const xem of [2, 0]) { await vaoBai(p, "Nghe rồi viết", "set1"); for (let i = 0; i < 4; i++) { if (i < xem) { await xemChu(p); await p.locator("#btn-skip").click(); } else { await p.waitForSelector("#type-input:not(:disabled)"); await goDung(p); } await toiCau(p, i + 1); }
+      await p.waitForSelector(".man-xong"); const t = await chu(p, ".man-xong"); if (/2 câu không tính — em đã xem từ bằng chữ/.test(t) !== (xem > 0)) L.push(`xem chữ ${xem} câu: ${t.slice(0, 140)}`); }
+  });
+  em("D2b X6: chạm lệch 15px trên / dưới chữ 'xem từ bằng chữ' vẫn trúng", {}, async ({ p }, L) => {
+    await tatTieng(p); await vaoBai(p, "Nghe rồi viết"); await p.locator("#btn-play").click(); await p.waitForSelector("#btn-chu"); const r = await p.evaluate(() => { const e = document.getElementById("btn-chu"), o = e.getBoundingClientRect(); return [-15, 0, 15].map(d => document.elementFromPoint(o.left + o.width / 2, o.top + o.height / 2 + d)?.closest("a") === e).join(); }); if (r !== "true,true,true") L.push("lệch -15, 0, 15: " + r);
+  });
+
   await chay();
 };
 
