@@ -611,7 +611,9 @@
     // (kể cả lỗi thật v83 "tick một từ, cả trăm từ cùng hiện tick") ghi ngay tại
     // hàm ấy. Thêm cột mới thì sửa cotSrs() và hàm srs_tat_ca của V21.
 
-    let classes = [], students = [], sets = [], groups = [], curSetId = null, curWords = [];
+    // classes / students: bản ĐỦ CỘT, chỉ Lớp & HS nạp (sửa em, khoá, sắp xếp đọc từ đây). lopBo / emBo: bản ít cột của tab Bộ từ +
+    // chi tiết bộ (tên để chọn, để ghi "đã giao"). ⚠️ Đừng nhập một: bản ít cột về sau là Sửa em → Lưu thành khoá em, mất level (RS-T1).
+    let classes = [], students = [], lopBo = [], emBo = [], sets = [], groups = [], curSetId = null, curWords = [];
     // Danh sách bộ mà học sinh đang xem nhìn thấy — dùng cho ô lọc 2 cấp
     // (thư mục → bộ) ở màn chi tiết học sinh. Khai báo ở ĐÂY để mọi hàm
     // dùng được, kể cả hàm chạy trước khi tới phần định nghĩa bên dưới.
@@ -3457,7 +3459,7 @@
     function _dsLop(id) {
       const el = document.getElementById(id);
       if (el) el.innerHTML = `<option value="">— chưa xếp lớp —</option>` +
-        (classes || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+        (classes.length ? classes : lopBo).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");   // Ctrl K mở hộp khi chưa vào Lớp & HS
     }
     function _dsNhom(id) {
       const el = document.getElementById(id);
@@ -3465,6 +3467,17 @@
         (groups || []).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
     }
 
+    // MỘT CÚ BẤM ĐÚP = MỘT LẦN GHI (RS-T4). Đang lưu mà bấm nữa thì bỏ qua và nói cho thầy biết; lưu xong hay hỏng đều mở lại.
+    function motLan(fn) {
+      let dang = null;
+      return (...a) => {
+        if (dang) { toast("Đang lưu — chờ một chút nhé"); return dang; }
+        return dang = fn(...a).finally(() => { dang = null; });
+      };
+    }
+    addClass = motLan(addClass); addStudent = motLan(addStudent); addSet = motLan(addSet); addGroup = motLan(addGroup);
+    doCloneSet = motLan(doCloneSet); addWord = motLan(addWord); saveEditWord = motLan(saveEditWord); bankSave = motLan(bankSave);
+    qaAdd = motLan(qaAdd); addAssignment = motLan(addAssignment);
     function popThemLop() {
       modal(`<h3>${icon("plus")} Thêm lớp mới</h3>
         <label>Tên lớp</label><input id="cls-name" placeholder="vd: Lớp 8A1" autofocus>
@@ -3771,7 +3784,7 @@
       const ten = chuanTen(g.name);
       if (!ten) return "chung";
       // khớp khi tên folder chứa tên lớp hoặc ngược lại (CP.FT132 ↔ "CP.FT132 - AUG")
-      const laLop = (classes || []).some(c => {
+      const laLop = (lopBo || []).some(c => {
         const tc = chuanTen(c.name);
         return tc && (ten === tc || ten.includes(tc) || tc.includes(ten));
       });
@@ -3854,7 +3867,7 @@
         fetchAllStrict(() => sb.from("classes").select("id,name").order("id")),
         fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("id"))
       ]);
-      sets = se || []; groups = gr || []; classes = cls || []; students = sts || [];
+      sets = se || []; groups = gr || []; lopBo = cls || []; emBo = sts || [];
       setsAsg = {}; (asg || []).forEach(a => (setsAsg[a.set_id] = setsAsg[a.set_id] || []).push(a));
       setsCnt = {};
       // Đếm cho từng bộ: bao nhiêu từ, bao nhiêu câu hỏi đang bật, và
@@ -3868,8 +3881,8 @@
         setsQCnt[w.set_id] = (setsQCnt[w.set_id] || 0) + nQ;
         if (!nQ) setsNoQ[w.set_id] = (setsNoQ[w.set_id] || 0) + 1;
       });
-      const cn = id => classes.find(c => c.id === id)?.name || "?";
-      const sn = id => students.find(s => s.id === id)?.display_name || "?";
+      const cn = id => lopBo.find(c => c.id === id)?.name || "?";
+      const sn = id => emBo.find(s => s.id === id)?.display_name || "?";
 
       const grpOpts = `<option value="">— Không thư mục —</option>` + groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
       // "set-group" nằm trong pop-up Tạo bộ nên có thể chưa tồn tại
@@ -4158,8 +4171,8 @@
     // "Ai thấy" + "Đã giao" trên MỘT dòng (NDT B7): công khai = mọi em thấy, giới hạn = chỉ em / lớp được giao
     // (getVisibleSets). "Đã giao" là chuyện khác: em được giao có hạn, bộ vào "Bộ được giao" của em.
     function dongAiThay(congKhai, dsGiao) {
-      const ten = [...(dsGiao || [])].sort((a, b) => !!b.class_id - !!a.class_id).map(a => esc(a.class_id ? tenLopDu(classes.find(c => c.id === a.class_id)?.name || "?")
-        : students.find(x => x.id === a.student_id)?.display_name || "?"));
+      const ten = [...(dsGiao || [])].sort((a, b) => !!b.class_id - !!a.class_id).map(a => esc(a.class_id ? tenLopDu(lopBo.find(c => c.id === a.class_id)?.name || "?")
+        : emBo.find(x => x.id === a.student_id)?.display_name || "?"));
       return `${icon(congKhai ? "globe" : "lock")} Ai thấy: <b>${congKhai ? "cả trường" : "chỉ lớp / em được giao"}</b> · `
         + (ten.length ? `Đã giao: <b>${ten.join(", ")}</b>` : "chưa giao ai");
     }
@@ -4167,8 +4180,8 @@
     async function quickAssign(setId) {
       const s = sets.find(x => x.id === setId);
       const targets = setsAsg[setId] || [];
-      const cn = id => classes.find(c => c.id === id)?.name || "?";
-      const sn = id => students.find(x => x.id === id)?.display_name || "?";
+      const cn = id => lopBo.find(c => c.id === id)?.name || "?";
+      const sn = id => emBo.find(x => x.id === id)?.display_name || "?";
       const cur = targets.map(a => `<div class="assign-row">
           <span class="who">${a.class_id ? icon("users") + " " + esc(cn(a.class_id)) : icon("user") + " " + esc(sn(a.student_id))}</span>
           <a href="#" style="color:var(--red)" onclick="qaRemove('${a.id}','${setId}');return false">✕ thôi giao</a></div>`).join("") || "<p class='muted'>Chưa giao cho ai</p>";
@@ -4183,12 +4196,12 @@
         </div>
         <h4 style="margin:12px 0 6px">Đang giao cho:</h4><div id="qa-list">${cur}</div>
         <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
-      document.getElementById("qa-class").innerHTML = `<option value="">— chọn lớp —</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+      document.getElementById("qa-class").innerHTML = `<option value="">— chọn lớp —</option>` + lopBo.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       qaFilter();
     }
     function qaFilter() {
       const cid = document.getElementById("qa-class").value;
-      const list = cid ? students.filter(s => s.class_id === cid) : students.filter(s => !s.class_id);
+      const list = cid ? emBo.filter(s => s.class_id === cid) : emBo.filter(s => !s.class_id);
       document.getElementById("qa-student").innerHTML =
         `<option value="">${cid ? "— cả lớp —" : list.length ? "— em chưa xếp lớp —" : "— chọn lớp trước —"}</option>` +
         list.map(x => `<option value="${x.id}">${esc(x.display_name)} (${esc(x.username || "")})</option>`).join("");
@@ -4232,9 +4245,9 @@
     // Ô lớp vừa là "giao cả lớp" vừa là bộ lọc của ô em: đã chọn em thì CHỈ giao cho em đó.
     // Kho từ chối dòng có cả lớp lẫn em (assignment_target_check).
     const dichGiao = (classId, studentId) => studentId ? { class_id: null, student_id: studentId } : { class_id: classId || null, student_id: null };
-    const tenDich = (classId, studentId) => studentId ? students.find(x => x.id === studentId)?.display_name || "em" : "cả lớp " + (classes.find(c => c.id === classId)?.name || "").replace(/^lớp\s+/i, "");
+    const tenDich = (classId, studentId) => studentId ? emBo.find(x => x.id === studentId)?.display_name || "em" : "cả lớp " + (lopBo.find(c => c.id === classId)?.name || "").replace(/^lớp\s+/i, "");
     const hoiBoGan = a => {
-      const ten = esc((a?.class_id ? classes.find(c => c.id === a.class_id)?.name : students.find(x => x.id === a?.student_id)?.display_name) || "lớp / em này");
+      const ten = esc((a?.class_id ? lopBo.find(c => c.id === a.class_id)?.name : emBo.find(x => x.id === a?.student_id)?.display_name) || "lớp / em này");
       return confirmBox({ title: `Thôi giao cho ${ten}?`, okText: "Thôi giao", danger: true,
         message: `<b>${ten}</b> sẽ không còn thấy bộ này (trừ khi bộ đang công khai), hạn đã đặt cũng mất. Tiến độ các từ đã học vẫn giữ.` });
     };
@@ -4311,10 +4324,10 @@
     }
     function bulkAssignSets() {
       if (needSel()) return;
-      const clsOpts = classes.map(c => `<option value="c:${c.id}">${esc(tenLopDu(c.name))}</option>`).join("");
+      const clsOpts = lopBo.map(c => `<option value="c:${c.id}">${esc(tenLopDu(c.name))}</option>`).join("");
       // em xếp dưới tên lớp: 40 em/lớp, hai lớp có em trùng tên thì vẫn chọn đúng (vòng 2 K2)
-      const stOpts = [...classes, { id: null, name: "Chưa xếp lớp" }].map(c => {
-        const em = students.filter(s => (s.class_id || null) === c.id);
+      const stOpts = [...lopBo, { id: null, name: "Chưa xếp lớp" }].map(c => {
+        const em = emBo.filter(s => (s.class_id || null) === c.id);
         return em.length ? `<optgroup label="${esc(c.name)}">${em.map(s => `<option value="s:${s.id}">👤 ${esc(s.display_name)}</option>`).join("")}</optgroup>` : "";
       }).join("");
       modal(`<h3>${icon("target")} Giao ${selectedSets.size} bộ đã chọn</h3>
@@ -4535,8 +4548,11 @@
     }
 
     // ============ CHI TIẾT BỘ ============
+    // ⚠️ curSetId CHỈ đổi khi bộ mới đã về và tiêu đề đổi theo (RS-T2): đổi lúc bấm thì trong lúc chờ, "Lưu từ này" / "Lưu mô tả"
+    // ghi vào bộ khác với tiêu đề. Bấm nhanh hai bộ thì chỉ lượt bấm SAU CÙNG được vẽ.
+    let _luotMoBo = 0;
     async function openSetDetail(id) {
-      curSetId = id;
+      const luot = ++_luotMoBo;
       // Ghi hash kèm id để Back quay lại danh sách bộ, và để copy link gửi được.
       showTab("setdetail", { noHash: true });
       setHash("sets/" + id);
@@ -4553,11 +4569,13 @@
           fetchAllStrict(() => sb.from("students").select("id,display_name,username,class_id").order("display_name").order("id")),
           fetchAllStrict(() => sb.from("vocab_set_groups").select("*").order("sort_order").order("id"))
         ]);
+        if (luot !== _luotMoBo) return;
         // PGRST116 = đọc được nhưng không có dòng nào: bộ đã xoá, không phải mạng chập
         if (r[0].error?.code === "PGRST116" || (!r[0].error && !r[0].data)) { vuaXemMat("bo", id, "Bộ này"); return showTab("sets"); }
         if (r[0].error) throw new Error(r[0].error.message);
         [{ data: s }, cls, sts, gr] = r;
       } catch (e) {
+        if (luot !== _luotMoBo) return;
         console.warn("openSetDetail:", e?.message || e);
         bangCanhBao("chi-tiet-bo",
           "Chưa tải được bộ từ này — đừng sửa gì lúc này, dữ liệu trên màn hình chưa đủ. ("
@@ -4565,7 +4583,13 @@
         return;
       }
       xoaCanhBao("chi-tiet-bo");
-      classes = cls || []; students = sts || []; groups = gr || [];
+      if (curSetId !== id) {   // từ và danh sách giao của bộ cũ không được nằm dưới tiêu đề bộ mới
+        curSetId = id; curWords = [];
+        document.getElementById("sd-count").textContent = "…";
+        document.getElementById("sd-words").innerHTML = `<tr><td colspan="6" class="muted">Đang tải…</td></tr>`;
+        document.getElementById("sd-asg-list").innerHTML = `<p class="muted">Đang tải…</p>`;
+      }
+      lopBo = cls || []; emBo = sts || []; groups = gr || [];
       const oTen = document.getElementById("sd-title");
       oTen.textContent = s.title;
       // Ý8: nạp thông tin để bấm đúp sửa được ngay tại chỗ
@@ -4577,7 +4601,7 @@
         groups.map(g => `<option value="${g.id}" ${g.id === s.group_id ? "selected" : ""}>${esc(g.name)}</option>`).join("");
       document.getElementById("sd-publish").innerHTML = `<span id="sd-ai-thay" data-cong-khai="${s.is_published ? 1 : ""}">Đang tải…</span>
         <button class="btn-sm btn-ghost" onclick="togglePublish(${!s.is_published})">${s.is_published ? "Chuyển sang giới hạn" : "Công khai toàn trường"}</button>`;
-      document.getElementById("sd-asg-class").innerHTML = `<option value="">— chọn lớp —</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+      document.getElementById("sd-asg-class").innerHTML = `<option value="">— chọn lớp —</option>` + lopBo.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
       document.getElementById("sd-asg-class").onchange = filterAsgStudents;
       filterAsgStudents();
       renderAssignments(); renderWords();
@@ -4591,7 +4615,7 @@
     //  - đã chọn lớp   → chỉ học sinh trong lớp đó
     function filterAsgStudents() {
       const cid = document.getElementById("sd-asg-class").value;
-      const list = cid ? students.filter(s => s.class_id === cid) : students.filter(s => !s.class_id);
+      const list = cid ? emBo.filter(s => s.class_id === cid) : emBo.filter(s => !s.class_id);
 
       document.getElementById("sd-asg-student").innerHTML =
         `<option value="">${cid ? "— cả lớp —" : list.length ? "— em chưa xếp lớp —" : "— chọn lớp trước —"}</option>` +
@@ -4637,10 +4661,12 @@
     async function renderAssignments() {
       // ⚠️ STRICT. Rỗng nghĩa là "bộ này chưa giao cho ai" — PG nhìn thấy thế
       // thì giao lại lần nữa, và lớp nhận bài hai lần với hai hạn khác nhau.
-      let asg;
+      let asg; const bo = curSetId;
       try {
-        asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").eq("set_id", curSetId).order("id"));
+        asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("*").eq("set_id", bo).order("id"));
+        if (bo !== curSetId) return;   // đã sang bộ khác trong lúc chờ
       } catch (e) {
+        if (bo !== curSetId) return;
         document.getElementById("sd-ai-thay").textContent = "Chưa đọc được bộ này đang giao cho ai";
         document.getElementById("sd-asg-list").innerHTML =
           `<p class="muted">📡 Chưa đọc được danh sách đã giao — đừng giao lại lúc này,
@@ -4650,8 +4676,8 @@
       _asgBo = asg || [];
       const oThay = document.getElementById("sd-ai-thay");
       oThay.innerHTML = dongAiThay(!!oThay.dataset.congKhai, _asgBo);
-      const cn = id => classes.find(c => c.id === id)?.name;
-      const sn = id => students.find(s => s.id === id)?.display_name;
+      const cn = id => lopBo.find(c => c.id === id)?.name;
+      const sn = id => emBo.find(s => s.id === id)?.display_name;
       document.getElementById("sd-asg-list").innerHTML = (asg || []).map(a => `
         <div class="assign-row">
           <span class="who">${a.class_id ? icon("users") + " <b>" + esc(cn(a.class_id) || "?") + "</b> <span class='muted'>(cả lớp)</span>"
@@ -4672,7 +4698,7 @@
       if (!await hoiTruocKhiGiao(bo) || bo !== curSetId) return;
       // cảnh báo trùng từ: học sinh/lớp này đã có bộ khác chứa từ giống chưa
       await warnDuplicateOnAssign(classId, studentId);
-      const { error } = await sb.from("vocab_set_assignments").insert({ set_id: curSetId, ...dichGiao(classId, studentId), deadline });
+      const { error } = await sb.from("vocab_set_assignments").insert({ set_id: bo, ...dichGiao(classId, studentId), deadline });
       if (error) return toast(error.message.includes("duplicate") ? "Bộ này đã giao cho lớp / em đó rồi" : error.message, true);
       document.getElementById("sd-asg-class").value = ""; document.getElementById("sd-asg-student").value = ""; document.getElementById("sd-asg-deadline").value = ""; document.getElementById("sd-asg-deadline").dispatchEvent(new Event("input", { bubbles: true }));
       filterAsgStudents(); toast("Đã giao cho " + ten); renderAssignments();
@@ -4691,7 +4717,7 @@
         let otherSetIds = new Set();
         const pub = await fetchAllStrict(() => sb.from("vocab_sets").select("id").eq("is_published", true).neq("id", curSetId).order("id"));
         (pub || []).forEach(s => otherSetIds.add(s.id));
-        const lopEm = studentId ? students.find(x => x.id === studentId)?.class_id : classId;   // em học cả bộ giao cho lớp mình
+        const lopEm = studentId ? emBo.find(x => x.id === studentId)?.class_id : classId;   // em học cả bộ giao cho lớp mình
         const target = [studentId && `student_id.eq.${studentId}`, lopEm && `class_id.eq.${lopEm}`].filter(Boolean).join(",");
         const asg = await fetchAllStrict(() => sb.from("vocab_set_assignments").select("set_id").or(target).neq("set_id", curSetId).order("id"));
         (asg || []).forEach(a => otherSetIds.add(a.set_id));
@@ -4709,11 +4735,13 @@
       // ⚠️ STRICT + KHÔNG XOÁ TRẮNG curWords. Đọc hụt là bộ hiện ra RỖNG: PG
       // tưởng mất từ, và tệ hơn — "Rà soát trùng lặp" và các thao tác hàng loạt
       // đều đọc theo curWords, nên chúng sẽ chạy trên một danh sách rỗng.
-      let words;
+      let words; const bo = curSetId;
       try {
         words = await fetchAllStrict(() => sb.from("vocab_words")
-          .select("*, word_senses(*, word_synonyms(*))").eq("set_id", curSetId).order("created_at").order("id"));
+          .select("*, word_senses(*, word_synonyms(*))").eq("set_id", bo).order("created_at").order("id"));
+        if (bo !== curSetId) return;   // đã sang bộ khác trong lúc chờ
       } catch (e) {
+        if (bo !== curSetId) return;
         console.warn("renderWords:", e?.message || e);
         bangCanhBao("tai-tu-trong-bo",
           "Chưa tải đủ danh sách từ của bộ này — đừng xóa hay sửa hàng loạt lúc này. ("
@@ -5104,7 +5132,7 @@
       return kq.words;
     }
     async function addWord() {
-      const term = document.getElementById("nw-term").value.trim();
+      const term = document.getElementById("nw-term").value.trim(), bo = curSetId;
       if (!term) return toast("Nhập từ", true);
       const senses = readSenseRows(document.getElementById("nw-senses"));
       if (!senses.length) return toast("Nhập ít nhất 1 nghĩa", true);
@@ -5113,7 +5141,7 @@
             message: `Từ <b>${esc(term)}</b> đã tồn tại trong bộ này.`, okText: "Vẫn thêm" })) return;
       const manualPhon = document.getElementById("nw-phonetic").value.trim();
       try {
-        const w = await insertWordWithSenses(curSetId, term, manualPhon, senses);
+        const w = await insertWordWithSenses(bo, term, manualPhon, senses);
         document.getElementById("nw-term").value = ""; document.getElementById("nw-phonetic").value = "";
         document.getElementById("nw-senses").innerHTML = ""; addSenseRow();
         toast("Đã thêm từ " + term);
@@ -7512,7 +7540,7 @@
     // từ đáng giao nhất.
     // ============================================================
     let _boNgoaiPhamVi = [];      // bộ em chưa đụng tới (đã lọc khỏi tiến độ)
-    let _giaoChon = new Set();
+    let _giaoChon = new Set(), _giaoEm = null;   // _giaoEm: em ghi ở tiêu đề panel — ghi cho đúng em này, không theo cur
 
     // Gọi từ tab Lớp & Học sinh (menu •••), nơi chưa mở trang tiến độ của em nên
     // `cur` và `_boNgoaiPhamVi` còn rỗng → phải tự dựng trước khi mở panel.
@@ -7553,7 +7581,7 @@
     // Tuyệt đối KHÔNG ghi gì: mọi hàm dùng ở đây đều chỉ đọc. Nếu sau này thêm
     // thao tác vào panel thì phải nhớ nó đang chạy dưới danh nghĩa học sinh.
     async function xemNhuHocSinh() {
-      if (!cur?.student) return toast("Hãy mở trang một học sinh trước", true);
+      if (!cur?.student) return toast("Trang của em chưa tải xong — chờ một chút rồi bấm lại", true);
       const s = cur.student;
       moPanel(`👁 Màn hình của ${esc(s.display_name)}`, `<p class="muted">Đang dựng lại...</p>`);
       const than = () => document.getElementById("panel-than");
@@ -7602,9 +7630,9 @@
     }
 
     async function moPanelGiaoTu() {
-      if (!cur?.student) return toast("Hãy mở trang một học sinh trước", true);
+      if (!cur?.student) return toast("Trang của em chưa tải xong — chờ một chút rồi bấm lại", true);
       _giaoChon = new Set();
-      const s = cur.student;
+      const s = _giaoEm = cur.student;
       moPanel(`➕ Giao thêm từ · ${esc(s.display_name)}`, `<p class="muted">Đang tải danh sách...</p>`, { rong: true });
 
       // ---- (A) TỪ EM ĐANG HỌC MÀ YẾU ----
@@ -7814,7 +7842,7 @@
     }
     async function luuGiaoTu() {
       if (!_giaoChon.size) return toast("Chưa chọn từ nào", true);
-      const sid = cur.student.id, today = todayStr();
+      const sid = _giaoEm.id, today = todayStr();
       const chon = [..._giaoChon];
       // Tách 2 nhóm vì cách ghi KHÁC NHAU:
       //  • từ em ĐANG HỌC → chỉ kéo lịch về hôm nay, GIỮ NGUYÊN bậc và số ngày đúng
@@ -7887,9 +7915,12 @@
       const voi = (giay != null && giay < LAM_VOI.giay && dung < LAM_VOI.dung) || boQua >= LAM_VOI.boQua;
       return { n: ds.length, giay, dung, boQua, voi };
     }
+    let _luotMoEm = 0;   // bấm nhanh hai em: chỉ lượt bấm SAU CÙNG được vẽ (RS-T3)
     async function openStudentProgress(studentId, presetStatus) {
-      try { await _openStudentProgressThat(studentId, presetStatus); }
+      const luot = ++_luotMoEm, cu = () => luot !== _luotMoEm;
+      try { await _openStudentProgressThat(studentId, presetStatus, cu); }
       catch (e) {
+        if (cu()) return;
         console.warn("openStudentProgress:", e?.message || e);
         const el = document.getElementById("dt-body");
         if (el) el.innerHTML = `
@@ -7905,13 +7936,15 @@
         if (b) b.onclick = () => openStudentProgress(studentId, presetStatus);
       }
     }
-    async function _openStudentProgressThat(studentId, presetStatus) {
+    async function _openStudentProgressThat(studentId, presetStatus, cu) {
       // noHash vì lý do như openClassProgress: một cú bấm chỉ được ghi MỘT mốc.
       if (!pgConMoi()) await loadProgressData();
+      if (cu()) return;
       showTab("progress", { noLoad: true, keepScroll: true, noHash: true });
       const s = pgStudents.find(x => x.id === studentId);
       if (!s) { vuaXemMat("hs", studentId, "Học sinh này"); return loadProgress(); }
       pgClassId = s.class_id || null;
+      cur = null;   // tên em đổi NGAY dưới đây, từ của em về sau: khoảng giữa không thao tác nào được áp vào em cũ
       setHash("progress/student/" + studentId);
       pgShow("student");
       const cname = pgClasses.find(c => c.id === s.class_id)?.name || "Chưa xếp lớp";
@@ -7955,6 +7988,7 @@
         fetchAllStrict(() => sb.from("srs_states")
           .select("word_id,vocab_words(set_id)").eq("student_id", s.id).order("id"))
       ]);
+      if (cu()) return;
       const _daDung = new Set(_dongDaDung.map(x => x.vocab_words?.set_id).filter(Boolean));
       const visSets = _tatCaBo.filter(x => x._via !== "public" || _daDung.has(x.id));
       _boNgoaiPhamVi = _tatCaBo.filter(x => !visSets.some(v => v.id === x.id));
@@ -7993,6 +8027,7 @@
         docLuotTheoTu(s.id, { caGame: true, tu: mocDungLai < mocVoi ? mocDungLai : mocVoi }),
         fetchAllStrict(() => sb.from("flashcard_marks").select("word_id").eq("student_id", s.id).order("id"))
       ]);
+      if (cu()) return;
       const srsMap = {}; (srs || []).forEach(x => srsMap[x.word_id] = x);
       const markSet = new Set((marks || []).map(m => m.word_id));
       const lv = dauLamVoi(luot.gan);
@@ -8048,7 +8083,7 @@
       renderDetail();
       if (presetStatus === "pending") {   // đến để DUYỆT: đưa thẳng tới nút, chờ biểu đồ phía trên vẽ xong kẻo nó đẩy nút đi
         await bieuDo;
-        const nut = cur.student === s && document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
+        const nut = !cu() && document.querySelector('#dt-body [onclick^="approveSelfRetire"]');
         if (nut) { nut.focus({ preventScroll: true }); nut.scrollIntoView({ block: "center", behavior: kieuCuon() }); }
       }
     }
@@ -8531,18 +8566,19 @@
     // Tạo trước các dòng srs_states còn thiếu — MỘT lệnh cho tất cả từ đang chọn.
     // (Trước đây chèn từng từ một, chọn 50 từ là 50 lượt gọi mạng nối tiếp.)
     async function ensureStates(wordIds) {
-      const missing = wordIds.filter(id => !cur.rows.find(x => x.id === id)?._srs);
+      const trang = cur;   // giữ em lúc bấm: thầy có thể sang em khác trong lúc ghi
+      const missing = wordIds.filter(id => !trang.rows.find(x => x.id === id)?._srs);
       if (missing.length) {
         // ⚠️ Hứng lỗi: ghi hụt ở đây thì danh sách trả về THIẾU từ, và bulkAction
         // bên dưới lặng lẽ áp dụng cho ít từ hơn số PG đã chọn — vẫn báo "Đã cập
         // nhật N từ" với N là số PG chọn.
         const { data, error } = await sb.from("srs_states")
-          .insert(missing.map(wid => ({ student_id: cur.student.id, word_id: wid, stage: 1 })))
+          .insert(missing.map(wid => ({ student_id: trang.student.id, word_id: wid, stage: 1 })))
           .select();
         if (error) throw new Error("Không tạo được dòng tiến độ: " + error.message);
-        (data || []).forEach(st => { const r = cur.rows.find(x => x.id === st.word_id); if (r) r._srs = st; });
+        (data || []).forEach(st => { const r = trang.rows.find(x => x.id === st.word_id); if (r) r._srs = st; });
       }
-      return wordIds.map(id => cur.rows.find(x => x.id === id)?._srs).filter(Boolean);
+      return wordIds.map(id => trang.rows.find(x => x.id === id)?._srs).filter(Boolean);
     }
     async function bulkAction(kind) {
       if (!selected.size) return toast("Chưa chọn từ nào (tick ô vuông bên trái mỗi từ)", true);
@@ -8705,7 +8741,7 @@
         const e = theoEm[s.student_id] = theoEm[s.student_id] || { dung: 0, sai: 0 };
         e.stage = s.stage; e.hen = s.next_review_date; e.bo = laDaRetire(s);
       });
-      const tenEm = id => (pgStudents.find(x => x.id === id) || students.find(x => x.id === id) || {}).display_name || "học sinh";
+      const tenEm = id => ([pgStudents, students, emBo].flat().find(x => x.id === id) || {}).display_name || "học sinh";
       const dsEm = Object.entries(theoEm)
         .map(([id, e]) => ({ id, ...e, tong: e.dung + e.sai, tyLe: (e.dung + e.sai) ? e.dung / (e.dung + e.sai) : null }))
         .filter(e => !e.bo)
@@ -8818,7 +8854,7 @@
         const e = theoEm[a.student_id] = theoEm[a.student_id] || { dung: 0, sai: 0, bo: 0 };
         if (a.result === "correct") e.dung++; else if (a.result === "wrong") e.sai++; else e.bo++;
       });
-      const tenEm = id => (pgStudents.find(x => x.id === id) || students.find(x => x.id === id) || {}).display_name || "học sinh";
+      const tenEm = id => ([pgStudents, students, emBo].flat().find(x => x.id === id) || {}).display_name || "học sinh";
       const ds = Object.entries(theoEm).map(([id, e]) => ({ id, ...e }))
         .sort((a, b) => (b.sai - b.dung) - (a.sai - a.dung));
       const tDung = ds.reduce((a, e) => a + e.dung, 0), tSai = ds.reduce((a, e) => a + e.sai, 0);
