@@ -535,7 +535,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   });
 
   // --- đề xuất gộp S3 UE3 ---
-  await check("ĐỀ XUẤT GỘP S3 UE3: Tiến độ — dưới số to 'Từ nhớ tốt X/N' ghi rõ 'trên N từ của các bộ em có'", async () => {
+  await check("ĐỀ XUẤT GỘP S3 UE3: Tiến độ — dưới số to 'Từ nhớ tốt X/N' ghi rõ 'đã học X/N từ của các bộ em có'", async () => {
     await S.win.eval(`showMyProgress()`);
     await wait(300);
     const t = S.win.document.querySelector("#pg-tiles .tile");
@@ -543,7 +543,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     S.win.eval(`switchView("home")`);
     if (!m) return "không thấy số to: " + (t && t.textContent);
     const sub = t.querySelector(".t-sub").textContent;
-    return sub.includes(`trên ${m[1]} từ của các bộ em có`) ? true : "dòng dưới: " + sub;
+    return new RegExp(`đã học \\d+/${m[1]} từ của các bộ em có`).test(sub) ? true : "dòng dưới: " + sub;
   });
 
   // --- đề xuất gộp S3 UE4 ---
@@ -836,6 +836,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   await kbNgay("đổi lớp: từ lớp cũ vẫn ôn → ô 'Ngày học' xét ngưỡng 20 từ bằng cùng con số với chuỗi", "doiLopNgay", { soThay: false });
   await kbNgay("ôn xong lúc mới có 8 từ, học thêm cho đủ 15 trong ngày: có chuỗi hôm nay", "duTuGiuaNgay", { soThay: false });
   await kbNgay("ôn xong bấm thẳng tab Ôn tập: không ghi 'em đã làm 0 từ'", "sangHub", { soThay: false });
+  const d2Ngay = (ten, kb, o) => kbNgay("— D2 " + ten, kb, { soThay: false, ...o });
+  await d2Ngay("B1 · B3: xin nghỉ → rút → xin lại lúc 0:05 → thầy duyệt → bỏ ngày → học lại: Trang chủ, chi tiết bộ, Tiến độ cùng số mỗi ngày", "xinNghiRut");
   await check("VÒNG 2 K1 Tiến độ: nhịp học là 7 NGÀY trượt nên ghi '7 ngày qua', không ghi 'Tuần này'; vắng 1 tuần không gọi là 'tuần đầu tiên'", () => {
     const chu = o => { S.win.eval(`veNhipHoc(${JSON.stringify(o)})`); return sd.getElementById("pg-nhip").textContent; };
     const t = [chu({ tuanNay: 40, tuanTruoc: 30 }), chu({ tuanNay: 12, tuanTruoc: 0 })];
@@ -1005,7 +1007,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       return loi.length ? loi.join(" · ") : true;
     });
     check("VÒNG 2 C: Tiến độ của em — hạn của BỘ ghi 'trễ hạn', không lẫn với từ 'quá hạn'", () =>
-      /dlOver \? `trễ hạn \$\{sum\.dlLate\} ngày`/.test(docTep("hoc-sinh.html")) ? true : "hạn bộ vẫn ghi 'quá hạn'");
+      /const nhanBo = \[nhanHanHtml\(meta, g, today\)/.test(docTep("hoc-sinh.html")) ? true : "hạn bộ không dùng nhãn chung nhanHanHtml (Trễ hạn…)");
     await check("VÒNG 2 C: Lịch sử một từ gọi dạng bài đúng tên em thấy (Chọn nghĩa đúng…), không 'TN nghĩa'", async () => {
       const src = docTep("admin.html");
       if (/"TN nghĩa"/.test(src)) return "còn 'TN nghĩa'";
@@ -1118,7 +1120,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     khoR1(TU_A7, async P => {
       await P.win.eval("showMyProgress()"); await wait(80);
       const r = JSON.parse(await XET_A7(P.win, "pg-body", ".w-row", "renderMyProgress()"));
-      return !/2 từ nhớ tốt/.test(r.tieuDe) ? "tiêu đề bộ mất số: " + r.tieuDe : DUNG_A7(r);
+      return !/2\/2 từ đã học/.test(r.tieuDe) ? "tiêu đề bộ mất số: " + r.tieuDe : DUNG_A7(r);
     }, THEM_A7));
   await check("VÒNG 2B A7: trang một em (thầy) — bộ gập chưa dựng dòng từ, mở ra mới dựng; tick cả bộ rồi mở ra thì ô từ đã tick", () =>
     khoR1(TU_A7, async () => {

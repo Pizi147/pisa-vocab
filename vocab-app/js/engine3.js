@@ -952,6 +952,40 @@ function isWordDoneForDeadline(st) {
 }
 
 // ============================================================
+// ĐẾM TỪ CHO TRANG EM — MỘT LUẬT, MỘT HÀM (A19 + B1, thầy duyệt 25/12/2026)
+// ============================================================
+// Trang chủ (getSetStats), chi tiết bộ (soLieuBo) và Tiến độ từng đếm ba kiểu: cùng một bộ mà 20/20, 19/20, 24/25.
+//   đã học   = em đã trả lời ở bài tập / bài ôn (bậc ≥ 1, không phải từ máy đẩy) HOẶC thầy đã cho nghỉ.
+//              Đã học rồi mới xin nghỉ thì VẪN là đã học. Chỉ xem thẻ thì chưa.
+//   đang học = laTuDangHoc (đúng con số luật chuỗi dùng): không tính từ đã cho nghỉ, từ đã thuộc hẳn.
+//   chờ duyệt = ghi riêng, không trừ vào số nào.
+// ⚠️ KHÁC isWordDoneForDeadline: hạn nộp của bộ vẫn coi từ đang chờ duyệt là CHƯA xong (luật cũ, giữ nguyên).
+function laTuDaHoc(st) { return laDaRetire(st) || ((st?.stage || 0) >= 1 && !st?.auto_qua_han); }
+function soTuRong() {
+  return { total: 0, unfinished: 0, learned: 0, mastered: 0, weak: 0, pending: 0, nghi: 0,
+           due: 0, overdue: 0, maxOverdue: 0, soMax: 0, doneOn: null };
+}
+// Cộng n từ cùng trạng thái st vào g. pctNho: mức nhớ KHÔNG cộng 5% thẻ ("nhớ tốt") · pct: mức nhớ đang hiện ("còn yếu").
+// moc (mocChoToiLuot): từ quá hạn đang chờ tới lượt thì không tính là quá hạn. total do nơi gọi điền.
+function congTuEm(g, st, pctNho, { pct = pctNho, n = 1, moc = null } = {}) {
+  if (!laTuDaHoc(st)) g.unfinished += n;
+  if (laChoDuyet(st)) g.pending += n;
+  if (laDaRetire(st)) { g.nghi += n; return; }
+  const dangHoc = laTuDangHoc(st);
+  if (dangHoc) g.learned += n;
+  if (looksMastered(pctNho)) g.mastered += n;
+  if (dangHoc && pct < 50) g.weak += n;
+  const d = overdueDays(st);
+  if (d === null || laChoToiLuot(st, moc)) return;
+  g.due += n;
+  // Từ máy đẩy (em chưa học) nằm ở mục Ôn hôm nay: là việc hôm nay, không phải "quá hạn ôn"
+  if (d === 0 || st.auto_qua_han) return;
+  g.overdue += n;
+  if (d > g.maxOverdue) { g.maxOverdue = d; g.soMax = 0; }
+  if (d === g.maxOverdue) g.soMax += n;
+}
+
+// ============================================================
 // BẤM "BỎ QUA" CÓ BỊ TÍNH LÀ TRẢ LỜI SAI KHÔNG?  (PG chốt 20/08/2026)
 // ============================================================
 // LUẬT MỘT CÂU: bỏ qua = trả lời sai, NHƯNG bỏ qua không bao giờ được biến một
@@ -1160,7 +1194,8 @@ function setSummaryBadge(i, opt = {}) {
     // TỪ ĐẦU ("Trễ hạn…" / "N từ quá hạn…"), nên liếc qua là biết.
     return `<span class="badge red" title="Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học">${icon("calendar")} Trễ hạn ${i.dlLate} ngày · ${i.unfinished} chưa học</span>`;
   if (i.od)
-    return xong + `<span class="badge red" title="Có ${i.od} từ đã qua ngày ôn mà chưa ôn — lâu nhất ${i.odMax} ngày">${icon("sleep")} ${i.od} từ quá hạn · ${i.odMax} ngày</span>`;
+    // soMax (trang em): số từ trễ ĐÚNG odMax ngày — "8 từ quá hạn · 2 ngày" trong khi mục "Quá hạn 2 ngày" chỉ có 4 từ (D1a)
+    return xong + `<span class="badge red" title="Có ${i.od} từ đã qua ngày ôn mà chưa ôn — lâu nhất ${i.odMax} ngày">${icon("sleep")} ${i.soMax || i.od} từ quá hạn · ${i.odMax} ngày${i.soMax < i.od ? ` · ${i.od - i.soMax} từ ít ngày hơn` : ""}</span>`;
   if (i.deadline && !i.dlOver && i.unfinished && daysBetweenStr(todayStr(), i.deadline) <= 3) {
     const d = daysBetweenStr(todayStr(), i.deadline);
     return `<span class="badge orange" title="Hạn ${fmtDate(i.deadline)}">${icon("clock")} ${d === 0 ? "Hạn hôm nay" : d === 1 ? "Hạn ngày mai" : `Còn ${d} ngày`} · ${i.unfinished} từ chưa học</span>`;
@@ -3483,7 +3518,10 @@ async function _docDanhMucThat(student, setIds, boHan) {
   // `cu` — những từ đã nằm im (hoàn tất bậc 5 / đã duyệt cho nghỉ, và không còn
   // lượt đầu ngày nào trong cửa sổ). Chỉ có SỐ ĐẾM theo bộ; getSetStats dựng lại
   // đúng từng con số từ chúng, xem chú thích ở đó.
-  return { tu: Object.values(theoId), dem, cu: tt.cu || [], dayDu: false };
+  // ⚠️ Bộ có hạn thì `tuBo` đã nạp ĐỦ từ của nó → bỏ nhóm đếm của bộ ấy, không thì một từ đã nghỉ bị đếm HAI lần
+  // và che mất một từ chưa học (D2 A19).
+  const coDu = new Set(boHan);
+  return { tu: Object.values(theoId), dem, cu: (tt.cu || []).filter(g => !coDu.has(g.set_id)), dayDu: false };
 }
 // Nội dung đầy đủ của một nhúm từ. Chia lô 100 mã một lần cho khỏi vượt độ dài URL.
 // ⚠️ KHÔNG lấy `*`: `created_at` của cả ba bảng và mấy cột không ai đọc cộng lại
@@ -5762,13 +5800,11 @@ async function _getStudentActivityThat(studentId, nDays) {
 }
 
 // Thống kê theo bộ (cho trang chủ + tiến độ)
-// {setId: {total, mastered, learned, due, overdue, maxOverdue, pending, unfinished}}
-//  - unfinished = số từ CHƯA HỌC XONG. Từ học sinh tự tắt mà CHƯA được giáo viên
-//    duyệt (self_retired = true) vẫn bị tính là chưa xong — đúng yêu cầu:
-//    bộ giao có hạn mà quá hạn chưa học thì vẫn phải học, trừ khi đã được duyệt.
-async function getSetStats(studentId, setIds, sets) {
+// {setId: soTuRong()} — luật đếm: congTuEm. unfinished = số từ CHƯA HỌC.
+// mocP (tuỳ chọn): lời hứa ra mocChoToiLuot — từ quá hạn đang chờ tới lượt không vào nhãn "quá hạn", như Tiến độ.
+async function getSetStats(studentId, setIds, sets, mocP = null) {
   const stats = {};
-  setIds.forEach(id => stats[id] = { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0, doneOn: null });
+  setIds.forEach(id => stats[id] = soTuRong());
   if (!setIds.length) return stats;
   // ⚠️ DÙNG CHUNG danh mục gọn với loadReviewBundle — xem docTuGon.
   // Trước đây hai hàm này cùng đọc vocab_words trên cùng một trang, mỗi hàm một
@@ -5819,6 +5855,7 @@ async function getSetStats(studentId, setIds, sets) {
       .gte("answered_at", mocFodTrangEm())
       .order("answered_at", { ascending: false }).order("id"))
   ]);
+  const moc = await mocP;
   const words = dm.tu || [];
   // ⚠️ TỔNG SỐ TỪ lấy từ `dem` chứ KHÔNG đếm danh sách. Khi kho đã chạy V23,
   // danh sách chỉ còn từ CỦA EM — đếm nó thì bộ em chưa đụng tới hiện "0 từ",
@@ -5846,14 +5883,6 @@ async function getSetStats(studentId, setIds, sets) {
     const sid = wordSet[s.word_id]; const g = stats[sid];
     if (!g) return;
     seen.add(s.word_id);
-    if (!isWordDoneForDeadline(s)) g.unfinished++;   // "chưa học" — KHÔNG phải "chưa thuộc"
-    if (laChoDuyet(s)) { g.pending++; return; }
-    if (laDaRetire(s)) return;
-    if (s.stage > 0) g.learned++;
-    // Em học xong CẢ BỘ vào ngày em học nốt từ cuối cùng → lấy ngày MUỘN NHẤT
-    // trong các "ngày học đầu" của từng từ.
-    const nd = ngayHocDau[s.word_id];
-    if (s.stage > 0 && nd && (!g.doneOn || nd > g.doneOn)) g.doneOn = nd;
     // Ngưỡng MỀM 75% — và CHỈ ở đây, vì hàm này chỉ chạy cho TRANG CỦA EM.
     // ⚠️ Chú thích cũ ghi "giống bảng bên quản trị": KHÔNG CÒN ĐÚNG. Trang thầy/cô
     // đã chuyển hẳn sang chuẩn chặt bậc 5 (nhomTuChoGiaoVien) — xem chú thích ở
@@ -5861,10 +5890,11 @@ async function getSetStats(studentId, setIds, sets) {
     // con số thật để quyết định dạy lại hay giao thêm.
     // Chuẩn chặt (bậc 5 + đủ ngày đúng) mất hơn 55 ngày mới đạt nên thẻ bộ từ của
     // em sẽ treo mãi ở 0. Chỉ đổi cách HIỂN THỊ — lịch ôn vẫn chạy theo isMastered.
-    if (looksMastered(memoryPercentV3(cfg, s, fodTheoTu[s.word_id] || [], false))) g.mastered++;
-    const d = overdueDays(s);
-    if (d === 0) g.due++;
-    else if (d > 0) { g.due++; g.overdue++; if (d > g.maxOverdue) g.maxOverdue = d; }
+    congTuEm(g, s, memoryPercentV3(cfg, s, fodTheoTu[s.word_id] || [], false), { moc });
+    // Em học xong CẢ BỘ vào ngày em học nốt từ cuối cùng → lấy ngày MUỘN NHẤT
+    // trong các "ngày học đầu" của từng từ.
+    const nd = ngayHocDau[s.word_id];
+    if (laTuDaHoc(s) && !laDaRetire(s) && nd && (!g.doneOn || nd > g.doneOn)) g.doneOn = nd;
   });
   const daDung = {};
   seen.forEach(id => { const sid = wordSet[id]; if (sid && stats[sid]) daDung[sid] = (daDung[sid] || 0) + 1; });
@@ -5879,18 +5909,13 @@ async function getSetStats(studentId, setIds, sets) {
   //
   // Vì sao dựng lại được ĐÚNG: mọi nhánh trong vòng lặp phía trên, với những từ
   // này, chỉ phụ thuộc vào đúng mấy trường ấy —
-  //   • isWordDoneForDeadline  → chờ duyệt / đã nghỉ / auto_qua_han / bậc
+  //   • laTuDaHoc · laTuDangHoc → đã nghỉ / auto_qua_han / bậc / hoàn tất bậc 5
   //   • laChoDuyet · laDaRetire → self_retired · is_retired
-  //   • learned                → bậc > 0
   //   • mastered               → mức nhớ, mà LỊCH SỬ RỖNG (đó là định nghĩa của
   //                              nhóm này) nên mức nhớ chỉ còn phụ thuộc BẬC
   //   • doneOn                 → đọc từ lượt đầu ngày; rỗng → vốn đã để trống
   //   • due / overdue          → overdueDays trả null cho CẢ HAI loại từ này
   // Nên truyền một dòng srs GIẢ mang đúng mấy trường ấy là ra y hệt.
-  //
-  // ⚠️ GIỮ NGUYÊN THỨ TỰ NHÁNH như vòng lặp trên. Đảo "chờ duyệt" xuống sau "đã
-  // nghỉ" là dữ liệu cũ (is_retired = true + self_retired = true) bị đếm nhầm sang
-  // nhóm đã nghỉ — đúng cái bẫy đã ghi trong isWordDoneForDeadline.
   (dm.cu || []).forEach(g => {
     const st = stats[g.set_id];
     if (!st || !g.n) return;
@@ -5898,12 +5923,8 @@ async function getSetStats(studentId, setIds, sets) {
                   auto_qua_han: !!g.auto, next_review_date: null,
                   [COT_HOAN_TAT]: g.xong ? "cu" : null };
     daDung[g.set_id] = (daDung[g.set_id] || 0) + g.n;
-    if (!isWordDoneForDeadline(gia)) st.unfinished += g.n;
-    if (laChoDuyet(gia)) { st.pending += g.n; return; }
-    if (laDaRetire(gia)) return;
-    if (gia.stage > 0) st.learned += g.n;
     // Lịch sử rỗng — truyền thẳng mảng rỗng cho thấy rõ điều đó.
-    if (looksMastered(memoryPercentV3(cfg, gia, [], false))) st.mastered += g.n;
+    congTuEm(st, gia, memoryPercentV3(cfg, gia, [], false), { n: g.n });
   });
 
   // Từ chưa có dòng srs_states nào = chưa đụng tới → cũng là chưa học xong.
@@ -5976,13 +5997,8 @@ async function loadMyProgress(student) {
   // Bộ công khai chưa đụng tới KHÔNG được tính vào thống kê — nếu không, ô
   // "Từ đã thuộc" sẽ lấy mẫu số là toàn bộ từ của cả hệ thống (vd 12/3000),
   // nhìn như em chưa học gì dù thực tế đã thuộc gần hết bài được giao.
-  const daHoc = new Set();
-  (words || []).forEach(w => {
-    const st = srsMap[w.id];
-    const g = agg[w.id];
-    if ((st && (st.stage || 0) > 0) || (g && (g.correct + g.wrong + g.skipped) > 0) || markSet.has(w.id))
-      daHoc.add(w.set_id);
-  });
+  // "Đã học" theo laTuDaHoc: chỉ xem thẻ thì chưa kéo bộ chung vào (A19).
+  const daHoc = new Set((words || []).filter(w => laTuDaHoc(srsMap[w.id])).map(w => w.set_id));
   const trongPhamVi = new Set(
     sets.filter(s => s._via !== "public" || daHoc.has(s.id)).concat(boCu).map(s => s.id));
 

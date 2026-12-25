@@ -63,7 +63,7 @@ const MA_TRANG = `
     r.chipDau = chu("chip-chuoi"); await showHome();
     r.chip = chu("chip-chuoi"); r.nut = chu("cta-main"); r.khoi = chu("goal-card"); r.the = chu("sets-list");
     r.theBo = Object.fromEntries([...document.querySelectorAll("#sets-list .set-card")].map(e =>
-      [e.querySelector(".sc-title").textContent, { hoc: e.querySelector(".sc-bar b").textContent, nhan: [...e.querySelectorAll(".sc-tags .badge")].map(b => b.textContent.replace(/\\s+/g, " ").trim()) }]));
+      [e.querySelector(".sc-title").textContent, { hoc: e.querySelector(".sc-bar b").textContent, mo: e.querySelector(".sc-bar").title, nhan: [...e.querySelectorAll(".sc-tags .badge")].map(b => b.textContent.replace(/\\s+/g, " ").trim()) }]));
     const bk = await layBuckets(), st = await reviewBucketStatus(student.id), act = await getStudentActivity(student.id);
     r.od2 = bk.od2.length; r.od1 = bk.od1.length; r.today = bk.today.length; r.cho = bk.hoanLai.length; r.quaCu = bk.quaCu.length;
     r.dangHoc = bk.soTuDangHoc; r.batBuoc = demConLaiBatBuoc(bk, st).tu; r.xong = xongToanBoReviewFlow(bk, st);
@@ -72,6 +72,7 @@ const MA_TRANG = `
     await showMyProgress();
     for (let t = 0; t < 40 && !document.querySelector("#pg-chart .kpi"); t++) await new Promise(x => setTimeout(x, 10));
     const o = [...document.querySelectorAll("#pg-tiles .tile")].map(e => ({ so: e.querySelector(".t-val").textContent, phu: e.querySelector(".t-sub").textContent }));
+    r.tdBo = Object.fromEntries([...document.querySelectorAll('#pg-body [data-key^="s:"] > summary')].map(e => [e.querySelector(".s-name").textContent, e.querySelector(".s-stat").textContent]));
     r.oCanOn = o[1]; r.oChuoi = o[2]; r.oNho = o[0]; r.nhip = chu("pg-nhip");
     const kpi = [...document.querySelectorAll("#pg-chart .kpi")].map(e => e.textContent.replace(/\\s+/g, " ").trim());
     r.bdChuoi = (kpi.find(x => /Đạt chuỗi/.test(x)) || "").match(/^(\\d+|—)/)?.[1]; r.bdTu = _actState["pg-chart"].opts.tuDangHoc; r.bdNgayHoc = (kpi.find(x => /Ngày học/.test(x)) || "").match(/^\\d+/)?.[0];
@@ -101,6 +102,9 @@ function doiChieu(r, ngay) {
   noi(r.bdChuoi === String(hienDung), `biểu đồ Đạt chuỗi ${r.bdChuoi} ≠ ${hienDung}`);
   noi(r.bdTu === r.dangHoc, `biểu đồ xét ngưỡng 20 từ bằng ${r.bdTu} từ đang học, chuỗi dùng ${r.dangHoc}`);
   if (r.dangHoc < r.moc) noi(!/🧊|giữ chuỗi/.test(r.chip + r.oChuoi?.so + r.oChuoi?.phu), `mới ${r.dangHoc}/${r.moc} từ mà còn hứa giữ chuỗi: "${r.chip}" · "${r.oChuoi?.so} ${r.oChuoi?.phu}"`);
+  // D2 A19: "còn yếu" là một phần của "đang học", và "đang học" là đúng số luật chuỗi dùng
+  const dang = so(r.oNho?.phu, /(\d+) từ đang học/), yeu = so(r.oNho?.phu, /(\d+) từ còn yếu/) || 0;
+  noi(yeu <= dang, `còn yếu ${yeu} > đang học ${dang}`); noi(dang === r.dangHoc, `Tiến độ ghi ${dang} từ đang học, chuỗi dùng ${r.dangHoc}`);
   // lời hứa phải đúng với kho: nói "đã giữ" / "vẫn giữ nguyên" thì hôm nay phải nằm trong chuỗi
   const coHomNay = r.ngayChuoi.includes(ngay);
   if (/đã giữ được chuỗi|chuỗi vẫn giữ nguyên/.test(r.khoi)) noi(coHomNay, `khối Hôm nay nói giữ chuỗi mà kho chưa có dấu: "${r.khoi.slice(-90)}"`);
@@ -125,8 +129,13 @@ function doiTheBo(r, DB, ngay) {
     if (!the) return loi.push(`thiếu thẻ "${b.title}"`);
     const tu = DB.vocab_words.filter(w => w.set_id === b.id);
     const hoc = tu.filter(w => { const s = DB.srs_states.find(x => x.word_id === w.id && x.student_id === em.id);
-      return s && !s.self_retired && (s.is_retired || (s.stage >= 1 && !s.auto_qua_han)); }).length;
+      return s && ((s.is_retired && !s.self_retired) || (s.stage >= 1 && !s.auto_qua_han)); }).length;   // D2 B1: chờ duyệt vẫn là đã học
+    const cho = tu.filter(w => DB.srs_states.some(x => x.word_id === w.id && x.student_id === em.id && x.self_retired)).length;
     if (the.hoc !== hoc + "/" + tu.length) loi.push(`thẻ "${b.title}" ghi ${the.hoc}, kho ${hoc}/${tu.length}`);
+    // D2 A19 · B1: Tiến độ cùng số với thẻ bộ; chờ duyệt ghi riêng ở cả hai. Bộ chưa học từ nào thì Tiến độ không kê.
+    const td = r.tdBo[b.title], duyet = t => +(String(t).match(/(\d+) chờ duyệt/) || [0, 0])[1];
+    if (hoc ? !String(td).startsWith(`${hoc}/${tu.length} từ đã học`) : td) loi.push(`Tiến độ "${b.title}" ghi "${td}", kho ${hoc}/${tu.length}`);
+    if (duyet(the.mo) !== cho || (hoc && duyet(td) !== cho)) loi.push(`"${b.title}" chờ duyệt: thẻ "${the.mo}", Tiến độ "${td}", kho ${cho}`);
     // hạn riêng của em thắng hạn lớp (B5) · hạn lớp trước ngày em vào lớp không tính (B1)
     const rieng = giao.find(a => a.student_id && a.deadline), vao = ngayVaoLopKB(DB, em);
     const han = (rieng ? [rieng] : giao).filter(a => a.deadline && !a.deadline_done && (a.student_id || a.deadline >= vao)).map(a => a.deadline).sort()[0], tre = han ? Math.round((Date.parse(ngay) - Date.parse(han)) / 864e5) : 0;
@@ -189,7 +198,10 @@ function taoKhung(m) {
         const e = k.em(), P = loadPage("hoc-sinh.html", { id: e.id, display_name: e.display_name, class_id: e.class_id });
         mo.push(P); await cho(120); P.win.eval(MA_TRANG); if (kb.sai) P.win.__sai = kb.sai; return P;
       },
-      lam: async (js, P = k.P) => { const t = await P.win.eval(`(async()=>{ ${js} })().then(x => JSON.stringify(x === undefined ? null : x))`); return JSON.parse(t); },
+      lam: async (js, P = k.P) => {
+        // kho thật có khoá ngoại: từ đã xoá thì không còn dòng srs nào (kho giả để em trả lời nốt là đẻ dòng mồ côi)
+        for (let i = DB.srs_states.length - 1; i >= 0; i--) if (!DB.vocab_words.some(w => w.id === DB.srs_states[i].word_id)) DB.srs_states.splice(i, 1);
+        const t = await P.win.eval(`(async()=>{ ${js} })().then(x => JSON.stringify(x === undefined ? null : x))`); return JSON.parse(t); },
       quayLaiTab: async (P = k.P) => { P.win.eval(`Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
         document.dispatchEvent(new window.Event("visibilitychange"));`); await cho(60); },
       bao: chu => loi.push(`${k.ngay.slice(5)}: ${chu}`)

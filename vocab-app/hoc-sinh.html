@@ -501,7 +501,7 @@
         : `<span class="badge">${icon("clock")} ${fmtDate(s._deadline)}</span>`;
     }
     function theBoHtml(s, st, today) {
-        st = st || { total: 0, mastered: 0, learned: 0, due: 0, overdue: 0, maxOverdue: 0, pending: 0, unfinished: 0 };
+        st = st || soTuRong();
         // doneSet = đã THUỘC hết (mờ thẻ đi vì không còn việc gì);
         // st.unfinished === 0 chỉ nghĩa là đã HỌC hết → xong bài giao, nhưng vẫn phải ôn tiếp.
         const doneSet = st.total > 0 && st.mastered >= st.total;
@@ -509,8 +509,6 @@
         const dlOver = s._deadline && s._deadline < today;
         const stillDue = dlOver && st.unfinished > 0;
         const lateDays = dlOver ? Math.max(1, daysBetweenStr(s._deadline, today)) : 0;
-        // Theo đúng số "đã học/tổng" trên thẻ. Bản cũ hỏi st.learned, số này bỏ qua từ đã cho nghỉ / chờ duyệt → bộ 1/1 vẫn
-        // ghi "Bắt đầu học" (người dùng thử 24/12, A7).
         const daHoc = st.total - st.unfinished;
         const notStarted = st.total > 0 && !daHoc;
         // HẠN NỘP luôn hiện ngay dưới tên bộ, không bị nhãn khác che mất.
@@ -520,8 +518,8 @@
         const dlTag = dlOver && st.unfinished > 0 ? "" : nhanHanHtml(s, st, today);
         // Đã có nhãn hạn thì nhãn chính KHÔNG nhận hạn nữa (vòng 2 · K1): bộ học dở còn 3 ngày từng ghi
         // "Còn 3 ngày" + "Còn 3 ngày · 6 từ chưa học". Số từ chưa học đã có ở thanh "12/18" ngay dưới.
-        const sum = { total: st.total, mastered: st.mastered, learning: st.learned - st.mastered,
-                      due: st.due - st.overdue, od: st.overdue, odMax: st.maxOverdue,
+        const sum = { total: st.total, mastered: st.mastered,
+                      due: st.due - st.overdue, od: st.overdue, odMax: st.maxOverdue, soMax: st.soMax,
                       pending: 0, alert: 0, deadline: dlTag ? null : s._deadline || null, doneOn: st.doneOn || null,
                       dlOver, dlLate: lateDays, unfinished: st.unfinished };
         // MỘT nhãn nặng nhất; các trạng thái phụ gom vào dòng chữ nhỏ
@@ -539,17 +537,10 @@
         // chưa xong, tô xanh sẽ khiến em tưởng đã hoàn thành rồi bỏ đó.
         const tlHoc = st.total ? Math.round(daHoc / st.total * 100) : 0;
         const mauHoc = tlHoc >= 100 ? "green" : tlHoc >= 50 ? "orange" : "red";
-        // ⚠️ CHỮ PHẢI NÓI ĐÚNG THỨ ĐANG LÀ VẤN ĐỀ (PG chốt 08/2026):
-        //   chưa đụng từ nào  → "27 từ chưa học"
-        //   học dở            → "5 đang học · 21 chưa học"
-        //   đụng hết rồi      → "26 từ đang học"
-        // Dùng đúng bộ chữ của trang quản trị (chưa học · đang học · đã thuộc).
-        // Nay nằm trong title (chuột) + .sr-only (trình đọc màn hình) của thanh.
-        const chuaHoc = st.total - daHoc;
-        const chuBadge = !daHoc ? `${st.total} từ chưa học`
-          : chuaHoc ? `${daHoc} đang học · ${chuaHoc} chưa học`
-          : `${st.total} từ đang học`;
-        const soLieu = (st.total ? `${chuBadge} · ${st.mastered} nhớ tốt` : "chưa có từ nào")
+        // Dùng đúng bộ chữ của trang quản trị (chưa học · đang học); từ đã cho nghỉ và từ chờ duyệt ghi riêng (B1).
+        // Nằm trong title (chuột) + .sr-only (trình đọc màn hình) của thanh.
+        const soLieu = (st.total ? [st.learned && `${st.learned} đang học`, st.unfinished && `${st.unfinished} chưa học`,
+            st.nghi && `${st.nghi} đã cho nghỉ`, `${st.mastered} nhớ tốt`].filter(Boolean).join(" · ") : "chưa có từ nào")
           + (st.pending ? ` · ${st.pending} chờ duyệt` : "")
           + (s._via === "class" ? " · Giao cho lớp" : mine ? " · Giao riêng cho em" : "");
         const cls = ["set-card", mine ? "sc-mine" : "", doneSet ? "sc-done" : "",
@@ -619,9 +610,10 @@
       grp.deadline.sort((a, b) => a._deadline.localeCompare(b._deadline) || compareSets(a, b));
       const today = todayStr();
       if (choLamTiepHomQua()) await layBuckets().catch(() => {});   // vá dấu hôm qua TRƯỚC khi đọc chuỗi (vaDauHomQua)
+      const actP = getStudentActivity(student.id);
       const [setStats, act] = await Promise.all([
-        getSetStats(student.id, mySets.map(s => s.id), mySets),
-        getStudentActivity(student.id),
+        getSetStats(student.id, mySets.map(s => s.id), mySets, actP.then(mocCho, () => null)),
+        actP,
         napTuMoiTuan()          // nạp mốc 45/60 cùng lúc, không nối tiếp cho chậm trang
       ]);
       // lời chào nhỏ + tên to (Pop sticker: tên là thứ to nhất đầu trang)
@@ -645,7 +637,7 @@
       const hangHoc = s => {
         const st = setStats[s.id];
         if (!st || !st.total) return 1;                       // bộ rỗng: như chưa học
-        const daHoc = st.learned > 0 || st.total > st.unfinished;
+        const daHoc = st.total > st.unfinished;
         if (daHoc && st.mastered < st.total) return 0;         // đang học dở → lên đầu
         if (st.mastered >= st.total) return 2;                 // thuộc hết → xuống cuối
         return 1;                                              // chưa đụng tới
@@ -1091,7 +1083,7 @@
       const ungVien = mySets
         .filter(s2 => s2._via === "personal" || s2._via === "class")
         .map(s2 => ({ id: s2.id, k: setStats[s2.id] }))
-        .filter(x => x.k && x.k.total && !x.k.unfinished && x.k.mastered < x.k.total);
+        .filter(x => x.k?.learned && !x.k.unfinished && x.k.mastered < x.k.total);
       ungVien.sort((a, b) => (b.k.total - b.k.mastered) - (a.k.total - a.k.mastered));
       _boOnLai = ungVien[0]?.id || null;
     }
@@ -1958,29 +1950,40 @@
       const goi = await loadSetBundle(student.id, setId);
       if (curSetId !== setId) return;      // em đã mở bộ khác trong lúc chờ
       curBundle = goi;
-      const st = soLieuBo(curBundle.words, await loadConfig());
       // bộ 0 từ: không có gì để học → ẩn hai nút vào học (dòng giải thích nằm ở renderSetWords)
       document.querySelectorAll("#view-set .hai-nut-lon, #view-set .hang-tim, #view-set .chu-bac")
         .forEach(e => e.classList.toggle("hidden", !curBundle.words.length));
+      await veBoTu();
+    }
+    // Đầu màn bộ (hạn + thanh) và danh sách từ, vẽ từ gói đang có.
+    async function veBoTu() {
+      const s = mySets.find(x => x.id === curSetId), st = soLieuBo(curBundle.words, await loadConfig());
       document.getElementById("set-han").innerHTML = s ? nhanHanHtml(s, st, todayStr()) : "";
       veTienDoBo(st);
-      renderSetWords();
+      return renderSetWords();
     }
-    // Số "đã học / đã thuộc" của MỘT bộ, tính từ gói bộ vừa nạp (không thêm truy
-    // vấn). ⚠️ PHẢI theo ĐÚNG luật của getSetStats (engine3.js) — thẻ bộ ở trang chủ
-    // và đầu màn này nói về cùng một bộ, lệch một số là em không biết tin bên nào:
-    //   chưa học = !isWordDoneForDeadline (từ chưa có dòng srs cũng là chưa học)
-    //   đã thuộc = ngưỡng MỀM looksMastered, KHÔNG tính từ chờ duyệt / đã nghỉ,
-    //              và KHÔNG cộng dấu flashcard (giống getSetStats truyền false).
+    // Vừa xin nghỉ / rút lời / học lại một từ: số và nhãn của màn đang đứng phải đổi theo. Gói mục ôn cũng cũ
+    // (từ đã nghỉ thì rời bài ôn, từ học lại thì vào bài hôm nay).
+    async function napLaiSauDoiTu() {
+      danhDauBucketsCu();
+      const bkP = layBuckets().catch(() => null);
+      if (curView === "progress") {
+        pgData = await loadMyProgress(student);
+        const bk = await bkP;
+        if (curView !== "progress") return;
+        renderMyProgress(); _veOTienDo?.(bk);
+      } else if (curView === "set") {
+        const id = curSetId, goi = await loadSetBundle(student.id, id);
+        await bkP;
+        if (curView !== "set" || curSetId !== id) return;
+        curBundle = goi; await veBoTu();
+      }
+    }
+    // Số của MỘT bộ, tính từ gói bộ vừa nạp (không thêm truy vấn) — cùng hàm đếm với thẻ bộ và Tiến độ (congTuEm).
     function soLieuBo(words, cfg) {
-      let unfinished = 0, mastered = 0;
-      words.forEach(w => {
-        const s = w._srs;
-        if (!s || !isWordDoneForDeadline(s)) unfinished++;
-        if (!s || laChoDuyet(s) || laDaRetire(s)) return;
-        if (looksMastered(memoryPercentV3(cfg, s, w._fodResults || [], false))) mastered++;
-      });
-      return { total: words.length, unfinished, mastered };
+      const g = { ...soTuRong(), total: words.length };
+      words.forEach(w => congTuEm(g, w._srs, memoryPercentV3(cfg, w._srs, w._fodResults || [], false)));
+      return g;
     }
     // MỘT thanh tiến độ ở đầu màn chi tiết bộ. CHỈ 100% mới xanh — cùng luật với
     // thanh của thẻ bộ ở trang chủ (đụng 29/30 vẫn là chưa xong).
@@ -1991,7 +1994,7 @@
       const tl = st.total ? Math.round(daHoc / st.total * 100) : 0;
       const mau = tl >= 100 ? "green" : tl >= 50 ? "orange" : "red";
       el.innerHTML = st.total ? `
-        <div class="std-chu"><b>${daHoc}/${st.total} từ đã học</b> · <span>${st.mastered} nhớ tốt</span></div>
+        <div class="std-chu"><b>${daHoc}/${st.total} từ đã học</b> · <span>${st.mastered} nhớ tốt${st.pending ? ` · ${st.pending} chờ duyệt` : ""}</span></div>
         <span class="sc-thanh" title="Đã học ${daHoc}/${st.total} từ"><span class="sc-thanh-o ${mau}" style="width:${tl}%"></span></span>` : "";
     }
 
@@ -2079,7 +2082,7 @@
         // ô bậc, nhãn "Đang ôn/Đã thuộc", thanh %, nhãn lịch. Nay chỉ còn MỘT tín hiệu
         // trạng thái (ô bậc I–V) + MỘT cụm ngày. Bỏ nhãn bậc bằng chữ (trùng
         // ô bậc, và "Đã thuộc" trùng chữ với nút ngay dưới) và thanh % (đã có ở trang Tiến
-        // độ). Nhãn "chờ thầy/cô duyệt" cũng bỏ: nút "Chờ duyệt" bên dưới đã nói đúng thế.
+        // độ). Từ chờ duyệt có nhãn riêng: nút trong menu nay là "Rút lời xin nghỉ" (B3).
         return `<div class="word-row" data-tu="${w.id}" style="${retired ? "opacity:.55" : ""}">
           <div class="w-head">
             <span class="term">${esc(w.term)}
@@ -2098,7 +2101,7 @@
                   ? `<span class="badge orange" title="Từ này đang nằm trong mục Ôn tập của hôm nay — vào Ôn tập là gặp ngay">${icon("flame")} ôn hôm nay</span>`
                   : oXepHang.has(w.id)
                     ? `<span class="badge" title="Mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ (mỗi mục ${curBuckets?.cap || CAP_ON_TAP}) cho vừa sức. Từ này đang xếp hàng và sẽ tự vào buổi ôn gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
-                    : null)}
+                    : null)}${choDuyet ? NHAN_CHO_DUYET : ""}
           </div>
           <div class="w-body">${senses || "<span class='muted'>Chưa có nghĩa</span>"}</div>
           <div class="w-meta">
@@ -2172,9 +2175,8 @@
       const phai = retired
         ? `<button class="btn-sm btn-ghost" role="menuitem" onclick="restoreWord('${id}')">${icon("refresh")} Học lại</button>`
         : choDuyet
-          // Đã gửi rồi thì KHÔNG cho gửi lại — bấm mấy lần cũng chỉ là một
-          // yêu cầu, mà nút bấm được lại làm em tưởng lần trước chưa ăn.
-          ? `<button class="btn-sm btn-ghost" role="menuitem" disabled data-tip="Thầy/cô sẽ duyệt. Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} Chờ duyệt</button>`
+          // Đã gửi rồi thì không gửi lại, chỉ rút (B3, thầy duyệt 25/12)
+          ? `<button class="btn-sm btn-ghost" role="menuitem" data-rut="${id}" data-rut-ten="${esc(ten)}">${icon("undo")} Rút lời xin nghỉ</button>`
           : `<button class="btn-sm btn-ghost w-thuoc" role="menuitem" data-nghi="${id}" data-nghi-ten="${esc(ten)}">${icon("check")} Xin nghỉ từ này</button>`;
       // B4: hai nút nằm trong menu ⋯ (mở/đóng ở nutTheoDuLieu("data-menu-tu") phía dưới)
       return `<div class="w-nut"><button class="btn-ghost nut-them" type="button" data-menu-tu aria-haspopup="menu" aria-expanded="false"
@@ -2183,6 +2185,7 @@
     // Chữ của nút Ưu tiên — dùng ở hàng nút VÀ chỗ trả nút về sau khi huỷ/lỗi, để
     // hai chỗ không bao giờ lệch nhau (Pop sticker 11/2026: biểu tượng SVG thay ⚡).
     const NUT_UU_TIEN = icon("zap") + " Ưu tiên";
+    const NHAN_CHO_DUYET = `<span class="badge" title="Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} chờ thầy/cô duyệt</span>`;
     // Chỉ để ghi vào chú thích nút — trần thật nằm ở CAP_ON_TAP trong engine3.js.
     const CAP_ON_TAP_UI = CAP_ON_TAP;
 
@@ -2335,9 +2338,12 @@
         ? await sb.from("srs_states").update(extra).eq("id", st.id)
         : await sb.from("srs_states").insert({ student_id: student.id, word_id: wordId, ...extra });
       if (!error) return true;
-      console.warn("ensureSrs:", error.message);
-      toast(`${chuHong} — ${laLoiMang(error) ? "mất kết nối mạng" : "web đang trục trặc"}, em thử lại nhé`, true);
+      baoGhiHut(chuHong, error);
       return false;
+    }
+    function baoGhiHut(chuHong, error) {
+      console.warn(chuHong + ":", error.message);
+      toast(`${chuHong} — ${laLoiMang(error) ? "mất kết nối mạng" : "web đang trục trặc"}, em thử lại nhé`, true);
     }
     // ============================================================
     // EM XIN CHO NGHỈ MỘT TỪ — CHỜ THẦY/CÔ DUYỆT
@@ -2352,7 +2358,7 @@
     // Nay chỉ đặt self_retired = true. Trong lúc chờ duyệt, từ vẫn học y như
     // chưa bấm gì: vẫn vào bài tập, vẫn vào Ôn hôm nay khi đến hạn, vẫn cập nhật
     // bậc khi trả lời, và vẫn tính là CHƯA XONG cho hạn nộp của bộ.
-    async function guiXinNghi(wordId, term, napLai) {
+    async function guiXinNghi(wordId, term, napLai = napLaiSauDoiTu) {
       // ⚠️ PHẢI GHI CẢ HAI CỜ = true. Kho dữ liệu có ràng buộc srs_self_retired_hop_le
       // (V6) CẤM thẳng trạng thái self_retired = true mà is_retired = false — ghi
       // kiểu đó là kho từ chối và em thấy "Chưa gửi được" dù mạng vẫn tốt.
@@ -2372,9 +2378,18 @@
     async function selfRetireWord(wordId, term) {
       const st = curBundle?.words.find(w => w.id === wordId)?._srs;
       if (laChoDuyet(st)) return;                     // đã gửi rồi, không gửi lại
-      await guiXinNghi(wordId, term, async () => {
-        curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
-      });
+      await guiXinNghi(wordId, term);
+    }
+    // RÚT LỜI XIN NGHỈ khi thầy/cô chưa duyệt (B3, thầy duyệt 25/12). Chỉ trả hai cờ về false, không đụng bậc và lịch.
+    // ⚠️ Lọc self_retired = true NGAY TRONG LỆNH GHI: thầy/cô vừa duyệt ở máy kia mà ghi đè là lật lại quyết định của thầy/cô.
+    async function rutXinNghi(wordId, term) {
+      const { data, error } = await sb.from("srs_states").update({ self_retired: false, is_retired: false })
+        .eq("student_id", student.id).eq("word_id", wordId).eq("self_retired", true).select("id");
+      if (error) return baoGhiHut("Chưa rút được", error);
+      if (data?.length) toast(`Đã rút lời xin nghỉ từ "${term}" — em học tiếp như cũ nhé`);
+      await napLaiSauDoiTu();
+      if (!data?.length) toast(laDaRetire(timSrsCuaTu(wordId)) ? `Thầy/cô đã duyệt cho nghỉ "${term}" rồi — muốn học lại thì bấm "Học lại"`
+                                                               : `Lời xin nghỉ từ "${term}" không còn chờ duyệt nữa`);
     }
 
     // ⚠️ Đặt hạn về HÔM NAY, giống khoiPhucTuDaBo bên quản trị (rà soát 25/11, N4). Giữ
@@ -2386,7 +2401,7 @@
       // hụt: em tưởng đã học lại được từ đó, thực ra nó vẫn nằm ngoài danh sách.
       if (!await ensureSrs(wordId, HOC_LAI())) return;
       toast("Đã đưa từ trở lại danh sách học");
-      curBundle = await loadSetBundle(student.id, curSetId); renderSetWords();
+      await napLaiSauDoiTu();
     }
     function helpMemory() {
       document.getElementById("modal-root").innerHTML = `
@@ -2520,6 +2535,7 @@
     nutTheoDuLieu("data-doc", el => speak(el.dataset.doc));
     nutTheoDuLieu("data-nghi", el => selfRetireWord(el.dataset.nghi, el.dataset.nghiTen));
     nutTheoDuLieu("data-mo-tu", el => moTu(el.dataset.moTu, el.dataset.moTuTen, el.dataset.moTuId));
+    nutTheoDuLieu("data-rut", el => rutXinNghi(el.dataset.rut, el.dataset.rutTen));
     nutTheoDuLieu("data-thuoc", el => danhDauThuoc(el.dataset.thuoc, el.dataset.thuocTen));
     nutTheoDuLieu("data-uutien", el => uuTienTu(el.dataset.uutien, el.dataset.uutienTen));
     // Menu ⋯ của dòng từ (B4): bấm ⋯ mở/đóng; chạm ra ngoài, chọn một mục hay Esc thì đóng.
@@ -2564,6 +2580,16 @@
     // Mốc "chờ tới lượt" của em (mocChoToiLuot) — nhãn "bỏ quên" trên thẻ bộ trừ phần chờ (G2).
     // null = chưa đọc được chuỗi → đếm thô như cũ, không đoán.
     let _mocChoEm = null, _veOTienDo = null;
+    const mocCho = act => { const giu = new Set(act.ngayChuoi || []); return act.streak == null ? null : mocChoToiLuot(d => giu.has(d)); };
+    // Số của Tiến độ: từng bộ + tổng, đếm trên MỌI từ của bộ em được giao / đã học (_mine), không theo bộ lọc đang bấm.
+    function demTienDo() {
+      const bo = {}, tong = soTuRong();
+      pgData.rows.forEach(r => {
+        if (!r._mine) return;
+        [bo[r.set_id] = bo[r.set_id] || soTuRong(), tong].forEach(g => { g.total++; congTuEm(g, r._srs, r._pctNho, { pct: r._pct, moc: _mocChoEm }); });
+      });
+      return { bo, tong };
+    }
     async function _showMyProgressThat() {
       switchView("progress");
       // Bộ đang mở phải còn mở khi em quay lại (D1 A24): nhớ trước khi khung chờ thay chỗ, tải hụt thì giữ cho lần Thử lại.
@@ -2578,8 +2604,7 @@
       // Chuỗi đọc TRƯỚC khi vẽ thẻ bộ (cùng lượt đọc phía dưới vẫn dùng, không thêm mạng).
       const [pg, act] = await Promise.all([loadMyProgress(student), getStudentActivity(student.id)]);
       pgData = pg;
-      const ngayGiu = new Set(act.ngayChuoi || []);
-      _mocChoEm = act.streak == null ? null : mocChoToiLuot(d => ngayGiu.has(d));
+      _mocChoEm = mocCho(act);
       renderMyProgress();
       const choCu = _pgChoCu; _pgChoCu = null;
       restoreOpen(document.getElementById("pg-body"), choCu);
@@ -2588,18 +2613,8 @@
       //   "mình thuộc bao nhiêu rồi" · "hôm nay phải làm gì" · "mình có đang đều đặn không"
       // Các số cũ (từ bỏ quên, từ còn yếu, % đúng 7 ngày) không mất mà gộp vào dòng phụ
       // của từng ô, hoặc xem được qua nút lọc bên dưới.
-      // CHỈ tính các bộ EM ĐƯỢC GIAO hoặc đã chủ động học (_mine), không tính
-      // toàn bộ kho từ công khai của trường — nếu không mẫu số sẽ là vài nghìn từ.
-      // ⚠️ laDaRetire: từ đang CHỜ DUYỆT vẫn đang học nên vẫn phải nằm trong
-      // các con số tiến độ của em — bỏ ra là em tưởng mình còn ít việc hơn thật.
-      const live = pgData.rows.filter(r => r._mine && !laDaRetire(r._srs));
-      // ⚠️ demTuDangHoc, KHÔNG tự viết lại điều kiện. Bản cũ đếm mọi từ bậc > 0,
-      // kể cả từ đã vượt kiểm tra cuối bậc 5 — nên ô này to hơn con số mà luật
-      // chuỗi dùng, hai chỗ nói hai kiểu về cùng một chữ "đang học".
-      const learned = demTuDangHoc(live);
-      // Dùng ngưỡng MỀM 75% để khích lệ (xem looksMastered trong engine3.js)
-      const mastered = live.filter(r => looksMastered(r._pctNho)).length;
-      const weak = live.filter(r => isStudied(r) && r._pct < 50).length;
+      // Số nào cũng từ demTienDo (congTuEm), cùng hàm với thẻ bộ ở Trang chủ. learned = demTuDangHoc: số luật chuỗi dùng.
+      const learned = demTienDo().tong.learned;
       // "CẦN ÔN HÔM NAY" = phần em CÒN làm được hôm nay — CÙNG hàm với nút lớn trang chủ
       // (demConLaiTong trên curBuckets, có đệm). Phần vượt trần 50 (bk.hoanLai) là "chờ
       // tới lượt": em vào Ôn tập cũng không làm được, gọi nó "cần ôn" / "bỏ quên" là trách
@@ -2623,11 +2638,11 @@
       // chuỗi xanh dương (đợt 2: thôi san hô — san hô là sai/quá hạn). Màu theo Ô, không theo con số.
       const tile = (cls, ic, val, lab, sub) =>
         `<div class="tile ${cls}"><div class="t-lab">${icon(ic)}${lab}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
-      const veO = () => { const phuCho = cho ? ` · ${cho} từ chờ tới lượt` : "";
+      const veO = () => { const phuCho = cho ? ` · ${cho} từ chờ tới lượt` : "", T = demTienDo().tong;
         document.getElementById("pg-tiles").innerHTML =
-        // B7 20/12: ghi rõ mẫu số — cùng màn còn "13/14 từ đã học", "0/13 thuộc" (mẫu số khác)
-        tile("mint", "trophy", `${mastered}/${live.length}`, "Từ nhớ tốt",
-             `trên ${live.length} từ của các bộ em có · ${learned} từ đang học${weak ? ` · ${weak} từ còn yếu` : ""}`) +
+        tile("mint", "trophy", `${T.mastered}/${T.total}`, "Từ nhớ tốt",
+             `đã học ${T.total - T.unfinished}/${T.total} từ của các bộ em có · ${T.learned} từ đang học`
+             + (T.weak ? ` · ${T.weak} từ còn yếu` : "") + (T.pending ? ` · ${T.pending} từ chờ duyệt` : "")) +
         tile("sun", "flame", canOn ?? "—", "Cần ôn hôm nay",
              canOn == null ? "chưa tải được — thử mở lại trang"
              : canOn ? (odCon ? `${odCon} từ quá hạn trong bài hôm nay` : "vào mục Ôn tập nhé") + phuCho
@@ -2640,7 +2655,7 @@
                : giu ? "làm xong hôm nay để giữ chuỗi"
                : act.streak >= 3 ? "giữ nhịp tốt lắm!" : "học mỗi ngày để nối chuỗi"); };
       veO();
-      _veOTienDo = bk => { if (stOn) { demCanOn(bk); veO(); } };   // ⚡ xong thì ô "Cần ôn hôm nay" đổi ngay (D1 A20)
+      _veOTienDo = bk => { if (stOn && bk) demCanOn(bk); veO(); };   // ⚡ xong thì ô "Cần ôn hôm nay" đổi ngay (D1 A20)
 
       // --- lịch sử học (7 / 14 / 30 ngày) ---
       // `tuDangHoc` quyết định ngày rảnh có được tính là "Ngày học" không
@@ -2686,8 +2701,6 @@
       document.querySelectorAll("#pg-chips .chip").forEach(c => { c.classList.toggle("on", c === el); c.setAttribute("aria-pressed", c === el); });
       renderMyProgress();
     }
-    // từ được coi là "đã học" khi có lượt làm bài, có đánh dấu flashcard, hoặc đã lên bậc
-    function isStudied(r) { return (r._agg.correct + r._agg.wrong + r._agg.skipped) > 0 || r._fc || (r._srs?.stage || 0) > 0; }
     function renderMyProgress() {
       if (!pgData) return;
       const fStatus = pgFilter;
@@ -2698,18 +2711,18 @@
       if (kw && !_pgTruocTim) _pgTruocTim = pgSnap;
       if (!kw && _pgTruocTim) { pgSnap = { ..._pgTruocTim, y: pgSnap.y }; _pgTruocTim = null; }
       const today = todayStr();
-      const bySet = {};
-      let shown = 0, totalStudied = 0;
+      const bySet = {}, { bo: soBo, tong } = demTienDo();
+      const totalStudied = tong.total - tong.unfinished;
+      let shown = 0;
       pgData.rows.forEach(r => {
-        if (!isStudied(r)) return;               // chỉ hiện từ đã học qua
-        totalStudied++;
-        if (laDaRetire(r._srs)) return;   // chờ duyệt thì VẪN đếm, vẫn đang học
+        if (!laTuDaHoc(r._srs)) return;          // chỉ hiện từ đã học (chỉ xem thẻ thì chưa — A19)
+        if (fStatus && laDaRetire(r._srs)) return;   // từ đã cho nghỉ: có trong danh sách của bộ, không thuộc chip nào
         if (kw && !r.term.toLowerCase().includes(kw)) return;
         // Cùng thước với ô "Từ nhớ tốt" (≥75%, không cộng thẻ) — trước đây chip lọc bậc 5
         // nên bấm vào ô 30 từ mà chỉ ra 3 từ (rà soát 25/11, V5).
         if (fStatus === "mastered" && !looksMastered(r._pctNho)) return;
         if (fStatus === "due" && !denHanRoi(r._srs)) return;
-        if (fStatus === "weak" && r._pct >= 50) return;
+        if (fStatus === "weak" && !(laTuDangHoc(r._srs) && r._pct < 50)) return;
         shown++;
         (bySet[r.set_id] = bySet[r.set_id] || []).push(r);
       });
@@ -2734,9 +2747,10 @@
           const od = overdueDays(r._srs);
           // Một CHẤM MÀU thay cho badge chữ — nhìn lướt là biết ngay tình trạng,
           // không bị 25 badge đỏ giống hệt nhau làm mất ý nghĩa cảnh báo.
-          const muc = od > 0 ? "bad" : (r._pct < 50 && t) ? "warn"
-                    : looksMastered(r._pctNho) ? "good" : "";
-          const chuThich = od > 0 ? `Quá hạn ${od} ngày` : (r._pct < 50 && t) ? "Còn yếu"
+          const daTat = laDaRetire(r._srs), yeu = laTuDangHoc(r._srs) && r._pct < 50;
+          const muc = od > 0 ? "bad" : yeu ? "warn"
+                    : looksMastered(r._pctNho) && !daTat ? "good" : "";
+          const chuThich = od > 0 ? `Quá hạn ${od} ngày` : daTat ? "Đã cho nghỉ" : yeu ? "Còn yếu"
                     // ⚠️ "Nhớ tốt" chứ KHÔNG phải "Đã thuộc". Đây là ngưỡng mềm
                     // (mức nhớ ≥75%) để động viên em; "đã thuộc" thật là bậc 5,
                     // và đó là con số PG nhìn trên trang thầy/cô. Hai chữ giống
@@ -2755,7 +2769,6 @@
           // Chỉ hạ cấp khi BIẾT CHẮC từ đang xếp hàng; chưa nạp gói thì để nguyên.
           const xepHang = !!(curBuckets?.hoanLai || []).some(x => x.id === r.id);
           const canOn = denHanRoi(r._srs) && !xepHang;
-          const daTat = laDaRetire(r._srs);
           const choDuyetTu = laChoDuyet(r._srs);
           return `<div class="w-row ${muc}" data-key="w:${r.id}">
             <span class="wl-dot ${muc}" title="${chuThich}"></span>
@@ -2768,6 +2781,7 @@
               ${xepHang ? `<span class="badge" title="Hôm nay đã đủ chỗ (mỗi ngày tối đa ${curBuckets?.tranChung || TRAN_CHUNG_NGAY} từ, mỗi mục ${curBuckets?.cap || CAP_ON_TAP}). Từ này đang xếp hàng và sẽ tự vào buổi gần nhất còn chỗ — không mất đi đâu cả">${icon("clock")} chờ tới lượt</span>`
                 : od > 0 ? `<span class="badge red">${icon("alert")} ${od} ngày</span>`
                 : canOn ? `<span class="badge orange">${icon("flame")} cần ôn</span>` : ""}
+              ${daTat ? `<span class="badge">đã cho nghỉ</span>` : choDuyetTu ? `<span class="badge" title="Trong lúc chờ, em vẫn học từ này bình thường">${icon("clock")} chờ duyệt</span>` : ""}
               ${p !== null ? `<span class="badge">${r._agg.correct}/${t}</span>` : ""}
             </span>
             <span class="wl-bar">${memoryBarHtml(r._pct)}</span>
@@ -2777,45 +2791,31 @@
                 ? `<button class="btn-icon btn-sm" data-tip="Ưu tiên: đưa từ này vào phần ôn hôm nay"
                      data-uutien="${r.id}" data-uutien-ten="${esc(r.term)}" aria-label="Ưu tiên">${icon("zap")}</button>` : ""}
               ${daTat
-                ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWordProgress('${r.id}')" aria-label="Học lại từ này">${icon("refresh")}</button>`
+                ? `<button class="btn-icon btn-sm" data-tip="Học lại từ này" onclick="restoreWord('${r.id}')" aria-label="Học lại từ này">${icon("refresh")}</button>`
                 : choDuyetTu
-                  ? `<button class="btn-icon btn-sm" disabled data-tip="Đang chờ thầy/cô duyệt — trong lúc chờ em vẫn học từ này bình thường" aria-label="Đang chờ thầy/cô duyệt">${icon("clock")}</button>`
+                  ? `<button class="btn-icon btn-sm" data-tip="Rút lời xin nghỉ" data-rut="${r.id}" data-rut-ten="${esc(r.term)}" aria-label="Rút lời xin nghỉ">${icon("undo")}</button>`
                   : `<button class="btn-icon btn-sm ok" data-tip="Xin nghỉ từ này — thầy/cô duyệt rồi mới thôi học" data-thuoc="${r.id}" data-thuoc-ten="${esc(r.term)}" aria-label="Xin nghỉ từ này">${icon("check")}</button>`}
             </span>
           </div>`;
       }
       function _setBlockHtml(sid, rows) {
-        const learned = rows.filter(r => (r._srs?.stage || 0) > 0).length;
-        const mastered = rows.filter(r => looksMastered(r._pctNho)).length;   // ngưỡng mềm 75%
-        const ov = overdueSummary(rows.map(r => r._srs), _mocChoEm);
-        const weakN = rows.filter(r => r._pct < 50).length;
-        const pctSet = rows.length ? Math.round(rows.reduce((a, r) => a + r._pct, 0) / rows.length) : 0;
+        // Số ở tiêu đề là của CẢ bộ (demTienDo), không theo bộ lọc / ô tìm — cùng số với thẻ bộ ở Trang chủ.
+        const g = soBo[sid], conHoc = rows.filter(r => !laDaRetire(r._srs));
         const meta = pgData.sets.find(x => x.id === sid) || {};
-        const dl = meta._deadline || null;
-        const dlOver = !!(dl && dl < today);
-        const sum = { total: rows.length, mastered, learning: learned - mastered,
-                      due: ov.due, od: ov.od, odMax: ov.max, pending: 0, alert: 0,
-                      deadline: dl, dlOver, dlLate: dlOver ? Math.max(1, daysBetweenStr(dl, today)) : 0,
-                      unfinished: rows.filter(r => !isWordDoneForDeadline(r._srs)).length };
-        // Tiêu đề bộ chỉ giữ 3 thứ: tên · số từ đã thuộc · thanh mức nhớ.
-        // Hạn nộp chỉ hiện khi thật sự có, các con số còn lại đã có ở ô chỉ số phía trên.
-        const dlBadge = dl
-          ? `<span class="badge ${dlOver ? "red" : "orange"}">${icon("calendar")} ${dlOver ? `trễ hạn ${sum.dlLate} ngày` : `còn ${daysBetweenStr(today, dl)} ngày`}</span>`
-          : "";
         // BỘ gập lại, chỉ THƯ MỤC mở sẵn: tiêu đề bộ đã có đủ badge tóm tắt
         // (bỏ quên / yếu / đã thuộc / thanh %), mở hết ra thì trang quá dài.
         // Giấy & Mực bước 2: bộ là DÒNG PHẲNG .pg-bo (kẻ mảnh) trong thẻ thư mục, không
         // còn thẻ xám lồng trong thẻ; tối đa 2 nhãn (gấp nhất trước: hạn → bỏ quên → yếu).
-        const nhanBo = [dlBadge,
-          ov.od ? `<span class="badge red">${icon("alert")} ${ov.od} từ quá hạn</span>` : "",
-          weakN ? `<span class="badge orange">${icon("bulb")} ${weakN} yếu</span>` : ""]
+        const nhanBo = [nhanHanHtml(meta, g, today),
+          g.overdue ? `<span class="badge red">${icon("alert")} ${g.overdue} từ quá hạn</span>` : "",
+          g.weak ? `<span class="badge orange">${icon("bulb")} ${g.weak} yếu</span>` : ""]
           .filter(Boolean).slice(0, 2).join("");
         return `<details class="pg-bo" data-key="s:${sid}">
           <summary class="set-sum">
             <b class="s-name" title="${esc(setName[sid] || "")}">${esc(setName[sid] || "?")}</b>
             <span class="s-alert">${nhanBo}</span>
-            <span class="s-stat">${mastered}/${rows.length} từ nhớ tốt</span>
-            <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
+            <span class="s-stat">${g.total - g.unfinished}/${g.total} từ đã học · ${g.mastered} nhớ tốt${g.pending ? ` · ${g.pending} chờ duyệt` : ""}</span>
+            <span class="s-bar">${conHoc.length ? memoryBarHtml(Math.round(conHoc.reduce((a, r) => a + r._pct, 0) / conHoc.length)) : ""}</span></summary>
           <div data-cho-mo></div></details>`;
       };
       // gom bộ theo FOLDER (nhóm); bộ không nhóm → "Bộ khác"
@@ -2845,15 +2845,13 @@
         const setCount = byFolder[fname].length;
         // Badge GỌN ở tiêu đề thư mục: gộp số liệu của mọi bộ bên trong, để
         // nhìn lướt là biết thư mục nào đang có vấn đề mà không phải mở ra.
-        const moiTu = byFolder[fname].flatMap(([, rows]) => rows);
-        const ovF = overdueSummary(moiTu.map(r => r._srs), _mocChoEm);
-        const yeuF = moiTu.filter(r => r._pct < 50).length;
-        const thuocF = moiTu.filter(r => looksMastered(r._pctNho)).length;
+        const cong = k => byFolder[fname].reduce((n, [sid]) => n + soBo[sid][k], 0);
+        const odF = cong("overdue"), yeuF = cong("weak"), thuocF = cong("mastered"), tongF = cong("total");
         // Tối đa 2 nhãn (Giấy & Mực bước 2); số bộ là chữ phụ cạnh tên, không phải nhãn.
         const nhan = [
-          ovF.od ? `<span class="badge red">${icon("alert")} ${ovF.od}</span>` : "",
+          odF ? `<span class="badge red">${icon("alert")} ${odF}</span>` : "",
           yeuF ? `<span class="badge orange">${icon("bulb")} ${yeuF}</span>` : "",
-          `<span class="badge ${thuocF === moiTu.length ? "green" : ""}">${thuocF}/${moiTu.length} nhớ tốt</span>`
+          `<span class="badge ${thuocF === tongF ? "green" : ""}">${thuocF}/${tongF} nhớ tốt</span>`
         ].filter(Boolean).slice(0, 2).join("");
         return `<details class="card" data-key="f:${esc(fname)}" open>
           <summary class="folder-sum"><b>${title}</b>
@@ -2892,16 +2890,7 @@
     async function danhDauThuoc(wordId, term) {
       const r = pgData?.rows.find(x => x.id === wordId);
       if (laChoDuyet(r?._srs)) return;                // đã gửi rồi, không gửi lại
-      await guiXinNghi(wordId, term, async () => {
-        pgData = await loadMyProgress(student);
-        renderMyProgress();
-      });
-    }
-    async function restoreWordProgress(wordId) {
-      if (!await ensureSrs(wordId, HOC_LAI())) return;
-      toast("Đã đưa từ trở lại danh sách học");
-      pgData = await loadMyProgress(student);
-      renderMyProgress();
+      await guiXinNghi(wordId, term);
     }
 
     function resetMyProgressFilter() {
