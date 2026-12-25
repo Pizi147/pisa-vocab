@@ -38,6 +38,11 @@ const MAN = [
   // E2 11/12: mất mạng GIỮA bài (lưu hụt câu đang làm) và lúc kết thúc lượt thẻ
   ["mang-loi-lam-bai", "hoc-sinh.html", "phienGia('chon').then(it => { LOI_MANG(); _choGuiLai = [0,0,0]; return answer(it, 0); })"],
   ["mang-loi-flashcard", "hoc-sinh.html", "openSet('set1').then(() => openFlashcard('meaning')).then(() => { LOI_MANG(); return fcFinish(); })"],
+  // D1 25/12: danh sách mục ôn lúc mất mạng · Trang chủ đang chờ số mới · bộ chưa có câu · khung chờ kết quả · thoát khi câu chưa lưu
+  ["mang-loi-ds-on", "hoc-sinh.html", "LOI_MANG(); danhDauBucketsCu(); openReviewList('od2')"],
+  ["d1-dang-tai", "hoc-sinh.html", "veDangTaiHomNay()"],
+  ["d1-chua-co-cau", "hoc-sinh.html", "(() => { curSetId = 'set1'; moManBai(false, MODES_V3.cloze_mc.label, ''); renderEmpty({ empty: true, outOfQ: ['a'], lyDo: 'chua-cau' }, 'cloze_mc'); })()"],
+  ["mang-loi-thoat", "hoc-sinh.html", "phienGia('chon').then(it => { LOI_MANG(); _choGuiLai = [0,0,0]; return answer(it, 0); }).then(() => confirmExit())"],
   ["on-tap", "hoc-sinh.html", "showReviewHub()"],
   // RÀ SOÁT 20/12 R1#1: lượt 1 còn 5 từ sai — khối Hôm nay không chúc xong (B3 20/12: "đã làm 20/20 từ", số 5 ở nút)
   ["trang-chu-con-sai", "hoc-sinh.html", "veMucTieu({ need: 20, doneW: 20, soMuc: 1, con: 5, xong: false, chuoi: 'Ôn xong là giữ chuỗi 🔥' })"],

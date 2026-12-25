@@ -1150,14 +1150,16 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 
 /* VẠCH CHỈ CHỖ THẢ — cho biết chính xác item sẽ rơi vào giữa hai dòng nào.
    Trước đây chỉ tô sáng cả khối nên người dùng phải đoán vị trí. */
-.drop-line {
-  height: 3px; margin: 2px 0; border-radius: var(--r-full);
-  background: var(--accent);   /* đợt 2: bỏ dải chuyển sắc + glow xanh cũ (detector dark-glow) */
-  position: relative; pointer-events: none;
+/* ⚠️ Cao 0, không lề: vạch chiếm chỗ là đẩy các dòng xê đi ngay dưới con trỏ — trình duyệt từ chối cú thả (im lặng)
+   hoặc bộ rơi lệch chỗ vạch (D1 U3, U4). Nét vẽ nằm ở ::after, đè lên khe giữa hai dòng. */
+.drop-line { height: 0; margin: 0; position: relative; z-index: 2; pointer-events: none; }
+.drop-line::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 3px;
+  border-radius: var(--r-full); background: var(--accent);
 }
 /* chấm tròn đầu vạch cho dễ thấy */
 .drop-line::before {
-  content: ""; position: absolute; left: -3px; top: 50%; transform: translateY(-50%);
+  content: ""; position: absolute; left: -3px; top: -5px;
   width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
 }
 /* Trong bảng, vạch là một hàng <tr> thật (chèn <div> vào <tbody> là HTML
@@ -1234,7 +1236,7 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
    và không che mất dòng nào. */
 .bulk-bar {
   display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center;
-  position: sticky; top: 58px; z-index: 40;
+  position: sticky; top: calc(var(--cao-thanh-tren, 52px) + 6px); z-index: 40;
   margin: 0 0 var(--s-3); padding: 10px var(--s-4);
   background: color-mix(in srgb, var(--card) 97%, transparent);
   backdrop-filter: saturate(180%) blur(10px);
@@ -1246,9 +1248,29 @@ html.light .bac-chip.w-bac.b5 { background: #B9E0C5; background: oklch(87% 0.055
 @supports not (backdrop-filter: blur(1px)) { .bulk-bar { background: var(--card); } }
 @keyframes bulkIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 @media (max-width: 720px) {
-  .bulk-bar { top: 52px; padding: var(--s-2) var(--s-3); }
+  .bulk-bar { padding: var(--s-2) var(--s-3); }
   .bulk-bar .btn-sm { font-size: .8rem; padding: 5px 9px; }
 }
+
+/* Thanh của tab Bộ từ đè lên hàng nút phía trên (margin-top âm do updateSetSelCount đo) — không đẩy danh sách xuống */
+#set-bulk-bar { margin-bottom: 8px; }
+/* Điện thoại: một hàng, vuốt ngang để thấy nút sau — xếp dọc thì thanh cao ~290px, che luôn các bộ đang chọn */
+@media (max-width: 720px) {
+  #set-bulk-bar { flex-wrap: nowrap; overflow-x: auto; }
+  #set-bulk-bar > * { flex: none; }
+  #set-bulk-bar > .spacer { display: none; }
+  #set-bulk-bar > [aria-label="Bỏ chọn tất cả"] { order: -1; }
+}
+
+/* Kho câu hỏi: việc của một câu — vùng bấm đủ rộng, không sát nhau (trước đây mỗi biểu tượng ~15px) */
+.bkq-cau { flex: 1 1 220px; min-width: 0; }
+.bkq-viec { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; }
+.bkq-viec a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  flex: none; min-width: 34px; min-height: 34px; padding: 0 var(--s-2); border-radius: var(--r-sm);
+}
+.bkq-viec a:hover { background: var(--card2); }
+@media (max-width: 720px), (pointer: coarse) { .bkq-viec a { min-width: 44px; min-height: 44px; } }
 
 /* Chữ "Vocab" tô màu nhấn (màu đặc — Pop sticker 11/2026 bỏ chữ chuyển sắc) */
 .brand-accent {
@@ -1366,6 +1388,7 @@ details.card > summary:hover { color: var(--accent); }
   background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
   box-shadow: 0 18px 44px rgba(0,0,0,.5); padding: 0;
 }
+.bell-nen { position: absolute; top: 100%; left: 0; right: 0; height: calc(100vh - var(--cao-thanh-tren, 60px)); }
 .bell-panel .bp-head {
   position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--border);
   padding: 12px 14px; display: flex; align-items: center; gap: 10px; z-index: 2; border-radius: var(--r-lg) 14px 0 0;
@@ -1741,6 +1764,8 @@ details.card > summary:hover { color: var(--accent); }
 .cls-chip b { font-size: .93rem; }
 .cls-chip .muted { font-size: .78rem; }
 .cls-chip .badge { margin: 0; }
+.cls-chip.nhan-tha { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cls-chip > * { pointer-events: none; }   /* kéo em rê qua chữ bên trong không bắn dragleave, viền khỏi chớp */
 
 /* ---------- chip lọc nhanh ---------- */
 .quickchips { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 14px; align-items: center; }
@@ -2872,7 +2897,7 @@ details.card > summary:hover { color: var(--accent); }
    cột Từ/Nghĩa tụt xuống còn đúng cái mũi tên — PG chụp lại: ô Nghĩa chỉ còn
    thấy "(c". max-width một mình không cứu được vì nó chỉ chặn trên.
    .bk-cuon đã có overflow-x:auto nên bảng rộng ra thì cuộn ngang, không vỡ trang. */
-.bk-bang select { max-width: 190px; min-width: 130px; }
+.bk-bang select { max-width: 190px; min-width: 176px; }   /* đủ chữ "— tự nhận diện —" + mũi tên */
 .bk-bang th:nth-child(3), .bk-bang td:nth-child(3),
 .bk-bang th:nth-child(4), .bk-bang td:nth-child(4) { white-space: nowrap; }
 .bk-bang input.bk-line { width: 100%; }
@@ -2883,7 +2908,6 @@ details.card > summary:hover { color: var(--accent); }
 @media (max-width: 720px) {
   .bk-bang { font-size: .82rem; }
   /* máy hẹp thì cho nhỏ hơn, nhưng vẫn phải đọc được vài chữ đầu — không bỏ min-width */
-  .bk-bang select { max-width: 130px; min-width: 100px; }
 }
 
 /* Ô tick chọn cả bộ / cả thư mục ngay trên dòng tiêu đề — không phải đi tìm nút
@@ -3165,7 +3189,7 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
   padding: var(--s-3); margin: 0 0 var(--s-4);
 }
 /* trước lượt vẽ đầu tiên (hoặc khi trang chủ đọc hỏng hẳn) chưa có gì để hiện */
-.khoi-hom-nay:has(> #cta-main.hidden) { display: none; }
+.khoi-hom-nay:has(> #cta-main.hidden):not(:has([aria-busy])) { display: none; }   /* đang tải số mới thì vẫn hiện (D1 A4) */
 /* Giấy & Mực bước 2: không còn vòng tròn % — chỉ nhãn · số · một câu */
 .goal-card { padding: var(--s-1) var(--s-1) var(--s-3); }
 .goal-text { flex: 1 1 auto; min-width: 0; }
@@ -3203,6 +3227,8 @@ html.light .tai-khoan #theme-btn::after { content: "Đổi sang nền tối"; }
 /* chú thích ô bậc I–V (một lần trên đầu danh sách từ) */
 .chu-bac { margin: 0 0 var(--s-2); font-size: .82rem; color: var(--muted); }
 .chu-bac b { color: var(--text); }
+/* danh sách mục ôn đang tải / tải hụt: chưa có dòng nào thì không để thẻ rỗng + lời chú bậc (D1 A7) */
+#review-list-body:empty, .chu-bac:has(+ #review-list-body:empty) { display: none; }
 
 .home-phai .section-title { margin-top: var(--s-5); }
 .home-phai .section-title h2 { font-size: 1.3rem; }
@@ -3372,6 +3398,7 @@ button .keycap { background: transparent; border-color: currentColor; color: inh
   border: 1px solid var(--vien-mau); border-radius: var(--r-lg); box-shadow: none;
   padding: var(--s-3);
 }
+.type-box ~ .phan-hoi.luu { margin-top: var(--s-3); }   /* hiện thêm dưới ô gõ (V1) */
 .phan-hoi.luu #btn-luu-lai { width: 100%; min-height: 52px; margin: var(--s-3) 0 0; border-radius: calc(var(--r-lg) - var(--s-3)); }
 .ph-tieu-de {
   margin: 0 0 var(--s-2); padding: 2px var(--s-1) 0;

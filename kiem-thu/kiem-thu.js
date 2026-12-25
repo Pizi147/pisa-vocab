@@ -132,6 +132,9 @@ const LOI_GHI = {};
 // thật trả 42703.
 function cotDocChuaCo(table, cols) {
   // tu_moi ← V26 (rà soát V2: cờ "từ mới" của lượt trả lời)
+  // questions không có exercise_kind (sql/V3-MIGRATION.sql) — "Ai đang sai câu này?" từng đọc nó, kho thật trả lỗi mà kho giả im
+  if (table === "questions" && /\bexercise_kind\b/.test(String(cols || "")))
+    return { code: "42703", message: "column questions.exercise_kind does not exist" };
   if (table === "question_attempts" && RPC_VER < 26 && String(cols || "").includes("tu_moi"))
     return { code: "42703", message: "column question_attempts.tu_moi does not exist" };
   return null;
@@ -178,6 +181,10 @@ function locCot(o, cols) {
   return ra;
 }
 
+// Mã riêng cho từng dòng thêm. Bản cũ lấy Date.now(): nhiều lệnh thêm trong cùng mili giây ra CÙNG mã, lệnh sửa sau đó
+// ghi nhầm dòng — "Cài đặt trống sau khi lưu" (A64, 25/12) là do đây, không phải lỗi web.
+let _soMaMoi = 0;
+const maMoi = dau => dau + Date.now() + String(++_soMaMoi).padStart(6, "0");
 function makeQuery(table) {
   let rows = (DB[table] || []).map(r => ({ ...r }));
   // ⚠️ THƯ VIỆN THẬT BẮT .select() ĐỨNG TRƯỚC MỌI BỘ LỌC.
@@ -309,6 +316,8 @@ function makeQuery(table) {
         if (table === "vocab_words")
           return (DB[table] || []).some(x => String(x.set_id) === String(r.set_id)
             && String(x.term || "").trim().toLowerCase() === String(r.term || "").trim().toLowerCase());
+        // tên đăng nhập là duy nhất (DATABASE-setup.sql: username text not null unique)
+        if (table === "students") return (DB[table] || []).some(x => x.username === r.username);
         // 1 em + 1 ngày = nhiều nhất MỘT dòng 'visit' và MỘT dòng 'flow'
         if (table === "study_sessions" && (r.kind === "visit" || r.kind === "flow"))
           return (DB[table] || []).some(x => x.kind === r.kind
@@ -324,7 +333,7 @@ function makeQuery(table) {
       }
       const viPham = arr.find(r => viPhamCheck(table, r));
       if (viPham) { rows = []; this._dupErr = viPhamCheck(table, viPham); return this; }
-      arr.forEach((r, i) => { r.id = r.id || table + "_new" + (Date.now() + i); (DB[table] = DB[table] || []).push(r); });
+      arr.forEach((r, i) => { r.id = r.id || maMoi(table + "_new"); (DB[table] = DB[table] || []).push(r); });
       rows = arr; return this; },
     // rows là BẢN SAO nên phải ghi ngược vào DB gốc, không thì update/delete
     // chỉ sửa bản sao và mọi phép thử "ghi rồi đọc lại" đều sai.
@@ -347,7 +356,7 @@ function makeQuery(table) {
       arr.forEach((r, i) => {
         const cu = src.find(x => keys.every(k => String(x[k]) === String(r[k])));
         if (cu) { if (!boQuaTrung) Object.assign(cu, r); out.push({ ...cu }); }
-        else { r.id = r.id || table + "_up" + (Date.now() + i); src.push(r); out.push({ ...r }); }
+        else { r.id = r.id || maMoi(table + "_up"); src.push(r); out.push({ ...r }); }
       });
       rows = out; return this;
     },
@@ -397,6 +406,12 @@ function makeQuery(table) {
           const st = DB.vocab_sets.find(x => x.id === o.set_id);
           o.vocab_sets = st ? { ...st, vocab_set_groups: DB.vocab_set_groups.find(g => g.id === st.group_id) || null } : null;
         }
+        if (table === "questions" && c.includes("vocab_words(")) {
+          const w = DB.vocab_words.find(x => x.id === o.word_id);
+          o.vocab_words = w ? { ...w, vocab_sets: DB.vocab_sets.find(x => x.id === w.set_id) || null } : null;
+        }
+        if (table === "srs_states" && c.includes("vocab_words("))
+          o.vocab_words = DB.vocab_words.find(w => w.id === o.word_id) || null;
         if (table === "vocab_sets" && c.includes("vocab_set_groups("))
           o.vocab_set_groups = DB.vocab_set_groups.find(g => g.id === o.group_id) || null;
         if (table === "vocab_words") {
@@ -1392,7 +1407,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       : `còn ${goi} chỗ gọi thẳng loadNotifications — phải đi qua lamMoiChuong()`;
   });
   check("admin: nhịp đầu KHÔNG quét toàn bộ lịch sử trả lời đúng", () => {
-    const m = A.src.match(/async function loadNotifications[\s\S]*?\n      \]\);/);
+    const m = A.src.match(/async function _loadNotificationsThat[\s\S]*?\n      \]\);/);
     if (!m) return "không đọc được loadNotifications";
     // Nới cửa sổ soi: giữa cờ và câu đọc nay có một khối chú thích dài giải thích
     // vì sao câu này nặng và vì sao có hai đường.
@@ -1431,7 +1446,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return m && /loadNotifications\(true\)/.test(m[0]) ? true : "openBell không gọi loadNotifications(true)";
   });
   check("admin: dải 30 ngày chỉ tải MỘT lần (trước đây tải hai)", () => {
-    const m = A.src.match(/async function loadNotifications[\s\S]*?\n    \}\n/);
+    const m = A.src.match(/async function _loadNotificationsThat[\s\S]*?\n    \}\n/);
     if (!m) return "không đọc được loadNotifications";
     const tho = (m[0].match(/fetchAll\(\(\) => sb\.from\("question_attempts"\)\s*\n?\s*\.select\("student_id,answered_at"\)/g) || []);
     // cả hai chỗ đều phải đi qua cachedFetchAll (có tiền tố "cached")
@@ -3758,10 +3773,6 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         return "vẫn giục em ôn một từ đã xong hẳn: " + dXong.textContent.trim().slice(0, 120);
       if (dXong.querySelector(".wl-dot.bad"))
         return "chấm màu vẫn báo động đỏ cho từ đã xong hẳn";
-      // Và bấm vào nó KHÔNG được mời vào ôn — buổi ôn sẽ không có từ đó.
-      const nut = dXong.querySelector(".wl-main");
-      if (nut && nut.getAttribute("data-mo-tu-on") === "1")
-        return "vẫn mời em vào ôn một từ mà buổi ôn không hề có";
       return true;
     } finally {
       DB.srs_states.length = truocS; DB.vocab_words.length = truocW;
@@ -4452,7 +4463,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       LOI_GHI.vocab_sets = { message: "mạng chập chờn", chi: "update" };
       const r = await A.win.eval(`(async function(){
         selectedSets.clear(); selectedSets.add("set1"); selectedSets.add("set2");
-        const g = document.getElementById("set-bulk-group"); if (g) g.value = "";
+        const g = document.getElementById("set-bulk-group"); if (g) g.value = "__none";   // "" = chưa chọn thư mục, nay bị chặn trước khi ghi (D1 A56)
         await bulkSetGroup();
         const t = document.getElementById("toast");
         return JSON.stringify({ noi: t ? t.textContent : "", con: selectedSets.size });
@@ -4506,7 +4517,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       LOI_GHI.srs_states = { message: "mạng chập chờn", chi: "update" };
       const r = await A.win.eval(`(async function(){
         selected.clear(); selected.add("w1"); selected.add("w2");
-        const d = document.createElement("input"); d.id = "sch-date"; d.value = "2026-09-01";
+        const d = document.createElement("input"); d.id = "sch-date"; d.value = addDaysStr(3);   // ngày đã qua nay bị chặn trước khi ghi (D1 A65)
         document.body.appendChild(d);
         try { await doBulkSchedule(); } catch (e) {}
         const t = document.getElementById("toast");
@@ -4786,7 +4797,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await A.win.eval(`loadNotifications(true)`);
       const truoc = A.win.eval(`_notis.length`);
       if (truoc < 2) return "dữ liệu giả không đủ việc để thử nút dọn hết";
-      A.win.eval(`markAllNotisDone()`);
+      const cf = A.win.confirmBox; A.win.confirmBox = async () => true;   // nút này nay hỏi lại trước khi ẩn (D1 B17)
+      try { await A.win.eval(`markAllNotisDone()`); } finally { A.win.confirmBox = cf; }
       if (!A.win.eval(`_notis.some(n => n.key === "khothieu")`))
         return "một cú bấm 'Đã xử lý hết' làm biến mất chuyện kho thiếu file ngay tại chỗ";
       // ⚠️ VÀ PHẢI CÒN Ở LẦN TẢI SAU. Giữ lại trên màn hình lúc này thôi thì chưa đủ:
@@ -7644,7 +7656,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return true;
   });
   await check("từ ĐÃ NGHỈ hoặc đã thuộc hẳn thì KHÔNG mời em vào ôn", async () => {
-    // ⚠️ Nhãn "🔥 cần ôn" và nút "vào ôn ngay" phải hỏi ĐÚNG những gì engine hỏi.
+    // ⚠️ Nhãn "🔥 cần ôn" phải hỏi ĐÚNG những gì engine hỏi.
     // Bản cũ chỉ xét bậc + ngày hẹn, nên từ đã cho nghỉ (hoặc đã qua kiểm tra cuối
     // bậc 5) mà tới hạn vẫn được mời vào ôn — em bấm vào thì engine không xếp từ đó
     // vào buổi nào cả, em rơi vào màn hình chẳng có từ mình vừa bấm.
@@ -7672,10 +7684,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const moiOn = ten => {
         const d = dong(ten);
         if (!d) return null;
-        const nut = d.querySelector(".wl-main");
-        return d.textContent.includes("cần ôn")
-            || /vào ôn từ này ngay/.test((nut && nut.getAttribute("title")) || "")
-            || (nut && nut.dataset.moTuOn === "1");
+        return d.textContent.includes("cần ôn");
       };
       if (moiOn("zz_binhthuong") === null) return "không dựng được màn hình tiến độ — phép thử rỗng";
       if (!moiOn("zz_binhthuong")) return "từ bình thường tới hạn lại KHÔNG được mời vào ôn";
@@ -7834,6 +7843,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
           // (a) TỰ SOI: kho giả có mô phỏng ràng buộc CHECK không? Không thì cả
           // phép thử này vô nghĩa — nó sẽ xanh kể cả khi code ghi kiểu bị cấm.
           const xau = await ensureSrs("w1", { self_retired: true, is_retired: false });
+          loi.length = 0;      // ensureSrs tự báo lý do (D1 A18) — lượt cố ý ghi sai này thì đúng là phải báo
           // (b) chạy ĐÚNG hàm thật mà nút "Đã thuộc chắc" gọi
           const ok = await guiXinNghi("w1", "adapt", async () => {});
           return JSON.stringify({ xau, ok, loi, vui });
@@ -7914,7 +7924,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // danh sách chờ chưa?" — nhãn cũ không trả lời được câu nào. Ba tình huống
     // khác hẳn nhau mà trông giống hệt nhau.
     const sach = S.src.replace(/^\s*\/\/.*$/gm, "");
-    const m = sach.match(/const oTrongBaiOn = new Set\(\);[\s\S]{0,600}/);
+    const m = sach.match(/const oTrongBaiOn = new Map\(\);[\s\S]{0,600}/);
     if (!m) return "trang bộ từ không dựng bảng tra 'từ nào đang trong bài ôn'";
     if (!/curBuckets\.hoanLai/.test(m[0]))
       return "không đọc danh sách xếp hàng (phần vượt trần) — em không biết từ có mất hay không";
@@ -7923,7 +7933,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // và phải THẬT SỰ hiện ba nhãn khác nhau
     // Pop sticker 11/2026: emoji 🚫 📌 ⏳ trên nhãn thay bằng icon() — dò theo CHỮ
     // của nhãn; ý nghĩa (ba nhãn khác nhau + trấn an "không mất") giữ nguyên.
-    const kh = sach.match(/\$\{retired \? `<span class="badge">\$\{icon\("x"\)\} đã cho nghỉ[\s\S]{0,900}/);
+    const kh = sach.match(/\$\{retired \? `<span class="badge">\$\{icon\("x"\)\} đã cho nghỉ[\s\S]{0,1400}/);
     if (!kh) return "không đọc được cột trạng thái của trang bộ từ";
     for (const [dau, y] of [["} ôn hôm nay", "làm được ngay"],
                             ["} chờ tới lượt", "vượt trần, sẽ vào buổi sau"]])
@@ -10198,6 +10208,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       console.warn = (...a) => { canhBao++; };
       window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
       window.ghiNgayXongFlow = async () => { throw new Error("Failed to fetch"); };
+      _coDauNgay = null;       // hôm nay CHƯA có dấu; có rồi thì hụt không phải là mất chuỗi (D1 A10)
       try {
         curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI, soTuDangHoc: 25, daTungTraLoi: true };
         const st = { inProg: {}, done: { today: 1 }, wrong: {},
@@ -10239,6 +10250,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       console.warn = () => {};
       window.doChinhXacHomNay = async () => ({ acc: 0.8, cau: 10 });
       let lan = 0;
+      _coDauNgay = null;
       window.ghiNgayXongFlow = async () => {
         lan++;
         if (lan === 1) throw new Error("Failed to fetch");
@@ -10291,7 +10303,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const ngay = [], homNay = todayStr();
       window.ghiNgayXongFlow = async (id, sl, n) => { ngay.push(n); if (ngay.length === 1) throw new Error("Failed to fetch"); return true; };
       try {
-        xoaCanhBao("dau-ngay");
+        xoaCanhBao("dau-ngay"); _coDauNgay = null;
         curBuckets = { od2: [], od1: [], today: [], all: DU_TU_CHUOI, soTuDangHoc: 25, daTungTraLoi: true };
         await ghiDauXongFlow({ inProg: {}, done: { today: 1 }, wrong: {}, doneIds: { today: [1] }, byMode: { today: [1] } });
         curBuckets = null; window.todayStr = () => addDaysStr(1);
@@ -11775,7 +11787,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // lệnh lưu lúc thoát trước đây gọi THẲNG saveFlashcardState nên chạy SONG SONG.
     // Mỗi lệnh ghi cả cụm `marks` một lượt, nên lệnh thoát — chụp `marks` từ TRƯỚC
     // khi lệnh lật kịp về — ghi đè mất đúng cái thẻ em vừa lật.
-    const m = S.src.match(/async function exitFlashcard\(\)[\s\S]*?\n    \}/);
+    const m = S.src.match(/async function exitFlashcard\([^)]*\)[\s\S]*?\n    \}/);
     if (!m) return "không tìm thấy exitFlashcard";
     const than = m[0].split("\n").filter(d => !/^\s*\/\//.test(d)).join("\n");
     if (!/xepHangGhiThe\(/.test(than))
@@ -11812,18 +11824,13 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return `đang trong bài mà vẫn ghi đè đường lui (${o.trongBai}) — nút "Làm lại từ sai" sẽ ném em về trang chủ`;
     return true;
   });
-  check("vào ôn từ trang Tiến độ cũng phải nhớ đường lui", () => {
-    // ⚠️ moTu từng gọi THẲNG startReviewUI — bỏ sót đúng một lối vào là hỏng cả cơ
-    // chế (PG báo 02/09/2026: bấm từ ở Tiến độ, xong bài bị ném về Trang chủ).
-    // Nay nó đi qua moMucOn, mà moMucOn mới là chỗ nhớ đường lui — nên chấp nhận
-    // CẢ HAI cách, miễn là có đúng một chỗ lo việc ấy.
+  check("bấm một từ ở Tiến độ: chỉ mở bộ, không vào bài ôn (B13, PG duyệt 25/12)", () => {
+    // Trước 25/12 từ đến hạn thì moTu ném em vào bài ôn. Nay luôn mở bộ có lọc sẵn; đường ← về Tiến độ do _boTuTienDo lo
+    // (chạy thật ở kiem-thu-d1-e.js "D1 B13", "D1 A24").
     const m = S.src.match(/async function moTu\([\s\S]*?\n    \}/);
     if (!m) return "không tìm thấy moTu";
-    if (/startReviewUI\(/.test(m[0])) return "moTu vẫn gọi tắt startReviewUI, bỏ qua cửa khoá";
-    if (/nhoDuongLui\(/.test(m[0])) return true;
-    if (!/moMucOn\(/.test(m[0])) return "moTu không nhớ đường lui, cũng không đi qua moMucOn";
-    const c = S.src.match(/async function moMucOn\([\s\S]*?\n    \}/);
-    return c && /nhoDuongLui\(/.test(c[0]) ? true : "moMucOn cũng không nhớ đường lui";
+    if (/startReviewUI\(|moMucOn\(/.test(m[0])) return "moTu vẫn đưa em vào bài ôn";
+    return /openSet\(/.test(m[0]) && /_boTuTienDo = setId/.test(m[0]) ? true : "moTu không mở bộ, hoặc không nhớ đường về Tiến độ";
   });
   check("màn hình xong bài ôn: hai tầng nút, và mời sang mục CÒN VIỆC", () => {
     const m = S.src.match(/async function _renderReviewDoneThat\(\)[\s\S]*?\n    \}/);
@@ -11953,7 +11960,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
           window.toast = (m) => noi.push(String(m));
           student.id = "eUt";
           curBundle = await loadSetBundle("eUt", "seteUt");
-          curBuckets = await loadDueBuckets({ id: student.id, class_id: null });
+          curBuckets = await loadDueBuckets({ id: student.id, class_id: null }); curBuckets._ngay = todayStr();
           const truoc = { today: curBuckets.today.length, cho: (curBuckets.hoanLai||[]).length };
           _daNhacTran = true;                 // bỏ qua hộp thoại, phép thử này đo phần SAU đó
           curView = "list";
@@ -11988,7 +11995,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
           window.toast = (m) => noi.push(String(m));
           student.id = "eUt2";
           curBundle = await loadSetBundle("eUt2", "seteUt2");
-          curBuckets = await loadDueBuckets({ id: student.id, class_id: null });
+          curBuckets = await loadDueBuckets({ id: student.id, class_id: null }); curBuckets._ngay = todayStr();
           const truoc = curBuckets.today.length;
           curView = "list";
           await uuTienTu("eUt2w5", "tu6");
@@ -15672,8 +15679,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   // phía sau chạy trước khi phép thử bất đồng bộ kịp mở bảng lệnh, và chính
   // dongBangLenh() ở cuối sẽ đóng mất bảng trước khi có gì để soi.
   await check("bảng lệnh: gõ tên em thì làm được việc luôn, không chỉ điều hướng", async () => {
+    // "Duyệt từ xin nghỉ" chỉ hiện khi em có từ chờ (D1 A38) → dựng một em đang chờ
+    A.win.eval(`window._acThu = _ac; _ac = { ..._ac, students: gsIndex ? [] : _ac.students }`);
+    await A.win.eval(`buildSearchIndex().then(ix => { _ac = { ..._ac, students: [{ s: ix.students.find(s => /nguyễn/i.test(s.display_name)), issues: [], pending: 1 }] }; })`);
     await A.win.eval(`moBangLenh("Nguyễn")`);
     await wait(400);
+    A.win.eval(`_ac = window._acThu`);
     const muc = [...ad.querySelectorAll("#bl-ds .bl-muc")];
     const ten = muc.map(b => b.textContent);
     if (!muc.length) return "không mở được bảng lệnh hoặc không tìm ra em nào";
@@ -15988,7 +15999,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     // → pop-up mất nền mờ mà không có lỗi nào để lần ra.
     const coCss = new Set([...A.css.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]));
     // các class chỉ làm móc cho JS, cố ý không có CSS
-    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk",
+    const mocJs = new Set(["nho-loc", "setchk", "wchk", "bkqchk", "bkwchk",
                            "bk-inc", "bk-line", "bk-word", "hidden"]);
     const xau = [];
     for (const [ten, T] of [["admin", A], ["học sinh", S]]) {
@@ -17179,8 +17190,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     await S.win.eval(`openSet("set1")`);
     const vs = S.win.document.getElementById("view-set");
     const ve = vs.querySelector(".nut-ve");
-    if (!ve || !/showHome\(\)/.test(ve.getAttribute("onclick") || "") || !ve.getAttribute("aria-label") || !ve.querySelector("svg"))
-      return "thiếu nút về tròn (icon + aria-label + showHome)";
+    if (!ve || !/veTuBo\(\)/.test(ve.getAttribute("onclick") || "") || !ve.getAttribute("aria-label") || !ve.querySelector("svg"))
+      return "thiếu nút về tròn (icon + aria-label + veTuBo)";
     const td = vs.querySelector("#set-tien-do");
     if (!td || td.querySelectorAll(".sc-thanh").length !== 1) return "thiếu thanh tiến độ";
     if (!/\d+\/\d+ từ đã học · \d+ nhớ tốt/.test(td.textContent)) return "chữ thanh: " + td.textContent.trim();
@@ -18609,14 +18620,15 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       });
       check("bảng tin: không có việc → một dòng 'Không có việc nào cần làm', không gập", () => {
         const r = W.eval(`(function(){
-          const luu = { ac: _ac, notis: _notis, td: _tonDong.tongTu };
+          const luu = { ac: _ac, notis: _notis, tat: _notisAll, td: _tonDong.tongTu };
           try {
-            _ac = { students: [], sets: [] }; _notis = []; _tonDong.tongTu = 0; renderActionCenter();
+            // _notisAll rỗng = cũng không có việc nào đã ẩn (có thì ô này nói "N mục đã ẩn", D1 B17)
+            _ac = { students: [], sets: [] }; _notis = []; _notisAll = []; _tonDong.tongTu = 0; renderActionCenter();
             const hop = document.getElementById("ov-viec");
             return { rong: hop.classList.contains("rong"), open: hop.open,
                      chu: document.getElementById("ac-sum").textContent.trim(),
                      tom: document.getElementById("ov-today").textContent };
-          } finally { _ac = luu.ac; _notis = luu.notis; _tonDong.tongTu = luu.td; renderActionCenter(); }
+          } finally { _ac = luu.ac; _notis = luu.notis; _notisAll = luu.tat; _tonDong.tongTu = luu.td; renderActionCenter(); }
         })()`);
         if (!r.rong || r.open) return "hộp vẫn gập/mở được khi không có việc";
         if (r.chu !== "Không có việc nào cần làm") return "chữ: " + r.chu;

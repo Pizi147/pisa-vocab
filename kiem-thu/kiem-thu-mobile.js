@@ -1253,7 +1253,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           word_senses: [{ part_of_speech: "adj", definition: nghia, example_sentence: "It is " + term + ".", word_synonyms: [{ synonym_text: "durable" }] }] });
         const ws = [tu("a", "environmentally friendly", 4, "thân thiện với môi trường, không gây hại cho thiên nhiên"),
                     tu("b", "sustainable", 1, "bền vững"), tu("c", "habitat", null, "môi trường sống")];
-        const bc = { cfg, oTrongBaiOn: new Set(["a"]), oXepHang: new Set(["b"]) };
+        const bc = { cfg, oTrongBaiOn: new Map([["a", "today"]]), oXepHang: new Set(["b"]) };
         const khung = document.getElementById("set-words");
         khung.innerHTML = ws.map(w => dongTuHtml(w, bc)).join("");
         const w = document.documentElement.clientWidth, loi = [];
@@ -1297,7 +1297,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
             _srs: { stage: 2, next_review_date: addDaysStr(3), interval_days: 3 },
             word_senses: [{ part_of_speech: "adj", definition: "bền vững", example_sentence: "The sustainable matters.", word_synonyms: [] }] };
           const khung = document.getElementById("set-words");
-          khung.innerHTML = dongTuHtml(w, { cfg, oTrongBaiOn: new Set(["m"]), oXepHang: new Set() });
+          khung.innerHTML = dongTuHtml(w, { cfg, oTrongBaiOn: new Map([["m", "today"]]), oXepHang: new Set() });
           const r = khung.querySelector(".word-row"), loi = [];
           const h = Math.round(r.getBoundingClientRect().height);
           const bac = r.querySelector(".w-bac").getBoundingClientRect(), st = r.querySelector(".w-state").getBoundingClientRect();
@@ -3964,6 +3964,111 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
     }
     await W.dong();
   }
+  // D1 (25/12): trang em sau rà soát toàn bộ — tệp riêng để chạy lẻ được
+  await require("./kiem-thu-d1-e.js")({ browser, APP, ghi });
+
+  // ---- D1-T (đợt 1 sau rà soát 25/12): ba ca phải có trình duyệt thật ----
+  {
+    const { moWebGia } = require("./mo-web-gia.js");
+    const W = await moWebGia({ thuMuc: APP });
+    const mo = async (rong, cao, tab) => {
+      const ctx = await browser.newContext({ viewport: { width: rong, height: cao }, hasTouch: rong < 700 }), p = await ctx.newPage();
+      await p.goto(W.goc + "admin.html?vai=thay" + (tab ? "#" + tab : ""), { waitUntil: "load" }); await p.waitForTimeout(1200);
+      return { ctx, p };
+    };
+    for (const [rong, cao] of [[390, 844], [1366, 768]]) {
+      // A73: chuông mở, chạm ra ngoài đúng lên một thẻ lớp / một dòng việc
+      { const { ctx, p } = await mo(rong, cao);
+        const r = [];
+        for (const sel of rong < 700 ? [".ov-the"] : [".ov-the", "#ov-pulse .tile[role=button]"]) {
+          await p.evaluate(() => { showTab("overview"); }); await p.waitForTimeout(500);
+          await p.locator(sel).first().evaluate(e => e.scrollIntoView({ block: "end" })); await p.waitForTimeout(150);
+          await p.evaluate(() => openBell()); await p.waitForTimeout(150);
+          // một điểm của phần tử ấy KHÔNG nằm dưới khung chuông và thanh trên
+          const d = await p.evaluate(s => { const b = document.getElementById("bell-panel").getBoundingClientRect(), t = document.querySelector(".topbar").getBoundingClientRect();
+            for (const e of document.querySelectorAll(s)) { const h = e.getBoundingClientRect(); for (let y = h.top + 4; y < h.bottom - 2; y += 6) for (let x = h.left + 6; x < h.right - 4; x += 10)
+              if (y > t.bottom + 2 && y < innerHeight - 2 && !(x > b.left - 2 && x < b.right + 2 && y > b.top - 2 && y < b.bottom + 2)) return { x, y }; } return null; }, sel);
+          if (!d) { r.push(sel + ": không có điểm nào ngoài khung chuông"); continue; }
+          await p.mouse.click(d.x, d.y); await p.waitForTimeout(350);
+          const s = await p.evaluate(() => ({ dong: document.getElementById("bell-panel").classList.contains("hidden"), tab: !document.getElementById("tab-overview").classList.contains("hidden"), bang: !!document.querySelector(".panel-back"), cuon: document.documentElement.scrollWidth <= innerWidth }));
+          if (!s.dong) r.push(sel + ": chuông không đóng"); if (!s.tab || s.bang) r.push(sel + ": bấm trúng thứ bên dưới"); if (!s.cuon) r.push("trang tràn ngang");
+          await p.mouse.click(d.x, d.y); await p.waitForTimeout(350);
+          if (await p.evaluate(() => !document.getElementById("tab-overview").classList.contains("hidden") && !document.querySelector(".panel-back"))) r.push(sel + ": chuông đóng rồi mà bấm vẫn không ăn");
+          await p.evaluate(() => { dongPanel(); }); await p.waitForTimeout(220);
+        }
+        ghi(`D1 A73t: chuông mở, chạm ra ngoài → chuông đóng, KHÔNG bấm trúng thứ bên dưới @${rong}px`, !r.length, r.join(" · "));
+        await ctx.close(); }
+      // A58: tick ô đầu, danh sách đứng yên — ở đầu trang và lúc đã cuộn
+      { const { ctx, p } = await mo(rong, cao, "sets");
+        const r = [];
+        await p.evaluate(() => document.querySelectorAll("#sets-groups details").forEach(d => { d.open = true; })); await p.waitForTimeout(150);
+        for (const cuon of [0, 160]) {
+          await p.evaluate(y => { boChonBoThu(); scrollTo(0, y); function boChonBoThu() { selectedSets.clear(); updateSetSelCount(); } }, cuon); await p.waitForTimeout(150);
+          const o = p.locator("#sets-groups .setchk").nth(cuon ? 2 : 0), dau = await o.boundingBox();
+          await o.click(); await p.waitForTimeout(250); const sau = await o.boundingBox();
+          const t = await p.evaluate(() => { const b = document.getElementById("set-bulk-bar"), h = b.getBoundingClientRect(); return { hien: !b.classList.contains("hidden"), tren: h.top, duoi: h.bottom, thanh: document.querySelector(".topbar").getBoundingClientRect().bottom, trai: h.left, phai: h.right, rong: innerWidth }; });
+          if (Math.abs(sau.y - dau.y) > 1) r.push(`cuộn ${cuon}: ô vừa tick xê ${Math.round(sau.y - dau.y)}px`);
+          if (!t.hien || t.tren < t.thanh - 1 || t.trai < 0 || t.phai > t.rong + 1) r.push(`cuộn ${cuon}: thanh không nằm trọn dưới thanh trên ${JSON.stringify(t)}`);
+          if (sau.y < t.duoi && sau.y + sau.height > t.tren) r.push(`cuộn ${cuon}: thanh che ô vừa tick`);
+          await o.click(); await p.waitForTimeout(150); const bo = await o.boundingBox();
+          if (Math.abs(bo.y - dau.y) > 1) r.push(`cuộn ${cuon}: bỏ tick thì xê ${Math.round(bo.y - dau.y)}px`);
+        }
+        ghi(`D1 A58: tick ô đầu → danh sách không xô, thanh "Đã chọn" không che ô vừa tick @${rong}px`, !r.length, r.join(" · "));
+        await ctx.close(); }
+      // A60: năm việc của một câu đủ to, không đè nhau, không tràn
+      { const { ctx, p } = await mo(rong, cao);
+        const r = await p.evaluate(async rong => { gotoBankAdd("set1", ""); await new Promise(x => setTimeout(x, 900));
+          const can = rong < 700 ? 44 : 32, loi = [], hang = document.querySelector("#bk-words .bkq-viec"); if (!hang) return "không có dòng câu";
+          const ds = [...hang.querySelectorAll("a")].map(a => a.getBoundingClientRect()); if (ds.length !== 5) loi.push(ds.length + " việc");
+          ds.forEach((h, i) => { if (h.width < can - .5 || h.height < can - .5) loi.push(`nút ${i + 1}: ${Math.round(h.width)}×${Math.round(h.height)}`); if (i && h.left < ds[i - 1].right - .5) loi.push(`nút ${i + 1} đè nút trước`); if (h.right > innerWidth) loi.push(`nút ${i + 1} tràn`); });
+          return loi.join(" · "); }, rong);
+        ghi(`D1 A60: năm nút của mỗi câu ≥ ${rong < 700 ? 44 : 32}px, không đè nhau @${rong}px`, !r, r);
+        await ctx.close(); }
+    }
+    // A53: kéo bằng chuột thật từ ⠿ của một em, thả lên tên lớp khác
+    { const { ctx, p } = await mo(1366, 768, "classes");
+      const r = await p.evaluate(() => { const tr = document.querySelector("#cls-cards > div:not(.hidden) [data-stu]"), toi = [...document.querySelectorAll("#cls-chips .cls-chip:not(.active)")][0]; return { em: tr.dataset.stu, lop: toi.querySelector("[data-class-name]").dataset.className }; });
+      const a = await p.locator(`[data-stu="${r.em}"] .draghandle`).boundingBox(), b = await p.locator(`#cls-chips [data-class-name="${r.lop}"]`).boundingBox();
+      await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(a.x + 30, a.y - 20, { steps: 4 }); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+      const sang = await p.evaluate(id => getComputedStyle(document.querySelector(`#cls-chips [data-class-name="${id}"]`).closest("button")).outlineStyle, r.lop);
+      await p.mouse.up(); await p.waitForTimeout(1200);
+      const o = await p.evaluate(({ em }) => { const tr = document.querySelector(`[data-stu="${em}"]`); return tr?.closest("[data-class]")?.dataset.class; }, r);
+      ghi("D1 A53: kéo em bằng chuột thật thả lên tên lớp khác → em sang lớp đó, tên lớp sáng lên lúc rê tới", o === r.lop && sang !== "none", `em ở ${o}, đúng là ${r.lop}; viền ${sang}`);
+      await ctx.close(); }
+    // U3 + U4: chuột thật — rơi đúng chỗ vạch; mất mạng thì có lời báo; kéo em chỉ một vạch
+    { const { ctx, p } = await mo(1366, 900, "sets"), r = [];
+      const mang = m => fetch(W.goc + "__mang", { method: "POST", body: JSON.stringify({ mang: m }) });
+      await p.evaluate(() => { document.querySelectorAll("#sets-groups details").forEach(d => { d.open = true; }); window._bao = []; const t = toast; toast = (m, e) => { _bao.push(m); return t(m, e); }; }); await p.waitForTimeout(150);
+      const hang = '#sets-groups [data-folder="g1"] [data-set]', thuTu = () => p.evaluate(h => [...document.querySelectorAll(h)].map(x => x.dataset.set), hang);
+      for (const m of [null, "loi"]) for (const [tu, y] of [[3, h => h[1].top + 8], [0, h => h[2].bottom - 8], [3, h => h[1].top - 3], [1, h => h[3].bottom - 6]]) {
+        const truoc = await thuTu(), h = await p.evaluate(s => [...document.querySelectorAll(s)].map(e => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; }), hang), a = await p.locator(hang).nth(tu).locator(".draghandle").boundingBox(), dich = y(h), nhan = `${m ? "mất mạng" : "có mạng"}, kéo dòng ${tu + 1}`;
+        await p.mouse.move(a.x + 4, a.y + 6); await p.mouse.down(); await p.mouse.move(a.x + 12, a.y + 2, { steps: 3 }); await p.mouse.move(400, dich, { steps: 8 }); await p.mouse.move(402, dich); await p.mouse.move(404, dich); await p.waitForTimeout(80);
+        const v = await p.evaluate(s => { const l = document.querySelectorAll(".drop-line"), ds = [...document.querySelectorAll(s)]; let k = l[0]; while (k && !k.dataset.set) k = k.nextElementSibling; return { so: l.length, sau: k?.dataset.set || "cuối", tops: ds.map(e => e.getBoundingClientRect().top) }; }, hang);
+        if (v.so !== 1) r.push(`${nhan}: ${v.so} vạch`); if (v.tops.some((t, i) => Math.abs(t - h[i].top) > 1)) r.push(`${nhan}: vạch đẩy dòng xê ${Math.max(...v.tops.map((t, i) => Math.abs(t - h[i].top)))}px`);
+        await p.evaluate(() => { _bao.length = 0; }); if (m) await mang(m); await p.mouse.up();
+        const em = truoc[tu], con = truoc.filter(x => x !== em); con.splice(v.sau === "cuối" ? con.length : v.sau === em ? tu : con.indexOf(v.sau), 0, em);
+        const ngay = await thuTu(); if (!m && ngay.join() !== con.join()) r.push(`${nhan}: vạch trước ${v.sau} mà rơi thành ${ngay}`);
+        await p.waitForTimeout(500); const sau = await thuTu(), bao = await p.evaluate(() => [..._bao]);
+        if (m && (sau.join() !== truoc.join() || bao.length !== 1 || !/Chưa lưu được/.test(bao[0]))) r.push(`${nhan}: còn ${sau}, báo ${JSON.stringify(bao)}`);
+        await mang(null); await p.waitForTimeout(80);
+      }
+      ghi("D1 U3 U4: kéo bộ bằng chuột thật → vạch không đẩy dòng, bộ rơi đúng chỗ vạch; mất mạng thì về chỗ cũ kèm MỘT lời báo", !r.length, r.join(" · "));
+      await p.evaluate(() => showTab("classes")); await p.waitForTimeout(700);
+      const e = p.locator("#cls-cards > div:not(.hidden) [data-stu]"), a = await e.nth(1).locator(".draghandle").boundingBox(), d = await e.nth(0).boundingBox(), c = await p.locator("#cls-chips .cls-chip:not(.active)").first().boundingBox(), dem = () => p.evaluate(() => [...document.querySelectorAll(".drop-line")].length), so = [];
+      await p.mouse.move(a.x + 4, a.y + 6); await p.mouse.down(); await p.mouse.move(a.x + 40, a.y - 4, { steps: 3 }); await p.mouse.move(d.x + 200, d.y + 6, { steps: 5 }); await p.mouse.move(d.x + 204, d.y + 6); so.push(await dem());
+      await p.mouse.move(d.x + 200, d.y - 60, { steps: 5 }); await p.mouse.move(d.x + 204, d.y - 60); so.push(await dem()); await p.mouse.move(c.x + 20, c.y + 12, { steps: 6 }); await p.mouse.move(c.x + 24, c.y + 12); so.push(await dem()); await p.keyboard.press("Escape"); await p.mouse.up();
+      ghi("D1 U4: kéo em — trong bảng một vạch, ra ngoài bảng không thêm vạch, rê lên tên lớp khác thì chỉ tên lớp sáng", so[0] === 1 && so[1] <= 1 && so[2] === 0, "số vạch " + so.join(" / "));
+      await ctx.close(); }
+    // U10: ô chọn đủ chữ
+    for (const [rong, cao] of [[390, 844], [1366, 768]]) { const { ctx, p } = await mo(rong, cao, "sets");
+      const r = await p.evaluate(async () => { const loi = [], c = document.createElement("canvas").getContext("2d");
+        const du = (o, ten) => { const s = getComputedStyle(o); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; const can = c.measureText(o.selectedOptions[0].textContent).width, co = o.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (s.appearance === "none" ? 0 : 18); if (co < can) loi.push(`${ten}: chữ ${Math.round(can)}px, ô ${Math.round(co)}px`); };
+        selectedSets.add("set1"); updateSetSelCount(); du(document.getElementById("set-bulk-group"), "→ chọn thư mục để xếp"); boChonBo();
+        gotoBankAdd("set1", ""); await new Promise(x => setTimeout(x, 900)); document.getElementById("bk-input").value = "Quả **banana** chín."; bankPreview(); du(document.querySelector(".bk-word"), "— tự nhận diện —"); return loi.join(" · "); });
+      ghi(`D1 U10: ô chọn thư mục và ô chọn từ hiện đủ chữ @${rong}px`, !r, r); await ctx.close(); }
+    await W.dong();
+  }
+  // ---- hết D1-T ----
 
   await browser.close();
   server.close();
