@@ -2237,6 +2237,8 @@ function laLoiMang(e) {
   // Có mã lỗi = kho đã nhận được và đang từ chối → KHÔNG phải rớt mạng.
   if (e.code) return false;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  // Kho tự ngắt truy vấn (57014) — chỗ gọi đã gói lại nên mất mã, chữ "timeout" từng bị hiểu nhầm là rớt mạng.
+  if (/statement timeout/i.test(String(e.message || e))) return false;
   return /failed to fetch|networkerror|network error|load failed|err_network|err_internet|timeout|timed out/i
     .test(String(e.message || e));
 }
