@@ -390,17 +390,18 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   // ---------- E3 · mất mạng ở màn phụ ----------
   em("D1 A7: mất mạng, mở danh sách từ / flashcard của mục ôn → có chữ báo + Thử lại, không đứng ở khung xám; có mạng thì mở được", {}, async ({ p, mang }, L) => {
     await p.locator("#nav-review").click(); await p.waitForSelector("#rh-khoi .rh-xem");
-    mang.kieu = "mat"; await p.evaluate(() => danhDauBucketsCu()); await p.locator("#rh-khoi .rh-xem").first().click(); await cho(1200);
-    const o = p.locator("#view-review-list");
+    mang.kieu = "mat"; await p.evaluate(() => danhDauBucketsCu()); await p.locator("#rh-khoi .rh-xem").first().click();
+    // chờ đúng điều kiện, không ngủ cứng: máy bận thì 1,2 giây chưa vẽ xong, cú bấm hụt lại bị nuốt (chập chờn 25/12)
+    const o = p.locator("#view-review-list"), lai = o.getByRole("button", { name: "Thử lại" }); await lai.waitFor({ timeout: 15000 }).catch(() => {});
     if (await o.locator(".khung-cho:visible").count()) L.push("còn khung xám");
     if (await o.locator(".card:visible").count()) L.push("còn thẻ rỗng");
-    if (!/mạng/.test(await o.innerText()) || !await o.getByRole("button", { name: "Thử lại" }).count()) L.push("không báo: " + (await o.innerText()).slice(0, 80));
-    mang.kieu = "tot"; await o.getByRole("button", { name: "Thử lại" }).click({ timeout: 2000 }).catch(() => {});
-    await p.waitForSelector("#review-list-body .word-row", { timeout: 5000 }).catch(() => L.push("thử lại không ra danh sách"));
-    if (await p.locator(".cb-item").count()) L.push("có mạng rồi mà băng còn");
-    mang.kieu = "mat"; await p.evaluate(() => { danhDauBucketsCu(); moTheOnTap("od2"); }); await cho(1200);
-    const bang = p.locator(".cb-item"); if (await bang.count() !== 1 || !/Thử lại/.test(await bang.first().innerText())) L.push("flashcard: không có băng Thử lại");
-    mang.kieu = "tot"; await bang.locator(".cb-btn").first().click({ timeout: 2000 }).catch(() => {}); await cho(1200); if (await man(p) !== "flashcard") L.push("flashcard: thử lại ra " + await man(p));
+    if (!/mạng/.test(await o.innerText()) || !await lai.count()) L.push("không báo: " + (await o.innerText()).slice(0, 80));
+    mang.kieu = "tot"; await lai.click({ timeout: 10000 }).catch(() => L.push("không bấm được Thử lại"));
+    await p.waitForSelector("#review-list-body .word-row", { timeout: 15000 }).catch(() => L.push("thử lại không ra danh sách"));
+    await p.waitForFunction(() => !document.querySelector(".cb-item"), null, { timeout: 5000 }).catch(() => L.push("có mạng rồi mà băng còn"));
+    mang.kieu = "mat"; await p.evaluate(() => { danhDauBucketsCu(); moTheOnTap("od2"); });
+    const bang = p.locator(".cb-item"); await bang.first().waitFor({ timeout: 15000 }).catch(() => {}); if (await bang.count() !== 1 || !/Thử lại/.test(await bang.first().innerText())) L.push("flashcard: không có băng Thử lại");
+    mang.kieu = "tot"; await bang.locator(".cb-btn").first().click({ timeout: 10000 }).catch(() => L.push("flashcard: không bấm được Thử lại")); await p.waitForFunction(() => curView === "flashcard", null, { timeout: 15000 }).catch(() => {}); if (await man(p) !== "flashcard") L.push("flashcard: thử lại ra " + await man(p));
   });
   em("D1 A8: mở web lúc mất mạng rồi sang Ôn tập, bấm Thử lại → luôn chỉ một thanh báo, vẫn ở Ôn tập; có mạng thì hết thanh", {}, async ({ p, mang }, L) => {
     mang.kieu = "mat"; await p.reload({ waitUntil: "load" }); await p.waitForSelector(".cb-item");

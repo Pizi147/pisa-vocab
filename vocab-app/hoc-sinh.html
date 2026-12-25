@@ -1843,7 +1843,10 @@
       const words = curBuckets[curReviewBucket] || [];
 
       // tóm tắt tiến độ của mục — gọn, 4 con số
-      const done = words.filter(w => (w._todayAttempts || []).some(a => a.is_first_of_day ?? true)).length;
+      // "Còn" hỏi tuConLai như thẻ mục ở tab Ôn tập (D2b X3): từ mới làm đúng ở bài tập thì bài ôn vẫn còn đòi. Chưa đọc được
+      // trạng thái mục thì xét như nhãn từng từ (conPhaiOn).
+      const rv = rvMoi(), tapCon = rv && tuConLai(curReviewBucket, curBuckets, gopBuoiHomQua(curBuckets, rv));
+      const con = words.filter(w => tapCon ? tapCon.has(w.id) : conPhaiOn(w.id, w._srs, curReviewBucket)).length;
       const avg = words.length
         ? Math.round(words.reduce((a, w) => a + memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark), 0) / words.length) : 0;
       const weak = words.filter(w => laConYeu(w._srs, memoryPercentV3(cfg, w._srs, w._fodResults, !!w._mark))).length;
@@ -1857,7 +1860,7 @@
             <div><p>${m.note}</p></div></div>
           <div class="rv-stats">
             ${o(words.length, "Từ cần ôn", "trong mục này")}
-            ${o(done, "Đã làm hôm nay", `còn ${words.length - done} từ`)}
+            ${o(words.length - con, "Đã ôn hôm nay", `còn ${con} từ`)}
             ${o(avg + "%", "Mức nhớ trung bình", "của mục này")}
             ${o(weak, "Từ còn yếu", "mức nhớ dưới 50%")}
           </div>
@@ -1904,7 +1907,7 @@
             ${w.phonetic ? `<span class="ph">${esc(w.phonetic)}</span>` : ""}
           </div>
           ${oBacHtml(bac, tipBac)}
-          <div class="w-state">${lichTuHtml(w, curReviewBucket)}</div>
+          <div class="w-state">${lichTuHtml(w, curReviewBucket)}${laChoDuyet(w._srs) ? NHAN_CHO_DUYET : ""}</div>
           <div class="w-body">${senses}</div>
           <div class="w-meta">
             <div class="stat-line">${td.length ? `hôm nay <b>${tdOk}/${td.length}</b> đúng` : "hôm nay chưa làm"}</div>
@@ -4346,12 +4349,12 @@
     // Pop sticker đợt 2: 0/0/0 (mọi câu đều hỏng, bị bỏ qua tự động) thì nói rõ là
     // lượt này chưa chấm câu nào — ba số 0 trơ trọi trông như em làm sai hết.
     function kqSoHtml(r) {
-      const rong = !(r.correct + r.wrong + r.skipped);
+      const rong = !(r.correct + r.wrong + r.skipped), xemChu = curSession.question_order.filter(it => it.xem_chu).length;
       return `<div class="kq-so">
         <div class="kq-o dung"><b>${r.correct}</b><span>đúng</span></div>
         <div class="kq-o sai"><b>${r.wrong}</b><span>sai</span></div>
         <div class="kq-o bo"><b>${r.skipped}</b><span>bỏ qua</span></div>
-      </div>${rong ? `<p class="muted">Lượt này chưa có câu nào được chấm.</p>` : ""}`;
+      </div>${rong ? `<p class="muted">Lượt này chưa có câu nào được chấm.</p>` : ""}${xemChu ? `<p class="muted">${xemChu} câu không tính — em đã xem từ bằng chữ.</p>` : ""}`;
     }
     // ============================================================
     // NÚT MÀN KẾT QUẢ: TỐI ĐA 3 NÚT HIỆN  (Pop sticker đợt 2)

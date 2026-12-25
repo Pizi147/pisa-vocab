@@ -7,6 +7,17 @@ Nhánh `claude/d2b` (từ `claude/compassionate-rubin-t1n5qm`, 9259f38). Không 
 | D2b-1 | `isWordDoneForDeadline` = `laTuDaHoc`. Đã học rồi xin nghỉ → xong; chưa học / máy đẩy → chưa xong. Mọi nơi gọi đổi theo, không sửa admin.html: Ôn hôm nay, Tồn đọng, chuông, Việc cần làm (dòng bộ), trang một em |
 | D2b-2 | "xem từ bằng chữ" → câu không tính gì. Chữ: "(câu này sẽ không tính)" · "Từ cần gõ: … · câu này không tính" · nút Bỏ qua thành "Sang câu sau (không tính)" · gõ rồi bấm Kiểm tra: khung trung tính "Em đã xem chữ — câu này không tính" |
 
+## Sau người dùng thử (X1–X6) — nhánh đã gộp bản điều phối (CACHE v201, 8ccd1a1)
+| Mục | Nay |
+|---|---|
+| X1 | Ô "Từ đã thuộc" trang một em và trang lớp: em xin nghỉ từ bậc 5 thì không tụt (`congTuVaoSo` đếm đã thuộc trước nhánh chờ duyệt). Có từ trước D2b |
+| X2 | NaN%: web giả không điền `stage` mặc định khi em xin nghỉ một từ chưa có dòng. Kho thật `stage not null default 0` nên không gặp. Sửa web giả (`mo-web-gia.js`) + `memoryPercentV3` coi thiếu bậc là 0 |
+| X3 | Đầu danh sách mục hỏi `tuConLai` như thẻ mục; ô đổi tên "Đã làm hôm nay" → "Đã ôn hôm nay". Cảnh thật: từ làm đúng ở bài tập thì bài ôn vẫn còn đòi → "còn 1 từ" là đúng, "còn 0" là sai. Có từ trước D2b |
+| X4 | Danh sách mục có nhãn "chờ thầy/cô duyệt" |
+| X5 | Màn kết quả: "N câu không tính — em đã xem từ bằng chữ." |
+| X6 | Đã đạt sẵn: chạm lệch ±15 px dọc vẫn trúng link. Chỉ thêm phép canh, không sửa mã |
+| D1 A7 | KHÔNG tái hiện: chạy riêng 3/3 xanh, ép thêm 10 tiến trình ngốn CPU 3/3 xanh. Phép cũ ngủ cứng 1,2 giây và nuốt lỗi bấm hụt → nay chờ đúng điều kiện, điều đòi giữ nguyên |
+
 ## Cách làm D2b-2 và lý do
 - Dạng nghe chỉ có ở bài tập trong bộ, không có trong bài ôn → đánh dấu ở ô không đụng tới mục ôn.
 - `sangCauXemChu` (engine3.js): ô đổi `word_id` → `xem_chu`, và sang câu, trong MỘT lệnh cập nhật buổi (qua `advanceSession`). Kho chỉ đòi lượt ở ô còn `word_id` (`phien_con_thieu`, V16) nên buổi đóng được ở v26 lẫn v27. Khác `ghiTuHongVaoPhien` (hai lệnh, có danh sách "thiếu nội dung"): một lệnh thì mất mạng giữa chừng không để lại nửa chừng.
@@ -17,7 +28,8 @@ Nhánh `claude/d2b` (từ `claude/compassionate-rubin-t1n5qm`, 9259f38). Không 
 
 ## Phép thử (đỏ trên mã cũ → xanh, trừ chỗ ghi)
 - D2b 1 logic (`kiem-thu.js`) · D2b 2, 4, 5 trình duyệt ở kho v26 + v27, D2b 6 ở v26 (`kiem-thu-d2-e.js`) · kịch bản nhiều ngày `xinNghiRut` thêm bước soi từ bị kéo vào bài.
-- Canh giữ, vốn đã xanh: D2b 3 (xin nghỉ từ chưa học không né được hạn) · D2b 7 (kho PostgreSQL thật đóng buổi có ô `xem_chu`).
+- D2b X1–X5 trình duyệt, đỏ → xanh.
+- Canh giữ, vốn đã xanh: D2b X6 · D2b 3 (xin nghỉ từ chưa học không né được hạn) · D2b 7 (kho PostgreSQL thật đóng buổi có ô `xem_chu`).
 
 Review Focus: 1 → D2b 3 · 2 → D2b 1, 3 · 3 → D2b 5 · 4 → D2b 6 · 5 → D2b 2.
 
@@ -30,10 +42,10 @@ Review Focus: 1 → D2b 3 · 2 → D2b 1, 3 · 3 → D2b 5 · 4 → D2b 6 · 5 �
 ## Điều chưa chắc
 1. "Đã xem chữ" nhớ theo tab (như đợt trước): đóng hẳn tab rồi mở lại thì câu ấy như chưa xem, em gõ đúng vẫn được tính.
 2. Lượt xem chữ mọi câu vẫn là một lượt đã xong ("Xong lượt 1", 0 / 0 / 0, "chưa có câu nào được chấm"). Dạng nghe không giới hạn lượt nên em không mất gì.
-3. Màn kết quả không nói có mấy câu không tính: bài 5 câu, xem chữ 2 thì ghi 3 câu.
+3. Mục quá hạn đã xong lượt 1 mà còn từ sai: đầu danh sách ghi "còn 1 từ" (bằng thẻ mục), còn dòng từ ấy ghi "đã ôn hôm nay" (lượt 2 không bắt buộc — luật V3).
 4. Chưa thử trên điện thoại thật.
 
 ## Kiểm
 `node kiem-thu/kiem-thu-d2-e.js "D2b"` (~20 giây) · `node kiem-thu/kich-ban-chay-tay.js xinNghiRut` · `REQUIRE_SQL=1 REQUIRE_BROWSER=1 npm run test:ci` · `npm run test:mobile:goi`.
-Kết quả lần cuối (mã thoát 0 cả năm): logic 1325 · SQL 186 · trình duyệt 455 · sao lưu 15 · bản gói 455, 0 lỗi. Bốn phần của `test:ci` chạy riêng từng lệnh, cùng lúc; logic / SQL / sao lưu chạy trước lần sửa cuối (chỉ đổi cảnh dựng của phép trình duyệt "D2 B9"), hai bộ trình duyệt chạy sau.
-Ảnh 390 sáng + tối (trước khi xem chữ · sau khi xem · sau khi gõ) đã xem, không lưu trong repo.
+Kết quả lần cuối sau X1–X6 (mã thoát 0 cả năm): logic 1325 · SQL 186 · trình duyệt 461 · sao lưu 15 · bản gói 461, 0 lỗi. Các phần của `test:ci` chạy bằng lệnh riêng. Hai câu ở trang thầy (8ccd1a1) có chữ "hạn nộp" làm đỏ phép "VÒNG 2 C" → đổi thành "khi xét hạn"; sau lần đổi chữ này chạy lại logic và hai bộ trình duyệt.
+Ảnh 390 sáng + tối đã xem, không lưu trong repo.
