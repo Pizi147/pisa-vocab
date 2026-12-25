@@ -2042,7 +2042,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     for (const [n, chu] of Object.entries(await noi())) if (!chu?.includes("Bộ Tên Mới") || chu.includes("Bộ NDT")) loi.push(`${n}: "${(chu || "").trim().slice(0, 60)}"`);
     datO({ "sd-desc": "mô tả mới", "sd-group": "gM" }); await k2("saveSetDesc()"); await k2("saveSetGroup()");
     if (!k2d.getElementById("sd-crumb").textContent.includes("Thư mục Mới")) loi.push("đổi thư mục mà đường dẫn: " + k2d.getElementById("sd-crumb").textContent);
-    k2("cloneSet('setN')"); const ten = k2d.getElementById("cl-title").value, nhom = k2d.getElementById("cl-group").value;
+    await k2("cloneSet('setN')"); const ten = k2d.getElementById("cl-title").value, nhom = k2d.getElementById("cl-group").value;
     if (ten !== "Bộ Tên Mới (bản sao)" || nhom !== "gM") loi.push(`Nhân bản: "${ten}", thư mục ${nhom}`);
     await k2("doCloneSet('setN')"); await wait(40); if (DB.vocab_sets.find(s => s.title === ten)?.description !== "mô tả mới") loi.push("bản sao lấy mô tả cũ");
     // ghi hụt thì mọi chỗ giữ tên trong kho
@@ -2182,6 +2182,37 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     if (em().sort_order !== 7) loi.push("thứ tự " + em().sort_order); if (DB.student_class_history.length !== 1) loi.push("lịch sử " + DB.student_class_history.length);
     if (!bao.some(b => b.includes(ten) && b.includes("Lớp D"))) loi.push("báo: " + JSON.stringify(bao)); if (!k2d.querySelector('.cls-tbody[data-class="cD"] [data-stu="s1"]')) loi.push("màn không đổi");
     DB.student_class_history.length = 0; return xetLoi(loi);
+  }));
+
+  // Hai lỗi tìm thêm khi làm (điều phối giao 25/12)
+  await check("D1 X1: mở thẳng bộ bằng đường dẫn (chưa vào tab Bộ từ) → 'Nhân bản bộ này' mở hộp đúng bộ, ghi được, bản sao đứng cuối thư mục; đọc hụt thì báo", () => voiKhoK2(async () => {
+    const loi = []; boNDT(true); const thang = async () => { k2("closeModal(); bustQueryCache(); sets = []; groups = []"); await k2("openSetDetail('setN')"); await wait(30); };
+    await thang(); await k2("cloneSet('setN')"); await wait(30);
+    if (k2d.getElementById("cl-title")?.value !== "Bộ NDT (bản sao)") return "bấm không mở hộp: " + toastK2();
+    if (k2d.getElementById("cl-group").value !== "g1") loi.push("thư mục " + k2d.getElementById("cl-group").value);
+    const cuoi = Math.max(...DB.vocab_sets.filter(s => s.group_id === "g1").map(s => s.sort_order)); await k2("doCloneSet('setN')"); await wait(30);
+    const sao = DB.vocab_sets.find(s => s.title === "Bộ NDT (bản sao)"); if (sao?.sort_order !== cuoi + 1) loi.push(`bản sao thứ ${sao?.sort_order}, đúng là ${cuoi + 1}`);
+    await thang(); xoaToast(); await khiHong(LOI_DOC, ["vocab_sets"], () => k2("cloneSet('setN')"));
+    if (k2d.getElementById("cl-title") || !/Chưa tải được danh sách bộ/.test(toastK2())) loi.push("đọc hụt: " + toastK2());
+    return xetLoi(loi);
+  }));
+  await check("D1 X2: đang sắp em theo kiểu khác mà kéo trong lớp → không ghi, em đứng yên, báo phải làm gì; về 'Thứ tự đã xếp' thì kéo được; thả lên lớp khác vẫn chạy", () => voiKhoK2(async () => {
+    const loi = []; DB.students.push({ id: "sX3", display_name: "Ánh X", username: "x3", class_id: "c1", is_active: true, sort_order: 9 }); DB.classes.push({ id: "cD", name: "Lớp D", sort_order: 95, level: null });
+    DB.students.filter(s => s.class_id === "c1").forEach((s, i) => { s.sort_order = i; });
+    const kho = () => DB.students.map(s => s.id + s.class_id + s.sort_order).join(), man = () => [...k2d.querySelectorAll('.cls-tbody[data-class="c1"] [data-stu]')].map(x => x.dataset.stu).join();
+    const keo = async dich => { k2(`(() => { const b = document.querySelector('.cls-tbody[data-class="c1"]'), ds = b.querySelectorAll("[data-stu]"), e = { ...${KEO_D1}, clientY: 0 };
+      dragStartStudent(e, ds[ds.length - 1]); ${dich === "dòng" ? "allowDrop({ ...e, currentTarget: ds[0] }); window._vachX = !!document.querySelector('.drop-line-row'); dropOnStudent(e, ds[0])" : "allowDropBody({ ...e, currentTarget: b }); window._vachX = !!document.querySelector('.drop-line-row'); dropOnStudentBody(e, b)"}; })()`); await choKeo(); };
+    try {
+      k2("bustQueryCache()"); await k2("doiSapXepHS('name')"); const k0 = kho(), m0 = man();
+      if (m0 === "s1,s2,sX3") return "dựng sai cảnh: kiểu A → Z trùng thứ tự đã xếp";
+      for (const dich of ["dòng", "khoảng trống"]) { xoaToast(); await keo(dich);
+        if (kho() !== k0) { loi.push(`thả lên ${dich}: thứ tự tạm bị ghi vào kho`); break; }
+        if (man() !== m0) loi.push(`thả lên ${dich}: màn đổi`); if (k2("_vachX")) loi.push(`thả lên ${dich}: vẫn hiện vạch như thả được`);
+        if (!/Thứ tự đã xếp/.test(toastK2())) loi.push(`thả lên ${dich} báo: ${toastK2()}`); }
+      await k2("chuyenMotEm('sX3', 'cD')"); if (DB.students.find(s => s.id === "sX3").class_id !== "cD") loi.push("sang lớp khác không chạy");
+      DB.students.find(s => s.id === "sX3").class_id = "c1"; k2("bustQueryCache()"); await k2("doiSapXepHS('tu')"); const k1 = kho(); await keo("dòng"); if (kho() === k1) loi.push("về 'Thứ tự đã xếp' mà kéo không ăn");
+    } finally { k2("bustQueryCache()"); await k2("doiSapXepHS('tu')"); if (DB.student_class_history) DB.student_class_history.length = 0; }
+    return xetLoi(loi);
   }));
   // ---- hết D1-T ----
   // chờ mọi phép thử bất đồng bộ xong hẳn rồi mới tổng kết

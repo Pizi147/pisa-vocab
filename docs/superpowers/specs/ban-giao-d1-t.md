@@ -22,7 +22,8 @@
 ## Tìm thêm khi làm
 - **"Ai đang sai câu này?" (Kho câu hỏi)** đọc cột `questions.exercise_kind`; theo `sql/` bảng này không có cột ấy → trên kho thật bảng luôn báo "Chưa tải được". Đã bỏ cột khỏi lượt đọc (cùng chỗ với tiêu đề A60) và cho kho giả báo lỗi như kho thật.
 - Thanh "Đã chọn" (cả ba bảng) trước đây dính khuất dưới thanh trên ở điện thoại; nay dính theo `--cao-thanh-tren`. Riêng tab Bộ từ ở điện thoại: một hàng vuốt ngang (trước cao ~290px).
-- Chưa sửa, ngoài đề: mở thẳng bộ bằng đường dẫn khi chưa vào tab Bộ từ thì "Nhân bản bộ này" bấm không ăn (`sets` còn rỗng) · sắp danh sách em theo kiểu khác "Thứ tự đã xếp" rồi kéo trong lớp thì thứ tự tạm ấy thành thứ tự đã lưu.
+- **X1** (điều phối giao thêm 25/12): mở thẳng bộ bằng đường dẫn thì "Nhân bản bộ này" bấm không ăn (`sets` còn rỗng) → nạp danh sách bộ trước khi mở hộp (`coBoNhom`), đọc hụt thì báo.
+- **X2** (điều phối giao thêm 25/12): đang sắp em theo kiểu khác mà kéo trong lớp thì thứ tự tạm đè thứ tự đã lưu → không ghi, nhắc chọn "Thứ tự đã xếp"; kéo sang lớp khác vẫn chạy.
 
 ## Lệnh kiểm
 `npm test` · `npm run test:mobile:goi` · riêng phần này: tìm `D1 ` trong kết quả.

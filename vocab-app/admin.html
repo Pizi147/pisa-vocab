@@ -3353,14 +3353,22 @@
       thaTaiVach(dragCE); clearDrag();
       luuNgam(persistClassOrder, "đã lưu thứ tự lớp", _loadClassesThat);
     }
+    // Đang xếp tạm theo "Im ắng lâu nhất", "Tên A → Z"… thì không cho xếp tay: lưu lúc này là thứ tự tạm đè mất thứ tự thầy đã xếp (D1 X2).
+    // Kéo sang lớp khác vẫn được (thaLenLop).
+    function dangSapKieuKhac(ev) {
+      if (_kieuSapHS === "tu") return false;
+      ev.preventDefault(); ev.stopPropagation(); clearDrag();
+      toast("Muốn xếp tay thì chọn Sắp xếp › “Thứ tự đã xếp” trước, rồi kéo lại", true);
+      return true;
+    }
     function dropOnStudent(ev, targetTr) {
-      if (dragCT !== "student" || !dragCE || dragCE === targetTr) return;
+      if (dragCT !== "student" || !dragCE || dragCE === targetTr || dangSapKieuKhac(ev)) return;
       ev.preventDefault(); ev.stopPropagation();
       thaTaiVach(dragCE); clearDrag();
       luuNgam(persistStudentOrder, "đã lưu thứ tự học sinh", _loadClassesThat);
     }
     function dropOnStudentBody(ev, body) {
-      if (dragCT !== "student" || !dragCE) return;
+      if (dragCT !== "student" || !dragCE || dangSapKieuKhac(ev)) return;
       ev.preventDefault(); ev.stopPropagation();
       const empty = body.querySelector(".cls-empty"); if (empty) empty.remove();
       if (!thaTaiVach(dragCE)) body.appendChild(dragCE);
@@ -4153,6 +4161,7 @@
       const t = ev.currentTarget;
       const keo = dragEl || (typeof dragCE !== "undefined" ? dragCE : null);
       if (!keo || t === keo) return;
+      if (_kieuSapHS !== "tu" && t.matches?.("[data-stu]")) return;   // không vạch: thả vào đây chỉ nhận lời nhắc (dangSapKieuKhac)
       // Kéo một BỘ lên đầu folder: đích thật sự là RUỘT folder chứ không phải khe
       // giữa hai folder. Đặt vạch ra NGOÀI <details> thì bộ rơi ra ngoài mọi nhóm,
       // mà persistSetOrder chỉ quét bên trong .folder-body nên không lưu nó nữa —
@@ -4182,6 +4191,7 @@
       ev.preventDefault();
       if (!dragEl && !(typeof dragCE !== "undefined" && dragCE)) return;
       const body = ev.currentTarget;
+      if (_kieuSapHS !== "tu" && body.tagName === "TBODY") return;
       const v = _vach(body.tagName === "TBODY");
       if (!body.contains(v)) body.appendChild(v);
       body.classList.add("drop-target");
@@ -4571,9 +4581,10 @@
     }
 
     // ---- ⧉ NHÂN BẢN BỘ TỪ ----
-    function cloneSet(id) {
+    async function cloneSet(id) {
+      if (!await coBoNhom()) return;   // mở thẳng bộ bằng đường dẫn thì `sets` chưa nạp — trước đây bấm không ăn (D1 X1)
       const s = sets.find(x => x.id === id);
-      if (!s) return;
+      if (!s) return toast("Không tìm thấy bộ này — tải lại trang rồi thử lại nhé", true);
       modal(`<h3>⧉ Nhân bản bộ "${esc(s.title)}"</h3>
         <label>Tên bộ mới</label><input id="cl-title" value="${esc(s.title)} (bản sao)">
         <label>Thư mục</label><select id="cl-group"><option value="">— Không thư mục —</option>${
