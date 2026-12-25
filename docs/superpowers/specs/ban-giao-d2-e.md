@@ -42,7 +42,7 @@ Chỉ các dòng B1, B3, B6–B11, B14 + ý 7–9. Không đổi: hạn, mức n
 2. **"Từ quá hạn" ở thẻ bộ và ở Tiến độ có thể khác nhau** khi em giữ chuỗi: Tiến độ trừ phần "chờ tới lượt" (luật G2, 10/12), thẻ bộ thì đếm đủ để bằng mục "Quá hạn N ngày" (D1a). Giữ cả hai luật.
 3. B11 chỉ gặp khi máy không phát được tiếng (nút "xem từ bằng chữ" chỉ hiện lúc đó) — máy em hỏng tiếng thì dạng nghe luôn tính chưa nhớ.
 4. Thư mục ở Tiến độ ghi "0/25 nhớ tốt" còn ô trên "0/30": thư mục chỉ cộng các bộ đang liệt kê, bộ chưa học từ nào không có trong danh sách.
-5. Chưa thử trên điện thoại thật. Kho thật còn v26: mọi phép thử chạy ở v26; không dùng hàm V27 nào.
+5. Chưa thử trên điện thoại thật. Kho: bộ phép thử chạy ở v26; khối D2 trình duyệt chạy thêm ở v27 (đổi tạm RPC_VER của web giả) cũng 24/24.
 
 ## Phép cũ đã đổi vì luật đổi
 kiem-thu.js: thẻ bộ (đang học ≠ đã học; chữ đếm; V23) · `restoreWordProgress` gộp vào `restoreWord`. kiem-thu-2.js: chữ 🧊. kiem-thu-3.js: ô Từ nhớ tốt, nhãn hạn ở Tiến độ, tiêu đề bộ, khối Hôm nay còn 5 từ sai. kich-ban-ngay.js: kho tính từ chờ duyệt là đã học + so Tiến độ với thẻ bộ mỗi ngày.
@@ -50,3 +50,4 @@ kiem-thu.js: thẻ bộ (đang học ≠ đã học; chữ đếm; V23) · `rest
 
 ## Kiểm
 `node kiem-thu/kiem-thu-d2-e.js ["A19|B1"]` (~20 giây) · `node kiem-thu/kich-ban-chay-tay.js xinNghiRut hubQuaDem` · `npm test` · `npm run test:mobile:goi`.
+Kết quả lần cuối (mã thoát 0 cả năm): logic 1295 · SQL 185 · trình duyệt 421 · sao lưu 15 · bản gói 421, 0 lỗi. Phép mới: 24 trình duyệt + 2 kịch bản nhiều ngày. Ảnh 390 sáng + tối các màn đổi đã xem, không lưu trong repo.
