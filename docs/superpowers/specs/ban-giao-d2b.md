@@ -24,6 +24,7 @@ Review Focus: 1 → D2b 3 · 2 → D2b 1, 3 · 3 → D2b 5 · 4 → D2b 6 · 5 �
 ## Phép cũ đã đổi vì luật đổi
 - `kiem-thu.js`: "cờ auto_qua_han: 7 trường hợp" (nay 8) · phép gửi lời xin nghỉ (vế hạn nộp theo bậc của từ) · "hạn nộp: từ ĐANG CHỜ DUYỆT vẫn tính là CHƯA XONG" → D2b 1.
 - `kiem-thu-d2-e.js`: "D2 B11" (xem chữ = Bỏ qua) bỏ, thay bằng D2b 4–6.
+- `kiem-thu-d2-e.js` "D2 B9": cảnh dựng cũ nhờ bộ trễ hạn kéo từ đã học vào Ôn hôm nay; nay từ ấy hẹn trước 4 ngày. Điều phép đòi giữ nguyên.
 - `kiem-thu-d1-e.js`: `moEm` nhận thêm `kho`.
 
 ## Điều chưa chắc

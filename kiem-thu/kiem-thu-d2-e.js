@@ -116,7 +116,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     for (let l = 0; l < 3; l++) { await lamLuot1(p, { w1: "sai" }); const n = await p.locator(".man-xong").getByRole("button", { name: "Hết lượt hôm nay — mai ôn tiếp" }).count(); if (n !== (l === 2 ? 1 : 0)) L.push(`lượt ${l + 1}: ${n} nút`); if (l < 2) await veNha(p); }
     if (!await p.getByRole("button", { name: "Hết lượt hôm nay" }).isDisabled()) L.push("nút bấm được");
   });
-  em("D2 B9: từ đã trong bài hôm nay chỉ ghi 'ôn hôm nay' — không 'ôn tiếp', không 'lẽ ra ôn', ở bộ từ lẫn danh sách mục ôn", { sua: DB => { lich({ w2: 0, w501: 0 })(DB); srs(DB, "w3").next_review_date = ngayVn(-1); DB.vocab_set_assignments.find(a => a.id === "a1").deadline = ngayVn(-5); } }, async ({ p }, L) => {
+  em("D2 B9: từ đã trong bài hôm nay chỉ ghi 'ôn hôm nay' — không 'ôn tiếp', không 'lẽ ra ôn', ở bộ từ lẫn danh sách mục ôn", { sua: DB => { lich({ w2: 0, w501: 0 })(DB); srs(DB, "w3").next_review_date = ngayVn(-4); /* quá 3 ngày → mục hôm nay; D2b: bộ trễ hạn thôi kéo từ đã học */ DB.vocab_set_assignments.find(a => a.id === "a1").deadline = ngayVn(-5); } }, async ({ p }, L) => {
     const xet = async (o, ten) => { const t = (await o.innerText()).replace(/\s+/g, " ").trim(); if (!/ôn hôm nay/.test(t) || /ôn tiếp|lẽ ra ôn|hạn:|quá hạn/.test(t)) L.push(`${ten}: ${t}`); };
     if (await p.evaluate(() => layBuckets().then(b => b.today.some(w => w.id === "w3"))) !== true) L.push("dựng sai cảnh: arid không nằm trong mục hôm nay");
     await moBo(p, "set1"); await xet(p.locator('#set-words [data-tu="w3"] .w-state'), "bộ, arid"); await xet(p.locator('#set-words [data-tu="w2"] .w-state'), "bộ, deplete");
