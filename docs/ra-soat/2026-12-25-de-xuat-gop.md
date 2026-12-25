@@ -210,4 +210,4 @@ Thư mục `/tmp/claude-0/s/248536763626/scratchpad/anh-gui-thay/`:
 4. `ui-m390-sang-tien-do-mo-bo.png` — B2, A26: Tiến độ của em: nút ✓ xanh là "Xin nghỉ", chấm màu không chữ, "18/18" không ghi là gì.
 
 ## Lời thầy
-(chép nguyên văn khi thầy trả lời bảng này)
+- 25/12/2026, sau khi xem bảng + 4 ảnh: "Duyệt theo lời khuyên"
