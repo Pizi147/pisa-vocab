@@ -57,3 +57,7 @@
 4. Phép thử cũ đổi kỳ vọng theo mục đã duyệt: kho thiếu file (B18), chọn nhiều khi giao (B27), "Kho chung" (B24), "trọng số" (B30), tên em mẫu ở `D1 X2` (B29).
 
 ## Lệnh kiểm
+- `REQUIRE_SQL=1 REQUIRE_BROWSER=1 npm run test:ci` → mã thoát 0: logic 1324 · SQL 186 · trình duyệt 488 · sao lưu 15, 0 lỗi (chạy trên 0e8e387).
+- `npm run test:mobile:goi` → mã thoát 0: 488, 0 lỗi (0e8e387). Sau đó chỉ đổi tệp này.
+- Ảnh đã tự xem: 24 màn × 1366 sáng / 390 sáng, 12 màn 1366 tối; biểu đồ trang em 390 sáng + tối (7 ngày, 14 ngày, 1 tháng).
+- Còn lại: không.
