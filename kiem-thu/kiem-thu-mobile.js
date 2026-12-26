@@ -4115,6 +4115,10 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   }
   // ---- hết D2-T ----
 
+  // ---- D3-T (đợt 3, trang thầy) ----
+  await require("./kiem-thu-d3-t.js")({ browser, APP, ghi });
+  // ---- hết D3-T ----
+
   await browser.close();
   server.close();
 

@@ -495,7 +495,7 @@ function confirmBox(opts) {
     root.querySelector("[data-no]")?.addEventListener("click", () => done(false));
     root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(false); };
     document.addEventListener("keydown", onKey);
-    setTimeout(() => root.querySelector("[data-yes]")?.focus(), 30);
+    setTimeout(() => root.querySelector(o.danger ? "[data-no]" : "[data-yes]")?.focus(), 30);   // hộp xoá: con trỏ ở "Hủy" (D3 N1)
   });
 }
 
@@ -740,7 +740,7 @@ function theoDoiBanMoi(sw, taiLai = () => location.reload()) {
 // (Giá trị % do memoryPercentV3() trong engine3.js tính — xem tab Cài đặt để chỉnh trọng số.)
 function memoryBarHtml(pct) {
   const cls = pct >= 100 ? "done" : pct >= 70 ? "good" : pct >= 40 ? "mid" : "low";
-  return `<div class="membar"><div class="membar-fill ${cls}" style="width:${Math.min(pct,100)}%"></div><span>${pct}%${pct>=100?" ✅":""}</span></div>`;
+  return `<div class="membar"><div class="membar-fill ${cls}" style="width:${Math.min(pct,100)}%"></div><span>${pct}%</span></div>`;
 }
 
 // ---------- Bộ từ vựng mà 1 học sinh nhìn thấy ----------

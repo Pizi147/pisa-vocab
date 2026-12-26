@@ -6584,7 +6584,7 @@ async function drawActivity(elId, key) {
 
   const ids = Array.isArray(st.ids) ? st.ids : [st.ids];
   if (!ids.length) {
-    el.innerHTML = actPills(elId, key) + actEmpty("👥", st.opts.emptyNoOne || "Chưa có học sinh nào.");
+    el.innerHTML = actPills(elId, key) + actEmpty(icon("users"), st.opts.emptyNoOne || "Chưa có học sinh nào.");
     return;
   }
   let ser;
@@ -6607,7 +6607,7 @@ async function drawActivity(elId, key) {
   }
   catch (e) {
     if (_actState[elId] !== st) return;
-    el.innerHTML = actPills(elId, key) + actEmpty("📡", "Chưa tải được biểu đồ — " + (e?.message || e));
+    el.innerHTML = actPills(elId, key) + actEmpty(icon("alert"), "Chưa tải được biểu đồ — " + esc(loiNgan(e)));
     return;
   }
   if (_actState[elId] !== st) return;                 // đã đổi sang chỗ khác trong lúc chờ
@@ -6618,7 +6618,7 @@ async function drawActivity(elId, key) {
   if (ser.duDuLieu === false) {
     // Có NÚT THỬ LẠI. Trước đây chỉ có một dòng chữ, nên gặp lúc mạng chập chờn là
     // phải tải lại cả trang mới xem được biểu đồ.
-    el.innerHTML = actPills(elId, key) + actEmpty("📡",
+    el.innerHTML = actPills(elId, key) + actEmpty(icon("alert"),
       "<b>Chưa xác định</b> — chưa tải đủ dữ liệu nên chưa vẽ được. Vẽ thiếu sẽ nhìn "
       + "như em học ít đi. " + esc(loiNgan(ser.loiDoc))
       + ` <button class="btn-sm" onclick="drawActivity('${elId}','${key}')">Thử lại</button>`);
@@ -6630,7 +6630,7 @@ async function drawActivity(elId, key) {
   // nhất: cả lớp im ắng cả tuần thì đó chính là kỳ không có câu nào.
   if (!ser.count.some(c => c > 0)) {
     el.innerHTML = actPills(elId, key) + chartKpis(ser, { ...st.opts, rangeLabel: r.label, chuoi })
-      + actEmpty("📊", st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);
+      + actEmpty(icon("chart"), st.opts.emptyMsg || `Không có hoạt động nào trong ${r.label} qua.`);
     return;
   }
   // ⚠️ PHẢI CHUYỂN TIẾP CẢ st.opts. Bản cũ chỉ đưa rangeLabel, nên mọi tuỳ chọn
@@ -6733,7 +6733,7 @@ function chartKpis(series, opts = {}) {
     // ---- CẢ LỚP / CẢ TRƯỜNG ----
     // emCoHocKy đếm theo TỪNG EM. Câu/em/ngày chia cho đầu người và cho số ngày.
     ? kpi(`${series.emCoHocKy ?? "—"}/${series.soEm}`, "Em có học", "",
-          `Số em có ít nhất một ngày làm đủ ${MOC_CAU_CO_HOC} câu trong khoảng đang xem. `
+          `Số em có ít nhất một ngày làm đủ ${MOC_CAU_CO_HOC} câu hoặc xong hết phần ôn trong khoảng đang xem. `
           + "Tính riêng từng em, không cộng dồn cả lớp.")
       + kpi(series.soEm ? Math.round(total / series.soEm / n) : 0, "Câu/em/ngày", "",
             `Trung bình mỗi em làm bao nhiêu câu một ngày. Cả kỳ ${total} câu của ${series.soEm} em trong ${n} ngày.`)
@@ -6888,7 +6888,7 @@ function chartSvg(series, opts = {}) {
     const w = bw * 0.98, xr = x(i) + (bw - w) / 2;
     return `<rect class="ch-dai ${mucDai(a)}" x="${xr}" y="${yDai}" width="${w}" height="${CAO_DAI}" rx="3"></rect>`
       + (inSo ? `<text class="ch-daiso ${mucDai(a)}${bw >= 34 ? " to" : ""}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
-           text-anchor="middle">${pc}%</text>` : "");
+           text-anchor="middle">${pc}${bw >= 34 ? "%" : ""}</text>` : "");
   }).join("");
   // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
   // ⚠️ Chỉ ngày 0 câu: ngày rảnh mà em có làm câu thì dải đã có ô màu % đúng rồi.
