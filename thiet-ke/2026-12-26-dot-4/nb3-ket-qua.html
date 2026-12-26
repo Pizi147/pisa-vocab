@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<title>NB3 — Làm lại từ sai ở cả 9 dạng</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../vocab-app/css/style.css">
+<link rel="stylesheet" href="khung-e.css">
+</head><body>
+<!-- NB3 không cần CSS mới: chỉ đổi nút nào hiện, chữ gì, thứ tự nào. -->
+<script src="khung-e.js"></script>
+<script>
+const TU = { sustainable: ["adj", "bền vững"], pollution: ["noun", "sự ô nhiễm"], habitat: ["noun", "môi trường sống"], emission: ["noun", "khí thải"] };
+const nut = (lop, chu, phu) => `<button class="${lop}"><span class="nut-chu">${chu}</span><span class="nut-phu">${phu}</span></button>`;
+const boTiep = lop => nut(lop, "Học bộ tiếp theo", "Unit 4 — Technology");
+// cùng câu chữ với chuTuLamLai() của Ôn tập: bỏ qua thì gọi là bỏ qua, không gọi là sai
+const chuN = (s, b) => [s && `${s} từ sai`, b && `${b} từ bỏ qua`].filter(Boolean).join(", ");
+function ketQua({ nhan, luot, dung, sai, bo, xemChu = 0, gioiHan, con, tu }, sau) {
+  const n = sai + bo;
+  let hang, ghi = "";
+  if (gioiHan) {
+    if (n && con) hang = [sau ? nut("btn-sun", `Làm lại ${chuN(sai, bo)}`, `Còn ${con} lượt hôm nay`) : nut("btn-sun", "Làm lượt tiếp", `Chỉ câu sai/bỏ qua · lượt ${4 - con}/3`), boTiep("btn-ghost dam")];
+    else { hang = [boTiep("btn-sun")]; if (n) ghi = `<p class="muted">Đã hết 3 lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn thầy/cô cấp thêm lượt.</p>`; }
+  } else {
+    const moi = lop => nut(lop, "Làm lượt mới", "Xáo trộn lại toàn bộ từ");
+    hang = sau && n ? [nut("btn-sun", `Làm lại ${chuN(sai, bo)}`, "Chỉ hỏi lại từ chưa đúng"), moi("btn-ghost dam"), boTiep("btn-ghost dam")] : [moi("btn-sun"), boTiep("btn-ghost dam")];
+  }
+  const recap = n ? `<div class="section-title"><h2>${icon("book")} Đọc lại ${n} từ em chưa đúng</h2><span class="line"></span></div>
+    <div class="card">${tu.map(t => `<div class="word-row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))"><div class="w-head"><span class="term" lang="en">${t}
+      <button class="btn-icon btn-sm" style="margin:0 0 0 4px;padding:2px 7px" aria-label="Nghe phát âm">${icon("volume")}</button></span></div>
+      <div class="w-body"><div class="sense-line"><span class="pos">(${TU[t][0]})</span> ${TU[t][1]}</div></div></div>`).join("")}</div>` : "";
+  const tong = dung + sai + bo + xemChu;
+  return manBai({ nhan, dem: `Câu ${tong}/${tong}`, pt: 100, than: `<div class="card man-xong"><h2>Xong lượt ${luot}!${n ? "" : " " + icon("sparkles")}</h2>
+    <div class="kq-so"><div class="kq-o dung"><b>${dung}</b><span>đúng</span></div><div class="kq-o sai"><b>${sai}</b><span>sai</span></div><div class="kq-o bo"><b>${bo}</b><span>bỏ qua</span></div></div>
+    ${xemChu ? `<p class="muted">${xemChu} câu không tính — em đã xem từ bằng chữ.</p>` : ""}${ghi}
+    <div class="nut-hang">${hang.join("")}</div><details class="xong-them"><summary>Đi đâu khác</summary></details></div><div id="recap">${recap}</div>` });
+}
+const DANG = [["Điền từ vào câu", 1], ["Điền từ — tự gõ", 1], ["Gõ từ theo nghĩa"], ["Nghe rồi viết"], ["Gõ từ theo đồng nghĩa"], ["Chọn nghĩa đúng"], ["Chọn từ đồng nghĩa"], ["Nối từ — nghĩa"], ["Nối từ — đồng nghĩa"]];
+chay({ lamBai: true, tieuDe: "NB3 — Màn kết quả: “Làm lại N từ sai” ở cả 9 dạng",
+  loi: "Còn từ sai hoặc bỏ qua thì nút đậm luôn là “Làm lại…”, cùng câu chữ với Ôn tập. Hết từ sai thì nút tự ẩn.",
+  them: `<table><tr><th>Dạng bài</th><th>Nút đậm khi còn từ sai — TRƯỚC</th><th>SAU</th></tr>${DANG.map(([t, g]) => `<tr><td>${t}</td><td>${g ? "Làm lượt tiếp" : "Làm lượt mới (cả bộ)"}</td><td>Làm lại N từ sai · ${g ? "Còn N lượt hôm nay" : "Chỉ hỏi lại từ chưa đúng"}</td></tr>`).join("")}</table>`,
+  CANH: [
+    { id: "chon-nghia", ten: "1. Bảy dạng không giới hạn lượt", ghi: "Vd Chọn nghĩa đúng: 2 sai, 1 bỏ qua. “Làm lượt mới” vẫn còn, lùi xuống nút thứ hai.", w: 390, h: 844, trong: s => ketQua({ nhan: "Chọn nghĩa đúng · lượt 1", luot: "1", dung: 7, sai: 2, bo: 1, tu: ["sustainable", "pollution", "habitat"] }, s) },
+    { id: "dien-tu", ten: "2. Hai dạng Điền từ (3 lượt mỗi ngày)", ghi: "Việc như cũ, đổi tên nút cho giống Ôn tập.", w: 390, h: 844, trong: s => ketQua({ nhan: "Điền từ vào câu · lượt 1/3", luot: "1/3", dung: 6, sai: 2, bo: 0, gioiHan: 1, con: 2, tu: ["sustainable", "pollution"] }, s) },
+    { id: "bo-qua", ten: "3. Em chỉ bỏ qua, không sai câu nào", ghi: "Nút ghi “từ bỏ qua”, không gọi là sai.", w: 390, h: 844, trong: s => ketQua({ nhan: "Gõ từ theo nghĩa · lượt 1", luot: "1", dung: 5, sai: 0, bo: 3, tu: ["emission", "pollution", "habitat"] }, s) },
+    { id: "xem-chu", ten: "4. Nghe rồi viết, có câu không tính", ghi: "Câu đã xem chữ không cộng vào N.", w: 390, h: 844, trong: s => ketQua({ nhan: "Nghe rồi viết · lượt 1", luot: "1", dung: 6, sai: 1, bo: 0, xemChu: 1, tu: ["emission"] }, s) },
+    { id: "dung-het", ten: "5. Đúng hết", ghi: "Không còn từ sai nên không có nút Làm lại. Giống như đang có.", w: 390, h: 664, trong: s => ketQua({ nhan: "Chọn nghĩa đúng · lượt 2", luot: "2", dung: 8, sai: 0, bo: 0 }, s) },
+    { id: "het-luot", ten: "6. Điền từ, đã hết 3 lượt", ghi: "Hết lượt thì không mời làm lại. Giống như đang có.", w: 390, h: 664, trong: s => ketQua({ nhan: "Điền từ vào câu · lượt 3/3", luot: "3/3", dung: 1, sai: 1, bo: 0, gioiHan: 1, con: 0, tu: ["pollution"] }, s) },
+    { id: "hep", ten: "7. Máy hẹp 360, số lớn", ghi: "Chữ nút dài nhất vẫn nằm gọn.", w: 360, h: 740, trong: s => ketQua({ nhan: "Nối từ — đồng nghĩa · lượt 12", luot: "12", dung: 41, sai: 24, bo: 15, tu: ["sustainable", "pollution"] }, s) }
+  ] });
+</script>
+</body></html>
