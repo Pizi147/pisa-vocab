@@ -8040,10 +8040,10 @@
           <span>${laYeu ? "BỘ · LỊCH ÔN" : "BỘ TỪ"}</span><span>${laYeu ? "MỨC NHỚ" : ""}</span>
         </div>` + ds.slice(0, 400).map(w => {
         const ngh = (w.word_senses || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))[0]?.definition || "";
-        const p = w._pct;
-        return `<label class="gt-dong">
-          <input type="checkbox" ${_giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
-          <span class="gt-tu"><b>${esc(w.term)}</b></span>
+        const p = w._pct, cho = laChoDuyet(w._srs);   // em đang xin nghỉ: thầy duyệt / từ chối xong mới giao lại được (D4 U6)
+        return `<label class="gt-dong${cho ? " gt-cho" : ""}">
+          <input type="checkbox" ${cho ? "disabled" : _giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
+          <span class="gt-tu"><b>${esc(w.term)}</b>${cho ? `<span class="badge orange">chờ duyệt</span>` : ""}</span>
           <span class="muted gt-ngh">${esc(ngh) || "—"}</span>
           <span class="muted gt-bo-ten">${esc(tenBo(w.set_id))}${laYeu && w._hen ? `<br><span style="font-size:.82rem">hẹn ${fmtDate(w._hen)}</span>` : ""}</span>
           <span class="gt-muc">${p === null ? "" :
@@ -8146,7 +8146,7 @@
       });
     }
     function chonHetGiaoTu(on) {
-      document.querySelectorAll(".gt-dong input[type=checkbox]").forEach(c => {
+      document.querySelectorAll(".gt-dong input[type=checkbox]:enabled").forEach(c => {
         c.checked = on;
         const id = (c.getAttribute("onchange") || "").match(/'([^']+)'/)?.[1];
         if (id) on ? _giaoChon.add(id) : _giaoChon.delete(id);
@@ -8167,7 +8167,7 @@
       const keoLich = chon.filter(id => idYeu.has(id));
       const themMoi = chon.filter(id => !idYeu.has(id));
 
-      let loi = null;
+      let loi = null, choDuyet = 0;
       if (themMoi.length) {
         const { error } = await sb.from("srs_states").upsert(
           themMoi.map(wid => ({ student_id: sid, word_id: wid, stage: 1, correct_days: 0,
@@ -8176,13 +8176,20 @@
         if (error) loi = error;
       }
       if (keoLich.length && !loi) {
+        // Lọc self_retired NGAY TRONG LỆNH GHI: em có thể vừa xin nghỉ lúc panel đang mở. Không lọc thì kho từ chối cả lô
+        // (cờ xin nghỉ đi cùng is_retired: false là vi phạm ràng buộc), các từ khác cũng không được giao (D4 U6).
+        let daGhi = 0;
         const { error } = await ghiTheoLo(keoLich, lo => sb.from("srs_states")
           .update({ next_review_date: today, is_retired: false })
-          .eq("student_id", sid).in("word_id", lo));
+          .eq("student_id", sid).eq("self_retired", false).in("word_id", lo).select("word_id")
+          .then(kq => { daGhi += kq.data?.length || 0; return kq; }));
         if (error) loi = error;
+        choDuyet = keoLich.length - daGhi;
       }
       if (loi) return toast("Không giao được: " + loi.message, true);
-      toast(`Đã giao ${chon.length} từ · ${keoLich.length} từ ôn lại, ${themMoi.length} từ mới`);
+      const daGiao = chon.length - choDuyet;
+      toast((daGiao ? `Đã giao ${daGiao} từ · ${keoLich.length - choDuyet} từ ôn lại, ${themMoi.length} từ mới` : "Chưa giao từ nào")
+        + (choDuyet ? ` · ${choDuyet} từ đang chờ duyệt xin nghỉ, chưa giao — duyệt hoặc từ chối ở ô Chờ duyệt trước khi giao lại` : ""), !daGiao);
       dongPanel();
       // Thầy phải thấy ngay từ vừa giao (D1 B21): bỏ bộ lọc còn nhớ — nó giấu mất từ mới — và mở sẵn bộ có từ đó.
       const boMoi = new Set([..._giaoYeu, ..._giaoDs].filter(w => chon.includes(w.id)).map(w => "s:" + w.set_id));

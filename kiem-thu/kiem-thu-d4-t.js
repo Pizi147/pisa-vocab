@@ -92,6 +92,18 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     if (!await p.locator('#dt-body details[data-key^="s:"][open]').count()) L.push("bộ có từ vừa giao không mở sẵn");
     await p.evaluate(() => { bustQueryCache(); return loadProgressData(); }); await mo(); if (+await o() !== sau) L.push(`tải lại ra ${await o()}, ngay sau khi giao ${sau}`);
   });
+  thay("D4 U6: Giao thêm từ — từ em đang xin nghỉ có nhãn 'chờ duyệt', không tick được (cả 'Chọn tất cả'); em xin nghỉ lúc panel đang mở thì chỉ từ đó bị bỏ qua, từ khác vẫn giao, báo bằng lời thường", {}, async ({ p, DB }, L) => {
+    const mo = async () => { await p.evaluate(() => openStudentProgress("s1")); await p.waitForSelector("#dt-body details"); await p.evaluate(() => moPanelGiaoTu()); await p.waitForSelector(".gt-dong"); await cho(500); }, dong = id => DB.srs_states.find(r => r.student_id === "s1" && r.word_id === id), bao = () => p.locator("#toast").innerText();
+    await mo(); const o = p.locator(".gt-dong", { hasText: "arid" }); if (!/chờ duyệt/.test(await o.innerText()) || !await o.locator("input").isDisabled()) L.push("từ chờ duyệt: " + gon(await o.innerText()));
+    if (await o.evaluate(e => { let m = 1; for (let x = e; x; x = x.parentElement) m *= +getComputedStyle(x).opacity; return m < 1; })) L.push("làm mờ bằng opacity (chữ khó đọc)");
+    await p.getByRole("button", { name: "Chọn tất cả đang hiện" }).click(); if (await p.evaluate(() => _giaoChon.has("w3"))) L.push("Chọn tất cả gồm cả từ chờ duyệt"); await p.getByRole("button", { name: "Bỏ chọn", exact: true }).click();
+    // em xin nghỉ w500 đúng lúc thầy đang chọn w500 + w502
+    for (const t of ["obesity", "diet"]) await p.locator(".gt-dong", { hasText: t }).locator("input").check(); Object.assign(dong("w500"), { is_retired: true, self_retired: true }); const cu = dong("w500").next_review_date;
+    await p.locator("#panel-than .btn-green").click(); await cho(500); let t = await bao(); if (dong("w502").next_review_date !== ngayVn(0)) L.push("từ còn lại không được giao"); if (dong("w500").next_review_date !== cu || !dong("w500").self_retired) L.push("đụng vào từ đang chờ duyệt");
+    if (!/Đã giao 1 từ/.test(t) || !/1 từ đang chờ duyệt xin nghỉ, chưa giao — duyệt hoặc từ chối ở ô Chờ duyệt trước/.test(t) || /constraint|row/.test(t)) L.push("báo: " + t);
+    // chỉ chọn đúng một từ vừa bị xin nghỉ → không báo là đã giao
+    await mo(); await p.locator(".gt-dong", { hasText: "treatment" }).locator("input").check(); Object.assign(dong("w506"), { is_retired: true, self_retired: true }); await p.locator("#panel-than .btn-green").click(); await cho(500); t = await bao(); if (/Đã giao/.test(t) || !/^Chưa giao từ nào · 1 từ đang chờ duyệt/.test(t)) L.push("chỉ một từ chờ duyệt: " + t);
+  });
   thay("D4 U2 U3 U4: bộ học xong không ghi trễ hạn; hạn hôm nay còn từ chưa học có nhãn; thanh % ghi 'mức nhớ'", { sua: DB => { suaNB4(DB); const han = (k, n) => { DB.vocab_set_assignments.find(a => a.set_id === "b-" + k).deadline = ngayVn(n); }; han("hocHet", -5); han("viec", 0); han("chuaHoc", 0); han("ganhan", 1); han("nang", 0); } }, async ({ p }, L) => {
     await moEm(p); const mo = async k => { await p.locator(`#dt-body details[data-key="s:b-${k}"] > summary .s-name`).click(); await cho(150); return gon(await p.locator(`#dt-body details[data-key="s:b-${k}"] .bo-chi-tiet + .stat-line`).innerText()); };
     const a = await mo("hocHet"), d = ngayVn(-5).split("-").reverse().join("/"); if (/trễ hạn/i.test(a) || !a.includes(`Hạn ${d} · đã học xong`)) L.push("U2: " + a);
