@@ -7733,13 +7733,11 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     }
     return xau.length ? "còn chỗ nhồi tên từ vào chuỗi JS: " + xau[0] : true;
   });
-  check("HS tiến độ: có nút đánh dấu 'đã thuộc' ngay tại dòng", () => {
-    const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
-    if (!/function danhDauThuoc\(/.test(src)) return "thiếu hàm danhDauThuoc";
+  check("HS tiến độ: 'Xin nghỉ từ này' nằm trong menu ⋯ của dòng từ, có chữ, không còn nút ✓ (B2, thầy duyệt 25/12)", () => {
     moHetBo(S.win, "pg-body");
-    return sd.querySelector("#pg-body .w-row .wl-act .ok") ||
-           sd.querySelector("#pg-body .w-row .wl-act button")
-      ? true : "không thấy nút hành động trên dòng";
+    if (sd.querySelector("#pg-body .wl-act .ok")) return "còn nút ✓ xanh";
+    const n = sd.querySelector("#pg-body .w-row .wl-act .w-menu [data-nghi]");
+    return n && /Xin nghỉ từ này/.test(n.textContent) ? true : "không thấy 'Xin nghỉ từ này' trong menu ⋯";
   });
   check("HS tiến độ: THƯ MỤC mở sẵn, BỘ gập lại (trang không quá dài)", () => {
     // phép thử trước đã mở các bộ (moHetBo) → gập lại rồi vẽ lại, để thấy đúng trạng thái lúc em vừa vào
@@ -9193,7 +9191,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return /45 từ/.test(qt.join(" ")) && /45 từ/.test(bu.join(" "))
       ? true : "hai hộp không cùng chốt mốc 45 từ mỗi tuần";
   });
-  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, phải bấm hết mới vào được trang chủ", () => {
+  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, chạm ra ngoài không đóng (muốn bỏ thì có nút Bỏ qua — NB7)", () => {
     const m = S.src.match(/function maybeShowGuide\(\)[\s\S]*?\n    \}/);
     if (!m) return "không có maybeShowGuide";
     if (!/veBuocHuongDan\(0, key\)/.test(m[0])) return "lần đầu không mở hướng dẫn nhiều bước";
@@ -12866,12 +12864,16 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       _tuMoiTuan = 0;              // chưa chạm mốc từ mới → hộp duy nhất hiện ra là hộp ôn tập
       window.showReviewHub = () => { veOnTap++; };
       window.switchView = (v) => { if (v === "session") vaoBaiTap++; };
+      // B4 (thầy duyệt 25/12): mỗi ngày chỉ hỏi một lần → mỗi lượt thử ở đây coi như ngày mới
+      const quenNhac = () => { _ngayNhacOn = null; localStorage.removeItem("vocab_nhac_on_" + student.id); };
       try {
+        quenNhac();
         // lần 1: em bấm "Đi ôn tập trước"
         window.hopKhuyenNghi = async (o2) => { hienHop++; loiHop = o2.loi; return true; };
         await startMode("mcq");
         const l1 = { hienHop, veOnTap, vaoBaiTap };
         // lần 2: em bấm "Vẫn học bài tập" → phải cho qua
+        quenNhac();
         window.hopKhuyenNghi = async () => { hienHop++; return false; };
         try { await startMode("mcq"); } catch (e) {}
         return JSON.stringify({ l1, hienHop, veOnTap, vaoBaiTap, loiHop });

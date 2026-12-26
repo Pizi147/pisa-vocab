@@ -1507,11 +1507,11 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
                     word_senses: [{ definition: "tăng tốc, đẩy nhanh" }] };
         const body = document.getElementById("pg-body");
         body.innerHTML = _dongTienDo(r);
-        const nut = [...body.querySelectorAll(".wl-act button")].map(b => b.getBoundingClientRect());
+        const nut = [...body.querySelectorAll(".wl-act button:not(.w-menu *)")].map(b => b.getBoundingClientRect());
         if (nut.length < 2) loi.push(nut.length + " nút");
         nut.forEach(b => { if (b.width < 40 || b.height < 40) loi.push(`nút ${Math.round(b.width)}×${Math.round(b.height)}`); });
         for (let i = 1; i < nut.length; i++) if (nut[i].left - nut[i - 1].right < 7.5) loi.push(`hai nút cách ${Math.round(nut[i].left - nut[i - 1].right)}px`);
-        body.querySelectorAll(".wl-act button").forEach(b => { if (!b.getAttribute("aria-label")) loi.push("nút biểu tượng thiếu aria-label"); });
+        body.querySelectorAll(".wl-act button:not(.w-menu *)").forEach(b => { if (!b.getAttribute("aria-label")) loi.push("nút biểu tượng thiếu aria-label"); });
         const pill = [...document.querySelectorAll("#pg-chart .act-pills button")];
         pill.forEach(b => { const h = b.getBoundingClientRect().height; if (h && h < 40) loi.push(`bộ lọc thời gian cao ${Math.round(h)}px`); });
         body.innerHTML = ""; switchView("home");
@@ -4070,6 +4070,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   }
   // ---- hết D1-T ----
   await require("./kiem-thu-d2-e.js")({ browser, APP, ghi });   // đợt 2 trang em — khối riêng, web giả có nhớ
+  await require("./kiem-thu-d3-e.js")({ browser, APP, ghi });   // đợt 3 trang em — như trên
 
   // ---- D2-T (đợt 2 sau rà soát 25/12): số khớp trên web giả, cả kho v26 lẫn v27 ----
   {
