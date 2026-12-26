@@ -15396,7 +15396,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return "khu folder bị ép thành lưới 2 cột";
     // Pop sticker 11/2026: tiêu đề khu nay mở bằng biểu tượng SVG (icon("home") / icon("book")) thay emoji 🏫 📚.
     if (!/khu\(icon\("home"\) \+ " Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
-    if (!/khu\(icon\("book"\) \+ " Kho chung"/.test(src)) return "thiếu khu Kho chung";
+    if (!/khu\(icon\("book"\) \+ " Thư mục chung"/.test(src)) return "thiếu khu Thư mục chung";
     return /\.khu-dau/.test(A.css) ? true : "thiếu CSS tiêu đề khu";
   });
   check("folder: đổi loại tay được, báo rõ khi chưa chạy SQL", () => {
@@ -18357,7 +18357,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const nGiao = DB.vocab_set_assignments.length, tt = batToast();
       try {
         await A.win.eval(`loadSets().then(() => { selectedSets.clear(); selectedSets.add("set3"); bulkAssignSets();
-          document.getElementById("ba-targets").options[0].selected = true; })`);
+          document.querySelector("#ba-targets input").checked = true; })`);
         LOI_GHI.vocab_set_assignments = MANG;
         await A.win.eval(`doBulkAssign()`);
         const sau = DB.vocab_sets.find(s => s.id === "set3").is_published;

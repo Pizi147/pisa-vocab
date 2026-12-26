@@ -2254,13 +2254,13 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       go("cfg-rounds", "4");
       if (hien()) return "đổi ô không liên quan (số lượt) mà vẫn hiện";
       go("cfg-intervals", "2,4,8,16,32");
-      if (!/khoảng ôn/i.test(hien()) || /trọng số/i.test(hien())) return "đổi khoảng ôn: " + hien();
+      if (!/khoảng ôn/i.test(hien()) || /cách tính mức nhớ/i.test(hien())) return "đổi khoảng ôn: " + hien();
       go("cfg-intervals", "1, 3,7,14,30");
       if (hien() && /khoảng ôn/i.test(hien())) return "gõ lại đúng số cũ (thêm dấu cách) mà vẫn cảnh báo";
       go("cfg-stagew", "50"); go("cfg-accw", "50");
-      if (!/trọng số/i.test(hien()) || !/Nhớ tốt/.test(hien()) || !/tự gõ/.test(hien())) return "đổi trọng số: " + hien();
+      if (!/cách tính mức nhớ/i.test(hien()) || !/Nhớ tốt/.test(hien()) || !/tự gõ/.test(hien())) return "đổi trọng số: " + hien();
       go("cfg-intervals", "2,4,8,16,32");
-      if (!/khoảng ôn/i.test(hien()) || !/trọng số/i.test(hien())) return "đổi cả hai mà không hiện cả hai: " + hien();
+      if (!/khoảng ôn/i.test(hien()) || !/cách tính mức nhớ/i.test(hien())) return "đổi cả hai mà không hiện cả hai: " + hien();
       await A.win.eval(`saveSrsConfig()`);
       if (cfgGiaTri("memory_formula")?.stage_weight !== 50) return "không lưu được để thử";
       if (hien()) return "đã lưu mà vẫn còn cảnh báo: " + hien();

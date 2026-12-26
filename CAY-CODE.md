@@ -330,7 +330,8 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Việc | Tìm chữ |
 |---|---|
 | Chuông thông báo, ẩn vĩnh viễn việc đã xử lý | `loadNotifications` (hai nhịp nối nhau, nhịp sau = `viecHetCau`) · `dungNotis` (danh sách việc DUY NHẤT của chuông + Việc cần làm) · `notiIsHidden` |
-| Việc KHÔNG cho ẩn (kho thiếu file SQL) | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
+| Hỏi trước khi bỏ chữ chưa lưu (hộp, panel, Cài đặt) | `oDaSua` · `hoiBoThayDoi` · `roiCaiDat` · `roiPanel` |
+| Xếp tên em như sổ điểm (theo tên gọi) | `soTen` |
 | Danh sách việc ở Tổng quan (gộp "Nên làm trước" + "Việc cần xử lý", Giấy & Mực bước 3) | `TRUNG TÂM XỬ LÝ` · `renderActionCenter` · `viecDong` / `chamMuc` (chấm mức chữ+màu) · vẽ từ `_notis`: `acSetRow` (n.bo) · `acXinRow` (n.xin) · `acClassRow` / `acStudentRow` (n.em, câu ở `cauLop`) · `viecChuong` (tối đa 3 việc khác) · còn lại đếm ở "Còn N việc trong chuông" → số chuông = số dòng + N |
 | Bảng tin Tổng quan: dòng tóm tắt · 3 ô (chỉ ô đáng lo có màu) · thẻ lớp | `BẢNG TIN TỔNG QUAN` · `veBangTin` (vẽ lại khi `loadOverview` HOẶC `loadNotifications` về) · `ovCache.tom` / `ovCache.lop` (số từ `per[]`: `laNgayCoHoc`, `quaHanRoi`, % đúng 7 ngày) · `chuYTheoLop` (em cần chú ý = `_ac.students`) · `NGUONG_QUA_HAN_TB` (ngưỡng tô cam ô quá hạn) · `_acTong` (số việc, `renderActionCenter` ghi) |
 | Menu tài khoản quản trị (Cài đặt · đổi nền · Đăng xuất) | `#tai-khoan` trong `.tb-phai` · `MENU TÀI KHOẢN` (nút `#theme-btn` viết sẵn → `mountThemeButton` không gắn thêm) |
@@ -350,7 +351,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Trùng tên hai tài khoản | `khoaTenHS` (admin.html) → dòng "trùng tên với …" ở Lớp & HS |
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
-| Chuông tự báo kho chưa chạy đủ file .sql | `khothieu` (đi qua `khoThieuFile`) |
+| Cài đặt báo kho chưa chạy đủ file .sql | `ghiKhoCaiDat` (đi qua `khoThieuFile`) |
 | In báo cáo từng em (A4) / cả lớp (mỗi em một trang) | `IN BÁO CÁO HỌC SINH` · `duLieuBaoCao` · `trangBaoCaoHtml` · `dungBaoCao` · `inBaoCaoEm` / `inBaoCaoLop` · CSS `BÁO CÁO IN ĐƯỢC` (`#in-bao-cao`, `body.dang-in`) |
 | Chuông gọn: nhóm Gấp / Nên làm / Khi rảnh, 1 câu + 1 hành động | `notiNhomHtml` · `notiHtml` · CSS `CHUÔNG THÔNG BÁO GỌN` |
 
@@ -551,7 +552,6 @@ Trong `kiem-thu.js` (phần dùng chung ở đầu tệp, phần 2 và 3 chạy 
 | **Ô "Đạt chuỗi" biểu đồ/bản in khác chip trang chủ** | `js/engine3.js` + `admin.html` | `drawActivity` truyền `chuoi` (từ `getStudentActivity`) vào `chartKpis` · `duLieuBaoCao` dùng `act.streak` |
 | **Em bị chặn cứng khi bấm "Ôn tập hôm nay"** | `hoc-sinh.html` + `js/engine3.js` | `moMucOn(k, boQua)` → `startReviewBucket(..., boQuaThuTu)` · nhánh `res.blocked` |
 | Ô "đã thuộc" của thầy/cô hiện con số sai | `js/engine3.js` | `docFodChoMucNho` — phải lấy lượt **gần nhất**, không phải bất kỳ |
-| Ẩn mất cảnh báo kho thiếu file rồi quên luôn | `admin.html` | `KHONG_AN_DUOC` · `laKhongAnDuoc` |
 | Web trắng màn hình sau một lần tải hụt vỏ | `service-worker.js` | bước `install` (`addAll` ném lỗi → giữ bản cũ) |
 | Thầy/cô bổ sung nội dung rồi mà em vẫn không vào học được | `hoc-sinh.html` + `js/engine3.js` | `chuaHoiCua`, `demConLai` |
 | Thống kê khoe "đã học" dù em chỉ bấm một câu | `js/engine3.js` | `laNgayCoHoc`, `MOC_CAU_CO_HOC` |
