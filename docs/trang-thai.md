@@ -2,10 +2,10 @@
 Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 
 ## Session
-- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #126, 339b4ba). main có PR #97–#126. Cache v201.
+- Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #127, b9a5c53). main có PR #97–#127. Cache v202.
 - Đợt 2 (số khớp nhau) → PR #125 (v200) ĐÃ MERGE 25/12, GitHub xanh. D2-E, D2-T đã archive; lịch dự phòng đã xoá. Không còn session con.
 - D2b (hạn nộp với từ chờ duyệt + câu nghe máy không phát tiếng) → PR #126 (v201) ĐÃ MERGE 25/12, GitHub xanh. D2b đã archive, lịch đã xoá. Không còn session con.
-- Session con đợt 3: D3-E session_01QgWEDAMXECocQiN3yEkmwS · D3-T session_01QgWEDBZLfhqDxLAMHehhij — XONG, ĐÃ GỘP (a2931fd, CACHE v202), kiểm 0 lỗi. PR v202 → CI → merge → archive, xoá lịch trig_016NSQz9UsAGJvY2PDwVcA1J → báo thầy.
+- Đợt 3 (chữ, nút, biểu tượng) → PR #127 (v202) ĐÃ MERGE 26/12, GitHub xanh. D3-E, D3-T đã archive; lịch đã xoá. Không còn session con.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
@@ -22,14 +22,14 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → kế hoạch đợt 1 docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md (E 18 · T 26, L2), giao E + T 25/12.
 
 ## Hàng chạy kiểm
-- Đợt 3 (L1 chữ, nút, biểu tượng) — PG 26/12 nguyên văn: "Lập kế hoạch đợt 3" → docs/superpowers/plans/2026-12-26-dot-3-chu-nut.md, giao E3 + T3 26/12 (session con: xem mục Session).
+- (trống). Kế: đợt 4 bố cục NB2–NB6 (mockup, thầy duyệt) — chờ PG.
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
 B. Câu hỏi về sao lưu đã gửi PG trong chat 24/12 — chờ trả lời (chi tiết chỉ nói trong chat). PG "Để vậy" thì thôi, không nhắc lại.
 C. ✓ 9 ý (b) đợt 1 — PG 25/12: "Duyệt theo lời khuyên" → đã làm ở đợt 2 (v200). Nhờ thầy bấm thử "Ai đang sai câu này?" ở Kho câu.
 D. ✓ 2 câu hỏi sau đợt 2 — PG 25/12 nguyên văn: "Duyệt theo lời khuyên" → đợt nhỏ D2b (loại 3), ghi cuối kế hoạch đợt 2.
-0. Đưa v201 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG 25/12. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
+0. Đưa v202 lên Netlify (kéo-thả web-dua-len-netlify/) + chạy sql/V27-MIGRATION-GOM-SO.sql (HUONG-DAN-CHAY-SQL, 7 bước) — nhắc PG. PG báo "xong V27" → sửa dòng V27 ở KHO-THAT §8 + đầu HUONG-DAN-CHAY-SQL, bật V27 trong kiem-thu/mo-web-gia.js (RPC_VER 26→27).
 00. ✓ GitHub hết 2.000 phút miễn phí tháng 12 → PG 24/12 (nguyên văn): "tôi để public rồi, không sao, triển đê, web nội bộ vớ vẩn thôi không phải lo" → repo công khai, GitHub chạy kiểm lại được; merge #121 khi xanh. kiem-thu.yml giữ chỉ chạy ở PR + bấm tay.
 0. ✓ PG ĐÃ chạy V24→V25→V26 (15/12, phien_ban_ghi_luot() = 26). PG: "xong rồi nhé".
 1. ✓ PG 24/12: kiểm phien_ban_ghi_luot, đưa v196 lên Netlify, Max rows 5000, Về mặc định — PG: "làm mọi thứ rồi".
