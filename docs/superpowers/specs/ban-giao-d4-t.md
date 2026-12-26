@@ -1,7 +1,18 @@
-# Bàn giao D4-T — mockup NB4, NB5 (đợt 4, bước M1–M3)
+# Bàn giao D4-T — NB4, NB5 (đợt 4, trang thầy)
 
-- Nhánh `claude/d4-t` từ `claude/compassionate-rubin-t1n5qm` (937523a). Không PR, không tăng CACHE, **không sửa `vocab-app/`**.
-- Đang ở: xong M3, **chờ thầy duyệt mockup**. Còn lại: M5 (code + phép thử `D4 NB4:`, `D4 NB5:`).
+- Nhánh `claude/d4-t` (đã gộp `claude/compassionate-rubin-t1n5qm` 7323885). Không PR, không tăng CACHE, không SQL.
+- Thầy 26/12: "Duyệt cả 5 màn" (nguyên văn ở kế hoạch). M1–M3 mockup xong, **M5 code xong**. Còn lại: M6 của điều phối.
+
+## Code (M5)
+| Mục | Sửa ở đâu |
+|---|---|
+| NB4 | `admin.html`: `nhanQuaHanBo` + `tinhTrangBo` (mới) cho dòng gập trong `renderDetail`; `badgeHanBo` bỏ, số của nó sang đầu phần mở (`.bo-chi-tiet`). CSS `.trang-thay .set-sum` 5 cột (trang em giữ 6 cột) |
+| NB5 | `admin.html` `loadClasses`: `a.ten-em` gồm tên + tên đăng nhập, bỏ nút "Tiến độ" ở dòng em. CSS cuối `style.css` |
+
+- Không đụng `hoc-sinh.html`, `common.js`, `engine3.js`.
+- Phép thử: `kiem-thu/kiem-thu-d4-t.js` (7 phép "D4 NB4 / NB5", gọi cuối `kiem-thu-mobile.js`). Chạy riêng: `node kiem-thu/kiem-thu-d4-t.js "NB4|NB5"`. Trên bản cũ đỏ 6/7; phép "NB4 390px" xanh cả trên bản cũ, giữ để canh.
+- Phép thử cũ phải đổi vì bố cục đổi (ý canh giữ nguyên): đếm cột dòng bộ, gonHan, M3 tách mức 2 ngày (`kiem-thu.js`); hạn nói bằng chữ (`kiem-thu-2.js`); D2 A67 đọc cả phần mở (`kiem-thu-3.js`); D3 B29 đọc tên trong `a b`; thẻ em 390px đo chỗ bấm tên thay nút Tiến độ (`kiem-thu-mobile.js`).
+- Ảnh web thật 1366 + 390, sáng + tối: đã xem, khớp mockup.
 
 ## Xem và chụp
 Tệp ở `thiet-ke/2026-12-26-dot-4/` (mở bằng trình duyệt, đổi cảnh / cỡ máy / sáng tối bằng hàng link đầu trang):
@@ -51,10 +62,3 @@ Cần biết khi duyệt: bộ vừa có việc cần xử lý vừa sắp tới
 | ui-ux-pro-max: "Compact Control Semantics", "Data-Dense Dashboard" | dùng link / nút thật, có viền con trỏ bàn phím; giữ bảng dày. Màu, phông của skill không lấy |
 
 Một phương án cho mỗi màn: không có đánh đổi đủ lớn để vẽ hai.
-
-## Ghi cho M5 (sau khi duyệt)
-- CSS cần chép nằm trong khối `<style>` "PHẦN ĐỔI CỦA NB4 / NB5" của hai tệp HTML (bỏ tiền tố `.sau`). `.set-sum` có luật 6 ô ghi trong `style.css`: bỏ `.s-stat` khỏi dòng gập thì còn 5 cột.
-- `.set-sum` dùng cả ở `hoc-sinh.html` (trang em): CSS mới phải giới hạn trong `.trang-thay`, chỗ sửa HTML là `renderDetail` của `admin.html`. `setSummaryBadge` dùng chung với trang em: viết nhãn mới trong `admin.html`, không sửa `engine3.js`.
-- Mockup coi "chưa học" = "chưa học xong". Web thật có hai số khác nhau (`chuaHoc` theo bậc, `unfinished` theo hạn, lệch khi máy tự đẩy từ lên bậc 1): câu tình trạng và nhãn trễ hạn phải dùng `unfinished`; hai số khác nhau thì phần mở ghi thêm "N chưa học xong".
-- NB4 ở 390 px đã xem bằng mắt trên mockup: không tràn ngang, 2 nhãn xuống hai hàng.
-- Phép thử cũ có thể tìm nút "Tiến độ" trong dòng em hoặc nhãn ở dòng gập → grep `kiem-thu/` trước.
