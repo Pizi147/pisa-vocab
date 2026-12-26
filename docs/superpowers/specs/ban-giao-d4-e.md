@@ -59,5 +59,5 @@ kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; s
 
 ## Kiểm (26/12, mọi lệnh mã thoát 0)
 - `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6|R1|R2|R4|R5"]`: 16 phép. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
-- Sau khi sửa R4, R5 chạy lại: @@KQ@@, mã thoát 0. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
+- Sau khi sửa R4, R5 chạy lại: (đang chạy, chưa có kết quả). Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
 - Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.
