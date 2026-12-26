@@ -3161,10 +3161,12 @@
           const g = stat[s.id] || { learned: 0, mastered: 0, due: 0, retired: 0, t7: 0, c7: 0, t30: 0, last: null, daysActive: new Set() };
           const p7 = g.t7 ? Math.round(g.c7 / g.t7 * 100) : null;
           return `<tr ${s.is_active ? "" : `class="em-da-khoa"`} data-stu="${s.id}" ondragover="allowDrop(event)" ondrop="dropOnStudent(event,this)">
-            <td><span class="draghandle" draggable="true" ondragstart="dragStartStudent(event,this.closest('tr'))" title="Kéo để sắp xếp / chuyển sang lớp khác">⠿</span>
-              <a href="#" onclick="openStudentProgress('${s.id}');return false" title="Xem tiến độ chi tiết"><b>${esc(s.display_name)}</b></a>
-              <div class="muted" style="font-size:.82rem">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</div>
-              ${trungTen(s).length ? `<div class="muted" style="font-size:.82rem">${icon("users")} trùng tên với ${trungTen(s)
+            <!-- NB5 (thầy duyệt 26/12): tên + tên đăng nhập là MỘT chỗ bấm vào Tiến độ, thay nút "Tiến độ" lặp ở từng dòng.
+                 Chỉ tên là link, không phải cả dòng: bấm lệch vào Level / ••• / ⠿ không mở nhầm. -->
+            <td><div class="o-ten"><span class="draghandle" draggable="true" ondragstart="dragStartStudent(event,this.closest('tr'))" title="Kéo để sắp xếp / chuyển sang lớp khác">⠿</span>
+              <a class="ten-em" href="#" onclick="openStudentProgress('${s.id}');return false" title="Xem tiến độ chi tiết"><b>${esc(s.display_name)}</b>
+                <span class="muted">${esc(s.username)}${s.is_active ? "" : " · đã khóa"}</span></a></div>
+              ${trungTen(s).length ? `<div class="muted trung-ten">${icon("users")} trùng tên với ${trungTen(s)
                 .map(x => esc(x.username) + (x.class_id !== s.class_id ? ` (${esc(classes.find(c => c.id === x.class_id)?.name || "chưa xếp lớp")})` : "")).join(", ")}</div>` : ""}</td>
             <td><select aria-label="Level của ${esc(s.display_name)}" style="min-width:72px;max-width:75px;margin:0" onchange="updStudent('${s.id}',{level:this.value||null})">${levelOptions(s.level)}</select></td>
             <td>${g.learned ? `<b>${g.mastered}/${g.learned}</b> từ đã thuộc` : `<span class="muted">chưa có từ nào đang học</span>`}
@@ -3172,10 +3174,8 @@
             <td>${quietCell(s)} · ${g.t7
               ? `<b>${g.t7}</b> câu · <span class="badge ${p7 >= 80 ? "green" : p7 >= 60 ? "orange" : "red"}">${p7}%</span>`
               : `<span class="muted">0 câu tuần này</span>`}</td>
-            <td style="white-space:nowrap">
-              <!-- Việc THƯỜNG XUYÊN nhất (xem tiến độ) có nhãn chữ rõ ràng.
-                   5 việc hiếm gom vào menu ••• để bảng không còn 6 icon phải đoán. -->
-              <button class="btn-sm btn-ghost" onclick="openStudentProgress('${s.id}')">${icon("chart")} Tiến độ</button>
+            <td class="o-viec">
+              <!-- việc hiếm gom vào menu ••• để bảng không còn 6 icon phải đoán -->
               <button class="btn-icon btn-sm" data-tip="Việc khác" aria-label="Việc khác" onclick="menuHocSinh(event,'${s.id}')">•••</button></td></tr>`;
         }).join("");
         // tóm tắt lớp: nói rõ số ngày im ắng, không chỉ "im ắng"
@@ -8040,10 +8040,10 @@
           <span>${laYeu ? "BỘ · LỊCH ÔN" : "BỘ TỪ"}</span><span>${laYeu ? "MỨC NHỚ" : ""}</span>
         </div>` + ds.slice(0, 400).map(w => {
         const ngh = (w.word_senses || []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))[0]?.definition || "";
-        const p = w._pct;
-        return `<label class="gt-dong">
-          <input type="checkbox" ${_giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
-          <span class="gt-tu"><b>${esc(w.term)}</b></span>
+        const p = w._pct, cho = laChoDuyet(w._srs);   // em đang xin nghỉ: thầy duyệt / từ chối xong mới giao lại được (D4 U6)
+        return `<label class="gt-dong${cho ? " gt-cho" : ""}">
+          <input type="checkbox" ${cho ? "disabled" : _giaoChon.has(w.id) ? "checked" : ""} onchange="tickGiaoTu('${w.id}',this.checked)">
+          <span class="gt-tu"><b>${esc(w.term)}</b>${cho ? `<span class="badge orange">chờ duyệt</span>` : ""}</span>
           <span class="muted gt-ngh">${esc(ngh) || "—"}</span>
           <span class="muted gt-bo-ten">${esc(tenBo(w.set_id))}${laYeu && w._hen ? `<br><span style="font-size:.82rem">hẹn ${fmtDate(w._hen)}</span>` : ""}</span>
           <span class="gt-muc">${p === null ? "" :
@@ -8146,7 +8146,7 @@
       });
     }
     function chonHetGiaoTu(on) {
-      document.querySelectorAll(".gt-dong input[type=checkbox]").forEach(c => {
+      document.querySelectorAll(".gt-dong input[type=checkbox]:enabled").forEach(c => {
         c.checked = on;
         const id = (c.getAttribute("onchange") || "").match(/'([^']+)'/)?.[1];
         if (id) on ? _giaoChon.add(id) : _giaoChon.delete(id);
@@ -8167,7 +8167,7 @@
       const keoLich = chon.filter(id => idYeu.has(id));
       const themMoi = chon.filter(id => !idYeu.has(id));
 
-      let loi = null;
+      let loi = null, choDuyet = 0;
       if (themMoi.length) {
         const { error } = await sb.from("srs_states").upsert(
           themMoi.map(wid => ({ student_id: sid, word_id: wid, stage: 1, correct_days: 0,
@@ -8176,44 +8176,54 @@
         if (error) loi = error;
       }
       if (keoLich.length && !loi) {
+        // Lọc self_retired NGAY TRONG LỆNH GHI: em có thể vừa xin nghỉ lúc panel đang mở. Không lọc thì kho từ chối cả lô
+        // (cờ xin nghỉ đi cùng is_retired: false là vi phạm ràng buộc), các từ khác cũng không được giao (D4 U6).
+        let daGhi = 0;
         const { error } = await ghiTheoLo(keoLich, lo => sb.from("srs_states")
           .update({ next_review_date: today, is_retired: false })
-          .eq("student_id", sid).in("word_id", lo));
+          .eq("student_id", sid).eq("self_retired", false).in("word_id", lo).select("word_id")
+          .then(kq => { daGhi += kq.data?.length || 0; return kq; }));
         if (error) loi = error;
+        choDuyet = keoLich.length - daGhi;
       }
       if (loi) return toast("Không giao được: " + loi.message, true);
-      toast(`Đã giao ${chon.length} từ · ${keoLich.length} từ ôn lại, ${themMoi.length} từ mới`);
+      const daGiao = chon.length - choDuyet;
+      toast((daGiao ? `Đã giao ${daGiao} từ · ${keoLich.length - choDuyet} từ ôn lại, ${themMoi.length} từ mới` : "Chưa giao từ nào")
+        + (choDuyet ? ` · ${choDuyet} từ đang chờ duyệt xin nghỉ, chưa giao — duyệt hoặc từ chối ở ô Chờ duyệt trước khi giao lại` : ""), !daGiao);
       dongPanel();
       // Thầy phải thấy ngay từ vừa giao (D1 B21): bỏ bộ lọc còn nhớ — nó giấu mất từ mới — và mở sẵn bộ có từ đó.
       const boMoi = new Set([..._giaoYeu, ..._giaoDs].filter(w => chon.includes(w.id)).map(w => "s:" + w.set_id));
       ["dt-folder", "dt-set", "dt-status", "dt-search"].forEach(id => { document.getElementById(id).value = ""; });
       luuMotLoc("dt-status", "");
       await openStudentProgress(sid);
-      if (cur?.student.id !== sid) return;
+      // Ô đầu trang đọc số đã tải từ trước khi giao → đếm lại từ dòng vừa đọc, không đợi tải lại (D4 U1)
+      if (cur?.student.id !== sid) { pgStat._loaded = false; return; }
+      sauKhiSuaTu(cur);
       document.querySelectorAll("#dt-body details[data-key]").forEach(d => {
         if (boMoi.has(d.dataset.key)) d.open = d.parentNode.closest("details").open = true;
       });
     }
 
     const CHO_TOI_LUOT = "đã qua ngày ôn nhưng em làm đủ phần ôn mỗi ngày — buổi ôn đầy nên từ này đợi buổi sau";
-    // Mục 3 — badge nhỏ trên dòng BỘ: đến hạn hôm nay · quá hạn 1 ngày · quá hạn ≥2 ngày.
-    // Tách riêng 1 ngày với ≥2 ngày vì mức độ khẩn khác hẳn nhau: trễ 1 ngày là
-    // bình thường, trễ từ 2 ngày trở đi mới là dấu hiệu em đang bỏ bê.
-    // moc: từ quá hạn đang CHỜ TỚI LƯỢT không gọi là quá hạn — cùng phép đếm với ô "Từ đã quá hạn" đầu trang (demQuaHanThat, D2 A67).
-    function badgeHanBo(rs, moc) {
-      let denHan = 0, tre1 = 0, tre2 = 0, cho = 0;
-      (rs || []).forEach(r => {
-        const d = overdueDays(r._srs);
-        if (d === null) return;
-        if (d === 0) denHan++; else if (laChoToiLuot(r._srs, moc)) cho++; else if (d === 1) tre1++; else tre2++;
-      });
-      // Nói bằng CHỮ (U2): trước đây chỉ chấm màu + số, nghĩa nằm trong tooltip — điện thoại không rê chuột được.
-      // Có cả hai mức thì gộp MỘT nhãn: hai nhãn "quá hạn" cạnh nhau dài tới mức tên bộ bị cắt ở máy tính.
-      const tip = [tre1 ? `${tre1} từ quá hạn 1 ngày` : "", tre2 ? `${tre2} từ quá hạn từ 2 ngày trở lên` : ""].filter(Boolean).join(" · ");
-      const chu = tre1 && tre2 ? `${tre1 + tre2} quá hạn · ${tre2} từ ≥2 ngày` : tre2 ? `${tre2} quá hạn ≥2 ngày` : `${tre1} quá hạn 1 ngày`;
-      return (denHan ? `<span class="badge orange" data-tip="${denHan} từ đến hạn ôn hôm nay">${icon("flame")} ${denHan} hôm nay</span>` : "")
-           + (tip ? `<span class="badge ${tre2 ? "red" : "orange"}" data-tip="${tip}">${tre2 ? icon("alert") + " " : ""}${chu}</span>` : "")
-           + (cho ? `<span class="badge" data-tip="${CHO_TOI_LUOT}">${cho} chờ tới lượt</span>` : "");
+    // DÒNG BỘ GẬP Ở TRANG MỘT EM (NB4, thầy duyệt mockup 26/12): tối đa hai nhãn — quá hạn (hạn của BỘ và từ quá ngày ôn gộp
+    // một nhãn, phân biệt bằng chữ "Trễ hạn" / "từ quá hạn") và việc cần xử lý (setBlockerBadge). Số còn lại ở đầu phần mở.
+    // od đã trừ từ đang CHỜ TỚI LƯỢT — cùng phép đếm với ô "Từ đã quá hạn" đầu trang (demQuaHanThat, D2 A67).
+    // Hạn ĐÚNG HÔM NAY mà còn từ chưa học cũng có nhãn (D4 U3): việc gấp nhất trong ngày, chữ xám là thầy lướt qua.
+    function nhanQuaHanBo(i) {
+      const tre = i.dlOver && i.unfinished, homNay = i.unfinished && i.deadline === todayStr();
+      const chu = [tre ? `Trễ hạn ${i.dlLate} ngày` : homNay ? "Hạn hôm nay" : "", i.od ? `${i.od} từ quá hạn` : homNay ? `${i.unfinished} từ chưa học` : ""].filter(Boolean).join(" · ");
+      return !chu ? "" : tre || i.od ? `<span class="badge red">${icon("alert")} ${chu}</span>` : `<span class="badge orange">${icon("clock")} ${chu}</span>`;
+    }
+    // Hạn còn ≤ 3 ngày mà chưa học xong bộ thì ghi thêm số ngày — dùng ở câu tình trạng và ở dòng hạn trong phần mở.
+    function sapToiHan(i) {
+      const d = i.deadline && i.unfinished ? daysTo(i.deadline) : -1;
+      return d < 0 || d > 3 ? "" : d > 1 ? ` (${d} ngày nữa)` : d ? " (ngày mai)" : " (hôm nay)";
+    }
+    // Bộ không có nhãn nào vẫn phải nói đang ở đâu: một câu chữ thường. Hạn đã qua mà còn từ chưa học thì đã có nhãn đỏ.
+    function tinhTrangBo(i) {
+      if (!i.unfinished) return i.mastered === i.total ? "Đã thuộc cả bộ" : `Đã học hết ${i.total} từ`;
+      return (i.unfinished === i.total ? "Chưa học từ nào" : `Còn ${i.unfinished} từ chưa học`)
+        + (i.deadline ? ` · hạn ${fmtDate(i.deadline).slice(0, 5)}${sapToiHan(i)}` : "");
     }
 
     // ---------- CẤP 3: chi tiết 1 học sinh ----------
@@ -8724,9 +8734,10 @@
       // Mặc định: gom theo FOLDER → BỘ, đóng sẵn; bộ nào gấp thì lên trên
       const bySet = {};
       rows.forEach(r => (bySet[r.set_id] = bySet[r.set_id] || []).push(r));
+      const moc = choToiLuot(cur.student.id).moc;
       const setInfos = Object.entries(bySet).map(([sid, rs]) => {
         const meta = setMeta[sid] || {};
-        const ov = overdueSummary(rs.map(r => r._srs), choToiLuot(cur.student.id).moc);
+        const ov = overdueSummary(rs.map(r => r._srs), moc);
         const due = ov.due + ov.od + ov.cho;
         // ⚠️ BA NHÓM PHẢI RỜI NHAU VÀ CỘNG LẠI BẰNG TỔNG.
         //
@@ -8794,8 +8805,8 @@
 
       const veBo = {};   // bộ gập sẵn: dòng từ chỉ dựng khi thầy mở bộ (moMoiDung)
       body.innerHTML = folderList.map(f => {
-        // TIÊU ĐỀ BỘ: 1 nhãn cảnh báo nặng nhất + (nếu có) 1 nhãn việc cần xử lý
-        //              + 1 dòng số liệu nhỏ + thanh %. Chi tiết đầy đủ nằm bên trong.
+        // TIÊU ĐỀ BỘ (NB4): nhãn quá hạn + nhãn việc cần xử lý, không có cả hai thì một câu tình trạng, và thanh %.
+        // Mọi số khác nằm ở đầu phần mở.
         const setsHtml = f.sis.map(si => {
           const pctSet = si.rs.length ? Math.round(si.rs.reduce((a, r) => a + r._pct, 0) / si.rs.length) : 0;
           // ⚠️ DÒNG NÀY CHỈ ĐƯỢC NÓI THỨ DÒNG TIÊU ĐỀ CHƯA NÓI  (PG chốt 02/09/2026).
@@ -8803,16 +8814,20 @@
           // và badge đã ghi "🔥 3", rồi ngay dưới lại ghi "29 từ · 0 thuộc · 29 đang
           // học · 3 đến hạn hôm nay". Đúng thứ PG gọi là "quá nhiều thông tin dư
           // thừa" — và trên điện thoại nó tốn thêm hai dòng cho mỗi bộ.
-          // Còn lại đúng bốn thứ tiêu đề KHÔNG có chỗ để nói: hạn nộp, quá hạn bao
-          // lâu, số từ chờ duyệt, số từ thiếu câu.
+          // Còn lại đúng những thứ tiêu đề KHÔNG có chỗ để nói: xong bộ, hôm nay, chờ tới lượt, thuộc / đang học /
+          // chưa học, hạn nộp, quá hạn bao lâu, số từ chờ duyệt, số từ thiếu câu.
+          const od2 = si.rs.filter(r => overdueDays(r._srs) >= 2 && !laChoToiLuot(r._srs, moc)).length;   // trễ 1 ngày là thường, từ 2 ngày mới là bỏ bê (M3)
           const bitsChiTiet = [
-            si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : ""}` : "",
-            si.ov.od ? `${si.ov.od} quá hạn (lâu nhất ${si.ov.max} ngày)` : "",
+            si.deadline && !si.unfinished ? `Hạn ${fmtDate(si.deadline)} · đã học xong` : si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : sapToiHan(si.sum)}` : "",
+            si.ov.od ? `${si.ov.od} quá hạn (${od2 ? `${od2} từ đã 2 ngày trở lên, ` : ""}lâu nhất ${si.ov.max} ngày)` : "",
             si.pending ? `${si.pending} chờ duyệt` : "",
             si.alert ? `${si.alert} từ thiếu câu` : ""
           ].filter(Boolean);
-          const detail = bitsChiTiet.length
-            ? `<div class="stat-line" style="margin:0 0 8px">${bitsChiTiet.join(" · ")}</div>` : "";
+          // gonHan: nhãn "N hôm nay" ngay cạnh đã nói số đến hạn; od: 0 vì số quá hạn đã ở tiêu đề
+          const detail = `<div class="bo-chi-tiet">${si.unfinished ? "" : setSummaryBadge({ ...si.sum, od: 0 }, { gonHan: true })}${
+              si.ov.due ? `<span class="badge orange" data-tip="${si.ov.due} từ đến hạn ôn hôm nay">${icon("flame")} ${si.ov.due} hôm nay</span>` : ""}${
+              si.ov.cho ? `<span class="badge" data-tip="${CHO_TOI_LUOT}">${si.ov.cho} chờ tới lượt</span>` : ""}${setSummaryStats(si.sum)}</div>`
+            + (bitsChiTiet.length ? `<div class="stat-line" style="margin:0 0 8px">${bitsChiTiet.join(" · ")}</div>` : "");
           veBo["s:" + si.sid] = () => detail + WORD_HEAD + si.rs.map(wordRowHtml).join("");
           return `<details class="card" data-key="s:${si.sid}" style="padding:12px 16px;margin:8px 0;background:var(--bg2)${si.dlOver && si.unfinished ? ";border-color:var(--red)" : ""}">
             <summary class="set-sum">
@@ -8821,10 +8836,7 @@
                 ${si.rs.length && si.rs.every(r => selected.has(r.id)) ? "checked" : ""}
                 title="Chọn/bỏ chọn cả bộ này">
               <b class="s-name">${esc(si.meta.title || "?")}</b>
-              <!-- gonHan: badgeHanBo ngay bên cạnh đã có "🔥 16" rồi, không cần
-                   thêm "🔥 16 từ đến hạn hôm nay" nói y hệt một lần nữa -->
-              <span class="s-alert">${setSummaryBadge(si.sum, { gonHan: true })}${setBlockerBadge(si.sum)}${badgeHanBo(si.rs, choToiLuot(cur.student.id).moc)}</span>
-              <span class="s-stat">${setSummaryStats(si.sum)}</span>
+              <span class="s-alert">${nhanQuaHanBo(si.sum) + setBlockerBadge(si.sum) || `<span class="s-tinh">${tinhTrangBo(si.sum)}</span>`}</span>
               <span class="s-bar">${memoryBarHtml(pctSet)}</span></summary>
             <div style="margin-top:10px" data-cho-mo></div></details>`;
         }).join("");

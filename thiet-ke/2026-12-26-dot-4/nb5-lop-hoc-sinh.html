@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NB5</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../vocab-app/css/style.css">
+<link rel="stylesheet" href="nb4-nb5-khung.css">
+<style>
+/* ---- PHẦN ĐỔI CỦA NB5 (chép vào style.css khi thầy duyệt) ---- */
+.sau .o-ten { display: flex; align-items: center; gap: var(--s-1); }
+/* tên + tên đăng nhập là MỘT chỗ bấm, cao ≥ 44px; tay cầm ⠿, ô Level, ••• nằm ngoài nó */
+.sau .ten-em { display: flex; flex-direction: column; justify-content: center; min-height: 44px; min-width: 0; padding: 0 var(--s-2); border-radius: var(--r-sm); }
+.sau .ten-em:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.sau .ten-em .muted { font-size: .82rem; line-height: 1.4; }
+.sau .ten-em .di { display: none; }
+.sau .trung { padding-left: 34px; font-size: .82rem; }
+.sau td.o-viec { width: 1%; text-align: right; white-space: nowrap; }
+@media (max-width: 767px) {
+  /* điện thoại không rê chuột được: dấu › nói tên là chỗ bấm */
+  .sau .ten-em { padding-left: 0; }
+  .sau .ten-em .di { display: inline; color: var(--muted); font-weight: 400; }
+  .sau .trung { padding-left: 0; }
+}
+</style>
+<script src="nb4-nb5-khung.js"></script>
+<script src="../../vocab-app/js/common.js"></script>
+</head>
+<body>
+<script>
+const HO = ["Nguyễn Thị Thuỳ Trang", "Trần Bảo Ngọc", "Lê Minh Khoa", "Phạm Gia Hân", "Vũ Quốc Bảo", "Đỗ Khánh Linh", "Hoàng Đức Anh", "Bùi Phương Thảo"];
+const VANG = [["học hôm nay", "green"], ["học hôm qua", ""], ["im ắng 4 ngày", "red"], ["học hôm nay", "green"], ["học 2 ngày trước", ""]];
+const em = i => { const hoc = 40 + (i * 37) % 160, cau = (i * 23) % 90; return { id: "s" + i, ten: HO[i % 8] + (i >= 8 ? " " + (i + 1) : ""), ma: "hs" + String(i + 1).padStart(2, "0"),
+  lv: ["5.0", "5.5", "6.0"][i % 3], hoc, thuoc: Math.round(hoc * ((i * 7) % 6) / 10), den: (i * 11) % 24, vang: VANG[i % 5], cau, pct: 52 + (i * 17) % 45 }; };
+const LOP = {
+  "lop-40": Array.from({ length: 40 }, (_, i) => em(i)),
+  "kho": [em(0), { ...em(1), ten: "Tôn Nữ Hoàng Phương Thảo Nguyên Khánh Linh Bảo Trâm" }, { ...em(2), trung: "khoa07 (Lớp 9B2)" }, { ...em(3), khoa: 1 }, { ...em(4), hoc: 0, cau: 0, den: 0, vang: ["chưa học lần nào", "red"] }],
+  "menu": Array.from({ length: 9 }, (_, i) => em(i)),
+  "rong": []
+};
+const level = v => ["", "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5"].map(x => `<option ${x === v ? "selected" : ""}>${x || "—"}</option>`).join("");
+const baCham = s => `<button class="btn-icon btn-sm" data-menu="${s.id}" aria-label="Việc khác: ${esc(s.ten)}">•••</button>`;
+
+function dong(s, ban) {
+  const phu = esc(s.ma) + (s.khoa ? " · đã khóa" : ""), trung = s.trung ? `${icon("users")} trùng tên với ${s.trung}` : "";
+  const oTen = ban === "sau"
+    ? `<div class="o-ten"><span class="draghandle" title="Kéo để sắp xếp / chuyển sang lớp khác">⠿</span>
+        <a class="ten-em" href="#progress/student/${s.id}" title="Xem tiến độ của em"><b>${esc(s.ten)}<span class="di" aria-hidden="true">&nbsp;›</span></b><span class="muted">${phu}</span></a></div>
+       ${trung ? `<div class="muted trung">${trung}</div>` : ""}`
+    : `<span class="draghandle">⠿</span> <a href="#" title="Xem tiến độ chi tiết"><b>${esc(s.ten)}</b></a>
+       <div class="muted" style="font-size:.82rem">${phu}</div>${trung ? `<div class="muted" style="font-size:.82rem">${trung}</div>` : ""}`;
+  return `<tr data-stu="${s.id}" ${s.khoa ? 'class="em-da-khoa"' : ""}><td>${oTen}</td>
+    <td><select aria-label="Level của ${esc(s.ten)}" style="min-width:72px;max-width:75px;margin:0">${level(s.lv)}</select></td>
+    <td>${s.hoc ? `<b>${s.thuoc}/${s.hoc}</b> từ đã thuộc` : `<span class="muted">chưa có từ nào đang học</span>`}
+      <div class="muted" style="font-size:.82rem">${s.den ? s.den + " đến hạn" : s.hoc ? "không tồn bài" : ""}</div></td>
+    <td><span class="badge ${s.vang[1]}">${s.vang[0]}</span> · ${s.cau ? `<b>${s.cau}</b> câu · <span class="badge ${s.pct >= 80 ? "green" : s.pct >= 60 ? "orange" : "red"}">${s.pct}%</span>` : `<span class="muted">0 câu tuần này</span>`}</td>
+    <td class="o-viec" style="white-space:nowrap">${ban === "sau" ? "" : `<button class="btn-sm btn-ghost">${icon("chart")} Tiến độ</button> `}${baCham(s)}</td></tr>`;
+}
+
+const ve = (ban, canh) => { const ds = LOP[canh], im = ds.filter(s => s.vang[1] === "red" && !s.khoa).length;
+  return `<div class="${ban}">
+  <div class="page-head"><h1>Lớp &amp; Học sinh</h1><span class="spacer" style="flex:1"></span><button class="btn-ghost btn-sm" style="margin:0">Sắp xếp lớp</button></div>
+  <div class="page-actions"><button>${icon("plus")} Thêm lớp</button> <button class="btn-ghost">${icon("plus")} Thêm học sinh</button></div>
+  <div class="cls-chips"><button class="cls-chip active">${im ? '<span class="cc-cham red"></span>' : ""}<b>Lớp 8A1</b><span class="cc-so">${ds.filter(s => !s.khoa).length}</span></button>
+    <button class="cls-chip"><b>Lớp 9B2</b><span class="cc-so">12</span></button></div>
+  <div id="cls-cards"><div class="card" style="padding:14px 20px" data-class-wrap="c1">
+    <div class="lop-dau"><b>Lớp 8A1</b>${im ? `<span class="badge red">${icon("sleep")} ${im} em im ắng</span>` : ""}<span class="muted lop-phu">Level 5.5${ds.length ? " · 11 từ đến hạn/em" : ""}</span>
+      <span class="lop-nut"><button class="btn-ghost btn-sm">${icon("chart")} Tiến độ</button><button class="btn-icon btn-sm" aria-label="Việc khác: Lớp 8A1">•••</button></span></div>
+    ${ds.length ? `<p class="lop-bo-mot"><b>Bộ đã giao:</b> <span class="badge blue">Unit 4 — Technology ${icon("clock")}${fmtDate(addDaysStr(2))}</span></p>` : `<p class="lop-bo-trong muted">Chưa giao bộ nào cho lớp này</p>`}
+    <div class="hs-sapxep"><label class="muted" for="hs-sort">Sắp xếp</label><select id="hs-sort"><option>Thứ tự đã xếp</option></select></div>
+    <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Học sinh</th><th>Level</th><th>Tiến độ</th><th>Hoạt động 7 ngày</th><th></th></tr></thead>
+      <tbody class="cls-tbody">${ds.map(s => dong(s, ban)).join("") || `<tr class="cls-empty"><td colspan="5" class="muted">Chưa có học sinh nào</td></tr>`}</tbody></table></div>
+  </div></div></div>`; };
+
+// Menu ••• thật của web (menuHocSinh), không đổi gì — vẽ ra để thấy nó mở cạnh tên mà không vào Tiến độ
+function moMenuMau(nut, s) {
+  const m = document.createElement("div"); m.className = "ctx-menu";
+  m.innerHTML = `<div class="ctx-head">${esc(s.ten)}</div><div><div class="ctx-dong">Mật khẩu: <span class="pw-cell">••••••</span></div>
+    <label class="ctx-dong ctx-dt">Level <select>${level(s.lv)}</select></label><div class="ctx-sep"></div></div>
+    <button>▲ Lên trên</button><button>▼ Xuống dưới</button>${[["plus", "Giao thêm từ"], ["pencil", "Sửa thông tin"], ["users", "Chuyển lớp"], ["key", "Đặt lại mật khẩu"], ["lock", "Khóa tài khoản"], ["history", "Lịch sử chuyển lớp"]]
+      .map(([ic, t]) => `<button>${icon(ic)} ${t}</button>`).join("")}<div class="ctx-sep"></div><button class="ctx-danger">${icon("trash")} Xóa học sinh</button>`;
+  document.body.appendChild(m);
+  const r = nut.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = r.bottom + 4 + "px";
+}
+
+chayMockup({ ten: "NB5 · Lớp & Học sinh", tab: "classes", ve,
+  sauKhiVe: (ban, canh) => {
+    if (canh === "menu") moMenuMau(document.querySelector("[data-menu=s0]"), LOP.menu[0]);
+    if (canh === "kho" && ban === "sau") document.querySelector(".ten-em").focus({ focusVisible: true });
+  },
+  canh: { "lop-40": "Lớp 40 em", "kho": "Tên dài, trùng tên, đã khóa, chưa học", "menu": "Đang mở •••", "rong": "Lớp chưa có em" },
+  ghiChu: {
+    "lop-40": { truoc: "Tên em và nút Tiến độ mở cùng một trang; 40 dòng là 40 nút giống nhau.", sau: "Bấm tên em là vào Tiến độ. Mỗi dòng chỉ còn nút •••; nút Tiến độ của cả lớp giữ ở đầu thẻ." },
+    "kho": { truoc: "Tên dài bị nút Tiến độ ép lại.", sau: "Tên có thêm chỗ. Khung quanh tên dòng đầu là lúc đi bằng phím Tab, Enter để mở." },
+    "menu": { truoc: "Bấm ••• ra menu.", sau: "Vẫn menu đó. Bấm ••• hay ô Level không mở Tiến độ, vì chỉ tên mới là chỗ bấm." },
+    "rong": { truoc: "Lớp chưa có em.", sau: "Không đổi." }
+  } });
+</script>
+</body>
+</html>

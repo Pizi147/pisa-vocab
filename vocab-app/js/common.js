@@ -679,6 +679,10 @@ function toast(msg, isErr) {
   t.setAttribute("role", isErr ? "alert" : "status");
   t.setAttribute("aria-live", isErr ? "assertive" : "polite");
   t.textContent = isErr ? chuLoi(msg) : msg;
+  // Trong bài / flashcard: ngay dưới hàng ✕ + thanh tiến độ (CSS .dang-lam-bai dùng --tren). Đo lúc hiện vì phía trên có khi còn
+  // thanh menu (máy tính), băng cảnh báo.
+  const dau = [...document.querySelectorAll(".dang-lam-bai .bai-dau")].find(e => e.offsetParent);
+  t.style.setProperty("--tren", dau ? Math.max(8, Math.round(dau.getBoundingClientRect().bottom)) + "px" : "8px");
   t.className = "show" + (isErr ? " err" : "");
   clearTimeout(t._h);
   t._h = setTimeout(() => t.className = "", Math.max(3200, t.textContent.length * 60));   // câu dài thì ở lại lâu hơn cho kịp đọc

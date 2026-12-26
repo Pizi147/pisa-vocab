@@ -156,7 +156,11 @@
         <button class="btn-ghost nut-ve" onclick="veTuBo()" aria-label="Về trang chủ"><span data-ic="back"></span></button>
         <span id="set-han" class="set-han"></span>
       </div>
-      <h1 id="set-title" class="set-title"></h1>
+      <!-- NB6 (thầy duyệt 26/12): điện thoại gập tên còn 2 dòng; ⌄ chỉ hiện khi tên bị cắt (doTenBo). -->
+      <div class="ten-bo">
+        <h1 id="set-title" class="set-title"></h1>
+        <button class="btn-ghost nut-xem-ten" type="button" onclick="doTenBo(!this.parentElement.classList.contains('mo'))" hidden><span data-ic="next"></span></button>
+      </div>
       <p class="muted" id="set-desc"></p>
       <!-- MỘT thanh tiến độ: "X/Y từ đã học · Z nhớ tốt" (veTienDoBo). -->
       <div id="set-tien-do" class="set-tien-do"></div>
@@ -183,7 +187,7 @@
     <!-- ============ CHỌN DẠNG BÀI ============ -->
     <div id="view-modes" class="hidden">
       <div class="dau-bo">
-        <button class="btn-ghost nut-ve" onclick="openSet(curSetId)" aria-label="Quay lại bộ từ"><span data-ic="back"></span></button>
+        <button class="btn-ghost nut-ve co-ten" onclick="openSet(curSetId)" aria-label="Quay lại bộ từ"><span data-ic="back"></span><span class="ve-ten"></span></button>
       </div>
       <div class="picker-head">
         <h1>Chọn dạng bài tập</h1>
@@ -195,7 +199,7 @@
     <!-- ============ CHỌN CHẾ ĐỘ FLASHCARD ============ -->
     <div id="view-fcmodes" class="hidden">
       <div class="dau-bo">
-        <button class="btn-ghost nut-ve" onclick="openSet(curSetId)" aria-label="Quay lại bộ từ"><span data-ic="back"></span></button>
+        <button class="btn-ghost nut-ve co-ten" onclick="openSet(curSetId)" aria-label="Quay lại bộ từ"><span data-ic="back"></span><span class="ve-ten"></span></button>
       </div>
       <div class="picker-head">
         <h1>Chọn chế độ Flashcard</h1>
@@ -258,6 +262,8 @@
         <span class="bai-dem" id="bai-dem"></span>
       </div>
       <p class="bai-nhan" id="session-label"></p>
+      <!-- Từ thiếu câu ở lượt này (baoDauBai). Có sẵn trong trang để trình đọc màn hình đọc khi chữ hiện. -->
+      <p class="bai-bao" id="bai-bao" role="status"></p>
       <!-- Pop sticker đợt 2: lời đọc kết quả cho trình đọc màn hình ("Đúng" / "Chưa
            đúng — đáp án: X"). Phải có SẴN trong trang: vùng live tạo cùng lúc với
            chữ thì nhiều trình đọc không đọc. Ẩn khỏi mắt — mắt đã có ✓/✗ + khối phản hồi. -->
@@ -416,6 +422,11 @@
       // Pop sticker 11/2026: màn chi tiết bộ đã có nút về tròn + tên bộ chữ to ngay
       // dưới — đường dẫn ở đây chỉ lặp lại đúng hai thứ ấy, nên bỏ.
       if (name === "set") { el.innerHTML = ""; return; }
+      // NB6: điện thoại ẩn đường dẫn ở hai màn chọn (CSS), nút ‹ mang tên bộ thay
+      if (name === "modes" || name === "fcmodes") document.querySelectorAll(".nut-ve.co-ten").forEach(b => {
+        b.querySelector(".ve-ten").textContent = setTitle;
+        b.setAttribute("aria-label", "Quay lại bộ " + (setTitle || "từ"));
+      });
       if (name === "fcmodes") { el.innerHTML = home + " › " + setLink + " › " + icon("cards") + " Flashcard"; return; }
       if (name === "modes") { el.innerHTML = home + " › " + setLink + " › " + icon("pencil") + " Bài tập"; return; }
       if (name === "flashcard") { el.innerHTML = home + " › " + (curSetId ? setLink + " › " : icon("flame") + " Ôn tập › ") + icon("cards") + " Flashcard"; return; }
@@ -1093,8 +1104,9 @@
     // Từ cần làm lại: từ sai và từ em Bỏ qua gọi đúng tên của nó (D3 A13) — "2 từ sai" · "1 từ bỏ qua" · "2 từ sai, 1 từ bỏ qua"
     function chuTuLamLai(status, k) {
       const n = status.wrong[k]?.size || 0, bo = status.boQua?.[k]?.size || 0;
-      return [n - bo && `${n - bo} từ sai`, bo && `${bo} từ bỏ qua`].filter(Boolean).join(", ");
+      return chuSaiBoQua(n - bo, bo);
     }
+    const chuSaiBoQua = (sai, bo) => [sai && `${sai} từ sai`, bo && `${bo} từ bỏ qua`].filter(Boolean).join(", ");
     // Tính lại "việc tiếp theo của em" từ mySets + setStats. Gọi ở CẢ trang chủ lẫn
     // màn hình kết thúc buổi ôn — nếu chỉ tính ở trang chủ thì con số em nhìn thấy
     // sau buổi ôn là con số của lúc mở web, đã cũ.
@@ -1747,12 +1759,26 @@
       nhoDuongLui(bucketKey);
       return moMotLan("on:" + (bucketKey || "today"), () => startReviewUI(bucketKey, boQua));
     }
-    async function moBaiTap(mode)      { return moMotLan("bai:" + curSetId + ":" + mode,        () => startMode(mode)); }
+    // chiTu: chỉ làm lại các từ này (nút "Làm lại N từ sai" của dạng không giới hạn lượt)
+    async function moBaiTap(mode, chiTu)      { return moMotLan("bai:" + curSetId + ":" + mode,        () => startMode(mode, chiTu)); }
     async function moTheGhiNho(mode)   { return moMotLan("the:" + curSetId + ":" + mode,        () => openFlashcard(mode)); }
 
     // MỞ MÀN BÀI (chung cho bài ôn + bài tập): xoá đầu đề và phiên của bài TRƯỚC. curSession chỉ có khi bài mở thật; các màn
     // báo trước bài ("Nên làm mục quá hạn trước", "Không còn bài"…) để null, nên ✕ / Back biết em chưa làm gì và về đúng
     // nơi em vào theo _manBaiOn (D1 A5 · A6). Trả về hàm hỏi "em còn ở đúng màn này không" — tải xong muộn thì đừng vẽ đè.
+    // Từ chưa có câu mới nên lượt này không hỏi: một dòng NẰM TRONG màn, dưới đầu bài, ở lại suốt câu đầu rồi mất (D4 U2 · U10). Trước
+    // là lời báo nổi: ở đáy thì che đáp án 4, ở đỉnh thì che nút ✕ và đề. Tối đa 2 dòng: kê 2 từ + "+N từ", dài quá thì kê bớt đi.
+    let _cauBao = -1;
+    function baoDauBai(ds = [], cau = -1) {
+      const o = document.getElementById("bai-bao"), n = ds.length;
+      _cauBao = cau; o.textContent = "";
+      if (!n) return;
+      for (let k = Math.min(2, n); k >= 0; k--) {
+        const con = n - k;
+        o.textContent = `Chưa có câu mới cho ${k ? ds.slice(0, k).join(", ") + (con ? ` +${con} từ` : "") : n + " từ"}. Em nhắn thầy/cô thêm câu, hoặc thử dạng khác`;
+        if (o.offsetHeight <= 2.5 * parseFloat(getComputedStyle(o).lineHeight)) break;
+      }
+    }
     let _manBaiOn = false, _luotMoBai = 0, _cauLucMo = {};
     const laBaiOn = () => curSession ? curSession.kind === "daily_review" : _manBaiOn;
     const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
@@ -1762,6 +1788,7 @@
       answering = false;     // khoá của bài TRƯỚC (câu còn đang lưu lúc em ✕) không được chặn bài này (soát mã R2)
       switchView("session");
       document.getElementById("session-label").textContent = nhan;
+      baoDauBai();
       document.getElementById("bai-dem").textContent = "";
       document.getElementById("session-bar").style.width = "0%";
       document.getElementById("session-area").innerHTML = `<p class="muted">${chuCho}</p>`;
@@ -1995,6 +2022,20 @@
     // Bộ mở từ Tiến độ thì ← về Tiến độ (D1 A24). Quên khi em về Trang chủ (switchView).
     let _boTuTienDo = null;
     function veTuBo() { return _boTuTienDo === curSetId ? showMyProgress() : showHome(); }
+    // Tên bộ trên điện thoại: gập còn 2 dòng, bị cắt thì có nút ⌄ (hai bộ có khi chỉ khác nhau ở đuôi "Phần 1 / Phần 2").
+    function doTenBo(mo = false) {
+      const o = document.querySelector("#view-set .ten-bo"), h = o.querySelector("h1"), n = o.querySelector("button");
+      o.classList.remove("mo");
+      n.hidden = h.scrollHeight <= h.clientHeight + 4;      // đo lúc đang gập; 4px: phần chữ thò khỏi dòng, không phải bị cắt
+      mo = mo && !n.hidden;
+      o.classList.toggle("mo", mo);
+      n.setAttribute("aria-expanded", mo);
+      n.setAttribute("aria-label", mo ? "Thu gọn tên bộ" : "Xem cả tên bộ");
+    }
+    // phông về muộn / xoay máy thì chữ xuống dòng khác: đo lại, giữ nguyên đang mở hay gập
+    const doLaiTenBo = () => { if (curView === "set") doTenBo(document.querySelector("#view-set .ten-bo").classList.contains("mo")); };
+    window.addEventListener("resize", doLaiTenBo);
+    document.fonts?.ready.then(doLaiTenBo);
     async function _openSetThat(setId) {
       curSetId = setId;
       curBundle = null;      // tải hụt mà còn gói của bộ trước là ô tìm hiện từ của bộ khác (D1 A23)
@@ -2002,6 +2043,7 @@
       document.querySelector("#view-set .nut-ve").setAttribute("aria-label", _boTuTienDo === setId ? "Về Tiến độ" : "Về trang chủ");
       const s = mySets.find(x => x.id === setId);
       document.getElementById("set-title").textContent = s ? s.title : "";
+      doTenBo();
       document.getElementById("set-desc").textContent = s?.description || "";
       document.getElementById("set-words").innerHTML = KHUNG_CHO_DONG;
       document.getElementById("set-search").value = "";
@@ -2554,22 +2596,22 @@
       // Một dạng = dữ liệu dùng chung; `noi` = thẻ nổi (có nút chính), còn lại là dòng gọn.
       const dang = ([k, m], noi) => {
         const ms = statuses[k];
-        let status, locked = false;
+        // Nhãn lượt = số lượt ĐÃ làm hôm nay, ở mọi dạng; chưa làm lượt nào thì không ghi (D4 U1: "lượt 1/3 hôm nay" từng đứng
+        // ở dạng bấm vào là "Chưa có bài", còn dạng em vừa làm 4 lượt thì trống). Đã làm thì luôn ghi, dù kho vừa hết câu mới (U9).
+        const xong = ms.completedToday;
+        let status = "", locked = false;
         if (ms.inProgress) {
           status = `<span class="badge orange">${icon("pause")} đang dở — câu ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`;
         } else if (m.limited) {
-          locked = ms.completedToday >= cfg.max_rounds_per_day;
-          status = locked
-            ? `<span class="badge red">hết lượt hôm nay</span>`
-            : `<span class="badge">lượt ${Math.min(ms.completedToday + 1, cfg.max_rounds_per_day)}/${cfg.max_rounds_per_day} hôm nay</span>`;
-        } else {
-          status = "";   // B8 20/12: dạng tự do để trống — nhãn "không giới hạn lượt" từng lặp ở 7 dòng
-        }
+          locked = xong >= cfg.max_rounds_per_day;
+          if (locked) status = `<span class="badge red">hết lượt hôm nay</span>`;
+          else if (xong) status = `<span class="badge">đã làm ${xong}/${cfg.max_rounds_per_day} lượt hôm nay</span>`;
+        } else if (xong) status = `<span class="badge">đã làm ${xong} lượt hôm nay</span>`;
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
         const ruot = `
           <span class="m-ico">${icon(m.icon)}</span>
-          <span class="m-name">${esc(m.label)}</span>
+          <span class="m-name">${esc(m.label).replace("tự gõ", "tự&nbsp;gõ")}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
           ${status ? `<span class="m-status">${status}</span>` : ""}${cancel}`;
         // Thẻ nổi là <div> (trong có nút thật) — bọc cả thẻ bằng <button> thì không lồng được nút chính.
@@ -3108,7 +3150,7 @@
       // Trên điện thoại, liệt kê phím A/D/W/S là thừa vì không có bàn phím —
       // thay bằng đúng cử chỉ dùng được. (hover: none) là cách dự án vẫn dùng
       // để nhận ra thiết bị chạm (xem @media cùng điều kiện trong style.css).
-      const mayCham = window.matchMedia && window.matchMedia("(hover: none), (max-width: 767px)").matches;
+      const mayCham = laMayCham();
       const dongGoiY = mayCham
         ? `Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật`
         : `${icon("keyboard")} Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe`;
@@ -3349,7 +3391,7 @@
       _ngayNhacOn = nay;
       return cu === nay;
     }
-    async function startMode(mode) {
+    async function startMode(mode, chiTu) {
       // Ảnh chụp mục ôn — chỉ có khi em bỏ qua nhắc nhở để học bài tập trước.
       // Xong hết ôn tập rồi thì không cần chụp gì cả.
       let anhMucOn = null;
@@ -3415,15 +3457,15 @@
       })) { openModePicker(); return; }
       const conMo = moManBai(false, MODES_V3[mode]?.label || "", "Đang chuẩn bị bài...");
       try {
-        const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn);
+        const res = await startExerciseSession(student.id, curSetId, mode, anhMucOn, chiTu);
         if (!conMo()) return;
         nhacEpLich();      // cất ảnh chụp mục ôn hỏng thì hiện băng cảnh báo ngay
         if (res.locked) return renderLocked();
-        if (res.empty) return renderEmpty(res, mode);
+        if (res.empty) return renderEmpty(res, mode, chiTu);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
-        if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ chưa có câu mới cho dạng này (${res.outOfQ.slice(0, 3).join(", ")}${res.outOfQ.length > 3 ? "…" : ""}). Em nhắn thầy/cô thêm câu, hoặc thử dạng khác`, true);
-        bangNhieuHong(res, mode);
+        if (res.outOfQ?.length) baoDauBai(res.outOfQ, res.session.current_index);
+        bangNhieuHong(res, mode, chiTu);
         veBaiVuaMo();
       } catch (e) { console.warn("bắt đầu bài tập:", e?.message || e); if (conMo()) { toast(loiDeHieu(e), true); openSet(curSetId); } }
     }
@@ -3449,14 +3491,14 @@
     // không biết chỉ cần bấm Thử lại là xong.
     //
     // ⚠️ Băng cảnh báo DAI, có nút Thử lại, và KHÔNG tự bắn lại: mạng đang yếu.
-    function bangNhieuHong(res, mode) {
+    function bangNhieuHong(res, mode, chiTu) {
       if (!res.loiNhieu) { xoaCanhBao("nhieu"); return; }
       const so = (res.thieuViLoi || []).length;
       bangCanhBao("nhieu",
         `Chưa tải được lựa chọn cho ${so ? so + " từ" : "một số từ"} — mạng đang chập chờn. `
         + `Đây KHÔNG phải do thầy/cô chưa soạn nội dung. Em cứ làm phần đang có, `
         + `mấy từ kia sẽ quay lại ở lượt sau. `,
-        () => startMode(mode));
+        () => startMode(mode, chiTu));
     }
     // Vì sao không có bài: engine nói lý do THẬT (lyDo, startExerciseSession), màn hình không đoán (D1 A5).
     const LY_DO_HET_BAI = {
@@ -3467,7 +3509,7 @@
       "het-cau": "Em đã làm hết câu mới của bộ này. Em nhắn thầy/cô thêm câu nhé.",
       "dung-het": "Không có từ nào cần làm ở lượt này (em đã làm đúng hết ở lượt trước)."
     };
-    function renderEmpty(res, mode) {
+    function renderEmpty(res, mode, chiTu) {
       // Không dựng nổi câu nào MÀ nguyên nhân là lượt mượn từ làm nhiễu bị rớt mạng
       // → nói đúng nguyên nhân đó, và cho bấm Thử lại ngay tại đây.
       if (res.loiNhieu) {
@@ -3486,7 +3528,7 @@
         // Gắn tay, không nhét vào chuỗi HTML: tên dạng bài đi thẳng vào onclick là
         // vừa xấu vừa dễ vỡ. startMode tự tính lại ảnh chụp mục ôn của nó.
         const nut = document.querySelector("#session-area [data-thu-lai]");
-        if (nut) nut.onclick = () => startMode(mode);
+        if (nut) nut.onclick = () => startMode(mode, chiTu);
         return;
       }
       document.getElementById("session-area").innerHTML = `
@@ -3571,6 +3613,8 @@
       if (!curSession) return;      // hẹn giờ của câu trước nổ khi em đã thoát ra và đang mở bài khác (moManBai)
       const items = curSession.question_order;
       const i = curSession.current_index;
+      if (window.scrollY) window.scrollTo(0, 0);      // câu trước có thể đã cuộn (hienPhanHoi)
+      if (i !== _cauBao) baoDauBai();
       if (i >= items.length) return renderDone();
       const item = items[i];
       loaKetQua("");   // xoá lời đọc câu trước: hai câu liền "Đúng" thì lần sau vẫn được đọc
@@ -3860,6 +3904,13 @@
       if (zone && them) { zone.querySelectorAll(".go-duoi, .go-ghi, .meo-phim, #btn-skip").forEach(o => o.classList.add("hidden")); zone.appendChild(box); }
       else if (zone) zone.replaceChildren(box);
       else document.getElementById("session-area").appendChild(box);
+      // NB2: màn thấp, đáp án dài → khung dính đáy che đáp án cuối. Cuộn vừa đủ để cả bốn đáp án nằm trên khung (renderQuestion đưa về đầu).
+      // Câu đúng thì thôi: 0,4 giây là sang câu, cuộn chỉ làm giật màn.
+      const pa = loai !== "dung" && document.querySelector("#session-area > .choices");
+      if (pa && zone && getComputedStyle(zone).position === "sticky") {
+        const du = pa.getBoundingClientRect().bottom - zone.getBoundingClientRect().top;
+        if (du > 0) window.scrollBy(0, du);
+      }
       return box;
     }
 
@@ -4051,11 +4102,13 @@
       if (conBay) dang.then(v => { if (!daBam) return luuXong(v); }, () => { conBay = false; });
     }
 
+    // Máy cảm ứng? Có điện thoại Android khai là "có chuột" (hover: hover) nên hỏi thêm ngón tay và bề ngang màn (D4 U4).
+    const laMayCham = () => !!window.matchMedia?.("(hover: none), (pointer: coarse), (max-width: 767px)").matches;
     // Nút "Tiếp" + đồng hồ 5 giây của phản hồi sai — dùng chung cho trắc nghiệm và gõ.
     // ⚠️ Giữ id #btn-next (phím Enter/Space bấm nó) và #cd (đồng hồ đếm ngược ghi vào).
     function nutTiepHtml() {
       return `<button class="btn-ink" id="btn-next">Tiếp ${icon("next")} <span class="keycap">Enter</span></button>
-        <p class="ph-dem">Tự chuyển sau <span id="cd">5</span>s — ${window.matchMedia?.("(hover: none)").matches ? "chạm màn hình" : "bấm chuột"} để dừng</p>`;
+        <p class="ph-dem">Tự chuyển sau <span id="cd">5</span> giây — ${laMayCham() ? "chạm màn hình" : "bấm chuột"} để dừng</p>`;
     }
     // ============================================================
     // ĐỒNG HỒ 5 GIÂY SAU CÂU SAI — EM CHẠM LÀ DỪNG  (Pop sticker đợt 2, WCAG 2.2.1)
@@ -4073,6 +4126,10 @@
     function henGioTiep() {
       const nut = document.getElementById("btn-next");
       nut.focus({ preventScroll: true });
+      // Màn thấp: khung này hiện đúng chỗ đáp án 4 vừa đứng, em bấm đúp là trúng luôn Tiếp, chưa kịp xem đáp án (D4 U3).
+      // Nửa giây đầu nút không nhận ngón tay / chuột; phím Enter vẫn ăn. Không đổi hình nút nên không nháy.
+      nut.style.pointerEvents = "none";
+      setTimeout(() => { nut.style.pointerEvents = ""; }, 500);
       const phien = curSession;
       let left = 5;
       const thao = () => SU_KIEN_DUNG.forEach(s => document.removeEventListener(s, dung, true));
@@ -4213,6 +4270,7 @@
       // Gộp ngược về TỪ để ghi tiến độ: sai ở bất kỳ nghĩa nào thì từ đó tính là sai.
       const perWord = {};
       item.group.forEach((p, i) => {
+        if (!p.word_id) return;      // từ mượn cho đủ cặp (làm lại từ sai): không tính kết quả
         const key = p.sense_id || `${p.word_id}#${i}`;
         if (mistakes[key]) perWord[p.word_id] = "wrong";
         else if (perWord[p.word_id] !== "wrong") perWord[p.word_id] = "correct";
@@ -4322,6 +4380,16 @@
       catch (e) { console.warn("renderDone:", e?.message || e); if (conODay(phien)) manChuaTaiDu(e, renderDone); }
     }
     const conODay = phien => curSession === phien && curView === "session";
+    // Làm lại Nối từ có phải mượn từ khác cho đủ cặp không — dựng thử đúng câu sẽ hỏi (D4 R4). Tải lại trang giữa bài thì máy chưa cầm
+    // gói bộ: đọc. Đọc hụt thì đoán theo số từ, không chặn màn kết quả.
+    async function noiPhaiMuon(mode, tu) {
+      if (!tu.length) return false;
+      try {
+        const goi = curBundle?.words[0]?.set_id === curSetId ? curBundle : await loadSetBundle(student.id, curSetId);
+        return cauNoiLamLai(goi.words.filter(w => !laDaRetire(w._srs)), mode, tu).some(it => it.group.some(g => g.muon));
+      } catch (e) { console.warn("noiPhaiMuon:", e?.message || e); return tu.length < 4; }
+    }
+    let _tuLamLai = [];      // từ chưa đúng của lượt vừa xong, cho nút "Làm lại N từ sai"
     async function _renderDoneThat() {
       const phien = curSession;
       document.getElementById("session-bar").style.width = "100%";
@@ -4334,22 +4402,29 @@
         getSetStats(student.id, mySets.map(x => x.id), mySets).catch(() => null)]);   // hụt thì chỉ mất nút gợi ý bộ
       if (!conODay(phien)) return;
       const ms = statuses[curSession.mode];
-      let nextBtn = "", hetLuot = "", coNutLuot = false;
+      const muonTu = def.type === "matching" && await noiPhaiMuon(curSession.mode, Object.keys(r.tu || {}));
+      if (!conODay(phien)) return;
+      let lamLai = "", nextBtn = "", hetLuot = "", coNutLuot = false;
       const sai = r.wrong + r.skipped;
+      // NB3 (thầy duyệt 26/12): cả 9 dạng có "Làm lại N từ sai" như Ôn tập. Đếm TỪ, không đếm câu — cùng danh sách với khối "Đọc lại".
+      const tu = Object.keys(r.tu || {}), boQua = tu.filter(w => r.tu[w] === "skipped").length;
+      const nutLamLai = (goi, phu) => `<button class="btn-sun" onclick="${goi}"><span class="nut-chu">Làm lại ${chuSaiBoQua(tu.length - boQua, boQua)}</span><span class="nut-phu">${phu}</span></button>`;
       if (def.limited) {
-        const canRetry = sai > 0 && ms.completedToday < cfg.max_rounds_per_day;
+        const canRetry = tu.length > 0 && ms.completedToday < cfg.max_rounds_per_day;
         coNutLuot = canRetry;
         if (canRetry)
-          nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt tiếp</span><span class="nut-phu">Chỉ câu sai/bỏ qua · lượt ${ms.completedToday + 1}/${cfg.max_rounds_per_day}</span></button>`;
+          nextBtn = nutLamLai("moBaiTap(curSession.mode)", `Còn ${cfg.max_rounds_per_day - ms.completedToday} lượt hôm nay`);
         else if (sai > 0)
           hetLuot = `<p class="muted">Đã hết ${cfg.max_rounds_per_day} lượt hôm nay của dạng này — mai quay lại ôn tiếp, hoặc nhắn thầy/cô cấp thêm lượt.</p>`;
       } else {
         coNutLuot = true;
-        nextBtn = `<button class="btn-sun" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt mới</span><span class="nut-phu">Xáo trộn lại toàn bộ từ</span></button>`;
+        _tuLamLai = tu;
+        if (tu.length) lamLai = nutLamLai("moBaiTap(curSession.mode, _tuLamLai)", muonTu ? "Kèm vài từ khác cho đủ cặp nối" : "Chỉ hỏi lại từ chưa đúng");
+        nextBtn = `<button class="${tu.length ? "btn-ghost dam" : "btn-sun"}" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt mới</span><span class="nut-phu">Xáo trộn lại toàn bộ từ</span></button>`;
       }
       // Pop sticker 11/2026: thẻ kết quả lớn — số đúng / sai / bỏ qua chữ to trên
       // ba khối (bạc hà · san hô · trung tính). MỘT nút chính vàng: làm lượt tiếp nếu
-      // còn lượt, không thì "học bộ tiếp theo".
+      // còn lượt, không thì "học bộ tiếp theo". Còn từ sai thì nút chính là "Làm lại N từ sai", "Làm lượt mới" lùi xuống.
       // Pop sticker đợt 2: 🎉 CHỈ khi không sai, không bỏ qua câu nào (như màn bài ôn) —
       // chúc mừng cả khi sai 7/10 là lời khen rỗng. Tối đa 3 nút hiện; "Chọn dạng khác" /
       // "Xem danh sách từ" gom vào "Đi đâu khác" (nutXongHtml). Từ chưa đúng: renderRecap (khối dưới).
@@ -4359,14 +4434,14 @@
           <h2>Xong lượt ${curSession.round_no}${def.limited ? "/" + cfg.max_rounds_per_day : ""}!${tong && !sai ? " " + icon("sparkles") : ""}</h2>
           ${kqSoHtml(r)}
           ${hetLuot}
-          ${nutXongHtml([nextBtn, nextSetBtn(!coNutLuot, stats)], `<div class="nut-hang phu">
+          ${nutXongHtml([lamLai, nextBtn, nextSetBtn(!coNutLuot, stats)], `<div class="nut-hang phu">
             <button class="btn-ghost" onclick="openModePicker()">${icon("list")} Chọn dạng khác</button>
             <button class="btn-ghost" onclick="openSet(curSetId)">${icon("book")} Xem danh sách từ</button>
           </div>`)}
         </div>
         <div id="recap"></div>`;
       document.getElementById("bai-dem").textContent = chuDem(curSession.question_order.length);
-      if (sai) renderRecap(curSession.id);
+      if (sai) renderRecap(curSession.id, r.tu && tu);
       focusManXong();
       resetSessionCounters();
 
@@ -4569,10 +4644,10 @@
     }
 
     // Xem lại NGAY các từ vừa trả lời sai — đọc lại nghĩa lúc còn nóng hổi
-    async function renderRecap(sessionId) {
+    async function renderRecap(sessionId, ids) {
       const el = document.getElementById("recap");
       if (!el) return;
-      const words = await sessionWrongWords(student.id, sessionId);
+      const words = await sessionWrongWords(student.id, sessionId, ids);
       if (!words.length) return;
       // B9 20/12: bỏ dòng ngắn "Từ chưa đúng: a · b · c" trong thẻ kết quả — khối dưới đã kể đủ các từ.
       el.innerHTML = `

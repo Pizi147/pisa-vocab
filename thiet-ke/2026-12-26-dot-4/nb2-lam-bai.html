@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<title>NB2 — Đáp án gần ngón cái</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../vocab-app/css/style.css">
+<link rel="stylesheet" href="khung-e.css">
+<style>
+/* ===== ĐỀ XUẤT NB2 (bỏ tiền tố html.sau khi đưa vào style.css). Chỉ điện thoại dựng đứng, chỉ câu chọn đáp án. ===== */
+@media (max-width: 767px) and (min-height: 481px) {
+  /* Thẻ đề nở ra lấp chỗ trống → bốn đáp án tụt xuống sát "Bỏ qua" */
+  html.sau #session-area > .the-de:has(+ .choices) {
+    flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; margin-bottom: var(--s-3);
+  }
+  html.sau #session-area > .choices { gap: var(--s-2); margin-bottom: var(--s-2); }
+  /* 84px = chỗ của dải "Đúng rồi!" → câu đúng thì đáp án không nhích */
+  html.sau .choices ~ #answer-zone { margin-top: 0; min-height: 84px; }
+  /* Vùng dưới đã có đệm riêng: bỏ 16px đệm đáy của khung cho đáp án có thêm chỗ */
+  html.sau .container:has(.choices) { padding-bottom: 0; }
+  html.sau #view-session:has(.choices) { --dau-hs: 16px; }
+  /* Chưa trả lời: vùng dưới không dính đáy nên không bao giờ đè lên đáp án */
+  html.sau .choices ~ #answer-zone:not(:has(.phan-hoi)) { position: static; box-shadow: none; clip-path: none; }
+  /* Khung "Chưa đúng": chữ và nút Tiếp chung một hàng, thấp đi khoảng 60px */
+  html.sau .choices ~ #answer-zone .phan-hoi.sai { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, auto); align-items: center; column-gap: var(--s-3); }
+  html.sau .choices ~ #answer-zone .phan-hoi.sai .ph-tieu-de { margin: 0; font-size: 1.15rem; }
+  html.sau .choices ~ #answer-zone .phan-hoi.sai #btn-next { margin: 0; }
+  html.sau .choices ~ #answer-zone .phan-hoi.sai .ph-dem { grid-column: 1 / -1; }
+}
+/* Máy cao: chừa sẵn chỗ cho dòng nghĩa + khung "Chưa đúng" → sai cũng không nhích */
+@media (max-width: 767px) and (min-height: 760px) {
+  html.sau .choices > .choice { min-height: 72px; }
+  html.sau .choices ~ #answer-zone { min-height: 132px; }
+  /* "Bỏ qua" ở đáy vùng ấy, cách đáp án 4 một quãng để khỏi bấm nhầm */
+  html.sau .choices ~ #answer-zone:not(:has(.phan-hoi)) { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+}
+/* Máy thấp: bớt đệm quanh đề, không bớt cỡ chữ */
+@media (max-width: 767px) and (min-height: 481px) and (max-height: 700px) {
+  html.sau .bai-nhan:has(+ #session-area > .choices) { margin: var(--s-1) 0; }
+  html.sau #session-area > .the-de:has(+ .choices) { padding: var(--s-2) var(--s-4); }
+}
+/* Chữ đứng giữa ô số khi chưa có dòng nghĩa */
+html.sau .choice:not(:has(.ch-nghia)) .keycap { grid-row: 1; }
+</style>
+</head><body>
+<script src="khung-e.js"></script>
+<script>
+const de = d => d.cau ? `<p class="de-cau" lang="en">${d.cau}</p><p class="de-phu">Chọn từ đúng cho chỗ trống</p>`
+  : `<h2 class="q-term" lang="en">${d.tu}</h2><p class="de-phu">Chọn nghĩa đúng</p>`;
+// chon: ô em chọn (undefined = chưa trả lời) · luu: "sai" | "dung" | "luu" (lưu hụt vì mất mạng)
+function cau(d, chon, kq) {
+  const o = d.pa.map(([chu, nghia], k) => {
+    const xong = chon !== undefined, dung = xong && k === 0, sai = xong && k === chon && k !== 0;
+    return `<button class="choice${dung ? " correct" : sai ? " wrong" : ""}"${xong ? " disabled" : ""}><span class="keycap">${dung ? icon("check") : sai ? icon("x") : k + 1}</span><span class="ch-chu">${chu}</span>${kq === "sai" ? `<span class="ch-nghia">${nghia}</span>` : ""}</button>`;
+  });
+  const thuTu = d.thuTu || [0, 1, 2, 3];
+  const xepLai = thuTu.map((g, vt) => o[g].replace(/<span class="keycap">\d<\/span>/, `<span class="keycap">${vt + 1}</span>`)).join("");
+  const duoi = { undefined: `<button class="btn-ghost nut-bo-qua" id="btn-skip">Bỏ qua <span class="nho">(tính là chưa nhớ)</span></button>`,
+    dung: `<div class="phan-hoi dung"><p class="ph-tieu-de">${icon("check")} Đúng rồi!</p></div>`,
+    sai: `<div class="phan-hoi sai"><p class="ph-tieu-de">Chưa đúng rồi</p><button class="btn-ink" id="btn-next">Tiếp ${icon("next")} <span class="keycap">Enter</span></button><p class="ph-dem">Tự chuyển sau <span id="cd">4</span>s — chạm màn hình để dừng</p></div>`,
+    luu: `<div class="phan-hoi luu"><p class="ph-tieu-de">${icon("alert")} Chưa lưu được câu này</p><p class="ph-dem">Mất kết nối mạng — em bấm Thử lại nhé. Bài của em vẫn còn đây.</p><button class="btn-ink" id="btn-luu-lai">${icon("refresh")} Thử lại</button></div>` }[kq];
+  return manBai({ nhan: d.nhan, dem: "Câu 4/12", pt: 25, than: `<div class="card the-de">${de(d)}</div><div class="choices">${xepLai}</div><div id="answer-zone">${duoi}</div>` });
+}
+const NGAN = { nhan: "Chọn nghĩa đúng · lượt 1", tu: "habitat (noun)", thuTu: [1, 0, 2, 3],
+  pa: [["môi trường sống", "habitat"], ["hạn hán", "drought"], ["khí thải", "emission"], ["sự ô nhiễm", "pollution"]] };
+const DAI = { nhan: "Chọn nghĩa đúng · lượt 1", tu: "sustainable (adj)", thuTu: [2, 1, 0, 3],
+  pa: [["bền vững, có thể duy trì lâu dài mà không làm cạn kiệt tài nguyên thiên nhiên", "sustainable"],
+    ["có thể tái tạo, dùng đi dùng lại nhiều lần mà không bao giờ hết, như gió và nắng", "renewable"],
+    ["có hại cho sức khoẻ con người hoặc cho môi trường xung quanh khi dùng nhiều", "harmful"],
+    ["dễ bị tổn thương, dễ bị ảnh hưởng xấu khi điều kiện sống thay đổi đột ngột", "vulnerable"]] };
+const CAU = { nhan: "Điền từ vào câu · lượt 1/3", thuTu: [3, 0, 1, 2],
+  cau: "Many species are losing their natural ______ because forests are being cleared for farming and new roads.",
+  pa: [["habitats", "(noun) môi trường sống"], ["droughts", "(noun) hạn hán"], ["emissions", "(noun) khí thải"], ["pollutants", "(noun) chất gây ô nhiễm"]] };
+// JS đề xuất khi sai trên máy thấp: cuộn vừa đủ để cả bốn đáp án nằm trên khung "Chưa đúng"
+const cuonDu = sau => { if (!sau) return; const z = document.getElementById("answer-zone").getBoundingClientRect(), c = document.querySelector(".choices").getBoundingClientRect();
+  if (c.bottom > z.top) window.scrollBy(0, c.bottom - z.top + 8); };
+chay({ lamBai: true, tieuDe: "NB2 — Làm bài trắc nghiệm trên điện thoại",
+  loi: "Bốn đáp án xuống nửa dưới màn, ngay chỗ ngón cái. Thẻ đề nở ra lấp phần trống phía trên. Máy tính giữ nguyên.",
+  CANH: [
+    { id: "thuong", ten: "1. Câu bình thường", ghi: "Điện thoại 390×844, em chưa trả lời.", w: 390, h: 844, trong: () => cau(NGAN) },
+    { id: "sai", ten: "2. Em chọn sai", ghi: "Đáp án đứng yên một chỗ. Chữ “Chưa đúng rồi” và nút Tiếp chung một hàng.", w: 390, h: 844, trong: () => cau(NGAN, 2, "sai") },
+    { id: "cau-dai", ten: "3. Điền từ vào câu, câu dài", ghi: "390×664: mở bằng trình duyệt, có thanh địa chỉ nên màn thấp hơn.", w: 390, h: 664, trong: () => cau(CAU) },
+    { id: "dai", ten: "4. Đáp án dài 2–3 dòng, máy thấp 640", ghi: "Thấy đủ đề, đủ bốn đáp án và nút Bỏ qua.", w: 390, h: 640, trong: () => cau(DAI) },
+    { id: "dai-sai", ten: "5. Đáp án dài, máy thấp, em chọn sai", ghi: "Khung “Chưa đúng” không che đáp án nào. Đổi lại, đề bị cuộn lên trên; em vuốt xuống là thấy.", w: 390, h: 640, trong: () => cau(DAI, 1, "sai"), sauKhiVe: cuonDu },
+    { id: "mat-mang", ten: "6. Mất mạng lúc lưu", ghi: "Khung “Chưa lưu được” giữ nguyên như đang có.", w: 390, h: 844, trong: () => cau(NGAN, 0, "luu") }
+  ] });
+</script>
+</body></html>

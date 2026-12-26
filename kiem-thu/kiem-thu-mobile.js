@@ -2577,7 +2577,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
           thead: hien(tr[0]?.closest("table").querySelector("thead")),
           tranTrang: document.documentElement.scrollWidth > innerWidth + 1,
           cuonKhung: !!khung && khung.scrollWidth > khung.clientWidth + 1,
-          the: tr.map(t => { const nut = [...t.querySelectorAll("button")].find(b => /Tiến độ/.test(b.textContent));
+          the: tr.map(t => { const nut = t.querySelector("a.ten-em");   // NB5 26/12: tên em là chỗ bấm vào Tiến độ
             const ba = [...t.querySelectorAll("button")].find(b => /•••/.test(b.textContent));
             return { ten: hien(t.querySelector("td b")), nhan: /im ắng|học hôm qua|học hôm nay|mới làm \d+ câu|chưa học|nghỉ \d+ ngày rảnh/.test(t.textContent),
               nut: nut && hien(nut) ? Math.round(nut.getBoundingClientRect().height) : 0,
@@ -2592,7 +2592,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
         if (r.thead) loi.push("vẫn hiện đầu bảng (chưa thành thẻ)");
         r.the.forEach((t, i) => {
           if (!t.ten || !t.nhan) loi.push(`thẻ ${i + 1} thiếu tên/nhãn hoạt động`);
-          if (t.nut < 44) loi.push(`thẻ ${i + 1}: nút Tiến độ cao ${t.nut}px (< 44)`);
+          if (t.nut < 44) loi.push(`thẻ ${i + 1}: chỗ bấm tên cao ${t.nut}px (< 44)`);
           if (t.ba < 44) loi.push(`thẻ ${i + 1}: nút ••• cao ${t.ba}px (< 44)`);
           if (t.pw || t.lv) loi.push(`thẻ ${i + 1}: mật khẩu/level vẫn nằm ngoài menu •••`);
         });
@@ -4071,6 +4071,7 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // ---- hết D1-T ----
   await require("./kiem-thu-d2-e.js")({ browser, APP, ghi });   // đợt 2 trang em — khối riêng, web giả có nhớ
   await require("./kiem-thu-d3-e.js")({ browser, APP, ghi });   // đợt 3 trang em — như trên
+  await require("./kiem-thu-d4-e.js")({ browser, APP, ghi });   // đợt 4 trang em — như trên
 
   // ---- D2-T (đợt 2 sau rà soát 25/12): số khớp trên web giả, cả kho v26 lẫn v27 ----
   {
@@ -4118,6 +4119,9 @@ const ghi = (ten, ok, chiTiet) => ketQua.push({ ten, ok, chiTiet: chiTiet || "" 
   // ---- D3-T (đợt 3, trang thầy) ----
   await require("./kiem-thu-d3-t.js")({ browser, APP, ghi });
   // ---- hết D3-T ----
+  // ---- D4-T (đợt 4, trang thầy: NB4, NB5) ----
+  await require("./kiem-thu-d4-t.js")({ browser, APP, ghi });
+  // ---- hết D4-T ----
 
   await browser.close();
   server.close();
