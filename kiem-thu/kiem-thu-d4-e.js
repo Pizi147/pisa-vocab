@@ -3,7 +3,7 @@
 const { dungCu, gomPhep, chayRieng, cho } = require("./kiem-thu-d1-e.js");
 
 module.exports = async function ({ browser, APP, ghi, loc = null }) {
-  const { moEm: moEmGoc, vaoBai, lich, traLoi, lamHet, man } = dungCu({ browser, APP });
+  const { moEm: moEmGoc, xongTrangChu, vaoBai, lich, traLoi, lamHet, man } = dungCu({ browser, APP });
   const moEm = async o => { const M = await moEmGoc(o); M.p.setDefaultTimeout(10000); return M; };
   const { em, chay } = gomPhep({ moEm, ghi, loc });
   const MAY_TINH = { rong: 1366, cao: 768 }, KHONG_ON = { sua: lich({}) };
@@ -64,12 +64,12 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     const n2 = await nutKq(p); if (n2.some(x => /Làm lại/.test(x.chu)) || n2[0].chu !== "Làm lượt mới" || !n2[0].dam) L.push("đúng hết: " + JSON.stringify(n2));
     await p.locator(".man-xong .btn-sun").click(); await p.waitForSelector(".choice:not(:disabled)"); if ((await tuCua(p)).join() !== ds.join()) L.push("Làm lượt mới không hỏi đủ bộ");
   });
-  em("D4 NB3: cả 9 dạng — còn từ sai thì nút đậm là 'Làm lại …'; chỉ bỏ qua thì không gọi là sai; câu xem chữ không cộng; hết sai / hết lượt thì không có nút", KHONG_ON, async ({ p }, L) => {
+  em("D4 NB3: cả 9 dạng — còn từ sai thì nút đậm là 'Làm lại …'; chỉ bỏ qua thì không gọi là sai; câu xem chữ không cộng; hết sai / hết lượt thì không có nút", { sua: DB => { lich({})(DB); DB.vocab_words.filter(w => w.set_id === "set4").forEach((w, i) => DB.word_synonyms.push({ id: "dn" + i, sense_id: "d" + w.id, synonym_text: "syn" + i })); } }, async ({ p }, L) => {
     const kq = await p.evaluate(async () => { const g = [sessionResults, getModeStatuses, sessionWrongWords], ra = [], dem = MODES_V3; switchView("session"); curSetId = "set4"; sessionWrongWords = async () => [];
       const xem = async (mode, r, xong = 1, them = {}) => { const st = {}; Object.keys(dem).forEach(m => st[m] = { completedToday: xong, completedTotal: 1 }); getModeStatuses = async () => st; sessionResults = async () => r;
         curSession = { id: "x", kind: "exercise", mode, round_no: xong, question_order: [{ word_id: "a" }, { word_id: null, xem_chu: "b" }], current_index: 2, ...them }; await renderDone();
         return [...document.querySelectorAll(".man-xong > .nut-hang button")].map(b => (b.classList.contains("btn-sun") ? "*" : "") + b.querySelector(".nut-chu").textContent + "|" + b.querySelector(".nut-phu").textContent); };
-      for (const m of Object.keys(dem)) ra.push([m, !!dem[m].limited, await xem(m, { correct: 3, wrong: 3, skipped: 0, tu: { a: "wrong", b: "wrong" } })]);
+      for (const m of Object.keys(dem)) ra.push([m, !!dem[m].limited, await xem(m, { correct: 3, wrong: 3, skipped: 0, tu: { w41: "wrong", w42: "wrong" } })]);
       const rieng = { boQua: await xem("meaning_type", { correct: 1, wrong: 0, skipped: 3, tu: { a: "skipped", b: "skipped", c: "skipped" } }), xemChu: await xem("listen_type", { correct: 1, wrong: 1, skipped: 0, tu: { a: "wrong" } }),
         chiXemChu: await xem("listen_type", { correct: 0, wrong: 0, skipped: 0, tu: {} }), hetSai: await xem("cloze_mc", { correct: 3, wrong: 0, skipped: 0, tu: {} }), hetLuot: await xem("cloze_mc", { correct: 1, wrong: 1, skipped: 0, tu: { a: "wrong" } }, 3) };
       [sessionResults, getModeStatuses, sessionWrongWords] = g; return { ra, rieng }; });
@@ -80,7 +80,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   });
   em("D4 NB3: Nối từ sai một từ — làm lại có đủ cặp để nối, trong đó có từ sai", KHONG_ON, async ({ p }, L) => {
     await vaoBai(p, "Nối từ — nghĩa"); const w = await p.evaluate(() => curSession.question_order[0].group[0].word_id);
-    const r = await p.evaluate(async w => { await cancelSession(curSession.id); const x = await startExerciseSession(student.id, "set4", "matching_meaning", null, [w]); return x.empty ? "rỗng" : x.session.question_order.map(q => q.group.map(g => g.word_id)); }, w)
+    const r = await p.evaluate(async w => { await cancelSession(curSession.id); const x = await startExerciseSession(student.id, "set4", "matching_meaning", null, [w]); return x.empty ? "rỗng" : x.session.question_order.map(q => q.group.map(g => g.word_id || g.muon)); }, w)
       .catch(e => String(e)); if (!Array.isArray(r)) return L.push(String(r));
     if (r.length !== 1 || r[0].length < 4 || !r[0].includes(w)) L.push(JSON.stringify(r));
   });
@@ -89,6 +89,67 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     [[w[0], "wrong"], [w[0], "correct"], [w[1], "skipped"], [w[1], "wrong"], [w[2], "correct"]].forEach(([word_id, result], i) => W.DB.question_attempts.push({ id: 910001 + i, student_id: "s1", session_id: "nhieu-nghia", word_id, exercise_kind: "meaning_mc", result, is_first_of_day: false, answered_at: new Date().toISOString() }));
     await p.evaluate(async () => { switchView("session"); curSetId = "set4"; curSession = { id: "nhieu-nghia", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [{ word_id: "a" }], current_index: 1 }; await renderDone(); });
     await p.waitForSelector("#recap .word-row"); const n = await nutKq(p), d = await p.locator("#recap .word-row").count(); if (n[0].chu !== "Làm lại 2 từ sai" || d !== 2) L.push(`${n[0].chu} · Đọc lại ${d}`);
+  });
+
+  // nối hết các nhóm đang mở; sai(dòng) = true thì chọn từ ấy trước rồi bấm nhầm một nghĩa khác
+  const noiHet = async (p, sai = () => false) => {
+    for (let lan = 0; lan < 20; lan++) {
+      const c = await p.evaluate(() => { const it = curSession.question_order[curSession.current_index]; return it && { i: curSession.current_index, n: curSession.question_order.length, g: it.group.map((g, k) => ({ w: g.word_id, m: g.muon, id: g.sense_id || `${g.word_id}#${k}` })) }; });
+      if (!c) break; await p.waitForSelector(`#m-left [data-id="${c.g[0].id}"]:not(:disabled)`);
+      for (const d of c.g) if (sai(d)) { await p.locator(`#m-left [data-id="${d.id}"]`).click(); await p.locator(`#m-right [data-id="${c.g.find(x => x.id !== d.id).id}"]`).click(); await cho(600); }
+      for (const d of c.g) { await p.locator(`#m-left [data-id="${d.id}"]`).click(); await p.locator(`#m-right [data-id="${d.id}"]`).click(); }
+      await p.waitForFunction(i => curSession.current_index > i, c.i); if (c.i + 1 >= c.n) break;
+    }
+    await p.waitForSelector(".man-xong .nut-hang button", { timeout: 15000 });
+  };
+  // set4: 3 từ đã học (bậc 2, chưa tới hạn), các từ khác chưa học; từ đầu có hai nghĩa
+  const canhNoi = haiNghia => DB => { lich({})(DB); const w = DB.vocab_words.filter(x => x.set_id === "set4").map(x => x.id);
+    w.slice(1, 4).forEach((id, i) => { const c = DB.srs_states.find(r => r.student_id === "s1" && r.word_id === id), m = { stage: 2, correct_days: 2, next_review_date: "2099-01-01", is_retired: false, self_retired: false }; if (c) Object.assign(c, m); else DB.srs_states.push({ id: "rn" + i, student_id: "s1", word_id: id, lapses: 0, last_result_date: null, ...m }); });
+    if (haiNghia) DB.word_senses.push({ id: "nghia2", word_id: w[0], part_of_speech: "verb", definition: "nghĩa thứ hai của từ này", example_sentence: "", sort_order: 1 }); };
+  const boNoi = W => W.DB.vocab_words.filter(x => x.set_id === "set4").map(x => x.id);
+  em("D4 R1: Nối từ, từ sai có hai nghĩa — lượt làm lại hỏi cả hai nghĩa, mỗi nghĩa một nhóm đủ cặp, không báo 'chưa có câu mới'; từ mượn là từ em đã học", { sua: canhNoi(true) }, async ({ p, W }, L) => {
+    const w = boNoi(W), r = await p.evaluate(async w => { curSetId = "set4"; const x = await startExerciseSession(student.id, "set4", "matching_meaning", null, [w]); return { rong: !!x.empty, thieu: x.outOfQ, nhom: x.session?.question_order.map(q => q.group.map(g => [g.word_id, g.sense_id, g.muon])) }; }, w[0]);
+    if (r.rong || r.thieu?.length) return L.push(JSON.stringify(r)); const cua = r.nhom.flat().filter(g => g[0]);
+    const nghia = W.DB.word_senses.filter(s => s.word_id === w[0]).map(s => s.id).sort(); if (nghia.length !== 2) L.push("dựng sai cảnh"); if (cua.map(g => g[1]).sort().join() !== nghia.join()) L.push("nghĩa được hỏi: " + cua.map(g => g[1]));
+    if (r.nhom.some(n => n.length < 4 || !n.some(g => g[0]))) L.push("nhóm: " + r.nhom.map(n => n.length)); const muon = r.nhom.flat().filter(g => !g[0]).map(g => g[2]); if (muon.some(m => !w.slice(1, 4).includes(m))) L.push("mượn từ em chưa học: " + muon);
+  });
+  em("D4 R1: Nối từ, làm lại 6 từ — đủ 6 từ, không từ nào rơi khỏi bài", { sua: canhNoi(false) }, async ({ p, W }, L) => {
+    const w = W.DB.vocab_words.filter(x => x.set_id === "set5").slice(3, 9).map(x => x.id); const r = await p.evaluate(async w => { curSetId = "set5"; const x = await startExerciseSession(student.id, "set5", "matching_meaning", null, w); return { thieu: x.outOfQ, nhom: x.session?.question_order.map(q => q.group.map(g => g.word_id)) }; }, w);
+    if (r.thieu.length || r.nhom.flat().filter(Boolean).sort().join() !== [...w].sort().join() || r.nhom.some(n => n.length < 3)) L.push(JSON.stringify(r));
+  });
+  em("D4 R2: Nối từ, làm lại 1 từ sai — từ mượn không ghi lượt trả lời, không đổi bậc / lịch / số từ mới; nối nhầm từ mượn cũng không thành từ sai", { sua: canhNoi(false) }, async ({ p, W }, L) => {
+    await vaoBai(p, "Nối từ — nghĩa"); const w = await p.evaluate(() => curSession.question_order[0].group[0].word_id); let da = false; await noiHet(p, d => d.w === w && !da && (da = true));
+    if ((await nutKq(p))[0]?.chu !== "Làm lại 1 từ sai") return L.push("dựng sai cảnh: " + JSON.stringify(await nutKq(p)));
+    // về cảnh "hôm sau, bộ có từ chưa học": lượt trả lời đầu ngày chưa có, vài từ bậc 0
+    const la = W.DB.question_attempts.filter(a => a.student_id === "s1"); la.forEach(a => { a.answered_at = new Date(Date.now() - 2 * 864e5).toISOString(); a.is_first_of_day = false; });
+    const khac = () => JSON.stringify(W.DB.srs_states.filter(x => x.student_id === "s1" && x.word_id !== w).map(x => [x.word_id, x.stage, x.next_review_date, x.correct_days, x.lapses]).sort()), cu = khac(), n0 = W.DB.question_attempts.length;
+    await p.locator(".man-xong .btn-sun").click(); await p.waitForSelector(".match-grid"); if (await p.locator("#m-left .match-item").count() < 4) L.push("không đủ cặp"); let nham = 0;
+    await noiHet(p, d => !d.w && !nham++); if (!nham) L.push("dựng sai cảnh: không có từ mượn");
+    const moi = W.DB.question_attempts.slice(n0).map(a => a.word_id); if (moi.join() !== w) L.push(`ghi lượt cho ${moi}, đáng lẽ ${w}`); if (khac() !== cu) L.push("từ khác bị đổi lịch / bậc");
+    const t = (await p.locator(".man-xong .kq-so").innerText()).replace(/\s+/g, " "); if (!/^1 đúng 0 sai 0 bỏ qua/.test(t)) L.push("số: " + t); if ((await nutKq(p)).some(x => /Làm lại/.test(x.chu))) L.push("nối nhầm từ mượn mà đòi làm lại");
+    const ss = W.DB.study_sessions.filter(s => s.mode === "matching_meaning" && s.student_id === "s1").pop(); if (ss.status !== "completed") L.push("buổi chưa đóng: " + ss.status);
+  });
+
+  const phuNut = async (p, tu, mode = "matching_meaning") => p.evaluate(async ([tu, mode]) => { const goc = sessionResults, gw = sessionWrongWords; sessionResults = async () => ({ correct: 0, wrong: tu.length, skipped: 0, tu: Object.fromEntries(tu.map(w => [w, "wrong"])) }); sessionWrongWords = async () => [];
+    switchView("session"); curSession = { id: "x", kind: "exercise", mode, round_no: 1, question_order: [{ group: [] }], current_index: 1 }; await renderDone(); sessionResults = goc; sessionWrongWords = gw; const phu = document.querySelector(".man-xong .nut-phu").textContent;
+    const x = await startExerciseSession(student.id, curSetId, mode, null, tu), muon = x.session.question_order.some(q => q.group.some(g => g.muon)); await cancelSession(x.session.id); return { phu, muon }; }, [tu, mode]);
+  em("D4 R4: dòng phụ của nút làm lại Nối từ đúng việc thật — có mượn từ thì ghi 'Kèm vài từ khác…', không mượn thì 'Chỉ hỏi lại từ chưa đúng'", { sua: DB => { lich({})(DB); DB.word_senses.push({ id: "n503", word_id: "w503", part_of_speech: "verb", definition: "nghĩa hai", example_sentence: "", sort_order: 1 }, { id: "n503b", word_id: "w503", part_of_speech: "adj", definition: "nghĩa ba", example_sentence: "", sort_order: 2 }); } }, async ({ p }, L) => {
+    await p.evaluate(() => openSet("set5")); await p.waitForSelector("#set-words .word-row"); const KEM = "Kèm vài từ khác cho đủ cặp nối", CHI = "Chỉ hỏi lại từ chưa đúng", b = n => Array.from({ length: n }, (_, i) => "w5" + String(i + 4).padStart(2, "0"));
+    for (const [ten, tu, muon] of [["1 từ", b(1), true], ["3 từ", b(3), true], ["4 từ", b(4), false], ["6 từ", b(6), false], ["4 từ, một từ ba nghĩa", ["w503", ...b(3)], true]]) { const r = await phuNut(p, tu); if (r.muon !== muon) L.push(`${ten}: mượn ${r.muon}`); if (r.phu !== (r.muon ? KEM : CHI)) L.push(`${ten}: mượn ${r.muon} mà ghi "${r.phu}"`); }
+    // vừa tải lại trang giữa bài: máy chưa cầm gói bộ, vẫn phải nói đúng
+    await p.evaluate(() => { curBundle = null; }); const r = await phuNut(p, ["w503", ...b(3)]); if (r.phu !== KEM) L.push("chưa có gói bộ: " + r.phu);
+  });
+  em("D4 R5: Nối từ lượt thường, bộ 6 / 11 / 16 từ — đủ mọi từ, nhóm 2–5 cặp, không báo 'chưa có câu mới'; trùng nghĩa vẫn không chung nhóm", KHONG_ON, async ({ p, W }, L) => {
+    const goc = W.DB.vocab_words.filter(x => x.set_id === "set5").map(x => x.id);
+    for (const n of [6, 11, 16]) { W.DB.vocab_words.forEach(x => { const i = goc.indexOf(x.id); if (i >= 0) x.set_id = i < n ? "set5" : "bo-ngoai"; }); await p.reload(); await xongTrangChu(p);
+      const r = await p.evaluate(async () => { curSetId = "set5"; const x = await startExerciseSession(student.id, "set5", "matching_meaning"); await cancelSession(x.session.id); return { thieu: x.outOfQ, nhom: x.session.question_order.map(q => q.group.map(g => g.word_id)) }; });
+      const co = r.nhom.map(g => g.length); if (r.thieu.length || r.nhom.flat().sort().join() !== goc.slice(0, n).sort().join() || co.some(c => c < 2 || c > 5) || Math.max(...co) - Math.min(...co) > 1) L.push(`${n} từ: ${co.join("+")}, rơi ${r.thieu}`); }
+    // chia nhóm thuần: mọi cỡ 3–23, có từ hai nghĩa và từ trùng nghĩa, mọi thứ tự xoay
+    const loi = await p.evaluate(() => { const ra = []; const w = (i, ds) => ({ id: "a" + i, term: "t" + i, word_senses: ds.map((d, k) => ({ id: `s${i}_${k}`, part_of_speech: "n" + k, definition: d, word_synonyms: [] })) });
+      for (let n = 3; n <= 23; n++) for (const kieu of ["thuong", "hai", "trung"]) for (let x = 0; x < n; x++) { let ds = Array.from({ length: n }, (_, i) => w(i, kieu === "hai" && i < n / 3 ? ["d" + i, "e" + i] : [kieu === "trung" && i < n / 3 ? "to lớn" : "d" + i])); ds = ds.slice(x).concat(ds.slice(0, x));
+        const it = buildMatchingItems(ds, "matching_meaning"), g = it.map(q => q.group), tong = ds.flatMap(y => y.word_senses).length; if (it.khongXep.length || g.flat().length !== tong || new Set(g.flat().map(y => y.sense_id)).size !== tong) ra.push(`${kieu} ${n}/${x}: rơi ${it.khongXep}`);
+        if (g.some(y => y.length < 2 || y.length > 5 || new Set(y.map(z => z.word_id)).size !== y.length || new Set(y.map(z => z.right)).size !== y.length || y.some(z => "_s" in z))) ra.push(`${kieu} ${n}/${x}: nhóm hỏng`); }
+      const ba = buildMatchingItems([0, 1, 2].map(i => w(i, ["to lớn"])), "matching_meaning"); if (ba.length || ba.khongXep.length !== 3) ra.push("ba từ cùng nghĩa: phải nói ra cả ba"); return ra.slice(0, 5); }); L.push(...loi);
   });
 
   // ---------- NB6 · tên bộ dài ----------

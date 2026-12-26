@@ -4247,6 +4247,7 @@
       // Gộp ngược về TỪ để ghi tiến độ: sai ở bất kỳ nghĩa nào thì từ đó tính là sai.
       const perWord = {};
       item.group.forEach((p, i) => {
+        if (!p.word_id) return;      // từ mượn cho đủ cặp (làm lại từ sai): không tính kết quả
         const key = p.sense_id || `${p.word_id}#${i}`;
         if (mistakes[key]) perWord[p.word_id] = "wrong";
         else if (perWord[p.word_id] !== "wrong") perWord[p.word_id] = "correct";
@@ -4356,6 +4357,15 @@
       catch (e) { console.warn("renderDone:", e?.message || e); if (conODay(phien)) manChuaTaiDu(e, renderDone); }
     }
     const conODay = phien => curSession === phien && curView === "session";
+    // Làm lại Nối từ có phải mượn từ khác cho đủ cặp không — dựng thử đúng câu sẽ hỏi (D4 R4). Tải lại trang giữa bài thì máy chưa cầm
+    // gói bộ: đọc. Đọc hụt thì đoán theo số từ, không chặn màn kết quả.
+    async function noiPhaiMuon(mode, tu) {
+      if (!tu.length) return false;
+      try {
+        const goi = curBundle?.words[0]?.set_id === curSetId ? curBundle : await loadSetBundle(student.id, curSetId);
+        return cauNoiLamLai(goi.words.filter(w => !laDaRetire(w._srs)), mode, tu).some(it => it.group.some(g => g.muon));
+      } catch (e) { console.warn("noiPhaiMuon:", e?.message || e); return tu.length < 4; }
+    }
     let _tuLamLai = [];      // từ chưa đúng của lượt vừa xong, cho nút "Làm lại N từ sai"
     async function _renderDoneThat() {
       const phien = curSession;
@@ -4369,6 +4379,8 @@
         getSetStats(student.id, mySets.map(x => x.id), mySets).catch(() => null)]);   // hụt thì chỉ mất nút gợi ý bộ
       if (!conODay(phien)) return;
       const ms = statuses[curSession.mode];
+      const muonTu = def.type === "matching" && await noiPhaiMuon(curSession.mode, Object.keys(r.tu || {}));
+      if (!conODay(phien)) return;
       let lamLai = "", nextBtn = "", hetLuot = "", coNutLuot = false;
       const sai = r.wrong + r.skipped;
       // NB3 (thầy duyệt 26/12): cả 9 dạng có "Làm lại N từ sai" như Ôn tập. Đếm TỪ, không đếm câu — cùng danh sách với khối "Đọc lại".
@@ -4384,7 +4396,7 @@
       } else {
         coNutLuot = true;
         _tuLamLai = tu;
-        if (tu.length) lamLai = nutLamLai("moBaiTap(curSession.mode, _tuLamLai)", def.type === "matching" && tu.length < 4 ? "Kèm vài từ khác cho đủ cặp nối" : "Chỉ hỏi lại từ chưa đúng");
+        if (tu.length) lamLai = nutLamLai("moBaiTap(curSession.mode, _tuLamLai)", muonTu ? "Kèm vài từ khác cho đủ cặp nối" : "Chỉ hỏi lại từ chưa đúng");
         nextBtn = `<button class="${tu.length ? "btn-ghost dam" : "btn-sun"}" onclick="moBaiTap(curSession.mode)"><span class="nut-chu">Làm lượt mới</span><span class="nut-phu">Xáo trộn lại toàn bộ từ</span></button>`;
       }
       // Pop sticker 11/2026: thẻ kết quả lớn — số đúng / sai / bỏ qua chữ to trên
