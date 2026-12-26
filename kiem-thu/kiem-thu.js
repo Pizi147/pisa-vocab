@@ -9191,7 +9191,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return /45 từ/.test(qt.join(" ")) && /45 từ/.test(bu.join(" "))
       ? true : "hai hộp không cùng chốt mốc 45 từ mỗi tuần";
   });
-  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, phải bấm hết mới vào được trang chủ", () => {
+  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, chạm ra ngoài không đóng (muốn bỏ thì có nút Bỏ qua — NB7)", () => {
     const m = S.src.match(/function maybeShowGuide\(\)[\s\S]*?\n    \}/);
     if (!m) return "không có maybeShowGuide";
     if (!/veBuocHuongDan\(0, key\)/.test(m[0])) return "lần đầu không mở hướng dẫn nhiều bước";

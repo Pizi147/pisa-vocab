@@ -5634,14 +5634,14 @@ function mucCuaNgayCu(bk, lui, status) {
   return ra;
 }
 // dongBang = getStudentActivity().ngayDongBang: có ngày đóng băng trong 7 ngày gần nhất thì nói thêm (đề xuất 17).
-// choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày 🧊".
+// choGiu = getStudentActivity().choGiuChuoi: sáng sau ngày hụt, còn đóng băng → "Làm xong hôm nay để giữ chuỗi N ngày" + bông tuyết.
 // ngayDau = getStudentActivity().ngayDau: để KHÔNG hứa chuỗi khi em chưa đủ 15/20 từ đang học (vòng 2 · K1).
 // chuoi, soNgayNghi = getStudentActivity().streak / .soNgayNghi: chuỗi đang 0 thì không có gì để "giữ" (B4, PG duyệt 23/12/2026).
 // soNgayHut = số ngày không có chuỗi tính tới hôm qua (nghỉ hay làm dở đều kể) — để nói vì sao đứt (B6, 25/12/2026).
 function loiGiuChuoi(bk, status, daCo, dongBang = [], choGiu = 0, ngayDau = null, chuoi = null, soNgayNghi = 0, soNgayHut = 0) {
   const bang = (dongBang || []).filter(d => d >= addDaysStr(-6)).pop();   // 7 ngày: hôm nay + 6 ngày trước
   const cau = _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi, soNgayHut);
-  return bang ? `${cau} 🧊 Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi 7 ngày được giữ 1 lần).` : cau;
+  return bang ? `${cau} ${icon("snow")} Hôm ${bang.slice(8, 10)}/${bang.slice(5, 7)} được giữ chuỗi (mỗi 7 ngày được giữ 1 lần).` : cau;
 }
 // Việc bắt buộc còn lại có phần LÀM LẠI → { sai, boQua, moi } (số từ; moi = từ chưa ôn của các mục khác); không có thì null.
 // "đã làm 3/3 từ" cạnh nút "Ôn tập hôm nay — 2 từ" từng không nói 2 từ ấy là gì (B7 · A22, 25/12/2026).
@@ -5662,7 +5662,7 @@ function chuLamLai(l, viec = "") {
 // Vì sao chuỗi về 0. Hụt đúng 1 ngày mà vẫn đứt thì chỉ có thể là 7 ngày qua đã được giữ một lần (demChuoi).
 function lyDoDutChuoi(soNgayNghi, soNgayHut) {
   if (soNgayHut === 1) return ` Hôm qua em ${soNgayNghi ? "nghỉ" : "chưa xong phần ôn"}, mà 7 ngày qua đã được giữ chuỗi 1 lần rồi nên chuỗi tính lại từ đầu.`;
-  const bang = soNgayHut > 1 ? " 🧊 chỉ giữ được khi hụt đúng 1 ngày." : "";     // vì sao lần này không được giữ (V6)
+  const bang = soNgayHut > 1 ? " Chuỗi chỉ được giữ khi hụt đúng 1 ngày." : "";     // vì sao lần này không được giữ (V6)
   if (soNgayNghi > 0) return ` Em nghỉ ${soNgayNghi} ngày nên chuỗi tính lại từ đầu.${bang}`;
   return soNgayHut > 1 && soNgayHut <= 7 ? ` ${soNgayHut} ngày qua em chưa xong phần ôn nên chuỗi tính lại từ đầu.${bang}` : "";
 }
@@ -5682,8 +5682,8 @@ function _loiGiuChuoi(bk, status, daCo, choGiu, ngayDau, chuoi, soNgayNghi, soNg
   const xong = xongFlowBatBuoc(bk, status);
   if (xong === null) return "Hôm nay không có bài ôn — chuỗi vẫn giữ nguyên.";
   if (xong) return "Em đã xong phần ôn hôm nay.";
-  if (lamLai) return chuLamLai(lamLai, choGiu > 0 ? `giữ chuỗi ${choGiu} ngày 🧊` : chuoi === 0 ? "bắt đầu chuỗi mới" : "giữ chuỗi");
-  if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày 🧊 (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).`;
+  if (lamLai) return chuLamLai(lamLai, choGiu > 0 ? `giữ chuỗi ${choGiu} ngày ${icon("snow")}` : chuoi === 0 ? "bắt đầu chuỗi mới" : "giữ chuỗi");
+  if (choGiu > 0) return `Làm xong hôm nay để giữ chuỗi ${choGiu} ngày ${icon("snow")} (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).`;
   const coViec = ["od2", "od1", "today"].filter(k => (bk[k] || []).length);
   // Chỉ mục CHƯA đủ cho chuỗi — lượt phụ của mục quá hạn đã đủ 1 lượt không phải điều kiện giữ chuỗi.
   const tu = coViec.filter(k => !duChoChuoi(k, bk, status))
@@ -5863,7 +5863,7 @@ async function _getStudentActivityThat(studentId, nDays) {
            // từng tô theo nó đã bỏ ở Giấy & Mực bước 2; giữ lại vì phép thử dùng nó
            // canh luật "ngày chỉ làm câu, chưa xong flow, không vào chuỗi".
            ngayChuoi: [...days],
-           // ngày đóng băng của chuỗi hiện tại — câu 🧊 ở khối Hôm nay (loiGiuChuoi)
+           // ngày đóng băng của chuỗi hiện tại — câu "được giữ chuỗi" ở khối Hôm nay (loiGiuChuoi)
            ngayDongBang: duDuLieu ? dem.ngayDongBang : [],
            // hôm qua hụt, còn đóng băng → làm xong hôm nay thì giữ được chuỗi bấy nhiêu ngày (chip + khối Hôm nay)
            choGiuChuoi: duDuLieu ? dem.choGiu : 0,
@@ -6602,8 +6602,8 @@ async function drawActivity(elId, key) {
       activitySeries(st.ids, r.days, st.opts.tuDangHocTheoEm || null),
       motEm ? getStudentActivity(st.ids).catch(() => null) : null]);
     // null = chưa đọc đủ → ô ghi "—", KHÔNG lùi về đếm trong khung (số nhỏ hơn sự thật)
-    // opts.chuoiGiu (chỉ trang em): sáng sau ngày hụt còn đóng băng → "9 🧊" như chip Trang chủ, không ghi 0
-    if (motEm) chuoi = act && act.streak != null ? act.streak || (st.opts.chuoiGiu ? st.opts.chuoiGiu + " 🧊" : 0) : null;
+    // opts.chuoiGiu (chỉ trang em): sáng sau ngày hụt còn đóng băng → "9" + bông tuyết như chip Trang chủ, không ghi 0
+    if (motEm) chuoi = act && act.streak != null ? act.streak || (st.opts.chuoiGiu ? `${st.opts.chuoiGiu} ${icon("snow")}` : 0) : null;
   }
   catch (e) {
     if (_actState[elId] !== st) return;
@@ -6727,7 +6727,7 @@ function chartKpis(series, opts = {}) {
   // dài trước đó tràn ra ngoài màn hình và PG bảo cắt gọn. Ngắn mà đúng ý là đủ.
   const tipNgayHoc = "Ngày em làm đủ ít nhất 10 câu, hoặc đã hoàn thành hết ôn tập";
   const tipChuoi = "Hoàn thiện hết phần ôn tập mỗi ngày để đạt chuỗi, "
-    + "nếu ngày không có từ cần ôn tập vẫn được chuỗi. Hụt 1 ngày thì chuỗi được giữ 🧊, mỗi 7 ngày được giữ 1 lần";
+    + "nếu ngày không có từ cần ôn tập vẫn được chuỗi. Hụt 1 ngày thì chuỗi được giữ, mỗi 7 ngày được giữ 1 lần";
 
   const oChung = laLop
     // ---- CẢ LỚP / CẢ TRƯỜNG ----
@@ -6878,7 +6878,7 @@ function chartSvg(series, opts = {}) {
   // ⚠️ NGÀY KHÔNG CÓ CÂU TRẢ LỜI THÌ ĐỂ TRỐNG HẲN, không tô, không ghi "0%".
   // "Đúng 0%" nghĩa là em làm bài và sai hết — khác hẳn "em chưa làm câu nào".
   const mucDai = a => a >= 0.75 ? "good" : a >= 0.5 ? "ok" : a >= 0.25 ? "warn" : "bad";
-  const inSo = bw >= 19;          // hẹp quá thì thà không in còn hơn in đè lên nhau
+  const inSo = bw >= 19;          // hẹp quá thì thà không in còn hơn in đè lên nhau; dưới 34px (1 tháng) in số trần cho chữ đủ 12px
   const dai = series.acc.map((a, i) => {
     if (a === null) return "";
     const pc = Math.round(a * 100);
@@ -6887,8 +6887,8 @@ function chartSvg(series, opts = {}) {
     // chứ không thành một hàng nhãn dán rời rạc.
     const w = bw * 0.98, xr = x(i) + (bw - w) / 2;
     return `<rect class="ch-dai ${mucDai(a)}" x="${xr}" y="${yDai}" width="${w}" height="${CAO_DAI}" rx="3"></rect>`
-      + (inSo ? `<text class="ch-daiso ${mucDai(a)}${bw >= 34 ? " to" : ""}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
-           text-anchor="middle">${pc}%</text>` : "");
+      + (inSo ? `<text class="ch-daiso ${mucDai(a)}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 4.3}"
+           text-anchor="middle">${pc}${bw >= 34 ? "%" : ""}</text>` : "");
   }).join("");
   // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
   // ⚠️ Chỉ ngày 0 câu: ngày rảnh mà em có làm câu thì dải đã có ô màu % đúng rồi.

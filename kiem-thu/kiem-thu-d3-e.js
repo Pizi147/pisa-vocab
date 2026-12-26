@@ -105,6 +105,57 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await p.evaluate(() => { confirmExit(); showHome(); }); await cho(300); await xongTrangChu(p); await xem("ôn 1 từ", 1, 1);
   });
 
+  // ---------- E3 · nút, vùng chạm, bàn phím, chữ ----------
+  const quenNhac = p => p.evaluate(() => { hopKhuyenNghi = async () => false; localStorage.setItem("vocab_nhac_on_s1", todayStr()); });
+  em("D3 N5: máy tính — Esc thoát bài (chọn, gõ) và flashcard như ✕; Esc đang đóng hộp / menu thì không thoát bài", MAY_TINH, async ({ p }, L) => {
+    await quenNhac(p); for (const dang of ["Chọn nghĩa đúng", "Gõ từ theo nghĩa"]) { await moDang(p, dang); await p.waitForSelector("#session-area .the-de"); await p.waitForTimeout(200); await p.keyboard.press("Escape"); await p.waitForFunction(() => curView === "set", null, { timeout: 4000 }).catch(() => L.push(dang + ": Esc không thoát")); }
+    await p.evaluate(() => moTheGhiNho("meaning")); await p.waitForSelector("#fc-card"); await p.keyboard.press("Escape"); await p.waitForFunction(() => curView === "set", null, { timeout: 4000 }).catch(() => L.push("flashcard: Esc không thoát"));
+    await moDang(p, "Chọn nghĩa đúng"); await p.waitForSelector("#session-area .the-de"); await p.evaluate(() => modal("<h3>Thử</h3><button>Đóng</button>")); await cho(100); await p.keyboard.press("Escape"); await cho(200); if (await p.locator(HOP).count()) L.push("Esc không đóng hộp"); if (await man(p) !== "session") L.push("Esc đóng hộp mà thoát luôn bài");
+  });
+  em("D3 A15: nối sai có chữ báo (đọc được cho trình đọc màn hình), nối đúng thì chữ mất; mất mạng lúc gõ thì chữ em gõ còn nguyên", {}, async ({ p, mang }, L) => {
+    await quenNhac(p); await moDang(p, "Nối từ — nghĩa"); await p.waitForSelector(".match-grid"); const cap = async dung => { const [a, b] = await p.evaluate(d => { const t = document.querySelector("#m-left .match-item:not(.matched)"), ds = [...document.querySelectorAll("#m-right .match-item:not(.matched)")]; const q = ds.find(x => (x.dataset.id === t.dataset.id) === d); return [t.dataset.id, q.dataset.id]; }, dung); await p.locator(`#m-left [data-id="${a}"]`).click(); await p.locator(`#m-right [data-id="${b}"]`).click(); };
+    const y0 = (await p.locator(".match-grid").boundingBox()).y; await cap(false); const b = p.locator("#session-area [role=status]"); if (!await b.count() || !/Chưa đúng/.test(await b.first().innerText())) return L.push("nối sai không có chữ"); if ((await p.locator(".match-grid").boundingBox()).y !== y0) L.push("chữ báo làm các ô nhảy chỗ"); await cho(600); await cap(true); if (/Chưa đúng/.test(await b.first().innerText())) L.push("nối đúng rồi chữ sai còn đó");
+    await p.evaluate(() => confirmExit()); await cho(300); await moDang(p, "Gõ từ theo nghĩa"); await p.waitForSelector("#type-input"); mang.kieu = "mat"; await p.fill("#type-input", "zebra"); await p.click("#btn-check"); await p.waitForSelector("#btn-luu-lai"); if (await p.locator("#type-input").inputValue() !== "zebra" || !await p.locator("#type-input").isVisible()) L.push("mất chữ đã gõ");
+  });
+  em("D3 A16: 390 — 'Hủy lượt này', các nút ở 'Nên làm mục quá hạn trước' / 'Em đã trả lời đúng hết' ≥ 44px; hộp hủy không có 'Hủy lượt' cạnh 'Hủy'; không hai nút làm cùng việc", { sua: lich({ w1: -1, w2: 0 }) }, async ({ p }, L) => {
+    const nho = async ten => { const ds = await p.evaluate(() => [...document.querySelectorAll("#session-area button")].filter(b => b.offsetHeight < 44).map(b => b.textContent.trim() + " " + b.offsetHeight)); if (ds.length) L.push(`${ten}: ${ds.join(", ")}`); };
+    await p.evaluate(() => moMucOn("today")); await p.waitForSelector("#session-area .btn-sun"); await nho("nên làm trước"); await p.evaluate(() => openReviewList("today")); await p.waitForSelector("#review-list-body .word-row");
+    await p.evaluate(() => { startReviewBucket = async () => ({ allCorrect: true }); return moMucOn("today"); }); await p.waitForSelector("#session-area .btn-green"); await nho("đúng hết"); const n = await p.locator("#session-area button").allInnerTexts(); if (n.length !== 1) L.push("vào từ danh sách mà có " + n.join(" | "));
+    await quenNhac(p); await moDang(p, "Chọn nghĩa đúng"); await p.waitForSelector("#session-area .the-de"); await traLoi(p); await cho(700); await p.evaluate(() => { confirmExit(); openModePicker(); }); await p.waitForSelector(".m-cancel"); const o = await vungCham(p, ".m-cancel"); if (o) L.push("Hủy lượt này: " + o);
+    await p.locator(".m-cancel").click(); await p.waitForSelector("#dlg-root .dlg-actions"); const nut = await p.locator("#dlg-root .dlg-actions button").allInnerTexts(); if (nut.includes("Hủy")) L.push("hộp: " + nut.join(" | "));
+  });
+  em("D3 NB7: hướng dẫn lần đầu có 'Bỏ qua' (nhớ luôn), mở lại được ở ⓘ; bước 2 đúng 2 câu", { huongDan: true }, async ({ p }, L) => {
+    await p.waitForSelector(".hd-buoc"); const b = p.locator(".hd-buoc").getByRole("button", { name: /Bỏ qua/ }); if (!await b.count()) return L.push("không có nút Bỏ qua"); await b.click(); await cho(200); if (await p.locator(".hd-buoc").count()) L.push("bấm mà không đóng"); await p.reload(); await xongTrangChu(p); await cho(300); if (await p.locator(".hd-buoc").count()) L.push("tải lại hiện nữa");
+    await p.locator("#view-home .nut-cach-hoc").click(); await p.getByRole("button", { name: "Xem hướng dẫn từng bước" }).click(); if (!await p.locator(".hd-buoc").count()) L.push("ⓘ không mở lại được"); const so = await p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = BUOC_HUONG_DAN[2].noi; return d.textContent.split(/[.!](?=\s|$)/).filter(x => x.trim()).length; }); if (so !== 2) L.push("bước 2 có " + so + " câu");
+  });
+  em("D3 B12: gõ từ theo đồng nghĩa, sai → 'Các từ được tính đúng' kê đúng những từ web nhận, không kê từ ở đề", { sua: DB => { const g = DB.word_senses.find(x => x.word_id === "w41"); ["syllabus", "programme"].forEach((t, i) => DB.word_synonyms.push({ id: "yd" + i, sense_id: g.id, synonym_text: t })); } }, async ({ p }, L) => {
+    await quenNhac(p); await moDang(p, "Gõ từ theo đồng nghĩa"); await p.waitForSelector("#type-input"); await p.fill("#type-input", "zzz"); await p.click("#btn-check"); await p.waitForSelector(".xem-du");
+    const r = await p.evaluate(() => { const it = curSession.question_order[curSession.current_index - 1], ds = [...document.querySelectorAll(".xem-du .badge")].map(b => b.textContent); return { chu: document.querySelector(".xd-ghi").textContent, ds, sai: ds.filter(t => !checkTyped(t, it)), de: it.prompt }; });
+    if (r.chu !== "Các từ được tính đúng") L.push(r.chu); if (r.sai.length || r.ds.includes(r.de) || r.ds.length !== 2) L.push(`đề ${r.de}: kê ${r.ds.join(", ")}`);
+  });
+  em("D3 NB11: menu hình người có dòng tên đăng nhập · lớp; mở Đổi mật khẩu thì menu đóng, lời báo không đè nút", {}, async ({ p }, L) => {
+    await p.locator("#tai-khoan > summary").click(); await p.waitForFunction(() => document.getElementById("whoami-phu")?.textContent).catch(() => {}); const t = await chu(p, ".tb-phai"); if (!/an01 · Lớp /.test(t)) L.push("menu: " + t);
+    await p.getByRole("button", { name: "Đổi mật khẩu" }).click(); await p.waitForSelector(".hop-mk"); if (await p.evaluate(() => document.getElementById("tai-khoan").open)) L.push("menu còn mở sau hộp"); await p.locator(".hop-mk .btn-sun").click(); await cho(450);
+    const de = await p.evaluate(() => { const a = document.getElementById("toast").getBoundingClientRect(), b = document.querySelector(".hop-mk .btn-sun").getBoundingClientRect(); return !document.querySelector("#toast.show") ? "không có lời báo" : a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right ? "lời báo đè nút" : ""; }); if (de) L.push(de);
+  });
+  em("D3 N4: 390 có bàn phím — Tab tới đâu, nút đang chọn không nằm khuất sau thanh dưới; flashcard không có dòng phím tắt", {}, async ({ p }, L) => {
+    const khuat = []; for (let i = 0; i < 24; i++) { await p.keyboard.press("Tab"); await cho(30); const r = await p.evaluate(() => { const a = document.activeElement, o = a.getBoundingClientRect(), n = document.querySelector(".topbar nav").getBoundingClientRect(); return a !== document.body && !a.closest(".topbar") && o.bottom > n.top + 1 ? a.textContent.trim().slice(0, 20) + " " + Math.round(o.bottom - n.top) : ""; }); if (r) khuat.push(r); } if (khuat.length) L.push("khuất: " + khuat.join(", "));
+    await p.evaluate(() => openSet("set4")); await p.evaluate(() => moTheGhiNho("meaning")); await p.waitForSelector("#fc-card"); if (/Phím:/.test(await chu(p, ".fc-goi-y"))) L.push("flashcard còn dòng phím tắt");
+  });
+  em("D3 A29: bấm ⓘ rồi đóng hộp → không bong bóng nào đè nút hình người; nút đậm không có dòng phụ lặp tên nút", MAY_TINH, async ({ p }, L) => {
+    await p.locator("#view-home .nut-cach-hoc").click(); await p.waitForSelector(HOP); await p.keyboard.press("Escape"); await p.mouse.move(5, 700); await cho(400); const r = await p.evaluate(() => { const b = document.querySelector("#view-home .nut-cach-hoc"), s = getComputedStyle(b, "::after"); return b.dataset.tip && s.visibility !== "hidden" && s.opacity !== "0" ? b.dataset.tip : ""; }); if (r) L.push("còn bong bóng: " + r);
+    const [a, b] = await p.evaluate(() => [document.querySelector("#cta-main b").textContent, document.querySelector("#cta-main b + span").textContent]); if (/Ôn tập hôm nay/.test(a) && /Ôn tập hôm nay/.test(b)) L.push(`${a} / ${b}`);
+  });
+  em("D3 A79: từ tiếng Anh có lang='en' — dòng từ, đề, phương án, thẻ, Tiến độ; nghĩa tiếng Việt thì không", {}, async ({ p }, L) => {
+    const xem = async (ten, sel, co = true) => { const r = await p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => e.closest("[lang]").lang), sel); if (!r.length || r.some(x => (x === "en") !== co)) L.push(`${ten}: ${[...new Set(r)].join() || "không thấy"}`); };
+    await p.evaluate(() => openSet("set4")); await p.waitForSelector("#set-words .word-row"); await xem("bộ từ", "#set-words .term"); await xem("nghĩa", "#set-words .sense-line", false); await quenNhac(p); await moDang(p, "Chọn nghĩa đúng"); await p.waitForSelector(".choice"); await xem("đề", ".q-term"); await xem("phương án nghĩa", ".ch-chu", false); await p.evaluate(() => confirmExit()); await cho(200);
+    await moDang(p, "Nối từ — nghĩa"); await p.waitForSelector(".match-grid"); await xem("nối trái", "#m-left .match-item"); await xem("nối phải", "#m-right .match-item", false); await p.evaluate(() => { confirmExit(); return moTheGhiNho("meaning"); }); await p.waitForSelector("#fc-card"); await xem("thẻ", "#fc-card .term"); await p.evaluate(() => exitFlashcard()); await moTienDo(p); await p.evaluate(() => document.querySelectorAll("#pg-body details").forEach(d => { d.open = true; })); await p.waitForSelector(".wl-term"); await xem("Tiến độ", ".wl-term");
+  });
+  em("D3 xem chữ: câu nghe đã xem chữ → đóng hẳn tab, mở lại vẫn 'câu này không tính'", {}, async ({ p, ctx, url }, L) => {
+    await quenNhac(p); await p.evaluate(() => { speak = async () => false; }); await moDang(p, "Nghe rồi viết"); await p.waitForSelector("#type-input"); await p.locator("#btn-play").click(); await p.locator("#btn-chu").click(); await p.close();
+    const q = await ctx.newPage(); await q.goto(url); await xongTrangChu(q); await quenNhac(q); await moDang(q, "Nghe rồi viết"); await q.waitForSelector("#type-hint"); if (!/câu này không tính/.test(await chu(q, "#type-hint"))) L.push("mở lại: " + await chu(q, "#type-hint"));
+  });
+
   await chay();
 };
 

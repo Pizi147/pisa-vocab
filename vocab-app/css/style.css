@@ -1565,8 +1565,7 @@ details.card > summary:hover { color: var(--accent); }
           · đỏ #BE4262 trắng 5.1 (mực chỉ 3.4) → đỏ chữ TRẮNG, ba mức kia chữ mực.
      sáng: xanh #2A8556 trắng 4.6 · đỏ #A82D4E trắng 6.7 → trắng;
            vàng #D8A82E mực 7.8 · cam #D2652C mực 4.6 → mực. */
-.ch-daiso { font-size: 9.5px; font-weight: 700; fill: var(--den-co-dinh); }
-.ch-daiso.to { font-size: 11px; }   /* cột ngày đủ rộng (chartSvg) */
+.ch-daiso { font-size: 12px; font-weight: 700; fill: var(--den-co-dinh); }
 .ch-daiso.bad, html.light .ch-daiso.good { fill: #FFFFFF; }
 .ch-num { font-size: 12px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
@@ -4276,4 +4275,32 @@ body.dt-dang-choi { overflow: hidden; }
   .trang-hs .w-row { gap: 2px var(--s-3); }
   .trang-hs .w-row .wl-main { flex: 1 1 120px; min-height: 44px; justify-content: center; }
   .trang-hs .w-row .wl-tags { order: 1; flex: 1 0 100%; justify-content: flex-start; padding-left: 21px; }
+}
+/* Hộp mở thì lời báo lên đỉnh màn: ở đáy nó đè đúng nút chính của hộp (A29) */
+.trang-hs:has(.modal-back) #toast { bottom: auto; top: calc(var(--s-4) + env(safe-area-inset-top)); }
+/* "Hủy lượt này" nằm trong nút dạng bài: vùng bấm 44px riêng, chữ giữ nguyên cỡ (A16) */
+.trang-hs :is(.mode-card, .mode-dong) .m-cancel { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin: 0; padding: 0 var(--s-3) 0 0; }
+/* Nối sai có chữ (A15): chừa sẵn chỗ hai dòng để ô bên dưới không nhảy */
+.noi-bao { min-height: 2.7em; margin: 0 0 var(--s-2); text-align: center; font-size: .9rem; line-height: 1.35; color: var(--red); overflow-wrap: anywhere; }
+/* Nghĩa của từ và chữ ô nối 16px (NB10); từ ≥ 14 chữ vẫn nhỏ một bậc cho khỏi bẻ giữa chữ */
+.trang-hs :is(.word-row .w-body, .w-row .wl-mean, .w-row .wl-term, .choice .ch-nghia, .match-item:not(.dai)) { font-size: 1rem; }
+.trang-hs .word-row :is(.pos, .example, .badge) { font-size: .85rem; }
+/* Chữ nhỏ trên hình ≥ 12px (A76) */
+.trang-hs .membar span { font-size: 12px; }
+/* Hướng dẫn: xanh lá chỉ dành cho "đúng" (A80); nút Bỏ qua (NB7) */
+.trang-hs .huong-dan .nhan-manh { color: var(--accent); }
+.trang-hs .hd-cham span.roi { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.hd-bo { display: block; min-height: 44px; margin: var(--s-2) auto 0; border-color: transparent; color: var(--muted); font-size: .9rem; }
+/* Menu hình người: dòng tên đăng nhập + lớp (NB11); "Chơi đoán từ" cùng dáng các mục khác (A80) */
+.trang-hs .tai-khoan #whoami:has(+ #whoami-phu:not(.hidden)) { padding-bottom: 0; border-bottom: 0; }
+.trang-hs .tai-khoan #whoami-phu { padding: 0 10px 8px; margin-bottom: 2px; font-size: .85rem; border-bottom: 1px solid var(--border); }
+.trang-hs .tai-khoan .tb-phai a.btn {
+  width: 100%; justify-content: flex-start; margin: 0; min-height: 44px; border-radius: calc(var(--r-md) - var(--s-2)); box-shadow: none;
+  border-color: transparent; background: transparent; font-size: .95rem;
+}
+.trang-hs .tai-khoan .tb-phai a.btn:hover { background: var(--card2); }
+@media (max-width: 767px) {
+  .trang-hs .topbar nav a { font-size: .85rem; }
+  /* đi bằng phím Tab: trình duyệt cuộn chừa chỗ cho thanh dưới, không để nút đang chọn nằm khuất sau nó (N4) */
+  html:has(> .trang-hs) { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }

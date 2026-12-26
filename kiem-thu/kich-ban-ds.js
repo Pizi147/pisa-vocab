@@ -86,7 +86,7 @@ module.exports = {
     hoc: async (k, i) => { if (!i) return k.lam('return await __bai("A");');
       await k.lam('return await __on("today");'); k.datGio(n(2), 0, 30); k.P.win.close(); k.P = await k.moTrang();
       await k.lam("await showHome();"); const chip = await k.lam('return document.getElementById("chip-chuoi").textContent;');
-      if (!/2 ngày/.test(chip) || /🧊/.test(chip)) k.bao("0:30 mở lại, chip: " + chip); } },
+      if (!/2 ngày/.test(chip) || /giữ chuỗi/.test(chip)) k.bao("0:30 mở lại, chip: " + chip); } },
   thieuMucQuaDem: { ta: "0:05 mà hôm qua còn nguyên một mục chưa đụng / đã quá 3 giờ sáng: KHÔNG ghi bù", gio: 23, phut: 50, soNgay: 3, dung: k => { k.bo("A", 20); k.bo("B", 20); }, sai: (w, ss) => (ss.round_no || 1) === 1 && bam(w) % 5 === 0 ? "wrong" : null,
     hoc: async (k, i) => {
       if (!i) { await k.lam('return await __bai("A");'); return k.lam('return await __bai("B");'); }

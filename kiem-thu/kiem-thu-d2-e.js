@@ -208,11 +208,11 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await lamLuot1(p, { w1: "bo" }); await veNha(p); const t = await khoi(p); if (!/Còn 1 từ em bỏ qua — làm lại và ôn nốt 1 từ nữa để giữ chuỗi/.test(t) || /chưa được tính/.test(t)) L.push(t);
   });
   em("D2 V6: hôm qua hụt, còn được giữ → Trang chủ và Tiến độ nói 'mỗi 7 ngày được giữ 1 lần'; ⓘ và ô '?' giải thích 🧊", { sua: DB => { dauNgay(DB, [-5, -4, -3, -2]); chiLam(DB, [-5, -4, -3, -2]); } }, async ({ p }, L) => {
-    const t = await khoi(p), MOI = /mỗi 7 ngày được giữ 1 lần/; if (!/giữ chuỗi 4 ngày 🧊/.test(t) || !MOI.test(t)) L.push("Trang chủ: " + t); await p.locator(".nut-cach-hoc").first().click(); if (!MOI.test(await chu(p, "#modal-root")) || !/🧊/.test(await chu(p, "#modal-root"))) L.push("ⓘ không nói 🧊"); await p.evaluate(() => closeModal());
+    const t = await khoi(p), MOI = /mỗi 7 ngày được giữ 1 lần/; if (!/giữ chuỗi 4 ngày/.test(t) || !MOI.test(t)) L.push("Trang chủ: " + t); await p.locator(".nut-cach-hoc").first().click(); if (!MOI.test(await chu(p, "#modal-root")) || !/Giữ chuỗi:/.test(await chu(p, "#modal-root"))) L.push("ⓘ không nói giữ chuỗi"); await p.evaluate(() => closeModal());
     await moTienDo(p); if (!MOI.test(await chu(p, "#pg-tiles .tile.blue"))) L.push("Tiến độ: " + await chu(p, "#pg-tiles .tile.blue")); await p.waitForSelector("#pg-chart .k-hoi"); if (!MOI.test(await p.locator("#pg-chart .k-hoi").first().getAttribute("data-tip"))) L.push("ô ?: " + await p.locator("#pg-chart .k-hoi").first().getAttribute("data-tip"));
   });
   em("D2 V6: nghỉ 2 ngày liền → chuỗi đứt, Tiến độ nói cùng lý do với Trang chủ, kể cả vì sao không được giữ", { sua: DB => { dauNgay(DB, [-6, -5, -4, -3]); chiLam(DB, [-6, -5, -4, -3]); } }, async ({ p }, L) => {
-    const MONG = /Em nghỉ 2 ngày nên chuỗi tính lại từ đầu\. 🧊 chỉ giữ được khi hụt đúng 1 ngày\./, t = await khoi(p); if (!MONG.test(t)) L.push("Trang chủ: " + t); await moTienDo(p); if (!MONG.test(await chu(p, "#pg-tiles .tile.blue"))) L.push("Tiến độ: " + await chu(p, "#pg-tiles .tile.blue"));
+    const MONG = /Em nghỉ 2 ngày nên chuỗi tính lại từ đầu\. Chuỗi chỉ được giữ khi hụt đúng 1 ngày\./, t = await khoi(p); if (!MONG.test(t)) L.push("Trang chủ: " + t); await moTienDo(p); if (!MONG.test(await chu(p, "#pg-tiles .tile.blue"))) L.push("Tiến độ: " + await chu(p, "#pg-tiles .tile.blue"));
   });
   em("D2 V7: chạm quanh ô '?' và chữ 'xem từ bằng chữ' trong 44px đều ăn", {}, async ({ p }, L) => {
     // vùng chạm thật: đi từ tâm ra bốn phía xem còn trúng chính nó không

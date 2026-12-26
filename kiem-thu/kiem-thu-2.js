@@ -1726,7 +1726,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const so = { "trang chủ": em.chuoi, "biểu đồ": +layChiSo(em.bd, "Đạt chuỗi"), "bản in (trang thầy)": thay.chuoi, game };
       if (Object.values(so).some(v => v !== 6)) return "khác nhau hoặc khác 6: " + JSON.stringify(so);
       const dd = ds(-4).slice(8, 10) + "/" + ds(-4).slice(5, 7);
-      if (!em.loi.includes("🧊 Hôm " + dd + " được giữ chuỗi (mỗi 7 ngày được giữ 1 lần)")) return "thiếu câu 🧊: " + em.loi;
+      if (!/<svg/.test(em.loi) || !em.loi.includes("</svg> Hôm " + dd + " được giữ chuỗi (mỗi 7 ngày được giữ 1 lần)")) return "thiếu câu 🧊: " + em.loi;
       return true;
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); await FA.win.eval(`bustQueryCache()`); }
   });
@@ -1736,8 +1736,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const o = JSON.parse(F.win.eval(`JSON.stringify({
       bay: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, [addDaysStr(-7)]),
       sau: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, [addDaysStr(-6)]) })`));
-    if (o.bay.includes("🧊")) return "ngày đóng băng cách 7 ngày vẫn hiện 🧊: " + o.bay;
-    return o.sau.includes("🧊") ? true : "ngày đóng băng cách 6 ngày không hiện 🧊: " + o.sau;
+    if (/<svg|được giữ/.test(o.bay)) return "ngày đóng băng cách 7 ngày vẫn hiện 🧊: " + o.bay;
+    return /<svg.*được giữ chuỗi/.test(o.sau) ? true : "ngày đóng băng cách 6 ngày không hiện 🧊: " + o.sau;
   });
   await check("ĐỀ XUẤT C · nhỏ 2: sáng sau ngày hụt (còn đóng băng) → chip + khối Hôm nay 'Làm xong hôm nay để giữ chuỗi N ngày 🧊', không hiện 0", async () => {
     const t = JSON.parse(F.win.eval(`JSON.stringify({
@@ -1757,9 +1757,9 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         const kq = { streak: act.streak, chip: chip.textContent.trim(), title: chip.title,
           loi: loiGiuChuoi({ od2: [], od1: [], today: [{ id: "x" }] }, { done: {}, inProg: {}, wrong: {} }, false, act.ngayDongBang, act.choGiuChuoi) };
         _homeAct = cu; veDauTrangChu(); return JSON.stringify(kq); })()`));
-      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày 🧊 (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).";
+      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày " + F.win.eval(`icon("snow")`) + " (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).";
       if (o.streak !== 0) return "chuỗi chính thức phải vẫn 0 (luật), đang " + o.streak;
-      if (!/4/.test(o.chip) || !o.chip.includes("🧊") || !cau.startsWith(o.title) || !o.title) return "chip: «" + o.chip + "» title «" + o.title + "»";
+      if (!/4/.test(o.chip) || !/chờ giữ chuỗi/.test(o.chip) || !cau.startsWith(o.title) || !o.title) return "chip: «" + o.chip + "» title «" + o.title + "»";
       return o.loi === cau ? true : "khối Hôm nay: " + o.loi;
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); }
   });
