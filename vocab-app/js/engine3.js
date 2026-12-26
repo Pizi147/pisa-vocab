@@ -2036,7 +2036,9 @@ async function napNguonNhieu() {
   return { ds: _nguonNhieu, loi: null };
 }
 
-async function startExerciseSession(studentId, setId, mode, anhMucOn) {
+// chiTu (NB3, thầy duyệt 26/12): mảng mã từ — chỉ hỏi lại các từ này. Cho dạng KHÔNG giới hạn lượt; dạng giới hạn tự lọc từ
+// sai theo kho như cũ. Không truyền thì đủ bộ. Đang có lượt dở của dạng này thì vẫn làm tiếp lượt dở.
+async function startExerciseSession(studentId, setId, mode, anhMucOn, chiTu = null) {
   const cfg = await loadConfig();
   const def = MODES_V3[mode];
   const statuses = await getModeStatuses(studentId, setId);
@@ -2102,6 +2104,13 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn) {
       const last = w._todayAttempts.find(a => a.exercise_kind === mode);
       return last && last.result !== "correct";
     });
+  } else if (chiTu) {
+    pool = active.filter(w => chiTu.includes(w.id));
+    // Nối từ cần ít nhất 4 cặp mới ra câu hỏi: thiếu thì mượn thêm từ trong bộ (từ sai vẫn có mặt đủ)
+    if (def.type === "matching" && pool.length) {
+      const can = mode === "matching_synonym" ? "syn" : "def";
+      pool = pool.concat(shuffle(active.filter(w => !pool.includes(w) && sensesOf(w, can).length)).slice(0, Math.max(0, 4 - pool.length)));
+    }
   } else {
     pool = active; // lượt đầu / dạng không giới hạn: đủ toàn bộ từ, mỗi từ 1 lần
   }
@@ -2394,7 +2403,7 @@ async function recordAttempt(studentId, sessionId, wordId, questionId, kind, res
   //
   // Đây là chỗ tinh tế nhất. Suất "lượt đầu ngày" của mỗi từ mỗi ngày CHỈ CÓ MỘT
   // (ràng buộc chống trùng dưới kho). Nếu lượt bỏ qua chiếm mất suất đó rồi lại
-  // không đổi gì, thì lát sau em bấm "Làm lượt tiếp (chỉ câu sai/bỏ qua)" và trả
+  // không đổi gì, thì lát sau em bấm "Làm lại … từ bỏ qua" và trả
   // lời ĐÚNG cũng vô ích: lượt đó bị tính là lượt 2, không đổi lịch ôn, và từ
   // VĨNH VIỄN không vào được lịch dù em đã trả lời đúng.
   // Bỏ qua không chiếm suất thì lần trả lời thật sau đó mới là lượt đầu ngày.
@@ -3364,9 +3373,10 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
 // quả cuối buổi hiện "✔ Đúng: 0 · ✘ Sai: 0" y như em không làm gì cả — trong khi
 // em vừa làm xong 30 câu. Ném lỗi để chỗ gọi hiện "chưa tải được, thử lại".
 async function sessionResults(studentId, sessionId) {
-  const data = await fetchAllStrict(() => sb.from("question_attempts").select("result").eq("session_id", sessionId).order("id"));
-  const r = { correct: 0, wrong: 0, skipped: 0 };
-  (data || []).forEach(a => r[a.result]++);
+  const data = await fetchAllStrict(() => sb.from("question_attempts").select("word_id,result").eq("session_id", sessionId).order("id"));
+  // tu: { mã từ: "wrong" | "skipped" } — từ có ÍT NHẤT một câu chưa đúng (từ nhiều nghĩa sai một nghĩa vẫn là chưa đúng); vừa sai vừa bỏ qua thì là sai
+  const r = { correct: 0, wrong: 0, skipped: 0, tu: {} };
+  (data || []).forEach(a => { r[a.result]++; if (a.word_id && a.result !== "correct" && r.tu[a.word_id] !== "wrong") r.tu[a.word_id] = a.result; });
   return r;
 }
 
@@ -4976,12 +4986,16 @@ async function _taoPhienOn(student, bucketKey, buckets, boQuaThuTu = false, dang
   return { session, roundNo, retry: roundNo > 1, chiChuaHoi };
 }
 // Các từ trả lời SAI / BỎ QUA trong một phiên — để xem lại ngay cuối buổi
-async function sessionWrongWords(studentId, sessionId) {
-  const atts = await fetchAllStrict(() => sb.from("question_attempts")
-    .select("word_id,result,answered_at").eq("session_id", sessionId).order("id"));
-  const last = {};
-  (atts || []).forEach(a => last[a.word_id] = a.result);
-  const ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
+// ids: danh sách đã biết sẵn (bài tập: sessionResults().tu, cho khớp số ở nút "Làm lại N từ") → khỏi đọc lại lượt trả lời.
+// Bài ôn không truyền: theo kết quả CUỐI của từ, cùng luật với "từ còn sai" của mục ôn (reviewBucketStatus).
+async function sessionWrongWords(studentId, sessionId, ids = null) {
+  if (!ids) {
+    const atts = await fetchAllStrict(() => sb.from("question_attempts")
+      .select("word_id,result,answered_at").eq("session_id", sessionId).order("id"));
+    const last = {};
+    (atts || []).forEach(a => last[a.word_id] = a.result);
+    ids = Object.entries(last).filter(([, r]) => r !== "correct").map(([w]) => w);
+  }
   if (!ids.length) return [];
   // ⚠️ CHIA LÔ. Buổi ôn dồn tới 80 từ (TRAN_CHUNG_NGAY), sai gần hết là gần 80 mã trong
   // một URL — chạm trần độ dài. Lúc đó màn "xem lại từ sai" trắng trơn đúng lúc em
