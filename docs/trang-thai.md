@@ -5,7 +5,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Điều phối: nhánh `claude/compassionate-rubin-t1n5qm` (= main sau PR #127, b9a5c53). main có PR #97–#127. Cache v202.
 - Đợt 2 (số khớp nhau) → PR #125 (v200) ĐÃ MERGE 25/12, GitHub xanh. D2-E, D2-T đã archive; lịch dự phòng đã xoá. Không còn session con.
 - D2b (hạn nộp với từ chờ duyệt + câu nghe máy không phát tiếng) → PR #126 (v201) ĐÃ MERGE 25/12, GitHub xanh. D2b đã archive, lịch đã xoá. Không còn session con.
-- Session con đợt 4: D4-E session_01QgWEDBEMAGx7Wr7aB4v8d3 · claude/d4-e (NB2, NB3, NB6) · D4-T session_01QgWEDA2GMqafit6V9t4DjK · claude/d4-t (NB4, NB5). Thầy 26/12: "Duyệt cả 5 màn" → đang M5 (code). Xong → gộp, kiểm, người dùng thử em + thầy, PR v203. Lịch dự phòng trig_013yvB8yFwL5BGEwsV1eNYYY (10:44 UTC).
+- Session con đợt 4: D4-E session_01QgWEDBEMAGx7Wr7aB4v8d3 · claude/d4-e · D4-T session_01QgWEDA2GMqafit6V9t4DjK · claude/d4-t. Đã gộp tới 42a55d5 (CACHE v203; người dùng thử em + thầy xong, sửa U1–U8 / U1–U7; kiểm 0 lỗi, trình duyệt 551). Chờ D4-E U9/U10 (chạm giới hạn 09:41, nhắn lại 17:15) → gộp, kiểm, PR. Lịch dự phòng trig_01A5zZqZrUCsDo1UomEtwusR (18:46 UTC). Báo thầy: U3 nhãn "Hạn hôm nay" khác mockup; Làm lại tính một lượt.
 
 ## Đợt QUY TRÌNH MỚI 24/12 → PR #122 ĐÃ MERGE (không đổi web, v197; GitHub xanh)
 - PG nguyên văn: "bây giờ bạn học tập theo repo pisa-tracking, thấy có skills gì hữu dụng lôi hết về đây cài global trên mọi mặt trận và thiết kế một baseline workflow mới cho mỗi lần làm việc"
