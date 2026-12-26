@@ -8189,7 +8189,9 @@
       ["dt-folder", "dt-set", "dt-status", "dt-search"].forEach(id => { document.getElementById(id).value = ""; });
       luuMotLoc("dt-status", "");
       await openStudentProgress(sid);
-      if (cur?.student.id !== sid) return;
+      // Ô đầu trang đọc số đã tải từ trước khi giao → đếm lại từ dòng vừa đọc, không đợi tải lại (D4 U1)
+      if (cur?.student.id !== sid) { pgStat._loaded = false; return; }
+      sauKhiSuaTu(cur);
       document.querySelectorAll("#dt-body details[data-key]").forEach(d => {
         if (boMoi.has(d.dataset.key)) d.open = d.parentNode.closest("details").open = true;
       });
@@ -8199,10 +8201,11 @@
     // DÒNG BỘ GẬP Ở TRANG MỘT EM (NB4, thầy duyệt mockup 26/12): tối đa hai nhãn — quá hạn (hạn của BỘ và từ quá ngày ôn gộp
     // một nhãn, phân biệt bằng chữ "Trễ hạn" / "từ quá hạn") và việc cần xử lý (setBlockerBadge). Số còn lại ở đầu phần mở.
     // od đã trừ từ đang CHỜ TỚI LƯỢT — cùng phép đếm với ô "Từ đã quá hạn" đầu trang (demQuaHanThat, D2 A67).
+    // Hạn ĐÚNG HÔM NAY mà còn từ chưa học cũng có nhãn (D4 U3): việc gấp nhất trong ngày, chữ xám là thầy lướt qua.
     function nhanQuaHanBo(i) {
-      const tre = i.dlOver && i.unfinished;
-      const chu = [tre ? `Trễ hạn ${i.dlLate} ngày` : "", i.od ? `${i.od} từ quá hạn` : ""].filter(Boolean).join(" · ");
-      return chu ? `<span class="badge red">${icon("alert")} ${chu}</span>` : "";
+      const tre = i.dlOver && i.unfinished, homNay = i.unfinished && i.deadline === todayStr();
+      const chu = [tre ? `Trễ hạn ${i.dlLate} ngày` : homNay ? "Hạn hôm nay" : "", i.od ? `${i.od} từ quá hạn` : homNay ? `${i.unfinished} từ chưa học` : ""].filter(Boolean).join(" · ");
+      return !chu ? "" : tre || i.od ? `<span class="badge red">${icon("alert")} ${chu}</span>` : `<span class="badge orange">${icon("clock")} ${chu}</span>`;
     }
     // Hạn còn ≤ 3 ngày mà chưa học xong bộ thì ghi thêm số ngày — dùng ở câu tình trạng và ở dòng hạn trong phần mở.
     function sapToiHan(i) {
@@ -8808,7 +8811,7 @@
           // chưa học, hạn nộp, quá hạn bao lâu, số từ chờ duyệt, số từ thiếu câu.
           const od2 = si.rs.filter(r => overdueDays(r._srs) >= 2 && !laChoToiLuot(r._srs, moc)).length;   // trễ 1 ngày là thường, từ 2 ngày mới là bỏ bê (M3)
           const bitsChiTiet = [
-            si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : sapToiHan(si.sum)}` : "",
+            si.deadline && !si.unfinished ? `Hạn ${fmtDate(si.deadline)} · đã học xong` : si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : sapToiHan(si.sum)}` : "",
             si.ov.od ? `${si.ov.od} quá hạn (${od2 ? `${od2} từ đã 2 ngày trở lên, ` : ""}lâu nhất ${si.ov.max} ngày)` : "",
             si.pending ? `${si.pending} chờ duyệt` : "",
             si.alert ? `${si.alert} từ thiếu câu` : ""

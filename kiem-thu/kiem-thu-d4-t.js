@@ -82,6 +82,32 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     if (await p.locator('#dt-body details[data-key="s:b-hocHet"]').evaluate(d => d.open)) L.push("tick mà bộ mở ra"); if (!await o.isChecked() || await p.locator("#sel-count").innerText() !== "2") L.push("tick không ăn");
   });
 
+  // ---------- người dùng thử v203 (26/12) ----------
+  thay("D4 U1: Giao thêm từ xong → ô 'Từ đến hạn ôn' đầu trang đổi ngay, bằng số tải lại và bằng số thư mục", {}, async ({ p, DB }, L) => {
+    const o = () => p.evaluate(() => [...document.querySelectorAll("#dt-tiles .tile")].find(t => /Từ đến hạn ôn/.test(t.textContent)).querySelector(".t-val").textContent), mo = async () => { await p.evaluate(() => openStudentProgress("s1")); await p.waitForSelector("#dt-body details"); await cho(200); };
+    await mo(); const truoc = +await o(); await p.evaluate(() => moPanelGiaoTu()); await p.waitForSelector("#panel-than input[type=checkbox]"); await cho(200);
+    // chọn hai từ đang học mà yếu, chưa tới hạn
+    await p.evaluate(() => { _giaoYeu.filter(w => { const st = cur.rows.find(r => r.id === w.id)._srs; return !denHanRoi(st) && !laChoDuyet(st); }).slice(0, 2).forEach(w => _giaoChon.add(w.id)); return luuGiaoTu(); }); await cho(400);
+    const sau = +await o(), thuMuc = await p.evaluate(() => cur.rows.filter(r => denHanRoi(r._srs)).length); if (sau !== truoc + 2 || thuMuc !== sau) L.push(`trước ${truoc} · sau ${sau} · thư mục ${thuMuc}`);
+    if (!await p.locator('#dt-body details[data-key^="s:"][open]').count()) L.push("bộ có từ vừa giao không mở sẵn");
+    await p.evaluate(() => { bustQueryCache(); return loadProgressData(); }); await mo(); if (+await o() !== sau) L.push(`tải lại ra ${await o()}, ngay sau khi giao ${sau}`);
+  });
+  thay("D4 U2 U3 U4: bộ học xong không ghi trễ hạn; hạn hôm nay còn từ chưa học có nhãn; thanh % ghi 'mức nhớ'", { sua: DB => { suaNB4(DB); const han = (k, n) => { DB.vocab_set_assignments.find(a => a.set_id === "b-" + k).deadline = ngayVn(n); }; han("hocHet", -5); han("viec", 0); han("chuaHoc", 0); han("ganhan", 1); han("nang", 0); } }, async ({ p }, L) => {
+    await moEm(p); const mo = async k => { await p.locator(`#dt-body details[data-key="s:b-${k}"] > summary .s-name`).click(); await cho(150); return gon(await p.locator(`#dt-body details[data-key="s:b-${k}"] .bo-chi-tiet + .stat-line`).innerText()); };
+    const a = await mo("hocHet"), d = ngayVn(-5).split("-").reverse().join("/"); if (/trễ hạn/i.test(a) || !a.includes(`Hạn ${d} · đã học xong`)) L.push("U2: " + a);
+    const nhan = { chuaHoc: ["Hạn hôm nay · 2 từ chưa học"], viec: ["Hạn hôm nay · 1 từ chưa học", "1 việc cần xử lý"], nang: ["Hạn hôm nay · 2 từ quá hạn", "1 việc cần xử lý"], ganhan: [], hocHet: [] };
+    for (const k of Object.keys(nhan)) { const r = await dongBo(p, k); if (r.nhan.join("|") !== nhan[k].join("|")) L.push(`U3 ${k}: ${JSON.stringify(r.nhan)}`); }
+    if (!/hạn .* \(ngày mai\)/.test((await dongBo(p, "ganhan")).alert)) L.push("U3 ngày mai: " + (await dongBo(p, "ganhan")).alert);
+    const mau = await p.evaluate(() => ["chuaHoc", "nang"].map(k => document.querySelector(`#dt-body details[data-key="s:b-${k}"] .s-alert .badge`).className)); if (!/orange/.test(mau[0]) || !/red/.test(mau[1])) L.push("U3 màu: " + mau);
+  });
+  for (const rong of [1366, 390]) thay(`D4 U4: ${rong}px — thanh % của bộ ghi rõ 'mức nhớ' ở dòng gập, chữ nằm gọn trong thanh; dòng từ cũng đọc được là mức nhớ`, { rong, sua: suaNB4 }, async ({ p }, L) => {
+    await moEm(p); await p.locator('#dt-body details[data-key="s:b-hocHet"] > summary .s-name').click(); await cho(200);
+    const r = await p.evaluate(() => { const ra = [], ghi = e => getComputedStyle(e, "::after").content, s = document.querySelector('#dt-body details[data-key="s:b-hocHet"]'), o = s.querySelector(".s-bar .membar span"); if (!/mức nhớ/.test(ghi(o))) ra.push("dòng gập: " + ghi(o));
+      if (o.scrollWidth > o.clientWidth + 1 || o.getBoundingClientRect().width > o.parentElement.getBoundingClientRect().width + 1 || o.parentElement.scrollHeight > o.parentElement.clientHeight + 2) ra.push("chữ không vừa thanh");
+      const dau = s.querySelector(".word-head-row"), coDau = dau && dau.getBoundingClientRect().height > 0 && /Mức nhớ/.test(dau.textContent); if (!coDau && !/mức nhớ/.test(ghi(s.querySelector(".word-row .membar span")))) ra.push("dòng từ không nói là % gì"); return ra; });
+    L.push(...r);
+  });
+
   // ---------- NB5 · Lớp & Học sinh ----------
   const suaNB5 = DB => { for (let i = 0; i < 36; i++) DB.students.push({ id: "t" + i, display_name: i ? "Nguyễn Hoàng Bảo " + i : "Tôn Nữ Hoàng Phương Thảo Nguyên Khánh Linh Bảo Trâm", username: "hs" + i, class_id: "c1", is_active: true, password_plain: "x", level: "5.5", sort_order: 60 + i, created_at: new Date().toISOString() }); };
   const moLop = async p => { await p.locator('nav [data-tab="classes"]').click(); await p.waitForSelector('tr[data-stu="s1"]'); await cho(300); };
