@@ -102,9 +102,9 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   });
   for (const rong of [1366, 390]) thay(`D4 U4: ${rong}px — thanh % của bộ ghi rõ 'mức nhớ' ở dòng gập, chữ nằm gọn trong thanh; dòng từ cũng đọc được là mức nhớ`, { rong, sua: suaNB4 }, async ({ p }, L) => {
     await moEm(p); await p.locator('#dt-body details[data-key="s:b-hocHet"] > summary .s-name').click(); await cho(200);
-    const r = await p.evaluate(() => { const ra = [], ghi = e => getComputedStyle(e, "::after").content, s = document.querySelector('#dt-body details[data-key="s:b-hocHet"]'), o = s.querySelector(".s-bar .membar span"); if (!/mức nhớ/.test(ghi(o))) ra.push("dòng gập: " + ghi(o));
+    const r = await p.evaluate(() => { const ra = [], ghi = e => getComputedStyle(e, "::after").content, s = document.querySelector('#dt-body details[data-key="s:b-hocHet"]'), o = s.querySelector(".s-bar .membar span"); if (!/\u00a0mức nhớ/.test(ghi(o))) ra.push("dòng gập: " + ghi(o));
       if (o.scrollWidth > o.clientWidth + 1 || o.getBoundingClientRect().width > o.parentElement.getBoundingClientRect().width + 1 || o.parentElement.scrollHeight > o.parentElement.clientHeight + 2) ra.push("chữ không vừa thanh");
-      const dau = s.querySelector(".word-head-row"), coDau = dau && dau.getBoundingClientRect().height > 0 && /Mức nhớ/.test(dau.textContent); if (!coDau && !/mức nhớ/.test(ghi(s.querySelector(".word-row .membar span")))) ra.push("dòng từ không nói là % gì"); return ra; });
+      const dau = s.querySelector(".word-head-row"), coDau = dau && dau.getBoundingClientRect().height > 0 && /Mức nhớ/.test(dau.textContent); if (!coDau && !/\u00a0mức nhớ/.test(ghi(s.querySelector(".word-row .membar span")))) ra.push("dòng từ không nói là % gì"); return ra; });
     L.push(...r);
   });
 
