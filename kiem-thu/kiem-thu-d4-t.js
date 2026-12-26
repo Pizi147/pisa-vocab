@@ -1,0 +1,103 @@
+// ĐỢT 4 SAU RÀ SOÁT 25/12 — trang thầy: bố cục NB4, NB5 (kế hoạch docs/superpowers/plans/2026-12-26-dot-4-bo-cuc.md, thầy duyệt mockup 26/12).
+// Chromium thật trên web giả CÓ NHỚ. kiem-thu-mobile.js gọi khối này; chạy riêng: node kiem-thu/kiem-thu-d4-t.js ["NB4|NB5"]
+const { gomPhep, chayRieng, cho, ngayVn } = require("./kiem-thu-d1-e.js"), { moWebGia } = require("./mo-web-gia.js");
+
+module.exports = async function ({ browser, APP, ghi, loc = null }) {
+  const moThay = async ({ rong = 1366, sua = null } = {}) => {
+    const W = await moWebGia({ thuMuc: APP, kho: 27 }), loiJs = [];
+    if (sua) sua(W.DB);
+    const ctx = await browser.newContext({ viewport: { width: rong, height: 844 }, isMobile: rong < 700, hasTouch: rong < 700 }), p = await ctx.newPage();
+    p.setDefaultTimeout(8000); p.on("pageerror", e => loiJs.push(e.message));
+    await p.goto(W.goc + "admin.html?vai=thay", { waitUntil: "load" });
+    await p.waitForFunction(() => _notiDu, null, { timeout: 15000 });
+    return { p, W, DB: W.DB, loiJs, dong: async () => { await ctx.close(); await W.dong(); } };
+  };
+  const { em: thay, chay } = gomPhep({ moEm: moThay, ghi, loc });
+  const gon = t => t.replace(/\s+/g, " ").trim();
+
+  // ---------- NB4 · trang một em ----------
+  // Sáu bộ, mỗi bộ một tình trạng. Từ: [bậc, hẹn ôn lệch mấy ngày, thêm]. Mỗi từ có 5 câu trừ khi ghi thieu (không câu mới = "hết câu").
+  const TEN_DAI = "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu";
+  const BO = {
+    nang: { ten: TEN_DAI, han: -2, tu: [[2, -3], [2, -1], [3, 0], [3, 4, { self_retired: true }], [1, 0, { auto_qua_han: true, next_review_date: null }], null] },
+    viec: { ten: "Bộ có việc", han: 2, tu: [[2, 3, { self_retired: true }], null] },
+    ganhan: { ten: "Bộ gần hạn", han: 2, tu: [[2, 0], [3, 5], null] },
+    hocHet: { ten: "Bộ học hết", han: null, tu: [[2, 0], [3, 5]] },
+    chuaHoc: { ten: "Bộ chưa học", han: 10, tu: [null, null] },
+    thuoc: { ten: "Bộ đã thuộc", han: null, tu: [[5, 9], [5, 9]] }
+  };
+  const suaNB4 = DB => {
+    DB.srs_states = DB.srs_states.filter(r => r.student_id !== "s1"); DB.study_sessions = DB.study_sessions.filter(r => r.student_id !== "s1");
+    DB.vocab_set_assignments.length = 0; DB.vocab_sets.forEach(s => { s.is_published = false; });
+    Object.entries(BO).forEach(([k, b], i) => {
+      DB.vocab_sets.push({ id: "b-" + k, title: b.ten, group_id: DB.vocab_sets[0].group_id, is_published: false, sort_order: 100 + i, description: "" });
+      DB.vocab_set_assignments.push({ id: "ab-" + k, set_id: "b-" + k, class_id: null, student_id: "s1", deadline: b.han === null ? null : ngayVn(b.han), deadline_done: false });
+      b.tu.forEach((t, j) => {
+        const w = `b-${k}-${j}`; DB.vocab_words.push({ id: w, term: `tu${k}${j}`, phonetic: null, set_id: "b-" + k, created_at: new Date().toISOString() });
+        for (let q = 0; q < 5; q++) DB.questions.push({ id: w + "q" + q, word_id: w, kind: "cloze_mc", is_active: true, content: { sentence: "x", answer: "x" } });
+        if (t) DB.srs_states.push({ id: "r-" + w, student_id: "s1", word_id: w, stage: t[0], correct_days: t[0], lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false,
+          next_review_date: ngayVn(t[1]), last_result_date: ngayVn(-5), ...t[2] });
+      });
+    });
+  };
+  const moEm = async p => { await p.evaluate(() => openStudentProgress("s1")); await p.waitForSelector('#dt-body details[data-key="s:b-nang"]', { state: "attached" }); await p.evaluate(() => document.querySelectorAll('#dt-body details[data-key^="f:"]').forEach(d => { d.open = true; })); await cho(200); };
+  const dongBo = (p, k) => p.evaluate(k => { const s = document.querySelector(`#dt-body details[data-key="s:b-${k}"] > summary`), t = e => e.textContent.replace(/\s+/g, " ").trim();
+    return { nhan: [...s.querySelectorAll(".badge")].map(t), alert: t(s.querySelector(".s-alert")), chu: t(s), thanh: !!s.querySelector(".s-bar .membar") }; }, k);
+
+  thay("D4 NB4: dòng bộ gập chỉ có nhãn quá hạn, nhãn việc cần xử lý và thanh %; bộ không có gì cần xử lý ghi một câu tình trạng", { sua: suaNB4 }, async ({ p }, L) => {
+    await moEm(p);
+    const dung = { nang: ["Trễ hạn 2 ngày · 2 từ quá hạn", "1 việc cần xử lý"], viec: ["1 việc cần xử lý"], ganhan: [], hocHet: [], chuaHoc: [], thuoc: [] };
+    const d = n => ngayVn(n).split("-").reverse().slice(0, 2).join("/"), cau = { ganhan: `Còn 1 từ chưa học · hạn ${d(2)} (2 ngày nữa)`, hocHet: "Đã học hết 2 từ", chuaHoc: `Chưa học từ nào · hạn ${d(10)}`, thuoc: "Đã thuộc cả bộ" };
+    for (const k of Object.keys(BO)) { const r = await dongBo(p, k);
+      if (r.nhan.join("|") !== dung[k].join("|")) L.push(`${k}: nhãn ${JSON.stringify(r.nhan)}`); if (cau[k] && r.alert !== cau[k]) L.push(`${k}: "${r.alert}"`);
+      if (/đang học|hôm nay|chờ tới lượt/.test(r.chu)) L.push(`${k}: dòng gập còn số phụ: ${r.chu}`); if (!r.thanh) L.push(k + ": mất thanh %"); }
+  });
+  thay("D4 NB4: mở bộ ra thấy đủ các số cũ (xong bộ, hôm nay, chờ tới lượt, thuộc / đang học / chưa học, hạn, quá hạn từ 2 ngày), không lặp hai nhãn ở dòng tiêu đề", { sua: suaNB4 }, async ({ p, DB }, L) => {
+    const mo = async k => { await p.locator(`#dt-body details[data-key="s:b-${k}"] > summary .s-name`).click(); await cho(150); return gon(await p.evaluate(k => { const d = document.querySelector(`#dt-body details[data-key="s:b-${k}"] > div`).cloneNode(true); d.querySelectorAll(".word-row, .word-head-row").forEach(x => x.remove()); return d.textContent.replace(/·/g, " · "); }, k)); };
+    await moEm(p); const a = await mo("nang");
+    for (const m of [/1 hôm nay/, /0\/6 thuộc/, /đang học/, /· 2 chưa học/, /Hạn học xong .*trễ hạn 2 ngày/, /2 quá hạn \(1 từ đã 2 ngày trở lên, lâu nhất 3 ngày\)/, /1 chờ duyệt/]) if (!m.test(a)) L.push(`bộ nặng thiếu ${m}: ${a}`);
+    if (/việc cần xử lý|2 từ quá hạn/.test(a)) L.push("lặp nhãn của dòng tiêu đề: " + a);
+    const b = await mo("hocHet"); if (!/2\/2/.test(b) || !/1 hôm nay/.test(b)) L.push("bộ học hết: " + b); const c = await mo("thuoc"); if (!/Đã thuộc cả bộ/.test(c)) L.push("bộ đã thuộc: " + c);
+    for (const i of [1, 2, 3]) DB.study_sessions.push({ id: "f" + i, student_id: "s1", kind: "flow", status: "completed", session_date: ngayVn(-i) });
+    await p.evaluate(() => { bustQueryCache(); pgStat = {}; return loadProgressData(); }); await moEm(p);
+    const t = await dongBo(p, "nang"), n = await mo("nang"); if (/từ quá hạn/.test(t.chu) || !/2 chờ tới lượt/.test(n)) L.push(`em giữ chuỗi: "${t.chu}" · mở ra: ${n.slice(0, 200)}`);
+  });
+  for (const rong of [1366, 390]) thay(`D4 NB4: ${rong}px — dòng bộ không tràn, không đè, đọc đủ tên bộ dài; tick ô chọn bộ không mở bộ`, { rong, sua: suaNB4 }, async ({ p }, L) => {
+    await moEm(p); const r = await p.evaluate(() => { const ra = [];
+      if (document.documentElement.scrollWidth > innerWidth) ra.push("trang tràn ngang"); const cot = new Set();
+      for (const s of document.querySelectorAll('#dt-body details[data-key^="s:"] > summary')) { const h = s.getBoundingClientRect(), o = [...s.children].map(e => [e.className, e.getBoundingClientRect()]), ten = s.querySelector(".s-name");
+        o.forEach(([c, b]) => { if (b.right > h.right + 1 || b.left < h.left - 1) ra.push(c + " thò ra ngoài dòng"); }); cot.add(Math.round(s.querySelector(".s-alert").getBoundingClientRect().left));
+        o.forEach(([c, a], i) => o.slice(i + 1).forEach(([d, b]) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) ra.push(`${c} đè ${d}`); }));
+        if (innerWidth > 800 && ten.scrollHeight > ten.clientHeight + 1) ra.push("tên bộ bị cắt: " + ten.textContent); if (innerWidth > 800 && h.height > 50) ra.push(`dòng cao ${Math.round(h.height)}px`); }
+      if (cot.size !== 1) ra.push("nhãn không thẳng cột: " + [...cot]); return ra; });
+    L.push(...r); const o = p.locator('#dt-body details[data-key="s:b-hocHet"] .dt-chk'); await o.click(); await cho(150);
+    if (await p.locator('#dt-body details[data-key="s:b-hocHet"]').evaluate(d => d.open)) L.push("tick mà bộ mở ra"); if (!await o.isChecked() || await p.locator("#sel-count").innerText() !== "2") L.push("tick không ăn");
+  });
+
+  // ---------- NB5 · Lớp & Học sinh ----------
+  const suaNB5 = DB => { for (let i = 0; i < 36; i++) DB.students.push({ id: "t" + i, display_name: i ? "Nguyễn Hoàng Bảo " + i : "Tôn Nữ Hoàng Phương Thảo Nguyên Khánh Linh Bảo Trâm", username: "hs" + i, class_id: "c1", is_active: true, password_plain: "x", level: "5.5", sort_order: 60 + i, created_at: new Date().toISOString() }); };
+  const moLop = async p => { await p.locator('nav [data-tab="classes"]').click(); await p.waitForSelector('tr[data-stu="s1"]'); await cho(300); };
+  const oTienDo = p => p.evaluate(() => location.hash === "#progress/student/s1" && !document.getElementById("pg-view-student").classList.contains("hidden"));
+  for (const rong of [1366, 390]) thay(`D4 NB5: ${rong}px — dòng em không còn nút "Tiến độ" (đầu lớp vẫn có), tên là chỗ bấm ≥ 44px không trùm lên nút nào; •••, Level, tay cầm không mở Tiến độ`, { rong, sua: suaNB5 }, async ({ p }, L) => {
+    await moLop(p); const r = await p.evaluate(() => { const ra = [], the = document.querySelector('[data-class-wrap="c1"]'), nut = o => [...o.querySelectorAll("button")].filter(b => /Tiến độ/.test(b.textContent)).length;
+      const tr = [...the.querySelectorAll("tr[data-stu]")]; if (tr.length < 36) ra.push("dựng sai cảnh: " + tr.length + " em"); if (tr.some(nut)) ra.push(`${tr.filter(nut).length} dòng còn nút Tiến độ`); if (nut(the.querySelector(".lop-dau")) !== 1) ra.push("đầu lớp mất nút Tiến độ");
+      if (document.documentElement.scrollWidth > innerWidth) ra.push("trang tràn ngang");
+      for (const t of tr) { const a = t.querySelector("a"), h = a.getBoundingClientRect(); if (h.height < 44) { ra.push(`${t.dataset.stu}: tên cao ${Math.round(h.height)}px`); break; } if (a.querySelector("button, select, input, .draghandle")) ra.push("nút nằm trong link tên");
+        for (const e of t.querySelectorAll("button, select, .draghandle")) { const b = e.getBoundingClientRect(); if (b.width && b.left < h.right - 1 && h.left < b.right - 1 && b.top < h.bottom - 1 && h.top < b.bottom - 1) ra.push(`${t.dataset.stu}: tên đè ${e.className || e.tagName}`); } }
+      const m = tr.map(t => Math.round(t.querySelector("button").getBoundingClientRect().right)); if (new Set(m).size !== 1) ra.push("nút ••• không thẳng cột"); return ra; });
+    L.push(...r); const tr = p.locator('tr[data-stu="s1"]'); await tr.locator('button[aria-label="Việc khác"]').click(); if (!await p.locator("#hs-menu").isVisible()) L.push("••• không mở menu"); if (await oTienDo(p)) L.push("bấm ••• mà mở Tiến độ"); await p.keyboard.press("Escape");
+    if (rong > 700) { await tr.locator("select").click(); await p.keyboard.press("Escape"); await tr.locator(".draghandle").click(); if (await oTienDo(p)) L.push("bấm Level / tay cầm mà mở Tiến độ"); }
+    else if (!/›/.test(await tr.locator("a b").evaluate(b => getComputedStyle(b, "::after").content))) L.push("điện thoại: tên không có dấu ›");
+    const h = await tr.locator("a").boundingBox(); await p.mouse.click(h.x + 6, h.y + h.height - 4); await cho(400); if (!await oTienDo(p)) L.push("bấm mép dưới tên (tên đăng nhập) không vào Tiến độ");
+  });
+  thay("D4 NB5: đi bằng bàn phím — Tab tới tên thấy viền, Enter mở Tiến độ của đúng em", {}, async ({ p }, L) => {
+    await moLop(p); await p.locator("#hs-sort:visible").focus(); let toi = false;
+    for (let i = 0; i < 12 && !toi; i++) { await p.keyboard.press("Tab"); toi = await p.evaluate(() => !!document.activeElement.closest('tr[data-stu="s1"]') && document.activeElement.tagName === "A"); }
+    if (!toi) return L.push("Tab không tới tên em"); if (await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return c.outlineStyle === "none" || !parseFloat(c.outlineWidth); })) L.push("không thấy viền con trỏ");
+    await p.keyboard.press("Enter"); await cho(400); if (!await oTienDo(p)) L.push("Enter không mở Tiến độ");
+  });
+
+  await chay();
+};
+
+if (require.main === module) chayRieng(module.exports);

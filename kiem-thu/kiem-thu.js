@@ -1911,8 +1911,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const sum = ad.querySelector("#dt-body .set-sum");
     if (!sum) return "không vẽ được dòng bộ nào";
     const soO = sum.children.length + 1;
-    const m = A.css.match(/\.set-sum \{[\s\S]*?grid-template-columns:\s*([^;]+);/);
-    if (!m) return "không tìm thấy grid-template-columns của .set-sum";
+    const m = A.css.match(/\.trang-thay \.set-sum \{\s*grid-template-columns:\s*([^;]+);/);   // NB4 26/12: trang thầy bớt ô số liệu nên có lưới riêng
+    if (!m) return "không tìm thấy grid-template-columns của .trang-thay .set-sum";
     const soCot = m[1].replace(/\w+\([^()]*\)/g, "X").trim().split(/\s+/).length;
     return soO === soCot ? true
       : `${soO} ô (kể cả ▸) nhưng CSS khai báo ${soCot} cột → ô cuối rớt xuống hàng dưới`;
@@ -8966,7 +8966,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
 
   check("dòng bộ bên quản trị KHÔNG hiện hai nhãn cùng nói một con số đến hạn", () => {
     // Ảnh PG gửi: "✅ 30/30" + "🔥 16 từ đến hạn hôm nay" + "🔥 16" — hai cái sau
-    // là cùng một con số. badgeHanBo giữ lại (nó gọn và cùng kiểu với 🟠/🔴 quá hạn),
+    // là cùng một con số. Nhãn gọn "N hôm nay" giữ lại (từ NB4 26/12 nằm ở đầu phần mở),
     // nhãn dài phải tắt bằng gonHan.
     const dai = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, due: 16 })`);
     const gon = S.win.eval(`setSummaryBadge({ total: 30, unfinished: 0, due: 16 }, { gonHan: true })`);
@@ -8974,7 +8974,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     if (/16 từ đến hạn/.test(gon)) return "gonHan không tắt được nhãn dài — vẫn trùng với badge nhỏ";
     if (!/30\/30/.test(gon)) return "bật gonHan làm mất luôn dấu tick xong bộ";
     // và trang quản trị phải THẬT SỰ truyền gonHan vào
-    return /setSummaryBadge\(si\.sum, \{ gonHan: true \}\)/.test(A.src)
+    return /setSummaryBadge\(\{ \.\.\.si\.sum, od: 0 \}, \{ gonHan: true \}\)/.test(A.src)
       ? true : "dòng bộ bên quản trị chưa truyền gonHan — hai nhãn vẫn nằm cạnh nhau";
   });
 
@@ -15265,12 +15265,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const soCot = m[1].replace(/\w+\([^()]*\)/g, "X").trim().split(/\s+/).length;
     return soO === soCot ? true : `${soO} ô nhưng CSS khai báo ${soCot} cột → ô cuối rớt dòng`;
   });
-  check("M3 — dòng BỘ có badge tách quá hạn 1 ngày với ≥2 ngày", () => {
-    if (!/function badgeHanBo/.test(A.src)) return "chưa có badgeHanBo";
-    const m = A.src.match(/function badgeHanBo[\s\S]*?\n    \}/);
-    if (!/d === 1/.test(m[0])) return "không tách riêng mức quá hạn 1 ngày";
-    return /badgeHanBo\(si\.rs, /.test(A.src) ? true : "chưa gắn vào dòng bộ";
-  });
+  // NB4 26/12: hai mức nằm ở đầu phần mở của bộ, không còn là nhãn ở dòng gập (số thật: phép "D4 NB4: mở bộ ra…").
+  check("M3 — phần mở của BỘ tách số từ quá hạn từ 2 ngày trở lên", () =>
+    /overdueDays\(r\._srs\) >= 2/.test(A.src) && /từ đã 2 ngày trở lên/.test(A.src) ? true : "không tách riêng mức quá hạn từ 2 ngày");
   check("M1 — mô tả bộ xuống dòng riêng, cắt gọn 1 dòng", () => {
     if (!/class="muted set-mota"/.test(A.src)) return "mô tả chưa tách ra";
     const m = A.css.match(/\.set-mota \{[^}]*\}/);

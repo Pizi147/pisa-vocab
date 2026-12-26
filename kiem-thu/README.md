@@ -43,6 +43,7 @@ Hàm phải trả về `true` (đạt), hoặc `false` / một chuỗi mô tả 
 
 | Tệp | Để làm gì |
 |---|---|
+| `kiem-thu-d4-t.js` | khối phép thử "D4 NB4 / NB5" trang thầy (bố cục); chạy riêng: `node kiem-thu/kiem-thu-d4-t.js "NB4\|NB5"` |
 | `kiem-thu-d3-e.js` | khối phép thử "D3 …" phía em (chữ, nút, bàn phím); chạy riêng: `node kiem-thu/kiem-thu-d3-e.js "B4\|A14"` |
 | `kiem-thu-d2-e.js` | khối phép thử "D2 …" phía em (số khớp nhau); dùng chung dụng cụ `dungCu` / `gomPhep` của `kiem-thu-d1-e.js`; chạy riêng: `node kiem-thu/kiem-thu-d2-e.js "A19\|B1"` |
 | `kiem-thu-d1-e.js` | khối phép thử "D1 …" phía em (web giả, mạng hỏng / chậm) — nằm trong bộ trình duyệt, chạy riêng được: `node kiem-thu/kiem-thu-d1-e.js "A3\|B5"` |

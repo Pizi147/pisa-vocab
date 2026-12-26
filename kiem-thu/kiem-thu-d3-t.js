@@ -57,7 +57,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   const modalMo = p => p.locator("#modal-root .modal").count(), hoiBo = p => p.locator("[data-dlg]", { hasText: "Bỏ thay đổi chưa lưu?" });
   thay("D3 B29: 'Tên A → Z' xếp theo tên gọi ở Lớp & HS, Tiến độ, ô chọn em khi giao; tên một chữ, có dấu, trùng tên gọi thì theo họ", { sua: DB => { DB.students.filter(s => s.class_id === "c1").forEach(s => { s.class_id = "c2"; }); ["Lê Ý", "Trần Văn Đức", "Nguyễn Ánh", "Dũng", "Phạm An", "Bùi An", "Vũ Tú Anh"].forEach((t, i) => them(DB, "t" + i, t)); } }, async ({ p }, L) => {
     const dung = "Bùi An|Phạm An|Vũ Tú Anh|Nguyễn Ánh|Dũng|Trần Văn Đức|Lê Ý", xem = (noi, ds) => { if (ds.join("|") !== dung) L.push(`${noi}: ${ds.join("|")}`); };
-    await p.evaluate(async () => { showTab("classes", { noLoad: true }); await loadClasses(); chonLop("c1"); await doiSapXepHS("name"); }); xem("Lớp & HS", await p.locator('#cls-cards [data-class="c1"] tr td:first-child a').allInnerTexts());
+    await p.evaluate(async () => { showTab("classes", { noLoad: true }); await loadClasses(); chonLop("c1"); await doiSapXepHS("name"); }); xem("Lớp & HS", await p.locator('#cls-cards [data-class="c1"] tr td:first-child a b').allInnerTexts());
     await p.evaluate(async () => { await openClassProgress("c1"); const o = document.getElementById("pgc-sort"); o.value = "name"; renderClassStudents(); }); xem("Tiến độ", await p.locator("#pgc-students .stu-id b").allInnerTexts());
     await p.evaluate(async () => { await loadSets(); await quickAssign("set1"); const o = document.getElementById("qa-class"); o.value = "c1"; qaFilter(); }); xem("Giao nhanh", (await p.locator("#qa-student option").allTextContents()).slice(1).map(x => x.replace(/ \(.*/, "")));
   });

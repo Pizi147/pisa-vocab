@@ -4241,8 +4241,7 @@ body.dt-dang-choi { overflow: hidden; }
   .trang-game input:not([type=checkbox]):not([type=radio]) { min-height: 44px; }
   /* tiêu đề thẻ gập ("Cài đặt bộ", "Ai được học bộ này?", "Thêm từ mới") cao 25px */
   .trang-thay details.card > summary { padding-top: 10px; padding-bottom: 10px; }
-  /* tên em (Lớp & HS), "✕ bỏ gán", "Xem lại các mục đã ẩn": chữ nhỏ trong dòng → nới vùng chạm */
-  .trang-thay tr[data-stu] td > a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* "✕ bỏ gán", "Xem lại các mục đã ẩn": chữ nhỏ trong dòng → nới vùng chạm */
   .trang-thay .assign-row a, .trang-thay #bell-panel a.muted { display: inline-block; padding: 12px 0; margin: -12px 0; }
   .trang-thay .bell-panel .noti .n-x { width: 44px; height: 44px; }
   /* liên kết đường dẫn (Tiến độ › Lớp 8A1): nới vùng chạm, không đẩy dòng */
@@ -4348,3 +4347,25 @@ body.dt-dang-choi { overflow: hidden; }
 /* Lời nhắc kho ở Cài đặt: khối gập cho người hỗ trợ đủ 44px để chạm (B18) */
 .trang-thay #cfg-kho summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .trang-thay #cfg-kho p { margin: 0; }
+
+/* =====================================================================
+   ĐỢT 4 T — trang thầy: bố cục (thầy duyệt mockup 26/12/2026)
+   ===================================================================== */
+/* NB4 — dòng bộ ở trang một em: ▸ · ô tick · tên · nhãn / câu tình trạng · thanh % = NĂM ô (không có .s-stat như trang em).
+   Cột nhãn rộng cố định để nhãn các dòng thẳng một hàng dọc. ≤ 820px giữ lưới xếp dọc chung. */
+@media (min-width: 821px) { .trang-thay .set-sum { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 430px) 132px; } }
+.trang-thay .set-sum .s-tinh { color: var(--muted); font-size: .88rem; }
+.trang-thay .bo-chi-tiet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin: 0 0 var(--s-2); }
+.trang-thay .bo-chi-tiet .badge { margin: 0; }
+/* NB5 — Lớp & Học sinh: chỗ bấm tên cao ≥ 44px, tay cầm nằm ngoài */
+.trang-thay .o-ten { display: flex; align-items: center; gap: var(--s-1); }
+.trang-thay .ten-em { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 44px; padding: 0 var(--s-2); border-radius: var(--r-sm); }
+.trang-thay .ten-em:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.trang-thay .ten-em .muted { font-size: .82rem; line-height: 1.4; }
+.trang-thay .trung-ten { padding-left: 34px; font-size: .82rem; }
+@media (min-width: 601px) { .trang-thay td.o-viec { width: 1%; text-align: right; white-space: nowrap; } }
+@media (max-width: 600px) {
+  .trang-thay .ten-em, .trang-thay .trung-ten { padding-left: 0; }
+}
+/* máy cảm ứng không rê chuột được: dấu › nói tên là chỗ bấm; trình đọc màn hình không đọc dấu này */
+@media (max-width: 600px), (hover: none) and (pointer: coarse) { .trang-thay .ten-em b::after { content: "\a0›" / ""; color: var(--muted); font-weight: 400; } }

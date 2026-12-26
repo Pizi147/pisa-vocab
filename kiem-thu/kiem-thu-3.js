@@ -2478,13 +2478,14 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     await lam("Cho nghỉ", () => lamHangLoat("retire", [w[4]])); await lam("Cho học lại", () => k2(`khoiPhucTuDaBo('${w[4]}')`)); await lam("Đưa tiến độ về 0", () => lamHangLoat("reset", [w[5]]));
     return xetLoi(loi);
   }));
-  const dongBo = () => { const d = k2d.querySelector('#dt-body details[data-key="s:set1"]'); return chuNDT(d?.querySelector(".s-alert")); };
+  // dòng gập (nhãn) + đầu phần mở (số chi tiết), không gồm dòng từ — NB4 26/12
+  const dongBo = () => { const d = k2d.querySelector('#dt-body details[data-key="s:set1"]'); if (!d) return ""; d.open = true; k2(`dungBoDangMo(document.getElementById("dt-body"), document.querySelector('#dt-body details[data-key="s:set1"]'))`); return [".s-alert", ".bo-chi-tiet", ".bo-chi-tiet + .stat-line"].map(o => chuNDT(d.querySelector(o))).join(" · "); };
   await check("D2 A67: trang một em — số từ quá hạn ở ô đầu trang = dòng bộ = bộ lọc 'Quá hạn' = nhãn từng từ; từ chờ tới lượt ghi là chờ, không ghi quá hạn", () => voiKhoK2(async () => {
     const loi = []; DB.vocab_set_assignments.length = DB.study_sessions.length = 0; DB.vocab_set_assignments.push({ id: "a67", set_id: "set1", class_id: null, student_id: "t7", deadline: null, deadline_done: false }); themEm("t7", "Em Bảy"); themLuot("t7", 1);
     const w = themTuEm("t7", 0, { next_review_date: ds(-2) }); const nhan = () => chuNDT([...k2d.querySelectorAll("#dt-body .word-row")].find(r => r.textContent.includes("tut70"))?.querySelector(".w-state"));
     const xem = async (canh, dung) => { await docLaiEm("t7"); k2("resetDetailFilter()"); const o = parseInt(oSoEm()["Từ đã quá hạn"]), bo = dongBo(), quaHan = /quá hạn/.test(bo); k2d.getElementById("dt-status").value = "overdue"; k2("renderDetail()"); const loc = k2("cur._visible.length || 0"), l = k2d.querySelectorAll("#dt-body .word-row").length; k2d.getElementById("dt-status").value = ""; k2d.getElementById("dt-search").value = "tut70"; k2("renderDetail()"); const n = nhan(); k2("resetDetailFilter()");
       if (o !== dung || quaHan !== dung > 0 || l !== dung || /quá hạn/.test(n) !== dung > 0) loi.push(`${canh}: ô ${o} · dòng bộ "${bo}" · lọc ${l} từ · nhãn từ "${n}"`); return { bo, n }; };
-    const a = await xem("em bỏ quên 2 ngày", 1); if (!/1 quá hạn ≥2 ngày/.test(a.bo)) loi.push("dòng bộ: " + a.bo);
+    const a = await xem("em bỏ quên 2 ngày", 1); if (!/1 từ quá hạn/.test(a.bo) || !/1 quá hạn \(1 từ đã 2 ngày trở lên/.test(a.bo)) loi.push("dòng bộ: " + a.bo);
     for (const d of [1, 2, 3]) DB.study_sessions.push({ id: "f67" + d, student_id: "t7", kind: "flow", status: "completed", session_date: ds(-d) });
     const b = await xem("em giữ chuỗi cả 2 ngày", 0); if (!/1 chờ tới lượt/.test(b.bo) || !/chờ tới lượt/.test(b.n)) loi.push(`chờ tới lượt: dòng bộ "${b.bo}", từ "${b.n}"`);
     return xetLoi(loi);
