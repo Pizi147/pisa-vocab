@@ -9,7 +9,7 @@
 |---|---|
 | A39 | Hộp "Các mục đã ẩn" vẽ lại tại chỗ sau Hiện lại; mở chuông về đầu danh sách; không có gì ẩn thì dòng "Xem lại…" không hiện |
 | A40 | Hộp Dời hạn ghi bộ · giao cho ai · hạn cũ (`_asgLa`); bỏ ✅ 😴; ✕ của bảng bên dùng `title` nên không bị cắt; ô "?" thêm "hoặc xong hết phần ôn". Dấu cách thừa: **đã xong ở D2 (U10)**, phép thử `D2 U10` còn xanh |
-| B18 | Lời nhắc kho rời chuông / Việc cần làm, sang Cài đặt (`ghiKhoCaiDat`): câu chữ thường + hậu quả; tên file trong khối gập "Dành cho người hỗ trợ". Bỏ `KHONG_AN_DUOC` |
+| B18 | Lời nhắc kho rời chuông / Việc cần làm, sang Cài đặt (`ghiKhoCaiDat`): câu chữ thường + hậu quả; tên file trong khối gập "Dành cho người hỗ trợ". Ca nặng vẫn có ở chuông: xem mục 1 dưới |
 | A74 | Một băng khi cả Tổng quan lẫn chuông đọc hụt; khung xám thành "Chưa tải được", Việc cần làm ghi "chưa tải được" + Thử lại; khối biểu đồ hết chữ máy |
 | D2b | Việc "từ chưa có nghĩa" ghi tên bộ; việc chờ duyệt ghi "1 từ đã học, 1 từ chưa học", mức giữ nguyên |
 | A48 | "cả lớp đều đặn" ở lớp chưa có em: **đã xong ở đợt 2** (có `!act.length`, xem mã + ảnh). Hộp xoá lớp rỗng không còn nói "các em" |
@@ -51,10 +51,18 @@
 `style.css`: khối "ĐỢT 3 T" cuối tệp; sửa một luật có sẵn (`.vnh-nut`, chỉ trang thầy dùng). `.ch-daiso` 12 px viết chung cho cả hai trang; lúc gộp, dòng `.trang-hs .ch-daiso.to` của E thành thừa, bỏ được.
 
 ## Điều phối xem lại
-1. **B18**: kho thiếu file nặng (các em không làm bài được / mất kết quả) nay cũng chỉ báo ở Cài đặt, nơi thầy ít mở. Làm đúng lời khuyên đã duyệt; nếu muốn, giữ riêng trường hợp nặng ở chuông.
+1. **B18** (điều phối quyết 26/12, sau khi gộp): ca nặng (các em không làm bài được / mất kết quả) có một việc Gấp ở chuông + Việc cần làm, lời thường, không ẩn được, nút "Mở Cài đặt". Ca nhẹ chỉ ở Cài đặt.
 2. **B29**: bản in cả lớp nay in theo tên gọi, không theo thứ tự thầy kéo tay.
 3. Enter trong ô tên lớp để trống: hộp đứng yên nhưng không hiện lời báo (`promptBox` ở `common.js`), bấm Lưu thì có báo.
 4. Phép thử cũ đổi kỳ vọng theo mục đã duyệt: kho thiếu file (B18), chọn nhiều khi giao (B27), "Kho chung" (B24), "trọng số" (B30), tên em mẫu ở `D1 X2` (B29).
+
+## Sau khi gộp (d0ec851): B18 ca nặng + `/code-review` R1–R3
+| Mã | Sửa |
+|---|---|
+| B18 | Xem mục 1 ở trên. Phép thử thêm ca bản 14, 17 (nặng) và 18 trở lên (nhẹ) trong `kiem-thu.js` |
+| R1 | `promptBox` (`common.js`, điều phối cho phép): Esc / chạm ngoài khi chữ khác ban đầu thì hỏi, "Ở lại" trả nguyên hộp. Nút Hủy không hỏi. Trang em hiện không gọi `promptBox` |
+| R2 | `roiPanel` xét ô nhập trong panel; ô tròn nhớ cả nhóm. Giao thêm từ chỉ tính từ đã tick, không tính ô tìm / ô lọc |
+| R3 | `doBulkAssign` bỏ em thuộc lớp đã tick, báo "2 em đã có trong lớp được giao nên không giao riêng" |
 
 ## Lệnh kiểm
 - `REQUIRE_SQL=1 REQUIRE_BROWSER=1 npm run test:ci` → mã thoát 0: logic 1324 · SQL 186 · trình duyệt 488 · sao lưu 15, 0 lỗi (chạy trên 0e8e387).

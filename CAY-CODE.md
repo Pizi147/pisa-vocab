@@ -352,6 +352,7 @@ cuối cùng. Đừng quay lại kiểu "xoá sạch rồi chèn lại".
 | Xem như học sinh thấy (chỉ đọc) | `XEM NHƯ HỌC SINH THẤY` |
 | Bảng lệnh ⌘K | `BẢNG LỆNH` |
 | Cài đặt báo kho chưa chạy đủ file .sql | `ghiKhoCaiDat` (đi qua `khoThieuFile`) |
+| Ca nặng (em không làm bài được / mất kết quả): việc Gấp ở chuông, không ẩn được | `khothieu` · `laKhongAnDuoc` |
 | In báo cáo từng em (A4) / cả lớp (mỗi em một trang) | `IN BÁO CÁO HỌC SINH` · `duLieuBaoCao` · `trangBaoCaoHtml` · `dungBaoCao` · `inBaoCaoEm` / `inBaoCaoLop` · CSS `BÁO CÁO IN ĐƯỢC` (`#in-bao-cao`, `body.dang-in`) |
 | Chuông gọn: nhóm Gấp / Nên làm / Khi rảnh, 1 câu + 1 hành động | `notiNhomHtml` · `notiHtml` · CSS `CHUÔNG THÔNG BÁO GỌN` |
 

@@ -4630,7 +4630,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   const chuongKho = async () => {
     await A.win.eval(`loadNotifications(true)`);
     // D3 B18 (thầy duyệt 25/12): lời nhắc kho dời từ chuông vào Cài đặt
-    if (A.win.eval(`/SQL|Supabase|kho dữ liệu/i.test(document.getElementById("bell-body").textContent + document.getElementById("action-center").textContent)`))
+    // chuông chỉ còn ca nặng, và không bao giờ có chữ máy
+    if (A.win.eval(`/SQL|Supabase/i.test(document.getElementById("bell-body").textContent + document.getElementById("action-center").textContent)`))
       return ["chuông / Việc cần làm vẫn nhắc chuyện kho"];
     const h = A.win.document.getElementById("cfg-kho").innerHTML;
     return h && !/Chưa kiểm tra được/.test(h) ? [h] : [];
@@ -4758,7 +4759,24 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; RPC_LOI_VER = cuLoi; }
   });
 
-  // Lời nhắc kho nằm ở Cài đặt (D3 B18) nên không nút nào của chuông làm nó biến mất được.
+  await check("D3 B18: ca NẶNG (các em không làm bài được / mất kết quả học) là việc Gấp ở chuông + Việc cần làm, lời thường, không ẩn được; ca nhẹ thì chỉ ở Cài đặt", async () => {
+    const cuBat = RPC_BAT, cuVer = RPC_VER, loi = [], d = A.win.document, cf = A.win.confirmBox;
+    const xem = async () => { await A.win.eval(`loadNotifications(true)`); return JSON.parse(A.win.eval(`JSON.stringify(_notis.filter(n => n.key === "khothieu").map(n => ({ lv: n.lv, i: _notis.indexOf(n), chu: n.html.replace(/<[^>]+>/g, "") })))`))[0]; };
+    try {
+      RPC_BAT = true;
+      for (const [ver, mong] of [[14, /Kho dữ liệu cần cập nhật — các em có thể chưa làm bài được\. Nhắn người hỗ trợ\./], [17, /một phần kết quả học của các em có thể bị mất\. Nhắn người hỗ trợ/]]) {
+        RPC_VER = ver; const n = await xem(); if (!n) { loi.push(`bản ${ver}: chuông im`); continue; }
+        if (n.lv !== 2 || !mong.test(n.chu) || /SQL|Supabase/.test(n.chu)) loi.push(`bản ${ver}: mức ${n.lv}, ${n.chu}`);
+        if (!mong.test(d.getElementById("action-center").textContent)) loi.push(`bản ${ver}: không có ở Việc cần làm`);
+        if (d.querySelectorAll("#bell-body .noti")[n.i]?.querySelector(".n-x")) loi.push("còn nút ✕");
+        A.win.confirmBox = async () => true; await A.win.eval(`markAllNotisDone()`); A.win.confirmBox = cf; if (!await xem()) loi.push(`bản ${ver}: ẩn hết là mất`); A.win.eval(`localStorage.removeItem(NOTI_STORE)`);
+      }
+      for (const ver of [18, A.win.eval("KHO_CAN_BAN")]) { RPC_VER = ver; if (await xem()) loi.push(`bản ${ver}: ca nhẹ mà chuông vẫn nhắc`); }
+      return loi.length ? loi.join(" · ") : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; A.win.confirmBox = cf; A.win.eval(`localStorage.removeItem(NOTI_STORE)`); }
+  });
+
+  // Lời nhắc ở Cài đặt (D3 B18): không nút nào của chuông làm nó biến mất được.
   await check("D3 B18: 'Đã xử lý hết' ở chuông không làm mất lời nhắc kho ở Cài đặt; lời nhắc là chữ thường, tên file nằm trong phần dành cho người hỗ trợ", async () => {
     const cuBat = RPC_BAT, cuVer = RPC_VER;
     try {

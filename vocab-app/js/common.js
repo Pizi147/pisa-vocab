@@ -554,6 +554,16 @@ function promptBox(opts) {
     const val = () => root.querySelector("#dlg-input").value;
     let dangLuu = false;
     const huy = () => { if (!dangLuu) done(null); };
+    // Esc / chạm ra ngoài lúc đã gõ khác ban đầu: hỏi trước (D3 R1). Nút "Hủy" thì không hỏi — thầy đã nói rõ là bỏ.
+    // confirmBox dùng chung #dlg-root nên cất nguyên hộp này đi rồi đặt lại, chữ đã gõ còn nguyên.
+    let goc = null;
+    const roi = async () => {
+      if (dangLuu || val() === goc) return huy();
+      const hop = root.firstElementChild;
+      document.removeEventListener("keydown", onKey);
+      if (await confirmBox({ title: "Bỏ thay đổi chưa lưu?", danger: true, okText: "Bỏ thay đổi", cancelText: "Ở lại", message: "Phần vừa sửa chưa được lưu." })) return done(null);
+      root.replaceChildren(hop); document.addEventListener("keydown", onKey); hop.querySelector("#dlg-input").focus();
+    };
     const nhan = async v => {
       if (!o.luu) return done(v);
       if (dangLuu) return;
@@ -569,7 +579,7 @@ function promptBox(opts) {
       i.after(p); i.setAttribute("aria-invalid", "true"); i.focus();
     };
     const onKey = e => {
-      if (e.key === "Escape") huy();
+      if (e.key === "Escape") roi();
       // đang đứng trên nút (vd "Hủy") thì để nút tự xử Enter, đừng lưu hộ
       if (e.key === "Enter" && o.type !== "textarea" && !(e.target && e.target.closest && e.target.closest("button"))) {
         const v = val().trim(); if (v) nhan(v);
@@ -594,7 +604,8 @@ function promptBox(opts) {
     giuHopThoai(root.querySelector(".modal-back"));
     root.querySelector("[data-yes]").onclick = () => { const v = val(); nhan(o.allowEmpty || o.luu ? v.trim() : (v.trim() ? v.trim() : null)); };
     root.querySelector("[data-no]").onclick = huy;
-    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) huy(); };
+    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) roi(); };
+    goc = val();
     document.addEventListener("keydown", onKey);
     setTimeout(() => { const i = root.querySelector("#dlg-input"); i?.focus(); i?.select?.(); }, 30);
   });
