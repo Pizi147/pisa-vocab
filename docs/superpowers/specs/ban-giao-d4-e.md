@@ -1,6 +1,6 @@
 # Bàn giao D4-E — trang em, đợt 4 "bố cục" (NB2, NB3, NB6)
 Nhánh `claude/d4-e` (từ `claude/compassionate-rubin-t1n5qm`, 4a49914). Kế hoạch: docs/superpowers/plans/2026-12-26-dot-4-bo-cuc.md.
-Xong M1–M3 (tham chiếu + mockup). **DỪNG chờ thầy duyệt**, chưa code. Không sửa vocab-app/, không PR, không tăng CACHE.
+Thầy duyệt mockup 26/12 ("Duyệt cả 5 màn"). **M5 xong**: code + phép thử + bản gói. Không PR, không tăng CACHE, không SQL, không sửa admin.html.
 
 ## Xem mockup
 - `thiet-ke/2026-12-26-dot-4/nb2-lam-bai.html` · `nb3-ket-qua.html` · `nb6-chi-tiet-bo.html` (khung chung: `khung-e.js`, `khung-e.css`). CSS thật của web; phần đề xuất nằm trong thẻ `<style>` của từng tệp, dưới `html.sau`.
@@ -30,9 +30,28 @@ Xong M1–M3 (tham chiếu + mockup). **DỪNG chờ thầy duyệt**, chưa cod
 - 21st.dev: [Questionnaire](https://21st.dev/@aadixc0de/components/questionnaire) và [Multi-Select Questionnaire](https://21st.dev/@sean0205/components/c-questionnaire-2): đáp án là hàng cả chiều ngang, Bỏ qua / Tiếp ở hàng riêng dưới cùng. [Go back](https://21st.dev/@originui/components/button): mũi tên kèm chữ nói về đâu. Tìm "quiz result retry" không có mẫu hợp; NB3 theo màn kết quả Ôn tập của web.
 - Vùng ngón cái: [Smashing Magazine](https://www.smashingmagazine.com/2016/09/the-thumb-zone-designing-for-mobile-users). Khung phản hồi đừng che đáp án: [screensdesign](https://screensdesign.com/articles/mobile-quiz-wrong-answer-feedback-ux/). Hai bài này mới đọc qua tóm tắt tìm kiếm. Không tìm được nguồn nói Duolingo / Quizlet đặt đáp án ở đâu.
 
-## Còn lại — M5, sau khi thầy duyệt
-- NB2: chép khối CSS (bỏ `html.sau`) vào style.css; JS chỉ thêm đoạn cuộn khi sai (`cuonDu`). Sửa style.css thì chạy `node kiem-thu/tach-css-dang-nhap.js`.
-- NB3: `startExerciseSession` (engine3.js, dùng chung → **nhắn điều phối**) cần nhận "chỉ các từ này" cho 7 dạng không giới hạn; hiện chỉ dạng `limited` lọc từ sai. Kiểm: lượt làm lại không đổi lịch ôn.
-- NB3, đếm N: `sessionWrongWords` lấy kết quả CUỐI của mỗi từ. Từ nhiều nghĩa sai nghĩa 1, đúng nghĩa 2 thì không có trong danh sách dù ô "sai" ghi 1. N và "Đọc lại N từ" phải cùng một danh sách; cần phép thử cho ca này.
-- NB6: `setCrumb` bỏ phần fcmodes / modes trên điện thoại (máy tính giữ); nút ⌄ ẩn từ 768px, `aria-expanded`, đo lại khi xoay máy.
-- Phép thử `D4 NB2/NB3/NB6:` đỏ → xanh, máy kiểm đủ bộ. Chưa thử trên điện thoại thật.
+## M5 — đã code
+| Mã | Ở đâu |
+|---|---|
+| NB2 | `style.css` khối "Đợt 4 E" cuối tệp. `hienPhanHoi`: khung sai / khung lưu hụt che đáp án thì cuộn vừa đủ (câu đúng thì không). `renderQuestion`: câu mới về đầu màn |
+| NB3 | `_renderDoneThat` (nút, số), `chuSaiBoQua` dùng chung với Ôn tập, `moBaiTap` / `startMode` nhận thêm `chiTu` |
+| NB6 | `.ten-bo` + `doTenBo` (gập 2 dòng, ⌄); `.nut-ve.co-ten` ở hai màn chọn; điện thoại ẩn `#crumb` bằng CSS, máy tính giữ |
+
+### Đổi trong engine3.js (dùng chung — điều phối / T cần biết)
+- `startExerciseSession(…, anhMucOn, chiTu = null)`: tham số thứ 5, mảng mã từ, chỉ cho dạng không giới hạn lượt. Lời gọi cũ chạy y như trước.
+- `sessionResults` trả thêm `tu: { mã từ: "wrong" | "skipped" }`.
+- `sessionWrongWords(…, ids = null)`: có `ids` thì không đọc lại lượt trả lời. Bài ôn không truyền, giữ luật cũ.
+
+### Khác mockup / điều chưa chắc
+1. Nối từ, dưới 4 từ sai: không đủ cặp để nối nên web mượn thêm từ trong bộ cho đủ 4; dòng phụ của nút ghi "Kèm vài từ khác cho đủ cặp nối". Mockup chưa có ca này, thầy chưa xem chữ này.
+2. Bài tập: từ nhiều nghĩa sai một nghĩa, đúng nghĩa kia nay tính là chưa đúng (nút và "Đọc lại" cùng số). Bài ôn vẫn theo kết quả cuối của từ, là luật học nên không đổi.
+3. Lượt làm lại tính là một lượt mới của dạng ("Xong lượt 2!"). Lịch ôn vẫn chỉ đổi ở lần làm đầu trong ngày: từ mới bị Bỏ qua thì lần làm lại mới là lần đầu, theo luật cũ.
+4. Chưa thử điện thoại thật.
+
+### Phép cũ đã đổi
+kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; số giả của "màn kết thúc" thêm `tu`. chup-man-hinh.js: màn `xong-bai` thêm `tu`.
+
+## Kiểm (26/12, mọi lệnh mã thoát 0)
+- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6"]` (~8 giây): 11 phép. Trên bản cũ 10 phép đỏ; phép "dạng gõ giữ nguyên" chỉ để canh, không đỏ trên bản cũ.
+- Bốn phần của `test:ci` chạy riêng, cùng lúc cho nhanh: logic 1325/1325 · SQL (REQUIRE_SQL=1) · trình duyệt 526/526 (REQUIRE_BROWSER=1) · sao lưu. `test:mobile:goi` 526/526.
+- Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.
