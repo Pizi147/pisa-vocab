@@ -43,15 +43,22 @@ Thầy duyệt mockup 26/12 ("Duyệt cả 5 màn"). **M5 xong**: code + phép t
 - `sessionWrongWords(…, ids = null)`: có `ids` thì không đọc lại lượt trả lời. Bài ôn không truyền, giữ luật cũ.
 
 ### Khác mockup / điều chưa chắc
-1. Nối từ, dưới 4 từ sai: không đủ cặp để nối nên web mượn thêm từ trong bộ cho đủ 4; dòng phụ của nút ghi "Kèm vài từ khác cho đủ cặp nối". Mockup chưa có ca này, thầy chưa xem chữ này.
+1. Nối từ, dưới 4 từ sai: không đủ cặp để nối nên web mượn thêm từ trong bộ cho đủ 4 (từ em đã học trước). Từ mượn chỉ để đủ cặp, không chấm, không ghi gì (R2); dòng phụ của nút ghi "Kèm vài từ khác cho đủ cặp nối". Mockup chưa có ca này, thầy chưa xem chữ này.
 2. Bài tập: từ nhiều nghĩa sai một nghĩa, đúng nghĩa kia nay tính là chưa đúng (nút và "Đọc lại" cùng số). Bài ôn vẫn theo kết quả cuối của từ, là luật học nên không đổi.
 3. Lượt làm lại tính là một lượt mới của dạng ("Xong lượt 2!"). Lịch ôn vẫn chỉ đổi ở lần làm đầu trong ngày: từ mới bị Bỏ qua thì lần làm lại mới là lần đầu, theo luật cũ.
 4. Chưa thử điện thoại thật.
+
+### Sửa sau /code-review (R1, R2 — đã gộp nền 3cd6d5d, CACHE v203)
+- **R1** Từ sai có hai nghĩa: trước đây nghĩa thứ hai rơi khỏi bài và web báo nhầm "chưa có câu mới … nhắn thầy/cô". Nay `buildMatchingItems(pool, mode, muon)` có nhánh `xepLamLai`: mỗi nghĩa có chỗ trong một nhóm, chia đều rồi mới mượn. Lượt làm lại không báo thiếu câu. Không truyền `muon` thì xếp như cũ.
+- **R2** Từ mượn trước đây bị chấm như câu thật (đổi bậc, lịch, số từ mới). Nay dòng mượn trong câu là `{ word_id: null, muon: <mã từ> }`; `finishMatching` và `submitMatchingGroup` bỏ qua. Kho không đòi lượt trả lời cho dòng không có mã từ (`phien_con_thieu`, V15/V16) nên buổi vẫn đóng; KT13 của kiem-thu-sql-v15.sql có thêm dòng mượn để canh. Không cần SQL mới.
+- Còn lại: từ 4 từ sai trở lên mà có từ hai nghĩa thì vẫn có thể phải mượn, trong khi dòng phụ của nút ghi "Chỉ hỏi lại từ chưa đúng".
+
+- **Lỗi có sẵn, em không sửa:** lượt thường (đủ bộ) của Nối từ, bộ có 5k + 1 từ (6, 11, 16…) thì từ cuối không vào nhóm nào và web cũng báo "chưa có câu mới". Suy từ đọc `buildMatchingItems`: các nhóm đã đủ 5 thì từ lẻ không chen được. Cần điều phối quyết có làm không.
 
 ### Phép cũ đã đổi
 kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; số giả của "màn kết thúc" thêm `tu`. chup-man-hinh.js: màn `xong-bai` thêm `tu`.
 
 ## Kiểm (26/12, mọi lệnh mã thoát 0)
-- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6"]` (~8 giây): 11 phép. Trên bản cũ 10 phép đỏ; phép "dạng gõ giữ nguyên" chỉ để canh, không đỏ trên bản cũ.
-- Bốn phần của `test:ci` chạy riêng, cùng lúc cho nhanh: logic 1325/1325 · SQL (REQUIRE_SQL=1) · trình duyệt 526/526 (REQUIRE_BROWSER=1) · sao lưu. `test:mobile:goi` 526/526.
+- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6|R1|R2"]`: 14 phép. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ).
+- Sau khi sửa R1, R2 chạy lại: @@KQ@@. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
 - Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.

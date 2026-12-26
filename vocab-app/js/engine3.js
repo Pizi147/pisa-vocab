@@ -1899,7 +1899,10 @@ function checkTyped(input, item) {
   return chuanChinhTa(item.term) === a;
 }
 
-function buildMatchingItems(pool, mode) {
+// muon (lượt làm lại từ sai, D4 R1 · R2): mảng từ được MƯỢN cho đủ cặp nối. Có muon thì pool chỉ còn vài từ, xếp kiểu khác — xem
+// xepLamLai. Dòng mượn mang word_id: null + muon: mã từ → không ai ghi lượt trả lời cho nó: finishMatching và submitMatchingGroup
+// bỏ qua dòng không có word_id, kho cũng không đòi (phien_con_thieu, V15/V16). Luật học của từ mượn không đổi.
+function buildMatchingItems(pool, mode, muon = null) {
   // Mỗi "câu" là 1 nhóm 4-5 cặp.
   //
   // ⚠️ XÁC ĐỊNH — KHÔNG SHUFFLE. Cùng một pool luôn ra cùng cách chia nhóm, nên:
@@ -1936,6 +1939,27 @@ function buildMatchingItems(pool, mode) {
     const label = normTyped(termWithPos(s.term, s.pos));
     return !group.some(g => g.word_id === s.word_id || normTyped(g.label) === label);
   };
+
+  // Mỗi NGHĨA của từ sai đều phải có chỗ (hai nghĩa một từ không đứng chung nhóm). Chia đều từ sai vào các nhóm trước, rồi mới
+  // mượn: chỉ có một nhóm thì mượn cho đủ 4 cặp, nhiều nhóm thì chỉ nhóm dưới 3 cặp mới phải mượn.
+  const xepLamLai = () => {
+    const veCua = g => new Set(g.map(x => normTyped(x.right)));
+    const them = (g, s, laMuon) => g.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos, term: s.term,
+      label: termWithPos(s.term, s.pos), right: normalizeOptions([chonVePhai(s, veCua(g))], "lower")[0], ...(laMuon ? { muon: s.word_id } : {}) });
+    const nhom = Array.from({ length: Math.ceil(senses.length / 5) }, () => []);
+    for (const s of senses) {
+      let g = nhom.filter(x => x.length < 5 && dungDuoc(x, s, veCua(x))).sort((a, b) => a.length - b.length)[0];
+      if (!g) nhom.push(g = []);
+      them(g, s);
+    }
+    const nguon = allSensesOf(muon, need);
+    for (const g of nhom) if (nhom.length === 1 || g.length < 3)
+      for (const s of nguon) { if (g.length >= 4) break; if (dungDuoc(g, s, veCua(g))) them(g, s, true); }
+    const ra = nhom.filter(g => g.length >= 2).map(group => ({ kind: mode, group: group.map(x => x.muon ? { ...x, word_id: null } : x) }));
+    ra.khongXep = [];      // các từ này em vừa làm xong: không phải thiếu câu, đừng bảo em nhắn thầy/cô
+    return ra;
+  };
+  if (muon) return xepLamLai();
 
   // ⚠️ leftover TRƯỚC ĐÂY ĐƯỢC GOM RỒI VỨT ĐI.
   //
@@ -2106,11 +2130,6 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn, chiTu = nu
     });
   } else if (chiTu) {
     pool = active.filter(w => chiTu.includes(w.id));
-    // Nối từ: một từ thì không ghép được, hai ba từ thì đoán ra ngay → mượn thêm từ trong bộ cho đủ 4 cặp
-    if (def.type === "matching" && pool.length) {
-      const can = mode === "matching_synonym" ? "syn" : "def";
-      pool = pool.concat(shuffle(active.filter(w => !pool.includes(w) && sensesOf(w, can).length)).slice(0, Math.max(0, 4 - pool.length)));
-    }
   } else {
     pool = active; // lượt đầu / dạng không giới hạn: đủ toàn bộ từ, mỗi từ 1 lần
   }
@@ -2157,7 +2176,11 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn, chiTu = nu
   };
 
   if (def.type === "matching") {
-    items = buildMatchingItems(pool, mode);
+    // Làm lại từ sai: một từ thì không ghép được, hai ba từ thì đoán ra ngay → mượn từ khác trong bộ, từ em đã học đứng trước
+    // để khỏi lộ từ mới.
+    const daHoc = w => (w._srs?.stage || 0) > 0;
+    const muon = chiTu && !def.limited ? shuffle(active.filter(w => !pool.includes(w))).sort((a, b) => daHoc(b) - daHoc(a)) : null;
+    items = buildMatchingItems(pool, mode, muon);
     // Từ không xếp được vào nhóm nối nào (trùng vế phải với từ khác) — liệt kê
     // cho em thấy, y như từ thiếu câu hỏi.
     outOfQ.push(...(items.khongXep || []));
@@ -3310,6 +3333,7 @@ async function submitMatchingGroup(studentId, session, item, perWordResults) {
   const daXoa = new Set();
   let loiCuoi = null, oXongCuoi = null;
   for (const p of item.group) {
+    if (!p.word_id) continue;                  // từ mượn cho đủ cặp: không ghi gì (D4 R2)
     if (daThu.has(p.word_id)) continue;        // từ đa nghĩa có 2 dòng, chỉ ghi 1 lần
     daThu.add(p.word_id);
     if (item._daGhi.has(p.word_id)) continue;  // lần thử trước đã ghi xong từ này

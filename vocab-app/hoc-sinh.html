@@ -4247,6 +4247,7 @@
       // Gộp ngược về TỪ để ghi tiến độ: sai ở bất kỳ nghĩa nào thì từ đó tính là sai.
       const perWord = {};
       item.group.forEach((p, i) => {
+        if (!p.word_id) return;      // từ mượn cho đủ cặp (làm lại từ sai): không tính kết quả
         const key = p.sense_id || `${p.word_id}#${i}`;
         if (mistakes[key]) perWord[p.word_id] = "wrong";
         else if (perWord[p.word_id] !== "wrong") perWord[p.word_id] = "correct";

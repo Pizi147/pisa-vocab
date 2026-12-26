@@ -102,6 +102,7 @@ end $$;
 -- ============================================================
 -- Chuyện thật: một câu nối từ ghi kết quả cho 5 từ. V14 đếm 5 từ khác nhau →
 -- buổi 5 câu bị coi là làm xong hết ngay từ câu đầu.
+-- Dòng cuối của nhóm là từ MƯỢN cho đủ cặp (đợt 4, D4 R2): word_id null → kho không được đòi lượt trả lời của nó.
 insert into study_sessions (id, student_id, kind, mode, round_no, session_date,
                             question_order, current_index, status)
 values ('15151515-0000-0000-0000-0000000000b2',
@@ -111,7 +112,8 @@ values ('15151515-0000-0000-0000-0000000000b2',
              {"word_id":"15151515-0000-0000-0000-0000000000a2"},
              {"word_id":"15151515-0000-0000-0000-0000000000a3"},
              {"word_id":"15151515-0000-0000-0000-0000000000a4"},
-             {"word_id":"15151515-0000-0000-0000-0000000000a5"}]},
+             {"word_id":"15151515-0000-0000-0000-0000000000a5"},
+             {"word_id":null,"muon":"15151515-0000-0000-0000-0000000000a6"}]},
           {"word_id":"15151515-0000-0000-0000-0000000000a1","kind":"meaning_mc"}]'::jsonb,
         0, 'in_progress');
 
