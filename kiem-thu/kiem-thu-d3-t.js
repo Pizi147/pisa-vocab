@@ -209,6 +209,34 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await p.evaluate(() => { activitySeries = async () => { throw new TypeError("Failed to fetch"); }; return drawActivity("dt-chart", "14"); }); await cho(200); const t = await p.locator("#dt-chart").innerText(); if (/TypeError|Failed/.test(t) || !/mất kết nối mạng/i.test(t)) L.push("biểu đồ hỏng: " + t.slice(-90));
   });
 
+  // ---------- R1–R3 · /code-review trên bản gộp ----------
+  thay("D3 R1: Đổi tên lớp / thư mục, Dời hạn — đã gõ mà Esc / chạm ngoài thì hỏi, Ở lại giữ chữ và hộp còn chạy; chưa đổi, đổi rồi trả lại, bấm Hủy thì không hỏi", {}, async ({ p, DB }, L) => {
+    await p.evaluate(async () => { await loadClasses(); await loadSets(); }); const g = DB.vocab_set_groups[0].id, con = () => p.locator("#dlg-input").count(), ngoai = () => p.mouse.click(5, 400), esc = () => p.keyboard.press("Escape");
+    for (const [ten, mo, moi] of [["đổi tên lớp", "renameClass('c1')", "Lớp Khác"], ["đổi tên thư mục", `renameGroup('${g}')`, "Thư mục khác"], ["dời hạn", "acExtend('a1')", "2027-03-05"]]) for (const [cach, roi] of [["Esc", esc], ["chạm ngoài", ngoai]]) {
+      const moHop = async () => { await p.evaluate(m => { eval(m); }, mo); await p.waitForSelector("#dlg-input"); await cho(60); }, n = `${ten}, ${cach}`;
+      await moHop(); const cu = await p.inputValue("#dlg-input"); await roi(); await cho(60); if (await con() || await hoiBo(p).count()) { L.push(n + ": chưa đổi mà không đóng luôn"); return; }
+      await moHop(); await p.fill("#dlg-input", moi); await roi(); await cho(80); if (!await hoiBo(p).count()) { L.push(n + ": không hỏi"); continue; }
+      await esc(); await cho(80); if (await p.inputValue("#dlg-input").catch(() => "") !== moi) { L.push(n + ": Ở lại mà mất chữ"); return; } if (!await p.evaluate(() => document.activeElement.id === "dlg-input")) L.push(n + ": con trỏ không về ô");
+      await p.fill("#dlg-input", cu); await roi(); await cho(60); if (await con() || await hoiBo(p).count()) { L.push(n + ": trả lại như cũ mà vẫn hỏi"); return; }
+      await moHop(); await p.fill("#dlg-input", moi); await roi(); await hoiBo(p).getByRole("button", { name: "Bỏ thay đổi" }).click(); await cho(80); if (await con() || await p.locator("[data-dlg]").count()) L.push(n + ": bỏ rồi mà hộp còn");
+      await moHop(); await p.fill("#dlg-input", moi); await p.click("[data-dlg] [data-no]"); await cho(60); if (await p.locator("[data-dlg]").count()) L.push(n + ": Hủy mà còn hỏi");
+    }
+    if (DB.classes[0].name === "Lớp Khác") L.push("chưa bấm Lưu mà đã đổi tên"); await p.evaluate(() => { renameClass("c1"); }); await p.fill("#dlg-input", "Lớp Khác"); await p.keyboard.press("Escape"); await cho(80); await p.keyboard.press("Escape"); await cho(80); await p.keyboard.press("Enter"); await cho(500); if (DB.classes.find(c => c.id === "c1").name !== "Lớp Khác") L.push("Ở lại rồi Enter không lưu");
+  });
+  thay("D3 R2: Gắn nghĩa đổi ô tròn, Giao thêm từ đã tick → ✕ / Esc / chạm ngoài thì hỏi; chọn lại như cũ, bỏ tick, hoặc chỉ gõ ô tìm thì không hỏi", {}, async ({ p, DB }, L) => {
+    const con = () => p.locator(".panel-back.hien").count(), cach = [["✕", () => p.click('.panel-dau [aria-label="Đóng"]')], ["Esc", () => p.keyboard.press("Escape")], ["chạm ngoài", () => p.mouse.click(5, 400)]];
+    const thu = async (noi, mo, doi, tra) => { for (const [ten, roi] of cach) { await mo(); await cho(250); await doi(); await roi(); await cho(100); if (!await hoiBo(p).count()) { L.push(`${noi}, ${ten}: không hỏi`); await cho(250); continue; } await p.getByRole("button", { name: "Ở lại" }).click(); await cho(60); if (!await con()) { L.push(`${noi}, ${ten}: Ở lại mà bảng đóng`); continue; } await tra(); await roi(); await cho(300); if (await hoiBo(p).count() || await con()) { L.push(`${noi}, ${ten}: đã trả lại như cũ mà vẫn hỏi`); await p.evaluate(() => { document.getElementById("dlg-root").innerHTML = ""; dongPanel(); }); await cho(250); } } };
+    const w = DB.vocab_words.find(x => DB.word_senses.filter(s => s.word_id === x.id).length > 1 && DB.questions.some(q => q.word_id === x.id)); await p.evaluate(b => gotoBankAdd(b, ""), w.set_id); await p.waitForFunction(id => bankWords.some(x => x.id === id), w.id); await cho(400); let dau;
+    const o = i => p.locator("#panel-than input[type=radio]").nth(i); await thu("Gắn nghĩa", () => p.evaluate(id => bangGanNghia(id), w.id), async () => { dau = await p.evaluate(() => { const g = [...document.querySelectorAll("#panel-than input[type=radio]")], n = g.filter(x => x.name === g[0].name); return { cu: g.indexOf(n.find(x => x.checked)), moi: g.indexOf(n.find(x => !x.checked)) }; }); await o(dau.moi).click(); }, () => o(dau.cu).click());
+    await p.evaluate(() => openStudentProgress("s1")); await p.waitForSelector("#dt-body details"); const tick = () => p.locator('#panel-than input[type="checkbox"]').first();
+    await thu("Giao thêm từ", async () => { await p.evaluate(() => moPanelGiaoTu()); await p.waitForSelector("#gt-dem"); }, () => tick().check(), async () => { await tick().uncheck(); await p.fill("#gt-tim", "a"); await cho(400); });
+  });
+  thay("D3 R3: giao nhiều bộ — tick cả lớp và một em của lớp ấy → chỉ giao cho lớp, lời báo nói rõ; em lớp khác vẫn được giao riêng", { sua: DB => DB.vocab_words.filter(w => ["set4", "set5"].includes(w.set_id)).forEach(w => DB.questions.push({ id: "q" + w.id, word_id: w.id, kind: "cloze_mc", is_active: true, content: { sentence: "x", answer: "x" } })) }, async ({ p, DB }, L) => {
+    DB.vocab_set_assignments.length = 0; await p.evaluate(async () => { showTab("sets", { noLoad: true }); await loadSets(); ["set4", "set5"].forEach(x => selectedSets.add(x)); bulkAssignSets(); document.querySelectorAll("#ba-targets details").forEach(d => { d.open = true; }); });
+    for (const v of ["c:c1", "s:s1", "s:s3", "s:s6"]) await p.locator(`#ba-targets input[value="${v}"]`).check(); await p.locator("#modal-root").getByRole("button", { name: "Giao", exact: true }).click(); await cho(700);
+    const g = DB.vocab_set_assignments.map(a => `${a.set_id}:${a.class_id || a.student_id}`).sort().join(), t = await chu(p, "#toast"); if (g !== "set4:c1,set4:s6,set5:c1,set5:s6") L.push("đã giao: " + g); if (!/2 em đã có trong lớp được giao/.test(t)) L.push("báo: " + t);
+  });
+
   await chay();
 };
 

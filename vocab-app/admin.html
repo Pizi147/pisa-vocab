@@ -1141,8 +1141,13 @@
     });
     // ---- HỎI TRƯỚC KHI BỎ CHỮ CHƯA LƯU (D3 NB9) ----
     // Mỗi ô nhớ giá trị lúc thầy chạm vào nó (o._goc); còn khác thì mới là "chưa lưu". Ô web tự điền thì không tính.
-    const giaTriO = o => o.type === "checkbox" ? o.checked : o.value;
-    const nhoGoc = o => { if (o.matches?.("input, select, textarea") && o._goc === undefined) o._goc = giaTriO(o); };
+    const giaTriO = o => ["checkbox", "radio"].includes(o.type) ? o.checked : o.value;
+    const nhoGoc = e => {
+      const o = e.closest?.("label")?.control || e;
+      if (!o.matches?.("input, select, textarea")) return;
+      // nút tròn: nhớ cả nhóm, vì chọn nút này là nút kia đổi theo
+      (o.type === "radio" ? [...document.getElementsByName(o.name)] : [o]).forEach(x => { if (x._goc === undefined) x._goc = giaTriO(x); });
+    };
     ["focusin", "pointerdown"].forEach(l => document.addEventListener(l, e => nhoGoc(e.target), true));
     const oDaSua = goc => [...goc.querySelectorAll("input, select, textarea")].filter(o => o._goc !== undefined && o._goc !== giaTriO(o));
     const daLuu = goc => goc.querySelectorAll("input, select, textarea").forEach(o => { delete o._goc; });
@@ -1159,7 +1164,11 @@
       e.stopImmediatePropagation();
       hoiBoThayDoi().then(bo => { if (bo) closeModal(); });
     }, true);
-    async function roiPanel() { if (!_panelChuaLuu?.() || await hoiBoThayDoi()) dongPanel(); }
+    // Panel nào có cách đếm riêng thì khai opts.chuaLuu (ô tìm, ô lọc không phải chữ chưa lưu); không khai thì xét các ô nhập như hộp modal() (D3 R2)
+    async function roiPanel() {
+      const than = document.getElementById("panel-than");
+      if (!(_panelChuaLuu ? _panelChuaLuu() : than && oDaSua(than).length) || await hoiBoThayDoi()) dongPanel();
+    }
     // Cài đặt là một tab: rời tab bằng đường nào cũng qua đây. Không có gì chưa lưu thì làm luôn, không chờ.
     function roiCaiDat(lam) {
       const tab = document.getElementById("tab-settings");
@@ -4506,7 +4515,9 @@
           <button onclick="doBulkAssign()">Giao</button></div>`);
     }
     async function doBulkAssign() {
-      const opts = [...document.querySelectorAll("#ba-targets input:checked")].map(o => o.value);
+      const tick = [...document.querySelectorAll("#ba-targets input:checked")].map(o => o.value);
+      // Em thuộc lớp đã tick thì nhận bộ qua lớp rồi: giao riêng nữa là giao đôi (D3 R3)
+      const opts = tick.filter(o => !(o[0] === "s" && tick.includes("c:" + emBo.find(s => s.id === o.slice(2))?.class_id))), trongLop = tick.length - opts.length;
       if (!opts.length) return toast("Tick ít nhất một lớp hoặc một em", true);
       const deadline = document.getElementById("ba-deadline").value || null;
       if (hanDaQua(deadline)) return;
@@ -4543,7 +4554,8 @@
       const bao = [fresh.length && `đã giao ${fresh.length} ${dv}${opts.length > 1 ? ` (${setIds.length} bộ, ${opts.length} lớp/em)` : ""}`,
         thieuHan.length && (eH ? `chưa đặt được hạn cho ${thieuHan.length} ${dv} đã giao từ trước: ${eH.message}` : `đặt hạn ${fmtDate(deadline)} cho ${thieuHan.length} ${dv} đã giao từ trước`),
         hanRieng.length && `${hanRieng.length} ${dv} đã có hạn riêng, giữ nguyên`,
-        giuNguyen && `${giuNguyen} ${dv} đã giao từ trước, giữ nguyên`].filter(Boolean).join(" · ");
+        giuNguyen && `${giuNguyen} ${dv} đã giao từ trước, giữ nguyên`,
+        trongLop && `${trongLop} em đã có trong lớp được giao nên không giao riêng`].filter(Boolean).join(" · ");
       toast(bao[0].toUpperCase() + bao.slice(1), !!eH);
       if (eH) return loadSets();   // hộp còn mở, bấm Giao lại là đặt nốt hạn
       closeModal();
@@ -7936,7 +7948,7 @@
       if (!cur?.student) return toast("Trang của em chưa tải xong — chờ một chút rồi bấm lại", true);
       _giaoChon = new Set();
       const s = _giaoEm = cur.student;
-      moPanel(`Giao thêm từ · ${esc(s.display_name)}`, `<p class="muted">Đang tải danh sách...</p>`, { rong: true });
+      moPanel(`Giao thêm từ · ${esc(s.display_name)}`, `<p class="muted">Đang tải danh sách...</p>`, { rong: true, chuaLuu: () => !!document.getElementById("gt-dem") && _giaoChon.size > 0 });
 
       // ---- (A) TỪ EM ĐANG HỌC MÀ YẾU ----
       // Đây mới là thứ đáng ưu tiên: em đã gặp từ này rồi nhưng chưa nhớ nổi.

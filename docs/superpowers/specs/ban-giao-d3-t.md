@@ -56,6 +56,14 @@
 3. Enter trong ô tên lớp để trống: hộp đứng yên nhưng không hiện lời báo (`promptBox` ở `common.js`), bấm Lưu thì có báo.
 4. Phép thử cũ đổi kỳ vọng theo mục đã duyệt: kho thiếu file (B18), chọn nhiều khi giao (B27), "Kho chung" (B24), "trọng số" (B30), tên em mẫu ở `D1 X2` (B29).
 
+## Sau khi gộp (d0ec851): B18 ca nặng + `/code-review` R1–R3
+| Mã | Sửa |
+|---|---|
+| B18 | Xem mục 1 ở trên. Phép thử thêm ca bản 14, 17 (nặng) và 18 trở lên (nhẹ) trong `kiem-thu.js` |
+| R1 | `promptBox` (`common.js`, điều phối cho phép): Esc / chạm ngoài khi chữ khác ban đầu thì hỏi, "Ở lại" trả nguyên hộp. Nút Hủy không hỏi. Trang em hiện không gọi `promptBox` |
+| R2 | `roiPanel` xét ô nhập trong panel; ô tròn nhớ cả nhóm. Giao thêm từ chỉ tính từ đã tick, không tính ô tìm / ô lọc |
+| R3 | `doBulkAssign` bỏ em thuộc lớp đã tick, báo "2 em đã có trong lớp được giao nên không giao riêng" |
+
 ## Lệnh kiểm
 - `REQUIRE_SQL=1 REQUIRE_BROWSER=1 npm run test:ci` → mã thoát 0: logic 1324 · SQL 186 · trình duyệt 488 · sao lưu 15, 0 lỗi (chạy trên 0e8e387).
 - `npm run test:mobile:goi` → mã thoát 0: 488, 0 lỗi (0e8e387). Sau đó chỉ đổi tệp này.
