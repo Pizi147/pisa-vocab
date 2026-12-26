@@ -12285,7 +12285,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     if (g[0].indexOf("mucBatBuocTiepTheo") > g[0].indexOf("conLaiCua"))
       return "Trung tâm ôn tập xét lượt phụ TRƯỚC việc bắt buộc";
     // 3. chặn vào bài tập cũng phải hỏi luật chung
-    const sm = sach.match(/async function startMode\(mode\)[\s\S]{0,2200}/);
+    const sm = sach.match(/async function startMode\(mode, chiTu\)[\s\S]{0,2200}/);
     if (!sm || !/xongToanBoReviewFlow\(/.test(sm[0]))
       return "vào bài tập không kiểm tra Review Flow bằng luật chung";
     // và KHÔNG được có bản đếm lượt riêng nào trong ba chỗ đó
@@ -12962,7 +12962,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     if (!st || !/\.\.\.\(ms\.inProgress\.state \|\| \{\}\)/.test(st[0]))
       return "cập nhật state của phiên đang dở mà GHI ĐÈ — mất các trường khác đang có";
     // chỉ chụp khi em bỏ qua nhắc nhở
-    const sm = hs.match(/async function startMode\(mode\)[\s\S]{0,2600}/);
+    const sm = hs.match(/async function startMode\(mode, chiTu\)[\s\S]{0,2600}/);
     if (!sm) return "không đọc được startMode";
     if (!/anhMucOn = chupAnhMucOn\(bkNow\);/.test(sm[0]))
       return "không chụp ảnh khi em chọn 'Vẫn học bài tập'";
@@ -17580,7 +17580,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
         ghiDauXongFlow = async () => true;
         switchView("session"); curSetId = "set1";
         const bai = { id: "ss-b1", kind: "exercise", mode: "meaning_mc", round_no: 1, question_order: [1], current_index: 1 };
-        sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1 });
+        sessionResults = async () => ({ correct: 7, wrong: 2, skipped: 1, tu: { w1: "wrong", w2: "skipped" } });
         curSession = { ...bai }; await renderDone(); await new Promise(r2 => setTimeout(r2, 30));
         if (vui()) loi.push("bài tập sai 2 bỏ 1 vẫn 🎉");
         if (hien().length > 3) loi.push("bài tập: " + hien().length + " nút hiện");

@@ -2106,7 +2106,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn, chiTu = nu
     });
   } else if (chiTu) {
     pool = active.filter(w => chiTu.includes(w.id));
-    // Nối từ cần ít nhất 4 cặp mới ra câu hỏi: thiếu thì mượn thêm từ trong bộ (từ sai vẫn có mặt đủ)
+    // Nối từ: một từ thì không ghép được, hai ba từ thì đoán ra ngay → mượn thêm từ trong bộ cho đủ 4 cặp
     if (def.type === "matching" && pool.length) {
       const can = mode === "matching_synonym" ? "syn" : "def";
       pool = pool.concat(shuffle(active.filter(w => !pool.includes(w) && sensesOf(w, can).length)).slice(0, Math.max(0, 4 - pool.length)));
