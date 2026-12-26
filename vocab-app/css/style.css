@@ -4369,7 +4369,8 @@ body.dt-dang-choi { overflow: hidden; }
   .choices ~ #answer-zone .phan-hoi.sai { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, auto); align-items: center; column-gap: var(--s-3); }
   .choices ~ #answer-zone .phan-hoi.sai .ph-tieu-de { margin: 0; font-size: 1.15rem; }
   .choices ~ #answer-zone .phan-hoi.sai #btn-next { margin: 0; }
-  .choices ~ #answer-zone .phan-hoi.sai .ph-dem { grid-column: 1 / -1; }
+  /* lề âm 8px mỗi bên: ở máy 360 dòng này vừa đúng một dòng — xuống hai dòng là vùng dưới cao lên, đáp án nhích (U4) */
+  .choices ~ #answer-zone .phan-hoi.sai .ph-dem { grid-column: 1 / -1; margin-inline: calc(-1 * var(--s-2)); }
 }
 /* máy cao: chừa sẵn chỗ cho dòng nghĩa + khung "Chưa đúng" → trả lời sai đáp án cũng đứng yên */
 @media (max-width: 767px) and (min-height: 760px) {
@@ -4390,12 +4391,13 @@ body.dt-dang-choi { overflow: hidden; }
 .nut-xem-ten, .ve-ten { display: none; }
 @media (max-width: 767px) {
   .set-title, .picker-head h1 { font-size: 1.55rem; line-height: 1.2; text-wrap: wrap; }
-  .ten-bo { display: flex; align-items: flex-start; gap: var(--s-1); margin: var(--s-3) 0 var(--s-1); }
+  .ten-bo { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-3) 0 var(--s-1); }
   .ten-bo .set-title { flex: 1 1 auto; min-width: 0; margin: 0; }
   .ten-bo:not(.mo) .set-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* cùng dáng nút ‹ (.nut-ve): không viền thì trông như trang trí (D4 U8) */
   .nut-xem-ten:not([hidden]) {
-    flex: 0 0 auto; width: 44px; height: 44px; margin: 6px -10px 0 0; padding: 0;
-    display: grid; place-items: center; border-color: transparent; color: var(--muted);
+    flex: 0 0 auto; width: 46px; height: 46px; margin: 6px 0 0; padding: 0;
+    display: grid; place-items: center; border-radius: var(--r-full);
   }
   .nut-xem-ten .ic { transform: rotate(90deg); }
   .ten-bo.mo .nut-xem-ten .ic { transform: rotate(-90deg); }
@@ -4434,3 +4436,14 @@ body.dt-dang-choi { overflow: hidden; }
 }
 /* máy cảm ứng không rê chuột được: dấu › nói tên là chỗ bấm; trình đọc màn hình không đọc dấu này (Safari < 17.4 không hiểu dòng sau thì dùng dòng trước) */
 @media (max-width: 600px), (hover: none) and (pointer: coarse) { .trang-thay .ten-em b::after { content: "\a0›"; content: "\a0›" / ""; color: var(--muted); font-weight: 400; } }
+
+/* Sau người dùng thử v203 */
+/* Trong bài và flashcard: lời báo ở đỉnh màn — ở đáy nó đè đúng đáp án 4 (U2). Rộng hết màn, chữ nhỏ một bậc để đứng gọn trên đề */
+.dang-lam-bai #toast { bottom: auto; top: calc(var(--s-2) + env(safe-area-inset-top)); transform: translateX(-50%) translateY(-20px); }
+.dang-lam-bai #toast.show { transform: translateX(-50%); }
+@media (max-width: 767px) {
+  .dang-lam-bai #toast { max-width: calc(100vw - var(--s-4)); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: .85rem; }
+}
+/* U5: nút quyết định "tính là chưa nhớ" và "Hủy lượt này" là chữ thân, không phải chữ phụ */
+.trang-hs .nut-bo-qua, .trang-hs :is(.mode-card, .mode-dong) .m-cancel { font-size: 1rem; }
+.trang-hs .mode-card.noi:has(.m-cancel) .m-nut { margin-top: var(--s-2); margin-bottom: var(--s-2); }
