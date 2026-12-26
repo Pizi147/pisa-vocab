@@ -74,5 +74,5 @@ kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; s
 
 ## Kiểm (26/12, mọi lệnh mã thoát 0)
 - `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB6|D4 R|D4 U"]`: 22 phép. U1–U5, U8 đỏ trên 04dfbc0. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
-- Sau khi sửa U1–U8 chạy lại: (đang chạy, chưa có kết quả). Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
+- Sau khi sửa U1–U8 chạy lại: logic 1325/1325 · trình duyệt 546/546 · `test:mobile:goi` 546/546, mã thoát 0 (SQL không chạy lại, không đụng tới). Lượt `goi` đầu đỏ 1 phép trang thầy `D3 A61 A62 A63` (menu Nội dung rê lại chưa kịp mở, chờ cứng 250ms) khi chạy cùng hai bộ khác; chạy riêng 11 lần đều đạt, chạy lại trọn bộ thì xanh — phép chập chờn, em không sửa. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
 - Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.
