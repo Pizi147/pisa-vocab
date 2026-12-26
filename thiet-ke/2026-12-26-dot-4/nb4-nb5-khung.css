@@ -1,0 +1,16 @@
+/* Chỉ cho trang so sánh TRƯỚC | SAU của mockup; giao diện bên trong khung dùng CSS thật của web. */
+.so-sanh { margin: 0; padding: var(--s-5); width: max-content; }
+.so-sanh .ss-dau h1 { margin: 0; }
+.so-sanh .ss-dau p { margin: var(--s-1) 0 var(--s-3); color: var(--muted); }
+.so-sanh .ss-dau nav { display: flex; gap: var(--s-4); margin-bottom: var(--s-2); }
+.so-sanh .ss-dau nav a { color: var(--muted); padding: var(--s-1) 0; }
+.so-sanh .ss-dau nav a[aria-current] { color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.so-sanh .ss-cap { display: grid; gap: var(--s-6); margin-top: var(--s-5); }
+.so-sanh.may-390 .ss-cap { grid-template-columns: 390px 390px; }
+.so-sanh section h2 { margin: 0; }
+.so-sanh section p { margin: var(--s-1) 0 var(--s-3); color: var(--muted); }
+.so-sanh.may-390 section { display: grid; grid-template-rows: auto minmax(72px, auto) auto; }
+.so-sanh iframe { border: 1px solid var(--edge); border-radius: var(--r-md); display: block; background: var(--bg); }
+/* Bản trong khung: máy thật có nút sáng/tối nằm trong menu tài khoản; điện thoại (cảm ứng) không có tay cầm kéo-thả */
+body:not(.so-sanh) .tb-phai > #theme-btn { display: none; }
+@media (max-width: 767px) { .trang-thay .draghandle { display: none; } }
