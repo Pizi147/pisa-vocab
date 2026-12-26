@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<title>NB6 — Tên bộ dài</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../vocab-app/css/style.css">
+<link rel="stylesheet" href="khung-e.css">
+<style>
+/* ===== ĐỀ XUẤT NB6 (bỏ tiền tố html.sau khi đưa vào style.css). Chỉ điện thoại. ===== */
+@media (max-width: 767px) {
+  /* h1 cỡ chung của web: 1.55rem / 1.2 */
+  html.sau .set-title, html.sau .picker-head h1 { font-size: 1.55rem; line-height: 1.2; text-wrap: wrap; }
+  html.sau .set-title { margin: 0; }
+  html.sau .ten-bo { display: flex; align-items: flex-start; gap: var(--s-1); margin: var(--s-3) 0 var(--s-1); }
+  html.sau .ten-bo .set-title { flex: 1 1 auto; min-width: 0; }
+  html.sau .ten-bo:not(.mo) .set-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* nút ⌄ chỉ hiện khi tên bị cắt */
+  html.sau .nut-xem-ten { flex: 0 0 auto; width: 44px; height: 44px; margin: 6px -10px 0 0; padding: 0; display: grid; place-items: center; border-color: transparent; color: var(--muted); }
+  html.sau .nut-xem-ten[hidden] { display: none; }
+  html.sau .ten-bo.mo .nut-xem-ten .ic { transform: rotate(180deg); }
+  /* Màn chọn dạng / chọn thẻ: ‹ mang tên bộ (một dòng), thay cho đường dẫn */
+  html.sau .nut-ve-bo { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 46px; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: .9rem; font-weight: 500; text-align: left; }
+  html.sau .nut-ve-bo .ve-ten { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+</style>
+</head><body>
+<script src="khung-e.js"></script>
+<script>
+const TEN_DAI = "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu (Phần 2)";
+const LIEN = "Unit12-ReadingPassage-Sustainability-AdvancedVocabularyList-Part2";
+const dong = ([t, p, d, bac, so, nhan]) => `<div class="word-row"><div class="w-head"><span class="term" lang="en">${t} <button class="btn-icon btn-sm nut-doc" aria-label="Nghe phát âm">${icon("volume")}</button></span><span class="ph">/${t}/</span></div>
+  <span class="bac-chip w-bac b${so}"><span>${bac}</span></span><div class="w-state">${nhan}</div>
+  <div class="w-body"><div class="sense-line"><span class="pos">(${p})</span> ${d}<div class="example">Vd: <span lang="en">The ${t} matters.</span></div></div></div>
+  <div class="w-meta"><div class="w-nut"><button class="btn-ghost nut-them" aria-label="Thêm lựa chọn">⋯</button></div></div></div>`;
+const TU = [["sustainable", "adj", "bền vững", "I", 1, `<span class="badge red">${icon("alert")} Quá hạn 2 ngày</span><span class="w-moc">lẽ ra ôn 24/12/2026</span>`],
+  ["pollution", "noun", "sự ô nhiễm", "II", 2, `<span class="w-moc">ôn tiếp 28/12/2026</span>`], ["habitat", "noun", "môi trường sống", "III", 3, `<span class="w-moc">ôn tiếp 30/12/2026</span>`], ["emission", "noun", "khí thải", "IV", 4, `<span class="w-moc">ôn tiếp 02/01/2027</span>`]];
+const nutVe = nhan => `<button class="btn-ghost nut-ve" aria-label="${nhan}">${icon("back")}</button>`;
+function boTu(sau, { ten, han = "", mo }) {
+  const h1 = `<h1 class="set-title">${ten}</h1>`;
+  return `<main class="container"><div id="view-set"><div class="dau-bo">${nutVe("Về trang chủ")}<span class="set-han">${han}</span></div>
+    ${sau ? `<div class="ten-bo${mo ? " mo" : ""}">${h1}<button class="btn-ghost nut-xem-ten" aria-expanded="${!!mo}" aria-label="${mo ? "Thu gọn tên bộ" : "Xem cả tên bộ"}">${icon("xuong")}</button></div>` : h1}
+    <p class="muted" id="set-desc">Từ vựng chủ đề môi trường</p>
+    <div class="set-tien-do"><div class="std-chu"><b>14/20 từ đã học</b> · <span>3 nhớ tốt</span></div><span class="sc-thanh"><span class="sc-thanh-o orange" style="width:70%"></span></span></div>
+    <div class="hai-nut-lon"><button class="btn-sun">${icon("cards")} Flashcard</button><button class="btn-ghost">${icon("pencil")} Bài tập</button></div>
+    <div class="hang-tim"><input id="set-search" placeholder="Tìm từ, nghĩa, đồng nghĩa..."><button class="btn-ghost nut-tro-giup" aria-label="Cách học hiệu quả">${icon("info")}</button></div>
+    <p class="chu-bac">Ô <b>I–V</b> bên phải là <b>bậc nhớ</b>: I vừa học · V nhớ lâu.</p>
+    <div class="card" id="set-words">${TU.map(dong).join("")}</div></div></main>`;
+}
+// nút ⌄ chỉ hiện khi tên thật sự bị cắt (JS đề xuất)
+const nutTen = sau => { if (!sau) return; const o = document.querySelector(".ten-bo"), h = o.querySelector("h1"), n = o.querySelector("button");
+  n.hidden = true; if (o.classList.contains("mo") || h.scrollHeight > h.clientHeight + 1) n.hidden = false; };
+function chon(sau, { cuoi, bieu, h1, loi, than }) {
+  return `<main class="container">${sau ? "" : `<div id="crumb" class="muted" style="margin-bottom:10px"><a href="#">${icon("home")} Trang chủ</a> › <a href="#">${TEN_DAI}</a> › ${icon(bieu)} ${cuoi}</div>`}
+    <div><div class="dau-bo">${sau ? `<button class="nut-ve-bo" aria-label="Quay lại bộ ${TEN_DAI}"><span class="btn-ghost nut-ve" style="border:1px solid var(--edge);color:var(--text)">${icon("back")}</span><span class="ve-ten">${TEN_DAI}</span></button>` : nutVe("Quay lại bộ từ")}</div>
+    <div class="picker-head"><h1>${h1}</h1><p class="muted">${loi}</p></div>${than}</div></main>`;
+}
+const DANG = `<div class="mode-sec"><div class="mode-sec-title"><b>${icon("sparkles")} Nên làm trước</b><span class="muted">sát đề thi nhất</span></div><div class="mode-card primary noi"><span class="m-ico">${icon("list")}</span><span class="m-name">Điền từ vào câu</span><span class="m-desc">Chọn 1 trong 4 phương án cho chỗ trống</span><span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span><button class="btn-sun m-nut">Làm dạng này</button></div></div>
+  <div class="mode-sec"><div class="mode-sec-title"><b>${icon("list")} Các dạng khác</b><span class="muted">luyện thêm cho nhớ lâu</span></div><div class="mode-ds"><button class="mode-dong"><span class="m-ico">${icon("keyboard")}</span><span class="m-name">Điền từ — tự gõ</span><span class="m-desc">Không có gợi ý, em tự viết ra từ</span><span class="m-status"><span class="badge">lượt 1/3 hôm nay</span></span></button><button class="mode-dong"><span class="m-ico">${icon("pencil")}</span><span class="m-name">Gõ từ theo nghĩa</span><span class="m-desc">Nhìn nghĩa tiếng Việt, em tự viết ra từ</span></button></div></div>`;
+const THE = `<div class="mode-grid g2"><button class="mode-card primary"><span class="m-ico">${icon("book")}</span><span class="m-name">Nghĩa của từ</span><span class="m-desc">Mặt sau là nghĩa tiếng Việt kèm câu ví dụ</span><span class="m-status"><span class="badge">đã xem 0 lượt</span></span></button><button class="mode-card primary"><span class="m-ico">${icon("shuffle")}</span><span class="m-name">Từ đồng nghĩa</span><span class="m-desc">Mặt sau là các từ cùng nghĩa</span><span class="m-status"><span class="badge">đã xem 0 lượt</span></span></button></div>`;
+const HAN = `<span class="badge red">${icon("calendar")} Trễ hạn 3 ngày · 6 từ chưa học</span>`;
+chay({ tieuDe: "NB6 — Tên bộ dài trên điện thoại",
+  loi: "Tên bộ về cỡ chung, tối đa 2 dòng; bị cắt thì có nút ⌄ để xem cả tên. Màn chọn dạng bỏ đường dẫn, nút ‹ mang luôn tên bộ. Máy tính giữ nguyên.",
+  CANH: [
+    { id: "dai", ten: "1. Tên bộ dài 74 ký tự, máy 360", ghi: "Nút Flashcard / Bài tập và danh sách từ lên cao hơn.", w: 360, h: 780, trong: s => boTu(s, { ten: TEN_DAI, han: HAN }), sauKhiVe: nutTen },
+    { id: "mo", ten: "2. Bấm ⌄ để xem cả tên", ghi: "Cần cho các bộ chỉ khác nhau ở đuôi, như “Phần 1” và “Phần 2”.", w: 360, h: 780, trong: s => boTu(s, { ten: TEN_DAI, han: HAN, mo: true }), sauKhiVe: nutTen },
+    { id: "lien", ten: "3. Tên viết liền, không dấu cách", ghi: "Vẫn xuống dòng được, không tràn ngang.", w: 360, h: 640, trong: s => boTu(s, { ten: LIEN }), sauKhiVe: nutTen },
+    { id: "ngan", ten: "4. Tên ngắn", ghi: "Không có nút ⌄.", w: 390, h: 640, trong: s => boTu(s, { ten: "Unit 4 — Technology" }), sauKhiVe: nutTen },
+    { id: "chon-dang", ten: "5. Chọn dạng bài tập", ghi: "Bỏ đường dẫn 2 dòng. Nút ‹ ghi tên bộ một dòng, bấm cả hàng là về bộ.", w: 390, h: 844, trong: s => chon(s, { cuoi: "Bài tập", bieu: "pencil", h1: "Chọn dạng bài tập", loi: "Mỗi dạng có tiến độ riêng — em đổi qua lại thoải mái, lượt đang làm dở luôn được giữ.", than: DANG }) },
+    { id: "chon-the", ten: "6. Chọn chế độ Flashcard", ghi: "Cùng kiểu đầu màn.", w: 390, h: 664, trong: s => chon(s, { cuoi: "Flashcard", bieu: "cards", h1: "Chọn chế độ Flashcard", loi: "Thẻ chỉ để xem, <b>chưa tính là ngày học</b> — xem xong nhớ làm <b>Bài tập</b> để lưu kết quả. Tiến độ mỗi chế độ lưu riêng, thoát ra vào lại vẫn đúng chỗ cũ.", than: THE }) }
+  ] });
+</script>
+</body></html>

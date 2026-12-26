@@ -1,0 +1,14 @@
+/* Khung trưng bày mockup (đợt 4, trang em) — KHÔNG phải CSS của web. */
+body.trung-bay { margin: 0; padding: 24px; background: #D9D5CB; color: #2A2723; font: 16px/1.5 Lexend, system-ui, sans-serif; }
+.trung-bay h1 { font-size: 24px; margin: 0 0 4px; }
+.trung-bay > p { margin: 0 0 8px; max-width: 70ch; }
+.trung-bay .canh { display: inline-block; margin: 24px 24px 0 0; padding: 20px; background: #EDEAE2; border-radius: 16px; vertical-align: top; }
+.trung-bay .canh.toi { background: #3A3733; color: #F1EDE4; }
+.trung-bay .canh h2 { font-size: 20px; line-height: 1.3; margin: 0 0 4px; }
+.trung-bay .canh > p { margin: 0 0 14px; max-width: 800px; font-size: 16px; }
+.trung-bay .cap { display: flex; gap: 20px; align-items: flex-start; }
+.trung-bay figure { margin: 0; }
+.trung-bay figcaption { font-weight: 700; font-size: 18px; margin: 0 0 8px; }
+.trung-bay iframe { display: block; box-sizing: content-box; border: 1px solid #8A8478; border-radius: 20px; background: #fff; }
+.trung-bay table { border-collapse: collapse; margin-top: 24px; background: #FBF9F4; }
+.trung-bay th, .trung-bay td { border: 1px solid #C9C4B8; padding: 8px 12px; text-align: left; }
