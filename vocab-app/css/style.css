@@ -4422,6 +4422,9 @@ body.dt-dang-choi { overflow: hidden; }
    Cột nhãn rộng cố định để nhãn các dòng thẳng một hàng dọc. ≤ 820px giữ lưới xếp dọc chung. */
 @media (min-width: 821px) { .trang-thay .set-sum { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 430px) 132px; } }
 .trang-thay .set-sum .s-tinh { color: var(--muted); font-size: .88rem; }
+/* Thanh % phải nói là % gì (D4 U4): cạnh "Đã học hết 20 từ" mà chỉ có "35%" thì tưởng số sai. ≤ 900px dòng từ mất tiêu đề cột "Mức nhớ" nên cũng ghi */
+.trang-thay .set-sum .membar span::after { content: "\a0mức nhớ"; }
+@media (max-width: 900px) { .trang-thay #dt-body .word-row .membar span::after { content: "\a0mức nhớ"; } }
 .trang-thay .bo-chi-tiet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin: 0 0 var(--s-2); }
 .trang-thay .bo-chi-tiet .badge { margin: 0; }
 /* NB5 — Lớp & Học sinh: chỗ bấm tên cao ≥ 44px, tay cầm nằm ngoài */
@@ -4447,3 +4450,7 @@ body.dt-dang-choi { overflow: hidden; }
 /* U5: nút quyết định "tính là chưa nhớ" và "Hủy lượt này" là chữ thân, không phải chữ phụ */
 .trang-hs .nut-bo-qua, .trang-hs :is(.mode-card, .mode-dong) .m-cancel { font-size: 1rem; }
 .trang-hs .mode-card.noi:has(.m-cancel) .m-nut { margin-top: var(--s-2); margin-bottom: var(--s-2); }
+/* Giao thêm từ: từ em đang xin nghỉ không tick được (chỉ ô tick mờ), nhãn "chờ duyệt" nói lý do (D4 U6) */
+.trang-thay .gt-cho { cursor: default; }
+.trang-thay .gt-cho input { opacity: .45; cursor: default; }
+.trang-thay .gt-cho .gt-tu .badge { justify-self: start; align-self: flex-start; }
