@@ -79,7 +79,7 @@
           <button class="btn-sm btn-ghost" style="margin:0" onclick="markAllNotisDone()" title="Ẩn hết — chỉ hiện lại khi có việc mới"><span data-ic="check"></span> Đã xử lý hết</button>
         </div>
         <div class="bp-body" id="bell-body"><p class="muted" style="padding:10px">Đang kiểm tra...</p></div>
-        <div style="padding:0 12px 12px">
+        <div id="bell-an" class="hidden" style="padding:0 12px 12px">
           <a href="#" onclick="showDismissedNotis();return false" class="muted" style="font-size:.82rem">Xem lại các mục đã ẩn (<span id="bell-hidden-n">0</span>)</a>
         </div>
       </div>
@@ -527,6 +527,7 @@
     <div id="tab-settings" class="hidden">
       <div class="page-head"><h1>Cài đặt</h1>
 </div>
+      <div class="card hidden" id="cfg-kho"></div>
 
       <div class="card">
         <div class="toolbar" style="margin-bottom:6px">
@@ -1103,7 +1104,7 @@
               <b>${tieuDe}</b>
               <span class="spacer" style="flex:1"></span>
               ${opts.nutPhu || ""}
-              <button class="btn-icon btn-sm" data-tip="Đóng (Esc)" aria-label="Đóng" onclick="dongPanel()">✕</button>
+              <button class="btn-icon btn-sm" title="Đóng (Esc)" aria-label="Đóng" onclick="dongPanel()">✕</button>
             </header>
             <div class="panel-than" id="panel-than">${noiDung}</div>
           </aside>
@@ -1170,9 +1171,14 @@
       try { await _loadOverviewThat(); }
       catch (e) {
         console.warn("loadOverview:", e?.message || e);
+        xoaCanhBao("chuong-bao");   // một băng thôi: Thử lại tải cả chuông (_acCu) (D3 A74)
         bangCanhBao("tong-quan",
-          "Trang Tổng quan chưa tải đủ số liệu — các con số đang hiện có thể thiếu. (" + (e?.message || e) + ")",
+          (ovCache ? "Chưa tải được số liệu mới — trang đang hiện số của lần tải trước. (" : "Chưa tải được trang Tổng quan. (") + (e?.message || e) + ")",
           () => loadOverview());
+        if (ovCache) return veBangTin();
+        const chuaTai = `<p class="muted">Chưa tải được.</p>`;   // đừng để khung xám đứng mãi như đang tải
+        ["ov-pulse", "ov-lop", "ov-chart"].forEach(id => { document.getElementById(id).innerHTML = chuaTai; });
+        document.querySelectorAll("#ov-nhac .sk").forEach((o, i) => { i ? o.remove() : o.outerHTML = chuaTai; });
         return;
       }
       xoaCanhBao("tong-quan");
@@ -1452,6 +1458,11 @@
       }).join("");
     }
 
+    function ghiKhoCaiDat(html) {
+      const o = document.getElementById("cfg-kho");
+      o.innerHTML = html; o.classList.toggle("hidden", !html);
+    }
+
     function emptyBox(ico, msg, extra = "") {
       return `<div class="empty"><span class="e-ico">${ico}</span>${msg}${extra ? `<div style="margin-top:10px">${extra}</div>` : ""}</div>`;
     }
@@ -1471,16 +1482,6 @@
       localStorage.setItem(key, JSON.stringify(obj));
     }
     // mục đã ẩn chỉ hiện lại khi tình hình XẤU ĐI (số tăng) hoặc mốc hạn đổi
-    // ============================================================
-    // CÓ NHỮNG VIỆC KHÔNG ĐƯỢC PHÉP ẨN  (PG chốt 27/08/2026)
-    // ============================================================
-    // Chuông cho ẩn vĩnh viễn từng mục — đúng với hầu hết việc, vì đa số là "em này
-    // cần nhắc" và PG tự quyết. Nhưng "kho chưa chạy đủ file SQL" thì khác hẳn: ẩn
-    // nó đi là màn hình nói dối rằng mọi thứ ổn, trong khi kho đang lặng lẽ bỏ qua
-    // một phần kết quả học của TẤT CẢ các em. Đúng cái tai nạn V17 → V18.
-    // Việc này chỉ biến mất khi kho thật sự đã đủ file — không có nút nào tắt được.
-    const KHONG_AN_DUOC = new Set(["khothieu"]);
-    const laKhongAnDuoc = n => KHONG_AN_DUOC.has(String(n && n.key));
     // ============================================================
     // MỘT DANH SÁCH VIỆC CHO CẢ CHUÔNG LẪN "VIỆC CẦN LÀM"  (D2 A33, thầy duyệt 25/12/2026)
     // ============================================================
@@ -1524,7 +1525,6 @@
       ...emTheoLop(_ac.students.filter(emDaAn)).map(([cid, em]) => ({ lv: 2, ico: icon("users"), keys: em.flatMap(viecEm).map(v => v.key),
         html: `<b>${esc(cnOf(cid))}</b>: ${em.length} em cần chú ý — ${em.map(x => esc(x.s.display_name)).join(", ")}` }))];
     function notiIsHidden(n) {
-      if (laKhongAnDuoc(n)) return false;
       const old = notiLoadStore(NOTI_STORE)[n.key];
       if (old === undefined) return false;
       return typeof n.sig === "number" ? n.sig <= old : n.sig === old;
@@ -1546,7 +1546,7 @@
       if (loai === "im-ang") {
         ds = active.filter(pgImAng)
                    .sort((a, b) => (imAngCua(b.id) ?? 1e9) - (imAngCua(a.id) ?? 1e9));
-        tieuDe = "😴 Im ắng từ 3 ngày, hoặc chưa học lần nào";
+        tieuDe = "Im ắng từ 3 ngày, hoặc chưa học lần nào";
         moTa = "Xếp em nghỉ lâu nhất lên đầu.";
       } else {
         ds = active.filter(s => daysSince(pgOf(s.id).last) !== 0)
@@ -1554,7 +1554,7 @@
         // ⚠️ Danh sách này lọc theo "hôm nay CHƯA TRẢ LỜI CÂU NÀO", không phải theo
         // mốc 10 câu — dữ liệu ở đây không có số câu của riêng hôm nay. Nên tiêu đề
         // phải nói đúng thứ nó đang lọc, đừng mượn chữ "học" của ô chỉ số bên trên.
-        tieuDe = "✅ Chưa vào làm bài hôm nay";
+        tieuDe = "Chưa vào làm bài hôm nay";
         moTa = "Những em hôm nay chưa trả lời câu nào.";
       }
 
@@ -1597,7 +1597,12 @@
         if (!hut) return xoaCanhBao("chuong-bao");
         console.warn("loadNotifications:", hut?.message || hut);
         _acCu = true;
-        bangCanhBao("chuong-bao",
+        if (!_acSan) {   // chưa có danh sách nào: nói là chưa tải được, đừng đứng mãi ở "đang kiểm tra…" (D3 A74)
+          document.getElementById("ac-sum").textContent = "chưa tải được";
+          document.getElementById("action-center").innerHTML = document.getElementById("bell-body").innerHTML =
+            `<p class="muted" style="padding:10px">Chưa tải được danh sách việc. <button class="btn-sm btn-ghost" onclick="event.stopPropagation();loadNotifications()">Thử lại</button></p>`;
+        }
+        if (!document.querySelector('[data-cb="tong-quan"]')) bangCanhBao("chuong-bao",
           "Chưa đọc đủ dữ liệu để dựng danh sách việc cần làm — có thể đang thiếu việc. (" + (hut?.message || hut) + ")",
           () => loadNotifications());
       })();
@@ -1639,6 +1644,10 @@
         cachedFetchAll("asg:set", () => sb.from("vocab_set_assignments").select("set_id").order("id"))   // chung lượt đệm với Tổng quan
       ]);
       if (cu()) return;
+      const sn = id => (sets || []).find(s => s.id === id)?.title || "?";
+      const stn = id => (sts || []).find(s => s.id === id)?.display_name || "?";
+      const cn = id => (cls || []).find(c => c.id === id)?.name || "?";
+      asgCa.forEach(a => { _asgLa[a.id] = { bo: sn(a.set_id), dich: a.class_id ? goiLop(cn(a.class_id)) : stn(a.student_id), han: a.deadline }; });
       const asg = asgCa.filter(a => !a.deadline_done), tinhHan = taoLuatHan(asgCa, lichSuLop);
       // đếm số nghĩa của mỗi từ (chỉ từ có >= 2 nghĩa mới đáng cảnh báo)
       const demNghia = {}, nghiaTheoTu = {};
@@ -1656,17 +1665,13 @@
         _acTotalByClass[cid] = (_acTotalByClass[cid] || 0) + 1;
       });
       const A = [];
-      const sn = id => (sets || []).find(s => s.id === id)?.title || "?";
-      const stn = id => (sts || []).find(s => s.id === id)?.display_name || "?";
-      const cn = id => (cls || []).find(c => c.id === id)?.name || "?";
       // ⚠️ sig phải đo VẤN ĐỀ, KHÔNG đo thời gian.
       // Mục đã ẩn chỉ hiện lại khi sig tăng (notiIsHidden). Trước đây các mục về
       // hạn nộp lấy sig = "quá hạn mấy ngày" — con số đó tự tăng mỗi ngày, nên
       // hôm nay PG ẩn đi thì mai nó lại nhảy ra, dù chẳng có gì xấu đi. Chuông
       // vì thế cứ đầy lại, đúng thứ PG kêu là "tích tụ việc quá lâu".
       // Đo bằng SỐ EM CÒN NỢ thì chỉ có thêm em chậm mới đáng gọi PG lần nữa.
-      // ngan = bản một dòng cho chuông + "Nên làm trước"; html đầy đủ mở ra ở hộp "Xem".
-      const viec = (lv, ico, key, sig, html, go, goLabel, act, ngan) => ({ lv, ico, key, sig, html, go, goLabel, act, ngan });
+      const viec = (lv, ico, key, sig, html, go, goLabel, act) => ({ lv, ico, key, sig, html, go, goLabel, act });
       // Trả lại việc vừa thêm: gắn .bo (acSetRow) / .xin (acXinRow) thì "Việc cần làm" vẽ thành dòng có nút xử lý tại chỗ.
       const push = (...a) => { const n = viec(...a); A.push(n); return n; };
 
@@ -1758,7 +1763,8 @@
       // PG PHẢI thấy được danh sách này thì mới gỡ được.
       const tuTrong = tuChuaCoNghia(words);
       if (tuTrong.length) {
-        const ten = tuTrong.slice(0, 5).map(w => esc(w.term.trim())).join(", ");
+        const theoBo = {}; tuTrong.slice(0, 5).forEach(w => (theoBo[w.set_id] = theoBo[w.set_id] || []).push(esc(w.term.trim())));
+        const ten = Object.entries(theoBo).map(([id, tu]) => `${tu.join(", ")} (bộ ${esc(sn(id))})`).join(" · ");
         push(2, icon("clipboard"), "tutrong", tuTrong.length,
           `<b>${tuTrong.length} từ chưa có nghĩa nào</b>: ${ten}${tuTrong.length > 5 ? "…" : "."}
            Những từ này không dựng được câu hỏi, nên buổi ôn có chúng sẽ <b>không được tính là xong</b>
@@ -1766,62 +1772,26 @@
           { t: "set", setId: tuTrong[0].set_id }, "Mở bộ có từ đó");
       }
 
-      // ---- KHO CÒN THIẾU FILE NÀO KHÔNG? ----
-      // Hàm phien_ban_ghi_luot() chỉ ĐỌC, không ghi gì, nên hỏi thoải mái.
-      //
-      // Chuông này sinh ra từ một tai nạn thật: V18 nằm trong repo cả ngày mà kho
-      // chưa chạy, nên dấu "em đã thi xong bậc 5" bị kho im lặng bỏ qua. Không có
-      // MỘT chỗ nào trên màn hình nói ra. Nay nói ra ở đây, mức đỏ (lv 2) — vì cái
-      // hỏng ở đây không phải một em hay một bộ, mà là kết quả học của TẤT CẢ các em.
+      // ---- KHO CÒN THIẾU FILE NÀO KHÔNG? ---- (chỉ hỏi phiên bản, không ghi gì)
+      // Thầy không tự dán SQL được nên lời nhắc nằm ở Cài đặt, không ở chuông / Việc cần làm (D3 B18, thầy duyệt 25/12).
       try {
         const { data: ver, error: eVer } = await phienBanP;
         const chuaCo = eVer && (eVer.code === "PGRST202"
           || /Could not find the function|does not exist/i.test(eVer.message || ""));
-        // ⚠️ Lỗi KHÁC (mất mạng, hết quyền) KHÔNG được kết luận là kho thiếu file —
-        // đẩy PG đi dán lại migration một cách vô ích, và lần sau PG bỏ qua cả lời
-        // nhắc thật. Nhưng cũng KHÔNG được im: im thì PG tưởng kho đã đủ. Nói đúng
-        // cái mình biết: "không kiểm tra được", kèm nút thử lại.
-        if (eVer && !chuaCo) {
-          push(1, icon("alert"), "khokhonghoi", 1,
-            `<b>Không kiểm tra được phiên bản dữ liệu web (Supabase).</b> ${esc(loiNgan(eVer))}
-             <span class="muted">Chưa biết đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
-            null, null, { nhan: "Thử lại", ham: "loadNotifications()" });
-        } else if (chuaCo || !eVer) {
-          const kt = khoThieuFile(chuaCo ? null : ver);
-          // ⚠️ HỎI ĐƯỢC NHƯNG KHÔNG ĐỌC RA SỐ (kho trả về rỗng, hoặc một giá trị lạ).
-          // Bản cũ coi luôn là "bản 0" rồi bắt PG dán lại cả chồng file. Không biết
-          // thì nói là không biết — cùng một câu với nhánh mất mạng ở trên.
-          if (kt && kt.chuaBiet) {
-            push(1, icon("alert"), "khokhonghoi", 1,
-              `<b>Không đọc được phiên bản dữ liệu web (Supabase).</b> Supabase có trả lời nhưng không ra con số.
-               <span class="muted">Chưa biết đã chạy đủ file SQL chưa — chưa kết luận gì cả.</span>`,
-              null, null, { nhan: "Thử lại", ham: "loadNotifications()" });
-          } else if (kt) {
-            // ⚠️ HAI CÂU KHÁC NHAU CHO HAI LOẠI FILE — xem KHO_BAN_CHI_TOC_DO trong
-            // engine3.js. Doạ "mất kết quả học" cho mấy file chỉ-làm-nhanh là nói sai,
-            // và lần sau PG đọc lời nhắc thật cũng bỏ qua.
-            const hauQua = kt.chiTocDo
-              ? `Mấy file này CHỈ làm web chạy nhanh hơn — <b>không mất kết quả học nào</b>.
-                 Chưa dán thì trang thầy/cô và trang của em tải chậm hơn, thế thôi.`
-              : kt.chiLuat
-              ? `Chưa dán thì <b>không mất kết quả học nào</b> — web chỉ giữ luật cũ
-                 (${esc(kt.luatCu.join("; "))}).`
-              : kt.dangO < 16
-              ? `Chưa dán thì <b>các em không làm bài được</b> (web báo lỗi lúc mở bài / lưu câu).`
-              : `Chưa dán thì một phần kết quả học của các em bị lặng lẽ bỏ qua,
-                 không có thông báo lỗi nào.`;
-            push(kt.chiTocDo || kt.chiLuat ? 1 : 2, icon("info"), "khothieu", kt.can,
-              `<b>Dữ liệu web (Supabase) chưa chạy đủ file SQL.</b> Đang ở
-               <b>bản ${kt.dangO || "cũ hơn 13"}</b>, bản web này cần <b>bản ${kt.can}</b>.
-               Còn <b>${kt.thieu.length} file</b> phải dán, theo đúng thứ tự này:
-               ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
-               <span class="muted">File nằm trong thư mục <b>sql</b> của dự án trên máy.
-               Mở Supabase → SQL Editor → dán từng file → Run.
-               ${hauQua}</span>`,
-              { t: "kho" }, "Xem danh sách file", null,
-              `<b>Còn ${kt.thieu.length} file SQL cần dán.</b>`);
-          }
-        }
+        // Lỗi KHÁC (mất mạng, hết quyền) hoặc kho trả giá trị lạ: không kết luận là thiếu file, cũng không im.
+        const kt = eVer && !chuaCo ? { chuaBiet: true } : khoThieuFile(chuaCo ? null : ver);
+        ghiKhoCaiDat(!kt ? "" : kt.chuaBiet
+          ? `<p>Chưa kiểm tra được kho dữ liệu có cần cập nhật không. ${esc(loiNgan(eVer))}
+             <button class="btn-sm btn-ghost" onclick="loadNotifications()">Thử lại</button></p>`
+          // Ba câu khác nhau cho ba loại file — xem KHO_BAN_CHI_TOC_DO trong engine3.js. Doạ sai một lần là lần sau không ai tin.
+          : `<p><b>Kho dữ liệu cần cập nhật — nhắn người hỗ trợ.</b> Chưa cập nhật thì ${
+              kt.chiTocDo ? "web chạy chậm hơn, <b>không mất kết quả học nào</b>."
+              : kt.chiLuat ? `<b>không mất kết quả học nào</b>, web chỉ giữ luật cũ (${esc(kt.luatCu.join("; "))}).`
+              : kt.dangO < 16 ? "<b>các em không làm bài được</b> (web báo lỗi lúc mở bài / lưu câu)."
+              : "một phần kết quả học của các em bị lặng lẽ bỏ qua."}</p>
+             <details><summary>Dành cho người hỗ trợ</summary><p class="muted">Kho đang ở bản ${kt.dangO || "cũ hơn 13"}, web cần bản ${kt.can}.
+               Còn ${kt.thieu.length} file phải dán, đúng thứ tự: ${kt.thieu.map(t => "<b>" + esc(t) + "</b>").join(" → ")}.
+               File nằm trong thư mục <b>sql</b> của dự án. Mở Supabase → SQL Editor → dán từng file → Run.</p></details>`);
       } catch (e) { console.warn("hỏi phiên bản hàm ghi:", e?.message || e); }
       if (cu()) return;
 
@@ -1899,10 +1869,11 @@
       // 4) học sinh xin bỏ từ ("đã thuộc, không cần học") — CHỜ GIÁO VIÊN DUYỆT
       try {
         const byStu = {};
-        (srsAll || []).forEach(r => { if (laChoDuyet(r)) (byStu[r.student_id] = byStu[r.student_id] || []).push(r.word_id); });
-        Object.entries(byStu).forEach(([sid, wids]) => {
+        (srsAll || []).forEach(r => { if (laChoDuyet(r)) (byStu[r.student_id] = byStu[r.student_id] || []).push(r); });
+        Object.entries(byStu).forEach(([sid, rs]) => {
+          const wids = rs.map(r => r.word_id), daHoc = rs.filter(isWordDoneForDeadline).length, chua = rs.length - daHoc;
           push(2, icon("check"), "self|" + sid, wids.length,
-            `<b>${esc(stn(sid))}</b> xin nghỉ <b>${wids.length} từ</b> (${names(wids)}).
+            `<b>${esc(stn(sid))}</b> xin nghỉ <b>${wids.length} từ</b> — ${[daHoc && `${daHoc} từ đã học`, chua && `${chua} từ chưa học`].filter(Boolean).join(", ")} (${names(wids)}).
              <span class="muted">Từ em đã học thì tính là đã học xong khi xét hạn; từ chưa học thì chưa duyệt vẫn tính là <b>chưa học xong</b>.</span>`,
             { t: "student", studentId: sid, filter: "pending" }, "Xem rồi duyệt").xin = { sid, n: wids.length, ten: stn(sid) };
         });
@@ -2167,10 +2138,10 @@
     // (act) và "đã xử lý — ẩn" vào menu •••.
     function viecChuong(n, i) {
       const muc = [].concat(n.act || []).map(a => [null, esc(a.nhan), a.ham]);
-      if (!laKhongAnDuoc(n)) muc.push(["check", "Đã xử lý — ẩn mục này", `notiDismiss(${i})`]);
+      muc.push(["check", "Đã xử lý — ẩn mục này", `notiDismiss(${i})`]);
       const nut = (n.go ? `<button class="btn-sm btn-ghost" data-noti="${i}" onclick="notiGo(${i})">${esc(n.goLabel || "Xem")}</button>` : "")
         + nutMenu("noti:" + i, null, muc);
-      return viecDong(n.lv, n.ngan || n.html, nut, `data-noti="${i}"`);
+      return viecDong(n.lv, n.html, nut, `data-noti="${i}"`);
     }
 
     // Một câu cho cả lớp: mấy em trên sĩ số cần chú ý, và vì gì. Dùng chung cho dòng lớp ở đây và dòng của lớp trong chuông.
@@ -2454,8 +2425,12 @@
       pgStat._loaded = false;
       lamMoiChuong();
     }
+    // mã bài giao → { bo, dich, han }: hộp Dời hạn nói đang dời bộ nào, cho ai (chuông và chi tiết bộ cùng ghi vào)
+    const _asgLa = {};
     async function acExtend(asgId) {
-      const d = await promptBox({ title: "Dời hạn học xong", label: "Hạn mới", type: "date", min: todayStr(),
+      const la = _asgLa[asgId] || {}, viec = la.han ? "dời hạn" : "đặt hạn";
+      const d = await promptBox({ title: la.han ? "Dời hạn học xong" : "Đặt hạn học xong", label: la.han ? "Hạn mới" : "Hạn học xong", type: "date", min: todayStr(),
+        message: la.bo && `Bộ <b>${esc(la.bo)}</b> · giao cho <b>${esc(la.dich)}</b>${la.han ? ` · hạn cũ ${fmtDate(la.han)}` : ""}`,
         value: addDaysStr(7), note: "Học sinh sẽ thấy hạn mới ngay lập tức.",
         luu: async d => {
           if (!d) return "Chọn ngày đã nhé";
@@ -2464,10 +2439,10 @@
           // Hứng lỗi vì đây là câu PG tin nhất: báo "đã dời hạn sang 22/08" mà thật ra
           // chưa dời thì PG yên tâm bỏ qua, đến khi em vẫn thấy hạn cũ mới vỡ lẽ.
           const { error } = await sb.from("vocab_set_assignments").update({ deadline: d, deadline_done: false }).eq("id", asgId);
-          return error && "Không dời được hạn: " + error.message;
+          return error && `Không ${viec} được: ` + error.message;
         } });
       if (!d) return;
-      toast("Đã dời hạn sang " + fmtDate(d));
+      toast(la.han ? "Đã dời hạn sang " + fmtDate(d) : "Đã đặt hạn " + fmtDate(d));
       boViecNgay("dl|" + asgId, "dlok|" + asgId);
       if (document.getElementById("ac-tondong")) await tdLamMoiTaiCho();   // bấm từ bảng "từ chưa xếp được": bảng đổi theo
       else lamMoiChuong();
@@ -2791,7 +2766,9 @@
       btn.classList.toggle("has-new", unseen > 0);
       btn.ariaLabel = btn.title = !_notiDu ? "Đang đếm việc cần xử lý" : _notis.length ? `${_notis.length} việc cần xử lý` : "Không có việc nào cần xử lý";
 
-      document.getElementById("bell-hidden-n").textContent = viecDaAn().length;
+      const soAn = viecDaAn().length;
+      document.getElementById("bell-hidden-n").textContent = soAn;
+      document.getElementById("bell-an").classList.toggle("hidden", !soAn);
 
       document.getElementById("bell-body").innerHTML = _notis.length
         ? notiNhomHtml()
@@ -2829,8 +2806,8 @@
         ? `<span class="n-acts"><button class="btn-sm btn-ghost n-act" onclick="event.stopPropagation();notiGo(${i})">${esc(n.goLabel)}</button></span>` : "";
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
-        <span class="n-txt" ${n.go ? `role="button" tabindex="0"` : ""}>${n.ngan || n.html}</span>
-        ${laKhongAnDuoc(n) ? "" : `<button class="n-x" title="Đã xử lý — ẩn mục này" aria-label="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">${icon("x")}</button>`}
+        <span class="n-txt" ${n.go ? `role="button" tabindex="0"` : ""}>${n.html}</span>
+        <button class="n-x" title="Đã xử lý — ẩn mục này" aria-label="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">${icon("x")}</button>
         ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : nutDi}
       </div>`;
     }
@@ -2839,8 +2816,6 @@
       closeBell();
       const g = n.go || {};
       if (g.t === "action") return acFocus(g.block, g.cid);
-      if (g.t === "kho") return modal(`<h3>${icon("info")} Dữ liệu web (Supabase) chưa chạy đủ file SQL</h3><p>${n.html}</p>
-        <button class="btn-ghost" onclick="closeModal()">Đóng</button>`);
       if (g.t === "bank") gotoBankAdd(g.setId, g.studentId || "");
       else if (g.t === "student") openStudentProgress(g.studentId, g.filter);
       else if (g.t === "set") openSetDetail(g.setId);
@@ -2849,30 +2824,25 @@
     }
     function notiDismiss(i) {
       const n = _notis[i]; if (!n) return;
-      // Chặn cả ở đây chứ không chỉ giấu cái nút: bảng lệnh và phím tắt cũng gọi vào.
-      if (laKhongAnDuoc(n))
-        return toast("Việc này không ẩn được — nó tự hết khi đã chạy đủ file SQL trên Supabase.", true);
       const st = notiLoadStore(NOTI_STORE); khoaCua(n).forEach(k => st[k.key] = k.sig); notiSaveStore(NOTI_STORE, st);
       dungNotis();
       toast("Đã ẩn — chỉ hiện lại nếu tình hình xấu đi");
     }
     async function markAllNotisDone() {
-      // "Đã xử lý hết" cũng KHÔNG được cuốn theo việc không ẩn được — một cú bấm
-      // dọn bàn không thể làm biến mất chuyện kho đang thiếu file.
-      const an = _notis.filter(n => !laKhongAnDuoc(n)), giu = _notis.length - an.length;
+      const an = _notis;
       if (!an.length) return toast("Không có việc nào để ẩn");
       if (!await confirmBox({ title: "Ẩn hết các việc?", okText: "Ẩn hết",
-        message: `Ẩn <b>${an.length} việc</b> trong chuông, và cả ở “Việc cần làm” trên Tổng quan.${giu ? ` Còn ${giu} việc không ẩn được, tới khi chạy đủ file SQL.` : ""}`,
+        message: `Ẩn <b>${an.length} việc</b> trong chuông, và cả ở “Việc cần làm” trên Tổng quan.`,
         note: "Ẩn không phải là làm xong: bộ trễ hạn, từ quá hạn vẫn còn đó. Việc nào xấu đi sẽ tự hiện lại; muốn xem lại thì mở “Các mục đã ẩn” trong chuông." })) return;
       const st = notiLoadStore(NOTI_STORE);
       an.flatMap(khoaCua).forEach(n => st[n.key] = n.sig);
       notiSaveStore(NOTI_STORE, st);
       dungNotis();
-      toast(`Đã ẩn ${an.length} mục` + (giu ? ` — còn ${giu} việc không ẩn được` : ""));
+      toast(`Đã ẩn ${an.length} mục`);
     }
     function showDismissedNotis() {
       const hidden = viecDaAn();
-      modal(`<h3>${icon("folder")} Các mục đã ẩn (${hidden.length})</h3>
+      modal(`<h3>${icon("folder")} Các mục đã ẩn${hidden.length ? ` (${hidden.length})` : ""}</h3>
         <p class="muted">Đây là những việc thầy/cô đã đánh dấu xử lý. Bấm "Hiện lại" nếu muốn theo dõi tiếp.</p>
         ${hidden.map(n => `<div class="noti lv${n.lv}" style="cursor:default">
             <span class="n-ico">${n.ico}</span><span class="n-txt">${n.html}</span>
@@ -2882,7 +2852,10 @@
     }
     function notiRestore(...keys) {
       const st = notiLoadStore(NOTI_STORE); keys.forEach(k => delete st[k]); notiSaveStore(NOTI_STORE, st);
-      dungNotis(); closeModal(); openBell();
+      dungNotis();
+      const cuon = document.querySelector("#modal-root .modal")?.scrollTop || 0;
+      showDismissedNotis();   // hộp ở nguyên để hiện lại tiếp mục khác (D3 A39)
+      document.querySelector("#modal-root .modal").scrollTop = cuon;
       toast("Đã hiện lại mục này");
     }
     function toggleBell() {
@@ -2894,7 +2867,8 @@
     let _chuongDaTai = false;
     function lamMoiChuong() { return _chuongDaTai ? loadNotifications() : undefined; }
     function openBell() {
-      document.getElementById("bell-panel").classList.remove("hidden");
+      const khung = document.getElementById("bell-panel");
+      khung.classList.remove("hidden"); khung.scrollTop = 0;   // không giữ chỗ cuộn cũ: việc Gấp nằm trên cùng (D3 A39)
       document.getElementById("bell-nen").classList.remove("hidden");
       document.getElementById("bell-btn").setAttribute("aria-expanded", "true");
       // đánh dấu đã xem tất cả mục đang hiện
@@ -4818,6 +4792,7 @@
       oThay.innerHTML = dongAiThay(!!oThay.dataset.congKhai, _asgBo);
       const cn = id => lopBo.find(c => c.id === id)?.name;
       const sn = id => emBo.find(s => s.id === id)?.display_name;
+      _asgBo.forEach(a => { _asgLa[a.id] = { bo: document.getElementById("sd-title").textContent.trim(), dich: a.class_id ? goiLop(cn(a.class_id) || "?") : sn(a.student_id) || "?", han: a.deadline }; });
       document.getElementById("sd-asg-list").innerHTML = (asg || []).map(a => `
         <div class="assign-row">
           <span class="who">${a.class_id ? icon("users") + " <b>" + esc(cn(a.class_id) || "?") + "</b> <span class='muted'>(cả lớp)</span>"

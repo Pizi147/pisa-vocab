@@ -2706,7 +2706,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const P = loadPage("admin.html"), W = P.win, d = W.document, html = id => d.getElementById(id)?.innerHTML, ra = {}; await wait(400);
     W.eval("bustQueryCache()"); RPC_GOI.length = globalThis.QLOG.length = 0; await W.eval("loadNotifications(true)");
     // Việc cùng mức nặng nhẹ thì thứ tự theo dòng nào kho trả trước (xưa nay vẫn thế) → so sau khi xếp lại.
-    ra.chuông = Object.fromEntries(W.eval("JSON.parse(JSON.stringify(_notisAll))").filter(n => n.key !== "khothieu").map(n => [n.key, n]).sort((a, b) => a[0] < b[0] ? -1 : 1));
+    ra.chuông = Object.fromEntries(W.eval("JSON.parse(JSON.stringify(_notisAll))").map(n => [n.key, n]).sort((a, b) => a[0] < b[0] ? -1 : 1));
     // "sắp hết câu": kể tên bốn từ nào (và nút mở bộ của từ đầu) là tùy thứ tự, SỐ TỪ thì phải bằng
     Object.values(ra.chuông).forEach(n => { if (n.key.startsWith("lowq|")) { n.html = n.html.replace(/\([^)]*\)/, ""); n.go.setId = ""; } });
     const ac = W.eval("JSON.parse(JSON.stringify(_ac))");

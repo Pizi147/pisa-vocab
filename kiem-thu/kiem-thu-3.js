@@ -2148,7 +2148,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // T5 · chuông, kéo em sang lớp (chạm xuyên A73 và chuột thật A53: kiem-thu-mobile.js)
   await check("D1 B17: 'Đã xử lý hết' hỏi lại trước; Hủy thì còn nguyên; ẩn rồi 'Việc cần làm' khớp chuông; lấy lại được; việc xấu đi thì hiện lại", () => voiKhoK2(async () => {
     const loi = [], so = () => [k2("_notis.length"), k2d.querySelectorAll("#action-center > .ac-row, #action-center > details, #action-center > div").length];
-    const cuBat = RPC_BAT, cuVer = RPC_VER; RPC_BAT = true; RPC_VER = 27;   // kho đủ file: không có dòng "kho thiếu file" (dòng ấy không ẩn được)
+    const cuBat = RPC_BAT, cuVer = RPC_VER; RPC_BAT = true; RPC_VER = 27;
     try {
     k2("localStorage.removeItem(NOTI_STORE)"); boNDT(false);
     DB.vocab_set_assignments.push({ id: "aB17", set_id: "setN", class_id: "c1", student_id: null, deadline: ds(-4), deadline_done: false });
@@ -2324,7 +2324,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // ---- hết D1-T ----
 
   // ---- D2-T: ĐỢT 2 SAU RÀ SOÁT 25/12 — trang thầy, số khớp nhau (docs/superpowers/plans/2026-12-25-dot-2-so-khop.md) ----
-  // Kho đang ở bản nào: 26 = chưa chạy V27 (có dòng "kho thiếu file" không ẩn được), 27 = đủ file.
+  // Kho đang ở bản nào: 26 = chưa chạy V27 (Cài đặt nhắc cập nhật kho, D3 B18), 27 = đủ file.
   const khoBan = async (ver, fn) => {
     const cu = { RPC_BAT, RPC_VER, V21_BAT, V22_BAT, V23_BAT, V27_BAT };
     RPC_BAT = V21_BAT = V22_BAT = V23_BAT = true; RPC_VER = ver; V27_BAT = ver >= 27;
@@ -2367,8 +2367,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       khop("sau khi mở chuông");
       if (!k2("_notis.some(n => /^(noq|lowq)\\|/.test(n.key))")) loi.push("chuông không có việc 'hết câu'");
       const p = k2("markAllNotisDone()"), hop = await bamHopK2("[data-no]"); await p;
-      const an = +(hop.match(/Ẩn (\d+)/) || [])[1], khong = +(hop.match(/(\d+) việc không ẩn được/) || [0, 0])[1];
-      if (an + khong !== +soChuong()) loi.push(`hộp: ẩn ${an}, không ẩn được ${khong}; chuông ${soChuong()}`); if (khong !== (ver < 27 ? 1 : 0)) loi.push(`không ẩn được ${khong}`);
+      const an = +(hop.match(/Ẩn (\d+)/) || [])[1];
+      if (an !== +soChuong()) loi.push(`hộp: ẩn ${an}; chuông ${soChuong()}`);
       k2("notiDismiss(_notis.findIndex(n => /^lop\\|/.test(n.key)))"); khop("ẩn dòng của lớp"); if (+soChuong() !== +so0 - 1 || k2("viecDaAn().length") !== 1) loi.push(`ẩn dòng của lớp: chuông ${soChuong()}, đã ẩn ${k2("viecDaAn().length")}`);
       return xetLoi(loi);
     })));

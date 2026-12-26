@@ -4629,8 +4629,11 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   // là dán file nào — đúng thứ chuông này sinh ra để khỏi phải làm.
   const chuongKho = async () => {
     await A.win.eval(`loadNotifications(true)`);
-    return JSON.parse(A.win.eval(
-      `JSON.stringify(_notis.filter(n => n.key === "khothieu").map(n => n.html))`));
+    // D3 B18 (thầy duyệt 25/12): lời nhắc kho dời từ chuông vào Cài đặt
+    if (A.win.eval(`/SQL|Supabase|kho dữ liệu/i.test(document.getElementById("bell-body").textContent + document.getElementById("action-center").textContent)`))
+      return ["chuông / Việc cần làm vẫn nhắc chuyện kho"];
+    const h = A.win.document.getElementById("cfg-kho").innerHTML;
+    return h && !/Chưa kiểm tra được/.test(h) ? [h] : [];
   };
 
   await check("quản trị: kho thiếu file thì chuông gọi ĐÚNG TÊN từng file phải dán", async () => {
@@ -4748,64 +4751,26 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       RPC_LOI_VER = { code: "500", message: "TypeError: Failed to fetch" };
       const m = await chuongKho();
       if (m.length) return "mạng hỏng mà lại kết luận kho thiếu file";
-      const keys = JSON.parse(A.win.eval(`JSON.stringify(_notis.map(n => n.key))`));
-      if (!keys.includes("khokhonghoi")) return "im lặng luôn — PG tưởng kho đã đủ file";
-      const html = A.win.eval(`(_notis.find(n => n.key === "khokhonghoi") || {}).html || ""`);
+      const html = A.win.document.getElementById("cfg-kho").innerHTML;
+      if (!/Chưa kiểm tra được/.test(html)) return "im lặng luôn — PG tưởng kho đã đủ file";
       if (!/mất kết nối mạng/i.test(html)) return "không nói vì sao không kiểm tra được";
       return true;
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; RPC_LOI_VER = cuLoi; }
   });
 
-  // ============================================================
-  // CẢNH BÁO KHO THIẾU FILE KHÔNG ĐƯỢC PHÉP ẨN  (PG chốt 27/08/2026)
-  // ============================================================
-  // Mọi việc khác trong chuông đều ẩn vĩnh viễn được, và đúng là nên thế. Việc này
-  // thì không: ẩn đi là màn hình nói dối rằng mọi thứ ổn, trong khi kho đang lặng lẽ
-  // bỏ qua một phần kết quả học của TẤT CẢ các em.
-  await check("quản trị: bấm ✕ KHÔNG ẩn được cảnh báo kho thiếu file", async () => {
+  // Lời nhắc kho nằm ở Cài đặt (D3 B18) nên không nút nào của chuông làm nó biến mất được.
+  await check("D3 B18: 'Đã xử lý hết' ở chuông không làm mất lời nhắc kho ở Cài đặt; lời nhắc là chữ thường, tên file nằm trong phần dành cho người hỗ trợ", async () => {
     const cuBat = RPC_BAT, cuVer = RPC_VER;
     try {
       RPC_BAT = true; RPC_VER = 15;
       await A.win.eval(`loadNotifications(true)`);
-      const r = A.win.eval(`(function(){
-        const i = _notis.findIndex(n => n.key === "khothieu");
-        if (i < 0) return "khong co muc khothieu";
-        notiDismiss(i);
-        return _notis.some(n => n.key === "khothieu") ? "CON" : "MAT";
-      })()`);
-      if (r !== "CON") return r === "MAT" ? "bấm ✕ là cảnh báo biến mất" : r;
-      // và lần tải sau vẫn phải còn — không được nhớ vào sổ đã ẩn
-      await A.win.eval(`loadNotifications(true)`);
-      const con = A.win.eval(`_notis.some(n => n.key === "khothieu")`);
-      if (!con) return "tải lại lần sau thì cảnh báo mất — sổ 'đã ẩn' vẫn nuốt nó";
-      // nút ✕ cũng không được vẽ ra, để PG khỏi bấm vào chỗ không có tác dụng
-      const coNut = A.win.eval(`(function(){
-        const i = _notis.findIndex(n => n.key === "khothieu");
-        const el = document.querySelectorAll("#bell-body .noti")[i];
-        return !!(el && el.querySelector(".n-x"));
-      })()`);
-      return coNut ? "vẫn vẽ nút ✕ dù bấm không có tác dụng" : true;
-    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
-  });
-
-  await check("quản trị: 'Đã xử lý hết' cũng KHÔNG cuốn theo cảnh báo kho thiếu file", async () => {
-    const cuBat = RPC_BAT, cuVer = RPC_VER;
-    try {
-      RPC_BAT = true; RPC_VER = 15;
-      await A.win.eval(`loadNotifications(true)`);
-      const truoc = A.win.eval(`_notis.length`);
-      if (truoc < 2) return "dữ liệu giả không đủ việc để thử nút dọn hết";
-      const cf = A.win.confirmBox; A.win.confirmBox = async () => true;   // nút này nay hỏi lại trước khi ẩn (D1 B17)
+      const cf = A.win.confirmBox; A.win.confirmBox = async () => true;
       try { await A.win.eval(`markAllNotisDone()`); } finally { A.win.confirmBox = cf; }
-      if (!A.win.eval(`_notis.some(n => n.key === "khothieu")`))
-        return "một cú bấm 'Đã xử lý hết' làm biến mất chuyện kho thiếu file ngay tại chỗ";
-      // ⚠️ VÀ PHẢI CÒN Ở LẦN TẢI SAU. Giữ lại trên màn hình lúc này thôi thì chưa đủ:
-      // nếu nút đó đã ghi vào SỔ ĐÃ ẨN, mở lại trang là cảnh báo biến mất vĩnh viễn —
-      // đúng cái hại, chỉ chậm hơn vài phút.
       await A.win.eval(`loadNotifications(true)`);
-      const con = A.win.eval(`_notis.some(n => n.key === "khothieu")`);
-      return con ? true : "mở lại trang là cảnh báo biến mất — nút 'Đã xử lý hết' đã ghi nó vào sổ đã ẩn";
-    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+      const o = A.win.document.getElementById("cfg-kho"), chu = o.querySelector("p")?.textContent || "";
+      if (o.classList.contains("hidden") || !/Kho dữ liệu cần cập nhật — nhắn người hỗ trợ/.test(chu)) return "Cài đặt không nhắc: " + chu;
+      return /SQL|Supabase/.test(chu) ? "còn chữ máy: " + chu : !!o.querySelector("details");
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; A.win.eval(`localStorage.removeItem(NOTI_STORE)`); }
   });
 
   await check("quản trị: máy KHÔNG được tự duyệt cho nghỉ từ em đang CHỜ DUYỆT", async () => {
