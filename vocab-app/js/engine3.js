@@ -1899,9 +1899,10 @@ function checkTyped(input, item) {
   return chuanChinhTa(item.term) === a;
 }
 
-// muon (lượt làm lại từ sai, D4 R1 · R2): mảng từ được MƯỢN cho đủ cặp nối. Có muon thì pool chỉ còn vài từ, xếp kiểu khác — xem
-// xepLamLai. Dòng mượn mang word_id: null + muon: mã từ → không ai ghi lượt trả lời cho nó: finishMatching và submitMatchingGroup
-// bỏ qua dòng không có word_id, kho cũng không đòi (phien_con_thieu, V15/V16). Luật học của từ mượn không đổi.
+// muon (lượt làm lại từ sai, D4 R1 · R2): mảng từ được MƯỢN cho đủ cặp nối — chỉ có một nhóm thì mượn cho đủ 4 cặp, nhiều nhóm
+// thì chỉ nhóm dưới 3 cặp mới phải mượn. Dòng mượn mang word_id: null + muon: mã từ → không ai ghi lượt trả lời cho nó:
+// finishMatching và submitMatchingGroup bỏ qua dòng không có word_id, kho cũng không đòi (phien_con_thieu, V15/V16). Luật học
+// của từ mượn không đổi.
 function buildMatchingItems(pool, mode, muon = null) {
   // Mỗi "câu" là 1 nhóm 4-5 cặp.
   //
@@ -1912,9 +1913,7 @@ function buildMatchingItems(pool, mode, muon = null) {
   // Bàn nối HIỂN THỊ vẫn được trộn lúc vẽ (renderMatchingGroup), nên em không thấy
   // hai cột xếp thẳng hàng.
   const need = mode === "matching_synonym" ? "syn" : "def";
-  let senses = allSensesOf(pool, need);
-
-  const items = [];
+  const senses = allSensesOf(pool, need);
 
   // Chọn vế phải XÁC ĐỊNH: đi lần lượt (theo thứ tự đồng nghĩa đã nhập), lấy cái
   // đầu tiên chưa bị dùng trong nhóm. Dạng nghĩa chỉ có một lựa chọn.
@@ -1940,85 +1939,47 @@ function buildMatchingItems(pool, mode, muon = null) {
     return !group.some(g => g.word_id === s.word_id || normTyped(g.label) === label);
   };
 
-  // Mỗi NGHĨA của từ sai đều phải có chỗ (hai nghĩa một từ không đứng chung nhóm). Chia đều từ sai vào các nhóm trước, rồi mới
-  // mượn: chỉ có một nhóm thì mượn cho đủ 4 cặp, nhiều nhóm thì chỉ nhóm dưới 3 cặp mới phải mượn.
-  const xepLamLai = () => {
-    const veCua = g => new Set(g.map(x => normTyped(x.right)));
-    const them = (g, s, laMuon) => g.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos, term: s.term,
-      label: termWithPos(s.term, s.pos), right: normalizeOptions([chonVePhai(s, veCua(g))], "lower")[0], ...(laMuon ? { muon: s.word_id } : {}) });
-    const nhom = Array.from({ length: Math.ceil(senses.length / 5) }, () => []);
-    for (const s of senses) {
-      let g = nhom.filter(x => x.length < 5 && dungDuoc(x, s, veCua(x))).sort((a, b) => a.length - b.length)[0];
-      if (!g) nhom.push(g = []);
-      them(g, s);
+  // ⚠️ KHÔNG ĐỂ NGHĨA NÀO RƠI KHỎI BÀI.
+  //
+  // Bản đầu vứt hẳn dòng trùng nghĩa. Bản sau đổ đầy từng nhóm 5 nên bộ 6, 11, 16 từ thừa đúng một từ: không nhóm nào còn
+  // chỗ, web lại bảo em "chưa có câu mới — nhắn thầy/cô" (D4 R5). Nay CHIA ĐỀU: số nhóm biết trước, mỗi dòng vào nhóm ít
+  // cặp nhất mà nó đứng được (6 → 3+3, 11 → 4+4+3); không đứng được nhóm nào thì mở nhóm mới.
+  const veCua = g => new Set(g.map(x => normTyped(x.right)));
+  const vua = (g, s) => g.length < 5 && dungDuoc(g, s, veCua(g));
+  const them = (g, s, laMuon) => g.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos, term: s.term,
+    label: termWithPos(s.term, s.pos), right: normalizeOptions([chonVePhai(s, veCua(g))], "lower")[0], _s: s, _muon: !!laMuon });
+  const nhom = Array.from({ length: Math.ceil(senses.length / 5) }, () => []);
+  for (const s of senses) {
+    let g = nhom.filter(x => vua(x, s)).sort((a, b) => a.length - b.length)[0];
+    if (!g) nhom.push(g = []);
+    them(g, s);
+  }
+  // Nhóm còn một dòng thì chưa nối được: dồn nó sang nhóm khác, không được thì xin một dòng của nhóm từ 3 cặp trở lên.
+  for (const g of nhom) {
+    if (g.length !== 1) continue;
+    const s = g[0]._s, noi = nhom.find(x => x !== g && x.length && vua(x, s));
+    if (noi) { them(noi, s); g.length = 0; continue; }
+    for (const x of nhom.filter(x => x.length >= 3).sort((a, b) => b.length - a.length)) {
+      const k = x.findIndex(d => vua(g, d._s));
+      if (k >= 0) { them(g, x.splice(k, 1)[0]._s); break; }
     }
+  }
+  const coDong = nhom.filter(g => g.length);
+  if (muon) {
     const nguon = allSensesOf(muon, need);
-    for (const g of nhom) if (nhom.length === 1 || g.length < 3)
-      for (const s of nguon) { if (g.length >= 4) break; if (dungDuoc(g, s, veCua(g))) them(g, s, true); }
-    const ra = nhom.filter(g => g.length >= 2).map(group => ({ kind: mode, group: group.map(x => x.muon ? { ...x, word_id: null } : x) }));
-    ra.khongXep = [];      // các từ này em vừa làm xong: không phải thiếu câu, đừng bảo em nhắn thầy/cô
-    return ra;
-  };
-  if (muon) return xepLamLai();
-
-  // ⚠️ leftover TRƯỚC ĐÂY ĐƯỢC GOM RỒI VỨT ĐI.
-  //
-  // Hai từ đồng nghĩa với nhau (hoặc hai nghĩa dịch giống nhau) thì dòng thứ hai
-  // rơi vào leftover — và biến mất khỏi bài, vĩnh viễn không được hỏi. Em không
-  // bao giờ gặp từ đó ở dạng nối từ, PG cũng không biết.
-  //
-  // Nay xếp thành nhiều VÒNG: mỗi vòng gom những nghĩa còn lại thành nhóm mới
-  // (lúc này chúng ở nhóm khác nên không còn trùng nhau), thử đồng nghĩa khác
-  // nếu có. Dừng khi một vòng không xếp thêm được gì nữa.
-  const xepMotVong = (ds) => {
-    const conLai = [];
-    let group = [], daRight = new Set();
-    const chot = () => {
-      if (group.length >= 2) items.push({ kind: mode, group });
-      else conLai.push(...group.map(g => g._s));     // nhóm 1 dòng thì để dành vòng sau
-      group = []; daRight = new Set();
-    };
-    for (const s of ds) {
-      if (!dungDuoc(group, s, daRight)) { conLai.push(s); continue; }
-      const right = chonVePhai(s, daRight);
-      daRight.add(normTyped(right));
-      group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
-                   term: s.term, label: termWithPos(s.term, s.pos),
-                   right: normalizeOptions([right], "lower")[0], _s: s });
-      if (group.length === 5) chot();
-    }
-    chot();
-    return conLai;
-  };
-
-  let con = senses;
-  // Trần 6 vòng: đủ cho mọi trường hợp thật, mà vẫn không thể thành vòng lặp vô tận.
-  for (let vong = 0; vong < 6 && con.length; vong++) {
-    const truoc = con.length;
-    con = xepMotVong(con);
-    if (con.length >= truoc) break;        // không tiến thêm được nữa
+    for (const g of coDong) if (coDong.length === 1 || g.length < 3)
+      for (const s of nguon) { if (g.length >= 4) break; if (vua(g, s)) them(g, s, true); }
   }
-  // Nhét nốt những dòng còn lại vào nhóm nào còn chỗ và không đụng ba luật trên.
-  const conCuoi = [];
-  for (const s of con) {
-    const nhom = items.find(it => it.group.length < 5
-      && dungDuoc(it.group, s, new Set(it.group.map(g => normTyped(g.right)))));
-    if (nhom) {
-      const right = chonVePhai(s, new Set(nhom.group.map(g => normTyped(g.right))));
-      nhom.group.push({ word_id: s.word_id, sense_id: s.sense_id, pos: s.pos,
-                        term: s.term, label: termWithPos(s.term, s.pos),
-                        right: normalizeOptions([right], "lower")[0] });
-    } else conCuoi.push(s);
-  }
+  // _s, _muon chỉ dùng lúc xếp — để lại là ghi thẳng vào cột question_order của phiên.
+  const items = coDong.filter(g => g.length >= 2).map(g => ({ kind: mode,
+    group: g.map(({ _s, _muon, ...d }) => _muon ? { ...d, word_id: null, muon: d.word_id } : d) }));
   // ⚠️ Còn sót thì phải NÓI RA, không được im lặng.
   //
   // Ba từ cùng dịch là "to lớn" thì THẬT SỰ không thể nối trong cùng một nhóm —
   // hỏi kiểu đó là có nhiều cách nối cùng đúng. Nhưng đó là chuyện phải báo cho
   // em (và cho PG) biết, chứ không phải lặng lẽ xoá từ khỏi bài như trước.
-  items.khongXep = conCuoi.map(s => termWithPos(s.term, s.pos));
-  // Dọn trường phụ _s trước khi trả về — nó chỉ dùng trong lúc xếp nhóm và sẽ bị
-  // ghi thẳng vào cột question_order của phiên nếu để lại.
-  items.forEach(it => it.group.forEach(g => { delete g._s; }));
+  // Lượt làm lại thì thôi: các từ ấy em vừa làm xong, không phải thiếu câu, đừng bảo em nhắn thầy/cô.
+  items.khongXep = muon ? [] : coDong.filter(g => g.length < 2).flat().map(d => d.label);
   return items;
 }
 
@@ -2060,6 +2021,14 @@ async function napNguonNhieu() {
   return { ds: _nguonNhieu, loi: null };
 }
 
+// Câu Nối từ của lượt LÀM LẠI: một từ thì không ghép được, hai ba từ thì đoán ra ngay → mượn từ khác trong bộ, từ em đã học
+// đứng trước để khỏi lộ từ mới. Từ sai xếp theo mã (không xáo): màn kết quả gọi hàm này trước để biết có phải mượn không
+// (dòng phụ của nút, D4 R4), lúc mở bài phải ra đúng cách chia ấy. words: từ của bộ còn học được (đã bỏ từ đã nghỉ).
+function cauNoiLamLai(words, mode, chiTu) {
+  const daHoc = w => (w._srs?.stage || 0) > 0, laSai = w => chiTu.includes(w.id);
+  return buildMatchingItems(words.filter(laSai).sort((a, b) => a.id < b.id ? -1 : 1), mode,
+    shuffle(words.filter(w => !laSai(w))).sort((a, b) => daHoc(b) - daHoc(a)));
+}
 // chiTu (NB3, thầy duyệt 26/12): mảng mã từ — chỉ hỏi lại các từ này. Cho dạng KHÔNG giới hạn lượt; dạng giới hạn tự lọc từ
 // sai theo kho như cũ. Không truyền thì đủ bộ. Đang có lượt dở của dạng này thì vẫn làm tiếp lượt dở.
 async function startExerciseSession(studentId, setId, mode, anhMucOn, chiTu = null) {
@@ -2176,11 +2145,7 @@ async function startExerciseSession(studentId, setId, mode, anhMucOn, chiTu = nu
   };
 
   if (def.type === "matching") {
-    // Làm lại từ sai: một từ thì không ghép được, hai ba từ thì đoán ra ngay → mượn từ khác trong bộ, từ em đã học đứng trước
-    // để khỏi lộ từ mới.
-    const daHoc = w => (w._srs?.stage || 0) > 0;
-    const muon = chiTu && !def.limited ? shuffle(active.filter(w => !pool.includes(w))).sort((a, b) => daHoc(b) - daHoc(a)) : null;
-    items = buildMatchingItems(pool, mode, muon);
+    items = chiTu ? cauNoiLamLai(active, mode, chiTu) : buildMatchingItems(pool, mode);
     // Từ không xếp được vào nhóm nối nào (trùng vế phải với từ khác) — liệt kê
     // cho em thấy, y như từ thiếu câu hỏi.
     outOfQ.push(...(items.khongXep || []));

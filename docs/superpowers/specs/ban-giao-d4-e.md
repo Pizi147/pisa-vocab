@@ -51,14 +51,13 @@ Thầy duyệt mockup 26/12 ("Duyệt cả 5 màn"). **M5 xong**: code + phép t
 ### Sửa sau /code-review (R1, R2 — đã gộp nền 3cd6d5d, CACHE v203)
 - **R1** Từ sai có hai nghĩa: trước đây nghĩa thứ hai rơi khỏi bài và web báo nhầm "chưa có câu mới … nhắn thầy/cô". Nay `buildMatchingItems(pool, mode, muon)` có nhánh `xepLamLai`: mỗi nghĩa có chỗ trong một nhóm, chia đều rồi mới mượn. Lượt làm lại không báo thiếu câu. Không truyền `muon` thì xếp như cũ.
 - **R2** Từ mượn trước đây bị chấm như câu thật (đổi bậc, lịch, số từ mới). Nay dòng mượn trong câu là `{ word_id: null, muon: <mã từ> }`; `finishMatching` và `submitMatchingGroup` bỏ qua. Kho không đòi lượt trả lời cho dòng không có mã từ (`phien_con_thieu`, V15/V16) nên buổi vẫn đóng; KT13 của kiem-thu-sql-v15.sql có thêm dòng mượn để canh. Không cần SQL mới.
-- Còn lại: từ 4 từ sai trở lên mà có từ hai nghĩa thì vẫn có thể phải mượn, trong khi dòng phụ của nút ghi "Chỉ hỏi lại từ chưa đúng".
-
-- **Lỗi có sẵn, em không sửa:** lượt thường (đủ bộ) của Nối từ, bộ có 5k + 1 từ (6, 11, 16…) thì từ cuối không vào nhóm nào và web cũng báo "chưa có câu mới". Đã chạy thử `buildMatchingItems`: 6 từ → một nhóm 5, rơi 1; 11 từ → 5 + 5, rơi 1. Cần điều phối quyết có làm không.
+- **R4** Dòng phụ của nút: `noiPhaiMuon` dựng thử đúng câu sẽ hỏi (`cauNoiLamLai`, dùng chung với `startExerciseSession`). Có mượn từ → "Kèm vài từ khác cho đủ cặp nối", không mượn → "Chỉ hỏi lại từ chưa đúng". Tải lại trang giữa bài thì đọc thêm gói bộ; đọc hụt thì đoán theo số từ (< 4).
+- **R5** (lỗi có sẵn) Nối từ lượt thường, bộ 6 / 11 / 16 từ rơi một từ và báo nhầm thiếu câu. `buildMatchingItems` nay chia đều: 6 → 3+3, 11 → 4+4+3, tối đa 5 cặp, tối thiểu 2; hai nghĩa một từ, hai từ trùng nghĩa vẫn không chung nhóm. Bộ 7 từ trước 5+2 nay 4+3. Vẫn báo khi không cách nào ghép được (vd ba từ cùng nghĩa mà bộ chỉ có ba từ ấy). Không đổi cách chấm / ghi lượt.
 
 ### Phép cũ đã đổi
 kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; số giả của "màn kết thúc" thêm `tu`. chup-man-hinh.js: màn `xong-bai` thêm `tu`.
 
 ## Kiểm (26/12, mọi lệnh mã thoát 0)
-- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6|R1|R2"]`: 14 phép. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ).
-- Sau khi sửa R1, R2 chạy lại: SQL 186/186 · logic 1325/1325 · trình duyệt 536/536 · `test:mobile:goi` 536/536, mã thoát 0. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
+- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6|R1|R2|R4|R5"]`: 16 phép. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
+- Sau khi sửa R4, R5 chạy lại: @@KQ@@, mã thoát 0. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
 - Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.
