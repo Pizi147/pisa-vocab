@@ -1,7 +1,7 @@
 # Bàn giao D3-T — trang thầy: chữ, nút, biểu tượng (đợt 3 sau rà soát 25/12)
 
 - Nhánh `claude/d3-t` từ `claude/compassionate-rubin-t1n5qm` (5b0724e). Không PR, không tăng CACHE, không SQL. Kế hoạch: `docs/superpowers/plans/2026-12-26-dot-3-chu-nut.md`, phần Session T.
-- Phép thử: `kiem-thu/kiem-thu-d3-t.js`, gọi trong khối `D3-T` cuối `kiem-thu-mobile.js` (tách tệp như `kiem-thu-d2-e.js` để chạy riêng được: `node kiem-thu/kiem-thu-d3-t.js "NB9|B29"`). Mọi phép đã thấy đỏ trên bản cũ, trừ hai phép viết sau khi sửa: "A74 A76" (biểu đồ) và phần trang em của N1.
+- Phép thử: `kiem-thu/kiem-thu-d3-t.js`, gọi trong khối `D3-T` cuối `kiem-thu-mobile.js` (tách tệp như `kiem-thu-d2-e.js` để chạy riêng được: `node kiem-thu/kiem-thu-d3-t.js "NB9|B29"`). Mọi phép đã thấy đỏ trên bản cũ; riêng phần trang em của N1 viết sau khi sửa, chưa thử trên bản cũ.
 - T1 một commit riêng; T2 + T3 + T4 chung một commit vì sửa đan nhau trong `admin.html`.
 
 ## Đã xong

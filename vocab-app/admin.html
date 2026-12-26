@@ -867,9 +867,9 @@
     }
     function phimBangLenh(e) {
       if (e.key === "Escape") { e.preventDefault(); dongBangLenh(); return; }
-      const muc = e.target.closest(".bl-muc");
+      const muc = e.target?.closest(".bl-muc");
       if (e.key === "Enter") {
-        if (e.target.closest(".bl-dong")) return;
+        if (e.target?.closest(".bl-dong")) return;
         e.preventDefault(); chayBangLenh(muc ? +muc.dataset.i : _bangLenhChon); return;
       }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -4943,7 +4943,7 @@
           <td>${senses.map(se => `<div><span class="pos" style="color:var(--accent2);font-style:italic">${esc(se.part_of_speech || "")}</span> ${esc(se.definition)}</div>`).join("")}</td>
           <td class="muted">${senses.flatMap(se => (se.word_synonyms || []).map(sy => sy.synonym_text)).join(", ")}</td>
           <td class="viec-tu">${[["pencil", "Sửa", "Sửa từ", "editWord"], ["help", "Câu", "Câu bài tập", "gotoBank"], ["trash", "Xóa", "Xóa từ", "delWord"]].map(([ic, chu, nhan, ham]) =>
-              `<button class="btn-icon btn-sm" aria-label="${nhan} ${esc(w.term.trim())}" onclick="${ham}('${w.id}')">${icon(ic)}<span>${chu}</span></button>`).join("")}</td></tr>`;
+              `<button class="btn-ghost btn-sm" aria-label="${nhan} ${esc(w.term.trim())}" onclick="${ham}('${w.id}')">${icon(ic)}<span>${chu}</span></button>`).join("")}</td></tr>`;
       }).join("") || `<tr><td colspan="6" class="muted">Chưa có từ nào</td></tr>`;
       demTuChon();
     }

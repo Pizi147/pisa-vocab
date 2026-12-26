@@ -2287,9 +2287,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     check("nhập hàng loạt: báo TỪNG DÒNG thành hay bại", () => {
       const tb = A.win.document.querySelectorAll("#bulk-preview tbody tr");
       if (tb.length !== SO_TU) return `bảng có ${tb.length} dòng, đáng lẽ ${SO_TU}`;
-      const chua = [...tb].filter(r => /✖/.test(r.textContent)).length;
-      const xong = [...tb].filter(r => /✔/.test(r.textContent)).length;
-      return (xong === 40 && chua === 10) ? true : `✔${xong} · ✖${chua}`;
+      const chua = [...tb].filter(r => /chưa lưu/.test(r.textContent)).length;
+      const xong = [...tb].filter(r => /đã lưu/.test(r.textContent)).length;
+      return (xong === 40 && chua === 10) ? true : `đã lưu ${xong} · chưa lưu ${chua}`;
     });
     await check("nhập hàng loạt: đối chiếu lại với kho sau khi TẢI LẠI TRANG", async () => {
       // Dựng đúng cảnh sau khi tải lại: ô dán trống, bảng báo cáo trống, chỉ còn
@@ -2299,7 +2299,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await A.win.eval(`soDoiChieu()`);
       const tb = A.win.document.querySelectorAll("#bulk-preview tbody tr");
       if (tb.length !== SO_TU) return `đối chiếu ra ${tb.length} dòng`;
-      const thieu = [...tb].filter(r => /✖/.test(r.textContent)).length;
+      const thieu = [...tb].filter(r => /chưa lưu/.test(r.textContent)).length;
       return thieu === 10 ? true : `đối chiếu báo thiếu ${thieu} từ, thật ra 10`;
     });
 
@@ -2989,7 +2989,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const m = A.src.match(/async function fillPhonetics[\s\S]*?\n    \}/);
     if (!m) return "không đọc được fillPhonetics";
     if (!/nhip = Math\.min\(nhip \* 2/.test(m[0])) return "bắn đều một nhịp — chắc chắn ăn 429 giữa chừng";
-    if (!/chặn tốc độ/.test(m[0])) return "vẫn gộp 'chưa lấy được' vào 'không có trong từ điển'";
+    if (!/từ chưa lấy được vì từ điển đang bận/.test(m[0])) return "vẫn gộp 'chưa lấy được' vào 'không có trong từ điển'";
     return /if \(error\)/.test(m[0]) ? true : "ghi phiên âm mà không hứng error";
   });
 
@@ -4293,7 +4293,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   await check("mở/giới hạn bộ mà kho chối → báo lỗi, không lật trạng thái giả", async () => {
     // Nút này quyết định EM CÓ NHÌN THẤY BỘ HAY KHÔNG.
     return await thuBaoLoi("qaPublish", "vocab_sets", /Đã mở bộ|Đã giới hạn/,
-      `await qaPublish("set1", true);`, "update");
+      `const cf = confirmBox; confirmBox = async () => true; try { await qaPublish("set1", true); } finally { confirmBox = cf; }`, "update");   // bật công khai nay hỏi trước (D3 B25)
   });
   await check("tạo bộ mới mà kho chối → báo lỗi và GIỮ NGUYÊN tên vừa gõ", async () => {
     const cu = LOI_GHI.vocab_sets;
@@ -4576,7 +4576,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       LOI_GHI.app_config = cu;
       dat("cfg-intervals", "3,1,7,14,30");
       await A.win.eval(`saveSrsConfig()`);
-      noi = A.win.document.getElementById("toast")?.textContent || "";
+      noi = A.win.document.querySelector("#cfg-fields .cfg-loi")?.textContent || "";   // lời báo nằm dưới ô (D3 A71)
       if (!/TĂNG DẦN/i.test(noi)) return `khoảng ôn không tăng dần mà vẫn nhận: "${noi}"`;
       return true;
     } finally { LOI_GHI.app_config = cu; }
@@ -14823,8 +14823,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const xong = A.win.document.querySelectorAll('[data-bkrow][data-bkdone="1"]').length;
       if (xong !== 50) return `mới đánh dấu ${xong}/50 dòng`;
       const xanh = [...A.win.document.querySelectorAll('[data-bkrow][data-bkdone="1"] [data-status]')]
-        .filter(b => /✔/.test(b.textContent)).length;
-      return xanh === 50 ? true : `chỉ ${xanh} dòng hiện dấu ✔`;
+        .filter(b => /đã lưu/.test(b.textContent)).length;
+      return xanh === 50 ? true : `chỉ ${xanh} dòng ghi "đã lưu"`;
     });
     check("kho câu: sổ ghi dở nhớ được lần lưu đang dở", () => {
       const so = JSON.parse(A.win.localStorage.getItem("pisa_so_nhap_cau") || "null");
