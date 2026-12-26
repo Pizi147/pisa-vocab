@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NB4</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../vocab-app/css/style.css">
+<link rel="stylesheet" href="nb4-nb5-khung.css">
+<style>
+/* ---- PHẦN ĐỔI CỦA NB4 (chép vào style.css khi thầy duyệt) ---- */
+.sau .set-sum { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 430px) 132px; }
+.sau .set-sum .s-tinh { color: var(--muted); font-size: .88rem; }
+.sau .bo-chi-tiet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin: 0 0 var(--s-2); }
+.sau .bo-chi-tiet .badge { margin: 0; }
+.sau .bo-chi-tiet .stat-line { margin: 0; }
+@media (max-width: 820px) { .sau .set-sum { grid-template-columns: auto auto 1fr; } }
+</style>
+<script src="nb4-nb5-khung.js"></script>
+<script src="../../vocab-app/js/common.js"></script>
+<script src="../../vocab-app/js/engine3.js"></script>
+</head>
+<body>
+<script>
+const han = n => addDaysStr(n);
+// Số của từng bộ: total = thuoc + dangHoc + chua. od = từ quá hạn, od2 = trong đó từ 2 ngày, homNay, cho = chờ tới lượt.
+const BO = [
+  { ten: "CP.FT130 - AUG W1 — Từ vựng chủ đề môi trường và biến đổi khí hậu", total: 24, thuoc: 5, dangHoc: 16, chua: 3, hanBo: -2, od: 5, od2: 2, max: 3, homNay: 2, duyet: 1, thieu: 2, pct: 41 },
+  { ten: "Unit 4 — Technology", total: 18, thuoc: 4, dangHoc: 14, chua: 0, od: 4, od2: 1, max: 2, homNay: 3, cho: 2, pct: 52 },
+  { ten: "Unit 5 — Health", total: 20, thuoc: 9, dangHoc: 11, chua: 0, hanBo: -6, homNay: 1, thieu: 2, pct: 63 },
+  { ten: "Unit 6 — Education", total: 20, thuoc: 2, dangHoc: 12, chua: 6, hanBo: 2, homNay: 4, pct: 34 },
+  { ten: "Unit 3 — Travel", total: 16, thuoc: 6, dangHoc: 10, chua: 0, homNay: 2, cho: 3, pct: 66 },
+  { ten: "Unit 7 — Work", total: 20, thuoc: 0, dangHoc: 0, chua: 20, hanBo: 10, pct: 0 },
+  { ten: "Unit 1 — Family", total: 15, thuoc: 15, dangHoc: 0, chua: 0, pct: 94 }
+].map(b => ({ od: 0, od2: 0, max: 0, homNay: 0, cho: 0, duyet: 0, thieu: 0, hanBo: null, ...b }));
+
+// ĐÚNG gói số admin.html đưa cho setSummaryBadge / setBlockerBadge / setSummaryStats của web
+const goi = b => { const dl = b.hanBo === null ? null : han(b.hanBo), qua = b.hanBo !== null && b.hanBo < 0;
+  return { total: b.total, mastered: b.thuoc, learning: b.dangHoc, chuaHoc: b.chua, due: b.homNay, od: b.od, odMax: b.max,
+    pending: b.duyet, alert: b.thieu, deadline: dl, dlOver: qua, dlLate: qua ? -b.hanBo : 0, unfinished: b.chua }; };
+// chép badgeHanBo (admin.html)
+const nhanHan = b => { const tre1 = b.od - b.od2, tre2 = b.od2;
+  const chu = tre1 && tre2 ? `${b.od} quá hạn · ${tre2} từ ≥2 ngày` : tre2 ? `${tre2} quá hạn ≥2 ngày` : `${tre1} quá hạn 1 ngày`;
+  return (b.homNay ? `<span class="badge orange">${icon("flame")} ${b.homNay} hôm nay</span>` : "")
+    + (b.od ? `<span class="badge ${tre2 ? "red" : "orange"}">${tre2 ? icon("alert") + " " : ""}${chu}</span>` : "")
+    + (b.cho ? `<span class="badge">${b.cho} chờ tới lượt</span>` : ""); };
+const dongChiTiet = (b, sau) => [b.hanBo !== null ? `Hạn học xong ${fmtDate(han(b.hanBo))}${b.hanBo < 0 ? ` (trễ hạn ${-b.hanBo} ngày)` : ""}` : "",
+  b.od ? `${b.od} quá hạn (${sau && b.od2 ? `${b.od2} từ đã 2 ngày trở lên, ` : ""}lâu nhất ${b.max} ngày)` : "",
+  b.duyet ? `${b.duyet} chờ duyệt` : "", b.thieu ? `${b.thieu} từ thiếu câu` : ""].filter(Boolean).join(" · ");
+
+// SAU: dòng gập có tối đa HAI nhãn: quá hạn (của bộ + của từ, gộp một) và việc cần xử lý. Không có nhãn nào → một câu chữ thường.
+const nhanQuaHan = b => { const y = [b.hanBo < 0 && b.chua ? `Trễ hạn ${-b.hanBo} ngày` : "", b.od ? `${b.od} từ quá hạn` : ""].filter(Boolean);
+  return y.length ? `<span class="badge red">${icon("alert")} ${y.join(" · ")}</span>` : ""; };
+const tinhTrang = b => { const d = b.hanBo;
+  if (!b.chua) return b.thuoc === b.total ? "Đã thuộc cả bộ" : `Đã học hết ${b.total} từ`;
+  return (b.chua === b.total ? "Chưa học từ nào" : `Còn ${b.chua} từ chưa học`)
+    + (d === null ? "" : ` · hạn ${fmtDate(han(d)).slice(0, 5)}${d <= 3 ? ` (${d === 0 ? "hôm nay" : d === 1 ? "ngày mai" : d + " ngày nữa"})` : ""}`); };
+const conLai = b => (b.chua ? "" : `<span class="badge ${b.hanBo < 0 && b.hanBo !== null ? "orange" : "green"}">${icon("check")} ${b.total}/${b.total}</span>`)
+  + (b.homNay ? `<span class="badge orange">${icon("flame")} ${b.homNay} hôm nay</span>` : "") + (b.cho ? `<span class="badge">${b.cho} chờ tới lượt</span>` : "");
+
+const TU = [["adapt", "/əˈdæpt/", `<span class="badge orange">chờ duyệt</span><span class="badge">Đang ôn</span>`, 84, "16/19", 5, 2, 48, "ôn tiếp 28/12"],
+  ["drought", "/draʊt/", `<span class="badge red">${icon("sleep")} quá hạn 3 ngày</span><span class="badge">Đang ôn</span>`, 58, "11/19", 3, 1, 27, "lẽ ra ôn 23/12"],
+  ["habitat", "/ˈhæbɪtæt/", `<span class="badge orange">${icon("flame")} ôn hôm nay</span><span class="badge">Đang ôn</span>`, 75, "9/12", 4, 3, 61, "ôn hôm nay"]];
+const dongTu = ([t, ph, tt, dung, so, con, bac, nho, hen]) => `<div class="word-row">
+  <div class="w-head"><label style="display:flex;align-items:center;gap:7px"><input type="checkbox"><span class="term term-link">${t}</span></label><span class="ph">${ph}</span></div>
+  <div class="w-state">${tt}</div>
+  <div class="w-body"><span class="badge ${dung >= 80 ? "green" : dung >= 60 ? "orange" : "red"}">${dung}% đúng</span>
+    <div class="stat-line"><b>${so}</b> câu đúng</div><div class="stat-line">kho câu: còn <b>${con}</b>/6 câu mới</div></div>
+  <div class="w-meta"><div class="w-bac-bar"><span class="bac-chip b${bac}">${bac}/5</span>${memoryBarHtml(nho)}</div><div style="margin-top:5px"><span class="muted">${hen}</span></div></div></div>`;
+
+function dongBo(b, ban, mo, tick) {
+  const i = goi(b), sau = ban === "sau", dl = i.dlOver && i.unfinished;
+  const nhan = sau ? nhanQuaHan(b) + setBlockerBadge(i) : "";
+  return `<details class="card" ${mo ? "open" : ""} style="padding:12px 16px;margin:8px 0;background:var(--bg2)${dl ? ";border-color:var(--red)" : ""}">
+    <summary class="set-sum"><input type="checkbox" class="dt-chk" ${tick ? "checked" : ""} aria-label="Chọn cả bộ ${esc(b.ten)}">
+      <b class="s-name">${esc(b.ten)}</b>
+      ${sau ? `<span class="s-alert">${nhan || `<span class="s-tinh">${tinhTrang(b)}</span>`}</span>`
+        : `<span class="s-alert">${setSummaryBadge(i, { gonHan: true })}${setBlockerBadge(i)}${nhanHan(b)}</span><span class="s-stat">${setSummaryStats(i)}</span>`}
+      <span class="s-bar">${memoryBarHtml(b.pct)}</span></summary>
+    <div style="margin-top:10px">${sau ? `<div class="bo-chi-tiet">${conLai(b)}${setSummaryStats(i)}</div>` : ""}
+      <div class="stat-line" style="margin:0 0 8px">${dongChiTiet(b, sau)}</div>
+      <div class="word-head-row"><span>Từ</span><span>Trạng thái</span><span>Kết quả</span><span>Mức nhớ</span></div>${TU.map(dongTu).join("")}</div></details>`;
+}
+
+const tong = k => BO.reduce((a, b) => a + b[k], 0);
+const ve = (ban, canh) => `<div class="${ban}">
+  <div class="crumbs"><a href="#">${icon("chart")} Tiến độ</a><span class="sep">›</span><a href="#">Lớp 8A1</a><span class="sep">›</span><span class="cur">Nguyễn Thị Thuỳ Trang</span></div>
+  <div class="page-head"><h1>Nguyễn Thị Thuỳ Trang</h1><span class="sub">trang01 · Lớp 8A1 · Level 5.5</span></div>
+  <div class="section-title"><h2>${icon("pencil")} Từng từ của em</h2><span class="line"></span><span class="muted" style="font-size:.82rem">hiện ${tong("total")}/${tong("total")} từ</span>
+    <button class="btn-sm" style="margin:0">${icon("plus")} Giao thêm từ</button></div>
+  <details class="card" open style="border-color:var(--orange)">
+    <summary style="cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><input type="checkbox" class="dt-chk" aria-label="Chọn cả thư mục IELTS"><b>${icon("folder")} IELTS</b>
+      <span class="badge orange">${icon("clipboard")} ${tong("duyet") + tong("thieu")} việc cần xử lý</span><span class="badge red">${icon("alert")} ${tong("od")} từ quá hạn</span>
+      <span class="stat-line" style="margin:0">${BO.length} bộ · ${tong("total")} từ</span></summary>
+    <div style="margin-top:8px">${BO.map((b, k) => dongBo(b, ban, canh === "mo" && k === 0, canh === "mo" && k === 1)).join("")}</div></details></div>`;
+
+chayMockup({ ten: "NB4 · Trang một em", tab: "progress", ve,
+  canh: { gap: "Các bộ đang gập", mo: "Mở một bộ, tick một bộ" },
+  ghiChu: {
+    gap: { truoc: "Dòng nặng nhất có 5 nhãn cộng một câu số liệu; tên bộ bị ép còn hai dòng.", sau: "Tối đa 2 nhãn: quá hạn và việc cần xử lý. Bộ không có gì cần xử lý ghi một câu chữ thường." },
+    mo: { truoc: "Mở bộ ra: các nhãn vẫn nằm hết ở dòng tiêu đề.", sau: "Mở bộ ra: các nhãn còn lại và câu số liệu nằm ngay đầu phần mở, không mất số nào." }
+  } });
+</script>
+</body>
+</html>
