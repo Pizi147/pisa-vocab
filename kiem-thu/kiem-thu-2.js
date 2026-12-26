@@ -1072,11 +1072,11 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     if (!/Trần Bảo Ngọc còn 8 từ/.test(h)) loi.push("không nói 'còn 8 từ' (trước: 'Trần Bảo Ngọc (8)')");
     return loi.length ? loi.join(" · ") : true;
   });
-  check("GIAO DIỆN U2: badge hạn của bộ nói bằng chữ (hôm nay / quá hạn 1 ngày / quá hạn ≥2 ngày), không chấm màu 🟠🔴", () => {
-    const m = A.src.match(/function badgeHanBo[\s\S]*?\n    \}/);
-    if (!m) return "không thấy badgeHanBo";
+  check("GIAO DIỆN U2: hạn của bộ nói bằng chữ (hôm nay / từ quá hạn / trễ hạn / từ 2 ngày), không chấm màu 🟠🔴", () => {
+    const m = A.src.match(/function nhanQuaHanBo[\s\S]*?\n    \}/);
+    if (!m) return "không thấy nhanQuaHanBo";
     if (/🟠|🔴/.test(m[0])) return "còn chấm màu emoji — nghĩa chỉ nằm trong tooltip";
-    return /quá hạn 1 ngày/.test(m[0]) && /quá hạn ≥2 ngày/.test(m[0]) && /quá hạn · \$\{tre2\} từ ≥2 ngày/.test(m[0]) && /hôm nay/.test(m[0]) ? true : "thiếu chữ cho một mức";
+    return /từ quá hạn/.test(m[0]) && /Trễ hạn \$\{/.test(m[0]) && /si\.ov\.due\} hôm nay/.test(A.src) && /từ đã 2 ngày trở lên/.test(A.src) ? true : "thiếu chữ cho một mức";
   });
   await check("GIAO DIỆN U2: Lớp & HS — học hôm qua không gắn nhãn 'im ắng 1 ngày'; mật khẩu không lưu ghi 'không lưu', không phải '(ẩn)'", async () => {
     const id = "sU2h", nS = DB.students.length, nA = DB.question_attempts.length;
