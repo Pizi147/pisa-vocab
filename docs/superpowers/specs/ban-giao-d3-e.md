@@ -58,3 +58,4 @@ kiem-thu.js: hộp chặn mềm (mỗi ngày một lần) · nút "đã thuộc"
 
 ## Kiểm
 `node kiem-thu/kiem-thu-d3-e.js ["B4|A14"]` (~20 giây) · `REQUIRE_SQL=1 REQUIRE_BROWSER=1 npm run test:ci` · `npm run test:mobile:goi`.
+Kết quả lần cuối (mã thoát 0 cả năm; các phần của `test:ci` chạy bằng lệnh riêng): logic 1325 · SQL 186 · trình duyệt 485 · sao lưu 15 · bản gói 485, 0 lỗi. Khối D3: 24 phép, đỏ trên mã cũ → xanh; riêng `D3 NB10` thêm sau khi soi ảnh nên chưa chạy trên mã cũ, `D3 xem chữ` đỏ trên mã cũ vì vướng hộp B4 (chưa thấy đỏ đúng lỗi). Ảnh 390 sáng + tối và 1366 sáng đã xem, không lưu trong repo.
