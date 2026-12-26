@@ -36,7 +36,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await baCho(p, L, { set1: "4/4", set2: "1/1", set4: "0/5", set5: "20/20" });
     // từ đã cho nghỉ nằm trong bộ của nó, có nút Học lại
     await p.locator('#pg-body [data-key="s:set2"] > summary').click();
-    if (!/đã cho nghỉ/.test(await chu(p, '#pg-body [data-key="w:w5"]')) || !await p.locator('#pg-body [data-key="w:w5"]').getByRole("button", { name: "Học lại từ này" }).count()) L.push("dòng từ đã nghỉ: " + await chu(p, '#pg-body [data-key="w:w5"]'));
+    if (!/đã cho nghỉ/.test(await chu(p, '#pg-body [data-key="w:w5"]')) || (await p.locator('#pg-body [data-key="w:w5"] [data-menu-tu]').click(), !await p.locator('#pg-body [data-key="w:w5"]').getByText("Học lại").isVisible())) L.push("dòng từ đã nghỉ: " + await chu(p, '#pg-body [data-key="w:w5"]'));
   });
   em("D2 A19: bộ mới trễ hạn (máy đẩy từ vào bài ôn, em chưa làm) → Tiến độ và Trang chủ cùng ghi chưa học", { sua: DB => { DB.vocab_set_assignments.find(a => a.id === "a4c1").deadline = ngayVn(-1); } }, async ({ p, W }, L) => {
     if (!srs(W.DB, "w41")?.auto_qua_han) { await cho(1500); if (!srs(W.DB, "w41")?.auto_qua_han) L.push("dựng sai cảnh: máy chưa đẩy từ"); }
@@ -66,7 +66,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await dong.locator("[data-menu-tu]").click(); if (!await dong.getByRole("menuitem", { name: "Xin nghỉ từ này" }).count()) L.push("rút xong không xin lại được");
     // xin lại rồi rút ở Tiến độ
     await dong.getByRole("menuitem", { name: "Xin nghỉ từ này" }).click(); await cho(900); if (!r.self_retired) L.push("xin lại không ghi");
-    await moTienDo(p); await p.locator('#pg-body [data-key="s:set1"] > summary').click(); await p.locator('#pg-body [data-key="w:w3"]').getByRole("button", { name: "Rút lời xin nghỉ" }).click(); await cho(1200);
+    await moTienDo(p); await p.locator('#pg-body [data-key="s:set1"] > summary').click(); await p.locator('#pg-body [data-key="w:w3"] [data-menu-tu]').click(); await p.locator('#pg-body [data-key="w:w3"]').getByText("Rút lời xin nghỉ").click(); await cho(1200);
     if (r.self_retired || r.is_retired) L.push("rút ở Tiến độ không ghi"); if (/chờ duyệt/.test((await soTienDo(p)).o)) L.push("ô còn ghi chờ duyệt");
     if (!await p.locator('#pg-body [data-key="s:set1"]').evaluate(d => d.open)) L.push("rút xong bộ đang mở bị gập");
   });

@@ -3971,7 +3971,7 @@ body:not(.trang-hs) :is(.badge, .dup-item .dup-hint, .word-row .w-head .ph, .td-
 }
 body:not(.trang-hs) [data-tip]::after { font-size: .82rem; }
 /* Trang em: chữ phụ ≥ .85rem theo DESIGN.md (người dùng thử 24/12, A5: 12,5–13px khó đọc). Cùng ngoại lệ như trên. */
-body.trang-hs :is(.badge, #pg-tiles .t-sub, .kpi .k-lab, .kpi .k-giai, .ch-legend, .set-sum .s-stat, .w-row .wl-mean,
+body.trang-hs :is(.badge, #pg-tiles .t-sub, .kpi .k-lab, .kpi .k-giai, .ch-legend, .set-sum .s-stat,
   .goal-chuoi, #khoi-hom-nay .cta-main .c-txt span, #rh-tong .cta-main .c-txt span, .rlv-txt span, .ph-dem) { font-size: .85rem; }
 body:not(.trang-hs) :is(th, .gn-bang thead th, .bk-bang thead th) { font-size: .875rem; }   /* 14px */
 

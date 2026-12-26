@@ -156,6 +156,12 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     const q = await ctx.newPage(); await q.goto(url); await xongTrangChu(q); await quenNhac(q); await moDang(q, "Nghe rồi viết"); await q.waitForSelector("#type-hint"); if (!/câu này không tính/.test(await chu(q, "#type-hint"))) L.push("mở lại: " + await chu(q, "#type-hint"));
   });
 
+  em("D3 NB10: nghĩa của từ (bộ từ, Tiến độ, phương án sau khi sai) và chữ ô nối ≥ 16px", {}, async ({ p }, L) => {
+    const co = async (ten, sel) => { const r = await p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => parseFloat(getComputedStyle(e).fontSize)), sel); if (!r.length || Math.min(...r) < 16) L.push(`${ten}: ${r.length ? Math.min(...r) : "không thấy"}`); };
+    await p.evaluate(() => openSet("set4")); await p.waitForSelector("#set-words .word-row"); await co("bộ từ", "#set-words .sense-line"); await quenNhac(p); await moDang(p, "Nối từ — nghĩa"); await p.waitForSelector(".match-grid"); await co("ô nối", ".match-item:not(.dai)"); await p.evaluate(() => confirmExit()); await cho(200);
+    await moDang(p, "Chọn nghĩa đúng"); await p.waitForSelector(".choice"); await traLoi(p, false); await p.waitForSelector(".ch-nghia"); await co("nghĩa phương án", ".ch-nghia"); await p.evaluate(() => confirmExit()); await moTienDo(p); await p.locator('#pg-body [data-key="s:set5"] > summary').click(); await p.waitForSelector(".wl-mean"); await co("Tiến độ", ".wl-mean");
+  });
+
   await chay();
 };
 
