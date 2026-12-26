@@ -4443,7 +4443,7 @@ body.dt-dang-choi { overflow: hidden; }
 /* Sau người dùng thử v203 */
 /* Trong bài và flashcard: lời báo nổi nằm ngay dưới hàng ✕ + thanh tiến độ (--tren do toast() đo) — ở đáy nó đè đúng đáp án 4 (U2),
    ở sát đỉnh nó đè nút ✕ (U10) */
-.dang-lam-bai #toast { bottom: auto; top: var(--tren, var(--s-2)); transform: translateX(-50%) translateY(-20px); }
+.dang-lam-bai #toast { --tren: var(--s-2); bottom: auto; top: var(--tren); transform: translateX(-50%) translateY(-20px); }
 .dang-lam-bai #toast.show { transform: translateX(-50%); }
 @media (max-width: 767px) {
   .dang-lam-bai #toast { max-width: calc(100vw - var(--s-4)); padding: var(--s-1) var(--s-3); border-radius: var(--r-md); font-size: .85rem; }
