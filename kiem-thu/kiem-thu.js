@@ -2287,9 +2287,9 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     check("nhập hàng loạt: báo TỪNG DÒNG thành hay bại", () => {
       const tb = A.win.document.querySelectorAll("#bulk-preview tbody tr");
       if (tb.length !== SO_TU) return `bảng có ${tb.length} dòng, đáng lẽ ${SO_TU}`;
-      const chua = [...tb].filter(r => /✖/.test(r.textContent)).length;
-      const xong = [...tb].filter(r => /✔/.test(r.textContent)).length;
-      return (xong === 40 && chua === 10) ? true : `✔${xong} · ✖${chua}`;
+      const chua = [...tb].filter(r => /chưa lưu/.test(r.textContent)).length;
+      const xong = [...tb].filter(r => /đã lưu/.test(r.textContent)).length;
+      return (xong === 40 && chua === 10) ? true : `đã lưu ${xong} · chưa lưu ${chua}`;
     });
     await check("nhập hàng loạt: đối chiếu lại với kho sau khi TẢI LẠI TRANG", async () => {
       // Dựng đúng cảnh sau khi tải lại: ô dán trống, bảng báo cáo trống, chỉ còn
@@ -2299,7 +2299,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       await A.win.eval(`soDoiChieu()`);
       const tb = A.win.document.querySelectorAll("#bulk-preview tbody tr");
       if (tb.length !== SO_TU) return `đối chiếu ra ${tb.length} dòng`;
-      const thieu = [...tb].filter(r => /✖/.test(r.textContent)).length;
+      const thieu = [...tb].filter(r => /chưa lưu/.test(r.textContent)).length;
       return thieu === 10 ? true : `đối chiếu báo thiếu ${thieu} từ, thật ra 10`;
     });
 
@@ -2989,7 +2989,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     const m = A.src.match(/async function fillPhonetics[\s\S]*?\n    \}/);
     if (!m) return "không đọc được fillPhonetics";
     if (!/nhip = Math\.min\(nhip \* 2/.test(m[0])) return "bắn đều một nhịp — chắc chắn ăn 429 giữa chừng";
-    if (!/chặn tốc độ/.test(m[0])) return "vẫn gộp 'chưa lấy được' vào 'không có trong từ điển'";
+    if (!/từ chưa lấy được vì từ điển đang bận/.test(m[0])) return "vẫn gộp 'chưa lấy được' vào 'không có trong từ điển'";
     return /if \(error\)/.test(m[0]) ? true : "ghi phiên âm mà không hứng error";
   });
 
@@ -4293,7 +4293,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   await check("mở/giới hạn bộ mà kho chối → báo lỗi, không lật trạng thái giả", async () => {
     // Nút này quyết định EM CÓ NHÌN THẤY BỘ HAY KHÔNG.
     return await thuBaoLoi("qaPublish", "vocab_sets", /Đã mở bộ|Đã giới hạn/,
-      `await qaPublish("set1", true);`, "update");
+      `const cf = confirmBox; confirmBox = async () => true; try { await qaPublish("set1", true); } finally { confirmBox = cf; }`, "update");   // bật công khai nay hỏi trước (D3 B25)
   });
   await check("tạo bộ mới mà kho chối → báo lỗi và GIỮ NGUYÊN tên vừa gõ", async () => {
     const cu = LOI_GHI.vocab_sets;
@@ -4576,7 +4576,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       LOI_GHI.app_config = cu;
       dat("cfg-intervals", "3,1,7,14,30");
       await A.win.eval(`saveSrsConfig()`);
-      noi = A.win.document.getElementById("toast")?.textContent || "";
+      noi = A.win.document.querySelector("#cfg-fields .cfg-loi")?.textContent || "";   // lời báo nằm dưới ô (D3 A71)
       if (!/TĂNG DẦN/i.test(noi)) return `khoảng ôn không tăng dần mà vẫn nhận: "${noi}"`;
       return true;
     } finally { LOI_GHI.app_config = cu; }
@@ -4629,8 +4629,12 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
   // là dán file nào — đúng thứ chuông này sinh ra để khỏi phải làm.
   const chuongKho = async () => {
     await A.win.eval(`loadNotifications(true)`);
-    return JSON.parse(A.win.eval(
-      `JSON.stringify(_notis.filter(n => n.key === "khothieu").map(n => n.html))`));
+    // D3 B18 (thầy duyệt 25/12): lời nhắc kho dời từ chuông vào Cài đặt
+    // chuông chỉ còn ca nặng, và không bao giờ có chữ máy
+    if (A.win.eval(`/SQL|Supabase/i.test(document.getElementById("bell-body").textContent + document.getElementById("action-center").textContent)`))
+      return ["chuông / Việc cần làm vẫn nhắc chuyện kho"];
+    const h = A.win.document.getElementById("cfg-kho").innerHTML;
+    return h && !/Chưa kiểm tra được/.test(h) ? [h] : [];
   };
 
   await check("quản trị: kho thiếu file thì chuông gọi ĐÚNG TÊN từng file phải dán", async () => {
@@ -4748,64 +4752,43 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       RPC_LOI_VER = { code: "500", message: "TypeError: Failed to fetch" };
       const m = await chuongKho();
       if (m.length) return "mạng hỏng mà lại kết luận kho thiếu file";
-      const keys = JSON.parse(A.win.eval(`JSON.stringify(_notis.map(n => n.key))`));
-      if (!keys.includes("khokhonghoi")) return "im lặng luôn — PG tưởng kho đã đủ file";
-      const html = A.win.eval(`(_notis.find(n => n.key === "khokhonghoi") || {}).html || ""`);
+      const html = A.win.document.getElementById("cfg-kho").innerHTML;
+      if (!/Chưa kiểm tra được/.test(html)) return "im lặng luôn — PG tưởng kho đã đủ file";
       if (!/mất kết nối mạng/i.test(html)) return "không nói vì sao không kiểm tra được";
       return true;
     } finally { RPC_BAT = cuBat; RPC_VER = cuVer; RPC_LOI_VER = cuLoi; }
   });
 
-  // ============================================================
-  // CẢNH BÁO KHO THIẾU FILE KHÔNG ĐƯỢC PHÉP ẨN  (PG chốt 27/08/2026)
-  // ============================================================
-  // Mọi việc khác trong chuông đều ẩn vĩnh viễn được, và đúng là nên thế. Việc này
-  // thì không: ẩn đi là màn hình nói dối rằng mọi thứ ổn, trong khi kho đang lặng lẽ
-  // bỏ qua một phần kết quả học của TẤT CẢ các em.
-  await check("quản trị: bấm ✕ KHÔNG ẩn được cảnh báo kho thiếu file", async () => {
-    const cuBat = RPC_BAT, cuVer = RPC_VER;
+  await check("D3 B18: ca NẶNG (các em không làm bài được / mất kết quả học) là việc Gấp ở chuông + Việc cần làm, lời thường, không ẩn được; ca nhẹ thì chỉ ở Cài đặt", async () => {
+    const cuBat = RPC_BAT, cuVer = RPC_VER, loi = [], d = A.win.document, cf = A.win.confirmBox;
+    const xem = async () => { await A.win.eval(`loadNotifications(true)`); return JSON.parse(A.win.eval(`JSON.stringify(_notis.filter(n => n.key === "khothieu").map(n => ({ lv: n.lv, i: _notis.indexOf(n), chu: n.html.replace(/<[^>]+>/g, "") })))`))[0]; };
     try {
-      RPC_BAT = true; RPC_VER = 15;
-      await A.win.eval(`loadNotifications(true)`);
-      const r = A.win.eval(`(function(){
-        const i = _notis.findIndex(n => n.key === "khothieu");
-        if (i < 0) return "khong co muc khothieu";
-        notiDismiss(i);
-        return _notis.some(n => n.key === "khothieu") ? "CON" : "MAT";
-      })()`);
-      if (r !== "CON") return r === "MAT" ? "bấm ✕ là cảnh báo biến mất" : r;
-      // và lần tải sau vẫn phải còn — không được nhớ vào sổ đã ẩn
-      await A.win.eval(`loadNotifications(true)`);
-      const con = A.win.eval(`_notis.some(n => n.key === "khothieu")`);
-      if (!con) return "tải lại lần sau thì cảnh báo mất — sổ 'đã ẩn' vẫn nuốt nó";
-      // nút ✕ cũng không được vẽ ra, để PG khỏi bấm vào chỗ không có tác dụng
-      const coNut = A.win.eval(`(function(){
-        const i = _notis.findIndex(n => n.key === "khothieu");
-        const el = document.querySelectorAll("#bell-body .noti")[i];
-        return !!(el && el.querySelector(".n-x"));
-      })()`);
-      return coNut ? "vẫn vẽ nút ✕ dù bấm không có tác dụng" : true;
-    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+      RPC_BAT = true;
+      for (const [ver, mong] of [[14, /Kho dữ liệu cần cập nhật — các em có thể chưa làm bài được\. Nhắn người hỗ trợ\./], [17, /một phần kết quả học của các em có thể bị mất\. Nhắn người hỗ trợ/]]) {
+        RPC_VER = ver; const n = await xem(); if (!n) { loi.push(`bản ${ver}: chuông im`); continue; }
+        if (n.lv !== 2 || !mong.test(n.chu) || /SQL|Supabase/.test(n.chu)) loi.push(`bản ${ver}: mức ${n.lv}, ${n.chu}`);
+        if (!mong.test(d.getElementById("action-center").textContent)) loi.push(`bản ${ver}: không có ở Việc cần làm`);
+        if (d.querySelectorAll("#bell-body .noti")[n.i]?.querySelector(".n-x")) loi.push("còn nút ✕");
+        A.win.confirmBox = async () => true; await A.win.eval(`markAllNotisDone()`); A.win.confirmBox = cf; if (!await xem()) loi.push(`bản ${ver}: ẩn hết là mất`); A.win.eval(`localStorage.removeItem(NOTI_STORE)`);
+      }
+      for (const ver of [18, A.win.eval("KHO_CAN_BAN")]) { RPC_VER = ver; if (await xem()) loi.push(`bản ${ver}: ca nhẹ mà chuông vẫn nhắc`); }
+      return loi.length ? loi.join(" · ") : true;
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; A.win.confirmBox = cf; A.win.eval(`localStorage.removeItem(NOTI_STORE)`); }
   });
 
-  await check("quản trị: 'Đã xử lý hết' cũng KHÔNG cuốn theo cảnh báo kho thiếu file", async () => {
+  // Lời nhắc ở Cài đặt (D3 B18): không nút nào của chuông làm nó biến mất được.
+  await check("D3 B18: 'Đã xử lý hết' ở chuông không làm mất lời nhắc kho ở Cài đặt; lời nhắc là chữ thường, tên file nằm trong phần dành cho người hỗ trợ", async () => {
     const cuBat = RPC_BAT, cuVer = RPC_VER;
     try {
       RPC_BAT = true; RPC_VER = 15;
       await A.win.eval(`loadNotifications(true)`);
-      const truoc = A.win.eval(`_notis.length`);
-      if (truoc < 2) return "dữ liệu giả không đủ việc để thử nút dọn hết";
-      const cf = A.win.confirmBox; A.win.confirmBox = async () => true;   // nút này nay hỏi lại trước khi ẩn (D1 B17)
+      const cf = A.win.confirmBox; A.win.confirmBox = async () => true;
       try { await A.win.eval(`markAllNotisDone()`); } finally { A.win.confirmBox = cf; }
-      if (!A.win.eval(`_notis.some(n => n.key === "khothieu")`))
-        return "một cú bấm 'Đã xử lý hết' làm biến mất chuyện kho thiếu file ngay tại chỗ";
-      // ⚠️ VÀ PHẢI CÒN Ở LẦN TẢI SAU. Giữ lại trên màn hình lúc này thôi thì chưa đủ:
-      // nếu nút đó đã ghi vào SỔ ĐÃ ẨN, mở lại trang là cảnh báo biến mất vĩnh viễn —
-      // đúng cái hại, chỉ chậm hơn vài phút.
       await A.win.eval(`loadNotifications(true)`);
-      const con = A.win.eval(`_notis.some(n => n.key === "khothieu")`);
-      return con ? true : "mở lại trang là cảnh báo biến mất — nút 'Đã xử lý hết' đã ghi nó vào sổ đã ẩn";
-    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; }
+      const o = A.win.document.getElementById("cfg-kho"), chu = o.querySelector("p")?.textContent || "";
+      if (o.classList.contains("hidden") || !/Kho dữ liệu cần cập nhật — nhắn người hỗ trợ/.test(chu)) return "Cài đặt không nhắc: " + chu;
+      return /SQL|Supabase/.test(chu) ? "còn chữ máy: " + chu : !!o.querySelector("details");
+    } finally { RPC_BAT = cuBat; RPC_VER = cuVer; A.win.eval(`localStorage.removeItem(NOTI_STORE)`); }
   });
 
   await check("quản trị: máy KHÔNG được tự duyệt cho nghỉ từ em đang CHỜ DUYỆT", async () => {
@@ -7733,13 +7716,11 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     }
     return xau.length ? "còn chỗ nhồi tên từ vào chuỗi JS: " + xau[0] : true;
   });
-  check("HS tiến độ: có nút đánh dấu 'đã thuộc' ngay tại dòng", () => {
-    const src = fs.readFileSync(path.join(APP, "hoc-sinh.html"), "utf8");
-    if (!/function danhDauThuoc\(/.test(src)) return "thiếu hàm danhDauThuoc";
+  check("HS tiến độ: 'Xin nghỉ từ này' nằm trong menu ⋯ của dòng từ, có chữ, không còn nút ✓ (B2, thầy duyệt 25/12)", () => {
     moHetBo(S.win, "pg-body");
-    return sd.querySelector("#pg-body .w-row .wl-act .ok") ||
-           sd.querySelector("#pg-body .w-row .wl-act button")
-      ? true : "không thấy nút hành động trên dòng";
+    if (sd.querySelector("#pg-body .wl-act .ok")) return "còn nút ✓ xanh";
+    const n = sd.querySelector("#pg-body .w-row .wl-act .w-menu [data-nghi]");
+    return n && /Xin nghỉ từ này/.test(n.textContent) ? true : "không thấy 'Xin nghỉ từ này' trong menu ⋯";
   });
   check("HS tiến độ: THƯ MỤC mở sẵn, BỘ gập lại (trang không quá dài)", () => {
     // phép thử trước đã mở các bộ (moHetBo) → gập lại rồi vẽ lại, để thấy đúng trạng thái lúc em vừa vào
@@ -9193,7 +9174,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
     return /45 từ/.test(qt.join(" ")) && /45 từ/.test(bu.join(" "))
       ? true : "hai hộp không cùng chốt mốc 45 từ mỗi tuần";
   });
-  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, phải bấm hết mới vào được trang chủ", () => {
+  check("lần đầu vào học: hướng dẫn NHIỀU BƯỚC, chạm ra ngoài không đóng (muốn bỏ thì có nút Bỏ qua — NB7)", () => {
     const m = S.src.match(/function maybeShowGuide\(\)[\s\S]*?\n    \}/);
     if (!m) return "không có maybeShowGuide";
     if (!/veBuocHuongDan\(0, key\)/.test(m[0])) return "lần đầu không mở hướng dẫn nhiều bước";
@@ -12866,12 +12847,16 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       _tuMoiTuan = 0;              // chưa chạm mốc từ mới → hộp duy nhất hiện ra là hộp ôn tập
       window.showReviewHub = () => { veOnTap++; };
       window.switchView = (v) => { if (v === "session") vaoBaiTap++; };
+      // B4 (thầy duyệt 25/12): mỗi ngày chỉ hỏi một lần → mỗi lượt thử ở đây coi như ngày mới
+      const quenNhac = () => { _ngayNhacOn = null; localStorage.removeItem("vocab_nhac_on_" + student.id); };
       try {
+        quenNhac();
         // lần 1: em bấm "Đi ôn tập trước"
         window.hopKhuyenNghi = async (o2) => { hienHop++; loiHop = o2.loi; return true; };
         await startMode("mcq");
         const l1 = { hienHop, veOnTap, vaoBaiTap };
         // lần 2: em bấm "Vẫn học bài tập" → phải cho qua
+        quenNhac();
         window.hopKhuyenNghi = async () => { hienHop++; return false; };
         try { await startMode("mcq"); } catch (e) {}
         return JSON.stringify({ l1, hienHop, veOnTap, vaoBaiTap, loiHop });
@@ -14858,8 +14843,8 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const xong = A.win.document.querySelectorAll('[data-bkrow][data-bkdone="1"]').length;
       if (xong !== 50) return `mới đánh dấu ${xong}/50 dòng`;
       const xanh = [...A.win.document.querySelectorAll('[data-bkrow][data-bkdone="1"] [data-status]')]
-        .filter(b => /✔/.test(b.textContent)).length;
-      return xanh === 50 ? true : `chỉ ${xanh} dòng hiện dấu ✔`;
+        .filter(b => /đã lưu/.test(b.textContent)).length;
+      return xanh === 50 ? true : `chỉ ${xanh} dòng ghi "đã lưu"`;
     });
     check("kho câu: sổ ghi dở nhớ được lần lưu đang dở", () => {
       const so = JSON.parse(A.win.localStorage.getItem("pisa_so_nhap_cau") || "null");
@@ -15431,7 +15416,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       return "khu folder bị ép thành lưới 2 cột";
     // Pop sticker 11/2026: tiêu đề khu nay mở bằng biểu tượng SVG (icon("home") / icon("book")) thay emoji 🏫 📚.
     if (!/khu\(icon\("home"\) \+ " Theo lớp"/.test(src)) return "thiếu khu Theo lớp";
-    if (!/khu\(icon\("book"\) \+ " Kho chung"/.test(src)) return "thiếu khu Kho chung";
+    if (!/khu\(icon\("book"\) \+ " Thư mục chung"/.test(src)) return "thiếu khu Thư mục chung";
     return /\.khu-dau/.test(A.css) ? true : "thiếu CSS tiêu đề khu";
   });
   check("folder: đổi loại tay được, báo rõ khi chưa chạy SQL", () => {
@@ -18392,7 +18377,7 @@ const CFG_OK = { "cfg-intervals": "1,3,7,14,30", "cfg-rounds": "3", "cfg-lapsefa
       const nGiao = DB.vocab_set_assignments.length, tt = batToast();
       try {
         await A.win.eval(`loadSets().then(() => { selectedSets.clear(); selectedSets.add("set3"); bulkAssignSets();
-          document.getElementById("ba-targets").options[0].selected = true; })`);
+          document.querySelector("#ba-targets input").checked = true; })`);
         LOI_GHI.vocab_set_assignments = MANG;
         await A.win.eval(`doBulkAssign()`);
         const sau = DB.vocab_sets.find(s => s.id === "set3").is_published;

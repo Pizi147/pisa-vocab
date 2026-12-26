@@ -1726,7 +1726,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       const so = { "trang chủ": em.chuoi, "biểu đồ": +layChiSo(em.bd, "Đạt chuỗi"), "bản in (trang thầy)": thay.chuoi, game };
       if (Object.values(so).some(v => v !== 6)) return "khác nhau hoặc khác 6: " + JSON.stringify(so);
       const dd = ds(-4).slice(8, 10) + "/" + ds(-4).slice(5, 7);
-      if (!em.loi.includes("🧊 Hôm " + dd + " được giữ chuỗi (mỗi 7 ngày được giữ 1 lần)")) return "thiếu câu 🧊: " + em.loi;
+      if (!/<svg/.test(em.loi) || !em.loi.includes("</svg> Hôm " + dd + " được giữ chuỗi (mỗi 7 ngày được giữ 1 lần)")) return "thiếu câu 🧊: " + em.loi;
       return true;
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); await FA.win.eval(`bustQueryCache()`); }
   });
@@ -1736,8 +1736,8 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const o = JSON.parse(F.win.eval(`JSON.stringify({
       bay: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, [addDaysStr(-7)]),
       sau: loiGiuChuoi({ od2: [], od1: [], today: [] }, { done: {}, inProg: {} }, true, [addDaysStr(-6)]) })`));
-    if (o.bay.includes("🧊")) return "ngày đóng băng cách 7 ngày vẫn hiện 🧊: " + o.bay;
-    return o.sau.includes("🧊") ? true : "ngày đóng băng cách 6 ngày không hiện 🧊: " + o.sau;
+    if (/<svg|được giữ/.test(o.bay)) return "ngày đóng băng cách 7 ngày vẫn hiện 🧊: " + o.bay;
+    return /<svg.*được giữ chuỗi/.test(o.sau) ? true : "ngày đóng băng cách 6 ngày không hiện 🧊: " + o.sau;
   });
   await check("ĐỀ XUẤT C · nhỏ 2: sáng sau ngày hụt (còn đóng băng) → chip + khối Hôm nay 'Làm xong hôm nay để giữ chuỗi N ngày 🧊', không hiện 0", async () => {
     const t = JSON.parse(F.win.eval(`JSON.stringify({
@@ -1757,9 +1757,9 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
         const kq = { streak: act.streak, chip: chip.textContent.trim(), title: chip.title,
           loi: loiGiuChuoi({ od2: [], od1: [], today: [{ id: "x" }] }, { done: {}, inProg: {}, wrong: {} }, false, act.ngayDongBang, act.choGiuChuoi) };
         _homeAct = cu; veDauTrangChu(); return JSON.stringify(kq); })()`));
-      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày 🧊 (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).";
+      const cau = "Làm xong hôm nay để giữ chuỗi 4 ngày " + F.win.eval(`icon("snow")`) + " (hôm qua hụt — mỗi 7 ngày được giữ 1 lần).";
       if (o.streak !== 0) return "chuỗi chính thức phải vẫn 0 (luật), đang " + o.streak;
-      if (!/4/.test(o.chip) || !o.chip.includes("🧊") || !cau.startsWith(o.title) || !o.title) return "chip: «" + o.chip + "» title «" + o.title + "»";
+      if (!/4/.test(o.chip) || !/chờ giữ chuỗi/.test(o.chip) || !cau.startsWith(o.title) || !o.title) return "chip: «" + o.chip + "» title «" + o.title + "»";
       return o.loi === cau ? true : "khối Hôm nay: " + o.loi;
     } finally { DB.study_sessions.length = nS; await F.win.eval(`bustQueryCache()`); }
   });
@@ -2254,13 +2254,13 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
       go("cfg-rounds", "4");
       if (hien()) return "đổi ô không liên quan (số lượt) mà vẫn hiện";
       go("cfg-intervals", "2,4,8,16,32");
-      if (!/khoảng ôn/i.test(hien()) || /trọng số/i.test(hien())) return "đổi khoảng ôn: " + hien();
+      if (!/khoảng ôn/i.test(hien()) || /cách tính mức nhớ/i.test(hien())) return "đổi khoảng ôn: " + hien();
       go("cfg-intervals", "1, 3,7,14,30");
       if (hien() && /khoảng ôn/i.test(hien())) return "gõ lại đúng số cũ (thêm dấu cách) mà vẫn cảnh báo";
       go("cfg-stagew", "50"); go("cfg-accw", "50");
-      if (!/trọng số/i.test(hien()) || !/Nhớ tốt/.test(hien()) || !/tự gõ/.test(hien())) return "đổi trọng số: " + hien();
+      if (!/cách tính mức nhớ/i.test(hien()) || !/Nhớ tốt/.test(hien()) || !/tự gõ/.test(hien())) return "đổi trọng số: " + hien();
       go("cfg-intervals", "2,4,8,16,32");
-      if (!/khoảng ôn/i.test(hien()) || !/trọng số/i.test(hien())) return "đổi cả hai mà không hiện cả hai: " + hien();
+      if (!/khoảng ôn/i.test(hien()) || !/cách tính mức nhớ/i.test(hien())) return "đổi cả hai mà không hiện cả hai: " + hien();
       await A.win.eval(`saveSrsConfig()`);
       if (cfgGiaTri("memory_formula")?.stage_weight !== 50) return "không lưu được để thử";
       if (hien()) return "đã lưu mà vẫn còn cảnh báo: " + hien();
@@ -2706,7 +2706,7 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
     const P = loadPage("admin.html"), W = P.win, d = W.document, html = id => d.getElementById(id)?.innerHTML, ra = {}; await wait(400);
     W.eval("bustQueryCache()"); RPC_GOI.length = globalThis.QLOG.length = 0; await W.eval("loadNotifications(true)");
     // Việc cùng mức nặng nhẹ thì thứ tự theo dòng nào kho trả trước (xưa nay vẫn thế) → so sau khi xếp lại.
-    ra.chuông = Object.fromEntries(W.eval("JSON.parse(JSON.stringify(_notisAll))").filter(n => n.key !== "khothieu").map(n => [n.key, n]).sort((a, b) => a[0] < b[0] ? -1 : 1));
+    ra.chuông = Object.fromEntries(W.eval("JSON.parse(JSON.stringify(_notisAll))").map(n => [n.key, n]).sort((a, b) => a[0] < b[0] ? -1 : 1));
     // "sắp hết câu": kể tên bốn từ nào (và nút mở bộ của từ đầu) là tùy thứ tự, SỐ TỪ thì phải bằng
     Object.values(ra.chuông).forEach(n => { if (n.key.startsWith("lowq|")) { n.html = n.html.replace(/\([^)]*\)/, ""); n.go.setId = ""; } });
     const ac = W.eval("JSON.parse(JSON.stringify(_ac))");

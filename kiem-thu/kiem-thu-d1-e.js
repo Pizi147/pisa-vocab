@@ -463,7 +463,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
   em("D1 A20: ⚡ ở Tiến độ khi bộ đã mở trước → dòng từ và ô 'Cần ôn hôm nay' đổi ngay; bấm lại không được mời nữa", {}, async ({ p }, L) => {
     await p.evaluate(() => openSet("set5")); await p.locator("#nav-progress").click(); await p.waitForSelector("#pg-tiles .tile.sun");
     const so = async () => +(await p.locator("#pg-tiles .tile.sun .t-val").innerText()), a = await so();
-    await p.locator('#pg-body [data-key="s:set5"] > summary').click(); await p.locator('#pg-body [data-uutien="w510"]').click(); await cho(900);
+    await p.locator('#pg-body [data-key="s:set5"] > summary').click(); await p.locator('#pg-body [data-key="w:w510"] [data-menu-tu]').click(); await p.locator('#pg-body [data-uutien="w510"]').click(); await cho(900);
     if (await p.locator('#pg-body [data-uutien="w510"]').count()) L.push("dòng vẫn mời ⚡"); if (!/cần ôn/.test(await p.locator('#pg-body [data-key="w:w510"]').innerText())) L.push("dòng không ghi cần ôn");
     if (await so() !== a + 1) L.push(`ô Cần ôn: ${a} → ${await so()}`);
   });

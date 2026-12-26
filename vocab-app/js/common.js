@@ -259,6 +259,8 @@ const ICON = {
   alert: '<path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   calendar: '<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/>',
+  // bông tuyết = chuỗi được giữ (NB8, thay 🧊)
+  snow: '<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="m9 4 3 3 3-3M9 20l3-3 3 3M3 11.2l3.9-1.6L6.2 5.4M21 12.8l-3.9 1.6.7 4.2M3 12.8l3.9 1.6-.7 4.2M21 11.2l-3.9-1.6.7-4.2"/>',
   sleep: '<path d="M3 10h6l-6 8h6"/><path d="M13 4h7l-7 8h7"/>',
   sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
@@ -493,7 +495,7 @@ function confirmBox(opts) {
     root.querySelector("[data-no]")?.addEventListener("click", () => done(false));
     root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) done(false); };
     document.addEventListener("keydown", onKey);
-    setTimeout(() => root.querySelector("[data-yes]")?.focus(), 30);
+    setTimeout(() => root.querySelector(o.danger ? "[data-no]" : "[data-yes]")?.focus(), 30);   // hộp xoá: con trỏ ở "Hủy" (D3 N1)
   });
 }
 
@@ -552,6 +554,16 @@ function promptBox(opts) {
     const val = () => root.querySelector("#dlg-input").value;
     let dangLuu = false;
     const huy = () => { if (!dangLuu) done(null); };
+    // Esc / chạm ra ngoài lúc đã gõ khác ban đầu: hỏi trước (D3 R1). Nút "Hủy" thì không hỏi — thầy đã nói rõ là bỏ.
+    // confirmBox dùng chung #dlg-root nên cất nguyên hộp này đi rồi đặt lại, chữ đã gõ còn nguyên.
+    let goc = null;
+    const roi = async () => {
+      if (dangLuu || val() === goc) return huy();
+      const hop = root.firstElementChild;
+      document.removeEventListener("keydown", onKey);
+      if (await confirmBox({ title: "Bỏ thay đổi chưa lưu?", danger: true, okText: "Bỏ thay đổi", cancelText: "Ở lại", message: "Phần vừa sửa chưa được lưu." })) return done(null);
+      root.replaceChildren(hop); document.addEventListener("keydown", onKey); hop.querySelector("#dlg-input").focus();
+    };
     const nhan = async v => {
       if (!o.luu) return done(v);
       if (dangLuu) return;
@@ -567,7 +579,7 @@ function promptBox(opts) {
       i.after(p); i.setAttribute("aria-invalid", "true"); i.focus();
     };
     const onKey = e => {
-      if (e.key === "Escape") huy();
+      if (e.key === "Escape") roi();
       // đang đứng trên nút (vd "Hủy") thì để nút tự xử Enter, đừng lưu hộ
       if (e.key === "Enter" && o.type !== "textarea" && !(e.target && e.target.closest && e.target.closest("button"))) {
         const v = val().trim(); if (v) nhan(v);
@@ -592,7 +604,8 @@ function promptBox(opts) {
     giuHopThoai(root.querySelector(".modal-back"));
     root.querySelector("[data-yes]").onclick = () => { const v = val(); nhan(o.allowEmpty || o.luu ? v.trim() : (v.trim() ? v.trim() : null)); };
     root.querySelector("[data-no]").onclick = huy;
-    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) huy(); };
+    root.querySelector("[data-dlg]").onclick = e => { if (e.target === e.currentTarget) roi(); };
+    goc = val();
     document.addEventListener("keydown", onKey);
     setTimeout(() => { const i = root.querySelector("#dlg-input"); i?.focus(); i?.select?.(); }, 30);
   });
@@ -738,7 +751,7 @@ function theoDoiBanMoi(sw, taiLai = () => location.reload()) {
 // (Giá trị % do memoryPercentV3() trong engine3.js tính — xem tab Cài đặt để chỉnh trọng số.)
 function memoryBarHtml(pct) {
   const cls = pct >= 100 ? "done" : pct >= 70 ? "good" : pct >= 40 ? "mid" : "low";
-  return `<div class="membar"><div class="membar-fill ${cls}" style="width:${Math.min(pct,100)}%"></div><span>${pct}%${pct>=100?" ✅":""}</span></div>`;
+  return `<div class="membar"><div class="membar-fill ${cls}" style="width:${Math.min(pct,100)}%"></div><span>${pct}%</span></div>`;
 }
 
 // ---------- Bộ từ vựng mà 1 học sinh nhìn thấy ----------

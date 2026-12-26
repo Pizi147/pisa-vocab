@@ -86,7 +86,7 @@ module.exports = {
     hoc: async (k, i) => { if (!i) return k.lam('return await __bai("A");');
       await k.lam('return await __on("today");'); k.datGio(n(2), 0, 30); k.P.win.close(); k.P = await k.moTrang();
       await k.lam("await showHome();"); const chip = await k.lam('return document.getElementById("chip-chuoi").textContent;');
-      if (!/2 ngày/.test(chip) || /🧊/.test(chip)) k.bao("0:30 mở lại, chip: " + chip); } },
+      if (!/2 ngày/.test(chip) || /giữ chuỗi/.test(chip)) k.bao("0:30 mở lại, chip: " + chip); } },
   thieuMucQuaDem: { ta: "0:05 mà hôm qua còn nguyên một mục chưa đụng / đã quá 3 giờ sáng: KHÔNG ghi bù", gio: 23, phut: 50, soNgay: 3, dung: k => { k.bo("A", 20); k.bo("B", 20); }, sai: (w, ss) => (ss.round_no || 1) === 1 && bam(w) % 5 === 0 ? "wrong" : null,
     hoc: async (k, i) => {
       if (!i) { await k.lam('return await __bai("A");'); return k.lam('return await __bai("B");'); }
@@ -206,7 +206,7 @@ module.exports = {
       if (i === 1) { const cu = nho(); await k.lam('await openSet("A"); await selfRetireWord("Aw3", "x");'); if (!s().self_retired) k.bao("xin nghỉ không ghi");
         if (nho() !== cu) k.bao("xin nghỉ làm đổi lịch: " + nho()); }
       if (i === 2) { const cu = nho(); await k.lam('await openSet("A"); await rutXinNghi("Aw3", "x");'); if (s().self_retired || s().is_retired || nho() !== cu) k.bao("rút xong từ không về như cũ: " + JSON.stringify(s()));
-        k.datGio(n(3), 0, 5); await k.quayLaiTab(); await k.lam('await showMyProgress(); await danhDauThuoc("Aw3", "x");'); }
+        k.datGio(n(3), 0, 5); await k.quayLaiTab(); await k.lam('await showMyProgress(); await selfRetireWord("Aw3", "x");'); }
       if (i === 6) { await k.lam('await openSet("A"); await restoreWord("Aw3");'); if (s().is_retired) k.bao("Học lại không ghi"); }
     },
     thay: (k, i) => { if (i === 4) { if (!k.srs("Aw3").self_retired) k.bao("dựng sai cảnh: không có lời xin để duyệt"); Object.assign(k.srs("Aw3"), { is_retired: true, self_retired: false }); } },

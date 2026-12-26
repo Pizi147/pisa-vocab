@@ -36,7 +36,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await baCho(p, L, { set1: "4/4", set2: "1/1", set4: "0/5", set5: "20/20" });
     // từ đã cho nghỉ nằm trong bộ của nó, có nút Học lại
     await p.locator('#pg-body [data-key="s:set2"] > summary').click();
-    if (!/đã cho nghỉ/.test(await chu(p, '#pg-body [data-key="w:w5"]')) || !await p.locator('#pg-body [data-key="w:w5"]').getByRole("button", { name: "Học lại từ này" }).count()) L.push("dòng từ đã nghỉ: " + await chu(p, '#pg-body [data-key="w:w5"]'));
+    if (!/đã cho nghỉ/.test(await chu(p, '#pg-body [data-key="w:w5"]')) || (await p.locator('#pg-body [data-key="w:w5"] [data-menu-tu]').click(), !await p.locator('#pg-body [data-key="w:w5"]').getByText("Học lại").isVisible())) L.push("dòng từ đã nghỉ: " + await chu(p, '#pg-body [data-key="w:w5"]'));
   });
   em("D2 A19: bộ mới trễ hạn (máy đẩy từ vào bài ôn, em chưa làm) → Tiến độ và Trang chủ cùng ghi chưa học", { sua: DB => { DB.vocab_set_assignments.find(a => a.id === "a4c1").deadline = ngayVn(-1); } }, async ({ p, W }, L) => {
     if (!srs(W.DB, "w41")?.auto_qua_han) { await cho(1500); if (!srs(W.DB, "w41")?.auto_qua_han) L.push("dựng sai cảnh: máy chưa đẩy từ"); }
@@ -66,7 +66,7 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await dong.locator("[data-menu-tu]").click(); if (!await dong.getByRole("menuitem", { name: "Xin nghỉ từ này" }).count()) L.push("rút xong không xin lại được");
     // xin lại rồi rút ở Tiến độ
     await dong.getByRole("menuitem", { name: "Xin nghỉ từ này" }).click(); await cho(900); if (!r.self_retired) L.push("xin lại không ghi");
-    await moTienDo(p); await p.locator('#pg-body [data-key="s:set1"] > summary').click(); await p.locator('#pg-body [data-key="w:w3"]').getByRole("button", { name: "Rút lời xin nghỉ" }).click(); await cho(1200);
+    await moTienDo(p); await p.locator('#pg-body [data-key="s:set1"] > summary').click(); await p.locator('#pg-body [data-key="w:w3"] [data-menu-tu]').click(); await p.locator('#pg-body [data-key="w:w3"]').getByText("Rút lời xin nghỉ").click(); await cho(1200);
     if (r.self_retired || r.is_retired) L.push("rút ở Tiến độ không ghi"); if (/chờ duyệt/.test((await soTienDo(p)).o)) L.push("ô còn ghi chờ duyệt");
     if (!await p.locator('#pg-body [data-key="s:set1"]').evaluate(d => d.open)) L.push("rút xong bộ đang mở bị gập");
   });
@@ -208,11 +208,11 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await lamLuot1(p, { w1: "bo" }); await veNha(p); const t = await khoi(p); if (!/Còn 1 từ em bỏ qua — làm lại và ôn nốt 1 từ nữa để giữ chuỗi/.test(t) || /chưa được tính/.test(t)) L.push(t);
   });
   em("D2 V6: hôm qua hụt, còn được giữ → Trang chủ và Tiến độ nói 'mỗi 7 ngày được giữ 1 lần'; ⓘ và ô '?' giải thích 🧊", { sua: DB => { dauNgay(DB, [-5, -4, -3, -2]); chiLam(DB, [-5, -4, -3, -2]); } }, async ({ p }, L) => {
-    const t = await khoi(p), MOI = /mỗi 7 ngày được giữ 1 lần/; if (!/giữ chuỗi 4 ngày 🧊/.test(t) || !MOI.test(t)) L.push("Trang chủ: " + t); await p.locator(".nut-cach-hoc").first().click(); if (!MOI.test(await chu(p, "#modal-root")) || !/🧊/.test(await chu(p, "#modal-root"))) L.push("ⓘ không nói 🧊"); await p.evaluate(() => closeModal());
+    const t = await khoi(p), MOI = /mỗi 7 ngày được giữ 1 lần/; if (!/giữ chuỗi 4 ngày/.test(t) || !MOI.test(t)) L.push("Trang chủ: " + t); await p.locator(".nut-cach-hoc").first().click(); if (!MOI.test(await chu(p, "#modal-root")) || !/Giữ chuỗi:/.test(await chu(p, "#modal-root"))) L.push("ⓘ không nói giữ chuỗi"); await p.evaluate(() => closeModal());
     await moTienDo(p); if (!MOI.test(await chu(p, "#pg-tiles .tile.blue"))) L.push("Tiến độ: " + await chu(p, "#pg-tiles .tile.blue")); await p.waitForSelector("#pg-chart .k-hoi"); if (!MOI.test(await p.locator("#pg-chart .k-hoi").first().getAttribute("data-tip"))) L.push("ô ?: " + await p.locator("#pg-chart .k-hoi").first().getAttribute("data-tip"));
   });
   em("D2 V6: nghỉ 2 ngày liền → chuỗi đứt, Tiến độ nói cùng lý do với Trang chủ, kể cả vì sao không được giữ", { sua: DB => { dauNgay(DB, [-6, -5, -4, -3]); chiLam(DB, [-6, -5, -4, -3]); } }, async ({ p }, L) => {
-    const MONG = /Em nghỉ 2 ngày nên chuỗi tính lại từ đầu\. 🧊 chỉ giữ được khi hụt đúng 1 ngày\./, t = await khoi(p); if (!MONG.test(t)) L.push("Trang chủ: " + t); await moTienDo(p); if (!MONG.test(await chu(p, "#pg-tiles .tile.blue"))) L.push("Tiến độ: " + await chu(p, "#pg-tiles .tile.blue"));
+    const MONG = /Em nghỉ 2 ngày nên chuỗi tính lại từ đầu\. Chuỗi chỉ được giữ khi hụt đúng 1 ngày\./, t = await khoi(p); if (!MONG.test(t)) L.push("Trang chủ: " + t); await moTienDo(p); if (!MONG.test(await chu(p, "#pg-tiles .tile.blue"))) L.push("Tiến độ: " + await chu(p, "#pg-tiles .tile.blue"));
   });
   em("D2 V7: chạm quanh ô '?' và chữ 'xem từ bằng chữ' trong 44px đều ăn", {}, async ({ p }, L) => {
     // vùng chạm thật: đi từ tâm ra bốn phía xem còn trúng chính nó không
