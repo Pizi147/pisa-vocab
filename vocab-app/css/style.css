@@ -4367,5 +4367,5 @@ body.dt-dang-choi { overflow: hidden; }
 @media (max-width: 600px) {
   .trang-thay .ten-em, .trang-thay .trung-ten { padding-left: 0; }
 }
-/* máy cảm ứng không rê chuột được: dấu › nói tên là chỗ bấm; trình đọc màn hình không đọc dấu này */
-@media (max-width: 600px), (hover: none) and (pointer: coarse) { .trang-thay .ten-em b::after { content: "\a0›" / ""; color: var(--muted); font-weight: 400; } }
+/* máy cảm ứng không rê chuột được: dấu › nói tên là chỗ bấm; trình đọc màn hình không đọc dấu này (Safari < 17.4 không hiểu dòng sau thì dùng dòng trước) */
+@media (max-width: 600px), (hover: none) and (pointer: coarse) { .trang-thay .ten-em b::after { content: "\a0›"; content: "\a0›" / ""; color: var(--muted); font-weight: 400; } }
