@@ -10,8 +10,9 @@
 | NB5 | `admin.html` `loadClasses`: `a.ten-em` gồm tên + tên đăng nhập, bỏ nút "Tiến độ" ở dòng em. CSS cuối `style.css` |
 
 - Không đụng `hoc-sinh.html`, `common.js`, `engine3.js`.
-- Phép thử: `kiem-thu/kiem-thu-d4-t.js` (7 phép "D4 NB4 / NB5", gọi cuối `kiem-thu-mobile.js`). Chạy riêng: `node kiem-thu/kiem-thu-d4-t.js "NB4|NB5"`. Trên bản cũ đỏ 6/7; phép "NB4 390px" xanh cả trên bản cũ, giữ để canh.
+- Phép thử: `kiem-thu/kiem-thu-d4-t.js` (9 phép "D4 NB4 / NB5 / R3", gọi cuối `kiem-thu-mobile.js`). Chạy riêng: `node kiem-thu/kiem-thu-d4-t.js "NB4|NB5"`. Trên bản cũ đỏ 6/7; phép "NB4 390px" xanh cả trên bản cũ, giữ để canh.
 - Phép thử cũ phải đổi vì bố cục đổi (ý canh giữ nguyên): đếm cột dòng bộ, gonHan, M3 tách mức 2 ngày (`kiem-thu.js`); hạn nói bằng chữ (`kiem-thu-2.js`); D2 A67 đọc cả phần mở (`kiem-thu-3.js`); D3 B29 đọc tên trong `a b`; thẻ em 390px đo chỗ bấm tên thay nút Tiến độ (`kiem-thu-mobile.js`).
+- **Soát R3 (trước khi gộp):** số "N chưa học" ở phần mở **không thiếu**: `demNhomTu` đã tính từ `auto_qua_han` là chưa học, nên `chuaHoc` = `unfinished` (dựng cảnh trễ hạn, 12 từ chưa xong, 5 từ máy đẩy lên bậc 1: mở ra ghi "12 chưa học"). Không thêm câu thứ hai để khỏi lặp số. Phần hụt thật: bộ sắp tới hạn mà dòng gập đã có nhãn thì mở ra không có số ngày còn lại → dòng hạn nay ghi "Hạn học xong 28/12/2026 (2 ngày nữa)" (`sapToiHan`). Bỏ `title` ở nhãn quá hạn. Phép "D4 R3" (1366 + 390).
 - Ảnh web thật 1366 + 390, sáng + tối: đã xem, khớp mockup.
 
 ## Xem và chụp
