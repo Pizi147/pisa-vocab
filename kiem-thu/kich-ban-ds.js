@@ -206,7 +206,7 @@ module.exports = {
       if (i === 1) { const cu = nho(); await k.lam('await openSet("A"); await selfRetireWord("Aw3", "x");'); if (!s().self_retired) k.bao("xin nghỉ không ghi");
         if (nho() !== cu) k.bao("xin nghỉ làm đổi lịch: " + nho()); }
       if (i === 2) { const cu = nho(); await k.lam('await openSet("A"); await rutXinNghi("Aw3", "x");'); if (s().self_retired || s().is_retired || nho() !== cu) k.bao("rút xong từ không về như cũ: " + JSON.stringify(s()));
-        k.datGio(n(3), 0, 5); await k.quayLaiTab(); await k.lam('await showMyProgress(); await danhDauThuoc("Aw3", "x");'); }
+        k.datGio(n(3), 0, 5); await k.quayLaiTab(); await k.lam('await showMyProgress(); await selfRetireWord("Aw3", "x");'); }
       if (i === 6) { await k.lam('await openSet("A"); await restoreWord("Aw3");'); if (s().is_retired) k.bao("Học lại không ghi"); }
     },
     thay: (k, i) => { if (i === 4) { if (!k.srs("Aw3").self_retired) k.bao("dựng sai cảnh: không có lời xin để duyệt"); Object.assign(k.srs("Aw3"), { is_retired: true, self_retired: false }); } },

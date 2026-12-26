@@ -1431,10 +1431,10 @@ if (typeof DB === "undefined") return require("./chay-logic").chayPhan(__filenam
   // ---- NDT E (người dùng thử 24/12/2026): nói việc cần làm để có chuỗi, đúng mốc của ngày đó ----
   check("NDT B5: thiếu từ cho chuỗi → 'Học thêm N từ mới…' đúng mốc 15 (ngày 2–7) / 20 (từ ngày 8), ngày 1 và khi đủ từ thì không nhắc", () => {
     const f = (thu, tu) => S.win.eval(`loiGiuChuoi({ soTuDangHoc: ${tu}, od2: [], od1: [], today: [] }, {}, false, [], 0, addDaysStr(${1 - thu}))`);
-    const cau = n => `Học thêm ${n} từ mới thì ngày ôn được cộng vào chuỗi.`, loi = [];
+    const cau = (n, moc) => `Học thêm ${n} từ mới cho đủ ${moc} từ — từ đó, ngày nào ôn xong là được cộng chuỗi.`, loi = [];
     for (const [thu, tu, thieu] of [[1, 0, 0], [2, 4, 11], [7, 14, 1], [7, 15, 0], [8, 15, 5], [8, 4, 16], [30, 19, 1], [30, 20, 0]]) {
       const ra = f(thu, tu);
-      if (thieu ? ra !== cau(thieu) : /Học thêm/.test(ra)) loi.push(`ngày ${thu}, ${tu} từ: "${ra}"`);
+      if (thieu ? ra !== cau(thieu, tu + thieu) : /Học thêm/.test(ra)) loi.push(`ngày ${thu}, ${tu} từ: "${ra}"`);
     }
     return loi.length ? loi.join(" · ") : true;
   });
