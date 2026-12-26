@@ -50,7 +50,7 @@ const DB = {
   vocab_sets: [
     { id: "set1", title: "IELTS Environment", group_id: "g1", is_published: false, sort_order: 0, description: "bộ thử" },
     { id: "set2", title: "IELTS Society", group_id: "g1", is_published: false, sort_order: 1, description: "bộ thử 2" },
-    { id: "set3", title: "TOEIC Basic", group_id: "g2", is_published: true, sort_order: 2, description: "bộ khác thư mục" }
+    { id: "set3", title: "TOEIC Basic", group_id: "g2", is_published: true, sort_order: 2, description: "Từ vựng TOEIC cơ bản" }
   ],
   vocab_words: [
     { id: "w1", term: "adapt", phonetic: "/əˈdæpt/", set_id: "set1", created_at: iso(-30) },

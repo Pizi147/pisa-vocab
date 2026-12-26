@@ -1,6 +1,6 @@
 // ĐỢT 4 — trang em, bố cục NB2 · NB3 · NB6 (kế hoạch docs/superpowers/plans/2026-12-26-dot-4-bo-cuc.md, mockup thiet-ke/2026-12-26-dot-4/).
 // Chromium thật trên web giả CÓ NHỚ. kiem-thu-mobile.js gọi khối này; chạy riêng: node kiem-thu/kiem-thu-d4-e.js ["NB2|NB6"]
-const { dungCu, gomPhep, chayRieng, cho } = require("./kiem-thu-d1-e.js");
+const { dungCu, gomPhep, chayRieng, ngayVn, cho } = require("./kiem-thu-d1-e.js");
 
 module.exports = async function ({ browser, APP, ghi, loc = null }) {
   const { moEm: moEmGoc, xongTrangChu, vaoBai, lich, traLoi, lamHet, man } = dungCu({ browser, APP });
@@ -171,6 +171,42 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
       const h = await p.locator(`#view-${v} .nut-ve`).boundingBox(); await p.touchscreen.tap(h.x + h.width - 30, h.y + h.height / 2); await p.waitForFunction(() => curView === "set");
       await p.evaluate(mo); await p.setViewportSize({ width: 1366, height: 768 }); await cho(200); const m = await xem(); if (!m.dan || m.ten || m.rong !== 46 || m.cao !== 46) L.push(v + " máy tính: " + JSON.stringify(m));
     }
+  });
+
+  // ---------- sau người dùng thử (v203) ----------
+  const nhanDang = p => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#mode-buttons .mode-card, #mode-buttons .mode-dong")].map(e => [e.querySelector(".m-name").textContent.replace(/\s+/g, " "), e.querySelector(".m-status")?.textContent.trim() || ""])));
+  const luotXong = (mode, set_id, n) => DB => { for (let i = 0; i < n; i++) DB.study_sessions.push({ id: `lx-${mode}-${i}`, student_id: "s1", kind: "exercise", mode, set_id, status: "completed", round_no: i + 1, session_date: ngayVn(0), created_at: new Date().toISOString(), question_order: [], current_index: 0, state: {} }); };
+  em("D4 U1: nhãn lượt ở màn chọn dạng — dạng không có bài, dạng chưa làm lượt nào thì không ghi; đã làm thì ghi đúng số lượt, cả dạng không giới hạn; đủ 3 lượt thì 'hết lượt hôm nay'", { sua: DB => { lich({})(DB); luotXong("cloze_mc", "set1", 1)(DB); luotXong("meaning_mc", "set1", 4)(DB); luotXong("cloze_type", "set2", 3)(DB); } }, async ({ p }, L) => {
+    const xem = async b => { await p.evaluate(b => openSet(b).then(() => openModePicker()), b); await p.waitForSelector("#mode-buttons .mode-dong"); return nhanDang(p); };
+    const co = await p.evaluate(async () => { const g = await loadSetBundle(student.id, "set1"); return coCauChoDang(g.words, "cloze_mc") && !coCauChoDang((await loadSetBundle(student.id, "set4")).words, "cloze_mc"); }); if (!co) return L.push("dựng sai cảnh");
+    const a = await xem("set1"); if (a["Điền từ vào câu"] !== "đã làm 1/3 lượt hôm nay" || a["Chọn nghĩa đúng"] !== "đã làm 4 lượt hôm nay" || a["Điền từ — tự gõ"] || a["Nghe rồi viết"]) L.push("set1: " + JSON.stringify(a));
+    const b = await xem("set4"); if (Object.values(b).some(Boolean)) L.push("bộ mới: " + JSON.stringify(b)); const c = await xem("set2"); if (c["Điền từ — tự gõ"] !== "hết lượt hôm nay") L.push("set2: " + JSON.stringify(c));
+  });
+  em("D4 U2: 360×640, vào Điền từ có từ thiếu câu — lời báo ở đỉnh màn, không đè đề và đáp án, không phải màu lỗi, nói rõ lượt này không hỏi từ nào", { rong: 360, cao: 640, ...KHONG_ON }, async ({ p }, L) => {
+    await p.evaluate(() => { const cu = startExerciseSession; startExerciseSession = async (...a) => ({ ...await cu(...a), outOfQ: ["arid", "adapt"] }); }); await vaoBai(p); await p.waitForSelector("#toast.show"); await cho(400);
+    const r = await p.evaluate(() => { const t = document.getElementById("toast"), o = t.getBoundingClientRect(); return { chu: t.textContent, loi: t.classList.contains("err"), tren: o.top, duoi: o.bottom, de: document.querySelector(".the-de").getBoundingClientRect().top }; });
+    if (r.tren < 0 || r.duoi > r.de + 1 || r.loi || !/^Lượt này không có 2 từ \(arid, adapt\)/.test(r.chu) || !/Em nhắn thầy\/cô thêm câu, hoặc thử dạng khác/.test(r.chu)) L.push(JSON.stringify(r));
+  });
+  em("D4 U3: máy 390×640 — bấm đúp nhanh vào đáp án 4 không trúng nút Tiếp; nửa giây sau bấm Tiếp thì ăn, phím Enter ăn ngay", { ...KHONG_ON, cao: 640 }, async ({ p }, L) => {
+    await vaoBai(p); await p.evaluate(() => { const it = curSession.question_order[curSession.current_index]; const k = it.correct; [it.options[0], it.options[k]] = [it.options[k], it.options[0]]; it.correct = 0; renderQuestion(); });
+    const b = await p.locator(".choice").nth(3).boundingBox(), x = b.x + b.width - 40, y = b.y + b.height / 2; await p.touchscreen.tap(x, y); await p.waitForSelector("#btn-next");
+    const n = await p.locator("#btn-next").boundingBox(), giua = [n.x + n.width / 2, n.y + n.height / 2]; await p.touchscreen.tap(...giua); await cho(150); if (!await p.locator("#btn-next").count()) return L.push("cú bấm thứ hai trúng Tiếp, mất phần xem đáp án");
+    await cho(500); await p.touchscreen.tap(...giua); await cho(200); if (await p.locator("#btn-next").count()) L.push("nửa giây sau bấm Tiếp không ăn");
+    await p.waitForSelector(".choice:not(:disabled)"); await traLoi(p, false); await p.waitForSelector("#btn-next"); await p.keyboard.press("Enter"); await cho(200); if (await p.locator("#btn-next").count()) L.push("Enter không ăn");
+  });
+  em("D4 U4: dòng dưới nút Tiếp — điện thoại luôn ghi 'chạm màn hình' kể cả máy khai có chuột, và ghi '5 giây'", KHONG_ON, async ({ p }, L) => {
+    await vaoBai(p); await p.evaluate(() => { const g = matchMedia.bind(window); window.matchMedia = q => /^\(hover: none\)$/.test(q) ? { matches: false } : g(q); }); await traLoi(p, false); await p.waitForSelector("#btn-next");
+    const t = await p.locator(".ph-dem").innerText(); if (!/^Tự chuyển sau \d giây — chạm màn hình để dừng$/.test(t)) L.push(t);
+  });
+  em("D4 U5: 'Bỏ qua (tính là chưa nhớ)' và 'Hủy lượt này' chữ 16px; 'Hủy lượt này' cách 'Làm tiếp' ít nhất 8px", { ...KHONG_ON, rong: 360, cao: 780 }, async ({ p }, L) => {
+    await vaoBai(p, "Gõ từ theo nghĩa"); const co = s => p.evaluate(s => Math.min(...[...document.querySelectorAll(s)].map(e => parseFloat(getComputedStyle(e).fontSize))), s); if (await co("#btn-skip, #btn-skip .nho") < 16) L.push("Bỏ qua " + await co("#btn-skip, #btn-skip .nho"));
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) L.push("tràn ngang"); await traLoi(p); await p.waitForFunction(() => curSession.current_index === 1); await p.evaluate(() => { confirmExit(); return openSet("set4").then(() => openModePicker()); }); await p.waitForSelector("#mode-buttons .noi .m-cancel");
+    if (await co(".m-cancel") < 16) L.push("Hủy lượt này " + await co(".m-cancel")); const kc = await p.evaluate(() => { const a = document.querySelector(".noi .m-cancel").getBoundingClientRect(), b = document.querySelector(".noi .m-nut").getBoundingClientRect(); return Math.max(b.top - a.bottom, a.top - b.bottom); }); if (kc < 8) L.push("cách " + kc);
+  });
+  em("D4 U8: ⌄ tên bộ cùng dáng nút ‹ (tròn, có viền, ≥ 44px, sáng và tối); 360px tên dạng không bẻ giữa 'tự gõ'", { rong: 360, cao: 780, toi: true, sua: DB => { datTen(TEN)(DB); luotXong("cloze_type", "set1", 1)(DB); } }, async ({ p }, L) => {
+    await p.evaluate(() => openSet("set4")); await p.waitForSelector(".nut-xem-ten:not([hidden])"); const r = await p.evaluate(() => [".nut-xem-ten", "#view-set .nut-ve"].map(s => { const c = getComputedStyle(document.querySelector(s)); return [c.borderTopColor, c.borderTopWidth, c.color, c.borderRadius].join("|"); })); if (r[0] !== r[1]) L.push(r.join(" ≠ "));
+    const n = await p.locator(".nut-xem-ten").boundingBox(); if (n.width < 44 || n.height < 44 || n.x + n.width > 346.5) L.push(JSON.stringify(n));
+    await p.evaluate(() => openSet("set1").then(() => openModePicker())); await p.waitForSelector("#mode-buttons .mode-dong"); const g = await p.evaluate(() => { const e = [...document.querySelectorAll(".m-name")].find(x => /tự\sgõ/.test(x.textContent)), t = e.firstChild, i = t.data.search(/tự\sgõ/), y = k => { const q = document.createRange(); q.setStart(t, k); q.setEnd(t, k + 1); return Math.round(q.getBoundingClientRect().top); }; return [y(i), y(i + 3)]; }); if (g[0] !== g[1]) L.push("bẻ giữa 'tự gõ'");
   });
 
   await chay();

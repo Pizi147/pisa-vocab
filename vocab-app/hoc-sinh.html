@@ -2580,22 +2580,22 @@
       // Một dạng = dữ liệu dùng chung; `noi` = thẻ nổi (có nút chính), còn lại là dòng gọn.
       const dang = ([k, m], noi) => {
         const ms = statuses[k];
-        let status, locked = false;
+        // Nhãn lượt = số lượt ĐÃ làm hôm nay, ở mọi dạng; chưa làm lượt nào, hoặc dạng này không có bài thì không ghi (D4 U1:
+        // "lượt 1/3 hôm nay" từng đứng ở dạng bấm vào là "Chưa có bài", còn dạng em vừa làm 4 lượt thì trống).
+        const xong = ms.completedToday, coBai = !m.bank || coCauChoDang(tuConHoc, k);
+        let status = "", locked = false;
         if (ms.inProgress) {
           status = `<span class="badge orange">${icon("pause")} đang dở — câu ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`;
         } else if (m.limited) {
-          locked = ms.completedToday >= cfg.max_rounds_per_day;
-          status = locked
-            ? `<span class="badge red">hết lượt hôm nay</span>`
-            : `<span class="badge">lượt ${Math.min(ms.completedToday + 1, cfg.max_rounds_per_day)}/${cfg.max_rounds_per_day} hôm nay</span>`;
-        } else {
-          status = "";   // B8 20/12: dạng tự do để trống — nhãn "không giới hạn lượt" từng lặp ở 7 dòng
-        }
+          locked = xong >= cfg.max_rounds_per_day;
+          if (locked) status = `<span class="badge red">hết lượt hôm nay</span>`;
+          else if (xong && coBai) status = `<span class="badge">đã làm ${xong}/${cfg.max_rounds_per_day} lượt hôm nay</span>`;
+        } else if (xong && coBai) status = `<span class="badge">đã làm ${xong} lượt hôm nay</span>`;
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
         const ruot = `
           <span class="m-ico">${icon(m.icon)}</span>
-          <span class="m-name">${esc(m.label)}</span>
+          <span class="m-name">${esc(m.label).replace("tự gõ", "tự&nbsp;gõ")}</span>
           <span class="m-desc">${esc(m.desc || "")}</span>
           ${status ? `<span class="m-status">${status}</span>` : ""}${cancel}`;
         // Thẻ nổi là <div> (trong có nút thật) — bọc cả thẻ bằng <button> thì không lồng được nút chính.
@@ -3134,7 +3134,7 @@
       // Trên điện thoại, liệt kê phím A/D/W/S là thừa vì không có bàn phím —
       // thay bằng đúng cử chỉ dùng được. (hover: none) là cách dự án vẫn dùng
       // để nhận ra thiết bị chạm (xem @media cùng điều kiện trong style.css).
-      const mayCham = window.matchMedia && window.matchMedia("(hover: none), (max-width: 767px)").matches;
+      const mayCham = laMayCham();
       const dongGoiY = mayCham
         ? `Vuốt <b>trái</b> thẻ sau · <b>phải</b> thẻ trước · <b>chạm</b> để lật`
         : `${icon("keyboard")} Phím: <b>A/←</b> trước · <b>D/→</b> sau · <b>W/S/↑/↓/Space</b> lật · <b>P</b> nghe`;
@@ -3448,7 +3448,7 @@
         if (res.empty) return renderEmpty(res, mode, chiTu);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
-        if (res.outOfQ?.length) toast(`${res.outOfQ.length} từ chưa có câu mới cho dạng này (${res.outOfQ.slice(0, 3).join(", ")}${res.outOfQ.length > 3 ? "…" : ""}). Em nhắn thầy/cô thêm câu, hoặc thử dạng khác`, true);
+        if (res.outOfQ?.length) toast(`Lượt này không có ${res.outOfQ.length} từ (${res.outOfQ.slice(0, 3).join(", ")}${res.outOfQ.length > 3 ? "…" : ""}) vì chưa có câu mới. Em nhắn thầy/cô thêm câu, hoặc thử dạng khác`);
         bangNhieuHong(res, mode, chiTu);
         veBaiVuaMo();
       } catch (e) { console.warn("bắt đầu bài tập:", e?.message || e); if (conMo()) { toast(loiDeHieu(e), true); openSet(curSetId); } }
@@ -4085,11 +4085,13 @@
       if (conBay) dang.then(v => { if (!daBam) return luuXong(v); }, () => { conBay = false; });
     }
 
+    // Máy cảm ứng? Có điện thoại Android khai là "có chuột" (hover: hover) nên hỏi thêm ngón tay và bề ngang màn (D4 U4).
+    const laMayCham = () => !!window.matchMedia?.("(hover: none), (pointer: coarse), (max-width: 767px)").matches;
     // Nút "Tiếp" + đồng hồ 5 giây của phản hồi sai — dùng chung cho trắc nghiệm và gõ.
     // ⚠️ Giữ id #btn-next (phím Enter/Space bấm nó) và #cd (đồng hồ đếm ngược ghi vào).
     function nutTiepHtml() {
       return `<button class="btn-ink" id="btn-next">Tiếp ${icon("next")} <span class="keycap">Enter</span></button>
-        <p class="ph-dem">Tự chuyển sau <span id="cd">5</span>s — ${window.matchMedia?.("(hover: none)").matches ? "chạm màn hình" : "bấm chuột"} để dừng</p>`;
+        <p class="ph-dem">Tự chuyển sau <span id="cd">5</span> giây — ${laMayCham() ? "chạm màn hình" : "bấm chuột"} để dừng</p>`;
     }
     // ============================================================
     // ĐỒNG HỒ 5 GIÂY SAU CÂU SAI — EM CHẠM LÀ DỪNG  (Pop sticker đợt 2, WCAG 2.2.1)
@@ -4107,6 +4109,10 @@
     function henGioTiep() {
       const nut = document.getElementById("btn-next");
       nut.focus({ preventScroll: true });
+      // Màn thấp: khung này hiện đúng chỗ đáp án 4 vừa đứng, em bấm đúp là trúng luôn Tiếp, chưa kịp xem đáp án (D4 U3).
+      // Nửa giây đầu nút không nhận ngón tay / chuột; phím Enter vẫn ăn. Không đổi hình nút nên không nháy.
+      nut.style.pointerEvents = "none";
+      setTimeout(() => { nut.style.pointerEvents = ""; }, 500);
       const phien = curSession;
       let left = 5;
       const thao = () => SU_KIEN_DUNG.forEach(s => document.removeEventListener(s, dung, true));
