@@ -4274,7 +4274,7 @@ body.dt-dang-choi { overflow: hidden; }
 .trang-thay #ba-targets summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .trang-thay .empty .e-ico .ic { width: 32px; height: 32px; }
 /* Số nhỏ hơn 12px: % trên biểu đồ, thanh mức nhớ, số chuông, "Ctrl K" (A76) */
-.trang-thay .ch-daiso, .trang-thay .ch-daiso.to { font-size: 12px; }
+:is(.trang-thay, .trang-hs) .ch-daiso { font-size: 12px; }   /* cả trang em: cột hẹp chỉ in số, không in "%" */
 .trang-thay .membar span { font-size: .8rem; }
 .trang-thay .bell-count, .trang-thay .phim-tat { font-size: .75rem; }
 .trang-thay .bell-count { min-width: 21px; height: 21px; }

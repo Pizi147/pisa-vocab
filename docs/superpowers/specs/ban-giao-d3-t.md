@@ -37,6 +37,7 @@
 | A72 | Ô "Ôn tập hôm nay" là thẻ thường, ghi "Việc chính ở Trang chủ của em" |
 | A75 A76 | Hết emoji ở `admin.html`; số % biểu đồ, thanh %, số chuông, "Ctrl K" ≥ 12 px |
 | B30 | Tên ô Cài đặt bằng lời thường, giữ số |
+| D2b (từ D3-E) | Bỏ ✓ trước mọi nhãn "chờ duyệt" ở trang thầy (dòng em, ô lớp, ô em, dòng từ) |
 | NB12 | Ô "Chờ duyệt", "Từ đến hạn", "Từ đã quá hạn" bấm là lọc |
 
 ## Tệp dùng chung — 6 chỗ, điều phối đã cho phép
@@ -47,7 +48,7 @@
 5. `engine3.js` `chartKpis`: lời ô "Em có học".
 6. `engine3.js` `chartSvg`: cột < 34 px chỉ in số, không in "%".
 
-`style.css`: khối "ĐỢT 3 T" cuối tệp; sửa một luật có sẵn (`.vnh-nut`, chỉ trang thầy dùng).
+`style.css`: khối "ĐỢT 3 T" cuối tệp; sửa một luật có sẵn (`.vnh-nut`, chỉ trang thầy dùng). `.ch-daiso` 12 px viết chung cho cả hai trang; lúc gộp, dòng `.trang-hs .ch-daiso.to` của E thành thừa, bỏ được.
 
 ## Điều phối xem lại
 1. **B18**: kho thiếu file nặng (các em không làm bài được / mất kết quả) nay cũng chỉ báo ở Cài đặt, nơi thầy ít mở. Làm đúng lời khuyên đã duyệt; nếu muốn, giữ riêng trường hợp nặng ở chuông.

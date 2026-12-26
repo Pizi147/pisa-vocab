@@ -7608,7 +7608,7 @@
             <span class="r-main"><b>${esc(s.display_name)}</b><span class="muted">${esc(cn(s.class_id))}</span></span>
             <span class="r-side">
               ${od ? `<span class="badge red">${icon("alert")} ${od} quá hạn</span>` : ""}
-              ${p.pending ? `<span class="badge orange">${icon("check")} ${p.pending} chờ duyệt</span>` : ""}
+              ${p.pending ? `<span class="badge orange">${p.pending} chờ duyệt</span>` : ""}
               ${accBadge(p.t7, p.c7)}${quietLabel(s.id)}
             </span><span class="r-go">›</span></button>`;
         }).join("")}</div>`;
@@ -7631,7 +7631,7 @@
         tile("", mem.length, "Học sinh", `${mem.filter(s => pgOf(s.id).t7).length} em làm ít nhất 1 câu trong 7 ngày`) +
         tile(due ? "orange" : "green", tb(due), icon("flame") + " Từ đến hạn ôn",
              due ? `trung bình mỗi em · ${due} cả lớp` : "cả lớp đang theo kịp") +
-        (pend ? tile("orange", pend, icon("check") + " Chờ duyệt", 'từ em xin nghỉ') : "") +
+        (pend ? tile("orange", pend, "Chờ duyệt", 'từ em xin nghỉ') : "") +
         tile("accent", hocTB ? `${thuocTB}/${hocTB}` : "—", "Từ đã thuộc",
              hocTB ? "trung bình mỗi em" : "chưa có từ nào đang học") +
         tile(t7 && c7 / t7 >= .8 ? "green" : t7 ? "orange" : "", t7 ? Math.round(c7 / t7 * 100) + "%" : "—",
@@ -7659,7 +7659,7 @@
              !p.due ? (p.daVao ? "không tồn bài" : "chưa có từ nào đang học") : cho.homNay ? `đã xong phần hôm nay · ${p.due} từ chờ tới lượt` : "hôm nay em cần ôn", p.due && "due") +
         tile(quen ? "red" : "green", quen, icon("alert") + " Từ đã quá hạn",
              quen ? `lâu nhất ${cho.max} ngày` + (cho.odCho ? ` · ${cho.odCho} chờ tới lượt` : "") : cho.odCho ? `chưa tính ${cho.odCho} từ chờ tới lượt` : "không từ nào quá hạn", quen && "overdue") +
-        (p.pending ? tile("orange", p.pending, icon("check") + " Chờ duyệt", "từ em xin nghỉ · bấm để xem", "pending") : "") +
+        (p.pending ? tile("orange", p.pending, "Chờ duyệt", "từ em xin nghỉ · bấm để xem", "pending") : "") +
         tile("accent", p.daVao || soGiao ? `${p.mastered}/${p.daVao || soGiao}` : "—", "Từ đã thuộc",
               [p.daVao ? `còn ${p.daVao - p.mastered} từ đang học` : soGiao ? `${soGiao} từ được giao, chưa có từ nào đang học` : "chưa có từ nào đang học",
                p.retired ? `${p.retired} đã cho nghỉ` : ""].filter(Boolean).join(" · ")) +
@@ -8563,7 +8563,7 @@
              >${moiGiao ? "mới giao, chưa học" : stageLabel(st, r._fc)}</span>`;
       const state = retired
         ? `<span class="badge">${icon("check")} đã cho nghỉ</span>`
-        : (pending ? `<span class="badge orange" title="Em xin nghỉ từ này — trong lúc chờ, em vẫn phải học nó bình thường">${icon("check")} chờ duyệt</span>` : "") + nhanHoc;
+        : (pending ? `<span class="badge orange" title="Em xin nghỉ từ này — trong lúc chờ, em vẫn phải học nó bình thường">chờ duyệt</span>` : "") + nhanHoc;
 
       return `<div class="word-row" style="${retired ? "opacity:.62" : ""}">
         <div class="w-head">
