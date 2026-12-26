@@ -1565,7 +1565,8 @@ details.card > summary:hover { color: var(--accent); }
           · đỏ #BE4262 trắng 5.1 (mực chỉ 3.4) → đỏ chữ TRẮNG, ba mức kia chữ mực.
      sáng: xanh #2A8556 trắng 4.6 · đỏ #A82D4E trắng 6.7 → trắng;
            vàng #D8A82E mực 7.8 · cam #D2652C mực 4.6 → mực. */
-.ch-daiso { font-size: 12px; font-weight: 700; fill: var(--den-co-dinh); }
+.ch-daiso { font-size: 9.5px; font-weight: 700; fill: var(--den-co-dinh); }
+.ch-daiso.to { font-size: 11px; }   /* cột ngày đủ rộng (chartSvg) */
 .ch-daiso.bad, html.light .ch-daiso.good { fill: #FFFFFF; }
 .ch-num { font-size: 12px; font-weight: 700; fill: var(--accent); }
 .ch-day { font-size: 12px; fill: var(--muted); }
@@ -4285,7 +4286,8 @@ body.dt-dang-choi { overflow: hidden; }
 /* Nghĩa của từ và chữ ô nối 16px (NB10); từ ≥ 14 chữ vẫn nhỏ một bậc cho khỏi bẻ giữa chữ */
 .trang-hs :is(.word-row .w-body, .w-row .wl-mean, .w-row .wl-term, .choice .ch-nghia, .match-item:not(.dai)) { font-size: 1rem; }
 .trang-hs .word-row :is(.pos, .example, .badge) { font-size: .85rem; }
-/* Chữ nhỏ trên hình ≥ 12px (A76) */
+/* Chữ nhỏ trên hình ≥ 12px (A76). Dải % của biểu đồ: cột hẹp (1 tháng) chờ chartSvg bỏ dấu % — D3-T sửa hàm đó */
+.trang-hs .ch-daiso.to { font-size: 12px; }
 .trang-hs .membar span { font-size: 12px; }
 /* Hướng dẫn: xanh lá chỉ dành cho "đúng" (A80); nút Bỏ qua (NB7) */
 .trang-hs .huong-dan .nhan-manh { color: var(--accent); }

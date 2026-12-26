@@ -30,7 +30,7 @@ Nhánh `claude/d3-e` (từ `claude/compassionate-rubin-t1n5qm`, 5b0724e). Không
 | NB8 | Biểu tượng nét bông tuyết (`icon("snow")`) thay 🧊 ở mọi chỗ trang em; 🔥 giữ |
 | NB10 | Nghĩa của từ, chữ ô nối 16px (từ ≥ 14 chữ vẫn nhỏ một bậc để không bẻ giữa chữ) |
 | NB11 | "an01 · Lớp 8A1" dưới họ tên, đọc lúc mở menu |
-| A76 em | Nhãn thanh dưới 13,6px; thanh % và số trong biểu đồ 12px |
+| A76 em | Nhãn thanh dưới 13,6px; thanh % và số trong biểu đồ 7 / 14 ngày 12px (1 tháng: chờ T, xem dưới) |
 | A79 | `lang="en"` cho từ, đồng nghĩa, ví dụ, đề, phương án, ô nối, thẻ, Tiến độ |
 | A80 | Hướng dẫn hết dùng xanh "đúng" để trang trí; "Chơi đoán từ" cùng dáng các mục menu |
 | Đã xem chữ | Nhớ trong máy → đóng hẳn tab mở lại vẫn "câu này không tính" |
@@ -41,8 +41,10 @@ Nhánh `claude/d3-e` (từ `claude/compassionate-rubin-t1n5qm`, 5b0724e). Không
 - A12 câu ở màn "Không còn bài": đợt 1 (A5).
 
 ## Đổi ở chỗ dùng chung — session T / điều phối cần biết
-- `engine3.js`: số trong dải biểu đồ 12px; biểu đồ 1 tháng in "67" thay "67%" cho vừa cột → **biểu đồ trang thầy cũng đổi** (phần biểu đồ của A76 thầy coi như xong). `setSummaryBadge` thêm `boSo` (trang thầy không truyền, như cũ). Lời giải ô "Đạt chuỗi" bỏ 🧊.
-- `style.css`: sửa luật chung `.ch-daiso` 9,5 → 12px, bỏ `.ch-daiso.to`. Còn lại nằm trong khối "Đợt 3 E" cuối tệp, dưới `.trang-hs` (riêng `.noi-bao`, `.hd-bo` là tên mới, chỉ trang em có).
+- **Khi gộp:** `chartSvg` + `.ch-daiso` để D3-T sửa (điều phối giao 26/12). Trang em đã có `.trang-hs .ch-daiso.to` 12px cho biểu đồ 7 / 14 ngày; biểu đồ 1 tháng còn 9,5px tới khi có phần của T. T bỏ lớp `to` hoặc in số trần ở cột hẹp thì đổi luật đó thành `.trang-hs .ch-daiso { font-size: 12px }`.
+- `engine3.js`: `setSummaryBadge` thêm `boSo` (trang thầy không truyền, như cũ). Lời giải ô "Đạt chuỗi" bỏ 🧊.
+- `drawActivity`, `chartKpis` (T cũng được sửa): em chỉ đổi dòng `chuoiGiu` và `tipChuoi`, khác dòng của T. Hộp "Hủy lượt đang làm dở?": em chỉ đổi chữ nút, không đụng `confirmBox`.
+- `style.css`: mọi luật nằm trong khối "Đợt 3 E" cuối tệp, dưới `.trang-hs` (riêng `.noi-bao`, `.hd-bo` là tên mới, chỉ trang em có); gỡ `.wl-mean` khỏi một luật cỡ chữ cũ của `body.trang-hs`.
 - `common.js`: thêm biểu tượng `snow`.
 - admin.html còn dấu ✓ trước nhãn "chờ duyệt" (dòng ~7555, ~8501) — phần T, em không sửa.
 

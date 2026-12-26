@@ -6878,7 +6878,7 @@ function chartSvg(series, opts = {}) {
   // ⚠️ NGÀY KHÔNG CÓ CÂU TRẢ LỜI THÌ ĐỂ TRỐNG HẲN, không tô, không ghi "0%".
   // "Đúng 0%" nghĩa là em làm bài và sai hết — khác hẳn "em chưa làm câu nào".
   const mucDai = a => a >= 0.75 ? "good" : a >= 0.5 ? "ok" : a >= 0.25 ? "warn" : "bad";
-  const inSo = bw >= 19;          // hẹp quá thì thà không in còn hơn in đè lên nhau; dưới 34px (1 tháng) in số trần cho chữ đủ 12px
+  const inSo = bw >= 19;          // hẹp quá thì thà không in còn hơn in đè lên nhau
   const dai = series.acc.map((a, i) => {
     if (a === null) return "";
     const pc = Math.round(a * 100);
@@ -6887,8 +6887,8 @@ function chartSvg(series, opts = {}) {
     // chứ không thành một hàng nhãn dán rời rạc.
     const w = bw * 0.98, xr = x(i) + (bw - w) / 2;
     return `<rect class="ch-dai ${mucDai(a)}" x="${xr}" y="${yDai}" width="${w}" height="${CAO_DAI}" rx="3"></rect>`
-      + (inSo ? `<text class="ch-daiso ${mucDai(a)}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 4.3}"
-           text-anchor="middle">${pc}${bw >= 34 ? "%" : ""}</text>` : "");
+      + (inSo ? `<text class="ch-daiso ${mucDai(a)}${bw >= 34 ? " to" : ""}" x="${cx(i)}" y="${yDai + CAO_DAI / 2 + 3.6}"
+           text-anchor="middle">${pc}%</text>` : "");
   }).join("");
   // Ngày rảnh: một gạch mảnh ở dải, khác hẳn bốn màu trạng thái.
   // ⚠️ Chỉ ngày 0 câu: ngày rảnh mà em có làm câu thì dải đã có ô màu % đúng rồi.
