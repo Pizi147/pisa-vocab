@@ -262,6 +262,8 @@
         <span class="bai-dem" id="bai-dem"></span>
       </div>
       <p class="bai-nhan" id="session-label"></p>
+      <!-- Từ thiếu câu ở lượt này (baoDauBai). Có sẵn trong trang để trình đọc màn hình đọc khi chữ hiện. -->
+      <p class="bai-bao" id="bai-bao" role="status"></p>
       <!-- Pop sticker đợt 2: lời đọc kết quả cho trình đọc màn hình ("Đúng" / "Chưa
            đúng — đáp án: X"). Phải có SẴN trong trang: vùng live tạo cùng lúc với
            chữ thì nhiều trình đọc không đọc. Ẩn khỏi mắt — mắt đã có ✓/✗ + khối phản hồi. -->
@@ -1764,6 +1766,19 @@
     // MỞ MÀN BÀI (chung cho bài ôn + bài tập): xoá đầu đề và phiên của bài TRƯỚC. curSession chỉ có khi bài mở thật; các màn
     // báo trước bài ("Nên làm mục quá hạn trước", "Không còn bài"…) để null, nên ✕ / Back biết em chưa làm gì và về đúng
     // nơi em vào theo _manBaiOn (D1 A5 · A6). Trả về hàm hỏi "em còn ở đúng màn này không" — tải xong muộn thì đừng vẽ đè.
+    // Từ chưa có câu mới nên lượt này không hỏi: một dòng NẰM TRONG màn, dưới đầu bài, ở lại suốt câu đầu rồi mất (D4 U2 · U10). Trước
+    // là lời báo nổi: ở đáy thì che đáp án 4, ở đỉnh thì che nút ✕ và đề. Tối đa 2 dòng: kê 2 từ + "+N từ", dài quá thì kê bớt đi.
+    let _cauBao = -1;
+    function baoDauBai(ds = [], cau = -1) {
+      const o = document.getElementById("bai-bao"), n = ds.length;
+      _cauBao = cau; o.textContent = "";
+      if (!n) return;
+      for (let k = Math.min(2, n); k >= 0; k--) {
+        const con = n - k;
+        o.textContent = `Chưa có câu mới cho ${k ? ds.slice(0, k).join(", ") + (con ? ` +${con} từ` : "") : n + " từ"}. Em nhắn thầy/cô thêm câu, hoặc thử dạng khác`;
+        if (o.offsetHeight <= 2.5 * parseFloat(getComputedStyle(o).lineHeight)) break;
+      }
+    }
     let _manBaiOn = false, _luotMoBai = 0, _cauLucMo = {};
     const laBaiOn = () => curSession ? curSession.kind === "daily_review" : _manBaiOn;
     const REVIEW_LABEL = { today: "Ôn tập hôm nay", od1: "Ôn tập quá hạn 1 ngày", od2: "Ôn tập quá hạn 2 ngày" };
@@ -1773,6 +1788,7 @@
       answering = false;     // khoá của bài TRƯỚC (câu còn đang lưu lúc em ✕) không được chặn bài này (soát mã R2)
       switchView("session");
       document.getElementById("session-label").textContent = nhan;
+      baoDauBai();
       document.getElementById("bai-dem").textContent = "";
       document.getElementById("session-bar").style.width = "0%";
       document.getElementById("session-area").innerHTML = `<p class="muted">${chuCho}</p>`;
@@ -2580,17 +2596,17 @@
       // Một dạng = dữ liệu dùng chung; `noi` = thẻ nổi (có nút chính), còn lại là dòng gọn.
       const dang = ([k, m], noi) => {
         const ms = statuses[k];
-        // Nhãn lượt = số lượt ĐÃ làm hôm nay, ở mọi dạng; chưa làm lượt nào, hoặc dạng này không có bài thì không ghi (D4 U1:
-        // "lượt 1/3 hôm nay" từng đứng ở dạng bấm vào là "Chưa có bài", còn dạng em vừa làm 4 lượt thì trống).
-        const xong = ms.completedToday, coBai = !m.bank || coCauChoDang(tuConHoc, k);
+        // Nhãn lượt = số lượt ĐÃ làm hôm nay, ở mọi dạng; chưa làm lượt nào thì không ghi (D4 U1: "lượt 1/3 hôm nay" từng đứng
+        // ở dạng bấm vào là "Chưa có bài", còn dạng em vừa làm 4 lượt thì trống). Đã làm thì luôn ghi, dù kho vừa hết câu mới (U9).
+        const xong = ms.completedToday;
         let status = "", locked = false;
         if (ms.inProgress) {
           status = `<span class="badge orange">${icon("pause")} đang dở — câu ${ms.inProgress.current_index + 1}/${ms.inProgress.question_order.length}</span>`;
         } else if (m.limited) {
           locked = xong >= cfg.max_rounds_per_day;
           if (locked) status = `<span class="badge red">hết lượt hôm nay</span>`;
-          else if (xong && coBai) status = `<span class="badge">đã làm ${xong}/${cfg.max_rounds_per_day} lượt hôm nay</span>`;
-        } else if (xong && coBai) status = `<span class="badge">đã làm ${xong} lượt hôm nay</span>`;
+          else if (xong) status = `<span class="badge">đã làm ${xong}/${cfg.max_rounds_per_day} lượt hôm nay</span>`;
+        } else if (xong) status = `<span class="badge">đã làm ${xong} lượt hôm nay</span>`;
         const cancel = ms.inProgress
           ? `<a href="#" class="m-cancel" onclick="event.stopPropagation();cancelRound('${ms.inProgress.id}','${k}');return false">Hủy lượt này</a>` : "";
         const ruot = `
@@ -3448,7 +3464,7 @@
         if (res.empty) return renderEmpty(res, mode, chiTu);
         curSession = res.session;
         if (res.resumed) toast("Tiếp tục lượt đang làm dở của em");
-        if (res.outOfQ?.length) toast(`Lượt này không có ${res.outOfQ.length} từ (${res.outOfQ.slice(0, 3).join(", ")}${res.outOfQ.length > 3 ? "…" : ""}) vì chưa có câu mới. Em nhắn thầy/cô thêm câu, hoặc thử dạng khác`);
+        if (res.outOfQ?.length) baoDauBai(res.outOfQ, res.session.current_index);
         bangNhieuHong(res, mode, chiTu);
         veBaiVuaMo();
       } catch (e) { console.warn("bắt đầu bài tập:", e?.message || e); if (conMo()) { toast(loiDeHieu(e), true); openSet(curSetId); } }
@@ -3598,6 +3614,7 @@
       const items = curSession.question_order;
       const i = curSession.current_index;
       if (window.scrollY) window.scrollTo(0, 0);      // câu trước có thể đã cuộn (hienPhanHoi)
+      if (i !== _cauBao) baoDauBai();
       if (i >= items.length) return renderDone();
       const item = items[i];
       loaKetQua("");   // xoá lời đọc câu trước: hai câu liền "Đúng" thì lần sau vẫn được đọc
