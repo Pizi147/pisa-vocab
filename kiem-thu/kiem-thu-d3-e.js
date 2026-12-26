@@ -49,9 +49,9 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     if (!/Làm lại 1 từ bỏ qua/.test(t) || /từ sai/.test(t)) L.push("kết quả: " + t); const k = (t.match(/Ôn tập hôm nay — (\d+) từ/) || [])[1]; if (+k !== c1) L.push(`nút mục hôm nay ghi ${k}, còn ${c1}/${n1}`);
     await p.evaluate(() => showReviewHub()); await p.waitForSelector("#rh-khoi .rh-box.od1 .rh-nut"); const h = await chu(p, "#rh-khoi .rh-box.od1 .rh-nut"); if (!/Làm lại 1 từ bỏ qua/.test(h)) L.push("tab Ôn tập: " + h);
   });
-  em("D3 A12: từ chưa có câu — lời báo không nói 'đã báo thầy/cô'; kê hết thì không có '…'", {}, async ({ p }, L) => {
-    const goc = await p.evaluate(async () => { const cu = startExerciseSession, ra = []; for (const ds of [["adapt", "arid"], ["a", "b", "c", "d"]]) { startExerciseSession = async (...a) => ({ ...await cu(...a), outOfQ: ds }); hopKhuyenNghi = async () => false; curSetId = "set4"; await startMode("meaning_mc"); ra.push(document.getElementById("toast").textContent); } return ra; });
-    if (goc.some(t => /đã báo/.test(t) || !/Em nhắn thầy\/cô thêm câu, hoặc thử dạng khác/.test(t))) L.push(goc[0]); if (/…|\.\.\./.test(goc[0])) L.push("2 từ mà có ba chấm: " + goc[0]); if (!/a, b, c…/.test(goc[1])) L.push("4 từ: " + goc[1]);
+  em("D3 A12: từ chưa có câu — lời báo không nói 'đã báo thầy/cô'; kê hết thì không có '…', còn thì ghi '+N từ'", {}, async ({ p }, L) => {
+    const goc = await p.evaluate(async () => { const cu = startExerciseSession, ra = []; for (const ds of [["adapt", "arid"], ["a", "b", "c", "d"]]) { startExerciseSession = async (...a) => ({ ...await cu(...a), outOfQ: ds }); hopKhuyenNghi = async () => false; curSetId = "set4"; await startMode("meaning_mc"); ra.push(document.getElementById("bai-bao").textContent); } return ra; });
+    if (goc.some(t => /đã báo/.test(t) || !/Em nhắn thầy\/cô thêm câu, hoặc thử dạng khác/.test(t))) L.push(goc[0]); if (/…|\.\.\./.test(goc[0])) L.push("2 từ mà có ba chấm: " + goc[0]); if (!/a, b \+2 từ/.test(goc[1])) L.push("4 từ: " + goc[1]);
   });
   em("D3 N6: flashcard mở từ màn kết quả — thẻ cuối có 'Kết thúc lượt', bấm thì ra khỏi thẻ, không ghi gì vào kho", { sua: lich({ w1: 0, w2: 0 }) }, async ({ p, W }, L) => {
     await p.locator("#cta-main").click(); await p.waitForSelector("#session-area .the-de, #session-area .type-box"); await lamHet(p); const dau = W.DB.flashcard_marks.length;

@@ -69,10 +69,15 @@ Thầy duyệt mockup 26/12 ("Duyệt cả 5 màn"). **M5 xong**: code + phép t
 - **U2 khác lời điều phối:** không ghi "câu hỏi này dùng lại câu cũ" vì không đúng. Từ trong lời báo là từ KHÔNG được hỏi ở lượt này (`outOfQ`), web không dùng lại câu cũ; chúng chỉ còn xuất hiện làm phương án của câu khác.
 - **Hạn chế nhỏ của U1:** chưa làm lượt nào thì em chưa thấy "tối đa 3 lượt" ở màn chọn dạng; vào bài mới thấy "lượt 1/3".
 
+### Sửa sau /code-review lần hai (U9, U10 — gộp nền 42a55d5)
+- **U9** Dạng đã làm hôm nay luôn ghi số lượt, kể cả khi kho vừa hết câu mới (bỏ `coBai`).
+- **U10** Từ thiếu câu không còn là lời báo nổi: là một dòng nằm trong màn (`#bai-bao`, `baoDauBai`), dưới đầu bài, ở lại suốt câu đầu rồi mất. Tối đa 2 dòng, kê ≤ 2 từ rồi "+N từ"; chữ còn dài thì kê bớt. Chữ nay: "Chưa có câu mới cho arid, adapt +10 từ. Em nhắn thầy/cô thêm câu, hoặc thử dạng khác" (thay chữ ở U2 bên trên).
+- Các lời báo nổi khác trong bài / flashcard nằm ngay dưới hàng ✕ + thanh tiến độ: `toast()` trong **common.js (dùng chung)** đo chỗ và ghi biến `--tren`; chỉ CSS `.dang-lam-bai` dùng, trang thầy không đổi. Có thể đè dòng tên dạng bài trong vài giây.
+
 ### Phép cũ đã đổi
-kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; số giả của "màn kết thúc" thêm `tu`. chup-man-hinh.js: màn `xong-bai` thêm `tu`.
+kiem-thu-d3-e.js `D3 A12`: đọc ở dòng `#bai-bao`, "a, b, c…" → "a, b +2 từ". kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; số giả của "màn kết thúc" thêm `tu`. chup-man-hinh.js: màn `xong-bai` thêm `tu`.
 
 ## Kiểm (26/12, mọi lệnh mã thoát 0)
-- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB6|D4 R|D4 U"]`: 22 phép. U1–U5, U8 đỏ trên 04dfbc0. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
-- Sau khi sửa U1–U8 chạy lại: logic 1325/1325 · trình duyệt 546/546 · `test:mobile:goi` 546/546, mã thoát 0 (SQL không chạy lại, không đụng tới). Lượt `goi` đầu đỏ 1 phép trang thầy `D3 A61 A62 A63` (menu Nội dung rê lại chưa kịp mở, chờ cứng 250ms) khi chạy cùng hai bộ khác; chạy riêng 11 lần đều đạt, chạy lại trọn bộ thì xanh — phép chập chờn, em không sửa. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
+- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB6|D4 R|D4 U"]`: 25 phép. U1–U5, U8 đỏ trên 04dfbc0; U9 đỏ trên 42a55d5; U2 (bản mới), U10 lúc đỏ là vì chưa có `#bai-bao`. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
+- Sau khi sửa U9, U10 chạy lại: logic 1325/1325 · trình duyệt 554/554 · `test:mobile:goi` 554/554, mã thoát 0 (SQL, sao lưu không chạy lại). Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
 - Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.

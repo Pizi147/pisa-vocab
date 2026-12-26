@@ -4441,11 +4441,12 @@ body.dt-dang-choi { overflow: hidden; }
 @media (max-width: 600px), (hover: none) and (pointer: coarse) { .trang-thay .ten-em b::after { content: "\a0›"; content: "\a0›" / ""; color: var(--muted); font-weight: 400; } }
 
 /* Sau người dùng thử v203 */
-/* Trong bài và flashcard: lời báo ở đỉnh màn — ở đáy nó đè đúng đáp án 4 (U2). Rộng hết màn, chữ nhỏ một bậc để đứng gọn trên đề */
-.dang-lam-bai #toast { bottom: auto; top: calc(var(--s-2) + env(safe-area-inset-top)); transform: translateX(-50%) translateY(-20px); }
+/* Trong bài và flashcard: lời báo nổi nằm ngay dưới hàng ✕ + thanh tiến độ (--tren do toast() đo) — ở đáy nó đè đúng đáp án 4 (U2),
+   ở sát đỉnh nó đè nút ✕ (U10) */
+.dang-lam-bai #toast { --tren: var(--s-2); bottom: auto; top: var(--tren); transform: translateX(-50%) translateY(-20px); }
 .dang-lam-bai #toast.show { transform: translateX(-50%); }
 @media (max-width: 767px) {
-  .dang-lam-bai #toast { max-width: calc(100vw - var(--s-4)); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: .85rem; }
+  .dang-lam-bai #toast { max-width: calc(100vw - var(--s-4)); padding: var(--s-1) var(--s-3); border-radius: var(--r-md); font-size: .85rem; }
 }
 /* U5: nút quyết định "tính là chưa nhớ" và "Hủy lượt này" là chữ thân, không phải chữ phụ */
 .trang-hs .nut-bo-qua, .trang-hs :is(.mode-card, .mode-dong) .m-cancel { font-size: 1rem; }
@@ -4454,3 +4455,6 @@ body.dt-dang-choi { overflow: hidden; }
 .trang-thay .gt-cho { cursor: default; }
 .trang-thay .gt-cho input { opacity: .45; cursor: default; }
 .trang-thay .gt-cho .gt-tu .badge { justify-self: start; align-self: flex-start; }
+/* Dòng "Chưa có câu mới cho …" dưới đầu bài, chỉ ở câu đầu (U10) */
+.bai-bao { margin: 0; font-size: .85rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.bai-bao:not(:empty) { margin-bottom: var(--s-2); }
