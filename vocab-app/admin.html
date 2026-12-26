@@ -8202,15 +8202,18 @@
     function nhanQuaHanBo(i) {
       const tre = i.dlOver && i.unfinished;
       const chu = [tre ? `Trễ hạn ${i.dlLate} ngày` : "", i.od ? `${i.od} từ quá hạn` : ""].filter(Boolean).join(" · ");
-      const tip = [tre ? `Hạn ${fmtDate(i.deadline)} đã qua mà còn ${i.unfinished} từ chưa học` : "", i.od ? `${i.od} từ đã qua ngày ôn mà chưa ôn` : ""].filter(Boolean).join(" · ");
-      return chu ? `<span class="badge red" title="${tip}">${icon("alert")} ${chu}</span>` : "";
+      return chu ? `<span class="badge red">${icon("alert")} ${chu}</span>` : "";
+    }
+    // Hạn còn ≤ 3 ngày mà chưa học xong bộ thì ghi thêm số ngày — dùng ở câu tình trạng và ở dòng hạn trong phần mở.
+    function sapToiHan(i) {
+      const d = i.deadline && i.unfinished ? daysTo(i.deadline) : -1;
+      return d < 0 || d > 3 ? "" : d > 1 ? ` (${d} ngày nữa)` : d ? " (ngày mai)" : " (hôm nay)";
     }
     // Bộ không có nhãn nào vẫn phải nói đang ở đâu: một câu chữ thường. Hạn đã qua mà còn từ chưa học thì đã có nhãn đỏ.
     function tinhTrangBo(i) {
       if (!i.unfinished) return i.mastered === i.total ? "Đã thuộc cả bộ" : `Đã học hết ${i.total} từ`;
-      const d = i.deadline ? daysTo(i.deadline) : null;
       return (i.unfinished === i.total ? "Chưa học từ nào" : `Còn ${i.unfinished} từ chưa học`)
-        + (d === null ? "" : ` · hạn ${fmtDate(i.deadline).slice(0, 5)}${d > 3 ? "" : d > 1 ? ` (${d} ngày nữa)` : d ? " (ngày mai)" : " (hôm nay)"}`);
+        + (i.deadline ? ` · hạn ${fmtDate(i.deadline).slice(0, 5)}${sapToiHan(i)}` : "");
     }
 
     // ---------- CẤP 3: chi tiết 1 học sinh ----------
@@ -8805,7 +8808,7 @@
           // chưa học, hạn nộp, quá hạn bao lâu, số từ chờ duyệt, số từ thiếu câu.
           const od2 = si.rs.filter(r => overdueDays(r._srs) >= 2 && !laChoToiLuot(r._srs, moc)).length;   // trễ 1 ngày là thường, từ 2 ngày mới là bỏ bê (M3)
           const bitsChiTiet = [
-            si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : ""}` : "",
+            si.deadline ? `Hạn học xong ${fmtDate(si.deadline)}${si.dlOver ? ` (trễ hạn ${Math.max(1, -daysTo(si.deadline))} ngày)` : sapToiHan(si.sum)}` : "",
             si.ov.od ? `${si.ov.od} quá hạn (${od2 ? `${od2} từ đã 2 ngày trở lên, ` : ""}lâu nhất ${si.ov.max} ngày)` : "",
             si.pending ? `${si.pending} chờ duyệt` : "",
             si.alert ? `${si.alert} từ thiếu câu` : ""

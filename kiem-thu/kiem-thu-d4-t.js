@@ -62,6 +62,14 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await p.evaluate(() => { bustQueryCache(); pgStat = {}; return loadProgressData(); }); await moEm(p);
     const t = await dongBo(p, "nang"), n = await mo("nang"); if (/từ quá hạn/.test(t.chu) || !/2 chờ tới lượt/.test(n)) L.push(`em giữ chuỗi: "${t.chu}" · mở ra: ${n.slice(0, 200)}`);
   });
+  // Soát trước khi gộp: 12 từ chưa xong (5 từ máy tự đẩy lên bậc 1 vì bộ trễ hạn) phải ra đủ 12; bộ sắp tới hạn mà dòng gập đã có nhãn thì số ngày còn lại nằm ở phần mở.
+  const boR3 = DB => { suaNB4(DB); for (let j = 6; j < 20; j++) { const w = "b-nang-" + j; DB.vocab_words.push({ id: w, term: "tunang" + j, phonetic: null, set_id: "b-nang", created_at: new Date().toISOString() });
+    if (j < 10) DB.srs_states.push({ id: "r-" + w, student_id: "s1", word_id: w, stage: 1, correct_days: 0, lapses: 0, is_retired: false, self_retired: false, auto_qua_han: true, next_review_date: ngayVn(-1), last_result_date: null }); else if (j > 15) DB.srs_states.push({ id: "r-" + w, student_id: "s1", word_id: w, stage: 2, correct_days: 2, lapses: 0, is_retired: false, self_retired: false, auto_qua_han: false, next_review_date: ngayVn(5), last_result_date: ngayVn(-2) }); } };
+  for (const rong of [1366, 390]) thay(`D4 R3: ${rong}px — mở bộ ra đọc được bằng chữ số từ chưa học (kể cả từ máy tự đẩy lên bậc 1) và số ngày còn lại tới hạn`, { rong, sua: boR3 }, async ({ p }, L) => {
+    await moEm(p); const mo = async k => { await p.locator(`#dt-body details[data-key="s:b-${k}"] > summary .s-name`).click(); await cho(150); return gon(await p.evaluate(k => [...document.querySelectorAll(`#dt-body details[data-key="s:b-${k}"] > div > :is(.bo-chi-tiet, .stat-line)`)].map(e => e.innerText).join(" · "), k)); };
+    const tu = await p.evaluate(() => { const r = cur.rows.filter(x => x.set_id === "b-nang"); return [r.filter(x => !isWordDoneForDeadline(x._srs)).length, r.filter(x => x._srs?.auto_qua_han).length].join(); }); if (tu !== "12,5") L.push("dựng sai cảnh: " + tu);
+    const a = await mo("nang"); if (!/· 12 chưa học/.test(a)) L.push("bộ trễ hạn: " + a); const b = await mo("viec"); if (!/1 chưa học/.test(b) || !/Hạn học xong [\d/]+ \(2 ngày nữa\)/.test(b)) L.push("bộ sắp tới hạn: " + b);
+  });
   for (const rong of [1366, 390]) thay(`D4 NB4: ${rong}px — dòng bộ không tràn, không đè, đọc đủ tên bộ dài; tick ô chọn bộ không mở bộ`, { rong, sua: suaNB4 }, async ({ p }, L) => {
     await moEm(p); const r = await p.evaluate(() => { const ra = [];
       if (document.documentElement.scrollWidth > innerWidth) ra.push("trang tràn ngang"); const cot = new Set();
