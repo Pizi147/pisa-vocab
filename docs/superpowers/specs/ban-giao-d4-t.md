@@ -54,7 +54,7 @@ Một phương án cho mỗi màn: không có đánh đổi đủ lớn để v�
 
 ## Ghi cho M5 (sau khi duyệt)
 - CSS cần chép nằm trong khối `<style>` "PHẦN ĐỔI CỦA NB4 / NB5" của hai tệp HTML (bỏ tiền tố `.sau`). `.set-sum` có luật 6 ô ghi trong `style.css`: bỏ `.s-stat` khỏi dòng gập thì còn 5 cột.
-- `.set-sum` chỉ đổi ở `admin.html` `renderDetail`; grep nơi khác dùng `.set-sum` trước khi sửa CSS. `setSummaryBadge` dùng chung với trang em: viết nhãn mới trong `admin.html`, không sửa `engine3.js`.
+- `.set-sum` dùng cả ở `hoc-sinh.html` (trang em): CSS mới phải giới hạn trong `.trang-thay`, chỗ sửa HTML là `renderDetail` của `admin.html`. `setSummaryBadge` dùng chung với trang em: viết nhãn mới trong `admin.html`, không sửa `engine3.js`.
 - Mockup coi "chưa học" = "chưa học xong". Web thật có hai số khác nhau (`chuaHoc` theo bậc, `unfinished` theo hạn, lệch khi máy tự đẩy từ lên bậc 1): câu tình trạng và nhãn trễ hạn phải dùng `unfinished`; hai số khác nhau thì phần mở ghi thêm "N chưa học xong".
 - NB4 ở 390 px đã xem bằng mắt trên mockup: không tràn ngang, 2 nhãn xuống hai hàng.
 - Phép thử cũ có thể tìm nút "Tiến độ" trong dòng em hoặc nhãn ở dòng gập → grep `kiem-thu/` trước.
