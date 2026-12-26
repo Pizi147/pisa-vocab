@@ -21,7 +21,7 @@ Cập nhật: 25/12/2026 · GHI ĐÈ tệp này, ≤ 80 dòng.
 - Đợt A + B XONG. PR #123 (v198) ĐÃ MERGE 07:40 UTC (6aac2ad), GitHub xanh. Bảng gộp docs/ra-soat/2026-12-25-de-xuat-gop.md (I-A 80 · I-B 30 · II 20 · III 18 · IV 5 đợt) PG DUYỆT 25/12 nguyên văn: "Duyệt theo lời khuyên" → kế hoạch đợt 1 docs/superpowers/plans/2026-12-25-dot-1-sua-loi.md (E 18 · T 26, L2), giao E + T 25/12.
 
 ## Hàng chạy kiểm
-- (trống). Đợt 3 chờ PG: mục 'Để đợt 3' cuối docs/superpowers/plans/2026-12-25-dot-2-so-khop.md + Phần IV bảng gộp (đợt 3 L1, đợt 4 mockup).
+- Đợt 3 (L1 chữ, nút, biểu tượng) — PG 26/12 nguyên văn: "Lập kế hoạch đợt 3" → docs/superpowers/plans/2026-12-26-dot-3-chu-nut.md, giao E3 + T3 26/12 (session con: xem mục Session).
 
 ## Chờ PG làm / quyết (hỏi khi phù hợp, đừng tự làm)
 A. ✓ Bảng đề xuất người dùng thử docs/ra-soat/2026-12-24-de-xuat-nguoi-dung-thu.md — PG 24/12 nguyên văn: "Duyệt theo lời khuyên" → làm A1–A10 + B1–B8 (đợt mới, đang lập kế hoạch); C xem lại sau V27.
@@ -38,7 +38,7 @@ D. ✓ 2 câu hỏi sau đợt 2 — PG 25/12 nguyên văn: "Duyệt theo lời 
 - Báo trước PG: máy thầy lần đầu mở repo bằng Claude Code sẽ hỏi có tin / cài plugin (superpowers, ponytail) không.
 
 ## Đợt kế tiếp (ứng viên, chờ PG chọn)
-- Đợt 3 (L1 Phần IV bảng gộp + 'Để đợt 3' kế hoạch đợt 2). Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
+- Đợt 4 (bố cục NB2–NB6, mockup thầy duyệt). Chưa kiểm điện thoại thật (cần PG, để sau). Gamification sau này (PG 24/12: "cũng là một lưu ý").
 
 ## Không làm / gác lại (đừng nhắc): Bảo mật (RLS, mật khẩu) · AI soạn câu hỏi · App Store. Giao diện dịu, một màu nhấn, không nhấp nháy/rung.
 
