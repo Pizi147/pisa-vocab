@@ -4369,7 +4369,8 @@ body.dt-dang-choi { overflow: hidden; }
   .choices ~ #answer-zone .phan-hoi.sai { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.5rem, auto); align-items: center; column-gap: var(--s-3); }
   .choices ~ #answer-zone .phan-hoi.sai .ph-tieu-de { margin: 0; font-size: 1.15rem; }
   .choices ~ #answer-zone .phan-hoi.sai #btn-next { margin: 0; }
-  .choices ~ #answer-zone .phan-hoi.sai .ph-dem { grid-column: 1 / -1; }
+  /* lề âm 8px mỗi bên: ở máy 360 dòng này vừa đúng một dòng — xuống hai dòng là vùng dưới cao lên, đáp án nhích (U4) */
+  .choices ~ #answer-zone .phan-hoi.sai .ph-dem { grid-column: 1 / -1; margin-inline: calc(-1 * var(--s-2)); }
 }
 /* máy cao: chừa sẵn chỗ cho dòng nghĩa + khung "Chưa đúng" → trả lời sai đáp án cũng đứng yên */
 @media (max-width: 767px) and (min-height: 760px) {

@@ -54,10 +54,25 @@ Thầy duyệt mockup 26/12 ("Duyệt cả 5 màn"). **M5 xong**: code + phép t
 - **R4** Dòng phụ của nút: `noiPhaiMuon` dựng thử đúng câu sẽ hỏi (`cauNoiLamLai`, dùng chung với `startExerciseSession`). Có mượn từ → "Kèm vài từ khác cho đủ cặp nối", không mượn → "Chỉ hỏi lại từ chưa đúng". Tải lại trang giữa bài thì đọc thêm gói bộ; đọc hụt thì đoán theo số từ (< 4).
 - **R5** (lỗi có sẵn) Nối từ lượt thường, bộ 6 / 11 / 16 từ rơi một từ và báo nhầm thiếu câu. `buildMatchingItems` nay chia đều: 6 → 3+3, 11 → 4+4+3, tối đa 5 cặp, tối thiểu 2; hai nghĩa một từ, hai từ trùng nghĩa vẫn không chung nhóm. Bộ 7 từ trước 5+2 nay 4+3. Vẫn báo khi không cách nào ghép được (vd ba từ cùng nghĩa mà bộ chỉ có ba từ ấy). Không đổi cách chấm / ghi lượt.
 
+### Sửa sau người dùng thử v203 (gộp nền 04dfbc0)
+| Mã | Nay |
+|---|---|
+| U1 | Màn chọn dạng: nhãn ghi số lượt ĐÃ làm hôm nay ("đã làm 1/3 lượt hôm nay", dạng không giới hạn "đã làm 4 lượt hôm nay"). Chưa làm lượt nào, hoặc dạng không có bài thì không ghi. Đủ 3 lượt: "hết lượt hôm nay" như cũ |
+| U2 | Trong bài và flashcard, lời báo lên đỉnh màn, không đè đề / đáp án (đo ở 360×640), không phải màu lỗi: "Lượt này không có 2 từ (arid, adapt) vì chưa có câu mới. Em nhắn thầy/cô thêm câu, hoặc thử dạng khác" |
+| U3 | Nút Tiếp không nhận ngón tay / chuột trong 500ms đầu, không đổi hình; phím Enter ăn ngay. Áp cho cả dạng gõ |
+| U4 | "Tự chuyển sau 5 giây — chạm màn hình để dừng". `laMayCham()` dùng chung với flashcard: có máy Android khai là có chuột nên trước đây ghi "bấm chuột". Ở 360px giữ một dòng |
+| U5 | "Bỏ qua (tính là chưa nhớ)", "Hủy lượt này" 16px; cách "Làm tiếp" ≥ 8px |
+| U6 | "bộ khác thư mục" là mô tả bộ trong DỮ LIỆU GIẢ (`kiem-thu.js`), không phải chữ của web. Đổi dữ liệu giả thành "Từ vựng TOEIC cơ bản" |
+| U7 | Không phải lỗi, không sửa: dấu "đã hỏi hôm nay" nằm trong localStorage theo em. Phép `D3 B4` canh tải lại, tab thứ hai, đổi dạng, sang ngày; vẫn xanh. Trình duyệt mới hoặc web giả mở ở cổng khác thì không có dấu nên hỏi lại. Chờ 3 giây ở lần đầu là đúng B4 thầy duyệt |
+| U8 | ⌄ cùng dáng nút ‹ (tròn, viền, 46px); "tự gõ" không bẻ giữa |
+
+- **U2 khác lời điều phối:** không ghi "câu hỏi này dùng lại câu cũ" vì không đúng. Từ trong lời báo là từ KHÔNG được hỏi ở lượt này (`outOfQ`), web không dùng lại câu cũ; chúng chỉ còn xuất hiện làm phương án của câu khác.
+- **Hạn chế nhỏ của U1:** chưa làm lượt nào thì em chưa thấy "tối đa 3 lượt" ở màn chọn dạng; vào bài mới thấy "lượt 1/3".
+
 ### Phép cũ đã đổi
 kiem-thu.js: hai phép soi mã `startMode(mode)` → `startMode(mode, chiTu)`; số giả của "màn kết thúc" thêm `tu`. chup-man-hinh.js: màn `xong-bai` thêm `tu`.
 
 ## Kiểm (26/12, mọi lệnh mã thoát 0)
-- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB3|NB6|R1|R2|R4|R5"]`: 16 phép. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
-- Sau khi sửa R4, R5 chạy lại: SQL 186/186 · logic 1325/1325 · trình duyệt 538/538 · `test:mobile:goi` 538/538, mã thoát 0. Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
+- `node kiem-thu/kiem-thu-d4-e.js ["NB2|NB6|D4 R|D4 U"]`: 22 phép. U1–U5, U8 đỏ trên 04dfbc0. NB: 10/11 đỏ trên bản cũ (phép "dạng gõ giữ nguyên" chỉ để canh). Ba phép R1 / R2 đều đỏ trên engine của 3cd6d5d (làm lại 6 từ: rơi mất 1 từ). R4, R5 đỏ trên 84c6c46.
+- Sau khi sửa U1–U8 chạy lại: (đang chạy, chưa có kết quả). Bộ sao lưu chạy ở lượt trước (0 lỗi), không đụng tới.
 - Ảnh đã xem: làm bài, mất mạng, kết quả, chi tiết bộ, chọn dạng, chọn thẻ ở 360 / 390 / 1366, sáng và tối (mỗi màn không đủ mọi tổ hợp). `DO=1` không báo tràn ngang, vùng chạm nhỏ, chữ mờ.

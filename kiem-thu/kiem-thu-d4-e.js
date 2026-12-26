@@ -194,9 +194,11 @@ module.exports = async function ({ browser, APP, ghi, loc = null }) {
     await cho(500); await p.touchscreen.tap(...giua); await cho(200); if (await p.locator("#btn-next").count()) L.push("nửa giây sau bấm Tiếp không ăn");
     await p.waitForSelector(".choice:not(:disabled)"); await traLoi(p, false); await p.waitForSelector("#btn-next"); await p.keyboard.press("Enter"); await cho(200); if (await p.locator("#btn-next").count()) L.push("Enter không ăn");
   });
-  em("D4 U4: dòng dưới nút Tiếp — điện thoại luôn ghi 'chạm màn hình' kể cả máy khai có chuột, và ghi '5 giây'", KHONG_ON, async ({ p }, L) => {
-    await vaoBai(p); await p.evaluate(() => { const g = matchMedia.bind(window); window.matchMedia = q => /^\(hover: none\)$/.test(q) ? { matches: false } : g(q); }); await traLoi(p, false); await p.waitForSelector("#btn-next");
+  em("D4 U4: dòng dưới nút Tiếp — điện thoại luôn ghi 'chạm màn hình' kể cả máy khai có chuột, ghi '5 giây'; ở 360px đứng gọn một dòng nên đáp án không nhích, cả khi đã dừng", { ...KHONG_ON, rong: 360, cao: 780 }, async ({ p }, L) => {
+    await vaoBai(p); const truoc = (await o(p)).ch; await p.evaluate(() => { const g = matchMedia.bind(window); window.matchMedia = q => /^\(hover: none\)$/.test(q) ? { matches: false } : g(q); }); await traLoi(p, false); await p.waitForSelector("#btn-next");
     const t = await p.locator(".ph-dem").innerText(); if (!/^Tự chuyển sau \d giây — chạm màn hình để dừng$/.test(t)) L.push(t);
+    const cao = () => p.locator(".ph-dem").evaluate(e => e.offsetHeight); if (await cao() > 26) L.push("đếm ngược xuống hai dòng"); if ((await o(p)).ch !== truoc) L.push(`đáp án nhích ${truoc} → ${(await o(p)).ch}`);
+    await p.touchscreen.tap(180, 200); await p.waitForFunction(() => /^Đã dừng/.test(document.querySelector(".ph-dem").textContent)); if (await cao() > 26 || (await o(p)).ch !== truoc) L.push("dừng xong thì nhích");
   });
   em("D4 U5: 'Bỏ qua (tính là chưa nhớ)' và 'Hủy lượt này' chữ 16px; 'Hủy lượt này' cách 'Làm tiếp' ít nhất 8px", { ...KHONG_ON, rong: 360, cao: 780 }, async ({ p }, L) => {
     await vaoBai(p, "Gõ từ theo nghĩa"); const co = s => p.evaluate(s => Math.min(...[...document.querySelectorAll(s)].map(e => parseFloat(getComputedStyle(e).fontSize))), s); if (await co("#btn-skip, #btn-skip .nho") < 16) L.push("Bỏ qua " + await co("#btn-skip, #btn-skip .nho"));
