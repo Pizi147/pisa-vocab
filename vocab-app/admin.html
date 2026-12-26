@@ -1563,7 +1563,10 @@
       ..._notisAll.filter(notiIsHidden).map(n => ({ lv: n.lv, ico: n.ico, keys: [n.key], html: n.html })),
       ...emTheoLop(_ac.students.filter(emDaAn)).map(([cid, em]) => ({ lv: 2, ico: icon("users"), keys: em.flatMap(viecEm).map(v => v.key),
         html: `<b>${esc(cnOf(cid))}</b>: ${em.length} em cần chú ý — ${em.map(x => esc(x.s.display_name)).join(", ")}` }))];
+    // Kho thiếu file NẶNG: không cho ẩn — ẩn đi là màn hình nói như mọi thứ ổn trong khi các em không làm được bài
+    const laKhongAnDuoc = n => n.key === "khothieu";
     function notiIsHidden(n) {
+      if (laKhongAnDuoc(n)) return false;
       const old = notiLoadStore(NOTI_STORE)[n.key];
       if (old === undefined) return false;
       return typeof n.sig === "number" ? n.sig <= old : n.sig === old;
@@ -1813,13 +1816,17 @@
       }
 
       // ---- KHO CÒN THIẾU FILE NÀO KHÔNG? ---- (chỉ hỏi phiên bản, không ghi gì)
-      // Thầy không tự dán SQL được nên lời nhắc nằm ở Cài đặt, không ở chuông / Việc cần làm (D3 B18, thầy duyệt 25/12).
+      // Thầy không tự dán SQL được nên lời nhắc nằm ở Cài đặt (D3 B18, thầy duyệt 25/12). Riêng ca NẶNG — các em không làm
+      // bài được / mất kết quả học — vẫn có một việc Gấp ở chuông + Việc cần làm, bằng lời thường.
       try {
         const { data: ver, error: eVer } = await phienBanP;
         const chuaCo = eVer && (eVer.code === "PGRST202"
           || /Could not find the function|does not exist/i.test(eVer.message || ""));
         // Lỗi KHÁC (mất mạng, hết quyền) hoặc kho trả giá trị lạ: không kết luận là thiếu file, cũng không im.
         const kt = eVer && !chuaCo ? { chuaBiet: true } : khoThieuFile(chuaCo ? null : ver);
+        if (kt && !kt.chuaBiet && !kt.chiTocDo && !kt.chiLuat) push(2, icon("alert"), "khothieu", kt.can,
+          `<b>Kho dữ liệu cần cập nhật</b> — ${kt.dangO < 16 ? "các em có thể chưa làm bài được" : "một phần kết quả học của các em có thể bị mất"}. Nhắn người hỗ trợ.`,
+          { t: "settings" }, "Mở Cài đặt");
         ghiKhoCaiDat(!kt ? "" : kt.chuaBiet
           ? `<p>Chưa kiểm tra được kho dữ liệu có cần cập nhật không. ${esc(loiNgan(eVer))}
              <button class="btn-sm btn-ghost" onclick="lamMoiChuong()">Thử lại</button></p>`
@@ -2178,7 +2185,7 @@
     // (act) và "đã xử lý — ẩn" vào menu •••.
     function viecChuong(n, i) {
       const muc = [].concat(n.act || []).map(a => [null, esc(a.nhan), a.ham]);
-      muc.push(["check", "Đã xử lý — ẩn mục này", `notiDismiss(${i})`]);
+      if (!laKhongAnDuoc(n)) muc.push(["check", "Đã xử lý — ẩn mục này", `notiDismiss(${i})`]);
       const nut = (n.go ? `<button class="btn-sm btn-ghost" data-noti="${i}" onclick="notiGo(${i})">${esc(n.goLabel || "Xem")}</button>` : "")
         + nutMenu("noti:" + i, null, muc);
       return viecDong(n.lv, n.html, nut, `data-noti="${i}"`);
@@ -2847,7 +2854,7 @@
       return `<div class="noti lv${n.lv}" onclick="notiGo(${i})">
         <span class="n-ico">${n.ico}</span>
         <span class="n-txt" ${n.go ? `role="button" tabindex="0"` : ""}>${n.html}</span>
-        <button class="n-x" title="Đã xử lý — ẩn mục này" aria-label="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">${icon("x")}</button>
+        ${laKhongAnDuoc(n) ? "" : `<button class="n-x" title="Đã xử lý — ẩn mục này" aria-label="Đã xử lý — ẩn mục này" onclick="event.stopPropagation();notiDismiss(${i})">${icon("x")}</button>`}
         ${acts.length ? `<span class="n-acts${acts.length > 1 ? " nhieu" : ""}">${nutHtml}</span>` : nutDi}
       </div>`;
     }
@@ -2862,7 +2869,7 @@
       else if (g.t === "student") openStudentProgress(g.studentId, g.filter);
       else if (g.t === "set") openSetDetail(g.setId);
       else if (g.t === "class") openClassProgress(g.classId);
-      else if (g.t === "progress") showTab("progress");
+      else if (g.t === "progress" || g.t === "settings") showTab(g.t);
     }
     function notiDismiss(i) {
       const n = _notis[i]; if (!n) return;
@@ -2871,16 +2878,16 @@
       toast("Đã ẩn — chỉ hiện lại nếu tình hình xấu đi");
     }
     async function markAllNotisDone() {
-      const an = _notis;
+      const an = _notis.filter(n => !laKhongAnDuoc(n)), giu = _notis.length - an.length;
       if (!an.length) return toast("Không có việc nào để ẩn");
       if (!await confirmBox({ title: "Ẩn hết các việc?", okText: "Ẩn hết",
-        message: `Ẩn <b>${an.length} việc</b> trong chuông, và cả ở “Việc cần làm” trên Tổng quan.`,
+        message: `Ẩn <b>${an.length} việc</b> trong chuông, và cả ở “Việc cần làm” trên Tổng quan.${giu ? ` Còn ${giu} việc không ẩn được, tới khi kho dữ liệu được cập nhật.` : ""}`,
         note: "Ẩn không phải là làm xong: bộ trễ hạn, từ quá hạn vẫn còn đó. Việc nào xấu đi sẽ tự hiện lại; muốn xem lại thì mở “Các mục đã ẩn” trong chuông." })) return;
       const st = notiLoadStore(NOTI_STORE);
       an.flatMap(khoaCua).forEach(n => st[n.key] = n.sig);
       notiSaveStore(NOTI_STORE, st);
       dungNotis();
-      toast(`Đã ẩn ${an.length} mục`);
+      toast(`Đã ẩn ${an.length} mục` + (giu ? ` — còn ${giu} việc không ẩn được` : ""));
     }
     function showDismissedNotis() {
       const hidden = viecDaAn();
